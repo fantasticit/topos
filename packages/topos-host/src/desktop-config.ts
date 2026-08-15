@@ -1,0 +1,74 @@
+/**
+ * 桌面宿主**自己的**配置：`<数据根>/desktop/config.json`。
+ *
+ * ## 为什么与命令行分开
+ *
+ * 数据根共用没有争议——同一台机器一份数据。但"这个客户端以谁的身份打开"
+ * 是它自己的事：让它跟着命令行向导写的引导文件走，等于 app 的行为被另一个
+ * 宿主的配置决定，而那是两个独立的工作台。
+ *
+ * 与 `cli/config.json` 摆在对称的位置（各自一个命名空间），谁也不读谁的。
+ *
+ * ## 为什么是 `fs` 直读而不是 `DocStore`
+ *
+ * 它在**开任何东西之前**就要读到：用户名决定工作区上下文落在哪个用户目录下，
+ * 而 `DocStore` 是那之后才装配的。这与引导文件同一条理由。
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const DESKTOP_CONFIG_DIRNAME = 'desktop';
+export const DESKTOP_CONFIG_FILENAME = 'config.json';
+
+/** 只给属主读写，与其余落在数据根里的东西同一档。 */
+const OWNER_ONLY = 0o600;
+
+export interface DesktopConfig {
+  /** 用户目录名。缺省即内置默认。 */
+  readonly user?: string | undefined;
+  /** 上次选中的工作区。**app 自己的状态**，不读命令行的 `cli/selection.json`。 */
+  readonly workspaceId?: string | undefined;
+}
+
+export function desktopConfigFile(home: string): string {
+  return path.join(home, DESKTOP_CONFIG_DIRNAME, DESKTOP_CONFIG_FILENAME);
+}
+
+function nonBlank(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+/**
+ * 读配置。**读不到、坏了一律当作没配**——一个打不开的客户端没法用来修好
+ * 它自己的配置。
+ */
+export function readDesktopConfig(home: string): DesktopConfig {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(desktopConfigFile(home), 'utf8');
+  } catch {
+    return {};
+  }
+  try {
+    const parsed = JSON.parse(raw) as { user?: unknown; workspaceId?: unknown };
+    return { user: nonBlank(parsed.user), workspaceId: nonBlank(parsed.workspaceId) };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * 写配置。**合并而不是覆盖**：只记一次工作区选择的调用不该把用户名抹掉——
+ * 那会让下次启动悄悄换一个用户目录。
+ */
+export function writeDesktopConfig(home: string, patch: DesktopConfig): void {
+  const file = desktopConfigFile(home);
+  const merged = { ...readDesktopConfig(home), ...patch };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(merged, null, 2)}\n`, {
+    encoding: 'utf8',
+    mode: OWNER_ONLY,
+  });
+  // 文件已存在时 `mode` 不生效（`writeFile` 只在创建时用它），补一次。
+  fs.chmodSync(file, OWNER_ONLY);
+}

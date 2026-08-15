@@ -1,0 +1,59 @@
+import { lstatSync } from 'node:fs';
+
+/**
+ * lint-staged 配置。
+ *
+ * 技能的多端镜像目录（`.agents/skills/` 等）里存在指向 `.claude/skills/` 真实文件的
+ * **符号链接** `*.md`。prettier 对「显式传入的符号链接」会直接报错，且 `.prettierignore`
+ * 对显式路径无效——因此文本任务先剔除符号链接，再交给 prettier。
+ */
+const dropSymlinks = (files) =>
+  files.filter((f) => {
+    try {
+      return !lstatSync(f).isSymbolicLink();
+    } catch {
+      return false;
+    }
+  });
+
+const dropVendored = (files) => dropSymlinks(files).filter((f) => !f.includes('/node_modules/'));
+
+/** 评测夹具里故意损坏的文件，prettier 解析不了；显式路径也不会走 .prettierignore。 */
+const dropUnformattable = (files) =>
+  dropVendored(files).filter((f) => !f.endsWith('/eval/fixtures/c07-fix-json/broken.json'));
+
+const BATCH = 40;
+
+function batchesOf(files) {
+  const batches = [];
+  for (let i = 0; i < files.length; i += BATCH) {
+    batches.push(files.slice(i, i + BATCH));
+  }
+  return batches;
+}
+
+function quoted(files) {
+  return files.map((file) => JSON.stringify(file)).join(' ');
+}
+
+export default {
+  '*.{ts,tsx,js,mjs,cjs}': (files) => {
+    const real = dropVendored(files);
+    if (real.length === 0) {
+      return [];
+    }
+    return batchesOf(real).flatMap((batch) => [
+      `eslint --fix --max-warnings=0 ${quoted(batch)}`,
+      `prettier --write ${quoted(batch)}`,
+    ]);
+  },
+  // 禁占位域名 / 邮箱 / 非环回 IP:端口：与 ESLint 规则 topos/no-placeholder-domain 共用同一份正则。
+  'packages/*/{src,test}/**/*.{ts,tsx}': 'node tools/check-no-placeholder.mjs',
+  '*.{json,md,yaml,yml}': (files) => {
+    const real = dropUnformattable(files);
+    if (real.length === 0) {
+      return [];
+    }
+    return batchesOf(real).map((batch) => `prettier --write ${quoted(batch)}`);
+  },
+};

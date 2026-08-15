@@ -1,0 +1,161 @@
+/**
+ * 子代理的模型工具面：`subagent_start` / `subagent_ask`。
+ *
+ * **判据只有一条——输入输出比超过十比一才值得。** 这句话必须写进工具描述里让模型看见：
+ * 为并行而并行不划算，子代理没有主上下文，方向做错的返工比省下的时间更贵。
+ *
+ * 一处必须显式处理的硬约束：**工作项树的根层恒为串行**（`work/tree.ts` 的不变量，
+ * 且刻意没有开关）。于是两个根级子代理不能同时在飞。要并发就必须先有一个
+ * 标了「本层可并行」的父项把它们收进去——本模块**显式建这个容器项**，
+ * 而不是让账本层偷偷去放松树的不变量。容器是一条真实、可见、可审计的工作项，
+ * 模型与用户在树上都看得到它。
+ */
+import type { SubagentRegistry } from '../subagent/registry.js';
+import { SubagentError, type SubagentMode } from '../subagent/types.js';
+import type { WorkItem, WorkStore } from '../work/types.js';
+
+import {
+  stringField,
+  toolFailure,
+  type Tool,
+  type ToolInputSchema,
+  type ToolResult,
+} from './types.js';
+
+export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_ask'] as const;
+export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
+
+/** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
+export const SUBAGENT_CONTAINER_ID = 'subagents';
+
+export interface SubagentToolsOptions {
+  readonly registry: SubagentRegistry;
+  /** 建容器项要用它。与账本共用同一份存储。 */
+  readonly work: WorkStore;
+  /** 子代理标识的生成。**由调用方给**：本模块不依赖 `node:crypto`。 */
+  readonly newId: () => string;
+}
+
+const START_SCHEMA: ToolInputSchema = {
+  properties: {
+    expert: { description: '专家名。决定它的工具面、提示词与文件效果模式。', type: 'string' },
+    mode: {
+      description: 'one-shot（干完即止，缺省）或 continuable（之后可以追问）。',
+      type: 'string',
+    },
+    task: {
+      description: '交给它的任务。**这是它唯一的输入**——它看不到你的历史，把话说全。',
+      type: 'string',
+    },
+  },
+  required: ['expert', 'task'],
+  type: 'object',
+};
+
+const ASK_SCHEMA: ToolInputSchema = {
+  properties: {
+    id: { description: '要追问的子代理标识。', type: 'string' },
+    question: { description: '追问的内容。', type: 'string' },
+  },
+  required: ['id', 'question'],
+  type: 'object',
+};
+
+/** 并发容器：**标了本层可并行**，否则同层第二个子代理会被 `layer-busy` 拦下。 */
+function containerItem(): WorkItem {
+  return {
+    id: SUBAGENT_CONTAINER_ID,
+    title: '子代理',
+    status: 'in_progress',
+    scope: 'session',
+    assignee: { kind: 'self' },
+    origin: { kind: 'model' },
+    // 这一个字段就是"两个子代理能同时在飞"的全部理由。把它放在一条**可见的**
+    // 工作项上，而不是让账本层在背地里绕过不变量——后者会让树的规则变成
+    // "看情况成立"，而那种规则等于没有规则。
+    parallelChildren: true,
+  };
+}
+
+/** 确保容器项在。已经在就什么都不做——重复建会被 `duplicate-id` 拒，那不是错误。 */
+async function ensureContainer(work: WorkStore): Promise<void> {
+  const items = await work.load();
+  if (items.some((item) => item.id === SUBAGENT_CONTAINER_ID)) {
+    return;
+  }
+  await work.apply([{ kind: 'create', item: containerItem() }]);
+}
+
+function failureOf(error: unknown): ToolResult {
+  if (error instanceof SubagentError) {
+    // 结构化的码写进正文：模型看得见的只有正文，而它正是要据此改道的人。
+    return toolFailure('invalid-input', `${error.code}：${error.message}`);
+  }
+  throw error;
+}
+
+function startTool(options: SubagentToolsOptions): Tool {
+  return {
+    description:
+      '起一个子代理去做一件"产生大量内容但结论很短"的事（调研、遍历、核对）。' +
+      '**输入输出比超过十比一才值得**：它看不到你的上下文，方向做错的返工比省下的时间更贵。',
+    inputSchema: START_SCHEMA,
+    name: 'subagent_start',
+    async execute(input: unknown): Promise<ToolResult> {
+      const expert = stringField(input, 'expert');
+      const task = stringField(input, 'task');
+      if (expert === undefined || expert === '' || task === undefined || task === '') {
+        return toolFailure('invalid-input', 'expert 与 task 都必须是非空字符串。');
+      }
+      const raw = stringField(input, 'mode') ?? 'one-shot';
+      if (raw !== 'one-shot' && raw !== 'continuable') {
+        return toolFailure('invalid-input', 'mode 只能是 one-shot 或 continuable。');
+      }
+      const mode: SubagentMode = raw;
+
+      try {
+        await ensureContainer(options.work);
+        const running = await options.registry.start({
+          id: options.newId(),
+          expert,
+          mode,
+          task,
+          parentId: SUBAGENT_CONTAINER_ID,
+        });
+        return {
+          ok: true,
+          output:
+            `已起子代理 #${running.id}（专家 ${running.expert}，${running.mode}）。` +
+            '它的报告会在完成后出现在你的上下文里——**不要空转等它**，先做别的。',
+        };
+      } catch (error) {
+        return failureOf(error);
+      }
+    },
+  };
+}
+
+function askTool(options: SubagentToolsOptions): Tool {
+  return {
+    description: '向一个 continuable 的子代理追问。它保留着自己的上下文，不必重述背景。',
+    inputSchema: ASK_SCHEMA,
+    name: 'subagent_ask',
+    async execute(input: unknown): Promise<ToolResult> {
+      const id = stringField(input, 'id');
+      const question = stringField(input, 'question');
+      if (id === undefined || id === '' || question === undefined || question === '') {
+        return toolFailure('invalid-input', 'id 与 question 都必须是非空字符串。');
+      }
+      try {
+        const report = await options.registry.ask(id, question);
+        return { ok: true, output: report.summary };
+      } catch (error) {
+        return failureOf(error);
+      }
+    },
+  };
+}
+
+export function createSubagentTools(options: SubagentToolsOptions): readonly Tool[] {
+  return [startTool(options), askTool(options)];
+}

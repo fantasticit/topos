@@ -1,0 +1,32 @@
+.shell {
+  padding: 0;
+  overflow: hidden;
+}
+
+.overlay {
+  display: flex;
+  min-height: 520px;
+}
+
+.nav {
+  width: 200px;
+  flex-shrink: 0;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: hsl(var(--background));
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  padding: 20px 24px 24px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}

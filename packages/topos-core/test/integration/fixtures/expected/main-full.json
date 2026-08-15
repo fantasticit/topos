@@ -1,0 +1,89 @@
+{
+  "note": "录制：会话 main 走完全程后发给模型的最后一次请求。第二份系统提示词顶掉了第一份，压缩摘要顶掉了第 12 条之前派生出的全部消息。",
+  "sessionId": "main",
+  "throughSeq": 20,
+  "messages": [
+    {
+      "role": "system",
+      "sourceType": "system.prompt",
+      "seq": 14,
+      "content": [
+        {
+          "kind": "text",
+          "text": "你是一个通用助手。回答要简短。"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "sourceType": "compaction.summary",
+      "seq": 18,
+      "content": [
+        {
+          "kind": "text",
+          "text": "前情提要：两次统计都得到 42 条；校验器不可用。"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "sourceType": "user.message",
+      "seq": 15,
+      "content": [
+        {
+          "kind": "text",
+          "text": "这是原始记录，你看一下。"
+        },
+        {
+          "kind": "blob",
+          "locator": "9f2c1a7b4e6d8035c9a1be47f0d23a5691c8ef40b7263d95a8104fce7b3d62a1",
+          "mediaType": "text/plain"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "sourceType": "work.injected",
+      "seq": 16,
+      "content": [
+        {
+          "kind": "text",
+          "text": "待办：1. 复核数量 2. 修复校验器"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "sourceType": "assistant.message",
+      "seq": 17,
+      "content": [
+        {
+          "kind": "text",
+          "text": "收到，我按这两项来。"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "sourceType": "user.message",
+      "seq": 19,
+      "content": [
+        {
+          "kind": "text",
+          "text": "那就先修校验器。"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "sourceType": "assistant.message",
+      "seq": 20,
+      "content": [
+        {
+          "kind": "text",
+          "text": "好，我从它的依赖查起。"
+        }
+      ]
+    }
+  ]
+}

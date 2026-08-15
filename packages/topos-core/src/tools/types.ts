@@ -1,0 +1,180 @@
+/**
+ * 内置工具面的**定义**（design `topos-agent-loop` D5）。
+ *
+ * 三条贯穿全模块的取舍，写在这里是因为后来者最容易在这三处犯错：
+ *
+ *  1. **工具不抛错，工具返回结果。** 业务失败（文件不存在、命令非零退出、
+ *     未匹配）不是异常——它们要原样回给模型让它换路（design D3）。抛出去的
+ *     异常只会在循环里被裹成一句泛化的「工具失败」，把模型唯一能据以纠错的
+ *     信息扔掉。**只有调用方自己写错了工具的用法（如构造期传了非法配置）才抛。**
+ *  2. **结构化在先，文本在后。** `code` / `exitCode` 是给循环与宿主看的；
+ *     `output` 是给模型看的。二者都必须存在：只给文本，调用方就得去匹配文案；
+ *     只给结构，模型就什么都看不到。
+ *  3. **不试图理解命令意图。** 安全边界由沙箱强制（`topos-sandbox` D1），
+ *     本模块没有、将来也不该有任何对命令文本做风险分类的代码。
+ */
+import type { SandboxExecutionPolicy } from '../exec/sandbox.js';
+import type { PathResolver } from '../scope/paths.js';
+import type { BlobLocator, BlobStore } from '../store/types.js';
+
+import type { ReadLedger } from './ledger.js';
+import type { WorkspaceFs } from './ports.js';
+
+/**
+ * 工具失败的分类码。**调用方分流靠它，不靠匹配文案。**
+ *
+ * 分成三组：
+ *  - 入参与边界：调用方（模型）自己能改对的；
+ *  - 沙箱：`topos-sandbox` D7 的 fail-closed 出口，**命令根本没执行**；
+ *  - 执行：命令跑了但结果不理想。
+ */
+export const TOOL_ERROR_CODES = [
+  'invalid-input',
+  'path-outside-workspace',
+  'file-not-read',
+  'no-match',
+  'multiple-matches',
+  'unknown-skill',
+  /** 资料库里没有这个产物标识。 */
+  'artifact-not-found',
+  /**
+   * 产物存在，但内容已被保留策略清理。
+   *
+   * 与 `artifact-not-found` **必须分开**：前者说「换一个标识再试」，
+   * 后者说「这份东西确实存在过，但它的内容没了」。合成一个码，
+   * 模型就只能对着一句「找不到」反复猜自己是不是记错了标识。
+   */
+  'artifact-cleaned',
+  'read-failed',
+  'write-failed',
+  /** 本主机没有可用沙箱后端。**不得降级为不受限执行。** */
+  'sandbox-unavailable',
+  /** 策略是不受限模式：绕过必须是调用方的显式分支，不是本工具的一种模式。 */
+  'sandbox-mode-not-confinable',
+  /** 后端报告的执行完整性达不到调用方要求的边界（tasks 5.10）。 */
+  'enforcement-insufficient',
+  /** 沙箱运行器自己没起来——命令根本没执行，与「命令失败」正交。 */
+  'sandbox-runner-failure',
+  'launch-failed',
+  'timeout',
+  'command-failed',
+  'search-failed',
+] as const;
+
+export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];
+
+/**
+ * 一次工具调用的结果。
+ *
+ * `ok === false` **不等于**「这次轮次要终止」：命令以非零退出结束是一个结果，
+ * 不是一个错误（design D3）。终止与否由循环按 `code` 决定，本模块不替它做主。
+ */
+export interface ToolResult {
+  readonly ok: boolean;
+  /**
+   * 进模型上下文的正文。
+   *
+   * **工具一律返回全文**，不自己截断——超阈时改写成预览是 `tools.post-execute` 上那条
+   * 溢出策略的事（`context/spill-policy.ts`）。工具各截一道的话，策略就卸载不干净，
+   * 而且漏截的那个不会有任何地方报错。
+   */
+  readonly output: string;
+  readonly code?: ToolErrorCode | undefined;
+  /** 溢出后完整内容的定位符（`BlobStore`）。**由溢出策略填写**，工具不填。 */
+  readonly locator?: BlobLocator | undefined;
+  /** 正文是否已被截断。同上，由溢出策略填写。 */
+  readonly truncated?: boolean | undefined;
+  /**
+   * 溢出后**完整内容**的字节数（UTF-8），与预览长度无关。同上，由溢出策略填写。
+   *
+   * 它要一路带进会话事件：回读工具据它判断范围请求是否越界，而重放日志的人
+   * 据它知道「这坨东西有多大」——去对象库里现查一次要多一次 I/O，且对象被清理后就查不到了。
+   */
+  readonly bytes?: number | undefined;
+  /**
+   * 命令类工具的退出码。**不是装饰**：把标准输出、标准错误拼起来返回，
+   * 模型无法可靠判断命令是否失败（design D5）。被信号杀死时为 `null`。
+   */
+  readonly exitCode?: number | null | undefined;
+}
+
+/** 工具参数模式。形状按 JSON Schema 的子集，供模型客户端直接转成端点的工具声明。 */
+export interface ToolInputSchema {
+  readonly type: 'object';
+  readonly properties: Readonly<Record<string, unknown>>;
+  readonly required?: readonly string[] | undefined;
+}
+
+/**
+ * 进度上报通道（协议 `tool.progress`）。
+ *
+ * 工具**不认识事件面**，也不认识自己的 `callId`——通道由循环层按调用绑定后注入，
+ * 工具只管往里写自由文本。这条界线让工具面继续保持对协议的零依赖：
+ * 换一套呈现协议，改的是绑定处，不是每一个工具。
+ *
+ * 三条契约：
+ *  - **可缺省**。宿主没有呈现需求时压根不注入，工具照常跑（`context.progress?.()`）。
+ *  - **不抛错**。宿主的出口炸了不该把一条本来跑得好好的命令带下水。
+ *  - **调用结束即失效**。工具留住引用事后再写，写不出去——落在 `tool.finished`
+ *    之后的进度会要求界面给一行已经冻结的内容追加输出，那正是冻结要防的事。
+ *
+ * **节流责任在发送侧或渲染侧**，不在这里：本通道对每次调用都如实转发。
+ */
+export type ToolProgressReporter = (text: string) => void;
+
+/**
+ * 一次调用所处的上下文。
+ *
+ * **策略随调用携带**，与沙箱接缝同规矩（`topos-sandbox` D4）：两个消费者可能在
+ * 同一瞬间要不同的边界，把它固定在工具上就表达不出来了。
+ */
+export interface ToolContext {
+  /** 已经过 `resolveSandboxPolicy` 解析的策略；工作区根即边界判定的依据。 */
+  readonly policy: SandboxExecutionPolicy;
+  readonly resolver: PathResolver;
+  readonly fs: WorkspaceFs;
+  readonly blobs: BlobStore;
+  /** 「先读后写」的登记册，生存期是**一次运行**。 */
+  readonly ledger: ReadLedger;
+  /**
+   * 本次调用的进度上报通道。**由循环层按调用注入**，宿主不必自己接。
+   * 缺省即宿主不要进度——工具照跑，只是没人看中间过程。
+   */
+  readonly progress?: ToolProgressReporter | undefined;
+}
+
+export interface Tool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: ToolInputSchema;
+  execute(input: unknown, context: ToolContext): Promise<ToolResult>;
+}
+
+/** 工具配置本身写错了——这属于调用方的编程错误，必须当场抛，不能包成结果。 */
+export class ToolConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ToolConfigError';
+  }
+}
+
+export function toolFailure(
+  code: ToolErrorCode,
+  output: string,
+  extra: Omit<ToolResult, 'code' | 'ok' | 'output'> = {},
+): ToolResult {
+  return { ...extra, code, ok: false, output };
+}
+
+/** 读一个可能不是对象的入参字段。模型给的东西一律当作不可信的 `unknown`。 */
+export function fieldOf(input: unknown, name: string): unknown {
+  if (typeof input !== 'object' || input === null) {
+    return undefined;
+  }
+  return (input as Record<string, unknown>)[name];
+}
+
+export function stringField(input: unknown, name: string): string | undefined {
+  const value = fieldOf(input, name);
+  return typeof value === 'string' ? value : undefined;
+}

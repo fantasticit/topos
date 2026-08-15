@@ -1,0 +1,89 @@
+/**
+ * `src/session/` —— 会话日志与模型历史投影。
+ *
+ * 会话日志是**唯一的真相来源**（design §7）：模型可见即已记录。三块拼在一起：
+ *
+ * - `log.ts`：只追加的事实流，落盘经 `EventStore` 接缝；会话 id 与存储 `StreamId` 的
+ *   映射在这一层建立（存储不认识"会话"）。
+ * - `derive.ts`：把日志投影成模型历史。记忆、压缩、fork、重放共用这一个函数。
+ * - `invariant.ts` + `request.ts`：「模型可见即已记录」的运行时关卡。
+ *
+ * **`provenance.ts` 刻意不在此转出**：它持有出身戳的符号与身份登记表，
+ * 拿到就能伪造"来自日志"的消息。它是防伪机制的私有部分，不是公开 API。
+ */
+export type {
+  AssistantMessageEvent,
+  BlobBlock,
+  BookkeepingEvent,
+  CompactionSummaryEvent,
+  InvariantMode,
+  InvariantReport,
+  InvariantViolation,
+  InvariantViolationCode,
+  MemoryInjectedEvent,
+  MemoryScope,
+  MessageAttachment,
+  MessageOrigin,
+  ModelContentBlock,
+  ModelMessage,
+  ModelRequest,
+  ModelRole,
+  ModelVisibleEvent,
+  ModelVisibleEventType,
+  SessionEvent,
+  SessionEventType,
+  SessionForkedEvent,
+  SessionId,
+  SessionNoticeEvent,
+  SessionStartedEvent,
+  SystemPromptEvent,
+  TextBlock,
+  ToolCallRecord,
+  ToolResultBlock,
+  ToolResultEvent,
+  ToolUseBlock,
+  UserMessageEvent,
+  WorkInjectedEvent,
+} from './types.js';
+export {
+  INVARIANT_MODES,
+  INVARIANT_VIOLATION_CODES,
+  MEMORY_SCOPES,
+  MODEL_ROLES,
+  MODEL_VISIBLE_EVENT_TYPES,
+  isModelVisible,
+} from './types.js';
+
+export { replayEvents } from './replay.js';
+export type { DeriveOptions, ModelHistory } from './derive.js';
+export { deriveMessages } from './derive.js';
+
+export type {
+  ForkSessionInput,
+  RecordsOptions,
+  SessionAppended,
+  SessionErrorCode,
+  SessionLog,
+  SessionLogOptions,
+} from './log.js';
+export {
+  SESSION_EVENT_APPENDED,
+  SessionError,
+  forkSession,
+  openSessionLog,
+  streamIdForSession,
+} from './log.js';
+
+export type { InvariantOptions } from './invariant.js';
+export {
+  MODEL_VISIBLE_NOT_LOGGED,
+  ModelVisibleNotLoggedError,
+  assertModelVisibleLogged,
+} from './invariant.js';
+
+export type {
+  AssembleOptions,
+  ModelRequestAssembler,
+  ModelRequestAssemblerOptions,
+} from './request.js';
+export { createModelRequestAssembler } from './request.js';

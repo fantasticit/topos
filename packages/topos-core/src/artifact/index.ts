@@ -1,0 +1,69 @@
+/**
+ * `src/artifact/` —— 交付物的声明、快照、溯源与版本链。
+ *
+ * 划分：
+ *  - `types.ts`    词汇表：产物、溯源、索引记录、错误码；
+ *  - `digest.ts`   内容摘要（Web Crypto，不绑 Node）；
+ *  - `media.ts`    媒体类型与粗分类的推断——**只回答「是什么」，不回答「算不算产物」**；
+ *  - `publish.ts`  发布即快照；
+ *  - `collect.ts`  约定输出目录的轮次末扫描；
+ *  - `version.ts`  版本链（**声明的，不是推断的**）；
+ *  - `view.ts`     投影成协议视图（**线上只有不透明定位符，没有下载地址**）；
+ *  - `export.ts`   导出到工作区之外——那是跨越边界，走审批。
+ *
+ * 索引与检索在 `src/library/`：那是资料库的事，本目录只管一个产物怎么产生。
+ */
+export type {
+  Artifact,
+  ArtifactErrorCode,
+  ArtifactId,
+  ArtifactKind,
+  ArtifactOrigin,
+  ArtifactPinRecord,
+  ArtifactPublishRecord,
+  ArtifactRecord,
+  ArtifactTombstoneRecord,
+  ArtifactVia,
+  TombstoneReason,
+} from './types.js';
+export {
+  ARTIFACT_ERROR_CODES,
+  ARTIFACT_KINDS,
+  ARTIFACT_VIA,
+  ArtifactError,
+  TOMBSTONE_REASONS,
+  assertArtifactName,
+  isArtifactError,
+  isArtifactKind,
+  isArtifactVia,
+} from './types.js';
+
+export { ARTIFACT_DIGEST_ALGORITHM, digestOf } from './digest.js';
+
+export { DEFAULT_MEDIA_TYPE, kindOf, mediaTypeOf } from './media.js';
+
+export type { ArtifactBlobReader, ArtifactBlobWriter, ArtifactFs } from './ports.js';
+
+export type {
+  ArtifactPublisher,
+  PublishArtifactInput,
+  PublishFromWorkspaceInput,
+  SnapshotDeps,
+} from './publish.js';
+export { publishFromWorkspace, snapshotArtifact } from './publish.js';
+
+export type { CollectOutputInput, CollectedArtifact } from './collect.js';
+export { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from './collect.js';
+
+export type { AutoSupersedesInput } from './version.js';
+export { headsOf, historyOf, resolveAutoSupersedes, supersededIds } from './version.js';
+
+export { artifactPublishedEvent, artifactSupersededEvent, artifactViewOf } from './view.js';
+
+export type {
+  ArtifactExportDeps,
+  ArtifactExportInput,
+  ArtifactExportLibrary,
+  ArtifactExportOutcome,
+} from './export.js';
+export { ARTIFACT_EXPORT_ACTION, exportArtifact } from './export.js';

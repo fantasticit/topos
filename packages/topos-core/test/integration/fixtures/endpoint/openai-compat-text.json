@@ -1,0 +1,76 @@
+{
+  "endpoint": "openai 兼容层（云端）",
+  "recordedAt": "2026-08-14",
+  "chunks": [
+    {
+      "id": "09f945a0-07f0-458d-b0fb-cd8566036335",
+      "object": "chat.completion.chunk",
+      "created": 1786697716,
+      "model": "deepseek-v4-flash",
+      "system_fingerprint": "a26a7955944dc5c60445bff77fac9c8e",
+      "choices": [
+        {
+          "index": 0,
+          "delta": {
+            "role": "assistant",
+            "content": null,
+            "reasoning_content": ""
+          },
+          "logprobs": null,
+          "finish_reason": null
+        }
+      ],
+      "usage": null
+    },
+    {
+      "id": "09f945a0-07f0-458d-b0fb-cd8566036335",
+      "object": "chat.completion.chunk",
+      "created": 1786697716,
+      "model": "deepseek-v4-flash",
+      "system_fingerprint": "a26a7955944dc5c60445bff77fac9c8e",
+      "choices": [
+        {
+          "index": 0,
+          "delta": {
+            "content": "5",
+            "reasoning_content": null
+          },
+          "logprobs": null,
+          "finish_reason": null
+        }
+      ],
+      "usage": null
+    },
+    {
+      "id": "09f945a0-07f0-458d-b0fb-cd8566036335",
+      "object": "chat.completion.chunk",
+      "created": 1786697716,
+      "model": "deepseek-v4-flash",
+      "system_fingerprint": "a26a7955944dc5c60445bff77fac9c8e",
+      "choices": [
+        {
+          "index": 0,
+          "delta": {
+            "content": "",
+            "reasoning_content": null
+          },
+          "logprobs": null,
+          "finish_reason": "stop"
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 1518,
+        "completion_tokens": 2,
+        "total_tokens": 1520,
+        "prompt_tokens_details": {
+          "cached_tokens": 1408
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_cache_hit_tokens": 1408,
+        "prompt_cache_miss_tokens": 110
+      }
+    }
+  ]
+}

@@ -1,0 +1,192 @@
+/**
+ * **一次运行炸了，不许打死 sidecar，也不许悄悄收场。**
+ *
+ * ## 两件事，一个源头
+ *
+ * `defaultDriver` 末尾是 `void agent.start(...).finally(...)`——`void` 把那个 promise
+ * 丢掉，`finally` 不吃掉 rejection。于是模型端点断了、工具抛了、预算炸了，都会变成
+ * 一个**无人处理的 rejection**，而 Node 22 对此的默认反应是打印堆栈并退出进程：
+ * 用户看到的是一串 `ECONNRESET`，**整个客户端连同其余所有会话一起死**。
+ *
+ * 就算不死，`finally` 里只把状态设回 `idle`——那和"顺利跑完"在界面上长得**一模一样**。
+ * 用户等来的是一个什么都没说的沉默结束，这是最贵的一类静默失败。
+ *
+ * ## 判据
+ *
+ * 落在**用户看得见的东西**上：一条带原因的错误，以及会话确实回到了可再提交的状态。
+ */
+import { describe, expect, it } from 'vitest';
+
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+
+import { openWorkspace, provisionModel, withHost } from './support.js';
+
+const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+/** 正常说一句话就收工的端点。 */
+function sayingTransport(text: string): ModelTransport {
+  return {
+    id: 'saying',
+    async *stream(_request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      yield { type: 'message_start', messageId: 'm1' };
+      yield { type: 'text_delta', text };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+/** 一开口就炸的端点：模拟"模型那一路整条断了"。 */
+function explodingTransport(): ModelTransport {
+  return {
+    id: 'exploding',
+    // eslint-disable-next-line require-yield
+    async *stream(_request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      throw new Error('端点连不上');
+    },
+  };
+}
+
+describe('运行中途抛错', () => {
+  it('把原因告诉用户——沉默收场和顺利跑完在界面上长得一模一样', async () => {
+    await withHost(
+      async (host) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+        await host.createSession('doomed', 'w1');
+
+        const seen: unknown[] = [];
+        /*
+         * **注册与订阅必须是同一个函数引用。**
+         *
+         * `emitFrame` 遍历的是 `onEnvelope` 注册过的那些，再按 `attached` 过滤。
+         * 两处传不同的匿名函数，帧一条都收不到——只剩广播的状态，于是这条用例会
+         * 因为"看不见"而误判成"没发"。
+         *
+         * 等的是**跑起来之后**的那个 `idle`：`attach` 自己会先发一条当前状态，
+         * 拿它当收尾会在 run 还没开始时就结束等待。
+         */
+        let started = false;
+        let done = (): void => undefined;
+        const settled = new Promise<void>((resolve) => {
+          done = resolve;
+        });
+        const listener = (envelope: unknown): void => {
+          seen.push(envelope);
+          const status = envelope as { type?: string; phase?: string };
+          if (status.type !== 'status') {
+            return;
+          }
+          if (status.phase === 'running') {
+            started = true;
+          } else if (status.phase === 'idle' && started) {
+            done();
+          }
+        };
+        host.onEnvelope(listener);
+        host.attach(listener, 'doomed', 0);
+        await host.submit('doomed', '干点活', 'workspace-write');
+        await settled;
+
+        const text = seen.map((envelope) => JSON.stringify(envelope)).join('');
+        expect(text).toContain('端点连不上');
+      },
+      { transport: explodingTransport() },
+    );
+  });
+
+  it('炸完之后这个会话还能再提交——一次失败不该把它废掉', async () => {
+    await withHost(
+      async (host) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+        await host.createSession('doomed2', 'w1');
+
+        const settled = new Promise<void>((resolve) => {
+          const stop = host.onEnvelope((envelope) => {
+            const status = envelope as { type?: string; phase?: string };
+            if (status.type === 'status' && status.phase === 'idle') {
+              stop();
+              resolve();
+            }
+          });
+        });
+        await host.submit('doomed2', '干点活', 'workspace-write');
+        await settled;
+
+        // 预算没还回去的话，这一句会卡在队列里再也不跑。
+        expect(host.runBudget.full).toBe(false);
+        await expect(host.submit('doomed2', '再来一次', 'workspace-write')).resolves.toBeDefined();
+      },
+      { transport: explodingTransport() },
+    );
+  });
+});
+
+/**
+ * **有区分力的那一层。**
+ *
+ * 上面两条由 core 自己发的事件撑着——把 driver 的 `.catch` 整个拿掉它们照样绿，
+ * 只多出一行 vitest 的 `Unhandled Rejection`。也就是说它们守不住"进程会不会死"
+ * 这件事，而那才是这次改动真正在防的。
+ *
+ * 这里构造一个让 `agent.start()` **真的 reject** 的路径：一个抛错的客户端监听器。
+ * 它顺着 `events` 回调冒泡回 core，是个完全真实的失败模式——一个客户端的渲染
+ * 出了岔子，不该把整个 sidecar 连同其余所有会话一起带走。
+ */
+describe('客户端监听器抛错', () => {
+  it('运行收得了场：预算归还、会话还能再提交', async () => {
+    await withHost(
+      async (host) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+        await host.createSession('rude', 'w1');
+
+        const listener = (envelope: unknown): void => {
+          if ((envelope as { type?: string }).type === 'frame') {
+            throw new Error('渲染这一帧时炸了');
+          }
+        };
+        host.onEnvelope(listener);
+        host.attach(listener, 'rude', 0);
+        const polite: unknown[] = [];
+        let started = false;
+        let done = (): void => undefined;
+        const settled = new Promise<void>((resolve) => {
+          done = resolve;
+        });
+        const good = (envelope: unknown): void => {
+          polite.push(envelope);
+          const status = envelope as { type?: string; phase?: string };
+          if (status.type !== 'status') {
+            return;
+          }
+          if (status.phase === 'running') {
+            started = true;
+          } else if (status.phase === 'idle' && started) {
+            done();
+          }
+        };
+        host.onEnvelope(good);
+        host.attach(good, 'rude', 0);
+        await host.submit('rude', '干点活', 'workspace-write');
+        // 等这一轮**真的收场**。`setImmediate` 一次只是让出一拍，
+        // 帧还在路上时断言就已经跑完了——那不是等待。
+        await settled;
+
+        // 预算没归还，这个会话之后提交什么都只会排队。
+        expect(host.runBudget.full).toBe(false);
+        /*
+         * **只数帧**。状态信封是广播的、且那个坏监听器对它不抛，
+         * 把它们算进来这条断言就永远绿——它测的将不再是隔离。
+         *
+         * 坏的那个先注册：没有隔离的话它一抛就打断整个广播循环，
+         * 后注册的这个一帧都收不到。
+         */
+        const frames = polite.filter((one) => (one as { type?: string }).type === 'frame');
+        expect(frames.length).toBeGreaterThan(0);
+      },
+      { transport: sayingTransport('好') },
+    );
+  });
+});

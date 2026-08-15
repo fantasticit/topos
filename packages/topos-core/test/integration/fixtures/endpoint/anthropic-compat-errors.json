@@ -1,0 +1,49 @@
+{
+  "note": "真实端点录制：失败响应的原文。只有 message 是分流依据——status 与 code 都区分不出「上下文超限」与「参数写错」。不含任何凭证。",
+  "endpoint": "deepseek(anthropic 兼容)",
+  "model": "deepseek-v4-flash",
+  "recordedAt": "2026-08-14",
+  "cases": [
+    {
+      "case": "context-overflow",
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "This model's maximum context length is 1048576 tokens. However, you requested 1500116 tokens (1500084 in the messages, 32 in the completion). Please reduce the length of the messages or completion.",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      },
+      "expectedCategory": "context-overflow"
+    },
+    {
+      "case": "model-not-found",
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "The supported API model names are <model-a> or <model-b>, but you passed topos-nonexistent-model-xyz.",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      },
+      "expectedCategory": "fatal",
+      "divergence": "本端点用 400 表达「模型不存在」，而分级表把 not-found 挂在 404 上。落到 fatal 同样不重试，安全侧一致；但宿主看到的码是 MODEL_UNKNOWN 而非 MODEL_NOT_FOUND。"
+    },
+    {
+      "case": "auth",
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Authentication Fails, Your api key: <redacted> is invalid",
+          "type": "authentication_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      },
+      "expectedCategory": "auth",
+      "divergence": "端点会把提交的 key 回显在错误文案里（此处已抹去）。任何把 message 原样写进日志的宿主都会因此泄漏凭证片段。"
+    }
+  ]
+}

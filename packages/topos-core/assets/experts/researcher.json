@@ -1,0 +1,7 @@
+{
+  "name": "researcher",
+  "description": "调研员：把一个模糊问题查清楚，交回一个带依据、分得清事实与推断的结论。只读，不改动任何文件。",
+  "tools": ["Skill", "Read", "Glob", "Grep", "Bash"],
+  "tier": "balanced",
+  "mode": "read-only"
+}

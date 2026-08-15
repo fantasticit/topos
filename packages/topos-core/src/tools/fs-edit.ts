@@ -1,0 +1,145 @@
+/**
+ * `Edit`：**精确匹配替换**，带三条前置约束（design D5、tasks 5.2）。
+ *
+ * 三条约束是防盲写覆盖的机制，不是繁琐——它把模型的错误面积从整个文件缩小到
+ * 一个片段：
+ *
+ *  1. **未读过该文件即拒绝**：凭记忆改写是错误的首要来源；
+ *  2. **零匹配返回最接近的候选片段**：只回「未匹配」等于让模型再猜一次；
+ *  3. **多匹配要求显式全量替换标志**：「改第一处」是一个没人声明过的默认，
+ *     而它在真实代码里几乎总是错的。
+ *
+ * 匹配是**精确**的：不做正则、不做空白归一。模糊匹配意味着模型以为自己在改 A，
+ * 实际改了 B，而这种错误在下游没有任何地方能被发现。
+ */
+import { guardWorkspacePath, messageOf } from './guard.js';
+import { findClosestSnippets, type SnippetCandidate } from './match.js';
+import {
+  fieldOf,
+  stringField,
+  toolFailure,
+  type Tool,
+  type ToolContext,
+  type ToolInputSchema,
+  type ToolResult,
+} from './types.js';
+
+const SCHEMA: ToolInputSchema = {
+  properties: {
+    newText: { description: '替换成的文本。', type: 'string' },
+    oldText: { description: '待替换的文本，必须与文件内容精确一致。', type: 'string' },
+    path: { description: '工作区内的文件路径，可相对可绝对。', type: 'string' },
+    replaceAll: { description: '出现多处时是否全部替换，缺省 false。', type: 'boolean' },
+  },
+  required: ['path', 'oldText', 'newText'],
+  type: 'object',
+};
+
+function countOccurrences(haystack: string, needle: string): number {
+  let count = 0;
+  let from = 0;
+  for (;;) {
+    const at = haystack.indexOf(needle, from);
+    if (at < 0) {
+      return count;
+    }
+    count += 1;
+    from = at + needle.length;
+  }
+}
+
+function renderCandidates(candidates: readonly SnippetCandidate[]): string {
+  if (candidates.length === 0) {
+    return '文件里没有找到与之相近的片段——请确认改的是不是这个文件。';
+  }
+  const blocks = candidates.map(
+    (candidate) => `— 第 ${candidate.startLine}–${candidate.endLine} 行：\n${candidate.text}`,
+  );
+  return `文件里最接近的片段如下，请照抄其中一段作为 oldText：\n${blocks.join('\n\n')}`;
+}
+
+interface EditInput {
+  readonly oldText: string;
+  readonly newText: string;
+  readonly replaceAll: boolean;
+}
+
+function parseInput(input: unknown): EditInput | string {
+  const oldText = stringField(input, 'oldText');
+  const newText = stringField(input, 'newText');
+  if (oldText === undefined || newText === undefined) {
+    return 'oldText 与 newText 都必须是字符串。';
+  }
+  if (oldText === '') {
+    return 'oldText 不能为空串：空串在任何文件里都能「匹配」无数次，那不是一次编辑。';
+  }
+  if (oldText === newText) {
+    return 'oldText 与 newText 相同，这次调用不会改变任何内容。';
+  }
+  const replaceAll = fieldOf(input, 'replaceAll');
+  if (replaceAll !== undefined && typeof replaceAll !== 'boolean') {
+    return 'replaceAll 必须是布尔值。';
+  }
+  return { newText, oldText, replaceAll: replaceAll === true };
+}
+
+export function createEditTool(): Tool {
+  return {
+    description:
+      '精确匹配替换工作区内某个文件的一个片段；必须先读过该文件，且多处匹配时需显式声明全量替换。',
+    inputSchema: SCHEMA,
+    name: 'Edit',
+    async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
+      const guarded = guardWorkspacePath(context, fieldOf(input, 'path'));
+      if (guarded.kind === 'rejected') {
+        return guarded.result;
+      }
+      const parsed = parseInput(input);
+      if (typeof parsed === 'string') {
+        return toolFailure('invalid-input', parsed);
+      }
+      if (!context.ledger.hasRead(guarded.path)) {
+        return toolFailure(
+          'file-not-read',
+          `本次运行中尚未读取过 ${guarded.path}，编辑已拒绝。请先用 Read 读取它。` +
+            '凭记忆改写是错误的首要来源，这条约束把错误面积限制在一个片段之内。',
+        );
+      }
+
+      let contents: string;
+      try {
+        contents = await context.fs.readFile(guarded.path);
+      } catch (error) {
+        return toolFailure('read-failed', `读取失败：${messageOf(error)}`);
+      }
+
+      const matches = countOccurrences(contents, parsed.oldText);
+      if (matches === 0) {
+        const candidates = renderCandidates(findClosestSnippets(contents, parsed.oldText));
+        return toolFailure(
+          'no-match',
+          `oldText 在 ${guarded.path} 中没有出现（精确匹配，不做空白归一）。\n${candidates}`,
+        );
+      }
+      if (matches > 1 && !parsed.replaceAll) {
+        return toolFailure(
+          'multiple-matches',
+          `oldText 在 ${guarded.path} 中出现了 ${matches} 次。` +
+            '要全部替换请显式传 replaceAll=true；只想改其中一处，请把 oldText 扩到足以唯一定位。',
+        );
+      }
+
+      const next = parsed.replaceAll
+        ? contents.split(parsed.oldText).join(parsed.newText)
+        : contents.replace(parsed.oldText, parsed.newText);
+      try {
+        await context.fs.writeFile(guarded.path, next);
+      } catch (error) {
+        return toolFailure('write-failed', `写入失败：${messageOf(error)}`);
+      }
+
+      context.ledger.markRead(guarded.path);
+      return { ok: true, output: `已替换 ${matches} 处，文件：${guarded.path}。` };
+    },
+  };
+}

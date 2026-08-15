@@ -1,0 +1,117 @@
+/**
+ * 缺省的运行接入点：**同进程，但仍然走完整编解码**（design D1）。
+ *
+ * 客户端与服务端之间唯一的通道是 `WireLine`（字符串），因此"帧结构对不对"
+ * 在这里就会露馅，而不是等接了远程传输才发现。这不是形式主义：
+ * `undefined` 字段在 JSON 里会消失、未知类型该不该走逃生舱、版本不匹配该不该拒收——
+ * 这几件事只有解码器说了算，而直传函数调用一件都碰不到。
+ */
+import type { BoundaryGuard, ModelTransport } from '@topos/core';
+
+import { createInProcessTransportPair } from '../transport/inproc.js';
+
+import type { ConnectSpec, RunConnection, RunConnector } from './run.js';
+import { createAgentRunBody, endpointTransport, openProcess } from './runtime.js';
+import { serveRun } from './serve.js';
+import { loadSettings, resolveHome, type BootstrapDeps } from './settings.js';
+
+export interface InProcessConnectorDeps {
+  /** 覆盖端点传输层。**测试注入的就是它**。 */
+  readonly modelTransport?: ModelTransport | undefined;
+  readonly now?: (() => number) | undefined;
+  /** 用户主目录。引导文件住在它下面；**测试注入的就是它**，生产取 `os.homedir()`。 */
+  readonly homedir?: string | undefined;
+  /**
+   * 边界判定器。**缺省没有**——于是缺省不产生任何权限审批。
+   *
+   * 这不是遗漏，是 core 的 design D7 一路传下来的取舍：库不自带默认边界表，
+   * 命令行也不替部署方猜一张。自带一份的两种下场都真实存在——要么把所有部署
+   * 淹在弹窗里，要么让所有部署以为自己受保护。
+   *
+   * 但**必须有这个注入口**：没有它，审批这条链在本宿主上就永远不可能被真的走一遍，
+   * 而审批恰恰是协议里最难事后修改的那部分（改它要同时动应答帧、裁决枚举、
+   * 每个宿主的按键处理）。嵌入本包的部署方在这里给出自己的边界表；
+   * 光跑 `topos run` 的用户仍然一次审批都不会遇到。
+   */
+  readonly boundary?: BoundaryGuard | undefined;
+}
+
+export function createInProcessConnector(deps: InProcessConnectorDeps = {}): RunConnector {
+  return async (spec: ConnectSpec): Promise<RunConnection> => {
+    // **本次运行的那一个**优先：命令层已经解析过数据根，这里再解析一遍只会分叉。
+    const bootstrap: BootstrapDeps = { homedir: spec.homedir ?? deps.homedir };
+    // **设置要在开进程之前读到**，而读设置本身需要一个 `DocStore`——于是这里
+    // 先开一次只用来读、随即关掉。传输层必须在 `openProcess` 那一刻就位
+    // （模型端点是进程级接缝），所以两步没法合成一步。开销是一次对象装配。
+    const config = await loadSettings(spec.env, bootstrap);
+    const transport =
+      deps.modelTransport ??
+      (config.endpoint === undefined
+        ? undefined
+        : endpointTransport(config.endpoint, config.fillUsage));
+    const runtime = openProcess({
+      home: resolveHome(spec.env, bootstrap),
+      env: spec.env,
+      ...(transport === undefined ? {} : { modelTransport: transport }),
+    });
+    const workspaceId = config.workspaceId;
+    // 运行索引**不再由本包登记**：`@topos/core` 已经把它接了过去，
+    // 由组合根在 `createAgent(...).start()` 的第一行写进 `AGENT_HOME` 的 `runs/`。
+    // 这正是当初报「每个宿主都要重做一遍」时希望发生的事——理由与登记时机
+    // （起跑的第一步，崩了也导得出现场）一字未变，只是换了个负责的人。
+    const pair = createInProcessTransportPair();
+
+    const finished = serveRun({
+      server: pair.server,
+      runId: spec.runId,
+      ...(deps.now === undefined ? {} : { now: deps.now }),
+      body: createAgentRunBody({
+        runtime,
+        userId: config.userId,
+        workspaceId,
+        sessionId: spec.sessionId,
+        runId: spec.runId,
+        modelName: config.endpoint?.model ?? '',
+        prompt: spec.prompt,
+        sandboxMode: config.sandboxMode,
+        requiredEnforcement: config.requiredEnforcement,
+        maxTurns: spec.maxTurns,
+        // 可选能力的开关从环境表读，因此它必须一路穿到组合根。
+        env: spec.env,
+        ...(deps.now === undefined ? {} : { now: deps.now }),
+        ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
+      }),
+    }).finally(() => {
+      runtime.dispose();
+    });
+
+    return { client: pair.client, finished };
+  };
+}
+
+/**
+ * 用一个现成的运行体接一次运行。
+ *
+ * 存在的理由是**可测**：脚本化的运行体让"审批三态怎么回传""退出码怎么算"
+ * 这类问题不必先起一个真的模型端点。生产路径走 `createInProcessConnector`。
+ *
+ * **不进 `commands/index.ts`，因而不在包的转出面上**：它是测试替身，
+ * 而且没有给出转出面上还没有的能力——身子就是 `createInProcessTransportPair()`
+ * 加 `serveRun()`，两者都已转出。宿主要脚本化一次运行，自己拼一个即可，
+ * 不必让我们为一个只有测试在用的形状承担破坏性变更的代价。
+ */
+export function createScriptedConnector(
+  body: Parameters<typeof serveRun>[0]['body'],
+  now?: () => number,
+): RunConnector {
+  return async (spec: ConnectSpec): Promise<RunConnection> => {
+    const pair = createInProcessTransportPair();
+    const finished = serveRun({
+      server: pair.server,
+      runId: spec.runId,
+      ...(now === undefined ? {} : { now }),
+      body,
+    });
+    return { client: pair.client, finished };
+  };
+}

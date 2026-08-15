@@ -1,0 +1,46 @@
+{
+  "endpoint": "openai 兼容层（云端）· /v1/chat/completions",
+  "recordedAt": "2026-08-14",
+  "note": "本仓库实测，逐字记录。凭证是当场编的假 key，回显片段 ****-000 来自它，不是真凭证。",
+  "cases": [
+    {
+      "case": "context-overflow",
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "This model's maximum context length is 1048576 tokens. However, you requested 1600100 tokens (1600084 in the messages, 16 in the completion). Please reduce the length of the messages or completion.",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      },
+      "expectedCategory": "context-overflow"
+    },
+    {
+      "case": "model-not-found",
+      "status": 400,
+      "body": {
+        "error": {
+          "message": "The supported API model names are deepseek-v4-pro or deepseek-v4-flash, but you passed no-such-model-xyz.",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      },
+      "expectedCategory": "fatal"
+    },
+    {
+      "case": "auth-echoes-key",
+      "status": 401,
+      "body": {
+        "error": {
+          "message": "Authentication Fails, Your api key: ****-000 is invalid",
+          "type": "authentication_error",
+          "param": null,
+          "code": "invalid_request_error"
+        }
+      },
+      "expectedCategory": "auth"
+    }
+  ]
+}

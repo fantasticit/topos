@@ -1,0 +1,3 @@
+# 覆盖率棘轮：两个包的门槛都是 statements 95 / branches 90 / functions 95 / lines 95。
+# 只允许上调，不允许为了让新代码过关而下调。
+pnpm -r run test:coverage

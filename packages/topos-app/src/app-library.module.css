@@ -1,0 +1,43 @@
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.title {
+  margin: 0 0 12px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.search {
+  flex: 1;
+  min-width: 0;
+}
+
+.search > * {
+  width: 100%;
+}
+
+.group {
+  margin-bottom: 16px;
+}
+
+.table :global(tr[data-library-status='cleaned']) {
+  opacity: 0.55;
+}
+
+.table :global(tr[data-library-id]) {
+  cursor: pointer;
+}
+
+.page iframe,
+.page pre {
+  max-width: 100%;
+}

@@ -1,0 +1,86 @@
+/**
+ * NSlide 共享 ESLint 基础配置（唯一来源）。
+ * 各包的 .eslintrc.cjs 通过 extends 引用本文件，只在本地补充
+ * parser/env/插件等包级差异，禁止再各自复制规则。
+ *
+ * 规则依据：rules/coding-standards.md（命名、圈复杂度、单函数行数、代码风格）。
+ */
+const { styleRules, quoteRule, consoleOff } = require('./eslint.style-rules.cjs');
+
+module.exports = {
+  parser: '@typescript-eslint/parser',
+  parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
+  plugins: ['@typescript-eslint'],
+  extends: ['eslint:recommended', 'plugin:@typescript-eslint/recommended'],
+  env: { es2022: true },
+  rules: {
+    // 复杂度 / 单函数行数 / 单文件行数（coding-standards §1.5）
+    complexity: ['error', { max: 20 }],
+    'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true }],
+    // 单文件行数上限：避免 god file。只算代码行（跳过空行/注释）。超阈存量文件在下方
+    // overrides 里按 ratchet 豁免，随重构逐步移除；新文件与增长一律卡死在 500 行。
+    'max-lines': ['error', { max: 500, skipBlankLines: true, skipComments: true }],
+    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    '@typescript-eslint/no-explicit-any': 'warn',
+    // 代码风格 11 条
+    ...styleRules,
+    ...quoteRule,
+  },
+  overrides: [
+    {
+      // React 组件：圈复杂度放宽到 30，单函数行数不限（JSX 模板）。
+      // 注意：单文件 max-lines 仍作用于 .tsx —— 巨型组件正是要防的对象。
+      files: ['**/*.tsx'],
+      rules: {
+        complexity: ['error', { max: 30 }],
+        'max-lines-per-function': 'off',
+      },
+    },
+    {
+      // 测试：长用例常见，关闭行数限制；允许 console
+      files: [
+        '**/*.test.ts',
+        '**/*.test.tsx',
+        '**/*.spec.ts',
+        '**/*.test.js',
+        '**/*.test.mjs',
+        '**/test/**',
+      ],
+      rules: {
+        'max-lines-per-function': 'off',
+        'max-lines': 'off',
+        ...consoleOff,
+      },
+    },
+    {
+      // 脚本 / CLI / 工具：允许 console
+      files: ['**/tools/**', '**/scripts/**', '**/*.cli.ts', '**/*.config.ts', '**/*.config.cjs'],
+      rules: consoleOff,
+    },
+    {
+      // 构建期配置文件（stryker / vitest 等）：允许 @ts- 指令。环境工具会自动给这些 .mjs/.ts
+      // 配置注入 @ts-nocheck（压制对 @stryker-mutator/api 等类型的检查），它们是非业务的构建配置，
+      // 放宽 ban-ts-comment，避免「工具注入 vs 规则禁止」的死循环。
+      files: ['**/stryker.conf.mjs', '**/vitest*.config.ts', '**/*.config.mjs'],
+      rules: { '@typescript-eslint/ban-ts-comment': 'off' },
+    },
+    {
+      // CommonJS 配置文件（.eslintrc.cjs / *.config.cjs）：需要 node 全局，
+      // 且本就用 require / module.exports，关闭对应的 ESM-only 规则。
+      files: ['.eslintrc.cjs', '**/.eslintrc.cjs', '**/*.cjs'],
+      env: { node: true },
+      parserOptions: { sourceType: 'script' },
+      rules: {
+        '@typescript-eslint/no-require-imports': 'off',
+        '@typescript-eslint/no-var-requires': 'off',
+      },
+    },
+  ],
+  ignorePatterns: [
+    'dist',
+    'node_modules',
+    'build',
+    'coverage',
+    'skills/ppt-master/scripts/confirm_ui/',
+  ],
+};

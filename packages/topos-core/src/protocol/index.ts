@@ -1,0 +1,16 @@
+/**
+ * `@topos/core/protocol` —— 零运行时依赖的协议子模块。
+ *
+ * 这里只有类型与纯函数。不 import 任何 `node:` 内置、不碰 Buffer、不读环境变量，
+ * 因此浏览器可以直接引入它，而不需要给运行时打 polyfill。
+ * 该约束由 ESLint（no-restricted-imports）与静态扫描测试双重强制。
+ */
+export * from './events.js';
+export * from './requests.js';
+export * from './frames.js';
+export * from './version.js';
+export * from './codec.js';
+export * from './seq.js';
+export * from './work.js';
+export * from './work-sync.js';
+export * from './subagent.js';

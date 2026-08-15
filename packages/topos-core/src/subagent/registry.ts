@@ -1,0 +1,551 @@
+/**
+ * 子代理的**生命周期账本**：谁在飞、深度多少、谁能掐、掐完什么终态、崩了怎么交代、
+ * 重启后怎么认孤儿。
+ *
+ * 与后台作业（`work/job.ts`）是同一副骨架，理由也是同一条：没有生命周期管理的子代理
+ * 就是一批无法枚举、无法取消、崩溃即丢失的僵尸。四件事一件都不能少——
+ * **起得来、数得清、杀得掉、死了有交代**。
+ *
+ * 三条边界：
+ *
+ *  1. **不造第二棵树**。持久记录就是 `assignee.kind === 'subagent'` 的工作项
+ *     （见 `topos-subagent/proposal.md` 的「状态」节）。于是「枚举整棵后代树」与
+ *     「深度上限」两条从父子链免费得到，且**枚举天然从存储读**——进程内的 Map 只是
+ *     "本进程还握着谁的把手"，不是账本。
+ *  2. **本模块不驱动执行**。起子会话、跑循环是主持人（§5）的活，这里只吃一个注入的
+ *     启动函数，拿它给的 `done` 与 `abort`。换成"向别处委托一轮对话"，本文件一行不改。
+ *  3. **本模块不投递报告**。静默入库还是唤醒父代理是 `subagent/report.ts` 的裁量，
+ *     这里只把结局交出去（`onSettled`）。
+ */
+import type { ExpertName } from '../expert/types.js';
+import {
+  WorkError,
+  type WorkId,
+  type WorkItem,
+  type WorkOperation,
+  type WorkScope,
+  type WorkStatus,
+  type WorkStore,
+} from '../work/types.js';
+
+import {
+  DEFAULT_MAX_SUBAGENT_DEPTH,
+  INTERRUPT_AUTHORITIES,
+  SubagentError,
+  type InterruptAuthority,
+  type RunningSubagent,
+  type SubagentId,
+  type SubagentMode,
+  type SubagentReport,
+  type SubagentSeam,
+  type SubagentSpec,
+  type SubagentStatus,
+} from './types.js';
+
+/** 一次启动的把手。`abort` 必须**真的把它停掉**，不是把记录标一下。 */
+export interface SubagentLaunch {
+  readonly done: Promise<SubagentLaunchOutcome>;
+  abort(reason?: string): void;
+  /** 可续形态的追问通道。一次性形态没有这个方法。 */
+  ask?(question: string): Promise<SubagentLaunchOutcome>;
+}
+
+export type SubagentLaunchOutcome =
+  | { readonly ok: true; readonly summary: string; readonly locator?: string | undefined }
+  | { readonly ok: false; readonly reason: string; readonly summary?: string | undefined };
+
+export type SubagentLauncher = (spec: SubagentSpec) => SubagentLaunch;
+
+/**
+ * 账本上的一条子代理记录。**不是 `RunningSubagent`**：后者带 `startedAt`，而工作项没有
+ * 时间戳字段，重启后那个值根本恢复不出来。宁可不给，也不要给一个重启后就变成谎话的值。
+ */
+export interface SubagentRecord {
+  readonly id: SubagentId;
+  readonly parentId?: WorkId | undefined;
+  readonly expert: ExpertName;
+  readonly mode: SubagentMode;
+  readonly status: SubagentStatus;
+  /** 工作项那一侧的原值。`pending` / `blocked` 都并入 `running`（"尚未收尾"），此处不丢。 */
+  readonly workStatus: WorkStatus;
+  readonly depth: number;
+  readonly task: string;
+  readonly reason?: string | undefined;
+  /** 持有它的运行时实例。**没记就是没记**——判不出孤儿时不许猜。 */
+  readonly lifecycleId?: string | undefined;
+  readonly orphan: boolean;
+}
+
+export interface SubagentRegistryOptions {
+  readonly store: WorkStore;
+  readonly launch: SubagentLauncher;
+  /** 当前运行时实例标识。孤儿判定靠它。 */
+  readonly lifecycleId: string;
+  readonly maxDepth?: number | undefined;
+  /** 谁有权中断。缺省父代理与用户都有权（`INTERRUPT_AUTHORITIES` 的全集）。 */
+  readonly authorities?: readonly InterruptAuthority[] | undefined;
+  /** 中断后等它自行收尾的宽限期。到点仍不收尾就强制记终态。 */
+  readonly interruptGraceMs?: number | undefined;
+  /** 子代理工作项的作用域。缺省会话级。 */
+  readonly scope?: WorkScope | undefined;
+  /** 结局出口。**投递方式不在这里决定**。 */
+  readonly onSettled?: ((report: SubagentReport) => void | Promise<void>) | undefined;
+  readonly now?: (() => number) | undefined;
+}
+
+export interface SubagentRegistry extends SubagentSeam {
+  /** 本进程还握着把手的那些。**枚举账本请用 `descendants`**。 */
+  list(): readonly RunningSubagent[];
+  /** 从存储读整棵后代树；不给根就是全部子代理记录。 */
+  descendants(rootId?: WorkId): Promise<readonly SubagentRecord[]>;
+  depthOf(id: SubagentId): Promise<number>;
+  orphans(): Promise<readonly SubagentRecord[]>;
+  /** 回收孤儿：记终态、写原因。**留痕**——悄悄清掉等于抹掉事故现场。 */
+  reapOrphans(reason?: string): Promise<readonly SubagentRecord[]>;
+  /** 全部中断（运行收尾时用）。 */
+  interruptAll(by: InterruptAuthority, reason?: string): Promise<readonly SubagentId[]>;
+}
+
+export const DEFAULT_INTERRUPT_GRACE_MS = 5_000;
+const TITLE_LIMIT = 120;
+
+const STATUS_TO_WORK: Record<Exclude<SubagentStatus, 'running'>, WorkStatus> = {
+  completed: 'done',
+  failed: 'failed',
+  /** **`cancelled` 而不是 `failed`**：被叫停不是一次失败（与作业同规矩）。 */
+  interrupted: 'cancelled',
+};
+
+// ── 纯函数 ────────────────────────────────────────────────────────────────
+
+function statusOf(status: WorkStatus): SubagentStatus {
+  switch (status) {
+    case 'done':
+      return 'completed';
+    case 'failed':
+      return 'failed';
+    case 'cancelled':
+      return 'interrupted';
+    default:
+      // `pending` / `blocked` / `in_progress` 都是"尚未收尾"。原值留在 `workStatus` 里。
+      return 'running';
+  }
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function titleOf(expert: ExpertName, task: string): string {
+  const body = `子代理 ${expert}：${(task.split('\n')[0] ?? '').trim()}`;
+  return body.length > TITLE_LIMIT ? `${body.slice(0, TITLE_LIMIT - 1)}…` : body;
+}
+
+/** 沿父链数**子代理祖先**的个数。`self` 类工作项不算——模型把待办分成三层，不该消耗子代理预算。 */
+function chainDepth(index: ReadonlyMap<WorkId, WorkItem>, from: WorkId | undefined): number {
+  const seen = new Set<WorkId>();
+  let depth = 0;
+  let cursor = from;
+  while (cursor !== undefined && !seen.has(cursor)) {
+    seen.add(cursor);
+    const item = index.get(cursor);
+    if (item === undefined) {
+      break;
+    }
+    if (item.assignee.kind === 'subagent') {
+      depth += 1;
+    }
+    cursor = item.parentId;
+  }
+  return depth;
+}
+
+function toRecord(
+  item: WorkItem,
+  index: ReadonlyMap<WorkId, WorkItem>,
+  lifecycleId: string,
+): SubagentRecord | undefined {
+  if (item.assignee.kind !== 'subagent') {
+    return undefined;
+  }
+  return {
+    id: item.id,
+    ...(item.parentId === undefined ? {} : { parentId: item.parentId }),
+    expert: item.assignee.expert,
+    mode: item.assignee.mode,
+    status: statusOf(item.status),
+    workStatus: item.status,
+    depth: chainDepth(index, item.id),
+    // 任务正文与收尾原因各占**自己的字段**：从前两者挤在 `detail` 里靠分隔符切，
+    // 改一次分隔符文案，所有读取方一起失效。
+    task: item.detail ?? '',
+    ...(item.terminalReason === undefined ? {} : { reason: item.terminalReason }),
+    ...(item.lifecycleId === undefined ? {} : { lifecycleId: item.lifecycleId }),
+    orphan:
+      item.status === 'in_progress' &&
+      item.lifecycleId !== undefined &&
+      item.lifecycleId !== lifecycleId,
+  };
+}
+
+function under(records: readonly SubagentRecord[], rootId: WorkId): readonly SubagentRecord[] {
+  const parents = new Map(records.map((record) => [record.id, record.parentId]));
+  const isUnder = (id: WorkId): boolean => {
+    const seen = new Set<WorkId>([id]);
+    let cursor = parents.get(id);
+    while (cursor !== undefined && !seen.has(cursor)) {
+      if (cursor === rootId) {
+        return true;
+      }
+      seen.add(cursor);
+      cursor = parents.get(cursor);
+    }
+    return false;
+  };
+  return records.filter((record) => isUnder(record.id));
+}
+
+/** 等一个 promise，超时就返回 false。**必须清掉定时器**，否则进程退不出去。 */
+async function within(promise: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  try {
+    return await Promise.race([promise.then(() => true), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ── 内部状态 ──────────────────────────────────────────────────────────────
+
+interface Entry {
+  readonly running: RunningSubagent;
+  readonly launch: SubagentLaunch;
+  readonly task: string;
+  interrupted: boolean;
+  interruptReason?: string | undefined;
+  settled: boolean;
+  finished: Promise<void>;
+}
+
+interface Ctx {
+  readonly store: WorkStore;
+  readonly launch: SubagentLauncher;
+  readonly lifecycleId: string;
+  readonly maxDepth: number;
+  readonly graceMs: number;
+  readonly scope: WorkScope;
+  readonly now: () => number;
+  readonly authorities: ReadonlySet<string>;
+  readonly running: Map<SubagentId, Entry>;
+  readonly onSettled?: ((report: SubagentReport) => void | Promise<void>) | undefined;
+}
+
+async function commit(ctx: Ctx, operations: readonly WorkOperation[]): Promise<void> {
+  const result = await ctx.store.apply(operations);
+  if (!result.ok) {
+    // 原样抬出树那一侧的码与文案：它已经说清了是谁占着位置、该去标哪个字段。
+    // 在这里翻译一遍只会让同一件事有两种说法。
+    throw new WorkError(result.code, result.message);
+  }
+}
+
+async function readRecords(ctx: Ctx): Promise<readonly SubagentRecord[]> {
+  const items = await ctx.store.load();
+  const index = new Map(items.map((item) => [item.id, item]));
+  const records: SubagentRecord[] = [];
+  for (const item of items) {
+    const record = toRecord(item, index, ctx.lifecycleId);
+    if (record !== undefined) {
+      records.push(record);
+    }
+  }
+  return records;
+}
+
+async function findRecord(ctx: Ctx, id: SubagentId): Promise<SubagentRecord> {
+  const record = (await readRecords(ctx)).find((current) => current.id === id);
+  if (record === undefined) {
+    throw new SubagentError('subagent-not-found', `没有子代理 ${id}`);
+  }
+  return record;
+}
+
+function terminalOf(
+  entry: Entry,
+  outcome: SubagentLaunchOutcome,
+): Exclude<SubagentStatus, 'running'> {
+  if (entry.interrupted) {
+    return 'interrupted';
+  }
+  return outcome.ok ? 'completed' : 'failed';
+}
+
+function settleReason(
+  entry: Entry,
+  outcome: SubagentLaunchOutcome,
+  forced: boolean,
+  graceMs: number,
+): string | undefined {
+  if (entry.interrupted) {
+    const base = entry.interruptReason ?? '被有权方中断';
+    return forced ? `${base}；中断后未在 ${graceMs}ms 宽限期内自行收尾，已强制记为终态` : base;
+  }
+  return outcome.ok ? undefined : outcome.reason;
+}
+
+async function settleEntry(
+  ctx: Ctx,
+  entry: Entry,
+  outcome: SubagentLaunchOutcome,
+  forced = false,
+): Promise<void> {
+  if (entry.settled) {
+    return;
+  }
+  entry.settled = true;
+  ctx.running.delete(entry.running.id);
+  const status = terminalOf(entry, outcome);
+  const reason = settleReason(entry, outcome, forced, ctx.graceMs);
+  await commit(ctx, [
+    {
+      kind: 'update',
+      id: entry.running.id,
+      status: STATUS_TO_WORK[status],
+      // 收尾原因进**自己的字段**，不与任务正文挤在 `detail` 里（`WorkItem.terminalReason`）。
+      ...(reason === undefined ? {} : { terminalReason: reason }),
+    },
+  ]);
+  await ctx.onSettled?.({
+    id: entry.running.id,
+    status,
+    summary: outcome.summary ?? '',
+    ...(outcome.ok && outcome.locator !== undefined ? { locator: outcome.locator } : {}),
+    ...(reason === undefined ? {} : { reason }),
+  });
+}
+
+// ── 三个动作 ──────────────────────────────────────────────────────────────
+
+async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> {
+  const items = await ctx.store.load();
+  const depth = chainDepth(new Map(items.map((item) => [item.id, item])), spec.parentId) + 1;
+  if (depth > ctx.maxDepth) {
+    throw new SubagentError(
+      'depth-exceeded',
+      `子代理 ${spec.id} 的嵌套深度会达到 ${depth}，超过上限 ${ctx.maxDepth}；` +
+        `改由当前这一层自己做，或把工作拆到更浅的位置`,
+    );
+  }
+  const item: WorkItem = {
+    id: spec.id,
+    ...(spec.parentId === undefined ? {} : { parentId: spec.parentId }),
+    title: titleOf(spec.expert, spec.task),
+    detail: spec.task,
+    status: 'in_progress',
+    scope: ctx.scope,
+    assignee: { kind: 'subagent', expert: spec.expert, mode: spec.mode },
+    origin: { kind: 'model' },
+    // 记下持有者：没有它，一条重启后仍写着"进行中"的记录没有任何办法自证。
+    lifecycleId: ctx.lifecycleId,
+  };
+  await commit(ctx, [{ kind: 'create', item }]);
+
+  const info: RunningSubagent = {
+    id: spec.id,
+    expert: spec.expert,
+    mode: spec.mode,
+    startedAt: ctx.now(),
+    depth,
+  };
+  let handle: SubagentLaunch;
+  try {
+    handle = ctx.launch(spec);
+  } catch (error) {
+    // 起不来也要有交代：不给的话这一项会永远停在进行中，而它从来没跑起来过。
+    await commit(ctx, [
+      {
+        kind: 'update',
+        id: spec.id,
+        status: 'failed',
+        terminalReason: `子代理没能启动：${messageOf(error)}`,
+      },
+    ]);
+    throw error;
+  }
+  const entry: Entry = {
+    running: info,
+    launch: handle,
+    task: spec.task,
+    interrupted: false,
+    settled: false,
+    finished: Promise.resolve(),
+  };
+  ctx.running.set(spec.id, entry);
+  // **不 await**：起子代理这件事本身要立刻返回。
+  entry.finished = (async () => {
+    try {
+      await settleEntry(ctx, entry, await handle.done);
+    } catch (error) {
+      await settleEntry(ctx, entry, { ok: false, reason: `子代理异常收场：${messageOf(error)}` });
+    }
+  })();
+  return info;
+}
+
+async function interruptOne(
+  ctx: Ctx,
+  id: SubagentId,
+  by: InterruptAuthority,
+  reason?: string,
+): Promise<boolean> {
+  // 权限先判：无权方连"这个子代理是不是已经跑完了"都不该探得到。
+  if (!ctx.authorities.has(by)) {
+    throw new SubagentError(
+      'interrupt-forbidden',
+      `${String(by)} 无权中断子代理 ${id}；本运行时允许的中断方是 ${[...ctx.authorities].join(' / ')}`,
+    );
+  }
+  const entry = ctx.running.get(id);
+  if (entry === undefined) {
+    // 不在本进程手里：先确认它确实存在——返回假会把"打错标识"与"它刚好跑完了"
+    // 混成同一件事，而模型只有前一种情况能自救。
+    await findRecord(ctx, id);
+    // 已收尾：**幂等的假，不是错误**。"用户按下停止"与"它刚好跑完"是一次正常竞态，
+    // 两边都没做错事。在飞但把手不在本进程（孤儿）也返回假——本进程掐不到它，
+    // 报真就是撒谎；那是 `reapOrphans` 的活。
+    return false;
+  }
+  entry.interrupted = true;
+  entry.interruptReason = reason;
+  entry.launch.abort(reason);
+  if (!(await within(entry.finished, ctx.graceMs))) {
+    await settleEntry(ctx, entry, { ok: false, reason: reason ?? '被有权方中断' }, true);
+  }
+  return true;
+}
+
+async function askOne(ctx: Ctx, id: SubagentId, question: string): Promise<SubagentReport> {
+  const record = await findRecord(ctx, id);
+  if (record.mode !== 'continuable') {
+    throw new SubagentError(
+      'not-continuable',
+      `子代理 ${id} 是一次性形态，只回报一次结论；要追问请以 continuable 形态起它`,
+    );
+  }
+  if (record.status !== 'running') {
+    throw new SubagentError('already-terminal', `子代理 ${id} 已以 ${record.status} 收尾`);
+  }
+  const entry = ctx.running.get(id);
+  if (entry?.launch.ask === undefined) {
+    throw new SubagentError(
+      'subagent-not-found',
+      `本进程里没有子代理 ${id} 的会话；可续形态不跨进程存活`,
+    );
+  }
+  const outcome = await entry.launch
+    .ask(question)
+    .catch((error: unknown): SubagentLaunchOutcome => ({ ok: false, reason: messageOf(error) }));
+  if (!outcome.ok) {
+    // 追问这一轮炸了就把它整个记成失败：本层无从判断那是不是一次瞬时故障，
+    // 而"报告说失败、账本说在飞"这种自相矛盾比多杀一个子代理更贵。
+    await settleEntry(ctx, entry, outcome);
+    return { id, status: 'failed', summary: outcome.summary ?? '', reason: outcome.reason };
+  }
+  return {
+    id,
+    status: 'completed',
+    summary: outcome.summary,
+    ...(outcome.locator === undefined ? {} : { locator: outcome.locator }),
+  };
+}
+
+async function reapOn(ctx: Ctx, reason?: string): Promise<readonly SubagentRecord[]> {
+  // **只收直接判得出的孤儿**，不顺带把后代一起收：同一个死掉的实例起的后代本来就
+  // 带着同一个陌生的 lifecycleId，会被这条判据自己捞到；而"没记持有者"或"记的是
+  // 当前实例"的后代，回收它就是在杀一个可能正在跑的活。
+  const orphans = (await readRecords(ctx)).filter((record) => record.orphan);
+  if (orphans.length === 0) {
+    return [];
+  }
+  // **祖先在前**：一个孤儿父项被记成 failed 时，终态不变量会把它的同域后代整棵
+  // 级联成 cancelled——那些后代因此已经了结，再对它们发一次 update 会撞上
+  // 「终态项必须先 reopen」。按深度排序 + 逐条跳过已终结的，让级联替我们做完的部分
+  // 不被重做一遍。**不能改成一次批量提交**：批量里后面那几条看到的仍是级联前的状态。
+  const ordered = [...orphans].sort((left, right) => left.depth - right.depth);
+  const reaped: SubagentRecord[] = [];
+  for (const record of ordered) {
+    const current = (await readRecords(ctx)).find((entry) => entry.id === record.id);
+    if (current === undefined || current.workStatus !== 'in_progress') {
+      // 已被级联收尾：它仍然算这次回收的战果，只是不必再写一次。
+      if (current !== undefined) {
+        reaped.push(current);
+      }
+      continue;
+    }
+    await commit(ctx, [
+      {
+        kind: 'update' as const,
+        id: record.id,
+        status: 'failed' as const,
+        terminalReason:
+          reason ??
+          `持有它的运行时实例 ${record.lifecycleId ?? '(未记)'} 已结束，该子代理被判定为未完成并放弃`,
+      },
+    ]);
+    reaped.push(record);
+  }
+  return reaped;
+}
+
+export function createSubagentRegistry(options: SubagentRegistryOptions): SubagentRegistry {
+  const ctx: Ctx = {
+    store: options.store,
+    launch: options.launch,
+    lifecycleId: options.lifecycleId,
+    maxDepth: options.maxDepth ?? DEFAULT_MAX_SUBAGENT_DEPTH,
+    graceMs: options.interruptGraceMs ?? DEFAULT_INTERRUPT_GRACE_MS,
+    scope: options.scope ?? 'session',
+    now: options.now ?? ((): number => Date.now()),
+    authorities: new Set<string>(options.authorities ?? INTERRUPT_AUTHORITIES),
+    running: new Map<SubagentId, Entry>(),
+    onSettled: options.onSettled,
+  };
+
+  return Object.freeze({
+    start: (spec: SubagentSpec): Promise<RunningSubagent> => startOne(ctx, spec),
+    ask: (id: SubagentId, question: string): Promise<SubagentReport> => askOne(ctx, id, question),
+    interrupt: (id: SubagentId, by: InterruptAuthority, reason?: string): Promise<boolean> =>
+      interruptOne(ctx, id, by, reason),
+    reapOrphans: (reason?: string): Promise<readonly SubagentRecord[]> => reapOn(ctx, reason),
+
+    list(): readonly RunningSubagent[] {
+      return [...ctx.running.values()].map((entry) => entry.running);
+    },
+
+    async descendants(rootId?: WorkId): Promise<readonly SubagentRecord[]> {
+      const records = await readRecords(ctx);
+      return rootId === undefined ? records : under(records, rootId);
+    },
+
+    async depthOf(id: SubagentId): Promise<number> {
+      return (await findRecord(ctx, id)).depth;
+    },
+
+    async orphans(): Promise<readonly SubagentRecord[]> {
+      return (await readRecords(ctx)).filter((record) => record.orphan);
+    },
+
+    async interruptAll(by: InterruptAuthority, reason?: string): Promise<readonly SubagentId[]> {
+      const stopped: SubagentId[] = [];
+      for (const id of [...ctx.running.keys()]) {
+        if (await interruptOne(ctx, id, by, reason)) {
+          stopped.push(id);
+        }
+      }
+      return stopped;
+    },
+  });
+}

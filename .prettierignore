@@ -1,0 +1,2 @@
+# 评测夹具：故意损坏的 JSON，prettier 无法解析
+eval/fixtures/c07-fix-json/broken.json

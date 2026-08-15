@@ -1,0 +1,14 @@
+{
+  "name": "eslint-plugin-topos",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Topos 本地 ESLint 规则（测试质量等机器护栏）",
+  "main": "index.cjs",
+  "license": "MIT",
+  "scripts": {
+    "test": "node index.test.cjs"
+  },
+  "devDependencies": {
+    "eslint": "^8.57.0"
+  }
+}

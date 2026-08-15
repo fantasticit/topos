@@ -1,0 +1,61 @@
+.root {
+  height: 100%;
+  overflow: hidden;
+}
+
+.root :global(.ant-layout) {
+  height: 100%;
+  min-height: 0;
+  background: hsl(var(--background));
+}
+
+.frame {
+  height: 100%;
+  overflow: hidden;
+}
+
+.main {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: hsl(var(--card));
+}
+
+.dock {
+  flex-shrink: 0;
+  width: 100%;
+}
+
+.dockCenter {
+  display: flex;
+  justify-content: center;
+}
+
+.dockBottom {
+  padding: 8px 40px 20px;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 32px 40px 24px;
+}
+
+.bodyCentered {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}

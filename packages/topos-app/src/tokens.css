@@ -1,0 +1,40 @@
+:root {
+  --background: 0 0% 95%;
+  --foreground: 0 0% 12%;
+  --muted: 0 0% 90%;
+  --accent: 0 0% 12%;
+  --card: 0 0% 100%;
+  --border: 0 0% 92%;
+  --brand: 0 0% 12%;
+  --motion: 160ms ease;
+  --z-raised: 10;
+  --z-overlay: 20;
+}
+
+:root[data-scheme='dark'] {
+  --background: 0 0% 8%;
+  --foreground: 0 0% 96%;
+  --muted: 0 0% 14%;
+  --accent: 0 0% 96%;
+  --card: 0 0% 11%;
+  --border: 0 0% 18%;
+  --brand: 0 0% 96%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0.01ms;
+  }
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.5;
+}

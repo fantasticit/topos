@@ -1,0 +1,226 @@
+/**
+ * Agent 请求：服务端向客户端要一个答复，运行在此阻塞。
+ *
+ * 只有两类——权限审批与用户提问。多一类就意味着 UI 要多写一条分支，
+ * 而绝大多数"新请求"其实是提问的变体。
+ */
+
+/**
+ * 边界穿越的类型。**枚举，不是自由文本**：
+ * 界面靠 `kind` 决定怎么渲染、宿主靠 `kind` 决定默认策略，
+ * 一旦退化成人类可读的句子，两边都只能去做字符串匹配。
+ */
+export const BOUNDARY_VIOLATION_KINDS = [
+  'path.outside',
+  'network.egress',
+  'delete.bulk',
+  'host.tool',
+  'quota',
+] as const;
+export type BoundaryViolationKind = (typeof BOUNDARY_VIOLATION_KINDS)[number];
+
+/**
+ * 拒绝**是谁做出的**。两类事实性质完全不同，界面与运维都要靠它分流（design D13）：
+ *
+ * |            | `policy`（路径判定）        | `kernel`（内核强制）           |
+ * |------------|-----------------------------|--------------------------------|
+ * | 性质       | 我们的规则**推断**它越界    | 系统**事实上**拦下了它         |
+ * | 可靠性     | 可能误判；存在 TOCTOU 时间窗| 不可绕过                       |
+ * | 审批的意义 | 问用户是否放行是有意义的    | 问了也没用——除非放宽模式重试  |
+ * | 诊断含义   | 可能是我们的 bug            | 说明沙箱正在工作               |
+ *
+ * 不做这个区分的后果很具体：界面无法决定该不该弹审批框，运维无法从日志区分
+ * 「策略太严」和「有人在试探边界」。
+ */
+export const VIOLATION_SOURCES = ['policy', 'kernel'] as const;
+export type ViolationSource = (typeof VIOLATION_SOURCES)[number];
+
+/**
+ * 所有边界类型共有的来源标注。
+ *
+ * **可选**：本字段是次版本增补，老发送端不会发它，收到时字段缺失是合法的
+ * （见 `version.ts` 对次版本的约定）。缺失表示**来源未声明**，
+ * 而 `isKernelEnforced` 对未声明一律返回 `false`——把一个可能误判的推断
+ * 当成内核事实，正是这个字段要防的事。
+ */
+export interface ViolationSourceFields {
+  readonly enforcedBy?: ViolationSource;
+}
+
+export const ACCESS_MODES = ['read', 'write'] as const;
+export type AccessMode = (typeof ACCESS_MODES)[number];
+
+export const QUOTA_RESOURCES = ['tokens', 'turns', 'time', 'cost'] as const;
+export type QuotaResource = (typeof QUOTA_RESOURCES)[number];
+
+/** 读写落在工作区根之外。 */
+export interface PathOutsideViolation extends ViolationSourceFields {
+  readonly kind: 'path.outside';
+  readonly path: string;
+  readonly workspaceRoot: string;
+  readonly access: AccessMode;
+}
+
+/** 出网。`host` 不做解析，原样呈现给用户判断。 */
+export interface NetworkEgressViolation extends ViolationSourceFields {
+  readonly kind: 'network.egress';
+  readonly host: string;
+  readonly port?: number;
+  readonly protocol?: string;
+}
+
+/** 批量删除。`count` 独立于 `paths`——后者可截断，前者必须是真实总数。 */
+export interface DeleteBulkViolation extends ViolationSourceFields {
+  readonly kind: 'delete.bulk';
+  readonly count: number;
+  readonly paths: readonly string[];
+  readonly root?: string;
+}
+
+/** 调用宿主提供的工具（可产生工作区之外的副作用）。 */
+export interface HostToolViolation extends ViolationSourceFields {
+  readonly kind: 'host.tool';
+  readonly tool: string;
+  readonly scope?: string;
+}
+
+/** 触及预算上限，需要用户决定是否放行。 */
+export interface QuotaViolation extends ViolationSourceFields {
+  readonly kind: 'quota';
+  readonly resource: QuotaResource;
+  readonly limit: number;
+  readonly requested: number;
+}
+
+/**
+ * 判定是否为**内核事实上**拦下的越界。
+ *
+ * 来源未声明时返回 `false`：把推断当事实，会让界面对一个可能是我们自己 bug 的
+ * 拒绝放弃询问用户。宁可多问一次，也不能少问。
+ */
+export function isKernelEnforced(violation: ViolationSourceFields): boolean {
+  return violation.enforcedBy === 'kernel';
+}
+
+export type BoundaryViolation =
+  | PathOutsideViolation
+  | NetworkEgressViolation
+  | DeleteBulkViolation
+  | HostToolViolation
+  | QuotaViolation;
+
+/**
+ * 审批四态。
+ *
+ * `unavailable` = **没有可用的应答通道**（无交互界面、无人值守），
+ * 它不是"用户拒绝"。把两者混同，等于让无人值守环境永远表现得像被人否决，
+ * 调用方也就无从选择"降级执行"或"挂起等人"这类策略。
+ */
+export const APPROVAL_DECISIONS = ['allowed-once', 'rejected', 'cancelled', 'unavailable'] as const;
+export type ApprovalDecision = (typeof APPROVAL_DECISIONS)[number];
+
+/** 是否放行。只有 `allowed-once` 为真。 */
+export function isApproved(decision: ApprovalDecision): boolean {
+  return decision === 'allowed-once';
+}
+
+/** 是否存在应答通道。用于把"没人可问"与"问了被否"区分开。 */
+export function hasApprovalChannel(decision: ApprovalDecision): boolean {
+  return decision !== 'unavailable';
+}
+
+export interface PermissionRequest {
+  readonly type: 'permission';
+  readonly violation: BoundaryViolation;
+  /** 触发审批的工具调用，便于界面把审批挂在对应的调用卡片上。 */
+  readonly callId?: string;
+  readonly toolName?: string;
+}
+
+export interface InputChoice {
+  readonly id: string;
+  readonly label: string;
+}
+
+export interface InputRequest {
+  readonly type: 'input';
+  readonly prompt: string;
+  /** 给定选项时界面可渲染成选择题；为空则是自由文本。 */
+  readonly choices?: readonly InputChoice[];
+  readonly multiline?: boolean;
+  readonly defaultValue?: string;
+}
+
+/** 协议本版已定义的全部请求。 */
+export type KnownAgentRequest = PermissionRequest | InputRequest;
+
+/**
+ * 未知请求的保留类型名。语义与 `UNKNOWN_EVENT_TYPE` 完全一致：
+ * 保留字面量做判别值，既让未知类型解码成功，又不牺牲 switch 的穷尽性检查。
+ */
+export const UNKNOWN_REQUEST_TYPE = '$unknown';
+
+/**
+ * 逃生舱：本端不认识的请求，载荷原样保留。
+ *
+ * 界面拿它无法渲染具体交互，但**仍拿得到帧上的 `id`**，因此可以照常回一个
+ * `{ type: 'input', outcome: 'unavailable' }`——"没有可用的应答通道"正是这种情形的准确描述。
+ * 也正因为总有这条退路，应答载荷（`ReplyPayload`）不需要逃生舱：它只回应本端确实发出过的请求。
+ */
+export interface UnknownAgentRequest {
+  readonly type: typeof UNKNOWN_REQUEST_TYPE;
+  readonly unknownType: string;
+  readonly payload: unknown;
+}
+
+export type AgentRequest = KnownAgentRequest | UnknownAgentRequest;
+
+export type KnownAgentRequestType = KnownAgentRequest['type'];
+export type AgentRequestType = AgentRequest['type'];
+
+/** 同 `KNOWN_EVENT_TYPES`：漏登记一个已知类型即编译失败。 */
+const KNOWN_REQUEST_TYPES: Readonly<Record<KnownAgentRequestType, true>> = {
+  permission: true,
+  input: true,
+};
+
+export const AGENT_REQUEST_TYPES = Object.keys(
+  KNOWN_REQUEST_TYPES,
+) as readonly KnownAgentRequestType[];
+
+/** 只认协议已定义的请求类型；逃生舱的保留名不算已知类型。 */
+export function isAgentRequestType(value: unknown): value is KnownAgentRequestType {
+  return typeof value === 'string' && Object.hasOwn(KNOWN_REQUEST_TYPES, value);
+}
+
+export function unknownAgentRequest(unknownType: string, payload: unknown): UnknownAgentRequest {
+  return { type: UNKNOWN_REQUEST_TYPE, unknownType, payload };
+}
+
+export function isUnknownAgentRequest(request: AgentRequest): request is UnknownAgentRequest {
+  return request.type === UNKNOWN_REQUEST_TYPE;
+}
+
+export function isKnownAgentRequest(request: AgentRequest): request is KnownAgentRequest {
+  return request.type !== UNKNOWN_REQUEST_TYPE;
+}
+
+export interface PermissionReply {
+  readonly type: 'permission';
+  readonly decision: ApprovalDecision;
+  readonly reason?: string;
+}
+
+/** 提问的结局与审批同构：答了 / 取消 / 无通道。 */
+export const INPUT_OUTCOMES = ['answered', 'cancelled', 'unavailable'] as const;
+export type InputOutcome = (typeof INPUT_OUTCOMES)[number];
+
+export interface InputReply {
+  readonly type: 'input';
+  readonly outcome: InputOutcome;
+  /** 仅 `outcome === 'answered'` 时有意义。 */
+  readonly value?: string;
+  readonly choiceId?: string;
+}
+
+export type ReplyPayload = PermissionReply | InputReply;

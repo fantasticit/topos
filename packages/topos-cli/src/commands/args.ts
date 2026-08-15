@@ -1,0 +1,435 @@
+/**
+ * 命令面的参数解析（design D2）。
+ *
+ * **手写而不是引入 commander / yargs**：依赖白名单只允许渲染库，禁止应用框架
+ * （`test/package/dependency-audit.test.ts` 卡死这条）。界线不在体量，在谁做决定——
+ * 参数框架会开始决定命令怎么组织、帮助怎么生成、错误怎么报，而这些正是
+ * 「退出码 2 表示参数错误且未发起模型调用」这条契约要自己说了算的地方。
+ *
+ * 解析**不做任何 I/O、也不读环境**：它把 argv 变成一个结构，仅此而已。
+ * 于是"这串参数意味着什么"可以被完整地单测，不必起一个进程。
+ */
+
+export const TRANSPORTS = ['inproc', 'stdio'] as const;
+export type TransportKind = (typeof TRANSPORTS)[number];
+
+export interface RunArgs {
+  readonly kind: 'run';
+  /** 直接给在命令行上的任务。与 `promptFile` 二选一。 */
+  readonly prompt: string | undefined;
+  readonly promptFile: string | undefined;
+  /** 帧以 JSON 行输出到标准输出。**它蕴含非交互**：管道对面没有人可问。 */
+  readonly json: boolean;
+  /** 显式指定交互与否；缺省时由是否连着终端决定。 */
+  readonly interactive: boolean | undefined;
+  readonly maxTurns: number | undefined;
+  readonly sessionId: string | undefined;
+  readonly transport: TransportKind;
+}
+
+/**
+ * `artifact list` 的筛选条件。
+ *
+ * `artifactKind` 而不是 `kind`：这个结构外面那一层的判别字段已经叫 `kind` 了，
+ * 两个同名字段挨着放，读的人迟早会拿错一个。
+ *
+ * **一律不做取值校验**：粗分类的取值集合归 `@topos/core` 所有，命令行照抄一份，
+ * 两边迟早漂移——漂移的表现是一个完全合法的新分类被参数解析当场拒掉。
+ * 认不出的分类交给资料库去筛，结果是"没有匹配"，那是一句诚实的话。
+ */
+export interface ArtifactFilter {
+  readonly runId: string | undefined;
+  readonly artifactKind: string | undefined;
+  readonly label: string | undefined;
+  /** 展开版本链的历史环节。缺省只列每条链的最新一环。 */
+  readonly history: boolean;
+}
+
+export type ParsedCommand =
+  | { readonly kind: 'help' }
+  | { readonly kind: 'version' }
+  | RunArgs
+  | { readonly kind: 'replay'; readonly sessionId: string }
+  | {
+      readonly kind: 'report';
+      readonly runId: string;
+      readonly out: string | undefined;
+      /** **缺省 false**：默认不含工作区文件正文（design D5）。 */
+      readonly includeFiles: boolean;
+    }
+  | { readonly kind: 'doctor' }
+  | { readonly kind: 'init' }
+  | { readonly kind: 'skill'; readonly action: 'list' }
+  | { readonly kind: 'skill'; readonly action: 'remove'; readonly name: string }
+  | {
+      readonly kind: 'skill';
+      readonly action: 'add';
+      readonly source: string;
+      readonly as: string | undefined;
+      readonly force: boolean;
+    }
+  | { readonly kind: 'artifact'; readonly action: 'list'; readonly filter: ArtifactFilter }
+  | { readonly kind: 'artifact'; readonly action: 'show'; readonly id: string }
+  | {
+      readonly kind: 'artifact';
+      readonly action: 'get';
+      readonly id: string;
+      /** 落点目录。缺省当前目录——**它是命令自己的默认值**，不在解析里替换掉。 */
+      readonly out: string | undefined;
+    }
+  | { readonly kind: 'library'; readonly search: string | undefined }
+  | { readonly kind: 'ws'; readonly action: 'list' }
+  | { readonly kind: 'ws'; readonly action: 'use' | 'new'; readonly workspaceId: string }
+  /** 参数错误：**未发起任何模型调用**，退出码 2。 */
+  | { readonly kind: 'usage-error'; readonly message: string };
+
+function usageError(message: string): ParsedCommand {
+  return { kind: 'usage-error', message };
+}
+
+/**
+ * 取 `--flag value` 里的 value。
+ *
+ * 缺值返回 `undefined` 而不是空串：`--session` 后面跟着下一个开关时，
+ * "当成空串"会静默地开出一个 id 为空的会话，而报错只需要多写一行。
+ */
+function valueAt(argv: readonly string[], index: number): string | undefined {
+  const value = argv[index];
+  return value === undefined || value.startsWith('-') ? undefined : value;
+}
+
+interface RunAccumulator {
+  prompt: string | undefined;
+  promptFile: string | undefined;
+  json: boolean;
+  interactive: boolean | undefined;
+  maxTurns: number | undefined;
+  sessionId: string | undefined;
+  transport: TransportKind;
+  error: string | undefined;
+}
+
+function parseRunFlag(acc: RunAccumulator, argv: readonly string[], index: number): number {
+  const token = argv[index] ?? '';
+  const take = (): string | undefined => valueAt(argv, index + 1);
+  if (token === '--json') {
+    acc.json = true;
+    return index + 1;
+  }
+  if (token === '--interactive' || token === '--no-interactive') {
+    acc.interactive = token === '--interactive';
+    return index + 1;
+  }
+  if (token === '-p' || token === '--prompt-file') {
+    acc.promptFile = take();
+    acc.error = acc.promptFile === undefined ? `${token} 需要一个文件路径` : acc.error;
+    return index + 2;
+  }
+  if (token === '--max-turns') {
+    const raw = take();
+    const parsed = raw === undefined ? Number.NaN : Number.parseInt(raw, 10);
+    if (!Number.isInteger(parsed) || parsed <= 0) {
+      acc.error = `--max-turns 需要一个正整数，收到：${raw ?? '（空）'}`;
+    } else {
+      acc.maxTurns = parsed;
+    }
+    return index + 2;
+  }
+  if (token === '--session') {
+    acc.sessionId = take();
+    acc.error = acc.sessionId === undefined ? '--session 需要一个会话标识' : acc.error;
+    return index + 2;
+  }
+  if (token === '--transport') {
+    const raw = take();
+    if (raw === undefined || !(TRANSPORTS as readonly string[]).includes(raw)) {
+      acc.error = `--transport 只接受 ${TRANSPORTS.join(' / ')}，收到：${raw ?? '（空）'}`;
+    } else {
+      acc.transport = raw as TransportKind;
+    }
+    return index + 2;
+  }
+  acc.error = `未知参数：${token}`;
+  return index + 1;
+}
+
+function parseRun(argv: readonly string[]): ParsedCommand {
+  const acc: RunAccumulator = {
+    prompt: undefined,
+    promptFile: undefined,
+    json: false,
+    interactive: undefined,
+    maxTurns: undefined,
+    sessionId: undefined,
+    transport: 'inproc',
+    error: undefined,
+  };
+  let index = 0;
+  while (index < argv.length) {
+    const token = argv[index] ?? '';
+    if (token.startsWith('-')) {
+      index = parseRunFlag(acc, argv, index);
+      continue;
+    }
+    // 位置参数即任务本身。多给一个不是"拼起来"，是用户搞错了——
+    // 悄悄拼接会让引号写漏的那次运行跑一个和用户以为的不一样的任务。
+    acc.error = acc.prompt === undefined ? acc.error : `run 只接受一个任务描述：${token}`;
+    acc.prompt = acc.prompt ?? token;
+    index += 1;
+  }
+  if (acc.error !== undefined) {
+    return usageError(acc.error);
+  }
+  if (acc.prompt !== undefined && acc.promptFile !== undefined) {
+    return usageError('任务描述与 -p 只能给一个');
+  }
+  return {
+    kind: 'run',
+    prompt: acc.prompt,
+    promptFile: acc.promptFile,
+    json: acc.json,
+    interactive: acc.interactive,
+    maxTurns: acc.maxTurns,
+    sessionId: acc.sessionId,
+    transport: acc.transport,
+  };
+}
+
+/**
+ * `report <runId> [--out <路径>] [--include-files]`。
+ *
+ * `--include-files` 是**一个显式开关，没有反向开关**：默认不含正文这件事
+ * 不该有第二种表达方式，`--no-include-files` 只会让人以为存在某个会打开它的配置。
+ */
+function parseReport(argv: readonly string[]): ParsedCommand {
+  const runId = argv[0];
+  if (runId === undefined || runId.startsWith('-')) {
+    return usageError('report 需要一个运行标识');
+  }
+  let out: string | undefined;
+  let includeFiles = false;
+  let index = 1;
+  while (index < argv.length) {
+    const token = argv[index] ?? '';
+    if (token === '--include-files') {
+      includeFiles = true;
+      index += 1;
+      continue;
+    }
+    if (token === '--out') {
+      out = valueAt(argv, index + 1);
+      if (out === undefined) {
+        return usageError('--out 需要一个文件路径');
+      }
+      index += 2;
+      continue;
+    }
+    return usageError(`未知参数：${token}`);
+  }
+  return { kind: 'report', runId, out, includeFiles };
+}
+
+function parseWs(argv: readonly string[]): ParsedCommand {
+  const action = argv[0];
+  const target = argv[1];
+  if (action === 'list') {
+    return { kind: 'ws', action: 'list' };
+  }
+  if (action === 'use' || action === 'new') {
+    return target === undefined || target.startsWith('-')
+      ? usageError(`ws ${action} 需要一个工作区标识`)
+      : { kind: 'ws', action, workspaceId: target };
+  }
+  return usageError(`ws 只有 list / use / new 三个子命令，收到：${action ?? '（空）'}`);
+}
+
+/** `artifact list` 的四个筛选开关。认不出的开关是参数错误，不静默忽略。 */
+function parseArtifactList(argv: readonly string[]): ParsedCommand {
+  const filter = {
+    runId: undefined as string | undefined,
+    artifactKind: undefined as string | undefined,
+    label: undefined as string | undefined,
+    history: false,
+  };
+  const takers: Readonly<Record<string, 'runId' | 'artifactKind' | 'label'>> = {
+    '--run': 'runId',
+    '--kind': 'artifactKind',
+    '--label': 'label',
+  };
+  let index = 0;
+  while (index < argv.length) {
+    const token = argv[index] ?? '';
+    if (token === '--history') {
+      filter.history = true;
+      index += 1;
+      continue;
+    }
+    const field = takers[token];
+    if (field === undefined) {
+      return usageError(`未知参数：${token}`);
+    }
+    const value = valueAt(argv, index + 1);
+    if (value === undefined) {
+      return usageError(`${token} 需要一个值`);
+    }
+    filter[field] = value;
+    index += 2;
+  }
+  return { kind: 'artifact', action: 'list', filter };
+}
+
+/**
+ * `artifact show|get <id>`。
+ *
+ * **缺标识一律是参数错误**，不给"默认取最近那一件"的猜测：猜错的后果是用户
+ * 把一件不相干的东西取到了本地，而他以为自己拿到的是刚才那一份。
+ */
+function parseArtifactTarget(action: 'show' | 'get', argv: readonly string[]): ParsedCommand {
+  const id = argv[0];
+  if (id === undefined || id.startsWith('-')) {
+    return usageError(`artifact ${action} 需要一个产物标识`);
+  }
+  if (action === 'show') {
+    return argv.length > 1
+      ? usageError(`未知参数：${String(argv[1])}`)
+      : { kind: 'artifact', action: 'show', id };
+  }
+  let out: string | undefined;
+  let index = 1;
+  while (index < argv.length) {
+    const token = argv[index] ?? '';
+    if (token !== '-o' && token !== '--out') {
+      return usageError(`未知参数：${token}`);
+    }
+    out = valueAt(argv, index + 1);
+    if (out === undefined) {
+      return usageError(`${token} 需要一个目录`);
+    }
+    index += 2;
+  }
+  return { kind: 'artifact', action: 'get', id, out };
+}
+
+function parseArtifact(argv: readonly string[]): ParsedCommand {
+  const action = argv[0];
+  const rest = argv.slice(1);
+  if (action === 'list') {
+    return parseArtifactList(rest);
+  }
+  if (action === 'show' || action === 'get') {
+    return parseArtifactTarget(action, rest);
+  }
+  return usageError(`artifact 只有 list / show / get 三个子命令，收到：${action ?? '（空）'}`);
+}
+
+/** `library [--search <q>]`。**缺省浏览全部**——它是"东西都在哪儿"的那一问。 */
+function parseLibrary(argv: readonly string[]): ParsedCommand {
+  let search: string | undefined;
+  let index = 0;
+  while (index < argv.length) {
+    const token = argv[index] ?? '';
+    if (token !== '--search') {
+      return usageError(`未知参数：${token}`);
+    }
+    search = valueAt(argv, index + 1);
+    if (search === undefined) {
+      // 当成空串就等于"搜了个寂寞却列出全部"，而用户以为自己收窄了。
+      return usageError('--search 需要一个检索词');
+    }
+    index += 2;
+  }
+  return { kind: 'library', search };
+}
+
+/** `skill list | add <源> [--as <名>] [--force] | remove <名>`。 */
+function parseSkill(argv: readonly string[]): ParsedCommand {
+  const action = argv[0];
+  if (action === 'list') {
+    return { kind: 'skill', action: 'list' };
+  }
+  if (action === 'remove') {
+    const name = argv[1];
+    return name === undefined || name.startsWith('-')
+      ? usageError('skill remove 需要一个技能名')
+      : { kind: 'skill', action: 'remove', name };
+  }
+  if (action !== 'add') {
+    return usageError(`skill 只有 list / add / remove 三个子命令，收到：${action ?? '（空）'}`);
+  }
+  const source = argv[1];
+  if (source === undefined || source.startsWith('-')) {
+    return usageError('skill add 需要一个目录或 git 地址');
+  }
+  let as: string | undefined;
+  let force = false;
+  let index = 2;
+  while (index < argv.length) {
+    const token = argv[index] ?? '';
+    if (token === '--force') {
+      force = true;
+      index += 1;
+      continue;
+    }
+    if (token !== '--as') {
+      return usageError(`未知参数：${token}`);
+    }
+    as = valueAt(argv, index + 1);
+    if (as === undefined) {
+      // 当成空串会让技能装到一个名字为空的目录下，而那时模型一条都看不见。
+      return usageError('--as 需要一个技能名');
+    }
+    index += 2;
+  }
+  return { kind: 'skill', action: 'add', source, as, force };
+}
+
+export function parseArgs(argv: readonly string[]): ParsedCommand {
+  const first = argv[0];
+  if (first === '--version' || first === '-v') {
+    return { kind: 'version' };
+  }
+  if (first === '--help' || first === '-h') {
+    return { kind: 'help' };
+  }
+  // **裸 `topos` 就是持续会话**（`topos run` 不给任务的同义词）。
+  //
+  // 它此前打的是用法，而那个形状是被一条早期用例反推出来的，不是产品意图：
+  // 一个持续会话形态的工具，最常敲的那一下必须直接进会话；用法归 `--help`。
+  // 真的没有交互终端时它仍然落回参数错误（见 `run.ts` 的分岔），
+  // 因为持续会话总得有个输入端。
+  if (first === undefined) {
+    return parseRun([]);
+  }
+  const rest = argv.slice(1);
+  if (first === 'run') {
+    return parseRun(rest);
+  }
+  if (first === 'replay') {
+    const sessionId = rest[0];
+    return sessionId === undefined || sessionId.startsWith('-')
+      ? usageError('replay 需要一个会话标识')
+      : { kind: 'replay', sessionId };
+  }
+  if (first === 'report') {
+    return parseReport(rest);
+  }
+  if (first === 'doctor') {
+    return { kind: 'doctor' };
+  }
+  if (first === 'init') {
+    return { kind: 'init' };
+  }
+  if (first === 'skill') {
+    return parseSkill(rest);
+  }
+  if (first === 'ws') {
+    return parseWs(rest);
+  }
+  if (first === 'artifact') {
+    return parseArtifact(rest);
+  }
+  if (first === 'library') {
+    return parseLibrary(rest);
+  }
+  return usageError(`未知命令：${first}`);
+}

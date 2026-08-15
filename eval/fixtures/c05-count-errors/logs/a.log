@@ -1,0 +1,5 @@
+INFO start
+ERROR disk full
+INFO retry
+ERROR disk full
+ERROR timeout

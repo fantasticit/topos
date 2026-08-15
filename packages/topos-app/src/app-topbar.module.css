@@ -1,0 +1,44 @@
+/*
+ * 顶栏：一条 40px 的信息带，不是工具栏。
+ *
+ * 高度压到与侧栏导航项同一档——它承载的是"我在哪"，抢了内容的高度就本末倒置。
+ */
+.bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 24px;
+  background: hsl(var(--card));
+  font-size: 14px;
+}
+
+.title {
+  font-weight: 600;
+}
+
+/*
+ * 连接状态。**断开是要人处理的事**，用告警色；连上只是常态，压成次要灰——
+ * 一个常亮的绿点会让人对它失去敏感，而那正是它唯一的用处。
+ */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: hsl(var(--foreground) / 0.5);
+}
+
+.status[data-connected='false'] {
+  color: hsl(4 74% 52%);
+}
+
+:root[data-scheme='dark'] .status[data-connected='false'] {
+  color: hsl(4 80% 66%);
+}
+
+/** 模型档案靠右：它是本次运行的事实，不是可点的控件，所以没有按钮样式。 */
+.model {
+  margin-left: auto;
+  color: hsl(var(--foreground) / 0.55);
+}

@@ -1,0 +1,5 @@
+{
+  "name": "svc",
+  "retries": 4,
+  "timeoutMs": 3000
+}

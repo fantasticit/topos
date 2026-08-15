@@ -1,0 +1,429 @@
+/**
+ * 并行工具执行（design D6）。
+ *
+ * **难点不是并发，是并行加审批。** 三条约束单独看都不难，凑在一起才要命：
+ *
+ *  1. **一个被拒绝，不得丢弃另外几个已完成的结果。** 所以这里没有一处 `Promise.all`
+ *     配合抛异常——拒绝在本模块里是一种**结局**，不是一个异常。任何一条把拒绝
+ *     写成 `throw` 的实现，都会在 `await Promise.all` 处把兄弟调用的结果一起丢掉。
+ *  2. **审批标识绑定具体调用，批准后不重新解析参数。** 执行用的是
+ *     `approval.input`（审批时冻结的快照），而不是回头去读 `call.input`。
+ *     "批准与执行之间参数被替换"是审批机制最经典的绕过，而它恰好在并行场景下
+ *     最容易发生：几个调用的参数对象常常来自同一份被复用的解析结果。
+ *  3. **写类工具目标路径冲突时退化为串行。** 两个 `Edit` 改同一个文件并发跑，
+ *     后写的那个会基于前一个写之前的内容做精确匹配——要么匹配失败，要么覆盖掉
+ *     前一次的修改。二者都比"慢一点"糟得多。
+ *
+ * 事件侧只有一条规矩：**每个工具事件都带 `callId`**，包括被拒绝与被取消的调用。
+ * 界面按 `callId` 分组，而不是按到达顺序拼接——并发下到达顺序毫无意义。
+ */
+import type { ToolKind } from '../protocol/events.js';
+import type { EventBus } from '../registry/events.js';
+import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
+import type { ToolCallRecord } from '../session/types.js';
+import { toolFailure, type Tool, type ToolContext, type ToolResult } from '../tools/types.js';
+
+import { TOOLS_POST_EXECUTE, TOOLS_PRE_EXECUTE, type ToolPreDecision } from './events.js';
+import { classifyToolFailure } from './failure.js';
+import {
+  defaultToolKind,
+  type AgentEventSink,
+  type ToolCallOutcome,
+  type ToolKindResolver,
+} from './types.js';
+
+export interface ToolDispatchOptions {
+  readonly runId: string;
+  readonly tools: readonly Tool[];
+  /**
+   * 工具执行上下文。**可缺省，但缺省时任何工具都执行不了**——
+   * 装配漏了它必须变成一条模型看得见的、说得清的失败，而不是一个 `undefined` 崩溃：
+   * 后者会把一次装配错误伪装成运行时故障。
+   */
+  readonly context?: ToolContext | undefined;
+  readonly events?: AgentEventSink | undefined;
+  readonly bus?: EventBus | undefined;
+  readonly gate?: ApprovalGate | undefined;
+  readonly signal?: AbortSignal | undefined;
+  readonly kindOf?: ToolKindResolver | undefined;
+  readonly now?: (() => number) | undefined;
+}
+
+/**
+ * 写类工具的目标路径。
+ *
+ * 只认几个约定字段名而不去猜：猜错的代价是**该串行的没串行**（数据竞争），
+ * 而漏认一个字段名的代价只是多并行了一次——后者可以靠工具自己的登记册兜住，
+ * 前者不能。工具自定义参数名时由宿主传 `kindOf` 与自己的冲突键实现。
+ */
+const PATH_FIELDS = ['path', 'file_path', 'filePath'] as const;
+
+function targetPathOf(input: unknown): string | undefined {
+  if (typeof input !== 'object' || input === null) {
+    return undefined;
+  }
+  const record = input as Record<string, unknown>;
+  for (const field of PATH_FIELDS) {
+    const value = record[field];
+    if (typeof value === 'string' && value.trim() !== '') {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 把调用分成若干条"车道"：同车道内串行，车道之间并行。
+ *
+ * 写同一个目标的调用落在同一条车道，其余每个调用各占一条。
+ * 注意冲突键取的是**模型写下的路径字符串**而非解析后的真实路径——
+ * 解析要 I/O，而这里只需要一个保守的分组：同一个字符串一定冲突，
+ * 不同字符串可能指向同一文件（`./a` 与 `a`），那种情形由工具的先读后写登记册兜底。
+ */
+function laneKeyOf(call: ToolCallRecord, index: number, kind: ToolKind): string {
+  if (kind !== 'write') {
+    return `solo:${index}`;
+  }
+  const target = targetPathOf(call.input);
+  return target === undefined ? `solo:${index}` : `write:${target}`;
+}
+
+export function planLanes(
+  calls: readonly ToolCallRecord[],
+  kindOf: ToolKindResolver,
+): readonly (readonly ToolCallRecord[])[] {
+  const lanes = new Map<string, ToolCallRecord[]>();
+  calls.forEach((call, index) => {
+    const key = laneKeyOf(call, index, kindOf(call.name));
+    const lane = lanes.get(key);
+    if (lane === undefined) {
+      lanes.set(key, [call]);
+    } else {
+      lane.push(call);
+    }
+  });
+  return [...lanes.values()];
+}
+
+const CANCELLED: ToolResult = {
+  ok: false,
+  code: 'invalid-input',
+  output: '运行已被中止，该工具调用未执行。',
+};
+
+function statusOf(result: ToolResult): 'ok' | 'error' {
+  return result.ok ? 'ok' : 'error';
+}
+
+interface Attempt {
+  readonly result: ToolResult;
+  readonly status: ToolCallOutcome['status'];
+  readonly approval: ApprovalOutcome | undefined;
+}
+
+/**
+ * 调用**根本没有名称**。与未知工具名同一类（调用不合法），但必须说得更准。
+ *
+ * 它来自一种真实的端点形态：工具调用分片始终不带 `function.name`。传输层如今照样把
+ * 这次调用交出来（名字留空），而不是让它在归一层原地消失——**静默丢弃一次工具调用
+ * 比报错危险得多**：模型以为自己调了，用户以为它没调过，两边都不会去查。
+ *
+ * 不复用 `unknownTool('')`：那条消息会说成「没有名为（空）的工具，请从工具表里选一个」，
+ * 而模型的问题不是选错了名字，是这次调用压根没带名字——照那条提示改，它只会重发一遍
+ * 同样的东西。
+ */
+function unnamedTool(): Attempt {
+  return {
+    result: toolFailure(
+      'invalid-input',
+      '这次工具调用没有名称，本次未执行：收到的调用分片里始终没有工具名，无从判断该执行哪个工具。' +
+        '请带上工具表里的名字把这次调用完整地重发一遍。',
+    ),
+    status: 'error',
+    approval: undefined,
+  };
+}
+
+/** 未知工具名是**调用不合法**，不是执行失败：模型改个名字就能对。 */
+function unknownTool(name: string): Attempt {
+  return {
+    result: toolFailure(
+      'invalid-input',
+      `没有名为 ${name} 的工具。请从工具表里选一个存在的名字，不要臆造。`,
+    ),
+    status: 'error',
+    approval: undefined,
+  };
+}
+
+/**
+ * 回灌给模型的入参原文摘录上限。
+ *
+ * 够模型看出自己被截在哪，又不至于把一段几十 KB 的残缺 JSON 整个塞回上下文——
+ * 而入参之所以残缺，最常见的原因恰恰就是它太长被截断了。
+ */
+const MALFORMED_INPUT_EXCERPT = 200;
+
+/**
+ * 入参不是合法 JSON。**属「调用本身不合法」，与未知工具名同一类**（design D3 第三类）。
+ *
+ * 归这一类的两条理由：其一，模型看得懂这条结果，重发一次完整入参就能改对——
+ * 它是在学用法，不是在原地打转，因此**不计入失败预算**；其二，它显然不是
+ * 「命令从未执行」——那一类之所以要终止运行，是因为换个说法再问一遍不会有任何变化，
+ * 而这里换一次恰恰就好了。
+ *
+ * 判定放在审批与工具查找**之前**：一个连入参都解析不出来的调用，既不该拿去问审批
+ * （审批要看的参数根本不存在），也不该去查工具表。
+ */
+function malformedInput(call: ToolCallRecord, raw: string): Attempt {
+  const excerpt =
+    raw.length > MALFORMED_INPUT_EXCERPT
+      ? `${raw.slice(0, MALFORMED_INPUT_EXCERPT)}…（已截断）`
+      : raw;
+  return {
+    result: toolFailure(
+      'invalid-input',
+      `工具 ${call.name} 的入参不是合法 JSON，本次调用未执行。` +
+        `多半是这段 JSON 还没写完就被截断了，请把这次调用完整地重发一遍。` +
+        `收到的原文是：${excerpt}`,
+    ),
+    status: 'error',
+    approval: undefined,
+  };
+}
+
+async function decidePre(
+  options: ToolDispatchOptions,
+  call: ToolCallRecord,
+  input: unknown,
+): Promise<ToolPreDecision> {
+  if (options.bus === undefined) {
+    return { kind: 'proceed' };
+  }
+  return options.bus.run(TOOLS_PRE_EXECUTE, { runId: options.runId, call, input }, async () => ({
+    kind: 'proceed',
+  }));
+}
+
+/** 审批 + 执行。**参数只在这里取一次**，取的就是审批冻结后的那一份。 */
+async function attempt(
+  options: ToolDispatchOptions,
+  tool: Tool,
+  call: ToolCallRecord,
+): Promise<Attempt> {
+  const approval = await options.gate?.authorize({
+    callId: call.callId,
+    toolName: call.name,
+    input: call.input,
+  });
+  if (approval !== undefined && approval.decision !== 'allowed-once') {
+    return {
+      result: { ok: false, code: 'invalid-input', output: approval.reason },
+      status: approval.decision === 'cancelled' ? 'cancelled' : 'rejected',
+      approval,
+    };
+  }
+  // 批准了就用审批时那份参数；没有闸门时才回落到原始参数。
+  const input = approval === undefined ? call.input : approval.input;
+
+  const pre = await decidePre(options, call, input);
+  if (pre.kind === 'deny') {
+    return {
+      result: { ok: false, code: 'invalid-input', output: pre.reason },
+      status: 'rejected',
+      approval,
+    };
+  }
+  if (pre.kind === 'substitute') {
+    return { result: pre.result, status: statusOf(pre.result), approval };
+  }
+
+  const context = options.context;
+  if (context === undefined) {
+    return {
+      result: toolFailure(
+        'invalid-input',
+        `工具 ${call.name} 无法执行：本次运行没有装配工具执行上下文（工作区、沙箱策略、对象库）。`,
+      ),
+      status: 'error',
+      approval,
+    };
+  }
+
+  try {
+    const result = await tool.execute(input, context);
+    return { result, status: statusOf(result), approval };
+  } catch (error: unknown) {
+    // 工具不该抛，抛了就是它自己的 bug。包成结果而不是让它炸穿循环：
+    // 一个写坏的工具不该有能力终止整次运行，而模型看到这条消息还有机会换路。
+    return {
+      result: toolFailure(
+        'command-failed',
+        `工具 ${call.name} 执行时抛出异常：${error instanceof Error ? error.message : String(error)}`,
+      ),
+      status: 'error',
+      approval,
+    };
+  }
+}
+
+/**
+ * 五种进入执行的方式，按优先级：已中止 → 取消；调用没有名称 → 不合法调用；
+ * 入参不是合法 JSON → 不合法调用；工具名不存在 → 不合法调用；否则照常走。
+ *
+ * **中止的检查放在最前**：一次已经被中止的运行不该再去问审批、更不该真的执行；
+ * 而已经完成的兄弟调用的结果照样保留（它们在别的车道上早已收集）。
+ *
+ * **没有名称排在入参之前**：一个连自己调的是哪个工具都说不出的调用，先说这件事；
+ * 反过来先报「入参不是合法 JSON」，模型会去修一段本来就无处可送的参数。
+ *
+ * 这三类都是**结果回给模型、但不计失败预算**的路，而不是让整次运行停下的理由——
+ * 那正是这一系列修复要消灭的形态。
+ */
+async function settle(
+  options: ToolDispatchOptions,
+  toolsByName: ReadonlyMap<string, Tool>,
+  call: ToolCallRecord,
+): Promise<Attempt> {
+  if (options.signal?.aborted === true) {
+    return { result: CANCELLED, status: 'cancelled', approval: undefined };
+  }
+  if (call.name === '') {
+    return unnamedTool();
+  }
+  if (call.malformedInput !== undefined) {
+    return malformedInput(call, call.malformedInput);
+  }
+  const tool = toolsByName.get(call.name);
+  return tool === undefined ? unknownTool(call.name) : attempt(options, tool, call);
+}
+
+interface ScopedContext {
+  readonly context: ToolContext | undefined;
+  /** 关闭上报通道。**必须在结束事件之前调**，否则迟到的进度会落在冻结之后。 */
+  close(): void;
+}
+
+/**
+ * 给这一次调用接上进度通道（协议 `tool.progress`）。
+ *
+ * `callId` 在这里被**绑死**，工具因此既不认识事件面也不认识自己的调用标识；
+ * 并行时两个工具各写各的通道，界面按标识归位，不会把两路输出织成乱码。
+ */
+function scopeContext(options: ToolDispatchOptions, callId: string): ScopedContext {
+  const base = options.context;
+  const emit = options.events;
+  if (base === undefined || emit === undefined) {
+    return { context: base, close: () => {} };
+  }
+  let open = true;
+  const progress = (text: string): void => {
+    if (!open || text === '') {
+      return;
+    }
+    try {
+      emit({ type: 'tool.progress', callId, text });
+    } catch {
+      // 进度是纯观察品：宿主的出口炸了不该把一条本来跑得好好的命令带下水。
+    }
+  };
+  return {
+    context: { ...base, progress },
+    close: () => {
+      open = false;
+    },
+  };
+}
+
+async function runOne(
+  options: ToolDispatchOptions,
+  toolsByName: ReadonlyMap<string, Tool>,
+  call: ToolCallRecord,
+): Promise<ToolCallOutcome> {
+  const now = options.now ?? Date.now;
+  const kind = (options.kindOf ?? defaultToolKind)(call.name);
+  const startedAt = now();
+  options.events?.({
+    type: 'tool.started',
+    callId: call.callId,
+    kind,
+    name: call.name,
+    input: call.input,
+  });
+
+  const scoped = scopeContext(options, call.callId);
+  const done = await settle({ ...options, context: scoped.context }, toolsByName, call);
+  scoped.close();
+
+  const failure =
+    done.status === 'ok' || done.status === 'error' ? classifyToolFailure(done.result) : undefined;
+  const outcome: ToolCallOutcome = {
+    callId: call.callId,
+    name: call.name,
+    kind,
+    status: done.status,
+    result: done.result,
+    failure,
+    approval: done.approval,
+    durationMs: now() - startedAt,
+  };
+
+  const finalized =
+    options.bus === undefined
+      ? outcome
+      : await options.bus.run(
+          TOOLS_POST_EXECUTE,
+          { runId: options.runId, call, outcome },
+          async () => outcome,
+        );
+
+  options.events?.({
+    type: 'tool.finished',
+    callId: finalized.callId,
+    kind: finalized.kind,
+    // 名称与类别一起重复携带：续传后才接入的消费者从未见过上面那条 tool.started，
+    // 只给它一个调用标识等于让界面显示一串无意义的哈希。
+    name: finalized.name,
+    status: finalized.status,
+    durationMs: finalized.durationMs,
+    ...(finalized.result.ok
+      ? {}
+      : {
+          error: {
+            code: finalized.result.code ?? 'TOOL_FAILED',
+            message: finalized.result.output,
+            retryable: false,
+          },
+        }),
+  });
+  return finalized;
+}
+
+/**
+ * 并发执行一次响应里的全部工具调用。
+ *
+ * **永不抛错，永不丢结果**：返回的数组与 `calls` 一一对应且顺序一致，
+ * 无论其中几个被拒绝、被取消或抛了异常。顺序按入参而非完成时间，
+ * 是为了让"回给模型的工具结果"与"模型发出的调用"保持同一个顺序——
+ * 按完成时间排会让同一批调用在两次运行里得到不同的历史。
+ */
+export async function dispatchToolCalls(
+  calls: readonly ToolCallRecord[],
+  options: ToolDispatchOptions,
+): Promise<readonly ToolCallOutcome[]> {
+  const toolsByName = new Map(options.tools.map((tool) => [tool.name, tool]));
+  const collected = new Map<string, ToolCallOutcome>();
+
+  await Promise.all(
+    planLanes(calls, options.kindOf ?? defaultToolKind).map(async (lane) => {
+      for (const call of lane) {
+        collected.set(call.callId, await runOne(options, toolsByName, call));
+      }
+    }),
+  );
+
+  return calls.flatMap((call) => {
+    const outcome = collected.get(call.callId);
+    return outcome === undefined ? [] : [outcome];
+  });
+}

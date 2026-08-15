@@ -1,0 +1,37 @@
+{
+  "description": "Topos 的 Codex 分支、推送审查与编辑后质量门禁。",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/tools/guard-git-branch.mjs\"",
+            "timeout": 30,
+            "statusMessage": "检查 Git 分支与推送目标"
+          },
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/tools/guard-push-review.mjs\"",
+            "timeout": 30,
+            "statusMessage": "检查推送前独立审查记录"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/tools/verify-hook.mjs\" || exit 2",
+            "timeout": 120,
+            "statusMessage": "校验本次编辑的文件"
+          }
+        ]
+      }
+    ]
+  }
+}

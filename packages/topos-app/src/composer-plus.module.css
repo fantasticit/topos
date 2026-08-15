@@ -1,0 +1,21 @@
+.wrap {
+  position: relative;
+}
+
+.flyout {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.categories {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  width: 200px;
+  padding: 6px;
+}

@@ -1,0 +1,88 @@
+/**
+ * 包自带的技能 / 专家 / 团队，以及"工作区盖过内置"的组合。
+ *
+ * 与 `prompts.ts` 同一条理由（design §9 末段）：不自带，每个宿主都得从零攒一套，
+ * 而更常见的结局是**根本没人攒**——三套机制齐备，一个可用的资产都没有，模型面对的
+ * 是一份空清单，于是它只会说"我做不到"。
+ *
+ * ## 覆盖，不是合并
+ *
+ * 工作区里同名的那份**整个盖掉**内置的。按字段合并会造出一份两边都没写过的配置：
+ * 用户以为自己改的是全部，实际上只改了一半，另一半还随包升级悄悄变——而专家配置
+ * 决定的是工具面与文件效果模式，这种"一半"的代价是一个本该只读的子代理带着写入
+ * 工具跑起来。
+ *
+ * ## 只读
+ *
+ * 这里没有任何写盘路径。内置资产随包发布、随包升级；用户要改，改的是自己工作区里
+ * 的同名文件。把内置的 seed 到工作区去看着更"透明"，代价是升级时必须回答
+ * "用户改过的那份要不要覆盖"——那个问题没有好答案。
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createNodeExpertSource } from '../node/expert-source.js';
+import { createNodeSkillSource } from '../node/skill-source.js';
+import { createNodeTeamSource } from '../node/team-source.js';
+import type { ExpertSource } from '../expert/types.js';
+import type { TeamSource } from '../team/types.js';
+import type { SkillSource } from '../tools/ports.js';
+
+/**
+ * 包自带资产的根目录。
+ *
+ * 从本模块位置回推包根：`src/composition/` 与 `dist/composition/` 到包根都是两级，
+ * 源码跑测试与产物跑生产因此指向同一个 `assets/`。目录随包发布（`package.json`
+ * 的 `files` 含它）——**不进 files 就等于装了包却一个资产都没有**，而那不会报错，
+ * 只会让清单是空的。
+ */
+export const BUILTIN_ASSETS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'assets',
+);
+
+export const BUILTIN_SKILLS_DIR = path.join(BUILTIN_ASSETS_DIR, 'skills');
+export const BUILTIN_EXPERTS_DIR = path.join(BUILTIN_ASSETS_DIR, 'experts');
+export const BUILTIN_TEAMS_DIR = path.join(BUILTIN_ASSETS_DIR, 'teams');
+
+export function createBuiltinSkills(): SkillSource {
+  return createNodeSkillSource({ dir: BUILTIN_SKILLS_DIR });
+}
+
+export function createBuiltinExperts(): ExpertSource {
+  return createNodeExpertSource({ dir: BUILTIN_EXPERTS_DIR });
+}
+
+export function createBuiltinTeams(): TeamSource {
+  return createNodeTeamSource({ dir: BUILTIN_TEAMS_DIR });
+}
+
+/** 三个来源端口共有的形状。泛型而不是各写一遍——三份"一模一样"的实现迟早漂移。 */
+interface NamedSource {
+  load(name: string): Promise<string | null>;
+  list(): Promise<readonly string[]>;
+}
+
+/**
+ * `primary` 盖过 `fallback`。
+ *
+ * `load` 只在 primary 返回 `null` 时才落到 fallback——**`null` 是"没有这个名字"这个
+ * 正常状态**，不是错误（见各 source 的实现注释）。
+ *
+ * `list` 是并集去重，且**primary 的名字排在前面**：那是呈现给模型的顺序，用户自己
+ * 放进工作区的东西应当先被看到。
+ */
+export function overlaySource<T extends NamedSource>(primary: T, fallback: T): T {
+  return Object.freeze({
+    ...primary,
+    async load(name: string): Promise<string | null> {
+      return (await primary.load(name)) ?? (await fallback.load(name));
+    },
+    async list(): Promise<readonly string[]> {
+      const [own, builtin] = await Promise.all([primary.list(), fallback.list()]);
+      return Object.freeze([...new Set([...own, ...builtin])]);
+    },
+  }) as T;
+}

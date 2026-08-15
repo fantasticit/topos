@@ -1,0 +1,279 @@
+/**
+ * 请求帧 ↔ 应答面（tasks 第 4 节）。
+ *
+ * 本文件守的是一句话：**「不可用」不是「拒绝」。**
+ *
+ * 「不可用」说的是没有可用的应答通道，「拒绝」说的是问过了、被否了。合并两者，
+ * 无人值守环境就永远表现得像被人否决过，调用方也就无从选择"降级执行"或"挂起等人"。
+ *
+ * 另一条同样重要：**答案与请求对不上号时只许往安全的方向倒**。
+ * 一个串台的"同意"比没有审批更危险——它是一次以为自己被授权了的越界。
+ *
+ * 边界事实这边只验**结构化投影**：协议明说界面无需解析自由文本即可渲染，
+ * 因此这里检查的是"主对象与次要事实各归各位"，而不是拼出来的句子长什么样。
+ */
+import { describe, expect, it } from 'vitest';
+import type { BoundaryViolation, ReplyPayload, RequestFrame } from '@topos/core/protocol';
+
+import {
+  admitRequest,
+  boundaryViewOf,
+  promptOutcomeOf,
+  replyDetailOf,
+  replyPayloadOf,
+  unavailableReplyOf,
+} from '@/view/requests.js';
+import { PROMPT_OUTCOMES } from '@/render/types.js';
+import type { PromptBody } from '@/render/types.js';
+
+const HEAD = { v: 1, vMinor: 3, runId: 'r1', seq: 1, ts: 1_700_000_000_000 } as const;
+
+function frame(request: RequestFrame['request'], id = 'req-1'): RequestFrame {
+  return { ...HEAD, kind: 'request', id, request };
+}
+
+const APPROVAL: PromptBody = {
+  kind: 'approval',
+  boundary: {
+    kind: 'path-outside',
+    subject: '/etc/hosts',
+    detail: '/ws',
+    access: 'write',
+    enforcedBy: 'policy',
+  },
+  toolName: 'Bash',
+  callId: 'c1',
+};
+
+const INPUT: PromptBody = {
+  kind: 'input',
+  question: '选一个',
+  choices: [{ id: 'left', label: '左' }],
+  multiline: false,
+  defaultValue: undefined,
+};
+
+describe('边界事实的结构化投影', () => {
+  it('五种边界各自的主对象与次要事实各归各位', () => {
+    const violations: readonly BoundaryViolation[] = [
+      { kind: 'path.outside', path: '/etc/hosts', workspaceRoot: '/ws', access: 'write' },
+      { kind: 'network.egress', host: 'internal-host', port: 8443, protocol: 'https' },
+      { kind: 'delete.bulk', root: '/ws/tmp', paths: ['/ws/tmp/a'], count: 42 },
+      { kind: 'host.tool', tool: 'HostThing', scope: 'workspace' },
+      { kind: 'quota', resource: 'tokens', requested: 10, limit: 5 },
+    ];
+
+    expect(violations.map((violation) => boundaryViewOf(violation).subject)).toEqual([
+      '/etc/hosts',
+      'internal-host',
+      '/ws/tmp',
+      'HostThing',
+      'tokens',
+    ]);
+    expect(violations.map((violation) => boundaryViewOf(violation).detail)).toEqual([
+      '/ws',
+      '8443',
+      '42',
+      'workspace',
+      '10/5',
+    ]);
+  });
+
+  it('出网没给端口时退到协议名——次要事实宁可换一种，也不要留空', () => {
+    expect(boundaryViewOf({ kind: 'network.egress', host: 'h', protocol: 'ssh' }).detail).toBe(
+      'ssh',
+    );
+  });
+
+  it('批量删除没给根时退到第一条路径，一条都没有时也不崩', () => {
+    expect(boundaryViewOf({ kind: 'delete.bulk', paths: ['/a', '/b'], count: 2 }).subject).toBe(
+      '/a',
+    );
+    expect(boundaryViewOf({ kind: 'delete.bulk', paths: [], count: 0 }).subject).toBe('');
+  });
+
+  it('只有越界写读才带读写标记，别的边界不硬安一个', () => {
+    expect(boundaryViewOf({ kind: 'host.tool', tool: 'T' }).access).toBeUndefined();
+    expect(
+      boundaryViewOf({ kind: 'path.outside', path: '/p', workspaceRoot: '/ws', access: 'read' })
+        .access,
+    ).toBe('read');
+  });
+
+  it('认不出的边界类别降级成 other，而不是丢掉整次审批', () => {
+    const unknown = { kind: 'something.new', enforcedBy: 'kernel' } as unknown as BoundaryViolation;
+
+    expect(boundaryViewOf(unknown)).toEqual({
+      kind: 'other',
+      subject: '',
+      detail: undefined,
+      access: undefined,
+      enforcedBy: 'kernel',
+    });
+  });
+
+  it('判定来源原样带上：`kernel` 说明系统已经拦下了，问用户放行也没用', () => {
+    expect(
+      boundaryViewOf({
+        kind: 'path.outside',
+        path: '/p',
+        workspaceRoot: '/ws',
+        access: 'write',
+        enforcedBy: 'kernel',
+      }).enforcedBy,
+    ).toBe('kernel');
+  });
+});
+
+describe('请求受理', () => {
+  it('权限请求变成一道审批题，id 原样带着——应答帧靠它回指', () => {
+    const admission = admitRequest(
+      frame({
+        type: 'permission',
+        violation: { kind: 'path.outside', path: '/p', workspaceRoot: '/ws', access: 'write' },
+        toolName: 'Bash',
+        callId: 'c9',
+      }),
+    );
+
+    expect(admission.verdict).toBe('prompt');
+    expect(admission.verdict === 'prompt' ? admission.prompt.id : '').toBe('req-1');
+  });
+
+  it('提问请求带上选项与默认值，没给选项就是自由输入题', () => {
+    const withChoices = admitRequest(
+      frame({ type: 'input', prompt: '选', choices: [{ id: 'a', label: '甲' }], multiline: true }),
+    );
+    const free = admitRequest(frame({ type: 'input', prompt: '写点什么', defaultValue: '缺省' }));
+
+    expect(withChoices.verdict === 'prompt' ? withChoices.prompt.body : undefined).toEqual({
+      kind: 'input',
+      question: '选',
+      choices: [{ id: 'a', label: '甲' }],
+      multiline: true,
+      defaultValue: undefined,
+    });
+    expect(free.verdict === 'prompt' ? free.prompt.body : undefined).toEqual({
+      kind: 'input',
+      question: '写点什么',
+      choices: [],
+      multiline: false,
+      defaultValue: '缺省',
+    });
+  });
+
+  it('不认识的请求类型单列，并立刻回一个「不可用」——不画成一道选择题', () => {
+    const admission = admitRequest(
+      frame({ type: 'unknown', unknownType: 'biometrics' } as unknown as RequestFrame['request']),
+    );
+
+    // 画成「[a] 允许 [d] 拒绝」，用户按下的键就成了对**另一件事**的答复。
+    expect(admission.verdict).toBe('unsupported');
+    expect(admission.verdict === 'unsupported' ? admission.reply : undefined).toEqual({
+      type: 'input',
+      outcome: 'unavailable',
+    });
+  });
+});
+
+describe('答案 → 应答载荷', () => {
+  it('三个可按的结局各自映射到协议裁决', () => {
+    const decisions = (['allow', 'reject', 'cancel'] as const).map((choice) =>
+      replyPayloadOf(APPROVAL, { kind: 'approval', choice }),
+    );
+
+    expect(decisions).toEqual([
+      { type: 'permission', decision: 'allowed-once' },
+      { type: 'permission', decision: 'rejected' },
+      { type: 'permission', decision: 'cancelled' },
+    ]);
+  });
+
+  it('审批面板上答了一个提问的答案：按取消处置，绝不按允许', () => {
+    expect(
+      replyPayloadOf(APPROVAL, {
+        kind: 'input',
+        outcome: 'answered',
+        value: 'yes',
+        choiceId: undefined,
+      }),
+    ).toEqual({ type: 'permission', decision: 'cancelled' });
+  });
+
+  it('提问面板上答了一个审批的裁决：同样按取消处置', () => {
+    expect(replyPayloadOf(INPUT, { kind: 'approval', choice: 'allow' })).toEqual({
+      type: 'input',
+      outcome: 'cancelled',
+    });
+  });
+
+  it('提问答复带上正文与选项 id；取消时什么都不带', () => {
+    expect(
+      replyPayloadOf(INPUT, { kind: 'input', outcome: 'answered', value: '左', choiceId: 'left' }),
+    ).toEqual({ type: 'input', outcome: 'answered', value: '左', choiceId: 'left' });
+    expect(
+      replyPayloadOf(INPUT, { kind: 'input', outcome: 'cancelled', value: '左', choiceId: 'left' }),
+    ).toEqual({ type: 'input', outcome: 'cancelled' });
+  });
+});
+
+describe('没有应答通道时', () => {
+  it('审批与提问各有各的「不可用」，且都不是「拒绝」', () => {
+    expect([unavailableReplyOf(APPROVAL), unavailableReplyOf(INPUT)]).toEqual([
+      { type: 'permission', decision: 'unavailable' },
+      { type: 'input', outcome: 'unavailable' },
+    ]);
+  });
+
+  it('「不可用」与「拒绝」在协议层就是两个值，谁也换不成谁', () => {
+    expect(unavailableReplyOf(APPROVAL)).not.toEqual(
+      replyPayloadOf(APPROVAL, { kind: 'approval', choice: 'reject' }),
+    );
+  });
+});
+
+describe('应答载荷 → 呈现结局', () => {
+  it('四个裁决一一对应，没有任何一对被合并', () => {
+    const payloads: readonly ReplyPayload[] = [
+      { type: 'permission', decision: 'allowed-once' },
+      { type: 'permission', decision: 'rejected' },
+      { type: 'permission', decision: 'cancelled' },
+      { type: 'permission', decision: 'unavailable' },
+    ];
+    const outcomes = payloads.map(promptOutcomeOf);
+
+    expect(outcomes).toEqual(['allowed', 'rejected', 'cancelled', 'unavailable']);
+    expect(new Set(outcomes).size).toBe(payloads.length);
+  });
+
+  it('提问的三种结局同样各归各位', () => {
+    expect(
+      (['answered', 'cancelled', 'unavailable'] as const).map((outcome) =>
+        promptOutcomeOf({ type: 'input', outcome }),
+      ),
+    ).toEqual(['answered', 'cancelled', 'unavailable']);
+  });
+
+  it('对端给了本端不认识的裁决时倒向取消，而不是倒向允许', () => {
+    const future = { type: 'permission', decision: 'allowed-forever' } as unknown as ReplyPayload;
+
+    expect(promptOutcomeOf(future)).toBe('cancelled');
+  });
+
+  it('结局词汇表被全部用到——留一个没人产出的结局等于留一段死代码', () => {
+    const produced = new Set([
+      ...(['allowed-once', 'rejected', 'cancelled', 'unavailable'] as const).map((decision) =>
+        promptOutcomeOf({ type: 'permission', decision }),
+      ),
+      promptOutcomeOf({ type: 'input', outcome: 'answered' }),
+    ]);
+
+    expect([...produced].sort()).toEqual([...PROMPT_OUTCOMES].sort());
+  });
+
+  it('可回看的正文只有提问才有：审批答的是裁决，没有正文', () => {
+    expect(replyDetailOf({ type: 'permission', decision: 'rejected' })).toBeUndefined();
+    expect(replyDetailOf({ type: 'input', outcome: 'answered', value: '左' })).toBe('左');
+    expect(replyDetailOf({ type: 'input', outcome: 'answered', choiceId: 'left' })).toBe('left');
+  });
+});

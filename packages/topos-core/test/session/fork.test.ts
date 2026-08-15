@@ -1,0 +1,142 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { deriveMessages } from '@/session/derive';
+import { SessionError, forkSession, openSessionLog, type SessionLog } from '@/session/log';
+import type { ModelMessage, SessionEvent } from '@/session/types';
+import { createLocalEventStore } from '@/store/local/event-store';
+import type { EventStore } from '@/store/types';
+
+const PARENT_TURNS: readonly SessionEvent[] = [
+  { type: 'system.prompt', text: '你是 Topos。' },
+  { type: 'user.message', text: '统计一下代码行数' },
+  { type: 'assistant.message', text: '一共 1200 行。' },
+  { type: 'user.message', text: '再按目录拆开' },
+  { type: 'assistant.message', text: 'src 800，test 400。' },
+];
+
+function plain(messages: readonly ModelMessage[]): unknown[] {
+  return messages.map((message) => ({ role: message.role, content: message.content }));
+}
+
+async function historyOf(log: SessionLog): Promise<unknown[]> {
+  return plain(deriveMessages(log.sessionId, await log.records()).messages);
+}
+
+let root = '';
+let store: EventStore<SessionEvent>;
+let parent: SessionLog;
+
+beforeEach(async () => {
+  root = await mkdtemp(path.join(tmpdir(), 'topos-session-fork-'));
+  store = createLocalEventStore<SessionEvent>({ root });
+  parent = openSessionLog({ store, sessionId: 'parent' });
+  await parent.append(PARENT_TURNS);
+});
+
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+describe('session/log 会话派生', () => {
+  it('从末尾派生：子会话投影出的历史与父会话逐条一致', async () => {
+    const child = await forkSession({ source: parent, sessionId: 'child' });
+
+    expect(await historyOf(child)).toEqual(await historyOf(parent));
+  });
+
+  it('从中间位置派生：子会话只含该位置之前的内容', async () => {
+    const child = await forkSession({ source: parent, sessionId: 'child', atSeq: 3 });
+
+    expect(await historyOf(child)).toEqual([
+      { role: 'system', content: [{ kind: 'text', text: '你是 Topos。' }] },
+      { role: 'user', content: [{ kind: 'text', text: '统计一下代码行数' }] },
+      { role: 'assistant', content: [{ kind: 'text', text: '一共 1200 行。' }] },
+    ]);
+  });
+
+  it('派生后两个会话各自追加，互不影响', async () => {
+    const child = await forkSession({ source: parent, sessionId: 'child', atSeq: 3 });
+
+    await child.append([{ type: 'user.message', text: '子会话的问题' }]);
+    await parent.append([{ type: 'user.message', text: '父会话的问题' }]);
+
+    const childTexts = (await historyOf(child)).map((message) => JSON.stringify(message));
+    const parentTexts = (await historyOf(parent)).map((message) => JSON.stringify(message));
+
+    expect(childTexts.some((text) => text.includes('子会话的问题'))).toBe(true);
+    expect(childTexts.some((text) => text.includes('父会话的问题'))).toBe(false);
+    expect(parentTexts.some((text) => text.includes('父会话的问题'))).toBe(true);
+    expect(parentTexts.some((text) => text.includes('子会话的问题'))).toBe(false);
+  });
+
+  it('种子事件在子日志里重新发号，出身戳指向子会话自己的记录', async () => {
+    const child = await forkSession({ source: parent, sessionId: 'child', atSeq: 3 });
+
+    const history = deriveMessages('child', await child.records());
+
+    expect(history.messages.map((message) => message.origin.sessionId)).toEqual([
+      'child',
+      'child',
+      'child',
+    ]);
+    expect(history.messages.map((message) => message.origin.seq)).toEqual([2, 3, 4]);
+  });
+
+  it('子日志第一条记录就写明出身：来源会话与派生位置', async () => {
+    const child = await forkSession({ source: parent, sessionId: 'child', atSeq: 3 });
+
+    const records = await child.records();
+
+    expect(records[0]?.value).toEqual({
+      type: 'session.forked',
+      parentSessionId: 'parent',
+      parentSeq: 3,
+      seedCount: 3,
+    });
+  });
+
+  it('派生是重新落盘的副本：换新进程重新打开子会话，历史照样在', async () => {
+    await forkSession({ source: parent, sessionId: 'child', atSeq: 3 });
+
+    const reopened = openSessionLog({
+      store: createLocalEventStore<SessionEvent>({ root }),
+      sessionId: 'child',
+    });
+
+    expect(await historyOf(reopened)).toHaveLength(3);
+  });
+
+  it('派生到一个已有内容的会话被拒绝——那会把两段历史缝在一起', async () => {
+    const occupied = openSessionLog({ store, sessionId: 'occupied' });
+    await occupied.append([{ type: 'user.message', text: '我先来的' }]);
+
+    await expect(forkSession({ source: parent, sessionId: 'occupied' })).rejects.toBeInstanceOf(
+      SessionError,
+    );
+  });
+
+  it('派生位置超出父会话末尾被拒绝，不静默截到末尾', async () => {
+    await expect(
+      forkSession({ source: parent, sessionId: 'child', atSeq: 99 }),
+    ).rejects.toBeInstanceOf(SessionError);
+  });
+
+  it('可以派生到另一个 store（子会话落在别处），历史仍然一致', async () => {
+    const elsewhere = await mkdtemp(path.join(tmpdir(), 'topos-session-fork-target-'));
+    try {
+      const child = await forkSession({
+        source: parent,
+        sessionId: 'child',
+        store: createLocalEventStore<SessionEvent>({ root: elsewhere }),
+      });
+
+      expect(await historyOf(child)).toEqual(await historyOf(parent));
+    } finally {
+      await rm(elsewhere, { recursive: true, force: true });
+    }
+  });
+});

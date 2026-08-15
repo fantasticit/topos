@@ -1,0 +1,139 @@
+/**
+ * 桌面宿主也要把能力**装到模型面前**（记忆 / 工作项 / 子代理 / 流程 / 团队）。
+ *
+ * 这条与命令行那边是同一个坑，且同样没有任何现象：`@topos/core` 每块都是显式开关，
+ * 而 `defaultDriver` 一块都没拨。后果是模型的工具表里少一整批东西，它不报错，
+ * 只会如实回答"我做不到"——桌面客户端那边看上去一切正常。
+ *
+ * 判据落在**传输层收到的请求**上：那是模型真正看见的那一份。`agent.tools`
+ * 不作数（core 那边刚修过一个正是两者不一致的缺陷）。
+ */
+import { describe, expect, it } from 'vitest';
+
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+
+import { openWorkspace, provisionModel, withHost } from './support.js';
+
+const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+/** 一个不联网的端点：说一句话就收工，并把收到的请求留下来。 */
+function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  return {
+    id: 'recording',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      requests.push(request);
+      yield { type: 'message_start', messageId: 'm1' };
+      yield { type: 'text_delta', text: '好' };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+/**
+ * 连着调 `count` 次工具再收口。
+ *
+ * 用 `memory_search` 是刻意的：查不到也是**成功**，于是不会先撞上失败预算
+ * （那是 12 次，用会失败的工具就测不到轮数了）。
+ */
+function busyTransport(count: number): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  return {
+    id: 'busy',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      const index = requests.length;
+      requests.push(request);
+      yield { type: 'message_start', messageId: `m${String(index)}` };
+      if (index < count) {
+        yield { type: 'tool_call_start', callId: `c${String(index)}`, name: 'memory_search' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: `c${String(index)}`,
+          partialJson: JSON.stringify({ text: '查一下' }),
+        };
+        yield { type: 'tool_call_end', callId: `c${String(index)}` };
+        yield { type: 'stop', reason: 'tool_use' };
+      } else {
+        yield { type: 'text_delta', text: '做完了' };
+        yield { type: 'stop', reason: 'end_turn' };
+      }
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+/** 跑一轮真的运行（走 `defaultDriver`），把模型收到的工具名交出来。 */
+async function toolsSeenByModel(
+  env: Readonly<Record<string, string>> = {},
+): Promise<readonly string[]> {
+  const transport = recordingTransport();
+  await driveOnce(transport, env);
+  return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
+}
+
+/** 起一次真运行并等它落回 idle。 */
+async function driveOnce(
+  transport: ModelTransport,
+  env: Readonly<Record<string, string>> = {},
+): Promise<void> {
+  await withHost(
+    async (host) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      await host.createSession('s-caps', 'w1');
+      await host.submit('s-caps', '干点活', 'workspace-write');
+      // 运行是后台起的：等它把状态落回 idle，那时请求已经发过了。
+      await new Promise<void>((resolve) => {
+        const stop = host.onEnvelope((envelope) => {
+          if (envelope.type === 'status' && envelope.phase === 'idle') {
+            stop();
+            resolve();
+          }
+        });
+      });
+    },
+    { transport, env },
+  );
+}
+
+describe('桌面宿主的缺省装配', () => {
+  it('记忆、工作项、子代理、流程都在模型的工具表里', async () => {
+    const names = await toolsSeenByModel();
+
+    expect(names).toContain('memory_write');
+    expect(names).toContain('work_create');
+    expect(names).toContain('subagent_start');
+    expect(names).toContain('workflow_load');
+  });
+
+  it('每块都关得掉，且关掉工作项时流程一并消失', async () => {
+    const names = await toolsSeenByModel({ TOPOS_WORK: '0', TOPOS_SUBAGENT: '0' });
+
+    expect(names).not.toContain('work_create');
+    expect(names).not.toContain('workflow_load');
+    expect(names).not.toContain('subagent_start');
+    // 记忆不跟着工作项走——它是独立的一块。
+    expect(names).toContain('memory_write');
+  });
+
+  it('没点名团队即单人会话：没有黑板', async () => {
+    const names = await toolsSeenByModel();
+
+    expect(names).not.toContain('blackboard_write');
+  });
+});
+
+describe('缺省轮数预算', () => {
+  it('连着二十五步都还在干活时不被截断', async () => {
+    const transport = busyTransport(25);
+
+    await driveOnce(transport);
+
+    // 库的缺省是 20：宿主若没覆盖它，这里只会有 20 次请求，
+    // 而用户看到的是一个卡在半截的回答，界面上没有任何东西说它是被掐断的。
+    expect(transport.requests.length).toBe(26);
+  });
+});

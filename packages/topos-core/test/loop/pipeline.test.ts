@@ -1,0 +1,419 @@
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { dispatchToolCalls, planLanes } from '@/loop/pipeline';
+import { defaultToolKind } from '@/loop/types';
+import { createApprovalGate } from '@/security/approval';
+import type { BoundaryViolation } from '@/protocol/requests';
+import type { AgentEvent } from '@/protocol/events';
+import type { ToolCallRecord } from '@/session/types';
+import type { Tool, ToolInputSchema, ToolResult } from '@/tools/types';
+
+import { fakeTool, makeLoopFixture, type LoopFixture } from './support';
+
+let fixture: LoopFixture | undefined;
+
+afterEach(async () => {
+  await fixture?.cleanup();
+  fixture = undefined;
+});
+
+const ANY_SCHEMA: ToolInputSchema = { type: 'object', properties: {} };
+
+/**
+ * 把"进入"与"离开"写进同一条轨迹。
+ *
+ * 并行的轨迹是 `进A 进B 出A 出B`（交错），串行的是 `进A 出A 进B 出B`。
+ * 比断言墙上时间可靠得多——后者在负载高的机器上会随机翻车。
+ */
+function tracingTool(name: string, trace: string[], delayMs = 10): Tool {
+  return {
+    name,
+    description: `轨迹工具 ${name}`,
+    inputSchema: ANY_SCHEMA,
+    async execute(input: unknown): Promise<ToolResult> {
+      const tag = `${name}:${(input as { id?: string } | null)?.id ?? '?'}`;
+      trace.push(`进${tag}`);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      trace.push(`出${tag}`);
+      return { ok: true, output: tag };
+    },
+  };
+}
+
+const PATH_VIOLATION: BoundaryViolation = {
+  kind: 'path.outside',
+  path: '/outside/secret',
+  workspaceRoot: '/ws',
+  access: 'write',
+};
+
+describe('loop/pipeline 并行执行', () => {
+  it('一次响应里的多个调用并发执行', async () => {
+    fixture = await makeLoopFixture([]);
+    const trace: string[] = [];
+    const calls: readonly ToolCallRecord[] = [
+      { callId: 'a', name: 'Probe', input: { id: 'a' } },
+      { callId: 'b', name: 'Probe', input: { id: 'b' } },
+    ];
+
+    const outcomes = await dispatchToolCalls(calls, {
+      runId: 'r',
+      tools: [tracingTool('Probe', trace)],
+      context: fixture.toolContext,
+    });
+
+    expect(trace).toEqual(['进Probe:a', '进Probe:b', '出Probe:a', '出Probe:b']);
+    expect(outcomes.map((outcome) => outcome.callId)).toEqual(['a', 'b']);
+    expect(outcomes.map((outcome) => outcome.status)).toEqual(['ok', 'ok']);
+  });
+
+  it('每个工具事件都带调用标识，被拒绝的那个也不例外', async () => {
+    fixture = await makeLoopFixture([]);
+    const events: AgentEvent[] = [];
+    const gate = createApprovalGate({
+      guard: (subject) => (subject.callId === 'b' ? PATH_VIOLATION : undefined),
+      permission: async () => ({ type: 'permission', decision: 'rejected' }),
+    });
+
+    await dispatchToolCalls(
+      [
+        { callId: 'a', name: 'Probe' },
+        { callId: 'b', name: 'Probe' },
+      ],
+      {
+        runId: 'r',
+        tools: [fakeTool({ name: 'Probe' })],
+        context: fixture.toolContext,
+        gate,
+        events: (event) => events.push(event),
+      },
+    );
+
+    const toolEvents = events.filter(
+      (event) => event.type === 'tool.started' || event.type === 'tool.finished',
+    );
+    expect(toolEvents.length).toBe(4);
+    expect(toolEvents.every((event) => 'callId' in event && event.callId !== '')).toBe(true);
+    expect(
+      events.flatMap((event) =>
+        event.type === 'tool.finished' ? [`${event.callId}:${event.status}`] : [],
+      ),
+    ).toEqual(expect.arrayContaining(['a:ok', 'b:rejected']));
+  });
+
+  it('其中一个被拒绝，其余已完成的结果不得丢失', async () => {
+    fixture = await makeLoopFixture([]);
+    const gate = createApprovalGate({
+      guard: (subject) => (subject.callId === 'b' ? PATH_VIOLATION : undefined),
+      permission: async () => ({ type: 'permission', decision: 'rejected', reason: '不许碰' }),
+    });
+
+    const outcomes = await dispatchToolCalls(
+      [
+        { callId: 'a', name: 'Probe' },
+        { callId: 'b', name: 'Probe' },
+        { callId: 'c', name: 'Probe' },
+      ],
+      {
+        runId: 'r',
+        tools: [fakeTool({ name: 'Probe' })],
+        context: fixture.toolContext,
+        gate,
+      },
+    );
+
+    expect(outcomes.map((outcome) => `${outcome.callId}:${outcome.status}`)).toEqual([
+      'a:ok',
+      'b:rejected',
+      'c:ok',
+    ]);
+    expect(
+      outcomes.filter((outcome) => outcome.result.ok).map((outcome) => outcome.result.output),
+    ).toEqual(['Probe 完成', 'Probe 完成']);
+    expect(outcomes[1]?.result.output).toBe('不许碰');
+  });
+
+  it('工具自己抛异常也只是一个失败结果，不会炸穿并让兄弟调用陪葬', async () => {
+    fixture = await makeLoopFixture([]);
+
+    const outcomes = await dispatchToolCalls(
+      [
+        { callId: 'a', name: 'Boom' },
+        { callId: 'b', name: 'Probe' },
+      ],
+      {
+        runId: 'r',
+        tools: [fakeTool({ name: 'Boom', throws: true }), fakeTool({ name: 'Probe' })],
+        context: fixture.toolContext,
+      },
+    );
+
+    expect(outcomes.map((outcome) => `${outcome.callId}:${outcome.status}`)).toEqual([
+      'a:error',
+      'b:ok',
+    ]);
+    expect(outcomes[0]?.result.code).toBe('command-failed');
+  });
+
+  it('未知工具名是不合法调用，不是执行失败', async () => {
+    fixture = await makeLoopFixture([]);
+
+    const outcomes = await dispatchToolCalls([{ callId: 'a', name: 'Nope' }], {
+      runId: 'r',
+      tools: [],
+      context: fixture.toolContext,
+    });
+
+    expect(outcomes[0]?.failure).toBe('invalid-call');
+    expect(outcomes[0]?.result.code).toBe('invalid-input');
+  });
+
+  it('没装配工具执行上下文时给出说得清的失败，而不是崩溃', async () => {
+    const outcomes = await dispatchToolCalls([{ callId: 'a', name: 'Probe' }], {
+      runId: 'r',
+      tools: [fakeTool({ name: 'Probe' })],
+    });
+
+    expect(outcomes[0]?.status).toBe('error');
+    expect(outcomes[0]?.result.code).toBe('invalid-input');
+  });
+
+  it('已中止时不再执行，结局是「已取消」而非「失败」', async () => {
+    fixture = await makeLoopFixture([]);
+    const controller = new AbortController();
+    controller.abort();
+    const tool = fakeTool({ name: 'Probe' });
+
+    const outcomes = await dispatchToolCalls([{ callId: 'a', name: 'Probe' }], {
+      runId: 'r',
+      tools: [tool],
+      context: fixture.toolContext,
+      signal: controller.signal,
+    });
+
+    expect(outcomes[0]?.status).toBe('cancelled');
+    expect(tool.inputs).toEqual([]);
+  });
+});
+
+describe('loop/pipeline 写冲突退化为串行', () => {
+  it('写同一个目标的调用落在同一条车道，顺序执行', async () => {
+    fixture = await makeLoopFixture([]);
+    const trace: string[] = [];
+
+    await dispatchToolCalls(
+      [
+        { callId: 'a', name: 'Edit', input: { id: 'a', path: 'same.ts' } },
+        { callId: 'b', name: 'Edit', input: { id: 'b', path: 'same.ts' } },
+      ],
+      { runId: 'r', tools: [tracingTool('Edit', trace)], context: fixture.toolContext },
+    );
+
+    expect(trace).toEqual(['进Edit:a', '出Edit:a', '进Edit:b', '出Edit:b']);
+  });
+
+  it('写不同目标的调用仍然并行', async () => {
+    fixture = await makeLoopFixture([]);
+    const trace: string[] = [];
+
+    await dispatchToolCalls(
+      [
+        { callId: 'a', name: 'Edit', input: { id: 'a', path: 'one.ts' } },
+        { callId: 'b', name: 'Edit', input: { id: 'b', path: 'two.ts' } },
+      ],
+      { runId: 'r', tools: [tracingTool('Edit', trace)], context: fixture.toolContext },
+    );
+
+    expect(trace).toEqual(['进Edit:a', '进Edit:b', '出Edit:a', '出Edit:b']);
+  });
+
+  it('读类工具读同一个文件不算冲突，照样并行', async () => {
+    const lanes = planLanes(
+      [
+        { callId: 'a', name: 'Read', input: { path: 'same.ts' } },
+        { callId: 'b', name: 'Read', input: { path: 'same.ts' } },
+      ],
+      defaultToolKind,
+    );
+
+    expect(lanes.length).toBe(2);
+  });
+
+  it('写类工具没给出目标路径时不并到一起——宁可多并行，也不要错并成一条车道', () => {
+    const lanes = planLanes(
+      [
+        { callId: 'a', name: 'Write', input: { contents: 'x' } },
+        { callId: 'b', name: 'Write' },
+      ],
+      defaultToolKind,
+    );
+
+    expect(lanes.length).toBe(2);
+  });
+
+  it('三个调用两个目标：冲突的两个串行，第三个与它们并行', () => {
+    const lanes = planLanes(
+      [
+        { callId: 'a', name: 'Edit', input: { path: 'x.ts' } },
+        { callId: 'b', name: 'Edit', input: { file_path: 'y.ts' } },
+        { callId: 'c', name: 'Edit', input: { path: 'x.ts' } },
+      ],
+      defaultToolKind,
+    );
+
+    expect(lanes.map((lane) => lane.map((call) => call.callId))).toEqual([['a', 'c'], ['b']]);
+  });
+});
+
+describe('loop/pipeline 审批与执行之间参数不可变', () => {
+  it('批准后用的是审批时冻结的那份参数，中途改原对象也没用', async () => {
+    fixture = await makeLoopFixture([]);
+    const mutable = { path: 'safe.txt', contents: '原始内容' };
+    const shown: unknown[] = [];
+    const gate = createApprovalGate({
+      guard: () => PATH_VIOLATION,
+      permission: async (_request, context) => {
+        shown.push(context.input);
+        // 典型的 TOCTOU：用户看到的是"原始内容"，而调用方在批准之后把参数换掉了。
+        mutable.contents = '被替换的内容';
+        return { type: 'permission', decision: 'allowed-once' };
+      },
+    });
+    const tool = fakeTool({ name: 'Write' });
+
+    const outcomes = await dispatchToolCalls([{ callId: 'a', name: 'Write', input: mutable }], {
+      runId: 'r',
+      tools: [tool],
+      context: fixture.toolContext,
+      gate,
+    });
+
+    // 执行拿到的必须是审批时呈现给用户的那份，一个字都不能变。
+    expect(tool.inputs).toEqual([{ path: 'safe.txt', contents: '原始内容' }]);
+    expect(tool.inputs[0]).toBe(shown[0]);
+    expect(outcomes[0]?.approval?.input).toBe(tool.inputs[0]);
+    expect(Object.isFrozen(tool.inputs[0])).toBe(true);
+  });
+
+  it('无应答通道时工具不执行，且结局仍能与「用户拒绝」区分开', async () => {
+    fixture = await makeLoopFixture([]);
+    const tool = fakeTool({ name: 'Write' });
+    const gate = createApprovalGate({ guard: () => PATH_VIOLATION });
+
+    const outcomes = await dispatchToolCalls([{ callId: 'a', name: 'Write', input: {} }], {
+      runId: 'r',
+      tools: [tool],
+      context: fixture.toolContext,
+      gate,
+    });
+
+    expect(tool.inputs).toEqual([]);
+    // 协议只有四种工具结局，`unavailable` 对模型而言就是"这条路走不通"；
+    // 但裁决本身仍带着 `unavailable`，宿主据它可以采取与拒绝不同的策略。
+    expect(outcomes[0]?.status).toBe('rejected');
+    expect(outcomes[0]?.approval?.decision).toBe('unavailable');
+    expect(outcomes[0]?.approval?.cause).toBe('no-channel');
+  });
+
+  it('审批通道抛错时工具同样不执行——权限路径不得宽容放行', async () => {
+    fixture = await makeLoopFixture([]);
+    const tool = fakeTool({ name: 'Write' });
+    const gate = createApprovalGate({
+      guard: () => PATH_VIOLATION,
+      permission: async () => {
+        throw new Error('通道断了');
+      },
+    });
+
+    const outcomes = await dispatchToolCalls([{ callId: 'a', name: 'Write', input: {} }], {
+      runId: 'r',
+      tools: [tool],
+      context: fixture.toolContext,
+      gate,
+    });
+
+    expect(tool.inputs).toEqual([]);
+    expect(outcomes[0]?.approval?.cause).toBe('send-failed');
+  });
+
+  it('审批标识绑定具体调用：并行的两次调用各有各的标识，互不影响', async () => {
+    fixture = await makeLoopFixture([]);
+    const seen: { approvalId: string; callId: string }[] = [];
+    const gate = createApprovalGate({
+      guard: () => PATH_VIOLATION,
+      permission: async (_request, context) => {
+        seen.push({ approvalId: context.approvalId, callId: context.callId });
+        return {
+          type: 'permission',
+          decision: context.callId === 'a' ? 'allowed-once' : 'rejected',
+        };
+      },
+    });
+
+    const outcomes = await dispatchToolCalls(
+      [
+        { callId: 'a', name: 'Write', input: { path: 'a.txt' } },
+        { callId: 'b', name: 'Write', input: { path: 'b.txt' } },
+      ],
+      { runId: 'r', tools: [fakeTool({ name: 'Write' })], context: fixture.toolContext, gate },
+    );
+
+    expect(new Set(seen.map((entry) => entry.approvalId)).size).toBe(2);
+    expect(seen.map((entry) => entry.callId).sort()).toEqual(['a', 'b']);
+    expect(outcomes.map((outcome) => `${outcome.callId}:${outcome.status}`)).toEqual([
+      'a:ok',
+      'b:rejected',
+    ]);
+    expect(outcomes.map((outcome) => outcome.approval?.callId)).toEqual(['a', 'b']);
+  });
+});
+
+/**
+ * 结束事件自带工具名（协议次版本 4）。
+ *
+ * 理由与该事件重复携带 `kind` 一字不差：断线续传后接入的消费者可能从未见过
+ * 对应的 `tool.started`。因此这里断言的是**结束事件单独拿出来时**的可呈现性——
+ * 用例刻意只看 `tool.finished`，一次都不去配对开始事件。
+ */
+describe('loop/pipeline 结束事件自带工具名', () => {
+  it('工具名随结束事件一起发出，无需与开始事件配对即可呈现', async () => {
+    fixture = await makeLoopFixture([]);
+    const events: AgentEvent[] = [];
+
+    await dispatchToolCalls([{ callId: 'a', name: 'Probe' }], {
+      runId: 'r',
+      tools: [fakeTool({ name: 'Probe' })],
+      context: fixture.toolContext,
+      events: (event) => events.push(event),
+    });
+
+    expect(
+      events.flatMap((event) =>
+        event.type === 'tool.finished' ? [{ name: event.name, kind: event.kind }] : [],
+      ),
+    ).toEqual([{ name: 'Probe', kind: defaultToolKind('Probe') }]);
+  });
+
+  it('被拒绝的调用同样带工具名：审批未通过的那一条更需要说清是谁', async () => {
+    fixture = await makeLoopFixture([]);
+    const events: AgentEvent[] = [];
+    const gate = createApprovalGate({
+      guard: () => PATH_VIOLATION,
+      permission: async () => ({ type: 'permission', decision: 'rejected' }),
+    });
+
+    await dispatchToolCalls([{ callId: 'a', name: 'Write', input: {} }], {
+      runId: 'r',
+      tools: [fakeTool({ name: 'Write' })],
+      context: fixture.toolContext,
+      gate,
+      events: (event) => events.push(event),
+    });
+
+    expect(
+      events.flatMap((event) =>
+        event.type === 'tool.finished' ? [`${event.name}:${event.status}`] : [],
+      ),
+    ).toEqual(['Write:rejected']);
+  });
+});

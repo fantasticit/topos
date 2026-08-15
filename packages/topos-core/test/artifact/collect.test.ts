@@ -1,0 +1,175 @@
+import path from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from '@/artifact';
+
+import { makeLibraryFixture, originOf, textOf, type LibraryFixture } from './support';
+
+/**
+ * design D1「约定输出目录」。
+ *
+ * 收录的边界要同时守住两头：目录**之外**的东西一个都不能进来（否则资料库被临时脚本、
+ * 依赖目录与日志淹没），目录**之内**的东西一个都不能漏（否则一个后缀不常见的成品
+ * 会静默消失，而没人会去找一个从未出现过的东西）。
+ */
+let fixture: LibraryFixture | undefined;
+
+afterEach(() => {
+  fixture?.cleanup();
+  fixture = undefined;
+});
+
+function outDir(current: LibraryFixture): string {
+  return path.join(current.root, DEFAULT_OUTPUT_DIRNAME);
+}
+
+async function collect(
+  current: LibraryFixture,
+  origin = originOf({ via: 'output-dir' }),
+): Promise<readonly string[]> {
+  const collected = await collectOutputDir({
+    library: current.library,
+    fs: current.fs,
+    dir: outDir(current),
+    origin: { sessionId: origin.sessionId, runId: origin.runId },
+  });
+  return collected.map((item) => item.artifact.name);
+}
+
+describe('约定输出目录的收录', () => {
+  it('只有输出目录里的文件成为产物：临时脚本、日志与依赖目录一概不进', async () => {
+    fixture = makeLibraryFixture('scope');
+    fixture.file('out/report.csv', 'a,b\n1,2\n');
+    fixture.file('scratch.py', 'print(1)');
+    fixture.file('build.log', '...');
+    fixture.file('node_modules/pkg/index.js', 'module.exports={}');
+
+    const names = await collect(fixture);
+
+    expect(names).toEqual(['report.csv']);
+  });
+
+  it('目录还没被用过时收录到零个，不是错误——那是最常见的正常状态', async () => {
+    fixture = makeLibraryFixture('empty');
+    fixture.file('note.txt', '只是随手记的');
+
+    expect(await collect(fixture)).toEqual([]);
+    expect(await fixture.library.search()).toEqual([]);
+  });
+
+  it('后缀不常见的交付物照样被收录——收录不依赖后缀判断', async () => {
+    fixture = makeLibraryFixture('extension');
+    fixture.file('out/model.q4_k_m.gguf', '权重');
+    fixture.file('out/dataset.parquet', '列存');
+    fixture.file('out/READETC', '连后缀都没有');
+
+    const names = await collect(fixture);
+
+    expect([...names].sort()).toEqual(['READETC', 'dataset.parquet', 'model.q4_k_m.gguf']);
+  });
+
+  it('认不出的媒体类型落到 other，但内容一字不差地存下来了', async () => {
+    fixture = makeLibraryFixture('unknown-type');
+    fixture.file('out/thing.q4_k_m.gguf', '权重');
+
+    await collect(fixture);
+    const [entry] = await fixture.library.search();
+
+    expect(entry?.artifact.kind).toBe('other');
+    expect(entry?.artifact.mediaType).toBe('application/octet-stream');
+    expect(textOf(await fixture.library.fetch(entry?.artifact.id ?? ''))).toBe('权重');
+  });
+
+  it('子目录的层级保留在名称里，不被压平', async () => {
+    fixture = makeLibraryFixture('nested');
+    fixture.file('out/report/2024/q1.csv', 'x');
+    fixture.file('out/report/2024/q2.csv', 'y');
+
+    expect([...(await collect(fixture))].sort()).toEqual([
+      'report/2024/q1.csv',
+      'report/2024/q2.csv',
+    ]);
+  });
+
+  it('溯源记成「收录」而不是「发布」：两条路径的可信度不同，不能混', async () => {
+    fixture = makeLibraryFixture('via');
+    fixture.file('out/a.txt', 'x');
+
+    await collect(fixture);
+    const [entry] = await fixture.library.search();
+
+    expect(entry?.artifact.origin.via).toBe('output-dir');
+  });
+});
+
+describe('写到一半的文件不被收录', () => {
+  it('轮次进行中不发生扫描：文件写了一半时资料库里什么都没有', async () => {
+    fixture = makeLibraryFixture('partial');
+
+    // 模型正在写这个文件，只写了前半段。此刻没有任何收录动作发生——
+    // 收录是轮次末的一次扫描，不是文件写入时的监听。
+    fixture.file('out/report.csv', '前半段');
+
+    expect(await fixture.library.search()).toEqual([]);
+  });
+
+  it('轮次结束时扫描拿到的是写完的内容，不是中途那半截', async () => {
+    fixture = makeLibraryFixture('complete');
+    fixture.file('out/report.csv', '前半段');
+    // 轮次还在进行，文件继续被写。
+    fixture.file('out/report.csv', '前半段。后半段。收尾。');
+
+    const collected = await collectOutputDir({
+      library: fixture.library,
+      fs: fixture.fs,
+      dir: outDir(fixture),
+      origin: { sessionId: 'sess-1', runId: 'run-1' },
+    });
+
+    expect(collected).toHaveLength(1);
+    expect(textOf(await fixture.library.fetch(collected[0]?.artifact.id ?? ''))).toBe(
+      '前半段。后半段。收尾。',
+    );
+  });
+
+  it('一次扫描只产出一个版本：中途的每一次写入都不留下自己的快照', async () => {
+    fixture = makeLibraryFixture('one-version');
+    fixture.file('out/report.csv', '一');
+    fixture.file('out/report.csv', '二');
+    fixture.file('out/report.csv', '三');
+
+    await collect(fixture);
+
+    expect(await fixture.records()).toHaveLength(1);
+  });
+});
+
+describe('重复扫描不制造版本噪声', () => {
+  it('内容没变时再扫一遍不产生新版本——否则安静躺着的成品会在十轮后变成十一版', async () => {
+    fixture = makeLibraryFixture('idempotent');
+    fixture.file('out/a.txt', '成品');
+
+    await collect(fixture);
+    fixture.clock += 1000;
+    const second = await collect(fixture);
+
+    expect(second).toEqual([]);
+    expect(await fixture.records()).toHaveLength(1);
+  });
+
+  it('内容变了才产出新版本，且自动串上上一版', async () => {
+    fixture = makeLibraryFixture('changed');
+    fixture.file('out/a.txt', '第一版');
+    await collect(fixture);
+
+    fixture.clock += 1000;
+    fixture.file('out/a.txt', '第二版');
+    await collect(fixture);
+
+    const heads = await fixture.library.search();
+    expect(heads).toHaveLength(1);
+    expect(textOf(await fixture.library.fetch(heads[0]?.artifact.id ?? ''))).toBe('第二版');
+    expect(await fixture.library.history(heads[0]?.artifact.id ?? '')).toHaveLength(2);
+  });
+});

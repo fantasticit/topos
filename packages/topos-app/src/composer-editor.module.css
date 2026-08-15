@@ -1,0 +1,25 @@
+.host {
+  flex: 1;
+  min-width: 0;
+}
+
+.editor {
+  min-height: 72px;
+  max-height: 200px;
+  overflow: auto;
+  outline: none;
+  line-height: 1.5;
+  padding: 8px 4px;
+}
+
+.editor p {
+  margin: 0;
+}
+
+.editor :global(p.is-editor-empty:first-child)::before {
+  color: hsl(var(--foreground) / 0.4);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

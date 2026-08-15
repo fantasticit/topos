@@ -1,0 +1,14 @@
+---
+alwaysApply: true
+---
+
+# Topos — Cursor Rules
+
+@file AGENTS.md
+
+@file rules/general-guidelines.md
+@file rules/coding-standards.md
+@file rules/tdd-workflow.md
+@file rules/git-workflow.md
+@file rules/llm-as-dev.md
+@file rules/llm-as-judge.md

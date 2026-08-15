@@ -1,0 +1,342 @@
+/**
+ * 进程级沙箱接缝的**定义**（design `topos-sandbox` D2 / D3 / D4 / D5 / D7）。
+ *
+ * 只有类型、错误与一个把候选后端串起来的薄壳；具体后端在 `backends/` 下，
+ * 由组合根挑选并装配。
+ *
+ * 三条不可动摇的前提，写在这里是因为后来者最容易在这三处犯错：
+ *
+ *  1. **不做命令文本的风险分类**。`rm -rf /` 能写成 `r''m -rf /`、
+ *     `$(echo cm0=|base64 -d) -rf /`、`python -c "..."`，静态匹配必然被绕过，
+ *     而绕过者可能是被提示注入控制的模型。安全边界由沙箱强制，审批挂在
+ *     可枚举、不可绕过的边界穿越点上（design D1）。本文件因此**没有**任何
+ *     试图理解命令意图的代码，将来也不该有。
+ *  2. **模式词汇表只管文件效果**。网络与进程可见性是独立接缝，不并进来（D2）。
+ *  3. **fail-closed**。无可用后端时抛错，绝不把原 argv 原样还回去——
+ *     对一个需要限制的策略，静默的不受限透传永远非法（D7）。
+ */
+import path from 'node:path';
+
+import { normalizeLexically } from '../scope/paths.js';
+import type { SessionId } from '../session/types.js';
+
+import { reportSandboxSelection, type SandboxTelemetrySink } from './telemetry.js';
+
+/**
+ * 受限进程的文件效果策略。
+ *
+ * - `read-only`：只放行必需的写入汇（如 `/dev/null`）；
+ * - `workspace-write`：另外放行工作区与后端约定的临时区；
+ * - `danger-full-access`：完全不受限——**它的消费者根本不调用本接缝**。
+ */
+export const SANDBOX_MODES = ['read-only', 'workspace-write', 'danger-full-access'] as const;
+export type SandboxMode = (typeof SANDBOX_MODES)[number];
+
+/** 不受限模式的字面量。绕过必须是调用方的一条显式分支，不是 provider 内部的条件判断。 */
+export const UNRESTRICTED_SANDBOX_MODE = 'danger-full-access';
+
+/** 能进入 provider 的模式。`danger-full-access` 在**类型层**就被排除在外。 */
+export const CONFINED_SANDBOX_MODES = ['read-only', 'workspace-write'] as const;
+export type ConfinedSandboxMode = Exclude<SandboxMode, typeof UNRESTRICTED_SANDBOX_MODE>;
+
+/**
+ * 执行完整性：**被报告的事实，不是假设**（D3）。
+ *
+ * `partial` 表示当前后端或较旧的内核 ABI 只能管住所承诺效果的一个子集。
+ * 需要绝对边界的调用方 MUST NOT 把它当作 `full`。
+ */
+export const SANDBOX_ENFORCEMENTS = ['full', 'partial'] as const;
+export type SandboxEnforcement = (typeof SANDBOX_ENFORCEMENTS)[number];
+
+/**
+ * 一次执行的策略。**每次调用携带，不固定在 provider 上**（D4）：
+ * 两个消费者可能在同一瞬间要不同的边界，而一次批准后的提权重试
+ * 就是一次策略更宽的新调用。
+ */
+export interface SandboxExecutionPolicy {
+  readonly mode: SandboxMode;
+  /** 已按「先 realpath 再词法规范化」解析过的绝对路径（见 `policy.ts`）。 */
+  readonly workspaceRoot: string;
+  /**
+   * 模式之外**额外**放行的可写根（design D2）。
+   *
+   * 存在的理由很具体：受限子代理需要**它自己的状态目录**可写。这件事只能由策略
+   * 显式声明——靠 `sessionId` 让后端自己推断是不可能的，一个 id 告诉不了后端该放行
+   * 哪个目录，而「后端自己去猜」是一条谁都审不动的放宽路径。
+   *
+   * **`read-only` 下同样生效**，这是刻意的：否则「除自己的状态目录外什么都不能写」
+   * 这条最紧的策略根本表达不出来，调用方只能退而求其次用 `workspace-write`——
+   * 那会连整个工作区与临时区一起放行，比放行一个目录宽得多。模式描述的是**缺省**
+   * 的可写集合，额外根是在它之上**逐条列名**的补充，两者都出现在遥测里。
+   *
+   * 每一项都必须与 `workspaceRoot` 同等待遇：**先 realpath 再词法规范化**
+   * （`resolveSandboxPolicy` 会做），否则含 `symlink/..` 的状态目录会被解析成
+   * 错误的目录，形成绕过。
+   */
+  readonly extraWritableRoots?: readonly string[] | undefined;
+  /** 只用于遥测归因，**不参与策略生成**（design D2）。 */
+  readonly sessionId?: SessionId | undefined;
+}
+
+/** 收窄后的策略：能进入 provider 的只有这一种。 */
+export interface SandboxPolicy extends SandboxExecutionPolicy {
+  readonly mode: ConfinedSandboxMode;
+}
+
+/**
+ * 运行器**启动失败**的结构化证据（D6）。
+ *
+ * 判定顺序由 `classify.ts` 实现，这里只是规则的载体。三个字段缺一不可地表达
+ * 「多个独立证据的合取」：共享前缀不是协议，仅凭非零退出码更不是。
+ */
+export interface RunnerFailureRule {
+  /** 退出码闸门。缺省退化为「非零即可」，但致命签名始终是必要条件。 */
+  readonly allowedExitCodes?: readonly number[] | undefined;
+  /** 必须落在**同一行** stderr 内的致命片段。 */
+  readonly fatalSignatures: readonly string[];
+  /** 先按**整行精确相等**剔除的良性提示。 */
+  readonly informationalLines?: readonly string[] | undefined;
+}
+
+/** 包装结果。调用方拿它自己 spawn——接缝不代为启动进程（D5）。 */
+export interface ConfinedArgv {
+  /** 实际选中的后端 id，出现在诊断与遥测里。 */
+  readonly backend: string;
+  readonly argv: readonly string[];
+  readonly enforcement: SandboxEnforcement;
+  /**
+   * **本后端**的拒绝方言：bwrap 只读绑定产生 EROFS 文本，Landlock 产生 EACCES，
+   * Seatbelt 产生 EPERM。只匹配当前后端的方言，不用跨后端并集——
+   * 并集会声称某个后端根本不会产生的拒绝。
+   */
+  readonly denialSignatures: readonly string[];
+  readonly runnerFailureRules: readonly RunnerFailureRule[];
+}
+
+/**
+ * 后端探测所需的宿主事实。做成端口而不是直接读 `node:fs` / `process`：
+ * 本包 ESLint 禁止 `src/` 下 import `node:fs`，且替身化的宿主让「这台机器没有
+ * Seatbelt」这类分支在单测里可确定地复现。生产实现见 `src/node/sandbox-host.ts`。
+ */
+export interface SandboxHost {
+  readonly platform: string;
+  /** 已按文件系统语义解析过的临时区（`workspace-write` 会放行它们）。 */
+  readonly tempDirs: readonly string[];
+  /** 该绝对路径是否存在且可执行。 */
+  isExecutable(file: string): boolean;
+}
+
+/**
+ * 一个具体后端。
+ *
+ * `supports()` 只回答「本主机是否具备该后端所需的原生条件」，**不代表限制一定生效**——
+ * 真正执行一个最小命令去验证的功能探针是后续阶段的事（D8），它会包在这层之上。
+ */
+export interface SandboxBackend {
+  readonly id: string;
+  supports(): boolean;
+  confine(argv: readonly string[], policy: SandboxPolicy): ConfinedArgv;
+}
+
+/** 接缝本身：消费者只见得到这一个方法。 */
+export interface SandboxSeam {
+  confine(argv: readonly string[], policy: SandboxPolicy): ConfinedArgv;
+}
+
+export const SANDBOX_ERROR_CODES = [
+  /** 本主机上没有任何可用后端。fail-closed 的终点。 */
+  'SANDBOX_UNAVAILABLE',
+  /** 策略是不受限模式，它根本不该进到 provider 里来。 */
+  'SANDBOX_MODE_NOT_CONFINABLE',
+  /** 命令行数组为空或含空程序名。 */
+  'INVALID_ARGV',
+  /** 工作区根不是已解析的绝对路径，或含无法安全写进后端策略的字符。 */
+  'INVALID_WORKSPACE_ROOT',
+  /** 额外可写根不是已解析的绝对路径，或宽到让模式失去意义（如文件系统根）。 */
+  'INVALID_WRITABLE_ROOT',
+] as const;
+
+export type SandboxErrorCode = (typeof SANDBOX_ERROR_CODES)[number];
+
+export class SandboxError extends Error {
+  readonly code: SandboxErrorCode;
+
+  constructor(code: SandboxErrorCode, message: string) {
+    super(message);
+    this.name = 'SandboxError';
+    this.code = code;
+  }
+}
+
+export class SandboxUnavailableError extends SandboxError {
+  /** 试过哪些后端。空数组表示这个平台上根本没有候选。 */
+  readonly attempted: readonly string[];
+
+  constructor(attempted: readonly string[]) {
+    super(
+      'SANDBOX_UNAVAILABLE',
+      `本主机上没有可用的沙箱后端（试过：${attempted.length === 0 ? '无候选' : attempted.join(', ')}）。` +
+        '对一个需要限制的策略，静默地按不受限方式执行是非法的；' +
+        '要以不受限方式运行，必须由部署方显式选择 danger-full-access 并跳过本接缝。',
+    );
+    this.name = 'SandboxUnavailableError';
+    this.attempted = attempted;
+  }
+}
+
+export function isSandboxError(value: unknown, code?: SandboxErrorCode): value is SandboxError {
+  if (!(value instanceof SandboxError)) {
+    return false;
+  }
+  return code === undefined || value.code === code;
+}
+
+export function isConfinedMode(mode: SandboxMode): mode is ConfinedSandboxMode {
+  return mode !== UNRESTRICTED_SANDBOX_MODE;
+}
+
+/**
+ * 运行时断言：把一个来路不明的策略收窄成能进 provider 的策略。
+ *
+ * 类型层已经挡住了 `danger-full-access`，这里再挡一次，因为**策略常常来自 JSON
+ * 或环境变量**，那些地方类型系统一点忙都帮不上。同时校验工作区根确实是
+ * 「已解析的绝对路径」——收到一个含 `..` 的根意味着调用方跳过了 `resolveSandboxPolicy`，
+ * 而那正是软链越狱的形态。
+ *
+ * **额外可写根同等待遇**，且多一条：不得是文件系统根。它们是在既有边界上逐条开的
+ * 口子，一个没检查的口子和没有边界是一回事。
+ */
+export function assertConfinedPolicy(policy: SandboxExecutionPolicy): SandboxPolicy {
+  if (!isConfinedMode(policy.mode)) {
+    throw new SandboxError(
+      'SANDBOX_MODE_NOT_CONFINABLE',
+      `模式 ${policy.mode} 不受限，不得进入沙箱提供方：请在调用方以显式分支直接启动原命令行。`,
+    );
+  }
+  assertResolvedRoot(policy.workspaceRoot, 'INVALID_WORKSPACE_ROOT', '工作区根');
+  for (const extra of policy.extraWritableRoots ?? []) {
+    assertResolvedRoot(extra, 'INVALID_WRITABLE_ROOT', '额外可写根');
+    assertNotFilesystemRoot(extra);
+  }
+  return policy as SandboxPolicy;
+}
+
+function assertResolvedRoot(root: string, code: SandboxErrorCode, label: string): void {
+  if (!path.isAbsolute(root)) {
+    throw new SandboxError(
+      code,
+      `${label}必须是绝对路径，收到：${root}；先经 resolveSandboxPolicy 解析。`,
+    );
+  }
+  if (normalizeLexically(root) !== root) {
+    throw new SandboxError(
+      code,
+      `${label}必须是已解析、已规范化的路径，收到：${root}；` +
+        '含 `..` 或冗余分隔符的根意味着跳过了「先 realpath 再词法规范化」，那是软链越狱的形态。',
+    );
+  }
+}
+
+/**
+ * 额外可写根不得是文件系统根。
+ *
+ * 放行 `/` 的执行**事实上不受限**，可包装结果仍会如实报告后端的 `enforcement`
+ * （Seatbelt 上就是 `full`）——那正是 D7 要禁的「静默的不受限透传」，只不过换了个
+ * 更难看出来的形态。`workspaceRoot` 不做这个检查：取整盘为工作区至少是一句自洽的
+ * 声明，而额外根按定义是在既有边界上**逐条开的口子**，开成整盘就不是口子了。
+ */
+function assertNotFilesystemRoot(root: string): void {
+  if (path.parse(root).root === root) {
+    throw new SandboxError(
+      'INVALID_WRITABLE_ROOT',
+      `额外可写根不得是文件系统根（${root}）：那会让一次仍被报告为受限的执行事实上不受限。`,
+    );
+  }
+}
+
+/**
+ * 一个策略实际放行的可写根，**按后端无关的语义算一次**（design D2）。
+ *
+ * 三个后端此前各写一份同样的 `if (read-only) return []`，那是三份会各自漂移的边界
+ * 判定。可写集合的构成只有一句话：
+ *
+ * > `workspace-write` 给工作区与后端约定的临时区，`read-only` 一个都不给；
+ * > 两种模式都再加上策略**显式列名**的额外可写根。
+ *
+ * 临时区是 D2 明确承认的例外：shell、编译器、打包工具都在那里落中间文件，禁掉等于
+ * 什么都跑不了。去重是为了不在授权表里把同一个边界写两遍——重复本身无害，但它会让
+ * 「读 argv 就能看清边界」这件事变难。
+ */
+export function writableRootsFor(policy: SandboxPolicy, host: SandboxHost): readonly string[] {
+  const byMode = policy.mode === 'read-only' ? [] : [policy.workspaceRoot, ...host.tempDirs];
+  const seen = new Set<string>();
+  const roots: string[] = [];
+  for (const root of [...byMode, ...(policy.extraWritableRoots ?? [])]) {
+    if (!seen.has(root)) {
+      seen.add(root);
+      roots.push(root);
+    }
+  }
+  return roots;
+}
+
+function assertArgv(argv: readonly string[]): void {
+  if (argv.length === 0 || argv[0] === undefined || argv[0] === '') {
+    throw new SandboxError(
+      'INVALID_ARGV',
+      '命令行数组必须至少含一个非空的程序名；本接缝收的是确切的 argv，不是 shell 字符串。',
+    );
+  }
+}
+
+export interface CreateSandboxOptions {
+  /** 候选后端，按优先级排列。空数组即「本平台没有候选」，confine 一律拒绝。 */
+  readonly backends: readonly SandboxBackend[];
+  /**
+   * 遥测出口。**每条装配路径都得有**：所选后端与执行完整性是事实，
+   * 不该因为宿主选了哪种装配方式而在日志里消失（见 `telemetry.ts`）。
+   */
+  readonly telemetry?: SandboxTelemetrySink | undefined;
+}
+
+/**
+ * 把候选后端串成一个接缝。
+ *
+ * **不持有任何跨调用的可变状态**：策略随调用携带（D4），后端选择是纯查询。
+ * 一旦这里出现缓存，两个并发消费者就会互相污染彼此的边界——那是最难查的一类安全事故。
+ */
+export function createSandbox(options: CreateSandboxOptions): SandboxSeam {
+  const backends = [...options.backends];
+  const ids = backends.map((backend) => backend.id);
+
+  return Object.freeze({
+    confine(argv: readonly string[], policy: SandboxPolicy): ConfinedArgv {
+      const confined = assertConfinedPolicy(policy);
+      assertArgv(argv);
+      const rejected: string[] = [];
+      for (const backend of backends) {
+        if (backend.supports()) {
+          const wrapped = backend.confine(argv, confined);
+          // 这条链没有功能探针参与过，如实记为 unprobed——记成 passed 等于声称
+          // 做过一次并不存在的验证。
+          reportSandboxSelection(options.telemetry, {
+            policy: confined,
+            confined: wrapped,
+            disposition: 'unprobed',
+            candidates: ids,
+            rejected,
+          });
+          return wrapped;
+        }
+        rejected.push(`${backend.id}:unsupported`);
+      }
+      reportSandboxSelection(options.telemetry, {
+        policy: confined,
+        disposition: 'failed',
+        candidates: ids,
+        rejected,
+      });
+      throw new SandboxUnavailableError(ids);
+    },
+  });
+}

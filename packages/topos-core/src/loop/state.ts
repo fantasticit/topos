@@ -1,0 +1,122 @@
+/**
+ * 一次运行活着期间的可变状态，以及三个跟它绑在一起的小工具。
+ *
+ * 单独成文件是为了让 `step.ts` / `turn.ts` / `run.ts` 三者共享同一份状态定义，
+ * 而不必互相 import（那会立刻成环）。依赖方向是单向的：
+ * `state → step → turn → run`。
+ */
+import { isModelError } from '../model/types.js';
+import { emptyUsage, type ToposError, type Usage } from '../protocol/events.js';
+import { createModelRequestAssembler, type ModelRequestAssembler } from '../session/request.js';
+import type { SessionEvent } from '../session/types.js';
+import type { ToolSchema } from '../model/types.js';
+
+import type { LoopErrorCode } from './failure.js';
+import {
+  DEFAULT_MAX_TOOL_FAILURES,
+  DEFAULT_MAX_TURNS,
+  defaultToolKind,
+  type ClaimSource,
+  type LoopRunOptions,
+  type ModelVisibleEvent,
+  type ToolCallOutcome,
+  type TurnRecord,
+} from './types.js';
+
+export interface RunState {
+  readonly options: LoopRunOptions;
+  /** 从日志投影模型历史的唯一入口；内部跑「模型可见即已记录」的不变量校验。 */
+  readonly assembler: ModelRequestAssembler;
+  readonly claim: ClaimSource;
+  readonly maxTurns: number;
+  readonly maxToolFailures: number;
+  readonly toolSchemas: readonly ToolSchema[];
+  readonly usage: Usage;
+  readonly turns: TurnRecord[];
+  readonly toolOutcomes: ToolCallOutcome[];
+  /** 已发起的模型请求次数。它就是 `resolveRunStop` 的 `turnsUsed`。 */
+  steps: number;
+  /** 已累计的 `ran-and-failed` 次数。另外两类**不进这个数**。 */
+  toolFailures: number;
+  stopReason: import('../model/types.js').ModelStopReason | undefined;
+  /** 端点原样回的终止原因；只有 `stopReason === 'unknown'` 时才有值，随终态留痕。 */
+  rawStopReason: string | undefined;
+  interrupted: boolean;
+  /** 非空即"这次运行必须停下"，内容就是发给宿主的结构化错误。 */
+  failure: ToposError | undefined;
+}
+
+/** 一次性的认领源：第一次给出起始输入，之后一律为空。 */
+function oneShotClaim(input: readonly ModelVisibleEvent[]): ClaimSource {
+  let pending: readonly ModelVisibleEvent[] | undefined = input;
+  return () => {
+    const claimed = pending ?? [];
+    pending = undefined;
+    return claimed;
+  };
+}
+
+export function createRunState(options: LoopRunOptions): RunState {
+  return {
+    options,
+    assembler: createModelRequestAssembler({
+      log: options.log,
+      ...(options.invariant === undefined ? {} : { invariant: options.invariant }),
+    }),
+    claim: options.claim ?? oneShotClaim(options.input ?? []),
+    maxTurns: options.maxTurns ?? DEFAULT_MAX_TURNS,
+    maxToolFailures: options.maxToolFailures ?? DEFAULT_MAX_TOOL_FAILURES,
+    toolSchemas: (options.tools ?? []).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      schema: tool.inputSchema,
+    })),
+    usage: emptyUsage(),
+    turns: [],
+    toolOutcomes: [],
+    steps: 0,
+    toolFailures: 0,
+    stopReason: undefined,
+    rawStopReason: undefined,
+    interrupted: false,
+    failure: undefined,
+  };
+}
+
+export function kindOf(state: RunState): (name: string) => ReturnType<typeof defaultToolKind> {
+  return state.options.kindOf ?? defaultToolKind;
+}
+
+/** 追加一条记账留痕。**失败不上抛**：日志写不进去不该把一次本来在跑的运行打断。 */
+export async function note(state: RunState, code: string, message: string): Promise<void> {
+  const event: SessionEvent = {
+    type: 'session.notice',
+    level: 'info',
+    message,
+    code,
+    at: (state.options.now ?? Date.now)(),
+  };
+  await state.options.log.append([event]);
+}
+
+/**
+ * 把任何抛出来的东西变成协议层的结构化错误。
+ *
+ * `ModelError` 走它自己的 `toToposError()`——**下层接缝的码必须一路带到宿主**
+ * （design D3 铁律），不能在这里被替换成一个泛化的 `MODEL_CALL_FAILED`。
+ */
+export function toposErrorOf(error: unknown, fallback: LoopErrorCode): ToposError {
+  if (isModelError(error)) {
+    return error.toToposError();
+  }
+  return {
+    code: fallback,
+    message: error instanceof Error ? error.message : String(error),
+    retryable: false,
+  };
+}
+
+/** 中止是否已经发生。中止与失败是两回事，判定顺序在 `resolveRunStop` 里已经写死。 */
+export function isAborted(state: RunState): boolean {
+  return state.options.signal?.aborted === true;
+}

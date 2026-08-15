@@ -1,0 +1,15 @@
+module.exports = {
+  root: true,
+  extends: ['../../.eslintrc.base.cjs'],
+  env: { node: true, es2022: true },
+  overrides: [
+    {
+      files: ['test/**/*.test.ts'],
+      plugins: ['topos'],
+      rules: {
+        'topos/no-weak-test': 'error',
+        'topos/no-presentation-assertion': 'error',
+      },
+    },
+  ],
+};

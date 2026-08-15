@@ -1,0 +1,136 @@
+.sider {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  overflow: auto;
+  padding: 12px 10px 10px;
+}
+
+.tools {
+  display: flex;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.user {
+  font-size: 13px;
+  color: hsl(var(--foreground) / 0.7);
+}
+
+.brand {
+  padding: 4px 10px 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  color: hsl(var(--foreground) / 0.55);
+  padding: 8px 12px 4px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion);
+}
+
+.row:hover {
+  background: hsl(var(--foreground) / 0.04);
+}
+
+.row[data-current='true'] {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+/* 一行任务的标题：**单行截断**。折行会让密度失控，而任务标题本来就长。 */
+.rowLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * 状态标记。`error` 与 `needs-input` 是**要人处理**的两档，用告警色；
+ * 其余只是"正在发生"，压成次要灰——否则一屏的标记会互相抢注意力。
+ */
+.status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.status[data-status='error'],
+.status[data-status='needs-input'] {
+  color: hsl(4 74% 52%);
+}
+
+:root[data-scheme='dark'] .status[data-status='error'],
+:root[data-scheme='dark'] .status[data-status='needs-input'] {
+  color: hsl(4 80% 66%);
+}
+
+.row:focus-visible {
+  outline: 2px solid hsl(var(--foreground) / 0.28);
+  outline-offset: 2px;
+}
+
+.footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 4px 0;
+  border-top: 1px solid hsl(var(--border));
+}
+
+/*
+ * 段标题右侧的动作按钮。压成次要灰、hover 才显色——它是"偶尔用一次"的入口，
+ * 常亮会跟段标题抢注意力。
+ */
+.sectionAction {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  border: 0;
+  padding: 2px;
+  border-radius: 4px;
+  background: transparent;
+  color: hsl(var(--foreground) / 0.45);
+  cursor: pointer;
+}
+
+.sectionAction:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--brand));
+}

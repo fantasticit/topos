@@ -1,0 +1,297 @@
+/**
+ * 基于 OpenAI 官方 SDK 的传输层（design D1 / D5）。
+ *
+ * **只用它的请求与流式能力**，不碰它自带的助手、运行器与工具循环——那些抽象会规定
+ * agent 怎么想，而循环、工具调度、审批、上下文管理是本项目已经实现且有大量测试守着的
+ * 核心资产。引入一个 API 客户端不违反零框架约束；引入一个编排框架才违反。
+ *
+ * **SDK 的内置重试一律关闭**（`maxRetries: 0`）。它的粒度表达不了本项目的规则：
+ * 「上下文超限先裁剪再重试一次」「沙箱不可用一律 fail-closed」「重试提示超阈直接终止
+ * 而非截断续等」。重试决策仍归 `retry.ts` 的分级表。
+ *
+ * **端点仍然由部署方指定**：`baseUrl` 与 `apiKey` 都是必填，且**刻意不读环境变量**——
+ * SDK 默认会去捡 `OPENAI_API_KEY` / `OPENAI_BASE_URL`，那意味着一台配了别的项目的
+ * 机器上，本包会拿着一份谁也没打算给它的凭证去打一个谁也没指定的端点。
+ */
+import OpenAI from 'openai';
+
+import type { ToolCallRecord } from '../../session/types.js';
+import {
+  ModelError,
+  type ModelCallResponse,
+  type ModelStopReason,
+  type ModelStreamChunk,
+  type ModelTransport,
+  type TransportContext,
+  type TransportRequest,
+} from '../types.js';
+import {
+  createFillNoticeGate,
+  createOnceNoticeGate,
+  type FillNoticeGate,
+  type OnceNoticeGate,
+  type UsageField,
+} from '../usage.js';
+
+import { createChunkTranslator, type ChunkTranslatorOptions } from './chunks.js';
+import { toEndpointError } from './errors.js';
+import { buildChatRequest, type RequestBuildOptions } from './request.js';
+import { createUsageMerger, type UsageObservation } from './usage.js';
+
+/**
+ * 单次请求的等待上限。
+ *
+ * 缺省半小时，远高于 SDK 自己的十分钟：实测一次生成就有 908 秒，按十分钟切断会把
+ * 一次本来正常的长生成变成一次超时失败。流式下这个上限约束的是整条流的时长。
+ */
+const DEFAULT_TIMEOUT_MS = 1_800_000;
+
+export interface OpenAITransportOptions extends RequestBuildOptions {
+  readonly id?: string;
+  /** 端点根地址（形如 `…/v1`）。**必填**，本包不猜端点。 */
+  readonly baseUrl: string;
+  /** 凭证。**必填**，只经内存传递，不落文件、不进错误消息。 */
+  readonly apiKey: string;
+  /**
+   * 端点**确实不回传**的用量字段，**预先声明它们只为省掉那条提醒**。
+   *
+   * 缺省空表：不声明照样能跑——缺项一律补零并如实进 `filled`，只是首次会经 `notice`
+   * 事件说一声（每个字段只说一次）。声明的意思因此是「我知道这个端点不回传这几项，
+   * 别再提醒我」，而不是「允许补零」。
+   */
+  readonly fillUsage?: readonly UsageField[];
+  /** 缓存命中量是否计在 `prompt_tokens` 之内。缺省是（OpenAI 官方口径）。 */
+  readonly cachedTokensIncludedInPrompt?: boolean;
+  /** 自定义 `fetch`（代理隧道、测试替身）。 */
+  readonly fetch?: typeof fetch;
+  readonly timeoutMs?: number;
+  readonly defaultHeaders?: Readonly<Record<string, string>>;
+  readonly onUsage?: (observation: UsageObservation) => void;
+  /** 每条原始分块的旁路出口，供冒烟录制真实形态。 */
+  readonly onRawChunk?: (raw: unknown) => void;
+}
+
+/**
+ * 端点终止原因（非流式）→ 本包词汇表。与流式那份共用一张表，避免两条路各判各的。
+ *
+ * 表里没有、但端点确实给了值的，折成 `unknown` 并原样留痕（见 `stopOf`）——
+ * 与流式那条路同一处置。
+ */
+const FINISH_REASONS: Readonly<Record<string, ModelStopReason>> = {
+  stop: 'end_turn',
+  tool_calls: 'tool_use',
+  function_call: 'tool_use',
+  length: 'max_output_tokens',
+  content_filter: 'refusal',
+};
+
+function requireConfig(options: OpenAITransportOptions): void {
+  const missing = (['baseUrl', 'apiKey'] as const).filter(
+    (key) => typeof options[key] !== 'string' || options[key].trim() === '',
+  );
+  if (missing.length > 0) {
+    throw new ModelError(
+      'MODEL_TRANSPORT_UNUSABLE',
+      `装配 OpenAI 传输层缺少 ${missing.join(' 与 ')}：本包不认识任何端点，也不会去环境变量里捡一个。` +
+        '请由组合根显式传入端点地址与凭证。',
+    );
+  }
+}
+
+/**
+ * 传输层实例持有的两道提醒闸门。
+ *
+ * 两条提醒说的都是**关于这个端点**的一句话（「它不回传缓存写入量」「它的缓存口径与
+ * 默认口径相反」），因此说一遍就够了；挂在每次调用上，用户会在每一轮看到同一句话。
+ */
+interface TransportGates {
+  readonly fill: FillNoticeGate;
+  readonly cacheScope: OnceNoticeGate;
+}
+
+function translatorOptionsOf(
+  options: OpenAITransportOptions,
+  gates: TransportGates,
+): ChunkTranslatorOptions {
+  return {
+    noticeGate: gates.fill,
+    cacheScopeGate: gates.cacheScope,
+    ...(options.cachedTokensIncludedInPrompt === undefined
+      ? {}
+      : { cachedTokensIncludedInPrompt: options.cachedTokensIncludedInPrompt }),
+    ...(options.onUsage === undefined ? {} : { onUsage: options.onUsage }),
+    ...(options.onRawChunk === undefined ? {} : { onRawChunk: options.onRawChunk }),
+  };
+}
+
+function requestOptionsOf(context: TransportContext): { signal?: AbortSignal } {
+  return context.signal === undefined ? {} : { signal: context.signal };
+}
+
+/**
+ * 非流式响应里的工具调用 → 本包的调用记录。
+ *
+ * 入参解析失败**不报错也不执行**：原文挂在 `malformedInput` 上，由循环把
+ * 「你给的入参不是合法 JSON」当作工具结果回灌给模型让它重发（与流式那条路同一处置，
+ * 见 `stream.ts` 的 `closeToolCall`）。两条路不能有两套判定标准。
+ */
+function toolCallsOf(raw: unknown): readonly ToolCallRecord[] {
+  const calls = Array.isArray(raw) ? raw : [];
+  return calls.map((entry) => {
+    const call = entry as { id?: string; function?: { name?: string; arguments?: string } };
+    const callId = call.id ?? '';
+    const name = call.function?.name ?? '';
+    const args = call.function?.arguments ?? '';
+    if (args.trim() === '') {
+      return { callId, name };
+    }
+    try {
+      return { callId, name, input: JSON.parse(args) as unknown };
+    } catch {
+      return { callId, name, malformedInput: args };
+    }
+  });
+}
+
+export function createOpenAITransport(options: OpenAITransportOptions): ModelTransport {
+  requireConfig(options);
+  // 闸门挂在**传输层实例**上：「这个端点不回传缓存写入量」是关于端点的一句话，
+  // 说一遍就够了。挂在每次调用上，用户会在每一轮看到同一句提醒。
+  const gates: TransportGates = {
+    fill: createFillNoticeGate(options.fillUsage ?? []),
+    cacheScope: createOnceNoticeGate(),
+  };
+  const client = new OpenAI({
+    baseURL: options.baseUrl,
+    apiKey: options.apiKey,
+    // D5：重试决策归自有分级表，SDK 不许在我们背后偷偷重发。
+    maxRetries: 0,
+    timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+    ...(options.defaultHeaders === undefined
+      ? {}
+      : { defaultHeaders: { ...options.defaultHeaders } }),
+  });
+  const buildOptions: RequestBuildOptions = {
+    ...(options.maxTokensField === undefined ? {} : { maxTokensField: options.maxTokensField }),
+    ...(options.includeUsage === undefined ? {} : { includeUsage: options.includeUsage }),
+  };
+  const fail = (error: unknown): unknown => toEndpointError(error, { apiKey: options.apiKey });
+
+  return {
+    id: options.id ?? 'openai',
+
+    async *stream(
+      request: TransportRequest,
+      context: TransportContext,
+    ): AsyncIterable<ModelStreamChunk> {
+      const body = buildChatRequest({ ...request, stream: true }, buildOptions);
+      const translator = createChunkTranslator(translatorOptionsOf(options, gates));
+      let stream;
+      try {
+        stream = await client.chat.completions.create(
+          body as unknown as Parameters<typeof client.chat.completions.create>[0] & {
+            stream: true;
+          },
+          requestOptionsOf(context),
+        );
+      } catch (error: unknown) {
+        throw fail(error);
+      }
+      try {
+        for await (const raw of stream) {
+          yield* translator.translate(raw);
+        }
+      } catch (error: unknown) {
+        throw fail(error);
+      }
+      if (context.signal?.aborted === true) {
+        // SDK 在中止时**静默结束**这条流而不是抛错。照它的样子往下走，
+        // 一次被用户打断的运行会伪装成一次「端点没给终止原因」的响应。
+        throw fail(new Error('运行已被中止，模型响应未完成。'));
+      }
+      yield* translator.tail();
+    },
+
+    async complete(
+      request: TransportRequest,
+      context: TransportContext,
+    ): Promise<ModelCallResponse> {
+      const body = buildChatRequest({ ...request, stream: false }, buildOptions);
+      let completion;
+      try {
+        completion = await client.chat.completions.create(
+          body as unknown as Parameters<typeof client.chat.completions.create>[0] & {
+            stream?: false;
+          },
+          requestOptionsOf(context),
+        );
+      } catch (error: unknown) {
+        throw fail(error);
+      }
+      return responseOf(completion as unknown as Record<string, unknown>, options, gates);
+    },
+  };
+}
+
+function responseOf(
+  completion: Record<string, unknown>,
+  options: OpenAITransportOptions,
+  gates: TransportGates,
+): ModelCallResponse {
+  const choice = (Array.isArray(completion.choices) ? completion.choices[0] : {}) as {
+    message?: Record<string, unknown>;
+    finish_reason?: string;
+  };
+  const message = choice.message ?? {};
+  const merger = createUsageMerger(
+    options.cachedTokensIncludedInPrompt === undefined
+      ? {}
+      : { cachedTokensIncludedInPrompt: options.cachedTokensIncludedInPrompt },
+  );
+  merger.merge(completion.usage);
+  const observed = merger.observe();
+  options.onUsage?.(observed);
+  const toolCalls = toolCallsOf(message.tool_calls);
+  const notice = gates.fill.take(observed.filled);
+  const scopeNotice = observed.cacheScopeInferred === true && gates.cacheScope.take();
+  const stop = stopOf(choice.finish_reason ?? '', toolCalls.length > 0);
+  const reasoning = [message.reasoning_content, message.reasoning].find(
+    (value) => typeof value === 'string' && value !== '',
+  );
+  return {
+    ...(typeof completion.id === 'string' ? { messageId: completion.id } : {}),
+    text: typeof message.content === 'string' ? message.content : '',
+    reasoning: typeof reasoning === 'string' ? reasoning : '',
+    toolCalls,
+    ...stop,
+    usage: observed.usage,
+    ...(notice.length === 0 ? {} : { fillNotice: notice }),
+    ...(scopeNotice ? { cacheScopeNotice: true as const } : {}),
+  };
+}
+
+/**
+ * 非流式那条路的终止原因判定。与流式的 `stopChunkOf` 一一对应：
+ * 端点说 `stop` 却发了工具调用时按工具调用记；**说了工具调用却一个都没给时折成
+ * `unknown` 并留原文**（那个值解释不了这次响应，而正文不该因此被丢掉）；
+ * 认不出的值同样折成 `unknown` 并留原文；
+ * **端点什么都没说时仍然什么都不给**——那是「缺失」，由 `finalizeResult` 报错。
+ */
+function stopOf(
+  finish: string,
+  sawToolCall: boolean,
+): { stopReason?: ModelStopReason; rawStopReason?: string } {
+  if (finish === '') {
+    return {};
+  }
+  const mapped = FINISH_REASONS[finish];
+  if (mapped === undefined) {
+    return { stopReason: 'unknown', rawStopReason: finish };
+  }
+  const reason = mapped === 'end_turn' && sawToolCall ? 'tool_use' : mapped;
+  if (reason === 'tool_use' && !sawToolCall) {
+    return { stopReason: 'unknown', rawStopReason: finish };
+  }
+  return { stopReason: reason };
+}
