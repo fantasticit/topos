@@ -61,6 +61,7 @@ import {
   type ToolSuiteConfig,
 } from './tools.js';
 import { assembleAgentPrompt } from './prompt-sections.js';
+import { expertCatalogOf, skillCatalogOf } from './catalog.js';
 import { promptFlagsOf } from './prompt-flags.js';
 import { BUILTIN_OPTIONAL_PROMPTS_DIR } from './prompts.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './subagent-suite.js';
@@ -222,7 +223,21 @@ async function recordPrompt(run: RunContext, config: AgentConfig): Promise<void>
       ? {}
       : { expertSections: config.expert.promptSections }),
     flags: promptFlagsOf(config),
-    vars: { workspaceRoot: workspace.scope.root, ...config.promptContext?.vars },
+    /*
+     * **清单在这里进提示词**，因为这是唯一一处两个宿主都必经、且拿得到工作区来源的地方。
+     *
+     * 缺省值不能省：`renderTemplate` 对缺变量是**抛错**（那是对的——把 `{{x}}` 原样
+     * 发给模型更糟），于是任何一处不给，整份系统提示词当场装不出来。技能节几乎总是
+     * 启用（`Skill` 在默认工具表里），所以这两个变量实际上是无条件必需的。
+     *
+     * 调用方给的同名变量仍然盖过它：展开在后的 `promptContext.vars` 说了算。
+     */
+    vars: {
+      workspaceRoot: workspace.scope.root,
+      skillCatalog: await skillCatalogOf(workspace.skills),
+      expertCatalog: await expertCatalogOf(workspace.experts),
+      ...config.promptContext?.vars,
+    },
     ...(config.promptContext?.flags === undefined
       ? {}
       : { extraFlags: config.promptContext.flags }),
