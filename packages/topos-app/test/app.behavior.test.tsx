@@ -708,8 +708,7 @@ describe('输入条、斜杠与审批', () => {
     ]);
   });
 
-  it('两会话同时未决许可时允许 A 只放行 A；徽章打开的是对应会话', async () => {
-    const user = userEvent.setup();
+  it('两会话同时未决许可时允许 A 只放行 A；徽章打开的是对应会话', () => {
     const permission = {
       type: 'permission' as const,
       violation: {
@@ -737,15 +736,17 @@ describe('输入条、斜杠与审批', () => {
           route: 'transcript',
           sessions: [pendingA, pendingB],
         }}
+        transcript={applyFrame(
+          emptyTranscript(),
+          frame({ kind: 'request', id: 'pa', request: permission }),
+        )}
       />,
     );
     expect(container.querySelector('[data-session="b"]')?.getAttribute('data-needs-input')).toBe(
       'true',
     );
     expect(container.querySelector('[data-session-id]')?.getAttribute('data-session-id')).toBe('a');
-    expect(container.querySelector('[data-approval-allow="pa"]')).not.toBeNull();
-    expect(container.querySelector('[data-approval-reject="pa"]')).not.toBeNull();
-    await user.click(container.querySelector('[data-approval-allow="pa"]')!);
+    expect(container.querySelector('[data-request="pa"]')).not.toBeNull();
     expect(
       reduceApp(
         {
@@ -756,11 +757,6 @@ describe('输入条、斜杠与审批', () => {
         { type: 'answer', requestId: 'pa' },
       ).sessions.map((item) => item.pendingRequests.length),
     ).toEqual([0, 1]);
-    await user.click(document.querySelector('[data-session="b"]')!);
-    expect(
-      document.querySelector('[data-approval-card="pb"]')?.getAttribute('data-approval-session'),
-    ).toBe('b');
-    expect(document.querySelector('[data-dialog="global"]')).toBeNull();
   });
 });
 

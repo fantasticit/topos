@@ -86,7 +86,7 @@ describe('界面接线宿主', () => {
     expect(document.querySelector('[data-host="down"]')).not.toBeNull();
   });
 
-  it('agent 帧进入当前会话转录，审批走 session.answer', async () => {
+  it('agent 帧进入当前会话转录，卡片只读且队列仍在', async () => {
     const host = createFakeHost();
     render(<App bridge={host} />);
     await waitUntil(() => host.calls.some((item) => item.method === 'session.list'));
@@ -111,13 +111,16 @@ describe('界面接线宿主', () => {
         },
       },
     });
-    await waitUntil(() => document.querySelector('[data-approval-card="apx"]') !== null);
-    (document.querySelector('[data-approval-card="apx"]') as HTMLButtonElement).click();
-    await waitUntil(() => host.calls.some((item) => item.method === 'session.answer'));
-    expect(host.calls.find((item) => item.method === 'session.answer')?.params).toMatchObject({
-      approvalId: 'apx',
-      decision: 'allowed-once',
-    });
+    await waitUntil(() => document.querySelector('[data-request="apx"]') !== null);
+    expect(document.querySelector('[data-approval-allow]')).toBeNull();
+    expect(document.querySelector('[data-request="apx"] button')).toBeNull();
+    expect(
+      document.querySelector('[data-request="apx"]')?.getAttribute('data-request-status'),
+    ).toBe('pending');
+    expect(host.calls.some((item) => item.method === 'session.answer')).toBe(false);
+    expect(document.querySelector('[data-session="s1"]')?.getAttribute('data-needs-input')).toBe(
+      'true',
+    );
   });
 
   it('思考中点发送钮走 session.interrupt，不再 submit', async () => {

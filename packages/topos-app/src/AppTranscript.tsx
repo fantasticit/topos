@@ -1,10 +1,12 @@
 import { Button } from 'antd';
 import { Bot, Copy, FileText } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Streamdown } from 'streamdown';
 import 'streamdown/styles.css';
 
 import type { UiSession } from './app-state.js';
 import type { LibraryRow } from './live-state.js';
+import { RequestCard } from './RequestCard.js';
 import { skillCapsuleOf } from './slash.js';
 import {
   formatBytes,
@@ -28,9 +30,7 @@ export function TranscriptPane(props: {
   const artifacts = (props.library ?? []).filter(
     (item) => item.sessionId === props.session?.sessionId,
   );
-  const fromSession = props.session?.pendingRequests.map((item) => item.id) ?? [];
-  const fromRows = rows.filter((row) => row.kind === 'request').map((row) => row.id);
-  const approvalIds = fromSession.length > 0 ? fromSession : fromRows;
+  const pendingIds = new Set(props.session?.pendingRequests.map((item) => item.id) ?? []);
   return (
     <section data-view="transcript" className={styles.list}>
       {blocks.map((block, index) => {
@@ -44,18 +44,11 @@ export function TranscriptPane(props: {
             rows={block.rows}
             phase={props.session?.phase ?? 'idle'}
             artifacts={lastAssistant ? artifacts : []}
+            pendingIds={pendingIds}
             onOpenLibrary={props.onOpenLibrary}
           />
         );
       })}
-      {approvalIds.map((id) => (
-        <ApprovalCard
-          key={id}
-          approvalId={id}
-          sessionId={props.session?.sessionId}
-          onAnswer={props.onAnswer}
-        />
-      ))}
     </section>
   );
 }
@@ -87,6 +80,7 @@ function AssistantTurn(props: {
   rows: readonly GuiRow[];
   phase: UiSession['phase'];
   artifacts: readonly LibraryRow[];
+  pendingIds: ReadonlySet<string>;
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
@@ -110,9 +104,7 @@ function AssistantTurn(props: {
         </div>
       </header>
       <div className={styles.body} data-assistant-body="true">
-        {props.rows.map((row) => (
-          <AssistantBodyRow key={row.id} row={row} />
-        ))}
+        {assistantSurface(props.rows, props.pendingIds)}
         {props.artifacts.map((item) => (
           <button
             key={item.id}
@@ -153,6 +145,35 @@ function AssistantTurn(props: {
       )}
     </article>
   );
+}
+
+function assistantSurface(
+  rows: readonly GuiRow[],
+  pendingIds: ReadonlySet<string>,
+): readonly ReactNode[] {
+  const requests = rows.filter((row) => row.kind === 'request');
+  const others = rows.filter((row) => row.kind !== 'request');
+  const placed = new Set<string>();
+  const nodes: ReactNode[] = [];
+  for (const row of others) {
+    nodes.push(<AssistantBodyRow key={row.id} row={row} />);
+    for (const request of requests) {
+      if (row.kind !== 'tool' || request.callId === undefined || request.callId !== row.callId) {
+        continue;
+      }
+      placed.add(request.id);
+      nodes.push(
+        <RequestCard key={request.id} row={request} pending={pendingIds.has(request.id)} />,
+      );
+    }
+  }
+  for (const request of requests) {
+    if (placed.has(request.id)) {
+      continue;
+    }
+    nodes.push(<RequestCard key={request.id} row={request} pending={pendingIds.has(request.id)} />);
+  }
+  return nodes;
 }
 
 const PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'workflow']);
@@ -244,43 +265,6 @@ function AssistantText(props: { row: GuiRow }) {
         {row.text ?? ''}
       </Streamdown>
     </div>
-  );
-}
-
-function ApprovalCard(props: {
-  approvalId: string;
-  sessionId: string | undefined;
-  onAnswer: (approvalId: string, decision: 'allowed-once' | 'rejected') => void;
-}) {
-  return (
-    <article
-      className={styles.approval}
-      data-approval-session={props.sessionId}
-      data-dialog="false"
-    >
-      <button
-        type="button"
-        className={styles.approvalChoice}
-        data-approval-card={props.approvalId}
-        data-approval-allow={props.approvalId}
-        data-approval-session={props.sessionId}
-        onClick={() => {
-          props.onAnswer(props.approvalId, 'allowed-once');
-        }}
-      >
-        允许一次
-      </button>
-      <button
-        type="button"
-        className={styles.approvalChoice}
-        data-approval-reject={props.approvalId}
-        onClick={() => {
-          props.onAnswer(props.approvalId, 'rejected');
-        }}
-      >
-        拒绝
-      </button>
-    </article>
   );
 }
 

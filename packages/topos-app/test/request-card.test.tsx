@@ -1,0 +1,100 @@
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { TranscriptPane } from '@/AppTranscript.js';
+import { applyFrame, emptyTranscript } from '@/transcript-model.js';
+import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
+
+afterEach(cleanup);
+
+function permissionFrame(id: string): RequestFrame {
+  return {
+    v: 1,
+    runId: 'r',
+    seq: 1,
+    ts: 1,
+    kind: 'request',
+    id,
+    request: {
+      type: 'permission',
+      violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
+    },
+  } as RequestFrame;
+}
+
+describe('转录请求卡片', () => {
+  it('未决 permission 在转录里只读，没有允许键', () => {
+    render(
+      <TranscriptPane
+        transcript={applyFrame(emptyTranscript(), permissionFrame('ap1'))}
+        session={{
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'needs-input',
+          pendingRequests: [{ id: 'ap1', request: permissionFrame('ap1').request }],
+        }}
+        onAnswer={() => undefined}
+      />,
+    );
+    expect(document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-type')).toBe(
+      'permission',
+    );
+    expect(
+      document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-status'),
+    ).toBe('pending');
+    expect(document.querySelector('[data-approval-allow]')).toBeNull();
+    expect(document.querySelector('[data-request="ap1"] button')).toBeNull();
+  });
+
+  it('有 callId 的 permission 跟在对应工具行后面', () => {
+    const tool = (seq: number, callId: string): ServerFrame =>
+      ({
+        v: 1,
+        runId: 'r',
+        seq,
+        ts: seq,
+        kind: 'event',
+        event: { type: 'tool.started', callId, name: callId, text: callId },
+      }) as ServerFrame;
+    const permission: RequestFrame = {
+      ...permissionFrame('ap1'),
+      seq: 3,
+      ts: 3,
+      request: {
+        type: 'permission',
+        callId: 'c1',
+        violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
+      },
+    };
+    render(
+      <TranscriptPane
+        transcript={applyFrame(
+          applyFrame(applyFrame(emptyTranscript(), tool(1, 'c1')), tool(2, 'c2')),
+          permission,
+        )}
+        session={{
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'needs-input',
+          pendingRequests: [],
+        }}
+        onAnswer={() => undefined}
+      />,
+    );
+    const first = document.querySelector('[data-call-id="c1"]');
+    const second = document.querySelector('[data-call-id="c2"]');
+    const card = document.querySelector('[data-request="ap1"]');
+    expect(first).not.toBeNull();
+    expect(card).not.toBeNull();
+    expect(
+      Boolean(
+        first && card && first.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+    expect(
+      Boolean(
+        second && card && card.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
+  });
+});
