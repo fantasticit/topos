@@ -408,8 +408,9 @@ describe('转录', () => {
     );
     expect(state.rows.map((row) => [row.kind, row.id, row.preview, row.status])).toEqual([
       ['task', 'task-t1', '注册插件', 'in_progress'],
-      ['subagent', 'subagent-sa-1', 'researcher · inspect', 'running'],
+      ['subagent', 'subagent-sa-1', 'inspect', 'running'],
     ]);
+    expect(state.rows.find((row) => row.id === 'subagent-sa-1')?.name).toBe('researcher');
   });
 
   it('重复 seq 不第二次呈现', () => {
@@ -646,7 +647,8 @@ describe('转录呈现', () => {
               kind: 'subagent',
               frozen: false,
               seq: 4,
-              preview: 'researcher · inspect',
+              name: 'researcher',
+              preview: 'inspect',
               status: 'running',
             },
           ],

@@ -6,6 +6,7 @@ import 'streamdown/styles.css';
 
 import type { UiSession } from './app-state.js';
 import type { LibraryRow } from './live-state.js';
+import { ProcessCard } from './ProcessCard.js';
 import { RequestCard } from './RequestCard.js';
 import { skillCapsuleOf } from './slash.js';
 import {
@@ -107,7 +108,7 @@ function AssistantTurn(props: {
         </div>
       </header>
       <div className={styles.body} data-assistant-body="true">
-        {assistantSurface(props.rows, props.pendingIds, props.outcomes ?? {})}
+        {assistantSurface(props.rows, props.pendingIds, props.outcomes ?? {}, props.onOpenLibrary)}
         {props.artifacts.map((item) => (
           <button
             key={item.id}
@@ -154,6 +155,7 @@ function assistantSurface(
   rows: readonly GuiRow[],
   pendingIds: readonly string[],
   outcomes: NonNullable<UiSession['requestOutcomes']>,
+  onOpenLibrary?: (() => void) | undefined,
 ): readonly ReactNode[] {
   const requests = rows.filter((row) => row.kind === 'request');
   const others = rows.filter((row) => row.kind !== 'request');
@@ -169,7 +171,7 @@ function assistantSurface(
       placed.add(request.id);
     }
     nodes.push(
-      <AssistantBodyRow key={row.id} row={row}>
+      <AssistantBodyRow key={row.id} row={row} onOpenLibrary={onOpenLibrary}>
         {nested.map((request) => (
           <RequestCard key={request.id} row={projectRequestRow(request, ctx)} />
         ))}
@@ -187,70 +189,22 @@ function assistantSurface(
 
 const PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'workflow']);
 
-function AssistantBodyRow(props: { row: GuiRow; children?: ReactNode }) {
+function AssistantBodyRow(props: {
+  row: GuiRow;
+  children?: ReactNode;
+  onOpenLibrary?: (() => void) | undefined;
+}) {
   if (props.row.kind === 'text') {
     return <AssistantText row={props.row} />;
   }
   if (PROCESS_KINDS.has(props.row.kind)) {
-    return <ProcessLine row={props.row}>{props.children}</ProcessLine>;
+    return (
+      <ProcessCard row={props.row} onOpenLibrary={props.onOpenLibrary}>
+        {props.children}
+      </ProcessCard>
+    );
   }
   return null;
-}
-
-function ProcessLine(props: { row: GuiRow; children?: ReactNode }) {
-  const row = props.row;
-  const label = processLabel(row);
-  const detail = row.preview ?? row.text ?? row.name ?? '';
-  return (
-    <div
-      data-row={row.kind}
-      data-call-id={row.callId}
-      data-frozen={String(row.frozen)}
-      data-preview={row.preview}
-      data-status={row.status}
-      data-work-focus={row.focused === true ? 'true' : undefined}
-    >
-      <div className={styles.process}>
-        <span className={styles.processBody}>
-          {label}
-          {detail === '' ? null : <span>{detail}</span>}
-        </span>
-        {row.status === undefined ? null : (
-          <span className={styles.processState}>{processState(row.status)}</span>
-        )}
-      </div>
-      {props.children}
-    </div>
-  );
-}
-
-function processLabel(row: GuiRow): string {
-  if (row.kind === 'think') {
-    return 'Think · ';
-  }
-  if (row.kind === 'tool') {
-    return 'Tool call · ';
-  }
-  if (row.kind === 'task' || row.kind === 'workflow') {
-    return '# ';
-  }
-  return '';
-}
-
-function processState(status: string): string {
-  if (status === 'in_progress' || status === 'running') {
-    return '运行中';
-  }
-  if (status === 'done' || status === 'completed') {
-    return '已完成';
-  }
-  if (status === 'blocked') {
-    return '受阻';
-  }
-  if (status === 'failed') {
-    return '失败';
-  }
-  return status;
 }
 
 function AssistantText(props: { row: GuiRow }) {

@@ -1,0 +1,96 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 520px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+}
+
+.card[data-parent] {
+  margin-left: 20px;
+}
+
+.card[data-row='task'][data-status='blocked'] {
+  background: hsl(var(--muted));
+}
+
+.card[data-row='task'][data-status='done'] .title,
+.card[data-row='task'][data-status='failed'] .title,
+.card[data-row='task'][data-status='cancelled'] .title {
+  text-decoration: line-through;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: hsl(var(--subtle));
+}
+
+.card[data-status='running'] .dot,
+.card[data-status='in_progress'] .dot {
+  background: hsl(var(--brand));
+}
+
+.card[data-status='completed'] .dot,
+.card[data-status='done'] .dot {
+  background: hsl(var(--foreground) / 0.35);
+}
+
+.card[data-status='failed'] .dot {
+  background: hsl(var(--foreground));
+}
+
+.card[data-status='interrupted'] .dot {
+  background: hsl(var(--subtle));
+}
+
+.card[data-status='blocked'] .dot {
+  background: hsl(var(--brand));
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.state {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.detail {
+  font-size: 13px;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.detailBody {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.open {
+  border: 0;
+  background: transparent;
+  color: hsl(var(--foreground) / 0.55);
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+}

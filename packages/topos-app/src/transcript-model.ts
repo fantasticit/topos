@@ -357,10 +357,15 @@ function applySubagent(
   const existing = rows.find((row) => row.id === id);
   let preview = existing?.preview ?? '';
   let status = existing?.status;
+  let name = existing?.name;
+  let parentId = existing?.parentId;
+  let locator = existing?.locator;
+  if (typeof event.parentId === 'string') {
+    parentId = event.parentId;
+  }
   if (event.type === 'subagent.started') {
-    const expert = typeof event.expert === 'string' ? event.expert : '';
-    const task = typeof event.task === 'string' ? event.task : '';
-    preview = [expert, task].filter((part) => part !== '').join(' · ');
+    name = typeof event.expert === 'string' ? event.expert : name;
+    preview = typeof event.task === 'string' ? event.task : '';
     status = 'running';
   }
   if (event.type === 'subagent.status' && typeof event.status === 'string') {
@@ -373,6 +378,9 @@ function applySubagent(
     if (typeof event.summary === 'string') {
       preview = event.summary;
     }
+    if (typeof event.locator === 'string') {
+      locator = event.locator;
+    }
   }
   return {
     rows: upsertNamed(rows, {
@@ -382,6 +390,9 @@ function applySubagent(
       frozen: status !== undefined && status !== 'running',
       preview,
       ...(status === undefined ? {} : { status }),
+      ...(name === undefined ? {} : { name }),
+      ...(parentId === undefined ? {} : { parentId }),
+      ...(locator === undefined ? {} : { locator }),
     }),
     lastSeq: seq,
     seen,
