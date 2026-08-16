@@ -227,7 +227,7 @@ describe('连接器页上的资产编辑', () => {
     await user.click(
       document.querySelector('[data-connector-kind="workflow"][data-asset-id="走查"]')!,
     );
-    expect(read.mock.calls[0]?.[0]).toBe('workflow');
+    expect(read.mock.calls).toEqual([['workflow', '走查']]);
     expect(document.querySelector('[data-asset-editor]')).not.toBeNull();
   });
 });
