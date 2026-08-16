@@ -73,7 +73,16 @@ export function ComposerEditor(props: {
       }
       return {
         insertMention(mention: Mention) {
-          editor.chain().focus().insertContent({ type: 'mention', attrs: mention }).run();
+          const text = editor.getText();
+          const node = { type: 'mention' as const, attrs: mention };
+          if (text === '@' || /^\/\S*$/.test(text)) {
+            editor.commands.setContent({
+              type: 'doc',
+              content: [{ type: 'paragraph', content: [node] }],
+            });
+            return;
+          }
+          editor.chain().focus().insertContent(node).run();
         },
         serialized() {
           return editor.getText();

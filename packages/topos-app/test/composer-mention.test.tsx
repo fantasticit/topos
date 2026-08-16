@@ -1,0 +1,111 @@
+/**
+ * composer 点技能/专家/文件：正文节点，提交 token，不要外置 chip。
+ */
+import { cleanup, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { App } from '@/App.js';
+import { initialState } from '@/app-state.js';
+
+afterEach(() => {
+  cleanup();
+});
+
+async function waitForComposerInput(): Promise<HTMLElement> {
+  const started = Date.now();
+  while (Date.now() - started <= 5_000) {
+    const node = document.querySelector('[data-composer-input]') as HTMLElement | null;
+    if (node !== null) {
+      return node;
+    }
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  }
+  throw new Error('composer input missing');
+}
+
+describe('composer mention 节点', () => {
+  it('点技能插入节点，提交正文含 @skill{id}', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(
+      <App
+        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
+        assets={[{ kind: 'skill', id: 'research', workspaceId: 'w1' }]}
+        onSend={onSend}
+      />,
+    );
+    const input = await waitForComposerInput();
+    input.focus();
+    await user.keyboard('/');
+    await user.click(document.querySelector('[data-asset-id="research"]')!);
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-mention-kind="skill"][data-mention-id="research"]'),
+      ).not.toBeNull();
+    });
+    expect(document.querySelector('[data-skill-chip]')).toBeNull();
+    await user.click(document.querySelector('[data-composer-send="send"]')!);
+    expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain('@skill{research}');
+  });
+
+  it('点专家插入节点，提交含 @expert{id}', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(
+      <App
+        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
+        assets={[{ kind: 'expert', id: 'reviewer', workspaceId: 'w1' }]}
+        onSend={onSend}
+      />,
+    );
+    await waitForComposerInput();
+    await user.click(document.querySelector('[data-skill-toggle]')!);
+    await user.click(document.querySelector('[data-plus-item="expert"]')!);
+    await user.click(document.querySelector('[data-expert-menu] [data-asset-id="reviewer"]')!);
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-mention-kind="expert"][data-mention-id="reviewer"]'),
+      ).not.toBeNull();
+    });
+    expect(document.querySelector('[data-expert-chip]')).toBeNull();
+    await user.click(document.querySelector('[data-composer-send="send"]')!);
+    expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain('@expert{reviewer}');
+  });
+
+  it('点 @ 文件插入节点，提交含 @file{id|label}', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(
+      <App
+        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
+        library={[
+          {
+            id: 'a1',
+            name: 'notes.bin',
+            kind: 'document',
+            status: 'available',
+            bytes: 12,
+            createdAt: 1,
+            mediaType: 'text/plain',
+            sessionId: 's1',
+          },
+        ]}
+        onSend={onSend}
+      />,
+    );
+    const input = await waitForComposerInput();
+    input.focus();
+    await user.keyboard('@');
+    await user.click(document.querySelector('[data-file-id="a1"]')!);
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-mention-kind="file"][data-mention-id="a1"]'),
+      ).not.toBeNull();
+    });
+    await user.click(document.querySelector('[data-composer-send="send"]')!);
+    expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain('@file{a1|notes.bin}');
+  });
+});

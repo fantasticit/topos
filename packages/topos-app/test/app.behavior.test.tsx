@@ -180,7 +180,10 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-expert-menu] [data-asset-id="e-other"]')).not.toBeNull();
     expect(document.querySelector('[data-expert-menu] [data-asset-id="alpha"]')).toBeNull();
     await user.click(document.querySelector('[data-expert-menu] [data-asset-id="e-w1"]')!);
-    expect(document.querySelector('[data-expert-chip="e-w1"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-mention-kind="expert"][data-mention-id="e-w1"]'),
+    ).not.toBeNull();
+    expect(document.querySelector('[data-expert-chip]')).toBeNull();
   });
 
   it('输入卡内可选模型，配置自定义模型打开设置', async () => {

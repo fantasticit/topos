@@ -5,13 +5,14 @@ import { ArrowUp, Loader } from 'lucide-react';
 import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
 import { listedSkills } from './app-state.js';
 import { ComposerAnswer } from './ComposerAnswer.js';
-import { ComposerEditor } from './ComposerEditor.js';
+import { ComposerEditor, type ComposerEditorHandle } from './ComposerEditor.js';
+import type { Mention } from './mention.js';
 import { ComposerModel } from './ComposerModel.js';
 import { ComposerPermission } from './ComposerPermission.js';
 import { ComposerPlus } from './ComposerPlus.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import type { PendingRequest, RequestAnswer } from './pending-request.js';
-import { buildPayload, resolveSlash, SLASH_COMMANDS } from './slash.js';
+import { buildPayload, modelChoice, resolveSlash, SLASH_COMMANDS } from './slash.js';
 import type { ListedModel } from './live-state.js';
 import { cx } from './cx.js';
 import styles from './app-composer.module.css';
@@ -38,30 +39,23 @@ export function AppComposer(props: {
 }) {
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
+  const editorRef = useRef<ComposerEditorHandle>(null);
   const [draft, setDraft] = useState('');
-  const [skillId, setSkillId] = useState<string | null>(null);
-  const [expertId, setExpertId] = useState<string | null>(null);
   const [plusOpen, setPlusOpen] = useState(false);
+  const placeMention = (mention: Mention) => {
+    const editor = editorRef.current;
+    if (editor === null) {
+      return;
+    }
+    editor.insertMention(mention);
+    setDraft(editor.serialized());
+    setPlusOpen(false);
+  };
   if (props.placement === 'hidden') {
     return null;
   }
   if (props.pending !== undefined) {
-    return (
-      <AnsweringComposer
-        workspaceId={props.workspaceId}
-        sandboxMode={props.sandboxMode}
-        placement={props.placement}
-        workspaces={workspaces}
-        dispatch={props.dispatch}
-        models={props.models ?? []}
-        currentModelId={props.currentModelId ?? null}
-        pending={props.pending}
-        onAnswer={props.onAnswer}
-        onSelectWorkspace={props.onSelectWorkspace}
-        onCreateWorkspace={props.onCreateWorkspace}
-        onSelectModel={props.onSelectModel}
-      />
-    );
+    return answering({ ...props, placement: props.placement }, workspaces, props.pending);
   }
   const slash = resolveSlash(draft);
   const listing =
@@ -86,47 +80,45 @@ export function AppComposer(props: {
             return;
           }
           const form = event.currentTarget;
-          const text = String(new FormData(form).get('text') ?? '');
+          const fromEditor = editorRef.current?.serialized() ?? '';
+          const fromForm = String(new FormData(form).get('text') ?? '');
+          const text = fromEditor.trim() === '' ? fromForm : fromEditor;
           const slashNow = resolveSlash(text);
           if (slashNow.kind === 'command') {
             form.dataset.receipt = slashNow.name;
             props.onCommand?.(slashNow.name);
             return;
           }
-          const sent = skillId === null ? text : `/${skillId} ${text}`.trim();
+          if (text.trim() === '') {
+            return;
+          }
           props.onSend?.(
             buildPayload({
               workspaceId: props.workspaceId,
               sandboxMode: props.sandboxMode,
-              text: sent,
+              text,
+              ...modelChoice(props.currentModelId),
             }),
           );
-          setSkillId(null);
-          setExpertId(null);
+          editorRef.current?.clear();
           setDraft('');
         }}
       >
         <div className={styles.body}>
-          {skillId === null && expertId === null ? null : (
-            <div className={styles.chips}>
-              {skillId === null ? null : (
-                <div className={styles.chip} data-skill-chip={skillId}>
-                  {skillId}
-                </div>
-              )}
-              {expertId === null ? null : (
-                <div className={styles.chip} data-expert-chip={expertId}>
-                  {expertId}
-                </div>
-              )}
-            </div>
-          )}
           {atListing ? (
             <div className={styles.menu} data-at-menu="true">
               {(props.files ?? []).map((file) => (
-                <button key={file.id} type="button" data-file-id={file.id}>
+                <Button
+                  key={file.id}
+                  type="text"
+                  htmlType="button"
+                  data-file-id={file.id}
+                  onClick={() => {
+                    placeMention({ kind: 'file', id: file.id, label: file.name });
+                  }}
+                >
                   {file.name}
-                </button>
+                </Button>
               ))}
             </div>
           ) : null}
@@ -134,31 +126,37 @@ export function AppComposer(props: {
             <div className={styles.menu} data-slash-menu="true">
               <div data-slash-section="skills">
                 {skills.map((asset) => (
-                  <button
+                  <Button
                     key={asset.id}
-                    type="button"
+                    type="text"
+                    htmlType="button"
                     data-asset-id={asset.id}
                     data-asset-kind={asset.kind}
                     onClick={() => {
-                      setSkillId(asset.id);
-                      setDraft('');
+                      placeMention({ kind: 'skill', id: asset.id, label: asset.id });
                     }}
                   >
                     {asset.id}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div data-slash-section="commands">
                 {SLASH_COMMANDS.map((command) => (
-                  <button key={command.name} type="button" data-slash-command={command.name}>
+                  <Button
+                    key={command.name}
+                    type="text"
+                    htmlType="button"
+                    data-slash-command={command.name}
+                  >
                     /{command.name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
           ) : null}
           <div className={styles.field}>
             <ComposerEditor
+              ref={editorRef}
               text={draft}
               onChange={setDraft}
               submitOnEnter={!listing && !atListing && !plusOpen}
@@ -172,13 +170,10 @@ export function AppComposer(props: {
               <ComposerPlus
                 assets={props.assets ?? []}
                 onPickSkill={(id) => {
-                  setSkillId(id);
-                  setPlusOpen(false);
-                  setDraft('');
+                  placeMention({ kind: 'skill', id, label: id });
                 }}
                 onPickExpert={(id) => {
-                  setExpertId(id);
-                  setPlusOpen(false);
+                  placeMention({ kind: 'expert', id, label: id });
                 }}
                 onManageSkills={() => {
                   setPlusOpen(false);
@@ -200,7 +195,7 @@ export function AppComposer(props: {
               />
               <Button
                 type="primary"
-                htmlType={props.busy === true ? 'button' : 'submit'}
+                htmlType="button"
                 shape="circle"
                 data-composer-send={props.busy === true ? 'stop' : 'send'}
                 aria-label={props.busy === true ? '停止' : '发送'}
@@ -211,13 +206,13 @@ export function AppComposer(props: {
                     <ArrowUp size={16} />
                   )
                 }
-                onClick={
-                  props.busy === true
-                    ? () => {
-                        props.onStop?.();
-                      }
-                    : undefined
-                }
+                onClick={() => {
+                  if (props.busy === true) {
+                    props.onStop?.();
+                    return;
+                  }
+                  formRef.current?.requestSubmit();
+                }}
               />
             </div>
           </div>
@@ -320,5 +315,52 @@ function AnsweringComposer(props: {
         </div>
       </form>
     </div>
+  );
+}
+
+/**
+ * 待答那一支。
+ *
+ * 抽出来是因为它整支都是**转发**：四个可选回调各带一个"没给就不传这个键"的展开
+ * （`exactOptionalPropertyTypes` 下不能传显式 `undefined`），而每一个都给外层
+ * `AppComposer` 加一分圈复杂度——加满之后它撞上了上限，而这些分支与输入框本身
+ * 的逻辑毫无关系。
+ */
+function answering(
+  props: {
+    workspaceId: string;
+    sandboxMode: AppState['sandboxMode'];
+    /** `hidden` 在调用点之前已经早返回，所以这里只剩两种。 */
+    placement: 'launchpad' | 'transcript';
+    dispatch: (action: AppAction) => void;
+    models?: readonly ListedModel[];
+    currentModelId?: string | null;
+    onAnswer?: (payload: RequestAnswer) => void;
+    onSelectWorkspace?: (workspaceId: string) => void;
+    onCreateWorkspace?: (workspaceId: string) => void;
+    onSelectModel?: (profileId: string) => void;
+  },
+  workspaces: readonly { id: string; name: string }[],
+  pending: PendingRequest,
+) {
+  return (
+    <AnsweringComposer
+      workspaceId={props.workspaceId}
+      sandboxMode={props.sandboxMode}
+      placement={props.placement}
+      workspaces={workspaces}
+      dispatch={props.dispatch}
+      models={props.models ?? []}
+      currentModelId={props.currentModelId ?? null}
+      pending={pending}
+      {...(props.onAnswer === undefined ? {} : { onAnswer: props.onAnswer })}
+      {...(props.onSelectWorkspace === undefined
+        ? {}
+        : { onSelectWorkspace: props.onSelectWorkspace })}
+      {...(props.onCreateWorkspace === undefined
+        ? {}
+        : { onCreateWorkspace: props.onCreateWorkspace })}
+      {...(props.onSelectModel === undefined ? {} : { onSelectModel: props.onSelectModel })}
+    />
   );
 }
