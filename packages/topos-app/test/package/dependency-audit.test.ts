@@ -17,6 +17,7 @@ const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'),
 const ORCHESTRATION = ['langchain', '@langchain/', 'ai', '@ai-sdk/', 'mastra', '@mastra/'];
 const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 'fastify'];
 const ALLOW = [
+  '@tiptap/core',
   '@tiptap/extension-placeholder',
   '@tiptap/pm',
   '@tiptap/react',

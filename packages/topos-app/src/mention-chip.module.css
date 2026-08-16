@@ -1,0 +1,13 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 999px;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  padding: 1px 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
