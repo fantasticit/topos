@@ -1,14 +1,15 @@
 import type { LaunchpadAsset, UiSession } from './app-state.js';
+import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
 import type { HostBridge } from './host-bridge.js';
 import { pendingRequestsOf } from './pending-request.js';
+import { pluginRowsOf } from './plugin-commands.js';
 import type {
   LibraryRow,
+  ListedAsset,
   ListedModel,
   ListedWorkspace,
   LiveAction,
-  PluginRow,
 } from './live-state.js';
-import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
 
 export async function bootstrapHost(
   bridge: HostBridge,
@@ -18,7 +19,7 @@ export async function bootstrapHost(
   const workspaces = asWorkspaces(await bridge.call('workspace.list'));
   const modelDoc = asModelDoc(await bridge.call('model.list'));
   // 插件是**进程级**的，不随工作区变，因此留在这一层拉一次。
-  const plugins = asPlugins(await bridge.call('plugin.list'));
+  const plugins = pluginRowsOf(await bridge.call('plugin.list'));
   dispatch({
     type: 'hydrate',
     workspaces,
@@ -88,13 +89,14 @@ export async function loadWorkspaceScope(
 ): Promise<void> {
   await bridge.call('workspace.select', { workspaceId });
   const scope = { workspaceId };
-  const [sessions, skills, experts, library, teams] = await Promise.all([
-    bridge.call('session.list', scope).then(asSessions),
-    bridge.call('skill.list', scope).then(asStrings),
-    bridge.call('expert.list', scope).then(asStrings),
-    bridge.call('library.search', scope).then(asLibrary),
-    listTeams(bridge, scope),
-  ]);
+  const sessions = asSessions(await bridge.call('session.list', scope));
+  const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
+  const library = await loadAllArtifacts(bridge);
+  const teams = await listTeams(bridge, scope);
+  /*
+   * 黑板跟着**第一个**团队走：一个会话只属于一个团队，而团队是宿主装配时点名的
+   * （`TOPOS_TEAM`），界面这一侧没有第二个可选。没有团队就是一块空板，不是错误。
+   */
   const team = teams[0];
   const board =
     team === undefined ? emptyBoard() : await readTeamBoard(bridge, { team, workspaceId });
@@ -103,6 +105,7 @@ export async function loadWorkspaceScope(
     sessions,
     skills,
     experts,
+    workflows,
     library,
     teams,
     board,
@@ -115,6 +118,48 @@ export async function loadWorkspaceScope(
   for (const session of sessions) {
     bridge.attach(session.sessionId);
   }
+}
+
+/**
+ * 这个用户**所有**工作空间里的产物。
+ *
+ * 与命令行的 `topos library --all` 是同一个能力（宿主上同一个 `library.search-all`）：
+ * 用户问的是"我做过的那份东西在哪"，而他多半忘了那是在哪个空间里做的。
+ *
+ * 宿主不认这个方法时给空表：老版本的 sidecar 不该让整页崩掉，代价至多是总览为空。
+ */
+export async function loadAllArtifacts(bridge: HostBridge): Promise<LibraryRow[]> {
+  const raw = await bridge.call('library.search-all').catch(() => []);
+  return asLibrary(raw);
+}
+
+/**
+ * 一个工作区里的三类资产：技能、专家、流程。
+ *
+ * **流程此前一次都没拉过**——宿主一直有 `workflow.list`，而界面从没调它：用户在
+ * 工作区里放了流程模板，在 app 里遍寻不着，只能去命令行或文件管理器确认它还在。
+ *
+ * 某一类拉不回来时给空表而不是让整页崩掉：老版本的 sidecar 不认某个方法，
+ * 代价至多是那一栏为空。
+ *
+ * 技能与专家带描述，工作流只有名字——**这不是遗漏**：工作流那一路走的是扫目录，
+ * 为的是让解析不了的坏模板也露面（用户得看得见才改得动）。
+ */
+export async function loadWorkspaceAssets(
+  bridge: HostBridge,
+  workspaceId: string,
+): Promise<{ skills: ListedAsset[]; experts: ListedAsset[]; workflows: string[] }> {
+  const scope = { workspaceId };
+  const [skills, experts, workflows] = await Promise.all([
+    bridge.call('skill.list', scope).catch(() => []),
+    bridge.call('expert.list', scope).catch(() => []),
+    bridge.call('workflow.list', scope).catch(() => []),
+  ]);
+  return {
+    skills: asAssets(skills),
+    experts: asAssets(experts),
+    workflows: asStrings(workflows),
+  };
 }
 
 /** 桌面端记着的那个工作区。读不出来就当没记过——它只是个开场默认值。 */
@@ -137,7 +182,7 @@ export async function createWorkspace(
   workspaceId: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  await bridge.call('workspace.create', { workspaceId });
+  await bridge.call('workspace.create', { workspaceId, name: workspaceId });
   const workspaces = asWorkspaces(await bridge.call('workspace.list'));
   dispatch({ type: 'hydrate', workspaces });
   await loadWorkspaceScope(bridge, workspaceId, dispatch);
@@ -177,23 +222,101 @@ export async function submitTurn(
   sessionId: string,
   text: string,
   sandboxMode: string,
+  modelProfileId?: string,
 ): Promise<void> {
-  await bridge.call('session.submit', { sessionId, text, sandboxMode });
+  /*
+   * **模型跟着这一次提交走，不改全局默认。**
+   *
+   * 输入框旁边那个下拉挑的是"这一段对话用它"。从前它调 `model.select`——那是改
+   * 全局：用户开着的另一个会话会在下一轮悄悄换掉模型，而那边界面上显示的还是
+   * 原来那个。
+   *
+   * 没挑就**不带这个字段**，那表示"用全局默认"；带一个空串会被宿主当成点名了一个
+   * 不存在的档案而报错。
+   */
+  await bridge.call('session.submit', {
+    sessionId,
+    text,
+    sandboxMode,
+    ...(modelProfileId === undefined || modelProfileId === '' ? {} : { modelProfileId }),
+  });
 }
 
 export async function interruptTurn(bridge: HostBridge, sessionId: string): Promise<void> {
   await bridge.call('session.interrupt', { sessionId });
 }
 
+/**
+ * 归档一个会话：宿主会中断它、从会话表移除、释放写锁与会话锁。
+ *
+ * ## 归档之后它还在不在列表里，由宿主说了算
+ *
+ * **归档 ≠ 从列表消失**：宿主的 `listSessions` 会把盘上有日志的历史会话一起列出来，
+ * 因此一条落过日志的会话归档之后仍会出现——它只是不再占着锁、不再活在内存里。
+ *
+ * 界面因此**不本地删掉那一条**，而是重问一次会话表。自作主张地抹掉的后果是
+ * "删掉了、重开又回来了"，且"它还在盘上"这件事在界面上无从表达。
+ *
+ * 失败时把话说出来（`error`）而不是静默：这是用户按下去的一次改动，
+ * 什么都不发生比报错更难查。
+ */
+export async function archiveSession(
+  bridge: HostBridge,
+  sessionId: string,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<readonly UiSession[] | undefined> {
+  try {
+    await bridge.call('session.archive', { sessionId });
+    const scope = workspaceId === '' ? undefined : { workspaceId };
+    const sessions = asSessions(await bridge.call('session.list', scope));
+    dispatch({ type: 'hydrate', sessions });
+    return sessions;
+  } catch (error) {
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
+/**
+ * 归档掉的正是当前正看着的那条，且宿主也不再列出它——此时该离开转录页。
+ *
+ * 反过来（宿主仍列着它）就留在原地：它还看得见，界面别自作主张。
+ */
+export function leftBehindByArchive(
+  sessions: readonly UiSession[],
+  archivedId: string,
+  currentId: string | null,
+): boolean {
+  if (currentId !== archivedId) {
+    return false;
+  }
+  return !sessions.some((session) => session.sessionId === archivedId);
+}
+
 export function assetsOf(
-  skills: readonly string[],
-  experts: readonly string[],
+  skills: readonly ListedAsset[],
+  experts: readonly ListedAsset[],
   workspaceId: string,
 ): LaunchpadAsset[] {
   return [
-    ...skills.map((id) => ({ kind: 'skill' as const, id, workspaceId })),
-    ...experts.map((id) => ({ kind: 'expert' as const, id, workspaceId })),
+    ...skills.map((item) => launchpadAssetOf('skill', item, workspaceId)),
+    ...experts.map((item) => launchpadAssetOf('expert', item, workspaceId)),
   ];
+}
+
+/** 描述接成 `summary`：技能菜单据此**搜得到、也看得见**，而不是一排光秃秃的名字。 */
+function launchpadAssetOf(
+  kind: LaunchpadAsset['kind'],
+  item: ListedAsset,
+  workspaceId: string,
+): LaunchpadAsset {
+  return {
+    kind,
+    id: item.name,
+    workspaceId,
+    ...(item.description === undefined ? {} : { summary: item.description }),
+  };
 }
 
 export function retrievePayloadOf(
@@ -319,6 +442,7 @@ function asLibrary(value: unknown): LibraryRow[] {
       createdAt?: unknown;
       mediaType?: unknown;
       sessionId?: unknown;
+      workspaceId?: unknown;
     };
     if (typeof item.id !== 'string') {
       return [];
@@ -333,25 +457,38 @@ function asLibrary(value: unknown): LibraryRow[] {
         createdAt: typeof item.createdAt === 'number' ? item.createdAt : 0,
         mediaType: typeof item.mediaType === 'string' ? item.mediaType : 'application/octet-stream',
         sessionId: typeof item.sessionId === 'string' ? item.sessionId : '',
+        // 出处只有跨空间那一档才有；单空间那档里所有行同源，带上它是噪声。
+        ...(typeof item.workspaceId === 'string' ? { workspaceId: item.workspaceId } : {}),
       },
     ];
   });
 }
 
-function asPlugins(value: unknown): PluginRow[] {
+/**
+ * 资产清单：`{ name, description? }`。
+ *
+ * **纯字符串数组也认**——那是老版本 sidecar 的形态。桌面端与宿主是两个进程、各自
+ * 升级，不认它的后果是技能栏整个空掉：用户以为技能都没了，而它们全在，模型也还在用。
+ */
+function asAssets(value: unknown): ListedAsset[] {
   return asRows(value).flatMap((row) => {
+    if (typeof row === 'string') {
+      return row === '' ? [] : [{ name: row }];
+    }
     if (typeof row !== 'object' || row === null) {
       return [];
     }
-    const item = row as { id?: unknown; enabled?: unknown; error?: unknown };
-    if (typeof item.id !== 'string') {
+    const item = row as { name?: unknown; description?: unknown };
+    if (typeof item.name !== 'string') {
       return [];
     }
     return [
       {
-        id: item.id,
-        enabled: item.enabled === true,
-        ...(typeof item.error === 'string' ? { error: item.error } : {}),
+        name: item.name,
+        // 抠不出描述不等于不存在：缺了它照常列出这一条，只是少一行字。
+        ...(typeof item.description === 'string' && item.description !== ''
+          ? { description: item.description }
+          : {}),
       },
     ];
   });
@@ -359,6 +496,10 @@ function asPlugins(value: unknown): PluginRow[] {
 
 function asStrings(value: unknown): string[] {
   return asRows(value).filter((item): item is string => typeof item === 'string');
+}
+
+function asRows(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
 }
 
 async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Promise<string[]> {
@@ -435,8 +576,4 @@ function asBoard(value: unknown): TeamBoardData {
       ];
     }),
   };
-}
-
-function asRows(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
 }

@@ -145,6 +145,69 @@ describe('界面接线宿主', () => {
     expect(document.querySelector('[data-request="apx"] button')).toBeNull();
   });
 
+  it('选完之后转录里的提问卡片写上用户选了什么', async () => {
+    const host = createFakeHost();
+    render(<App bridge={host} />);
+    await waitUntil(() => host.calls.some((item) => item.method === 'session.list'));
+    document
+      .querySelector('[data-nav="new"]')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await waitUntil(() => host.calls.some((item) => item.method === 'session.create'));
+    host.emit({
+      type: 'frame',
+      sessionId: 's1',
+      frame: {
+        v: 1,
+        runId: 'r1',
+        seq: 1,
+        ts: 1,
+        kind: 'request',
+        id: 'q1',
+        request: {
+          type: 'input',
+          prompt: '往哪走？',
+          choices: [
+            { id: 'e', label: '东' },
+            { id: 'w', label: '西' },
+          ],
+        },
+      },
+    });
+    await waitUntil(() => document.querySelector('[data-answer-choice="e"]') !== null);
+    fireEvent.click(document.querySelector('[data-answer-choice="e"]')!);
+    await waitUntil(() => host.calls.some((item) => item.method === 'session.answer'));
+    await waitUntil(
+      () => document.querySelector('[data-request="q1"] [data-request-answer]') !== null,
+    );
+    expect(
+      document
+        .querySelector('[data-request="q1"] [data-request-answer]')
+        ?.getAttribute('data-request-answer'),
+    ).toBe('东');
+    expect(document.querySelector('[data-request="q1"]')?.getAttribute('data-request-status')).toBe(
+      'answered',
+    );
+  });
+
+  it('打开本地文件夹经系统选目录后 workspace.create', async () => {
+    const host = createFakeHost();
+    window.__TOPOS_PICK_FOLDER = async () => '/tmp/local-ws';
+    render(<App bridge={host} />);
+    await waitUntil(() => document.querySelector('[data-workspace-pick]') !== null);
+    fireEvent.click(document.querySelector('[data-workspace-pick]')!);
+    await waitUntil(() => document.querySelector('[data-workspace-open-folder]') !== null);
+    fireEvent.click(document.querySelector('[data-workspace-open-folder]')!);
+    await waitUntil(() =>
+      host.calls.some(
+        (item) => item.method === 'workspace.create' && item.params?.workspaceId === 'local-ws',
+      ),
+    );
+    expect(host.calls.find((item) => item.method === 'workspace.create')?.params?.workspaceId).toBe(
+      'local-ws',
+    );
+    delete window.__TOPOS_PICK_FOLDER;
+  });
+
   it('思考中点发送钮走 session.interrupt，不再 submit', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
@@ -237,7 +300,7 @@ describe('控制面响应解析', () => {
           ],
         };
       }
-      if (method === 'library.search') {
+      if (method === 'library.search-all') {
         return [
           { id: 'a1', name: 'n', kind: 'blob', status: 'cleaned', bytes: 3, createdAt: 1 },
           9,

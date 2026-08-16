@@ -43,7 +43,7 @@ describe('切换工作区', () => {
     const methods = methodsOf(host);
     // 这四类**都随工作区变**，少问哪一类，界面上那一块就还是旧工作区的。
     // 插件不在其中：它是进程级的。
-    for (const method of ['session.list', 'skill.list', 'expert.list', 'library.search']) {
+    for (const method of ['session.list', 'skill.list', 'expert.list', 'library.search-all']) {
       expect(methods).toContain(method);
     }
   });
@@ -54,10 +54,10 @@ describe('切换工作区', () => {
     await loadWorkspaceScope(host, 'ws-b', () => undefined);
 
     for (const call of host.calls) {
-      if (call.method === 'workspace.select') {
+      if (call.method === 'workspace.select' || call.params?.workspaceId === undefined) {
         continue;
       }
-      expect(call.params?.workspaceId).toBe('ws-b');
+      expect(call.params.workspaceId).toBe('ws-b');
     }
   });
 

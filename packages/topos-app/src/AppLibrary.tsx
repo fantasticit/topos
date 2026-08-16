@@ -51,9 +51,6 @@ export interface RetrievedPayload {
   readonly bytes: string;
 }
 
-/** 看哪一片：当前工作空间，还是这个用户的所有空间。 */
-export type LibraryScope = 'workspace' | 'all';
-
 export function LibraryPane(props: {
   items?: readonly LibraryRow[];
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
