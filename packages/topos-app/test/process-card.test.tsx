@@ -87,7 +87,26 @@ describe('过程卡片', () => {
     expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(
       'running',
     );
-    expect(document.querySelector('[data-process-title]')).not.toBeNull();
+    const title = document.querySelector('[data-process-title]');
+    expect(title?.getAttribute('data-process-title')).toBe('researcher');
+  });
+
+  it('缺专家名时标题回退到 preview，不把唯一正文藏进空 details', () => {
+    render(<ProcessCard row={{ ...subagentRow, name: undefined }} />);
+    const title = document.querySelector('[data-process-title]');
+    expect(title?.getAttribute('data-process-title')).toBe('inspect');
+    expect(document.querySelector('details')).toBeNull();
+  });
+
+  it('专家名和 preview 都缺时标题回退到标识', () => {
+    render(
+      <ProcessCard
+        row={{ ...subagentRow, name: undefined, preview: undefined, id: 'subagent-child' }}
+      />,
+    );
+    expect(document.querySelector('[data-process-title]')?.getAttribute('data-process-title')).toBe(
+      'subagent-child',
+    );
   });
 
   it('任务卡保留焦点标记', () => {

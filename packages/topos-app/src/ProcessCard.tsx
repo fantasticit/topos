@@ -9,6 +9,7 @@ export function ProcessCard(props: {
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const row = props.row;
+  const title = processTitle(row);
   return (
     <div
       className={styles.card}
@@ -23,8 +24,8 @@ export function ProcessCard(props: {
     >
       <div className={styles.head}>
         <span className={styles.dot} data-process-dot="" />
-        <span className={styles.title} data-process-title="">
-          {processTitle(row)}
+        <span className={styles.title} data-process-title={title}>
+          {title}
         </span>
         {row.status === undefined ? null : (
           <span className={styles.state}>{processState(row.status)}</span>
@@ -46,30 +47,34 @@ export function ProcessCard(props: {
   );
 }
 
+function firstNonEmpty(...parts: Array<string | undefined>): string {
+  for (const part of parts) {
+    if (part !== undefined && part !== '') {
+      return part;
+    }
+  }
+  return '';
+}
+
 function processTitle(row: GuiRow): string {
   if (row.kind === 'subagent') {
-    return row.name ?? '';
+    return firstNonEmpty(row.name, row.preview, row.id);
   }
   if (row.kind === 'tool') {
-    return row.name ?? row.preview ?? '';
+    return firstNonEmpty(row.name, row.preview);
   }
   if (row.kind === 'think') {
-    return row.text ?? row.preview ?? '';
+    return firstNonEmpty(row.text, row.preview);
   }
-  return row.preview ?? row.name ?? '';
+  return firstNonEmpty(row.preview, row.name);
 }
 
 function processDetail(row: GuiRow): ReactNode {
   const body = detailBody(row);
-  if (body === '') {
+  if (body === '' || body === processTitle(row)) {
     return null;
   }
-  return (
-    <details className={styles.detail}>
-      <summary />
-      <div className={styles.detailBody}>{body}</div>
-    </details>
-  );
+  return <div className={styles.detailBody}>{body}</div>;
 }
 
 function detailBody(row: GuiRow): string {

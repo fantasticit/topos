@@ -75,14 +75,11 @@
   color: hsl(var(--foreground) / 0.55);
 }
 
-.detail {
-  font-size: 13px;
-  color: hsl(var(--foreground) / 0.72);
-}
-
 .detailBody {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  font-size: 13px;
+  color: hsl(var(--foreground) / 0.72);
 }
 
 .open {
