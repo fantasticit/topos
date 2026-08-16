@@ -619,8 +619,8 @@ describe('转录呈现', () => {
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
-          lastSeq: 5,
-          seen: new Set([1, 2, 3, 4, 5]),
+          lastSeq: 4,
+          seen: new Set([1, 2, 3, 4]),
           rows: [
             { id: 'th', kind: 'think', frozen: true, seq: 1, text: 'plan first' },
             {
@@ -639,6 +639,7 @@ describe('转录呈现', () => {
               seq: 3,
               preview: '注册插件',
               status: 'in_progress',
+              focused: true,
             },
             {
               id: 'sa',
@@ -648,14 +649,6 @@ describe('转录呈现', () => {
               preview: 'researcher · inspect',
               status: 'running',
             },
-            {
-              id: 'wf',
-              kind: 'workflow',
-              frozen: false,
-              seq: 5,
-              preview: '注册插件',
-              status: 'in_progress',
-            },
           ],
         }}
       />,
@@ -664,7 +657,9 @@ describe('转录呈现', () => {
     expect(document.querySelector('[data-assistant-body] [data-row="tool"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="task"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="subagent"]')).not.toBeNull();
-    expect(document.querySelector('[data-assistant-body] [data-row="workflow"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-assistant-body] [data-row="task"][data-work-focus="true"]'),
+    ).not.toBeNull();
     unmount();
     render(
       <App
@@ -680,7 +675,7 @@ describe('转录呈现', () => {
     expect(document.querySelector('[data-row="tool"]')).toBeNull();
     expect(document.querySelector('[data-row="task"]')).toBeNull();
     expect(document.querySelector('[data-row="subagent"]')).toBeNull();
-    expect(document.querySelector('[data-row="workflow"]')).toBeNull();
+    expect(document.querySelector('[data-work-focus="true"]')).toBeNull();
   });
 });
 

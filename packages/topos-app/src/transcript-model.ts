@@ -330,20 +330,18 @@ function applyWorkFocus(
   seen: ReadonlySet<number>,
   event: Record<string, unknown>,
 ): TranscriptState {
-  const rows = state.rows.filter((row) => row.kind !== 'workflow');
   const focusId = typeof event.id === 'string' ? event.id : '';
-  if (focusId === '') {
-    return { rows, lastSeq: seq, seen };
-  }
-  const task = rows.find((row) => row.id === `task-${focusId}`);
-  rows.push({
-    id: 'workflow-focus',
-    kind: 'workflow',
-    seq,
-    frozen: false,
-    preview: task?.preview ?? focusId,
-    ...(task?.status === undefined ? {} : { status: task.status }),
-  });
+  const rows = state.rows
+    .filter((row) => row.kind !== 'workflow')
+    .map((row) => {
+      if (row.kind !== 'task') {
+        return row;
+      }
+      return {
+        ...row,
+        focused: focusId !== '' && row.id === `task-${focusId}`,
+      };
+    });
   return { rows, lastSeq: seq, seen };
 }
 

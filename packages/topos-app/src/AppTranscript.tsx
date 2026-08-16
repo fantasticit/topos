@@ -208,6 +208,7 @@ function ProcessLine(props: { row: GuiRow; children?: ReactNode }) {
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
       data-status={row.status}
+      data-work-focus={row.focused === true ? 'true' : undefined}
     >
       <div className={styles.process}>
         <span className={styles.processBody}>
