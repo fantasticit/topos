@@ -1,0 +1,241 @@
+/**
+ * **在界面上看正文、改正文。**
+ *
+ * 宿主一直有 `skill.read` / `skill.write` / `expert.read` / `expert.write`，界面一个
+ * 都没调过：点开一个技能看它写了什么都做不到，更别说改。
+ *
+ * 一条必须在界面上说清的语义：技能与专家是**三层叠加**的（包自带 → 用户级
+ * `~/.topos/skills` → 工作区级），而 `write` **只写进工作区那一层**。也就是说编辑一份
+ * 内置技能 = 在当前工作区里建一份同名的覆盖它。不说清的话，用户以为自己改的是
+ * 全局那份，换个工作区回头发现改动"没了"。
+ */
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ConnectorsPane } from '@/AppPanes.js';
+import { readAsset, writeAsset } from '@/asset-commands.js';
+import type { HostBridge } from '@/host-bridge.js';
+
+afterEach(() => {
+  cleanup();
+});
+
+function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
+  readonly calls: Array<{ method: string; params?: Record<string, unknown> }>;
+} {
+  const calls: Array<{ method: string; params?: Record<string, unknown> }> = [];
+  return {
+    calls,
+    call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
+      calls.push(params === undefined ? { method } : { method, params });
+      const reply = rows[method];
+      if (reply instanceof Error) {
+        throw reply;
+      }
+      return reply ?? {};
+    }),
+    attach: vi.fn(),
+    detach: vi.fn(),
+  } as never;
+}
+
+describe('资产正文的读写（取数一侧）', () => {
+  it('读技能走 skill.read，读专家走 expert.read', async () => {
+    const bridge = fakeBridge({
+      'skill.read': { name: 'research', body: '# 技能' },
+      'expert.read': { name: 'researcher', body: '# 专家' },
+    });
+
+    await readAsset(bridge, 'skill', 'research', 'w1');
+    await readAsset(bridge, 'expert', 'researcher', 'w1');
+
+    expect(bridge.calls).toEqual([
+      { method: 'skill.read', params: { name: 'research', workspaceId: 'w1' } },
+      { method: 'expert.read', params: { name: 'researcher', workspaceId: 'w1' } },
+    ]);
+  });
+
+  it('读回来的是正文本身', async () => {
+    const bridge = fakeBridge({ 'skill.read': { name: 'research', body: '# 技能' } });
+
+    const body = await readAsset(bridge, 'skill', 'research', 'w1');
+
+    expect(body).toBe('# 技能');
+  });
+
+  it('读不到时给不出正文，而不是一个空串', async () => {
+    const bridge = fakeBridge({ 'skill.read': new Error('资产不存在') });
+
+    const body = await readAsset(bridge, 'skill', '没有的', 'w1');
+
+    expect(body).toBeUndefined();
+  });
+
+  it('写入带上工作区标识——它只落在工作区那一层', async () => {
+    const bridge = fakeBridge({ 'skill.write': { name: 'research' } });
+
+    await writeAsset(bridge, 'skill', 'research', '# 新正文', 'w1');
+
+    expect(bridge.calls).toEqual([
+      {
+        method: 'skill.write',
+        params: { name: 'research', body: '# 新正文', workspaceId: 'w1' },
+      },
+    ]);
+  });
+
+  it('没有工作区标识时不带这个字段——由宿主用它选中的那个', async () => {
+    const bridge = fakeBridge({ 'expert.write': { name: 'researcher' } });
+
+    await writeAsset(bridge, 'expert', 'researcher', '# 新正文', '');
+
+    expect(bridge.calls[0]?.params).toEqual({ name: 'researcher', body: '# 新正文' });
+  });
+
+  it('写失败时如实说没写成', async () => {
+    const bridge = fakeBridge({ 'skill.write': new Error('写不进去') });
+
+    const ok = await writeAsset(bridge, 'skill', 'research', '# 新正文', 'w1');
+
+    expect(ok).toBe(false);
+  });
+});
+
+describe('连接器页上的资产编辑', () => {
+  it('点一份技能去读它的正文', async () => {
+    const user = userEvent.setup();
+    const read = vi.fn(async () => '# 原正文');
+    render(
+      <ConnectorsPane skills={[{ name: 'research' }]} onReadAsset={read} onWriteAsset={vi.fn()} />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
+    );
+
+    expect(read.mock.calls).toEqual([['skill', 'research']]);
+  });
+
+  it('读回来的正文进编辑器', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConnectorsPane
+        skills={[{ name: 'research' }]}
+        onReadAsset={async () => '# 原正文'}
+        onWriteAsset={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
+    );
+
+    expect((document.querySelector('[data-asset-body]') as HTMLTextAreaElement | null)?.value).toBe(
+      '# 原正文',
+    );
+  });
+
+  /*
+   * **写入落在工作区层这件事得在界面上说出来。** 读到的可能是包自带或用户级那一份，
+   * 而保存只会在工作区里建一份同名的覆盖它——不说的话用户以为改的是全局那份。
+   */
+  it('编辑器上标明写入落在工作区那一层', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConnectorsPane
+        skills={[{ name: 'research' }]}
+        onReadAsset={async () => '# 原正文'}
+        onWriteAsset={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
+    );
+
+    expect(
+      document
+        .querySelector('[data-asset-editor="research"]')
+        ?.getAttribute('data-asset-write-scope'),
+    ).toBe('workspace');
+  });
+
+  it('保存把改过的正文交出去', async () => {
+    const user = userEvent.setup();
+    const write = vi.fn(async () => true);
+    render(
+      <ConnectorsPane
+        skills={[{ name: 'research' }]}
+        onReadAsset={async () => '原正文'}
+        onWriteAsset={write}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
+    );
+    await user.type(document.querySelector('[data-asset-body]')!, '改了');
+    await user.click(document.querySelector('[data-asset-save="research"]')!);
+
+    expect(write.mock.calls).toEqual([['skill', 'research', '原正文改了']]);
+  });
+
+  it('专家那一栏走的是专家那一路', async () => {
+    const user = userEvent.setup();
+    const read = vi.fn(async () => '# 专家');
+    render(
+      <ConnectorsPane
+        experts={[{ name: 'researcher' }]}
+        onReadAsset={read}
+        onWriteAsset={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: '专家' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="expert"][data-asset-id="researcher"]')!,
+    );
+
+    expect(read.mock.calls).toEqual([['expert', 'researcher']]);
+  });
+
+  /*
+   * 读不到正文却弹一个空编辑器是**会毁数据的**：用户点一下保存，那份资产就被
+   * 一个空文件盖掉了。
+   */
+  it('正文读不到时不弹一个空编辑器', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConnectorsPane
+        skills={[{ name: 'research' }]}
+        onReadAsset={async () => undefined}
+        onWriteAsset={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
+    );
+
+    expect(document.querySelector('[data-asset-editor]')).toBeNull();
+  });
+
+  it('工作流点开走 AssetEditor，读写 workflow.*', async () => {
+    const user = userEvent.setup();
+    const read = vi.fn(async () => 'name: 走查\n');
+    const write = vi.fn();
+    render(<ConnectorsPane workflows={['走查']} onReadAsset={read} onWriteAsset={write} />);
+    await user.click(screen.getByRole('tab', { name: '流程' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="workflow"][data-asset-id="走查"]')!,
+    );
+    expect(read.mock.calls[0]?.[0]).toBe('workflow');
+    expect(document.querySelector('[data-asset-editor]')).not.toBeNull();
+  });
+});

@@ -1,0 +1,54 @@
+import type { HostBridge } from './host-bridge.js';
+
+/** 能在界面上编辑的资产。读写走宿主的 `${kind}.read` / `${kind}.write`。 */
+export type AssetKind = 'skill' | 'expert' | 'workflow';
+
+/**
+ * 取一份资产的正文。
+ *
+ * **读到的可能不是工作区里那一份**：技能与专家是三层叠加的（包自带 → 用户级
+ * `~/.topos/skills` → 工作区级），宿主读的与模型看到的是同一份，因此这里拿回来的
+ * 很可能是内置的那一份。这一点必须在界面上说清（见 `AssetEditor`）。
+ *
+ * **读不到时给不出正文，而不是一个空串**：空串会被下游当成"这份资产是空的"，
+ * 保存一下就把它真的清空了。
+ */
+export async function readAsset(
+  bridge: HostBridge,
+  kind: AssetKind,
+  name: string,
+  workspaceId: string,
+): Promise<string | undefined> {
+  const raw = await bridge
+    .call(`${kind}.read`, { name, ...scopeOf(workspaceId) })
+    .catch(() => undefined);
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const body = (raw as { body?: unknown }).body;
+  return typeof body === 'string' ? body : undefined;
+}
+
+/**
+ * 写一份资产。**只落在工作区那一层**——宿主的 `writeSkill` / `writeExpert` 写的是
+ * 工作区路径，因此"编辑一份内置技能"实际是在当前工作区建一份同名的覆盖它。
+ *
+ * 成不成如实回答：冒充成功会让用户以为改动落了盘，而下次打开还是原样。
+ */
+export async function writeAsset(
+  bridge: HostBridge,
+  kind: AssetKind,
+  name: string,
+  body: string,
+  workspaceId: string,
+): Promise<boolean> {
+  return bridge
+    .call(`${kind}.write`, { name, body, ...scopeOf(workspaceId) })
+    .then(() => true)
+    .catch(() => false);
+}
+
+/** 没有工作区标识时不带这个字段——那表示"用宿主选中的那个"，带个空串会被当成点名了一个不存在的空间。 */
+function scopeOf(workspaceId: string): { workspaceId?: string } {
+  return workspaceId === '' ? {} : { workspaceId };
+}
