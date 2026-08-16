@@ -57,7 +57,7 @@ describe('应答载荷', () => {
     });
   });
 
-  it('kernel 与未知请求没有允许载荷', () => {
+  it('kernel 没有允许载荷', () => {
     const kernel: PendingRequest = {
       id: 'k',
       request: {
@@ -71,12 +71,21 @@ describe('应答载荷', () => {
         },
       },
     };
+    expect(answerPayloadOf(kernel, { kind: 'allow' })).toBeUndefined();
+  });
+
+  it('未知请求只回 unavailable，不是 cancelled', () => {
     const unknown: PendingRequest = {
       id: 'u',
       request: { type: '$unknown', unknownType: 'x', payload: {} },
     };
-    expect(answerPayloadOf(kernel, { kind: 'allow' })).toBeUndefined();
     expect(answerPayloadOf(unknown, { kind: 'allow' })).toBeUndefined();
+    expect(answerPayloadOf(unknown, { kind: 'reject' })).toBeUndefined();
+    expect(answerPayloadOf(unknown, { kind: 'cancel' })).toBeUndefined();
+    expect(answerPayloadOf(unknown, { kind: 'unavailable' })).toEqual({
+      type: 'input',
+      outcome: 'unavailable',
+    });
   });
 
   it('提问 choice / text / cancel', () => {

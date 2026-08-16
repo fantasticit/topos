@@ -9,7 +9,7 @@ export type RequestAnswer =
   | { readonly type: 'permission'; readonly decision: 'allowed-once' | 'rejected' | 'cancelled' }
   | {
       readonly type: 'input';
-      readonly outcome: 'answered' | 'cancelled';
+      readonly outcome: 'answered' | 'cancelled' | 'unavailable';
       readonly value?: string;
       readonly choiceId?: string;
     };
@@ -18,6 +18,7 @@ export type AnswerAction =
   | { readonly kind: 'allow' }
   | { readonly kind: 'reject' }
   | { readonly kind: 'cancel' }
+  | { readonly kind: 'unavailable' }
   | { readonly kind: 'choice'; readonly choiceId: string; readonly value: string }
   | { readonly kind: 'text'; readonly value: string };
 
@@ -37,6 +38,12 @@ export function answerPayloadOf(
       return undefined;
     }
     return { type: 'permission', decision: 'allowed-once' };
+  }
+  if (requestType === 'unknown') {
+    if (action.kind === 'unavailable') {
+      return { type: 'input', outcome: 'unavailable' };
+    }
+    return undefined;
   }
   if (requestType === 'permission') {
     return permissionDecisionOf(action);

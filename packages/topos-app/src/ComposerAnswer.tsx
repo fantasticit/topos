@@ -30,15 +30,33 @@ export function ComposerAnswer(props: {
         }
       }}
     >
-      {props.pending.request.type === 'input' ? (
-        <InputAnswer
-          request={props.pending.request}
-          pendingId={props.pending.id}
-          onAction={reply}
-        />
-      ) : (
-        <PermissionAnswer pending={props.pending} onAction={reply} />
-      )}
+      {answerBodyOf(props.pending, reply)}
+    </div>
+  );
+}
+
+function answerBodyOf(pending: PendingRequest, onAction: (action: AnswerAction) => void) {
+  if (pending.request.type === 'input') {
+    return <InputAnswer request={pending.request} pendingId={pending.id} onAction={onAction} />;
+  }
+  if (pending.request.type === 'permission') {
+    return <PermissionAnswer pending={pending} onAction={onAction} />;
+  }
+  return <UnavailableAnswer onAction={onAction} />;
+}
+
+function UnavailableAnswer(props: { onAction: (action: AnswerAction) => void }) {
+  return (
+    <div className={styles.actions}>
+      <Button
+        htmlType="button"
+        data-answer-unavailable
+        onClick={() => {
+          props.onAction({ kind: 'unavailable' });
+        }}
+      >
+        无法应答
+      </Button>
     </div>
   );
 }

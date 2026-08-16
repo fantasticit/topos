@@ -75,6 +75,25 @@ describe('composer 应答面', () => {
     expect(document.querySelector('[data-answer-reject]')).not.toBeNull();
   });
 
+  it('未知请求没有审批键，无法应答提交 unavailable', async () => {
+    const user = userEvent.setup();
+    const calls: unknown[] = [];
+    render(
+      <ComposerAnswer
+        pending={{
+          id: 'u1',
+          request: { type: '$unknown', unknownType: 'x', payload: {} },
+        }}
+        onAnswer={(payload) => calls.push(payload)}
+      />,
+    );
+    expect(document.querySelector('[data-answer-allow]')).toBeNull();
+    expect(document.querySelector('[data-answer-reject]')).toBeNull();
+    expect(document.querySelector('[data-answer-cancel]')).toBeNull();
+    await user.click(document.querySelector('[data-answer-unavailable]')!);
+    expect(calls).toEqual([{ type: 'input', outcome: 'unavailable' }]);
+  });
+
   it('选择题提交带 choiceId', async () => {
     const user = userEvent.setup();
     const calls: unknown[] = [];
