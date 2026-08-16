@@ -1,8 +1,9 @@
 import { useMemo, useState, type HTMLAttributes } from 'react';
 import { Empty, Image, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd';
-import { Search, X } from 'lucide-react';
+import { Filter, Search, X } from 'lucide-react';
 
 import type { LibraryRow } from './live-state.js';
+import type { ArtifactExplanation } from './library-explain.js';
 import {
   bytesFromBase64,
   decodePreviewText,
@@ -18,8 +19,23 @@ const KIND_OPTIONS = [
   ...KINDS.map((kind) => ({ value: kind, label: <span data-kind-option={kind}>{kind}</span> })),
 ];
 const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
-  { title: '名称', dataIndex: 'name', key: 'name', ellipsis: true },
+  {
+    title: '名称',
+    dataIndex: 'name',
+    key: 'name',
+    ellipsis: true,
+  },
   { title: '类型', dataIndex: 'kind', key: 'kind', width: 120 },
+  {
+    title: '空间',
+    dataIndex: 'workspaceId',
+    key: 'workspaceId',
+    width: 120,
+    render: (value: string | undefined) =>
+      value === undefined ? null : (
+        <span data-testid="library-workspace" data-library-workspace={value} />
+      ),
+  },
   {
     title: '时间',
     dataIndex: 'createdAt',
@@ -35,9 +51,19 @@ export interface RetrievedPayload {
   readonly bytes: string;
 }
 
+/** 看哪一片：当前工作空间，还是这个用户的所有空间。 */
+export type LibraryScope = 'workspace' | 'all';
+
 export function LibraryPane(props: {
   items?: readonly LibraryRow[];
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
+  /**
+   * 问一句"这份产物怎么了"。
+   *
+   * **点一个已清理的产物此前什么都不发生**：资料库列着墓碑（元数据还在、内容没了），
+   * 而界面对此一个字都说不出来。这一路正是为回答它写的。
+   */
+  onExplain?: ((id: string) => Promise<ArtifactExplanation | undefined>) | undefined;
 }) {
   const items = props.items ?? EMPTY_LIBRARY;
   const [kind, setKind] = useState('');
@@ -45,38 +71,35 @@ export function LibraryPane(props: {
   const [preview, setPreview] = useState<(RetrievedPayload & { id: string; name: string }) | null>(
     null,
   );
+  const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const visible = useMemo(() => filterLibrary(items, kind, query), [items, kind, query]);
-  const groups = useMemo(() => groupLibrary(visible), [visible]);
   return (
     <section data-view="library" className={styles.page}>
-      <header>
-        <Typography.Title level={3} className={styles.title ?? ''}>
-          资料库
-        </Typography.Title>
-        <div className={styles.toolbar}>
-          <div data-library-kind-filter="true">
-            <Select
-              value={kind === '' ? 'all' : kind}
-              style={{ minWidth: 160 }}
-              virtual={false}
-              getPopupContainer={(node) => node.parentElement ?? document.body}
-              onChange={(next) => {
-                setKind(next === 'all' ? '' : next);
-              }}
-              options={KIND_OPTIONS}
-            />
-          </div>
-          <div className={styles.search}>
-            <Input
-              allowClear
-              prefix={<Search size={14} />}
-              data-library-search="true"
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-              }}
-            />
-          </div>
+      <header className={styles.toolbar}>
+        <Filter size={16} aria-hidden />
+        <div data-library-kind-filter="true">
+          <Select
+            value={kind === '' ? 'all' : kind}
+            style={{ minWidth: 160 }}
+            virtual={false}
+            popupMatchSelectWidth
+            placement="bottomLeft"
+            onChange={(next) => {
+              setKind(next === 'all' ? '' : next);
+            }}
+            options={KIND_OPTIONS}
+          />
+        </div>
+        <div className={styles.search}>
+          <Input
+            allowClear
+            prefix={<Search size={14} />}
+            data-library-search="true"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.currentTarget.value);
+            }}
+          />
         </div>
       </header>
       <div
@@ -86,27 +109,28 @@ export function LibraryPane(props: {
         data-library-time="true"
         data-library-size="true"
       >
-        {groups.map((group, index) => (
-          <section
-            key={group.sessionId}
-            data-library-group={group.sessionId}
-            className={styles.group}
-          >
-            <Table<LibraryRow>
-              size="small"
-              pagination={false}
-              showHeader={index === 0}
-              rowKey="id"
-              columns={LIBRARY_COLUMNS}
-              dataSource={[...group.items]}
-              onRow={(item) =>
-                libraryRowProps(item, () => void openPreview(item, props.onRetrieve, setPreview))
-              }
-            />
-          </section>
-        ))}
+        <Table<LibraryRow>
+          size="small"
+          pagination={false}
+          rowKey="id"
+          columns={LIBRARY_COLUMNS}
+          dataSource={[...visible]}
+          onRow={(item) =>
+            libraryRowProps(item, () => {
+              void openRow(item, props, setPreview, setExplained);
+            })
+          }
+        />
       </div>
       {preview === null ? null : <PreviewOverlay item={preview} onClose={() => setPreview(null)} />}
+      {explained === null ? null : (
+        <ExplainOverlay
+          explained={explained}
+          onClose={() => {
+            setExplained(null);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -135,19 +159,66 @@ function libraryRowProps(item: LibraryRow, onOpen: () => void): LibraryRowDom {
   };
 }
 
-async function openPreview(
+/**
+ * 点开一行。
+ *
+ * **已清理的仍然不去取回**——取不回来的东西不该发起取回，那一路只会换来一个错误码。
+ * 它改为去问一句解释：墓碑是一条信息（"过期清理了"），不是一条错误。
+ *
+ * **可用的那一行取回落空时也退回去问解释**：列表是一份快照，列完之后它可能刚好被
+ * 清理掉。此时静默什么都不做，就又回到了原来那个哑巴状态。
+ */
+async function openRow(
   item: LibraryRow,
-  retrieve: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined,
+  handlers: {
+    onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
+    onExplain?: ((id: string) => Promise<ArtifactExplanation | undefined>) | undefined;
+  },
   setPreview: (value: (RetrievedPayload & { id: string; name: string }) | null) => void,
+  setExplained: (value: ArtifactExplanation | null) => void,
 ): Promise<void> {
-  if (item.status === 'cleaned') {
-    return;
+  if (item.status !== 'cleaned') {
+    const payload = await handlers.onRetrieve?.(item.id);
+    if (payload !== undefined) {
+      setPreview({ ...payload, id: item.id, name: item.name });
+      return;
+    }
   }
-  const payload = await retrieve?.(item.id);
-  if (payload === undefined) {
-    return;
+  const explained = await handlers.onExplain?.(item.id);
+  // 宿主给不出解释时不弹一个空壳浮层：一个什么都不说的弹窗比不弹更糟。
+  if (explained !== undefined) {
+    setExplained(explained);
   }
-  setPreview({ ...payload, id: item.id, name: item.name });
+}
+
+/**
+ * 一份产物的结局。三种结局在 `data-explain-kind` 上分得开——它们的后续处置完全不同：
+ * 可用的能取回，已清理的只剩元数据，不存在的说明标识本身就错了。
+ */
+function ExplainOverlay(props: { explained: ArtifactExplanation; onClose: () => void }) {
+  return (
+    <Modal
+      open
+      centered
+      footer={null}
+      width={560}
+      closeIcon={
+        <span data-close-explain="true">
+          <X size={16} />
+        </span>
+      }
+      title={props.explained.name ?? props.explained.id}
+      onCancel={props.onClose}
+    >
+      <div
+        data-explain-overlay="true"
+        data-explain-id={props.explained.id}
+        data-explain-kind={props.explained.kind}
+      >
+        <Typography.Paragraph>{props.explained.text}</Typography.Paragraph>
+      </div>
+    </Modal>
+  );
 }
 
 function PreviewOverlay(props: {
@@ -222,22 +293,4 @@ export function filterLibrary(
     }
     return needle === '' || item.name.toLowerCase().includes(needle);
   });
-}
-
-export function groupLibrary(
-  items: readonly LibraryRow[],
-): readonly { sessionId: string; items: readonly LibraryRow[] }[] {
-  const order: string[] = [];
-  const buckets = new Map<string, LibraryRow[]>();
-  for (const item of items) {
-    const sessionId = item.sessionId === '' ? 'ungrouped' : item.sessionId;
-    const bucket = buckets.get(sessionId);
-    if (bucket === undefined) {
-      order.push(sessionId);
-      buckets.set(sessionId, [item]);
-    } else {
-      bucket.push(item);
-    }
-  }
-  return order.map((sessionId) => ({ sessionId, items: buckets.get(sessionId) ?? [] }));
 }

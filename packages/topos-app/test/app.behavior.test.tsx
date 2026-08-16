@@ -805,7 +805,7 @@ describe('资料库与连接器', () => {
     ).toBe('true');
   });
 
-  it('资料库按会话分组，可按类型和名称收窄', async () => {
+  it('资料库扁表可按类型和名称收窄', async () => {
     const user = userEvent.setup();
     render(
       <App
@@ -828,12 +828,9 @@ describe('资料库与连接器', () => {
         ]}
       />,
     );
-    expect(
-      document.querySelector('[data-library-group="s1"] [data-library-id="a"]'),
-    ).not.toBeNull();
-    expect(
-      document.querySelector('[data-library-group="s2"] [data-library-id="b"]'),
-    ).not.toBeNull();
+    expect(document.querySelector('[data-library-group]')).toBeNull();
+    expect(document.querySelector('[data-library-id="a"]')).not.toBeNull();
+    expect(document.querySelector('[data-library-id="b"]')).not.toBeNull();
     await pickLibraryKind(user, 'image');
     expect(document.querySelector('[data-library-id="a"]')).not.toBeNull();
     expect(document.querySelector('[data-library-id="b"]')).toBeNull();
