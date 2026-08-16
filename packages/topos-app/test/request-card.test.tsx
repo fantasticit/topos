@@ -95,4 +95,57 @@ describe('转录请求卡片', () => {
       ),
     ).toBe(true);
   });
+
+  it('有 callId 的 permission 挂在工具行下', () => {
+    const toolThenPermission = applyFrame(
+      applyFrame(emptyTranscript(), {
+        v: 1,
+        runId: 'r',
+        seq: 1,
+        ts: 1,
+        kind: 'event',
+        event: { type: 'tool.started', callId: 'c1', name: 'Write', text: 'Write' },
+      } as ServerFrame),
+      {
+        ...permissionFrame('ap1'),
+        seq: 2,
+        ts: 2,
+        request: {
+          type: 'permission',
+          callId: 'c1',
+          violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
+        },
+      },
+    );
+    const session = {
+      sessionId: 's',
+      workspaceId: 'w',
+      phase: 'needs-input' as const,
+      pendingRequests: [{ id: 'ap1', request: permissionFrame('ap1').request }],
+    };
+    render(<TranscriptPane transcript={toolThenPermission} session={session} />);
+    const tool = document.querySelector('[data-call-id="c1"]');
+    expect(tool?.querySelector('[data-request="ap1"]')).not.toBeNull();
+    expect(tool?.querySelector('[data-request="ap1"]')?.getAttribute('data-request-for')).toBe(
+      'c1',
+    );
+  });
+
+  it('出队后卡片带 outcome 状态，不再 pending', () => {
+    render(
+      <TranscriptPane
+        transcript={applyFrame(emptyTranscript(), permissionFrame('ap1'))}
+        session={{
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: { ap1: 'rejected' },
+        }}
+      />,
+    );
+    expect(
+      document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-status'),
+    ).toBe('rejected');
+  });
 });

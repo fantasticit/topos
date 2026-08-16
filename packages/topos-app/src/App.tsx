@@ -39,7 +39,7 @@ import {
   type PluginRow,
 } from './live-state.js';
 import { MAIN_ROUTES } from './nav.js';
-import { headRequest, type RequestAnswer } from './pending-request.js';
+import { headRequest, requestOutcomeStatusOf, type RequestAnswer } from './pending-request.js';
 import { buildPayload } from './slash.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
@@ -180,7 +180,12 @@ export function App(props: AppProps) {
                 return;
               }
               dispatch({ type: 'answer', requestId });
-              dispatchLive({ type: 'answered', sessionId, requestId });
+              dispatchLive({
+                type: 'answered',
+                sessionId,
+                requestId,
+                status: requestOutcomeStatusOf(payload),
+              });
             })
             .catch((error: unknown) => {
               dispatchLive({

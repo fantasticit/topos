@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyFrame, emptyTranscript, surfaceRows } from '@/transcript-model.js';
+import { requestStatusOf } from '@/pending-request.js';
+import { applyFrame, emptyTranscript, projectRequestRow, surfaceRows } from '@/transcript-model.js';
+import type { GuiRow } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
+
+function requestRow(id: string, requestType: 'permission' | 'input' | 'unknown'): GuiRow {
+  return { id, kind: 'request', seq: 1, frozen: false, requestType };
+}
 
 function permissionFrame(id: string): ServerFrame {
   return {
@@ -74,6 +80,26 @@ describe('转录 request 行', () => {
       row?.violationKind,
       row?.enforcedBy,
     ]).toEqual(['request', 'permission', 'c1', 'Write', 'path.outside', 'kernel']);
+  });
+
+  it('出队后同一 request 行不再 pending', () => {
+    const row = requestRow('ap1', 'permission');
+    expect(requestStatusOf(row, { pendingIds: ['ap1'], outcomes: {} })).toBe('pending');
+    expect(requestStatusOf(row, { pendingIds: [], outcomes: { ap1: 'rejected' } })).toBe(
+      'rejected',
+    );
+    expect(projectRequestRow(row, { pendingIds: ['ap1'], outcomes: {} }).frozen).toBe(false);
+    expect(projectRequestRow(row, { pendingIds: [], outcomes: { ap1: 'rejected' } }).frozen).toBe(
+      true,
+    );
+  });
+
+  it('没有 outcome 的历史行冻结且不标 pending', () => {
+    const row = requestRow('ap1', 'permission');
+    expect(requestStatusOf(row, { pendingIds: [], outcomes: {} })).toBeUndefined();
+    const projected = projectRequestRow(row, { pendingIds: [], outcomes: {} });
+    expect(projected.frozen).toBe(true);
+    expect(projected.status).toBeUndefined();
   });
 
   it('不认识的请求类型投影成 request/unknown', () => {

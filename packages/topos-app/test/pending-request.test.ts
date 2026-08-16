@@ -4,6 +4,8 @@ import {
   answerPayloadOf,
   headRequest,
   pendingRequestsOf,
+  requestOutcomeStatusOf,
+  requestStatusOf,
   withoutRequest,
   type PendingRequest,
 } from '@/pending-request.js';
@@ -104,5 +106,25 @@ describe('应答载荷', () => {
       type: 'input',
       outcome: 'cancelled',
     });
+  });
+});
+
+describe('出队状态', () => {
+  it('permission 允许记 answered，拒绝与取消原样记下', () => {
+    expect(requestOutcomeStatusOf({ type: 'permission', decision: 'allowed-once' })).toBe(
+      'answered',
+    );
+    expect(requestOutcomeStatusOf({ type: 'permission', decision: 'rejected' })).toBe('rejected');
+    expect(requestOutcomeStatusOf({ type: 'permission', decision: 'cancelled' })).toBe('cancelled');
+  });
+
+  it('input 的 outcome 原样作为出队状态', () => {
+    expect(requestOutcomeStatusOf({ type: 'input', outcome: 'answered' })).toBe('answered');
+    expect(requestOutcomeStatusOf({ type: 'input', outcome: 'cancelled' })).toBe('cancelled');
+    expect(requestOutcomeStatusOf({ type: 'input', outcome: 'unavailable' })).toBe('unavailable');
+  });
+
+  it('仍在队列里是 pending', () => {
+    expect(requestStatusOf({ id: 'ap1' }, { pendingIds: ['ap1'], outcomes: {} })).toBe('pending');
   });
 });

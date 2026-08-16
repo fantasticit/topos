@@ -1,6 +1,8 @@
 import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 
+import { requestStatusOf, type RequestOutcomeStatus } from './pending-request.js';
+
 export type GuiRowKind =
   'text' | 'think' | 'tool' | 'task' | 'subagent' | 'workflow' | 'unknown' | 'request' | 'notice';
 export type GuiRowRole = 'user' | 'assistant';
@@ -451,6 +453,23 @@ export function visibleRows(
 
 export function surfaceRows(rows: readonly GuiRow[]): readonly GuiRow[] {
   return rows.filter(rowHasSurface);
+}
+
+export function projectRequestRow(
+  row: GuiRow,
+  ctx: {
+    readonly pendingIds: readonly string[];
+    readonly outcomes: Readonly<Record<string, RequestOutcomeStatus>>;
+  },
+): GuiRow {
+  if (row.kind !== 'request') {
+    return row;
+  }
+  const status = requestStatusOf(row, ctx);
+  if (status === 'pending') {
+    return { ...row, frozen: false, status: 'pending' };
+  }
+  return { ...row, frozen: true, ...(status === undefined ? {} : { status }) };
 }
 
 function rowHasSurface(row: GuiRow): boolean {

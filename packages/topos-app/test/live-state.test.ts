@@ -92,6 +92,32 @@ describe('直播状态', () => {
     expect(state.transcripts.s1?.rows[0]?.kind).toBe('request');
     state = reduceLive(state, { type: 'answered', sessionId: 's1', requestId: 'q1' });
     expect(state.sessions[0]?.pendingRequests).toEqual([]);
+    expect(state.sessions[0]?.requestOutcomes).toEqual({ q1: 'answered' });
+  });
+
+  it('answered 带 status 时记下对应 outcome', () => {
+    let state = upsertSession(emptyLive(), {
+      sessionId: 's1',
+      workspaceId: 'w',
+      phase: 'needs-input',
+      pendingRequests: [
+        {
+          id: 'ap1',
+          request: {
+            type: 'permission',
+            violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
+          },
+        },
+      ],
+    });
+    state = reduceLive(state, {
+      type: 'answered',
+      sessionId: 's1',
+      requestId: 'ap1',
+      status: 'rejected',
+    });
+    expect(state.sessions[0]?.pendingRequests).toEqual([]);
+    expect(state.sessions[0]?.requestOutcomes).toEqual({ ap1: 'rejected' });
   });
 
   it('hydrate 带来的 pendingRequests 不被清空', () => {

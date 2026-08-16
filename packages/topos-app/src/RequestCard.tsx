@@ -1,14 +1,16 @@
 import type { GuiRow } from './transcript-model.js';
 import styles from './request-card.module.css';
 
-export function RequestCard(props: { row: GuiRow; pending: boolean }) {
+export function RequestCard(props: { row: GuiRow }) {
   const type = props.row.requestType ?? 'unknown';
+  const status = props.row.status;
   return (
     <article
       className={styles.card}
       data-request={props.row.id}
       data-request-type={type}
-      {...(props.pending ? { 'data-request-status': 'pending' } : {})}
+      {...(props.row.callId === undefined ? {} : { 'data-request-for': props.row.callId })}
+      {...(status === undefined ? {} : { 'data-request-status': status })}
     >
       <RequestBody row={props.row} />
     </article>

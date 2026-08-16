@@ -1,5 +1,9 @@
 import type { UiSession } from './app-state.js';
-import { withoutRequest, type PendingRequest } from './pending-request.js';
+import {
+  withoutRequest,
+  type PendingRequest,
+  type RequestOutcomeStatus,
+} from './pending-request.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { decodeServerFrame, type ServerFrame } from '@topos/core/protocol';
 
@@ -83,7 +87,12 @@ export type LiveAction =
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
-  | { readonly type: 'answered'; readonly sessionId: string; readonly requestId: string }
+  | {
+      readonly type: 'answered';
+      readonly sessionId: string;
+      readonly requestId: string;
+      readonly status?: RequestOutcomeStatus;
+    }
   | { readonly type: 'local-user'; readonly sessionId: string; readonly text: string };
 
 export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
@@ -160,6 +169,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     return appendLocalUser(state, action.sessionId, action.text);
   }
   if (action.type === 'answered') {
+    const status = action.status ?? 'answered';
     return {
       ...state,
       sessions: state.sessions.map((session) =>
@@ -167,6 +177,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
           ? {
               ...session,
               pendingRequests: withoutRequest(session.pendingRequests, action.requestId),
+              requestOutcomes: { ...session.requestOutcomes, [action.requestId]: status },
             }
           : session,
       ),

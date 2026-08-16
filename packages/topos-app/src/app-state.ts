@@ -1,11 +1,16 @@
 import type { MainRoute } from './nav.js';
-import { withoutRequest, type PendingRequest } from './pending-request.js';
+import {
+  withoutRequest,
+  type PendingRequest,
+  type RequestOutcomeStatus,
+} from './pending-request.js';
 
 export interface UiSession {
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
   readonly pendingRequests: readonly PendingRequest[];
+  readonly requestOutcomes?: Readonly<Record<string, RequestOutcomeStatus>>;
   readonly preview?: string | undefined;
 }
 

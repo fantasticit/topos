@@ -14,6 +14,10 @@ export type RequestAnswer =
       readonly choiceId?: string;
     };
 
+export type RequestOutcomeStatus = 'answered' | 'rejected' | 'cancelled' | 'unavailable';
+
+export type RequestLiveStatus = 'pending' | RequestOutcomeStatus;
+
 export type AnswerAction =
   | { readonly kind: 'allow' }
   | { readonly kind: 'reject' }
@@ -21,6 +25,29 @@ export type AnswerAction =
   | { readonly kind: 'unavailable' }
   | { readonly kind: 'choice'; readonly choiceId: string; readonly value: string }
   | { readonly kind: 'text'; readonly value: string };
+
+export function requestStatusOf(
+  row: { readonly id: string },
+  ctx: {
+    readonly pendingIds: readonly string[];
+    readonly outcomes: Readonly<Record<string, RequestOutcomeStatus>>;
+  },
+): RequestLiveStatus | undefined {
+  if (ctx.pendingIds.includes(row.id)) {
+    return 'pending';
+  }
+  return ctx.outcomes[row.id];
+}
+
+export function requestOutcomeStatusOf(answer: RequestAnswer): RequestOutcomeStatus {
+  if (answer.type === 'permission') {
+    if (answer.decision === 'rejected' || answer.decision === 'cancelled') {
+      return answer.decision;
+    }
+    return 'answered';
+  }
+  return answer.outcome;
+}
 
 export function answerPayloadOf(
   pending: PendingRequest,

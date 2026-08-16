@@ -11,6 +11,7 @@ import { skillCapsuleOf } from './slash.js';
 import {
   formatBytes,
   groupTurns,
+  projectRequestRow,
   surfaceRows,
   visibleRows,
   type GuiRow,
@@ -29,7 +30,8 @@ export function TranscriptPane(props: {
   const artifacts = (props.library ?? []).filter(
     (item) => item.sessionId === props.session?.sessionId,
   );
-  const pendingIds = new Set(props.session?.pendingRequests.map((item) => item.id) ?? []);
+  const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
+  const outcomes = props.session?.requestOutcomes ?? {};
   return (
     <section data-view="transcript" className={styles.list}>
       {blocks.map((block, index) => {
@@ -44,6 +46,7 @@ export function TranscriptPane(props: {
             phase={props.session?.phase ?? 'idle'}
             artifacts={lastAssistant ? artifacts : []}
             pendingIds={pendingIds}
+            outcomes={outcomes}
             onOpenLibrary={props.onOpenLibrary}
           />
         );
@@ -79,7 +82,8 @@ function AssistantTurn(props: {
   rows: readonly GuiRow[];
   phase: UiSession['phase'];
   artifacts: readonly LibraryRow[];
-  pendingIds: ReadonlySet<string>;
+  pendingIds: readonly string[];
+  outcomes: UiSession['requestOutcomes'];
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
@@ -103,7 +107,7 @@ function AssistantTurn(props: {
         </div>
       </header>
       <div className={styles.body} data-assistant-body="true">
-        {assistantSurface(props.rows, props.pendingIds)}
+        {assistantSurface(props.rows, props.pendingIds, props.outcomes ?? {})}
         {props.artifacts.map((item) => (
           <button
             key={item.id}
@@ -148,65 +152,73 @@ function AssistantTurn(props: {
 
 function assistantSurface(
   rows: readonly GuiRow[],
-  pendingIds: ReadonlySet<string>,
+  pendingIds: readonly string[],
+  outcomes: NonNullable<UiSession['requestOutcomes']>,
 ): readonly ReactNode[] {
   const requests = rows.filter((row) => row.kind === 'request');
   const others = rows.filter((row) => row.kind !== 'request');
   const placed = new Set<string>();
   const nodes: ReactNode[] = [];
+  const ctx = { pendingIds, outcomes };
   for (const row of others) {
-    nodes.push(<AssistantBodyRow key={row.id} row={row} />);
-    for (const request of requests) {
-      if (row.kind !== 'tool' || request.callId === undefined || request.callId !== row.callId) {
-        continue;
-      }
+    const nested = requests.filter(
+      (request) =>
+        row.kind === 'tool' && request.callId !== undefined && request.callId === row.callId,
+    );
+    for (const request of nested) {
       placed.add(request.id);
-      nodes.push(
-        <RequestCard key={request.id} row={request} pending={pendingIds.has(request.id)} />,
-      );
     }
+    nodes.push(
+      <AssistantBodyRow key={row.id} row={row}>
+        {nested.map((request) => (
+          <RequestCard key={request.id} row={projectRequestRow(request, ctx)} />
+        ))}
+      </AssistantBodyRow>,
+    );
   }
   for (const request of requests) {
     if (placed.has(request.id)) {
       continue;
     }
-    nodes.push(<RequestCard key={request.id} row={request} pending={pendingIds.has(request.id)} />);
+    nodes.push(<RequestCard key={request.id} row={projectRequestRow(request, ctx)} />);
   }
   return nodes;
 }
 
 const PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'workflow']);
 
-function AssistantBodyRow(props: { row: GuiRow }) {
+function AssistantBodyRow(props: { row: GuiRow; children?: ReactNode }) {
   if (props.row.kind === 'text') {
     return <AssistantText row={props.row} />;
   }
   if (PROCESS_KINDS.has(props.row.kind)) {
-    return <ProcessLine row={props.row} />;
+    return <ProcessLine row={props.row}>{props.children}</ProcessLine>;
   }
   return null;
 }
 
-function ProcessLine(props: { row: GuiRow }) {
+function ProcessLine(props: { row: GuiRow; children?: ReactNode }) {
   const row = props.row;
   const label = processLabel(row);
   const detail = row.preview ?? row.text ?? row.name ?? '';
   return (
     <div
-      className={styles.process}
       data-row={row.kind}
       data-call-id={row.callId}
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
       data-status={row.status}
     >
-      <span className={styles.processBody}>
-        {label}
-        {detail === '' ? null : <span>{detail}</span>}
-      </span>
-      {row.status === undefined ? null : (
-        <span className={styles.processState}>{processState(row.status)}</span>
-      )}
+      <div className={styles.process}>
+        <span className={styles.processBody}>
+          {label}
+          {detail === '' ? null : <span>{detail}</span>}
+        </span>
+        {row.status === undefined ? null : (
+          <span className={styles.processState}>{processState(row.status)}</span>
+        )}
+      </div>
+      {props.children}
     </div>
   );
 }
