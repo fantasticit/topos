@@ -44,7 +44,12 @@ export function TeamBoard(props: { board: TeamBoardData }) {
       </aside>
       <div className={styles.entries}>
         {entries.map((entry) => (
-          <article key={entry.seq} data-entry-seq={String(entry.seq)} className={styles.entry}>
+          <article
+            key={entry.seq}
+            data-entry-seq={String(entry.seq)}
+            data-entry-at={String(entry.at)}
+            className={styles.entry}
+          >
             <p className={styles.meta}>
               {entry.by}
               <span className={styles.topicTag}>{entry.topic}</span>

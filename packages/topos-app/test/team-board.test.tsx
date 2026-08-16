@@ -4,7 +4,7 @@
  * 人不能往黑板上写——那是成员之间的共享状态，写入口只在工具面。
  * 没有团队就不占页签；有团队则按主题过滤已有条目。
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -12,7 +12,10 @@ import { App } from '@/App.js';
 import { ConnectorsPane } from '@/AppPanes.js';
 import { initialState } from '@/app-state.js';
 import { loadWorkspaceScope } from '@/host-commands.js';
-import { emptyLive, reduceLive } from '@/live-state.js';
+import { emptyLive, reduceLive, type LiveAction } from '@/live-state.js';
+import type { TeamBoardData } from '@/TeamBoard.js';
+import type { TranscriptState } from '@/transcript-model.js';
+import { useTeamBoardRefresh } from '@/use-team-board.js';
 
 import { createFakeHost } from './fake-host.js';
 
@@ -57,6 +60,7 @@ describe('连接器团队黑板', () => {
         node.getAttribute('data-entry-seq'),
       ),
     ).toEqual(['1']);
+    expect(document.querySelector('[data-entry-seq="1"]')?.getAttribute('data-entry-at')).toBe('1');
     expect(document.querySelector('[data-board-write]')).toBeNull();
     expect(
       document.querySelector('#connectors textarea, [data-view="connectors"] textarea'),
@@ -132,6 +136,96 @@ describe('连接器团队黑板', () => {
     await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq === 2));
     expect(readsOf(host).some((call) => call.params?.sinceSeq === 2)).toBe(true);
   });
+
+  it('换会话后同 callId 的 blackboard_write 定稿仍再读', async () => {
+    const host = createFakeHost();
+    const board = boardOf([
+      { seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 },
+      { seq: 2, by: 'lead', topic: 'risk', content: '后写', at: 2 },
+    ]);
+    const { rerender } = render(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        transcript={writeTranscript('topos-tool-0')}
+        board={board}
+      />,
+    );
+    await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq === 2));
+    const before = readsOf(host).length;
+
+    rerender(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s2"
+        workspaceId="w1"
+        transcript={writeTranscript('topos-tool-0')}
+        board={board}
+      />,
+    );
+
+    await waitUntil(() => readsOf(host).length > before);
+    expect(readsOf(host).length).toBeGreaterThan(before);
+  });
+
+  it('工作区已切走后，在途的旧读不得揉进新黑板', async () => {
+    const host = createFakeHost();
+    let release = (): void => undefined;
+    const inner = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'team.blackboard.read') {
+        await inner(method, params);
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return {
+          topics: ['stale'],
+          entries: [{ seq: 99, by: 'old', topic: 'stale', content: 'from-w1', at: 99 }],
+        };
+      }
+      return inner(method, params);
+    };
+    const actions: LiveAction[] = [];
+    const { rerender } = render(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        transcript={writeTranscript('topos-tool-0')}
+        board={boardOf([{ seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 }])}
+        onAction={(action) => {
+          actions.push(action);
+        }}
+      />,
+    );
+    await waitUntil(() => readsOf(host).length >= 1);
+
+    rerender(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w2"
+        transcript={writeTranscript('topos-tool-0')}
+        board={boardOf([{ seq: 5, by: 'lead', topic: 'now', content: '新空间', at: 5 }])}
+        onAction={(action) => {
+          actions.push(action);
+        }}
+      />,
+    );
+
+    await act(async () => {
+      release();
+    });
+    expect(
+      actions.some(
+        (action) =>
+          action.type === 'hydrate' &&
+          action.board !== undefined &&
+          action.board.entries.some((entry) => entry.seq === 99),
+      ),
+    ).toBe(false);
+  });
 });
 
 function hostWithBoard(): ReturnType<typeof createFakeHost> {
@@ -160,6 +254,47 @@ function hostWithBoard(): ReturnType<typeof createFakeHost> {
     return inner(method, params);
   };
   return host;
+}
+
+function BoardRefresh(props: {
+  bridge: ReturnType<typeof createFakeHost>;
+  sessionId: string;
+  workspaceId: string;
+  transcript: TranscriptState;
+  board: TeamBoardData;
+  onAction?: (action: LiveAction) => void;
+}) {
+  useTeamBoardRefresh(
+    props.bridge,
+    props.sessionId,
+    props.transcript,
+    ['review'],
+    props.board,
+    props.workspaceId,
+    props.onAction ?? (() => undefined),
+  );
+  return null;
+}
+
+function writeTranscript(callId: string): TranscriptState {
+  return {
+    rows: [
+      {
+        id: callId,
+        kind: 'tool',
+        name: 'blackboard_write',
+        frozen: true,
+        seq: 10,
+        callId,
+      },
+    ],
+    lastSeq: 10,
+    seen: new Set([10]),
+  };
+}
+
+function boardOf(entries: TeamBoardData['entries']): TeamBoardData {
+  return { topics: [...new Set(entries.map((entry) => entry.topic))], entries };
 }
 
 function readsOf(host: ReturnType<typeof createFakeHost>) {
