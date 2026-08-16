@@ -106,9 +106,7 @@ describe('连接器页上的资产编辑', () => {
   it('点一份技能去读它的正文', async () => {
     const user = userEvent.setup();
     const read = vi.fn(async () => '# 原正文');
-    render(
-      <ConnectorsPane skills={[{ name: 'research' }]} onReadAsset={read} onWriteAsset={vi.fn()} />,
-    );
+    render(<ConnectorsPane skills={['research']} onReadAsset={read} onWriteAsset={vi.fn()} />);
 
     await user.click(screen.getByRole('tab', { name: '技能' }));
     await user.click(
@@ -122,7 +120,7 @@ describe('连接器页上的资产编辑', () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
-        skills={[{ name: 'research' }]}
+        skills={['research']}
         onReadAsset={async () => '# 原正文'}
         onWriteAsset={vi.fn()}
       />,
@@ -146,7 +144,7 @@ describe('连接器页上的资产编辑', () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
-        skills={[{ name: 'research' }]}
+        skills={['research']}
         onReadAsset={async () => '# 原正文'}
         onWriteAsset={vi.fn()}
       />,
@@ -169,7 +167,7 @@ describe('连接器页上的资产编辑', () => {
     const write = vi.fn(async () => true);
     render(
       <ConnectorsPane
-        skills={[{ name: 'research' }]}
+        skills={['research']}
         onReadAsset={async () => '原正文'}
         onWriteAsset={write}
       />,
@@ -188,13 +186,7 @@ describe('连接器页上的资产编辑', () => {
   it('专家那一栏走的是专家那一路', async () => {
     const user = userEvent.setup();
     const read = vi.fn(async () => '# 专家');
-    render(
-      <ConnectorsPane
-        experts={[{ name: 'researcher' }]}
-        onReadAsset={read}
-        onWriteAsset={vi.fn()}
-      />,
-    );
+    render(<ConnectorsPane experts={['researcher']} onReadAsset={read} onWriteAsset={vi.fn()} />);
 
     await user.click(screen.getByRole('tab', { name: '专家' }));
     await user.click(
@@ -212,7 +204,7 @@ describe('连接器页上的资产编辑', () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
-        skills={[{ name: 'research' }]}
+        skills={['research']}
         onReadAsset={async () => undefined}
         onWriteAsset={vi.fn()}
       />,

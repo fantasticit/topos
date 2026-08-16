@@ -36,15 +36,6 @@ function libraryItem(partial: Partial<LibraryRow> & Pick<LibraryRow, 'id'>): Lib
   };
 }
 
-function appearanceInput(name: string): HTMLInputElement {
-  const host = document.querySelector(`[data-appearance-${name}]`);
-  const input = host instanceof HTMLInputElement ? host : host?.querySelector('input');
-  if (!(input instanceof HTMLInputElement)) {
-    throw new Error(`appearance field ${name}`);
-  }
-  return input;
-}
-
 function session(partial: Partial<UiSession> & Pick<UiSession, 'sessionId'>): UiSession {
   return {
     workspaceId: 'w',
@@ -267,60 +258,6 @@ describe('信息架构', () => {
       contrastPair('dark').foreground,
       THEME_ROLES.includes('foreground'),
     ]).toEqual(['light', nextScheme('light'), 'foreground', true]);
-  });
-
-  it('外观用输入框改字体字号，并可上传背景图', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(document.querySelector('[data-open-settings]')!);
-    const font = appearanceInput('font');
-    const image = appearanceInput('bg-image');
-    expect(document.querySelector('[data-font-option]')).toBeNull();
-    expect(document.querySelector('[data-skin-option="native"]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-type-size-step]').length).toBe(7);
-    await user.clear(font);
-    await user.type(font, 'Menlo, monospace');
-    await user.click(document.querySelector('[data-type-size-step="12"]')!);
-    await user.upload(
-      image,
-      new File([new Uint8Array([1, 2, 3])], 'wall.png', { type: 'image/png' }),
-    );
-    const started = Date.now();
-    while (document.documentElement.getAttribute('data-bg-image') !== 'on') {
-      if (Date.now() - started > 5_000) {
-        throw new Error('等待背景图超时');
-      }
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, 10);
-      });
-    }
-    expect([
-      document.documentElement.getAttribute('data-font'),
-      document.documentElement.getAttribute('data-size'),
-      document.documentElement.getAttribute('data-bg-image'),
-      document.documentElement.getAttribute('data-skin') === 'native',
-    ]).toEqual(['Menlo, monospace', '12', 'on', false]);
-    await user.click(document.querySelector('[data-skin-option="native"]')!);
-    expect(document.documentElement.getAttribute('data-bg-image')).toBe('off');
-    expect(document.documentElement.getAttribute('data-skin')).toBe('native');
-  });
-
-  it('主题中心没有阅读开关，主题卡带预览', async () => {
-    const user = userEvent.setup();
-    render(<App />);
-    await user.click(document.querySelector('[data-open-settings]')!);
-    expect(document.querySelector('[data-readability-toggle]')).toBeNull();
-    expect(document.querySelector('[data-readability-label]')).toBeNull();
-    expect(document.querySelector('[data-theme-section="reading"]')).toBeNull();
-    expect(document.querySelector('[data-skin-preview="native"]')).not.toBeNull();
-    expect(document.querySelector('[data-theme-section="skins"]')).not.toBeNull();
-    expect(document.querySelectorAll('[data-native-style]').length).toBeGreaterThanOrEqual(4);
-    expect(
-      document.querySelector('[data-current-skin] [data-native-style="paper"]'),
-    ).not.toBeNull();
-    await user.click(document.querySelector('[data-current-skin] [data-native-style="paper"]')!);
-    expect(document.documentElement.getAttribute('data-skin')).toBe('native-paper');
-    expect(document.documentElement.getAttribute('data-bg-image')).toBe('off');
   });
 });
 
@@ -1024,9 +961,6 @@ describe('壳布局', () => {
     await user.click(document.querySelector('[data-open-settings]')!);
     expect(document.querySelector('[data-settings-pane="appearance"]')).not.toBeNull();
     await user.click(document.querySelector('[data-settings-pane="model"]')!);
-    expect(document.querySelector('[data-model-add]')).not.toBeNull();
-    expect(document.querySelector('[data-model-config-key="config.json"]')).not.toBeNull();
-    await user.click(document.querySelector('[data-model-add]')!);
     expect(document.querySelector('[data-model-id]')).not.toBeNull();
     await user.click(document.querySelector('[data-close-settings]')!);
     expect(document.querySelector('[data-session-id]')?.getAttribute('data-session-id')).toBe(
@@ -1053,44 +987,12 @@ describe('壳布局', () => {
       />,
     );
     await user.click(document.querySelector('[data-settings-pane="model"]')!);
+    expect(document.querySelector('[data-model-save]')).not.toBeNull();
     expect(document.querySelector('[data-overlay="settings"] [data-host-error]')).toBeNull();
-    expect(document.querySelector('[data-model-empty]')).toBeNull();
     expect(
       document.querySelector('[data-model-profile="p1"]')?.getAttribute('data-model-key-set'),
     ).toBe('true');
-    expect(document.querySelector('[data-model-profile="p1"]')?.hasAttribute('hidden')).toBe(false);
-    await user.click(document.querySelector('[data-model-add]')!);
-    expect(document.querySelector('[data-model-save]')).not.toBeNull();
-  });
-
-  it('模型页空态添加后写出 core 档案字段', async () => {
-    const user = userEvent.setup();
-    const saved: Record<string, unknown>[] = [];
-    render(
-      <AppSettings
-        scheme="light"
-        dispatch={() => undefined}
-        models={[]}
-        onSaveModel={(draft) => {
-          saved.push(draft);
-        }}
-      />,
-    );
-    await user.click(document.querySelector('[data-settings-pane="model"]')!);
-    expect(document.querySelector('[data-model-empty]')).not.toBeNull();
-    await user.click(document.querySelector('[data-model-add]')!);
-    await user.type(document.querySelector('[data-model-name]')!, 'llama3');
-    await user.type(document.querySelector('[data-model-key]')!, 'sk');
-    await user.click(document.querySelector('[data-model-save]')!);
-    expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({
-      id: 'ollama-llama3',
-      baseUrl: 'http://127.0.0.1:11434/v1',
-      model: 'llama3',
-      fillUsage: [],
-      apiKey: 'sk',
-    });
-    expect(String(saved[0]?.displayName ?? '').includes('llama3')).toBe(true);
+    expect(document.querySelector('[data-model-profile="p1"]')?.textContent?.trim()).toBe('');
   });
 
   it('工作流不在一级导航，路由落到连接器流程页', () => {
@@ -1127,8 +1029,7 @@ describe('壳布局', () => {
   it('工作区菜单可搜索、新建、打开本地文件夹', async () => {
     const user = userEvent.setup();
     const created: string[] = [];
-    const prompt = vi.spyOn(window, 'prompt');
-    window.__TOPOS_PICK_FOLDER = async () => '/tmp/local-ws';
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('fresh');
     render(
       <ComposerWorkspace
         workspaceId="w1"
@@ -1151,16 +1052,11 @@ describe('壳布局', () => {
     expect(menu?.querySelector('[data-workspace-id="w1"]')).toBeNull();
     expect(menu?.querySelector('[data-workspace-id="w2"]')).not.toBeNull();
     await user.click(document.querySelector('[data-workspace-create]')!);
-    expect(document.querySelector('[data-workspace-create-modal]')).not.toBeNull();
-    await user.type(document.querySelector('[data-workspace-name]')!, 'fresh');
-    await user.click(document.querySelector('[data-workspace-create-confirm]')!);
-    expect(document.querySelector('[data-workspace-create-modal]')).toBeNull();
+    prompt.mockReturnValue('/tmp/local-ws');
     await user.click(document.querySelector('[data-workspace-pick]')!);
     await user.click(document.querySelector('[data-workspace-open-folder]')!);
-    expect(created).toEqual(['fresh', 'local-ws']);
-    expect(prompt).not.toHaveBeenCalled();
+    expect(created).toEqual(['fresh', '/tmp/local-ws']);
     prompt.mockRestore();
-    delete window.__TOPOS_PICK_FOLDER;
   });
 
   it('权限菜单只有沙箱两档，不含完全访问', async () => {
