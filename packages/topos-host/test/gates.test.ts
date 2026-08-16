@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { createApprovalHub } from '@/approval-hub.js';
+import { createRequestHub } from '@/request-hub.js';
 import { createDesktopBoundary } from '@/boundary.js';
 import { createRunBudget, createSubprocessBudget } from '@/budget.js';
 import { dispatchControl } from '@/control.js';
@@ -125,17 +125,14 @@ describe('信封与写锁辅助', () => {
 
 describe('审批归属与闸门接线', () => {
   it('应答必须对上 sessionId', async () => {
-    const hub = createApprovalHub();
-    const pending = hub.responderFor('a')(
-      {
-        type: 'permission',
-        violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
-      },
-      'ap1',
-    );
-    expect(hub.answer('ap1', 'b', 'allowed-once')).toEqual(false);
+    const hub = createRequestHub();
+    const pending = hub.parkPermission('a', 'ap1', {
+      type: 'permission',
+      violation: { kind: 'path.outside', path: '/x', workspaceRoot: '/w', access: 'write' },
+    });
+    expect(hub.answer('b', 'ap1', { type: 'permission', decision: 'allowed-once' })).toEqual(false);
     expect(hub.list('a').length).toBe(1);
-    expect(hub.answer('ap1', 'a', 'rejected')).toBe(true);
+    expect(hub.answer('a', 'ap1', { type: 'permission', decision: 'rejected' })).toBe(true);
     await expect(pending).resolves.toMatchObject({ decision: 'rejected', approvalId: 'ap1' });
   });
 

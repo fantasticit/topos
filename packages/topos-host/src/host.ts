@@ -14,7 +14,7 @@ import {
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
 
-import { createApprovalHub } from './approval-hub.js';
+import { createRequestHub, type RequestHub } from './request-hub.js';
 import { replayHistoryInto } from './history-replay.js';
 import { readDesktopConfig, writeDesktopConfig, type DesktopConfig } from './desktop-config.js';
 import {
@@ -107,7 +107,11 @@ export class ToposHost {
   readonly userId: string;
   readonly process: ProcessContext;
   readonly sessions = createSessionTable();
-  readonly approvals = createApprovalHub();
+  readonly requests = createRequestHub();
+  /** Task 2 把 run-driver 改到 `parkPermission` 后删除。 */
+  get approvals(): RequestHub {
+    return this.requests;
+  }
   readonly writeLocks = createWriteLockMap();
   readonly runBudget: ReturnType<typeof createRunBudget>;
   readonly subprocessBudget: ReturnType<typeof createSubprocessBudget>;
@@ -439,7 +443,7 @@ export class ToposHost {
     approvalId: string,
     decision: 'allowed-once' | 'rejected',
   ): Promise<boolean> {
-    return this.approvals.answer(approvalId, sessionId, decision);
+    return this.requests.answer(sessionId, approvalId, { type: 'permission', decision });
   }
 
   private wireGates(): void {
