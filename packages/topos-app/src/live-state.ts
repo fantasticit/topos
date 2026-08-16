@@ -4,6 +4,7 @@ import {
   type PendingRequest,
   type RequestOutcomeStatus,
 } from './pending-request.js';
+import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { decodeServerFrame, type ServerFrame } from '@topos/core/protocol';
 
@@ -58,6 +59,8 @@ export interface LiveState {
   readonly skills: readonly string[];
   readonly experts: readonly string[];
   readonly plugins: readonly PluginRow[];
+  readonly teams: readonly string[];
+  readonly board: TeamBoardData;
   /**
    * host 当前**真正打开**的那个工作区。
    *
@@ -84,6 +87,8 @@ export type LiveAction =
       readonly skills?: readonly string[];
       readonly experts?: readonly string[];
       readonly plugins?: readonly PluginRow[];
+      readonly teams?: readonly string[];
+      readonly board?: TeamBoardData;
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
@@ -129,6 +134,8 @@ export function emptyLive(): LiveState {
     skills: [],
     experts: [],
     plugins: [],
+    teams: [],
+    board: emptyBoard(),
     openedWorkspaceId: null,
     connected: false,
     lastError: '',
@@ -157,6 +164,8 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       ...(action.skills === undefined ? {} : { skills: action.skills }),
       ...(action.experts === undefined ? {} : { experts: action.experts }),
       ...(action.plugins === undefined ? {} : { plugins: action.plugins }),
+      ...(action.teams === undefined ? {} : { teams: action.teams }),
+      ...(action.board === undefined ? {} : { board: action.board }),
       ...(action.openedWorkspaceId === undefined
         ? {}
         : { openedWorkspaceId: action.openedWorkspaceId }),

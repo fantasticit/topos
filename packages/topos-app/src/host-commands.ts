@@ -8,6 +8,7 @@ import type {
   LiveAction,
   PluginRow,
 } from './live-state.js';
+import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
 
 export async function bootstrapHost(
   bridge: HostBridge,
@@ -87,11 +88,26 @@ export async function loadWorkspaceScope(
 ): Promise<void> {
   await bridge.call('workspace.select', { workspaceId });
   const scope = { workspaceId };
-  const sessions = asSessions(await bridge.call('session.list', scope));
-  const skills = asStrings(await bridge.call('skill.list', scope));
-  const experts = asStrings(await bridge.call('expert.list', scope));
-  const library = asLibrary(await bridge.call('library.search', scope));
-  dispatch({ type: 'hydrate', sessions, skills, experts, library, openedWorkspaceId: workspaceId });
+  const [sessions, skills, experts, library, teams] = await Promise.all([
+    bridge.call('session.list', scope).then(asSessions),
+    bridge.call('skill.list', scope).then(asStrings),
+    bridge.call('expert.list', scope).then(asStrings),
+    bridge.call('library.search', scope).then(asLibrary),
+    listTeams(bridge, scope),
+  ]);
+  const team = teams[0];
+  const board =
+    team === undefined ? emptyBoard() : await readTeamBoard(bridge, { team, workspaceId });
+  dispatch({
+    type: 'hydrate',
+    sessions,
+    skills,
+    experts,
+    library,
+    teams,
+    board,
+    openedWorkspaceId: workspaceId,
+  });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。
   // 记不下来不该让切换失败——那只是下次的开场默认值。
   await bridge.call('desktop.remember-workspace', { workspaceId }).catch(() => undefined);
@@ -343,6 +359,82 @@ function asPlugins(value: unknown): PluginRow[] {
 
 function asStrings(value: unknown): string[] {
   return asRows(value).filter((item): item is string => typeof item === 'string');
+}
+
+async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Promise<string[]> {
+  try {
+    return asTeamNames(await bridge.call('team.list', scope));
+  } catch {
+    return [];
+  }
+}
+
+export async function readTeamBoard(
+  bridge: HostBridge,
+  query: { team: string; workspaceId?: string; topic?: string; sinceSeq?: number },
+): Promise<TeamBoardData> {
+  try {
+    return asBoard(
+      await bridge.call('team.blackboard.read', {
+        team: query.team,
+        ...(query.workspaceId === undefined ? {} : { workspaceId: query.workspaceId }),
+        ...(query.topic === undefined ? {} : { topic: query.topic }),
+        ...(query.sinceSeq === undefined ? {} : { sinceSeq: query.sinceSeq }),
+      }),
+    );
+  } catch {
+    return emptyBoard();
+  }
+}
+
+export function mergeBoard(current: TeamBoardData, incoming: TeamBoardData): TeamBoardData {
+  const bySeq = new Map(current.entries.map((entry) => [entry.seq, entry]));
+  for (const entry of incoming.entries) {
+    bySeq.set(entry.seq, entry);
+  }
+  const topics = [...new Set([...current.topics, ...incoming.topics])];
+  return { topics, entries: [...bySeq.values()].sort((left, right) => left.seq - right.seq) };
+}
+
+function asTeamNames(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  return asStrings((value as { names?: unknown }).names);
+}
+
+function asBoard(value: unknown): TeamBoardData {
+  if (typeof value !== 'object' || value === null) {
+    return emptyBoard();
+  }
+  const body = value as { topics?: unknown; entries?: unknown };
+  return {
+    topics: asStrings(body.topics),
+    entries: asRows(body.entries).flatMap((row) => {
+      if (typeof row !== 'object' || row === null) {
+        return [];
+      }
+      const item = row as {
+        seq?: unknown;
+        by?: unknown;
+        topic?: unknown;
+        content?: unknown;
+        at?: unknown;
+      };
+      if (typeof item.seq !== 'number' || typeof item.topic !== 'string') {
+        return [];
+      }
+      return [
+        {
+          seq: item.seq,
+          by: typeof item.by === 'string' ? item.by : '',
+          topic: item.topic,
+          content: typeof item.content === 'string' ? item.content : '',
+          at: typeof item.at === 'number' ? item.at : 0,
+        },
+      ];
+    }),
+  };
 }
 
 function asRows(value: unknown): unknown[] {

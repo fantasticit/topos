@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import type { AssetKind } from './asset-commands.js';
 import type { PluginRow } from './live-state.js';
+import { TeamBoard, emptyBoard, type TeamBoardData } from './TeamBoard.js';
 import styles from './app-panes.module.css';
 
 export function Launchpad() {
@@ -19,6 +20,8 @@ export function ConnectorsPane(props: {
   experts?: readonly string[];
   workflows?: readonly string[];
   plugins?: readonly PluginRow[];
+  teams?: readonly string[];
+  board?: TeamBoardData;
   /**
    * 取一份资产的正文。**不给即点不开**——没有这个能力就别让卡片装成可点。
    */
@@ -34,6 +37,7 @@ export function ConnectorsPane(props: {
     void openAssetEditor(kind, name, props.onReadAsset, setEditing);
   };
   const editable = props.onReadAsset !== undefined;
+  const teams = props.teams ?? [];
   return (
     <section data-view="connectors">
       <Tabs
@@ -81,6 +85,15 @@ export function ConnectorsPane(props: {
             ),
             children: <PluginGrid plugins={props.plugins ?? []} />,
           },
+          ...(teams.length > 0
+            ? [
+                {
+                  key: 'teams',
+                  label: <span data-tab="teams">团队</span>,
+                  children: <TeamBoard board={props.board ?? emptyBoard()} />,
+                },
+              ]
+            : []),
         ]}
       />
       {editing === null ? null : (

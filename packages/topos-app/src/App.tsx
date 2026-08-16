@@ -38,11 +38,13 @@ import {
   type LiveAction,
   type PluginRow,
 } from './live-state.js';
+import type { TeamBoardData } from './TeamBoard.js';
 import { MAIN_ROUTES } from './nav.js';
 import { headRequest, requestOutcomeStatusOf, type RequestAnswer } from './pending-request.js';
 import { buildPayload } from './slash.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
+import { useTeamBoardRefresh } from './use-team-board.js';
 import { cx } from './cx.js';
 import styles from './app-shell.module.css';
 
@@ -87,14 +89,20 @@ export function App(props: AppProps) {
   const models = live.connected ? live.models : (props.models ?? []);
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
   const library = live.connected ? live.library : (props.library ?? []);
+  const workspaceId = state.workspaceId === '' ? (live.workspaces[0]?.id ?? '') : state.workspaceId;
   const assets = live.connected
-    ? assetsOf(
-        live.skills,
-        live.experts,
-        state.workspaceId === '' ? (live.workspaces[0]?.id ?? '') : state.workspaceId,
-      )
+    ? assetsOf(live.skills, live.experts, workspaceId)
     : (props.assets ?? []);
   const composerPlacement = composerPlacementOf(state.route);
+  useTeamBoardRefresh(
+    bridge,
+    state.currentSessionId,
+    transcript ?? emptyTranscript(),
+    live.teams,
+    live.board,
+    workspaceId,
+    dispatchLive,
+  );
   return (
     <ConfigProvider theme={antdTheme(state.scheme)}>
       <Shell
@@ -121,6 +129,8 @@ export function App(props: AppProps) {
         skills={live.skills}
         experts={live.experts}
         plugins={live.plugins}
+        teams={live.teams}
+        board={live.board}
         lastError={live.lastError}
         current={current}
         composerPlacement={composerPlacement}
@@ -227,6 +237,8 @@ function Shell(props: {
   skills: readonly string[];
   experts: readonly string[];
   plugins: readonly PluginRow[];
+  teams: readonly string[];
+  board: TeamBoardData;
   lastError: string;
   current: AppState['sessions'][number] | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
@@ -351,6 +363,8 @@ function Shell(props: {
                         skills={props.skills}
                         experts={props.experts}
                         plugins={props.plugins}
+                        teams={props.teams}
+                        board={props.board}
                         {...(state.route === 'workflows' ? { defaultTab: 'workflows' } : {})}
                       />
                     ) : null}
