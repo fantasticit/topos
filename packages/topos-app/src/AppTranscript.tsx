@@ -29,7 +29,7 @@ export function TranscriptPane(props: {
     (item) => item.sessionId === props.session?.sessionId,
   );
   const fromSession = props.session?.pendingRequests.map((item) => item.id) ?? [];
-  const fromRows = rows.filter((row) => row.kind === 'approval').map((row) => row.id);
+  const fromRows = rows.filter((row) => row.kind === 'request').map((row) => row.id);
   const approvalIds = fromSession.length > 0 ? fromSession : fromRows;
   return (
     <section data-view="transcript" className={styles.list}>

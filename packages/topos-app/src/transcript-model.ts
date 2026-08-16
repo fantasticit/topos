@@ -1,8 +1,8 @@
 import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
-import type { ServerFrame } from '@topos/core/protocol';
+import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 
 export type GuiRowKind =
-  'text' | 'think' | 'tool' | 'task' | 'subagent' | 'workflow' | 'unknown' | 'approval' | 'notice';
+  'text' | 'think' | 'tool' | 'task' | 'subagent' | 'workflow' | 'unknown' | 'request' | 'notice';
 export type GuiRowRole = 'user' | 'assistant';
 
 export interface GuiRow {
@@ -16,6 +16,14 @@ export interface GuiRow {
   readonly role?: GuiRowRole | undefined;
   readonly status?: string | undefined;
   readonly name?: string | undefined;
+  readonly requestType?: 'permission' | 'input' | 'unknown' | undefined;
+  readonly violationKind?: string | undefined;
+  readonly enforcedBy?: 'policy' | 'kernel' | undefined;
+  readonly toolName?: string | undefined;
+  readonly choiceIds?: readonly string[] | undefined;
+  readonly parentId?: string | undefined;
+  readonly locator?: string | undefined;
+  readonly focused?: boolean | undefined;
 }
 
 export interface TranscriptState {
@@ -58,16 +66,7 @@ export function applyFrame(state: TranscriptState, frame: ServerFrame): Transcri
     return {
       lastSeq: frame.seq,
       seen,
-      rows: [
-        ...state.rows,
-        {
-          id: frame.id,
-          kind: 'approval',
-          seq: frame.seq,
-          frozen: false,
-          callId: frame.request.type === 'permission' ? frame.request.callId : undefined,
-        },
-      ],
+      rows: [...state.rows, requestRowOf(frame)],
     };
   }
   const next = applyEvent(
@@ -79,6 +78,39 @@ export function applyFrame(state: TranscriptState, frame: ServerFrame): Transcri
   // **在这一处统一补上**：`applyEvent` 有十来个 return 分支，逐个带这个字段
   // 迟早漏掉一个，而漏掉的那一支会让去重悄悄退回按会话——同一段内容出现两次。
   return { ...next, seenRunId: runId ?? state.seenRunId };
+}
+
+function requestRowOf(frame: RequestFrame): GuiRow {
+  const request = frame.request;
+  const base: GuiRow = {
+    id: frame.id,
+    kind: 'request',
+    seq: frame.seq,
+    frozen: false,
+  };
+  if (request.type === 'permission') {
+    return {
+      ...base,
+      requestType: 'permission',
+      ...(request.callId === undefined ? {} : { callId: request.callId }),
+      ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
+      violationKind: request.violation.kind,
+      ...(request.violation.enforcedBy === undefined
+        ? {}
+        : { enforcedBy: request.violation.enforcedBy }),
+    };
+  }
+  if (request.type === 'input') {
+    return {
+      ...base,
+      requestType: 'input',
+      preview: request.prompt,
+      ...(request.choices === undefined
+        ? {}
+        : { choiceIds: request.choices.map((choice) => choice.id) }),
+    };
+  }
+  return { ...base, requestType: 'unknown' };
 }
 
 function applyEvent(
@@ -422,7 +454,7 @@ export function surfaceRows(rows: readonly GuiRow[]): readonly GuiRow[] {
 }
 
 function rowHasSurface(row: GuiRow): boolean {
-  if (row.kind === 'approval') {
+  if (row.kind === 'request') {
     return true;
   }
   if (row.kind === 'text' || row.kind === 'think') {

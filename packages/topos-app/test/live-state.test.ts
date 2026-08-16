@@ -89,6 +89,7 @@ describe('直播状态', () => {
     expect(state.sessions[0]?.pendingRequests.map((item) => [item.id, item.request.type])).toEqual([
       ['q1', 'input'],
     ]);
+    expect(state.transcripts.s1?.rows[0]?.kind).toBe('request');
     state = reduceLive(state, { type: 'answered', sessionId: 's1', requestId: 'q1' });
     expect(state.sessions[0]?.pendingRequests).toEqual([]);
   });
