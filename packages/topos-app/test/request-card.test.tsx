@@ -33,7 +33,6 @@ describe('转录请求卡片', () => {
           phase: 'needs-input',
           pendingRequests: [{ id: 'ap1', request: permissionFrame('ap1').request }],
         }}
-        onAnswer={() => undefined}
       />,
     );
     expect(document.querySelector('[data-request="ap1"]')?.getAttribute('data-request-type')).toBe(
@@ -78,7 +77,6 @@ describe('转录请求卡片', () => {
           phase: 'needs-input',
           pendingRequests: [],
         }}
-        onAnswer={() => undefined}
       />,
     );
     const first = document.querySelector('[data-call-id="c1"]');

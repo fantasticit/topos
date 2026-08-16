@@ -117,10 +117,32 @@ describe('界面接线宿主', () => {
     expect(
       document.querySelector('[data-request="apx"]')?.getAttribute('data-request-status'),
     ).toBe('pending');
-    expect(host.calls.some((item) => item.method === 'session.answer')).toBe(false);
     expect(document.querySelector('[data-session="s1"]')?.getAttribute('data-needs-input')).toBe(
       'true',
     );
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'session.answer') {
+        const result = original(method, params);
+        await gate;
+        return result;
+      }
+      return original(method, params);
+    };
+    await waitUntil(() => document.querySelector('[data-answer-allow]') !== null);
+    fireEvent.click(document.querySelector('[data-answer-allow]')!);
+    await waitUntil(() => host.calls.some((item) => item.method === 'session.answer'));
+    expect(host.calls.find((item) => item.method === 'session.answer')?.params?.requestId).toBe(
+      'apx',
+    );
+    expect(document.querySelector('[data-answer-allow]')).not.toBeNull();
+    release();
+    await waitUntil(() => document.querySelector('[data-answer-allow]') === null);
+    expect(document.querySelector('[data-request="apx"] button')).toBeNull();
   });
 
   it('思考中点发送钮走 session.interrupt，不再 submit', async () => {

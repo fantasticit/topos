@@ -22,7 +22,6 @@ export function TranscriptPane(props: {
   transcript: TranscriptState;
   session: UiSession | undefined;
   library?: readonly LibraryRow[];
-  onAnswer: (approvalId: string, decision: 'allowed-once' | 'rejected') => void;
   onOpenLibrary?: () => void;
 }) {
   const rows = surfaceRows(visibleRows(props.transcript.rows, 0, 50));

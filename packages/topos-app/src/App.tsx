@@ -39,6 +39,7 @@ import {
   type PluginRow,
 } from './live-state.js';
 import { MAIN_ROUTES } from './nav.js';
+import { headRequest, type RequestAnswer } from './pending-request.js';
 import { buildPayload } from './slash.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
@@ -166,16 +167,27 @@ export function App(props: AppProps) {
           }
           void interruptTurn(bridge, state.currentSessionId);
         }}
-        onAnswer={(requestId, decision) => {
-          dispatch({ type: 'answer', requestId });
-          if (bridge !== undefined && state.currentSessionId !== null) {
-            dispatchLive({ type: 'answered', sessionId: state.currentSessionId, requestId });
-            void bridge.call('session.answer', {
-              sessionId: state.currentSessionId,
-              approvalId: requestId,
-              decision,
-            });
+        onAnswer={(payload) => {
+          const sessionId = state.currentSessionId;
+          const requestId = headRequest(current?.pendingRequests ?? [])?.id;
+          if (bridge === undefined || sessionId === null || requestId === undefined) {
+            return;
           }
+          void bridge
+            .call('session.answer', { sessionId, requestId, ...payload })
+            .then((result) => {
+              if (!answerOk(result)) {
+                return;
+              }
+              dispatch({ type: 'answer', requestId });
+              dispatchLive({ type: 'answered', sessionId, requestId });
+            })
+            .catch((error: unknown) => {
+              dispatchLive({
+                type: 'error',
+                message: error instanceof Error ? error.message : String(error),
+              });
+            });
         }}
         onSaveModel={(draft) => {
           if (bridge === undefined) {
@@ -224,7 +236,7 @@ function Shell(props: {
   onNew: () => void;
   onSend: (payload: ReturnType<typeof buildPayload>) => void;
   onStop: () => void;
-  onAnswer: (approvalId: string, decision: 'allowed-once' | 'rejected') => void;
+  onAnswer: (payload: RequestAnswer) => void;
   onSaveModel: (draft: Record<string, unknown>) => void;
   onSelectModel: (profileId: string) => void;
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
@@ -256,6 +268,8 @@ function Shell(props: {
           models={props.models}
           currentModelId={props.currentModelId}
           onSelectModel={props.onSelectModel}
+          pending={headRequest(props.current?.pendingRequests ?? [])}
+          onAnswer={props.onAnswer}
           onCommand={(name) => {
             if (name === 'new') {
               props.onNew();
@@ -319,7 +333,6 @@ function Shell(props: {
                         transcript={props.transcript}
                         session={props.current}
                         library={props.library}
-                        onAnswer={props.onAnswer}
                         onOpenLibrary={() => {
                           dispatch({ type: 'route', route: 'library' });
                         }}
@@ -456,4 +469,11 @@ function composerPlacementOf(route: AppState['route']): 'launchpad' | 'transcrip
     return 'transcript';
   }
   return 'hidden';
+}
+
+function answerOk(result: unknown): boolean {
+  if (typeof result !== 'object' || result === null) {
+    return false;
+  }
+  return (result as { ok?: unknown }).ok === true;
 }

@@ -4,11 +4,13 @@ import { ArrowUp, Loader } from 'lucide-react';
 
 import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
 import { listedSkills } from './app-state.js';
+import { ComposerAnswer } from './ComposerAnswer.js';
 import { ComposerEditor } from './ComposerEditor.js';
 import { ComposerModel } from './ComposerModel.js';
 import { ComposerPermission } from './ComposerPermission.js';
 import { ComposerPlus } from './ComposerPlus.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
+import type { PendingRequest, RequestAnswer } from './pending-request.js';
 import { buildPayload, resolveSlash, SLASH_COMMANDS } from './slash.js';
 import type { ListedModel } from './live-state.js';
 import { cx } from './cx.js';
@@ -31,6 +33,8 @@ export function AppComposer(props: {
   currentModelId?: string | null;
   onSelectModel?: (profileId: string) => void;
   busy?: boolean;
+  pending?: PendingRequest;
+  onAnswer?: (payload: RequestAnswer) => void;
 }) {
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
@@ -40,6 +44,24 @@ export function AppComposer(props: {
   const [plusOpen, setPlusOpen] = useState(false);
   if (props.placement === 'hidden') {
     return null;
+  }
+  if (props.pending !== undefined) {
+    return (
+      <AnsweringComposer
+        workspaceId={props.workspaceId}
+        sandboxMode={props.sandboxMode}
+        placement={props.placement}
+        workspaces={workspaces}
+        dispatch={props.dispatch}
+        models={props.models ?? []}
+        currentModelId={props.currentModelId ?? null}
+        pending={props.pending}
+        onAnswer={props.onAnswer}
+        onSelectWorkspace={props.onSelectWorkspace}
+        onCreateWorkspace={props.onCreateWorkspace}
+        onSelectModel={props.onSelectModel}
+      />
+    );
   }
   const slash = resolveSlash(draft);
   const listing =
@@ -204,6 +226,83 @@ export function AppComposer(props: {
           <ComposerWorkspace
             workspaceId={props.workspaceId}
             workspaces={workspaces}
+            onSelect={(workspaceId) => {
+              props.dispatch({ type: 'workspace', workspaceId });
+              props.onSelectWorkspace?.(workspaceId);
+            }}
+            {...(props.onCreateWorkspace === undefined
+              ? {}
+              : { onCreate: props.onCreateWorkspace })}
+          />
+          <ComposerPermission
+            sandboxMode={props.sandboxMode}
+            onChange={(sandboxMode) => {
+              props.dispatch({ type: 'sandbox', sandboxMode });
+            }}
+          />
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function AnsweringComposer(props: {
+  workspaceId: string;
+  sandboxMode: AppState['sandboxMode'];
+  placement: 'launchpad' | 'transcript';
+  workspaces: readonly { id: string; name: string }[];
+  dispatch: (action: AppAction) => void;
+  models: readonly ListedModel[];
+  currentModelId: string | null;
+  pending: PendingRequest;
+  onAnswer?: (payload: RequestAnswer) => void;
+  onSelectWorkspace?: (workspaceId: string) => void;
+  onCreateWorkspace?: (workspaceId: string) => void;
+  onSelectModel?: (profileId: string) => void;
+}) {
+  return (
+    <div
+      className={cx(
+        styles.stack,
+        props.placement === 'launchpad' ? styles.launchpad : styles.transcript,
+      )}
+    >
+      <form
+        className={styles.form}
+        data-composer="true"
+        onSubmit={(event) => {
+          event.preventDefault();
+        }}
+      >
+        <div className={styles.body}>
+          <div className={styles.field}>
+            <ComposerAnswer
+              pending={props.pending}
+              onAnswer={(payload) => {
+                props.onAnswer?.(payload);
+              }}
+            />
+          </div>
+          <div className={styles.toolbar}>
+            <div className={styles.toolbarLeft} />
+            <div className={styles.toolbarRight}>
+              <ComposerModel
+                models={props.models}
+                currentModelId={props.currentModelId}
+                onSelect={(profileId) => {
+                  props.onSelectModel?.(profileId);
+                }}
+                onConfigure={() => {
+                  props.dispatch({ type: 'open-settings' });
+                }}
+              />
+            </div>
+          </div>
+        </div>
+        <div className={styles.footer} data-composer-footer="true">
+          <ComposerWorkspace
+            workspaceId={props.workspaceId}
+            workspaces={props.workspaces}
             onSelect={(workspaceId) => {
               props.dispatch({ type: 'workspace', workspaceId });
               props.onSelectWorkspace?.(workspaceId);

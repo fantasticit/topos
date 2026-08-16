@@ -5,6 +5,80 @@ export interface PendingRequest {
   readonly request: AgentRequest;
 }
 
+export type RequestAnswer =
+  | { readonly type: 'permission'; readonly decision: 'allowed-once' | 'rejected' | 'cancelled' }
+  | {
+      readonly type: 'input';
+      readonly outcome: 'answered' | 'cancelled';
+      readonly value?: string;
+      readonly choiceId?: string;
+    };
+
+export type AnswerAction =
+  | { readonly kind: 'allow' }
+  | { readonly kind: 'reject' }
+  | { readonly kind: 'cancel' }
+  | { readonly kind: 'choice'; readonly choiceId: string; readonly value: string }
+  | { readonly kind: 'text'; readonly value: string };
+
+export function answerPayloadOf(
+  pending: PendingRequest,
+  action: AnswerAction,
+): RequestAnswer | undefined {
+  const requestType = requestTypeOf(pending.request);
+  if (action.kind === 'allow') {
+    if (requestType === 'unknown') {
+      return undefined;
+    }
+    if (pending.request.type !== 'permission') {
+      return undefined;
+    }
+    if (pending.request.violation.enforcedBy === 'kernel') {
+      return undefined;
+    }
+    return { type: 'permission', decision: 'allowed-once' };
+  }
+  if (requestType === 'permission') {
+    return permissionDecisionOf(action);
+  }
+  return inputAnswerOf(action);
+}
+
+function requestTypeOf(request: AgentRequest): 'permission' | 'input' | 'unknown' {
+  if (request.type === 'permission' || request.type === 'input') {
+    return request.type;
+  }
+  return 'unknown';
+}
+
+function permissionDecisionOf(action: AnswerAction): RequestAnswer | undefined {
+  if (action.kind === 'reject') {
+    return { type: 'permission', decision: 'rejected' };
+  }
+  if (action.kind === 'cancel') {
+    return { type: 'permission', decision: 'cancelled' };
+  }
+  return undefined;
+}
+
+function inputAnswerOf(action: AnswerAction): RequestAnswer | undefined {
+  if (action.kind === 'choice') {
+    return {
+      type: 'input',
+      outcome: 'answered',
+      choiceId: action.choiceId,
+      value: action.value,
+    };
+  }
+  if (action.kind === 'text') {
+    return { type: 'input', outcome: 'answered', value: action.value };
+  }
+  if (action.kind === 'cancel' || action.kind === 'reject') {
+    return { type: 'input', outcome: 'cancelled' };
+  }
+  return undefined;
+}
+
 export function headRequest(items: readonly PendingRequest[]): PendingRequest | undefined {
   return items[0];
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  answerPayloadOf,
   headRequest,
   pendingRequestsOf,
   withoutRequest,
@@ -37,5 +38,62 @@ describe('未决请求队列', () => {
         null,
       ]).map((item) => item.id),
     ).toEqual(['q1']);
+  });
+});
+
+describe('应答载荷', () => {
+  it('permission 允许一次 / 拒绝 / 取消', () => {
+    expect(answerPayloadOf(permission, { kind: 'allow' })).toEqual({
+      type: 'permission',
+      decision: 'allowed-once',
+    });
+    expect(answerPayloadOf(permission, { kind: 'reject' })).toEqual({
+      type: 'permission',
+      decision: 'rejected',
+    });
+    expect(answerPayloadOf(permission, { kind: 'cancel' })).toEqual({
+      type: 'permission',
+      decision: 'cancelled',
+    });
+  });
+
+  it('kernel 与未知请求没有允许载荷', () => {
+    const kernel: PendingRequest = {
+      id: 'k',
+      request: {
+        type: 'permission',
+        violation: {
+          kind: 'path.outside',
+          path: '/x',
+          workspaceRoot: '/w',
+          access: 'write',
+          enforcedBy: 'kernel',
+        },
+      },
+    };
+    const unknown: PendingRequest = {
+      id: 'u',
+      request: { type: '$unknown', unknownType: 'x', payload: {} },
+    };
+    expect(answerPayloadOf(kernel, { kind: 'allow' })).toBeUndefined();
+    expect(answerPayloadOf(unknown, { kind: 'allow' })).toBeUndefined();
+  });
+
+  it('提问 choice / text / cancel', () => {
+    expect(answerPayloadOf(input, { kind: 'text', value: '东' })).toEqual({
+      type: 'input',
+      outcome: 'answered',
+      value: '东',
+    });
+    expect(answerPayloadOf(input, { kind: 'choice', choiceId: 'e', value: '东' })).toEqual({
+      type: 'input',
+      outcome: 'answered',
+      choiceId: 'e',
+      value: '东',
+    });
+    expect(answerPayloadOf(input, { kind: 'cancel' })).toEqual({
+      type: 'input',
+      outcome: 'cancelled',
+    });
   });
 });
