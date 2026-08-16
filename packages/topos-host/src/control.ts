@@ -233,11 +233,9 @@ function decisionOf(
   return value;
 }
 
-function inputOutcomeOf(
-  params: Record<string, unknown>,
-): Extract<InputOutcome, 'answered' | 'cancelled'> {
+function inputOutcomeOf(params: Record<string, unknown>): InputOutcome {
   const value = requiredString(params, 'outcome');
-  if (value !== 'answered' && value !== 'cancelled') {
+  if (value !== 'answered' && value !== 'cancelled' && value !== 'unavailable') {
     throw new HostError('INVALID_PARAMS', 'outcome 非法。', { rpcCode: -32602 });
   }
   return value;

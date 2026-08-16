@@ -190,4 +190,24 @@ describe('控制面资产与资料库 RPC', () => {
       await expect(pending).resolves.toMatchObject({ outcome: 'answered', value: 'x' });
     });
   });
+
+  it('session.answer 对 $unknown 槽接受 outcome unavailable', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await host.createSession('rpc-s', 'w1');
+      const pending = host.requests.parkInput('rpc-s', 'u1', {
+        type: '$unknown',
+        unknownType: 'future.ask',
+        payload: {},
+      } as never);
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 30,
+        method: 'session.answer',
+        params: { sessionId: 'rpc-s', requestId: 'u1', outcome: 'unavailable' },
+      });
+      expect('result' in reply && (reply as { result: { ok: boolean } }).result.ok).toBe(true);
+      await expect(pending).resolves.toEqual({ outcome: 'unavailable' });
+    });
+  });
 });
