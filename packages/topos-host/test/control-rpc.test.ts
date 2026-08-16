@@ -166,4 +166,28 @@ describe('控制面资产与资料库 RPC', () => {
       ]).toEqual([true, true, true, true, true, true, true, true]);
     });
   });
+
+  it('session.answer 看 hub 存档类型，客户端把提问答成 allowed-once 失败', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await host.createSession('rpc-s', 'w1');
+      const hub = host.requests;
+      const pending = hub.parkInput('rpc-s', 'q1', { type: 'input', prompt: '?' });
+      const wrong = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 20,
+        method: 'session.answer',
+        params: { sessionId: 'rpc-s', approvalId: 'q1', decision: 'allowed-once' },
+      });
+      expect('result' in wrong && (wrong as { result: { ok: boolean } }).result.ok).toBe(false);
+      const ok = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 21,
+        method: 'session.answer',
+        params: { sessionId: 'rpc-s', requestId: 'q1', outcome: 'answered', value: 'x' },
+      });
+      expect('result' in ok && (ok as { result: { ok: boolean } }).result.ok).toBe(true);
+      await expect(pending).resolves.toMatchObject({ outcome: 'answered', value: 'x' });
+    });
+  });
 });

@@ -1,4 +1,4 @@
-import type { ApprovalDecision } from '@topos/core';
+import type { ApprovalDecision, InputOutcome } from '@topos/core';
 
 import {
   expertPath,
@@ -152,17 +152,49 @@ function interruptFrom(host: ToposHost, params: Record<string, unknown>): { ok: 
   return host.interruptSession(requiredString(params, 'sessionId'));
 }
 
+function requestIdOf(params: Record<string, unknown>): string {
+  return optionalString(params, 'requestId') ?? requiredString(params, 'approvalId');
+}
+
 async function answerFrom(
   host: ToposHost,
   params: Record<string, unknown>,
 ): Promise<{ ok: boolean }> {
+  const sessionId = requiredString(params, 'sessionId');
+  const id = requestIdOf(params);
+  const pending = host.requests.get(id);
+  if (pending === undefined || pending.sessionId !== sessionId) {
+    // 槽不在也要先校验决策词：`unavailable` 必须走 error，不能变成 ok: false。
+    validateAnswerFields(params);
+    return { ok: false };
+  }
+  if (pending.request.type === 'permission') {
+    return {
+      ok: host.answerRequest(sessionId, id, { type: 'permission', decision: decisionOf(params) }),
+    };
+  }
+  const outcome = optionalString(params, 'outcome');
+  if (outcome === undefined) {
+    return { ok: false };
+  }
+  const value = optionalString(params, 'value');
+  const choiceId = optionalString(params, 'choiceId');
   return {
-    ok: await host.answerApproval(
-      requiredString(params, 'sessionId'),
-      requiredString(params, 'approvalId'),
-      decisionOf(params),
-    ),
+    ok: host.answerRequest(sessionId, id, {
+      type: 'input',
+      outcome: inputOutcomeOf(params),
+      ...(value === undefined ? {} : { value }),
+      ...(choiceId === undefined ? {} : { choiceId }),
+    }),
   };
+}
+
+function validateAnswerFields(params: Record<string, unknown>): void {
+  if (optionalString(params, 'outcome') !== undefined) {
+    inputOutcomeOf(params);
+    return;
+  }
+  decisionOf(params);
 }
 
 function snapshotSeq(host: ToposHost): Map<string, number> {
@@ -191,10 +223,20 @@ function sandboxOf(params: Record<string, unknown>): SandboxOption {
 
 function decisionOf(
   params: Record<string, unknown>,
-): Extract<ApprovalDecision, 'allowed-once' | 'rejected'> {
+): Extract<ApprovalDecision, 'allowed-once' | 'rejected' | 'cancelled'> {
   const value = requiredString(params, 'decision');
-  if (value !== 'allowed-once' && value !== 'rejected') {
+  if (value !== 'allowed-once' && value !== 'rejected' && value !== 'cancelled') {
     throw new HostError('INVALID_PARAMS', 'decision 非法。', { rpcCode: -32602 });
+  }
+  return value;
+}
+
+function inputOutcomeOf(
+  params: Record<string, unknown>,
+): Extract<InputOutcome, 'answered' | 'cancelled'> {
+  const value = requiredString(params, 'outcome');
+  if (value !== 'answered' && value !== 'cancelled') {
+    throw new HostError('INVALID_PARAMS', 'outcome 非法。', { rpcCode: -32602 });
   }
   return value;
 }

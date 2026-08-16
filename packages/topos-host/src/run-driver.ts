@@ -134,7 +134,14 @@ export const defaultDriver: RunDriver = async (host, submit) => {
       });
       host.emitFrame(submit.sessionId, frame);
       host.emitStatus(submit.sessionId, 'needs-input');
-      return host.approvals.responderFor(submit.sessionId)(request, context.approvalId);
+      return host.requests.parkPermission(submit.sessionId, context.approvalId, request);
+    },
+    ask: async (request) => {
+      const id = randomUUID();
+      const frame = journal.request(id, request);
+      host.emitFrame(submit.sessionId, frame);
+      host.emitStatus(submit.sessionId, 'needs-input');
+      return host.requests.parkInput(submit.sessionId, id, request);
     },
     events: (event) => {
       host.emitFrame(submit.sessionId, journal.event(event));

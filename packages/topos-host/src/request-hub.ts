@@ -57,12 +57,6 @@ export class RequestHub {
     return this.park(sessionId, id, request);
   }
 
-  responderFor(
-    sessionId: string,
-  ): (request: PermissionRequest, approvalId: string) => Promise<PermissionAnswer> {
-    return (request, approvalId) => this.parkPermission(sessionId, approvalId, request);
-  }
-
   answer(sessionId: string, id: string, payload: RequestAnswer): boolean {
     const slot = this.pending.get(id);
     if (slot === undefined || slot.sessionId !== sessionId) {
