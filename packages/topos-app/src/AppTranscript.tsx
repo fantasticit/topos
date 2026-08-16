@@ -8,7 +8,8 @@ import type { UiSession } from './app-state.js';
 import type { LibraryRow } from './live-state.js';
 import { ProcessCard } from './ProcessCard.js';
 import { RequestCard } from './RequestCard.js';
-import { skillCapsuleOf } from './slash.js';
+import { TaskListCard } from './TaskListCard.js';
+import { UserMessage } from './UserMessage.js';
 import {
   formatBytes,
   groupTurns,
@@ -58,7 +59,6 @@ export function TranscriptPane(props: {
 
 function UserTurn(props: { row: GuiRow }) {
   const row = props.row;
-  const capsule = skillCapsuleOf(row.text ?? row.preview ?? '');
   return (
     <article
       className={styles.userTurn}
@@ -67,14 +67,9 @@ function UserTurn(props: { row: GuiRow }) {
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
     >
-      {capsule === undefined ? (
-        <div className={styles.userBubble}>{row.text ?? row.preview}</div>
-      ) : (
-        <div className={styles.skillCapsule} data-skill-capsule={capsule.skillId}>
-          <span data-skill-id={capsule.skillId}>{capsule.skillId}</span>
-          {capsule.rest === '' ? null : <span>{capsule.rest}</span>}
-        </div>
-      )}
+      <div className={styles.userBubble}>
+        <UserMessage text={row.text ?? row.preview ?? ''} />
+      </div>
     </article>
   );
 }
@@ -110,28 +105,28 @@ function AssistantTurn(props: {
       <div className={styles.body} data-assistant-body="true">
         {assistantSurface(props.rows, props.pendingIds, props.outcomes ?? {}, props.onOpenLibrary)}
         {props.artifacts.map((item) => (
-          <button
+          <Button
             key={item.id}
-            type="button"
-            className={styles.artifact}
+            type="text"
+            className={styles.artifact ?? ''}
             data-artifact-card={item.id}
             onClick={props.onOpenLibrary}
           >
             <FileText size={16} />
             <span className={styles.artifactName}>{item.name}</span>
             <span className={styles.artifactSize}>{formatBytes(item.bytes)}</span>
-          </button>
+          </Button>
         ))}
         {props.artifacts.length === 0 ? null : (
-          <button
-            type="button"
-            className={styles.artifactAll}
+          <Button
+            type="text"
+            className={styles.artifactAll ?? ''}
             data-artifact-all="true"
             data-artifact-count={String(props.artifacts.length)}
             onClick={props.onOpenLibrary}
           >
             查看所有产物
-          </button>
+          </Button>
         )}
       </div>
       {copyId === undefined ? null : (
@@ -151,6 +146,28 @@ function AssistantTurn(props: {
   );
 }
 
+/**
+ * 连着的任务行归到**同一张**任务列表卡。
+ *
+ * 它们本来就是一份清单的若干项，一项一张卡摆在转录里只是把清单拆碎。
+ */
+function groupTasks(rows: readonly GuiRow[]): readonly (GuiRow | readonly GuiRow[])[] {
+  const out: (GuiRow | GuiRow[])[] = [];
+  for (const row of rows) {
+    const last = out[out.length - 1];
+    if (row.kind !== 'task') {
+      out.push(row);
+      continue;
+    }
+    if (Array.isArray(last)) {
+      last.push(row);
+    } else {
+      out.push([row]);
+    }
+  }
+  return out;
+}
+
 function assistantSurface(
   rows: readonly GuiRow[],
   pendingIds: readonly string[],
@@ -158,11 +175,16 @@ function assistantSurface(
   onOpenLibrary?: (() => void) | undefined,
 ): readonly ReactNode[] {
   const requests = rows.filter((row) => row.kind === 'request');
-  const others = rows.filter((row) => row.kind !== 'request');
+  const others = groupTasks(rows.filter((row) => row.kind !== 'request'));
   const placed = new Set<string>();
   const nodes: ReactNode[] = [];
   const ctx = { pendingIds, outcomes };
-  for (const row of others) {
+  for (const entry of others) {
+    if (Array.isArray(entry)) {
+      nodes.push(<TaskListCard key={entry[0]?.id ?? 'tasks'} rows={entry} />);
+      continue;
+    }
+    const row = entry as GuiRow;
     const nested = requests.filter(
       (request) =>
         row.kind === 'tool' && request.callId !== undefined && request.callId === row.callId,
@@ -187,7 +209,8 @@ function assistantSurface(
   return nodes;
 }
 
-const PROCESS_KINDS = new Set(['think', 'tool', 'task', 'subagent', 'workflow']);
+// `task` 不在里面：任务行走 `TaskListCard`，一份清单一张卡。
+const PROCESS_KINDS = new Set(['think', 'tool', 'subagent', 'workflow']);
 
 function AssistantBodyRow(props: {
   row: GuiRow;

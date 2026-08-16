@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -565,7 +565,7 @@ describe('转录呈现', () => {
     expect(document.querySelector('[data-md]')).not.toBeNull();
   });
 
-  it('用户发出技能后气泡变成胶囊，不是纯文本斜杠', () => {
+  it('用户发出技能后气泡变成胶囊，不是纯文本斜杠', async () => {
     render(
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
@@ -586,9 +586,13 @@ describe('转录呈现', () => {
         }}
       />,
     );
-    expect(
-      document.querySelector('[data-role="user"] [data-skill-capsule="slide-generator-skill"]'),
-    ).not.toBeNull();
+    await waitFor(() => {
+      expect(
+        document.querySelector(
+          '[data-role="user"] [data-mention-kind="skill"][data-mention-id="slide-generator-skill"]',
+        ),
+      ).not.toBeNull();
+    });
   });
 
   it('本会话产物画成横条，并给出查看全部入口', () => {
