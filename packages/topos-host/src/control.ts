@@ -28,6 +28,7 @@ import {
   searchLibrary,
 } from './library-rpc.js';
 import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
+import { handleTeam } from './team-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, ModelProfile, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
@@ -91,6 +92,7 @@ const METHODS: Record<string, MethodHandler> = {
   ),
   ...bindMethods(['library.search', 'library.explain', 'library.retrieve'], handleLibrary),
   ...bindMethods(['plugin.list', 'plugin.audit', 'plugin.enable', 'plugin.disable'], handlePlugin),
+  ...bindMethods(['team.list', 'team.blackboard.read'], handleTeam),
 };
 
 function bindMethods(
