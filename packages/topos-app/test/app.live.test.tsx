@@ -154,6 +154,34 @@ describe('bootstrap 解析', () => {
     });
     expect([state.connected, host.calls[0]?.method]).toEqual([true, 'workspace.list']);
   });
+
+  it('session.list 带来的 pendingRequests 不被清空', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'workspace.list') {
+        return [{ id: 'main', name: 'main' }];
+      }
+      if (method === 'session.list') {
+        return [
+          {
+            sessionId: 's1',
+            workspaceId: 'main',
+            phase: 'needs-input',
+            pendingRequests: [{ id: 'q1', request: { type: 'input', prompt: 'x' } }],
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    let state = emptyLive();
+    await bootstrapHost(host, (action) => {
+      state = reduceLive(state, action);
+    });
+    expect(state.sessions[0]?.pendingRequests.map((item) => [item.id, item.request.type])).toEqual([
+      ['q1', 'input'],
+    ]);
+  });
 });
 
 describe('控制面响应解析', () => {

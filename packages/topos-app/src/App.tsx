@@ -166,13 +166,13 @@ export function App(props: AppProps) {
           }
           void interruptTurn(bridge, state.currentSessionId);
         }}
-        onAnswer={(approvalId, decision) => {
-          dispatch({ type: 'answer', approvalId });
+        onAnswer={(requestId, decision) => {
+          dispatch({ type: 'answer', requestId });
           if (bridge !== undefined && state.currentSessionId !== null) {
-            dispatchLive({ type: 'answered', sessionId: state.currentSessionId, approvalId });
+            dispatchLive({ type: 'answered', sessionId: state.currentSessionId, requestId });
             void bridge.call('session.answer', {
               sessionId: state.currentSessionId,
-              approvalId,
+              approvalId: requestId,
               decision,
             });
           }

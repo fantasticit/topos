@@ -32,9 +32,7 @@ describe('输入卡按键与发送钮', () => {
           ...initialState(),
           route: 'transcript',
           currentSessionId: 'a',
-          sessions: [
-            { sessionId: 'a', workspaceId: 'w', phase: 'running', pendingApprovalIds: [] },
-          ],
+          sessions: [{ sessionId: 'a', workspaceId: 'w', phase: 'running', pendingRequests: [] }],
         }}
       />,
     );

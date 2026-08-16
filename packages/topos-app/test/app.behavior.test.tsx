@@ -40,7 +40,7 @@ function session(partial: Partial<UiSession> & Pick<UiSession, 'sessionId'>): Ui
   return {
     workspaceId: 'w',
     phase: 'idle',
-    pendingApprovalIds: [],
+    pendingRequests: [],
     ...partial,
   };
 }
@@ -710,15 +710,24 @@ describe('输入条、斜杠与审批', () => {
 
   it('两会话同时未决许可时允许 A 只放行 A；徽章打开的是对应会话', async () => {
     const user = userEvent.setup();
+    const permission = {
+      type: 'permission' as const,
+      violation: {
+        kind: 'path.outside' as const,
+        path: '/x',
+        workspaceRoot: '/w',
+        access: 'write' as const,
+      },
+    };
     const pendingA = session({
       sessionId: 'a',
       phase: 'needs-input',
-      pendingApprovalIds: ['pa'],
+      pendingRequests: [{ id: 'pa', request: permission }],
     });
     const pendingB = session({
       sessionId: 'b',
       phase: 'needs-input',
-      pendingApprovalIds: ['pb'],
+      pendingRequests: [{ id: 'pb', request: permission }],
     });
     const { container } = render(
       <App
@@ -744,9 +753,9 @@ describe('输入条、斜杠与审批', () => {
           currentSessionId: 'a',
           sessions: [pendingA, pendingB],
         },
-        { type: 'answer', approvalId: 'pa' },
-      ).sessions.map((item) => item.pendingApprovalIds),
-    ).toEqual([[], ['pb']]);
+        { type: 'answer', requestId: 'pa' },
+      ).sessions.map((item) => item.pendingRequests.length),
+    ).toEqual([0, 1]);
     await user.click(document.querySelector('[data-session="b"]')!);
     expect(
       document.querySelector('[data-approval-card="pb"]')?.getAttribute('data-approval-session'),

@@ -17,7 +17,7 @@ import type { UiSession } from '@/app-state.js';
 afterEach(cleanup);
 
 function session(phase: UiSession['phase']): UiSession {
-  return { sessionId: 's1', workspaceId: 'w1', phase, pendingApprovalIds: [] };
+  return { sessionId: 's1', workspaceId: 'w1', phase, pendingRequests: [] };
 }
 
 describe('任务行的状态标记', () => {

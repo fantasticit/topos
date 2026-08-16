@@ -1,5 +1,6 @@
 import type { LaunchpadAsset, UiSession } from './app-state.js';
 import type { HostBridge } from './host-bridge.js';
+import { pendingRequestsOf } from './pending-request.js';
 import type {
   LibraryRow,
   ListedModel,
@@ -226,7 +227,12 @@ function asSessions(value: unknown): UiSession[] {
     if (typeof row !== 'object' || row === null) {
       return [];
     }
-    const item = row as { sessionId?: unknown; workspaceId?: unknown; phase?: unknown };
+    const item = row as {
+      sessionId?: unknown;
+      workspaceId?: unknown;
+      phase?: unknown;
+      pendingRequests?: unknown;
+    };
     if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
       return [];
     }
@@ -235,7 +241,7 @@ function asSessions(value: unknown): UiSession[] {
         sessionId: item.sessionId,
         workspaceId: item.workspaceId,
         phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',
-        pendingApprovalIds: [],
+        pendingRequests: pendingRequestsOf(item.pendingRequests),
       },
     ];
   });

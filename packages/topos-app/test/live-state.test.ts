@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { applyEnvelope, emptyLive, reduceLive, upsertSession } from '@/live-state.js';
-import { applyFrame, emptyTranscript } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 function eventFrame(seq: number, type: string, extra: Record<string, unknown> = {}): ServerFrame {
@@ -30,13 +29,25 @@ function permissionFrame(id: string): ServerFrame {
   } as ServerFrame;
 }
 
+function inputFrame(id: string): ServerFrame {
+  return {
+    v: 1,
+    runId: 'r1',
+    seq: 1,
+    ts: 1,
+    kind: 'request',
+    id,
+    request: { type: 'input', prompt: '?' },
+  } as ServerFrame;
+}
+
 describe('直播状态', () => {
   it('status 只改对应会话相位，不改另一会话', () => {
     let state = reduceLive(emptyLive(), {
       type: 'hydrate',
       sessions: [
-        { sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingApprovalIds: [] },
-        { sessionId: 'b', workspaceId: 'w', phase: 'idle', pendingApprovalIds: [] },
+        { sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingRequests: [] },
+        { sessionId: 'b', workspaceId: 'w', phase: 'idle', pendingRequests: [] },
       ],
     });
     state = applyEnvelope(state, { type: 'status', sessionId: 'b', phase: 'needs-input' });
@@ -51,7 +62,7 @@ describe('直播状态', () => {
       sessionId: 's1',
       workspaceId: 'w',
       phase: 'running',
-      pendingApprovalIds: [],
+      pendingRequests: [],
     });
     state = applyEnvelope(state, { type: 'frame', sessionId: 's1', frame: permissionFrame('ap1') });
     state = applyEnvelope(state, {
@@ -61,10 +72,46 @@ describe('直播状态', () => {
     });
     const row = state.transcripts.s1;
     expect([
-      state.sessions[0]?.pendingApprovalIds,
+      state.sessions[0]?.pendingRequests[0]?.id,
       state.sessions[0]?.phase,
-      row && applyFrame(emptyTranscript(), permissionFrame('ap1')).rows[0]?.kind,
       row?.rows.some((item) => item.kind === 'text'),
-    ]).toEqual([['ap1'], 'needs-input', 'approval', true]);
+    ]).toEqual(['ap1', 'needs-input', true]);
+  });
+
+  it('input 请求入队且 kind 不再当成 approval 队列', () => {
+    let state = upsertSession(emptyLive(), {
+      sessionId: 's1',
+      workspaceId: 'w',
+      phase: 'running',
+      pendingRequests: [],
+    });
+    state = applyEnvelope(state, { type: 'frame', sessionId: 's1', frame: inputFrame('q1') });
+    expect(state.sessions[0]?.pendingRequests.map((item) => [item.id, item.request.type])).toEqual([
+      ['q1', 'input'],
+    ]);
+    state = reduceLive(state, { type: 'answered', sessionId: 's1', requestId: 'q1' });
+    expect(state.sessions[0]?.pendingRequests).toEqual([]);
+  });
+
+  it('hydrate 带来的 pendingRequests 不被清空', () => {
+    const pending = [{ id: 'q1', request: { type: 'input' as const, prompt: 'x' } }];
+    const state = reduceLive(emptyLive(), {
+      type: 'hydrate',
+      sessions: [
+        { sessionId: 's1', workspaceId: 'w', phase: 'needs-input', pendingRequests: pending },
+      ],
+    });
+    expect(state.sessions[0]?.pendingRequests).toEqual(pending);
+  });
+
+  it('新 request 入队不丢掉已有未决项', () => {
+    let state = upsertSession(emptyLive(), {
+      sessionId: 's1',
+      workspaceId: 'w',
+      phase: 'needs-input',
+      pendingRequests: [{ id: 'old', request: { type: 'input', prompt: 'old' } }],
+    });
+    state = applyEnvelope(state, { type: 'frame', sessionId: 's1', frame: inputFrame('q1') });
+    expect(state.sessions[0]?.pendingRequests.map((item) => item.id)).toEqual(['old', 'q1']);
   });
 });

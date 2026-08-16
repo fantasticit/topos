@@ -28,7 +28,7 @@ export function TranscriptPane(props: {
   const artifacts = (props.library ?? []).filter(
     (item) => item.sessionId === props.session?.sessionId,
   );
-  const fromSession = props.session?.pendingApprovalIds ?? [];
+  const fromSession = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const fromRows = rows.filter((row) => row.kind === 'approval').map((row) => row.id);
   const approvalIds = fromSession.length > 0 ? fromSession : fromRows;
   return (

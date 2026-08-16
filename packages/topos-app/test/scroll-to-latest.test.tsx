@@ -60,7 +60,7 @@ describe('跳到最新', () => {
           ...initialState(),
           route: 'transcript',
           currentSessionId: 'a',
-          sessions: [{ sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingApprovalIds: [] }],
+          sessions: [{ sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingRequests: [] }],
         }}
         transcript={first}
       />,
@@ -83,7 +83,7 @@ describe('跳到最新', () => {
           ...initialState(),
           route: 'transcript',
           currentSessionId: 'a',
-          sessions: [{ sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingApprovalIds: [] }],
+          sessions: [{ sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingRequests: [] }],
         }}
         transcript={transcriptOf(3)}
       />,
@@ -99,7 +99,7 @@ function renderTranscript(): void {
         ...initialState(),
         route: 'transcript',
         currentSessionId: 'a',
-        sessions: [{ sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingApprovalIds: [] }],
+        sessions: [{ sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingRequests: [] }],
       }}
       transcript={transcriptOf(2)}
     />,

@@ -1,10 +1,11 @@
 import type { MainRoute } from './nav.js';
+import { withoutRequest, type PendingRequest } from './pending-request.js';
 
 export interface UiSession {
   readonly sessionId: string;
   readonly workspaceId: string;
   readonly phase: 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
-  readonly pendingApprovalIds: readonly string[];
+  readonly pendingRequests: readonly PendingRequest[];
   readonly preview?: string | undefined;
 }
 
@@ -42,7 +43,7 @@ export type AppAction =
   | { readonly type: 'sandbox'; readonly sandboxMode: AppState['sandboxMode'] }
   | { readonly type: 'workspace'; readonly workspaceId: string }
   | { readonly type: 'begin'; readonly sessionId: string; readonly workspaceId: string }
-  | { readonly type: 'answer'; readonly approvalId: string }
+  | { readonly type: 'answer'; readonly requestId: string }
   | { readonly type: 'sidebar'; readonly collapsed: boolean };
 
 export function reduceApp(state: AppState, action: AppAction): AppState {
@@ -87,7 +88,7 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
       session.sessionId === state.currentSessionId
         ? {
             ...session,
-            pendingApprovalIds: session.pendingApprovalIds.filter((id) => id !== action.approvalId),
+            pendingRequests: withoutRequest(session.pendingRequests, action.requestId),
           }
         : session,
     ),

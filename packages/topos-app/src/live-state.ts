@@ -1,4 +1,5 @@
 import type { UiSession } from './app-state.js';
+import { withoutRequest, type PendingRequest } from './pending-request.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { decodeServerFrame, type ServerFrame } from '@topos/core/protocol';
 
@@ -82,7 +83,7 @@ export type LiveAction =
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
-  | { readonly type: 'answered'; readonly sessionId: string; readonly approvalId: string }
+  | { readonly type: 'answered'; readonly sessionId: string; readonly requestId: string }
   | { readonly type: 'local-user'; readonly sessionId: string; readonly text: string };
 
 export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
@@ -165,9 +166,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
         session.sessionId === action.sessionId
           ? {
               ...session,
-              pendingApprovalIds: session.pendingApprovalIds.filter(
-                (id) => id !== action.approvalId,
-              ),
+              pendingRequests: withoutRequest(session.pendingRequests, action.requestId),
             }
           : session,
       ),
@@ -200,13 +199,12 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
   }
   const current = state.transcripts[envelope.sessionId] ?? emptyTranscript();
   const nextTranscript = applyFrame(current, frame);
-  const approvalId = frame.kind === 'request' ? frame.id : undefined;
+  const pending: PendingRequest | undefined =
+    frame.kind === 'request' ? { id: frame.id, request: frame.request } : undefined;
   return {
     ...state,
     transcripts: { ...state.transcripts, [envelope.sessionId]: nextTranscript },
-    sessions: state.sessions.map((session) =>
-      mergeApproval(session, envelope.sessionId, approvalId),
-    ),
+    sessions: state.sessions.map((session) => mergeRequest(session, envelope.sessionId, pending)),
   };
 }
 
@@ -239,21 +237,21 @@ function appendLocalUser(state: LiveState, sessionId: string, text: string): Liv
   };
 }
 
-function mergeApproval(
+function mergeRequest(
   session: UiSession,
   sessionId: string,
-  approvalId: string | undefined,
+  pending: PendingRequest | undefined,
 ): UiSession {
-  if (session.sessionId !== sessionId || approvalId === undefined) {
+  if (session.sessionId !== sessionId || pending === undefined) {
     return session;
   }
-  if (session.pendingApprovalIds.includes(approvalId)) {
+  if (session.pendingRequests.some((item) => item.id === pending.id)) {
     return { ...session, phase: 'needs-input' };
   }
   return {
     ...session,
     phase: 'needs-input',
-    pendingApprovalIds: [...session.pendingApprovalIds, approvalId],
+    pendingRequests: [...session.pendingRequests, pending],
   };
 }
 
