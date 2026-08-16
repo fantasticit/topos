@@ -1,15 +1,24 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import Placeholder from '@tiptap/extension-placeholder';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 
+import type { Mention } from './mention.js';
+import { createMentionExtension } from './mention-extension.js';
 import styles from './composer-editor.module.css';
+
+export interface ComposerEditorHandle {
+  insertMention(mention: Mention): void;
+  serialized(): string;
+  clear(): void;
+}
 
 export function ComposerEditor(props: {
   text: string;
   onChange: (text: string) => void;
   onSubmit?: () => void;
   submitOnEnter?: boolean;
+  ref?: Ref<ComposerEditorHandle | null>;
 }) {
   const options = useRef({
     onSubmit: props.onSubmit,
@@ -35,6 +44,7 @@ export function ComposerEditor(props: {
       Placeholder.configure({
         placeholder: '今天帮你做些什么？ @ 引用对话文件，/ 调用技能与指令',
       }),
+      createMentionExtension(),
     ],
     editorProps: {
       attributes: {
@@ -54,6 +64,27 @@ export function ComposerEditor(props: {
       props.onChange(current.getText());
     },
   });
+
+  useImperativeHandle(
+    props.ref,
+    () => {
+      if (editor === null) {
+        return null;
+      }
+      return {
+        insertMention(mention: Mention) {
+          editor.chain().focus().insertContent({ type: 'mention', attrs: mention }).run();
+        },
+        serialized() {
+          return editor.getText();
+        },
+        clear() {
+          editor.commands.clearContent();
+        },
+      };
+    },
+    [editor],
+  );
 
   useEffect(() => {
     if (editor === null) {
