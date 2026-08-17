@@ -52,3 +52,37 @@
 
 - [x] 9.1 app / host 不得 import `@topos/cli`
 - [x] 9.2 测行为不测文案 / CSS 颜色
+
+## 已知口子（两轮独立审查之后仍在）
+
+这几条是审查提出、且**审查者本人建议单独跟进**的；没有混进那一批修复。
+
+- **`isRecordWithId<T>` 的断言不成立**（`composition/system-config.ts`）。它只验
+  `id` 是字符串就断言成 `ModelProfile` / `WorkspaceEntry`，而前者有四个必填字段、
+  后者有 `name`。断言没有消除，只是从 `JSON.parse(raw) as Partial<SystemConfig>`
+  挪了个位置。下游已经在逐个字段打补丁（`cli/commands/settings.ts` 的 `sharedFill`），
+  `baseUrl` / `model` / `displayName` 一个都没补：一份 `{id:'p1'}` 的档案被选中时，
+  `createOpenAITransport({ baseUrl: undefined })` 会以另一种形态炸，只是从启动路径
+  挪到了模型路径。要么把校验做全，要么把返回类型诚实地写成 `Partial<T>[]`。
+  **现在这个中间态最糟：类型说安全，运行时不安全。**
+- **`sessionArtifactsOf` 的去重键太糙**（`app/session-files.ts`）。键是
+  `${bytes}:${去目录去后缀的名}`，于是 `docs/notes.md` 与 `src/notes.md` 同为
+  9100 字节时会被判成同一份，另一份在转录与 @ 提及清单里**彻底消失**。
+  去重的动机是真的（同一内容走 `artifact_publish` 与目录收录两条路），
+  但判据该是内容哈希或 blob id。
+- **工作区里的旧技能会盖住新装的**。安装落点改到用户级之后，
+  `skill add <名> --force` 对早先装进 `<ws>/skills` 的同名技能是**静默无效**的：
+  命令打印成功，而叠加顺序（工作区 > 用户级）让 `Skill` 加载到的仍是旧那份。
+  至少该在 stderr 说一句"工作区里还有一份同名的，它会盖住这一份"。
+- **转录每帧全表过滤**（`app/AppTranscript.tsx`）。`surfaceRows(全部 rows)` 之后
+  再取尾窗，把 O(窗口) 变成了 O(整份转录)，而它落在 delta 热路径上（每秒几十帧）。
+  几千行的会话下可感知。该在 `TranscriptState` 里维护已过滤视图，或反向扫描
+  凑够 N 行就停。
+- **`wait_for_exit` 不取走 Child 这条性质没有用例**（`desktop/src-tauri/src/lib.rs`）。
+  它需要一个 `AppHandle`，单测造不出来。关停协议本身（`stop_child`）已经有两条
+  真起子进程的用例，缺的是"它在真实装配下拿得到 Child"这一环。
+- **core 子代理测试线偶发两条红**（`subagent-driver` / `subagent-frame-firewall`）。
+  一次独立审查在全量并行 + 并发 `tsc` 下撞到过；本地 5 轮同样条件 + 隔离下 20 次
+  重复**都没能复现**，根因未定，因此没有"修"它。已处理的是两处能独立验证的
+  结构性弱点：硬编码 1.5 秒轮询预算（到点会伪装成"内容为空"）、被中断时
+  `reason` 可能整个缺席。
