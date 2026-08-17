@@ -97,11 +97,15 @@ describe('会话被别端占用', () => {
   it('说的是人话，不是一句 pid', async () => {
     await sendOnce();
 
-    const shown = document.querySelector('[data-session-locked]')?.textContent ?? '';
-    // 得说清"另一个窗口"这件事，用户才知道去哪儿找。
-    expect(shown).toContain('窗口');
-    // 原始那句仍然留着——排障要它。
-    expect(shown).toContain('pid=4321');
+    /*
+     * 判据两条，都不落在自家文案上（本文件开头那句"文案会改，码是契约"同样约束
+     * 这条用例自己）：**走的是被占用那一支**，以及**宿主原话没被吞掉**。
+     * 后者是宿主给的数据，不是我们写的字。
+     */
+    expect(document.querySelector('[data-session-locked]')).not.toBeNull();
+    expect(document.querySelector('[data-session-locked]')?.textContent ?? '').toContain(
+      'pid=4321',
+    );
   });
 
   it('给得出一个能按的接管入口', async () => {

@@ -44,7 +44,9 @@ export async function createLiveSession(
     });
     dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
   } catch (error) {
-    dispatchLive({ type: 'error', message: messageOf(error) });
+    // 带上码：`session.create` 同样会撞 `SESSION_LOCKED`（`host.ts` 的
+    // `adoptIfOnDisk`），不带的话那条路上用户拿不到接管入口。
+    dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
   }
 }
 
@@ -108,7 +110,7 @@ export async function saveModel(
     const listed = modelListOf(await bridge.call('model.list'));
     dispatchLive({ type: 'hydrate', models: listed.models, currentModelId: listed.currentModelId });
   } catch (error) {
-    dispatchLive({ type: 'error', message: messageOf(error) });
+    dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
   }
 }
 

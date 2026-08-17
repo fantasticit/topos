@@ -128,8 +128,11 @@ describe('提示与失败的分量不一样', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
 
-    // antd 的 `Alert` 是那个大块；提示不该用它。
-    expect(container.querySelector('[data-row="notice"]')?.className).not.toContain('ant-alert');
+    // 判据是**我们自己声明的形状**，不是 antd 的类名——后者改一次名，
+    // 这条就会在行为一个字没变的情况下变红。
+    expect(container.querySelector('[data-row="notice"]')?.getAttribute('data-notice-shape')).toBe(
+      'line',
+    );
   });
 
   it('真正的失败仍然显眼——它值得占一块', () => {
@@ -139,6 +142,8 @@ describe('提示与失败的分量不一样', () => {
 
     const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
 
-    expect(container.querySelector('[data-row="notice"]')?.className).toContain('ant-alert');
+    expect(container.querySelector('[data-row="notice"]')?.getAttribute('data-notice-shape')).toBe(
+      'block',
+    );
   });
 });

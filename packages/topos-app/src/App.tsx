@@ -11,7 +11,10 @@ import type { HostActions } from './host-actions.js';
 import { useHostActions } from './use-host-actions.js';
 import {
   answerOk,
+  codeOf,
   composerPlacementOf,
+  createLiveSession,
+  saveModel,
   sendLive,
   submitErrorOf,
   connectorHandlers,
@@ -33,15 +36,7 @@ import {
   type AppAction,
   type LaunchpadAsset,
 } from './app-state.js';
-import {
-  assetsOf,
-  createWorkspace,
-  ensureWorkspace,
-  loadWorkspaceScope,
-  modelListOf,
-  startSession,
-  interruptTurn,
-} from './host-commands.js';
+import { assetsOf, createWorkspace, loadWorkspaceScope, interruptTurn } from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   type ListedAsset,
@@ -152,6 +147,7 @@ export function App(props: AppProps) {
               dispatchLive({
                 type: 'error',
                 message: error instanceof Error ? error.message : String(error),
+                code: codeOf(error),
               });
             });
           }
@@ -182,6 +178,7 @@ export function App(props: AppProps) {
             dispatchLive({
               type: 'error',
               message: error instanceof Error ? error.message : String(error),
+              code: codeOf(error),
             });
           });
         }}
@@ -192,6 +189,7 @@ export function App(props: AppProps) {
               dispatchLive({
                 type: 'error',
                 message: error instanceof Error ? error.message : String(error),
+                code: codeOf(error),
               });
             });
           }
@@ -239,6 +237,7 @@ export function App(props: AppProps) {
               dispatchLive({
                 type: 'error',
                 message: error instanceof Error ? error.message : String(error),
+                code: codeOf(error),
               });
             });
         }}
@@ -436,54 +435,6 @@ function Shell(props: {
       <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
     </div>
   );
-}
-
-async function createLiveSession(
-  bridge: HostBridge | undefined,
-  workspaceId: string,
-  workspaces: readonly { id: string; name: string }[],
-  dispatch: (action: AppAction) => void,
-  dispatchLive: (action: LiveAction) => void,
-): Promise<void> {
-  dispatch({ type: 'route', route: 'launchpad' });
-  if (bridge === undefined) {
-    return;
-  }
-  try {
-    const workspace = await ensureWorkspace(bridge, workspaceId, workspaces);
-    const session = await startSession(bridge, workspace.id);
-    dispatchLive({ type: 'put-session', session });
-    dispatchLive({
-      type: 'hydrate',
-      workspaces: workspaces.some((item) => item.id === workspace.id)
-        ? workspaces
-        : [...workspaces, workspace],
-    });
-    dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
-  } catch (error) {
-    dispatchLive({
-      type: 'error',
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
-async function saveModel(
-  bridge: HostBridge,
-  draft: Record<string, unknown>,
-  dispatchLive: (action: LiveAction) => void,
-): Promise<void> {
-  try {
-    await bridge.call('model.upsert', draft);
-    await bridge.call('model.select', { profileId: String(draft.id) });
-    const listed = modelListOf(await bridge.call('model.list'));
-    dispatchLive({ type: 'hydrate', models: listed.models, currentModelId: listed.currentModelId });
-  } catch (error) {
-    dispatchLive({
-      type: 'error',
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
 }
 
 export { applyFrame, emptyTranscript };

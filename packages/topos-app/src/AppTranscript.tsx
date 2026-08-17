@@ -392,6 +392,13 @@ function NoticeRow(props: { row: GuiRow }) {
     'data-notice-code': props.row.name,
     'data-notice-level': props.row.status,
     'data-notice-count': String(repeats),
+    /*
+     * **占一块还是占一行**，用我们自己的词说出来。
+     *
+     * 用例此前断言 antd 的内部类名（`className` 含不含 `ant-alert`）——那既是
+     * 表现层断言，也会在 antd 改类名的那天集体变红，而那时行为一个字没变。
+     */
+    'data-notice-shape': props.row.status === 'error' ? 'block' : 'line',
   };
   /*
    * **失败占一块，提示占一行。**
@@ -408,7 +415,7 @@ function NoticeRow(props: { row: GuiRow }) {
         {...attrs}
         // 次数在这一支也要写出来：连着炸了三次和炸了一次是两回事，
         // 而合并之后只剩最后那一条正文。
-        message={`${text}${times}`}
+        title={`${text}${times}`}
         // 排障时码比文案有用：文案会改，码是拿去搜的那个。
         {...(props.row.name === undefined ? {} : { description: props.row.name })}
       />

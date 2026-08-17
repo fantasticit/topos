@@ -195,11 +195,16 @@ export function createChildSessionStarter(
         const result = await agent.start({ input: [{ type: 'user.message', text: spec.task }] });
         const summary = await lastAssistantText(run);
         if (aborted) {
-          return {
-            summary,
-            aborted: true,
-            ...(abortReason === undefined ? {} : { reason: abortReason }),
-          };
+          /*
+           * **被中断也必须给得出原因。**
+           *
+           * `abort()` 的 `reason` 是可选的，不给时这里原来什么都不写——于是
+           * 消费者拿到一个 `aborted: true` 却 `reason` 为空的结局，
+           * 而"这次为什么停了"是它唯一要问的问题。账本那一侧靠
+           * `outcome.reason ?? '被中断'` 把这个洞盖住了，但 `SubagentOutcome`
+           * 是转出的类型，它的其它消费者看到的就是一片空白。
+           */
+          return { summary, aborted: true, reason: abortReason ?? '被中断' };
         }
         return result.status === 'ok'
           ? { summary, aborted: false }

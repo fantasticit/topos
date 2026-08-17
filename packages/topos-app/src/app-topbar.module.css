@@ -61,9 +61,5 @@
 }
 
 .status[data-connected='false'] {
-  color: hsl(4 74% 52%);
-}
-
-:root[data-scheme='dark'] .status[data-connected='false'] {
-  color: hsl(4 80% 66%);
+  color: hsl(var(--danger));
 }

@@ -103,6 +103,24 @@ function slowExperts(delayMs: number) {
   };
 }
 
+/**
+ * 等一个条件成立。
+ *
+ * **到点要大声失败**，不能悄悄返回：原来那段是 `for (60) { if (…) break; sleep(25) }`，
+ * 到点之后照常往下走，于是"事件根本没来"会伪装成"事件来了但内容是空的"——
+ * 报出来的是一句关于内容的断言失败，而真正发生的是超时。预算也从 1.5 秒抬到
+ * 20 秒：这是**上限**不是期望值，条件一成立立刻返回，慢机器上不该因此变红。
+ */
+async function waitFor(label: string, ready: () => boolean): Promise<void> {
+  const started = Date.now();
+  while (!ready()) {
+    if (Date.now() - started > 20_000) {
+      throw new Error(`等「${label}」超时`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
 describe('专家还在解析时按下停止', () => {
   /*
    * **判据是"模型有没有被调用过"，不是账本记成了什么状态。**
@@ -130,12 +148,7 @@ describe('专家还在解析时按下停止', () => {
     await suite.registry.start(SPEC);
     // 解析还没回来就叫停——`abort` 此刻还是 undefined，那正是这条要守的窗口。
     await suite.registry.interrupt('sub-1', 'user', '不用查了');
-    for (let waited = 0; waited < 80; waited += 1) {
-      if (seen.some((event) => event.type === 'subagent.report')) {
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
+    await waitFor('子代理报告', () => seen.some((event) => event.type === 'subagent.report'));
 
     expect(calls.n).toBe(0);
   });
@@ -156,12 +169,7 @@ describe('专家还在解析时按下停止', () => {
     );
 
     await suite.registry.start(SPEC);
-    for (let waited = 0; waited < 80; waited += 1) {
-      if (seen.some((event) => event.type === 'subagent.report')) {
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
+    await waitFor('子代理报告', () => seen.some((event) => event.type === 'subagent.report'));
 
     expect(calls.n).toBeGreaterThan(0);
   });

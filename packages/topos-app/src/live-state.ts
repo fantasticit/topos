@@ -6,7 +6,7 @@ import {
   type RequestOutcomeStatus,
 } from './pending-request.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
-import { decodeServerFrame, type ServerFrame } from '@topos/core/protocol';
+import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
 
 import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
 
@@ -436,7 +436,22 @@ function mergeRequest(
   };
 }
 
+/**
+ * 解一帧。**解不出来要说出来**。
+ *
+ * 协议冻结的裁决是"主版本拒收"，而拒收在界面上此前表现成**什么都不发生**：
+ * 用户看到的是一条不动的对话，机器上没有任何线索。控制台留一行是这里唯一
+ * 能做的事（这一层没有事件出口，也不该为此新造一个）。
+ *
+ * 对象走 `parseServerFrame`，不再 `JSON.stringify` 再解析一遍——那是 delta
+ * 热路径上白烧的一次序列化，而 `@topos/core/protocol` 本来就有对象那一版。
+ */
 function serverFrameOf(raw: unknown): ServerFrame | undefined {
-  const decoded = decodeServerFrame(typeof raw === 'string' ? raw : JSON.stringify(raw));
-  return decoded.ok ? decoded.frame : undefined;
+  const decoded = typeof raw === 'string' ? decodeServerFrame(raw) : parseServerFrame(raw);
+  if (decoded.ok) {
+    return decoded.frame;
+  }
+  // eslint-disable-next-line no-console
+  console.warn('[topos] 收到一帧解不出来的数据，已丢弃：', decoded.error);
+  return undefined;
 }
