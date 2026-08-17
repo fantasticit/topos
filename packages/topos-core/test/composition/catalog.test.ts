@@ -62,9 +62,17 @@ describe('清单', () => {
   });
 
   it('描述里的换行要压平——多行描述会把清单的行结构冲散', async () => {
-    const text = await catalogOf(source({ x: '---\nname: x\ndescription: 第一行\n---\n' }));
+    /*
+     * 夹具**必须真的带换行**。原来那份是单行 frontmatter，`flatten` 对它是
+     * 恒等变换：把 `catalog.ts` 里的 `flatten(described)` 整个换成 `described`，
+     * 七条用例照绿（变异检验实测）。专家配置是 JSON，描述里放得下 `\n`。
+     */
+    const text = await catalogOf(
+      source({ x: JSON.stringify({ name: 'x', description: '第一行\n第二行' }) }),
+    );
 
-    expect(text.split('\n').filter((line) => line.includes('x'))).toHaveLength(1);
+    expect(text.split('\n')).toHaveLength(1);
+    expect(text).toContain('第一行 第二行');
   });
 });
 

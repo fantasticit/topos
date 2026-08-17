@@ -78,15 +78,13 @@ function nonBlank(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
-/** 只要数据根那一项。绝大多数调用方只关心它。 */
-export function readBootstrapHome(deps?: BootstrapDeps): string | undefined {
-  return readBootstrap(deps).home;
-}
-
-/** 只要用户名那一项。 */
-export function readBootstrapUser(deps?: BootstrapDeps): string | undefined {
-  return readBootstrap(deps).user;
-}
+/*
+ * **这里曾经有 `readBootstrapHome` / `readBootstrapUser` 两个薄包装。**
+ *
+ * 全仓零调用者（含测试），而命令行那边把同名同签名的两个函数又写了一遍，
+ * 理由写的是「`@topos/core` 的转出面越小越好」——那就不该在 core 里也留一份。
+ * 要一项就 `readBootstrap(deps).home`。
+ */
 
 /**
  * 写引导文件。先建目录再写，权限收到 0600。
@@ -104,9 +102,4 @@ export function writeBootstrap(record: BootstrapRecord, deps?: BootstrapDeps): v
   });
   // 文件已存在时 `mode` 不生效（`writeFile` 只在创建时用它），补一次。
   fs.chmodSync(file, OWNER_ONLY);
-}
-
-/** 只写数据根。保留既有名字：命令行那边按它引用。 */
-export function writeBootstrapHome(home: string, deps?: BootstrapDeps): void {
-  writeBootstrap({ home }, deps);
 }

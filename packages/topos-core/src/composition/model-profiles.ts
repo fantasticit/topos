@@ -16,7 +16,6 @@
  *  3. **列出去的那一份不带密钥**。它会经 RPC 走到界面；带上就等于把密钥发给了每一个
  *     连上来的客户端，而那条路上没有任何地方会拦。
  */
-import type { DocStore } from '../store/types.js';
 
 export interface ModelProfile {
   readonly id: string;
@@ -50,43 +49,14 @@ export const EMPTY_MODEL_DOC: ModelProfileDoc = Object.freeze({
   secrets: Object.freeze({}),
 });
 
-/** 档案文档在用户目录下的键。**只此一处**——两处拼键迟早拼出两个文件。 */
-export function modelDocKey(userDir: string): string {
-  return `${userDir}/models.json`;
-}
-
-/** 读不出来就是空的：**"这台机器还没配过模型"是正常状态**，不是异常。 */
-export async function readModelProfiles(docs: DocStore, userDir: string): Promise<ModelProfileDoc> {
-  const raw = await docs.read(modelDocKey(userDir));
-  if (raw === null) {
-    return EMPTY_MODEL_DOC;
-  }
-  try {
-    const parsed = JSON.parse(raw) as Partial<ModelProfileDoc>;
-    return {
-      currentId: typeof parsed.currentId === 'string' ? parsed.currentId : null,
-      profiles: Array.isArray(parsed.profiles) ? parsed.profiles : [],
-      secrets: typeof parsed.secrets === 'object' && parsed.secrets !== null ? parsed.secrets : {},
-    };
-  } catch {
-    /*
-     * **坏掉的档案文档退回空的，不抛。**
-     *
-     * 与专家 / 团队配置刻意相反：那两者解析失败必须抛（兜底会让一个只读子代理带着
-     * 写入工具跑起来）。这里退回空的代价只是"没有配过模型"——宿主会照常提示去配，
-     * 而抛的代价是**整个客户端起不来**，用户连改配置的界面都进不去。
-     */
-    return EMPTY_MODEL_DOC;
-  }
-}
-
-export async function writeModelProfiles(
-  docs: DocStore,
-  userDir: string,
-  doc: ModelProfileDoc,
-): Promise<void> {
-  await docs.write(modelDocKey(userDir), JSON.stringify(doc));
-}
+/*
+ * **这里曾经有 `modelDocKey` / `readModelProfiles` / `writeModelProfiles`。**
+ *
+ * 它们读写 `<userDir>/models.json`——那是被 `config.json` 取代掉的**旧落点**。
+ * 删掉不只是清死代码：留着就是"模型配置在哪"的第二个真相，任何外部消费者调
+ * `readModelProfiles` 都会拿到一份空文档，而真数据在 `config.json` 里。
+ * 现役实现见 `composition/system-config.ts` 与 `@topos/host` 的 `model-doc.ts`。
+ */
 
 /** 交给界面的清单。**密钥在这里被摘掉**，只留一个布尔。 */
 export function listModelProfiles(doc: ModelProfileDoc): readonly ListedModelProfile[] {

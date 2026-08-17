@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from '@/artifact';
 
-import { makeLibraryFixture, originOf, textOf, type LibraryFixture } from './support';
+import { bytesOf, makeLibraryFixture, originOf, textOf, type LibraryFixture } from './support';
 
 /**
  * design D1「约定输出目录」。
@@ -171,5 +171,18 @@ describe('重复扫描不制造版本噪声', () => {
     expect(heads).toHaveLength(1);
     expect(textOf(await fixture.library.fetch(heads[0]?.artifact.id ?? ''))).toBe('第二版');
     expect(await fixture.library.history(heads[0]?.artifact.id ?? '')).toHaveLength(2);
+  });
+
+  it('同会话里已经发布过相同内容时不再收录——否则同一文件会以两个名字各出现一次', async () => {
+    fixture = makeLibraryFixture('same-digest');
+    fixture.file('out/报告.md', '同一份');
+    await fixture.library.publish({
+      content: bytesOf('同一份'),
+      name: '报告',
+      origin: originOf({ sessionId: 'sess-1', runId: 'run-1', via: 'publish' }),
+    });
+
+    expect(await collect(fixture)).toEqual([]);
+    expect(await fixture.library.search()).toHaveLength(1);
   });
 });

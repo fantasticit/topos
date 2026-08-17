@@ -72,6 +72,8 @@ function nameOf(dir: string, file: string): string {
  * **内容没变的文件不产生新版本**：轮次每结束一次就扫一次，若不比对摘要，
  * 一个安静躺着的成品会在十轮之后变成十一个互相取代的版本。比对的是摘要而不是
  * 时间戳——`touch` 一下不该产出新版本，而内容真变了却保持时间戳的写法也存在。
+ * 名字不同但摘要相同也不收录：显式发布用人读的名字、目录收录再用文件名，会把
+ * 同一份东西并排成两条。
  */
 export async function collectOutputDir(
   input: CollectOutputInput,
@@ -91,15 +93,21 @@ export async function collectOutputDir(
     const name = nameOf(input.dir, file.path);
     const content = await input.fs.readBytes(file.path);
     const digest = await digestOf(content);
+    const already =
+      known.find(
+        (artifact) =>
+          artifact.origin.sessionId === input.origin.sessionId &&
+          artifact.digest === digest &&
+          !cleaned.has(artifact.id),
+      ) !== undefined;
+    if (already) {
+      continue;
+    }
     const previousId = resolveAutoSupersedes({
       artifacts: known,
       name,
       sessionId: input.origin.sessionId,
     });
-    const previous = known.find((artifact) => artifact.id === previousId);
-    if (previous !== undefined && previous.digest === digest && !cleaned.has(previous.id)) {
-      continue;
-    }
     const artifact = await input.library.publish({
       content,
       name,

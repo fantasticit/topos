@@ -21,6 +21,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { USER_EXPERTS_DIRNAME, USER_SKILLS_DIRNAME } from '../protocol/paths.js';
 import { createNodeExpertSource } from '../node/expert-source.js';
 import { createNodeSkillSource } from '../node/skill-source.js';
 import { createNodeTeamSource } from '../node/team-source.js';
@@ -69,11 +70,13 @@ export function createBuiltinTeams(): TeamSource {
  * 且默认就是单用户。真要按用户分，那是另一次改动，不该现在预留一个空目录。
  */
 export function createUserSkills(home: string): SkillSource {
-  return createNodeSkillSource({ dir: path.join(home, 'skills') });
+  // 目录名走协议层那份常量：宿主要往同一个地方装东西，两处各抄一份字面量的
+  // 后果**不报错**——装完了模型看不见。那两个常量的注释说的正是这件事。
+  return createNodeSkillSource({ dir: path.join(home, USER_SKILLS_DIRNAME) });
 }
 
 export function createUserExperts(home: string): ExpertSource {
-  return createNodeExpertSource({ dir: path.join(home, 'experts') });
+  return createNodeExpertSource({ dir: path.join(home, USER_EXPERTS_DIRNAME) });
 }
 
 /** 三个来源端口共有的形状。泛型而不是各写一遍——三份"一模一样"的实现迟早漂移。 */

@@ -120,13 +120,23 @@ describe('工作项的增量真的发得出去', () => {
   it('没有变化就不发空帧——每帧几个字节要乘以帧数', async () => {
     const seen = await runWithWork();
 
-    expect(
-      deltas(seen).every(
-        (event: WorkDeltaEvent) =>
-          (event.added?.length ?? 0) + (event.changed?.length ?? 0) + (event.removed?.length ?? 0) >
-          0,
-      ),
-    ).toBe(true);
+    /*
+     * 两处刻意不这么写：
+     *
+     *  - 谓词**不能照抄实现里的发送门卫**（`added+changed+removed > 0`），那是让
+     *    实现去否定自己的判断，永远不可能红；
+     *  - `Array.every` 对空数组恒真，所以先钉住"真的发过帧"——否则一个一帧都不发
+     *    的实现也能过这条。
+     */
+    const sent = deltas(seen);
+    expect(sent.length).toBeGreaterThan(0);
+    const empty = sent.filter(
+      (event: WorkDeltaEvent) =>
+        (event.added ?? []).length === 0 &&
+        (event.changed ?? []).length === 0 &&
+        (event.removed ?? []).length === 0,
+    );
+    expect(empty).toEqual([]);
   });
 
   it('不装工作项的运行一帧都不发', async () => {

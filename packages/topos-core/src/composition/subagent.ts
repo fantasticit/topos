@@ -95,17 +95,13 @@ export function isChildSessionId(sessionId: string): boolean {
   return at > 0 && at + CHILD_SESSION_MARK.length < sessionId.length;
 }
 
-/**
- * 子代理会话的**父会话**。不是子代理会话就返回 `undefined`。
+/*
+ * **这里曾经有 `parentSessionIdOf`。**
  *
- * 转出它是为了让"这条日志属于哪次对话"有一个唯一答案——否则每个消费者都要自己
- * 切一次字符串，而切法迟早分岔。
+ * 转出它的理由写的是"让『这条日志属于哪次对话』有一个唯一答案"，但全仓一个
+ * 消费者都没有（`isChildSessionId` 有两个）。一个没有第二方的"唯一答案"只是
+ * 一段会漂移的死代码——真需要时再加，那时它会带着调用者一起进来。
  */
-export function parentSessionIdOf(sessionId: string): string | undefined {
-  return isChildSessionId(sessionId)
-    ? sessionId.slice(0, sessionId.indexOf(CHILD_SESSION_MARK))
-    : undefined;
-}
 
 /**
  * 子代理的 agent 配置：**由专家决定的那几件事逐条覆盖基础配置**。

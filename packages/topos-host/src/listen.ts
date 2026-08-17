@@ -83,7 +83,8 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
   server.on('connection', track);
 
   server.on('upgrade', (request, socket) => {
-    track(socket);
+    // `connection` 已经登记过它了：这里再登记一次只会给同一条 socket 挂两组
+    // 监听器，白往 MaxListeners 上顶。
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     if (!tokensEqual(options.token, tokenOf(request, url))) {
       socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
@@ -105,6 +106,7 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
   });
 
   return new Promise((resolve, reject) => {
+    let listening = false;
     server.listen(options.port ?? 0, '127.0.0.1', () => {
       const bound = server.address() as AddressInfo;
       if (!isLoopback(bound.address)) {
@@ -112,9 +114,23 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
         reject(new Error(`控制面绑定了非回环地址：${bound.address}`));
         return;
       }
+      listening = true;
       resolve(wrap(server, options.token, bound, sockets));
     });
-    server.on('error', reject);
+    /*
+     * **起来之后的错误不能静默丢掉。**
+     *
+     * `reject` 在 promise 已经 settle 之后是空操作，于是运行期的监听套接字错误
+     * （EMFILE 之类）不会有任何一行日志，服务就那么停了——界面永远"连接中"，
+     * 而机器上什么线索都没留下。
+     */
+    server.on('error', (error: unknown) => {
+      if (listening) {
+        process.stderr.write(`[topos-host] 监听出错：${String(error)}\n`);
+        return;
+      }
+      reject(error instanceof Error ? error : new Error(String(error)));
+    });
   });
 }
 
@@ -149,19 +165,37 @@ function wrap(
 }
 
 function attachControl(host: ToposHost, socket: Duplex): void {
-  const ws = attachWs(socket, async (text) => {
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-    } catch {
-      ws.send(
-        JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: '非法 JSON' } }),
-      );
-      return;
-    }
-    const response = await dispatchControl(host, raw);
-    ws.send(JSON.stringify(response));
-  });
+  const ws = attachWs(
+    socket,
+    async (text) => {
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        ws.send(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32700, message: '非法 JSON' },
+          }),
+        );
+        return;
+      }
+      const response = await dispatchControl(host, raw);
+      ws.send(JSON.stringify(response));
+    },
+    /*
+     * **控制面的处理失败也要留痕。**
+     *
+     * `attachWs` 的 `.catch(error => onError?.(error))` 在不给这一参时是彻底吞掉：
+     * 某个方法返回了 `JSON.stringify` 序列化不了的东西（BigInt、循环引用）时，
+     * 客户端那次 RPC 永远收不到应答，而 json-rpc 这边没有超时——界面就那么挂着，
+     * 日志里一个字都没有。agent 那条通道早就传了这一参。
+     */
+    (error: unknown) => {
+      process.stderr.write(`[topos-host] 控制面处理失败：${String(error)}\n`);
+    },
+  );
 }
 
 function attachAgent(host: ToposHost, socket: Duplex): void {

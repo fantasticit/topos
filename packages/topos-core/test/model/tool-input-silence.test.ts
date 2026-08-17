@@ -105,8 +105,11 @@ describe('生成工具入参的那几分钟里，界面收得到信号', () => {
       { events: collector.sink },
     );
 
-    for (const event of collector.events) {
-      expect(event.type).toBe('message.delta');
-    }
+    // 空数组时 `for` 一次都不跑——先钉住"真的产出过事件"，否则一个什么都不发的
+    // 实现也能过这条。
+    expect(collector.events.length).toBeGreaterThan(0);
+    expect(collector.events.map((event) => event.type)).toEqual(
+      collector.events.map(() => 'message.delta'),
+    );
   });
 });

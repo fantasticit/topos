@@ -78,12 +78,9 @@ export {
   EMPTY_MODEL_DOC,
   currentModelProfile,
   listModelProfiles,
-  modelDocKey,
-  readModelProfiles,
   removeModelProfile,
   selectModelProfile,
   upsertModelProfile,
-  writeModelProfiles,
   type ListedModelProfile,
   type ModelProfile,
   type ModelProfileDoc,
@@ -147,4 +144,4 @@ export { ARTIFACT_COLLECT_FAILED_CODE, createAgent } from './agent.js';
  * 只能自己抄一份 `--sub-` 字面量，而改格式那天两端会悄悄不认——症状是用户的
  * 任务列表里凭空多出几条他没开过的对话。
  */
-export { childSessionIdOf, isChildSessionId, parentSessionIdOf } from './subagent.js';
+export { childSessionIdOf, isChildSessionId } from './subagent.js';

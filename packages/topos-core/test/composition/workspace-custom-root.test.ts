@@ -21,6 +21,7 @@ import {
   readSystemConfig,
   writeSystemConfig,
 } from '@/composition';
+import { WorkspaceBoundaryError } from '@/scope/errors.js';
 
 const dirs: string[] = [];
 
@@ -131,9 +132,11 @@ describe('登记了自定义路径的工作空间', () => {
         }),
       );
 
+      // **认类型**：裸 `rejects.toThrow()` 连 "配置里少个字段" 之类的无关错误
+      // 也算通过。同一条不变量在 `test/scope/workspace-root.test.ts` 就是这么钉的。
       await expect(
         openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w4', createIfMissing: true }),
-      ).rejects.toThrow();
+      ).rejects.toThrow(WorkspaceBoundaryError);
     } finally {
       runtime.dispose();
     }

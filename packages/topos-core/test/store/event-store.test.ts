@@ -285,6 +285,8 @@ describe('store/local/event-store 删除整条流', () => {
 
   it('drop 对本就不存在的流幂等', async () => {
     const store = createLocalEventStore<Note>({ root });
+    // **不用可选链**：`drop?.()` 让这条对"drop 根本没实现"完全免疫。
+    expect(store.drop).toBeTypeOf('function');
     await store.drop?.('never-existed');
     expect(await readdir(root)).toEqual([]);
   });

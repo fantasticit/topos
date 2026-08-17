@@ -128,6 +128,11 @@ describe('每一次安装都要人当场点头', () => {
     const result = await run(tool, { source: sourceDir(root, 'ambiguous') });
 
     expect(result.ok).toBe(false);
+    /*
+     * **判据要落在盘上。** 只断言返回值时，一个"既写下技能又回 ok:false"的实现
+     * 照样通过——而这条恰恰是最危险的那一档（歧义的点头）。旁边两条都查了盘。
+     */
+    expect(readdirSync(skillsDirOf(root))).toEqual([]);
   });
 });
 
@@ -184,7 +189,26 @@ describe('失败的形状', () => {
     // `ran-and-failed` 那一档：结果回给模型，但计入失败预算——
     // 这正是"换个说法再问一次不会改变它"那句话的执行层落点。
     expect(result.code).toBe('command-failed');
-    expect(result.output.length).toBeGreaterThan(0);
+    expect(readdirSync(skillsDirOf(root))).toEqual([]);
+
+    /*
+     * **"被人拒了"要和"装失败了"说得不一样。**
+     *
+     * 两条此前的断言一模一样（都只有 `output.length > 0`），于是一个对所有失败
+     * 都回同一句"工具失败"的实现全通过——而那正是文件头说的那个 bug：模型看不出
+     * 是被人拒了，只会换个说法再试一遍。判据落在**两者可区分**上，不落在具体
+     * 措辞上（文案会改，而断言文案本仓库是禁的）。
+     */
+    const empty = path.join(root, 'empty-source');
+    mkdirSync(empty, { recursive: true });
+    const failing = createSkillInstallTool({
+      ask: scriptedUser('answered', SKILL_INSTALL_CHOICES.yes).ask,
+      skillsDir: skillsDirOf(root),
+    });
+    const failed = await run(failing, { source: empty });
+
+    expect(failed.code).toBe('command-failed');
+    expect(failed.output).not.toBe(result.output);
   });
 
   it('入参不合法归 invalid-call 那一档，不烧失败预算', async () => {

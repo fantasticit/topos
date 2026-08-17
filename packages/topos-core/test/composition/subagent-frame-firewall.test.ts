@@ -91,7 +91,16 @@ describe('子代理的中间过程不上父流', () => {
       baseConfig((event) => seen.push(event)),
     );
 
-    await start(SPEC, SCOUT).done;
+    const outcome = await start(SPEC, SCOUT).done;
+
+    /*
+     * **先证明它真的跑过。**
+     *
+     * 只断言"父流里没有 X"是一句无法证伪的话：把 `agent.start` 换成直接返回
+     * `{status:'ok'}`（子代理一步都不跑），这条照样绿（独立审查实测）。
+     * 子代理的结论落在它自己的日志里，`summary` 是它到底说没说过话的证据。
+     */
+    expect(outcome.summary).toContain('结论');
 
     const texts = seen
       .filter((event) => event.type === 'message.delta')
@@ -109,8 +118,10 @@ describe('子代理的中间过程不上父流', () => {
       baseConfig((event) => seen.push(event)),
     );
 
-    await start(SPEC, SCOUT).done;
+    const outcome = await start(SPEC, SCOUT).done;
 
+    // 同上：没有正对照的"什么都没发生"证明不了墙立着。
+    expect(outcome.summary).toContain('结论');
     expect(seen.filter((event) => event.type.startsWith('tool.'))).toEqual([]);
     expect(seen.filter((event) => event.type.startsWith('run.'))).toEqual([]);
   });

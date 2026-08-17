@@ -22,7 +22,6 @@ import { HostError } from './errors.js';
 
 export {
   listModelProfiles as listProfiles,
-  modelDocKey,
   upsertModelProfile as upsertProfile,
 } from '@topos/core';
 

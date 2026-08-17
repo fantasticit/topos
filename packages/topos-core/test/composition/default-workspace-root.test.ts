@@ -58,8 +58,16 @@ describe('缺省落点', () => {
     expect(defaultWorkspaceRoot('/Users/某人', 'w1')).toBe(path.join('/Users/某人', 'topos', 'w1'));
   });
 
-  it('目录名用 id 而不是显示名——显示名可以含 `..`，那是一条越界通道', () => {
-    expect(defaultWorkspaceRoot('/Users/某人', 'w1')).not.toContain('..');
+  /*
+   * 原来这条与上一条**入参完全相同**（`'w1'`），不可能独立失败。
+   *
+   * 而它想守的那件事其实**不成立**：`path.join` 老老实实拼接，
+   * `defaultWorkspaceRoot('/h', '../../etc')` 真的返回 `/etc`。所以判据只能落在
+   * "调用方必须先校验"上——命令行那一侧已经补了 `assertSafePathSegment`
+   * （见 `topos-cli` 的 `ws-guard.test.ts`）。这里如实钉住这个函数的真实契约。
+   */
+  it('它自己不做安全校验——`..` 会一路拼出去，调用方必须先验', () => {
+    expect(defaultWorkspaceRoot('/h', '../../etc')).toBe(path.resolve('/etc'));
   });
 });
 

@@ -9,13 +9,9 @@
  * 那里才有上下文；适配层做判定等于把安全逻辑藏进最不该藏的地方。
  */
 export {
-  BOOTSTRAP_FILENAME,
   bootstrapFile,
   readBootstrap,
-  readBootstrapHome,
-  readBootstrapUser,
   writeBootstrap,
-  writeBootstrapHome,
   type BootstrapDeps,
   type BootstrapRecord,
 } from './bootstrap.js';

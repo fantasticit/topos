@@ -85,8 +85,19 @@ const METHODS: Record<string, MethodHandler> = {
   'model.upsert': (host, params) =>
     host.upsertModel(profileOf(params), optionalString(params, 'apiKey')),
   'model.select': (host, params) => host.selectModel(requiredString(params, 'profileId')),
-  'host.shutdown': (host) => {
-    host.dispose();
+  /*
+   * **不留一个半吊子的关停。**
+   *
+   * 从前它只 `dispose()`：不还锁、不关监听、不退出。真被调了的结果是运行时被拆、
+   * 服务还在听、之后每一条 RPC 都撞在 disposed 的上下文上，而锁全留在盘上冒充
+   * "上次崩了"。整条链的收场只有一个正确实现（`main.ts` 的 `shutdownHost`），
+   * 而那一份要拿到 listening 句柄——控制面这一层拿不到。
+   *
+   * 所以这里只做**它做得对的那部分**：还锁。收掉进程由壳负责（stdin 上的
+   * `shutdown` 行 / 信号），那条路才走得完整。
+   */
+  'host.shutdown': async (host) => {
+    await host.releaseSessionLocks();
     return { ok: true };
   },
   ...bindMethods(
