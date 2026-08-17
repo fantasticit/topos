@@ -8,8 +8,8 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test": "vitest run && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
+    "test:coverage": "vitest run --coverage && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
     "lint": "eslint test --ext .ts --max-warnings=0"
   },
   "devDependencies": {

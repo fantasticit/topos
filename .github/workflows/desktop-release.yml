@@ -38,6 +38,11 @@ jobs:
           - label: macos-arm64
             os: macos-14
             triple: aarch64-apple-darwin
+          # **不能用 macos-14 打 x64**：`stageNodeBinary` 拷的是当前正在跑的那个
+          # Node，在 arm runner 上会把 arm64 的 Node 装进 x86_64 的包里，而这件事
+          # 不报错——包打得出来，装上去 sidecar 起不来。真要换 runner，得同时给
+          # `actions/setup-node` 加 `architecture: x64` 并给 `stageNodeBinary`
+          # 显式传 source。GitHub 已宣布 macOS 13 镜像退役，这一档要先验再发。
           - label: macos-x64
             os: macos-13
             triple: x86_64-apple-darwin
@@ -58,7 +63,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            libwebkit2gtk-4.1-dev librsvg2-dev \
             build-essential curl wget file libxdo-dev libssl-dev patchelf
 
       # **不要在这里写 version。** action-setup v4 同时读这个输入和根
@@ -92,10 +97,17 @@ jobs:
           pnpm --filter @topos/core build
           pnpm --filter @topos/host build
 
-      # **先跑测试再打包。** 桌面端那一档专门盯"sidecar 到底有没有进包"，
-      # 而那正是最容易安静打出一个坏包的地方。
-      - name: 测试
-        run: pnpm --filter topos-desktop test
+      # **先跑门禁再打包。**
+      #
+      # 桌面端那一档专门盯"sidecar 到底有没有进包"，而那正是最容易安静打出一个
+      # 坏包的地方。但只跑它不够：这是发版流水线，host 全红也照样发得出一个
+      # Release。四个包各跑一遍是重复，重复的代价是几分钟，漏发一个坏版本的代价
+      # 是用户装上去才发现。
+      - name: 门禁
+        run: |
+          pnpm -r run lint
+          pnpm -r run typecheck
+          pnpm -r run test
 
       - name: 打包
         working-directory: packages/topos-desktop
@@ -106,7 +118,8 @@ jobs:
         run: pnpm exec tauri build --target ${{ matrix.triple }}
 
       # 产物落点随 --target 变：`target/<triple>/release/bundle/**`。
-      # 通配到 bundle 整棵，各平台自己产出 dmg / nsis / AppImage / deb。
+      # 各平台自己产出 dmg / nsis / AppImage。deb 不在 `tauri.conf.json` 的
+      # `targets` 里，那一行通配永远匹配不到东西，删掉让配置自洽。
       - name: 收产物
         uses: actions/upload-artifact@v4
         with:
@@ -116,7 +129,6 @@ jobs:
             packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/dmg/*.dmg
             packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/nsis/*.exe
             packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/appimage/*.AppImage
-            packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/deb/*.deb
 
   release:
     name: 建 Release
@@ -134,6 +146,9 @@ jobs:
         with:
           draft: true
           files: artifacts/*
+          # **手动触发时也得有 tag**：不给的话它回落到 `github.ref`，
+          # 即 `refs/heads/<分支>`，建出一个以分支命名的 release 或直接失败。
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('manual-{0}', github.run_id) }}
           # macOS 与 Windows 的包**都没签名**（仓库里没有证书，也不该有）。
           # 这句话必须写在发行注记里，否则用户拿到的是一个"已损坏"的弹窗，
           # 而那句系统提示指的方向是错的。

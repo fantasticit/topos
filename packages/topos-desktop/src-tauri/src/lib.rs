@@ -51,12 +51,9 @@ fn check_update() -> Result<bool, String> {
 /// 就够了，不必引入 shell 插件，也就不必动能力清单。
 fn bundled_node() -> Option<std::path::PathBuf> {
   let exe = std::env::current_exe().ok()?;
-  let name = if cfg!(target_os = "windows") {
-    "topos-host.exe"
-  } else {
-    "topos-host"
-  };
-  let candidate = exe.parent()?.join(name);
+  let candidate = exe
+    .parent()?
+    .join(bundled_node_name(cfg!(target_os = "windows")));
   candidate.is_file().then_some(candidate)
 }
 
@@ -104,15 +101,39 @@ fn with_parent_pid(mut command: Command) -> Command {
 
 fn spawn_host(app: &AppHandle) -> Result<(u16, String), String> {
   let mut child = with_parent_pid(host_command(app))
+    // **stdin 是关停通道**：`Child::kill()` 在两个平台上都不可捕获，sidecar 收不到
+    // 就还不了锁。壳往这根管子里写一行 `shutdown`。
+    .stdin(Stdio::piped())
     .stdout(Stdio::piped())
-    .stderr(Stdio::inherit())
+    // **stderr 必须收进来**：`inherit` 时它流向壳自己的 stderr，而打包的 .app
+    // 没有终端——`sidecar.log` 里于是只剩壳自己那两句，所有真正要排障的行
+    // （强制接管留的痕、监听器抛错、交还锁失败）一个字节都没有。
+    .stderr(Stdio::piped())
     .spawn()
     .map_err(|error| error.to_string())?;
-  let stdout = child.stdout.take().ok_or("missing stdout")?;
+  forward_stderr(app, &mut child);
+  let stdout = child.stdout.take().ok_or_else(|| {
+    let _ = child.kill();
+    "missing stdout".to_string()
+  })?;
   let mut reader = BufReader::new(stdout);
   let mut line = String::new();
-  reader.read_line(&mut line).map_err(|error| error.to_string())?;
-  let hello: HostHello = serde_json::from_str(line.trim()).map_err(|error| error.to_string())?;
+  /*
+   * **握手读失败要把 child 收掉**。`std::process::Child` 的 Drop 既不 wait 也不
+   * kill：早退时它仍在跑、仍握着端口和锁，而且没进 `state.child`，`kill_sidecar`
+   * 摸不到它——supervise 随即再起一个，攒出一堆孤儿。
+   */
+  if let Err(error) = reader.read_line(&mut line) {
+    let _ = child.kill();
+    return Err(error.to_string());
+  }
+  let hello: HostHello = match serde_json::from_str(line.trim()) {
+    Ok(parsed) => parsed,
+    Err(error) => {
+      let _ = child.kill();
+      return Err(error.to_string());
+    }
+  };
   if let Some(state) = app.try_state::<Sidecar>() {
     if let Ok(mut guard) = state.child.lock() {
       *guard = Some(child);
@@ -121,15 +142,63 @@ fn spawn_host(app: &AppHandle) -> Result<(u16, String), String> {
   Ok((hello.port, hello.token))
 }
 
-fn kill_sidecar(app: &AppHandle) {
-  if let Some(state) = app.try_state::<Sidecar>() {
-    state.stopping.store(true, Ordering::SeqCst);
-    if let Ok(mut guard) = state.child.lock() {
-      if let Some(mut child) = guard.take() {
-        let _ = child.kill();
+/// sidecar 的 stderr 转进 `sidecar.log`。
+///
+/// 一条独立线程逐行读。没有它，`log_line` 那句"没有这份文件，生产环境为什么崩
+/// 就只能靠用户复述"是一句空话：文件在，内容只有壳自己那两句。
+fn forward_stderr(app: &AppHandle, child: &mut Child) {
+  let Some(stderr) = child.stderr.take() else {
+    return;
+  };
+  let handle = app.clone();
+  std::thread::spawn(move || {
+    for line in BufReader::new(stderr).lines() {
+      match line {
+        Ok(text) => log_line(&handle, &format!("[host] {text}")),
+        Err(_) => break,
       }
     }
+  });
+}
+
+/// 关停宽限：**先请它自己收场**，到点还没走再硬杀。
+const STOP_GRACE_MS: u64 = 3_000;
+
+/// 收掉 sidecar。
+///
+/// **先走可捕获的那条路**：往 stdin 写一行 `shutdown`，让它关监听、还会话锁、
+/// 拆运行时。`Child::kill()` 在 Unix 上是 `SIGKILL`、Windows 上是
+/// `TerminateProcess`，两者都不可捕获——只用它的话，用户每一次正常关窗都变成
+/// 下一次启动时的"上次崩了"，而 `main.ts` 的信号处理器在打包应用里是死代码。
+fn kill_sidecar(app: &AppHandle) {
+  let Some(state) = app.try_state::<Sidecar>() else {
+    return;
+  };
+  state.stopping.store(true, Ordering::SeqCst);
+  let Ok(mut guard) = state.child.lock() else {
+    return;
+  };
+  let Some(mut child) = guard.take() else {
+    return;
+  };
+  if let Some(mut stdin) = child.stdin.take() {
+    let _ = stdin.write_all(b"shutdown\n");
+    let _ = stdin.flush();
   }
+  let deadline = std::time::Instant::now() + std::time::Duration::from_millis(STOP_GRACE_MS);
+  loop {
+    match child.try_wait() {
+      Ok(Some(_)) => return,
+      Ok(None) => {}
+      Err(_) => break,
+    }
+    if std::time::Instant::now() >= deadline {
+      break;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(50));
+  }
+  // 请不动就硬杀：关窗不能被一个卡住的 sidecar 拖住。
+  let _ = child.kill();
 }
 
 /// 排障日志的落点：平台标准的日志目录（macOS 是 `~/Library/Logs/<identifier>/`）。
@@ -145,11 +214,12 @@ fn log_line(app: &AppHandle, line: &str) {
   if std::fs::create_dir_all(&dir).is_err() {
     return;
   }
-  if let Ok(mut file) = std::fs::OpenOptions::new()
-    .create(true)
-    .append(true)
-    .open(dir.join("sidecar.log"))
-  {
+  let path = dir.join("sidecar.log");
+  // 到顶就把当前这份挪成 `.1` 再从头写：留最近两段，磁盘占用有上限。
+  if std::fs::metadata(&path).is_ok_and(|meta| should_rotate(meta.len())) {
+    let _ = std::fs::rename(&path, dir.join("sidecar.log.1"));
+  }
+  if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
     let _ = file.write_all(stamped.as_bytes());
   }
 }
@@ -187,6 +257,44 @@ fn inject_endpoint(app: &AppHandle, port: u16, token: &str) {
 /// 把 CPU 烧掉，而它下一次同样起不来。
 const RESTART_BACKOFF_MS: &[u64] = &[300, 1_000, 3_000, 8_000, 15_000];
 
+/// 活过这么久才算"这次起来是成功的"，退避计数才归零。
+///
+/// 此前 `attempt = 0` 写在 spawn 成功那一支里，而"成功"的判据只是**打出了 hello
+/// 那一行**。打完 hello 立刻崩（配置坏了、端口被抢之后的二次错误）的话，每一轮
+/// 都算成功 → 退避永远停在 300ms → 每秒三轮，每轮两行日志，写进一个不轮转的文件。
+const STABLE_UPTIME_MS: u128 = 30_000;
+
+/// 日志上限。到顶就换掉，不是无限追加——一个反复崩溃的 sidecar 能在一夜之间
+/// 把用户的磁盘写满，而排障要的只是最近那一段。
+const LOG_MAX_BYTES: u64 = 5 * 1024 * 1024;
+
+/// 第 `attempt` 次重启前等多久。**单调不减，且到顶封住**。
+fn backoff_ms(attempt: usize) -> u64 {
+  RESTART_BACKOFF_MS
+    .get(attempt)
+    .copied()
+    .unwrap_or(*RESTART_BACKOFF_MS.last().unwrap_or(&15_000))
+}
+
+/// 这一次起来算不算"稳住了"（可以把退避计数归零）。
+fn stable_enough(uptime_ms: u128) -> bool {
+  uptime_ms >= STABLE_UPTIME_MS
+}
+
+/// 该不该轮转日志。
+fn should_rotate(len: u64) -> bool {
+  len >= LOG_MAX_BYTES
+}
+
+/// 包里那个 Node 的文件名。Windows 上要带后缀，否则找不到它。
+fn bundled_node_name(windows: bool) -> &'static str {
+  if windows {
+    "topos-host.exe"
+  } else {
+    "topos-host"
+  }
+}
+
 /// 守着 sidecar：它没了就重启，并且**说出来**。
 ///
 /// 此前壳只 spawn 一次就不管了。sidecar 崩掉之后界面永远停在「未连接」，
@@ -202,11 +310,18 @@ fn supervise(app: AppHandle) {
     }
     match spawn_host(&app) {
       Ok((port, token)) => {
-        attempt = 0;
+        let started = std::time::Instant::now();
         log_line(&app, &format!("[sidecar] 已启动，端口 {port}"));
         inject_endpoint(&app, port, &token);
         notify_ui(&app, "ready", "");
         let status = wait_for_exit(&app);
+        /*
+         * **活够久才算成功。** 判据不能是"spawn 回来了"：打完 hello 立刻崩的
+         * sidecar 每一轮都会把计数清零，退避于是永远停在最短那一档。
+         */
+        if stable_enough(started.elapsed().as_millis()) {
+          attempt = 0;
+        }
         if app
           .try_state::<Sidecar>()
           .is_some_and(|state| state.stopping.load(Ordering::SeqCst))
@@ -221,10 +336,7 @@ fn supervise(app: AppHandle) {
         notify_ui(&app, "failed", &error);
       }
     }
-    let wait = RESTART_BACKOFF_MS
-      .get(attempt)
-      .copied()
-      .unwrap_or(*RESTART_BACKOFF_MS.last().unwrap_or(&15_000));
+    let wait = backoff_ms(attempt);
     attempt += 1;
     std::thread::sleep(std::time::Duration::from_millis(wait));
   }
@@ -287,4 +399,61 @@ pub fn run() {
         kill_sidecar(app);
       }
     });
+}
+
+/*
+ * **Rust 侧的判据放在 Rust 里。**
+ *
+ * 此前这些事实由 TypeScript 用例对源码做 `String.includes` 来"验证"——那种断言
+ * 区分力是零：`RESTART_BACKOFF_MS` 可以是空数组、`supervise` 的循环体可以整个
+ * 删空，用例照样绿（独立审查实测过）。判据因此挪到能真的调用它们的这一层。
+ */
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn 退避单调不减且封顶() {
+    let waits: Vec<u64> = (0..8).map(backoff_ms).collect();
+    assert!(waits.windows(2).all(|pair| pair[0] <= pair[1]), "{waits:?}");
+    assert_eq!(backoff_ms(99), *RESTART_BACKOFF_MS.last().unwrap());
+  }
+
+  #[test]
+  fn 退避第一档不是零() {
+    // 0 会变成忙等：一个起不来的 sidecar 每毫秒重来一次，把 CPU 和日志一起烧掉。
+    assert!(backoff_ms(0) > 0);
+  }
+
+  #[test]
+  fn 打完招呼就崩不算稳住() {
+    // "spawn 回来了"不是成功的判据：那样每一轮都清零，退避永远停在最短那一档。
+    assert!(!stable_enough(0));
+    assert!(!stable_enough(STABLE_UPTIME_MS - 1));
+    assert!(stable_enough(STABLE_UPTIME_MS));
+  }
+
+  #[test]
+  fn 日志到顶才轮转() {
+    assert!(!should_rotate(0));
+    assert!(!should_rotate(LOG_MAX_BYTES - 1));
+    assert!(should_rotate(LOG_MAX_BYTES));
+  }
+
+  #[test]
+  fn windows_上的_node_带_exe_后缀() {
+    assert_eq!(bundled_node_name(true), "topos-host.exe");
+    assert_eq!(bundled_node_name(false), "topos-host");
+  }
+
+  #[test]
+  fn 起_sidecar_时把壳自己的_pid_传下去() {
+    let command = with_parent_pid(Command::new("node"));
+    let args: Vec<String> = command
+      .get_args()
+      .map(|one| one.to_string_lossy().into_owned())
+      .collect();
+    assert_eq!(args.first().map(String::as_str), Some("--parent-pid"));
+    assert_eq!(args.get(1), Some(&std::process::id().to_string()));
+  }
 }

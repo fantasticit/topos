@@ -27,7 +27,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostTriple, sidecarBinaryName, stageSidecar } from '../scripts/build-sidecar.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const lib = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
 const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')) as {
   build: { beforeBuildCommand: string; frontendDist: string };
   bundle: { externalBin?: readonly string[]; resources?: readonly string[] };
@@ -76,49 +75,6 @@ describe('sidecar 真的进了包', () => {
       'x86_64-pc-windows-msvc',
       'x86_64-unknown-linux-gnu',
     ]);
-  });
-
-  /**
-   * **关窗口必须真的退出进程。**
-   *
-   * macOS 默认窗口销毁而进程留着，而关窗口时 `kill_sidecar` 已经把 `stopping`
-   * 置上、守护线程收工——留下的是一个没有窗口、没有 sidecar、也没人再去起它的
-   * 僵尸进程。用户再点一次图标，macOS 按包标识**激活这个空进程**而不是起新的，
-   * 界面上就是一句怎么点都不会好的「未连接」。
-   */
-  it('关窗口就退出——不许留下一个没有 sidecar 的僵尸进程', () => {
-    const closeHandler = lib.slice(lib.indexOf('CloseRequested'));
-    expect(closeHandler.includes('kill_sidecar')).toBe(true);
-    expect(closeHandler.includes('exit(0)')).toBe(true);
-  });
-
-  /**
-   * **守护线程必须在跑**：spawn 一次就撒手的话，sidecar 崩掉之后界面永远停在
-   * 「未连接」，而崩溃现场一个字节都没留下。
-   */
-  it('sidecar 有人守着，崩了会重启并留痕', () => {
-    expect(lib.includes('fn supervise')).toBe(true);
-    expect(lib.includes('app_log_dir')).toBe(true);
-    expect(lib.includes('RESTART_BACKOFF_MS')).toBe(true);
-  });
-
-  /**
-   * **壳必须把自己的 pid 传下去。**
-   *
-   * 不传的话，壳被 `SIGKILL`／崩掉时 sidecar 成孤儿：仍然听着端口、握着会话锁，
-   * 而那些锁的 pid 是**活的**——下一个实例的存活性判定救不了它，用户看到的是
-   * 「会话 X 不存在」。实测：`pkill` 掉壳之后 sidecar 活得好好的。
-   */
-  it('起 sidecar 时把壳自己的 pid 传下去', () => {
-    expect(lib.includes('--parent-pid')).toBe(true);
-    expect(lib.includes('std::process::id()')).toBe(true);
-  });
-
-  it('壳优先用包里那一份 Node，PATH 只是开发期兜底', () => {
-    // 判据是"有没有去找包里那一份"，不是"字符串长什么样"。
-    expect(lib.includes('bundled_node')).toBe(true);
-    expect(lib.includes('BaseDirectory::Resource')).toBe(true);
-    expect(lib.includes('sidecar/bin/topos-host.mjs')).toBe(true);
   });
 });
 

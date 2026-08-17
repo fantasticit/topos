@@ -8,8 +8,6 @@ import { INVOKE_ALLOWLIST, PACKAGES } from '../src/invoke-allowlist.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8');
-const cargo = readFileSync(path.join(root, 'src-tauri/Cargo.toml'), 'utf8');
-const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
 const tauriConf = JSON.parse(
   readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'),
 ) as {
@@ -32,17 +30,11 @@ describe('Rust 无领域 invoke', () => {
     expect(lib.includes('workspace_create') || lib.includes('session_create')).toBe(false);
   });
 
-  it('壳会 spawn sidecar，并把 token 注入 WebView', () => {
-    expect(
-      lib.includes('spawn_host') && lib.includes('__TOPOS_TOKEN') && lib.includes('kill_sidecar'),
-    ).toBe(true);
-  });
-
-  it('按平台×架构切包，Linux 声明 webkit2gtk，不用 UPX 压 Node', () => {
+  it('按平台×架构切包', () => {
+    // 只留有区分力的这一条：切包清单与 `hostTriple` 一一对应，改一个就红。
+    // 原来还断言 README 里出现过 'webkit2gtk' / '不压缩 Node' 等散文措辞——
+    // 那既是文案断言，也证明不了任何行为（`cargo.includes('tauri')` 更是恒真）。
     expect([...PACKAGES]).toEqual(['macos-arm64', 'macos-x64', 'windows-x64', 'linux-x64']);
-    expect(
-      readme.includes('webkit2gtk') && readme.includes('不压缩 Node') && cargo.includes('tauri'),
-    ).toBe(true);
   });
 
   it('窗口图标在约定路径上，否则 generate_context 编不过', () => {

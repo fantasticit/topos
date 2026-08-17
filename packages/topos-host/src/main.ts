@@ -89,13 +89,57 @@ export function resolveStartup(
  *
  * 抽成转出的函数是为了让"这条线真的接上了"测得出来：`startFromArgv` 会真的去开端口。
  */
+/**
+ * 已经在收场（或收完）的那些。**幂等靠它**。
+ *
+ * 三条路会同时触发收场：壳没了、`SIGTERM`、`SIGINT`。没有这道闸时第二次
+ * `server.close()` 会带 `ERR_SERVER_NOT_RUNNING` 回来，而调用点是
+ * `void shutdownHost(...).then(...)`——一个无人处理的 rejection，Node 22 对此的
+ * 反应是打堆栈加非零退出。开发期 Ctrl-C 按两下就能撞到，而日志看起来像一次崩溃。
+ */
+const shuttingDown = new WeakMap<object, Promise<void>>();
+
 export async function shutdownHost(parts: {
   readonly host: Pick<ToposHost, 'releaseSessionLocks' | 'dispose'>;
   readonly listening: Pick<ListeningHost, 'close'>;
 }): Promise<void> {
-  await parts.listening.close();
-  await parts.host.releaseSessionLocks();
-  parts.host.dispose();
+  const started = shuttingDown.get(parts.host);
+  if (started !== undefined) {
+    return started;
+  }
+  const running = (async () => {
+    await parts.listening.close();
+    await parts.host.releaseSessionLocks();
+    parts.host.dispose();
+  })();
+  shuttingDown.set(parts.host, running);
+  return running;
+}
+
+/**
+ * 壳真正用得上的那条**关停通道**：stdin 上的一行 `shutdown`。
+ *
+ * 信号那条路在打包应用里走不到——Rust 的 `Child::kill()` 在 Unix 上是 `SIGKILL`、
+ * 在 Windows 上是 `TerminateProcess`，两者都不可捕获。于是用户每一次正常关窗
+ * sidecar 都被硬杀，锁一把都不还，而下一次启动会把它们当成"上次崩了"。
+ *
+ * 用一行文本而不是信号，是因为它**两个平台一样**：Windows 上没有可捕获的
+ * `SIGTERM`，而 stdin 是壳本来就握着的那根管子。
+ */
+export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () => void): void {
+  let fired = false;
+  let buffer = '';
+  input.setEncoding?.('utf8');
+  input.on('data', (chunk: string | Buffer) => {
+    buffer += typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    if (fired || !lines.some((line) => line.trim() === 'shutdown')) {
+      return;
+    }
+    fired = true;
+    onShutdown();
+  });
 }
 
 export async function startFromArgv(argv: readonly string[]): Promise<void> {
@@ -112,15 +156,37 @@ export async function startFromArgv(argv: readonly string[]): Promise<void> {
    *
    * 只在壳显式传了 `--parent-pid` 时装：手工从终端起的那份不该跟着 shell 一起死。
    */
+  /*
+   * 收场只有一条实现：**幂等 + 一定接住异常**。
+   *
+   * 三条路会触发它（壳没了、信号、壳发来的关停行），而它们此前各自
+   * `void shutdownHost(...).then(exit)`——第二次调用时 `server.close()` 带
+   * `ERR_SERVER_NOT_RUNNING` 回来，变成一个无人处理的 rejection，进程以非零码死掉，
+   * 日志看起来像一次崩溃。
+   */
+  const stop = (why: string): void => {
+    process.stderr.write(`[topos-host] ${why}，本进程收场。\n`);
+    void shutdownHost({ host, listening })
+      .catch((error: unknown) => {
+        process.stderr.write(`[topos-host] 收场时出错：${String(error)}\n`);
+      })
+      .then(() => {
+        process.exit(0);
+      });
+  };
+  /*
+   * **壳的关停走 stdin 那条**：`Child::kill()` 在两个平台上都不可捕获，
+   * 于是信号处理器在打包应用里是死代码——每一次正常关窗都变成"上次崩了"。
+   */
+  watchShutdownLine(process.stdin, () => {
+    stop('壳要求关停');
+  });
   const parentPid = parentPidOf(argv);
   if (parentPid !== undefined) {
     watchParent({
       pid: parentPid,
       onGone: () => {
-        process.stderr.write('[topos-host] 壳进程没了，本进程收场。\n');
-        void shutdownHost({ host, listening }).then(() => {
-          process.exit(0);
-        });
+        stop('壳进程没了');
       },
     });
   }
@@ -130,9 +196,7 @@ export async function startFromArgv(argv: readonly string[]): Promise<void> {
    */
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.on(signal, () => {
-      void shutdownHost({ host, listening }).then(() => {
-        process.exit(0);
-      });
+      stop(`收到 ${signal}`);
     });
   }
 }
