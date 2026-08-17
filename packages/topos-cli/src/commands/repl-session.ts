@@ -78,6 +78,7 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
       : endpointTransport(config.endpoint, config.fillUsage));
   const runtime = openProcess({
     home: resolveHome(env, { homedir: deps.homedir }),
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env,
     ...(transport === undefined ? {} : { modelTransport: transport }),
   });

@@ -71,6 +71,7 @@ interface Opened {
 async function open(deps: AssetDeps): Promise<Opened> {
   const runtime = openProcess({
     home: resolveHome(deps.env, { homedir: deps.homedir }),
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env: deps.env,
   });
   try {
@@ -168,7 +169,14 @@ async function readWorkflow(opened: Opened, name: string): Promise<string | null
     return null;
   }
   const file = path.join(opened.workspace.scope.paths.workflows, name, WORKFLOW_FILE_NAME);
-  return opened.runtime.docs.read(file).catch(() => null);
+  /*
+   * **读失败要往外抛，不许伪装成"没有这份"。**
+   *
+   * 权限不对、文件坏了的时候吞成 `null`，`workflow show x` 会说「没有名为 x 的
+   * 流程；可选：… x …」——名字既在可选清单里又说不存在。而这个诊断路径存在的
+   * 全部理由就是"用户得看得见那份坏的才改得动它"。
+   */
+  return opened.runtime.docs.read(file);
 }
 
 /**

@@ -198,7 +198,18 @@ export function advance(state: SetupState, submitted: string): SetupState {
   }
   const trimmed = submitted.trim();
   if (trimmed === '') {
-    return { index: state.index + 1, values: state.values, error: undefined };
+    /*
+     * **空提交也要过一遍校验。**
+     *
+     * "默认值已经在 `defaultSetupValues` 里过过校验"这句话对 `baseUrl` / `model`
+     * 不成立：全新机器上它们是空串。一路回车会写出 `{baseUrl:'', model:''}`、
+     * 打印「配置已写入」返回 0，而下一条命令立刻报「缺少模型端点配置」——
+     * 本文件第 2 条纪律写的正是「放弃就什么都不写。半份配置比没有配置更难查」。
+     */
+    const missing = field.validate(state.values[field.key] ?? '');
+    return missing === undefined
+      ? { index: state.index + 1, values: state.values, error: undefined }
+      : { index: state.index, values: state.values, error: missing };
   }
   const failure = field.validate(trimmed);
   if (failure !== undefined) {

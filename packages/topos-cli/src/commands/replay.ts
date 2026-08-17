@@ -31,6 +31,7 @@ export interface ReplayDeps {
 export async function replayCommand(sessionId: string, deps: ReplayDeps): Promise<number> {
   const runtime = openProcess({
     home: resolveHome(deps.env, { homedir: deps.homedir }),
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env: deps.env,
   });
   try {

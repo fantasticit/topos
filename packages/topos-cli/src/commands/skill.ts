@@ -69,14 +69,23 @@ interface Target {
 async function openTarget(deps: SkillDeps): Promise<Target> {
   const runtime = openProcess({
     home: resolveHome(deps.env, { homedir: deps.homedir }),
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env: deps.env,
   });
-  const settings = await resolveSettings(runtime, deps.env, { homedir: deps.homedir });
-  const workspace = await openWorkspace(runtime, {
-    userId: settings.userId,
-    workspaceId: settings.workspaceId,
-    createIfMissing: true,
+  // 中途抛出也要把 runtime 还回去——`asset.ts` 的同名函数做了这件事，
+  // 这里漏了。同一天写的两个文件不该有两种收场纪律。
+  const opened = await (async () => {
+    const settings = await resolveSettings(runtime, deps.env, { homedir: deps.homedir });
+    return openWorkspace(runtime, {
+      userId: settings.userId,
+      workspaceId: settings.workspaceId,
+      createIfMissing: true,
+    });
+  })().catch((error: unknown) => {
+    runtime.dispose();
+    throw error;
   });
+  const workspace = opened;
   return {
     skillsDir: workspace.scope.paths.skills,
     skills: workspace.skills,
@@ -140,7 +149,17 @@ async function removeCommand(deps: SkillDeps, name: string): Promise<number> {
     const destination = path.join(target.skillsDir, name);
     if (!(await isDirectory(destination))) {
       // 静默成功会让一次拼错的移除看起来像干净利落地删掉了——而它还在。
-      deps.io.err(`没有装过 ${name}。`);
+      /*
+       * **`list` 与 `remove` 作用在两个集合上**：前者列三层叠加后的清单（那是
+       * 刻意的，模型看见的就是那一份），后者只动工作区那一层。直接说"没有装过"
+       * 会和上一秒 `list` 的输出正面冲突——用户明明看见它在那儿。
+       */
+      const known = [...(await target.skills.list())].includes(name);
+      deps.io.err(
+        known
+          ? `${name} 不在这个工作区里（它来自内置或用户级）；本命令只移除工作区装的那一层。`
+          : `没有装过 ${name}。`,
+      );
       return EXIT_CODES.USAGE;
     }
     await rm(destination, { recursive: true, force: true });

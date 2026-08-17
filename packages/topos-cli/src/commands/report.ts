@@ -92,6 +92,7 @@ export async function reportCommand(args: ReportArgs, deps: ReportDeps): Promise
   }
   const runtime = openProcess({
     home: resolveHome(deps.env, { homedir: deps.homedir }),
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env: deps.env,
   });
   try {

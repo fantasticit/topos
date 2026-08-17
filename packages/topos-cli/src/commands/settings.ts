@@ -133,7 +133,11 @@ export function resolveHome(env: EnvTable, deps?: BootstrapDeps): string | undef
  * 悄悄只认环境变量，而这件事没有任何现象。
  */
 export async function loadSettings(env: EnvTable, deps?: BootstrapDeps): Promise<ResolvedSettings> {
-  const runtime = openProcess({ home: resolveHome(env, deps), env });
+  const runtime = openProcess({
+    home: resolveHome(env, deps),
+    ...(deps?.homedir === undefined ? {} : { homedir: deps.homedir }),
+    env,
+  });
   try {
     /*
      * **`deps` 必须一并传下去。**
@@ -290,11 +294,14 @@ export async function resolveSettings(
   // 用量三项：环境变量已由 `readConfig` 解析过；文件里的走同一个解析器补上，
   // **不在这里另写一份解析**——两份解析迟早对同一个 `cache` 给出不同答案。
   const window = shared?.profile.contextWindow ?? stored.contextWindow;
+  const sharedFill = Array.isArray(shared?.profile.fillUsage) ? shared.profile.fillUsage : [];
   const fallback = readConfig({
     [ENV_KEYS.fillUsage]:
-      shared === undefined || shared === null || shared.profile.fillUsage.length === 0
-        ? stored.fillUsage
-        : shared.profile.fillUsage.join(','),
+      // **`fillUsage` 可能压根不在那份档案里**：`readSystemConfig` 只保证元素是
+      // 带 id 的对象，逐字段的必填性只活在类型里。手改过、旧版本写的、第三方
+      // 工具写的档案少这一个字段时，`.length` 会让**每一条命令**（含 doctor）
+      // 以 "Cannot read properties of undefined" 退 1——用户连改配置的路都没有。
+      sharedFill.length === 0 ? stored.fillUsage : sharedFill.join(','),
     [ENV_KEYS.contextWindow]: window === undefined ? undefined : String(window),
     [ENV_KEYS.usageScope]: shared?.profile.usageScope ?? stored.usageScope,
   });

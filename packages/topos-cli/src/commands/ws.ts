@@ -12,13 +12,14 @@
 import { mkdir } from 'node:fs/promises';
 import os from 'node:os';
 
-import { defaultWorkspaceRoot, listWorkspaceIds } from '@topos/core';
+import { assertSafePathSegment, defaultWorkspaceRoot, listWorkspaceIds } from '@topos/core';
 import type { ProcessContext } from '@topos/core';
 
 import { EXIT_CODES } from '../exit-codes.js';
 
 import { DEFAULT_WORKSPACE_ID, ENV_KEYS, readConfig, type EnvTable } from './config.js';
 import { openProcess, openWorkspace } from './runtime.js';
+import { resolveHome } from './settings.js';
 import { scaffoldWorkspace } from './scaffold.js';
 import type { CliIo } from '../cli.js';
 
@@ -113,6 +114,15 @@ async function newCommand(
    * 这事踩过两次，第二次留下二十个空目录。`resolveStartup` 用的是同一条链。
    */
   const homedir = deps.homedir ?? nonBlank(deps.env.HOME) ?? os.homedir();
+  /*
+   * **先校验，再动盘。**
+   *
+   * 校验此前藏在 `openWorkspace` 里面，而 `mkdir` 排在它前面：
+   * `topos ws new ../../../../tmp/pwn` 会先把整棵目录树真的建出来，再报
+   * 「不是合法的路径段」退 2。`defaultWorkspaceRoot` 的注释写着「`id` 已经过
+   * 安全片段校验」——它假定调用方验过，而调用方没验。
+   */
+  assertSafePathSegment(workspaceId, '工作空间标识');
   const root = defaultWorkspaceRoot(homedir, workspaceId);
   // 目录要真的建出来：登记一个不存在的路径，用户按提示去找会扑空。
   await mkdir(root, { recursive: true });
@@ -157,7 +167,19 @@ async function useCommand(
 
 export async function wsCommand(spec: WsAction, deps: WsDeps): Promise<number> {
   const config = readConfig(deps.env);
-  const runtime = openProcess({ home: config.home, env: deps.env });
+  /*
+   * **数据根走 `resolveHome`，不是只认 `TOPOS_HOME`。**
+   *
+   * `ws` 此前是唯一不认引导文件的命令：用户在 `topos init` 里把数据根填成
+   * `/data/topos` 之后，`topos run` 用新的，而 `topos ws list` 去 `~/.topos` 找、
+   * 报零个工作空间，`ws use` 还把选择写进错的那棵树——选择看着成功了，
+   * 而 `run` 永远看不到它。
+   */
+  const runtime = openProcess({
+    home: resolveHome(deps.env, { homedir: deps.homedir }) ?? config.home,
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+    env: deps.env,
+  });
   try {
     if (spec.action === 'list') {
       return await listCommand(runtime, deps);

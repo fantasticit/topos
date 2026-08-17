@@ -59,6 +59,7 @@ interface Opened {
 async function open(deps: ArtifactDeps): Promise<Opened> {
   const runtime = openProcess({
     home: resolveHome(deps.env, { homedir: deps.homedir }),
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env: deps.env,
   });
   try {

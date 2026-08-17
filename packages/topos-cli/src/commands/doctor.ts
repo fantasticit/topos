@@ -147,7 +147,7 @@ export function collectSandboxFacts(env: EnvTable, homedir?: string): SandboxFac
   // 完整性要求只来自环境变量（它是一句关于**这次部署**的话，不进落盘设置），
   // 但数据根仍要认引导文件——否则自检探的是另一棵目录树里的沙箱。
   const config = readConfig(env);
-  const runtime = openProcess({ home: resolveHome(env, { homedir }), env });
+  const runtime = openProcess({ home: resolveHome(env, { homedir }), homedir, env });
   try {
     const confined = runtime.sandbox.confine(['/bin/true'], {
       mode: 'read-only',
@@ -181,6 +181,7 @@ export function collectSandboxFacts(env: EnvTable, homedir?: string): SandboxFac
 async function skillFacts(deps: DoctorDeps, config: ResolvedSettings): Promise<SkillFacts> {
   const runtime = openProcess({
     home: resolveHome(deps.env, { homedir: deps.homedir }),
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env: deps.env,
   });
   try {

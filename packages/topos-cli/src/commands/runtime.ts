@@ -44,6 +44,14 @@ import type { RunBody, RunChannel } from './serve.js';
 
 export interface ProcessOptions {
   readonly home: string | undefined;
+  /**
+   * 用户主目录（`~`）。**注入了就必须一路传到底**。
+   *
+   * 少了这一层，`home` 没给时数据根会落到 `os.homedir()/.topos`——开发者真实的
+   * 家目录。一次独立审查在跑探针时真的在审查者机器上建出了工作区并改了那份
+   * `config.json`；`ws.ts` 的注释说这事踩过两次，那是第三次。
+   */
+  readonly homedir?: string | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   /** 覆盖端点传输层。**测试注入的就是它**，生产走 `endpointTransport`。 */
   readonly modelTransport?: ModelTransport | undefined;
@@ -63,6 +71,7 @@ export interface ProcessOptions {
 export function openProcess(options: ProcessOptions): ProcessContext {
   return createProcessContext({
     home: options.home,
+    ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
     previewProviders: [createTextExcerptProvider()],
     ...(options.env === undefined ? {} : { env: options.env }),
     ...(options.modelTransport === undefined ? {} : { transport: options.modelTransport }),
