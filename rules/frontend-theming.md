@@ -118,6 +118,7 @@ return <div style={{ background: isDark ? darkBg : lightBg }} />;
 4. ❌ **禁止**在集中主题定义之外另搞一套主题色板。
 5. ✅ **必须**：需要的语义在现有变量集合里没有时，去集中主题机制里追加映射，而不是在样式文件里写 fallback。
 6. ✅ **必须**：改样式的 PR 在 review 时跑过第 6 节的 grep 黑名单。
+7. ❌ **禁止**给 antd `Button` 写 `border: 0`。antd 6 在 hover 时用 `border:` shorthand 把 `--ant-btn-border-width` 加回来，盒模型会抖 1px。覆盖只改 `background` / `color`，边框宽度留给 `src/antd-button.css`。
 
 ## 6. 验收 grep 黑名单（改样式的 PR 必跑）
 
