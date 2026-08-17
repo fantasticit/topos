@@ -180,6 +180,14 @@ export interface ToolSuiteConfig {
 
 export interface ToolSuite {
   readonly tools: readonly Tool[];
+  /**
+   * 这次装配用的工作项存储，**已经包过发布层**。
+   *
+   * 转出来是因为子代理面也要写工作项（账本），而它必须用**同一个实例**：
+   * 各造一个的话，两份 `previous` 基线互不知情，一方写完另一方下次 diff
+   * 会把早就存在的项报成一次刚发生的 `added`。不给 `work` 时是 `undefined`。
+   */
+  readonly workStore?: WorkStore | undefined;
   /** 一次运行一份：登记册与策略都在里面。 */
   readonly context: ToolContext;
   readonly policy: SandboxExecutionPolicy;
@@ -414,5 +422,6 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
     context,
     policy,
     modeSource,
+    ...(workStore === undefined ? {} : { workStore }),
   });
 }

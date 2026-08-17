@@ -45,7 +45,8 @@ import {
   writeModelDoc,
 } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
-import { acquireLock, releaseLock } from './session-lock.js';
+import { HeldLocks } from './held-locks.js';
+import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable } from './session-table.js';
 import {
@@ -158,7 +159,7 @@ export class ToposHost {
    * 往 stderr 留痕，而如果正常重启也留下同一行，真正的崩溃就淹在噪音里。
    * **留在盘上的锁，才说明上一次不是正常退出。**
    */
-  private readonly heldLocks = new Set<string>();
+  private readonly heldLocks: HeldLocks;
 
   constructor(options: HostOptions) {
     this.userId = options.userId ?? DEFAULT_USER_ID;
@@ -174,6 +175,7 @@ export class ToposHost {
     this.driver = options.driver ?? defaultDriver;
     this.transport = options.transport;
     this.env = options.env ?? process.env;
+    this.heldLocks = new HeldLocks(this.process.docs, this.pid, this.lifecycleId);
     this.wireGates();
   }
 
@@ -499,8 +501,7 @@ export class ToposHost {
       throw new HostError('NO_WORKSPACE', '没有选中的工作区。');
     }
     const id = sessionId ?? randomUUID();
-    await acquireLock(this.process.docs, id, this.pid);
-    this.heldLocks.add(id);
+    await this.heldLocks.acquire(id);
     const session = this.sessions.create(id, workspace);
     this.emitStatus(id, 'idle');
     return session;
@@ -527,11 +528,23 @@ export class ToposHost {
     }
     try {
       const workspace = await this.workspaceOf(workspaceId);
-      if (!force && !(await listSessionIds(workspace)).includes(sessionId)) {
-        return;
+      /*
+       * **存在性判定 force 也要过。** force 跳过的只是「持有者还活着」那一条。
+       * 连这条一起跳过的话，一个敲错的标识会被当场造成一个新会话加一把新锁，
+       * 而那正是上面那段注释说不许发生的事——只不过换成从接管这条路进来。
+       *
+       * 盘上没有日志时**还要看一眼锁**：接管针对的正是"别人正握着"，而一条刚
+       * 建起来、还没说过话的会话在盘上什么都没有，只有那把锁能证明它存在。
+       */
+      if (!(await listSessionIds(workspace)).includes(sessionId)) {
+        if (!force) {
+          return;
+        }
+        if ((await readLock(this.process.docs, sessionId)) === null) {
+          throw new HostError('SESSION_NOT_FOUND', `会话 ${sessionId} 不存在。`);
+        }
       }
-      await acquireLock(this.process.docs, sessionId, this.pid, { force });
-      this.heldLocks.add(sessionId);
+      await this.heldLocks.acquire(sessionId, { force });
       if (this.sessions.get(sessionId) === undefined) {
         this.sessions.create(sessionId, workspaceId);
       }
@@ -575,8 +588,7 @@ export class ToposHost {
     this.sessions.remove(sessionId);
     this.dropJournal(sessionId);
     this.writeLocks.releaseAll(sessionId);
-    this.heldLocks.delete(sessionId);
-    await releaseLock(this.process.docs, sessionId);
+    await this.heldLocks.release(sessionId);
     if (workspaceId !== null && workspaceId !== undefined) {
       const workspace = await this.workspaceOf(workspaceId);
       if (typeof workspace.events.drop === 'function') {
@@ -595,17 +607,7 @@ export class ToposHost {
    * 失败只记一行 stderr：进程正在退出，没有别的地方还能说话。
    */
   async releaseSessionLocks(): Promise<void> {
-    for (const sessionId of [...this.heldLocks]) {
-      this.heldLocks.delete(sessionId);
-      try {
-        await releaseLock(this.process.docs, sessionId);
-      } catch (error: unknown) {
-        process.stderr.write(
-          `[topos-host] 交还会话 ${sessionId} 的锁失败：${String(error)}。` +
-            '下次启动会把它当作死锁接管。\n',
-        );
-      }
-    }
+    await this.heldLocks.releaseAll();
   }
 
   interruptSession(sessionId: string): { ok: true } {

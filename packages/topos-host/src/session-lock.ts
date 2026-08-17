@@ -63,6 +63,8 @@ export interface AcquireLockOptions {
    * 让用户点一下，是把"我知道另一边是我自己"这个判断交给唯一有资格做它的人。
    */
   readonly force?: boolean | undefined;
+  /** 这一次进程的身份（`ToposHost.lifecycleId`）。见 `SessionLockRecord.holder`。 */
+  readonly holder?: string | undefined;
   readonly now?: (() => Date) | undefined;
 }
 
@@ -111,12 +113,34 @@ export async function acquireLock(
     sessionId,
     owner: 'desktop-host',
     pid,
+    ...(options.holder === undefined ? {} : { holder: options.holder }),
     acquiredAt: now().toISOString(),
   };
   await docs.write(lockKey(sessionId), JSON.stringify(record));
   return record;
 }
 
-export async function releaseLock(docs: DocStore, sessionId: string): Promise<void> {
+/**
+ * 交还锁。**只交还自己那把。**
+ *
+ * 无条件删除会在两条路上删掉别人的锁：强制接管改了锁文件却不通知原持有者
+ * （原持有者的名册里还留着它），以及 pid 被系统回收之后顶着旧号的新进程。
+ * 删掉之后下一个进程看到的是"没有锁"，于是静默取锁——两个活着的写者同时写
+ * 一份只追加日志，而 EventStore 层没有任何 fencing。
+ *
+ * 不给 `holder` 时退回无条件删除：调用方明确表示"这把就是要删"（用例与
+ * 手工清理走这条）。**产线路径一律带上它。**
+ */
+export async function releaseLock(
+  docs: DocStore,
+  sessionId: string,
+  holder?: string,
+): Promise<void> {
+  if (holder !== undefined) {
+    const existing = await readLock(docs, sessionId);
+    if (existing !== null && existing.holder !== holder) {
+      return;
+    }
+  }
   await docs.delete(lockKey(sessionId));
 }

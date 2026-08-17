@@ -525,7 +525,13 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
           run,
           config,
           // 把**装好的那批工具**一并交下去：专家白名单要裁的就是它们。
-          { ...config.subagent, inheritedTools: suite.tools },
+          {
+            ...config.subagent,
+            inheritedTools: suite.tools,
+            // **同一个实例**：各造一份的话两边基线互不知情，一方写完
+            // 另一方下次 diff 会把早就存在的项报成一次刚发生的新增。
+            ...(suite.workStore === undefined ? {} : { workStore: suite.workStore }),
+          },
           suite.tools.map((tool) => tool.name),
         );
   const model = modelClientOf(run, config);

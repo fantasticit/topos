@@ -61,9 +61,11 @@ jobs:
             libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
             build-essential curl wget file libxdo-dev libssl-dev patchelf
 
+      # **不要在这里写 version。** action-setup v4 同时读这个输入和根
+      # `package.json` 的 `packageManager`，两个字符串不相等就直接抛
+      # 「Multiple versions of pnpm specified」——`"10"` 与 `"pnpm@10.0.0"`
+      # 正是不相等，四个 runner 会全部停在这一步。让它读 packageManager。
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - uses: actions/setup-node@v4
         with:

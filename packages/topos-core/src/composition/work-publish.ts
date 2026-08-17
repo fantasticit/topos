@@ -49,7 +49,13 @@ export function workItemViewOf(item: WorkItem): WorkItemView {
             reason: waiver.reason,
           })),
         }),
-  } as WorkItemView;
+    /*
+     * `satisfies` 而不是 `as`：一个裸断言会把**所有**不匹配一并压掉。运行时的
+     * 状态集与协议视图的状态集今天内容相同，哪天运行时加一档而协议没跟，
+     * `as` 会静默把一个非法值发上线——而运行时与协议分家的全部意义，
+     * 正是让那件事在编译期就红。
+     */
+  } satisfies WorkItemView;
 }
 
 /**

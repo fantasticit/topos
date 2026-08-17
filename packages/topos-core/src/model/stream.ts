@@ -192,7 +192,17 @@ function reportPending(
   if (pending === undefined || events === undefined) {
     return;
   }
-  events({ type: 'tool.pending', callId, name: pending.name, bytes: pending.json.length });
+  /*
+   * **字节数就是字节数。** 协议次版本 11 的字段说明写的是"已收到的入参字节数"，
+   * 而 `String.length` 是 UTF-16 码元数——一段中文入参会被低估约三分之二，
+   * 界面上"接收入参 12 B"对应的其实是三十多个字节。
+   */
+  events({
+    type: 'tool.pending',
+    callId,
+    name: pending.name,
+    bytes: Buffer.byteLength(pending.json, 'utf8'),
+  });
 }
 
 /**

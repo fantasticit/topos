@@ -26,6 +26,7 @@ import {
 } from '../subagent/index.js';
 import { createSubagentTools } from '../tools/index.js';
 import type { Tool } from '../tools/index.js';
+import type { WorkStore } from '../work/index.js';
 
 import {
   subagentReportEvent,
@@ -38,6 +39,19 @@ import type { AgentConfig } from './agent.js';
 import type { RunContext } from './run.js';
 import { createChildSessionStarter, type ChildSessionStarterOptions } from './subagent.js';
 import { createWorkStoreFor } from './tools.js';
+import { publishingWorkStore } from './work-publish.js';
+
+/**
+ * 没人给 store 时现造一份，**并且包上发布层**。
+ *
+ * 独立使用子代理面（不经 `createToolSuite`）时走这条。有事件出口就包，
+ * 没有就不包——包了也没地方发。
+ */
+function publishedWorkStore(run: RunContext, base: AgentConfig): WorkStore {
+  const store = createWorkStoreFor(run);
+  const emit = base.events;
+  return emit === undefined ? store : publishingWorkStore({ store, emit });
+}
 
 export interface SubagentSuiteConfig {
   /** 专家配置的来源。**必填**：没有专家就没有子代理——它是"以什么身份去干"的答案。 */
@@ -57,6 +71,15 @@ export interface SubagentSuiteConfig {
    * （只需要名字），这一份是真的要交给子代理的那些对象。
    */
   readonly inheritedTools?: readonly Tool[] | undefined;
+  /**
+   * 工作项存储。**调用方给的是已经包过发布层的那一份**（`ToolSuite.workStore`）。
+   *
+   * 不给就现造一个并自己包上：子代理账本的写入必须也发 `work.delta`，否则
+   * 「派个 researcher 去查」建出来的工作项一帧都不上线，界面的任务列表看不到它。
+   * 但**优先用调用方那一份**——两个实例各有各的基线，一方写完另一方下次 diff
+   * 会把早就存在的项报成一次刚发生的新增。
+   */
+  readonly workStore?: WorkStore | undefined;
 }
 
 export interface SubagentSuite {
@@ -86,6 +109,78 @@ function expertResolver(
     const pending = resolveExpert({ name, source: config.experts, knownToolNames });
     cache.set(name, pending);
     return pending;
+  };
+}
+
+/**
+ * 一次子代理执行的**起与停**。
+ *
+ * 从 `createSubagentSuite` 里提出来是因为它自成一块（一个 spec 进去、一个
+ * `SubagentLaunch` 出来），而那份装配函数已经到了 100 行上限。
+ */
+function launchOne(deps: {
+  readonly spec: Parameters<SubagentRegistry['start']>[0];
+  readonly resolve: (name: string) => Promise<ResolvedExpert>;
+  readonly starter: ReturnType<typeof createChildSessionStarter>;
+  readonly emit: (event: SubagentEvent) => void;
+}): SubagentLaunch {
+  const { spec, resolve, starter, emit } = deps;
+  let abort: ((reason?: string) => void) | undefined;
+  /*
+   * **在专家解析完成之前被叫停，也得算数。**
+   *
+   * `abort` 要等 `starter()` 返回才有值，而专家配置是从盘上读的：用户在
+   * `subagent_start` 之后立刻按停止，那一下打在 `undefined` 上，子代理照常
+   * 起来跑完，账本还会把它记成一次正常完成的执行。
+   */
+  const stop: { requested: boolean; reason: string | undefined } = {
+    requested: false,
+    reason: undefined,
+  };
+  const done = (async () => {
+    const expert = await resolve(spec.expert).catch((error: unknown) => {
+      throw error instanceof Error ? error : new Error(String(error));
+    });
+    if (stop.requested) {
+      return { ok: false as const, summary: '', reason: stop.reason ?? '被中断' };
+    }
+    /*
+     * **专家解析成功之后才报"起来了"**：名字拼错时它从来没跑起来过，
+     * 报一条 `started` 再报一条 `failed`，界面上会先闪出一个根本不存在的子代理。
+     */
+    emit(
+      subagentStartedEvent({
+        id: spec.id,
+        expert: spec.expert,
+        mode: spec.mode,
+        task: spec.task,
+      }),
+    );
+    /*
+     * 上面那次检查与这里之间**没有 await**（`emit` 与 `starter` 都是同步的），
+     * 所以不需要在这里再补一次判断——补了也永远不会为真，而一段永远不为真的
+     * 代码会让上面那条真正的守卫在变异检验里杀不死（实测：删掉它，用例照绿）。
+     */
+    const execution = starter(spec, expert);
+    abort = execution.abort;
+    const outcome = await execution.done;
+    // 三种收场分开写：被中断、带原因收场、正常完成。**中断与失败不能合并**——
+    // 被叫停不是一次失败，混成一个会让重试策略与人的判断全建在假事实上。
+    if (outcome.aborted) {
+      return { ok: false as const, summary: outcome.summary, reason: outcome.reason ?? '被中断' };
+    }
+    if (outcome.reason !== undefined) {
+      return { ok: false as const, summary: outcome.summary, reason: outcome.reason };
+    }
+    return { ok: true as const, summary: outcome.summary };
+  })();
+  return {
+    done,
+    abort: (reason?: string) => {
+      stop.requested = true;
+      stop.reason = reason;
+      abort?.(reason);
+    },
   };
 }
 
@@ -145,45 +240,12 @@ export function createSubagentSuite(
    * 怎么了"，而"专家名拼错了"正是它该记下来的一种收场——抛出去的话，
    * 工作项会停在进行中，而它从来没跑起来过。
    */
-  const launch = (spec: Parameters<SubagentRegistry['start']>[0]): SubagentLaunch => {
-    let abort: ((reason?: string) => void) | undefined;
-    const done = (async () => {
-      const expert = await resolve(spec.expert).catch((error: unknown) => {
-        throw error instanceof Error ? error : new Error(String(error));
-      });
-      /*
-       * **专家解析成功之后才报"起来了"**：名字拼错时它从来没跑起来过，
-       * 报一条 `started` 再报一条 `failed`，界面上会先闪出一个根本不存在的子代理。
-       */
-      emit(
-        subagentStartedEvent({
-          id: spec.id,
-          expert: spec.expert,
-          mode: spec.mode,
-          task: spec.task,
-        }),
-      );
-      const execution = starter(spec, expert);
-      abort = execution.abort;
-      const outcome = await execution.done;
-      // 三种收场分开写：被中断、带原因收场、正常完成。**中断与失败不能合并**——
-      // 被叫停不是一次失败，混成一个会让重试策略与人的判断全建在假事实上。
-      if (outcome.aborted) {
-        return { ok: false as const, summary: outcome.summary, reason: outcome.reason ?? '被中断' };
-      }
-      if (outcome.reason !== undefined) {
-        return { ok: false as const, summary: outcome.summary, reason: outcome.reason };
-      }
-      return { ok: true as const, summary: outcome.summary };
-    })();
-    return {
-      done,
-      abort: (reason?: string) => abort?.(reason),
-    };
-  };
+  const launch = (spec: Parameters<SubagentRegistry['start']>[0]): SubagentLaunch =>
+    launchOne({ spec, resolve, starter, emit });
 
+  const workStore = config.workStore ?? publishedWorkStore(run, base);
   const registry = createSubagentRegistry({
-    store: createWorkStoreFor(run),
+    store: workStore,
     launch,
     lifecycleId: config.lifecycleId,
     ...(config.maxDepth === undefined ? {} : { maxDepth: config.maxDepth }),
@@ -220,7 +282,7 @@ export function createSubagentSuite(
     inbox,
     tools: createSubagentTools({
       registry,
-      work: createWorkStoreFor(run),
+      work: workStore,
       newId: config.newId,
     }),
     attach(): Disposer {

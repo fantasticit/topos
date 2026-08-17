@@ -16,6 +16,14 @@
 export const SYSTEM_CONFIG_KEY = 'config.json';
 
 /**
+ * 读不出来的那份系统配置存档到这里。
+ *
+ * 解析失败时运行时退回"还没配过"以保证客户端起得来，而它下游是**读改写**——
+ * 没有这份存档，用户手改配置打错一个字符就等于永久丢掉模型档案与明文密钥。
+ */
+export const SYSTEM_CONFIG_DAMAGED_KEY = 'config.damaged.json';
+
+/**
  * 资产正文的固定文件名。
  *
  * 宿主要往 `<ws>/skills/` 里装东西、要扫目录列清单，就得知道运行时按什么名字去读它。

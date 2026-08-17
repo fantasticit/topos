@@ -41,6 +41,17 @@ export interface SessionLockRecord {
   readonly sessionId: string;
   readonly owner: 'desktop-host';
   readonly pid: number;
+  /**
+   * **哪一次进程**持有它（`ToposHost.lifecycleId`）。
+   *
+   * 只记 pid 不够用，两处会出事：一是强制接管改了锁文件却不通知原持有者，
+   * 原持有者一收场就照着自己的名册把别人那把删了；二是 pid 会被系统回收，
+   * 顶着旧号的无关进程会把上一次开机留下的锁当自己的删掉。
+   *
+   * 旧锁文件没有这个字段（`undefined`）——那种锁交还时一律不动，宁可留一把
+   * 死锁让下次启动按存活性接管，也不要删掉一把可能是别人的。
+   */
+  readonly holder?: string;
   readonly acquiredAt: string;
 }
 

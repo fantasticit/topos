@@ -34,7 +34,7 @@
  *     一次手滑的重装把用户改过的技能抹掉，没有任何地方留得下痕迹。
  */
 import { execFile } from 'node:child_process';
-import { cp, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -162,7 +162,14 @@ export async function installSkills(spec: InstallSpec): Promise<readonly string[
     if (spec.as !== undefined && found.length > 1) {
       throw new Error(`指定名字只能用在单个技能上，而这个源里有 ${String(found.length)} 个。`);
     }
-    const installed: string[] = [];
+    /*
+     * **先把整批都校验完，再动盘上任何一个字节。**
+     *
+     * 逐个"校验一个装一个"会在第 k+1 个撞上名字时留下前 k 个已经落盘的技能，
+     * 而调用方只看到一个异常——用户以为一个都没装，模型此后却已经在照着
+     * 那前 k 份干活。
+     */
+    const plan: { name: string; dir: string; destination: string }[] = [];
     for (const [rawName, dir] of found) {
       const name = spec.as ?? rawName;
       assertName(name);
@@ -170,13 +177,52 @@ export async function installSkills(spec: InstallSpec): Promise<readonly string[
       if (!spec.force && (await isDirectory(destination))) {
         throw new Error(`已经装过 ${name} 了。要换成这一份得显式覆盖。`);
       }
-      // 覆盖前先清干净：`cp` 不删旧文件，混着两个版本的技能比哪一版都糟。
-      await rm(destination, { recursive: true, force: true });
-      await cp(dir, destination, { recursive: true });
-      installed.push(name);
+      plan.push({ name, dir, destination });
     }
-    return installed;
+    return await swapIntoPlace(plan, spec.skillsDir);
   } finally {
     await fetched.cleanup();
+  }
+}
+
+/** 中转目录的前缀。落在 `skillsDir` 里面是为了 `rename` 不跨设备。 */
+const STAGING_PREFIX = '.topos-installing-';
+
+/**
+ * 把整批技能**先拷进同一个文件系统上的中转目录，再逐个换上去**。
+ *
+ * 这一步同时堵住两件事：
+ *
+ *  - **源即落点**。`skill add ./skills/foo --force` 时 `destination` 就是源，
+ *    原来的"先 `rm` 再 `cp`"会先把源删掉，再从一个不存在的目录读——用户拿到
+ *    一行 ENOENT，技能没了。把源先拷进中转，`rm` 删的就只是一份已有备份的东西。
+ *  - **批量的半途而废**。拷贝是最容易失败的那一步（盘满、权限、坏链接），
+ *    全部拷完再换，失败时盘上一个字节都没动。
+ *
+ * 换的那一步仍不是真正的原子（N 次 `rename` 之间可能被断电切开），但它把窗口
+ * 从"一次完整的递归复制"压到"一次目录改名"。真要更强得引入两阶段提交，
+ * 而那对一次技能安装不成比例。
+ */
+async function swapIntoPlace(
+  plan: readonly { name: string; dir: string; destination: string }[],
+  skillsDir: string,
+): Promise<readonly string[]> {
+  await mkdir(skillsDir, { recursive: true });
+  const staging = await mkdtemp(path.join(skillsDir, STAGING_PREFIX));
+  try {
+    const staged: { name: string; from: string; destination: string }[] = [];
+    for (const item of plan) {
+      const from = path.join(staging, item.name);
+      await cp(item.dir, from, { recursive: true });
+      staged.push({ name: item.name, from, destination: item.destination });
+    }
+    for (const item of staged) {
+      // 覆盖前先清干净：`cp` 不删旧文件，混着两个版本的技能比哪一版都糟。
+      await rm(item.destination, { recursive: true, force: true });
+      await rename(item.from, item.destination);
+    }
+    return staged.map((item) => item.name);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
   }
 }

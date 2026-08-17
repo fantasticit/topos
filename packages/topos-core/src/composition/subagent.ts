@@ -170,7 +170,17 @@ export function createChildSessionStarter(
     const session = openSessionContext(parent.session.workspace, {
       sessionId: childSessionIdOf(parent.session.sessionId, spec.id),
     });
-    const run = beginRun(session, { runId: `${parent.runId}-sub-${spec.id}` });
+    /*
+     * **把父运行的中止信号接下去。** `beginRun` 本来就做单向转发，此前只是没给它。
+     *
+     * 不给的后果：父运行被中止（用户按停、连接断了、宿主收场）时，在飞的子代理
+     * 有自己的 `AbortController` 却没有任何东西连过去——它会一路跑完。
+     * `DEFAULT_MAX_TURNS` 抬到 1000 之后，一个跑飞的子代理的账单是原来的五十倍。
+     */
+    const run = beginRun(session, {
+      runId: `${parent.runId}-sub-${spec.id}`,
+      signal: parent.signal,
+    });
 
     const config = childAgentConfig(base, expert, options);
 

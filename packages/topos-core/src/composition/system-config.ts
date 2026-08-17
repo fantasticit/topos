@@ -25,17 +25,17 @@
  * 文件的唯一好处是"配置可以随便看"，而那个好处换来的是两份文件必须同步——
  * 少同步一次，界面上就会出现一个有档案没密钥的模型。
  */
-import { SYSTEM_CONFIG_KEY } from '../protocol/paths.js';
+import { SYSTEM_CONFIG_DAMAGED_KEY, SYSTEM_CONFIG_KEY } from '../protocol/paths.js';
 import type { DocStore } from '../store/types.js';
 
-import { EMPTY_MODEL_DOC, type ModelProfileDoc } from './model-profiles.js';
+import { EMPTY_MODEL_DOC, type ModelProfile, type ModelProfileDoc } from './model-profiles.js';
 
 /**
  * 系统配置的文档键。**定义在协议层**（`protocol/paths.ts`）：界面也要拿它告诉用户
  * "你的配置在哪"，而界面只引得到 `@topos/core/protocol`。两处各写一份字面量的下场是
  * 改了键名运行时读新的、界面显示旧的，用户照着界面去找会扑空。
  */
-export { SYSTEM_CONFIG_KEY } from '../protocol/paths.js';
+export { SYSTEM_CONFIG_DAMAGED_KEY, SYSTEM_CONFIG_KEY } from '../protocol/paths.js';
 
 export const SYSTEM_CONFIG_VERSION = 1;
 
@@ -84,10 +84,33 @@ export async function readSystemConfig(docs: DocStore): Promise<SystemConfig> {
     return {
       version: typeof parsed.version === 'number' ? parsed.version : SYSTEM_CONFIG_VERSION,
       models: modelsOf(parsed.models),
-      workspaces: Array.isArray(parsed.workspaces) ? parsed.workspaces : [],
+      workspaces: entriesOf(parsed.workspaces),
     };
   } catch {
+    await quarantine(docs, raw);
     return EMPTY_SYSTEM_CONFIG;
+  }
+}
+
+/**
+ * 把读不出来的那份字节**原样存档**，再退回空表。
+ *
+ * 退回空表本身是对的（见上），但它下游是读改写：`openWorkspaceContext` 每次新建
+ * 工作区都读一遍、加一条、写回去。少了这一步，用户手改配置多打一个逗号之后，
+ * 下一次启动就把模型档案、明文密钥、既有工作空间登记全部覆盖掉，而"我明明配过
+ * 密钥"这句话再也找不到对证。
+ *
+ * 存档失败不许连累启动：那只是少一份备份，而抛出去就是客户端起不来。
+ */
+async function quarantine(docs: DocStore, raw: string): Promise<void> {
+  try {
+    await docs.write(SYSTEM_CONFIG_DAMAGED_KEY, raw);
+    process.stderr.write(
+      `[topos] ${SYSTEM_CONFIG_KEY} 解析不了，已存档到 ${SYSTEM_CONFIG_DAMAGED_KEY}，` +
+        '本次按"还没配过"启动。\n',
+    );
+  } catch {
+    // 存不下就算了，见上。
   }
 }
 
@@ -97,9 +120,29 @@ function modelsOf(raw: Partial<ModelProfileDoc> | undefined): ModelProfileDoc {
   }
   return {
     currentId: typeof raw.currentId === 'string' ? raw.currentId : null,
-    profiles: Array.isArray(raw.profiles) ? raw.profiles : [],
+    profiles: Array.isArray(raw.profiles) ? raw.profiles.filter(isRecordWithId<ModelProfile>) : [],
     secrets: typeof raw.secrets === 'object' && raw.secrets !== null ? raw.secrets : {},
   };
+}
+
+/**
+ * 数组里的元素**逐个校验**。
+ *
+ * `JSON.parse(raw) as Partial<SystemConfig>` 那个断言把"元素可以是任意 JSON 值"
+ * 从类型系统里抹掉了：`[null, {...}]` 会让下游读 `null.id` 当场抛，而那个抛发生在
+ * 启动路径上——一个手改坏的数组元素等于整个客户端起不来。挑掉不合规的那几条，
+ * 剩下的照常认。
+ */
+function entriesOf(raw: unknown): readonly WorkspaceEntry[] {
+  return Array.isArray(raw) ? raw.filter(isRecordWithId<WorkspaceEntry>) : [];
+}
+
+function isRecordWithId<T>(value: unknown): value is T {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { id?: unknown }).id === 'string'
+  );
 }
 
 export async function writeSystemConfig(docs: DocStore, config: SystemConfig): Promise<void> {
