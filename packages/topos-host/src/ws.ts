@@ -3,6 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const OP_CONT = 0x0;
 const OP_TEXT = 0x1;
 const OP_CLOSE = 0x8;
 const OP_PING = 0x9;
@@ -42,7 +43,9 @@ function encodeFrame(opcode: number, payload: Buffer): Buffer {
   return Buffer.concat([header, payload]);
 }
 
-function decodeFrame(buffer: Buffer): { opcode: number; payload: Buffer; rest: Buffer } | null {
+function decodeFrame(
+  buffer: Buffer,
+): { opcode: number; fin: boolean; payload: Buffer; rest: Buffer } | null {
   if (buffer.length < 2) {
     return null;
   }
@@ -51,6 +54,7 @@ function decodeFrame(buffer: Buffer): { opcode: number; payload: Buffer; rest: B
   if (byte1 === undefined || byte2 === undefined) {
     return null;
   }
+  const fin = (byte1 & 0x80) !== 0;
   const opcode = byte1 & 0x0f;
   const masked = (byte2 & 0x80) !== 0;
   let length = byte2 & 0x7f;
@@ -86,7 +90,33 @@ function decodeFrame(buffer: Buffer): { opcode: number; payload: Buffer; rest: B
     }
     payload = unmasked;
   }
-  return { opcode, payload, rest: buffer.subarray(offset + maskLength + length) };
+  return { opcode, fin, payload, rest: buffer.subarray(offset + maskLength + length) };
+}
+
+/**
+ * RFC 6455：一条文本消息可以拆成「TEXT + CONTINUATION*」。WKWebView 对大
+ * 载荷就会这么拆；把每一帧当完整消息，JSON-RPC 会在第一片上直接解析失败。
+ */
+function takeCompleteText(
+  pending: Buffer[] | null,
+  opcode: number,
+  fin: boolean,
+  payload: Buffer,
+): { pending: Buffer[] | null; text: string | undefined } {
+  if (opcode === OP_TEXT) {
+    if (!fin) {
+      return { pending: [payload], text: undefined };
+    }
+    return { pending: null, text: payload.toString('utf8') };
+  }
+  if (opcode !== OP_CONT || pending === null) {
+    return { pending, text: undefined };
+  }
+  const parts = [...pending, payload];
+  if (!fin) {
+    return { pending: parts, text: undefined };
+  }
+  return { pending: null, text: Buffer.concat(parts).toString('utf8') };
 }
 
 export function completeHandshake(request: IncomingMessage, socket: Duplex): void {
@@ -114,6 +144,7 @@ export type WsErrorHandler = (error: unknown) => void;
 
 export function attachWs(socket: Duplex, onText: TextHandler, onError?: WsErrorHandler): WsSocket {
   let buffer: Buffer = Buffer.alloc(0);
+  let pending: Buffer[] | null = null;
   let closed = false;
 
   const send = (text: string): void => {
@@ -152,23 +183,27 @@ export function attachWs(socket: Duplex, onText: TextHandler, onError?: WsErrorH
         socket.write(encodeFrame(OP_PONG, frame.payload));
         continue;
       }
-      if (frame.opcode === OP_TEXT) {
-        /*
-         * **必须接住**。
-         *
-         * `onText` 是异步的，此前这里是 `void onText(...)`——丢掉那个 promise，
-         * 它 reject 时就是一个无人处理的 rejection，而 Node 22 对此的默认反应是
-         * 打印堆栈并**退出进程**。实测撞到过：客户端订阅一个内存里没有的会话，
-         * 处理函数抛出，整个 sidecar 连同其余所有会话一起死，用户看到的是一串
-         * `ECONNRESET`。
-         *
-         * 一条坏消息只该毁掉它自己：**连接留着，后一条照常处理**。
-         */
-        // `TextHandler` 允许同步返回，因此包一层再接——同步抛出同样要接住。
-        void (async () => onText(frame.payload.toString('utf8')))().catch((error: unknown) => {
-          onError?.(error);
-        });
+      const taken = takeCompleteText(pending, frame.opcode, frame.fin, frame.payload);
+      pending = taken.pending;
+      if (taken.text === undefined) {
+        continue;
       }
+      const text = taken.text;
+      /*
+       * **必须接住**。
+       *
+       * `onText` 是异步的，此前这里是 `void onText(...)`——丢掉那个 promise，
+       * 它 reject 时就是一个无人处理的 rejection，而 Node 22 对此的默认反应是
+       * 打印堆栈并**退出进程**。实测撞到过：客户端订阅一个内存里没有的会话，
+       * 处理函数抛出，整个 sidecar 连同其余所有会话一起死，用户看到的是一串
+       * `ECONNRESET`。
+       *
+       * 一条坏消息只该毁掉它自己：**连接留着，后一条照常处理**。
+       */
+      // `TextHandler` 允许同步返回，因此包一层再接——同步抛出同样要接住。
+      void (async () => onText(text))().catch((error: unknown) => {
+        onError?.(error);
+      });
     }
   });
 

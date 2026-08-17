@@ -75,4 +75,82 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
       ).toBe(pictured.id);
     });
   });
+
+  it('清单是空的、只记得皮肤标识时，灌回失败也不准把原生写回去', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        host.calls.push({ method, ...(params === undefined ? {} : { params }) });
+        return { appearance: { scheme: pictured.appearance, skinId: pictured.id } };
+      }
+      if (method === 'desktop.skin.list') {
+        host.calls.push({ method, ...(params === undefined ? {} : { params }) });
+        return [];
+      }
+      return original(method, params);
+    };
+
+    function Harness() {
+      const [bridge, setBridge] = useState<HostBridge | undefined>();
+      const [state, dispatch] = useReducer(reduceApp, initialState());
+      useAppearanceSync(
+        bridge,
+        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        dispatch,
+      );
+      useEffect(() => {
+        setBridge(host);
+      }, []);
+      return <span data-scheme={state.scheme} />;
+    }
+
+    render(<Harness />);
+    await waitFor(() => {
+      expect(document.querySelector('[data-scheme]')?.getAttribute('data-scheme')).toBe(
+        pictured.appearance,
+      );
+    });
+    expect(
+      host.calls
+        .filter((entry) => entry.method === 'desktop.remember-appearance')
+        .map((entry) => entry.params?.skinId),
+    ).not.toContain('native');
+  });
+
+  it('灌回结束之后选中用户皮肤，会把清单写给宿主', async () => {
+    const host = createFakeHost();
+    let apply!: (skin: typeof pictured) => void;
+
+    function Harness() {
+      const [bridge, setBridge] = useState<HostBridge | undefined>();
+      const [state, dispatch] = useReducer(reduceApp, initialState());
+      apply = (skin) => {
+        dispatch({ type: 'skin', skin });
+      };
+      useAppearanceSync(
+        bridge,
+        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        dispatch,
+      );
+      useEffect(() => {
+        setBridge(host);
+      }, []);
+      return <span data-scheme={state.scheme} data-skin={state.skin.id} />;
+    }
+
+    render(<Harness />);
+    await waitFor(() => {
+      expect(host.calls.some((entry) => entry.method === 'desktop.settings')).toBe(true);
+    });
+    await waitFor(() => {
+      expect(document.querySelector('[data-scheme]')).not.toBeNull();
+    });
+    apply(pictured);
+    await waitFor(() => {
+      expect(host.calls.some((entry) => entry.method === 'desktop.skin.save')).toBe(true);
+    });
+    const saved = host.calls.find((entry) => entry.method === 'desktop.skin.save');
+    expect(saved?.params?.id).toBe(pictured.id);
+  });
 });

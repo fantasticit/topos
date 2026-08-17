@@ -5,26 +5,25 @@ import type { SkinManifest } from './skin.js';
 export async function pullAppearance(
   bridge: HostBridge,
   dispatch: (action: AppAction) => void,
-): Promise<void> {
+): Promise<{ listed: readonly string[] }> {
   const settings = asSettings(await bridge.call('desktop.settings'));
   const skins = asSkins(await bridge.call('desktop.skin.list').catch(() => []));
   dispatch({ type: 'hydrate-appearance', skins, appearance: settings });
+  return { listed: skins.map((skin) => skin.id) };
 }
 
 export type AppearanceSnapshot = Pick<AppState, 'scheme' | 'font' | 'typeSize' | 'skin'>;
 
 export async function pushAppearance(bridge: HostBridge, state: AppearanceSnapshot): Promise<void> {
-  await bridge
-    .call('desktop.remember-appearance', {
-      scheme: state.scheme,
-      font: state.font,
-      typeSize: state.typeSize,
-      skinId: state.skin.id,
-    })
-    .catch(() => undefined);
   if (state.skin.origin === 'user') {
-    await bridge.call('desktop.skin.save', { ...state.skin }).catch(() => undefined);
+    await bridge.call('desktop.skin.save', { ...state.skin });
   }
+  await bridge.call('desktop.remember-appearance', {
+    scheme: state.scheme,
+    font: state.font,
+    typeSize: state.typeSize,
+    skinId: state.skin.id,
+  });
 }
 
 function asSettings(value: unknown): {
