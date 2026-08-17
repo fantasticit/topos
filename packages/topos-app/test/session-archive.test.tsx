@@ -170,7 +170,7 @@ describe('侧栏上的归档入口', () => {
     expect(document.querySelector('[data-archive-session]')).toBeNull();
   });
 
-  it('任务行不是 antd 按钮——hover 不得去改它的内边距', () => {
+  it('任务行是 antd 按钮', () => {
     render(
       <AppSidebar
         state={{ ...initialState(), sessions: [session('s1')] }}
@@ -181,14 +181,14 @@ describe('侧栏上的归档入口', () => {
     );
 
     const row = document.querySelector('[data-session="s1"]');
-    expect(row?.className.includes('ant-btn')).toBe(false);
+    expect(row?.className.includes('ant-btn')).toBe(true);
   });
 
-  it('一级导航不是 antd 按钮——hover 不得去改它的内边距', () => {
+  it('一级导航是 antd 按钮', () => {
     render(<AppSidebar state={initialState()} dispatch={() => undefined} workspaces={[]} />);
 
     const nav = document.querySelector('[data-nav="library"]');
     expect(nav?.tagName).toBe('BUTTON');
-    expect(nav?.className.includes('ant-btn')).toBe(false);
+    expect(nav?.className.includes('ant-btn')).toBe(true);
   });
 });

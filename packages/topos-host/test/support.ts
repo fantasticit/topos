@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { ModelTransport } from '@topos/core';
+import type { ModelTransport, SandboxSelector } from '@topos/core';
 
 import { ToposHost, type RunDriver } from '@/host.js';
 
@@ -20,6 +20,12 @@ export async function withHost<T>(
     transport?: ModelTransport;
     /** 环境表。**不给即空表**——不能让宿主进程的 `TOPOS_*` 漏进用例。 */
     env?: Readonly<Record<string, string | undefined>>;
+    /**
+     * 沙箱接缝。**验"沙箱不可用之后会怎样"时用它**：这台机器上沙箱是可用的，
+     * 于是那一整条路（工具当场失败 → never-ran → 终止运行）在本机走不到，
+     * 而它正是 Windows 用户实测撞上的那一条。
+     */
+    sandbox?: SandboxSelector;
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -32,6 +38,7 @@ export async function withHost<T>(
      * 主目录下建出一堆目录。实测踩过两次，第二次留下了二十个空目录。
      */
     homedir: home,
+    ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     env: options.env ?? {},
     ...(options.transport === undefined ? {} : { transport: options.transport }),
     ...(options.driver === undefined ? {} : { driver: options.driver }),

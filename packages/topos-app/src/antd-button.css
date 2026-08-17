@@ -1,0 +1,11 @@
+/*
+ * antd 6 在 :hover / :active 用整条 `border:` shorthand：
+ *   border: var(--ant-btn-border-width) var(--ant-btn-border-style) var(--ant-btn-border-color-hover)
+ * 自定义样式一旦写 `border: 0`，这条规则会在 hover 时把 1px 加回来，盒模型抖 1px。
+ * 宽度和样式钉在同一组变量上，hover 只允许改颜色。覆盖请改 background / color，不要清边框宽度。
+ */
+.ant-btn:not(:disabled):not(.ant-btn-disabled):hover,
+.ant-btn:not(:disabled):not(.ant-btn-disabled):active {
+  border-width: var(--ant-btn-border-width) !important;
+  border-style: var(--ant-btn-border-style) !important;
+}

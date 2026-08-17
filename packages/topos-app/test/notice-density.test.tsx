@@ -68,7 +68,8 @@ describe('连着的同码提示合并', () => {
   it('不同码的不合并——那是两件事', () => {
     const transcript = feed([
       retry(1, 1),
-      event(2, { type: 'notice', level: 'warn', code: 'MODEL_USAGE_FILLED', message: '用量补零' }),
+      // 换一个码：`MODEL_USAGE_FILLED` 现在刻意不进屏幕（见 notice-muted.test.ts）。
+      event(2, { type: 'notice', level: 'warn', code: 'MODEL_DEGRADED', message: '降级' }),
     ]);
 
     const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);

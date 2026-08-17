@@ -1,8 +1,9 @@
-import { useEffect, useRef, type Ref } from 'react';
+import { useEffect, useRef } from 'react';
+import { Button } from 'antd';
 import { Sparkles, UserRound } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-import type { SlashPick, SlashPickKind } from './slash-picker.js';
+import { revealInView, type SlashPick, type SlashPickKind } from './slash-picker.js';
 import { cx } from './cx.js';
 import styles from './slash-picker.module.css';
 
@@ -22,15 +23,16 @@ export function SlashPicker(props: {
   onHover: (index: number) => void;
   onPick: (item: SlashPick) => void;
 }) {
-  const activeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const node = activeRef.current;
-    if (node !== null && typeof node.scrollIntoView === 'function') {
-      node.scrollIntoView({ block: 'nearest' });
+    const panel = panelRef.current;
+    const row = panel?.querySelector('[data-slash-active="true"]');
+    if (panel !== null && row instanceof HTMLElement) {
+      revealInView(panel, row);
     }
-  }, [props.active]);
+  }, [props.active, props.items]);
   return (
-    <div className={styles.panel} data-slash-menu="true" role="listbox">
+    <div ref={panelRef} className={styles.panel} data-slash-menu="true" role="listbox">
       {SECTIONS.map((section) => {
         const rows = props.items
           .map((item, index) => ({ item, index }))
@@ -46,7 +48,6 @@ export function SlashPicker(props: {
                 item={item}
                 index={index}
                 active={index === props.active}
-                activeRef={index === props.active ? activeRef : undefined}
                 onHover={props.onHover}
                 onPick={props.onPick}
               />
@@ -62,21 +63,22 @@ function SlashRow(props: {
   item: SlashPick;
   index: number;
   active: boolean;
-  activeRef: Ref<HTMLButtonElement> | undefined;
   onHover: (index: number) => void;
   onPick: (item: SlashPick) => void;
 }) {
   const Icon = ICONS[props.item.kind];
   return (
-    <button
-      ref={props.activeRef}
-      type="button"
+    <Button
+      type="text"
+      htmlType="button"
+      block
       role="option"
       className={cx(styles.row, props.active && styles.rowActive)}
       aria-selected={props.active}
       data-asset-id={props.item.id}
       data-asset-kind={props.item.kind}
       {...(props.active ? { 'data-slash-active': 'true' } : {})}
+      icon={<Icon size={16} className={styles.icon ?? ''} aria-hidden="true" />}
       onMouseEnter={() => {
         props.onHover(props.index);
       }}
@@ -84,11 +86,10 @@ function SlashRow(props: {
         props.onPick(props.item);
       }}
     >
-      <Icon size={16} className={styles.icon ?? ''} aria-hidden />
       <span className={styles.title}>{props.item.title}</span>
       {props.item.summary === '' ? null : (
         <span className={styles.summary}>{props.item.summary}</span>
       )}
-    </button>
+    </Button>
   );
 }

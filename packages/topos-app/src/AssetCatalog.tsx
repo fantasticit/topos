@@ -1,4 +1,4 @@
-import { Card, Empty, Input } from 'antd';
+import { Button, Card, Empty, Input } from 'antd';
 import { Puzzle } from 'lucide-react';
 import { useState } from 'react';
 
@@ -29,14 +29,16 @@ export function CatalogTools(props: {
         </span>
       ) : null}
       {props.tab === 'skills' && props.onAddSkill !== undefined ? (
-        <button
-          type="button"
-          className={styles.toolBtn}
+        <Button
+          type="default"
+          htmlType="button"
+          size="small"
+          className={styles.toolBtn ?? ''}
           data-add-skill="true"
           onClick={props.onAddSkill}
         >
           添加技能
-        </button>
+        </Button>
       ) : null}
       {searchable ? (
         <div className={styles.toolsSearch}>
@@ -74,16 +76,18 @@ export function SkillCatalog(props: {
       {featured.length === 0 ? null : (
         <div className={styles.featured} data-skill-featured-strip="true">
           <div className={styles.featuredHead}>
-            <button
-              type="button"
-              className={styles.toolBtn}
+            <Button
+              type="default"
+              htmlType="button"
+              size="small"
+              className={styles.toolBtn ?? ''}
               data-skill-shuffle="true"
               onClick={() => {
                 setOffset((value) => value + 1);
               }}
             >
               换一批
-            </button>
+            </Button>
           </div>
           <div className={styles.featuredRow}>
             {featured.map((item) => (

@@ -2,6 +2,7 @@ import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 
 import { requestOutcomeOf, requestStatusOf, type RequestOutcomeEntry } from './pending-request.js';
+import { MUTED_NOTICES, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
 
 export type GuiRowKind =
@@ -194,6 +195,14 @@ function applyEvent(
   if (event.type === 'notice' && event.code === REPLAY_NOTICE_CODES.user) {
     return appendUserTurn(state, seq, seen, event, runId);
   }
+  /*
+   * **有些提示不占屏幕，但序号照旧记下**。
+   *
+   * 序号不能漏：漏了之后续传重发同一帧时，"这一帧见过没有"会答错。
+   */
+  if (typeof event.code === 'string' && MUTED_NOTICES.has(event.code)) {
+    return { rows: state.rows, lastSeq: seq, seen };
+  }
   if (event.type === 'message.end') {
     return freezeText(state, seq, seen, event);
   }
@@ -237,36 +246,6 @@ function applyEvent(
       },
     ],
   };
-}
-
-/**
- * 从 `error` / `notice` 里把**给人看的那部分**取出来。
- *
- * 两者的形状不同（`error` 把码与文案裹在 `error` 里，`notice` 摊平在事件上），
- * 但界面要的是同两样：一句话，和一个排障时比文案有用的码。
- *
- * 其余已知事件（`run.started` 这类）没有正文——**它们本来就不该占屏幕**，
- * 信息已经由相位与转录本身表达了。
- */
-function noticeFields(event: Record<string, unknown>): Partial<GuiRow> {
-  if (event.type === 'error') {
-    const error = typeof event.error === 'object' && event.error !== null ? event.error : {};
-    const message = (error as { message?: unknown }).message;
-    const code = (error as { code?: unknown }).code;
-    return {
-      status: 'error',
-      ...(typeof message === 'string' ? { text: message, preview: message } : {}),
-      ...(typeof code === 'string' ? { name: code } : {}),
-    };
-  }
-  if (event.type === 'notice') {
-    return {
-      ...(typeof event.level === 'string' ? { status: event.level } : {}),
-      ...(typeof event.message === 'string' ? { text: event.message, preview: event.message } : {}),
-      ...(typeof event.code === 'string' ? { name: event.code } : {}),
-    };
-  }
-  return {};
 }
 
 /**

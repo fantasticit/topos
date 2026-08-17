@@ -50,6 +50,31 @@ export function stepActive(current: number, count: number, delta: number): numbe
   return Math.min(Math.max(current + delta, 0), count - 1);
 }
 
+export interface EdgeBox {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/**
+ * 高亮行相对滚动容器该挪多少 `scrollTop`。
+ *
+ * 不能靠 `scrollIntoView`：页面根节点是 `overflow: hidden`，浏览器会去滚根而不是
+ * 清单自己那截 `overflow: auto`，上下键高亮就会掉到视口外。
+ */
+export function revealDelta(view: EdgeBox, row: EdgeBox): number {
+  if (row.bottom > view.bottom) {
+    return row.bottom - view.bottom;
+  }
+  if (row.top < view.top) {
+    return row.top - view.top;
+  }
+  return 0;
+}
+
+export function revealInView(panel: HTMLElement, row: HTMLElement): void {
+  panel.scrollTop += revealDelta(panel.getBoundingClientRect(), row.getBoundingClientRect());
+}
+
 function matches(needle: string, title: string, summary: string): boolean {
   if (needle === '') {
     return true;

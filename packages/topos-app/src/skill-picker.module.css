@@ -44,7 +44,6 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  border: 0;
   background: transparent;
   text-align: left;
   padding: 8px;
@@ -65,11 +64,15 @@
   outline-offset: 2px;
 }
 
-.row:global(.ant-btn) {
+.row:global(.ant-btn),
+.row:global(.ant-btn):hover,
+.row:global(.ant-btn):active {
   justify-content: flex-start;
   height: auto;
   min-width: 0;
   box-shadow: none;
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
 }
 
 .avatar {

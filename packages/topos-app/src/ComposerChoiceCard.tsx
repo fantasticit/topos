@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button } from 'antd';
+import { Button, Input } from 'antd';
 import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Pencil, X } from 'lucide-react';
 
 import type { AnswerAction } from './pending-request.js';
@@ -92,44 +92,44 @@ export function ComposerChoiceCard(props: {
           data-answer-page-index={String(page + 1)}
           data-answer-page-count={String(pages)}
         >
-          <button
-            type="button"
-            className={styles.pagerStep}
+          <Button
+            type="text"
+            htmlType="button"
+            className={styles.pagerStep ?? ''}
             data-answer-page="prev"
             aria-label="上一页"
             disabled={page === 0}
+            icon={<ChevronLeft size={14} />}
             onClick={() => {
               setActive((page - 1) * PAGE_SIZE);
             }}
-          >
-            <ChevronLeft size={14} />
-          </button>
+          />
           <span className={styles.pagerAt}>
             {page + 1}/{pages}
           </span>
-          <button
-            type="button"
-            className={styles.pagerStep}
+          <Button
+            type="text"
+            htmlType="button"
+            className={styles.pagerStep ?? ''}
             data-answer-page="next"
             aria-label="下一页"
             disabled={page >= pages - 1}
+            icon={<ChevronRight size={14} />}
             onClick={() => {
               setActive((page + 1) * PAGE_SIZE);
             }}
-          >
-            <ChevronRight size={14} />
-          </button>
-          <button
-            type="button"
-            className={styles.close}
+          />
+          <Button
+            type="text"
+            htmlType="button"
+            className={styles.close ?? ''}
             data-answer-cancel
             aria-label="取消"
+            icon={<X size={14} />}
             onClick={() => {
               props.onAction({ kind: 'cancel' });
             }}
-          >
-            <X size={14} />
-          </button>
+          />
         </div>
       </header>
       <ul className={styles.options}>
@@ -137,8 +137,10 @@ export function ComposerChoiceCard(props: {
           const index = page * PAGE_SIZE + offset;
           return (
             <li key={choice.id}>
-              <button
-                type="button"
+              <Button
+                type="text"
+                htmlType="button"
+                block
                 className={cx(styles.option, index === active ? styles.optionActive : undefined)}
                 data-answer-choice={choice.id}
                 data-answer-index={String(index + 1)}
@@ -153,15 +155,16 @@ export function ComposerChoiceCard(props: {
                 <span className={styles.badge}>{index + 1}</span>
                 <span className={styles.optionLabel}>{choice.label}</span>
                 <ArrowRight size={14} className={styles.optionGo ?? ''} />
-              </button>
+              </Button>
             </li>
           );
         })}
         <li>
           <div className={styles.other}>
             <Pencil size={14} className={styles.otherIcon ?? ''} />
-            <textarea
-              className={styles.otherField}
+            <Input.TextArea
+              variant="borderless"
+              className={styles.otherField ?? ''}
               data-answer-text=""
               rows={1}
               placeholder="其他补充…"

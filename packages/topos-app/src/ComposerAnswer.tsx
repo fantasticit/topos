@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button } from 'antd';
+import { Button, Input } from 'antd';
 
 import type { InputRequest } from '@topos/core/protocol';
 import { ComposerChoiceCard } from './ComposerChoiceCard.js';
@@ -126,8 +126,9 @@ function InputAnswer(props: {
   const multiline = props.request.multiline === true;
   return (
     <>
-      <textarea
-        className={styles.field}
+      <Input.TextArea
+        variant="borderless"
+        className={styles.field ?? ''}
         data-answer-text=""
         rows={multiline ? 4 : 1}
         value={draft}

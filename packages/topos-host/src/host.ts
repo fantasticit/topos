@@ -14,6 +14,7 @@ import {
   type ModelTransport,
   type ProcessContext,
   type ToolPreDecision,
+  type SandboxSelector,
   type ToolPreExecutePayload,
   type WorkspaceContext,
 } from '@topos/core';
@@ -86,6 +87,14 @@ export interface HostOptions {
   readonly transport?: ModelTransport | undefined;
   /** 环境表。**可选能力的开关从这里读**，缺省取 `process.env`。 */
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  /**
+   * 沙箱接缝。缺省按平台自动组链（core 的 `'auto'`）。
+   *
+   * **测试注入的就是它**：这台机器上沙箱是可用的，于是"沙箱不可用之后会怎样"
+   * 那一整条路（工具当场失败 → `never-ran` → 终止运行 → 补一句该配什么）
+   * 在本机根本走不到。而那条路正是 Windows 用户实测撞上的那一条。
+   */
+  readonly sandbox?: SandboxSelector | undefined;
 }
 
 /**
@@ -166,6 +175,7 @@ export class ToposHost {
     this.process = createProcessContext({
       home: options.home,
       ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
+      ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     });
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(

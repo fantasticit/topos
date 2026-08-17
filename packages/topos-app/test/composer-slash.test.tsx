@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
+import { SlashPicker } from '@/SlashPicker.js';
 
 afterEach(() => {
   cleanup();
@@ -97,4 +98,53 @@ describe('斜杠选择器', () => {
     });
     expect(onSend).not.toHaveBeenCalled();
   });
+
+  it('高亮掉出清单视口时改清单 scrollTop', () => {
+    const items = Array.from({ length: 12 }, (_, index) => ({
+      kind: 'skill' as const,
+      id: `s${String(index)}`,
+      title: `s${String(index)}`,
+      summary: '',
+    }));
+    const orig = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+      const el = this as HTMLElement;
+      if (el.getAttribute('data-slash-menu') === 'true') {
+        return rect(0, 80);
+      }
+      if (el.getAttribute('data-slash-active') === 'true') {
+        return rect(200, 40);
+      }
+      return orig.call(this);
+    };
+    try {
+      render(
+        <SlashPicker
+          items={items}
+          active={11}
+          onHover={() => undefined}
+          onPick={() => undefined}
+        />,
+      );
+      expect((document.querySelector('[data-slash-menu]') as HTMLElement).scrollTop).toBe(160);
+    } finally {
+      Element.prototype.getBoundingClientRect = orig;
+    }
+  });
 });
+
+function rect(top: number, height: number): DOMRect {
+  return {
+    x: 0,
+    y: top,
+    top,
+    left: 0,
+    right: 200,
+    bottom: top + height,
+    width: 200,
+    height,
+    toJSON() {
+      return this;
+    },
+  };
+}

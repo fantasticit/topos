@@ -28,7 +28,12 @@ import { ConnectorsPane, Launchpad } from './AppPanes.js';
 import { TranscriptPane } from './AppTranscript.js';
 import { ScrollToLatest } from './ScrollToLatest.js';
 import { LibraryPane } from './AppLibrary.js';
+import { applyAppearance } from './appearance.js';
 import { antdTheme } from './antd-theme.js';
+import './antd-button.css';
+import { NATIVE_SKIN, surfaceFromSkin } from './skin.js';
+import { surfaceOf } from './theme.js';
+import { useAppearanceSync } from './use-appearance-sync.js';
 import {
   reduceApp,
   initialState,
@@ -105,9 +110,26 @@ export function App(props: AppProps) {
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
+  useAppearanceSync(
+    bridge,
+    { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+    dispatch,
+    props.bridge === undefined,
+  );
   useEffect(() => {
-    document.documentElement.dataset.scheme = state.scheme;
-  }, [state.scheme]);
+    const root = document.documentElement;
+    root.dataset.scheme = state.scheme;
+    applyAppearance(
+      root,
+      { font: state.font, typeSize: state.typeSize, skin: state.skin },
+      state.scheme,
+    );
+  }, [state.scheme, state.font, state.typeSize, state.skin]);
+  const wallpaper = state.skin.origin === 'user' && Boolean(state.skin.hero);
+  const surface =
+    state.skin.origin === 'native' && state.skin.id === NATIVE_SKIN.id
+      ? surfaceOf(state.scheme)
+      : surfaceFromSkin(state.skin.colors, state.scheme);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
@@ -136,7 +158,10 @@ export function App(props: AppProps) {
     dispatchLive,
   );
   return (
-    <ConfigProvider theme={antdTheme(state.scheme)}>
+    <ConfigProvider
+      theme={antdTheme(state.scheme, state.typeSize, wallpaper, surface)}
+      button={{ autoInsertSpace: false }}
+    >
       <Shell
         state={{ ...state, sessions }}
         dispatch={dispatch}
@@ -432,6 +457,10 @@ function Shell(props: {
       {state.overlay === 'settings' ? (
         <AppSettings
           scheme={state.scheme}
+          font={state.font}
+          typeSize={state.typeSize}
+          skin={state.skin}
+          skins={state.skins}
           dispatch={dispatch}
           models={props.models}
           lastError={props.lastError}

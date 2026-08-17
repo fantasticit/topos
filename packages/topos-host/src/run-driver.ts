@@ -10,6 +10,7 @@ import {
   parseTeamConfig,
   USER_SKILLS_DIRNAME,
   type AgentConfig,
+  type AgentEvent,
   type InputResponder,
   type SandboxMode,
   type TeamSuiteConfig,
@@ -19,6 +20,7 @@ import {
 import { createSkillInstallTool } from '@topos/core/skills';
 
 import { createDesktopBoundary } from './boundary.js';
+import { sandboxRemedyOf } from './sandbox-remedy.js';
 import { HostError } from './errors.js';
 import { capabilityEnabled, HOST_ENV_KEYS, type RunDriver, type ToposHost } from './host.js';
 
@@ -98,6 +100,46 @@ async function capabilitiesOf(
 }
 
 /** 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。 */
+/**
+ * 这一帧要不要跟一条"该怎么办"。
+ *
+ * 只认"有工具根本没能执行"那一档（`TOOL_EXECUTION_IMPOSSIBLE`）——那正是沙箱不可用
+ * 会走到的地方，而它别的原因（比如启动器存在但探针判定不支持）用同一句话也说得通。
+ */
+function remedyFor(event: AgentEvent): string | undefined {
+  if (event.type !== 'run.finished') {
+    return undefined;
+  }
+  const error = (event as { error?: { code?: unknown } }).error;
+  return error?.code === 'TOOL_EXECUTION_IMPOSSIBLE' ? sandboxRemedyOf() : undefined;
+}
+
+/**
+ * 事件出口：把 agent 事件转成帧，**并在命令跑不了时补一句该怎么办**。
+ *
+ * core 那句是事实陈述（"本主机上没有可用的沙箱后端"），对运维够用；而这一刻用户
+ * 需要的是"去配哪个东西"——那取决于部署，而这里就是部署方。
+ *
+ * 挂在 `run.finished` 上而不是逐个工具失败上：`sandbox-unavailable` 的分类是
+ * `never-ran`，第一次撞上就终止整轮，所以这条帧必然紧随其后，而且只有一条。
+ */
+function emitEvents(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+): (event: AgentEvent) => void {
+  return (event) => {
+    host.emitFrame(sessionId, journal.event(event));
+    const remedy = remedyFor(event);
+    if (remedy !== undefined) {
+      host.emitFrame(
+        sessionId,
+        journal.event({ type: 'notice', level: 'warn', code: 'SANDBOX_REMEDY', message: remedy }),
+      );
+    }
+  };
+}
+
 export const defaultDriver: RunDriver = async (host, submit) => {
   const parts = await host.requireModel(submit.modelProfileId);
   const session = host.sessions.require(submit.sessionId);
@@ -181,9 +223,7 @@ export const defaultDriver: RunDriver = async (host, submit) => {
       return host.requests.parkPermission(submit.sessionId, context.approvalId, request);
     },
     ask,
-    events: (event) => {
-      host.emitFrame(submit.sessionId, journal.event(event));
-    },
+    events: emitEvents(host, submit.sessionId, journal),
   });
   /**
    * **炸了要说出来，且不许连累进程。**
