@@ -161,10 +161,17 @@ async function removeCommand(deps: SkillDeps, name: string): Promise<number> {
        * 刻意的，模型看见的就是那一份），后者只动工作区那一层。直接说"没有装过"
        * 会和上一秒 `list` 的输出正面冲突——用户明明看见它在那儿。
        */
+      /*
+       * `list` 列的是三层叠加后的清单（刻意的：模型看见的就是那一份），
+       * 而 `remove` 只动**用户级**那一层——直接说"没有装过"会和上一秒的输出
+       * 正面冲突，用户明明看见它在那儿。也不许猜它来自哪一层：内置、工作区、
+       * 或更早版本装进工作区的那些，这里都分不出来。
+       */
       const known = [...(await target.skills.list())].includes(name);
       deps.io.err(
         known
-          ? `${name} 不在这个工作区里（它来自内置或用户级）；本命令只移除工作区装的那一层。`
+          ? `${name} 不在用户级目录里，本命令只移除那一层；` +
+              '它可能是内置的，或者装在某个工作区里（早先版本的落点）。'
           : `没有装过 ${name}。`,
       );
       return EXIT_CODES.USAGE;

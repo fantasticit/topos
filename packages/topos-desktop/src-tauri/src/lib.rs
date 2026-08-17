@@ -162,7 +162,12 @@ fn forward_stderr(app: &AppHandle, child: &mut Child) {
 }
 
 /// 关停宽限：**先请它自己收场**，到点还没走再硬杀。
-const STOP_GRACE_MS: u64 = 3_000;
+///
+/// 这段等待发生在关窗事件里，也就是 UI 线程上——窗口会在这段时间里定住，
+/// 所以它必须短。1.2 秒够正常收场（实测在 200ms 内），而**兜底不在这里**：
+/// sidecar 自己盯着壳的 pid（`--parent-pid`），壳一没它就收场并还锁。
+/// 换句话说，这段宽限买的是"关得更干净一点"，不是正确性。
+const STOP_GRACE_MS: u64 = 1_200;
 
 /// 收掉 sidecar。
 ///
