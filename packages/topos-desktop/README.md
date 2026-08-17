@@ -31,6 +31,36 @@ Linux 依赖 **webkit2gtk**，安装说明见发行注记；不为它回退 Elec
 
 现场导出仍走 CLI：`topos report --run <runId>`。桌面只负责呈现与驱动 sidecar。
 
+## 打包
+
+```bash
+pnpm --filter topos-desktop exec tauri build          # 本机切包
+pnpm --filter topos-desktop exec tauri build --target x86_64-apple-darwin
+```
+
+`beforeBuildCommand` 会依次构建 `@topos/core` / `@topos/host` / `@topos/app`，
+再由 `scripts/build-sidecar.mjs` 铺出 sidecar：
+
+- `src-tauri/binaries/topos-host-<三元组>` —— **Node 本体**，进 `externalBin`，
+  最终躺在 `Contents/MacOS/topos-host`；
+- `src-tauri/sidecar/` —— host 与 core 的包树，进 `resources`，
+  最终躺在 `Contents/Resources/sidecar/`。
+
+两处都是构建产物，已在 `.gitignore` 里。
+
+**为什么铺一棵包树而不是打单文件**：`@topos/core` 的 `prompts/` 与 `assets/`
+靠 `import.meta.url` 回推 `../../` 定位。打平了，系统提示词整份装配不出来。
+
+**不交叉编译。** `build-sidecar.mjs` 拷的是当前正在跑的那个 Node，交叉打包会把
+宿主平台的 Node 装进目标平台的包里，而这件事不报错——包打得出来，装上去起不来。
+四个切包各在自己的原生 runner 上打，见 `.github/workflows/desktop-release.yml`。
+
+产物没有签名也没有公证。macOS 首次打开如提示「已损坏」：
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Topos.app
+```
+
 ## 本机联调
 
 1. `pnpm --filter @topos/host exec topos-host --home <dir>`

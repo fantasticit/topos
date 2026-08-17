@@ -6,10 +6,11 @@
   "build": {
     "beforeDevCommand": "node ./scripts/ensure-app-dev.mjs",
     "devUrl": "http://localhost:5173",
-    "beforeBuildCommand": "pnpm --filter @topos/app build",
-    "frontendDist": "../topos-app/dist"
+    "beforeBuildCommand": "node ./scripts/prepare-bundle.mjs",
+    "frontendDist": "../../topos-app/dist"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Topos",
@@ -24,6 +25,8 @@
   "bundle": {
     "active": true,
     "targets": ["app", "dmg", "nsis", "appimage"],
+    "externalBin": ["binaries/topos-host"],
+    "resources": ["sidecar/**/*"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

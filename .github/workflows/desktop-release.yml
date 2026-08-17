@@ -1,0 +1,146 @@
+# 桌面端分发：四个切包各在自己的原生 runner 上打。
+#
+# **不交叉编译。** sidecar 里装的是 Node 本体（见 packages/topos-desktop/scripts/
+# build-sidecar.mjs），而 `stageNodeBinary` 拷的是**当前正在跑的那个** Node——
+# 交叉打包时它会把宿主平台的 Node 装进目标平台的包里，而这件事不会有任何一处报错：
+# 包打得出来，装上去 sidecar 起不来，界面永远停在"连接中"。
+#
+# 四个切包与 `packages/topos-desktop/src/invoke-allowlist.ts` 的 PACKAGES 逐条对应，
+# 那里有一条用例钉着它。
+name: desktop-release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 打完是否建 Release（不建就只留构件）
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  # 与包里装的 Node 同一个大版本。`@topos/host` 的 engines 要求 >=22。
+  NODE_VERSION: '22.17.0'
+
+jobs:
+  bundle:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # 一个平台挂掉不该把其余三个一起取消：分发是四份独立产物。
+      fail-fast: false
+      matrix:
+        include:
+          - label: macos-arm64
+            os: macos-14
+            triple: aarch64-apple-darwin
+          - label: macos-x64
+            os: macos-13
+            triple: x86_64-apple-darwin
+          - label: windows-x64
+            os: windows-latest
+            triple: x86_64-pc-windows-msvc
+          - label: linux-x64
+            os: ubuntu-22.04
+            triple: x86_64-unknown-linux-gnu
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Linux 的 WebView 是 webkit2gtk，不装就是链接期报一堆找不到符号。
+      # README 里对用户声明的那条运行时依赖，在这里是构建期依赖。
+      - name: 装 Linux 的 WebView 依赖
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            build-essential curl wget file libxdo-dev libssl-dev patchelf
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
+
+      # Rust 的编译缓存按 runner 分开。不加的话每次都从零编译 Tauri 全家桶。
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: packages/topos-desktop/src-tauri
+          key: ${{ matrix.triple }}
+
+      - run: pnpm install --frozen-lockfile
+
+      # 桌面端的用例要真的铺一遍 sidecar 才能验层级，而铺的东西是这两个包的
+      # `dist`——全新检出时它们还不存在。`prepare-bundle` 稍后会再做一遍，
+      # 那一步是幂等的，重复的代价只有几秒 tsc。
+      - name: 先出 dist（桌面端用例要拷它）
+        run: |
+          pnpm --filter @topos/core build
+          pnpm --filter @topos/host build
+
+      # **先跑测试再打包。** 桌面端那一档专门盯"sidecar 到底有没有进包"，
+      # 而那正是最容易安静打出一个坏包的地方。
+      - name: 测试
+        run: pnpm --filter topos-desktop test
+
+      - name: 打包
+        working-directory: packages/topos-desktop
+        env:
+          # `prepare-bundle.mjs` 读它来给 sidecar 命名；名字与 --target 对不上，
+          # Tauri 不报错，只是什么都不打进去。
+          TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
+        run: pnpm exec tauri build --target ${{ matrix.triple }}
+
+      # 产物落点随 --target 变：`target/<triple>/release/bundle/**`。
+      # 通配到 bundle 整棵，各平台自己产出 dmg / nsis / AppImage / deb。
+      - name: 收产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: topos-${{ matrix.label }}
+          if-no-files-found: error
+          path: |
+            packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/dmg/*.dmg
+            packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/nsis/*.exe
+            packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/appimage/*.AppImage
+            packages/topos-desktop/src-tauri/target/${{ matrix.triple }}/release/bundle/deb/*.deb
+
+  release:
+    name: 建 Release
+    needs: bundle
+    runs-on: ubuntu-22.04
+    # 打了 tag 才发；手动触发要显式点头——误发一个版本比晚发一天贵。
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: artifacts/*
+          # macOS 与 Windows 的包**都没签名**（仓库里没有证书，也不该有）。
+          # 这句话必须写在发行注记里，否则用户拿到的是一个"已损坏"的弹窗，
+          # 而那句系统提示指的方向是错的。
+          body: |
+            ## 安装
+
+            - **macOS**：未签名未公证。首次打开如提示「已损坏」，执行
+              `xattr -dr com.apple.quarantine /Applications/Topos.app` 后再开。
+            - **Windows**：未签名，SmartScreen 会拦一次，选「仍要运行」。
+            - **Linux**：需要 `webkit2gtk-4.1`。AppImage 需 `chmod +x` 后运行。
+
+            四个切包：macos-arm64 / macos-x64 / windows-x64 / linux-x64。

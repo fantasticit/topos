@@ -6,7 +6,8 @@
     "moduleResolution": "Bundler",
     "types": ["node"],
     "noEmit": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "allowJs": true
   },
-  "include": ["test"]
+  "include": ["test", "scripts"]
 }

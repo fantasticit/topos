@@ -14,13 +14,20 @@ const tauriConf = JSON.parse(
   readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'),
 ) as {
   build: { beforeDevCommand: string };
+  app: { withGlobalTauri?: boolean };
 };
 
 describe('Rust 无领域 invoke', () => {
+  it('pick_path 打开系统文件夹对话框，不是前端桩', () => {
+    expect(lib.includes('blocking_pick_folder')).toBe(true);
+    expect(lib.includes('dialog frontend hook')).toBe(false);
+    expect(tauriConf.app.withGlobalTauri).toBe(true);
+  });
+
   it('invoke 白名单只有窗口/对话框/更新器', () => {
-    const commands = [...lib.matchAll(/#\[tauri::command\]\s*(?:pub\s+)?fn\s+(\w+)/g)].map(
-      (match) => match[1],
-    );
+    const commands = [
+      ...lib.matchAll(/#\[tauri::command\]\s*(?:pub\s+)?(?:async\s+)?fn\s+(\w+)/g),
+    ].map((match) => match[1]);
     expect(commands.sort()).toEqual([...INVOKE_ALLOWLIST].sort());
     expect(lib.includes('workspace_create') || lib.includes('session_create')).toBe(false);
   });
