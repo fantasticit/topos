@@ -9,6 +9,7 @@
  * 本文件不 import `node:fs`：装配只是"选谁、接给谁"，真正碰盘的代码在
  * `src/store/local/` 与 `src/node/`。组合根一旦自己动手，接缝就不再是接缝。
  */
+import os from 'node:os';
 import path from 'node:path';
 
 import type { SandboxBackend, SandboxSeam, SandboxTelemetrySink } from '../exec/index.js';
@@ -139,6 +140,11 @@ export interface ProcessContext {
   readonly level: 'process';
   /** 已解析的 `AGENT_HOME` 绝对路径。 */
   readonly home: string;
+  /**
+   * 用户主目录（`~`）。**不是 `AGENT_HOME`**：新建工作空间的缺省落点是
+   * `~/topos/<id>`，那是用户实际干活的地方，不能落在 `.topos` 这个隐藏目录里面。
+   */
+  readonly homedir: string;
   readonly layout: AgentHomeLayout;
   readonly pathResolver: PathResolver;
   readonly registry: ToposRegistry;
@@ -186,6 +192,8 @@ export function createProcessContext(config: ProcessConfig = {}): ProcessContext
     homedir: config.homedir,
     resolver: pathResolver,
   });
+  // 与 `resolveAgentHome` 取同一个来源：两处各解析一次迟早得到两个答案。
+  const homedir = config.homedir ?? os.homedir();
   const storage = selectStorageProvider(config.storage);
   const registry = config.registry ?? createRegistry();
   const docs = storage.createDocStore(home);
@@ -233,6 +241,7 @@ export function createProcessContext(config: ProcessConfig = {}): ProcessContext
   return Object.freeze({
     level: 'process',
     home,
+    homedir,
     layout: createAgentHomeLayout(home),
     pathResolver,
     registry,

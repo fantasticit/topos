@@ -9,7 +9,7 @@
  * 本目录是全包唯一允许直接使用文件系统的地方（design.md D4），
  * 由 ESLint 与 test/store/persistence-boundary.test.ts 双重把守。
  */
-import { appendFile, mkdir, readdir, truncate } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, rm, truncate } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { AppendResult, EventStore, SegmentInfo, StoredRecord, StreamId } from '../types.js';
@@ -302,6 +302,26 @@ export function createLocalEventStore<T = unknown>(options: LocalEventStoreOptio
 
     async lastSeq(stream: StreamId): Promise<number> {
       return (await entryFor(stream).state).lastSeq;
+    },
+
+    async drop(stream: StreamId): Promise<void> {
+      assertStreamId(stream);
+      const dir = path.join(options.root, stream);
+      const entry = entries.get(stream);
+      const erase = async (): Promise<void> => {
+        entries.delete(stream);
+        await rm(dir, { recursive: true, force: true });
+      };
+      if (entry === undefined) {
+        await erase();
+        return;
+      }
+      const task = entry.queue.then(erase, erase);
+      entry.queue = task.then(
+        () => undefined,
+        () => undefined,
+      );
+      await task;
     },
   };
 }

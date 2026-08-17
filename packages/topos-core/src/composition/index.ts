@@ -62,6 +62,8 @@ export {
   createBuiltinExperts,
   createBuiltinSkills,
   createBuiltinTeams,
+  createUserExperts,
+  createUserSkills,
   overlaySource,
 } from './assets.js';
 export {
@@ -72,6 +74,33 @@ export {
   type CatalogOptions,
   type CatalogSource,
 } from './catalog.js';
+export {
+  EMPTY_MODEL_DOC,
+  currentModelProfile,
+  listModelProfiles,
+  modelDocKey,
+  readModelProfiles,
+  removeModelProfile,
+  selectModelProfile,
+  upsertModelProfile,
+  writeModelProfiles,
+  type ListedModelProfile,
+  type ModelProfile,
+  type ModelProfileDoc,
+} from './model-profiles.js';
+export {
+  EMPTY_SYSTEM_CONFIG,
+  SYSTEM_CONFIG_KEY,
+  SYSTEM_CONFIG_VERSION,
+  readSystemConfig,
+  registerWorkspaceEntry,
+  removeWorkspaceEntry,
+  workspaceEntryOf,
+  writeSystemConfig,
+  type SystemConfig,
+  type WorkspaceEntry,
+} from './system-config.js';
+export { searchUserArtifacts, type UserArtifactEntry } from './user-library.js';
 
 export type { PromptCapabilityConfig, PromptFlagName, PromptFlags } from './prompt-flags.js';
 export { PROMPT_FLAG_NAMES, promptFlagsOf } from './prompt-flags.js';
@@ -81,7 +110,12 @@ export type { ProcessConfig, ProcessContext } from './process.js';
 export { createProcessContext } from './process.js';
 
 export type { WorkspaceConfig, WorkspaceContext } from './workspace.js';
-export { listSessionIds, listWorkspaceIds, openWorkspaceContext } from './workspace.js';
+export {
+  defaultWorkspaceRoot,
+  listSessionIds,
+  listWorkspaceIds,
+  openWorkspaceContext,
+} from './workspace.js';
 
 export type { SessionConfig, SessionContext } from './session.js';
 export { openSessionContext } from './session.js';
@@ -104,3 +138,13 @@ export { TEAM_NOT_FOUND_CODE, TeamCompositionError, loadTeam } from './team.js';
 
 export type { Agent, AgentConfig, AgentRunOptions } from './agent.js';
 export { ARTIFACT_COLLECT_FAILED_CODE, createAgent } from './agent.js';
+
+/*
+ * 子代理会话标识的**格式与它的反向判定**。
+ *
+ * 转出反向那两个是必须的：子代理的日志与用户的对话住在同一个 `<ws>/sessions/`
+ * 目录里，任何一处「把这个目录列出来」的宿主代码都得分得清两者。不转出，宿主
+ * 只能自己抄一份 `--sub-` 字面量，而改格式那天两端会悄悄不认——症状是用户的
+ * 任务列表里凭空多出几条他没开过的对话。
+ */
+export { childSessionIdOf, isChildSessionId, parentSessionIdOf } from './subagent.js';

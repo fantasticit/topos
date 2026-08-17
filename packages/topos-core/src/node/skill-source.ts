@@ -13,11 +13,15 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import { SKILL_FILE_NAME } from '../protocol/paths.js';
 import { isSafePathSegment } from '../scope/paths.js';
 import type { SkillSource } from '../tools/ports.js';
 
-/** 技能正文的固定文件名（design 的 AGENT_HOME 布局）。 */
-export const SKILL_FILE_NAME = 'SKILL.md';
+/**
+ * 技能正文的固定文件名。**定义在协议层**（`protocol/paths.ts`）：界面也要拿它，
+ * 而界面只引得到 `@topos/core/protocol`。这里转出一次，本模块的既有引用不必改。
+ */
+export { SKILL_FILE_NAME } from '../protocol/paths.js';
 
 export interface NodeSkillSourceOptions {
   /** 技能根目录，通常是 `WorkspacePaths.skills`。 */

@@ -173,6 +173,24 @@ export interface SessionStartedEvent extends SessionEventBase {
   readonly cwd?: string;
 }
 
+/**
+ * 这次运行用的是哪个模型。
+ *
+ * 模型名一直是进请求的，却从来没落进日志——重放时"当时用的是哪个模型"答不出来。
+ * 用户可以配一排模型并逐个会话挑选之后，这个空洞会立刻变成真问题：同一段历史，
+ * 用 A 跑和用 B 跑看不出区别，而账单与质量差异全在这上面。
+ *
+ * **记账事件，不进模型历史**：模型不需要知道自己叫什么。
+ */
+export interface RunModelEvent extends SessionEventBase {
+  readonly type: 'run.model';
+  readonly runId: string;
+  /** 端点上的模型名，**与请求里那个一字不差**。记一个不同的比不记更糟。 */
+  readonly model: string;
+  /** 档案 id（`config.json` 里那条）。缺省表示这次不是从档案来的（环境变量直配）。 */
+  readonly profileId?: string;
+}
+
 /** 派生标记：子日志的第一条，写明来源会话与派生位置。 */
 export interface SessionForkedEvent extends SessionEventBase {
   readonly type: 'session.forked';
@@ -244,6 +262,7 @@ export interface CompactionFinishedEvent extends SessionEventBase {
 
 export type BookkeepingEvent =
   | SessionStartedEvent
+  | RunModelEvent
   | SessionForkedEvent
   | SessionNoticeEvent
   | CompactionStartedEvent

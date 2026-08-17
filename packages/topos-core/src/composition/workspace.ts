@@ -22,9 +22,17 @@ import {
 import { createPromptSource, type PromptDirectory, type PromptSource } from '../prompt/index.js';
 
 import {
+  readSystemConfig,
+  registerWorkspaceEntry,
+  workspaceEntryOf,
+  writeSystemConfig,
+} from './system-config.js';
+import {
   createBuiltinExperts,
   createBuiltinSkills,
   createBuiltinTeams,
+  createUserExperts,
+  createUserSkills,
   overlaySource,
 } from './assets.js';
 import type { SessionEvent } from '../session/types.js';
@@ -86,6 +94,13 @@ export interface WorkspaceConfig {
    * 宿主就会把别人的专家发给模型。三者必须在这一层出现，否则宿主拿不到它们——
    * `createNode*` 工厂刻意不在包的转出面上（接缝的具体化只发生在组合根）。
    */
+  /**
+   * 沙箱根（agent 可写的那片目录）。**不给即读 `config.json` 里这个工作空间的登记**，
+   * 再没有才退回内置落点 `<wsid>/files`。
+   *
+   * 给了就压过登记：单次运行要能指到别处，而那不该改写用户的长期配置。
+   */
+  readonly root?: string | undefined;
   readonly experts?: ExpertSource | undefined;
   readonly workflows?: WorkflowSource | undefined;
   readonly teams?: TeamSource | undefined;
@@ -142,12 +157,27 @@ export interface WorkspaceContext {
   dispose(): void;
 }
 
+/**
+ * 新建工作空间的**缺省落点**：`~/topos/<id>`。**由宿主调用**，本层不自己推。
+ *
+ * 那是用户实际干活的那片目录——写代码、放素材、收产物。落在 `~/.topos` 里面不行：
+ * 那是配置与审计链的地方，是个**隐藏目录**，用户在文件管理器里找不到自己的东西，
+ * 而「我做的文件在哪」是他每天都要问的问题。
+ *
+ * 目录名用 `id` 而不是显示名：`id` 已经过安全片段校验，显示名可以是任何字符串
+ * （含斜杠与 `..`），拿它拼路径等于把命名框变成一条越界通道。
+ */
+export function defaultWorkspaceRoot(homedir: string, workspaceId: string): string {
+  return path.join(homedir, 'topos', workspaceId);
+}
+
 async function loadManifest(
   parent: ProcessContext,
   scope: WorkspaceScope,
   config: WorkspaceConfig,
+  /** 调用方已经读过的那一份。**别读两遍**：两次读之间清单可能被别的进程写。 */
+  existing: WorkspaceManifest | null,
 ): Promise<WorkspaceManifest> {
-  const existing = await readWorkspaceManifest(parent.docs, scope.paths);
   if (existing !== null) {
     return existing;
   }
@@ -184,13 +214,57 @@ export async function openWorkspaceContext(
   config: WorkspaceConfig,
 ): Promise<WorkspaceContext> {
   assertActive(parent, `打开工作区 ${config.workspaceId}`);
+  /*
+   * **沙箱根：显式 > 登记 > 内置落点。**
+   *
+   * 读登记接在这一层，因为它是两个宿主唯一共用的入口——接在某个宿主里，
+   * 另一个就会把用户选的文件夹当没看见，而没有任何地方会报错。
+   *
+   * 登记的路径若会把日志圈进 agent 可写范围，`createWorkspaceScope` 当场抛错。
+   * 那是对的：打开一个能改自己历史的工作区，比打不开糟得多。
+   */
+  const paths = parent.layout.workspace(config.userId, config.workspaceId);
+  const existing = await readWorkspaceManifest(parent.docs, paths);
+  const systemConfig = await readSystemConfig(parent.docs);
+  const registered = workspaceEntryOf(systemConfig, config.workspaceId)?.root;
+  /*
+   * **本层不去推 `~/topos` 那个缺省**：那是**部署决策**，由组合根显式给。
+   *
+   * 试过让这一层自己推，代价立刻显形：任何只给了临时 `home` 的调用方（测试、
+   * 嵌入式宿主、多租户）都会莫名其妙地往**真实的**用户主目录写文件——十二条
+   * 用例因此变红，且真的在开发者的 `~` 下建出了目录。库不该碰调用方没交给它的地方。
+   *
+   * 宿主要那个缺省时调 `defaultWorkspaceRoot(homedir, id)` 并作为 `root` 传进来。
+   */
+  const fresh = existing === null && config.createIfMissing !== false;
+  const root = config.root ?? registered;
   const scope = createWorkspaceScope({
     layout: parent.layout,
     userId: config.userId,
     workspaceId: config.workspaceId,
     resolver: parent.pathResolver,
+    ...(root === undefined ? {} : { root }),
   });
-  const manifest = await loadManifest(parent, scope, config);
+  const manifest = await loadManifest(parent, scope, config, existing);
+  /*
+   * **新建时把落点登记下来**，无论它是推出来的缺省还是调用方给的。
+   *
+   * 不登记的话下次打开会退回内置落点：用户在界面上选的那个文件夹，第二次打开
+   * 就"消失"了——里面的东西还在盘上，但 agent 再也看不到它们。
+   *
+   * 只在新建时登记。打开一个**已存在**的工作区时给 `root`，那是一次性的覆盖
+   * （单次运行指到别处），写进长期配置等于让一次临时操作永久改变用户的配置。
+   */
+  if (fresh && registered === undefined) {
+    await writeSystemConfig(
+      parent.docs,
+      registerWorkspaceEntry(systemConfig, {
+        id: config.workspaceId,
+        name: manifest.name,
+        root: scope.root,
+      }),
+    );
+  }
   const prompts = createPromptSource({
     fs: parent.promptFs,
     dirs: promptDirsOf(config),
@@ -220,12 +294,27 @@ export async function openWorkspaceContext(
      * 工作流没有内置的：流程模板与具体做什么强相关，包里预制一份等于替宿主
      * 决定它的活该怎么走。
      */
+    /*
+     * **三层：工作区 > 用户级（`<home>/skills`）> 包自带。**
+     *
+     * 越靠近具体场景的越说了算。反过来的话，用户改了全局那份技能，某个工作区里却
+     * 还在用包自带的，且看不出为什么。
+     *
+     * 用户级这一层是**安装的落点**：技能跟着人走，装在工作区里的话换个工作区就得
+     * 再装一遍，而用户并不认为自己换了个人。
+     */
     skills:
       config.skills ??
-      overlaySource(createNodeSkillSource({ dir: scope.paths.skills }), createBuiltinSkills()),
+      overlaySource(
+        createNodeSkillSource({ dir: scope.paths.skills }),
+        overlaySource(createUserSkills(parent.home), createBuiltinSkills()),
+      ),
     experts:
       config.experts ??
-      overlaySource(createNodeExpertSource({ dir: scope.paths.experts }), createBuiltinExperts()),
+      overlaySource(
+        createNodeExpertSource({ dir: scope.paths.experts }),
+        overlaySource(createUserExperts(parent.home), createBuiltinExperts()),
+      ),
     workflows: config.workflows ?? createNodeWorkflowSource({ dir: scope.paths.workflows }),
     teams:
       config.teams ??

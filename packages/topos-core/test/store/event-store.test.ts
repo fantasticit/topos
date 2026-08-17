@@ -271,3 +271,21 @@ describe('store/local/event-store 分片滚动', () => {
     expect(await readdir(path.join(root, 's1'))).toHaveLength(12);
   });
 });
+
+describe('store/local/event-store 删除整条流', () => {
+  it('drop 之后目录不在，再读是空流', async () => {
+    const store = createLocalEventStore<Note>({ root });
+    await store.append('s1', [note('a')]);
+    await store.drop?.('s1');
+
+    expect(await readdir(root)).toEqual([]);
+    expect(await collect(store.read('s1'))).toEqual([]);
+    expect(await store.lastSeq('s1')).toBe(0);
+  });
+
+  it('drop 对本就不存在的流幂等', async () => {
+    const store = createLocalEventStore<Note>({ root });
+    await store.drop?.('never-existed');
+    expect(await readdir(root)).toEqual([]);
+  });
+});

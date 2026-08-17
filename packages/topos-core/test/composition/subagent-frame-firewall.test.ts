@@ -1,0 +1,178 @@
+/**
+ * **上下文防火墙也是帧流上的防火墙。**
+ *
+ * 协议次版本 9 的裁决写得一字不含糊（`protocol/version.ts`）：
+ *
+ * > **中间过程一条都不上线**：子代理的全部意义是上下文防火墙，把它内部的消息与
+ * > 工具事件搬进同一条帧流等于在传输层拆墙——帧数随其步数线性膨胀，而并发两个
+ * > 子代理时「同一通道至多一个未结束文本段」这条约定当场破掉。
+ *
+ * 而组合根做的恰恰相反：`createSubagentSuite` 把**父代理那一个事件出口**原样交给
+ * 子代理，于是它的 `message.delta` / `tool.*` 全以父会话的身份发出，且不带任何标记
+ * （帧头 `runId` 还是父运行的）。界面按"最后一行同类且未定稿"合并增量，父子两股
+ * 思考于是逐字拼进同一行——用户看到的是一段读不通的乱码。裁决里那半句
+ * 「同一通道至多一个未结束文本段当场破掉」，说的就是它。
+ *
+ * 反过来，协议**为子代理留的唯一上线面**——那三个 `subagent.*` 事件——一条都没人发
+ * （`subagentStartedEvent` 等三个工厂全仓零调用者）。于是父转录里既没有它该有的
+ * 东西，又塞满了它不该有的东西。
+ *
+ * 既有的 `subagent-driver.test.ts` 钉住的是**会话日志**那一面（中间过程落在子代理
+ * 自己的日志里）。本文件钉的是**帧流**那一面——两者是两道独立的墙，那一道立着，
+ * 不代表这一道也立着；实测就是只立了一道。
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { createChildSessionStarter } from '@/composition/subagent';
+import { createSubagentSuite } from '@/composition/subagent-suite';
+import type { AgentEvent } from '@/protocol/events';
+import type { ModelStreamChunk, ModelTransport } from '@/model/types';
+import type { ResolvedExpert } from '@/expert/types';
+import type { SubagentSpec } from '@/subagent/types';
+
+import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
+
+let fixture: AgentFixture | undefined;
+
+afterEach(async () => {
+  await fixture?.cleanup();
+  fixture = undefined;
+});
+
+const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+const SCOUT: ResolvedExpert = {
+  name: 'scout',
+  description: '只读调研',
+  toolNames: ['Read', 'Glob', 'Grep'],
+  promptSections: [],
+  tier: 'fast',
+  mode: 'read-only',
+};
+
+const SPEC: SubagentSpec = {
+  id: 'sub-1',
+  expert: 'scout',
+  mode: 'one-shot',
+  task: '去看看配置里超时是多少',
+};
+
+/** 絮絮叨叨说一堆中间过程再给结论。 */
+function chatty(): ModelTransport {
+  return {
+    id: 'chatty',
+    async *stream(): AsyncIterable<ModelStreamChunk> {
+      yield { type: 'message_start', messageId: 'm-1' };
+      yield { type: 'text_delta', text: '我先翻了三十个文件' };
+      yield { type: 'text_delta', text: '结论：超时是 30 秒。' };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+function baseConfig(events: (event: AgentEvent) => void) {
+  return {
+    modelName: 'test-model',
+    deploymentMode: 'workspace-write' as const,
+    requiredEnforcement: 'full' as const,
+    transport: chatty(),
+    systemPrompt: false as const,
+    events: events as never,
+  };
+}
+
+describe('子代理的中间过程不上父流', () => {
+  it('父代理的事件出口上，一条子代理的消息都没有', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const seen: AgentEvent[] = [];
+    const start = createChildSessionStarter(
+      fixture.run,
+      baseConfig((event) => seen.push(event)),
+    );
+
+    await start(SPEC, SCOUT).done;
+
+    const texts = seen
+      .filter((event) => event.type === 'message.delta')
+      .map((event) => (event as { text?: string }).text ?? '')
+      .join('');
+    // 拆墙的判据就是这一条：它一旦出现在父流里，界面没有任何办法把两股文字分开。
+    expect(texts).toBe('');
+  });
+
+  it('工具事件同样不上——帧数随子代理步数线性膨胀正是裁决要防的', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const seen: AgentEvent[] = [];
+    const start = createChildSessionStarter(
+      fixture.run,
+      baseConfig((event) => seen.push(event)),
+    );
+
+    await start(SPEC, SCOUT).done;
+
+    expect(seen.filter((event) => event.type.startsWith('tool.'))).toEqual([]);
+    expect(seen.filter((event) => event.type.startsWith('run.'))).toEqual([]);
+  });
+});
+
+describe('该上线的那三个事件', () => {
+  async function runOne(): Promise<readonly AgentEvent[]> {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const seen: AgentEvent[] = [];
+    const suite = createSubagentSuite(
+      fixture.run,
+      baseConfig((event) => seen.push(event)) as never,
+      {
+        // 专家源直接给一份：本文件测的是帧流，不是专家配置怎么读。
+        experts: {
+          load: async (name: string) =>
+            name === 'scout'
+              ? JSON.stringify({
+                  name: 'scout',
+                  description: '只读调研',
+                  tools: ['Read', 'Glob', 'Grep'],
+                  tier: 'fast',
+                  mode: 'read-only',
+                })
+              : null,
+          list: async () => ['scout'],
+        },
+        lifecycleId: 'life-1',
+        newId: () => 'sub-1',
+      },
+      ['Read', 'Glob', 'Grep'],
+    );
+    const running = await suite.registry.start(SPEC);
+    void running;
+    for (let waited = 0; waited < 60; waited += 1) {
+      if (seen.some((event) => event.type === 'subagent.report')) {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    return seen;
+  }
+
+  it('起来那一帧说得清是谁、在干什么——界面只有这一句可依据', async () => {
+    const seen = await runOne();
+
+    const started = seen.find((event) => event.type === 'subagent.started') as
+      { id: string; expert: string; task: string; mode: string } | undefined;
+    expect(started).toBeDefined();
+    expect([started?.id, started?.expert, started?.task]).toEqual([
+      'sub-1',
+      'scout',
+      '去看看配置里超时是多少',
+    ]);
+  });
+
+  it('报告带终态与结论——半成品必须显示得和完成不一样', async () => {
+    const seen = await runOne();
+
+    const report = seen.find((event) => event.type === 'subagent.report') as
+      { status: string; summary: string } | undefined;
+    expect(report?.status).toBe('completed');
+    expect(report?.summary).toContain('结论');
+  });
+});

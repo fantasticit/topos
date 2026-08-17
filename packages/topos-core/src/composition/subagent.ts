@@ -21,6 +21,7 @@
 import type { ResolvedExpert } from '../expert/types.js';
 import type { AgentEventSink } from '../loop/index.js';
 import type { SubagentSpec } from '../subagent/types.js';
+import type { Tool } from '../tools/index.js';
 
 import { createAgent, type AgentConfig } from './agent.js';
 import { assertActive } from './lifecycle.js';
@@ -56,11 +57,54 @@ export interface ChildSessionStarterOptions {
   readonly events?: AgentEventSink | undefined;
   /** 每个子代理的轮数预算。**默认比父代理紧**：跑飞的子代理最贵。 */
   readonly maxTurns?: number | undefined;
+  /**
+   * 父代理**实际装着的**那批工具，用来给专家白名单当裁剪源。
+   *
+   * 必须由调用方交出来：`base.tools` 只在"宿主自己替换了整张工具表"时才有值，
+   * 而两个宿主都不传（它们用缺省工具面）。于是此前那句
+   * `base.tools?.filter(...)` 里的 `?.` 直接短路——**白名单一条都没裁**。
+   * 实测：只读的 `researcher` 拿到了全套 17 个工具，含 `subagent_start` 与 `Write`。
+   */
+  readonly inheritedTools?: readonly Tool[] | undefined;
 }
+
+/**
+ * 子代理会话标识的分隔记号。**格式只在本文件定义一次**：宿主要能反过来认出
+ * 「这是一条子代理会话」，抄一份字面量过去，改格式那天两端会悄悄不认。
+ */
+const CHILD_SESSION_MARK = '--sub-';
 
 /** 子代理会话标识：从子代理标识派生，**可预测**——排障时按标识就能找到它的日志。 */
 export function childSessionIdOf(parentSessionId: string, subagentId: string): string {
-  return `${parentSessionId}--sub-${subagentId}`;
+  return `${parentSessionId}${CHILD_SESSION_MARK}${subagentId}`;
+}
+
+/**
+ * 这条会话**是不是某个子代理的**。
+ *
+ * 子代理的日志与用户的对话住在同一个 `<ws>/sessions/` 目录里（那是刻意的：
+ * 排障时按标识就能找到它）。代价是任何一处「把这个目录列出来」的地方都分不清
+ * 两者——实测的形态是桌面端刷新之后，用户的任务列表里多出几条裸 UUID，
+ * 他从来没开过那些对话；而且子代理标识以父标识开头，界面一截断，看着像一条重复。
+ *
+ * 判的是**格式**（两侧都得有东西），不是"含不含某个词"：一条叫 `sub-1` 或
+ * `my-subway-notes` 的普通会话不该被牵连。
+ */
+export function isChildSessionId(sessionId: string): boolean {
+  const at = sessionId.indexOf(CHILD_SESSION_MARK);
+  return at > 0 && at + CHILD_SESSION_MARK.length < sessionId.length;
+}
+
+/**
+ * 子代理会话的**父会话**。不是子代理会话就返回 `undefined`。
+ *
+ * 转出它是为了让"这条日志属于哪次对话"有一个唯一答案——否则每个消费者都要自己
+ * 切一次字符串，而切法迟早分岔。
+ */
+export function parentSessionIdOf(sessionId: string): string | undefined {
+  return isChildSessionId(sessionId)
+    ? sessionId.slice(0, sessionId.indexOf(CHILD_SESSION_MARK))
+    : undefined;
 }
 
 /**
@@ -76,11 +120,32 @@ export function childAgentConfig(
 ): AgentConfig {
   return {
     ...base,
+    /*
+     * **事件出口默认掐掉，不跟着父代理走。**
+     *
+     * `...base` 把父代理的 `events` 一并带了过来——于是子代理的每一条
+     * `message.delta` / `tool.*` 都以父会话的身份发出去，而协议次版本 9 的裁决
+     * 恰恰禁止这件事（「中间过程一条都不上线……并发两个子代理时「同一通道至多
+     * 一个未结束文本段」这条约定当场破掉」）。实测后果就是那条预言：界面把父子
+     * 两股思考逐字拼进同一行。
+     *
+     * 只在**调用方显式给**的时候才装（下面那一行）：那时它是一个有意的决定，
+     * 而不是一次展开的副作用。
+     */
+    events: undefined,
     // **模式取专家的，不跟着父代理走。** 否则一个只读专家在全权限的父运行里
     // 会变成全权限，而没有任何东西会报错。
     deploymentMode: expert.mode,
-    // 白名单而不是黑名单：新增一个工具时，黑名单制的专家会悄悄获得它。
-    tools: base.tools?.filter((tool) => expert.toolNames.includes(tool.name)),
+    /*
+     * 白名单而不是黑名单：新增一个工具时，黑名单制的专家会悄悄获得它。
+     *
+     * **裁剪源两处都要看**：`base.tools`（宿主换过整张表）与 `inheritedTools`
+     * （缺省工具面，由装配层交来）。两处都没有就给**空表**而不是 `undefined`——
+     * `undefined` 在下游等于"用缺省全套"，那正是这个缺口原来的形状。
+     */
+    tools: (base.tools ?? options.inheritedTools ?? []).filter((tool) =>
+      expert.toolNames.includes(tool.name),
+    ),
     modelName: options.modelOf?.(expert) ?? base.modelName,
     // 子代理不自己再起子代理：那条路要经账本的深度检查，而账本在上一层。
     work: undefined,

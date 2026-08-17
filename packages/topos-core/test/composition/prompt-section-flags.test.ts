@@ -4,7 +4,8 @@ import { BUILTIN_PROMPTS_DIR, promptFlagsOf, type PromptFlags } from '@/composit
 import { assemblePrompt, loadPromptSections } from '@/prompt';
 import { createNodePromptFileSystem } from '@/node/prompt-fs';
 
-const VARS = { workspaceRoot: '/tmp/ws' };
+// 清单变量与 `workspaceRoot` 同一个先例：全量装配确实需要它们，给个假值即可。
+const VARS = { workspaceRoot: '/tmp/ws', skillCatalog: '- 某技能', expertCatalog: '- 某专家' };
 
 function off(): PromptFlags {
   return promptFlagsOf({ tools: [], artifactTools: false });

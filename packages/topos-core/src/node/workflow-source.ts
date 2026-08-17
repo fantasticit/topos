@@ -25,6 +25,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
+import { WORKFLOW_FILE_NAME } from '../protocol/paths.js';
 import { isSafePathSegment } from '../scope/paths.js';
 import {
   mergeWorkflowDiagnostics,
@@ -35,7 +36,7 @@ import { parseWorkflowTemplate } from '../workflow/parse.js';
 import type { WorkflowMeta, WorkflowName, WorkflowSource } from '../workflow/types.js';
 
 /** 流程正文的固定文件名（design 的 AGENT_HOME 布局）。 */
-export const WORKFLOW_FILE_NAME = 'WORKFLOW.md';
+export { WORKFLOW_FILE_NAME } from '../protocol/paths.js';
 
 export interface NodeWorkflowSourceOptions {
   /** 流程根目录，通常是 `WorkspacePaths.workflows`。 */

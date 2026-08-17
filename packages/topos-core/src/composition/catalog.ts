@@ -29,10 +29,39 @@ const DESCRIPTION = /^description[ \t]*:[ \t]*(.+)$/m;
  * 手写的、没有 frontmatter 的技能，把它从清单里剔掉等于让它彻底消失。
  */
 export function describeAsset(body: string): string | undefined {
+  /*
+   * **三类资产不是同一种文件格式**：技能与团队是带 frontmatter 的 markdown，
+   * 专家是 JSON。只认其中一种的后果不报错，只是那一类的描述**整批消失**——
+   * 清单里剩一排光秃秃的名字，而模型据以判断"该不该用"的正是描述。
+   */
+  const fromJson = describeJson(body);
+  if (fromJson !== undefined) {
+    return fromJson;
+  }
   const matched = FRONTMATTER.exec(body);
   const block = matched?.[1] ?? body.slice(0, 512);
   const described = DESCRIPTION.exec(block)?.[1]?.trim();
   return described === undefined || described === '' ? undefined : described;
+}
+
+/** JSON 形态的资产（专家配置）。**解析不了不是错误**——那多半是 markdown。 */
+function describeJson(body: string): string | undefined {
+  if (!body.trimStart().startsWith('{')) {
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    // 坏掉的 JSON 在这里只是"没有描述"。报错是 `parseExpertConfig` 的职责，
+    // 而一条坏配置不该让整份清单塌掉。
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null) {
+    return undefined;
+  }
+  const described = (parsed as { description?: unknown }).description;
+  return typeof described === 'string' && described.trim() !== '' ? described.trim() : undefined;
 }
 
 /** 描述里的换行压平：一条一行是这份清单唯一的结构，冲散了模型就读不出边界。 */

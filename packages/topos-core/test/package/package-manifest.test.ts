@@ -30,20 +30,30 @@ describe('包骨架', () => {
     expect(manifest.type).toBe('module');
   });
 
-  it('导出双入口：运行时 . 与零依赖的 ./protocol', () => {
+  it('导出三入口：运行时 . 、零依赖的 ./protocol 、技能安装的 ./skills', () => {
     expect(Object.keys(manifest.exports)).toContain('.');
     expect(Object.keys(manifest.exports)).toContain('./protocol');
+    /*
+     * `./skills` 单开一个窄入口而不是从 `.` 转出，有两个理由：
+     *  - 根入口的 `index.ts` 已经顶到 `max-lines` 的 500 行上限，加不进去；
+     *  - 更要紧的是**只想公开这一件事**。整个 `src/node/` 是适配层，
+     *    `createNodeSkillSource` 那一批仍然不该被宿主直接拿到。
+     */
+    expect(Object.keys(manifest.exports)).toContain('./skills');
   });
 
-  it.each(['.', './protocol'])('入口 %s 同时声明 types 与 import，且源文件存在', (entry) => {
-    const target = manifest.exports[entry];
+  it.each(['.', './protocol', './skills'])(
+    '入口 %s 同时声明 types 与 import，且源文件存在',
+    (entry) => {
+      const target = manifest.exports[entry];
 
-    expect(typeof target).toBe('object');
-    if (typeof target !== 'object') {
-      return;
-    }
-    expect(target.import.endsWith('.js')).toBe(true);
-    expect(target.types.endsWith('.d.ts')).toBe(true);
-    expect(existsSync(sourceOf(target.import))).toBe(true);
-  });
+      expect(typeof target).toBe('object');
+      if (typeof target !== 'object') {
+        return;
+      }
+      expect(target.import.endsWith('.js')).toBe(true);
+      expect(target.types.endsWith('.d.ts')).toBe(true);
+      expect(existsSync(sourceOf(target.import))).toBe(true);
+    },
+  );
 });

@@ -50,6 +50,23 @@ export async function pickOptionalPromptSections(
   });
 }
 
+/**
+ * 清单变量的兜底值。
+ *
+ * `28-skills.md` 与 `34-subagent.md` 里的 `{{skillCatalog}}` / `{{expertCatalog}}` 由
+ * `agent.ts` 按本次工作区的来源填。而**装配入口不止那一条路**：库的其它调用方、
+ * 插件、以及一批直接调本函数的用例都不经过它。`renderTemplate` 对缺变量是抛错
+ * （那是对的——把 `{{x}}` 原样发给模型更糟），于是没有兜底时，任何一个没填的
+ * 调用点都会让整份系统提示词装不出来。
+ *
+ * 兜底的措辞**说的是状态本身**，不是一句空话：模型据此知道"不是我没找到，
+ * 是这次装配没提供清单"，而不是对着一段没头没尾的空白猜。
+ */
+const CATALOG_FALLBACK: Readonly<Record<string, string>> = Object.freeze({
+  skillCatalog: '（本次装配没有提供技能清单。）',
+  expertCatalog: '（本次装配没有提供专家清单。）',
+});
+
 export interface AssembleAgentPromptOptions {
   readonly fs: PromptFileSystem;
   readonly core: readonly PromptSection[];
@@ -76,6 +93,7 @@ export async function assembleAgentPrompt(
   });
   return assemblePrompt([...options.core, ...optional], {
     flags: { ...options.extraFlags, ...options.flags },
-    vars: options.vars,
+    // 清单变量兜底，见 `CATALOG_FALLBACK`。调用方给的值排在后面，**它说了算**。
+    vars: { ...CATALOG_FALLBACK, ...options.vars },
   });
 }

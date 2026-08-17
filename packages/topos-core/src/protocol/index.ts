@@ -6,6 +6,7 @@
  * 该约束由 ESLint（no-restricted-imports）与静态扫描测试双重强制。
  */
 export * from './events.js';
+export * from './paths.js';
 export * from './requests.js';
 export * from './frames.js';
 export * from './version.js';

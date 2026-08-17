@@ -45,7 +45,7 @@ export * from './composition/index.js';
  * 宿主要往 `<ws>/skills/` 里装东西，就得知道运行时按什么名字去读它，
  * 否则它只能自己抄一份字面量，而抄错的后果是装完了模型看不见。
  */
-export { SKILL_FILE_NAME } from './node/skill-source.js';
+export { SKILL_FILE_NAME, WORKFLOW_FILE_NAME } from './protocol/paths.js';
 
 /**
  * 引导文件：**数据根在哪**，跨宿主的一句话。
@@ -269,6 +269,7 @@ export type {
   SessionLog,
   SessionLogOptions,
   SessionNoticeEvent,
+  RunModelEvent,
   SessionStartedEvent,
   SystemPromptEvent,
   TextBlock,

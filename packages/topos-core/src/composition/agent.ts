@@ -120,6 +120,8 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly expert?: { readonly promptSections?: readonly string[] | undefined } | undefined;
   /** `false` 表示不装系统提示词（宿主自己往日志里写）。 */
   readonly systemPrompt?: boolean | undefined;
+  /** 本次用的模型档案 id（`config.json` 里那条）。只为落进日志，不参与装配。 */
+  readonly modelProfileId?: string | undefined;
   /** 缓存断点②的内容（技能清单一类**会话内不变**的元数据）。 */
   readonly metadata?: readonly string[] | undefined;
   readonly maxTurns?: number | undefined;
@@ -243,6 +245,24 @@ async function recordPrompt(run: RunContext, config: AgentConfig): Promise<void>
       : { extraFlags: config.promptContext.flags }),
   });
   await recordSystemPrompt(run.session.log, assembled);
+}
+
+/**
+ * 把这次运行用的模型记进会话日志。
+ *
+ * 与系统提示词同一条理由（"模型可见即已记录"）：模型名进了请求，就必须能从日志
+ * 重建。**每次运行都记**而不是只在会话第一次记——那样换过模型的会话，后面几轮
+ * 会被算在第一次那个模型头上。
+ */
+async function recordRunModel(run: RunContext, config: AgentConfig): Promise<void> {
+  await run.session.log.append([
+    {
+      type: 'run.model',
+      runId: run.runId,
+      model: config.modelName,
+      ...(config.modelProfileId === undefined ? {} : { profileId: config.modelProfileId }),
+    },
+  ]);
 }
 
 /**
@@ -504,7 +524,8 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
       : createSubagentSuite(
           run,
           config,
-          config.subagent,
+          // 把**装好的那批工具**一并交下去：专家白名单要裁的就是它们。
+          { ...config.subagent, inheritedTools: suite.tools },
           suite.tools.map((tool) => tool.name),
         );
   const model = modelClientOf(run, config);
@@ -534,6 +555,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
       assertActive(run, `启动运行 ${run.runId}`);
       await recordLocation(run);
       await recordPrompt(run, config);
+      await recordRunModel(run, config);
       await reclaimOrphans(run, config);
       // 拦截器随本次运行来去：注册在进程级总线上，跑完必须摘掉，
       // 否则一个跑几小时的宿主会攒下几千个指向已结束运行的收录器。

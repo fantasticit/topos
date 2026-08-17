@@ -48,7 +48,11 @@ describe('系统提示词里的技能清单', () => {
   it('专家清单同样在——派子代理之前得先知道有谁可派', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const agent = fixture.agent({
-      subagent: { experts: fixture.workspace.experts, newId: () => 'sa-1' },
+      subagent: {
+        experts: fixture.workspace.experts,
+        newId: () => 'sa-1',
+        lifecycleId: 'lc-1',
+      },
     });
 
     await agent.start({ input: [{ type: 'user.message', text: '干点活' }] });

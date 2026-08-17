@@ -9,11 +9,12 @@ import path from 'node:path';
 
 import type { DocStore } from '../store/types.js';
 
-import { ScopeError } from './errors.js';
+import { ScopeError, WorkspaceBoundaryError } from './errors.js';
 import type { AgentHomeLayout, WorkspacePaths } from './home.js';
 import {
   type PathResolver,
   assertSafePathSegment,
+  containsPath,
   resolveRealPath,
   resolveWithinWorkspace,
 } from './paths.js';
@@ -166,6 +167,13 @@ export interface CreateWorkspaceScopeInput {
   readonly userId: string;
   readonly workspaceId: string;
   readonly resolver: PathResolver;
+  /**
+   * 沙箱边界。**不给即 `<wsid>/files`**（历史行为，一个字不变）。
+   *
+   * 给了就是用户自己挑的那个文件夹——工作空间因此可以是他的项目目录，而
+   * 会话日志、清单、产物索引仍留在 AGENT_HOME 下的 `<wsid>/`，不跟着搬。
+   */
+  readonly root?: string | undefined;
 }
 
 /**
@@ -174,14 +182,43 @@ export interface CreateWorkspaceScopeInput {
  */
 export function createWorkspaceScope(input: CreateWorkspaceScopeInput): WorkspaceScope {
   const paths = input.layout.workspace(input.userId, input.workspaceId);
+  const root =
+    input.root === undefined
+      ? resolveRealPath(paths.files, input.resolver)
+      : assertKeepsLogsOutside(resolveRealPath(input.root, input.resolver), paths, input.resolver);
   return Object.freeze({
     userId: input.userId,
     workspaceId: input.workspaceId,
     dir: paths.dir,
-    root: resolveRealPath(paths.files, input.resolver),
+    root,
     paths,
     resolver: input.resolver,
   });
+}
+
+/**
+ * 边界不许把日志圈进去。
+ *
+ * 会话日志是整条审计链的根（"会话日志是唯一真相来源"）。它一旦落进 agent 可写的
+ * 那片目录，agent 就能改自己的历史，而改过之后**没有任何地方看得出来**。
+ *
+ * 靠约定守不住这条：用户随手把工作空间指到一个父目录就会踩中，且不会有任何提示。
+ * 所以这里当场拒绝，而不是接受之后祈祷没人这么干。
+ */
+function assertKeepsLogsOutside(
+  root: string,
+  paths: WorkspacePaths,
+  resolver: PathResolver,
+): string {
+  const dir = resolveRealPath(paths.dir, resolver);
+  if (containsPath(root, dir)) {
+    throw new WorkspaceBoundaryError({
+      workspaceRoot: root,
+      requested: paths.dir,
+      resolved: dir,
+    });
+  }
+  return root;
 }
 
 /** 在工作区边界内解析路径，越界抛 `WorkspaceBoundaryError`。 */

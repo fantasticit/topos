@@ -27,6 +27,13 @@ export {
   createNodeSkillSource,
   type NodeSkillSourceOptions,
 } from './skill-source.js';
+export { installSkills, type InstallSpec } from './skill-install.js';
+export {
+  SKILL_INSTALL_CHOICES,
+  SKILL_INSTALL_TOOL_NAME,
+  createSkillInstallTool,
+  type SkillInstallToolOptions,
+} from './skill-install-tool.js';
 export { createNodeExpertSource, type NodeExpertSourceOptions } from './expert-source.js';
 export {
   createNodeWorkflowSource,

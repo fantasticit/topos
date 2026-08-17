@@ -320,7 +320,13 @@ describe('组合根装配 agent：技能来源随工作区', () => {
     });
 
     expect(await other.skills.list()).toEqual(['demo']);
-    expect(await fixture.workspace.skills.list()).toEqual([]);
+    /*
+     * 这里断的是**隔离**：`w2` 的技能不许串到 `w1` 去。
+     *
+     * 从前写的是 `toEqual([])`——那借的是"默认工作区恰好是空的"这个巧合，
+     * 而不是隔离本身。包自带一批技能之后那个巧合没了，但要守的东西一个字没变。
+     */
+    expect(await fixture.workspace.skills.list()).not.toContain('demo');
     expect(Object.keys(fixture.runtime)).not.toContain('skills');
     other.dispose();
   });

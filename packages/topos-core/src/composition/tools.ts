@@ -57,6 +57,7 @@ export interface TeamSuiteConfig {
   readonly blackboard?: Blackboard | undefined;
 }
 import { assertActive } from './lifecycle.js';
+import { publishingWorkStore } from './work-publish.js';
 import type { RunContext } from './run.js';
 
 export interface ToolSuiteConfig {
@@ -382,10 +383,21 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
     signal: run.signal,
   });
 
-  // 工作项存储算一次，工作项与流程共用。两处各建一份的话，将来 `WorkStore`
-  // 一旦有了内存态，模型就会遇到"流程刚落下的子树，`work_query` 查不到"。
-  const workStore =
+  /*
+   * 工作项存储算一次，工作项与流程共用。两处各建一份的话，将来 `WorkStore`
+   * 一旦有了内存态，模型就会遇到"流程刚落下的子树，`work_query` 查不到"。
+   *
+   * **外面再包一层发布器**：写工作项的入口不止一个（四个 `work_*` 工具、流程
+   * 实例化、子代理账本、作业收尾），而 `apply` 是它们唯一的出口。包在这里，
+   * 每一条写入都会发出 `work.delta`——此前那条事件全仓零生产者，界面上的
+   * 「任务列表」点开永远是空的。
+   */
+  const rawWorkStore =
     config.work === undefined ? undefined : (config.work.store ?? createWorkStoreFor(run));
+  const workStore =
+    rawWorkStore === undefined || config.events === undefined
+      ? rawWorkStore
+      : publishingWorkStore({ store: rawWorkStore, emit: config.events });
 
   return Object.freeze({
     tools: Object.freeze([

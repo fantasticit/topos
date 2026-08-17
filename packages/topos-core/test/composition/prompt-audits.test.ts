@@ -166,7 +166,7 @@ describe('核心节机检', () => {
       subagent: {},
       context: { mode: 'auto' },
     });
-    const vars = { workspaceRoot: '/tmp/ws' };
+    const vars = { workspaceRoot: '/tmp/ws', skillCatalog: '- 某技能', expertCatalog: '- 某专家' };
     const first = assemblePrompt(sections, { flags, vars });
     const second = assemblePrompt(sections, { flags, vars });
 

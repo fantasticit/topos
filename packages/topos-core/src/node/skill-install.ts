@@ -1,0 +1,182 @@
+/**
+ * 技能安装：把一份技能从**本地目录或 git 地址**取下来，落进 `<ws>/skills/<名>/`。
+ *
+ * ## 为什么在这一层
+ *
+ * 取一份技能要么读目录、要么 `git clone`——那是文件系统与子进程，正是本层
+ * （Node 适配层）存在的理由，也是它已经在做的事（`process-runner.ts`、
+ * `sandbox-probe.ts` 同样 spawn 子进程）。
+ *
+ * **放这里的真正理由是它有两个消费者**：命令行的 `topos skill add`，与两个宿主
+ * 给模型的 `skill_install` 工具。此前只有命令行有这一份，桌面宿主引不到
+ * （`@topos/host` 不许依赖 `@topos/cli`，有跳闸用例守着），后果是用户对桌面端的
+ * agent 说「装这个技能」时它手里没有工具——实测的形态是它改用 `Bash` 手工克隆，
+ * 一路撞 npx 不在 PATH、沙箱里 `$HOME` 为空、npm 缓存无权限，最后装进了
+ * `~/.claude/skills` 而**不是**工作区，于是 `Skill` 永远加载不到它。
+ *
+ * 各写一份不行：那必然出现「命令行拒绝覆盖而工具静默覆盖」这种只在一条路径上
+ * 成立的行为。
+ *
+ * ## 支持哪两种源，为什么不做第三种
+ *
+ *  - **本地目录**：含 `SKILL.md`，或含一层 `skills/<名>/SKILL.md`；
+ *  - **git 仓库**：任何 `git clone` 认的地址（含 `file://`）。社区技能本来就是
+ *    git 仓库，这一条覆盖绝大多数来源。
+ *
+ * **不做 tarball / 任意 URL 下载**：那要么拖一个解包依赖，要么手写 tar 解析——
+ * 而它换来的东西 `git clone` 已经给了。这是一句如实的取舍，不是「以后再说」。
+ *
+ * ## 两条纪律
+ *
+ *  1. **先取到临时目录，校验过了再挪。** 半个技能会让 `Skill` 拿到一份残缺正文，
+ *     而模型会照着它干活。
+ *  2. **不静默覆盖。** 同名已经在了就拒绝，换版本要调用方显式要求——
+ *     一次手滑的重装把用户改过的技能抹掉，没有任何地方留得下痕迹。
+ */
+import { execFile } from 'node:child_process';
+import { cp, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { promisify } from 'node:util';
+
+import { SKILL_FILE_NAME } from '../protocol/paths.js';
+import { isSafePathSegment } from '../scope/paths.js';
+
+const run = promisify(execFile);
+
+/** `git clone` 的超时。卡在一次取不动的克隆上比失败更难受——没有任何输出。 */
+const CLONE_TIMEOUT_MS = 120_000;
+
+async function isDirectory(target: string): Promise<boolean> {
+  try {
+    return (await stat(target)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+async function isFile(target: string): Promise<boolean> {
+  try {
+    return (await stat(target)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** 看起来像 git 地址就按 git 办。判据宽松无妨：本地目录先被 `isDirectory` 认走。 */
+function looksLikeGit(source: string): boolean {
+  return (
+    source.startsWith('git@') ||
+    source.startsWith('ssh://') ||
+    source.startsWith('git://') ||
+    source.startsWith('file://') ||
+    /^https?:\/\//u.test(source)
+  );
+}
+
+/** 一份取到本地的源里，有哪几个技能。返回 `[名字, 目录]` 对。 */
+async function skillsIn(root: string): Promise<readonly (readonly [string, string])[]> {
+  if (await isFile(path.join(root, SKILL_FILE_NAME))) {
+    return [[path.basename(root), root]];
+  }
+  // 一层 `skills/<名>/SKILL.md`：社区仓库最常见的形态，一个仓库带一批技能。
+  const nested = path.join(root, 'skills');
+  const base = (await isDirectory(nested)) ? nested : root;
+  const entries = await readdir(base, { withFileTypes: true }).catch(() => []);
+  const found: (readonly [string, string])[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    const dir = path.join(base, entry.name);
+    if (await isFile(path.join(dir, SKILL_FILE_NAME))) {
+      found.push([entry.name, dir]);
+    }
+  }
+  return found;
+}
+
+/**
+ * 把源取到一个临时目录里。
+ *
+ * git 那条**不带凭证、不认交互**：`GIT_TERMINAL_PROMPT=0` 让需要输密码的地址
+ * 当场失败，而不是把进程挂在一个看不见的提示上。
+ */
+async function fetchSource(source: string): Promise<{ dir: string; cleanup: () => Promise<void> }> {
+  if (await isDirectory(source)) {
+    return { dir: path.resolve(source), cleanup: async () => undefined };
+  }
+  if (!looksLikeGit(source)) {
+    throw new Error(
+      `既不是一个目录，也不像 git 地址：${source}。` +
+        '本地目录给路径，远端给 git 地址（https / ssh / git@ / file://）。',
+    );
+  }
+  const temp = await mkdtemp(path.join(tmpdir(), 'topos-skill-'));
+  try {
+    await run('git', ['clone', '--depth', '1', '--quiet', source, temp], {
+      timeout: CLONE_TIMEOUT_MS,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+    });
+  } catch (error) {
+    await rm(temp, { recursive: true, force: true });
+    throw new Error(`克隆失败：${error instanceof Error ? error.message : String(error)}`);
+  }
+  return {
+    dir: temp,
+    cleanup: async () => {
+      await rm(temp, { recursive: true, force: true });
+    },
+  };
+}
+
+/** 名字要过与运行时同一份校验：那是「按名取」不会变成「按路径读」的唯一依据。 */
+function assertName(name: string): void {
+  if (!isSafePathSegment(name)) {
+    throw new Error(`技能名不合法：${name}；不得为空、不得是 . 或 ..、不得含路径分隔符。`);
+  }
+}
+
+export interface InstallSpec {
+  readonly source: string;
+  readonly as?: string | undefined;
+  readonly force: boolean;
+  /** 落点：`<ws>/skills`。由调用方给——本函数不认识工作区。 */
+  readonly skillsDir: string;
+}
+
+/**
+ * 真正把技能装下去。**命令与模型工具共用这一份**：两处各写一遍，
+ * 迟早出现「命令行拒绝覆盖而工具静默覆盖」这种只在一条路径上成立的行为。
+ *
+ * 失败一律抛，由调用方翻成各自的失败形态——命令行写 stderr 加退出码，
+ * 工具走返回值通道。
+ */
+export async function installSkills(spec: InstallSpec): Promise<readonly string[]> {
+  const fetched = await fetchSource(spec.source);
+  try {
+    const found = await skillsIn(fetched.dir);
+    if (found.length === 0) {
+      throw new Error(`这个源里没有找到 ${SKILL_FILE_NAME}：${spec.source}`);
+    }
+    if (spec.as !== undefined && found.length > 1) {
+      throw new Error(`指定名字只能用在单个技能上，而这个源里有 ${String(found.length)} 个。`);
+    }
+    const installed: string[] = [];
+    for (const [rawName, dir] of found) {
+      const name = spec.as ?? rawName;
+      assertName(name);
+      const destination = path.join(spec.skillsDir, name);
+      if (!spec.force && (await isDirectory(destination))) {
+        throw new Error(`已经装过 ${name} 了。要换成这一份得显式覆盖。`);
+      }
+      // 覆盖前先清干净：`cp` 不删旧文件，混着两个版本的技能比哪一版都糟。
+      await rm(destination, { recursive: true, force: true });
+      await cp(dir, destination, { recursive: true });
+      installed.push(name);
+    }
+    return installed;
+  } finally {
+    await fetched.cleanup();
+  }
+}

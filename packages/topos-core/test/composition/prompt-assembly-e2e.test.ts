@@ -14,7 +14,8 @@ afterEach(async () => {
   fixture = undefined;
 });
 
-const VARS = { workspaceRoot: '/tmp/ws' };
+// 清单变量与 `workspaceRoot` 同一个先例：全量装配确实需要它们，给个假值即可。
+const VARS = { workspaceRoot: '/tmp/ws', skillCatalog: '- 某技能', expertCatalog: '- 某专家' };
 
 describe('组合根接线：按能力装配系统提示词', () => {
   it('createAgent 走两条线装配；指纹未变则 system.prompt 不追加', async () => {

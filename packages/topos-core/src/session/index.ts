@@ -35,6 +35,7 @@ export type {
   SessionForkedEvent,
   SessionId,
   SessionNoticeEvent,
+  RunModelEvent,
   SessionStartedEvent,
   SystemPromptEvent,
   TextBlock,

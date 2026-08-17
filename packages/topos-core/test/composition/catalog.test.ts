@@ -67,3 +67,27 @@ describe('清单', () => {
     expect(text.split('\n').filter((line) => line.includes('x'))).toHaveLength(1);
   });
 });
+
+/**
+ * **三类资产不是同一种文件格式。**
+ *
+ * 技能与团队是带 frontmatter 的 markdown，专家是 JSON。只认其中一种的后果不报错，
+ * 只是那一类的描述**整批消失**——清单里剩一排光秃秃的名字，而模型据以判断
+ * "该不该用"的正是描述。这一条是实测抓到的：专家清单列出来了，一条描述都没有。
+ */
+describe('JSON 形态的资产', () => {
+  it('描述照样抠得出来——专家配置就是 JSON', async () => {
+    const text = await catalogOf(
+      source({ researcher: '{"name":"researcher","description":"调研员：只读。"}' }),
+    );
+
+    expect(text).toContain('调研员：只读。');
+  });
+
+  it('坏掉的 JSON 只是没有描述，不是整份清单塌掉', async () => {
+    const text = await catalogOf(source({ 坏的: '{ 这不是 JSON', 好的: '{"description":"能用"}' }));
+
+    expect(text).toContain('坏的');
+    expect(text).toContain('能用');
+  });
+});

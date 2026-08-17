@@ -14,6 +14,10 @@
       "types": "./dist/protocol/index.d.ts",
       "import": "./dist/protocol/index.js"
     },
+    "./skills": {
+      "types": "./dist/node/skill-install-tool.d.ts",
+      "import": "./dist/node/skill-install-tool.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

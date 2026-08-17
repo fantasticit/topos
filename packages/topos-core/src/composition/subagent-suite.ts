@@ -27,6 +27,13 @@ import {
 import { createSubagentTools } from '../tools/index.js';
 import type { Tool } from '../tools/index.js';
 
+import {
+  subagentReportEvent,
+  subagentStartedEvent,
+  subagentStatusEvent,
+  type SubagentEvent,
+} from '../protocol/subagent.js';
+
 import type { AgentConfig } from './agent.js';
 import type { RunContext } from './run.js';
 import { createChildSessionStarter, type ChildSessionStarterOptions } from './subagent.js';
@@ -43,6 +50,13 @@ export interface SubagentSuiteConfig {
   /** 子代理的模型档位映射。不给即与父代理同一个模型。 */
   readonly modelOf?: ChildSessionStarterOptions['modelOf'] | undefined;
   readonly maxTurns?: number | undefined;
+  /**
+   * 父代理**实际装着的**那批工具。专家白名单拿它当裁剪源。
+   *
+   * 与 `knownToolNames` 是两件事：那一份用来校验"白名单里点名的工具存不存在"
+   * （只需要名字），这一份是真的要交给子代理的那些对象。
+   */
+  readonly inheritedTools?: readonly Tool[] | undefined;
 }
 
 export interface SubagentSuite {
@@ -83,11 +97,46 @@ export function createSubagentSuite(
 ): SubagentSuite {
   const inbox = createReportInbox();
   const resolve = expertResolver(config, knownToolNames);
+  const inherited = config.inheritedTools ?? [];
+  /*
+   * **不把父代理的事件出口交给子代理。**
+   *
+   * 协议次版本 9 的裁决原话：「中间过程一条都不上线……把它内部的消息与工具事件
+   * 搬进同一条帧流等于在传输层拆墙——帧数随其步数线性膨胀，而并发两个子代理时
+   * 「同一通道至多一个未结束文本段」这条约定当场破掉。」
+   *
+   * 此前这里正是那么干的，且**不带任何标记**（帧头 `runId` 还是父运行的）。实测
+   * 后果就是裁决预言的那一条：界面按"最后一行同类且未定稿"合并增量，父子两股
+   * 思考逐字拼进同一行，读出来是一段乱码。
+   *
+   * 子代理的中间过程仍然留得住——它落在自己的会话日志里（`childSessionIdOf` 那份，
+   * 排障按标识就找得到）。上线的只有下面那三个事件。
+   */
   const starter = createChildSessionStarter(run, base, {
     ...(config.modelOf === undefined ? {} : { modelOf: config.modelOf }),
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
-    ...(base.events === undefined ? {} : { events: base.events }),
+    /*
+     * **把父代理实际装着的那批工具交下去**，专家白名单才有东西可裁。
+     *
+     * `base.tools` 只在"宿主自己换过整张工具表"时才有值，而两个宿主都不传；
+     * 不交这一份，`childAgentConfig` 里的白名单就是空转——实测只读的 `researcher`
+     * 拿到了全套 17 个工具，含 `subagent_start` 与 `Write`。
+     */
+    inheritedTools: inherited,
   });
+
+  /**
+   * 子代理在父流上**唯一**的三条痕迹。
+   *
+   * 它们此前一条都没人发（三个工厂全仓零调用者），于是父代理这边完全看不出有
+   * 东西在跑——用户问"有什么任务正在进行"，界面答不上来。
+   *
+   * `parentId` 一律不写：本层起的都是根子代理（子代理自己起不了子代理，
+   * `childAgentConfig` 把 `work` 掐了），而协议里「没有父标识」正是根的表达。
+   */
+  const emit = (event: SubagentEvent): void => {
+    base.events?.(event);
+  };
 
   /**
    * 账本要的启动函数。
@@ -102,6 +151,18 @@ export function createSubagentSuite(
       const expert = await resolve(spec.expert).catch((error: unknown) => {
         throw error instanceof Error ? error : new Error(String(error));
       });
+      /*
+       * **专家解析成功之后才报"起来了"**：名字拼错时它从来没跑起来过，
+       * 报一条 `started` 再报一条 `failed`，界面上会先闪出一个根本不存在的子代理。
+       */
+      emit(
+        subagentStartedEvent({
+          id: spec.id,
+          expert: spec.expert,
+          mode: spec.mode,
+          task: spec.task,
+        }),
+      );
       const execution = starter(spec, expert);
       abort = execution.abort;
       const outcome = await execution.done;
@@ -128,6 +189,28 @@ export function createSubagentSuite(
     ...(config.maxDepth === undefined ? {} : { maxDepth: config.maxDepth }),
     // 结局进收件箱，**投递方式由收件箱那一侧决定**——账本不认识"静默还是唤醒"。
     onSettled: (report) => {
+      /*
+       * 收尾要发**两条**，不是一条。
+       *
+       * `status` 回答"它怎么收的尾"，`report` 回答"它得出了什么"——协议把两者分开
+       * 正是因为中途接入的消费者可能只拿得到后者。合成一条，界面就得从有没有
+       * `summary` 去猜阶段，而 JSON 里"没写"与"被清空"是同一种形态。
+       */
+      emit(
+        subagentStatusEvent({
+          id: report.id,
+          status: report.status,
+          ...(report.reason === undefined ? {} : { reason: report.reason }),
+        }),
+      );
+      emit(
+        subagentReportEvent({
+          id: report.id,
+          status: report.status,
+          summary: report.summary,
+          ...(report.locator === undefined ? {} : { locator: report.locator }),
+        }),
+      );
       inbox.submit(report);
     },
   });

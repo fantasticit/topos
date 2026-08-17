@@ -1,0 +1,135 @@
+/**
+ * 把工作树的变化**发到事件流上**。
+ *
+ * 协议为工作树留了 `work.delta`（次版本 8），界面那边 `TaskListCard` 也早就写好了
+ * 在等它。而 `diffWorkItemViews`——它的唯一生产者——**此前全仓零调用者**，
+ * `WorkItemView` 除了协议模块自己没有任何生产方。实测：`work_create` 返回
+ * `status: "ok"`，一帧增量都没发；用户看到的是「任务列表」点开永远是空的。
+ * 不是渲染错，是那条事件从来没人发过。
+ *
+ * ## 为什么包在 `WorkStore` 外面，而不是塞进工具里
+ *
+ * 写工作项的入口不止一个：四个 `work_*` 工具、流程实例化、子代理账本、作业收尾。
+ * 挂在工具上就得挂四遍，而漏掉的那一遍不会有任何现象——界面只是少更新一次。
+ * `WorkStore.apply` 是**所有写入的唯一出口**，包在这里是唯一一处。
+ */
+import {
+  diffWorkItemViews,
+  workSnapshotEvent,
+  type WorkDeltaEvent,
+  type WorkItemView,
+} from '../protocol/index.js';
+import type { BlockReason, WorkApplyResult, WorkItem, WorkStore } from '../work/index.js';
+
+/**
+ * 运行时的工作项 → 线上形状。
+ *
+ * **逐个挑，不整体转发**：`origin`、`sessions`、产出定位符是运行时与资料库的账，
+ * 界面用不上；把它们发出去只是让每帧变大、让线上契约多背几个字段。
+ * 协议那边挑字段的理由写在 `WorkItemView` 的注释里，这里逐条对齐。
+ *
+ * `assignee` 拍平成**不透明分类字符串**（运行时那份是带 `kind` 的对象）：
+ * 线上只需要"谁在干"，"用什么参数干"属于运行时。
+ */
+export function workItemViewOf(item: WorkItem): WorkItemView {
+  return {
+    id: item.id,
+    ...(item.parentId === undefined ? {} : { parentId: item.parentId }),
+    title: item.title,
+    ...(item.detail === undefined ? {} : { detail: item.detail }),
+    status: item.status,
+    scope: item.scope,
+    assignee: item.assignee.kind,
+    ...(item.blockReason === undefined ? {} : { blocked: blockedViewOf(item.blockReason) }),
+    ...(item.waivers === undefined || item.waivers.length === 0
+      ? {}
+      : {
+          waivers: item.waivers.map((waiver) => ({
+            constraint: waiver.constraint,
+            reason: waiver.reason,
+          })),
+        }),
+  } as WorkItemView;
+}
+
+/**
+ * 受阻原因 → 线上形状。
+ *
+ * 运行时那份是**判别联合**，四档各自带着自己的标识字段（`requestId` /
+ * `workId` / `approvalId` / `resource`）。线上只回答界面要问的那句话：
+ * 「它为什么停着，我该去看哪个东西」——因此拍平成 `kind` + 一个可定位的 `ref`。
+ * 这也是协议那边刻意只留两个字段的理由：新增一种受阻类别不需要新的线上形状。
+ */
+function blockedViewOf(reason: BlockReason): { kind: string; ref?: string } {
+  if (reason.kind === 'awaiting-user') {
+    return { kind: reason.kind, ref: reason.requestId };
+  }
+  if (reason.kind === 'awaiting-dependency') {
+    return { kind: reason.kind, ref: reason.workId };
+  }
+  if (reason.kind === 'awaiting-approval') {
+    return { kind: reason.kind, ref: reason.approvalId };
+  }
+  return { kind: reason.kind, ref: reason.resource };
+}
+
+export interface PublishingStoreOptions {
+  readonly store: WorkStore;
+  /** 事件出口。不给即不发——但那时压根不该包这一层。 */
+  readonly emit: (event: WorkDeltaEvent) => void;
+}
+
+/**
+ * 包一层会发增量的 `WorkStore`。
+ *
+ * 状态只有一份：上一次发出去的那批视图。`apply` 之后拿新的一批来 diff，
+ * **空增量不发**——每帧几个字节要乘以帧数，而工作项一次操作可能一条都没动
+ * （被拒的操作照样返回完整集合）。
+ */
+export function publishingWorkStore(options: PublishingStoreOptions): WorkStore {
+  let previous: readonly WorkItemView[] = [];
+  let baselineSent = false;
+
+  const publish = (items: readonly WorkItem[]): void => {
+    const next = items.map(workItemViewOf);
+    /*
+     * **第一帧发基线，不发增量。**
+     *
+     * 中途接上来的消费者（刷新、重连）手里什么都没有，一帧 `added` 与一帧基线
+     * 在它看来一样；但对**已经有状态**的消费者，基线才说得出"忘掉你手里的"。
+     * 运行开始时工作树可能已经有跨会话的项——那些不是这次运行"新增"的。
+     */
+    if (!baselineSent) {
+      baselineSent = true;
+      previous = next;
+      if (next.length > 0) {
+        options.emit(workSnapshotEvent(next));
+      }
+      return;
+    }
+    const delta = diffWorkItemViews(previous, next);
+    previous = next;
+    if (
+      (delta.added?.length ?? 0) + (delta.changed?.length ?? 0) + (delta.removed?.length ?? 0) >
+      0
+    ) {
+      options.emit(delta);
+    }
+  };
+
+  return {
+    async load(): Promise<readonly WorkItem[]> {
+      const items = await options.store.load();
+      publish(items);
+      return items;
+    },
+    async apply(operations): Promise<WorkApplyResult> {
+      const result = await options.store.apply(operations);
+      // 被拒的操作没有 `items`——那次什么都没动，没有增量可发。
+      if (result.ok) {
+        publish(result.items);
+      }
+      return result;
+    },
+  };
+}

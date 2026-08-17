@@ -59,6 +59,23 @@ export function createBuiltinTeams(): TeamSource {
   return createNodeTeamSource({ dir: BUILTIN_TEAMS_DIR });
 }
 
+/**
+ * 用户级资产目录：`<home>/skills`、`<home>/experts`。
+ *
+ * **装一个新技能就落在这里**。它是"这个人有哪些技能"，跟着人走，不跟着某一个工作区走：
+ * 装在工作区里的话，换个工作区就得再装一遍，而用户并不认为自己换了个人。
+ *
+ * 不带 `users/<uid>/` 那一层——这与用户的表述一致（"安装在 `.topos` 文件夹内"），
+ * 且默认就是单用户。真要按用户分，那是另一次改动，不该现在预留一个空目录。
+ */
+export function createUserSkills(home: string): SkillSource {
+  return createNodeSkillSource({ dir: path.join(home, 'skills') });
+}
+
+export function createUserExperts(home: string): ExpertSource {
+  return createNodeExpertSource({ dir: path.join(home, 'experts') });
+}
+
 /** 三个来源端口共有的形状。泛型而不是各写一遍——三份"一模一样"的实现迟早漂移。 */
 interface NamedSource {
   load(name: string): Promise<string | null>;

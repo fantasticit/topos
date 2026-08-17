@@ -77,6 +77,14 @@ export interface EventStore<T = unknown> {
   segments(stream: StreamId): Promise<readonly SegmentInfo[]>;
   /** 流内已写入的最大序号；空流为 0。断线续传与恢复用它定位。 */
   lastSeq(stream: StreamId): Promise<number>;
+  /**
+   * **可选能力**：整条流从盘上拿掉。
+   *
+   * 只追加的面本来不需要删；本地盘实现可以 rm 流目录，WORM / 对象存储的不可变日志
+   * 根本不该有它。缺省当「没有」处理，调用方自己决定降级（写墓碑、拒绝删除）。
+   * 本就不存在时幂等成功。
+   */
+  drop?(stream: StreamId): Promise<void>;
 }
 
 /**
