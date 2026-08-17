@@ -9,6 +9,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
 
 import {
   assertTeamExpertsExist,
@@ -20,6 +21,7 @@ import {
   openSessionContext,
   openWorkspaceContext,
   parseTeamConfig,
+  USER_SKILLS_DIRNAME,
 } from '@topos/core';
 import type {
   AgentConfig,
@@ -279,7 +281,7 @@ async function capabilitiesOf(
   const work = capabilityEnabled(env, ENV_KEYS.work);
   const team = await teamSuiteOf(workspace, env);
   return {
-    // **技能安装工具**：它写 `<ws>/skills/`，而那在 agent 沙箱的可写边界之外——
+    // **技能安装工具**：它写 `<home>/skills/`，而那在 agent 沙箱的可写边界之外——
     // 模型用 `Bash` 跑 `topos skill add` 必然失败（实测撞到过）。给它一个直接的
     // 工具是唯一走得通的路，代价是**模型能改自己此后的行为指引**，
     // 因此每一次都要用户当场点头。
@@ -290,7 +292,8 @@ async function capabilitiesOf(
       ? [
           createSkillInstallTool({
             ask,
-            skillsDir: workspace.scope.paths.skills,
+            // 落点是用户级：技能跟着人走（core 的裁决，见 `skill.ts` 的注释）。
+            skillsDir: path.join(workspace.process.home, USER_SKILLS_DIRNAME),
             signal: run.signal,
           }),
         ]

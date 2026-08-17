@@ -187,8 +187,16 @@ export const defaultToolKind: ToolKindResolver = (name) => DEFAULT_TOOL_KINDS[na
 
 export type AgentEventSink = (event: AgentEvent) => void;
 
-/** 缺省轮数预算：1000 次模型请求。 */
-export const DEFAULT_MAX_TURNS = 1000;
+/**
+ * 缺省轮数预算。**库的缺省要保守**：任何嵌入方都继承它，而库不知道自己被装在
+ * 什么场景里——一个跑飞的循环按这个数计费。
+ *
+ * 两个宿主都不依赖它：命令行与桌面宿主各自显式给 3000（`DEFAULT_TURN_BUDGET`），
+ * 理由写在它们自己那儿——"这次部署愿意烧多少轮"是部署决定，与沙箱模式、
+ * `fillUsage` 同一条规矩。曾经这里是 1000，那是**替所有嵌入方**做了那个决定，
+ * 而没有任何一处论证过为什么。
+ */
+export const DEFAULT_MAX_TURNS = 20;
 
 /**
  * 缺省失败预算：**只计** `ran-and-failed` 那一类（design D3）。

@@ -135,11 +135,17 @@ export function childAgentConfig(
     /*
      * 白名单而不是黑名单：新增一个工具时，黑名单制的专家会悄悄获得它。
      *
-     * **裁剪源两处都要看**：`base.tools`（宿主换过整张表）与 `inheritedTools`
-     * （缺省工具面，由装配层交来）。两处都没有就给**空表**而不是 `undefined`——
-     * `undefined` 在下游等于"用缺省全套"，那正是这个缺口原来的形状。
+     * **优先用 `inheritedTools`**：那是装配层交来的、父代理**实际装着**的那批
+     * 工具（`createAgent` 总是传，且严格更全——含 ask/work/memory/team）。
+     * 曾经这里是 `base.tools ?? inheritedTools`，顺序反了：宿主换过整张表时裁的是
+     * 原始那份、否则裁的是完整那份，同一个专家的白名单在两种部署下得到不同的
+     * 工具集。`base.tools` 留作回落，那是**独立使用 starter**（不经 `createAgent`）
+     * 时唯一的来源。
+     *
+     * 都没有就给**空表**而不是 `undefined`——`undefined` 在下游等于"用缺省全套"，
+     * 那正是这个缺口原来的形状（实测只读的 researcher 拿到全套 17 个工具）。
      */
-    tools: (base.tools ?? options.inheritedTools ?? []).filter((tool) =>
+    tools: (options.inheritedTools ?? base.tools ?? []).filter((tool) =>
       expert.toolNames.includes(tool.name),
     ),
     modelName: options.modelOf?.(expert) ?? base.modelName,

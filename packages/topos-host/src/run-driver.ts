@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 
 import {
   assertTeamExpertsExist,
@@ -7,6 +8,7 @@ import {
   createOpenAITransport,
   openSessionContext,
   parseTeamConfig,
+  USER_SKILLS_DIRNAME,
   type AgentConfig,
   type InputResponder,
   type SandboxMode,
@@ -150,7 +152,9 @@ export const defaultDriver: RunDriver = async (host, submit) => {
           extraTools: [
             createSkillInstallTool({
               ask,
-              skillsDir: workspace.scope.paths.skills,
+              // 落点是用户级：技能跟着人走，装在工作区里的话换个工作区就得再装
+              // 一遍（core 的裁决，见 `composition/workspace.ts`）。
+              skillsDir: path.join(host.process.home, USER_SKILLS_DIRNAME),
               signal: run.signal,
             }),
           ],

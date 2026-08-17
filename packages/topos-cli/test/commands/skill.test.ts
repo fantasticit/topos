@@ -285,7 +285,9 @@ describe('写不进去时说得出下一步', () => {
     // 先让工作区与 skills/ 目录存在，再把它设成不可写——
     // 这正是 agent 在沙箱里遇到的形态：目录在，但这个进程写不进去。
     await skillCli(temp, ['skill', 'add', skillDir(temp.home, 'seed')]);
-    const skillsDir = path.join(temp.home, 'users', 'local', 'workspaces', 'default', 'skills');
+    // 落点是**用户级** `<home>/skills`（技能跟着人走，见 core 的裁决），
+    // 不是 `<ws>/skills`。
+    const skillsDir = path.join(temp.home, 'skills');
     fs.chmodSync(skillsDir, 0o500);
     try {
       const { code, out } = await skillCli(temp, ['skill', 'add', source]);

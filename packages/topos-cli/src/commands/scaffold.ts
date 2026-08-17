@@ -15,6 +15,13 @@
  *     用户会以为是运行时坏了。`test/commands/scaffold.test.ts` 用真正的
  *     `parseTeamConfig` / `parseWorkflowTemplate` / `parseExpertConfig` 验它们。
  *  3. **领域无关。** 这些文件会被当成模板抄改，带进任何业务词汇都会被抄进去。
+ *
+ * ## 为什么这里直接用 `node:fs` 而不是 `DocStore`
+ *
+ * 因为第 1 条纪律。`writeFile(..., { flag: 'wx' })` 把"文件在不在"与"写下去"合成
+ * **一次系统调用**；`DocStore` 只有 `exists` + `write`，两步之间开着一个窗口，
+ * 而这些文件正是用户会在编辑器里改的东西。同一批文件读那一路走 `runtime.docs`
+ * （`asset.ts`），两边指向同一个绝对路径——读写走不同的门，但门后是同一份字节。
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';

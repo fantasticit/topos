@@ -16,7 +16,7 @@
 import { rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-import { isSafePathSegment } from '@topos/core';
+import { isSafePathSegment, USER_SKILLS_DIRNAME } from '@topos/core';
 import type { SkillSource } from '@topos/core';
 import { installSkills } from '@topos/core/skills';
 
@@ -87,7 +87,14 @@ async function openTarget(deps: SkillDeps): Promise<Target> {
   });
   const workspace = opened;
   return {
-    skillsDir: workspace.scope.paths.skills,
+    /*
+     * **落点是用户级 `<home>/skills`**，不是 `<ws>/skills`。
+     *
+     * core 的裁决原话：「技能跟着人走，装在工作区里的话换个工作区就得再装一遍，
+     * 而用户并不认为自己换了个人」（`composition/workspace.ts`）。三层叠加里
+     * 工作区那层仍然优先——那是"这个工作区专用的一份"，与"我装了个技能"是两件事。
+     */
+    skillsDir: path.join(runtime.home, USER_SKILLS_DIRNAME),
     skills: workspace.skills,
     dispose: () => {
       workspace.dispose();

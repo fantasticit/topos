@@ -67,13 +67,22 @@ function stringField(input: unknown, name: string): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
-/** 问得**足够具体**：一句「要装个技能吗」让用户没法判断该不该点头。 */
+/**
+ * 问得**足够具体**：一句「要装个技能吗」让用户没法判断该不该点头。
+ *
+ * 但也**不许说得比自己知道的更确定**：源要在用户点头之后才 clone，而一个
+ * 没有 `skills/` 子目录的仓库会被逐个顶层目录地装下去。原来那句写的是
+ * "安装一份技能"——一次点头可能装进 N 份，而用户以为自己批的是一份。
+ */
 function confirmRequest(source: string, as: string | undefined): InputRequest {
-  const naming = as === undefined ? '' : `，装成名字「${as}」`;
+  const naming =
+    as === undefined
+      ? '（这个源里有几份技能要取回来才知道；它们会一起装上）'
+      : `，装成名字「${as}」`;
   return {
     type: 'input',
     prompt:
-      `agent 想从 ${source} 安装一份技能${naming}。\n` +
+      `agent 想从 ${source} 安装技能${naming}。\n` +
       '技能正文会原样成为它此后的行为指引——**装进来的指令它会照着干**。' +
       '只在你认得这个来源、并且愿意让它影响后续所有会话时才同意。',
     choices: [
