@@ -51,7 +51,38 @@ export async function withHost<T>(
     return await run(host, home);
   } finally {
     host.dispose();
-    await rm(home, { recursive: true, force: true });
+    await removeWhenQuiet(home);
+  }
+}
+
+/**
+ * 删掉临时家目录，**撞上"还在写"就重试**。
+ *
+ * run driver 末尾是 `void agent.start(...).finally(...)`——收尾是 fire-and-forget：
+ * 用例看到相位回到 `idle` 就返回了，而 `finally` 里对运行索引（`runs/`）的写入
+ * 可能还在飞。`rm` 正好插在 readdir 与 rmdir 之间时就是
+ * `ENOTEMPTY: rmdir '<home>/runs'`——全仓并行跑覆盖率时撞到过。
+ *
+ * **这是在给一个真实的缺口打补丁，不是在消一条 flaky**：宿主没有"这次运行彻底
+ * 收完了"这个可等待的信号，于是 `shutdownHost` 同样可能与在飞的收尾赛跑。
+ * 真正的修法是让宿主握住那个 promise 并转出来（记在
+ * `openspec/changes/topos-desktop-runtime-ux/tasks.md` 的已知口子里）。
+ */
+async function removeWhenQuiet(home: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rm(home, { recursive: true, force: true });
+      return;
+    } catch (error: unknown) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'ENOTEMPTY' || attempt >= 20) {
+        throw error;
+      }
+      // 轮询 tick，不是"睡一觉赌它写完了"：条件是 rm 自己成不成功。
+      await new Promise((resolve) => {
+        setTimeout(resolve, 25);
+      });
+    }
   }
 }
 
