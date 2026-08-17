@@ -86,3 +86,26 @@ describe('运行以失败收场', () => {
     expect(visible(state).length).toBeGreaterThan(0);
   });
 });
+
+/**
+ * **用户自己按的停止，不该换来一块黄色告示。**
+ *
+ * `RUN_STATUSES` 是六态，而三档投影的注释把第三档写成「其余（`max_turns` /
+ * `truncated` / `unknown_stop`）」——`interrupted` 从枚举里漏了，于是它落进兜底，
+ * 屏幕上多一句"这次运行没有做完"。他当然知道没做完，是他停的。
+ *
+ * 这正是这次改动想治的病（黄块通胀让用户学会无视整类提示）自己犯了一次。
+ */
+describe('用户按了停止', () => {
+  it('不留一块告示——他知道自己停了什么', () => {
+    const state = applyFrame(emptyTranscript(), finished('interrupted'));
+
+    expect(visible(state)).toEqual([]);
+  });
+
+  it('轮数耗尽仍然要说——那不是用户的意思', () => {
+    const state = applyFrame(emptyTranscript(), finished('max_turns'));
+
+    expect(visible(state).length).toBeGreaterThan(0);
+  });
+});

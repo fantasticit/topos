@@ -121,6 +121,23 @@ function providerIdOf(profile: ListedModel | undefined): string {
   return matched === undefined ? 'custom' : String(matched.value);
 }
 
+/**
+ * 界面**不编辑、但必须原样带回去**的那几项。
+ *
+ * `ModelProfile` 上有 `fillUsage` / `contextWindow` / `usageScope`，而这张表单只管
+ * 提供方、模型名、端点、密钥。`upsertModelProfile` 是整条替换——不带回去，一次
+ * "改个密钥"就把用户手配的东西全清了，而屏幕上没有任何区别。
+ *
+ * `fresh` 恒发 `fillUsage: []`，所以这里要**排在它后面**覆盖掉。
+ */
+function carriedOver(initial: ListedModel): Record<string, unknown> {
+  return {
+    ...(initial.fillUsage === undefined ? {} : { fillUsage: initial.fillUsage }),
+    ...(initial.contextWindow === undefined ? {} : { contextWindow: initial.contextWindow }),
+    ...(initial.usageScope === undefined ? {} : { usageScope: initial.usageScope }),
+  };
+}
+
 /** 显示名跟着模型名走；模型名没改就保留原来那个（用户可能手改过它）。 */
 function displayNameOf(
   fresh: { model: string; displayName: string },
@@ -158,7 +175,14 @@ function ModelEditor(props: {
   const draft: Record<string, unknown> =
     initial === undefined
       ? fresh
-      : { ...fresh, id: initial.id, displayName: displayNameOf(fresh, initial) };
+      : {
+          ...fresh,
+          id: initial.id,
+          displayName: displayNameOf(fresh, initial),
+          // **界面不认识的字段原样带回去**：`upsertModelProfile` 是整条替换，
+          // 漏掉它们就等于一次"改个密钥"把用户手配的补零字段与上下文窗口清空。
+          ...carriedOver(initial),
+        };
   if (initial !== undefined && apiKey.trim() === '') {
     delete draft.apiKey;
   }

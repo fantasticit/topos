@@ -428,6 +428,9 @@ function asModelDoc(value: unknown): { currentId: string | null; profiles: Liste
         baseUrl?: unknown;
         model?: unknown;
         apiKeySet?: unknown;
+        fillUsage?: unknown;
+        contextWindow?: unknown;
+        usageScope?: unknown;
       };
       if (typeof item.id !== 'string') {
         return [];
@@ -439,6 +442,14 @@ function asModelDoc(value: unknown): { currentId: string | null; profiles: Liste
           baseUrl: typeof item.baseUrl === 'string' ? item.baseUrl : '',
           model: typeof item.model === 'string' ? item.model : '',
           apiKeySet: item.apiKeySet === true,
+          /*
+           * 下面三项界面**不编辑，只负责原样带回去**：`upsertModelProfile` 是整条
+           * 替换，界面丢掉它们就等于一次"改个密钥"把用户手配的补零字段、上下文
+           * 窗口、用量口径全部清空，而屏幕上没有任何区别。
+           */
+          ...(Array.isArray(item.fillUsage) ? { fillUsage: item.fillUsage as string[] } : {}),
+          ...(typeof item.contextWindow === 'number' ? { contextWindow: item.contextWindow } : {}),
+          ...(typeof item.usageScope === 'string' ? { usageScope: item.usageScope } : {}),
         },
       ];
     }),

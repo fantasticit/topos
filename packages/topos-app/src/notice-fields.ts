@@ -71,6 +71,7 @@ export function noticeFields(event: Record<string, unknown>): Partial<GuiRow> {
  *  - `ok` **不留痕**：它不该占屏幕，正文本身就是结果；
  *  - `error` 按失败呈现，并带上码——`TOOL_EXECUTION_IMPOSSIBLE` 与
  *    `MODEL_CALL_FAILED` 要求的下一步完全不同，码是排障的起点；
+ *  - `interrupted` 同样不留痕：那是用户自己按的停止；
  *  - 其余（`max_turns` / `truncated` / `unknown_stop`）按提示呈现：它们是
  *    **未完成**，把它当成正常结束会让用户把一次没做完的运行当成做完了。
  */
@@ -90,6 +91,16 @@ function runFinishedFields(event: Record<string, unknown>): Partial<GuiRow> {
       preview: text,
       ...(typeof code === 'string' ? { name: code } : {}),
     };
+  }
+  if (status === 'interrupted') {
+    /*
+     * **用户自己按的停止，不留痕。**
+     *
+     * 与 `ok` 同处：他知道自己停了什么，再给他一块"这次运行没有做完"的黄告示
+     * 只是噪音——而这次改动的全部动机正是黄块通胀让人学会无视整类提示。
+     * 中止这件事在别处有更合适的表达（会话相位、那一行状态）。
+     */
+    return {};
   }
   const text = `这次运行没有做完（${status}）。`;
   return { status: 'warn', text, preview: text, name: status };

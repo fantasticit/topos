@@ -170,3 +170,80 @@ describe('几 MB 的主题图走控制面', () => {
     expect(seen[0]).toBe(message);
   });
 });
+
+/**
+ * **多字节字符被劈在分片边界上。**
+ *
+ * 皮肤名缺省就是中文（`我的主题`），而分片边界落在哪儿由 WebView 按字节算——
+ * 一个 UTF-8 字符正好跨两片时，逐片 `toString('utf8')` 再拼接会得到两个替换字符
+ * （`\uFFFD`），`JSON.parse` 当场失败，**图又丢了**：正是这次要修的那个 bug 换个
+ * 触发条件回来。所以必须先 `Buffer.concat` 再一次性解码。
+ *
+ * 现有两条用例躲开了这个边界（一条把中文整个放在第二帧、一条是纯 ASCII）。
+ */
+describe('分片边界劈开一个中文字符', () => {
+  it('拼回来还是原文，不是替换字符', async () => {
+    const socket = new PassThrough();
+    const seen: string[] = [];
+    attachWs(socket, async (text) => {
+      seen.push(text);
+    });
+    const message = JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'x', params: '我的主题' });
+    const body = Buffer.from(message, 'utf8');
+    // 找一个落在多字节字符**中间**的切点：从末尾往前数几个字节，必然劈开中文。
+    const cut = body.length - 4;
+    const head = body.subarray(0, cut);
+    const tail = body.subarray(cut);
+
+    socket.write(
+      Buffer.concat([header(0x1, false, head.length), head, header(0x0, true, tail.length), tail]),
+    );
+    await waitFor('拼完那条消息', () => seen.length > 0);
+
+    expect(seen[0]).toBe(message);
+    expect(seen[0]).not.toContain('\uFFFD');
+  });
+});
+
+/**
+ * **一条永不结束的消息不许把内存吃光。**
+ *
+ * 重组是本次新增的放大面：改动前每帧交付完就撒手，现在 `pending` 会一直攒着。
+ * 一个坏客户端（或被中间人截断的连接）一直发 `FIN=0`，一条连接就能把 sidecar
+ * 撑到 OOM——而控制面除了握手令牌之外没有任何帧尺寸门。
+ *
+ * 判据落在**连接被关掉**上，不落在"内存涨了多少"（那测不稳）。
+ */
+describe('永不结束的分片消息', () => {
+  it('超过上限就收场，并且留痕', async () => {
+    const socket = new PassThrough();
+    const seen: string[] = [];
+    const errors: unknown[] = [];
+    attachWs(
+      socket,
+      async (text) => {
+        seen.push(text);
+      },
+      (error) => {
+        errors.push(error);
+      },
+    );
+
+    /*
+     * 判据是**那条留痕**，不是 socket 的 `'end'`：`PassThrough` 上调 `close()`
+     * 不会触发它（第一版就等错了这个信号，20 秒超时）。而静默断连与"网络抖了
+     * 一下"在客户端看来一模一样，所以留痕本身就是要守的行为。
+     */
+    const chunk = Buffer.alloc(64 * 1024, 0x61);
+    for (let sent = 0; sent < 40 * 1024 * 1024; sent += chunk.length) {
+      socket.write(Buffer.concat([header(sent === 0 ? 0x1 : 0x0, false, chunk.length), chunk]));
+      if (errors.length > 0) {
+        break;
+      }
+    }
+    await waitFor('那条留痕', () => errors.length > 0);
+
+    // 一条都没交付：那条消息从头到尾就没结束过。
+    expect(seen).toEqual([]);
+  }, 60_000);
+});
