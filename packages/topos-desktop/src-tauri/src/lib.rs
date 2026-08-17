@@ -99,8 +99,42 @@ fn with_parent_pid(mut command: Command) -> Command {
   command
 }
 
+/// `CREATE_NO_WINDOW`（Win32 的进程创建标志）。
+///
+/// 不写死这个数就得为一个常量拖一个 `windows-sys` 依赖进来，而这条壳的依赖白名单
+/// 是刻意收紧的。值取自 Win32 文档，`stop_child` 那侧不需要它。
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/**
+ * **不许给 sidecar 分配控制台窗口。**
+ *
+ * `topos-host.exe` 就是 node.exe——一个 **console 子系统**程序。GUI 程序在 Windows 上
+ * spawn 它时，系统会为它分配一个控制台窗口：用户看到应用旁边多出一个黑框，而那个
+ * 框是 sidecar 的宿主控制台，**关掉它就等于杀掉 sidecar**（实测形态：关掉黑框之后
+ * 界面立刻断联）。
+ *
+ * `CREATE_NO_WINDOW` 让它不带窗口地跑，管道照旧——stdin 的关停行、stdout 的握手、
+ * stderr 的转发一个都不受影响。
+ *
+ * 非 Windows 平台什么都不做：macOS 与 Linux 上不存在这件事。
+ */
+fn hide_console(command: &mut Command) {
+  #[cfg(windows)]
+  {
+    use std::os::windows::process::CommandExt;
+    command.creation_flags(CREATE_NO_WINDOW);
+  }
+  #[cfg(not(windows))]
+  {
+    let _ = command;
+  }
+}
+
 fn spawn_host(app: &AppHandle) -> Result<(u16, String), String> {
-  let mut child = with_parent_pid(host_command(app))
+  let mut prepared = with_parent_pid(host_command(app));
+  hide_console(&mut prepared);
+  let mut child = prepared
     // **stdin 是关停通道**：`Child::kill()` 在两个平台上都不可捕获，sidecar 收不到
     // 就还不了锁。壳往这根管子里写一行 `shutdown`。
     .stdin(Stdio::piped())
@@ -486,6 +520,17 @@ mod tests {
     assert!(!should_rotate(0));
     assert!(!should_rotate(LOG_MAX_BYTES - 1));
     assert!(should_rotate(LOG_MAX_BYTES));
+  }
+
+  /**
+   * `CREATE_NO_WINDOW` 是个魔数，写错一位就**静默失效**：包照样打得出来、跑得起来，
+   * 只是 Windows 上会多一个关掉就断联的黑框。这条只钉住那个值——
+   * "它真的被传给了 spawn" 那一环需要 Windows 才验得到。
+   */
+  #[cfg(windows)]
+  #[test]
+  fn 不给_sidecar_分配控制台窗口的那个标志值() {
+    assert_eq!(CREATE_NO_WINDOW, 0x0800_0000);
   }
 
   #[test]
