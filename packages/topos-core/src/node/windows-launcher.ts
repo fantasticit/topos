@@ -9,7 +9,10 @@
  * （design D9 / tasks 6.3）。想在这种主机上跑，只能由部署方显式把模式解析成
  * `danger-full-access`，从而根本不走沙箱接缝——不存在「悄悄放行」这条路。
  */
-export const WINDOWS_CONFINE_ENV = 'TOPOS_WINDOWS_CONFINE_EXE';
+// 名字本身住在协议层（`protocol/paths.ts`）：它是要告诉用户的东西，界面也引得到。
+import { WINDOWS_CONFINE_ENV } from '../protocol/paths.js';
+
+export { WINDOWS_CONFINE_ENV };
 
 /** 读取部署方配置的启动器绝对路径；未配置或只有空白一律视为未配置。 */
 export function resolveWindowsConfineLauncher(

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import type { ModelTransport } from '@topos/core';
+import type { ModelTransport, SandboxSelector } from '@topos/core';
 
 import { ToposHost, type RunDriver } from '@/host.js';
 
@@ -20,6 +20,12 @@ export async function withHost<T>(
     transport?: ModelTransport;
     /** 环境表。**不给即空表**——不能让宿主进程的 `TOPOS_*` 漏进用例。 */
     env?: Readonly<Record<string, string | undefined>>;
+    /**
+     * 沙箱接缝。**验"沙箱不可用之后会怎样"时用它**：这台机器上沙箱是可用的，
+     * 于是那一整条路（工具当场失败 → never-ran → 终止运行）在本机走不到，
+     * 而它正是 Windows 用户实测撞上的那一条。
+     */
+    sandbox?: SandboxSelector;
   } = {},
 ): Promise<T> {
   const home = await tempHome();
@@ -32,6 +38,7 @@ export async function withHost<T>(
      * 主目录下建出一堆目录。实测踩过两次，第二次留下了二十个空目录。
      */
     homedir: home,
+    ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     env: options.env ?? {},
     ...(options.transport === undefined ? {} : { transport: options.transport }),
     ...(options.driver === undefined ? {} : { driver: options.driver }),
@@ -44,7 +51,38 @@ export async function withHost<T>(
     return await run(host, home);
   } finally {
     host.dispose();
-    await rm(home, { recursive: true, force: true });
+    await removeWhenQuiet(home);
+  }
+}
+
+/**
+ * 删掉临时家目录，**撞上"还在写"就重试**。
+ *
+ * run driver 末尾是 `void agent.start(...).finally(...)`——收尾是 fire-and-forget：
+ * 用例看到相位回到 `idle` 就返回了，而 `finally` 里对运行索引（`runs/`）的写入
+ * 可能还在飞。`rm` 正好插在 readdir 与 rmdir 之间时就是
+ * `ENOTEMPTY: rmdir '<home>/runs'`——全仓并行跑覆盖率时撞到过。
+ *
+ * **这是在给一个真实的缺口打补丁，不是在消一条 flaky**：宿主没有"这次运行彻底
+ * 收完了"这个可等待的信号，于是 `shutdownHost` 同样可能与在飞的收尾赛跑。
+ * 真正的修法是让宿主握住那个 promise 并转出来（记在
+ * `openspec/changes/topos-desktop-runtime-ux/tasks.md` 的已知口子里）。
+ */
+async function removeWhenQuiet(home: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rm(home, { recursive: true, force: true });
+      return;
+    } catch (error: unknown) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== 'ENOTEMPTY' || attempt >= 20) {
+        throw error;
+      }
+      // 轮询 tick，不是"睡一觉赌它写完了"：条件是 rm 自己成不成功。
+      await new Promise((resolve) => {
+        setTimeout(resolve, 25);
+      });
+    }
   }
 }
 

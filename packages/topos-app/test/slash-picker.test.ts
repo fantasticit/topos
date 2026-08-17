@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { LaunchpadAsset } from '@/app-state.js';
-import { slashNeedle, slashPicks, stepActive } from '@/slash-picker.js';
+import { slashNeedle, slashPicks, stepActive, revealDelta } from '@/slash-picker.js';
 
 const skills: readonly LaunchpadAsset[] = [
   { kind: 'skill', id: 'research', workspaceId: 'w1', summary: '调研' },
@@ -53,5 +53,19 @@ describe('键盘步进', () => {
     expect(stepActive(2, 3, 1)).toBe(2);
     expect(stepActive(1, 3, 1)).toBe(2);
     expect(stepActive(0, 0, 1)).toBe(0);
+  });
+});
+
+describe('清单把高亮滚进视口', () => {
+  it('高亮在视口下方就向下滚', () => {
+    expect(revealDelta({ top: 0, bottom: 100 }, { top: 90, bottom: 130 })).toBe(30);
+  });
+
+  it('高亮在视口上方就向上滚', () => {
+    expect(revealDelta({ top: 50, bottom: 150 }, { top: 10, bottom: 40 })).toBe(-40);
+  });
+
+  it('已经露着就不滚', () => {
+    expect(revealDelta({ top: 0, bottom: 100 }, { top: 20, bottom: 50 })).toBe(0);
   });
 });

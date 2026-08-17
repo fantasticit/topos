@@ -35,14 +35,14 @@
   color: hsl(var(--subtle));
 }
 
-.head:global(.ant-btn) {
+.head:global(.ant-btn),
+.head:global(.ant-btn):hover,
+.head:global(.ant-btn):active,
+.head:global(.ant-btn):focus-visible {
   gap: 8px;
   color: hsl(var(--subtle));
-}
-
-.head:global(.ant-btn):hover,
-.head:global(.ant-btn):focus-visible {
-  color: hsl(var(--subtle));
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
 }
 
 .head :global(.ant-btn-icon) {
@@ -134,7 +134,6 @@
 
 .open {
   align-self: flex-start;
-  border: 0;
   background: transparent;
   color: hsl(var(--foreground) / 0.55);
   cursor: pointer;

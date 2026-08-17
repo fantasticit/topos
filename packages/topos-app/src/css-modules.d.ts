@@ -4,3 +4,5 @@ declare module '*.module.css' {
 }
 
 declare module 'streamdown/styles.css';
+
+declare module '*.css';

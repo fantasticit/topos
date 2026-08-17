@@ -64,7 +64,7 @@ function SchemeRow(props: { scheme: ColorScheme; dispatch: (action: AppAction) =
 
 function CurrentHero(props: { skin: SkinManifest; dispatch: (action: AppAction) => void }) {
   return (
-    <div data-current-skin={props.skin.id} className={styles.hero}>
+    <div data-current-skin={props.skin.id} className={styles.hero} style={previewStyle(props.skin)}>
       <div className={styles.heroMeta}>
         <span className={styles.heroName}>{props.skin.name}</span>
         <NativeStyleSwitch currentId={props.skin.id} dispatch={props.dispatch} />

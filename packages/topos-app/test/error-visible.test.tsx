@@ -70,14 +70,24 @@ describe('错误进得了转录', () => {
     expect(container.textContent).toContain('端点连不上');
   });
 
-  it('notice 同样看得见——降级与补零是"结果为什么不一样"的唯一线索', () => {
+  it('notice 同样看得见——降级这类是"结果为什么不一样"的唯一线索', () => {
     const transcript = feed([
-      event(1, { type: 'notice', level: 'warn', code: 'MODEL_USAGE_FILLED', message: '用量补零' }),
+      // 换一个码：`MODEL_USAGE_FILLED` 现在刻意不进屏幕（见 notice-muted.test.ts），
+      // 而这一条要测的是提示看不看得见，不是那个码。
+      event(1, {
+        type: 'notice',
+        level: 'warn',
+        code: 'MODEL_DEGRADED',
+        message: '降级到备用端点',
+      }),
     ]);
 
     const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
 
-    expect(container.textContent).toContain('用量补零');
+    // 判据落在**行与码**上，不落在正文（那是文案，本仓库禁止断言它）。
+    const row = container.querySelector('[data-row="notice"]');
+    expect(row).not.toBeNull();
+    expect(row?.getAttribute('data-notice-code')).toBe('MODEL_DEGRADED');
   });
 
   /**

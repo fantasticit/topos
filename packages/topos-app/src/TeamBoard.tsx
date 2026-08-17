@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from 'antd';
 
 import styles from './team-board.module.css';
 
@@ -29,17 +30,19 @@ export function TeamBoard(props: { board: TeamBoardData }) {
     <div className={styles.board}>
       <aside className={styles.topics}>
         {props.board.topics.map((item) => (
-          <button
+          <Button
             key={item}
-            type="button"
+            type="text"
+            htmlType="button"
+            block
             data-topic={item}
-            className={item === topic ? styles.topicActive : styles.topic}
+            className={(item === topic ? styles.topicActive : styles.topic) ?? ''}
             onClick={() => {
               setTopic(item);
             }}
           >
             {item}
-          </button>
+          </Button>
         ))}
       </aside>
       <div className={styles.entries}>

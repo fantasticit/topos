@@ -42,6 +42,16 @@ export interface ListedModel {
   readonly baseUrl: string;
   readonly model: string;
   readonly apiKeySet: boolean;
+  /**
+   * 下面三项界面**不编辑，只负责原样带回去**。
+   *
+   * `upsertModelProfile` 是整条替换：界面不带它们，一次"改个密钥"就把用户手配的
+   * 补零字段、上下文窗口、用量口径**全部清空**，而屏幕上没有任何区别——
+   * 而 `contextWindow` 是喂给上下文预算的。
+   */
+  readonly fillUsage?: readonly string[] | undefined;
+  readonly contextWindow?: number | undefined;
+  readonly usageScope?: string | undefined;
 }
 
 export interface LibraryRow {

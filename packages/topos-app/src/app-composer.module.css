@@ -52,7 +52,6 @@
 }
 
 .menu button {
-  border: 0;
   background: transparent;
   text-align: left;
   padding: 8px 10px;
@@ -63,8 +62,11 @@
   transition: background-color var(--motion);
 }
 
-.menu button:hover {
+.menu button:hover,
+.menu button:active {
   background: hsl(var(--muted));
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
 }
 
 .menu button:focus-visible {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Form, Input, Modal, Select, Tag } from 'antd';
-import { Plus, X } from 'lucide-react';
+import { Pencil, Plus, X } from 'lucide-react';
 
 import type { ListedModel } from './live-state.js';
 import {
@@ -16,7 +16,13 @@ export function ModelCenter(props: {
   models: readonly ListedModel[];
   onSaveModel?: (draft: Record<string, unknown>) => void;
 }) {
-  const [editor, setEditor] = useState(false);
+  /**
+   * 编辑器当前在改哪一条。`null` 即新增，`undefined` 即没开。
+   *
+   * 配好之后改不动是实测撞上的：端点填错一个字符、密钥过期、想换模型名——
+   * 一条路都没有，用户只能去手改 `config.json`。
+   */
+  const [editing, setEditing] = useState<ListedModel | null | undefined>(undefined);
   return (
     <div data-model-center="true" className={styles.center}>
       <section className={styles.section}>
@@ -34,7 +40,7 @@ export function ModelCenter(props: {
             data-model-add="true"
             icon={<Plus size={14} />}
             onClick={() => {
-              setEditor(true);
+              setEditing(null);
             }}
           >
             添加模型
@@ -62,36 +68,124 @@ export function ModelCenter(props: {
                   {profile.model}
                   <span>{profile.apiKeySet ? '已配密钥' : '未配密钥'}</span>
                 </div>
+                <Button
+                  type="text"
+                  size="small"
+                  data-model-edit={profile.id}
+                  icon={<Pencil size={14} />}
+                  onClick={() => {
+                    setEditing(profile);
+                  }}
+                >
+                  修改
+                </Button>
               </article>
             ))}
           </div>
         )}
       </section>
       <ModelEditor
-        open={editor}
+        /*
+         * **`key` 绑在被编辑的那一条上。**
+         *
+         * 编辑器的初值走 `useState(initial?.model ?? '')`，那只在首次挂载时生效；
+         * 而这个组件一直挂着（`open` 只切换 Modal 的可见性）。不换 key 的话，
+         * 点「修改」打开的是一张空白表——初值等于没写。
+         */
+        key={editing === null || editing === undefined ? 'new' : editing.id}
+        open={editing !== undefined}
+        {...(editing === null || editing === undefined ? {} : { editing })}
         onClose={() => {
-          setEditor(false);
+          setEditing(undefined);
         }}
         onSave={(draft) => {
           props.onSaveModel?.(draft);
-          setEditor(false);
+          setEditing(undefined);
         }}
       />
     </div>
   );
 }
 
+/**
+ * 一份既有档案对应哪个提供方。按端点反查——档案里没记提供方，而端点是它唯一的凭据。
+ * 认不出来就是"自定义"，那也确实是它的处境。
+ */
+function providerIdOf(profile: ListedModel | undefined): string {
+  if (profile === undefined) {
+    return DEFAULT_PROVIDER_ID;
+  }
+  const matched = [...providerGroups()]
+    .flatMap((group) => ('options' in group ? group.options : [group]))
+    .find((option) => providerOf(String(option.value)).baseUrl === profile.baseUrl);
+  return matched === undefined ? 'custom' : String(matched.value);
+}
+
+/**
+ * 界面**不编辑、但必须原样带回去**的那几项。
+ *
+ * `ModelProfile` 上有 `fillUsage` / `contextWindow` / `usageScope`，而这张表单只管
+ * 提供方、模型名、端点、密钥。`upsertModelProfile` 是整条替换——不带回去，一次
+ * "改个密钥"就把用户手配的东西全清了，而屏幕上没有任何区别。
+ *
+ * `fresh` 恒发 `fillUsage: []`，所以这里要**排在它后面**覆盖掉。
+ */
+function carriedOver(initial: ListedModel): Record<string, unknown> {
+  return {
+    ...(initial.fillUsage === undefined ? {} : { fillUsage: initial.fillUsage }),
+    ...(initial.contextWindow === undefined ? {} : { contextWindow: initial.contextWindow }),
+    ...(initial.usageScope === undefined ? {} : { usageScope: initial.usageScope }),
+  };
+}
+
+/** 显示名跟着模型名走；模型名没改就保留原来那个（用户可能手改过它）。 */
+function displayNameOf(
+  fresh: { model: string; displayName: string },
+  initial: ListedModel,
+): string {
+  return fresh.model === initial.model ? initial.displayName : fresh.displayName;
+}
+
 function ModelEditor(props: {
   open: boolean;
+  /** 在改哪一条。不给即新增。 */
+  editing?: ListedModel | undefined;
   onClose: () => void;
   onSave: (draft: Record<string, unknown>) => void;
 }) {
-  const [providerId, setProviderId] = useState(DEFAULT_PROVIDER_ID);
-  const [model, setModel] = useState('');
+  const initial = props.editing;
+  const [providerId, setProviderId] = useState(providerIdOf(initial));
+  const [model, setModel] = useState(initial?.model ?? '');
   const [apiKey, setApiKey] = useState('');
-  const [baseUrl, setBaseUrl] = useState(providerOf(DEFAULT_PROVIDER_ID).baseUrl);
+  const [baseUrl, setBaseUrl] = useState(
+    initial?.baseUrl ?? providerOf(DEFAULT_PROVIDER_ID).baseUrl,
+  );
   const provider = providerOf(providerId);
-  const draft = profileDraftOf({ providerId, model, apiKey, baseUrl });
+  const fresh = profileDraftOf({ providerId, model, apiKey, baseUrl });
+  /*
+   * **改的时候 id 不动。**
+   *
+   * `profileDraftOf` 按 provider + 模型名现推 id，而密钥是按 id 存的：让 id 随模型名
+   * 变，一次"改个模型名"就变成新增一条 + 旧的成孤儿 + 密钥留在旧 id 上。
+   *
+   * **密钥留空即不动它**：`apiKey` 给 `undefined` 在 core 那层的语义正是"这次不改
+   * 密钥"（`upsertModelProfile` 的注释：清空会让一次改显示名的操作顺手把端点打死）。
+   * 所以留空时整个字段不发出去，而不是发一个空串。
+   */
+  const draft: Record<string, unknown> =
+    initial === undefined
+      ? fresh
+      : {
+          ...fresh,
+          id: initial.id,
+          displayName: displayNameOf(fresh, initial),
+          // **界面不认识的字段原样带回去**：`upsertModelProfile` 是整条替换，
+          // 漏掉它们就等于一次"改个密钥"把用户手配的补零字段与上下文窗口清空。
+          ...carriedOver(initial),
+        };
+  if (initial !== undefined && apiKey.trim() === '') {
+    delete draft.apiKey;
+  }
   return (
     <Modal open={props.open} footer={null} closable={false} width={520} centered destroyOnHidden>
       <div data-model-editor="true" className={styles.editorBody}>
@@ -160,7 +254,7 @@ function ModelEditor(props: {
               }}
             />
           </Form.Item>
-          <input type="hidden" data-model-id="true" value={draft.id} readOnly />
+          <input type="hidden" data-model-id="true" value={String(draft.id)} readOnly />
           <div className={styles.actions}>
             <Button data-model-editor-cancel="true" onClick={props.onClose}>
               取消

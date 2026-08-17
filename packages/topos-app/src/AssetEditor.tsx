@@ -1,4 +1,4 @@
-import { Button, Modal } from 'antd';
+import { Button, Input, Modal } from 'antd';
 import { useState } from 'react';
 
 import type { AssetKind } from './asset-commands.js';
@@ -56,7 +56,7 @@ export function AssetEditor(props: {
           它们，而那两层原样不动。
         </p>
         {creating ? (
-          <input
+          <Input
             data-asset-name="true"
             value={draftName}
             onChange={(event) => {
@@ -64,9 +64,10 @@ export function AssetEditor(props: {
             }}
           />
         ) : null}
-        <textarea
+        <Input.TextArea
+          variant="borderless"
           data-asset-body="true"
-          className={styles.editor}
+          className={styles.editor ?? ''}
           value={draft}
           onChange={(event) => {
             setDraft(event.currentTarget.value);

@@ -17,6 +17,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { SandboxUnavailableError } from '@topos/core';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
@@ -31,6 +32,32 @@ function sayingTransport(text: string): ModelTransport {
       yield { type: 'message_start', messageId: 'm1' };
       yield { type: 'text_delta', text };
       yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+/**
+ * 一开口就要求跑命令的端点：模拟"模型第一步就用 Bash"。
+ *
+ * 沙箱在这台机器上不可用时（Windows 没配那个原生启动器就是这样），`confine()` 抛
+ * `SANDBOX_UNAVAILABLE` → 工具失败码 `sandbox-unavailable` → 分类 `never-ran`
+ * → **必须终止运行**。用户实测撞到的原话是「工具 bash 的调用根本没有执行，
+ * 直接终止了」，而那一刻屏幕上没有任何说得出下一步的话。
+ */
+function bashCallingTransport(): ModelTransport {
+  return {
+    id: 'bash-calling',
+    async *stream(_request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      yield { type: 'message_start', messageId: 'm1' };
+      yield { type: 'tool_call_start', callId: 'c1', name: 'Bash' };
+      yield {
+        type: 'tool_call_input_delta',
+        callId: 'c1',
+        partialJson: '{"command":"echo hi"}',
+      };
+      yield { type: 'tool_call_end', callId: 'c1' };
+      yield { type: 'stop', reason: 'tool_use' };
       yield { type: 'usage', usage: USAGE };
     },
   };
@@ -92,6 +119,56 @@ describe('运行中途抛错', () => {
         expect(text).toContain('端点连不上');
       },
       { transport: explodingTransport() },
+    );
+  });
+
+  it('命令跑不了时，说得出这台机器上该配什么', async () => {
+    await withHost(
+      async (host) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+        await host.createSession('nosandbox', 'w1');
+
+        const seen: unknown[] = [];
+        let started = false;
+        let done = (): void => undefined;
+        const settled = new Promise<void>((resolve) => {
+          done = resolve;
+        });
+        const listener = (envelope: unknown): void => {
+          seen.push(envelope);
+          const status = envelope as { type?: string; phase?: string };
+          if (status.type !== 'status') {
+            return;
+          }
+          if (status.phase === 'running') {
+            started = true;
+          } else if (status.phase === 'idle' && started) {
+            done();
+          }
+        };
+        host.onEnvelope(listener);
+        host.attach(listener, 'nosandbox', 0);
+        await host.submit('nosandbox', '跑个命令', 'workspace-write');
+        await settled;
+
+        /*
+         * 判据是**那句可操作的话到了帧流里**。core 那句"本主机上没有可用的沙箱后端"
+         * 对运维够用，但它说不出下一步；而下一步取决于部署，这里就是部署方。
+         */
+        const text = seen.map((envelope) => JSON.stringify(envelope)).join('');
+        expect(text).toContain('SANDBOX_REMEDY');
+      },
+      {
+        transport: bashCallingTransport(),
+        // **注入一个没有后端的沙箱**：本机（macOS）的 seatbelt 是可用的，
+        // 不注入就跑到真沙箱里去了，那条路走不到。
+        sandbox: {
+          confine: () => {
+            throw new SandboxUnavailableError([]);
+          },
+        },
+      },
     );
   });
 

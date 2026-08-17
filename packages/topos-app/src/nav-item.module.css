@@ -7,7 +7,6 @@
   width: 100%;
   min-height: 36px;
   margin: 0;
-  border: 0;
   background: transparent;
   color: hsl(var(--foreground));
   border-radius: 10px;
@@ -36,4 +35,13 @@
 .item:focus-visible {
   outline: 2px solid hsl(var(--foreground) / 0.28);
   outline-offset: 2px;
+}
+
+.item:global(.ant-btn),
+.item:global(.ant-btn):hover,
+.item:global(.ant-btn):active {
+  justify-content: flex-start;
+  height: auto;
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
 }

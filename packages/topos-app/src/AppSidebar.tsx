@@ -152,8 +152,10 @@ export function AppSidebar(props: {
                 />
               ))}
               {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
-                <button
-                  type="button"
+                <Button
+                  type="text"
+                  htmlType="button"
+                  block
                   className={styles.row ?? ''}
                   data-session-more="true"
                   onClick={() => {
@@ -161,31 +163,33 @@ export function AppSidebar(props: {
                   }}
                 >
                   查看更多
-                </button>
+                </Button>
               ) : null}
             </section>
             <section className={styles.section}>
               <div className={styles.sectionTitle}>
                 空间 ({spaces.length})
                 {props.onCreateWorkspace === undefined ? null : (
-                  <button
-                    type="button"
+                  <Button
+                    type="text"
+                    htmlType="button"
                     data-create-workspace="true"
                     aria-label="新建空间"
                     title="新建空间"
                     className={styles.sectionAction ?? ''}
+                    icon={<Plus size={13} />}
                     onClick={() => {
                       setCreating(true);
                     }}
-                  >
-                    <Plus size={13} />
-                  </button>
+                  />
                 )}
               </div>
               {spaces.map((workspace) => (
-                <button
+                <Button
                   key={workspace.id}
-                  type="button"
+                  type="text"
+                  htmlType="button"
+                  block
                   className={styles.row ?? ''}
                   data-space={workspace.id}
                   data-current={String(workspace.id === state.workspaceId)}
@@ -195,7 +199,7 @@ export function AppSidebar(props: {
                   }}
                 >
                   {workspace.name}
-                </button>
+                </Button>
               ))}
             </section>
           </>
@@ -253,17 +257,19 @@ function NavButton(props: {
   const Icon = NAV_ICONS[props.id];
   const label = NAV_LABELS[props.id];
   return (
-    <button
-      type="button"
+    <Button
+      type="text"
+      htmlType="button"
+      block
       className={nav.item ?? ''}
       data-nav={props.id}
       data-icon="lucide"
       data-active={String(props.active)}
+      icon={<Icon size={16} />}
       onClick={props.onClick}
     >
-      <Icon size={16} />
-      {props.collapsed ? null : <span>{label}</span>}
-    </button>
+      {props.collapsed ? null : label}
+    </Button>
   );
 }
 
@@ -312,19 +318,19 @@ function SessionRow(props: {
     <div className={styles.sessionRow}>
       <SessionButton session={props.session} current={props.current} onClick={props.onClick} />
       {props.onArchive === undefined ? null : (
-        <button
-          type="button"
+        <Button
+          type="text"
+          htmlType="button"
           className={styles.rowAction ?? ''}
           data-archive-session={props.session.sessionId}
           aria-label="归档任务"
           title="归档任务"
+          icon={<Archive size={13} />}
           onClick={(event) => {
             event.stopPropagation();
             props.onArchive?.(props.session.sessionId);
           }}
-        >
-          <Archive size={13} />
-        </button>
+        />
       )}
     </div>
   );
@@ -332,8 +338,10 @@ function SessionRow(props: {
 
 function SessionButton(props: { session: UiSession; current: boolean; onClick: () => void }) {
   return (
-    <button
-      type="button"
+    <Button
+      type="text"
+      htmlType="button"
+      block
       className={styles.row ?? ''}
       data-session={props.session.sessionId}
       data-phase={props.session.phase}
@@ -344,6 +352,6 @@ function SessionButton(props: { session: UiSession; current: boolean; onClick: (
     >
       <span className={styles.rowLabel}>{props.session.preview ?? props.session.sessionId}</span>
       <SessionStatus session={props.session} />
-    </button>
+    </Button>
   );
 }

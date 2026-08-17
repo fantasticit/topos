@@ -17,14 +17,20 @@
  *     `@topos/core` 那两个常量回推的就是这一层，铺错一级，提示词整份装配不出来。
  */
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { hostTriple, sidecarBinaryName, stageSidecar } from '../scripts/build-sidecar.mjs';
+import {
+  hostTriple,
+  nodeBinarySource,
+  sidecarBinaryName,
+  stageNodeBinary,
+  stageSidecar,
+} from '../scripts/build-sidecar.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')) as {
@@ -120,5 +126,50 @@ describe('铺出来的包树', () => {
       lstatSync(path.join(staged, 'node_modules', '@topos', 'core')).isSymbolicLink(),
       lstatSync(path.join(staged, 'node_modules', 'openai')).isSymbolicLink(),
     ]).toEqual([false, false]);
+  });
+});
+
+/**
+ * **交叉打包时，那个 Node 必须由调用方指定。**
+ *
+ * `stageNodeBinary` 缺省拷的是**当前正在跑的那个** Node（`process.execPath`）。
+ * 在 macOS 上打 Windows 包时，它会把一个 Mach-O 的 node 装成 `topos-host-….exe`
+ * ——而这件事**不报错**：包打得出来、装得上，只是 sidecar 起不来，界面永远
+ * 停在"连接中"。工作流注释里"不交叉编译"那条讲的就是它。
+ *
+ * 给一个显式的口子之后，交叉打包变成一件说得清对错的事：喂对了就是对的，
+ * 没喂就还是原来那个缺省。
+ */
+describe('交叉打包时的 Node', () => {
+  it('显式指定了就用那一份，不用当前进程这个', async () => {
+    const fake = path.join(tmpdir(), `topos-fake-node-${String(process.pid)}`);
+    await writeFile(fake, '不是真的 node，只是一串可辨认的字节');
+    let target = '';
+    try {
+      target = await stageNodeBinary('x86_64-pc-windows-msvc', fake);
+
+      expect(path.basename(target)).toBe('topos-host-x86_64-pc-windows-msvc.exe');
+      expect(await readFile(target, 'utf8')).toBe('不是真的 node，只是一串可辨认的字节');
+    } finally {
+      await rm(fake, { force: true });
+      await rm(target, { force: true });
+    }
+  });
+
+  it('不指定就还是当前进程那个——缺省没被改掉', async () => {
+    const target = await stageNodeBinary(hostTriple());
+
+    expect((await stat(target)).size).toBe((await stat(process.execPath)).size);
+  });
+});
+
+describe('打包用哪一份 Node', () => {
+  it('给了 TOPOS_NODE_BINARY 就用它', () => {
+    expect(nodeBinarySource({ TOPOS_NODE_BINARY: '/tmp/node.exe' })).toBe('/tmp/node.exe');
+  });
+
+  it('空串与没给一样，退回当前进程那个——半个配置不许当配置用', () => {
+    expect(nodeBinarySource({ TOPOS_NODE_BINARY: '   ' })).toBe(process.execPath);
+    expect(nodeBinarySource({})).toBe(process.execPath);
   });
 });
