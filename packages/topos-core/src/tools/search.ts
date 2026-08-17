@@ -21,6 +21,7 @@ import { CONFINED_LOCALE_ENV } from '../exec/locale.js';
 
 import { guardWorkspacePath } from './guard.js';
 import type { ProcessRunResult, ProcessRunner } from './ports.js';
+import type { SearchEngine } from './search-fs.js';
 import {
   fieldOf,
   stringField,
@@ -81,6 +82,14 @@ export interface SearchToolOptions {
   /** 子进程端口。**与 `Bash` 用的是同一个类型，但这条路径不穿沙箱。** */
   readonly runner: ProcessRunner;
   readonly commands?: SearchCommands | undefined;
+  /**
+   * 不起进程的查找实现（`topos-windows-runnable` D-W3）。Windows 上没有
+   * `/usr/bin/find`，缺省命令那条路走不通，由组合根在该平台注入本项。
+   *
+   * 与 `commands` 同时给出时 **`commands` 优先**：显式配了外部查找程序
+   * （宿主换 `rg` 就是这么换的）却被一个平台缺省悄悄顶掉，是最难查的那类故障。
+   */
+  readonly engine?: SearchEngine | undefined;
   readonly timeoutMs?: number | undefined;
   readonly env?: Readonly<Record<string, string>> | undefined;
   readonly maxOutputBytes?: number | undefined;
@@ -144,11 +153,14 @@ function createSearchTool(
   name: 'Glob' | 'Grep',
   description: string,
   schema: ToolInputSchema,
-  build: (request: SearchCommandRequest) => readonly string[],
+  kind: 'glob' | 'grep',
   options: SearchToolOptions,
 ): Tool {
   const env = searchEnv(options.env);
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  // 显式命令优先；两者都没有才落到 POSIX 缺省那条 spawn 路径。
+  const engine = options.commands === undefined ? options.engine : undefined;
+  const build = (options.commands ?? POSIX_SEARCH_COMMANDS)[kind];
 
   return {
     description,
@@ -165,13 +177,20 @@ function createSearchTool(
         return guarded.result;
       }
 
-      const observed = await options.runner.run({
-        argv: build({ pattern, root: guarded.path }),
-        cwd: context.policy.workspaceRoot,
-        env,
+      const request = { pattern, root: guarded.path };
+      const limits = {
         ...(options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }),
         timeoutMs,
-      });
+      };
+      const observed =
+        engine === undefined
+          ? await options.runner.run({
+              argv: build(request),
+              cwd: context.policy.workspaceRoot,
+              env,
+              ...limits,
+            })
+          : await engine[kind](request, limits);
       const failure = failureOf(observed);
       if (failure !== undefined) {
         return failure;
@@ -188,13 +207,7 @@ function createSearchTool(
 }
 
 export function createGlobTool(options: SearchToolOptions): Tool {
-  return createSearchTool(
-    'Glob',
-    '按文件名模式列出工作区内的文件。',
-    GLOB_SCHEMA,
-    (options.commands ?? POSIX_SEARCH_COMMANDS).glob,
-    options,
-  );
+  return createSearchTool('Glob', '按文件名模式列出工作区内的文件。', GLOB_SCHEMA, 'glob', options);
 }
 
 export function createGrepTool(options: SearchToolOptions): Tool {
@@ -202,7 +215,7 @@ export function createGrepTool(options: SearchToolOptions): Tool {
     'Grep',
     '在工作区内按正则查找文件内容，返回命中的文件与行号。',
     GREP_SCHEMA,
-    (options.commands ?? POSIX_SEARCH_COMMANDS).grep,
+    'grep',
     options,
   );
 }

@@ -46,10 +46,20 @@ function sayingTransport(text: string): ModelTransport {
  * 直接终止了」，而那一刻屏幕上没有任何说得出下一步的话。
  */
 function bashCallingTransport(): ModelTransport {
+  // 只在第一轮要求跑命令：工具表里没有 `Bash` 之后，一直重复同一个调用的假端点
+  // 会把这条用例挂死——那是端点替身的形态问题，不是被测行为。
+  let asked = false;
   return {
     id: 'bash-calling',
     async *stream(_request: TransportRequest): AsyncIterable<ModelStreamChunk> {
       yield { type: 'message_start', messageId: 'm1' };
+      if (asked) {
+        yield { type: 'text_delta', text: '那我不跑命令了' };
+        yield { type: 'stop', reason: 'end_turn' };
+        yield { type: 'usage', usage: USAGE };
+        return;
+      }
+      asked = true;
       yield { type: 'tool_call_start', callId: 'c1', name: 'Bash' };
       yield {
         type: 'tool_call_input_delta',
@@ -122,6 +132,16 @@ describe('运行中途抛错', () => {
     );
   });
 
+  /**
+   * **这条的契约变了**（`topos-windows-runnable` D-W5）。
+   *
+   * 从前：沙箱不可用 → 模型第一次调 `Bash` → `sandbox-unavailable` → `never-ran`
+   * → 终止整轮，那句"该配什么"跟在讣告后面。
+   *
+   * 现在：宿主在会话开始前就判得出来，于是**工具表里没有 `Bash`**，那句话在运行
+   * 开头就发出去。判据仍是同一条——**那句可操作的话到了帧流里**——但多了一条：
+   * 运行不再因此终止，用户手上还有读写与查找。
+   */
   it('命令跑不了时，说得出这台机器上该配什么', async () => {
     await withHost(
       async (host) => {
@@ -158,6 +178,8 @@ describe('运行中途抛错', () => {
          */
         const text = seen.map((envelope) => JSON.stringify(envelope)).join('');
         expect(text).toContain('SANDBOX_REMEDY');
+        // 且**不再因此终止**：模型手上还有读写与查找，这一轮该正常收场。
+        expect(text).toContain('"status":"ok"');
       },
       {
         transport: bashCallingTransport(),

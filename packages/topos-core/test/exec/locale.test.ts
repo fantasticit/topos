@@ -27,7 +27,7 @@ import { stubHost } from './support';
  * 只能在**外层**用 `env(1)` 包一层；bwrap 有原生的 `--setenv`；两个自研启动器
  * （Landlock / Windows）由我们自己定契约。
  */
-const LAUNCHER = 'C:\\Program Files\\Topos\\topos-confine.exe';
+const LAUNCHER = 'C:\\Program Files\\Topos\\node.exe';
 
 function hostWith(platform: string, execPath: string): SandboxHost {
   return stubHost({
@@ -63,8 +63,13 @@ describe('exec/locale · 三平台后端都在包装时注入', () => {
     host: hostWith('linux', '/usr/local/libexec/topos-landlock'),
   });
   const windows = createWindowsAclBackend({
-    host: hostWith('win32', LAUNCHER),
-    launcherPath: LAUNCHER,
+    // 临时区非空：Windows 后端要一个临时区根交给 runner（它在下面开私有子目录）。
+    host: stubHost({
+      platform: 'win32',
+      tempDirs: ['C:\\Temp'],
+      isExecutable: (file: string) => file === LAUNCHER,
+    }),
+    launcherArgv: [LAUNCHER, 'runner.js'],
   });
 
   it('Seatbelt 在最外层用 env(1) 包一层——sandbox-exec 自己没有设环境变量的选项', () => {
@@ -106,21 +111,23 @@ describe('exec/locale · 三平台后端都在包装时注入', () => {
     expect(payloadOf(confined)).toEqual(['/bin/echo', 'hi']);
   });
 
-  it('Windows 受限令牌启动器同样接收 `--setenv NAME=VALUE`', () => {
+  /**
+   * **Windows 是例外，而且是有意的**（`topos-windows-runnable` D-W6）。
+   *
+   * 被消费的那个受限令牌 runner 把自己的环境原样传给子进程，命令行上没有
+   * `--setenv`。硬发一个它不认识的选项只会让它以「未知参数」失败。语言环境因此
+   * 改由 `buildAgentProcessEnv` 放进交给运行器的那张表——效果相同，少一处方言。
+   */
+  it('Windows 不在 argv 里注入语言环境——那个 runner 没有这个选项', () => {
     const confined = windows.confine(['git.exe', 'status'], readOnly);
-    const argv = [...confined.argv];
 
-    expect(argv.slice(argv.indexOf('--setenv'), argv.indexOf('--setenv') + 4)).toEqual([
-      '--setenv',
-      'LC_ALL=C',
-      '--setenv',
-      'LC_MESSAGES=C',
-    ]);
+    expect([...confined.argv]).not.toContain('--setenv');
     expect(payloadOf(confined)).toEqual(['git.exe', 'status']);
   });
 
   it('两种受限模式都注入——语言环境与可写边界无关', () => {
-    const backends: readonly SandboxBackend[] = [seatbelt, bwrap, landlock, windows];
+    // Windows 不在列：它的语言环境走环境表，不走 argv（见上一条）。
+    const backends: readonly SandboxBackend[] = [seatbelt, bwrap, landlock];
     const writable: SandboxPolicy = { mode: 'workspace-write', workspaceRoot: '/ws' };
 
     for (const backend of backends) {

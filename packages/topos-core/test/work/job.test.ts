@@ -50,6 +50,7 @@ function makeManager(options: { outputLimit?: number } = {}): Harness {
   roots.push(root);
   const outcomes: JobOutcome[] = [];
   const created = createJobManager({
+    shell: ['/bin/sh', '-c'],
     runner: createNodeProcessRunner(),
     blobs: createLocalBlobStore({ root: path.join(root, 'blobs') }),
     cwd: root,
@@ -162,6 +163,7 @@ describe('后台作业：死了有交代', () => {
     roots.push(root);
     const outcomes: JobOutcome[] = [];
     const broken = createJobManager({
+      shell: ['/bin/sh', '-c'],
       // 这是唯一用替身的地方：真命令造不出"运行器自己炸了"这种形态。
       runner: {
         run: () => Promise.reject(new Error('运行器爆炸')),

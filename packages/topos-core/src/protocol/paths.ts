@@ -28,6 +28,21 @@ export const SYSTEM_CONFIG_KEY = 'config.json';
 export const WINDOWS_CONFINE_ENV = 'TOPOS_WINDOWS_CONFINE_EXE';
 
 /**
+ * agent 的 shell **由用户显式指定**时的环境变量名（**绝对路径**）。
+ *
+ * 调用形态跟着方言走：bash 是 `<path> -c`，PowerShell 是
+ * `<path> -NoLogo -NoProfile -NonInteractive -Command`。
+ *
+ * 与启动器同一条规矩：不去 `PATH` 里搜。能改 `PATH` 的人就能掉包这台机器上
+ * 「模型的每一条命令由谁来解释」，那和掉包沙箱信任根是同一件事。
+ *
+ * 它是那条**显式分支**：Windows 上缺省解析到系统自带的 PowerShell，想换成别的
+ * （PowerShell 7、自己装的 bash）的人在这里说出来，而不是靠运行时替他猜。
+ * 命令工具的名字与调用形态跟着**解析出来的可执行文件**走，不跟着平台走。
+ */
+export const AGENT_SHELL_ENV = 'TOPOS_SHELL';
+
+/**
  * 读不出来的那份系统配置存档到这里。
  *
  * 解析失败时运行时退回"还没配过"以保证客户端起得来，而它下游是**读改写**——

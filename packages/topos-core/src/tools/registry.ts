@@ -11,14 +11,15 @@
  */
 import type { SandboxSeam } from '../exec/sandbox.js';
 
-import { createBashTool } from './bash.js';
+import { createBashTool, createPowerShellTool } from './bash.js';
 import { createEditTool } from './fs-edit.js';
 import { createReadTool } from './fs-read.js';
 import { createWriteTool } from './fs-write.js';
 import type { ProcessRunner, SkillSource } from './ports.js';
+import type { SearchEngine } from './search-fs.js';
 import { createGlobTool, createGrepTool, type SearchCommands } from './search.js';
 import { createSkillTool } from './skill.js';
-import type { Tool } from './types.js';
+import type { ShellDialect, Tool } from './types.js';
 
 /** 顺序即呈现顺序：技能在前（它决定怎么干），执行在后。 */
 export const DEFAULT_TOOL_NAMES = [
@@ -32,6 +33,13 @@ export const DEFAULT_TOOL_NAMES = [
 ] as const;
 
 export type DefaultToolName = (typeof DEFAULT_TOOL_NAMES)[number];
+
+/** 该方言下的默认工具名表。顺序与 `DEFAULT_TOOL_NAMES` 一致，只有最后一项会变。 */
+export function defaultToolNamesFor(dialect: ShellDialect): readonly string[] {
+  return DEFAULT_TOOL_NAMES.map((name) =>
+    name === 'Bash' && dialect === 'powershell' ? 'PowerShell' : name,
+  );
+}
 
 /**
  * 产物三件套的名字。**刻意不在 `DEFAULT_TOOL_NAMES` 里**，与 `ask_user` 同一先例：
@@ -73,11 +81,34 @@ export interface DefaultToolsOptions {
   readonly env?: Readonly<Record<string, string>> | undefined;
   readonly timeoutMs?: number | undefined;
   readonly searchCommands?: SearchCommands | undefined;
+  /**
+   * 不起进程的查找实现。与 `searchCommands` 并列而不是二选一的类型：
+   * 组合根按平台注入本项，宿主的显式命令仍然优先（`topos-windows-runnable` D-W3）。
+   */
+  readonly searchEngine?: SearchEngine | undefined;
+  /**
+   * `false` 表示**不装 `Bash`**（`topos-windows-runnable` D-W5）。缺省装。
+   *
+   * 正当理由只有一个：这台机器上沙箱不可用，装上等于给模型一条必然以
+   * `never-ran`（终止整轮）收场的路。不装则模型改用读写与查找继续干活。
+   *
+   * **这不是 fail-open。** fail-closed 禁止的是「沙箱不可用却照样不受限地执行」；
+   * 这里连执行的机会都不给。要不受限地跑命令仍然只能由用户显式选择完全访问模式。
+   */
+  readonly bashTool?: boolean | undefined;
+  /**
+   * 命令工具讲哪种方言，缺省 `bash`。
+   *
+   * **跟着解析出来的壳走，不跟着平台走**：有人在 Windows 上把 `TOPOS_SHELL` 指到
+   * `bash.exe`，工具就该叫回 `Bash`；反过来在 macOS 上指到 `pwsh` 也一样。
+   */
+  readonly shellDialect?: ShellDialect | undefined;
 }
 
 export function createDefaultTools(options: DefaultToolsOptions): readonly Tool[] {
   const search = {
     ...(options.searchCommands === undefined ? {} : { commands: options.searchCommands }),
+    ...(options.searchEngine === undefined ? {} : { engine: options.searchEngine }),
     runner: options.searchRunner,
   };
   return Object.freeze([
@@ -87,13 +118,17 @@ export function createDefaultTools(options: DefaultToolsOptions): readonly Tool[
     createEditTool(),
     createGlobTool(search),
     createGrepTool(search),
-    createBashTool({
-      ...(options.env === undefined ? {} : { env: options.env }),
-      ...(options.shell === undefined ? {} : { shell: options.shell }),
-      ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-      requiredEnforcement: options.requiredEnforcement,
-      runner: options.runner,
-      sandbox: options.sandbox,
-    }),
+    ...(options.bashTool === false
+      ? []
+      : [
+          (options.shellDialect === 'powershell' ? createPowerShellTool : createBashTool)({
+            ...(options.env === undefined ? {} : { env: options.env }),
+            ...(options.shell === undefined ? {} : { shell: options.shell }),
+            ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+            requiredEnforcement: options.requiredEnforcement,
+            runner: options.runner,
+            sandbox: options.sandbox,
+          }),
+        ]),
   ]);
 }

@@ -40,6 +40,13 @@ const REVIEWER = {
 const BUILDER = {
   name: 'builder',
   description: '按给定的说明改文件、跑命令，做完给出结论。',
+  /*
+   * command-tool-name: 非数据用法
+   *
+   * 命令工具只写**一个规范拼法**。它在 Windows 上叫 `PowerShell`（D-W1），但
+   * `resolveExpertConfig` 会把两种拼法对到本次注册的那一个——专家配置是可移植数据，
+   * 一份文件要能跨平台用。两个都写反而会在映射之后变成同一个名字两遍。
+   */
   tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash', 'Skill'],
   mode: 'workspace-write',
 };

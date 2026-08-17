@@ -8,7 +8,7 @@ import { fakeProbePort, notEnforced, runnerFailure } from './probe-support';
 import { stubBackend, stubHost } from './support';
 
 const policy: SandboxPolicy = { mode: 'read-only', workspaceRoot: '/ws' };
-const LAUNCHER = 'C:\\Program Files\\Topos\\topos-confine.exe';
+const LAUNCHER = 'C:\\Program Files\\Topos\\node.exe';
 
 /**
  * 注意：`assertConfinedPolicy` 用的是**宿主的**路径语义（`node:path` 在 macOS 上就是
@@ -16,11 +16,13 @@ const LAUNCHER = 'C:\\Program Files\\Topos\\topos-confine.exe';
  * `windows-acl.test.ts` 里直接对后端断言，那条路不经过接缝的根校验。
  * 这里的临时区因此也用 POSIX 形态——本组用例要钉的是**选链与 fail-closed**，不是路径方言。
  */
+const RUNNER = 'runner.js';
+/** 启动器是 `[node, runner.js]`——**两项都得在**，只验第一项等于只验「有没有 node」。 */
 const windowsHost = (executable: boolean) =>
   stubHost({
     platform: 'win32',
     tempDirs: ['/win-temp'],
-    isExecutable: (file: string) => executable && file === LAUNCHER,
+    isExecutable: (file: string) => executable && (file === LAUNCHER || file === RUNNER),
   });
 
 describe('composition/sandbox · 按平台组链', () => {
@@ -35,7 +37,7 @@ describe('composition/sandbox · 按平台组链', () => {
   it('Windows 上配了原生启动器就用受限令牌后端，并如实报告 partial', () => {
     const sandbox = selectSandbox({
       host: windowsHost(true),
-      windowsLauncherPath: LAUNCHER,
+      windowsLauncherArgv: [LAUNCHER, RUNNER],
     });
 
     const confined = sandbox.confine(['git.exe', 'status'], {
@@ -46,11 +48,16 @@ describe('composition/sandbox · 按平台组链', () => {
     expect(confined.backend).toBe('windows-acl');
     expect(confined.enforcement).toBe('partial');
     expect(confined.argv[0]).toBe(LAUNCHER);
-    expect(confined.argv).toContain('--restricted-token');
+    // 契约属于被消费的那个 runner（D-W6）：模式、工作区、临时区根。
+    expect(confined.argv).toContain('--mode');
+    expect(confined.argv).toContain('--workspace');
   });
 
   it('Windows 上原生扩展缺失时报告不可用——不受限运行必须由部署方显式选，不能默认回退', () => {
-    const sandbox = selectSandbox({ host: windowsHost(false), windowsLauncherPath: LAUNCHER });
+    const sandbox = selectSandbox({
+      host: windowsHost(false),
+      windowsLauncherArgv: [LAUNCHER, RUNNER],
+    });
 
     try {
       sandbox.confine(['git.exe'], policy);

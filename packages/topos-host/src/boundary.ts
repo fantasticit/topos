@@ -1,4 +1,5 @@
 import { resolveWithinWorkspace, type PathResolver } from '@topos/core';
+import { isCommandTool } from '@topos/core/deploy';
 import type { BoundaryGuard, BoundaryViolation } from '@topos/core';
 
 /**
@@ -26,7 +27,7 @@ export function createDesktopBoundary(
       }
     }
     const deleted = pathsOf(input);
-    if (subject.toolName === 'Bash' && looksLikeBulkDelete(input)) {
+    if (isCommandTool(subject.toolName) && looksLikeBulkDelete(input)) {
       return {
         kind: 'delete.bulk',
         count: deleted.length === 0 ? 1 : deleted.length,

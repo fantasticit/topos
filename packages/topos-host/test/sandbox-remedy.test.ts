@@ -24,6 +24,14 @@ describe('沙箱不可用时给的那句话', () => {
     expect(said).toContain('TOPOS_WINDOWS_CONFINE_EXE');
   });
 
+  /**
+   * 归因不许把查找绑进来：`Glob` / `Grep` 是独立接缝（`topos-sandbox` D5），
+   * 压根不调 `confine`。绑进来的后果是用户去配一个与自己症状无关的东西。
+   */
+  it('不声称查找工具需要那个启动器', () => {
+    expect(sandboxRemedyOf('win32')).not.toMatch(/Glob|Grep/);
+  });
+
   it('macOS 与 Linux 上不提那个变量——那是 Windows 专有的', () => {
     expect(sandboxRemedyOf('darwin')).not.toContain('TOPOS_WINDOWS_CONFINE_EXE');
     expect(sandboxRemedyOf('linux')).not.toContain('TOPOS_WINDOWS_CONFINE_EXE');

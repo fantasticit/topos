@@ -90,6 +90,34 @@ describe('Bash 不加载登录 profile', () => {
     expect(result.output).not.toContain('from-profile');
   });
 
+  /**
+   * **`.bashrc` 是第三条路，而且它是唯一一条在本机真的漏过的。**
+   *
+   * 非交互 shell 本不该读 `.bashrc`——除非 bash 认为自己是被 rshd / sshd 启动的。
+   * 它的判据是 `isnetconn(0)`：**标准输入是不是一个 socket**。而 Node 在 macOS 上
+   * 给子进程的 stdio 管道正是 socketpair（`ls -l /dev/fd/0` 显示 `srw-rw-rw-`），
+   * 于是 agent 起的每一条命令都会去读部署方的 `.bashrc`。
+   *
+   * 实测证据：一次普通的 `echo hi` 在 stderr 里带回来
+   * `/Users/…/.bashrc: line 8: /.cargo/env: No such file or directory`——
+   * 那是开发者自己的 rc 文件在 agent 的进程里执行，而环境表是空的（`$HOME` 未设）。
+   * 剔除 `BASH_ENV` / `ENV` 挡不住这一条，只有 `--norc` 能。
+   */
+  it('`.bashrc` 也不读——Node 的 stdio 是 socket，bash 会当成远程调用', async () => {
+    fs.writeFileSync(path.join(home, '.bashrc'), `export ${PROBE}=from-bashrc\n`);
+    const tool = createBashTool({
+      env: { HOME: home, PATH: '/usr/bin:/bin', [PROBE]: 'inherited' },
+      requiredEnforcement: 'full',
+      runner,
+      sandbox: passthroughSandbox(),
+    });
+
+    const result = await tool.execute({ command: COMMAND }, fixture.ctx);
+
+    expect(result.output).toContain('inherited');
+    expect(result.output).not.toContain('from-bashrc');
+  });
+
   it('BASH_ENV 这条非交互 shell 的后门同样无效', async () => {
     const script = path.join(fixture.base, 'bash-env.sh');
     fs.writeFileSync(script, `export ${PROBE}=from-bash-env\n`);

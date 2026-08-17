@@ -90,6 +90,8 @@ export const WORKSPACE_FS_SEAM: ServiceDefinition<WorkspaceFs> = defineService<W
 /**
  * **两个子进程接缝，不是一个。**
  *
+ * command-tool-name: 非数据用法（下面出现的名字是接缝描述里的散文）
+ *
  * `Bash` 走 `exec.runner`（先经沙箱接缝包装），`Glob` / `Grep` 走 `exec.searchRunner`
  * （不经沙箱化 shell，design D5）。共用一个定义的话，某天有人把查找也包进沙箱、
  * 或把 Bash 从沙箱里摘出来，都不会有任何一处报错。

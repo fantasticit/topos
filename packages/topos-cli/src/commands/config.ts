@@ -44,6 +44,18 @@ export const ENV_KEYS = {
   workflow: 'TOPOS_WORKFLOW',
   team: 'TOPOS_TEAM',
   skillInstall: 'TOPOS_SKILL_INSTALL',
+  /**
+   * agent 跑命令用哪个壳（**绝对路径**；调用形态跟着方言走）。
+   *
+   * 登记在这里是因为它**要告诉用户**：Windows 上缺省解析到**系统自带的
+   * PowerShell**（`System32\\WindowsPowerShell\\v1.0`，随系统出厂，不捆绑任何东西），
+   * 因此那台机器上的命令工具叫 `PowerShell` 而不是 `Bash`。要用别的壳就拿这个变量
+   * 指过去，**方言跟着解析出来的可执行文件走**。
+   *
+   * 不去 `PATH` 里搜任意壳——理由与沙箱启动器相同：能改 `PATH` 的人就能掉包
+   * 「模型的每一条命令由谁来解释」。
+   */
+  shell: 'TOPOS_SHELL',
 } as const;
 
 /**

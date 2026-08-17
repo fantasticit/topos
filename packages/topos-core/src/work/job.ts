@@ -53,8 +53,17 @@ export interface JobManagerOptions {
   readonly env: Readonly<Record<string, string>>;
   /** 运行时实例标识。孤儿判定靠它。 */
   readonly lifecycleId: string;
-  /** shell 的 argv 前缀，缺省 `['/bin/sh', '-c']`。 */
-  readonly shell?: readonly string[] | undefined;
+  /**
+   * shell 的 argv 前缀。**必填、无缺省**（`topos-windows-runnable` D-W1）。
+   *
+   * 这里曾经缺省 `['/bin/sh','-c']`，而 `Bash` 工具那边缺省 `['/bin/bash','-c']`：
+   * 同一台机器上，模型前台跑的命令与它挂到后台的同一条命令由**两个不同的壳**解释，
+   * 而这件事没有任何地方会报错——差异只在 `[[ ]]`、数组这类写法上现形，
+   * 且是在后台作业的日志里。Windows 上更直接：两个缺省指的都是不存在的文件。
+   *
+   * 解析归宿主（`resolveAgentShell`），装配点把同一份结果喂给两边。
+   */
+  readonly shell: readonly string[];
   readonly timeoutMs?: number | undefined;
   readonly outputLimit?: number | undefined;
   /** 作业收场时的回调：把结局写回工作项。**由装配点提供**，本模块不认识存储。 */
@@ -73,7 +82,6 @@ export interface JobManager {
   cancelAll(): void;
 }
 
-const DEFAULT_SHELL = ['/bin/sh', '-c'] as const;
 const DEFAULT_TIMEOUT_MS = 30 * 60_000;
 
 interface Entry {
@@ -115,7 +123,7 @@ export function createJobManager(options: JobManagerOptions): JobManager {
   const running = new Map<WorkId, Entry>();
   const now = options.now ?? ((): number => Date.now());
   const limit = options.outputLimit ?? DEFAULT_JOB_OUTPUT_LIMIT;
-  const shell = options.shell ?? DEFAULT_SHELL;
+  const shell = options.shell;
 
   async function settle(entry: Entry, body: string, exitCode: number | null, reason?: string) {
     const spilled = await spillText(options.blobs, body, { limit }).catch(() => undefined);

@@ -41,7 +41,7 @@ function linuxHost(execPath: string, overrides: Partial<SandboxHost> = {}): Sand
   });
 }
 
-const WINDOWS_LAUNCHER = 'C:\\Program Files\\Topos\\topos-confine.exe';
+const WINDOWS_LAUNCHER = 'C:\\Program Files\\Topos\\node.exe';
 
 const seatbelt = createSeatbeltBackend({ host: stubHost() });
 const bwrap = createBwrapBackend({ host: linuxHost(BWRAP_EXEC_PATH) });
@@ -52,7 +52,7 @@ const windows = createWindowsAclBackend({
     tempDirs: ['C:\\Temp'],
     isExecutable: (file: string) => file === WINDOWS_LAUNCHER,
   }),
-  launcherPath: WINDOWS_LAUNCHER,
+  launcherArgv: [WINDOWS_LAUNCHER, 'runner.js'],
 });
 
 const readOnly: SandboxPolicy = { mode: 'read-only', workspaceRoot: '/ws' };
@@ -119,20 +119,23 @@ describe('exec/backends · 额外可写根落进每个后端的授权表', () =>
     expect(argv).not.toContain('/ws');
   });
 
-  it('Windows：额外根作为 --grant-write 传给受限令牌启动器', () => {
-    const argv = [
-      ...windows.confine(['git.exe'], { ...readOnly, extraWritableRoots: ['C:\\state\\sub-7'] })
-        .argv,
-    ];
+  /**
+   * **Windows 表达不了额外可写根，于是当场拒绝**（`topos-windows-runnable` D-W6）。
+   *
+   * 被消费的受限令牌 runner 的命令行只有一个 `--workspace`。静默丢掉是最坏的
+   * 选择：调用方以为授了权，子进程的写入却在一个看不出原因的地方失败——那正是
+   * 「策略说了不算」这类故障里最难查的一种。本机上表达不了的策略，不许假装表达了。
+   */
+  it('Windows：额外根表达不了，当场拒绝而不是悄悄丢掉', () => {
+    expect(() =>
+      windows.confine(['git.exe'], { ...readOnly, extraWritableRoots: ['C:\\state\\sub-7'] }),
+    ).toThrow(/额外可写根/);
+  });
 
-    expect(argv.slice(0, 5)).toEqual([
-      WINDOWS_LAUNCHER,
-      '--restricted-token',
-      '--deny-write-default',
-      '--grant-write',
-      'C:\\state\\sub-7',
-    ]);
-    expect(argv).not.toContain('C:\\ws');
+  it('Windows：没有额外根时照常包装', () => {
+    const argv = [...windows.confine(['git.exe'], readOnly).argv];
+
+    expect(argv.slice(0, 4)).toEqual([WINDOWS_LAUNCHER, 'runner.js', '--mode', 'read-only']);
   });
 
   it('声明的额外根之外的目录不会被放行——放行表是白名单而不是提示', () => {

@@ -9,6 +9,7 @@ import {
   openSessionContext,
   parseTeamConfig,
   USER_SKILLS_DIRNAME,
+  isSandboxError,
   type AgentConfig,
   type AgentEvent,
   type InputResponder,
@@ -18,8 +19,10 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import { createSkillInstallTool } from '@topos/core/skills';
+import { buildAgentProcessEnv, resolveAgentShell, type ShellDialect } from '@topos/core/deploy';
 
 import { createDesktopBoundary } from './boundary.js';
+import { commandCapabilityOf } from './command-capability.js';
 import { sandboxRemedyOf } from './sandbox-remedy.js';
 import { HostError } from './errors.js';
 import { capabilityEnabled, HOST_ENV_KEYS, type RunDriver, type ToposHost } from './host.js';
@@ -99,7 +102,87 @@ async function capabilitiesOf(
   };
 }
 
-/** 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。 */
+/**
+ * 本机沙箱接缝能不能包出一条受限命令行。
+ *
+ * **只调 `confine`，不起任何进程**：它是纯函数，返回 argv 或抛
+ * `SANDBOX_UNAVAILABLE`。用 `read-only` 探——那是最紧的一档，能过它就说明
+ * 这条接缝真的接上了。
+ */
+function sandboxUsable(host: ToposHost, workspaceRoot: string): boolean {
+  try {
+    host.process.sandbox.confine(['topos-sandbox-probe'], {
+      mode: 'read-only',
+      workspaceRoot,
+    });
+    return true;
+  } catch (error) {
+    /*
+     * **只认「本机没有可用后端」这一种。**
+     *
+     * `confine` 还会抛 `INVALID_WORKSPACE_ROOT`（工作区路径含引号或控制字符）与
+     * `INVALID_WRITABLE_ROOT`（本机没临时区）。把它们一并读成"没有沙箱"，用户拿到
+     * 的会是一句"去配 `TOPOS_WINDOWS_CONFINE_EXE`"——指向一个与症状无关的东西，
+     * 而那正是本轮 `sandbox-remedy.ts` 的改动要消灭的那类归因错误。
+     */
+    return !isSandboxError(error, 'SANDBOX_UNAVAILABLE');
+  }
+}
+
+/**
+ * 这台机器上**跑命令**要用的三件东西：壳、环境表、装不装 `Bash`
+ * （`topos-windows-runnable` D-W1 / D-W4 / D-W5）。
+ *
+ * 一处算完给三个字段用，而不是散在 `createAgent` 的参数里：它们是同一个判断的
+ * 三个面——命令工具装不装取决于壳与沙箱两者，而环境表要把兜底那个壳的落点放进
+ * `PATH`。散开写的后果是三者各自漂移，且没有任何测试会红。
+ */
+function execConfigOf(
+  host: ToposHost,
+  workspaceRoot: string,
+  mode: SandboxMode,
+): {
+  readonly shell: readonly string[];
+  readonly shellDialect: ShellDialect;
+  readonly env: Readonly<Record<string, string>>;
+  readonly bashTool: boolean;
+  readonly notice: string | undefined;
+} {
+  /*
+   * **壳由宿主解析**。不传的后果在 macOS 上看不出来：`createBashTool` 的缺省
+   * `/bin/bash` 就在那儿。Windows 上那个文件不存在，于是第一次 Bash 调用
+   * `launch-failed` → 分类 `never-ran` → **终止整轮**——与"沙箱没配好"的现象
+   * 不可区分，而两者要做的事完全不同。捆绑的 busybox 路径由打包方写进 sidecar
+   * 环境（`TOPOS_WINDOWS_SHELL_EXE`），用户想换成真 bash 就配 `TOPOS_SHELL`。
+   */
+  const shell = resolveAgentShell({ platform: process.platform, env: host.env });
+  /*
+   * `danger-full-access` 不经沙箱接缝（`topos-sandbox` D2），因此那条模式下
+   * 沙箱不可用不构成拦阻。桌面 UI 仍不提供该选项，但这里不替它假设。
+   */
+  const commands = commandCapabilityOf({
+    platform: process.platform,
+    sandboxUsable: sandboxUsable(host, workspaceRoot),
+    shellFound: shell.found,
+    confinable: mode !== 'danger-full-access',
+  });
+  return {
+    shell: shell.argv,
+    // 方言跟着解析出来的壳走，不跟着平台走：工具名与描述由它定，而名字必须和
+    // 实际讲的语言一致（`topos-windows-runnable` D-W1）。
+    shellDialect: shell.dialect,
+    /*
+     * **受限进程的环境表**。空表在 Windows 上等于所有 Win32 程序都找不到系统
+     * 目录——连 `cmd.exe` 都起不来。锁死键集合的最小可用表，仍然**不合并**
+     * `process.env`（`topos-sandbox` D10）。非 Windows 返回空表：「PATH 里没有
+     * git / npx」是另一笔已知欠账，本 change 不动它。
+     */
+    env: buildAgentProcessEnv({ platform: process.platform, env: host.env }),
+    bashTool: commands.enabled,
+    notice: commands.notice,
+  };
+}
+
 /**
  * 这一帧要不要跟一条"该怎么办"。
  *
@@ -130,15 +213,27 @@ function emitEvents(
 ): (event: AgentEvent) => void {
   return (event) => {
     host.emitFrame(sessionId, journal.event(event));
-    const remedy = remedyFor(event);
-    if (remedy !== undefined) {
-      host.emitFrame(
-        sessionId,
-        journal.event({ type: 'notice', level: 'warn', code: 'SANDBOX_REMEDY', message: remedy }),
-      );
-    }
+    emitRemedy(host, sessionId, journal, remedyFor(event));
   };
 }
+
+/** 「该怎么办」那条帧只有一份发出实现：两处各写一遍，措辞与等级必然漂移。 */
+function emitRemedy(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+  message: string | undefined,
+): void {
+  if (message === undefined) {
+    return;
+  }
+  host.emitFrame(
+    sessionId,
+    journal.event({ type: 'notice', level: 'warn', code: 'SANDBOX_REMEDY', message }),
+  );
+}
+
+/** 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。 */
 
 export const defaultDriver: RunDriver = async (host, submit) => {
   const parts = await host.requireModel(submit.modelProfileId);
@@ -176,6 +271,8 @@ export const defaultDriver: RunDriver = async (host, submit) => {
     host.emitStatus(submit.sessionId, 'needs-input');
     return host.requests.parkInput(submit.sessionId, id, request);
   };
+  const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
+  emitRemedy(host, submit.sessionId, journal, exec.notice);
   const agent = createAgent(run, {
     ...(await capabilitiesOf(host, workspace)),
     /*
@@ -208,6 +305,10 @@ export const defaultDriver: RunDriver = async (host, submit) => {
     modelProfileId: parts.profile.id,
     transport,
     deploymentMode: submit.sandboxMode as SandboxMode,
+    shell: exec.shell,
+    shellDialect: exec.shellDialect,
+    bashTool: exec.bashTool,
+    env: exec.env,
     requiredEnforcement: 'partial',
     approvedMode: submit.sandboxMode as SandboxMode,
     boundary: createDesktopBoundary(workspace.scope.root, host.process.pathResolver),

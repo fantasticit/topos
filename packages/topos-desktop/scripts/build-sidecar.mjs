@@ -103,6 +103,40 @@ export function openaiDir() {
 }
 
 /**
+ * 从 core 的位置解析一个包的**真实**包根，理由与 {@link openaiDir} 一字不差。
+ * 解析不到返回 `undefined`——可选依赖装不上是允许的形态。
+ */
+function optionalPackageDir(name) {
+  const fromCore = createRequire(
+    pathToFileURL(path.join(repoRoot, 'packages', 'topos-core', 'dist', 'index.js')),
+  );
+  const marker = `${path.sep}${name.split('/').join(path.sep)}${path.sep}`;
+  let entry;
+  try {
+    entry = fromCore.resolve(name);
+  } catch {
+    return undefined;
+  }
+  const root = entry.split(marker)[0];
+  if (root === undefined || root === entry) {
+    throw new Error(`从 ${entry} 回溯不出 ${name} 的包根`);
+  }
+  return path.join(root, ...name.split('/'));
+}
+
+/**
+ * Windows 受限令牌启动器与它的 FFI 依赖（`topos-windows-runnable` D-W6）。
+ *
+ * **少了它们，Windows 上第一次调命令工具就是 `SANDBOX_UNAVAILABLE` → 终止整轮**，
+ * 而在 macOS 上打包、在 macOS 上测试的人一辈子看不到这个后果——这正是打包测试
+ * 要盯住它的理由。
+ *
+ * 三平台都铺：包体积代价很小，而按平台分叉会让 macOS 上打出来的包与 Windows 上
+ * 打出来的包内容不同，那种差异只在用户机器上现形。
+ */
+const OPTIONAL_RUNTIME_PACKAGES = ['@deepseek-ai/dsh-sandbox-windows-acl', 'koffi'];
+
+/**
  * 铺出 sidecar 的包树。**每一份都 `dereference`**：pnpm 的 workspace 依赖是
  * 符号链接，照搬链接等于打了一个只在这台机器上成立的包。
  */
@@ -131,6 +165,12 @@ export async function stageSidecar(target = SIDECAR_DIR) {
     await copy(path.join(core, part), path.join('node_modules', '@topos', 'core', part));
   }
   await copy(openaiDir(), path.join('node_modules', 'openai'));
+  for (const name of OPTIONAL_RUNTIME_PACKAGES) {
+    const from = optionalPackageDir(name);
+    if (from !== undefined) {
+      await copy(from, path.join('node_modules', ...name.split('/')));
+    }
+  }
   return target;
 }
 

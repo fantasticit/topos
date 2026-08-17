@@ -41,7 +41,7 @@ import type { SandboxBackend, SandboxHost, SandboxSeam } from '../exec/index.js'
 import {
   createNodeSandboxHost,
   createNodeSandboxProbe,
-  resolveWindowsConfineLauncher,
+  resolveWindowsConfineArgv,
 } from '../node/index.js';
 
 import { CompositionError } from './errors.js';
@@ -65,10 +65,12 @@ export interface SelectSandboxOptions {
   readonly probeCache?: SandboxProbeCache | undefined;
   readonly telemetry?: SandboxTelemetrySink | undefined;
   /**
-   * Windows 原生受限令牌启动器的绝对路径，缺省读部署方配置的环境变量。
-   * 拿不到即视为原生扩展缺失，该后端不可用。
+   * Windows 受限令牌启动器的 argv 前缀（`[<node>, <runner.js>]`），缺省按
+   * `resolveWindowsConfineArgv` 解析：先看部署方配的环境变量，再看本包安装树里
+   * 有没有那个可选依赖。拿不到即视为原生扩展缺失，该后端不可用
+   * （`topos-windows-runnable` D-W6）。
    */
-  readonly windowsLauncherPath?: string | undefined;
+  readonly windowsLauncherArgv?: readonly string[] | undefined;
 }
 
 function platformBackends(host: SandboxHost, options: SelectSandboxOptions): SandboxBackend[] {
@@ -76,11 +78,11 @@ function platformBackends(host: SandboxHost, options: SelectSandboxOptions): San
     return [createSeatbeltBackend({ host })];
   }
   if (host.platform === 'win32') {
-    const launcherPath = options.windowsLauncherPath ?? resolveWindowsConfineLauncher();
+    const launcherArgv = options.windowsLauncherArgv ?? resolveWindowsConfineArgv();
     // 启动器缺席时仍把后端登记进链：`supports()` 为假会让它落进
     // `SandboxUnavailableError.attempted`，运维因此看得见「试过 Windows 后端，
     // 是原生扩展没配」，而不是面对一句「本平台无候选」。
-    return [createWindowsAclBackend({ host, launcherPath })];
+    return [createWindowsAclBackend({ host, launcherArgv })];
   }
   if (host.platform === 'linux') {
     // bwrap 在前：它不需要额外的原生启动器，且能同时管住绑定挂载与写效果；

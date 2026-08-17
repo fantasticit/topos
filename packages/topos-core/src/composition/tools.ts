@@ -36,7 +36,10 @@ import {
   createTeamTools,
   createWorkTools,
   createWorkflowTools,
+  createWorkspaceSearchEngine,
   type SearchCommands,
+  type SearchEngine,
+  type ShellDialect,
   type Tool,
   type ToolContext,
 } from '../tools/index.js';
@@ -58,6 +61,7 @@ export interface TeamSuiteConfig {
 }
 import { assertActive } from './lifecycle.js';
 import { publishingWorkStore } from './work-publish.js';
+import type { ProcessContext } from './process.js';
 import type { RunContext } from './run.js';
 
 export interface ToolSuiteConfig {
@@ -88,6 +92,30 @@ export interface ToolSuiteConfig {
   readonly shell?: readonly string[] | undefined;
   readonly timeoutMs?: number | undefined;
   readonly searchCommands?: SearchCommands | undefined;
+  /**
+   * 本主机的平台标识，缺省 `process.platform`。
+   *
+   * **做成参数是为了可测**：查找实现的选择是按平台分的岔，而单测跑在 macOS 上。
+   * 只读真实 `process.platform` 的话，「Windows 上不许 spawn `/usr/bin/find`」
+   * 这条判据在 CI 与开发机上永远走不到，等于没有（`topos-windows-runnable` D-W3）。
+   */
+  readonly platform?: string | undefined;
+  /**
+   * `false` 表示**不装 `Bash`**（`topos-windows-runnable` D-W5）。缺省装。
+   *
+   * 部署方在本机沙箱不可用时用它降级：装上等于给模型一条必然以 `never-ran`
+   * （终止整轮）收场的路，而它手上其实还有读写与查找。**由部署方显式关**——
+   * 库不替它探测，探测结果怎么解读是宿主的事（还要配一句说得出下一步的话）。
+   */
+  readonly bashTool?: boolean | undefined;
+  /**
+   * 命令工具讲哪种方言。缺省按 `platform` 取（win32 → PowerShell）。
+   *
+   * **跟着解析出来的壳走，不跟着平台走**（`topos-windows-runnable` D-W1）：
+   * 有人在 Windows 上把 `TOPOS_SHELL` 指到 `bash.exe`，工具就该叫回 `Bash`。
+   * 宿主拿 `resolveAgentShell().dialect` 填这一项。
+   */
+  readonly shellDialect?: ShellDialect | undefined;
   /**
    * 单条工具结果进上下文的字符上限，缺省 `DEFAULT_TOOL_OUTPUT_LIMIT`。
    *
@@ -195,13 +223,34 @@ export interface ToolSuite {
   readonly modeSource: SandboxModeSource;
 }
 
+/**
+ * Windows 上没有 `/usr/bin/find`，缺省命令那条路是死的，改走 `WorkspaceFs`
+ * （`topos-windows-runnable` D-W3）。**这里是唯一把它具体化的地方**——别处
+ * `new` 一份，`searchCommands` 这个配置项就成了摆设。
+ *
+ * 显式命令优先由 `createSearchTool` 保证，这里只管「该不该备一份引擎」。
+ */
+function searchEngineFor(runtime: ProcessContext, platform: string): SearchEngine | undefined {
+  return platform === 'win32' ? createWorkspaceSearchEngine(runtime.workspaceFs) : undefined;
+}
+
+/** 方言缺省跟平台走；宿主给了就以宿主的为准（它知道壳解析成了什么）。 */
+function dialectFor(config: ToolSuiteConfig, platform: string): ShellDialect {
+  return config.shellDialect ?? (platform === 'win32' ? 'powershell' : 'bash');
+}
+
 function builtinTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[] {
   const workspace = run.session.workspace;
   const runtime = workspace.process;
+  const platform = config.platform ?? process.platform;
+  const engine = searchEngineFor(runtime, platform);
   return createDefaultTools({
     sandbox: runtime.sandbox,
     runner: runtime.runner,
     searchRunner: runtime.searchRunner,
+    ...(engine === undefined ? {} : { searchEngine: engine }),
+    ...(config.bashTool === undefined ? {} : { bashTool: config.bashTool }),
+    shellDialect: dialectFor(config, platform),
     skills: workspace.skills,
     requiredEnforcement: config.requiredEnforcement,
     ...(config.env === undefined ? {} : { env: config.env }),

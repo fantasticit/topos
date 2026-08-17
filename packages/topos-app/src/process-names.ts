@@ -11,6 +11,9 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   Write: '写入文件',
   Edit: '编辑文件',
   Bash: '执行命令',
+  // Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）。少这一条
+  // 不报错，只是界面上原样显示英文工具名——那种降级没人会去查。
+  PowerShell: '执行命令',
   Glob: '按名字找文件',
   Grep: '搜索内容',
   Skill: '装载技能',
@@ -32,7 +35,9 @@ export function toolLabelOf(name: string): string {
   return TOOL_LABELS[name] ?? name;
 }
 
-const PLAIN_TOOL_OUTPUT = new Set(['Bash', 'Grep', 'Glob']);
+// Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）：
+// 少列一个，那台机器上的命令输出会被当成 markdown 渲染。
+const PLAIN_TOOL_OUTPUT = new Set(['Bash', 'PowerShell', 'Grep', 'Glob']);
 
 /**
  * 终端类工具的输出是纯文本，不是 markdown。

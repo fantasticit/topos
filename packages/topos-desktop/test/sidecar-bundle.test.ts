@@ -120,6 +120,23 @@ describe('铺出来的包树', () => {
     ]).toEqual([true, true, true, true, true, true]);
   });
 
+  /**
+   * **Windows 受限令牌启动器必须在包里**（`topos-windows-runnable` D-W6）。
+   *
+   * 少了它，Windows 上第一次调命令工具就是 `SANDBOX_UNAVAILABLE` → `never-ran`
+   * → 终止整轮；而在 macOS 上打包、在 macOS 上测试的人一辈子看不到这个后果。
+   * 判据落在**解析得到那个 runner** 上，不是"目录存在"——目录在而入口不在，
+   * 表现是同一种失败。
+   */
+  it('Windows 受限令牌启动器与它的 FFI 依赖都铺进去了', () => {
+    const acl = path.join(staged, 'node_modules', '@deepseek-ai', 'dsh-sandbox-windows-acl');
+
+    expect([
+      existsSync(path.join(acl, 'lib', 'runner.js')),
+      existsSync(path.join(staged, 'node_modules', 'koffi')),
+    ]).toEqual([true, true]);
+  });
+
   it('拷过来的是实文件，不是指向 pnpm 虚拟仓库的软链', () => {
     // 照搬软链等于打了一个只在这台机器上成立的包：换台机器就是断链。
     expect([

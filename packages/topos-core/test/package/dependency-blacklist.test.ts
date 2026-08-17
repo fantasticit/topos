@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
   dependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
 };
 
@@ -34,9 +35,17 @@ const BLACKLIST = [
   'autogen',
 ];
 
+/**
+ * **`optionalDependencies` 也算运行时依赖。**
+ *
+ * 它此前不在这个清单里，而那是个真口子：一个不在白名单上的包可以换个字段名混进来，
+ * 这条「逐个点名」的规矩就形同虚设——实测走过一次（受限令牌启动器）。
+ * 「可选」说的是装不上不报错，不是「不算依赖」。
+ */
 const runtimeDeps = [
   ...Object.keys(manifest.dependencies ?? {}),
   ...Object.keys(manifest.peerDependencies ?? {}),
+  ...Object.keys(manifest.optionalDependencies ?? {}),
 ];
 
 /**
@@ -50,7 +59,22 @@ const runtimeDeps = [
  * 工具调度、审批、上下文管理必须留在本项目手里。API 客户端不在此列，编排框架仍然全禁。
  * 白名单从空集变成单元素集，而不是变成一条"别太多就行"的软规矩。
  */
-const RUNTIME_ALLOWLIST = ['openai'];
+const RUNTIME_ALLOWLIST = [
+  'openai',
+  /*
+   * Windows 受限令牌启动器（`topos-windows-runnable` D-W6）。**可选**：
+   * 非 Windows 的部署装不上也不影响任何东西，后端如实报告不可用。
+   *
+   * 放行它的理由与 `openai` 同型：它不规定 agent 怎么想，只提供一段
+   * `CreateRestrictedToken` / `CreateProcessAsUser` 的 FFI 封装——那是我们
+   * **验证不了**的代码（正确性只在真 Windows 上现形，每个结构体偏移都要拿头文件对），
+   * 自己抄一份的下场是拥有一份没能力体检的安全代码。
+   *
+   * 它自身也是一次移植，且移植时修掉了原 POC 的 fail-open（不检查返回值，
+   * 建不出受限令牌就拿完整令牌照跑）。
+   */
+  '@deepseek-ai/dsh-sandbox-windows-acl',
+];
 
 const isBlacklisted = (name: string): boolean =>
   BLACKLIST.some((banned) => (banned.endsWith('/') ? name.startsWith(banned) : name === banned));
@@ -60,9 +84,9 @@ describe('依赖黑名单', () => {
     expect(runtimeDeps.filter(isBlacklisted)).toEqual([]);
   });
 
-  it('运行时依赖是逐个点名的白名单，眼下恰好只有官方 SDK 一个', () => {
-    // 白名单从空集变成单元素集，判据仍然是"整体相等"而不是"数量别太多"：
-    // 后者是一条软规矩，第二个依赖会以「反正还没超」的姿态混进来。
+  it('运行时依赖是逐个点名的白名单——含 optionalDependencies', () => {
+    // 判据是"整体相等"而不是"数量别太多"：后者是一条软规矩，
+    // 下一个依赖会以「反正还没超」的姿态混进来。每加一个都要在上面写清理由。
     expect([...runtimeDeps].sort()).toEqual([...RUNTIME_ALLOWLIST].sort());
   });
 
