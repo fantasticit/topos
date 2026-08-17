@@ -66,32 +66,40 @@ export function ProcessShell(props: {
    */
   const expandable = props.expandable !== false;
   const open = expandable && (picked ?? props.defaultOpen);
-  const head = (
-    <>
-      <span className={styles.icon} aria-hidden="true">
-        {props.icon}
-      </span>
-      <span className={styles.title} data-process-title={props.title}>
-        {props.title}
-      </span>
-      {props.tag === undefined ? null : (
-        <Tag variant="filled" className={styles.taskTag ?? ''} data-process-tag={props.tag}>
-          {props.tag}
-        </Tag>
-      )}
-      {props.state === undefined ? null : (
-        <Typography.Text type="secondary" className={styles.state ?? ''}>
-          {props.state}
-        </Typography.Text>
-      )}
-      {expandable ? (
-        <ChevronDown
-          size={14}
-          className={cx(styles.chevron, open ? styles.chevronOpen : undefined)}
-        />
-      ) : null}
-    </>
+  /*
+   * 图标必须是折叠头的**独立 flex 项**。
+   *
+   * 若把图标、标题、箭头塞进一个 Fragment 再整块交给 antd `Button`，
+   * `spaceChildren` 会给 Fragment 再包一层 span。`.head` 上的 `gap` 只作用在
+   * 那一层外包上，图标和字之间就没有统一间距；Lucide SVG 还按文字基线对齐，
+   * 看起来比汉字高一截。图标走 `icon` 槽（不可展开时自己仍是头的第一个子节点），
+   * 标题等作为并列子节点，flex `gap` 才能管到。
+   */
+  const icon = (
+    <span className={styles.icon} data-process-icon="" aria-hidden="true">
+      {props.icon}
+    </span>
   );
+  const title = (
+    <span className={styles.title} data-process-title={props.title}>
+      {props.title}
+    </span>
+  );
+  const tag =
+    props.tag === undefined ? null : (
+      <Tag variant="filled" className={styles.taskTag ?? ''} data-process-tag={props.tag}>
+        {props.tag}
+      </Tag>
+    );
+  const state =
+    props.state === undefined ? null : (
+      <Typography.Text type="secondary" className={styles.state ?? ''}>
+        {props.state}
+      </Typography.Text>
+    );
+  const chevron = expandable ? (
+    <ChevronDown size={14} className={cx(styles.chevron, open ? styles.chevronOpen : undefined)} />
+  ) : null;
   return (
     <div className={styles.card} data-process-open={String(open)} {...props.attrs}>
       {expandable ? (
@@ -101,16 +109,23 @@ export function ProcessShell(props: {
           className={styles.head ?? ''}
           data-process-toggle=""
           aria-expanded={open}
+          icon={icon}
           onClick={() => {
             setPicked(!open);
           }}
         >
-          {head}
+          {title}
+          {tag}
+          {state}
+          {chevron}
         </Button>
       ) : (
         // 不可展开时也不该长成一个按钮：那是在邀请一次不会发生的交互。
         <div className={styles.head} data-process-static="">
-          {head}
+          {icon}
+          {title}
+          {tag}
+          {state}
         </div>
       )}
       {open ? (

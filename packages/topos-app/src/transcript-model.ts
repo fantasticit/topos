@@ -115,6 +115,11 @@ export function applyFrame(state: TranscriptState, frame: ServerFrame): Transcri
     return {
       lastSeq: frame.seq,
       seen,
+      // **这一支也要带 `seenRunId`。** 不带的话下一帧的 `fresh` 判成 true、
+      // `seen` 被清空，续传重发的旧帧就全部放行——而 `RequestFrame` 的 `runId`
+      // 是必填的，于是每次审批 / ask_user 都会触发。实测：喂
+      // `delta(1,'A') → request(2) → delta(3,'B') → delta(1,'A')` 得到 `A|BA`。
+      seenRunId: runId ?? state.seenRunId,
       rows: [...state.rows, requestRowOf(frame)],
     };
   }
@@ -201,7 +206,7 @@ function applyEvent(
     event.type === 'tool.progress' ||
     event.type === 'tool.finished'
   ) {
-    return upsertTool(state, seq, seen, event);
+    return upsertTool(state, seq, seen, event, runId);
   }
   if (event.type === 'work.delta') {
     return applyWorkDelta(state, seq, seen, event);
@@ -362,10 +367,20 @@ function upsertTool(
   seq: number,
   seen: ReadonlySet<number>,
   event: Record<string, unknown>,
+  runId: string | undefined,
 ): TranscriptState {
   const callId = typeof event.callId === 'string' ? event.callId : `tool-${seq}`;
+  /*
+   * **归组键带上 runId。**
+   *
+   * `callId` 只在一次响应内唯一：`@topos/core` 的 `chunks.ts` 在提供方不给 id 时
+   * 合成 `topos-tool-${index}`，而 index 每一轮都从 0 开始。拿裸 `callId` 归组时，
+   * 第二轮的第一个工具调用会直接覆盖第一轮那一行——新调用画在很上面的旧位置，
+   * 旧调用的名字和输出被抹掉。`rowIdOf` 给别的行加 runId 前缀正是为了这件事。
+   */
+  const rowId = `${runId ?? ''}::${callId}`;
   const rows = [...state.rows];
-  const index = rows.findIndex((row) => row.callId === callId);
+  const index = rows.findIndex((row) => row.kind === 'tool' && row.id === rowId);
   const incoming = typeof event.text === 'string' ? event.text : '';
   const existing = index === -1 ? '' : (rows[index]?.preview ?? '');
   /*
@@ -379,8 +394,9 @@ function upsertTool(
   const pending = event.type === 'tool.pending';
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
   const next: GuiRow = {
-    id: callId,
+    id: rowId,
     kind: 'tool',
+    // `callId` 保持原样：审批卡片靠它挂到对应的工具行上。
     callId,
     seq,
     frozen: event.type === 'tool.finished',
@@ -563,6 +579,20 @@ export function visibleRows(
   windowSize: number,
 ): readonly GuiRow[] {
   return rows.slice(start, start + windowSize);
+}
+
+/**
+ * 取**末尾**那一窗。
+ *
+ * 转录此前用的是 `visibleRows(rows, 0, 50)`——窗口钉在开头，于是超过五十行的
+ * 对话里，模型后面说的每一个字都不显示，而滚动条还在往下走。新内容长在尾部，
+ * 窗口就得在尾部。
+ *
+ * 与 `visibleRows` 分开而不是改它的默认参数：那一份是"从第几行起取几行"的
+ * 通用切片（分页用得上），这一份表达的是"只保留最近的 N 行"，两句话不一样。
+ */
+export function windowRows(rows: readonly GuiRow[], windowSize: number): readonly GuiRow[] {
+  return windowSize >= rows.length ? rows : rows.slice(rows.length - windowSize);
 }
 
 export function surfaceRows(rows: readonly GuiRow[]): readonly GuiRow[] {

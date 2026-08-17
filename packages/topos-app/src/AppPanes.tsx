@@ -21,7 +21,7 @@ export function Launchpad() {
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
       <h1 className={styles.title}>Topos</h1>
-      <p className={styles.hint}>@ 引用 · / 调用技能与指令</p>
+      <p className={styles.hint}>@ 引用 · / 调用技能与专家</p>
     </section>
   );
 }

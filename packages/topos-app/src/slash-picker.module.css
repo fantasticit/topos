@@ -1,0 +1,78 @@
+.panel {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(100% + 8px);
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  max-height: min(360px, 50vh);
+  overflow: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+  box-shadow: 0 12px 32px hsl(var(--foreground) / 0.12);
+  padding: 6px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 8px 10px;
+  min-height: 40px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+.row:hover,
+.rowActive {
+  background: hsl(var(--muted));
+}
+
+.row:focus-visible {
+  outline: 2px solid hsl(var(--foreground) / 0.28);
+  outline-offset: 2px;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.title {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary {
+  margin-left: auto;
+  min-width: 0;
+  font-size: 12px;
+  color: hsl(var(--foreground) / 0.55);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    box-shadow: none;
+  }
+}

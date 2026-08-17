@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, Button } from 'antd';
 
 import styles from './app-shell.module.css';
@@ -62,9 +63,27 @@ function LockedDetail(props: { message: string }) {
   );
 }
 
+/**
+ * **按下去就锁住。**
+ *
+ * 提示要等 `session.takeover` 那次 RPC 往返之后才收走，而那段窗口足够按第二下：
+ * 实测连点两下会抢两次锁、把同一句话发两遍——同一句话在会话日志里落两轮。
+ * 抢锁本来就是一次有代价的决定，它不该因为手抖发生两次。
+ */
 function TakeoverButton(props: { onTakeover: () => void }) {
+  const [busy, setBusy] = useState(false);
   return (
-    <Button size="small" danger data-session-takeover="true" onClick={props.onTakeover}>
+    <Button
+      size="small"
+      danger
+      loading={busy}
+      disabled={busy}
+      data-session-takeover="true"
+      onClick={() => {
+        setBusy(true);
+        props.onTakeover();
+      }}
+    >
       强制接管
     </Button>
   );

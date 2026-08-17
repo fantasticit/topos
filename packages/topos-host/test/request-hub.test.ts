@@ -55,4 +55,12 @@ describe('RequestHub', () => {
     expect(hub.get('ap1')).toEqual({ id: 'ap1', sessionId: 'a', request: pathOutside });
     expect(hub.get('missing')).toBeUndefined();
   });
+
+  it('会话收场时清掉还没人接的槽，免得作答卡关不掉', async () => {
+    const hub = createRequestHub();
+    const parked = hub.parkInput('s', 'q1', { type: 'input', prompt: '?' });
+    hub.dropSession('s');
+    expect(hub.list('s')).toEqual([]);
+    await expect(parked).resolves.toEqual({ outcome: 'cancelled' });
+  });
 });

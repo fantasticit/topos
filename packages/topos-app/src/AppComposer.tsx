@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from 'antd';
 import { ArrowUp, Loader } from 'lucide-react';
 
 import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
-import { listedSkills } from './app-state.js';
+import { listedExperts, listedSkills } from './app-state.js';
 import { ComposerAnswer } from './ComposerAnswer.js';
 import { ComposerEditor, type ComposerEditorHandle } from './ComposerEditor.js';
 import type { Mention } from './mention.js';
@@ -12,10 +12,40 @@ import { ComposerPermission } from './ComposerPermission.js';
 import { ComposerPlus } from './ComposerPlus.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import type { PendingRequest, RequestAnswer } from './pending-request.js';
-import { buildPayload, modelChoice, resolveSlash, SLASH_COMMANDS } from './slash.js';
+import { SlashPicker } from './SlashPicker.js';
+import { slashNeedle, slashPicks, stepActive, type SlashPick } from './slash-picker.js';
+import { buildPayload, modelChoice } from './slash.js';
 import type { ListedModel } from './live-state.js';
 import { cx } from './cx.js';
 import styles from './app-composer.module.css';
+
+function handleSlashKey(
+  event: KeyboardEvent,
+  listing: boolean,
+  picks: readonly SlashPick[],
+  active: number,
+  setActive: (index: number) => void,
+  pick: (item: SlashPick) => void,
+): boolean {
+  if (!listing) {
+    return false;
+  }
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    setActive(stepActive(active, picks.length, event.key === 'ArrowDown' ? 1 : -1));
+    return true;
+  }
+  if (event.key !== 'Enter' || event.shiftKey) {
+    return false;
+  }
+  const item = picks[active];
+  if (item === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  pick(item);
+  return true;
+}
 
 export function AppComposer(props: {
   workspaceId: string;
@@ -27,7 +57,6 @@ export function AppComposer(props: {
   dispatch: (action: AppAction) => void;
   onSend?: (payload: ReturnType<typeof buildPayload>) => void;
   onStop?: () => void;
-  onCommand?: (name: string) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
   onCreateWorkspace?: (workspaceId: string) => void;
   models?: readonly ListedModel[];
@@ -42,6 +71,11 @@ export function AppComposer(props: {
   const editorRef = useRef<ComposerEditorHandle>(null);
   const [draft, setDraft] = useState('');
   const [plusOpen, setPlusOpen] = useState(false);
+  const [slashActive, setSlashActive] = useState(0);
+  const needle = slashNeedle(draft);
+  useEffect(() => {
+    setSlashActive(0);
+  }, [needle]);
   const placeMention = (mention: Mention) => {
     const editor = editorRef.current;
     if (editor === null) {
@@ -51,17 +85,20 @@ export function AppComposer(props: {
     setDraft(editor.serialized());
     setPlusOpen(false);
   };
+  const pickSlash = (item: SlashPick) => {
+    placeMention({ kind: item.kind, id: item.id, label: item.id });
+  };
   if (props.placement === 'hidden') {
     return null;
   }
   if (props.pending !== undefined) {
     return answering({ ...props, placement: props.placement }, workspaces, props.pending);
   }
-  const slash = resolveSlash(draft);
-  const listing =
-    slash.kind === 'listing' || (slash.kind === 'unregistered' && draft.startsWith('/'));
+  const listing = needle !== undefined;
   const atListing = draft === '@' || /(?:^|\s)@$/.test(draft);
   const skills = listedSkills(props.assets ?? []);
+  const experts = listedExperts(props.assets ?? []);
+  const picks = listing ? slashPicks({ skills, experts, needle }) : [];
   return (
     <div
       className={cx(
@@ -83,12 +120,6 @@ export function AppComposer(props: {
           const fromEditor = editorRef.current?.serialized() ?? '';
           const fromForm = String(new FormData(form).get('text') ?? '');
           const text = fromEditor.trim() === '' ? fromForm : fromEditor;
-          const slashNow = resolveSlash(text);
-          if (slashNow.kind === 'command') {
-            form.dataset.receipt = slashNow.name;
-            props.onCommand?.(slashNow.name);
-            return;
-          }
           if (text.trim() === '') {
             return;
           }
@@ -123,36 +154,12 @@ export function AppComposer(props: {
             </div>
           ) : null}
           {listing ? (
-            <div className={styles.menu} data-slash-menu="true">
-              <div data-slash-section="skills">
-                {skills.map((asset) => (
-                  <Button
-                    key={asset.id}
-                    type="text"
-                    htmlType="button"
-                    data-asset-id={asset.id}
-                    data-asset-kind={asset.kind}
-                    onClick={() => {
-                      placeMention({ kind: 'skill', id: asset.id, label: asset.id });
-                    }}
-                  >
-                    {asset.id}
-                  </Button>
-                ))}
-              </div>
-              <div data-slash-section="commands">
-                {SLASH_COMMANDS.map((command) => (
-                  <Button
-                    key={command.name}
-                    type="text"
-                    htmlType="button"
-                    data-slash-command={command.name}
-                  >
-                    /{command.name}
-                  </Button>
-                ))}
-              </div>
-            </div>
+            <SlashPicker
+              items={picks}
+              active={slashActive}
+              onHover={setSlashActive}
+              onPick={pickSlash}
+            />
           ) : null}
           <div className={styles.field}>
             <ComposerEditor
@@ -160,6 +167,9 @@ export function AppComposer(props: {
               text={draft}
               onChange={setDraft}
               submitOnEnter={!listing && !atListing && !plusOpen}
+              onKey={(event) =>
+                handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
+              }
               onSubmit={() => {
                 formRef.current?.requestSubmit();
               }}

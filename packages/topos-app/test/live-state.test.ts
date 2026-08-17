@@ -162,6 +162,53 @@ describe('直播状态', () => {
     expect(state.sessions[0]?.pendingRequests.map((item) => item.id)).toEqual(['old', 'q1']);
   });
 
+  it('运行回到 idle 时未决提问出队——会话已经结束，作答卡不该还钉在输入区', () => {
+    let state = upsertSession(emptyLive(), {
+      sessionId: 's1',
+      workspaceId: 'w',
+      phase: 'running',
+      pendingRequests: [],
+    });
+    state = applyEnvelope(state, { type: 'frame', sessionId: 's1', frame: inputFrame('q1') });
+    expect(state.sessions[0]?.pendingRequests.map((item) => item.id)).toEqual(['q1']);
+    state = applyEnvelope(state, { type: 'status', sessionId: 's1', phase: 'idle' });
+    expect(state.sessions[0]?.pendingRequests).toEqual([]);
+    expect(state.sessions[0]?.phase).toBe('idle');
+  });
+
+  /*
+   * 判据是**宿主说这是回放**，不是"会话相位看着像结束了"。
+   *
+   * 按相位判的那一版把活着的提问也丢了：一条刚建好的会话相位同样是 `idle`，
+   * 于是新建会话后的第一个审批请求根本不显示（`app.live.test.tsx` 里两条当场红）。
+   */
+  it('回放进来的 request 帧不入队——点开历史会话会把内存里的提问帧再喂一遍', () => {
+    let state = upsertSession(emptyLive(), {
+      sessionId: 's1',
+      workspaceId: 'w',
+      phase: 'idle',
+      pendingRequests: [],
+    });
+    state = applyEnvelope(state, {
+      type: 'frame',
+      sessionId: 's1',
+      frame: inputFrame('q1'),
+      replay: true,
+    });
+    expect(state.sessions[0]?.pendingRequests).toEqual([]);
+  });
+
+  it('刚建好的会话（同样是 idle）来了活的提问，照样要入队', () => {
+    let state = upsertSession(emptyLive(), {
+      sessionId: 's1',
+      workspaceId: 'w',
+      phase: 'idle',
+      pendingRequests: [],
+    });
+    state = applyEnvelope(state, { type: 'frame', sessionId: 's1', frame: inputFrame('q1') });
+    expect(state.sessions[0]?.pendingRequests.map((item) => item.id)).toEqual(['q1']);
+  });
+
   it('session.list hydrate 不冲掉已有的任务标题', () => {
     let state = reduceLive(emptyLive(), {
       type: 'hydrate',

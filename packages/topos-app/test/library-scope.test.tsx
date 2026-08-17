@@ -2,7 +2,7 @@
  * 资料库永远扁表、永远跨空间。出处落在 data-*，不绑文案。
  */
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LibraryPane } from '@/AppLibrary.js';
 import type { LibraryRow } from '@/live-state.js';
@@ -58,5 +58,14 @@ describe('资料库扁表', () => {
       document.querySelector('[data-library-id="a1"]')?.getAttribute('data-library-time'),
     ).toBe('1');
     expect(document.querySelector('[data-library-time-format="short"]')).not.toBeNull();
+  });
+});
+
+describe('进入资料库就要问宿主', () => {
+  it('页面一挂上就问一遍全部类型，不是等用户切一次筛选才请求', () => {
+    const onKindChange = vi.fn();
+    render(<LibraryPane items={[]} onKindChange={onKindChange} />);
+    expect(onKindChange).toHaveBeenCalledTimes(1);
+    expect(onKindChange).toHaveBeenCalledWith('');
   });
 });

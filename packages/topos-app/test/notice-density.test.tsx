@@ -76,6 +76,39 @@ describe('连着的同码提示合并', () => {
     expect(container.querySelectorAll('[data-row="notice"]')).toHaveLength(2);
   });
 
+  /**
+   * **两条同码的报错不是同一件事。**
+   *
+   * 只按 code 合并会把它们并成一条、只留最后那条，第一条的正文彻底消失——
+   * 屏幕上没有任何痕迹说它发生过。而重试那种刷屏之所以该合并，是因为它们
+   * 只差一个次数。所以 `error` 级要一字不差才合并。
+   */
+  it('同码但正文不同的两条报错各占一条，谁都不许被吃掉', () => {
+    const transcript = feed([
+      event(1, { type: 'error', error: { code: 'TOOL_FAILED', message: '读文件失败：权限不足' } }),
+      event(2, { type: 'error', error: { code: 'TOOL_FAILED', message: '写文件失败：磁盘已满' } }),
+    ]);
+
+    const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
+
+    expect(container.querySelectorAll('[data-row="notice"]')).toHaveLength(2);
+    expect(container.textContent).toContain('权限不足');
+    expect(container.textContent).toContain('磁盘已满');
+  });
+
+  it('一字不差的两条报错仍然合并——上一条不是把合并整个关掉了', () => {
+    const transcript = feed([
+      event(1, { type: 'error', error: { code: 'TOOL_FAILED', message: '读文件失败：权限不足' } }),
+      event(2, { type: 'error', error: { code: 'TOOL_FAILED', message: '读文件失败：权限不足' } }),
+    ]);
+
+    const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
+
+    const notices = container.querySelectorAll('[data-row="notice"]');
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.getAttribute('data-notice-count')).toBe('2');
+  });
+
   it('中间隔了正文就不合并——它们分属两段对话', () => {
     const transcript = feed([
       retry(1, 1),

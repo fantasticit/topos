@@ -17,15 +17,18 @@ export function ComposerEditor(props: {
   text: string;
   onChange: (text: string) => void;
   onSubmit?: () => void;
+  onKey?: (event: KeyboardEvent) => boolean;
   submitOnEnter?: boolean;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
   const options = useRef({
     onSubmit: props.onSubmit,
+    onKey: props.onKey,
     submitOnEnter: props.submitOnEnter !== false,
   });
   options.current = {
     onSubmit: props.onSubmit,
+    onKey: props.onKey,
     submitOnEnter: props.submitOnEnter !== false,
   };
   const editor = useEditor({
@@ -42,7 +45,7 @@ export function ComposerEditor(props: {
         link: false,
       }),
       Placeholder.configure({
-        placeholder: '今天帮你做些什么？ @ 引用对话文件，/ 调用技能与指令',
+        placeholder: '今天帮你做些什么？ @ 引用对话文件，/ 调用技能与专家',
       }),
       createMentionExtension(),
     ],
@@ -52,6 +55,9 @@ export function ComposerEditor(props: {
         'data-composer-input': 'true',
       },
       handleKeyDown(_view, event) {
+        if (options.current.onKey?.(event) === true) {
+          return true;
+        }
         if (event.key !== 'Enter' || event.shiftKey || !options.current.submitOnEnter) {
           return false;
         }

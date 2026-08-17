@@ -19,23 +19,54 @@
  * 本体是 antd 的 `Button type="text"`——边框、hover、focus 环、圆角都由主题
  * Provider 管，这里**只调版式**：`inline-flex` 而非撑满行宽（箭头要紧跟在文字
  * 后面，不是被推到行尾），高度放开（按钮的固定控件高度会把一行标题压扁）。
+ *
+ * 颜色走次要文字：工具调用是过程，不是正文。用正文色会把「已读取文件」抬到
+ * 和模型回复同一层级，一屏十几条就把答复压没了。
  */
 .head {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
   height: auto;
   padding: 2px 4px;
   text-align: left;
+  color: hsl(var(--subtle));
+}
+
+.head:global(.ant-btn) {
+  gap: 8px;
+  color: hsl(var(--subtle));
+}
+
+.head:global(.ant-btn):hover,
+.head:global(.ant-btn):focus-visible {
+  color: hsl(var(--subtle));
+}
+
+.head :global(.ant-btn-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
 }
 
 .icon {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  line-height: 0;
   color: inherit;
+}
+
+.icon :global(svg) {
+  display: block;
+  width: 14px;
+  height: 14px;
 }
 
 .card[data-status='running'] .icon,
@@ -51,6 +82,7 @@
   white-space: nowrap;
   font-size: 13px;
   line-height: 1.5;
+  color: inherit;
 }
 
 .state {
@@ -60,7 +92,10 @@
 }
 
 .chevron {
+  display: block;
   flex-shrink: 0;
+  width: 14px;
+  height: 14px;
   color: inherit;
   transition: transform var(--motion);
 }

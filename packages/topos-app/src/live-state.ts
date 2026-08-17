@@ -19,7 +19,17 @@ export type AgentEnvelope =
       readonly phase: SessionPhase;
       readonly reason?: string;
     }
-  | { readonly type: 'frame'; readonly sessionId: string; readonly frame: unknown };
+  | {
+      readonly type: 'frame';
+      readonly sessionId: string;
+      readonly frame: unknown;
+      /**
+       * 宿主说这一帧是**历史回放**。界面据此决定要不要把 `request` 帧当成
+       * "还等着人作答"——它自己判不出来：一条刚建好的会话与一条早就结束的会话
+       * 相位都是 `idle`。
+       */
+      readonly replay?: boolean;
+    };
 
 export interface ListedWorkspace {
   readonly id: string;
@@ -99,18 +109,34 @@ export interface LiveState {
   readonly connected: boolean;
   /** 上一条失败的机器可读码（`SESSION_LOCKED` 一类）。没有就是空串。 */
   readonly lastErrorCode: string;
+  /** 上一次失败属于哪条会话。空串表示与会话无关。见 `LiveAction` 的 `error`。 */
+  readonly lastErrorSessionId: string;
   /**
    * 用户最后发出去的那句话。
    *
    * 「强制接管」之后要**把它重发**——不留着的话用户得自己再打一遍，而他刚打过。
    */
   readonly lastUserText: string;
+  /** 上一次提交点名的模型档案。接管之后的重发要用同一个，见 `app-flows` 的注释。 */
+  readonly lastUserModelProfileId: string;
   readonly lastError: string;
 }
 
 export type LiveAction =
   | { readonly type: 'connected'; readonly connected: boolean }
-  | { readonly type: 'error'; readonly message: string; readonly code?: string | undefined }
+  | {
+      readonly type: 'error';
+      readonly message: string;
+      readonly code?: string | undefined;
+      /**
+       * 这次失败**属于哪条会话**。不给即与会话无关（连不上宿主之类）。
+       *
+       * 少了它，一条会话的失败会跟着用户走到下一条会话上：那条占用提示仍挂着，
+       * 而「强制接管」按钮绑的是**当前**会话——点下去会对一条从没被锁过的会话
+       * 强抢锁，还把上一条会话的话灌进去。
+       */
+      readonly sessionId?: string | undefined;
+    }
   | {
       readonly type: 'hydrate';
       readonly openedWorkspaceId?: string | undefined;
@@ -138,7 +164,13 @@ export type LiveAction =
       /** 选的是哪一项。只有选择题有。 */
       readonly choiceId?: string;
     }
-  | { readonly type: 'local-user'; readonly sessionId: string; readonly text: string };
+  | {
+      readonly type: 'local-user';
+      readonly sessionId: string;
+      readonly text: string;
+      /** 本次点名的模型档案。接管之后的重发要用同一个。 */
+      readonly modelProfileId?: string | undefined;
+    };
 
 export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (typeof raw !== 'object' || raw === null) {
@@ -180,7 +212,9 @@ export function emptyLive(): LiveState {
     openedWorkspaceId: null,
     connected: false,
     lastErrorCode: '',
+    lastErrorSessionId: '',
     lastUserText: '',
+    lastUserModelProfileId: '',
     lastError: '',
   };
 }
@@ -220,7 +254,12 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
      * 码要一路带到界面：它决定"该不该摆那个强制接管按钮"。靠匹配中文来判，
      * 文案改一次那个按钮就悄悄消失了——而它是用户撞上会话被占用时唯一的出路。
      */
-    return { ...state, lastError: action.message, lastErrorCode: action.code ?? '' };
+    return {
+      ...state,
+      lastError: action.message,
+      lastErrorCode: action.code ?? '',
+      lastErrorSessionId: action.sessionId ?? '',
+    };
   }
   if (action.type === 'hydrate') {
     const next = patched(state, action);
@@ -233,7 +272,11 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
     return upsertSession(state, action.session);
   }
   if (action.type === 'local-user') {
-    return { ...appendLocalUser(state, action.sessionId, action.text), lastUserText: action.text };
+    return {
+      ...appendLocalUser(state, action.sessionId, action.text),
+      lastUserText: action.text,
+      lastUserModelProfileId: action.modelProfileId ?? '',
+    };
   }
   if (action.type === 'answered') {
     const outcome = outcomeEntryOf(action);
@@ -297,12 +340,25 @@ function keepSessionTitles(
   });
 }
 
+function isEndedPhase(phase: SessionPhase): boolean {
+  return phase === 'idle' || phase === 'error';
+}
+
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
   if (envelope.type === 'status') {
+    const ended = isEndedPhase(envelope.phase);
     return {
       ...state,
       sessions: state.sessions.map((session) =>
-        session.sessionId === envelope.sessionId ? { ...session, phase: envelope.phase } : session,
+        session.sessionId === envelope.sessionId
+          ? {
+              ...session,
+              phase: envelope.phase,
+              // 运行已经结束，提问槽在宿主那边也没人接了：留着作答卡只会让用户
+              // 点关闭、选选项、打字全无反应。转录里的 RequestCard 仍在，那是记录。
+              ...(ended ? { pendingRequests: [] } : {}),
+            }
+          : session,
       ),
     };
   }
@@ -312,8 +368,20 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
   }
   const current = state.transcripts[envelope.sessionId] ?? emptyTranscript();
   const nextTranscript = applyFrame(current, frame);
+  /*
+   * **回放的请求帧不进未决队列。**
+   *
+   * 点开一条历史会话时 attach 会把内存里的 request 帧再喂一遍。那不是一次还活着
+   * 的提问：宿主的应答槽早就按取消兑现了（`RequestHub.dropSession`），入队只会
+   * 钉一张关不掉也答不进去的卡。转录里的 `RequestCard` 仍在——那是记录。
+   *
+   * 判据用宿主给的 `replay`，不用会话相位：**新建会话的相位也是 `idle`**，
+   * 按相位猜的那一版把第一个审批请求整个丢掉了。
+   */
   const pending: PendingRequest | undefined =
-    frame.kind === 'request' ? { id: frame.id, request: frame.request } : undefined;
+    frame.kind === 'request' && envelope.replay !== true
+      ? { id: frame.id, request: frame.request }
+      : undefined;
   return {
     ...state,
     transcripts: { ...state.transcripts, [envelope.sessionId]: nextTranscript },

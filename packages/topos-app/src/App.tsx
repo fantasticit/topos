@@ -81,11 +81,23 @@ export function App(props: AppProps) {
   const [live, dispatchLive] = useReducer(reduceLive, emptyLive());
   const currentRef = useRef(state.currentSessionId);
   currentRef.current = state.currentSessionId;
+  const routeRef = useRef(state.route);
+  routeRef.current = state.route;
   const liveDispatch = useCallback((action: LiveAction) => {
     dispatchLive(action);
     if (action.type === 'envelope' && action.envelope.type === 'frame') {
-      const focused = currentRef.current;
-      if (focused === null || focused === action.envelope.sessionId) {
+      /*
+       * **只在"用户没在看别的东西"时才跟过去。**
+       *
+       * `select-session` 会强制 `route: 'transcript'`（`app-state.ts`），而流式
+       * 输出期间 delta 每秒几十条。原来的条件是"当前会话的帧就跟"，于是用户点进
+       * 资料库 / 连接器 / 工作流，下一帧就把他弹回对话页——那几个页面在模型说话
+       * 期间事实上不可达。
+       *
+       * 从起始页跟过去仍然要保留：那正是"刚发完一句话，画面转到对话里"。
+       */
+      const following = currentRef.current === null || routeRef.current === 'launchpad';
+      if (following) {
         dispatch({ type: 'select-session', sessionId: action.envelope.sessionId });
       }
     }
@@ -316,14 +328,6 @@ function Shell(props: {
             return pending === undefined ? {} : { pending };
           })()}
           onAnswer={props.onAnswer}
-          onCommand={(name) => {
-            if (name === 'new') {
-              props.onNew();
-            }
-            if (name === 'model') {
-              dispatch({ type: 'open-settings' });
-            }
-          }}
         />
       </div>
     );

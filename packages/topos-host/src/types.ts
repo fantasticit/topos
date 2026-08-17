@@ -20,7 +20,22 @@ export interface HostSession {
 export type AgentEnvelope =
   | { readonly type: 'attach'; readonly sessionId: string; readonly fromSeq?: number }
   | { readonly type: 'detach'; readonly sessionId: string }
-  | { readonly type: 'frame'; readonly sessionId: string; readonly frame: unknown }
+  | {
+      readonly type: 'frame';
+      readonly sessionId: string;
+      readonly frame: unknown;
+      /**
+       * 这一帧是**历史回放**，不是刚发生的事。
+       *
+       * 界面据此决定要不要把一条 `request` 帧当成"还等着人作答"。它自己判不出来：
+       * 一条刚建好的会话与一条早就结束的会话，相位都是 `idle`，而按相位猜的那一版
+       * 把**活着的**提问当历史丢掉了（实测：新建会话后的第一个审批请求不显示）。
+       *
+       * 只有宿主知道这件事——回放由它发起（`replayHistoryInto`），而停着的那些槽
+       * 也在它手里（`RequestHub`）。
+       */
+      readonly replay?: boolean;
+    }
   | {
       readonly type: 'status';
       readonly sessionId: string;

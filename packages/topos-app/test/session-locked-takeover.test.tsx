@@ -44,6 +44,14 @@ async function waitUntil(predicate: () => boolean): Promise<void> {
  */
 const submits: string[] = [];
 const takeovers: string[] = [];
+/**
+ * 卡住 `session.takeover` 的闸。
+ *
+ * **不卡住就测不出连点**：假宿主立刻返回时，第二下点在一个已经卸载的按钮上，
+ * 于是"按钮不上锁"这个缺陷照样绿（变异检验实测）。真实世界里那段窗口就是
+ * 一次 RPC 往返。
+ */
+let takeoverGate: Promise<void> | undefined;
 
 function lockedHost(): FakeHost {
   const host = createFakeHost();
@@ -51,13 +59,15 @@ function lockedHost(): FakeHost {
   let taken = false;
   submits.length = 0;
   takeovers.length = 0;
+  takeoverGate = undefined;
   host.call = async (method, params) => {
     if (method === 'workspace.list') {
       return [{ id: 'main', name: 'main' }] as never;
     }
     if (method === 'session.takeover') {
-      taken = true;
       takeovers.push(String((params as { sessionId?: unknown } | undefined)?.sessionId ?? ''));
+      await takeoverGate;
+      taken = true;
       return { sessionId: 's1' } as never;
     }
     if (method === 'session.submit') {
@@ -111,6 +121,25 @@ describe('会话被别端占用', () => {
     expect(submits).toEqual(['在吗', '在吗']);
     expect(takeovers).toHaveLength(1);
     // 这条要走完"发一次 → 被拒 → 接管 → 再发一次"，比别的多一轮往返。
+  }, 20_000);
+
+  it('连点两下也只抢一次锁、只发一次', async () => {
+    const user = userEvent.setup();
+    let release = (): void => undefined;
+    await sendOnce();
+    takeoverGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    const button = document.querySelector('[data-session-takeover]') as HTMLElement;
+    await user.click(button);
+    await user.click(button);
+    release();
+
+    await waitUntil(() => submits.length >= 2);
+    // 第一次提交（被拒）+ 接管后重发一次 = 2。多出来的那一次是手抖抢了第二次锁。
+    expect(submits).toEqual(['在吗', '在吗']);
+    expect(takeovers).toHaveLength(1);
   }, 20_000);
 
   it('接管成功之后那条提示就该收走', async () => {

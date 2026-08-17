@@ -115,7 +115,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="connectors"]')).toBeNull();
   });
 
-  it('斜杠列出全部技能，不按工作区裁剪，也不混入专家', async () => {
+  it('斜杠列出全部技能和专家，不按工作区裁剪', async () => {
     const user = userEvent.setup();
     render(
       <App
@@ -130,9 +130,11 @@ describe('信息架构', () => {
     await typeComposer(user, '/');
     expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
     expect(document.querySelector('[data-asset-id="s-w2"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="e-w1"]')).toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-asset-id="e-w1"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-section="skills"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-section="commands"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-section="experts"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-section="commands"]')).toBeNull();
+    expect(document.querySelector('[data-slash-command]')).toBeNull();
   });
 
   it('加号打开技能目录，可搜索，管理技能进连接器', async () => {
@@ -245,7 +247,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-industry]')).toBeNull();
     await typeComposer(user, '/');
     expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-asset-id="e-other"]')).toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-asset-id="e-other"]')).not.toBeNull();
     expect(launchpadEntries([{ kind: 'skill', id: 'x', workspaceId: 'w2' }], 'w1')).toEqual([]);
   });
 
@@ -623,6 +625,40 @@ describe('转录呈现', () => {
     );
   });
 
+  it('同一次会话里同一内容不画两条产物', () => {
+    render(
+      <App
+        initial={{
+          ...initialState(),
+          route: 'transcript',
+          currentSessionId: 'a',
+          sessions: [session({ sessionId: 'a' })],
+        }}
+        transcript={{
+          lastSeq: 1,
+          seen: new Set([1]),
+          rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text: 'done' }],
+        }}
+        library={[
+          libraryItem({
+            id: 'f1',
+            name: '华为公司整体概览调研报告.md',
+            bytes: 9100,
+            sessionId: 'a',
+          }),
+          libraryItem({
+            id: 'f2',
+            name: '华为公司整体概览调研报告',
+            bytes: 9100,
+            sessionId: 'a',
+          }),
+        ]}
+      />,
+    );
+    expect(document.querySelectorAll('[data-artifact-card]')).toHaveLength(1);
+    expect(document.querySelector('[data-artifact-card="f2"]')).not.toBeNull();
+  });
+
   it('过程行有则进正文，没有就不占位', () => {
     const { unmount } = render(
       <App
@@ -699,18 +735,16 @@ describe('输入条、斜杠与审批', () => {
     ]).toEqual(['w', 'read-only', false]);
   });
 
-  it('已注册斜杠命令不进模型历史，且有回执', () => {
-    const sent: unknown[] = [];
+  it('/help 当作普通输入发出去，不再拦成空命令', () => {
+    const sent: { text: string }[] = [];
     render(<App onSend={(payload) => sent.push(payload)} />);
     const form = document.querySelector('form') as HTMLFormElement;
     const input = document.querySelector('[name="text"]') as HTMLInputElement;
     input.value = '/help';
     fireEvent.submit(form);
-    expect([resolveSlash('/help').kind, form.dataset.receipt, sent]).toEqual([
-      'command',
-      'help',
-      [],
-    ]);
+    expect(resolveSlash('/help').kind).toBe('unregistered');
+    expect(form.dataset.receipt).toBeUndefined();
+    expect(sent.map((item) => item.text)).toEqual(['/help']);
   });
 
   it('两会话同时未决许可时允许 A 只放行 A；徽章打开的是对应会话', () => {

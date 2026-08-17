@@ -84,7 +84,27 @@ describe('子代理投影', () => {
   });
 });
 
+function headChildHosting(head: Element, slot: Element): Element | undefined {
+  return Array.from(head.children).find((child) => child === slot || child.contains(slot));
+}
+
 describe('过程卡片', () => {
+  it('折叠头的图标与标题分槽并列，不被裹进同一层', () => {
+    render(
+      <ProcessCard row={{ id: 'th', kind: 'think', seq: 1, frozen: false, text: 'plan first' }} />,
+    );
+    const head = document.querySelector('[data-process-toggle]');
+    expect(head).not.toBeNull();
+    const icon = head?.querySelector('[data-process-icon]');
+    const title = head?.querySelector('[data-process-title]');
+    expect(icon).not.toBeNull();
+    expect(title).not.toBeNull();
+    expect(icon?.querySelector('svg')).not.toBeNull();
+    expect(headChildHosting(head as Element, icon as Element)).not.toBe(
+      headChildHosting(head as Element, title as Element),
+    );
+  });
+
   it('过程区按 kind 分卡，subagent 不再空标签', () => {
     render(<ProcessCard row={subagentRow} />);
     expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(

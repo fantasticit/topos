@@ -1,0 +1,118 @@
+/**
+ * **长对话要看得见新内容，而不是永远停在最早那五十行。**
+ *
+ * `AppTranscript` 里写的是 `visibleRows(rows, 0, 50)`，而 `visibleRows` 就是
+ * `rows.slice(start, start + windowSize)`——`start` 恒为 0。于是：
+ *
+ *  - 窗口方向反了。要留的是**尾部**，因为新内容长在尾部；
+ *  - 截断发生在 `surfaceRows` **之前**，被滤掉的行照样占额度；
+ *  - 一次带十来个工具调用的 turn 就能超过 50 行，重连回放整份日志更是必然。
+ *
+ * 用户看到的是：模型还在说，画面一个字都不动，而滚动条还在往下走。
+ *
+ * 判据落在**最后一行到底是不是最后一行**上——渲染了多少行不是用户关心的事。
+ */
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { TranscriptPane } from '@/AppTranscript.js';
+import { applyFrame, emptyTranscript, surfaceRows, windowRows } from '@/transcript-model.js';
+import type { ServerFrame } from '@topos/core/protocol';
+
+afterEach(cleanup);
+
+function delta(seq: number, text: string): ServerFrame {
+  return {
+    v: 1,
+    runId: 'r1',
+    seq,
+    ts: seq,
+    kind: 'event',
+    event: { type: 'message.delta', channel: 'answer', text },
+  } as unknown as ServerFrame;
+}
+
+/** 一段有 120 条独立助手消息的长对话。 */
+function longTranscript() {
+  let state = emptyTranscript();
+  for (let i = 1; i <= 120; i += 1) {
+    // 每条都定稿，才会各占一行，而不是拼进同一个气泡。
+    state = applyFrame(state, delta(i * 2 - 1, `第 ${String(i)} 句`));
+    state = applyFrame(state, {
+      v: 1,
+      runId: 'r1',
+      seq: i * 2,
+      ts: i * 2,
+      kind: 'event',
+      event: { type: 'message.completed', channel: 'answer' },
+    } as unknown as ServerFrame);
+  }
+  return state;
+}
+
+describe('对话长过窗口之后', () => {
+  it('留下的是最后那一批，不是最早那一批', () => {
+    const rows = windowRows(surfaceRows(longTranscript().rows), 50);
+
+    expect(rows.at(-1)?.text).toContain('第 120 句');
+  });
+
+  it('最早那句已经滚出窗口——否则说明压根没有窗口', () => {
+    const rows = windowRows(surfaceRows(longTranscript().rows), 50);
+
+    expect(rows.some((row) => (row.text ?? '').includes('第 1 句'))).toBe(false);
+  });
+
+  it('窗口装得下时一行都不丢', () => {
+    const rows = windowRows(surfaceRows(longTranscript().rows), 500);
+
+    expect(rows.at(0)?.text).toContain('第 1 句');
+    expect(rows.at(-1)?.text).toContain('第 120 句');
+  });
+
+  it('截断发生在过滤之后：看不见的行不占额度', () => {
+    let state = emptyTranscript();
+    // 先塞一批**不会显示**的行，再塞两条会显示的。
+    for (let i = 1; i <= 60; i += 1) {
+      state = applyFrame(state, {
+        v: 1,
+        runId: 'r1',
+        seq: i,
+        ts: i,
+        kind: 'event',
+        event: { type: 'message.delta', channel: 'reasoning', text: '' },
+      } as unknown as ServerFrame);
+    }
+    state = applyFrame(state, delta(200, '看得见的一句'));
+
+    const rows = windowRows(surfaceRows(state.rows), 5);
+
+    expect(rows.some((row) => (row.text ?? '').includes('看得见的一句'))).toBe(true);
+  });
+});
+
+/**
+ * **接线也要验。**
+ *
+ * 上面几条测的是 `windowRows` 这个纯函数——变异检验当场证明它们盖不住接线：
+ * 把组件里改回 `slice(0, N)`（即缺陷原样），四条照绿。判据因此要落在
+ * **真渲染出来的东西**上。
+ */
+describe('转录面板真渲染的时候', () => {
+  it('长对话里显示的是最后那一句，不是第一句', () => {
+    render(
+      <TranscriptPane
+        transcript={longTranscript()}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w',
+          phase: 'idle',
+          pendingRequests: [],
+        }}
+      />,
+    );
+
+    const text = document.querySelector('[data-view="transcript"]')?.textContent ?? '';
+    expect(text.includes('第 120 句')).toBe(true);
+  });
+});

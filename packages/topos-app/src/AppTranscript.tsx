@@ -6,6 +6,7 @@ import type { UiSession } from './app-state.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import type { ArtifactExplanation } from './library-explain.js';
 import type { LibraryRow } from './live-state.js';
+import { sessionArtifactsOf } from './session-files.js';
 import {
   ExplainOverlay,
   openLibraryRow,
@@ -21,11 +22,20 @@ import {
   groupTurns,
   projectRequestRow,
   surfaceRows,
-  visibleRows,
+  windowRows,
   type GuiRow,
   type TranscriptState,
 } from './transcript-model.js';
 import styles from './app-transcript.module.css';
+
+/**
+ * 一屏最多渲染多少行。
+ *
+ * 五十行太少——一次带十来个工具调用的 turn 就能超过它，而重连回放整份日志更是
+ * 必然。这个数是**渲染成本的上限**，不是"用户能看到多少历史"：真要往回翻更远，
+ * 该做的是分页（`visibleRows` 就是给那件事留的），不是把窗口调大。
+ */
+const TRANSCRIPT_WINDOW = 400;
 
 export function TranscriptPane(props: {
   transcript: TranscriptState;
@@ -41,11 +51,16 @@ export function TranscriptPane(props: {
   );
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const onOpenFile = mentionFileOpener(props, setPreview, setExplained);
-  const rows = surfaceRows(visibleRows(props.transcript.rows, 0, 50));
+  /*
+   * **先过滤，再取末尾那一窗。**
+   *
+   * 从前是 `visibleRows(rows, 0, 50)`：窗口钉在开头，且截断发生在过滤之前。
+   * 后果是超过五十行的对话里模型后面说的每个字都不显示（而 `ScrollToLatest`
+   * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
+   */
+  const rows = windowRows(surfaceRows(props.transcript.rows), TRANSCRIPT_WINDOW);
   const blocks = groupTurns(rows);
-  const artifacts = (props.library ?? []).filter(
-    (item) => item.sessionId === props.session?.sessionId,
-  );
+  const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
   return (
@@ -200,8 +215,31 @@ function groupTasks(rows: readonly GuiRow[]): readonly (GuiRow | readonly GuiRow
   return out;
 }
 
+/** 一条提示给人看的正文。 */
+function bodyOf(row: GuiRow): string {
+  return row.text ?? row.preview ?? '';
+}
+
 /**
- * 连着的**同码提示**合并成一条，只留最后那一条 + 一个次数。
+ * 这两条能不能并成一条。
+ *
+ * 同码是必要条件，但**不充分**：`error` 级的两条同码提示往往是两件不同的事
+ * （同一个 code 配不同的正文），并掉之后只留最后一条，第一条的正文彻底消失，
+ * 屏幕上没有任何痕迹说它发生过。
+ *
+ * 重试那种刷屏正相反：正文只差一个次数（第 1 次 / 第 2 次），逐条画出来两条就
+ * 占满整屏。所以按级别分：`error` 要一字不差才合并，其余同码即合并。
+ */
+function mergeable(head: GuiRow, row: GuiRow): boolean {
+  if (head.name !== row.name) {
+    return false;
+  }
+  const grave = head.status === 'error' || row.status === 'error';
+  return !grave || bodyOf(head) === bodyOf(row);
+}
+
+/**
+ * 连着的**同码同正文**提示合并成一条，只留最后那一条 + 一个次数。
  *
  * 一次网络抖动会连发好几条 `MODEL_RETRY`（第 1 次、第 2 次、第 3 次……）。逐条画出来
  * 的话，两条就占满整屏，正文被挤没了——实测截图就是这个样子。重试的信息量是
@@ -226,7 +264,8 @@ function mergeNotices(
   for (const entry of rows) {
     const row = Array.isArray(entry) ? undefined : (entry as GuiRow);
     if (row?.kind === 'notice' && row.name !== undefined) {
-      if (run.length > 0 && (run[0] as GuiRow).name !== row.name) {
+      const head = run[0] as GuiRow | undefined;
+      if (head !== undefined && !mergeable(head, row)) {
         flush();
       }
       run.push(row);
@@ -367,7 +406,9 @@ function NoticeRow(props: { row: GuiRow }) {
         showIcon
         className={styles.notice ?? ''}
         {...attrs}
-        message={text}
+        // 次数在这一支也要写出来：连着炸了三次和炸了一次是两回事，
+        // 而合并之后只剩最后那一条正文。
+        message={`${text}${times}`}
         // 排障时码比文案有用：文案会改，码是拿去搜的那个。
         {...(props.row.name === undefined ? {} : { description: props.row.name })}
       />

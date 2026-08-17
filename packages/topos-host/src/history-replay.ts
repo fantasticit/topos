@@ -53,6 +53,6 @@ export async function replayHistoryInto(options: HistoryReplayOptions): Promise<
   }
   const journal = createServerJournal({ runId: replayRunIdOf(sessionId) });
   for (const event of replayEvents(records)) {
-    emit({ type: 'frame', sessionId, frame: journal.event(event) });
+    emit({ type: 'frame', sessionId, frame: journal.event(event), replay: true });
   }
 }

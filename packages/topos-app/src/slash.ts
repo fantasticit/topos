@@ -3,14 +3,8 @@ export interface SlashCommand {
   readonly summary: string;
 }
 
-/** 与 CLI 语义对照，不 import CLI。 */
-export const SLASH_COMMANDS: readonly SlashCommand[] = [
-  { name: 'help', summary: '列出命令' },
-  { name: 'new', summary: '新会话' },
-  { name: 'clear', summary: '清屏' },
-  { name: 'model', summary: '模型档案' },
-  { name: 'workspace', summary: '工作区' },
-];
+/** 桌面端没有注册斜杠命令。`/` 只用来挑技能和专家。 */
+export const SLASH_COMMANDS: readonly SlashCommand[] = [];
 
 export type SlashInput =
   | { readonly kind: 'command'; readonly name: string; readonly args: string }

@@ -82,6 +82,26 @@ export class RequestHub {
     return [...this.pending.values()].filter((slot) => slot.sessionId === sessionId).map(viewOf);
   }
 
+  /**
+   * 这次运行已经没人接槽了：把还停着的提问/审批一律按取消兑现。
+   *
+   * 不问这一手，超时或进程收场之后槽还挂在 Map 里，界面上的作答卡点下去
+   * `session.answer` 得到 `ok: false`，关也关不掉、答也答不进去。
+   */
+  dropSession(sessionId: string): void {
+    for (const slot of [...this.pending.values()]) {
+      if (slot.sessionId !== sessionId) {
+        continue;
+      }
+      this.pending.delete(slot.id);
+      if (slot.request.type === 'permission') {
+        slot.resolve({ type: 'permission', decision: 'cancelled', approvalId: slot.id });
+        continue;
+      }
+      slot.resolve({ outcome: 'cancelled' });
+    }
+  }
+
   private park<T>(sessionId: string, id: string, request: AgentRequest): Promise<T> {
     return new Promise((resolve) => {
       this.pending.set(id, {

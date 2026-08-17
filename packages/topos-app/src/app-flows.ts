@@ -60,6 +60,8 @@ export async function sendLive(
     dispatchLive({ type: 'error', message: '未连接宿主。' });
     return;
   }
+  // **在 try 外面**：catch 要说得出这次失败属于哪条会话，而那正是它的入参之一。
+  let sessionId = state.currentSessionId;
   try {
     const workspace = await ensureWorkspace(
       bridge,
@@ -67,18 +69,31 @@ export async function sendLive(
       workspaces,
     );
     dispatch({ type: 'workspace', workspaceId: workspace.id });
-    let sessionId = state.currentSessionId;
     if (sessionId === null) {
       const session = await startSession(bridge, workspace.id);
       dispatchLive({ type: 'put-session', session });
       dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
       sessionId = session.sessionId;
     }
-    dispatchLive({ type: 'local-user', sessionId, text: payload.text });
+    /*
+     * 连**本次点名的模型档案**一起记下：撞上占用之后的那次重发得用同一个，
+     * 否则用户在下拉里挑的是 X，接管重发跑的却是全局默认档案，而界面还显示 X。
+     */
+    dispatchLive({
+      type: 'local-user',
+      sessionId,
+      text: payload.text,
+      ...(payload.modelProfileId === undefined ? {} : { modelProfileId: payload.modelProfileId }),
+    });
     dispatch({ type: 'route', route: 'transcript' });
     await submitTurn(bridge, sessionId, payload.text, payload.sandboxMode, payload.modelProfileId);
   } catch (error) {
-    dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
+    dispatchLive({
+      type: 'error',
+      message: messageOf(error),
+      code: codeOf(error),
+      ...(sessionId === null ? {} : { sessionId }),
+    });
   }
 }
 
@@ -104,12 +119,30 @@ export async function saveModel(
  * 东西凑成一次动作，与"长什么样"无关。
  */
 export function submitErrorOf(parts: {
-  readonly live: { lastError: string; lastErrorCode: string; lastUserText: string };
+  readonly live: {
+    lastError: string;
+    lastErrorCode: string;
+    lastErrorSessionId: string;
+    lastUserText: string;
+    lastUserModelProfileId: string;
+  };
   readonly bridge: HostBridge | undefined;
   readonly sessionId: string | null;
   readonly sandboxMode: string;
   readonly dispatchLive: (action: LiveAction) => void;
 }): SubmitErrorProps {
+  /*
+   * **别把上一条会话的失败挂到这一条上。**
+   *
+   * 三个字段都是全局的，切换会话不清它们。而这里把当前 `sessionId` 与陈旧的
+   * `lastUserText` 绑成一次动作：点下去会对一条从没被锁过的会话强抢锁，
+   * 并把上一条会话的话发进去。与会话无关的失败（连不上宿主）照常显示。
+   */
+  const belongsHere =
+    parts.live.lastErrorSessionId === '' || parts.live.lastErrorSessionId === parts.sessionId;
+  if (!belongsHere) {
+    return { message: '' };
+  }
   return {
     message: parts.live.lastError,
     code: parts.live.lastErrorCode,
@@ -123,6 +156,7 @@ export function submitErrorOf(parts: {
         parts.live.lastUserText,
         parts.sandboxMode,
         parts.dispatchLive,
+        parts.live.lastUserModelProfileId === '' ? undefined : parts.live.lastUserModelProfileId,
       );
     },
   };
@@ -141,6 +175,8 @@ export async function takeoverAndResend(
   text: string,
   sandboxMode: string,
   dispatchLive: (action: LiveAction) => void,
+  /** 原来那次点名的模型档案。**不带上它，重发会悄悄换成全局默认那一个。** */
+  modelProfileId?: string | undefined,
 ): Promise<void> {
   if (bridge === undefined || sessionId === null) {
     return;
@@ -149,9 +185,9 @@ export async function takeoverAndResend(
     await bridge.call('session.takeover', { sessionId });
     // 先把那条提示收掉：接管成功之后它已经不成立了，留着是在说一句假话。
     dispatchLive({ type: 'error', message: '' });
-    await submitTurn(bridge, sessionId, text, sandboxMode);
+    await submitTurn(bridge, sessionId, text, sandboxMode, modelProfileId);
   } catch (error) {
-    dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
+    dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error), sessionId });
   }
 }
 

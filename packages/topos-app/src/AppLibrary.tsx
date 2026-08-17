@@ -1,4 +1,4 @@
-import { useMemo, useState, type HTMLAttributes } from 'react';
+import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
 import { Empty, Image, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd';
 import { Filter, Search, X } from 'lucide-react';
 
@@ -76,6 +76,17 @@ export function LibraryPane(props: {
   );
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const visible = useMemo(() => filterLibrary(items, kind, query), [items, kind, query]);
+  const onKindChange = props.onKindChange;
+  /*
+   * 进页就要问一遍宿主。切类型才请求的话，进资料库看到的是启动那一刻的快照：
+   * 这趟对话刚产出的东西要用户随便点一下筛选才会出现——等于这页默认是空的。
+   * 只在挂载时问：筛选变化走下面 Select 的 onChange，依赖 `onKindChange` 身份
+   * 会把每次父组件渲染变成一次新请求。
+   */
+  useEffect(() => {
+    onKindChange?.('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只要进页这一下
+  }, []);
   return (
     <section data-view="library" className={styles.page}>
       <header className={styles.toolbar}>

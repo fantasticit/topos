@@ -210,6 +210,7 @@ export const defaultDriver: RunDriver = async (host, submit) => {
     })
     .finally(() => {
       host.runBudget.release();
+      host.requests.dropSession(submit.sessionId);
       host.dropJournal(submit.sessionId);
       run.dispose();
       sessionCtx.dispose();
