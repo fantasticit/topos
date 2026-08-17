@@ -111,6 +111,19 @@ export function App(props: AppProps) {
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
+  /*
+   * 外观存不下去时**说出来**。走已有的 `SubmitError` 出口，不新造一处提示。
+   *
+   * 没有这句话时的形态（实测）：sidecar 崩了，主题图在界面上立刻生效、刷新之后
+   * 全没了，而界面、控制台、日志三处一句错都没有。用户会以为是主题功能坏了，
+   * 真正坏的是宿主进程。
+   */
+  const appearanceFailed = useCallback((error: unknown) => {
+    dispatchLive({
+      type: 'error',
+      message: `外观没有保存到宿主：${error instanceof Error ? error.message : String(error)}`,
+    });
+  }, []);
   useAppearanceSync(
     bridge,
     {
@@ -120,6 +133,7 @@ export function App(props: AppProps) {
       skin: state.skin,
     },
     dispatch,
+    appearanceFailed,
   );
   useEffect(() => {
     const root = document.documentElement;

@@ -12,6 +12,7 @@ export function useAppearanceSync(
   bridge: HostBridge | undefined,
   state: AppearanceSnapshot,
   dispatch: (action: AppAction) => void,
+  onError?: (error: unknown) => void,
 ): void {
   const hydrated = useRef(false);
   const listed = useRef<readonly string[]>([]);
@@ -65,6 +66,17 @@ export function useAppearanceSync(
       return;
     }
     lastPushed.current = key;
-    void pushAppearance(bridge, state).catch(() => undefined);
-  }, [bridge, ready, state]);
+    /*
+     * **失败要报出去**，但 `lastPushed` 不撤。
+     *
+     * 报：不报就是"传完图立刻生效、刷新全没了"，三处无声（实测原话）。
+     * 不撤：`state` 每次渲染都是新对象，而 agent 跑起来时 App 每收一帧就重渲染一次。
+     * 一撤，宿主下线期间就变成每帧一次失败请求加一条提示——洪水。
+     * 补写那条路是**重连**：新 bridge 会重新灌回，皮肤不在清单里就立刻 save
+     * （见 `test/appearance-push-failure.test.tsx` 第二条）。
+     */
+    void pushAppearance(bridge, state).catch((error: unknown) => {
+      onError?.(error);
+    });
+  }, [bridge, ready, state, onError]);
 }

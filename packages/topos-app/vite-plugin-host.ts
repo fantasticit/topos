@@ -1,8 +1,8 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execSync } from 'node:child_process';
 
 import type { Connect, Plugin } from 'vite';
@@ -67,7 +67,19 @@ async function bootSidecar(state: {
   if (state.stopping) {
     return;
   }
-  const spawned = await spawnSidecar();
+  /*
+   * 起不来时**必须把端点清掉**。
+   *
+   * 留着它的后果实测过：sidecar 崩了之后重启也崩，而 `state.hello` 还是上一条
+   * 已死的 port/token。刷新页面拿到的是这份死凭证，WS 连不上、bridge 造不出来，
+   * 于是界面**一个请求都不发**（连 `desktop.skin.list` 都没有），看起来像"主题
+   * 功能没接线"。清掉之后 `/__topos-host` 返回空，界面走"没有宿主"那条明路。
+   */
+  const spawned = await spawnSidecar().catch((error: unknown) => {
+    state.hello = undefined;
+    process.stderr.write(`[topos-host] sidecar 起不来，界面将处于未连上状态：${String(error)}\n`);
+    throw error;
+  });
   state.hello = { port: spawned.port, token: spawned.token };
   state.child = spawned.child;
   spawned.child.on(
@@ -126,11 +138,16 @@ function spawnSidecar(): Promise<HostHello & { child: ChildProcess }> {
       clearTimeout(timer);
       reject(error);
     });
+    // hello 之前就退出：崩在 import 期正是这一种。不接住就得干等 15 秒超时。
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`宿主在报出 hello 之前就退出了（code=${String(code)}）。`));
+    });
   });
 }
 
 function ensureBuilt(hostRoot: string): void {
-  if (existsSync(path.join(hostRoot, 'dist/main.js'))) {
+  if (importable(path.join(hostRoot, 'dist/main.js'))) {
     return;
   }
   const repoRoot = path.resolve(hostRoot, '../..');
@@ -138,4 +155,35 @@ function ensureBuilt(hostRoot: string): void {
     cwd: repoRoot,
     stdio: 'inherit',
   });
+}
+
+/**
+ * 判据是"**能不能真被 import**"，不是"文件在不在"。
+ *
+ * 花了两小时的实测事故：`packages/topos-core/dist/node/deploy.js` 是某次改名改到
+ * 一半时编出来的，从 `../tools/registry.js` 再导出一个那边已经没有的名字。文件全在，
+ * `existsSync` 全过，而 sidecar 每次起都崩在 import 期：
+ *
+ *     SyntaxError: The requested module '../tools/registry.js'
+ *       does not provide an export named 'COMMAND_TOOL_NAMES'
+ *
+ * 后果不是"报个错"，而是界面上**任何写操作静默失败**——传了主题图，界面立刻生效，
+ * 刷新之后全没了。多包工作区里这类半成品产物是常态（一个包在编、另一个引它）。
+ *
+ * `dist/main.js` 只导出、没有顶层副作用，所以探一次 import 就是几百毫秒的事。
+ */
+function importable(entry: string): boolean {
+  if (!existsSync(entry)) {
+    return false;
+  }
+  const probe = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', `await import(${JSON.stringify(pathToFileURL(entry).href)});`],
+    { stdio: 'pipe' },
+  );
+  if (probe.status === 0) {
+    return true;
+  }
+  process.stderr.write(`[topos-host] ${entry} 起不来，重新构建：\n${String(probe.stderr)}\n`);
+  return false;
 }
