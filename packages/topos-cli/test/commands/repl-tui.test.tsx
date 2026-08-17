@@ -55,10 +55,70 @@ function mount(options: { readonly now?: () => number } = {}): Harness {
   };
 }
 
+/**
+ * 让渲染循环跑几拍。
+ *
+ * **它只用来"推进"，不用来"确认"**：要确认某件事发生了，就去等那件事本身
+ * （见 `pressUntilAnswered`）。睡固定毫秒数然后往里打字，在负载下会打空。
+ */
 async function settle(ms = 80): Promise<void> {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+/**
+ * 一直按，直到那一方真的收到答案。
+ *
+ * **不能"睡 80ms 再按一次就完事"**。那 80ms 赌的不是 ink——ink 初次挂载的
+ * effect 是同步 flush 的，订阅在 `render()` 返回时就装好了。赌的是**审批面板
+ * 自己的 `useInput`**：`prompt-opened` 不在 `urgentOf` 名单里（`repl-app.tsx`），
+ * 要过 `intervalMs` 的合并闸 → setState → 二次 render → passive effect 才装上。
+ * 在那之前 `ReplInput` 还是活的，按下去的键落进**输入框草稿**。
+ *
+ * 实测（空载，从 `onEvent` 起算）：t≈17ms 面板已画出，按下去仍打空；t≈22ms 才通。
+ * 所以也**不能拿"帧上画出来了"当判据**——那一帧比订阅早约 5ms，据此立刻按下去
+ * 反而必然打空（这条先写错过一版）。全仓并行跑覆盖率时 80ms 的余量赌输过两次，
+ * 用例挂到 30 秒超时，而报出来的是一句关于通道的错。
+ *
+ * 唯一说得清的判据是**答案回来了没有**，按不到就再按。
+ *
+ * **代价要说清**：这样就测不出"按一次就够"了。那条语义由 `render/prompt.test.tsx`
+ * 守着（写一次键，断言 `answers` 恰好一项）。
+ *
+ * **只对惰性键安全**：多按的几下会落进输入框草稿，'d' 这类无副作用；换成 `q`
+ * 或自由输入型 prompt 就会真的改变答案，那时得另想判据。
+ */
+async function pressUntilAnswered<T>(
+  type: (text: string) => void,
+  key: string,
+  pending: Promise<T>,
+  budgetMs = 10_000,
+): Promise<T> {
+  let settled = false;
+  // **失败也要置位**：不置的话循环空转到 budget，抛一句"一直没等到应答"
+  // 把真正的错因盖掉，而这个派生 promise 在抛出路径上还没有 handler。
+  const answer = pending.then(
+    (value) => {
+      settled = true;
+      return value;
+    },
+    (error: unknown) => {
+      settled = true;
+      throw error;
+    },
+  );
+  const started = Date.now();
+  while (!settled) {
+    type(key);
+    if (Date.now() - started > budgetMs) {
+      throw new Error(`按了 ${key} 一直没等到应答`);
+    }
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 25);
+    });
+  }
+  return answer;
 }
 
 /** Ctrl+C 的字节。 */
@@ -222,6 +282,12 @@ describe('连按两次才退出（tasks 4.2）', () => {
     await settle();
 
     expect(settled).toBe(false);
+    /*
+     * **正向断言不能省**：只断"没有收场"的话，两次 CTRL_C 全打空它照样绿——
+     * 变异检验实测（`harness.type` 换成空操作，全文件 14 条杀掉 9 条，用键的
+     * 用例里只有这一条活下来）。提示还在，才说明那两下真的到了。
+     */
+    expect(harness.frame()).toContain('再按一次');
     harness.unmount();
   });
 });
@@ -305,11 +371,10 @@ describe('应答通道', () => {
         },
       },
     });
-    await settle();
-    harness.type('d');
-    await settle();
-
-    await expect(asked).resolves.toEqual({ kind: 'approval', choice: 'reject' });
+    await expect(pressUntilAnswered(harness.type, 'd', asked)).resolves.toEqual({
+      kind: 'approval',
+      choice: 'reject',
+    });
     harness.unmount();
   });
 });
