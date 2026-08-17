@@ -42,7 +42,7 @@
 - 所有回复使用简体中文，包括代码注释、commit message、PR 描述等文字内容（代码本身、变量名、函数名保持英文）。
 - 用户指令始终高于本文件与 `rules/` 下的所有规则。
 - 通用工作方法与效率准则见 `rules/general-guidelines.md`，本文件不再重复。
-- `openspec/changes/topos-*` 是**只读的设计档案**：九个阶段的提案、裁决与任务清单都在里面，它是设计决策的唯一载体。**不再走 OpenSpec 流程**，新工作直接写代码 + 测试；但改动碰到某条既有裁决时，去那里读它当初为什么那么定。
+- `openspec/changes/topos-*` 是**设计决策的唯一载体**（`proposal.md` / `design.md` / `tasks.md` / `specs/*/spec.md`）。**不再走九阶段 OpenSpec 流程**，新工作直接写代码 + 测试；但若要留下提案、裁决或任务清单，必须写成该目录下一份 change。禁止 `docs/superpowers/` 或其它平行 spec/plan 树。改动碰到某条既有裁决时，去对应 change 里读它当初为什么那么定。
 - 修复 bug / 调查测试失败或非预期行为时，**优先使用 `systematic-debugging` 技能**（先定位根因再动手，未完成根因调查不得提出修复）。本仓库两次 flaky 都是靠它挖到根因的，而两次的第一个假设都被实验证伪了。
 - 声称"完成 / 已修复 / 通过"或提交、创建 PR 之前，**使用 `verification-before-completion` 技能**（先跑验证命令确认输出，再下结论）。
 - 多 Agent 技能/规则：Claude 用 `.claude/skills/`，Codex 用 `.agents/skills/`（符号链接复用 `.claude/skills/`，**禁止复制正文**），Cursor 用 `.cursor/rules/*.mdc`；Codex 执行门禁见 `.codex/hooks.json`。
@@ -61,6 +61,7 @@
 - AI 严禁用 `--no-verify`（及 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit/push 钩子门禁
 - 业务代码（含注释/字符串）禁占位域名邮箱，改用 `127.0.0.1`/`localhost`、字面量 `ip:port`、`***@***`（`topos/no-placeholder-domain` + `check:no-placeholder` 双重落地）
 - 代码风格 11 条由 ESLint + Prettier 强制；提交前 husky/lint-staged 校验不通过不允许提交
+- 组件样式禁未经主题判断的颜色字面量（细则见 `rules/frontend-theming.md`）
 
 ## 已知欠账
 
@@ -77,5 +78,6 @@
 | `rules/git-workflow.md`       | Git 分支与 commit 规范                          |
 | `rules/llm-as-dev.md`         | LLM 编码护栏（先想后写、简单优先、外科手术式）  |
 | `rules/llm-as-judge.md`       | 方案 / 设计 / PR 评审方法论                     |
+| `rules/frontend-theming.md`   | 前端主题适配（亮/暗）、颜色 token 集中          |
 
 **`rules/` 是唯一真相来源，不要创建或依赖其他地方的副本。**

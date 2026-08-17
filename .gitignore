@@ -8,3 +8,8 @@ coverage/
 .env.*
 !.env.example
 target/
+
+# 桌面壳的打包中间物：由 scripts/build-sidecar.mjs 现生成。
+# 尤其 binaries/ 里躺着一份 100 MB 的 Node 本体——那是构建产物，不是源码。
+packages/topos-desktop/src-tauri/sidecar/
+packages/topos-desktop/src-tauri/binaries/
