@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 import type { DocStore } from '@topos/core';
-import { assertSafePathSegment } from '@topos/core';
+import { assertSafePathSegment, WORKFLOW_FILE_NAME } from '@topos/core';
 
 import { HostError } from './errors.js';
 
@@ -81,7 +81,7 @@ export async function writeWorkflow(
   body: string,
 ): Promise<void> {
   const safe = assertSafePathSegment(name, 'workflow');
-  await docs.write(path.join(paths.workflows, safe, 'WORKFLOW.md'), body);
+  await docs.write(path.join(paths.workflows, safe, WORKFLOW_FILE_NAME), body);
 }
 
 export function skillPath(paths: AssetPaths, name: string): string {
@@ -93,5 +93,5 @@ export function expertPath(paths: AssetPaths, name: string): string {
 }
 
 export function workflowPath(paths: AssetPaths, name: string): string {
-  return path.join(paths.workflows, assertSafePathSegment(name, 'workflow'), 'WORKFLOW.md');
+  return path.join(paths.workflows, assertSafePathSegment(name, 'workflow'), WORKFLOW_FILE_NAME);
 }

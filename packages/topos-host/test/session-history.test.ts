@@ -22,7 +22,7 @@ import { ToposHost } from '@/host.js';
 
 /** 在一个 home 上留下一条会话日志，然后把 host 关掉——模拟"上次用完退出了"。 */
 async function leaveSession(home: string, sessionId: string): Promise<void> {
-  const host = new ToposHost({ home, env: {} });
+  const host = new ToposHost({ home, homedir: home, env: {} });
   try {
     await host.createWorkspace('w1', 'w1');
     host.selectWorkspace('w1');
@@ -44,7 +44,7 @@ describe('重启后不丢会话历史', () => {
     const home = await tempHome();
     await leaveSession(home, 's-yesterday');
 
-    const host = new ToposHost({ home, env: {} });
+    const host = new ToposHost({ home, homedir: home, env: {} });
     try {
       host.selectWorkspace('w1');
       const listed = await host.listSessions();
@@ -59,7 +59,7 @@ describe('重启后不丢会话历史', () => {
     const home = await tempHome();
     await leaveSession(home, 's-old');
 
-    const host = new ToposHost({ home, env: {} });
+    const host = new ToposHost({ home, homedir: home, env: {} });
     try {
       host.selectWorkspace('w1');
       const listed = await host.listSessions();
@@ -90,7 +90,7 @@ describe('重启后不丢会话历史', () => {
     const home = await tempHome();
     await leaveSession(home, 's-dup');
 
-    const host = new ToposHost({ home, env: {} });
+    const host = new ToposHost({ home, homedir: home, env: {} });
     try {
       host.selectWorkspace('w1');
       await host.createSession('s-dup', 'w1');

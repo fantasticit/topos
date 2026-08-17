@@ -1,11 +1,14 @@
-import type { ApprovalDecision, InputOutcome } from '@topos/core';
+import {
+  describeAsset,
+  WORKFLOW_FILE_NAME,
+  type ApprovalDecision,
+  type InputOutcome,
+  type WorkspaceContext,
+} from '@topos/core';
 
 import {
-  expertPath,
   listNamedDirs,
-  listNamedFiles,
   readAsset,
-  skillPath,
   workflowPath,
   writeExpert,
   writeSkill,
@@ -22,12 +25,15 @@ import {
   rpcSuccess,
 } from './json-rpc.js';
 import {
+  artifactQueryOf,
   explainArtifact,
   retrieveArtifact,
   retrieveHasUrlField,
   searchLibrary,
 } from './library-rpc.js';
 import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
+import type { DesktopAppearance } from './desktop-config.js';
+import type { StoredSkin } from './desktop-skins.js';
 import { handleTeam } from './team-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, ModelProfile, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
@@ -60,11 +66,18 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.settings': (host) => host.desktopSettings(),
   'desktop.remember-workspace': (host, params) =>
     host.rememberWorkspace(requiredString(params, 'workspaceId')),
+  'desktop.remember-appearance': (host, params) =>
+    host.rememberAppearance(appearancePatchOf(params)),
+  'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
+  'desktop.skin.list': (host) => host.listSkins(),
+  'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.create': (host, params) =>
     host.createSession(optionalString(params, 'sessionId'), optionalString(params, 'workspaceId')),
   'session.archive': archiveSessionFrom,
+  // 强制接管：抢一把被别端握着的会话锁。**用户显式点头才走这条**，见 `takeoverSession`。
+  'session.takeover': (host, params) => host.takeoverSession(requiredString(params, 'sessionId')),
   'session.submit': submitFrom,
   'session.interrupt': interruptFrom,
   'session.answer': answerFrom,
@@ -90,7 +103,10 @@ const METHODS: Record<string, MethodHandler> = {
     ],
     handleAsset,
   ),
-  ...bindMethods(['library.search', 'library.explain', 'library.retrieve'], handleLibrary),
+  ...bindMethods(
+    ['library.search', 'library.search-all', 'library.explain', 'library.retrieve'],
+    handleLibrary,
+  ),
   ...bindMethods(['plugin.list', 'plugin.audit', 'plugin.enable', 'plugin.disable'], handlePlugin),
   ...bindMethods(['team.list', 'team.blackboard.read'], handleTeam),
 };
@@ -147,6 +163,8 @@ function submitFrom(host: ToposHost, params: Record<string, unknown>): Promise<u
     requiredString(params, 'sessionId'),
     requiredString(params, 'text'),
     sandboxOf(params),
+    // 会话级的模型选择：界面上那个下拉挑的是这一段对话用它，不改全局默认。
+    optionalString(params, 'modelProfileId'),
   );
 }
 
@@ -233,9 +251,11 @@ function decisionOf(
   return value;
 }
 
-function inputOutcomeOf(params: Record<string, unknown>): InputOutcome {
+function inputOutcomeOf(
+  params: Record<string, unknown>,
+): Extract<InputOutcome, 'answered' | 'cancelled'> {
   const value = requiredString(params, 'outcome');
-  if (value !== 'answered' && value !== 'cancelled' && value !== 'unavailable') {
+  if (value !== 'answered' && value !== 'cancelled') {
     throw new HostError('INVALID_PARAMS', 'outcome 非法。', { rpcCode: -32602 });
   }
   return value;
@@ -268,24 +288,45 @@ async function handleAsset(
   );
   const paths = workspace.scope.paths;
   const [kind, action] = method.split('.') as [string, string];
+  /*
+   * **列与读都走工作区上下文的来源，不直接扫目录。**
+   *
+   * 技能与专家是三层叠起来的（包自带 → 用户级 `~/.topos/skills` → 工作区级），
+   * 而模型那一侧读的正是 `workspace.skills`。这里从前直接扫工作区目录，于是
+   * **界面比模型少看见一大批**：包自带的五个技能、用户装的那些，一个都不显示。
+   *
+   * 那不会报错，只是界面在说谎——用户以为自己没有技能，模型却在用它们；
+   * 或者他装了一个技能，在界面上遍寻不着，以为装失败了。
+   *
+   * 工作流只有工作区一层，但也走同一个来源：两条取数路径迟早只改一条。
+   */
   if (action === 'list') {
     if (kind === 'skill') {
-      return listNamedDirs(host.process.docs, paths.skills, 'SKILL.md');
+      return describedList(workspace.skills);
     }
     if (kind === 'workflow') {
-      return listNamedDirs(host.process.docs, paths.workflows, 'WORKFLOW.md');
+      /*
+       * **工作流仍然扫目录，不走 `workflows.list()`。**
+       *
+       * 两条理由，都不是随手定的：
+       *
+       *  1. 那个来源返回 `{ diagnostics, metas }` 而不是名字数组——它是给模型准备的；
+       *  2. 它**整份校验并过滤掉坏模板**。对模型那是对的（选中一个坏的只会在
+       *     `workflow_start` 才炸），对界面正好相反：**用户得看得见那份坏的才能去修它**。
+       *
+       * 工作流也没有三层叠加的问题（只有工作区一层），所以扫目录这条路仍然成立。
+       */
+      return listNamedDirs(host.process.docs, paths.workflows, WORKFLOW_FILE_NAME);
     }
-    return listNamedFiles(host.process.docs, paths.experts, '.json');
+    return describedList(workspace.experts);
   }
   const name = requiredString(params, 'name');
   if (action === 'read') {
-    let file = workflowPath(paths, name);
-    if (kind === 'skill') {
-      file = skillPath(paths, name);
-    } else if (kind === 'expert') {
-      file = expertPath(paths, name);
+    const body = await loadAsset(workspace, kind, name);
+    if (body === null) {
+      throw new HostError('ASSET_MISSING', `资产不存在：${kind} / ${name}`);
     }
-    return { name, body: await readAsset(host.process.docs, file) };
+    return { name, body };
   }
   const body = requiredString(params, 'body');
   if (kind === 'skill') {
@@ -298,11 +339,73 @@ async function handleAsset(
   return { name };
 }
 
+/** 清单里的一条：名字 + 一句话适用时机。 */
+interface ListedAsset {
+  readonly name: string;
+  readonly description?: string;
+}
+
+/**
+ * 列成 `{ 名字, 描述? }`——**界面要看得见描述，不是只有模型看得见**。
+ *
+ * 模型那一侧早就有清单（`skillCatalogOf` 把「名字 —— 适用时机」填进系统提示词），
+ * 而界面上只有一排 `research`、`reviewing` 这样的标识符：用户看不出每个是干什么的。
+ *
+ * 两条约束：
+ *
+ *  1. **某一份读不出来时仍然列出它的名字**（描述缺省）。一份坏掉的技能不该让整份
+ *     清单塌掉——那正是"清单突然变短"这类没有任何现象的故障。
+ *  2. 抠不出描述**不等于不存在**：工作区里可能躺着用户手写的、没有 frontmatter 的
+ *     技能，把它剔掉等于让它彻底消失。
+ */
+async function describedList(source: {
+  list(): Promise<readonly string[]>;
+  load(name: string): Promise<string | null>;
+}): Promise<ListedAsset[]> {
+  const names = await source.list();
+  // 串行读会让一个装了几十份技能的工作区在每次开面板时卡住——它们之间没有依赖。
+  return Promise.all(
+    names.map(async (name) => {
+      const body = await source.load(name).catch(() => null);
+      const description = body === null ? undefined : describeAsset(body);
+      return description === undefined ? { name } : { name, description };
+    }),
+  );
+}
+
+/** 按种类取正文。**三者共用同一批来源**，与模型看到的是同一份。 */
+async function loadAsset(
+  workspace: WorkspaceContext,
+  kind: string,
+  name: string,
+): Promise<string | null> {
+  if (kind === 'skill') {
+    return workspace.skills.load(name);
+  }
+  if (kind === 'expert') {
+    return workspace.experts.load(name);
+  }
+  // 工作流按路径读：坏模板也要读得出来，用户才改得动它。
+  return readAsset(workspace.process.docs, workflowPath(workspace.scope.paths, name)).catch(
+    () => null,
+  );
+}
+
 async function handleLibrary(
   host: ToposHost,
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  /*
+   * **跨工作空间那一档在取工作区之前分流。**
+   *
+   * 它问的是"这个用户做过什么"，与当前选中哪个工作空间无关；先去 `workspaceOf`
+   * 会让一个没选过工作区的客户端拿到 `NO_WORKSPACE`，而它要的东西本来就不属于
+   * 任何单个工作区。
+   */
+  if (method === 'library.search-all') {
+    return host.searchAllArtifacts(artifactQueryOf(params));
+  }
   const workspace = await host.workspaceOf(
     optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
   );
@@ -383,6 +486,39 @@ function pluginIdFromKey(key: string): string {
     return `${rest[0]}/${rest[1]}`;
   }
   return rest[0] ?? '';
+}
+
+function appearancePatchOf(params: Record<string, unknown>): DesktopAppearance {
+  const typeSize = typeof params.typeSize === 'number' ? params.typeSize : undefined;
+  const scheme = params.scheme === 'light' || params.scheme === 'dark' ? params.scheme : undefined;
+  return {
+    ...(scheme === undefined ? {} : { scheme }),
+    ...(optionalString(params, 'font') === undefined
+      ? {}
+      : { font: optionalString(params, 'font') }),
+    ...(typeSize === undefined ? {} : { typeSize }),
+    ...(optionalString(params, 'skinId') === undefined
+      ? {}
+      : { skinId: optionalString(params, 'skinId') }),
+  };
+}
+
+function storedSkinOf(params: Record<string, unknown>): StoredSkin {
+  const colors = asRecord(params.colors, 'colors');
+  return {
+    schemaVersion: 1,
+    id: requiredString(params, 'id'),
+    name: requiredString(params, 'name'),
+    origin: 'user',
+    appearance: params.appearance === 'dark' ? 'dark' : 'light',
+    hero: optionalString(params, 'hero') ?? null,
+    colors: {
+      accent: requiredString(colors, 'accent'),
+      secondary: requiredString(colors, 'secondary'),
+      surface: requiredString(colors, 'surface'),
+      text: requiredString(colors, 'text'),
+    },
+  };
 }
 
 function failWorkspace(): never {

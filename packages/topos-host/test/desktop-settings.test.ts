@@ -11,6 +11,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { ToposHost } from '@/host.js';
 import { withHost } from './support.js';
 
 describe('桌面端设置', () => {
@@ -34,6 +35,46 @@ describe('桌面端设置', () => {
       await host.rememberWorkspace('ws-b');
 
       expect((await host.desktopSettings()).workspaceId).toBe('ws-b');
+    });
+  });
+
+  it('记下皮肤后换一个 Host 实例还能读回来，且不抹掉工作区', async () => {
+    await withHost(async (host, home) => {
+      await host.rememberWorkspace('ws-b');
+      await host.saveSkin({
+        schemaVersion: 1,
+        id: 'user-aa',
+        name: '我的主题',
+        origin: 'user',
+        appearance: 'dark',
+        hero: 'data:image/png;base64,aa',
+        colors: {
+          accent: '#E0B458',
+          secondary: '#7A86D8',
+          surface: '#171A2E',
+          text: '#F0E6C8',
+        },
+      });
+      await host.rememberAppearance({
+        scheme: 'dark',
+        skinId: 'user-aa',
+        font: 'Menlo, monospace',
+        typeSize: 12,
+      });
+      const again = new ToposHost({ home, homedir: home, env: {} });
+      try {
+        const settings = await again.desktopSettings();
+        const skins = await again.listSkins();
+        expect([
+          settings.workspaceId,
+          settings.appearance?.skinId,
+          settings.appearance?.scheme,
+          skins[0]?.id,
+          skins[0]?.hero?.startsWith('data:image/'),
+        ]).toEqual(['ws-b', 'user-aa', 'dark', 'user-aa', true]);
+      } finally {
+        again.dispose();
+      }
     });
   });
 });

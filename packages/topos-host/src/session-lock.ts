@@ -21,18 +21,90 @@ export async function readLock(
   return parsed;
 }
 
+/**
+ * 锁的持有者**还在不在**。
+ *
+ * 这把锁挡的是「两个活着的进程同时写一份会话日志」。持有者已经不在了，它就什么都
+ * 没在挡，只是在挡用户——实测的形态是：旧 host 被杀（`app dev` 重启、崩溃）后锁留在
+ * 盘上，新 host 起来接不回那个会话，用户刷新之后发现「这个对话废了」，而字节全在盘上。
+ *
+ * `signal 0` 只做存在性探测，不投递信号：
+ *  - 抛 `ESRCH` —— 没有这个进程，锁是死的；
+ *  - 抛 `EPERM` —— 有这个进程，只是不归本用户管，**算活着**；
+ *  - 不抛 —— 活着。
+ *
+ * **非正数一律当死的**：POSIX 里 `kill(0, …)` 打的是整个进程组、`kill(-1, …)` 打的是
+ * 一切，把它们交给 `process.kill` 是危险的；而一个写着 `pid: 0` 的锁文件本来也只能是
+ * 坏数据，让它永久锁死一个会话没有任何道理。
+ *
+ * **一处如实的局限**：pid 会被系统回收。机器重启之后，某个无关进程正好顶着旧号，
+ * 这把锁就会被误判成「还活着」，那个会话要等到手工删锁才接得回来。真要根治得记下
+ * 进程启动时刻，而 Node 拿不到可移植的那个值。相比「持有者死了就永久锁死」，
+ * 这个残留风险小得多，且方向是安全的一侧（宁可多挡，不可放两个写者进来）。
+ */
+export function isHolderAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) {
+    return false;
+  }
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error: unknown) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+export interface AcquireLockOptions {
+  /**
+   * **抢**：持有者还活着也照取。
+   *
+   * 只有用户显式点了「强制接管」才会走到这里——抢过来意味着两个写者可能同时写
+   * 同一份会话日志，而那正是这把锁存在的全部理由。自动接管等于把锁摘了；
+   * 让用户点一下，是把"我知道另一边是我自己"这个判断交给唯一有资格做它的人。
+   */
+  readonly force?: boolean | undefined;
+  readonly now?: (() => Date) | undefined;
+}
+
 export async function acquireLock(
   docs: DocStore,
   sessionId: string,
   pid: number,
-  now: () => Date = () => new Date(),
+  options: AcquireLockOptions = {},
 ): Promise<SessionLockRecord> {
+  const now = options.now ?? (() => new Date());
   const existing = await readLock(docs, sessionId);
-  if (existing !== null) {
+  /*
+   * 已经是自己的锁就直接认。
+   *
+   * `adoptIfOnDisk` 会对同一个会话反复走这一路（每次 `submit` 都走），
+   * 把「自己握着」当成冲突的话，一个会话只发得出第一句。
+   */
+  if (existing !== null && existing.pid === pid) {
+    return existing;
+  }
+  if (existing !== null && options.force === true) {
+    // 抢一把活着的锁**必须留痕**：另一端毫不知情，而这行日志是事后唯一能说明
+    // "为什么那次运行的日志里混着两个写者"的东西。
+    process.stderr.write(
+      `[topos-host] 强制接管会话 ${sessionId}：原持有者 pid=${String(existing.pid)}。\n`,
+    );
+  } else if (existing !== null && isHolderAlive(existing.pid)) {
     throw new HostError(
       'SESSION_LOCKED',
-      `会话 ${sessionId} 正被 ${existing.owner} pid=${existing.pid} 占用。`,
+      `会话 ${sessionId} 正被 ${existing.owner} pid=${String(existing.pid)} 占用。`,
       { rpcCode: -32002 },
+    );
+  }
+  if (existing !== null && options.force !== true) {
+    /*
+     * 接管一把死锁**要留痕**。
+     *
+     * 静默改写会把「上一个进程是怎么没的」这件事抹干净，而那恰恰是排障时唯一
+     * 还剩下的线索——桌面端的 sidecar 崩了不会有别的地方记下来。
+     */
+    process.stderr.write(
+      `[topos-host] 接管会话 ${sessionId} 的锁：原持有者 pid=${String(existing.pid)} 已不在。\n`,
     );
   }
   const record: SessionLockRecord = {

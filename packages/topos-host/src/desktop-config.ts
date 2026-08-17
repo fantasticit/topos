@@ -23,11 +23,19 @@ export const DESKTOP_CONFIG_FILENAME = 'config.json';
 /** 只给属主读写，与其余落在数据根里的东西同一档。 */
 const OWNER_ONLY = 0o600;
 
+export interface DesktopAppearance {
+  readonly scheme?: 'light' | 'dark' | undefined;
+  readonly font?: string | undefined;
+  readonly typeSize?: number | undefined;
+  readonly skinId?: string | undefined;
+}
+
 export interface DesktopConfig {
   /** 用户目录名。缺省即内置默认。 */
   readonly user?: string | undefined;
   /** 上次选中的工作区。**app 自己的状态**，不读命令行的 `cli/selection.json`。 */
   readonly workspaceId?: string | undefined;
+  readonly appearance?: DesktopAppearance | undefined;
 }
 
 export function desktopConfigFile(home: string): string {
@@ -50,8 +58,19 @@ export function readDesktopConfig(home: string): DesktopConfig {
     return {};
   }
   try {
-    const parsed = JSON.parse(raw) as { user?: unknown; workspaceId?: unknown };
-    return { user: nonBlank(parsed.user), workspaceId: nonBlank(parsed.workspaceId) };
+    const parsed = JSON.parse(raw) as {
+      user?: unknown;
+      workspaceId?: unknown;
+      appearance?: unknown;
+    };
+    const appearance = appearanceOf(parsed.appearance);
+    return {
+      ...(nonBlank(parsed.user) === undefined ? {} : { user: nonBlank(parsed.user) }),
+      ...(nonBlank(parsed.workspaceId) === undefined
+        ? {}
+        : { workspaceId: nonBlank(parsed.workspaceId) }),
+      ...(appearance === undefined ? {} : { appearance }),
+    };
   } catch {
     return {};
   }
@@ -61,9 +80,36 @@ export function readDesktopConfig(home: string): DesktopConfig {
  * 写配置。**合并而不是覆盖**：只记一次工作区选择的调用不该把用户名抹掉——
  * 那会让下次启动悄悄换一个用户目录。
  */
+function appearanceOf(value: unknown): DesktopAppearance | undefined {
+  if (value === null || typeof value !== 'object') {
+    return undefined;
+  }
+  const input = value as Record<string, unknown>;
+  const scheme = input.scheme === 'light' || input.scheme === 'dark' ? input.scheme : undefined;
+  const typeSize =
+    typeof input.typeSize === 'number' && Number.isFinite(input.typeSize)
+      ? input.typeSize
+      : undefined;
+  const appearance: DesktopAppearance = {
+    ...(scheme === undefined ? {} : { scheme }),
+    ...(nonBlank(input.font) === undefined ? {} : { font: nonBlank(input.font) }),
+    ...(typeSize === undefined ? {} : { typeSize }),
+    ...(nonBlank(input.skinId) === undefined ? {} : { skinId: nonBlank(input.skinId) }),
+  };
+  return Object.keys(appearance).length === 0 ? undefined : appearance;
+}
+
 export function writeDesktopConfig(home: string, patch: DesktopConfig): void {
   const file = desktopConfigFile(home);
-  const merged = { ...readDesktopConfig(home), ...patch };
+  const current = readDesktopConfig(home);
+  const merged: DesktopConfig = {
+    ...current,
+    ...patch,
+    appearance:
+      patch.appearance === undefined
+        ? current.appearance
+        : { ...current.appearance, ...patch.appearance },
+  };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(merged, null, 2)}\n`, {
     encoding: 'utf8',

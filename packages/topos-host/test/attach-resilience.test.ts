@@ -34,7 +34,7 @@ afterEach(async () => {
 describe('attach 一个不在内存里的会话', () => {
   it('不抛——历史会话没有内存帧，那是正常状态不是错误', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home, env: {} });
+    const host = new ToposHost({ home, homedir: home, env: {} });
     try {
       await openWorkspace(host);
 
@@ -55,7 +55,7 @@ describe('attach 一个不在内存里的会话', () => {
    */
   it('照样登记订阅：这个会话之后真的跑起来时，帧要送得到', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home, env: {} });
+    const host = new ToposHost({ home, homedir: home, env: {} });
     try {
       await openWorkspace(host);
       const seen: { sessionId?: string }[] = [];
@@ -81,7 +81,7 @@ describe('attach 一个不在内存里的会话', () => {
 describe('消息处理抛错不打死进程', () => {
   it('一条会抛的 attach 之后，连接还活着、后续消息照常应答', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home, env: {} });
+    const host = new ToposHost({ home, homedir: home, env: {} });
     const token = mintToken();
     const listening = await startListening({ host, token });
     listeners.push(listening);

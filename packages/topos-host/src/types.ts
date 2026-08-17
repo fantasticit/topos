@@ -28,32 +28,14 @@ export type AgentEnvelope =
       readonly reason?: string;
     };
 
-export interface ModelProfile {
-  readonly id: string;
-  readonly displayName: string;
-  readonly baseUrl: string;
-  readonly model: string;
-  readonly fillUsage: readonly string[];
-  readonly contextWindow?: number | undefined;
-  readonly usageScope?: 'cache-included' | 'cache-excluded' | undefined;
-}
-
-export interface ModelDoc {
-  readonly currentId: string | null;
-  readonly profiles: readonly ModelProfile[];
-  readonly secrets: Readonly<Record<string, string>>;
-}
-
-export interface ListedModelProfile {
-  readonly id: string;
-  readonly displayName: string;
-  readonly baseUrl: string;
-  readonly model: string;
-  readonly fillUsage: readonly string[];
-  readonly apiKeySet: boolean;
-  readonly contextWindow?: number | undefined;
-  readonly usageScope?: 'cache-included' | 'cache-excluded' | undefined;
-}
+/**
+ * 模型档案的类型**原样取自 core**，本包不另抄一份。
+ *
+ * 抄一份的下场是两边各加一个字段、且加的不是同一个：桌面端配好的档案在命令行里
+ * 少一半，而两边的类型都"看起来对"。
+ */
+export type { ListedModelProfile, ModelProfile } from '@topos/core';
+export type { ModelProfileDoc as ModelDoc } from '@topos/core';
 
 export interface SessionLockRecord {
   readonly sessionId: string;

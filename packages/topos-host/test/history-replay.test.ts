@@ -121,7 +121,7 @@ describe('agent 通道收到 attach', () => {
 
   it('顺带把历史投影发过去——这才是用户点开会话时真正走的那条路', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home, env: {} });
+    const host = new ToposHost({ home, homedir: home, env: {} });
     const token = mintToken();
     const listening = await startListening({ host, token });
     listeners.push(listening);

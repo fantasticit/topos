@@ -82,17 +82,21 @@ describe('用户目录：不再硬用 local', () => {
   });
 
   /**
-   * **不读引导文件的用户名。**
+   * **读引导文件的用户名。**
    *
-   * 引导文件是命令行的向导写的，让桌面端跟着它走，等于"app 的行为被命令行的
-   * 配置决定"——那正是要解耦的东西。数据根仍然共用（同一台机器一份数据没争议），
-   * 但"这个客户端以谁的身份打开"是它自己的事。
+   * 这一条从前断的是反面（"引导文件里的用户名不影响桌面端"），理由是解耦。那个理由
+   * 用错了地方：工作区都在 `<home>/users/<userId>/workspaces/` 底下，`userId` 一分叉，
+   * 同一台机器上就出现两个用户目录，**命令行里建的工作区在桌面端一个都看不见**，
+   * 而界面上没有任何东西说得出这件事。
+   *
+   * 要解耦的是**当前选中哪个工作区**——那个仍记在 `desktop/config.json` 里，各记各的。
+   * "我是谁"不是可以解耦的东西：同一个人在两个客户端里当然是同一个人。
    */
-  it('引导文件里的用户名**不影响**桌面端——那是命令行的配置', async () => {
+  it('引导文件里的用户名就是桌面端的用户名——工作区据此才共享', async () => {
     const home = await fakeHome();
     writeBootstrap({ home: path.join(home, 'runtime'), user: '命令行填的' }, { homedir: home });
 
-    expect(resolveStartup([], {}, { homedir: home }).userId).toBe('local');
+    expect(resolveStartup([], {}, { homedir: home }).userId).toBe('命令行填的');
   });
 
   it('自己的配置文档说了算，压过内置默认', async () => {

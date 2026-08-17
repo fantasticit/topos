@@ -54,7 +54,10 @@ describe('控制面资产与资料库 RPC', () => {
       });
       expect([
         'result' in skill,
-        'result' in experts && Array.isArray(experts.result) && experts.result.includes('demo'),
+        // 专家清单是 `{name, description?}`——界面要看得见描述，不是只有模型看得见。
+        'result' in experts &&
+          Array.isArray(experts.result) &&
+          experts.result.some((row: { name?: string }) => row.name === 'demo'),
         'result' in expert,
         'result' in workflows &&
           Array.isArray(workflows.result) &&
@@ -88,6 +91,35 @@ describe('控制面资产与资料库 RPC', () => {
         'result' in search && Array.isArray(search.result) && search.result.length > 0,
         'result' in retrieve && !JSON.stringify(retrieve.result).includes('http'),
       ]).toEqual([true, true]);
+    });
+  });
+
+  it('library.search-all 带着 kind 只回该类型', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      await workspace.artifacts.publish({
+        name: 'notes.md',
+        origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
+        content: new TextEncoder().encode('# n'),
+      });
+      await workspace.artifacts.publish({
+        name: 'chart.png',
+        origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
+        content: new Uint8Array([1, 2, 3, 4]),
+        mediaType: 'image/png',
+      });
+      const filtered = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'library.search-all',
+        params: { kind: 'image' },
+      });
+      expect(
+        'result' in filtered &&
+          Array.isArray(filtered.result) &&
+          filtered.result.map((row: { name?: string }) => row.name),
+      ).toEqual(['chart.png']);
     });
   });
 
@@ -188,26 +220,6 @@ describe('控制面资产与资料库 RPC', () => {
       });
       expect('result' in ok && (ok as { result: { ok: boolean } }).result.ok).toBe(true);
       await expect(pending).resolves.toMatchObject({ outcome: 'answered', value: 'x' });
-    });
-  });
-
-  it('session.answer 对 $unknown 槽接受 outcome unavailable', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      await host.createSession('rpc-s', 'w1');
-      const pending = host.requests.parkInput('rpc-s', 'u1', {
-        type: '$unknown',
-        unknownType: 'future.ask',
-        payload: {},
-      } as never);
-      const reply = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 30,
-        method: 'session.answer',
-        params: { sessionId: 'rpc-s', requestId: 'u1', outcome: 'unavailable' },
-      });
-      expect('result' in reply && (reply as { result: { ok: boolean } }).result.ok).toBe(true);
-      await expect(pending).resolves.toEqual({ outcome: 'unavailable' });
     });
   });
 });

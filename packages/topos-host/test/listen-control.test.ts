@@ -21,7 +21,7 @@ afterEach(async () => {
 describe('回环绑定与凭证', () => {
   it('宿主启动后控制面与 agent 通道未绑定非回环地址', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home });
+    const host = new ToposHost({ home, homedir: home });
     const listening = await startListening({ host, token: mintToken() });
     listeners.push(listening);
     expect([
@@ -33,7 +33,7 @@ describe('回环绑定与凭证', () => {
 
   it('无凭证的连接被拒绝', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home });
+    const host = new ToposHost({ home, homedir: home });
     const token = mintToken();
     const listening = await startListening({ host, token });
     listeners.push(listening);
@@ -102,7 +102,7 @@ describe('回环绑定与凭证', () => {
 
   it('agent 通道 attach 后可收到 status', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home });
+    const host = new ToposHost({ home, homedir: home });
     const token = mintToken();
     const listening = await startListening({ host, token });
     listeners.push(listening);
@@ -132,7 +132,7 @@ describe('回环绑定与凭证', () => {
 
   it('一次性 token 经 stdout 交给父进程，不落盘', async () => {
     const home = await tempHome();
-    const host = new ToposHost({ home });
+    const host = new ToposHost({ home, homedir: home });
     const token = mintToken();
     const listening = await startListening({ host, token });
     listeners.push(listening);

@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
 
 import {
   createProcessContext,
+  isChildSessionId,
+  defaultWorkspaceRoot,
   listSessionIds,
   listWorkspaceIds,
   openWorkspaceContext,
+  searchUserArtifacts,
   TOOLS_PRE_EXECUTE,
+  type ArtifactQuery,
   type ModelTransport,
   type ProcessContext,
   type ToolPreDecision,
@@ -15,8 +20,15 @@ import {
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
 
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
+import { userArtifactRowsOf } from './library-rpc.js';
 import { replayHistoryInto } from './history-replay.js';
-import { readDesktopConfig, writeDesktopConfig, type DesktopConfig } from './desktop-config.js';
+import {
+  readDesktopConfig,
+  writeDesktopConfig,
+  type DesktopAppearance,
+  type DesktopConfig,
+} from './desktop-config.js';
+import { readUserSkins, removeUserSkin, writeUserSkin, type StoredSkin } from './desktop-skins.js';
 import {
   createRunBudget,
   createSubprocessBudget,
@@ -34,6 +46,7 @@ import {
 } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
 import { acquireLock, releaseLock } from './session-lock.js';
+import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable } from './session-table.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
@@ -49,6 +62,14 @@ import { decideWriteLock, pathOfInput, createWriteLockMap } from './write-lock.j
 
 export interface HostOptions {
   readonly home: string;
+  /**
+   * 用户主目录（`~`）。新建工作空间的缺省落点 `~/topos/<id>` 从它算。
+   *
+   * **测试必须显式给**：不给就取 `os.homedir()`，用例会真的在开发者的主目录下
+   * 建出目录并往里写文件。这不是假设——`@topos/core` 自己推缺省落点的那一版
+   * 就是这么把十二条用例弄红的。
+   */
+  readonly homedir?: string | undefined;
   readonly userId?: string | undefined;
   readonly maxConcurrentRuns?: number | undefined;
   readonly maxSubprocesses?: number | undefined;
@@ -78,6 +99,7 @@ export const HOST_ENV_KEYS = {
   subagent: 'TOPOS_SUBAGENT',
   workflow: 'TOPOS_WORKFLOW',
   team: 'TOPOS_TEAM',
+  skillInstall: 'TOPOS_SKILL_INSTALL',
 } as const;
 
 /** 关得掉：`0` / `false` / `off` / 空串都算关。其余（含没设）算开。 */
@@ -99,6 +121,8 @@ export interface RunSubmit {
   readonly sessionId: string;
   readonly text: string;
   readonly sandboxMode: SandboxOption;
+  /** 本次点名的模型档案。不给即用全局默认。 */
+  readonly modelProfileId?: string | undefined;
 }
 
 export type RunDriver = (host: ToposHost, submit: RunSubmit) => Promise<void>;
@@ -126,10 +150,22 @@ export class ToposHost {
    * 「上一个实例死了没来得及收场」，而猜错的代价是杀掉正在干的活。
    */
   readonly lifecycleId = randomUUID();
+  /**
+   * 本进程握着锁的那些会话。
+   *
+   * 记这一份是为了**正常退出时能还回去**。死持有者已经能被接管，所以这不影响
+   * "刷新之后还能不能接着聊"；它影响的是排障那行日志还有没有用——接管一把死锁会
+   * 往 stderr 留痕，而如果正常重启也留下同一行，真正的崩溃就淹在噪音里。
+   * **留在盘上的锁，才说明上一次不是正常退出。**
+   */
+  private readonly heldLocks = new Set<string>();
 
   constructor(options: HostOptions) {
     this.userId = options.userId ?? DEFAULT_USER_ID;
-    this.process = createProcessContext({ home: options.home });
+    this.process = createProcessContext({
+      home: options.home,
+      ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
+    });
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(
       options.maxSubprocesses ?? DEFAULT_MAX_SUBPROCESSES,
@@ -175,6 +211,18 @@ export class ToposHost {
     }
   }
 
+  /**
+   * 相位既是**给人看的**，也是**门闩**：`submit` 撞上 `running` 只把消息入队，
+   * 而唯一出队的地方是 run driver 的 `finally`。
+   *
+   * 因此**父运行一结束就必须落 `idle`**，哪怕还有子代理在飞。上一版为了不让界面
+   * 说"已完成"把它压住过，代价没算清：子代理可能永远不落地（运行被中止、宿主重启、
+   * 报告那一帧丢了），压住的是一个没有兜底的等待——会话就此卡死，此后每一句话都
+   * 只是入队，永远没人来跑它。用户看到的是发出去没有任何反应。
+   *
+   * 「还有没有活儿在跑」交给界面自己看：`subagent.started` 之后没有报告就是在跑，
+   * 那张卡片本来就在转。用相位去表达它，等于让一个显示需求去动门闩。
+   */
   emitStatus(sessionId: string, phase: SessionPhase, reason?: string): void {
     this.sessions.setPhase(sessionId, phase);
     const envelope: AgentEnvelope =
@@ -288,6 +336,22 @@ export class ToposHost {
     writeDesktopConfig(this.process.home, { workspaceId });
   }
 
+  async rememberAppearance(appearance: DesktopAppearance): Promise<void> {
+    writeDesktopConfig(this.process.home, { appearance });
+  }
+
+  async saveSkin(skin: StoredSkin): Promise<void> {
+    writeUserSkin(this.process.home, skin);
+  }
+
+  async listSkins(): Promise<readonly StoredSkin[]> {
+    return readUserSkins(this.process.home);
+  }
+
+  async removeSkin(id: string): Promise<void> {
+    removeUserSkin(this.process.home, id);
+  }
+
   /**
    * 本工作区的会话：**内存里活着的 + 盘上留下的**。
    *
@@ -302,24 +366,47 @@ export class ToposHost {
    * 历史会话一律 `idle`：它确实没在跑，谎报 `running` 会让界面一直转圈
    * 等一个永远不会来的事件。
    */
+  /**
+   * 这个工作区里**用户的那些对话**。
+   *
+   * 子代理会话一律不列：它跑在自己的会话上（`childSessionIdOf`），而那份日志与
+   * 用户的对话住在同一个 `<ws>/sessions/` 目录。不挡的话，sidecar 一重启、界面
+   * 一刷新，任务列表里就多出几条裸 UUID——用户从来没开过这些对话。而且子代理标识
+   * **以父标识开头**，侧栏一截断，屏幕上就是两行看着一模一样的记录。
+   *
+   * **两路都要挡**：盘上恢复的那一路，和内存里正跑着的那一路。只挡前者的话，
+   * 正在动的那个子代理照样冒出来，而它恰恰是用户最可能看见的那一个。
+   *
+   * 藏起来不等于丢掉：子代理的进展以 `subagent.*` 事件回到**父会话的转录**里，
+   * 那才是它该出现的地方；结论还带着 `locator` 进资料库。
+   */
   async listSessions(workspaceId?: string): Promise<readonly HostSession[]> {
-    const live = this.sessions.list();
+    const live = this.sessions.list().filter((one) => !isChildSessionId(one.sessionId));
     const target = workspaceId ?? this.selectedWorkspaceId;
     if (target === null || target === undefined) {
       return live;
     }
     const known = new Set(live.map((session) => session.sessionId));
+    let workspace;
     let historical: readonly string[] = [];
     try {
-      historical = await listSessionIds(await this.workspaceOf(target));
+      workspace = await this.workspaceOf(target);
+      historical = await listSessionIds(workspace);
     } catch {
       // 工作区打不开（被删了、还没建）时只报内存那一份：一次列表失败
       // 不该让整个客户端起不来。
       return live;
     }
-    const restored = historical
-      .filter((sessionId) => !known.has(sessionId))
-      .map((sessionId): HostSession => ({ sessionId, workspaceId: target, phase: 'idle' }));
+    const restored: HostSession[] = [];
+    for (const sessionId of historical) {
+      if (known.has(sessionId) || isChildSessionId(sessionId)) {
+        continue;
+      }
+      if (await isSessionArchived(workspace, sessionId)) {
+        continue;
+      }
+      restored.push({ sessionId, workspaceId: target, phase: 'idle' });
+    }
     return [...live, ...restored];
   }
 
@@ -336,6 +423,18 @@ export class ToposHost {
     return workspace;
   }
 
+  /**
+   * 这个用户**所有**工作空间里的产物。
+   *
+   * 单工作空间那一档（`library.search`）不动：在某个空间里干活时，看到别的空间的
+   * 产物是干扰。两种需求都真实，所以由调用方说明要哪一种，而不是换掉原来的行为。
+   *
+   * 每条带着出处（`workspaceId`）——不带的话总览里两个同名文件没有任何办法分辨。
+   */
+  async searchAllArtifacts(query?: ArtifactQuery) {
+    return userArtifactRowsOf(await searchUserArtifacts(this.process, this.userId, query));
+  }
+
   async listWorkspaces(): Promise<readonly { id: string; name: string }[]> {
     const ids = await listWorkspaceIds(this.process, this.userId);
     const rows = [];
@@ -346,13 +445,38 @@ export class ToposHost {
     return rows;
   }
 
-  async createWorkspace(workspaceId: string, name?: string): Promise<{ id: string; name: string }> {
+  /**
+   * 新建一个工作空间。
+   *
+   * `root` 是用户在界面上选的文件夹；**不给就落在 `~/topos/<id>`**——那是他实际
+   * 干活的地方，而 `~/.topos` 是配置与审计链的地方，是个隐藏目录，用户在文件
+   * 管理器里找不到自己的东西。
+   *
+   * 缺省在这一层算而不是让 core 去推：core 一旦自己碰用户主目录，任何只给了
+   * 临时 `home` 的调用方都会莫名其妙地往真实的 `~` 写文件。
+   */
+  async createWorkspace(
+    workspaceId: string,
+    name?: string,
+    root?: string,
+  ): Promise<{ id: string; name: string }> {
+    const target = root ?? defaultWorkspaceRoot(this.process.homedir, workspaceId);
     const workspace = await openWorkspaceContext(this.process, {
       userId: this.userId,
       workspaceId,
       ...(name === undefined ? {} : { name }),
       createIfMissing: true,
+      root: target,
     });
+    /*
+     * 目录要真的建出来：只登记一个不存在的路径，用户按界面上显示的位置去找会扑空，
+     * 而 agent 第一次写文件时报出来的是一个和配置毫无关系的 IO 错误。
+     *
+     * **建在打开之后**：打开那一步会拒绝把日志圈进可写范围的落点（见
+     * `createWorkspaceScope` 的边界校验）。反过来先建的话，一个注定被拒的路径
+     * 会先在盘上留下一个空目录。
+     */
+    await mkdir(workspace.scope.root, { recursive: true });
     this.workspaces.set(workspaceId, workspace);
     return { id: workspace.workspaceId, name: workspace.manifest.name };
   }
@@ -376,17 +500,112 @@ export class ToposHost {
     }
     const id = sessionId ?? randomUUID();
     await acquireLock(this.process.docs, id, this.pid);
+    this.heldLocks.add(id);
     const session = this.sessions.create(id, workspace);
     this.emitStatus(id, 'idle');
     return session;
   }
 
+  /**
+   * 内存里没有、但盘上有日志的会话：**把它接回内存表**。
+   *
+   * 会话表是纯内存的，sidecar 一重启就空了；而 `listSessions` 会把盘上留下的会话
+   * 也列出来、`replayHistory` 还会把历史投影回界面。少了这一步，用户看到的是：
+   * 会话在列表里、点进去有内容、**发一句就报「会话 X 不存在」**——读那一路认盘上的，
+   * 写那一路只认内存里的，而界面上没有任何东西说得出这个区别。
+   *
+   * **盘上也没有就什么都不做**，让后面的 `require` 照常抛：那是真的不存在，
+   * 凭空造一个只会让一个拼错的标识悄悄变成一个新会话。
+   */
+  private async adoptIfOnDisk(sessionId: string, force = false): Promise<void> {
+    if (!force && this.sessions.get(sessionId) !== undefined) {
+      return;
+    }
+    const workspaceId = this.selectedWorkspaceId;
+    if (workspaceId === null) {
+      throw new HostError('NO_WORKSPACE', '没有选中的工作区。');
+    }
+    try {
+      const workspace = await this.workspaceOf(workspaceId);
+      if (!force && !(await listSessionIds(workspace)).includes(sessionId)) {
+        return;
+      }
+      await acquireLock(this.process.docs, sessionId, this.pid, { force });
+      this.heldLocks.add(sessionId);
+      if (this.sessions.get(sessionId) === undefined) {
+        this.sessions.create(sessionId, workspaceId);
+      }
+    } catch (error: unknown) {
+      /*
+       * **「被别的进程握着」必须原样往外抛。**
+       *
+       * 此前这里是个空 `catch`，于是那个会话真实的处境（另一个 host 正握着它）
+       * 被换成了后面 `require` 那句「会话 X 不存在」——一句假话。用户按着它去找
+       * "我的对话没了？"，而字节一直好好躺在盘上；排障的人也看不出发生了什么。
+       *
+       * 其余的（工作区打不开、日志目录读不动）仍然交给 `require` 去说话：
+       * 那些确实是"这个会话在本进程里不可用"，另造一种失败只会多一条读不懂的错误。
+       */
+      if (error instanceof HostError && error.code === 'SESSION_LOCKED') {
+        throw error;
+      }
+    }
+  }
+
+  /**
+   * **强制接管**一条被别端握着的会话。
+   *
+   * 只有用户显式按下那个按钮才会走到这里。抢过来意味着两个写者可能同时写同一份
+   * 会话日志——那正是这把锁存在的全部理由，所以它不能是自动行为。撞上这条的现实
+   * 场景多半是"另一个自己忘了关的窗口"，而那个判断只有用户做得出。
+   *
+   * 抢完要真的把会话接进内存表：否则按钮按下去只是锁换了个名字，发消息照旧报
+   * 「会话不存在」。
+   */
+  async takeoverSession(sessionId: string): Promise<{ sessionId: string }> {
+    await this.adoptIfOnDisk(sessionId, true);
+    this.emitStatus(sessionId, 'idle');
+    return { sessionId };
+  }
+
   async archiveSession(sessionId: string): Promise<void> {
+    const held = this.sessions.get(sessionId);
+    const workspaceId = held?.workspaceId ?? this.selectedWorkspaceId;
     this.sessions.interrupt(sessionId);
     this.sessions.remove(sessionId);
     this.dropJournal(sessionId);
     this.writeLocks.releaseAll(sessionId);
+    this.heldLocks.delete(sessionId);
     await releaseLock(this.process.docs, sessionId);
+    if (workspaceId !== null && workspaceId !== undefined) {
+      const workspace = await this.workspaceOf(workspaceId);
+      if (typeof workspace.events.drop === 'function') {
+        await workspace.events.drop(sessionId);
+      } else {
+        await markSessionArchived(workspace, sessionId);
+      }
+    }
+  }
+
+  /**
+   * 把本进程握着的会话锁**全部还回去**。收场路径调它（`shutdownHost`）。
+   *
+   * 一把还不动不许连累其余：盘满、目录被删、权限变了——这些都不该让剩下几把
+   * 留在盘上，而那正是下一次启动要去接管、并留下一行噪音的东西。
+   * 失败只记一行 stderr：进程正在退出，没有别的地方还能说话。
+   */
+  async releaseSessionLocks(): Promise<void> {
+    for (const sessionId of [...this.heldLocks]) {
+      this.heldLocks.delete(sessionId);
+      try {
+        await releaseLock(this.process.docs, sessionId);
+      } catch (error: unknown) {
+        process.stderr.write(
+          `[topos-host] 交还会话 ${sessionId} 的锁失败：${String(error)}。` +
+            '下次启动会把它当作死锁接管。\n',
+        );
+      }
+    }
   }
 
   interruptSession(sessionId: string): { ok: true } {
@@ -395,31 +614,49 @@ export class ToposHost {
   }
 
   async listModels() {
-    const doc = await readModelDoc(this.process.docs, this.process.layout.user(this.userId).dir);
+    const doc = await readModelDoc(this.process.docs);
     return { currentId: doc.currentId, profiles: listProfiles(doc) };
   }
 
   async upsertModel(profile: ModelProfile, apiKey: string | undefined) {
-    const dir = this.process.layout.user(this.userId).dir;
-    const next = upsertProfile(await readModelDoc(this.process.docs, dir), profile, apiKey);
-    await writeModelDoc(this.process.docs, dir, next);
+    const next = upsertProfile(await readModelDoc(this.process.docs), profile, apiKey);
+    await writeModelDoc(this.process.docs, next);
     return { id: profile.id };
   }
 
   async selectModel(profileId: string) {
-    const dir = this.process.layout.user(this.userId).dir;
-    const next = selectProfile(await readModelDoc(this.process.docs, dir), profileId);
-    await writeModelDoc(this.process.docs, dir, next);
+    const next = selectProfile(await readModelDoc(this.process.docs), profileId);
+    await writeModelDoc(this.process.docs, next);
     return { currentId: next.currentId };
   }
 
-  async requireModel() {
-    const dir = this.process.layout.user(this.userId).dir;
-    return currentTransportParts(await readModelDoc(this.process.docs, dir));
+  /**
+   * 这次运行该用哪个端点。
+   *
+   * 点名了档案就用那个，**且不改写全局默认**：界面上那个下拉在输入框旁边，用户挑的
+   * 是"这一段对话用它"，不是"从此以后都用它"。改写全局的话，他开着的另一个会话会在
+   * 下一轮悄悄换掉模型，而那边界面上显示的还是原来那个。
+   *
+   * 点了个不存在的档案**报错，不静默退回默认**——退回的话用户会以为自己用的是乙，
+   * 而账单和结果都来自甲。
+   */
+  async requireModel(profileId?: string) {
+    const doc = await readModelDoc(this.process.docs);
+    if (profileId === undefined) {
+      return currentTransportParts(doc);
+    }
+    return currentTransportParts(selectProfile(doc, profileId));
   }
 
-  async submit(sessionId: string, text: string, sandboxMode: SandboxOption): Promise<HostSession> {
-    await this.requireModel();
+  async submit(
+    sessionId: string,
+    text: string,
+    sandboxMode: SandboxOption,
+    modelProfileId?: string,
+  ): Promise<HostSession> {
+    // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
+    await this.requireModel(modelProfileId);
+    await this.adoptIfOnDisk(sessionId);
     const session = this.sessions.require(sessionId);
     if (session.phase === 'running') {
       this.sessions.enqueue(sessionId, text);
@@ -430,7 +667,12 @@ export class ToposHost {
       this.emitStatus(sessionId, 'queued');
       return this.sessions.get(sessionId) as HostSession;
     }
-    await this.driver(this, { sessionId, text, sandboxMode });
+    await this.driver(this, {
+      sessionId,
+      text,
+      sandboxMode,
+      ...(modelProfileId === undefined ? {} : { modelProfileId }),
+    });
     return this.sessions.get(sessionId) as HostSession;
   }
 

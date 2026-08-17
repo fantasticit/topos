@@ -8,11 +8,13 @@ import {
   openSessionContext,
   parseTeamConfig,
   type AgentConfig,
+  type InputResponder,
   type SandboxMode,
   type TeamSuiteConfig,
   type UsageField,
   type WorkspaceContext,
 } from '@topos/core';
+import { createSkillInstallTool } from '@topos/core/skills';
 
 import { createDesktopBoundary } from './boundary.js';
 import { HostError } from './errors.js';
@@ -95,7 +97,7 @@ async function capabilitiesOf(
 
 /** 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。 */
 export const defaultDriver: RunDriver = async (host, submit) => {
-  const parts = await host.requireModel();
+  const parts = await host.requireModel(submit.modelProfileId);
   const session = host.sessions.require(submit.sessionId);
   host.runBudget.acquire();
   const runId = randomUUID();
@@ -116,10 +118,48 @@ export const defaultDriver: RunDriver = async (host, submit) => {
       fillUsage: parts.profile.fillUsage as readonly UsageField[],
     });
   const journal = host.journalOf(submit.sessionId, runId);
+  /*
+   * 提问通道**先拿出来**：`skill_install` 也要用它。
+   *
+   * 那个工具每一次都得用户当场点头（装一份技能等于让模型改自己此后的行为指引），
+   * 因此没有应答通道就不该注册它——装上等于给模型一条「问了必然没人答」的路。
+   * 这里两处用的必须是同一个：另造一份，弹窗会走一条界面不认识的通道。
+   */
+  const ask: InputResponder = async (request) => {
+    const id = randomUUID();
+    const frame = journal.request(id, request);
+    host.emitFrame(submit.sessionId, frame);
+    host.emitStatus(submit.sessionId, 'needs-input');
+    return host.requests.parkInput(submit.sessionId, id, request);
+  };
   const agent = createAgent(run, {
     ...(await capabilitiesOf(host, workspace)),
+    /*
+     * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
+     * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
+     * `PATH` 里没有 git / npx），`<ws>/skills/` 又在可写边界之外。它一路撞
+     * `npx: command not found`、`/.nvm/...`、npm 缓存无权限，十四次调用之后把技能
+     * 装进了 `~/.claude/skills`，**而不是工作区**——于是 `Skill` 永远加载不到它。
+     * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
+     *
+     * 与命令行同一份实现、同一个开关名（`@topos/core/skills`）：同一台机器上
+     * 两个宿主对同一句话的理解必须一致。
+     */
+    ...(capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
+      ? {
+          extraTools: [
+            createSkillInstallTool({
+              ask,
+              skillsDir: workspace.scope.paths.skills,
+              signal: run.signal,
+            }),
+          ],
+        }
+      : {}),
     maxTurns: DEFAULT_TURN_BUDGET,
     modelName: parts.profile.model,
+    // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
+    modelProfileId: parts.profile.id,
     transport,
     deploymentMode: submit.sandboxMode as SandboxMode,
     requiredEnforcement: 'partial',
@@ -136,13 +176,7 @@ export const defaultDriver: RunDriver = async (host, submit) => {
       host.emitStatus(submit.sessionId, 'needs-input');
       return host.requests.parkPermission(submit.sessionId, context.approvalId, request);
     },
-    ask: async (request) => {
-      const id = randomUUID();
-      const frame = journal.request(id, request);
-      host.emitFrame(submit.sessionId, frame);
-      host.emitStatus(submit.sessionId, 'needs-input');
-      return host.requests.parkInput(submit.sessionId, id, request);
-    },
+    ask,
     events: (event) => {
       host.emitFrame(submit.sessionId, journal.event(event));
     },
@@ -182,7 +216,13 @@ export const defaultDriver: RunDriver = async (host, submit) => {
       host.emitStatus(submit.sessionId, 'idle', failure);
       const queued = host.sessions.dequeue(submit.sessionId);
       if (queued !== undefined) {
-        void host.submit(submit.sessionId, queued, submit.sandboxMode);
+        /*
+         * **排队那句要沿用同一个模型档案。**
+         *
+         * 不带的话它会退回全局默认：用户在这个会话里选了乙、连发两句，第二句
+         * 悄悄用了甲——界面上那个下拉还显示着乙，而账单与结果都来自另一个模型。
+         */
+        void host.submit(submit.sessionId, queued, submit.sandboxMode, submit.modelProfileId);
       }
     });
 };

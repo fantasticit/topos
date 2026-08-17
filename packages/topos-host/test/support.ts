@@ -25,6 +25,13 @@ export async function withHost<T>(
   const home = await tempHome();
   const host = new ToposHost({
     home,
+    /*
+     * **`homedir` 指到临时目录，绝不让用例碰真实的 `~`。**
+     *
+     * 新建工作空间的缺省落点是 `~/topos/<id>`；不隔离的话用例会真的在开发者的
+     * 主目录下建出一堆目录。实测踩过两次，第二次留下了二十个空目录。
+     */
+    homedir: home,
     env: options.env ?? {},
     ...(options.transport === undefined ? {} : { transport: options.transport }),
     ...(options.driver === undefined ? {} : { driver: options.driver }),

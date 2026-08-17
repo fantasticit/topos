@@ -58,18 +58,32 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
   });
 
   const sockets = new Set<Duplex>();
-  server.on('connection', (socket) => {
+  /**
+   * 一条连接的**全部**登记：进集合、关掉时出集合、**出错时不许炸**。
+   *
+   * 最后那一条是重点。`http.Server` 只替它自己管着的连接挂 `'error'`；一旦走
+   * `'upgrade'`，Node 把 socket 连同它的错误处理一并交出来。此后对端发一个 RST
+   * （页面刷新、客户端被杀、开发期热重载都会），socket 上就 emit 一个**没有监听者**
+   * 的 `'error'`——EventEmitter 对此的反应是抛出去，Node 22 对无人处理的异常的反应
+   * 是退出进程。**整个 sidecar 连同其余所有会话一起死**，用户看到的是对话跑到一半
+   * 就没了下文。
+   *
+   * 对端断了没有第二种处置：这条连接已经没用了，销毁它，其余连接与会话照常。
+   */
+  const track = (socket: Duplex): void => {
     sockets.add(socket);
     socket.on('close', () => {
       sockets.delete(socket);
     });
-  });
+    socket.on('error', () => {
+      sockets.delete(socket);
+      socket.destroy();
+    });
+  };
+  server.on('connection', track);
 
   server.on('upgrade', (request, socket) => {
-    sockets.add(socket);
-    socket.on('close', () => {
-      sockets.delete(socket);
-    });
+    track(socket);
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
     if (!tokensEqual(options.token, tokenOf(request, url))) {
       socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');

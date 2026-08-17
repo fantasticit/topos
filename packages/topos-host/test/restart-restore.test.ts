@@ -34,7 +34,12 @@ function sayingTransport(text: string): ModelTransport {
 describe('重启之后', () => {
   it('点开昨天那个会话，看得见当初的一问一答', async () => {
     const home = await tempHome();
-    const first = new ToposHost({ home, env: {}, transport: sayingTransport('那件事我记得') });
+    const first = new ToposHost({
+      home,
+      homedir: home,
+      env: {},
+      transport: sayingTransport('那件事我记得'),
+    });
     try {
       await openWorkspace(first);
       await provisionModel(first);
@@ -62,7 +67,7 @@ describe('重启之后', () => {
     }
 
     // 新进程：同一个 home，空的内存。
-    const second = new ToposHost({ home, env: {} });
+    const second = new ToposHost({ home, homedir: home, env: {} });
     try {
       second.selectWorkspace('w1');
       const listed = await second.listSessions('w1');

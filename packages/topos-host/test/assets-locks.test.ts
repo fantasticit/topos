@@ -34,13 +34,28 @@ describe('工作区资产隔离', () => {
       });
       host.selectWorkspace('wb');
       const listed = await dispatchControl(host, { jsonrpc: '2.0', id: 2, method: 'skill.list' });
-      expect(listed).toMatchObject({ result: [] });
       host.selectWorkspace('wa');
       const again = await dispatchControl(host, { jsonrpc: '2.0', id: 3, method: 'skill.list' });
-      expect(again).toMatchObject({ result: ['alpha'] });
+
+      /*
+       * 断的是**隔离**：`wa` 里写的技能不许串到 `wb` 去。
+       *
+       * 从前写的是 `result: []` 与 `result: ['alpha']`——那借的是"工作区里恰好只有
+       * 自己写的那些"这个巧合。技能改成三层叠加（包自带 → 用户级 → 工作区）之后
+       * 那个巧合没了，但要守的东西一个字没变。
+       */
+      expect(namesOf(listed)).not.toContain('alpha');
+      expect(namesOf(listed)).toContain('research');
+      expect(namesOf(again)).toContain('alpha');
     });
   });
 });
+
+/** 取一次 `skill.list` 回复里的名字。清单是 `{name, description?}`，不再是纯名字。 */
+function namesOf(reply: unknown): readonly string[] {
+  const rows = (reply as { result?: readonly { name?: string }[] }).result ?? [];
+  return rows.map((row) => row.name ?? '');
+}
 
 describe('资料库契约', () => {
   it('library.explain 对已清理 vs 从未存在给出两种结局；retrieve 契约无 URL 字段', async () => {
