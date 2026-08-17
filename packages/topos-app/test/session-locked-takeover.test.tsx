@@ -52,6 +52,8 @@ const takeovers: string[] = [];
  * 一次 RPC 往返。
  */
 let takeoverGate: Promise<void> | undefined;
+/** 让 `session.takeover` 以失败收场，用来验"失败之后还能再按"。 */
+let takeoverFails = false;
 
 function lockedHost(): FakeHost {
   const host = createFakeHost();
@@ -67,6 +69,12 @@ function lockedHost(): FakeHost {
     if (method === 'session.takeover') {
       takeovers.push(String((params as { sessionId?: unknown } | undefined)?.sessionId ?? ''));
       await takeoverGate;
+      if (takeoverFails) {
+        // 抢的那一下扑空了（另一端又握回去）：**按钮还在**，这正是要守的场景。
+        throw new RpcError(-32002, '会话 s1 正被 desktop-host pid=9999 占用。', {
+          code: 'SESSION_LOCKED',
+        });
+      }
       taken = true;
       return { sessionId: 's1' } as never;
     }
@@ -155,6 +163,33 @@ describe('会话被别端占用', () => {
     await waitUntil(() => document.querySelector('[data-session-locked]') === null);
     expect(document.querySelector('[data-session-locked]')).toBeNull();
   });
+});
+
+/**
+ * **接管失败之后还得能再按。**
+ *
+ * 按钮按下去就 `setBusy(true)`，而复位只靠"提示收走 → 组件卸载"。接管**成功**时
+ * 确实如此；接管**失败**时（`takeoverAndResend` 的 catch 会派一条新的非空 error）
+ * Alert 保持挂载、按钮在元素树同一位置，React 保留 state——`busy` 永远为真，
+ * 用户再也点不动它。而同一批改动刚让这条路更容易撞上：接管一个不存在的会话
+ * 现在会抛 `SESSION_NOT_FOUND`。
+ */
+describe('接管失败之后', () => {
+  it('按钮还能再按一次', async () => {
+    const user = userEvent.setup();
+    takeoverFails = true;
+    try {
+      await sendOnce();
+      await user.click(document.querySelector('[data-session-takeover]') as HTMLElement);
+      await waitUntil(() => takeovers.length >= 1);
+
+      const button = document.querySelector('[data-session-takeover]') as HTMLElement | null;
+      expect(button).not.toBeNull();
+      expect(button?.hasAttribute('disabled')).toBe(false);
+    } finally {
+      takeoverFails = false;
+    }
+  }, 20_000);
 });
 
 describe('别的失败不摆接管按钮', () => {

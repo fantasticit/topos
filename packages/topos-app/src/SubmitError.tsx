@@ -40,7 +40,7 @@ export function SubmitError(props: SubmitErrorProps) {
       title={locked ? '这个对话正在另一个 Topos 窗口里进行。' : props.message}
       description={locked ? <LockedDetail message={props.message} /> : undefined}
       {...(locked && props.onTakeover !== undefined
-        ? { action: <TakeoverButton onTakeover={props.onTakeover} /> }
+        ? { action: <TakeoverButton key={props.message} onTakeover={props.onTakeover} /> }
         : {})}
       onClose={() => {
         props.onDismiss?.();
@@ -65,11 +65,15 @@ function LockedDetail(props: { message: string }) {
 }
 
 /**
- * **按下去就锁住。**
+ * **按下去就锁住，但只锁住这一次。**
  *
  * 提示要等 `session.takeover` 那次 RPC 往返之后才收走，而那段窗口足够按第二下：
  * 实测连点两下会抢两次锁、把同一句话发两遍——同一句话在会话日志里落两轮。
  * 抢锁本来就是一次有代价的决定，它不该因为手抖发生两次。
+ *
+ * **`key` 绑在这条错误上**：成功时组件随提示一起卸载，`busy` 自然清掉；而失败时
+ * 提示还在（换成了另一条错误），元素树同一位置，React 会保留 state——按钮就此
+ * 永久 disabled，用户再也点不动。绑上 key 之后，换一条错误就是换一个按钮。
  */
 function TakeoverButton(props: { onTakeover: () => void }) {
   const [busy, setBusy] = useState(false);

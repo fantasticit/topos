@@ -100,6 +100,22 @@ describe('持有者身份不只是 pid', () => {
     expect(await readLock(host.process.docs, 's1')).not.toBeNull();
   });
 
+  it('旧格式的锁（没有 holder）被接手时改写成新格式，否则永远还不掉', async () => {
+    const home = await tempHome();
+    const host = new ToposHost({ home, homedir: home, env: {}, pid: 4321 });
+    hosts.push(host);
+    await host.createWorkspace('w1', 'w1');
+    host.selectWorkspace('w1');
+    // 旧版本留下的锁：同一个 pid（系统回收过），没有 holder。
+    await acquireLock(host.process.docs, 's1', 4321);
+
+    await host.createSession('s1', 'w1');
+    await host.releaseSessionLocks();
+
+    // 没改写的话，`releaseLock` 的持有者判定不成立，这把锁会永久留在盘上。
+    expect(await readLock(host.process.docs, 's1')).toBeNull();
+  });
+
   it('锁记录里写得出是哪一次进程持有的', async () => {
     const home = await tempHome();
     const host = new ToposHost({ home, homedir: home, env: {}, pid: 4321 });

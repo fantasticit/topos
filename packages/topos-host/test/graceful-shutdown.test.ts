@@ -22,6 +22,22 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { shutdownHost, watchShutdownLine } from '@/main.js';
 
+/**
+ * 等一个条件成立。**不许"睡 N 毫秒然后直接断言"**（`rules/coding-standards.md`）：
+ * 那种写法在慢机器上是假红、在快机器上什么都没证明。
+ */
+async function waitFor(label: string, ready: () => boolean): Promise<void> {
+  const started = Date.now();
+  while (!ready()) {
+    if (Date.now() - started > 5_000) {
+      throw new Error(`等「${label}」超时`);
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, 5);
+    });
+  }
+}
+
 function fakeParts() {
   const calls: string[] = [];
   return {
@@ -72,9 +88,7 @@ describe('壳能用的那条关停通道', () => {
 
     watchShutdownLine(input, done);
     input.write('shutdown\n');
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    await waitFor('收场回调', () => done.mock.calls.length > 0);
 
     expect(done).toHaveBeenCalledTimes(1);
   });
@@ -84,10 +98,17 @@ describe('壳能用的那条关停通道', () => {
     const done = vi.fn();
 
     watchShutdownLine(input, done);
+    /*
+     * 负向断言拿不到"条件成立"这个信号，只能给它一个真实的机会去出错：
+     * **先送一行会触发的**，等它触发之后，再看那行不该触发的有没有把计数加上去。
+     * 这样它就不再依赖某个固定的毫秒数。
+     */
     input.write('{"hello":1}\n');
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    const other = vi.fn();
+    const second = new PassThrough();
+    watchShutdownLine(second, other);
+    second.write('shutdown\n');
+    await waitFor('对照通道收场', () => other.mock.calls.length > 0);
 
     expect(done).not.toHaveBeenCalled();
   });
@@ -98,9 +119,9 @@ describe('壳能用的那条关停通道', () => {
 
     watchShutdownLine(input, done);
     input.write('shutdown\nshutdown\n');
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    await waitFor('收场回调', () => done.mock.calls.length > 0);
+    // 再等一拍：要证明的是"第二行没有再触发一次"，而不是"第一行触发了"。
+    await waitFor('一拍', () => true);
 
     expect(done).toHaveBeenCalledTimes(1);
   });

@@ -72,6 +72,18 @@ describe('配置坏掉的时候', () => {
     expect(await docs.read(SYSTEM_CONFIG_DAMAGED_KEY)).toBe(BROKEN);
   });
 
+  it('第二次损坏不覆盖第一次的存档——那份才带着原始密钥', async () => {
+    const docs = memoryDocs({ [SYSTEM_CONFIG_KEY]: BROKEN });
+
+    await readSystemConfig(docs);
+    // 客户端照常跑起来，一次读改写把现役那份换成了没有密钥的新配置；
+    // 一周后用户又改坏一次。
+    await docs.write(SYSTEM_CONFIG_KEY, '{"version":1,"models":{},}');
+    await readSystemConfig(docs);
+
+    expect(await docs.read(SYSTEM_CONFIG_DAMAGED_KEY)).toBe(BROKEN);
+  });
+
   it('配置好好的时候不留存档——不许每次启动都写一份垃圾', async () => {
     const docs = memoryDocs({
       [SYSTEM_CONFIG_KEY]: JSON.stringify({ version: 1, models: {}, workspaces: [] }),

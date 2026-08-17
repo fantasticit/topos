@@ -164,10 +164,40 @@ fn forward_stderr(app: &AppHandle, child: &mut Child) {
 /// 关停宽限：**先请它自己收场**，到点还没走再硬杀。
 ///
 /// 这段等待发生在关窗事件里，也就是 UI 线程上——窗口会在这段时间里定住，
-/// 所以它必须短。1.2 秒够正常收场（实测在 200ms 内），而**兜底不在这里**：
+/// 所以它必须短。800ms 够正常收场（实测在 200ms 内），而**兜底不在这里**：
 /// sidecar 自己盯着壳的 pid（`--parent-pid`），壳一没它就收场并还锁。
 /// 换句话说，这段宽限买的是"关得更干净一点"，不是正确性。
-const STOP_GRACE_MS: u64 = 1_200;
+const STOP_GRACE_MS: u64 = 800;
+
+/// 停一个子进程：**先请，再杀**。
+///
+/// 提成独立函数是为了**它测得出来**：`kill_sidecar` 要一个 `AppHandle`，单测里
+/// 造不出来，于是那条路上一条用例都没有——而它上一版整条不可达（`wait_for_exit`
+/// 把 Child 取走了），如果当时有一条用例，那个洞当场就会暴露。
+///
+/// 返回是不是走的优雅那条：调用方据此留痕。
+fn stop_child(child: &mut Child, grace: std::time::Duration) -> bool {
+  if let Some(mut stdin) = child.stdin.take() {
+    let _ = stdin.write_all(b"shutdown\n");
+    let _ = stdin.flush();
+  }
+  let deadline = std::time::Instant::now() + grace;
+  loop {
+    match child.try_wait() {
+      Ok(Some(_)) => return true,
+      Ok(None) => {}
+      Err(_) => break,
+    }
+    if std::time::Instant::now() >= deadline {
+      break;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(20));
+  }
+  // 请不动就硬杀：关窗不能被一个卡住的 sidecar 拖住。
+  let _ = child.kill();
+  let _ = child.wait();
+  false
+}
 
 /// 收掉 sidecar。
 ///
@@ -186,24 +216,10 @@ fn kill_sidecar(app: &AppHandle) {
   let Some(mut child) = guard.take() else {
     return;
   };
-  if let Some(mut stdin) = child.stdin.take() {
-    let _ = stdin.write_all(b"shutdown\n");
-    let _ = stdin.flush();
-  }
-  let deadline = std::time::Instant::now() + std::time::Duration::from_millis(STOP_GRACE_MS);
-  loop {
-    match child.try_wait() {
-      Ok(Some(_)) => return,
-      Ok(None) => {}
-      Err(_) => break,
-    }
-    if std::time::Instant::now() >= deadline {
-      break;
-    }
-    std::thread::sleep(std::time::Duration::from_millis(50));
-  }
-  // 请不动就硬杀：关窗不能被一个卡住的 sidecar 拖住。
-  let _ = child.kill();
+  stop_child(
+    &mut child,
+    std::time::Duration::from_millis(STOP_GRACE_MS),
+  );
 }
 
 /// 排障日志的落点：平台标准的日志目录（macOS 是 `~/Library/Logs/<identifier>/`）。
@@ -347,22 +363,49 @@ fn supervise(app: AppHandle) {
   }
 }
 
+/// 轮询间隔：等 sidecar 收场时每隔这么久看一眼。
+const WAIT_TICK_MS: u64 = 100;
+
 /// 等这一条 sidecar 收场，返回一句人读得懂的死因。
+///
+/// **不把 Child 从共享状态里取走。** 从前是 `guard.take()` 然后阻塞在
+/// `child.wait()`——理由写的是"不能握着锁去 wait"，那句没错，但代价没算清：
+/// spawn 之后几微秒起 `state.child` 就恒为 `None`，于是关窗时 `kill_sidecar`
+/// 拿到 `None` 直接 return，**stdin 关停、宽限、硬杀三步一步都没执行**。
+/// 那条"优雅关停"通道整条不可达，而 `main.ts` 那一整套 `watchShutdownLine`
+/// 也因此成了死代码。
+///
+/// 改成轮询 `try_wait`：**只在看一眼的那一瞬握锁**，两个诉求同时成立。
+/// 代价是最多晚 `WAIT_TICK_MS` 发现退出——对一条"崩了要重启"的路径无关紧要。
 fn wait_for_exit(app: &AppHandle) -> String {
-  let Some(state) = app.try_state::<Sidecar>() else {
-    return "壳的状态没了".into();
-  };
-  // **不能握着锁去 wait**：那会让退出路径上的 `kill_sidecar` 一起卡死。
-  let taken = state.child.lock().ok().and_then(|mut guard| guard.take());
-  let Some(mut child) = taken else {
-    return "没有在跑的进程".into();
-  };
-  match child.wait() {
-    Ok(status) => match status.code() {
-      Some(code) => format!("退出码 {code}"),
-      None => "被信号杀掉".into(),
-    },
-    Err(error) => format!("等待失败：{error}"),
+  loop {
+    let Some(state) = app.try_state::<Sidecar>() else {
+      return "壳的状态没了".into();
+    };
+    {
+      let Ok(mut guard) = state.child.lock() else {
+        return "状态锁坏了".into();
+      };
+      let Some(child) = guard.as_mut() else {
+        // 被 `kill_sidecar` 取走了：那是正常退出那条路。
+        return "没有在跑的进程".into();
+      };
+      match child.try_wait() {
+        Ok(Some(status)) => {
+          *guard = None;
+          return match status.code() {
+            Some(code) => format!("退出码 {code}"),
+            None => "被信号杀掉".into(),
+          };
+        }
+        Ok(None) => {}
+        Err(error) => {
+          *guard = None;
+          return format!("等待失败：{error}");
+        }
+      }
+    }
+    std::thread::sleep(std::time::Duration::from_millis(WAIT_TICK_MS));
   }
 }
 
@@ -449,6 +492,46 @@ mod tests {
   fn windows_上的_node_带_exe_后缀() {
     assert_eq!(bundled_node_name(true), "topos-host.exe");
     assert_eq!(bundled_node_name(false), "topos-host");
+  }
+
+  /** 一个**读 stdin 就退出**的子进程：`shutdown` 那条路走得通的对照。 */
+  fn listening_child() -> Child {
+    Command::new("sh")
+      .arg("-c")
+      .arg("read line; exit 0")
+      .stdin(Stdio::piped())
+      .stdout(Stdio::null())
+      .stderr(Stdio::null())
+      .spawn()
+      .expect("起不来 sh")
+  }
+
+  /** 一个**不理 stdin** 的子进程：只有硬杀停得下。 */
+  fn deaf_child() -> Child {
+    Command::new("sh")
+      .arg("-c")
+      .arg("sleep 30")
+      .stdin(Stdio::piped())
+      .stdout(Stdio::null())
+      .stderr(Stdio::null())
+      .spawn()
+      .expect("起不来 sh")
+  }
+
+  #[test]
+  fn 会读_stdin_的子进程走优雅那条() {
+    let mut child = listening_child();
+    let graceful = stop_child(&mut child, std::time::Duration::from_millis(3_000));
+    assert!(graceful, "它读了 shutdown 就该自己退出，不该被硬杀");
+  }
+
+  #[test]
+  fn 不理_stdin_的子进程照样停得下来() {
+    let mut child = deaf_child();
+    let graceful = stop_child(&mut child, std::time::Duration::from_millis(150));
+    assert!(!graceful, "它不读 stdin，只能靠硬杀");
+    // **判据是它真的没了**，不是"函数返回了"。
+    assert!(matches!(child.try_wait(), Ok(Some(_))));
   }
 
   #[test]

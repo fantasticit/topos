@@ -90,10 +90,16 @@ export function App(props: AppProps) {
        * 期间事实上不可达。
        *
        * 从起始页跟过去仍然要保留：那正是"刚发完一句话，画面转到对话里"。
+       * **但只跟当前这条**——只写"在起始页就跟"的话，用户点了新建回到起始页时，
+       * 上一条还在流式输出的会话每来一帧都把他拽回去。那不是修好了劫持，
+       * 是把它换了个方向（实测复现）。
        */
-      const following = currentRef.current === null || routeRef.current === 'launchpad';
+      const sessionId = action.envelope.sessionId;
+      const following =
+        currentRef.current === null ||
+        (routeRef.current === 'launchpad' && currentRef.current === sessionId);
       if (following) {
-        dispatch({ type: 'select-session', sessionId: action.envelope.sessionId });
+        dispatch({ type: 'select-session', sessionId });
       }
     }
   }, []);

@@ -104,6 +104,16 @@ export async function readSystemConfig(docs: DocStore): Promise<SystemConfig> {
  */
 async function quarantine(docs: DocStore, raw: string): Promise<void> {
   try {
+    /*
+     * **不覆盖已有的存档。**
+     *
+     * 键是固定的一个。第一次损坏存下的是**带密钥**那份，随后客户端按空表跑起来、
+     * 一次读改写把 `config.json` 换成没有密钥的新配置；一周后用户再改坏一次，
+     * 无条件覆盖就把那份原始密钥永久抹掉了——正是这一层要防的事，只是晚了一步。
+     */
+    if (await docs.exists(SYSTEM_CONFIG_DAMAGED_KEY)) {
+      return;
+    }
     await docs.write(SYSTEM_CONFIG_DAMAGED_KEY, raw);
     process.stderr.write(
       `[topos] ${SYSTEM_CONFIG_KEY} 解析不了，已存档到 ${SYSTEM_CONFIG_DAMAGED_KEY}，` +

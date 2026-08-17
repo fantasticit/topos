@@ -82,10 +82,28 @@ export async function acquireLock(
    * `adoptIfOnDisk` 会对同一个会话反复走这一路（每次 `submit` 都走），
    * 把「自己握着」当成冲突的话，一个会话只发得出第一句。
    */
-  if (existing !== null && existing.pid === pid) {
+  const mine = existing !== null && existing.pid === pid;
+  if (mine && existing.holder === options.holder) {
     return existing;
   }
-  if (existing !== null && options.force === true) {
+  /*
+   * 同一个 pid **但记录上不是同一次进程**（旧格式锁没有 `holder`，或 pid 被系统
+   * 回收后落到本进程头上）。
+   *
+   * 两件事都要做对：
+   *
+   *  - **不能当冲突**。存活性判定此刻必然说"活着"（活的正是本进程），照常走下去
+   *    就是给自己报一个 `SESSION_LOCKED`——那个会话一句话都发不出去。
+   *  - **也不能原样返回**。返回了记录就仍是旧格式，而本进程已经把它记进名册，
+   *    `releaseLock` 的持有者判定于是永远不成立，这把锁**永远还不掉**；下一次启动
+   *    会为它打一行"原持有者已不在，接管"，而那行 stderr 的全部价值就是
+   *    "留在盘上的锁才说明上次不是正常退出"。
+   *
+   * 所以：跳过下面的冲突判定，直接往下走把记录改写成本次身份。
+   */
+  if (mine) {
+    // 落到下面的写入。
+  } else if (existing !== null && options.force === true) {
     // 抢一把活着的锁**必须留痕**：另一端毫不知情，而这行日志是事后唯一能说明
     // "为什么那次运行的日志里混着两个写者"的东西。
     process.stderr.write(
@@ -98,7 +116,7 @@ export async function acquireLock(
       { rpcCode: -32002 },
     );
   }
-  if (existing !== null && options.force !== true) {
+  if (existing !== null && !mine && options.force !== true) {
     /*
      * 接管一把死锁**要留痕**。
      *
