@@ -1,9 +1,20 @@
-import { Button, Card, Empty, Modal, Tabs } from 'antd';
+import { Tabs } from 'antd';
 import { useState } from 'react';
 
 import type { AssetKind } from './asset-commands.js';
+import { AssetEditor } from './AssetEditor.js';
+import {
+  CatalogTools,
+  ExpertGrid,
+  SkillCatalog,
+  WorkflowGrid,
+  catalogItemsOf,
+} from './AssetCatalog.js';
 import type { PluginRow } from './live-state.js';
 import { TeamBoard, emptyBoard, type TeamBoardData } from './TeamBoard.js';
+import { PluginPane } from './PluginPane.js';
+import type { PluginAuditView } from './plugin-commands.js';
+import type { ListedAsset } from './live-state.js';
 import styles from './app-panes.module.css';
 
 export function Launchpad() {
@@ -16,8 +27,10 @@ export function Launchpad() {
 }
 
 export function ConnectorsPane(props: {
-  skills?: readonly string[];
-  experts?: readonly string[];
+  /** 技能与专家带描述：一排光秃秃的标识符看不出各是干什么的。 */
+  skills?: readonly ListedAsset[];
+  experts?: readonly ListedAsset[];
+  /** 工作流只有名字：`workflow.list` 扫目录（坏模板也要列出来），拿不到描述。 */
   workflows?: readonly string[];
   plugins?: readonly PluginRow[];
   teams?: readonly string[];
@@ -27,9 +40,14 @@ export function ConnectorsPane(props: {
    */
   onReadAsset?: ((kind: AssetKind, name: string) => Promise<string | undefined>) | undefined;
   onWriteAsset?: ((kind: AssetKind, name: string, body: string) => void) | undefined;
+  /** 审计一个插件。**不给即给不出启用入口**——没看过声明就批，等于没有门禁。 */
+  onAuditPlugin?: ((id: string) => Promise<PluginAuditView | undefined>) | undefined;
+  onSetPluginEnabled?: ((id: string, enabled: boolean) => void) | undefined;
   /** 从工作流路由进来时默认停在流程这一档，否则停在第一档。 */
   defaultTab?: 'experts' | 'skills' | 'workflows' | 'plugins';
 }) {
+  const [tab, setTab] = useState<string>(props.defaultTab ?? 'experts');
+  const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ kind: AssetKind; name: string; body: string } | null>(
     null,
   );
@@ -37,44 +55,49 @@ export function ConnectorsPane(props: {
     void openAssetEditor(kind, name, props.onReadAsset, setEditing);
   };
   const editable = props.onReadAsset !== undefined;
+  const onOpen = editable ? { onOpen: openAsset } : {};
   const teams = props.teams ?? [];
+  const listed = catalogItemsOf(
+    props.experts ?? [],
+    props.skills ?? [],
+    namedOnly(props.workflows ?? []),
+    query,
+  );
   return (
     <section data-view="connectors">
       <Tabs
-        defaultActiveKey={props.defaultTab ?? 'experts'}
+        activeKey={tab}
+        onChange={setTab}
+        tabBarExtraContent={
+          <CatalogTools
+            tab={tab}
+            query={query}
+            onQuery={setQuery}
+            installed={(props.skills ?? []).length}
+            {...(props.onWriteAsset === undefined
+              ? {}
+              : {
+                  onAddSkill: () => {
+                    setEditing({ kind: 'skill', name: '', body: '' });
+                  },
+                })}
+          />
+        }
         items={[
           {
             key: 'experts',
             label: <span data-tab="experts">专家</span>,
-            children: (
-              <AssetGrid
-                kind="expert"
-                ids={props.experts ?? []}
-                {...(editable ? { onOpen: openAsset } : {})}
-              />
-            ),
+            children: <ExpertGrid items={listed.experts} {...onOpen} />,
           },
           {
             key: 'skills',
             label: <span data-tab="skills">技能</span>,
-            children: (
-              <AssetGrid
-                kind="skill"
-                ids={props.skills ?? []}
-                {...(editable ? { onOpen: openAsset } : {})}
-              />
-            ),
+            children: <SkillCatalog items={listed.skills} {...onOpen} />,
           },
           {
             key: 'workflows',
             label: <span data-tab="workflows">流程</span>,
-            children: (
-              <AssetGrid
-                kind="workflow"
-                ids={props.workflows ?? []}
-                {...(editable ? { onOpen: openAsset } : {})}
-              />
-            ),
+            children: <WorkflowGrid items={listed.workflows} {...onOpen} />,
           },
           {
             key: 'plugins',
@@ -83,7 +106,15 @@ export function ConnectorsPane(props: {
                 插件
               </span>
             ),
-            children: <PluginGrid plugins={props.plugins ?? []} />,
+            children: (
+              <PluginPane
+                plugins={props.plugins ?? []}
+                {...(props.onAuditPlugin === undefined ? {} : { onAudit: props.onAuditPlugin })}
+                {...(props.onSetPluginEnabled === undefined
+                  ? {}
+                  : { onSetEnabled: props.onSetPluginEnabled })}
+              />
+            ),
           },
           ...(teams.length > 0
             ? [
@@ -101,9 +132,9 @@ export function ConnectorsPane(props: {
           kind={editing.kind}
           name={editing.name}
           body={editing.body}
-          onSave={(body) => {
+          onSave={(body, name) => {
             setEditing(null);
-            props.onWriteAsset?.(editing.kind, editing.name, body);
+            props.onWriteAsset?.(editing.kind, name, body);
           }}
           onClose={() => {
             setEditing(null);
@@ -134,104 +165,7 @@ async function openAssetEditor(
   setEditing({ kind, name, body });
 }
 
-/**
- * 一份资产的正文编辑器。写在本文件里，不另开模块——避免再依赖工作区里未入库的文件。
- *
- * **必须说清写到哪一层。** 读到的很可能是内置的那一份，而保存**只写进当前工作区**。
- */
-function AssetEditor(props: {
-  kind: AssetKind;
-  name: string;
-  body: string;
-  onSave: (body: string) => void;
-  onClose: () => void;
-}) {
-  const [draft, setDraft] = useState(props.body);
-  return (
-    <Modal
-      open
-      centered
-      width={760}
-      title={props.name}
-      onCancel={props.onClose}
-      footer={
-        <Button type="primary" data-asset-save={props.name} onClick={() => props.onSave(draft)}>
-          保存到当前工作区
-        </Button>
-      }
-    >
-      <div
-        data-asset-editor={props.name}
-        data-asset-editor-kind={props.kind}
-        data-asset-write-scope="workspace"
-      >
-        <p className={styles.hint}>
-          保存只写入当前工作区这一层。与内置或用户级的同名资产重名时，工作区这一份会盖住
-          它们，而那两层原样不动。
-        </p>
-        <textarea
-          data-asset-body="true"
-          value={draft}
-          onChange={(event) => {
-            setDraft(event.currentTarget.value);
-          }}
-        />
-      </div>
-    </Modal>
-  );
-}
-
-function AssetGrid(props: {
-  kind: AssetKind;
-  ids: readonly string[];
-  onOpen?: (kind: AssetKind, name: string) => void;
-}) {
-  if (props.ids.length === 0) {
-    return <Empty data-testid="asset-empty" data-asset-empty={props.kind} />;
-  }
-  const onOpen = props.onOpen;
-  return (
-    <div className={styles.grid}>
-      {props.ids.map((id) => (
-        <Card
-          key={id}
-          className={styles.card ?? ''}
-          data-connector-card="true"
-          data-connector-kind={props.kind}
-          data-asset-id={id}
-          {...(onOpen === undefined
-            ? {}
-            : {
-                onClick: () => {
-                  onOpen(props.kind, id);
-                },
-              })}
-        >
-          {id}
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function PluginGrid(props: { plugins: readonly PluginRow[] }) {
-  if (props.plugins.length === 0) {
-    return <Empty />;
-  }
-  return (
-    <div className={styles.grid}>
-      {props.plugins.map((plugin) => (
-        <Card
-          key={plugin.id}
-          className={styles.card ?? ''}
-          data-connector-card="true"
-          data-connector-kind="plugin"
-          data-plugin={plugin.id}
-          data-plugin-enabled={String(plugin.enabled)}
-        >
-          {plugin.id}
-        </Card>
-      ))}
-    </div>
-  );
+/** 只有名字的那类（工作流）借道同一个网格：一处渲染，四个页签长得一样。 */
+function namedOnly(names: readonly string[]): readonly ListedAsset[] {
+  return names.map((name) => ({ name }));
 }

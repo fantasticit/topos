@@ -51,4 +51,12 @@ describe('资料库扁表', () => {
     render(<LibraryPane items={[ROW]} />);
     expect(screen.queryAllByTestId('library-workspace')).toHaveLength(0);
   });
+
+  it('时间给人看短格式，测试只认时间戳属性', () => {
+    render(<LibraryPane items={[ROW]} />);
+    expect(
+      document.querySelector('[data-library-id="a1"]')?.getAttribute('data-library-time'),
+    ).toBe('1');
+    expect(document.querySelector('[data-library-time-format="short"]')).not.toBeNull();
+  });
 });

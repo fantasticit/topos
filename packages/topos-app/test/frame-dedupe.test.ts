@@ -60,6 +60,66 @@ describe('去重的作用域是一次运行', () => {
 });
 
 /**
+ * **行标识也得跟着运行走。**
+ *
+ * 去重换过作用域了，行标识没换：它仍是 `${kind}-${seq}`，而序号每次运行从头数。
+ * 于是第二次运行的第 2 号帧编出的行叫 `think-2`，第一次那条也叫 `think-2`——
+ * 两条**不同的**行拿到同一个 React key。用户实测到的就是一屏
+ * `Encountered two children with the same key, 'think-2'`，而 React 对重复 key
+ * 的处置是"行为未定义"：复用错元素、丢掉更新，长对话里越滚越乱。
+ */
+describe('行标识的作用域也是一次运行', () => {
+  const reasoning = (runId: string, seq: number, text: string) =>
+    ({
+      kind: 'event',
+      runId,
+      seq,
+      event: { type: 'message.delta', channel: 'reasoning', text },
+    }) as never;
+  const end = (runId: string, seq: number) =>
+    ({
+      kind: 'event',
+      runId,
+      seq,
+      event: { type: 'message.end', channel: 'reasoning' },
+    }) as never;
+
+  it('两次运行各自的思考行不撞标识', () => {
+    const state = feed(emptyTranscript(), [
+      reasoning('run-1', 2, '第一轮在想'),
+      end('run-1', 3),
+      reasoning('run-2', 2, '第二轮在想'),
+    ]);
+
+    const ids = state.rows.map((row) => row.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('用户行与未知事件行同样不撞', () => {
+    const notice = (runId: string, seq: number, message: string) =>
+      ({
+        kind: 'event',
+        runId,
+        seq,
+        event: { type: 'notice', code: 'topos.replay.user-turn', message },
+      }) as never;
+    const unknown = (runId: string, seq: number) =>
+      ({ kind: 'event', runId, seq, event: { type: 'zoink.frobnicate' } }) as never;
+
+    const state = feed(emptyTranscript(), [
+      notice('run-1', 1, '第一句'),
+      unknown('run-1', 4),
+      notice('run-2', 1, '第二句'),
+      unknown('run-2', 4),
+    ]);
+
+    const ids = state.rows.map((row) => row.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+/**
  * **重连会让服务端再回放一遍历史，转录不许翻倍。**
  *
  * sidecar 重启、网络抖一下，客户端都会重新 `attach`；而服务端只要内存里没有这个

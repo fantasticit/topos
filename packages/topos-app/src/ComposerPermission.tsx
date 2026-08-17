@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from 'antd';
 import { ChevronDown, ChevronUp, Shield } from 'lucide-react';
 
 import type { AppState } from './app-state.js';
@@ -18,9 +19,9 @@ export function ComposerPermission(props: {
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
     <div className={styles.wrap} ref={root}>
-      <button
-        type="button"
-        className={styles.pill}
+      <Button
+        type="text"
+        className={styles.pill ?? ''}
         data-permission-pick="true"
         data-sandbox-mode={props.sandboxMode}
         aria-expanded={open}
@@ -31,15 +32,16 @@ export function ComposerPermission(props: {
         <Shield size={14} />
         <span className={styles.label}>{sandboxLabel(props.sandboxMode)}</span>
         <Chevron size={14} />
-      </button>
+      </Button>
       {open ? (
         <div className={styles.panel} data-permission-menu="true">
           <p className={styles.note}>当前操作在安全沙箱约束内进行，超出范围会请求你的允许。</p>
           <div className={styles.actions}>
             {SANDBOX_CHOICES.map((mode) => (
-              <button
+              <Button
                 key={mode}
-                type="button"
+                type="text"
+                block
                 className={cx(styles.row, mode === props.sandboxMode && styles.rowActive)}
                 data-sandbox-option={mode}
                 onClick={() => {
@@ -48,7 +50,7 @@ export function ComposerPermission(props: {
                 }}
               >
                 {sandboxLabel(mode)}
-              </button>
+              </Button>
             ))}
           </div>
         </div>

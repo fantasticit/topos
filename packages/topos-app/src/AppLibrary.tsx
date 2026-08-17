@@ -41,7 +41,9 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
     dataIndex: 'createdAt',
     key: 'createdAt',
     width: 180,
-    render: (value: number) => new Date(value).toISOString(),
+    render: (value: number) => (
+      <span data-library-time-format="short">{formatLibraryTime(value)}</span>
+    ),
   },
   { title: '大小', dataIndex: 'bytes', key: 'bytes', width: 96 },
 ];
@@ -61,6 +63,10 @@ export function LibraryPane(props: {
    * 而界面对此一个字都说不出来。这一路正是为回答它写的。
    */
   onExplain?: ((id: string) => Promise<ArtifactExplanation | undefined>) | undefined;
+  /**
+   * 切类型时问宿主。**不给就只在本地滤**：无宿主的用例仍能收窄已灌进页的那份表。
+   */
+  onKindChange?: ((kind: string) => void) | undefined;
 }) {
   const items = props.items ?? EMPTY_LIBRARY;
   const [kind, setKind] = useState('');
@@ -82,7 +88,9 @@ export function LibraryPane(props: {
             popupMatchSelectWidth
             placement="bottomLeft"
             onChange={(next) => {
-              setKind(next === 'all' ? '' : next);
+              const kind = next === 'all' ? '' : next;
+              setKind(kind);
+              props.onKindChange?.(kind);
             }}
             options={KIND_OPTIONS}
           />
@@ -114,7 +122,7 @@ export function LibraryPane(props: {
           dataSource={[...visible]}
           onRow={(item) =>
             libraryRowProps(item, () => {
-              void openRow(item, props, setPreview, setExplained);
+              void openLibraryRow(item, props, setPreview, setExplained);
             })
           }
         />
@@ -165,7 +173,7 @@ function libraryRowProps(item: LibraryRow, onOpen: () => void): LibraryRowDom {
  * **可用的那一行取回落空时也退回去问解释**：列表是一份快照，列完之后它可能刚好被
  * 清理掉。此时静默什么都不做，就又回到了原来那个哑巴状态。
  */
-async function openRow(
+export async function openLibraryRow(
   item: LibraryRow,
   handlers: {
     onRetrieve?: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined;
@@ -192,7 +200,7 @@ async function openRow(
  * 一份产物的结局。三种结局在 `data-explain-kind` 上分得开——它们的后续处置完全不同：
  * 可用的能取回，已清理的只剩元数据，不存在的说明标识本身就错了。
  */
-function ExplainOverlay(props: { explained: ArtifactExplanation; onClose: () => void }) {
+export function ExplainOverlay(props: { explained: ArtifactExplanation; onClose: () => void }) {
   return (
     <Modal
       open
@@ -218,7 +226,7 @@ function ExplainOverlay(props: { explained: ArtifactExplanation; onClose: () => 
   );
 }
 
-function PreviewOverlay(props: {
+export function PreviewOverlay(props: {
   item: RetrievedPayload & { id: string; name: string };
   onClose: () => void;
 }) {
@@ -290,4 +298,10 @@ export function filterLibrary(
     }
     return needle === '' || item.name.toLowerCase().includes(needle);
   });
+}
+
+function formatLibraryTime(value: number): string {
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(
+    new Date(value),
+  );
 }

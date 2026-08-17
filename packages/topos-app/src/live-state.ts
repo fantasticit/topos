@@ -2,11 +2,13 @@ import type { UiSession } from './app-state.js';
 import {
   withoutRequest,
   type PendingRequest,
+  type RequestOutcomeEntry,
   type RequestOutcomeStatus,
 } from './pending-request.js';
-import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { decodeServerFrame, type ServerFrame } from '@topos/core/protocol';
+
+import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
 
 export type SessionPhase = UiSession['phase'];
 
@@ -34,6 +36,11 @@ export interface ListedModel {
 
 export interface LibraryRow {
   readonly id: string;
+  /**
+   * 这件产物来自哪个工作空间。**只有跨空间那一档才有**——单空间那一档里所有行都
+   * 来自同一个地方，带上它是噪声。
+   */
+  readonly workspaceId?: string | undefined;
   readonly name: string;
   readonly kind: string;
   readonly status: string;
@@ -41,6 +48,17 @@ export interface LibraryRow {
   readonly createdAt: number;
   readonly mediaType: string;
   readonly sessionId: string;
+}
+
+/**
+ * 清单里的一条技能 / 专家：名字 + 一句话适用时机。
+ *
+ * **描述可能没有**——工作区里躺着用户手写的、没有 frontmatter 的技能，抠不出描述
+ * 不等于它不存在。缺了描述照常显示这一条，只是少一行字。
+ */
+export interface ListedAsset {
+  readonly name: string;
+  readonly description?: string | undefined;
 }
 
 export interface PluginRow {
@@ -56,11 +74,20 @@ export interface LiveState {
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
   readonly library: readonly LibraryRow[];
-  readonly skills: readonly string[];
-  readonly experts: readonly string[];
-  readonly plugins: readonly PluginRow[];
+  readonly skills: readonly ListedAsset[];
+  readonly experts: readonly ListedAsset[];
+  /** 这个工作区里登记的团队名。 */
   readonly teams: readonly string[];
+  /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
   readonly board: TeamBoardData;
+  /**
+   * 工作区里的流程模板。**含解析不了的那些**——用户得看得见才改得动。
+   *
+   * 仍是名字数组：它走 `listNamedDirs` 而不是 `workflows.list()`，那个来源会
+   * 整份校验并**过滤掉坏模板**，正好和"看得见才改得动"相反。
+   */
+  readonly workflows: readonly string[];
+  readonly plugins: readonly PluginRow[];
   /**
    * host 当前**真正打开**的那个工作区。
    *
@@ -70,12 +97,20 @@ export interface LiveState {
    */
   readonly openedWorkspaceId: string | null;
   readonly connected: boolean;
+  /** 上一条失败的机器可读码（`SESSION_LOCKED` 一类）。没有就是空串。 */
+  readonly lastErrorCode: string;
+  /**
+   * 用户最后发出去的那句话。
+   *
+   * 「强制接管」之后要**把它重发**——不留着的话用户得自己再打一遍，而他刚打过。
+   */
+  readonly lastUserText: string;
   readonly lastError: string;
 }
 
 export type LiveAction =
   | { readonly type: 'connected'; readonly connected: boolean }
-  | { readonly type: 'error'; readonly message: string }
+  | { readonly type: 'error'; readonly message: string; readonly code?: string | undefined }
   | {
       readonly type: 'hydrate';
       readonly openedWorkspaceId?: string | undefined;
@@ -84,11 +119,12 @@ export type LiveAction =
       readonly models?: readonly ListedModel[];
       readonly currentModelId?: string | null;
       readonly library?: readonly LibraryRow[];
-      readonly skills?: readonly string[];
-      readonly experts?: readonly string[];
-      readonly plugins?: readonly PluginRow[];
+      readonly skills?: readonly ListedAsset[];
+      readonly experts?: readonly ListedAsset[];
       readonly teams?: readonly string[];
       readonly board?: TeamBoardData;
+      readonly workflows?: readonly string[];
+      readonly plugins?: readonly PluginRow[];
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
@@ -97,6 +133,10 @@ export type LiveAction =
       readonly sessionId: string;
       readonly requestId: string;
       readonly status?: RequestOutcomeStatus;
+      /** 用户答出来的那句话。**带了才把落点写成对象**，否则维持裸状态串。 */
+      readonly value?: string;
+      /** 选的是哪一项。只有选择题有。 */
+      readonly choiceId?: string;
     }
   | { readonly type: 'local-user'; readonly sessionId: string; readonly text: string };
 
@@ -133,13 +173,37 @@ export function emptyLive(): LiveState {
     library: [],
     skills: [],
     experts: [],
-    plugins: [],
     teams: [],
     board: emptyBoard(),
+    workflows: [],
+    plugins: [],
     openedWorkspaceId: null,
     connected: false,
+    lastErrorCode: '',
+    lastUserText: '',
     lastError: '',
   };
+}
+
+/**
+ * 只覆盖**这次带了值**的那些键。
+ *
+ * `undefined` 的语义是"这一问没问"，不是"把它清空"——一次只拉了会话列表的
+ * `hydrate` 不该顺手把技能清单抹掉。
+ *
+ * 写成循环而不是十二个 `...(x === undefined ? {} : { x })`：每多一个字段就多一个
+ * 三元、多一分圈复杂度，而它们表达的是同一件事。加到第十二个时 `reduceLive`
+ * 撞上了复杂度上限。
+ */
+function patched(state: LiveState, action: Record<string, unknown>): LiveState {
+  const next: Record<string, unknown> = { ...state };
+  for (const [key, value] of Object.entries(action)) {
+    // `type` 是动作的标签，不是状态的字段。
+    if (key !== 'type' && value !== undefined) {
+      next[key] = value;
+    }
+  }
+  return next as unknown as LiveState;
 }
 
 export function reduceLive(state: LiveState, action: LiveAction): LiveState {
@@ -148,37 +212,31 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
       ...state,
       connected: action.connected,
       lastError: action.connected ? '' : state.lastError,
+      lastErrorCode: action.connected ? '' : state.lastErrorCode,
     };
   }
   if (action.type === 'error') {
-    return { ...state, lastError: action.message };
+    /*
+     * 码要一路带到界面：它决定"该不该摆那个强制接管按钮"。靠匹配中文来判，
+     * 文案改一次那个按钮就悄悄消失了——而它是用户撞上会话被占用时唯一的出路。
+     */
+    return { ...state, lastError: action.message, lastErrorCode: action.code ?? '' };
   }
   if (action.type === 'hydrate') {
-    return {
-      ...state,
-      ...(action.sessions === undefined ? {} : { sessions: action.sessions }),
-      ...(action.workspaces === undefined ? {} : { workspaces: action.workspaces }),
-      ...(action.models === undefined ? {} : { models: action.models }),
-      ...(action.currentModelId === undefined ? {} : { currentModelId: action.currentModelId }),
-      ...(action.library === undefined ? {} : { library: action.library }),
-      ...(action.skills === undefined ? {} : { skills: action.skills }),
-      ...(action.experts === undefined ? {} : { experts: action.experts }),
-      ...(action.plugins === undefined ? {} : { plugins: action.plugins }),
-      ...(action.teams === undefined ? {} : { teams: action.teams }),
-      ...(action.board === undefined ? {} : { board: action.board }),
-      ...(action.openedWorkspaceId === undefined
-        ? {}
-        : { openedWorkspaceId: action.openedWorkspaceId }),
-    };
+    const next = patched(state, action);
+    if (action.sessions === undefined) {
+      return next;
+    }
+    return { ...next, sessions: keepSessionTitles(state.sessions, next.sessions) };
   }
   if (action.type === 'put-session') {
     return upsertSession(state, action.session);
   }
   if (action.type === 'local-user') {
-    return appendLocalUser(state, action.sessionId, action.text);
+    return { ...appendLocalUser(state, action.sessionId, action.text), lastUserText: action.text };
   }
   if (action.type === 'answered') {
-    const status = action.status ?? 'answered';
+    const outcome = outcomeEntryOf(action);
     return {
       ...state,
       sessions: state.sessions.map((session) =>
@@ -186,13 +244,31 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
           ? {
               ...session,
               pendingRequests: withoutRequest(session.pendingRequests, action.requestId),
-              requestOutcomes: { ...session.requestOutcomes, [action.requestId]: status },
+              requestOutcomes: { ...session.requestOutcomes, [action.requestId]: outcome },
             }
           : session,
       ),
     };
   }
   return applyEnvelope(state, action.envelope);
+}
+
+/**
+ * 把一次出队压成落点。
+ *
+ * **没有答案值就还写裸状态串**：形状不变的那一半就真的不变，既有会话状态与
+ * 用例里的字面量不必跟着改。
+ */
+function outcomeEntryOf(action: Extract<LiveAction, { type: 'answered' }>): RequestOutcomeEntry {
+  const status = action.status ?? 'answered';
+  if (action.value === undefined && action.choiceId === undefined) {
+    return status;
+  }
+  return {
+    status,
+    ...(action.value === undefined ? {} : { value: action.value }),
+    ...(action.choiceId === undefined ? {} : { choiceId: action.choiceId }),
+  };
 }
 
 export function upsertSession(state: LiveState, session: UiSession): LiveState {
@@ -202,6 +278,23 @@ export function upsertSession(state: LiveState, session: UiSession): LiveState {
       ? { ...state.transcripts, [session.sessionId]: emptyTranscript() }
       : state.transcripts;
   return { ...state, sessions: [...without, session], transcripts };
+}
+
+function keepSessionTitles(
+  current: readonly UiSession[],
+  incoming: readonly UiSession[],
+): readonly UiSession[] {
+  const previous = new Map(current.map((session) => [session.sessionId, session.preview]));
+  return incoming.map((session) => {
+    if (session.preview !== undefined && session.preview !== '') {
+      return session;
+    }
+    const kept = previous.get(session.sessionId);
+    if (kept === undefined || kept === '') {
+      return session;
+    }
+    return { ...session, preview: kept };
+  });
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {

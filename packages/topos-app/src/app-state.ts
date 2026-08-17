@@ -1,8 +1,10 @@
+import { DEFAULT_APPEARANCE, type Appearance } from './appearance.js';
+import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from './skin.js';
 import type { MainRoute } from './nav.js';
 import {
   withoutRequest,
   type PendingRequest,
-  type RequestOutcomeStatus,
+  type RequestOutcomeEntry,
 } from './pending-request.js';
 
 export interface UiSession {
@@ -10,7 +12,8 @@ export interface UiSession {
   readonly workspaceId: string;
   readonly phase: 'idle' | 'running' | 'queued' | 'needs-input' | 'error';
   readonly pendingRequests: readonly PendingRequest[];
-  readonly requestOutcomes?: Readonly<Record<string, RequestOutcomeStatus>>;
+  /** 每一问的落点。**两种形态**：老的裸状态串与带答案值的对象，读时走归一。 */
+  readonly requestOutcomes?: Readonly<Record<string, RequestOutcomeEntry>>;
   readonly preview?: string | undefined;
 }
 
@@ -19,6 +22,10 @@ export interface AppState {
   readonly overlay: 'none' | 'settings';
   readonly route: MainRoute;
   readonly scheme: 'light' | 'dark';
+  readonly font: Appearance['font'];
+  readonly typeSize: Appearance['typeSize'];
+  readonly skin: SkinManifest;
+  readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
   readonly sandboxMode: 'read-only' | 'workspace-write';
   readonly workspaceId: string;
@@ -31,6 +38,10 @@ export function initialState(): AppState {
     overlay: 'none',
     route: 'launchpad',
     scheme: 'light',
+    font: DEFAULT_APPEARANCE.font,
+    typeSize: DEFAULT_APPEARANCE.typeSize,
+    skin: NATIVE_SKIN,
+    skins: [],
     sessions: [],
     sandboxMode: 'workspace-write',
     workspaceId: '',
@@ -44,6 +55,19 @@ export type AppAction =
   | { readonly type: 'select-session'; readonly sessionId: string }
   | { readonly type: 'route'; readonly route: AppState['route'] }
   | { readonly type: 'scheme'; readonly scheme: AppState['scheme'] }
+  | { readonly type: 'appearance'; readonly appearance: Partial<Appearance> }
+  | { readonly type: 'skin'; readonly skin: SkinManifest }
+  | { readonly type: 'forget-skin'; readonly id: string }
+  | {
+      readonly type: 'hydrate-appearance';
+      readonly skins: readonly SkinManifest[];
+      readonly appearance?: {
+        readonly scheme?: AppState['scheme'];
+        readonly font?: string;
+        readonly typeSize?: number;
+        readonly skinId?: string;
+      };
+    }
   | { readonly type: 'sessions'; readonly sessions: readonly UiSession[] }
   | { readonly type: 'sandbox'; readonly sandboxMode: AppState['sandboxMode'] }
   | { readonly type: 'workspace'; readonly workspaceId: string }
@@ -75,6 +99,18 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
   if (action.type === 'scheme') {
     return { ...state, scheme: action.scheme };
   }
+  if (action.type === 'appearance') {
+    return patchAppearance(state, action.appearance);
+  }
+  if (action.type === 'skin') {
+    return selectSkin(state, action.skin);
+  }
+  if (action.type === 'forget-skin') {
+    return forgetSkin(state, action.id);
+  }
+  if (action.type === 'hydrate-appearance') {
+    return hydrateAppearance(state, action);
+  }
   if (action.type === 'sessions') {
     return { ...state, sessions: action.sessions };
   }
@@ -98,6 +134,67 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
         : session,
     ),
   };
+}
+
+function patchAppearance(state: AppState, appearance: Partial<Appearance>): AppState {
+  return {
+    ...state,
+    ...(appearance.font === undefined ? {} : { font: appearance.font }),
+    ...(appearance.typeSize === undefined ? {} : { typeSize: appearance.typeSize }),
+    ...(appearance.skin === undefined ? {} : { skin: appearance.skin }),
+  };
+}
+
+function selectSkin(state: AppState, skin: SkinManifest): AppState {
+  const skins =
+    skin.origin === 'user'
+      ? [skin, ...state.skins.filter((entry) => entry.id !== skin.id)]
+      : state.skins;
+  return {
+    ...state,
+    skin,
+    skins,
+    scheme: skin.origin === 'native' ? state.scheme : skin.appearance,
+  };
+}
+
+function hydrateAppearance(
+  state: AppState,
+  action: Extract<AppAction, { type: 'hydrate-appearance' }>,
+): AppState {
+  const appearance = action.appearance ?? {};
+  const skin =
+    state.skin.origin === 'user'
+      ? state.skin
+      : (action.skins.find((entry) => entry.id === appearance.skinId) ??
+        nativeSkinOf(appearance.skinId ?? '') ??
+        (appearance.skinId === undefined ? NATIVE_SKIN : state.skin));
+  return {
+    ...state,
+    skins: mergeSkins(action.skins, state.skin),
+    skin,
+    scheme: appearance.scheme ?? state.scheme,
+    font: appearance.font ?? state.font,
+    typeSize: appearance.typeSize ?? state.typeSize,
+  };
+}
+
+function mergeSkins(
+  loaded: readonly SkinManifest[],
+  current: SkinManifest,
+): readonly SkinManifest[] {
+  if (current.origin !== 'user' || loaded.some((entry) => entry.id === current.id)) {
+    return loaded;
+  }
+  return [current, ...loaded];
+}
+
+function forgetSkin(state: AppState, id: string): AppState {
+  const skins = state.skins.filter((entry) => entry.id !== id);
+  if (state.skin.id !== id) {
+    return { ...state, skins };
+  }
+  return { ...state, skins, skin: NATIVE_SKIN };
 }
 
 export interface LaunchpadAsset {

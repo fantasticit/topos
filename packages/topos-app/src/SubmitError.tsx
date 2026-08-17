@@ -1,0 +1,71 @@
+import { Alert, Button } from 'antd';
+
+import styles from './app-shell.module.css';
+
+/** 被别端握着时宿主给的码。界面靠它决定摆不摆接管入口——不靠匹配中文。 */
+export const SESSION_LOCKED_CODE = 'SESSION_LOCKED';
+
+/**
+ * 发不出去的那句话，摆在**输入框旁边**。
+ *
+ * 会话被另一端握着（`SESSION_LOCKED`）、模型档案不存在、宿主断了——这些失败此前
+ * 只渲染在滚动区的最顶上。长对话里用户在底部，那个位置在屏幕之外：话说了，
+ * 等于没说，用户看到的是"按了回车没有任何反应"。
+ *
+ * **可关掉**：读完了就该能收走，否则它一直挡在输入框上方。
+ */
+export interface SubmitErrorProps {
+  readonly message: string;
+  readonly code?: string | undefined;
+  readonly onDismiss?: (() => void) | undefined;
+  readonly onTakeover?: (() => void) | undefined;
+}
+
+export function SubmitError(props: SubmitErrorProps) {
+  if (props.message === '') {
+    return null;
+  }
+  const locked = props.code === SESSION_LOCKED_CODE;
+  return (
+    <Alert
+      type={locked ? 'warning' : 'error'}
+      showIcon
+      closable
+      className={styles.submitError ?? ''}
+      data-submit-error="true"
+      data-host-error="true"
+      {...(locked ? { 'data-session-locked': 'true' } : {})}
+      message={locked ? '这个对话正在另一个 Topos 窗口里进行。' : props.message}
+      description={locked ? <LockedDetail message={props.message} /> : undefined}
+      {...(locked && props.onTakeover !== undefined
+        ? { action: <TakeoverButton onTakeover={props.onTakeover} /> }
+        : {})}
+      onClose={() => {
+        props.onDismiss?.();
+      }}
+    />
+  );
+}
+
+/**
+ * 被占用时多说两句：**去哪儿找**，以及**抢过来的代价**。
+ *
+ * 宿主原话（含 pid）留着——它是排障时唯一的线索；但它排在人话后面，
+ * 因为用户先要知道该干什么。
+ */
+function LockedDetail(props: { message: string }) {
+  return (
+    <>
+      <div>关掉那个窗口再发，或者强制接管——接管之后另一端再发的话会写进同一份记录。</div>
+      <div className={styles.submitErrorRaw ?? ''}>{props.message}</div>
+    </>
+  );
+}
+
+function TakeoverButton(props: { onTakeover: () => void }) {
+  return (
+    <Button size="small" danger data-session-takeover="true" onClick={props.onTakeover}>
+      强制接管
+    </Button>
+  );
+}

@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { Input } from 'antd';
+import { Button, Input } from 'antd';
 import { ChevronDown, ChevronUp, Folder, FolderOpen, Plus, Search } from 'lucide-react';
 
+import { CreateWorkspaceModal } from './CreateWorkspaceModal.js';
+import { pickFolderPath } from './pick-folder.js';
 import { useDismiss } from './use-dismiss.js';
+import { workspaceIdFromPath } from './workspace-id.js';
 import styles from './composer-menu.module.css';
 
 export function ComposerWorkspace(props: {
@@ -12,6 +15,7 @@ export function ComposerWorkspace(props: {
   onCreate?: (workspaceId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const root = useDismiss(open, () => {
     setOpen(false);
@@ -23,9 +27,9 @@ export function ComposerWorkspace(props: {
   const Chevron = open ? ChevronUp : ChevronDown;
   return (
     <div className={styles.wrap} ref={root}>
-      <button
-        type="button"
-        className={styles.pill}
+      <Button
+        type="text"
+        className={styles.pill ?? ''}
         data-workspace-pick="true"
         data-workspace-id={props.workspaceId}
         aria-expanded={open}
@@ -37,7 +41,7 @@ export function ComposerWorkspace(props: {
         <Folder size={14} />
         <span className={styles.label}>{current?.name ?? ''}</span>
         <Chevron size={14} />
-      </button>
+      </Button>
       {open ? (
         <div className={styles.panel} data-workspace-menu="true">
           <Input
@@ -56,10 +60,11 @@ export function ComposerWorkspace(props: {
           />
           <div className={styles.list}>
             {visible.map((workspace) => (
-              <button
+              <Button
                 key={workspace.id}
-                type="button"
-                className={styles.row}
+                type="text"
+                block
+                className={styles.row ?? ''}
                 data-workspace-id={workspace.id}
                 onClick={() => {
                   props.onSelect(workspace.id);
@@ -68,39 +73,50 @@ export function ComposerWorkspace(props: {
               >
                 <Folder size={14} />
                 <span className={styles.name}>{workspace.name}</span>
-              </button>
+              </Button>
             ))}
           </div>
           {props.onCreate === undefined ? null : (
             <div className={styles.actions}>
-              <button
-                type="button"
-                className={styles.row}
+              <Button
+                type="text"
+                block
+                className={styles.row ?? ''}
                 data-workspace-create="true"
                 onClick={() => {
-                  askAndCreate(props.onCreate);
                   setOpen(false);
+                  setCreating(true);
                 }}
               >
                 <Plus size={14} />
                 <span>新建工作空间</span>
-              </button>
-              <button
-                type="button"
-                className={styles.row}
+              </Button>
+              <Button
+                type="text"
+                block
+                className={styles.row ?? ''}
                 data-workspace-open-folder="true"
                 onClick={() => {
-                  askAndCreate(props.onCreate);
                   setOpen(false);
+                  void openPickedFolder(props.onCreate);
                 }}
               >
                 <FolderOpen size={14} />
                 <span>打开本地文件夹</span>
-              </button>
+              </Button>
             </div>
           )}
         </div>
       ) : null}
+      {props.onCreate === undefined ? null : (
+        <CreateWorkspaceModal
+          open={creating}
+          onClose={() => {
+            setCreating(false);
+          }}
+          onConfirm={props.onCreate}
+        />
+      )}
     </div>
   );
 }
@@ -121,9 +137,12 @@ function matchingWorkspaces(
   return rows.filter((item) => `${item.id} ${item.name}`.toLowerCase().includes(needle));
 }
 
-function askAndCreate(create: ((workspaceId: string) => void) | undefined): void {
-  const name = window.prompt('工作区');
-  if (name !== null && name.trim() !== '') {
-    create?.(name.trim());
+async function openPickedFolder(
+  create: ((workspaceId: string) => void) | undefined,
+): Promise<void> {
+  const path = await pickFolderPath(window);
+  const workspaceId = path === undefined ? undefined : workspaceIdFromPath(path);
+  if (workspaceId !== undefined) {
+    create?.(workspaceId);
   }
 }

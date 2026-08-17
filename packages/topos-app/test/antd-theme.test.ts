@@ -1,16 +1,56 @@
 import { describe, expect, it } from 'vitest';
 
 import { antdTheme } from '@/antd-theme.js';
+import { surfaceFromSkin } from '@/skin.js';
 import { surfaceOf, type ColorScheme } from '@/theme.js';
 
+const pictured = {
+  accent: '#E0B458',
+  secondary: '#7A86D8',
+  surface: '#171A2E',
+  text: '#F0E6C8',
+};
+
 describe('antd 主题', () => {
-  it('Select 选中项走 muted 面，焦点边不是 accent 反相', () => {
+  it('有壁纸时布局面透明，让根上的图露出来', () => {
+    const covered = antdTheme('dark').components?.Layout;
+    const surface = surfaceOf('dark');
+    expect([covered?.siderBg, covered?.bodyBg]).toEqual([surface.background, surface.card]);
+    const open = antdTheme('dark', 15, true).components?.Layout;
+    expect([open?.siderBg, open?.bodyBg]).toEqual(['transparent', 'transparent']);
+  });
+
+  it('皮肤四色种进算法种子和浮层实底，且与默认灰不同', () => {
+    const surface = surfaceFromSkin(pictured, 'dark');
+    const native = surfaceOf('dark');
+    const themed = antdTheme('dark', 15, true, surface);
+    expect([
+      themed.token?.colorBgBase,
+      themed.token?.colorTextBase,
+      themed.token?.colorPrimary,
+      themed.token?.colorBgElevated,
+    ]).toEqual([surface.card, surface.foreground, surface.brand, surface.card]);
+    expect(themed.token?.colorBgBase).not.toBe(native.card);
+    expect(themed.token?.colorPrimary).not.toBe(native.brand);
+    expect(themed.token?.colorBgLayout).toBe('transparent');
+    expect(antdTheme('light').token?.colorBgBase).toBe(surfaceOf('light').card);
+  });
+
+  it('Switch 主色走品牌色，不接默认成功绿', () => {
+    const surface = surfaceFromSkin(pictured, 'dark');
+    expect(antdTheme('dark', 15, false, surface).components?.Switch?.colorPrimary).toBe(
+      surface.brand,
+    );
+  });
+
+  it('Select 选中项走 background 弱底，焦点边不是 accent 反相', () => {
     for (const scheme of ['light', 'dark'] as const satisfies readonly ColorScheme[]) {
       const surface = surfaceOf(scheme);
       const select = antdTheme(scheme).components?.Select;
-      expect(select?.optionSelectedBg).toBe(surface.muted);
+      expect(select?.optionSelectedBg).toBe(surface.background);
       expect(select?.optionSelectedColor).toBe(surface.foreground);
-      expect(select?.optionActiveBg).toBe(surface.muted);
+      expect(select?.optionActiveBg).toBe(surface.background);
+      expect(select?.optionSelectedBg).not.toBe(surface.muted);
       expect(select?.activeBorderColor).toBe(surface.border);
       expect(select?.hoverBorderColor).toBe(surface.border);
       expect(select?.activeOutlineColor).toBe('transparent');

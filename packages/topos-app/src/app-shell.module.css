@@ -9,6 +9,15 @@
   background: hsl(var(--background));
 }
 
+:global(html[data-bg-image='on']) .root :global(.ant-layout),
+:global(html[data-bg-image='on']) .main {
+  background: transparent;
+}
+
+:global(html[data-bg-image='on']) .root :global(.ant-layout-sider) {
+  background: hsl(var(--background) / 0.4);
+}
+
 .frame {
   height: 100%;
   overflow: hidden;
@@ -58,4 +67,9 @@
   align-items: center;
   justify-content: center;
   gap: 28px;
+}
+
+/* 发不出去的那句话，摆在输入框上方——用户刚动作完，眼睛就在这儿。 */
+.submitError {
+  margin-bottom: 8px;
 }

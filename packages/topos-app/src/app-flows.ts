@@ -1,0 +1,282 @@
+import type { AppAction, AppState } from './app-state.js';
+import type { HostBridge } from './host-bridge.js';
+import {
+  retrievePayloadOf,
+  ensureWorkspace,
+  modelListOf,
+  startSession,
+  submitTurn,
+} from './host-commands.js';
+import type { RetrievedPayload } from './AppLibrary.js';
+import type { AssetKind } from './asset-commands.js';
+import type { HostActions } from './host-actions.js';
+import type { LiveAction } from './live-state.js';
+import type { SubmitErrorProps } from './SubmitError.js';
+import type { buildPayload } from './slash.js';
+
+/**
+ * 用户按下去之后要跑一串的那几件事：开一个会话、发一段话、存一份模型档案。
+ *
+ * 它们从 `App.tsx` 里搬出来（那份文件已到 500 行上限）——都是**不含 JSX 的编排**：
+ * 一次动作 → 几次 RPC → 几个 action。放在组件文件里只会让那份文件继续长，
+ * 而它们本来就与"长什么样"无关。
+ */
+export async function createLiveSession(
+  bridge: HostBridge | undefined,
+  workspaceId: string,
+  workspaces: readonly { id: string; name: string }[],
+  dispatch: (action: AppAction) => void,
+  dispatchLive: (action: LiveAction) => void,
+): Promise<void> {
+  dispatch({ type: 'route', route: 'launchpad' });
+  if (bridge === undefined) {
+    return;
+  }
+  try {
+    const workspace = await ensureWorkspace(bridge, workspaceId, workspaces);
+    const session = await startSession(bridge, workspace.id);
+    dispatchLive({ type: 'put-session', session });
+    dispatchLive({
+      type: 'hydrate',
+      workspaces: workspaces.some((item) => item.id === workspace.id)
+        ? workspaces
+        : [...workspaces, workspace],
+    });
+    dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
+  } catch (error) {
+    dispatchLive({ type: 'error', message: messageOf(error) });
+  }
+}
+
+export async function sendLive(
+  bridge: HostBridge | undefined,
+  state: AppState,
+  workspaces: readonly { id: string; name: string }[],
+  payload: ReturnType<typeof buildPayload>,
+  dispatch: (action: AppAction) => void,
+  dispatchLive: (action: LiveAction) => void,
+): Promise<void> {
+  if (bridge === undefined) {
+    dispatchLive({ type: 'error', message: '未连接宿主。' });
+    return;
+  }
+  try {
+    const workspace = await ensureWorkspace(
+      bridge,
+      payload.workspaceId || state.workspaceId,
+      workspaces,
+    );
+    dispatch({ type: 'workspace', workspaceId: workspace.id });
+    let sessionId = state.currentSessionId;
+    if (sessionId === null) {
+      const session = await startSession(bridge, workspace.id);
+      dispatchLive({ type: 'put-session', session });
+      dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
+      sessionId = session.sessionId;
+    }
+    dispatchLive({ type: 'local-user', sessionId, text: payload.text });
+    dispatch({ type: 'route', route: 'transcript' });
+    await submitTurn(bridge, sessionId, payload.text, payload.sandboxMode, payload.modelProfileId);
+  } catch (error) {
+    dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
+  }
+}
+
+export async function saveModel(
+  bridge: HostBridge,
+  draft: Record<string, unknown>,
+  dispatchLive: (action: LiveAction) => void,
+): Promise<void> {
+  try {
+    await bridge.call('model.upsert', draft);
+    await bridge.call('model.select', { profileId: String(draft.id) });
+    const listed = modelListOf(await bridge.call('model.list'));
+    dispatchLive({ type: 'hydrate', models: listed.models, currentModelId: listed.currentModelId });
+  } catch (error) {
+    dispatchLive({ type: 'error', message: messageOf(error) });
+  }
+}
+
+/**
+ * 「强制接管」按钮那组入参，绑好当前上下文。
+ *
+ * 抽出来是因为 `App.tsx` 已到 500 行上限，而这本来就是编排：把界面手里的几样
+ * 东西凑成一次动作，与"长什么样"无关。
+ */
+export function submitErrorOf(parts: {
+  readonly live: { lastError: string; lastErrorCode: string; lastUserText: string };
+  readonly bridge: HostBridge | undefined;
+  readonly sessionId: string | null;
+  readonly sandboxMode: string;
+  readonly dispatchLive: (action: LiveAction) => void;
+}): SubmitErrorProps {
+  return {
+    message: parts.live.lastError,
+    code: parts.live.lastErrorCode,
+    onDismiss: () => {
+      parts.dispatchLive({ type: 'error', message: '' });
+    },
+    onTakeover: () => {
+      void takeoverAndResend(
+        parts.bridge,
+        parts.sessionId,
+        parts.live.lastUserText,
+        parts.sandboxMode,
+        parts.dispatchLive,
+      );
+    },
+  };
+}
+
+/**
+ * 强制接管一条被别端握着的会话，**然后把刚才那句重发**。
+ *
+ * 不重发的话用户得自己再打一遍——而他刚打过，那句话还在他脑子里，界面上却没了。
+ * 接管本身是一次有代价的决定（两个写者可能写同一份日志），所以它由用户点出来；
+ * 但点完之后该发生的事应当一次做完。
+ */
+export async function takeoverAndResend(
+  bridge: HostBridge | undefined,
+  sessionId: string | null,
+  text: string,
+  sandboxMode: string,
+  dispatchLive: (action: LiveAction) => void,
+): Promise<void> {
+  if (bridge === undefined || sessionId === null) {
+    return;
+  }
+  try {
+    await bridge.call('session.takeover', { sessionId });
+    // 先把那条提示收掉：接管成功之后它已经不成立了，留着是在说一句假话。
+    dispatchLive({ type: 'error', message: '' });
+    await submitTurn(bridge, sessionId, text, sandboxMode);
+  } catch (error) {
+    dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
+  }
+}
+
+/**
+ * 宿主给的**机器可读码**（`control.ts` 的 `failure` 把它放进 `data.code`）。
+ *
+ * 界面靠它决定摆不摆「强制接管」那个按钮。不靠匹配中文——文案改一次，
+ * 用户撞上会话被占用时唯一的出路就悄悄没了。
+ */
+export function codeOf(error: unknown): string | undefined {
+  const data = (error as { data?: unknown })?.data;
+  if (typeof data !== 'object' || data === null) {
+    return undefined;
+  }
+  const code = (data as { code?: unknown }).code;
+  return typeof code === 'string' ? code : undefined;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 连接器页那组回调：**给了能力才给入口**。
+ *
+ * 抽出来不只是省行数——`{...(actions === undefined ? {} : {…})}` 这个模式在
+ * `Shell` 里重复一次就多一层嵌套，而它们表达的是同一句话："没有这个能力，
+ * 那个按钮就不该出现"。
+ */
+export function connectorHandlers(actions: HostActions | undefined) {
+  if (actions === undefined) {
+    return {};
+  }
+  return {
+    onReadAsset: actions.readAsset,
+    onWriteAsset: (kind: AssetKind, name: string, body: string) => {
+      void actions.writeAsset(kind, name, body);
+    },
+    onAuditPlugin: actions.auditPlugin,
+    onSetPluginEnabled: (id: string, enabled: boolean) => {
+      void actions.setPluginEnabled(id, enabled);
+    },
+  };
+}
+
+/** 资料库那组回调，同上。 */
+export function libraryHandlers(actions: HostActions | undefined) {
+  if (actions === undefined) {
+    return {};
+  }
+  return {
+    onExplain: actions.explainArtifact,
+    onKindChange: (kind: string) => {
+      void actions.searchArtifacts(kind);
+    },
+  };
+}
+
+/** 侧栏那组回调，同上。 */
+export function sidebarHandlers(actions: HostActions | undefined) {
+  return actions === undefined
+    ? {}
+    : {
+        onArchiveSession: (sessionId: string) => {
+          void actions.archiveSession(sessionId);
+        },
+      };
+}
+
+/**
+ * 取回一件产物的内容。
+ *
+ * 调用方注入的那份优先（用例注入的就是它）；没有 bridge 时给 `undefined` 而不是
+ * 抛错——那只表示"这会儿取不了"，不是一次故障。
+ */
+export async function retrieveArtifact(
+  bridge: HostBridge | undefined,
+  id: string,
+  injected: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined,
+): Promise<RetrievedPayload | undefined> {
+  if (injected !== undefined) {
+    return injected(id);
+  }
+  if (bridge === undefined) {
+    return undefined;
+  }
+  return retrievePayloadOf(await bridge.call('library.retrieve', { id }));
+}
+
+export function composerPlacementOf(
+  route: AppState['route'],
+): 'launchpad' | 'transcript' | 'hidden' {
+  if (route === 'launchpad') {
+    return 'launchpad';
+  }
+  if (route === 'transcript') {
+    return 'transcript';
+  }
+  return 'hidden';
+}
+
+/**
+ * 顶栏中间那格：只有真正在一段对话里才有标题可写。其它页（资料库、插件）
+ * 写一句空的"对话"是噪声。
+ */
+export function topbarThreadOf(
+  route: AppState['route'],
+  // `exactOptionalPropertyTypes` 下可选属性要**显式**带上 `undefined`，
+  // 否则 `UiSession`（它的 `preview` 是 `string | undefined`）传不进来，
+  // 而这条只在 `tsc -p tsconfig.build.json` 里才炸——`vite build` 走不到。
+  session: { readonly sessionId: string; readonly preview?: string | undefined } | undefined,
+): { threadId: string; threadTitle: string } | Record<string, never> {
+  if (route !== 'transcript' || session === undefined) {
+    return {};
+  }
+  const title = (session.preview ?? '').trim();
+  return {
+    threadId: session.sessionId,
+    threadTitle: title === '' ? session.sessionId : title,
+  };
+}
+
+export function answerOk(result: unknown): boolean {
+  if (typeof result !== 'object' || result === null) {
+    return false;
+  }
+  return (result as { ok?: unknown }).ok === true;
+}

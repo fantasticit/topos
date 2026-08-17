@@ -1,14 +1,17 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProcessCard } from '@/ProcessCard.js';
+import { TaskListCard } from '@/TaskListCard.js';
+import { TranscriptPane } from '@/AppTranscript.js';
 import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 afterEach(cleanup);
 
 function eventFrame(seq: number, event: Record<string, unknown>): ServerFrame {
-  return { v: 1, runId: 'r', seq, ts: seq, kind: 'event', event } as ServerFrame;
+  return { v: 1, runId: 'r', seq, ts: seq, kind: 'event', event } as never;
 }
 
 const startedRoot = eventFrame(1, {
@@ -51,7 +54,7 @@ describe('子代理投影', () => {
     state = applyFrame(state, {
       ...statusFrame,
       event: { type: 'subagent.status', id: 'child', status: 'interrupted' },
-    });
+    } as never);
     expect(state.rows.find((row) => row.id === 'subagent-child')?.parentId).toBe('root');
     expect(state.rows.find((row) => row.id === 'subagent-child')?.status).toBe('interrupted');
   });
@@ -109,25 +112,6 @@ describe('过程卡片', () => {
     );
   });
 
-  it('任务卡保留焦点标记', () => {
-    render(
-      <ProcessCard
-        row={{
-          id: 'task-t1',
-          kind: 'task',
-          seq: 1,
-          frozen: false,
-          preview: '注册插件',
-          status: 'in_progress',
-          focused: true,
-        }}
-      />,
-    );
-    expect(document.querySelector('[data-row="task"]')?.getAttribute('data-work-focus')).toBe(
-      'true',
-    );
-  });
-
   it('interrupted 与 failed 分值', () => {
     const { unmount } = render(<ProcessCard row={{ ...subagentRow, status: 'interrupted' }} />);
     expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(
@@ -170,5 +154,156 @@ describe('过程卡片', () => {
     expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-parent')).toBe(
       'root',
     );
+  });
+});
+
+const toolRow: GuiRow = {
+  id: 'c1',
+  kind: 'tool',
+  callId: 'c1',
+  seq: 1,
+  frozen: false,
+  name: 'Write',
+  preview: '- 一\n- 二\n\n```sh\nls\n```',
+};
+
+describe('过程卡片可折叠', () => {
+  it('运行中的默认展开，点头部就收起', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<ProcessCard row={subagentRow} />);
+    expect(document.querySelector('[data-process-content]')).not.toBeNull();
+    await user.click(document.querySelector('[data-process-toggle]') as HTMLElement);
+    expect(document.querySelector('[data-process-content]')).toBeNull();
+  });
+
+  it('已完成的默认收起，点头部才展开', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<ProcessCard row={{ ...subagentRow, status: 'completed', frozen: true }} />);
+    expect(document.querySelector('[data-process-content]')).toBeNull();
+    await user.click(document.querySelector('[data-process-toggle]') as HTMLElement);
+    expect(document.querySelector('[data-process-content]')).not.toBeNull();
+  });
+
+  it('折叠状态各卡片各管各的，不是一个全局开关', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <>
+        <ProcessCard row={{ ...subagentRow, id: 'subagent-a', parentId: 'a' }} />
+        <ProcessCard row={{ ...subagentRow, id: 'subagent-b', parentId: 'b' }} />
+      </>,
+    );
+    const first = document.querySelector('[data-parent="a"]');
+    const second = document.querySelector('[data-parent="b"]');
+    await user.click(first?.querySelector('[data-process-toggle]') as HTMLElement);
+    expect(first?.querySelector('[data-process-content]')).toBeNull();
+    expect(second?.querySelector('[data-process-content]')).not.toBeNull();
+  });
+});
+
+describe('过程卡片的名字', () => {
+  it('认得的工具名换成中文名', () => {
+    render(<ProcessCard row={{ ...toolRow, name: 'ask_user' }} />);
+    expect(document.querySelector('[data-process-title]')?.getAttribute('data-process-title')).toBe(
+      '向用户提问',
+    );
+  });
+
+  it('认不出的工具名原样显示，不硬造', () => {
+    render(<ProcessCard row={{ ...toolRow, name: 'zoink_frobnicate' }} />);
+    expect(document.querySelector('[data-process-title]')?.getAttribute('data-process-title')).toBe(
+      'zoink_frobnicate',
+    );
+  });
+});
+
+describe('过程卡片详情走 markdown', () => {
+  it('工具输出里的列表与代码块解析成结构，不是一坨纯文本', () => {
+    render(<ProcessCard row={toolRow} />);
+    expect(document.querySelectorAll('[data-process-content] li')).toHaveLength(2);
+    expect(document.querySelector('[data-process-content] pre code')).not.toBeNull();
+  });
+
+  it('入参那一行不进渲染器，照旧一行字', () => {
+    render(<ProcessCard row={{ ...toolRow, detailKind: 'plain' }} />);
+    expect(document.querySelectorAll('[data-process-content] li')).toHaveLength(0);
+    expect(document.querySelector('[data-process-content] pre code')).toBeNull();
+  });
+
+  it('执行命令的终端输出不当链接解析', () => {
+    render(
+      <ProcessCard
+        row={{
+          ...toolRow,
+          name: 'Bash',
+          preview: 'curl -I https://127.0.0.1:8080 200',
+        }}
+      />,
+    );
+    expect(
+      document.querySelector('[data-process-detail]')?.getAttribute('data-process-detail'),
+    ).toBe('plain');
+    expect(document.querySelector('[data-process-content] a')).toBeNull();
+  });
+
+  it('Bash 输出进转录时标明 plain，不让渲染层事后再猜', () => {
+    const state = applyFrame(
+      emptyTranscript(),
+      eventFrame(1, {
+        type: 'tool.started',
+        callId: 'c1',
+        name: 'Bash',
+        text: 'curl 200',
+      }),
+    );
+    expect(state.rows[0]?.detailKind).toBe('plain');
+  });
+});
+
+const taskRows: readonly GuiRow[] = [
+  {
+    id: 'task-t1',
+    kind: 'task',
+    seq: 1,
+    frozen: false,
+    preview: '注册插件',
+    status: 'in_progress',
+  },
+  { id: 'task-t2', kind: 'task', seq: 1, frozen: true, preview: '写测试', status: 'done' },
+];
+
+describe('任务列表卡片', () => {
+  it('多条任务归到同一张卡，每项一行', () => {
+    render(<TaskListCard rows={taskRows} />);
+    expect(document.querySelectorAll('[data-task-list]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(2);
+  });
+
+  it('还有在跑的就展开，全干完了默认收起', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const { unmount } = render(<TaskListCard rows={taskRows} />);
+    expect(document.querySelector('[data-process-content]')).not.toBeNull();
+    unmount();
+    render(<TaskListCard rows={[taskRows[1] as GuiRow]} />);
+    expect(document.querySelector('[data-process-content]')).toBeNull();
+    await user.click(document.querySelector('[data-process-toggle]') as HTMLElement);
+    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(1);
+  });
+
+  it('每一项保留焦点标记与状态', () => {
+    render(<TaskListCard rows={[{ ...(taskRows[0] as GuiRow), focused: true }]} />);
+    const item = document.querySelector('[data-row="task"]');
+    expect(item?.getAttribute('data-work-focus')).toBe('true');
+    expect(item?.getAttribute('data-status')).toBe('in_progress');
+  });
+
+  it('转录里连着的任务行归到同一张任务列表卡', () => {
+    render(
+      <TranscriptPane
+        transcript={{ rows: taskRows, lastSeq: 1, seen: new Set([1]) }}
+        session={undefined}
+      />,
+    );
+    expect(document.querySelectorAll('[data-task-list]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(2);
   });
 });

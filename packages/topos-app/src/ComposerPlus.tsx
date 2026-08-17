@@ -47,8 +47,9 @@ export function ComposerPlus(props: {
       {pane === null ? null : (
         <div className={styles.flyout}>
           <div className={cx(menu.panel, styles.categories)} data-plus-menu="true">
-            <button
-              type="button"
+            <Button
+              type="text"
+              block
               className={cx(menu.row, pane === 'expert' && menu.rowActive)}
               data-plus-item="expert"
               onClick={() => {
@@ -58,10 +59,11 @@ export function ComposerPlus(props: {
             >
               <UserRound size={16} />
               <span className={menu.name}>专家</span>
-              <ChevronRight size={14} className={menu.trail} />
-            </button>
-            <button
-              type="button"
+              <ChevronRight size={14} className={menu.trail ?? ''} />
+            </Button>
+            <Button
+              type="text"
+              block
               className={cx(menu.row, pane === 'skill' && menu.rowActive)}
               data-plus-item="skill"
               onClick={() => {
@@ -71,17 +73,18 @@ export function ComposerPlus(props: {
             >
               <Sparkles size={16} />
               <span className={menu.name}>技能</span>
-              <ChevronRight size={14} className={menu.trail} />
-            </button>
+              <ChevronRight size={14} className={menu.trail ?? ''} />
+            </Button>
           </div>
           {pane === 'expert' ? (
             <div className={cx(menu.panel, styles.categories, menu.wide)} data-expert-menu="true">
               <div className={menu.list}>
                 {experts.map((expert) => (
-                  <button
+                  <Button
                     key={expert.id}
-                    type="button"
-                    className={menu.row}
+                    type="text"
+                    block
+                    className={menu.row ?? ''}
                     data-asset-id={expert.id}
                     data-asset-kind={expert.kind}
                     onClick={() => {
@@ -95,7 +98,7 @@ export function ComposerPlus(props: {
                         <span className={menu.summary}>{expert.summary}</span>
                       )}
                     </span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>

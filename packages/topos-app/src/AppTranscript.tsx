@@ -1,11 +1,17 @@
-import { Button } from 'antd';
-import { Bot, Copy, FileText } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Streamdown } from 'streamdown';
-import 'streamdown/styles.css';
+import { Alert, Button } from 'antd';
+import { Bot, Copy, FileText, TriangleAlert } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
 import type { UiSession } from './app-state.js';
+import { MarkdownBody } from './MarkdownBody.js';
+import type { ArtifactExplanation } from './library-explain.js';
 import type { LibraryRow } from './live-state.js';
+import {
+  ExplainOverlay,
+  openLibraryRow,
+  PreviewOverlay,
+  type RetrievedPayload,
+} from './AppLibrary.js';
 import { ProcessCard } from './ProcessCard.js';
 import { RequestCard } from './RequestCard.js';
 import { TaskListCard } from './TaskListCard.js';
@@ -26,7 +32,15 @@ export function TranscriptPane(props: {
   session: UiSession | undefined;
   library?: readonly LibraryRow[];
   onOpenLibrary?: () => void;
+  onOpenFile?: (id: string) => void;
+  onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
+  onExplain?: (id: string) => Promise<ArtifactExplanation | undefined>;
 }) {
+  const [preview, setPreview] = useState<(RetrievedPayload & { id: string; name: string }) | null>(
+    null,
+  );
+  const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
+  const onOpenFile = mentionFileOpener(props, setPreview, setExplained);
   const rows = surfaceRows(visibleRows(props.transcript.rows, 0, 50));
   const blocks = groupTurns(rows);
   const artifacts = (props.library ?? []).filter(
@@ -38,7 +52,13 @@ export function TranscriptPane(props: {
     <section data-view="transcript" className={styles.list}>
       {blocks.map((block, index) => {
         if (block.kind === 'user') {
-          return <UserTurn key={block.row.id} row={block.row} />;
+          return (
+            <UserTurn
+              key={block.row.id}
+              row={block.row}
+              {...(onOpenFile === undefined ? {} : { onOpenFile })}
+            />
+          );
         }
         const lastAssistant = !blocks.slice(index + 1).some((item) => item.kind === 'assistant');
         return (
@@ -53,11 +73,20 @@ export function TranscriptPane(props: {
           />
         );
       })}
+      {preview === null ? null : <PreviewOverlay item={preview} onClose={() => setPreview(null)} />}
+      {explained === null ? null : (
+        <ExplainOverlay
+          explained={explained}
+          onClose={() => {
+            setExplained(null);
+          }}
+        />
+      )}
     </section>
   );
 }
 
-function UserTurn(props: { row: GuiRow }) {
+function UserTurn(props: { row: GuiRow; onOpenFile?: (id: string) => void }) {
   const row = props.row;
   return (
     <article
@@ -68,7 +97,10 @@ function UserTurn(props: { row: GuiRow }) {
       data-preview={row.preview}
     >
       <div className={styles.userBubble}>
-        <UserMessage text={row.text ?? row.preview ?? ''} />
+        <UserMessage
+          text={row.text ?? row.preview ?? ''}
+          {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
+        />
       </div>
     </article>
   );
@@ -97,7 +129,7 @@ function AssistantTurn(props: {
           </span>
           <div className={styles.statusLine} data-assistant-status-line="true">
             <span className={styles.status} data-assistant-status={props.phase}>
-              {assistantStatus(props.phase)}
+              {assistantStatus(props.phase, subagentFlying(props.rows))}
             </span>
           </div>
         </div>
@@ -168,43 +200,109 @@ function groupTasks(rows: readonly GuiRow[]): readonly (GuiRow | readonly GuiRow
   return out;
 }
 
+/**
+ * 连着的**同码提示**合并成一条，只留最后那一条 + 一个次数。
+ *
+ * 一次网络抖动会连发好几条 `MODEL_RETRY`（第 1 次、第 2 次、第 3 次……）。逐条画出来
+ * 的话，两条就占满整屏，正文被挤没了——实测截图就是这个样子。重试的信息量是
+ * "它在重试、试了几次"，不是"这里有三段几乎一样的话"。
+ *
+ * **只合并连着的**：中间隔了正文的两段属于两段对话，合起来会把时序抹平。
+ * **留最后一条**：用户要知道它现在到哪一步了，不是它从哪一步开始的。
+ */
+function mergeNotices(
+  rows: readonly (GuiRow | readonly GuiRow[])[],
+): readonly (GuiRow | readonly GuiRow[])[] {
+  const out: (GuiRow | readonly GuiRow[])[] = [];
+  let run: GuiRow[] = [];
+  const flush = (): void => {
+    if (run.length === 0) {
+      return;
+    }
+    const last = run[run.length - 1] as GuiRow;
+    out.push(run.length === 1 ? last : { ...last, repeats: run.length });
+    run = [];
+  };
+  for (const entry of rows) {
+    const row = Array.isArray(entry) ? undefined : (entry as GuiRow);
+    if (row?.kind === 'notice' && row.name !== undefined) {
+      if (run.length > 0 && (run[0] as GuiRow).name !== row.name) {
+        flush();
+      }
+      run.push(row);
+      continue;
+    }
+    flush();
+    out.push(entry);
+  }
+  flush();
+  return out;
+}
+
+/**
+ * 挂得上工具行的那些请求。
+ *
+ * **只有审批挂得上**：协议里 `InputRequest` 根本没有 `callId`（`protocol/requests.ts`），
+ * 一次 `ask_user` 的提问按设计就是转录里独立的一行。
+ *
+ * 还要求那一行**真的在屏幕上**——`tool.started` 之后尚无输出的工具行会被
+ * `surfaceRows` 滤掉，往一个不存在的宿主上挂，请求就整个消失了。
+ */
+function nestedRequestIds(rows: readonly GuiRow[]): ReadonlySet<string> {
+  const visibleCalls = new Set(
+    rows
+      .filter(
+        (row): row is GuiRow & { callId: string } =>
+          row.kind === 'tool' && row.callId !== undefined,
+      )
+      .map((row) => row.callId),
+  );
+  return new Set(
+    rows
+      .filter((row) => row.kind === 'request' && row.callId !== undefined)
+      .filter((row) => visibleCalls.has(row.callId as string))
+      .map((row) => row.id),
+  );
+}
+
+/**
+ * 助手这一轮的表面。**一趟走完，顺序就是行到达的顺序。**
+ *
+ * 此前是两趟：先铺完非 request 的行，再把没挂上工具的请求**一律追加到最后**。
+ * 于是一次提问出现在第 5 帧、模型第 6 帧接着说话，屏幕上却是那句话在上、提问框
+ * 在下；用户答完之后它仍钉在末尾，后面每一条新消息都被推到它上方。用户看到的是
+ * "这个表单卡住不走了"，而真正发生的是它从来就没有位置。
+ */
 function assistantSurface(
   rows: readonly GuiRow[],
   pendingIds: readonly string[],
   outcomes: NonNullable<UiSession['requestOutcomes']>,
   onOpenLibrary?: (() => void) | undefined,
 ): readonly ReactNode[] {
-  const requests = rows.filter((row) => row.kind === 'request');
-  const others = groupTasks(rows.filter((row) => row.kind !== 'request'));
-  const placed = new Set<string>();
-  const nodes: ReactNode[] = [];
   const ctx = { pendingIds, outcomes };
-  for (const entry of others) {
+  const nested = nestedRequestIds(rows);
+  const requests = rows.filter((row) => row.kind === 'request');
+  const nodes: ReactNode[] = [];
+  for (const entry of mergeNotices(groupTasks(rows.filter((row) => !nested.has(row.id))))) {
     if (Array.isArray(entry)) {
       nodes.push(<TaskListCard key={entry[0]?.id ?? 'tasks'} rows={entry} />);
       continue;
     }
     const row = entry as GuiRow;
-    const nested = requests.filter(
-      (request) =>
-        row.kind === 'tool' && request.callId !== undefined && request.callId === row.callId,
-    );
-    for (const request of nested) {
-      placed.add(request.id);
+    if (row.kind === 'request') {
+      nodes.push(<RequestCard key={row.id} row={projectRequestRow(row, ctx)} />);
+      continue;
     }
+    const pinned = requests.filter(
+      (request) => nested.has(request.id) && request.callId === row.callId,
+    );
     nodes.push(
       <AssistantBodyRow key={row.id} row={row} onOpenLibrary={onOpenLibrary}>
-        {nested.map((request) => (
+        {pinned.map((request) => (
           <RequestCard key={request.id} row={projectRequestRow(request, ctx)} />
         ))}
       </AssistantBodyRow>,
     );
-  }
-  for (const request of requests) {
-    if (placed.has(request.id)) {
-      continue;
-    }
-    nodes.push(<RequestCard key={request.id} row={projectRequestRow(request, ctx)} />);
   }
   return nodes;
 }
@@ -227,7 +325,66 @@ function AssistantBodyRow(props: {
       </ProcessCard>
     );
   }
+  /*
+   * **报错与提示要说出来。** 此前这里返回 `null`，于是 agent 炸了、模型降级了、
+   * 用量被补零了，屏幕上一个字都没有——用户分不清是跑完了、卡住了，还是炸了。
+   *
+   * 没有正文的那些（`run.started` 一类）在 `rowHasSurface` 那一层就滤掉了，
+   * 走不到这里。
+   */
+  if (props.row.kind === 'notice' || props.row.kind === 'unknown') {
+    return <NoticeRow row={props.row} />;
+  }
   return null;
+}
+
+/**
+ * 一条提示或一次报错。
+ *
+ * 用 antd 的 `Alert`：级别（`error` / `warn` / `info`）本来就该长得不一样，
+ * 而这套映射由主题 Provider 管，不必在这里自己画一套颜色。
+ */
+function NoticeRow(props: { row: GuiRow }) {
+  const text = props.row.text ?? props.row.preview ?? '';
+  const repeats = props.row.repeats ?? 1;
+  const times = repeats > 1 ? `（共 ${String(repeats)} 次）` : '';
+  const attrs = {
+    'data-row': props.row.kind,
+    'data-notice-code': props.row.name,
+    'data-notice-level': props.row.status,
+    'data-notice-count': String(repeats),
+  };
+  /*
+   * **失败占一块，提示占一行。**
+   *
+   * 两者都做成大块的下场实测过：一次网络抖动的几条重试提示把整屏正文挤没了，
+   * 而用户随即学会了一起无视——真出事那次也一并被无视。
+   */
+  if (props.row.status === 'error') {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        className={styles.notice ?? ''}
+        {...attrs}
+        message={text}
+        // 排障时码比文案有用：文案会改，码是拿去搜的那个。
+        {...(props.row.name === undefined ? {} : { description: props.row.name })}
+      />
+    );
+  }
+  return (
+    <div className={styles.noticeLine} {...attrs}>
+      <TriangleAlert size={13} aria-hidden="true" />
+      <span className={styles.noticeText}>
+        {text}
+        {times}
+      </span>
+      {props.row.name === undefined ? null : (
+        <span className={styles.noticeCode}>{props.row.name}</span>
+      )}
+    </div>
+  );
 }
 
 function AssistantText(props: { row: GuiRow }) {
@@ -244,20 +401,30 @@ function AssistantText(props: { row: GuiRow }) {
       data-md="true"
       data-stream={live ? 'live' : 'static'}
     >
-      <Streamdown
-        mode={live ? 'streaming' : 'static'}
-        isAnimating={live && Boolean(row.text)}
-        parseIncompleteMarkdown={live}
-        controls={false}
-        lineNumbers={false}
-      >
-        {row.text ?? ''}
-      </Streamdown>
+      <MarkdownBody text={row.text ?? ''} live={live} animating={live && Boolean(row.text)} />
     </div>
   );
 }
 
-function assistantStatus(phase: UiSession['phase']): string {
+/**
+ * 还有没有子代理在飞。
+ *
+ * 判据是**行**，不是相位：相位说的是"那次运行"，而子代理跑在别处，父运行早早
+ * 就收尾了。拿相位去表达它试过一次，代价是会话被卡死——`submit` 的门闩就挂在
+ * 相位上（见 `topos-host` 的 `session-not-stranded.test.ts`）。
+ *
+ * `applySubagent` 在 `subagent.started` 时把行标成 `running`，收到报告才改终态；
+ * 所以"有没有还在转的子代理行"就是这个问题的完整答案。
+ */
+function subagentFlying(rows: readonly GuiRow[]): boolean {
+  return rows.some((row) => row.kind === 'subagent' && row.status === 'running');
+}
+
+function assistantStatus(phase: UiSession['phase'], flying = false): string {
+  // 派出去的人还没回来，这一轮就没完——哪怕父代理这边已经没事干了。
+  if (flying && (phase === 'idle' || phase === 'running' || phase === 'queued')) {
+    return '子代理运行中';
+  }
   if (phase === 'running' || phase === 'queued') {
     return '思考中';
   }
@@ -268,4 +435,47 @@ function assistantStatus(phase: UiSession['phase']): string {
     return '出错';
   }
   return '已完成';
+}
+
+function mentionFileOpener(
+  props: {
+    library?: readonly LibraryRow[];
+    onOpenFile?: (id: string) => void;
+    onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
+    onExplain?: (id: string) => Promise<ArtifactExplanation | undefined>;
+  },
+  setPreview: (value: (RetrievedPayload & { id: string; name: string }) | null) => void,
+  setExplained: (value: ArtifactExplanation | null) => void,
+): ((id: string) => void) | undefined {
+  if (
+    props.onOpenFile === undefined &&
+    props.onRetrieve === undefined &&
+    props.onExplain === undefined
+  ) {
+    return undefined;
+  }
+  return (id: string) => {
+    props.onOpenFile?.(id);
+    if (props.onRetrieve === undefined && props.onExplain === undefined) {
+      return;
+    }
+    void openLibraryRow(libraryItemOf(id, props.library ?? []), props, setPreview, setExplained);
+  };
+}
+
+function libraryItemOf(id: string, library: readonly LibraryRow[]): LibraryRow {
+  const found = library.find((item) => item.id === id);
+  if (found !== undefined) {
+    return found;
+  }
+  return {
+    id,
+    name: id,
+    kind: 'other',
+    status: 'available',
+    bytes: 0,
+    createdAt: 0,
+    mediaType: 'application/octet-stream',
+    sessionId: '',
+  };
 }

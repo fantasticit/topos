@@ -1,4 +1,4 @@
-export const PRIMARY_NAV = ['new', 'assistant', 'library'] as const;
+export const PRIMARY_NAV = ['new', 'assistant', 'library', 'catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 export const MAIN_ROUTES = [
@@ -30,6 +30,9 @@ export function routeForNav(id: PrimaryNavId, currentSessionId?: string | null):
     return currentSessionId === undefined || currentSessionId === null || currentSessionId === ''
       ? 'launchpad'
       : 'transcript';
+  }
+  if (id === 'catalog') {
+    return 'connectors';
   }
   return 'library';
 }

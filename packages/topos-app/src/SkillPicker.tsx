@@ -41,10 +41,11 @@ export function SkillPicker(props: {
       />
       <div className={styles.list}>
         {visible.map((skill) => (
-          <button
+          <Button
             key={skill.id}
-            type="button"
-            className={styles.row}
+            type="text"
+            block
+            className={styles.row ?? ''}
             data-asset-id={skill.id}
             data-asset-kind={skill.kind}
             onClick={() => {
@@ -64,7 +65,7 @@ export function SkillPicker(props: {
                 </span>
               )}
             </span>
-          </button>
+          </Button>
         ))}
       </div>
       <div className={styles.footer}>

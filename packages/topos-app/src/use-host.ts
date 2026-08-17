@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 
 import { openHostBridge, type HostBridge } from './host-bridge.js';
 import { bootstrapHost } from './host-commands.js';
-import { discoverHostEndpoint, readHostEndpoint } from './host-endpoint.js';
+import { discoverHostEndpoint } from './host-endpoint.js';
 import { watchHostBridge } from './host-watch.js';
+import { sidecarNoticeOf, subscribeSidecar } from './sidecar-notice.js';
 import type { LiveAction } from './live-state.js';
 
 export function useHostRuntime(
@@ -11,6 +12,21 @@ export function useHostRuntime(
   liveDispatch: (action: LiveAction) => void,
 ): HostBridge | undefined {
   const [bridge, setBridge] = useState<HostBridge | undefined>(injected);
+  /*
+   * 壳守着 sidecar，崩了会重启并派一条通报过来（`src-tauri/src/lib.rs`）。
+   * 接住它翻成人话——「未连接」回答不了"是还没连上、崩了、还是正在重启"，
+   * 而这三种处境该做的事完全不同。
+   */
+  useEffect(
+    () =>
+      subscribeSidecar(window, (notice) => {
+        const said = sidecarNoticeOf(notice);
+        if (said !== '') {
+          liveDispatch({ type: 'error', message: said });
+        }
+      }),
+    [liveDispatch],
+  );
   useEffect(() => {
     if (injected !== undefined) {
       setBridge(injected);
@@ -25,9 +41,17 @@ export function useHostRuntime(
       });
       return stop;
     }
-    if (readHostEndpoint(window) === undefined) {
-      return undefined;
-    }
+    /*
+     * **挂载时读不到端点，不代表这个环境没有宿主。**
+     *
+     * 此前这里直接 `return`：打包后的 `.app` 里 WebView 从磁盘瞬间加载完，而
+     * Rust 要等 sidecar 打印 hello 才 `window.eval` 注入端口——挂载那一刻它必然
+     * 还是空的。于是应用永远停在「未连接」，而 sidecar 一直好好跑着（实测 `ps`
+     * 里那个子进程在，端口也听着）。开发期碰不到：Vite 把这两个全局量**同步写进
+     * 了 HTML**。
+     *
+     * 交给 `watchHostBridge` 去等——它本来就带退避，且认中止信号。
+     */
     const ac = new AbortController();
     void watchHostBridge({
       signal: ac.signal,

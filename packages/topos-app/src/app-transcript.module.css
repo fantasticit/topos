@@ -201,6 +201,15 @@
   display: none;
 }
 
+/*
+ * Streamdown 给代码块写死 `contain-intrinsic-size: auto 200px`。内联样式压过
+ * 普通规则，短代码下面会空出 200px。关掉预留高度，让壳跟着正文走。
+ */
+.md :global([data-streamdown='code-block']) {
+  content-visibility: visible !important;
+  contain-intrinsic-size: none !important;
+}
+
 .md :global(pre code) {
   background: none;
   padding: 0;
@@ -270,7 +279,7 @@
   border: 1px solid hsl(var(--border));
   border-radius: 16px;
   background: hsl(var(--card));
-  box-shadow: 0 8px 28px hsl(240 10% 4% / 0.06);
+  box-shadow: 0 8px 28px hsl(var(--foreground) / 0.06);
   text-align: left;
 }
 
@@ -329,4 +338,30 @@
   padding: 0;
   text-align: left;
   font-size: 13px;
+}
+
+/*
+ * 提示是**一行**，不是一块。真正的失败才用 antd 的 `Alert` 占一块——
+ * 两者都做成大块的下场实测过：几条重试提示把整屏正文挤没了。
+ */
+.noticeLine {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.noticeText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* 码给排障用，压得比正文更淡：它不是给用户读的那一句。 */
+.noticeCode {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: hsl(var(--foreground) / 0.38);
 }

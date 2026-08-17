@@ -6,9 +6,13 @@
   --card: 0 0% 100%;
   --border: 0 0% 92%;
   --brand: 0 0% 12%;
+  --subtle: 0 0% 54%;
   --motion: 160ms ease;
   --z-raised: 10;
   --z-overlay: 20;
+  --font: ui-sans-serif, system-ui, sans-serif;
+  --type-size: 15px;
+  --bg-mask: 0 0% 100% / 0.22;
 }
 
 :root[data-scheme='dark'] {
@@ -19,6 +23,8 @@
   --card: 0 0% 11%;
   --border: 0 0% 18%;
   --brand: 0 0% 96%;
+  --subtle: 0 0% 54%;
+  --bg-mask: 0 0% 0% / 0.28;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -33,8 +39,36 @@ body,
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: hsl(var(--background));
+  background-color: hsl(var(--background));
   color: hsl(var(--foreground));
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font);
+  font-size: var(--type-size);
   line-height: 1.5;
+}
+
+html {
+  background-image: var(--bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+html[data-bg-image='on'],
+html[data-bg-image='on'] body,
+html[data-bg-image='on'] #root {
+  background-color: transparent;
+}
+
+html[data-bg-mask='on']::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: hsl(var(--bg-mask));
+}
+
+html[data-bg-mask='on'] #root {
+  position: relative;
+  z-index: 1;
 }

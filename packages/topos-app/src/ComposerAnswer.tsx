@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from 'antd';
 
 import type { InputRequest } from '@topos/core/protocol';
+import { ComposerChoiceCard } from './ComposerChoiceCard.js';
 import {
   answerPayloadOf,
   type AnswerAction,
@@ -114,31 +115,12 @@ function InputAnswer(props: {
   const choices = props.request.choices ?? [];
   if (choices.length > 0) {
     return (
-      <>
-        <div className={styles.choices}>
-          {choices.map((choice) => (
-            <Button
-              key={choice.id}
-              htmlType="button"
-              data-answer-choice={choice.id}
-              onClick={() => {
-                props.onAction({ kind: 'choice', choiceId: choice.id, value: choice.label });
-              }}
-            >
-              {choice.label}
-            </Button>
-          ))}
-        </div>
-        <Button
-          htmlType="button"
-          data-answer-cancel
-          onClick={() => {
-            props.onAction({ kind: 'cancel' });
-          }}
-        >
-          取消
-        </Button>
-      </>
+      <ComposerChoiceCard
+        pendingId={props.pendingId}
+        prompt={props.request.prompt}
+        choices={choices}
+        onAction={props.onAction}
+      />
     );
   }
   const multiline = props.request.multiline === true;

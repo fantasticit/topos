@@ -5,13 +5,44 @@
  */
 .bar {
   flex-shrink: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  column-gap: 16px;
   min-height: 48px;
   padding: 0 24px;
   background: hsl(var(--card));
   font-size: 14px;
+}
+
+:global(html[data-bg-image='on']) .bar {
+  background: hsl(var(--card) / 0.28);
+}
+
+.lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.thread {
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+:global(html[data-bg-image='on']) .bar {
+  background: hsl(var(--card) / 0.28);
 }
 
 .title {
@@ -35,10 +66,4 @@
 
 :root[data-scheme='dark'] .status[data-connected='false'] {
   color: hsl(4 80% 66%);
-}
-
-/** 模型档案靠右：它是本次运行的事实，不是可点的控件，所以没有按钮样式。 */
-.model {
-  margin-left: auto;
-  color: hsl(var(--foreground) / 0.55);
 }

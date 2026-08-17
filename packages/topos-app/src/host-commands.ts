@@ -128,9 +128,26 @@ export async function loadWorkspaceScope(
  *
  * 宿主不认这个方法时给空表：老版本的 sidecar 不该让整页崩掉，代价至多是总览为空。
  */
-export async function loadAllArtifacts(bridge: HostBridge): Promise<LibraryRow[]> {
-  const raw = await bridge.call('library.search-all').catch(() => []);
+export async function loadAllArtifacts(
+  bridge: HostBridge,
+  query?: { readonly kind?: string },
+): Promise<LibraryRow[]> {
+  const params = searchAllParamsOf(query);
+  const raw = await (
+    params === undefined
+      ? bridge.call('library.search-all')
+      : bridge.call('library.search-all', params)
+  ).catch(() => []);
   return asLibrary(raw);
+}
+
+function searchAllParamsOf(
+  query: { readonly kind?: string } | undefined,
+): Record<string, unknown> | undefined {
+  if (query?.kind === undefined || query.kind === '') {
+    return undefined;
+  }
+  return { kind: query.kind };
 }
 
 /**
@@ -249,13 +266,11 @@ export async function interruptTurn(bridge: HostBridge, sessionId: string): Prom
 /**
  * 归档一个会话：宿主会中断它、从会话表移除、释放写锁与会话锁。
  *
- * ## 归档之后它还在不在列表里，由宿主说了算
+ * ## 归档之后从任务列表消失
  *
- * **归档 ≠ 从列表消失**：宿主的 `listSessions` 会把盘上有日志的历史会话一起列出来，
- * 因此一条落过日志的会话归档之后仍会出现——它只是不再占着锁、不再活在内存里。
- *
- * 界面因此**不本地删掉那一条**，而是重问一次会话表。自作主张地抹掉的后果是
- * "删掉了、重开又回来了"，且"它还在盘上"这件事在界面上无从表达。
+ * 归档就是用户按下去要把这一条拿走。宿主以前会把盘上有日志的历史会话再列回来，
+ * 于是发过一句之后点右侧图标，行还在——看起来像没反应。界面因此丢掉这一条；
+ * 宿主同时把会话目录从盘上拿走，而不是只写墓碑。
  *
  * 失败时把话说出来（`error`）而不是静默：这是用户按下去的一次改动，
  * 什么都不发生比报错更难查。
@@ -269,7 +284,9 @@ export async function archiveSession(
   try {
     await bridge.call('session.archive', { sessionId });
     const scope = workspaceId === '' ? undefined : { workspaceId };
-    const sessions = asSessions(await bridge.call('session.list', scope));
+    const sessions = asSessions(await bridge.call('session.list', scope)).filter(
+      (one) => one.sessionId !== sessionId,
+    );
     dispatch({ type: 'hydrate', sessions });
     return sessions;
   } catch (error) {

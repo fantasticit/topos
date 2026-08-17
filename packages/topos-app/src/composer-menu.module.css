@@ -29,6 +29,11 @@
   outline-offset: 2px;
 }
 
+.pill:global(.ant-btn) {
+  height: auto;
+  min-width: 0;
+}
+
 .label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -47,7 +52,7 @@
   border: 1px solid hsl(var(--border));
   border-radius: 16px;
   background: hsl(var(--card));
-  box-shadow: 0 12px 32px hsl(240 10% 4% / 0.12);
+  box-shadow: 0 12px 32px hsl(var(--foreground) / 0.12);
   padding: 10px;
 }
 
@@ -100,6 +105,13 @@
 .row:focus-visible {
   outline: 2px solid hsl(var(--foreground) / 0.28);
   outline-offset: 2px;
+}
+
+.row:global(.ant-btn) {
+  justify-content: flex-start;
+  height: auto;
+  min-width: 0;
+  box-shadow: none;
 }
 
 .copy {

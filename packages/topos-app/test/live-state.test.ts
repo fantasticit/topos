@@ -120,6 +120,26 @@ describe('直播状态', () => {
     expect(state.sessions[0]?.requestOutcomes).toEqual({ ap1: 'rejected' });
   });
 
+  it('answered 带答案值时把值一起记进落点', () => {
+    let state = upsertSession(emptyLive(), {
+      sessionId: 's1',
+      workspaceId: 'w',
+      phase: 'needs-input',
+      pendingRequests: [{ id: 'q1', request: { type: 'input', prompt: '往哪走？' } }],
+    });
+    state = reduceLive(state, {
+      type: 'answered',
+      sessionId: 's1',
+      requestId: 'q1',
+      status: 'answered',
+      value: '东',
+      choiceId: 'e',
+    });
+    expect(state.sessions[0]?.requestOutcomes).toEqual({
+      q1: { status: 'answered', value: '东', choiceId: 'e' },
+    });
+  });
+
   it('hydrate 带来的 pendingRequests 不被清空', () => {
     const pending = [{ id: 'q1', request: { type: 'input' as const, prompt: 'x' } }];
     const state = reduceLive(emptyLive(), {
@@ -140,5 +160,18 @@ describe('直播状态', () => {
     });
     state = applyEnvelope(state, { type: 'frame', sessionId: 's1', frame: inputFrame('q1') });
     expect(state.sessions[0]?.pendingRequests.map((item) => item.id)).toEqual(['old', 'q1']);
+  });
+
+  it('session.list hydrate 不冲掉已有的任务标题', () => {
+    let state = reduceLive(emptyLive(), {
+      type: 'hydrate',
+      sessions: [{ sessionId: 's1', workspaceId: 'w', phase: 'idle', pendingRequests: [] }],
+    });
+    state = reduceLive(state, { type: 'local-user', sessionId: 's1', text: '帮我写报告' });
+    state = reduceLive(state, {
+      type: 'hydrate',
+      sessions: [{ sessionId: 's1', workspaceId: 'w', phase: 'idle', pendingRequests: [] }],
+    });
+    expect(state.sessions[0]?.preview).toBe('帮我写报告');
   });
 });

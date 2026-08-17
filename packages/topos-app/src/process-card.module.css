@@ -1,12 +1,11 @@
+/*
+ * 过程卡片不再是「卡片」：没有边框、没有底色，就是正文流里的一行折叠标题。
+ * 转录里一屏能有十几条过程，每条都套一个描边方块，视觉噪音盖过内容本身。
+ */
 .card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-width: 520px;
-  padding: 10px 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  background: hsl(var(--card));
+  gap: 8px;
   color: hsl(var(--foreground));
 }
 
@@ -14,57 +13,42 @@
   margin-left: 20px;
 }
 
-.card[data-row='task'][data-status='blocked'] {
-  background: hsl(var(--muted));
-}
-
-.card[data-row='task'][data-status='done'] .title,
-.card[data-row='task'][data-status='failed'] .title,
-.card[data-row='task'][data-status='cancelled'] .title {
-  text-decoration: line-through;
-  color: hsl(var(--foreground) / 0.55);
-}
-
+/*
+ * 折叠头：整条可点。只挂一个按钮，点标题和点箭头是同一件事。
+ *
+ * 本体是 antd 的 `Button type="text"`——边框、hover、focus 环、圆角都由主题
+ * Provider 管，这里**只调版式**：`inline-flex` 而非撑满行宽（箭头要紧跟在文字
+ * 后面，不是被推到行尾），高度放开（按钮的固定控件高度会把一行标题压扁）。
+ */
 .head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  max-width: 100%;
+  height: auto;
+  padding: 2px 4px;
+  text-align: left;
 }
 
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
+.icon {
+  display: inline-flex;
   flex-shrink: 0;
-  background: hsl(var(--subtle));
+  align-items: center;
+  color: inherit;
 }
 
-.card[data-status='running'] .dot,
-.card[data-status='in_progress'] .dot {
-  background: hsl(var(--brand));
-}
-
-.card[data-status='completed'] .dot,
-.card[data-status='done'] .dot {
-  background: hsl(var(--foreground) / 0.35);
-}
-
-.card[data-status='failed'] .dot {
-  background: hsl(var(--foreground));
-}
-
-.card[data-status='interrupted'] .dot {
-  background: hsl(var(--subtle));
-}
-
-.card[data-status='blocked'] .dot {
-  background: hsl(var(--brand));
+.card[data-status='running'] .icon,
+.card[data-status='in_progress'] .icon,
+.card[data-status='blocked'] .icon {
+  color: hsl(var(--brand));
 }
 
 .title {
-  flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
   line-height: 1.5;
 }
@@ -75,14 +59,46 @@
   color: hsl(var(--foreground) / 0.55);
 }
 
+.chevron {
+  flex-shrink: 0;
+  color: inherit;
+  transition: transform var(--motion);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+/* 内容区：左侧一条竖线管归属，不用底色圈地。 */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0 2px 14px;
+  border-left: 2px solid hsl(var(--foreground) / 0.14);
+}
+
 .detailBody {
+  min-width: 0;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
   font-size: 13px;
-  color: hsl(var(--foreground) / 0.72);
+  color: hsl(var(--foreground) / 0.78);
+}
+
+.detailBody[data-process-detail='plain'] {
+  white-space: pre-wrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.detailBody pre {
+  overflow-x: auto;
 }
 
 .open {
+  align-self: flex-start;
   border: 0;
   background: transparent;
   color: hsl(var(--foreground) / 0.55);
@@ -90,4 +106,70 @@
   padding: 0;
   text-align: left;
   font-size: 13px;
+}
+
+/*
+ * 任务清单：一项一行。列表本体是 antd 的 `List`（`split={false}`），
+ * 这里只把每一项从"两端对齐"改成"从左排开"——标签与状态要紧跟标题，
+ * 而不是被推到行尾各自孤立。
+ */
+.task {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 4px 2px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* 标签只标"不是缺省"的那些：谁在干、卡在什么上。 */
+.taskTag {
+  flex-shrink: 0;
+  margin-inline-end: 0;
+  font-size: 12px;
+}
+
+.taskMark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  color: hsl(var(--brand));
+}
+
+.taskTitle {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.taskState {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.taskChevron {
+  flex-shrink: 0;
+  color: hsl(var(--subtle));
+}
+
+/* 干完的那些淡下去：还没干的才是要盯的。 */
+.taskDone .taskMark,
+.taskDone .taskTitle {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.task[data-work-focus='true'] .taskTitle {
+  font-weight: 600;
+}
+
+.spin {
+  animation: process-spin 1.2s linear infinite;
+}
+
+@keyframes process-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

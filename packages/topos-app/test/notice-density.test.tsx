@@ -1,0 +1,111 @@
+/**
+ * **提示不许把对话盖掉。**
+ *
+ * 一次网络抖动会连发好几条 `MODEL_RETRY`（第 1 次、第 2 次、第 3 次……），
+ * 而上一版把每一条都画成一个大黄块——实测截图里两条就占满了整屏，正文被挤没了。
+ * 提示的用处是"顺带告诉你发生了什么"，一旦它比正文还大，就成了另一种噪音。
+ *
+ * 两条纪律：
+ *
+ *  1. **连着的同码提示合并成一条**，带上次数。重试的信息量是"它在重试、试了几次"，
+ *     不是"这里有三段几乎一样的话"；
+ *  2. **提示是一行，不是一块**。真正的失败（`error`）才配一个显眼的框——
+ *     两者都做成大块，用户就学会了一起无视。
+ */
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { TranscriptPane } from '@/AppTranscript.js';
+import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
+import type { ServerFrame } from '@topos/core/protocol';
+
+afterEach(cleanup);
+
+function event(seq: number, body: Record<string, unknown>): ServerFrame {
+  return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event: body } as never;
+}
+
+function feed(frames: readonly ServerFrame[]): TranscriptState {
+  return frames.reduce(applyFrame, emptyTranscript());
+}
+
+const SESSION = {
+  sessionId: 's',
+  workspaceId: 'w',
+  phase: 'idle',
+  pendingRequests: [],
+} as never;
+
+function retry(seq: number, attempt: number): ServerFrame {
+  return event(seq, {
+    type: 'notice',
+    level: 'warn',
+    code: 'MODEL_RETRY',
+    message: `模型调用失败（类别 network，错误码 ECONNRESET），第 ${String(attempt)} 次尝试后等待重试。`,
+  });
+}
+
+describe('连着的同码提示合并', () => {
+  it('三次重试只占一行，并说清是三次', () => {
+    const transcript = feed([retry(1, 1), retry(2, 2), retry(3, 3)]);
+
+    const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
+
+    const notices = container.querySelectorAll('[data-row="notice"]');
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.getAttribute('data-notice-count')).toBe('3');
+  });
+
+  it('合并之后留的是**最后一条**——用户要知道它现在到哪一步了', () => {
+    const transcript = feed([retry(1, 1), retry(2, 2), retry(3, 3)]);
+
+    const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
+
+    expect(container.textContent).toContain('第 3 次');
+    expect(container.textContent).not.toContain('第 1 次');
+  });
+
+  it('不同码的不合并——那是两件事', () => {
+    const transcript = feed([
+      retry(1, 1),
+      event(2, { type: 'notice', level: 'warn', code: 'MODEL_USAGE_FILLED', message: '用量补零' }),
+    ]);
+
+    const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
+
+    expect(container.querySelectorAll('[data-row="notice"]')).toHaveLength(2);
+  });
+
+  it('中间隔了正文就不合并——它们分属两段对话', () => {
+    const transcript = feed([
+      retry(1, 1),
+      event(2, { type: 'message.delta', channel: 'answer', text: '继续' }),
+      retry(3, 2),
+    ]);
+
+    const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
+
+    expect(container.querySelectorAll('[data-row="notice"]')).toHaveLength(2);
+  });
+});
+
+describe('提示与失败的分量不一样', () => {
+  it('提示是一行，不摆成一个大块', () => {
+    const transcript = feed([retry(1, 1)]);
+
+    const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
+
+    // antd 的 `Alert` 是那个大块；提示不该用它。
+    expect(container.querySelector('[data-row="notice"]')?.className).not.toContain('ant-alert');
+  });
+
+  it('真正的失败仍然显眼——它值得占一块', () => {
+    const transcript = feed([
+      event(1, { type: 'error', error: { code: 'MODEL_CALL_FAILED', message: '端点连不上' } }),
+    ]);
+
+    const { container } = render(<TranscriptPane transcript={transcript} session={SESSION} />);
+
+    expect(container.querySelector('[data-row="notice"]')?.className).toContain('ant-alert');
+  });
+});

@@ -50,6 +50,13 @@ describe('入参生成中的信号进转录', () => {
     expect(state.rows[0]?.frozen).toBe(true);
   });
 
+  /**
+   * 字节数**搬进了自己的字段**（`argBytes`），不再写进 `preview`。
+   *
+   * 意图没变，位置变了：`preview` 同时是后续真实输出的累加器，把一行状态写进去，
+   * 没有输出的工具就永远显示「接收入参 0 B」，有输出的把真输出粘在占位后面
+   * （详见 `tool-arg-noise.test.ts`）。
+   */
   it('报的是已收到多少，且这个数**会变**', () => {
     const first = applyFrames(emptyTranscript(), [
       frame(1, { type: 'tool.pending', callId: 'c1', name: 'Write', bytes: 4_096 }),
@@ -58,10 +65,11 @@ describe('入参生成中的信号进转录', () => {
       frame(2, { type: 'tool.pending', callId: 'c1', name: 'Write', bytes: 65_536 }),
     ]);
 
-    expect(first.rows[0]?.preview).toBeTruthy();
+    expect(first.rows[0]?.argBytes).toBe(4_096);
     // 累计字节是**替换**不是追加：它本来就是累计值，拼起来会变成一串越来越长的废话。
-    expect(second.rows[0]?.preview).not.toBe(first.rows[0]?.preview);
-    expect(second.rows[0]?.preview?.length).toBeLessThan(40);
+    expect(second.rows[0]?.argBytes).toBe(65_536);
+    // 而正文自始至终没被它碰过。
+    expect(second.rows[0]?.preview ?? '').toBe('');
   });
 
   it('两个调用各自成行，互不串台', () => {

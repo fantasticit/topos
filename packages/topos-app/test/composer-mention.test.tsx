@@ -75,12 +75,58 @@ describe('composer mention 节点', () => {
     expect(String(onSend.mock.calls[0]?.[0]?.text ?? '')).toContain('@expert{reviewer}');
   });
 
+  it('@ 菜单只列当前会话文件', async () => {
+    const user = userEvent.setup();
+    render(
+      <App
+        initial={{
+          ...initialState(),
+          workspaceId: 'w1',
+          route: 'launchpad',
+          currentSessionId: 's1',
+        }}
+        library={[
+          {
+            id: 'a1',
+            name: 'here.bin',
+            kind: 'document',
+            status: 'available',
+            bytes: 12,
+            createdAt: 1,
+            mediaType: 'text/plain',
+            sessionId: 's1',
+          },
+          {
+            id: 'a2',
+            name: 'other.bin',
+            kind: 'document',
+            status: 'available',
+            bytes: 8,
+            createdAt: 1,
+            mediaType: 'text/plain',
+            sessionId: 's2',
+          },
+        ]}
+      />,
+    );
+    const input = await waitForComposerInput();
+    input.focus();
+    await user.keyboard('@');
+    expect(document.querySelector('[data-at-menu] [data-file-id="a1"]')).not.toBeNull();
+    expect(document.querySelector('[data-at-menu] [data-file-id="a2"]')).toBeNull();
+  });
+
   it('点 @ 文件插入节点，提交含 @file{id|label}', async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();
     render(
       <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
+        initial={{
+          ...initialState(),
+          workspaceId: 'w1',
+          route: 'launchpad',
+          currentSessionId: 's1',
+        }}
         library={[
           {
             id: 'a1',

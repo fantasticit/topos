@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
 import { AppSettings } from '@/AppSettings.js';
@@ -100,7 +100,7 @@ describe('信息架构', () => {
   });
 
   it('一级导航是闭集，不含 Craft/Plan/Ask，也不把任务/空间做成一级', () => {
-    expect(PRIMARY_NAV).toEqual(['new', 'assistant', 'library']);
+    expect(PRIMARY_NAV).toEqual(['new', 'assistant', 'library', 'catalog']);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     render(<App />);
@@ -109,6 +109,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="project"]')).toBeNull();
     expect(document.querySelector('[data-nav="assistant"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
+    expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
     expect(document.querySelector('[data-nav="connectors"]')).toBeNull();
@@ -892,6 +893,26 @@ describe('壳布局', () => {
     );
   });
 
+  it('对话页顶栏中间是当前会话标题，没有模型名', () => {
+    render(
+      <App
+        initial={{
+          ...initialState(),
+          currentSessionId: 's1',
+          route: 'transcript',
+          sessions: [session({ sessionId: 's1', preview: '第一问' })],
+        }}
+      />,
+    );
+    expect(document.querySelector('[data-topbar-model]')).toBeNull();
+    expect(document.querySelector('[data-topbar-thread]')?.getAttribute('data-session-id')).toBe(
+      's1',
+    );
+    expect(document.querySelector('[data-topbar-thread]')?.getAttribute('data-thread-title')).toBe(
+      '第一问',
+    );
+  });
+
   it('空间段列出工作区，点行选用', async () => {
     const user = userEvent.setup();
     render(
@@ -950,6 +971,14 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-view="library"]')).not.toBeNull();
   });
 
+  it('插件是一级导航，点开进连接器页', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(document.querySelector('[data-nav="catalog"]')!);
+    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('connectors');
+    expect(document.querySelector('[data-view="connectors"]')).not.toBeNull();
+  });
+
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {
     const user = userEvent.setup();
     render(
@@ -991,17 +1020,29 @@ describe('壳布局', () => {
       />,
     );
     await user.click(document.querySelector('[data-settings-pane="model"]')!);
-    expect(document.querySelector('[data-model-save]')).not.toBeNull();
+
+    // 宿主错误属于输入框那一侧（`SubmitError`）。设置页收得到它，也不许显示——
+    // 用户在这儿既看不懂"未知方法 desktop.settings"，也没有任何能对它做的事。
     expect(document.querySelector('[data-overlay="settings"] [data-host-error]')).toBeNull();
-    expect(
-      document.querySelector('[data-model-profile="p1"]')?.getAttribute('data-model-key-set'),
-    ).toBe('true');
-    expect(document.querySelector('[data-model-profile="p1"]')?.textContent?.trim()).toBe('');
+
+    const card = document.querySelector('[data-model-profile="p1"]');
+    expect(card?.getAttribute('data-model-key-set')).toBe('true');
+    // 档案是「已保存模型」那一节里的一张卡，不是散在页面上的一行字。
+    expect(document.querySelector('[data-model-center]')?.contains(card)).toBe(true);
+
+    // 保存钮在编辑器里：点了「添加模型」才有。一进模型页就摆一个保存钮，
+    // 保存的是"什么都没填"。
+    expect(document.querySelector('[data-model-save]')).toBeNull();
+    await user.click(document.querySelector('[data-model-add]')!);
+    expect(document.querySelector('[data-model-save]')).not.toBeNull();
   });
 
   it('工作流不在一级导航，路由落到连接器流程页', () => {
     render(<App initial={{ ...initialState(), route: 'workflows' }} />);
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
+    expect(document.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
+      'true',
+    );
     expect(document.querySelector('[data-view="connectors"]')).not.toBeNull();
     expect(document.querySelector('[data-workflow-empty]')).toBeNull();
     expect(document.querySelector('[data-asset-empty="workflow"]')).not.toBeNull();
@@ -1030,10 +1071,14 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-composer="true"] [data-composer-footer]')).not.toBeNull();
   });
 
+  /**
+   * 新建走命名框、本地文件夹走目录选择器——**都不走 `window.prompt`**：
+   * Tauri 的 webview 里那个东西根本弹不出来，按下去只会是"点了没反应"。
+   */
   it('工作区菜单可搜索、新建、打开本地文件夹', async () => {
     const user = userEvent.setup();
     const created: string[] = [];
-    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('fresh');
+    window.__TOPOS_PICK_FOLDER = async () => '/tmp/local-ws';
     render(
       <ComposerWorkspace
         workspaceId="w1"
@@ -1056,11 +1101,17 @@ describe('壳布局', () => {
     expect(menu?.querySelector('[data-workspace-id="w1"]')).toBeNull();
     expect(menu?.querySelector('[data-workspace-id="w2"]')).not.toBeNull();
     await user.click(document.querySelector('[data-workspace-create]')!);
-    prompt.mockReturnValue('/tmp/local-ws');
+    await user.type(document.querySelector('[data-workspace-name]')!, 'fresh');
+    await user.click(document.querySelector('[data-workspace-create-confirm]')!);
+
     await user.click(document.querySelector('[data-workspace-pick]')!);
     await user.click(document.querySelector('[data-workspace-open-folder]')!);
-    expect(created).toEqual(['fresh', '/tmp/local-ws']);
-    prompt.mockRestore();
+    // 目录对话框给的是绝对路径，交出去的**只能是末段**：core 的
+    // `assertSafePathSegment` 不收带 `/` 的 workspaceId。
+    await waitFor(() => {
+      expect(created).toEqual(['fresh', 'local-ws']);
+    });
+    delete window.__TOPOS_PICK_FOLDER;
   });
 
   it('权限菜单只有沙箱两档，不含完全访问', async () => {

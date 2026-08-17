@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Button, Empty, Form, Input, Modal } from 'antd';
+import { Button, Modal } from 'antd';
 import { X } from 'lucide-react';
 
+import type { Appearance } from './appearance.js';
 import type { AppAction, AppState } from './app-state.js';
 import type { ListedModel } from './live-state.js';
-import { contrastPair, nextScheme } from './theme.js';
+import { ModelCenter } from './ModelCenter.js';
+import { ThemeCenter } from './ThemeCenter.js';
+import { NATIVE_SKIN, type SkinManifest } from './skin.js';
 import nav from './nav-item.module.css';
 import styles from './app-settings.module.css';
 
@@ -12,6 +15,10 @@ type SettingsPane = 'appearance' | 'model';
 
 export function AppSettings(props: {
   scheme: AppState['scheme'];
+  font?: Appearance['font'];
+  typeSize?: Appearance['typeSize'];
+  skin?: SkinManifest;
+  skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
   models?: readonly ListedModel[];
   lastError?: string;
@@ -31,9 +38,10 @@ export function AppSettings(props: {
     >
       <div data-overlay="settings" className={styles.overlay}>
         <aside className={styles.nav}>
-          <button
-            type="button"
-            className={nav.item}
+          <Button
+            type="text"
+            block
+            className={nav.item ?? ''}
             data-settings-pane="appearance"
             data-active={String(pane === 'appearance')}
             onClick={() => {
@@ -41,10 +49,11 @@ export function AppSettings(props: {
             }}
           >
             外观
-          </button>
-          <button
-            type="button"
-            className={nav.item}
+          </Button>
+          <Button
+            type="text"
+            block
+            className={nav.item ?? ''}
             data-settings-pane="model"
             data-active={String(pane === 'model')}
             onClick={() => {
@@ -52,13 +61,14 @@ export function AppSettings(props: {
             }}
           >
             模型
-          </button>
+          </Button>
         </aside>
         <section className={styles.body}>
           <header className={styles.header}>
             <strong>{pane === 'appearance' ? '外观' : '模型'}</strong>
             <Button
               type="text"
+              aria-label="关闭设置"
               data-close-settings="true"
               icon={<X size={16} />}
               onClick={() => {
@@ -67,10 +77,17 @@ export function AppSettings(props: {
             />
           </header>
           {pane === 'appearance' ? (
-            <AppearanceBody scheme={props.scheme} dispatch={props.dispatch} />
+            <ThemeCenter
+              scheme={props.scheme}
+              font={props.font ?? 'ui-sans-serif, system-ui, sans-serif'}
+              typeSize={props.typeSize ?? 15}
+              skin={props.skin ?? NATIVE_SKIN}
+              skins={props.skins ?? []}
+              dispatch={props.dispatch}
+            />
           ) : null}
           {pane === 'model' ? (
-            <ModelBody
+            <ModelCenter
               models={models}
               {...(props.onSaveModel === undefined ? {} : { onSaveModel: props.onSaveModel })}
             />
@@ -78,81 +95,5 @@ export function AppSettings(props: {
         </section>
       </div>
     </Modal>
-  );
-}
-
-function AppearanceBody(props: {
-  scheme: AppState['scheme'];
-  dispatch: (action: AppAction) => void;
-}) {
-  return (
-    <p>
-      <Button
-        data-scheme-toggle="true"
-        onClick={() => {
-          props.dispatch({ type: 'scheme', scheme: nextScheme(props.scheme) });
-        }}
-      >
-        主题
-      </Button>
-      <span data-contrast={contrastPair(props.scheme).foreground} hidden />
-    </p>
-  );
-}
-
-function ModelBody(props: {
-  models: readonly ListedModel[];
-  onSaveModel?: (draft: Record<string, unknown>) => void;
-}) {
-  return (
-    <>
-      <Form
-        layout="vertical"
-        onFinish={(values: {
-          id: string;
-          displayName: string;
-          baseUrl: string;
-          model: string;
-          apiKey: string;
-        }) => {
-          props.onSaveModel?.({
-            id: values.id,
-            displayName: values.displayName,
-            baseUrl: values.baseUrl,
-            model: values.model,
-            fillUsage: [],
-            apiKey: values.apiKey,
-          });
-        }}
-      >
-        <Form.Item name="id" label="标识" rules={[{ required: true }]}>
-          <Input data-model-id="true" />
-        </Form.Item>
-        <Form.Item name="displayName" label="名称" rules={[{ required: true }]}>
-          <Input />
-        </Form.Item>
-        <Form.Item name="baseUrl" label="端点" rules={[{ required: true }]}>
-          <Input data-model-base-url="true" placeholder="http://127.0.0.1:11434/v1" />
-        </Form.Item>
-        <Form.Item name="model" label="模型" rules={[{ required: true }]}>
-          <Input data-model-name="true" />
-        </Form.Item>
-        <Form.Item name="apiKey" label="密钥">
-          <Input.Password data-model-key="true" />
-        </Form.Item>
-        <Button htmlType="submit" type="primary" data-model-save="true">
-          保存并选用
-        </Button>
-      </Form>
-      {props.models.length === 0 ? <Empty /> : null}
-      {props.models.map((profile) => (
-        <article
-          key={profile.id}
-          hidden
-          data-model-profile={profile.id}
-          data-model-key-set={String(profile.apiKeySet)}
-        />
-      ))}
-    </>
   );
 }

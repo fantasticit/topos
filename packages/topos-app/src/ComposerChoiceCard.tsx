@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState } from 'react';
+import { Button } from 'antd';
+import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Pencil, X } from 'lucide-react';
+
+import type { AnswerAction } from './pending-request.js';
+import { cx } from './cx.js';
+import styles from './composer-answer.module.css';
+
+/** 一页摆几个选项。多了就翻页——一屏塞满二十行按钮，等于什么都没摆。 */
+const PAGE_SIZE = 5;
+
+interface Choice {
+  readonly id: string;
+  readonly label: string;
+}
+
+/**
+ * 选择题的作答卡片。
+ *
+ * 此前是一排平铺的按钮，宽窄由文字长短决定，看不出先后、也没法用键盘走。
+ * 现在是**编号列表**：上下键挪、回车提交、`Esc` 取消，最后一行留给「其他补充」——
+ * 选项列不全时用户还得说得出话。
+ *
+ * 卡片一出现就抢焦点：模型刚问了一句，键盘该已经落在这上面，而不是等用户去摸鼠标。
+ */
+export function ComposerChoiceCard(props: {
+  pendingId: string;
+  prompt: string;
+  choices: readonly Choice[];
+  onAction: (action: AnswerAction) => void;
+}) {
+  const [active, setActive] = useState(0);
+  const [draft, setDraft] = useState('');
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setActive(0);
+    setDraft('');
+    root.current?.focus();
+  }, [props.pendingId]);
+  const pages = Math.max(1, Math.ceil(props.choices.length / PAGE_SIZE));
+  const page = Math.min(Math.floor(active / PAGE_SIZE), pages - 1);
+  const shown = props.choices.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
+  const pick = (choice: Choice) => {
+    props.onAction({ kind: 'choice', choiceId: choice.id, value: choice.label });
+  };
+  const submit = () => {
+    const text = draft.trim();
+    if (text !== '') {
+      props.onAction({ kind: 'text', value: text });
+      return;
+    }
+    const choice = props.choices[active];
+    if (choice !== undefined) {
+      pick(choice);
+    }
+  };
+  return (
+    <div
+      ref={root}
+      tabIndex={-1}
+      className={styles.card}
+      data-answer-card={props.pendingId}
+      onKeyDown={(event) => {
+        const typing = event.target instanceof HTMLTextAreaElement;
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          props.onAction({ kind: 'cancel' });
+          return;
+        }
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          submit();
+          return;
+        }
+        if (typing || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) {
+          return;
+        }
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        setActive((current) =>
+          Math.min(Math.max(current + step, 0), Math.max(props.choices.length - 1, 0)),
+        );
+      }}
+    >
+      <header className={styles.cardHead}>
+        <p className={styles.prompt} data-answer-prompt="">
+          {props.prompt}
+        </p>
+        <div
+          className={styles.pager}
+          data-answer-pager=""
+          data-answer-page-index={String(page + 1)}
+          data-answer-page-count={String(pages)}
+        >
+          <button
+            type="button"
+            className={styles.pagerStep}
+            data-answer-page="prev"
+            aria-label="上一页"
+            disabled={page === 0}
+            onClick={() => {
+              setActive((page - 1) * PAGE_SIZE);
+            }}
+          >
+            <ChevronLeft size={14} />
+          </button>
+          <span className={styles.pagerAt}>
+            {page + 1}/{pages}
+          </span>
+          <button
+            type="button"
+            className={styles.pagerStep}
+            data-answer-page="next"
+            aria-label="下一页"
+            disabled={page >= pages - 1}
+            onClick={() => {
+              setActive((page + 1) * PAGE_SIZE);
+            }}
+          >
+            <ChevronRight size={14} />
+          </button>
+          <button
+            type="button"
+            className={styles.close}
+            data-answer-cancel
+            aria-label="取消"
+            onClick={() => {
+              props.onAction({ kind: 'cancel' });
+            }}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      </header>
+      <ul className={styles.options}>
+        {shown.map((choice, offset) => {
+          const index = page * PAGE_SIZE + offset;
+          return (
+            <li key={choice.id}>
+              <button
+                type="button"
+                className={cx(styles.option, index === active ? styles.optionActive : undefined)}
+                data-answer-choice={choice.id}
+                data-answer-index={String(index + 1)}
+                {...(index === active ? { 'data-answer-active': 'true' } : {})}
+                onMouseEnter={() => {
+                  setActive(index);
+                }}
+                onClick={() => {
+                  pick(choice);
+                }}
+              >
+                <span className={styles.badge}>{index + 1}</span>
+                <span className={styles.optionLabel}>{choice.label}</span>
+                <ArrowRight size={14} className={styles.optionGo ?? ''} />
+              </button>
+            </li>
+          );
+        })}
+        <li>
+          <div className={styles.other}>
+            <Pencil size={14} className={styles.otherIcon ?? ''} />
+            <textarea
+              className={styles.otherField}
+              data-answer-text=""
+              rows={1}
+              placeholder="其他补充…"
+              value={draft}
+              onChange={(event) => {
+                setDraft(event.target.value);
+              }}
+            />
+          </div>
+        </li>
+      </ul>
+      <div className={styles.cardFoot}>
+        <Button
+          type="primary"
+          htmlType="button"
+          shape="circle"
+          data-answer-submit
+          aria-label="提交"
+          icon={<ArrowUp size={16} />}
+          onClick={submit}
+        />
+      </div>
+    </div>
+  );
+}

@@ -45,6 +45,18 @@ const choicePending: PendingRequest = {
   },
 };
 
+const manyChoices: PendingRequest = {
+  id: 'q9',
+  request: {
+    type: 'input',
+    prompt: '挑一个？',
+    choices: Array.from({ length: 7 }, (_unused, index) => ({
+      id: `c${index + 1}`,
+      label: `选项 ${index + 1}`,
+    })),
+  },
+};
+
 describe('composer 应答面', () => {
   it('审批回车不提交，允许一次才发 session.answer', async () => {
     const user = userEvent.setup();
@@ -99,7 +111,8 @@ describe('composer 应答面', () => {
     const calls: unknown[] = [];
     render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
     expect(document.querySelector('[data-composer-input]')).toBeNull();
-    expect(document.querySelector('[data-answer-text]')).toBeNull();
+    // 选项卡片自带「其他补充」一栏：选项列不全时用户还得说得出话。
+    expect(document.querySelector('[data-answer-text]')).not.toBeNull();
     await user.click(document.querySelector('[data-answer-choice="e"]')!);
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', choiceId: 'e', value: '东' }]);
   });
@@ -120,6 +133,78 @@ describe('composer 应答面', () => {
     field.focus();
     await user.keyboard('hi{Enter}');
     expect(calls).toEqual([]);
+  });
+
+  it('选项按序编号，问题正文在卡片上', () => {
+    render(<ComposerAnswer pending={choicePending} onAnswer={() => undefined} />);
+    expect(
+      document.querySelector('[data-composer-answer="q1"] [data-answer-prompt]'),
+    ).not.toBeNull();
+    expect(
+      [...document.querySelectorAll('[data-answer-choice]')].map((node) =>
+        node.getAttribute('data-answer-index'),
+      ),
+    ).toEqual(['1', '2']);
+  });
+
+  it('一页放得下时两个箭头都按不动', () => {
+    render(<ComposerAnswer pending={choicePending} onAnswer={() => undefined} />);
+    const pager = document.querySelector('[data-answer-pager]');
+    expect(pager?.getAttribute('data-answer-page-index')).toBe('1');
+    expect(pager?.getAttribute('data-answer-page-count')).toBe('1');
+    expect(
+      (document.querySelector('[data-answer-page="prev"]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (document.querySelector('[data-answer-page="next"]') as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it('选项装不下一页时翻页换出后面的那些', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<ComposerAnswer pending={manyChoices} onAnswer={() => undefined} />);
+    expect(
+      document.querySelector('[data-answer-pager]')?.getAttribute('data-answer-page-count'),
+    ).toBe('2');
+    expect(document.querySelector('[data-answer-choice="c7"]')).toBeNull();
+    await user.click(document.querySelector('[data-answer-page="next"]')!);
+    expect(document.querySelector('[data-answer-choice="c7"]')).not.toBeNull();
+    expect(document.querySelector('[data-answer-choice="c1"]')).toBeNull();
+    expect(
+      document.querySelector('[data-answer-choice="c7"]')?.getAttribute('data-answer-index'),
+    ).toBe('7');
+  });
+
+  it('下键挪选中项，回车提交的是挪到的那一项', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const calls: unknown[] = [];
+    render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
+    expect(
+      document.querySelector('[data-answer-choice="e"]')?.getAttribute('data-answer-active'),
+    ).toBe('true');
+    await user.keyboard('{ArrowDown}');
+    expect(
+      document.querySelector('[data-answer-choice="w"]')?.getAttribute('data-answer-active'),
+    ).toBe('true');
+    await user.keyboard('{Enter}');
+    expect(calls).toEqual([{ type: 'input', outcome: 'answered', choiceId: 'w', value: '西' }]);
+  });
+
+  it('Esc 等于取消', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const calls: unknown[] = [];
+    render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
+    await user.keyboard('{Escape}');
+    expect(calls).toEqual([{ type: 'input', outcome: 'cancelled' }]);
+  });
+
+  it('其他补充里写了字，提交发的就是那句话', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const calls: unknown[] = [];
+    render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
+    await user.type(document.querySelector('[data-answer-text]') as HTMLTextAreaElement, '都不是');
+    await user.click(document.querySelector('[data-answer-submit]')!);
+    expect(calls).toEqual([{ type: 'input', outcome: 'answered', value: '都不是' }]);
   });
 
   it('pending.id 换成另一条时文本草稿清空', async () => {

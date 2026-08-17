@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
+import { Button } from 'antd';
+import { Bot, Brain, Terminal, Wrench } from 'lucide-react';
 
-import type { GuiRow } from './transcript-model.js';
+import { MarkdownBody } from './MarkdownBody.js';
+import { ProcessShell } from './ProcessShell.js';
+import { defaultOpenOf, toolDetailKindOf, toolLabelOf } from './process-names.js';
+import { formatBytes, type GuiRow } from './transcript-model.js';
 import styles from './process-card.module.css';
 
 export function ProcessCard(props: {
@@ -9,43 +14,52 @@ export function ProcessCard(props: {
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const row = props.row;
-  const title = processTitle(row);
   return (
-    <div
-      className={styles.card}
-      data-row={row.kind}
-      data-call-id={row.callId}
-      data-frozen={String(row.frozen)}
-      data-preview={row.preview}
-      data-status={row.status}
-      data-parent={row.parentId}
-      data-locator={row.locator}
-      data-work-focus={row.focused === true ? 'true' : undefined}
+    <ProcessShell
+      defaultOpen={defaultOpenOf(row)}
+      title={processTitle(row)}
+      icon={processIcon(row)}
+      {...(processTag(row) === undefined ? {} : { tag: processTag(row) as string })}
+      {...(row.status === undefined ? {} : { state: processState(row.status) })}
+      pinned={props.children}
+      expandable={hasDetail(row)}
+      attrs={{
+        'data-row': row.kind,
+        'data-call-id': row.callId,
+        'data-frozen': String(row.frozen),
+        'data-preview': row.preview,
+        'data-status': row.status,
+        'data-parent': row.parentId,
+        'data-locator': row.locator,
+        'data-work-focus': row.focused === true ? 'true' : undefined,
+      }}
     >
-      <div className={styles.head}>
-        <span className={styles.dot} data-process-dot="" />
-        <span className={styles.title} data-process-title={title}>
-          {title}
-        </span>
-        {row.status === undefined ? null : (
-          <span className={styles.state}>{processState(row.status)}</span>
-        )}
-      </div>
-      {processDetail(row)}
+      <ProcessDetail row={row} />
       {row.locator === undefined ? null : (
-        <button
-          type="button"
-          className={styles.open}
+        <Button
+          type="link"
+          size="small"
+          className={styles.open ?? ''}
           data-open-library=""
           onClick={props.onOpenLibrary}
         >
           在资料库打开
-        </button>
+        </Button>
       )}
-      {props.children}
-    </div>
+    </ProcessShell>
   );
 }
+
+/**
+ * 请求卡片挂在工具行下面，但**不进折叠区**。
+ *
+ * 详情是记录，收起来正是收起的意思；而权限审批、向用户提问是**等着人点**的东西——
+ * 一起藏掉，用户就点不到那个按钮了，界面上只剩一个收起的标题，没有任何东西说得出
+ * 「这里有件事等着你」。
+ *
+ * 「有未决请求时工具行必然未 frozen 因而展开」挡不住这条：用户手动收起之后折叠
+ * 状态就归他管了，后来的请求照样被藏。
+ */
 
 function firstNonEmpty(...parts: Array<string | undefined>): string {
   for (const part of parts) {
@@ -56,30 +70,114 @@ function firstNonEmpty(...parts: Array<string | undefined>): string {
   return '';
 }
 
+function processIcon(row: GuiRow): ReactNode {
+  if (row.kind === 'think') {
+    return <Brain size={14} />;
+  }
+  if (row.kind === 'subagent') {
+    return <Bot size={14} />;
+  }
+  if (row.kind === 'tool') {
+    return <Wrench size={14} />;
+  }
+  return <Terminal size={14} />;
+}
+
+/**
+ * 这一行**是哪一类事**。工具调用不标——那是转录里的缺省形态。
+ *
+ * 子代理必须标：它此前和一次普通工具调用长得完全一样，而两者根本不是一回事——
+ * 子代理跑在别处、有自己的轮数预算、拿回来的是一份结论而不是中间过程。用户看着
+ * 一屏灰字，没有任何东西告诉他"这里派出去了一个 agent"。
+ */
+function processTag(row: GuiRow): string | undefined {
+  if (row.kind === 'subagent') {
+    return '子代理';
+  }
+  if (row.kind === 'workflow') {
+    return '流程';
+  }
+  return undefined;
+}
+
 function processTitle(row: GuiRow): string {
   if (row.kind === 'subagent') {
     return firstNonEmpty(row.name, row.preview, row.id);
   }
   if (row.kind === 'tool') {
-    return firstNonEmpty(row.name, row.preview);
+    // 工具名换成给人看的名字。**认不出的原样显示**，见 process-names.ts。
+    return row.name === undefined ? firstNonEmpty(row.preview) : toolLabelOf(row.name);
   }
   if (row.kind === 'think') {
-    return firstNonEmpty(row.text, row.preview);
+    // 思考流的正文归内容区：整段思考塞进标题，折叠头就成了一堵墙。
+    return '思考';
   }
   return firstNonEmpty(row.preview, row.name);
 }
 
-function processDetail(row: GuiRow): ReactNode {
+/**
+ * 详情区。**默认走 markdown**——工具输出与思考流本来就是带代码块、列表、
+ * 树形图的正文，直接塞进 `{body}` 会糊成一坨。
+ *
+ * `detailKind === 'plain'` 那一档是「接收入参 12 KB」这种自己拼出来的一行字：
+ * 它不是模型写的正文，进渲染器只会白花一次解析。
+ */
+/**
+ * 这张卡**有没有东西可展开**。
+ *
+ * 判定必须由知情的一方给：`ProcessShell` 那边只拿得到 children，而传进去的永远是
+ * React 元素（甚至是含 `undefined` 的数组），它只是**渲染出** `null`。靠它推，
+ * 结论恒为"可展开"，于是没有输出的工具照样摆一个点开是空的箭头。
+ */
+function hasDetail(row: GuiRow): boolean {
   const body = detailBody(row);
+  if (body === '' && row.argBytes !== undefined) {
+    return true;
+  }
+  return body !== '' && body !== processTitle(row);
+}
+
+function ProcessDetail(props: { row: GuiRow }): ReactNode {
+  const row = props.row;
+  const body = detailBody(row);
+  /*
+   * 入参还在流式传输、正文还一个字都没有时，报一下进度。
+   *
+   * **只在这一刻报**：正文一到就换成正文（那才是用户要看的），字节数为 0 时
+   * 一个字都不说——入参一次给全的工具 `bytes` 恒为 0，那行字纯属噪音，
+   * 而它此前铺满了整块屏幕。
+   */
+  if (body === '' && row.argBytes !== undefined) {
+    return (
+      <div className={styles.detailBody} data-process-detail="plain">
+        {`接收入参 ${formatBytes(row.argBytes)}`}
+      </div>
+    );
+  }
   if (body === '' || body === processTitle(row)) {
     return null;
   }
-  return <div className={styles.detailBody}>{body}</div>;
+  if (row.detailKind === 'plain' || toolDetailKindOf(row.name) === 'plain') {
+    return (
+      <div className={styles.detailBody} data-process-detail="plain">
+        {body}
+      </div>
+    );
+  }
+  const live = !row.frozen;
+  return (
+    <div className={styles.detailBody} data-process-detail="markdown" data-md="true">
+      <MarkdownBody text={body} live={live} />
+    </div>
+  );
 }
 
 function detailBody(row: GuiRow): string {
   if (row.kind === 'subagent' || row.kind === 'tool') {
     return row.preview ?? '';
+  }
+  if (row.kind === 'think') {
+    return firstNonEmpty(row.text, row.preview);
   }
   if (row.kind === 'task') {
     return row.text ?? '';
@@ -87,7 +185,7 @@ function detailBody(row: GuiRow): string {
   return '';
 }
 
-function processState(status: string): string {
+export function processState(status: string): string {
   if (status === 'in_progress' || status === 'running') {
     return '运行中';
   }

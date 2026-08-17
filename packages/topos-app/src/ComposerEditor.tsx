@@ -65,7 +65,13 @@ export function ComposerEditor(props: {
     },
   });
 
-  useImperativeHandle(
+  /*
+   * 显式给出类型参数。`props.ref` 是 `Ref<ComposerEditorHandle | null>`，而推断
+   * 会把 `T` 收窄成 `ComposerEditorHandle`——于是编辑器还没挂载时那条合法的
+   * `return null` 通不过编译（`tsc -p tsconfig.build.json` 当场失败，`vite build`
+   * 走不到）。
+   */
+  useImperativeHandle<ComposerEditorHandle | null, ComposerEditorHandle | null>(
     props.ref,
     () => {
       if (editor === null) {
@@ -75,10 +81,23 @@ export function ComposerEditor(props: {
         insertMention(mention: Mention) {
           const text = editor.getText();
           const node = { type: 'mention' as const, attrs: mention };
-          if (text === '@' || /^\/\S*$/.test(text)) {
+          if (/^\/\S*$/.test(text)) {
             editor.commands.setContent({
               type: 'doc',
               content: [{ type: 'paragraph', content: [node] }],
+            });
+            return;
+          }
+          if (text.endsWith('@')) {
+            const kept = text.slice(0, -1);
+            editor.commands.setContent({
+              type: 'doc',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: kept === '' ? [node] : [{ type: 'text', text: kept }, node],
+                },
+              ],
             });
             return;
           }

@@ -2,8 +2,24 @@ import { ConfigProvider, Layout } from 'antd';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { AppComposer } from './AppComposer.js';
+import { sessionFilesOf } from './session-files.js';
+import { titledSessions } from './session-title.js';
 import { AppTopbar } from './AppTopbar.js';
+import { SubmitError, type SubmitErrorProps } from './SubmitError.js';
 import { AppSettings } from './AppSettings.js';
+import type { HostActions } from './host-actions.js';
+import { useHostActions } from './use-host-actions.js';
+import {
+  answerOk,
+  composerPlacementOf,
+  sendLive,
+  submitErrorOf,
+  connectorHandlers,
+  libraryHandlers,
+  retrieveArtifact,
+  sidebarHandlers,
+  topbarThreadOf,
+} from './app-flows.js';
 import { AppSidebar } from './AppSidebar.js';
 import { ConnectorsPane, Launchpad } from './AppPanes.js';
 import { TranscriptPane } from './AppTranscript.js';
@@ -23,13 +39,12 @@ import {
   ensureWorkspace,
   loadWorkspaceScope,
   modelListOf,
-  retrievePayloadOf,
   startSession,
-  submitTurn,
   interruptTurn,
 } from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
 import {
+  type ListedAsset,
   emptyLive,
   reduceLive,
   type LibraryRow,
@@ -40,7 +55,7 @@ import {
 } from './live-state.js';
 import type { TeamBoardData } from './TeamBoard.js';
 import { MAIN_ROUTES } from './nav.js';
-import { headRequest, requestOutcomeStatusOf, type RequestAnswer } from './pending-request.js';
+import { answeredPartsOf, headRequest, type RequestAnswer } from './pending-request.js';
 import { buildPayload } from './slash.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
@@ -76,10 +91,14 @@ export function App(props: AppProps) {
     }
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
+  const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   useEffect(() => {
     document.documentElement.dataset.scheme = state.scheme;
   }, [state.scheme]);
-  const sessions = live.connected ? live.sessions : state.sessions;
+  const sessions = titledSessions(
+    live.connected ? live.sessions : state.sessions,
+    live.transcripts,
+  );
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
   const transcript =
     state.currentSessionId !== null && live.transcripts[state.currentSessionId] !== undefined
@@ -132,6 +151,13 @@ export function App(props: AppProps) {
         teams={live.teams}
         board={live.board}
         lastError={live.lastError}
+        submitError={submitErrorOf({
+          live,
+          bridge,
+          sessionId: state.currentSessionId,
+          sandboxMode: state.sandboxMode,
+          dispatchLive,
+        })}
         current={current}
         composerPlacement={composerPlacement}
         onCreateWorkspace={(workspaceId) => {
@@ -194,7 +220,7 @@ export function App(props: AppProps) {
                 type: 'answered',
                 sessionId,
                 requestId,
-                status: requestOutcomeStatusOf(payload),
+                ...answeredPartsOf(payload),
               });
             })
             .catch((error: unknown) => {
@@ -210,15 +236,8 @@ export function App(props: AppProps) {
           }
           void saveModel(bridge, draft, dispatchLive);
         }}
-        onRetrieve={async (id) => {
-          if (props.onRetrieve !== undefined) {
-            return props.onRetrieve(id);
-          }
-          if (bridge === undefined) {
-            return undefined;
-          }
-          return retrievePayloadOf(await bridge.call('library.retrieve', { id }));
-        }}
+        onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
+        {...(actions === undefined ? {} : { actions })}
       />
     </ConfigProvider>
   );
@@ -234,12 +253,16 @@ function Shell(props: {
   models: readonly ListedModel[];
   currentModelId: string | null;
   library: readonly LibraryRow[];
-  skills: readonly string[];
-  experts: readonly string[];
+  skills: readonly ListedAsset[];
+  experts: readonly ListedAsset[];
   plugins: readonly PluginRow[];
   teams: readonly string[];
   board: TeamBoardData;
+  /** 界面能对宿主做的那些事，已绑好当前工作区。**不给即那些入口都不出现**。 */
+  actions?: HostActions | undefined;
   lastError: string;
+  /** 输入框旁边那条失败提示的全部入参（含码与「强制接管」）。见 `submitErrorOf`。 */
+  submitError?: SubmitErrorProps | undefined;
   current: AppState['sessions'][number] | undefined;
   composerPlacement: 'launchpad' | 'transcript' | 'hidden';
   /**
@@ -269,12 +292,13 @@ function Shell(props: {
         )}
         data-composer-dock={props.composerPlacement === 'launchpad' ? 'center' : 'bottom'}
       >
+        <SubmitError {...(props.submitError ?? { message: props.lastError })} />
         <AppComposer
           workspaceId={state.workspaceId}
           sandboxMode={state.sandboxMode}
           placement={props.composerPlacement}
           assets={props.assets}
-          files={props.library.map((item) => ({ id: item.id, name: item.name }))}
+          files={sessionFilesOf(props.library, state.currentSessionId)}
           workspaces={props.workspaces}
           dispatch={dispatch}
           onSend={props.onSend}
@@ -285,7 +309,12 @@ function Shell(props: {
           models={props.models}
           currentModelId={props.currentModelId}
           onSelectModel={props.onSelectModel}
-          pending={headRequest(props.current?.pendingRequests ?? [])}
+          {...(() => {
+            // `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
+            // 没有待答请求时**不传这个键**，而不是传一个 undefined。
+            const pending = headRequest(props.current?.pendingRequests ?? []);
+            return pending === undefined ? {} : { pending };
+          })()}
           onAnswer={props.onAnswer}
           onCommand={(name) => {
             if (name === 'new') {
@@ -298,7 +327,10 @@ function Shell(props: {
         />
       </div>
     );
-  const error = props.lastError === '' ? null : <p data-host-error="true">{props.lastError}</p>;
+  // 兜底位置：只在**输入框整个不在场**时才用（设置页、资料库）。输入框在的时候
+  // 那句话摆在它旁边（`SubmitError`）——这里是滚动区顶部，长对话里在屏幕之外。
+  const error =
+    props.composerPlacement === 'hidden' ? <SubmitError message={props.lastError} /> : null;
   return (
     <div
       className={styles.root}
@@ -320,6 +352,7 @@ function Shell(props: {
             onNew={props.onNew}
             onSelectWorkspace={props.onSelectWorkspace}
             onCreateWorkspace={props.onCreateWorkspace}
+            {...sidebarHandlers(props.actions)}
           />
         </Layout.Sider>
         <Layout>
@@ -331,8 +364,7 @@ function Shell(props: {
             <AppTopbar
               route={state.route}
               connected={props.liveConnected}
-              models={props.models}
-              currentModelId={props.currentModelId}
+              {...topbarThreadOf(state.route, props.current)}
             />
             {props.composerPlacement === 'launchpad' ? (
               <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
@@ -353,10 +385,18 @@ function Shell(props: {
                         onOpenLibrary={() => {
                           dispatch({ type: 'route', route: 'library' });
                         }}
+                        onRetrieve={props.onRetrieve}
+                        {...(props.actions === undefined
+                          ? {}
+                          : { onExplain: props.actions.explainArtifact })}
                       />
                     ) : null}
                     {state.route === 'library' ? (
-                      <LibraryPane items={props.library} onRetrieve={props.onRetrieve} />
+                      <LibraryPane
+                        items={props.library}
+                        onRetrieve={props.onRetrieve}
+                        {...libraryHandlers(props.actions)}
+                      />
                     ) : null}
                     {state.route === 'connectors' || state.route === 'workflows' ? (
                       <ConnectorsPane
@@ -365,6 +405,7 @@ function Shell(props: {
                         plugins={props.plugins}
                         teams={props.teams}
                         board={props.board}
+                        {...connectorHandlers(props.actions)}
                         {...(state.route === 'workflows' ? { defaultTab: 'workflows' } : {})}
                       />
                     ) : null}
@@ -423,43 +464,6 @@ async function createLiveSession(
   }
 }
 
-async function sendLive(
-  bridge: HostBridge | undefined,
-  state: AppState,
-  workspaces: readonly { id: string; name: string }[],
-  payload: ReturnType<typeof buildPayload>,
-  dispatch: (action: AppAction) => void,
-  dispatchLive: (action: LiveAction) => void,
-): Promise<void> {
-  if (bridge === undefined) {
-    dispatchLive({ type: 'error', message: '未连接宿主。' });
-    return;
-  }
-  try {
-    const workspace = await ensureWorkspace(
-      bridge,
-      payload.workspaceId || state.workspaceId,
-      workspaces,
-    );
-    dispatch({ type: 'workspace', workspaceId: workspace.id });
-    let sessionId = state.currentSessionId;
-    if (sessionId === null) {
-      const session = await startSession(bridge, workspace.id);
-      dispatchLive({ type: 'put-session', session });
-      dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
-      sessionId = session.sessionId;
-    }
-    dispatchLive({ type: 'local-user', sessionId, text: payload.text });
-    dispatch({ type: 'route', route: 'transcript' });
-    await submitTurn(bridge, sessionId, payload.text, payload.sandboxMode);
-  } catch (error) {
-    dispatchLive({
-      type: 'error',
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
-}
-
 async function saveModel(
   bridge: HostBridge,
   draft: Record<string, unknown>,
@@ -479,20 +483,3 @@ async function saveModel(
 }
 
 export { applyFrame, emptyTranscript };
-
-function composerPlacementOf(route: AppState['route']): 'launchpad' | 'transcript' | 'hidden' {
-  if (route === 'launchpad') {
-    return 'launchpad';
-  }
-  if (route === 'transcript') {
-    return 'transcript';
-  }
-  return 'hidden';
-}
-
-function answerOk(result: unknown): boolean {
-  if (typeof result !== 'object' || result === null) {
-    return false;
-  }
-  return (result as { ok?: unknown }).ok === true;
-}

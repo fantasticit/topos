@@ -57,6 +57,13 @@ export interface ComposerPayload {
   readonly workspaceId: string;
   readonly sandboxMode: 'read-only' | 'workspace-write';
   readonly text: string;
+  /**
+   * 这一次用哪个模型档案。**缺省表示用全局默认**。
+   *
+   * 跟着提交走而不是改全局：输入框旁边那个下拉挑的是"这一段对话用它"，
+   * 改全局会让用户开着的另一个会话在下一轮悄悄换掉模型。
+   */
+  readonly modelProfileId?: string | undefined;
 }
 
 export const SANDBOX_CHOICES = ['read-only', 'workspace-write'] as const;
@@ -66,4 +73,13 @@ export function buildPayload(state: ComposerPayload): ComposerPayload {
     return state;
   }
   return { ...state, sandboxMode: 'read-only' };
+}
+
+/**
+ * 选中的模型档案。**没选就不带这一项**——那表示"用全局默认"。
+ *
+ * 带一个空串会被宿主当成点名了一个不存在的档案而报错，所以空串也算没选。
+ */
+export function modelChoice(id: string | null | undefined): { modelProfileId?: string } {
+  return id === null || id === undefined || id === '' ? {} : { modelProfileId: id };
 }

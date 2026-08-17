@@ -1,7 +1,8 @@
 import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 
-import { requestStatusOf, type RequestOutcomeStatus } from './pending-request.js';
+import { requestOutcomeOf, requestStatusOf, type RequestOutcomeEntry } from './pending-request.js';
+import { toolDetailKindOf } from './process-names.js';
 
 export type GuiRowKind =
   'text' | 'think' | 'tool' | 'task' | 'subagent' | 'workflow' | 'unknown' | 'request' | 'notice';
@@ -23,9 +24,55 @@ export interface GuiRow {
   readonly enforcedBy?: 'policy' | 'kernel' | undefined;
   readonly toolName?: string | undefined;
   readonly choiceIds?: readonly string[] | undefined;
+  /** 用户答出来的那句话。**只有答完的请求行才有**，未决的行没有结论可写。 */
+  readonly answerValue?: string | undefined;
+  /**
+   * 详情该不该当 markdown 解析。
+   *
+   * 同是工具行，「接收入参 12 KB」是**我们自己拼的一行状态**，模型写的正文才是
+   * markdown。差别在行里说清楚，渲染层就不必去猜某段文字长得像不像正文。
+   *
+   * 终端输出（Bash / Grep / Glob）也走 plain：它不是 markdown，丢进渲染器会
+   * 把 URL 渲成按钮、把状态码粘在芯片后面。
+   */
+  readonly detailKind?: 'markdown' | 'plain' | undefined;
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
   readonly focused?: boolean | undefined;
+  /**
+   * 这件事**谁在干**：`self` / `job` / `subagent` / `member` / `user`
+   * （协议的 `WorkItemView.assignee`，不透明分类）。
+   *
+   * 它必须一路带到界面：少了它，一条正在后台跑的作业和一条 agent 自己顺手记下的
+   * 清单项在屏幕上长得一模一样——用户没有任何办法看出"有东西在背后跑着"。
+   */
+  readonly assignee?: string | undefined;
+  /**
+   * 模型**正在生成的入参**有多少字节（`tool.pending`）。
+   *
+   * 单开一个字段，是因为它是**一行状态，不是正文**。此前它被写进 `preview`，
+   * 而 `preview` 同时是后续真实输出的累加器——于是没有输出的工具从头到尾显示
+   * 「接收入参 0 B」，有输出的则把真输出粘在占位后面
+   * （实测：`接收入参 0 B/Users/zhaoxu/.bashrc: line 8: …`）。
+   *
+   * **只在真的有字节时才有值**：入参一次给全的工具，`bytes` 恒为 0，
+   * 那行字连信息量都没有。
+   */
+  readonly argBytes?: number | undefined;
+  /**
+   * 受阻卡在什么上（协议的 `WorkBlockedView.kind`，同样不透明）。
+   *
+   * 只有 `status === 'blocked'` 时有意义。没有它，界面只能画一个灰掉的"受阻"，
+   * 说不出等的是人、是依赖，还是配额。
+   */
+  readonly blockedKind?: string | undefined;
+  /**
+   * 这一条提示**连着重复了几次**。只有渲染层合并出来的行才有。
+   *
+   * 投影层不合并：它记的是事实，"发生过三次"和"发生过一次"是两回事。合并是
+   * 呈现上的决定（三个几乎一样的大黄块会把正文挤没），因此值也只活在呈现层。
+   */
+  readonly repeats?: number | undefined;
 }
 
 export interface TranscriptState {
@@ -76,6 +123,7 @@ export function applyFrame(state: TranscriptState, frame: ServerFrame): Transcri
     frame.seq,
     seen,
     frame.event as { type: string } & Record<string, unknown>,
+    runId,
   );
   // **在这一处统一补上**：`applyEvent` 有十来个 return 分支，逐个带这个字段
   // 迟早漏掉一个，而漏掉的那一支会让去重悄悄退回按会话——同一段内容出现两次。
@@ -115,17 +163,31 @@ function requestRowOf(frame: RequestFrame): GuiRow {
   return { ...base, requestType: 'unknown' };
 }
 
+/**
+ * 一行的标识。**必须带上运行标识**——序号由服务端按运行计数（每次运行从头数），
+ * 而这份转录活得和会话一样久。只用 `${kind}-${seq}` 的话，第二次运行的第 2 号帧
+ * 编出的思考行叫 `think-2`，第一次那条也叫 `think-2`：两条**不同的**行拿到同一个
+ * React key，而 React 对重复 key 的处置是行为未定义——复用错元素、丢掉更新。
+ *
+ * 没带运行标识的帧（老服务端）退回原样：那种情况下 `seen` 也不按运行重置，
+ * 撞号的帧根本进不来，编不出第二条同名行。
+ */
+function rowIdOf(runId: string | undefined, kind: string, seq: number): string {
+  return runId === undefined ? `${kind}-${seq}` : `${runId}-${kind}-${seq}`;
+}
+
 function applyEvent(
   state: TranscriptState,
   seq: number,
   seen: ReadonlySet<number>,
   event: { type: string } & Record<string, unknown>,
+  runId: string | undefined,
 ): TranscriptState {
   if (event.type === 'message.delta') {
-    return appendDelta(state, seq, seen, event);
+    return appendDelta(state, seq, seen, event, runId);
   }
   if (event.type === 'notice' && event.code === REPLAY_NOTICE_CODES.user) {
-    return appendUserTurn(state, seq, seen, event);
+    return appendUserTurn(state, seq, seen, event, runId);
   }
   if (event.type === 'message.end') {
     return freezeText(state, seq, seen, event);
@@ -160,13 +222,46 @@ function applyEvent(
     rows: [
       ...state.rows,
       {
-        id: `unknown-${seq}`,
+        id: rowIdOf(runId, 'unknown', seq),
         kind: knownType(event.type) ? 'notice' : 'unknown',
         seq,
         frozen: true,
+        // **正文在这里接住**。此前兜底分支只造一个空行，`error.message` 当场蒸发，
+        // 随后又被 `rowHasSurface` 滤掉——agent 炸了，屏幕上一个字都没有。
+        ...noticeFields(event),
       },
     ],
   };
+}
+
+/**
+ * 从 `error` / `notice` 里把**给人看的那部分**取出来。
+ *
+ * 两者的形状不同（`error` 把码与文案裹在 `error` 里，`notice` 摊平在事件上），
+ * 但界面要的是同两样：一句话，和一个排障时比文案有用的码。
+ *
+ * 其余已知事件（`run.started` 这类）没有正文——**它们本来就不该占屏幕**，
+ * 信息已经由相位与转录本身表达了。
+ */
+function noticeFields(event: Record<string, unknown>): Partial<GuiRow> {
+  if (event.type === 'error') {
+    const error = typeof event.error === 'object' && event.error !== null ? event.error : {};
+    const message = (error as { message?: unknown }).message;
+    const code = (error as { code?: unknown }).code;
+    return {
+      status: 'error',
+      ...(typeof message === 'string' ? { text: message, preview: message } : {}),
+      ...(typeof code === 'string' ? { name: code } : {}),
+    };
+  }
+  if (event.type === 'notice') {
+    return {
+      ...(typeof event.level === 'string' ? { status: event.level } : {}),
+      ...(typeof event.message === 'string' ? { text: event.message, preview: event.message } : {}),
+      ...(typeof event.code === 'string' ? { name: event.code } : {}),
+    };
+  }
+  return {};
 }
 
 /**
@@ -185,6 +280,7 @@ function appendUserTurn(
   seq: number,
   seen: ReadonlySet<number>,
   event: Record<string, unknown>,
+  runId: string | undefined,
 ): TranscriptState {
   const text = typeof event.message === 'string' ? event.message : '';
   return {
@@ -194,7 +290,7 @@ function appendUserTurn(
     rows: [
       ...state.rows,
       {
-        id: `replay-user-${seq}`,
+        id: rowIdOf(runId, 'replay-user', seq),
         kind: 'text',
         frozen: true,
         text,
@@ -211,6 +307,7 @@ function appendDelta(
   seq: number,
   seen: ReadonlySet<number>,
   event: Record<string, unknown>,
+  runId: string | undefined,
 ): TranscriptState {
   const text = typeof event.text === 'string' ? event.text : '';
   const kind: GuiRowKind = event.channel === 'reasoning' ? 'think' : 'text';
@@ -221,7 +318,7 @@ function appendDelta(
     return { rows, lastSeq: seq, seen };
   }
   rows.push({
-    id: `${kind}-${seq}`,
+    id: rowIdOf(runId, kind, seq),
     kind,
     seq,
     frozen: false,
@@ -272,23 +369,25 @@ function upsertTool(
   const incoming = typeof event.text === 'string' ? event.text : '';
   const existing = index === -1 ? '' : (rows[index]?.preview ?? '');
   /*
-   * 入参信号是**替换**，不是追加。
+   * **入参字节数不进正文。**
    *
-   * `bytes` 本来就是累计值；照 `tool.progress` 那样拼起来，会得到
-   * "接收入参 4.0 KB接收入参 12.0 KB接收入参 36.0 KB…" 这种越滚越长的废话，
-   * 而它每一段都在说同一件事。
+   * 它是一行状态；`preview` 是后续真实输出的累加器。混在一起的后果实测都见到了：
+   * 没有输出的工具（`work_update`、`subagent_start`）从头到尾显示「接收入参 0 B」，
+   * 有输出的把真输出粘在占位后面。字节数因此进自己的字段，且**只在真的有字节时**
+   * 才有值——入参一次给全的工具，`bytes` 恒为 0（帧埋点实测）。
    */
-  const preview =
-    event.type === 'tool.pending'
-      ? `接收入参 ${formatBytes(typeof event.bytes === 'number' ? event.bytes : 0)}`
-      : `${existing}${incoming}`.slice(0, 200);
+  const pending = event.type === 'tool.pending';
+  const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
   const next: GuiRow = {
     id: callId,
     kind: 'tool',
     callId,
     seq,
     frozen: event.type === 'tool.finished',
-    preview,
+    // 入参那一帧一个字都不写正文：它没有正文可写。
+    preview: pending ? existing : `${existing}${incoming}`.slice(0, 200),
+    ...(pending && bytes > 0 ? { argBytes: bytes } : {}),
+    detailKind: toolDetailKindOf(event.name),
     ...(typeof event.name === 'string' ? { name: event.name } : {}),
   };
   if (index === -1) {
@@ -405,6 +504,8 @@ function taskRowOf(item: Record<string, unknown>, seq: number): GuiRow | undefin
   }
   const status = typeof item.status === 'string' ? item.status : undefined;
   const done = status === 'done' || status === 'failed' || status === 'cancelled';
+  const blocked = typeof item.blocked === 'object' && item.blocked !== null ? item.blocked : {};
+  const blockedKind = (blocked as { kind?: unknown }).kind;
   return {
     id: `task-${item.id}`,
     kind: 'task',
@@ -413,6 +514,10 @@ function taskRowOf(item: Record<string, unknown>, seq: number): GuiRow | undefin
     preview: item.title,
     ...(typeof item.detail === 'string' ? { text: item.detail } : {}),
     ...(status === undefined ? {} : { status }),
+    // 协议已经把这三样发过来了，投影里丢掉它们，界面就再也拿不回来。
+    ...(typeof item.assignee === 'string' ? { assignee: item.assignee } : {}),
+    ...(typeof item.parentId === 'string' ? { parentId: item.parentId } : {}),
+    ...(typeof blockedKind === 'string' ? { blockedKind } : {}),
   };
 }
 
@@ -468,7 +573,7 @@ export function projectRequestRow(
   row: GuiRow,
   ctx: {
     readonly pendingIds: readonly string[];
-    readonly outcomes: Readonly<Record<string, RequestOutcomeStatus>>;
+    readonly outcomes: Readonly<Record<string, RequestOutcomeEntry>>;
   },
 ): GuiRow {
   if (row.kind !== 'request') {
@@ -478,7 +583,14 @@ export function projectRequestRow(
   if (status === 'pending') {
     return { ...row, frozen: false, status: 'pending' };
   }
-  return { ...row, frozen: true, ...(status === undefined ? {} : { status }) };
+  // 答案值随状态一起投进行里：卡片要显示"用户选了什么"，而它只拿得到这一行。
+  const answer = requestOutcomeOf(ctx.outcomes[row.id])?.value;
+  return {
+    ...row,
+    frozen: true,
+    ...(status === undefined ? {} : { status }),
+    ...(answer === undefined ? {} : { answerValue: answer }),
+  };
 }
 
 function rowHasSurface(row: GuiRow): boolean {
@@ -487,6 +599,18 @@ function rowHasSurface(row: GuiRow): boolean {
   }
   if (row.kind === 'text' || row.kind === 'think') {
     return !row.frozen || (row.text ?? row.preview ?? '').trim() !== '';
+  }
+  /*
+   * **工具行只要存在就看得见**，哪怕一个字节的输出都没有。
+   *
+   * 此前靠那行「接收入参 N B」占位撑着，占位一去掉，`work_update` 这类没有输出的
+   * 调用会整行消失——用户连"它调了什么"都看不到。标题本身就是内容（「任务列表」
+   * 「派出专家」），不需要正文来证明自己发生过。
+   *
+   * 挂在工具行上的审批也靠这一条：宿主行不可见时它挂不上去（`AppTranscript`）。
+   */
+  if (row.kind === 'tool') {
+    return true;
   }
   return (row.preview ?? row.text ?? '').trim() !== '';
 }

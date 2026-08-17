@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from 'antd';
 import { Check, ChevronDown, Pencil } from 'lucide-react';
 
 import type { ListedModel } from './live-state.js';
@@ -19,9 +20,9 @@ export function ComposerModel(props: {
   const current = props.models.find((model) => model.id === props.currentModelId);
   return (
     <div className={styles.wrap} ref={root}>
-      <button
-        type="button"
-        className={styles.pill}
+      <Button
+        type="text"
+        className={styles.pill ?? ''}
         data-composer-model="true"
         data-model-id={current?.id ?? ''}
         aria-expanded={open}
@@ -31,16 +32,17 @@ export function ComposerModel(props: {
       >
         <span className={styles.label}>{current?.displayName ?? ''}</span>
         <ChevronDown size={14} />
-      </button>
+      </Button>
       {open ? (
         <div className={cx(styles.panel, styles.wide, styles.fromEnd)} data-model-menu="true">
           <div className={styles.list}>
             {props.models.map((model) => {
               const selected = model.id === props.currentModelId;
               return (
-                <button
+                <Button
                   key={model.id}
-                  type="button"
+                  type="text"
+                  block
                   className={cx(styles.row, selected && styles.rowActive)}
                   data-model-option={model.id}
                   data-model-current={String(selected)}
@@ -50,15 +52,16 @@ export function ComposerModel(props: {
                   }}
                 >
                   <span className={styles.name}>{model.displayName}</span>
-                  {selected ? <Check size={14} className={styles.trail} /> : null}
-                </button>
+                  {selected ? <Check size={14} className={styles.trail ?? ''} /> : null}
+                </Button>
               );
             })}
           </div>
           <div className={styles.actions}>
-            <button
-              type="button"
-              className={styles.row}
+            <Button
+              type="text"
+              block
+              className={styles.row ?? ''}
               data-model-configure="true"
               onClick={() => {
                 setOpen(false);
@@ -67,7 +70,7 @@ export function ComposerModel(props: {
             >
               <Pencil size={14} />
               <span>配置自定义模型</span>
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

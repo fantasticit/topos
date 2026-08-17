@@ -22,6 +22,77 @@ function permissionFrame(id: string): RequestFrame {
   } as RequestFrame;
 }
 
+function inputFrame(id: string): RequestFrame {
+  return {
+    v: 1,
+    runId: 'r',
+    seq: 1,
+    ts: 1,
+    kind: 'request',
+    id,
+    request: {
+      type: 'input',
+      prompt: '往哪走？',
+      choices: [
+        { id: 'e', label: '东' },
+        { id: 'w', label: '西' },
+      ],
+    },
+  } as RequestFrame;
+}
+
+function renderInput(session: {
+  pendingRequests: readonly { id: string; request: RequestFrame['request'] }[];
+  requestOutcomes?: Record<string, unknown>;
+}) {
+  render(
+    <TranscriptPane
+      transcript={applyFrame(emptyTranscript(), inputFrame('q1'))}
+      session={
+        {
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'idle',
+          ...session,
+        } as never
+      }
+    />,
+  );
+  return document.querySelector('[data-request="q1"]');
+}
+
+describe('提问卡片答完之后', () => {
+  it('未决时只摆问题，不摆任何交互占位', () => {
+    const card = renderInput({
+      pendingRequests: [{ id: 'q1', request: inputFrame('q1').request }],
+    });
+    expect(card?.getAttribute('data-request-status')).toBe('pending');
+    expect(card?.querySelector('[data-request-prompt]')).not.toBeNull();
+    expect(card?.querySelectorAll('[data-request-choice]')).toHaveLength(0);
+    expect(card?.querySelector('[data-request-answer]')).toBeNull();
+  });
+
+  it('答完之后显示用户选了什么，且不再有可点的选项', () => {
+    const card = renderInput({
+      pendingRequests: [],
+      requestOutcomes: { q1: { status: 'answered', value: '东', choiceId: 'e' } },
+    });
+    expect(card?.getAttribute('data-request-status')).toBe('answered');
+    expect(card?.querySelector('[data-request-answer]')?.getAttribute('data-request-answer')).toBe(
+      '东',
+    );
+    expect(card?.querySelectorAll('[data-request-choice]')).toHaveLength(0);
+    expect(card?.querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('老的裸状态串照读，只是没有答案值', () => {
+    const card = renderInput({ pendingRequests: [], requestOutcomes: { q1: 'answered' } });
+    expect(card?.getAttribute('data-request-status')).toBe('answered');
+    expect(card?.querySelector('[data-request-answer]')).toBeNull();
+    expect(card?.querySelector('[data-request-prompt]')).not.toBeNull();
+  });
+});
+
 describe('转录请求卡片', () => {
   it('未决 permission 在转录里只读，没有允许键', () => {
     render(
@@ -54,7 +125,7 @@ describe('转录请求卡片', () => {
         ts: seq,
         kind: 'event',
         event: { type: 'tool.started', callId, name: callId, text: callId },
-      }) as ServerFrame;
+      }) as never;
     const permission: RequestFrame = {
       ...permissionFrame('ap1'),
       seq: 3,
@@ -105,7 +176,7 @@ describe('转录请求卡片', () => {
         ts: 1,
         kind: 'event',
         event: { type: 'tool.started', callId: 'c1', name: 'Write', text: 'Write' },
-      } as ServerFrame),
+      } as never),
       {
         ...permissionFrame('ap1'),
         seq: 2,

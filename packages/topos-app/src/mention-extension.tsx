@@ -14,15 +14,25 @@ function mentionOf(attrs: Record<string, unknown>): Mention {
 }
 
 function MentionNodeView(props: ReactNodeViewProps) {
+  const mention = mentionOf(props.node.attrs);
+  const onOpenFile = (props.extension.options as { onOpenFile?: (id: string) => void }).onOpenFile;
+  const onOpen = mention.kind === 'file' ? onOpenFile : undefined;
   return (
     <NodeViewWrapper as="span">
-      <MentionChip mention={mentionOf(props.node.attrs)} editable={props.editor.isEditable} />
+      <MentionChip
+        mention={mention}
+        editable={props.editor.isEditable}
+        {...(onOpen === undefined ? {} : { onOpen })}
+      />
     </NodeViewWrapper>
   );
 }
 
-export function createMentionExtension() {
+export function createMentionExtension(options: { onOpenFile?: (id: string) => void } = {}) {
   return Node.create({
+    addOptions() {
+      return options;
+    },
     name: 'mention',
     group: 'inline',
     inline: true,

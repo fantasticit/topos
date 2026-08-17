@@ -107,7 +107,9 @@ function renderTranscript(): void {
 }
 
 function transcriptOf(lastSeq: number): TranscriptState {
-  const rows: TranscriptState['rows'] = [
+  // **可变数组**： 是 readonly 的，往上 push 是类型错误。
+  // vitest 不做类型检查，所以它只在 `tsc` 那一步才显形。
+  const rows: TranscriptState['rows'][number][] = [
     { id: 'u', kind: 'text', frozen: true, seq: 1, role: 'user', text: 'hi', preview: 'hi' },
     { id: 'a', kind: 'text', frozen: true, seq: 2, text: 'yo' },
   ];

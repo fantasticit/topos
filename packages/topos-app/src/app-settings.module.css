@@ -5,23 +5,26 @@
 
 .overlay {
   display: flex;
-  min-height: 520px;
+  min-height: 560px;
+  max-height: min(80vh, 740px);
 }
 
 .nav {
-  width: 200px;
+  width: 176px;
   flex-shrink: 0;
-  padding: 12px 8px;
+  padding: 16px 12px;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: hsl(var(--background));
+  background: hsl(var(--muted));
+  border-right: 1px solid hsl(var(--border));
 }
 
 .body {
   flex: 1;
   min-width: 0;
-  padding: 20px 24px 24px;
+  padding: 20px 28px 28px;
+  overflow-y: auto;
 }
 
 .header {
@@ -29,4 +32,9 @@
   align-items: center;
   justify-content: space-between;
   margin-bottom: 20px;
+}
+
+.header strong {
+  font-size: 16px;
+  font-weight: 600;
 }

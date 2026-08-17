@@ -45,6 +45,22 @@ describe('跨工作空间的资料库', () => {
     expect(bridge.calls).toContain('library.search-all');
   });
 
+  it('给了类型就把 kind 带给宿主——切筛选不能只在本地滤一份过期快照', async () => {
+    const calls: Array<{ method: string; params?: Record<string, unknown> }> = [];
+    const bridge = {
+      call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
+        calls.push(params === undefined ? { method } : { method, params });
+        return [];
+      }),
+      attach: vi.fn(),
+      detach: vi.fn(),
+    } as never;
+
+    await loadAllArtifacts(bridge, { kind: 'image' });
+
+    expect(calls).toEqual([{ method: 'library.search-all', params: { kind: 'image' } }]);
+  });
+
   it('每行带着出处——总览里同名文件得分得清', async () => {
     const bridge = fakeBridge([ROW, { ...ROW, id: 'a2', workspaceId: 'w2' }]);
 

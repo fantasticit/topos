@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  answeredPartsOf,
   answerPayloadOf,
   headRequest,
   pendingRequestsOf,
+  requestOutcomeOf,
   requestOutcomeStatusOf,
   requestStatusOf,
   withoutRequest,
@@ -126,5 +128,37 @@ describe('出队状态', () => {
 
   it('仍在队列里是 pending', () => {
     expect(requestStatusOf({ id: 'ap1' }, { pendingIds: ['ap1'], outcomes: {} })).toBe('pending');
+  });
+
+  it('落点是对象形态时照样读出状态', () => {
+    expect(
+      requestStatusOf({ id: 'q1' }, { pendingIds: [], outcomes: { q1: { status: 'answered' } } }),
+    ).toBe('answered');
+  });
+});
+
+describe('应答落点', () => {
+  it('选择题把选项标识与文字一并带进落点', () => {
+    expect(
+      answeredPartsOf({ type: 'input', outcome: 'answered', choiceId: 'e', value: '东' }),
+    ).toEqual({ status: 'answered', value: '东', choiceId: 'e' });
+  });
+
+  it('自由文本只带值，没有选项标识', () => {
+    expect(answeredPartsOf({ type: 'input', outcome: 'answered', value: '再想想' })).toEqual({
+      status: 'answered',
+      value: '再想想',
+    });
+  });
+
+  it('审批没有答案值，落点仍是光秃秃的状态', () => {
+    expect(answeredPartsOf({ type: 'permission', decision: 'rejected' })).toEqual({
+      status: 'rejected',
+    });
+  });
+
+  it('裸状态串归一成对象，缺的键就是缺', () => {
+    expect(requestOutcomeOf('cancelled')).toEqual({ status: 'cancelled' });
+    expect(requestOutcomeOf(undefined)).toBeUndefined();
   });
 });

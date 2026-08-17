@@ -1,13 +1,9 @@
+/*
+ * 卡片外壳交给 antd 的 `Card`：边框、圆角、底色都由主题 Provider 配好的 token 决定。
+ * 这里只管它在转录里占多宽——那是版式，不是主题。
+ */
 .card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   max-width: 520px;
-  padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
 }
 
 .body {
@@ -17,14 +13,24 @@
   gap: 8px;
   font-size: 13px;
   line-height: 1.5;
-  color: hsl(var(--foreground) / 0.72);
 }
 
-.choice {
-  display: inline-flex;
-  min-height: 28px;
-  padding: 4px 10px;
-  border: 1px solid hsl(var(--border));
+.prompt {
+  flex: 1 1 100%;
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.answer {
+  flex: 1 1 100%;
+  margin-bottom: 0;
+  padding: 6px 10px;
   border-radius: 8px;
+  overflow-wrap: anywhere;
   background: hsl(var(--muted));
+}
+
+.outcome {
+  font-size: 13px;
 }
