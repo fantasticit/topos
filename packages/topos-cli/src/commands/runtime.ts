@@ -33,13 +33,13 @@ import type {
   SandboxMode,
   SessionContext,
   TeamSuiteConfig,
-  Tool,
   UsageField,
   WorkspaceContext,
 } from '@topos/core';
 
+import { createSkillInstallTool } from '@topos/core/skills';
+
 import { ENV_KEYS, capabilityEnabled, type EnvTable, type ModelEndpointConfig } from './config.js';
-import { createSkillInstallTool } from './skill-tool.js';
 import type { RunBody, RunChannel } from './serve.js';
 
 export interface ProcessOptions {
@@ -94,6 +94,8 @@ export interface WorkspaceOptions {
   readonly workspaceId: string;
   /** 不存在时是否创建。`ws new` 给 `true`，其余命令一律 `false`。 */
   readonly createIfMissing: boolean;
+  /** 沙箱根。**新建时由 `ws new` 算出 `~/topos/<id>` 传进来**，其余命令不给。 */
+  readonly root?: string | undefined;
 }
 
 export function openWorkspace(
@@ -104,6 +106,7 @@ export function openWorkspace(
     userId: options.userId,
     workspaceId: options.workspaceId,
     createIfMissing: options.createIfMissing,
+    ...(options.root === undefined ? {} : { root: options.root }),
   });
 }
 
@@ -270,17 +273,17 @@ async function capabilitiesOf(
     // **技能安装工具**：它写 `<ws>/skills/`，而那在 agent 沙箱的可写边界之外——
     // 模型用 `Bash` 跑 `topos skill add` 必然失败（实测撞到过）。给它一个直接的
     // 工具是唯一走得通的路，代价是**模型能改自己此后的行为指引**，
-    // 因此每一次都要用户当场点头（`skill-tool.ts` 里那一问）。
+    // 因此每一次都要用户当场点头。
     //
-    // 走 `extraTools` 而不是进 `@topos/core`：安装要 git 与子进程，
-    // 而核心不认识 git，也不该认识。
+    // 仍走 `extraTools` 而不是进缺省工具表：装不装是部署方的决定。实现搬去了
+    // `@topos/core/skills`，因为桌面宿主也要同一份（它引不到本包）。
     extraTools: capabilityEnabled(env, ENV_KEYS.skillInstall)
       ? [
           createSkillInstallTool({
             ask,
             skillsDir: workspace.scope.paths.skills,
             signal: run.signal,
-          }) as unknown as Tool,
+          }),
         ]
       : [],
     ...(work ? { work: { lifecycleId: options.lifecycleId ?? LIFECYCLE_ID } } : {}),

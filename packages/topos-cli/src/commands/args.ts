@@ -68,6 +68,8 @@ export type ParsedCommand =
       readonly as: string | undefined;
       readonly force: boolean;
     }
+  | { readonly kind: 'expert' | 'workflow'; readonly action: 'list' }
+  | { readonly kind: 'expert' | 'workflow'; readonly action: 'show'; readonly name: string }
   | { readonly kind: 'artifact'; readonly action: 'list'; readonly filter: ArtifactFilter }
   | { readonly kind: 'artifact'; readonly action: 'show'; readonly id: string }
   | {
@@ -77,7 +79,12 @@ export type ParsedCommand =
       /** 落点目录。缺省当前目录——**它是命令自己的默认值**，不在解析里替换掉。 */
       readonly out: string | undefined;
     }
-  | { readonly kind: 'library'; readonly search: string | undefined }
+  | {
+      readonly kind: 'library';
+      readonly search: string | undefined;
+      /** 跨**所有**工作空间。缺省只看当前那个——干活时别的空间是干扰。 */
+      readonly all: boolean;
+    }
   | { readonly kind: 'ws'; readonly action: 'list' }
   | { readonly kind: 'ws'; readonly action: 'use' | 'new'; readonly workspaceId: string }
   /** 参数错误：**未发起任何模型调用**，退出码 2。 */
@@ -322,12 +329,23 @@ function parseArtifact(argv: readonly string[]): ParsedCommand {
   return usageError(`artifact 只有 list / show / get 三个子命令，收到：${action ?? '（空）'}`);
 }
 
-/** `library [--search <q>]`。**缺省浏览全部**——它是"东西都在哪儿"的那一问。 */
+/**
+ * `library [--search <q>] [--all]`。**缺省浏览当前工作空间的全部**。
+ *
+ * `--all` 跨所有工作空间——与桌面端的 `library.search-all` 是同一个能力：用户问的是
+ * "我做过的那份东西在哪"，而他多半忘了那是在哪个空间里做的。
+ */
 function parseLibrary(argv: readonly string[]): ParsedCommand {
   let search: string | undefined;
+  let all = false;
   let index = 0;
   while (index < argv.length) {
     const token = argv[index] ?? '';
+    if (token === '--all') {
+      all = true;
+      index += 1;
+      continue;
+    }
     if (token !== '--search') {
       return usageError(`未知参数：${token}`);
     }
@@ -338,7 +356,7 @@ function parseLibrary(argv: readonly string[]): ParsedCommand {
     }
     index += 2;
   }
-  return { kind: 'library', search };
+  return { kind: 'library', search, all };
 }
 
 /** `skill list | add <源> [--as <名>] [--force] | remove <名>`。 */
@@ -383,6 +401,30 @@ function parseSkill(argv: readonly string[]): ParsedCommand {
   return { kind: 'skill', action: 'add', source, as, force };
 }
 
+/**
+ * `expert|workflow list | show <名>`。
+ *
+ * 两者共用一个解析器**不是为了省几行**：它们的子命令面必须一模一样，各写一份的话，
+ * 迟早出现「`expert show` 少给名字是参数错误，而 `workflow show` 列出了全部」这种
+ * 只在一条路径上成立的行为。
+ *
+ * **没有 `add` / `remove`**：专家与流程是用户自己写的两种文件，没有"市场"这一说。
+ */
+function parseAsset(kind: 'expert' | 'workflow', argv: readonly string[]): ParsedCommand {
+  const action = argv[0];
+  if (action === 'list') {
+    return argv.length > 1 ? usageError(`未知参数：${String(argv[1])}`) : { kind, action: 'list' };
+  }
+  if (action !== 'show') {
+    return usageError(`${kind} 只有 list / show 两个子命令，收到：${action ?? '（空）'}`);
+  }
+  const name = argv[1];
+  // 缺名字**不退化成列出全部**：那会让一次手滑打出一屏东西，而用户以为自己在看某一份。
+  return name === undefined || name.startsWith('-')
+    ? usageError(`${kind} show 需要一个名字`)
+    : { kind, action: 'show', name };
+}
+
 export function parseArgs(argv: readonly string[]): ParsedCommand {
   const first = argv[0];
   if (first === '--version' || first === '-v') {
@@ -421,6 +463,9 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
   }
   if (first === 'skill') {
     return parseSkill(rest);
+  }
+  if (first === 'expert' || first === 'workflow') {
+    return parseAsset(first, rest);
   }
   if (first === 'ws') {
     return parseWs(rest);

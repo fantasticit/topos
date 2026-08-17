@@ -1,0 +1,204 @@
+/**
+ * **命令行与桌面端读同一份模型档案。**
+ *
+ * 在此之前是两套：命令行是单个端点（环境变量 + `cli/config.json` 的 `model` 段），
+ * 桌面端是多档案（`models.json` 带 `currentId`）。同一台机器上要配两遍，且配出来的
+ * 东西**结构都不一样**——"我在桌面端配好的模型"在命令行里根本不存在。
+ *
+ * ## 优先级
+ *
+ * 环境变量仍在最前：脚本化场景要能临时换个端点跑一次，而那不该污染共用的档案。
+ * 其次是共用档案的当前档案；最后才是 `cli/config.json` 里的旧配置——它只为
+ * 「升级之前配过」这一种情况留着。
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { SYSTEM_CONFIG_KEY, type ModelProfileDoc } from '@topos/core';
+
+import { ENV_KEYS } from '@/commands/config.js';
+import { openProcess } from '@/commands/runtime.js';
+import { resolveSettings, CLI_CONFIG_DOC_KEY } from '@/commands/settings.js';
+
+import { makeHome } from '../fixtures/agent-home.js';
+import type { TempHome } from '../fixtures/agent-home.js';
+
+const homes: TempHome[] = [];
+
+afterEach(async () => {
+  await Promise.all(homes.splice(0).map((each) => each.cleanup()));
+});
+
+function home(): TempHome {
+  const made = makeHome();
+  homes.push(made);
+  return made;
+}
+
+/** 往共用档案里写一个档案并选中它——这正是桌面端配完之后盘上的样子。 */
+async function plantSharedProfile(
+  temp: TempHome,
+  overrides: Partial<ModelProfileDoc> = {},
+): Promise<void> {
+  const env = { [ENV_KEYS.home]: temp.home };
+  const runtime = openProcess({ home: temp.home, env });
+  try {
+    const doc: ModelProfileDoc = {
+      currentId: 'p1',
+      profiles: [
+        {
+          id: 'p1',
+          displayName: '桌面端配的那个',
+          baseUrl: 'http://127.0.0.1:8080',
+          model: '共用模型',
+          fillUsage: [],
+        },
+      ],
+      secrets: { p1: 'sk-共用' },
+      ...overrides,
+    };
+    await runtime.docs.write(
+      SYSTEM_CONFIG_KEY,
+      JSON.stringify({ version: 1, models: doc, workspaces: [] }),
+    );
+  } finally {
+    runtime.dispose();
+  }
+}
+
+async function settingsOf(
+  temp: TempHome,
+  extra: Readonly<Record<string, string>> = {},
+): Promise<Awaited<ReturnType<typeof resolveSettings>>> {
+  const env = { [ENV_KEYS.home]: temp.home, ...extra };
+  const runtime = openProcess({ home: temp.home, env });
+  try {
+    /*
+     * **`homedir` 必须注入到临时目录里。**
+     *
+     * 不注入的话，引导文件那一层会去读开发者本机真实的 `~/.topos/home.json`——
+     * 那里面的 `user` 一旦不是 `local`，这些用例就会去另一个用户目录下找档案，
+     * 然后以一种和产品缺陷一模一样的方式失败。这个坑本仓库踩过不止一次。
+     */
+    return await resolveSettings(runtime, env, { homedir: temp.home });
+  } finally {
+    runtime.dispose();
+  }
+}
+
+describe('命令行读共用的模型档案', () => {
+  it('桌面端配好的模型，命令行直接就能用', async () => {
+    const temp = home();
+    await plantSharedProfile(temp);
+
+    const settings = await settingsOf(temp);
+
+    expect(settings.endpoint).toEqual({
+      baseUrl: 'http://127.0.0.1:8080',
+      apiKey: 'sk-共用',
+      model: '共用模型',
+    });
+  });
+
+  it('环境变量仍然盖过共用档案——脚本化要能临时换个端点跑一次', async () => {
+    const temp = home();
+    await plantSharedProfile(temp);
+
+    const settings = await settingsOf(temp, {
+      [ENV_KEYS.baseUrl]: 'http://127.0.0.1:9',
+      [ENV_KEYS.apiKey]: 'sk-临时',
+      [ENV_KEYS.model]: '临时模型',
+    });
+
+    expect(settings.endpoint?.model).toBe('临时模型');
+  });
+
+  it('没选过当前档案就是没配——绝不随手挑一个顶上', async () => {
+    const temp = home();
+    await plantSharedProfile(temp, { currentId: null });
+
+    const settings = await settingsOf(temp);
+
+    // 挑错端点的账单比一条"还没配模型"贵得多。
+    expect(settings.endpoint).toBeUndefined();
+    expect(settings.missing.length).toBeGreaterThan(0);
+  });
+
+  it('档案里的用量口径与窗口也一并生效——它们本来就是同一份配置', async () => {
+    const temp = home();
+    const env = { [ENV_KEYS.home]: temp.home };
+    const runtime = openProcess({ home: temp.home, env });
+    try {
+      await runtime.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 1,
+          models: {
+            currentId: 'p1',
+            profiles: [
+              {
+                id: 'p1',
+                displayName: 'x',
+                baseUrl: 'http://127.0.0.1:8080',
+                model: 'm',
+                fillUsage: ['cacheWriteTokens'],
+                contextWindow: 128_000,
+                usageScope: 'cache-excluded',
+              },
+            ],
+            secrets: { p1: 'sk' },
+          },
+          workspaces: [],
+        }),
+      );
+    } finally {
+      runtime.dispose();
+    }
+
+    const settings = await settingsOf(temp);
+
+    expect(settings.contextWindow).toBe(128_000);
+    expect(settings.usageScope).toBe('cache-excluded');
+    expect(settings.fillUsage).toEqual(['cacheWriteTokens']);
+  });
+
+  it('升级之前配在 cli/config.json 里的仍然能用——不能让一次升级把人的配置弄丢', async () => {
+    const temp = home();
+    const env = { [ENV_KEYS.home]: temp.home };
+    const runtime = openProcess({ home: temp.home, env });
+    try {
+      await runtime.docs.write(
+        CLI_CONFIG_DOC_KEY,
+        JSON.stringify({
+          model: { baseUrl: 'http://127.0.0.1:7', apiKey: 'sk-旧', model: '旧模型' },
+        }),
+      );
+    } finally {
+      runtime.dispose();
+    }
+
+    const settings = await settingsOf(temp);
+
+    expect(settings.endpoint?.model).toBe('旧模型');
+  });
+
+  it('共用档案盖过旧配置——迁移之后以共用那份为准', async () => {
+    const temp = home();
+    const env = { [ENV_KEYS.home]: temp.home };
+    const runtime = openProcess({ home: temp.home, env });
+    try {
+      await runtime.docs.write(
+        CLI_CONFIG_DOC_KEY,
+        JSON.stringify({
+          model: { baseUrl: 'http://127.0.0.1:7', apiKey: 'sk-旧', model: '旧模型' },
+        }),
+      );
+    } finally {
+      runtime.dispose();
+    }
+    await plantSharedProfile(temp);
+
+    const settings = await settingsOf(temp);
+
+    expect(settings.endpoint?.model).toBe('共用模型');
+  });
+});

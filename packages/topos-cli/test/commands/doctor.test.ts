@@ -263,7 +263,10 @@ describe('技能发现：真去列一遍，且列的是本机将要用的那个�
 
     const facts = await collectDoctorFacts({ io: capture().io, env, probeEndpoint: REACHABLE });
 
-    expect([facts.skills.discovered, [...facts.skills.names]]).toEqual([true, ['alpha-skill']]);
+    // 断的是"真去列了一遍"，不是"这个工作区恰好只有这一个"——包自带一批技能之后
+    // 后者不再成立，而要守的东西一个字没变。
+    expect(facts.skills.discovered).toBe(true);
+    expect([...facts.skills.names]).toContain('alpha-skill');
   });
 
   it('工作区不存在时技能这一项报失败，**另外两项照常给出**', async () => {
@@ -285,8 +288,13 @@ describe('技能发现：真去列一遍，且列的是本机将要用的那个�
 
     const facts = await collectDoctorFacts({ io: capture().io, env, probeEndpoint: REACHABLE });
 
-    // 看错工作区的话这里会是空数组——而那正是"自检报的是别人家的技能"。
-    expect([...facts.skills.names]).toEqual(['only-here']);
+    /*
+     * 看错工作区的话，`only-here` 不会在里面——**那才是这条要抓的事**。
+     *
+     * 从前写的是 `toEqual(['only-here'])`：包自带技能之后它一定不成立，
+     * 但即使当初，它也顺带把"这个工作区里还有没有别的"一起断了，而那不是本条的意图。
+     */
+    expect([...facts.skills.names]).toContain('only-here');
   });
 
   it('技能发现失败与"一个技能都没有"不是同一句话', () => {

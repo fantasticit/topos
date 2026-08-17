@@ -242,6 +242,8 @@ function eventMap(extra: FieldMap): FieldMap {
  */
 export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> = Object.freeze({
   'session.started': eventMap({ sessionId: 'scalar' }),
+  // 模型名与档案 id 都是标识，不含正文：直出即可。
+  'run.model': eventMap({ runId: 'scalar', model: 'scalar', profileId: 'scalar' }),
   'session.forked': eventMap({
     parentSessionId: 'scalar',
     parentSeq: 'scalar',

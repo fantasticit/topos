@@ -22,7 +22,9 @@
  */
 import {
   bootstrapFile,
+  currentModelProfile,
   readBootstrap,
+  readSystemConfig,
   writeBootstrap,
   type BootstrapDeps,
   type ProcessContext,
@@ -133,7 +135,17 @@ export function resolveHome(env: EnvTable, deps?: BootstrapDeps): string | undef
 export async function loadSettings(env: EnvTable, deps?: BootstrapDeps): Promise<ResolvedSettings> {
   const runtime = openProcess({ home: resolveHome(env, deps), env });
   try {
-    return await resolveSettings(runtime, env);
+    /*
+     * **`deps` 必须一并传下去。**
+     *
+     * 从前只有 `resolveHome` 收到它：数据根被注入的 `homedir` 挪走了，而用户名那一路
+     * 仍在读 `os.homedir()` 下真实的 `~/.topos/home.json`。结果是一个**只生效一半的
+     * 注入**——数据落进了指定的数据根，却落在另一个用户目录下。
+     *
+     * 生产不传 `homedir`，两条路读的是同一个文件，所以这个洞不显形；一旦有谁真的
+     * 靠它把两台机器的配置分开，就会得到一份半边对半边错的目录。
+     */
+    return await resolveSettings(runtime, env, deps);
   } finally {
     runtime.dispose();
   }
@@ -244,20 +256,47 @@ export async function resolveSettings(
     nonBlank(env[ENV_KEYS.user]),
     nonBlank(doc.userId) ?? readBootstrapUser(deps),
   );
-  const baseUrl = pick(nonBlank(env[ENV_KEYS.baseUrl]), nonBlank(stored.baseUrl));
-  const apiKey = pick(nonBlank(env[ENV_KEYS.apiKey]), nonBlank(stored.apiKey));
-  const model = pick(nonBlank(env[ENV_KEYS.model]), nonBlank(stored.model));
+
+  /*
+   * **共用的模型档案**（`<home>/config.json` 的 `models` 段）：桌面端配的就是这一份。
+   *
+   * 它垫在环境变量之下、旧的 `cli/config.json` 之上：
+   *
+   *  - 环境变量最高，因为脚本化场景要能临时换个端点跑一次，而那不该污染共用档案；
+   *  - 旧配置垫在最后，只为「升级之前配过」这一种情况留着——把它删掉等于一次升级
+   *    把人的配置弄丢。
+   *
+   * 没选中当前档案时这里是 `null`，于是自然落到旧配置，再没有就是"还没配"。
+   * **绝不随手挑一个档案顶上**：挑错端点的账单比一条报错贵得多。
+   */
+  const shared = currentModelProfile((await readSystemConfig(runtime.docs)).models);
+
+  const baseUrl = pick(
+    nonBlank(env[ENV_KEYS.baseUrl]),
+    nonBlank(shared?.profile.baseUrl) ?? nonBlank(stored.baseUrl),
+  );
+  const apiKey = pick(
+    nonBlank(env[ENV_KEYS.apiKey]),
+    nonBlank(shared?.apiKey) ?? nonBlank(stored.apiKey),
+  );
+  const model = pick(
+    nonBlank(env[ENV_KEYS.model]),
+    nonBlank(shared?.profile.model) ?? nonBlank(stored.model),
+  );
   const { endpoint, missing } = endpointOf(baseUrl, apiKey, model);
 
   const workspace = pick(nonBlank(env[ENV_KEYS.workspace]), await readSelection(runtime));
 
   // 用量三项：环境变量已由 `readConfig` 解析过；文件里的走同一个解析器补上，
   // **不在这里另写一份解析**——两份解析迟早对同一个 `cache` 给出不同答案。
+  const window = shared?.profile.contextWindow ?? stored.contextWindow;
   const fallback = readConfig({
-    [ENV_KEYS.fillUsage]: stored.fillUsage,
-    [ENV_KEYS.contextWindow]:
-      stored.contextWindow === undefined ? undefined : String(stored.contextWindow),
-    [ENV_KEYS.usageScope]: stored.usageScope,
+    [ENV_KEYS.fillUsage]:
+      shared === undefined || shared === null || shared.profile.fillUsage.length === 0
+        ? stored.fillUsage
+        : shared.profile.fillUsage.join(','),
+    [ENV_KEYS.contextWindow]: window === undefined ? undefined : String(window),
+    [ENV_KEYS.usageScope]: shared?.profile.usageScope ?? stored.usageScope,
   });
 
   return {

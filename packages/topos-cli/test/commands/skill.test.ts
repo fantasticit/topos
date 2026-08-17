@@ -74,6 +74,34 @@ async function installedNames(temp: TempHome): Promise<readonly string[]> {
   }
 }
 
+/**
+ * **盘上** `<ws>/skills` 底下的目录名。
+ *
+ * 与 `installedNames` 的区别是关键的：来源的 `list()` 只认带 `SKILL.md` 的目录，
+ * 因此一个装到一半留下的**空目录**它一条都列不出来——拿它去断言"一个目录都不留"，
+ * 断的其实是别的事。
+ */
+async function skillDirEntries(temp: TempHome): Promise<readonly string[]> {
+  const env = temp.env();
+  const runtime = openProcess({ home: temp.home, env });
+  try {
+    const workspace = await openWorkspace(runtime, {
+      userId: 'local',
+      workspaceId: 'default',
+      createIfMissing: true,
+    });
+    try {
+      return fs.existsSync(workspace.scope.paths.skills)
+        ? fs.readdirSync(workspace.scope.paths.skills)
+        : [];
+    } finally {
+      workspace.dispose();
+    }
+  } finally {
+    runtime.dispose();
+  }
+}
+
 async function skillCli(
   temp: TempHome,
   argv: readonly string[],
@@ -111,7 +139,8 @@ describe('从本地目录装', () => {
     const { code } = await skillCli(temp, ['skill', 'add', empty]);
 
     expect(code).not.toBe(EXIT_CODES.OK);
-    expect(await installedNames(temp)).toEqual([]);
+    // 真去看盘：空目录残渣是这条要抓的东西，而来源的 `list()` 看不见它。
+    expect(await skillDirEntries(temp)).toEqual([]);
   });
 
   it('同名已经在了就拒绝，除非显式 `--force`', async () => {
@@ -150,7 +179,8 @@ describe('从本地目录装', () => {
     const { code } = await skillCli(temp, ['skill', 'add', source, '--as', '../逃逸']);
 
     expect(code).not.toBe(EXIT_CODES.OK);
-    expect(await installedNames(temp)).toEqual([]);
+    // 真去看盘：空目录残渣是这条要抓的东西，而来源的 `list()` 看不见它。
+    expect(await skillDirEntries(temp)).toEqual([]);
   });
 });
 
@@ -201,6 +231,26 @@ describe('列出与移除', () => {
 
     expect(code).toBe(EXIT_CODES.OK);
     expect(out.join('\n')).toContain('listed');
+  });
+
+  /**
+   * 与 `expert list` 同一条：**清单必须是叠好的那一份**。
+   *
+   * 只扫 `<ws>/skills` 不会报错，它只会让命令行比模型少看见一大批——包自带的那几个
+   * 技能、用户装在 `<home>/skills` 里的那些，一个都不显示。用户于是以为自己没有技能，
+   * 而模型正在用它们。
+   */
+  it('包自带与用户级的技能也列得出来，不只是工作区那一层', async () => {
+    const temp = home();
+    fs.mkdirSync(path.join(temp.home, 'skills'), { recursive: true });
+    skillDir(path.join(temp.home, 'skills'), 'user-level');
+
+    const { code, out } = await skillCli(temp, ['skill', 'list']);
+
+    expect(code).toBe(EXIT_CODES.OK);
+    expect(out.join('\n')).toContain('user-level');
+    // 包自带的技能（`packages/topos-core/assets/skills`）之一。
+    expect(out.join('\n')).toContain('research');
   });
 
   it('移除之后模型那一层也没有了', async () => {

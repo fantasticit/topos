@@ -9,7 +9,10 @@
  * 优先级：**环境变量压过选中项**。`TOPOS_WORKSPACE` 是一次性的显式指定，
  * `ws use` 是持久的默认值；反过来的话，一条设了环境变量的命令会跑到别的工作区去。
  */
-import { listWorkspaceIds } from '@topos/core';
+import { mkdir } from 'node:fs/promises';
+import os from 'node:os';
+
+import { defaultWorkspaceRoot, listWorkspaceIds } from '@topos/core';
 import type { ProcessContext } from '@topos/core';
 
 import { EXIT_CODES } from '../exit-codes.js';
@@ -25,6 +28,14 @@ export const SELECTION_DOC_KEY = 'cli/selection.json';
 export interface WsDeps {
   readonly io: CliIo;
   readonly env: EnvTable;
+  /**
+   * 用户主目录（`~`）。新建工作空间的缺省落点 `~/topos/<id>` 从它算。
+   *
+   * **测试必须显式给**：不给就取 `os.homedir()`，用例会真的在开发者的主目录下
+   * 建出目录。这不是假设——`@topos/core` 自己推缺省落点的那一版就是这么把
+   * 十二条用例弄红的。
+   */
+  readonly homedir?: string | undefined;
 }
 
 export type WsAction =
@@ -76,16 +87,40 @@ async function listCommand(runtime: ProcessContext, deps: WsDeps): Promise<numbe
   return EXIT_CODES.OK;
 }
 
+/** 非空才算数：空串是"没设"，不是"设成了空的"。 */
+function nonBlank(value: string | undefined): string | undefined {
+  return value !== undefined && value.trim() !== '' ? value.trim() : undefined;
+}
+
 async function newCommand(
   runtime: ProcessContext,
   deps: WsDeps,
   workspaceId: string,
 ): Promise<number> {
   const config = readConfig(deps.env);
+  /*
+   * **缺省落在 `~/topos/<id>`**：那是用户实际干活的目录。`.topos` 是配置与审计链
+   * 的地方，是个隐藏目录，用户在文件管理器里找不到自己的东西。
+   *
+   * 与桌面端同一个落点：两个宿主建出来的工作空间不该一个在 `~/topos/`、
+   * 一个在 `.topos` 深处，那样命令行里建的东西在桌面端的文件选择器里根本找不到。
+   */
+  /*
+   * 用户主目录按 `deps > env.HOME > os.homedir()` 取。
+   *
+   * **`env.HOME` 这一层不是可有可无的**：它让用例把主目录指到临时目录，而
+   * `os.homedir()` 是个隐式全局，忘了隔离就会真的在开发者的 `~` 下建目录——
+   * 这事踩过两次，第二次留下二十个空目录。`resolveStartup` 用的是同一条链。
+   */
+  const homedir = deps.homedir ?? nonBlank(deps.env.HOME) ?? os.homedir();
+  const root = defaultWorkspaceRoot(homedir, workspaceId);
+  // 目录要真的建出来：登记一个不存在的路径，用户按提示去找会扑空。
+  await mkdir(root, { recursive: true });
   const workspace = await openWorkspace(runtime, {
     userId: config.userId,
     workspaceId,
     createIfMissing: true,
+    root,
   });
   try {
     const scaffolded = await scaffoldWorkspace(workspace);

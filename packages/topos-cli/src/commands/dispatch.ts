@@ -10,6 +10,7 @@ import { CLI_VERSION } from '../version.js';
 
 import type { ParsedCommand } from './args.js';
 import { artifactCommand, libraryCommand } from './artifact.js';
+import { expertCommand, workflowCommand } from './asset.js';
 import { createInProcessConnector } from './connect.js';
 import { doctorCommand } from './doctor.js';
 import { initCommand, type InitDeps } from './init.js';
@@ -49,12 +50,19 @@ export const USAGE = `topos ${CLI_VERSION}
                                 ~/.topos/home.json（只记数据根在哪）。
                                 什么都没配时，裸 topos 会先走它。**需要终端。**
   topos doctor                  自检：端点连通性、沙箱后端与强制完整性、技能发现
-  topos skill list              列出本工作区已装的技能
+  topos skill list              列出**模型看得见的那一份**技能清单（三层叠加：
+                                包自带 + <home>/skills + <ws>/skills）
   topos skill add <源>          从**本地目录**或 **git 地址**装一份技能
     --as <名>                   改名装（源里只有一个技能时可用）
     --force                     覆盖同名的那一份（缺省拒绝，不静默覆盖）
                                 技能正文会原样进模型上下文——装之前自己读一遍。
   topos skill remove <名>
+  topos expert list             列出本工作区看得见的专家（**三层叠加后的那一份**：
+                                包自带 + <home>/experts + <ws>/experts）
+  topos expert show <名>        打印这份专家的配置正文
+  topos workflow list           列出 <ws>/workflows 下的流程。**解析不了的也列出来**，
+                                并把它坏在哪儿写到标准错误——看不见就没法去改它
+  topos workflow show <名>      打印这份流程的模板正文（坏模板照样读得出来）
   topos ws list|use <id>|new <id>
   topos artifact list           列出本工作区的产物（交付物，不是工作区里的所有文件）
     --run <id>                  只看某次运行产出的
@@ -65,6 +73,7 @@ export const USAGE = `topos ${CLI_VERSION}
   topos artifact get <id>       取回内容到本地
     -o <目录>                   落点，缺省当前目录
   topos library [--search <q>]  资料库浏览。**含已过期清理的墓碑**——「东西去哪了」要答得上来
+    --all                       跨**所有**工作空间列举（缺省只看当前那个）
   topos --version / --help
 
 退出码：
@@ -128,6 +137,21 @@ export interface DispatchDeps {
  * `isTty` 缺省按 `false` 办（"不确定就当没人可问"），因此生产路径上必须显式
  * 把它算出来——`cli.ts` 那一层取的是 `process.stdin.isTTY`。
  */
+/**
+ * 大多数命令要的就这三样：两个出入口 + 用户主目录。
+ *
+ * 抽出来不只是去重：`...(deps.homedir === undefined ? {} : {…})` 每重复一次就给
+ * `dispatchStandalone` 的圈复杂度加一，加到第五处时它撞上了上限。同一个条件写五遍
+ * 本来也不该是分派函数的职责。
+ */
+function hostedDepsOf(deps: DispatchDeps): { io: CliIo; env: EnvTable; homedir?: string } {
+  return {
+    io: deps.io,
+    env: deps.env,
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+  };
+}
+
 function wizardDepsOf(deps: DispatchDeps): InitDeps {
   return {
     io: deps.io,
@@ -197,21 +221,33 @@ function dispatchStandalone(
     );
   }
   if (command.kind === 'ws') {
-    return wsCommand(command, { io: deps.io, env: deps.env });
+    return wsCommand(command, {
+      io: deps.io,
+      env: deps.env,
+      // 缺省落点从  算，测试必须能把它指到临时目录。
+      ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+    });
   }
   if (command.kind === 'artifact') {
-    return artifactCommand(command, {
-      io: deps.io,
-      env: deps.env,
-      ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
-    });
+    return artifactCommand(command, hostedDepsOf(deps));
   }
   if (command.kind === 'library') {
-    return libraryCommand(command.search, {
-      io: deps.io,
-      env: deps.env,
-      ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
-    });
+    return libraryCommand(command.search, hostedDepsOf(deps), command.all);
+  }
+  return undefined;
+}
+
+/**
+ * 专家与流程那两组。**单独一个函数**，不是往 `dispatchStandalone` 里再塞两条分支：
+ * 那个函数的圈复杂度已经贴着上限（每条 `...(x === undefined ? {} : {…})` 都记一笔），
+ * 再加两个 `if` 就会把它顶出去。切一刀比把上限调高诚实。
+ */
+function dispatchAsset(command: ParsedCommand, deps: DispatchDeps): Promise<number> | undefined {
+  if (command.kind === 'expert') {
+    return expertCommand(command, hostedDepsOf(deps));
+  }
+  if (command.kind === 'workflow') {
+    return workflowCommand(command, hostedDepsOf(deps));
   }
   return undefined;
 }
@@ -220,6 +256,10 @@ export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Prom
   const standalone = dispatchStandalone(command, deps);
   if (standalone !== undefined) {
     return standalone;
+  }
+  const asset = dispatchAsset(command, deps);
+  if (asset !== undefined) {
+    return asset;
   }
   if (command.kind === 'run') {
     return runRun(command, deps);

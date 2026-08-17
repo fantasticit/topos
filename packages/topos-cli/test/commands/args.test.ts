@@ -147,6 +147,45 @@ describe('replay / doctor / ws', () => {
 });
 
 /**
+ * 专家与流程：**两者的子命令面必须一模一样**。
+ *
+ * 各写一份解析的话，迟早出现「`expert show` 少给名字是参数错误，而 `workflow show`
+ * 列出了全部」这种只在一条路径上成立的行为，因此这里两条命令逐项对照着钉。
+ */
+describe('expert / workflow', () => {
+  it('list 与 show 各自成形，两组命令同形', () => {
+    expect(parseArgs(['expert', 'list'])).toEqual({ kind: 'expert', action: 'list' });
+    expect(parseArgs(['workflow', 'list'])).toEqual({ kind: 'workflow', action: 'list' });
+    expect(parseArgs(['expert', 'show', 'researcher'])).toEqual({
+      kind: 'expert',
+      action: 'show',
+      name: 'researcher',
+    });
+    expect(parseArgs(['workflow', 'show', 'review'])).toEqual({
+      kind: 'workflow',
+      action: 'show',
+      name: 'review',
+    });
+  });
+
+  it('show 缺名字是参数错误——不退化成列出全部', () => {
+    expect(parseArgs(['expert', 'show']).kind).toBe('usage-error');
+    expect(parseArgs(['workflow', 'show']).kind).toBe('usage-error');
+  });
+
+  it('认不出的子命令是参数错误，不静默退化成 list', () => {
+    // `add` / `remove` 本次刻意不做：专家与流程是用户自己写的文件，没有"市场"这一说。
+    expect(parseArgs(['expert', 'add', './x']).kind).toBe('usage-error');
+    expect(parseArgs(['workflow', 'remove', 'x']).kind).toBe('usage-error');
+    expect(parseArgs(['expert']).kind).toBe('usage-error');
+  });
+
+  it('list 后面多给一个参数是错误，不是悄悄忽略', () => {
+    expect(parseArgs(['expert', 'list', '多余的']).kind).toBe('usage-error');
+  });
+});
+
+/**
  * 产物命令面的参数（tasks 9.1 / 9.2）。
  *
  * 解析仍然是纯函数：**"这串参数意味着什么"在碰任何磁盘之前就落定**，
@@ -205,10 +244,25 @@ describe('artifact / library', () => {
   });
 
   it('library 缺省浏览全部，--search 收窄', () => {
-    expect(parseArgs(['library'])).toEqual({ kind: 'library', search: undefined });
+    expect(parseArgs(['library'])).toEqual({ kind: 'library', search: undefined, all: false });
     expect(parseArgs(['library', '--search', '季度'])).toEqual({
       kind: 'library',
       search: '季度',
+      all: false,
+    });
+  });
+
+  it('library --all 跨所有工作空间——缺省只看当前那个', () => {
+    expect(parseArgs(['library', '--all'])).toEqual({
+      kind: 'library',
+      search: undefined,
+      all: true,
+    });
+    // 两个开关能一起用：跨空间地搜。
+    expect(parseArgs(['library', '--all', '--search', '季度'])).toEqual({
+      kind: 'library',
+      search: '季度',
+      all: true,
     });
   });
 

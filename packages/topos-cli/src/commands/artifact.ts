@@ -17,7 +17,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { explainLookup } from '@topos/core';
+import { explainLookup, searchUserArtifacts } from '@topos/core';
 import type { ArtifactEntry, ArtifactQuery, ProcessContext, WorkspaceContext } from '@topos/core';
 
 import { EXIT_CODES } from '../exit-codes.js';
@@ -30,7 +30,7 @@ import {
 } from './artifact-format.js';
 import type { ArtifactFilter } from './args.js';
 import type { EnvTable } from './config.js';
-import { resolveHome, resolveSettings } from './settings.js';
+import { loadSettings, resolveHome, resolveSettings } from './settings.js';
 import { openProcess, openWorkspace } from './runtime.js';
 import type { CliIo } from '../cli.js';
 
@@ -208,7 +208,13 @@ export async function artifactCommand(spec: ArtifactAction, deps: ArtifactDeps):
 export async function libraryCommand(
   search: string | undefined,
   deps: ArtifactDeps,
+  all = false,
 ): Promise<number> {
+  const query = { includeCleaned: true, ...(search === undefined ? {} : { text: search }) };
+  const emptyHint = search === undefined ? EMPTY_LIST_HINT : EMPTY_SEARCH_HINT;
+  if (all) {
+    return libraryAcrossWorkspaces(query, deps, emptyHint);
+  }
   let opened: Opened;
   try {
     opened = await open(deps);
@@ -216,14 +222,49 @@ export async function libraryCommand(
     return failed(error, deps);
   }
   try {
-    const entries = await opened.workspace.artifacts.search({
-      includeCleaned: true,
-      ...(search === undefined ? {} : { text: search }),
-    });
-    return printList(entries, deps, search === undefined ? EMPTY_LIST_HINT : EMPTY_SEARCH_HINT);
+    return printList(await opened.workspace.artifacts.search(query), deps, emptyHint);
   } catch (error: unknown) {
     return failed(error, deps);
   } finally {
     close(opened);
   }
+}
+
+/**
+ * 跨**所有**工作空间的那一档。
+ *
+ * 与桌面端的 `library.search-all` 走同一个 `searchUserArtifacts`——两端各写一份遍历
+ * 的话，"我做过什么"这一问在两个客户端里会给出不同的答案。
+ *
+ * 不开工作区：这一问与当前选中哪个空间无关，先去开一个反而会在没选过工作区的
+ * 机器上报 `WORKSPACE_NOT_FOUND`。
+ */
+async function libraryAcrossWorkspaces(
+  query: ArtifactQuery,
+  deps: ArtifactDeps,
+  emptyHint: string,
+): Promise<number> {
+  const settings = await loadSettings(deps.env, depsOf(deps));
+  const runtime = openProcess({ home: settings.home, env: deps.env });
+  try {
+    const found = await searchUserArtifacts(runtime, settings.userId, query);
+    if (found.length === 0) {
+      deps.io.out(emptyHint);
+      return EXIT_CODES.OK;
+    }
+    for (const entry of found) {
+      // 带上出处：不带的话总览里两个同名文件没有任何办法分辨。
+      deps.io.out(`[${entry.workspaceId}] ${artifactLine(entry)}`);
+    }
+    return EXIT_CODES.OK;
+  } catch (error: unknown) {
+    return failed(error, deps);
+  } finally {
+    runtime.dispose();
+  }
+}
+
+/** 把命令层的依赖转成引导文件那一套要的形状。 */
+function depsOf(deps: ArtifactDeps): { homedir?: string } {
+  return deps.homedir === undefined ? {} : { homedir: deps.homedir };
 }

@@ -65,7 +65,14 @@ async function settingsOf(
   const env = envOf({ [ENV_KEYS.home]: temp.home, ...extra });
   const runtime = openProcess({ home: temp.home, env });
   try {
-    return await resolveSettings(runtime, env);
+    /*
+     * **`homedir` 隔离到临时目录。**
+     *
+     * 不隔离的话，引导文件那一层会去读开发者本机真实的 `~/.topos/home.json`——
+     * 里面的 `user` 一旦不是 `local`，这些用例就会以一种和产品缺陷一模一样的方式
+     * 失败，而在干净机器上照样绿。专门测引导文件的那几条自己传 `deps`，盖过这里。
+     */
+    return await resolveSettings(runtime, env, { homedir: temp.home });
   } finally {
     runtime.dispose();
   }

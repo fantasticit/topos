@@ -42,6 +42,23 @@ export function makeHome(): TempHome {
     home,
     env: (extra = {}) => ({
       [ENV_KEYS.home]: home,
+      /*
+       * **用户名必须显式给**，不能靠缺省。
+       *
+       * 不给的话，解析会一路落到引导文件——而那是开发者本机真实的
+       * `~/.topos/home.json`。它里面的 `user` 一旦不是 `local`，这批用例就会去另一个
+       * 用户目录下找工作区，然后以一种和产品缺陷一模一样的方式失败（"工作区 default
+       * （用户 xxx）不存在"）。在干净机器上它们照样绿，于是这个坑只在某些人的机器上显形。
+       */
+      [ENV_KEYS.user]: 'local',
+      /*
+       * **主目录也指到临时目录。**
+       *
+       * 新建工作空间的缺省落点是 `~/topos/<id>`；不指的话用例会真的在开发者的
+       * `~` 下建出目录。与上面那条 `TOPOS_USER` 同一个道理：用例该自带一个完整
+       * 的世界，而不是碰运气用机器上碰巧有的那个。
+       */
+      HOME: home,
       [ENV_KEYS.baseUrl]: 'http://127.0.0.1:11434/v1',
       [ENV_KEYS.apiKey]: 'test-key',
       [ENV_KEYS.model]: 'test-model',
