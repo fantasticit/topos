@@ -156,9 +156,23 @@ export async function writeStamp(triple, target = SIDECAR_DIR) {
   );
 }
 
-export async function buildSidecar(triple = hostTriple()) {
+/**
+ * 打包用的那份 Node。
+ *
+ * 缺省是**当前正在跑的这个**（版本对不上这件事就不可能悄悄发生）。交叉打包时
+ * 必须显式换掉：在 macOS 上打 Windows 包而不换，装进去的是一个 Mach-O 文件，
+ * 而**这件事不报错**——包打得出来、装得上，只是 sidecar 起不来。
+ */
+export function nodeBinarySource(env = process.env) {
+  const configured = env.TOPOS_NODE_BINARY;
+  return configured !== undefined && configured.trim() !== ''
+    ? configured.trim()
+    : process.execPath;
+}
+
+export async function buildSidecar(triple = hostTriple(), source = nodeBinarySource()) {
   await stageSidecar();
-  await stageNodeBinary(triple);
+  await stageNodeBinary(triple, source);
   await writeStamp(triple);
   return { sidecar: SIDECAR_DIR, binary: path.join(BINARIES_DIR, sidecarBinaryName(triple)) };
 }
