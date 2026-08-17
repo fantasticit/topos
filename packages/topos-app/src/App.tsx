@@ -112,9 +112,13 @@ export function App(props: AppProps) {
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   useAppearanceSync(
     bridge,
-    { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+    {
+      scheme: state.scheme,
+      font: state.font,
+      typeSize: state.typeSize,
+      skin: state.skin,
+    },
     dispatch,
-    props.bridge === undefined,
   );
   useEffect(() => {
     const root = document.documentElement;

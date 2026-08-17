@@ -1,0 +1,78 @@
+/**
+ * 桌面宿主是后连上的。灌回完成前进去 `remember-appearance`，会把缺省「原生」
+ * 写回盘上——刷新之后壁纸就像没存过。
+ */
+import { useEffect, useReducer, useState } from 'react';
+import { cleanup, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { useAppearanceSync } from '@/use-appearance-sync.js';
+import { initialState, reduceApp } from '@/app-state.js';
+import { userSkinOf } from '@/skin.js';
+import type { HostBridge } from '@/host-bridge.js';
+import { createFakeHost } from './fake-host.js';
+
+const pictured = userSkinOf('data:image/png;base64,aa', {
+  appearance: 'dark',
+  colors: {
+    accent: '#E0B458',
+    secondary: '#7A86D8',
+    surface: '#171A2E',
+    text: '#F0E6C8',
+  },
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('外观同步不得用缺省盖掉已存皮肤', () => {
+  it('宿主刚连上、灌回还没回来时，不准把原生写回去', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        host.calls.push({ method, ...(params === undefined ? {} : { params }) });
+        await gate;
+        return { appearance: { scheme: pictured.appearance, skinId: pictured.id } };
+      }
+      if (method === 'desktop.skin.list') {
+        host.calls.push({ method, ...(params === undefined ? {} : { params }) });
+        return [pictured];
+      }
+      return original(method, params);
+    };
+
+    function Harness() {
+      const [bridge, setBridge] = useState<HostBridge | undefined>();
+      const [state, dispatch] = useReducer(reduceApp, initialState());
+      useAppearanceSync(
+        bridge,
+        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
+        dispatch,
+      );
+      useEffect(() => {
+        setBridge(host);
+      }, []);
+      return <span data-restored-skin={state.skin.id} />;
+    }
+
+    render(<Harness />);
+    await waitFor(() => {
+      expect(host.calls.some((entry) => entry.method === 'desktop.settings')).toBe(true);
+    });
+    expect(host.calls.filter((entry) => entry.method === 'desktop.remember-appearance')).toEqual(
+      [],
+    );
+    release();
+    await waitFor(() => {
+      expect(
+        document.querySelector('[data-restored-skin]')?.getAttribute('data-restored-skin'),
+      ).toBe(pictured.id);
+    });
+  });
+});
