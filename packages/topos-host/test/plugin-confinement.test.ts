@@ -143,7 +143,7 @@ describe('插件进程的限制', () => {
 
 describe('审计要说清哪些拦得住', () => {
   it('文件效果拦得住，出网拦不住——两件事分开说', () => {
-    const facts = enforcementOf(true);
+    const facts = enforcementOf(FAKE_SANDBOX as never, '/ws');
 
     expect(facts.files).toBe('enforced');
     // `confineEgress` 全仓只有接口没有实现：拦不住就不许说拦得住。
@@ -151,6 +151,111 @@ describe('审计要说清哪些拦得住', () => {
   });
 
   it('本机没有沙箱后端时，文件效果那一档也要说实话', () => {
-    expect(enforcementOf(false).files).toBe('unavailable');
+    expect(enforcementOf(undefined, '/ws').files).toBe('unavailable');
+  });
+});
+
+/**
+ * 本机没有沙箱后端时**照跑，但要留痕**（用户裁决 2026-08-18：Windows 先放开）。
+ *
+ * 放开的边界要划清楚，否则"放开"就变成了"永远不限制"：
+ *
+ *  - **只放开「这台机器没有后端」这一种**（`SANDBOX_UNAVAILABLE`）。参数非法一类是
+ *    我们自己的 bug，照跑等于拿一个写错的策略去换"不设策略"，那是把 bug 升级成漏洞。
+ *  - **每次都要报一声**。审计卡片在启用那一刻说过"本机拦不住"，但那是一次性的；
+ *    真正跑起来的每一次都留一条，否则 macOS 上哪天 seatbelt 坏了会静默降级成不受限。
+ */
+describe('沙箱不可用时放开', () => {
+  const unavailable = {
+    confine: () => {
+      const error = new Error('本主机上没有可用的沙箱后端') as Error & { code: string };
+      error.code = 'SANDBOX_UNAVAILABLE';
+      throw error;
+    },
+  } as never;
+
+  it('照跑，且 argv 是没裹过的原样', async () => {
+    const spy = runnerSpy();
+    const [tool] = pluginToolsOf([PLUGIN], {
+      runner: spy.runner as never,
+      cwd: '/ws',
+      env: {},
+      sandbox: unavailable,
+    });
+
+    const result = await tool!.execute({}, {} as never);
+
+    expect(result.ok).toBe(true);
+    expect(spy.seen[0]?.argv[0]).toBe('/plugins/demo/index.mjs');
+  });
+
+  it('每一次都报一声，带着插件标识', async () => {
+    const seen: string[] = [];
+    const spy = runnerSpy();
+    const [tool] = pluginToolsOf([PLUGIN], {
+      runner: spy.runner as never,
+      cwd: '/ws',
+      env: {},
+      sandbox: unavailable,
+      onUnconfined: (id: string) => seen.push(id),
+    } as never);
+
+    await tool!.execute({}, {} as never);
+
+    expect(seen).toEqual(['@me/demo']);
+  });
+
+  it('参数非法一类仍然不跑——那是我们自己的 bug，不是机器的限制', async () => {
+    const spy = runnerSpy();
+    const [tool] = pluginToolsOf([PLUGIN], {
+      runner: spy.runner as never,
+      cwd: '/ws',
+      env: {},
+      sandbox: {
+        confine: () => {
+          const error = new Error('命令行数组为空') as Error & { code: string };
+          error.code = 'INVALID_ARGV';
+          throw error;
+        },
+      } as never,
+    });
+
+    const result = await tool!.execute({}, {} as never);
+
+    expect(result.ok).toBe(false);
+    expect(spy.seen).toEqual([]);
+  });
+});
+
+/**
+ * 「本机拦不拦得住」要**真探一次**，不能只看接缝在不在。
+ *
+ * Windows 上接缝是在的（`selectSandbox` 总给得出一个），只是 `confine` 到调用那一刻
+ * 才抛"没有可用后端"。只看在不在的话，审计卡片会告诉用户"文件效果拦得住"——
+ * 而那是假的，他据此点的头也就白点了。
+ */
+describe('探一次才知道拦不拦得住', () => {
+  it('能裹就是拦得住', () => {
+    expect(enforcementOf(FAKE_SANDBOX as never, '/ws').files).toBe('enforced');
+  });
+
+  it('裹不了就是拦不住——哪怕接缝在', () => {
+    const seam = {
+      confine: () => {
+        const error = new Error('没有可用后端') as Error & { code: string };
+        error.code = 'SANDBOX_UNAVAILABLE';
+        throw error;
+      },
+    } as never;
+
+    expect(enforcementOf(seam, '/ws').files).toBe('unavailable');
+  });
+
+  it('接缝根本没有也是拦不住', () => {
+    expect(enforcementOf(undefined, '/ws').files).toBe('unavailable');
+  });
+
+  it('出网恒为拦不住——有后端之前不许说别的', () => {
+    expect(enforcementOf(FAKE_SANDBOX as never, '/ws').network).toBe('unenforceable');
   });
 });

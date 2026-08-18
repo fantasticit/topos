@@ -524,7 +524,7 @@ async function handlePlugin(
      * 出网今天拦不住（`confineEgress` 只有接口没有实现），不说出来的话他的同意
      * 就建立在一个假前提上——那比没有声明更糟。
      */
-    return { ...audit, enforcement: enforcementOf(host.process.sandbox !== undefined) };
+    return { ...audit, enforcement: enforcementOf(host.process.sandbox, host.process.home) };
   }
   const enabled = new Set(await readEnabledSet(docs));
   if (method === 'plugin.enable') {

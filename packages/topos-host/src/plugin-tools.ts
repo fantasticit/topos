@@ -32,6 +32,14 @@ export interface PluginToolsContext {
    * 那几个字是装饰，而用户点「启用」时以为自己批准的是那份声明。
    */
   readonly sandbox?: SandboxSeam | undefined;
+  /**
+   * 这次是在**没有限制**的情况下跑的。
+   *
+   * 本机没有沙箱后端时插件照跑（用户裁决：Windows 先放开），但每一次都要报一声——
+   * 审计卡片在启用那一刻说过"本机拦不住"，那是一次性的；不逐次留痕的话，
+   * macOS 上哪天 seatbelt 坏了就会**静默**降级成不受限，而没有任何地方看得出来。
+   */
+  readonly onUnconfined?: ((pluginId: string) => void) | undefined;
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -44,11 +52,39 @@ export interface PluginToolsContext {
  * 出网**恒为拦不住**：`confineEgress` 全仓只有接口没有实现（CLAUDE.md 记着这笔账）。
  * 写死不是偷懒——有了后端再改这一行，比留一个"看情况"的判断诚实。
  */
-export function enforcementOf(sandboxAvailable: boolean): {
+export function enforcementOf(
+  sandbox: SandboxSeam | undefined,
+  workspaceRoot: string,
+): {
   readonly files: 'enforced' | 'unavailable';
   readonly network: 'unenforceable';
 } {
-  return { files: sandboxAvailable ? 'enforced' : 'unavailable', network: 'unenforceable' };
+  return {
+    files: canConfine(sandbox, workspaceRoot) ? 'enforced' : 'unavailable',
+    network: 'unenforceable',
+  };
+}
+
+/**
+ * **真探一次**，不只看接缝在不在。
+ *
+ * Windows 上接缝是在的（`selectSandbox` 总给得出一个），只是 `confine` 到调用那一刻
+ * 才抛「没有可用后端」。只看在不在的话，审计卡片会告诉用户"文件效果拦得住"——
+ * 而那是假的，他据此点的头也就白点了。
+ *
+ * 探一次的代价只是一次纯函数调用：`confine` 只拼 argv，不起进程。
+ */
+function canConfine(sandbox: SandboxSeam | undefined, workspaceRoot: string): boolean {
+  if (sandbox === undefined) {
+    return false;
+  }
+  try {
+    // 探针的路径与载荷都不重要： 只拼 argv，不起进程也不碰盘。
+    sandbox.confine(['/bin/true'], { mode: 'read-only', workspaceRoot });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -98,20 +134,27 @@ async function callThrough(
       output: `插件 ${plugin.id} 没跑：沙箱接缝没有接上（装配层没给），三方代码不受限地跑不是可选项。`,
     };
   }
+  const bare = pluginEntryArgv({ manifest, root: plugin.root } as never);
   let confined: readonly string[];
   try {
-    confined = confine.confine(pluginEntryArgv({ manifest, root: plugin.root } as never), {
-      mode: policy.mode,
-      workspaceRoot: context.cwd,
-    }).argv;
+    confined = confine.confine(bare, { mode: policy.mode, workspaceRoot: context.cwd }).argv;
   } catch (error) {
-    return {
-      ok: false,
-      code: 'sandbox-unavailable',
-      output:
-        `插件 ${plugin.id} 没跑：沙箱起不来（${error instanceof Error ? error.message : String(error)}）。` +
-        '在配好之前，插件一律不执行。',
-    };
+    /*
+     * **只放开「这台机器没有后端」这一种。**
+     *
+     * 参数非法一类（`INVALID_ARGV` / `INVALID_WORKSPACE_ROOT`）是我们自己传错了东西，
+     * 照跑等于拿一个写错的策略去换"不设策略"——那是把一个 bug 升级成漏洞。
+     */
+    if (codeOf(error) !== 'SANDBOX_UNAVAILABLE') {
+      return {
+        ok: false,
+        code: 'sandbox-unavailable',
+        output: `插件 ${plugin.id} 没跑：沙箱起不来（${error instanceof Error ? error.message : String(error)}）。`,
+      };
+    }
+    // 逐次留痕：不留的话，能不能限制这件事会随平台悄悄变化而没人知道。
+    context.onUnconfined?.(plugin.id);
+    confined = bare;
   }
   return callPluginTool(
     {
@@ -157,4 +200,10 @@ export function pluginEnvFor(
 /** 插件入口的绝对路径。起进程时用。 */
 export function pluginEntryPath(plugin: DiscoveredPlugin): string {
   return path.join(plugin.root, plugin.manifest?.entry ?? 'index.mjs');
+}
+
+/** 取沙箱错误的码。**认不出的一律当"不是不可用"**——放开只放开说得出名字的那一种。 */
+function codeOf(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : undefined;
 }

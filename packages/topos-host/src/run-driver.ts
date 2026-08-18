@@ -230,6 +230,7 @@ async function enabledPluginTools(
   workspaceRoot: string,
   env: Readonly<Record<string, string>>,
   signal: AbortSignal,
+  onUnconfined: (pluginId: string) => void,
 ): Promise<readonly Tool[]> {
   const docs = host.process.docs;
   const found = await discoverPlugins(host.process.layout.pluginsDir, await readEnabledSet(docs));
@@ -240,6 +241,7 @@ async function enabledPluginTools(
     env,
     // **文件效果按清单限制**：拿不到沙箱就不跑（`callThrough` 里 fail-closed）。
     sandbox: host.process.sandbox,
+    onUnconfined,
     ...(vision === undefined ? {} : { vision }),
     signal,
   });
@@ -273,6 +275,30 @@ function emitEvents(
     host.emitFrame(sessionId, journal.event(event));
     emitRemedy(host, sessionId, journal, remedyFor(event));
   };
+}
+
+/**
+ * **这次插件是在没有限制的情况下跑的**，逐次说出来。
+ *
+ * 审计卡片在启用那一刻说过"本机拦不住"，但那是一次性的。不逐次留痕的话，
+ * 能不能限制这件事会随平台、随一次系统升级悄悄变化，而没有任何地方看得出来——
+ * 而"三方代码这次不受限"正是最不该悄悄变化的那一类事实。
+ */
+function emitUnconfined(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+  pluginId: string,
+): void {
+  host.emitFrame(
+    sessionId,
+    journal.event({
+      type: 'notice',
+      level: 'warn',
+      code: 'PLUGIN_UNCONFINED',
+      message: `插件 ${pluginId} 这次在没有沙箱限制的情况下运行：本机没有可用后端。`,
+    }),
+  );
 }
 
 /** 「该怎么办」那条帧只有一份发出实现：两处各写一遍，措辞与等级必然漂移。 */
@@ -350,6 +376,9 @@ export const defaultDriver: RunDriver = async (host, submit) => {
     workspace.scope.root,
     exec.env ?? {},
     run.signal,
+    (pluginId) => {
+      emitUnconfined(host, submit.sessionId, journal, pluginId);
+    },
   );
   const agent = createAgent(run, {
     ...(await capabilitiesOf(host, workspace)),
