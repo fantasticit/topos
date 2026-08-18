@@ -14,6 +14,8 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, extname } from 'node:path';
 
+import { isSkillAsset } from './lint-scope.mjs';
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 function gitChangedFiles() {
@@ -45,7 +47,7 @@ function main() {
     .map((f) => f.replace(`${repoRoot}/`, ''))
     .filter((f) => existsSync(resolve(repoRoot, f)));
 
-  const lintTargets = candidates.filter((f) => LINT_EXT.has(extname(f)));
+  const lintTargets = candidates.filter((f) => LINT_EXT.has(extname(f)) && !isSkillAsset(f));
   const placeholderTargets = candidates.filter(isPlaceholderScope);
 
   if (lintTargets.length === 0 && placeholderTargets.length === 0) {

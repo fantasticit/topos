@@ -18,12 +18,18 @@ import {
   type UsageField,
   type WorkspaceContext,
 } from '@topos/core';
+import { visionProfileOf, type Tool } from '@topos/core';
 import { createSkillInstallTool } from '@topos/core/skills';
 import { buildAgentProcessEnv, resolveAgentShell, type ShellDialect } from '@topos/core/deploy';
 
 import { createDesktopBoundary } from './boundary.js';
 import { commandCapabilityOf } from './command-capability.js';
+import { readModelDoc } from './model-doc.js';
+import { readEnabledSet } from './plugin-state.js';
+import { pluginToolsOf } from './plugin-tools.js';
+import { discoverPlugins } from './plugins.js';
 import { sandboxRemedyOf } from './sandbox-remedy.js';
+
 import { HostError } from './errors.js';
 import { capabilityEnabled, HOST_ENV_KEYS, type RunDriver, type ToposHost } from './host.js';
 
@@ -206,6 +212,60 @@ function remedyFor(event: AgentEvent): string | undefined {
  * 挂在 `run.finished` 上而不是逐个工具失败上：`sandbox-unavailable` 的分类是
  * `never-ran`，第一次撞上就终止整轮，所以这条帧必然紧随其后，而且只有一条。
  */
+/**
+ * 这次运行额外装哪些工具：技能安装（由开关决定）+ 启用插件贡献的那些。
+ *
+ * 抽成函数是因为它们此前是**两个互斥的分支**：`extraTools` 写两次，后写的把前一个
+ * 整个盖掉，而覆盖没有任何一处会报错——只是某一类工具在模型的表里悄悄消失。
+ */
+/**
+ * 启用的插件贡献的工具。
+ *
+ * 自带的视觉插件要端点与密钥，由 `pluginEnvFor` 逐条放进它的环境——**只给自带的那个**，
+ * 第三方插件拿不到模型凭据。装配层随后还会按专家白名单过一遍最终工具表：插件工具不是
+ * 白名单的例外，那正是它从旁边插进去时最容易变成的东西。
+ */
+async function enabledPluginTools(
+  host: ToposHost,
+  workspaceRoot: string,
+  env: Readonly<Record<string, string>>,
+  signal: AbortSignal,
+  onUnconfined: (pluginId: string) => void,
+): Promise<readonly Tool[]> {
+  const docs = host.process.docs;
+  const found = await discoverPlugins(host.process.layout.pluginsDir, await readEnabledSet(docs));
+  const vision = visionProfileOf(await readModelDoc(docs));
+  return pluginToolsOf(found, {
+    runner: host.process.searchRunner,
+    cwd: workspaceRoot,
+    env,
+    // **文件效果按清单限制**：拿不到沙箱就不跑（`callThrough` 里 fail-closed）。
+    sandbox: host.process.sandbox,
+    onUnconfined,
+    ...(vision === undefined ? {} : { vision }),
+    signal,
+  });
+}
+
+function extraToolsOf(
+  host: ToposHost,
+  ask: InputResponder,
+  run: { readonly signal: AbortSignal },
+  pluginTools: readonly Tool[],
+): readonly Tool[] {
+  const skillInstall = capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
+    ? [
+        createSkillInstallTool({
+          ask,
+          // 落点是用户级：技能跟着人走，装在工作区里的话换个工作区就得再装一遍。
+          skillsDir: path.join(host.process.home, USER_SKILLS_DIRNAME),
+          signal: run.signal,
+        }),
+      ]
+    : [];
+  return [...skillInstall, ...pluginTools];
+}
+
 function emitEvents(
   host: ToposHost,
   sessionId: string,
@@ -215,6 +275,30 @@ function emitEvents(
     host.emitFrame(sessionId, journal.event(event));
     emitRemedy(host, sessionId, journal, remedyFor(event));
   };
+}
+
+/**
+ * **这次插件是在没有限制的情况下跑的**，逐次说出来。
+ *
+ * 审计卡片在启用那一刻说过"本机拦不住"，但那是一次性的。不逐次留痕的话，
+ * 能不能限制这件事会随平台、随一次系统升级悄悄变化，而没有任何地方看得出来——
+ * 而"三方代码这次不受限"正是最不该悄悄变化的那一类事实。
+ */
+function emitUnconfined(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+  pluginId: string,
+): void {
+  host.emitFrame(
+    sessionId,
+    journal.event({
+      type: 'notice',
+      level: 'warn',
+      code: 'PLUGIN_UNCONFINED',
+      message: `插件 ${pluginId} 这次在没有沙箱限制的情况下运行：本机没有可用后端。`,
+    }),
+  );
 }
 
 /** 「该怎么办」那条帧只有一份发出实现：两处各写一遍，措辞与等级必然漂移。 */
@@ -273,6 +357,29 @@ export const defaultDriver: RunDriver = async (host, submit) => {
   };
   const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
   emitRemedy(host, submit.sessionId, journal, exec.notice);
+  /*
+   * **视觉接缝：用户配了才装。**
+   *
+   * 没配就不给 `vision`，装配层据此不装 `image_describe`——装上等于给模型一条"问了
+   * 必然失败"的路，而它会反复重试直到把步数耗光。也**不拿主力模型顶上**：把哪张截图
+   * 发给谁是用户要点头的事。
+   */
+  /*
+   * **插件贡献的工具**：启用了才装。
+   *
+   * 自带的视觉插件要端点与密钥，由这里逐条放进它的环境（`pluginEnvFor` 只给自带的那个，
+   * 第三方拿不到）。装配层随后还会按专家白名单过一遍最终工具表——插件工具不是白名单的
+   * 例外，那正是它从旁边插进去时最容易变成的东西。
+   */
+  const pluginTools = await enabledPluginTools(
+    host,
+    workspace.scope.root,
+    exec.env ?? {},
+    run.signal,
+    (pluginId) => {
+      emitUnconfined(host, submit.sessionId, journal, pluginId);
+    },
+  );
   const agent = createAgent(run, {
     ...(await capabilitiesOf(host, workspace)),
     /*
@@ -286,19 +393,15 @@ export const defaultDriver: RunDriver = async (host, submit) => {
      * 与命令行同一份实现、同一个开关名（`@topos/core/skills`）：同一台机器上
      * 两个宿主对同一句话的理解必须一致。
      */
-    ...(capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
-      ? {
-          extraTools: [
-            createSkillInstallTool({
-              ask,
-              // 落点是用户级：技能跟着人走，装在工作区里的话换个工作区就得再装
-              // 一遍（core 的裁决，见 `composition/workspace.ts`）。
-              skillsDir: path.join(host.process.home, USER_SKILLS_DIRNAME),
-              signal: run.signal,
-            }),
-          ],
-        }
-      : {}),
+    /*
+     * 两类额外工具合成一份：技能安装（开关控制）与插件贡献的。
+     *
+     * **必须合并**：两处各写一个 `extraTools` 的话，后写的会把前一个整个盖掉——
+     * 而那种覆盖没有任何地方会报错，只是某一类工具在模型的表里悄悄消失。
+     */
+    ...(extraToolsOf(host, ask, run, pluginTools).length === 0
+      ? {}
+      : { extraTools: extraToolsOf(host, ask, run, pluginTools) }),
     maxTurns: DEFAULT_TURN_BUDGET,
     modelName: parts.profile.model,
     // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。

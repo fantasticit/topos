@@ -34,18 +34,6 @@ export async function listNamedDirs(
   return [...names].sort();
 }
 
-export async function listNamedFiles(
-  docs: DocStore,
-  root: string,
-  ext: string,
-): Promise<readonly string[]> {
-  const keys = await docs.list(root);
-  return keys
-    .filter((key) => key.endsWith(ext))
-    .map((key) => path.basename(key, ext))
-    .sort();
-}
-
 export async function readAsset(docs: DocStore, filePath: string): Promise<string> {
   const raw = await docs.read(filePath);
   if (raw === null) {
@@ -82,14 +70,6 @@ export async function writeWorkflow(
 ): Promise<void> {
   const safe = assertSafePathSegment(name, 'workflow');
   await docs.write(path.join(paths.workflows, safe, WORKFLOW_FILE_NAME), body);
-}
-
-export function skillPath(paths: AssetPaths, name: string): string {
-  return path.join(paths.skills, assertSafePathSegment(name, 'skill'), 'SKILL.md');
-}
-
-export function expertPath(paths: AssetPaths, name: string): string {
-  return path.join(paths.experts, `${assertSafePathSegment(name, 'expert')}.json`);
 }
 
 export function workflowPath(paths: AssetPaths, name: string): string {

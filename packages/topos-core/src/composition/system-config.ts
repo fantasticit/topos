@@ -130,6 +130,12 @@ function modelsOf(raw: Partial<ModelProfileDoc> | undefined): ModelProfileDoc {
   }
   return {
     currentId: typeof raw.currentId === 'string' ? raw.currentId : null,
+    /*
+     * **这里是显式重建对象**：加一个字段而不在这里列一行，它就在读盘那一步被悄悄丢掉——
+     * 用户在设置里指定了视觉模型，重启之后没了，而界面上看不出任何区别。
+     * （`removeModelProfile` 是同一个坑的另一处。）
+     */
+    visionId: typeof raw.visionId === 'string' ? raw.visionId : null,
     profiles: Array.isArray(raw.profiles) ? raw.profiles.filter(isRecordWithId<ModelProfile>) : [],
     secrets: typeof raw.secrets === 'object' && raw.secrets !== null ? raw.secrets : {},
   };

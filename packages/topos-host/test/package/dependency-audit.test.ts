@@ -102,11 +102,19 @@ describe('依赖审计', () => {
 });
 
 describe('包清单', () => {
-  it('是 ESM 包，files 只发布 dist 与 bin', () => {
+  /**
+   * `plugins` 同理：宿主自带的那个示例插件住在那里。少发它的后果同样不报错——
+   * 插件页只是空着，而"插件"这件事对用户就等于不存在。
+   *
+   * `prompts` 是**产物的一部分**，不是开发期文件：宿主自带的人格节住在那里
+   * （`src/prompts.ts` 的 `HOST_PROMPTS_DIR`）。少发它的后果不报错——装完包的宿主
+   * 照常起得来，只是模型又开始自称"AI 助手"。这条清单因此是白名单：多一样、少一样都要红。
+   */
+  it('是 ESM 包，files 只发布 dist、bin、plugins 与 prompts', () => {
     expect([manifest.name, manifest.type, [...(manifest.files ?? [])].sort()]).toEqual([
       '@topos/host',
       'module',
-      ['bin', 'dist'],
+      ['bin', 'dist', 'plugins', 'prompts'],
     ]);
   });
 

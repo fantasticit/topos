@@ -9,7 +9,7 @@
   margin: 0;
   background: transparent;
   color: hsl(var(--foreground));
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   padding: 6px 10px;
   font: inherit;
   font-size: 14px;
@@ -22,19 +22,23 @@
 }
 
 .item:hover {
-  background: hsl(var(--foreground) / 0.04);
+  background: var(--hover-bg);
   color: hsl(var(--foreground));
 }
 
+/*
+ * 选中项：底色加字重。**控件不上彩色**——那套颜色是留给对话历史里的卡片的
+ * （谁在干、什么状态）；导航上再来一条彩边，一屏就有两套互相抢的语言。
+ */
 .item[data-active='true'] {
-  background: hsl(var(--muted));
+  background: var(--active-bg);
   color: hsl(var(--foreground));
   font-weight: 500;
 }
 
 .item:focus-visible {
-  outline: 2px solid hsl(var(--foreground) / 0.28);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .item:global(.ant-btn),

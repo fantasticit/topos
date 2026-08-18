@@ -55,6 +55,19 @@ export function createNodeSkillSource(options: NodeSkillSourceOptions): SkillSou
       }
     },
 
+    /**
+     * 技能目录的绝对路径。**判据是那份正文在不在**，与 `load` 同一条：
+     * 目录存在但没有 `SKILL.md` 的，`load` 会返回 `null`，这里也必须返回 `null`，
+     * 否则模型会拿到一个"有目录、没正文"的东西，并据此拼出跑不通的命令。
+     */
+    async dirOf(name: string): Promise<string | null> {
+      if (!isSafePathSegment(name)) {
+        return null;
+      }
+      const dir = path.resolve(options.dir, name);
+      return (await isFile(path.join(dir, fileName))) ? dir : null;
+    },
+
     async list(): Promise<readonly string[]> {
       let entries;
       try {

@@ -52,6 +52,25 @@ export function requiredString(params: Record<string, unknown>, field: string): 
   return value;
 }
 
+/**
+ * 必须给，但**空串是合法的**。
+ *
+ * `requiredString` 把空串当非法是对的，且不能改：工作区标识、产物标识、插件标识空了
+ * 都没有意义，那一层的空串是调用方出了错。但有的字段恰恰相反——称呼那一项的空串是
+ * **一个答案**（"不用称呼我"），拒掉它等于让用户没法表这个态。
+ *
+ * 这个口子是踩出来的：引导页的「先跳过」与设置里的「把名字删掉」发的都是空串，
+ * 而它们在真宿主上百分之百失败，用户看到的是一条错误横幅加原地不动的引导页。
+ * 三层用例都没拦住——两层走假宿主（不校验参数），第三层只测了非空的那一路。
+ */
+export function requiredText(params: Record<string, unknown>, field: string): string {
+  const value = params[field];
+  if (typeof value !== 'string') {
+    throw new HostError('INVALID_PARAMS', `${field} 必须是字符串。`, { rpcCode: -32602 });
+  }
+  return value;
+}
+
 export function optionalString(params: Record<string, unknown>, field: string): string | undefined {
   const value = params[field];
   if (value === undefined) {

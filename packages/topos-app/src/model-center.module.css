@@ -74,27 +74,103 @@
   gap: 8px;
 }
 
+/*
+ * 一张档案卡：**左边说它是什么，右边是能对它做什么**。
+ *
+ * 此前整张卡是纵向 flex，于是两个操作按钮各自被拉成整行、居中——一张卡看起来像
+ * 两个主操作，而卡片真正要回答的是"这个档案是什么、在不在用"。
+ */
 .item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  transition: border-color var(--motion);
+}
+
+.item:hover {
+  border-color: hsl(var(--foreground) / 0.18);
+}
+
+/* 正在用的那一档留一条色带：这一屏最该一眼答出的就是"现在用的是哪个"。 */
+.item[data-model-current='true'] {
+  border-color: hsl(var(--tone-green) / 0.45);
+}
+
+.itemMain {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  background: hsl(var(--card));
+  min-width: 0;
+  flex: 1;
 }
 
 .itemName {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 14px;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* 状态徽标：使用中、看图用它。它们是**事实**，不是按钮，别做成可点的样子。 */
+.badge {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.14);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: hsl(var(--tone));
 }
 
 .itemMeta {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-size: 12px;
   color: hsl(var(--foreground) / 0.56);
+}
+
+/* 模型名走等宽：它是拿去和端点对的那个字符串，不是一句话。 */
+.model {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 没配密钥是**要人处理的事**，配了只是常态——两者不该同一种灰。 */
+.key {
+  flex-shrink: 0;
+  color: hsl(var(--tone));
+}
+
+.itemActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+/*
+ * 图标动作：平时压成次要灰，hover 才显色。它们是次要动作——常亮会跟名字抢注意力。
+ */
+.iconAction {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.iconAction:hover {
+  color: hsl(var(--foreground));
+}
+
+/* 已经是视觉模型的那个：常亮，因为它此刻表达的是**状态**而不是动作。 */
+.iconAction[data-vision-current='true'] {
+  color: hsl(var(--tone-violet));
 }
 
 .editorBody {

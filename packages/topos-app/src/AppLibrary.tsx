@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useState, type HTMLAttributes } from 'react';
-import { Empty, Image, Input, Modal, Select, Table, Typography, type TableColumnsType } from 'antd';
+import {
+  Button,
+  Empty,
+  Image,
+  Input,
+  Modal,
+  Select,
+  Table,
+  Typography,
+  type TableColumnsType,
+} from 'antd';
 import { Filter, Search, X } from 'lucide-react';
 
+import { foldLibraryDuplicates } from './library-dedupe.js';
 import type { LibraryRow } from './live-state.js';
 import type { ArtifactExplanation } from './library-explain.js';
 import {
@@ -48,6 +59,40 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
   { title: '大小', dataIndex: 'bytes', key: 'bytes', width: 96 },
 ];
 
+/**
+ * 摆不摆「在文件夹中显示」那一列，取决于宿主给没给这条能力。
+ *
+ * 按钮自己吞掉点击（`stopPropagation`）：整行的点击是"打开预览"，两件事不能连发。
+ */
+function columnsWith(
+  onReveal: ((id: string) => Promise<void>) | undefined,
+): TableColumnsType<LibraryRow> {
+  if (onReveal === undefined) {
+    return LIBRARY_COLUMNS;
+  }
+  return [
+    ...LIBRARY_COLUMNS,
+    {
+      title: '',
+      key: 'reveal',
+      width: 96,
+      render: (_value: unknown, item: LibraryRow) => (
+        <Button
+          type="link"
+          size="small"
+          data-library-reveal={item.id}
+          onClick={(event) => {
+            event.stopPropagation();
+            void onReveal(item.id);
+          }}
+        >
+          打开位置
+        </Button>
+      ),
+    },
+  ];
+}
+
 export interface RetrievedPayload {
   readonly mediaType: string;
   readonly bytes: string;
@@ -67,6 +112,13 @@ export function LibraryPane(props: {
    * 切类型时问宿主。**不给就只在本地滤**：无宿主的用例仍能收窄已灌进页的那份表。
    */
   onKindChange?: ((kind: string) => void) | undefined;
+  /**
+   * 在系统文件管理器里打开这件产物所在的位置。
+   *
+   * **不给即不摆按钮**：摆了就是邀请一次不会发生的交互。路径由宿主自己算——
+   * 界面只说得出「哪一件产物」，说不出它在盘上的哪里，那也不该由它说。
+   */
+  onReveal?: ((id: string) => Promise<void>) | undefined;
 }) {
   const items = props.items ?? EMPTY_LIBRARY;
   const [kind, setKind] = useState('');
@@ -129,7 +181,7 @@ export function LibraryPane(props: {
           size="small"
           pagination={false}
           rowKey="id"
-          columns={LIBRARY_COLUMNS}
+          columns={columnsWith(props.onReveal)}
           dataSource={[...visible]}
           onRow={(item) =>
             libraryRowProps(item, () => {
@@ -303,7 +355,11 @@ export function filterLibrary(
   query: string,
 ): readonly LibraryRow[] {
   const needle = query.trim().toLowerCase();
-  return items.filter((item) => {
+  /*
+   * **折叠接在这条唯一的漏斗上**：所有进表格的行都过它。接在渲染处的话，
+   * 将来多一个入口（导出、统计）就会各自看到不同的行数。
+   */
+  return foldLibraryDuplicates(items).filter((item) => {
     if (kind !== '' && item.kind !== kind) {
       return false;
     }

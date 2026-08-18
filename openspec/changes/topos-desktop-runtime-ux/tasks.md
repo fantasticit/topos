@@ -86,3 +86,13 @@
   重复**都没能复现**，根因未定，因此没有"修"它。已处理的是两处能独立验证的
   结构性弱点：硬编码 1.5 秒轮询预算（到点会伪装成"内容为空"）、被中断时
   `reason` 可能整个缺席。
+- **假宿主不校验参数，于是"接线用例"守不住参数契约**（`app/test/fake-host.ts`）。
+  三轮审查里唯一那条 blocker 就是从这个口子漏过去的：`desktop.remember-name` 用
+  `requiredString` 取参（拒空串），而引导页的「先跳过」与设置里的「删掉名字」发的
+  正是空串——**这个功能在真宿主上百分之百失败**，而 app 侧两层用例全绿，因为假宿主
+  什么都收。已补的是真宿主控制面那一条端到端用例（`host/test/control-desktop-rpc`），
+  口子本身还在：假宿主应当至少按方法校验必填参数的类型，否则同一类 bug 还会再犯。
+- **`archiveSession` 缺 `drop` 时走退化路径这一步没有用例**（`host/src/host.ts`）。
+  墓碑那一半有（`test/session-archive-tombstone.test.ts` 直接调
+  `markSessionArchived`），但"事件存储给不出 `drop` 时真的会走到那里"没有——
+  本机的存储有 `drop`，要构造一个没有的得伪造整个存储面。

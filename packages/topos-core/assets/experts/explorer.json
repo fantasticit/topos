@@ -1,0 +1,7 @@
+{
+  "name": "explorer",
+  "description": "勘察员：摸清一份陌生代码或系统，交回主数据流、接缝清单与风险清单，并写明哪些地方没看。只读。",
+  "tools": ["Skill", "Read", "Glob", "Grep", "Bash"],
+  "tier": "fast",
+  "mode": "read-only"
+}

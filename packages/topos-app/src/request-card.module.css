@@ -1,9 +1,55 @@
 /*
  * 卡片外壳交给 antd 的 `Card`：边框、圆角、底色都由主题 Provider 配好的 token 决定。
- * 这里只管它在转录里占多宽——那是版式，不是主题。
+ * 这里只管它在转录里占多宽、以及**它是什么状态**——那两样是版式与语义，不是主题。
+ */
+/*
+ * 左侧一条色带：未决是暖色、答完是绿、拒了是红。
+ *
+ * 一屏转录里可能有三四张请求卡，其中只有一张还等着人点——此前它们长得一模一样，
+ * 用户得逐张读底下那行小字。色带只有 3px，不抢内容，但扫一眼就分得出。
+ *
+ * 走**左边框**：边框沿着圆角包过去，而一条绝对定位的直条到了圆角那两头就露出底色。
  */
 .card {
   max-width: 520px;
+  border-left: 3px solid hsl(var(--tone));
+}
+
+/*
+ * **等着人点的那张会呼吸。** 一屏历史里只有它需要动作，而它此前和答完的那些
+ * 长得一样静。收尾之后（已答 / 已拒 / 已取消）动画停下——那是"这件事过去了"。
+ */
+.card[data-request-status='pending'],
+.card:not([data-request-status]) {
+  animation: edge-pulse 2s ease-in-out infinite;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: hsl(var(--tone));
+}
+
+.headIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  line-height: 0;
+}
+
+.headTitle {
+  font-weight: 600;
+}
+
+/* 「在下方输入区作答」：告诉他按钮在哪。压得比标题淡——它是脚注，不是标题的一部分。 */
+.headHint {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: hsl(var(--foreground) / 0.45);
 }
 
 .body {
@@ -22,6 +68,7 @@
   font-weight: 600;
 }
 
+/* 用户答出来的那句话：给它一块弱底，与提问区分开。 */
 .answer {
   flex: 1 1 100%;
   margin-bottom: 0;
@@ -33,4 +80,11 @@
 
 .outcome {
   font-size: 13px;
+}
+
+/* keyframes 必须定义在本文件里：CSS Modules 会把引用处的名字局部化（见 process-card）。 */
+@keyframes edge-pulse {
+  50% {
+    border-left-color: hsl(var(--tone) / 0.28);
+  }
 }

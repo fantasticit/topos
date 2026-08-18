@@ -11,7 +11,7 @@ import type { HostActions } from './host-actions.js';
 import { useHostActions } from './use-host-actions.js';
 import {
   answerOk,
-  codeOf,
+  reportTo,
   composerPlacementOf,
   createLiveSession,
   saveModel,
@@ -24,6 +24,8 @@ import {
   topbarThreadOf,
 } from './app-flows.js';
 import { AppSidebar } from './AppSidebar.js';
+import { Onboarding } from './Onboarding.js';
+import { missingSteps } from './onboarding-steps.js';
 import { ConnectorsPane, Launchpad } from './AppPanes.js';
 import { TranscriptPane } from './AppTranscript.js';
 import { ScrollToLatest } from './ScrollToLatest.js';
@@ -41,7 +43,13 @@ import {
   type AppAction,
   type LaunchpadAsset,
 } from './app-state.js';
-import { assetsOf, createWorkspace, loadWorkspaceScope, interruptTurn } from './host-commands.js';
+import {
+  assetsOf,
+  createWorkspace,
+  loadWorkspaceScope,
+  interruptTurn,
+  rememberName,
+} from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   type ListedAsset,
@@ -53,12 +61,13 @@ import {
   type LiveAction,
   type PluginRow,
 } from './live-state.js';
-import type { TeamBoardData } from './TeamBoard.js';
+import type { TeamBoardData } from './team-board-data.js';
 import { MAIN_ROUTES } from './nav.js';
 import { answeredPartsOf, headRequest, type RequestAnswer } from './pending-request.js';
 import { buildPayload } from './slash.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
+import { expertsOf } from './team-experts.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
 import { cx } from './cx.js';
 import styles from './app-shell.module.css';
@@ -110,6 +119,19 @@ export function App(props: AppProps) {
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
+  /*
+   * 外观存不下去时**说出来**。走已有的 `SubmitError` 出口，不新造一处提示。
+   *
+   * 没有这句话时的形态（实测）：sidecar 崩了，主题图在界面上立刻生效、刷新之后
+   * 全没了，而界面、控制台、日志三处一句错都没有。用户会以为是主题功能坏了，
+   * 真正坏的是宿主进程。
+   */
+  const appearanceFailed = useCallback((error: unknown) => {
+    dispatchLive({
+      type: 'error',
+      message: `外观没有保存到宿主：${error instanceof Error ? error.message : String(error)}`,
+    });
+  }, []);
   useAppearanceSync(
     bridge,
     {
@@ -119,6 +141,7 @@ export function App(props: AppProps) {
       skin: state.skin,
     },
     dispatch,
+    appearanceFailed,
   );
   useEffect(() => {
     const root = document.documentElement;
@@ -161,15 +184,71 @@ export function App(props: AppProps) {
     workspaceId,
     dispatchLive,
   );
+  /*
+   * **不知道的那几件事先问清楚。**
+   *
+   * 判据是数据本身（`missingSteps`）而不是一个"走过引导没有"的标记：标记会在数据被
+   * 删掉之后继续说"走过了"，用户于是掉进一个发消息就报错、而错误与"你还没配模型"
+   * 之间毫无联系的界面。三项各判各的，齐了就完全不出现。
+   *
+   * **只在连上宿主之后判**：没连上时 `workspaces` / `models` 恒为空，那会让一次
+   * 掉线看起来像"你还没配过任何东西"。
+   */
+  const onboarding =
+    live.connected && live.bootstrapped && bridge !== undefined
+      ? missingSteps({
+          displayName: live.userName,
+          nameSkipped: live.nameSkipped,
+          workspaces,
+          models,
+        })
+      : [];
   return (
     <ConfigProvider
       theme={antdTheme(state.scheme, state.typeSize, wallpaper, surface)}
       button={{ autoInsertSpace: false }}
     >
+      {onboarding.length === 0 ? null : (
+        <Onboarding
+          displayName={live.userName}
+          nameSkipped={live.nameSkipped}
+          workspaces={workspaces}
+          models={models}
+          onSaveName={(displayName) => {
+            if (bridge !== undefined) {
+              void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
+            }
+          }}
+          onSkipName={() => {
+            if (bridge !== undefined) {
+              // 空串就是那句「不用称呼我」：宿主把它连同标记一起记下（`user-prompt.ts`）。
+              void rememberName(bridge, '', dispatchLive).catch(reportTo(dispatchLive));
+            }
+          }}
+          /*
+           * **引导页上失败尤其不能吞。**
+           *
+           * 这一步是不能跳过的一堵墙（`skippableOf`）。重名、目录不可写、盘满都是真会
+           * 发生的；吞掉之后用户看到的是"点了没反应"，而他没有第二条路可走。同一个
+           * `createWorkspace` 在下面的 `onCreateWorkspace` 上一直带着 `.catch`，这里漏了。
+           */
+          onCreateWorkspace={(workspaceId) => {
+            if (bridge !== undefined) {
+              void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
+            }
+          }}
+          onSaveModel={(draft) => {
+            if (bridge !== undefined) {
+              void saveModel(bridge, draft, dispatchLive);
+            }
+          }}
+        />
+      )}
       <Shell
         state={{ ...state, sessions }}
         dispatch={dispatch}
         assets={assets}
+        userName={live.userName}
         transcript={transcript ?? emptyTranscript()}
         liveConnected={live.connected}
         workspaces={workspaces}
@@ -178,13 +257,7 @@ export function App(props: AppProps) {
         onSelectModel={(profileId) => {
           dispatchLive({ type: 'hydrate', currentModelId: profileId });
           if (bridge !== undefined) {
-            void bridge.call('model.select', { profileId }).catch((error: unknown) => {
-              dispatchLive({
-                type: 'error',
-                message: error instanceof Error ? error.message : String(error),
-                code: codeOf(error),
-              });
-            });
+            void bridge.call('model.select', { profileId }).catch(reportTo(dispatchLive));
           }
         }}
         library={library}
@@ -209,24 +282,14 @@ export function App(props: AppProps) {
             return;
           }
           dispatch({ type: 'workspace', workspaceId });
-          void createWorkspace(bridge, workspaceId, dispatchLive).catch((error: unknown) => {
-            dispatchLive({
-              type: 'error',
-              message: error instanceof Error ? error.message : String(error),
-              code: codeOf(error),
-            });
-          });
+          void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
         }}
         onSelectWorkspace={(workspaceId) => {
           dispatch({ type: 'workspace', workspaceId });
           if (bridge !== undefined) {
-            void loadWorkspaceScope(bridge, workspaceId, dispatchLive).catch((error: unknown) => {
-              dispatchLive({
-                type: 'error',
-                message: error instanceof Error ? error.message : String(error),
-                code: codeOf(error),
-              });
-            });
+            void loadWorkspaceScope(bridge, workspaceId, dispatchLive).catch(
+              reportTo(dispatchLive),
+            );
           }
         }}
         onNew={() => {
@@ -268,13 +331,7 @@ export function App(props: AppProps) {
                 ...answeredPartsOf(payload),
               });
             })
-            .catch((error: unknown) => {
-              dispatchLive({
-                type: 'error',
-                message: error instanceof Error ? error.message : String(error),
-                code: codeOf(error),
-              });
-            });
+            .catch(reportTo(dispatchLive));
         }}
         onSaveModel={(draft) => {
           if (bridge === undefined) {
@@ -282,7 +339,13 @@ export function App(props: AppProps) {
           }
           void saveModel(bridge, draft, dispatchLive);
         }}
+        onSaveName={(displayName) => {
+          if (bridge !== undefined) {
+            void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
+          }
+        }}
         onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
+        visionId={live.visionId}
         {...(actions === undefined ? {} : { actions })}
       />
     </ConfigProvider>
@@ -293,6 +356,8 @@ function Shell(props: {
   state: AppState;
   dispatch: (action: AppAction) => void;
   assets: readonly LaunchpadAsset[];
+  /** 用户希望被怎么称呼。起始页拿它打招呼；空串即还没填过。 */
+  userName: string;
   transcript: TranscriptState;
   liveConnected: boolean;
   workspaces: readonly ListedWorkspace[];
@@ -324,6 +389,10 @@ function Shell(props: {
   onStop: () => void;
   onAnswer: (payload: RequestAnswer) => void;
   onSaveModel: (draft: Record<string, unknown>) => void;
+  /** 改称呼。引导页问过一次，但那是**唯一**一次——没有这个口子就再也改不了。 */
+  onSaveName: (displayName: string) => void;
+  /** 当前指定给看图用的模型档案。 */
+  visionId?: string | null;
   onSelectModel: (profileId: string) => void;
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
 }) {
@@ -355,6 +424,7 @@ function Shell(props: {
           models={props.models}
           currentModelId={props.currentModelId}
           onSelectModel={props.onSelectModel}
+          {...(props.actions === undefined ? {} : { onUpload: props.actions.uploadFile })}
           {...(() => {
             // `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
             // 没有待答请求时**不传这个键**，而不是传一个 undefined。
@@ -407,7 +477,7 @@ function Shell(props: {
             {props.composerPlacement === 'launchpad' ? (
               <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
                 {error}
-                <Launchpad />
+                <Launchpad userName={props.userName} />
                 {composer}
               </div>
             ) : (
@@ -443,6 +513,7 @@ function Shell(props: {
                         plugins={props.plugins}
                         teams={props.teams}
                         board={props.board}
+                        dispatched={expertsOf(props.transcript.rows)}
                         {...connectorHandlers(props.actions)}
                         {...(state.route === 'workflows' ? { defaultTab: 'workflows' } : {})}
                       />
@@ -467,8 +538,13 @@ function Shell(props: {
           skins={state.skins}
           dispatch={dispatch}
           models={props.models}
+          currentModelId={props.currentModelId}
           lastError={props.lastError}
           onSaveModel={props.onSaveModel}
+          displayName={props.userName}
+          onSaveName={props.onSaveName}
+          {...(props.actions === undefined ? {} : { onPickVision: props.actions.pickVisionModel })}
+          {...(props.visionId === undefined ? {} : { visionId: props.visionId })}
         />
       ) : null}
       <span data-main-routes={MAIN_ROUTES.join(',')} hidden />

@@ -11,16 +11,25 @@ import {
   catalogItemsOf,
 } from './AssetCatalog.js';
 import type { PluginRow } from './live-state.js';
-import { TeamBoard, emptyBoard, type TeamBoardData } from './TeamBoard.js';
+import { TeamBoard } from './TeamBoard.js';
+import { emptyBoard, type TeamBoardData } from './team-board-data.js';
+import type { DispatchedExpert } from './team-experts.js';
 import { PluginPane } from './PluginPane.js';
 import type { PluginAuditView } from './plugin-commands.js';
 import type { ListedAsset } from './live-state.js';
 import styles from './app-panes.module.css';
 
-export function Launchpad() {
+/**
+ * 起始页。**填过称呼就用它打招呼**——引导页问的那一句，用户在这里第一次看到回报；
+ * 没填过（或跳过了）就退回产品名，不编一个"朋友""亲"出来。
+ */
+export function Launchpad(props: { userName?: string | undefined }) {
+  const name = (props.userName ?? '').trim();
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
-      <h1 className={styles.title}>Topos</h1>
+      <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
+        {name === '' ? 'Topos' : `${name}，今天做点什么？`}
+      </h1>
       <p className={styles.hint}>@ 引用 · / 调用技能与专家</p>
     </section>
   );
@@ -35,6 +44,11 @@ export function ConnectorsPane(props: {
   plugins?: readonly PluginRow[];
   teams?: readonly string[];
   board?: TeamBoardData;
+  /**
+   * 这次会话里派出去的专家。**独立于 `teams`**：没配团队也可能派出一整个专家团，
+   * 而那正是用户最想看到"人都在哪"的时刻。
+   */
+  dispatched?: readonly DispatchedExpert[];
   /**
    * 取一份资产的正文。**不给即点不开**——没有这个能力就别让卡片装成可点。
    */
@@ -57,6 +71,7 @@ export function ConnectorsPane(props: {
   const editable = props.onReadAsset !== undefined;
   const onOpen = editable ? { onOpen: openAsset } : {};
   const teams = props.teams ?? [];
+  const dispatched = props.dispatched ?? [];
   const listed = catalogItemsOf(
     props.experts ?? [],
     props.skills ?? [],
@@ -116,12 +131,12 @@ export function ConnectorsPane(props: {
               />
             ),
           },
-          ...(teams.length > 0
+          ...(teams.length > 0 || dispatched.length > 0
             ? [
                 {
                   key: 'teams',
                   label: <span data-tab="teams">团队</span>,
-                  children: <TeamBoard board={props.board ?? emptyBoard()} />,
+                  children: <TeamBoard board={props.board ?? emptyBoard()} experts={dispatched} />,
                 },
               ]
             : []),

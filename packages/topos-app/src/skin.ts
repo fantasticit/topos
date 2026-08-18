@@ -150,6 +150,12 @@ export function surfaceFromSkin(colors: SkinColors, appearance: ColorScheme): Su
   return {
     ...roles,
     subtle: `hsl(${channels.subtle})`,
+    /*
+     * 弱底由**表面色混文字色**得到，而不是让组件库从主色派生：皮肤的主色是从图里
+     * 提出来的，派生出来的"浅色调"可能是任意深浅——选中项因此可能变成深底配深字。
+     */
+    fill: `hsl(${rgbToChannel(mixRgb(parseHex(colors.surface), parseHex(colors.text), 0.08))})`,
+    fillHover: `hsl(${rgbToChannel(mixRgb(parseHex(colors.surface), parseHex(colors.text), 0.14))})`,
   };
 }
 

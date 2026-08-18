@@ -152,9 +152,12 @@ const MEMORY_PLUGIN_ENTRY_EXPORTS = [
   'PluginError',
   'attachMemoryInjection',
   'auditPluginManifest',
+  // 插件工具面（本轮）：清单声明的工具进模型工具表，调用走"一次一进程"（`tool-call.ts`）。
+  'callPluginTool',
   'createMemoryStore',
   'createMemoryStoreFor',
   'createPluginHost',
+  'createPluginTools',
   'injectMemories',
   'memoryInjectionHeader',
   'memoryLineOf',

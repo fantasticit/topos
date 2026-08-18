@@ -93,6 +93,10 @@
   background: hsl(var(--muted));
 }
 
+/*
+ * 专家的脸。**一档颜色 + 一个图标**（`agent-identity.ts` 给的那两样），
+ * 此前是三档灰圈里的首字母——五位内置专家在网格里几乎无法区分。
+ */
 .avatar {
   display: flex;
   align-items: center;
@@ -100,21 +104,9 @@
   width: 40px;
   height: 40px;
   margin-bottom: 10px;
-  border-radius: 999px;
-  font-size: 16px;
-  font-weight: 600;
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground));
-}
-
-.avatar[data-tone='1'] {
-  background: hsl(var(--foreground));
-  color: hsl(var(--background));
-}
-
-.avatar[data-tone='2'] {
-  background: hsl(var(--brand));
-  color: hsl(var(--background));
+  border-radius: 12px;
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
 }
 
 .skillIcon {
@@ -125,8 +117,8 @@
   height: 28px;
   margin-bottom: 8px;
   border-radius: 8px;
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground));
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
 }
 
 .workflows {
@@ -182,6 +174,15 @@
   display: block;
   font-weight: 560;
   color: hsl(var(--foreground));
+}
+
+/* 标识跟在中文名下面：那是他拿去写配置、去搜的那个词，藏掉等于让人自己猜。 */
+.assetId {
+  display: block;
+  margin-top: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  color: hsl(var(--foreground) / 0.45);
 }
 
 /* 描述压成两行：一份技能的适用时机可能很长，铺开会把网格撑得参差不齐。 */

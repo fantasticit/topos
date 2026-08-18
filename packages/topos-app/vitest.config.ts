@@ -25,7 +25,9 @@ export default defineConfig({
         'src/main.tsx',
         'src/index.ts',
       ],
-      thresholds: { statements: 80, branches: 70, functions: 80, lines: 80 },
+      // 棘轮：本次补测后基线是 93.88 / 86.13 / 87.84，门槛设在下方留 3~4 个点冗余。
+      // 只允许上调，不允许为了让新代码过关而下调。
+      thresholds: { statements: 90, branches: 82, functions: 84, lines: 90 },
     },
   },
 });

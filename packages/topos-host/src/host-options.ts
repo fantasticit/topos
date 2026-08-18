@@ -1,0 +1,46 @@
+/**
+ * 宿主的装配入参。**从 `host.ts` 分出来**：那份文件已到有效行上限，而"用什么装起来"
+ * 与"装起来之后怎么干活"本来就是两件事。
+ */
+import type { ModelTransport, SandboxSelector } from '@topos/core';
+
+/*
+ * `RunDriver` 定义在 `host.ts`（它的签名里有 `ToposHost`）。**类型循环是安全的**：
+ * `import type` 在编译后整条消失，运行时不存在这条边。
+ */
+import type { RunDriver } from './host.js';
+
+export interface HostOptions {
+  readonly home: string;
+  /**
+   * 用户主目录（`~`）。新建工作空间的缺省落点 `~/topos/<id>` 从它算。
+   *
+   * **测试必须显式给**：不给就取 `os.homedir()`，用例会真的在开发者的主目录下
+   * 建出目录并往里写文件。这不是假设——`@topos/core` 自己推缺省落点的那一版
+   * 就是这么把十二条用例弄红的。
+   */
+  readonly homedir?: string | undefined;
+  readonly userId?: string | undefined;
+  readonly maxConcurrentRuns?: number | undefined;
+  readonly maxSubprocesses?: number | undefined;
+  readonly pid?: number | undefined;
+  readonly driver?: RunDriver | undefined;
+  /**
+   * 覆盖模型传输层。**测试注入的就是它**，生产按当前模型档案现造。
+   *
+   * 与命令行的 `openProcess({ modelTransport })` 同规矩：不给这个口子，
+   * "这次到底把哪些工具发给了模型"就只能靠一个真的端点才验得出来，
+   * 而那正是最该被自动化守住的一件事。
+   */
+  readonly transport?: ModelTransport | undefined;
+  /** 环境表。**可选能力的开关从这里读**，缺省取 `process.env`。 */
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  /**
+   * 沙箱接缝。缺省按平台自动组链（core 的 `'auto'`）。
+   *
+   * **测试注入的就是它**：这台机器上沙箱是可用的，于是"沙箱不可用之后会怎样"
+   * 那一整条路（工具当场失败 → `never-ran` → 终止运行 → 补一句该配什么）
+   * 在本机根本走不到。而那条路正是 Windows 用户实测撞上的那一条。
+   */
+  readonly sandbox?: SandboxSelector | undefined;
+}

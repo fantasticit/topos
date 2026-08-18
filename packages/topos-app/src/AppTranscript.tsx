@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 
 import type { UiSession } from './app-state.js';
 import { MarkdownBody } from './MarkdownBody.js';
+import { noticeToneOf } from './agent-identity.js';
 import type { ArtifactExplanation } from './library-explain.js';
 import type { LibraryRow } from './live-state.js';
 import { sessionArtifactsOf } from './session-files.js';
@@ -65,7 +66,7 @@ export function TranscriptPane(props: {
   const outcomes = props.session?.requestOutcomes ?? {};
   return (
     <section data-view="transcript" className={styles.list}>
-      {blocks.map((block, index) => {
+      {blocks.map((block) => {
         if (block.kind === 'user') {
           return (
             <UserTurn
@@ -75,19 +76,18 @@ export function TranscriptPane(props: {
             />
           );
         }
-        const lastAssistant = !blocks.slice(index + 1).some((item) => item.kind === 'assistant');
         return (
           <AssistantTurn
             key={block.rows[0]?.id ?? 'assistant'}
             rows={block.rows}
             phase={props.session?.phase ?? 'idle'}
-            artifacts={lastAssistant ? artifacts : []}
             pendingIds={pendingIds}
             outcomes={outcomes}
             onOpenLibrary={props.onOpenLibrary}
           />
         );
       })}
+      <SessionArtifacts count={artifacts.length} onOpenLibrary={props.onOpenLibrary} />
       {preview === null ? null : <PreviewOverlay item={preview} onClose={() => setPreview(null)} />}
       {explained === null ? null : (
         <ExplainOverlay
@@ -98,6 +98,31 @@ export function TranscriptPane(props: {
         />
       )}
     </section>
+  );
+}
+
+/**
+ * 会话级的产物入口。**不铺开、不挂在任何一轮上**。
+ *
+ * 转录里逐件产物已经由 `artifact.published` 落成行了（跟着轮次走）。但历史会话是从
+ * 日志重放出来的，而日志里没有这个事件（它是 agent 事件，不是会话事件）——那种情况下
+ * 唯一能证明"这个会话产出过东西"的仍是资料库。所以留一个入口，且明说它是整段会话的，
+ * 不是这一轮的。
+ */
+function SessionArtifacts(props: { count: number; onOpenLibrary?: (() => void) | undefined }) {
+  if (props.count === 0) {
+    return null;
+  }
+  return (
+    <Button
+      type="text"
+      className={styles.artifactAll ?? ''}
+      data-artifact-all="true"
+      data-artifact-count={String(props.count)}
+      onClick={props.onOpenLibrary}
+    >
+      {`这个会话共 ${String(props.count)} 份产物`}
+    </Button>
   );
 }
 
@@ -124,7 +149,6 @@ function UserTurn(props: { row: GuiRow; onOpenFile?: (id: string) => void }) {
 function AssistantTurn(props: {
   rows: readonly GuiRow[];
   phase: UiSession['phase'];
-  artifacts: readonly LibraryRow[];
   pendingIds: readonly string[];
   outcomes: UiSession['requestOutcomes'];
   onOpenLibrary?: (() => void) | undefined;
@@ -151,30 +175,6 @@ function AssistantTurn(props: {
       </header>
       <div className={styles.body} data-assistant-body="true">
         {assistantSurface(props.rows, props.pendingIds, props.outcomes ?? {}, props.onOpenLibrary)}
-        {props.artifacts.map((item) => (
-          <Button
-            key={item.id}
-            type="text"
-            className={styles.artifact ?? ''}
-            data-artifact-card={item.id}
-            onClick={props.onOpenLibrary}
-          >
-            <FileText size={16} />
-            <span className={styles.artifactName}>{item.name}</span>
-            <span className={styles.artifactSize}>{formatBytes(item.bytes)}</span>
-          </Button>
-        ))}
-        {props.artifacts.length === 0 ? null : (
-          <Button
-            type="text"
-            className={styles.artifactAll ?? ''}
-            data-artifact-all="true"
-            data-artifact-count={String(props.artifacts.length)}
-            onClick={props.onOpenLibrary}
-          >
-            查看所有产物
-          </Button>
-        )}
       </div>
       {copyId === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">
@@ -371,10 +371,39 @@ function AssistantBodyRow(props: {
    * 没有正文的那些（`run.started` 一类）在 `rowHasSurface` 那一层就滤掉了，
    * 走不到这里。
    */
+  if (props.row.kind === 'artifact') {
+    return <ArtifactRow row={props.row} onOpenLibrary={props.onOpenLibrary} />;
+  }
   if (props.row.kind === 'notice' || props.row.kind === 'unknown') {
     return <NoticeRow row={props.row} />;
   }
   return null;
+}
+
+/**
+ * 一件产物。**它是转录里的一行**，位置就是它的归属：产出它的那一轮。
+ *
+ * 此前产物不进转录——从资料库按会话查一遍再整批挂到最后一个助手块上，于是上一轮的
+ * 文件永远显示在最新一轮。协议里 `artifact.published` 一直都在（命令行早就消费了），
+ * 只有这一端没接。
+ */
+function ArtifactRow(props: { row: GuiRow; onOpenLibrary?: (() => void) | undefined }) {
+  const bytes = props.row.bytes;
+  return (
+    <Button
+      type="text"
+      className={styles.artifact ?? ''}
+      data-artifact-card={props.row.id.replace(/^artifact-/, '')}
+      data-row="artifact"
+      onClick={props.onOpenLibrary}
+    >
+      <FileText size={16} />
+      <span className={styles.artifactName}>{props.row.name}</span>
+      {bytes === undefined ? null : (
+        <span className={styles.artifactSize}>{formatBytes(bytes)}</span>
+      )}
+    </Button>
+  );
 }
 
 /**
@@ -399,6 +428,8 @@ function NoticeRow(props: { row: GuiRow }) {
      * 表现层断言，也会在 antd 改类名的那天集体变红，而那时行为一个字没变。
      */
     'data-notice-shape': props.row.status === 'error' ? 'block' : 'line',
+    // 级别决定色调：warn 是暖色，info 走中性（一屏黄块会让人学会无视整类提示）。
+    'data-tone': noticeToneOf(props.row.status),
   };
   /*
    * **失败占一块，提示占一行。**
@@ -423,7 +454,9 @@ function NoticeRow(props: { row: GuiRow }) {
   }
   return (
     <div className={styles.noticeLine} {...attrs}>
-      <TriangleAlert size={13} aria-hidden="true" />
+      <span className={styles.noticeIcon} aria-hidden="true">
+        <TriangleAlert size={13} />
+      </span>
       <span className={styles.noticeText}>
         {text}
         {times}

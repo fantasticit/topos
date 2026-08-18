@@ -21,6 +21,7 @@ import {
   optionalString,
   parseJsonRpc,
   requiredString,
+  requiredText,
   rpcFailure,
   rpcSuccess,
 } from './json-rpc.js';
@@ -29,9 +30,14 @@ import {
   explainArtifact,
   retrieveArtifact,
   retrieveHasUrlField,
+  revealArtifact,
   searchLibrary,
 } from './library-rpc.js';
 import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
+import { saveUploadFor } from './uploads.js';
+import { enforcementOf } from './plugin-tools.js';
+import { discoverPlugins, manifestTextOf } from './plugins.js';
+import { readVisionId, setVisionModel } from './vision.js';
 import type { DesktopAppearance } from './desktop-config.js';
 import type { StoredSkin } from './desktop-skins.js';
 import { handleTeam } from './team-rpc.js';
@@ -62,12 +68,31 @@ const METHODS: Record<string, MethodHandler> = {
   'workspace.list': (host) => host.listWorkspaces(),
   'workspace.create': createWorkspaceFrom,
   'workspace.select': selectWorkspaceFrom,
+  /*
+   * 用户上传。**名字与落点都由宿主定**（见 `ToposHost.saveUpload`）：客户端只说得出
+   * "这份东西叫什么、内容是什么"，说不出它该落在盘上的哪里，那也不该由它说。
+   */
+  'workspace.upload': (host, params) =>
+    saveUploadFor(
+      host,
+      optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+      requiredString(params, 'name'),
+      requiredString(params, 'bytes'),
+    ),
   // 桌面端自己的那点状态。与命令行的配置对称，**谁也不读谁的**。
   'desktop.settings': (host) => host.desktopSettings(),
   'desktop.remember-workspace': (host, params) =>
     host.rememberWorkspace(requiredString(params, 'workspaceId')),
   'desktop.remember-appearance': (host, params) =>
     host.rememberAppearance(appearancePatchOf(params)),
+  /*
+   * 引导页问的那一句。**空串是"清掉"**——那一节提示词会跟着删。
+   *
+   * 用 `requiredText` 而不是 `requiredString`：后者拒空串，于是「先跳过」与设置里的
+   * 「把名字删掉」两条路在真宿主上百分之百失败。这行注释此前就写着"空串是清掉"，
+   * 而代码没兑现它。
+   */
+  'desktop.remember-name': (host, params) => host.rememberName(requiredText(params, 'displayName')),
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
@@ -85,6 +110,16 @@ const METHODS: Record<string, MethodHandler> = {
   'model.upsert': (host, params) =>
     host.upsertModel(profileOf(params), optionalString(params, 'apiKey')),
   'model.select': (host, params) => host.selectModel(requiredString(params, 'profileId')),
+  /*
+   * 视觉模型**单独指定**：它是另一次外发（把哪张截图发给谁），不该跟着主力模型走。
+   * 读写分成两个方法，是因为界面上它是一格独立的设置，不是模型清单的一个字段。
+   */
+  'model.vision': async (host) => ({ visionId: await readVisionId(host.process.docs) }),
+  'model.set-vision': async (host, params) => {
+    const raw = optionalString(params, 'profileId');
+    await setVisionModel(host.process.docs, raw ?? null);
+    return { visionId: raw ?? null };
+  },
   /*
    * **不留一个半吊子的关停。**
    *
@@ -115,7 +150,13 @@ const METHODS: Record<string, MethodHandler> = {
     handleAsset,
   ),
   ...bindMethods(
-    ['library.search', 'library.search-all', 'library.explain', 'library.retrieve'],
+    [
+      'library.search',
+      'library.search-all',
+      'library.explain',
+      'library.retrieve',
+      'library.reveal',
+    ],
     handleLibrary,
   ),
   ...bindMethods(['plugin.list', 'plugin.audit', 'plugin.enable', 'plugin.disable'], handlePlugin),
@@ -427,6 +468,9 @@ async function handleLibrary(
   if (method === 'library.explain') {
     return explainArtifact(workspace.artifacts, id);
   }
+  if (method === 'library.reveal') {
+    return revealArtifact(workspace, id);
+  }
   const payload = await retrieveArtifact(workspace.artifacts, id);
   if (retrieveHasUrlField(payload)) {
     throw new HostError('CONTRACT', '取回契约不得含 URL 字段。');
@@ -442,39 +486,51 @@ async function handlePlugin(
   const docs = host.process.docs;
   const pluginId = optionalString(params, 'id');
   if (method === 'plugin.list') {
+    /*
+     * **自带的与用户装的合成一份**（`discoverPlugins`）。
+     *
+     * 此前这里只扫用户目录，于是插件页永远是 No data——而随包发的那个示例插件躺在
+     * 磁盘上没人知道。示例存在的意义就是被看见、被照抄。
+     */
     const enabled = await readEnabledSet(docs);
-    const keys = await docs.list(host.process.layout.pluginsDir);
-    const ids = [...new Set(keys.map((key) => pluginIdFromKey(key)))];
-    return Promise.all(
-      ids
-        .filter((id) => id !== '')
-        .map(async (id) => {
-          const enabledNow = enabled.has(id);
-          try {
-            const text = await docs.read(`${host.process.layout.plugin(id)}/package.json`);
-            const audit = text === null ? undefined : await auditPluginText(text);
-            return { id, enabled: enabledNow, audit };
-          } catch (error) {
-            return {
-              id,
-              enabled: false,
-              error: error instanceof Error ? error.message : String(error),
-            };
-          }
-        }),
-    );
+    const found = await discoverPlugins(host.process.layout.pluginsDir, enabled);
+    return found.map((one) => ({
+      id: one.id,
+      enabled: one.enabled,
+      bundled: one.bundled,
+      ...(one.manifest === undefined
+        ? {}
+        : {
+            name: one.manifest.name,
+            description: one.manifest.description,
+            capabilities: one.manifest.capabilities,
+            tools: (one.manifest.tools ?? []).map((tool) => tool.name),
+          }),
+      ...(one.error === undefined ? {} : { error: one.error }),
+    }));
   }
   if (pluginId === undefined) {
     throw new HostError('INVALID_PARAMS', 'id 必须是非空字符串。', { rpcCode: -32602 });
   }
-  const file = `${host.process.layout.plugin(pluginId)}/package.json`;
-  const text = await docs.read(file);
-  if (text === null) {
+  /*
+   * **按发现器解析包根**，不假定它在用户目录下——自带的那份不在那儿。
+   * 此前这里直接按 `<home>/plugins/<id>` 去读，于是自带插件列得出来却审计不了，
+   * 用户看到的是「清单读不出来，无法审计，因此不能启用」。
+   */
+  const text = await manifestTextOf(host.process.layout.pluginsDir, pluginId);
+  if (text === undefined) {
     throw new HostError('PLUGIN_NOT_FOUND', `插件 ${pluginId} 不存在。`);
   }
   const audit = await auditPluginText(text);
   if (method === 'plugin.audit') {
-    return audit;
+    /*
+     * 审计不只回清单，还要回**这台机器上哪些声明真的拦得住**。
+     *
+     * 用户点「启用」是一次授权，而授权的前提是知道这份声明有多少是真的。
+     * 出网今天拦不住（`confineEgress` 只有接口没有实现），不说出来的话他的同意
+     * 就建立在一个假前提上——那比没有声明更糟。
+     */
+    return { ...audit, enforcement: enforcementOf(host.process.sandbox, host.process.home) };
   }
   const enabled = new Set(await readEnabledSet(docs));
   if (method === 'plugin.enable') {
@@ -484,19 +540,6 @@ async function handlePlugin(
   }
   await writeEnabledSet(docs, enabled);
   return { id: pluginId, enabled: shouldLaunch(enabled, pluginId) };
-}
-
-function pluginIdFromKey(key: string): string {
-  const parts = key.replaceAll('\\', '/').split('/');
-  if (parts[parts.length - 1] !== 'package.json') {
-    return '';
-  }
-  const at = parts.indexOf('plugins');
-  const rest = at === -1 ? parts.slice(0, -1) : parts.slice(at + 1, -1);
-  if (rest[0]?.startsWith('@') && rest.length >= 2) {
-    return `${rest[0]}/${rest[1]}`;
-  }
-  return rest[0] ?? '';
 }
 
 function appearancePatchOf(params: Record<string, unknown>): DesktopAppearance {
@@ -522,7 +565,16 @@ function storedSkinOf(params: Record<string, unknown>): StoredSkin {
     name: requiredString(params, 'name'),
     origin: 'user',
     appearance: params.appearance === 'dark' ? 'dark' : 'light',
-    hero: optionalString(params, 'hero') ?? null,
+    /*
+     * **`null` 是「没有壁纸」，不是非法参数。**
+     *
+     * `desktop.skin.list` 回的就是这个形状（`readUserSkin` 把没有壁纸的那份读成
+     * `hero: null`），而客户端最自然的一条路正是「列出来、改两笔、再存回去」。
+     * 从前这里只写 `optionalString(...) ?? null`——那句 `?? null` 永远轮不到执行，
+     * 因为 `optionalString` 撞上 `null` 先抛了：一份合法的皮肤原样存回去会被拒，
+     * 而用户看到的只是「存不下去」。
+     */
+    hero: params.hero === null ? null : (optionalString(params, 'hero') ?? null),
     colors: {
       accent: requiredString(colors, 'accent'),
       secondary: requiredString(colors, 'secondary'),

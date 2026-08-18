@@ -45,6 +45,11 @@
   gap: 10px;
 }
 
+/*
+ * 管家的头像。**它是这一屏唯一固定的身份**，给一档自己的颜色——此前是一个灰圈里的
+ * 灰机器人，和下面每一条工具行长得一样重。子代理各有各的色（`agent-identity.ts`），
+ * 主代理也该有一档，否则"谁在说话"这件事全靠位置判断。
+ */
 .avatar {
   display: flex;
   align-items: center;
@@ -52,8 +57,8 @@
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  background: hsl(var(--muted));
-  color: hsl(var(--foreground));
+  background: hsl(var(--tone-blue) / 0.14);
+  color: hsl(var(--tone-blue));
 }
 
 .meta {
@@ -104,6 +109,23 @@
   color: hsl(var(--foreground) / 0.55);
 }
 
+/*
+ * 相位着色：跑着的是蓝、等你拍板的是暖色、炸了的是红，收尾的留在灰里。
+ * 「待确认」尤其要跳出来——那一刻整个会话卡在用户身上，而它此前和"已完成"同色。
+ */
+.status[data-assistant-status='running'],
+.status[data-assistant-status='queued'] {
+  color: hsl(var(--tone-blue));
+}
+
+.status[data-assistant-status='needs-input'] {
+  color: hsl(var(--tone-amber));
+}
+
+.status[data-assistant-status='error'] {
+  color: hsl(var(--tone-rose));
+}
+
 .body {
   display: flex;
   flex-direction: column;
@@ -111,143 +133,14 @@
   padding: 0 0 0 38px;
 }
 
-.md {
-  font-size: 14px;
-  line-height: 1.7;
-  color: hsl(var(--foreground));
-}
-
-.md > :global(:first-child) {
-  margin-top: 0;
-}
-
-.md > :global(:last-child) {
-  margin-bottom: 0;
-}
-
-.md :global(p) {
-  margin: 0 0 0.85em;
-}
-
-.md :global(h1),
-.md :global(h2),
-.md :global(h3) {
-  margin: 1.15em 0 0.5em;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.35;
-}
-
-.md :global(h1) {
-  font-size: 1.22em;
-}
-
-.md :global(h2) {
-  font-size: 1.08em;
-}
-
-.md :global(h3) {
-  font-size: 1em;
-}
-
-.md :global(strong),
-.md :global([data-streamdown='strong']) {
-  font-weight: 600;
-}
-
-.md :global(a) {
-  color: hsl(var(--foreground));
-  text-decoration: underline;
-}
-
-.md :global(ul),
-.md :global(ol) {
-  margin: 0 0 0.85em;
-  padding-left: 1.35em;
-}
-
-.md :global(li) {
-  margin: 0.28em 0;
-}
-
-.md :global(li::marker) {
-  color: hsl(var(--foreground) / 0.45);
-}
-
-.md :global(pre) {
-  overflow: auto;
-  margin: 0.9em 0;
-  padding: 12px 14px;
-  border-radius: 8px;
-  border: 1px solid hsl(var(--foreground) / 0.08);
-  background: hsl(var(--muted));
-  font-size: 12.5px;
-  line-height: 1.55;
-}
-
-.md :global(code) {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.92em;
-}
-
-.md :global(:not(pre) > code) {
-  background: hsl(var(--muted));
-  border-radius: 4px;
-  padding: 0.12em 0.4em;
-}
-
-.md :global(pre:empty),
-.md :global(pre:has(> code:empty:only-child)) {
-  display: none;
-}
-
 /*
- * Streamdown 给代码块写死 `contain-intrinsic-size: auto 200px`。内联样式压过
- * 普通规则，短代码下面会空出 200px。关掉预留高度，让壳跟着正文走。
+ * markdown 正文的排版**不在这里**——它三处共用一份 `src/markdown.css`（转录、过程卡
+ * 详情、请求卡的提问）。这里只留下"转录里的 markdown 占多宽、离上下多远"这类版式。
+ *
+ * 抄三份的下场实测过：代码块的外框只有转录里有，另外两处是裸文字。
  */
-.md :global([data-streamdown='code-block']) {
-  content-visibility: visible !important;
-  contain-intrinsic-size: none !important;
-}
-
-.md :global(pre code) {
-  background: none;
-  padding: 0;
-  font-size: inherit;
-}
-
-.md :global(table) {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 0.9em 0;
-  font-size: 13px;
-  overflow: auto;
-}
-
-.md :global(th),
-.md :global(td) {
-  border: 1px solid hsl(var(--foreground) / 0.1);
-  padding: 8px 12px;
-  text-align: left;
-  vertical-align: top;
-}
-
-.md :global(th) {
-  background: hsl(var(--muted));
-  font-weight: 600;
-}
-
-.md :global(blockquote) {
-  margin: 0.9em 0;
-  padding: 0 0 0 12px;
-  border-left: 3px solid hsl(var(--foreground) / 0.16);
-  color: hsl(var(--foreground) / 0.72);
-}
-
-.md :global(hr) {
-  border: 0;
-  border-top: 1px solid hsl(var(--foreground) / 0.1);
-  margin: 1.15em 0;
+.md {
+  min-width: 0;
 }
 
 .tool {
@@ -279,7 +172,7 @@
   border: 1px solid hsl(var(--border));
   border-radius: 16px;
   background: hsl(var(--card));
-  box-shadow: 0 8px 28px hsl(var(--foreground) / 0.06);
+  box-shadow: var(--shadow-md);
   text-align: left;
 }
 
@@ -316,6 +209,15 @@
   text-align: left;
 }
 
+.artifact:hover {
+  border-color: hsl(var(--foreground) / 0.16);
+}
+
+/* 产物是"这一轮留下了什么"，图标给一档冷色把它和过程流分开。 */
+.artifact :global(svg) {
+  color: hsl(var(--tone-cyan));
+}
+
 .artifactName {
   flex: 1;
   min-width: 0;
@@ -343,13 +245,89 @@
  * 提示是**一行**，不是一块。真正的失败才用 antd 的 `Alert` 占一块——
  * 两者都做成大块的下场实测过：几条重试提示把整屏正文挤没了。
  */
+/*
+ * 报错那一块的**排版**。
+ *
+ * antd 的 `Alert` 按全局字号排版（15px 正文 + 独立行高），摆进转录里比模型说的话
+ * 还大一号——一条失败提示于是成了整屏最抢眼的东西，而它旁边的正文才是用户在读的。
+ * 这里只压字号与间距，颜色仍归主题 Provider 管。
+ *
+ * 此前这个类**在 CSS 里根本不存在**（`styles.notice` 恒为 `undefined`，落到 `''`），
+ * 所以那块告示从来没被排过版。
+ */
+.notice {
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+
+/*
+ * 类名是 antd 6 的 `.ant-alert-title`（5 里叫 message）。带描述的那个变体会把标题
+ * 放大到 18px、图标放大到 26px——摆进 13–14px 的转录里，一条失败提示比模型说的话
+ * 还大两号。
+ */
+.notice:global(.ant-alert-with-description) :global(.ant-alert-title) {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* 码是给排障的，压成等宽小字：它不是给用户读的那一句。 */
+.notice :global(.ant-alert-description) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  opacity: 0.62;
+}
+
+.notice:global(.ant-alert-with-description) :global(.ant-alert-icon) {
+  font-size: 15px;
+  margin-inline-end: 8px;
+}
+
+/* 标题与码之间那道缝：18px 的默认间距是给 15px 标题配的。 */
+.notice:global(.ant-alert-with-description) :global(.ant-alert-description) {
+  margin-top: 2px;
+}
+
+/*
+ * 一行提示。**左边缘要和过程行对齐、图标要和字垂直居中**。
+ *
+ * 两处此前都不对：内边距是 0（过程行的折叠头有 `2px 4px`），于是提示行比它上下的
+ * 工具行往左突出一截；`align-items: baseline` 又让那个三角图标按基线对齐——SVG 没有
+ * 文字基线，浏览器拿它的底边当基线，看起来就是浮在字的上方。
+ *
+ * 图标另包一层与过程行同宽（14px）的盒子：对齐的是**图标框**，不是那个三角的墨迹。
+ */
 .noticeLine {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  /* 左内边距比过程行多 1px：那一行的折叠头是 antd 按钮，还带一圈 1px 的透明边框。 */
+  padding: 2px 4px 2px 5px;
   font-size: 12.5px;
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.55);
+}
+
+.noticeIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  line-height: 0;
+}
+
+/*
+ * 图标按级别着色，正文不动：`warn` 说的是"这次没做完"，得看得见；而整行涂黄就是
+ * 黄块通胀的开始——那正是 `notice-fields.ts` 里静掉 `MODEL_USAGE_FILLED` 的起因。
+ */
+.noticeLine[data-tone] :global(svg) {
+  color: hsl(var(--tone));
+}
+
+.noticeLine[data-tone='amber'] .noticeText {
+  color: hsl(var(--foreground) / 0.72);
 }
 
 .noticeText {

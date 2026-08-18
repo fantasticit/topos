@@ -1,7 +1,8 @@
 import type { LaunchpadAsset, UiSession } from './app-state.js';
-import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
+// 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
+import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 import type { HostBridge } from './host-bridge.js';
-import { pendingRequestsOf } from './pending-request.js';
+import { readVisionModel } from './vision-commands.js';
 import { pluginRowsOf } from './plugin-commands.js';
 import type {
   LibraryRow,
@@ -10,8 +11,32 @@ import type {
   ListedWorkspace,
   LiveAction,
 } from './live-state.js';
+import {
+  asAssets,
+  asBoard,
+  asSession,
+  asWorkspace,
+  asLibrary,
+  asModelDoc,
+  asSessions,
+  asStrings,
+  asTeamNames,
+  asWorkspaces,
+} from './host-parse.js';
 
+/**
+ * 首轮拉取。**走完之后才算"问过了"**——中途抛错不置位：拉取失败时把空当成事实，
+ * 会让一台其实有工作区的机器弹出"建一个工作区"的引导。
+ */
 export async function bootstrapHost(
+  bridge: HostBridge,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  await loadInitial(bridge, dispatch);
+  dispatch({ type: 'hydrate', bootstrapped: true });
+}
+
+async function loadInitial(
   bridge: HostBridge,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
@@ -30,19 +55,23 @@ export async function bootstrapHost(
   /*
    * **开在上次那个工作区上**，而不是列表里的第一个。
    *
-   * 开哪一个仍是列表里的第一个——"记住上次选的那个"要一处桌面端自己的落盘状态，
-   * 那是下一步的事。这里先保证**开的那一个是完整装载的**。
-   */
-  /*
-   * **开在上次那个工作区上**，而不是列表里的第一个。
-   *
    * 硬取第一个的后果是：用户有三个空间，每次重开都被扔回同一个，而他上一次
    * 在哪儿这件事本可以记下来。记忆是桌面端自己的（`desktop/config.json`），
    * 不读命令行的 `cli/selection.json`——两个客户端各记各的。
    *
    * 记着的那个已经不存在时**退回第一个**：打开一个空壳会让用户以为数据没了。
    */
-  const remembered = rememberedWorkspaceOf(await bridge.call('desktop.settings'));
+  /*
+   * **一次调用取两样**：上次开的工作区，与用户希望被怎么称呼。后者是引导页的判据
+   * （`onboarding.ts`），问两次等于让启动多等一个来回。
+   */
+  const settings = await bridge.call('desktop.settings');
+  dispatch({
+    type: 'hydrate',
+    userName: displayNameOf(settings),
+    nameSkipped: nameSkippedOf(settings),
+  });
+  const remembered = rememberedWorkspaceOf(settings);
   const opening = workspaces.find((workspace) => workspace.id === remembered) ?? workspaces[0];
   if (opening !== undefined) {
     await loadWorkspaceScope(bridge, opening.id, dispatch);
@@ -93,6 +122,8 @@ export async function loadWorkspaceScope(
   const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
   const library = await loadAllArtifacts(bridge);
   const teams = await listTeams(bridge, scope);
+  // 看图用哪个档案：设置页要标出来，而它与工作区无关，随整表灌回一起拉。
+  const visionId = await readVisionModel(bridge);
   /*
    * 黑板跟着**第一个**团队走：一个会话只属于一个团队，而团队是宿主装配时点名的
    * （`TOPOS_TEAM`），界面这一侧没有第二个可选。没有团队就是一块空板，不是错误。
@@ -109,6 +140,7 @@ export async function loadWorkspaceScope(
     library,
     teams,
     board,
+    visionId,
     openedWorkspaceId: workspaceId,
   });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。
@@ -179,6 +211,26 @@ export async function loadWorkspaceAssets(
   };
 }
 
+/** 称呼。**读不出就当没配**——引导页会因此出现，而那正是正确的降级方向。 */
+function displayNameOf(value: unknown): string {
+  if (typeof value !== 'object' || value === null) {
+    return '';
+  }
+  const name = (value as { displayName?: unknown }).displayName;
+  return typeof name === 'string' ? name.trim() : '';
+}
+
+/**
+ * 用户明说过不用称呼他。**只认 `true`**——读不出来就当没问过，方向是"再问一遍"
+ * 而不是"永远不问"：后者会让一个从没被问过的人永远拿不到那一步。
+ */
+function nameSkippedOf(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  return (value as { nameSkipped?: unknown }).nameSkipped === true;
+}
+
 /** 桌面端记着的那个工作区。读不出来就当没记过——它只是个开场默认值。 */
 function rememberedWorkspaceOf(value: unknown): string | undefined {
   if (typeof value !== 'object' || value === null) {
@@ -186,6 +238,29 @@ function rememberedWorkspaceOf(value: unknown): string | undefined {
   }
   const id = (value as { workspaceId?: unknown }).workspaceId;
   return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
+/**
+ * 记住用户希望被怎么称呼。**宿主那边同时会把它写成一节提示词**——只回写本地状态的话，
+ * 引导页问的那一句就只用来打招呼了。
+ */
+export async function rememberName(
+  bridge: HostBridge,
+  displayName: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  await bridge.call('desktop.remember-name', { displayName });
+  const trimmed = displayName.trim();
+  /*
+   * **空串是一个答案**："不用称呼我"。宿主那边连 `nameSkipped` 一起记下（见
+   * `user-prompt.ts`），这里把同一件事同步进内存状态——否则本次启动内引导页
+   * 立刻又弹回来，用户点的那一下看起来像没生效。
+   */
+  dispatch({
+    type: 'hydrate',
+    userName: trimmed,
+    ...(trimmed === '' ? { nameSkipped: true } : {}),
+  });
 }
 
 /**
@@ -357,185 +432,46 @@ export function modelListOf(value: unknown): {
   return { currentModelId: parsed.currentId, models: parsed.profiles };
 }
 
-function asWorkspaces(value: unknown): ListedWorkspace[] {
-  return asRows(value).flatMap((row) => {
-    if (typeof row !== 'object' || row === null) {
-      return [];
-    }
-    const item = row as { id?: unknown; name?: unknown };
-    if (typeof item.id !== 'string') {
-      return [];
-    }
-    return [{ id: item.id, name: typeof item.name === 'string' ? item.name : item.id }];
-  });
-}
-
-function asWorkspace(value: unknown): ListedWorkspace {
-  const [first] = asWorkspaces([value]);
-  if (first === undefined) {
-    throw new Error('工作区响应非法。');
-  }
-  return first;
-}
-
-function asSessions(value: unknown): UiSession[] {
-  return asRows(value).flatMap((row) => {
-    if (typeof row !== 'object' || row === null) {
-      return [];
-    }
-    const item = row as {
-      sessionId?: unknown;
-      workspaceId?: unknown;
-      phase?: unknown;
-      pendingRequests?: unknown;
-    };
-    if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
-      return [];
-    }
-    return [
-      {
-        sessionId: item.sessionId,
-        workspaceId: item.workspaceId,
-        phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',
-        pendingRequests: pendingRequestsOf(item.pendingRequests),
-      },
-    ];
-  });
-}
-
-function asSession(value: unknown): UiSession {
-  const [first] = asSessions([value]);
-  if (first === undefined) {
-    throw new Error('会话响应非法。');
-  }
-  return first;
-}
-
-function asModelDoc(value: unknown): { currentId: string | null; profiles: ListedModel[] } {
-  if (typeof value !== 'object' || value === null) {
-    return { currentId: null, profiles: [] };
-  }
-  const doc = value as { currentId?: unknown; profiles?: unknown };
-  return {
-    currentId: typeof doc.currentId === 'string' ? doc.currentId : null,
-    profiles: asRows(doc.profiles).flatMap((row) => {
-      if (typeof row !== 'object' || row === null) {
-        return [];
-      }
-      const item = row as {
-        id?: unknown;
-        displayName?: unknown;
-        baseUrl?: unknown;
-        model?: unknown;
-        apiKeySet?: unknown;
-        fillUsage?: unknown;
-        contextWindow?: unknown;
-        usageScope?: unknown;
-      };
-      if (typeof item.id !== 'string') {
-        return [];
-      }
-      return [
-        {
-          id: item.id,
-          displayName: typeof item.displayName === 'string' ? item.displayName : item.id,
-          baseUrl: typeof item.baseUrl === 'string' ? item.baseUrl : '',
-          model: typeof item.model === 'string' ? item.model : '',
-          apiKeySet: item.apiKeySet === true,
-          /*
-           * 下面三项界面**不编辑，只负责原样带回去**：`upsertModelProfile` 是整条
-           * 替换，界面丢掉它们就等于一次"改个密钥"把用户手配的补零字段、上下文
-           * 窗口、用量口径全部清空，而屏幕上没有任何区别。
-           */
-          ...(Array.isArray(item.fillUsage) ? { fillUsage: item.fillUsage as string[] } : {}),
-          ...(typeof item.contextWindow === 'number' ? { contextWindow: item.contextWindow } : {}),
-          ...(typeof item.usageScope === 'string' ? { usageScope: item.usageScope } : {}),
-        },
-      ];
-    }),
-  };
-}
-
-function asLibrary(value: unknown): LibraryRow[] {
-  return asRows(value).flatMap((row) => {
-    if (typeof row !== 'object' || row === null) {
-      return [];
-    }
-    const item = row as {
-      id?: unknown;
-      name?: unknown;
-      kind?: unknown;
-      status?: unknown;
-      bytes?: unknown;
-      createdAt?: unknown;
-      mediaType?: unknown;
-      sessionId?: unknown;
-      workspaceId?: unknown;
-    };
-    if (typeof item.id !== 'string') {
-      return [];
-    }
-    return [
-      {
-        id: item.id,
-        name: typeof item.name === 'string' ? item.name : item.id,
-        kind: typeof item.kind === 'string' ? item.kind : 'blob',
-        status: typeof item.status === 'string' ? item.status : 'available',
-        bytes: typeof item.bytes === 'number' ? item.bytes : 0,
-        createdAt: typeof item.createdAt === 'number' ? item.createdAt : 0,
-        mediaType: typeof item.mediaType === 'string' ? item.mediaType : 'application/octet-stream',
-        sessionId: typeof item.sessionId === 'string' ? item.sessionId : '',
-        // 出处只有跨空间那一档才有；单空间那档里所有行同源，带上它是噪声。
-        ...(typeof item.workspaceId === 'string' ? { workspaceId: item.workspaceId } : {}),
-      },
-    ];
-  });
-}
-
-/**
- * 资产清单：`{ name, description? }`。
- *
- * **纯字符串数组也认**——那是老版本 sidecar 的形态。桌面端与宿主是两个进程、各自
- * 升级，不认它的后果是技能栏整个空掉：用户以为技能都没了，而它们全在，模型也还在用。
- */
-function asAssets(value: unknown): ListedAsset[] {
-  return asRows(value).flatMap((row) => {
-    if (typeof row === 'string') {
-      return row === '' ? [] : [{ name: row }];
-    }
-    if (typeof row !== 'object' || row === null) {
-      return [];
-    }
-    const item = row as { name?: unknown; description?: unknown };
-    if (typeof item.name !== 'string') {
-      return [];
-    }
-    return [
-      {
-        name: item.name,
-        // 抠不出描述不等于不存在：缺了它照常列出这一条，只是少一行字。
-        ...(typeof item.description === 'string' && item.description !== ''
-          ? { description: item.description }
-          : {}),
-      },
-    ];
-  });
-}
-
-function asStrings(value: unknown): string[] {
-  return asRows(value).filter((item): item is string => typeof item === 'string');
-}
-
-function asRows(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
 async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Promise<string[]> {
   try {
     return asTeamNames(await bridge.call('team.list', scope));
   } catch {
     return [];
   }
+}
+
+/**
+ * 把用户挑的一份文件交给宿主，落进工作区的 `uploads/`。
+ *
+ * **路径由宿主定**：名字里可以有 `../`，而"往哪写"从来不是渲染层说得出的事。
+ * 回来的相对路径直接进消息里的 chip——模型据此拿到精确指向。
+ */
+export async function uploadFile(
+  bridge: HostBridge,
+  name: string,
+  base64Bytes: string,
+  workspaceId: string,
+): Promise<{ path: string } | undefined> {
+  const reply = await bridge.call('workspace.upload', { name, bytes: base64Bytes, workspaceId });
+  if (typeof reply !== 'object' || reply === null) {
+    return undefined;
+  }
+  const path = (reply as { path?: unknown }).path;
+  return typeof path === 'string' && path !== '' ? { path } : undefined;
+}
+
+/**
+ * 在系统文件管理器里打开这件产物所在的位置。
+ *
+ * **只传标识**：路径由宿主自己算（产物是内容快照，界面无从知道它来自哪个文件），
+ * 而"揭示任意路径"这个能力也不该交给渲染层。
+ */
+export async function revealArtifact(
+  bridge: HostBridge,
+  id: string,
+  workspaceId: string,
+): Promise<void> {
+  await bridge.call('library.reveal', { id, workspaceId });
 }
 
 export async function readTeamBoard(
@@ -563,45 +499,4 @@ export function mergeBoard(current: TeamBoardData, incoming: TeamBoardData): Tea
   }
   const topics = [...new Set([...current.topics, ...incoming.topics])];
   return { topics, entries: [...bySeq.values()].sort((left, right) => left.seq - right.seq) };
-}
-
-function asTeamNames(value: unknown): string[] {
-  if (typeof value !== 'object' || value === null) {
-    return [];
-  }
-  return asStrings((value as { names?: unknown }).names);
-}
-
-function asBoard(value: unknown): TeamBoardData {
-  if (typeof value !== 'object' || value === null) {
-    return emptyBoard();
-  }
-  const body = value as { topics?: unknown; entries?: unknown };
-  return {
-    topics: asStrings(body.topics),
-    entries: asRows(body.entries).flatMap((row) => {
-      if (typeof row !== 'object' || row === null) {
-        return [];
-      }
-      const item = row as {
-        seq?: unknown;
-        by?: unknown;
-        topic?: unknown;
-        content?: unknown;
-        at?: unknown;
-      };
-      if (typeof item.seq !== 'number' || typeof item.topic !== 'string') {
-        return [];
-      }
-      return [
-        {
-          seq: item.seq,
-          by: typeof item.by === 'string' ? item.by : '',
-          topic: item.topic,
-          content: typeof item.content === 'string' ? item.content : '',
-          at: typeof item.at === 'number' ? item.at : 0,
-        },
-      ];
-    }),
-  };
 }

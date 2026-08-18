@@ -9,7 +9,9 @@ import { ComposerEditor, type ComposerEditorHandle } from './ComposerEditor.js';
 import type { Mention } from './mention.js';
 import { ComposerModel } from './ComposerModel.js';
 import { ComposerPermission } from './ComposerPermission.js';
+import { ComposerAttach } from './ComposerAttach.js';
 import { ComposerPlus } from './ComposerPlus.js';
+import type { UploadFile } from './attachments.js';
 import { ComposerWorkspace } from './ComposerWorkspace.js';
 import type { PendingRequest, RequestAnswer } from './pending-request.js';
 import { SlashPicker } from './SlashPicker.js';
@@ -62,6 +64,13 @@ export function AppComposer(props: {
   models?: readonly ListedModel[];
   currentModelId?: string | null;
   onSelectModel?: (profileId: string) => void;
+  /**
+   * 把一份文件交给宿主，落进工作区的 `uploads/`。
+   *
+   * **不给即不摆按钮**：摆了就是邀请一次不会发生的交互。上传成功后插一个 `file` chip，
+   * 模型据此拿到**精确路径**——「我刚上传了一张图」这种说法它无从下手。
+   */
+  onUpload?: UploadFile;
   busy?: boolean;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
@@ -177,6 +186,14 @@ export function AppComposer(props: {
           </div>
           <div className={styles.toolbar}>
             <div className={styles.toolbarLeft}>
+              {props.onUpload === undefined ? null : (
+                <ComposerAttach
+                  upload={props.onUpload}
+                  onAttached={(mention) => {
+                    placeMention(mention);
+                  }}
+                />
+              )}
               <ComposerPlus
                 assets={props.assets ?? []}
                 onPickSkill={(id) => {
@@ -207,6 +224,7 @@ export function AppComposer(props: {
                 type="primary"
                 htmlType="button"
                 shape="circle"
+                className={styles.send ?? ''}
                 data-composer-send={props.busy === true ? 'stop' : 'send'}
                 aria-label={props.busy === true ? '停止' : '发送'}
                 icon={

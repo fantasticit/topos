@@ -8,7 +8,7 @@
   gap: 6px;
   min-height: 32px;
   max-width: 220px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: hsl(var(--card));
   color: hsl(var(--foreground) / 0.72);
   padding: 4px 10px;
@@ -20,12 +20,12 @@
 
 .pill:hover,
 .pill:focus-visible {
-  background: hsl(var(--foreground) / 0.04);
+  background: var(--hover-bg);
 }
 
 .pill:focus-visible {
-  outline: 2px solid hsl(var(--foreground) / 0.28);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .pill:global(.ant-btn),
@@ -55,7 +55,7 @@
   border: 1px solid hsl(var(--border));
   border-radius: 16px;
   background: hsl(var(--card));
-  box-shadow: 0 12px 32px hsl(var(--foreground) / 0.12);
+  box-shadow: var(--shadow-lg);
   padding: 10px;
 }
 
@@ -105,8 +105,8 @@
 }
 
 .row:focus-visible {
-  outline: 2px solid hsl(var(--foreground) / 0.28);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .row:global(.ant-btn),

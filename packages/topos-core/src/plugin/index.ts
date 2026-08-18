@@ -48,3 +48,12 @@ export {
   type PluginHostOptions,
   type PluginRecord,
 } from './host.js';
+
+export {
+  TOOL_INPUT_ENV,
+  TOOL_NAME_FLAG,
+  callPluginTool,
+  type PluginToolCallOptions,
+} from './tool-call.js';
+
+export { createPluginTools, type PluginToolsOptions } from './plugin-tools.js';

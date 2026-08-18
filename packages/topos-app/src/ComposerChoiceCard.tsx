@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Input } from 'antd';
 import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Pencil, X } from 'lucide-react';
 
+import { MarkdownBody } from './MarkdownBody.js';
 import type { AnswerAction } from './pending-request.js';
 import { cx } from './cx.js';
 import styles from './composer-answer.module.css';
@@ -83,9 +84,10 @@ export function ComposerChoiceCard(props: {
       }}
     >
       <header className={styles.cardHead}>
-        <p className={styles.prompt} data-answer-prompt="">
-          {props.prompt}
-        </p>
+        {/* 提问正文按 markdown 渲染，理由同 `RequestCard`：这张卡是用户据以作答的那一屏。 */}
+        <div className={styles.prompt} data-answer-prompt="" data-md="true">
+          <MarkdownBody text={props.prompt} live={false} />
+        </div>
         <div
           className={styles.pager}
           data-answer-pager=""

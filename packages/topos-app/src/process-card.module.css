@@ -69,10 +69,79 @@
   height: 14px;
 }
 
+/*
+ * **图标是这一屏的索引**：读文件蓝、执行命令紫、派出去的专家各有各的色（档位由
+ * `agent-identity.ts` 给，色值在 tokens.css 按亮暗两套定义）。此前四类事共用两个
+ * 灰图标，一屏十几条过程只能逐条读字才分得清。
+ *
+ * 只给图标上色，不给整卡上底色——那条裁决在本文件开头，一屏十几个彩色方块会盖过内容。
+ */
+.card[data-tone] .icon {
+  color: hsl(var(--tone));
+}
+
+/*
+ * 子代理与流程是**例外**：它们不是"我顺手调了个工具"，是派出去的一个人 / 一条在跑的
+ * 流水线。给一块弱底把它从工具流里拎出来，代价是每屏最多几个，不会变成噪音。
+ */
+.card[data-row='subagent'] .icon,
+.card[data-row='workflow'] .icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: hsl(var(--tone) / 0.14);
+}
+
+/*
+ * **跑着的那张卡自己会动。** 一条高光沿着图标底扫过去，外加一圈同色描边。
+ *
+ * 只动色调通道，不动布局：一屏可能有三四条在跑，任何会改变尺寸的动画都会让整段
+ * 转录抖起来。收尾之后动画消失——静止本身就是"这件事结束了"的信号。
+ */
 .card[data-status='running'] .icon,
-.card[data-status='in_progress'] .icon,
+.card[data-status='in_progress'] .icon {
+  background: linear-gradient(
+    100deg,
+    hsl(var(--tone) / 0.22),
+    hsl(var(--tone) / 0.06) 45%,
+    hsl(var(--tone) / 0.22)
+  );
+  background-size: 200% 100%;
+  box-shadow: 0 0 0 1px hsl(var(--tone) / 0.34);
+  animation: tone-sweep 2.4s linear infinite;
+}
+
+/* 受阻不是在跑：它停着等人，因此有描边、没有扫光。 */
 .card[data-status='blocked'] .icon {
-  color: hsl(var(--brand));
+  box-shadow: 0 0 0 1px hsl(var(--tone-amber) / 0.4);
+}
+
+/* 状态文字跟着状态走：跑着的、受阻的、失败的各有各的色，收尾的淡下去。 */
+.card[data-status='running'] .state,
+.card[data-status='in_progress'] .state {
+  color: hsl(var(--tone-blue));
+}
+
+.card[data-status='blocked'] .state {
+  color: hsl(var(--tone-amber));
+}
+
+.card[data-status='failed'] .state {
+  color: hsl(var(--tone-rose));
+}
+
+/*
+ * 收尾的两档也要分得开：**成功是绿的、失败是红的**，此前它们同为一种灰。
+ * 成功那一档压到 0.78——它已经过去了，不该和正在跑的抢注意力，但"跑完了"与
+ * "炸了"必须一眼分得出。
+ */
+.card[data-status='completed'] .state,
+.card[data-status='done'] .state {
+  color: hsl(var(--tone-green) / 0.78);
+}
+
+.card[data-status='interrupted'] .state {
+  color: hsl(var(--foreground) / 0.5);
 }
 
 .title {
@@ -104,14 +173,18 @@
   transform: rotate(180deg);
 }
 
-/* 内容区：左侧一条竖线管归属，不用底色圈地。 */
+/*
+ * 内容区：左侧一条竖线管归属，不用底色圈地。竖线跟着这一行的色调走——展开三四条
+ * 之后，是哪条卡的正文一眼就看得出来。
+ */
 .content {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  margin-left: 6px;
   padding: 2px 0 2px 14px;
-  border-left: 2px solid hsl(var(--foreground) / 0.14);
+  border-left: 2px solid hsl(var(--tone, var(--foreground)) / 0.32);
 }
 
 .detailBody {
@@ -121,7 +194,16 @@
   color: hsl(var(--foreground) / 0.78);
 }
 
+/*
+ * 终端输出**是一块屏**，不是一段话：给它底色、内边距与横向滚动。裸摆在正文流里时
+ * 一截 stdout 和模型说的话在视觉上没有分界，长输出还会把整段版式撑散。
+ */
 .detailBody[data-process-detail='plain'] {
+  overflow-x: auto;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--foreground) / 0.07);
+  border-radius: 8px;
+  background: hsl(var(--muted));
   white-space: pre-wrap;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12.5px;
@@ -147,28 +229,63 @@
  * 这里只把每一项从"两端对齐"改成"从左排开"——标签与状态要紧跟标题，
  * 而不是被推到行尾各自孤立。
  */
+/*
+ * 每一项都留着那条 2px 的左边——**透明的**。聚焦时只换颜色，行不会横向抖 2px；
+ * 而且边框天然沿着圆角走，色带一直包到圆角上，不像绝对定位的直条那样在圆角处露白。
+ */
 .task {
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  padding: 4px 2px;
+  padding: 5px 8px;
+  border-left: 2px solid transparent;
+  border-radius: 8px;
   font-size: 13px;
   line-height: 1.5;
+  transition:
+    background var(--motion),
+    border-color var(--motion);
+}
+
+.task:hover {
+  background: hsl(var(--foreground) / 0.04);
 }
 
 /* 标签只标"不是缺省"的那些：谁在干、卡在什么上。 */
+/* 入参摘要：跟在标题后面的一行灰字。它是"对什么下手"，不是标题本身。 */
+.summary {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.5;
+  color: hsl(var(--subtle));
+}
+
 .taskTag {
   flex-shrink: 0;
   margin-inline-end: 0;
   font-size: 12px;
 }
 
+/*
+ * 标签着色跟着标签自己的档位走：「后台作业」和「等你回复」是两类完全不同的事，
+ * 一律灰底等于让人挨个读字。底色只有 14% 的浓度——它是标记，不是按钮。
+ */
+.taskTag[data-tone] {
+  border-color: transparent;
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
 .taskMark {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  color: hsl(var(--brand));
+  color: hsl(var(--tone));
 }
 
 .taskTitle {
@@ -183,15 +300,43 @@
   color: hsl(var(--foreground) / 0.55);
 }
 
-.taskChevron {
-  flex-shrink: 0;
-  color: hsl(var(--subtle));
+/* 受阻与失败是唯二需要人插手的两档，状态字也跟着标记一起变色。 */
+.task[data-status='blocked'] .taskState,
+.task[data-status='failed'] .taskState {
+  color: hsl(var(--tone));
 }
 
-/* 干完的那些淡下去：还没干的才是要盯的。 */
-.taskDone .taskMark,
+/*
+ * 干完的**标题**淡下去：还没干的才是要盯的。
+ *
+ * 但那枚标记保留自己的颜色——绿勾（干完）、红叹号（失败）、灰（取消）是三件不同的
+ * 事，一律涂灰之后，一份九项的清单里"哪几项其实是失败的"就看不出来了。
+ */
 .taskDone .taskTitle {
   color: hsl(var(--foreground) / 0.45);
+}
+
+.task[data-status='cancelled'] .taskMark,
+.task[data-status='interrupted'] .taskMark {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+/* 跑着的那一项：标记同色扫光，和过程卡是同一套语言。 */
+.task[data-status='in_progress'] .taskMark,
+.task[data-status='running'] .taskMark {
+  color: hsl(var(--tone-blue));
+}
+
+/*
+ * 当前聚焦的那一项：加粗之外再给一条竖线。只靠字重的话，一屏九项里"现在在干哪一项"
+ * 得逐行比较才看得出来——而那正是这份清单最该一眼答出的问题。
+ *
+ * 色带走**左边框**，不用 `inset box-shadow` 也不用绝对定位的伪元素：前者会跟着圆角
+ * 弯成两段弧，后者是一条直条，圆角那两头露出底色。边框是唯一会沿圆角包过去的那个。
+ */
+.task[data-work-focus='true'] {
+  border-left-color: hsl(var(--tone));
+  background: hsl(var(--tone) / 0.06);
 }
 
 .task[data-work-focus='true'] .taskTitle {
@@ -205,5 +350,18 @@
 @keyframes process-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/*
+ * 扫光与呼吸的 keyframes **各文件各定义一份**。
+ *
+ * 不能放全局 CSS 里共用：CSS Modules 会把 `animation` 里的名字一并局部化，而全局那份
+ * 名字不变——两边对不上，动画静静地不跑（实测：`getAnimations()` 返回空数组，页面上
+ * 一切正常，只是没动）。三行的重复，换的是"写下去就一定生效"。
+ */
+@keyframes tone-sweep {
+  to {
+    background-position: -200% 0;
   }
 }

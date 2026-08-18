@@ -8,7 +8,8 @@ import {
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
 
-import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
+// 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
+import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 
 export type SessionPhase = UiSession['phase'];
 
@@ -68,6 +69,11 @@ export interface LibraryRow {
   readonly createdAt: number;
   readonly mediaType: string;
   readonly sessionId: string;
+  /**
+   * 内容摘要。**用来折叠同一份字节的重复行**（`library-dedupe.ts`）——那两条的
+   * 名字恰恰不同，按名字什么都抓不到。老宿主不回传它，因此是可缺省的。
+   */
+  readonly digest?: string | undefined;
 }
 
 /**
@@ -85,9 +91,43 @@ export interface PluginRow {
   readonly id: string;
   readonly enabled: boolean;
   readonly error?: string | undefined;
+  /**
+   * 清单里的那几样：给人看的名字、它要什么权限、它带来哪些工具。
+   *
+   * **都是可缺的**：老宿主不回这些字段，那时卡片少几行，但不该整个画不出来。
+   */
+  readonly name?: string | undefined;
+  readonly description?: string | undefined;
+  readonly capabilities?: readonly string[] | undefined;
+  readonly tools?: readonly string[] | undefined;
+  /** 随 Topos 一起来的那些。来路要说清——它不是用户自己装的。 */
+  readonly bundled?: boolean | undefined;
 }
 
 export interface LiveState {
+  /**
+   * 用户希望被怎么称呼（`desktop/config.json` 的 `displayName`）。**空串即还没问过**——
+   * 引导页的第一步就看它。与 `ListedModel.displayName` 不是一回事，因此另起一个名字。
+   */
+  readonly userName: string;
+  /**
+   * 用户**明说过不用称呼他**（`desktop/config.json` 的 `nameSkipped`）。
+   *
+   * 与"还没问过"（`userName === ''`）不是一回事，两者混同的形态是：点了「跳过」，
+   * 下次开机又是一整屏引导，唯一出口还是「跳过」——永远如此。
+   */
+  readonly nameSkipped: boolean;
+  /**
+   * **首轮拉取走完了没有。**
+   *
+   * `connected` 只说通道通了，不说数据到了：`bootstrapHost` 先发连接、随后才逐个去问
+   * 工作区、模型、桌面设置。那几百毫秒里三样都是空，而"还没问过"与"问过了确实是空"
+   * 在状态里长得一模一样——引导页于是整整齐齐地闪一下（用户实测到的就是这个）。
+   *
+   * 因此另立一个字段，而不是拿"某样数据非空"去推：一台真的什么都没有的新机器，
+   * 那种推法永远推不出"问完了"。
+   */
+  readonly bootstrapped: boolean;
   readonly sessions: readonly UiSession[];
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
   readonly workspaces: readonly ListedWorkspace[];
@@ -100,6 +140,8 @@ export interface LiveState {
   readonly teams: readonly string[];
   /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
   readonly board: TeamBoardData;
+  /** 当前指定给看图用的模型档案。`null` = 没配过。 */
+  readonly visionId: string | null;
   /**
    * 工作区里的流程模板。**含解析不了的那些**——用户得看得见才改得动。
    *
@@ -149,6 +191,10 @@ export type LiveAction =
     }
   | {
       readonly type: 'hydrate';
+      readonly userName?: string | undefined;
+      readonly nameSkipped?: boolean | undefined;
+      /** 首轮拉取走完时置一次。**只置不清**——断线重连不该让引导页重新闪一遍。 */
+      readonly bootstrapped?: true | undefined;
       readonly openedWorkspaceId?: string | undefined;
       readonly sessions?: readonly UiSession[];
       readonly workspaces?: readonly ListedWorkspace[];
@@ -159,6 +205,7 @@ export type LiveAction =
       readonly experts?: readonly ListedAsset[];
       readonly teams?: readonly string[];
       readonly board?: TeamBoardData;
+      readonly visionId?: string | null;
       readonly workflows?: readonly string[];
       readonly plugins?: readonly PluginRow[];
     }
@@ -217,9 +264,13 @@ export function emptyLive(): LiveState {
     experts: [],
     teams: [],
     board: emptyBoard(),
+    visionId: null,
     workflows: [],
     plugins: [],
     openedWorkspaceId: null,
+    userName: '',
+    nameSkipped: false,
+    bootstrapped: false,
     connected: false,
     lastErrorCode: '',
     lastErrorSessionId: '',

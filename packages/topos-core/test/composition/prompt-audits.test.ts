@@ -178,6 +178,7 @@ describe('核心节机检', () => {
       'work',
       'approval',
       'skills',
+      'workspace',
       'workflow',
       'artifacts',
       'subagent',

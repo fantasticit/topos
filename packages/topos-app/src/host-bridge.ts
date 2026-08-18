@@ -31,6 +31,18 @@ export function openHostBridge(
   return Promise.all([opened(control), opened(agent)]).then(
     () => {
       const rpc = bindRpc(control);
+      /*
+       * 通道死了就把在飞的调用**结算掉**。
+       *
+       * 少了这两行，sidecar 崩掉之后每个 `call` 都永远悬着：浏览器在 CLOSED 上
+       * `send` 不抛不报，请求帧进了黑洞。上层看不到任何 rejection，于是"主题没保存上"
+       * 这件事在界面、控制台、日志三处同时无声。
+       */
+      const dropped = (): void => {
+        rpc.fail(new Error('宿主通道已断开。'));
+      };
+      control.addEventListener('close', dropped);
+      control.addEventListener('error', dropped);
       agent.addEventListener('message', (event) => {
         const envelope = parseEnvelopeText(event.data);
         if (envelope !== undefined) {

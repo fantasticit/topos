@@ -16,7 +16,17 @@ const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'),
 
 const ORCHESTRATION = ['langchain', '@langchain/', 'ai', '@ai-sdk/', 'mastra', '@mastra/'];
 const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 'fastify'];
+/**
+ * 运行时依赖的点名清单。**加一个就要在这里写明为什么**——这条门禁存在的全部意义是
+ * 让新长出来的依赖被人看见一次。
+ *
+ * `@streamdown/code` / `@streamdown/mermaid`：Streamdown 2.5 把代码高亮（Shiki）与
+ * 图表渲染（Mermaid）拆成了插件包，主包只留插件接口。不装这两个的后果是**静默降级**：
+ * 代码块照样渲染、只是一色的灰；`mermaid` 围栏照样显示、显示的是源码。
+ */
 const ALLOW = [
+  '@streamdown/code',
+  '@streamdown/mermaid',
   '@tiptap/core',
   '@tiptap/extension-placeholder',
   '@tiptap/pm',

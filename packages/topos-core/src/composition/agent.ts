@@ -60,11 +60,19 @@ import {
   type ToolSuite,
   type ToolSuiteConfig,
 } from './tools.js';
+import { instantiateExpertTools } from '../expert/index.js';
+import { CONTEXT_TOOL_NAMES } from '../tools/index.js';
+
 import { assembleAgentPrompt } from './prompt-sections.js';
 import { expertCatalogOf, skillCatalogOf } from './catalog.js';
 import { promptFlagsOf } from './prompt-flags.js';
 import { BUILTIN_OPTIONAL_PROMPTS_DIR } from './prompts.js';
 import { createSubagentSuite, type SubagentSuiteConfig } from './subagent-suite.js';
+import {
+  deliverPendingReports,
+  type ReportInbox,
+  type SubagentRegistry,
+} from '../subagent/index.js';
 
 /**
  * 上下文管理的装配配置。**整块可缺省即整块不装**——不给上限就没有任何一条策略会说话。
@@ -117,7 +125,20 @@ export interface AgentConfig extends ToolSuiteConfig {
    * 本次运行的专家。只消费 `promptSections`：把 optional 目录里点名的那些节
    * 追加进系统提示词。能力节不在这份清单里，写了会报错。
    */
-  readonly expert?: { readonly promptSections?: readonly string[] | undefined } | undefined;
+  readonly expert?:
+    | {
+        readonly promptSections?: readonly string[] | undefined;
+        /**
+         * 这次运行**只许用这些工具**。给了就是权威：装配出来的最终工具表按它过滤。
+         *
+         * 为什么判定在这里而不是调用方先裁好再传：工具表是分槽拼起来的
+         * （`createToolSuite` 之后还要追加子代理面），调用方手里那份是**第一个槽**，
+         * 裁它只裁掉了八分之一。实测过的形态：只读专家白名单只有 `Read`，最终拿到
+         * 8 个工具，含 `artifact_publish` 与 `subagent_start`。
+         */
+        readonly toolNames?: readonly string[] | undefined;
+      }
+    | undefined;
   /** `false` 表示不装系统提示词（宿主自己往日志里写）。 */
   readonly systemPrompt?: boolean | undefined;
   /** 本次用的模型档案 id（`config.json` 里那条）。只为落进日志，不参与装配。 */
@@ -544,10 +565,23 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * 工具表里却一条都没有，于是模型如实回答"我没有派生子代理的能力"，
    * 而装配方确信自己装上了。两处必须是同一个对象，不是两份长得像的。
    */
-  const loopSuite: ToolSuite =
+  const assembled: ToolSuite =
     subagents === undefined
       ? suite
       : Object.freeze({ ...suite, tools: Object.freeze([...suite.tools, ...subagents.tools]) });
+  /*
+   * **白名单在出口上过一遍**，不在任何一个中间槽上。
+   *
+   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / work / workflow /
+   * memory / team / context / artifact / extra 八类，加上这里刚追加的子代理面，
+   * 全部绕过了它。专家配置里 `tools` 是必填字段，解析器那句注释写得很死：
+   * 「白名单缺席不等于全都给」。既然如此，它就得管住最终这张表。
+   *
+   * 用 `instantiateExpertTools` 而不是再写一遍 `.filter`：那个函数是白名单的规范
+   * 实现（顺序取自专家的声明，不取工具池），此前全仓零调用者——第二份实现正是
+   * 这次漏裁的由来。
+   */
+  const loopSuite: ToolSuite = expertScoped(assembled, config.expert?.toolNames);
 
   return Object.freeze({
     tools: loopSuite.tools,
@@ -576,10 +610,70 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
       try {
         return await runLoop(run, config, model, gate, loopSuite, options);
       } finally {
+        // **先把人等回来，再摘钩子**：摘了之后就再没有人排空收件箱了。
+        await settleSubagents(run, subagents);
         combineDisposers(...attached)();
       }
     },
   });
+}
+
+/**
+ * 收尾前把**在飞的子代理**等回来，再把收件箱最后排空一次。
+ *
+ * 不等的后果实测过，是同时发生的三件事：子会话继承了父运行的中止信号，宿主一
+ * `run.dispose()` 它就变成 `interrupted`、`summary` 为空（活干了一半被掐死）；
+ * 报告落进一个再也不会被排空的收件箱（排空钩子挂在步首，且随本次运行摘掉，而
+ * 收件箱与账本都是按运行造的），模型永远看不到；而 `subagent_start` 的返回值
+ * 还明写着「它的报告完成后会自己出现在你的上下文里」。
+ *
+ * **等待不设人造超时**：子代理自己有轮数预算，用户按停会经中止信号一路传下去，
+ * 两条路都会让这里解开。再叠一个墙钟只会多一种说不清的收场。
+ *
+ * 报告进的是**会话日志**，所以这一轮来不及用上它，下一轮却看得见——那份工作不再白做。
+ * 模型想在**本轮**用上结论，路是 `subagent_wait`（那是它自己的决定）。
+ *
+ * **收尾不许把运行拖下水**：等待或投递出问题，最多是少看一眼报告。
+ */
+/**
+ * 按专家白名单裁最终工具表。没给白名单（父代理那一档）就原样返回。
+ *
+ * **上下文回读是唯一的豁免**，而且必须是豁免：`blob_read` 装不装取决于**部署方**
+ * 开没开溢出（`contextTools` 的门是 `spill === false`），而 `resolveExpertConfig`
+ * 对未注册的工具名是**抛错**不是过滤——于是专家配置里写上它，在关掉溢出的部署里
+ * 整个专家当场解析失败。也就是说专家**没有办法安全地声明它**，按白名单裁掉就等于
+ * 「谁都别想读回自己被换走的输出」，而溢出是默认开着的。
+ *
+ * 它也确实不给任何新能力：读回的是这次运行自己产出、被策略换成预览的那段内容，
+ * 白名单里的工具本来就已经把它拿到过一次。
+ *
+ * **豁免只此一处、且点名**——原来那个缺口正是"没点名的豁免"：白名单只裁了第一个槽，
+ * 其余八类顺带全被放行，而没有任何地方写着它们被放行了。
+ */
+function expertScoped(suite: ToolSuite, toolNames: readonly string[] | undefined): ToolSuite {
+  if (toolNames === undefined) {
+    return suite;
+  }
+  const allowed = [...toolNames, ...CONTEXT_TOOL_NAMES.filter((name) => !toolNames.includes(name))];
+  return Object.freeze({
+    ...suite,
+    tools: instantiateExpertTools({ toolNames: allowed }, suite.tools),
+  });
+}
+
+async function settleSubagents(
+  run: RunContext,
+  subagents: { registry: SubagentRegistry; inbox: ReportInbox } | undefined,
+): Promise<void> {
+  if (subagents === undefined) {
+    return;
+  }
+  try {
+    await subagents.registry.waitFor();
+    await deliverPendingReports({ log: run.session.log, inbox: subagents.inbox });
+  } catch {
+    // 见上：少一份报告，比把一次跑完了的运行拖成失败便宜得多。
+  }
 }
 
 function runLoop(

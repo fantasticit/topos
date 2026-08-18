@@ -1,7 +1,14 @@
 import { readAsset, writeAsset, type AssetKind } from './asset-commands.js';
 import type { HostBridge } from './host-bridge.js';
-import { archiveSession, loadAllArtifacts, loadWorkspaceAssets } from './host-commands.js';
+import {
+  archiveSession,
+  loadAllArtifacts,
+  loadWorkspaceAssets,
+  revealArtifact,
+  uploadFile,
+} from './host-commands.js';
 import { explainArtifact, type ArtifactExplanation } from './library-explain.js';
+import { pickVisionModel, readVisionModel } from './vision-commands.js';
 import {
   auditPlugin,
   loadPlugins,
@@ -24,6 +31,12 @@ import type { UiSession } from './app-state.js';
  */
 export interface HostActions {
   explainArtifact(id: string): Promise<ArtifactExplanation | undefined>;
+  /** 在系统文件管理器里打开这件产物所在的位置。 */
+  revealArtifact(id: string): Promise<void>;
+  /** 把用户挑的文件落进工作区的 `uploads/`，回它的相对路径。 */
+  uploadFile(name: string, base64Bytes: string): Promise<{ path: string } | undefined>;
+  /** 指定（或取消指定）看图用的那个模型档案。 */
+  pickVisionModel(profileId: string | null): Promise<void>;
   searchArtifacts(kind: string): Promise<void>;
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   auditPlugin(id: string): Promise<PluginAuditView | undefined>;
@@ -39,6 +52,14 @@ export function createHostActions(
 ): HostActions {
   return {
     explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
+    revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
+    uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),
+    pickVisionModel: async (profileId) => {
+      await pickVisionModel(bridge, profileId);
+      // 指定完要把状态拉回来：不拉的话界面得等下一次整表灌回才变，
+      // 用户看到的是"点了没反应"，于是再点一次——那一下正好取消掉。
+      dispatch({ type: 'hydrate', visionId: await readVisionModel(bridge) });
+    },
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     auditPlugin: (id) => auditPlugin(bridge, id),

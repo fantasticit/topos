@@ -1,0 +1,148 @@
+/* 只服务这份总览页：把 tokens.css 里挂在 :root 上的暗色变量搬到局部作用域，
+   好让亮暗两套皮肤在同一页里并存。变量值逐字抄自 src/tokens.css。 */
+[data-scheme='dark'] {
+  --background: 0 0% 8%;
+  --foreground: 0 0% 96%;
+  --muted: 0 0% 14%;
+  --accent: 0 0% 96%;
+  --card: 0 0% 11%;
+  --border: 0 0% 18%;
+  --brand: 0 0% 96%;
+  --subtle: 0 0% 54%;
+  --danger: 4 80% 66%;
+  --bg-mask: 0 0% 0% / 0.28;
+}
+
+html,
+body,
+#root {
+  height: auto;
+  overflow: visible;
+}
+
+body {
+  margin: 0;
+}
+
+.scope {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  padding: 40px 0 96px;
+}
+
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.schemeHead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.schemeHead span {
+  font-size: 13px;
+  font-weight: 400;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 0 0 28px;
+  padding: 14px 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+  font-size: 12.5px;
+}
+
+.toc a {
+  color: hsl(var(--foreground) / 0.72);
+  text-decoration: none;
+}
+
+.sec {
+  margin: 0 0 32px;
+}
+
+.secHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 4px;
+}
+
+.secNo {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: hsl(var(--foreground) / 0.42);
+}
+
+.secTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: hsl(var(--foreground));
+}
+
+.secNote {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.58);
+}
+
+.secNote code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  background: hsl(var(--muted));
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+
+/* 舞台：转录区在 app 里坐在 antd Layout.Content 上，底色是 card 不是 background。 */
+.stage {
+  padding: 20px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background: hsl(var(--card));
+}
+
+.stage + .stage {
+  margin-top: 12px;
+}
+
+.stageLabel {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: hsl(var(--foreground) / 0.45);
+}
+
+.divider {
+  height: 1px;
+  margin: 8px 0 0;
+  background: hsl(var(--border));
+}
+
+/*
+ * 引导页在产品里是 `position: fixed` 的整屏（背后那个还没配好的界面不该露出来）。
+ * 这份预览要把三种情况**并排**摆出来看，因此在这里把它压回各自的舞台里。
+ */
+.previewStage {
+  position: relative;
+  min-height: 520px;
+}
+
+.previewStage [data-onboarding] {
+  position: absolute;
+}

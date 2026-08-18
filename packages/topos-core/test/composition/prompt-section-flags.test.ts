@@ -62,7 +62,12 @@ describe('能力节按标志开关', () => {
     const opened = await assembleWith({ artifacts: true });
 
     expect(closed.sections.some((section) => section.id === 'artifacts')).toBe(false);
-    expect(closed.text).not.toContain('out/');
+    /*
+     * 判据是 `artifact_publish` 而不是 `out/`：目录约定住在**恒启用**的工作区节里
+     * （模型无论装没装产物工具都得知道东西往哪写），拿 `out/` 当产物节的指纹会永远为真。
+     * 这不是放宽断言，是把它挪到有区分力的那一层。
+     */
+    expect(closed.text).not.toContain('artifact_publish');
     expect(opened.sections.some((section) => section.id === 'artifacts')).toBe(true);
     expect(opened.text).toContain('out/');
   });

@@ -43,13 +43,20 @@ describe('antd 主题', () => {
     );
   });
 
-  it('Select 选中项走 background 弱底，焦点边不是 accent 反相', () => {
+  /*
+   * 选中底从 `background` 换成了**弱底那一档**（`surface.fill`）。
+   *
+   * 换的理由是实测：`background` 是"页面底"，摆在浮层（`card` 底）上时它要么与浮层
+   * 同色、要么跳出来一块——而真正把选中项弄成深灰配黑字的是另一条（组件库按灰阶主色
+   * 派生 `controlItemBgActive`）。两处一起改，判据见 `selected-contrast.test.ts`。
+   */
+  it('Select 选中项走弱底，焦点边不是 accent 反相', () => {
     for (const scheme of ['light', 'dark'] as const satisfies readonly ColorScheme[]) {
       const surface = surfaceOf(scheme);
       const select = antdTheme(scheme).components?.Select;
-      expect(select?.optionSelectedBg).toBe(surface.background);
+      expect(select?.optionSelectedBg).toBe(surface.fill);
       expect(select?.optionSelectedColor).toBe(surface.foreground);
-      expect(select?.optionActiveBg).toBe(surface.background);
+      expect(select?.optionActiveBg).toBe(surface.fillHover);
       expect(select?.optionSelectedBg).not.toBe(surface.muted);
       expect(select?.activeBorderColor).toBe(surface.border);
       expect(select?.hoverBorderColor).toBe(surface.border);

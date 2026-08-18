@@ -97,9 +97,12 @@ describe('本 change 未实现的五件事', () => {
     'PluginError',
     'attachMemoryInjection',
     'auditPluginManifest',
+    // 插件工具面（本轮）：清单里声明的工具 → 模型工具表，调用走"一次一进程"。
+    'callPluginTool',
     'createMemoryStore',
     'createMemoryStoreFor',
     'createPluginHost',
+    'createPluginTools',
     'memoryInjectionHeader',
     'memoryLineOf',
     'orphanPluginsOf',

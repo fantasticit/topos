@@ -1,0 +1,7 @@
+{
+  "name": "implementer",
+  "description": "实施员：把一件已经想清楚的改动做出来。先红后绿，改完接上真实调用者，跑全量测试并把输出贴回来。可写工作区。",
+  "tools": ["Skill", "Read", "Write", "Edit", "Glob", "Grep", "Bash"],
+  "tier": "balanced",
+  "mode": "workspace-write"
+}

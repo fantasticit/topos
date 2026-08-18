@@ -1,5 +1,9 @@
 import { Card, Space, Tag, Typography } from 'antd';
+import { CircleCheck, CircleSlash, MessageCircleQuestion, ShieldAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
 
+import { MarkdownBody } from './MarkdownBody.js';
+import { requestToneOf } from './agent-identity.js';
 import type { GuiRow } from './transcript-model.js';
 import styles from './request-card.module.css';
 
@@ -22,13 +26,59 @@ export function RequestCard(props: { row: GuiRow }) {
       className={styles.card ?? ''}
       data-request={props.row.id}
       data-request-type={type}
+      data-tone={requestToneOf(status)}
       {...(props.row.callId === undefined ? {} : { 'data-request-for': props.row.callId })}
       {...(status === undefined ? {} : { 'data-request-status': status })}
       {...(choices.length === 0 ? {} : { 'data-request-choices': choices.join(',') })}
     >
+      <RequestHead type={type} status={status} />
       <RequestBody row={props.row} />
     </Card>
   );
+}
+
+/**
+ * 卡片顶上那一行：**这是什么事、轮到谁了**。
+ *
+ * 此前没有这一行——一张审批卡是三枚裸标签（工具名、违规类型、内核拦截），用户得
+ * 自己拼出"这是在问我要不要放行"。而未决与已答两种状态在屏幕上唯一的差别是底下
+ * 有没有一行小字，扫一眼分不出哪张还等着他。
+ */
+function RequestHead(props: { type: string; status: string | undefined }) {
+  const pending = props.status === undefined || props.status === 'pending';
+  return (
+    <div className={styles.head} data-request-head={pending ? 'pending' : 'settled'}>
+      <span className={styles.headIcon} aria-hidden="true">
+        <RequestIcon type={props.type} status={props.status} />
+      </span>
+      <span className={styles.headTitle}>{headTitle(props.type, pending)}</span>
+      {pending ? <span className={styles.headHint}>在下方输入区作答</span> : null}
+    </div>
+  );
+}
+
+function RequestIcon(props: { type: string; status: string | undefined }): ReactNode {
+  if (props.status === 'answered') {
+    return <CircleCheck size={14} />;
+  }
+  if (props.status === 'rejected' || props.status === 'cancelled') {
+    return <CircleSlash size={14} />;
+  }
+  return props.type === 'permission' ? (
+    <ShieldAlert size={14} />
+  ) : (
+    <MessageCircleQuestion size={14} />
+  );
+}
+
+function headTitle(type: string, pending: boolean): string {
+  if (type === 'permission') {
+    return pending ? '等你批准' : '权限请求';
+  }
+  if (type === 'input') {
+    return pending ? '等你回答' : '向你提问';
+  }
+  return pending ? '等你处理' : '请求';
 }
 
 function RequestBody(props: { row: GuiRow }) {
@@ -37,9 +87,14 @@ function RequestBody(props: { row: GuiRow }) {
     return (
       <div className={styles.body}>
         {row.preview === undefined ? null : (
-          <Typography.Paragraph className={styles.prompt ?? ''} data-request-prompt="">
-            {row.preview}
-          </Typography.Paragraph>
+          /*
+           * 提问正文**是模型写的 markdown**：它会列选项、加粗、贴代码。此前这里是
+           * 一个 `Typography.Paragraph` 直接吐原文，用户读到的是满屏 `**` 和反引号，
+           * 而这恰恰是最需要读清楚的一屏——他要照着它做决定。
+           */
+          <div className={styles.prompt ?? ''} data-request-prompt="" data-md="true">
+            <MarkdownBody text={row.preview} live={!row.frozen} />
+          </div>
         )}
         <RequestAnswerLine row={row} />
       </div>

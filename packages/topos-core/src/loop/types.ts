@@ -173,12 +173,13 @@ export const DEFAULT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
    */
   work_waive: 'write',
   /**
-   * 子代理两件套。**归 `other` 而不是 `exec`**：类别决定界面怎么画一行，
+   * 子代理三件套。**归 `other` 而不是 `exec`**：类别决定界面怎么画一行，
    * 而子代理不是"跑了个命令"——它是一条会持续一段时间、有自己层级的分支。
    * 硬塞进 `exec` 会让它和一次 `Bash` 长得一样，而两者的呈现需求完全不同。
    */
   subagent_start: 'other',
   subagent_ask: 'other',
+  subagent_wait: 'other',
   /**
    * 流程与黑板。`workflow_load` / `blackboard_read` 是读，`workflow_start` 写出一棵
    * 子树、`blackboard_write` 往共享账上追加一条——按**效果**归类，与名字无关。

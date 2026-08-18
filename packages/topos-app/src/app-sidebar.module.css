@@ -73,7 +73,7 @@
   margin: 0;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   background: transparent;
   opacity: 0;
   pointer-events: none;
@@ -102,7 +102,7 @@
   border: 1px solid transparent;
   background: transparent;
   color: hsl(var(--foreground));
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   padding-block: 0;
   padding-inline: 10px 28px;
   font: inherit;
@@ -125,16 +125,24 @@
 }
 
 .row:hover {
-  background: hsl(var(--foreground) / 0.04);
+  background: var(--hover-bg);
 }
 
+/*
+ * 当前这一条：**底色加字重，不加色带**。
+ *
+ * 彩色只属于对话历史里的卡片（那里的颜色在说"这是谁、这件事什么状态"）；
+ * 界面控件上再来一条彩边，整屏就成了两套语言在抢注意力。选中态要更明确的话，
+ * 加的是底色的浓度，不是颜色的种类。
+ */
 .row[data-current='true'] {
-  background: hsl(var(--muted));
+  background: var(--active-bg);
   color: hsl(var(--foreground));
+  font-weight: 500;
 }
 
 .rowAction:hover {
-  background: hsl(var(--foreground) / 0.06);
+  background: var(--hover-bg);
   color: hsl(var(--foreground));
 }
 
@@ -148,8 +156,10 @@
 }
 
 /*
- * 状态标记。`error` 与 `needs-input` 是**要人处理**的两档，用告警色；
- * 其余只是"正在发生"，压成次要灰——否则一屏的标记会互相抢注意力。
+ * 状态标记。**三档分色**：跑着的是蓝、等人拍板的是暖色、炸了的是红，其余压成次要灰。
+ *
+ * 此前 `error` 与 `needs-input` 共用一种红——而那两件事要人做的动作完全不同：
+ * 一个是去看看哪儿炸了，一个是回一句话。同色等于把"等你回答"也渲染成故障。
  */
 .status {
   display: inline-flex;
@@ -158,14 +168,22 @@
   color: hsl(var(--foreground) / 0.45);
 }
 
-.status[data-status='error'],
+.status[data-status='running'],
+.status[data-status='queued'] {
+  color: hsl(var(--tone-blue));
+}
+
 .status[data-status='needs-input'] {
-  color: hsl(var(--danger));
+  color: hsl(var(--tone-amber));
+}
+
+.status[data-status='error'] {
+  color: hsl(var(--tone-rose));
 }
 
 .row:focus-visible {
-  outline: 2px solid hsl(var(--foreground) / 0.28);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .footer {
@@ -191,7 +209,7 @@
   min-width: 22px;
   height: 22px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-chip);
   background: transparent;
   color: hsl(var(--foreground) / 0.45);
   appearance: none;
@@ -199,8 +217,8 @@
 }
 
 .sectionAction:hover {
-  background: hsl(var(--muted));
-  color: hsl(var(--brand));
+  background: var(--hover-bg);
+  color: hsl(var(--foreground));
 }
 
 .sectionAction:global(.ant-btn),

@@ -213,6 +213,19 @@ function messageOf(error: unknown): string {
 }
 
 /**
+ * 把一次 fire-and-forget 的失败摆到界面上。**给 `void f().catch(reportTo(dispatch))` 用。**
+ *
+ * 写成一个共用的钩子而不是每处抄一遍那五行：抄的代价不是啰嗦，是**漏抄不会报错**。
+ * 引导页上的建工作区就漏了一处，而那一步不能跳过——失败之后用户看到的是"点了没反应"，
+ * 没有第二条路可走，控制台里只剩一条没人看的 unhandled rejection。
+ */
+export function reportTo(dispatch: (action: LiveAction) => void): (error: unknown) => void {
+  return (error: unknown) => {
+    dispatch({ type: 'error', message: messageOf(error), code: codeOf(error) });
+  };
+}
+
+/**
  * 连接器页那组回调：**给了能力才给入口**。
  *
  * 抽出来不只是省行数——`{...(actions === undefined ? {} : {…})}` 这个模式在
@@ -242,6 +255,7 @@ export function libraryHandlers(actions: HostActions | undefined) {
   }
   return {
     onExplain: actions.explainArtifact,
+    onReveal: actions.revealArtifact,
     onKindChange: (kind: string) => {
       void actions.searchArtifacts(kind);
     },

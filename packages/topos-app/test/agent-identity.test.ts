@@ -1,0 +1,163 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  AGENT_TONES,
+  assigneeToneOf,
+  expertIdentityOf,
+  noticeToneOf,
+  processIdentityOf,
+  requestToneOf,
+  taskToneOf,
+  toolIdentityOf,
+} from '@/agent-identity.js';
+
+/** 内置专家的资产目录，相对本文件。 */
+const EXPERTS_REL = '../../topos-core/assets/experts';
+
+describe('专家身份', () => {
+  /**
+   * 名单与 `packages/topos-core/assets/experts/*.json` 一一对应。
+   * 那边加一位而这边没加，界面上会显示英文标识——降级不报错，因此靠这条守着。
+   */
+  const BUILTIN = [
+    'researcher',
+    'planner',
+    'reviewer',
+    'fact-checker',
+    'writer',
+    'debugger',
+    'implementer',
+    'explorer',
+  ];
+
+  it('内置专家都有中文名', () => {
+    expect(BUILTIN.map((name) => expertIdentityOf(name).label)).toEqual([
+      '调研员',
+      '拆解员',
+      '审阅员',
+      '核查员',
+      '撰稿员',
+      '排障员',
+      '实施员',
+      '勘察员',
+    ]);
+  });
+
+  /**
+   * **两边不许漂移。** core 那边新增一位专家、界面这边没加，后果是它在转录里显示
+   * 成英文标识——降级不报错、没人会去查，因此只能靠机检守着。判据落在资产目录本身，
+   * 不是另抄一份名单（抄两份就是同一个问题换个地方）。
+   */
+  it('内置专家名单与 core 的资产目录逐个对上', () => {
+    const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), EXPERTS_REL);
+    const assets = readdirSync(dir)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => path.basename(file, '.json'))
+      .sort();
+    expect([...BUILTIN].sort()).toEqual(assets);
+  });
+
+  it('内置专家各占一种色调、一个图标——同色同图标就等于没有身份', () => {
+    expect(new Set(BUILTIN.map((name) => expertIdentityOf(name).tone)).size).toBe(BUILTIN.length);
+    expect(new Set(BUILTIN.map((name) => expertIdentityOf(name).icon)).size).toBe(BUILTIN.length);
+  });
+
+  it('认不出的专家原样显示名字，不硬造中文名', () => {
+    expect(expertIdentityOf('sre-oncall').label).toBe('sre-oncall');
+    expect(expertIdentityOf('').label).toBe('');
+  });
+
+  it('认不出的专家按名字定色：同名恒定，且落在色板内', () => {
+    const first = expertIdentityOf('sre-oncall').tone;
+    expect(expertIdentityOf('sre-oncall').tone).toBe(first);
+    expect(AGENT_TONES).toContain(first);
+    expect(AGENT_TONES).toContain(expertIdentityOf('另一个专家').tone);
+  });
+
+  /**
+   * **散得开**才有意义。「同名恒定 + 落在色板内」对一个恒返回同一档的实现也成立
+   * （变异检验实测：把哈希换成常量，那条用例照样绿）——而一屏清一色的专家等于没有色调。
+   */
+  it('不同名字散到多档去，不是清一色', () => {
+    const names = ['sre-oncall', '前端设计', 'qa', 'data-eng', 'release-bot', '安全审计'];
+    expect(new Set(names.map((name) => expertIdentityOf(name).tone)).size).toBeGreaterThan(2);
+  });
+
+  it('专家图标不落到兜底那一个——认得出的必须自带图标', () => {
+    expect(expertIdentityOf('researcher').icon).not.toBe(expertIdentityOf('sre-oncall').icon);
+  });
+});
+
+describe('工具身份', () => {
+  it('同一类事共用一种色调：三个任务列表工具同色，读与写不同色', () => {
+    const work = ['work_create', 'work_update', 'work_query'].map(
+      (name) => toolIdentityOf(name).tone,
+    );
+    expect(new Set(work).size).toBe(1);
+    expect(toolIdentityOf('Read').tone).not.toBe(toolIdentityOf('Write').tone);
+  });
+
+  it('Windows 的 PowerShell 与 Bash 同一身份——那是同一件事', () => {
+    expect(toolIdentityOf('PowerShell')).toEqual(toolIdentityOf('Bash'));
+  });
+
+  it('认不出的工具走中性色调与扳手图标，名字不变', () => {
+    const unknown = toolIdentityOf('mcp__github__create_issue');
+    expect(unknown.tone).toBe('slate');
+    expect(unknown.label).toBe('mcp__github__create_issue');
+    expect(toolIdentityOf(undefined).tone).toBe('slate');
+  });
+});
+
+describe('行身份', () => {
+  it('子代理行的名字与色调跟着专家走，不跟着工具走', () => {
+    const identity = processIdentityOf({ kind: 'subagent', name: 'researcher' });
+    expect(identity.label).toBe(expertIdentityOf('researcher').label);
+    expect(identity.tone).toBe(expertIdentityOf('researcher').tone);
+  });
+
+  it('没拿到专家名的子代理行仍有身份，标题留给调用方回退', () => {
+    const identity = processIdentityOf({ kind: 'subagent' });
+    expect(identity.label).toBe('');
+    expect(AGENT_TONES).toContain(identity.tone);
+  });
+
+  it('工具行走工具身份，思考与流程各有自己的一档', () => {
+    expect(processIdentityOf({ kind: 'tool', name: 'Bash' })).toEqual(toolIdentityOf('Bash'));
+    expect(processIdentityOf({ kind: 'think' }).tone).not.toBe(
+      processIdentityOf({ kind: 'workflow' }).tone,
+    );
+  });
+});
+
+describe('状态色调', () => {
+  it('任务按状态取色：干完、跑着、受阻、失败各不相同', () => {
+    const tones = ['done', 'in_progress', 'blocked', 'failed'].map((status) => taskToneOf(status));
+    expect(new Set(tones).size).toBe(4);
+    expect(taskToneOf(undefined)).toBe('slate');
+  });
+
+  it('提示按级别取色：error 与 warn 不同，认不出的走中性', () => {
+    expect(noticeToneOf('error')).not.toBe(noticeToneOf('warn'));
+    expect(noticeToneOf('info')).toBe('slate');
+    expect(noticeToneOf(undefined)).toBe('slate');
+  });
+
+  it('「谁在干」四类各占一档，认不出的走中性', () => {
+    const tones = ['job', 'subagent', 'member', 'user'].map((who) => assigneeToneOf(who));
+    expect(new Set(tones).size).toBe(4);
+    expect(assigneeToneOf('auditor')).toBe('slate');
+    expect(assigneeToneOf(undefined)).toBe('slate');
+  });
+
+  it('未决请求与已答请求不同色——等着人点的那张必须扎眼', () => {
+    expect(requestToneOf('pending')).toBe(requestToneOf(undefined));
+    expect(requestToneOf('pending')).not.toBe(requestToneOf('answered'));
+    expect(requestToneOf('rejected')).not.toBe(requestToneOf('answered'));
+    expect(requestToneOf('cancelled')).toBe('slate');
+  });
+});

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, Form, Input, Modal, Select, Tag } from 'antd';
-import { Pencil, Plus, X } from 'lucide-react';
+import { Button, Form, Input, Modal, Select, Tag, Tooltip } from 'antd';
+import { Eye, Pencil, Plus, X } from 'lucide-react';
 
 import type { ListedModel } from './live-state.js';
 import {
@@ -14,7 +14,18 @@ import styles from './model-center.module.css';
 
 export function ModelCenter(props: {
   models: readonly ListedModel[];
+  /** 这一刻在用的那个档案。**不给即不标**——猜一个"当前"比不标更糟。 */
+  currentModelId?: string | null | undefined;
   onSaveModel?: (draft: Record<string, unknown>) => void;
+  /** 当前指定给**看图**用的那个档案。`null`/缺省 = 没配过。 */
+  visionId?: string | null | undefined;
+  /**
+   * 指定（或取消指定）视觉模型。**不给即不摆这个入口**。
+   *
+   * 为什么它不跟着主力模型走：看图是另一次外发——把哪张截图发给谁，是用户要点头的事。
+   * 替他默认一个端点，等于替他同意了一次他没同意的外发。
+   */
+  onPickVision?: ((profileId: string | null) => void) | undefined;
 }) {
   /**
    * 编辑器当前在改哪一条。`null` 即新增，`undefined` 即没开。
@@ -61,24 +72,68 @@ export function ModelCenter(props: {
                 key={profile.id}
                 data-model-profile={profile.id}
                 data-model-key-set={String(profile.apiKeySet)}
+                data-model-current={String(props.currentModelId === profile.id)}
                 className={styles.item}
               >
-                <div className={styles.itemName}>{profile.displayName}</div>
-                <div className={styles.itemMeta}>
-                  {profile.model}
-                  <span>{profile.apiKeySet ? '已配密钥' : '未配密钥'}</span>
+                <div className={styles.itemMain}>
+                  <div className={styles.itemName}>
+                    {profile.displayName}
+                    {props.currentModelId === profile.id ? (
+                      <span className={styles.badge} data-model-in-use="true" data-tone="green">
+                        使用中
+                      </span>
+                    ) : null}
+                    {props.visionId === profile.id ? (
+                      <span className={styles.badge} data-tone="violet">
+                        看图用它
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className={styles.itemMeta}>
+                    <span className={styles.model}>{profile.model}</span>
+                    <span className={styles.key} data-tone={profile.apiKeySet ? 'green' : 'amber'}>
+                      {profile.apiKeySet ? '已配密钥' : '未配密钥'}
+                    </span>
+                  </div>
                 </div>
-                <Button
-                  type="text"
-                  size="small"
-                  data-model-edit={profile.id}
-                  icon={<Pencil size={14} />}
-                  onClick={() => {
-                    setEditing(profile);
-                  }}
-                >
-                  修改
-                </Button>
+                {/*
+                 * 操作收成一排图标：它们是**次要动作**。此前两个按钮各占一整行、居中，
+                 * 一张卡看起来像两个主操作，而卡片真正要说的是"这个档案是什么"。
+                 */}
+                <div className={styles.itemActions}>
+                  {props.onPickVision === undefined ? null : (
+                    <Tooltip
+                      title={props.visionId === profile.id ? '取消视觉模型' : '设为视觉模型'}
+                    >
+                      <Button
+                        type="text"
+                        size="small"
+                        className={styles.iconAction ?? ''}
+                        data-model-vision={profile.id}
+                        data-vision-current={String(props.visionId === profile.id)}
+                        aria-label={props.visionId === profile.id ? '取消视觉模型' : '设为视觉模型'}
+                        icon={<Eye size={15} />}
+                        onClick={() => {
+                          // 点当前那个就是取消：否则用户没有回头路。
+                          props.onPickVision?.(props.visionId === profile.id ? null : profile.id);
+                        }}
+                      />
+                    </Tooltip>
+                  )}
+                  <Tooltip title="修改">
+                    <Button
+                      type="text"
+                      size="small"
+                      className={styles.iconAction ?? ''}
+                      data-model-edit={profile.id}
+                      aria-label="修改"
+                      icon={<Pencil size={15} />}
+                      onClick={() => {
+                        setEditing(profile);
+                      }}
+                    />
+                  </Tooltip>
+                </div>
               </article>
             ))}
           </div>

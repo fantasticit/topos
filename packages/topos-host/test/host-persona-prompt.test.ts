@@ -1,0 +1,71 @@
+/**
+ * **人格由部署方注入，不进 `@topos/core`。**
+ *
+ * core 的基础节是领域无关的运行时事实，那边有一条守卫明写着基础节不带人格
+ * （`topos-core/test/prompt/builtin-sections.test.ts`：正文不许出现「性格 / 口吻 /
+ * 你是一个」）。而桌面宿主**就是**那个部署方：它有名字、有对用户的自称。
+ *
+ * 判据落在**接线**上：宿主打开的工作区，装配出来的节里必须有人格那一节。只测
+ * 「文件存在」挡不住真正的事故——目录写好了、`promptDirs` 忘了传，模型照旧不知道
+ * 自己是谁，而没有任何地方会报错。
+ */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { ToposHost } from '@/host.js';
+
+const homes: string[] = [];
+
+function freshHome(): string {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'topos-persona-'));
+  homes.push(home);
+  return home;
+}
+
+afterEach(() => {
+  while (homes.length > 0) {
+    const home = homes.pop();
+    if (home !== undefined) {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
+});
+
+describe('宿主注入的人格节', () => {
+  it('宿主打开的工作区，装配清单里有 persona', async () => {
+    const home = freshHome();
+    const host = new ToposHost({ home, homedir: home, env: {} });
+
+    const workspace = await host.workspaceOf('w1');
+    const ids = (await workspace.prompts.sections()).map((section) => section.id);
+
+    expect(ids).toContain('persona');
+    // 基础节还在：注入不是替换。
+    expect(ids).toContain('identity');
+  });
+
+  it('prompts/ 在发布物里：不进 files 就等于装了包却没有人格节', () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.resolve(import.meta.dirname, '../package.json'), 'utf8'),
+    ) as { files: string[] };
+
+    expect(manifest.files).toContain('prompts');
+  });
+
+  it('人格节声明的 order 紧跟 identity，排在其余基础节之前', async () => {
+    const home = freshHome();
+    const host = new ToposHost({ home, homedir: home, env: {} });
+
+    const sections = await host.workspaceOf('w1').then((ws) => ws.prompts.sections());
+    const persona = sections.find((section) => section.id === 'persona');
+    const identity = sections.find((section) => section.id === 'identity');
+    const loop = sections.find((section) => section.id === 'loop');
+
+    expect(persona).toBeDefined();
+    expect(identity?.order ?? 0).toBeLessThan(persona?.order ?? 0);
+    expect(persona?.order ?? 0).toBeLessThan(loop?.order ?? 0);
+  });
+});

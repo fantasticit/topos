@@ -109,4 +109,15 @@ export interface SkillSource {
   load(name: string): Promise<string | null>;
   /** 已登记的技能名，用于未知名时给出可读的可选项。 */
   list(): Promise<readonly string[]>;
+  /**
+   * 这份技能**落在磁盘的哪个目录**。给不出就不给（内存来源、远端来源）。
+   *
+   * 存在的理由只有一个：Agent Skills 的通行形态是「SKILL.md + scripts/」，正文里写的是
+   * `"$SKILL_ROOT/scripts/x.sh"`。只回正文的话，模型拿到一句相对谁都不知道的路径——
+   * 而技能可能来自用户家目录，也可能来自 `@topos/core` 的内置资产（两者由 overlay 合并），
+   * 它没有任何办法自己推出来。这类技能因此装了等于没装。
+   *
+   * **可选方法**：不是每种来源都有目录，而"没有目录"不该逼着每个实现编一个出来。
+   */
+  dirOf?(name: string): Promise<string | null>;
 }

@@ -30,6 +30,7 @@ import {
   type PluginId,
   type PluginManifest,
   type PluginPolicy,
+  type PluginToolDeclaration,
 } from './types.js';
 
 /** 清单在包描述里的字段名。 */
@@ -48,6 +49,7 @@ const DECLARATION_KEYS = [
   'contributions',
   'activation',
   'entry',
+  'tools',
 ] as const;
 
 function invalid(message: string, cause?: unknown): PluginError {
@@ -145,6 +147,50 @@ function parseJson(text: string): Record<string, unknown> {
 }
 
 /** 解析一份插件清单。入参是**包描述全文**，不是清单字段本身——见文件头第 1 条。 */
+/** 工具名要能原样出现在模型的工具表里：与内置工具同一套字面量规矩。 */
+const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+/**
+ * 解析清单里的工具表。
+ *
+ * **两个方向都判**：声明了贡献却不写表，插件装了等于没装（宿主建不出任何工具）；
+ * 写了表却没声明贡献，清单就自相矛盾——审计的人看到的与它实际能做的不是一回事。
+ */
+function parseTools(
+  raw: Record<string, unknown>,
+  id: PluginId,
+  contributions: readonly PluginContribution[],
+): readonly PluginToolDeclaration[] | undefined {
+  const declared = raw.tools;
+  const contributesTools = contributions.includes('tools');
+  if (declared === undefined) {
+    if (contributesTools) {
+      throw invalid(`插件 ${id} 声明了贡献 tools，却没有写 tools 表——宿主建不出任何工具。`);
+    }
+    return undefined;
+  }
+  if (!contributesTools) {
+    throw invalid(`插件 ${id} 写了 tools 表，却没有在 contributions 里声明 tools。`);
+  }
+  if (!Array.isArray(declared) || declared.length === 0) {
+    throw invalid(`插件 ${id} 的 tools 必须是非空数组。`);
+  }
+  return Object.freeze(
+    declared.map((one) => {
+      const tool = asObject(one, `插件 ${id} 的 tools 项`);
+      const name = requiredString(tool, 'name', `插件 ${id} 的工具`);
+      if (!TOOL_NAME.test(name)) {
+        throw invalid(`插件 ${id} 的工具名 ${name} 不合法：只许字母开头、字母数字下划线。`);
+      }
+      return Object.freeze({
+        name,
+        description: requiredString(tool, 'description', `插件 ${id} 的工具 ${name}`),
+        inputSchema: asObject(tool.inputSchema, `插件 ${id} 的工具 ${name} 的 inputSchema`),
+      });
+    }),
+  );
+}
+
 export function parsePluginManifest(packageText: string): PluginManifest {
   const pkg = parseJson(packageText);
   const id: PluginId = requiredString(pkg, 'name', '包描述');
@@ -166,6 +212,14 @@ export function parsePluginManifest(packageText: string): PluginManifest {
     );
   }
 
+  const contributions = vocabularyArray<PluginContribution>(
+    raw,
+    'contributions',
+    PLUGIN_CONTRIBUTIONS,
+    false,
+  );
+  const tools = parseTools(raw, id, contributions);
+
   return Object.freeze({
     id,
     version,
@@ -176,14 +230,10 @@ export function parsePluginManifest(packageText: string): PluginManifest {
     capabilities: vocabularyArray<PluginCapability>(raw, 'capabilities', PLUGIN_CAPABILITIES, true),
     // 这两个空表则是写错了：什么都不贡献的插件没有存在的理由，
     // 没有激活事件的插件永远拉不起来——两者都该在装的时候就被说破。
-    contributions: vocabularyArray<PluginContribution>(
-      raw,
-      'contributions',
-      PLUGIN_CONTRIBUTIONS,
-      false,
-    ),
+    contributions,
     activation: vocabularyArray<PluginActivation>(raw, 'activation', PLUGIN_ACTIVATIONS, false),
     entry: parseEntry(raw),
+    ...(tools === undefined ? {} : { tools }),
   });
 }
 
