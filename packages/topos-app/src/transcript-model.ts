@@ -4,6 +4,7 @@ import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 import { requestOutcomeOf, requestStatusOf, type RequestOutcomeEntry } from './pending-request.js';
 import { MUTED_NOTICES, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
+import { toolInputFieldsOf } from './tool-input.js';
 
 export type GuiRowKind =
   'text' | 'think' | 'tool' | 'task' | 'subagent' | 'workflow' | 'unknown' | 'request' | 'notice';
@@ -37,6 +38,15 @@ export interface GuiRow {
    * 把 URL 渲成按钮、把状态码粘在芯片后面。
    */
   readonly detailKind?: 'markdown' | 'plain' | undefined;
+  /**
+   * 这次调用**对什么下手**，一行。来自 `tool.started` 的 `input`。
+   *
+   * 与 `preview` 分开：`preview` 是输出的累加器，而摘要在第一帧就定了、此后不变。
+   * 混在一起的后果是输出一到就把「派的哪个专家」冲掉。
+   */
+  readonly summary?: string | undefined;
+  /** 入参正文（JSON）。没有输出的工具靠它才有得可展开。 */
+  readonly argsText?: string | undefined;
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
   readonly focused?: boolean | undefined;
@@ -372,9 +382,11 @@ function upsertTool(
    */
   const pending = event.type === 'tool.pending';
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
+  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index]);
   const next: GuiRow = {
     id: rowId,
     kind: 'tool',
+    ...fromInput,
     // `callId` 保持原样：审批卡片靠它挂到对应的工具行上。
     callId,
     seq,

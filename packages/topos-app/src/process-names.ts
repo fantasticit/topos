@@ -27,6 +27,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   memory_search: '检索记忆',
   subagent_start: '派出专家',
   subagent_ask: '询问专家',
+  subagent_wait: '等待专家',
   workflow_load: '装载流程',
   workflow_start: '启动流程',
 };

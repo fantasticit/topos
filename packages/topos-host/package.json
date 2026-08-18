@@ -17,7 +17,8 @@
   },
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "prompts"
   ],
   "engines": {
     "node": ">=22"

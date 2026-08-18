@@ -34,6 +34,13 @@ export function ProcessShell(props: {
    * 任务描述 → 标识），装饰混进去，那条链就断了。
    */
   tag?: string | undefined;
+  /**
+   * 这次调用**对什么下手**，一行，摆在标题右边。
+   *
+   * 与标题分开的理由同 `tag`：`data-process-title` 是回退逻辑的判据，拼进去那条链就断了。
+   * 而没有它时一屏卡片长得一模一样——三条「派出专家」，谁也不知道派的是谁。
+   */
+  summary?: string | undefined;
   attrs?: Record<string, string | undefined>;
   children: ReactNode;
   /**
@@ -85,6 +92,12 @@ export function ProcessShell(props: {
       {props.title}
     </span>
   );
+  const summary =
+    props.summary === undefined || props.summary === '' ? null : (
+      <span className={styles.summary} data-process-summary={props.summary}>
+        {props.summary}
+      </span>
+    );
   const tag =
     props.tag === undefined ? null : (
       <Tag variant="filled" className={styles.taskTag ?? ''} data-process-tag={props.tag}>
@@ -115,6 +128,7 @@ export function ProcessShell(props: {
           }}
         >
           {title}
+          {summary}
           {tag}
           {state}
           {chevron}
@@ -124,6 +138,7 @@ export function ProcessShell(props: {
         <div className={styles.head} data-process-static="">
           {icon}
           {title}
+          {summary}
           {tag}
           {state}
         </div>

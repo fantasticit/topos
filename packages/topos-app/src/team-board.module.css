@@ -66,3 +66,17 @@
 .content {
   margin: 8px 0 0;
 }
+
+/* 专家段：黑板上面那一截"人"。与条目同一套排版，只是各自独立成块。 */
+.roster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-end: 12px;
+}
+
+.expert {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

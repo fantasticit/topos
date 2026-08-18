@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Button } from 'antd';
 
+import { processState } from './ProcessCard.js';
+import type { DispatchedExpert } from './team-experts.js';
 import styles from './team-board.module.css';
 
 export interface BoardEntry {
@@ -20,7 +22,41 @@ export function emptyBoard(): TeamBoardData {
   return { topics: [], entries: [] };
 }
 
-export function TeamBoard(props: { board: TeamBoardData }) {
+/**
+ * 派出去的专家**摆在黑板上面**。
+ *
+ * 黑板是"谁得出了什么结论"的账，它只在有人写的时候才有东西；而派出专家团这件事
+ * 本身一个字都不往黑板上写——于是此前派完之后看板永远是空的。两段分开：上面是
+ * 人（谁在飞、干什么、回来没有），下面是结论账。
+ */
+function ExpertRoster(props: { experts: readonly DispatchedExpert[] }) {
+  if (props.experts.length === 0) {
+    return null;
+  }
+  return (
+    <section className={styles.roster} data-expert-roster="">
+      {props.experts.map((expert) => (
+        <article
+          key={expert.id}
+          className={styles.expert}
+          data-expert-id={expert.id}
+          data-expert-status={expert.status}
+        >
+          <p className={styles.meta}>
+            {expert.expert}
+            <span className={styles.topicTag}>{processState(expert.status)}</span>
+          </p>
+          <p className={styles.content}>{expert.task}</p>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+export function TeamBoard(props: {
+  board: TeamBoardData;
+  experts?: readonly DispatchedExpert[] | undefined;
+}) {
   const [topic, setTopic] = useState<string | undefined>(undefined);
   const entries =
     topic === undefined
@@ -28,6 +64,7 @@ export function TeamBoard(props: { board: TeamBoardData }) {
       : props.board.entries.filter((entry) => entry.topic === topic);
   return (
     <div className={styles.board}>
+      <ExpertRoster experts={props.experts ?? []} />
       <aside className={styles.topics}>
         {props.board.topics.map((item) => (
           <Button

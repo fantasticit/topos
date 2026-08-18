@@ -59,6 +59,7 @@ import { answeredPartsOf, headRequest, type RequestAnswer } from './pending-requ
 import { buildPayload } from './slash.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
+import { expertsOf } from './team-experts.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
 import { cx } from './cx.js';
 import styles from './app-shell.module.css';
@@ -443,6 +444,7 @@ function Shell(props: {
                         plugins={props.plugins}
                         teams={props.teams}
                         board={props.board}
+                        dispatched={expertsOf(props.transcript.rows)}
                         {...connectorHandlers(props.actions)}
                         {...(state.route === 'workflows' ? { defaultTab: 'workflows' } : {})}
                       />

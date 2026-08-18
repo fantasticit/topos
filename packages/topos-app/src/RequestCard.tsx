@@ -1,5 +1,6 @@
 import { Card, Space, Tag, Typography } from 'antd';
 
+import { MarkdownBody } from './MarkdownBody.js';
 import type { GuiRow } from './transcript-model.js';
 import styles from './request-card.module.css';
 
@@ -37,9 +38,14 @@ function RequestBody(props: { row: GuiRow }) {
     return (
       <div className={styles.body}>
         {row.preview === undefined ? null : (
-          <Typography.Paragraph className={styles.prompt ?? ''} data-request-prompt="">
-            {row.preview}
-          </Typography.Paragraph>
+          /*
+           * 提问正文**是模型写的 markdown**：它会列选项、加粗、贴代码。此前这里是
+           * 一个 `Typography.Paragraph` 直接吐原文，用户读到的是满屏 `**` 和反引号，
+           * 而这恰恰是最需要读清楚的一屏——他要照着它做决定。
+           */
+          <div className={styles.prompt ?? ''} data-request-prompt="" data-md="true">
+            <MarkdownBody text={row.preview} live={!row.frozen} />
+          </div>
         )}
         <RequestAnswerLine row={row} />
       </div>

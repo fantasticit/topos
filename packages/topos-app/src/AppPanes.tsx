@@ -12,6 +12,7 @@ import {
 } from './AssetCatalog.js';
 import type { PluginRow } from './live-state.js';
 import { TeamBoard, emptyBoard, type TeamBoardData } from './TeamBoard.js';
+import type { DispatchedExpert } from './team-experts.js';
 import { PluginPane } from './PluginPane.js';
 import type { PluginAuditView } from './plugin-commands.js';
 import type { ListedAsset } from './live-state.js';
@@ -36,6 +37,11 @@ export function ConnectorsPane(props: {
   teams?: readonly string[];
   board?: TeamBoardData;
   /**
+   * 这次会话里派出去的专家。**独立于 `teams`**：没配团队也可能派出一整个专家团，
+   * 而那正是用户最想看到"人都在哪"的时刻。
+   */
+  dispatched?: readonly DispatchedExpert[];
+  /**
    * 取一份资产的正文。**不给即点不开**——没有这个能力就别让卡片装成可点。
    */
   onReadAsset?: ((kind: AssetKind, name: string) => Promise<string | undefined>) | undefined;
@@ -57,6 +63,7 @@ export function ConnectorsPane(props: {
   const editable = props.onReadAsset !== undefined;
   const onOpen = editable ? { onOpen: openAsset } : {};
   const teams = props.teams ?? [];
+  const dispatched = props.dispatched ?? [];
   const listed = catalogItemsOf(
     props.experts ?? [],
     props.skills ?? [],
@@ -116,12 +123,12 @@ export function ConnectorsPane(props: {
               />
             ),
           },
-          ...(teams.length > 0
+          ...(teams.length > 0 || dispatched.length > 0
             ? [
                 {
                   key: 'teams',
                   label: <span data-tab="teams">团队</span>,
-                  children: <TeamBoard board={props.board ?? emptyBoard()} />,
+                  children: <TeamBoard board={props.board ?? emptyBoard()} experts={dispatched} />,
                 },
               ]
             : []),

@@ -96,6 +96,16 @@ export interface SubagentRegistryOptions {
 export interface SubagentRegistry extends SubagentSeam {
   /** 本进程还握着把手的那些。**枚举账本请用 `descendants`**。 */
   list(): readonly RunningSubagent[];
+  /**
+   * 挡住调用方，直到点名的那些（不给就是当前在飞的全部）都不在飞了。返回**等过谁**。
+   *
+   * 为什么需要它：`start` 是发射后不管的，而报告在父循环的下一步步首才投递。父代理
+   * 手头没有别的活时会直接收尾——运行结束了、专家还在跑、报告没有地方可去。
+   *
+   * **不设人造超时**：子代理自己有轮数预算，运行收尾还会 `interruptAll`，两条路都
+   * 会让这里的等待解开。再叠一个墙钟只会多一种说不清的收场。
+   */
+  waitFor(ids?: readonly SubagentId[]): Promise<readonly SubagentId[]>;
   /** 从存储读整棵后代树；不给根就是全部子代理记录。 */
   descendants(rootId?: WorkId): Promise<readonly SubagentRecord[]>;
   depthOf(id: SubagentId): Promise<number>;
@@ -240,7 +250,23 @@ interface Ctx {
   readonly now: () => number;
   readonly authorities: ReadonlySet<string>;
   readonly running: Map<SubagentId, Entry>;
+  /**
+   * 等着「有人收尾」的那些。收尾时全部唤醒，唤醒者再自己判断该不该继续等。
+   *
+   * **不是每个 id 一个 promise**：等待方可能点名一批，也可能等全部，而收尾的是
+   * 单个——一次广播加一次重新判断比维护一张 id → 等待者表简单得多，也不会漏。
+   */
+  readonly waiters: Set<() => void>;
   readonly onSettled?: ((report: SubagentReport) => void | Promise<void>) | undefined;
+}
+
+/** 有人收尾了：唤醒所有等待者。**先清空再唤醒**，否则重新入队的那些会被当场清掉。 */
+function wakeWaiters(ctx: Ctx): void {
+  const waiting = [...ctx.waiters];
+  ctx.waiters.clear();
+  for (const wake of waiting) {
+    wake();
+  }
 }
 
 async function commit(ctx: Ctx, operations: readonly WorkOperation[]): Promise<void> {
@@ -307,6 +333,11 @@ async function settleEntry(
   }
   entry.settled = true;
   ctx.running.delete(entry.running.id);
+  /*
+   * **在这里唤醒，而不是等 `onSettled` 跑完**：投递报告是另一条路（收件箱 → 步首），
+   * 它可能是异步的、也可能抛。等待方要的只是"这个人不在飞了"，那件事此刻已经成立。
+   */
+  wakeWaiters(ctx);
   const status = terminalOf(entry, outcome);
   const reason = settleReason(entry, outcome, forced, ctx.graceMs);
   await commit(ctx, [
@@ -511,6 +542,7 @@ export function createSubagentRegistry(options: SubagentRegistryOptions): Subage
     now: options.now ?? ((): number => Date.now()),
     authorities: new Set<string>(options.authorities ?? INTERRUPT_AUTHORITIES),
     running: new Map<SubagentId, Entry>(),
+    waiters: new Set<() => void>(),
     onSettled: options.onSettled,
   };
 
@@ -523,6 +555,16 @@ export function createSubagentRegistry(options: SubagentRegistryOptions): Subage
 
     list(): readonly RunningSubagent[] {
       return [...ctx.running.values()].map((entry) => entry.running);
+    },
+
+    async waitFor(ids?: readonly SubagentId[]): Promise<readonly SubagentId[]> {
+      const stillFlying = (): SubagentId[] =>
+        [...ctx.running.keys()].filter((id) => ids === undefined || ids.includes(id));
+      const awaited = stillFlying();
+      while (stillFlying().length > 0) {
+        await new Promise<void>((resolve) => ctx.waiters.add(resolve));
+      }
+      return awaited;
     },
 
     async descendants(rootId?: WorkId): Promise<readonly SubagentRecord[]> {

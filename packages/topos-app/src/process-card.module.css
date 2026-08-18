@@ -158,6 +158,18 @@
 }
 
 /* 标签只标"不是缺省"的那些：谁在干、卡在什么上。 */
+/* 入参摘要：跟在标题后面的一行灰字。它是"对什么下手"，不是标题本身。 */
+.summary {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.5;
+  color: hsl(var(--subtle));
+}
+
 .taskTag {
   flex-shrink: 0;
   margin-inline-end: 0;

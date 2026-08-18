@@ -20,6 +20,7 @@ export function ProcessCard(props: {
       title={processTitle(row)}
       icon={processIcon(row)}
       {...(processTag(row) === undefined ? {} : { tag: processTag(row) as string })}
+      {...(row.summary === undefined ? {} : { summary: row.summary })}
       {...(row.status === undefined ? {} : { state: processState(row.status) })}
       pinned={props.children}
       expandable={hasDetail(row)}
@@ -157,7 +158,12 @@ function ProcessDetail(props: { row: GuiRow }): ReactNode {
   if (body === '' || body === processTitle(row)) {
     return null;
   }
-  if (row.detailKind === 'plain' || toolDetailKindOf(row.name) === 'plain') {
+  /*
+   * 入参正文是 JSON，不是模型写的正文——丢进 markdown 渲染器只会白花一次解析，
+   * 还会把里面的下划线、星号当成语法吃掉。
+   */
+  const args = (row.preview ?? '') === '' && (row.argsText ?? '') !== '';
+  if (args || row.detailKind === 'plain' || toolDetailKindOf(row.name) === 'plain') {
     return (
       <div className={styles.detailBody} data-process-detail="plain">
         {body}
@@ -174,7 +180,12 @@ function ProcessDetail(props: { row: GuiRow }): ReactNode {
 
 function detailBody(row: GuiRow): string {
   if (row.kind === 'subagent' || row.kind === 'tool') {
-    return row.preview ?? '';
+    /*
+     * 没有输出的工具（`subagent_start`、`work_update`）此前点开是空的——它们
+     * 从头到尾一个字都不吐。入参正文因此是那一刻**唯一可看的东西**：
+     * 派了什么任务、改的是哪一项。有输出之后就让位给输出。
+     */
+    return row.preview === undefined || row.preview === '' ? (row.argsText ?? '') : row.preview;
   }
   if (row.kind === 'think') {
     return firstNonEmpty(row.text, row.preview);

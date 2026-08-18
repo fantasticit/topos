@@ -20,6 +20,7 @@ import {
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
 
+import { HOST_PROMPT_DIRS } from './prompts.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { userArtifactRowsOf } from './library-rpc.js';
 import { replayHistoryInto } from './history-replay.js';
@@ -430,6 +431,7 @@ export class ToposHost {
     const workspace = await openWorkspaceContext(this.process, {
       userId: this.userId,
       workspaceId,
+      promptDirs: HOST_PROMPT_DIRS,
     });
     this.workspaces.set(workspaceId, workspace);
     return workspace;
@@ -479,6 +481,7 @@ export class ToposHost {
       ...(name === undefined ? {} : { name }),
       createIfMissing: true,
       root: target,
+      promptDirs: HOST_PROMPT_DIRS,
     });
     /*
      * 目录要真的建出来：只登记一个不存在的路径，用户按界面上显示的位置去找会扑空，

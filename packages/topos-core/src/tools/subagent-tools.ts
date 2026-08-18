@@ -1,5 +1,5 @@
 /**
- * 子代理的模型工具面：`subagent_start` / `subagent_ask`。
+ * 子代理的模型工具面：`subagent_start` / `subagent_ask` / `subagent_wait`。
  *
  * **判据只有一条——输入输出比超过十比一才值得。** 这句话必须写进工具描述里让模型看见：
  * 为并行而并行不划算，子代理没有主上下文，方向做错的返工比省下的时间更贵。
@@ -22,7 +22,7 @@ import {
   type ToolResult,
 } from './types.js';
 
-export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_ask'] as const;
+export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_ask', 'subagent_wait'] as const;
 export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 
 /** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
@@ -49,6 +49,17 @@ const START_SCHEMA: ToolInputSchema = {
     },
   },
   required: ['expert', 'task'],
+  type: 'object',
+};
+
+const WAIT_SCHEMA: ToolInputSchema = {
+  properties: {
+    id: {
+      description: '只等这一个。不给就是等当前在飞的全部。',
+      type: 'string',
+    },
+  },
+  required: [],
   type: 'object',
 };
 
@@ -126,7 +137,9 @@ function startTool(options: SubagentToolsOptions): Tool {
           ok: true,
           output:
             `已起子代理 #${running.id}（专家 ${running.expert}，${running.mode}）。` +
-            '它的报告会在完成后出现在你的上下文里——**不要空转等它**，先做别的。',
+            '它的报告完成后会自己出现在你的上下文里。**手头还有别的活就先做别的；' +
+            '没有别的活就调用 `subagent_wait` 等它回来**——不等就收尾的话，' +
+            '这一轮会在它说话之前结束，而用户拿到的是一个没有结论的答复。',
         };
       } catch (error) {
         return failureOf(error);
@@ -156,6 +169,42 @@ function askTool(options: SubagentToolsOptions): Tool {
   };
 }
 
+/**
+ * 等在飞的子代理回来。
+ *
+ * **不返回报告正文**：正文只走「收件箱 → 下一步步首」那一条路
+ * （`composition/subagent-suite.ts` 顶部那条纪律）。两条路都送正文的话，
+ * 模型会收到两份一模一样的结论，而它没有办法分辨那是一件事还是两件事。
+ */
+function waitTool(options: SubagentToolsOptions): Tool {
+  return {
+    description:
+      '等派出去的子代理回来。**派完之后没有别的活就调用它**——不等就收尾的话，' +
+      '这一轮会在专家说话之前结束。它的结论会在下一步开头出现在你的上下文里。',
+    inputSchema: WAIT_SCHEMA,
+    name: 'subagent_wait',
+    async execute(input: unknown): Promise<ToolResult> {
+      const id = stringField(input, 'id');
+      try {
+        const waited = await options.registry.waitFor(
+          id === undefined || id === '' ? undefined : [id],
+        );
+        if (waited.length === 0) {
+          return { ok: true, output: '没有在飞的子代理。' };
+        }
+        return {
+          ok: true,
+          output:
+            `${String(waited.length)} 个子代理已收尾（${waited.join('、')}）。` +
+            '它们的结论在下一步开头给你。',
+        };
+      } catch (error) {
+        return failureOf(error);
+      }
+    },
+  };
+}
+
 export function createSubagentTools(options: SubagentToolsOptions): readonly Tool[] {
-  return [startTool(options), askTool(options)];
+  return [startTool(options), askTool(options), waitTool(options)];
 }
