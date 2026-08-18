@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Button } from 'antd';
 
+import { AgentIcon } from './AgentIcon.js';
+import { expertIdentityOf } from './agent-identity.js';
 import { processState } from './ProcessCard.js';
 import type { DispatchedExpert } from './team-experts.js';
 import styles from './team-board.module.css';
@@ -41,9 +43,14 @@ function ExpertRoster(props: { experts: readonly DispatchedExpert[] }) {
           className={styles.expert}
           data-expert-id={expert.id}
           data-expert-status={expert.status}
+          data-tone={expertIdentityOf(expert.expert).tone}
         >
           <p className={styles.meta}>
-            {expert.expert}
+            <span className={styles.expertFace} aria-hidden="true">
+              <AgentIcon icon={expertIdentityOf(expert.expert).icon} size={15} />
+            </span>
+            {/* 内置专家显示中文名，用户自己写的原样显示标识。 */}
+            <span className={styles.expertName}>{expertIdentityOf(expert.expert).label}</span>
             <span className={styles.topicTag}>{processState(expert.status)}</span>
           </p>
           <p className={styles.content}>{expert.task}</p>
@@ -88,10 +95,15 @@ export function TeamBoard(props: {
             key={entry.seq}
             data-entry-seq={String(entry.seq)}
             data-entry-at={String(entry.at)}
+            data-tone={expertIdentityOf(entry.by).tone}
             className={styles.entry}
           >
             <p className={styles.meta}>
-              {entry.by}
+              {/* 落款也是一位专家：同名同色，一栏结论账里谁写的一眼看得出。 */}
+              <span className={styles.expertFace} aria-hidden="true">
+                <AgentIcon icon={expertIdentityOf(entry.by).icon} size={15} />
+              </span>
+              <span className={styles.expertName}>{expertIdentityOf(entry.by).label}</span>
               <span className={styles.topicTag}>{entry.topic}</span>
             </p>
             <p className={styles.content}>{entry.content}</p>

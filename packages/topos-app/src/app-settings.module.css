@@ -9,6 +9,10 @@
   max-height: min(80vh, 740px);
 }
 
+/*
+ * 左栏是**导航**，不是内容：底色压到极弱的一层，让右边那块看起来是"纸"。
+ * 整块 muted 在暗色下与正文底几乎同色，左右两栏于是糊成一片。
+ */
 .nav {
   width: 176px;
   flex-shrink: 0;
@@ -16,7 +20,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: hsl(var(--muted));
+  background: hsl(var(--foreground) / 0.03);
   border-right: 1px solid hsl(var(--border));
 }
 
@@ -27,14 +31,18 @@
   overflow-y: auto;
 }
 
+/* 标题与内容之间给一条线：没有它，标题会看起来像正文的第一行。 */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin: 0 0 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid hsl(var(--border));
 }
 
 .header strong {
   font-size: 16px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }

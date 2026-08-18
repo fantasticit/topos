@@ -13,6 +13,57 @@
    * 原样不动；而改一处忘一处是迟早的事。
    */
   --danger: 4 74% 52%;
+  /*
+   * 语义色调。**只给图标、标记与细边用**，不做大面积底色——转录一屏十几条过程，
+   * 每条一块彩色底会盖过内容本身（`process-card.module.css` 开头那段裁决）。
+   *
+   * 亮度按 4.5:1 的正文对比选（亮色档 L 在 30%–42%，暗色档 62%–76%），
+   * 因为同一档色既画图标也画那一行小字。档位与 `agent-identity.ts` 的
+   * `AGENT_TONES` 一一对应，多一档少一档两边一起改。
+   */
+  --tone-slate: 220 9% 42%;
+  --tone-blue: 213 85% 40%;
+  --tone-violet: 265 60% 50%;
+  --tone-teal: 178 70% 30%;
+  --tone-amber: 32 90% 36%;
+  --tone-green: 152 65% 30%;
+  --tone-rose: 348 75% 45%;
+  --tone-cyan: 199 85% 33%;
+  --tone-indigo: 232 62% 48%;
+  /*
+   * **尺度**。圆角、阴影、hover 底、焦点环各自只有一套。
+   *
+   * 此前这几样是各文件随手写的字面量：圆角在 4/6/8/10/12/16 之间摇摆，hover 底有
+   * 0.04 也有 0.06，焦点环三处各写一遍。一屏里同一类控件长得不一样，用户读到的是
+   * "这两个东西不是一类"——而它们其实是。
+   *
+   * 命名按**用途**而不是尺寸档次：`--radius-control` 是按钮 / 输入框那一档，
+   * `--radius-panel` 是浮层 / 卡片那一档。换一次视觉语言只改这里。
+   */
+  --radius-chip: 6px;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-panel: 14px;
+  --radius-modal: 16px;
+  --radius-pill: 999px;
+
+  --hover-bg: hsl(var(--foreground) / 0.05);
+  --active-bg: hsl(var(--foreground) / 0.09);
+
+  /* 焦点环走品牌蓝：灰环在灰底上等于没有，而键盘用户全靠它定位。 */
+  --focus-ring: 2px solid hsl(var(--tone-blue) / 0.6);
+  --focus-offset: 2px;
+
+  /*
+   * 三档投影。浮层要"浮起来"靠的是投影而不是描边——一圈更深的边框只会让面板看起来
+   * 像被框住的一块，而不是盖在内容上面的一层。
+   */
+  --shadow-sm: 0 1px 2px hsl(var(--foreground) / 0.06);
+  --shadow-md:
+    0 6px 16px hsl(var(--foreground) / 0.08), 0 2px 6px hsl(var(--foreground) / 0.05);
+  --shadow-lg:
+    0 18px 48px hsl(var(--foreground) / 0.14), 0 4px 12px hsl(var(--foreground) / 0.06);
+
   --motion: 160ms ease;
   --z-raised: 10;
   --z-overlay: 20;
@@ -31,12 +82,85 @@
   --brand: 0 0% 96%;
   --subtle: 0 0% 54%;
   --danger: 4 80% 66%;
+  /* 暗色下同一档要提亮降饱和，否则深色图标糊在 11% 亮度的卡片底上。 */
+  --tone-slate: 220 10% 65%;
+  --tone-blue: 213 90% 70%;
+  --tone-violet: 265 85% 76%;
+  --tone-teal: 175 60% 55%;
+  --tone-amber: 38 92% 62%;
+  --tone-green: 150 55% 58%;
+  --tone-rose: 348 90% 70%;
+  --tone-cyan: 196 85% 62%;
+  --tone-indigo: 232 90% 76%;
   --bg-mask: 0 0% 0% / 0.28;
+  /*
+   * 暗色下投影要更狠、hover 底要更亮：黑底上的黑影看不见，而 5% 的白底在 8% 亮度的
+   * 背景上几乎无感。这两组不是"同一套值换个通道"，必须各调一遍。
+   */
+  --hover-bg: hsl(0 0% 100% / 0.06);
+  --active-bg: hsl(0 0% 100% / 0.1);
+  --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.4);
+  --shadow-md: 0 8px 20px hsl(0 0% 0% / 0.5), 0 2px 6px hsl(0 0% 0% / 0.35);
+  --shadow-lg: 0 22px 54px hsl(0 0% 0% / 0.62), 0 6px 16px hsl(0 0% 0% / 0.4);
+}
+
+/*
+ * **一处把档位接到通道上**。组件只写 `hsl(var(--tone))` 与 `hsl(var(--tone) / 0.14)`，
+ * 不认识具体是哪一档——档位由 `data-tone` 给（`agent-identity.ts` 算出来的那个词）。
+ *
+ * 放在 tokens.css 而不是各 module.css：这是主题定义的一部分，抄两份必然改一处忘一处。
+ */
+[data-tone] {
+  --tone: var(--tone-slate);
+}
+
+[data-tone='blue'] {
+  --tone: var(--tone-blue);
+}
+
+[data-tone='violet'] {
+  --tone: var(--tone-violet);
+}
+
+[data-tone='teal'] {
+  --tone: var(--tone-teal);
+}
+
+[data-tone='amber'] {
+  --tone: var(--tone-amber);
+}
+
+[data-tone='green'] {
+  --tone: var(--tone-green);
+}
+
+[data-tone='rose'] {
+  --tone: var(--tone-rose);
+}
+
+[data-tone='cyan'] {
+  --tone: var(--tone-cyan);
+}
+
+[data-tone='indigo'] {
+  --tone: var(--tone-indigo);
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion: 0.01ms;
+  }
+
+  /*
+   * 关掉所有循环动画（跑着的卡片那条扫光、待办卡那条呼吸的边）。**这不是可选项**：
+   * 前庭失调的人看着一屏呼吸的边框会真的不适，而"还在跑"这件事已经由状态文字与
+   * 图标形状说清楚了。
+   */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
 

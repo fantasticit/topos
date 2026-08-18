@@ -14,13 +14,12 @@ import {
   type ModelTransport,
   type ProcessContext,
   type ToolPreDecision,
-  type SandboxSelector,
   type ToolPreExecutePayload,
   type WorkspaceContext,
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
 
-import { HOST_PROMPT_DIRS } from './prompts.js';
+import { hostPromptDirs, rememberUserName } from './user-prompt.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { userArtifactRowsOf } from './library-rpc.js';
 import { replayHistoryInto } from './history-replay.js';
@@ -63,68 +62,19 @@ import {
 } from './types.js';
 import { decideWriteLock, pathOfInput, createWriteLockMap } from './write-lock.js';
 
-export interface HostOptions {
-  readonly home: string;
-  /**
-   * 用户主目录（`~`）。新建工作空间的缺省落点 `~/topos/<id>` 从它算。
-   *
-   * **测试必须显式给**：不给就取 `os.homedir()`，用例会真的在开发者的主目录下
-   * 建出目录并往里写文件。这不是假设——`@topos/core` 自己推缺省落点的那一版
-   * 就是这么把十二条用例弄红的。
-   */
-  readonly homedir?: string | undefined;
-  readonly userId?: string | undefined;
-  readonly maxConcurrentRuns?: number | undefined;
-  readonly maxSubprocesses?: number | undefined;
-  readonly pid?: number | undefined;
-  readonly driver?: RunDriver | undefined;
-  /**
-   * 覆盖模型传输层。**测试注入的就是它**，生产按当前模型档案现造。
-   *
-   * 与命令行的 `openProcess({ modelTransport })` 同规矩：不给这个口子，
-   * "这次到底把哪些工具发给了模型"就只能靠一个真的端点才验得出来，
-   * 而那正是最该被自动化守住的一件事。
-   */
-  readonly transport?: ModelTransport | undefined;
-  /** 环境表。**可选能力的开关从这里读**，缺省取 `process.env`。 */
-  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
-  /**
-   * 沙箱接缝。缺省按平台自动组链（core 的 `'auto'`）。
-   *
-   * **测试注入的就是它**：这台机器上沙箱是可用的，于是"沙箱不可用之后会怎样"
-   * 那一整条路（工具当场失败 → `never-ran` → 终止运行 → 补一句该配什么）
-   * 在本机根本走不到。而那条路正是 Windows 用户实测撞上的那一条。
-   */
-  readonly sandbox?: SandboxSelector | undefined;
-}
-
-/**
- * 可选能力的开关：**缺省全开**，显式关掉才关。
- *
- * 键名与命令行那边**刻意同名**：同一台机器上两个宿主对同一句话的理解必须一致，
- * 否则用户会遇到"命令行里关掉了，桌面上还开着"。两份常量各自定义而不共享，
- * 是因为它们分别是两个宿主自己的环境契约（`@topos/core` 不读环境变量）。
+/*
+ * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
+ * 几个宿主入口都从 `host.js` 取它，改 import 路径与这次改动无关。
  */
-export const HOST_ENV_KEYS = {
-  work: 'TOPOS_WORK',
-  subagent: 'TOPOS_SUBAGENT',
-  workflow: 'TOPOS_WORKFLOW',
-  team: 'TOPOS_TEAM',
-  skillInstall: 'TOPOS_SKILL_INSTALL',
-} as const;
+export type { HostOptions } from './host-options.js';
+import type { HostOptions } from './host-options.js';
 
-/** 关得掉：`0` / `false` / `off` / 空串都算关。其余（含没设）算开。 */
-export function capabilityEnabled(
-  env: Readonly<Record<string, string | undefined>>,
-  key: string,
-): boolean {
-  const raw = env[key];
-  if (raw === undefined) {
-    return true;
-  }
-  const normalized = raw.trim().toLowerCase();
-  return normalized !== '0' && normalized !== 'false' && normalized !== 'off' && normalized !== '';
-}
+/*
+ * 可选能力的开关与判定搬到了 `host-capabilities.ts`（本文件已到有效行上限）。
+ * **从这里转出一次**：`run-driver.ts` 与几个用例都从 `host.js` 取它们，
+ * 改 import 路径与这次改动无关，白白扩大 diff。
+ */
+export { capabilityEnabled, HOST_ENV_KEYS } from './host-capabilities.js';
 
 export type FrameListener = (envelope: AgentEnvelope) => void;
 
@@ -353,6 +303,11 @@ export class ToposHost {
     writeDesktopConfig(this.process.home, { appearance });
   }
 
+  /** 记住用户希望被怎么称呼。配置与那一节提示词一起写，见 `rememberUserName`。 */
+  async rememberName(displayName: string): Promise<void> {
+    await rememberUserName(this.process.home, displayName);
+  }
+
   async saveSkin(skin: StoredSkin): Promise<void> {
     writeUserSkin(this.process.home, skin);
   }
@@ -431,7 +386,7 @@ export class ToposHost {
     const workspace = await openWorkspaceContext(this.process, {
       userId: this.userId,
       workspaceId,
-      promptDirs: HOST_PROMPT_DIRS,
+      promptDirs: hostPromptDirs(this.process.home),
     });
     this.workspaces.set(workspaceId, workspace);
     return workspace;
@@ -481,7 +436,7 @@ export class ToposHost {
       ...(name === undefined ? {} : { name }),
       createIfMissing: true,
       root: target,
-      promptDirs: HOST_PROMPT_DIRS,
+      promptDirs: hostPromptDirs(this.process.home),
     });
     /*
      * 目录要真的建出来：只登记一个不存在的路径，用户按界面上显示的位置去找会扑空，

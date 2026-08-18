@@ -33,6 +33,14 @@ export interface DesktopAppearance {
 export interface DesktopConfig {
   /** 用户目录名。缺省即内置默认。 */
   readonly user?: string | undefined;
+  /**
+   * **用户希望被怎么称呼**。与 `user` 是两件事：那个是数据落在哪个目录下的作用域名，
+   * 改它等于换一个人；这个只是称呼，改它谁的数据都不动。
+   *
+   * 它同时是"引导走没走完"的判据之一（`Onboarding`），并由 `user-prompt.ts` 写成
+   * 一节提示词——只存在配置里的话，那一步就是白问的。
+   */
+  readonly displayName?: string | undefined;
   /** 上次选中的工作区。**app 自己的状态**，不读命令行的 `cli/selection.json`。 */
   readonly workspaceId?: string | undefined;
   readonly appearance?: DesktopAppearance | undefined;
@@ -60,12 +68,16 @@ export function readDesktopConfig(home: string): DesktopConfig {
   try {
     const parsed = JSON.parse(raw) as {
       user?: unknown;
+      displayName?: unknown;
       workspaceId?: unknown;
       appearance?: unknown;
     };
     const appearance = appearanceOf(parsed.appearance);
     return {
       ...(nonBlank(parsed.user) === undefined ? {} : { user: nonBlank(parsed.user) }),
+      ...(nonBlank(parsed.displayName) === undefined
+        ? {}
+        : { displayName: nonBlank(parsed.displayName) }),
       ...(nonBlank(parsed.workspaceId) === undefined
         ? {}
         : { workspaceId: nonBlank(parsed.workspaceId) }),
@@ -99,12 +111,25 @@ function appearanceOf(value: unknown): DesktopAppearance | undefined {
   return Object.keys(appearance).length === 0 ? undefined : appearance;
 }
 
+/**
+ * 称呼这一项怎么并。**空白视同清空**，而"没传"是不动它——两者不能混：
+ * 前者是用户把名字删了，后者是这次调用根本不关心称呼（比如只记一次工作区选择）。
+ */
+function displayNamePatch(value: string | undefined): { displayName?: string | undefined } {
+  if (value === undefined) {
+    return {};
+  }
+  return { displayName: nonBlank(value) };
+}
+
 export function writeDesktopConfig(home: string, patch: DesktopConfig): void {
   const file = desktopConfigFile(home);
   const current = readDesktopConfig(home);
   const merged: DesktopConfig = {
     ...current,
     ...patch,
+    // 全是空格的称呼当作"没填"：写进去之后模型会收到一节空称呼的提示词。
+    ...displayNamePatch(patch.displayName),
     appearance:
       patch.appearance === undefined
         ? current.appearance

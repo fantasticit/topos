@@ -25,17 +25,23 @@
   background: hsl(var(--foreground) / 0.04);
   border: 1px solid hsl(var(--border));
   border-radius: 24px;
-  box-shadow: 0 8px 28px hsl(var(--foreground) / 0.06);
+  box-shadow: var(--shadow-md);
   padding: 0;
-  transition: border-color var(--motion);
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
 }
 
 :global(html[data-bg-image='on']) .form {
   background: hsl(var(--card) / 0.86);
 }
 
+/* 光标在里面时把边框点亮：这一框是整个界面唯一的输入口，它得看得出"轮到你了"。 */
 .form:focus-within {
-  border-color: hsl(var(--foreground) / 0.18);
+  border-color: hsl(var(--tone-blue) / 0.45);
+  box-shadow:
+    var(--shadow-md),
+    0 0 0 3px hsl(var(--tone-blue) / 0.1);
 }
 
 .menu {
@@ -46,7 +52,8 @@
   gap: 8px;
   margin-bottom: 8px;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lg);
   padding: 8px;
   background: hsl(var(--card));
 }
@@ -56,7 +63,7 @@
   text-align: left;
   padding: 8px 10px;
   min-height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   color: inherit;
   transition: background-color var(--motion);
@@ -64,14 +71,67 @@
 
 .menu button:hover,
 .menu button:active {
-  background: hsl(var(--muted));
+  background: var(--hover-bg);
   border-width: var(--ant-btn-border-width);
   border-style: var(--ant-btn-border-style);
 }
 
 .menu button:focus-visible {
-  outline: 2px solid hsl(var(--foreground) / 0.28);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+ * 发送键：整屏最重要的那一下。
+ *
+ * 它此前是 antd 的圆形主按钮、没有任何交互质感——按下去和没按下去长得一样。这里只加
+ * 手感（浮起、按下、禁用），**不碰主色**：主色接的是品牌色，改它等于界面上出现两种主色
+ * （`antd-theme.ts` 那条裁决）。
+ */
+/*
+ * **宽高必须一起赢。** antd 的圆钮靠 `border-radius: 50%`，圆不圆取决于它是不是正方形。
+ * 此前这里只写 `.send`（0-1-0），高度赢了、宽度输给了 antd 的
+ * `.ant-btn-icon-only.ant-btn-circle`（0-2-0）——36 高配 32 宽，于是它成了个椭圆。
+ * 选择器提到 0-3-0 让两条一起生效。
+ */
+.send:global(.ant-btn.ant-btn-circle) {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+}
+
+.send {
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow var(--motion),
+    transform var(--motion);
+}
+
+.send:hover:not(:disabled) {
+  box-shadow: var(--shadow-md);
+}
+
+.send:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.send:disabled {
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+/* 正在跑的时候它是"停止"：一圈呼吸的描边说明这一下会打断什么。 */
+.send[data-composer-send='stop'] {
+  animation: send-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes send-pulse {
+  50% {
+    box-shadow:
+      var(--shadow-sm),
+      0 0 0 5px hsl(var(--tone-blue) / 0.16);
+  }
 }
 
 .body {

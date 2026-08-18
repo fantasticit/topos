@@ -7,5 +7,5 @@
   color: hsl(var(--foreground) / 0.7);
   background: hsl(var(--card));
   border-color: hsl(var(--brand) / 0.45);
-  box-shadow: 0 4px 16px hsl(var(--foreground) / 0.08);
+  box-shadow: var(--shadow-md);
 }

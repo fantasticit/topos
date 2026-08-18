@@ -21,6 +21,8 @@ export function AppSettings(props: {
   skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
   models?: readonly ListedModel[];
+  /** 这一刻在用的那个模型档案。**不给即不标**——猜一个"当前"比不标更糟。 */
+  currentModelId?: string | null | undefined;
   lastError?: string;
   onSaveModel?: (draft: Record<string, unknown>) => void;
   /** 当前指定给看图用的模型档案；`onPickVision` 不给即不摆那个入口。 */
@@ -92,6 +94,9 @@ export function AppSettings(props: {
           {pane === 'model' ? (
             <ModelCenter
               models={models}
+              {...(props.currentModelId === undefined
+                ? {}
+                : { currentModelId: props.currentModelId })}
               {...(props.onSaveModel === undefined ? {} : { onSaveModel: props.onSaveModel })}
               {...(props.visionId === undefined ? {} : { visionId: props.visionId })}
               {...(props.onPickVision === undefined ? {} : { onPickVision: props.onPickVision })}

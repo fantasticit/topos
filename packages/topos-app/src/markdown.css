@@ -1,0 +1,275 @@
+/*
+ * **一份 markdown 样式，三处共用。**
+ *
+ * 模型写的正文出现在三个地方：转录里的助手回复、过程卡展开后的详情、以及"等你回答"
+ * 那张请求卡。它们此前各写各的——代码块的外框只有转录里有，另外两处是裸文字；同一段
+ * markdown 在三个位置长成三个样子。判据统一成 `data-md="true"`（三处早就都有这个标记）。
+ *
+ * 这份文件是**全局 CSS 而不是 CSS Module**：选择器要能落到 Streamdown 生成的 DOM 上
+ * （`[data-streamdown='code-block']` 那一层），而模块化的类名压根够不着第三方结构。
+ *
+ * ## 为什么要自己写代码块的壳
+ *
+ * Streamdown 按 Tailwind 排版（`rounded-xl border border-border bg-sidebar p-2`、
+ * token 颜色写成 `text-[var(--sdm-c)]`）。本仓库没有 Tailwind，那些类名全是死字符串：
+ * 代码块没有外框、**高亮出来的颜色也落不到字上**（Shiki 把色值放进行内的
+ * `--sdm-c` / `--shiki-dark` 变量，靠 Tailwind 那两个类去读）。所以这里做两件事：
+ * 补外壳，把那两个变量接到 `color` 上。
+ */
+
+[data-md] {
+  font-size: 14px;
+  line-height: 1.7;
+  color: hsl(var(--foreground));
+}
+
+[data-md] > *:first-child {
+  margin-top: 0;
+}
+
+[data-md] > *:last-child {
+  margin-bottom: 0;
+}
+
+[data-md] p {
+  margin: 0 0 0.85em;
+}
+
+[data-md] h1,
+[data-md] h2,
+[data-md] h3,
+[data-md] h4 {
+  margin: 1.15em 0 0.5em;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+
+[data-md] h1 {
+  font-size: 1.22em;
+}
+
+[data-md] h2 {
+  font-size: 1.08em;
+}
+
+[data-md] h3,
+[data-md] h4 {
+  font-size: 1em;
+}
+
+[data-md] strong,
+[data-md] [data-streamdown='strong'] {
+  font-weight: 600;
+}
+
+[data-md] a {
+  color: hsl(var(--tone-blue));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+[data-md] ul,
+[data-md] ol {
+  margin: 0 0 0.85em;
+  padding-left: 1.35em;
+}
+
+[data-md] li {
+  margin: 0.28em 0;
+}
+
+[data-md] li::marker {
+  color: hsl(var(--foreground) / 0.45);
+}
+
+[data-md] blockquote {
+  margin: 0.9em 0;
+  padding: 0 0 0 12px;
+  border-left: 3px solid hsl(var(--tone-blue) / 0.35);
+  color: hsl(var(--foreground) / 0.72);
+}
+
+[data-md] hr {
+  border: 0;
+  border-top: 1px solid hsl(var(--foreground) / 0.1);
+  margin: 1.15em 0;
+}
+
+/* ── 行内代码 ─────────────────────────────────────────────── */
+
+[data-md] code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em;
+}
+
+[data-md] :not(pre) > code,
+[data-md] [data-streamdown='inline-code'] {
+  padding: 0.12em 0.4em;
+  border-radius: 5px;
+  background: hsl(var(--foreground) / 0.07);
+  color: hsl(var(--foreground) / 0.88);
+}
+
+/* ── 代码块 ───────────────────────────────────────────────── */
+
+[data-md] [data-streamdown='code-block'],
+[data-md] [data-streamdown='mermaid-block'] {
+  display: flex;
+  flex-direction: column;
+  margin: 0.9em 0;
+  border: 1px solid hsl(var(--foreground) / 0.1);
+  border-radius: 10px;
+  background: hsl(var(--muted));
+  overflow: hidden;
+}
+
+/*
+ * Streamdown 给代码块写死 `contain-intrinsic-size: auto 200px`（行内样式，压过
+ * 普通规则）。短代码下面因此空出 200px——那正是当初把整个代码块换成裸 `pre` 的起因，
+ * 而那次换掉的代价是高亮一起丢了。这里只关掉预留高度，壳跟着正文走。
+ */
+[data-md] [data-streamdown='code-block'] {
+  content-visibility: visible !important;
+  contain-intrinsic-size: none !important;
+}
+
+/* 头一行：语言名。它是标签，不是标题——压到最小、最淡。 */
+[data-md] [data-streamdown='code-block-header'],
+[data-md] [data-streamdown='mermaid-block'] > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid hsl(var(--foreground) / 0.07);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: hsl(var(--foreground) / 0.45);
+}
+
+[data-md] [data-streamdown='code-block-body'] {
+  overflow-x: auto;
+  padding: 12px 14px;
+}
+
+[data-md] [data-streamdown='code-block'] pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+[data-md] [data-streamdown='code-block'] pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+}
+
+/*
+ * **把 Shiki 的色值接到字上。**
+ *
+ * Shiki 一次出两套色，写成每个 token 上的 `--sdm-c`（亮）与 `--shiki-dark`（暗）。
+ * 读它们的本来是两个 Tailwind 类，而这里没有 Tailwind——不接的话高亮"跑完了"，
+ * 屏幕上仍是一色的灰。
+ */
+/*
+ * **每一行是一个 `span`，得自己变成块。** Shiki 把一行包成一个 span，靠它自己那份
+ * CSS（`.line { display: block }`）换行；那份 CSS 没有随组件进来，于是二十行代码
+ * 挤成了一行——实测就是这个样子。只对 `code` 的**直接子节点**生效：里层的 token
+ * span 必须留在行内，否则每个关键字都会独占一行。
+ */
+[data-md] [data-streamdown='code-block'] pre code > span {
+  display: block;
+  min-height: 1.6em;
+}
+
+[data-md] [data-streamdown='code-block'] pre code span {
+  color: var(--sdm-c, inherit);
+}
+
+:root[data-scheme='dark'] [data-md] [data-streamdown='code-block'] pre code span {
+  color: var(--shiki-dark, var(--sdm-c, inherit));
+}
+
+/* 围栏还没闭合时（流式）Streamdown 会先摆一个骨架，别让它塌成一条缝。 */
+[data-md] [data-streamdown='code-block-skeleton'] {
+  min-height: 2.6em;
+}
+
+/* ── Mermaid 图 ──────────────────────────────────────────── */
+
+[data-md] [data-streamdown='mermaid'] {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 14px 12px;
+  overflow: auto;
+}
+
+[data-md] [data-streamdown='mermaid'] > div {
+  width: 100%;
+  min-height: 0;
+}
+
+/*
+ * **把图的"自适应缩放"关掉。**
+ *
+ * Streamdown 的图容器自带 pan/zoom：它按 Tailwind 的 `flex-1` / `min-h-28` 假设算出
+ * 一个初始缩放，写成行内 `transform: scale(...)`。这里没有 Tailwind，那些假设全落空，
+ * 于是它把图缩到一半，外面留出等高的空白（实测：容器 434px、图 214px）。
+ *
+ * `useMaxWidth` 已经让图跟着容器宽度走，缩放本来就不需要。行内样式只能用 `!important`
+ * 压过去。
+ */
+[data-md] [data-streamdown='mermaid'] [style*='scale'] {
+  transform: none !important;
+}
+
+/* 图跟着容器宽度走，且不许把整段版式撑破。 */
+[data-md] [data-streamdown='mermaid'] svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* ── 表格 ─────────────────────────────────────────────────── */
+
+[data-md] [data-streamdown='table-wrapper'] {
+  overflow-x: auto;
+  margin: 0.9em 0;
+  border: 1px solid hsl(var(--foreground) / 0.1);
+  border-radius: 10px;
+}
+
+[data-md] table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 13px;
+}
+
+[data-md] th,
+[data-md] td {
+  padding: 8px 12px;
+  border-bottom: 1px solid hsl(var(--foreground) / 0.08);
+  text-align: left;
+  vertical-align: top;
+}
+
+[data-md] th {
+  background: hsl(var(--foreground) / 0.04);
+  font-weight: 600;
+}
+
+[data-md] tr:last-child td {
+  border-bottom: 0;
+}
+
+/* 过程卡的详情区压一号：那是记录，不是正文。 */
+[data-process-detail='markdown'][data-md] {
+  font-size: 13px;
+  line-height: 1.65;
+}

@@ -105,13 +105,19 @@ describe('过程卡片', () => {
     );
   });
 
-  it('过程区按 kind 分卡，subagent 不再空标签', () => {
+  it('过程区按 kind 分卡，子代理摆内置专家的中文名', () => {
     render(<ProcessCard row={subagentRow} />);
     expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(
       'running',
     );
     const title = document.querySelector('[data-process-title]');
-    expect(title?.getAttribute('data-process-title')).toBe('researcher');
+    expect(title?.getAttribute('data-process-title')).toBe('调研员');
+  });
+
+  it('用户自己写的专家原样显示标识——硬造中文名比露出标识更糟', () => {
+    render(<ProcessCard row={{ ...subagentRow, name: 'sre-oncall' }} />);
+    const title = document.querySelector('[data-process-title]');
+    expect(title?.getAttribute('data-process-title')).toBe('sre-oncall');
   });
 
   it('缺专家名时标题回退到 preview，不把唯一正文藏进空 details', () => {

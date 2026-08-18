@@ -104,6 +104,22 @@ export interface PluginRow {
 }
 
 export interface LiveState {
+  /**
+   * 用户希望被怎么称呼（`desktop/config.json` 的 `displayName`）。**空串即还没问过**——
+   * 引导页的第一步就看它。与 `ListedModel.displayName` 不是一回事，因此另起一个名字。
+   */
+  readonly userName: string;
+  /**
+   * **首轮拉取走完了没有。**
+   *
+   * `connected` 只说通道通了，不说数据到了：`bootstrapHost` 先发连接、随后才逐个去问
+   * 工作区、模型、桌面设置。那几百毫秒里三样都是空，而"还没问过"与"问过了确实是空"
+   * 在状态里长得一模一样——引导页于是整整齐齐地闪一下（用户实测到的就是这个）。
+   *
+   * 因此另立一个字段，而不是拿"某样数据非空"去推：一台真的什么都没有的新机器，
+   * 那种推法永远推不出"问完了"。
+   */
+  readonly bootstrapped: boolean;
   readonly sessions: readonly UiSession[];
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
   readonly workspaces: readonly ListedWorkspace[];
@@ -167,6 +183,9 @@ export type LiveAction =
     }
   | {
       readonly type: 'hydrate';
+      readonly userName?: string | undefined;
+      /** 首轮拉取走完时置一次。**只置不清**——断线重连不该让引导页重新闪一遍。 */
+      readonly bootstrapped?: true | undefined;
       readonly openedWorkspaceId?: string | undefined;
       readonly sessions?: readonly UiSession[];
       readonly workspaces?: readonly ListedWorkspace[];
@@ -240,6 +259,8 @@ export function emptyLive(): LiveState {
     workflows: [],
     plugins: [],
     openedWorkspaceId: null,
+    userName: '',
+    bootstrapped: false,
     connected: false,
     lastErrorCode: '',
     lastErrorSessionId: '',

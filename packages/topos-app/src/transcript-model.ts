@@ -2,12 +2,23 @@ import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 
 import { requestOutcomeOf, requestStatusOf, type RequestOutcomeEntry } from './pending-request.js';
+import { upsertNamed } from './transcript-rows.js';
+import { applyWorkDelta, applyWorkFocus } from './transcript-work.js';
 import { MUTED_NOTICES, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
 import { toolInputFieldsOf } from './tool-input.js';
 
 export type GuiRowKind =
-  'text' | 'think' | 'tool' | 'task' | 'subagent' | 'workflow' | 'unknown' | 'request' | 'notice';
+  | 'text'
+  | 'think'
+  | 'tool'
+  | 'task'
+  | 'subagent'
+  | 'workflow'
+  | 'artifact'
+  | 'unknown'
+  | 'request'
+  | 'notice';
 export type GuiRowRole = 'user' | 'assistant';
 
 export interface GuiRow {
@@ -49,6 +60,13 @@ export interface GuiRow {
   readonly argsText?: string | undefined;
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
+  /**
+   * 产物有多大（`artifact.published` 的 `bytes`）。
+   *
+   * 与 `argBytes` 分开：那个是"入参正在传输"的一行状态，这个是一件已经落库的东西的
+   * 大小。混用会让「接收入参 8.2 KB」和「这份文件 8.2 KB」变成同一个字段。
+   */
+  readonly bytes?: number | undefined;
   readonly focused?: boolean | undefined;
   /**
    * 这件事**谁在干**：`self` / `job` / `subagent` / `member` / `user`
@@ -233,6 +251,9 @@ function applyEvent(
   if (event.type === 'work.focus') {
     return applyWorkFocus(state, seq, seen, event);
   }
+  if (event.type === 'artifact.published') {
+    return applyArtifact(state, seq, seen, event);
+  }
   if (
     event.type === 'subagent.started' ||
     event.type === 'subagent.status' ||
@@ -405,52 +426,6 @@ function upsertTool(
   return { rows, lastSeq: seq, seen };
 }
 
-function applyWorkDelta(
-  state: TranscriptState,
-  seq: number,
-  seen: ReadonlySet<number>,
-  event: Record<string, unknown>,
-): TranscriptState {
-  let rows =
-    event.reset === true ? state.rows.filter((row) => row.kind !== 'task') : [...state.rows];
-  for (const item of asObjects(event.added)) {
-    rows = upsertNamed(rows, taskRowOf(item, seq));
-  }
-  for (const item of asObjects(event.changed)) {
-    rows = upsertNamed(rows, taskRowOf(item, seq));
-  }
-  const removed = new Set(
-    (Array.isArray(event.removed) ? event.removed : []).filter(
-      (id): id is string => typeof id === 'string',
-    ),
-  );
-  if (removed.size > 0) {
-    rows = rows.filter((row) => row.kind !== 'task' || !removed.has(row.id.slice('task-'.length)));
-  }
-  return { rows, lastSeq: seq, seen };
-}
-
-function applyWorkFocus(
-  state: TranscriptState,
-  seq: number,
-  seen: ReadonlySet<number>,
-  event: Record<string, unknown>,
-): TranscriptState {
-  const focusId = typeof event.id === 'string' ? event.id : '';
-  const rows = state.rows
-    .filter((row) => row.kind !== 'workflow')
-    .map((row) => {
-      if (row.kind !== 'task') {
-        return row;
-      }
-      return {
-        ...row,
-        focused: focusId !== '' && row.id === `task-${focusId}`,
-      };
-    });
-  return { rows, lastSeq: seq, seen };
-}
-
 function applySubagent(
   state: TranscriptState,
   seq: number,
@@ -505,50 +480,41 @@ function applySubagent(
   };
 }
 
-function taskRowOf(item: Record<string, unknown>, seq: number): GuiRow | undefined {
-  if (typeof item.id !== 'string' || typeof item.title !== 'string') {
-    return undefined;
+/**
+ * 一件产物落成转录里的一行。**位置即归属**：它出现在产出它的那一轮里。
+ *
+ * 此前桌面端根本不消费这个事件（命令行早就消费了），产物一律从资料库按会话查出来再
+ * 整批挂到最后一个助手块上——那按定义就是"永远跟着最新一轮"，用户看到的是上一轮的
+ * 文件在这一轮又出现一遍。
+ *
+ * 行标识取产物标识：**同一件只一行**。重连重放会把同一条 `artifact.published` 再送
+ * 一遍，而按 `seq` 去重挡不住它（重放帧走的是另一个 `runId`）。
+ */
+function applyArtifact(
+  state: TranscriptState,
+  seq: number,
+  seen: ReadonlySet<number>,
+  event: Record<string, unknown>,
+): TranscriptState {
+  const view = typeof event.artifact === 'object' && event.artifact !== null ? event.artifact : {};
+  const artifact = view as Record<string, unknown>;
+  const id = typeof artifact.id === 'string' ? artifact.id : '';
+  if (id === '') {
+    return { rows: state.rows, lastSeq: seq, seen };
   }
-  const status = typeof item.status === 'string' ? item.status : undefined;
-  const done = status === 'done' || status === 'failed' || status === 'cancelled';
-  const blocked = typeof item.blocked === 'object' && item.blocked !== null ? item.blocked : {};
-  const blockedKind = (blocked as { kind?: unknown }).kind;
   return {
-    id: `task-${item.id}`,
-    kind: 'task',
-    seq,
-    frozen: done,
-    preview: item.title,
-    ...(typeof item.detail === 'string' ? { text: item.detail } : {}),
-    ...(status === undefined ? {} : { status }),
-    // 协议已经把这三样发过来了，投影里丢掉它们，界面就再也拿不回来。
-    ...(typeof item.assignee === 'string' ? { assignee: item.assignee } : {}),
-    ...(typeof item.parentId === 'string' ? { parentId: item.parentId } : {}),
-    ...(typeof blockedKind === 'string' ? { blockedKind } : {}),
+    rows: upsertNamed(state.rows, {
+      id: `artifact-${id}`,
+      kind: 'artifact',
+      seq,
+      frozen: true,
+      name: typeof artifact.name === 'string' ? artifact.name : id,
+      ...(typeof artifact.bytes === 'number' ? { bytes: artifact.bytes } : {}),
+      ...(typeof artifact.locator === 'string' ? { locator: artifact.locator } : {}),
+    }),
+    lastSeq: seq,
+    seen,
   };
-}
-
-function upsertNamed(rows: readonly GuiRow[], next: GuiRow | undefined): GuiRow[] {
-  if (next === undefined) {
-    return [...rows];
-  }
-  const copy = [...rows];
-  const index = copy.findIndex((row) => row.id === next.id);
-  if (index === -1) {
-    copy.push(next);
-  } else {
-    copy[index] = { ...copy[index], ...next };
-  }
-  return copy;
-}
-
-function asObjects(value: unknown): Record<string, unknown>[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.filter(
-    (item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
-  );
 }
 
 function knownType(type: string): boolean {
@@ -631,6 +597,13 @@ function rowHasSurface(row: GuiRow): boolean {
    * 挂在工具行上的审批也靠这一条：宿主行不可见时它挂不上去（`AppTranscript`）。
    */
   if (row.kind === 'tool') {
+    return true;
+  }
+  /*
+   * 产物行的正文就是**它的名字**——没有 `preview` 也没有 `text`，兜底那条会把它滤掉，
+   * 而那正是"这一轮产出了什么"唯一的痕迹。
+   */
+  if (row.kind === 'artifact') {
     return true;
   }
   return (row.preview ?? row.text ?? '').trim() !== '';

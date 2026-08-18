@@ -24,6 +24,8 @@ import {
   topbarThreadOf,
 } from './app-flows.js';
 import { AppSidebar } from './AppSidebar.js';
+import { Onboarding } from './Onboarding.js';
+import { missingSteps } from './onboarding-steps.js';
 import { ConnectorsPane, Launchpad } from './AppPanes.js';
 import { TranscriptPane } from './AppTranscript.js';
 import { ScrollToLatest } from './ScrollToLatest.js';
@@ -41,7 +43,13 @@ import {
   type AppAction,
   type LaunchpadAsset,
 } from './app-state.js';
-import { assetsOf, createWorkspace, loadWorkspaceScope, interruptTurn } from './host-commands.js';
+import {
+  assetsOf,
+  createWorkspace,
+  loadWorkspaceScope,
+  interruptTurn,
+  rememberName,
+} from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   type ListedAsset,
@@ -176,15 +184,52 @@ export function App(props: AppProps) {
     workspaceId,
     dispatchLive,
   );
+  /*
+   * **不知道的那几件事先问清楚。**
+   *
+   * 判据是数据本身（`missingSteps`）而不是一个"走过引导没有"的标记：标记会在数据被
+   * 删掉之后继续说"走过了"，用户于是掉进一个发消息就报错、而错误与"你还没配模型"
+   * 之间毫无联系的界面。三项各判各的，齐了就完全不出现。
+   *
+   * **只在连上宿主之后判**：没连上时 `workspaces` / `models` 恒为空，那会让一次
+   * 掉线看起来像"你还没配过任何东西"。
+   */
+  const onboarding =
+    live.connected && live.bootstrapped && bridge !== undefined
+      ? missingSteps({ displayName: live.userName, workspaces, models })
+      : [];
   return (
     <ConfigProvider
       theme={antdTheme(state.scheme, state.typeSize, wallpaper, surface)}
       button={{ autoInsertSpace: false }}
     >
+      {onboarding.length === 0 ? null : (
+        <Onboarding
+          displayName={live.userName}
+          workspaces={workspaces}
+          models={models}
+          onSaveName={(displayName) => {
+            if (bridge !== undefined) {
+              void rememberName(bridge, displayName, dispatchLive);
+            }
+          }}
+          onCreateWorkspace={(workspaceId) => {
+            if (bridge !== undefined) {
+              void createWorkspace(bridge, workspaceId, dispatchLive);
+            }
+          }}
+          onSaveModel={(draft) => {
+            if (bridge !== undefined) {
+              void saveModel(bridge, draft, dispatchLive);
+            }
+          }}
+        />
+      )}
       <Shell
         state={{ ...state, sessions }}
         dispatch={dispatch}
         assets={assets}
+        userName={live.userName}
         transcript={transcript ?? emptyTranscript()}
         liveConnected={live.connected}
         workspaces={workspaces}
@@ -309,6 +354,8 @@ function Shell(props: {
   state: AppState;
   dispatch: (action: AppAction) => void;
   assets: readonly LaunchpadAsset[];
+  /** 用户希望被怎么称呼。起始页拿它打招呼；空串即还没填过。 */
+  userName: string;
   transcript: TranscriptState;
   liveConnected: boolean;
   workspaces: readonly ListedWorkspace[];
@@ -426,7 +473,7 @@ function Shell(props: {
             {props.composerPlacement === 'launchpad' ? (
               <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
                 {error}
-                <Launchpad />
+                <Launchpad userName={props.userName} />
                 {composer}
               </div>
             ) : (
@@ -487,6 +534,7 @@ function Shell(props: {
           skins={state.skins}
           dispatch={dispatch}
           models={props.models}
+          currentModelId={props.currentModelId}
           lastError={props.lastError}
           onSaveModel={props.onSaveModel}
           {...(props.actions === undefined ? {} : { onPickVision: props.actions.pickVisionModel })}

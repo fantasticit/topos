@@ -41,19 +41,3 @@ export function rotateAssets<T>(items: readonly T[], offset: number): readonly T
   const shift = ((offset % items.length) + items.length) % items.length;
   return [...items.slice(shift), ...items.slice(0, shift)];
 }
-
-export function avatarInitialOf(name: string): string {
-  const trimmed = name.trim();
-  if (trimmed === '') {
-    return '?';
-  }
-  return [...trimmed][0] ?? '?';
-}
-
-export function avatarToneOf(name: string): number {
-  let hash = 0;
-  for (const ch of name) {
-    hash = (hash + ch.charCodeAt(0)) % 3;
-  }
-  return hash;
-}

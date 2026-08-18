@@ -1,0 +1,135 @@
+/*
+ * 引导页：**整屏只有这一件事**。
+ *
+ * 不做成叠在主界面上的对话框——背后那个还没配好的界面（空侧栏、点了会报错的输入框）
+ * 会一起露出来，而用户此刻恰恰不该去点它。
+ */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+  overflow: auto;
+  background: hsl(var(--background));
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: min(560px, 100%);
+  padding: 32px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-modal);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-lg);
+}
+
+/* 模型那一步要摆下整套模型中心，给它更宽的一张卡。 */
+.screen[data-onboarding='model'] .card {
+  width: min(880px, 100%);
+}
+
+/* ── 进度 ─────────────────────────────────────────────── */
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.05);
+  font-size: 12px;
+  color: hsl(var(--foreground) / 0.5);
+}
+
+/* 走到的这一格是实的，走过的打勾，没到的留在灰里——三档必须分得开。 */
+.dot[data-state='current'] {
+  background: hsl(var(--tone-blue) / 0.14);
+  color: hsl(var(--tone-blue));
+  font-weight: 600;
+}
+
+.dot[data-state='done'] {
+  background: hsl(var(--tone-green) / 0.12);
+  color: hsl(var(--tone-green));
+}
+
+.dotLabel {
+  white-space: nowrap;
+}
+
+/* ── 头部 ─────────────────────────────────────────────── */
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: var(--radius-card);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: hsl(var(--foreground));
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+/* ── 正文 ─────────────────────────────────────────────── */
+
+.body {
+  display: flex;
+  flex-direction: column;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 模型中心是整块面板，给它自己的滚动区，别把卡片撑出屏幕。 */
+.embed {
+  max-height: min(56vh, 520px);
+  overflow: auto;
+}
+
+/*
+ * 「先跳过」压到最轻：它是出口，不是选项。只有称呼那一步有——没有工作区与模型时
+ * 这个界面事实上不能用，给一个跳过按钮等于把人往报错里领。
+ */
+.skip {
+  align-self: center;
+  color: hsl(var(--foreground) / 0.45);
+}

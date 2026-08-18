@@ -18,10 +18,17 @@ import type { PluginAuditView } from './plugin-commands.js';
 import type { ListedAsset } from './live-state.js';
 import styles from './app-panes.module.css';
 
-export function Launchpad() {
+/**
+ * 起始页。**填过称呼就用它打招呼**——引导页问的那一句，用户在这里第一次看到回报；
+ * 没填过（或跳过了）就退回产品名，不编一个"朋友""亲"出来。
+ */
+export function Launchpad(props: { userName?: string | undefined }) {
+  const name = (props.userName ?? '').trim();
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
-      <h1 className={styles.title}>Topos</h1>
+      <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
+        {name === '' ? 'Topos' : `${name}，今天做点什么？`}
+      </h1>
       <p className={styles.hint}>@ 引用 · / 调用技能与专家</p>
     </section>
   );

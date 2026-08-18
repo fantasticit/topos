@@ -27,6 +27,11 @@
 
 .table :global(tr[data-library-id]) {
   cursor: pointer;
+  transition: background-color var(--motion);
+}
+
+.table :global(tr[data-library-id]:hover > td) {
+  background: var(--hover-bg);
 }
 
 .page iframe,

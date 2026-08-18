@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { Button } from 'antd';
-import { Bot, Brain, Terminal, Wrench } from 'lucide-react';
 
+import { AgentIcon } from './AgentIcon.js';
+import { processIdentityOf } from './agent-identity.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { ProcessShell } from './ProcessShell.js';
-import { defaultOpenOf, toolDetailKindOf, toolLabelOf } from './process-names.js';
+import { defaultOpenOf, toolDetailKindOf } from './process-names.js';
 import { formatBytes, type GuiRow } from './transcript-model.js';
 import styles from './process-card.module.css';
 
@@ -26,6 +27,8 @@ export function ProcessCard(props: {
       expandable={hasDetail(row)}
       attrs={{
         'data-row': row.kind,
+        // 色调只出档位名，色值在 tokens.css 里按亮暗两套定义。
+        'data-tone': processIdentityOf(row).tone,
         'data-call-id': row.callId,
         'data-frozen': String(row.frozen),
         'data-preview': row.preview,
@@ -71,17 +74,12 @@ function firstNonEmpty(...parts: Array<string | undefined>): string {
   return '';
 }
 
+/**
+ * 图标与色调都由**身份**给（`agent-identity.ts`）：读文件是蓝的、执行命令是紫的、
+ * 派出去的专家各有各的颜色。此前四类事共用两个灰图标，一屏过程得逐条读字才分得清。
+ */
 function processIcon(row: GuiRow): ReactNode {
-  if (row.kind === 'think') {
-    return <Brain size={14} />;
-  }
-  if (row.kind === 'subagent') {
-    return <Bot size={14} />;
-  }
-  if (row.kind === 'tool') {
-    return <Wrench size={14} />;
-  }
-  return <Terminal size={14} />;
+  return <AgentIcon icon={processIdentityOf(row).icon} />;
 }
 
 /**
@@ -103,11 +101,15 @@ function processTag(row: GuiRow): string | undefined {
 
 function processTitle(row: GuiRow): string {
   if (row.kind === 'subagent') {
-    return firstNonEmpty(row.name, row.preview, row.id);
+    /*
+     * 内置专家显示中文名（「调研员」而不是 `researcher`）——那个称呼来自资产自己的
+     * 描述，不是这里编的。用户自己写的专家原样显示标识，见 `agent-identity.ts`。
+     */
+    return firstNonEmpty(processIdentityOf(row).label, row.preview, row.id);
   }
   if (row.kind === 'tool') {
     // 工具名换成给人看的名字。**认不出的原样显示**，见 process-names.ts。
-    return row.name === undefined ? firstNonEmpty(row.preview) : toolLabelOf(row.name);
+    return row.name === undefined ? firstNonEmpty(row.preview) : processIdentityOf(row).label;
   }
   if (row.kind === 'think') {
     // 思考流的正文归内容区：整段思考塞进标题，折叠头就成了一堵墙。

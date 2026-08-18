@@ -1,0 +1,82 @@
+import {
+  Bot,
+  Brain,
+  Bug,
+  Compass,
+  Image as ImageIcon,
+  PackageCheck,
+  PackageOpen,
+  PackageSearch,
+  Paperclip,
+  ClipboardCheck,
+  Database,
+  FilePen,
+  Hammer,
+  Hourglass,
+  FileSearch,
+  FileText,
+  ListChecks,
+  ListTree,
+  MessageCircleQuestion,
+  MessagesSquare,
+  NotebookPen,
+  PenLine,
+  Puzzle,
+  Search,
+  ShieldCheck,
+  SquarePen,
+  SquareTerminal,
+  Telescope,
+  UsersRound,
+  Workflow,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
+
+import type { AgentIconKey } from './agent-identity.js';
+
+/**
+ * 图标键 → Lucide 组件。**一处映射**：图标键活在纯函数模块里（用例直接跑），
+ * 组件只在这里认领。
+ *
+ * 全套取自同一个图标集（Lucide），线宽与视框一致——混用图标集是一屏界面看起来
+ * "拼出来的"最常见原因。
+ */
+const ICONS: Readonly<Record<AgentIconKey, LucideIcon>> = {
+  bot: Bot,
+  telescope: Telescope,
+  'list-tree': ListTree,
+  'clipboard-check': ClipboardCheck,
+  'shield-check': ShieldCheck,
+  'pen-line': PenLine,
+  'file-text': FileText,
+  'file-pen': FilePen,
+  'square-pen': SquarePen,
+  terminal: SquareTerminal,
+  'file-search': FileSearch,
+  search: Search,
+  puzzle: Puzzle,
+  'list-checks': ListChecks,
+  'notebook-pen': NotebookPen,
+  database: Database,
+  'users-round': UsersRound,
+  'messages-square': MessagesSquare,
+  workflow: Workflow,
+  'message-question': MessageCircleQuestion,
+  wrench: Wrench,
+  brain: Brain,
+  bug: Bug,
+  hammer: Hammer,
+  compass: Compass,
+  'package-check': PackageCheck,
+  'package-open': PackageOpen,
+  'package-search': PackageSearch,
+  paperclip: Paperclip,
+  image: ImageIcon,
+  hourglass: Hourglass,
+};
+
+export function AgentIcon(props: { icon: AgentIconKey; size?: number }) {
+  const Icon = ICONS[props.icon];
+  return <Icon size={props.size ?? 14} aria-hidden="true" />;
+}

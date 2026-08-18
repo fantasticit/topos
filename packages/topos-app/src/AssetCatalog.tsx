@@ -2,13 +2,10 @@ import { Button, Card, Empty, Input } from 'antd';
 import { Puzzle } from 'lucide-react';
 import { useState } from 'react';
 
+import { AgentIcon } from './AgentIcon.js';
+import { expertIdentityOf, toneOfName } from './agent-identity.js';
 import type { AssetKind } from './asset-commands.js';
-import {
-  avatarInitialOf,
-  avatarToneOf,
-  featuredAssets,
-  filterListedAssets,
-} from './asset-catalog.js';
+import { featuredAssets, filterListedAssets } from './asset-catalog.js';
 import type { ListedAsset } from './live-state.js';
 import { cx } from './cx.js';
 import styles from './app-panes.module.css';
@@ -168,20 +165,31 @@ function AssetCard(props: {
       {...clickProp(props.onOpen, props.kind, item.name)}
     >
       {props.variant === 'expert' ? (
+        /*
+         * 专家的脸：**图标 + 自己那一档颜色**，不再是一个灰圈里的首字母。
+         * 内置的五位各有各的图标（望远镜、清单树、核对板……），用户自己写的按名字
+         * 定色、给一个通用机器人——那也比五个一模一样的灰圈说得更多。
+         */
         <span
           className={styles.avatar}
           data-asset-avatar="true"
-          data-tone={String(avatarToneOf(item.name))}
+          data-tone={expertIdentityOf(item.name).tone}
         >
-          {avatarInitialOf(item.name)}
+          <AgentIcon icon={expertIdentityOf(item.name).icon} size={18} />
         </span>
       ) : null}
       {props.variant === 'skill' ? (
-        <span className={styles.skillIcon} aria-hidden>
+        <span className={styles.skillIcon} data-tone={toneOfName(item.name)} aria-hidden>
           <Puzzle size={16} />
         </span>
       ) : null}
-      <span className={styles.assetName}>{item.name}</span>
+      <span className={styles.assetName}>
+        {props.variant === 'expert' ? expertIdentityOf(item.name).label : item.name}
+      </span>
+      {props.variant === 'expert' && expertIdentityOf(item.name).label !== item.name ? (
+        // 中文名之外仍要露出标识：那是他拿去写配置、去搜的那个词。
+        <span className={styles.assetId}>{item.name}</span>
+      ) : null}
       {item.description === undefined ? null : (
         <span className={styles.assetSummary}>{item.description}</span>
       )}

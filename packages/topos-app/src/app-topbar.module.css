@@ -61,5 +61,5 @@
 }
 
 .status[data-connected='false'] {
-  color: hsl(var(--danger));
+  color: hsl(var(--tone-rose));
 }

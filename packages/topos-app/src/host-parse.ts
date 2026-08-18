@@ -1,0 +1,231 @@
+/**
+ * 把宿主回来的 JSON 认成界面的形状。
+ *
+ * **从 `host-commands.ts` 分出来**：那份文件到了有效行上限，而这一块自成一件事——
+ * 它不认识命令、不发 action，只负责"这坨 unknown 里有没有我要的字段"。
+ *
+ * 三条纪律：认不出的字段**丢掉而不是抛错**（一次协议增补不该让整页白屏）、
+ * 必填缺失才抛（那种响应继续走下去只会在更远的地方炸）、不在这里补默认值
+ * （默认值是决策，属于调用方）。
+ */
+import type { UiSession } from './app-state.js';
+import { pendingRequestsOf } from './pending-request.js';
+import type { LibraryRow, ListedAsset, ListedModel, ListedWorkspace } from './live-state.js';
+import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
+
+export function asWorkspaces(value: unknown): ListedWorkspace[] {
+  return asRows(value).flatMap((row) => {
+    if (typeof row !== 'object' || row === null) {
+      return [];
+    }
+    const item = row as { id?: unknown; name?: unknown };
+    if (typeof item.id !== 'string') {
+      return [];
+    }
+    return [{ id: item.id, name: typeof item.name === 'string' ? item.name : item.id }];
+  });
+}
+
+export function asWorkspace(value: unknown): ListedWorkspace {
+  const [first] = asWorkspaces([value]);
+  if (first === undefined) {
+    throw new Error('工作区响应非法。');
+  }
+  return first;
+}
+
+export function asSessions(value: unknown): UiSession[] {
+  return asRows(value).flatMap((row) => {
+    if (typeof row !== 'object' || row === null) {
+      return [];
+    }
+    const item = row as {
+      sessionId?: unknown;
+      workspaceId?: unknown;
+      phase?: unknown;
+      pendingRequests?: unknown;
+    };
+    if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
+      return [];
+    }
+    return [
+      {
+        sessionId: item.sessionId,
+        workspaceId: item.workspaceId,
+        phase: typeof item.phase === 'string' ? (item.phase as UiSession['phase']) : 'idle',
+        pendingRequests: pendingRequestsOf(item.pendingRequests),
+      },
+    ];
+  });
+}
+
+export function asSession(value: unknown): UiSession {
+  const [first] = asSessions([value]);
+  if (first === undefined) {
+    throw new Error('会话响应非法。');
+  }
+  return first;
+}
+
+export function asModelDoc(value: unknown): { currentId: string | null; profiles: ListedModel[] } {
+  if (typeof value !== 'object' || value === null) {
+    return { currentId: null, profiles: [] };
+  }
+  const doc = value as { currentId?: unknown; profiles?: unknown };
+  return {
+    currentId: typeof doc.currentId === 'string' ? doc.currentId : null,
+    profiles: asRows(doc.profiles).flatMap((row) => {
+      if (typeof row !== 'object' || row === null) {
+        return [];
+      }
+      const item = row as {
+        id?: unknown;
+        displayName?: unknown;
+        baseUrl?: unknown;
+        model?: unknown;
+        apiKeySet?: unknown;
+        fillUsage?: unknown;
+        contextWindow?: unknown;
+        usageScope?: unknown;
+      };
+      if (typeof item.id !== 'string') {
+        return [];
+      }
+      return [
+        {
+          id: item.id,
+          displayName: typeof item.displayName === 'string' ? item.displayName : item.id,
+          baseUrl: typeof item.baseUrl === 'string' ? item.baseUrl : '',
+          model: typeof item.model === 'string' ? item.model : '',
+          apiKeySet: item.apiKeySet === true,
+          /*
+           * 下面三项界面**不编辑，只负责原样带回去**：`upsertModelProfile` 是整条
+           * 替换，界面丢掉它们就等于一次"改个密钥"把用户手配的补零字段、上下文
+           * 窗口、用量口径全部清空，而屏幕上没有任何区别。
+           */
+          ...(Array.isArray(item.fillUsage) ? { fillUsage: item.fillUsage as string[] } : {}),
+          ...(typeof item.contextWindow === 'number' ? { contextWindow: item.contextWindow } : {}),
+          ...(typeof item.usageScope === 'string' ? { usageScope: item.usageScope } : {}),
+        },
+      ];
+    }),
+  };
+}
+
+export function asLibrary(value: unknown): LibraryRow[] {
+  return asRows(value).flatMap((row) => {
+    if (typeof row !== 'object' || row === null) {
+      return [];
+    }
+    const item = row as {
+      id?: unknown;
+      name?: unknown;
+      kind?: unknown;
+      status?: unknown;
+      bytes?: unknown;
+      createdAt?: unknown;
+      mediaType?: unknown;
+      sessionId?: unknown;
+      workspaceId?: unknown;
+      digest?: unknown;
+    };
+    if (typeof item.id !== 'string') {
+      return [];
+    }
+    return [
+      {
+        id: item.id,
+        name: typeof item.name === 'string' ? item.name : item.id,
+        kind: typeof item.kind === 'string' ? item.kind : 'blob',
+        status: typeof item.status === 'string' ? item.status : 'available',
+        bytes: typeof item.bytes === 'number' ? item.bytes : 0,
+        createdAt: typeof item.createdAt === 'number' ? item.createdAt : 0,
+        mediaType: typeof item.mediaType === 'string' ? item.mediaType : 'application/octet-stream',
+        sessionId: typeof item.sessionId === 'string' ? item.sessionId : '',
+        // 出处只有跨空间那一档才有；单空间那档里所有行同源，带上它是噪声。
+        ...(typeof item.workspaceId === 'string' ? { workspaceId: item.workspaceId } : {}),
+        // 摘要用来折叠历史残渣（同一份字节两条记录），老宿主没有这个字段。
+        ...(typeof item.digest === 'string' ? { digest: item.digest } : {}),
+      },
+    ];
+  });
+}
+
+/**
+ * 资产清单：`{ name, description? }`。
+ *
+ * **纯字符串数组也认**——那是老版本 sidecar 的形态。桌面端与宿主是两个进程、各自
+ * 升级，不认它的后果是技能栏整个空掉：用户以为技能都没了，而它们全在，模型也还在用。
+ */
+export function asAssets(value: unknown): ListedAsset[] {
+  return asRows(value).flatMap((row) => {
+    if (typeof row === 'string') {
+      return row === '' ? [] : [{ name: row }];
+    }
+    if (typeof row !== 'object' || row === null) {
+      return [];
+    }
+    const item = row as { name?: unknown; description?: unknown };
+    if (typeof item.name !== 'string') {
+      return [];
+    }
+    return [
+      {
+        name: item.name,
+        // 抠不出描述不等于不存在：缺了它照常列出这一条，只是少一行字。
+        ...(typeof item.description === 'string' && item.description !== ''
+          ? { description: item.description }
+          : {}),
+      },
+    ];
+  });
+}
+
+export function asStrings(value: unknown): string[] {
+  return asRows(value).filter((item): item is string => typeof item === 'string');
+}
+
+export function asRows(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+export function asTeamNames(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  return asStrings((value as { names?: unknown }).names);
+}
+
+export function asBoard(value: unknown): TeamBoardData {
+  if (typeof value !== 'object' || value === null) {
+    return emptyBoard();
+  }
+  const body = value as { topics?: unknown; entries?: unknown };
+  return {
+    topics: asStrings(body.topics),
+    entries: asRows(body.entries).flatMap((row) => {
+      if (typeof row !== 'object' || row === null) {
+        return [];
+      }
+      const item = row as {
+        seq?: unknown;
+        by?: unknown;
+        topic?: unknown;
+        content?: unknown;
+        at?: unknown;
+      };
+      if (typeof item.seq !== 'number' || typeof item.topic !== 'string') {
+        return [];
+      }
+      return [
+        {
+          seq: item.seq,
+          by: typeof item.by === 'string' ? item.by : '',
+          topic: item.topic,
+          content: typeof item.content === 'string' ? item.content : '',
+          at: typeof item.at === 'number' ? item.at : 0,
+        },
+      ];
+    }),
+  };
+}

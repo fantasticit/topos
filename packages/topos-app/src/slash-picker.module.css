@@ -9,9 +9,9 @@
   max-height: min(360px, 50vh);
   overflow: auto;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   background: hsl(var(--card));
-  box-shadow: 0 12px 32px hsl(var(--foreground) / 0.12);
+  box-shadow: var(--shadow-lg);
   padding: 6px;
 }
 
@@ -29,7 +29,7 @@
   text-align: left;
   padding: 8px 10px;
   min-height: 40px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   color: inherit;
   font: inherit;
@@ -37,12 +37,17 @@
 
 .row:hover,
 .rowActive {
-  background: hsl(var(--muted));
+  background: var(--hover-bg);
+}
+
+/* 键盘选中的那一行要比 hover 更明确：它是"回车就会执行"的那一条。底色加一档，不加彩边。 */
+.rowActive {
+  background: var(--active-bg);
 }
 
 .row:focus-visible {
-  outline: 2px solid hsl(var(--foreground) / 0.28);
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .row:global(.ant-btn),
@@ -56,8 +61,15 @@
 }
 
 .icon {
+  display: inline-flex;
   flex-shrink: 0;
-  color: hsl(var(--foreground) / 0.62);
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--tone, var(--tone-slate)) / 0.14);
+  color: hsl(var(--tone, var(--tone-slate)));
 }
 
 .title {

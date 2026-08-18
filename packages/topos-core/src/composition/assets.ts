@@ -83,6 +83,8 @@ export function createUserExperts(home: string): ExpertSource {
 interface NamedSource {
   load(name: string): Promise<string | null>;
   list(): Promise<readonly string[]>;
+  /** 只有技能来源有；见 `SkillSource.dirOf`。 */
+  dirOf?(name: string): Promise<string | null>;
 }
 
 /**
@@ -99,6 +101,22 @@ export function overlaySource<T extends NamedSource>(primary: T, fallback: T): T
     ...primary,
     async load(name: string): Promise<string | null> {
       return (await primary.load(name)) ?? (await fallback.load(name));
+    },
+    /*
+     * 目录必须跟着**正文的胜者**走。
+     *
+     * 用户自己那份盖过内置那份时，目录若还指着内置目录，模型会照着 A 的正文去跑 B 的
+     * 脚本——两份同名技能的脚本参数并不保证一样，而这种错跑不会报"找不到"，
+     * 它会安静地做错事。
+     */
+    async dirOf(name: string): Promise<string | null> {
+      const own = (await primary.dirOf?.(name)) ?? null;
+      if (own !== null) {
+        return own;
+      }
+      // primary 有正文却给不出目录（内存来源）时**到此为止**：再往下问就会把
+      // primary 的正文配上 fallback 的脚本目录。
+      return (await primary.load(name)) === null ? ((await fallback.dirOf?.(name)) ?? null) : null;
     },
     async list(): Promise<readonly string[]> {
       const [own, builtin] = await Promise.all([primary.list(), fallback.list()]);

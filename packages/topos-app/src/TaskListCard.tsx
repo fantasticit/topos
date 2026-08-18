@@ -1,8 +1,9 @@
 import { Flex, Tag, Typography } from 'antd';
-import { Check, ChevronRight, Loader } from 'lucide-react';
+import { Check, CircleAlert, Loader, TriangleAlert } from 'lucide-react';
 
 import { processState } from './ProcessCard.js';
 import { ProcessShell } from './ProcessShell.js';
+import { assigneeToneOf, taskToneOf } from './agent-identity.js';
 import { isDoneStatus, TASK_LIST_LABEL } from './process-names.js';
 import { cx } from './cx.js';
 import type { GuiRow } from './transcript-model.js';
@@ -22,7 +23,7 @@ export function TaskListCard(props: { rows: readonly GuiRow[] }) {
       title={TASK_LIST_LABEL}
       icon={<TaskListIcon running={running} />}
       state={`${props.rows.filter((row) => isDoneStatus(row.status)).length}/${props.rows.length}`}
-      attrs={{ 'data-task-list': String(props.rows.length) }}
+      attrs={{ 'data-task-list': String(props.rows.length), 'data-tone': 'green' }}
     >
       <Flex vertical gap={2}>
         {props.rows.map((row) => (
@@ -61,6 +62,21 @@ const BLOCKED_LABELS: Readonly<Record<string, string>> = {
   'awaiting-dependency': '等依赖',
 };
 
+/**
+ * 一项**当下是什么样**：干完了打勾、跑着的转圈、受阻的举一个惊叹号、失败的举一个
+ * 圆圈叹号。此前只有"勾 / 转圈"两种——受阻和失败都长得像"还在跑"，而它们恰恰是
+ * 唯二需要人插手的两档。
+ */
+function TaskMark(props: { status: string | undefined; done: boolean }) {
+  if (props.status === 'blocked') {
+    return <TriangleAlert size={13} />;
+  }
+  if (props.status === 'failed') {
+    return <CircleAlert size={13} />;
+  }
+  return props.done ? <Check size={13} /> : <Loader size={13} className={styles.spin ?? ''} />;
+}
+
 function TaskItem(props: { row: GuiRow }) {
   const row = props.row;
   const done = isDoneStatus(row.status);
@@ -73,6 +89,7 @@ function TaskItem(props: { row: GuiRow }) {
       data-row="task"
       data-task={row.id}
       data-status={row.status}
+      data-tone={taskToneOf(row.status)}
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
       {...(assignee === undefined ? {} : { 'data-assignee': assignee })}
@@ -80,18 +97,18 @@ function TaskItem(props: { row: GuiRow }) {
       {...(row.focused === true ? { 'data-work-focus': 'true' } : {})}
     >
       <span className={styles.taskMark} aria-hidden="true">
-        {done ? <Check size={13} /> : <Loader size={13} className={styles.spin ?? ''} />}
+        <TaskMark status={row.status} done={done} />
       </span>
       <Typography.Text className={styles.taskTitle ?? ''} ellipsis={false}>
         {row.preview ?? row.text ?? row.id}
       </Typography.Text>
       {assignee === undefined ? null : (
-        <Tag variant="filled" className={styles.taskTag ?? ''}>
+        <Tag variant="filled" className={styles.taskTag ?? ''} data-tone={assigneeToneOf(assignee)}>
           {ASSIGNEE_LABELS[assignee] ?? assignee}
         </Tag>
       )}
       {row.blockedKind === undefined ? null : (
-        <Tag variant="filled" className={styles.taskTag ?? ''}>
+        <Tag variant="filled" className={styles.taskTag ?? ''} data-tone="amber">
           {BLOCKED_LABELS[row.blockedKind] ?? row.blockedKind}
         </Tag>
       )}
@@ -100,7 +117,6 @@ function TaskItem(props: { row: GuiRow }) {
           {processState(row.status)}
         </Typography.Text>
       )}
-      <ChevronRight size={14} className={styles.taskChevron ?? ''} aria-hidden="true" />
     </Flex>
   );
 }

@@ -24,70 +24,130 @@ export function antdTheme(
       colorBorder: surface.border,
       colorBorderSecondary: surface.border,
       colorFillSecondary: surface.muted,
+      /*
+       * **弱底不许从主色派生。** 主色接的是品牌色（灰阶），而 antd 按主色算色阶：
+       * 从 `#1f1f1f` 派生出的"浅色调"仍是深灰（实测 `#5e5e5e`），于是所有拿它当
+       * 选中底的组件（Select、Menu、Cascader、Tree、DatePicker）都变成深底配黑字。
+       * 这几档因此直接给值，走 `theme.ts` 那两档弱底。
+       */
+      colorPrimaryBg: surface.fill,
+      colorPrimaryBgHover: surface.fillHover,
+      controlItemBgActive: surface.fill,
+      controlItemBgActiveHover: surface.fillHover,
+      controlItemBgHover: surface.fill,
       // **主色接在品牌色上**。不接的话界面上会同时存在两种主色：
       // 我们自己画的锚点，和 antd 默认那个蓝。
       colorPrimary: surface.brand,
       colorLink: surface.brand,
       controlOutlineWidth: 0,
+      /*
+       * **圆角与投影在这一处定，不在各 module.css 里各写一遍。**
+       *
+       * 界面里绝大多数面板是 antd 组件（Modal / Dropdown / Select / Popover / Card），
+       * 它们的圆角此前全是 antd 缺省的 8px，而自绘的浮层写着 12–14px——同一屏上两种
+       * 圆角语言，看起来像两个产品拼起来的。三档与 `tokens.css` 的 `--radius-*` 对齐。
+       */
       borderRadius: 8,
+      borderRadiusLG: 14,
+      borderRadiusSM: 6,
+      /*
+       * 浮层的投影。暗色下要更狠：黑底上的黑影等于没有投影，而没有投影的浮层会和
+       * 底下的内容糊成一片（`boxShadowSecondary` 是 Modal / Drawer 那一档用的）。
+       */
+      boxShadow: dark ? '0 6px 16px rgba(0, 0, 0, 0.5)' : '0 6px 16px rgba(0, 0, 0, 0.08)',
+      boxShadowSecondary: dark
+        ? '0 22px 54px rgba(0, 0, 0, 0.62), 0 6px 16px rgba(0, 0, 0, 0.4)'
+        : '0 18px 48px rgba(0, 0, 0, 0.14), 0 4px 12px rgba(0, 0, 0, 0.06)',
       fontFamily: 'var(--font), ui-sans-serif, system-ui, sans-serif',
       fontSize: typeSize,
     },
-    components: {
-      Layout: {
-        siderBg: layoutBg,
-        bodyBg,
-        headerBg: 'transparent',
-      },
-      Menu: {
-        itemBg: 'transparent',
-        itemSelectedBg: surface.muted,
-        itemSelectedColor: surface.foreground,
-      },
-      Button: {
-        colorPrimary: surface.brand,
-        primaryShadow: 'none',
-      },
-      Select: {
-        optionSelectedBg: surface.background,
-        optionSelectedColor: surface.foreground,
-        optionActiveBg: surface.background,
-        colorBgElevated: surface.card,
-        activeBorderColor: surface.border,
-        hoverBorderColor: surface.border,
-        activeOutlineColor: 'transparent',
-      },
-      Input: {
-        hoverBorderColor: surface.border,
-        activeBorderColor: surface.border,
-        activeShadow: 'none',
-      },
-      Modal: {
-        contentBg: surface.card,
-        headerBg: surface.card,
-        footerBg: surface.card,
-      },
-      Dropdown: {
-        colorBgElevated: surface.card,
-      },
-      Slider: {
-        trackBg: surface.border,
-        railBg: surface.muted,
-        handleColor: surface.foreground,
-        handleActiveColor: surface.foreground,
-      },
-      Upload: {
-        colorBorder: surface.border,
-      },
-      Switch: {
-        colorPrimary: surface.brand,
-      },
-      Tabs: {
-        itemSelectedColor: surface.foreground,
-        inkBarColor: surface.foreground,
-        itemHoverColor: surface.foreground,
-        itemActiveColor: surface.foreground,
-      },
+    components: componentTokens(surface, layoutBg, bodyBg),
+  };
+}
+
+/**
+ * 逐组件的覆盖。**从 `antdTheme` 里分出来**：那个函数已经到了行数上限，而这一块本来
+ * 就是另一件事——上面那份是"整套皮肤的通道"，这一份是"哪个组件要偏离缺省"。
+ */
+function componentTokens(
+  surface: Surface,
+  layoutBg: string,
+  bodyBg: string,
+): NonNullable<ThemeConfig['components']> {
+  return {
+    Layout: {
+      siderBg: layoutBg,
+      bodyBg,
+      headerBg: 'transparent',
+    },
+    Menu: {
+      itemBg: 'transparent',
+      itemSelectedBg: surface.muted,
+      itemSelectedColor: surface.foreground,
+    },
+    Button: {
+      colorPrimary: surface.brand,
+      primaryShadow: 'none',
+    },
+    Select: {
+      optionSelectedBg: surface.fill,
+      optionSelectedColor: surface.foreground,
+      optionActiveBg: surface.fillHover,
+      colorBgElevated: surface.card,
+      activeBorderColor: surface.border,
+      hoverBorderColor: surface.border,
+      activeOutlineColor: 'transparent',
+    },
+    Input: {
+      hoverBorderColor: surface.border,
+      activeBorderColor: surface.border,
+      activeShadow: 'none',
+    },
+    Modal: {
+      contentBg: surface.card,
+      headerBg: surface.card,
+      footerBg: surface.card,
+      // 对话框比其余浮层再大一档圆角：它是这一刻唯一在前台的东西。
+      borderRadiusLG: 18,
+    },
+    Dropdown: {
+      colorBgElevated: surface.card,
+      borderRadiusLG: 12,
+    },
+    Card: {
+      borderRadiusLG: 12,
+    },
+    Popover: {
+      colorBgElevated: surface.card,
+      borderRadiusLG: 12,
+    },
+    Tooltip: {
+      borderRadius: 8,
+    },
+    Tag: {
+      borderRadiusSM: 6,
+    },
+    Segmented: {
+      itemSelectedBg: surface.muted,
+      itemSelectedColor: surface.foreground,
+    },
+    Slider: {
+      trackBg: surface.border,
+      railBg: surface.muted,
+      handleColor: surface.foreground,
+      handleActiveColor: surface.foreground,
+    },
+    Upload: {
+      colorBorder: surface.border,
+    },
+    Switch: {
+      colorPrimary: surface.brand,
+    },
+    Tabs: {
+      itemSelectedColor: surface.foreground,
+      inkBarColor: surface.foreground,
+      itemHoverColor: surface.foreground,
+      itemActiveColor: surface.foreground,
     },
   };
 }

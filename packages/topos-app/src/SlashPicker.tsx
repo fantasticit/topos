@@ -1,16 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { Button } from 'antd';
-import { Sparkles, UserRound } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 
+import { AgentIcon } from './AgentIcon.js';
+import { expertIdentityOf, toneOfName, type AgentIdentity } from './agent-identity.js';
 import { revealInView, type SlashPick, type SlashPickKind } from './slash-picker.js';
 import { cx } from './cx.js';
 import styles from './slash-picker.module.css';
 
-const ICONS: Readonly<Record<SlashPickKind, LucideIcon>> = {
-  skill: Sparkles,
-  expert: UserRound,
-};
+/**
+ * 这一行**是谁**。专家走自己那份身份（调研员的望远镜、审阅员的核对板……），
+ * 技能走一枚拼图 + 按名字定的色调——此前两类各一个灰图标，一列十几行只能读名字。
+ */
+function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
+  return kind === 'expert'
+    ? expertIdentityOf(id)
+    : { label: id, tone: toneOfName(id), icon: 'puzzle' };
+}
 
 const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
   { kind: 'skill', name: 'skills' },
@@ -66,7 +71,7 @@ function SlashRow(props: {
   onHover: (index: number) => void;
   onPick: (item: SlashPick) => void;
 }) {
-  const Icon = ICONS[props.item.kind];
+  const identity = pickIdentity(props.item.kind, props.item.id);
   return (
     <Button
       type="text"
@@ -78,7 +83,11 @@ function SlashRow(props: {
       data-asset-id={props.item.id}
       data-asset-kind={props.item.kind}
       {...(props.active ? { 'data-slash-active': 'true' } : {})}
-      icon={<Icon size={16} className={styles.icon ?? ''} aria-hidden="true" />}
+      icon={
+        <span className={styles.icon} data-tone={identity.tone} aria-hidden="true">
+          <AgentIcon icon={identity.icon} size={14} />
+        </span>
+      }
       onMouseEnter={() => {
         props.onHover(props.index);
       }}
