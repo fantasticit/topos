@@ -1,3 +1,5 @@
+import { COMMAND_TOOL_NAMES } from '@topos/core/deploy';
+
 export function createRunBudget(limit: number): RunBudget {
   return new RunBudget(limit);
 }
@@ -75,4 +77,9 @@ export function quotaToolResult(): {
   };
 }
 
-export const PROCESS_TOOLS = new Set(['Bash']);
+/**
+ * 吃子进程预算的工具。**按集合列名，不与 `'Bash'` 等值比较**——Windows 上命令
+ * 工具叫 `PowerShell`（`topos-windows-runnable` D-W1），等值比较会在那台机器上
+ * 静默失效，而失效的表现是预算不计数：一堆命令并发起来，没有任何地方会报错。
+ */
+export const PROCESS_TOOLS = new Set<string>(COMMAND_TOOL_NAMES);

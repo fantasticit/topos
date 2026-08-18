@@ -14,7 +14,14 @@
  * 本桶转出工厂，与 `src/exec/` 的规矩不同：工具没有「拿到工厂就能绕开边界」的问题——
  * 边界由 `ToolContext.policy` 与沙箱接缝携带，而它们都是调用时才注入的。
  */
-export type { Tool, ToolContext, ToolErrorCode, ToolInputSchema, ToolResult } from './types.js';
+export type {
+  ShellDialect,
+  Tool,
+  ToolContext,
+  ToolErrorCode,
+  ToolInputSchema,
+  ToolResult,
+} from './types.js';
 export { TOOL_ERROR_CODES, ToolConfigError } from './types.js';
 
 export type {
@@ -45,6 +52,11 @@ export { createBashTool } from './bash.js';
 
 export type { SearchCommandRequest, SearchCommands, SearchToolOptions } from './search.js';
 export { POSIX_SEARCH_COMMANDS, createGlobTool, createGrepTool } from './search.js';
+export type { SearchEngine, SearchRunLimits } from './search-fs.js';
+export { COMMAND_TOOL_NAMES, isCommandTool, type CommandToolName } from './types.js';
+export { defaultToolNamesFor } from './registry.js';
+export { createPowerShellTool } from './bash.js';
+export { createWorkspaceSearchEngine } from './search-fs.js';
 
 export type {
   ArtifactToolName,

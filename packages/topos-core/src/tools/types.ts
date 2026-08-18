@@ -28,6 +28,34 @@ import type { WorkspaceFs } from './ports.js';
  *  - 沙箱：`topos-sandbox` D7 的 fail-closed 出口，**命令根本没执行**；
  *  - 执行：命令跑了但结果不理想。
  */
+/**
+ * 命令工具讲哪种语言。
+ *
+ * 住在工具层而不是 `src/node/`：它决定的是**装哪一个工具、名字叫什么**，
+ * 那是工具面的概念；解析壳的那个适配器只是顺手把它算出来。反过来让工具层
+ * 去 import 适配层，目录纪律就破了。
+ */
+/**
+ * 命令类工具的**全部可能名字**（`topos-windows-runnable` D-W1）。
+ *
+ * Windows 上跑的是 PowerShell，工具名跟着换——名字必须和它实际讲的语言一致。
+ * 两个名字是**同一件能力的两种拼法**，不是两个工具：专家白名单、预算、边界守卫
+ * 这些「对命令工具做点什么」的地方都必须按这个集合判断，不能与 `'Bash'` 等值比较。
+ *
+ * 住在这里而不是 `registry.ts`：它是**词汇表**，而 `src/expert/` 这类不认识装配
+ * 函数的模块也要引它的值。
+ */
+export const COMMAND_TOOL_NAMES = ['Bash', 'PowerShell'] as const;
+
+export type CommandToolName = (typeof COMMAND_TOOL_NAMES)[number];
+
+/** 这个名字是不是命令类工具。 */
+export function isCommandTool(name: string): boolean {
+  return (COMMAND_TOOL_NAMES as readonly string[]).includes(name);
+}
+
+export type ShellDialect = 'bash' | 'powershell';
+
 export const TOOL_ERROR_CODES = [
   'invalid-input',
   'path-outside-workspace',

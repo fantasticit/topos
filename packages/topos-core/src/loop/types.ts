@@ -129,6 +129,14 @@ export const DEFAULT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   Glob: 'search',
   Grep: 'search',
   Bash: 'exec',
+  /*
+   * Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）。
+   *
+   * **漏掉它的代价比界面图标大**：这个类别会随 `tool.started` / `tool.finished`
+   * 进只追加的会话日志，而结束事件重复携带它正是为了让断线后接入的消费者不必
+   * 回溯。漏掉就等于往日志里写一条**错的事实**，事后改实现也改不回已录的会话。
+   */
+  PowerShell: 'exec',
   Skill: 'skill',
   ask_user: 'ask',
   /**

@@ -17,6 +17,7 @@ import {
   createAgent,
   createOpenAITransport,
   createProcessContext,
+  isSandboxError,
   createTextExcerptProvider,
   openSessionContext,
   openWorkspaceContext,
@@ -25,6 +26,7 @@ import {
 } from '@topos/core';
 import type {
   AgentConfig,
+  AgentEventSink,
   BoundaryGuard,
   InputResponder,
   ModelTransport,
@@ -40,6 +42,13 @@ import type {
 } from '@topos/core';
 
 import { createSkillInstallTool } from '@topos/core/skills';
+import {
+  buildAgentProcessEnv,
+  commandCapabilityOf,
+  resolveAgentShell,
+  type CommandBlocker,
+} from '@topos/core/deploy';
+import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { ENV_KEYS, capabilityEnabled, type EnvTable, type ModelEndpointConfig } from './config.js';
 import type { RunBody, RunChannel } from './serve.js';
@@ -275,9 +284,44 @@ async function capabilitiesOf(
   run: RunContext,
   options: TurnRunOptions,
   ask: InputResponder,
+  emit: AgentEventSink,
 ): Promise<Partial<AgentConfig>> {
   const env = options.env ?? {};
   const workspace = run.session.workspace;
+  /*
+   * **壳由宿主解析**（`topos-windows-runnable` D-W1），一次算好给下面两处用。
+   *
+   * 不传的后果在 Unix 上看不出来：`createBashTool` 的缺省 `/bin/bash` 就在那儿。
+   * Windows 上那个文件不存在，第一次 Bash 调用即 `launch-failed` → `never-ran`
+   * → 终止整轮。命令行与桌面必须用同一份解析，否则同一台机器上两个客户端对
+   * 同一条命令的理解会分叉。
+   */
+  const shell = resolveAgentShell({ platform: process.platform, env });
+  /*
+   * **命令能力在会话开始前判**（`topos-windows-runnable` D-W5）。
+   *
+   * 桌面宿主早就接了这道门，命令行一直没接——于是同一台 Windows 上，桌面会说
+   * 「去配这个」，命令行则是第一次调命令就 `never-ran` 终止整轮，且一句话都没有。
+   * 独立评审点了这条：2.7 / 3.5 已经立了「两个宿主都接」的标准。
+   *
+   * **判定引 core，措辞在这里**：命令行要说的是「配这个环境变量」，与桌面那句
+   * 「安装包本该带上它」不是同一句话。
+   */
+  const commands = commandCapabilityOf({
+    sandboxUsable: sandboxUsableFor(run, options),
+    shellFound: shell.found,
+    confinable: options.sandboxMode !== 'danger-full-access',
+  });
+  if (!commands.enabled) {
+    // **不装工具还不说话，等于把一次杀轮换成一次沉默。** 走与桌面同一个码
+    // （`SANDBOX_REMEDY`），渲染层已经认得它。
+    emit({
+      type: 'notice',
+      level: 'warn',
+      code: 'SANDBOX_REMEDY',
+      message: commandRemedyOf(commands.blocked, process.platform),
+    });
+  }
   const work = capabilityEnabled(env, ENV_KEYS.work);
   const team = await teamSuiteOf(workspace, env);
   return {
@@ -315,7 +359,62 @@ async function capabilitiesOf(
         }
       : {}),
     ...(team === undefined ? {} : { team }),
+    /*
+     * **壳由宿主解析**（`topos-windows-runnable` D-W1）。
+     *
+     * 不传的后果在 Unix 上看不出来：`createBashTool` 的缺省 `/bin/bash` 就在那儿。
+     * Windows 上那个文件不存在，第一次 Bash 调用即 `launch-failed` → `never-ran`
+     * → 终止整轮。命令行与桌面必须用同一份解析，否则同一台机器上两个客户端对
+     * 同一条命令的理解会分叉。
+     */
+    shell: shell.argv,
+    // 方言跟着解析出来的壳走（D-W1）：工具名必须和它实际讲的语言一致。
+    shellDialect: shell.dialect,
+    bashTool: commands.enabled,
+    /*
+     * **受限进程的环境表**（D-W4）。空表在 Windows 上等于所有 Win32 程序都找不到
+     * 系统目录——连 `cmd.exe` 都起不来。锁死键集合的最小可用表，仍然**不合并**
+     * `process.env`（`topos-sandbox` D10）。非 Windows 返回空表：Unix 侧
+     * 「PATH 里没有 git / npx」是另一笔已知欠账，本 change 不动它。
+     */
+    env: buildAgentProcessEnv({ platform: process.platform, env }),
   };
+}
+
+/**
+ * 本机沙箱接缝能不能包出一条受限命令行。
+ *
+ * **只调 `confine`，不起任何进程**：它是纯函数，返回 argv 或抛错。只认
+ * `SANDBOX_UNAVAILABLE` 这一种——`INVALID_WORKSPACE_ROOT`（工作区路径含引号）与
+ * `INVALID_WRITABLE_ROOT`（本机没临时区）都是别的毛病，把它们读成"没有沙箱"
+ * 会让用户拿到一句指向无关处的补救。
+ */
+function sandboxUsableFor(run: RunContext, options: TurnRunOptions): boolean {
+  try {
+    run.session.workspace.process.sandbox.confine(['topos-sandbox-probe'], {
+      mode: 'read-only',
+      workspaceRoot: run.session.workspace.scope.root,
+    });
+    return true;
+  } catch (error) {
+    void options;
+    return !isSandboxError(error, 'SANDBOX_UNAVAILABLE');
+  }
+}
+
+/** 命令能力不可用时，命令行这一侧该说的话。**与桌面那句不同**，见调用点。 */
+export function commandRemedyOf(blocked: readonly CommandBlocker[], platform: string): string {
+  const said = blocked.map((blocker) => {
+    if (blocker === 'shell') {
+      return `找不到可用的 shell。用 ${ENV_KEYS.shell} 指到一个可执行文件的**绝对路径**。`;
+    }
+    return platform === 'win32'
+      ? `本机没有可用的沙箱：Windows 需要受限令牌启动器，路径由 ${WINDOWS_CONFINE_ENV} 指定，` +
+          '或随包安装那个可选依赖。在那之前跑不了命令，读写与查找不受影响。'
+      : '本机没有可用的沙箱后端，跑不了命令；`topos doctor` 会把探针的结论打出来。' +
+          '读写与查找不受影响。';
+  });
+  return said.join('\n\n');
 }
 
 /**
@@ -360,7 +459,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     options.observeRun?.('opened', run);
     const responders = respondersOf(channel);
     try {
-      const capabilities = await capabilitiesOf(run, options, responders.ask);
+      const capabilities = await capabilitiesOf(run, options, responders.ask, channel.emit);
       const agent = createAgent(run, {
         ...capabilities,
         modelName: options.modelName,

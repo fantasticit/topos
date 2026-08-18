@@ -34,8 +34,18 @@ import {
   type ToolResult,
 } from './types.js';
 
-/** 非登录、非交互：这条 argv 的形态本身就是「不读 profile」的一半。 */
-const DEFAULT_SHELL = ['/bin/bash', '-c'] as const;
+/**
+ * 非登录、非交互：这条 argv 的形态本身就是「不读 profile」的一半。
+ *
+ * **`--norc` 不是多余的。** 非交互 shell 本不该读 `.bashrc`，除非 bash 认为自己是
+ * 被 rshd / sshd 启动的；它的判据是 `isnetconn(0)`——标准输入是不是 socket。
+ * 而 Node 在 macOS 上给子进程的 stdio 管道**正是 socketpair**，于是这条判据恒真：
+ * agent 起的每一条命令都会去执行部署方的 `.bashrc`。实测形态是一次普通的
+ * `echo hi` 在 stderr 里带回 `/Users/…/.bashrc: line 8: /.cargo/env: No such file`
+ * ——开发者自己的 rc 文件在 agent 的进程里跑，而环境表是空的。
+ * 剔除 `BASH_ENV` / `ENV` 挡不住它，只有这个标志能。
+ */
+const DEFAULT_SHELL = ['/bin/bash', '--norc', '-c'] as const;
 
 /** 登录 shell 的写法。`-lc` 这类组合标志同样要认出来。 */
 const LOGIN_FLAGS = /^-(?:-login|[a-z]*l[a-z]*)$/;
@@ -48,14 +58,57 @@ const DEFAULT_TIMEOUT_MS = 120_000;
 /** 单路输出的字节上限：没有它，一条 `yes` 就能在超时到来之前吃光内存。 */
 const DEFAULT_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 
-const SCHEMA: ToolInputSchema = {
-  properties: {
-    command: { description: '要执行的 shell 命令。', type: 'string' },
-    timeoutMs: { description: '本次执行的墙钟上限，只能比工具配置更短。', type: 'integer' },
-  },
-  required: ['command'],
-  type: 'object',
+/**
+ * 两种方言的门面：**名字、描述、入参说明**。
+ *
+ * 机制完全共用（沙箱包装、完整性核对、退出码抬头、输出上限），差的只有模型
+ * 看得见的那一层。名字必须跟着实际跑的东西走——叫 `Bash` 而底下跑 PowerShell
+ * 是一个会让模型一直写错语法、且从工具表上看不出来的谎言
+ * （`topos-windows-runnable` D-W1）。
+ */
+interface Dialect {
+  readonly name: 'Bash' | 'PowerShell';
+  readonly description: string;
+  readonly commandHint: string;
+  /** 缺省 argv 前缀。PowerShell 没有——落点是部署事实，本包不猜。 */
+  readonly defaultShell: readonly string[] | undefined;
+}
+
+const BASH: Dialect = {
+  name: 'Bash',
+  description: '在受限沙箱内执行一条 shell 命令，返回退出码与两路输出。',
+  commandHint: '要执行的 shell 命令。',
+  defaultShell: DEFAULT_SHELL,
 };
+
+/**
+ * PowerShell 那份描述里的三句话都是**模型会猜错的事**，不是客套：
+ *
+ *  - 路径形态：它默认会写 `/c/Users/...` 或 `~`，那在原生 Win32 路径上不成立；
+ *  - 环境变量：`$VAR` 在 PowerShell 里是它自己的变量，读进程环境要 `$env:VAR`；
+ *  - **每次调用是全新进程**：模型默认假设 `cd` 能跨调用保留，而这里不能——
+ *    不写明的话它会先 `cd` 再在下一次调用里用相对路径，然后困惑于文件找不到。
+ */
+const POWERSHELL: Dialect = {
+  name: 'PowerShell',
+  description:
+    '在受限沙箱内执行一条 PowerShell 命令，返回退出码与两路输出。' +
+    '路径用原生 Windows 形态（C:\\...），读环境变量用 $env:NAME。' +
+    '每次调用都是全新进程：cwd、变量、函数都不跨调用保留，要换目录就传 path 参数而不是 cd。',
+  commandHint: '要执行的 PowerShell 命令。每次调用是全新进程，状态不保留。',
+  defaultShell: undefined,
+};
+
+function schemaOf(dialect: Dialect): ToolInputSchema {
+  return {
+    properties: {
+      command: { description: dialect.commandHint, type: 'string' },
+      timeoutMs: { description: '本次执行的墙钟上限，只能比工具配置更短。', type: 'integer' },
+    },
+    required: ['command'],
+    type: 'object',
+  };
+}
 
 export interface BashToolOptions {
   readonly sandbox: SandboxSeam;
@@ -152,17 +205,25 @@ function bodyOf(observed: ProcessRunResult, confined: ConfinedArgv): string {
   return sections.join('\n');
 }
 
-export function createBashTool(options: BashToolOptions): Tool {
+function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
   const required = assertEnforcementRequirement(options.requiredEnforcement);
-  const shell = assertNoLoginShell(options.shell ?? DEFAULT_SHELL);
+  const configured = options.shell ?? dialect.defaultShell;
+  if (configured === undefined) {
+    // 装配点没给壳。**不猜**：`powershell.exe` 的落点是部署事实，本包去 `PATH`
+    // 里找它等于把「模型的命令由谁解释」交给任何能改 `PATH` 的人。
+    throw new ToolConfigError(
+      `${dialect.name} 工具必须由装配点给出 shell——本包不猜可执行文件的位置。`,
+    );
+  }
+  const shell = assertNoLoginShell(configured);
   const env = childEnv(options.env ?? {});
   const ceiling = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
 
   return {
-    description: '在受限沙箱内执行一条 shell 命令，返回退出码与两路输出。',
-    inputSchema: SCHEMA,
-    name: 'Bash',
+    description: dialect.description,
+    inputSchema: schemaOf(dialect),
+    name: dialect.name,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const command = stringField(input, 'command');
       if (command === undefined || command === '') {
@@ -211,4 +272,19 @@ export function createBashTool(options: BashToolOptions): Tool {
       };
     },
   };
+}
+
+/** POSIX 那一支。缺省 `['/bin/bash','--norc','-c']`。 */
+export function createBashTool(options: BashToolOptions): Tool {
+  return createCommandTool(BASH, options);
+}
+
+/**
+ * Windows 那一支。**没有缺省壳**：可执行文件的落点是部署事实，装配点必须给。
+ *
+ * 与 `createBashTool` 是同一份实现的两个门面，不是两条独立代码路径——沙箱包装、
+ * 完整性核对、退出码抬头、输出上限一个都不许分叉。
+ */
+export function createPowerShellTool(options: BashToolOptions): Tool {
+  return createCommandTool(POWERSHELL, options);
 }

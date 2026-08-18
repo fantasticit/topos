@@ -15,13 +15,21 @@ import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
  *
  * **不在这里悄悄放行。** 以不受限方式运行必须由用户显式选择完全访问模式，
  * 那是一次有代价的决定，不该由一句错误提示替他做。
+ *
+ * ## 归因要分得清（`topos-windows-runnable` D-W3）
+ *
+ * 这句话此前说「命令类工具（Bash / Grep / Glob）都跑不了」，那是**错的**：
+ * 查找是一条独立接缝（`topos-sandbox` D5），压根不调 `confine`。它在 Windows 上
+ * 曾经也废，但那是另一个原因（缺省去 spawn `/usr/bin/find`），而且已经修了——
+ * 现在走 `WorkspaceFs`。把两件事绑在一句话里，用户会去配一个与他的症状无关的东西。
  */
 export function sandboxRemedyOf(platform: string = process.platform): string {
   if (platform === 'win32') {
     return (
       `Windows 上的沙箱要一个原生受限令牌启动器，路径由 ${WINDOWS_CONFINE_ENV} 指定，` +
-      '而这份安装包没有捆绑它。在配好它之前，命令类工具（Bash / Grep / Glob）都跑不了；' +
-      '要不受限地跑，只能显式选择完全访问模式，而那意味着 agent 能碰工作区之外的东西。'
+      '而这份安装包没有捆绑它。在配好它之前，**跑命令**这一件事做不了；' +
+      '读写文件与按名字 / 按内容查找不受影响，它们不经这条接缝。' +
+      '要不受限地跑命令，只能显式选择完全访问模式，而那意味着 agent 能碰工作区之外的东西。'
     );
   }
   if (platform === 'darwin') {

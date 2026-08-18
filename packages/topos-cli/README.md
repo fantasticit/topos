@@ -133,7 +133,18 @@ $ topos artifact get 拼错的标识 -o .
 | `TOPOS_MODEL_USAGE_SCOPE`    | 输入用量口径：`cache-included` / `cache-excluded`。**不配就不给合计**——两种口径差一个数量级     |
 | `TOPOS_SANDBOX_MODE`         | 缺省 `workspace-write`（不是 `danger-full-access`）                                             |
 | `TOPOS_SANDBOX_ENFORCEMENT`  | 部署要求的强制完整性，缺省 `partial`                                                            |
+| `TOPOS_SHELL`                | agent 跑命令用哪个壳（**绝对路径**；调用形态跟着方言走）。见下                                  |
 | `TOPOS_ASCII=1`              | 符号降级到纯 ASCII                                                                              |
+
+**`TOPOS_SHELL` 与 Windows 上的壳。** Unix 上缺省 `/bin/bash --norc -c`。Windows 上缺省是 **PowerShell**，按 `C:\Program Files\PowerShell\7\pwsh.exe` → `PATH` 里的 `pwsh.exe` → `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` 的顺序取第一个存在的。**最后那条随系统出厂**，所以不需要装任何东西，也不捆绑任何东西。
+
+代价说清楚：模型在 Windows 上写的是 PowerShell，不是 bash。因此**工具也跟着换名字**——那台机器上的工具叫 `PowerShell` 而不是 `Bash`，路径用原生 `C:\...` 形态，环境变量读 `$env:NAME`，且每次调用都是全新进程（cwd、变量不跨调用保留）。名字不换才是问题：模型会一直照 bash 写，而工具表上看不出任何线索。
+
+要用别的（自己装的 bash、某个特定版本的 pwsh），`TOPOS_SHELL` 指到它的**绝对路径**。**方言跟着解析出来的可执行文件走**：指到 `bash.exe`，工具就叫回 `Bash` 并用 `-c`。
+
+**不去 `PATH` 里搜任意壳**（与沙箱启动器同一条规矩）：能改 `PATH` 的人就能掉包「模型的每一条命令由谁来解释」。Windows 那条只认 `pwsh.exe` 这一个名字，且兜底永远是系统自带那份。相对路径视为未配置。
+
+**`--norc` / `-NoProfile` 不是多余的**：Node 给子进程的 stdio 管道在 macOS 上是 socketpair，bash 的 `isnetconn(0)` 因此恒真，非交互也会去读部署方的 `.bashrc`。PowerShell 那边的对应物是 `-NoProfile`。
 
 **`@topos/core` 一个环境变量都不读**（它不认识端点，也不替部署方猜）。因此"从哪儿读配置"只能由宿主定，契约就写在 `src/commands/config.ts`，而且只写在那里。
 

@@ -17,6 +17,8 @@ import type { SessionId } from '../session/types.js';
 import { resolveSandboxPolicy, type ResolvedSandboxPolicy } from '../exec/index.js';
 import type { SandboxMode } from '../exec/index.js';
 
+import { COMMAND_TOOL_NAMES, isCommandTool } from '../tools/types.js';
+
 import { parseExpertConfig } from './parse.js';
 import {
   ExpertError,
@@ -75,12 +77,42 @@ export async function resolveExpert(options: ResolveExpertOptions): Promise<Reso
  * 把一份已解析的配置变成事实。**纯函数**：不读盘、不看全局，因此"这个专家到底
  * 能不能写文件"这个问题在任何地方都只有一个答案。
  */
+/**
+ * 把专家声明的工具名对到**本次装配真正注册的那个**。
+ *
+ * 只对命令工具这一件事：它在 Windows 上叫 `PowerShell`、别处叫 `Bash`
+ * （`topos-windows-runnable` D-W1），而**专家配置是可移植数据**——用户自己写
+ * `<ws>/experts/*.json`，同一个工作区还会跨机器同步。让配置里的名字跟着平台走，
+ * 等于要求用户为每个平台各写一份，而两份必然漂移。
+ *
+ * 三条分支，各有各的理由：
+ *
+ *  - 声明的名字就在注册表里 → 原样返回。
+ *  - 声明的是命令工具的**另一种拼法** → 换成注册的那个。这不是"猜"，两个名字是
+ *    同一件能力的两种拼法，`COMMAND_TOOL_NAMES` 就是那份词汇表。
+ *  - 声明的是命令工具，但本次装配**一个命令工具都没有** → 丢掉（返回 `undefined`）。
+ *    那是沙箱不可用时的降级形态（D-W5）：父代理自己也没有这个工具，此时报
+ *    「声明了未注册的工具」会把一次有意的降级变成一次硬失败，而屏幕上那句话
+ *    还指着一个与真实原因无关的东西。**这是本函数唯一一处静默丢弃**，
+ *    且它丢的不是"被改名的工具"，是"这台机器整体没有的能力"。
+ */
+function registeredNameOf(declared: string, known: ReadonlySet<string>): string | undefined {
+  if (known.has(declared)) {
+    return declared;
+  }
+  if (!isCommandTool(declared)) {
+    return undefined;
+  }
+  return COMMAND_TOOL_NAMES.find((name) => known.has(name));
+}
+
 export function resolveExpertConfig(
   config: ExpertConfig,
   knownToolNames: readonly string[],
 ): ResolvedExpert {
   const known = new Set(knownToolNames);
-  const unknown = config.tools.filter((tool) => !known.has(tool));
+  // 命令工具那一支即便没对上也不算未知——它要么换个拼法，要么本机整体没有。
+  const unknown = config.tools.filter((tool) => !known.has(tool) && !isCommandTool(tool));
   if (unknown.length > 0) {
     // 不静默丢掉：一个被改名的工具会让专家悄悄少一半能力，而配置看起来完好无损。
     throw new ExpertError(
@@ -97,7 +129,17 @@ export function resolveExpertConfig(
     name: config.name,
     promptSections: Object.freeze([...(config.promptSections ?? [])]),
     tier: config.tier ?? DEFAULT_EXPERT_TIER,
-    toolNames: Object.freeze([...config.tools]),
+    // **落进事实的是注册名**，不是配置里那个拼法：下游 `selectTools` 按名字从
+    // 工具池里挑，拿配置里的名字去挑会在 Windows 上一个都挑不到。
+    // 去重：两种拼法同时写在白名单里时（脚手架模板一度就是这样），映射之后会是
+    // 同一个名字两遍，而 `selectTools` 按名字挑，模型的工具表里就会出现两条同名工具。
+    toolNames: Object.freeze([
+      ...new Set(
+        config.tools
+          .map((tool) => registeredNameOf(tool, known))
+          .filter((name): name is string => name !== undefined),
+      ),
+    ]),
   });
 }
 

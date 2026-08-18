@@ -149,6 +149,15 @@ export function collectSandboxFacts(env: EnvTable, homedir?: string): SandboxFac
   const config = readConfig(env);
   const runtime = openProcess({ home: resolveHome(env, { homedir }), homedir, env });
   try {
+    /*
+     * 这条载荷**从不执行**：`confine` 是纯函数，只把 argv 包装出来。自检看的是
+     * 「包得出来吗、哪个后端、哪一档完整性」，不是「跑得起来吗」。因此
+     * `/bin/true` 在 Windows 上不构成误报——那台机器上真正的答案由
+     * `supports()` 给出（没配启动器就抛 `SANDBOX_UNAVAILABLE`），与载荷名无关。
+     *
+     * 将来加功能探针（`topos-sandbox` D8：真跑一条命令去验限制生效）时，
+     * **这里必须换成按平台的载荷**，否则 Windows 上会拿一个不存在的程序去证伪沙箱。
+     */
     const confined = runtime.sandbox.confine(['/bin/true'], {
       mode: 'read-only',
       workspaceRoot: runtime.home,

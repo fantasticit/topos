@@ -39,5 +39,15 @@ export {
 export { createNodeTeamSource, type NodeTeamSourceOptions } from './team-source.js';
 export { createNodeSandboxHost } from './sandbox-host.js';
 export { createNodeSandboxProbe } from './sandbox-probe.js';
-export { WINDOWS_CONFINE_ENV, resolveWindowsConfineLauncher } from './windows-launcher.js';
+export {
+  WINDOWS_CONFINE_ENV,
+  locateWindowsConfineRunner,
+  resolveWindowsConfineArgv,
+  resolveWindowsConfineLauncher,
+  type WindowsLauncherInput,
+} from './windows-launcher.js';
+export type { AgentShell, AgentShellInput, ShellDialect } from './agent-shell.js';
+export { AGENT_SHELL_ENV, resolveAgentShell } from './agent-shell.js';
+export type { AgentProcessEnvInput } from './agent-env.js';
+export { buildAgentProcessEnv } from './agent-env.js';
 export { createNodePromptFileSystem, createNodePromptWatcher } from './prompt-fs.js';

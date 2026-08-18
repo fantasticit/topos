@@ -89,6 +89,7 @@ async function makeHarness(fault?: Fault): Promise<Harness> {
   });
   const outcomes: JobOutcome[] = [];
   const jobs = createJobManager({
+    shell: ['/bin/sh', '-c'],
     runner: createNodeProcessRunner(),
     blobs: createLocalBlobStore({ root: path.join(root, 'blobs') }),
     cwd: root,
