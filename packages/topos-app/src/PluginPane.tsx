@@ -38,8 +38,38 @@ export function PluginPane(props: {
           data-plugin={plugin.id}
           data-plugin-enabled={String(plugin.enabled)}
           {...(plugin.error === undefined ? {} : { 'data-plugin-error': plugin.error })}
+          {...(plugin.bundled === true ? { 'data-plugin-bundled': 'true' } : {})}
         >
-          <span className={styles.assetName}>{plugin.id}</span>
+          {/*
+           * 卡片要说清**这是什么、它要什么、它给你什么**。
+           *
+           * 从前这里只有一个包名加一个启用按钮——而点那个按钮等于一次授权，
+           * 用户据一个包名判断不了该不该点。这三样清单里都有，宿主也一直传上来了。
+           *
+           * 标识仍然留着（`assetId` 那条注释说的正是它）：那是他拿去写配置、去搜的词。
+           */}
+          <span className={styles.assetName} data-plugin-name={plugin.name ?? plugin.id}>
+            {plugin.name ?? plugin.id}
+          </span>
+          {plugin.name === undefined ? null : (
+            <span className={styles.assetId ?? ''}>{plugin.id}</span>
+          )}
+          {plugin.description === undefined ? null : (
+            <span className={styles.assetSummary ?? ''}>{plugin.description}</span>
+          )}
+          {plugin.capabilities === undefined ? null : (
+            <span
+              className={styles.assetSummary ?? ''}
+              data-plugin-capabilities={plugin.capabilities.join(',')}
+            >
+              要的权限：{plugin.capabilities.join('、')}
+            </span>
+          )}
+          {plugin.tools === undefined ? null : (
+            <span className={styles.assetSummary ?? ''} data-plugin-tools={plugin.tools.join(',')}>
+              带来的工具：{plugin.tools.join('、')}
+            </span>
+          )}
           <PluginActions
             plugin={plugin}
             pending={pending?.id === plugin.id ? pending : null}

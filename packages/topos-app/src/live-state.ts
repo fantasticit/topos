@@ -90,6 +90,17 @@ export interface PluginRow {
   readonly id: string;
   readonly enabled: boolean;
   readonly error?: string | undefined;
+  /**
+   * 清单里的那几样：给人看的名字、它要什么权限、它带来哪些工具。
+   *
+   * **都是可缺的**：老宿主不回这些字段，那时卡片少几行，但不该整个画不出来。
+   */
+  readonly name?: string | undefined;
+  readonly description?: string | undefined;
+  readonly capabilities?: readonly string[] | undefined;
+  readonly tools?: readonly string[] | undefined;
+  /** 随 Topos 一起来的那些。来路要说清——它不是用户自己装的。 */
+  readonly bundled?: boolean | undefined;
 }
 
 export interface LiveState {

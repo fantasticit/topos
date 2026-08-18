@@ -66,7 +66,16 @@ export function pluginRowsOf(value: unknown): PluginRow[] {
     if (typeof row !== 'object' || row === null) {
       return [];
     }
-    const item = row as { id?: unknown; enabled?: unknown; error?: unknown };
+    const item = row as {
+      id?: unknown;
+      enabled?: unknown;
+      error?: unknown;
+      name?: unknown;
+      description?: unknown;
+      capabilities?: unknown;
+      tools?: unknown;
+      bundled?: unknown;
+    };
     if (typeof item.id !== 'string') {
       return [];
     }
@@ -75,6 +84,14 @@ export function pluginRowsOf(value: unknown): PluginRow[] {
         id: item.id,
         enabled: item.enabled === true,
         ...(typeof item.error === 'string' ? { error: item.error } : {}),
+        // 清单里的那几样：**可缺**，老宿主不回它们时卡片少几行而已。
+        ...(typeof item.name === 'string' ? { name: item.name } : {}),
+        ...(typeof item.description === 'string' ? { description: item.description } : {}),
+        ...(strings(item.capabilities) === undefined
+          ? {}
+          : { capabilities: strings(item.capabilities) }),
+        ...(strings(item.tools) === undefined ? {} : { tools: strings(item.tools) }),
+        ...(item.bundled === true ? { bundled: true } : {}),
       },
     ];
   });
@@ -109,4 +126,13 @@ function auditViewOf(id: string, raw: unknown): PluginAuditView | undefined {
     subprocess: policy.subprocess === true,
     askUser: policy.askUser === true,
   };
+}
+
+/** 字符串数组，且**空数组也算没有**——摆一行空标签不如不摆。 */
+function strings(value: unknown): readonly string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const kept = value.filter((one): one is string => typeof one === 'string');
+  return kept.length === 0 ? undefined : kept;
 }
