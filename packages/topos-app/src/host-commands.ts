@@ -1,5 +1,6 @@
 import type { LaunchpadAsset, UiSession } from './app-state.js';
-import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
+// 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
+import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 import type { HostBridge } from './host-bridge.js';
 import { readVisionModel } from './vision-commands.js';
 import { pluginRowsOf } from './plugin-commands.js';
@@ -71,7 +72,11 @@ async function loadInitial(
    * （`onboarding.ts`），问两次等于让启动多等一个来回。
    */
   const settings = await bridge.call('desktop.settings');
-  dispatch({ type: 'hydrate', userName: displayNameOf(settings) });
+  dispatch({
+    type: 'hydrate',
+    userName: displayNameOf(settings),
+    nameSkipped: nameSkippedOf(settings),
+  });
   const remembered = rememberedWorkspaceOf(settings);
   const opening = workspaces.find((workspace) => workspace.id === remembered) ?? workspaces[0];
   if (opening !== undefined) {
@@ -212,7 +217,6 @@ export async function loadWorkspaceAssets(
   };
 }
 
-/** 桌面端记着的那个工作区。读不出来就当没记过——它只是个开场默认值。 */
 /** 称呼。**读不出就当没配**——引导页会因此出现，而那正是正确的降级方向。 */
 function displayNameOf(value: unknown): string {
   if (typeof value !== 'object' || value === null) {
@@ -222,6 +226,18 @@ function displayNameOf(value: unknown): string {
   return typeof name === 'string' ? name.trim() : '';
 }
 
+/**
+ * 用户明说过不用称呼他。**只认 `true`**——读不出来就当没问过，方向是"再问一遍"
+ * 而不是"永远不问"：后者会让一个从没被问过的人永远拿不到那一步。
+ */
+function nameSkippedOf(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  return (value as { nameSkipped?: unknown }).nameSkipped === true;
+}
+
+/** 桌面端记着的那个工作区。读不出来就当没记过——它只是个开场默认值。 */
 function rememberedWorkspaceOf(value: unknown): string | undefined {
   if (typeof value !== 'object' || value === null) {
     return undefined;
@@ -230,12 +246,6 @@ function rememberedWorkspaceOf(value: unknown): string | undefined {
   return typeof id === 'string' && id !== '' ? id : undefined;
 }
 
-/**
- * 新建一个工作区并**立刻打开它**。
- *
- * 建完停在旧的那个，用户会以为没建成——而侧栏要等下一次 `workspace.list`
- * 才看得到它，那一次可能永远不会来。
- */
 /**
  * 记住用户希望被怎么称呼。**宿主那边同时会把它写成一节提示词**——只回写本地状态的话，
  * 引导页问的那一句就只用来打招呼了。
@@ -246,9 +256,25 @@ export async function rememberName(
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
   await bridge.call('desktop.remember-name', { displayName });
-  dispatch({ type: 'hydrate', userName: displayName.trim() });
+  const trimmed = displayName.trim();
+  /*
+   * **空串是一个答案**："不用称呼我"。宿主那边连 `nameSkipped` 一起记下（见
+   * `user-prompt.ts`），这里把同一件事同步进内存状态——否则本次启动内引导页
+   * 立刻又弹回来，用户点的那一下看起来像没生效。
+   */
+  dispatch({
+    type: 'hydrate',
+    userName: trimmed,
+    ...(trimmed === '' ? { nameSkipped: true } : {}),
+  });
 }
 
+/**
+ * 新建一个工作区并**立刻打开它**。
+ *
+ * 建完停在旧的那个，用户会以为没建成——而侧栏要等下一次 `workspace.list`
+ * 才看得到它，那一次可能永远不会来。
+ */
 export async function createWorkspace(
   bridge: HostBridge,
   workspaceId: string,

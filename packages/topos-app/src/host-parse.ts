@@ -11,7 +11,11 @@
 import type { UiSession } from './app-state.js';
 import { pendingRequestsOf } from './pending-request.js';
 import type { LibraryRow, ListedAsset, ListedModel, ListedWorkspace } from './live-state.js';
-import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
+/*
+ * **取数据形状，不取组件。** 从 `TeamBoard.js` 取这两样，会把整条
+ * `TeamBoard → ProcessCard → MarkdownBody → Shiki + Mermaid` 拖进「连宿主」这条路径。
+ */
+import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 
 export function asWorkspaces(value: unknown): ListedWorkspace[] {
   return asRows(value).flatMap((row) => {

@@ -559,7 +559,16 @@ function storedSkinOf(params: Record<string, unknown>): StoredSkin {
     name: requiredString(params, 'name'),
     origin: 'user',
     appearance: params.appearance === 'dark' ? 'dark' : 'light',
-    hero: optionalString(params, 'hero') ?? null,
+    /*
+     * **`null` 是「没有壁纸」，不是非法参数。**
+     *
+     * `desktop.skin.list` 回的就是这个形状（`readUserSkin` 把没有壁纸的那份读成
+     * `hero: null`），而客户端最自然的一条路正是「列出来、改两笔、再存回去」。
+     * 从前这里只写 `optionalString(...) ?? null`——那句 `?? null` 永远轮不到执行，
+     * 因为 `optionalString` 撞上 `null` 先抛了：一份合法的皮肤原样存回去会被拒，
+     * 而用户看到的只是「存不下去」。
+     */
+    hero: params.hero === null ? null : (optionalString(params, 'hero') ?? null),
     colors: {
       accent: requiredString(colors, 'accent'),
       secondary: requiredString(colors, 'secondary'),

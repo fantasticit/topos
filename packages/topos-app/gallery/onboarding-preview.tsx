@@ -47,6 +47,7 @@ function Scope(props: { scheme: ColorScheme }) {
                   workspaces={one.facts.workspaces}
                   models={one.facts.models}
                   onSaveName={() => undefined}
+                  onSkipName={() => undefined}
                   onCreateWorkspace={() => undefined}
                   onSaveModel={() => undefined}
                 />

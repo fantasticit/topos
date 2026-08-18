@@ -73,6 +73,39 @@ describe('技能目录', () => {
     expect(await merged.dirOf?.('recon')).toBe(path.join(builtinOnly, 'recon'));
   });
 
+  it('上层有正文却给不出目录时**到此为止**——不许把它的正文配上下层的脚本目录', async () => {
+    /*
+     * 这是 `overlaySource.dirOf` 里唯一一条不能靠"跟着胜者走"一句话概括的分支，也是
+     * 三条里最容易悄悄做错事的那条：内存来源（用户在界面上直接写的技能、测试夹具）
+     * 有正文、没有目录。此时若继续往下问，模型拿到的是**上层的正文 + 下层的目录**——
+     * 正文说 `"$SKILL_ROOT/scripts/render.sh --width 800"`，跑起来的却是同名技能的
+     * 另一份脚本，参数根本不保证一样。它不报「找不到」，它安静地做错事。
+     *
+     * 两个来源都叫 `charts` 才测得到这条：名字不同的话，上层根本没有正文，
+     * 走的是另一条分支。
+     */
+    const builtinRoot = await skillDir('charts', '# 内置那份\n');
+    const inMemory: SkillSource = {
+      list: () => Promise.resolve(['charts']),
+      load: (name: string) => Promise.resolve(name === 'charts' ? '# 内存里那份\n' : null),
+    };
+    const merged = overlaySource(inMemory, createNodeSkillSource({ dir: builtinRoot }));
+
+    expect(await merged.load('charts')).toBe('# 内存里那份\n');
+    expect(await merged.dirOf?.('charts')).toBeNull();
+  });
+
+  it('上层连正文都没有时才轮到下层的目录——否则这一层就成了摆设', async () => {
+    const builtinRoot = await skillDir('recon', '# 只有内置有\n');
+    const inMemory: SkillSource = {
+      list: () => Promise.resolve([]),
+      load: () => Promise.resolve(null),
+    };
+    const merged = overlaySource(inMemory, createNodeSkillSource({ dir: builtinRoot }));
+
+    expect(await merged.dirOf?.('recon')).toBe(path.join(builtinRoot, 'recon'));
+  });
+
   it('工具在正文之后报出技能目录，模型据此解析 $SKILL_ROOT', async () => {
     const root = await skillDir('charts', '# 画图\n跑 "$SKILL_ROOT/scripts/render.sh"。\n');
     const tool = createSkillTool({ skills: createNodeSkillSource({ dir: root }) });

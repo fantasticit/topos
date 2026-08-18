@@ -41,6 +41,18 @@ export interface DesktopConfig {
    * 一节提示词——只存在配置里的话，那一步就是白问的。
    */
   readonly displayName?: string | undefined;
+  /**
+   * **称呼这一问已经问过了**——用户答了，或者他明说不填。
+   *
+   * 只有这一步配得上一个标记，另外两步（工作区、模型）不行。区别在于**缺了会怎样**：
+   * 没有工作区与模型时客户端事实上不能用，那时记一个"走过引导了"，用户会掉进一个
+   * 发消息就报错、而错误与"你还没配模型"之间毫无联系的界面——所以那两步的判据必须
+   * 是数据本身。而没有称呼只是换一种口吻，什么都不耽误。
+   *
+   * 不记它的代价是实测的：点了「跳过」只活在内存里，下次开机又是一整屏引导挡在前面，
+   * 唯一出口还是「跳过」——永远如此。
+   */
+  readonly nameSkipped?: boolean | undefined;
   /** 上次选中的工作区。**app 自己的状态**，不读命令行的 `cli/selection.json`。 */
   readonly workspaceId?: string | undefined;
   readonly appearance?: DesktopAppearance | undefined;
@@ -69,6 +81,7 @@ export function readDesktopConfig(home: string): DesktopConfig {
     const parsed = JSON.parse(raw) as {
       user?: unknown;
       displayName?: unknown;
+      nameSkipped?: unknown;
       workspaceId?: unknown;
       appearance?: unknown;
     };
@@ -78,6 +91,8 @@ export function readDesktopConfig(home: string): DesktopConfig {
       ...(nonBlank(parsed.displayName) === undefined
         ? {}
         : { displayName: nonBlank(parsed.displayName) }),
+      // 只认 `true`：坏字段当作没问过，方向是"再问一遍"而不是"永远不问"。
+      ...(parsed.nameSkipped === true ? { nameSkipped: true } : {}),
       ...(nonBlank(parsed.workspaceId) === undefined
         ? {}
         : { workspaceId: nonBlank(parsed.workspaceId) }),

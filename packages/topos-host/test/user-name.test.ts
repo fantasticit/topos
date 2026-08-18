@@ -9,14 +9,14 @@
  * 基础节明写着不带人格（`topos-host/src/prompts.ts`）。而那一节是**动态**的——
  * 名字来自用户，不能写死在包里的静态文件里，所以由这里生成。
  */
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { readDesktopConfig, writeDesktopConfig } from '@/desktop-config';
-import { userPromptsDir, writeUserPromptSection } from '@/user-prompt';
+import { rememberUserName, userPromptsDir, writeUserPromptSection } from '@/user-prompt';
 
 const homes: string[] = [];
 
@@ -67,6 +67,33 @@ describe('用户的称呼', () => {
     await writeUserPromptSection(home, undefined);
 
     await expect(readFile(path.join(userPromptsDir(home), '06-user.md'), 'utf8')).rejects.toThrow();
+  });
+
+  it('空串是一个答案："不用称呼我"——连同标记一起记下来', async () => {
+    const home = await freshHome();
+
+    await rememberUserName(home, '   ');
+
+    const config = readDesktopConfig(home);
+    // 名字没了，但"问过了"留下来：不留的话用户每次开机都被同一屏引导挡住。
+    expect([config.displayName, config.nameSkipped]).toEqual([undefined, true]);
+  });
+
+  it('给了名字就不必记那个标记——有名字本身就不会再问', async () => {
+    const home = await freshHome();
+
+    await rememberUserName(home, '老赵');
+
+    expect(readDesktopConfig(home).nameSkipped).toBeUndefined();
+  });
+
+  it('标记只认 `true`：坏字段当作没问过，方向是再问一遍', async () => {
+    const home = await freshHome();
+    writeDesktopConfig(home, { displayName: '老赵' });
+    const file = path.join(home, 'desktop', 'config.json');
+    await writeFile(file, JSON.stringify({ nameSkipped: 'yes' }), 'utf8');
+
+    expect(readDesktopConfig(home).nameSkipped).toBeUndefined();
   });
 
   it('目录总是造出来——`promptDirs` 是 fail-closed 的，缺目录会让整次装配抛错', async () => {

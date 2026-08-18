@@ -28,8 +28,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
-    "format": "prettier --write src test"
+    "lint": "eslint src test gallery --ext .ts,.tsx --max-warnings=0",
+    "format": "prettier --write src test gallery"
   },
   "dependencies": {
     "@streamdown/code": "^1.1.1",

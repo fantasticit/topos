@@ -10,7 +10,7 @@
  * 没有任何地方会报错。
  */
 import { mkdirSync } from 'node:fs';
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { DESKTOP_CONFIG_DIRNAME, writeDesktopConfig } from './desktop-config.js';
@@ -66,15 +66,6 @@ export async function writeUserPromptSection(
   await writeFile(file, sectionBody(trimmed), { encoding: 'utf8', mode: 0o600 });
 }
 
-/** 目录在不在、里面有什么。启动时用来确认那一节真的装上了。 */
-export async function userPromptFiles(home: string): Promise<readonly string[]> {
-  try {
-    return await readdir(userPromptsDir(home));
-  } catch {
-    return [];
-  }
-}
-
 /**
  * 记住用户希望被怎么称呼。**两处一起写**：配置里的事实，与模型读得到的那一节。
  *
@@ -84,7 +75,20 @@ export async function userPromptFiles(home: string): Promise<readonly string[]> 
  */
 export async function rememberUserName(home: string, displayName: string): Promise<void> {
   const trimmed = displayName.trim();
-  writeDesktopConfig(home, { displayName: trimmed });
+  /*
+   * **空串是一个答案，不是"还没答"。**
+   *
+   * 它有两个来源，说的是同一件事：引导页上点了「跳过」，或者在设置里把名字删掉。
+   * 两者都是用户明确表态"不用称呼我"——所以连同 `nameSkipped` 一起记下来，下次开机
+   * 不再拿一整屏引导去问他。不记的话他每次开机都被同一屏挡住，而唯一出口还是「跳过」。
+   *
+   * 反过来给了名字时**不去清这个标记**：`displayName` 一旦有值，`missingSteps` 就不会
+   * 再问了，标记是死的。少写一次 = 少一条要维护的状态转移。
+   */
+  writeDesktopConfig(home, {
+    displayName: trimmed,
+    ...(trimmed === '' ? { nameSkipped: true } : {}),
+  });
   await writeUserPromptSection(home, trimmed);
 }
 

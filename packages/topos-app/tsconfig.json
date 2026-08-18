@@ -27,6 +27,6 @@
     "outDir": "./dist",
     "verbatimModuleSyntax": false
   },
-  "include": ["src", "test"],
+  "include": ["src", "test", "gallery"],
   "exclude": ["node_modules", "dist"]
 }

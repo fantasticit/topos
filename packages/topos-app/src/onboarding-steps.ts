@@ -11,6 +11,12 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 export interface OnboardingFacts {
   /** 用户希望被怎么称呼（`desktop/config.json`）。 */
   readonly displayName?: string | undefined;
+  /**
+   * 用户**明说过不用称呼他**（`desktop/config.json` 的 `nameSkipped`）。
+   *
+   * 这是三步里唯一一个允许存在的"问过了"标记，理由见下面 `missingSteps` 的说明。
+   */
+  readonly nameSkipped?: boolean | undefined;
   readonly workspaces: readonly ListedWorkspace[];
   readonly models: readonly ListedModel[];
 }
@@ -22,10 +28,14 @@ export interface OnboardingFacts {
  * 用户，不该被从头问一遍怎么称呼他。判据都是**这台机器上有没有这份数据**，不是
  * "有没有走过引导"——记一个 `onboarded` 标记的话，数据被删之后用户会掉进一个不能用
  * 又没人告诉他为什么的界面。
+ *
+ * **称呼是唯一的例外**，因为它是唯一一步"缺了也不耽误事"的：没有工作区与模型时客户端
+ * 事实上不能用，那时的标记会害人；而没有称呼只是换一种口吻。反过来不记这个标记的代价
+ * 是确定的——点了「跳过」只活在内存里，下次开机又是一整屏引导，唯一出口还是「跳过」。
  */
 export function missingSteps(facts: OnboardingFacts): readonly OnboardingStep[] {
   const missing: OnboardingStep[] = [];
-  if ((facts.displayName ?? '').trim() === '') {
+  if ((facts.displayName ?? '').trim() === '' && facts.nameSkipped !== true) {
     missing.push('name');
   }
   if (facts.workspaces.length === 0) {

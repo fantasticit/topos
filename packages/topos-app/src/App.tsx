@@ -11,7 +11,7 @@ import type { HostActions } from './host-actions.js';
 import { useHostActions } from './use-host-actions.js';
 import {
   answerOk,
-  codeOf,
+  reportTo,
   composerPlacementOf,
   createLiveSession,
   saveModel,
@@ -196,7 +196,12 @@ export function App(props: AppProps) {
    */
   const onboarding =
     live.connected && live.bootstrapped && bridge !== undefined
-      ? missingSteps({ displayName: live.userName, workspaces, models })
+      ? missingSteps({
+          displayName: live.userName,
+          nameSkipped: live.nameSkipped,
+          workspaces,
+          models,
+        })
       : [];
   return (
     <ConfigProvider
@@ -206,16 +211,31 @@ export function App(props: AppProps) {
       {onboarding.length === 0 ? null : (
         <Onboarding
           displayName={live.userName}
+          nameSkipped={live.nameSkipped}
           workspaces={workspaces}
           models={models}
+          /*
+           * **引导页上失败尤其不能吞。**
+           *
+           * 建工作区那一步是不能跳过的一堵墙（`skippableOf`）。重名、目录不可写、盘满
+           * ——这些都是真会发生的；吞掉之后用户看到的是"点了没反应"，而他没有第二条路
+           * 可走。同一个 `createWorkspace` 在下面的 `onCreateWorkspace` 上一直是带
+           * `.catch` 的，这里漏了。
+           */
           onSaveName={(displayName) => {
             if (bridge !== undefined) {
-              void rememberName(bridge, displayName, dispatchLive);
+              void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
+            }
+          }}
+          onSkipName={() => {
+            if (bridge !== undefined) {
+              // 空串就是那句「不用称呼我」：宿主把它连同标记一起记下（`user-prompt.ts`）。
+              void rememberName(bridge, '', dispatchLive).catch(reportTo(dispatchLive));
             }
           }}
           onCreateWorkspace={(workspaceId) => {
             if (bridge !== undefined) {
-              void createWorkspace(bridge, workspaceId, dispatchLive);
+              void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
             }
           }}
           onSaveModel={(draft) => {
@@ -238,13 +258,7 @@ export function App(props: AppProps) {
         onSelectModel={(profileId) => {
           dispatchLive({ type: 'hydrate', currentModelId: profileId });
           if (bridge !== undefined) {
-            void bridge.call('model.select', { profileId }).catch((error: unknown) => {
-              dispatchLive({
-                type: 'error',
-                message: error instanceof Error ? error.message : String(error),
-                code: codeOf(error),
-              });
-            });
+            void bridge.call('model.select', { profileId }).catch(reportTo(dispatchLive));
           }
         }}
         library={library}
@@ -269,24 +283,14 @@ export function App(props: AppProps) {
             return;
           }
           dispatch({ type: 'workspace', workspaceId });
-          void createWorkspace(bridge, workspaceId, dispatchLive).catch((error: unknown) => {
-            dispatchLive({
-              type: 'error',
-              message: error instanceof Error ? error.message : String(error),
-              code: codeOf(error),
-            });
-          });
+          void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
         }}
         onSelectWorkspace={(workspaceId) => {
           dispatch({ type: 'workspace', workspaceId });
           if (bridge !== undefined) {
-            void loadWorkspaceScope(bridge, workspaceId, dispatchLive).catch((error: unknown) => {
-              dispatchLive({
-                type: 'error',
-                message: error instanceof Error ? error.message : String(error),
-                code: codeOf(error),
-              });
-            });
+            void loadWorkspaceScope(bridge, workspaceId, dispatchLive).catch(
+              reportTo(dispatchLive),
+            );
           }
         }}
         onNew={() => {
@@ -328,19 +332,18 @@ export function App(props: AppProps) {
                 ...answeredPartsOf(payload),
               });
             })
-            .catch((error: unknown) => {
-              dispatchLive({
-                type: 'error',
-                message: error instanceof Error ? error.message : String(error),
-                code: codeOf(error),
-              });
-            });
+            .catch(reportTo(dispatchLive));
         }}
         onSaveModel={(draft) => {
           if (bridge === undefined) {
             return;
           }
           void saveModel(bridge, draft, dispatchLive);
+        }}
+        onSaveName={(displayName) => {
+          if (bridge !== undefined) {
+            void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
+          }
         }}
         onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
         visionId={live.visionId}
@@ -387,6 +390,8 @@ function Shell(props: {
   onStop: () => void;
   onAnswer: (payload: RequestAnswer) => void;
   onSaveModel: (draft: Record<string, unknown>) => void;
+  /** 改称呼。引导页问过一次，但那是**唯一**一次——没有这个口子就再也改不了。 */
+  onSaveName: (displayName: string) => void;
   /** 当前指定给看图用的模型档案。 */
   visionId?: string | null;
   onSelectModel: (profileId: string) => void;
@@ -537,6 +542,8 @@ function Shell(props: {
           currentModelId={props.currentModelId}
           lastError={props.lastError}
           onSaveModel={props.onSaveModel}
+          displayName={props.userName}
+          onSaveName={props.onSaveName}
           {...(props.actions === undefined ? {} : { onPickVision: props.actions.pickVisionModel })}
           {...(props.visionId === undefined ? {} : { visionId: props.visionId })}
         />

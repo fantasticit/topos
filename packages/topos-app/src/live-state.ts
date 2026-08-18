@@ -8,7 +8,8 @@ import {
 import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
 
-import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
+// 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
+import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 
 export type SessionPhase = UiSession['phase'];
 
@@ -110,6 +111,13 @@ export interface LiveState {
    */
   readonly userName: string;
   /**
+   * 用户**明说过不用称呼他**（`desktop/config.json` 的 `nameSkipped`）。
+   *
+   * 与"还没问过"（`userName === ''`）不是一回事，两者混同的形态是：点了「跳过」，
+   * 下次开机又是一整屏引导，唯一出口还是「跳过」——永远如此。
+   */
+  readonly nameSkipped: boolean;
+  /**
    * **首轮拉取走完了没有。**
    *
    * `connected` 只说通道通了，不说数据到了：`bootstrapHost` 先发连接、随后才逐个去问
@@ -184,6 +192,7 @@ export type LiveAction =
   | {
       readonly type: 'hydrate';
       readonly userName?: string | undefined;
+      readonly nameSkipped?: boolean | undefined;
       /** 首轮拉取走完时置一次。**只置不清**——断线重连不该让引导页重新闪一遍。 */
       readonly bootstrapped?: true | undefined;
       readonly openedWorkspaceId?: string | undefined;
@@ -260,6 +269,7 @@ export function emptyLive(): LiveState {
     plugins: [],
     openedWorkspaceId: null,
     userName: '',
+    nameSkipped: false,
     bootstrapped: false,
     connected: false,
     lastErrorCode: '',

@@ -7,22 +7,15 @@ import { processState } from './ProcessCard.js';
 import type { DispatchedExpert } from './team-experts.js';
 import styles from './team-board.module.css';
 
-export interface BoardEntry {
-  readonly seq: number;
-  readonly by: string;
-  readonly topic: string;
-  readonly content: string;
-  readonly at: number;
-}
+/*
+ * 数据形状住在 `team-board-data.ts`，**这里只再导出一次**：调用点分两类，一类要画它、
+ * 一类只要认它的形状，而后者不该为此把整条组件链拖进自己的模块图（见那份文件的说明）。
+ * 已经从这里取的地方不必跟着改导入。
+ */
+export { emptyBoard } from './team-board-data.js';
+export type { BoardEntry, TeamBoardData } from './team-board-data.js';
 
-export interface TeamBoardData {
-  readonly topics: readonly string[];
-  readonly entries: readonly BoardEntry[];
-}
-
-export function emptyBoard(): TeamBoardData {
-  return { topics: [], entries: [] };
-}
+import type { TeamBoardData } from './team-board-data.js';
 
 /**
  * 派出去的专家**摆在黑板上面**。

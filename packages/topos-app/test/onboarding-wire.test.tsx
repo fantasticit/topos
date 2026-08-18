@@ -85,6 +85,42 @@ describe('引导页的接线', () => {
     });
   });
 
+  it('「先跳过」要**落盘**，不是只活在这一次启动里', async () => {
+    /*
+     * 它此前是个 `useState`。于是：跳过 → 配完工作区和模型 → 下次开机 `missingSteps`
+     * 照样说缺称呼 → 又是一整屏引导，唯一出口还是「先跳过」——永远如此。
+     * 判据落在**发出去的那条 RPC** 上：不发这一条，下次启动就没人记得他表过态。
+     */
+    const calls: Calls[] = [];
+    renderApp({ ...FULL, 'desktop.settings': { workspaceId: 'ws1' } }, calls);
+
+    await userEvent.click(await screen.findByText('先跳过'));
+
+    await waitFor(() => {
+      const remembered = calls.find((one) => one.method === 'desktop.remember-name');
+      // 空串就是那句"不用称呼我"：宿主据此连 `nameSkipped` 一起记下。
+      expect(remembered?.params).toEqual({ displayName: '' });
+    });
+  });
+
+  it('上次跳过了的机器**重开也不再问**——这才是"落盘"要兑现的东西', async () => {
+    renderApp({ ...FULL, 'desktop.settings': { workspaceId: 'ws1', nameSkipped: true } });
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-view]')).not.toBeNull();
+    });
+    // 没有 displayName，但用户早就说过不用称呼——一个字都不该再问。
+    expect(document.querySelector('[data-onboarding]')).toBeNull();
+  });
+
+  it('标记坏掉时方向是"再问一遍"，不是"永远不问"', async () => {
+    renderApp({ ...FULL, 'desktop.settings': { workspaceId: 'ws1', nameSkipped: 'yes' } });
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-onboarding="name"]')).not.toBeNull();
+    });
+  });
+
   it('没有工作区时问工作区，而且这一步没有跳过的出口', async () => {
     renderApp({ ...FULL, 'workspace.list': [] });
 

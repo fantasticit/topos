@@ -6,12 +6,20 @@ import type { Appearance } from './appearance.js';
 import type { AppAction, AppState } from './app-state.js';
 import type { ListedModel } from './live-state.js';
 import { ModelCenter } from './ModelCenter.js';
+import { UserCenter } from './UserCenter.js';
 import { ThemeCenter } from './ThemeCenter.js';
 import { NATIVE_SKIN, type SkinManifest } from './skin.js';
 import nav from './nav-item.module.css';
 import styles from './app-settings.module.css';
 
-type SettingsPane = 'appearance' | 'model';
+type SettingsPane = 'appearance' | 'model' | 'user';
+
+/** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
+const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
+  appearance: '外观',
+  model: '模型',
+  user: '个人',
+};
 
 export function AppSettings(props: {
   scheme: AppState['scheme'];
@@ -28,6 +36,13 @@ export function AppSettings(props: {
   /** 当前指定给看图用的模型档案；`onPickVision` 不给即不摆那个入口。 */
   visionId?: string | null | undefined;
   onPickVision?: ((profileId: string | null) => void) | undefined;
+  /**
+   * 用户希望被怎么称呼，与保存它的口子。
+   *
+   * **`onSaveName` 不给就不摆这一格**：摆一个存不下去的输入框，比没有这一格糟得多。
+   */
+  displayName?: string | undefined;
+  onSaveName?: ((displayName: string) => void) | undefined;
 }) {
   const models = props.models ?? [];
   const [pane, setPane] = useState<SettingsPane>('appearance');
@@ -67,10 +82,24 @@ export function AppSettings(props: {
           >
             模型
           </Button>
+          {props.onSaveName === undefined ? null : (
+            <Button
+              type="text"
+              block
+              className={nav.item ?? ''}
+              data-settings-pane="user"
+              data-active={String(pane === 'user')}
+              onClick={() => {
+                setPane('user');
+              }}
+            >
+              个人
+            </Button>
+          )}
         </aside>
         <section className={styles.body}>
           <header className={styles.header}>
-            <strong>{pane === 'appearance' ? '外观' : '模型'}</strong>
+            <strong>{PANE_TITLES[pane]}</strong>
             <Button
               type="text"
               aria-label="关闭设置"
@@ -100,6 +129,12 @@ export function AppSettings(props: {
               {...(props.onSaveModel === undefined ? {} : { onSaveModel: props.onSaveModel })}
               {...(props.visionId === undefined ? {} : { visionId: props.visionId })}
               {...(props.onPickVision === undefined ? {} : { onPickVision: props.onPickVision })}
+            />
+          ) : null}
+          {pane === 'user' && props.onSaveName !== undefined ? (
+            <UserCenter
+              {...(props.displayName === undefined ? {} : { displayName: props.displayName })}
+              onSaveName={props.onSaveName}
             />
           ) : null}
         </section>

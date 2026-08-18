@@ -23,19 +23,23 @@ import styles from './onboarding.module.css';
  * 往下走。用一个自己的 `index` 去推进的话，界面会出现"数据已经有了但引导还停在那一屏"
  * 与"跳过了但下次启动又从头问"两种对不上的状态，而它们都不会报错。
  *
- * 唯一的本地状态是**跳过**：那一步的数据确实还没有，是用户说了不要。
+ * **连"跳过"也不是本地状态**：它落进 `desktop/config.json` 的 `nameSkipped`
+ * （见 `onboarding-steps.ts` 的说明）。放在 `useState` 里的那一版，用户点了跳过之后
+ * 下次开机又是一整屏引导挡在前面，唯一出口还是「跳过」——永远如此。
  */
 export function Onboarding(props: {
   displayName?: string | undefined;
+  nameSkipped?: boolean | undefined;
   workspaces: readonly ListedWorkspace[];
   models: readonly ListedModel[];
   onSaveName: (displayName: string) => void;
+  /** 「先跳过」。**要落盘**——它与"填了个名字"一样是用户的一次表态。 */
+  onSkipName: () => void;
   onCreateWorkspace: (workspaceId: string) => void;
   onSaveModel: (draft: Record<string, unknown>) => void;
 }) {
-  const [skipped, setSkipped] = useState<readonly OnboardingStep[]>([]);
-  const missing = missingSteps(props).filter((step) => !skipped.includes(step));
-  const step = missing[0];
+  const skipped: readonly OnboardingStep[] = props.nameSkipped === true ? ['name'] : [];
+  const step = missingSteps(props)[0];
   if (step === undefined) {
     return null;
   }
@@ -64,9 +68,7 @@ export function Onboarding(props: {
             type="text"
             className={styles.skip ?? ''}
             data-onboarding-skip={step}
-            onClick={() => {
-              setSkipped([...skipped, step]);
-            }}
+            onClick={props.onSkipName}
           >
             先跳过
           </Button>
@@ -101,6 +103,7 @@ function Progress(props: {
   skipped: readonly OnboardingStep[];
   facts: {
     displayName?: string | undefined;
+    nameSkipped?: boolean | undefined;
     workspaces: readonly ListedWorkspace[];
     models: readonly ListedModel[];
   };
