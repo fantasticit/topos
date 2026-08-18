@@ -44,6 +44,13 @@ const declaration = {
   contributions: ['tools'],
   activation: ['onToolCall'],
   entry: 'index.js',
+  /*
+   * 贡献工具的插件**必须把工具写在清单里**：宿主要在不跑它的前提下建出工具表，
+   * 而这条用例要的正是"代码一次都没被求值"。声明与能力同源，两者一起被审计。
+   */
+  tools: [
+    { name: 'demo_x', description: '干点什么', inputSchema: { type: 'object', properties: {} } },
+  ],
 };
 
 /** 装一个假插件：一份包描述 + 一个**会炸的入口**。 */

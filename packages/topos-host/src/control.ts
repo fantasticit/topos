@@ -34,6 +34,7 @@ import {
 } from './library-rpc.js';
 import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
 import { saveUploadFor } from './uploads.js';
+import { discoverPlugins } from './plugins.js';
 import { readVisionId, setVisionModel } from './vision.js';
 import type { DesktopAppearance } from './desktop-config.js';
 import type { StoredSkin } from './desktop-skins.js';
@@ -478,27 +479,28 @@ async function handlePlugin(
   const docs = host.process.docs;
   const pluginId = optionalString(params, 'id');
   if (method === 'plugin.list') {
+    /*
+     * **自带的与用户装的合成一份**（`discoverPlugins`）。
+     *
+     * 此前这里只扫用户目录，于是插件页永远是 No data——而随包发的那个示例插件躺在
+     * 磁盘上没人知道。示例存在的意义就是被看见、被照抄。
+     */
     const enabled = await readEnabledSet(docs);
-    const keys = await docs.list(host.process.layout.pluginsDir);
-    const ids = [...new Set(keys.map((key) => pluginIdFromKey(key)))];
-    return Promise.all(
-      ids
-        .filter((id) => id !== '')
-        .map(async (id) => {
-          const enabledNow = enabled.has(id);
-          try {
-            const text = await docs.read(`${host.process.layout.plugin(id)}/package.json`);
-            const audit = text === null ? undefined : await auditPluginText(text);
-            return { id, enabled: enabledNow, audit };
-          } catch (error) {
-            return {
-              id,
-              enabled: false,
-              error: error instanceof Error ? error.message : String(error),
-            };
-          }
-        }),
-    );
+    const found = await discoverPlugins(host.process.layout.pluginsDir, enabled);
+    return found.map((one) => ({
+      id: one.id,
+      enabled: one.enabled,
+      bundled: one.bundled,
+      ...(one.manifest === undefined
+        ? {}
+        : {
+            name: one.manifest.name,
+            description: one.manifest.description,
+            capabilities: one.manifest.capabilities,
+            tools: (one.manifest.tools ?? []).map((tool) => tool.name),
+          }),
+      ...(one.error === undefined ? {} : { error: one.error }),
+    }));
   }
   if (pluginId === undefined) {
     throw new HostError('INVALID_PARAMS', 'id 必须是非空字符串。', { rpcCode: -32602 });
@@ -520,19 +522,6 @@ async function handlePlugin(
   }
   await writeEnabledSet(docs, enabled);
   return { id: pluginId, enabled: shouldLaunch(enabled, pluginId) };
-}
-
-function pluginIdFromKey(key: string): string {
-  const parts = key.replaceAll('\\', '/').split('/');
-  if (parts[parts.length - 1] !== 'package.json') {
-    return '';
-  }
-  const at = parts.indexOf('plugins');
-  const rest = at === -1 ? parts.slice(0, -1) : parts.slice(at + 1, -1);
-  if (rest[0]?.startsWith('@') && rest.length >= 2) {
-    return `${rest[0]}/${rest[1]}`;
-  }
-  return rest[0] ?? '';
 }
 
 function appearancePatchOf(params: Record<string, unknown>): DesktopAppearance {

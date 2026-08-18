@@ -56,6 +56,19 @@ export const PLUGIN_ACTIVATIONS = [
 ] as const;
 export type PluginActivation = (typeof PLUGIN_ACTIVATIONS)[number];
 
+/**
+ * 插件贡献的一个工具，**在清单里静态声明**。
+ *
+ * 为什么不是"跑起来再注册"：宿主要在不拉起插件进程的前提下把工具表交给模型，
+ * 而权限审计也要发生在加载它的代码之前（本文件开篇第 2 条）。运行时注册给不了这个。
+ */
+export interface PluginToolDeclaration {
+  readonly name: string;
+  readonly description: string;
+  /** 入参形状，原样交给模型。形状由插件自己定，宿主不解释。 */
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+}
+
 export interface PluginManifest {
   readonly id: PluginId;
   readonly name: string;
@@ -67,6 +80,8 @@ export interface PluginManifest {
   readonly activation: readonly PluginActivation[];
   /** 进程入口（相对包根）。审计阶段**不读它**，只在拉起时用。 */
   readonly entry: string;
+  /** 贡献的工具。声明了 `tools` 贡献时必有，否则必无（两个方向都在解析时判）。 */
+  readonly tools?: readonly PluginToolDeclaration[] | undefined;
 }
 
 /**

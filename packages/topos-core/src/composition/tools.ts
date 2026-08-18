@@ -30,7 +30,6 @@ import {
   createArtifactSearchTool,
   createBlobReadTool,
   createDefaultTools,
-  createImageDescribeTool,
   createReadLedger,
   createSessionRecordedLocators,
   createMemoryTools,
@@ -42,7 +41,6 @@ import {
   type SearchEngine,
   type ShellDialect,
   type Tool,
-  type VisionSeam,
   type ToolContext,
 } from '../tools/index.js';
 
@@ -196,13 +194,6 @@ export interface ToolSuiteConfig {
    * 关掉它的正当理由只有一个：宿主自己接管了交付面。
    */
   readonly artifactTools?: boolean | undefined;
-  /**
-   * 视觉接缝：让模型能把一张图交给"能看图的那个东西"。
-   *
-   * **不给即不装那个工具**——装上等于给模型一条"问了必然失败"的路，而它会反复重试
-   * 直到把步数耗光。谁来当这个接缝由组合根决定（桌面宿主用用户自己配的视觉模型档案）。
-   */
-  readonly vision?: VisionSeam | undefined;
   /** 本次运行归属的工作项，落进产物溯源。 */
   readonly workItemId?: string | undefined;
   /**
@@ -289,11 +280,6 @@ function artifactTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[
     createArtifactSearchTool({ library }),
     createArtifactReadTool({ library }),
   ];
-}
-
-/** 视觉工具：**给了接缝才装**，理由见 `ToolSuiteConfig.vision`。 */
-function visionTools(config: ToolSuiteConfig): readonly Tool[] {
-  return config.vision === undefined ? [] : [createImageDescribeTool({ vision: config.vision })];
 }
 
 /**
@@ -480,7 +466,6 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
       ...teamTools(run, config),
       ...contextTools(run, config),
       ...artifactTools(run, config),
-      ...visionTools(config),
       ...(config.extraTools ?? []),
     ]),
     context,

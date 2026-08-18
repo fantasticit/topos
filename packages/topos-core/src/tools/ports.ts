@@ -109,23 +109,15 @@ export interface SkillSource {
   load(name: string): Promise<string | null>;
   /** 已登记的技能名，用于未知名时给出可读的可选项。 */
   list(): Promise<readonly string[]>;
-}
-
-/**
- * **视觉接缝**：把一张图交给"能看图的那个东西"，回一段文字。
- *
- * 为什么是接缝而不是内置一个端点：视觉模型的选择、成本与隐私边界是**部署方与用户的
- * 决定**——把哪张截图发给谁，不该由运行时替他默认同意。core 只声明"这里要一个能看图
- * 的东西"，谁来当它由组合根说了算（与 `sandbox` / `llm` 同一条纪律）。
- *
- * 只收字节与媒体类型，**不收路径**：它不该认识工作区，也不该有第二次机会去读盘——
- * 边界判定已经在工具那一侧做完了。
- */
-export interface VisionSeam {
-  describe(input: {
-    readonly bytes: Uint8Array;
-    readonly mediaType: string;
-    /** 模型这次具体想问什么。不给就是"这是什么"。 */
-    readonly question?: string | undefined;
-  }): Promise<string>;
+  /**
+   * 这份技能**落在磁盘的哪个目录**。给不出就不给（内存来源、远端来源）。
+   *
+   * 存在的理由只有一个：Agent Skills 的通行形态是「SKILL.md + scripts/」，正文里写的是
+   * `"$SKILL_ROOT/scripts/x.sh"`。只回正文的话，模型拿到一句相对谁都不知道的路径——
+   * 而技能可能来自用户家目录，也可能来自 `@topos/core` 的内置资产（两者由 overlay 合并），
+   * 它没有任何办法自己推出来。这类技能因此装了等于没装。
+   *
+   * **可选方法**：不是每种来源都有目录，而"没有目录"不该逼着每个实现编一个出来。
+   */
+  dirOf?(name: string): Promise<string | null>;
 }

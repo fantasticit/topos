@@ -147,6 +147,14 @@ describe('控制面资产与资料库 RPC', () => {
             contributions: ['tools'],
             activation: ['onToolCall'],
             entry: 'index.js',
+            // 贡献工具就得把工具写在清单里：宿主要在不跑它的前提下建出工具表。
+            tools: [
+              {
+                name: 'demo_x',
+                description: '干点什么',
+                inputSchema: { type: 'object', properties: {} },
+              },
+            ],
           },
         }),
       );

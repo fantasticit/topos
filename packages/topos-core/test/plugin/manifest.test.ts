@@ -50,6 +50,14 @@ const DECLARATION = {
   contributions: ['tools'],
   activation: ['onToolCall'],
   entry: 'dist/plugin.js',
+  // 贡献工具就得把工具写在清单里：宿主要在不跑它的前提下建出工具表（`parseTools`）。
+  tools: [
+    {
+      name: 'sql_query',
+      description: '对只读副本执行查询',
+      inputSchema: { type: 'object', properties: { sql: { type: 'string' } } },
+    },
+  ],
 };
 
 /** 一份完整的包描述。`overrides` 只覆盖 `topos` 字段之外的顶层字段。 */
@@ -102,7 +110,8 @@ describe('清单静态声明解析（3.1）', () => {
 
   it('空能力表是合法的——只贡献提示词分节的插件什么都不需要', () => {
     const manifest = parsePluginManifest(
-      withDeclaration({ capabilities: [], contributions: ['prompt-sections'] }),
+      // `tools` 也要一起去掉：写了工具表却不声明贡献，清单就自相矛盾（`parseTools`）。
+      withDeclaration({ capabilities: [], contributions: ['prompt-sections'], tools: undefined }),
     );
 
     expect(manifest.capabilities).toEqual([]);

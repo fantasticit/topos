@@ -1,0 +1,43 @@
+{
+  "name": "@topos/plugin-vision",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "topos": {
+    "name": "视觉识别",
+    "description": "把工作区里的图片交给你自己配置的视觉模型，回一段文字。用户上传的截图、照片、图表用它。",
+    "capabilities": [
+      "workspace-read",
+      "network"
+    ],
+    "contributions": [
+      "tools"
+    ],
+    "activation": [
+      "onToolCall"
+    ],
+    "entry": "index.mjs",
+    "tools": [
+      {
+        "name": "image_describe",
+        "description": "让视觉模型看一张工作区里的图片，回一段文字。用户上传的截图、照片、图表用它——这是你自己看不到图片时唯一的路。回来的是另一个模型的描述，不是像素级事实：它会看错、会漏细节，据它下判断前先想清楚代价。",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "工作区内的图片路径。用户上传的东西在 uploads/ 下。"
+            },
+            "question": {
+              "type": "string",
+              "description": "这次具体想知道什么（例如\"图里的报错是什么\"）。不给就是让它描述整张图。"
+            }
+          },
+          "required": [
+            "path"
+          ]
+        }
+      }
+    ]
+  }
+}
