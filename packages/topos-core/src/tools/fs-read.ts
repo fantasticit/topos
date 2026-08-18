@@ -54,6 +54,22 @@ function slice(contents: string, offset: number | undefined, limit: number | und
   return picked.length === 0 ? '' : `${picked.join('\n')}\n`;
 }
 
+/**
+ * 这份内容看着像不像二进制。
+ *
+ * **只看开头一截**：判它是不是文本不需要读完，而一个几十兆的压缩包全扫一遍纯属浪费。
+ * NUL 是最省事也最准的那一条——合法的 UTF-8 文本里不会有它。
+ */
+function looksBinary(bytes: Uint8Array): boolean {
+  const span = Math.min(bytes.byteLength, 8_192);
+  for (let index = 0; index < span; index += 1) {
+    if (bytes[index] === 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function createReadTool(): Tool {
   return {
     description: '读取工作区内某个文件的内容，可按行偏移与行数截取。',
@@ -70,12 +86,30 @@ export function createReadTool(): Tool {
         return toolFailure('invalid-input', 'offset 与 limit 必须是正整数（行号从 1 起）。');
       }
 
-      let contents: string;
+      let bytes: Uint8Array;
       try {
-        contents = await context.fs.readFile(guarded.path);
+        bytes = await context.fs.readBytes(guarded.path);
       } catch (error) {
         return toolFailure('read-failed', `读取失败：${messageOf(error)}`);
       }
+      /*
+       * **二进制要响亮地失败**，不许吐一堆替换字符。
+       *
+       * 用户上传进来的多半是截图、PDF、压缩包，而按 UTF-8 解码之后它们是几千个
+       * `\ufffd`。模型看不出那是什么，只会当成"文件内容"接着往下推——**没有任何
+       * 一处报错**。这类失败最贵：它不是报错，是给了一个假答案。
+       *
+       * 判据是 NUL 字节，与 `Grep` 那边同一条启发（`search-fs.ts` 的「含 NUL 的
+       * 文件不出现在命中里」）。两处用同一条规矩，用户才不会遇到"搜得到却读不了"。
+       */
+      if (looksBinary(bytes)) {
+        return toolFailure(
+          'read-failed',
+          `${guarded.path} 是二进制文件（${String(bytes.byteLength)} 字节），按文本读不了。` +
+            '若要基于它产出，用命令行工具处理它，或让用户说明它是什么。',
+        );
+      }
+      const contents = new TextDecoder().decode(bytes);
 
       // 即便只读了一个片段也登记：约束要挡的是「凭记忆改写」，不是「没读全」。
       // 真正把错误面积收窄到一个片段的是精确匹配，不是这本册子。
