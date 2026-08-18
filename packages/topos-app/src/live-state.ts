@@ -68,6 +68,11 @@ export interface LibraryRow {
   readonly createdAt: number;
   readonly mediaType: string;
   readonly sessionId: string;
+  /**
+   * 内容摘要。**用来折叠同一份字节的重复行**（`library-dedupe.ts`）——那两条的
+   * 名字恰恰不同，按名字什么都抓不到。老宿主不回传它，因此是可缺省的。
+   */
+  readonly digest?: string | undefined;
 }
 
 /**

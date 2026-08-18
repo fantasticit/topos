@@ -471,6 +471,7 @@ function asLibrary(value: unknown): LibraryRow[] {
       mediaType?: unknown;
       sessionId?: unknown;
       workspaceId?: unknown;
+      digest?: unknown;
     };
     if (typeof item.id !== 'string') {
       return [];
@@ -487,6 +488,8 @@ function asLibrary(value: unknown): LibraryRow[] {
         sessionId: typeof item.sessionId === 'string' ? item.sessionId : '',
         // 出处只有跨空间那一档才有；单空间那档里所有行同源，带上它是噪声。
         ...(typeof item.workspaceId === 'string' ? { workspaceId: item.workspaceId } : {}),
+        // 摘要用来折叠历史残渣（同一份字节两条记录），老宿主没有这个字段。
+        ...(typeof item.digest === 'string' ? { digest: item.digest } : {}),
       },
     ];
   });
@@ -536,6 +539,20 @@ async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Pr
   } catch {
     return [];
   }
+}
+
+/**
+ * 在系统文件管理器里打开这件产物所在的位置。
+ *
+ * **只传标识**：路径由宿主自己算（产物是内容快照，界面无从知道它来自哪个文件），
+ * 而"揭示任意路径"这个能力也不该交给渲染层。
+ */
+export async function revealArtifact(
+  bridge: HostBridge,
+  id: string,
+  workspaceId: string,
+): Promise<void> {
+  await bridge.call('library.reveal', { id, workspaceId });
 }
 
 export async function readTeamBoard(

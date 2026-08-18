@@ -1,6 +1,11 @@
 import { readAsset, writeAsset, type AssetKind } from './asset-commands.js';
 import type { HostBridge } from './host-bridge.js';
-import { archiveSession, loadAllArtifacts, loadWorkspaceAssets } from './host-commands.js';
+import {
+  archiveSession,
+  loadAllArtifacts,
+  loadWorkspaceAssets,
+  revealArtifact,
+} from './host-commands.js';
 import { explainArtifact, type ArtifactExplanation } from './library-explain.js';
 import {
   auditPlugin,
@@ -24,6 +29,8 @@ import type { UiSession } from './app-state.js';
  */
 export interface HostActions {
   explainArtifact(id: string): Promise<ArtifactExplanation | undefined>;
+  /** 在系统文件管理器里打开这件产物所在的位置。 */
+  revealArtifact(id: string): Promise<void>;
   searchArtifacts(kind: string): Promise<void>;
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   auditPlugin(id: string): Promise<PluginAuditView | undefined>;
@@ -39,6 +46,7 @@ export function createHostActions(
 ): HostActions {
   return {
     explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
+    revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     auditPlugin: (id) => auditPlugin(bridge, id),

@@ -29,6 +29,7 @@ import {
   explainArtifact,
   retrieveArtifact,
   retrieveHasUrlField,
+  revealArtifact,
   searchLibrary,
 } from './library-rpc.js';
 import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
@@ -115,7 +116,13 @@ const METHODS: Record<string, MethodHandler> = {
     handleAsset,
   ),
   ...bindMethods(
-    ['library.search', 'library.search-all', 'library.explain', 'library.retrieve'],
+    [
+      'library.search',
+      'library.search-all',
+      'library.explain',
+      'library.retrieve',
+      'library.reveal',
+    ],
     handleLibrary,
   ),
   ...bindMethods(['plugin.list', 'plugin.audit', 'plugin.enable', 'plugin.disable'], handlePlugin),
@@ -426,6 +433,9 @@ async function handleLibrary(
   const id = requiredString(params, 'id');
   if (method === 'library.explain') {
     return explainArtifact(workspace.artifacts, id);
+  }
+  if (method === 'library.reveal') {
+    return revealArtifact(workspace, id);
   }
   const payload = await retrieveArtifact(workspace.artifacts, id);
   if (retrieveHasUrlField(payload)) {

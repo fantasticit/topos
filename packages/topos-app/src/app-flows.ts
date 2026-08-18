@@ -242,6 +242,7 @@ export function libraryHandlers(actions: HostActions | undefined) {
   }
   return {
     onExplain: actions.explainArtifact,
+    onReveal: actions.revealArtifact,
     onKindChange: (kind: string) => {
       void actions.searchArtifacts(kind);
     },
