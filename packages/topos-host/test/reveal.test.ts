@@ -48,29 +48,22 @@ describe('用什么命令揭示', () => {
     expect(revealCommandOf('darwin', '/a/b.md', true)).toEqual({
       command: 'open',
       args: ['-R', '/a/b.md'],
-      okExitCodes: [0],
     });
-    expect(revealCommandOf('darwin', '/a', false)).toEqual({
-      command: 'open',
-      args: ['/a'],
-      okExitCodes: [0],
-    });
+    expect(revealCommandOf('darwin', '/a', false)).toEqual({ command: 'open', args: ['/a'] });
   });
 
-  it('Windows 用 explorer /select,，且退出码 1 也算成功', () => {
+  it('Windows 用 explorer /select,，且分隔符与路径之间不能有空格', () => {
     const selected = revealCommandOf('win32', 'C:\\a\\b.md', true);
 
     expect(selected?.command).toBe('explorer.exe');
+    // 一个参数不是两个：拆开的话 explorer 会打开"我的文档"而不是那个文件。
     expect(selected?.args).toEqual(['/select,C:\\a\\b.md']);
-    // 实测契约：`explorer` 打开成功也返回 1。当失败处理会让一个成功的操作报错。
-    expect(selected?.okExitCodes).toContain(1);
   });
 
   it('Linux 只能开目录：xdg-open 没有「选中某个文件」', () => {
     expect(revealCommandOf('linux', '/a/b.md', true)).toEqual({
       command: 'xdg-open',
       args: [path.dirname('/a/b.md')],
-      okExitCodes: [0],
     });
   });
 

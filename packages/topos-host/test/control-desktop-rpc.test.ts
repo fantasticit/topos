@@ -90,6 +90,35 @@ describe('桌面状态经控制面写下去', () => {
     });
   });
 
+  it('空串是一个答案，要走得通——「先跳过」与「把名字删掉」发的都是它', async () => {
+    /*
+     * 这条走的是**真宿主的控制面**，不是假宿主。前者会校验参数，后者不会——而正是
+     * 这个差别让一个百分之百失败的功能在三层用例里全绿：`requiredString` 拒空串，
+     * 于是引导页点「先跳过」拿到的是一条错误横幅加原地不动的引导页。
+     */
+    await withHost(async (host, home) => {
+      await call(host, 'desktop.remember-name', { displayName: '老赵' });
+
+      const cleared = await call(host, 'desktop.remember-name', { displayName: '' });
+
+      expect('error' in cleared ? cleared.error : null).toBeNull();
+      const config = readDesktopConfig(home);
+      // 名字没了，"问过了"留下来；那一节提示词也跟着删——三样必须一起兑现。
+      expect([config.displayName, config.nameSkipped]).toEqual([undefined, true]);
+      await expect(
+        readFile(path.join(userPromptsDir(home), '06-user.md'), 'utf8'),
+      ).rejects.toThrow();
+    });
+  });
+
+  it('称呼这一项仍然必须是字符串——放行空串不等于什么都收', async () => {
+    await withHost(async (host) => {
+      const refused = await call(host, 'desktop.remember-name', { displayName: 42 });
+
+      expect('error' in refused).toBe(true);
+    });
+  });
+
   it('皮肤存得下、列得出、删得掉', async () => {
     await withHost(async (host) => {
       await call(host, 'desktop.skin.save', SKIN);
@@ -126,6 +155,9 @@ describe('工作区与上传经控制面', () => {
       const listed = await call(host, 'workspace.list');
 
       const rows = 'result' in listed ? (listed.result as { id: string; name: string }[]) : [];
+      // 先证明两条都在：`find` 落空时 `?.name` 是 undefined，下面那句照样通过——
+      // 而"根本没列出来"恰恰是这条用例要防的失败形态。
+      expect(rows.map((one) => one.id)).toEqual(expect.arrayContaining(['w-named', 'w-bare']));
       expect(rows.find((one) => one.id === 'w-named')?.name).toBe('起了名字的');
       // 不给名字时不许列成空白——那一行在侧栏上点不出任何意义。
       expect(rows.find((one) => one.id === 'w-bare')?.name).not.toBe('');

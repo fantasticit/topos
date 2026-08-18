@@ -21,6 +21,7 @@ import {
   optionalString,
   parseJsonRpc,
   requiredString,
+  requiredText,
   rpcFailure,
   rpcSuccess,
 } from './json-rpc.js';
@@ -84,9 +85,14 @@ const METHODS: Record<string, MethodHandler> = {
     host.rememberWorkspace(requiredString(params, 'workspaceId')),
   'desktop.remember-appearance': (host, params) =>
     host.rememberAppearance(appearancePatchOf(params)),
-  // 引导页问的那一句。空串是"清掉"——那一节提示词会跟着删。
-  'desktop.remember-name': (host, params) =>
-    host.rememberName(requiredString(params, 'displayName')),
+  /*
+   * 引导页问的那一句。**空串是"清掉"**——那一节提示词会跟着删。
+   *
+   * 用 `requiredText` 而不是 `requiredString`：后者拒空串，于是「先跳过」与设置里的
+   * 「把名字删掉」两条路在真宿主上百分之百失败。这行注释此前就写着"空串是清掉"，
+   * 而代码没兑现它。
+   */
+  'desktop.remember-name': (host, params) => host.rememberName(requiredText(params, 'displayName')),
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),

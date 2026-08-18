@@ -11,7 +11,8 @@ import {
   catalogItemsOf,
 } from './AssetCatalog.js';
 import type { PluginRow } from './live-state.js';
-import { TeamBoard, emptyBoard, type TeamBoardData } from './TeamBoard.js';
+import { TeamBoard } from './TeamBoard.js';
+import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 import type { DispatchedExpert } from './team-experts.js';
 import { PluginPane } from './PluginPane.js';
 import type { PluginAuditView } from './plugin-commands.js';

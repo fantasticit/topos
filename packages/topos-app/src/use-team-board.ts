@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { HostBridge } from './host-bridge.js';
 import { mergeBoard, readTeamBoard } from './host-commands.js';
 import type { LiveAction } from './live-state.js';
-import type { TeamBoardData } from './TeamBoard.js';
+import type { TeamBoardData } from './team-board-data.js';
 import type { TranscriptState } from './transcript-model.js';
 
 /**

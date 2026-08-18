@@ -61,7 +61,7 @@ import {
   type LiveAction,
   type PluginRow,
 } from './live-state.js';
-import type { TeamBoardData } from './TeamBoard.js';
+import type { TeamBoardData } from './team-board-data.js';
 import { MAIN_ROUTES } from './nav.js';
 import { answeredPartsOf, headRequest, type RequestAnswer } from './pending-request.js';
 import { buildPayload } from './slash.js';
@@ -214,14 +214,6 @@ export function App(props: AppProps) {
           nameSkipped={live.nameSkipped}
           workspaces={workspaces}
           models={models}
-          /*
-           * **引导页上失败尤其不能吞。**
-           *
-           * 建工作区那一步是不能跳过的一堵墙（`skippableOf`）。重名、目录不可写、盘满
-           * ——这些都是真会发生的；吞掉之后用户看到的是"点了没反应"，而他没有第二条路
-           * 可走。同一个 `createWorkspace` 在下面的 `onCreateWorkspace` 上一直是带
-           * `.catch` 的，这里漏了。
-           */
           onSaveName={(displayName) => {
             if (bridge !== undefined) {
               void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
@@ -233,6 +225,13 @@ export function App(props: AppProps) {
               void rememberName(bridge, '', dispatchLive).catch(reportTo(dispatchLive));
             }
           }}
+          /*
+           * **引导页上失败尤其不能吞。**
+           *
+           * 这一步是不能跳过的一堵墙（`skippableOf`）。重名、目录不可写、盘满都是真会
+           * 发生的；吞掉之后用户看到的是"点了没反应"，而他没有第二条路可走。同一个
+           * `createWorkspace` 在下面的 `onCreateWorkspace` 上一直带着 `.catch`，这里漏了。
+           */
           onCreateWorkspace={(workspaceId) => {
             if (bridge !== undefined) {
               void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));

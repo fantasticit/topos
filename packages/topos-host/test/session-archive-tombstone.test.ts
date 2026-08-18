@@ -7,6 +7,11 @@
  *
  * 两条路必须给出**同一个可见结果**。只测首选那条的话，退化路径断了没有任何地方会响：
  * 用户点了归档，行消失了，重启之后它自己回来了——而这正是归档这个功能唯一的失败形态。
+ *
+ * **守的是标记那一半，不是分支选择那一半。** 这里直接调 `markSessionArchived`，
+ * 因为本机的事件存储有 `drop`，构造一个没有 `drop` 的要伪造整个存储面。
+ * 所以「`archiveSession` 在缺 `drop` 时会走到这条路」仍然没有用例——记在这里，
+ * 不要把它当成测过了。
  */
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';

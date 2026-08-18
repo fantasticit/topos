@@ -21,16 +21,25 @@ import { describe, expect, it } from 'vitest';
 
 const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
 
-/** 这个模块静态 import 了哪些同包模块（`./x.js` 与 `@/x.js` 两种写法都算）。 */
+/**
+ * 这个模块静态 import 了哪些同包模块（`./x.js` 与 `@/x.js` 两种写法都算）。
+ *
+ * **纯类型导入不算边**：`import type … from` 在 `verbatimModuleSyntax: false` 下编译
+ * 后完全消失，零运行时代价。把它算进来会让守卫红在一条并不存在的依赖上，而那时
+ * "修法"是去改一个本来就没问题的导入——一条会教人做错事的规则比没有规则更糟。
+ *
+ * 混写的 `import { a, type B } from` **仍然算**：它有值导入，那条边是真的。
+ */
 function importsOf(file: string): readonly string[] {
   const text = readFileSync(path.join(srcRoot, file), 'utf8');
   const found: string[] = [];
-  const pattern = /from\s+'((?:\.\/|@\/)[^']+)'/g;
+  const pattern = /(^|\n)\s*(?:import|export)(\s+type)?\s[^;]*?from\s+'((?:\.\/|@\/)[^']+)'/g;
   let match = pattern.exec(text);
   while (match !== null) {
-    const spec = (match[1] ?? '').replace(/^@\//, '').replace(/^\.\//, '').replace(/\.js$/, '');
+    const typeOnly = match[2] !== undefined;
+    const spec = (match[3] ?? '').replace(/^@\//, '').replace(/^\.\//, '').replace(/\.js$/, '');
     for (const ext of ['.ts', '.tsx']) {
-      if (existsSync(path.join(srcRoot, spec + ext))) {
+      if (!typeOnly && existsSync(path.join(srcRoot, spec + ext))) {
         found.push(spec + ext);
       }
     }
@@ -81,5 +90,14 @@ describe('连宿主那张模块图', () => {
     // `AppTranscript` 是真正要画正文的那个，它当然连得到 `MarkdownBody`。
     // 这一条在这里，是为了证明上面两条不是因为图算错了才空的。
     expect(reachableFrom('AppTranscript.tsx').has('MarkdownBody.tsx')).toBe(true);
+  });
+
+  it('纯类型导入不算边，混写的算——两者的运行时代价不一样', () => {
+    // `AppPanes` 值导入了 `TeamBoard`：那条边是真的。
+    expect(importsOf('AppPanes.tsx')).toContain('TeamBoard.tsx');
+    // `use-team-board` 只要一个类型，编译后那行不存在。
+    expect(importsOf('use-team-board.ts')).not.toContain('team-board-data.ts');
+    // 而 `host-parse` 是 `import { emptyBoard, type TeamBoardData }`——有值，算。
+    expect(importsOf('host-parse.ts')).toContain('team-board-data.ts');
   });
 });
