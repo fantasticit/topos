@@ -333,11 +333,6 @@ async function settleEntry(
   }
   entry.settled = true;
   ctx.running.delete(entry.running.id);
-  /*
-   * **在这里唤醒，而不是等 `onSettled` 跑完**：投递报告是另一条路（收件箱 → 步首），
-   * 它可能是异步的、也可能抛。等待方要的只是"这个人不在飞了"，那件事此刻已经成立。
-   */
-  wakeWaiters(ctx);
   const status = terminalOf(entry, outcome);
   const reason = settleReason(entry, outcome, forced, ctx.graceMs);
   await commit(ctx, [
@@ -349,13 +344,27 @@ async function settleEntry(
       ...(reason === undefined ? {} : { terminalReason: reason }),
     },
   ]);
-  await ctx.onSettled?.({
-    id: entry.running.id,
-    status,
-    summary: outcome.summary ?? '',
-    ...(outcome.ok && outcome.locator !== undefined ? { locator: outcome.locator } : {}),
-    ...(reason === undefined ? {} : { reason }),
-  });
+  try {
+    await ctx.onSettled?.({
+      id: entry.running.id,
+      status,
+      summary: outcome.summary ?? '',
+      ...(outcome.ok && outcome.locator !== undefined ? { locator: outcome.locator } : {}),
+      ...(reason === undefined ? {} : { reason }),
+    });
+  } finally {
+    /*
+     * **唤醒排在结局登记之后。**
+     *
+     * 曾经排在前面（紧跟 `running.delete`），理由是"等待方要的只是这个人不在飞了"。
+     * 那个理由是错的：等待方随后要做的事恰恰是**读结局**——运行收尾时先
+     * `waitFor()` 再排空收件箱，而收件箱是由 `onSettled` 填的。早唤醒一步，
+     * 排空的就是一个空盒子（实测：等完了、收件箱 0 条、报告丢失）。
+     *
+     * 放进 `finally`：`onSettled` 抛了也必须唤醒，否则等待方永远挂着。
+     */
+    wakeWaiters(ctx);
+  }
 }
 
 // ── 三个动作 ──────────────────────────────────────────────────────────────

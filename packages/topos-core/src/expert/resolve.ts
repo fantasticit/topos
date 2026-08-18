@@ -151,7 +151,12 @@ export function resolveExpertConfig(
  * 已经查过了；同一个判定做两遍，两遍迟早对不上。
  */
 export function instantiateExpertTools<T extends { readonly name: string }>(
-  expert: ResolvedExpert,
+  /*
+   * **只收白名单这一个字段**，不收整份 `ResolvedExpert`：本模块对工具面只认名字
+   * （见上），而收得更宽会逼着调用方为了裁一次工具去伪造一份完整的专家——
+   * 组合根那一处正是这样（它手里只有白名单）。
+   */
+  expert: Pick<ResolvedExpert, 'toolNames'>,
   available: readonly T[],
 ): readonly T[] {
   const allowed = new Set(expert.toolNames);

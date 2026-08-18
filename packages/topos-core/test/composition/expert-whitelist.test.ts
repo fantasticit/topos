@@ -15,10 +15,14 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import { createAgent } from '@/composition/agent';
 import { childAgentConfig } from '@/composition/subagent';
 import type { AgentConfig } from '@/composition/agent';
 import type { ResolvedExpert } from '@/expert/types';
 import type { Tool } from '@/tools/types';
+
+import { makeAgentFixture } from '../integration/support/agent-fixture';
+import { textStep } from '../loop/support';
 
 const SCOUT: ResolvedExpert = {
   name: 'scout',
@@ -45,6 +49,30 @@ const BASE = {
   deploymentMode: 'workspace-write',
   requiredEnforcement: 'full',
 } as unknown as AgentConfig;
+
+/** 装配层那一档要一份**真的能跑起来的**配置：真工具面、真沙箱策略、真子代理面。 */
+const SUBAGENT = {
+  experts: { load: async () => null, list: async () => [] },
+  lifecycleId: 'life-1',
+  newId: () => 'sub-1',
+} as const;
+
+const ASSEMBLED_BASE = {
+  modelName: 'topos-test-model',
+  deploymentMode: 'workspace-write',
+  requiredEnforcement: 'full',
+  retry: { baseDelayMs: 0, sleep: async () => {} },
+  subagent: SUBAGENT,
+} as never;
+
+const READ_ONLY: ResolvedExpert = {
+  name: 'researcher',
+  description: '只读调研',
+  mode: 'read-only',
+  tier: 'balanced',
+  toolNames: ['Read'],
+  promptSections: [],
+};
 
 describe('专家白名单', () => {
   it('调用方给了工具表就按它裁', () => {
@@ -87,5 +115,75 @@ describe('专家白名单', () => {
 
     // `undefined` 在下游等于"用缺省全套"——那正是这个缺口的形状。
     expect(child.tools).toEqual([]);
+  });
+});
+
+/**
+ * 上面那些盯的是 `childAgentConfig` **交出去**的那份工具表。它对，但不够——
+ * 装配是分槽拼起来的（`composition/tools.ts`）：
+ *
+ *     [...(config.tools ?? builtin), ...ask, ...work, ...workflow,
+ *      ...memory, ...team, ...context, ...artifact, ...extra]
+ *
+ * 而那份被裁过的表只是**第一个槽**；其后八类连同 `createAgent` 最后追加的子代理面，
+ * 全部绕过白名单。实测形态：只读的 researcher、白名单只有 `['Read']`，
+ * 最终拿到 8 个工具——含 `artifact_publish`（写）与 `subagent_start`（再派一层）。
+ *
+ * 所以判据必须落在**装配出来的那张表**上，而不是传参。
+ */
+describe('专家白名单管住最终工具表', () => {
+  it('只读专家的子代理里只有它点名的那些，外加上下文回读', async () => {
+    const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
+
+    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY, { inheritedTools: parent.tools });
+    const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
+
+    /*
+     * `blob_read` 是**点名的豁免**（见 `expertScoped`）：专家没法安全地声明它
+     * （声明了会在关掉溢出的部署里整个解析失败），而溢出默认开着。裁掉它等于
+     * 「谁都别想读回自己被换走的输出」。
+     */
+    expect(names).toEqual(['Read', 'blob_read']);
+  });
+
+  it('尤其挡住这两类：写产物与再派一层', async () => {
+    const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
+
+    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY, { inheritedTools: parent.tools });
+    const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
+
+    expect(names).not.toContain('artifact_publish');
+    expect(names).not.toContain('subagent_start');
+    expect(names).not.toContain('subagent_wait');
+  });
+
+  it('父代理不受影响：没有专家就没有白名单可裁', async () => {
+    const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+
+    const names = createAgent(fixture.run, ASSEMBLED_BASE).tools.map((tool) => tool.name);
+
+    expect(names).toContain('subagent_start');
+    expect(names).toContain('artifact_publish');
+  });
+
+  it('专家点名了什么就给什么——白名单说了算，两个方向都算', async () => {
+    const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
+    const withGrep = { ...READ_ONLY, toolNames: ['Read', 'Grep'] } as ResolvedExpert;
+
+    const child = childAgentConfig(ASSEMBLED_BASE, withGrep, { inheritedTools: parent.tools });
+    const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
+
+    expect(names).toEqual(['Read', 'Grep', 'blob_read']);
+  });
+
+  it('专家声明的提示词节也要接上——同一处此前一并漏了', async () => {
+    const sectioned = { ...READ_ONLY, promptSections: ['deep-research'] } as ResolvedExpert;
+
+    const child = childAgentConfig(ASSEMBLED_BASE, sectioned, { inheritedTools: [] });
+
+    expect(child.expert?.promptSections).toEqual(['deep-research']);
   });
 });
