@@ -5,6 +5,7 @@ import {
   loadAllArtifacts,
   loadWorkspaceAssets,
   revealArtifact,
+  uploadFile,
 } from './host-commands.js';
 import { explainArtifact, type ArtifactExplanation } from './library-explain.js';
 import {
@@ -31,6 +32,8 @@ export interface HostActions {
   explainArtifact(id: string): Promise<ArtifactExplanation | undefined>;
   /** 在系统文件管理器里打开这件产物所在的位置。 */
   revealArtifact(id: string): Promise<void>;
+  /** 把用户挑的文件落进工作区的 `uploads/`，回它的相对路径。 */
+  uploadFile(name: string, base64Bytes: string): Promise<{ path: string } | undefined>;
   searchArtifacts(kind: string): Promise<void>;
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   auditPlugin(id: string): Promise<PluginAuditView | undefined>;
@@ -47,6 +50,7 @@ export function createHostActions(
   return {
     explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
     revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
+    uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     auditPlugin: (id) => auditPlugin(bridge, id),

@@ -42,6 +42,7 @@ const MAIN_FILES = [
   '25-memory.md',
   '26-approval.md',
   '28-skills.md',
+  '29-workspace.md',
   '30-workflow.md',
   '32-artifacts.md',
   '34-subagent.md',
@@ -72,7 +73,7 @@ describe('包自带的基础提示词节', () => {
       }),
     );
 
-    expect(declared).toEqual([0, 10, 20, 22, 24, 25, 26, 28, 30, 32, 34, 35, 36, 40, 90]);
+    expect(declared).toEqual([0, 10, 20, 22, 24, 25, 26, 28, 29, 30, 32, 34, 35, 36, 40, 90]);
   });
 
   it('安全约束节的 order 与全局约定一致，插件永远插不到它之前', async () => {
@@ -94,6 +95,7 @@ describe('包自带的基础提示词节', () => {
       'loop',
       'tools',
       'errors',
+      'workspace',
       'safety',
       'language',
     ]);

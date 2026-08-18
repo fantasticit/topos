@@ -370,6 +370,7 @@ function Shell(props: {
           models={props.models}
           currentModelId={props.currentModelId}
           onSelectModel={props.onSelectModel}
+          {...(props.actions === undefined ? {} : { onUpload: props.actions.uploadFile })}
           {...(() => {
             // `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
             // 没有待答请求时**不传这个键**，而不是传一个 undefined。

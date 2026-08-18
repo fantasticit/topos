@@ -33,6 +33,7 @@ import {
   searchLibrary,
 } from './library-rpc.js';
 import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
+import { saveUploadFor } from './uploads.js';
 import type { DesktopAppearance } from './desktop-config.js';
 import type { StoredSkin } from './desktop-skins.js';
 import { handleTeam } from './team-rpc.js';
@@ -63,12 +64,26 @@ const METHODS: Record<string, MethodHandler> = {
   'workspace.list': (host) => host.listWorkspaces(),
   'workspace.create': createWorkspaceFrom,
   'workspace.select': selectWorkspaceFrom,
+  /*
+   * 用户上传。**名字与落点都由宿主定**（见 `ToposHost.saveUpload`）：客户端只说得出
+   * "这份东西叫什么、内容是什么"，说不出它该落在盘上的哪里，那也不该由它说。
+   */
+  'workspace.upload': (host, params) =>
+    saveUploadFor(
+      host,
+      optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+      requiredString(params, 'name'),
+      requiredString(params, 'bytes'),
+    ),
   // 桌面端自己的那点状态。与命令行的配置对称，**谁也不读谁的**。
   'desktop.settings': (host) => host.desktopSettings(),
   'desktop.remember-workspace': (host, params) =>
     host.rememberWorkspace(requiredString(params, 'workspaceId')),
   'desktop.remember-appearance': (host, params) =>
     host.rememberAppearance(appearancePatchOf(params)),
+  // 引导页问的那一句。空串是"清掉"——那一节提示词会跟着删。
+  'desktop.remember-name': (host, params) =>
+    host.rememberName(requiredString(params, 'displayName')),
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),

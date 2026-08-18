@@ -542,6 +542,26 @@ async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Pr
 }
 
 /**
+ * 把用户挑的一份文件交给宿主，落进工作区的 `uploads/`。
+ *
+ * **路径由宿主定**：名字里可以有 `../`，而"往哪写"从来不是渲染层说得出的事。
+ * 回来的相对路径直接进消息里的 chip——模型据此拿到精确指向。
+ */
+export async function uploadFile(
+  bridge: HostBridge,
+  name: string,
+  base64Bytes: string,
+  workspaceId: string,
+): Promise<{ path: string } | undefined> {
+  const reply = await bridge.call('workspace.upload', { name, bytes: base64Bytes, workspaceId });
+  if (typeof reply !== 'object' || reply === null) {
+    return undefined;
+  }
+  const path = (reply as { path?: unknown }).path;
+  return typeof path === 'string' && path !== '' ? { path } : undefined;
+}
+
+/**
  * 在系统文件管理器里打开这件产物所在的位置。
  *
  * **只传标识**：路径由宿主自己算（产物是内容快照，界面无从知道它来自哪个文件），

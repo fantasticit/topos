@@ -16,7 +16,7 @@ import type { PromptFileSystem, PromptWatcher } from '@/prompt';
 
 import { dropHome, makeHome } from './support';
 
-const ALWAYS_ON = ['identity', 'loop', 'tools', 'errors', 'safety', 'language'];
+const ALWAYS_ON = ['identity', 'loop', 'tools', 'errors', 'workspace', 'safety', 'language'];
 
 function assembleContext(workspaceRoot: string) {
   return {
@@ -125,6 +125,7 @@ describe('组合根/提示词：来源装配在工作区层', () => {
       'loop',
       'tools',
       'errors',
+      'workspace',
       'safety',
       'domain',
       'language',

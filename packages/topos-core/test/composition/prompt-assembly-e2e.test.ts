@@ -54,7 +54,11 @@ describe('组合根接线：按能力装配系统提示词', () => {
     expect(prompt.text).toContain('awaiting-user:');
     expect(prompt.text).toContain('按名加载');
     expect(prompt.text).not.toContain('输入输出比');
-    expect(prompt.text).not.toContain('out/');
+    /*
+     * 判据是 `artifact_publish` 而不是 `out/`：目录约定住在**恒启用**的工作区节里，
+     * 拿 `out/` 当产物节的指纹会永远为真。不是放宽断言，是挪到有区分力的那一层。
+     */
+    expect(prompt.text).not.toContain('artifact_publish');
   });
 
   it('全部可选能力关闭与全部开启的字符数可按节相减', async () => {
@@ -96,6 +100,7 @@ describe('组合根接线：按能力装配系统提示词', () => {
       'memory',
       'approval',
       'skills',
+      'workspace',
       'workflow',
       'artifacts',
       'subagent',
