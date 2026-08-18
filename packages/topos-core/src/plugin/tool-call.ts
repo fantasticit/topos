@@ -29,6 +29,13 @@ export interface PluginToolCallOptions {
   readonly env: Readonly<Record<string, string>>;
   readonly cwd: string;
   readonly timeoutMs: number;
+  /**
+   * **已经裹好限制的 argv**（沙箱在调用方那一侧裹）。不给就用插件入口本身。
+   *
+   * 裹不裹、怎么裹由**组合根**决定：接缝在它手里，而本模块连沙箱是什么都不该知道。
+   * 协议的两个标志仍由这里追加在末尾——裹在外面的东西不认识它们，也不该认识。
+   */
+  readonly argv?: readonly string[] | undefined;
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -44,7 +51,7 @@ export async function callPluginTool(
   input: unknown,
 ): Promise<ToolResult> {
   const result = await options.runner.run({
-    argv: [...pluginEntryArgv(options.plugin), TOOL_NAME_FLAG, name],
+    argv: [...(options.argv ?? pluginEntryArgv(options.plugin)), TOOL_NAME_FLAG, name],
     cwd: options.cwd,
     env: { ...options.env, [TOOL_INPUT_ENV]: JSON.stringify(input ?? {}) },
     timeoutMs: options.timeoutMs,

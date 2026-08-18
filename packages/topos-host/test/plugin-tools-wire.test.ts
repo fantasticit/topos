@@ -30,6 +30,11 @@ function emptyUserDir(): string {
   return root;
 }
 
+/** 插件进程要穿沙箱（本轮加的 fail-closed）；这里只关心"裹过就放行"。 */
+const SANDBOX = {
+  confine: (argv: readonly string[]) => ({ argv: ['/sandbox', '--', ...argv] }),
+} as never;
+
 const RUNNER = {
   run: async () => ({
     exitCode: 0,
@@ -44,20 +49,22 @@ describe('插件工具进工具表', () => {
   it('没启用就一个都不装——用户没点头不该多一个工具', async () => {
     const found = await discoverPlugins(emptyUserDir(), new Set());
 
-    expect(pluginToolsOf(found, { runner: RUNNER, cwd: '/ws', env: {} })).toEqual([]);
+    expect(pluginToolsOf(found, { runner: RUNNER, cwd: '/ws', env: {}, sandbox: SANDBOX })).toEqual(
+      [],
+    );
   });
 
   it('启用之后，清单里声明的工具出现在表里', async () => {
     const found = await discoverPlugins(emptyUserDir(), new Set(['@topos/plugin-vision']));
 
-    const tools = pluginToolsOf(found, { runner: RUNNER, cwd: '/ws', env: {} });
+    const tools = pluginToolsOf(found, { runner: RUNNER, cwd: '/ws', env: {}, sandbox: SANDBOX });
 
     expect(tools.map((tool) => tool.name)).toEqual(['image_describe']);
   });
 
   it('调用落到那个进程上，结果原样回来', async () => {
     const found = await discoverPlugins(emptyUserDir(), new Set(['@topos/plugin-vision']));
-    const [tool] = pluginToolsOf(found, { runner: RUNNER, cwd: '/ws', env: {} });
+    const [tool] = pluginToolsOf(found, { runner: RUNNER, cwd: '/ws', env: {}, sandbox: SANDBOX });
 
     const result = await tool!.execute({ path: 'uploads/a.png' }, {} as never);
 

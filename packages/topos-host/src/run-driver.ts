@@ -238,6 +238,8 @@ async function enabledPluginTools(
     runner: host.process.searchRunner,
     cwd: workspaceRoot,
     env,
+    // **文件效果按清单限制**：拿不到沙箱就不跑（`callThrough` 里 fail-closed）。
+    sandbox: host.process.sandbox,
     ...(vision === undefined ? {} : { vision }),
     signal,
   });

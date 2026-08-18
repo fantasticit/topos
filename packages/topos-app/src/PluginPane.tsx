@@ -178,6 +178,25 @@ function AuditCard(props: {
         {audit.capabilities.length === 0 ? '无' : audit.capabilities.join(' / ')}
         ；它会以 {audit.mode} 运行。
       </span>
+      {/*
+       * **这台机器上哪些声明真的拦得住**，摆在点头之前。
+       *
+       * 出网今天拦不住（运行时那条出网接缝只有接口没有实现），不说出来的话，
+       * 用户的同意就建立在一个假前提上——那比没有声明更糟。
+       */}
+      {audit.enforcement === undefined ? null : (
+        <span
+          data-plugin-enforcement={`files:${audit.enforcement.files},network:${audit.enforcement.network}`}
+        >
+          本机能拦住的：文件效果
+          {audit.enforcement.files === 'enforced' ? '拦得住' : '拦不住（没有可用沙箱）'}
+          ；出网
+          {audit.enforcement.network === 'unenforceable'
+            ? '拦不住——它声明不出网也拦不住'
+            : '拦得住'}
+          。
+        </span>
+      )}
       <Button
         size="small"
         type="primary"

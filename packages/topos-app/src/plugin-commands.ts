@@ -17,6 +17,12 @@ export interface PluginAuditView {
   readonly network: boolean;
   readonly subprocess: boolean;
   readonly askUser: boolean;
+  /**
+   * 这台机器上**哪些声明真的拦得住**。老宿主不回这一段，因此可缺。
+   *
+   * 摆给用户看：他点「确认启用」是一次授权，而授权的前提是知道这份声明有多少是真的。
+   */
+  readonly enforcement?: { readonly files: string; readonly network: string } | undefined;
 }
 
 /**
@@ -97,11 +103,11 @@ export function pluginRowsOf(value: unknown): PluginRow[] {
   });
 }
 
-function auditViewOf(id: string, raw: unknown): PluginAuditView | undefined {
+export function auditViewOf(id: string, raw: unknown): PluginAuditView | undefined {
   if (typeof raw !== 'object' || raw === null) {
     return undefined;
   }
-  const body = raw as { manifest?: unknown; policy?: unknown };
+  const body = raw as { manifest?: unknown; policy?: unknown; enforcement?: unknown };
   if (typeof body.manifest !== 'object' || body.manifest === null) {
     return undefined;
   }
@@ -122,6 +128,9 @@ function auditViewOf(id: string, raw: unknown): PluginAuditView | undefined {
       (one): one is string => typeof one === 'string',
     ),
     mode: typeof policy.mode === 'string' ? policy.mode : '',
+    ...(enforcementViewOf(body.enforcement) === undefined
+      ? {}
+      : { enforcement: enforcementViewOf(body.enforcement) }),
     network: policy.network === true,
     subprocess: policy.subprocess === true,
     askUser: policy.askUser === true,
@@ -135,4 +144,16 @@ function strings(value: unknown): readonly string[] | undefined {
   }
   const kept = value.filter((one): one is string => typeof one === 'string');
   return kept.length === 0 ? undefined : kept;
+}
+
+/** 强制力那一段。**老宿主不回它就是没有**，不编一个"都拦得住"出来。 */
+function enforcementViewOf(raw: unknown): { files: string; network: string } | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const one = raw as { files?: unknown; network?: unknown };
+  if (typeof one.files !== 'string' || typeof one.network !== 'string') {
+    return undefined;
+  }
+  return { files: one.files, network: one.network };
 }

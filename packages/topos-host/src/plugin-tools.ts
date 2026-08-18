@@ -1,7 +1,13 @@
 import path from 'node:path';
 
-import { callPluginTool, createPluginTools, type Tool } from '@topos/core';
-import type { ProcessRunner } from '@topos/core';
+import {
+  callPluginTool,
+  createPluginTools,
+  pluginEntryArgv,
+  pluginPolicyOf,
+  type Tool,
+} from '@topos/core';
+import type { ProcessRunner, SandboxSeam } from '@topos/core';
 
 import type { DiscoveredPlugin } from './plugins.js';
 
@@ -19,7 +25,30 @@ export interface PluginToolsContext {
   readonly env: Readonly<Record<string, string>>;
   readonly vision?:
     { readonly profile: { baseUrl: string; model: string }; readonly apiKey: string } | undefined;
+  /**
+   * 沙箱接缝：插件进程的**文件效果**按清单推出的策略限制。
+   *
+   * **不给即不跑**（`callThrough` 里 fail-closed）：三方代码不穿沙箱地跑，等于清单上
+   * 那几个字是装饰，而用户点「启用」时以为自己批准的是那份声明。
+   */
+  readonly sandbox?: SandboxSeam | undefined;
   readonly signal?: AbortSignal | undefined;
+}
+
+/**
+ * 这台机器上**哪些声明真的拦得住**。
+ *
+ * 摆给用户看（审计卡片）而不是只写在文档里：他点「启用」是一次授权，而授权的前提是
+ * 知道这份声明有多少是真的。拦不住却不说，他的同意就建立在一个假前提上。
+ *
+ * 出网**恒为拦不住**：`confineEgress` 全仓只有接口没有实现（CLAUDE.md 记着这笔账）。
+ * 写死不是偷懒——有了后端再改这一行，比留一个"看情况"的判断诚实。
+ */
+export function enforcementOf(sandboxAvailable: boolean): {
+  readonly files: 'enforced' | 'unavailable';
+  readonly network: 'unenforceable';
+} {
+  return { files: sandboxAvailable ? 'enforced' : 'unavailable', network: 'unenforceable' };
 }
 
 /**
@@ -37,21 +66,66 @@ export function pluginToolsOf(
     .flatMap((one) =>
       createPluginTools({
         manifest: one.manifest!,
-        call: (name, input) =>
-          callPluginTool(
-            {
-              plugin: { manifest: one.manifest!, root: one.root, policy: undefined as never },
-              runner: context.runner,
-              cwd: context.cwd,
-              env: pluginEnvFor(one.id, context.env, context.vision),
-              timeoutMs: PLUGIN_TOOL_TIMEOUT_MS,
-              ...(context.signal === undefined ? {} : { signal: context.signal }),
-            },
-            name,
-            input,
-          ),
+        call: (name, input) => callThrough(one, context, name, input),
       }),
     );
+}
+
+/**
+ * 真的跑一次。**沙箱在这里裹上**，拿不到就不跑。
+ *
+ * fail-closed 与命令工具同一条规矩（`sandbox-unavailable` → 那次调用没有发生），
+ * 理由也一样：三方代码不受限地跑，比它跑不了糟得多。
+ */
+async function callThrough(
+  plugin: DiscoveredPlugin,
+  context: PluginToolsContext,
+  name: string,
+  input: unknown,
+): Promise<import('@topos/core').ToolResult> {
+  const manifest = plugin.manifest!;
+  const policy = pluginPolicyOf(manifest);
+  const confine = context.sandbox;
+  if (confine === undefined) {
+    return {
+      ok: false,
+      code: 'sandbox-unavailable',
+      /*
+       * 与下面那条**措辞必须不同**：这条是"接缝根本没接上"（装配漏了），
+       * 那条是"接缝在、但这台机器起不来"（没有可用后端）。合成一句话的话，
+       * 两道守卫在变异检验里互相顶替，删掉任一条都杀不死（实测过）。
+       */
+      output: `插件 ${plugin.id} 没跑：沙箱接缝没有接上（装配层没给），三方代码不受限地跑不是可选项。`,
+    };
+  }
+  let confined: readonly string[];
+  try {
+    confined = confine.confine(pluginEntryArgv({ manifest, root: plugin.root } as never), {
+      mode: policy.mode,
+      workspaceRoot: context.cwd,
+    }).argv;
+  } catch (error) {
+    return {
+      ok: false,
+      code: 'sandbox-unavailable',
+      output:
+        `插件 ${plugin.id} 没跑：沙箱起不来（${error instanceof Error ? error.message : String(error)}）。` +
+        '在配好之前，插件一律不执行。',
+    };
+  }
+  return callPluginTool(
+    {
+      plugin: { manifest, root: plugin.root, policy } as never,
+      runner: context.runner,
+      cwd: context.cwd,
+      env: pluginEnvFor(plugin.id, context.env, context.vision),
+      timeoutMs: PLUGIN_TOOL_TIMEOUT_MS,
+      argv: confined,
+      ...(context.signal === undefined ? {} : { signal: context.signal }),
+    },
+    name,
+    input,
+  );
 }
 
 /**

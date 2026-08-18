@@ -34,7 +34,8 @@ import {
 } from './library-rpc.js';
 import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
 import { saveUploadFor } from './uploads.js';
-import { discoverPlugins } from './plugins.js';
+import { enforcementOf } from './plugin-tools.js';
+import { discoverPlugins, manifestTextOf } from './plugins.js';
 import { readVisionId, setVisionModel } from './vision.js';
 import type { DesktopAppearance } from './desktop-config.js';
 import type { StoredSkin } from './desktop-skins.js';
@@ -505,14 +506,25 @@ async function handlePlugin(
   if (pluginId === undefined) {
     throw new HostError('INVALID_PARAMS', 'id 必须是非空字符串。', { rpcCode: -32602 });
   }
-  const file = `${host.process.layout.plugin(pluginId)}/package.json`;
-  const text = await docs.read(file);
-  if (text === null) {
+  /*
+   * **按发现器解析包根**，不假定它在用户目录下——自带的那份不在那儿。
+   * 此前这里直接按 `<home>/plugins/<id>` 去读，于是自带插件列得出来却审计不了，
+   * 用户看到的是「清单读不出来，无法审计，因此不能启用」。
+   */
+  const text = await manifestTextOf(host.process.layout.pluginsDir, pluginId);
+  if (text === undefined) {
     throw new HostError('PLUGIN_NOT_FOUND', `插件 ${pluginId} 不存在。`);
   }
   const audit = await auditPluginText(text);
   if (method === 'plugin.audit') {
-    return audit;
+    /*
+     * 审计不只回清单，还要回**这台机器上哪些声明真的拦得住**。
+     *
+     * 用户点「启用」是一次授权，而授权的前提是知道这份声明有多少是真的。
+     * 出网今天拦不住（`confineEgress` 只有接口没有实现），不说出来的话他的同意
+     * 就建立在一个假前提上——那比没有声明更糟。
+     */
+    return { ...audit, enforcement: enforcementOf(host.process.sandbox !== undefined) };
   }
   const enabled = new Set(await readEnabledSet(docs));
   if (method === 'plugin.enable') {

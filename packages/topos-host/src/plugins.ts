@@ -93,3 +93,28 @@ function readDir(
   }
   return rows;
 }
+
+/**
+ * 取一份插件的包描述原文。**按发现器解析包根**，不假定它在用户目录下。
+ *
+ * 这条存在的理由是一次实测事故：`plugin.list` 改用了发现器（自带 + 用户装的），
+ * 而审计与启用还按 `<home>/plugins/<id>/package.json` 去 `DocStore` 里读——自带的那份
+ * 根本不在那个目录。于是插件列得出来、点启用却过不了审计，用户卡在"看得见摸不着"。
+ *
+ * **同一个东西不许有两条查找路径**：这个函数就是那唯一一条。
+ */
+export async function manifestTextOf(
+  userPluginsDir: string,
+  pluginId: string,
+): Promise<string | undefined> {
+  const found = await discoverPlugins(userPluginsDir, new Set());
+  const target = found.find((one) => one.id === pluginId);
+  if (target === undefined) {
+    return undefined;
+  }
+  try {
+    return fs.readFileSync(path.join(target.root, 'package.json'), 'utf8');
+  } catch {
+    return undefined;
+  }
+}
