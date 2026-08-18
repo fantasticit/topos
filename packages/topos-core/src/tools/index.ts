@@ -22,6 +22,12 @@ export type {
   ToolInputSchema,
   ToolResult,
 } from './types.js';
+export {
+  IMAGE_DESCRIBE_TOOL_NAME,
+  createImageDescribeTool,
+  imageMediaTypeOf,
+} from './image-describe.js';
+
 export { TOOL_ERROR_CODES, ToolConfigError } from './types.js';
 
 export type {
@@ -29,6 +35,7 @@ export type {
   ProcessRunResult,
   ProcessRunner,
   SkillSource,
+  VisionSeam,
   WorkspaceFileEntry,
   WorkspaceFs,
 } from './ports.js';

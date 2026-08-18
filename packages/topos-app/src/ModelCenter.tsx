@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Form, Input, Modal, Select, Tag } from 'antd';
-import { Pencil, Plus, X } from 'lucide-react';
+import { Eye, Pencil, Plus, X } from 'lucide-react';
 
 import type { ListedModel } from './live-state.js';
 import {
@@ -15,6 +15,15 @@ import styles from './model-center.module.css';
 export function ModelCenter(props: {
   models: readonly ListedModel[];
   onSaveModel?: (draft: Record<string, unknown>) => void;
+  /** 当前指定给**看图**用的那个档案。`null`/缺省 = 没配过。 */
+  visionId?: string | null | undefined;
+  /**
+   * 指定（或取消指定）视觉模型。**不给即不摆这个入口**。
+   *
+   * 为什么它不跟着主力模型走：看图是另一次外发——把哪张截图发给谁，是用户要点头的事。
+   * 替他默认一个端点，等于替他同意了一次他没同意的外发。
+   */
+  onPickVision?: ((profileId: string | null) => void) | undefined;
 }) {
   /**
    * 编辑器当前在改哪一条。`null` 即新增，`undefined` 即没开。
@@ -68,6 +77,21 @@ export function ModelCenter(props: {
                   {profile.model}
                   <span>{profile.apiKeySet ? '已配密钥' : '未配密钥'}</span>
                 </div>
+                {props.onPickVision === undefined ? null : (
+                  <Button
+                    type="text"
+                    size="small"
+                    data-model-vision={profile.id}
+                    data-vision-current={String(props.visionId === profile.id)}
+                    icon={<Eye size={14} />}
+                    onClick={() => {
+                      // 点当前那个就是取消：否则用户没有回头路。
+                      props.onPickVision?.(props.visionId === profile.id ? null : profile.id);
+                    }}
+                  >
+                    {props.visionId === profile.id ? '视觉模型' : '设为视觉'}
+                  </Button>
+                )}
                 <Button
                   type="text"
                   size="small"

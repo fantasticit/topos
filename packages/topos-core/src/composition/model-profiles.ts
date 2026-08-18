@@ -33,6 +33,14 @@ export interface ModelProfile {
 export interface ModelProfileDoc {
   /** 当前选中的档案 id。`null` = 没选过，**不是"随便挑一个"**。 */
   readonly currentId: string | null;
+  /**
+   * 指定给**视觉**用的那个档案 id。`null` = 没配过。
+   *
+   * 与 `currentId` 并列而不是另起一份配置：视觉模型也是一个端点加一份密钥，复用同一套
+   * 存储（同一份 0600 文档）才不会出现"密钥存在哪"的第二个真相——那正是 `models.json`
+   * 被删掉的理由。**没配就是没配**：拿主力模型顶上等于把用户没同意的图发了出去。
+   */
+  readonly visionId?: string | null | undefined;
   readonly profiles: readonly ModelProfile[];
   /** 档案 id → 密钥。与档案同文档：`DocStore` 建文件即 0600，不留 chmod 窗口。 */
   readonly secrets: Readonly<Record<string, string>>;
@@ -45,6 +53,7 @@ export interface ListedModelProfile extends ModelProfile {
 
 export const EMPTY_MODEL_DOC: ModelProfileDoc = Object.freeze({
   currentId: null,
+  visionId: null,
   profiles: Object.freeze([]),
   secrets: Object.freeze({}),
 });
@@ -96,6 +105,9 @@ export function removeModelProfile(doc: ModelProfileDoc, profileId: string): Mod
   return {
     // 删掉的正是当前那个，当前就得清空——留一个悬空指针只会在下次运行时炸。
     currentId: doc.currentId === profileId ? null : doc.currentId,
+    // 视觉那个指针同理。**这里是显式重建对象**：加字段忘了列一行，删任何一个无关档案
+    // 都会把它顺手抹掉，而界面上看不出任何区别。
+    visionId: doc.visionId === profileId ? null : (doc.visionId ?? null),
     profiles: doc.profiles.filter((one) => one.id !== profileId),
     secrets,
   };
@@ -130,4 +142,41 @@ export function currentModelProfile(
     return null;
   }
   return { profile, apiKey: apiKey as string };
+}
+
+/**
+ * 指定（或取消指定）视觉模型。**不存在返回 `null`**，与 `selectModelProfile` 同规矩。
+ */
+export function selectVisionModel(
+  doc: ModelProfileDoc,
+  profileId: string | null,
+): ModelProfileDoc | null {
+  if (profileId === null) {
+    return { ...doc, visionId: null };
+  }
+  if (!doc.profiles.some((one) => one.id === profileId)) {
+    return null;
+  }
+  return { ...doc, visionId: profileId };
+}
+
+/**
+ * 取出视觉档案与它的密钥。**没配、档案没了、或者没配密钥，都给 `undefined`**。
+ *
+ * 密钥为空也算没配：一次注定被端点拒的请求要花几十秒才回来，而那次拒绝说的还是
+ * "没有凭据"——不如当场说清。
+ */
+export function visionProfileOf(
+  doc: ModelProfileDoc,
+): { readonly profile: ModelProfile; readonly apiKey: string } | undefined {
+  const id = doc.visionId ?? null;
+  if (id === null) {
+    return undefined;
+  }
+  const profile = doc.profiles.find((one) => one.id === id);
+  const apiKey = doc.secrets[id];
+  if (profile === undefined || apiKey === undefined || apiKey === '') {
+    return undefined;
+  }
+  return { profile, apiKey };
 }

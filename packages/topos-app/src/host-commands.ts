@@ -1,6 +1,7 @@
 import type { LaunchpadAsset, UiSession } from './app-state.js';
 import { emptyBoard, type TeamBoardData } from './TeamBoard.js';
 import type { HostBridge } from './host-bridge.js';
+import { readVisionModel } from './vision-commands.js';
 import { pendingRequestsOf } from './pending-request.js';
 import { pluginRowsOf } from './plugin-commands.js';
 import type {
@@ -93,6 +94,8 @@ export async function loadWorkspaceScope(
   const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
   const library = await loadAllArtifacts(bridge);
   const teams = await listTeams(bridge, scope);
+  // 看图用哪个档案：设置页要标出来，而它与工作区无关，随整表灌回一起拉。
+  const visionId = await readVisionModel(bridge);
   /*
    * 黑板跟着**第一个**团队走：一个会话只属于一个团队，而团队是宿主装配时点名的
    * （`TOPOS_TEAM`），界面这一侧没有第二个可选。没有团队就是一块空板，不是错误。
@@ -109,6 +112,7 @@ export async function loadWorkspaceScope(
     library,
     teams,
     board,
+    visionId,
     openedWorkspaceId: workspaceId,
   });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。

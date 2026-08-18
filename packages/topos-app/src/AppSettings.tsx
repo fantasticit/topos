@@ -23,6 +23,9 @@ export function AppSettings(props: {
   models?: readonly ListedModel[];
   lastError?: string;
   onSaveModel?: (draft: Record<string, unknown>) => void;
+  /** 当前指定给看图用的模型档案；`onPickVision` 不给即不摆那个入口。 */
+  visionId?: string | null | undefined;
+  onPickVision?: ((profileId: string | null) => void) | undefined;
 }) {
   const models = props.models ?? [];
   const [pane, setPane] = useState<SettingsPane>('appearance');
@@ -90,6 +93,8 @@ export function AppSettings(props: {
             <ModelCenter
               models={models}
               {...(props.onSaveModel === undefined ? {} : { onSaveModel: props.onSaveModel })}
+              {...(props.visionId === undefined ? {} : { visionId: props.visionId })}
+              {...(props.onPickVision === undefined ? {} : { onPickVision: props.onPickVision })}
             />
           ) : null}
         </section>

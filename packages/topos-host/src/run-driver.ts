@@ -23,7 +23,9 @@ import { buildAgentProcessEnv, resolveAgentShell, type ShellDialect } from '@top
 
 import { createDesktopBoundary } from './boundary.js';
 import { commandCapabilityOf } from './command-capability.js';
+import { readModelDoc } from './model-doc.js';
 import { sandboxRemedyOf } from './sandbox-remedy.js';
+import { visionSeamOf } from './vision.js';
 import { HostError } from './errors.js';
 import { capabilityEnabled, HOST_ENV_KEYS, type RunDriver, type ToposHost } from './host.js';
 
@@ -273,8 +275,17 @@ export const defaultDriver: RunDriver = async (host, submit) => {
   };
   const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
   emitRemedy(host, submit.sessionId, journal, exec.notice);
+  /*
+   * **视觉接缝：用户配了才装。**
+   *
+   * 没配就不给 `vision`，装配层据此不装 `image_describe`——装上等于给模型一条"问了
+   * 必然失败"的路，而它会反复重试直到把步数耗光。也**不拿主力模型顶上**：把哪张截图
+   * 发给谁是用户要点头的事。
+   */
+  const vision = visionSeamOf(await readModelDoc(host.process.docs));
   const agent = createAgent(run, {
     ...(await capabilitiesOf(host, workspace)),
+    ...(vision === undefined ? {} : { vision }),
     /*
      * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
      * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、

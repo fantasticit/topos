@@ -110,3 +110,22 @@ export interface SkillSource {
   /** 已登记的技能名，用于未知名时给出可读的可选项。 */
   list(): Promise<readonly string[]>;
 }
+
+/**
+ * **视觉接缝**：把一张图交给"能看图的那个东西"，回一段文字。
+ *
+ * 为什么是接缝而不是内置一个端点：视觉模型的选择、成本与隐私边界是**部署方与用户的
+ * 决定**——把哪张截图发给谁，不该由运行时替他默认同意。core 只声明"这里要一个能看图
+ * 的东西"，谁来当它由组合根说了算（与 `sandbox` / `llm` 同一条纪律）。
+ *
+ * 只收字节与媒体类型，**不收路径**：它不该认识工作区，也不该有第二次机会去读盘——
+ * 边界判定已经在工具那一侧做完了。
+ */
+export interface VisionSeam {
+  describe(input: {
+    readonly bytes: Uint8Array;
+    readonly mediaType: string;
+    /** 模型这次具体想问什么。不给就是"这是什么"。 */
+    readonly question?: string | undefined;
+  }): Promise<string>;
+}

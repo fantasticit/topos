@@ -298,6 +298,7 @@ export function App(props: AppProps) {
           void saveModel(bridge, draft, dispatchLive);
         }}
         onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
+        visionId={live.visionId}
         {...(actions === undefined ? {} : { actions })}
       />
     </ConfigProvider>
@@ -339,6 +340,8 @@ function Shell(props: {
   onStop: () => void;
   onAnswer: (payload: RequestAnswer) => void;
   onSaveModel: (draft: Record<string, unknown>) => void;
+  /** 当前指定给看图用的模型档案。 */
+  visionId?: string | null;
   onSelectModel: (profileId: string) => void;
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
 }) {
@@ -486,6 +489,8 @@ function Shell(props: {
           models={props.models}
           lastError={props.lastError}
           onSaveModel={props.onSaveModel}
+          {...(props.actions === undefined ? {} : { onPickVision: props.actions.pickVisionModel })}
+          {...(props.visionId === undefined ? {} : { visionId: props.visionId })}
         />
       ) : null}
       <span data-main-routes={MAIN_ROUTES.join(',')} hidden />

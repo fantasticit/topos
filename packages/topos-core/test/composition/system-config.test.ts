@@ -82,6 +82,9 @@ describe('系统配置的落点', () => {
         version: 1,
         models: {
           currentId: 'p1',
+          // 读回来会补上它（`modelsOf` 是显式重建对象）：没配视觉模型就是 `null`，
+          // 与 `currentId` 同一档——"没选过"不是"随便挑一个"。
+          visionId: null,
           profiles: [
             {
               id: 'p1',

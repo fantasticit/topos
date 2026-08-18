@@ -105,6 +105,8 @@ export interface LiveState {
   readonly teams: readonly string[];
   /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
   readonly board: TeamBoardData;
+  /** 当前指定给看图用的模型档案。`null` = 没配过。 */
+  readonly visionId: string | null;
   /**
    * 工作区里的流程模板。**含解析不了的那些**——用户得看得见才改得动。
    *
@@ -164,6 +166,7 @@ export type LiveAction =
       readonly experts?: readonly ListedAsset[];
       readonly teams?: readonly string[];
       readonly board?: TeamBoardData;
+      readonly visionId?: string | null;
       readonly workflows?: readonly string[];
       readonly plugins?: readonly PluginRow[];
     }
@@ -222,6 +225,7 @@ export function emptyLive(): LiveState {
     experts: [],
     teams: [],
     board: emptyBoard(),
+    visionId: null,
     workflows: [],
     plugins: [],
     openedWorkspaceId: null,

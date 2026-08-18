@@ -34,6 +34,7 @@ import {
 } from './library-rpc.js';
 import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
 import { saveUploadFor } from './uploads.js';
+import { readVisionId, setVisionModel } from './vision.js';
 import type { DesktopAppearance } from './desktop-config.js';
 import type { StoredSkin } from './desktop-skins.js';
 import { handleTeam } from './team-rpc.js';
@@ -101,6 +102,16 @@ const METHODS: Record<string, MethodHandler> = {
   'model.upsert': (host, params) =>
     host.upsertModel(profileOf(params), optionalString(params, 'apiKey')),
   'model.select': (host, params) => host.selectModel(requiredString(params, 'profileId')),
+  /*
+   * 视觉模型**单独指定**：它是另一次外发（把哪张截图发给谁），不该跟着主力模型走。
+   * 读写分成两个方法，是因为界面上它是一格独立的设置，不是模型清单的一个字段。
+   */
+  'model.vision': async (host) => ({ visionId: await readVisionId(host.process.docs) }),
+  'model.set-vision': async (host, params) => {
+    const raw = optionalString(params, 'profileId');
+    await setVisionModel(host.process.docs, raw ?? null);
+    return { visionId: raw ?? null };
+  },
   /*
    * **不留一个半吊子的关停。**
    *
