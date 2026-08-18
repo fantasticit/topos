@@ -77,7 +77,16 @@ function containerItem(): WorkItem {
   return {
     id: SUBAGENT_CONTAINER_ID,
     title: '子代理',
-    status: 'in_progress',
+    /*
+     * **`pending` 而不是 `in_progress`**：容器是一条分组项，不是"正在干的活"。
+     *
+     * 建成进行中的话它就占住了根层那**唯一**一个名额，而根层恒为串行、且没有
+     * 任何东西会收尾这个容器。两个方向都实测炸过：模型先开了自己的根层任务再派
+     * 专家，建容器被 `layer-busy` 拒；反过来先派专家，这个会话里它就再也开不了
+     * 自己的任务，而拒绝理由还建议它「把 subagents 推进终态」——那会级联取消，
+     * 把正在飞的子代理一起干掉。
+     */
+    status: 'pending',
     scope: 'session',
     assignee: { kind: 'self' },
     origin: { kind: 'model' },
@@ -88,13 +97,24 @@ function containerItem(): WorkItem {
   };
 }
 
-/** 确保容器项在。已经在就什么都不做——重复建会被 `duplicate-id` 拒，那不是错误。 */
-async function ensureContainer(work: WorkStore): Promise<void> {
+/**
+ * 确保容器项在。已经在就什么都不做——重复建会被 `duplicate-id` 拒，那不是错误。
+ *
+ * **返回值必须看**：不看的话，建容器被树拒掉之后这里照样往下走，随后 `registry.start`
+ * 拿一个不存在的父项去挂，最终抛出来的是「父项 subagents 不存在」——与真实原因
+ * （某条不变量把它拦了）毫无关系，而模型正是要据此改道的人。实测踩过这一条。
+ */
+async function ensureContainer(work: WorkStore): Promise<string | undefined> {
   const items = await work.load();
   if (items.some((item) => item.id === SUBAGENT_CONTAINER_ID)) {
-    return;
+    return undefined;
   }
-  await work.apply([{ kind: 'create', item: containerItem() }]);
+  const result = await work.apply([{ kind: 'create', item: containerItem() }]);
+  /*
+   * 原样抬出树那一侧的理由：它已经说清了是谁挡着、出路是什么。在这里翻译一遍
+   * 只会让同一件事有两种说法（与 `subagent/registry.ts` 的 `commit` 同规矩）。
+   */
+  return result.ok ? undefined : `建不出子代理容器项：${result.message}`;
 }
 
 function failureOf(error: unknown): ToolResult {
@@ -125,7 +145,10 @@ function startTool(options: SubagentToolsOptions): Tool {
       const mode: SubagentMode = raw;
 
       try {
-        await ensureContainer(options.work);
+        const blocked = await ensureContainer(options.work);
+        if (blocked !== undefined) {
+          return toolFailure('invalid-input', blocked);
+        }
         const running = await options.registry.start({
           id: options.newId(),
           expert,
