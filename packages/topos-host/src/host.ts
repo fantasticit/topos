@@ -406,11 +406,26 @@ export class ToposHost {
    * 成员走 `member.*`，那才是它们该出现的地方；结论还带着 `locator` 进资料库。
    */
   async listSessions(workspaceId?: string): Promise<readonly HostSession[]> {
-    const live = this.sessions.list().filter((one) => !isDerivedSessionId(one.sessionId));
+    const all = this.sessions.list().filter((one) => !isDerivedSessionId(one.sessionId));
     const target = workspaceId ?? this.selectedWorkspaceId;
     if (target === null || target === undefined) {
-      return live;
+      return all;
     }
+    /*
+     * **内存里那一批也要按工作区收口。**
+     *
+     * 此前只有盘上恢复的那半边按 `target` 取，`live` 原样并进结果——于是同一条正开着的
+     * 会话出现在**每一个**工作区的任务列表里。实测形态：切到一个空工作区，侧栏「任务 (1)」
+     * 摆着一条，点进去是上一个工作区的对话正文。
+     *
+     * 界面那一侧本来是对的（换工作区会清 `currentSessionId`、那次 `session.list` 也带了
+     * scope），所以这个 bug 只可能从这里出来。
+     *
+     * **不点名工作区时仍报全部**（上面那个早返回）：那不是遗漏，是 `host-commands.ts`
+     * 开场那次刻意不带 scope——工作区列表读失败、或这台机器还没建过工作区却已经有会话
+     * 在跑时，让它们因为一个空列表从界面上消失，用户看到的是「任务不见了」。
+     */
+    const live = all.filter((one) => one.workspaceId === target);
     const known = new Set(live.map((session) => session.sessionId));
     let workspace;
     let historical: readonly string[] = [];
