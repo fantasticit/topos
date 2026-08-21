@@ -58,6 +58,13 @@ jobs:
 
       # Linux 的 WebView 是 webkit2gtk，不装就是链接期报一堆找不到符号。
       # README 里对用户声明的那条运行时依赖，在这里是构建期依赖。
+      #
+      # **`libssl-dev` 现在是承重的，别当它是 WebView 那一摊的。**
+      # `tauri-plugin-updater` 走 `native-tls`（为了躲开 `rustls` → `ring` 那段 C，
+      # 见 `src-tauri/Cargo.toml`），而 `native-tls` 在 Linux 上落到 `openssl-sys`，
+      # 它的 build script 用 pkg-config 找 libssl/libcrypto。这一行是从 Tauri 官方
+      # 前置清单抄来的，**当初与 WebView 无关、现在承担了一个它自己不知道的职责**——
+      # 精简这份清单的人删掉它，会拿到一条跟 WebView 毫不相干的报错。
       - name: 装 Linux 的 WebView 依赖
         if: runner.os == 'Linux'
         run: |

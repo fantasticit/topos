@@ -13,9 +13,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 # 自定义协议与换票这两条路都要向 sidecar 发一次本机 HTTP。
-# `default-features = false` 是刻意的：这条链只走 `http://127.0.0.1`，
-# 一个 TLS 栈在这里没有用处，而 tauri-plugin-updater 早就把 reqwest 拉进来了，
-# 所以这不是一个新依赖，只是把它显式写出来。
+# `default-features = false` 是刻意的——**但它只表示「这一行不主动要 TLS」，不表示
+# 链上没有 TLS**。第一版注释写的是「一个 TLS 栈在这里没有用处」，读起来像「这里没有
+# TLS 栈」，而 Cargo 的 feature 合并把 `tauri-plugin-updater` 的 `native-tls` 落到了
+# 同一个 `reqwest` 上：壳自己这条只打 `127.0.0.1` 的请求，照样背着 schannel /
+# Security.framework / OpenSSL。写清楚，否则下一个人照着它做判断会做错。
 http = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json"] }
 serde = { version = "1", features = ["derive"] }
@@ -23,13 +25,19 @@ serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
-# **不走 `rustls`**（那是它的缺省）。`rustls` 拉 `ring`，而 `ring` 要为目标平台
-# 编译一段 C——在 macOS 上交叉编译 Windows 包时，`cc` 没有 MSVC 工具链，整个构建
-# 当场失败（实测：`ring-0.17.14/crypto/curve25519/curve25519.c` 编不过）。
+# **不走 `rustls`**（那是它的缺省）。`rustls` 拉 `ring`，而 `ring` 要为目标平台编译
+# 一段 C——在 macOS 上交叉编译 Windows 包时 `cc` 没有 MSVC 工具链，整个构建当场失败
+# （实测：`ring-0.17.14/crypto/curve25519/curve25519.c` 编不过）。
 #
-# `native-tls` 在 Windows 上走系统的 schannel、在 macOS 上走 Security.framework，
-# 两边都不需要编译 C。这条链本来也只是去取一份更新清单，不需要自带一个 TLS 实现。
+# `native-tls` 按 target 分档：Windows 走系统 schannel、macOS 走 Security.framework、
+# **Linux 走系统 OpenSSL**。最后那一档是这一刀的代价，写清楚：它给 Linux 加了
+# `libssl-dev` 这个构建前置（CI 那份 apt 清单里碰巧已经有，见 `desktop-release.yml`
+# 那一行的注释），运行期二进制也会带上 `libssl.so`。
 #
-# **`zip` 也一并关掉**：它拉 `zip`/`tar`/`flate2`，而本壳的 `check_update` 今天
-# 硬编码 `Ok(false)`，一次都没走到过下载解包那一段。
-tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
+# **`zip` 保留。** 第一版顺手关掉了它，理由写的是「它拉 zip/tar/flate2」——那句是**错的**：
+# `tar`/`flate2` 在 macOS 上是无条件依赖，锁文件前后都在，被删掉的只有 `zip` 一个，
+# 而 `zip` 的依赖全是纯 Rust、一行 C 都不编。也就是说关掉它对「躲开 ring」贡献为零，
+# 却实打实关掉了 Linux AppImage 的自更新（`updater.rs` 的解包整段在 `cfg(feature = "zip")`
+# 下），与 `topos-desktop-client/design.md` 那条「更新器用 Tauri updater 差量」冲突。
+# **搭车的功能收窄要撤掉，不是记成口子。**
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls", "zip"] }
