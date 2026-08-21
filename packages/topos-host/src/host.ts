@@ -47,14 +47,7 @@ import {
   quotaToolResult,
 } from './budget.js';
 import { HostError } from './errors.js';
-import {
-  currentTransportParts,
-  listProfiles,
-  readModelDoc,
-  selectProfile,
-  upsertProfile,
-  writeModelDoc,
-} from './model-doc.js';
+import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
@@ -680,39 +673,25 @@ export class ToposHost {
     return { ok: true };
   }
 
+  /*
+   * 档案面那四件事的实体在 `model-doc.ts`（那份文件本来就是这一摊，而这份顶到了
+   * `max-lines` 的 500 行上限）。这里只留转发，公开面一个字没变。
+   */
   async listModels() {
-    const doc = await readModelDoc(this.process.docs);
-    return { currentId: doc.currentId, profiles: listProfiles(doc) };
+    return listModelsFor(this.process.docs);
   }
 
   async upsertModel(profile: ModelProfile, apiKey: string | undefined) {
-    const next = upsertProfile(await readModelDoc(this.process.docs), profile, apiKey);
-    await writeModelDoc(this.process.docs, next);
-    return { id: profile.id };
+    return upsertModelFor(this.process.docs, profile, apiKey);
   }
 
   async selectModel(profileId: string) {
-    const next = selectProfile(await readModelDoc(this.process.docs), profileId);
-    await writeModelDoc(this.process.docs, next);
-    return { currentId: next.currentId };
+    return selectModelFor(this.process.docs, profileId);
   }
 
-  /**
-   * 这次运行该用哪个端点。
-   *
-   * 点名了档案就用那个，**且不改写全局默认**：界面上那个下拉在输入框旁边，用户挑的
-   * 是"这一段对话用它"，不是"从此以后都用它"。改写全局的话，他开着的另一个会话会在
-   * 下一轮悄悄换掉模型，而那边界面上显示的还是原来那个。
-   *
-   * 点了个不存在的档案**报错，不静默退回默认**——退回的话用户会以为自己用的是乙，
-   * 而账单和结果都来自甲。
-   */
+  /** 这次运行该用哪个端点。**点名了不改写全局默认**，理由见 `transportPartsFor`。 */
   async requireModel(profileId?: string) {
-    const doc = await readModelDoc(this.process.docs);
-    if (profileId === undefined) {
-      return currentTransportParts(doc);
-    }
-    return currentTransportParts(selectProfile(doc, profileId));
+    return transportPartsFor(this.process.docs, profileId);
   }
 
   async submit(

@@ -10,8 +10,10 @@
  */
 import {
   currentModelProfile,
+  listModelProfiles as listProfiles,
   readSystemConfig,
   selectModelProfile,
+  upsertModelProfile as upsertProfile,
   writeSystemConfig,
   type ListedModelProfile,
   type ModelProfile,
@@ -22,10 +24,14 @@ import type { DocStore } from '@topos/core';
 import { HostError } from './errors.js';
 import { requiredString } from './json-rpc.js';
 
-export {
-  listModelProfiles as listProfiles,
-  upsertModelProfile as upsertProfile,
-} from '@topos/core';
+/*
+ * `listProfiles` 转出去是因为 `index.ts` 把它摆在本包的公开面上。
+ *
+ * **`upsertProfile` 此前也在这里转出，现在没了**：它唯一的消费者是 `host.ts` 的
+ * `upsertModel`，而那件事已经搬进本文件（`upsertModelFor`）。留着一条零消费者的
+ * 转出，下一个人会以为它是公开契约的一部分。
+ */
+export { listModelProfiles as listProfiles } from '@topos/core';
 
 /**
  * 模型档案住在 `<home>/config.json` 的 `models` 段。
@@ -138,4 +144,56 @@ export function profileFromParams(params: Record<string, unknown>): ModelProfile
       ? { usageScope: params.usageScope }
       : {}),
   };
+}
+
+/*
+ * ── 档案面的四件事 ────────────────────────────────────────────────────────
+ *
+ * 从 `host.ts` 搬过来的：那份文件顶到了 `max-lines` 的 500 行上限，而这四件事
+ * 本来就属于这里——它们全是「读一次档案、算一下、写回去」，与上面那几个纯函数
+ * 是同一摊。宿主类留一行转发，公开面一个字没变（28 个调用点因此不用动）。
+ *
+ * **入参是 `DocStore` 不是宿主**：这样它们在用例里不必立起一个宿主，也不会有人
+ * 顺手在这里读别的宿主状态——那正是「一个文件慢慢长到 500 行」的起点。
+ */
+
+/** 有哪些档案、这一刻默认用哪个。 */
+export async function listModelsFor(docs: DocStore) {
+  const doc = await readModelDoc(docs);
+  return { currentId: doc.currentId, profiles: listProfiles(doc) };
+}
+
+/** 存一份档案（新建或整条替换）。密钥与档案同文档，见 `composition/model-profiles.ts`。 */
+export async function upsertModelFor(
+  docs: DocStore,
+  profile: ModelProfile,
+  apiKey: string | undefined,
+): Promise<{ id: string }> {
+  await writeModelDoc(docs, upsertProfile(await readModelDoc(docs), profile, apiKey));
+  return { id: profile.id };
+}
+
+/** 换全局默认档案。 */
+export async function selectModelFor(docs: DocStore, profileId: string) {
+  const next = selectProfile(await readModelDoc(docs), profileId);
+  await writeModelDoc(docs, next);
+  return { currentId: next.currentId };
+}
+
+/**
+ * 这次运行该用哪个端点。
+ *
+ * 点名了档案就用那个，**且不改写全局默认**：界面上那个下拉在输入框旁边，用户挑的
+ * 是「这一段对话用它」，不是「从此以后都用它」。改写全局的话，他开着的另一个会话会在
+ * 下一轮悄悄换掉模型，而那边界面上显示的还是原来那个。
+ *
+ * 点了个不存在的档案**报错，不静默退回默认**——退回的话用户会以为自己用的是乙，
+ * 而账单和结果都来自甲。
+ */
+export async function transportPartsFor(
+  docs: DocStore,
+  profileId?: string,
+): Promise<ReturnType<typeof currentTransportParts>> {
+  const doc = await readModelDoc(docs);
+  return currentTransportParts(profileId === undefined ? doc : selectProfile(doc, profileId));
 }
