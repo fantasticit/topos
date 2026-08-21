@@ -1,61 +1,33 @@
 /**
- * 装配前过滤：主目录的节全传，`optional/` 只传专家点名的那些。
+ * 组合根的装配入口：核心节 + 两道重名闸 + 外来正文的按名替换 → `assemblePrompt`。
  *
- * 能力节住在主目录，因此专家挑不掉——清单里写上能力节 id 是配置错误，不是静默忽略。
- * 过滤发生在调用 `assemblePrompt` 之前，不经 flags（节 id 允许短横，标志名不允许）。
+ * ## 这里曾经还有一条路，`topos-expert-market` 第 3 步把它删了
+ *
+ * 从前 `ExpertConfig.promptSections` 可以从 `prompts/optional/` 里**多挑几节进来**
+ * （追加），与本文件今天保留的 `overrides`（**替换**）并存。删掉它的三条理由：
+ *
+ *  1. **它是一条死机制。** `prompts/optional/` 是空的（只有 `.gitkeep`）、八位内置
+ *     专家没有一个声明它、`optionalDir` 被硬编码成包内目录——工作区、用户目录、
+ *     插件都放不进东西。零资产、零声明者、零可扩展点。
+ *  2. **两条路并存要一条"谁赢"的裁决，而那条裁决没人写得出。** 一个专家同时用
+ *     两样时该听哪一份人格，答案只能写在代码里，任何配置都看不出来。
+ *  3. **并存的失败形态正是覆盖机制要防的那一个。** optional 节的 order 由它自己的
+ *     frontmatter 说了算，装配这条路上**不过 `assertOrderAllowed`**：一份
+ *     `id: role` / `order: 5` 的 optional 节会紧挨着 persona 追加第二段身份，
+ *     id 不同、order 合法、装配成功、零报错——`prompt/override.ts` 文件头描述的
+ *     失败形态，一字不差。留着它等于在替换机制旁边留一条通往同一个坑的小路。
+ *
+ * 于是本模块只剩两道闸和一次转发。**两道闸都判"名字"不判"取值"**，理由见各自注释。
  */
-import { assemblePrompt, loadPromptSections } from '../prompt/index.js';
-import type { AssembledPrompt, PromptFileSystem, PromptSection } from '../prompt/index.js';
+import { assemblePrompt } from '../prompt/index.js';
+import type { AssembledPrompt, PromptSection, PromptSectionOverride } from '../prompt/index.js';
 
 import { CompositionError } from './errors.js';
 import type { PromptFlags } from './prompt-flags.js';
 import { PROMPT_VAR_NAMES, type PromptVars } from './prompt-vars.js';
 
-export interface PickOptionalSectionsOptions {
-  readonly fs: PromptFileSystem;
-  readonly optionalDir: string;
-  readonly requested: readonly string[] | undefined;
-  readonly coreIds: ReadonlySet<string>;
-}
-
-/**
- * 按专家清单从 optional 目录挑节。未给清单即不读这个目录——今天的调用方一个字不改
- * 也不该为此多出若干角色节。
- */
-export async function pickOptionalPromptSections(
-  options: PickOptionalSectionsOptions,
-): Promise<readonly PromptSection[]> {
-  const requested = options.requested ?? [];
-  if (requested.length === 0) {
-    return [];
-  }
-  for (const id of requested) {
-    if (options.coreIds.has(id)) {
-      throw new CompositionError(
-        'CAPABILITY_SECTION_NOT_PICKABLE',
-        `提示词节 ${id} 由能力决定、不由配置挑选`,
-      );
-    }
-  }
-  const loaded = await loadPromptSections(options.fs, options.optionalDir);
-  const byId = new Map(loaded.map((section) => [section.id, section]));
-  return requested.map((id) => {
-    const section = byId.get(id);
-    if (section === undefined) {
-      throw new CompositionError(
-        'OPTIONAL_SECTION_NOT_FOUND',
-        `optional/ 下没有名为 ${id} 的提示词节`,
-      );
-    }
-    return section;
-  });
-}
-
 export interface AssembleAgentPromptOptions {
-  readonly fs: PromptFileSystem;
   readonly core: readonly PromptSection[];
-  readonly optionalDir: string;
-  readonly expertSections?: readonly string[] | undefined;
   readonly flags: PromptFlags;
   /** 核心闭集的取值。**必须来自 `promptVarsOf`**——兜底也只在那一处。 */
   readonly vars: PromptVars;
@@ -65,6 +37,13 @@ export interface AssembleAgentPromptOptions {
    * 核心那份排在后面因而说了算，重名当场拒绝（`assertNoShadowedVars`）。
    */
   readonly extraVars?: Readonly<Record<string, string>> | undefined;
+  /**
+   * 外来正文按名替换掉的那几节（今天白名单只有 `persona`）。
+   *
+   * **这是专家把自己的人格装进系统提示词的唯一一条路。** 替换而不是追加：追加的
+   * 形态实测必然漂移（原来的身份仍在，两套指令打架），且不响。
+   */
+  readonly overrides?: readonly PromptSectionOverride[] | undefined;
 }
 
 /**
@@ -122,25 +101,25 @@ function assertNoShadowedVars(options: AssembleAgentPromptOptions): void {
 }
 
 /**
- * 组合根的装配入口：核心节 + 过滤后的可选节 → `assemblePrompt`。
- * 七个能力标志与六个模板变量由调用方传入（必须分别来自 `promptFlagsOf` /
- * `promptVarsOf`），调用方额外的插件标志与变量可叠加，但**不能与闭集重名**——
- * 重名的那一份会被核心压掉，见 `assertNoShadowedFlags` / `assertNoShadowedVars`。
+ * 组合根的装配入口。
+ *
+ * 能力标志与模板变量由调用方传入（必须分别来自 `promptFlagsOf` / `promptVarsOf`），
+ * 调用方额外的插件标志与变量可叠加，但**不能与闭集重名**——重名的那一份会被核心
+ * 压掉，见 `assertNoShadowedFlags` / `assertNoShadowedVars`。
+ *
+ * **它是同步的。** 从前它 `async`，唯一的理由是要去盘上读 `prompts/optional/`；
+ * 那条路删掉之后再留一个 Promise，就是在说一件不再为真的事。
  */
-export async function assembleAgentPrompt(
-  options: AssembleAgentPromptOptions,
-): Promise<AssembledPrompt> {
+export function assembleAgentPrompt(options: AssembleAgentPromptOptions): AssembledPrompt {
   assertNoShadowedFlags(options);
   assertNoShadowedVars(options);
-  const optional = await pickOptionalPromptSections({
-    fs: options.fs,
-    optionalDir: options.optionalDir,
-    requested: options.expertSections,
-    coreIds: new Set(options.core.map((section) => section.id)),
-  });
-  return assemblePrompt([...options.core, ...optional], {
-    flags: { ...options.extraFlags, ...options.flags },
-    // 与标志同一个合并写法、同一条理由：**核心排在后面，核心说了算**。
-    vars: { ...options.extraVars, ...options.vars },
-  });
+  return assemblePrompt(
+    options.core,
+    {
+      flags: { ...options.extraFlags, ...options.flags },
+      // 与标志同一个合并写法、同一条理由：**核心排在后面，核心说了算**。
+      vars: { ...options.extraVars, ...options.vars },
+    },
+    options.overrides ?? [],
+  );
 }

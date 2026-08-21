@@ -8,6 +8,7 @@
  * 四块拼在一起：
  * - `ports.ts`：文件读取与目录监听两个端口。**没有缺省实现**，生产实现在 `src/node/`。
  * - `section.ts`：节的类型、md/frontmatter 解析、order 区间与注册表。
+ * - `override.ts`：可覆盖 id 的显式白名单（一份外来正文按名替换掉某一节）。
  * - `assemble.ts`：按 order 装配、算指纹、落成 `system.prompt` 会话事件。
  * - `watch.ts`：目录发现 + 缓存 + 热重载（注入 watcher 即启用）。
  */
@@ -50,6 +51,13 @@ export {
   recordSystemPrompt,
   systemPromptEventOf,
 } from './assemble.js';
+
+export type { PromptSectionOverride } from './override.js';
+export {
+  OVERRIDABLE_SECTION_ORDERS,
+  PERSONA_SECTION_ID,
+  applySectionOverrides,
+} from './override.js';
 
 export type { PromptDirectory, PromptSource, PromptSourceOptions } from './watch.js';
 export { createPromptSource } from './watch.js';

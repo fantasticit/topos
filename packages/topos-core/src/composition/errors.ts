@@ -26,12 +26,6 @@ export const COMPOSITION_ERROR_CODES = [
    */
   'MODEL_TRANSPORT_MISSING',
   /**
-   * 专家清单点名了一节主目录里的能力节。能力节由标志决定，不由配置挑选。
-   */
-  'CAPABILITY_SECTION_NOT_PICKABLE',
-  /** 专家清单点名的 optional 节在目录里不存在。 */
-  'OPTIONAL_SECTION_NOT_FOUND',
-  /**
    * 插件递进来的装配标志与核心闭集重名。
    *
    * 不拒的话核心那一份会赢（`{ ...extraFlags, ...flags }`），现象是"装了插件，
@@ -46,6 +40,16 @@ export const COMPOSITION_ERROR_CODES = [
    * 空串）。这条错误的全部意义就是把它变响。
    */
   'PROMPT_VAR_SHADOWED',
+  /**
+   * 两个内核插件贡献了同名的专家。
+   *
+   * 与上面两条同源，但这里**没有"谁更靠近具体场景"这句话可讲**：工作区盖过用户级、
+   * 用户级盖过内置，那是叠加链本来的语义；而两个平级的插件之间，赢家只能由目录
+   * 枚举顺序决定——那不是任何人做过的决定。静默的后果是模型照着 A 的描述派出了
+   * B 的人，**而它不报错**（提示词那边同一条早就写死了：「后注册的悄悄顶掉先注册的，
+   * 是最难查的事故」）。这条错误的全部意义就是把它变响，并指出是哪两个插件。
+   */
+  'PLUGIN_EXPERT_SHADOWED',
 ] as const;
 
 export type CompositionErrorCode = (typeof COMPOSITION_ERROR_CODES)[number];

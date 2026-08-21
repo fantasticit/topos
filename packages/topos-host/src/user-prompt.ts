@@ -13,6 +13,8 @@ import { mkdirSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { CORE_ORIGIN, type PromptDirectory } from '@topos/core';
+
 import { DESKTOP_CONFIG_DIRNAME, writeDesktopConfig } from './desktop-config.js';
 import { HOST_PROMPT_DIRS } from './prompts.js';
 
@@ -98,8 +100,13 @@ export async function rememberUserName(home: string, displayName: string): Promi
  * **目录必须存在**（`promptDirs` 是 fail-closed 的），而"还没填过称呼"是正常状态——
  * 因此这里顺手把目录建出来，不让一次没填过名字的启动把整次装配炸掉。
  */
-export function hostPromptDirs(home: string): readonly { dir: string }[] {
+export function hostPromptDirs(home: string): readonly PromptDirectory[] {
   const dir = userPromptsDir(home);
   mkdirSync(dir, { recursive: true });
-  return [...HOST_PROMPT_DIRS, { dir }];
+  /*
+   * **这一节也是核心来源**：它由宿主自己在运行时生成（`06-user.md`，order 6），
+   * 内容只有用户填的那个称呼，与运行时同信任级。`origin` 现在是必填的——写下来
+   * 是要让「往这个数组里再塞一个来路不同的目录」变成一次看得见的表态。
+   */
+  return [...HOST_PROMPT_DIRS, { dir, origin: CORE_ORIGIN }];
 }

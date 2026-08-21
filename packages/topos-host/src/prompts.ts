@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { CORE_ORIGIN } from '@topos/core';
 import { appThemePromptDir } from '@topos/plugin-app-theme';
 import { artifactPromptDir } from '@topos/plugin-artifact';
 import { contextPromptDir } from '@topos/plugin-context';
@@ -51,7 +52,15 @@ export const HOST_PROMPTS_DIR = path.resolve(
  * [0, 99]——插件的节于是插得到安全约束节之前，而没有任何一处报错。
  */
 export const HOST_PROMPT_DIRS = [
-  { dir: HOST_PROMPTS_DIR },
+  /*
+   * **宿主自己那个目录是核心来源，而这句话必须写出来。**
+   *
+   * 它装的是人格节（`05-persona.md`，order 5）——落在 [50, 89] 之外，只有核心来源
+   * 拿得到那一格。从前不写也能跑（缺省就是核心），代价是这里与「专家插件的 prompts
+   * 目录」长得一模一样，谁往这个数组里多加一行都不会有任何一处报错。现在漏标当场抛，
+   * 而写下 `CORE_ORIGIN` 是一次表态：这个目录里的东西与运行时同信任级。
+   */
+  { dir: HOST_PROMPTS_DIR, origin: CORE_ORIGIN },
   workPromptDir(),
   workflowPromptDir(),
   subagentPromptDir(),

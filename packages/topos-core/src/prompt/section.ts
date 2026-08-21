@@ -38,10 +38,27 @@ export type PromptErrorCode =
   | 'EMPTY_SECTION'
   /** 同一个 id 出现两次。 */
   | 'DUPLICATE_SECTION_ID'
+  /**
+   * 一份外来正文点名替换了白名单之外的节（`prompt/override.ts`）。
+   *
+   * **这是「专家碰了一节它不该碰的」如今唯一的那一道。** 从前还有一道
+   * `CAPABILITY_SECTION_NOT_PICKABLE`（专家从 `prompts/optional/` 里点名主目录的
+   * 能力节），随 `promptSections` 那条死机制一起删了——两条轴合成一条不是取巧：
+   * 「挑不挑得进来」那条轴今天已经不存在，专家能碰提示词的地方只剩「换不换得掉」。
+   */
+  | 'SECTION_NOT_OVERRIDABLE'
   /** 节的 order 超出其来源允许的区间。 */
   | 'ORDER_OUT_OF_RANGE'
   /** 配置出来的插件区间本身不合法（越过安全约束节等）。 */
   | 'INVALID_PLUGIN_RANGE'
+  /**
+   * 一个提示词目录没说清自己算谁贡献的。
+   *
+   * 从前这里缺省落回核心，而那让 [50, 89] 那道闸**形同虚设**：把一个插件的
+   * prompts 目录当普通 `promptDirs` 传进去、忘了标 origin，它的正文就能落到
+   * order 0–39——包括安全约束节之前，且没有任何一处报错。
+   */
+  | 'MISSING_SECTION_ORIGIN'
   /** `when` 引用了上下文没有声明的标志。 */
   | 'UNKNOWN_FLAG'
   /** 插值引用了上下文没有提供的变量。 */

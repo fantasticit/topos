@@ -11,7 +11,12 @@
 import path from 'node:path';
 
 import { createNodeExpertSource } from '../node/index.js';
-import { createPromptSource, type PromptDirectory, type PromptSource } from '../prompt/index.js';
+import {
+  CORE_ORIGIN,
+  createPromptSource,
+  type PromptDirectory,
+  type PromptSource,
+} from '../prompt/index.js';
 
 import {
   readSystemConfig,
@@ -169,7 +174,8 @@ async function loadManifest(
  */
 function promptDirsOf(config: WorkspaceConfig): readonly PromptDirectory[] {
   const builtin: readonly PromptDirectory[] =
-    config.builtinPrompts === false ? [] : [{ dir: BUILTIN_PROMPTS_DIR }];
+    // `origin` 是必填的，这里也照写：包自带的那份确实是核心来源，而漏标现在当场抛。
+    config.builtinPrompts === false ? [] : [{ dir: BUILTIN_PROMPTS_DIR, origin: CORE_ORIGIN }];
   return [...builtin, ...(config.promptDirs ?? [])];
 }
 
