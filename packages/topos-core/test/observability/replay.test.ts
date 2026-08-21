@@ -450,3 +450,52 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     ]);
   });
 });
+
+/**
+ * **压缩的开始与收场不是"未知记录类型"。**
+ *
+ * 两者都在协议 v1 里、字段齐全（遮蔽到哪一条、边界被推移过没有、结局是完成还是失败、
+ * 失败的原因原文），而它们此前落在逃生舱里——诊断页上于是写着
+ * 「未知记录类型 compaction.started」，把 core 自己定义的事件说成认不出来的。
+ *
+ * 逃生舱那一档的定义是"认不出的事件类型，含将来新增的"。漏一档与逃生是两回事。
+ */
+describe('foldSessionReplay · 压缩的两个锁标记各占一档', () => {
+  function lockLog(): readonly StoredRecord<SessionEvent>[] {
+    return log(
+      runModel('r1', 'gpt-5'),
+      {
+        type: 'compaction.started',
+        compactionId: 'k1',
+        lifecycleId: 'l1',
+        candidateSeq: 5,
+        throughSeq: 4,
+        instruction: 'i',
+      },
+      { type: 'compaction.finished', compactionId: 'k1', outcome: 'failed', reason: '端点炸了' },
+      runSettled({ runId: 'r1' }),
+    );
+  }
+
+  it('开始标记带着两个序号——差值就是"边界被往回推过"这件事本身', () => {
+    expect(entryAt(runAt(lockLog(), 0), 0)).toEqual({
+      kind: 'compaction-lock',
+      phase: 'started',
+      seq: 2,
+      compactionId: 'k1',
+      candidateSeq: 5,
+      throughSeq: 4,
+    });
+  });
+
+  it('收场标记带着结局与原因原文——失败的那次靠它才说得出为什么', () => {
+    expect(entryAt(runAt(lockLog(), 0), 1)).toEqual({
+      kind: 'compaction-lock',
+      phase: 'finished',
+      seq: 3,
+      compactionId: 'k1',
+      outcome: 'failed',
+      reason: '端点炸了',
+    });
+  });
+});

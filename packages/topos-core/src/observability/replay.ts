@@ -289,12 +289,48 @@ function entryOf(record: StoredRecord<SessionEvent>): ReplayEntry {
         ...(event.text === undefined ? {} : { text: event.text }),
         toolCalls: [],
       };
+    default:
+      return tailEntryOf(event, base);
+  }
+}
+
+/**
+ * `entryOf` 的后半截。
+ *
+ * **拆开纯粹是为了圈复杂度上限**（一个 switch 就是一堆分支点），不是因为这两组
+ * 在语义上有什么分别。加新档时随便放哪一半，只要那一半没顶到上限。
+ */
+function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): ReplayEntry {
+  switch (event.type) {
     case 'compaction.summary':
       return {
         ...base,
         kind: 'compaction-summary',
         text: event.summary,
         replacesThroughSeq: event.replacesThroughSeq,
+      };
+    /*
+     * 锁的两半各占一条。**它们不属于逃生舱**：两者都在协议 v1 里、字段齐全，而
+     * 逃生舱那一档的定义是"认不出的事件类型"。落在那儿的现象是诊断页上写着
+     * 「未知记录类型 compaction.started」——把 core 自己定义的事件说成未知的。
+     */
+    case 'compaction.started':
+      return {
+        ...base,
+        kind: 'compaction-lock',
+        phase: 'started',
+        compactionId: event.compactionId,
+        throughSeq: event.throughSeq,
+        candidateSeq: event.candidateSeq,
+      };
+    case 'compaction.finished':
+      return {
+        ...base,
+        kind: 'compaction-lock',
+        phase: 'finished',
+        compactionId: event.compactionId,
+        outcome: event.outcome,
+        ...(event.reason === undefined ? {} : { reason: event.reason }),
       };
     case 'subagent.report':
       return {

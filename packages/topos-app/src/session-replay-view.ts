@@ -51,6 +51,7 @@ export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   user: '用户',
   assistant: '助手',
   'compaction-summary': '压缩摘要',
+  'compaction-lock': '压缩过程',
   'subagent-report': '子代理回报',
   notice: '提示',
   'orphan-tool-result': '无归属的工具结果',
@@ -188,7 +189,36 @@ function assistantDetail(entry: Extract<ReplayEntry, { kind: 'assistant' }>): st
 }
 
 function compactionDetail(entry: Extract<ReplayEntry, { kind: 'compaction-summary' }>): string {
-  return joined(`已替换第 ${entry.replacesThroughSeq} 条之前的记录`, clamp(entry.text));
+  return joined(`取代了第 ${entry.replacesThroughSeq} 条之前的对话`, clamp(entry.text));
+}
+
+const COMPACTION_OUTCOME_LABELS: Readonly<Record<string, string>> = {
+  completed: '完成',
+  failed: '失败',
+  // 上一个运行时实例死在压缩中间，留下一把没人来闭合的锁，本次把它收了。
+  abandoned: '孤儿锁已回收',
+};
+
+/**
+ * 压缩的开始与收场该怎么说。
+ *
+ * **候选序号与实际序号不同就摆出来**：那说明遮蔽边界被往回推过（为了不切断一对
+ * 工具调用与结果），而"为什么少压了两条"在事后只能从这两个数的差看出来。相同时
+ * 不摆——一行摘要里塞两个一样的数字只是噪音。
+ */
+function compactionLockDetail(entry: Extract<ReplayEntry, { kind: 'compaction-lock' }>): string {
+  if (entry.phase === 'started') {
+    const moved =
+      entry.candidateSeq !== undefined && entry.candidateSeq !== entry.throughSeq
+        ? `（原定第 ${entry.candidateSeq} 条，为不切断工具调用而回退）`
+        : '';
+    return joined('开始', `折叠第 ${entry.throughSeq ?? '?'} 条及之前的对话${moved}`);
+  }
+  return joined(
+    '结束',
+    COMPACTION_OUTCOME_LABELS[entry.outcome ?? ''] ?? entry.outcome ?? '',
+    entry.reason === undefined ? '' : clamp(entry.reason),
+  );
 }
 
 function subagentDetail(entry: Extract<ReplayEntry, { kind: 'subagent-report' }>): string {
@@ -256,6 +286,8 @@ function detailOf(entry: ReplayEntry): string {
       return assistantDetail(entry);
     case 'compaction-summary':
       return compactionDetail(entry);
+    case 'compaction-lock':
+      return compactionLockDetail(entry);
     case 'subagent-report':
       return subagentDetail(entry);
     case 'notice':
@@ -362,45 +394,48 @@ export interface ReplayBodyView {
 }
 
 /**
- * 系统提示词正文的长度上限。
+ * 有正文可展开的那几档。
  *
- * **正文一直都在**：`@topos/core/observability` 的 `ReplayEntry` 里，`system-prompt`
- * 这一档带的是全文（`replay.ts` 的 `entryOf`），宿主原样回传。此前界面只把它数成
- * 一行「共 N 字」，于是这一页上唯一读不到的恰恰是模型真正看到的那段话。
+ * **判据是"这一条自带一段模型真的读到过的长文本"**，不是"这一档看起来重不重要"。
+ * 照这条判据，`system-prompt` 之外还有三档：压缩摘要（它取代了一整段被折叠掉的
+ * 对话，**那段原文此后再也没有别的地方能读到**）、记忆注入、子代理回报。
  *
- * 这个数比工具入参那一份（1200）大得多，因为**它就是用户来读的东西**：一份典型的
- * 系统提示词四五千字，卡在 1200 等于让每个人都读半句。上限仍然要有——提示词是拼出来
- * 的，注入几份技能与记忆之后能到几十 KB，整段塞进 DOM 会把这一页顶垮。**高度另有
- * 一道上限在 CSS 里**（那一块自己滚），两道各管一件事：这一道管 DOM 里放多少字，
- * 那一道管屏幕上占多高。
+ * 从前只开了 `system-prompt` 一档，理由写的是"这次修的是用户报的那一条"。用户随后
+ * 报的正是下一条：「诊断里无法看记忆压缩的详情」——摘要在列表里只剩开头那 96 字，
+ * 而它恰恰是这一页上最需要读全的东西。
  */
-export const SYSTEM_PROMPT_LIMIT = 8_000;
+const BODY_KINDS = ['system-prompt', 'compaction-summary', 'memory', 'subagent-report'] as const;
+
+type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
 
 /**
- * 一条条目展开之后摆什么。**两样都没有时整个缺席**——给一个空折叠区只是碍事。
+ * 一条条目展开之后摆什么。**没有正文时整个缺席**——给一个空折叠区只是碍事。
  *
- * **只认系统提示词这一档**：这次修的是用户报的那一条。别的档（记忆注入、压缩摘要、
- * 子代理回报）各有各的长度分布与阅读场景，要不要也长这个口子是另一个决定，
- * 不该顺手一起改——`switch` 加一档就是它的扩展点。
+ * ## 这里**不截断**
+ *
+ * 从前卡在 8000 字，理由是"整段塞进 DOM 会把这一页顶垮"。那个顾虑本身没错，但它
+ * 早就由**另一道闸**管着：正文那一块的高度上限写在 CSS 里，超出的部分自己滚。
+ * 两道闸叠在一起的实际后果只有一个——**这一页上唯一读不全的，恰恰是用户点开它
+ * 想读的那段话**。一份注入了技能与记忆的系统提示词轻松过万字，卡在 8000 意味着
+ * 每一次排障都从"我看不到后面写了什么"开始。
+ *
+ * `chars` 与 `truncated` 两个字段留着：形状与 `ToolInputView` 一致（那边**仍然**
+ * 截断，一次 `Write` 的 `content` 能有上百 KB，而那是入参不是正文），且哪天真要为
+ * 某一档加回上限时，界面上"共 N 字"那句话不用重写。
  */
-export function replayEntryBodyOf(
-  entry: ReplayEntry,
-  limit: number = SYSTEM_PROMPT_LIMIT,
-): ReplayBodyView | undefined {
+export function replayEntryBodyOf(entry: ReplayEntry): ReplayBodyView | undefined {
   if (!replayEntryHasBody(entry)) {
     return undefined;
   }
-  return clip(entry.text, limit);
+  return { text: entry.text, chars: entry.text.length, truncated: false };
 }
 
 /**
  * 这一条点不点得开。**与取正文分开**：渲染每一行时都要问一次这个，而取正文会切一份
  * 上万字的串出来——那一份只在用户真的点开时才该产生。
  */
-export function replayEntryHasBody(
-  entry: ReplayEntry,
-): entry is Extract<ReplayEntry, { kind: 'system-prompt' }> {
-  return entry.kind === 'system-prompt' && entry.text !== '';
+export function replayEntryHasBody(entry: ReplayEntry): entry is BodyEntry {
+  return (BODY_KINDS as readonly string[]).includes(entry.kind) && (entry as BodyEntry).text !== '';
 }
 
 /**

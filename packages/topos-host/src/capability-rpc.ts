@@ -33,10 +33,27 @@ import type { ToposHost } from './host.js';
 /** 线上那一行。`CapabilityState` 原样发出去即可——它每一档都已经带着理由。 */
 export type CapabilityRow = CapabilityState;
 
+/**
+ * 已经配好了的那些块。**今天只有视觉这一块要回答这个问题**。
+ *
+ * 它的工具由模型档案决定（指定了视觉档案才有 `image_describe`，指定了生图档案才有
+ * `image_generate`），而能力块开关只管"许不许用"。两件事都能让工具从模型手里消失，
+ * 于是界面必须说得出这次是哪一个——那正是视觉此前被挡在这张表外的全部理由。
+ *
+ * **两格任一有值即算配过**：只配了看图的机器照样该显示"已生效"，它只是没有生图。
+ * 更细的"哪一格配了"由「设置 → 模型」那一屏自己说，不必在这里再报一遍。
+ */
+async function configuredOf(host: ToposHost): Promise<ReadonlySet<string>> {
+  const models = await readModelDoc(host.process.docs);
+  const hasVision = models.visionId !== undefined || models.imageGenId !== undefined;
+  return new Set(hasVision ? ['vision'] : []);
+}
+
 async function statesOf(host: ToposHost): Promise<readonly CapabilityState[]> {
   return capabilityStatesOf({
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
+    configured: await configuredOf(host),
   });
 }
 

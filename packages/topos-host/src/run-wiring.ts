@@ -330,8 +330,14 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      *
      * **每次装配读一次**，与能力块那份盘上偏好同一条纪律：本轮的工具表在
      * `createAgent` 那一刻定死，用户中途在设置里换档案影响的是下一轮。
+     *
+     * **这一块现在还多一道能力块开关**（`vision` 进了 `CAPABILITY_BLOCKS`）。两个
+     * 开关的分工在那张表上写着：这一道答"许不许用"，模型档案那一格答"用哪个模型"。
+     * 关掉即整块不装——端口造出来也没人接，索性连读都不读。
      */
-    vision: visionPortOf(await readModelDoc(input.host.process.docs), { signal: input.signal }),
+    vision: enabled.has('vision')
+      ? visionPortOf(await readModelDoc(input.host.process.docs), { signal: input.signal })
+      : undefined,
     appTheme: enabled.has('app-theme'),
   };
 }

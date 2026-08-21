@@ -27,7 +27,6 @@ export function Launchpad(props: { userName?: string | undefined }) {
       <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
         {name === '' ? 'Topos' : `${name}，今天做点什么？`}
       </h1>
-      <p className={styles.hint}>@ 引用 · / 调用技能与专家</p>
     </section>
   );
 }

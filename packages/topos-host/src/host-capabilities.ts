@@ -105,6 +105,18 @@ export interface CapabilityBlock {
   readonly requires: readonly string[];
   /** 停不了的理由。**有值即界面不给开关**，理由要摆给用户看。 */
   readonly pinned?: string | undefined;
+  /**
+   * 光开着还不够用时，**还缺的那件事**该怎么说。
+   *
+   * 它与 `pinned` / `lockedBy` 是三件不同的事，别混：那两个回答"这一格能不能拨"，
+   * 这一个回答"拨到开了之后，能力是不是真的在"。今天只有视觉这一块需要它——它的
+   * 工具由**模型档案**决定（指定了视觉档案才有 `image_describe`，指定了生图档案
+   * 才有 `image_generate`），开关只管许不许用。
+   *
+   * **有它才有资格给这一格开关**：视觉此前被挡在这张表外，理由正是"两个开关都能
+   * 让工具消失而界面说不出是哪一个"。这个字段就是那句"说得出"。
+   */
+  readonly needsConfig?: string | undefined;
 }
 
 /**
@@ -189,6 +201,31 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
     envKey: HOST_ENV_KEYS.desktopTheme,
     requires: Object.freeze([]),
   }),
+  /*
+   * **视觉。这一格此前刻意不给，现在给了——原来的顾虑由 `needsConfig` 解掉。**
+   *
+   * 不给的理由当初写得很清楚：视觉的开关早就在「设置 → 模型」那一屏（指定 / 取消指定
+   * 视觉与生图档案），再给一格就有**两个**都能让 `image_describe` 消失的地方，
+   * 而界面上没有任何一处说得出这次是哪一个在起作用。
+   *
+   * 那个顾虑成立的前提是"界面说不出"。用户报的现象恰恰是它的反面：他在插件页上
+   * **找不到生图**，也没有任何一处告诉他该去哪儿找——不给开关并没有消除歧义，
+   * 只是把整块能力藏了起来。
+   *
+   * 现在两件事一起做：这一格照给，同时 `needsConfig` 让每一行都说得出自己缺什么。
+   * 于是那两个开关在界面上**分得开**：这一格答"许不许用"，模型档案那一格答
+   * "用哪个模型"，缺后者时这一行明写「已启用，但还没指定视觉/生图模型」。
+   *
+   * **不 `pinned`**：关掉它之后界面一点都不空——那两件工具只是从模型手里消失，
+   * 用户自己在设置里照常指定档案。与 `artifact` / `skill` 那种「关掉等于把一半界面
+   * 变成空的」不是一回事。
+   */
+  Object.freeze({
+    id: 'vision',
+    packageName: '@topos/plugin-vision',
+    requires: Object.freeze([]),
+    needsConfig: '还没指定视觉 / 生图模型：到「设置 → 模型」里给一个档案点上，工具才会出现。',
+  }),
 ]);
 
 /** 一个能力块这一轮的处境。**每一档都说得出理由**，不留"就是没装上"。 */
@@ -205,12 +242,27 @@ export interface CapabilityState {
   readonly lockedBy?: string | undefined;
   /** 被哪一块带着关了。有值即"它自己是开的，地基关着"。 */
   readonly blockedBy?: string | undefined;
+  /**
+   * **开着，但还差一件配置**，因此工具仍然不在模型手里。有值即把这句话摆给用户看。
+   *
+   * 与 `pinned` / `lockedBy` / `blockedBy` 的分工：那三个回答"这一格为什么拨不动 /
+   * 为什么是关的"，这一个回答"拨到开了，为什么还是没生效"。
+   */
+  readonly needsConfig?: string | undefined;
 }
 
 export interface CapabilityResolution {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** 用户在界面上停用过的那些（落盘在 `capability-state.ts`）。 */
   readonly disabled: ReadonlySet<string>;
+  /**
+   * 已经配好了的那些块（今天只有 `vision`：指定过视觉或生图档案）。
+   *
+   * **缺省当作"都没配"**：调用方不给这份事实时，带 `needsConfig` 的块会如实说
+   * "还差一件配置"。反过来（默认当作配好了）会让界面在真的没配时保持沉默，
+   * 而那正是用户报的那个形态——能力看着开着，工具却不在。
+   */
+  readonly configured?: ReadonlySet<string> | undefined;
 }
 
 /**
@@ -241,6 +293,13 @@ export function capabilityStatesOf(input: CapabilityResolution): readonly Capabi
         ...(block.pinned === undefined ? {} : { pinned: block.pinned }),
         ...(locked === undefined || block.envKey === undefined ? {} : { lockedBy: block.envKey }),
         ...(blockedBy === undefined || !selfEnabled ? {} : { blockedBy }),
+        /*
+         * **只在这一块开着的时候才说**。关着的时候"还差一件配置"是句废话——用户先
+         * 要把它打开，而那句话会和 `pinned` / `blockedBy` 挤在同一行里互相矛盾。
+         */
+        ...(block.needsConfig === undefined || !on || input.configured?.has(block.id) === true
+          ? {}
+          : { needsConfig: block.needsConfig }),
       }),
     );
   }

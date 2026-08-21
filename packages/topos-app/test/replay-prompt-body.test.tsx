@@ -11,9 +11,15 @@
  *
  * ## 判据
  *
- * 三件事各有一条：**点开之前不渲染正文**（几千字白挂在 DOM 上）、**摆出来的是正文本身**、
- * **截过就说清截了多少**。第三条与工具入参那一侧一字不差（`toolInputViewOf`）：
- * 偷偷截断的下场是用户以为自己读到了全部，而排障恰恰要看被截掉的那一半在不在。
+ * 两件事各有一条：**点开之前不渲染正文**（几千字白挂在 DOM 上），**摆出来的是正文
+ * 本身、一个字都不少**。
+ *
+ * ## 这里曾经有一道 8000 字的上限，删掉它是后来的事
+ *
+ * 那道闸的理由是"整段塞进 DOM 会把这一页顶垮"。顾虑没错，但它早就由另一道闸管着
+ * ——正文那一块的高度上限写在 CSS 里，超出的自己滚。两道叠起来的实际后果只有一个：
+ * **这一页上唯一读不全的，恰恰是用户点开它想读的那段话**。用户随后报的正是这条
+ * （「诊断里展开提示词，只能看前 8000 字，不要截断」）。
  */
 import type { ReplayEntry } from '@topos/core/observability';
 import { cleanup, render } from '@testing-library/react';
@@ -21,7 +27,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ReplayEntryRow } from '@/ReplayEntryRow.js';
-import { replayEntryBodyOf, SYSTEM_PROMPT_LIMIT } from '@/session-replay-view.js';
+import { replayEntryBodyOf } from '@/session-replay-view.js';
 
 afterEach(cleanup);
 
@@ -55,14 +61,18 @@ describe('回放条目的正文', () => {
     expect(body?.truncated).toBe(false);
   });
 
-  it('超过上限只摆前一段，并把原长带回来', () => {
-    const text = 'y'.repeat(SYSTEM_PROMPT_LIMIT + 500);
+  /**
+   * **多长都不截。** 一份注入了技能与记忆的系统提示词轻松过万字，而它就是用户点开
+   * 这个折叠区要读的东西——从中间切一刀，每一次排障都要从"我看不到后面写了什么"开始。
+   */
+  it('几万字也一个字不截', () => {
+    const text = 'y'.repeat(60_000);
 
     const body = replayEntryBodyOf(promptEntry(text));
 
-    expect(body?.text).toHaveLength(SYSTEM_PROMPT_LIMIT);
-    expect(body?.chars).toBe(SYSTEM_PROMPT_LIMIT + 500);
-    expect(body?.truncated).toBe(true);
+    expect(body?.text).toBe(text);
+    expect(body?.chars).toBe(60_000);
+    expect(body?.truncated).toBe(false);
   });
 
   /** 一条正文都没有的提示词是坏日志，给一个空折叠区只是碍事。 */
@@ -71,10 +81,11 @@ describe('回放条目的正文', () => {
   });
 
   /**
-   * **别的档不长这个口子。**
+   * **助手那一档不长这个口子。**
    *
-   * 这一次修的是用户报的那一条；把展开口撒到每一档上是另一件事，要单独决定
-   * （记忆注入、压缩摘要各有各的长度分布）。这条断言把范围钉死，免得悄悄扩散。
+   * 判据是"这一条自带一段模型真的读到过、而别处读不到的长文本"。助手消息的正文
+   * 就摆在转录里，它不需要第二个入口；而摘要、记忆、子代理回报都符合那条判据。
+   * 这条断言把范围钉死，免得展开口悄悄撒到每一档上。
    */
   it('助手那一档没有展开口', () => {
     const entry: ReplayEntry = { seq: 2, kind: 'assistant', text: '好的', toolCalls: [] };
@@ -84,6 +95,30 @@ describe('回放条目的正文', () => {
     render(<ReplayEntryRow entry={entry} />);
 
     expect(document.querySelector('[data-replay-body]')).toBeNull();
+  });
+
+  /**
+   * **压缩摘要必须读得全。**
+   *
+   * 它取代了一整段被折叠掉的对话，而**那段原文此后再也没有别的地方能读到**——
+   * 列表里只剩开头 96 字的话，这一页上最需要读全的东西恰恰读不到。用户报的原话是
+   * 「诊断里无法看记忆压缩的详情」。
+   */
+  it('压缩摘要点得开，正文一个字不少', async () => {
+    const summary = `[以下是此前对话的摘要。]\n\n${'摘'.repeat(5_000)}`;
+    const entry: ReplayEntry = {
+      seq: 20,
+      kind: 'compaction-summary',
+      text: summary,
+      replacesThroughSeq: 4,
+    };
+
+    expect(replayEntryBodyOf(entry)?.text).toBe(summary);
+
+    render(<ReplayEntryRow entry={entry} />);
+    await expand();
+
+    expect(bodyNode()?.textContent).toBe(summary);
   });
 
   it('点开之前不渲染正文，点开之后摆的是正文本身', async () => {
@@ -99,17 +134,16 @@ describe('回放条目的正文', () => {
     expect(bodyNode()?.getAttribute('data-body-truncated')).toBe('false');
   });
 
-  it('截过就说清截了多少——原长与摆出来的长度都在', async () => {
-    const text = 'w'.repeat(SYSTEM_PROMPT_LIMIT * 2);
+  /** 上限没了，那句"只摆了前 N 字"的话也就不该再出现——它会是一句谎。 */
+  it('长正文照样摆全，且没有"被截断"那句话', async () => {
+    const text = 'w'.repeat(20_000);
     render(<ReplayEntryRow entry={promptEntry(text)} />);
 
     await expand();
 
-    expect(bodyNode()?.getAttribute('data-body-truncated')).toBe('true');
-    expect(bodyNode()?.getAttribute('data-body-chars')).toBe(String(text.length));
-    expect(bodyNode()?.textContent).toHaveLength(SYSTEM_PROMPT_LIMIT);
-    // 截断这件事必须有一句话说出来，不能只体现在 `data-*` 上。
-    expect(document.querySelector('[data-replay-body-note]')).not.toBeNull();
+    expect(bodyNode()?.getAttribute('data-body-truncated')).toBe('false');
+    expect(bodyNode()?.textContent).toHaveLength(20_000);
+    expect(document.querySelector('[data-replay-body-note]')).toBeNull();
   });
 
   it('再点一次收起来——几千字不该一直挂在 DOM 上', async () => {
