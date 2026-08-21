@@ -115,6 +115,7 @@ import {
 import {
   buildAgentProcessEnv,
   commandCapabilityOf,
+  defaultWritableRootsFor,
   resolveAgentShell,
   type CommandBlocker,
 } from '@topos/core/deploy';
@@ -949,6 +950,19 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         modelName: options.modelName,
         events: channel.emit,
         deploymentMode: options.sandboxMode,
+        /*
+         * **整个用户主目录进可写集合**，与桌面宿主同一条决定（理由写在
+         * `topos-host/src/run-driver.ts` 的 `runtimeAccessOf` 上）：只给工作区与
+         * 临时区的话，`npm install` / pip / cargo 全部撞 `EPERM`，而那是最普通的
+         * 开发任务。`.topos` 那几个落点由 `createToolSuite` 无条件挖成禁区，
+         * 主目录之外仍在边界外——两个宿主在这件事上必须一致，不一致的那半边
+         * 会长出"命令行里跑得通、桌面上跑不通"。判断因此在 `@topos/core/deploy`，
+         * 这里只是读结论（Windows 上它如实返回空，见那边的理由）。
+         */
+        extraWritableRoots: defaultWritableRootsFor({
+          platform: process.platform,
+          homedir: options.session.workspace.process.homedir,
+        }),
         requiredEnforcement: options.requiredEnforcement,
         permission: responders.permission,
         ask: responders.ask,

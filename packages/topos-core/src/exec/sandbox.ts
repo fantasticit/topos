@@ -74,6 +74,26 @@ export interface SandboxExecutionPolicy {
    * 错误的目录，形成绕过。
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
+  /**
+   * **可写根内部挖掉的洞**：即使落在某个可写根之下也不许写。
+   *
+   * 它为一件具体的事而存在：部署方把整个用户主目录放进可写集合之后，`~/.topos`
+   * 也跟着进去了——而那里面躺着会话日志（审计链）、捆绑的 Node、插件产物与明文
+   * 配置。工具面早有一道 `assertRuntimeWriteAccess` 拦着 `Write`/`Edit`，但 `Bash`
+   * 那条路此前只靠"不在可写根里"来拦，一旦父目录被放行就什么都不剩了。
+   *
+   * **这不是"再来一个 extraWritableRoots 的反面"那么简单**——三个后端对它的支持
+   * 并不齐平，因此它的语义写死为「**能挖就挖，挖不动就把整个父根收回**」：
+   *
+   * - Seatbelt：`(deny file-write* (subpath …))` 排在 allow 之后，后写的赢 → 真挖洞；
+   * - bwrap：`--ro-bind` 排在 `--bind` 之后，后绑定的赢 → 真挖洞；
+   * - Landlock：**做不到**。它的规则是授权的并集，给了父目录 rw 就再也收不回来。
+   *   那个后端因此把"内部含禁区"的可写根整个剔除（见 `landlock.ts`）——功能退化，
+   *   但绝不静默地把审计链交出去。
+   *
+   * 每一项同样要「先 realpath 再词法规范化」，理由与 `extraWritableRoots` 一字不差。
+   */
+  readonly deniedWritableRoots?: readonly string[] | undefined;
   /** 只用于遥测归因，**不参与策略生成**（design D2）。 */
   readonly sessionId?: SessionId | undefined;
 }
@@ -234,7 +254,26 @@ export function assertConfinedPolicy(policy: SandboxExecutionPolicy): SandboxPol
     assertResolvedRoot(extra, 'INVALID_WRITABLE_ROOT', '额外可写根');
     assertNotFilesystemRoot(extra);
   }
+  /*
+   * 禁区同等待遇，但**不查"是不是文件系统根"**：`deniedWritableRoots: ['/']` 表达的是
+   * "什么都别写"，那是一句自洽且安全的声明——与放行整盘正好相反，没有理由拦它。
+   */
+  for (const denied of policy.deniedWritableRoots ?? []) {
+    assertResolvedRoot(denied, 'INVALID_WRITABLE_ROOT', '禁写根');
+  }
   return policy as SandboxPolicy;
+}
+
+/**
+ * 一个路径是不是落在某个根之下（含等于）。**词法判定**，因为两边都已经解析过了
+ * （`resolveSandboxPolicy` 保证）——在这里再去碰盘既多余，也违反本模块不碰文件系统的约束。
+ */
+export function isWithinRoot(target: string, root: string): boolean {
+  if (target === root) {
+    return true;
+  }
+  const prefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
+  return target.startsWith(prefix);
 }
 
 function assertResolvedRoot(root: string, code: SandboxErrorCode, label: string): void {
@@ -307,6 +346,23 @@ export function writableRootsFor(
     }
   }
   return roots;
+}
+
+/**
+ * 这份策略要在可写根里挖掉哪些洞，**只留真正落在可写集合之内的那些**。
+ *
+ * 筛掉够不着的那些不是优化：一条 `(deny file-write* (subpath "/etc"))` 在本来就写不了
+ * `/etc` 的策略里是**噪音**，而策略正文是排障时用肉眼读的东西（`-p` 内联在 argv 上）。
+ * 留一堆恒真的规则，等于让"读 argv 就能看清边界"这件事变难。
+ */
+export function deniedWritableRootsFor(
+  policy: SandboxPolicy,
+  host: Pick<SandboxHost, 'tempDirs'>,
+): readonly string[] {
+  const writable = writableRootsFor(policy, host);
+  return (policy.deniedWritableRoots ?? []).filter((denied) =>
+    writable.some((root) => isWithinRoot(denied, root)),
+  );
 }
 
 function assertArgv(argv: readonly string[]): void {

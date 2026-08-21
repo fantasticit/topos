@@ -48,17 +48,27 @@ export function createDesktopBoundary(input: DesktopBoundaryInput): BoundaryGuar
 /**
  * 写类调用的判定。
  *
- * `scope: 'runtime'` 那条路**不查工作区边界**：它本来就写在工作区之外，而放行到
+ * `scope: 'runtime'` 那条路**不查边界**：它本来就写在工作区之外，而放行到
  * 哪儿为止由 `guardRuntimeWritePath` 说了算。在这里照查一遍的话，每写一份主题都会
- * 弹一次问用户「要不要允许写工作区外」的框——而那正是这条路被开放出来要免掉的事，
- * 且用户很快就会学会闭眼点同意。
+ * 弹一次框——而那正是这条路被开放出来要免掉的事，且用户很快就会学会闭眼点同意。
+ *
+ * ## 要人点头的那条线画在**主目录**上，不画在工作区上
+ *
+ * 从前是工作区：出了工作区就弹框。那条线与 `Bash` 那条路各说各话——沙箱可写集合
+ * 现在含整个主目录（`run-driver.ts` 的 `extraWritableRoots`，理由写在那儿），
+ * 于是同一个 `~/.npmrc`，`bash` 里一句 `echo >>` 悄悄就写了，`Write` 却要弹框。
+ * **两条路的边界不一致，用户看到的就是随机弹框**，而随机弹框教会用户的只有闭眼点。
+ *
+ * 线画在主目录上之后两条路重新对齐：主目录内不打扰，主目录外（`/usr`、`/etc`、
+ * 别人的家目录）要人点头，`.topos` 那几个落点无论在哪都硬拒。
  */
 function writeViolation(
   input: DesktopBoundaryInput,
   requested: string,
   scope: string | undefined,
 ): BoundaryViolation | undefined {
-  const critical = runtimeCriticalReason(input.agentHome, expand(requested, input.homedir));
+  const expanded = expand(requested, input.homedir);
+  const critical = runtimeCriticalReason(input.agentHome, expanded);
   if (critical !== undefined) {
     return outside(requested, input.workspaceRoot);
   }
@@ -67,10 +77,16 @@ function writeViolation(
   }
   try {
     resolveWithinWorkspace(input.workspaceRoot, requested, input.resolver);
+    return undefined;
+  } catch {
+    // 出了工作区不等于要打扰用户——主目录之内仍然是这台机器的主人自己的地方。
+  }
+  try {
+    resolveWithinWorkspace(input.homedir, expanded, input.resolver);
+    return undefined;
   } catch {
     return outside(requested, input.workspaceRoot);
   }
-  return undefined;
 }
 
 function commandViolation(

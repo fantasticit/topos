@@ -23,6 +23,7 @@
  */
 import { localeSetenvPairArgs } from '../locale.js';
 import {
+  deniedWritableRootsFor,
   writableRootsFor,
   type ConfinedArgv,
   type SandboxBackend,
@@ -67,6 +68,14 @@ function buildBindArgs(policy: SandboxPolicy, host: SandboxHost): string[] {
   const args = ['--ro-bind', '/', '/'];
   for (const root of writableRootsFor(policy, host)) {
     args.push('--bind', root, root);
+  }
+  /*
+   * **禁区排在可写绑定之后**，与只读全盘必须排在最前是同一条理由：bwrap 按顺序执行
+   * 挂载，后落地的盖住先落地的。写在前面等于什么都没写——放行整个主目录的那次
+   * `--bind` 会把它盖掉，而现象是「命令行里明明有 --ro-bind，日志却照样被删了」。
+   */
+  for (const root of deniedWritableRootsFor(policy, host)) {
+    args.push('--ro-bind', root, root);
   }
   // 语言环境用 bwrap 原生的 `--setenv`：它自己就能设，不必再多依赖一个 `env(1)`
   // （design D6.1）。bwrap 自身的致命行以固定的 `bwrap: ` 前缀开头、不随语言变化，

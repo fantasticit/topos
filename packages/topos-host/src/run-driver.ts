@@ -17,7 +17,12 @@ import {
 } from '@topos/core';
 import type { Tool } from '@topos/core';
 import { createSkillInstallTool } from '@topos/plugin-skill';
-import { buildAgentProcessEnv, resolveAgentShell, type ShellDialect } from '@topos/core/deploy';
+import {
+  buildAgentProcessEnv,
+  defaultWritableRootsFor,
+  resolveAgentShell,
+  type ShellDialect,
+} from '@topos/core/deploy';
 
 import { createDesktopBoundary } from './boundary.js';
 import { commandCapabilityOf } from './command-capability.js';
@@ -276,7 +281,7 @@ function emitRemedy(
 function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
-): Pick<AgentConfig, 'boundary' | 'runtimeWritableRoots'> {
+): Pick<AgentConfig, 'boundary' | 'runtimeWritableRoots' | 'extraWritableRoots'> {
   return {
     boundary: createDesktopBoundary({
       agentHome: host.process.home,
@@ -285,6 +290,28 @@ function runtimeAccessOf(
       workspaceRoot,
     }),
     runtimeWritableRoots: [themesRoot(host.process.home)],
+    /*
+     * **整个用户主目录进可写集合。**
+     *
+     * 这是一次刻意的放宽，理由是原来那条边界让最普通的开发任务整个跑不起来：
+     * `npm install` 要写 `~/.npm`、pip 要写 `~/.cache`、cargo 要写 `~/.cargo`，
+     * 一个都写不了，而失败形态是 `EPERM` 加一句 `chown` 建议——模型于是去试 sudo，
+     * 试不成就停在那里报"沙箱不允许"。用户实测记的原话是「沙箱的机制导致正常的
+     * 任务都无法执行」。
+     *
+     * **没有静默放掉任何东西**：`.topos` 那几个落点（捆绑 Node、插件树、会话日志、
+     * 引导文件、含明文密钥的系统配置）由 `createToolSuite` 无条件挖成禁区，
+     * `Bash` 与 `Write` 两条路都拦；主目录**之外**（`/usr`、`/etc`、别人的家目录）
+     * 仍在边界外，写它们要用户点头（`boundary.ts`）。
+     *
+     * 判断本身在 `@topos/core/deploy`，**不在这里就地写一个**：命令行那边要的是
+     * 同一份答案，而 Windows 上这条放宽根本落不了地（那个后端的启动器只接受一个
+     * 工作区，多给一个就把命令工具整个打死）——这种平台例外抄第二遍必然漂移。
+     */
+    extraWritableRoots: defaultWritableRootsFor({
+      platform: process.platform,
+      homedir: host.process.homedir,
+    }),
   };
 }
 

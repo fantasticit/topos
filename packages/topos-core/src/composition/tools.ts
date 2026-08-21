@@ -20,7 +20,7 @@ import type {
   SandboxModeSource,
 } from '../exec/index.js';
 import { resolveSandboxPolicy } from '../exec/index.js';
-import { runtimeReadableRoots } from '../scope/index.js';
+import { runtimeCriticalPaths, runtimeReadableRoots } from '../scope/index.js';
 import { createAskTools, type InputResponder } from '../security/index.js';
 import {
   createDefaultTools,
@@ -367,6 +367,20 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
     ...(config.extraWritableRoots === undefined
       ? {}
       : { extraWritableRoots: config.extraWritableRoots }),
+    /*
+     * **禁区由本层自己算，不问宿主要**（`runtimeCriticalPaths`）。
+     *
+     * 它是 core 自己那几个落点：捆绑的 Node、插件树、会话日志（审计链的根）、引导
+     * 文件与那份含明文密钥的系统配置。做成配置字段就等于给了每个宿主一次"忘了传"
+     * 的机会，而忘了的后果是不响的——沙箱照常起来、命令照常跑，只是 `rm -rf`
+     * 得着日志了。工具面那条路（`runtimeCriticalOutside`）本来就无条件拦着它们，
+     * 两条路认同一份清单，正是这里要的东西。
+     *
+     * 从前这份保护在 `Bash` 那条路上是**顺带**成立的：可写集合只有工作区与临时区，
+     * `<home>` 根本不在里面。部署方把用户主目录放进可写集合之后（npm / pip 的缓存
+     * 都落在那儿，不放开等于装不了依赖），那份顺带就没了——于是它必须被显式说出来。
+     */
+    deniedWritableRoots: runtimeCriticalPaths(runtime.home),
   });
 
   const context: ToolContext = {

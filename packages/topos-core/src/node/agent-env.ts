@@ -130,6 +130,51 @@ export const RUNTIME_ABSENT = 'absent';
 /** 运行时清单落在这个键上。 */
 export const AGENT_RUNTIMES_ENV = 'TOPOS_RUNTIMES';
 
+/** 一次装配里没人给环境表时，清单那一节说什么。**不编事实**：说不知道。 */
+export const RUNTIME_INVENTORY_UNKNOWN =
+  '（本次装配没有拿到运行时清单。需要哪个命令就先用一次 `command -v` 之类的探一下，' +
+  '别按"有 node 就有 npm"这类常识直接用。）';
+
+/**
+ * 把 {@link AGENT_RUNTIMES_ENV} 那串键值**摊成给模型读的清单**。
+ *
+ * ## 为什么必须有这个函数
+ *
+ * 探测结果此前只写进子进程的环境表，而提示词里那句话是「这台机器上有什么，看
+ * `TOPOS_RUNTIMES`」——**模型看不了环境变量**。它要么先花一次 `Bash` 去 `echo`
+ * （而它常常在还没跑任何命令时就要决定"能不能做这件事"），要么把那串大写字母
+ * 当成一个文件去读。实测到的正是后者：模型报「`TOPOS_RUNTIMES` 缺失，无法确认
+ * node / npm / python / git 是否可用」，然后停在那里等用户，而这台机器上
+ * node 与 npm 都装着。
+ *
+ * 事实早就探到了，缺的只是把它**摆进模型第一眼就能看见的地方**。
+ *
+ * 解析刻意宽松（认不出的段落原样跳过）：这串是我们自己写的，但老会话、老 sidecar
+ * 写下的格式可能与今天不同，为一段没解析出来的清单让整份系统提示词装不出来，
+ * 代价与收益完全不成比例。
+ */
+export function describeRuntimeInventory(raw: string | undefined): string {
+  const entries = (raw ?? '')
+    .split(';')
+    .map((part) => part.trim())
+    .filter((part) => part !== '')
+    .map((part) => {
+      const at = part.indexOf('=');
+      return at < 0 ? undefined : { name: part.slice(0, at), where: part.slice(at + 1) };
+    })
+    .filter((entry): entry is { name: string; where: string } => entry !== undefined);
+  if (entries.length === 0) {
+    return RUNTIME_INVENTORY_UNKNOWN;
+  }
+  return entries
+    .map((entry) =>
+      entry.where === RUNTIME_ABSENT
+        ? `- ${entry.name}：**这台机器上没有**`
+        : `- ${entry.name}：${entry.where}`,
+    )
+    .join('\n');
+}
+
 /** Windows 上这几个运行时的可执行文件名。`npm` / `npx` 是批处理，不是 `.exe`。 */
 const WINDOWS_EXECUTABLES: Readonly<Record<string, string>> = Object.freeze({
   node: 'node.exe',
