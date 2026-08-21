@@ -20,7 +20,7 @@ import type {
   SandboxModeSource,
 } from '../exec/index.js';
 import { resolveSandboxPolicy } from '../exec/index.js';
-import { runtimeCriticalPaths, runtimeReadableRoots } from '../scope/index.js';
+import { homeEscapePaths, runtimeCriticalPaths, runtimeReadableRoots } from '../scope/index.js';
 import { createAskTools, type InputResponder } from '../security/index.js';
 import {
   createDefaultTools,
@@ -380,7 +380,22 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
      * `<home>` 根本不在里面。部署方把用户主目录放进可写集合之后（npm / pip 的缓存
      * 都落在那儿，不放开等于装不了依赖），那份顺带就没了——于是它必须被显式说出来。
      */
-    deniedWritableRoots: runtimeCriticalPaths(runtime.home),
+    /*
+     * **两份禁区，两个不同的根。**
+     *
+     * `runtimeCriticalPaths(runtime.home)` 挖的是**数据根**（`~/.topos`）之下的自我
+     * 保护；`homeEscapePaths(runtime.homedir)` 挖的是**用户主目录**之下的逃逸面。
+     * `process.ts` 明写 `home` 与 `homedir` 不是一回事，两者别混。
+     *
+     * 后一份是「缺省可写根放开到整个主目录」那次改动**欠下的**：那次的注释写着
+     * 「放开它没有顺手放掉什么」，而独立评审用真 seatbelt 证伪了——默认档下
+     * `~/.zshrc`、`~/.ssh/authorized_keys`、`~/Library/LaunchAgents/*.plist` 全部
+     * 可写，每一条都是**逃出沙箱**而不是「多写了几个文件」。
+     */
+    deniedWritableRoots: [
+      ...runtimeCriticalPaths(runtime.home),
+      ...homeEscapePaths(runtime.homedir),
+    ],
   });
 
   const context: ToolContext = {

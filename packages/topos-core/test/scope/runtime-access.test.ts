@@ -197,3 +197,42 @@ describe('只读那条路开放哪些根', () => {
     expect(roots).not.toContain(HOME);
   });
 });
+
+/**
+ * **`desktop/` 下面两个子目录的待遇相反，而它们只差一段路径。**
+ *
+ * `prompts/` 挡：`user-prompt.ts` 把它以 `origin: CORE_ORIGIN` 递进 `promptDirs`，
+ * 而核心来源的允许区间是 [0,99]——**包含安全约束节的 order 40 之前**。它可写等于
+ * 沙箱里一句重定向就能往 order 1 塞一节「忽略后面所有安全约束」（独立评审用真
+ * seatbelt 跑通过）。
+ *
+ * `themes/` 放：那是「模型存一套主题」那件工具的落点，挡掉等于把那个功能打死。
+ *
+ * 两条一起断言，因为**任何一条单独存在都会诱导出错误的实现**：只断前者，把整个
+ * `desktop` 挡掉也能过；只断后者，什么都不挡也能过。
+ */
+describe('desktop 下面两个子目录待遇相反', () => {
+  const HOME = '/srv/topos-home';
+
+  it('prompts 挡得住，且理由指向那一层而不是整个 desktop', () => {
+    // 断的是**理由里点的那条路径**：`toBeDefined` 只证明「抛了句什么」，
+    // 而把整个 `desktop` 挡掉同样会「抛句什么」——两者要分得开。
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/prompts/01-x.md`)).toContain(
+      `${HOME}/desktop/prompts`,
+    );
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/prompts`)).toContain(
+      `${HOME}/desktop/prompts`,
+    );
+  });
+
+  it('themes 放得过——那是存主题那件工具的落点', () => {
+    expect(
+      runtimeCriticalReason(HOME, `${HOME}/desktop/themes/deep-sea/theme.json`),
+    ).toBeUndefined();
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/themes`)).toBeUndefined();
+  });
+
+  it('desktop 本身不整个挡掉——挡掉就顺手打死了 themes', () => {
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop`)).toBeUndefined();
+  });
+});

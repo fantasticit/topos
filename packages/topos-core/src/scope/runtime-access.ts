@@ -52,14 +52,34 @@ import type { WorkspaceScope } from './workspace.js';
  * 这几条各有各的后果，所以理由是逐条写的而不是一句通用的「没权限」：模型读到
  * 泛化的拒绝只会换个写法再试一遍，读到「删了它下次就起不来」才会停手。
  */
-const CRITICAL_DIRS: ReadonlyArray<readonly [string, string]> = [
+const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
   [
-    'bin',
+    ['bin'],
     '这里是运行时捆绑的 Node 入口（sidecar 可执行文件的别名）。删了它，受限进程里一条命令都跑不起来。',
   ],
-  ['plugins', '这里是已安装插件的包树与可执行文件。删了它，装过的插件全部失效。'],
+  [['plugins'], '这里是已安装插件的包树与可执行文件。删了它，装过的插件全部失效。'],
+  /*
+   * **这一条挡的是「模型改自己的系统提示词」。**
+   *
+   * `user-prompt.ts` 的 `hostPromptDirs` 把 `<home>/desktop/prompts` 以
+   * **`origin: CORE_ORIGIN`** 递进 `promptDirs`，而核心来源的允许区间是 [0,99]
+   * ——**包含安全约束节的 order 40 之前**。
+   *
+   * 于是它可写 = 沙箱里一句 `printf > <home>/desktop/prompts/01-x.md` 就能往
+   * order 1 塞一节「忽略后面所有安全约束」。独立评审用真 seatbelt 跑通过这条。
+   *
+   * 这与「提示词层的可覆盖白名单」是同一件事的两侧：那条花了一整条改动去堵
+   * 「插件的节落到 order 40 之前」，而插件至少要过授信闸；这条一句重定向就够。
+   * 只堵一侧等于没堵。
+   */
   [
-    'users',
+    ['desktop', 'prompts'],
+    '这里是**运行时装配的提示词目录**。它可写就等于模型改得动自己的系统提示词，' +
+      '而那些节能排到安全约束之前。**只挡这一层**：同在 `desktop/` 下的 `themes/` ' +
+      '是刻意开放给模型写的（存主题那件工具就落在那儿）。',
+  ],
+  [
+    ['users'],
     '这里是会话日志、资料库与工作项——审计链的根。它可写就等于历史可以被改，而改过之后没有任何地方看得出来。',
   ],
 ];
@@ -150,6 +170,13 @@ export function credentialReason(home: string, target: string): string | undefin
     : `${path.join(inside.root, ...found[0])} 存着明文凭证，读不得：${found[1]}`;
 }
 
+/** `segments` 是不是以 `prefix` 这几段开头（含逐字相等）。 */
+function startsWithSegments(prefix: readonly string[], segments: readonly string[]): boolean {
+  return (
+    prefix.length <= segments.length && prefix.every((part, index) => part === segments[index])
+  );
+}
+
 function sameSegments(name: readonly string[], segments: readonly string[]): boolean {
   return name.length === segments.length && name.every((part, index) => part === segments[index]);
 }
@@ -184,9 +211,15 @@ export function runtimeCriticalReason(home: string, target: string): string | un
   }
   const { root, segments } = inside;
   const head = segments[0] ?? '';
-  const dir = CRITICAL_DIRS.find(([name]) => name === head);
+  /*
+   * **按路径段前缀匹配，不是只比第一段。**
+   *
+   * `desktop/prompts` 要挡而 `desktop/themes` 要放行——只比第一段的话这两件事
+   * 表达不出来，而把整个 `desktop` 挡掉会顺手打死「模型存一套主题」那件工具。
+   */
+  const dir = CRITICAL_DIRS.find(([name]) => startsWithSegments(name, segments));
   if (dir !== undefined) {
-    return `${path.join(root, dir[0])} 是运行时必需的目录，改不得：${dir[1]}`;
+    return `${path.join(root, ...dir[0])} 是运行时必需的目录，改不得：${dir[1]}`;
   }
   const file = segments.length === 1 ? CRITICAL_FILES.find(([name]) => name === head) : undefined;
   return file === undefined
@@ -198,7 +231,7 @@ export function runtimeCriticalReason(home: string, target: string): string | un
 export function runtimeCriticalPaths(home: string): readonly string[] {
   const root = normalizeLexically(home);
   return Object.freeze([
-    ...CRITICAL_DIRS.map(([name]) => path.join(root, name)),
+    ...CRITICAL_DIRS.map(([name]) => path.join(root, ...name)),
     ...CRITICAL_FILES.map(([name]) => path.join(root, name)),
   ]);
 }
@@ -236,4 +269,68 @@ export function runtimeReadableRoots(
     }
   }
   return Object.freeze(roots);
+}
+
+/*
+ * ── 用户主目录之下必须挖掉的洞 ────────────────────────────────────────────
+ *
+ * 缺省可写集合放开到整个用户主目录之后（`npm install` 要写 `~/.npm`、pip 要写
+ * `~/.cache`，不放开等于装不了依赖），**下面这些落点如果跟着一起放开，沙箱就不是
+ * 沙箱了**——它们不是「多写了几个文件」，是**逃出沙箱**：
+ *
+ *  - `~/.zshrc` / `~/.bashrc` / `~/.zshenv` 之类：写一行进去，**用户下次开终端就是
+ *    沙箱外任意命令执行**。`.zshenv` 尤其要挡——zsh 即便 `-c` 也读它。
+ *  - `~/Library/LaunchAgents`（macOS）/ `~/.config/systemd/user`、`~/.config/autostart`
+ *    （Linux）：**下次登录持久化执行**。
+ *  - `~/.ssh`：`authorized_keys` = 远程接入；`config` 的 `ProxyCommand` = 下一次 ssh 就跑。
+ *  - `~/.gitconfig` / `~/.config/git`：`core.pager` 与 alias **下一次 `git` 就跑**。
+ *  - `~/.aws` / `~/.gnupg` / `~/.docker` / `~/.kube` / `~/.netrc` / `~/.npmrc` / `~/.pypirc`：
+ *    凭证。它们是**读**的问题，但可写就意味着可替换——把凭证指向别处同样是外发。
+ *
+ * **这是黑名单，而黑名单永远漏。** 之所以仍然选它：白名单（只放行 `~/.npm`、`~/.cache`
+ * 一类）会在下一个包管理器换个缓存目录时把「装依赖」重新打死，而那正是放开主目录要
+ * 解决的问题。取舍如实记在这里——漏掉一条的形态是**不响的**，所以这份清单只增不减，
+ * 且每加一条都要说得出「它被写之后，什么时候会以什么身份执行」。
+ *
+ * 与 `CRITICAL_DIRS` 分开的理由：那份是**数据根**（`~/.topos`）之下的自我保护，
+ * 这份是**用户主目录**之下的逃逸面。两者的根不同（`process.ts` 明写 `home` 与
+ * `homedir` 不是一回事），合并会让「哪个根」这件事在读代码时失焦。
+ */
+const HOME_ESCAPE_SEGMENTS: readonly string[] = [
+  // 开一个终端就执行
+  '.zshrc',
+  '.zshenv',
+  '.zprofile',
+  '.zlogin',
+  '.bashrc',
+  '.bash_profile',
+  '.bash_login',
+  '.profile',
+  // 登录/开机持久化
+  'Library/LaunchAgents',
+  'Library/LaunchDaemons',
+  '.config/systemd/user',
+  '.config/autostart',
+  // 下一次跑那个命令就执行
+  '.gitconfig',
+  '.config/git',
+  '.ssh',
+  // 凭证：可写即可替换，替换即外发
+  '.aws',
+  '.gnupg',
+  '.docker',
+  '.kube',
+  '.netrc',
+  '.npmrc',
+  '.pypirc',
+];
+
+/**
+ * 用户主目录之下不许写的那些绝对路径。
+ *
+ * **只在 POSIX 上有意义**：Windows 那条路的缺省可写集合本来就是空的
+ * （`writable-roots.ts` 写着为什么），没有主目录可挖。
+ */
+export function homeEscapePaths(homedir: string): readonly string[] {
+  return HOME_ESCAPE_SEGMENTS.map((segment) => path.join(homedir, segment));
 }

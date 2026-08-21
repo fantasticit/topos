@@ -125,3 +125,38 @@ describe('跟着主人走', () => {
     ]);
   });
 });
+
+/**
+ * **裸名在 `expertSkillLayer` 这一层必须查无此人。**
+ *
+ * 独立评审的变异：把 `find` 的 `null` 分支改成「裸名落到第一个命名空间那一份」——
+ * **plugin-skill 126 条 + topos-host 525 条，一条都不红**。
+ *
+ * 原因是既有断言只落在 `namespacedSkillSource` 那一层，而产线两个消费者
+ * （`skillsFollowingSummon` / `dormantSkillNames`）走的都是 `expertSkillLayer`。
+ * 正确反应按仓规是**把断言挪到有区分力的那一层**，不是放宽。
+ *
+ * 为什么这条重要：裸名一旦能落到「随便哪个命名空间下的那一份」，「跟着主人走」
+ * 当场失效——模型点名 `frontend-dev`，拿到的是某个它根本没召唤的专家带来的那一份，
+ * 而取到哪一份取决于贡献者的顺序，**没有任何一处会报错**。
+ *
+ * **只有一个贡献者时也要拒**：那正是最容易被「反正只有一份，给了也不会错」放过去的
+ * 形态，而它一旦被放过，第二个专家装上的那天就变成静默取错。
+ */
+describe('裸名在专家技能层查无此人', () => {
+  const only = expertSkillLayer([
+    { namespace: 'pixel-team', source: memorySkills({ 'frontend-dev': '# 前端' }) },
+  ]);
+
+  it('load 裸名返回 null——即便全场只有这一个贡献者', async () => {
+    await expect(only.load('frontend-dev')).resolves.toBeNull();
+  });
+
+  it('清单里摆出来的那个名字本身就是带前缀的——裸名从来没被交出去过', async () => {
+    await expect(only.list()).resolves.toEqual(['pixel-team/frontend-dev']);
+  });
+
+  it('带上命名空间才取得到——证明上面两条不是因为这一份压根没装进来', async () => {
+    await expect(only.load('pixel-team/frontend-dev')).resolves.toBe('# 前端');
+  });
+});

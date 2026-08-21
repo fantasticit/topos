@@ -66,7 +66,20 @@ export interface PromptSectionOverride {
 }
 
 function assertOverridable(override: PromptSectionOverride): number {
-  const order = OVERRIDABLE_SECTION_ORDERS[override.id];
+  /*
+   * **`hasOwnProperty` 而不是 `!== undefined`。**
+   *
+   * 直接在对象字面量上查会连 `Object.prototype` 上的东西一起认下来：独立评审实测
+   * `constructor` / `__proto__` / `toString` / `valueOf` **四个 id 全部过闸**，而
+   * `__proto__` 那次拿到的 order 是一个对象，`compareSections` 的 `a.order - b.order`
+   * 得 NaN、V8 视为相等，于是那一节留在队尾——**排在安全约束之后，零报错**。
+   *
+   * 那正是这道闸自称要防的形态。一道声称是白名单的闸接受了白名单之外的 id，
+   * 是白名单这个说法本身不成立。
+   */
+  const order = Object.prototype.hasOwnProperty.call(OVERRIDABLE_SECTION_ORDERS, override.id)
+    ? OVERRIDABLE_SECTION_ORDERS[override.id]
+    : undefined;
   if (order === undefined) {
     const allowed = Object.keys(OVERRIDABLE_SECTION_ORDERS).join(' / ');
     throw new PromptError(

@@ -21,7 +21,7 @@ import {
   openWorkspaceContext,
 } from '@/composition/index';
 import { createToolSuite } from '@/composition/tools';
-import { runtimeCriticalPaths } from '@/scope/runtime-access';
+import { homeEscapePaths, runtimeCriticalPaths } from '@/scope/runtime-access';
 
 import { dropHome, makeHome } from './support';
 
@@ -42,12 +42,12 @@ async function fixture(label: string) {
   const runtime = createProcessContext({ home });
   const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
   const session = openSessionContext(workspace, { sessionId: 's1' });
-  return { home, run: beginRun(session, { runId: 'r1' }) };
+  return { home, homedir: runtime.homedir, run: beginRun(session, { runId: 'r1' }) };
 }
 
 describe('运行时禁区接到了组合根', () => {
   it('宿主一个字没说，策略里也已经挖好了那几个洞', async () => {
-    const { home, run } = await fixture('denied-roots-default');
+    const { home, homedir, run } = await fixture('denied-roots-default');
     try {
       const suite = createToolSuite(run, {
         deploymentMode: 'workspace-write',
@@ -55,8 +55,20 @@ describe('运行时禁区接到了组合根', () => {
       } as unknown as AgentConfig);
 
       const denied = suite.context.policy.deniedWritableRoots ?? [];
-      // 逐条比对而不是只数个数：少了 `users` 那一条，丢的就是审计链。
-      expect([...denied].sort()).toEqual([...runtimeCriticalPaths(home)].sort());
+      /*
+       * **两份禁区都要在，且逐条比对**（不是只数个数）：
+       *
+       *  - `runtimeCriticalPaths(home)` —— 数据根之下的自我保护。少了 `users` 那一条，
+       *    丢的就是审计链。
+       *  - `homeEscapePaths(homedir)` —— 用户主目录之下的逃逸面。少了 `.zshrc` 那一条，
+       *    模型写一行进去，用户下次开终端就是**沙箱外任意命令执行**。
+       *
+       * 两个根不是一回事（`process.ts` 明写 `home` 与 `homedir` 不同），所以这里
+       * 分开取、合起来比——只比其中一份的话，另一份整个漏掉也是绿的。
+       */
+      expect([...denied].sort()).toEqual(
+        [...runtimeCriticalPaths(home), ...homeEscapePaths(homedir)].sort(),
+      );
     } finally {
       run.dispose();
     }
