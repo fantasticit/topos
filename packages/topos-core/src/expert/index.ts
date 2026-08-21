@@ -21,6 +21,25 @@ export {
 export { parseExpertConfig } from './parse.js';
 
 /*
+ * agent 定义（`agents/<name>.md`）。**必须转出去**：解析的调用方是宿主（它去盘上
+ * 找那份文件），落点是 `AgentConfig.expert.definition`，两头都在包外。
+ */
+export {
+  AGENT_FRONTMATTER_KEYS,
+  parseAgentDefinition,
+  personaOverrideOf,
+  type AgentDefinition,
+} from './agent-file.js';
+
+/*
+ * 展示面（`topos-expert-market` D1）。**与 `serialize.ts` 相反，它必须转出去**：
+ * 消费者是宿主与界面（目录页、详情、召唤芯片），而回退链只此一份——散在使用点，
+ * 「这位专家在卡片上叫什么」就会有三个答案。
+ */
+export { expertDisplayOf, type ExpertDisplay } from './display.js';
+export { localizedListOf, localizedTextOf } from './localized.js';
+
+/*
  * **`serialize.ts` 刻意不在这里转出**，与 `team/index.ts` 不转出 `serializeTeamConfig`
  * 是同一条：写配置这件事只有 `expert_create` / `team_create` 一个消费者，而它在包内。
  * 转出去等于多一条"绕过工具直接写配置"的公开路径，而那条路上没有任何一道闸

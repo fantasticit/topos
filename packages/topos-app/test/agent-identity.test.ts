@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,6 +46,34 @@ describe('专家身份', () => {
       '实施员',
       '勘察员',
     ]);
+  });
+
+  /**
+   * **称呼的真相源是资产里的 `profession`，这张表只是镜像**
+   * （`topos-expert-market` 裁决①）。
+   *
+   * 这个词此前同时住在三处：资产描述的第一句、这张表的 `label`、以及本轮新增的
+   * `profession`。三处平级就必然漂移——本仓已经踩过（工具名的三张表至今不同步）。
+   * 裁决把 `profession` 定成唯一真相源之后，剩下两处各有归宿：描述第一句降级成
+   * **散文**（全仓没有一行代码从它里面切称呼，也不许有），这张表降级成**镜像**，
+   * 由这条用例逐字咬住。
+   *
+   * 为什么镜像还留着：这个模块跑在 webview 里，`subagent.started` 只发得出专家标识，
+   * 它读不到资产 JSON。删掉这张表的代价是转录里显示 `fact-checker`。
+   * **镜像与抄件的差别就是有没有这条用例**——漂了当场红，而不是等谁哪天看见。
+   */
+  it('这张表的中文名逐字来自资产的 profession，不是这里发明的', () => {
+    const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), EXPERTS_REL);
+    const declared = BUILTIN.map((name) => {
+      const raw = JSON.parse(readFileSync(path.join(dir, `${name}.json`), 'utf8')) as {
+        profession?: unknown;
+      };
+      return { name, profession: raw.profession };
+    });
+
+    expect(declared).toEqual(
+      BUILTIN.map((name) => ({ name, profession: expertIdentityOf(name).label })),
+    );
   });
 
   /**

@@ -66,6 +66,27 @@ function assertTools(tools: readonly string[], name: string): readonly string[] 
 }
 
 /**
+ * 展示面那七栏（`topos-expert-market` D1）。
+ *
+ * **缺席的一栏都不写出去**：写一个空串出去，解析那一侧会把它读成"没写"
+ * （`localizedTextOf` 对空串的口径），于是往返多一个字段少一个值——两边看起来都对，
+ * 而 diff 上凭空多出七行。回退一律留给 `display.ts`，序列化只搬运声明。
+ */
+function displayBody(config: ExpertConfig): Record<string, unknown> {
+  return {
+    ...(config.displayName === undefined ? {} : { displayName: config.displayName }),
+    ...(config.profession === undefined ? {} : { profession: config.profession }),
+    ...(config.displayDescription === undefined
+      ? {}
+      : { displayDescription: config.displayDescription }),
+    ...(config.avatar === undefined ? {} : { avatar: config.avatar }),
+    ...(config.tags === undefined ? {} : { tags: config.tags }),
+    ...(config.quickPrompts === undefined ? {} : { quickPrompts: config.quickPrompts }),
+    ...(config.category === undefined ? {} : { category: config.category }),
+  };
+}
+
+/**
  * 把一份专家配置写成 JSON 文本。
  *
  * 写得出去的，`parseExpertConfig` 一定读得回来（`test/expert/serialize.test.ts` 的
@@ -82,8 +103,8 @@ export function serializeExpertConfig(config: ExpertConfig): string {
     name,
     description: assertDescription(config.description, name),
     tools: assertTools(config.tools, name),
+    ...displayBody(config),
     ...(config.optionalTools === undefined ? {} : { optionalTools: config.optionalTools }),
-    ...(config.promptSections === undefined ? {} : { promptSections: config.promptSections }),
     ...(config.tier === undefined ? {} : { tier: config.tier }),
     ...(config.mode === undefined ? {} : { mode: config.mode }),
   };

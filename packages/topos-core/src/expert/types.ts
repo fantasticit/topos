@@ -24,8 +24,52 @@ export type ModelTier = (typeof MODEL_TIERS)[number];
 
 export interface ExpertConfig {
   readonly name: ExpertName;
-  /** 一句话说清这个专家干什么。进模型的专家清单，模型据此选人。 */
+  /**
+   * 一句话说清这个专家干什么。**这是模型面**：进模型的专家清单，模型据此选人，
+   * 因此要写清边界与失败形态（「只读，不改动任何文件」这句必须在）。
+   *
+   * **给用户看的那句话是 `displayDescription`，不是它**（D1）。两者的写法要求相反：
+   * 给模型的要精确，给用户的要短、要说人话。合成一份的结果是两边都不称职。
+   *
+   * **内置资产的描述第一句碰巧带着一个称呼**（「调研员：把一个模糊问题查清楚……」）。
+   * 那只是行文，**不是任何一处的判据**：职业的唯一真相源是 `profession`（见下），
+   * 全仓没有一行代码从这句话里切称呼，也不许有——从一段模型面散文里正则出界面上的
+   * 名字，是把两件互不负责的事又绑回一起。
+   */
   readonly description: string;
+  /**
+   * ── 展示面（`topos-expert-market` D1）────────────────────────────────
+   *
+   * 以下七个字段**全是可选的**，且每一个都有回退（唯一定义在 `display.ts`）。
+   * 做成可选不是偷懒：本仓已有 8 份内置资产，一次要求全部重写等于把这条改动卡在
+   * 文案上，而回退的结果是"卡片上话有点长"，不是坏掉。
+   *
+   * 类型上只收 `string`——**本轮不做 i18n**。读到实物里那种 `{en, zh}` 对象时的降级
+   * 在 `localized.ts` 一处，将来真要放宽也只动那里。
+   */
+  /** 人名（「像素君」）。**缺省回退到 `profession`**——本轮不给内置专家起人名。 */
+  readonly displayName?: string | undefined;
+  /**
+   * 职业（「调研员」「UI设计师」）。
+   *
+   * **这是「这位专家在界面上叫什么」的唯一真相源。** 界面那侧（`topos-app` 的
+   * `agent-identity.ts`）只拿得到一个专家标识、读不到这份资产，因此它那张表是**镜像**
+   * 而不是第二个真相源，两边由一条跨包用例逐字咬住。
+   */
+  readonly profession?: string | undefined;
+  /** 给用户看的一句话。**缺省逐字回退到 `description`**，且回退在界面上无痕。 */
+  readonly displayDescription?: string | undefined;
+  /**
+   * 头像。**相对这份资产所在的包目录**的路径，不是 URL、不是绝对路径——绝对路径
+   * 会让一份资产绑死在打包它的那台机器上。取不到头像**不是错**：落回按名字取色 + 图标。
+   */
+  readonly avatar?: string | undefined;
+  /** 擅长领域，卡片上摆出来。 */
+  readonly tags?: readonly string[] | undefined;
+  /** 「试试这样问我」：点一下就发的开场白。 */
+  readonly quickPrompts?: readonly string[] | undefined;
+  /** 归类。**分类从数据派生**——新增一个分类不改代码。 */
+  readonly category?: string | undefined;
   /**
    * 允许的工具名单。**白名单而不是黑名单**：新增一个工具时，黑名单制的专家会
    * 悄悄获得它，而没有任何地方会报错——那正是"不含写入类工具的专家"这条要防的事。
@@ -51,8 +95,6 @@ export interface ExpertConfig {
    * "可以没有"），解析当场拒绝，不挑一边赢。
    */
   readonly optionalTools?: readonly string[] | undefined;
-  /** 追加的提示词分节 id（在核心节之后、插件节之前）。 */
-  readonly promptSections?: readonly string[] | undefined;
   readonly tier?: ModelTier | undefined;
   /**
    * 文件效果模式。**缺省 `read-only`**——子代理默认更严的边界（spec）。
@@ -79,7 +121,6 @@ export interface ResolvedExpert {
   readonly description: string;
   /** 已按白名单筛过的工具名。 */
   readonly toolNames: readonly string[];
-  readonly promptSections: readonly string[];
   readonly tier: ModelTier;
   readonly mode: SandboxMode;
 }

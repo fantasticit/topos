@@ -246,10 +246,9 @@ export function memberAgentConfig(
     /*
      * **把白名单本身也交下去**，不只用它裁一次：装配是分槽拼的，
      * `createToolSuite` 之后还会追加别的槽，只裁 `tools` 就只裁了第一个槽
-     * （`agent.ts` 的 `expertScoped` 那段注释写了长的）。`promptSections` 同理——
-     * 专家声明的那些节此前对成员一节都没生效。
+     * （`agent.ts` 的 `expertScoped` 那段注释写了长的）。
      */
-    expert: { toolNames: allowed, promptSections: expert.promptSections },
+    expert: { toolNames: allowed },
     /*
      * **运行时可写根一律清掉。**
      *

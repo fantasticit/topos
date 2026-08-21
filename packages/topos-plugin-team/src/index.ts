@@ -73,6 +73,19 @@ export {
 export { assertTeamExpertsExist, parseTeamConfig } from './parse.js';
 export { serializeTeamConfig } from './serialize.js';
 
+/*
+ * 展示面（`topos-expert-market` D1 / 第 7 步）。**必须转出去**：消费者是宿主与界面
+ * （团队详情、目录卡、召唤芯片），而回退链只此一份——散在使用点，「这个团里那位
+ * 叫什么」就会有三个答案。与 `serializeTeamConfig` 不同，它**产不出 `TeamConfig`**
+ * （只产视图），因此不碰 P7 那条「运行时没有新建团队这条路径」的审计。
+ */
+export {
+  teamDisplayOf,
+  type ExpertDisplayLookup,
+  type TeamDisplay,
+  type TeamMemberDisplay,
+} from './display.js';
+
 /**
  * 在飞成员的会话级名册。**装配点要它**：成员的中止信号由它给，而不是由团长那一次
  * 运行给——那正是「团长一收场，派出去的人全被杀」的根因。

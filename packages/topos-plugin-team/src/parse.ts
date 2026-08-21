@@ -27,6 +27,7 @@ import { isSafePathSegment } from '@topos/core';
 
 import {
   TEAM_FRONTMATTER_KEYS,
+  TEAM_MEMBER_ATTRS,
   TEAM_MEMBER_MARKERS,
   TEAM_SECTIONS,
   isTeamSectionTitle,
@@ -41,7 +42,12 @@ import { TeamError, type TeamConfig, type TeamMember, type TeamName } from './ty
  * **在这里原样再导出一次**：它们是本模块公开表面的一部分，而那张表被一条审计用例
  * 逐字钉着（`test/team/parse.test.ts`）。搬走它们等于悄悄改了那张表。
  */
-export { TEAM_FRONTMATTER_KEYS, TEAM_MEMBER_MARKERS, TEAM_SECTIONS } from './grammar.js';
+export {
+  TEAM_FRONTMATTER_KEYS,
+  TEAM_MEMBER_ATTRS,
+  TEAM_MEMBER_MARKERS,
+  TEAM_SECTIONS,
+} from './grammar.js';
 
 const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 const FIELD = /^([A-Za-z][A-Za-z0-9_-]*)[ \t]*:[ \t]*(.*)$/;
@@ -111,6 +117,56 @@ function nameList(
     assertName(value, `团队 ${name} 的 ${key}`);
   }
   // 去重但保留声明顺序：顺序是人写的，重复只是手滑。
+  return [...new Set(values)];
+}
+
+/**
+ * 一段展示面文本（`displayName` / `displayDescription` / `avatar` / `category`）。
+ *
+ * **写了键就必须有值**，与 `nameList` 同一条：`displayName:` 后面空着是手滑，
+ * 静默当成没写，作者会以为自己填了，而卡片上是回退值，没人会告诉他这件事。
+ *
+ * **不过 `assertName`**：这些字段不进路径，人名里带空格与标点是正常的。
+ * `avatar` 是个例外方向的问题——它进路径，但那条判定属于**真去取这个文件的那一处**
+ * （宿主的资源路由已经有 `resolveWithinWorkspace`），在这里再判一次就是两套路径判定。
+ */
+function displayText(
+  fields: ReadonlyMap<string, string>,
+  key: string,
+  name: string,
+): string | undefined {
+  const raw = fields.get(key);
+  if (raw === undefined) {
+    return undefined;
+  }
+  const value = raw.trim();
+  if (value === '') {
+    throw invalid(`团队 ${name} 声明了 ${key} 却没给值；不要就整行删掉`);
+  }
+  return value;
+}
+
+/**
+ * 逗号分隔的**文本**表（`tags`）。与 `nameList` 分开的唯一理由：标签不进路径，
+ * 走 `assertName` 会把「代码 审阅」这种带空格的标签当成非法名字拒掉。
+ */
+function textList(
+  fields: ReadonlyMap<string, string>,
+  key: string,
+  name: string,
+): readonly string[] | undefined {
+  const raw = fields.get(key);
+  if (raw === undefined) {
+    return undefined;
+  }
+  const values = raw
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '');
+  if (values.length === 0) {
+    throw invalid(`团队 ${name} 声明了 ${key} 却没给任何值；不要就整行删掉`);
+  }
+  // 去重但保留声明顺序：顺序是人写的（也是卡片上的顺序），重复只是手滑。
   return [...new Set(values)];
 }
 
@@ -206,18 +262,72 @@ function requiredSection(sections: Sections, title: string, name: string): reado
   return lines;
 }
 
-function parseMarkers(raw: string, name: string, member: string): { writable?: true } {
-  const markers = [...raw.matchAll(MARKER)].map((matched) => (matched[1] as string).trim());
-  for (const marker of markers) {
-    if (!(TEAM_MEMBER_MARKERS as readonly string[]).includes(marker)) {
-      throw invalid(
-        `团队 ${name} 的成员 ${member} 带了不认识的标记 [${marker}]；只认：` +
-          `${TEAM_MEMBER_MARKERS.map((known) => `[${known}]`).join(' / ')}——` +
-          `拼错一个字就会静默丢掉写权限`,
-      );
+/** 带值属性：`[人名: 小满]`。**第一个冒号分键值**，值里再有冒号照收（那是人写的字）。 */
+const ATTR = /^([^:]+):([\s\S]*)$/;
+
+type MemberExtras = Pick<TeamMember, 'writable' | 'displayName' | 'profession' | 'avatar'>;
+
+/** 属性键 → 落在 `TeamMember` 上的哪个字段。**闭集的另一半**，两者必须同步。 */
+const ATTR_FIELDS: Readonly<Record<string, 'displayName' | 'profession' | 'avatar'>> = {
+  人名: 'displayName',
+  头像: 'avatar',
+  职业: 'profession',
+};
+
+/**
+ * 一个方括号里的东西：要么是光标记（`[可写]`），要么是带值属性（`[人名: 小满]`）。
+ *
+ * **两者都走闭集**，理由一模一样：拼错一个字若被静默放过，丢掉的分别是写权限与
+ * 那位成员的人名，而没有任何地方会报错。错误信息把两张表都摆出来——用户写
+ * `[姓名: 小满]` 时，他要的下一步是"哦，叫人名"，不是"这一行不认识"。
+ */
+function parseMarkers(raw: string, name: string, member: string): MemberExtras {
+  const extras: { -readonly [K in keyof MemberExtras]?: MemberExtras[K] } = {};
+  for (const matched of raw.matchAll(MARKER)) {
+    const body = (matched[1] as string).trim();
+    const attr = ATTR.exec(body);
+    if (attr === null) {
+      assertKnownMarker(body, name, member);
+      extras.writable = true;
+      continue;
     }
+    const field = attrFieldOf((attr[1] as string).trim(), name, member);
+    const value = (attr[2] as string).trim();
+    if (value === '') {
+      throw invalid(`团队 ${name} 的成员 ${member} 写了 [${body}] 却没给值；不要就把它删掉`);
+    }
+    if (extras[field] !== undefined) {
+      throw invalid(`团队 ${name} 的成员 ${member} 的 ${attr[1]} 写了两次；哪一份算数没人答得出`);
+    }
+    extras[field] = value;
   }
-  return markers.includes('可写') ? { writable: true } : {};
+  return extras;
+}
+
+function assertKnownMarker(marker: string, name: string, member: string): void {
+  if (!(TEAM_MEMBER_MARKERS as readonly string[]).includes(marker)) {
+    throw invalid(
+      `团队 ${name} 的成员 ${member} 带了不认识的标记 [${marker}]；只认：` +
+        `${TEAM_MEMBER_MARKERS.map((known) => `[${known}]`).join(' / ')}，` +
+        `以及带值的 ${TEAM_MEMBER_ATTRS.map((known) => `[${known}: …]`).join(' / ')}——` +
+        `拼错一个字就会静默丢掉写权限`,
+    );
+  }
+}
+
+function attrFieldOf(
+  key: string,
+  name: string,
+  member: string,
+): 'displayName' | 'profession' | 'avatar' {
+  const field = ATTR_FIELDS[key];
+  if (field === undefined) {
+    throw invalid(
+      `团队 ${name} 的成员 ${member} 带了不认识的属性 [${key}: …]；只认：` +
+        `${TEAM_MEMBER_ATTRS.map((known) => `[${known}: …]`).join(' / ')}`,
+    );
+  }
+  return field;
 }
 
 function parseMembers(lines: readonly string[], name: string): readonly TeamMember[] {
@@ -280,6 +390,7 @@ export function parseTeamConfig(text: string, expectedName: TeamName): TeamConfi
   assertName(leader, `团队 ${name} 的团长`);
   const skills = nameList(fields, 'skills', name);
   const workflows = nameList(fields, 'workflows', name);
+  const display = displayFields(fields, name);
 
   const sections = splitSections(text.slice(matched[0].length), name);
   const charter = requiredSection(sections, '团章', name).join('\n').trim();
@@ -295,9 +406,33 @@ export function parseTeamConfig(text: string, expectedName: TeamName): TeamConfi
     charter,
     leader,
     members,
+    ...display,
     ...(skills === undefined ? {} : { skills }),
     ...(workflows === undefined ? {} : { workflows }),
   });
+}
+
+/**
+ * 团队自己那五栏展示面。
+ *
+ * **与 `parseExpertConfig` 那侧同一条纪律：这里不填缺省。** 回退（`displayDescription`
+ * → `description`、`displayName` → 团名）只发生在 `display.ts` 一处——填两遍，
+ * 两遍会在不同的时候各自变，而两处都"看起来对"。
+ */
+function displayFields(fields: ReadonlyMap<string, string>, name: string): Partial<TeamConfig> {
+  const displayName = displayText(fields, 'displayName', name);
+  const displayDescription = displayText(fields, 'displayDescription', name);
+  const avatar = displayText(fields, 'avatar', name);
+  const category = displayText(fields, 'category', name);
+  const tags = textList(fields, 'tags', name);
+
+  return {
+    ...(displayName === undefined ? {} : { displayName }),
+    ...(displayDescription === undefined ? {} : { displayDescription }),
+    ...(avatar === undefined ? {} : { avatar }),
+    ...(tags === undefined ? {} : { tags }),
+    ...(category === undefined ? {} : { category }),
+  };
 }
 
 /**

@@ -1,6 +1,7 @@
 {
   "name": "debugger",
   "description": "排障员：定位一个还没搞清原因的故障。先造一个跑得快、结果确定的判定回路，再列 3–5 条可证伪的假设逐条验，最后交回一条能复述的因果链。只读，不代修。",
+  "profession": "排障员",
   "tools": ["Read", "Glob", "Grep", "Bash"],
   "optionalTools": ["Skill"],
   "tier": "deep",

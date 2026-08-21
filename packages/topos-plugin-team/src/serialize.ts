@@ -26,12 +26,13 @@
 import { isSafePathSegment } from '@topos/core';
 
 import {
+  TEAM_MEMBER_ATTR_SEPARATOR,
   TEAM_NAME_SEPARATOR,
   TEAM_SECTIONS,
   isTeamSectionTitle,
   teamHeadingOf,
 } from './grammar.js';
-import { TeamError, type TeamConfig } from './types.js';
+import { TeamError, type TeamConfig, type TeamMember } from './types.js';
 
 function invalid(message: string): TeamError {
   return new TeamError('team-invalid', message);
@@ -130,6 +131,71 @@ function charterOf(config: TeamConfig): string {
   return charter;
 }
 
+/**
+ * 一行 frontmatter 展示面文本。**缺席就整行不写**：写一个空值出去，解析那一侧会
+ * 当场拒（「声明了 X 却没给值」），于是写得出去读不回来。
+ *
+ * 值里不许有换行（frontmatter 一行一个键），也不许有 `:` 之外的意外——
+ * 那由 `assertSingleLine` 一处判，与 `description` 走的是同一条。
+ */
+function displayLine(key: string, value: string | undefined, name: string): readonly string[] {
+  if (value === undefined) {
+    return [];
+  }
+  return [`${key}: ${assertSingleLine(value, `团队 ${name} 的 ${key}`)}`];
+}
+
+/**
+ * 逗号分隔的文本表（`tags`）。**逗号是分隔符**，标签里出现它就写不出去了——
+ * 写出去的结果是一条标签被劈成两条，而两条都是半截话。
+ */
+function textListLine(key: string, values: readonly string[] | undefined, name: string): string[] {
+  if (values === undefined) {
+    return [];
+  }
+  if (values.length === 0) {
+    throw invalid(`团队 ${name} 的 ${key} 是一张空表；不要就整个字段不给，而不是给一张空的`);
+  }
+  for (const value of values) {
+    assertSingleLine(value, `团队 ${name} 的 ${key} 里的一项`);
+    if (value.includes(',')) {
+      throw invalid(
+        `团队 ${name} 的 ${key} 里有一项带逗号（${JSON.stringify(value)}）——逗号是这张表的分隔符，` +
+          `写出去会被劈成两条`,
+      );
+    }
+  }
+  return [`${key}: ${values.join(TEAM_NAME_SEPARATOR)}`];
+}
+
+/**
+ * 一位成员的展示面，写成成员行末尾的带值属性。
+ *
+ * **方括号与冒号在这里是文法**：人名里带 `]` 会把这一行提前截断，写出去之后解析
+ * 那一侧读到的是半个名字外加一段游离的文字。与成员名那一侧同一条规矩——表达不出来
+ * 的当场拒，不许假装表达了。
+ */
+function memberAttrs(member: TeamMember, team: string): string {
+  const pairs: readonly (readonly [string, string | undefined])[] = [
+    ['人名', member.displayName],
+    ['职业', member.profession],
+    ['头像', member.avatar],
+  ];
+  return pairs
+    .filter((pair): pair is readonly [string, string] => pair[1] !== undefined)
+    .map(([key, value]) => {
+      const trimmed = value.trim();
+      if (trimmed === '' || /[[\]\r\n]/.test(trimmed)) {
+        throw invalid(
+          `团队 ${team} 的成员 ${member.name} 的${key} ${JSON.stringify(value)} 写不出去：` +
+            `它是空的，或带了方括号 / 换行——而那正是成员行属性的分隔符`,
+        );
+      }
+      return ` [${key}${TEAM_MEMBER_ATTR_SEPARATOR}${trimmed}]`;
+    })
+    .join('');
+}
+
 function memberLines(config: TeamConfig): readonly string[] {
   if (config.members.length === 0) {
     throw invalid(`团队 ${config.name} 一个成员都没有；那不是一个团队`);
@@ -143,7 +209,10 @@ function memberLines(config: TeamConfig): readonly string[] {
     }
     seen.add(name);
     const expert = assertName(member.expert, `团队 ${config.name} 的成员 ${name} 引用的专家名`);
-    return `- ${name}: ${expert}${member.writable === true ? ' [可写]' : ''}`;
+    // 光标记排在带值属性**之前**：`[可写]` 是权限，一眼要看得见；展示面排在后面
+    // 与它的分量一致（缺了只是卡片素一点，缺了写权限是干不了活）。
+    const writable = member.writable === true ? ' [可写]' : '';
+    return `- ${name}: ${expert}${writable}${memberAttrs(member, config.name)}`;
   });
 }
 
@@ -169,6 +238,13 @@ export function serializeTeamConfig(config: TeamConfig): string {
     `leader: ${leader}`,
     ...nameListLine('skills', config.skills),
     ...nameListLine('workflows', config.workflows),
+    // 展示面排在运行时判据之后：frontmatter 的顺序是人读它的顺序，
+    // 「这个团是谁牵头、带哪些技能」比「卡片上叫什么」先。
+    ...displayLine('displayName', config.displayName, name),
+    ...displayLine('displayDescription', config.displayDescription, name),
+    ...displayLine('avatar', config.avatar, name),
+    ...textListLine('tags', config.tags, name),
+    ...displayLine('category', config.category, name),
     '---',
     '',
     `## ${charterTitle}`,

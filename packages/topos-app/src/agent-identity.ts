@@ -14,7 +14,7 @@
  *     清单的三种动作，Windows 的 `PowerShell` 与 `Bash` 是同一件事——它们必须同色，
  *     否则色调就成了噪音而不是索引。
  */
-import { toolLabelOf } from './process-names.js';
+import { PROCESS_KIND_LABELS, toolLabelOf } from './process-names.js';
 
 /** 色调档位。**与 `tokens.css` 的 `--tone-*` 一一对应**，多一档少一档都要两边一起改。 */
 export const AGENT_TONES = [
@@ -116,12 +116,21 @@ export interface AgentIdentity {
 }
 
 /**
- * 内置专家的中文名**不是这里发明的**：`packages/topos-core/assets/experts/*.json` 的
- * 描述第一句就是「调研员：把一个模糊问题查清楚……」。这里只是把那个称呼接到界面上，
- * 因为 `subagent.started` 只发得出 `expert` 标识，发不出描述。
+ * 内置专家的中文名**不是这里发明的**，而且从本轮起有了一个**说得出名字的真相源**：
+ * `packages/topos-core/assets/experts/*.json` 的 **`profession` 字段**
+ * （`topos-expert-market` 裁决①）。
  *
- * 因此这张表的**唯一合法扩充方式**是：内置资产里新增了一位专家，且它的描述自带称呼。
- * 用户自己写的专家走兜底——原样显示标识、按名字定色。
+ * 此前这条注释指的是「描述第一句就是『调研员：……』」。那句话现在**降级成散文**：
+ * 描述是模型面（D1），从一段模型面散文里正则出界面上的名字，是把两件写法要求相反的
+ * 事又绑回一起。全仓没有一行代码从它里面切称呼，也不许有。
+ *
+ * **这张表因此是镜像，不是第二个真相源。** 它还留着是因为这个模块跑在 webview 里，
+ * `subagent.started` 只发得出 `expert` 标识，它读不到那份 JSON；删掉它的代价是转录里
+ * 显示 `fact-checker`。镜像与抄件的差别就是有没有那条跨包用例——
+ * `test/agent-identity.test.ts` 逐字比对 `label` 与资产的 `profession`，漂了当场红。
+ *
+ * 因此这张表的**唯一合法扩充方式**是：内置资产里新增了一位专家，且它声明了
+ * `profession`。用户自己写的专家走兜底——原样显示标识、按名字定色。
  */
 const EXPERTS: Readonly<Record<string, AgentIdentity>> = {
   researcher: { label: '调研员', tone: 'cyan', icon: 'telescope' },
@@ -280,6 +289,65 @@ export function processIdentityOf(row: {
     return { label: row.name ?? '', tone: 'cyan', icon: 'workflow' };
   }
   return toolIdentityOf(row.name);
+}
+
+/**
+ * 挑第一个非空的。**认不出的原样显示**这条纪律的通用小工具。
+ *
+ * 导出是因为 `ProcessCard.tsx` 的详情区（`think` 那一档的正文回退）也要用同一条
+ * 顺序，不是只有 `processTitle` 用得上——两处各写一份的话，其中一份迟早漂移。
+ */
+export function firstNonEmpty(...parts: Array<string | undefined>): string {
+  for (const part of parts) {
+    if (part !== undefined && part !== '') {
+      return part;
+    }
+  }
+  return '';
+}
+
+/**
+ * 一行过程**该显示的标题**。与 `processIdentityOf` 是同一件事的两面——那边回答
+ * "什么色调、什么图标"，这里回答"叫什么"，两者共用同一份回退顺序，因此放在同一个
+ * 文件里：拆成两处，"专家名编不出来就退到类别词"这条判断迟早会在其中一处漂移。
+ *
+ * `ProcessCard.tsx`（转录里 `subagent` / `workflow` / `tool` / `think` 四类的渲染）
+ * 与 `active-dock.ts`（活跃条目浮坞的纯派生）都从这里取——面板与卡片必须说同一个
+ * 标题，用词不一样会让用户以为是两件事。
+ */
+export function processTitle(row: {
+  readonly kind: string;
+  readonly name?: string | undefined;
+  readonly preview?: string | undefined;
+}): string {
+  if (row.kind === 'subagent') {
+    /*
+     * 内置专家显示中文名（「调研员」而不是 `researcher`）——那个称呼来自资产自己的
+     * 描述，不是这里编的。用户自己写的专家原样显示标识，见上面 `EXPERTS` 的说明。
+     */
+    /*
+     * **退路里没有行标识**。子代理标识按协议是不透明串（`protocol/subagent.ts` 明说
+     * 不得从中解析出名称），摆上去用户读到的是「1391874d-6d2c-…」——一行里没有一个字
+     * 是给他的。续传时可能只收到状态帧（那一帧不带名字也不带任务），最后退到类别词。
+     */
+    return firstNonEmpty(processIdentityOf(row).label, row.preview, PROCESS_KIND_LABELS.subagent);
+  }
+  /*
+   * 成员的标题是**成员名**，不是任务、更不是行标识（那里面裹着不透明的工作项标识）。
+   * 同上，编不出名字时退到类别词，不把标识摆给用户看。
+   */
+  if (row.kind === 'member') {
+    return firstNonEmpty(row.name, PROCESS_KIND_LABELS.member);
+  }
+  if (row.kind === 'tool') {
+    // 工具名换成给人看的名字。**认不出的原样显示**，见 process-names.ts。
+    return row.name === undefined ? firstNonEmpty(row.preview) : processIdentityOf(row).label;
+  }
+  if (row.kind === 'think') {
+    // 思考流的正文归内容区：整段思考塞进标题，折叠头就成了一堵墙。
+    return '思考';
+  }
+  return firstNonEmpty(row.preview, row.name);
 }
 
 /**

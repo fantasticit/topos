@@ -26,7 +26,7 @@ import type {
   ModelTransport,
   RetryOptions,
 } from '../model/index.js';
-import type { PromptContext } from '../prompt/index.js';
+import type { PromptContext, PromptSectionOverride } from '../prompt/index.js';
 import { recordSystemPrompt } from '../prompt/index.js';
 import { oneShotClaim, runAgentLoop } from '../loop/index.js';
 import type { ClaimSource, LoopRunResult, ToolKindResolver } from '../loop/index.js';
@@ -41,13 +41,13 @@ import { modelClientOf } from './model-client.js';
 import { assertActive } from './lifecycle.js';
 import type { RunContext } from './run.js';
 import { createToolSuite, type ToolSuite, type ToolSuiteConfig } from './tools.js';
-import { instantiateExpertTools } from '../expert/index.js';
+import { instantiateExpertTools, personaOverrideOf } from '../expert/index.js';
+import type { AgentDefinition } from '../expert/index.js';
 import { CONTEXT_TOOL_NAMES } from '../tools/index.js';
 
 import { assembleAgentPrompt } from './prompt-sections.js';
 import { promptFlagsOf } from './prompt-flags.js';
 import { promptVarsOf } from './prompt-vars.js';
-import { BUILTIN_OPTIONAL_PROMPTS_DIR } from './prompts.js';
 
 export interface AgentConfig extends ToolSuiteConfig {
   /** 端点上的模型名，原样透传给传输层。 */
@@ -81,12 +81,31 @@ export interface AgentConfig extends ToolSuiteConfig {
   /** 装配系统提示词时的插值与标志。 */
   readonly promptContext?: PromptContext | undefined;
   /**
-   * 本次运行的专家。只消费 `promptSections`：把 optional 目录里点名的那些节
-   * 追加进系统提示词。能力节不在这份清单里，写了会报错。
+   * 按名**替换**掉的提示词节。白名单今天只有 `persona`，点名别的当场抛
+   * （`prompt/override.ts`）。
+   *
+   * 与 `expert.definition` 是同一条路的两个入口：宿主手里直接就有一份覆盖时走这个，
+   * 从一份 `agents/<name>.md` 来时走那个（正文由 `personaOverrideOf` 转成覆盖）。
+   * 合并在 `overridesOf` 一处，两者同时点名 `persona` 时装配当场失败。
+   */
+  readonly promptOverrides?: readonly PromptSectionOverride[] | undefined;
+  /**
+   * 本次运行的专家。
    */
   readonly expert?:
     | {
-        readonly promptSections?: readonly string[] | undefined;
+        /**
+         * 这次运行的 agent 定义（一份 `agents/<name>.md`，经 `parseAgentDefinition`）。
+         *
+         * **它的正文替换 `persona` 那一节**，不是追加。转换在 `recordPrompt` 里由
+         * `personaOverrideOf` 做，白名单校验与「原节剔出装配面」仍住在
+         * `prompt/override.ts`——这里一个判断都不加，多一道判断只会造出第二个真相。
+         *
+         * 与 `promptOverrides` 是同一条路的两个入口：宿主直接给覆盖走那个，
+         * 从一份 md 文件来走这个。两者同时点名 `persona` 时装配当场失败
+         * （`assertUniqueIds` 抛 `DUPLICATE_SECTION_ID`），不挑一边赢。
+         */
+        readonly definition?: AgentDefinition | undefined;
         /**
          * 这次运行**只许用这些工具**。给了就是权威：装配出来的最终工具表按它过滤。
          *
@@ -191,13 +210,9 @@ async function recordPrompt(
     return;
   }
   const workspace = run.session.workspace;
-  const assembled = await assembleAgentPrompt({
-    fs: workspace.process.promptFs,
+  const overrides = overridesOf(config);
+  const assembled = assembleAgentPrompt({
     core: await workspace.prompts.sections(),
-    optionalDir: BUILTIN_OPTIONAL_PROMPTS_DIR,
-    ...(config.expert?.promptSections === undefined
-      ? {}
-      : { expertSections: config.expert.promptSections }),
     flags: promptFlagsOf({ ...config, mode }),
     /*
      * **核心闭集只剩 `workspaceRoot` 一个了。**
@@ -224,8 +239,29 @@ async function recordPrompt(
       ? {}
       : { extraFlags: config.promptContext.flags }),
     ...(config.promptContext?.vars === undefined ? {} : { extraVars: config.promptContext.vars }),
+    /*
+     * **覆盖递到底，不在这一层做任何判断**：白名单与「原节剔出装配面」都住在
+     * `prompt/override.ts`，这里多加一道判断只会造出第二个真相。
+     */
+    ...(overrides.length === 0 ? {} : { overrides }),
   });
   await recordSystemPrompt(run.session.log, assembled);
+}
+
+/**
+ * 本次运行的全部覆盖：宿主直接给的那些 + agent 定义的正文换成的那一份。
+ *
+ * **两者拼在一起交给装配，不在这里挑一边赢**：同时点名 `persona` 时
+ * `assertUniqueIds` 会抛 `DUPLICATE_SECTION_ID`，与「两个目录贡献同一个 id」
+ * 走同一条既有裁决。在这里加一条优先级，等于让"哪一份人格算数"多出一个
+ * 只写在代码里、任何配置都看不出来的答案。
+ */
+function overridesOf(config: AgentConfig): readonly PromptSectionOverride[] {
+  const definition = config.expert?.definition;
+  return [
+    ...(config.promptOverrides ?? []),
+    ...(definition === undefined ? [] : [personaOverrideOf(definition)]),
+  ];
 }
 
 /**

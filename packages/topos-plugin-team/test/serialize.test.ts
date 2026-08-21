@@ -60,9 +60,48 @@ const MINIMAL: TeamConfig = {
   members: [{ name: '干活的', expert: 'implementer' }],
 };
 
+/**
+ * 展示面（`topos-expert-market` 第 7 步）：团队自己那五栏 + 每位成员那三栏。
+ * **往返必须带得住它们**——写得出去、读不回来的字段，其现象是用户建了一支带头像
+ * 带人名的队伍，下次打开只剩一串标识，而没有任何地方会报错。
+ */
+const DISPLAY: TeamConfig = {
+  ...FULL,
+  displayName: '评审小组',
+  displayDescription: '帮你把一次变更看一遍',
+  avatar: 'avatars/team.svg',
+  tags: ['评审', '代码 质量'],
+  category: 'engineering',
+  members: [
+    { name: '前端', expert: 'frontend-expert', displayName: '像素君', profession: 'UI工程师' },
+    {
+      name: '后端',
+      expert: 'backend-expert',
+      writable: true,
+      displayName: '老服',
+      avatar: 'avatars/backend.svg',
+    },
+  ],
+};
+
 describe('TeamConfig 的序列化', () => {
   it('写全字段的团队，读回来逐字段相等', () => {
     expect(roundTrip(FULL)).toEqual(FULL);
+  });
+
+  it('带展示面的团队，团队那五栏与每位成员的人名 / 职业 / 头像全都读得回来', () => {
+    expect(roundTrip(DISPLAY)).toEqual(DISPLAY);
+  });
+
+  it('展示面缺席时往返里不许长出来——它们各自的回退只在 display.ts 一处', () => {
+    const back = roundTrip(MINIMAL);
+
+    for (const key of ['displayName', 'displayDescription', 'avatar', 'tags', 'category']) {
+      expect(Object.hasOwn(back, key), key).toBe(false);
+    }
+    for (const key of ['displayName', 'profession', 'avatar']) {
+      expect(Object.hasOwn(back.members[0] as object, key), key).toBe(false);
+    }
   });
 
   it('没有 skills / workflows / 可写成员时，读回来也没有——缺省不许在往返里长出来', () => {

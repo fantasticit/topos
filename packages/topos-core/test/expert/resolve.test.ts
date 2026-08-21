@@ -329,22 +329,17 @@ describe('专家决定文件效果模式', () => {
 });
 
 describe('实例化的缺省', () => {
-  it('未声明档位与提示词分节时给出确定的缺省', async () => {
+  it('未声明档位时给出确定的缺省', async () => {
     const resolved = await resolveResearcher();
 
     expect(resolved.tier).toBe(DEFAULT_EXPERT_TIER);
     expect(DEFAULT_EXPERT_TIER).toBe('balanced');
-    expect(resolved.promptSections).toEqual([]);
   });
 
-  it('声明了的档位与分节原样保留', async () => {
-    const resolved = await resolveResearcher({
-      promptSections: ['research-discipline'],
-      tier: 'deep',
-    });
+  it('声明了的档位原样保留', async () => {
+    const resolved = await resolveResearcher({ tier: 'deep' });
 
     expect(resolved.tier).toBe('deep');
-    expect(resolved.promptSections).toEqual(['research-discipline']);
   });
 });
 

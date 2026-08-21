@@ -53,7 +53,7 @@ export type { SandboxSelector } from './sandbox.js';
 
 /** 同理：只转出选择器的**配置形态**与自带目录常量，不转出选择器函数本身。 */
 export type { PromptFileSystemSelector, PromptWatcherSelector } from './prompts.js';
-export { BUILTIN_OPTIONAL_PROMPTS_DIR, BUILTIN_PROMPTS_DIR } from './prompts.js';
+export { BUILTIN_PROMPTS_DIR } from './prompts.js';
 /*
  * 工作区的三个目录名。**从协议那一处再导出**，不另写字面量：装配层是宿主拿它们
  * 最顺手的地方（落用户上传、扫输出目录），而名字的家只有 `protocol/paths.ts`。
@@ -125,7 +125,7 @@ export { PROMPT_FLAG_NAMES, promptFlagsOf } from './prompt-flags.js';
 /** 变量那一半，与标志逐条对应（闭集 + 唯一翻译处 + 重名当场拒绝）。 */
 export type { PromptVarName, PromptVarSources, PromptVars } from './prompt-vars.js';
 export { PROMPT_VAR_NAMES, promptVarsOf } from './prompt-vars.js';
-export { assembleAgentPrompt, pickOptionalPromptSections } from './prompt-sections.js';
+export { assembleAgentPrompt } from './prompt-sections.js';
 
 export type { ProcessConfig, ProcessContext } from './process.js';
 export { createProcessContext } from './process.js';
@@ -202,7 +202,18 @@ export {
   type KernelPluginRegistrar,
   type KernelPluginSurvey,
   type KernelPluginSurveyEntry,
+  /** 一次专家贡献，记在贡献它的那个包名下。**组合根拿它去叠链**。 */
+  type KernelPluginExpertContribution,
 } from './kernel-plugins.js';
+
+/**
+ * 把插件贡献的专家叠进那条链。
+ *
+ * **必须转出去**：叠加发生在两个组合根里（命令行与桌面各一处），而叠加的顺序与
+ * 撞车的处置是一条裁决，不是两个宿主各自的口味。各拼一遍的后果是同一个插件在
+ * 两个宿主上排位不同——而两边都不会报错。
+ */
+export { expertsWithPlugins } from './plugin-experts.js';
 
 /**
  * 连清单都没读出来的那些。**类型转出去，工厂不转**：宿主要把它们摆进插件页

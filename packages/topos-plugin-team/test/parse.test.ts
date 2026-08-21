@@ -77,6 +77,55 @@ describe('团队配置解析', () => {
     expect(Object.hasOwn(team.members[1] as object, 'writable')).toBe(false);
   });
 
+  /**
+   * 展示面（`topos-expert-market` 第 7 步）：**光标记与带值属性共用同一副方括号**，
+   * 且两者可以同时出现在一行上。这条钉的是「加了展示面之后 `[可写]` 还认不认得」——
+   * 权限被展示面挤掉的话，一个可写成员会静默变成只读，而配置看起来完好无损。
+   */
+  it('成员行的人名 / 职业 / 头像读得出来，且不影响 [可写]', () => {
+    const text = FULL.replace(
+      '- 前端: frontend-expert [可写]',
+      '- 前端: frontend-expert [可写] [人名: 像素君] [职业: UI工程师] [头像: avatars/px.svg]',
+    );
+    const team = parseTeamConfig(text, 'review-team');
+
+    expect(team.members[0]).toEqual({
+      avatar: 'avatars/px.svg',
+      displayName: '像素君',
+      expert: 'frontend-expert',
+      name: '前端',
+      profession: 'UI工程师',
+      writable: true,
+    });
+  });
+
+  it('没写展示面的成员，那三栏缺席而不是空串——回退只在 display.ts 一处', () => {
+    const team = parseTeamConfig(FULL, 'review-team');
+
+    for (const key of ['displayName', 'profession', 'avatar']) {
+      expect(Object.hasOwn(team.members[1] as object, key), key).toBe(false);
+    }
+  });
+
+  it('团队自己的展示面五栏读得出来', () => {
+    const text = FULL.replace(
+      'leader: tech-lead',
+      'leader: tech-lead\ndisplayName: 评审小组\ndisplayDescription: 帮你看一遍\navatar: avatars/team.svg\ntags: 评审, 代码 质量\ncategory: engineering',
+    );
+    const team = parseTeamConfig(text, 'review-team');
+
+    expect(team).toMatchObject({
+      avatar: 'avatars/team.svg',
+      category: 'engineering',
+      displayDescription: '帮你看一遍',
+      displayName: '评审小组',
+      // 标签里带空格是正常的：它不进路径，所以不走 `assertName`
+      tags: ['评审', '代码 质量'],
+    });
+    // 模型面那句话一个字不改
+    expect(team.description).toBe('变更评审团');
+  });
+
   it('没写 skills / workflows 时字段缺席，而不是空表', () => {
     const team = parseTeamConfig(
       ['---', 'name: t', 'description: d', 'leader: l', '---', '## 团章', 'c', '## 成员', '- a: e']
@@ -178,6 +227,32 @@ describe('配置损坏一律显式报错，绝不退化成一个没有约束的�
     {
       why: '成员行带了不认识的标记（把 [可写] 拼错）',
       text: '---\nname: t\ndescription: d\nleader: l\n---\n## 团章\nc\n## 成员\n- a: e [可寫入]',
+      code: 'team-invalid',
+    },
+    {
+      // 静默丢掉的后果是名单上那一位没有人名，而没有任何地方会说为什么。
+      why: '成员行带了不认识的带值属性（把 [人名] 写成 [姓名]）',
+      text: '---\nname: t\ndescription: d\nleader: l\n---\n## 团章\nc\n## 成员\n- a: e [姓名: 小满]',
+      code: 'team-invalid',
+    },
+    {
+      why: '成员的带值属性写了键却没给值',
+      text: '---\nname: t\ndescription: d\nleader: l\n---\n## 团章\nc\n## 成员\n- a: e [人名:  ]',
+      code: 'team-invalid',
+    },
+    {
+      why: '成员的同一个属性写了两次——哪一份算数没人答得出',
+      text: '---\nname: t\ndescription: d\nleader: l\n---\n## 团章\nc\n## 成员\n- a: e [人名: 甲] [人名: 乙]',
+      code: 'team-invalid',
+    },
+    {
+      why: 'frontmatter 声明了 displayName 却没给值',
+      text: '---\nname: t\ndescription: d\nleader: l\ndisplayName:  \n---\n## 团章\nc\n## 成员\n- a: e',
+      code: 'team-invalid',
+    },
+    {
+      why: 'frontmatter 声明了 tags 却一条都没给',
+      text: '---\nname: t\ndescription: d\nleader: l\ntags: , ,\n---\n## 团章\nc\n## 成员\n- a: e',
       code: 'team-invalid',
     },
     {

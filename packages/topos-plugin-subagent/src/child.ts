@@ -189,13 +189,11 @@ export function childAgentConfig(
     ),
     modelName: options.modelOf?.(expert) ?? base.modelName,
     /*
-     * **把专家本身传下去**，不只是拿它裁一次工具。
-     *
-     * 两件事此前一并漏了：白名单只裁了下面那一个槽（`createAgent` 之后还会追加
-     * 子代理面，绕过它），而专家声明的 `promptSections` 压根没人接——optional
-     * 目录里那些节写了也白写。给了这个字段，两件事都由 `createAgent` 一处解决。
+     * **把白名单本身传下去**，不只是拿它裁一次工具：白名单只裁了下面那一个槽
+     * （`createAgent` 之后还会追加子代理面，绕过它），给了这个字段才由
+     * `createAgent` 在出口上再裁一次。
      */
-    expert: { toolNames: expert.toolNames, promptSections: expert.promptSections },
+    expert: { toolNames: expert.toolNames },
     /*
      * **工作项面掐掉**：子代理不自己再起子代理（那条路要经账本的深度检查，而账本在
      * 上一层），而账本写的是工作项。

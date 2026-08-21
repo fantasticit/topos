@@ -20,15 +20,44 @@ export const TEAM_FRONTMATTER_KEYS = [
   'leader',
   'skills',
   'workflows',
+  /*
+   * 展示面（`topos-expert-market` D1 / 第 7 步）。**全是可选的、全有回退**
+   * （回退唯一定义在 `display.ts`）：仓里已有三份内置 `TEAM.md`，一次要求全部重写
+   * 等于把这条改动卡在文案上。
+   *
+   * `description` 与专家那侧同一条裁决——**它是模型面**（团队清单，模型据它选团），
+   * 一个字不改；给用户看的是 `displayDescription`。
+   */
+  'displayName',
+  'displayDescription',
+  'avatar',
+  'tags',
+  'category',
 ] as const;
 
 /** 正文里认得的章节。**闭集**：出现别的标题就报错，而不是把用户写的东西丢掉。 */
 export const TEAM_SECTIONS = ['团章', '成员'] as const;
 
-/** 成员行上认得的标记。目前只有一个，但仍走闭集校验——拼错必须报出来。 */
+/** 成员行上认得的**光标记**（不带值）。目前只有一个，但仍走闭集校验——拼错必须报出来。 */
 export const TEAM_MEMBER_MARKERS = ['可写'] as const;
 
-/** 名字表的分隔符（`skills` / `workflows`）。 */
+/**
+ * 成员行上认得的**带值属性**（`[人名: 小满]`），即那位成员的展示面。
+ *
+ * 与光标记共用同一副方括号，是因为它们在词法上本来就是同一件事——另造一副括号
+ * 会让 `- 定位: debugger [可写] (小满)` 这种半新半旧的写法出现，而两副括号的
+ * 转义规则迟早各走各的。**闭集同样成立**：`[人名]` 拼成 `[姓名]` 必须报出来，
+ * 静默丢掉的后果是名单上那一位没有人名，而没有任何地方会说为什么。
+ *
+ * **没有「是不是主理人」这一项**：那由 frontmatter 的 `leader` 决定，
+ * 在成员行上再写一遍就等于给同一件事开了两个入口，而两个入口迟早打架。
+ */
+export const TEAM_MEMBER_ATTRS = ['人名', '职业', '头像'] as const;
+
+/** 带值属性的分隔符：`[键: 值]`。与成员行本身的冒号同形，但它在方括号里。 */
+export const TEAM_MEMBER_ATTR_SEPARATOR = ': ';
+
+/** 名字表的分隔符（`skills` / `workflows` / `tags`）。 */
 export const TEAM_NAME_SEPARATOR = ', ';
 
 /** 二级标题行。序列化要拿它判"这段正文会不会被当成新章节"。 */

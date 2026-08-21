@@ -135,7 +135,6 @@ export function resolveExpertConfig(
     description: config.description,
     mode: config.mode ?? DEFAULT_EXPERT_MODE,
     name: config.name,
-    promptSections: Object.freeze([...(config.promptSections ?? [])]),
     tier: config.tier ?? DEFAULT_EXPERT_TIER,
     // **落进事实的是注册名**，不是配置里那个拼法：下游 `selectTools` 按名字从
     // 工具池里挑，拿配置里的名字去挑会在 Windows 上一个都挑不到。

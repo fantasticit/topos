@@ -35,7 +35,6 @@ const EXPERT: ResolvedExpert = {
   name: 'scout',
   description: '只读调研',
   toolNames: ['Read'],
-  promptSections: [],
   tier: 'fast',
   mode: 'read-only',
 };

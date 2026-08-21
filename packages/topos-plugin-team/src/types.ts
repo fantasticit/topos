@@ -34,15 +34,44 @@ export type WorkflowName = string;
 export type MemberName = string;
 
 export interface TeamMember {
+  /**
+   * 成员名。**团内唯一，编排权按它判**——同时它今天就承担着「职业」这个角色
+   * （`定位` / `勘察` / `复核` 都是职业名，不是人名）。展示面的 `profession`
+   * 因此缺省回退到它，见 `display.ts`。
+   */
   readonly name: MemberName;
   readonly expert: ExpertName;
   /** 这个成员能不能写文件。**缺省不能**——与子代理默认只读同一条理由。 */
   readonly writable?: boolean | undefined;
+  /**
+   * ── 这一位的展示面（`topos-expert-market` 第 7 步）──────────────────
+   * 三栏全可选、全有回退，写在成员行的方括号里：`[人名: 小满] [职业: 排障工程师]`。
+   */
+  /** 人名。**缺省回退到职业**——本轮不给内置的那几位起人名（裁决③）。 */
+  readonly displayName?: string | undefined;
+  /** 职业。**缺省回退到成员名**，因为成员名今天写的就是职业。 */
+  readonly profession?: string | undefined;
+  /** 头像（相对包目录）。**缺省借这位用的那个专家的**——认的是"用谁的本事"。 */
+  readonly avatar?: string | undefined;
 }
 
 export interface TeamConfig {
   readonly name: TeamName;
+  /**
+   * 一句话说清这个团队干什么。**这是模型面**（团队清单），与专家那侧同一条裁决：
+   * 一个字不改；给用户看的那句话是 `displayDescription`。
+   */
   readonly description: string;
+  /**
+   * ── 团队自己的展示面（`topos-expert-market` 第 7 步）─────────────────
+   * 全可选、全有回退（唯一定义在 `display.ts`），写在 frontmatter 里。
+   */
+  readonly displayName?: string | undefined;
+  /** 给用户看的一句话。**缺省逐字回退到 `description`**，且回退在界面上无痕。 */
+  readonly displayDescription?: string | undefined;
+  readonly avatar?: string | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly category?: string | undefined;
   /**
    * 团章：**唯一的共享真相**（目标与验收标准）。
    *

@@ -1,6 +1,7 @@
 {
   "name": "planner",
   "description": "拆解员：把一个大而模糊的目标拆成每项都有验收标准的工作项，标出真实依赖与必经项。只读。",
+  "profession": "拆解员",
   "tools": ["Read", "Glob", "Grep"],
   "optionalTools": ["Skill"],
   "tier": "deep",

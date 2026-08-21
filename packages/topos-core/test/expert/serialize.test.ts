@@ -41,7 +41,6 @@ const FULL: ExpertConfig = {
   description: '审计员：逐条核对权限边界，只读。',
   tools: ['Read', 'Grep', 'Glob'],
   optionalTools: ['Skill'],
-  promptSections: ['team'],
   tier: 'deep',
   mode: 'workspace-write',
 };
@@ -52,18 +51,54 @@ const MINIMAL: ExpertConfig = {
   tools: ['Read'],
 };
 
+/**
+ * 展示面那七栏（`topos-expert-market` D1）。**往返必须带得住它们**——写得出去、
+ * 读不回来的字段，其现象是用户建了一个带头像带标签的专家，下次打开只剩个名字，
+ * 而没有任何地方会报错。
+ */
+const DISPLAY: ExpertConfig = {
+  ...FULL,
+  displayName: '老审',
+  profession: '审计员',
+  displayDescription: '帮你把权限边界逐条看一遍',
+  avatar: 'avatars/auditor.svg',
+  tags: ['权限', '合规'],
+  quickPrompts: ['帮我看看这份配置的权限边界'],
+  category: 'engineering',
+};
+
 describe('ExpertConfig 的序列化', () => {
   it('写全字段的专家，读回来逐字段相等', () => {
     expect(roundTrip(FULL)).toEqual(FULL);
   });
 
-  it('没写 tier / mode / promptSections 时读回来也没有——缺省不许在往返里长出来', () => {
+  it('带展示面的专家，人名 / 职业 / 头像 / 标签 / 开场白全都读得回来', () => {
+    expect(roundTrip(DISPLAY)).toEqual(DISPLAY);
+  });
+
+  it('展示面缺席时往返里不许长出来——它们各自的回退只在 display.ts 一处', () => {
+    const back = roundTrip(MINIMAL);
+
+    for (const key of [
+      'displayName',
+      'profession',
+      'displayDescription',
+      'avatar',
+      'tags',
+      'quickPrompts',
+      'category',
+    ]) {
+      expect(Object.hasOwn(back, key), key).toBe(false);
+    }
+  });
+
+  it('没写 tier / mode 时读回来也没有——缺省不许在往返里长出来', () => {
     // 缺省只在 `resolve.ts` 一处发生；往返里长出一个 `mode` 等于多了一处缺省，
     // 而两处迟早填成不同的值。
     const back = roundTrip(MINIMAL);
 
     expect(back).toEqual(MINIMAL);
-    for (const key of ['tier', 'mode', 'promptSections', 'optionalTools']) {
+    for (const key of ['tier', 'mode', 'optionalTools']) {
       expect(Object.hasOwn(back, key), key).toBe(false);
     }
   });
