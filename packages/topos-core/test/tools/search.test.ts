@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { SandboxMode } from '@/exec/sandbox';
 import { createNodeProcessRunner } from '@/node/process-runner';
 import { createNodeWorkspaceFs } from '@/node/workspace-fs';
 import {
@@ -17,6 +18,7 @@ import {
   createGlobTool,
   createGrepTool,
   createWorkspaceSearchEngine,
+  type ToolContext,
 } from '@/tools';
 
 import { makeFixture, recordingSandbox, scriptedRunner, type Fixture } from './support';
@@ -80,29 +82,97 @@ describe('查找工具不经沙箱化 shell', () => {
     expect(result.code).toBe('search-failed');
   });
 
-  /*
-   * **查找是读，读不设防**（`topos-sandbox` D9 与 `guardReadPath` 的裁决）：
-   * 同一个目录 `bash` 里一条 `grep -r` 一直搜得到，工具面拦下 `Grep` 只是让模型
-   * 绕道去 `bash`——而那条路没有归一化的模式方言、没有溢出策略。
-   * 拦的那一半仍在：**写**才按可写根判。
-   */
-  it('查找根落在工作区之外照样搜，且搜的确实是那个根', async () => {
-    const runner = scriptedRunner();
-    const grep = createGrepTool({ runner: runner.runner });
-
-    const result = await grep.execute({ pattern: 'x', path: '..' }, fixture.ctx);
-
-    expect(result.ok).toBe(true);
-    expect(runner.requests).toHaveLength(1);
-    expect(runner.requests[0]?.argv).toContain(fixture.base);
-  });
-
   it('缺 pattern 判为非法入参', async () => {
     const glob = createGlobTool({ runner: scriptedRunner().runner });
 
     const result = await glob.execute({}, fixture.ctx);
 
     expect(result.code).toBe('invalid-input');
+  });
+});
+
+/**
+ * **查找根的边界跟着沙箱模式走。**
+ *
+ * 这条路与 `Read` 不同，理由不是"读不读得到"，是**这条路没有第二道闸**：
+ * `exec.searchRunner` 按 `composition/seams.ts` 刻意不穿沙箱，宿主的
+ * `createDesktopBoundary` 也不看 `Grep`（它只管 `Write` / `Edit` 与命令工具）。
+ * 「三个后端一个都不限制读」那条论据讲的是**穿沙箱的那条路**，对这条路一个字
+ * 都不成立——它压根没进沙箱。
+ *
+ * 而 `Glob` / `Grep` 在 `tools/registry.ts` 里是**无条件装**的，只有 `Bash` 受
+ * `bashTool` 开关管。也就是说 `bashTool: false` 的部署里，这两个工具是模型读到
+ * 全盘的**唯一**通道——而那类部署正是凭证清单存在的理由。
+ *
+ * 判据取模式，不取"装没装 `Bash`"：让边界跟着另一个开关走，同一台机器上两次
+ * 部署会给出不同的答案而界面上没有任何一处说得出为什么。完全访问档下不设边界
+ * ——那一档的语义就是"读写这台机器"，工具面不该有第二套。
+ */
+describe('查找根的边界跟着沙箱模式走', () => {
+  function withMode(mode: SandboxMode): ToolContext {
+    return { ...fixture.ctx, policy: { ...fixture.ctx.policy, mode } };
+  }
+
+  it('完全访问档：工作区之外照样搜，且搜的确实是那个根', async () => {
+    const runner = scriptedRunner();
+    const grep = createGrepTool({ runner: runner.runner });
+
+    const result = await grep.execute({ pattern: 'x', path: '..' }, withMode('danger-full-access'));
+
+    expect(result.ok).toBe(true);
+    expect(runner.requests).toHaveLength(1);
+    expect(runner.requests[0]?.argv).toContain(fixture.base);
+  });
+
+  /*
+   * **进程压根没起**是这条断言的要害：拒绝必须发生在 spawn 之前。判定排在结果那一层
+   * 的话，字节已经被读出来了，只是没回给模型——而超时、输出上限与 spill 都是按
+   * "已经读出来"计费的。
+   */
+  it.each(['read-only', 'workspace-write'] as const)(
+    '%s 档：工作区之外的根一律拒，查找进程压根没起',
+    async (mode) => {
+      const runner = scriptedRunner();
+      const grep = createGrepTool({ runner: runner.runner });
+
+      const result = await grep.execute({ pattern: 'x', path: '..' }, withMode(mode));
+
+      expect(result.ok).toBe(false);
+      expect(result.code).toBe('path-outside-workspace');
+      expect(runner.requests).toEqual([]);
+    },
+  );
+
+  it('Glob 与 Grep 同一条边界——两个工具不许各有各的答案', async () => {
+    const runner = scriptedRunner();
+    const glob = createGlobTool({ runner: runner.runner });
+
+    const result = await glob.execute({ pattern: '*.ts', path: '..' }, withMode('read-only'));
+
+    expect(result.code).toBe('path-outside-workspace');
+    expect(runner.requests).toEqual([]);
+  });
+
+  /*
+   * 真进程那条路（`exec.searchRunner` 的产线形态）上同样成立。替身 runner 只能
+   * 证明"我们没把 argv 交给它"，证明不了真跑起来时的形态。
+   */
+  it('真进程上同样拒——这条路没穿沙箱，工具面是它唯一的闸', async () => {
+    fs.writeFileSync(path.join(fixture.base, 'outside.txt'), 'marker\n');
+    const grep = createGrepTool({ runner: createNodeProcessRunner() });
+
+    const denied = await grep.execute(
+      { pattern: 'marker', path: fixture.base },
+      withMode('read-only'),
+    );
+    const allowed = await grep.execute(
+      { pattern: 'marker', path: fixture.base },
+      withMode('danger-full-access'),
+    );
+
+    expect(denied.ok).toBe(false);
+    expect(denied.output).not.toContain('marker');
+    expect(allowed.output).toContain('outside.txt');
   });
 });
 

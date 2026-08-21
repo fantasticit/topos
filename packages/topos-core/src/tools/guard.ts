@@ -26,6 +26,7 @@ import {
   type PathResolver,
 } from '../scope/paths.js';
 import {
+  credentialPaths,
   credentialReason,
   runtimeCriticalPaths,
   runtimeCriticalReason,
@@ -209,6 +210,10 @@ function resolvePath(context: ToolContext, requested: unknown): PathGuardOutcome
  * 默认工作区没有包含关系，不需要例外；给了例外，把 `TOPOS_HOME` 配到工作区里面的
  * 那种布局就等于把凭证保护整个放掉。
  *
+ * **路径级判定只对具名单文件成立**。`Grep` 的入参是**查找根**、命令是 `grep -r`，
+ * 判一次根挡不住一整棵树的内容——那条通道的判定在**结果**那一层，见
+ * {@link credentialPathsOf}。两处问的是同一份清单。
+ *
  * **拦不住的那条要说清**：`bash` 那条路 `cat <home>/config.json` 照样读得到，
  * 而工具面拦不住它——那正是被推翻的那个错误形态（拦 `Read` 只拦得住 `Read`）。
  * 真正的解法是密钥根本不该以明文落在那个文件里，记在已知口子里，不假装它不存在。
@@ -218,10 +223,8 @@ export function guardReadPath(context: ToolContext, requested: unknown): PathGua
   if (resolved.kind === 'rejected') {
     return resolved;
   }
-  const credential =
-    context.agentHome === undefined
-      ? undefined
-      : credentialReason(context.agentHome, resolved.path);
+  const home = resolvedAgentHome(context);
+  const credential = home === undefined ? undefined : credentialReason(home, resolved.path);
   if (credential === undefined) {
     return resolved;
   }
@@ -229,9 +232,114 @@ export function guardReadPath(context: ToolContext, requested: unknown): PathGua
     kind: 'rejected',
     result: toolFailure(
       'invalid-input',
+      /*
+       * **只说这道闸真的管得住的那些路。** 此前这里写的是「换个写法、换个工具都
+       * 一样」——那句话是错的，而且错得能被直接利用：`Grep` 的入参是查找根、命令是
+       * `grep -r`，换个工具当场就不一样了（实测把 `config.json` 的正文原样带了回来）。
+       * 那条通道已经补上（`credentialPathsOf` + 逐行剔除），但 `Bash` 那条路仍然
+       * `cat` 得到，**工具面拦不住它**，所以话不能再说成全称。
+       *
+       * 不在这句话里点出 `Bash` 那条路：如实是"只说真的"，不是"把绕过去的门牌号
+       * 念给它听"。那条口子记在 `topos-sandbox-consent` 的已知口子里，给人看。
+       */
       `${credential}沙箱档位放开的是这台机器的读写，不是运行时自己的凭证——` +
-        '完全访问档下同样拒，换个写法、换个工具都一样。需要那把密钥的话，' +
+        '完全访问档下同样拒，换个路径写法、换成 Glob / Grep 也一样，' +
+        '这几条路共用同一份清单。需要那把密钥的话，' +
         '请让用户自己把它配到相应的地方去，别让模型经手。',
+    ),
+  };
+}
+
+/**
+ * 这次调用的数据根，**经文件系统解析过**；没配就 `undefined`。
+ *
+ * 为什么要解析：`credentialReason` 拿到的 `target` 已经过 `resolveRealPath`，而
+ * `home` 此前是原样传进去的。数据根的路径上但凡有一段软链（macOS 的 `/var`、
+ * 用户把 `~/.topos` 指到别处），两边就落在不同的字符串上，`path.relative` 给出
+ * `../..`，于是**整条凭证保护静默失效**。一边解析一边不解析，是这类判定最典型的
+ * 失效形态。
+ *
+ * 解析不了（相对路径、软链成环）时退回原值：那种情形下判定"宁可按词法比一次"，
+ * 也不该把整条保护丢掉。
+ */
+function resolvedAgentHome(context: ToolContext): string | undefined {
+  if (context.agentHome === undefined) {
+    return undefined;
+  }
+  try {
+    return resolveRealPath(context.agentHome, context.resolver);
+  } catch {
+    return context.agentHome;
+  }
+}
+
+/**
+ * 这次调用里**存着明文凭证的那几个落点**，绝对路径，逐条列出；没配数据根就是空表。
+ *
+ * 给的是**列表**而不是一个判定函数，因为消费它的是**结果**那一层：`Grep` 的入参
+ * 是查找根，它读到哪些文件在调用之前没人知道，只有拿到命中行之后才判得出"这一行
+ * 落在哪个文件上"。判定挪到结果层是这条通道唯一堵得住的地方——挪到**根**那一层
+ * （"根之下含凭证文件就拒"）看着更简单，但那是一条会误伤到瘫痪的规则：
+ * `TOPOS_HOME` 配在工作区里面的布局下，缺省的那次 `Grep`（根就是工作区根）会被
+ * 整条拒掉，而模型完全看不出为什么。**范围不是罪名**。
+ */
+export function credentialPathsOf(context: ToolContext): readonly string[] {
+  const home = resolvedAgentHome(context);
+  return home === undefined ? [] : credentialPaths(home);
+}
+
+/**
+ * **读一个路径，但边界跟着这次运行的模式走**：完全访问档不设边界，受限两档只到
+ * 工作区为止。
+ *
+ * ## 它与 {@link guardReadPath} 的分界，不是随手划的
+ *
+ * `guardReadPath` 那条「读一律不设防」讲的是**具名单文件**的读：模型得先知道路径
+ * 才问得出口，而同一个文件 `bash` 里 `cat` 一下照样拿得到，拦下它只拦得住 `Read`
+ * 自己。本函数守的是另外两种通道，它们各自都不满足那个前提：
+ *
+ *  1. `Glob` / `Grep` 是**递归发现**：一次调用把一整棵树的内容取回来，模型一个
+ *     路径都不必先知道。而它们走 `exec.searchRunner`——按 `composition/seams.ts`
+ *     **刻意不穿沙箱**，宿主的 `createDesktopBoundary` 也不看它们。也就是说
+ *     「沙箱那条路本来就读得到」这条论据对它一个字都不成立：它压根没进沙箱，
+ *     工具面就是这条路上唯一的闸。更要命的是 `tools/registry.ts` 里这两个工具
+ *     **无条件装**，只有 `Bash` 受 `bashTool` 开关管——`bashTool: false` 的部署里
+ *     它们是模型读到全盘的唯一通道，而那类部署正是凭证清单存在的理由。
+ *  2. `image_describe` 是**外发**：字节离开这台机器交给一个外部端点。
+ *     「`cat` 本来就读得到」讲的是模型看不看得到这些字节，一个字都不覆盖
+ *     "这些字节会不会被送到别处去"。
+ *
+ * ## 判据取模式，不取"装没装 `Bash`"
+ *
+ * 「有 `Bash` 兜底时就不必拦」是成立的推理，但把它写成代码意味着同一台机器上
+ * 两次部署给出不同的读边界，而界面上没有任何一处说得出为什么，模型收到的拒绝
+ * 理由也解释不了。档位就是边界（`topos-sandbox` D2），这条路照它走：
+ * `danger-full-access` 下不设边界——用户点那一下授权的就是"读写这台机器"，
+ * 而"完全访问档下也搜不了工作区外"正是刚修好的那个毛病，不许带回来。
+ *
+ * 凭证那一条**在三档下都还在**（先过 {@link guardReadPath}）：它不是边界。
+ */
+export function guardConfinedReadPath(context: ToolContext, requested: unknown): PathGuardOutcome {
+  const guarded = guardReadPath(context, requested);
+  if (guarded.kind === 'rejected' || !isConfinedPolicy(context.policy)) {
+    return guarded;
+  }
+  if (containsPath(context.policy.workspaceRoot, guarded.path)) {
+    return guarded;
+  }
+  /*
+   * 与 `guardWritePath` 同一条纪律：**不回解析后的真实路径**（那是边界之外的信息，
+   * 回给模型等于用错误消息做了一次目录探测），但把边界与出路说清楚——模型读到
+   * 一句泛化的拒绝只会换个写法再试一遍。
+   */
+  return {
+    kind: 'rejected',
+    result: toolFailure(
+      'path-outside-workspace',
+      `路径 ${String(requested)} 解析后不在工作区 ${context.policy.workspaceRoot} 之内` +
+        `（沙箱模式 ${context.policy.mode}），已拒绝，进程一次都没起。` +
+        '这条路不穿沙箱，工具面就是它唯一的边界，换个写法绕不过去。' +
+        '确实要够到工作区之外的话，请让用户把本次运行的沙箱模式放到完全访问。',
     ),
   };
 }

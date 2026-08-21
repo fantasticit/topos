@@ -5,8 +5,12 @@
  * 之后有三处**实质**变化，不是搬家：
  *
  *  1. **边界判定不再自己写一份。** 那边是 `path.resolve` + `startsWith(root + sep)`；
- *     这里走 `guardReadPath`——全仓唯一那一处判定。判两遍必然漂移出两套结论，
+ *     这里走 `guardConfinedReadPath`——全仓唯一那一处判定。判两遍必然漂移出两套结论，
  *     而这一处漂移的方向是「插件比工具面松」。
+ *
+ *     **走的是「按模式设闸」那一支，不是不设防的 `guardReadPath`**：读那一层三档不设防
+ *     的三条理由都建立在「`Bash` 那条路本来就读得到」上，而那句话讲的是**模型看不看得到
+ *     这些字节**，一个字都不覆盖**这些字节会不会被送到别处去**。本工具是外发。
  *  2. **只读模式管得住它了吗——管不着，因为它不写。** 本工具只读，因此**不过**
  *     `guardWriteMode`：只读运行下让模型看一眼图是合理的，拒了才奇怪。
  *  3. **凭据不再穿进程边界**（见 `types.ts` 头部）。
@@ -17,7 +21,7 @@
  */
 import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
-import { guardReadPath } from '@topos/core/tool-guard';
+import { guardConfinedReadPath } from '@topos/core/tool-guard';
 
 import { MAX_IMAGE_BYTES, MAX_IMAGE_MIB, SUPPORTED_IMAGE_LABEL, mediaTypeOf } from './media.js';
 import type { VisionDescribeInput, VisionPort } from './types.js';
@@ -25,7 +29,9 @@ import type { VisionDescribeInput, VisionPort } from './types.js';
 const NAME = 'image_describe';
 
 const DESCRIPTION =
-  '让视觉模型看一张工作区里的图片，回一段文字。用户上传的截图、照片、图表用它——这是你自己看不到图片时唯一的路。' +
+  '让视觉模型看一张图，回一段文字。用户上传的截图、照片、图表用它——这是你自己看不到图片时唯一的路。' +
+  '**这张图的字节会离开这台机器**，发到用户在设置里指定的那个视觉端点。受限沙箱档下只看得了工作区里的图；' +
+  '完全访问档不设这条边界，但那一档下更要只取用户点名的那张——不要自己去翻他的机器找图发出去。' +
   '回来的是另一个模型的描述，不是像素级事实：它会看错、会漏细节，据它下判断前先想清楚代价。' +
   '要看的东西很具体时把问题写进 question，泛泛描述一整张图很容易把你要的那一处漏掉。';
 
@@ -34,7 +40,9 @@ const SCHEMA: ToolInputSchema = {
   properties: {
     path: {
       type: 'string',
-      description: '工作区内的图片路径。用户上传的东西在 uploads/ 下。',
+      description:
+        '图片路径。用户上传的东西在工作区的 uploads/ 下。受限档下工作区之外的路径会被拒；' +
+        '完全访问档下读得到，但那张图会被发到外部端点，所以只在用户点名时才去取。',
     },
     question: {
       type: 'string',
@@ -69,7 +77,7 @@ export function createDescribeTool(describe: NonNullable<VisionPort['describe']>
     description: DESCRIPTION,
     inputSchema: SCHEMA,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
-      const guarded = guardReadPath(context, stringField(input, 'path'));
+      const guarded = guardConfinedReadPath(context, stringField(input, 'path'));
       if (guarded.kind === 'rejected') {
         return guarded.result;
       }

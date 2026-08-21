@@ -82,15 +82,18 @@ describe('image_describe', () => {
   });
 
   /*
-   * **看图是读，而读不设防**（`topos-sandbox` D9 与 core 的 `guardReadPath`）：
-   * 三个后端一个都不限制读，同一个文件 `bash` 里 `base64` 一下照样拿得到，
-   * 拦下这一个工具只是让模型绕道。**拦不住的路径不该假装拦住了。**
+   * **看图不只是读，是把字节发出这台机器。**
    *
-   * 拦的那一半仍在：读不出来 / 认不出格式 / 太大，三条都在这个文件里，
-   * 而 `image_generate` 那条**写**的路径按可写根判，一个字没松。
+   * 「`bash` 里 `base64` 一下照样拿得到」这条论据只覆盖"模型看不看得到这些字节"，
+   * 一个字都不覆盖"这些字节离不离开这台机器"——本工具把它们交给一个外部端点。
+   * 因此它跟着**沙箱模式**走，与 `Glob` / `Grep` 同一个判据、同一个函数：
+   * 完全访问档下不设边界（用户点那一下授权的就是"读写这台机器"），受限两档只到
+   * 工作区为止。用户上传的东西本来就落在 `<工作区根>/uploads/`，主路径一个字没变。
+   *
+   * 拦的那另一半仍在：读不出来 / 认不出格式 / 太大，三条都在这个文件里。
    */
-  it('工作区之外的图也看得了——读那一层没有第二套边界', async () => {
-    workspace = makeWorkspace();
+  it('完全访问档下工作区之外的图看得了——那一档的语义就是不设边界', async () => {
+    workspace = makeWorkspace({ mode: 'danger-full-access' });
     const outside = workspace.outside('shot.png', pngBytes(64));
     const stub = stubDescribe('工作区外那张图');
     const tool = createDescribeTool(stub.describe);
@@ -100,6 +103,21 @@ describe('image_describe', () => {
     expect(result.ok).toBe(true);
     expect(stub.calls[0]?.bytes).toEqual(pngBytes(64));
   });
+
+  it.each(['read-only', 'workspace-write'] as const)(
+    '%s 档：工作区之外的图不外发，一个字节都没交给端点',
+    async (mode) => {
+      workspace = makeWorkspace({ mode });
+      const outside = workspace.outside('shot.png', pngBytes(64));
+      const stub = stubDescribe();
+      const tool = createDescribeTool(stub.describe);
+
+      const result = await tool.execute({ path: outside }, workspace.context);
+
+      expect(result.ok).toBe(false);
+      expect(stub.calls).toEqual([]);
+    },
+  );
 
   it('路径根本读不出来时如实报告，不冒充「看不懂」', async () => {
     workspace = makeWorkspace();

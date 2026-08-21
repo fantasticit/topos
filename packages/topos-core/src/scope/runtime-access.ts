@@ -30,6 +30,16 @@
  * 它与 {@link runtimeCriticalReason} **共享路径解析、分开判定**：同一份
  * {@link relativeToHome} 保证两者对"这条路径落在数据根里吗"给出同一个答案，
  * 而清单是两份——「改不得」与「读不得」本来就不是同一个集合。
+ *
+ * ### 同一份清单要被问两次，因为通道有两种
+ *
+ * `Read` 一次问一个路径，所以 {@link credentialReason}（「**这条**是凭证吗」）够用。
+ * `Grep` 不是：它的入参是**查找根**，命令是 `grep -r`，读到哪些文件在调用之前
+ * 根本不知道——路径级的判定对它一个字都不成立，实测形态是
+ * `Grep {pattern:'sk-', path:<home>}` 把 `config.json` 的正文原样带回来。
+ * 因此清单还要能被**列举**（{@link credentialPaths}），好让判定落到每一条命中行上。
+ * 两个问法，一份清单；分成两份的话，加一条凭证只堵住其中一条通道，而不会有任何
+ * 一处报错。
  */
 import path from 'node:path';
 
@@ -142,6 +152,22 @@ export function credentialReason(home: string, target: string): string | undefin
 
 function sameSegments(name: readonly string[], segments: readonly string[]): boolean {
   return name.length === segments.length && name.every((part, index) => part === segments[index]);
+}
+
+/**
+ * 数据根下**每一个存着明文凭证的落点**，逐条列出来。
+ *
+ * 与 {@link credentialReason} 是同一份清单的两个问法：那个回答「**这条**路径是凭证吗」，
+ * 本函数回答「凭证一共在哪几处」。递归查找需要的是后者——`grep -r` 的入参是一个
+ * **根**，它读到哪些文件在调用之前根本不知道，因此判定只能落到**每一条命中行**上，
+ * 而那要求先把落点全部列出来。
+ *
+ * 形状照 {@link runtimeCriticalPaths} 抄，理由相同：两份清单各有各的问法，但
+ * 「有哪几个落点」这个问题在同一个文件里只能有一种算法。
+ */
+export function credentialPaths(home: string): readonly string[] {
+  const root = normalizeLexically(home);
+  return Object.freeze(CREDENTIAL_FILES.map(([name]) => path.join(root, ...name)));
 }
 
 /**

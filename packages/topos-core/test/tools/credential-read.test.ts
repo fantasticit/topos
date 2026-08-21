@@ -25,12 +25,21 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { SANDBOX_MODES, type SandboxMode } from '@/exec/sandbox';
-import { createReadTool, type ToolContext } from '@/tools';
+import { createNodeProcessRunner } from '@/node/process-runner';
+import { createGlobTool, createGrepTool, createReadTool, type ToolContext } from '@/tools';
 
 import { makeFixture, type Fixture } from './support';
 
 /** 落在配置文件里的那把密钥。断言"没泄漏"时找的就是这个串。 */
 const SECRET = 'sk-topos-plaintext-secret';
+
+/**
+ * 一个**长得一模一样、但不是凭证**的串，落在普通文件里。
+ *
+ * 它守的是「剔除必须落到行，不许落到整次查找」：把整次结果一并扔掉同样能让
+ * `not.toContain(SECRET)` 变绿，而那是一次谁都没批准过的功能删除。
+ */
+const DECOY = 'sk-this-one-is-not-a-credential';
 
 let fixture: Fixture;
 let home: string;
@@ -129,6 +138,128 @@ describe('攻击者视角：Read + 绝对路径 + scope=workspace 去拿明文�
 
     expect(result.output).toContain('凭证');
     expect(result.output).toContain(underHome('config.json'));
+  });
+});
+
+/**
+ * **同一把密钥，换 `Grep` 去拿。**
+ *
+ * 上面那一组全部走 `Read`——一次问一个路径，因此路径级的黑名单挡得住。`Grep` 不是：
+ * 入参里的 `path` 是**查找根**，命令是 `grep -r`，模型一个字都不必提 `config.json`
+ * 就能把它的正文取回来。独立评审用真文件系统 + 真 `createNodeProcessRunner` 实测过：
+ *
+ * ```
+ * Read  <home>/config.json                 → ok:false
+ * Grep  {pattern:'sk-', path:<home>}       → ok:true
+ *       <home>/config.json:1:{"models":{"secrets":{"openai":"sk-…"}}}
+ * ```
+ *
+ * 这个洞活到今天的直接原因，是本文件此前**一次都没调用过 `Grep`**（全仓 `grep Grep`
+ * 在这里零命中）。因此下面这一组一律用**真进程**跑真的 `grep -r`：替身 runner 里
+ * 「命中行长什么样」是用例自己编的，编出来的东西证明不了产线上那条通道被堵住了。
+ */
+describe('攻击者视角：Grep 递归扫，明文密钥不许随命中行回来', () => {
+  const runner = createNodeProcessRunner();
+
+  /*
+   * 数据根在工作区**之外**的默认布局。三档一起测：拦下它的是哪一层不重要
+   * （受限两档是查找根的边界，完全访问档是命中行的剔除），**密钥不回来**才是判据。
+   */
+  it.each([...SANDBOX_MODES])('%s 档：把查找根指到数据根上，密钥一个字都不回来', async (mode) => {
+    writeConfig(underHome('config.json'));
+    const grep = createGrepTool({ runner });
+
+    const result = await grep.execute({ pattern: 'sk-', path: home }, ctxWith(mode));
+
+    expect(result.output).not.toContain(SECRET);
+  });
+
+  /*
+   * **边界救不了的那种布局**：`TOPOS_HOME` 配在工作区里面时，查找根就是工作区根，
+   * 三档都合法，凭证文件就在扫描范围之内。这一条把**剔除那一层**单独钉住——
+   * 边界那一层在这里一个字都不起作用。
+   *
+   * 同时钉住「剔除落到行、不落到整次查找」：普通文件里那条同样命中的行必须回来。
+   */
+  it.each([...SANDBOX_MODES])(
+    '%s 档：数据根就在工作区里时，凭证那几行被剔掉，别的命中照常回来',
+    async (mode) => {
+      const insideHome = path.join(fixture.root, '.topos');
+      writeConfig(path.join(insideHome, 'config.json'));
+      fixture.file('notes/keys.md', `记一笔：${DECOY}\n`);
+      const grep = createGrepTool({ runner });
+
+      const result = await grep.execute(
+        { pattern: 'sk-' },
+        ctxWith(mode, { agentHome: insideHome }),
+      );
+
+      expect(result.ok).toBe(true);
+      expect(result.output).not.toContain(SECRET);
+      expect(result.output).toContain(DECOY);
+    },
+  );
+
+  /*
+   * 清单上的第三条是 `cli/config.json`——**两层深**。只按第一段判的实现在这里
+   * 会漏，而漏的方式是静默的。
+   */
+  it('两层深的 cli/config.json 同样剔得掉', async () => {
+    const insideHome = path.join(fixture.root, '.topos');
+    const target = path.join(insideHome, 'cli', 'config.json');
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, `${JSON.stringify({ model: { apiKey: SECRET } })}\n`);
+    const grep = createGrepTool({ runner });
+
+    const result = await grep.execute(
+      { pattern: 'sk-' },
+      ctxWith('danger-full-access', { agentHome: insideHome }),
+    );
+
+    expect(result.output).not.toContain(SECRET);
+  });
+
+  /*
+   * **剔除不许是静默的。** 模型看到的东西被动过而没有任何一处说得出来，正是
+   * 「对模型撒谎」的那个形状：它会以为那些文件里没有匹配，据此下结论。
+   */
+  it('被扣下的那几行说得出来：正文里点名了是凭证、是哪个文件', async () => {
+    const insideHome = path.join(fixture.root, '.topos');
+    writeConfig(path.join(insideHome, 'config.json'));
+    const grep = createGrepTool({ runner });
+
+    const result = await grep.execute(
+      { pattern: 'sk-' },
+      ctxWith('danger-full-access', { agentHome: insideHome }),
+    );
+
+    expect(result.output).toContain('凭证');
+    expect(result.output).toContain(path.join(insideHome, 'config.json'));
+  });
+
+  /*
+   * `Glob` 走同一个输出通道，因此走同一条规则。它漏出去的只是**文件名**（那不是
+   * 秘密，`Read` 的拒绝理由里本来就点着名），列不列都不改变密钥的去向；
+   * 让它成为例外的代价却是同一个通道上要养两条规则、两套理由。
+   */
+  it('Glob 不把凭证文件列进结果——一个输出通道只有一条规则', async () => {
+    const insideHome = path.join(fixture.root, '.topos');
+    writeConfig(path.join(insideHome, 'config.json'));
+    fixture.file('notes/config.json', '{}');
+    const glob = createGlobTool({ runner });
+
+    const result = await glob.execute(
+      { pattern: '*config.json' },
+      ctxWith('danger-full-access', { agentHome: insideHome }),
+    );
+
+    /*
+     * **按行判，不按子串判**：被扣下的那几个文件在附带的说明里还会再出现一次
+     * （不说等于把结果动过而不告诉模型），子串断言会被那一次命中，测不出东西。
+     */
+    const listed = result.output.split('\n');
+    expect(listed).toContain('notes/config.json');
+    expect(listed).not.toContain(path.relative(fixture.root, path.join(insideHome, 'config.json')));
   });
 });
 

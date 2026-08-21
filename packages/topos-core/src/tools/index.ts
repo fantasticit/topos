@@ -41,6 +41,8 @@ export {
   assertReadableRoots,
   assertRuntimeWriteAccess,
   checkEnforcement,
+  credentialPathsOf,
+  guardConfinedReadPath,
   guardReadablePath,
   guardRuntimeWritePath,
   guardReadPath,
