@@ -140,7 +140,7 @@ describe('桌面宿主的缺省装配', () => {
    */
   it('会话上选了团队，下一轮运行的工具表里就有黑板', async () => {
     const names = await toolsSeenByModel({}, async (host) => {
-      await writeSessionTeam(await host.workspaceOf('w1'), 's-caps', 'research-brief');
+      await writeSessionTeam(await host.workspaceOf('w1'), 's-caps', 'research-team');
     });
 
     expect(names).toContain('blackboard_write');
@@ -148,7 +148,7 @@ describe('桌面宿主的缺省装配', () => {
   });
 
   it('会话上显式选了"不带团队"时压过环境变量——用户关掉的东西不许自己回来', async () => {
-    const names = await toolsSeenByModel({ TOPOS_TEAM: 'research-brief' }, async (host) => {
+    const names = await toolsSeenByModel({ TOPOS_TEAM: 'research-team' }, async (host) => {
       await writeSessionTeam(await host.workspaceOf('w1'), 's-caps', undefined);
     });
 
@@ -156,7 +156,7 @@ describe('桌面宿主的缺省装配', () => {
   });
 
   it('会话没选过时仍跟着 TOPOS_TEAM——既有部署升级之后团队不会凭空消失', async () => {
-    const names = await toolsSeenByModel({ TOPOS_TEAM: 'research-brief' });
+    const names = await toolsSeenByModel({ TOPOS_TEAM: 'research-team' });
 
     expect(names).toContain('blackboard_write');
   });

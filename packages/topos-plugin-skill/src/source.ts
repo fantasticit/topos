@@ -14,7 +14,7 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { SKILL_FILE_NAME } from '@topos/core/protocol';
-import { isSafePathSegment } from '@topos/core';
+import { isSafePathSegment, skillNameOf } from '@topos/core';
 import type { SkillSource } from './ports.js';
 
 /**
@@ -68,6 +68,63 @@ export async function findSkillFile(dir: string, fileName: string): Promise<stri
   }
   const target = path.join(dir, hit);
   return (await isFile(target)) ? target : null;
+}
+
+export interface DeclaredSkillSourceOptions {
+  /** 包根的绝对路径。`dirs` 相对它解析。 */
+  readonly root: string;
+  /**
+   * **声明过的**技能目录，相对包根（`skills/xlsx`）。目录的最后一段即技能名。
+   *
+   * 与 `createNodeSkillSource` 的差别正是这一条：那一份**扫目录**，这一份**只认
+   * 声明**。实物里就有这个差别会当场撞上的形态——`third/team/product-strategy-team`
+   * 磁盘上有 `skills/product-playbook/`，而它的清单里根本没有 `skills` 字段。
+   * 扫目录的话，一个作者从未声明过的技能会进模型的清单，而他没有被任何人问过。
+   */
+  readonly dirs: readonly string[];
+  /** 正文文件名，缺省 `SKILL.md`。 */
+  readonly fileName?: string | undefined;
+}
+
+/**
+ * **只认声明**的技能来源：一个专家包带来的那几份。
+ *
+ * 名字不过 `isSafePathSegment` 那道闸，因为这里的名字**不是外来输入**——它是声明里
+ * 那个目录的最后一段，而那条路径在解析清单时已经逐段校验过（`expert/package.ts` 的
+ * `normalizeRelativePath`）。在这里再判一次就有了两处判定，两处迟早漂移。
+ *
+ * **「最后一段就是技能名」这条规则也只写一份**（core 的 `skillNameOf`）：它是清单
+ * 解析定下来的，在这里再切一次字符串就是第二个定义。两处一漂，界面上那个数字与
+ * 模型手里那份清单会用两套名字，而没有一处会报错。
+ */
+export function createDeclaredSkillSource(options: DeclaredSkillSourceOptions): SkillSource {
+  const fileName = options.fileName ?? SKILL_FILE_NAME;
+  const byName = new Map(
+    options.dirs.map(
+      (dir) => [skillNameOf(dir), path.resolve(options.root, ...dir.split('/'))] as const,
+    ),
+  );
+
+  const bodyOf = async (name: string): Promise<string | null> => {
+    const dir = byName.get(name);
+    return dir === undefined ? null : findSkillFile(dir, fileName);
+  };
+
+  return Object.freeze({
+    async load(name: string): Promise<string | null> {
+      const body = await bodyOf(name);
+      return body === null ? null : readFile(body, 'utf8').catch(() => null);
+    },
+    async dirOf(name: string): Promise<string | null> {
+      return (await bodyOf(name)) === null ? null : (byName.get(name) as string);
+    },
+    async list(): Promise<readonly string[]> {
+      const found = await Promise.all(
+        [...byName.keys()].map(async (name) => ((await bodyOf(name)) === null ? [] : [name])),
+      );
+      return found.flat();
+    },
+  });
 }
 
 export function createNodeSkillSource(options: NodeSkillSourceOptions): SkillSource {

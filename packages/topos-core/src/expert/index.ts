@@ -32,6 +32,32 @@ export {
 } from './agent-file.js';
 
 /*
+ * 专家包（`topos-expert-market` D3.5 ②，第 4 步）。**必须转出去**：判据（三处点名）
+ * 的消费者是两个组合根——它们去盘上找包、把成员接进专家链、把主 agent 的正文交给
+ * `AgentConfig.expert.definition`。两头都在包外。
+ */
+export {
+  AGENT_FILE_EXTENSION,
+  DEFAULT_AGENTS_DIRNAME,
+  EXPERT_PACKAGE_FILE,
+  EXPERT_PACKAGE_KEYS,
+  EXPERT_PACKAGE_KINDS,
+  agentFileOf,
+  parseExpertPackage,
+  rosterOf,
+  skillNameOf,
+  type ExpertPackageKind,
+  type ExpertPackageManifest,
+} from './package.js';
+
+export {
+  expertPackageSource,
+  loadExpertRoster,
+  type ExpertPackageDefaults,
+  type ExpertPackageRoster,
+} from './roster.js';
+
+/*
  * 展示面（`topos-expert-market` D1）。**与 `serialize.ts` 相反，它必须转出去**：
  * 消费者是宿主与界面（目录页、详情、召唤芯片），而回退链只此一份——散在使用点，
  * 「这位专家在卡片上叫什么」就会有三个答案。

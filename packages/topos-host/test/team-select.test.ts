@@ -115,7 +115,7 @@ describe('控制面：选团队', () => {
         // 环境变量里点了名，但用户显式关掉了：关掉的东西不许自己回来。
         expect(resultOf(current).name).toBeNull();
       },
-      { env: { TOPOS_TEAM: 'research-brief' } },
+      { env: { TOPOS_TEAM: 'research-team' } },
     );
   });
 
@@ -145,9 +145,9 @@ describe('控制面：选团队', () => {
       );
 
       expect(listed.names).toEqual(['review']);
-      expect(listed.builtin).toEqual(expect.arrayContaining(['research-brief']));
+      expect(listed.builtin).toEqual(expect.arrayContaining(['research-team']));
       // 原来的字段一个字没变：它的消费者（`host-commands.ts` 的 listTeams）不必跟着改。
-      expect(listed.names).not.toContain('research-brief');
+      expect(listed.names).not.toContain('research-team');
     });
   });
 
@@ -179,7 +179,7 @@ describe('控制面：选团队', () => {
           jsonrpc: '2.0',
           id: 2,
           method: 'team.read',
-          params: { workspaceId: 'w1', name: 'research-brief' },
+          params: { workspaceId: 'w1', name: 'research-team' },
         }),
       );
 

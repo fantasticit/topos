@@ -96,13 +96,31 @@ describe('展示面的回退', () => {
 });
 
 /**
- * **8 位内置专家一个字不改仍照常显示**（第 6 步的判据）。
+ * **预制专家的展示面是写全了的**（第 6 步的判据）。
  *
  * 判据落在**真实资产目录**上而不是一份手写 fixture：抄一份 fixture 只能证明
- * "回退这个函数会回退"，证明不了"仓里那 8 份此刻真的走得通"。
+ * "回退这个函数会回退"，证明不了"仓里那几份此刻真的走得通"。
+ *
+ * ## 这一节的判据翻了个面，理由要写清楚
+ *
+ * 此前这里钉的是「**每一份都没写 `displayDescription`**——回退不是理论上的，是这
+ * 8 份此刻的实际路径」。那句话的前提是「本轮不重写内置文案」，而预制专家整批换成
+ * 从 `third/` 移植的角色之后，这个前提没了：新的每一份**都**写了用户面那句话。
+ *
+ * **回退本身仍然被钉着，只是挪了地方**——挪到上面那几条纯函数用例（`bare()` 造的
+ * 是一份展示面全空的配置）。那才是回退该立住的层：它守的是「用户自己写的、只填了
+ * `description` 的专家在卡片上不难看」，而不是「内置资产恰好没填」。把一条纯函数
+ * 性质钉在资产的文案上，结果就是今天这样——改文案会撞一条与文案无关的用例。
  */
-describe('内置专家不改一个字也照常显示', () => {
+describe('预制专家的展示面是写全了的', () => {
   const files = readdirSync(BUILTIN_EXPERTS_DIR).filter((file) => file.endsWith('.json'));
+
+  function assetOf(file: string): Record<string, unknown> {
+    return JSON.parse(readFileSync(path.join(BUILTIN_EXPERTS_DIR, file), 'utf8')) as Record<
+      string,
+      unknown
+    >;
+  }
 
   it('目录里确实有那 8 份，不是一个空目录让下面几条空转', () => {
     expect(files.length).toBe(8);
@@ -120,29 +138,57 @@ describe('内置专家不改一个字也照常显示', () => {
    */
   it('每一份都显式写了 profession——职业的真相源是资产，不是别处那两份抄件', () => {
     const missing = files.filter((file) => {
-      const raw = JSON.parse(readFileSync(path.join(BUILTIN_EXPERTS_DIR, file), 'utf8')) as Record<
-        string,
-        unknown
-      >;
-      return typeof raw.profession !== 'string' || raw.profession.trim() === '';
+      const profession = assetOf(file).profession;
+      return typeof profession !== 'string' || profession.trim() === '';
     });
 
     expect(missing).toEqual([]);
   });
 
-  it('每一份都没写 displayDescription——回退不是理论上的，是这 8 份此刻的实际路径', () => {
-    const declared = files.filter((file) => {
-      const raw = JSON.parse(readFileSync(path.join(BUILTIN_EXPERTS_DIR, file), 'utf8')) as Record<
-        string,
-        unknown
-      >;
-      return raw.displayDescription !== undefined;
+  /**
+   * **`description` 与 `displayDescription` 不许是同一句话**（D1 的整条裁决）。
+   *
+   * 两者的写法要求相反：给模型的要写清边界与失败形态（「只读，不改动任何文件」
+   * 这句必须在），给用户的要短、要说人话。**填一句话两遍**是这一刀最容易出现的
+   * 退化——字段确实都在，schema 校验全过，回退也不触发，唯一的现象是卡片上印着
+   * 一段给模型看的话，而没有任何一处会报错。
+   */
+  it('每一份的用户面简介都不是模型面那句话的复制——填两遍等于这一刀白做', () => {
+    const same = files.filter((file) => {
+      const raw = assetOf(file);
+      return (
+        typeof raw.displayDescription !== 'string' ||
+        raw.displayDescription.trim() === '' ||
+        raw.displayDescription === raw.description
+      );
     });
 
-    expect(declared).toEqual([]);
+    expect(same).toEqual([]);
   });
 
-  it('每一份都给得出非空的职业、人名与用户面简介，且简介逐字等于 description', () => {
+  /**
+   * 卡片上那三样（人名 / 擅长领域 / 试试这样问我）**每一份都要有**。
+   *
+   * 它们各有回退，所以少写了不会报错：`displayName` 落到职业、`tags` 与
+   * `quickPrompts` 落到空表，而空表在界面上就是"这一栏不画"。一份预制资产走到
+   * 那条降级路上，用户看到的是一张比别人少两栏的卡片，且没人说得出为什么。
+   */
+  it('每一份都写了人名、擅长领域、试试这样问我与分类——预制的不许走降级路', () => {
+    const thin = files.filter((file) => {
+      const raw = assetOf(file);
+      const list = (value: unknown): boolean => Array.isArray(value) && value.length > 0;
+      return !(
+        typeof raw.displayName === 'string' &&
+        typeof raw.category === 'string' &&
+        list(raw.tags) &&
+        list(raw.quickPrompts)
+      );
+    });
+
+    expect(thin).toEqual([]);
+  });
+
+  it('每一份都给得出非空的职业、人名与用户面简介', () => {
     for (const file of files) {
       const name = path.basename(file, '.json');
       const config = parseExpertConfig(
@@ -155,8 +201,8 @@ describe('内置专家不改一个字也照常显示', () => {
         name,
         profession: display.profession === '',
         displayName: display.displayName === '',
-        described: display.displayDescription === config.description,
-      }).toEqual({ name, profession: false, displayName: false, described: true });
+        described: display.displayDescription === '',
+      }).toEqual({ name, profession: false, displayName: false, described: false });
     }
   });
 });

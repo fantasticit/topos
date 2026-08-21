@@ -7,9 +7,9 @@
  * 两条线，两个判据：
  *
  *  1. `expert.list` 那一栏描述**是用户面的那句话**（`displayDescription`），
- *     没写就逐字回退到 `description`。D1 的整条裁决在这里兑现：给模型的那句
- *     「只读，不改动任何文件」不该原样印在卡片上，但**8 份内置资产一个字不改**
- *     的前提下，回退的结果与今天逐字一样。
+ *     没写才逐字回退到 `description`。D1 的整条裁决在这里兑现：给模型的那句
+ *     「只读，不改动任何文件」不该原样印在卡片上。**预制的那几份两句话都写了**，
+ *     因此这条走的是正路而不是回退路；回退那一半由用户自己写的那份守着（上一条）。
  *  2. `team.read` 除了团章原文，还给得出**一份列得出人名与职业的名单**。
  */
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -52,6 +52,9 @@ interface ListedExpert {
   readonly description?: string;
   readonly displayName?: string;
   readonly profession?: string;
+  readonly tags?: readonly string[];
+  readonly quickPrompts?: readonly string[];
+  readonly category?: string;
 }
 
 function entryOf(listed: unknown, name: string): ListedExpert | undefined {
@@ -85,25 +88,38 @@ describe('expert.list 给的是用户面那句话', () => {
   });
 
   /**
-   * **8 位内置专家一个字不改仍照常显示**——判据落在真的 RPC 上，不是纯函数上。
-   * 回退无痕：清单里那句话与资产里的 `description` 逐字相同，不是"（未提供简介）"。
+   * **预制专家那七栏展示面真的走完了这条 RPC**（第 6 步的 Wire）。
+   *
+   * 判据落在真的 RPC 上而不是 `expertDisplayOf` 上：纯函数全绿只证明"回退会回退"，
+   * 证明不了"界面拿到的那份 JSON 里真有 `tags`"。而这一段最容易断的地方恰恰在
+   * 序列化那一层——`listedExpertOf` 对空表是**不发**（`tags: []` 与"有标签但一条
+   * 都没有"在界面上同形），于是一份忘了写 `tags` 的资产在这条线上**静默少一栏**，
+   * 没有任何一处会报错。
    */
-  it('内置专家没写 displayDescription，清单里仍是它的 description 原文', async () => {
+  it('预制专家的人名、职业、擅长领域、试试这样问我与分类都到得了界面清单', async () => {
     const host = await openHost();
     try {
       const listed = await rpc(host, 'expert.list');
       const read = (await rpc(host, 'expert.read', { name: 'researcher' })) as { body: string };
       const declared = JSON.parse(read.body) as {
         description: string;
-        displayDescription?: string;
-        profession?: string;
+        displayDescription: string;
+        profession: string;
+        displayName: string;
+        category: string;
+        tags: readonly string[];
+        quickPrompts: readonly string[];
       };
       const entry = entryOf(listed, 'researcher');
 
-      expect(declared.displayDescription).toBeUndefined();
-      expect(entry?.description).toBe(declared.description);
+      expect(entry?.description).toBe(declared.displayDescription);
+      expect(entry?.description).not.toBe(declared.description);
       // 职业来自资产自己的 profession——那是它的唯一真相源（裁决①）
       expect(entry?.profession).toBe(declared.profession);
+      expect(entry?.displayName).toBe(declared.displayName);
+      expect(entry?.category).toBe(declared.category);
+      expect(entry?.tags).toEqual(declared.tags);
+      expect(entry?.quickPrompts).toEqual(declared.quickPrompts);
     } finally {
       host.dispose();
     }
@@ -132,7 +148,7 @@ describe('team.read 给得出一份列得出人的名单', () => {
   it('内置团队的名单里，主理人在第一位，每一位都有人名与职业', async () => {
     const host = await openHost();
     try {
-      const read = (await rpc(host, 'team.read', { name: 'research-brief' })) as {
+      const read = (await rpc(host, 'team.read', { name: 'research-team' })) as {
         body: string | null;
         display?: {
           members?: readonly { displayName: string; profession: string; role: string }[];
@@ -151,18 +167,18 @@ describe('team.read 给得出一份列得出人的名单', () => {
 
   /**
    * 主理人那一行的职业**来自专家资产的 `profession`**：宿主手里有专家来源，
-   * 不递进去的话，团队详情最上面那一行会写着 `planner` 这样的英文标识。
+   * 不递进去的话，团队详情最上面那一行会写着 `chief-editor` 这样的英文标识。
    */
   it('主理人显示的是专家的中文职业，不是英文标识', async () => {
     const host = await openHost();
     try {
-      const read = (await rpc(host, 'team.read', { name: 'research-brief' })) as {
+      const read = (await rpc(host, 'team.read', { name: 'research-team' })) as {
         display?: { members?: readonly { expert: string; profession: string }[] };
       };
       const leader = read.display?.members?.[0];
 
-      expect(leader?.expert).toBe('planner');
-      expect(leader?.profession).not.toBe('planner');
+      expect(leader?.expert).toBe('chief-editor');
+      expect(leader?.profession).not.toBe('chief-editor');
     } finally {
       host.dispose();
     }

@@ -63,7 +63,7 @@ const TEAM_MD = [
   '---',
   'name: solo',
   'description: 一个人的团队',
-  'leader: planner',
+  'leader: chief-editor',
   '---',
   '',
   '## 团章',

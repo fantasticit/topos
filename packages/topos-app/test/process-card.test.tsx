@@ -106,13 +106,13 @@ describe('过程卡片', () => {
     );
   });
 
-  it('过程区按 kind 分卡，子代理摆内置专家的中文名', () => {
+  it('过程区按 kind 分卡，子代理摆预制专家的中文名', () => {
     render(<ProcessCard row={subagentRow} />);
     expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(
       'running',
     );
     const title = document.querySelector('[data-process-title]');
-    expect(title?.getAttribute('data-process-title')).toBe('调研员');
+    expect(title?.getAttribute('data-process-title')).toBe('课题研究员');
   });
 
   it('用户自己写的专家原样显示标识——硬造中文名比露出标识更糟', () => {

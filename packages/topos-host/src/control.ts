@@ -44,6 +44,7 @@ import { runInspect, sessionReplay, statsOverview } from './observability-rpc.js
 import { approveKernelPlugin, listKernelPlugins } from './kernel-trust.js';
 import { saveUploadFor } from './uploads.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
+import { dormantExpertSkills } from './expert-package-skills.js';
 import { readImageGenId, readVisionId, setImageGenModel, setVisionModel } from './vision.js';
 import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
@@ -259,6 +260,18 @@ const METHODS: Record<string, MethodHandler> = {
       force: params.force === true,
       as: optionalString(params, 'as'),
     }),
+  /*
+   * **技能页上那句「另有 N 个技能随已装专家提供，召唤后可用」的数据。**
+   *
+   * 这一条是第 5 步那个裁决的**必要配套，不是装饰**：自带技能跟着主人走之后，
+   * 用户装了一个专家却在技能页上遍寻不着他的技能，而他的动作是去技能页找，
+   * 不是去专家详情里找——把答案放在他不会去的地方等于没放。
+   *
+   * **单独一条方法，不是往 `skill.list` 上加字段**：那一条今天返回的是一个数组，
+   * 改成对象会当场打断已经在用它的界面。而这两批东西本来就不是一回事——`skill.list`
+   * 列的是「此刻取得到的」，这一条列的是「装着但这一刻看不见的」。
+   */
+  'skill.dormant': (host) => dormantExpertSkills(host),
 };
 
 function bindMethods(

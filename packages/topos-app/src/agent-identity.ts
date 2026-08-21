@@ -116,7 +116,7 @@ export interface AgentIdentity {
 }
 
 /**
- * 内置专家的中文名**不是这里发明的**，而且从本轮起有了一个**说得出名字的真相源**：
+ * 预制专家的中文名**不是这里发明的**，而且从本轮起有了一个**说得出名字的真相源**：
  * `packages/topos-core/assets/experts/*.json` 的 **`profession` 字段**
  * （`topos-expert-market` 裁决①）。
  *
@@ -126,21 +126,21 @@ export interface AgentIdentity {
  *
  * **这张表因此是镜像，不是第二个真相源。** 它还留着是因为这个模块跑在 webview 里，
  * `subagent.started` 只发得出 `expert` 标识，它读不到那份 JSON；删掉它的代价是转录里
- * 显示 `fact-checker`。镜像与抄件的差别就是有没有那条跨包用例——
+ * 显示 `chief-editor`。镜像与抄件的差别就是有没有那条跨包用例——
  * `test/agent-identity.test.ts` 逐字比对 `label` 与资产的 `profession`，漂了当场红。
  *
- * 因此这张表的**唯一合法扩充方式**是：内置资产里新增了一位专家，且它声明了
+ * 因此这张表的**唯一合法扩充方式**是：预制资产里新增了一位专家，且它声明了
  * `profession`。用户自己写的专家走兜底——原样显示标识、按名字定色。
  */
 const EXPERTS: Readonly<Record<string, AgentIdentity>> = {
-  researcher: { label: '调研员', tone: 'cyan', icon: 'telescope' },
-  planner: { label: '拆解员', tone: 'violet', icon: 'list-tree' },
-  reviewer: { label: '审阅员', tone: 'blue', icon: 'clipboard-check' },
-  'fact-checker': { label: '核查员', tone: 'green', icon: 'shield-check' },
-  writer: { label: '撰稿员', tone: 'amber', icon: 'pen-line' },
-  debugger: { label: '排障员', tone: 'rose', icon: 'bug' },
-  implementer: { label: '实施员', tone: 'teal', icon: 'hammer' },
-  explorer: { label: '勘察员', tone: 'indigo', icon: 'compass' },
+  'chief-editor': { label: '研究主编', tone: 'violet', icon: 'list-tree' },
+  researcher: { label: '课题研究员', tone: 'cyan', icon: 'telescope' },
+  reviewer: { label: '草稿审稿人', tone: 'blue', icon: 'clipboard-check' },
+  writer: { label: '报告撰写人', tone: 'amber', icon: 'pen-line' },
+  'product-director': { label: '产品舵手', tone: 'green', icon: 'compass' },
+  architect: { label: '架构师', tone: 'indigo', icon: 'brain' },
+  engineer: { label: '开发工程师', tone: 'teal', icon: 'hammer' },
+  'delivery-lead': { label: '交付总监', tone: 'rose', icon: 'package-check' },
 };
 
 /**

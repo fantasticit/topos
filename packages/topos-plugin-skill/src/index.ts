@@ -51,10 +51,26 @@ export { SKILL_TOOL_NAME, createSkillTool, type SkillToolOptions } from './tool.
 
 export {
   SKILL_FILE_NAME,
+  createDeclaredSkillSource,
   createNodeSkillSource,
   findSkillFile,
+  type DeclaredSkillSourceOptions,
   type NodeSkillSourceOptions,
 } from './source.js';
+
+/*
+ * 专家自带技能：命名空间 + 跟着主人走（`topos-expert-market` 第 5 步）。
+ * 消费者是组合根（它手里才有"这台机器上装了哪些专家包"与"这一段带着谁"）。
+ */
+export {
+  SKILL_NAMESPACE_SEPARATOR,
+  dormantSkillNames,
+  expertSkillLayer,
+  namespacedSkillName,
+  namespacedSkillSource,
+  skillsFollowingSummon,
+  type NamespacedSkillContribution,
+} from './namespace.js';
 
 export {
   BUILTIN_ASSETS_DIR,

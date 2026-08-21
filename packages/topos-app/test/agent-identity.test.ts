@@ -25,26 +25,26 @@ describe('专家身份', () => {
    * 那边加一位而这边没加，界面上会显示英文标识——降级不报错，因此靠这条守着。
    */
   const BUILTIN = [
+    'chief-editor',
     'researcher',
-    'planner',
     'reviewer',
-    'fact-checker',
     'writer',
-    'debugger',
-    'implementer',
-    'explorer',
+    'product-director',
+    'architect',
+    'engineer',
+    'delivery-lead',
   ];
 
-  it('内置专家都有中文名', () => {
+  it('预制专家都有中文名', () => {
     expect(BUILTIN.map((name) => expertIdentityOf(name).label)).toEqual([
-      '调研员',
-      '拆解员',
-      '审阅员',
-      '核查员',
-      '撰稿员',
-      '排障员',
-      '实施员',
-      '勘察员',
+      '研究主编',
+      '课题研究员',
+      '草稿审稿人',
+      '报告撰写人',
+      '产品舵手',
+      '架构师',
+      '开发工程师',
+      '交付总监',
     ]);
   });
 
@@ -81,7 +81,7 @@ describe('专家身份', () => {
    * 成英文标识——降级不报错、没人会去查，因此只能靠机检守着。判据落在资产目录本身，
    * 不是另抄一份名单（抄两份就是同一个问题换个地方）。
    */
-  it('内置专家名单与 core 的资产目录逐个对上', () => {
+  it('预制专家名单与 core 的资产目录逐个对上', () => {
     const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), EXPERTS_REL);
     const assets = readdirSync(dir)
       .filter((file) => file.endsWith('.json'))
@@ -90,7 +90,7 @@ describe('专家身份', () => {
     expect([...BUILTIN].sort()).toEqual(assets);
   });
 
-  it('内置专家各占一种色调、一个图标——同色同图标就等于没有身份', () => {
+  it('预制专家各占一种色调、一个图标——同色同图标就等于没有身份', () => {
     expect(new Set(BUILTIN.map((name) => expertIdentityOf(name).tone)).size).toBe(BUILTIN.length);
     expect(new Set(BUILTIN.map((name) => expertIdentityOf(name).icon)).size).toBe(BUILTIN.length);
   });

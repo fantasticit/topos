@@ -1,0 +1,156 @@
+/**
+ * 名册 → 真的装得上的执行者（`topos-expert-market` 顺序表第 4 步的下半场）。
+ *
+ * 上半场（`package.test.ts`）钉的是「谁被点了名」，这里钉的是**点到的那些真的
+ * 变成了东西、没点到的连文件都不读**：
+ *
+ *  - 主 agent 的正文 → 一份 `persona` 覆盖（走第 0 步那条白名单）；
+ *  - 成员 → 一份 `ExpertSource`，`subagent_start` 按名取得到；
+ *  - 没点名的那份 `agents/*.md`，**连读都不读它**。
+ *
+ * 最后一条是有区分力的那一层：只断言"它不在名单里"的话，一个"先全读进来再过滤"
+ * 的实现照样能过——而那种实现会在读到一份坏掉的草稿时整个包起不来。
+ */
+import { describe, expect, it, vi } from 'vitest';
+
+import { PERSONA_SECTION_ID } from '@/prompt/override';
+import { parseExpertPackage } from '@/expert/package';
+import { expertPackageSource, loadExpertRoster, type ExpertPackageDefaults } from '@/expert/roster';
+import { parseExpertConfig } from '@/expert/parse';
+import { ExpertError } from '@/expert/types';
+
+const SOURCE = '/plugins/product-strategy-team/expert.json';
+
+/** 部署级的那份缺省。**清单里没有工具面这一栏**，它只能由宿主给。 */
+const DEFAULTS: ExpertPackageDefaults = {
+  tools: ['Read', 'Glob', 'Grep'],
+  optionalTools: ['Skill'],
+};
+
+function agentFile(name: string, body: string): string {
+  return ['---', `name: ${name}`, `description: ${name} 的一句话`, '---', '', body, ''].join('\n');
+}
+
+/** 实物形态：`agents` 是一个目录字符串，且目录里躺着一份没被点名的草稿。 */
+const TEAM_MANIFEST = JSON.stringify({
+  name: 'product-strategy-team',
+  expertType: 'team',
+  agents: './agents/',
+  teamInfo: {
+    leadAgent: 'product-director',
+    memberAgents: ['requirement-analyst', 'user-researcher'],
+  },
+});
+
+const FILES: Readonly<Record<string, string>> = {
+  'agents/product-director.md': agentFile('product-director', '你是产品总监，先定方向再谈排期。'),
+  'agents/requirement-analyst.md': agentFile('requirement-analyst', '你写 PRD。'),
+  'agents/user-researcher.md': agentFile('user-researcher', '你做用户访谈。'),
+  // **没被清单点名**：作者随手放进目录的一份草稿。
+  'agents/draft-helper.md': agentFile('draft-helper', '你是一份还没写完的草稿。'),
+};
+
+function readerOf(
+  files: Readonly<Record<string, string>> = FILES,
+): (path: string) => string | null {
+  return (path: string) => files[path] ?? null;
+}
+
+describe('装成可用的执行者', () => {
+  it('主 agent 的正文变成一份 persona 覆盖，来源指得回那份文件', () => {
+    const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
+
+    const roster = loadExpertRoster(manifest, readerOf());
+
+    expect(roster.persona.id).toBe(PERSONA_SECTION_ID);
+    expect(roster.persona.source).toBe('/plugins/product-strategy-team/agents/product-director.md');
+    expect(roster.persona.body).toContain('你是产品总监');
+  });
+
+  it('成员按名取得到，取回来的是一份读得回的专家配置', async () => {
+    const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
+    const source = expertPackageSource(loadExpertRoster(manifest, readerOf()), DEFAULTS);
+
+    expect(await source.list()).toEqual(['requirement-analyst', 'user-researcher']);
+    const text = await source.load('requirement-analyst');
+    const config = parseExpertConfig(text as string, 'requirement-analyst');
+
+    expect(config.description).toBe('requirement-analyst 的一句话');
+    expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
+    expect(config.optionalTools).toEqual(['Skill']);
+  });
+
+  it('主 agent 不在成员名单里：它是被召唤的那一位，不是被派出去的那一位', async () => {
+    const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
+    const source = expertPackageSource(loadExpertRoster(manifest, readerOf()), DEFAULTS);
+
+    expect(await source.list()).not.toContain('product-director');
+    expect(await source.load('product-director')).toBeNull();
+  });
+
+  it('清单没点名的那份草稿：不在名单里，而且连读都没读它', async () => {
+    const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
+    const read = vi.fn(readerOf());
+
+    const source = expertPackageSource(loadExpertRoster(manifest, read), DEFAULTS);
+
+    expect(await source.list()).not.toContain('draft-helper');
+    expect(await source.load('draft-helper')).toBeNull();
+    expect(read.mock.calls.map(([path]) => path)).not.toContain('agents/draft-helper.md');
+  });
+
+  it('点了名却没有定义文件时当场抛，不静默少一个人', () => {
+    const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
+    const missing = { ...FILES };
+    delete (missing as Record<string, string>)['agents/user-researcher.md'];
+
+    expect(() => loadExpertRoster(manifest, readerOf(missing))).toThrowError(ExpertError);
+  });
+
+  it('单专家包（agents 是数组）一个成员都没有，只有一份人格', async () => {
+    const manifest = parseExpertPackage(
+      '/plugins/ui-designer/expert.json',
+      JSON.stringify({
+        name: 'ui-designer',
+        expertType: 'agent',
+        agentName: 'ui-designer',
+        agents: ['./agents/ui-designer.md'],
+      }),
+    );
+    const roster = loadExpertRoster(
+      manifest,
+      readerOf({ 'agents/ui-designer.md': agentFile('ui-designer', '你是 UI 设计师。') }),
+    );
+
+    expect(roster.persona.body).toContain('你是 UI 设计师');
+    expect(await expertPackageSource(roster, DEFAULTS).list()).toEqual([]);
+  });
+
+  it('agents 字段缺席时照样装得起来（software-company 的实物形态）', () => {
+    const manifest = parseExpertPackage(
+      SOURCE,
+      JSON.stringify({
+        name: 'software-company',
+        expertType: 'team',
+        agentName: 'software-team-lead',
+        teamInfo: { leadAgent: 'software-team-lead', memberAgents: ['software-engineer'] },
+      }),
+    );
+    const roster = loadExpertRoster(
+      manifest,
+      readerOf({
+        'agents/software-team-lead.md': agentFile('software-team-lead', '你是交付总监。'),
+        'agents/software-engineer.md': agentFile('software-engineer', '你写代码。'),
+      }),
+    );
+
+    expect(roster.members.map((one) => one.name)).toEqual(['software-engineer']);
+  });
+
+  it('部署缺省的工具白名单为空时当场抛：一个工具都没有的成员派出去也干不了活', () => {
+    const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
+    const roster = loadExpertRoster(manifest, readerOf());
+
+    expect(() => expertPackageSource(roster, { tools: [] })).toThrowError(ExpertError);
+  });
+});

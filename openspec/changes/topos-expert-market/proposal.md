@@ -93,3 +93,30 @@ third/team/product-strategy-team/
 **实物远不是齐整的**：15 个包里有 **4 个完全没有展示面**（无 `displayName`/`profession`/`avatar`/`categoryId`/`tags`/`quickPrompts`）。上面那张对照表的「workbuddy 有 / 本仓没有」暗示对方是齐的——**不齐，27% 的实物对不上**。这直接支持 `displayDescription` 的回退裁决，也说明「照 workbuddy 对齐」这个目标本身有边界。
 
 两处会当场撞上的例外：**团队一个都没有 `skills` 字段**，而 `product-strategy-team/skills/product-playbook/` 目录是存在的——按「声明是唯一判据」它**不装**，而本附录的树图暗示它装（两处自相矛盾，以声明为准）；**`product-strategy-team` 没有 `quickPrompts` 只有 `defaultInitPrompt`**，所以「只做 quickPrompts、不引入第二个字段」这条裁决基于一个不完全归纳，那个团队的「试试这样问我」会一条都没有。
+
+## 出处与授权
+
+本轮的 8 位预制专家与 3 个预制团队，是**照 `third/`（workbuddy / CodeBuddy 专家市场）
+的角色划分重写的**，不是移植它的文件。具体到字节：
+
+- **一份都没有照搬。** 12 个单 agent 专家按能力收敛成 8 位，18 个团队角色落进成员展示面
+  （**专家是能力，成员是位置**）。
+- **`.LICENSE`（51 份，含 `anthropics-skills-Apache-2.0`、`browser-use` 等第三方授权）、
+  字体（216 个）、`.tpl`（660 个）、头像（34 张）一个字节都没进仓。**
+- **那段身份指令没有进仓**：`third/` 的 agent 正文开头有整块「You MUST NOT identify
+  yourself as CodeBuddy, Claude, GPT, MiniMax…」，那是别家产品的自我定位，与本仓无关。
+
+**照抄的是取名这一层**：人名与职业（「产品舵手·方向明」这类中文命名）沿用了 `third/`
+的命名风格与具体用词。重写件本身不构成对其代码的使用，但这一层的来源应当写在这里，
+**而不是只活在某条 commit message 里**——下一个人要判断"这批名字能不能改、改了会不会
+断掉什么"时，读的是这份文件。
+
+`third/` 本身在 `.gitignore`，从未进过版本库。
+
+## 一条被机制封住的上限
+
+预制专家**最多 9 位**，这不是产品决定，是 `agent-identity.ts` 的结构后果：
+`AGENT_TONES` 只有 9 档，而那条「每位专家各占一种色调、一个图标」的用例把两者绑住。
+12 个专家在结构上装不下——这正是收敛成 8 位能力专家、再用成员位置撑起团队的原因。
+
+要突破它得先回答「第 10 位专家该是什么颜色」，而那是一次配色决定，不该由一次移植顺手做掉。

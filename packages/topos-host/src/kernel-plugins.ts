@@ -40,12 +40,15 @@
  */
 import {
   bootKernelPlugins,
+  collectExpertPackages,
   createKernelPluginRegistry,
   type KernelPluginExpertContribution,
   type KernelPluginOutcome,
+  type LoadedExpertPackage,
   type ToolExtension,
 } from '@topos/core';
 
+import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
 import type { ToposHost } from './host.js';
 
 interface BootState {
@@ -60,6 +63,14 @@ interface BootState {
    * 现象是**不响**——插件页上它好好的，模型手上没有那个专家。
    */
   readonly experts: KernelPluginExpertContribution[];
+  /**
+   * 累积的**专家包**：主 agent 的正文、成员的定义、声明过的自带技能目录。
+   *
+   * 与 `experts` 分开存不是形式：那一份是「模型按名派得动的东西」，这一份还含着
+   * 两样它装不下的——**主 agent 的人格**（走 `AgentConfig.expert.definition`）与
+   * **自带技能**（走命名空间那一层）。合成一份的话，第 5 步那个数字就没有出处。
+   */
+  readonly expertPackages: LoadedExpertPackage[];
   /** 串行队列的尾巴。**自己永不 reject**，否则一次失败会把此后每一轮都堵死。 */
   tail: Promise<unknown>;
   /** 全量那一轮的承诺。有值即"这个进程已经全量装过了"。 */
@@ -77,6 +88,7 @@ function stateOf(host: ToposHost): BootState {
     loaded: new Set(),
     tools: [],
     experts: [],
+    expertPackages: [],
     tail: Promise.resolve(),
   };
   states.set(host, fresh);
@@ -122,6 +134,24 @@ async function bootOnce(
   }
   state.tools.push(...registry.toolExtensions);
   state.experts.push(...registry.expertSources);
+  /*
+   * **顺带问一句「你带专家包吗」**（`topos-expert-market` 第 4 步）。
+   *
+   * 只问这一轮**真的装起来了**的那些包：没批过的包一个字节都不该被读，包括它的
+   * `expert.json`——那份清单里的名字会出现在模型面前，主 agent 的正文还会替换掉
+   * 人格那一节。挂在同一轮而不是另起一次发现，因此不多算一遍摘要、也不多问一次授信。
+   */
+  const found = await collectExpertPackages({
+    packages: result.packages.map((pkg) => ({ id: pkg.manifest.id, root: pkg.root })),
+    defaults: EXPERT_PACKAGE_DEFAULTS,
+  });
+  for (const one of found.rejected) {
+    // **坏一个不让其余从列表上消失，但留一条痕**：静默跳过等于这个专家人间蒸发，
+    // 而用户以为他装上了。
+    say(`[topos-host] EXPERT_PACKAGE_INVALID ${one.pluginId}：${one.reason}`);
+  }
+  state.experts.push(...found.expertSources);
+  state.expertPackages.push(...found.packages);
   return result.outcomes;
 }
 
@@ -154,6 +184,20 @@ export function kernelPluginExpertsOf(
     await bootOnce(host, state);
   });
   return state.full.then(() => Object.freeze([...state.experts]));
+}
+
+/**
+ * 这台机器上装着的**专家包**。与上面两问走同一轮装配（同一个 `state.full` 承诺）。
+ *
+ * 消费者有两个，各取所需：`run-wiring.ts` 取自带技能（第 5 步的作用域），
+ * `control.ts` 取那个数字（技能页上「另有 N 个技能随已装专家提供」）。
+ */
+export function kernelExpertPackagesOf(host: ToposHost): Promise<readonly LoadedExpertPackage[]> {
+  const state = stateOf(host);
+  state.full ??= enqueue(state, async () => {
+    await bootOnce(host, state);
+  });
+  return state.full.then(() => Object.freeze([...state.expertPackages]));
 }
 
 /**

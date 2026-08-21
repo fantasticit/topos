@@ -55,7 +55,9 @@ import {
   skillPromptFlags,
   skillPromptVars,
   skillToolExtension,
+  skillsFollowingSummon,
   workspaceSkillSource,
+  type SkillSource,
 } from '@topos/plugin-skill';
 import {
   SUBAGENT_CONFIG_KEY,
@@ -96,7 +98,12 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import { readDisabledCapabilities } from './capability-state.js';
 import { autoCompactEnabled, readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
-import { kernelPluginExpertsOf, kernelPluginToolsOf } from './kernel-plugins.js';
+import {
+  kernelExpertPackagesOf,
+  kernelPluginExpertsOf,
+  kernelPluginToolsOf,
+} from './kernel-plugins.js';
+import { expertSkillContributionsOf } from './expert-package-skills.js';
 import { HostError } from './errors.js';
 import { capabilityEnabledSet, type ToposHost } from './host.js';
 import { readSessionTeam, writeSessionTeam } from './session-team.js';
@@ -298,6 +305,19 @@ interface WiringFacts {
    * **顺序与撞车的处置在 core 的 `composition/plugin-experts.ts`**，两个组合根共用一份。
    */
   readonly experts: ExpertSource;
+  /**
+   * 这一次装配面对的那批**技能**：常规三层，加上**被召唤的那一位**自带的那些
+   * （`topos-expert-market` 第 5 步）。
+   *
+   * 放在 facts 上是因为有两个消费者，而它们必须是同一份：`Skill` 那件工具按它取
+   * 正文，`{{skillCatalog}}` 那一节按它算清单。两处各拼一遍的现象是「清单里有、
+   * `Skill` 取不到」——那不报错。
+   *
+   * **没召唤时它逐字就是 `workspaceSkillSource(workspace)` 那个对象**
+   * （`skillsFollowingSummon` 原样返回入参），因此一台没装专家包的机器上，
+   * 这条改动一个字节的行为都没变。
+   */
+  readonly skills: SkillSource;
 }
 
 async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
@@ -330,8 +350,22 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     input.workspace.experts,
     await kernelPluginExpertsOf(input.host),
   );
+  /*
+   * **自带技能跟着主人走**（第 5 步）。「这一段带着谁」读的是会话上那一个字段
+   * （`session-team.ts`）——第 8 步的裁决正是「召唤与团队互斥，落在同一个字段上」，
+   * 因此这里读它不是占位，而是那个字段此刻的全部含义。
+   *
+   * 没召唤 / 召唤的那位不带技能时，`skillsFollowingSummon` **原样返回**入参那个
+   * 来源：这台机器上的行为与这条改动之前逐字相同。
+   */
+  const summoned = await readSessionTeam(input.workspace, input.sessionId, input.host.env);
   return {
     experts,
+    skills: skillsFollowingSummon(
+      workspaceSkillSource(input.workspace),
+      expertSkillContributionsOf(await kernelExpertPackagesOf(input.host)),
+      summoned,
+    ),
     work: enabled.has('work'),
     workflow: enabled.has('workflow'),
     subagent: enabled.has('subagent'),
@@ -504,9 +538,11 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
      * **技能无条件装上**，与它从前在 `DEFAULT_TOOL_NAMES` 里当第一项逐字同义。
      * 桌面客户端的「安装技能」界面、`skill.*` 那几条 RPC 与模型手里的 `Skill`
      * 说的是同一件事——关掉它等于让界面装得进技能、模型却看不见。
-     * 空配置即取插件自己的三层叠加缺省（`<ws>/skills` > `<home>/skills` > 包自带）。
+     * **来源显式给**（`facts.skills`）：常规三层之外还要带上被召唤那位自带的技能
+     * （第 5 步）。不给的话插件会自建那三层，而那一份**看不见专家包**——现象是
+     * 「召唤了他，清单里有他的技能，`Skill` 说没有这个技能」。
      */
-    [SKILL_CONFIG_KEY]: {},
+    [SKILL_CONFIG_KEY]: { skills: facts.skills },
     /*
      * **视觉：给了端口才装**。端口就是那个开关——`@topos/plugin-vision` 按端口上有哪几个
      * 方法决定装哪几件工具，提示词标志读的也是同一个端口，因此工具面与提示词面不可能分岔。
@@ -610,7 +646,7 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
    * 漏递它**不响**：那一节照常渲染，清单被插件那句兜底话顶掉，模型于是
    * "知道有技能这回事，但一个名字都看不到"。
    */
-  const skillCatalog = await skillCatalogOf(workspaceSkillSource(input.workspace));
+  const skillCatalog = await skillCatalogOf(facts.skills);
   return {
     toolExtensions: [
       ...(facts.work ? [workToolExtension()] : []),
