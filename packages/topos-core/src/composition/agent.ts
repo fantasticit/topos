@@ -211,7 +211,15 @@ async function recordPrompt(
      * 与标志那一侧的 `promptFlagsOf` 同一形态。插件的变量走 `extraVars`，
      * 重名当场拒绝（`assertNoShadowedVars`）——核心闭集不许被悄悄改写。
      */
-    vars: promptVarsOf({ workspaceRoot: workspace.scope.root }),
+    /*
+     * **环境表递进去只为一件事**：从中取出运行时清单摆进提示词。
+     * 从前那一节写的是「这台机器上有什么，看 `TOPOS_RUNTIMES`」——而模型看不了
+     * 环境变量，实测它把那串大写字母当文件去读，然后停下来说"环境未知"。
+     */
+    vars: promptVarsOf({
+      workspaceRoot: workspace.scope.root,
+      ...(config.env === undefined ? {} : { env: config.env }),
+    }),
     ...(config.promptContext?.flags === undefined
       ? {}
       : { extraFlags: config.promptContext.flags }),
@@ -303,7 +311,16 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
        * 于是加一个能力块就要改这一行，而"谁在链条外层"这件事只能靠读代码顺序推出来。
        * 现在由 `composition/interceptors.ts` 的注册表按显式 order 回答。
        */
-      const detach = attachRunInterceptors({ run, config }, installed.interceptors);
+      /*
+       * **缓存基线跟着递下去**：这张表上唯一一条改写历史前部的拦截器（自动压缩）
+       * 必须能承认自己动过前缀，否则守卫会把压缩之后的第一次模型调用当场打死。
+       * 递的是 `model.cache`（只有 `rebase` 那一个动作），不是整个客户端——
+       * 拦截器没有理由拿本次运行的客户端去发调用，那只会再污染一次同一个基线。
+       */
+      const detach = attachRunInterceptors(
+        { run, config, cache: model.cache },
+        installed.interceptors,
+      );
       try {
         /*
          * **认领源在这里合成，不在宿主那边。**

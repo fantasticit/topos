@@ -19,7 +19,12 @@ import { BUILTIN_PROMPTS_DIR, promptFlagsOf, type PromptFlags } from '@/composit
 import { assemblePrompt, loadPromptSections } from '@/prompt';
 import { createNodePromptFileSystem } from '@/node/prompt-fs';
 
-const VARS = { workspaceRoot: '/tmp/ws', skillCatalog: '- 某技能', expertCatalog: '- 某专家' };
+const VARS = {
+  workspaceRoot: '/tmp/ws',
+  runtimeInventory: '- node：/usr/bin/node',
+  skillCatalog: '- 某技能',
+  expertCatalog: '- 某专家',
+};
 
 function off(): PromptFlags {
   return promptFlagsOf({ tools: [] });

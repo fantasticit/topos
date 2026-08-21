@@ -22,6 +22,7 @@ afterEach(async () => {
  */
 const VARS = {
   workspaceRoot: '/tmp/ws',
+  runtimeInventory: '- node：/usr/bin/node',
   expertCatalog: '- 某专家',
 };
 

@@ -165,7 +165,7 @@ describe('核心节机检', () => {
      * 本条断言的是核心那几节的 id 顺序，与那一节在不在无关。
      */
     const flags = promptFlagsOf({});
-    const vars = { workspaceRoot: '/tmp/ws' };
+    const vars = { workspaceRoot: '/tmp/ws', runtimeInventory: '- node：/usr/bin/node' };
     const first = assemblePrompt(sections, { flags, vars });
     const second = assemblePrompt(sections, { flags, vars });
 

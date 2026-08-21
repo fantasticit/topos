@@ -96,7 +96,7 @@ describe('拦截器按显式 order 展开', () => {
     const offFirst = spy('topos-test.registered-first-order-999', 999);
     const offSecond = spy('topos-test.registered-second-order-1', 1);
     const { runtime, run } = await fixture('interceptor-order');
-    const detach = attachRunInterceptors({ run, config: {} as AgentConfig });
+    const detach = attachRunInterceptors({ run, config: {} as AgentConfig, cache: undefined });
 
     await fireStep(runtime, { runId: 'r1', sessionId: 's1' });
 
@@ -207,7 +207,7 @@ describe('撤销句柄', () => {
         ),
     };
 
-    const detach = attachRunInterceptors({ run, config }, [sample]);
+    const detach = attachRunInterceptors({ run, config, cache: undefined }, [sample]);
     const during = runtime.registry.events.listenerCount(AGENT_PRE_STEP);
     detach();
 

@@ -14,14 +14,32 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { BUILTIN_PROMPTS_DIR, promptFlagsOf, type PromptFlags } from '@core/composition';
+import {
+  BUILTIN_PROMPTS_DIR,
+  PROMPT_VAR_NAMES,
+  promptFlagsOf,
+  type PromptFlags,
+} from '@core/composition';
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
 import { assemblePrompt, loadPromptSections } from '@core/prompt';
 
 import { APPROVAL_PROMPT_FLAG, WORK_PROMPTS_DIR, WORK_PROMPT_FLAG } from '@/runtime';
 
-// `workspaceRoot` 是 core 闭集里仅剩的那一个变量；专家清单随子代理走，给个假值即可。
-const VARS = { workspaceRoot: '/tmp/ws', expertCatalog: '- 某专家' };
+/*
+ * **从 core 导出的闭集派生，不抄一份名单。**
+ *
+ * 此前这里写的是 `{ workspaceRoot: '/tmp/ws' }`，注释还说「core 闭集里仅剩的那一个」。
+ * core 后来加了 `runtimeInventory`，这三条用例当场全红——而红的原因与它们要守的东西
+ * （本包那两节跟着标志开关）毫无关系。抄一份名单的代价就是这个：**核心加一个变量，
+ * 每个插件包各红一次，而每一次都得有人去读一遍才知道与自己无关。**
+ *
+ * 派生之后这几条只对「本包的节」负责。`expertCatalog` 不在闭集里（它随子代理那一节走），
+ * 所以单列。
+ */
+const VARS = {
+  ...Object.fromEntries(PROMPT_VAR_NAMES.map((name) => [name, `<${name}>`])),
+  expertCatalog: '- 某专家',
+};
 
 function off(): PromptFlags {
   return promptFlagsOf({ tools: [] });

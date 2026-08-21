@@ -32,15 +32,19 @@
  * 闭集的判据是"core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走）。
  * 三处都用 `promptContext.vars` 递真值，闸二保证核心不会拿一个兜底值把它压掉。
  * 这几行从闭集里删掉的同时，编译器逼着把 `promptVarsOf` 里对应的产出一起删——
- * 那正是这个设计要的东西。**闭集因此只剩 `workspaceRoot` 一个**。
+ * 那正是这个设计要的东西。**闭集因此只剩 `workspaceRoot` 与 `runtimeInventory`
+ * 两个**——后者留在核心，是因为插值它的 `20-tools.md` 是核心的节，且它讲的正是
+ * 工具纪律本身：不知道有没有 npm，就不该按"有 npm"去做事。
  */
+import { AGENT_RUNTIMES_ENV, describeRuntimeInventory } from '../node/agent-env.js';
+
 /**
  * core 自己的 `prompts/` 里插值到的全部变量名。**闭集**。
  *
  * 顺序无所谓（静态那道闸两侧都排序后比较），但**每一行都要有一个真的用它的节**：
  * 多一个 = 上面第二条那个不响的形态，少一个 = `MISSING_VAR`。
  */
-export const PROMPT_VAR_NAMES = ['workspaceRoot'] as const;
+export const PROMPT_VAR_NAMES = ['workspaceRoot', 'runtimeInventory'] as const;
 
 export type PromptVarName = (typeof PROMPT_VAR_NAMES)[number];
 
@@ -65,6 +69,17 @@ export type PromptVars = Record<PromptVarName, string>;
 export interface PromptVarSources {
   /** 工作区根。**全局只此一份事实**（design §2），因此没有兜底。 */
   readonly workspaceRoot: string;
+  /**
+   * `Bash` 子进程的环境表，**只为从中取出运行时清单**（`TOPOS_RUNTIMES`）。
+   *
+   * 取自同一份表而不是另探一遍，是这里唯一说得通的做法：清单说的是"受限进程真正
+   * 会执行到哪个文件"，而那取决于那张表上的 `PATH`。另算一遍必然与实际不符，
+   * 且不符的现象只是模型一路撞 `command not found`。
+   *
+   * **有兜底**（与 `workspaceRoot` 不同）：没给环境表的装配是合法的，那时如实说
+   * "本次没拿到清单"，而不是编一份。
+   */
+  readonly env?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -77,5 +92,8 @@ export interface PromptVarSources {
  * 加一个名字而不给产出，立刻少一个必填属性。两个方向都编译不过。
  */
 export function promptVarsOf(sources: PromptVarSources): PromptVars {
-  return { workspaceRoot: sources.workspaceRoot };
+  return {
+    workspaceRoot: sources.workspaceRoot,
+    runtimeInventory: describeRuntimeInventory(sources.env?.[AGENT_RUNTIMES_ENV]),
+  };
 }

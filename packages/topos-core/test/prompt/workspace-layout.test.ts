@@ -34,7 +34,7 @@ async function alwaysOnText(): Promise<string> {
   const sections = await loadPromptSections(createNodePromptFileSystem(), BUILTIN_PROMPTS_DIR);
   return assemblePrompt(sections, {
     flags: CLOSED_OFF,
-    vars: { workspaceRoot: '/tmp/ws' },
+    vars: { workspaceRoot: '/tmp/ws', runtimeInventory: '- node：/usr/bin/node' },
   }).text;
 }
 
@@ -60,7 +60,7 @@ describe('工作区目录约定', () => {
 
     const ids = assemblePrompt(sections, {
       flags: CLOSED_OFF,
-      vars: { workspaceRoot: '/tmp/ws' },
+      vars: { workspaceRoot: '/tmp/ws', runtimeInventory: '- node：/usr/bin/node' },
     }).sections.map((section) => section.id);
 
     expect(ids).toContain('workspace');

@@ -107,7 +107,7 @@ describe('工作项焦点的生产侧', () => {
       events: (event: AgentEvent) => emitted.push(event),
     } as unknown as AgentConfig;
 
-    const detach = attachRunInterceptors({ run, config });
+    const detach = attachRunInterceptors({ run, config, cache: undefined });
     await fireStep(runtime);
 
     /*
@@ -129,7 +129,7 @@ describe('工作项焦点的生产侧', () => {
       events: (event: AgentEvent) => emitted.push(event),
     } as unknown as AgentConfig;
 
-    const detach = attachRunInterceptors({ run, config });
+    const detach = attachRunInterceptors({ run, config, cache: undefined });
     await fireStep(runtime);
     await fireStep(runtime);
 
@@ -148,7 +148,7 @@ describe('工作项焦点的生产侧', () => {
       events: (event: AgentEvent) => emitted.push(event),
     } as unknown as AgentConfig;
 
-    const detach = attachRunInterceptors({ run, config });
+    const detach = attachRunInterceptors({ run, config, cache: undefined });
     await fireStep(runtime);
     items = [itemOf('w1', '正在做的事', 'done'), itemOf('w2', '下一件事', 'in_progress')];
     await fireStep(runtime);
@@ -166,7 +166,7 @@ describe('工作项焦点的生产侧', () => {
       events: (event: AgentEvent) => emitted.push(event),
     } as unknown as AgentConfig;
 
-    const detach = attachRunInterceptors({ run, config });
+    const detach = attachRunInterceptors({ run, config, cache: undefined });
     await fireStep(runtime);
 
     expect(focusIds(emitted)).toEqual([]);

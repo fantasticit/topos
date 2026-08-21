@@ -97,7 +97,7 @@ const CONFIG = {
 describe('工作项视图的注入器只管自己那次运行', () => {
   it('自己那一步：视图落进自己的会话日志', async () => {
     const { runtime, session, run } = await fixture('work-inject-own', 'r1', 's1');
-    const detach = workInjectionInterceptor.attach({ run, config: CONFIG });
+    const detach = workInjectionInterceptor.attach({ run, config: CONFIG, cache: undefined });
 
     await fireStep(runtime, { runId: 'r1', sessionId: 's1' });
 
@@ -115,7 +115,7 @@ describe('工作项视图的注入器只管自己那次运行', () => {
    */
   it('并发的另一次运行触发同一个拦截点时，本会话的日志一条都不多', async () => {
     const { runtime, session, run } = await fixture('work-inject-other', 'r1', 's1');
-    const detach = workInjectionInterceptor.attach({ run, config: CONFIG });
+    const detach = workInjectionInterceptor.attach({ run, config: CONFIG, cache: undefined });
 
     await fireStep(runtime, { runId: 'r-other', sessionId: 's-other' });
 

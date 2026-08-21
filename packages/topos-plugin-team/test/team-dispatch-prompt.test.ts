@@ -23,7 +23,7 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BUILTIN_PROMPTS_DIR, promptFlagsOf } from '@core/composition';
+import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/composition';
 
 import { memberWakeupTextOf } from '@/member-claim';
 import { teamPromptVars } from '@/prompt';
@@ -51,7 +51,12 @@ const CONFIG: TeamConfig = {
 };
 
 /** 与 `agent.ts` 装配时同一套：缺变量 `renderTemplate` 会抛，所以这几个必须给全。 */
-const BASE_VARS = { workspaceRoot: '/tmp/ws', skillCatalog: '（无）', expertCatalog: '（无）' };
+/* core 那一半从导出的闭集派生，理由见 `team-charter-in-prompt.test.ts`。 */
+const BASE_VARS = {
+  ...Object.fromEntries(PROMPT_VAR_NAMES.map((name) => [name, `<${name}>`])),
+  skillCatalog: '（无）',
+  expertCatalog: '（无）',
+};
 
 async function assembleWith(team: TeamConfig | undefined) {
   /*

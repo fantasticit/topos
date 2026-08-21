@@ -18,7 +18,7 @@
  */
 import { assemblePrompt, loadPromptSections } from '@core/prompt';
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
-import { BUILTIN_PROMPTS_DIR, promptFlagsOf } from '@core/composition';
+import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/composition';
 
 import { teamPromptVars } from '@/prompt';
 import { TEAM_CONFIG_KEY, TEAM_PROMPTS_DIR, teamPromptFlags } from '@/runtime';
@@ -38,9 +38,15 @@ const CONFIG: TeamConfig = {
   ],
 };
 
-/** 与 `agent.ts` 装配时同一套：缺变量 `renderTemplate` 会抛，所以这几个必须给全。 */
+/*
+ * 与 `agent.ts` 装配时同一套：缺变量 `renderTemplate` 会抛，所以必须给全。
+ *
+ * **core 那一半从导出的闭集派生，不抄名单**：核心加一个变量（真发生过，`runtimeInventory`），
+ * 抄了名单的每个插件包各红一次，而红的原因与它们要守的东西毫无关系。
+ * `skillCatalog` / `expertCatalog` 不在闭集里（各自随插件那一节走），所以单列。
+ */
 const BASE_VARS = {
-  workspaceRoot: '/tmp/ws',
+  ...Object.fromEntries(PROMPT_VAR_NAMES.map((name) => [name, `<${name}>`])),
   skillCatalog: '（无）',
   expertCatalog: '（无）',
 };

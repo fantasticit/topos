@@ -11,6 +11,7 @@ import {
   BUILTIN_PROMPTS_DIR,
   createBuiltinExperts,
   expertCatalogOf,
+  PROMPT_VAR_NAMES,
   promptFlagsOf,
   type PromptFlags,
 } from '@core/composition';
@@ -25,8 +26,11 @@ import {
 } from '@/runtime';
 import { SUBAGENT_RETRY_OF_FIELD } from '@/tools';
 
-// `workspaceRoot` 是 core 闭集里仅剩的那一个变量；专家清单随子代理走，给个假值即可。
-const VARS = { workspaceRoot: '/tmp/ws' };
+/*
+ * **从 core 导出的闭集派生，不抄一份名单**（理由与 `@topos/plugin-work` 那份逐字相同：
+ * 核心加一个变量，每个抄了名单的插件包各红一次，而红的原因与它们要守的东西无关）。
+ */
+const VARS = Object.fromEntries(PROMPT_VAR_NAMES.map((name) => [name, `<${name}>`]));
 
 function off(): PromptFlags {
   return promptFlagsOf({ tools: [] });
