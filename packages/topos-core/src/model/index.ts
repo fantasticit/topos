@@ -87,6 +87,7 @@ export type {
   CacheAssembler,
   CacheAssemblerOptions,
   CacheAssemblyInput,
+  CacheBaseline,
   CacheTelemetryInput,
 } from './cache.js';
 export {

@@ -32,6 +32,7 @@
  * （`test/composition/seam-construction.test.ts` 那两道闸一个字没动）。能力块能做的
  * 只有"在既有的运行上挂一条策略"。
  */
+import type { CacheBaseline } from '../model/index.js';
 import { combineDisposers, createDisposer, type Disposer } from '../registry/index.js';
 
 import type { AgentConfig } from './agent.js';
@@ -49,6 +50,19 @@ import type { RunContext } from './run.js';
 export interface RunInterceptorContext {
   readonly run: RunContext;
   readonly config: AgentConfig;
+  /**
+   * 本次运行那个模型客户端的缓存基线，**只够用来承认一次合法的前部变更**。
+   *
+   * 它不是"又一个只为一块能力开的洞"（上面那个 `subagents` 是），而是这张表上
+   * **唯一一条改写历史的拦截器**（自动压缩，order 25）与持有基线的人之间的通路：
+   * 压缩把最早那一段换成摘要，守卫看到的却只是"第 1 段被改写了"，于是抛
+   * `MODEL_CACHE_PREFIX_MUTATED` 把这一步打死——而那个码归 `fatal`，一次都不重试。
+   * 现象是：对话一长到触发阈值，自动压缩每次都把当前这一步炸掉。
+   *
+   * **必填但可为 `undefined`**：给的是 `CacheBaseline | undefined` 而不是可选字段，
+   * 于是"这次装配没有缓存基线"必须被写出来一次，而不是靠忘了写来表达。
+   */
+  readonly cache: CacheBaseline | undefined;
 }
 
 /** 一条挂在运行上的拦截器。 */

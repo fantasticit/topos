@@ -71,7 +71,11 @@ function attachSpill({ run, config }: RunInterceptorContext): Disposer | undefin
  * **压缩看配置，`notify` 模式下整条不装**：压不压由收到提醒事件的人决定，
  * 那条路径不在本包里。
  */
-function attachContextCompaction({ run, config }: RunInterceptorContext): Disposer | undefined {
+function attachContextCompaction({
+  run,
+  config,
+  cache,
+}: RunInterceptorContext): Disposer | undefined {
   const context = contextConfigOf(config);
   if (context === undefined || context.mode !== 'auto') {
     return undefined;
@@ -83,6 +87,14 @@ function attachContextCompaction({ run, config }: RunInterceptorContext): Dispos
     // `modelClientOf` 上：缓存装配器会为一条会话钉一个前缀基线，而每次压缩发出的
     // 前缀都不一样，复用主对话那个客户端会让第二次压缩必然撞守卫而失败。
     llm: modelClientOf(run, { ...config, cache: false }),
+    /*
+     * **压完要跟主对话那个客户端认账**。摘要一落盘，历史前部就换了内容，而缓存守卫
+     * 只看得见「第 1 段被改写了」——它抛的 `MODEL_CACHE_PREFIX_MUTATED` 归 `fatal`，
+     * 一次都不重试，于是自动压缩每触发一次就把当前这一步的模型调用打死一次。
+     * 基线由 core 经拦截器上下文递进来（`RunInterceptorContext.cache`）：
+     * 本包造不出、也不该造那个客户端。
+     */
+    ...(cache === undefined ? {} : { onHistoryRewritten: () => cache.rebase() }),
     model: context.summaryModel ?? config.modelName,
     lifecycleId: context.lifecycleId,
     limitTokens: context.limitTokens,

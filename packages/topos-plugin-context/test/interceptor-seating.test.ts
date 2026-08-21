@@ -51,6 +51,8 @@ function contextOf(extensions: Readonly<Record<string, unknown>>): RunIntercepto
       session: { workspace: { process } },
     } as unknown as RunInterceptorContext['run'],
     config: { modelName: 'test-model', extensions } as unknown as AgentConfig,
+    // 这条用例问的是"装不装"，没有真客户端也就没有基线可重设——**降级形态本身也在被测**。
+    cache: undefined,
   };
 }
 

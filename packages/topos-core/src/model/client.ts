@@ -15,7 +15,12 @@
 import type { Usage } from '../protocol/events.js';
 import type { ModelMessage } from '../session/types.js';
 
-import { CACHE_TELEMETRY_KEYS, cacheTelemetryFields, type CacheAssembler } from './cache.js';
+import {
+  CACHE_TELEMETRY_KEYS,
+  cacheTelemetryFields,
+  type CacheAssembler,
+  type CacheBaseline,
+} from './cache.js';
 import type { ModelRateLimiter, RateLimitQueueInfo } from './rate-limit.js';
 import { accumulateUsage, finalizeResult } from './result.js';
 import { callWithRetry, type RetryAttemptInfo, type RetryOptions } from './retry.js';
@@ -113,6 +118,19 @@ export interface ModelCallOutcome {
 
 export interface ModelClient {
   call(request: ModelCallRequest, options?: ModelCallOptions): Promise<ModelCallOutcome>;
+  /**
+   * 本客户端的缓存基线，**只转出「承认一次合法前部变更」这一个动作**（`CacheBaseline`）。
+   *
+   * 它必须转出来，因为改写历史前部的那些人不在本模块里：自动压缩把最早一段换成摘要，
+   * 那是一次已知且合法的失效，而守卫看到的只是"第 1 段被改写了"，于是抛错终止。
+   * 没有这个口子，改写方与持有基线的人之间根本没有通路——本仓真出过这个形态：
+   * 自动压缩一触发，当前这一步的模型调用当场炸，且 `MODEL_CACHE_PREFIX_MUTATED`
+   * 归 `fatal`，一次都不重试。
+   *
+   * **不装缓存的客户端这里是 `undefined`**，照 `preview.seam` 那条样板：不接的结果是
+   * 明确的降级（没有基线要重设），不是错误。
+   */
+  readonly cache?: CacheBaseline | undefined;
 }
 
 /**
@@ -482,6 +500,9 @@ export function createModelClient(client: ModelClientOptions): ModelClient {
   // 一个客户端一份：判重要跨得过多次调用（见 `createQueueGate`）。
   const gate = createQueueGate(client);
   return {
+    // 只转出 `rebase`：装配与降级仍然只归本模块（见 `ModelClient.cache` 的说明）。
+    ...(client.cache === undefined ? {} : { cache: { rebase: () => client.cache?.rebase() } }),
+
     async call(request: ModelCallRequest, call: ModelCallOptions = {}): Promise<ModelCallOutcome> {
       if (client.transport.stream === undefined && client.transport.complete === undefined) {
         throw new ModelError(
