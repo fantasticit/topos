@@ -31,7 +31,7 @@ import type { AgentEvent } from '@core/protocol/events';
 import type { SessionEvent } from '@core/session/types';
 import { PRESENTATION_FIELD } from '@topos/core/extension';
 
-import { MEMORY_INJECTED_DISPLAY_TYPE } from '@/display';
+import { MEMORY_INJECTED_DISPLAY_TYPE, memoryInjectionDisplayEvent } from '@/display';
 import { attachMemoryInjection, createMemoryStoreFor } from '@/runtime';
 
 import { dropHome, makeHome } from './support/composition';
@@ -208,5 +208,43 @@ describe('注入进上下文的记忆在转录里看得见', () => {
 
     expect(made.events).toEqual([]);
     expect(injectedCount(await made.logged())).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * **「谁写的」这一栏必须分得出来，因为它有实际后果：用户手写的记忆删不掉。**
+ *
+ * 卡片上不标出来的话，用户看到一条不合适的记忆、让模型删掉、模型删不掉——而屏幕上
+ * 没有任何东西说得出为什么。这一栏就是那句话。
+ *
+ * 补这条不是为了凑覆盖率：`labelOfSource` 此前**一次都没被跑到**（函数覆盖 75%），
+ * 也就是说「模型记的」与「用户写的」这两个字符串真的印对了没有，没有任何一处在守。
+ */
+describe('记忆卡片标得出谁写的', () => {
+  const cardsOf = (records: Parameters<typeof memoryInjectionDisplayEvent>[0]) => {
+    const event = memoryInjectionDisplayEvent(records);
+    const display = (event as unknown as Record<string, Record<string, unknown>>).payload?.[
+      PRESENTATION_FIELD
+    ] as { blocks: readonly { items?: readonly Record<string, unknown>[] }[] };
+    return display.blocks.flatMap((block) => block.items ?? []);
+  };
+
+  it('模型自己记的与用户手写的标成两句不同的话', () => {
+    const items = cardsOf([
+      { id: 'a', text: '甲', scope: 'user', source: 'model' },
+      { id: 'b', text: '乙', scope: 'user', source: 'user' },
+    ] as never);
+
+    const states = items.map((one) => one.state);
+    // 断「两者不同」而不是断具体文案：文案改一次就得改一次用例，而这条守的是
+    // **区分本身**——两句话变成同一句，用户就再也看不出哪条删得掉。
+    expect(states[0]).not.toBe(states[1]);
+    expect(new Set(states).size).toBe(2);
+  });
+
+  it('没写来源的那条不摆这一栏——空着比编一个默认值强', () => {
+    const items = cardsOf([{ id: 'c', text: '丙', scope: 'user' }] as never);
+
+    expect(items[0]).not.toHaveProperty('state');
   });
 });
