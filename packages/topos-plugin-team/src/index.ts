@@ -1,0 +1,170 @@
+/**
+ * `@topos/plugin-team` —— 专家团：**配置，不是临时组队**。
+ *
+ * 它此前是 `@topos/core` 的 `src/team/` + `src/tools/team-tools.ts` +
+ * `src/tools/team-admin-tools.ts` + `src/composition/{member,member-claim,team,team-prompt}.ts`
+ * + `src/node/team-source.ts` + `prompts/33-team-admin.md` + `prompts/35-team.md`
+ * + `assets/teams/`，一共九处。外置之后 core 那边留下的只有**词汇表**：
+ * `MemberWakeupEvent`（会话事件，协议次版本 15）已经冻进 v1、已经写进历史会话日志；
+ * 协议层的成员三帧同理留在 `@topos/core/protocol`——webview 引的正是它。
+ *
+ * **一条实现、一条投影规则、一个装配字段、一个提示词变量都没留下**：
+ * `ToolSuiteConfig.team` / `teamAdmin`、`AgentConfig.members`、
+ * `WorkspaceContext.teams`、`prompt-flags.ts` 里那两行、`PROMPT_VAR_NAMES` 里那三行、
+ * `BUILTIN_AGENT_EXTENSIONS` 里那一条、`WorkAssignee` 里那一支硬编码的
+ * `{ kind: 'member' }`，全都跟着走了。
+ *
+ * ## 各模块守什么
+ *
+ *  - `types.ts`：形状与词汇表，以及**这一支执行者的信封**（D5：`MEMBER_ASSIGNEE_KIND`）；
+ *  - `parse.ts` / `serialize.ts` / `grammar.ts`：团章的读写；
+ *  - `authority.ts`：编排权，**纯函数**，判定只此一处；
+ *  - `blackboard.ts`：成员之间唯一的间接通道；
+ *  - `member-registry.ts`：会话级的在飞名册（中止信号的主人）；
+ *  - `member.ts`：成员执行体——把一条"指派给某成员"的工作项变成一次真的在跑的运行；
+ *  - `member-claim.ts`：成员落终态之后**把团长叫醒**的那条认领源；
+ *  - `load.ts`：召集之前把团章与它引用的专家全部校验一遍；
+ *  - `prompt.ts`：团章 → 三个模板变量；
+ *  - `runtime.ts`：接进一次运行的那几样。
+ *
+ * ## 它依赖谁
+ *
+ * `@topos/plugin-work`（工作项是成员执行体的账本与编排权的判据）与
+ * `@topos/plugin-subagent`（**「成员不许派子代理」这条规矩的主人是团队**，
+ * 由 `memberAgentConfig` 把子代理那个配置键整个删掉来兑现）。两条依赖都是单向的。
+ *
+ * ## 引它就等于装上了
+ *
+ * 投影规则在 `register.ts` 里**以 import 副作用注册**。组合根还要做五件事：
+ *
+ *  1. `extensions[TEAM_CONFIG_KEY]`（这一轮带着谁）与 `extensions[TEAM_ADMIN_CONFIG_KEY]`
+ *     （能不能召集和组建）——两者**装配条件相反**，见 `runtime.ts` 的文件头；
+ *  2. 把 `teamWorkContribution(team)` 并进 `@topos/plugin-work` 的配置
+ *     （那一支执行者 + 那一道闸）；
+ *  3. `toolExtensions: [teamToolExtension()]`；
+ *  4. `agentExtensions: [teamAgentExtension()]` —— 不给即成员回来时没人叫醒团长；
+ *  5. `promptDirs` 加上 `teamPromptDir()`，`promptContext.flags` 并进
+ *     `teamPromptFlags(config)`、`promptContext.vars` 并进 `teamPromptVarsOf(config)`。
+ *
+ * 另外还要给工作项的执行体注册表登记一条 `MEMBER_ASSIGNEE_KIND` 的执行体
+ * （`createMemberStarter` 造的那个），否则派给成员的项会停在进行中。
+ */
+import './register.js';
+
+export {
+  MEMBER_ASSIGNEE_KIND,
+  TEAM_ERROR_CODES,
+  TEAM_ROLES,
+  TeamError,
+  memberAssignee,
+  memberParamsOf,
+  type BlackboardEntry,
+  type MemberName,
+  type TeamActor,
+  type TeamConfig,
+  type TeamErrorCode,
+  type TeamMember,
+  type TeamName,
+  type TeamRole,
+  type TeamSource,
+  type WorkflowName,
+} from './types.js';
+
+export { assertTeamExpertsExist, parseTeamConfig } from './parse.js';
+export { serializeTeamConfig } from './serialize.js';
+
+/**
+ * 在飞成员的会话级名册。**装配点要它**：成员的中止信号由它给，而不是由团长那一次
+ * 运行给——那正是「团长一收场，派出去的人全被杀」的根因。
+ */
+export {
+  DEFAULT_MEMBER_TIMEOUT_MS,
+  createMemberRegistry,
+  type InFlightMember,
+  type MemberRegistry,
+  type MemberRegistryOptions,
+  type MemberSettlement,
+  type MemberTicket,
+} from './member-registry.js';
+
+export { authorize, type TeamAuthorityContext, type TeamAuthorization } from './authority.js';
+
+export {
+  BLACKBOARD_RECORD_TYPE,
+  DEFAULT_BLACKBOARD_STREAM_ID,
+  openBlackboard,
+  type Blackboard,
+  type BlackboardOptions,
+  type BlackboardPost,
+  type BlackboardQuery,
+  type BlackboardRecord,
+  type PostedEntry,
+} from './blackboard.js';
+
+export {
+  TEAM_TOOL_NAMES,
+  createTeamTools,
+  type TeamToolName,
+  type TeamToolsOptions,
+} from './tools.js';
+export {
+  TEAM_ADMIN_TOOL_NAMES,
+  createTeamAdminTools,
+  type TeamAdminToolName,
+  type TeamAdminToolsOptions,
+} from './admin-tools.js';
+
+/**
+ * 团队成员的执行体。**装配点要它**：把一条"指派给某成员"的工作项变成一次真的在跑的
+ * 运行，是 `assignee → 执行体` 那条路上 `MEMBER_ASSIGNEE_KIND` 那一支的实现。
+ */
+export {
+  createMemberStarter,
+  isMemberSessionId,
+  memberAgentConfig,
+  memberSessionIdOf,
+  type MemberExecution,
+  type MemberOutcome,
+  type MemberStartOptions,
+  type MemberStarter,
+  type MemberStarterOptions,
+} from './member.js';
+
+/** 成员把团长叫醒的那条认领源。装配点不必自己拼，派生运行扩展已经接好了。 */
+export { memberAwareClaim, memberWakeupEvent, memberWakeupTextOf } from './member-claim.js';
+
+export {
+  TEAM_NOT_FOUND_CODE,
+  TeamCompositionError,
+  loadTeam,
+  type TeamLoadOptions,
+} from './load.js';
+export { teamPromptVars, type TeamPromptVars } from './prompt.js';
+
+export { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from './events.js';
+
+export {
+  TEAM_ADMIN_CONFIG_KEY,
+  TEAM_ADMIN_PROMPT_FLAG,
+  TEAM_CONFIG_KEY,
+  TEAM_PLUGIN_ID,
+  TEAM_PROMPTS_DIR,
+  TEAM_PROMPT_FLAG,
+  blackboardFor,
+  createMemberRegistryPool,
+  teamAdminConfigOf,
+  teamAgentExtension,
+  teamConfigOf,
+  teamPromptDir,
+  teamPromptFlags,
+  teamPromptVarsOf,
+  teamToolExtension,
+  teamWorkContribution,
+  type MemberRegistryPool,
+  type MemberRegistryPoolOptions,
+  type TeamAdminRuntimeConfig,
+  type TeamHostConfig,
+  type TeamRuntimeConfig,
+} from './runtime.js';
+
+export { uninstallTeam } from './register.js';

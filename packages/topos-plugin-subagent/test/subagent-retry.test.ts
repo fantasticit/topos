@@ -1,0 +1,183 @@
+/**
+ * 子代理**重发**：失败之后再派一次，账本上不许留下一堆并排的 failed。
+ *
+ * 实测的形态是「工作项堆积」：一个子代理失败，模型换个说法再派一个，于是树上
+ * 同时躺着 failed 与 running 两条；再失败再派，就是三条。界面判「这份清单还在跑」
+ * 与「这次任务办砸了」都靠状态，而三条并排的记录把这两个问题一起弄糊了。
+ *
+ * 提示词层面本来可以写一句「重发成功后把原项改成 cancelled」，但那是**状态流转与
+ * 计数**——模型忘了就没了，而且事后分不清是它没遵守还是机制坏了。因此这里把两件事
+ * 落到工具面：
+ *
+ *  1. **`retry_of` 显式指认**它重发的是哪一条，工具据此把原项改成 `cancelled`
+ *     并写清「已由谁重发」——`failed` 不再留着；
+ *  2. **重发链最多两环**：同一件事第三次重发直接被拒，理由里明说该去找用户。
+ *     链靠 `WorkItem.retryOf` 这个**结构化字段**串起来，不靠解析 `terminalReason`
+ *     那句中文——那句话改一次措辞，计数就永久失效且不会有东西报错。
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { createLocalEventStore } from '@core/store/local/event-store';
+import type { EventStore } from '@core/store/types';
+import { SUBAGENT_CONTAINER_ID, closeSubagentContainer, createSubagentTools } from '@/tools';
+import type { Tool, ToolContext } from '@core/tools/types';
+import { createSubagentRegistry, type SubagentLaunch } from '@/registry';
+import { applyWorkOperation } from '@topos/plugin-work';
+import { createWorkStore } from '@topos/plugin-work';
+import type { WorkId, WorkItem, WorkStore } from '@topos/plugin-work';
+
+const roots: string[] = [];
+const CTX = {} as ToolContext;
+
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
+
+interface Harness {
+  readonly start: Tool;
+  readonly work: WorkStore;
+  /** 让当前在飞的子代理全部以失败收尾。**真收尾**，不是把记录改一下。 */
+  readonly failAll: () => Promise<void>;
+}
+
+/** 一个由测试控制何时、以什么结局收尾的子代理执行。 */
+function controllable(): { launch: SubagentLaunch; fail: () => void } {
+  let finish: ((outcome: { ok: false; reason: string }) => void) | undefined;
+  const done = new Promise<{ ok: false; reason: string }>((resolve) => {
+    finish = resolve;
+  });
+  return {
+    launch: { done, abort: () => finish?.({ ok: false, reason: '被叫停' }) },
+    fail: () => finish?.({ ok: false, reason: '专家没能完成' }),
+  };
+}
+
+async function makeTools(): Promise<Harness> {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-subagent-retry-'));
+  roots.push(root);
+  const store = createLocalEventStore({ root }) as EventStore<unknown>;
+  const work = createWorkStore({
+    session: { sessionId: 's1', streamId: 'session-s1', store },
+    workspaceStore: store,
+    applyOperation: applyWorkOperation,
+  });
+  let seq = 0;
+  const live: { fail: () => void }[] = [];
+  const registry = createSubagentRegistry({
+    store: work,
+    lifecycleId: 'life-1',
+    launch: () => {
+      const one = controllable();
+      live.push(one);
+      return one.launch;
+    },
+    onSettled: () => closeSubagentContainer(work),
+  });
+  const [start] = createSubagentTools({
+    registry,
+    work,
+    newId: () => `sub-${(seq += 1)}`,
+  });
+  return {
+    start: start as Tool,
+    work,
+    failAll: async () => {
+      for (const one of live.splice(0)) {
+        one.fail();
+      }
+      // 结局要真的写进账本才算失败——`registry.waitFor` 是那一步的唯一同步点。
+      await registry.waitFor();
+    },
+  };
+}
+
+const itemOf = async (work: WorkStore, id: WorkId): Promise<WorkItem | undefined> =>
+  (await work.load()).find((item) => item.id === id);
+
+describe('subagent_start 的重发纪律', () => {
+  it('重发成功后原项改成 cancelled，failed 不留在树上', async () => {
+    const tools = await makeTools();
+    await tools.start.execute({ expert: 'scout', task: '查一下 A' }, CTX);
+    await tools.failAll();
+    expect((await itemOf(tools.work, 'sub-1'))?.status).toBe('failed');
+
+    const again = await tools.start.execute(
+      { expert: 'scout', task: '查一下 A，这次只看 README', retry_of: 'sub-1' },
+      CTX,
+    );
+
+    expect(again.ok).toBe(true);
+    const original = await itemOf(tools.work, 'sub-1');
+    expect(original?.status).toBe('cancelled');
+    // 「已由谁重发」必须留痕：改成 cancelled 却不说是谁接手，等于把失败抹掉了。
+    expect(original?.terminalReason).toContain('sub-2');
+    // 链是结构化的，不靠解析那句中文。
+    expect((await itemOf(tools.work, 'sub-2'))?.retryOf).toBe('sub-1');
+  });
+
+  it('第三次重发被拒，理由里指明该去找用户，且不会再建出一条工作项', async () => {
+    const tools = await makeTools();
+    await tools.start.execute({ expert: 'scout', task: 'A' }, CTX);
+    await tools.failAll();
+    await tools.start.execute({ expert: 'scout', task: 'A 第二版', retry_of: 'sub-1' }, CTX);
+    await tools.failAll();
+    const second = await tools.start.execute(
+      { expert: 'scout', task: 'A 第三版', retry_of: 'sub-2' },
+      CTX,
+    );
+    expect(second.ok).toBe(true);
+    await tools.failAll();
+
+    const third = await tools.start.execute(
+      { expert: 'scout', task: 'A 第四版', retry_of: 'sub-3' },
+      CTX,
+    );
+
+    expect(third.ok).toBe(false);
+    expect(third.code).toBe('invalid-input');
+    expect(await itemOf(tools.work, 'sub-4')).toBeUndefined();
+  });
+
+  it('指着一个还在飞的子代理重发会被拒——那不是重发，是重复派人', async () => {
+    const tools = await makeTools();
+    await tools.start.execute({ expert: 'scout', task: 'A' }, CTX);
+
+    const result = await tools.start.execute(
+      { expert: 'scout', task: 'A 再来', retry_of: 'sub-1' },
+      CTX,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('invalid-input');
+  });
+
+  it('指着一个不存在的标识重发会被拒，而不是当成没给悄悄放过', async () => {
+    const tools = await makeTools();
+
+    const result = await tools.start.execute(
+      { expert: 'scout', task: 'A', retry_of: '不存在的项' },
+      CTX,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('invalid-input');
+    expect((await tools.work.load()).filter((item) => item.id !== SUBAGENT_CONTAINER_ID)).toEqual(
+      [],
+    );
+  });
+
+  it('不给 retry_of 的普通派发一个字都不受影响', async () => {
+    const tools = await makeTools();
+
+    const first = await tools.start.execute({ expert: 'scout', task: 'A' }, CTX);
+    const second = await tools.start.execute({ expert: 'scout', task: 'B' }, CTX);
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    expect((await itemOf(tools.work, 'sub-1'))?.retryOf).toBeUndefined();
+  });
+});

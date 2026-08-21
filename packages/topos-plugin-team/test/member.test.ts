@@ -1,0 +1,441 @@
+/**
+ * 团队成员的**执行体**：把一条"指派给某成员"的工作项变成一次真的在跑的运行。
+ *
+ * 在这之前 `role: 'member'` 全仓只出现在测试里——`TEAM.md` 里那份成员名单是纯配置，
+ * **没人去跑他们**。于是一个激活的团队实际给到的只有团章、黑板与编排权闸门。
+ *
+ * 四条性质，每一条都对应一种"跑起来了但是错的"：
+ *
+ *  1. **成员有自己的会话日志**（上下文防火墙）。共用父日志的话防火墙只剩一句口号。
+ *  2. **工具面按它的专家白名单裁**，且 `writable` 决定文件效果模式——缺省不可写。
+ *  3. **成员身份下 `subagent_*` / `team_start` / `team_create` 一个都不装**：
+ *     子代理是按成员数展开的扇出，换团队则是把编排权整条绕过去。
+ *  4. **结论只走黑板**，不走子代理那个收件箱——那是父子直连的通道，用在这里等于
+ *     在「成员之间只经黑板间接可见」上开一条后门。
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
+import { createMemberStarter, isMemberSessionId, memberSessionIdOf } from '@/member';
+import { createMemberRegistry } from '@/member-registry';
+import { openBlackboard } from '@/index';
+import { teamConfigOf } from '@/runtime';
+
+import { wiring } from './support/wiring';
+import type { AgentEvent } from '@core/protocol/index';
+import type { Tool } from '@topos/core';
+import { memberAssignee, type TeamConfig } from '@/types';
+import type { WorkItem } from '@topos/plugin-work';
+
+import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { textStep } from './support/loop';
+
+let fixture: AgentFixture | undefined;
+
+afterEach(async () => {
+  await fixture?.cleanup();
+  fixture = undefined;
+});
+
+const TEAM: TeamConfig = {
+  name: 'delivery',
+  description: '交付团队',
+  leader: 'planner',
+  members: [
+    { name: '撰稿', expert: 'writer', writable: true },
+    { name: '审阅', expert: 'reviewer' },
+  ],
+  charter: '把这次交付做完',
+};
+
+function itemFor(member: string): WorkItem {
+  return {
+    id: `w-${member}`,
+    title: `${member}要做的事`,
+    detail: '细节在这里',
+    status: 'in_progress',
+    scope: 'session',
+    assignee: memberAssignee(member),
+    origin: { kind: 'model' },
+  } as WorkItem;
+}
+
+/**
+ * **一份"确实配了"的团长配置**：子代理配全了、事件出口也真的接着东西。
+ *
+ * 禁令要挡的正是它。少了这一层，"成员拿不到子代理""成员的中间过程不上线"两条用例
+ * 在"本来就没配"时也全绿——实测确认过：把 `subagent: undefined` 与 `events: undefined`
+ * 两行删掉，十二条用例一条都不红。这与 `team-wiring.test.ts` 里那条注释是同一个坑。
+ */
+const SUBAGENT = {
+  experts: { load: async () => null, list: async () => [] },
+  lifecycleId: 'life-1',
+  newId: () => 'sub-1',
+} as const;
+
+const BASE = {
+  modelName: 'm',
+  deploymentMode: 'workspace-write',
+  requiredEnforcement: 'full',
+} as const;
+
+/**
+ * 一个名叫 `Skill` 的替身工具。
+ *
+ * **本包不依赖 `@topos/plugin-skill`**（它与团队之间没有任何关系），而这里要证明的
+ * 事情只与**名字**有关：内置专家把 `Skill` 写在 `optionalTools` 里，"装了就给、
+ * 没装也起得来"这条两半都得有人守。用替身正好把判据钉在专家解析这一层，
+ * 不去碰技能那一块的实现。
+ */
+const FAKE_SKILL: Tool = {
+  name: 'Skill',
+  description: '替身：本次装配注册了一个叫这个名字的工具',
+  inputSchema: { type: 'object', properties: {} },
+  execute: () => Promise.resolve({ ok: true, output: '' }),
+};
+
+async function runMember(
+  member: string,
+  emitted: AgentEvent[] = [],
+  extraTools: readonly Tool[] = [],
+) {
+  fixture = await makeAgentFixture({ attempts: [textStep('我做完了，结论是三条。')] });
+  // 团长这一轮的事件出口：**成员的任何一帧都不该落进它**。
+  const leaderSeen: AgentEvent[] = [];
+  const base = {
+    ...BASE,
+    events: (event: AgentEvent) => leaderSeen.push(event),
+    ...wiring({
+      team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM },
+      subagent: SUBAGENT as never,
+    }),
+    /*
+     * 宿主真的会给这一条（`run-driver.ts` 把桌面主题目录放进来，好让模型写得进新主题），
+     * 且它必须落在数据根之内——`assertRuntimeWriteAccess` 装配期就拒绝别处的根。
+     * 不在夹具里摆上它，"派生运行不继承它"那条用例在"本来就没有"时也全绿。
+     */
+    runtimeWritableRoots: [`${fixture.home}/desktop/themes`],
+    ...(extraTools.length === 0 ? {} : { extraTools }),
+  } as never;
+  /*
+   * **先装出团长那一份工具面**，再把它当裁剪源交下去——生产路径就是这么走的
+   * （`work-executors.ts` 的 `ready(agent, config)` 手里正好有这两样）。
+   * 不交这一份，专家白名单就是空转：实测过那个形态，只读成员端着全套 17 个工具。
+   */
+  const leader = fixture.agent(base);
+  const starter = createMemberStarter(fixture.run, base, {
+    members: createMemberRegistry(),
+    inheritedTools: leader.tools,
+  });
+  const started = await starter(itemFor(member), {
+    emit: (event: AgentEvent) => emitted.push(event),
+  });
+  return { started, emitted, leaderSeen };
+}
+
+/**
+ * **一个模型自己建出来的成员**：专家配置由本用例落进工作区，白名单由入参给。
+ *
+ * 与 `runMember` 分开而不是加一个可选参数，是因为它多装一样东西：`admin`。
+ * 没有它，团长这一轮手上根本没有管理面三件套，"成员拿不到它们"这条断言就变成了
+ * 在挡一个本来就不存在的东西——而那种用例永远不会红。
+ */
+async function runSelfMadeMember(tools: readonly string[]) {
+  fixture = await makeAgentFixture({ attempts: [textStep('我做完了。')] });
+  await fixture.workspace.experts.save?.(
+    'self-made',
+    JSON.stringify({ name: 'self-made', description: '模型自己建的专家', tools }),
+  );
+  const base = {
+    ...BASE,
+    ...wiring({
+      team: {
+        actor: { team: 'delivery', role: 'leader' },
+        config: { ...TEAM, members: [{ name: '自建', expert: 'self-made' }] },
+      },
+      // 管理面**必须真的装上**：`team_start` 那三个工具对象由它造出来，
+      // 而成员正是经"团长已经造好的那批"把它们捡走的。
+      admin: { teams: { list: async () => [], load: async () => null }, select: async () => {} },
+      subagent: SUBAGENT as never,
+    }),
+  } as never;
+  const leader = fixture.agent(base);
+  const starter = createMemberStarter(fixture.run, base, {
+    members: createMemberRegistry(),
+    inheritedTools: leader.tools,
+  });
+  const started = await starter(itemFor('自建'), { emit: () => {} });
+  await started.done;
+  return { started: { ...started, leaderToolNames: leader.tools.map((tool) => tool.name) } };
+}
+
+describe('成员执行体', () => {
+  it('起得来，且用的是**自己的**会话日志——父会话里没有它的中间过程', async () => {
+    const { started } = await runMember('撰稿');
+
+    const outcome = await started.done;
+
+    expect(outcome.sessionId).not.toBe(fixture?.run.session.sessionId);
+    // 会话标识的字符集是封闭的，而成员名可以是任何东西（包自带团队的成员就叫中文）。
+    // 断言"合法"而不是"含成员名"：后者恰恰是会把中文名团队整批挡在门外的那个写法。
+    expect(outcome.sessionId).toMatch(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
+  });
+
+  it('身份是成员，不是团长——编排权闸门与团章都靠它', async () => {
+    const { started } = await runMember('撰稿');
+
+    expect(teamConfigOf(started.config)?.actor).toMatchObject({
+      team: 'delivery',
+      role: 'member',
+      member: '撰稿',
+    });
+  });
+
+  it('可写成员按可写跑，缺省成员只读——缺省不可写与子代理同一条理由', async () => {
+    const writable = await runMember('撰稿');
+    const readOnly = await runMember('审阅');
+
+    expect(writable.started.config.deploymentMode).toBe('workspace-write');
+    expect(readOnly.started.config.deploymentMode).toBe('read-only');
+  });
+
+  it('工具表里没有 subagent_* / team_start / team_create，一个都没有', async () => {
+    const { started } = await runMember('撰稿');
+
+    const names = started.tools.map((tool) => tool.name);
+    for (const forbidden of [
+      'subagent_start',
+      'subagent_ask',
+      'subagent_wait',
+      'team_start',
+      'team_create',
+    ]) {
+      expect(names, `${forbidden} 不该在成员手上`).not.toContain(forbidden);
+    }
+    // 对照：黑板必须在——那是它唯一的对外通道。
+    expect(names).toContain('blackboard_write');
+  });
+
+  /**
+   * **上一条守不住这件事，而这条能。**
+   *
+   * 上一条用的是 `writer`（包自带，白名单里当然没有管理面三件套），于是它其实只证明了
+   * 「白名单里没写的东西不会凭空出现」。真正的禁令是另一句：**成员改不了阵容**
+   * （`topos-team-runtime/proposal.md`：「不给 `subagent_*`，也不给 `team_start` /
+   * `team_create`——一个成员改得了阵容，编排权就绕过去了」）。
+   *
+   * 它此前是漏的，而且**模型自己就能把这个洞捅开**：`expert_create` 的白名单只要求是
+   * 本次装配已注册工具的子集，而团长手上正好有管理面三件套——于是模型可以先建一个
+   * 白名单里写着 `team_start` 的专家，再把它写进成员表。实测（团队 delivery，成员
+   * 「内鬼」用这样一个专家）：
+   *
+   * ```
+   * 成员工具表 = Read,team_start,team_create,expert_create,blackboard_write,blackboard_read
+   * ```
+   *
+   * 成因与 `member.ts` 里那段注释讲的 `subagent_*` 一字不差：`tools` 交下去的是团长
+   * **已经造好的**那批工具对象按白名单裁的结果，身份闸门那一侧「成员不装管理面」
+   * 因此完全不起作用——它根本不需要再装一次。当时只把 `subagent_*` 剔了名字。
+   */
+  it('专家白名单里写了 team_start / team_create / expert_create：成员一个都拿不到', async () => {
+    const { started } = await runSelfMadeMember([
+      'Read',
+      'team_start',
+      'team_create',
+      'expert_create',
+    ]);
+
+    const names = started.tools.map((tool) => tool.name);
+    for (const forbidden of TEAM_ADMIN_TOOL_NAMES) {
+      expect(names, `${forbidden} 不该在成员手上——它改得了阵容就绕过了编排权`).not.toContain(
+        forbidden,
+      );
+    }
+    // 对照两条：白名单里正当的那个照常给（否则"全裁光了"也能让上面全绿），
+    // 且团长这一轮**确实**端着这三件套（否则挡的是一个本来就不存在的东西）。
+    expect(names).toContain('Read');
+    expect(started.leaderToolNames).toEqual(expect.arrayContaining([...TEAM_ADMIN_TOOL_NAMES]));
+  });
+
+  /**
+   * **子代理那一半此前也是杀不死的**（变异检验实测：把 `banned` 里的
+   * `SUBAGENT_TOOL_NAMES` 整个删掉，本文件 18 条一条都不红）。
+   *
+   * 因为上面那条只读专家用的是包自带的 `writer`——它的白名单里当然没有
+   * `subagent_start`，于是"删掉配置键"这一半单独就够了，剔名字那一半是空转。
+   * 而 `member.ts` 那段注释写得很清楚：真正的洞是**白名单里写了它**的时候，
+   * 那时配置键删没删都不管用，因为团长那个工具对象已经造好了。
+   *
+   * 判据因此挪到有区分力的那一层：让专家**真的**声明它。
+   */
+  it('专家白名单里写了 subagent_start：成员照样拿不到——配置键删了也拦不住这条路', async () => {
+    const { started } = await runSelfMadeMember(['Read', 'subagent_start']);
+
+    const names = started.tools.map((tool) => tool.name);
+    expect(names).not.toContain('subagent_start');
+    // 对照：团长这一轮**确实**端着它，挡的不是一个本来就不存在的东西。
+    expect(started.leaderToolNames).toContain('subagent_start');
+  });
+
+  /**
+   * **这一条此前是假的勾。**
+   *
+   * `topos-team-runtime/tasks.md` 的 9.2 写着「成员的工具面按它的专家白名单裁」，
+   * 而对应的用例断的是上面那五个——那是**身份闸门**挡掉的，与专家白名单无关。
+   * 实测过真实形态：`{ expert: 'reviewer' }`、`writable` 缺省为假的成员拿到全套
+   * 17 个工具，含 `Write` / `Edit` / `Bash` / `artifact_publish`，相对团长只少三个
+   * `subagent_*`。团章里那个「（可写）」标记因此在骗模型。
+   *
+   * 判据落在**整张表**上而不是"某几个不在"：后者在下一次多漏一个工具时照样绿。
+   */
+  it('工具面按专家白名单裁：只读的审阅拿不到 Write / Edit / Bash / artifact_publish', async () => {
+    const { started } = await runMember('审阅');
+
+    const names = [...started.tools.map((tool) => tool.name)].sort();
+    /*
+     * `reviewer.json` 的硬要求是 Read/Glob/Grep；黑板两件套是**点名的**豁免
+     * （专家没有办法安全地声明它们，理由见 `member.ts`）。
+     *
+     * 上下文回读（`blob_read`）曾经也在这张表里，现在不在了：它随溢出一起搬去了
+     * `@topos/plugin-context`，由那个包经 `toolExtensions` 贡献。core 单独跑时
+     * 团长手里就没有它，裁剪源里没有的东西不会出现在成员手上。
+     *
+     * **`Skill` 也不在了，但它的缺席是另一回事**：它随 `@topos/plugin-skill` 出了包，
+     * 内置专家因此把它写进 `optionalTools`（"装了就给"）。本用例这次装配没有它，
+     * 于是它被丢掉而**专家照常起得来**——反过来那一半由下一条守着。
+     */
+    expect(names).toEqual(['Read', 'Glob', 'Grep', 'blackboard_write', 'blackboard_read'].sort());
+  });
+
+  /**
+   * **可选那一栏的另一半：装了的时候它必须真的到成员手上。**
+   *
+   * 只守上一条的话，把内置专家里那行 `optionalTools` 整个删掉照样全绿——而那意味着
+   * 命令行与桌面上派出去的每个成员都不再读得到任何技能，**零报错**。
+   */
+  it('这次装配注册了 Skill 时，只读的审阅真的拿得到它', async () => {
+    const { started } = await runMember('审阅', [], [FAKE_SKILL]);
+
+    expect(started.tools.map((tool) => tool.name)).toContain('Skill');
+  });
+
+  it('可写的撰稿拿得到 Write / Edit，但拿不到白名单外的 Bash', async () => {
+    const { started } = await runMember('撰稿');
+
+    const names = started.tools.map((tool) => tool.name);
+    // `writer.json` 的硬要求是 Read/Write/Edit/Glob/Grep（`Skill` 在可选栏里）。
+    expect(names).toContain('Write');
+    expect(names).toContain('Edit');
+    expect(names).not.toContain('Bash');
+    expect(names).not.toContain('artifact_publish');
+  });
+
+  /**
+   * **`runtimeWritableRoots` 是给"用户直接在对话的那个 agent"开的口子**
+   * （宿主用它让模型写得进桌面主题目录），派生出去的运行一律不该继承。
+   *
+   * `guardRuntimeWritePath` 的签名里没有 policy、全程不看模式，所以"只读成员"
+   * 这四个字对它一点约束都没有——实测过只读成员的这个字段与团长一字不差。
+   */
+  it('运行时可写根不往下继承——只读成员没有任何理由去写桌面主题目录', async () => {
+    const { started } = await runMember('审阅');
+
+    expect(started.config.runtimeWritableRoots).toBeUndefined();
+  });
+
+  it('结论落在黑板上，by 是成员名、topic 是工作项标识', async () => {
+    const { started } = await runMember('撰稿');
+    await started.done;
+
+    const workspace = fixture?.run.session.workspace;
+    const board = openBlackboard({
+      team: 'delivery',
+      store: workspace!.process.storage.createEventStore(workspace!.scope.paths.work),
+    });
+    const posted = await board.read({});
+
+    expect(posted.map((one) => ({ by: one.by, topic: one.topic }))).toEqual([
+      { by: '撰稿', topic: 'w-撰稿' },
+    ]);
+    expect(posted[0]?.content).toContain('三条');
+  });
+
+  it('三帧都发得出去：起、状态、结论', async () => {
+    const { started, emitted } = await runMember('撰稿');
+    await started.done;
+
+    const types = emitted.map((event) => event.type);
+    expect(types).toContain('member.started');
+    expect(types).toContain('member.status');
+    expect(types).toContain('member.report');
+  });
+
+  /**
+   * **中间过程一条都不上线。**
+   *
+   * 判据落在**团长那一轮的事件出口**上，不是落在成员那三帧的类型表上：后者在
+   * "事件出口本来就没接东西"时永远为真。团长的出口真的接着东西时，成员的
+   * `message.delta` / `tool.*` 会以父会话的身份涌进去——并发几个成员时
+   * 「同一通道任一时刻至多一个未结束文本段」当场破掉。
+   */
+  it('成员的中间过程一条都不落进团长的事件出口', async () => {
+    const { started, leaderSeen } = await runMember('撰稿');
+    await started.done;
+
+    expect(leaderSeen.map((event) => event.type)).toEqual([]);
+  });
+
+  it('名单里没有这个成员时不起任何东西，且说得出为什么', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const base = {
+      ...BASE,
+      team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM },
+    } as never;
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: fixture.agent(base).tools,
+    });
+
+    await expect(starter(itemFor('查无此人'), { emit: () => undefined })).rejects.toThrow(
+      '查无此人',
+    );
+  });
+});
+
+/**
+ * **成员名与工作项标识都是人 / 模型给的，可以是任何东西。**
+ *
+ * 会话标识的字符集却是封闭的（`session/log.ts` 的 `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`）。
+ * 直接拼进去的写法在包自带的 `research-brief` 上就会炸——它的成员叫「调研 / 核查 /
+ * 撰稿 / 审阅」。而失败发生在开日志那一刻，离"派了个活"很远。
+ *
+ * 转义必须**单射**：撞了就是两个成员共用一份日志，上下文防火墙当场没了。
+ */
+describe('会话标识的转义', () => {
+  it('中文成员名转得出合法标识', () => {
+    for (const name of ['调研', '核查', '撰稿', '审阅']) {
+      expect(memberSessionIdOf('s1', name, 'w1')).toMatch(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/);
+    }
+  });
+
+  it('不同的名字绝不撞——含 `-` 的名字与被转义出来的 `-` 也不许撞', () => {
+    const made = ['调研', '核查', 'a-b', 'a', 'b', 'a.b'].map((name) =>
+      memberSessionIdOf('s1', name, 'w1'),
+    );
+
+    expect(new Set(made).size).toBe(made.length);
+  });
+
+  it('同一个成员在两条工作项上是两份日志', () => {
+    expect(memberSessionIdOf('s1', '撰稿', 'w1')).not.toBe(memberSessionIdOf('s1', '撰稿', 'w2'));
+  });
+
+  it('英文名照旧可读——转义不该把所有东西都变成十六进制', () => {
+    expect(memberSessionIdOf('s1', 'writer', 'w1')).toContain('writer');
+  });
+
+  it('认得出这是一条成员会话，不会被当成用户开的对话列进任务列表', () => {
+    expect(isMemberSessionId(memberSessionIdOf('s1', '撰稿', 'w1'))).toBe(true);
+    expect(isMemberSessionId('s1')).toBe(false);
+  });
+});

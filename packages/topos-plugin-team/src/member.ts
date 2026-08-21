@@ -1,0 +1,480 @@
+/**
+ * 组合根 · **团队成员的执行体**：把一条"指派给某成员"的工作项变成一次真的在跑的运行。
+ *
+ * 在这之前 `role: 'member'` 全仓只出现在测试里——`TEAM.md` 里那份成员名单是纯配置，
+ * **没有任何生产路径会以成员身份起一次运行**。于是一个激活的团队实际给到的只有
+ * 团章、黑板与编排权闸门，而"成员"这个词在运行时不指任何东西。
+ *
+ * ## 与子代理共用什么、不共用什么
+ *
+ * 共用的是**执行的骨架**：自己的会话日志（上下文防火墙的物理形态）、按配置裁的工具面、
+ * 由配置决定的文件效果模式。三条的理由与 `composition/subagent.ts` 逐字相同。
+ *
+ * 不共用的是**身份与回流**：
+ *
+ *  - 身份注入的是 `role: 'member'`，编排权闸门（`team/authority.ts`）与团章提示词节
+ *    都靠它。团长那一份权限绝不能漏给成员——它能在任意层级建项并指派给任意人。
+ *  - **结论只走黑板**，不走子代理那个收件箱。收件箱是一条父子直连的通道，成员的结论
+ *    经它直接落进团长的上下文，那与"直接对话"只差一个名字；而一旦它在，下一步自然是
+ *    "能不能让成员之间也用它"，n² 那条裁决从这里开始漏。
+ *
+ * ## 中间过程一条都不上线
+ *
+ * 与子代理同一条裁决，且在这一侧**更硬**：团长在标了 `parallelChildren` 的父项下同时
+ * 派活，成员并发是常态而不是特例——把它们的 `message.delta` 搬上父运行的帧流，
+ * 「同一通道任一时刻至多一个未结束文本段」当场破掉。成员那三帧（起 / 状态 / 结论）
+ * 是**结局**，不是过程。
+ */
+import {
+  assertActive,
+  beginRun,
+  createAgent,
+  openSessionContext,
+  resolveExpert,
+  type AgentConfig,
+  type AgentEventSink,
+  type ResolvedExpert,
+  type RunContext,
+  type Tool,
+} from '@topos/core';
+import { lastAssistantText } from '@topos/core/extension';
+import {
+  memberReportEvent,
+  memberStartedEvent,
+  memberStatusEvent,
+  type MemberTerminalStatus,
+} from '@topos/core/protocol';
+import type { WorkItem } from '@topos/plugin-work';
+import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
+
+import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
+import type { MemberRegistry } from './member-registry.js';
+import { blackboardFor, teamConfigOf, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from './runtime.js';
+import { TEAM_TOOL_NAMES } from './tools.js';
+import { memberParamsOf, type TeamMember } from './types.js';
+
+/**
+ * 成员会话标识的分隔记号。**与子代理的 `--sub-` 分开**：两者的日志住在同一个
+ * `<ws>/sessions/` 目录里，而任何一处"把这个目录列出来"的地方都要分得清它们不是
+ * 用户开的对话（`composition/subagent.ts` 的 `isChildSessionId` 讲的就是这件事）。
+ */
+const MEMBER_SESSION_MARK = '--member-';
+
+/**
+ * 会话标识的字符集是**封闭的**：`[A-Za-z0-9][A-Za-z0-9._-]{0,127}`（`session/log.ts`）。
+ * 而成员名与工作项标识都是人 / 模型给的，可以是任何东西——包自带的
+ * `research-brief` 团队的成员就叫「调研 / 核查 / 撰稿 / 审阅」。直接拼进去的话，
+ * **每一个中文名的团队一起进不来**，而失败发生在开日志那一刻，离"派了个活"很远。
+ *
+ * 因此逐字节转义：允许的字符原样留，其余写成 `-<两位十六进制>`。**`-` 自己也转义**，
+ * 否则 `a-b` 与 `a` + 转义出来的 `-62` 会撞成同一个标识——而撞了就是两个成员共用
+ * 一份日志，上下文防火墙当场没了。英文名照旧可读（`writer` → `writer`），
+ * 中文名变成十六进制但仍然唯一；"这条日志是谁的"由 `member.started` 事件回答，
+ * 那本来就是它该在的地方。
+ */
+function safeSegment(value: string): string {
+  return [...new TextEncoder().encode(value)]
+    .map((byte) => {
+      const char = String.fromCharCode(byte);
+      return /[A-Za-z0-9._]/.test(char) ? char : `-${byte.toString(16).padStart(2, '0')}`;
+    })
+    .join('');
+}
+
+/** 成员会话标识：从成员名与工作项派生，两者都逐字节转义过（见 `safeSegment`）。 */
+export function memberSessionIdOf(parentSessionId: string, member: string, workId: string): string {
+  return `${parentSessionId}${MEMBER_SESSION_MARK}${safeSegment(member)}.${safeSegment(workId)}`;
+}
+
+/** 这条会话**是不是某个成员的**。判的是格式，两侧都得有东西。 */
+export function isMemberSessionId(sessionId: string): boolean {
+  const at = sessionId.indexOf(MEMBER_SESSION_MARK);
+  return at > 0 && at + MEMBER_SESSION_MARK.length < sessionId.length;
+}
+
+export interface MemberExecution {
+  /** 只承诺**收场**，不承诺成功。 */
+  readonly done: Promise<MemberOutcome>;
+  /** 这次运行**装了什么**。转出来是为了让"成员拿不到哪些工具"这条性质断言得到。 */
+  readonly tools: readonly Tool[];
+  readonly config: AgentConfig;
+}
+
+export interface MemberOutcome {
+  readonly sessionId: string;
+  readonly status: MemberTerminalStatus;
+  readonly summary: string;
+  readonly reason?: string | undefined;
+}
+
+export interface MemberStartOptions {
+  /** 宿主可见事件的出口。**成员那三帧走它**，中间过程一条都不走。 */
+  readonly emit: AgentEventSink;
+}
+
+/**
+ * **异步**：起一个成员之前要先把它的专家解析出来（工具面按白名单裁）。
+ *
+ * 返回的 promise 只表示"**起没起来**"——与 `work/executors.ts` 的执行体契约一字不差。
+ * 专家名拼错、配置坏掉都在这里变成一次拒绝，而不是一条永远停在进行中的项。
+ */
+export type MemberStarter = (
+  item: WorkItem,
+  options: MemberStartOptions,
+) => Promise<MemberExecution>;
+
+export interface MemberStarterOptions {
+  /**
+   * 会话级的在飞成员名册。**必填**：中止信号由它给。
+   *
+   * 做成必填而不是可缺省，是因为缺省的唯一可能实现是"退回接父运行的信号"——
+   * 而那正是本轮要根治的那个 bug（团长一收场，在飞的成员当场被掐）。
+   */
+  readonly members: MemberRegistry;
+  /**
+   * 团长**实际装着的**那批工具。专家白名单拿它当裁剪源。
+   *
+   * 与子代理那条路（`subagent-suite.ts` 的 `inheritedTools`）同一形状、同一理由：
+   * 不交这一份，白名单就是空转——实测过成员的形态，只读成员端着全套 17 个工具，
+   * 含 `Write` / `Edit` / `artifact_publish`，相对团长只少三个 `subagent_*`。
+   */
+  readonly inheritedTools?: readonly Tool[] | undefined;
+}
+
+/**
+ * 成员**永远拿得到**的那几个工具，不受专家白名单裁剪。
+ *
+ * **点名的豁免，且只此一处**（与 `agent.ts` 的 `CONTEXT_TOOL_NAMES` 同一形状）。
+ * 理由不是"黑板很重要"，而是**专家没有办法安全地声明它**：黑板两件套只在
+ * `config.team !== undefined` 时才注册（`composition/tools.ts` 的 `teamTools`），
+ * 而 `resolveExpertConfig` 对未注册的工具名是**抛错**不是过滤——一份写了
+ * `blackboard_read` 的专家配置，在任何单人会话里当场解析失败，于是它同时也当不成
+ * 子代理的专家。裁掉它则是另一种坏：成员看不到团长留在黑板上的共同前提，
+ * 而那是他除团章与任务说明之外唯一查得到的东西（`prompts/35-team.md`）。
+ */
+const MEMBER_ALWAYS_TOOL_NAMES: readonly string[] = TEAM_TOOL_NAMES;
+
+/**
+ * 成员的 agent 配置：**由成员条目与它的专家决定的那几件事逐条覆盖基础配置**。
+ *
+ * 抽成纯函数是为了它能被真的断言到——留在闭包里，"只读成员在可写的团长运行里仍然只读"
+ * 这条性质就只能靠"我传了什么"来间接推断，而那种断言永远不会红。
+ */
+export function memberAgentConfig(
+  base: AgentConfig,
+  member: TeamMember,
+  expert: ResolvedExpert,
+  options: MemberStarterOptions,
+): AgentConfig {
+  /*
+   * **子代理那三个名字从白名单里剔掉**，与下面删掉子代理配置键是同一条禁令的两半。
+   *
+   * 只删配置键不够，而这一条是搬家时用例逼出来的：`tools` 交下去的是**团长实际装着的
+   * 那批工具对象**按白名单裁的结果，于是一个白名单里写了 `subagent_start` 的专家，
+   * 会把团长那个**已经造好的**工具对象原样带进成员的工具表——那时配置键删没删都不管用，
+   * 因为它根本不需要再装一次。
+   *
+   * 这个洞在外置之前就在（那时 `memberOf` 只挡"再装一份 suite"），只是没有任何用例
+   * 站在这个角度问过。剔名字这一刀把禁令补成"表达不出来"：成员的工具表里没有它，
+   * 提示词里怎么说都没用。
+   *
+   * **管理面三件套走同一条路，理由更硬。** 裁决原话是「不给 `subagent_*`，也不给
+   * `team_start` / `team_create`——一个成员改得了阵容，编排权就绕过去了」
+   * （`topos-team-runtime/proposal.md`），而此前只剔了 `subagent_*`。
+   * 那半条禁令由 `teamToolExtension` 的 `actor.role !== 'member'` 守着，它挡的是
+   * "再装一份"——**挡不住这里**：`tools` 交下去的是团长**已经造好的**那批对象，
+   * 成员根本不需要再装一次。缺口是模型自己就能捅开的：`expert_create` 的白名单只要求
+   * 是本次装配已注册工具的子集，而团长手上正好有这三件套，于是"建一个白名单里写着
+   * `team_start` 的专家、把它写进成员表"是一条完整的绕行路。实测的成员工具表是
+   * `Read,team_start,team_create,expert_create,blackboard_write,blackboard_read`。
+   */
+  const banned = new Set<string>([...SUBAGENT_TOOL_NAMES, ...TEAM_ADMIN_TOOL_NAMES]);
+  const allowed = [
+    ...expert.toolNames,
+    ...MEMBER_ALWAYS_TOOL_NAMES.filter((name) => !expert.toolNames.includes(name)),
+  ].filter((name) => !banned.has(name));
+  return {
+    ...base,
+    /*
+     * **在飞名册不必在这里清。**
+     *
+     * 它此前是 `members: undefined` 一行：团长那份名册顺着 `...base` 传下来，成员自己的
+     * 运行也会「等成员都回来再收场」——而在飞名单里恰恰有它自己，当场死锁。
+     *
+     * 配置里现在放的是**按会话取的池子**而不是取好的那一份，而成员跑在自己的会话上
+     * （`memberSessionIdOf`），取到的必然是一份空名册。于是这条禁令从"记得清掉"变成
+     * **结构上不可能发生**（论证写在 `runtime.ts` 的文件头）。
+     */
+    /*
+     * **事件出口掐掉**。`...base` 会把团长的 `events` 一并带过来，于是成员的每一条
+     * `message.delta` / `tool.*` 都以父会话的身份发出去——那正是上面那条裁决禁止的事。
+     * 成员的三帧由本模块**显式**发，不走这个口子。
+     */
+    events: undefined,
+    /*
+     * **缺省不可写**，与子代理同一条理由：写权限要在配置里显式声明才有。
+     * 不跟着团长走——一个只读成员在可写的团长运行里会变成可写，而没有任何东西会报错。
+     */
+    deploymentMode: member.writable === true ? 'workspace-write' : 'read-only',
+    /*
+     * **另外两档也得清掉**，与 `childAgentConfig` 一字不差的理由（那里写了长的）：
+     * `resolveSandboxPolicy` 的优先级是 `approvedMode` > `sessionMode` >
+     * `deploymentMode`，而 `...base` 把前两档原样带过来——只覆盖最低那一档时，
+     * 上面那一行只改了个**没人读**的字段。
+     */
+    approvedMode: undefined,
+    sessionMode: undefined,
+    /*
+     * **工具面按专家的白名单裁**，与子代理那条路（`childAgentConfig`）同构。
+     *
+     * 此前这里既不设 `tools` 也不设 `expert`，于是 `agent.ts` 的 `expertScoped`
+     * 直接原样返回——实测：`{ expert: 'reviewer' }`（白名单只有
+     * `Skill/Read/Glob/Grep`）、`writable` 缺省为假的成员，拿到的是全套 17 个工具，
+     * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。团章里那个「（可写）」标记
+     * 因此在骗模型：不标的那些照样写得动盘。
+     *
+     * **两道闸方向不同、都要有**：身份闸门（`agent.ts` 的 `memberOf`、
+     * `tools.ts` 的 `teamAdminTools`）挡的是"成员不该有的权力"，白名单挡的是
+     * "这个专家不该有的能力"。合成一条的话，第一个既只读又需要 `Bash` 的专家就无处安放。
+     *
+     * 交下来的那份是**空表**而不是 `undefined`：后者在下游等于"用缺省全套"，
+     * 那正是这个缺口原来的形状。
+     */
+    tools: (options.inheritedTools ?? base.tools ?? []).filter((tool) =>
+      allowed.includes(tool.name),
+    ),
+    /*
+     * **把白名单本身也交下去**，不只用它裁一次：装配是分槽拼的，
+     * `createToolSuite` 之后还会追加别的槽，只裁 `tools` 就只裁了第一个槽
+     * （`agent.ts` 的 `expertScoped` 那段注释写了长的）。`promptSections` 同理——
+     * 专家声明的那些节此前对成员一节都没生效。
+     */
+    expert: { toolNames: allowed, promptSections: expert.promptSections },
+    /*
+     * **运行时可写根一律清掉。**
+     *
+     * 它的来源是宿主给主 agent 开的那个口子（`run-driver.ts` 的
+     * `[themesRoot(host.process.home)]`，为"模型写得进新主题"而开），与团队无关；
+     * 而 `guardRuntimeWritePath` 的签名里**没有 policy**，全程不看模式——于是
+     * `...base` 原样带下去的结果是：一个只读成员的 `runtimeWritableRoots` 与团长
+     * 一字不差。正确形状是**只属于"用户直接在对话的那个 agent"，派生出去的运行
+     * 一律不继承**（子代理那边是同一个洞，`childAgentConfig` 一并堵了）。
+     */
+    runtimeWritableRoots: undefined,
+    /*
+     * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
+     *
+     *  - 身份：团长那一份权限绝不能漏给它。团长可在任意层级建项并指派给任意人，
+     *    而成员只能在自己节点下建子项、且只能指派给自己（`authority.ts`）。
+     *    `teamAdmin` 那道闸也吃这一行——`actor.role === 'member'` 时管理面不装。
+     *  - 子代理：**成员不许派子代理**。裁决原话——它「是按成员数展开的扇出，正是编排权
+     *    要防的东西」。它此前由 core 的 `memberOf(config)` 挡着，而那个判据读的正是
+     *    `config.team.actor.role`；两块各自外置之后，core 不再认识"团队"这个词，
+     *    这条禁令只能由**规矩的主人**兑现——也就是这里。做法是把子代理那个配置键
+     *    **整个删掉**，于是那块能力在这次装配里**表达不出来**，而不是"装了但提示词里
+     *    说了别用"。本包为此依赖 `@topos/plugin-subagent`（依赖是单向的：
+     *    子代理不认识团队），比让两个组合根各记得传一次要牢靠得多。
+     */
+    extensions: memberExtensions(base, member.name),
+  };
+}
+
+/**
+ * 成员那份 `extensions`：换掉团队身份、删掉子代理。
+ *
+ * 抽出来是为了它能被单独断言：「只读成员在可写团长运行里仍然只读」那类性质要能真的
+ * 测到，而不是靠"我传了什么"间接推断。
+ */
+function memberExtensions(
+  base: AgentConfig,
+  member: string,
+): Readonly<Record<string, unknown>> | undefined {
+  const extensions = base.extensions;
+  if (extensions === undefined) {
+    return undefined;
+  }
+  const rest = Object.fromEntries(
+    Object.entries(extensions).filter(([key]) => key !== SUBAGENT_CONFIG_KEY),
+  );
+  const team = teamConfigOf(base);
+  if (team === undefined) {
+    return rest;
+  }
+  const scoped: TeamRuntimeConfig = {
+    ...team,
+    actor: { team: team.config.name, role: 'member', member },
+  };
+  return { ...rest, [TEAM_CONFIG_KEY]: scoped };
+}
+
+function memberOf(config: AgentConfig, name: string): TeamMember {
+  const team = teamConfigOf(config)?.config;
+  const found = team?.members.find((one) => one.name === name);
+  if (found === undefined) {
+    /*
+     * **抛，不静默跳过。** 名单里没有这个人却照样起一次运行，跑出来的东西没有身份、
+     * 不受编排权约束，而工作项上写着它是某个成员干的——那是一条查不出来的假账。
+     */
+    throw new Error(
+      `团队 ${team?.name ?? '(未装配)'} 里没有名叫 ${name} 的成员；` +
+        `已登记的是：${(team?.members ?? []).map((one) => one.name).join(' / ') || '（一个都没有）'}`,
+    );
+  }
+  return found;
+}
+
+/** 把一次收场翻成线上的终态。**被中断与失败必须分开**（与作业、子代理同规矩）。 */
+function statusOf(ok: boolean, aborted: boolean): MemberTerminalStatus {
+  if (aborted) {
+    return 'interrupted';
+  }
+  return ok ? 'completed' : 'failed';
+}
+
+/**
+ * **谁掐的**，从中止信号上取（与 `loop/run.ts` 的 `interruptedByOf` 同一条纪律）。
+ *
+ * 能掐一个成员的至少有三样——用户按停、会话归档、墙钟上限到点——**三者在信号上
+ * 完全同形**。不取这一句，一次超时在工作项上写的是「成员以 interrupted 收场」，
+ * 与被用户按停一字不差，而这两件事的下一步完全不同。
+ *
+ * **不是字符串就当没给**：`abort()` 的默认 `reason` 是一个 `DOMException`，
+ * 把它 `String()` 出来的「AbortError: This operation was aborted」看着像解释，
+ * 实际什么都没说。
+ */
+function abortReasonOf(signal: AbortSignal): string | undefined {
+  const reason: unknown = signal.reason;
+  return signal.aborted && typeof reason === 'string' && reason.trim() !== '' ? reason : undefined;
+}
+
+/**
+ * 造一个「起一个成员」的启动函数。
+ *
+ * `base` 是**团长这一轮的配置**：模型、端点、边界、审批通道都从它继承，
+ * 成员条目与它的专家只覆盖上面那几件（`memberAgentConfig`）。
+ */
+export function createMemberStarter(
+  parent: RunContext,
+  base: AgentConfig,
+  starterOptions: MemberStarterOptions,
+): MemberStarter {
+  return async (item, options) => {
+    const name = memberParamsOf(item.assignee) ?? '';
+    // **先解析成员，再发 `member.started`**：名字对不上时它从来没跑起来过，
+    // 先起后败会在界面上闪出一个根本不存在的成员（子代理那边同一条裁决）。
+    const member = memberOf(base, name);
+    assertActive(parent, `为成员 ${name} 起子会话`);
+    /*
+     * **专家在这里解析，不在 `memberAgentConfig` 里**：那是一个纯函数（"只读成员
+     * 在可写的团长运行里仍然只读"这条性质要能被真的断言到），而解析要读盘。
+     * 解析失败一路抛出去，由执行体那一侧翻成一次 `start-failed`——一条从来没跑起来
+     * 的项不该停在进行中。
+     */
+    const expert = await resolveExpert({
+      name: member.expert,
+      source: parent.session.workspace.experts,
+      knownToolNames: (starterOptions.inheritedTools ?? base.tools ?? []).map((tool) => tool.name),
+    });
+
+    const sessionId = memberSessionIdOf(parent.session.sessionId, name, item.id);
+    const session = openSessionContext(parent.session.workspace, { sessionId });
+    /*
+     * **中止信号来自会话级名册，不是父运行。**
+     *
+     * 接父运行那个信号的后果实测过：团长一 `dispose`（`run-driver.ts` 的 finally
+     * 每一轮都做），在飞的成员当场变成 `interrupted`、工作项落 `cancelled`，
+     * 而用户看到的是「team 实际运行不起来」。成员执行的是一条**会话作用域**的
+     * 工作项，生命周期只能被它自己那一层或更上层终结（骨架「引用只许向上」）。
+     */
+    const ticket = starterOptions.members.begin({ workId: item.id, member: name });
+    const run = beginRun(session, {
+      runId: `${parent.runId}-member-${item.id}`,
+      signal: ticket.signal,
+    });
+    const config = memberAgentConfig(base, member, expert, starterOptions);
+    const agent = createAgent(run, config);
+
+    options.emit(
+      memberStartedEvent({
+        member: name,
+        workItemId: item.id,
+        expert: member.expert,
+        task: taskOf(item),
+      }),
+    );
+
+    const done = (async (): Promise<MemberOutcome> => {
+      let status: MemberTerminalStatus = 'failed';
+      let summary = '';
+      let reason: string | undefined;
+      try {
+        const result = await agent.start({ input: [{ type: 'user.message', text: taskOf(item) }] });
+        summary = await lastAssistantText(run);
+        // **判的是成员自己那条信号**：父运行的信号从这一轮起与它无关了。
+        status = statusOf(result.status === 'ok', ticket.signal.aborted);
+        if (status !== 'completed') {
+          reason =
+            abortReasonOf(ticket.signal) ?? result.error?.message ?? `成员以 ${result.status} 收场`;
+        }
+      } catch (error) {
+        // 成员炸了**不许把团长也带走**：隔离风险正是它有自己会话的全部意义。
+        reason = `成员异常：${error instanceof Error ? error.message : String(error)}`;
+      } finally {
+        await postToBoard(parent, config, { member: name, workId: item.id, summary, reason });
+        options.emit(
+          memberStatusEvent({
+            member: name,
+            workItemId: item.id,
+            status,
+            ...(reason === undefined ? {} : { reason }),
+          }),
+        );
+        // 两帧分开：前者答"怎么收的尾"，后者答"得出了什么"。中途接入的消费者
+        // 可能只拿得到后者。
+        options.emit(memberReportEvent({ member: name, workItemId: item.id, status, summary }));
+        run.dispose();
+        session.dispose();
+        /*
+         * **从名册上划掉排在最后一步，且必须排在上黑板之后。**
+         *
+         * 划掉这一下会把团长叫醒，而它醒来第一件事就是按 `topic` 去黑板取结论——
+         * 早唤醒一步，取到的是一块还没写上去的空黑板。子代理那边为同一件事踩过一次
+         * （`subagent/registry.ts` 的 `settleEntry`：「早唤醒一步，排空的就是一个空盒子」）。
+         */
+        ticket.settle({ status, ...(reason === undefined ? {} : { reason }) });
+      }
+      return { sessionId, status, summary, ...(reason === undefined ? {} : { reason }) };
+    })();
+
+    return { done, tools: agent.tools, config };
+  };
+}
+
+/** 交给成员的那句话。标题是"做什么"，细节是"做到什么份上"，两样都要给全。 */
+function taskOf(item: WorkItem): string {
+  return item.detail === undefined ? item.title : `${item.title}\n\n${item.detail}`;
+}
+
+/**
+ * 结论上黑板。**失败也要写**——一片空白的黑板与"它还没说话"在团长那边不可分辨，
+ * 而这两件事的下一步完全不同。
+ *
+ * 写失败一律咽掉：这条回调跑在一次收尾的路径上，把它抛出去只会让一次本来收好的
+ * 运行变成一次异常收尾，而结局本身已经经事件报出去了。
+ */
+async function postToBoard(
+  parent: RunContext,
+  config: AgentConfig,
+  input: { member: string; workId: string; summary: string; reason?: string | undefined },
+): Promise<void> {
+  const team = teamConfigOf(config);
+  if (team === undefined) {
+    return;
+  }
+  const blackboard = blackboardFor(parent, team);
+  const content =
+    input.reason === undefined
+      ? input.summary
+      : `${input.summary}\n\n（未正常收尾：${input.reason}）`;
+  await blackboard.write({ by: input.member, topic: input.workId, content }).catch(() => undefined);
+}

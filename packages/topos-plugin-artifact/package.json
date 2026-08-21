@@ -1,0 +1,48 @@
+{
+  "name": "@topos/plugin-artifact",
+  "version": "0.0.1",
+  "description": "Topos 交付面：产物的快照与版本链、工作区级资料库，含产物三件套与约定输出目录的收录",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "prompts"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": [
+    "./dist/register.js",
+    "./dist/index.js"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  }
+}

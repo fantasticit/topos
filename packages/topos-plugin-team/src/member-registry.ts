@@ -1,0 +1,223 @@
+/**
+ * 在飞成员的**会话级名册**：谁还在跑、谁掐得掉、谁刚落了终态。
+ *
+ * ## 为什么必须有它，且必须挂在会话上
+ *
+ * 成员执行的是一条**工作项**，而工作项的作用域是 `session` 或 `workspace`；
+ * `run` 是四层里最低的一层（design §2「一次任务 + span 树」）。此前成员把**父运行的**
+ * 中止信号接了下去（`beginRun(session, { signal: parent.signal })`），于是团长那一轮
+ * 一 `dispose`，在飞的成员当场被掐——一个 `session` 级的事实被 `run` 级的作用域终结，
+ * 骨架那条「生命周期挂在作用域上，引用只许向上」方向反了。
+ *
+ * 用户实测到的就是这一条：「主会话会主动停止，导致派出去的成员全部被杀了，
+ * team 实际运行不起来」。
+ *
+ * ## 三条边界
+ *
+ *  1. **只管在飞与中止，不管账。** 工作项树已经是账（`assignee.kind === 'member'`
+ *     的那些项），第二本账必然漂移。这里连成员的结论都不存——那在黑板上。
+ *  2. **不驱动执行。** 起会话、跑循环是 `composition/member.ts` 的活；本模块只发一个
+ *     中止信号出去、收一个终态回来。
+ *  3. **收场通知是信号，不是管道。** `claimSettled` 交出去的是「哪条工作项进了什么
+ *     终态」，**不含结论正文**——把结论塞进这条路等于把 D5 禁掉的那个父子直连收件箱
+ *     换个名字重开一遍。
+ *
+ * ## 墙钟上限：这份设计新引进的失败形态要有兜底
+ *
+ * 收场条件改成「模型说完了**且**派出去的人都回来了」之后，一个挂死的成员（端点不回、
+ * 工具卡住）会让整条会话永远转圈。成员有自己的轮数预算，但**没有墙钟上限**——作业有
+ * （`work/job.ts` 的 `DEFAULT_TIMEOUT_MS`）。这里补一条同量级的默认上限，到点掐掉并
+ * 经 `onTimeout` 留痕：一个挂死的成员可以拖慢一次交付，但不许静默地拖死一条会话。
+ */
+import type { MemberTerminalStatus } from '@topos/core/protocol';
+import type { WorkId } from '@topos/plugin-work';
+
+import type { MemberName } from './types.js';
+
+/**
+ * 成员的墙钟上限，缺省与后台作业同量级（`work/job.ts` 的 `DEFAULT_TIMEOUT_MS`）。
+ *
+ * 对齐作业而不是另定一个数：两者都是"派出去、不在本轮等它"的执行体，用户对
+ * "多久算挂了"的直觉不该因为派给的是人还是命令而不同。
+ */
+export const DEFAULT_MEMBER_TIMEOUT_MS = 30 * 60_000;
+
+/** 名册上的一条在飞记录。**只有身份，没有账**——账在工作项树上。 */
+export interface InFlightMember {
+  readonly workId: WorkId;
+  readonly member: MemberName;
+}
+
+/**
+ * 一条成员落终态之后交给团长的**通知**。
+ *
+ * 刻意没有 `summary` 字段：结论只走黑板（D5）。这里给的是"去哪儿取"，不是"取到了什么"。
+ */
+export interface MemberSettlement extends InFlightMember {
+  readonly status: MemberTerminalStatus;
+  readonly reason?: string | undefined;
+}
+
+/** 一次登记的把手。`settle` **必须被调**，否则名册上那条永远在飞。 */
+export interface MemberTicket {
+  /** 这次成员运行该用的中止信号。**不是父运行那一个**。 */
+  readonly signal: AbortSignal;
+  settle(outcome: {
+    readonly status: MemberTerminalStatus;
+    readonly reason?: string | undefined;
+  }): void;
+}
+
+export interface MemberRegistryOptions {
+  /** 单个成员的墙钟上限，缺省 `DEFAULT_MEMBER_TIMEOUT_MS`。 */
+  readonly timeoutMs?: number | undefined;
+  /** 到点被掐时的留痕出口。**不给就只有工作项上那条 `cancelled` 说得出话**。 */
+  readonly onTimeout?: ((entry: InFlightMember, timeoutMs: number) => void) | undefined;
+}
+
+export interface MemberRegistry {
+  /** 登记一个正要起跑的成员，拿回它的中止信号。 */
+  begin(entry: InFlightMember): MemberTicket;
+  /** 此刻还在飞的那些。**枚举整棵树请读工作项**。 */
+  inFlight(): readonly InFlightMember[];
+  /** 挡住调用方，直到一个都不在飞。返回**等过谁**。 */
+  waitFor(): Promise<readonly WorkId[]>;
+  /**
+   * 认领"自上次认领以来落了终态的那些"。
+   *
+   * **没有在飞成员时立刻交出手上的（多半是空表）**——这一条是老路径逐字不变的保证：
+   * 没召集团队的会话里，认领源的行为与从前一模一样。
+   */
+  claimSettled(): Promise<readonly MemberSettlement[]>;
+  /**
+   * 掐掉**其中一条**。返回它当时在不在飞。
+   *
+   * 与 `cancelAll` 分开是因为触发它的是另一件事：一次**级联收尾**（父项被标成
+   * `cancelled` / `failed`，整棵同域子树跟着收尾）。那时该停的只有子树里那几条，
+   * 而不是这条会话上所有在飞的成员。少了它，级联取消就只改状态不掐进程——
+   * 「账上写着取消了、CPU 还在烧」，那正是 `work/cancel-on-cascade.ts` 当初要修
+   * 却一直没接上的那件事。
+   */
+  cancel(workId: WorkId, reason: string): boolean;
+  /** 全部掐掉（用户按停、会话归档）。返回**掐了谁**。 */
+  cancelAll(reason: string): readonly WorkId[];
+}
+
+interface Entry {
+  readonly info: InFlightMember;
+  readonly controller: AbortController;
+  readonly timer: ReturnType<typeof setTimeout>;
+  settled: boolean;
+}
+
+interface Ctx {
+  readonly timeoutMs: number;
+  readonly onTimeout: ((entry: InFlightMember, timeoutMs: number) => void) | undefined;
+  readonly running: Map<WorkId, Entry>;
+  readonly pending: MemberSettlement[];
+  /**
+   * 等着「有人收尾」的那些。收尾时全部唤醒，唤醒者再自己判断该不该继续等。
+   *
+   * **不是每个 id 一个 promise**：等待方要么等全部、要么等"下一条"，而收尾的是单个
+   * ——一次广播加一次重新判断比维护一张表简单得多，也不会漏（与 `subagent/registry.ts`
+   * 同一形状）。
+   */
+  readonly waiters: Set<() => void>;
+}
+
+/** 有人收尾了：唤醒所有等待者。**先清空再唤醒**，否则重新入队的那些会被当场清掉。 */
+function wake(ctx: Ctx): void {
+  const waiting = [...ctx.waiters];
+  ctx.waiters.clear();
+  for (const notify of waiting) {
+    notify();
+  }
+}
+
+function settleEntry(ctx: Ctx, entry: Entry, settlement: MemberSettlement): void {
+  if (entry.settled) {
+    return;
+  }
+  entry.settled = true;
+  clearTimeout(entry.timer);
+  ctx.running.delete(entry.info.workId);
+  ctx.pending.push(settlement);
+  wake(ctx);
+}
+
+export function createMemberRegistry(options: MemberRegistryOptions = {}): MemberRegistry {
+  const ctx: Ctx = {
+    timeoutMs: options.timeoutMs ?? DEFAULT_MEMBER_TIMEOUT_MS,
+    onTimeout: options.onTimeout,
+    running: new Map<WorkId, Entry>(),
+    pending: [],
+    waiters: new Set<() => void>(),
+  };
+
+  return Object.freeze({
+    begin(info: InFlightMember): MemberTicket {
+      const controller = new AbortController();
+      const timer = setTimeout(() => {
+        ctx.onTimeout?.(info, ctx.timeoutMs);
+        controller.abort(
+          `成员 ${info.member} 跑了超过 ${String(ctx.timeoutMs)}ms 还没收场，已按墙钟上限掐掉`,
+        );
+      }, ctx.timeoutMs);
+      /*
+       * **不许因为这个定时器让进程退不出去。** 名册活得和会话一样久，而一个 30 分钟的
+       * 定时器会把一次本该结束的 sidecar 拖到超时那一刻。`unref` 只有 Node 有，
+       * 因此按可选调用写——本包在浏览器里也要能引。
+       */
+      (timer as { unref?: () => void }).unref?.();
+      const entry: Entry = { info, controller, timer, settled: false };
+      ctx.running.set(info.workId, entry);
+      return {
+        signal: controller.signal,
+        settle: (outcome): void => {
+          settleEntry(ctx, entry, {
+            ...info,
+            status: outcome.status,
+            ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
+          });
+        },
+      };
+    },
+
+    inFlight(): readonly InFlightMember[] {
+      return [...ctx.running.values()].map((entry) => entry.info);
+    },
+
+    async waitFor(): Promise<readonly WorkId[]> {
+      const awaited = [...ctx.running.keys()];
+      while (ctx.running.size > 0) {
+        await new Promise<void>((resolve) => ctx.waiters.add(resolve));
+      }
+      return awaited;
+    },
+
+    async claimSettled(): Promise<readonly MemberSettlement[]> {
+      /*
+       * **手上有就先交手上的**，一条在飞的都没有时交空表。两者的顺序不能反：
+       * 最后一个成员收尾之后 `running` 就空了，先看在飞的话那条通知会被永远压在队列里。
+       */
+      while (ctx.pending.length === 0 && ctx.running.size > 0) {
+        await new Promise<void>((resolve) => ctx.waiters.add(resolve));
+      }
+      return ctx.pending.splice(0, ctx.pending.length);
+    },
+
+    cancel(workId: WorkId, reason: string): boolean {
+      const entry = ctx.running.get(workId);
+      entry?.controller.abort(reason);
+      return entry !== undefined;
+    },
+
+    cancelAll(reason: string): readonly WorkId[] {
+      const stopped = [...ctx.running.keys()];
+      for (const entry of [...ctx.running.values()]) {
+        entry.controller.abort(reason);
+      }
+      return stopped;
+    },
+  });
+}

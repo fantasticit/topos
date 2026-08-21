@@ -1,0 +1,228 @@
+/**
+ * 后台作业：`assignee.kind === 'job'` 的工作项跑起来之后的那一半。
+ *
+ * design 的阶段顺序把它排在子代理**之前**，理由写在路线图里：没有作业的生命周期管理
+ * 就做子代理，会做出无法枚举、无法取消、崩溃即丢失的僵尸进程。因此本模块的四件事
+ * 一件都不能少——**起得来、数得清、杀得掉、死了有交代**。
+ *
+ * 三条边界：
+ *
+ *  1. **经 `subprocess` 接缝起进程**，本模块不认识 `node:child_process`。
+ *  2. **输出走 P4 的溢出路径**，不另造一条：一次 `yes` 的输出该被挡在上下文外面，
+ *     这件事与它是工具输出还是作业输出无关。
+ *  3. **完成默认静默**。作业跑完就弹一条通知，等于让后台任务有权打断前台推进；
+ *     模型在下一次注入工作项视图时看到它，那个时机是它自己选的。
+ */
+import type { BlobStore } from '@topos/core';
+import { spillText } from '@topos/core';
+import type { ProcessRunner } from '@topos/core';
+
+import type { WorkId, WorkItem } from './types.js';
+
+/** 作业输出进上下文的字符上限。与工具输出同一个量级，理由见 `context/spill-policy.ts`。 */
+export const DEFAULT_JOB_OUTPUT_LIMIT = 30_000;
+
+/** 作业跑完之后该把工作项改成什么样。 */
+export interface JobOutcome {
+  readonly workId: WorkId;
+  readonly status: 'done' | 'failed' | 'cancelled';
+  /** 进上下文的正文（已按上限截断）。 */
+  readonly output: string;
+  /** 完整输出的定位符；未超阈时没有。 */
+  readonly locator?: string | undefined;
+  readonly exitCode?: number | null | undefined;
+  /** 失败原因。**成功时没有这个字段**，不要用空串占位。 */
+  readonly reason?: string | undefined;
+}
+
+export interface RunningJob {
+  readonly workId: WorkId;
+  readonly command: string;
+  readonly startedAt: number;
+}
+
+export interface JobManagerOptions {
+  readonly runner: ProcessRunner;
+  readonly blobs: BlobStore;
+  /** 作业的工作目录。**取工作区根**，与沙箱边界同一份事实。 */
+  readonly cwd: string;
+  /**
+   * 子进程的**完整**环境变量表。不隐式继承宿主——合并等于把宿主的一切（含凭证）
+   * 交给后台进程，而这条泄漏路径不会有任何测试变红。
+   */
+  readonly env: Readonly<Record<string, string>>;
+  /** 运行时实例标识。孤儿判定靠它。 */
+  readonly lifecycleId: string;
+  /**
+   * shell 的 argv 前缀。**必填、无缺省**（`topos-windows-runnable` D-W1）。
+   *
+   * 这里曾经缺省 `['/bin/sh','-c']`，而 `Bash` 工具那边缺省 `['/bin/bash','-c']`：
+   * 同一台机器上，模型前台跑的命令与它挂到后台的同一条命令由**两个不同的壳**解释，
+   * 而这件事没有任何地方会报错——差异只在 `[[ ]]`、数组这类写法上现形，
+   * 且是在后台作业的日志里。Windows 上更直接：两个缺省指的都是不存在的文件。
+   *
+   * 解析归宿主（`resolveAgentShell`），装配点把同一份结果喂给两边。
+   */
+  readonly shell: readonly string[];
+  readonly timeoutMs?: number | undefined;
+  readonly outputLimit?: number | undefined;
+  /** 作业收场时的回调：把结局写回工作项。**由装配点提供**，本模块不认识存储。 */
+  readonly onFinished: (outcome: JobOutcome) => void | Promise<void>;
+  readonly now?: (() => number) | undefined;
+}
+
+export interface JobManager {
+  /** 起一个作业。**同一个工作项重复起会被拒**——两个进程写同一条项的结局是竞态。 */
+  start(item: WorkItem): RunningJob;
+  /** 现在有哪些作业在跑。 */
+  list(): readonly RunningJob[];
+  /** 取消。返回是否真的有这么一个作业在跑。 */
+  cancel(workId: WorkId): boolean;
+  /** 全部取消（运行收尾、进程退出时用）。 */
+  cancelAll(): void;
+}
+
+const DEFAULT_TIMEOUT_MS = 30 * 60_000;
+
+interface Entry {
+  readonly job: RunningJob;
+  readonly controller: AbortController;
+  cancelled: boolean;
+}
+
+/**
+ * 从一次进程结局推出作业结局。
+ *
+ * **`cancelled` 与 `failed` 必须分开**：被用户叫停不是一次失败，把它记成失败会让
+ * 后续的重试策略、失败预算、以及人看日志时的判断全部建立在一个假事实上。
+ */
+function statusOf(cancelled: boolean, exitCode: number | null): JobOutcome['status'] {
+  if (cancelled) {
+    return 'cancelled';
+  }
+  return exitCode === 0 ? 'done' : 'failed';
+}
+
+function reasonOf(
+  cancelled: boolean,
+  result: { exitCode: number | null; timedOut: boolean; spawnError?: string | undefined },
+): string | undefined {
+  if (cancelled) {
+    return '已取消';
+  }
+  if (result.spawnError !== undefined) {
+    return `作业没能启动：${result.spawnError}`;
+  }
+  if (result.timedOut) {
+    return '作业超时，已被收走';
+  }
+  return result.exitCode === 0 ? undefined : `作业以退出码 ${String(result.exitCode)} 结束`;
+}
+
+export function createJobManager(options: JobManagerOptions): JobManager {
+  const running = new Map<WorkId, Entry>();
+  const now = options.now ?? ((): number => Date.now());
+  const limit = options.outputLimit ?? DEFAULT_JOB_OUTPUT_LIMIT;
+  const shell = options.shell;
+
+  async function settle(entry: Entry, body: string, exitCode: number | null, reason?: string) {
+    const spilled = await spillText(options.blobs, body, { limit }).catch(() => undefined);
+    const status = statusOf(entry.cancelled, exitCode);
+    await options.onFinished({
+      workId: entry.job.workId,
+      status,
+      output: spilled?.preview ?? body.slice(0, limit),
+      ...(spilled?.truncated === true ? { locator: spilled.locator } : {}),
+      exitCode,
+      ...(reason === undefined ? {} : { reason }),
+    });
+  }
+
+  const cancel = (workId: WorkId): boolean => {
+    const entry = running.get(workId);
+    if (entry === undefined) {
+      return false;
+    }
+    // 先置标志再中止：结局回调据它把 `failed` 与 `cancelled` 分开，
+    // 顺序反了会撞上"进程已经死了但标志还没置"的窗口。
+    entry.cancelled = true;
+    entry.controller.abort();
+    return true;
+  };
+
+  return Object.freeze({
+    start(item: WorkItem): RunningJob {
+      if (item.assignee.kind !== 'job') {
+        throw new TypeError(`工作项 ${item.id} 的执行者不是作业，起不了。`);
+      }
+      if (running.has(item.id)) {
+        throw new TypeError(
+          `工作项 ${item.id} 已经有一个作业在跑；重复启动会让两个进程争同一条结局。`,
+        );
+      }
+
+      const controller = new AbortController();
+      // 先把命令取出来：闭包里再取，类型收窄早就丢了，只能补一个永远走不到的分支。
+      const command = item.assignee.command;
+      const job: RunningJob = { workId: item.id, command, startedAt: now() };
+      const entry: Entry = { job, controller, cancelled: false };
+      running.set(item.id, entry);
+
+      // **不 await**：起作业这件事本身要立刻返回，否则"后台"二字不成立。
+      void (async () => {
+        try {
+          const result = await options.runner.run({
+            argv: [...shell, command],
+            cwd: options.cwd,
+            env: options.env,
+            timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+            signal: controller.signal,
+          });
+          const body = [result.stdout, result.stderr].filter((part) => part !== '').join('\n');
+          await settle(entry, body, result.exitCode, reasonOf(entry.cancelled, result));
+        } catch (error) {
+          // 端口本身炸了（而不是命令失败）。**仍然要给工作项一个交代**：
+          // 不给的话那一项会永远停在进行中，而进程早就没了——僵尸正是这么来的。
+          await settle(
+            entry,
+            '',
+            null,
+            `作业运行器异常：${error instanceof Error ? error.message : String(error)}`,
+          );
+        } finally {
+          running.delete(item.id);
+        }
+      })();
+
+      return job;
+    },
+
+    list(): readonly RunningJob[] {
+      return [...running.values()].map((entry) => entry.job);
+    },
+
+    cancel,
+
+    cancelAll(): void {
+      for (const workId of [...running.keys()]) {
+        cancel(workId);
+      }
+    },
+  });
+}
+
+/**
+ * 孤儿作业：写着进行中、但持有者不是当前运行时实例。
+ *
+ * 与压缩锁的孤儿判定同一个形状。**纯函数**，只吃已落盘的工作项——进程重启后
+ * 重新读盘，结论逐条相同。
+ */
+export function orphanJobsOf(items: readonly WorkItem[], lifecycleId: string): readonly WorkItem[] {
+  return items.filter(
+    (item) =>
+      item.assignee.kind === 'job' &&
+      item.status === 'in_progress' &&
+      item.lifecycleId !== undefined &&
+      item.lifecycleId !== lifecycleId,
+  );
+}

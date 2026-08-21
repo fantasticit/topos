@@ -1,0 +1,319 @@
+/**
+ * 组合根 · 子代理面的装配（P6 §5.4）。
+ *
+ * 把四块拼起来：**专家解析**（谁能干什么）、**驱动**（起子会话）、**账本**（谁在飞、
+ * 谁能掐、重启后谁是孤儿）、**投递**（结论怎么进父代理的上下文）。四块互不认识，
+ * 这里是唯一知道它们全部存在的地方。
+ *
+ * 两处纪律：
+ *
+ *  1. **不给 `subagent` 配置即整块不装。** 子代理会改变一次运行的成本结构与安全面
+ *     （多一个执行世界、多一份沙箱策略），那是部署方要显式选择的东西。
+ *  2. **报告在步首投递，不在完成的那一刻投递。** 完成时刻是任意的，报告可能插在
+ *     一条 `assistant.message`（含 tool_use）与配对的 `tool.result` 之间，把一轮劈成
+ *     两半——多数端点直接拒收。步首是那个安全点。
+ */
+import {
+  AGENT_PRE_STEP,
+  resolveExpert,
+  type AgentConfig,
+  type Disposer,
+  type ExpertSource,
+  type ResolvedExpert,
+  type RunContext,
+  type Tool,
+} from '@topos/core';
+import {
+  subagentReportEvent,
+  subagentStartedEvent,
+  subagentStatusEvent,
+  type SubagentEvent,
+} from '@topos/core/protocol';
+import {
+  createWorkStoreFor,
+  publishingWorkStore,
+  workStoreFor,
+  type WorkStore,
+} from '@topos/plugin-work';
+
+import { createChildSessionStarter, type ChildSessionStarterOptions } from './child.js';
+import { createReportInbox, deliverPendingReports, type ReportInbox } from './report.js';
+import { createSubagentRegistry, type SubagentLaunch, type SubagentRegistry } from './registry.js';
+import { closeSubagentContainer, createSubagentTools } from './tools.js';
+
+export interface SubagentSuiteConfig {
+  /** 专家配置的来源。**必填**：没有专家就没有子代理——它是"以什么身份去干"的答案。 */
+  readonly experts: ExpertSource;
+  /** 运行时实例标识。孤儿判定靠它，多实例部署下必须逐实例不同。 */
+  readonly lifecycleId: string;
+  /** 子代理标识的生成。由调用方给——组合根不该为此依赖 `node:crypto`。 */
+  readonly newId: () => string;
+  readonly maxDepth?: number | undefined;
+  /** 子代理的模型档位映射。不给即与父代理同一个模型。 */
+  readonly modelOf?: ChildSessionStarterOptions['modelOf'] | undefined;
+  readonly maxTurns?: number | undefined;
+  /**
+   * 父代理**实际装着的**那批工具。专家白名单拿它当裁剪源。
+   *
+   * 与 `knownToolNames` 是两件事：那一份用来校验"白名单里点名的工具存不存在"
+   * （只需要名字），这一份是真的要交给子代理的那些对象。
+   */
+  readonly inheritedTools?: readonly Tool[] | undefined;
+  /**
+   * 工作项存储。**不给就问 `@topos/plugin-work` 要本次运行那一份**。
+   *
+   * 它此前是"调用方给的那一份 `ToolSuite.workStore`，不给就现造一个并自己包上发布层"。
+   * 外置之后 core 不再持有工作项存储，而"同一次运行只有一份"这条要求一个字没变——
+   * 现在由 `workStoreFor(run, config)` 按运行记忆一份来兑现，谁问都是同一个实例。
+   * 各造一份的后果照旧：两份 `previous` 基线互不知情，一方写完另一方下次 diff
+   * 会把早就存在的项报成一次刚发生的新增。
+   *
+   * 留着这个覆盖口是给用例用的（喂一份假存储），产线两个宿主都不传。
+   */
+  readonly workStore?: WorkStore | undefined;
+}
+
+export interface SubagentSuite {
+  readonly tools: readonly Tool[];
+  readonly registry: SubagentRegistry;
+  readonly inbox: ReportInbox;
+  /** 挂在步首的投递器。跑完一次运行要摘掉。 */
+  attach(): Disposer;
+}
+
+/**
+ * 专家解析的**缓存**：一次运行内同一个专家只解析一次。
+ *
+ * 不缓存的话，起十个同专家的子代理就读十遍配置文件。缓存的作用域是**一次运行**——
+ * 挂到进程上，用户改完专家配置要重启才生效，而专家配置本来就是可热改的数据。
+ */
+function expertResolver(
+  config: SubagentSuiteConfig,
+  knownToolNames: readonly string[],
+): (name: string) => Promise<ResolvedExpert> {
+  const cache = new Map<string, Promise<ResolvedExpert>>();
+  return (name) => {
+    const hit = cache.get(name);
+    if (hit !== undefined) {
+      return hit;
+    }
+    const pending = resolveExpert({ name, source: config.experts, knownToolNames });
+    cache.set(name, pending);
+    return pending;
+  };
+}
+
+/**
+ * 一次子代理执行的**起与停**。
+ *
+ * 从 `createSubagentSuite` 里提出来是因为它自成一块（一个 spec 进去、一个
+ * `SubagentLaunch` 出来），而那份装配函数已经到了 100 行上限。
+ */
+function launchOne(deps: {
+  readonly spec: Parameters<SubagentRegistry['start']>[0];
+  readonly resolve: (name: string) => Promise<ResolvedExpert>;
+  readonly starter: ReturnType<typeof createChildSessionStarter>;
+  readonly emit: (event: SubagentEvent) => void;
+}): SubagentLaunch {
+  const { spec, resolve, starter, emit } = deps;
+  let abort: ((reason?: string) => void) | undefined;
+  /*
+   * **在专家解析完成之前被叫停，也得算数。**
+   *
+   * `abort` 要等 `starter()` 返回才有值，而专家配置是从盘上读的：用户在
+   * `subagent_start` 之后立刻按停止，那一下打在 `undefined` 上，子代理照常
+   * 起来跑完，账本还会把它记成一次正常完成的执行。
+   */
+  const stop: { requested: boolean; reason: string | undefined } = {
+    requested: false,
+    reason: undefined,
+  };
+  const done = (async () => {
+    const expert = await resolve(spec.expert).catch((error: unknown) => {
+      throw error instanceof Error ? error : new Error(String(error));
+    });
+    if (stop.requested) {
+      return { ok: false as const, summary: '', reason: stop.reason ?? '被中断' };
+    }
+    /*
+     * **专家解析成功之后才报"起来了"**：名字拼错时它从来没跑起来过，
+     * 报一条 `started` 再报一条 `failed`，界面上会先闪出一个根本不存在的子代理。
+     */
+    emit(
+      subagentStartedEvent({
+        id: spec.id,
+        expert: spec.expert,
+        mode: spec.mode,
+        task: spec.task,
+      }),
+    );
+    /*
+     * 上面那次检查与这里之间**没有 await**（`emit` 与 `starter` 都是同步的），
+     * 所以不需要在这里再补一次判断——补了也永远不会为真，而一段永远不为真的
+     * 代码会让上面那条真正的守卫在变异检验里杀不死（实测：删掉它，用例照绿）。
+     */
+    const execution = starter(spec, expert);
+    abort = execution.abort;
+    const outcome = await execution.done;
+    // 三种收场分开写：被中断、带原因收场、正常完成。**中断与失败不能合并**——
+    // 被叫停不是一次失败，混成一个会让重试策略与人的判断全建在假事实上。
+    if (outcome.aborted) {
+      return { ok: false as const, summary: outcome.summary, reason: outcome.reason ?? '被中断' };
+    }
+    if (outcome.reason !== undefined) {
+      return { ok: false as const, summary: outcome.summary, reason: outcome.reason };
+    }
+    return { ok: true as const, summary: outcome.summary };
+  })();
+  return {
+    done,
+    abort: (reason?: string) => {
+      stop.requested = true;
+      stop.reason = reason;
+      abort?.(reason);
+    },
+  };
+}
+
+/**
+ * 没人给 store、这次部署也没装工作项面时现造一份，**并且包上发布层**。
+ *
+ * 有事件出口就包，没有就不包——包了也没地方发。
+ */
+function publishedWorkStore(run: RunContext, base: AgentConfig): WorkStore {
+  const store = createWorkStoreFor(run);
+  const emit = base.events;
+  return emit === undefined ? store : publishingWorkStore({ store, emit });
+}
+
+export function createSubagentSuite(
+  run: RunContext,
+  base: AgentConfig,
+  config: SubagentSuiteConfig,
+  knownToolNames: readonly string[],
+): SubagentSuite {
+  const inbox = createReportInbox();
+  const resolve = expertResolver(config, knownToolNames);
+  const inherited = config.inheritedTools ?? [];
+  /*
+   * **不把父代理的事件出口交给子代理。**
+   *
+   * 协议次版本 9 的裁决原话：「中间过程一条都不上线……把它内部的消息与工具事件
+   * 搬进同一条帧流等于在传输层拆墙——帧数随其步数线性膨胀，而并发两个子代理时
+   * 「同一通道至多一个未结束文本段」这条约定当场破掉。」
+   *
+   * 此前这里正是那么干的，且**不带任何标记**（帧头 `runId` 还是父运行的）。实测
+   * 后果就是裁决预言的那一条：界面按"最后一行同类且未定稿"合并增量，父子两股
+   * 思考逐字拼进同一行，读出来是一段乱码。
+   *
+   * 子代理的中间过程仍然留得住——它落在自己的会话日志里（`childSessionIdOf` 那份，
+   * 排障按标识就找得到）。上线的只有下面那三个事件。
+   */
+  const starter = createChildSessionStarter(run, base, {
+    ...(config.modelOf === undefined ? {} : { modelOf: config.modelOf }),
+    ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
+    /*
+     * **把父代理实际装着的那批工具交下去**，专家白名单才有东西可裁。
+     *
+     * `base.tools` 只在"宿主自己换过整张工具表"时才有值，而两个宿主都不传；
+     * 不交这一份，`childAgentConfig` 里的白名单就是空转——实测只读的 `researcher`
+     * 拿到了全套 17 个工具，含 `subagent_start` 与 `Write`。
+     */
+    inheritedTools: inherited,
+  });
+
+  /**
+   * 子代理在父流上**唯一**的三条痕迹。
+   *
+   * 它们此前一条都没人发（三个工厂全仓零调用者），于是父代理这边完全看不出有
+   * 东西在跑——用户问"有什么任务正在进行"，界面答不上来。
+   *
+   * `parentId` 一律不写：本层起的都是根子代理（子代理自己起不了子代理，
+   * `childAgentConfig` 把 `work` 掐了），而协议里「没有父标识」正是根的表达。
+   */
+  const emit = (event: SubagentEvent): void => {
+    base.events?.(event);
+  };
+
+  /**
+   * 账本要的启动函数。
+   *
+   * **专家解析失败要变成一次失败的执行，而不是抛给账本**：账本记的是"这个子代理
+   * 怎么了"，而"专家名拼错了"正是它该记下来的一种收场——抛出去的话，
+   * 工作项会停在进行中，而它从来没跑起来过。
+   */
+  const launch = (spec: Parameters<SubagentRegistry['start']>[0]): SubagentLaunch =>
+    launchOne({ spec, resolve, starter, emit });
+
+  /*
+   * **优先要本次运行那一份**（`workStoreFor` 按运行记忆一份，包过发布层与派发层）；
+   * 这次部署没装工作项面时**现造一份并自己包上发布层**。
+   *
+   * 后一条与外置之前逐字同义（那时是 `publishedWorkStore(run, base)`）：子代理账本的
+   * 写入必须也发 `work.delta`，否则「派个 researcher 去查」建出来的工作项一帧都不上线，
+   * 界面的任务列表看不到它。**但优先用前者**——两个实例各有各的基线，一方写完另一方
+   * 下次 diff 会把早就存在的项报成一次刚发生的新增。
+   */
+  const workStore = config.workStore ?? workStoreFor(run, base) ?? publishedWorkStore(run, base);
+  const registry = createSubagentRegistry({
+    store: workStore,
+    launch,
+    lifecycleId: config.lifecycleId,
+    ...(config.maxDepth === undefined ? {} : { maxDepth: config.maxDepth }),
+    // 结局进收件箱，**投递方式由收件箱那一侧决定**——账本不认识"静默还是唤醒"。
+    onSettled: (report) => {
+      /*
+       * 收尾要发**两条**，不是一条。
+       *
+       * `status` 回答"它怎么收的尾"，`report` 回答"它得出了什么"——协议把两者分开
+       * 正是因为中途接入的消费者可能只拿得到后者。合成一条，界面就得从有没有
+       * `summary` 去猜阶段，而 JSON 里"没写"与"被清空"是同一种形态。
+       */
+      emit(
+        subagentStatusEvent({
+          id: report.id,
+          status: report.status,
+          ...(report.reason === undefined ? {} : { reason: report.reason }),
+        }),
+      );
+      emit(
+        subagentReportEvent({
+          id: report.id,
+          status: report.status,
+          summary: report.summary,
+          ...(report.locator === undefined ? {} : { locator: report.locator }),
+        }),
+      );
+      inbox.submit(report);
+      /*
+       * **容器由建它的那一处收尾**（`tools/subagent-tools.ts`）：账本不认识"容器"
+       * 这个概念，它只知道自己被给了一个 `parentId`。不收的话，派过一次专家的会话里
+       * 那条分组项永远停在 `pending`，而界面判"这份清单还在跑"靠的正是它。
+       *
+       * **排在结局登记之后、且咽掉自己的错**：结局是不能丢的那一件，容器状态是一条
+       * 分组项的显示。让后者抛出去，前者会连坐——而这条回调正跑在一次收尾的路径上。
+       */
+      return closeSubagentContainer(workStore).catch(() => undefined);
+    },
+  });
+
+  return {
+    registry,
+    inbox,
+    tools: createSubagentTools({
+      registry,
+      work: workStore,
+      newId: config.newId,
+    }),
+    attach(): Disposer {
+      const bus = run.session.workspace.process.registry.events;
+      return bus.use(AGENT_PRE_STEP, async (payload, next) => {
+        // 步首排空收件箱：静默入库的报告在这一刻变成父代理看得见的东西。
+        // 失败不终止轮次——少看一眼报告，比把一次跑得好好的运行打死便宜得多。
+        await deliverPendingReports({ log: run.session.log, inbox }).catch(() => undefined);
+        void payload;
+        return next();
+      });
+    },
+  };
+}

@@ -1,0 +1,161 @@
+/**
+ * `TeamConfig` → `TEAM.md` 的序列化（`topos-team-runtime` tasks 1）。
+ *
+ * 它存在的唯一理由是 `team_create`：模型可以**写一份团队配置落盘**，随后再召集它。
+ * P7 那条裁决（「专家团：配置，不是临时组队」）一个字都没被推翻——产出 `TeamConfig`
+ * 的入口仍然只有 `parseTeamConfig(text)` 一条，变的只是这份文本可以由模型写。
+ * 那三条审计用例因此原样留在 `parse.test.ts` 里，序列化住在**另一个模块**。
+ *
+ * 本文件钉的是**往返**，而不是"生成的字符串长什么样"：
+ *
+ *  - 断言字符串形状等于把文法抄成两份，改一个空格就得改一堆用例，而它一个 bug 都抓不到。
+ *  - 往返抓得到真正的那一类：常量共用了，语义却漂了（多写一个空行、解析时被吃掉）。
+ *
+ * 另一半是**拒绝**。这个文法里有些内容表达不出来——团章里出现 `## 标题` 与出现一个新
+ * 章节在词法上是同一件事，成员名里出现 `:` 与分隔符是同一件事。写出去再让解析器报错，
+ * 用户看到的是"我建的团队召集不了"，而现场早就不在了。**表达不出来的当场拒**
+ * （与 `exec/backends/windows-acl.ts` 拒绝额外可写根同一条规矩：不许假装表达了）。
+ */
+import { describe, expect, it } from 'vitest';
+
+import { parseTeamConfig } from '@/parse';
+import { serializeTeamConfig } from '@/serialize';
+import { TeamError, type TeamConfig } from '@/types';
+
+function caught(run: () => unknown): TeamError {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof TeamError) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error('期望抛出 TeamError，但调用正常返回了——写出一份召集不了的配置正是本文件要防的事');
+}
+
+/** 往返：写出去再读回来，与原来的那一份逐字段相等（团章按解析那一侧的口径取 trim）。 */
+function roundTrip(config: TeamConfig): TeamConfig {
+  return parseTeamConfig(serializeTeamConfig(config), config.name);
+}
+
+const FULL: TeamConfig = {
+  name: 'review-team',
+  description: '变更评审团',
+  charter: '把一次变更评审到可以合并。\n\n达成标准：\n\n1. 每条意见都有处置\n2. 结论写在文件里',
+  leader: 'tech-lead',
+  members: [
+    { name: '前端', expert: 'frontend-expert' },
+    { name: '后端', expert: 'backend-expert', writable: true },
+  ],
+  skills: ['review-checklist', 'deploy'],
+  workflows: ['pr-review'],
+};
+
+const MINIMAL: TeamConfig = {
+  name: 'duo',
+  description: '两个人',
+  charter: '把事情做完。',
+  leader: 'planner',
+  members: [{ name: '干活的', expert: 'implementer' }],
+};
+
+describe('TeamConfig 的序列化', () => {
+  it('写全字段的团队，读回来逐字段相等', () => {
+    expect(roundTrip(FULL)).toEqual(FULL);
+  });
+
+  it('没有 skills / workflows / 可写成员时，读回来也没有——缺省不许在往返里长出来', () => {
+    const back = roundTrip(MINIMAL);
+
+    expect(back).toEqual(MINIMAL);
+    // 「没写」与「写了空表」不是一回事（`nameList` 的口径），键本身不能凭空出现。
+    expect(Object.hasOwn(back, 'skills')).toBe(false);
+    expect(Object.hasOwn(back, 'workflows')).toBe(false);
+    expect(Object.hasOwn(back.members[0] ?? {}, 'writable')).toBe(false);
+  });
+
+  it('多行团章保序，空行也在', () => {
+    expect(roundTrip(FULL).charter).toBe(FULL.charter);
+  });
+
+  it('团章首尾的空白按解析那一侧的口径归一，不算往返失败', () => {
+    const padded: TeamConfig = { ...MINIMAL, charter: '\n\n  把事情做完。  \n\n' };
+
+    expect(roundTrip(padded).charter).toBe('把事情做完。');
+  });
+});
+
+describe('表达不出来的当场拒，不写一份召集不了的配置', () => {
+  it('团章里带 ## 标题——它与一个新章节在词法上是同一件事', () => {
+    const error = caught(() =>
+      serializeTeamConfig({ ...MINIMAL, charter: '目标如下。\n\n## 达成标准\n\n1. 做完' }),
+    );
+
+    expect(error.code).toBe('team-invalid');
+    expect(error.message).toContain('##');
+  });
+
+  it('成员名里带冒号或方括号——那正是成员行的分隔符与标记', () => {
+    for (const bad of ['前端: 甲', '前端[主]']) {
+      expect(
+        caught(() => serializeTeamConfig({ ...MINIMAL, members: [{ name: bad, expert: 'x' }] }))
+          .code,
+      ).toBe('team-invalid');
+    }
+  });
+
+  it('专家名 / 技能名里带路径分隔符——按名取配置会变成按路径读任意文件', () => {
+    expect(
+      caught(() =>
+        serializeTeamConfig({ ...MINIMAL, members: [{ name: '甲', expert: '../../etc' }] }),
+      ).code,
+    ).toBe('team-invalid');
+    expect(caught(() => serializeTeamConfig({ ...MINIMAL, skills: ['../x'] })).code).toBe(
+      'team-invalid',
+    );
+  });
+
+  it('一个成员都没有、团章为空、描述为空——解析那一侧会拒的，这一侧先拒', () => {
+    expect(caught(() => serializeTeamConfig({ ...MINIMAL, members: [] })).code).toBe(
+      'team-invalid',
+    );
+    expect(caught(() => serializeTeamConfig({ ...MINIMAL, charter: '  \n ' })).code).toBe(
+      'team-invalid',
+    );
+    expect(caught(() => serializeTeamConfig({ ...MINIMAL, description: '' })).code).toBe(
+      'team-invalid',
+    );
+  });
+
+  it('团章里出现与章节同名的标题——无论几级，解析那一侧都读不回来', () => {
+    // `### 成员` 不会被当成章节（只认二级），于是解析那一侧只能把它报成级别写错；
+    // 写出去等于造一份必然召集不了的配置。
+    for (const bad of ['### 成员', '# 团章', '## 团章']) {
+      expect(
+        caught(() => serializeTeamConfig({ ...MINIMAL, charter: `目标。\n\n${bad}\n\n正文` })).code,
+        bad,
+      ).toBe('team-invalid');
+    }
+  });
+
+  it('与章节同名时不再教模型"改用三级标题"——它照做只会得到一份嵌套的怪文件', () => {
+    // 模型最常见的写法就是把 `## 团章` 连标题一起塞进 charter；此时正确的下一步是
+    // **把这一行删掉**（标题由序列化自己写），不是把它降一级。
+    const error = caught(() => serializeTeamConfig({ ...MINIMAL, charter: '## 团章\n\n目标。' }));
+
+    expect(error.message).not.toContain('三级');
+  });
+
+  it('普通的三级标题照常写得出去，也读得回来', () => {
+    const config: TeamConfig = { ...MINIMAL, charter: '### 目标\n\n把事做完' };
+
+    expect(roundTrip(config).charter).toBe(config.charter);
+  });
+
+  it('描述里带换行——frontmatter 是一行一个键，换行会把它劈成两个键', () => {
+    expect(
+      caught(() => serializeTeamConfig({ ...MINIMAL, description: '两个人\nleader: 我' })).code,
+    ).toBe('team-invalid');
+  });
+});

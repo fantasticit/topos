@@ -1,0 +1,132 @@
+/**
+ * `@topos/plugin-subagent` —— 子代理：**上下文防火墙**。
+ *
+ * 它此前是 `@topos/core` 的 `src/subagent/` + `src/tools/subagent-tools.ts` +
+ * `src/composition/subagent.ts` + `src/composition/subagent-suite.ts` +
+ * `prompts/34-subagent.md`，一共五处。外置之后 core 那边留下的只有**词汇表**：
+ * `SubagentReportEvent`（会话事件）已经冻进 v1、已经写进历史会话日志，
+ * 搬走它等于改一次线上契约；协议层那三条 agent 事件同理留在 `@topos/core/protocol`。
+ *
+ * **一条实现、一条投影规则、一个装配字段都没留下**：`AgentConfig.subagent`、
+ * `prompt-flags.ts` 里那一行、`BUILTIN_AGENT_EXTENSIONS` 里那一条、
+ * `WorkAssignee` 里那一支硬编码的 `{ kind: 'subagent' }`，全都跟着走了。
+ *
+ * ## 各模块守什么
+ *
+ *  - `types.ts`：形状与词汇表，以及**这一支执行者的信封**（D5：`SUBAGENT_ASSIGNEE_KIND`）；
+ *  - `registry.ts`：**账本**——谁在飞、深度多少、谁能掐、掐完什么终态、重启后谁是孤儿。
+ *    它经一个**注入的启动函数**驱动执行，不认识执行本身；
+ *  - `report.ts`：**投递**——静默入库还是唤醒父代理，以及"结论进父历史、过程不进"；
+ *  - `child.ts`：**驱动**——把一个规格变成一次真的在跑的子会话运行；
+ *  - `suite.ts`：把上面四块拼起来的那一处；
+ *  - `tools.ts`：模型工具面三件套；
+ *  - `runtime.ts`：接进一次运行的那几样（配置口袋、派生运行扩展、提示词目录）。
+ *
+ * ## 引它就等于装上了
+ *
+ * 投影规则在 `register.ts` 里**以 import 副作用注册**。组合根还要做三件事：
+ *
+ *  1. `extensions: { [SUBAGENT_CONFIG_KEY]: { experts, lifecycleId, newId, … } }`；
+ *  2. `agentExtensions: [subagentAgentExtension()]` —— 不给即三个工具一个都不装；
+ *  3. `promptDirs` 加上 `subagentPromptDir()`、`promptContext.flags` 并进
+ *     `subagentPromptFlags(config)`。
+ *
+ * 另外还要给 `@topos/plugin-work` 的执行体注册表登记一条 `SUBAGENT_ASSIGNEE_KIND`
+ * 的执行体吗——**不要**。子代理的项由本包的账本**直接建成 `in_progress`**，那一刻它
+ * 已经在跑；再派一次就是起两次（`dispatch.ts` 的第 1 条纪律说的正是这件事）。
+ */
+import './register.js';
+
+export {
+  DEFAULT_MAX_SUBAGENT_DEPTH,
+  INTERRUPT_AUTHORITIES,
+  REPORT_DELIVERIES,
+  SUBAGENT_ASSIGNEE_KIND,
+  SUBAGENT_ERROR_CODES,
+  SUBAGENT_MODES,
+  SUBAGENT_STATUSES,
+  SubagentError,
+  subagentAssignee,
+  subagentParamsOf,
+  type InterruptAuthority,
+  type ReportDelivery,
+  type RunningSubagent,
+  type SubagentErrorCode,
+  type SubagentId,
+  type SubagentMode,
+  type SubagentReport,
+  type SubagentSeam,
+  type SubagentSpec,
+  type SubagentStatus,
+} from './types.js';
+
+export {
+  DEFAULT_INTERRUPT_GRACE_MS,
+  createSubagentRegistry,
+  type SubagentLaunch,
+  type SubagentLaunchOutcome,
+  type SubagentLauncher,
+  type SubagentRecord,
+  type SubagentRegistry,
+  type SubagentRegistryOptions,
+} from './registry.js';
+
+export {
+  appendFollowUpQuestion,
+  createReportInbox,
+  deliverPendingReports,
+  renderSubagentReport,
+  type DeliverPendingOptions,
+  type ReportDeliveryPort,
+  type ReportDeliveryResult,
+  type ReportInbox,
+  type ReportInboxOptions,
+} from './report.js';
+
+export {
+  SUBAGENT_CONTAINER_ID,
+  SUBAGENT_TOOL_NAMES,
+  closeSubagentContainer,
+  createSubagentTools,
+  type SubagentToolName,
+  type SubagentToolsOptions,
+} from './tools.js';
+
+/*
+ * 子代理会话标识的**格式与它的反向判定**。
+ *
+ * 转出反向那两个是必须的：子代理的日志与用户的对话住在同一个 `<ws>/sessions/`
+ * 目录里，任何一处「把这个目录列出来」的宿主代码都得分得清两者。不转出，宿主
+ * 只能自己抄一份 `--sub-` 字面量，而改格式那天两端会悄悄不认——症状是用户的
+ * 任务列表里凭空多出几条他没开过的对话。
+ */
+export {
+  childAgentConfig,
+  childSessionIdOf,
+  createChildSessionStarter,
+  isChildSessionId,
+  type ChildSessionStarterOptions,
+  type SubagentExecution,
+  type SubagentOutcome,
+  type SubagentStarter,
+} from './child.js';
+
+export { createSubagentSuite, type SubagentSuite, type SubagentSuiteConfig } from './suite.js';
+
+export { SUBAGENT_REPORT_EVENT, projectSubagentReport } from './events.js';
+
+export {
+  SUBAGENT_CONFIG_KEY,
+  SUBAGENT_PLUGIN_ID,
+  SUBAGENT_PROMPTS_DIR,
+  SUBAGENT_PROMPT_FLAG,
+  subagentAgentExtension,
+  subagentConfigOf,
+  subagentPromptDir,
+  subagentPromptFlags,
+  subagentPromptVars,
+  type SubagentConfig,
+  type SubagentHostConfig,
+} from './runtime.js';
+
+export { uninstallSubagent } from './register.js';

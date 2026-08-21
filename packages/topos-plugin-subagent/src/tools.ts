@@ -1,0 +1,427 @@
+/**
+ * 子代理的模型工具面：`subagent_start` / `subagent_ask` / `subagent_wait`。
+ *
+ * **判据只有一条——输入输出比超过十比一才值得。** 这句话必须写进工具描述里让模型看见：
+ * 为并行而并行不划算，子代理没有主上下文，方向做错的返工比省下的时间更贵。
+ *
+ * 一处必须显式处理的硬约束：**工作项树的根层恒为串行**（`work/tree.ts` 的不变量，
+ * 且刻意没有开关）。于是两个根级子代理不能同时在飞。要并发就必须先有一个
+ * 标了「本层可并行」的父项把它们收进去——本模块**显式建这个容器项**，
+ * 而不是让账本层偷偷去放松树的不变量。容器是一条真实、可见、可审计的工作项，
+ * 模型与用户在树上都看得到它。
+ */
+import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
+import { stringField, toolFailure } from '@topos/core/extension';
+import { isTerminalStatus, type WorkItem, type WorkStore } from '@topos/plugin-work';
+
+import type { SubagentRegistry } from './registry.js';
+import { SubagentError, subagentParamsOf, type SubagentMode } from './types.js';
+
+export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_ask', 'subagent_wait'] as const;
+export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
+
+/** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
+export const SUBAGENT_CONTAINER_ID = 'subagents';
+
+/**
+ * 重发入参的名字。**导出是刻意的**：`prompts/34-subagent.md` 要把这句纪律写给模型看，
+ * 而 `prompts/34-subagent.md` 吃过的亏正是写了一条模型执行不了的约束（当时那句话要求的
+ * 东西 `subagent_start` 压根没有对应入参）。把名字钉成一个常量，提示词那一侧的用例
+ * 就能与工具面绑死：任一边先改，装配用例当场红。
+ */
+export const SUBAGENT_RETRY_OF_FIELD = 'retry_of';
+
+/**
+ * 同一件事最多重发几次。
+ *
+ * 两次之后仍然失败，问题几乎必然不在"再试一次"能解决的那一层（任务描述错了、
+ * 依赖不在、目标压根不存在），而**自动重发的代价是线性烧钱且不会自己停**。
+ * 上限落在工具面而不是提示词里：它是一个计数，模型忘了就没了，且事后分不清是
+ * "它没遵守"还是"机制坏了"。到顶之后的出路只有一条——把情况说给用户听。
+ */
+export const MAX_SUBAGENT_RETRIES = 2;
+
+export interface SubagentToolsOptions {
+  readonly registry: SubagentRegistry;
+  /** 建容器项要用它。与账本共用同一份存储。 */
+  readonly work: WorkStore;
+  /** 子代理标识的生成。**由调用方给**：本模块不依赖 `node:crypto`。 */
+  readonly newId: () => string;
+}
+
+const START_SCHEMA: ToolInputSchema = {
+  properties: {
+    expert: { description: '专家名。决定它的工具面、提示词与文件效果模式。', type: 'string' },
+    mode: {
+      description: 'one-shot（干完即止，缺省）或 continuable（之后可以追问）。',
+      type: 'string',
+    },
+    [SUBAGENT_RETRY_OF_FIELD]: {
+      description:
+        '这次是哪一个失败子代理的重发，填它的标识。原项会被改成已取消并注明由谁接手，' +
+        '不再以失败状态留在树上。同一件事最多重发两次。',
+      type: 'string',
+    },
+    task: {
+      description: '交给它的任务。**这是它唯一的输入**——它看不到你的历史，把话说全。',
+      type: 'string',
+    },
+  },
+  required: ['expert', 'task'],
+  type: 'object',
+};
+
+const WAIT_SCHEMA: ToolInputSchema = {
+  properties: {
+    id: {
+      description: '只等这一个。不给就是等当前在飞的全部。',
+      type: 'string',
+    },
+  },
+  required: [],
+  type: 'object',
+};
+
+const ASK_SCHEMA: ToolInputSchema = {
+  properties: {
+    id: { description: '要追问的子代理标识。', type: 'string' },
+    question: { description: '追问的内容。', type: 'string' },
+  },
+  required: ['id', 'question'],
+  type: 'object',
+};
+
+/** 并发容器：**标了本层可并行**，否则同层第二个子代理会被 `layer-busy` 拦下。 */
+function containerItem(): WorkItem {
+  return {
+    id: SUBAGENT_CONTAINER_ID,
+    title: '子代理',
+    /*
+     * **`pending` 而不是 `in_progress`**：容器是一条分组项，不是"正在干的活"。
+     *
+     * 建成进行中的话它就占住了根层那**唯一**一个名额，而根层恒为串行、且没有
+     * 任何东西会收尾这个容器。两个方向都实测炸过：模型先开了自己的根层任务再派
+     * 专家，建容器被 `layer-busy` 拒；反过来先派专家，这个会话里它就再也开不了
+     * 自己的任务，而拒绝理由还建议它「把 subagents 推进终态」——那会级联取消，
+     * 把正在飞的子代理一起干掉。
+     */
+    status: 'pending',
+    scope: 'session',
+    assignee: { kind: 'self' },
+    origin: { kind: 'model' },
+    // 这一个字段就是"两个子代理能同时在飞"的全部理由。把它放在一条**可见的**
+    // 工作项上，而不是让账本层在背地里绕过不变量——后者会让树的规则变成
+    // "看情况成立"，而那种规则等于没有规则。
+    parallelChildren: true,
+  };
+}
+
+/** 一次写入被拒时的那句话。原样抬出树那一侧的理由，见下方 `ensureContainer` 的说明。 */
+function reasonOf(result: Awaited<ReturnType<WorkStore['apply']>>): string | undefined {
+  return result.ok ? undefined : `建不出子代理容器项：${result.message}`;
+}
+
+/** 容器此刻在不在、开着没有。这就是 `ensureContainer` 要建立的**后置条件**。 */
+async function containerReady(work: WorkStore): Promise<boolean> {
+  const existing = (await work.load()).find((item) => item.id === SUBAGENT_CONTAINER_ID);
+  return existing !== undefined && !isTerminalStatus(existing.status);
+}
+
+/** 按当前状态挑一次写：没有就建，终态就重开，开着就什么都不写。 */
+async function openContainer(work: WorkStore): Promise<string | undefined> {
+  const existing = (await work.load()).find((item) => item.id === SUBAGENT_CONTAINER_ID);
+  if (existing === undefined) {
+    /*
+     * 原样抬出树那一侧的理由：它已经说清了是谁挡着、出路是什么。在这里翻译一遍
+     * 只会让同一件事有两种说法（与 `subagent/registry.ts` 的 `commit` 同规矩）。
+     */
+    return reasonOf(await work.apply([{ kind: 'create', item: containerItem() }]));
+  }
+  /*
+   * 上一批人都回来之后容器进了终态（`closeSubagentContainer`）。**终态项不得带着
+   * 活后代**，因此这一批直接往下挂会被 `parent-terminal` 拒——重新打开它，
+   * 而不是另起一个容器：同一次会话里容器只有一条，标识固定。
+   */
+  return isTerminalStatus(existing.status)
+    ? reasonOf(await work.apply([{ kind: 'reopen', id: SUBAGENT_CONTAINER_ID }]))
+    : undefined;
+}
+
+/**
+ * 确保容器项在、且不是终态。已经在且还开着就什么都不做。
+ *
+ * **返回值必须看**：不看的话，建容器被树拒掉之后这里照样往下走，随后 `registry.start`
+ * 拿一个不存在的父项去挂，最终抛出来的是「父项 subagents 不存在」——与真实原因
+ * （某条不变量把它拦了）毫无关系，而模型正是要据此改道的人。实测踩过这一条。
+ *
+ * **写失败之后必须复查后置条件，不能直接把失败抬出去。** 「先读状态、再挑一次写」这两步
+ * 之间没有原子性，而同一条模型响应里的多个 `subagent_start` 是**真并发**的
+ * （`loop/pipeline.ts` 的 `planLanes`：非写类工具一个调用一条车道）。于是一次分工派 4 个人时：
+ *
+ *  - 容器还没建过 → 4 个人同时读到"不在"，接着同时去建**同一个固定标识**的容器。
+ *    `WorkStore.apply` 只把写串行化了，第一个建成，剩下 3 个撞 `duplicate-id`；
+ *  - 上一批已经收尾、容器进了终态 → 4 个人同时去 `reopen`，第一个开成，
+ *    剩下 3 个看到的已经不是终态，撞 `illegal-transition`。
+ *
+ * 两条路都是实测原话「4 个并发只有 1 个成功，其余 3 个由于容器冲突被拒绝」的来源。
+ * 而**输掉这场竞争根本不是一次失败**：我们要的从来不是"这一次写由我落成"，是"容器开着"，
+ * 而赢的那个人已经替所有人把它办成了。所以这里复查的是那个条件本身，不是去认领码
+ * ——认码要枚举"哪些码算无害"，漏一个就复发，多认一个就把真故障吞掉。
+ */
+async function ensureContainer(work: WorkStore): Promise<string | undefined> {
+  const problem = await openContainer(work);
+  if (problem === undefined) {
+    return undefined;
+  }
+  // 条件成立就当没事发生；仍不成立才把树给的理由抬出去——那时它是真的建不出来。
+  return (await containerReady(work)) ? undefined : problem;
+}
+
+/**
+ * 派出去的人**都回来了**，就收掉容器项。
+ *
+ * 容器建成 `pending` 是对的（理由见 `containerItem`），但没有任何东西收尾它的话，
+ * 派过一次专家的会话里它就永远停在"没干完"——而界面判"这份清单还在跑"靠的正是
+ * 「有一项不是终态」。实测原话：「任务都结束了，之前展示的任务列表、子代理啥的
+ * 还在运行中、pending」。
+ *
+ * **还有人在飞就一个字都不改**：终态不变量会把活着的后代整批级联成 `cancelled`，
+ * 那等于用一次界面修饰去掐正在跑的子代理。
+ *
+ * 全部失败也照样记 `done`：容器是一条**分组项**，它回答的是"这一批还有没有人在飞"，
+ * 不是"这一批干成了没有"。各人自己的结局在各人那一行上，一个字没动。
+ *
+ * 收尾被树拒掉时**咽掉**：调用点是一个子代理的收尾回调，那条路径上没有人在等这个
+ * 结果，把它抛出去只会让一次本来成功的收尾变成一次失败的收尾。
+ */
+export async function closeSubagentContainer(work: WorkStore): Promise<void> {
+  const items = await work.load();
+  const container = items.find((item) => item.id === SUBAGENT_CONTAINER_ID);
+  if (container === undefined || isTerminalStatus(container.status)) {
+    return;
+  }
+  const flying = items.some(
+    (item) => item.parentId === SUBAGENT_CONTAINER_ID && !isTerminalStatus(item.status),
+  );
+  if (flying) {
+    return;
+  }
+  await work.apply([{ kind: 'update', id: SUBAGENT_CONTAINER_ID, status: 'done' }]);
+}
+
+/** 沿 `retryOf` 往回数这条重发链已经有几环。**读结构化字段，不解析中文。** */
+function retriesBefore(items: readonly WorkItem[], target: WorkItem): number {
+  const index = new Map(items.map((item) => [item.id, item]));
+  const seen = new Set<string>([target.id]);
+  let count = 0;
+  let cursor: WorkItem | undefined = target;
+  while (cursor?.retryOf !== undefined) {
+    const previous: WorkItem | undefined = index.get(cursor.retryOf);
+    // 链断了或成了环（只可能来自被篡改的记录）就在这里停下，不死循环也不猜。
+    if (previous === undefined || seen.has(previous.id)) {
+      break;
+    }
+    seen.add(previous.id);
+    count += 1;
+    cursor = previous;
+  }
+  return count;
+}
+
+/**
+ * 重发的前置判定。返回一句拒绝理由，或 `undefined` 表示可以重发。
+ *
+ * 三道闸门，各自挡的是**不同的错**，因此理由必须分开说：指错了对象、那件事还没
+ * 失败、以及已经试到头了。合成一句"不能重发"的话，模型只会换个参数原地重试。
+ */
+async function retryProblem(work: WorkStore, targetId: string): Promise<string | undefined> {
+  const items = await work.load();
+  const target = items.find((item) => item.id === targetId);
+  if (target === undefined) {
+    return `没有标识为 ${targetId} 的工作项；重发要指着上一次那条子代理记录，不是随便一个标识`;
+  }
+  if (subagentParamsOf(target.assignee) === undefined) {
+    return `工作项 ${targetId} 不是一条子代理记录，重发无从谈起`;
+  }
+  if (!isTerminalStatus(target.status)) {
+    return (
+      `子代理 ${targetId} 还没收尾（当前 ${target.status}）；` +
+      '这不是重发，是重复派人——先等它回来，或者先把它中断掉'
+    );
+  }
+  if (target.status === 'done') {
+    return `子代理 ${targetId} 已经成功收尾，没有需要重发的东西`;
+  }
+  const already = retriesBefore(items, target);
+  if (already >= MAX_SUBAGENT_RETRIES) {
+    return (
+      `这件事已经重发过 ${already} 次（上限 ${MAX_SUBAGENT_RETRIES} 次），不再自动重发。` +
+      '把已经失败了几次、各次的失败原因、以及你判断的症结说给用户听，让他决定下一步'
+    );
+  }
+  return undefined;
+}
+
+/**
+ * 重发成功之后，把原项从 `failed` 改成 `cancelled` 并写清是谁接手的。
+ *
+ * **不保留失败状态**：一次已经被重发接手的失败留在树上，界面就会同时显示"办砸了"
+ * 与"正在跑"，而这两句话说的是同一件事。真正办砸了的那一次记在**最后一环**上，
+ * 一个字没少。
+ *
+ * 先 `reopen` 再改状态：终态出去的唯一通路就是重开（`work/tree.ts` 的不变量），
+ * 两条操作走同一批提交，因此不存在"重开了但没改成取消"的中间态。
+ *
+ * 失败**不往上抛**：这一刻子代理已经在飞了，把一次收尾登记的失败变成整次派发的失败
+ * 只会让模型以为没派出去，转头再派一个。如实写进回话，让它自己处置。
+ */
+async function supersedeRetried(
+  work: WorkStore,
+  targetId: string,
+  newId: string,
+): Promise<string | undefined> {
+  const result = await work.apply([
+    { kind: 'reopen', id: targetId },
+    {
+      kind: 'update',
+      id: targetId,
+      status: 'cancelled',
+      terminalReason: `已由子代理 ${newId} 重发接手`,
+    },
+  ]);
+  return result.ok ? undefined : `（原项 ${targetId} 没能改成已取消：${result.message}）`;
+}
+
+function failureOf(error: unknown): ToolResult {
+  if (error instanceof SubagentError) {
+    // 结构化的码写进正文：模型看得见的只有正文，而它正是要据此改道的人。
+    return toolFailure('invalid-input', `${error.code}：${error.message}`);
+  }
+  throw error;
+}
+
+function startTool(options: SubagentToolsOptions): Tool {
+  return {
+    description:
+      '起一个子代理去做一件"产生大量内容但结论很短"的事（调研、遍历、核对）。' +
+      '**输入输出比超过十比一才值得**：它看不到你的上下文，方向做错的返工比省下的时间更贵。',
+    inputSchema: START_SCHEMA,
+    name: 'subagent_start',
+    async execute(input: unknown): Promise<ToolResult> {
+      const expert = stringField(input, 'expert');
+      const task = stringField(input, 'task');
+      if (expert === undefined || expert === '' || task === undefined || task === '') {
+        return toolFailure('invalid-input', 'expert 与 task 都必须是非空字符串。');
+      }
+      const raw = stringField(input, 'mode') ?? 'one-shot';
+      if (raw !== 'one-shot' && raw !== 'continuable') {
+        return toolFailure('invalid-input', 'mode 只能是 one-shot 或 continuable。');
+      }
+      const mode: SubagentMode = raw;
+      const rawRetry = stringField(input, SUBAGENT_RETRY_OF_FIELD);
+      const retryOf = rawRetry === undefined || rawRetry === '' ? undefined : rawRetry;
+
+      try {
+        // **判在建容器之前**：指错了标识或者已经试到头时，一条容器项都不该被建出来。
+        const rejected =
+          retryOf === undefined ? undefined : await retryProblem(options.work, retryOf);
+        if (rejected !== undefined) {
+          return toolFailure('invalid-input', rejected);
+        }
+        const blocked = await ensureContainer(options.work);
+        if (blocked !== undefined) {
+          return toolFailure('invalid-input', blocked);
+        }
+        const running = await options.registry.start({
+          id: options.newId(),
+          expert,
+          mode,
+          task,
+          parentId: SUBAGENT_CONTAINER_ID,
+          ...(retryOf === undefined ? {} : { retryOf }),
+        });
+        // 先起人再改原项：起不来时原项那条失败必须原样留着，那是唯一还成立的事实。
+        const note =
+          retryOf === undefined
+            ? undefined
+            : await supersedeRetried(options.work, retryOf, running.id);
+        return {
+          ok: true,
+          output:
+            `已起子代理 #${running.id}（专家 ${running.expert}，${running.mode}）。` +
+            `${
+              retryOf === undefined
+                ? ''
+                : `这是 ${retryOf} 的重发，原项已改为已取消并注明由它接手。${note ?? ''}`
+            }` +
+            '它的报告完成后会自己出现在你的上下文里。**手头还有别的活就先做别的；' +
+            '没有别的活就调用 `subagent_wait` 等它回来**——不等就收尾的话，' +
+            '这一轮会在它说话之前结束，而用户拿到的是一个没有结论的答复。',
+        };
+      } catch (error) {
+        return failureOf(error);
+      }
+    },
+  };
+}
+
+function askTool(options: SubagentToolsOptions): Tool {
+  return {
+    description: '向一个 continuable 的子代理追问。它保留着自己的上下文，不必重述背景。',
+    inputSchema: ASK_SCHEMA,
+    name: 'subagent_ask',
+    async execute(input: unknown): Promise<ToolResult> {
+      const id = stringField(input, 'id');
+      const question = stringField(input, 'question');
+      if (id === undefined || id === '' || question === undefined || question === '') {
+        return toolFailure('invalid-input', 'id 与 question 都必须是非空字符串。');
+      }
+      try {
+        const report = await options.registry.ask(id, question);
+        return { ok: true, output: report.summary };
+      } catch (error) {
+        return failureOf(error);
+      }
+    },
+  };
+}
+
+/**
+ * 等在飞的子代理回来。
+ *
+ * **不返回报告正文**：正文只走「收件箱 → 下一步步首」那一条路
+ * （`composition/subagent-suite.ts` 顶部那条纪律）。两条路都送正文的话，
+ * 模型会收到两份一模一样的结论，而它没有办法分辨那是一件事还是两件事。
+ */
+function waitTool(options: SubagentToolsOptions): Tool {
+  return {
+    description:
+      '等派出去的子代理回来。**派完之后没有别的活就调用它**——不等就收尾的话，' +
+      '这一轮会在专家说话之前结束。它的结论会在下一步开头出现在你的上下文里。',
+    inputSchema: WAIT_SCHEMA,
+    name: 'subagent_wait',
+    async execute(input: unknown): Promise<ToolResult> {
+      const id = stringField(input, 'id');
+      try {
+        const waited = await options.registry.waitFor(
+          id === undefined || id === '' ? undefined : [id],
+        );
+        if (waited.length === 0) {
+          return { ok: true, output: '没有在飞的子代理。' };
+        }
+        return {
+          ok: true,
+          output:
+            `${String(waited.length)} 个子代理已收尾（${waited.join('、')}）。` +
+            '它们的结论在下一步开头给你。',
+        };
+      } catch (error) {
+        return failureOf(error);
+      }
+    },
+  };
+}
+
+export function createSubagentTools(options: SubagentToolsOptions): readonly Tool[] {
+  return [startTool(options), askTool(options), waitTool(options)];
+}

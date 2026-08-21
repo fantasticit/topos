@@ -1,0 +1,380 @@
+/**
+ * 团队插件**接进一次运行**的那几样：两个配置口袋、在飞名册的池子、派生运行扩展、
+ * 工作项那一支执行者、提示词目录与变量。
+ *
+ * ## 为什么是**两个**配置键
+ *
+ * `TEAM_CONFIG_KEY` 说的是"这一轮带着谁"，`TEAM_ADMIN_CONFIG_KEY` 说的是"能不能召集
+ * 和组建"。两者的装配条件**恰好相反**：管理面要在"还没有团队"的时候就在——跟着团队
+ * 装的话，模型永远召集不了第一个团队（用户实测撞上过那句「llm 说没有 team 这个专家」）。
+ * 合成一个键就表达不出这件事。
+ *
+ * ## 在飞成员名册为什么是**池子**而不是一份名册
+ *
+ * 名册按**会话**索引：成员执行的是一条会话作用域的工作项，而 `run` 是四层里最短命的
+ * 一层（此前成员接的是团长那一次运行的中止信号，团长一收场在飞的成员当场被杀）。
+ *
+ * 放进配置的是**池子**而不是取好的那一份，这一条是本次外置顺手消掉的一个坑：
+ * 配置会顺着 `...base` 传给派生出去的运行（成员自己、团长派的子代理），而它们跑在
+ * **自己的会话**上（`memberSessionIdOf` / `childSessionIdOf`）。池子按会话取，
+ * 于是它们拿到的必然是一份**空名册**——空名册的 `waitFor()` 与 `claimSettled()` 都立刻
+ * 返回，行为与"没装"逐字相同。
+ *
+ * 此前那两行 `members: undefined`（`memberAgentConfig` 与 `childAgentConfig` 各一）
+ * 因此不再需要：「派生运行不许继承在飞名单」从一条**要记得写**的纪律，变成一条
+ * **结构上不可能违反**的性质。这正是骨架那句「生命周期挂在作用域上」该有的样子。
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import type { RunContext, SectionOrigin, Tool, ToolExtension } from '@topos/core';
+import type { AgentExtension } from '@topos/core/extension';
+import type { WorkAssignee, WorkAssigneeContribution, WorkOperationGate } from '@topos/plugin-work';
+
+import { authorize } from './authority.js';
+import { openBlackboard, type Blackboard } from './blackboard.js';
+import { memberAwareClaim } from './member-claim.js';
+import type { MemberRegistry, MemberRegistryOptions } from './member-registry.js';
+import { createMemberRegistry } from './member-registry.js';
+import { teamPromptVars } from './prompt.js';
+import { createTeamAdminTools } from './admin-tools.js';
+import { createTeamTools } from './tools.js';
+import {
+  MEMBER_ASSIGNEE_KIND,
+  memberAssignee,
+  type TeamActor,
+  type TeamConfig,
+  type TeamSource,
+} from './types.js';
+
+/** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
+export const TEAM_PLUGIN_ID = '@topos/plugin-team';
+
+/** 「这一轮带着谁」。**不给即单人会话**：一次编排权判定都不做，也没有黑板。 */
+export const TEAM_CONFIG_KEY = 'topos.team';
+
+/** 「能不能召集和组建」。与上面那个**分开给**，理由见文件头。 */
+export const TEAM_ADMIN_CONFIG_KEY = 'topos.team.admin';
+
+/** 团队那一节提示词的装配标志名（`68-team.md` 的 `when`）。 */
+export const TEAM_PROMPT_FLAG = 'team';
+
+/** 管理面那一节提示词的装配标志名（`64-team-admin.md` 的 `when`）。 */
+export const TEAM_ADMIN_PROMPT_FLAG = 'teamAdmin';
+
+/**
+ * 会话级在飞成员名册的**池子**，外加它的两条收场路径。
+ *
+ * 超时留痕走注入的出口而不是帧：墙钟上限到点的那一刻多半**没有活着的运行**，
+ * 借一个已经丢掉的运行 journal 发帧就是「迟到帧带着旧 `runId` 挤进下一轮」。
+ * 而这条痕不能省——收场条件改成「模型说完了**且**派出去的人都回来了」之后，
+ * 一个挂死的成员会把整条会话拖在"运行中"上，屏幕上只剩一个转了很久的圈。
+ */
+export interface MemberRegistryPool {
+  /** 这条会话的名册，**没有就现造一份**。 */
+  of(sessionId: string): MemberRegistry;
+  /** 掐掉这条会话在飞的全部成员。返回掐了谁；没有名册就是没派过人，返回空表。 */
+  cancel(sessionId: string, reason: string): readonly string[];
+  /** 会话没了（归档 / 移除）：先掐干净，再把这份名册丢掉。 */
+  drop(sessionId: string, reason: string): void;
+}
+
+export interface MemberRegistryPoolOptions {
+  /** 单个成员的墙钟上限，缺省 `DEFAULT_MEMBER_TIMEOUT_MS`。 */
+  readonly timeoutMs?: number | undefined;
+  /** 到点被掐时的留痕出口。**不给就只有工作项上那条 `cancelled` 说得出话**。 */
+  readonly onTimeout?:
+    | ((sessionId: string, entry: { member: string; workId: string }, timeoutMs: number) => void)
+    | undefined;
+}
+
+export function createMemberRegistryPool(
+  options: MemberRegistryPoolOptions = {},
+): MemberRegistryPool {
+  const pools = new Map<string, MemberRegistry>();
+  return Object.freeze({
+    of(sessionId: string): MemberRegistry {
+      const found = pools.get(sessionId);
+      if (found !== undefined) {
+        return found;
+      }
+      const registryOptions: MemberRegistryOptions = {
+        ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+        ...(options.onTimeout === undefined
+          ? {}
+          : {
+              onTimeout: (entry, timeoutMs): void => {
+                options.onTimeout?.(sessionId, entry, timeoutMs);
+              },
+            }),
+      };
+      const made = createMemberRegistry(registryOptions);
+      pools.set(sessionId, made);
+      return made;
+    },
+    cancel(sessionId: string, reason: string): readonly string[] {
+      return pools.get(sessionId)?.cancelAll(reason) ?? [];
+    },
+    drop(sessionId: string, reason: string): void {
+      pools.get(sessionId)?.cancelAll(reason);
+      pools.delete(sessionId);
+    },
+  });
+}
+
+/** 「这一轮带着谁」那份配置。 */
+export interface TeamRuntimeConfig {
+  readonly actor: TeamActor;
+  readonly config: TeamConfig;
+  /**
+   * 黑板。不给即按标准落点自建（`<ws>/work` 那条流之外的自己一条）。
+   * 可覆盖是为了让宿主把黑板接到自家的协作系统上。
+   */
+  readonly blackboard?: Blackboard | undefined;
+  /**
+   * 在飞成员名册的池子。**给了它，这次运行的收场条件就变严**：模型说完话之后，
+   * 还要等这次派出去的成员都落终态。不给即整块不装，行为与从前一字不差。
+   */
+  readonly members?: MemberRegistryPool | undefined;
+}
+
+/** 「能不能召集和组建」那份配置。 */
+export interface TeamAdminRuntimeConfig {
+  /** 团队配置的来源。管理面要 `load` 挡住覆盖、要 `save` 落盘。 */
+  readonly teams: TeamSource;
+  /** 会话选择存在哪是宿主的事（桌面端落一份具名小文档，命令行可以只存在内存里）。 */
+  readonly select: (name: string) => Promise<void>;
+}
+
+/** 本包从 `AgentConfig` 上只读这一样。 */
+export interface TeamHostConfig {
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/** 取本次运行的团队身份。**认不出即单人会话**。 */
+export function teamConfigOf(config: TeamHostConfig): TeamRuntimeConfig | undefined {
+  return config.extensions?.[TEAM_CONFIG_KEY] as TeamRuntimeConfig | undefined;
+}
+
+/** 取本次运行的团队管理面配置。**认不出即这个部署不支持由模型切换团队**。 */
+export function teamAdminConfigOf(config: TeamHostConfig): TeamAdminRuntimeConfig | undefined {
+  return config.extensions?.[TEAM_ADMIN_CONFIG_KEY] as TeamAdminRuntimeConfig | undefined;
+}
+
+/**
+ * 这次装配的黑板。**跟着团队配置走**：没有团队就没有黑板——它是成员之间唯一的
+ * 间接通道，单人会话里读写一块只有自己的黑板没有任何意义。
+ */
+export function blackboardFor(run: RunContext, team: TeamRuntimeConfig): Blackboard {
+  const workspace = run.session.workspace;
+  return (
+    team.blackboard ??
+    openBlackboard({
+      team: team.actor.team,
+      store: workspace.process.storage.createEventStore(workspace.scope.paths.work),
+    })
+  );
+}
+
+/**
+ * `member` 那一栏的入参说明。**两档说的不是一件事，不能共用一句话。**
+ *
+ * 团长这一档必须点名"必填"并把名单印出来。用户实测撞的正是它：模型填了
+ * `assignee: member` 却漏了 `member`，回来一句「assignee 只能是 self / job / user /
+ * member」——它明明照着填了那四个之一。拒绝正文由 `@topos/plugin-work` 的
+ * `parseAssignee` 拼，而贡献接口只允许 `parse` 返回一个裸的 `null`：**这一支没有
+ * 任何通道说得出"你漏了哪个字段"**（D5 之前那句话是硬编码的「member 必须带 member」，
+ * 外置之后退化成了「能力块自带的那些各自还要带自己那个字段（见入参说明）」）。
+ * 「见入参说明」是这一支唯一还剩的通道，那就得让它真的说得清。
+ *
+ * 名单**从这次的团队配置现算**，不写死：写死的那一版换个团队就在骗人。它顺带回答
+ * 模型的第二个问题——这个团里到底有谁；此前那份答案只在提示词节里，而
+ * `64-team-admin.md` 那一轮根本没有它。
+ *
+ * 成员这一档反过来：不填即"本人"（下面 `fallback` 接管了缺省）。给成员也印一句
+ * "必填"，等于教它去填一个它填了反而会被编排权拒掉的字段——它只能指派给自己。
+ */
+function memberFieldDescription(team: TeamRuntimeConfig): string {
+  const self = team.actor.member;
+  if (self !== undefined && self !== '') {
+    return `assignee 为 member 时的成员名。不填即你自己（${self}）——你只能指派给自己。`;
+  }
+  const roster = team.config.members.map((one) => one.name).join(' / ');
+  return (
+    `assignee 为 member 时的成员名，**assignee 填 member 时这一项必填**（漏了它这次建项会被拒）。` +
+    `只能是团里这些人：${roster === '' ? '（这个团一个成员都没有）' : roster}。`
+  );
+}
+
+/**
+ * 团队给工作项面加的那一支执行者。
+ *
+ * 它与那一道闸**两样一起给、不分成两个字段**（见 `teamWorkContribution`）：闸判的是
+ * "这是谁的节点"，而"谁的节点"正是这一支执行者写进树里的东西。分开配的话，
+ * 第一个只配了其中一样的部署会得到一棵**判不出归属**的树。
+ */
+function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
+  const self = team.actor.member;
+  return {
+    name: 'member',
+    description: '团队成员',
+    properties: { member: { description: memberFieldDescription(team), type: 'string' } },
+    parse: (input): WorkAssignee | null => {
+      const raw = (input as Record<string, unknown> | null)?.member;
+      const member = typeof raw === 'string' && raw !== '' ? raw : self;
+      return member === undefined || member === '' ? null : memberAssignee(member);
+    },
+    /*
+     * **成员身份下缺省是"本人"，不是 `self`。** `self` 在团队语境里不可归因，而
+     * "这是谁的节点"是整条编排权规则的唯一判据。不接管这一档，成员的**每一次**
+     * 没写 assignee 的建项都会被判越权——而它明明只是没写而已。
+     * 团长那一档不接管：返回 `undefined` 就是"照旧落 `self`"。
+     */
+    ...(self === undefined ? {} : { fallback: (): WorkAssignee => memberAssignee(self) }),
+  };
+}
+
+/** 编排权闸。**判定只在 `authority.ts`**，这里只是把它接到工作项面上。 */
+function teamGate(team: TeamRuntimeConfig): WorkOperationGate {
+  return (operation, items) => {
+    const verdict = authorize(team.actor, operation, { team: team.config, items });
+    return verdict.ok ? undefined : { code: verdict.code, message: verdict.message };
+  };
+}
+
+/**
+ * 团队要往**工作项面**加的那两样。组合根把它并进 `WorkConfig`。
+ *
+ * 做成一个函数而不是让组合根手拼，是因为上面那句：两样必须同进同出。
+ */
+export function teamWorkContribution(team: TeamRuntimeConfig): {
+  readonly assignees: readonly WorkAssigneeContribution[];
+  readonly gate: WorkOperationGate;
+} {
+  return { assignees: [teamAssignee(team)], gate: teamGate(team) };
+}
+
+/**
+ * 黑板两件套 + 管理面两件套的工具贡献。
+ *
+ * 黑板跟着 `TEAM_CONFIG_KEY` 装，管理面跟着 `TEAM_ADMIN_CONFIG_KEY` 装，而且
+ * **调用者是成员时管理面一律不装**：一个成员改得了阵容或换得了团队，编排权就整条
+ * 绕过去了。这条禁令必须是"表达不出来"，不是"提示词里说了别干"。
+ */
+export function teamToolExtension(): ToolExtension {
+  return ({ run, config, knownToolNames }): readonly Tool[] => {
+    const team = teamConfigOf(config);
+    const admin = teamAdminConfigOf(config);
+    const tools: Tool[] = [];
+    if (team !== undefined) {
+      tools.push(...createTeamTools({ blackboard: blackboardFor(run, team), actor: team.actor }));
+    }
+    if (admin !== undefined && team?.actor.role !== 'member') {
+      tools.push(
+        ...createTeamAdminTools({
+          source: admin.teams,
+          experts: run.session.workspace.experts,
+          knownToolNames,
+          select: admin.select,
+        }),
+      );
+    }
+    return tools;
+  };
+}
+
+/**
+ * 收场前把**在飞的成员**等回来。与子代理那条 `settle` 并列，理由却只对了一半。
+ *
+ * 正常那条路上它几乎是空操作：认领源（`memberAwareClaim`）挡在 `runTurns` 里，
+ * 成员全部落终态之后它才交出空表，循环这才退出。**有牙的是别的路**——轮数预算耗尽、
+ * 模型调用失败、中止信号到达，这三条都直接从 `runTurns` 返回，一次都不再问认领源。
+ * 少了这一句，那三条路上的运行会在成员还在飞的时候就交出终态，而宿主收到终态就会
+ * `dispose` 一切、把界面落回空闲。
+ *
+ * **不设人造超时**：成员有自己的轮数预算、名册有墙钟上限，用户按停会经 `cancelAll`
+ * 一路传下去——三条路都会让这里解开。再叠一个墙钟只会多一种说不清的收场。
+ *
+ * **收尾不许把运行拖下水**：等待出问题，最多是少等一个人。
+ */
+async function settleMembers(members: MemberRegistry): Promise<void> {
+  try {
+    await members.waitFor();
+  } catch {
+    // 见上：把一次跑完了的运行拖成失败，比少等一个人贵得多。
+  }
+}
+
+/**
+ * 成员那条认领源与收场等待。
+ *
+ * **名册按本次运行所在的会话取**：团长自己那条会话上有人在飞，成员与子代理各自的
+ * 会话上一个都没有（它们跑在派生出来的会话里）。于是"派生运行不许继承在飞名单"
+ * 这条禁令在结构上成立，不必再靠两行 `members: undefined`（见文件头）。
+ */
+export function teamAgentExtension(): AgentExtension {
+  return ({ run, config }) => {
+    const pool = teamConfigOf(config)?.members;
+    if (pool === undefined) {
+      return undefined;
+    }
+    const members = pool.of(run.session.sessionId);
+    return {
+      claim: (base) => memberAwareClaim(base, members),
+      settle: () => settleMembers(members),
+    };
+  };
+}
+
+/**
+ * 本包自带的提示词节所在目录（`64-team-admin.md` / `68-team.md`）。
+ *
+ * 从本模块位置回推包根：`src/` 与 `dist/` 到包根都是一级，源码跑测试与产物跑生产
+ * 因此指向同一个 `prompts/`。
+ */
+export const TEAM_PROMPTS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'prompts',
+);
+
+/**
+ * 直接交给 `WorkspaceConfig.promptDirs` 的那一项。
+ *
+ * **`origin` 必须是 `plugin`**：缺省是核心来源，而核心来源允许的区间是 [0, 99]——
+ * 忘了这个字段，本包的节会被照单收下并插到安全约束节**之前**，且没有任何一处报错。
+ */
+export function teamPromptDir(): { readonly dir: string; readonly origin: SectionOrigin } {
+  return { dir: TEAM_PROMPTS_DIR, origin: { kind: 'plugin', plugin: TEAM_PLUGIN_ID } };
+}
+
+/**
+ * 本包两个提示词标志的**唯一翻译处**，与 core 的 `promptFlagsOf` 同一形态。
+ *
+ * 管理面那一条的条件与团队**相反**，且成员身份下为假——与 `teamToolExtension` 里那道
+ * 装配条件逐字同义。让组合根各写一遍的话，"提示词里教它召集团队、工具表里没有那个
+ * 工具"这种形态迟早出现，而它不报错。
+ */
+export function teamPromptFlags(config: TeamHostConfig): Readonly<Record<string, boolean>> {
+  const team = teamConfigOf(config);
+  return {
+    [TEAM_PROMPT_FLAG]: team !== undefined,
+    [TEAM_ADMIN_PROMPT_FLAG]:
+      teamAdminConfigOf(config) !== undefined && team?.actor.role !== 'member',
+  };
+}
+
+/**
+ * 本包三个提示词**变量**的唯一翻译处，走 `promptContext.vars` 递进去。
+ *
+ * 它们此前在 core 的 `PROMPT_VAR_NAMES` 闭集里（`teamName` / `teamCharter` /
+ * `teamMembers`），而核心那份产出会**压掉**插件递进来的真值——现象是"选了团队但它
+ * 没照团队的方式干活"，且零报错。搬走时那三行从闭集里删掉，编译器逼着把
+ * `promptVarsOf` 里那三行产出一起删；重名闸（`assertNoShadowedVars`）保证核心不会
+ * 再拿一个空串把这里的真值顶掉。
+ */
+export function teamPromptVarsOf(config: TeamHostConfig): Readonly<Record<string, string>> {
+  return teamPromptVars(teamConfigOf(config)?.config);
+}
+
+export { MEMBER_ASSIGNEE_KIND };
