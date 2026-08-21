@@ -41,7 +41,12 @@ import {
   type PluginTrustRecord,
   type PluginTrustStore,
 } from '../plugin/trust.js';
-import { PluginError, type PluginErrorCode } from '../plugin/types.js';
+import {
+  PluginError,
+  type KernelPluginManifest,
+  type PluginErrorCode,
+  type PluginId,
+} from '../plugin/types.js';
 import { isSafePathSegment } from '../scope/paths.js';
 import { writeFileAtomic } from '../store/local/atomic-write.js';
 import type { AgentHomeLayout } from '../scope/home.js';
@@ -110,6 +115,17 @@ export interface KernelPluginDiscovery {
   readonly rejected: readonly RejectedKernelPlugin[];
 }
 
+export interface KernelPluginDiscoveryOptions {
+  /**
+   * **只看这一个 id**，缺省全看。
+   *
+   * 给的是"少算几棵树"，**不是**"少判几道"：被点到的那个包照样按此刻的全部内容
+   * 算摘要、照样查账本。刻意做成一个 id 而不是一份谓词/白名单——后者会被拿来当
+   * "只装我想装的那几个"，那是一条绕开发现的路（`alreadyLoaded` 上那段同理）。
+   */
+  readonly only?: PluginId | undefined;
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -118,31 +134,77 @@ function codeOf(error: unknown): PluginErrorCode {
   return error instanceof PluginError ? error.code : 'manifest-invalid';
 }
 
-async function readPackage(
+/**
+ * 一个**读出了清单、还没算摘要**的候选。
+ *
+ * 分成两段不是为了好看：清单是一个几百字节的文件，摘要是整棵树（含 `node_modules/`）。
+ * 两件事捆在一起，"我只想知道哪个目录叫这个名字"就得连带把每一棵树都 hash 一遍。
+ * 拆开之后，按 id 点名时**只有被点到的那一个**走得到摘要那一步。
+ */
+interface KernelPluginCandidate {
+  /** 目录名。清单读得出来时它未必等于插件 id，而摘要失败时它是唯一叫得出的名字。 */
+  readonly dirName: string;
+  readonly manifest: KernelPluginManifest;
+  readonly root: string;
+  readonly entryPath: string;
+}
+
+async function readCandidate(
   dir: string,
   name: string,
-): Promise<KernelPluginPackage | RejectedKernelPlugin> {
+): Promise<KernelPluginCandidate | RejectedKernelPlugin> {
   const root = path.join(dir, name);
   try {
     const manifest = parseKernelPluginManifest(
       await readFile(path.join(root, PLUGIN_PACKAGE_FILE), 'utf8'),
     );
     return {
+      dirName: name,
       manifest,
       root,
       // 入口相对包根解析。**越界已经在解析清单时拒过**（`parseEntry`），
       // 这里不再判第二次——两处判定必然漂移，而这一条漂松的后果是
       // 拿包外的文件冒充入口，套用这个包被批过的那份授信。
       entryPath: path.join(root, manifest.entry),
-      digest: await kernelPluginDigest(root),
     };
   } catch (error) {
     return { id: name, root, code: codeOf(error), reason: messageOf(error) };
   }
 }
 
+async function digestCandidate(
+  candidate: KernelPluginCandidate,
+): Promise<KernelPluginPackage | RejectedKernelPlugin> {
+  try {
+    return {
+      manifest: candidate.manifest,
+      root: candidate.root,
+      entryPath: candidate.entryPath,
+      digest: await kernelPluginDigest(candidate.root),
+    };
+  } catch (error) {
+    return {
+      id: candidate.dirName,
+      root: candidate.root,
+      code: codeOf(error),
+      reason: messageOf(error),
+    };
+  }
+}
+
+function isCandidate(
+  one: KernelPluginCandidate | RejectedKernelPlugin,
+): one is KernelPluginCandidate {
+  return 'manifest' in one;
+}
+
 function isPackage(one: KernelPluginPackage | RejectedKernelPlugin): one is KernelPluginPackage {
   return 'manifest' in one;
+}
+
+/** 点名的那个 id 对不对得上。清单没读出来时，唯一叫得出的名字是目录名。 */
+function named(one: KernelPluginCandidate | RejectedKernelPlugin, id: PluginId): boolean {
+  return isCandidate(one) ? one.manifest.id === id : one.id === id;
 }
 
 /**
@@ -152,7 +214,10 @@ function isPackage(one: KernelPluginPackage | RejectedKernelPlugin): one is Kern
  * 真正的 fail-closed 在授信那一道：读不出清单就没有这个候选，而不是得到一份
  * 空声明（那等于一个没人看过声明的内核插件）。
  */
-export async function discoverKernelPlugins(dir: string): Promise<KernelPluginDiscovery> {
+export async function discoverKernelPlugins(
+  dir: string,
+  options?: KernelPluginDiscoveryOptions,
+): Promise<KernelPluginDiscovery> {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -164,7 +229,17 @@ export async function discoverKernelPlugins(dir: string): Promise<KernelPluginDi
     .filter((entry) => entry.isDirectory() && isSafePathSegment(entry.name))
     .map((entry) => entry.name)
     .sort();
-  const read = await Promise.all(names.map(async (name) => readPackage(dir, name)));
+  const candidates = await Promise.all(names.map(async (name) => readCandidate(dir, name)));
+  /*
+   * **点名在摘要之前**。这一行就是那个 N 倍放大的开关：清单已经读完（每个几百
+   * 字节），此刻筛掉的每一个包，省下的是它整棵树的 sha256。判定一个字没变——
+   * 留下的那个仍然要按**此刻的全部内容**算摘要。
+   */
+  const only = options?.only;
+  const selected = only === undefined ? candidates : candidates.filter((one) => named(one, only));
+  const read = await Promise.all(
+    selected.map(async (one) => (isCandidate(one) ? digestCandidate(one) : one)),
+  );
   return Object.freeze({
     packages: Object.freeze(read.filter(isPackage)),
     /*

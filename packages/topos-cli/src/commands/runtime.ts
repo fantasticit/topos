@@ -21,9 +21,7 @@ import {
   isSandboxError,
   createTextExcerptProvider,
   openSessionContext,
-  expertCatalogOf,
   openWorkspaceContext,
-  overlaySource,
   readSystemConfig,
   visionPortOf,
   USER_SKILLS_DIRNAME,
@@ -33,6 +31,7 @@ import type {
   AgentEventSink,
   BoundaryGuard,
   InputResponder,
+  KernelPluginExpertContribution,
   ModelTransport,
   PermissionResponder,
   PluginTrustPrompt,
@@ -66,8 +65,6 @@ import {
 } from '@topos/plugin-subagent';
 import {
   TEAM_CONFIG_KEY,
-  assertTeamExpertsExist,
-  parseTeamConfig,
   teamAgentExtension,
   teamPromptDir,
   teamPromptFlags,
@@ -76,7 +73,6 @@ import {
   teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import { createBuiltinTeams, createNodeTeamSource } from '@topos/plugin-team/node';
 import {
   MEMORY_CONFIG_KEY,
   MEMORY_PROMPT_FLAG,
@@ -128,6 +124,7 @@ import {
   type EnvTable,
   type ModelEndpointConfig,
 } from './config.js';
+import { expertSuiteOf, teamSuiteOf, type ExpertSuite } from './expert-team.js';
 import { createTerminalPluginTrust, pluginNoticeLine } from './plugin-trust.js';
 import type { RunBody, RunChannel } from './serve.js';
 
@@ -260,7 +257,18 @@ export interface KernelPluginBootDeps {
 }
 
 /**
- * 把这台机器上装着的**内核级插件**装进本进程，交出它们贡献的工具。
+ * 一个进程装起来的插件**贡献了什么**。
+ *
+ * 两样分开列而不是一个"随便什么都行"的口袋：装配那一侧要把它们分别接到两个完全
+ * 不同的键上，而漏接一样的现象是**不响**——插件页上它好好的，模型手上没有。
+ */
+export interface CliKernelPluginContributions {
+  readonly tools: readonly ToolExtension[];
+  readonly experts: readonly KernelPluginExpertContribution[];
+}
+
+/**
+ * 把这台机器上装着的**内核级插件**装进本进程，交出它们贡献的工具与专家。
  *
  * ## 为什么是"按进程一次"
  *
@@ -281,7 +289,7 @@ export interface KernelPluginBootDeps {
 export async function bootCliKernelPlugins(
   runtime: ProcessContext,
   deps: KernelPluginBootDeps = {},
-): Promise<readonly ToolExtension[]> {
+): Promise<CliKernelPluginContributions> {
   /*
    * **确认通道只有一条真的**：注入了就用注入的（测试与嵌入方），没注入就看标准
    * 输入是不是终端。不是终端时**一条都不给**——管道对面按不了 y，而"不确定时
@@ -298,6 +306,8 @@ export async function bootCliKernelPlugins(
     await bootKernelPlugins({
       layout: runtime.layout,
       registry,
+      // **按包绑一份注册面**：收下来的专家要记在贡献者名下，撞车时才说得出该删哪个。
+      registryFor: (pluginId) => registry.forPlugin(pluginId),
       ...(confirm === undefined ? {} : { confirm }),
       onNotice: (notice) => say(pluginNoticeLine(notice)),
     });
@@ -305,7 +315,7 @@ export async function bootCliKernelPlugins(
     // 问完就把标准输入还回去：挂着 readline 不放，后面那个常驻输入框收不到按键。
     terminal?.close();
   }
-  return registry.toolExtensions;
+  return { tools: registry.toolExtensions, experts: registry.expertSources };
 }
 
 /**
@@ -369,6 +379,16 @@ export interface TurnRunOptions {
    * 或"没人点过头"——两者在这里的结果一样，理由在留痕里各自说得清。
    */
   readonly pluginTools?: readonly ToolExtension[] | undefined;
+  /**
+   * 同一批插件贡献的**专家来源**（`bootCliKernelPlugins` 的返回值的另一半）。
+   *
+   * 与工具分成两个字段而不是一个"插件贡献"对象：它们进的是 `AgentConfig` 上完全
+   * 不同的两处（工具进 `toolExtensions`，专家进子代理配置与那一节提示词的变量），
+   * 合成一个只会让漏接其中一样看起来像接上了。
+   *
+   * 不给即这个进程没有任何插件贡献专家。
+   */
+  readonly pluginExperts?: readonly KernelPluginExpertContribution[] | undefined;
 }
 
 export interface AgentRunOptions extends Omit<TurnRunOptions, 'session'> {
@@ -495,12 +515,13 @@ function pluginWiringOf(
   lifecycleId: string,
   maxTurns: number,
   /**
-   * 专家清单。**由调用方算好递进来**（`expertCatalogOf` 是异步的，而本函数是同步的）。
+   * 这一次的专家：**来源与清单一起递进来**（`expertCatalogOf` 是异步的，而本函数
+   * 是同步的），两样必须出自同一个对象——`expertSuiteOf` 保证了这一点。
    *
-   * 它此前是 core 闭集里的一个变量，而唯一插值到它的 `66-subagent.md` 随子代理外置
-   * 走了——节走了变量就得跟着走，否则核心那份兜底值会压掉这里递进来的真值。
+   * 清单此前是 core 闭集里的一个变量，而唯一插值到它的 `66-subagent.md` 随子代理
+   * 外置走了——节走了变量就得跟着走，否则核心那份兜底值会压掉这里递进来的真值。
    */
-  expertCatalog: string,
+  experts: ExpertSuite,
   /**
    * 技能清单。**与专家清单同一条理由**（`skillCatalogOf` 是异步的，本函数是同步的）。
    *
@@ -547,7 +568,7 @@ function pluginWiringOf(
     ...(subagent
       ? {
           [SUBAGENT_CONFIG_KEY]: {
-            experts: workspace.experts,
+            experts: experts.source,
             lifecycleId,
             newId: () => randomUUID(),
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
@@ -723,7 +744,7 @@ function pluginWiringOf(
        * 重名闸保证不会被兜底值压掉。
        */
       vars: {
-        ...subagentPromptVars(expertCatalog),
+        ...subagentPromptVars(experts.catalog),
         ...teamPromptVarsOf({ extensions }),
         ...skillPromptVars(skillCatalog),
       },
@@ -774,7 +795,15 @@ async function capabilitiesOf(
     });
   }
   const work = capabilityEnabled(env, ENV_KEYS.work);
-  const team = await teamSuiteOf(workspace, env);
+  /*
+   * **专家来源与专家清单一起算，且只算一次**（`expertSuiteOf`）。
+   *
+   * 三个消费者：子代理拿来源、提示词那一节拿清单、团队拿它校验成员。分头算的后果
+   * 是清单里有而取不到（模型照着清单派人，撞一句「没有这个专家」），或者团队校验
+   * 用的名单少了插件带来的那些——两种都不响。
+   */
+  const experts = await expertSuiteOf(workspace, options.pluginExperts ?? []);
+  const team = await teamSuiteOf(workspace, env, experts.source);
   return {
     // **技能安装工具**：它写 `<home>/skills/`，而那在 agent 沙箱的可写边界之外——
     // 模型用 `Bash` 跑 `topos skill add` 必然失败（实测撞到过）。给它一个直接的
@@ -804,7 +833,7 @@ async function capabilitiesOf(
       team,
       options.lifecycleId ?? LIFECYCLE_ID,
       options.maxTurns ?? DEFAULT_TURN_BUDGET,
-      await expertCatalogOf(workspace.experts),
+      experts,
       /*
        * 技能清单取**三层叠加的那一份**——与 `skillToolExtension()` 这次真正装上的
        * 来源是同一个对象（插件按工作区记一份）。本包无条件装技能，因此这里不再
@@ -891,47 +920,6 @@ export function commandRemedyOf(blocked: readonly CommandBlocker[], platform: st
           '读写与查找不受影响。';
   });
   return said.join('\n\n');
-}
-
-/**
- * 团队身份：**点名才有，且必须读得出来**。
- *
- * 角色固定是 `leader`：命令行前面坐着的是那个下命令的人。给 `member` 会连带
- * 禁用子代理（编排权的定义本身），而那不是这个宿主要表达的意思。
- */
-async function teamSuiteOf(
-  workspace: WorkspaceContext,
-  env: EnvTable,
-): Promise<TeamRuntimeConfig | undefined> {
-  const name = env[ENV_KEYS.team]?.trim();
-  if (name === undefined || name === '') {
-    return undefined;
-  }
-  /*
-   * 团队来源在这里现造：工作区里那些盖过包自带的那些。它此前是
-   * `WorkspaceContext.teams` 一个硬字段，而团队已经外置——留着那个字段等于让 core
-   * 为了一个插件的资产去认识它的类型（流程外置时走的是同一条路）。
-   */
-  const teams = overlaySource(
-    createNodeTeamSource({ dir: workspace.scope.paths.teams }),
-    createBuiltinTeams(),
-  );
-  const text = await teams.load(name);
-  if (text === null) {
-    const available = await teams.list();
-    throw new Error(
-      `没有名为 ${name} 的团队。${
-        available.length === 0
-          ? `这个工作区里一个团队都没有登记（放在 ${workspace.scope.paths.teams} 下）。`
-          : `已登记的是：${available.join(' / ')}。`
-      }`,
-    );
-  }
-  const config = parseTeamConfig(text, name);
-  // 引用了不存在的专家绝不能静默通过：那样召集出来的团队会少一个人，
-  // 而少的那个人负责的活会安静地没人干。
-  assertTeamExpertsExist(config, await workspace.experts.list());
-  return { actor: { team: name, role: 'leader' }, config };
 }
 
 export function createTurnRunBody(options: TurnRunOptions): RunBody {

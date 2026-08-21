@@ -35,6 +35,7 @@ import {
   importKernelPluginModule,
 } from '../node/kernel-plugins.js';
 import type { RejectedKernelPlugin } from '../node/kernel-plugins.js';
+import type { ExpertSource } from '../expert/types.js';
 import type { ToolExtension } from './tools.js';
 import { loadKernelPlugins } from '../plugin/loader.js';
 import type { KernelPluginOutcome, PluginLoadNotice } from '../plugin/loader.js';
@@ -48,10 +49,11 @@ import { runInterceptors } from './interceptors.js';
 /**
  * 递给每个插件 `activate` 的那份**注册面**。
  *
- * ## 为什么它上面只有工具这一样
+ * ## 为什么它上面只有工具与专家这两样
  *
- * 内核插件的清单声明三类东西（`plugin/types.ts` 的 `KernelPluginRegistrations`）：
- * 工具、模型可见事件、拦截器。**后两类在 core 里已经有全局注册表**
+ * 清单声明的档位比这多（`plugin/types.ts` 的 `KernelPluginRegistrations`）：工具、
+ * 模型可见事件、拦截器、专家、前端入口。**模型可见事件与拦截器在 core 里已经有
+ * 全局注册表**
  * （`@topos/core/extension` 的 `registerModelVisibleEvent` / `registerRunInterceptor`），
  * 插件自己 `import` 那个入口就能注册，**而那发生在 `import()` 期、也就是授信闸之后**，
  * 因此这道闸仍然守得住。给它们再造一份收集面，就是第二个事实来源。
@@ -62,9 +64,18 @@ import { runInterceptors } from './interceptors.js';
  * 一份**装配期收集面**：插件在 `activate` 里放进来，组合根收好，再经
  * `AgentConfig.toolExtensions` 递进每一次运行。
  *
+ * **专家与工具同一条理由**：`ResolvedExpert` 决定一次派生运行的工具面与文件效果
+ * 模式，做成全局表就等于"这次运行有哪些专家"从装配里答不出来，而多工作区宿主上
+ * 那还意味着把别人的专家发给模型。收下来的是一份 `ExpertSource`，由组合根叠进
+ * 那条链（`composition/plugin-experts.ts`）。
+ *
+ * **前端入口那一档没有注册面，也不该有**：它不是一件"往注册表里加的东西"，
+ * 而是一句关于权限的声明，兑现在宿主的资源出口上（`topos-host` 的
+ * `plugin-assets.ts`：没声明过就不发可执行 JS）。
+ *
  * ## 刻意不收提示词目录
  *
- * 确认卡片上念给用户听的就是那三类名字。收一样卡片上没有的东西，等于让插件
+ * 确认卡片上念给用户听的就是清单里那几档名字。收一样卡片上没有的东西，等于让插件
  * 改动模型看到的系统提示词而用户在点头时**从未被告知**——那不是能力缺失，
  * 是把卡片变成装饰。要开这一路，先把它写进清单。
  */
@@ -74,13 +85,56 @@ export interface KernelPluginRegistry {
    * 与工具表；写成 `extraTools` 那种预先造好的数组就拿不到。
    */
   addToolExtension(extension: ToolExtension): void;
+  /**
+   * 贡献一批**专家**（`topos-expert-market` D2：专家就是插件，不另造分发机制）。
+   *
+   * ## 为什么这一样必须在这里，而不是又一张全局表
+   *
+   * 与工具同一条理由：专家决定的是一次派生运行的**工具面与文件效果模式**
+   * （`composition/agent.ts` 的 `expertScoped`），做成进程级全局表就等于"这次运行
+   * 有哪些专家"从装配里答不出来——而多工作区宿主上，那还意味着把别人的专家发给模型。
+   *
+   * ## 交的是来源，不是一个目录
+   *
+   * 插件与 core 同进程同权限，它自己读盘、自己解压、自己从内存里吐都行；core 不去
+   * 猜"专家在你包里的哪个目录"。**收下来的是一份 `ExpertSource`**，与工作区那层、
+   * 用户级那层、包自带那层是同一种东西，因此叠加链一行都不用为它改。
+   *
+   * **它不绕开授信**：`activate` 跑在授信闸之后，没批过的包压根走不到这一句。
+   */
+  addExpertSource(source: ExpertSource): void;
+}
+
+/** 一次专家贡献，**记在贡献者名下**。 */
+export interface KernelPluginExpertContribution {
+  /**
+   * 哪个包带来的。
+   *
+   * 记名字不是为了好看：两个插件带来同名专家时，用户要做的动作是**删掉其中一个包**，
+   * 而"有人撞了"这句话指不出该删哪个。由加载器按包绑（`registryFor`），
+   * 不靠插件自报——自报的那份在撞车时恰恰最不可信。
+   */
+  readonly pluginId: PluginId;
+  readonly source: ExpertSource;
 }
 
 /** 收集面加上它收到的东西。**组合根拿的是这一个**，插件拿到的只有上面那个。 */
 export interface KernelPluginRegistrar extends KernelPluginRegistry {
   /** 这一轮装配收到的工具贡献，按插件的加载顺序。 */
   readonly toolExtensions: readonly ToolExtension[];
+  /** 这一轮装配收到的专家来源，按插件的加载顺序。 */
+  readonly expertSources: readonly KernelPluginExpertContribution[];
+  /**
+   * 绑到某个插件名下的那一面。**`bootKernelPlugins` 逐个插件调它**。
+   *
+   * 直接用未绑定的那一面也收得下东西（工具那条路从来如此），只是贡献会记在
+   * `(未绑定)` 名下——那是一个刺眼的名字，不是一个看起来正常的缺省。
+   */
+  forPlugin(pluginId: PluginId): KernelPluginRegistry;
 }
+
+/** 没经 `forPlugin` 绑过的贡献记在这个名下。**刻意刺眼**：它出现在错误里就是线索。 */
+export const UNBOUND_PLUGIN_ID = '(未绑定)';
 
 /**
  * 造一份注册面。
@@ -90,12 +144,23 @@ export interface KernelPluginRegistrar extends KernelPluginRegistry {
  */
 export function createKernelPluginRegistry(): KernelPluginRegistrar {
   const toolExtensions: ToolExtension[] = [];
-  return {
+  const expertSources: KernelPluginExpertContribution[] = [];
+  const faceOf = (pluginId: PluginId): KernelPluginRegistry => ({
     addToolExtension(extension: ToolExtension): void {
       toolExtensions.push(extension);
     },
+    addExpertSource(source: ExpertSource): void {
+      expertSources.push({ pluginId, source });
+    },
+  });
+  return {
+    ...faceOf(UNBOUND_PLUGIN_ID),
+    forPlugin: faceOf,
     get toolExtensions(): readonly ToolExtension[] {
       return Object.freeze([...toolExtensions]);
+    },
+    get expertSources(): readonly KernelPluginExpertContribution[] {
+      return Object.freeze([...expertSources]);
     },
   };
 }
@@ -104,6 +169,13 @@ export interface KernelPluginBootOptions<R> {
   readonly layout: AgentHomeLayout;
   /** 递给每个插件的注册面。形状由扩展注册表那一侧定，本模块不解释也不校验。 */
   readonly registry: R;
+  /**
+   * **按插件绑一份注册面**（缺省不绑，每个插件拿同一个 `registry`）。
+   *
+   * 缺省注册面的用法是 `registryFor: (id) => registrar.forPlugin(id)`——不绑的后果
+   * 不是坏掉，是贡献全记在 `(未绑定)` 名下，撞车时说不出该删哪个包。
+   */
+  readonly registryFor?: ((pluginId: PluginId) => R) | undefined;
   /** 宿主自己的确认路径。**不给就一个都不加载。** */
   readonly confirm?: PluginTrustPrompt | undefined;
   readonly onNotice?: ((notice: PluginLoadNotice) => void) | undefined;
@@ -174,8 +246,23 @@ export interface KernelPluginSurvey {
 export async function surveyKernelPlugins(options: {
   readonly layout: AgentHomeLayout;
   readonly ledgerPath?: string | undefined;
+  /**
+   * **只普查这一个 id**，缺省普查整个插件目录。
+   *
+   * 给这条入口的理由是代价而不是口味：普查的单价是**逐包 hash 整棵树**（含
+   * `node_modules/`）。只关心一个包的调用方（资源那条路：`plugin-assets.ts`）
+   * 若走全量，一次请求就替 N 个没人问起的包各算了一遍摘要——N 倍放大全落在
+   * sidecar 那一条事件循环上，而同一条循环还在跑控制面。
+   *
+   * **收窄的是范围，不是判据**：答出来的那个包，摘要仍然按它此刻的全部内容算，
+   * 授信仍然查同一本账本。这与"把判定结果缓存起来"有本质区别——后者是按时间开的
+   * 免确认窗口，这条不开任何窗口。
+   */
+  readonly pluginId?: PluginId | undefined;
 }): Promise<KernelPluginSurvey> {
-  const found = await discoverKernelPlugins(options.layout.pluginsDir);
+  const found = await discoverKernelPlugins(options.layout.pluginsDir, {
+    ...(options.pluginId === undefined ? {} : { only: options.pluginId }),
+  });
   const trust = createNodePluginTrustStore({
     layout: options.layout,
     ...(options.ledgerPath === undefined ? {} : { ledgerPath: options.ledgerPath }),
@@ -225,6 +312,7 @@ export async function bootKernelPlugins<R>(
         ? found.packages
         : found.packages.filter((pkg) => !skip.has(pkg.manifest.id)),
     registry: options.registry,
+    ...(options.registryFor === undefined ? {} : { registryFor: options.registryFor }),
     /*
      * **对账**：把 core 那两张全局表接给加载器，让它在每个插件前后各取一次快照。
      *

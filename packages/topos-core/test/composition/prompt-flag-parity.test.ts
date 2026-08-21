@@ -35,8 +35,9 @@ import {
   promptFlagsOf,
   promptVarsOf,
 } from '@/composition';
-import { createNodePromptFileSystem } from '@/node/prompt-fs';
 import { parsePromptSection } from '@/prompt';
+
+import { captureError } from '../prompt/support';
 
 /** frontmatter 里的 `when`，去掉取反前缀——取反用的仍然是同一个标志名。 */
 const WHEN = /^when[ \t]*:[ \t]*!?([A-Za-z_][A-Za-z0-9_.]*)[ \t]*$/m;
@@ -110,9 +111,7 @@ describe('闸二（运行）：两份标志重名当场拒绝', () => {
   /** 装一次，`extraFlags` 由调用方给。核心那份一律来自 `promptFlagsOf`。 */
   function assembleWith(extraFlags: Readonly<Record<string, boolean>>) {
     return assembleAgentPrompt({
-      fs: createNodePromptFileSystem(),
       core,
-      optionalDir: path.join(BUILTIN_PROMPTS_DIR, 'optional'),
       flags: promptFlagsOf({}),
       vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
       extraFlags,
@@ -135,9 +134,7 @@ describe('闸二（运行）：两份标志重名当场拒绝', () => {
   /** 未来某个 core 自带节的标志。闭集空着，因此这里只能手拼一份。 */
   function assembleWithCoreFlag(coreValue: boolean, extraFlags: Readonly<Record<string, boolean>>) {
     return assembleAgentPrompt({
-      fs: createNodePromptFileSystem(),
       core,
-      optionalDir: path.join(BUILTIN_PROMPTS_DIR, 'optional'),
       flags: { [FUTURE_CORE_FLAG]: coreValue } as unknown as ReturnType<typeof promptFlagsOf>,
       vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
       extraFlags,
@@ -153,7 +150,7 @@ describe('闸二（运行）：两份标志重名当场拒绝', () => {
    * 并且**错误里要点出是哪个标志**，否则排障还是得靠对比两份提示词全文。
    */
   it('插件递进来的标志与核心闭集重名且取值相反时装配失败，并点出是哪个标志', async () => {
-    await expect(assembleWithCoreFlag(true, { [FUTURE_CORE_FLAG]: false })).rejects.toSatisfy(
+    expect(captureError(() => assembleWithCoreFlag(true, { [FUTURE_CORE_FLAG]: false }))).toSatisfy(
       (error: unknown) =>
         isCompositionError(error, 'PROMPT_FLAG_SHADOWED') &&
         error.message.includes(FUTURE_CORE_FLAG),
@@ -165,10 +162,8 @@ describe('闸二（运行）：两份标志重名当场拒绝', () => {
       '/prompts/60-plugin.md',
       '---\nid: plugin-section\norder: 60\nwhen: pluginFlag\n---\n插件说的话。\n',
     );
-    const assembled = await assembleAgentPrompt({
-      fs: createNodePromptFileSystem(),
+    const assembled = assembleAgentPrompt({
       core: [...core, section],
-      optionalDir: path.join(BUILTIN_PROMPTS_DIR, 'optional'),
       flags: promptFlagsOf({}),
       vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
       extraFlags: { pluginFlag: true },
@@ -186,7 +181,7 @@ describe('闸二（运行）：两份标志重名当场拒绝', () => {
    * 取决于一次运行的具体配置。
    */
   it('同名同值也拒——这道闸看的是名字，不是这一次的取值', async () => {
-    await expect(assembleWithCoreFlag(true, { [FUTURE_CORE_FLAG]: true })).rejects.toSatisfy(
+    expect(captureError(() => assembleWithCoreFlag(true, { [FUTURE_CORE_FLAG]: true }))).toSatisfy(
       (error: unknown) => isCompositionError(error, 'PROMPT_FLAG_SHADOWED'),
     );
   });
@@ -198,7 +193,7 @@ describe('闸二（运行）：两份标志重名当场拒绝', () => {
    */
   it('核心闭集非空时，不重名的插件标志一个都不会被压掉', async () => {
     expect(Object.keys(promptFlagsOf({}))).toEqual(['readOnly']);
-    const assembled = await assembleWith({ pluginOnlyFlag: true });
+    const assembled = assembleWith({ pluginOnlyFlag: true });
 
     expect(assembled.sections.map((one) => one.id)).toEqual(['identity']);
   });
@@ -211,7 +206,7 @@ describe('闸二（运行）：两份标志重名当场拒绝', () => {
    * 进来必须当场被拒，而不是被核心那份静静压掉。
    */
   it('插件递 readOnly 进来当场被拒——这道闸不再只是备着', async () => {
-    await expect(assembleWith({ readOnly: true })).rejects.toSatisfy(
+    expect(captureError(() => assembleWith({ readOnly: true }))).toSatisfy(
       (error: unknown) =>
         isCompositionError(error, 'PROMPT_FLAG_SHADOWED') && error.message.includes('readOnly'),
     );

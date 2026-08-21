@@ -122,7 +122,7 @@ describe('发现：插件目录 → 一批已解析已算过摘要的包', () =>
           id: 'acme',
           version: '1.0.0',
           entry: 'index.mjs',
-          registers: { tools: ['acme_search'], events: [], interceptors: [] },
+          registers: { tools: ['acme_search'], events: [], interceptors: [], experts: [], ui: [] },
         },
         root,
         entryPath: path.join(root, 'index.mjs'),
@@ -201,7 +201,7 @@ describe('授信账本：落盘在保护区，原子替换', () => {
       id: 'acme',
       digest: 'sha256:a',
       approvedAt: 7,
-      registers: { tools: ['acme_search'], events: [], interceptors: [] },
+      registers: { tools: ['acme_search'], events: [], interceptors: [], experts: [], ui: [] },
     });
 
     expect(await store.read()).toEqual([
@@ -209,7 +209,7 @@ describe('授信账本：落盘在保护区，原子替换', () => {
         id: 'acme',
         digest: 'sha256:a',
         approvedAt: 7,
-        registers: { tools: ['acme_search'], events: [], interceptors: [] },
+        registers: { tools: ['acme_search'], events: [], interceptors: [], experts: [], ui: [] },
       },
     ]);
     expect(readFileSync(pluginTrustLedgerPath(layout), 'utf8')).toContain('sha256:a');
@@ -226,7 +226,7 @@ describe('授信账本：落盘在保护区，原子替换', () => {
     const base = {
       id: 'acme',
       approvedAt: 1,
-      registers: { tools: ['acme_search'], events: [], interceptors: [] },
+      registers: { tools: ['acme_search'], events: [], interceptors: [], experts: [], ui: [] },
     };
 
     await store.approve({ ...base, digest: 'sha256:old' });

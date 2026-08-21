@@ -13,6 +13,7 @@ import {
   createTerminalPluginTrust,
   isAffirmative,
   pluginTrustCard,
+  PLUGIN_TRUST_CARD_KEYS,
 } from '@/commands/plugin-trust.js';
 
 const REQUEST = {
@@ -23,6 +24,8 @@ const REQUEST = {
     tools: ['acme_search'],
     events: ['acme.finding'],
     interceptors: ['bash-guard'],
+    experts: ['pixel'],
+    ui: ['ui/index.js'],
   },
 };
 
@@ -44,6 +47,9 @@ describe('确认卡片：只有机器事实，且一样都不许少', () => {
       'acme_search',
       'acme.finding',
       'bash-guard',
+      // 专家与前端入口也要念出来：卡片上没有的东西，用户就没有批过。
+      'pixel',
+      'ui/index.js',
     ]) {
       expect(card).toContain(fact);
     }
@@ -57,6 +63,16 @@ describe('确认卡片：只有机器事实，且一样都不许少', () => {
 
   it('第一次见到它时不会凭空说出一个"上次批的摘要"', () => {
     expect(pluginTrustCard(REQUEST)).not.toContain('sha256:old');
+  });
+
+  /**
+   * **声明的全集与卡片上念的那几档必须一字不差地对上。**
+   *
+   * 漏一档不报错、不影响加载，现象只有一个：用户批准的东西比他看到的多。
+   * 这条数的是键的集合，因此加一档而忘了补标签当场红。
+   */
+  it('registers 的每一档都念给用户听：卡片上没有的东西，用户就没有批过', () => {
+    expect([...PLUGIN_TRUST_CARD_KEYS].sort()).toEqual(Object.keys(REQUEST.registers).sort());
   });
 });
 

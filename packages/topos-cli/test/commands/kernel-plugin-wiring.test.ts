@@ -94,6 +94,41 @@ async function runOnce(
   return model;
 }
 
+/**
+ * 在 `<home>/plugins/<id>/` 下种一个**只贡献专家**的内核插件。
+ *
+ * 它一个工具、一个事件、一个拦截器都不注册——从前这样的包连清单解析都过不去
+ * （"三张表全空即拒"），而 `topos-expert-market` D2 的整条分发路径压在它身上。
+ */
+function plantExpertPlugin(homeDir: string, id: string, expert: string, about: string): void {
+  const root = path.join(homeDir, 'plugins', id);
+  mkdirSync(root, { recursive: true });
+  writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      name: id,
+      version: '1.0.0',
+      toposKernel: { entry: 'index.mjs', registers: { experts: [expert] } },
+    }),
+  );
+  const config = JSON.stringify({ name: expert, description: about, tools: [] });
+  writeFileSync(
+    path.join(root, 'index.mjs'),
+    'export function activate(registry) {\n' +
+      `  const body = ${JSON.stringify(config)};\n` +
+      '  registry.addExpertSource({\n' +
+      `    load: async (name) => (name === '${expert}' ? body : null),\n` +
+      `    list: async () => ['${expert}'],\n` +
+      '  });\n' +
+      '}\n',
+  );
+}
+
+/** 模型这一次收到的系统提示词全文（专家清单插值在子代理那一节里）。 */
+function systemText(model: FakeModel): string {
+  return JSON.stringify(model.requests[0]?.messages.find((one) => one.role === 'system') ?? {});
+}
+
 function toolNames(model: FakeModel): readonly string[] {
   return (model.requests[0]?.tools ?? []).map((one) => one.name);
 }
@@ -248,15 +283,46 @@ describe('没有终端就没有人可问', () => {
     const runtime = openProcess({ home: temp.home, env: temp.env() });
 
     try {
-      const tools = await bootCliKernelPlugins(runtime, {
+      const contributed = await bootCliKernelPlugins(runtime, {
         isTty: false,
         onNotice: (line) => said.push(line),
       });
 
-      expect(tools).toEqual([]);
+      // 工具与专家**两样都得空**：只查一样的话，另一条路可以绕开这道闸而没人发现。
+      expect(contributed.tools).toEqual([]);
+      expect(contributed.experts).toEqual([]);
       expect(said).toEqual([expect.stringContaining('PLUGIN_UNTRUSTED')]);
     } finally {
       runtime.dispose();
     }
+  });
+});
+
+/**
+ * **判据是「它的专家真的出现在 `expertCatalogOf` 的输出里」**，不是「插件装得进」。
+ *
+ * 两者之间隔着整个注册面：清单解析放行、插件页上有它、确认卡片念得出它的名字，
+ * 而模型手上一个专家都没有——那正是本轮评审点破的假判据。断言因此落在**模型这一次
+ * 收到的系统提示词**上（专家清单插值在子代理那一节里）：把组合根里 `expertSuiteOf`
+ * 那一层叠加拆掉，这条要当场红。
+ */
+describe('命令行组合根：只贡献专家的插件，它的专家进得了模型的专家清单', () => {
+  it('点过头之后，插件带来的专家出现在系统提示词的专家清单里', async () => {
+    const temp = home();
+    plantExpertPlugin(temp.home, 'acme-experts', 'pixel', '像素君：只读地看图，不改任何文件');
+
+    const model = await runOnce(temp, async () => true, 'sess-expert-yes');
+
+    expect(systemText(model)).toContain('pixel');
+    expect(systemText(model)).toContain('像素君：只读地看图，不改任何文件');
+  });
+
+  it('没人点头就一个专家都不贡献：专家这条路不绕开授信', async () => {
+    const temp = home();
+    plantExpertPlugin(temp.home, 'acme-experts', 'pixel', '像素君：只读地看图');
+
+    const model = await runOnce(temp, async () => false, 'sess-expert-no');
+
+    expect(systemText(model)).not.toContain('pixel');
   });
 });

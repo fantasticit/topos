@@ -1,0 +1,185 @@
+/**
+ * **展示面真的走到了界面那条线上**（`topos-expert-market` 第 6 / 7 步的 Wire）。
+ *
+ * schema 扩容 + 纯函数全绿 **≠ 功能在产线生效**：本仓库真出现过「有实现、有用例、
+ * 有导出，全仓零调用者」。这份用例钉的是产线那条 RPC——界面唯一的入口。
+ *
+ * 两条线，两个判据：
+ *
+ *  1. `expert.list` 那一栏描述**是用户面的那句话**（`displayDescription`），
+ *     没写就逐字回退到 `description`。D1 的整条裁决在这里兑现：给模型的那句
+ *     「只读，不改动任何文件」不该原样印在卡片上，但**8 份内置资产一个字不改**
+ *     的前提下，回退的结果与今天逐字一样。
+ *  2. `team.read` 除了团章原文，还给得出**一份列得出人名与职业的名单**。
+ */
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { ToposHost } from '@/host.js';
+import { dispatchControl } from '@/control.js';
+
+const dirs: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(dirs.splice(0).map((one) => rm(one, { recursive: true, force: true })));
+});
+
+async function openHost(): Promise<ToposHost> {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-expert-display-'));
+  dirs.push(home);
+  const host = new ToposHost({ home, homedir: home, env: {} });
+  await host.createWorkspace('w1', 'w1');
+  host.selectWorkspace('w1');
+  return host;
+}
+
+async function rpc(host: ToposHost, method: string, params: unknown = {}): Promise<unknown> {
+  const reply = (await dispatchControl(host, { jsonrpc: '2.0', id: 1, method, params })) as {
+    result?: unknown;
+    error?: { message?: string };
+  };
+  if (reply.error !== undefined) {
+    throw new Error(reply.error.message ?? '调用失败');
+  }
+  return reply.result;
+}
+
+interface ListedExpert {
+  readonly name: string;
+  readonly description?: string;
+  readonly displayName?: string;
+  readonly profession?: string;
+}
+
+function entryOf(listed: unknown, name: string): ListedExpert | undefined {
+  return (listed as readonly ListedExpert[]).find((item) => item.name === name);
+}
+
+describe('expert.list 给的是用户面那句话', () => {
+  it('写了 displayDescription 就用它，模型面那句话不出现在界面清单里', async () => {
+    const host = await openHost();
+    try {
+      await rpc(host, 'expert.write', {
+        name: '审稿人',
+        body: JSON.stringify({
+          name: '审稿人',
+          description: '审稿人：按给定判据逐条核对，分错/缺/可改进三类报回。只读，不代改。',
+          displayDescription: '帮你把一份稿子挑一遍毛病',
+          profession: '审稿人',
+          displayName: '老审',
+          tools: ['Read'],
+        }),
+      });
+
+      const entry = entryOf(await rpc(host, 'expert.list'), '审稿人');
+
+      expect(entry?.description).toBe('帮你把一份稿子挑一遍毛病');
+      expect(entry?.displayName).toBe('老审');
+      expect(entry?.profession).toBe('审稿人');
+    } finally {
+      host.dispose();
+    }
+  });
+
+  /**
+   * **8 位内置专家一个字不改仍照常显示**——判据落在真的 RPC 上，不是纯函数上。
+   * 回退无痕：清单里那句话与资产里的 `description` 逐字相同，不是"（未提供简介）"。
+   */
+  it('内置专家没写 displayDescription，清单里仍是它的 description 原文', async () => {
+    const host = await openHost();
+    try {
+      const listed = await rpc(host, 'expert.list');
+      const read = (await rpc(host, 'expert.read', { name: 'researcher' })) as { body: string };
+      const declared = JSON.parse(read.body) as {
+        description: string;
+        displayDescription?: string;
+        profession?: string;
+      };
+      const entry = entryOf(listed, 'researcher');
+
+      expect(declared.displayDescription).toBeUndefined();
+      expect(entry?.description).toBe(declared.description);
+      // 职业来自资产自己的 profession——那是它的唯一真相源（裁决①）
+      expect(entry?.profession).toBe(declared.profession);
+    } finally {
+      host.dispose();
+    }
+  });
+
+  /**
+   * 一份**读不出来的**配置不该让整份清单塌掉——那正是"清单突然变短"这类
+   * 没有任何现象的故障。展示面读不出来时，退回抠描述那条老路。
+   */
+  it('一份坏掉的专家配置只是自己没有展示面，不会把整份清单带塌', async () => {
+    const host = await openHost();
+    try {
+      await rpc(host, 'expert.write', { name: '坏的', body: '{ 这不是 JSON' });
+
+      const listed = (await rpc(host, 'expert.list')) as readonly ListedExpert[];
+
+      expect(listed.some((item) => item.name === '坏的')).toBe(true);
+      expect(entryOf(listed, 'researcher')?.description ?? '').not.toBe('');
+    } finally {
+      host.dispose();
+    }
+  });
+});
+
+describe('team.read 给得出一份列得出人的名单', () => {
+  it('内置团队的名单里，主理人在第一位，每一位都有人名与职业', async () => {
+    const host = await openHost();
+    try {
+      const read = (await rpc(host, 'team.read', { name: 'research-brief' })) as {
+        body: string | null;
+        display?: {
+          members?: readonly { displayName: string; profession: string; role: string }[];
+        };
+      };
+      const members = read.display?.members ?? [];
+
+      expect(typeof read.body).toBe('string');
+      expect(members.length).toBeGreaterThan(1);
+      expect(members[0]?.role).toBe('leader');
+      expect(members.filter((one) => one.displayName === '' || one.profession === '')).toEqual([]);
+    } finally {
+      host.dispose();
+    }
+  });
+
+  /**
+   * 主理人那一行的职业**来自专家资产的 `profession`**：宿主手里有专家来源，
+   * 不递进去的话，团队详情最上面那一行会写着 `planner` 这样的英文标识。
+   */
+  it('主理人显示的是专家的中文职业，不是英文标识', async () => {
+    const host = await openHost();
+    try {
+      const read = (await rpc(host, 'team.read', { name: 'research-brief' })) as {
+        display?: { members?: readonly { expert: string; profession: string }[] };
+      };
+      const leader = read.display?.members?.[0];
+
+      expect(leader?.expert).toBe('planner');
+      expect(leader?.profession).not.toBe('planner');
+    } finally {
+      host.dispose();
+    }
+  });
+
+  it('查无此团时没有名单，也不冒充一份空名单', async () => {
+    const host = await openHost();
+    try {
+      const read = (await rpc(host, 'team.read', { name: '查无此团' })) as {
+        body: string | null;
+        display?: unknown;
+      };
+
+      expect(read.body).toBeNull();
+      expect(read.display ?? null).toBeNull();
+    } finally {
+      host.dispose();
+    }
+  });
+});

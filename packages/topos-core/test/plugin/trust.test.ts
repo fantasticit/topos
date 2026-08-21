@@ -30,7 +30,13 @@ function record(id: string, digest: string): PluginTrustRecord {
     id,
     digest,
     approvedAt: 1_700_000_000_000,
-    registers: { tools: ['acme_search'], events: [], interceptors: [] },
+    registers: {
+      tools: ['acme_search'],
+      events: [],
+      interceptors: [],
+      experts: ['pixel'],
+      ui: ['ui/index.js'],
+    },
   };
 }
 
@@ -69,6 +75,18 @@ describe('授信账本：落盘与回读', () => {
     const records = [record('acme', 'sha256:aaa')];
 
     expect(parseTrustLedger(serializeTrustLedger(records))).toEqual(records);
+  });
+
+  /**
+   * **写是整体 `JSON.stringify`，读是逐字段挑**——两边一分家，新加的档就成了
+   * "写得进、读不回"：批过的插件下次启动显示成没声明过专家，而没有任何一处会报错。
+   * 这条把两边绑在一起，钉的是 `parseRecord` 而不是 `serializeTrustLedger`。
+   */
+  it('registers 的每一档都读得回来：写得进读不回的字段等于账本在悄悄失忆', () => {
+    const parsed = parseTrustLedger(serializeTrustLedger([record('acme', 'sha256:aaa')]));
+
+    expect(parsed[0]?.registers.experts).toEqual(['pixel']);
+    expect(parsed[0]?.registers.ui).toEqual(['ui/index.js']);
   });
 
   it('账本坏了不静默退化成空表——空表看起来只是"全部要重新确认"，而它掩盖了一次篡改', () => {

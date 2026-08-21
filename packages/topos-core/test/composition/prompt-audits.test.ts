@@ -4,7 +4,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  BUILTIN_OPTIONAL_PROMPTS_DIR,
   BUILTIN_PROMPTS_DIR,
   createProcessContext,
   openWorkspaceContext,
@@ -74,10 +73,7 @@ function collectDescriptions(schema: ToolInputSchema | undefined): string[] {
 
 describe('核心节机检', () => {
   it('包自带节不含任何具体产品或业务领域的概念词', async () => {
-    const files = [
-      ...(await listMarkdown(BUILTIN_PROMPTS_DIR)),
-      ...(await listMarkdown(BUILTIN_OPTIONAL_PROMPTS_DIR)),
-    ];
+    const files = await listMarkdown(BUILTIN_PROMPTS_DIR);
     const offenders: string[] = [];
 
     for (const file of files) {

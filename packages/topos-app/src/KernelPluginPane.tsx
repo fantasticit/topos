@@ -98,15 +98,33 @@ export function KernelPluginPane(props: {
 }
 
 /** 三张注册表在卡片上的中文名。**顺序即念给用户听的顺序**，与命令行那张卡一致。 */
-const REGISTER_LABELS: readonly (readonly [keyof KernelPluginRegisters, string])[] = [
-  ['tools', '工具'],
-  ['events', '模型可见事件'],
-  ['interceptors', '拦截点'],
-];
+/*
+ * **写成映射类型，漏一档当场编译不过。**
+ *
+ * 此前它是一个手列的元组数组：`KernelPluginRegisters` 上加一档而这里不补一行，
+ * 不会有任何一处报错——卡片少念一类，而用户读到的是「它只注册这三样」。
+ * `experts` 与 `ui` 就是这么差点漏掉的，而 `ui` 那一档决定这个包的 `ui/index.js`
+ * 发不发得出去，那段 JS 与本应用同 realm、同权限。
+ *
+ * 顺序即渲染顺序（字符串键按插入序）。**新的两档排在后面**：它们是后加的，
+ * 排到前面会让既有用户觉得卡片换了个样子。
+ */
+const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
+  tools: '工具',
+  events: '模型可见事件',
+  interceptors: '拦截点',
+  experts: '专家',
+  ui: '界面代码',
+};
+
+const REGISTER_ROWS = Object.entries(REGISTER_LABELS) as readonly (readonly [
+  keyof KernelPluginRegisters,
+  string,
+])[];
 
 /** 机检得到的那一串：`tools:a,b;events:...;interceptors:...`。 */
 function registersAttr(registers: KernelPluginRegisters): string {
-  return REGISTER_LABELS.map(([key]) => `${key}:${registers[key].join(',')}`).join(';');
+  return REGISTER_ROWS.map(([key]) => `${key}:${registers[key].join(',')}`).join(';');
 }
 
 function KernelCard(props: {
@@ -159,7 +177,7 @@ function KernelCard(props: {
             <dd className={styles.path}>{plugin.approvedDigest}</dd>
           </div>
         )}
-        {REGISTER_LABELS.map(([key, label]) => (
+        {REGISTER_ROWS.map(([key, label]) => (
           <div key={key} className={styles.fact}>
             <dt className={styles.factLabel}>{label}</dt>
             <dd className={styles.chips}>

@@ -320,6 +320,71 @@ describe('普查：不 import 也能答出"盘上有什么、哪些批过"', () 
     expect(survey.entries).toEqual([]);
     expect(survey.rejected.map((one) => one.id)).toEqual(['broken']);
   });
+
+  /**
+   * **点名一个 id 时，答的只有它。**
+   *
+   * 这不是"顺手加个过滤器"：调用方（资源那条路）本来就只关心一个包，而普查的代价
+   * 是逐包算摘要。答案里多一个包，就等于替一个没人问起的包把整棵树 hash 了一遍。
+   * 判定本身一个字没变——仍然是这个包**此刻的全部内容**。
+   */
+  it('点名一个 id 时，答的只有它——别的包不在答案里', async () => {
+    const home = makeHome();
+    plantPlugin(home, 'acme');
+    plantPlugin(home, 'other');
+
+    const survey = await surveyKernelPlugins({
+      layout: createAgentHomeLayout(home),
+      pluginId: 'acme',
+    });
+
+    expect(survey.entries.map((one) => one.id)).toEqual(['acme']);
+    // 摘要仍然算得出来，且与全量普查算的是同一份——收窄的是范围，不是判据。
+    const full = await surveyKernelPlugins({ layout: createAgentHomeLayout(home) });
+    expect(survey.entries[0]?.digest).toBe(full.entries.find((one) => one.id === 'acme')?.digest);
+  });
+
+  /**
+   * **点名认的是包名，不是目录名。**
+   *
+   * 两者本来就会不一样：`@acme/tool` 这种带 scope 的包名当不了目录名。认目录名的
+   * 后果不是报错，是这个插件的资源请求一律 404——而它明明在盘上、也批过。
+   */
+  it('点名认的是包名不是目录名——带 scope 的包，两者根本不可能一样', async () => {
+    const home = makeHome();
+    const root = path.join(home, 'plugins', 'tool');
+    mkdirSync(root, { recursive: true });
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({
+        name: '@acme/tool',
+        version: '1.0.0',
+        toposKernel: { entry: 'index.mjs', registers: { tools: ['acme_tool'] } },
+      }),
+    );
+    writeFileSync(path.join(root, 'index.mjs'), 'export function activate() {}\n');
+
+    const survey = await surveyKernelPlugins({
+      layout: createAgentHomeLayout(home),
+      pluginId: '@acme/tool',
+    });
+
+    expect(survey.entries.map((one) => one.id)).toEqual(['@acme/tool']);
+  });
+
+  it('点名的那个清单坏掉时，仍然说得出它坏了——不是"盘上没有这个插件"', async () => {
+    const home = makeHome();
+    plantPlugin(home, 'broken', { entry: 'index.mjs', registers: {} });
+    plantPlugin(home, 'fine');
+
+    const survey = await surveyKernelPlugins({
+      layout: createAgentHomeLayout(home),
+      pluginId: 'broken',
+    });
+
+    expect(survey.entries).toEqual([]);
+    expect(survey.rejected.map((one) => one.id)).toEqual(['broken']);
+  });
 });
 
 /**

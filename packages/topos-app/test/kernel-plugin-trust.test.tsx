@@ -45,7 +45,18 @@ const PENDING: KernelPluginRow = {
   id: 'acme',
   root: '/home/plugins/acme',
   digest: DIGEST,
-  registers: { tools: ['acme_search'], events: ['acme.found'], interceptors: ['before-model'] },
+  /*
+   * **每一档都给一个真值**，不是拿空数组把类型糊过去：这份夹具的用途就是「卡片有没有
+   * 把它声明的东西如实念出来」，而空数组念不念都一样。`ui` 那一档尤其要有值——
+   * 它决定这个包的 `ui/index.js` 发不发得出去，那段 JS 与本应用同 realm、同权限。
+   */
+  registers: {
+    tools: ['acme_search'],
+    events: ['acme.found'],
+    interceptors: ['before-model'],
+    experts: ['acme-analyst'],
+    ui: ['ui/index.js'],
+  },
   state: 'unknown',
   loaded: false,
 };
@@ -70,15 +81,33 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
 }
 
 describe('待批卡片：只摆机器事实', () => {
-  it('来源目录、内容摘要与它声明要注册的三类名字都在卡片上', () => {
+  it('来源目录、内容摘要与它声明要注册的每一类名字都在卡片上', () => {
     render(<KernelPluginPane plugins={[PENDING]} />);
     const card = document.querySelector('[data-kernel-plugin="acme"]');
 
     expect(card?.getAttribute('data-kernel-root')).toBe('/home/plugins/acme');
     expect(card?.getAttribute('data-kernel-digest')).toBe(DIGEST);
     expect(card?.getAttribute('data-kernel-registers')).toBe(
-      'tools:acme_search;events:acme.found;interceptors:before-model',
+      'tools:acme_search;events:acme.found;interceptors:before-model;' +
+        'experts:acme-analyst;ui:ui/index.js',
     );
+  });
+
+  /**
+   * **界面代码那一档必须念出来。**
+   *
+   * 宿主侧那道闸的判据就是「清单声明过 `ui` 没有」——声明了才发得出 `ui/index.js`，
+   * 而那段 JS 与本应用同 realm、同权限（`plugin-surface.ts` 文件头讲的就是这件事）。
+   * 闸挡住了代码，卡片却不念这一档的话，用户点头时**不知道自己批准了什么**。
+   *
+   * 断的是「这一档的值出现在卡片上」，不是某个标签文案——文案改一次就得改一次用例。
+   */
+  it('声明了界面代码就要念出来——那一档批的是「与应用同权限的 JS」', () => {
+    render(<KernelPluginPane plugins={[PENDING]} />);
+    const card = document.querySelector('[data-kernel-plugin="acme"]');
+
+    expect(card?.getAttribute('data-kernel-registers')).toContain('ui:ui/index.js');
+    expect(card?.getAttribute('data-kernel-registers')).toContain('experts:acme-analyst');
   });
 
   it('插件自己写的一句话一个字都不上卡片——说服用户的措辞不能由被审查的一方控制', () => {

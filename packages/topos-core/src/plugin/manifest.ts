@@ -22,6 +22,8 @@
  * 声明推出沙箱策略、`auditPluginManifest`）。整条机制已经退役——「只有一种插件：
  * 内核级、与 core 同进程同信任级」的裁决之后，那一半描述的是一个不存在的差别。
  */
+import { isSafePathSegment } from '../scope/paths.js';
+
 import {
   PluginError,
   type KernelPluginManifest,
@@ -55,6 +57,23 @@ function requiredString(raw: Record<string, unknown>, field: string, what: strin
 }
 
 /**
+ * 一条路径是不是**逃出了包根**。
+ *
+ * 只写这一份：入口与前端入口（`registers.ui`）用的是同一条规矩，而两份"哪些写法
+ * 算越界"的判定必然漂移，漂移方向永远是更松——那一头拿到的是这个包被批过的授信。
+ */
+function escapesPackageRoot(value: string): boolean {
+  const segments = value.split('/');
+  return (
+    value.startsWith('/') ||
+    value.includes('\\') ||
+    value.includes('\0') ||
+    /^[A-Za-z]:/.test(value) ||
+    segments.some((segment) => segment === '' || segment === '.' || segment === '..')
+  );
+}
+
+/**
  * 入口路径：**必须是包根下的相对路径**。
  *
  * 解析阶段一个字节都不读它，但它随后会被拼到包根上、由加载器动态引进来——一个
@@ -68,14 +87,7 @@ function requiredString(raw: Record<string, unknown>, field: string, what: strin
  */
 function parseEntry(raw: Record<string, unknown>): string {
   const entry = requiredString(raw, 'entry', '声明字段');
-  const segments = entry.split('/');
-  const escapes =
-    entry.startsWith('/') ||
-    entry.includes('\\') ||
-    entry.includes('\0') ||
-    /^[A-Za-z]:/.test(entry) ||
-    segments.some((segment) => segment === '' || segment === '.' || segment === '..');
-  if (escapes) {
+  if (escapesPackageRoot(entry)) {
     throw invalid(
       `插件入口必须是包根下的相对路径（不得以 / 开头、不得含 \\ 或 . / .. 段），收到：${entry}。`,
     );
@@ -107,7 +119,15 @@ export const PLUGIN_KERNEL_MANIFEST_FIELD = 'toposKernel';
 
 /** 内核声明里认识的键。未知键报错，理由同文件头第 2 条。 */
 const KERNEL_DECLARATION_KEYS = ['entry', 'registers'] as const;
-const KERNEL_REGISTER_KEYS = ['tools', 'events', 'interceptors'] as const;
+/**
+ * `registers` 认识的全部档位。**「全空即拒」按这张表算**，不按写死的那几张。
+ *
+ * 写成一张表再由它推出全空判定，是因为这条判定加过一次档就漏过一次：加了
+ * `experts` 却仍按最早三张表算，一个只贡献专家的包会在"它什么都没注册"这句话上
+ * 被拒——而它恰恰注册了东西。
+ */
+const KERNEL_REGISTER_KEYS = ['tools', 'events', 'interceptors', 'experts', 'ui'] as const;
+type KernelRegisterKey = (typeof KERNEL_REGISTER_KEYS)[number];
 
 /**
  * 一张注册名表。**缺席合法**（不注册这一类东西是常态），**里面不许有空串**。
@@ -129,6 +149,36 @@ function registerNames(
   return Object.freeze([...new Set(value as string[])]);
 }
 
+/**
+ * 逐档的字面量规矩。**没有条目的档只查"非空字符串"那一层**（`registerNames`）。
+ *
+ * 每一条都拦在解析处，理由同 `parseEntry`：卡片上念给用户听的那一行，必须与系统
+ * 此后认的是同一个东西。一个叫 `../../etc/passwd` 的"专家名"读上去像个名字。
+ */
+const NAME_RULES: Partial<Record<KernelRegisterKey, (name: string, id: PluginId) => void>> = {
+  tools(name, id) {
+    if (!TOOL_NAME.test(name)) {
+      throw invalid(`插件 ${id} 的工具名 ${name} 不合法：只许字母开头、字母数字下划线。`);
+    }
+  },
+  experts(name, id) {
+    // 专家名会被当成 `<name>.json` 去取（`node/expert-source.ts`），用同一份判定。
+    if (!isSafePathSegment(name)) {
+      throw invalid(
+        `插件 ${id} 的专家名 ${name} 不合法：不得为空、'.'、'..'，不得含路径分隔符或首尾空白。`,
+      );
+    }
+  },
+  ui(entry, id) {
+    if (escapesPackageRoot(entry)) {
+      throw invalid(
+        `插件 ${id} 的前端入口 ${entry} 越出了包根：它与 entry 同一条规矩——` +
+          '不得以 / 开头、不得含 \\ 或 . / .. 段。',
+      );
+    }
+  },
+};
+
 function parseRegistrations(raw: Record<string, unknown>, id: PluginId): KernelPluginRegistrations {
   const declared = asObject(raw.registers, `插件 ${id} 的 registers`);
   const unknownKeys = Object.keys(declared).filter(
@@ -139,20 +189,30 @@ function parseRegistrations(raw: Record<string, unknown>, id: PluginId): KernelP
       `插件 ${id} 的 registers 里有不认识的键：${unknownKeys.join(' / ')}；可选：${KERNEL_REGISTER_KEYS.join(' / ')}。`,
     );
   }
-  const tools = registerNames(declared, 'tools', id);
-  for (const name of tools) {
-    if (!TOOL_NAME.test(name)) {
-      throw invalid(`插件 ${id} 的工具名 ${name} 不合法：只许字母开头、字母数字下划线。`);
+  /*
+   * **这张骨架把"加了一档却漏改判定"变成编译错误**：`Record<KernelRegisterKey, …>`
+   * 要求每一档都在，往 `KERNEL_REGISTER_KEYS` 里加一个名字而不在这里补一格，
+   * 当场编译不过——而漏掉的后果本来是**不响**（那一档永远解析成空表）。
+   */
+  const collected: Record<KernelRegisterKey, readonly string[]> = {
+    tools: [],
+    events: [],
+    interceptors: [],
+    experts: [],
+    ui: [],
+  };
+  for (const key of KERNEL_REGISTER_KEYS) {
+    const names = registerNames(declared, key, id);
+    for (const name of names) {
+      NAME_RULES[key]?.(name, id);
     }
+    collected[key] = names;
   }
-  const registers = Object.freeze({
-    tools,
-    events: registerNames(declared, 'events', id),
-    interceptors: registerNames(declared, 'interceptors', id),
-  });
-  if (registers.tools.length + registers.events.length + registers.interceptors.length === 0) {
+  const registers: KernelPluginRegistrations = Object.freeze(collected);
+  // **全空按全集算**：漏掉新加的那一档，等于那一档白加（一个只贡献专家的包仍被拒）。
+  if (KERNEL_REGISTER_KEYS.every((key) => registers[key].length === 0)) {
     /*
-     * **三张表全空即拒**，而且拒的理由恰恰不是"它没用"：把模块拉进本进程这个动作
+     * **全空即拒**，而且拒的理由恰恰不是"它没用"：把模块拉进本进程这个动作
      * 本身就会跑它的顶层代码，一个什么都不注册的包照样能在本进程里做任何事。
      * 那种包正是最该被看一眼的，而一份空声明让确认卡片无话可说——
      * 门禁于是退化成"你信不信它"。
@@ -162,8 +222,9 @@ function parseRegistrations(raw: Record<string, unknown>, id: PluginId): KernelP
      * 那条跳闸是对的，不该为一句注释放松它。）
      */
     throw invalid(
-      `插件 ${id} 的 registers 三张表全是空的：一个什么都不注册的包没有存在的理由，` +
-        '而它照样会在加载时跑自己的顶层代码——确认卡片对着一份空声明说不出任何东西。',
+      `插件 ${id} 的 registers 一档都没填（可选：${KERNEL_REGISTER_KEYS.join(' / ')}）：` +
+        '一个什么都不注册的包没有存在的理由，而它照样会在加载时跑自己的顶层代码——' +
+        '确认卡片对着一份空声明说不出任何东西。',
     );
   }
   return registers;

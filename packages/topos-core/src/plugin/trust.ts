@@ -124,10 +124,20 @@ function parseRecord(value: unknown): PluginTrustRecord {
     id: requiredString(raw, 'id'),
     digest: requiredString(raw, 'digest'),
     approvedAt,
+    /*
+     * **每一档都要在这里出现一次。**
+     *
+     * 写是整体 `JSON.stringify`（`serializeTrustLedger`），读是逐字段挑——两边一
+     * 分家，新加的档就成了"写得进、读不回"：那条记录落盘时是全的，回读之后少一半，
+     * 现象是批过的插件下次启动显示成"它没声明过专家"，而没有任何一处会报错。
+     * `trust.test.ts` 有一条往返用例钉着这件事。
+     */
     registers: Object.freeze({
       tools: nameArray(registers.tools, 'registers.tools'),
       events: nameArray(registers.events, 'registers.events'),
       interceptors: nameArray(registers.interceptors, 'registers.interceptors'),
+      experts: nameArray(registers.experts, 'registers.experts'),
+      ui: nameArray(registers.ui, 'registers.ui'),
     }),
   });
 }

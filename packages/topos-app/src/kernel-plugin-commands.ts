@@ -12,11 +12,24 @@
  */
 import type { HostBridge } from './host-bridge.js';
 
-/** 它声明要注册什么。**三张表分开**：接管一个已有名字与加一个新工具差着量级。 */
+/**
+ * 它声明要注册什么。**每一类分开一张表**：接管一个已有名字与加一个新工具差着量级。
+ *
+ * **`experts` 与 `ui` 是后加的两档，而它们恰恰是最该被念出来的两档**：
+ *
+ * - `ui` 决定这个包的 `ui/index.js` 发不发得出去，而那段 JS 与本应用**同 realm、
+ *   同权限**（`plugin-surface.ts` 文件头讲的就是这件事）。宿主侧那道闸的判据就是
+ *   这一栏声明过没有；卡片上不念它，用户点头时**不知道自己批准了什么**。
+ * - `experts` 决定模型手上多出哪几个派得动的人，而专家自带 `tools` 与沙箱模式。
+ *
+ * 这张表与宿主的 `KERNEL_REGISTER_KEYS` 必须同全集，有一条对账用例守着。
+ */
 export interface KernelPluginRegisters {
   readonly tools: readonly string[];
   readonly events: readonly string[];
   readonly interceptors: readonly string[];
+  readonly experts: readonly string[];
+  readonly ui: readonly string[];
 }
 
 export interface KernelPluginRow {
@@ -142,7 +155,7 @@ function rejectionOf(value: unknown): KernelPluginRejection[] {
 }
 
 /**
- * 三张注册表。**读不出来就是空表，不是"这一项不显示"**：卡片上那三行必须都在，
+ * 每一张注册表。**读不出来就是空表，不是"这一项不显示"**：卡片上每一行都必须在，
  * 少一行用户会以为它不注册那一类东西——而事实是我们没读出来。
  */
 function registersOf(value: unknown): KernelPluginRegisters {
@@ -151,6 +164,8 @@ function registersOf(value: unknown): KernelPluginRegisters {
     tools: names(one.tools),
     events: names(one.events),
     interceptors: names(one.interceptors),
+    experts: names(one.experts),
+    ui: names(one.ui),
   };
 }
 

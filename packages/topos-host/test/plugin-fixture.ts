@@ -32,11 +32,17 @@ export const nodePathResolver: PathResolver = {
  * 插件包的最小可发现形态：`package.json` + 入口 + 一个 `ui/` 目录。
  *
  * `registers` **必须非空**：清单解析器拒绝"什么都不注册"的包（理由是那样的确认
- * 卡片对着一份空声明说不出任何东西）。于是本轮有一条如实的限制——**今天做不出
- * 一个纯前端的插件**，它必须先在 Node 侧注册点什么才进得了插件目录。这条记在
- * 报告的口子里，不在这里绕过去。
+ * 卡片对着一份空声明说不出任何东西）。
+ *
+ * **`declareUi` 默认为真**，因为这份夹具的用途就是一个带前端资源的插件：宿主只对
+ * 声明过前端入口的插件发可执行 JS（裁决见 `plugin-assets.ts`）。传假即"它没声明"，
+ * 那正是一个只贡献专家的包的形态。
  */
-export function plantPluginPackage(home: string, id: string): string {
+export function plantPluginPackage(
+  home: string,
+  id: string,
+  options: { readonly declareUi?: boolean } = {},
+): string {
   const root = path.join(home, 'plugins', id);
   mkdirSync(path.join(root, 'ui'), { recursive: true });
   writeFileSync(
@@ -49,7 +55,10 @@ export function plantPluginPackage(home: string, id: string): string {
         // 工具名只许字母开头、字母数字下划线——插件 id 里的连字符过不了那一关。
         toposKernel: {
           entry: 'index.mjs',
-          registers: { tools: [`${id.replace(/[^a-zA-Z0-9]/g, '_')}_ping`] },
+          registers: {
+            tools: [`${id.replace(/[^a-zA-Z0-9]/g, '_')}_ping`],
+            ...(options.declareUi === false ? {} : { ui: ['ui/index.js'] }),
+          },
         },
       },
       null,
@@ -74,8 +83,8 @@ export function plantLedger(
     id: one.id,
     digest: one.digest,
     approvedAt: 1,
-    // 账本里的 `registers` 是**留痕不是判据**（判据只有 `digest`），但它是必填三张表。
-    registers: { tools: [], events: [], interceptors: [] },
+    // 账本里的 `registers` 是**留痕不是判据**（判据只有 `digest`），但每一档都必填。
+    registers: { tools: [], events: [], interceptors: [], experts: [], ui: [] },
   }));
   writeFileSync(path.join(usersDir, 'plugin-trust.json'), serializeTrustLedger(records));
 }

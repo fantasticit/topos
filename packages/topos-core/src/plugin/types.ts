@@ -73,6 +73,34 @@ export interface KernelPluginRegistrations {
   readonly events: readonly string[];
   /** 拦截点名。 */
   readonly interceptors: readonly string[];
+  /**
+   * 专家名（`topos-expert-market` D2）。
+   *
+   * **这一档不是为了让卡片更热闹，是为了让一个只贡献专家的包装得进来**：从前
+   * "三张表全空即拒"把它挡在门外，而 D2 的整条分发路径都压在"专家就是插件"上。
+   *
+   * 加它的同时接了注册面（`KernelPluginRegistry.addExpertSource`）与两个组合根的
+   * 叠加层——**声明与装配必须一起到位**。只加一档声明的后果是这个包过得了解析、
+   * 出现在插件页上，而它的专家一个都召唤不动，且没有任何一处会报错。
+   */
+  readonly experts: readonly string[];
+  /**
+   * 前端入口（相对包根的路径）。**它是一句关于权限的话，不是一份资源清单。**
+   *
+   * 插件的前端代码经 `import()` 进页面，与应用**同 realm、同权限**
+   * （裁决全文在 `topos-app/src/plugin-surface.ts`：本轮没有隔离）。而一个用户
+   * 只为"它带来一位专家"点头的包，若目录里恰好躺着 `ui/index.js`，页面照样会把它
+   * 拉进来跑——卡片上说的和实际发生的于是不是同一件事。
+   *
+   * 因此宿主的资源出口按这一档判：**没有声明前端入口的插件，它的可执行 JS 不进
+   * 页面**（`topos-host/src/plugin-assets.ts`）。这一档非空即"这个插件会在页面里
+   * 跑代码"，用户在卡片上看得到它。
+   *
+   * **判据是"声明了没有"，不是"这个路径对不对"**：一段同 realm 的代码 `import`
+   * 进来的每一个文件都已经与它同权限，逐文件放行买不到任何东西，只会让模块图
+   * 断在第二跳。路径写在这里是为了让卡片指得出是哪个文件。
+   */
+  readonly ui: readonly string[];
 }
 
 /**

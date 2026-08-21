@@ -68,8 +68,40 @@ function plantPlugin(home: string, id: string, toolName: string): void {
   );
 }
 
+/**
+ * 在 `<home>/plugins/<id>/` 下种一个**只贡献专家**的内核插件。
+ *
+ * 它一个工具都不注册——从前这样的包连清单解析都过不去（"三张表全空即拒"），
+ * 而 `topos-expert-market` D2 的整条分发路径压在它身上。
+ */
+function plantExpertPlugin(home: string, id: string, expert: string, about: string): void {
+  const root = path.join(home, 'plugins', id);
+  mkdirSync(root, { recursive: true });
+  writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      name: id,
+      version: '1.0.0',
+      toposKernel: { entry: 'index.mjs', registers: { experts: [expert] } },
+    }),
+  );
+  const config = JSON.stringify({ name: expert, description: about, tools: [] });
+  writeFileSync(
+    path.join(root, 'index.mjs'),
+    'export function activate(registry) {\n' +
+      `  const body = ${JSON.stringify(config)};\n` +
+      '  registry.addExpertSource({\n' +
+      `    load: async (name) => (name === '${expert}' ? body : null),\n` +
+      `    list: async () => ['${expert}'],\n` +
+      '  });\n' +
+      '}\n',
+  );
+}
+
 interface RunOutcome {
   readonly tools: readonly string[];
+  /** 模型这一次收到的系统提示词全文（专家清单插值在子代理那一节里）。 */
+  readonly system: string;
   readonly notices: readonly string[];
   readonly asked: number;
 }
@@ -114,6 +146,9 @@ async function runWithPlugin(options: {
   );
   return {
     tools: (transport.requests[0]?.tools ?? []).map((tool) => tool.name),
+    system: JSON.stringify(
+      transport.requests[0]?.messages.find((message) => message.role === 'system') ?? {},
+    ),
     notices,
     asked: confirm?.mock.calls.length ?? 0,
   };
@@ -172,5 +207,33 @@ describe('桌面宿主组合根：内核插件装到模型面前', () => {
 
     expect(outcome.notices).toEqual([]);
     expect(outcome.tools).toContain('work_create');
+  });
+});
+
+/**
+ * **判据是「它的专家真的出现在 `expertCatalogOf` 的输出里」**，不是「插件装得进」。
+ *
+ * 两者之间隔着整个注册面：清单过了、插件页上有它、卡片念得出它的名字，而模型手上
+ * 一个专家都没有。断言因此落在**模型这一次收到的系统提示词**上——把 `run-wiring.ts`
+ * 里 `expertsWithPlugins` 那一层拆掉，这条要当场红。
+ */
+describe('桌面宿主组合根：只贡献专家的插件，它的专家进得了模型的专家清单', () => {
+  it('用户点头之后，插件带来的专家出现在系统提示词的专家清单里', async () => {
+    const outcome = await runWithPlugin({
+      plant: (home) => plantExpertPlugin(home, 'acme-experts', 'pixel', '像素君：只读地看图'),
+      approve: true,
+    });
+
+    expect(outcome.system).toContain('pixel');
+    expect(outcome.system).toContain('像素君：只读地看图');
+  });
+
+  it('没人点头就一个专家都不贡献：专家这条路不绕开授信', async () => {
+    const outcome = await runWithPlugin({
+      plant: (home) => plantExpertPlugin(home, 'acme-experts', 'pixel', '像素君：只读地看图'),
+      approve: false,
+    });
+
+    expect(outcome.system).not.toContain('pixel');
   });
 });

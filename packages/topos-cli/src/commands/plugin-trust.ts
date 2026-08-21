@@ -32,12 +32,25 @@ import { createInterface, type Interface } from 'node:readline';
 
 import type { PluginLoadNotice, PluginTrustPrompt, PluginTrustRequest } from '@topos/core';
 
-/** 三张注册表在卡片上的中文名。**顺序即念给用户听的顺序**。 */
+/**
+ * 注册表在卡片上的中文名。**顺序即念给用户听的顺序**。
+ *
+ * **每一档都必须在这里出现一次**：漏一档的现象是那一档从卡片上消失，而用户仍然
+ * 点了头——他批准的东西比他看到的多。`plugin-trust.test.ts` 有一条对着
+ * `KernelPluginRegistrations` 的全集数它，加了档不补标签当场红。
+ */
 const REGISTER_LABELS: readonly (readonly [keyof PluginTrustRequest['registers'], string])[] = [
   ['tools', '工具'],
   ['events', '模型可见事件'],
   ['interceptors', '拦截点'],
+  ['experts', '专家'],
+  // 它是一句关于权限的话：这个插件会在页面里跑一段与应用同权限的代码。
+  ['ui', '前端入口（与应用同权限）'],
 ];
+
+/** 卡片上到底念了哪几档。**用例数它**，不去正则那段人话。 */
+export const PLUGIN_TRUST_CARD_KEYS: readonly (keyof PluginTrustRequest['registers'])[] =
+  REGISTER_LABELS.map(([key]) => key);
 
 function registersBlock(request: PluginTrustRequest): string {
   return REGISTER_LABELS.map(([key, label]) => {

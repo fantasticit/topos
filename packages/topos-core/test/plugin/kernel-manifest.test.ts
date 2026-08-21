@@ -43,16 +43,24 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
         tools: ['acme_search'],
         events: ['acme.finding'],
         interceptors: ['beforeStep'],
+        experts: [],
+        ui: [],
       },
     });
   });
 
-  it('三张表都可以缺席，但**不能全空**——什么都不注册的包照样会在 import 时跑任意代码', () => {
+  it('每一张表都可以缺席，但**不能全空**——什么都不注册的包照样会在 import 时跑任意代码', () => {
     const partial = parseKernelPluginManifest(
       pkg({ entry: 'index.mjs', registers: { events: ['acme.finding'] } }),
     );
 
-    expect(partial.registers).toEqual({ tools: [], events: ['acme.finding'], interceptors: [] });
+    expect(partial.registers).toEqual({
+      tools: [],
+      events: ['acme.finding'],
+      interceptors: [],
+      experts: [],
+      ui: [],
+    });
     expect(() => parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: {} }))).toThrow(
       PluginError,
     );
@@ -79,6 +87,55 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
   it('工具名要能原样进模型工具表，不合法的名字在装的时候就说破', () => {
     expect(() =>
       parseKernelPluginManifest(pkg({ ...declaration, registers: { tools: ['acme search'] } })),
+    ).toThrow(PluginError);
+  });
+
+  /**
+   * **一个只贡献专家的包必须装得进。**
+   *
+   * 这是 `topos-expert-market` D2 的前置：专家插件既不注册工具也不注册拦截器，
+   * 而"三张表全空即拒"当初把它一并拒在门外。改的是判定的**全集**，不是放松它。
+   */
+  it('只声明专家的包过得了解析：全空判定按 registers 的全集算，不是按最早那三张表', () => {
+    const manifest = parseKernelPluginManifest(
+      pkg({ entry: 'index.mjs', registers: { experts: ['pixel'] } }),
+    );
+
+    expect(manifest.registers).toEqual({
+      tools: [],
+      events: [],
+      interceptors: [],
+      experts: ['pixel'],
+      ui: [],
+    });
+  });
+
+  it('全集里每一张表都空了才拒——什么都不注册的包照样会在 import 时跑任意代码', () => {
+    expect(() => parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: {} }))).toThrow(
+      PluginError,
+    );
+  });
+
+  /**
+   * 专家名会被当成 `<name>.json` 去取。一个带路径分隔符的名字在**声明**里就该被
+   * 说破：卡片上念出来的那一行若是 `../../etc/passwd`，用户读到的与系统认的不是
+   * 同一件事。
+   */
+  it('专家名要过安全片段校验：卡片上不许出现一个看着像路径的"名字"', () => {
+    expect(() =>
+      parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: { experts: ['../evil'] } })),
+    ).toThrow(PluginError);
+  });
+
+  /**
+   * `registers.ui` 是**这个插件有一段与应用同权限的前端代码**这句话本身
+   * （宿主据它决定发不发可执行 JS）。入口越出包根即拒，与 `entry` 同一条规矩。
+   */
+  it('前端入口越出包根即拒：它与 entry 是同一条"不得拿包外的文件冒充"', () => {
+    expect(() =>
+      parseKernelPluginManifest(
+        pkg({ entry: 'index.mjs', registers: { ui: ['../../other/ui/index.js'] } }),
+      ),
     ).toThrow(PluginError);
   });
 

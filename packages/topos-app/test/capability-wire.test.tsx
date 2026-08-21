@@ -45,7 +45,7 @@ const KERNEL = {
       digest: 'sha256-abc',
       state: 'unknown' as const,
       loaded: false,
-      registers: { tools: ['demo_do'], events: [], interceptors: [] },
+      registers: { tools: ['demo_do'], events: [], interceptors: [], experts: [], ui: [] },
     },
   ],
   rejected: [],

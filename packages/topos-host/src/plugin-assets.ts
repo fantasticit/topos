@@ -19,10 +19,17 @@
  * 这条路挡的正是「批准之后往插件目录里丢一个文件」。缓存一份"它是可信的"就是
  * 按时间开的一扇免确认窗口——窗口有多宽，那个丢进去的文件就有多久能进页面。
  *
- * 代价如实写在这里：一次请求要遍历并 hash 整棵插件目录树（**含 `node_modules/`**，
- * 摘要范围那条裁决刻意不排除它）。带依赖的插件上这会很慢。这是本轮明知的取舍：
- * fail-closed 且判据只有一个，比快但多一个窗口好。真要优化，正确的方向是让
- * 摘要本身变便宜（比如按 mtime+size 预筛），**不是**把判定结果存起来。
+ * 代价如实写在这里：一次请求要遍历并 hash **被请求的那一个包**的整棵目录树
+ * （**含 `node_modules/`**，摘要范围那条裁决刻意不排除它）。带依赖的插件上这会很慢。
+ * 这是本轮明知的取舍：fail-closed 且判据只有一个，比快但多一个窗口好。真要再优化，
+ * 正确的方向是让摘要本身变便宜（比如按 mtime+size 预筛），**不是**把判定结果存起来。
+ *
+ * **"那一个包"这几个字是修过的**：这里曾经普查整个插件目录（逐包算摘要）再从
+ * 结果里 `find` 出请求的那一个，于是每一次请求都替盘上其余每个包各 hash 了一遍树。
+ * 一张 N 个头像的目录页 = N × 全量，全部落在 sidecar 那一条事件循环上——而同一条
+ * 循环还在跑控制面的 WebSocket。砍掉这个放大**零安全代价**：判定的仍然是这个包
+ * 此刻的全部内容，只是不再顺带把别人的也算一遍。判据由用例数着
+ * （`plugin-assets.test.ts` 的 `digestedPackages`），不是靠人记得。
  *
  * ## 它不管的那一半
  *
@@ -40,6 +47,15 @@ import {
   type PathResolver,
 } from '@topos/core';
 
+/**
+ * **在页面里跑得起来的那一类字节。**
+ *
+ * 单独拎出来是因为它与别的资源不是同一件事：一张图进页面只是被画出来，一段 JS
+ * 进页面是经 `import()` 在**本页这个 realm** 里求值——与应用代码同权限
+ * （裁决全文在 `topos-app/src/plugin-surface.ts`，结论是本轮没有隔离）。
+ */
+const EXECUTABLE_TYPE = 'text/javascript; charset=utf-8';
+
 /** 这条路上的 URL 前缀。壳的自定义协议与开发服都按它拼。 */
 export const PLUGIN_ASSET_PREFIX = '/plugin-asset/';
 
@@ -51,8 +67,8 @@ export const PLUGIN_ASSET_PREFIX = '/plugin-asset/';
  * 那一行是有人做的决定。
  */
 const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
-  ['.js', 'text/javascript; charset=utf-8'],
-  ['.mjs', 'text/javascript; charset=utf-8'],
+  ['.js', EXECUTABLE_TYPE],
+  ['.mjs', EXECUTABLE_TYPE],
   ['.css', 'text/css; charset=utf-8'],
   ['.json', 'application/json; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
@@ -122,7 +138,14 @@ function safeDecode(value: string): string | undefined {
  * 在界面上会显示成"插件坏了"，而它其实只差一次确认。
  */
 export async function readPluginAsset(request: PluginAssetRequest): Promise<PluginAssetResult> {
-  const survey = await surveyKernelPlugins({ layout: request.layout });
+  /*
+   * **点名一个 id**。不点名的那个写法（普查整个目录再 `find` 出这一个）判定完全
+   * 一样，代价却是 N 倍：盘上每多一个插件，每一次头像请求就多 hash 一棵树。
+   */
+  const survey = await surveyKernelPlugins({
+    layout: request.layout,
+    pluginId: request.pluginId,
+  });
   const entry = survey.entries.find((one) => one.id === request.pluginId);
   if (entry === undefined) {
     const rejected = survey.rejected.find((one) => one.id === request.pluginId);
@@ -145,6 +168,29 @@ export async function readPluginAsset(request: PluginAssetRequest): Promise<Plug
   const contentType = CONTENT_TYPES.get(path.extname(request.path).toLowerCase());
   if (contentType === undefined) {
     return refuse(403, `${request.path} 的类型不在可发布的闭集里。`);
+  }
+  /*
+   * **可执行的字节要清单里声明过前端入口才发**（`registers.ui`）。
+   *
+   * 页面那一侧对每一个已授信且装上了的插件都会去探一次 `ui/index.js`，探得通就
+   * `import()`。也就是说：一个只为「它贡献了一位专家」点的头，会让一段第三方代码
+   * 与应用同权限地跑起来——**而确认卡片上从没提过这件事**。用户点头时看到的那份
+   * 声明必须与实际发生的事是同一件。
+   *
+   * 判的是**声明了没有**，不是这个路径对不对：同 realm 的代码 `import` 进来的每一个
+   * 文件都已经与它同权限，逐文件放行买不到任何东西，只会让模块图断在第二跳。
+   *
+   * 图片、样式、字体不受这一档影响：它们进页面是被画出来，不是被求值——专家头像
+   * 走的正是那条路（`topos-expert-market` D3），一个只贡献专家的包必须发得出它的图。
+   */
+  if (contentType === EXECUTABLE_TYPE && entry.registers.ui.length === 0) {
+    return refuse(
+      403,
+      `插件 ${request.pluginId} 的清单里没有声明前端入口（registers.ui），` +
+        `因此它的 ${request.path} 不进页面：插件的前端代码与应用同 realm、同权限，` +
+        '而你点头时看到的那份声明里没有这一项。要给它前端，先把入口写进清单，' +
+        '下次确认时它会出现在卡片上。',
+    );
   }
   return readWithinPlugin(entry.root, request, contentType);
 }

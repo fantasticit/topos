@@ -124,6 +124,17 @@ export interface KernelPluginLoadOptions<R> {
   readonly packages: readonly KernelPluginPackage[];
   /** 递给每个插件的注册面。形状由扩展注册表那一侧定，本模块不解释。 */
   readonly registry: R;
+  /**
+   * **按插件绑一份注册面**。给了就用它，不给就每个插件都拿同一个 `registry`。
+   *
+   * 存在的理由只有一个，而且是可验证的那种：**收下来的东西要记在谁名下**。
+   * 一份共用的注册面收得下所有人的贡献，却答不出"这个专家是哪个包带来的"——
+   * 于是两个插件带来同名专家时，能说的只有"有人撞了"。而用户要做的动作是
+   * **删掉其中一个包**，他必须知道是哪两个。
+   *
+   * 本模块仍然一个字都不解释这份注册面的形状（泛型 `R`），它只负责按包递对人。
+   */
+  readonly registryFor?: ((pluginId: PluginId) => R) | undefined;
   readonly trust: PluginTrustStore;
   /**
    * 当场确认的通道。**不给就一个都不加载**（拒绝是默认）。
@@ -288,7 +299,8 @@ async function activate<R>(ctx: Ctx<R>, pkg: KernelPluginPackage): Promise<Kerne
         `入口 ${pkg.entryPath} 没有导出 activate 函数。`,
       );
     }
-    await activateFn.call(loaded, ctx.options.registry);
+    const registry = ctx.options.registryFor?.(pkg.manifest.id) ?? ctx.options.registry;
+    await activateFn.call(loaded, registry);
   } catch (error) {
     return denied(ctx as Ctx<unknown>, pkg, 'plugin-load-failed', messageOf(error));
   }

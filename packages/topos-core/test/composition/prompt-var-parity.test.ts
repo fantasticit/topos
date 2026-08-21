@@ -37,8 +37,9 @@ import {
   promptFlagsOf,
   promptVarsOf,
 } from '@/composition';
-import { createNodePromptFileSystem } from '@/node/prompt-fs';
 import { parsePromptSection } from '@/prompt';
+
+import { captureError } from '../prompt/support';
 
 /** 正文里的插值。与 `prompt/section.ts` 的 `VARIABLE` 同一份写法。 */
 const VARIABLE = /\{\{[ \t]*([A-Za-z_][A-Za-z0-9_.]*)[ \t]*\}\}/g;
@@ -93,9 +94,7 @@ describe('闸二（运行）：两份变量重名当场拒绝', () => {
 
   function assembleWith(extraVars: Readonly<Record<string, string>>) {
     return assembleAgentPrompt({
-      fs: createNodePromptFileSystem(),
       core,
-      optionalDir: path.join(BUILTIN_PROMPTS_DIR, 'optional'),
       flags: promptFlagsOf({}),
       vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
       extraVars,
@@ -113,7 +112,7 @@ describe('闸二（运行）：两份变量重名当场拒绝', () => {
    * 插件用 `promptContext.vars` 递真值。
    */
   it('插件递进来的变量与核心闭集重名时装配失败，并点出是哪个变量', async () => {
-    await expect(assembleWith({ workspaceRoot: '/别处' })).rejects.toSatisfy(
+    expect(captureError(() => assembleWith({ workspaceRoot: '/别处' }))).toSatisfy(
       (error: unknown) =>
         isCompositionError(error, 'PROMPT_VAR_SHADOWED') && error.message.includes('workspaceRoot'),
     );
@@ -126,9 +125,11 @@ describe('闸二（运行）：两份变量重名当场拒绝', () => {
    * 团章都随装配变），今天同值不代表下一次同值，而值一分岔就退回上面那个不响的形态。
    */
   it('同名同值也拒——这道闸看的是名字，不是这一次的取值', async () => {
-    await expect(
-      assembleWith({ workspaceRoot: promptVarsOf({ workspaceRoot: '/tmp/ws' }).workspaceRoot }),
-    ).rejects.toSatisfy((error: unknown) => isCompositionError(error, 'PROMPT_VAR_SHADOWED'));
+    expect(
+      captureError(() =>
+        assembleWith({ workspaceRoot: promptVarsOf({ workspaceRoot: '/tmp/ws' }).workspaceRoot }),
+      ),
+    ).toSatisfy((error: unknown) => isCompositionError(error, 'PROMPT_VAR_SHADOWED'));
   });
 
   it('不重名的插件变量照常合进去，渲染出来的正文里是插件给的那个值', async () => {
@@ -136,10 +137,8 @@ describe('闸二（运行）：两份变量重名当场拒绝', () => {
       '/prompts/60-plugin.md',
       '---\nid: plugin-section\norder: 60\n---\n流程库在 {{workflowRoot}}。\n',
     );
-    const assembled = await assembleAgentPrompt({
-      fs: createNodePromptFileSystem(),
+    const assembled = assembleAgentPrompt({
       core: [...core, section],
-      optionalDir: path.join(BUILTIN_PROMPTS_DIR, 'optional'),
       flags: promptFlagsOf({}),
       vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
       extraVars: { workflowRoot: '/tmp/ws/flows' },

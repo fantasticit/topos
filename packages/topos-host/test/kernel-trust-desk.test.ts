@@ -332,7 +332,7 @@ describe('桌面确认：批准落账本，当场接进这个进程', () => {
           id: 'acme',
           root: row?.root as string,
           digest: row?.digest as string,
-          registers: { tools: ['acme_search'], events: [], interceptors: [] },
+          registers: { tools: ['acme_search'], events: [], interceptors: [], experts: [], ui: [] },
         });
 
         expect(again).toBe(false);
