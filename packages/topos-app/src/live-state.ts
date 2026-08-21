@@ -135,6 +135,15 @@ export interface CapabilityRow {
   readonly lockedBy?: string | undefined;
   /** 被哪一块带着关了。 */
   readonly blockedBy?: string | undefined;
+  /**
+   * **开着，但还差一件配置**，因此工具仍然不在模型手里。有值即把这句话摆出来。
+   *
+   * 与上面三条的分工：那三条回答"这一格为什么拨不动 / 为什么是关的"，这一条回答
+   * "拨到开了，为什么还是没生效"。今天只有视觉这一块用得上它——它的工具由模型
+   * 档案决定，而那一格在「设置 → 模型」里。**这句话就是那两个开关分得开的全部理由**：
+   * 少了它，插件页上一行写着"已启用"的能力，模型手里却一件工具都没有。
+   */
+  readonly needsConfig?: string | undefined;
 }
 
 export interface LiveState {

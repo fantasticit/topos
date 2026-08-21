@@ -28,6 +28,7 @@ import {
 } from './host-capabilities.js';
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
 import { HostError } from './errors.js';
+import { readModelDoc } from './model-doc.js';
 import type { ToposHost } from './host.js';
 
 /** 线上那一行。`CapabilityState` 原样发出去即可——它每一档都已经带着理由。 */
@@ -45,7 +46,9 @@ export type CapabilityRow = CapabilityState;
  */
 async function configuredOf(host: ToposHost): Promise<ReadonlySet<string>> {
   const models = await readModelDoc(host.process.docs);
-  const hasVision = models.visionId !== undefined || models.imageGenId !== undefined;
+  // `null` 是"配过又取消了"，与"从没配过"（`undefined`）在这里是同一件事：都没有。
+  const hasVision =
+    (models.visionId ?? undefined) !== undefined || (models.imageGenId ?? undefined) !== undefined;
   return new Set(hasVision ? ['vision'] : []);
 }
 

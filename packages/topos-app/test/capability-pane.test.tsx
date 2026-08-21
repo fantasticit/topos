@@ -183,3 +183,45 @@ describe('能力块列表', () => {
     expect(document.querySelectorAll('[data-capability-toggle]').length).toBe(0);
   });
 });
+
+/**
+ * **视觉这一块：拨得动，而且说得出自己还缺什么。**
+ *
+ * 它此前刻意不在这张表上，理由是"两个开关都能让 `image_describe` 消失而界面说不出
+ * 是哪一个"。用户报的现象恰恰是那条裁决的反面——他在插件页上**找不到生图**，
+ * 也没有任何一处告诉他该去哪儿找。
+ *
+ * 于是这一格照给，同时那句"说不出"由 `needsConfig` 补上。这两条用例钉的正是它：
+ * 少了这句话，改动就退回成当初被否掉的那个方案。
+ */
+describe('视觉这一块', () => {
+  const visionRow = (needsConfig?: string) =>
+    capabilityRowsOf([
+      {
+        id: 'vision',
+        packageName: '@topos/plugin-vision',
+        enabled: true,
+        selfEnabled: true,
+        requires: [],
+        ...(needsConfig === undefined ? {} : { needsConfig }),
+      },
+    ]);
+
+  it('没配模型档案时，这一行明说还缺什么', () => {
+    render(
+      <CapabilityPane
+        capabilities={visionRow('还没指定视觉 / 生图模型：到「设置 → 模型」里点一个。')}
+      />,
+    );
+
+    const note = document.querySelector('[data-capability-needs-config]');
+    expect(note?.textContent).toContain('已启用');
+    expect(note?.textContent).toContain('设置');
+  });
+
+  it('配好之后不再提配置的事——那句话会变成噪音', () => {
+    render(<CapabilityPane capabilities={visionRow()} />);
+
+    expect(document.querySelector('[data-capability-needs-config]')).toBeNull();
+  });
+});

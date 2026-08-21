@@ -30,6 +30,7 @@ const LABELS: Readonly<Record<string, string>> = {
   artifact: '产物',
   skill: '技能',
   'app-theme': '外观',
+  vision: '视觉（看图与生图）',
 };
 
 export function capabilityBlockLabelOf(id: string): string {
@@ -82,6 +83,7 @@ export function capabilityRowsOf(value: unknown): CapabilityRow[] {
         ...(typeof item.pinned === 'string' ? { pinned: item.pinned } : {}),
         ...(typeof item.lockedBy === 'string' ? { lockedBy: item.lockedBy } : {}),
         ...(typeof item.blockedBy === 'string' ? { blockedBy: item.blockedBy } : {}),
+        ...(typeof item.needsConfig === 'string' ? { needsConfig: item.needsConfig } : {}),
       },
     ];
   });

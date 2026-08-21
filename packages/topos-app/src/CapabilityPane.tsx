@@ -100,11 +100,23 @@ function CapabilityBadge(props: { block: CapabilityRow }) {
 }
 
 /**
- * **为什么这一行是现在这个样子。** 三种原因各说各的，一条都不许省：
+ * **为什么这一行是现在这个样子。** 四种原因各说各的，一条都不许省：
  * 一个点不动的开关而没有理由，用户只会以为界面坏了。
+ *
+ * 第四条（`needsConfig`）与前三条问的不是同一件事：那三条答"这一格为什么拨不动 /
+ * 为什么是关的"，它答"**拨到开了，为什么还是没生效**"。视觉这一块的工具由模型档案
+ * 决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
+ * 最容易让人以为坏掉的状态。
  */
 function CapabilityReason(props: { block: CapabilityRow }) {
   const { block } = props;
+  if (block.needsConfig !== undefined) {
+    return (
+      <p className={styles.summary} data-capability-needs-config="true">
+        已启用，但{block.needsConfig}
+      </p>
+    );
+  }
   if (block.pinned !== undefined) {
     return <p className={styles.summary}>不可停用：{block.pinned}</p>;
   }
