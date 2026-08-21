@@ -34,6 +34,7 @@ import {
   type BootstrapDeps,
   type ProcessContext,
 } from '@topos/core';
+import type { SettingSource, SettingSources } from '@topos/doctor';
 
 import {
   DEFAULT_USER_ID,
@@ -50,8 +51,14 @@ import { readSelection } from './ws.js';
 /** 落盘设置的文档键。与 `cli/selection.json` 做邻居：都是宿主自己的状态。 */
 export const CLI_CONFIG_DOC_KEY = 'cli/config.json';
 
-/** 一项设置最终由谁定的。**只进展示与自检**，不参与任何判定。 */
-export type SettingSource = 'env' | 'file' | 'default';
+/**
+ * 一项设置最终由谁定的，以及端点三项各自的出处。**只进展示与自检**，不参与任何判定。
+ *
+ * 定义**住在 `@topos/doctor`**，这里只转出：桌面端也要报出处，而自检事实
+ * （`EndpointFacts.sources`）本来就带着它。两份定义必然漂移，而漂移那天，
+ * 同一台机器上两个客户端会对"这个密钥来自哪儿"给出不同的词。
+ */
+export type { SettingSource, SettingSources };
 
 /** 落盘的模型设置。三项必填之外都是可选项，向导不问，手工编辑得上。 */
 export interface StoredModelSettings {
@@ -67,15 +74,6 @@ export interface StoredModelSettings {
 export interface CliConfigDoc {
   readonly userId?: string | undefined;
   readonly model?: StoredModelSettings | undefined;
-}
-
-/** 端点三项各自的出处。`doctor` 靠它回答"这次用的密钥到底来自哪儿"。 */
-export interface SettingSources {
-  readonly userId: SettingSource;
-  readonly workspaceId: SettingSource;
-  readonly baseUrl: SettingSource;
-  readonly apiKey: SettingSource;
-  readonly model: SettingSource;
 }
 
 export interface ResolvedSettings extends ToposConfig {

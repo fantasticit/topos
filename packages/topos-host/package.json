@@ -18,7 +18,6 @@
   "files": [
     "bin",
     "dist",
-    "plugins",
     "prompts"
   ],
   "engines": {
@@ -35,7 +34,18 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "@topos/doctor": "workspace:*",
+    "@topos/plugin-context": "workspace:*",
+    "@topos/plugin-memory": "workspace:*",
+    "@topos/plugin-workflow": "workspace:*",
+    "@topos/plugin-work": "workspace:*",
+    "@topos/plugin-subagent": "workspace:*",
+    "@topos/plugin-team": "workspace:*",
+    "@topos/plugin-vision": "workspace:*",
+    "@topos/plugin-artifact": "workspace:*",
+    "@topos/plugin-skill": "workspace:*",
+    "@topos/plugin-app-theme": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",

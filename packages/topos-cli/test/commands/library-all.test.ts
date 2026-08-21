@@ -14,6 +14,7 @@ import { runCli } from '@/cli.js';
 
 import { makeHome } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
+import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 const homes: TempHome[] = [];
 
@@ -52,7 +53,7 @@ async function publishInto(temp: TempHome, workspaceId: string, name: string): P
       createIfMissing: true,
     });
     try {
-      await workspace.artifacts.publish({
+      await artifactLibraryFor(workspace).publish({
         name,
         content: new TextEncoder().encode(`${name} 的内容`),
         mediaType: 'text/plain',

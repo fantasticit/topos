@@ -240,6 +240,35 @@ describe('模型与视觉模型经控制面', () => {
       ]).toEqual([null, 'p9', null]);
     });
   });
+
+  /**
+   * 生图是**并列的第二格**，不是视觉那格的别名。共用一格的后果很具体：设置页显示
+   * 「已配置」，而第一次生图返回 404（能识图的模型一般也能生图不成立）。
+   */
+  it('生图模型是并列的第二格：设它不动视觉那格', async () => {
+    await withHost(async (host) => {
+      for (const id of ['p-see', 'p-draw']) {
+        await call(host, 'model.upsert', {
+          id,
+          displayName: id,
+          baseUrl: 'http://127.0.0.1:9',
+          model: 'demo',
+        });
+      }
+      await call(host, 'model.set-vision', { profileId: 'p-see' });
+      await call(host, 'model.set-image-gen', { profileId: 'p-draw' });
+      const vision = await call(host, 'model.vision');
+      const drawing = await call(host, 'model.image-gen');
+      await call(host, 'model.set-image-gen', {});
+      const cleared = await call(host, 'model.image-gen');
+
+      expect([
+        'result' in vision ? (vision.result as { visionId: unknown }).visionId : 'missing',
+        'result' in drawing ? (drawing.result as { imageGenId: unknown }).imageGenId : 'missing',
+        'result' in cleared ? (cleared.result as { imageGenId: unknown }).imageGenId : 'missing',
+      ]).toEqual(['p-see', 'p-draw', null]);
+    });
+  });
 });
 
 describe('关停这一档只做它做得对的那部分', () => {

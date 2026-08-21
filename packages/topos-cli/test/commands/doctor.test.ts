@@ -34,6 +34,7 @@ import {
 import type { DoctorFacts, EndpointProbe } from '@/commands/doctor.js';
 import { openProcess } from '@/commands/runtime.js';
 import { EXIT_CODES } from '@/exit-codes.js';
+import { CLI_VERSION } from '@/version.js';
 
 import { makeHome } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
@@ -304,6 +305,83 @@ describe('技能发现：真去列一遍，且列的是本机将要用的那个�
     );
 
     expect(empty).not.toBe(failed);
+  });
+});
+
+/**
+ * **搬家不是改行为。**
+ *
+ * 探测与措辞搬去了 `@topos/doctor`（`topos-observability` design D5）。搬家最容易
+ * 悄悄改掉的就是这一层文本：少一个全角括号、把两行并成一行、把"低于要求"挪个位置，
+ * 全都不会有任何东西报错，只会让脚本与文档同时过期。
+ *
+ * 因此这里把**正文逐字钉死**。它是本命令的对外契约，不是表现层细节——
+ * 别处的用例断的是"两种状态说的不是同一句话"，只有这里断"到底是哪句话"。
+ */
+describe('输出契约：一个字都不许变', () => {
+  /** 抬头是命令行独有的那一行（版本、Node、平台），没跟着搬走。 */
+  it('首行仍是版本与平台那一行', () => {
+    expect(formatDoctor(factsWith({})).split('\n')[0]).toBe(
+      `topos ${CLI_VERSION} · Node ${process.version} · ${process.platform}/${process.arch}`,
+    );
+  });
+
+  it('一切正常时的正文逐字未变', () => {
+    expect(formatDoctor(factsWith({})).split('\n').slice(1)).toEqual([
+      '端点：可达（HTTP 200）',
+      '  出处：地址 环境变量，密钥 环境变量，模型 环境变量',
+      '沙箱：some-backend，强制完整性 full（部署要求 full）',
+      '  所承诺的文件效果均由内核强制',
+      '技能：工作区里没有技能目录',
+    ]);
+  });
+
+  it('端点未配置、沙箱降级、技能有名字时的正文逐字未变', () => {
+    const facts = factsWith({
+      endpoint: {
+        configured: false,
+        missing: [ENV_KEYS.baseUrl, ENV_KEYS.apiKey],
+        reachable: undefined,
+        sources: {
+          userId: 'default',
+          workspaceId: 'file',
+          baseUrl: 'default',
+          apiKey: 'file',
+          model: 'env',
+        },
+      },
+      sandbox: { enforcement: 'partial', required: 'full', detail: '子集' },
+      skills: { discovered: true, names: ['alpha', 'beta'], detail: '2 个' },
+    });
+
+    expect(formatDoctor(facts).split('\n').slice(1)).toEqual([
+      `端点：未配置（${ENV_KEYS.baseUrl}、${ENV_KEYS.apiKey}）`,
+      '  出处：地址 内置默认，密钥 配置文件，模型 环境变量',
+      '沙箱：some-backend，强制完整性 partial（部署要求 full） —— 低于要求',
+      '  子集',
+      '技能：2 个（alpha、beta）',
+    ]);
+  });
+
+  it('沙箱无后端、技能发现失败时的正文逐字未变', () => {
+    const facts = factsWith({
+      endpoint: { reachable: false, detail: 'connect ECONNREFUSED' },
+      sandbox: {
+        available: false,
+        backend: undefined,
+        enforcement: undefined,
+        detail: '本主机上没有可用的沙箱后端',
+      },
+      skills: { discovered: false, names: [], detail: '工作区不存在' },
+    });
+
+    expect(formatDoctor(facts).split('\n').slice(1)).toEqual([
+      '端点：不可达（connect ECONNREFUSED）',
+      '  出处：地址 环境变量，密钥 环境变量，模型 环境变量',
+      '沙箱：无可用后端',
+      '  本主机上没有可用的沙箱后端',
+      '技能：发现失败 —— 工作区不存在',
+    ]);
   });
 });
 

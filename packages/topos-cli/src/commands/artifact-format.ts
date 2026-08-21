@@ -8,13 +8,13 @@
  * 共用的只有算式与命令字面量（`render/artifact.ts`）：大小的写法与取回命令的写法
  * 在两处必须一模一样，否则文档里那句"照着复制"在其中一处就是错的。
  */
-import type { ArtifactEntry } from '@topos/core';
+import type { ArtifactEntry } from '@topos/plugin-artifact';
 
 import { artifactGetCommand, excerptLines, formatBytes } from '../render/artifact.js';
 
 /** 空结果必须说出口：回一片空白，用户只会以为命令坏了并再敲一遍。 */
 export const EMPTY_LIST_HINT =
-  '本工作区的资料库里还没有产物。产物有两种来源：写进工作区的 out/ 目录（轮次结束时自动收录），或由模型调用 artifact_publish 显式发布。';
+  '本工作区的资料库里还没有产物。产物有两种来源：模型调用 artifact_publish 交付（这是主路），或它用别的工具把文件落进了工作区的交付目录（轮次结束时被兜底收录）。';
 
 export const EMPTY_SEARCH_HINT = '没有匹配的产物。';
 

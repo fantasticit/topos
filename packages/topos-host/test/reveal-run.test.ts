@@ -20,6 +20,7 @@ import { ToposHost } from '@/host.js';
 import { HostError } from '@/errors.js';
 import { revealArtifact } from '@/library-rpc.js';
 import { revealPath } from '@/reveal.js';
+import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 const dirs: string[] = [];
 /**
@@ -118,7 +119,7 @@ describe('揭示一件产物', () => {
     try {
       await host.createWorkspace('w1', 'w1');
       const workspace = await host.workspaceOf('w1');
-      const published = await workspace.artifacts.publish({
+      const published = await artifactLibraryFor(workspace).publish({
         name: '报告.md',
         content: new TextEncoder().encode('正文'),
         mediaType: 'text/plain',

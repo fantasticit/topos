@@ -6,17 +6,28 @@ export interface SessionRecord {
   phase: SessionPhase;
   run?: HostSession['run'];
   readonly inputQueue: string[];
-  abort?: (() => void) | undefined;
+  abort?: ((reason: string) => void) | undefined;
   lastSeq: number;
-  emittedSeqs: Set<number>;
-  /** 上面那个集合属于哪一次运行。换了运行就换一套序号。 */
-  seqRunId?: string | undefined;
+  /** 已发出的序号，**按运行分桶**：序号由 `ServerJournal` 按运行计数，桶也得按运行。 */
+  emittedSeqs: Map<string, Set<number>>;
   frames: unknown[];
 }
 
 export function createSessionTable(): SessionTable {
   return new SessionTable();
 }
+
+/**
+ * **用户自己按的停止**。界面据这一条保持静默——他知道自己停了什么，再给他一块
+ * 「这次运行没有做完」的黄告示只是噪音。其余几种中止都必须说出口。
+ *
+ * 它是一个**转出的常量**而不是散在各处的字面量：界面要拿它比对，两边各写一份
+ * 中文串的话，改一个字就会让"该静默的说了话、该说话的静默了"，而没有一处会报错。
+ */
+export const USER_STOP_REASON = '用户手动停止';
+
+/** 会话被移出内存表（归档 / 收场）时的中止原因。**不是用户按的停止**。 */
+const REMOVE_REASON = '这条会话被移除了（归档或宿主收场）';
 
 export class SessionTable {
   private readonly sessions = new Map<string, SessionRecord>();
@@ -38,7 +49,7 @@ export class SessionTable {
       workspaceId,
       phase: 'idle',
       lastSeq: 0,
-      emittedSeqs: new Set(),
+      emittedSeqs: new Map(),
       frames: [],
       inputQueue: [],
     };
@@ -65,20 +76,27 @@ export class SessionTable {
    * ——`emitFrame` 于是直接 return，**一帧都发不出去**，用户在同一个会话里说第二句话
    * 界面上没有任何反应。每次都点"新建任务"就撞不上，所以它能一直藏着。
    *
+   * **每一轮各一个桶，不是"当前那一轮一个桶"。** 上一轮派出去的成员比团长活得久，
+   * 它的帧在下一轮开始之后才发出来（帧序实测见 `test/late-frame-run.test.ts`）。
+   * 只留当前那一轮的集合时，那一帧会被记进**新这一轮**的账上：新这一轮真正的同号帧
+   * 随后撞上它，直接 return——那一段内容在界面上凭空消失，没有任何一处报错。
+   *
    * 同一次运行内的重复仍然要挡：断线续传会重发，挡不住就会让同一段内容出现两次。
+   * 桶跟着会话一起走，与 `frames` 同寿命——那份帧表本来就按会话留全量。
    */
   rememberFrame(sessionId: string, seq: number, frame: unknown, runId?: string): boolean {
     const record = this.require(sessionId);
-    if (runId !== undefined && record.seqRunId !== runId) {
-      // 换了一次运行：序号从头开始，上一轮的集合对这一轮没有意义。
-      // **帧不清**——它们是这个会话的转录，续传时还要重发给客户端。
-      record.seqRunId = runId;
-      record.emittedSeqs = new Set();
+    // 帧说不出自己是哪一轮的（老帧）时落进同一个桶，退回按会话去重。
+    const key = runId ?? '';
+    let bucket = record.emittedSeqs.get(key);
+    if (bucket === undefined) {
+      bucket = new Set();
+      record.emittedSeqs.set(key, bucket);
     }
-    if (record.emittedSeqs.has(seq)) {
+    if (bucket.has(seq)) {
       return false;
     }
-    record.emittedSeqs.add(seq);
+    bucket.add(seq);
     record.lastSeq = Math.max(record.lastSeq, seq);
     record.frames.push(frame);
     if (record.run !== undefined) {
@@ -117,13 +135,21 @@ export class SessionTable {
     return this.require(sessionId).inputQueue.shift();
   }
 
-  bindAbort(sessionId: string, abort: () => void): void {
+  bindAbort(sessionId: string, abort: (reason: string) => void): void {
     this.require(sessionId).abort = abort;
   }
 
-  interrupt(sessionId: string): void {
+  /**
+   * 掐掉这条会话正在跑的那一轮。
+   *
+   * **原因必填**。能掐一次运行的至少有三样——用户按了停止、会话被归档、宿主收场——
+   * 而它们在中止信号上此前完全同形；界面对中止又是静默的，于是后两种在屏幕上就成了
+   * 「上一轮对话莫名结束」（用户实测原话）。给了原因之后，`run.finished` 才带得出
+   * `interruptedBy`，界面也才分得清哪一种该说出口。
+   */
+  interrupt(sessionId: string, reason: string): void {
     const record = this.sessions.get(sessionId);
-    record?.abort?.();
+    record?.abort?.(reason);
   }
 
   remove(sessionId: string): SessionRecord | undefined {
@@ -131,7 +157,7 @@ export class SessionTable {
     if (record === undefined) {
       return undefined;
     }
-    record.abort?.();
+    record.abort?.(REMOVE_REASON);
     this.sessions.delete(sessionId);
     return record;
   }

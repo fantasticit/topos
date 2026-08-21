@@ -8,7 +8,6 @@ export { acquireLock, readLock, releaseLock } from './session-lock.js';
 export { createWriteLockMap, decideWriteLock } from './write-lock.js';
 export { createRunBudget, createSubprocessBudget, quotaToolResult } from './budget.js';
 export { listProfiles, hasSecret, currentTransportParts } from './model-doc.js';
-export { shouldLaunch } from './plugin-state.js';
 export {
   DEFAULT_MAX_CONCURRENT_RUNS,
   DEFAULT_USER_ID,

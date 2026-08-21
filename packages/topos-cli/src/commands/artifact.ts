@@ -17,8 +17,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { explainLookup, searchUserArtifacts } from '@topos/core';
-import type { ArtifactEntry, ArtifactQuery, ProcessContext, WorkspaceContext } from '@topos/core';
+import type { ProcessContext, WorkspaceContext } from '@topos/core';
+import {
+  artifactLibraryFor,
+  explainLookup,
+  searchUserArtifacts,
+  type ArtifactEntry,
+  type ArtifactQuery,
+} from '@topos/plugin-artifact';
 
 import { EXIT_CODES } from '../exit-codes.js';
 
@@ -121,7 +127,7 @@ async function excerptOf(opened: Opened, entry: ArtifactEntry): Promise<string |
 }
 
 async function showCommand(opened: Opened, id: string, deps: ArtifactDeps): Promise<number> {
-  const lookup = await opened.workspace.artifacts.get(id);
+  const lookup = await artifactLibraryFor(opened.workspace).get(id);
   if (lookup.kind === 'missing') {
     deps.io.err(explainLookup(lookup));
     return EXIT_CODES.USAGE;
@@ -143,14 +149,14 @@ async function getCommand(
   spec: { readonly id: string; readonly out: string | undefined },
   deps: ArtifactDeps,
 ): Promise<number> {
-  const lookup = await opened.workspace.artifacts.get(spec.id);
+  const lookup = await artifactLibraryFor(opened.workspace).get(spec.id);
   if (lookup.kind !== 'available') {
     // 「已过期清理」与「不存在」在这里分道扬镳，且两句话都由资料库给出。
     deps.io.err(explainLookup(lookup));
     return EXIT_CODES.USAGE;
   }
   const artifact = lookup.entry.artifact;
-  const content = await opened.workspace.artifacts.fetch(spec.id);
+  const content = await artifactLibraryFor(opened.workspace).fetch(spec.id);
   // 名称可能带层级（收录时它就是相对输出目录的路径），父目录要先建出来；
   // 名称里的 `..` 由核心在发布时就拒了，因此这里 join 出来的路径落不到别处。
   const target = path.resolve(spec.out ?? '.', artifact.name);
@@ -166,7 +172,7 @@ async function runOpened(
   deps: ArtifactDeps,
 ): Promise<number> {
   if (spec.action === 'list') {
-    const entries = await opened.workspace.artifacts.search(queryOf(spec.filter));
+    const entries = await artifactLibraryFor(opened.workspace).search(queryOf(spec.filter));
     return printList(entries, deps, EMPTY_LIST_HINT);
   }
   if (spec.action === 'show') {
@@ -223,7 +229,7 @@ export async function libraryCommand(
     return failed(error, deps);
   }
   try {
-    return printList(await opened.workspace.artifacts.search(query), deps, emptyHint);
+    return printList(await artifactLibraryFor(opened.workspace).search(query), deps, emptyHint);
   } catch (error: unknown) {
     return failed(error, deps);
   } finally {

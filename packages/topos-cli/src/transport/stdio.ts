@@ -134,6 +134,13 @@ export function createStdioClientTransport(options: StdioClientOptions): StdioCl
   const spawnFn = options.spawn ?? spawn;
   const child = spawnFn(options.command, options.args ?? [], {
     stdio: ['pipe', 'pipe', 'pipe'],
+    /*
+     * 运行时进程是 node.exe——一个 **console 子系统**程序。父进程手里没有控制台时
+     * （被 GUI 壳起的那种），系统会替它**新建一个带窗口的控制台**：用户每起一次运行时
+     * 就多一个黑框。三条 stdio 全是管道，这个标志因此确实生效（libuv 只在**没有任何一路
+     * 走继承**时才发 `CREATE_NO_WINDOW`）。
+     */
+    windowsHide: true,
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     ...(options.env === undefined ? {} : { env: options.env }),
   });

@@ -19,7 +19,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { childSessionIdOf, openSessionLog } from '@topos/core';
+import { openSessionLog } from '@topos/core';
+import { childSessionIdOf } from '@topos/plugin-subagent';
+import { memberSessionIdOf } from '@topos/plugin-team';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -81,6 +83,50 @@ describe('任务列表只列用户的对话', () => {
       // 只挡"从盘上恢复"那一路的话，正在跑的那个子代理照样冒出来——
       // 而它恰恰是用户最可能看见的那一个（它此刻正在动）。
       expect(listed).toEqual(['parent-1']);
+    } finally {
+      host.dispose();
+    }
+  });
+
+  /**
+   * **成员会话与子代理会话是同一件事的两种形态，只挡一种等于没挡。**
+   *
+   * 团队成员跑在 `${父会话}--member-${成员}.${工作项}` 上（`composition/member.ts`），
+   * 由 `work-executors.ts` 在宿主这一侧真的开出来，日志与用户的对话**住在同一个
+   * `<ws>/sessions/` 目录**。`member.ts` 的注释把话说死了：「任何一处『把这个目录
+   * 列出来』的地方都要分得清它们不是用户开的对话」。
+   *
+   * 只挡 `--sub-` 的后果与当初子代理那次一字不差——派了一次团队之后，任务列表里
+   * 多出几条以父会话标识打头的记录，侧栏一截断就是几行看着一模一样的东西。
+   * 而统计那一侧（`session-logs.ts` 的 `isDerivedSessionId`）两种都挡，
+   * 于是同一个宿主的两处对"这是不是用户的对话"给出相反答案。
+   */
+  it('盘上的成员会话不进列表——与子代理同一条判据', async () => {
+    const home = await tempHome();
+    const host = await hostWithWorkspace(home);
+    try {
+      await plant(host, 'parent-2');
+      await plant(host, memberSessionIdOf('parent-2', '撰稿', 'k1'));
+
+      const listed = (await host.listSessions('w1')).map((one) => one.sessionId);
+
+      expect(listed).toContain('parent-2');
+      expect(listed).not.toContain(memberSessionIdOf('parent-2', '撰稿', 'k1'));
+    } finally {
+      host.dispose();
+    }
+  });
+
+  it('内存里跑着的成员会话同样不进列表', async () => {
+    const home = await tempHome();
+    const host = await hostWithWorkspace(home);
+    try {
+      await host.createSession('parent-2', 'w1');
+      await host.createSession(memberSessionIdOf('parent-2', '撰稿', 'k1'), 'w1');
+
+      const listed = (await host.listSessions('w1')).map((one) => one.sessionId);
+
+      expect(listed).toEqual(['parent-2']);
     } finally {
       host.dispose();
     }

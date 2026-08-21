@@ -87,11 +87,32 @@ const APP_FRAMEWORK_BLACKLIST = [
  * 运行时依赖的白名单，逐个点名。
  *
  * - `@topos/core`：协议与运行时本体。命令行的全部存在意义就是消费它。
+ * - `@topos/doctor`：环境自检。`topos doctor` 从此是它的**消费者**——探测只此一份，
+ *   两处各写一遍正是「自检说 partial 而归档说 full」的来路。
  * - `ink`：**渲染库**（design D2.5）。它提供的是 flexbox 布局与声明式重绘，
  *   不规定应用怎么组织、不接管命令分发，换掉它只需重写 `src/render/`。
  * - `react`：ink 的宿主运行时。它随 ink 一同进来，不是独立的技术选择。
+ * - `@topos/plugin-workflow` / `@topos/plugin-memory` / `@topos/plugin-context`：
+ *   三块能力。它们此前住在 core 里，搬出去之后**装配它们是宿主的事**——命令行是
+ *   组合根之一，这三条依赖就是"这个部署装了流程、记忆、上下文管理"这句话的落点。
+ *   将来的能力块插件按同一条进这张白名单：**逐个点名**，不许开 `@topos/plugin-*` 通配，
+ *   否则"这个部署装了什么"就从一份可读的清单退化成一次 glob 匹配。
  */
-const RUNTIME_ALLOWLIST = ['@topos/core', 'ink', 'react'];
+const RUNTIME_ALLOWLIST = [
+  '@topos/core',
+  '@topos/doctor',
+  '@topos/plugin-artifact',
+  '@topos/plugin-context',
+  '@topos/plugin-memory',
+  '@topos/plugin-skill',
+  '@topos/plugin-subagent',
+  '@topos/plugin-team',
+  '@topos/plugin-vision',
+  '@topos/plugin-work',
+  '@topos/plugin-workflow',
+  'ink',
+  'react',
+];
 
 const runtimeDeps = [
   ...Object.keys(manifest.dependencies ?? {}),

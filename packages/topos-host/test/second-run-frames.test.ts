@@ -17,9 +17,14 @@ import { describe, expect, it } from 'vitest';
 
 import { openWorkspace, withHost } from './support.js';
 
-/** 造一帧：`seq` 是运行内的序号，第二次运行同样从 1 开始。 */
-function frameAt(seq: number): never {
-  return { seq, kind: 'event', event: { type: 'run.started' } } as never;
+/**
+ * 造一帧：`seq` 是运行内的序号，第二次运行同样从 1 开始。
+ *
+ * **帧头带 `runId`**：真帧一律带（`protocol/seq.ts` 的 `makeHead` 逐帧写），而它正是
+ * 去重分桶的依据——去掉它，这里造的就不是一帧真帧了。
+ */
+function frameAt(runId: string, seq: number): never {
+  return { v: 1, runId, seq, ts: seq, kind: 'event', event: { type: 'run.started' } } as never;
 }
 
 describe('第二次运行的帧', () => {
@@ -40,15 +45,15 @@ describe('第二次运行的帧', () => {
 
       // 第一次运行：两帧。
       host.journalOf('s1', 'run-1');
-      host.emitFrame('s1', frameAt(1));
-      host.emitFrame('s1', frameAt(2));
+      host.emitFrame('s1', frameAt('run-1', 1));
+      host.emitFrame('s1', frameAt('run-1', 2));
       const afterFirst = seen.length;
       host.dropJournal('s1');
 
       // 第二次运行：新 journal，序号又从 1 开始。
       host.journalOf('s1', 'run-2');
-      host.emitFrame('s1', frameAt(1));
-      host.emitFrame('s1', frameAt(2));
+      host.emitFrame('s1', frameAt('run-2', 1));
+      host.emitFrame('s1', frameAt('run-2', 2));
       stop();
 
       expect(afterFirst).toBe(2);
@@ -71,8 +76,8 @@ describe('第二次运行的帧', () => {
       host.attach(listener, 's2', 0);
 
       host.journalOf('s2', 'run-1');
-      host.emitFrame('s2', frameAt(1));
-      host.emitFrame('s2', frameAt(1));
+      host.emitFrame('s2', frameAt('run-1', 1));
+      host.emitFrame('s2', frameAt('run-1', 1));
       stop();
 
       // 挡不住的话，续传会让同一段内容在转录里出现两次。

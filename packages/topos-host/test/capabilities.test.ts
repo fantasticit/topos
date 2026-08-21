@@ -12,6 +12,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
+import { ToposHost } from '@/host.js';
+import { writeSessionTeam } from '@/session-team.js';
+
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
@@ -68,22 +71,25 @@ function busyTransport(count: number): ModelTransport & { readonly requests: Tra
 /** 跑一轮真的运行（走 `defaultDriver`），把模型收到的工具名交出来。 */
 async function toolsSeenByModel(
   env: Readonly<Record<string, string>> = {},
+  before?: (host: ToposHost) => Promise<void>,
 ): Promise<readonly string[]> {
   const transport = recordingTransport();
-  await driveOnce(transport, env);
+  await driveOnce(transport, env, before);
   return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
 }
 
-/** 起一次真运行并等它落回 idle。 */
+/** 起一次真运行并等它落回 idle。`before` 在建完会话、提交之前跑。 */
 async function driveOnce(
   transport: ModelTransport,
   env: Readonly<Record<string, string>> = {},
+  before?: (host: ToposHost) => Promise<void>,
 ): Promise<void> {
   await withHost(
     async (host) => {
       await provisionModel(host);
       await openWorkspace(host);
       await host.createSession('s-caps', 'w1');
+      await before?.(host);
       await host.submit('s-caps', '干点活', 'workspace-write');
       // 运行是后台起的：等它把状态落回 idle，那时请求已经发过了。
       await new Promise<void>((resolve) => {
@@ -123,6 +129,50 @@ describe('桌面宿主的缺省装配', () => {
     const names = await toolsSeenByModel();
 
     expect(names).not.toContain('blackboard_write');
+  });
+
+  /**
+   * **会话级的团队选择要真的进装配**（`topos-team-runtime` tasks 3/4）。
+   *
+   * 判据必须落在**模型收到的工具表**上，不是"文档写进去了"：`session-team.ts` 自己
+   * 那几条用例只证明状态存得住，证明不了 `capabilitiesOf` 去读了它。这正是本仓
+   * TDD 流程里 Wire 那一步——`orphanJobsOf` 就是有实现、有用例、零调用者的先例。
+   */
+  it('会话上选了团队，下一轮运行的工具表里就有黑板', async () => {
+    const names = await toolsSeenByModel({}, async (host) => {
+      await writeSessionTeam(await host.workspaceOf('w1'), 's-caps', 'research-brief');
+    });
+
+    expect(names).toContain('blackboard_write');
+    expect(names).toContain('blackboard_read');
+  });
+
+  it('会话上显式选了"不带团队"时压过环境变量——用户关掉的东西不许自己回来', async () => {
+    const names = await toolsSeenByModel({ TOPOS_TEAM: 'research-brief' }, async (host) => {
+      await writeSessionTeam(await host.workspaceOf('w1'), 's-caps', undefined);
+    });
+
+    expect(names).not.toContain('blackboard_write');
+  });
+
+  it('会话没选过时仍跟着 TOPOS_TEAM——既有部署升级之后团队不会凭空消失', async () => {
+    const names = await toolsSeenByModel({ TOPOS_TEAM: 'research-brief' });
+
+    expect(names).toContain('blackboard_write');
+  });
+
+  /**
+   * **管理面在单人会话里就要有**（`topos-team-runtime` tasks 5）。
+   *
+   * 跟着团队装的话，模型永远召集不了第一个团队——而那正是用户实测撞上的那句
+   * 「我让派专家团队，llm 说没有 team 这个专家」。它说的是实话：它手上确实
+   * 只有黑板两件套，而黑板要有团队才装。
+   */
+  it('没有团队的会话里也有 team_start / team_create——第一个团队要从这里召集', async () => {
+    const names = await toolsSeenByModel();
+
+    expect(names).toContain('team_start');
+    expect(names).toContain('team_create');
   });
 
   /**

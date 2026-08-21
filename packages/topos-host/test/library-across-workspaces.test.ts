@@ -17,6 +17,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
+import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 const dirs: string[] = [];
 
@@ -34,7 +35,7 @@ async function openHost() {
 async function publishInto(host: ToposHost, workspaceId: string, name: string): Promise<void> {
   await host.createWorkspace(workspaceId, workspaceId);
   const workspace = await host.workspaceOf(workspaceId);
-  await workspace.artifacts.publish({
+  await artifactLibraryFor(workspace).publish({
     name,
     content: new TextEncoder().encode(`${name} 的内容`),
     mediaType: 'text/plain',
@@ -79,7 +80,7 @@ describe('跨工作空间的资料库', () => {
       host.selectWorkspace('w1');
       const workspace = await host.workspaceOf('w1');
 
-      const only = await workspace.artifacts.search();
+      const only = await artifactLibraryFor(workspace).search();
 
       expect(only.map((one) => one.artifact.name)).toEqual(['甲.md']);
     } finally {
@@ -115,7 +116,8 @@ describe('两档检索的形状', () => {
       const workspace = await host.workspaceOf('w1');
 
       const { searchLibrary } = await import('@/library-rpc.js');
-      const one = (await searchLibrary(workspace.artifacts))[0];
+      // 两档都得拿到工作区根，否则"多的那一个字段"会变成两个，测的就不是形状了。
+      const one = (await searchLibrary(artifactLibraryFor(workspace), workspace.scope.root))[0];
       const all = (await host.searchAllArtifacts())[0];
 
       expect(one).toBeDefined();

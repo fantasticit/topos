@@ -20,7 +20,6 @@ import {
 import { HostError, isHostError } from '@/errors.js';
 import { retrieveHasUrlField } from '@/library-rpc.js';
 import { boundAddresses } from '@/listen.js';
-import { readEnabledSet } from '@/plugin-state.js';
 import { tokensEqual } from '@/token.js';
 import { TOOLS_PRE_EXECUTE } from '@topos/core';
 import { createServerJournal } from '@topos/core/protocol';
@@ -48,7 +47,12 @@ describe('边界与预算', () => {
         throw new Error('not a link');
       },
     };
-    const guard = createDesktopBoundary('/tmp/topos-ws', resolver);
+    const guard = createDesktopBoundary({
+      agentHome: '/tmp/topos-home/.topos',
+      homedir: '/tmp/topos-home',
+      resolver,
+      workspaceRoot: '/tmp/topos-ws',
+    });
     expect(
       guard({ toolName: 'Write', input: { path: '/tmp/outside/file.txt' }, callId: 'c1' }),
     ).toMatchObject({ kind: 'path.outside' });
@@ -113,13 +117,6 @@ describe('信封与写锁辅助', () => {
     expect(isHostError({})).toBe(false);
     expect(tokensEqual('abc', 'ab')).toBe(false);
     expect(tokensEqual('abc', undefined)).toBe(false);
-  });
-
-  it('enabled.json 非数组 ids 当成空集合', async () => {
-    await withHost(async (host) => {
-      await host.process.docs.write('plugins/enabled.json', JSON.stringify({ ids: 'nope' }));
-      expect((await readEnabledSet(host.process.docs)).size).toBe(0);
-    });
   });
 });
 
@@ -200,7 +197,7 @@ describe('审批归属与闸门接线', () => {
       host.writeLocks.releaseAll('s1');
       expect(host.writeLocks.ownerOf('/var/tmp/topos-gate-lock')).toBeUndefined();
       expect(() => host.sessions.require('missing')).toThrow(/不存在/);
-      host.sessions.interrupt('missing');
+      host.sessions.interrupt('missing', '用例掐的');
       host.sessions.rememberFrame('s1', 9, { kind: 'event' });
     });
   });

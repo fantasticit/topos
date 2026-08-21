@@ -3,11 +3,15 @@
  *
  * ## 装的那一步不在这里
  *
- * 实现搬去了 `@topos/core/skills`（`installSkills`），因为它有**两个**消费者：
+ * 实现住在 `@topos/plugin-skill`（`installSkills`），因为它有**两个**消费者：
  * 本命令，与两个宿主给模型的 `skill_install` 工具。此前它只长在这个文件里，
  * 桌面宿主引不到（`@topos/host` 不许依赖 `@topos/cli`），后果是桌面端的 agent
  * 手里没有那个工具——用户说「装这个技能」，它只能改用 `Bash` 手工克隆，
  * 最后装到了工作区之外。
+ *
+ * 它一度落在 core 的 `@topos/core/skills` 子入口上，理由是「插件在沙箱里够不着
+ * 沙箱外的落点」。**那条理由随「只有一种插件、与内核同信任级」的裁决失效了**，
+ * 于是它跟着技能整块进了插件包，core 那个子入口一并删掉。
  *
  * 各写一份不行：那必然出现「命令行拒绝覆盖而工具静默覆盖」这种只在一条路径上
  * 成立的行为。支持哪些源、两条纪律（先落临时目录再挪、不静默覆盖），
@@ -17,8 +21,7 @@ import { rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { isSafePathSegment, USER_SKILLS_DIRNAME } from '@topos/core';
-import type { SkillSource } from '@topos/core';
-import { installSkills } from '@topos/core/skills';
+import { installSkills, workspaceSkillSource, type SkillSource } from '@topos/plugin-skill';
 
 import { EXIT_CODES } from '../exit-codes.js';
 
@@ -95,7 +98,14 @@ async function openTarget(deps: SkillDeps): Promise<Target> {
      * 工作区那层仍然优先——那是"这个工作区专用的一份"，与"我装了个技能"是两件事。
      */
     skillsDir: path.join(runtime.home, USER_SKILLS_DIRNAME),
-    skills: workspace.skills,
+    /*
+     * 三层叠加的那一份**由插件给**，本命令不自己拼。
+     *
+     * 它此前是 `workspace.skills`（core 的字段），而那个字段随技能外置删掉了。
+     * 少拼一层的后果不报错：命令行列出来的比模型手里的少一批，而用户以为自己
+     * 没有那些技能——这个毛病在本文件的 `listCommand` 注释里已经栽过三次。
+     */
+    skills: workspaceSkillSource(workspace),
     dispose: () => {
       workspace.dispose();
       runtime.dispose();

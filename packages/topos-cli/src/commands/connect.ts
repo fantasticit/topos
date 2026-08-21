@@ -6,12 +6,17 @@
  * `undefined` 字段在 JSON 里会消失、未知类型该不该走逃生舱、版本不匹配该不该拒收——
  * 这几件事只有解码器说了算，而直传函数调用一件都碰不到。
  */
-import type { BoundaryGuard, ModelTransport } from '@topos/core';
+import type { BoundaryGuard, ModelTransport, PluginTrustPrompt } from '@topos/core';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 
 import type { ConnectSpec, RunConnection, RunConnector } from './run.js';
-import { createAgentRunBody, endpointTransport, openProcess } from './runtime.js';
+import {
+  bootCliKernelPlugins,
+  createAgentRunBody,
+  endpointTransport,
+  openProcess,
+} from './runtime.js';
 import { serveRun } from './serve.js';
 import { loadSettings, resolveHome, type BootstrapDeps } from './settings.js';
 
@@ -34,6 +39,16 @@ export interface InProcessConnectorDeps {
    * 光跑 `topos run` 的用户仍然一次审批都不会遇到。
    */
   readonly boundary?: BoundaryGuard | undefined;
+  /**
+   * 内核级插件的确认通道。**测试注入的就是它**；生产在标准输入是终端时接一条
+   * 真的终端问答（见下），不是终端就一条都不给——**没有人可问，就没有人点过头**。
+   *
+   * 它刻意不是 agent 的 `ask`：那条通道此刻还不存在（要等运行的应答通道建起来），
+   * 而且这道闸防的正是模型自己。
+   */
+  readonly pluginTrust?: PluginTrustPrompt | undefined;
+  /** 插件加载留痕的去处。缺省写标准错误；**测试注入的就是它**。 */
+  readonly onPluginNotice?: ((line: string) => void) | undefined;
 }
 
 export function createInProcessConnector(deps: InProcessConnectorDeps = {}): RunConnector {
@@ -53,6 +68,15 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
       home: resolveHome(spec.env, bootstrap),
       env: spec.env,
       ...(transport === undefined ? {} : { modelTransport: transport }),
+    });
+    /*
+     * **内核级插件在造 agent 之前装**（它注册的工具要先在，模型才看得见），
+     * 也在任何界面挂起之前问（`run.ts` 的一次性路径里，`connect` 早于 `mount`）——
+     * 一条终端问答与 ink 抢同一个屏幕是查起来最费劲的那类现象。
+     */
+    const pluginTools = await bootCliKernelPlugins(runtime, {
+      ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
+      ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
     });
     const workspaceId = config.workspaceId;
     // 运行索引**不再由本包登记**：`@topos/core` 已经把它接了过去，
@@ -78,6 +102,7 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         maxTurns: spec.maxTurns,
         // 可选能力的开关从环境表读，因此它必须一路穿到组合根。
         env: spec.env,
+        pluginTools,
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
       }),

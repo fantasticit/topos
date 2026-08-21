@@ -1,0 +1,131 @@
+/**
+ * 命令行这一侧的**内核插件确认通道**：一张只有机器事实的卡片 + 一次 `[y/N]`。
+ *
+ * ## 为什么它不是 agent 的 `ask`
+ *
+ * 理由写在 `@topos/core` 的 `PluginTrustPrompt` 上，两条各自单独就足够：
+ *
+ *  1. **时序上那条通道还不存在。** `ask` 从 `RunChannel` 派生（见 `runtime.ts` 的
+ *     `respondersOf`），它要等一次运行的应答通道建起来；而插件加载必须发生在
+ *     **造 agent 之前**——它注册的工具要先在，模型才看得见。
+ *  2. **不该与模型共用一条通道。** `ask` 那条路上跑的是模型发起的提问，措辞由模型
+ *     控制；而这道闸防的正是"模型给自己装了个插件"。让被防的一方参与自己的准入
+ *     流程，是把审批器交给申请人。
+ *
+ * 于是它是宿主自己的路：**在任何界面挂起之前**，直接对着终端问一句。这也决定了
+ * 它在本包里的位置——`connect.ts` / `repl-session.ts` 开完进程层就走这一遭，
+ * 那时 ink 还没有接管屏幕。
+ *
+ * ## 卡片上只有机器事实
+ *
+ * 没有插件自述的一句话，因为清单里根本没有 `description` 那个字段（core 的裁决）：
+ * 这道闸防的正是一个被模型写进 `plugins/` 的包，让它在卡片上自我介绍，等于把
+ * 说服用户的措辞交给被审查的一方。
+ *
+ * ## 只认整词的 y / yes
+ *
+ * 回车、空行、任何别的字、以及**输入端直接结束**（管道、非终端）一律算不同意。
+ * 「不确定时按拒绝办」在这里不是保守，是唯一正确的默认：一次误判换来的是一份
+ * 与 core 同权限、不受沙箱限制的三方代码。
+ */
+import { createInterface, type Interface } from 'node:readline';
+
+import type { PluginLoadNotice, PluginTrustPrompt, PluginTrustRequest } from '@topos/core';
+
+/** 三张注册表在卡片上的中文名。**顺序即念给用户听的顺序**。 */
+const REGISTER_LABELS: readonly (readonly [keyof PluginTrustRequest['registers'], string])[] = [
+  ['tools', '工具'],
+  ['events', '模型可见事件'],
+  ['interceptors', '拦截点'],
+];
+
+function registersBlock(request: PluginTrustRequest): string {
+  return REGISTER_LABELS.map(([key, label]) => {
+    const names = request.registers[key];
+    return `    ${label}：${names.length === 0 ? '（无）' : names.join('、')}`;
+  }).join('\n');
+}
+
+/**
+ * 交给用户过目的那张卡片。**纯函数**——它是本模块里唯一值得逐字断言的东西，
+ * 而"问没问、答的是什么"由下面那个通道负责。
+ */
+export function pluginTrustCard(request: PluginTrustRequest): string {
+  const changed =
+    request.approvedDigest === undefined
+      ? '  这是第一次见到它。'
+      : `  它的内容与上次批准时不一致（上次批的是 ${request.approvedDigest}）。`;
+  return [
+    '',
+    `内核级插件请求加载：${request.id}`,
+    `  来源目录：${request.root}`,
+    `  内容摘要：${request.digest}`,
+    changed,
+    '  它声明要注册：',
+    registersBlock(request),
+    '',
+    '内核级插件与 core 同权限、**不受沙箱限制**：它能读到这台机器上的凭证，',
+    '也能改运行时本身。声明拦不住它——那份清单只是它自己写的，不是强制。',
+    '只有你亲自看过这个目录里的代码，才该点头。',
+    '',
+  ].join('\n');
+}
+
+/** 一条加载留痕在终端上长什么样。**加载成功的那条也要出现**，见 core 的 loader。 */
+export function pluginNoticeLine(notice: PluginLoadNotice): string {
+  return `[topos] ${notice.code} ${notice.pluginId}：${notice.message}`;
+}
+
+/** 只认整词的同意。**空行、回车、EOF 一律不同意。** */
+export function isAffirmative(answer: string | undefined): boolean {
+  const said = answer?.trim().toLowerCase();
+  return said === 'y' || said === 'yes';
+}
+
+export interface TerminalTrustOptions {
+  readonly input: NodeJS.ReadableStream;
+  readonly output: NodeJS.WritableStream;
+}
+
+export interface TerminalTrustChannel {
+  readonly confirm: PluginTrustPrompt;
+  /** 收掉底层接口。**幂等**——清理路径上没人保证只调一次。 */
+  close(): void;
+}
+
+/**
+ * 对着一个真的终端问。
+ *
+ * 接口**懒建**：绝大多数机器上一个内核插件都没装，那时不该去碰标准输入
+ * （一旦挂上 readline，管道上的输入就被它吃掉了，而那可能是 `-p -` 的任务正文）。
+ */
+export function createTerminalPluginTrust(options: TerminalTrustOptions): TerminalTrustChannel {
+  let iface: Interface | undefined;
+  let lines: AsyncIterator<string> | undefined;
+
+  const open = (): AsyncIterator<string> => {
+    if (lines === undefined) {
+      iface = createInterface({ input: options.input, terminal: false });
+      lines = iface[Symbol.asyncIterator]();
+    }
+    return lines;
+  };
+
+  return {
+    confirm: async (request: PluginTrustRequest): Promise<boolean> => {
+      options.output.write(pluginTrustCard(request));
+      options.output.write(`加载 ${request.id}？[y/N] `);
+      const next = await open().next();
+      // `done` 即输入端结束。**不折成空串**：两者在这里的结论一样，但只有分开写，
+      // 「没人可问」与「他说了不」才在读代码时也分得开。
+      const answered = isAffirmative(next.done === true ? undefined : next.value);
+      options.output.write(answered ? '已加载。\n' : '已跳过。\n');
+      return answered;
+    },
+    close: (): void => {
+      iface?.close();
+      iface = undefined;
+      lines = undefined;
+    },
+  };
+}

@@ -30,15 +30,24 @@
 import path from 'node:path';
 
 import {
-  formatWorkflowDiagnostics,
   isSafePathSegment,
-  parseWorkflowTemplate,
-  toWorkflowDiagnostic,
   WORKFLOW_FILE_NAME,
   type ProcessContext,
-  type WorkflowDiagnostic,
   type WorkspaceContext,
 } from '@topos/core';
+/*
+ * 流程的解析与诊断**搬去了 `@topos/plugin-workflow`**。
+ *
+ * 命令行仍然要它们：`topos workflow list` 的全部价值就是「坏模板也列出来，
+ * 并说得出它哪儿不对」，而那句原话只有解析器给得出。名字与目录布局
+ * （`WORKFLOW_FILE_NAME`）仍从核心来——那是地基，插件没装的时候路径照样在。
+ */
+import {
+  formatWorkflowDiagnostics,
+  parseWorkflowTemplate,
+  toWorkflowDiagnostic,
+  type WorkflowDiagnostic,
+} from '@topos/plugin-workflow';
 
 import { EXIT_CODES } from '../exit-codes.js';
 

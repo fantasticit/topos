@@ -1,16 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
 
 import {
   createProcessContext,
-  isChildSessionId,
   defaultWorkspaceRoot,
   listSessionIds,
   listWorkspaceIds,
   openWorkspaceContext,
-  searchUserArtifacts,
   TOOLS_PRE_EXECUTE,
-  type ArtifactQuery,
   type ModelTransport,
   type ProcessContext,
   type ToolPreDecision,
@@ -18,10 +14,12 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
+import { searchUserArtifacts, type ArtifactQuery } from '@topos/plugin-artifact';
 
 import { hostPromptDirs, rememberUserName } from './user-prompt.js';
+import { deliverEnvelope } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
-import { userArtifactRowsOf } from './library-rpc.js';
+import { searchAllLibraries } from './library-rpc.js';
 import { replayHistoryInto } from './history-replay.js';
 import {
   readDesktopConfig,
@@ -29,7 +27,19 @@ import {
   type DesktopAppearance,
   type DesktopConfig,
 } from './desktop-config.js';
-import { readUserSkins, removeUserSkin, writeUserSkin, type StoredSkin } from './desktop-skins.js';
+import {
+  readUserSkins,
+  removeUserSkin,
+  writeUserSkin,
+  type StoredSkin,
+} from '@topos/plugin-app-theme';
+import { createSkinWatchPool } from './desktop-skin-watch.js';
+import {
+  createSessionPools,
+  dropSessionPools,
+  type BackgroundPool,
+  type MemberRegistryPool,
+} from './session-pools.js';
 import {
   createRunBudget,
   createSubprocessBudget,
@@ -49,7 +59,7 @@ import { defaultDriver } from './run-driver.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
-import { createSessionTable } from './session-table.js';
+import { createSessionTable, USER_STOP_REASON } from './session-table.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
   DEFAULT_MAX_SUBPROCESSES,
@@ -60,6 +70,8 @@ import {
   type SandboxOption,
   type SessionPhase,
 } from './types.js';
+import { isDerivedSessionId } from './session-logs.js';
+import { ensureSandboxRoot, restoreSandboxRoot } from './sandbox-root.js';
 import { decideWriteLock, pathOfInput, createWriteLockMap } from './write-lock.js';
 
 /*
@@ -74,7 +86,7 @@ import type { HostOptions } from './host-options.js';
  * **从这里转出一次**：`run-driver.ts` 与几个用例都从 `host.js` 取它们，
  * 改 import 路径与这次改动无关，白白扩大 diff。
  */
-export { capabilityEnabled, HOST_ENV_KEYS } from './host-capabilities.js';
+export * from './host-capabilities.js';
 
 export type FrameListener = (envelope: AgentEnvelope) => void;
 
@@ -102,10 +114,44 @@ export class ToposHost {
   private readonly journals = new Map<string, ServerJournal>();
   private readonly listeners = new Set<FrameListener>();
   private readonly attached = new Map<FrameListener, Set<string>>();
+  /**
+   * 挂在**会话**这一层的两个池子：在飞成员名册与长驻进程注册表。
+   *
+   * **按会话，不按运行**：两者都是会话作用域的东西，此前成员接的是团长那一次运行的
+   * 中止信号，于是团长一收场（`run-driver.ts` 的 finally 每轮都 `run.dispose()`）
+   * 在飞的成员当场被杀——用户实测原话是「主会话会主动停止，导致派出去的成员全部
+   * 被杀了，team 实际运行不起来」。长驻进程挂在运行上会是同一个 bug 的另一副面孔：
+   * 「帮我起个开发服务器」起完就没。
+   *
+   * 收场入口与两者之间那条**刻意的不对称**（按停掐成员、不掐进程）写在
+   * `session-pools.ts` 的文件头，那里有一张表。
+   */
+  private readonly pools = createSessionPools();
+
+  /**
+   * 用户往 `<home>/desktop/themes` 里手动放了新主题就当场播出去。
+   *
+   * **主题目录是用户直接用文件管理器操作的地方**：拷一个目录进去、编辑器里改一行
+   * `theme.json`，这些改动一次 RPC 都不经过。不看着它，界面上就只有"重启才看得见"，
+   * 而在那之前没有任何东西说得出为什么。
+   *
+   * 走的是与模型改主题同一条路（`emitDesktop`）：客户端那侧收到就重读一遍配置，
+   * 不必为"谁改的"分两套。占用计数挂在 agent 连接上——没人连着时不留流。
+   */
+  private readonly skinWatch = createSkinWatchPool({
+    home: () => this.process.home,
+    onChange: () => {
+      this.emitDesktop('appearance');
+    },
+  });
   private readonly driver: RunDriver;
   /** 见 `HostOptions.transport`：不给即按当前模型档案现造。 */
   readonly transport: ModelTransport | undefined;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** 见 `HostOptions.pluginTrust`：**不给就一个未授信的内核插件都不加载**。 */
+  readonly pluginTrust: HostOptions['pluginTrust'];
+  /** 见 `HostOptions.onPluginNotice`：不给即写 `stderr`。 */
+  readonly onPluginNotice: HostOptions['onPluginNotice'];
   /**
    * 本进程的运行时实例标识。孤儿作业回收靠它分辨「别的实例正握着这条作业」与
    * 「上一个实例死了没来得及收场」，而猜错的代价是杀掉正在干的活。
@@ -136,42 +182,31 @@ export class ToposHost {
     this.driver = options.driver ?? defaultDriver;
     this.transport = options.transport;
     this.env = options.env ?? process.env;
+    this.pluginTrust = options.pluginTrust;
+    this.onPluginNotice = options.onPluginNotice;
     this.heldLocks = new HeldLocks(this.process.docs, this.pid, this.lifecycleId);
     this.wireGates();
   }
 
   onEnvelope(listener: FrameListener): () => void {
     this.listeners.add(listener);
+    // 有人连着才看主题目录，见 `skinWatch`。
+    const release = this.skinWatch.retain();
     return () => {
+      release();
       this.listeners.delete(listener);
       this.attached.delete(listener);
     };
   }
 
   dispose(): void {
+    // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
+    this.pools.background.dropAll();
+    this.skinWatch.close();
     for (const workspace of this.workspaces.values()) {
       workspace.dispose();
     }
     this.process.dispose();
-  }
-
-  /**
-   * 把一个信封交给一个监听器，**它抛错也不许往外冒**。
-   *
-   * 监听器是客户端那一侧的代码（渲染、转发、日志）。它抛出会顺着广播循环冒回
-   * `events` 回调、再冒回 core，最终变成一个无人处理的 rejection——Node 22 对此
-   * 的默认反应是退出进程。**一个客户端的渲染出岔子，把整个 sidecar 连同其余
-   * 所有会话一起带走**，这个代价和起因完全不成比例。
-   *
-   * 也不许无声无息：`stderr` 是这个进程唯一的痕迹，吞掉不留印等于让这类问题
-   * 永远查不出来。
-   */
-  private deliver(listener: FrameListener, envelope: AgentEnvelope): void {
-    try {
-      listener(envelope);
-    } catch (error: unknown) {
-      process.stderr.write(`[topos-host] 监听器抛错：${String(error)}\n`);
-    }
   }
 
   /**
@@ -193,20 +228,43 @@ export class ToposHost {
         ? { type: 'status', sessionId, phase }
         : { type: 'status', sessionId, phase, reason };
     for (const listener of this.listeners) {
-      this.deliver(listener, envelope);
+      deliverEnvelope(listener, envelope);
+    }
+  }
+
+  /**
+   * 桌面客户端自己的状态被改了（今天只有外观一种）。**广播给所有连着的客户端**。
+   *
+   * 与 `emitFrame` 的区别不是范围而是种类：帧属于某一条会话、要按序号去重、要能
+   * 重放；这一条谁都不属于，它只说"你手里那份配置过期了，去重读"。用帧去表达它，
+   * 转录里会多出一条谁也读不懂的记录，而没订阅那条会话的窗口照样收不到。
+   */
+  emitDesktop(change: 'appearance'): void {
+    for (const listener of this.listeners) {
+      deliverEnvelope(listener, { type: 'desktop', change });
     }
   }
 
   emitFrame(sessionId: string, frame: ServerFrame): void {
-    // 带上本次运行的标识：序号按运行计数，去重的作用域必须跟着它走。
-    const runId = this.journals.get(sessionId)?.runId;
-    if (!this.sessions.rememberFrame(sessionId, frame.seq, frame, runId)) {
+    /*
+     * **这一帧是哪一轮的，由帧自己说了算。**
+     *
+     * 序号按运行计数，去重的作用域必须跟着运行走；而"当前 journal 的运行标识"回答的
+     * 是另一个问题——**此刻**在跑哪一轮。两者在迟到帧上必然不同：上一轮派出去的成员
+     * 比团长活得久，收场帧发出来时那一轮的 journal 早就 `dropJournal` 掉了（此时取到
+     * `undefined`），若用户已经发了下一句，取到的更是**下一轮**的标识。
+     *
+     * 后果不是多一帧，是**下一轮少一帧**：迟到的第 14 号被记进下一轮的账，下一轮真正
+     * 的第 14 号随即被当成重复丢掉。帧头的 `runId` 是必填的（`protocol/seq.ts` 的
+     * `makeHead` 逐帧写），照它走一次都不会猜错。
+     */
+    if (!this.sessions.rememberFrame(sessionId, frame.seq, frame, frame.runId)) {
       return;
     }
     const envelope: AgentEnvelope = { type: 'frame', sessionId, frame };
     for (const listener of this.listeners) {
       if (this.attached.get(listener)?.has(sessionId) === true) {
-        this.deliver(listener, envelope);
+        deliverEnvelope(listener, envelope);
       }
     }
   }
@@ -224,11 +282,11 @@ export class ToposHost {
         ? this.sessions.framesAfter(sessionId, fromSeq)
         : resumeFrames(journal, fromSeq);
     for (const frame of frames) {
-      this.deliver(listener, { type: 'frame', sessionId, frame });
+      deliverEnvelope(listener, { type: 'frame', sessionId, frame });
     }
     const session = this.sessions.get(sessionId);
     if (session !== undefined) {
-      this.deliver(listener, { type: 'status', sessionId, phase: session.phase });
+      deliverEnvelope(listener, { type: 'status', sessionId, phase: session.phase });
     }
   }
 
@@ -258,7 +316,7 @@ export class ToposHost {
       workspace,
       sessionId,
       emit: (envelope) => {
-        this.deliver(listener, envelope);
+        deliverEnvelope(listener, envelope);
       },
     });
   }
@@ -337,19 +395,25 @@ export class ToposHost {
   /**
    * 这个工作区里**用户的那些对话**。
    *
-   * 子代理会话一律不列：它跑在自己的会话上（`childSessionIdOf`），而那份日志与
-   * 用户的对话住在同一个 `<ws>/sessions/` 目录。不挡的话，sidecar 一重启、界面
-   * 一刷新，任务列表里就多出几条裸 UUID——用户从来没开过这些对话。而且子代理标识
+   * **派生会话一律不列**——子代理（`childSessionIdOf`）与团队成员
+   * （`memberSessionIdOf`）两种都是。它们跑在自己的会话上，而那些日志与用户的对话
+   * 住在同一个 `<ws>/sessions/` 目录。不挡的话，sidecar 一重启、界面一刷新，
+   * 任务列表里就多出几条裸 UUID——用户从来没开过这些对话。而且派生标识
    * **以父标识开头**，侧栏一截断，屏幕上就是两行看着一模一样的记录。
    *
+   * 判定用 `isDerivedSessionId`（`session-logs.ts`）**这一个**，不在这里另写一条：
+   * 成员那一路正是这么漏掉的——本方法当初只挡了 `--sub-`，而统计那一侧两种都挡，
+   * 于是同一个宿主的两处对"这是不是用户的对话"给出相反答案。成员会话在本宿主上
+   * 真的会开出来（`work-executors.ts`），不是理论上的形状。
+   *
    * **两路都要挡**：盘上恢复的那一路，和内存里正跑着的那一路。只挡前者的话，
-   * 正在动的那个子代理照样冒出来，而它恰恰是用户最可能看见的那一个。
+   * 正在动的那个派生会话照样冒出来，而它恰恰是用户最可能看见的那一个。
    *
    * 藏起来不等于丢掉：子代理的进展以 `subagent.*` 事件回到**父会话的转录**里，
-   * 那才是它该出现的地方；结论还带着 `locator` 进资料库。
+   * 成员走 `member.*`，那才是它们该出现的地方；结论还带着 `locator` 进资料库。
    */
   async listSessions(workspaceId?: string): Promise<readonly HostSession[]> {
-    const live = this.sessions.list().filter((one) => !isChildSessionId(one.sessionId));
+    const live = this.sessions.list().filter((one) => !isDerivedSessionId(one.sessionId));
     const target = workspaceId ?? this.selectedWorkspaceId;
     if (target === null || target === undefined) {
       return live;
@@ -367,7 +431,7 @@ export class ToposHost {
     }
     const restored: HostSession[] = [];
     for (const sessionId of historical) {
-      if (known.has(sessionId) || isChildSessionId(sessionId)) {
+      if (known.has(sessionId) || isDerivedSessionId(sessionId)) {
         continue;
       }
       if (await isSessionArchived(workspace, sessionId)) {
@@ -388,6 +452,7 @@ export class ToposHost {
       workspaceId,
       promptDirs: hostPromptDirs(this.process.home),
     });
+    await restoreSandboxRoot(workspace);
     this.workspaces.set(workspaceId, workspace);
     return workspace;
   }
@@ -399,9 +464,14 @@ export class ToposHost {
    * 产物是干扰。两种需求都真实，所以由调用方说明要哪一种，而不是换掉原来的行为。
    *
    * 每条带着出处（`workspaceId`）——不带的话总览里两个同名文件没有任何办法分辨。
+   *
+   * **还带着「交付目录里那个文件还在不在」**，因此要按出处逐个取工作区根。取根走的是
+   * `workspaceOf`（有缓存，且客户端进门第一件事 `workspace.list` 已经把每个空间都开过
+   * 一遍），所以这里实际上不多开任何一个；打不开的那个空间那一位缺席，不当成"没了"。
    */
   async searchAllArtifacts(query?: ArtifactQuery) {
-    return userArtifactRowsOf(await searchUserArtifacts(this.process, this.userId, query));
+    const entries = await searchUserArtifacts(this.process, this.userId, query);
+    return searchAllLibraries(entries, (id) => this.workspaceOf(id));
   }
 
   async listWorkspaces(): Promise<readonly { id: string; name: string }[]> {
@@ -438,15 +508,7 @@ export class ToposHost {
       root: target,
       promptDirs: hostPromptDirs(this.process.home),
     });
-    /*
-     * 目录要真的建出来：只登记一个不存在的路径，用户按界面上显示的位置去找会扑空，
-     * 而 agent 第一次写文件时报出来的是一个和配置毫无关系的 IO 错误。
-     *
-     * **建在打开之后**：打开那一步会拒绝把日志圈进可写范围的落点（见
-     * `createWorkspaceScope` 的边界校验）。反过来先建的话，一个注定被拒的路径
-     * 会先在盘上留下一个空目录。
-     */
-    await mkdir(workspace.scope.root, { recursive: true });
+    await ensureSandboxRoot(workspace);
     this.workspaces.set(workspaceId, workspace);
     return { id: workspace.workspaceId, name: workspace.manifest.name };
   }
@@ -552,7 +614,9 @@ export class ToposHost {
   async archiveSession(sessionId: string): Promise<void> {
     const held = this.sessions.get(sessionId);
     const workspaceId = held?.workspaceId ?? this.selectedWorkspaceId;
-    this.sessions.interrupt(sessionId);
+    this.sessions.interrupt(sessionId, '这条会话被归档了');
+    // 会话是这两样的作用域：作用域没了，挂在它下面的人与进程都不该继续跑。
+    dropSessionPools(this.pools, sessionId, '这条会话被归档了');
     this.sessions.remove(sessionId);
     this.dropJournal(sessionId);
     this.writeLocks.releaseAll(sessionId);
@@ -578,8 +642,41 @@ export class ToposHost {
     await this.heldLocks.releaseAll();
   }
 
+  /**
+   * 在飞成员名册的**池子**。装配点与执行体拿的必须是同一个池子——它按会话索引，
+   * 而"按会话"正是那条修好的 bug 的形状（成员的中止信号挂会话，不挂团长那一次运行）。
+   *
+   * 交出去的是池子而不是某一份名册：派生出去的运行（成员自己、团长派的子代理）跑在
+   * 自己的会话上，按会话取到的必然是一份空名册，于是"派生运行不许继承在飞名单"
+   * 在结构上成立（论证写在 `@topos/plugin-team` 的 `runtime.ts` 文件头）。
+   */
+  get members(): MemberRegistryPool {
+    return this.pools.members;
+  }
+
+  /**
+   * 长驻进程池子。装配点（`run-driver.ts`）与收场路径拿的必须是同一个——各拿一份的话，
+   * 归档掐的是一本空账，而真正在跑的那些没有任何人认得。
+   */
+  get background(): BackgroundPool {
+    return this.pools.background;
+  }
+
   interruptSession(sessionId: string): { ok: true } {
-    this.sessions.interrupt(sessionId);
+    // **这一种才是"用户知道自己停了什么"**，界面据此保持静默；其余几种都要说出口。
+    this.sessions.interrupt(sessionId, USER_STOP_REASON);
+    /*
+     * **连带掐成员。** 用户按停的语义是「这件事别干了」；摘掉父信号之后，不掐它们
+     * 就意味着"停了但还在烧钱、还在改文件"。它们的终态因此是 `interrupted` →
+     * 工作项 `cancelled`，口径与从前一致——区别是**这一次它是一个真的决定**，
+     * 而不是一次收场事故。
+     */
+    this.pools.members.cancel(sessionId, USER_STOP_REASON);
+    /*
+     * **长驻进程刻意不掐**（`session-pools.ts` 文件头那张表）：按停说的是「这一轮
+     * 别干了」，而后台进程的全部意义就是活过这一轮。一并收走的话，用户每按一次停
+     * 就顺手关掉自己的开发服务器。
+     */
     return { ok: true };
   }
 

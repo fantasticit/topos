@@ -1,8 +1,30 @@
 export const SESSION_PHASES = ['idle', 'running', 'queued', 'needs-input', 'error'] as const;
 export type SessionPhase = (typeof SESSION_PHASES)[number];
 
-export const SANDBOX_OPTIONS = ['read-only', 'workspace-write'] as const;
+/**
+ * 控制面收得下的沙箱档位。**与 core 的 `SANDBOX_MODES` 同一套词**。
+ *
+ * 此前这里只有受限的两档，于是 `danger-full-access` 在 `session.submit` 上被当成
+ * 非法参数打回——运行时那侧（`execConfigOf` 的 `confinable`、core 的
+ * `resolveSandboxMode`）一直认得它，但桌面端**一次都送不下来**。
+ *
+ * 收下它不等于纵容它：这是唯一一档不经沙箱接缝的执行（`topos-sandbox` D2），
+ * 因此它**不是缺省**（缺省仍是 `workspace-write`，见 `sandboxOf`），界面上要用户
+ * 二次确认才选得中（`ComposerPermission`），且每一次运行都在帧流里留一条告警
+ * （`RUN_UNCONFINED_CODE`）。专家配置与插件清单那两处仍然声明不出这一档——
+ * 它只能是**此刻这个人**为**这一次提交**做的决定。
+ */
+export const SANDBOX_OPTIONS = ['read-only', 'workspace-write', 'danger-full-access'] as const;
 export type SandboxOption = (typeof SANDBOX_OPTIONS)[number];
+
+/**
+ * 本宿主对沙箱完整性的**部署要求**。
+ *
+ * 定义在这里而不是在 run driver 里写一个字面量：自检要报的正是「本机拿到的那一档
+ * 够不够这次部署要求的」，而两处各写一个常量的下场是**自检说达标、运行时按另一档
+ * 装工具**——最能误导人的那种不一致，且没有任何东西会报错。
+ */
+export const HOST_REQUIRED_ENFORCEMENT = 'partial';
 
 export const DEFAULT_USER_ID = 'local';
 export const DEFAULT_MAX_CONCURRENT_RUNS = 4;
@@ -41,7 +63,21 @@ export type AgentEnvelope =
       readonly sessionId: string;
       readonly phase: SessionPhase;
       readonly reason?: string;
-    };
+    }
+  /**
+   * **客户端自己的东西被改了**，现在就去重读一遍。
+   *
+   * 唯一一条不带 `sessionId` 的信封，而且是刻意的：外观是**整个客户端**的状态，
+   * 不属于任何一条会话——按会话发的话，没订阅那条会话的窗口就收不到，而它显示的
+   * 仍然是旧主题。
+   *
+   * 它也不是一条 `frame`：帧要进转录、要按序号去重、要能重放，而"去重读一次配置"
+   * 三样都不需要，塞进帧流只会让历史里多出一条谁也读不懂的记录。
+   *
+   * 不发这一下的后果不是报错，是**改完了界面不变、要重启才看得见**——而在那之前
+   * 屏幕上没有任何东西说"改成功了"。
+   */
+  | { readonly type: 'desktop'; readonly change: 'appearance' };
 
 /**
  * 模型档案的类型**原样取自 core**，本包不另抄一份。

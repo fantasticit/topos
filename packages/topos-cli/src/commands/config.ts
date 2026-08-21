@@ -39,11 +39,22 @@ export const ENV_KEYS = {
   fillUsage: 'TOPOS_MODEL_FILL_USAGE',
   contextWindow: 'TOPOS_MODEL_CONTEXT_WINDOW',
   usageScope: 'TOPOS_MODEL_USAGE_SCOPE',
+  /*
+   * 以下四个是**布尔开关**（走 `capabilityEnabled`：`0`/`false`/`off`/空串算关，其余算开）。
+   */
   work: 'TOPOS_WORK',
   subagent: 'TOPOS_SUBAGENT',
   workflow: 'TOPOS_WORKFLOW',
-  team: 'TOPOS_TEAM',
   skillInstall: 'TOPOS_SKILL_INSTALL',
+  /**
+   * **`TOPOS_TEAM` 不是开关，是团队名**——`runtime.ts` 拿它当会话没选过团队时的初始值。
+   *
+   * 特意挪出上面那一组并单独说明：桌面宿主那张表里曾经并排放着一条 `team`，读表的人
+   * 照着写 `TOPOS_TEAM=0`，得到的是「去找一个名叫 `0` 的团队」然后 `TEAM_NOT_FOUND`
+   * （那条已经摘掉，`host-capabilities.ts` 留着墓碑）。同一张平表里混着两种语义而没有
+   * 任何标记，是那次误用的全部成因。**要关掉团队，办法是不设它，不是设成 `0`。**
+   */
+  team: 'TOPOS_TEAM',
   /**
    * agent 跑命令用哪个壳（**绝对路径**；调用形态跟着方言走）。
    *
@@ -159,6 +170,17 @@ function parseContextWindow(raw: string | undefined): {
   return Number.isInteger(parsed) && parsed > 0
     ? { value: parsed, invalid: false }
     : { value: undefined, invalid: true };
+}
+
+/**
+ * 环境表里那个上下文窗口，**认不出来就是没配**。
+ *
+ * 单独导出是为了让装配那一侧（`runtime.ts` 的 `pluginWiringOf`）与显示那一侧
+ * （状态栏、`/context`）读的是**同一句解析**。各写一份的话，"什么算配了"这件事
+ * 会有两个答案，而分岔之后的现象是：百分比显示得好好的，上下文管理却整块没装。
+ */
+export function contextWindowOf(env: EnvTable): number | undefined {
+  return parseContextWindow(trimmed(env, ENV_KEYS.contextWindow)).value;
 }
 
 function parseFillUsage(raw: string | undefined): {

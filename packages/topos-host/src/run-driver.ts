@@ -2,110 +2,50 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import {
-  assertTeamExpertsExist,
   beginRun,
   createAgent,
   createOpenAITransport,
   openSessionContext,
-  parseTeamConfig,
+  UNRESTRICTED_SANDBOX_MODE,
   USER_SKILLS_DIRNAME,
   isSandboxError,
   type AgentConfig,
   type AgentEvent,
   type InputResponder,
   type SandboxMode,
-  type TeamSuiteConfig,
   type UsageField,
-  type WorkspaceContext,
 } from '@topos/core';
-import { visionProfileOf, type Tool } from '@topos/core';
-import { createSkillInstallTool } from '@topos/core/skills';
+import type { Tool } from '@topos/core';
+import { createSkillInstallTool } from '@topos/plugin-skill';
 import { buildAgentProcessEnv, resolveAgentShell, type ShellDialect } from '@topos/core/deploy';
 
 import { createDesktopBoundary } from './boundary.js';
 import { commandCapabilityOf } from './command-capability.js';
-import { readModelDoc } from './model-doc.js';
-import { readEnabledSet } from './plugin-state.js';
-import { pluginToolsOf } from './plugin-tools.js';
-import { discoverPlugins } from './plugins.js';
-import { sandboxRemedyOf } from './sandbox-remedy.js';
+import { themesRoot } from '@topos/plugin-app-theme';
+import { rateLimiterFor } from './rate-limit-registry.js';
+import { createRunRemedy } from './run-remedy.js';
 
-import { HostError } from './errors.js';
+import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
+
 import { capabilityEnabled, HOST_ENV_KEYS, type RunDriver, type ToposHost } from './host.js';
+import { HOST_REQUIRED_ENFORCEMENT, type ModelProfile } from './types.js';
 
 /**
- * 本宿主的缺省轮数预算。
+ * 这次运行受不受 RPM 闸管。
  *
- * 与命令行同一个数、同一条理由：`@topos/core` 的 20 是**库的**保守缺省，
- * 而一步 = 一次模型请求加上它发起的工具调用，二十步跑不完一件真活——
- * 读几个文件、拆几个工作项、派一个子代理再收回结论，二十步就到顶，
- * 随后运行以「达到最大轮数」终止，未完成的工作停在原地。
+ * **整块不装**（而不是装一个 `rateLimiter: undefined`）：`AgentConfig` 是靠 `...` 展开
+ * 一层层传给子代理与成员的，一个显式的 `undefined` 会把上游那个真的闸**覆盖掉**——
+ * 而那条展开链正是并发子代理共用同一份额度的唯一途径。
  *
- * 桌面这边尤其要大：用户看到的是一个卡在半截的回答，而界面上没有任何东西
- * 告诉他"是被预算掐断的"。真正的刹车是失败预算与用户按下的中止。
+ * 与 `contextConfigOf` 同一形状、同一理由：闸的实例由 `rate-limit-registry` 按
+ * 「端点 + 凭证 + 额度」给，这里只负责挂上去。
  */
-const DEFAULT_TURN_BUDGET = 3000;
-
-/**
- * 本次运行装哪些可选能力。**与命令行是同一套判断**，逐条同义。
- *
- * `@topos/core` 每块都是显式开关，不拨即整块不装，而不装的后果没有任何现象——
- * 模型的工具表里少一整批东西，它不报错，只会如实回答"我做不到"。桌面客户端
- * 那边看上去一切正常，用户只会觉得这个 agent 很弱。
- *
- * 依赖关系只在这里表达一次：流程要落成工作项子树，因此关掉工作项就一并关掉流程。
- * 团队要一份**真的定义**（点名且工作区里读得出来），点名了却找不到就如实抛错——
- * 静默退回单人会话会让用户以为自己在带队，而黑板上一个字都不会有。
- */
-async function capabilitiesOf(
-  host: ToposHost,
-  workspace: WorkspaceContext,
-): Promise<Partial<AgentConfig>> {
-  const env = host.env;
-  const work = capabilityEnabled(env, HOST_ENV_KEYS.work);
-  const teamName = env[HOST_ENV_KEYS.team]?.trim();
-  let team: TeamSuiteConfig | undefined;
-  if (teamName !== undefined && teamName !== '') {
-    const text = await workspace.teams.load(teamName);
-    if (text === null) {
-      const available = await workspace.teams.list();
-      throw new HostError(
-        'TEAM_NOT_FOUND',
-        `没有名为 ${teamName} 的团队。${
-          available.length === 0
-            ? '这个工作区里一个团队都没有登记。'
-            : `已登记的是：${available.join(' / ')}。`
-        }`,
-      );
-    }
-    const config = parseTeamConfig(text, teamName);
-    // 引用了不存在的专家绝不能静默通过：召集出来的团队会少一个人，
-    // 而少的那个人负责的活会安静地没人干。
-    assertTeamExpertsExist(config, await workspace.experts.list());
-    team = { actor: { team: teamName, role: 'leader' }, config };
-  }
-  return {
-    // 记忆没有开关：桌面客户端的用户期待"上次说过的事这次还记得"，
-    // 那是这个宿主的产品形态本身，不是一个可选项。
-    memory: {},
-    ...(work ? { work: { lifecycleId: host.lifecycleId } } : {}),
-    ...(work && capabilityEnabled(env, HOST_ENV_KEYS.workflow)
-      ? { workflow: { source: workspace.workflows } }
-      : {}),
-    ...(capabilityEnabled(env, HOST_ENV_KEYS.subagent)
-      ? {
-          subagent: {
-            experts: workspace.experts,
-            lifecycleId: host.lifecycleId,
-            newId: () => randomUUID(),
-            // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
-            // 而父代理拿回的会是一份没做完却看着像结论的东西。
-            maxTurns: DEFAULT_TURN_BUDGET,
-          },
-        }
-      : {}),
-    ...(team === undefined ? {} : { team }),
-  };
+export function rateLimitConfigOf(
+  profile: ModelProfile,
+  apiKey: string,
+): { readonly rateLimiter?: NonNullable<AgentConfig['rateLimiter']> } {
+  const rateLimiter = rateLimiterFor(profile, apiKey);
+  return rateLimiter === undefined ? {} : { rateLimiter };
 }
 
 /**
@@ -164,7 +104,9 @@ function execConfigOf(
   const shell = resolveAgentShell({ platform: process.platform, env: host.env });
   /*
    * `danger-full-access` 不经沙箱接缝（`topos-sandbox` D2），因此那条模式下
-   * 沙箱不可用不构成拦阻。桌面 UI 仍不提供该选项，但这里不替它假设。
+   * 沙箱不可用不构成拦阻——这正是这一档在桌面端唯一说得出的行为差别：
+   * 本机没有沙箱后端时，只有它还装得上命令工具。用户选中它要在盾牌菜单里
+   * 点两次头（`ComposerPermission`），且每次运行都留一条 `RUN_UNCONFINED`。
    */
   const commands = commandCapabilityOf({
     platform: process.platform,
@@ -178,29 +120,21 @@ function execConfigOf(
     // 实际讲的语言一致（`topos-windows-runnable` D-W1）。
     shellDialect: shell.dialect,
     /*
-     * **受限进程的环境表**。空表在 Windows 上等于所有 Win32 程序都找不到系统
-     * 目录——连 `cmd.exe` 都起不来。锁死键集合的最小可用表，仍然**不合并**
-     * `process.env`（`topos-sandbox` D10）。非 Windows 返回空表：「PATH 里没有
-     * git / npx」是另一笔已知欠账，本 change 不动它。
+     * **受限进程的环境表**：整份宿主环境**减去**名字像凭证的键与自家 `TOPOS_*`
+     * 前缀（`topos-sandbox-consent` A7）。此前是反过来的白名单，代价是漏掉的每一个
+     * 键都要事后补一段探测，而漏掉的现象从来不是报错——是「命令莫名其妙跑不起来」
+     * （Windows 实测：`PATHEXT` 不在名单上，模型调 node 试了五次才成）。
+     *
+     * **凭证仍然一个都不下发**（`topos-sandbox` D10）：这台机器的宿主环境里真的
+     * 躺着 `TOPOS_MODEL_API_KEY`。放开默认不等于放开它。
+     *
+     * `TOPOS_RUNTIMES` 仍由 `buildAgentProcessEnv` 逐条探出并写进表里，告诉模型
+     * 每个运行时解析到哪个文件、或者根本没有（见 `prompts/20-tools.md`）。
      */
     env: buildAgentProcessEnv({ platform: process.platform, env: host.env }),
     bashTool: commands.enabled,
     notice: commands.notice,
   };
-}
-
-/**
- * 这一帧要不要跟一条"该怎么办"。
- *
- * 只认"有工具根本没能执行"那一档（`TOOL_EXECUTION_IMPOSSIBLE`）——那正是沙箱不可用
- * 会走到的地方，而它别的原因（比如启动器存在但探针判定不支持）用同一句话也说得通。
- */
-function remedyFor(event: AgentEvent): string | undefined {
-  if (event.type !== 'run.finished') {
-    return undefined;
-  }
-  const error = (event as { error?: { code?: unknown } }).error;
-  return error?.code === 'TOOL_EXECUTION_IMPOSSIBLE' ? sandboxRemedyOf() : undefined;
 }
 
 /**
@@ -213,47 +147,27 @@ function remedyFor(event: AgentEvent): string | undefined {
  * `never-ran`，第一次撞上就终止整轮，所以这条帧必然紧随其后，而且只有一条。
  */
 /**
- * 这次运行额外装哪些工具：技能安装（由开关决定）+ 启用插件贡献的那些。
+ * 这次运行额外装哪些工具：**今天只剩技能安装一样**。
  *
- * 抽成函数是因为它们此前是**两个互斥的分支**：`extraTools` 写两次，后写的把前一个
- * 整个盖掉，而覆盖没有任何一处会报错——只是某一类工具在模型的表里悄悄消失。
- */
-/**
- * 启用的插件贡献的工具。
+ * 它此前还装着桌面外观那几件，而那正是 `extraTools` 这条口子的老毛病：它是**一个
+ * 字段**，两处各写一个分支，后写的把前一个整个盖掉，而覆盖没有任何一处会报错——
+ * 只是某一类工具在模型的表里悄悄消失。本文件真的为它栽过一次。
  *
- * 自带的视觉插件要端点与密钥，由 `pluginEnvFor` 逐条放进它的环境——**只给自带的那个**，
- * 第三方插件拿不到模型凭据。装配层随后还会按专家白名单过一遍最终工具表：插件工具不是
- * 白名单的例外，那正是它从旁边插进去时最容易变成的东西。
+ * **外观已经成了 `@topos/plugin-app-theme`**，走 `toolExtensions`（数组，不抢位），
+ * 装配点在 `run-wiring.ts`。挡着它插件化的那两条理由（沙箱写不进 `<home>/desktop/`、
+ * 子进程发不了进程内广播）写于插件还是子进程的年代，今天一条都不成立。
+ *
+ * **这里曾经还有第三样：沙箱插件贡献的工具**（`enabledPluginTools`，一次调用起一个
+ * 进程、清单声明权限、`plugins/enabled.json` 白名单）。整条机制已经退役。运行时装进来
+ * 的插件现在走内核那条路（`kernel-plugins.ts` → `AgentConfig.toolExtensions`），
+ * 视觉那一块则成了 `@topos/plugin-vision`——凭据不再穿任何进程边界。
  */
-async function enabledPluginTools(
-  host: ToposHost,
-  workspaceRoot: string,
-  env: Readonly<Record<string, string>>,
-  signal: AbortSignal,
-  onUnconfined: (pluginId: string) => void,
-): Promise<readonly Tool[]> {
-  const docs = host.process.docs;
-  const found = await discoverPlugins(host.process.layout.pluginsDir, await readEnabledSet(docs));
-  const vision = visionProfileOf(await readModelDoc(docs));
-  return pluginToolsOf(found, {
-    runner: host.process.searchRunner,
-    cwd: workspaceRoot,
-    env,
-    // **文件效果按清单限制**：拿不到沙箱就不跑（`callThrough` 里 fail-closed）。
-    sandbox: host.process.sandbox,
-    onUnconfined,
-    ...(vision === undefined ? {} : { vision }),
-    signal,
-  });
-}
-
 function extraToolsOf(
   host: ToposHost,
   ask: InputResponder,
   run: { readonly signal: AbortSignal },
-  pluginTools: readonly Tool[],
 ): readonly Tool[] {
-  const skillInstall = capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
+  return capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
     ? [
         createSkillInstallTool({
           ask,
@@ -263,7 +177,30 @@ function extraToolsOf(
         }),
       ]
     : [];
-  return [...skillInstall, ...pluginTools];
+}
+
+/**
+ * 权限应答通道：把一次边界拦截变成界面上一张等着人点的卡片。
+ *
+ * 抽成具名函数是行数逼出来的，但它本来就该有名字——三件事（发帧、把会话置为
+ * 等输入、挂起等应答）缺一不可，而内联在配置字面量里时它看着像一个随手写的回调。
+ */
+function permissionResponder(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+): NonNullable<AgentConfig['permission']> {
+  return async (request, context) => {
+    const frame = journal.request(context.approvalId, {
+      type: 'permission',
+      violation: request.violation,
+      ...(request.callId === undefined ? {} : { callId: request.callId }),
+      ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
+    });
+    host.emitFrame(sessionId, frame);
+    host.emitStatus(sessionId, 'needs-input');
+    return host.requests.parkPermission(sessionId, context.approvalId, request);
+  };
 }
 
 function emitEvents(
@@ -271,6 +208,9 @@ function emitEvents(
   sessionId: string,
   journal: ReturnType<ToposHost['journalOf']>,
 ): (event: AgentEvent) => void {
+  // 每次运行**自己一份**：跟踪器攒的是这一次的工具错误码，跨运行共用会让上一次的
+  // 证据决定下一次的说法。
+  const remedyFor = createRunRemedy();
   return (event) => {
     host.emitFrame(sessionId, journal.event(event));
     emitRemedy(host, sessionId, journal, remedyFor(event));
@@ -278,25 +218,30 @@ function emitEvents(
 }
 
 /**
- * **这次插件是在没有限制的情况下跑的**，逐次说出来。
+ * **这一次整轮都不受沙箱限制**，逐次说出来。
  *
- * 审计卡片在启用那一刻说过"本机拦不住"，但那是一次性的。不逐次留痕的话，
- * 能不能限制这件事会随平台、随一次系统升级悄悄变化，而没有任何地方看得出来——
- * 而"三方代码这次不受限"正是最不该悄悄变化的那一类事实。
+ * `danger-full-access` 是唯一一档**根本不调沙箱接缝**的执行
+ * （`topos-sandbox` D2）：模型跑的每一条命令都在真实文件系统上，工作区边界形同
+ * 虚设。用户在输入框那里确认过一次，但确认是**会话级**的粘性状态——他挑完之后
+ * 发的第十句话，屏幕上没有任何东西还在提醒他沙箱是关着的。
+ *
+ * 逐次留痕：能不能限制这件事会随平台、随一次误点悄悄变化，而不逐次留痕的话
+ * 没有任何地方看得出来。
  */
-function emitUnconfined(
+export const RUN_UNCONFINED_CODE = 'RUN_UNCONFINED';
+
+function emitRunUnconfined(
   host: ToposHost,
   sessionId: string,
   journal: ReturnType<ToposHost['journalOf']>,
-  pluginId: string,
 ): void {
   host.emitFrame(
     sessionId,
     journal.event({
       type: 'notice',
       level: 'warn',
-      code: 'PLUGIN_UNCONFINED',
-      message: `插件 ${pluginId} 这次在没有沙箱限制的情况下运行：本机没有可用后端。`,
+      code: RUN_UNCONFINED_CODE,
+      message: '这一轮在完全访问下运行：命令不经沙箱，工作区边界不生效。',
     }),
   );
 }
@@ -317,6 +262,52 @@ function emitRemedy(
   );
 }
 
+/**
+ * 模型能碰 `.topos` 的哪一部分：边界表 + 开放给它写的那几个目录。
+ *
+ * 主题就住在 `themesRoot(home)`，这正是用户要的"模型写得进新主题"。名字由本包
+ * 拥有（核心不认识 `desktop/` 这个命名空间），**判定由核心拥有**：
+ * `assertRuntimeWriteAccess` 会拒绝任何把捆绑的 Node、插件产物、会话日志或明文
+ * 密钥圈进来的根，所以这里不可能一不小心开得太宽——写错了是装配期当场炸。
+ *
+ * **不进沙箱的可写根**（`extraWritableRoots`）：那是 `Bash` 那条路，把主题目录
+ * 一并交给受限进程，等于用一个只为写 JSON 开的口子换来一整片可被 `rm -rf` 的目录。
+ */
+function runtimeAccessOf(
+  host: ToposHost,
+  workspaceRoot: string,
+): Pick<AgentConfig, 'boundary' | 'runtimeWritableRoots'> {
+  return {
+    boundary: createDesktopBoundary({
+      agentHome: host.process.home,
+      homedir: host.process.homedir,
+      resolver: host.process.pathResolver,
+      workspaceRoot,
+    }),
+    runtimeWritableRoots: [themesRoot(host.process.home)],
+  };
+}
+
+/**
+ * 这一轮用哪个传输层。
+ *
+ * **宿主注入的那一份优先**：用例靠它换掉真端点。没有就按档案现造一份 OpenAI 形状的
+ * ——那不是"某个端点"，是一种线上形状，绝大多数端点都提供兼容层。
+ */
+function transportFor(
+  host: ToposHost,
+  parts: Awaited<ReturnType<ToposHost['requireModel']>>,
+): ReturnType<typeof createOpenAITransport> {
+  return (
+    host.transport ??
+    createOpenAITransport({
+      baseUrl: parts.profile.baseUrl,
+      apiKey: parts.apiKey,
+      fillUsage: parts.profile.fillUsage as readonly UsageField[],
+    })
+  );
+}
+
 /** 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。 */
 
 export const defaultDriver: RunDriver = async (host, submit) => {
@@ -330,16 +321,14 @@ export const defaultDriver: RunDriver = async (host, submit) => {
   const workspace = await host.workspaceOf(session.workspaceId);
   const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });
   const run = beginRun(sessionCtx, { runId });
-  host.sessions.bindAbort(submit.sessionId, () => {
-    run.abort();
+  /*
+   * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
+   * 在中止信号上完全同形，而界面对中止是静默的——后两种在屏幕上就成了"莫名结束"。
+   */
+  host.sessions.bindAbort(submit.sessionId, (reason) => {
+    run.abort(reason);
   });
-  const transport =
-    host.transport ??
-    createOpenAITransport({
-      baseUrl: parts.profile.baseUrl,
-      apiKey: parts.apiKey,
-      fillUsage: parts.profile.fillUsage as readonly UsageField[],
-    });
+  const transport = transportFor(host, parts);
   const journal = host.journalOf(submit.sessionId, runId);
   /*
    * 提问通道**先拿出来**：`skill_install` 也要用它。
@@ -357,31 +346,37 @@ export const defaultDriver: RunDriver = async (host, submit) => {
   };
   const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
   emitRemedy(host, submit.sessionId, journal, exec.notice);
-  /*
-   * **视觉接缝：用户配了才装。**
-   *
-   * 没配就不给 `vision`，装配层据此不装 `image_describe`——装上等于给模型一条"问了
-   * 必然失败"的路，而它会反复重试直到把步数耗光。也**不拿主力模型顶上**：把哪张截图
-   * 发给谁是用户要点头的事。
-   */
-  /*
-   * **插件贡献的工具**：启用了才装。
-   *
-   * 自带的视觉插件要端点与密钥，由这里逐条放进它的环境（`pluginEnvFor` 只给自带的那个，
-   * 第三方拿不到）。装配层随后还会按专家白名单过一遍最终工具表——插件工具不是白名单的
-   * 例外，那正是它从旁边插进去时最容易变成的东西。
-   */
-  const pluginTools = await enabledPluginTools(
+  if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
+    emitRunUnconfined(host, submit.sessionId, journal);
+  }
+  const { workRuntime, wiring } = await runWiringOf({
     host,
-    workspace.scope.root,
-    exec.env ?? {},
-    run.signal,
-    (pluginId) => {
-      emitUnconfined(host, submit.sessionId, journal, pluginId);
-    },
-  );
-  const agent = createAgent(run, {
-    ...(await capabilitiesOf(host, workspace)),
+    run,
+    workspace,
+    exec,
+    submit,
+    journal,
+    profile: parts.profile,
+    /*
+     * **外观那几件工具要的就是这一个 `ask`**（换主题、改排版每一次都得用户当场点头）。
+     * 另造一份的话，弹窗会走一条界面不认识的通道——与技能安装同一条规矩，
+     * 所以这里递的是上面那个，不是新建的。
+     */
+    ask,
+  });
+  const agentConfig: AgentConfig = {
+    /*
+     * **六个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
+     * 四个键**一处产出**。
+     *
+     * 一处产出这件事是纪律不是审美：这份配置靠若干次 `...` 展开拼起来，同一个键写两处，
+     * 后写的把前一处整个盖掉，而**没有任何一处会报错**。本文件为 `extraTools` 栽过一次
+     * （两个互斥分支各写一个，一类工具悄悄消失）。
+     *
+     * 执行体注册表从这里进去（`WorkConfig.executors`）：派给成员或后台作业的项靠它才真的
+     * 跑起来，也靠它在被级联收尾时真的被掐掉。
+     */
+    ...wiring,
     /*
      * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
      * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
@@ -390,18 +385,29 @@ export const defaultDriver: RunDriver = async (host, submit) => {
      * 装进了 `~/.claude/skills`，**而不是工作区**——于是 `Skill` 永远加载不到它。
      * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
      *
-     * 与命令行同一份实现、同一个开关名（`@topos/core/skills`）：同一台机器上
+     * 与命令行同一份实现、同一个开关名（`@topos/plugin-skill`）：同一台机器上
      * 两个宿主对同一句话的理解必须一致。
      */
     /*
-     * 两类额外工具合成一份：技能安装（开关控制）与插件贡献的。
+     * 两类额外工具合成一份：技能安装与桌面外观，各由一个开关控制。
      *
      * **必须合并**：两处各写一个 `extraTools` 的话，后写的会把前一个整个盖掉——
      * 而那种覆盖没有任何地方会报错，只是某一类工具在模型的表里悄悄消失。
+     *
+     * **视觉不从这里进**：它是 `@topos/plugin-vision` 的工具贡献，走 `wiring` 那条
+     * （`toolExtensions`），因此拿得到这次装配真正在用的那份运行上下文。
      */
-    ...(extraToolsOf(host, ask, run, pluginTools).length === 0
+    ...(extraToolsOf(host, ask, run).length === 0
       ? {}
-      : { extraTools: extraToolsOf(host, ask, run, pluginTools) }),
+      : { extraTools: extraToolsOf(host, ask, run) }),
+    /*
+     * **RPM 闸**：档案里填了额度才装（见 `rateLimitConfigOf`）。
+     *
+     * 挂在这一层而不是传输层：并发的子代理与团队成员各有自己的 `ModelClient`，
+     * 但它们的 `AgentConfig` 是从这一份展开下去的——同一个实例顺着那条链共用一份额度，
+     * 各造一份就是 N × 额度，症状与压根没限流一模一样。
+     */
+    ...rateLimitConfigOf(parts.profile, parts.apiKey),
     maxTurns: DEFAULT_TURN_BUDGET,
     modelName: parts.profile.model,
     // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
@@ -412,23 +418,22 @@ export const defaultDriver: RunDriver = async (host, submit) => {
     shellDialect: exec.shellDialect,
     bashTool: exec.bashTool,
     env: exec.env,
-    requiredEnforcement: 'partial',
+    /*
+     * **长驻进程按会话取，不按运行造**（与上面 `members` 同一条理由，也是同一个 bug 的
+     * 两种形态）。这一行就是「起个开发服务器」能活过本轮的全部落地：这里写成
+     * `createBackgroundProcesses()` 的话，每轮一份新的空表，模型下一轮既读不到输出
+     * 也杀不掉它，而进程还在机器上跑着。
+     */
+    background: host.background.of(submit.sessionId),
+    requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
     approvedMode: submit.sandboxMode as SandboxMode,
-    boundary: createDesktopBoundary(workspace.scope.root, host.process.pathResolver),
-    permission: async (request, context) => {
-      const frame = journal.request(context.approvalId, {
-        type: 'permission',
-        violation: request.violation,
-        ...(request.callId === undefined ? {} : { callId: request.callId }),
-        ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
-      });
-      host.emitFrame(submit.sessionId, frame);
-      host.emitStatus(submit.sessionId, 'needs-input');
-      return host.requests.parkPermission(submit.sessionId, context.approvalId, request);
-    },
+    ...runtimeAccessOf(host, workspace.scope.root),
+    permission: permissionResponder(host, submit.sessionId, journal),
     ask,
     events: emitEvents(host, submit.sessionId, journal),
-  });
+  };
+  // 回填：成员执行体要这份配置，收尾器要**包过发布层的**那份工作项存储。
+  const agent = workRuntime.ready(createAgent(run, agentConfig), agentConfig);
   /**
    * **炸了要说出来，且不许连累进程。**
    *

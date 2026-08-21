@@ -56,6 +56,36 @@ export interface DesktopConfig {
   /** 上次选中的工作区。**app 自己的状态**，不读命令行的 `cli/selection.json`。 */
   readonly workspaceId?: string | undefined;
   readonly appearance?: DesktopAppearance | undefined;
+  /**
+   * **要不要在逼近上下文上限时自动压缩历史。缺省开**（见 `autoCompactEnabled`）。
+   *
+   * 这一档从前是环境变量 `TOPOS_CONTEXT_AUTO_COMPACT`，而且**不拨即关**。桌面
+   * 客户端的用户不会去设环境变量，于是那一档等于永远关着：压力一直在检测，
+   * 检测到了却什么都不做，撞上限就是撞上限。
+   *
+   * 搬到这里之后它仍然是"用户说了算"，只是极性反过来：缺省压，关得掉。而当初把它
+   * 默认关掉的顾虑（压缩会**改写模型看到的历史**，一次升级把它打开等于所有既有会话
+   * 被悄悄折叠）由另外两件事扛住：压缩发生时转录里有一条 `topos.context.compacted`
+   * 说得出来（`notice-fields.ts` 照常摆出来，它不在静默名单里），以及这一格关得掉。
+   *
+   * **欠账**：宿主这一侧的两条路都通了（读走 `desktop.settings`，写走
+   * `desktop.remember-auto-compact`），但 `@topos/app` 的设置界面上**还没有那一格
+   * 勾选框**——今天要关掉它只能手改这份 `config.json`。记在
+   * `openspec/changes/topos-sandbox-consent/proposal.md` 的已知口子里。
+   */
+  readonly autoCompact?: boolean | undefined;
+}
+
+/**
+ * 这一档到底开着没有。**只有显式的 `false` 才算关过**——没设过、或者手改坏了，
+ * 一律当开。
+ *
+ * 极性写在这一个函数里而不是在每个读它的地方写一次 `!== false`：这种"缺省是哪一边"
+ * 的判断散开之后，迟早有一处写成 `=== true`，而那一处的现象是"这台机器再也不压缩了"，
+ * 没有任何东西会报错。
+ */
+export function autoCompactEnabled(config: DesktopConfig): boolean {
+  return config.autoCompact !== false;
 }
 
 export function desktopConfigFile(home: string): string {
@@ -84,6 +114,7 @@ export function readDesktopConfig(home: string): DesktopConfig {
       nameSkipped?: unknown;
       workspaceId?: unknown;
       appearance?: unknown;
+      autoCompact?: unknown;
     };
     const appearance = appearanceOf(parsed.appearance);
     return {
@@ -97,6 +128,8 @@ export function readDesktopConfig(home: string): DesktopConfig {
         ? {}
         : { workspaceId: nonBlank(parsed.workspaceId) }),
       ...(appearance === undefined ? {} : { appearance }),
+      // 只认布尔：`"no"` 那样的手改值当作没设过，方向是"照压"而不是"永远不压"。
+      ...(typeof parsed.autoCompact === 'boolean' ? { autoCompact: parsed.autoCompact } : {}),
     };
   } catch {
     return {};

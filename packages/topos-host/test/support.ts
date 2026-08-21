@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import type { ModelTransport, SandboxSelector } from '@topos/core';
 
-import { ToposHost, type RunDriver } from '@/host.js';
+import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
 
 export async function tempHome(): Promise<string> {
   return mkdtemp(path.join(os.tmpdir(), 'topos-host-'));
@@ -26,9 +26,26 @@ export async function withHost<T>(
      * 而它正是 Windows 用户实测撞上的那一条。
      */
     sandbox?: SandboxSelector;
+    /**
+     * 在**宿主造出来之前**往数据根里铺东西。
+     *
+     * 时机是有讲究的，不是随手挑的：宿主的主题目录监视（`desktop-skin-watch.ts`）在
+     * 第一个 `onEnvelope` 时才开流（`host.ts` 的 `skinWatch.retain()`），而铺在**那之后**
+     * 的字节会被它当成"用户刚放了一份新主题"，150ms 后补一条 `desktop/appearance`
+     * 广播——`desktop-theme-wire.test.ts` 那条 flaky 就是这么来的。
+     *
+     * 真正的要求只是"赶在第一个 `onEnvelope` 之前"，挂在 `new ToposHost` 之前是因为
+     * 那是 `withHost` 唯一控得住、且离开流最远的一个点。
+     */
+    seed?: (home: string) => void | Promise<void>;
+    /** 内核级插件的确认通道。**不给即一个未授信的插件都不加载**（拒绝是默认）。 */
+    pluginTrust?: HostOptions['pluginTrust'];
+    /** 插件加载留痕的去处。不给即写 `stderr`。 */
+    onPluginNotice?: HostOptions['onPluginNotice'];
   } = {},
 ): Promise<T> {
   const home = await tempHome();
+  await options.seed?.(home);
   const host = new ToposHost({
     home,
     /*
@@ -46,6 +63,8 @@ export async function withHost<T>(
       ? {}
       : { maxConcurrentRuns: options.maxConcurrentRuns }),
     ...(options.maxSubprocesses === undefined ? {} : { maxSubprocesses: options.maxSubprocesses }),
+    ...(options.pluginTrust === undefined ? {} : { pluginTrust: options.pluginTrust }),
+    ...(options.onPluginNotice === undefined ? {} : { onPluginNotice: options.onPluginNotice }),
   });
   try {
     return await run(host, home);

@@ -1,6 +1,17 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { appThemePromptDir } from '@topos/plugin-app-theme';
+import { artifactPromptDir } from '@topos/plugin-artifact';
+import { contextPromptDir } from '@topos/plugin-context';
+import { memoryPromptDir } from '@topos/plugin-memory';
+import { skillPromptDir } from '@topos/plugin-skill';
+import { subagentPromptDir } from '@topos/plugin-subagent';
+import { teamPromptDir } from '@topos/plugin-team';
+import { visionPromptDir } from '@topos/plugin-vision';
+import { workPromptDir } from '@topos/plugin-work';
+import { workflowPromptDir } from '@topos/plugin-workflow/node';
+
 /**
  * **桌面宿主自带的提示词节**所在目录。
  *
@@ -19,5 +30,46 @@ export const HOST_PROMPTS_DIR = path.resolve(
   'prompts',
 );
 
-/** 传给 `openWorkspaceContext` 的形态。内置节仍然照常装，这是**追加**不是替换。 */
-export const HOST_PROMPT_DIRS = [{ dir: HOST_PROMPTS_DIR }] as const;
+/**
+ * 传给 `openWorkspaceContext` 的形态。内置节仍然照常装，这是**追加**不是替换。
+ *
+ * 八块能力搬出 core 之后，它们那几节提示词**跟着各自的包走**——核心的 `prompts/`
+ * 里已经只剩恒启用的那七节。目录**无条件加**，开关只在标志那一侧
+ * （`run-wiring.ts` 的 `promptContext.flags`）。
+ *
+ * **两个方向的失败形态刚好相反，而只有一个是响的**：
+ *
+ *  - 目录加了、标志没声明 → `assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`，
+ *    整份系统提示词当场装不出来。**响的**，跑一遍就知道。
+ *  - 标志声明了、目录没加 → 那一节压根不在装配面里，于是**一个字都不报**：
+ *    模型手里有 `work_create` / `subagent_start` / 黑板两件套，却从没被告知过。
+ *    工作项、子代理、团队三块搬过来时正是这么漏的（变异检验逮到的）。
+ *    `test/prompt-dirs.test.ts` 那条用例从此把两边绑在一起。
+ *
+ * **一律用各包导出的 `xPromptDir()`，不要自己拼 `{ dir }`**：那个函数带着
+ * `origin: { kind: 'plugin' }`，缺了它就按核心来源算，允许区间从 [50, 89] 松成
+ * [0, 99]——插件的节于是插得到安全约束节之前，而没有任何一处报错。
+ */
+export const HOST_PROMPT_DIRS = [
+  { dir: HOST_PROMPTS_DIR },
+  workPromptDir(),
+  workflowPromptDir(),
+  subagentPromptDir(),
+  teamPromptDir(),
+  memoryPromptDir(),
+  contextPromptDir(),
+  artifactPromptDir(),
+  skillPromptDir(),
+  /*
+   * 视觉两节（`54-vision.md` / `55-image-gen.md`）。目录同样**无条件加**，两个标志由
+   * `visionPromptFlags` 从「组合根到底给没给那个端口、端口上有哪几个方法」算出来——
+   * 没指定视觉档案的机器上两个标志都是假，两节一个字都不进提示词。
+   */
+  visionPromptDir(),
+  /*
+   * 外观那一节（`58-app-theme.md`）。目录同样**无条件加**，标志由
+   * `appThemePromptFlags` 从「组合根到底给没给那个配置键」算出来——关掉这一块的
+   * 机器上标志为假，那一节一个字都不进提示词，而模型手里也确实没有那四件工具。
+   */
+  appThemePromptDir(),
+] as const;

@@ -5,6 +5,8 @@ import {
   type InputOutcome,
   type WorkspaceContext,
 } from '@topos/core';
+import { artifactLibraryFor } from '@topos/plugin-artifact';
+import { workspaceSkillSource } from '@topos/plugin-skill';
 
 import {
   listNamedDirs,
@@ -20,6 +22,7 @@ import {
   asRecord,
   optionalString,
   parseJsonRpc,
+  requiredBoolean,
   requiredString,
   requiredText,
   rpcFailure,
@@ -33,15 +36,18 @@ import {
   revealArtifact,
   searchLibrary,
 } from './library-rpc.js';
-import { auditPluginText, readEnabledSet, shouldLaunch, writeEnabledSet } from './plugin-state.js';
+import { handleCapability } from './capability-rpc.js';
+import { doctorCheck } from './doctor-check.js';
+import { profileFromParams } from './model-doc.js';
+import { runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
+import { approveKernelPlugin, listKernelPlugins } from './kernel-trust.js';
 import { saveUploadFor } from './uploads.js';
-import { enforcementOf } from './plugin-tools.js';
-import { discoverPlugins, manifestTextOf } from './plugins.js';
-import { readVisionId, setVisionModel } from './vision.js';
-import type { DesktopAppearance } from './desktop-config.js';
-import type { StoredSkin } from './desktop-skins.js';
+import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
+import { readImageGenId, readVisionId, setImageGenModel, setVisionModel } from './vision.js';
+import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
+import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
-import type { JsonRpcRequest, JsonRpcResponse, ModelProfile, SandboxOption } from './types.js';
+import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
 export async function dispatchControl(host: ToposHost, raw: unknown): Promise<JsonRpcResponse> {
@@ -93,6 +99,18 @@ const METHODS: Record<string, MethodHandler> = {
    * 而代码没兑现它。
    */
   'desktop.remember-name': (host, params) => host.rememberName(requiredText(params, 'displayName')),
+  /*
+   * **自动压缩这一档**：知道上下文窗口就压（`run-wiring.ts` 的 `contextConfigOf`），
+   * 这里是用户把它关掉的那条路。
+   *
+   * 它从前是环境变量 `TOPOS_CONTEXT_AUTO_COMPACT`、且不拨即关——桌面客户端的用户
+   * 不会去设环境变量，那等于这个功能永远不发生。搬进桌面配置之后读那一侧不必再加
+   * 方法：`desktop.settings` 回的就是整份 `DesktopConfig`，这一格跟着一起出去。
+   *
+   * 与 `model.set-vision` 同一条路子直接写盘，不经 `ToposHost` 的方法：那份文件
+   * 已经顶到有效行上限，而这一下没有任何只有宿主实例才知道的东西。
+   */
+  'desktop.remember-auto-compact': (host, params) => rememberAutoCompact(host, params),
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
@@ -108,7 +126,7 @@ const METHODS: Record<string, MethodHandler> = {
   'session.answer': answerFrom,
   'model.list': (host) => host.listModels(),
   'model.upsert': (host, params) =>
-    host.upsertModel(profileOf(params), optionalString(params, 'apiKey')),
+    host.upsertModel(profileFromParams(params), optionalString(params, 'apiKey')),
   'model.select': (host, params) => host.selectModel(requiredString(params, 'profileId')),
   /*
    * 视觉模型**单独指定**：它是另一次外发（把哪张截图发给谁），不该跟着主力模型走。
@@ -119,6 +137,17 @@ const METHODS: Record<string, MethodHandler> = {
     const raw = optionalString(params, 'profileId');
     await setVisionModel(host.process.docs, raw ?? null);
     return { visionId: raw ?? null };
+  },
+  /*
+   * 生图模型是**并列的第二格**，不是视觉那格的别名：能识图的模型一般也能生图不成立
+   * （Claude 全系不生图；GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点）。
+   * 合成一格的后果是设置页显示「已配置」，而第一次生图返回 404。
+   */
+  'model.image-gen': async (host) => ({ imageGenId: await readImageGenId(host.process.docs) }),
+  'model.set-image-gen': async (host, params) => {
+    const raw = optionalString(params, 'profileId');
+    await setImageGenModel(host.process.docs, raw ?? null);
+    return { imageGenId: raw ?? null };
   },
   /*
    * **不留一个半吊子的关停。**
@@ -159,8 +188,76 @@ const METHODS: Record<string, MethodHandler> = {
     ],
     handleLibrary,
   ),
-  ...bindMethods(['plugin.list', 'plugin.audit', 'plugin.enable', 'plugin.disable'], handlePlugin),
-  ...bindMethods(['team.list', 'team.blackboard.read'], handleTeam),
+  /*
+   * **内核级插件的授信门禁**（D7 在桌面上的那一屏）。
+   *
+   * 这里曾经还有四条 `plugin.list` / `plugin.audit` / `plugin.enable` / `plugin.disable`
+   * ——沙箱插件（独立进程、按能力声明关着跑，「启用」是开一个开关）那一路。整条机制
+   * 已经退役：「只有一种插件」的裁决之后，那四条描述的是一个不存在的差别。
+   *
+   * 列与批分成两条方法，因为它们的副作用差着量级：列**一行插件代码都不执行**
+   * （发现与 import 是两件事，这正是门禁存在的前提），批则会把一份三方代码
+   * 拉进本进程。合成一条"带 approve 参数的方法"等于让那个区别取决于一个布尔。
+   *
+   * 它**不是** agent 的 `ask`：那条通道要等一次运行的应答通道建起来才存在，而加载
+   * 必须在造 agent 之前；更根本的是这道闸防的正是模型自己（`kernel-trust.ts` 文件头）。
+   */
+  'plugin.kernel.list': (host) => listKernelPlugins(host),
+  'plugin.kernel.approve': (host, params) =>
+    approveKernelPlugin(host, requiredString(params, 'id'), requiredString(params, 'digest')),
+  /*
+   * 能力块那一半。**与 `plugin.kernel.*` 分开**：极性相反（缺省全开 vs 缺省不加载）、
+   * 装载方式不同（编译期链接 vs 运行时发现），而最要紧的是**那两下不是同一种动作**
+   * ——拨一个能力块是可来回拨的偏好（下次运行生效），批一个内核插件是一次不可逆的
+   * 授信（当场 `import`，而 ESM 没有卸载）。理由写在 `capability-rpc.ts` 的文件头。
+   */
+  ...bindMethods(['capability.list', 'capability.set'], handleCapability),
+  /*
+   * 可观测性四件套（`topos-observability` §8）。
+   *
+   * 都**跨会话 / 跨工作区读盘**，与"当前选中哪个工作区"无关（`run.inspect` 与
+   * `session.replay` 除外，它们得知道去哪个工作区找那条会话），所以不走
+   * `workspaceOf` 那条前置。
+   */
+  'stats.overview': (host, params) => statsOverview(host, foldOptionsOf(params)),
+  'doctor.check': (host) => doctorCheck(host),
+  'run.inspect': (host, params) =>
+    runInspect(host, {
+      sessionId: requiredString(params, 'sessionId'),
+      runId: requiredString(params, 'runId'),
+      workspaceId: optionalString(params, 'workspaceId'),
+    }),
+  // 一条会话摊成它的每一次运行。与 `run.inspect` 的区别是**主分组**：那个按 `runId`
+  // 取一次，这个把整条对话铺开——用户挑的是"哪次对话"，而不是一个他从没见过的运行标识。
+  'session.replay': (host, params) =>
+    sessionReplay(host, {
+      sessionId: requiredString(params, 'sessionId'),
+      workspaceId: optionalString(params, 'workspaceId'),
+    }),
+  ...bindMethods(
+    ['team.list', 'team.current', 'team.select', 'team.read', 'team.blackboard.read'],
+    handleTeam,
+  ),
+  /*
+   * 装一份技能。**两条来路，一个落点**（`<AGENT_HOME>/skills`，见 `skill-install-rpc.ts`）。
+   *
+   * `force` 缺省是 `false`：**同名不静默覆盖**。技能是用户自己攒的东西，一次手滑的
+   * 重装把他改过的正文抹掉，盘上不留任何痕迹。要覆盖得客户端显式说出来——而客户端
+   * 那一侧要先问过人（界面上是一个必须勾的确认）。
+   */
+  'skill.install-archive': (host, params) =>
+    installSkillArchive(host, {
+      name: requiredString(params, 'name'),
+      bytes: requiredString(params, 'bytes'),
+      force: params.force === true,
+      as: optionalString(params, 'as'),
+    }),
+  'skill.install-dir': (host, params) =>
+    installSkillFromDir(host, {
+      source: requiredString(params, 'source'),
+      force: params.force === true,
+      as: optionalString(params, 'as'),
+    }),
 };
 
 function bindMethods(
@@ -218,6 +315,21 @@ function submitFrom(host: ToposHost, params: Record<string, unknown>): Promise<u
     // 会话级的模型选择：界面上那个下拉挑的是这一段对话用它，不改全局默认。
     optionalString(params, 'modelProfileId'),
   );
+}
+
+/**
+ * 拨一下自动压缩，**回执给这一档的新值**——界面据它把开关画对，不必再查一次。
+ *
+ * 写的是合并写入（`writeDesktopConfig` 自己就是合并的）：只拨这一格不该把称呼、
+ * 主题或上次开的工作区抹掉。
+ */
+function rememberAutoCompact(
+  host: ToposHost,
+  params: Record<string, unknown>,
+): { readonly autoCompact: boolean } {
+  const enabled = requiredBoolean(params, 'enabled');
+  writeDesktopConfig(host.process.home, { autoCompact: enabled });
+  return { autoCompact: enabled };
 }
 
 function interruptFrom(host: ToposHost, params: Record<string, unknown>): { ok: true } {
@@ -283,12 +395,21 @@ function assertSeqUntouched(host: ToposHost, before: Map<string, number>): void 
   }
 }
 
+/**
+ * 这一次用哪一档沙箱。
+ *
+ * **缺省是 `workspace-write`，不是词汇表的第一项、更不是最宽的那一项**：不受限
+ * 执行必须是调用方打出来的字，不是我们送的（与命令行 `TOPOS_SANDBOX_MODE` 的
+ * 缺省同一条理由）。词汇表本身在 `types.ts`，这里只做校验。
+ */
 function sandboxOf(params: Record<string, unknown>): SandboxOption {
   const value = optionalString(params, 'sandboxMode') ?? 'workspace-write';
   if (!(SANDBOX_OPTIONS as readonly string[]).includes(value)) {
-    throw new HostError('INVALID_PARAMS', 'sandboxMode 只能是 read-only 或 workspace-write。', {
-      rpcCode: -32602,
-    });
+    throw new HostError(
+      'INVALID_PARAMS',
+      `sandboxMode 只能是 ${SANDBOX_OPTIONS.join(' / ')} 之一。`,
+      { rpcCode: -32602 },
+    );
   }
   return value as SandboxOption;
 }
@@ -313,23 +434,6 @@ function inputOutcomeOf(
   return value;
 }
 
-function profileOf(params: Record<string, unknown>): ModelProfile {
-  const fill = params.fillUsage;
-  return {
-    id: requiredString(params, 'id'),
-    displayName: requiredString(params, 'displayName'),
-    baseUrl: requiredString(params, 'baseUrl'),
-    model: requiredString(params, 'model'),
-    fillUsage: Array.isArray(fill)
-      ? fill.filter((item): item is string => typeof item === 'string')
-      : [],
-    ...(typeof params.contextWindow === 'number' ? { contextWindow: params.contextWindow } : {}),
-    ...(params.usageScope === 'cache-included' || params.usageScope === 'cache-excluded'
-      ? { usageScope: params.usageScope }
-      : {}),
-  };
-}
-
 async function handleAsset(
   host: ToposHost,
   method: string,
@@ -344,7 +448,9 @@ async function handleAsset(
    * **列与读都走工作区上下文的来源，不直接扫目录。**
    *
    * 技能与专家是三层叠起来的（包自带 → 用户级 `~/.topos/skills` → 工作区级），
-   * 而模型那一侧读的正是 `workspace.skills`。这里从前直接扫工作区目录，于是
+   * 而模型那一侧读的正是 `workspaceSkillSource(workspace)`（技能外置之后那三层住在
+   * `@topos/plugin-skill` 里，core 的 `WorkspaceContext.skills` 已经没了）。
+   * 这里从前直接扫工作区目录，于是
    * **界面比模型少看见一大批**：包自带的五个技能、用户装的那些，一个都不显示。
    *
    * 那不会报错，只是界面在说谎——用户以为自己没有技能，模型却在用它们；
@@ -354,7 +460,7 @@ async function handleAsset(
    */
   if (action === 'list') {
     if (kind === 'skill') {
-      return describedList(workspace.skills);
+      return describedList(workspaceSkillSource(workspace));
     }
     if (kind === 'workflow') {
       /*
@@ -432,7 +538,7 @@ async function loadAsset(
   name: string,
 ): Promise<string | null> {
   if (kind === 'skill') {
-    return workspace.skills.load(name);
+    return workspaceSkillSource(workspace).load(name);
   }
   if (kind === 'expert') {
     return workspace.experts.load(name);
@@ -462,84 +568,21 @@ async function handleLibrary(
     optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
   );
   if (method === 'library.search') {
-    return searchLibrary(workspace.artifacts);
+    // 工作区根一起递进去：没有它就答不出「交付目录里那个文件还在不在」。
+    return searchLibrary(artifactLibraryFor(workspace), workspace.scope.root);
   }
   const id = requiredString(params, 'id');
   if (method === 'library.explain') {
-    return explainArtifact(workspace.artifacts, id);
+    return explainArtifact(artifactLibraryFor(workspace), id);
   }
   if (method === 'library.reveal') {
     return revealArtifact(workspace, id);
   }
-  const payload = await retrieveArtifact(workspace.artifacts, id);
+  const payload = await retrieveArtifact(artifactLibraryFor(workspace), id);
   if (retrieveHasUrlField(payload)) {
     throw new HostError('CONTRACT', '取回契约不得含 URL 字段。');
   }
   return payload;
-}
-
-async function handlePlugin(
-  host: ToposHost,
-  method: string,
-  params: Record<string, unknown>,
-): Promise<unknown> {
-  const docs = host.process.docs;
-  const pluginId = optionalString(params, 'id');
-  if (method === 'plugin.list') {
-    /*
-     * **自带的与用户装的合成一份**（`discoverPlugins`）。
-     *
-     * 此前这里只扫用户目录，于是插件页永远是 No data——而随包发的那个示例插件躺在
-     * 磁盘上没人知道。示例存在的意义就是被看见、被照抄。
-     */
-    const enabled = await readEnabledSet(docs);
-    const found = await discoverPlugins(host.process.layout.pluginsDir, enabled);
-    return found.map((one) => ({
-      id: one.id,
-      enabled: one.enabled,
-      bundled: one.bundled,
-      ...(one.manifest === undefined
-        ? {}
-        : {
-            name: one.manifest.name,
-            description: one.manifest.description,
-            capabilities: one.manifest.capabilities,
-            tools: (one.manifest.tools ?? []).map((tool) => tool.name),
-          }),
-      ...(one.error === undefined ? {} : { error: one.error }),
-    }));
-  }
-  if (pluginId === undefined) {
-    throw new HostError('INVALID_PARAMS', 'id 必须是非空字符串。', { rpcCode: -32602 });
-  }
-  /*
-   * **按发现器解析包根**，不假定它在用户目录下——自带的那份不在那儿。
-   * 此前这里直接按 `<home>/plugins/<id>` 去读，于是自带插件列得出来却审计不了，
-   * 用户看到的是「清单读不出来，无法审计，因此不能启用」。
-   */
-  const text = await manifestTextOf(host.process.layout.pluginsDir, pluginId);
-  if (text === undefined) {
-    throw new HostError('PLUGIN_NOT_FOUND', `插件 ${pluginId} 不存在。`);
-  }
-  const audit = await auditPluginText(text);
-  if (method === 'plugin.audit') {
-    /*
-     * 审计不只回清单，还要回**这台机器上哪些声明真的拦得住**。
-     *
-     * 用户点「启用」是一次授权，而授权的前提是知道这份声明有多少是真的。
-     * 出网今天拦不住（`confineEgress` 只有接口没有实现），不说出来的话他的同意
-     * 就建立在一个假前提上——那比没有声明更糟。
-     */
-    return { ...audit, enforcement: enforcementOf(host.process.sandbox, host.process.home) };
-  }
-  const enabled = new Set(await readEnabledSet(docs));
-  if (method === 'plugin.enable') {
-    enabled.add(pluginId);
-  } else {
-    enabled.delete(pluginId);
-  }
-  await writeEnabledSet(docs, enabled);
-  return { id: pluginId, enabled: shouldLaunch(enabled, pluginId) };
 }
 
 function appearancePatchOf(params: Record<string, unknown>): DesktopAppearance {
@@ -581,7 +624,26 @@ function storedSkinOf(params: Record<string, unknown>): StoredSkin {
       surface: requiredString(colors, 'surface'),
       text: requiredString(colors, 'text'),
     },
+    /*
+     * **排版与色调那四组要原样带过去。**
+     *
+     * 界面最自然的一条路是「列出来、改两笔、再存回去」（`pushAppearance` 就是
+     * `desktop.skin.save({ ...state.skin })`）。这里挑不干净的话，用户在设置里动一下
+     * 字号，模型刚给这套主题配的等宽字体就被那次保存悄悄抹掉了——盘上不留痕迹，
+     * 界面上也没有一个字。挑的规矩由插件那一份（`pickThemeExtras`）说了算，
+     * 值合不合规随后由 `writeUserSkin` 判，这里不重写一遍。
+     */
+    ...pickThemeExtras(params),
   };
+}
+
+/**
+ * 日界的时区偏移。**由客户端给，不在这一层读机器状态**——折叠是纯函数，
+ * 宿主读一次本机时区就等于同一份日志在两台机器上给出不同的连续天数。
+ */
+function foldOptionsOf(params: Record<string, unknown>): { timeZoneOffsetMinutes?: number } {
+  const offset = params.timeZoneOffsetMinutes;
+  return typeof offset === 'number' ? { timeZoneOffsetMinutes: offset } : {};
 }
 
 function failWorkspace(): never {

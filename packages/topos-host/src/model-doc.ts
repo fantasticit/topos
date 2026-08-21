@@ -14,11 +14,13 @@ import {
   selectModelProfile,
   writeSystemConfig,
   type ListedModelProfile,
+  type ModelProfile,
   type ModelProfileDoc,
 } from '@topos/core';
 import type { DocStore } from '@topos/core';
 
 import { HostError } from './errors.js';
+import { requiredString } from './json-rpc.js';
 
 export {
   listModelProfiles as listProfiles,
@@ -74,4 +76,66 @@ export function currentTransportParts(doc: ModelProfileDoc): {
     throw new HostError('MODEL_NOT_CONFIGURED', '没有可用的当前模型档案。', { rpcCode: -32003 });
   }
   return { profile: current.profile, apiKey: current.apiKey };
+}
+
+/**
+ * 上下文窗口（token）。**没给就是没给**——那是今天所有既有档案的形态，
+ * 也是「整块不装」的入口。
+ *
+ * 给了却不是正整数就当场拒，不静默丢：丢掉的话 `config.json` 里会留下一个
+ * 看着已配好、实则永远不生效的数，用户以为自己开好了上下文管理，而它一句话都不会说。
+ * 运行那一侧还有一道同样的判（`run-driver.ts` 的 `contextConfigOf`），因为这份文件
+ * 用户手改得到，而 core 对非正整数是**装配期抛**——那会把每一次运行都带走。
+ */
+function contextWindowOf(value: unknown): { readonly contextWindow?: number } {
+  if (value === undefined) {
+    return {};
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new HostError('INVALID_PARAMS', 'contextWindow 要一个正整数 token 数。', {
+      rpcCode: -32602,
+    });
+  }
+  return { contextWindow: value };
+}
+
+/**
+ * 每分钟请求数上限。与 `contextWindow` 逐条同理：给了却不是正整数就当场拒，不静默丢
+ * ——丢掉的话配置里会留下一个看着已配好、实则永远不生效的数，而用户以为限流开着，
+ * 直到又一次撞上 429 才发现。
+ */
+function rpmLimitOf(value: unknown): { readonly rpmLimit?: number } {
+  if (value === undefined) {
+    return {};
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new HostError('INVALID_PARAMS', 'rpmLimit 要一个正整数（每分钟请求数）。', {
+      rpcCode: -32602,
+    });
+  }
+  return { rpmLimit: value };
+}
+
+/**
+ * 把 `model.upsert` 的参数解析成一份档案。
+ *
+ * 住在这一层而不是 `control.ts`：那份文件只该管方法表与派发，而"一份档案由哪些
+ * 字段构成、哪些值算合法"是模型档案自己的事——它也已经顶到单文件行数上限了。
+ */
+export function profileFromParams(params: Record<string, unknown>): ModelProfile {
+  const fill = params.fillUsage;
+  return {
+    id: requiredString(params, 'id'),
+    displayName: requiredString(params, 'displayName'),
+    baseUrl: requiredString(params, 'baseUrl'),
+    model: requiredString(params, 'model'),
+    fillUsage: Array.isArray(fill)
+      ? fill.filter((item): item is string => typeof item === 'string')
+      : [],
+    ...contextWindowOf(params.contextWindow),
+    ...rpmLimitOf(params.rpmLimit),
+    ...(params.usageScope === 'cache-included' || params.usageScope === 'cache-excluded'
+      ? { usageScope: params.usageScope }
+      : {}),
+  };
 }

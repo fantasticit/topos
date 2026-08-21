@@ -4,6 +4,7 @@ import { readBootstrap, type BootstrapDeps } from '@topos/core';
 import { readDesktopConfig } from './desktop-config.js';
 
 import { ToposHost } from './host.js';
+import { confirmKernelPlugin } from './kernel-trust.js';
 import { sidecarHello, startListening, type ListeningHost } from './listen.js';
 import { parentPidOf, watchParent } from './parent-watchdog.js';
 import { mintToken } from './token.js';
@@ -142,9 +143,38 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
   });
 }
 
+/**
+ * 桌面宿主的**组合根那一行**：这里是内核级插件的确认通道被接上的唯一位置。
+ *
+ * ## 为什么注入的不是"弹个窗等用户答"
+ *
+ * 这个进程起来的那一刻**一个客户端都还没连上**（壳刚 spawn 完它，webview 还没
+ * 开始加载），此刻没有人可问；而阻塞着等第一个客户端会把启动挂在一个可能永远
+ * 不发生的事件上——壳正在等下面那行 `sidecarHello` 拿端口。
+ *
+ * 于是这条通道是「**兑现一次已经点过的头**」：用户在插件页上按下批准之后，
+ * `plugin.kernel.approve` 记下"哪个 id、哪一份摘要"并当场再装一轮，装配走到授信闸
+ * 时这条通道把那次点头兑现掉。没有对应的一次批准就是 `false`——**拒绝是默认**。
+ * 完整的三条时序裁决与理由写在 `kernel-trust.ts` 的文件头。
+ *
+ * **它刻意不是 agent 的 `ask`**：那条通道要等一次运行的应答通道建起来才存在，
+ * 而插件加载必须在造 agent 之前；更根本的是这道闸防的正是"模型给自己装了个插件"。
+ *
+ * 抽成转出的函数是为了让"这条线真的接上了"测得出来——`startFromArgv` 会真的去开端口。
+ */
+export function createDesktopHost(target: StartupTarget): ToposHost {
+  const host: ToposHost = new ToposHost({
+    home: target.home,
+    userId: target.userId,
+    // 闭包里取 `host`：它在这个箭头被调用时早已赋值（装配是惰性的，见 `kernel-plugins.ts`）。
+    pluginTrust: (request) => confirmKernelPlugin(host, request),
+  });
+  return host;
+}
+
 export async function startFromArgv(argv: readonly string[]): Promise<void> {
   const target = resolveStartup(argv, process.env);
-  const host = new ToposHost({ home: target.home, userId: target.userId });
+  const host = createDesktopHost(target);
   const token = mintToken();
   const listening = await startListening({ host, token });
   process.stdout.write(sidecarHello(listening));
