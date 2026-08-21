@@ -216,6 +216,20 @@ export {
 export { expertsWithPlugins } from './plugin-experts.js';
 
 /**
+ * 已装起来的包 → 它带来的专家包（`topos-expert-market` 第 4、5 步）。
+ *
+ * **必须转出去**：调用点在两个组合根（它们手里才有"这一轮装起来了哪些包"），
+ * 而"去哪儿找清单、名册怎么算、坏一个怎么办"是一条裁决，不是两个宿主各自的口味。
+ */
+export {
+  collectExpertPackages,
+  type CollectExpertPackagesOptions,
+  type ExpertPackageCollection,
+  type LoadedExpertPackage,
+  type RejectedExpertPackage,
+} from './expert-packages.js';
+
+/**
  * 连清单都没读出来的那些。**类型转出去，工厂不转**：宿主要把它们摆进插件页
  * （看不见就修不动），而"去哪个目录扫、怎么算摘要"仍然只有组合根一个答案。
  */
