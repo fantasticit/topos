@@ -231,10 +231,65 @@ const noPlaceholderDomain = {
   },
 };
 
+const { scanCss } = require('./theme-token-patterns.cjs');
+
+/**
+ * no-raw-theme-token：**样式文件里不许写死主题该管的东西**（字体栈、绝对字号）。
+ *
+ * 它是 `rules/frontend-theming.md` 那条「颜色 / 排版只能来自集中 token」的**第一条
+ * 机检**——在此之前那份文件第 6 节自陈的落地方式是两条手工 grep，全靠人记得跑。
+ *
+ * 只在 `.css` 上生效（配置那一侧配一个 `parser`，见 `css-parser.cjs`）。收哪两条、
+ * 为什么颜色本轮不收，写在 `theme-token-patterns.cjs` 的头上。
+ *
+ * `allow` 是一张**存量豁免表**（ratchet，只许缩不许增），按文件路径后缀匹配，
+ * 与 `max-lines` 那份技术债登记表同一条规矩：清干净了就把条目删掉。
+ */
+const noRawThemeToken = {
+  meta: {
+    type: 'problem',
+    docs: { description: '样式里禁止写死字体栈与绝对字号，必须走集中 token' },
+    schema: [
+      {
+        type: 'object',
+        properties: { allow: { type: 'array', items: { type: 'string' } } },
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      raw: '样式里写死了 {{property}}（{{value}}）：{{hint}}（见 rules/frontend-theming.md）。',
+    },
+  },
+  create(context) {
+    const filename = (context.filename || context.getFilename() || '').replace(/\\/g, '/');
+    const allow = (context.options[0] || {}).allow || [];
+    if (allow.some((suffix) => filename.endsWith(suffix))) {
+      return {};
+    }
+    const sourceCode = context.sourceCode || context.getSourceCode();
+    // `sourceCode.parserServices` 而不是 `context.parserServices`：后者在 ESLint 9
+    // 里没了，而这条规则本来就只在装了自定义解析器的地方跑。
+    const positionAt =
+      (sourceCode.parserServices || {}).positionAt || (() => ({ line: 1, column: 0 }));
+    return {
+      Program() {
+        for (const hit of scanCss(sourceCode.getText())) {
+          context.report({
+            loc: positionAt(hit.index),
+            messageId: 'raw',
+            data: { property: hit.property, value: hit.value, hint: hit.hint },
+          });
+        }
+      },
+    };
+  },
+};
+
 module.exports = {
   rules: {
     'no-weak-test': noWeakTest,
     'no-presentation-assertion': noPresentationAssertion,
     'no-placeholder-domain': noPlaceholderDomain,
+    'no-raw-theme-token': noRawThemeToken,
   },
 };

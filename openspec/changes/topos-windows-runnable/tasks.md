@@ -144,8 +144,100 @@ Bash」。根因是第 4 节的改名——**凡是把工具名当数据用的�
 - [ ] 8.20 `topos-app` 的四条用例在 `--coverage` 下超时（不带覆盖率耗时 4.6–5.0s，
       默认超时 5s）。**既有脆弱**，非本次改动引入，但 `pnpm -r run test:coverage` 因此不绿
 
+## 9. 「子进程跑不起来」那一整串（用户真机实测，两人各自耗尽预算）
+
+用户在真机上为了拿一个 `node -v` 试了五种写法；`npm` / `jest` / esbuild / vite
+整条链断掉。裁决是**放宽沙箱、允许子进程 spawn，且子进程必须继承同一套限制**。
+
+### 9.1 调查结论：第一个假设被证伪了
+
+- [x] 9.1 **本仓库没有任何一处禁止子进程创建。** 三个后端只收窄文件写效果
+      （`seatbelt.ts` 的策略正文只有 `(allow default)` + `(deny file-write*)`，
+      bwrap 明确不带 `--unshare-pid`，`windows-acl.ts` 没有 job object），
+      `process-runner.ts` 也不做进程组隔离。全仓 `seccomp` / `job object` /
+      `denySpawn` 零命中。**「放宽」在我们这一侧无处可放**——去查清楚这件事本身
+      就是本节的产出。
+- [x] 9.2 Windows 上 `spawn EPERM` 的机制在**被依赖的那个 runner 里**，而且上游
+      自己把它逐字写进了源码注释（`lib/types/token.js` 的 `setTokenDefaultDaclGrant`）：
+      受限令牌**原样继承用户的默认 DACL**，而那份 DACL 不含任何受限 SID，于是受限
+      进程新建的每一个内核对象（Node 的 stdio 命名管道就是）在创建时过不了
+      `WRITE_RESTRICTED` 的第二遍检查，`ERROR_ACCESS_DENIED` 到 Node 手里就是
+      `spawn EPERM`。上游的修法是把一个**受限 SID** 的全权 ACE 并进令牌的默认 DACL。
+      **这个修法在我们钉死的 `0.1.0-rc.7` 里已经在，且 `AclSandbox.init()` 真的调它。**
+      因此用户那份日志对应的是一个更早的构建（`agent-env.ts` 与 runner 都还没接上的
+      那一版）。**这条在 macOS 上验不了，只能靠读上游源码断言。**
+- [x] 9.3 **`PATHEXT` 缺席才是那五次试错的根因**，而它在**我们**的环境表里。
+      PowerShell 判断一个文件是「应用程序」还是「文档」，唯一依据是它的扩展名在不在
+      `PATHEXT` 里（`NativeCommandProcessor.IsExecutable`）。这张表里没有 `PATHEXT`，
+      于是 `node.exe` 被判成**文档**，PowerShell 改走 `UseShellExecute` 去「打开」它
+      ——**那条路无法重定向 stdout**。用户实测到的三条由此全部落地，一条不剩：- `& "C:\…\node.exe" -v` → 退出码 0、输出为空（ShellExecute 拿不回 stdout）；- `… | Out-String` → `无法在管道中间运行文档: node.exe`（就是这条判定的报错原文）；- `Start-Process` → `Access is denied`（ShellExecute 在受限令牌下被拒）。
+      而第五种写法 `ProcessStartInfo` 之所以能拿到版本号，正因为它**绕开了 PowerShell
+      的命令发现**。同一个缺席还解释 `'jest' is not recognized`：`.bin` 下的入口全是
+      `.cmd`，按裸名解析同样要过 `PATHEXT`。
+      **这条只在真 Windows 上能最终确认；上面是按 PowerShell 的公开行为推的。**
+
+### 9.2 落地
+
+- [x] 9.4 Red → Green：环境表补 `PATHEXT`（Windows 缺省值，宿主配过以宿主为准）、
+      `COMSPEC`（由 `SystemRoot` 确定性构造，不去 `PATH` 里搜）、`PSModulePath`
+      （只给系统那一条，不整表继承宿主的）、以及六个**只有宿主知道**的机器事实键
+      （`PROCESSOR_ARCHITECTURE` / `NUMBER_OF_PROCESSORS` / `ProgramData` /
+      `ProgramFiles` / `ProgramFiles(x86)` / `CommonProgramFiles`）。
+      判据仍是 D-W4 那条：**键逐个列名，目录要有证据**。
+      变异三次（删 `PATHEXT`、`COMSPEC` 落点写错、删六个拷贝键），分别红 2 / 1 / 1 条。
+- [x] 9.5 Red → Green：**子进程继承同一套限制**的跳闸用例
+      （`test/exec/child-inheritance.test.ts`）。包装层的充分必要条件只有一条——
+      **载荷必须整条落在启动器的载荷位**，而不是「只包 argv[0]、参数跟在后面」。
+      后者在四个后端上都能跑通、也不会有任何既有断言变红，却会让 `sh -c "…"` 里
+      派生的每一层都跑在限制之外。四个后端各两条确定性用例（逐 token 原样 + shell
+      字符串不被展开），外加**真内核**的端到端两条：经 `Bash` 工具跑，壳再派生一层
+      去写工作区之外照样被拦、写工作区之内照样放行。
+      变异三次（Seatbelt 只包第一层、windows-acl 只包第一层、Seatbelt 策略去掉
+      `(deny file-write*)`），分别红 4 / 2 / 1 条。
+- [x] 9.6 「怎么调」的裁决：**放在命令工具的描述里**（`Dialect.description`）。
+      三条候选各自被否掉的理由记在 `test/tools/powershell-dialect.test.ts` 文件头：
+      工具层封装被 D-W1「不做命令文本翻译层」直接挡住；提示词那七节是跨平台共享且
+      全部恒启用的，为一条平台方言重新撑开刚清空的 `PROMPT_FLAG_NAMES` 不划算；
+      `TOPOS_RUNTIMES` 是机器可解析的键值串，掺进散文就不是那个东西了。
+      描述新增三句：不要再套 `cmd /c`、`npm`/`npx`/`.bin` 是批处理、写文件的编码坑。
+      顺带修掉描述里一个**指向不存在参数**的说法（原文让模型「传 path 参数」换目录，
+      而这个工具的入参只有 `command` 与 `timeoutMs`）。变异三次，各红 1 条。
+
+### 9.3 放宽 spawn 之后**不会**自动消失的（逐条核实）
+
+| 用户实测到的                                           | 现在怎样                                                                                                                                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `node -v` 找不到（PATH 里没有 nodejs / System32）      | **已消失**：`buildAgentProcessEnv` 无条件加 `System32`，并探测宿主 `PATH`                                                                                                      |
+| `&` 调用退出码 0、输出为空                             | **应已消失**（9.3 的 `PATHEXT`）——**真机未复验**                                                                                                                               |
+| `无法在管道中间运行文档: node.exe`                     | 同上                                                                                                                                                                           |
+| `Start-Process` → `Access is denied`                   | **仍在，且是契约**：ShellExecute 在受限令牌下不可用，改用 `&` 或 `ProcessStartInfo`                                                                                            |
+| `cmd /c` 嵌套引号把路径和参数粘一起                    | **仍在**（cmd 的解析规则），已写进工具描述劝阻套壳                                                                                                                             |
+| `.npmrc` 写中文路径变 `??`                             | **仍在**（模型自己选的 `-Encoding ASCII`），已写进工具描述                                                                                                                     |
+| `Set-Content -Encoding UTF8` 带 BOM 让 Python 解析失败 | **仍在**（5.1 的行为），已写进工具描述                                                                                                                                         |
+| `Add-Type` 内联 C# 时中文路径跨进程编码坏              | **仍在**，工具层管不到（模型自己起的第二个进程），**未处理**                                                                                                                   |
+| `node_modules/.bin/*.cmd` 解析不了                     | **应已消失**（`PATHEXT`）——真机未复验                                                                                                                                          |
+| npm 默认 cache 在 `AppData\Local` → `EPERM`            | **仍在**：那个目录在两种受限模式下都不可写，见「已知口子」                                                                                                                     |
+| `Get-NetTCPConnection` 返回空                          | **可能已消失**（补了 `PSModulePath`）——**真机未复验，机制未确证**                                                                                                              |
+| `child_process.spawn` / `fork` → `EPERM`               | 上游 rc.7 已修（9.2）——**真机未复验**                                                                                                                                          |
+| Python 子进程往工作区子目录写被拒                      | **未复现、机制未确证**：`workspace-write` 下工作区整棵树都带写授权，硬链接与 Everyone 那两条既有边界都解释不了「PowerShell 建得了目录、Python 写不进去」。**不编，留着等真机** |
+
 ## 已知口子
 
+- **Windows 上没有沉浸式标题栏**（2026-08-19 记；用户点名要，本轮明确不做）。
+  macOS 那一半已落地并真机验过（`titleBarStyle: Overlay` + `hiddenTitle`，红绿灯安全区，
+  release 应用截图确认）。Windows 上 `titleBarStyle` / `hiddenTitle` 在 `tauri-runtime-wry`
+  里**只在 `#[cfg(target_os = "macos")]` 下被消费**，所以那两个键在 Windows 上等于没写。
+  要做只有 `decorations: false` + **自绘窗控**一条路，而本仓没有自绘窗控。
+  **不做的理由是验不了**：没有 Windows 机器实测的自绘窗控，做错了不是"不够沉浸"，
+  是**窗口关不掉**——而本轮已经因为二进制格式的事返工过一次 Windows 包。
+  `packages/topos-desktop/test/window-chrome.test.ts` 里有一条跳闸用例钉住
+  `decorations` 不许为 false；要动这一条，得先把自绘窗控连同它的用例一起补上。
+- **拖拽没有端到端验证**。`data-tauri-drag-region` 在、`drag.js` 是无条件注入的内置脚本、
+  ACL 已授权（见下条），三条证据链完整，但没有真的用鼠标把窗口拖起来过。
+- **`core:default` 不含 `core:window:allow-start-dragging`**（已修，记在这里是因为它无声）。
+  标题栏一透明、拖拽区一加，`invoke('plugin:window|start_dragging')` 会被 ACL 直接拒掉，
+  **界面上没有任何提示**——表现是"标题栏没了、窗口也拖不动"，而双击最大化反而是好的。
+  已补授权并加跳闸用例。同类的 ACL 遗漏都是这个形态：功能静默失效，没有一行日志。
 - **`env` 那条接线没有机检**。`buildAgentProcessEnv` 在非 win32 上返回空表，而空表正是接线之前的行为，于是开发机上任何断言都分不出「传了」和「没传」。壳那条有（`topos-host/test/agent-shell-wire.test.ts`，变异验过），环境这条只能等真 Windows。
 - **PowerShell 退出码与强杀语义未验证**（第 7.4 条）。
 - **改名的连带面可能还没扫干净**：已知修的是代码四处 + 专家配置 + 界面标签（第 4b 节）。
@@ -161,3 +253,24 @@ Bash」。根因是第 4 节的改名——**凡是把工具名当数据用的�
 - 无 CI，第 7 节全靠开发者机器；skip 掉的测试等于没有门禁。
 - Grep 正则在 Windows（JS `RegExp`）与 Unix（POSIX BRE）之间语义不同，本阶段仅文档化。
 - Unix 侧空 PATH 的欠账本 change 不修。
+- **工具表（名字与描述）不进会话日志**。「模型可见即已记录」在工具描述这一层从来
+  没有落实：系统提示词有 `recordSystemPrompt`、模型名有 `run.model`，工具表**一条
+  事件都没有**。第 9.6 节把「怎么调」放进描述，等于往这个未记录的通道里又加了几百
+  字节——**这条缺口不是本次引入的，但本次把它变重了**。要还，得加一条记工具表指纹
+  （名字 + 描述 + schema）的事件，与 `recordSystemPrompt` 同形。
+- **npm 在受限模式下装不了东西**：默认 cache 在 `%LOCALAPPDATA%\npm-cache`，
+  两种受限模式都不给那棵树写授权，于是 `npm install` 必然 `EPERM`。唯一确定可写的
+  两处是**工作区**与 **runner 开的那个私有临时子目录**，而后者的路径在构造环境表时
+  还不存在（runner 自己现开的），前者要把 `workspaceRoot` 传进 `buildAgentProcessEnv`
+  ——两个宿主都要跟着改。本轮**没做**，如实记着：这条不随 `PATHEXT` 一起消失。
+- **超时 / 中止只杀直接子进程**（`process-runner.ts` 文件头第 3 条早已记着）。
+  放宽子进程之后这条从「理论局限」变成「常态」：一条挂住的 `npm install`，我们
+  SIGKILL 掉壳之后整棵孙进程树照跑，而且**因为它们还攥着 stdio 管道，`close` 事件
+  也迟迟不来**，工具调用挂在那儿。根治要 `detached: true` + `kill(-pid)`，代价是
+  受限进程从此不在我们的进程组里——**得同时补一条「我们死它也死」的链**（bwrap 有
+  `--die-with-parent`、Windows 那个 runner 有 kill-on-close job，Seatbelt 什么都没有），
+  否则 Ctrl-C 会留下一串孤儿沙箱进程。本轮**没做**：它是一次独立的、有真实回归风险
+  的改动，不该跟在一次环境表修复后面搭车。
+- **9.3 那张表里标「真机未复验」的每一行都还是推断**。开发机是 macOS，PowerShell
+  的命令发现、受限令牌下的对象创建、`PSModulePath` 与模块自动加载，三件事一件都
+  跑不了。第 7 节那四条真机验收因此又多了三个条目。

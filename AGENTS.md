@@ -18,22 +18,38 @@
 
 **Topos 是一个通用 agent 运行时。** 名字取自希腊语 τόπος（场所），亦即 Grothendieck 的拓扑斯——一个自带内蕴逻辑的独立世界。
 
-它**领域无关**：不含、也不得含任何宿主业务的概念（有三条跳闸用例守着）。两个包都按可独立发布配置。
+它**领域无关**：不含、也不得含任何宿主业务的概念（有三条跳闸用例守着）。
 
-### 两个包
+### 包与组合根
 
-- `@topos/core`（`packages/topos-core`）——协议、地基与运行时。
-- `@topos/cli`（`packages/topos-cli`）——命令行宿主，协议的第一个真实消费者。
+十六个包，但**组合根只有两个**——这个区别比包的数量重要得多：
+
+- `@topos/core`（`packages/topos-core`）——协议、地基与运行时。**它自己不 `new` 任何接缝实现。**
+- `@topos/cli`（`packages/topos-cli`）——**组合根之一**，命令行宿主，协议的第一个真实消费者。
+- `@topos/host`（`packages/topos-host`）——**组合根之二**，桌面宿主（sidecar 进程）。
+- `@topos/app`（`packages/topos-app`）——桌面界面（React，跑在 webview 里）。
+- `topos-desktop`（`packages/topos-desktop`）——Tauri 薄壳，领域 API 一律走 sidecar。
+- `@topos/doctor`（`packages/topos-doctor`）——**不是宿主**，是自己不具体化任何接缝的共享库（`ProcessContext` 由调用方传入）。切成 `.` 与 `./node` 两个入口，好让 webview 里的 app 也引得动纯函数那一半。
+- **十个插件包**（`topos-pluggable-core`）：`@topos/plugin-work`（工作项树，另外几块的地基）、`@topos/plugin-subagent`、`@topos/plugin-team`、`@topos/plugin-workflow`、`@topos/plugin-memory`、`@topos/plugin-context`、`@topos/plugin-artifact`、`@topos/plugin-skill`、`@topos/plugin-app-theme`、`@topos/plugin-vision`。**其中九个进 `CAPABILITY_BLOCKS`（缺省全开、界面上关得掉），`@topos/plugin-vision` 刻意不进**——它的开关早就在「设置 → 模型」那一屏，再给一格就有两个都能让 `image_describe` 消失的地方，而界面说不出这次是哪一个在起作用。**它们与 core 同进程、同信任级**，经 `@topos/core/extension` 把投影规则、拦截器、执行体挂回来，经 `AgentConfig` 的 `toolExtensions` / `agentExtensions` / `extensions` 由组合根装配。横向依赖只有两条，都是单向的：`team → subagent`（「成员不许派子代理」这条规矩的主人是团队）、`{subagent,team,workflow,context} → work`（工作项是它们的账本）。
+
+**两个组合根装的东西本来就不一样**（例如命令行没有上下文管理、团队管理面与工作项执行体，桌面端没有预览提供方）。这不是缺陷，是宿主自己的装配决定。
 
 ### 骨架概念（改任何东西之前先弄懂这几条）
 
 - **四层作用域**：用户 → 工作区 → 会话 → 运行。**生命周期挂在作用域上**，引用只许向上。
-- **能力接缝**（`llm` / `workspaceFs` / `subprocess` / `sandbox` / `approval` / `memory` / `spill` / `subagent` / `store`）——**组合根是唯一把接缝具体化的地方**。别处 `new` 一个实现，配置项就成了摆设。
+- **能力接缝**——**组合根是唯一把接缝具体化的地方**。别处 `new` 一个实现，配置项就成了摆设。真正用 `defineService` 注册的是**十个键**（唯一真相在 `composition/seams.ts`，改这里之前先去核对）：
+
+  `store.docs` · `store.blobs` · `path.resolver` · `prompt.fs` · `exec.sandbox` · `preview.seam` · `tools.workspaceFs` · `exec.runner` · `exec.searchRunner` · `model.transport`
+
+  **子进程是两个接缝不是一个**（`exec.runner` 穿沙箱、`exec.searchRunner` 不穿），存储同理。
+  **`approval` / `memory` / `spill` / `subagent` 不是接缝**——`approval` 是 `AgentConfig` 上的配置字段，其余三个已经是**插件自己配置口袋里的键**（`extensions['topos.memory']` 一类）。有一个 `SubagentSeam` 类型，但**从未被注册、零实现零消费者**。把它们当接缝会导致"换个实现就行"这种错误判断。
+  **`preview.seam` 是本仓唯一一个把"能力块外置"做对了的样板**：定义在 core、提供方由宿主传、**缺省一个都不接**、不接的结果是明确的降级而不是错误。要找参照，是它。
+
 - **三个事件域**：会话事件（持久事实）、agent 事件（瀑布式拦截点）、能力事件。
 - **「模型可见即已记录」**：凡是进入模型请求的东西，都必须能从会话日志重建。**投影不得凭空拼接**——包裹文本必须写在事件里，不能在投影时拼上去。
 - **存储三个面**：`EventStore`（只追加）、`BlobStore`（内容寻址）、`DocStore`（可变的具名小文档，原子写）。
 - **协议 v1 已冻结**：主版本拒收、次版本照收、未知事件走逃生舱。加东西只准抬次版本。
-- **工作项树**是清单、后台作业、跨会话任务的**同一个机制**，不是三套。
+- **工作项树**是清单、后台作业、跨会话任务的**同一个机制**，不是三套。它住在 `@topos/plugin-work`；`assignee` 是 `self | job | user | ExtensionAssignee`，能力块自带的执行者一律走信封，`dispatchKeyOf` 是执行体注册表的键空间。
 
 设计的完整论证在 `openspec/changes/topos-core-foundation/design.md`（这是总体架构，改动之前先读它）。
 
