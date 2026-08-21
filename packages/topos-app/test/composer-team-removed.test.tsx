@@ -12,6 +12,12 @@
  *
  * 因此这份用例**只钉入口不在了**，不碰 `TeamBoard` 与子代理那一侧。混着钉的话，
  * 下次有人恢复运行时展示会被这里误伤。
+ *
+ * ## 「还剩哪条路」由 `composer-team.test.tsx` 守着
+ *
+ * 这份用例全是否定断言，它单独立不住——把 `teamPicker` 从 `AppComposer` 上整个删掉，
+ * 这里三条照样绿。真正回答「删了它谁会变成永远到不了」的是那一份：`/` 里那一分区
+ * 选中之后要发出 `team.select`。两份合起来才是一条完整的判据。
  */
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -58,17 +64,29 @@ function composer() {
   );
 }
 
-describe('输入框里不再有团队选择器', () => {
-  it('底部那一排没有团队那一档', () => {
+/**
+ * **断言的是「这一排装了什么」，不是「`data-team-pick` 不在」。**
+ *
+ * 后者曾经是这份用例的写法，而它有一个致命性质：那个标记只写在 `ComposerTeam.tsx`
+ * 里，那个组件从出生起就没有任何人 import 过。于是这条断言**在任何实现下都为真**，
+ * 组件被删掉之后更是连拼错的机会都没有了——一条永远不会红的用例。
+ *
+ * 改成"这一排恰好装着工作区与权限两格"之后它才有区分力：任何人往页脚加回一格
+ * （无论那一格叫什么、带什么标记）都会红，那时得有人重新回答「这一格该不该在」。
+ */
+describe('输入框底下那一排只装配工作区与权限', () => {
+  it('恰好两格，团队不在其中', () => {
     const view = composer();
+    const footer = view.container.querySelector('[data-composer-footer]');
 
-    // 选择器本体的标记是 `data-team-pick`（`ComposerTeam.tsx`）。
-    expect(view.container.querySelector('[data-team-pick]')).toBeNull();
+    expect(footer?.children.length).toBe(2);
+    expect(footer?.querySelector('[data-workspace-pick]')).not.toBeNull();
+    expect(footer?.querySelector('[data-permission-pick]')).not.toBeNull();
   });
 });
 
-describe('+ 号菜单里不再有专家与团队', () => {
-  it('展开后只剩技能那一档相关的入口', async () => {
+describe('+ 号菜单里只剩技能一档', () => {
+  it('展开后列出来的入口恰好是技能这一个', async () => {
     const view = composer();
 
     // 走 `userEvent`：裸 `click()` 不触发 React 的合成事件链，菜单根本不会展开
@@ -76,9 +94,12 @@ describe('+ 号菜单里不再有专家与团队', () => {
     await userEvent.click(view.getByLabelText('添加'));
 
     expect(view.container.querySelector('[data-plus-menu]')).not.toBeNull();
-
-    expect(view.container.querySelector('[data-plus-item="expert"]')).toBeNull();
-    expect(view.container.querySelector('[data-plus-item="team"]')).toBeNull();
+    // 列出全集再比，而不是逐个点名"专家不在""团队不在"：点名只挡得住旧名字，
+    // 换个名字加回来照样绿。
+    const items = [...view.container.querySelectorAll('[data-plus-item]')].map((node) =>
+      node.getAttribute('data-plus-item'),
+    );
+    expect(items).toEqual(['skill']);
   });
 });
 

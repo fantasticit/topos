@@ -59,11 +59,15 @@
  * 插件我信得过"这句话在系统里的准确形式是"**这一份内容**我批过"。目录里的字节
  * 一变，前一句话就不再适用于它，与作者是谁无关。
  */
+import { detectPlatform, type WindowPlatform } from './window-chrome.js';
+
 /**
  * 壳注册的自定义协议。CSP 的 `script-src` 里放行的就是它。
  *
  * Windows 的 WebView2 把自定义协议映射成 `http://<scheme>.localhost/...`，
  * 其余平台是 `<scheme>://localhost/...`。两种都得认，否则一个平台上插件资源全 404。
+ * 认这两种的地方有四处：Rust 侧的 `plugin_asset_path`、CSP 的四条指令、
+ * 以及**这里的 `pluginAssetOriginOf`**——最后这个曾经只会拼一种。
  */
 export const PLUGIN_ASSET_SCHEME = 'topos-plugin';
 
@@ -80,6 +84,38 @@ export const PLUGIN_SURFACE_ISOLATION = 'none';
 export const PLUGIN_UI_ENTRY = 'ui/index.js';
 
 /**
+ * 这一个 webview 上，插件资源的**源**长什么样。
+ *
+ * ## 为什么必须分平台，而不是「两种都试一遍」
+ *
+ * 先说事实：`topos-plugin.localhost` 在 macOS 上**解析得出来**（实测 `dig` /
+ * `dns.lookup` 都回环回地址，RFC 6761 就是这么规定 `.localhost` 的）。所以在
+ * macOS 上敲一条 `http://topos-plugin.localhost/...`，请求**不会**被壳的协议处理器
+ * 接住——它是一次真的出网，落到环回 80 端口上**谁在听谁就答**。而这条路的下一步是
+ * `import()`：答话的那个进程的字节会被当成 ESM 模块，求值在**本页这个 realm** 里，
+ * 也就是文件头那份裁决说的「与应用代码同权限」。
+ *
+ * 「一次多余的探测往返」这个说法把代价算少了：多出来的不是一次往返，是一个
+ * **本机任意监听者说了算的模块加载点**。所以判据只能是平台，不能是"试试看"。
+ *
+ * ## 平台从哪儿知道
+ *
+ * webview 里没有 `process.platform`。用的是 `navigator.userAgent`——**与标题栏、
+ * 滚动条同一个判据**（`window-chrome.ts` 的 `detectPlatform`，那两处已经在产线上
+ * 押着它了）。WebView2 的 UA 一定说得出 `Windows NT`，而 Tauri 不改 UA。
+ *
+ * **认不出就走自定义协议那一形态**，不走 http：猜错方向的代价不对称——猜成
+ * 自定义协议最坏是这一页加载不出插件资源（浏览器里开发时本来就没有壳），
+ * 猜成 http 则是上面那个模块加载点。
+ */
+function pluginAssetOriginOf(platform: WindowPlatform): string {
+  if (platform === 'windows') {
+    return `http://${PLUGIN_ASSET_SCHEME}.localhost`;
+  }
+  return `${PLUGIN_ASSET_SCHEME}://localhost`;
+}
+
+/**
  * 拼一条资源 URL。**插件 id 与相对路径各整体编码，各占一段。**
  *
  * 逐段编码（`split('/')` 之后一段一段编）看起来更自然，但它会把 `..` 原样留在
@@ -89,9 +125,13 @@ export const PLUGIN_UI_ENTRY = 'ui/index.js';
  *
  * 这**不是**在这里挡越狱——挡越狱的是 sidecar 那一侧的边界判定，那边有用例。
  * 这里只是不让传输过程改写请求。
+ *
+ * **源随平台变，`/plugin-asset/` 之后那一段不变**：后者正是 Rust 侧
+ * `plugin_asset_path` 取走的东西，两个平台上得是同一段。
  */
 export function pluginAssetUrl(pluginId: string, assetPath: string): string {
-  return `${PLUGIN_ASSET_SCHEME}://localhost/plugin-asset/${encodeURIComponent(pluginId)}/${encodeURIComponent(assetPath)}`;
+  const origin = pluginAssetOriginOf(detectPlatform(navigator.userAgent));
+  return `${origin}/plugin-asset/${encodeURIComponent(pluginId)}/${encodeURIComponent(assetPath)}`;
 }
 
 /**

@@ -2,8 +2,9 @@
  * 会话级团队选择的全部状态。从 `App.tsx` 抽出来是行数逼出来的，但这条线本来就该在：
  * 它自成一块（清单、当下带谁、还没落盘的那个选择），而 `App.tsx` 剩下的部分管的是壳。
  *
- * **三个入口共用这一份**：`+` 号里那一档、`/` 里那一分区、输入框页脚那一格。谁都不许
- * 自己再存一份团队清单——两份必然漂移，而漂移的表现是"这里看得见那里看不见"。
+ * **入口只剩 `/` 里那一分区**（`+` 号那一档与页脚那一格已撤，见
+ * `composer-team-removed.test.tsx`），但这一份仍然是团队清单的唯一出处：谁都不许自己
+ * 再存一份——两份必然漂移，而漂移的表现是"这里看得见那里看不见"。
  *
  * ## 清单每次打开都重新取
  *
@@ -23,8 +24,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { flushPendingTeam, teamPickerProps } from './app-flows.js';
-import type { TeamChoice } from './ComposerPlus.js';
 import type { HostBridge } from './host-bridge.js';
+import type { TeamChoice } from './slash-picker.js';
 import { currentTeam, listTeamOptions } from './host-commands.js';
 
 export interface TeamPickerInput {
@@ -86,9 +87,10 @@ export function useTeamPicker(input: TeamPickerInput): TeamPicker {
   /*
    * **换了作用域就重新问一次"当下带谁"。**
    *
-   * 输入框页脚那一格是常驻的（`ComposerTeam`），它得在谁都没点过任何菜单时就说出
-   * 真相——会话本来就可能带着团队（上次选的、环境变量里配的）。只在打开菜单时才问
-   * 的话，那一格开局必然写"不带团队"，而那是一句假话。
+   * `currentTeam` 有一个**不经任何菜单**的消费者：黑板按它取（`App.tsx` 的
+   * `useTeamBoardRefresh`）。而会话本来就可能带着团队（上次选的、环境变量里配的），
+   * 只在打开 `/` 时才问的话，没敲过 `/` 的那条会话黑板就一直按"不带团队"取
+   * ——读回来的是别人团里的结论，屏幕上看不出区别。
    *
    * `onError` 用 ref 拿：调用方每次渲染都新造一个（`reportTo(dispatchLive)`），
    * 进依赖数组就是"取一次 → setState → 重渲染 → 再取一次"的死循环。

@@ -112,10 +112,12 @@ export function AppComposer(props: {
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
-   * 团队这一档。**不给即整档不显示**——摆一个点了没反应的入口比不摆更糟。
+   * 团队。**不给即 `/` 里那一分区整个不出现**——摆一个点了没反应的入口比不摆更糟。
    *
    * 它不是 mention：选中发的是一次真的状态变更（`team.select`），而 mention 只是
    * 往编辑器里插一段文本。两者在这一层长得像，语义完全不同。
+   *
+   * **只剩 `/` 这一条路**：`+` 号里那一档与页脚那一格都撤了（`composer-team-removed.test.tsx`）。
    */
   teamPicker?: TeamPicker;
   /**
@@ -140,9 +142,9 @@ export function AppComposer(props: {
   /*
    * 清单要露面之前先把团队那一份取回来。
    *
-   * **不在这里另存一份团队清单**：走的就是 `+` 号那一档用的同一个口子
-   * （`useTeamPicker` 的 `onOpenTeams`），两份状态必然漂移。用 ref 拿它是因为它
-   * 每次渲染都是新函数，进依赖数组会变成每渲染一次取一次。
+   * **不在这里另存一份团队清单**：走 `useTeamPicker` 的 `onOpenTeams`，那是唯一
+   * 出处，两份状态必然漂移。用 ref 拿它是因为它每次渲染都是新函数，进依赖数组会
+   * 变成每渲染一次取一次。
    */
   const openTeams = props.teamPicker?.onOpenTeams;
   const openTeamsRef = useRef(openTeams);
@@ -350,22 +352,11 @@ export function AppComposer(props: {
                   onPickSkill={(id) => {
                     placeMention({ kind: 'skill', id, label: id });
                   }}
-                  onPickExpert={(id) => {
-                    placeMention({ kind: 'expert', id, label: id });
-                  }}
                   onManageSkills={() => {
                     setPlusOpen(false);
                     props.dispatch({ type: 'route', route: 'connectors' });
                   }}
                   onOpenChange={setPlusOpen}
-                  teams={props.teamPicker?.teamChoices ?? []}
-                  currentTeam={props.teamPicker?.currentTeam ?? null}
-                  {...(props.teamPicker?.onPickTeam === undefined
-                    ? {}
-                    : { onPickTeam: props.teamPicker.onPickTeam })}
-                  {...(props.teamPicker?.onOpenTeams === undefined
-                    ? {}
-                    : { onOpenTeams: props.teamPicker.onOpenTeams })}
                 />
               </div>
               <div className={styles.toolbarRight}>
@@ -398,7 +389,6 @@ export function AppComposer(props: {
             dispatch={props.dispatch}
             onSelectWorkspace={props.onSelectWorkspace}
             onCreateWorkspace={props.onCreateWorkspace}
-            teamPicker={props.teamPicker}
           />
         </div>
       </form>
@@ -425,8 +415,6 @@ function AnsweringComposer(props: {
   onSelectWorkspace?: (workspaceId: string) => void;
   onCreateWorkspace?: (workspaceId: string) => void;
   onSelectModel?: (profileId: string) => void;
-  /** 页脚那一格团队。**待答这一摆同样要有**——不然答一次问题团队凭据就消失了。 */
-  teamPicker?: TeamPicker | undefined;
 }) {
   return (
     <div
@@ -486,7 +474,6 @@ function AnsweringComposer(props: {
             dispatch={props.dispatch}
             onSelectWorkspace={props.onSelectWorkspace}
             onCreateWorkspace={props.onCreateWorkspace}
-            teamPicker={props.teamPicker}
           />
         </div>
       </form>
@@ -517,7 +504,6 @@ function answering(
     onSelectWorkspace?: (workspaceId: string) => void;
     onCreateWorkspace?: (workspaceId: string) => void;
     onSelectModel?: (profileId: string) => void;
-    teamPicker?: TeamPicker | undefined;
   },
   workspaces: readonly { id: string; name: string }[],
   pending: PendingRequest,
@@ -544,7 +530,6 @@ function answering(
         ? {}
         : { onCreateWorkspace: props.onCreateWorkspace })}
       {...(props.onSelectModel === undefined ? {} : { onSelectModel: props.onSelectModel })}
-      {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
     />
   );
 }

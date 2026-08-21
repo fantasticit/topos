@@ -10,33 +10,25 @@ import { cx } from './cx.js';
 import menu from './composer-menu.module.css';
 import styles from './composer-plus.module.css';
 
-/** `+` 里现在只剩技能一档：专家与团队那两条「发消息前先挑一个」的路已撤（见文件头）。 */
+/**
+ * `+` 里现在只剩技能一档：专家与团队那两条「发消息前先挑一个」的路已撤
+ * （用户裁决，用例在 `composer-team-removed.test.tsx`）。
+ */
 type PlusPane = 'root' | 'skill';
 
-/** 选择器里的一项团队。`builtin` 决定副标题写不写「包自带」。 */
-export interface TeamChoice {
-  readonly id: string;
-  readonly builtin: boolean;
-}
-
+/**
+ * **入参就是这一档剩下的全部。**
+ *
+ * 专家与团队撤掉那一轮，`onPickExpert` / `teams` / `currentTeam` / `onPickTeam` /
+ * `onOpenTeams` 五个入参留在了签名里，调用方也老实传着，而渲染体一个字都不读。
+ * 那不是"留着以后用"——TypeScript 不会为此报一个字，屏幕上也看不出区别，于是它能
+ * 一直躺着。**签名里只留读得到的那几个**，多一个就是一句没人验证的承诺。
+ */
 export function ComposerPlus(props: {
   assets: readonly LaunchpadAsset[];
   onPickSkill: (id: string) => void;
-  onPickExpert: (id: string) => void;
   onManageSkills: () => void;
   onOpenChange?: (open: boolean) => void;
-  /**
-   * 团队这一档。**与上面两个语义不同**：技能与专家走 `placeMention`，往编辑器里插一段
-   * 文本（模型可看可不看）；团队是一次真的状态变更——带不带它决定这次运行装不装黑板、
-   * 装不装编排权闸门、系统提示词里有没有团章，而一段文本改变不了这三样。
-   *
-   * 不给 `onPickTeam` 即整档不显示（宿主不支持选团队时）。
-   */
-  teams?: readonly TeamChoice[] | undefined;
-  currentTeam?: string | null | undefined;
-  onPickTeam?: ((id: string | null) => void) | undefined;
-  /** 打开这一档时重新取一次清单：模型可能刚刚 team_create 出一个新的。 */
-  onOpenTeams?: (() => void) | undefined;
 }) {
   const [pane, setPane] = useState<PlusPane | null>(null);
   const [query, setQuery] = useState('');

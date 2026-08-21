@@ -5,7 +5,7 @@
  * `plugin-surface.ts` 的文件头：留下一个看起来像隔离的东西比没有更糟。将来真做了
  * 隔离，那几条会红——那时改它们的人必须同时面对文件头那份裁决，而不是顺手删掉。
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   loadPluginSurfaces,
@@ -23,22 +23,88 @@ function entry(
   return { id, state, loaded };
 }
 
+/** WebView2 的 UA 一定说得出 `Windows NT`；Tauri 不改 UA。 */
+const WINDOWS_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0';
+const MACOS_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+const LINUX_UA =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+
+const SCHEME_ORIGIN = `${PLUGIN_ASSET_SCHEME}://localhost`;
+const WEBVIEW2_ORIGIN = `http://${PLUGIN_ASSET_SCHEME}.localhost`;
+
+/**
+ * 换掉这一页的 UA。
+ *
+ * 写成自有属性、恢复时删掉它——原型上那个 getter 就重新露出来，不必自己存一份。
+ */
+function useUserAgent(value: string): void {
+  Object.defineProperty(window.navigator, 'userAgent', { value, configurable: true });
+}
+
+afterEach(() => {
+  delete (window.navigator as { userAgent?: string }).userAgent;
+});
+
+/**
+ * **两种形态都得断。**
+ *
+ * Tauri 的自定义协议在 Windows 上不是 `<scheme>://localhost`——WebView2 不认自定义
+ * scheme，壳把它映射成 `http://<scheme>.localhost`。Rust 侧的 `plugin_asset_path`、
+ * CSP 的四条指令都是两种都认的；只有页面这一侧的生产者曾经恒拼一种。
+ *
+ * 于是这一组用例里最要紧的是那条**反向**断言：两个形态不许收敛成同一条 URL。
+ * 只钉单一形态的用例，正好是把「一个平台上插件资源整体 404」这个 bug 钉成规格
+ * ——改成对的实现它反而会红。
+ */
 describe('资源 URL', () => {
-  it('走自定义协议，路径与 sidecar 那条路由对得上', () => {
+  it('macOS / Linux 的 webview 上走自定义协议，路径与 sidecar 那条路由对得上', () => {
+    useUserAgent(MACOS_UA);
     expect(pluginAssetUrl('demo', 'ui/index.js')).toBe(
-      `${PLUGIN_ASSET_SCHEME}://localhost/plugin-asset/demo/ui%2Findex.js`,
+      `${SCHEME_ORIGIN}/plugin-asset/demo/ui%2Findex.js`,
+    );
+    useUserAgent(LINUX_UA);
+    expect(pluginAssetUrl('demo', 'ui/index.js')).toBe(
+      `${SCHEME_ORIGIN}/plugin-asset/demo/ui%2Findex.js`,
     );
   });
 
+  it('Windows 的 WebView2 上换的是**源**：自定义 scheme 被映射成子域名', () => {
+    useUserAgent(WINDOWS_UA);
+    expect(pluginAssetUrl('demo', 'ui/index.js')).toBe(
+      `${WEBVIEW2_ORIGIN}/plugin-asset/demo/ui%2Findex.js`,
+    );
+  });
+
+  it('**两个形态不许收敛成一个**，且换的只有源、路径一字不差', () => {
+    useUserAgent(WINDOWS_UA);
+    const onWindows = pluginAssetUrl('demo', PLUGIN_UI_ENTRY);
+    useUserAgent(MACOS_UA);
+    const onMac = pluginAssetUrl('demo', PLUGIN_UI_ENTRY);
+
+    expect(onWindows).not.toBe(onMac);
+    expect(onWindows.startsWith(`${PLUGIN_ASSET_SCHEME}:`)).toBe(false);
+    expect(onMac.startsWith('http:')).toBe(false);
+    // `/plugin-asset/` 之后那一段是 Rust 侧 `plugin_asset_path` 取走的东西，
+    // 两个平台上必须是同一段，否则 sidecar 那边的边界判定要分两套。
+    expect(onWindows.split('/plugin-asset/')[1]).toBe(onMac.split('/plugin-asset/')[1]);
+  });
+
   it('**URL 上只有两段结构**：斜杠与 `..` 都编掉，传输过程改写不了这条请求', () => {
-    expect(pluginAssetUrl('a/b', 'ui/x.js')).toBe(
-      `${PLUGIN_ASSET_SCHEME}://localhost/plugin-asset/a%2Fb/ui%2Fx.js`,
-    );
-    // `..` 不再是一个路径段，于是 WebView 的 URL 规范化对它无从下手。
-    expect(pluginAssetUrl('demo', '../secret.js')).toBe(
-      `${PLUGIN_ASSET_SCHEME}://localhost/plugin-asset/demo/..%2Fsecret.js`,
-    );
-    expect(pluginAssetUrl('demo', '../secret.js')).not.toContain('/../');
+    // 两个平台各来一遍：编码这条规矩不随源变。
+    for (const ua of [MACOS_UA, WINDOWS_UA]) {
+      useUserAgent(ua);
+      expect(pluginAssetUrl('a/b', 'ui/x.js')).toContain('/plugin-asset/a%2Fb/ui%2Fx.js');
+      // `..` 不再是一个路径段，于是 WebView 的 URL 规范化对它无从下手。
+      expect(pluginAssetUrl('demo', '../secret.js')).toContain('/plugin-asset/demo/..%2Fsecret.js');
+      expect(pluginAssetUrl('demo', '../secret.js')).not.toContain('/../');
+    }
+  });
+
+  it('认不出平台时落自定义协议那一形态，**不落 http**——那一边会真的出网', () => {
+    useUserAgent('Mozilla/5.0 (something nobody has seen)');
+    expect(pluginAssetUrl('demo', PLUGIN_UI_ENTRY).startsWith(SCHEME_ORIGIN)).toBe(true);
   });
 });
 
@@ -53,6 +119,26 @@ describe('把已授信插件的前端资源拉进页面', () => {
       },
     });
     expect(asked).toEqual([pluginAssetUrl('yes', PLUGIN_UI_ENTRY)]);
+  });
+
+  it('**敲的那条 URL 随 webview 走**：Windows 上探与 import 都走 WebView2 那个源', async () => {
+    useUserAgent(WINDOWS_UA);
+    const probed: string[] = [];
+    const imported: string[] = [];
+    await loadPluginSurfaces({
+      plugins: [entry('demo', 'trusted', true)],
+      probe: async (url) => {
+        probed.push(url);
+        return 200;
+      },
+      importModule: async (url) => {
+        imported.push(url);
+      },
+    });
+    expect(probed).toEqual([`${WEBVIEW2_ORIGIN}/plugin-asset/demo/ui%2Findex.js`]);
+    // 探一条、import 另一条是最难查的一种错：探得通，然后 import 出一个没有形状的
+    // TypeError。两者必须是同一条。
+    expect(imported).toEqual(probed);
   });
 
   it('没批过的、内容变了的、这个进程里没装上的，一条 URL 都不去敲', async () => {

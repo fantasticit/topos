@@ -13,7 +13,17 @@
  * `kind` 分流。
  */
 import type { LaunchpadAsset } from './app-state.js';
-import type { TeamChoice } from './ComposerPlus.js';
+
+/**
+ * 选择器里的一项团队。`builtin` 决定副标题写不写「包自带」。
+ *
+ * 住在这里而不是某个组件里，是因为**这是团队仅剩的那个入口**：`+` 号那一档与页脚
+ * 那一格都撤了之后，还在读这个形状的只有 `/` 这条路和喂给它的 `use-team-picker`。
+ */
+export interface TeamChoice {
+  readonly id: string;
+  readonly builtin: boolean;
+}
 
 export type SlashPickKind = 'skill' | 'expert' | 'team';
 
