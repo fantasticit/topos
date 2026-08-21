@@ -1,4 +1,5 @@
 import { DEFAULT_APPEARANCE, type Appearance } from './appearance.js';
+import type { SandboxChoice } from './slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from './skin.js';
 import type { MainRoute } from './nav.js';
 import {
@@ -27,9 +28,23 @@ export interface AppState {
   readonly skin: SkinManifest;
   readonly skins: readonly SkinManifest[];
   readonly sessions: readonly UiSession[];
-  readonly sandboxMode: 'read-only' | 'workspace-write';
+  /**
+   * 这一次提交用哪一档沙箱。**词汇表在 `slash.ts`，这里不另抄一份**——
+   * 抄一份的下场是菜单摆得出某一档而类型不收它（`danger-full-access` 就是这么
+   * 被夹掉的）。
+   */
+  readonly sandboxMode: SandboxChoice;
   readonly workspaceId: string;
   readonly sidebarCollapsed: boolean;
+  /**
+   * 等着被插进输入框的那一份技能标识。**空串即没有。**
+   *
+   * 它是「在别的页面上选中一份技能」与「输入框把它插进去」之间的那一格。做成状态
+   * 而不是直接调编辑器：插件页与输入框不在同一棵子树上，硬拉一条引用过去等于让
+   * 一个纯展示件知道编辑器的存在。输入框消费掉之后**必须把它清空**——不清的话
+   * 每次重渲染都会再插一枚芯片，同一份技能被装载好几遍。
+   */
+  readonly pendingSkill: string;
 }
 
 export function initialState(): AppState {
@@ -46,6 +61,7 @@ export function initialState(): AppState {
     sandboxMode: 'workspace-write',
     workspaceId: '',
     sidebarCollapsed: false,
+    pendingSkill: '',
   };
 }
 
@@ -57,6 +73,14 @@ export type AppAction =
   | { readonly type: 'scheme'; readonly scheme: AppState['scheme'] }
   | { readonly type: 'appearance'; readonly appearance: Partial<Appearance> }
   | { readonly type: 'skin'; readonly skin: SkinManifest }
+  /**
+   * 盘上那份主题清单变了，重读一遍。**只动清单，不动此刻用着的那张**。
+   *
+   * 与 `hydrate-appearance` 分开是必需的：用户往主题目录里拷了一份新主题时，
+   * 盘上记着的 `skinId` 一个字都没变——走灌回那条路等于顺手把当前皮肤重算一遍，
+   * 而它本该原样不动。反过来，只认 `skinId` 的话新主题永远进不了选择器。
+   */
+  | { readonly type: 'skins'; readonly skins: readonly SkinManifest[] }
   | { readonly type: 'forget-skin'; readonly id: string }
   | {
       readonly type: 'hydrate-appearance';
@@ -73,7 +97,14 @@ export type AppAction =
   | { readonly type: 'workspace'; readonly workspaceId: string }
   | { readonly type: 'begin'; readonly sessionId: string; readonly workspaceId: string }
   | { readonly type: 'answer'; readonly requestId: string }
-  | { readonly type: 'sidebar'; readonly collapsed: boolean };
+  | { readonly type: 'sidebar'; readonly collapsed: boolean }
+  /**
+   * 把一份技能选进输入框。**空串是「消费掉了」**，由输入框自己发回来。
+   *
+   * 落到哪一屏由这里决定而不是调用方：调用方（插件页那个按钮）不该知道
+   * "有没有会话"这件事，而摆错屏的后果是用户看不见自己刚选中了什么。
+   */
+  | { readonly type: 'compose-skill'; readonly skill: string };
 
 export function reduceApp(state: AppState, action: AppAction): AppState {
   if (action.type === 'open-settings') {
@@ -93,6 +124,17 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
       route: 'launchpad',
     };
   }
+  if (action.type === 'compose-skill') {
+    if (action.skill === '') {
+      return { ...state, pendingSkill: '' };
+    }
+    return {
+      ...state,
+      pendingSkill: action.skill,
+      // 插件页上没有输入框。落到有输入框的那一屏：正开着会话就回转录，否则回起始页。
+      route: state.currentSessionId === null ? 'launchpad' : 'transcript',
+    };
+  }
   if (action.type === 'route') {
     return { ...state, route: action.route };
   }
@@ -105,6 +147,9 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
   if (action.type === 'skin') {
     return selectSkin(state, action.skin);
   }
+  if (action.type === 'skins') {
+    return { ...state, skins: mergeSkins(action.skins, state.skin) };
+  }
   if (action.type === 'forget-skin') {
     return forgetSkin(state, action.id);
   }
@@ -112,13 +157,13 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
     return hydrateAppearance(state, action);
   }
   if (action.type === 'sessions') {
-    return { ...state, sessions: action.sessions };
+    return settled({ ...state, sessions: action.sessions });
   }
   if (action.type === 'sandbox') {
     return { ...state, sandboxMode: action.sandboxMode };
   }
   if (action.type === 'workspace') {
-    return { ...state, workspaceId: action.workspaceId };
+    return enterWorkspace(state, action.workspaceId);
   }
   if (action.type === 'sidebar') {
     return { ...state, sidebarCollapsed: action.collapsed };
@@ -133,6 +178,50 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
           }
         : session,
     ),
+  };
+}
+
+/**
+ * **换工作区就是换视野**：当前那段对话属于上一个空间，不该继续挂在新空间的界面上。
+ *
+ * 此前这里只改 `workspaceId`，于是 A 空间的对话留在主区，而侧栏那一列任务已经换成
+ * B 的了——同一屏里两个工作区。落到 `launchpad`（那句「今天做点什么」）而不是空转录：
+ * 空着的转录区说不清是"没有对话"还是"还没加载出来"。
+ *
+ * **但「落位」不是「切换」。** 启动时工作区从空串落到第一个可用的那个（宿主
+ * `workspace.list` 回来之后），那不是用户换了视野，而是视野第一次有了值。把它也当成
+ * 切换的话，用户一进来就被从他原来那一屏甩到起始页——实测形态是带 `route: 'library'`
+ * 启动，启动期那次落位当场把路由改回 `launchpad`，资料库根本没机会渲染。
+ * 切到自己身上同理，是空操作。
+ */
+function enterWorkspace(state: AppState, workspaceId: string): AppState {
+  if (workspaceId === state.workspaceId || state.workspaceId === '') {
+    return { ...state, workspaceId };
+  }
+  return { ...state, workspaceId, currentSessionId: null, route: 'launchpad' };
+}
+
+/**
+ * **清单里没有它，就不许还指着它。**
+ *
+ * `currentSessionId` 是一个可以指空的引用：归档、清空、按空间过滤、宿主重连重推——
+ * 每一样都会把它指向的那一条从清单里拿掉，而它自己不会跟着变。实测到的现象是
+ * "刚归档掉的任务还停在屏幕正中"。
+ *
+ * 做成一条**不变量**而不是在归档那条路上补一句：逐个动作去补的话，下一个会改清单的
+ * 动作照样再犯一次，而那次同样不会有任何东西报错。
+ *
+ * **只在正看着那段对话时才改路由**：用户在资料库里时清单变化不该把他拽走。
+ */
+function settled(state: AppState): AppState {
+  const current = state.currentSessionId;
+  if (current === null || state.sessions.some((session) => session.sessionId === current)) {
+    return state;
+  }
+  return {
+    ...state,
+    currentSessionId: null,
+    route: state.route === 'transcript' ? 'launchpad' : state.route,
   };
 }
 
@@ -184,9 +273,30 @@ function mergeSkins(
   current: SkinManifest,
 ): readonly SkinManifest[] {
   if (current.origin !== 'user' || loaded.some((entry) => entry.id === current.id)) {
-    return loaded;
+    return dedupeSkins(loaded);
   }
-  return [current, ...loaded];
+  return dedupeSkins([current, ...loaded]);
+}
+
+/**
+ * **同一个 id 只留一条，先来的赢；名字不参与。**
+ *
+ * id 就是盘上的目录名，也是 `desktop.skin.save` / `desktop.skin.remove` 唯一认得的
+ * 那把键。两条共用一个 id 时，它们对任何写操作都是同一张皮肤，摆两张卡片只是让
+ * 用户去点一个分不清的选择——而 React 的 `key` 也会重号。
+ *
+ * 按名字折叠则是另一回事，**刻意不做**：从图片建的主题一律叫「我的主题」，
+ * 按名字去重会把几张互不相干的壁纸吞成一张。
+ */
+function dedupeSkins(skins: readonly SkinManifest[]): readonly SkinManifest[] {
+  const seen = new Set<string>();
+  return skins.filter((entry) => {
+    if (seen.has(entry.id)) {
+      return false;
+    }
+    seen.add(entry.id);
+    return true;
+  });
 }
 
 function forgetSkin(state: AppState, id: string): AppState {

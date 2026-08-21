@@ -15,12 +15,22 @@
  * 判据落在"这一行有没有正文、正文里有没有那个码"上：码是排障的起点，
  * 而 `TOOL_EXECUTION_IMPOSSIBLE` 与 `MODEL_CALL_FAILED` 要求的下一步完全不同。
  */
+import { USER_STOP_REASON } from '@/notice-fields.js';
+
 import { describe, expect, it } from 'vitest';
 
 import { applyFrame, emptyTranscript, surfaceRows } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
-function finished(status: string, error?: { code: string; message: string }): ServerFrame {
+/** 用户按停时中止方给的那句话，与宿主（`session-table.ts`）逐字相同。 */
+// 抄一份字面量就是第三份真相；`user-stop-reason-single-source` 钉的正是这件事。
+const USER_STOP = USER_STOP_REASON;
+
+function finished(
+  status: string,
+  error?: { code: string; message: string },
+  interruptedBy?: string,
+): ServerFrame {
   return {
     v: 1,
     runId: 'r1',
@@ -32,6 +42,7 @@ function finished(status: string, error?: { code: string; message: string }): Se
       status,
       usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 },
       ...(error === undefined ? {} : { error }),
+      ...(interruptedBy === undefined ? {} : { interruptedBy }),
     },
   } as unknown as ServerFrame;
 }
@@ -96,11 +107,34 @@ describe('运行以失败收场', () => {
  *
  * 这正是这次改动想治的病（黄块通胀让用户学会无视整类提示）自己犯了一次。
  */
-describe('用户按了停止', () => {
+describe('用户手动停止', () => {
   it('不留一块告示——他知道自己停了什么', () => {
-    const state = applyFrame(emptyTranscript(), finished('interrupted'));
+    const state = applyFrame(emptyTranscript(), finished('interrupted', undefined, USER_STOP));
 
     expect(visible(state)).toEqual([]);
+  });
+
+  /**
+   * **不是用户按的那种中止，要说出口。**
+   *
+   * 这一档此前一律静默，理由是"他知道自己停了什么"——那对用户按停成立，对别的中止
+   * 不成立。能掐一次运行的还有会话被归档、宿主收场（sidecar 重启时客户端自动重连重生，
+   * 用户根本看不到进程换过），而它们落进同一档静默之后，屏幕上就是
+   * 「上一轮对话莫名结束」，那是用户的实测原话。
+   */
+  it('会话被归档那种中止要说出口', () => {
+    const state = applyFrame(
+      emptyTranscript(),
+      finished('interrupted', undefined, '这条会话被归档了'),
+    );
+
+    expect(visible(state).length).toBeGreaterThan(0);
+  });
+
+  it('没人说得出是谁掐的，也要说出口——未知不许归进静默那一档', () => {
+    const state = applyFrame(emptyTranscript(), finished('interrupted'));
+
+    expect(visible(state).length).toBeGreaterThan(0);
   });
 
   it('轮数耗尽仍然要说——那不是用户的意思', () => {

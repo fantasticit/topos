@@ -1,5 +1,5 @@
 import type { UiSession } from '@/app-state.js';
-import type { LibraryRow, ListedAsset, PluginRow } from '@/live-state.js';
+import type { LibraryRow, ListedAsset } from '@/live-state.js';
 import type { GuiRow, GuiRowKind } from '@/transcript-model.js';
 
 /** 造一行。默认已定稿——转录里绝大多数行都是历史。 */
@@ -206,40 +206,6 @@ export const WORKFLOWS: readonly ListedAsset[] = [
   { name: 'broken-template' },
 ];
 
-export const PLUGINS: readonly PluginRow[] = [
-  {
-    id: '@topos/plugin-vision',
-    name: '视觉识别',
-    description: '把工作区里的图片交给你自己配置的视觉模型，回一段文字。用户上传的截图也走它。',
-    capabilities: ['workspace-read', 'network'],
-    tools: ['image_describe'],
-    enabled: false,
-    bundled: true,
-  },
-  {
-    id: '@topos/plugin-sql',
-    name: '数据库查询',
-    description: '连一个只读副本，把自然语言问题翻成 SQL 跑一遍，回表格。',
-    capabilities: ['network', 'subprocess', 'ask-user'],
-    tools: ['sql_query', 'sql_schema'],
-    enabled: true,
-  },
-  {
-    id: '@topos/plugin-notes',
-    name: '笔记同步',
-    description: '把产物同步到本地笔记目录。只碰工作区里的文件。',
-    capabilities: ['workspace-read', 'workspace-write'],
-    tools: ['notes_sync'],
-    enabled: false,
-  },
-  {
-    id: '@topos/plugin-broken',
-    name: '坏掉的那个',
-    enabled: false,
-    error: 'manifest.json: 第 12 行不是合法 JSON',
-  },
-];
-
 export const LIBRARY: readonly LibraryRow[] = [
   {
     id: 'art-1',
@@ -263,45 +229,70 @@ export const LIBRARY: readonly LibraryRow[] = [
   },
 ];
 
+/**
+ * 一次派活的账：**成员行 + 黑板**。留言的主题就是那条工作项的标识
+ * （`composition/member.ts` 的 `postToBoard`），界面按它把结论归到写下它的那位名下。
+ */
+export const MEMBER_ROWS = [
+  {
+    id: 'member::阿岚::wi-a1',
+    kind: 'member' as const,
+    seq: 1,
+    frozen: false,
+    name: '阿岚',
+    expert: 'researcher',
+    preview: '查清 antd 6 的 Alert 到底认哪个属性',
+    status: 'running',
+  },
+  {
+    id: 'member::小满::wi-a2',
+    kind: 'member' as const,
+    seq: 2,
+    frozen: false,
+    name: '小满',
+    expert: 'debugger',
+    preview: '定位色带在圆角处露白的根因',
+    status: 'running',
+  },
+  {
+    id: 'member::老周::wi-a3',
+    kind: 'member' as const,
+    seq: 3,
+    frozen: true,
+    name: '老周',
+    expert: 'implementer',
+    preview: '把色带从伪元素改成左边框',
+    status: 'completed',
+  },
+  {
+    id: 'member::值班::wi-a4',
+    kind: 'member' as const,
+    seq: 4,
+    frozen: true,
+    name: '值班',
+    // 认不出的专家：原样显示标识，不吞掉也不编一个名字。
+    expert: 'sre-oncall',
+    preview: '值班记录对不上，端点连不通',
+    status: 'failed',
+  },
+];
+
 export const BOARD = {
-  topics: ['转录渲染', '协议次版本', '窗口与分页'],
+  topics: ['wi-a3', 'wi-a4'],
   entries: [
     {
-      seq: 3,
-      by: 'reviewer',
-      topic: '转录渲染',
-      content:
-        'workflow 行没有产生点：类型、渲染分支、删除逻辑齐全，唯独没有人造它。建议要么补投影，要么把分支删掉。',
-      at: 1_755_400_000_000,
+      seq: 1,
+      by: '老周',
+      topic: 'wi-a3',
+      content: '色带改成左边框之后圆角两头不再露白；伪元素那版是直条，包不住圆角。',
+      at: 1_755_398_000_000,
     },
     {
       seq: 2,
-      by: 'fact-checker',
-      topic: '协议次版本',
-      content: 'tool.pending 是次版本 11 加的，老宿主收到会走逃生舱——不必为它抬主版本。',
+      by: '值班',
+      topic: 'wi-a4',
+      content: '端点连不上，三次重试都超时。\n\n（未正常收尾：MODEL_TIMEOUT）',
       at: 1_755_399_000_000,
-    },
-    {
-      seq: 1,
-      by: 'sre-oncall',
-      topic: '窗口与分页',
-      content: 'TRANSCRIPT_WINDOW = 400 是渲染成本上限，不是历史深度。要往回翻得做分页。',
-      at: 1_755_398_000_000,
     },
   ],
 };
-
-/** 派出去的专家：`team-experts.ts` 从子代理行取出来的那份。 */
-export const DISPATCHED = [
-  {
-    id: 'sa-1',
-    expert: 'researcher',
-    task: '查清 antd 6 的 Alert 到底认哪个属性',
-    status: 'running',
-  },
-  { id: 'sa-2', expert: 'debugger', task: '定位色带在圆角处露白的根因', status: 'running' },
-  { id: 'sa-3', expert: 'implementer', task: '把色带从伪元素改成左边框', status: 'completed' },
-  { id: 'sa-4', expert: 'explorer', task: '摸清 tokens.css 到组件的色调链路', status: 'completed' },
-  { id: 'sa-5', expert: 'planner', task: '把卡片美化拆成可验收的工作项', status: 'running' },
-  { id: 'sa-6', expert: 'sre-oncall', task: '认不出的专家：原样显示标识', status: 'failed' },
-];

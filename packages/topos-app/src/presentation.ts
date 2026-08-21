@@ -1,0 +1,246 @@
+/**
+ * **通用呈现描述**：一个 app 不认识的插件，怎么在转录里画出有用的东西。
+ *
+ * ## 它是数据，不是代码
+ *
+ * app 跑在 webview 里，而 `tauri.conf.json` 的 `csp` 是 `null`——那一侧技术上什么都
+ * 不拦，一旦开口没有第二道防线。所以这份描述里**没有表达式、没有模板、没有事件回调、
+ * 没有 URL、没有原始 HTML**：每个字段要么是一个字符串，要么是一个闭集里的枚举值。
+ * 渲染器读它，从头到尾不 `eval` 任何东西，也不会因为它多了个字段而改变结构。
+ *
+ * ## 形状是从已经存在的卡片倒推出来的，不是设计出来的
+ *
+ * 现有五张卡各自需要什么：
+ *
+ * | 卡 | 抬头 | 正文 | 键值表 | 小标签 | 条目列表 |
+ * |---|---|---|---|---|---|
+ * | `ProcessCard` | 图标+色调+标题+摘要+标签+状态 | markdown / 纯文本 | — | — | — |
+ * | `TaskListCard` | 图标+标题+"3/7" | — | — | 归属 / 受阻 | 每项：标记+标题+标签+状态 |
+ * | `TeamBoard` | — | 留言正文 | — | — | 名册：图标+名字+专家+状态 |
+ * | `ArtifactRow` | 图标+名字+大小 | — | — | — | — |
+ * | `NoticeRow` | — | 一句话+码 | — | — | — |
+ * | `ExpertCardPreview` | 图标+色调+名字 | 描述 | **未知键照列** | 工具名 | — |
+ *
+ * **交集**是「图标 + 色调 + 一句标题」——五张卡没有一张少得了它，所以它是必填的抬头。
+ * **并集**收敛到四种正文块：一段正文、一张键值表、一排小标签、一份条目列表。
+ * 没有第五种：多出来的每一种都得在渲染器里多一个分支，而它们在现有界面上没有对应物。
+ *
+ * 键值表那一档尤其重要：它是全 app 唯一「DOM 结构由数据决定、组件里没有对应分支」的
+ * 先例（`AssetPreview.tsx` 的专家卡把不认识的字段照样列成两列）。插件想说的绝大多数
+ * 东西——扫了几个文件、命中几条、耗时多少——都落在那张表里。
+ *
+ * ## 三条纪律
+ *
+ *  1. **图标与色调走既有闭集**，认不出就降级（降级只有一处定义，见 `agent-identity.ts`）。
+ *     插件写错一个图标名只该丢掉那一枚图标，不该让转录白屏。
+ *  2. **一切都有上限**。插件可以发一万条 items，而 webview 会当场卡死。超出的截掉，
+ *     不报错——与 `tool-input.ts` 对入参的处置同一条规矩。
+ *  3. **认不出的不硬造**。给不出标题的描述就不是描述：那时退回通用提示行
+ *     （`AppTranscript` 的兜底），而不是画一张无名卡。
+ */
+import { PRESENTATION_FIELD } from '@topos/core/protocol';
+
+import { iconKeyOf, toneOf, type AgentIconKey, type AgentTone } from './agent-identity.js';
+
+/**
+ * 事件里装呈现描述的那个字段名。**只此一处**——投影侧取它、插件那一端发它，
+ * 两边各写一个字符串字面量的话，改一个字就会让所有插件卡片静静地消失。
+ *
+ * 定义住在 `@topos/core/protocol`（生产端在那里，`extensionDisplayEvent`），
+ * 这里**转出而不重写**：界面本来就引得到协议层（它零运行时依赖），而重写一遍
+ * 正是上面那句话要防的事。
+ */
+export { PRESENTATION_FIELD };
+
+/** 抬头那几行字的长度上限。它们是标题，不是正文。 */
+const LINE_LIMIT = 120;
+
+/** 一段正文的长度上限。 */
+const TEXT_LIMIT = 4_000;
+
+/** 一份描述最多几块。 */
+const BLOCK_LIMIT = 8;
+
+/** 一块里最多几条。 */
+const ENTRY_LIMIT = 50;
+
+export interface PresentationField {
+  readonly key: string;
+  readonly value: string;
+}
+
+export interface PresentationChip {
+  readonly label: string;
+  readonly tone: AgentTone;
+}
+
+export interface PresentationItem {
+  readonly label: string;
+  readonly tone: AgentTone;
+  readonly state?: string | undefined;
+  readonly tag?: string | undefined;
+}
+
+/**
+ * 正文块。**四种，不许递归**。
+ *
+ * 块里不能再套块：那一步跨过去就成了"用 JSON 写 React"——深度无界意味着渲染成本
+ * 无界，也意味着无障碍结构（标题层级、列表语义）再也保证不了。现有五张卡没有一张
+ * 需要三层结构。
+ */
+export type PresentationBlock =
+  | { readonly kind: 'text'; readonly text: string; readonly format: 'markdown' | 'plain' }
+  | { readonly kind: 'fields'; readonly fields: readonly PresentationField[] }
+  | { readonly kind: 'chips'; readonly chips: readonly PresentationChip[] }
+  | { readonly kind: 'items'; readonly items: readonly PresentationItem[] };
+
+export interface Presentation {
+  /** 必填。给不出标题的描述不成立——见本文件开头第 3 条。 */
+  readonly title: string;
+  readonly icon: AgentIconKey;
+  readonly tone: AgentTone;
+  /** 「这是哪一类事」，抬头上那枚标签。 */
+  readonly tag?: string | undefined;
+  /** 「对什么下手」，跟在标题后面的一行小字。 */
+  readonly summary?: string | undefined;
+  /** 右侧那个状态词。**原样显示**：插件的状态枚举不由 app 翻译。 */
+  readonly state?: string | undefined;
+  readonly blocks: readonly PresentationBlock[];
+}
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  return value as Record<string, unknown>;
+}
+
+/** 一行字：非字符串不认、空白不认、超长截断。 */
+function lineOf(value: unknown, limit = LINE_LIMIT): string | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const text = value.trim();
+  if (text === '') {
+    return undefined;
+  }
+  return text.length <= limit ? text : `${text.slice(0, limit - 1)}…`;
+}
+
+/**
+ * 键值表里的值。**非字符串照样出得来**——数字、布尔、整个对象都 `JSON.stringify`，
+ * 与专家卡那份先例（`asset-preview.ts` 的 `stringify`）同一条处置：丢掉等于把
+ * 插件想说的话藏起来。
+ */
+function valueOf(value: unknown): string {
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  const one = text ?? '';
+  return one.length <= LINE_LIMIT ? one : `${one.slice(0, LINE_LIMIT - 1)}…`;
+}
+
+function entriesOf(value: unknown): readonly unknown[] {
+  return Array.isArray(value) ? value.slice(0, ENTRY_LIMIT) : [];
+}
+
+function fieldOf(raw: unknown): PresentationField | undefined {
+  const record = recordOf(raw);
+  const key = lineOf(record?.key);
+  if (key === undefined) {
+    return undefined;
+  }
+  return { key, value: valueOf(record?.value) };
+}
+
+/**
+ * 一枚小标签。**字符串也收**：`['Read', 'Write']` 是最自然的写法，而专家卡那份先例
+ * 里的工具名正是这么来的。字符串形态一律走中性档。
+ */
+function chipOf(raw: unknown): PresentationChip | undefined {
+  const label = lineOf(typeof raw === 'string' ? raw : recordOf(raw)?.label);
+  if (label === undefined) {
+    return undefined;
+  }
+  return { label, tone: toneOf(typeof raw === 'string' ? undefined : recordOf(raw)?.tone) };
+}
+
+function itemOf(raw: unknown): PresentationItem | undefined {
+  const record = recordOf(raw);
+  const label = lineOf(record?.label);
+  if (record === undefined || label === undefined) {
+    return undefined;
+  }
+  const state = lineOf(record.state);
+  const tag = lineOf(record.tag);
+  return {
+    label,
+    tone: toneOf(record.tone),
+    ...(state === undefined ? {} : { state }),
+    ...(tag === undefined ? {} : { tag }),
+  };
+}
+
+function kept<T>(raw: unknown, make: (one: unknown) => T | undefined): readonly T[] {
+  return entriesOf(raw).flatMap((one) => {
+    const made = make(one);
+    return made === undefined ? [] : [made];
+  });
+}
+
+/**
+ * 一块正文。**认不出的块整块丢掉**，不降级成一段 JSON——那是把内部形状泼给用户看。
+ * 空块也丢掉：一张画着空标题的表比没有更糟。
+ */
+function blockOf(raw: unknown): PresentationBlock | undefined {
+  const record = recordOf(raw);
+  if (record === undefined) {
+    return undefined;
+  }
+  if (record.kind === 'text') {
+    const text = lineOf(record.text, TEXT_LIMIT);
+    // markdown 走 app 自己那一份渲染器（不开原始 HTML）。**缺省是纯文本**：
+    // 插件要 markdown 得自己说，而不是让一段普通文字被当成语法吃掉。
+    return text === undefined ? undefined : { kind: 'text', text, format: formatOf(record.format) };
+  }
+  if (record.kind === 'fields') {
+    const fields = kept(record.fields, fieldOf);
+    return fields.length === 0 ? undefined : { kind: 'fields', fields };
+  }
+  if (record.kind === 'chips') {
+    const chips = kept(record.chips, chipOf);
+    return chips.length === 0 ? undefined : { kind: 'chips', chips };
+  }
+  if (record.kind === 'items') {
+    const items = kept(record.items, itemOf);
+    return items.length === 0 ? undefined : { kind: 'items', items };
+  }
+  return undefined;
+}
+
+function formatOf(value: unknown): 'markdown' | 'plain' {
+  return value === 'markdown' ? 'markdown' : 'plain';
+}
+
+/**
+ * 把一份外来的值读成呈现描述。**读不出就 `undefined`**，由调用方退回通用提示行。
+ *
+ * 它是纯函数：同样的输入永远给同样的输出，不看时钟、不看全局、不发请求。
+ */
+export function presentationOf(value: unknown): Presentation | undefined {
+  const record = recordOf(value);
+  const title = lineOf(record?.title);
+  if (record === undefined || title === undefined) {
+    return undefined;
+  }
+  const tag = lineOf(record.tag);
+  const summary = lineOf(record.summary);
+  const state = lineOf(record.state);
+  return {
+    title,
+    icon: iconKeyOf(record.icon),
+    tone: toneOf(record.tone),
+    ...(tag === undefined ? {} : { tag }),
+    ...(summary === undefined ? {} : { summary }),
+    ...(state === undefined ? {} : { state }),
+    blocks: kept(record.blocks, blockOf).slice(0, BLOCK_LIMIT),
+  };
+}

@@ -74,7 +74,7 @@
 
 .title {
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -84,7 +84,7 @@
 .summary {
   margin-left: auto;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
   text-align: right;
   overflow: hidden;

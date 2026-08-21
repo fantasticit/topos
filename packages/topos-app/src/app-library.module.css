@@ -25,6 +25,23 @@
   opacity: 0.55;
 }
 
+.name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+/*
+ * 「交付目录里已没有」这一句。用 amber 而不是 danger：这不是一次失败，
+ * 是一条事实——他自己删掉了那个文件，而资料库里的那一份仍然取得回。
+ */
+.gone {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: hsl(var(--tone-amber));
+}
+
 .table :global(tr[data-library-id]) {
   cursor: pointer;
   transition: background-color var(--motion);

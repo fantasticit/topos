@@ -1,7 +1,6 @@
 import {
   AlertCircle,
   Archive,
-  Bot,
   Clock,
   LayoutGrid,
   Library,
@@ -26,19 +25,17 @@ import {
   type PrimaryNavId,
 } from './nav.js';
 import { APP_VERSION } from './version.js';
+import { LiquidGlass } from './LiquidGlass.js';
+import { MentionText } from './MentionText.js';
 import nav from './nav-item.module.css';
 import styles from './app-sidebar.module.css';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
-  new: Plus,
-  assistant: Bot,
   library: Library,
   catalog: LayoutGrid,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
-  new: '新建任务',
-  assistant: '助理',
   library: '资料库',
   catalog: '插件',
 };
@@ -80,146 +77,188 @@ export function AppSidebar(props: {
       : props.workspaces;
   return (
     <>
-      <nav data-sidebar="true" data-collapsed={String(collapsed)} className={styles.sider}>
-        <div className={styles.tools}>
-          <Button
-            type="text"
-            data-collapse-sidebar="true"
-            aria-label="折栏"
-            icon={<PanelLeft size={16} />}
-            onClick={() => {
-              dispatch({ type: 'sidebar', collapsed: !collapsed });
-            }}
-          />
-          {collapsed ? null : (
+      <LiquidGlass className={styles.glass ?? ''}>
+        <nav
+          data-sidebar="true"
+          data-collapsed={String(collapsed)}
+          data-app-version={APP_VERSION}
+          className={styles.sider}
+        >
+          <div className={styles.tools}>
             <Button
               type="text"
-              data-session-search-toggle="true"
-              aria-label="搜索会话"
-              icon={<Search size={16} />}
+              data-collapse-sidebar="true"
+              aria-label="折叠侧栏"
+              icon={<PanelLeft size={16} />}
               onClick={() => {
-                setSearchOpen((open) => !open);
+                dispatch({ type: 'sidebar', collapsed: !collapsed });
+              }}
+            />
+            {collapsed ? null : (
+              <Button
+                type="text"
+                data-session-search-toggle="true"
+                aria-label="搜索会话"
+                icon={<Search size={16} />}
+                onClick={() => {
+                  setSearchOpen((open) => !open);
+                }}
+              />
+            )}
+          </div>
+          {collapsed ? null : (
+            <div className={styles.brand} data-sidebar-brand="true" data-app-version={APP_VERSION}>
+              Topos {APP_VERSION}
+            </div>
+          )}
+          {collapsed || !searchOpen ? null : (
+            <Input
+              allowClear
+              data-session-search="true"
+              value={query}
+              onChange={(event) => {
+                setQuery(event.currentTarget.value);
+                setShowAllSessions(false);
               }}
             />
           )}
-        </div>
-        <div className={styles.brand} data-app-version={APP_VERSION}>
-          Topos {APP_VERSION}
-        </div>
-        {collapsed || !searchOpen ? null : (
-          <Input
-            allowClear
-            data-session-search="true"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.currentTarget.value);
-              setShowAllSessions(false);
-            }}
-          />
-        )}
-        <div className={styles.nav}>
-          {PRIMARY_NAV.map((id) => (
-            <NavButton
-              key={id}
-              id={id}
-              collapsed={collapsed}
-              active={navActive(id, state.route)}
+          <div className={styles.compose}>
+            <Button
+              type="primary"
+              htmlType="button"
+              block={!collapsed}
+              className={styles.composeBtn ?? ''}
+              data-nav="new"
+              data-new-task="true"
+              data-icon="lucide"
+              aria-label="新建任务"
+              title="新建任务"
+              icon={<Plus size={16} />}
               onClick={() => {
-                if (id === 'new') {
-                  props.onNew?.();
-                }
-                dispatch({
-                  type: 'route',
-                  route: routeForNav(id, state.currentSessionId),
-                });
+                props.onNew?.();
+                dispatch({ type: 'route', route: 'launchpad' });
               }}
-            />
-          ))}
-        </div>
-        {collapsed ? null : (
-          <>
-            <section className={styles.section}>
-              <div className={styles.sectionTitle}>任务 ({matched.length})</div>
-              {sessions.map((session) => (
-                <SessionRow
-                  key={session.sessionId}
-                  session={session}
-                  current={session.sessionId === state.currentSessionId}
-                  onClick={() => {
-                    dispatch({ type: 'select-session', sessionId: session.sessionId });
-                  }}
-                  onArchive={props.onArchiveSession}
-                />
-              ))}
-              {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
-                <Button
-                  type="text"
-                  htmlType="button"
-                  block
-                  className={styles.row ?? ''}
-                  data-session-more="true"
-                  onClick={() => {
-                    setShowAllSessions(true);
-                  }}
-                >
-                  查看更多
-                </Button>
-              ) : null}
-            </section>
-            <section className={styles.section}>
-              <div className={styles.sectionTitle}>
-                空间 ({spaces.length})
-                {props.onCreateWorkspace === undefined ? null : (
-                  <Button
-                    type="text"
-                    htmlType="button"
-                    data-create-workspace="true"
-                    aria-label="新建空间"
-                    title="新建空间"
-                    className={styles.sectionAction ?? ''}
-                    icon={<Plus size={13} />}
-                    onClick={() => {
-                      setCreating(true);
-                    }}
-                  />
-                )}
-              </div>
-              {spaces.map((workspace) => (
-                <Button
-                  key={workspace.id}
-                  type="text"
-                  htmlType="button"
-                  block
-                  className={styles.row ?? ''}
-                  data-space={workspace.id}
-                  data-current={String(workspace.id === state.workspaceId)}
-                  onClick={() => {
-                    props.onSelectWorkspace?.(workspace.id);
-                    dispatch({ type: 'workspace', workspaceId: workspace.id });
-                  }}
-                >
-                  {workspace.name}
-                </Button>
-              ))}
-            </section>
-          </>
-        )}
-        <div className={styles.footer}>
-          <span data-local-user="true" className={styles.user}>
-            本地
-          </span>
-          <Button
-            type="text"
-            data-open-settings="true"
-            icon={<Settings size={16} />}
-            onClick={() => {
-              dispatch({ type: 'open-settings' });
-            }}
-          >
-            {collapsed ? null : '设置'}
-          </Button>
-        </div>
-      </nav>
+            >
+              {collapsed ? undefined : '新建任务'}
+            </Button>
+          </div>
+          <div className={styles.nav}>
+            {PRIMARY_NAV.map((id) => (
+              <NavButton
+                key={id}
+                id={id}
+                collapsed={collapsed}
+                active={navActive(id, state.route)}
+                onClick={() => {
+                  dispatch({
+                    type: 'route',
+                    route: routeForNav(id),
+                  });
+                }}
+              />
+            ))}
+          </div>
+          {/*
+           * **只有这一段滚。**
+           *
+           * 此前 `.sider` 自己 `overflow: auto`，任务一多整栏跟着滚——折栏、搜索、
+           * 「新建任务」、资料库、插件、以及底部的「设置」全都滚出视野。那几样是导航，
+           * 滚走等于用户要先滚回去才能换个地方。
+           *
+           * 折起来时里面什么都不渲染，但这一层**照样在**：它是 `flex: 1` 的那一格，
+           * 页脚靠它被推到底（`margin-top: auto` 在没有可伸缩兄弟时会失效）。
+           */}
+          <div className={styles.scroll} data-sidebar-scroll="true">
+            {collapsed ? null : (
+              <>
+                <section className={styles.section}>
+                  <div className={styles.sectionTitle}>任务 ({matched.length})</div>
+                  {sessions.map((session) => (
+                    <SessionRow
+                      key={session.sessionId}
+                      session={session}
+                      current={session.sessionId === state.currentSessionId}
+                      onClick={() => {
+                        dispatch({ type: 'select-session', sessionId: session.sessionId });
+                      }}
+                      onArchive={props.onArchiveSession}
+                    />
+                  ))}
+                  {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
+                    <Button
+                      type="text"
+                      htmlType="button"
+                      block
+                      className={styles.row ?? ''}
+                      data-session-more="true"
+                      onClick={() => {
+                        setShowAllSessions(true);
+                      }}
+                    >
+                      查看更多
+                    </Button>
+                  ) : null}
+                </section>
+                <section className={styles.section}>
+                  <div className={styles.sectionTitle}>
+                    空间 ({spaces.length})
+                    {props.onCreateWorkspace === undefined ? null : (
+                      <Button
+                        type="text"
+                        htmlType="button"
+                        data-create-workspace="true"
+                        aria-label="新建空间"
+                        title="新建空间"
+                        className={styles.sectionAction ?? ''}
+                        icon={<Plus size={13} />}
+                        onClick={() => {
+                          setCreating(true);
+                        }}
+                      />
+                    )}
+                  </div>
+                  {spaces.map((workspace) => (
+                    <Button
+                      key={workspace.id}
+                      type="text"
+                      htmlType="button"
+                      block
+                      className={styles.row ?? ''}
+                      data-space={workspace.id}
+                      data-current={String(workspace.id === state.workspaceId)}
+                      onClick={() => {
+                        props.onSelectWorkspace?.(workspace.id);
+                        dispatch({ type: 'workspace', workspaceId: workspace.id });
+                      }}
+                    >
+                      {workspace.name}
+                    </Button>
+                  ))}
+                </section>
+              </>
+            )}
+          </div>
+          <div className={styles.footer}>
+            {collapsed ? null : (
+              <span data-local-user="true" className={styles.user}>
+                本地
+              </span>
+            )}
+            <Button
+              type="text"
+              data-open-settings="true"
+              aria-label="设置"
+              title="设置"
+              icon={<Settings size={16} />}
+              onClick={() => {
+                dispatch({ type: 'open-settings' });
+              }}
+            >
+              {collapsed ? undefined : '设置'}
+            </Button>
+          </div>
+        </nav>
+      </LiquidGlass>
       {props.onCreateWorkspace === undefined ? null : (
         <CreateWorkspaceModal
           open={creating}
@@ -236,12 +275,6 @@ export function AppSidebar(props: {
 }
 
 function navActive(id: PrimaryNavId, route: MainRoute): boolean {
-  if (id === 'new') {
-    return route === 'launchpad';
-  }
-  if (id === 'assistant') {
-    return route === 'transcript';
-  }
   if (id === 'catalog') {
     return route === 'connectors' || route === 'workflows';
   }
@@ -260,15 +293,17 @@ function NavButton(props: {
     <Button
       type="text"
       htmlType="button"
-      block
+      block={!props.collapsed}
       className={nav.item ?? ''}
       data-nav={props.id}
       data-icon="lucide"
       data-active={String(props.active)}
+      aria-label={label}
+      title={label}
       icon={<Icon size={16} />}
       onClick={props.onClick}
     >
-      {props.collapsed ? null : label}
+      {props.collapsed ? undefined : label}
     </Button>
   );
 }
@@ -278,7 +313,7 @@ const STATUS_META: Record<
   { readonly Icon: ComponentType<{ size?: number }>; readonly label: string }
 > = {
   'needs-input': { Icon: MessageCircleQuestion, label: '待确认' },
-  error: { Icon: AlertCircle, label: '出错了' },
+  error: { Icon: AlertCircle, label: '失败' },
   queued: { Icon: Clock, label: '排队中' },
   running: { Icon: Loader, label: '进行中' },
 };
@@ -350,7 +385,10 @@ function SessionButton(props: { session: UiSession; current: boolean; onClick: (
       data-session-title={props.session.preview ?? props.session.sessionId}
       onClick={props.onClick}
     >
-      <span className={styles.rowLabel}>{props.session.preview ?? props.session.sessionId}</span>
+      <span className={styles.rowLabel}>
+        {/* 理由同顶栏：`@skill{...}` 画成芯片，原始串留在 `data-session-title` 上。 */}
+        <MentionText text={props.session.preview ?? props.session.sessionId} />
+      </span>
       <SessionStatus session={props.session} />
     </Button>
   );

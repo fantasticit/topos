@@ -1,0 +1,489 @@
+/**
+ * 回放的**派生那一层**：`SessionReplay` → 界面认得的形状，外加全部中文措辞。
+ *
+ * ## 为什么措辞全在这一侧
+ *
+ * design D6：折叠（「日志里发生过什么」）在 core，措辞在客户端。core 那边一个字的
+ * 中文都不带，只给 `kind` / `outcome` / `code` 三种码。把码直接拼进中文句子的下场
+ * 上一轮已经付过一次代价——用户读到「日志第 12 条：orphan-tool-result」，半句中文
+ * 半句实现细节，而那个英文词恰恰是他唯一需要看懂的部分。
+ *
+ * ## 为什么是全量 `Record` 而不是 `Partial` 或 `?? code`
+ *
+ * 与 `RUN_INSPECT_ISSUE_LABELS`、`@topos/doctor` 的 `SOURCE_LABELS` 同一条规矩：
+ * **core 加一档，这里编译当场红**。留一个 `?? kind` 的兜底分支，新增的那一档就会
+ * 悄悄漏出英文码，而屏幕上那句话看着毫无破绽——没有任何东西会报错。
+ *
+ * ## 归因不在这里编
+ *
+ * 一次运行为什么停，说法全部来自 `@topos/doctor`（经 `run-inspect-view.ts` 的
+ * `adviceOf`），与诊断页上面三段读的是同一句话。命令行与桌面各写一份的下场是
+ * 同一台机器上两个客户端给出不同结论，而那种分叉不会有人发现。
+ */
+import type {
+  ReplayEntry,
+  ReplayEntryKind,
+  ReplayToolCall,
+  SessionReplay,
+  SessionReplayRun,
+} from '@topos/core/observability';
+
+import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
+
+/**
+ * 记忆的作用域四档。
+ *
+ * 类型从 `ReplayEntry` 里挖出来而不是另 import 一个 `MemoryScope`：
+ * `@topos/core/observability` 没转出它，而界面这一层只许走这个子路径入口。
+ * 挖出来的好处还在于它**永远跟着回放条目的定义走**，不会各自漂移。
+ */
+type MemoryScope = Extract<ReplayEntry, { kind: 'memory' }>['scope'];
+type SubagentStatus = Extract<ReplayEntry, { kind: 'subagent-report' }>['status'];
+type NoticeLevel = Extract<ReplayEntry, { kind: 'notice' }>['level'];
+type ToolOutcome = NonNullable<ReplayToolCall['outcome']>;
+type ToolErrorCode = NonNullable<ReplayToolCall['code']>;
+
+/** 回放里那十档条目的中文说法。**全量、无兜底**——core 加一档，这里编译当场红。 */
+export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
+  'system-prompt': '系统提示词',
+  memory: '记忆注入',
+  work: '任务清单',
+  user: '用户',
+  assistant: '助手',
+  'compaction-summary': '压缩摘要',
+  'subagent-report': '子代理回报',
+  notice: '提示',
+  'orphan-tool-result': '无归属的工具结果',
+  other: '其他记录',
+};
+
+export const MEMORY_SCOPE_LABELS: Readonly<Record<MemoryScope, string>> = {
+  run: '本次运行',
+  session: '本条会话',
+  workspace: '工作区',
+  user: '用户',
+};
+
+export const SUBAGENT_STATUS_LABELS: Readonly<Record<SubagentStatus, string>> = {
+  completed: '已交付',
+  failed: '未完成',
+  interrupted: '已中止',
+};
+
+export const NOTICE_LEVEL_LABELS: Readonly<Record<NoticeLevel, string>> = {
+  info: '提示',
+  warn: '警告',
+};
+
+/** 工具结果两档。**缺席是第三档**，由 `TOOL_PENDING_LABEL` 说，不折进这两个里。 */
+export const TOOL_OUTCOME_LABELS: Readonly<Record<ToolOutcome, string>> = {
+  ok: '成功',
+  error: '出错',
+};
+
+/**
+ * 调了没结果。
+ *
+ * **与「出错」必须分开**：前者是运行被掐在中途或进程崩了（结果根本没写下来），
+ * 后者是工具跑完了并且报了错。合成一档，「这次运行死在哪儿」就再也读不出来了。
+ */
+export const TOOL_PENDING_LABEL = '未返回结果';
+
+/** 认不出的工具错误码。今天到不了（下面那张表是全量的），留着是给将来的宿主。 */
+export const UNKNOWN_TOOL_ERROR_LABEL = '未知错误码';
+
+/** 工具错误码的中文说法。**全量**：core 的 `TOOL_ERROR_CODES` 加一档，这里编译当场红。 */
+export const TOOL_ERROR_LABELS: Readonly<Record<ToolErrorCode, string>> = {
+  'invalid-input': '入参非法',
+  'path-outside-workspace': '路径超出工作区范围',
+  'file-not-read': '文件尚未读取',
+  'no-match': '无匹配项',
+  'multiple-matches': '匹配到多处',
+  'unknown-skill': '技能不存在',
+  'artifact-not-found': '资料库中不存在该产物',
+  'artifact-cleaned': '产物存在，内容已清理',
+  'read-only-mode': '本次运行为只读模式，禁止写入',
+  'read-failed': '读取失败',
+  'write-failed': '写入失败',
+  'sandbox-unavailable': '本机无可用沙箱后端',
+  'sandbox-mode-not-confinable': '当前为不受限模式，无法进入沙箱',
+  'enforcement-insufficient': '沙箱约束强度不满足要求',
+  'sandbox-runner-failure': '沙箱未启动，命令未执行',
+  'launch-failed': '进程启动失败',
+  timeout: '超时',
+  'command-failed': '命令以非零退出',
+  'search-failed': '检索失败',
+};
+
+/** 一个工具错误码该怎么说。认不出时**不把码拼进句子**，那个值只进 `data-*` 与 `title`。 */
+export function toolErrorLabelOf(code: string | undefined): string | undefined {
+  if (code === undefined) {
+    return undefined;
+  }
+  return TOOL_ERROR_LABELS[code as ToolErrorCode] ?? UNKNOWN_TOOL_ERROR_LABEL;
+}
+
+/** 一次工具调用的结果该怎么说。**缺席单独一档**，见 `TOOL_PENDING_LABEL`。 */
+export function toolOutcomeLabelOf(outcome: ToolOutcome | undefined): string {
+  return outcome === undefined ? TOOL_PENDING_LABEL : TOOL_OUTCOME_LABELS[outcome];
+}
+
+/** 一条条目在界面上的样子。`kind` 原样留着，但它只进 `data-*`，不进正文。 */
+export interface ReplayEntryView {
+  readonly seq: number;
+  readonly kind: ReplayEntryKind;
+  /** 这一条属于哪一档，中文。 */
+  readonly label: string;
+  /** 这一条具体是什么，一行中文。**永远不为空**：空行读起来像是渲染坏了。 */
+  readonly detail: string;
+  /** 挂在这条助手消息下面的工具调用。别的档一律是空数组。 */
+  readonly toolCalls: readonly ReplayToolCall[];
+  readonly at?: number;
+}
+
+/** 一行摘要的长度上限。它是摘要不是正文——整段塞进去会把这一列顶垮。 */
+const DETAIL_LIMIT = 96;
+
+function clamp(text: string, limit = DETAIL_LIMIT): string {
+  const line = text.split('\n')[0]?.trim() ?? '';
+  return line.length <= limit ? line : `${line.slice(0, limit - 1)}…`;
+}
+
+function counted(value: number): string {
+  return value.toLocaleString('en-US');
+}
+
+function joined(...parts: readonly string[]): string {
+  return parts.filter((part) => part !== '').join(' · ');
+}
+
+function systemPromptDetail(entry: Extract<ReplayEntry, { kind: 'system-prompt' }>): string {
+  const sections = entry.sections?.length ?? 0;
+  return joined(`共 ${counted(entry.text.length)} 字`, sections === 0 ? '' : `${sections} 段`);
+}
+
+function memoryDetail(entry: Extract<ReplayEntry, { kind: 'memory' }>): string {
+  return joined(MEMORY_SCOPE_LABELS[entry.scope], clamp(entry.text));
+}
+
+function workDetail(entry: Extract<ReplayEntry, { kind: 'work' }>): string {
+  const count = entry.workIds?.length ?? 0;
+  return joined(clamp(entry.text), count === 0 ? '' : `${counted(count)} 项`);
+}
+
+function userDetail(entry: Extract<ReplayEntry, { kind: 'user' }>): string {
+  const attached = entry.attachments === 0 ? '' : `含 ${counted(entry.attachments)} 份附件`;
+  return joined(clamp(entry.text), attached) || '（无输出）';
+}
+
+function assistantDetail(entry: Extract<ReplayEntry, { kind: 'assistant' }>): string {
+  const said = clamp(entry.text ?? '');
+  if (said !== '') {
+    return said;
+  }
+  // 只调工具不说话是常态。**那时也得有话说**——一行空白读起来像是渲染坏了。
+  return entry.toolCalls.length === 0
+    ? '（无输出，且未调用工具）'
+    : `（无输出，直接调用 ${counted(entry.toolCalls.length)} 次工具）`;
+}
+
+function compactionDetail(entry: Extract<ReplayEntry, { kind: 'compaction-summary' }>): string {
+  return joined(`已替换第 ${entry.replacesThroughSeq} 条之前的记录`, clamp(entry.text));
+}
+
+function subagentDetail(entry: Extract<ReplayEntry, { kind: 'subagent-report' }>): string {
+  // 不点专家时是通用子代理。**如实说**，别拿那串标识充数——它是写给模型看的。
+  return joined(
+    entry.expert ?? '通用子代理',
+    SUBAGENT_STATUS_LABELS[entry.status],
+    clamp(entry.text),
+  );
+}
+
+function noticeDetail(entry: Extract<ReplayEntry, { kind: 'notice' }>): string {
+  // `code` 刻意不进正文：它是机器读的，摆在 `data-*` 上。
+  return joined(NOTICE_LEVEL_LABELS[entry.level], clamp(entry.message));
+}
+
+function orphanDetail(entry: Extract<ReplayEntry, { kind: 'orphan-tool-result' }>): string {
+  return joined(
+    entry.name,
+    toolOutcomeLabelOf(entry.outcome),
+    toolErrorLabelOf(entry.code) ?? '',
+    `${counted(entry.outputChars)} 字`,
+  );
+}
+
+/**
+ * 逃生舱那一档。
+ *
+ * **`eventType` 是这一页上唯一原样摆出来的码**，而且是刻意的：这一档的定义就是
+ * 「认不出的事件类型，含将来新增的」，没有任何闭集能给它配一张全量措辞表。
+ * 前面那句中文说清了它是什么，码本身摆成等宽芯片——它是跳回日志现场的线索。
+ */
+function otherDetail(entry: Extract<ReplayEntry, { kind: 'other' }>): string {
+  return `未知记录类型 ${entry.eventType}`;
+}
+
+/**
+ * 一条条目摊成界面要的形状。
+ *
+ * **`switch` 没有 `default`**：核心加一档而这里忘了处理，`never` 那一行编译当场红。
+ * 兜底分支会让新增的那一档显示成一行空白，而空白与"这一条本来就没内容"分不开。
+ */
+export function replayEntryViewOf(entry: ReplayEntry): ReplayEntryView {
+  return {
+    seq: entry.seq,
+    kind: entry.kind,
+    label: REPLAY_ENTRY_LABELS[entry.kind],
+    detail: detailOf(entry),
+    toolCalls: entry.kind === 'assistant' ? entry.toolCalls : [],
+    ...(entry.at === undefined ? {} : { at: entry.at }),
+  };
+}
+
+function detailOf(entry: ReplayEntry): string {
+  switch (entry.kind) {
+    case 'system-prompt':
+      return systemPromptDetail(entry);
+    case 'memory':
+      return memoryDetail(entry);
+    case 'work':
+      return workDetail(entry);
+    case 'user':
+      return userDetail(entry);
+    case 'assistant':
+      return assistantDetail(entry);
+    case 'compaction-summary':
+      return compactionDetail(entry);
+    case 'subagent-report':
+      return subagentDetail(entry);
+    case 'notice':
+      return noticeDetail(entry);
+    case 'orphan-tool-result':
+      return orphanDetail(entry);
+    case 'other':
+      return otherDetail(entry);
+    default: {
+      const exhaustive: never = entry;
+      return exhaustive;
+    }
+  }
+}
+
+/**
+ * 这条会话该叫什么。
+ *
+ * **只能是用户自己说的第一句话**：`HostSession` 上没有标题这个字段，而会话标识是
+ * 一串 uuid。跨运行取第一条——用户往往在第二次运行才说清要干什么，但第一句仍然
+ * 是这条对话的由来。
+ *
+ * **一条用户条目都没有时缺席，不编一个**：编出来的「未命名会话」会让一份坏到只剩
+ * 系统提示词的日志，和一份正常但还没开口的会话在列表里长得一模一样。
+ */
+export function replaySessionTitleOf(replay: SessionReplay): string | undefined {
+  for (const run of replay.runs) {
+    for (const entry of run.entries) {
+      if (entry.kind === 'user') {
+        const text = clamp(entry.text, 40);
+        if (text !== '') {
+          return text;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 这次运行烧了多少 token（四项之和）。
+ *
+ * **没记账时缺席，不是 0**（design D8）。摆一个 0 是在断言"一个 token 都没烧"，
+ * 而事实是"当时没记下来，永远补不回来"——两者的下一步完全不同。真的烧了 0 的
+ * 运行照样给 0：那是一个事实，不是缺失。
+ */
+export function replayTokenTotalOf(run: SessionReplayRun): number | undefined {
+  const tokens = run.tokens;
+  if (tokens === undefined) {
+    return undefined;
+  }
+  return (
+    tokens.inputTokens + tokens.outputTokens + tokens.cacheReadTokens + tokens.cacheWriteTokens
+  );
+}
+
+/** 展开一次工具调用时摆出来的入参。 */
+export interface ToolInputView {
+  /** 摆到屏幕上的那一段。**可能是截断后的**，看 `truncated`。 */
+  readonly text: string;
+  /** 原本有多长（字符数）。截断时靠它说清"被截掉了多少"。 */
+  readonly chars: number;
+  readonly truncated: boolean;
+  /** 这是模型吐出来的坏 JSON，没解析成。**它正是"这次调用为什么没结果"的答案**。 */
+  readonly malformed: boolean;
+}
+
+/**
+ * 入参正文的长度上限。
+ *
+ * **这个数是界面层定的，core 刻意没定**（`ReplayToolCall.input` 是原样带出来的）：
+ * 一次 `Write` 调用的 `content` 能有上百 KB，摆全会把这一页顶垮。截断本身不是问题，
+ * **偷偷截断才是**——用户以为读到的是全部，而排障恰恰要看被截掉的那一半在不在。
+ * 所以 `ToolInputView` 一并带回原长，界面上明说"共 N 字，这里只摆了前 M 字"。
+ */
+export const TOOL_INPUT_LIMIT = 1_200;
+
+/**
+ * 一次调用的入参该怎么摆。**两样都没有时整个缺席**——给一个空折叠区只是碍事。
+ *
+ * 序列化放在这里而不是在折叠那一层：只有用户真的点开某一次调用时才会走到，
+ * 而一次运行的入参合起来能有几 MB，整页渲染时全部 `JSON.stringify` 一遍是白烧。
+ */
+export function toolInputViewOf(
+  call: ReplayToolCall,
+  limit: number = TOOL_INPUT_LIMIT,
+): ToolInputView | undefined {
+  if (call.malformedInput !== undefined) {
+    return { ...clip(call.malformedInput, limit), malformed: true };
+  }
+  if (call.input === undefined) {
+    return undefined;
+  }
+  return { ...clip(stringify(call.input), limit), malformed: false };
+}
+
+/** 展开一条条目时摆出来的正文。与 `ToolInputView` 同一个形状，只是没有"坏 JSON"那一档。 */
+export interface ReplayBodyView {
+  /** 摆到屏幕上的那一段。**可能是截断后的**，看 `truncated`。 */
+  readonly text: string;
+  /** 原本有多长（字符数）。截断时靠它说清"被截掉了多少"。 */
+  readonly chars: number;
+  readonly truncated: boolean;
+}
+
+/**
+ * 系统提示词正文的长度上限。
+ *
+ * **正文一直都在**：`@topos/core/observability` 的 `ReplayEntry` 里，`system-prompt`
+ * 这一档带的是全文（`replay.ts` 的 `entryOf`），宿主原样回传。此前界面只把它数成
+ * 一行「共 N 字」，于是这一页上唯一读不到的恰恰是模型真正看到的那段话。
+ *
+ * 这个数比工具入参那一份（1200）大得多，因为**它就是用户来读的东西**：一份典型的
+ * 系统提示词四五千字，卡在 1200 等于让每个人都读半句。上限仍然要有——提示词是拼出来
+ * 的，注入几份技能与记忆之后能到几十 KB，整段塞进 DOM 会把这一页顶垮。**高度另有
+ * 一道上限在 CSS 里**（那一块自己滚），两道各管一件事：这一道管 DOM 里放多少字，
+ * 那一道管屏幕上占多高。
+ */
+export const SYSTEM_PROMPT_LIMIT = 8_000;
+
+/**
+ * 一条条目展开之后摆什么。**两样都没有时整个缺席**——给一个空折叠区只是碍事。
+ *
+ * **只认系统提示词这一档**：这次修的是用户报的那一条。别的档（记忆注入、压缩摘要、
+ * 子代理回报）各有各的长度分布与阅读场景，要不要也长这个口子是另一个决定，
+ * 不该顺手一起改——`switch` 加一档就是它的扩展点。
+ */
+export function replayEntryBodyOf(
+  entry: ReplayEntry,
+  limit: number = SYSTEM_PROMPT_LIMIT,
+): ReplayBodyView | undefined {
+  if (!replayEntryHasBody(entry)) {
+    return undefined;
+  }
+  return clip(entry.text, limit);
+}
+
+/**
+ * 这一条点不点得开。**与取正文分开**：渲染每一行时都要问一次这个，而取正文会切一份
+ * 上万字的串出来——那一份只在用户真的点开时才该产生。
+ */
+export function replayEntryHasBody(
+  entry: ReplayEntry,
+): entry is Extract<ReplayEntry, { kind: 'system-prompt' }> {
+  return entry.kind === 'system-prompt' && entry.text !== '';
+}
+
+/**
+ * 序列化失败也要有东西可看。
+ *
+ * 循环引用会让 `JSON.stringify` 直接抛——那时整条工具行连带整页一起白掉，而根因
+ * 是一个与用户毫无关系的细节。抛了就退回一句交代，不让它把页面带走。
+ */
+function stringify(input: unknown): string {
+  try {
+    return JSON.stringify(input, null, 2) ?? String(input);
+  } catch {
+    return '（入参无法序列化，可能存在循环引用）';
+  }
+}
+
+/**
+ * 截断**只有这一处实现**：工具入参与提示词正文共用它。
+ *
+ * 两处各写一遍的下场是其中一处哪天忘了带回原长，而那正是"偷偷截断"——用户以为
+ * 自己读到了全部，屏幕上毫无破绽。
+ */
+function clip(text: string, limit: number): ReplayBodyView {
+  const truncated = text.length > limit;
+  return {
+    text: truncated ? text.slice(0, limit) : text,
+    chars: text.length,
+    truncated,
+  };
+}
+
+/**
+ * 这次运行为什么停。**一个字的措辞都不新写**——判定与说法全部来自 `@topos/doctor`，
+ * 与诊断页上面那两段读的是同一句话。
+ *
+ * **没收场就不给归因**（与 `runInspectViewOf` 同一条）：硬给一个的话，一次还在跑的
+ * 运行会在回放里显示成失败，而它下一秒可能就好好收场了。
+ */
+export function replayRunAdviceOf(
+  run: SessionReplayRun,
+  sandboxRemedy: string,
+): FailureAdvice | undefined {
+  if (run.status === undefined) {
+    return undefined;
+  }
+  return adviceOf(
+    {
+      ...(run.runId === undefined ? {} : { runId: run.runId }),
+      status: run.status,
+      toolErrorCodes: toolErrorCodesOf(run),
+      ...(run.errorCode === undefined ? {} : { errorCode: run.errorCode }),
+      ...(run.interruptedBy === undefined ? {} : { interruptedBy: run.interruptedBy }),
+    },
+    sandboxRemedy,
+  );
+}
+
+/**
+ * 这一段里失败的工具码，**按发生顺序**。
+ *
+ * 顺序要紧：归因挑的是"第一个属于 never-ran 家族的"，取最后一条会指向一个与终止
+ * 无关的原因，而那种错误看着毫无破绽（`run-inspect-view.ts` 那边一字不差的理由）。
+ *
+ * **没主的工具结果也算进来**：它同样是一次真实的失败，只是配不上发起它的那次调用。
+ */
+export function toolErrorCodesOf(run: SessionReplayRun): readonly string[] {
+  const codes: string[] = [];
+  for (const entry of run.entries) {
+    if (
+      entry.kind === 'orphan-tool-result' &&
+      entry.outcome === 'error' &&
+      entry.code !== undefined
+    ) {
+      codes.push(entry.code);
+    }
+    if (entry.kind !== 'assistant') {
+      continue;
+    }
+    for (const call of entry.toolCalls) {
+      if (call.outcome === 'error' && call.code !== undefined) {
+        codes.push(call.code);
+      }
+    }
+  }
+  return codes;
+}

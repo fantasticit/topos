@@ -61,6 +61,62 @@ describe('外观状态', () => {
     expect([next.skin.id, next.scheme, next.typeSize]).toEqual([skin.id, 'dark', 12]);
   });
 
+  /**
+   * **去重按 id，不按名字。**
+   *
+   * id 就是盘上的目录名，也是保存与删除唯一认得的那把键——两张卡片共用一个 id
+   * 时，任何写操作都分不清点的是哪一张，留着两张就是在骗人。名字恰恰相反：
+   * 从图片建的主题一律叫「我的主题」，按名字折叠会把几张互不相干的壁纸吞掉。
+   */
+  it('灌回的清单里同一个 id 出现两次时只留一条，且留先来的那条', () => {
+    const first = userSkinOf('data:image/png;base64,aa', {
+      appearance: 'dark',
+      colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
+    });
+    const second = { ...first, name: '后来的' };
+
+    const next = reduceApp(initialState(), {
+      type: 'hydrate-appearance',
+      skins: [first, second],
+    });
+
+    expect(next.skins.map((entry) => entry.id)).toEqual([first.id]);
+    expect(next.skins.map((entry) => entry.name)).toEqual([first.name]);
+  });
+
+  it('同名不同 id 的两张都留着——名字不是身份', () => {
+    const one = userSkinOf('data:image/png;base64,aa', {
+      appearance: 'dark',
+      colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
+    });
+    const other = userSkinOf('data:image/png;base64,bb', {
+      appearance: 'dark',
+      colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
+    });
+
+    const next = reduceApp(initialState(), {
+      type: 'hydrate-appearance',
+      skins: [one, other],
+    });
+
+    expect(next.skins.map((entry) => entry.id).sort()).toEqual([one.id, other.id].sort());
+  });
+
+  it('正在用的那张已经在清单里时不再补一条', () => {
+    const skin = userSkinOf('data:image/png;base64,aa', {
+      appearance: 'dark',
+      colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
+    });
+    const selected = reduceApp(initialState(), { type: 'skin', skin });
+
+    const next = reduceApp(selected, {
+      type: 'hydrate-appearance',
+      skins: [{ ...skin, name: '盘上那份' }],
+    });
+
+    expect(next.skins.map((entry) => entry.id)).toEqual([skin.id]);
+  });
+
   it('宿主灌回原生风格 id 时能还原那一套', () => {
     const next = reduceApp(initialState(), {
       type: 'hydrate-appearance',

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { pullAppearance, pushAppearance, type AppearanceSnapshot } from './appearance-sync.js';
+import {
+  adoptAppearance,
+  pullAppearance,
+  pushAppearance,
+  type AppearanceSnapshot,
+} from './appearance-sync.js';
 import type { AppAction } from './app-state.js';
 import type { HostBridge } from './host-bridge.js';
 
@@ -19,6 +24,16 @@ export function useAppearanceSync(
   const skipEcho = useRef(false);
   const lastPushed = useRef<string | undefined>(undefined);
   const [ready, setReady] = useState(false);
+  /*
+   * **灌回那条 effect 不许把 `onError` 写进依赖表。**
+   *
+   * 它一进依赖表，调用方给一个行内箭头（`test/appearance-push-failure.test.tsx`
+   * 就是这么给的，而那是完全合法的用法）就等于每次渲染都换一个身份 → effect 重跑
+   * → `setReady` → 再渲染，React 直接报 “Maximum update depth exceeded”。
+   * 灌回是**按 bridge 触发一次**的动作，与"谁来收错"无关，所以走 ref 取最新的那一个。
+   */
+  const errorSink = useRef(onError);
+  errorSink.current = onError;
   useEffect(() => {
     if (bridge === undefined) {
       return undefined;
@@ -36,6 +51,17 @@ export function useAppearanceSync(
           listed.current = pulled.listed;
         }
       })
+      /*
+       * **灌回失败也要有出口。** 这里此前只有 `.then().finally()`：`desktop.settings`
+       * 或 `desktop.skin.list` 抛出去时，那次拒绝无人接手（Node 22 的默认反应是把
+       * 进程带走），而界面上一个字都没有。`finally` 那一段照旧跑——`ready` 仍然要
+       * 置上，否则宿主刚重启的那一刻界面会卡在"还没灌回"的状态里，连本地改动都推不出去。
+       */
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          errorSink.current?.(error);
+        }
+      })
       .finally(() => {
         if (cancelled) {
           return;
@@ -48,6 +74,33 @@ export function useAppearanceSync(
       cancelled = true;
     };
   }, [bridge, dispatch]);
+  /*
+   * **宿主推过来的外观变更**：模型调了 `theme_apply`、用户点了头，盘上已经改完了。
+   *
+   * 不接这一条的后果不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"——
+   * 而那正是"把定制能力开给模型"这件事的验收标准。
+   *
+   * 接完要**压住回声**：宿主刚写完盘，原样再推一遍是白跑一趟，而且带着几 MB 的
+   * 壁纸。`listed` 一并更新，否则那条补写分支会把刚采纳的皮肤再存一次。
+   */
+  useEffect(() => {
+    if (bridge === undefined) {
+      return undefined;
+    }
+    return bridge.subscribe((envelope) => {
+      if (envelope.type !== 'desktop') {
+        return;
+      }
+      void adoptAppearance(bridge, dispatch)
+        .then((adopted) => {
+          listed.current = adopted.listed;
+          skipEcho.current = true;
+        })
+        .catch((error: unknown) => {
+          onError?.(error);
+        });
+    });
+  }, [bridge, dispatch, onError]);
   useEffect(() => {
     if (bridge === undefined || !hydrated.current || !ready) {
       return;

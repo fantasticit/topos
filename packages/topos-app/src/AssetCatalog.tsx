@@ -16,8 +16,14 @@ export function CatalogTools(props: {
   onQuery: (value: string) => void;
   installed: number;
   onAddSkill?: (() => void) | undefined;
+  /**
+   * 打开「上传压缩包装技能」的面板。**与手写一份是两件事**：那一档是从零写正文，
+   * 这一档是把别人做好的一份装进来（用户绝大多数时候要的是后者）。
+   * 宿主给不出安装能力就不摆——摆了就是一个点了必然失败的按钮。
+   */
+  onUploadSkill?: (() => void) | undefined;
 }) {
-  const searchable = props.tab === 'experts' || props.tab === 'skills' || props.tab === 'workflows';
+  const searchable = props.tab === 'experts' || props.tab === 'skills';
   return (
     <div className={styles.tools}>
       {props.tab === 'skills' ? (
@@ -35,6 +41,18 @@ export function CatalogTools(props: {
           onClick={props.onAddSkill}
         >
           添加技能
+        </Button>
+      ) : null}
+      {props.tab === 'skills' && props.onUploadSkill !== undefined ? (
+        <Button
+          type="default"
+          htmlType="button"
+          size="small"
+          className={styles.toolBtn ?? ''}
+          data-install-skill="true"
+          onClick={props.onUploadSkill}
+        >
+          安装技能
         </Button>
       ) : null}
       {searchable ? (

@@ -34,39 +34,79 @@ export type AgentTone = (typeof AGENT_TONES)[number];
 /**
  * 图标键。**不是组件**——这份模块要能被纯函数用例直接跑，不该拖进 React。
  * 键到 Lucide 组件的映射在 `AgentIcon.tsx` 那一处。
+ *
+ * 写成**运行时数组**（与 `AGENT_TONES` 同一形态）而不是纯类型联合，是因为外来的
+ * 呈现描述必须在运行时校验一个图标名认不认得——只有类型的话，那一步就得在别处
+ * 另抄一份名单，而抄两份名单正是本仓库已经踩过的那个坑（工具名的三张表至今不同步）。
+ * `AgentIcon.tsx` 的 `Record<AgentIconKey, LucideIcon>` 仍在编译期反向咬住这份名单：
+ * 这里加一个键而那边没认领，当场编译不过。
  */
-export type AgentIconKey =
-  | 'bot'
-  | 'telescope'
-  | 'list-tree'
-  | 'clipboard-check'
-  | 'shield-check'
-  | 'pen-line'
-  | 'file-text'
-  | 'file-pen'
-  | 'square-pen'
-  | 'terminal'
-  | 'file-search'
-  | 'search'
-  | 'puzzle'
-  | 'list-checks'
-  | 'notebook-pen'
-  | 'database'
-  | 'users-round'
-  | 'messages-square'
-  | 'workflow'
-  | 'message-question'
-  | 'wrench'
-  | 'brain'
-  | 'bug'
-  | 'hammer'
-  | 'compass'
-  | 'package-check'
-  | 'package-open'
-  | 'package-search'
-  | 'paperclip'
-  | 'image'
-  | 'hourglass';
+export const AGENT_ICON_KEYS = [
+  'bot',
+  'eraser',
+  'telescope',
+  'list-tree',
+  'clipboard-check',
+  'shield-check',
+  'pen-line',
+  'file-text',
+  'file-pen',
+  'square-pen',
+  'terminal',
+  'file-search',
+  'search',
+  'puzzle',
+  'list-checks',
+  'notebook-pen',
+  'database',
+  'users-round',
+  'messages-square',
+  'workflow',
+  'message-question',
+  'wrench',
+  'brain',
+  'bug',
+  'hammer',
+  'compass',
+  'package-check',
+  'package-open',
+  'package-search',
+  'paperclip',
+  'image',
+  'hourglass',
+  'user-round-plus',
+  'download',
+  'circle-stop',
+  // 外观那一族。**没有拿现成的凑**：`image` 已经归看图 / 画图，混用会让「换了个
+  // 主题」在一屏过程里读成「又生成了一张图」。
+  'palette',
+  'paintbrush',
+  'type',
+] as const;
+
+export type AgentIconKey = (typeof AGENT_ICON_KEYS)[number];
+
+/**
+ * 认不出的图标落到哪一枚、认不出的色调落到哪一档。**降级只此一处定义。**
+ *
+ * 谁在用：外来呈现描述的校验（`presentation.ts`）、以及 `AgentIcon` 自己的最后一道
+ * 兜底。两处各写一个字面量的话，某天改了其中一个，另一处会静静地画出另一个东西——
+ * 而这类漂移没有任何一处会报错（工具名那三张表就是这么散掉的）。
+ *
+ * 拼图是给**插件**的：它本来就是"外面装进来的一块"，比一个通用扳手说得更准。
+ */
+export const FALLBACK_ICON: AgentIconKey = 'puzzle';
+export const FALLBACK_TONE: AgentTone = 'slate';
+
+/** 一个外来的图标名认不认得。认不出落 `FALLBACK_ICON`，**不抛**。 */
+export function iconKeyOf(value: unknown): AgentIconKey {
+  return AGENT_ICON_KEYS.includes(value as AgentIconKey) ? (value as AgentIconKey) : FALLBACK_ICON;
+}
+
+/** 一个外来的色调认不认得。认不出落中性档——**不是**随手挑一个暖色。 */
+export function toneOf(value: unknown): AgentTone {
+  return AGENT_TONES.includes(value as AgentTone) ? (value as AgentTone) : FALLBACK_TONE;
+}
 
 export interface AgentIdentity {
   /** 给人看的名字。认不出时是原标识，**不是**编出来的中文名。 */
@@ -113,6 +153,20 @@ export function expertIdentityOf(name: string): AgentIdentity {
   return EXPERTS[name] ?? { label: name, tone: toneOfName(name), icon: 'bot' };
 }
 
+/**
+ * 一位**团队成员**的身份：名字是它自己的，图标跟着专家走。
+ *
+ * 与 `expertIdentityOf` 分开的理由就是这次要修的毛病：成员的显示名必须是**成员名**
+ * （团里的哪个位置），否则两个同专家的成员在屏幕上长得一模一样；而"用的是谁的本事"
+ * 由图标承担——同一份本事同一个符号，一屏扫过去认得出。
+ *
+ * 色调按**成员名**取（`toneOfName` 同名恒定）：跟着专家取色的话，同专家的两位又会
+ * 撞成同一种颜色，色调就不再是认人的索引了。
+ */
+export function memberIdentityOf(member: string, expert: string): AgentIdentity {
+  return { label: member, tone: toneOfName(member), icon: expertIdentityOf(expert).icon };
+}
+
 /** 这些工具是**同一件事**的不同动作，必须共用一个身份。 */
 const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   Read: { tone: 'blue', icon: 'file-text' },
@@ -120,28 +174,77 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   Edit: { tone: 'amber', icon: 'square-pen' },
   Bash: { tone: 'violet', icon: 'terminal' },
   PowerShell: { tone: 'violet', icon: 'terminal' },
+  // 后台那两件与前台命令同族（同色调），但各自换一个图标：一个还在跑、一个收走它。
+  BackgroundOutput: { tone: 'violet', icon: 'hourglass' },
+  BackgroundKill: { tone: 'violet', icon: 'circle-stop' },
   Glob: { tone: 'cyan', icon: 'file-search' },
   Grep: { tone: 'cyan', icon: 'search' },
   Skill: { tone: 'rose', icon: 'puzzle' },
+  /*
+   * 与装载技能同一档色（都是技能那一摊），但**图标另给一个**：它是两件里唯一
+   * 往盘上写东西的（落点还在工作区之外的 `<home>/skills`，因此要过审批闸）。
+   * 同形同色会让"又装了一份新技能"混进"读了一次技能正文"的队列——与
+   * `memory_remove` 单独给 `eraser` 是同一条理由。
+   */
+  skill_install: { tone: 'rose', icon: 'download' },
   work_create: { tone: 'green', icon: 'list-checks' },
   work_update: { tone: 'green', icon: 'list-checks' },
   work_query: { tone: 'green', icon: 'list-checks' },
   work_waive: { tone: 'green', icon: 'list-checks' },
   blackboard_read: { tone: 'teal', icon: 'notebook-pen' },
   blackboard_write: { tone: 'teal', icon: 'notebook-pen' },
+  // 召集与组建与黑板同色：它们是同一件事的三个面（带上谁、写给谁看）。
+  team_start: { tone: 'teal', icon: 'users-round' },
+  team_create: { tone: 'teal', icon: 'user-round-plus' },
+  /*
+   * 建专家与组队同属"编排前的准备"那一档，因此同色；图标另给一个，因为它造出来的
+   * 不是一个团而是**一份能力**——建完还得写进成员表才用得上（core 的 `expert_create`
+   * 描述原话）。同形同色会让这两步在一屏过程里读成同一件事。
+   */
+  expert_create: { tone: 'teal', icon: 'bot' },
   memory_write: { tone: 'teal', icon: 'database' },
   memory_search: { tone: 'teal', icon: 'database' },
+  /*
+   * 与另外两件同一档色（都是记忆那一摊），但**图标换成 `eraser`**：它是三件里唯一
+   * 会让盘上少一行的，而且删掉的东西没有第二份。同形同色会让它在一屏过程里混进
+   * 「又记了一条」的队列——那正是最不该看漏的一条。
+   */
+  memory_remove: { tone: 'teal', icon: 'eraser' },
+  /*
+   * 草稿与另外三件**刻意不同色**，跟的是 `Write` 那一档暖色：它做的事就是一次工作区
+   * 写入，只是落点由运行时定，与"交付"无关。同色的话，一屏里「写下草稿」会混进交付
+   * 那一队绿色，用户扫一眼数出来的"产出了几件"就是错的——而那正是他判断活干完了没有的
+   * 依据。图标与 `Write` 再分开一枚：两者的标题栏摘要长得很像（都是一个名字）。
+   */
+  artifact_draft: { tone: 'amber', icon: 'pen-line' },
   artifact_publish: { tone: 'green', icon: 'package-check' },
   artifact_read: { tone: 'green', icon: 'package-open' },
   artifact_search: { tone: 'green', icon: 'package-search' },
   blob_read: { tone: 'blue', icon: 'paperclip' },
   image_describe: { tone: 'rose', icon: 'image' },
+  // 画图与看图同形不同色：图标闭集里只有 `image` 一枚，为一个工具新增键要同时动
+  // 闭集、`AgentIcon.tsx` 的 `Record` 与真实的 Lucide 组件三处，不成比例。
+  // 色调担起区分：看图是读、画图是写，与 `memory_search`/`memory_write` 同一条路数。
+  image_generate: { tone: 'violet', icon: 'image' },
   subagent_start: { tone: 'violet', icon: 'users-round' },
   subagent_ask: { tone: 'violet', icon: 'messages-square' },
   subagent_wait: { tone: 'violet', icon: 'hourglass' },
   workflow_load: { tone: 'cyan', icon: 'workflow' },
   workflow_start: { tone: 'cyan', icon: 'workflow' },
   ask_user: { tone: 'amber', icon: 'message-question' },
+  /*
+   * 外观四件套。**整族独占 `indigo`**——九档色调里它此前一个工具都没占，而外观
+   * 恰恰是唯一一族「改的是用户这台机器长什么样」的工具。跟别人共色的话，用户扫
+   * 一屏过程时数不出「它到底动了几次我的界面」，而那正是他最想一眼看清的东西。
+   *
+   * 四枚图标各不相同，因为四件事的**不可逆程度**不一样：列是只读的，存只是多一份
+   * 草稿，而换主题与改排版会让屏幕当场变样。同形的话，「看了一眼有哪些主题」会混进
+   * 「把界面整个换掉」的队列——与 `memory_remove` 单独给 `eraser` 是同一条理由。
+   */
+  theme_list: { tone: 'indigo', icon: 'palette' },
+  theme_save: { tone: 'indigo', icon: 'pen-line' },
+  theme_apply: { tone: 'indigo', icon: 'paintbrush' },
+  theme_typography: { tone: 'indigo', icon: 'type' },
 };
 
 export function toolIdentityOf(name: string | undefined): AgentIdentity {
@@ -160,9 +263,15 @@ export function toolIdentityOf(name: string | undefined): AgentIdentity {
 export function processIdentityOf(row: {
   readonly kind: string;
   readonly name?: string | undefined;
+  readonly expert?: string | undefined;
 }): AgentIdentity {
   if (row.kind === 'subagent') {
     return expertIdentityOf(row.name ?? '');
+  }
+  // 成员跟着**成员名**走（`name` 是成员名，`expert` 只决定图标）：跟着专家走的话，
+  // 同专家的两位在屏幕上撞成同一种颜色，色调就不再是认人的索引。
+  if (row.kind === 'member') {
+    return memberIdentityOf(row.name ?? '', row.expert ?? '');
   }
   if (row.kind === 'think') {
     return { label: '思考', tone: 'amber', icon: 'brain' };
@@ -217,10 +326,15 @@ export function assigneeToneOf(assignee: string | undefined): AgentTone {
   if (assignee === 'job') {
     return 'teal';
   }
-  if (assignee === 'subagent') {
+  /*
+   * **两套键，与 `ASSIGNEE_LABELS` 同一条理由**（那边写了长的）：运行时把这两支
+   * 执行者改成了带命名空间的信封（D5），线上取的是派发键；而改造之前落盘的项
+   * 重放出来仍是裸值。少了裸值那一半，老项的标签会掉回中性色。
+   */
+  if (assignee === 'topos.subagent' || assignee === 'subagent') {
     return 'violet';
   }
-  if (assignee === 'member') {
+  if (assignee === 'topos.team.member' || assignee === 'member') {
     return 'cyan';
   }
   if (assignee === 'user') {

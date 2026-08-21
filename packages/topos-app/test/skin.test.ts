@@ -5,6 +5,7 @@ import {
   NATIVE_SKIN,
   NATIVE_STYLES,
   nativeSkinOf,
+  nativeStyleKey,
   skinToChannels,
   surfaceFromSkin,
 } from '@/skin.js';
@@ -80,5 +81,13 @@ describe('原生皮肤', () => {
     );
     expect(nativeSkinOf('native-paper')?.id).toBe('native-paper');
     expect(nativeSkinOf('missing')).toBeUndefined();
+  });
+
+  it('光影气泡是原生风格，按 id 能找回，风格键是 bubble', () => {
+    const bubble = nativeSkinOf('native-bubble');
+    expect(bubble?.id).toBe('native-bubble');
+    expect(bubble?.origin).toBe('native');
+    expect(bubble?.hero).toBeNull();
+    expect(nativeStyleKey(bubble!)).toBe('bubble');
   });
 });

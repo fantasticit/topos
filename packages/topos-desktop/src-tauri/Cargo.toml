@@ -12,8 +12,15 @@ crate-type = ["lib", "cdylib", "staticlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# 自定义协议与换票这两条路都要向 sidecar 发一次本机 HTTP。
+# `default-features = false` 是刻意的：这条链只走 `http://127.0.0.1`，
+# 一个 TLS 栈在这里没有用处，而 tauri-plugin-updater 早就把 reqwest 拉进来了，
+# 所以这不是一个新依赖，只是把它显式写出来。
+http = "1"
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
 tauri-plugin-updater = "2"

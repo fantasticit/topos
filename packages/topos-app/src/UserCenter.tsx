@@ -35,7 +35,7 @@ export function UserCenter(props: {
         <Input
           value={draft}
           data-user-name-input=""
-          placeholder="留空即不用称呼"
+          placeholder="留空则不使用称呼"
           onChange={(event) => {
             setDraft(event.target.value);
           }}

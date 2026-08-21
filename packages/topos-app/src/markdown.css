@@ -18,7 +18,7 @@
  */
 
 [data-md] {
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1.7;
   color: hsl(var(--foreground));
 }
@@ -143,7 +143,7 @@
   padding: 6px 12px;
   border-bottom: 1px solid hsl(var(--foreground) / 0.07);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   letter-spacing: 0.04em;
   text-transform: lowercase;
   color: hsl(var(--foreground) / 0.45);
@@ -159,7 +159,7 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   line-height: 1.6;
 }
 
@@ -248,7 +248,7 @@
   width: 100%;
   border-collapse: collapse;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 [data-md] th,
@@ -270,6 +270,82 @@
 
 /* 过程卡的详情区压一号：那是记录，不是正文。 */
 [data-process-detail='markdown'][data-md] {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.65;
+}
+
+/*
+ * **链接**。Streamdown 那份默认样式在本仓等于没有——它渲染的 `<button>` 带的是
+ * Tailwind 类（`text-primary` / `underline`），而这里没有 Tailwind；
+ * `streamdown/styles.css` 也补不上，那个文件只有动画关键帧。
+ * 元素本身已由 `MarkdownLink` 换回真正的 `<a>`（理由写在那儿）。
+ *
+ * 颜色走 `--tone-blue`：写死一个蓝在暗色档下会糊进背景，而这一档是**按亮/暗各调过**的
+ * （`tokens.css` 里那句「暗色下同一档要提亮降饱和」）。
+ *
+ * 下划线用 `underline-offset` 推开一点：中文字有下伸笔画，贴着基线的下划线会切到它们。
+ */
+[data-md] [data-md-link] {
+  color: hsl(var(--tone-blue));
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  text-decoration-color: hsl(var(--tone-blue) / 0.4);
+  overflow-wrap: anywhere;
+  transition: text-decoration-color var(--motion);
+}
+
+[data-md] [data-md-link]:hover {
+  text-decoration-color: hsl(var(--tone-blue));
+}
+
+[data-md] [data-md-link]:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--radius-chip);
+}
+
+/*
+ * **代码块的复制按钮**（Streamdown 的 `controls.code.copy`）。
+ *
+ * 它自带的类名是 Tailwind（`p-1 text-muted-foreground hover:text-foreground` 之类），
+ * 本仓没有 Tailwind——一条都不生效，开出来是一颗没有尺寸、没有间距的裸图标。
+ * 所以这里补一份：位置、命中区、以及"平时几乎看不见"那条。
+ *
+ * **平时压到很淡，鼠标进了代码块才显形**：一屏十几个代码块，十几个常亮的按钮会盖过
+ * 内容本身，而它要的只是"需要时找得到"。键盘用户不受影响——`:focus-visible` 单独提上来，
+ * 否则 Tab 过去时焦点落在一个几乎透明的按钮上。
+ */
+[data-md] [data-streamdown='code-block-copy-button'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.5);
+  cursor: pointer;
+  opacity: 0.35;
+  transition:
+    opacity var(--motion),
+    color var(--motion),
+    background-color var(--motion);
+}
+
+[data-md] [data-streamdown='code-block']:hover [data-streamdown='code-block-copy-button'],
+[data-md] [data-streamdown='code-block-copy-button']:focus-visible {
+  opacity: 1;
+}
+
+[data-md] [data-streamdown='code-block-copy-button']:hover {
+  background: hsl(var(--foreground) / 0.08);
+  color: hsl(var(--foreground));
+}
+
+[data-md] [data-streamdown='code-block-copy-button']:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }

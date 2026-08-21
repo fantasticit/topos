@@ -18,3 +18,24 @@ export async function readVisionModel(bridge: HostBridge): Promise<string | null
 export async function pickVisionModel(bridge: HostBridge, profileId: string | null): Promise<void> {
   await bridge.call('model.set-vision', profileId === null ? {} : { profileId });
 }
+
+/**
+ * 当前指定给**生图**用的那个模型档案。没配过就是 `null`。
+ *
+ * **与看图那一格并列，不是同一个。** 「能识图的模型一般也能生图」不成立：Claude 全系
+ * 不生图；GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点。合成一格的后果很具体
+ * ——设置页显示「已配置」，第一次生图返回 404。
+ */
+export async function readImageGenModel(bridge: HostBridge): Promise<string | null> {
+  const reply = await bridge.call('model.image-gen').catch(() => null);
+  const id = (reply as { imageGenId?: unknown } | null)?.imageGenId;
+  return typeof id === 'string' ? id : null;
+}
+
+/** 指定（或取消指定）生图模型。 */
+export async function pickImageGenModel(
+  bridge: HostBridge,
+  profileId: string | null,
+): Promise<void> {
+  await bridge.call('model.set-image-gen', profileId === null ? {} : { profileId });
+}

@@ -30,11 +30,7 @@ export function createFakeHost(): HostBridge & {
       ) {
         return [];
       }
-      if (
-        method === 'library.search' ||
-        method === 'library.search-all' ||
-        method === 'plugin.list'
-      ) {
+      if (method === 'library.search' || method === 'library.search-all') {
         return [];
       }
       if (method === 'model.list') {

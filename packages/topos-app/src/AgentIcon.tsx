@@ -1,5 +1,7 @@
 import {
   Bot,
+  CircleStop,
+  Eraser,
   Brain,
   Bug,
   Compass,
@@ -10,6 +12,7 @@ import {
   Paperclip,
   ClipboardCheck,
   Database,
+  Download,
   FilePen,
   Hammer,
   Hourglass,
@@ -20,6 +23,8 @@ import {
   MessageCircleQuestion,
   MessagesSquare,
   NotebookPen,
+  Paintbrush,
+  Palette,
   PenLine,
   Puzzle,
   Search,
@@ -27,6 +32,8 @@ import {
   SquarePen,
   SquareTerminal,
   Telescope,
+  Type,
+  UserRoundPlus,
   UsersRound,
   Workflow,
   Wrench,
@@ -44,6 +51,7 @@ import type { AgentIconKey } from './agent-identity.js';
  */
 const ICONS: Readonly<Record<AgentIconKey, LucideIcon>> = {
   bot: Bot,
+  eraser: Eraser,
   telescope: Telescope,
   'list-tree': ListTree,
   'clipboard-check': ClipboardCheck,
@@ -59,7 +67,9 @@ const ICONS: Readonly<Record<AgentIconKey, LucideIcon>> = {
   'list-checks': ListChecks,
   'notebook-pen': NotebookPen,
   database: Database,
+  download: Download,
   'users-round': UsersRound,
+  'user-round-plus': UserRoundPlus,
   'messages-square': MessagesSquare,
   workflow: Workflow,
   'message-question': MessageCircleQuestion,
@@ -74,6 +84,10 @@ const ICONS: Readonly<Record<AgentIconKey, LucideIcon>> = {
   paperclip: Paperclip,
   image: ImageIcon,
   hourglass: Hourglass,
+  'circle-stop': CircleStop,
+  palette: Palette,
+  paintbrush: Paintbrush,
+  type: Type,
 };
 
 export function AgentIcon(props: { icon: AgentIconKey; size?: number }) {

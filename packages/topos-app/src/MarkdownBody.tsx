@@ -4,6 +4,12 @@ import { createCodePlugin } from '@streamdown/code';
 import { createMermaidPlugin } from '@streamdown/mermaid';
 import 'streamdown/styles.css';
 
+import {
+  MarkdownLink,
+  MentionInlineCode,
+  MentionListItem,
+  MentionParagraph,
+} from './MentionText.js';
 import { useColorScheme } from './use-scheme.js';
 
 /**
@@ -42,12 +48,39 @@ export function MarkdownBody(props: {
       parseIncompleteMarkdown={props.live}
       isAnimating={props.animating === true}
       /*
-       * 控件（复制 / 下载 / 全屏）走 Streamdown 自己的那一套，而它按 Tailwind 排版——
-       * 本仓库没有 Tailwind，开出来是一排没有边框、没有间距的裸按钮。整轮回复的复制
-       * 按钮在转录那一层已经有了。
+       * **只开代码块的复制，别的控件一律不开。**
+       *
+       * 转录那一层的「复制」拷的是整轮回复，而用户要的常常是其中一段代码——代码块自带
+       * 横向滚动，长行手动拖选拖不全。
+       *
+       * 下载 / 全屏 / 表格那几档仍然关着：它们按 Tailwind 排版（本仓没有 Tailwind），
+       * 开出来是一排没有边框没有间距的裸按钮——那正是这里当初把 `controls` 整个关掉的
+       * 原因。复制这一颗的样式由 `markdown.css` 自己补。
+       *
+       * **不走"接管 `pre` / `code` 自己画一个"那条路**：实测两条都不成立——接管 `code`
+       * 会拆掉 `pre > code` 那层标准嵌套，接管 `pre` 会**顶掉 Shiki 的高亮壳**
+       * （`transcript-code.test.ts` 那条「代码块交给 Streamdown 的高亮壳」当场变红），
+       * 而代码高亮比一颗按钮重要得多。
        */
-      controls={false}
+      controls={{ code: { copy: true, download: false }, table: false, mermaid: false }}
+      /*
+       * 按钮的 `title` 是它读屏与悬停时唯一的说明，缺省是英文的 "Copy Code"。
+       * 只覆盖用得上的那一条：整张表抄下来的话，下次它加一个键我们这份就悄悄过期了。
+       */
+      translations={{ copyCode: '复制代码' } as never}
       lineNumbers={false}
+      components={{
+        p: MentionParagraph,
+        li: MentionListItem,
+        inlineCode: MentionInlineCode,
+        /*
+         * **链接必须自己接管。** Streamdown 默认把它渲染成一个带 Tailwind 类的
+         * `<button>`——本仓没有 Tailwind，那串类不生效；而按钮的点击会
+         * `window.open(url, '_blank')`，在桌面壳里就是弹出一个新窗口。
+         * 语义也一并丢了（右键没有「复制链接地址」）。理由全文在 `MarkdownLink` 上。
+         */
+        a: MarkdownLink,
+      }}
       plugins={{ code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN }}
       shikiTheme={['github-light', 'github-dark']}
       mermaid={{

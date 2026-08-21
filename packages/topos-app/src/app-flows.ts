@@ -4,6 +4,7 @@ import {
   retrievePayloadOf,
   ensureWorkspace,
   modelListOf,
+  selectTeam,
   startSession,
   submitTurn,
 } from './host-commands.js';
@@ -85,6 +86,15 @@ export async function sendLive(
       type: 'local-user',
       sessionId,
       text: payload.text,
+      /*
+       * **提交那一瞬的本机时钟。**
+       *
+       * 这不是"拿此刻顶替一个缺失的时刻"——用户此刻就坐在这里按下了发送，这一刻
+       * 就是本机唯一说得出、也确实为真的那个事实。禁止的是另一件事：给**帧**盖上
+       * 此刻（重连补发旧帧时，几天前的消息会集体挪到今天）。这条动作只在真的提交时
+       * 走一次，重放走的是完全另一条路（`applyFrameWith`），那条路一个时刻都不编。
+       */
+      at: Date.now(),
       ...(payload.modelProfileId === undefined ? {} : { modelProfileId: payload.modelProfileId }),
     });
     dispatch({ type: 'route', route: 'transcript' });
@@ -241,10 +251,15 @@ export function connectorHandlers(actions: HostActions | undefined) {
     onWriteAsset: (kind: AssetKind, name: string, body: string) => {
       void actions.writeAsset(kind, name, body);
     },
-    onAuditPlugin: actions.auditPlugin,
-    onSetPluginEnabled: (id: string, enabled: boolean) => {
-      void actions.setPluginEnabled(id, enabled);
+    onReadTeam: actions.readTeam,
+    onApproveKernelPlugin: (id: string, digest: string) => {
+      void actions.approveKernelPlugin(id, digest);
     },
+    onSetCapabilityEnabled: (id: string, enabled: boolean) => {
+      void actions.setCapabilityEnabled(id, enabled);
+    },
+    // **不包一层 `void`**：安装面板要等这个 promise，失败时还要拿到宿主那句原话。
+    onInstallSkill: actions.installSkill,
   };
 }
 
@@ -331,4 +346,76 @@ export function answerOk(result: unknown): boolean {
     return false;
   }
   return (result as { ok?: unknown }).ok === true;
+}
+
+/**
+ * `+` 号里团队那一档的两个口子。**没有宿主就一个都不给**——摆一个点了没反应的入口
+ * 比不摆更糟（与 `onUpload` 同一条规矩）。
+ *
+ * **没有会话不等于不能选。** 新开一个对话时 `currentSessionId` 还是空的（会话要到
+ * 第一次发送才建出来），而"这次我想带谁"恰恰是那一刻要决定的事。因此这时先记在
+ * 本地，等会话真的建出来再落——落不下去的话，用户选了团队而运行时一切照旧，
+ * 且没有任何一处报错。
+ *
+ * 抽出来是因为 `exactOptionalPropertyTypes` 下"有条件地给一组可选属性"写在 JSX 里
+ * 会变成一大坨三元，而那一坨没有任何地方测得到。
+ */
+export function teamPickerProps(input: {
+  readonly bridge: HostBridge | undefined;
+  readonly workspaceId: string;
+  readonly sessionId: string | null;
+  readonly refresh: (
+    bridge: HostBridge,
+    workspaceId: string,
+    sessionId: string | null,
+  ) => Promise<void>;
+  /** 宿主报的"当下带谁"。有会话时选中即刻更新它。 */
+  readonly setHostTeam: (name: string | null) => void;
+  /** 会话还没建出来时把选择记在这儿，由 `flushPendingTeam` 落盘。 */
+  readonly setPendingTeam: (name: string | null | undefined) => void;
+  readonly onError: (error: unknown) => void;
+}): {
+  onOpenTeams?: () => void;
+  onPickTeam?: (name: string | null) => void;
+} {
+  const { bridge, sessionId } = input;
+  if (bridge === undefined) {
+    return {};
+  }
+  return {
+    onOpenTeams: () => {
+      void input.refresh(bridge, input.workspaceId, sessionId).catch(input.onError);
+    },
+    onPickTeam: (name) => {
+      if (sessionId === null) {
+        // 没有会话可落：记下来，等它建出来（`flushPendingTeam`）。
+        input.setPendingTeam(name);
+        return;
+      }
+      // 先落本地再发 RPC：发不出去时下一次打开会重新取，覆盖回真相。
+      input.setHostTeam(name);
+      void selectTeam(bridge, { sessionId, workspaceId: input.workspaceId, name }).catch(
+        input.onError,
+      );
+    },
+  };
+}
+
+/**
+ * 把「会话建出来之前选的那个团队」落到刚建出来的会话上。
+ *
+ * 判据是 `chosen !== undefined`：`null` 是一个**真的选择**（显式不带团队，要压过
+ * 环境变量里那个初始值），只有 `undefined` 才是"没选过"。
+ */
+export async function flushPendingTeam(input: {
+  readonly bridge: HostBridge | undefined;
+  readonly workspaceId: string;
+  readonly sessionId: string | null;
+  readonly chosen: string | null | undefined;
+}): Promise<void> {
+  const { bridge, sessionId, chosen } = input;
+  if (bridge === undefined || sessionId === null || chosen === undefined) {
+    return;
+  }
+  await selectTeam(bridge, { sessionId, workspaceId: input.workspaceId, name: chosen });
 }

@@ -1,9 +1,8 @@
 import type { LaunchpadAsset, UiSession } from './app-state.js';
 // 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
-import { emptyBoard, type TeamBoardData } from './team-board-data.js';
+import type { TeamBoardData } from './team-board-data.js';
 import type { HostBridge } from './host-bridge.js';
-import { readVisionModel } from './vision-commands.js';
-import { pluginRowsOf } from './plugin-commands.js';
+import { readImageGenModel, readVisionModel } from './vision-commands.js';
 import type {
   LibraryRow,
   ListedAsset,
@@ -20,9 +19,45 @@ import {
   asModelDoc,
   asSessions,
   asStrings,
+  asBuiltinTeamNames,
   asTeamNames,
   asWorkspaces,
 } from './host-parse.js';
+import { loadCapabilities } from './capability-commands.js';
+import { loadKernelPlugins, type KernelPluginRow } from './kernel-plugin-commands.js';
+import { loadPluginSurfaces } from './plugin-surface.js';
+
+/**
+ * 把已授信插件的前端资源拉进这一页。
+ *
+ * 时机是首轮拉取的**最后一步**：它要的那份名单（谁批过、谁装上了）正是上一句
+ * 刚拿到的。放在更早等于自己再问一遍宿主。
+ *
+ * **等它走完**，不是 fire-and-forget：插件的前端代码可能要在界面画第一帧之前挂上
+ * 自己的东西，而"有时候赶上了有时候没赶上"是最难查的一类问题。代价是启动多等
+ * 若干次往返，且只在真有已授信插件时才发生（一台都没批过的机器上这里是空转）。
+ *
+ * **没有前端资源的插件不报错**：绝大多数插件都没有，那是常态不是故障。
+ * 真出问题的（没批过、内容变了、顶层代码抛了）逐条说出来——静默的后果是
+ * 用户看到一个少了一块的界面，而任何一处都没有解释。
+ */
+async function loadTrustedPluginSurfaces(
+  plugins: readonly KernelPluginRow[],
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  await loadPluginSurfaces({
+    plugins,
+    onOutcome: (outcome) => {
+      if (outcome.loaded || outcome.absent) {
+        return;
+      }
+      dispatch({
+        type: 'error',
+        message: `插件 ${outcome.pluginId} 的界面部分没能加载：${outcome.reason ?? '原因不明。'}`,
+      });
+    },
+  });
+}
 
 /**
  * 首轮拉取。**走完之后才算"问过了"**——中途抛错不置位：拉取失败时把空当成事实，
@@ -43,15 +78,32 @@ async function loadInitial(
   dispatch({ type: 'connected', connected: true });
   const workspaces = asWorkspaces(await bridge.call('workspace.list'));
   const modelDoc = asModelDoc(await bridge.call('model.list'));
-  // 插件是**进程级**的，不随工作区变，因此留在这一层拉一次。
-  const plugins = pluginRowsOf(await bridge.call('plugin.list'));
+  /*
+   * 能力块是**进程级**的，不随工作区变，因此留在这一层拉一次。
+   *
+   * **老宿主不认这条方法时给空表**（`loadCapabilities` 自己吞掉），首轮拉取
+   * 不该因为多问了一句而整个失败——那会让一台正常的机器弹出建工作区的引导。
+   */
+  const capabilities = await loadCapabilities(bridge);
+  /*
+   * 内核级插件同样是进程级的，也**另走一条方法**：它与能力块的极性相反——能力块
+   * 缺省全开、随时拨得回来，这一档缺省不加载，唯一的闸是用户在插件页上的一次点头，
+   * 而那一点**收不回来**（`import()` 之后 ESM 没有卸载）。
+   *
+   * **这条方法一行插件代码都不执行**（宿主那边只读目录、算摘要、查账本），
+   * 因此在首轮拉取里问它是安全的；不问的后果没有任何现象——待批列表永远是空的，
+   * 而用户只会以为这台机器上没有内核插件。老宿主不认它时给空表（自己吞掉）。
+   */
+  const kernelPlugins = await loadKernelPlugins(bridge);
   dispatch({
     type: 'hydrate',
     workspaces,
     models: modelDoc.profiles,
     currentModelId: modelDoc.currentId,
-    plugins,
+    capabilities,
+    kernelPlugins,
   });
+  await loadTrustedPluginSurfaces(kernelPlugins.plugins, dispatch);
   /*
    * **开在上次那个工作区上**，而不是列表里的第一个。
    *
@@ -122,15 +174,19 @@ export async function loadWorkspaceScope(
   const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
   const library = await loadAllArtifacts(bridge);
   const teams = await listTeams(bridge, scope);
-  // 看图用哪个档案：设置页要标出来，而它与工作区无关，随整表灌回一起拉。
+  // 看图 / 生图各用哪个档案：设置页要标出来，而它们与工作区无关，随整表灌回一起拉。
+  // **两格分开读**：它们是两次不同的授权，共用一次读会让其中一格的失败带走另一格。
   const visionId = await readVisionModel(bridge);
+  const imageGenId = await readImageGenModel(bridge);
   /*
-   * 黑板跟着**第一个**团队走：一个会话只属于一个团队，而团队是宿主装配时点名的
-   * （`TOPOS_TEAM`），界面这一侧没有第二个可选。没有团队就是一块空板，不是错误。
+   * **黑板不在这里读。**
+   *
+   * 它是会话级的：读哪一块取决于**这条会话选了哪个团队**（`session-team.ts`），
+   * 而工作区刚打开时还没有会话。此前这里硬取 `teams[0]`——工作区目录里排在最前面
+   * 的那个——于是用户选了乙队，屏幕上摆的是甲队的结论，两块板都真实存在、都不报错。
+   *
+   * 现在整块板只有一个来源：`use-team-board.ts`，它手上有会话选中的那个团队。
    */
-  const team = teams[0];
-  const board =
-    team === undefined ? emptyBoard() : await readTeamBoard(bridge, { team, workspaceId });
   dispatch({
     type: 'hydrate',
     sessions,
@@ -139,8 +195,8 @@ export async function loadWorkspaceScope(
     workflows,
     library,
     teams,
-    board,
     visionId,
+    imageGenId,
     openedWorkspaceId: workspaceId,
   });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。
@@ -440,6 +496,81 @@ async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Pr
   }
 }
 
+/** 选择器里的一项。`builtin` 决定它显示成"包自带"还是这个工作区自己的。 */
+export interface TeamOption {
+  readonly id: string;
+  readonly builtin: boolean;
+}
+
+/**
+ * **选得动的团队，每次打开都重新取。**
+ *
+ * 不复用工作区打开时灌进来的那份：模型可以在会话中途 `team_create` 出一个新团队，
+ * 而一份开场缓存里没有它——用户刚让它建完，选择器里却找不到。
+ */
+export async function listTeamOptions(
+  bridge: HostBridge,
+  scope: { workspaceId: string },
+): Promise<readonly TeamOption[]> {
+  /*
+   * **不吞错误。**
+   *
+   * 这里曾经 `catch { return [] }`。一次失败因此与"这个工作区里没有团队"在屏幕上
+   * 完全同形——用户连着三次报「还是选不到团队」，而每一次真正的原因都在别处，
+   * 恰恰是这个 `catch` 让它们全都看不见。调用方（`use-team-picker.ts`）接了
+   * `onError`，让它说出去。
+   */
+  const reply = await bridge.call('team.list', scope);
+  const own = asTeamNames(reply);
+  const builtin = asBuiltinTeamNames(reply);
+  return [
+    ...own.map((id) => ({ id, builtin: false })),
+    ...builtin.map((id) => ({ id, builtin: true })),
+  ];
+}
+
+/**
+ * 一份团章的原文。
+ *
+ * **读不到给 `undefined`，不给空串**：空串会被上游当成"这个团队的团章是空的"，
+ * 于是弹出一个空面板，而用户分不出是团章真的空着还是根本没读到。
+ */
+export async function readTeamCharter(
+  bridge: HostBridge,
+  name: string,
+  workspaceId: string,
+): Promise<string | undefined> {
+  const raw = await bridge
+    .call('team.read', { name, ...(workspaceId === '' ? {} : { workspaceId }) })
+    .catch(() => undefined);
+  const body = (raw as { body?: unknown } | undefined)?.body;
+  return typeof body === 'string' ? body : undefined;
+}
+
+/** 这条会话当下带着哪个团队。`null` = 不带。 */
+export async function currentTeam(
+  bridge: HostBridge,
+  query: { sessionId: string; workspaceId: string },
+): Promise<string | null> {
+  // 同样不吞：一次失败与"这条会话不带团队"在屏幕上同形，而两者的下一步完全不同。
+  const reply = await bridge.call('team.current', query);
+  const name = (reply as { name?: unknown } | null)?.name;
+  return typeof name === 'string' && name !== '' ? name : null;
+}
+
+/**
+ * 给这条会话换一个团队。**下一轮才生效**（宿主在装配那一刻读它）。
+ *
+ * 与技能 / 专家那两档不同，这里发的是一次真的状态变更，不是往编辑器里插一段文本：
+ * 带不带团队决定的是装不装黑板与编排权闸门，而一段文本改变不了它们。
+ */
+export async function selectTeam(
+  bridge: HostBridge,
+  query: { sessionId: string; workspaceId: string; name: string | null },
+): Promise<void> {
+  await bridge.call('team.select', query);
+}
+
 /**
  * 把用户挑的一份文件交给宿主，落进工作区的 `uploads/`。
  *
@@ -474,22 +605,26 @@ export async function revealArtifact(
   await bridge.call('library.reveal', { id, workspaceId });
 }
 
+/**
+ * 读一块黑板。**失败往上抛，不吞成一块空板**——理由与上面的 `currentTeam` 一字不差：
+ * 一次失败与"板上还没有话"在屏幕上同形，而两者的下一步完全不同。
+ *
+ * 吞掉的代价实测过：增量那一支拿一块空板与自己合并，结果是"板一个字没变"，而调用方
+ * 据此以为这条触发器已经消费干净——那位成员的结论从此再也拉不回来，全链路零报错。
+ * 该怎么收场（重试、退回空板、还是把话摆到屏幕上）是调用方的事，这一层只负责说实话。
+ */
 export async function readTeamBoard(
   bridge: HostBridge,
   query: { team: string; workspaceId?: string; topic?: string; sinceSeq?: number },
 ): Promise<TeamBoardData> {
-  try {
-    return asBoard(
-      await bridge.call('team.blackboard.read', {
-        team: query.team,
-        ...(query.workspaceId === undefined ? {} : { workspaceId: query.workspaceId }),
-        ...(query.topic === undefined ? {} : { topic: query.topic }),
-        ...(query.sinceSeq === undefined ? {} : { sinceSeq: query.sinceSeq }),
-      }),
-    );
-  } catch {
-    return emptyBoard();
-  }
+  return asBoard(
+    await bridge.call('team.blackboard.read', {
+      team: query.team,
+      ...(query.workspaceId === undefined ? {} : { workspaceId: query.workspaceId }),
+      ...(query.topic === undefined ? {} : { topic: query.topic }),
+      ...(query.sinceSeq === undefined ? {} : { sinceSeq: query.sinceSeq }),
+    }),
+  );
 }
 
 export function mergeBoard(current: TeamBoardData, incoming: TeamBoardData): TeamBoardData {
@@ -499,4 +634,55 @@ export function mergeBoard(current: TeamBoardData, incoming: TeamBoardData): Tea
   }
   const topics = [...new Set([...current.topics, ...incoming.topics])];
   return { topics, entries: [...bySeq.values()].sort((left, right) => left.seq - right.seq) };
+}
+
+/**
+ * 装一份技能：**上传一个压缩包**那一路。
+ *
+ * 界面在 webview 里，手上只有一个 `File`——它说不出这份东西在盘上的路径，那也不该
+ * 由它说。所以发的是内容（base64）与名字，落到哪、解到哪、装到哪全由宿主决定
+ * （`<AGENT_HOME>/skills`，见 `skill-install-rpc.ts`）。
+ *
+ * **失败一律往上抛，不吞。** `installSkills` 的消息是专门写给用户看的
+ * （「找不到 SKILL.md，两种拼法与两种位置都试过了」这种），在这里换成 `undefined`
+ * 等于把它唯一有用的部分丢掉——用户只会看到"装不上"，而下一步无从谈起。
+ */
+export async function installSkillArchive(
+  bridge: HostBridge,
+  args: { fileName: string; base64Bytes: string; force: boolean },
+): Promise<readonly string[]> {
+  return installedNamesOf(
+    await bridge.call('skill.install-archive', {
+      name: args.fileName,
+      bytes: args.base64Bytes,
+      force: args.force,
+    }),
+  );
+}
+
+/**
+ * 装一份技能：**指定本机一个已有目录**那一路。
+ *
+ * 存在的理由：用户自己在盘上攒了一份技能，或从别处 clone 了一整个仓库。让他先压成
+ * zip 再传上来是白绕一圈，而桌面端本来就选得到目录（`pickFolderPath`）。
+ */
+export async function installSkillFromFolder(
+  bridge: HostBridge,
+  args: { source: string; force: boolean },
+): Promise<readonly string[]> {
+  return installedNamesOf(
+    await bridge.call('skill.install-dir', { source: args.source, force: args.force }),
+  );
+}
+
+/**
+ * 从回话里取出装上了哪几个。**形状不认得就当失败**，不退回空数组：
+ * 空数组在界面上与"装上了零个"同形，而那会变成一句"装好了"配着什么都没发生。
+ */
+function installedNamesOf(reply: unknown): readonly string[] {
+  const installed = (reply as { installed?: unknown } | null)?.installed;
+  if (!Array.isArray(installed)) {
+    throw new Error('宿主未返回已安装的技能列表，无法确认本次安装结果。');
+  }
+  return installed.filter((one): one is string => typeof one === 'string');
 }

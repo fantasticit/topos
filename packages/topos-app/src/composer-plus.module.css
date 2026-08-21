@@ -7,9 +7,6 @@
   left: 0;
   bottom: calc(100% + 8px);
   z-index: var(--z-overlay);
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
 }
 
 .categories {
@@ -18,4 +15,15 @@
   bottom: auto;
   width: 200px;
   padding: 6px;
+}
+
+/*
+ * 二级菜单脱离一级的盒模型：绝对定位到右侧、与一级底边对齐。
+ * 否则 flex stretch + bottom 锚点会把一级拉高、整块上移。
+ */
+.flyout > .submenu {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: auto;
+  bottom: 0;
 }

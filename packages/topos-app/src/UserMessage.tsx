@@ -1,26 +1,46 @@
-import { useRef } from 'react';
-import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
+import type { ReactNode } from 'react';
 
-import { parseMentions, segmentsOf, serializeMention } from './mention.js';
-import { createMentionExtension } from './mention-extension.js';
+import { MentionText } from './MentionText.js';
+import { parseMentions, serializeMention } from './mention.js';
 import { skillCapsuleOf } from './slash.js';
-import styles from './user-message.module.css';
 
-export function UserMessage(props: { text: string; onOpenFile?: (id: string) => void }) {
-  const hydrated = hydrateUserText(props.text);
-  if (parseMentions(hydrated).length === 0) {
-    return props.text;
-  }
+/**
+ * 用户说过的那句话，在转录里的样子。
+ *
+ * ## 与别处走同一条渲染
+ *
+ * 此前这里挂的是一个**只读 Tiptap 编辑器**：带 mention 的走编辑器、不带的直出裸字符串，
+ * 而侧栏、顶栏、任务清单三处走的是 `MentionText`。同一枚芯片两条产生路径，排版细节
+ * 迟早分叉；而"带不带 mention 走不同的渲染"更是让同一个气泡有两种行距。
+ *
+ * 现在统一到 `MentionText`。**芯片长相一个像素都没变**——编辑器那条经 `MentionNodeView`
+ * 渲染的本来就是同一个 `MentionChip`。少掉的是转录里每条用户消息一个编辑器实例：
+ * 那是一整套 ProseMirror 状态机，用来显示一行不能编辑的字。
+ *
+ * ## 换行归 CSS 管
+ *
+ * 换行不在这里拆成 `<br>`：HTML 折叠空白是**呈现**规则，`white-space: pre-wrap`
+ * 是它的正解（气泡那一处，`app-transcript.module.css`）。在这里拆节点等于把一条排版
+ * 规则搬进数据层，而且拆出来的结构还要再跟 `\r\n` 之类打交道。
+ *
+ * 编辑器那条路上这个 bug 同样在：`docOf` 把整段文本塞进**一个**段落节点，
+ * ProseMirror 也不会把 `\n` 变成换行——所以那不是"编辑器渲染得更好"，是两边都错。
+ */
+export function UserMessage(props: { text: string; onOpenFile?: (id: string) => void }): ReactNode {
   return (
-    <ReadOnlyMentions
-      text={hydrated}
-      fallback={props.text}
+    <MentionText
+      text={hydrateUserText(props.text)}
       {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
     />
   );
 }
 
+/**
+ * 老日志里的技能胶囊补成 mention。
+ *
+ * 那时提交上去的是 `skill:<id> 正文` 这种形态，没有 `@skill{...}`。不补的话，
+ * 同一份技能在新旧两段对话里一个是芯片、一个是裸文本。
+ */
 function hydrateUserText(text: string): string {
   if (parseMentions(text).length > 0) {
     return text;
@@ -35,67 +55,4 @@ function hydrateUserText(text: string): string {
     label: capsule.skillId,
   });
   return capsule.rest === '' ? token : `${token} ${capsule.rest}`;
-}
-
-/*
- * 标成 tiptap 自己的 `JSONContent`。不标的话两段分支各自推出一个具体形状，
- * `flatMap` 把它们并成「两种数组的联合」而不是「联合的数组」，随后 `content:`
- * 那一处就不再是 `Content`——`tsc -p tsconfig.build.json` 当场失败，
- * 而 `vite build` 根本走不到。
- */
-function docOf(text: string): JSONContent {
-  const content: JSONContent[] = segmentsOf(text).flatMap((part): JSONContent[] => {
-    if (part.type === 'text') {
-      return part.text === '' ? [] : [{ type: 'text', text: part.text }];
-    }
-    return [{ type: 'mention', attrs: part.mention }];
-  });
-  return {
-    type: 'doc',
-    content: [{ type: 'paragraph', content }],
-  };
-}
-
-function ReadOnlyMentions(props: {
-  text: string;
-  fallback: string;
-  onOpenFile?: (id: string) => void;
-}) {
-  const onOpenFileRef = useRef(props.onOpenFile);
-  onOpenFileRef.current = props.onOpenFile;
-  const editor = useEditor({
-    immediatelyRender: false,
-    editable: false,
-    extensions: [
-      StarterKit.configure({
-        heading: false,
-        blockquote: false,
-        codeBlock: false,
-        bulletList: false,
-        orderedList: false,
-        listItem: false,
-        horizontalRule: false,
-        link: false,
-      }),
-      createMentionExtension(
-        props.onOpenFile === undefined
-          ? {}
-          : {
-              onOpenFile: (id) => {
-                onOpenFileRef.current?.(id);
-              },
-            },
-      ),
-    ],
-    content: docOf(props.text),
-    editorProps: {
-      attributes: {
-        class: styles.editor ?? '',
-      },
-    },
-  });
-  if (editor === null) {
-    return props.fallback;
-  }
-  return <EditorContent editor={editor} />;
 }

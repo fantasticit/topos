@@ -33,7 +33,7 @@ export function sidecarNoticeOf(notice: SidecarNotice): string {
     return `后台服务崩溃${because}，正在自动重启`;
   }
   if (notice.state === 'failed') {
-    return `后台服务起不来${because}，请把日志发出来`;
+    return `后台服务启动失败${because}，请提供日志`;
   }
   // 认不出的状态**原样带出来**。壳将来多一档时，少说一句比说错一句强，
   // 但一个字都不说就等于把一次异常吞了。

@@ -21,12 +21,25 @@ export interface HostBridge {
   readonly closed: Promise<void>;
 }
 
-export function openHostBridge(
+/**
+ * 建起两条通道。
+ *
+ * **两张票，不是一张。** `/control` 与 `/agent` 是两条连接，而票据兑现即作废——
+ * 拿一张票去开第二条，服务端一定拒。这不是可以省的一次往返，是这条协议的形状。
+ *
+ * **票在这里现要**，不在 endpoint 上缓存：重连每一轮都会重新走到这里，于是每一轮
+ * 拿的都是新票。缓存一张票的后果是第一次断线之后就再也连不上了。
+ */
+export async function openHostBridge(
   endpoint: HostEndpoint,
   sockets: SocketCtor = WebSocket as unknown as SocketCtor,
 ): Promise<HostBridge> {
-  const control = new sockets(controlUrl(endpoint));
-  const agent = new sockets(agentUrl(endpoint));
+  const [controlTicket, agentTicket] = await Promise.all([
+    endpoint.mintTicket(),
+    endpoint.mintTicket(),
+  ]);
+  const control = new sockets(controlUrl(endpoint, controlTicket));
+  const agent = new sockets(agentUrl(endpoint, agentTicket));
   const listeners = new Set<(envelope: AgentEnvelope) => void>();
   return Promise.all([opened(control), opened(agent)]).then(
     () => {

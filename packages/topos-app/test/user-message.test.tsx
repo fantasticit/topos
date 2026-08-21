@@ -22,7 +22,7 @@ function userTranscript(text: string): TranscriptState {
       },
     ],
     lastSeq: 1,
-    seen: new Set([1]),
+    seen: new Set<string>(),
   };
 }
 

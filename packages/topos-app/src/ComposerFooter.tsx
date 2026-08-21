@@ -1,0 +1,42 @@
+/**
+ * 输入框下面那一排：**这次运行怎么装配的**——在哪个工作区、什么权限、带哪个团队。
+ *
+ * 抽成一份共用组件而不是在两处各写一遍：输入框有两摆（正常输入 / 待答应答），此前
+ * 两处各抄了一份工作区 + 权限。抄的代价不是啰嗦，是**漏抄不会报错**——加一格只改
+ * 一处的话，另一摆下用户仍然看不见它，而没有任何一处会失败。
+ */
+import type { AppAction, AppState } from './app-state.js';
+import { ComposerPermission } from './ComposerPermission.js';
+import { ComposerWorkspace } from './ComposerWorkspace.js';
+import type { TeamPicker } from './use-team-picker.js';
+import styles from './app-composer.module.css';
+
+export function ComposerFooter(props: {
+  workspaceId: string;
+  workspaces: readonly { id: string; name: string }[];
+  sandboxMode: AppState['sandboxMode'];
+  dispatch: (action: AppAction) => void;
+  onSelectWorkspace?: ((workspaceId: string) => void) | undefined;
+  onCreateWorkspace?: ((workspaceId: string) => void) | undefined;
+  teamPicker?: TeamPicker | undefined;
+}) {
+  return (
+    <div className={styles.footer} data-composer-footer="true">
+      <ComposerWorkspace
+        workspaceId={props.workspaceId}
+        workspaces={props.workspaces}
+        onSelect={(workspaceId) => {
+          props.dispatch({ type: 'workspace', workspaceId });
+          props.onSelectWorkspace?.(workspaceId);
+        }}
+        {...(props.onCreateWorkspace === undefined ? {} : { onCreate: props.onCreateWorkspace })}
+      />
+      <ComposerPermission
+        sandboxMode={props.sandboxMode}
+        onChange={(sandboxMode) => {
+          props.dispatch({ type: 'sandbox', sandboxMode });
+        }}
+      />
+    </div>
+  );
+}

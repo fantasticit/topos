@@ -1,0 +1,64 @@
+/*
+ * 安装技能面板。颜色一律走 `tokens.css` 的语义变量——写死一个 hex 的下场是暗色模式下
+ * 「白板嵌在暗壳里」，而 antd 的 Modal 容器已经被 Provider 切过去了。
+ */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hint {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.sources {
+  display: flex;
+  gap: 8px;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--muted) / 0.4);
+}
+
+.label {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: hsl(var(--foreground));
+  word-break: break-all;
+}
+
+/* 覆盖那一格刻意留白，别让它挨着安装按钮——那一下是不可撤销的。 */
+.overwrite {
+  padding: 2px 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}

@@ -36,6 +36,25 @@
   background: hsl(var(--card) / 0.86);
 }
 
+:global(html[data-glass='on']) .form {
+  background: transparent;
+  border-color: hsl(var(--foreground) / 0.08);
+}
+
+:global(html[data-native-style='bubble']) .form {
+  border-radius: 22px;
+}
+
+:global(html[data-native-style='bubble']) .form:focus-within {
+  box-shadow:
+    var(--shadow-md),
+    0 0 0 3px hsl(var(--tone-blue) / 0.1);
+}
+
+:global(html[data-native-style='bubble']) .menu {
+  border-color: transparent;
+}
+
 /* 光标在里面时把边框点亮：这一框是整个界面唯一的输入口，它得看得出"轮到你了"。 */
 .form:focus-within {
   border-color: hsl(var(--tone-blue) / 0.45);

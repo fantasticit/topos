@@ -5,6 +5,8 @@ import { useState, type ReactNode } from 'react';
 import type { UiSession } from './app-state.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { noticeToneOf } from './agent-identity.js';
+// 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
+import { durationTextOf, timeTextOf } from './moment-text.js';
 import type { ArtifactExplanation } from './library-explain.js';
 import type { LibraryRow } from './live-state.js';
 import { sessionArtifactsOf } from './session-files.js';
@@ -14,9 +16,19 @@ import {
   PreviewOverlay,
   type RetrievedPayload,
 } from './AppLibrary.js';
+import { PresentationCard } from './PresentationCard.js';
 import { ProcessCard } from './ProcessCard.js';
 import { RequestCard } from './RequestCard.js';
 import { TaskListCard } from './TaskListCard.js';
+import { TeamBoard } from './TeamBoard.js';
+import {
+  groupMembers,
+  groupTasks,
+  isDurationOnly,
+  mergeNotices,
+  nestedRequestIds,
+} from './transcript-groups.js';
+import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 import { UserMessage } from './UserMessage.js';
 import {
   formatBytes,
@@ -38,6 +50,34 @@ import styles from './app-transcript.module.css';
  */
 const TRANSCRIPT_WINDOW = 400;
 
+/**
+ * **已经翻篇的那一轮**的相位。
+ *
+ * 会话相位（`UiSession.phase`）是**会话级**的一个值：它说的是"此刻那一次运行到哪一步
+ * 了"。而转录里有很多块。从前这里把同一个相位原样发给每一块，于是会话一开跑，**整屏
+ * 历史回答同时挂上「思考中」**——用户实测原话：「下一轮对话的状态，会影响之前轮次的
+ * 状态」。这不是迟到帧串错了轮次（那条是 `turn-isolation.test.tsx`），事件都在自己那
+ * 一块里；错在把一个会话级的**状态**当成了每一块都有的属性。
+ *
+ * 判据是**位置**，不是行上的标志位：**用户又说话了，就意味着上面那一块已经翻篇**。
+ * 于是最后一块若是用户那一句（新一轮还一帧没到），没有任何助手块与末位下标相等，
+ * 这一刻一块都不显示进行中——把相位倒挂回上一块正是要修的那件事。
+ *
+ * 不拿"这一块的行还没定稿"当判据：被中止或出错的段**收不到 `message.end`**
+ * （`loop/step.ts` 的 `endTextSegments` 明写"请求失败或被中止时不发"），那种块会永远
+ * 停在未定稿上——拿它当判据等于让每一次中止都留下一块永远"思考中"的历史。
+ *
+ * **代价说清楚**：用户在上一轮还在写字时就插了下一句（`host.ts` 的 `submit` 见
+ * `phase === 'running'` 就只入队、不改相位，而本机当场补一行用户消息），那一块于是
+ * 不再是最后一块——它会一边继续吐字一边标着"已收场"。要修得准，判据得是"这一块的
+ * 那次运行收场没有"，而客户端今天只有 `run-ledger.ts` 说得出这件事，它还没通到这里。
+ * 两害相权：那是一个转瞬即逝的窗口，而修掉的那个是**整屏历史长期挂着"思考中"**。
+ *
+ * 值本身**不是"会话闲着"**，而是"这一块自己不在跑了"：两件事恰好用同一个值表达，
+ * 说的不是同一回事，所以给它一个名字而不是就地写 `'idle'`。
+ */
+const SETTLED: UiSession['phase'] = 'idle';
+
 export function TranscriptPane(props: {
   transcript: TranscriptState;
   session: UiSession | undefined;
@@ -46,10 +86,22 @@ export function TranscriptPane(props: {
   onOpenFile?: (id: string) => void;
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   onExplain?: (id: string) => Promise<ArtifactExplanation | undefined>;
+  /**
+   * 这条会话所属团队的黑板。**运行时产物，属于对话流**——它此前只长在连接器页那排
+   * 静态目录里，于是派完一队人，转录里一个字都没有（见 `TeamBoard.tsx`）。
+   */
+  board?: TeamBoardData;
+  /**
+   * 「今天」是哪一天，用来决定时刻要不要带上日期。**读一次钉住**，别每次重渲都读——
+   * 与诊断页的失败清单同一条（`FailureGroupList`）。传进来是为了测得出跨天那一档。
+   */
+  today?: number;
 }) {
   const [preview, setPreview] = useState<(RetrievedPayload & { id: string; name: string }) | null>(
     null,
   );
+  const [mountedAt] = useState(() => Date.now());
+  const today = props.today ?? mountedAt;
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const onOpenFile = mentionFileOpener(props, setPreview, setExplained);
   /*
@@ -61,17 +113,19 @@ export function TranscriptPane(props: {
    */
   const rows = windowRows(surfaceRows(props.transcript.rows), TRANSCRIPT_WINDOW);
   const blocks = groupTurns(rows);
+  const phase = props.session?.phase ?? SETTLED;
   const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
   return (
     <section data-view="transcript" className={styles.list}>
-      {blocks.map((block) => {
+      {blocks.map((block, index) => {
         if (block.kind === 'user') {
           return (
             <UserTurn
               key={block.row.id}
               row={block.row}
+              today={today}
               {...(onOpenFile === undefined ? {} : { onOpenFile })}
             />
           );
@@ -80,9 +134,10 @@ export function TranscriptPane(props: {
           <AssistantTurn
             key={block.rows[0]?.id ?? 'assistant'}
             rows={block.rows}
-            phase={props.session?.phase ?? 'idle'}
+            phase={index === blocks.length - 1 ? phase : SETTLED}
             pendingIds={pendingIds}
             outcomes={outcomes}
+            board={props.board ?? emptyBoard()}
             onOpenLibrary={props.onOpenLibrary}
           />
         );
@@ -126,7 +181,7 @@ function SessionArtifacts(props: { count: number; onOpenLibrary?: (() => void) |
   );
 }
 
-function UserTurn(props: { row: GuiRow; onOpenFile?: (id: string) => void }) {
+function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string) => void }) {
   const row = props.row;
   return (
     <article
@@ -142,6 +197,16 @@ function UserTurn(props: { row: GuiRow; onOpenFile?: (id: string) => void }) {
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
         />
       </div>
+      {/*
+       * **没记下时刻就整格不出现。** 历史会话里那句话确实没留下时刻（协议里没有
+       * "用户消息"事件，日志里也不带 `at`），随手补一个"此刻"等于把今天说成当时，
+       * 而屏幕上看不出区别。
+       */}
+      {row.at === undefined ? null : (
+        <time className={styles.userAt} data-user-at={String(row.at)}>
+          {timeTextOf(row.at, props.today)}
+        </time>
+      )}
     </article>
   );
 }
@@ -151,11 +216,13 @@ function AssistantTurn(props: {
   phase: UiSession['phase'];
   pendingIds: readonly string[];
   outcomes: UiSession['requestOutcomes'];
+  board: TeamBoardData;
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
+  const durationMs = props.rows.find((row) => row.durationMs !== undefined)?.durationMs;
   return (
     <article className={styles.assistant} data-role="assistant">
       <header className={styles.head} data-assistant-head="true">
@@ -174,7 +241,25 @@ function AssistantTurn(props: {
         </div>
       </header>
       <div className={styles.body} data-assistant-body="true">
-        {assistantSurface(props.rows, props.pendingIds, props.outcomes ?? {}, props.onOpenLibrary)}
+        {assistantSurface(props.rows, {
+          pendingIds: props.pendingIds,
+          outcomes: props.outcomes ?? {},
+          board: props.board,
+          ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
+        })}
+        {/*
+         * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
+         * 从 agent 开跑到收场，**含工具执行时间**；那正是用户实际等的那段。改成
+         * "模型请求的墙钟"会让一次跑了两分钟工具的运行显示成三秒，而屏幕上毫无破绽。
+         *
+         * 没有就不摆：历史回放的收场帧带的是投影现编的 0（`session/replay.ts`），
+         * 投影那一层已经把它拦下了。
+         */}
+        {durationMs === undefined ? null : (
+          <span className={styles.duration} data-assistant-duration={String(durationMs)}>
+            {durationTextOf(durationMs)}
+          </span>
+        )}
       </div>
       {copyId === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">
@@ -194,117 +279,6 @@ function AssistantTurn(props: {
 }
 
 /**
- * 连着的任务行归到**同一张**任务列表卡。
- *
- * 它们本来就是一份清单的若干项，一项一张卡摆在转录里只是把清单拆碎。
- */
-function groupTasks(rows: readonly GuiRow[]): readonly (GuiRow | readonly GuiRow[])[] {
-  const out: (GuiRow | GuiRow[])[] = [];
-  for (const row of rows) {
-    const last = out[out.length - 1];
-    if (row.kind !== 'task') {
-      out.push(row);
-      continue;
-    }
-    if (Array.isArray(last)) {
-      last.push(row);
-    } else {
-      out.push([row]);
-    }
-  }
-  return out;
-}
-
-/** 一条提示给人看的正文。 */
-function bodyOf(row: GuiRow): string {
-  return row.text ?? row.preview ?? '';
-}
-
-/**
- * 这两条能不能并成一条。
- *
- * 同码是必要条件，但**不充分**：`error` 级的两条同码提示往往是两件不同的事
- * （同一个 code 配不同的正文），并掉之后只留最后一条，第一条的正文彻底消失，
- * 屏幕上没有任何痕迹说它发生过。
- *
- * 重试那种刷屏正相反：正文只差一个次数（第 1 次 / 第 2 次），逐条画出来两条就
- * 占满整屏。所以按级别分：`error` 要一字不差才合并，其余同码即合并。
- */
-function mergeable(head: GuiRow, row: GuiRow): boolean {
-  if (head.name !== row.name) {
-    return false;
-  }
-  const grave = head.status === 'error' || row.status === 'error';
-  return !grave || bodyOf(head) === bodyOf(row);
-}
-
-/**
- * 连着的**同码同正文**提示合并成一条，只留最后那一条 + 一个次数。
- *
- * 一次网络抖动会连发好几条 `MODEL_RETRY`（第 1 次、第 2 次、第 3 次……）。逐条画出来
- * 的话，两条就占满整屏，正文被挤没了——实测截图就是这个样子。重试的信息量是
- * "它在重试、试了几次"，不是"这里有三段几乎一样的话"。
- *
- * **只合并连着的**：中间隔了正文的两段属于两段对话，合起来会把时序抹平。
- * **留最后一条**：用户要知道它现在到哪一步了，不是它从哪一步开始的。
- */
-function mergeNotices(
-  rows: readonly (GuiRow | readonly GuiRow[])[],
-): readonly (GuiRow | readonly GuiRow[])[] {
-  const out: (GuiRow | readonly GuiRow[])[] = [];
-  let run: GuiRow[] = [];
-  const flush = (): void => {
-    if (run.length === 0) {
-      return;
-    }
-    const last = run[run.length - 1] as GuiRow;
-    out.push(run.length === 1 ? last : { ...last, repeats: run.length });
-    run = [];
-  };
-  for (const entry of rows) {
-    const row = Array.isArray(entry) ? undefined : (entry as GuiRow);
-    if (row?.kind === 'notice' && row.name !== undefined) {
-      const head = run[0] as GuiRow | undefined;
-      if (head !== undefined && !mergeable(head, row)) {
-        flush();
-      }
-      run.push(row);
-      continue;
-    }
-    flush();
-    out.push(entry);
-  }
-  flush();
-  return out;
-}
-
-/**
- * 挂得上工具行的那些请求。
- *
- * **只有审批挂得上**：协议里 `InputRequest` 根本没有 `callId`（`protocol/requests.ts`），
- * 一次 `ask_user` 的提问按设计就是转录里独立的一行。
- *
- * 还要求那一行**真的在屏幕上**——`tool.started` 之后尚无输出的工具行会被
- * `surfaceRows` 滤掉，往一个不存在的宿主上挂，请求就整个消失了。
- */
-function nestedRequestIds(rows: readonly GuiRow[]): ReadonlySet<string> {
-  const visibleCalls = new Set(
-    rows
-      .filter(
-        (row): row is GuiRow & { callId: string } =>
-          row.kind === 'tool' && row.callId !== undefined,
-      )
-      .map((row) => row.callId),
-  );
-  return new Set(
-    rows
-      .filter((row) => row.kind === 'request' && row.callId !== undefined)
-      .filter((row) => visibleCalls.has(row.callId as string))
-      .map((row) => row.id),
-  );
-}
-
-/**
  * 助手这一轮的表面。**一趟走完，顺序就是行到达的顺序。**
  *
  * 此前是两趟：先铺完非 request 的行，再把没挂上工具的请求**一律追加到最后**。
@@ -314,17 +288,21 @@ function nestedRequestIds(rows: readonly GuiRow[]): ReadonlySet<string> {
  */
 function assistantSurface(
   rows: readonly GuiRow[],
-  pendingIds: readonly string[],
-  outcomes: NonNullable<UiSession['requestOutcomes']>,
-  onOpenLibrary?: (() => void) | undefined,
+  view: {
+    pendingIds: readonly string[];
+    outcomes: NonNullable<UiSession['requestOutcomes']>;
+    board: TeamBoardData;
+    onOpenLibrary?: (() => void) | undefined;
+  },
 ): readonly ReactNode[] {
-  const ctx = { pendingIds, outcomes };
+  const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
   const nested = nestedRequestIds(rows);
   const requests = rows.filter((row) => row.kind === 'request');
   const nodes: ReactNode[] = [];
-  for (const entry of mergeNotices(groupTasks(rows.filter((row) => !nested.has(row.id))))) {
+  const shown = rows.filter((row) => !nested.has(row.id) && !isDurationOnly(row));
+  for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
     if (Array.isArray(entry)) {
-      nodes.push(<TaskListCard key={entry[0]?.id ?? 'tasks'} rows={entry} />);
+      nodes.push(groupNode(entry as readonly GuiRow[], view.board));
       continue;
     }
     const row = entry as GuiRow;
@@ -336,7 +314,7 @@ function assistantSurface(
       (request) => nested.has(request.id) && request.callId === row.callId,
     );
     nodes.push(
-      <AssistantBodyRow key={row.id} row={row} onOpenLibrary={onOpenLibrary}>
+      <AssistantBodyRow key={row.id} row={row} onOpenLibrary={view.onOpenLibrary}>
         {pinned.map((request) => (
           <RequestCard key={request.id} row={projectRequestRow(request, ctx)} />
         ))}
@@ -346,7 +324,20 @@ function assistantSurface(
   return nodes;
 }
 
-// `task` 不在里面：任务行走 `TaskListCard`，一份清单一张卡。
+/** 成段的行画成哪一张卡：一份任务清单，还是一次派活的黑板。 */
+function groupNode(rows: readonly GuiRow[], board: TeamBoardData): ReactNode {
+  const key = rows[0]?.id ?? 'group';
+  if (rows[0]?.kind === 'member') {
+    return <TeamBoard key={key} rows={rows} board={board} />;
+  }
+  return <TaskListCard key={key} rows={rows} />;
+}
+
+/*
+ * `task` 与 `member` 都不在里面：任务行走 `TaskListCard`（一份清单一张卡），
+ * 成员行走 `TeamBoard`（一次派活一张卡，名册 + 黑板）。走到这里的成员行是漏网的，
+ * 画成一张孤零零的过程卡只会让同一队人在屏幕上出现两次。
+ */
 const PROCESS_KINDS = new Set(['think', 'tool', 'subagent', 'workflow']);
 
 function AssistantBodyRow(props: {
@@ -374,10 +365,24 @@ function AssistantBodyRow(props: {
   if (props.row.kind === 'artifact') {
     return <ArtifactRow row={props.row} onOpenLibrary={props.onOpenLibrary} />;
   }
-  if (props.row.kind === 'notice' || props.row.kind === 'unknown') {
-    return <NoticeRow row={props.row} />;
+  /*
+   * **自己带了呈现描述的行，照着画。**
+   *
+   * 这是 app 对"运行时装进来一个我不认识的插件"唯一的答复：描述是数据不是代码
+   * （没有回调、没有原始 HTML，图标与色调在读取那一步就降级到闭集里了），渲染器
+   * 只按块的种类选 DOM，一个字节的外来 JS 都不跑。
+   */
+  if (props.row.view !== undefined) {
+    return <PresentationCard view={props.row.view} />;
   }
-  return null;
+  /*
+   * **兜底是一行提示，不是 `null`。**
+   *
+   * 这里此前是 `return null`：任何新长出来的 `kind` 走到这里就静默消失——没有报错、
+   * 没有痕迹，屏幕上少一块内容而谁都不知道。而这份文件的分派链每加一档都要动它，
+   * 也就是说"忘了加一档"是常态而不是意外。退回提示行至少让那一行说得出自己是什么。
+   */
+  return <NoticeRow row={props.row} />;
 }
 
 /**
@@ -513,7 +518,7 @@ function assistantStatus(phase: UiSession['phase'], flying = false): string {
     return '待确认';
   }
   if (phase === 'error') {
-    return '出错';
+    return '失败';
   }
   return '已完成';
 }

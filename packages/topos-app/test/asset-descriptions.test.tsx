@@ -118,22 +118,11 @@ describe('资产清单的展示', () => {
     expect(cardsOf('skill')).toEqual([{ name: '手写的' }, { name: 'research', description: '查' }]);
   });
 
-  it('专家那一栏同样带描述', async () => {
-    const user = userEvent.setup();
-    render(<ConnectorsPane experts={[{ name: 'researcher', description: '调研员' }]} />);
-
-    await user.click(screen.getByRole('tab', { name: '专家' }));
-
-    expect(cardsOf('expert')).toEqual([{ name: 'researcher', description: '调研员' }]);
-  });
-
-  it('工作流那一栏只有名字，没有描述可带', async () => {
-    const user = userEvent.setup();
+  it('工作流那一栏撤了，有名字也不摆出来', () => {
     render(<ConnectorsPane workflows={['走查']} />);
 
-    await user.click(screen.getByRole('tab', { name: '流程' }));
-
-    expect(cardsOf('workflow')).toEqual([{ name: '走查' }]);
+    expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
+    expect(cardsOf('workflow')).toEqual([]);
   });
 
   it('搜索按名字和描述收窄，没有描述的条目仍能靠名字命中', async () => {
@@ -154,28 +143,6 @@ describe('资产清单的展示', () => {
     await user.clear(search);
     await user.type(search, '手写');
     expect(cardsOf('skill')).toEqual([{ name: '手写的' }]);
-  });
-
-  it('专家卡片带缩写头像，点卡仍打开编辑器', async () => {
-    const user = userEvent.setup();
-    const read = vi.fn(async () => '# 专家');
-    render(
-      <ConnectorsPane
-        experts={[{ name: 'researcher', description: '调研员' }]}
-        onReadAsset={read}
-        onWriteAsset={vi.fn()}
-      />,
-    );
-    await user.click(screen.getByRole('tab', { name: '专家' }));
-    expect(
-      document.querySelector(
-        '[data-connector-kind="expert"][data-asset-id="researcher"] [data-asset-avatar]',
-      ),
-    ).not.toBeNull();
-    await user.click(
-      document.querySelector('[data-connector-kind="expert"][data-asset-id="researcher"]')!,
-    );
-    expect(read.mock.calls).toEqual([['expert', 'researcher']]);
   });
 
   it('带描述的技能进精选条，换一批不丢条目', async () => {

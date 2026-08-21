@@ -84,6 +84,35 @@ export function providerGroups(): readonly {
   ];
 }
 
+/**
+ * 端点地址哪里不对；合法就返回 `undefined`。
+ *
+ * **拦在保存那一刻**。此前保存按钮只判 `baseUrl === ''`，于是 `api.example`、
+ * `127.0.0.1:1234`、`/v1` 这类非空但解析不了的写法一路存进配置，直到第一次真的
+ * 发请求才炸——而那时用户看到的是一条光秃秃的 `Invalid URL`，不说是哪个字段、
+ * 哪个档案、期望长什么样。实测原话就是那条红条。
+ *
+ * 传输层那一侧（`@topos/core` 的 `requireConfig`）有同一道判定。**两处不算漂移**：
+ * 它们的出路不同——这里是禁用保存按钮，那里是拒绝装配（拦的是"已经存进去的坏配置"，
+ * 包括手改配置文件与旧版本留下的）。要漂移的是"什么算合法"，因此两边的判据逐字相同：
+ * 解析得出、且协议是 http 或 https。协议也要判：`ftp://` / `file://` 过得了
+ * `new URL`，但 SDK 根本不会走那些协议，放过去只是把同一个失败推到更远的地方。
+ *
+ * 返回**哪里不对**而不是真假：只回真假的话，界面能说的只有"地址不对"，
+ * 而用户要的是"少了协议头"。
+ */
+export function baseUrlProblemOf(value: string): string | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(value.trim());
+  } catch {
+    return '解析不出来，要带上协议头（形如 http://127.0.0.1:11434/v1）';
+  }
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    ? undefined
+    : `协议是 ${parsed.protocol}，这个接口只走 http 或 https`;
+}
+
 export function profileDraftOf(input: {
   readonly providerId: string;
   readonly model: string;

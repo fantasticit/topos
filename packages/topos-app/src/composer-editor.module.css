@@ -8,7 +8,8 @@
   max-height: 200px;
   overflow: auto;
   outline: none;
-  line-height: 1.5;
+  /* 与气泡同源：同一句话在输入框与转录里必须一样高。 */
+  line-height: var(--leading-message);
   padding: 8px 4px;
 }
 

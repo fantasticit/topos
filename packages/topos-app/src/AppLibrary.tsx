@@ -25,6 +25,19 @@ import styles from './app-library.module.css';
 
 const KINDS = ['document', 'image', 'archive', 'data', 'code', 'report', 'other'] as const;
 const EMPTY_LIBRARY: readonly LibraryRow[] = [];
+
+/**
+ * 一页多少行。**不是审美选择，是这一页唯一的性能闸。**
+ *
+ * 实测原话：「out 文件超过几千个，页面非常卡顿」。三层各量过一遍（3000 行、jsdom）：
+ * 宿主逐行对账 7.8 毫秒、传输 533 KB 解析 1.6 毫秒、**渲染 1500 毫秒**（21075 个
+ * DOM 节点），此后每在筛选框敲一个字符再重画 420 毫秒。渲染比另外两层大两个数量级，
+ * 所以闸只该设在这里；先去压载荷或省 `stat` 等于没动。
+ *
+ * 五十行是"一屏之内翻得完、又不至于翻页翻到手酸"的量。它是常数**不是总数的比例**——
+ * 按比例算的话三千行仍要画三百行，闸就白设了。
+ */
+export const LIBRARY_PAGE_SIZE = 50;
 const KIND_OPTIONS = [
   { value: 'all', label: <span data-kind-option="">全部类型</span> },
   ...KINDS.map((kind) => ({ value: kind, label: <span data-kind-option={kind}>{kind}</span> })),
@@ -35,6 +48,16 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
     dataIndex: 'name',
     key: 'name',
     ellipsis: true,
+    render: (value: string, item: LibraryRow) => (
+      <span className={styles.name}>
+        <span>{value}</span>
+        {/*
+         * **只在"确实没了"这一档出声。** 还在的那一档不必说（那是常态），
+         * 说不出来的那一档更不许说——把"答不上来"显示成"没了"就是造一个事实。
+         */}
+        {item.delivered === false ? <span className={styles.gone}>交付目录里已没有</span> : null}
+      </span>
+    ),
   },
   { title: '类型', dataIndex: 'kind', key: 'kind', width: 120 },
   {
@@ -177,9 +200,16 @@ export function LibraryPane(props: {
         data-library-time="true"
         data-library-size="true"
       >
+        {/*
+         * **页码不由本组件持有。** 这里曾经夹过一句 `Math.min(page, 总页数)`，
+         * 防的是"翻到第七页再筛窄，于是停在一页空的上"。变异检验证明它**杀不死**：
+         * 把那句夹紧整个删掉，五条用例一条都不红——表格本身在数据变短时就会把越界的
+         * 页码收回来。一句永远不会红的防御比没有更糟，它让人以为那件事是这里在守。
+         * 守它的用例留着（那是真实的用户行为），实现退回不受控的那一档。
+         */}
         <Table<LibraryRow>
           size="small"
-          pagination={false}
+          pagination={{ pageSize: LIBRARY_PAGE_SIZE, showSizeChanger: false }}
           rowKey="id"
           columns={columnsWith(props.onReveal)}
           dataSource={[...visible]}
@@ -211,8 +241,20 @@ type LibraryRowDom = HTMLAttributes<HTMLElement> & {
   'data-library-name': string;
   'data-library-size': string;
   'data-library-time': string;
+  'data-library-delivered'?: 'present' | 'gone';
 };
 
+/**
+ * 一行的结构标志。
+ *
+ * **`data-library-delivered` 与 `data-library-status` 是两件事，刻意分成两个标志**：
+ * 后者说的是资料库里那份内容还在不在（墓碑 = 已清理，取不回来了），前者说的是用户
+ * 手上那个交付文件还在不在。删掉 `out/` 只动前者——而这一页此前对此一个字都不说，
+ * 那正是实测报的「out 删光了，还有内容」。
+ *
+ * **宿主没说时这个标志缺席**：老宿主不回这个字段，捞回来的残骸也说不出落点。
+ * 缺省成 `gone` 会把每一行都说成"盘上没了"，那是凭空造事实。
+ */
 function libraryRowProps(item: LibraryRow, onOpen: () => void): LibraryRowDom {
   const cleaned = item.status === 'cleaned';
   return {
@@ -224,6 +266,9 @@ function libraryRowProps(item: LibraryRow, onOpen: () => void): LibraryRowDom {
     'data-library-name': item.name,
     'data-library-size': String(item.bytes),
     'data-library-time': String(item.createdAt),
+    ...(item.delivered === undefined
+      ? {}
+      : { 'data-library-delivered': item.delivered ? ('present' as const) : ('gone' as const) }),
   };
 }
 

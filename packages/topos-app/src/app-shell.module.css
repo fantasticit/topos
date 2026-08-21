@@ -18,6 +18,72 @@
   background: hsl(var(--background) / 0.4);
 }
 
+:global(html[data-glass='on']) .root :global(.ant-layout),
+:global(html[data-glass='on']) .main {
+  background: transparent;
+}
+
+:global(html[data-glass='on']) .root :global(.ant-layout-sider) {
+  margin: 10px 8px 10px 10px;
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+  background: transparent;
+}
+
+/*
+ * **读区与侧栏是同一族：两块浮在同一片底上的面板。**
+ *
+ * 此前侧栏是"带留白的圆角面板"、读区是"齐着窗口边贴满的一整块"——并排放着的是
+ * 两种不同的东西，用户读到的是"左右像两个割裂的模块"（原话）。这条缝不是颜色的问题：
+ * 底纹与材料调到两边同色之后它依然在，因为**形状**还在说它们不是一类。
+ *
+ * 于是读区跟着侧栏的那一组数走：同样的外边距（左侧为 0，与侧栏之间那 8px 由侧栏给）、
+ * 同样的圆角。`overflow: hidden` 是必须的——顶栏在读区**内部**，不裁的话它的方角
+ * 会顶出圆角之外。
+ *
+ * 只在开玻璃时这么做：不开玻璃的主题没有可露出的底，四周留白只会变成四条灰边。
+ */
+:global(html[data-glass='on']) .main {
+  position: relative;
+  margin: 10px 10px 10px 0;
+  border-radius: var(--radius-panel);
+  overflow: hidden;
+}
+
+:global(html[data-glass='on']) .dockBottom {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-raised);
+  pointer-events: none;
+}
+
+:global(html[data-glass='on']) .dockBottom > * {
+  pointer-events: auto;
+}
+
+/*
+ * 贴底的输入坞浮在转录之上，滚动区要给它让位。
+ *
+ * **让多少由坞自己量**（`use-dock-height.ts` 把实测高度发布成 `--dock-height`）。
+ * 这里原先是写死的 `168px`，而实测坞高 222px——底部 54px 永久压在坞下面，正好吞掉
+ * 每条消息末尾那条操作栏。改成 222 治不住：附件、报错条、多行输入、底部标签换行
+ * 都会把坞顶高，常数只能追着布局跑。
+ *
+ * 那个兜底值只管**观察器还没跑第一轮的那一帧**，不是答案本身；`dock-height.test.tsx`
+ * 钉住这条留白必须引用变量，免得哪天又退回成一个常数。
+ * 额外的 24px 是内容与坞之间的呼吸，不是余量——余量是那条变量的事。
+ */
+:global(html[data-glass='on']) [data-main='transcript'] .body {
+  padding-bottom: calc(var(--dock-height, 168px) + 24px);
+}
+
+:global(html[data-native-style='bubble']) .root :global(.ant-layout) {
+  gap: 0;
+  padding: 0;
+}
+
 .frame {
   height: 100%;
   overflow: hidden;

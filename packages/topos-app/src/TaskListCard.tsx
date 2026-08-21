@@ -4,6 +4,7 @@ import { Check, CircleAlert, Loader, TriangleAlert } from 'lucide-react';
 import { processState } from './ProcessCard.js';
 import { ProcessShell } from './ProcessShell.js';
 import { assigneeToneOf, taskToneOf } from './agent-identity.js';
+import { MentionText } from './MentionText.js';
 import { isDoneStatus, TASK_LIST_LABEL } from './process-names.js';
 import { cx } from './cx.js';
 import type { GuiRow } from './transcript-model.js';
@@ -47,19 +48,33 @@ function TaskListIcon(props: { running: boolean }) {
  *
  * 认不出的分类**原样显示**：`assignee` 在协议里是不透明字符串，将来长出新值时
  * 一个陌生的词比一个被吞掉的状态强得多。
+ *
+ * ## 为什么这里有**两套**键
+ *
+ * 运行时把 `subagent` / `member` 两支执行者改成了**带命名空间的信封**
+ * （`topos-pluggable-core` D5：它们的实现搬去了 `@topos/plugin-subagent` /
+ * `-team`，工作项那一块不再认识它们）。线上那个字段现在取的是**派发键**，
+ * 于是新写入的项报 `topos.subagent` / `topos.team.member`。
+ *
+ * 裸的 `subagent` / `member` **必须留着**：`<ws>/work/` 里那些改造之前落盘的项
+ * 仍然带着旧形状，重放它们时报出来的就是旧值。少了这两行的现象不是崩，是那些项的
+ * 标签从"子代理"退回一个英文枚举——而那正是这张表存在的理由。
  */
 const ASSIGNEE_LABELS: Readonly<Record<string, string>> = {
   job: '后台作业',
+  'topos.subagent': '子代理',
+  'topos.team.member': '团队成员',
+  // 改造之前落盘的那些项报的是裸值，见上。
   subagent: '子代理',
   member: '团队成员',
-  user: '待你处理',
+  user: '待处理',
 };
 
 /** 受阻卡在什么上。同样不透明，同样认不出就原样显示。 */
 const BLOCKED_LABELS: Readonly<Record<string, string>> = {
-  'awaiting-user': '等你回复',
+  'awaiting-user': '待回复',
   'awaiting-approval': '等待审批',
-  'awaiting-dependency': '等依赖',
+  'awaiting-dependency': '等待依赖',
 };
 
 /**
@@ -100,7 +115,7 @@ function TaskItem(props: { row: GuiRow }) {
         <TaskMark status={row.status} done={done} />
       </span>
       <Typography.Text className={styles.taskTitle ?? ''} ellipsis={false}>
-        {row.preview ?? row.text ?? row.id}
+        <MentionText text={row.preview ?? row.text ?? row.id} />
       </Typography.Text>
       {assignee === undefined ? null : (
         <Tag variant="filled" className={styles.taskTag ?? ''} data-tone={assigneeToneOf(assignee)}>

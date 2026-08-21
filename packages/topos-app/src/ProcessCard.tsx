@@ -2,10 +2,15 @@ import type { ReactNode } from 'react';
 import { Button } from 'antd';
 
 import { AgentIcon } from './AgentIcon.js';
-import { processIdentityOf } from './agent-identity.js';
+import { expertIdentityOf, processIdentityOf } from './agent-identity.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { ProcessShell } from './ProcessShell.js';
-import { defaultOpenOf, toolDetailKindOf } from './process-names.js';
+import {
+  defaultOpenOf,
+  PROCESS_KIND_LABELS,
+  processState,
+  toolDetailKindOf,
+} from './process-names.js';
 import { formatBytes, type GuiRow } from './transcript-model.js';
 import styles from './process-card.module.css';
 
@@ -15,13 +20,21 @@ export function ProcessCard(props: {
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const row = props.row;
+  const title = processTitle(row);
+  const summary = processSummary(row);
+  /*
+   * 名字编不出来时，标题退到的**正是这枚标签的那个词**（`PROCESS_KIND_LABELS`）。
+   * 那种时候标签就不再摆了——同一个词并排出现两次，读起来像两件事。
+   */
+  const kindTag = processTag(row);
+  const tag = kindTag === title ? undefined : kindTag;
   return (
     <ProcessShell
       defaultOpen={defaultOpenOf(row)}
-      title={processTitle(row)}
+      title={title}
       icon={processIcon(row)}
-      {...(processTag(row) === undefined ? {} : { tag: processTag(row) as string })}
-      {...(row.summary === undefined ? {} : { summary: row.summary })}
+      {...(tag === undefined ? {} : { tag })}
+      {...(summary === undefined ? {} : { summary })}
       {...(row.status === undefined ? {} : { state: processState(row.status) })}
       pinned={props.children}
       expandable={hasDetail(row)}
@@ -90,13 +103,30 @@ function processIcon(row: GuiRow): ReactNode {
  * 一屏灰字，没有任何东西告诉他"这里派出去了一个 agent"。
  */
 function processTag(row: GuiRow): string | undefined {
-  if (row.kind === 'subagent') {
-    return '子代理';
+  /*
+   * 成员**必须与子代理标成两类**：两者跑起来长得像，但一个是一次性的上下文防火墙、
+   * 结论直接回给父代理，另一个是团里的长期身份、受编排权约束、结论走黑板。用同一枚
+   * 标签，用户就再也分不出屏幕上这一位是哪一种。
+   *
+   * 词从 `process-names.ts` 取：标题的退路用的是同一份，两处各写一遍必然漂移。
+   */
+  return PROCESS_KIND_LABELS[row.kind];
+}
+
+/**
+ * 标题旁边那一行小字。
+ *
+ * 工具行来自入参摘要（`tool-input.ts`）；成员行是**它用的是谁的本事**——成员名回答
+ * "团里的哪个位置"，专家回答"这个位置上用的是谁的本事"，缺了后者，一屏成员卡看不出
+ * 各自的能力，而同一个专家本来就可以出现在两个位置上。
+ */
+function processSummary(row: GuiRow): string | undefined {
+  if (row.kind !== 'member') {
+    return row.summary;
   }
-  if (row.kind === 'workflow') {
-    return '流程';
-  }
-  return undefined;
+  // 内置专家显示中文称呼，用户自己写的原样显示标识（`agent-identity.ts`）。
+  const expert = row.expert ?? '';
+  return expert === '' ? undefined : expertIdentityOf(expert).label;
 }
 
 function processTitle(row: GuiRow): string {
@@ -105,7 +135,19 @@ function processTitle(row: GuiRow): string {
      * 内置专家显示中文名（「调研员」而不是 `researcher`）——那个称呼来自资产自己的
      * 描述，不是这里编的。用户自己写的专家原样显示标识，见 `agent-identity.ts`。
      */
-    return firstNonEmpty(processIdentityOf(row).label, row.preview, row.id);
+    /*
+     * **退路里没有行标识**。子代理标识按协议是不透明串（`protocol/subagent.ts` 明说
+     * 不得从中解析出名称），摆上去用户读到的是「1391874d-6d2c-…」——一行里没有一个字
+     * 是给他的。续传时可能只收到状态帧（那一帧不带名字也不带任务），最后退到类别词。
+     */
+    return firstNonEmpty(processIdentityOf(row).label, row.preview, PROCESS_KIND_LABELS.subagent);
+  }
+  /*
+   * 成员的标题是**成员名**，不是任务、更不是行标识（那里面裹着不透明的工作项标识）。
+   * 同上，编不出名字时退到类别词，不把标识摆给用户看。
+   */
+  if (row.kind === 'member') {
+    return firstNonEmpty(row.name, PROCESS_KIND_LABELS.member);
   }
   if (row.kind === 'tool') {
     // 工具名换成给人看的名字。**认不出的原样显示**，见 process-names.ts。
@@ -181,7 +223,7 @@ function ProcessDetail(props: { row: GuiRow }): ReactNode {
 }
 
 function detailBody(row: GuiRow): string {
-  if (row.kind === 'subagent' || row.kind === 'tool') {
+  if (row.kind === 'subagent' || row.kind === 'member' || row.kind === 'tool') {
     /*
      * 没有输出的工具（`subagent_start`、`work_update`）此前点开是空的——它们
      * 从头到尾一个字都不吐。入参正文因此是那一刻**唯一可看的东西**：
@@ -198,21 +240,10 @@ function detailBody(row: GuiRow): string {
   return '';
 }
 
-export function processState(status: string): string {
-  if (status === 'in_progress' || status === 'running') {
-    return '运行中';
-  }
-  if (status === 'done' || status === 'completed') {
-    return '已完成';
-  }
-  if (status === 'blocked') {
-    return '受阻';
-  }
-  if (status === 'failed') {
-    return '失败';
-  }
-  if (status === 'interrupted') {
-    return '已中断';
-  }
-  return status;
-}
+/*
+ * **正文住 `process-names.ts`，这里只再导出一次。**
+ *
+ * 摘要那一侧（`tool-input.ts`）也要翻状态，而它是纯投影，不该为了一个字符串映射
+ * 把整条 React 组件链拖进自己的模块图。已经从这里取的地方不必跟着改导入。
+ */
+export { processState };

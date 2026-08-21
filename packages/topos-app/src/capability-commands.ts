@@ -1,0 +1,88 @@
+/**
+ * **能力块**那一半（`capability.*`），与内核级插件那一半（`kernel-plugin-commands.ts`）分开。
+ *
+ * 两者在界面上都叫"插件"，同进程、同信任级，但那两下**不是同一种动作**：
+ *
+ * |          | 能力块                          | 内核级插件                     |
+ * | -------- | ------------------------------- | ------------------------------ |
+ * | 装载     | 编译期链接，组合根装配          | 运行时从 `<home>/plugins/` 发现 |
+ * | 缺省     | **全开**（黑名单）              | **不加载**（没批过就不装）      |
+ * | 那一下   | 可来回拨的偏好，下次运行生效    | **不可逆的授信**，当场 `import` |
+ * | 收得回吗 | 拨回来就是                      | 收不回（ESM 没有卸载，要重启）  |
+ * | 点之前   | 没有可审计的对象——它就是 core  | 必须先看它声明要注册什么        |
+ *
+ * 合成一份表、一条 RPC 的后果是用户用对待前者的随意去点后者。
+ */
+import type { HostBridge } from './host-bridge.js';
+import type { CapabilityRow } from './live-state.js';
+
+/**
+ * 给人看的名字。**认不出的原样显示标识**（与工具名同一条纪律）：将来多一块时，
+ * 一个陌生的英文词比一行被吞掉的能力强——后者会让用户以为这台机器上没有它。
+ */
+const LABELS: Readonly<Record<string, string>> = {
+  work: '工作项',
+  subagent: '子代理',
+  team: '团队',
+  workflow: '流程',
+  memory: '记忆',
+  context: '上下文',
+  artifact: '产物',
+  skill: '技能',
+  'app-theme': '外观',
+};
+
+export function capabilityBlockLabelOf(id: string): string {
+  return LABELS[id] ?? id;
+}
+
+/** 进程级的能力块表。**宿主不认这两条方法时给空表**，代价至多是那一栏为空。 */
+export async function loadCapabilities(bridge: HostBridge): Promise<CapabilityRow[]> {
+  return capabilityRowsOf(await bridge.call('capability.list').catch(() => []));
+}
+
+/**
+ * 拨一块。
+ *
+ * **回执是整张表**，因为拨一块会带着别的块一起变（工作项是三块的地基）。
+ * 拨不动时（钉死的、被环境变量锁住的、不认识的标识）宿主抛错，这里给 `undefined`
+ * ——界面据此不刷新，用户看到的仍是改之前那份真实状态。
+ */
+export async function setCapabilityEnabled(
+  bridge: HostBridge,
+  id: string,
+  enabled: boolean,
+): Promise<CapabilityRow[] | undefined> {
+  const raw = await bridge.call('capability.set', { id, enabled }).catch(() => undefined);
+  return raw === undefined ? undefined : capabilityRowsOf(raw);
+}
+
+/**
+ * 线上那张表。**缺字段的那一行不该把整张表拖垮**：老宿主不回 `capability.*` 时
+ * 这里就是空表，而不是一次崩溃。
+ */
+export function capabilityRowsOf(value: unknown): CapabilityRow[] {
+  return (Array.isArray(value) ? value : []).flatMap((row) => {
+    if (typeof row !== 'object' || row === null) {
+      return [];
+    }
+    const item = row as Record<string, unknown>;
+    if (typeof item.id !== 'string') {
+      return [];
+    }
+    return [
+      {
+        id: item.id,
+        packageName:
+          typeof item.packageName === 'string' ? item.packageName : `@topos/plugin-${item.id}`,
+        enabled: item.enabled === true,
+        // 缺省按"自己那一档是开的"：老宿主不回它时，界面不该把一行开着的能力
+        // 画成"用户自己关掉的"。
+        selfEnabled: item.selfEnabled !== false,
+        ...(typeof item.pinned === 'string' ? { pinned: item.pinned } : {}),
+        ...(typeof item.lockedBy === 'string' ? { lockedBy: item.lockedBy } : {}),
+        ...(typeof item.blockedBy === 'string' ? { blockedBy: item.blockedBy } : {}),
+      },
+    ];
+  });
+}

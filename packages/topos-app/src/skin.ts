@@ -7,6 +7,23 @@ export interface SkinColors {
   readonly text: string;
 }
 
+/** 主题自带的字体栈。**各自可缺省**：只想换等宽字体的主题不必把正文字体也抄一遍。 */
+export interface SkinFonts {
+  readonly sans?: string | undefined;
+  readonly mono?: string | undefined;
+}
+
+/**
+ * 一份主题清单。
+ *
+ * 后四项（`fonts` / `typeScale` / `radius` / `tones`）**全都可选**，落法见
+ * `theme-tokens.ts`：给了就写、没给就撤。它们与四个色值不是同一类东西——色值是
+ * **派生**的（四个颜色算出八个通道），这四组是主题直接说了算的，而且可以整组不给。
+ *
+ * 类型这一侧刻意**不与 `@topos/plugin-app-theme` 共享**：界面跑在 webview 里，
+ * 它与宿主之间只有一条 JSON-RPC，靠 `asSkin` 逐字段挑（`appearance-sync.ts`）。
+ * 共享一个类型就得让界面包依赖一个 Node 包，而那条依赖 ESLint 明令禁止。
+ */
 export interface SkinManifest {
   readonly schemaVersion: 1;
   readonly id: string;
@@ -15,6 +32,11 @@ export interface SkinManifest {
   readonly appearance: ColorScheme;
   readonly hero: string | null;
   readonly colors: SkinColors;
+  readonly fonts?: SkinFonts | undefined;
+  /** 乘在用户那一档字号上的**倍率**，不是字号本身。 */
+  readonly typeScale?: number | undefined;
+  readonly radius?: Readonly<Record<string, number>> | undefined;
+  readonly tones?: Readonly<Record<string, string>> | undefined;
 }
 
 function idFromHero(hero: string): string {
@@ -81,6 +103,12 @@ export const NATIVE_STYLES: readonly SkinManifest[] = [
     surface: '#F1F5F9',
     text: '#0F172A',
   }),
+  nativeStyleOf('native-bubble', '气泡', {
+    accent: '#007AFF',
+    secondary: '#8E8E93',
+    surface: '#FFFFFF',
+    text: '#1D1D1F',
+  }),
 ];
 
 export function nativeSkinOf(id: string): SkinManifest | undefined {
@@ -119,6 +147,20 @@ export function extractPalette(image: PixelBuffer): {
       text: hexOf(mixRgb(accent, light ? [16, 24, 40] : [244, 246, 252], light ? 0.82 : 0.85)),
     },
   };
+}
+
+/**
+ * 一个 `#RRGGBB` 转成 CSS 的 **HSL 通道串**（`240 100% 50%`）。
+ *
+ * 组件写的是 `hsl(var(--tone) / 0.14)` 那种带透明度的形式，因此这几个 token 存的
+ * 必须是**通道**而不是完整颜色——把 `#0000FF` 原样塞进去得到 `hsl(#0000FF / 0.14)`，
+ * 整条声明作废，而作废的现象是那块颜色回到继承值，不是报错。
+ *
+ * 与 `skinToChannels` 共用同一个转换（`rgbToChannel`）：两处各写一份的话，同一个
+ * 十六进制在色板与色调两条路上会算出不同的 HSL，而没有任何东西会红。
+ */
+export function hexToChannel(hex: string): string {
+  return rgbToChannel(parseHex(hex));
 }
 
 export function skinToChannels(

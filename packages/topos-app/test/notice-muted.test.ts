@@ -13,7 +13,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { applyFrame, emptyTranscript, surfaceRows } from '@/transcript-model.js';
+import { applyFrame, emptyTranscript, seenKeyOf, surfaceRows } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 function notice(seq: number, code: string, message: string): ServerFrame {
@@ -50,7 +50,7 @@ describe('用量补零那条提示', () => {
     // 漏掉的话，续传重发同一帧时"这一帧见过没有"会答错。
     const state = applyFrame(emptyTranscript(), notice(7, 'MODEL_USAGE_FILLED', '补零'));
 
-    expect(state.seen.has(7)).toBe(true);
+    expect(state.seen.has(seenKeyOf('r1', 7))).toBe(true);
     expect(state.lastSeq).toBe(7);
   });
 

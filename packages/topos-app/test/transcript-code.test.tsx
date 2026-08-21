@@ -23,7 +23,7 @@ function renderFence(text: string): void {
     <TranscriptPane
       transcript={{
         lastSeq: 1,
-        seen: new Set([1]),
+        seen: new Set<string>(),
         rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text }],
       }}
       session={undefined}

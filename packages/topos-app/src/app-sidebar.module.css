@@ -1,10 +1,53 @@
+/*
+ * 顶部那一条内边距要**加上红绿灯的安全区**。
+ *
+ * 标题栏铺进内容之后，三颗灯落在窗口左上角 x ∈ [20, 72] —— 那正是侧栏，而侧栏第一
+ * 个元素就是折栏按钮。不让这一块，macOS 上第一眼看到的就是三颗灯压着一枚按钮。
+ * `--titlebar-inset` 只有在 macOS 的壳里才不是 0（见 `window-chrome.ts`），
+ * 所以 Windows / Linux / 浏览器上这里原样还是 12px。
+ */
 .sider {
   display: flex;
   flex-direction: column;
   gap: 12px;
   height: 100%;
-  overflow: auto;
-  padding: 12px 10px 10px;
+  /*
+   * **整栏不滚**，只有中间那一段滚（`.scroll`）。此前这里是 `overflow: auto`，
+   * 任务一多，折栏、搜索、「新建任务」、资料库、插件连同底部的「设置」一起滚出视野
+   * ——那几样是导航，滚走等于用户要先滚回去才能换个地方。
+   */
+  overflow: hidden;
+  padding: calc(12px + var(--titlebar-inset, 0px)) 10px 10px;
+}
+
+/*
+ * 中间那一段：任务与空间。
+ *
+ * `min-height: 0` 不是可省的收尾——flex 子项的最小尺寸默认是 `auto`（即内容高度），
+ * 不改成 0 的话这一格会被内容撑到超出容器，滚动条**永远不出现**，而外层又已经
+ * `overflow: hidden`，多出来的部分直接被裁掉：现象是"任务列表下半截没了"，
+ * 比原来那个滚整栏更难查。
+ */
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.glass {
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+}
+
+/* 折起来只有 72px 宽，而三颗灯正好铺满这 72px——安全区一样要留。 */
+.sider[data-collapsed='true'] {
+  align-items: center;
+  gap: 8px;
+  padding: calc(12px + var(--titlebar-inset, 0px)) 0 10px;
 }
 
 .tools {
@@ -13,22 +56,70 @@
   gap: 2px;
 }
 
+.sider[data-collapsed='true'] .tools {
+  justify-content: center;
+  width: 100%;
+}
+
+.sider[data-collapsed='true'] .tools :global(.ant-btn),
+.sider[data-collapsed='true'] .compose :global(.ant-btn),
+.sider[data-collapsed='true'] .nav :global(.ant-btn),
+.sider[data-collapsed='true'] .footer :global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+.sider[data-collapsed='true'] :global(.ant-btn .ant-btn-icon) {
+  margin-inline-end: 0;
+}
+
 .user {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: hsl(var(--foreground) / 0.7);
 }
 
 .brand {
   padding: 4px 10px 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.04em;
   color: hsl(var(--foreground) / 0.55);
+}
+
+.compose {
+  display: flex;
+  width: 100%;
+}
+
+.composeBtn:global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  border-radius: var(--radius-control);
+}
+
+:global(html[data-native-style='bubble']) .composeBtn:global(.ant-btn) {
+  border-radius: var(--radius-pill);
+}
+
+.sider[data-collapsed='true'] .compose {
+  justify-content: center;
 }
 
 .nav {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.sider[data-collapsed='true'] .nav {
+  align-items: center;
+  width: 100%;
 }
 
 .section {
@@ -40,7 +131,7 @@
 .sectionTitle {
   display: flex;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
   padding: 8px 12px 4px;
 }
@@ -106,7 +197,7 @@
   padding-block: 0;
   padding-inline: 10px 28px;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
   appearance: none;
@@ -193,6 +284,12 @@
   justify-content: space-between;
   padding: 8px 4px 0;
   border-top: 1px solid hsl(var(--border));
+}
+
+.sider[data-collapsed='true'] .footer {
+  justify-content: center;
+  width: 100%;
+  padding: 8px 0 0;
 }
 
 /*

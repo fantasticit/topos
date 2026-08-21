@@ -3,18 +3,23 @@ import { describe, expect, it } from 'vitest';
 import { agentUrl, controlUrl, readHostEndpoint } from '@/host-endpoint.js';
 import { createRpcClient, RpcError } from '@/rpc-client.js';
 
-describe('宿主凭证', () => {
-  it('缺 port 或 token 则不连', () => {
+describe('宿主端点', () => {
+  it('缺端口就不连', () => {
     expect(readHostEndpoint({})).toBeUndefined();
-    expect(readHostEndpoint({ __TOPOS_PORT: 9 })).toBeUndefined();
-    expect(readHostEndpoint({ __TOPOS_TOKEN: 'abc' })).toBeUndefined();
+    expect(readHostEndpoint({ __TOPOS_PORT: 0 })).toBeUndefined();
   });
 
-  it('成对凭证给出回环控制面与 agent 地址', () => {
-    const endpoint = readHostEndpoint({ __TOPOS_PORT: 9, __TOPOS_TOKEN: 'abc' });
-    expect([endpoint?.port, controlUrl(endpoint!), agentUrl(endpoint!).includes('/agent')]).toEqual(
-      [9, 'ws://127.0.0.1:9/control?token=abc', true],
-    );
+  /**
+   * **端口够了。** 凭证不再是端点的一部分：页面上没有长期令牌，票据在连接的
+   * 那一刻现换（见 `host-ticket.test.ts`）。
+   */
+  it('有端口就给得出端点，地址按票据拼', () => {
+    const endpoint = readHostEndpoint({ __TOPOS_PORT: 9 });
+    expect([
+      endpoint?.port,
+      controlUrl(endpoint!, 'abc'),
+      agentUrl(endpoint!, 'abc').includes('/agent'),
+    ]).toEqual([9, 'ws://127.0.0.1:9/control?token=abc', true]);
   });
 });
 
@@ -84,10 +89,15 @@ class ImmediateSocket {
   }
 }
 
+/** 一个换得出票的端点。票的内容在这一组用例里不重要，能换到就行。 */
+function endpointWithTicket(): { port: number; mintTicket: () => Promise<string> } {
+  return { port: 9, mintTicket: async () => 'ticket' };
+}
+
 describe('打开宿主桥', () => {
   it('控制面 call 在双通道打开后可用', async () => {
     const { openHostBridge } = await import('@/host-bridge.js');
-    const bridge = await openHostBridge({ port: 9, token: 't' }, ImmediateSocket);
+    const bridge = await openHostBridge(endpointWithTicket(), ImmediateSocket);
     const listed = await bridge.call('workspace.list');
     expect(listed).toEqual([]);
     const seen: string[] = [];
@@ -101,9 +111,7 @@ describe('打开宿主桥', () => {
 
   it('握手阶段收到 close 视为打开失败', async () => {
     const { openHostBridge } = await import('@/host-bridge.js');
-    await expect(openHostBridge({ port: 9, token: 't' }, ClosingSocket)).rejects.toThrow(
-      /宿主通道/,
-    );
+    await expect(openHostBridge(endpointWithTicket(), ClosingSocket)).rejects.toThrow(/宿主通道/);
   });
 });
 

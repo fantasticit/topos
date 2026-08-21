@@ -93,10 +93,10 @@ describe('连宿主那张模块图', () => {
   });
 
   it('纯类型导入不算边，混写的算——两者的运行时代价不一样', () => {
-    // `AppPanes` 值导入了 `TeamBoard`：那条边是真的。
-    expect(importsOf('AppPanes.tsx')).toContain('TeamBoard.tsx');
-    // `use-team-board` 只要一个类型，编译后那行不存在。
-    expect(importsOf('use-team-board.ts')).not.toContain('team-board-data.ts');
+    // `AppTranscript` 值导入了 `TeamBoard`（黑板是转录里的一张卡）：那条边是真的。
+    expect(importsOf('AppTranscript.tsx')).toContain('TeamBoard.tsx');
+    // `use-team-board` 只要转录的类型，编译后那行不存在。
+    expect(importsOf('use-team-board.ts')).not.toContain('transcript-model.ts');
     // 而 `host-parse` 是 `import { emptyBoard, type TeamBoardData }`——有值，算。
     expect(importsOf('host-parse.ts')).toContain('team-board-data.ts');
   });

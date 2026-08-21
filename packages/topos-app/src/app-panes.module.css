@@ -4,7 +4,7 @@
 
 .title {
   margin: 0;
-  font-size: 40px;
+  font-size: var(--fs-4xl);
   font-weight: 650;
   letter-spacing: -0.03em;
   line-height: 1.2;
@@ -14,7 +14,7 @@
 .hint {
   margin: 12px 0 0;
   color: hsl(var(--foreground) / 0.55);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .grid {
@@ -37,7 +37,7 @@
 }
 
 .installed {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
   white-space: nowrap;
   flex-shrink: 0;
@@ -52,7 +52,7 @@
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -140,19 +140,10 @@
   cursor: pointer;
 }
 
-/* 正文编辑框：等宽字体，够高到能看见一份技能的骨架而不必一直滚。 */
-.editor {
-  width: 100%;
-  min-height: 420px;
-  padding: 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
-  line-height: 1.6;
-  resize: vertical;
+.modeBar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 12px;
 }
 
 /* 一行按钮：审批材料下面那两个钮不该顶在文字上。 */
@@ -165,7 +156,7 @@
 
 .auditNote {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.6);
 }
@@ -180,8 +171,8 @@
 .assetId {
   display: block;
   margin-top: 2px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.45);
 }
 
@@ -192,11 +183,23 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.6);
 }
 
 .expertGrid .assetSummary {
   -webkit-line-clamp: 3;
+}
+
+/*
+ * 插件页上那一排动作（今天只有「开发插件」）。
+ *
+ * 摆在两组插件**之上**而不是页签栏里：它不是筛选，是一次动作——点下去会把一份技能
+ * 选进输入框并把人带走。混进 `CatalogTools` 那一排的话，它会长得像一个筛选器。
+ */
+.paneTools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
 }

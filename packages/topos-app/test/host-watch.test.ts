@@ -34,21 +34,19 @@ function stubBridge(closed: Promise<void>, onClose: () => void): HostBridge {
 describe('宿主发现', () => {
   it('优先用发现接口，失败则回退 window 注入', async () => {
     const fetched = await discoverHostEndpoint(
-      { __TOPOS_PORT: 1, __TOPOS_TOKEN: 'old' },
+      { __TOPOS_PORT: 1 },
       async () =>
-        new Response(JSON.stringify({ port: 9, token: 'fresh' }), {
+        new Response(JSON.stringify({ port: 9 }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
         }),
     );
-    expect(fetched).toEqual({ port: 9, token: 'fresh' });
-    const fallback = await discoverHostEndpoint(
-      { __TOPOS_PORT: 2, __TOPOS_TOKEN: 'win' },
-      async () => {
-        throw new Error('offline');
-      },
-    );
-    expect(fallback).toEqual({ port: 2, token: 'win' });
+    // **发现接口给的端口盖过注入的那个**：sidecar 重启之后注入的那个已经死了。
+    expect(fetched?.port).toBe(9);
+    const fallback = await discoverHostEndpoint({ __TOPOS_PORT: 2 }, async () => {
+      throw new Error('offline');
+    });
+    expect(fallback?.port).toBe(2);
   });
 });
 
@@ -61,7 +59,7 @@ describe('宿主通道监督', () => {
     let round = 0;
     const running = watchHostBridge({
       signal: ac.signal,
-      resolveEndpoint: async () => ({ port: 7, token: 'k' }),
+      resolveEndpoint: async () => ({ port: 7, mintTicket: async () => 'k' }),
       connect: async () => {
         round += 1;
         connects.push(`try-${round}`);

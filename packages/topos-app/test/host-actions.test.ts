@@ -73,32 +73,6 @@ describe('把宿主能力接到当前工作区上', () => {
     expect(bridge.calls[0]?.params).toEqual({ name: 'research', workspaceId: 'w1' });
   });
 
-  it('开关插件之后重新拉一次插件表', async () => {
-    const bridge = fakeBridge({
-      'plugin.enable': { id: '@topos/demo', enabled: true },
-      'plugin.list': [{ id: '@topos/demo', enabled: true }],
-    });
-    const actions: LiveAction[] = [];
-
-    await createHostActions(bridge, 'w1', (action) => actions.push(action)).setPluginEnabled(
-      '@topos/demo',
-      true,
-    );
-
-    expect([bridge.calls.map((one) => one.method), actions]).toEqual([
-      ['plugin.enable', 'plugin.list'],
-      [{ type: 'hydrate', plugins: [{ id: '@topos/demo', enabled: true }] }],
-    ]);
-  });
-
-  it('开关没成功就不去刷新——那只会用一份没变的清单盖掉现状', async () => {
-    const bridge = fakeBridge({ 'plugin.enable': new Error('插件不存在') });
-
-    await createHostActions(bridge, 'w1', () => undefined).setPluginEnabled('@topos/demo', true);
-
-    expect(bridge.calls.map((one) => one.method)).toEqual(['plugin.enable']);
-  });
-
   it('保存资产之后重新拉一次资产清单——新建的那份得出现在界面上', async () => {
     const bridge = fakeBridge({
       'skill.write': { name: '新技能' },

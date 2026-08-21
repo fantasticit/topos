@@ -1,12 +1,21 @@
 /**
  * `/` 唤起清单的纯数据面：针、过滤、键盘步进。
  *
- * 清单只含技能与专家。桌面端没有实现 CLI 那套 `/help` `/new`，
+ * 清单含技能、专家与团队。桌面端没有实现 CLI 那套 `/help` `/new`，
  * 列出来只会点了没反应。
+ *
+ * ## `kind` 是一条语义分界线，不只是个图标开关
+ *
+ * 技能与专家被选中时走 `placeMention`，往编辑器里插一段 `@skill{x}` 文本（模型可看
+ * 可不看）；**团队被选中时不许插任何文本**，它要发一次 `team.select`——带不带团队
+ * 决定这次运行装不装黑板、装不装编排权闸门、系统提示词里有没有团章，三样都在装配
+ * 那一刻定死，一段文本改变不了它们。消费端（`AppComposer` 的 `pickSlash`）必须按
+ * `kind` 分流。
  */
 import type { LaunchpadAsset } from './app-state.js';
+import type { TeamChoice } from './ComposerPlus.js';
 
-export type SlashPickKind = 'skill' | 'expert';
+export type SlashPickKind = 'skill' | 'expert' | 'team';
 
 export interface SlashPick {
   readonly kind: SlashPickKind;
@@ -18,8 +27,13 @@ export interface SlashPick {
 export interface SlashPickSource {
   readonly skills: readonly LaunchpadAsset[];
   readonly experts: readonly LaunchpadAsset[];
+  /** 可选：宿主不支持选团队时这一分区整个不出现。 */
+  readonly teams?: readonly TeamChoice[] | undefined;
   readonly needle: string;
 }
+
+/** 包自带的那几个标一句，与 `+` 号里那一档同一句话。 */
+const BUILTIN_NOTE = '包自带';
 
 /**
  * 正在挑斜杠项时返回 `/` 后面的针；否则 `undefined`。
@@ -40,7 +54,12 @@ export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
   const needle = source.needle.trim().toLowerCase();
   const skills = source.skills.filter((asset) => matches(needle, asset.id, asset.summary ?? ''));
   const experts = source.experts.filter((asset) => matches(needle, asset.id, asset.summary ?? ''));
-  return [...skills.map((asset) => assetPick(asset)), ...experts.map((asset) => assetPick(asset))];
+  const teams = (source.teams ?? []).filter((team) => matches(needle, team.id, noteOf(team)));
+  return [
+    ...skills.map((asset) => assetPick(asset)),
+    ...experts.map((asset) => assetPick(asset)),
+    ...teams.map((team) => teamPick(team)),
+  ];
 }
 
 export function stepActive(current: number, count: number, delta: number): number {
@@ -89,4 +108,12 @@ function assetPick(asset: LaunchpadAsset): SlashPick {
     title: asset.id,
     summary: asset.summary ?? '',
   };
+}
+
+function noteOf(team: TeamChoice): string {
+  return team.builtin ? BUILTIN_NOTE : '';
+}
+
+function teamPick(team: TeamChoice): SlashPick {
+  return { kind: 'team', id: team.id, title: team.id, summary: noteOf(team) };
 }

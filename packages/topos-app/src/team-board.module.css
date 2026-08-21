@@ -1,42 +1,28 @@
+/*
+ * 黑板现在是**转录里的一张卡**，不是一整块抽屉页面。
+ *
+ * 因此没有了左边那条 200px 的话题筛选栏（它连同 `min-height` 一起去掉了）：一张
+ * 内联卡不该在对话流里先占出小半屏空白，而"按主题过滤"在一次派活只有几条结论时
+ * 是个多余的动作。归组改成竖着排的小标题段（`.topicGroup`）。
+ */
 .board {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 16px;
-  min-height: 240px;
-}
-
-.topics {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-right: 12px;
-  border-right: 1px solid hsl(var(--border));
+  gap: 12px;
 }
 
-.topic,
-.topicActive {
-  display: block;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: transparent;
-  color: hsl(var(--foreground));
-  text-align: left;
-  cursor: pointer;
+/* 一组留言：抬头写"谁写的"，下面是他的结论。 */
+.topicGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.topicActive {
-  background: hsl(var(--muted));
-}
-
-.topic:global(.ant-btn),
-.topicActive:global(.ant-btn),
-.topic:global(.ant-btn):hover,
-.topicActive:global(.ant-btn):hover {
-  justify-content: flex-start;
-  height: auto;
-  border-width: var(--ant-btn-border-width);
-  border-style: var(--ant-btn-border-style);
+.topicHead {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: hsl(var(--subtle));
 }
 
 .entries {
@@ -64,7 +50,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--subtle));
 }
 
@@ -85,29 +71,36 @@
   color: hsl(var(--tone));
 }
 
+/*
+ * 成员那一行里的「用的是谁的本事」：跟在名字后面，比名字弱一档。
+ *
+ * 不与名字同色——同色两块字会读成一个长名字，而它们回答的是两个问题
+ * （团里的哪个位置 / 这个位置上用的是谁的本事）。
+ */
+.expertRole {
+  font-size: var(--fs-xs);
+  color: hsl(var(--subtle));
+}
+
 /* 话题 / 状态那枚徽标：靠右，弱底，永远不抢名字。 */
 .topicTag {
   margin-left: auto;
   padding: 1px 8px;
   border-radius: 999px;
   background: hsl(var(--foreground) / 0.06);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.6);
 }
 
 .content {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
-/*
- * 专家段：黑板上面那一截"人"。**横跨整块看板**——它此前是网格的第一个子元素，
- * 于是被塞进左边那 200px 的话题栏里，一行任务描述被挤成一竖条。
- */
+/* 名册：黑板上面那一截"人"。 */
 .roster {
-  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 10px;
@@ -134,25 +127,31 @@
  * 走**边框**而不是绝对定位的伪元素——伪元素是一条直条，到了 12px 圆角那两头就露出
  * 底色，看起来像贴歪了一条胶带；边框会沿着圆角包过去。
  */
-.expert[data-expert-status='running'] {
+.expert[data-member-status='running'] {
   border-left-color: hsl(var(--tone));
   animation: edge-pulse 2.2s ease-in-out infinite;
 }
 
-/* 收尾的两档分得开：回来了是绿的，炸了是红的。 */
-.expert[data-expert-status='completed'] .topicTag,
-.expert[data-expert-status='done'] .topicTag {
+/*
+ * 收尾的几档分得开：回来了是绿的，跑砸 / 被叫停 / 被打断是红的。
+ *
+ * 只写成员这一套：子代理不进名册（它有自己那张过程卡），而成员这一侧真实存在
+ * 子代理没有的候选状态（见 `@topos/core/protocol` 的 `member.ts`）。
+ */
+.expert[data-member-status='completed'] .topicTag,
+.expert[data-member-status='done'] .topicTag {
   background: hsl(var(--tone-green) / 0.14);
   color: hsl(var(--tone-green));
 }
 
-.expert[data-expert-status='failed'] .topicTag,
-.expert[data-expert-status='interrupted'] .topicTag {
+.expert[data-member-status='failed'] .topicTag,
+.expert[data-member-status='interrupted'] .topicTag,
+.expert[data-member-status='cancelled'] .topicTag {
   background: hsl(var(--tone-rose) / 0.14);
   color: hsl(var(--tone-rose));
 }
 
-.expert[data-expert-status='running'] .topicTag {
+.expert[data-member-status='running'] .topicTag {
   background: hsl(var(--tone-blue) / 0.14);
   color: hsl(var(--tone-blue));
 }

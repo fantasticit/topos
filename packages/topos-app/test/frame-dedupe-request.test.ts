@@ -1,15 +1,14 @@
 /**
  * **一条 request 帧不许把去重状态清掉。**
  *
- * `applyFrame` 的 request 分支直接 `return { lastSeq, seen, rows }`——**不带
- * `seenRunId`**。而那一句的下面就写着「在这一处统一补上：`applyEvent` 有十来个
- * return 分支，逐个带这个字段迟早漏掉一个」——漏的正是它上面那一支。
- *
- * `RequestFrame` 的 `runId` 是必填的，所以每次审批 / `ask_user` 都会触发：
- * 此后第一帧的 `fresh` 判成 true → `seen` 清空 → 续传重发的旧帧全部放行，
+ * 原来的形态是"换了运行就把 `seen` 整个清空"，而 `applyFrame` 的 request 分支忘了
+ * 带上"这一套序号属于哪一轮"——`RequestFrame` 的 `runId` 是必填的，于是每次审批 /
+ * `ask_user` 之后的第一帧都会被判成换了运行：`seen` 清空 → 续传重发的旧帧全部放行，
  * 内容重复拼进气泡。
  *
- * 判据落在**重发的那一帧有没有被吃掉**上。
+ * 如今去重键是「运行标识 + 序号」，集合**从不清空**（见 `transcript-model.ts` 的
+ * `seenKeyOf`），这一类判错整个不存在了。两条判据照旧钉着两头：重发的要吃掉，
+ * 新一轮的要进得来。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -62,7 +61,7 @@ describe('中间夹着一条 request 帧', () => {
     expect(answerText(state)).not.toContain('BA');
   });
 
-  it('换了一次运行时该清的还是要清——上一条不是把去重卡死了', () => {
+  it('新一轮的同号帧照样进得来——上一条不是把去重卡死了', () => {
     let state = emptyTranscript();
     state = applyFrame(state, delta(1, 'A'));
 

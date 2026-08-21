@@ -12,7 +12,7 @@
 
 .heading {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   color: hsl(var(--foreground) / 0.56);
@@ -24,9 +24,14 @@
   overflow: hidden;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
-  background:
-    var(--bg-image, none) center / cover no-repeat,
-    hsl(var(--muted));
+  /*
+   * 图由 `ThemeCenter` 的 `previewStyle` 内联设上来（普通属性，不经自定义属性——
+   * 理由见 `tokens.css` 的 `html`）。这里只留底色与铺法：没有壁纸的皮肤就是一块纯色。
+   */
+  background-color: hsl(var(--muted));
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
 }
 
 .heroMeta {
@@ -42,7 +47,7 @@
 }
 
 .heroName {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
@@ -64,10 +69,26 @@
   gap: 12px;
 }
 
-.nativeCard {
+/*
+ * **两种卡片的外框也必须是同一套**：同样的边、同样的圆角、同样的底、同样不留内边距。
+ *
+ * 此前 `.pick` 自己写了 `border: 1px` 与 `border-radius: 12px`，而 `.nativeCard` 只改了
+ * 边色、圆角跟着 antd 默认——同一排卡片圆角不一样、盒模型也差一档。加上页脚形状本来
+ * 就不同，整排卡片没有两张是一样高的。
+ */
+.nativeCard,
+.pick {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0;
   overflow: hidden;
-  border-color: hsl(var(--border));
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
   background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  text-align: left;
   cursor: pointer;
 }
 
@@ -75,12 +96,26 @@
   border-color: hsl(var(--foreground) / 0.55);
 }
 
-.nativeBar {
+/*
+ * **两种卡片的页脚是同一种形状**：一行，左边名字、右边一个小东西（原生卡是配色切换器，
+ * 皮肤卡是「使用中」标记）。
+ *
+ * 此前它们各长各的：`.meta` 是纵向排列，选中时多出「使用中」一行，于是**选中的卡片比
+ * 别的高一截**；`.nativeBar` 又比 `.meta` 多一条 `border-top`，于是整排卡片本来就不齐。
+ * 网格里高度不一的卡片读起来像是"有几个没加载完"。
+ *
+ * 高度写成 `height` 而不是 `min-height`——后者只保证下限，内容一多照样顶开，
+ * 而"顶开"正是这次要根治的那件事。
+ */
+.nativeBar,
+.meta {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
+  box-sizing: border-box;
+  height: 44px;
   padding: 8px 10px;
   border-top: 1px solid hsl(var(--border));
 }
@@ -110,17 +145,6 @@
 }
 
 .pick {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  background: hsl(var(--card));
-  color: hsl(var(--foreground));
-  text-align: left;
-  cursor: pointer;
   transition:
     border-color var(--motion),
     background-color var(--motion);
@@ -147,24 +171,29 @@
     hsl(var(--muted));
 }
 
-.meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 44px;
-  padding: 8px 10px 10px;
-}
-
+/*
+ * 名字**不许换行**：网格最窄一列 148px，而「原生」旁边还站着配色切换器——不禁换行的话
+ * 那两个字会被挤成上下两行，卡片跟着变高，正是上面那条要根治的形态。
+ * 装不下就省略号，横向收缩由 `min-width: 0` 允许（flex 子项默认不肯缩到内容以下）。
+ */
 .name {
-  font-size: 13px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
+/* 「使用中」与名字同一行，且**不参与收缩**：它被挤掉的话选中态就看不出来了。 */
 .using {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.56);
 }
 
@@ -215,13 +244,13 @@
 }
 
 .rowTitle {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .rowHint {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.56);
 }
@@ -238,7 +267,7 @@
 }
 
 .sizeTitle {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
@@ -327,7 +356,7 @@
   justify-content: center;
   min-width: 32px;
   min-height: 28px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.56);
   cursor: pointer;
 }

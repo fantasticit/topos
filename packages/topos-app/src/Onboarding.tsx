@@ -12,7 +12,8 @@ import {
   ONBOARDING_STEPS,
   type OnboardingStep,
 } from './onboarding-steps.js';
-import { workspaceIdFromName } from './workspace-id.js';
+import { pickFolderPath } from './pick-folder.js';
+import { workspaceIdFromPath } from './workspace-id.js';
 import styles from './onboarding.module.css';
 
 /**
@@ -43,8 +44,13 @@ export function Onboarding(props: {
   if (step === undefined) {
     return null;
   }
+  /*
+   * 引导页盖住整个窗口，顶栏（那条拖拽带）此刻不在场。macOS 上标题栏已经铺进内容，
+   * 不在这一层补一块可拖拽区的话，**第一次打开应用时窗口一处都拖不动**。
+   * `data-tauri-drag-region` 只对命中的那个元素本身生效，所以卡片和按钮照常可点。
+   */
   return (
-    <section className={styles.screen} data-onboarding={step}>
+    <section className={styles.screen} data-onboarding={step} data-tauri-drag-region>
       <div className={styles.card}>
         <Progress current={step} skipped={skipped} facts={props} />
         <header className={styles.head}>
@@ -202,37 +208,60 @@ function NameStep(props: { onSave: (displayName: string) => void }) {
   );
 }
 
+/**
+ * 选工作区：**点一下唤起系统文件夹对话框**，用户挑一个他心里已经有的目录。
+ *
+ * 此前这里是一个命名框。它问的不是用户想答的那件事——工作区是「Topos 能读写的那个
+ * 目录」，而用户心里已经有一个（某个项目文件夹）；让他敲名字等于让他猜"这个名字会
+ * 变成哪儿的目录"，而落点由宿主定、屏幕上一个字都没说。何况这是整个应用的第一屏。
+ *
+ * 这条路本来就设计好了：`workspaceIdFromPath` 的注释明写「系统文件夹对话框给出的是
+ * 绝对路径」，`ComposerWorkspace` 早就在这么用。引导页是最后一处还停在输入框上的。
+ *
+ * **选完就直接建、不再多一步确认**：用户在系统对话框里点的那下「选择」已经是确认了，
+ * 再要他按一次「建好并打开」是同一个决定问两遍。
+ */
 function WorkspaceStep(props: { onCreate: (workspaceId: string) => void }) {
-  const [name, setName] = useState('');
-  const workspaceId = workspaceIdFromName(name);
-  const submit = (): void => {
-    if (workspaceId !== undefined) {
-      props.onCreate(workspaceId);
-    }
+  const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState('');
+  const pick = (): void => {
+    setBusy(true);
+    void (async () => {
+      try {
+        const path = await pickFolderPath(window);
+        if (path === undefined) {
+          // 用户取消了。**什么都不做**，也不报错——取消不是失败。
+          return;
+        }
+        setPicked(path);
+        const workspaceId = workspaceIdFromPath(path);
+        if (workspaceId === undefined) {
+          /*
+           * 路径推不出合法的单段 id（挑到了文件系统根之类）。**不往下交**：
+           * core 的 `assertSafePathSegment` 会当场拒，而那次拒绝发生在宿主那一侧，
+           * 用户看到的是一次没有解释的失败。
+           */
+          return;
+        }
+        props.onCreate(workspaceId);
+      } finally {
+        setBusy(false);
+      }
+    })();
   };
   return (
     <div className={styles.form}>
-      <Input
-        size="large"
-        autoFocus
-        data-onboarding-workspace="true"
-        placeholder="给这个工作区起个名字"
-        value={name}
-        onChange={(event) => {
-          setName(event.target.value);
-        }}
-        onPressEnter={submit}
-      />
       <Button
         type="primary"
         size="large"
-        disabled={workspaceId === undefined}
-        data-onboarding-next="workspace"
-        icon={<ArrowRight size={16} />}
-        iconPosition="end"
-        onClick={submit}
+        block
+        loading={busy}
+        data-onboarding-pick-workspace="true"
+        data-picked-path={picked}
+        icon={<FolderOpen size={16} />}
+        onClick={pick}
       >
-        建好并打开
+        选择文件夹
       </Button>
     </div>
   );

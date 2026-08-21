@@ -1,0 +1,140 @@
+/**
+ * 团队成员三类事件 → 转录里的成员行。**从 `transcript-model.ts` 分出来**：
+ * 那份文件到了有效行上限，而成员自成一块（起、状态、报告三种帧）。
+ *
+ * ## 为什么不复用 `applySubagent`
+ *
+ * 两者的帧形状确实像（起 / 状态 / 报告各一），但它们**不是同一种东西**：子代理是
+ * 一次性的上下文防火墙，成员是团里的长期身份、受编排权约束、结论走黑板。合成一种行
+ * 之后，看板与转录就再也分不出"这是子代理还是成员"——而分不出正是这次要修的毛病。
+ *
+ * ## 归一键是「成员 + 工作项」，不是某个执行体标识
+ *
+ * 协议刻意不发第三个标识（见 `@topos/core/protocol` 的 `member.ts`）：成员是配置里
+ * 一个具名条目，它跑起来的唯一理由是某一项工作被指派给了它，于是这两个字段本身就是
+ * 这次执行的键。同一个成员在两项工作上各跑一次是**两行**，不是互相覆盖。
+ *
+ * ## 工作项标识只进行标识，不进任何给人看的字段
+ *
+ * 它是写给模型看的不透明串。此前同款毛病实测过两次（「任务列表 cmsk-research →
+ * in_progress」「等待专家 1391874d-6d2c-…」）：一行里没有一个字是给用户的。
+ */
+import { upsertNamed } from './transcript-rows.js';
+import type { GuiRow, TranscriptState } from './transcript-model.js';
+
+const ROW_PREFIX = 'member::';
+
+/** 行标识。**不上屏**——它带着不透明的工作项标识。 */
+function rowIdOf(member: string, workItemId: string): string {
+  return `${ROW_PREFIX}${member}::${workItemId}`;
+}
+
+/**
+ * 从行标识里取回工作项标识。**格式住在这一个文件里**：黑板上那条结论的主题就是
+ * 工作项标识（`composition/member.ts` 的 `postToBoard`），界面要把留言归到写它的
+ * 那位成员名下，就得认得出这个键。在别处再拆一次字符串，两处迟早对不上。
+ *
+ * 认不出的形状回 `undefined`，**不回半截**：拿一个拆错的键去匹配，屏幕上会把
+ * 一位成员的结论挂到另一位名下，而两边都不报错。
+ */
+export function workItemIdOfRow(rowId: string): string | undefined {
+  if (!rowId.startsWith(ROW_PREFIX)) {
+    return undefined;
+  }
+  const parts = rowId.slice(ROW_PREFIX.length).split('::');
+  return parts.length === 2 ? parts[1] : undefined;
+}
+
+function stringOf(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+export function applyMember(
+  state: TranscriptState,
+  seq: number,
+  seen: ReadonlySet<string>,
+  event: Record<string, unknown>,
+  runId?: string,
+): TranscriptState {
+  const member = stringOf(event.member) ?? '';
+  const workItemId = stringOf(event.workItemId) ?? '';
+  const id = rowIdOf(member, workItemId);
+  const existing = state.rows.find((row) => row.id === id);
+  const next = mergedFields(existing, event);
+  return {
+    rows: upsertNamed(
+      state.rows,
+      {
+        id,
+        kind: 'member',
+        seq,
+        // 收尾之后才定稿：还在跑的那张卡得继续转着。
+        frozen: next.status !== undefined && next.status !== 'running',
+        preview: next.preview,
+        // 成员名与专家**两个都留**：成员名说的是"团里的哪个位置"，专家说的是
+        // "这个位置上用的是谁的本事"。只留专家，两个同专家的成员会画成同一行。
+        name: member,
+        ...(next.expert === undefined ? {} : { expert: next.expert }),
+        ...(next.status === undefined ? {} : { status: next.status }),
+        ...(next.locator === undefined ? {} : { locator: next.locator }),
+      },
+      runId,
+    ),
+    lastSeq: seq,
+    seen,
+  };
+}
+
+interface MemberFields {
+  readonly preview: string;
+  readonly expert?: string | undefined;
+  readonly status?: string | undefined;
+  readonly locator?: string | undefined;
+}
+
+/**
+ * 三种帧各自只覆盖它说得出的字段，其余留住旧值。
+ *
+ * **续传的消费者可能先看到状态、后看到开始**（协议里三帧都带定位信息正是为了这件事），
+ * 因此这里一律"新的有就用新的，没有就留旧的"——反过来写会让一帧状态把专家名抹掉。
+ */
+function mergedFields(existing: GuiRow | undefined, event: Record<string, unknown>): MemberFields {
+  const base: MemberFields = {
+    preview: existing?.preview ?? '',
+    expert: existing?.expert,
+    status: existing?.status,
+    locator: existing?.locator,
+  };
+  if (event.type === 'member.started') {
+    /*
+     * **开始帧描述的是更早的那一刻，不许把已经收场的那位打回运行中。**
+     *
+     * 这一支此前无条件写 `'running'`、无条件用任务盖掉 `preview`——与上面那条规矩
+     * 正好相反。续传时消费者真的会先看到报告、后看到开始（协议让三帧都带定位信息
+     * 就是为了这件事），那时它把终态抹成运行中：卡片永远转圈、`frozen` 变回 `false`，
+     * 而黑板的触发器判的正是终态（`use-team-board.ts` 的 `isDoneStatus`），于是那位
+     * 成员的结论一辈子不上屏，全链路零报错。
+     *
+     * 所以状态**只在还没有状态时**才补 `'running'`（正常帧序下就是这一档：协议里
+     * 状态是必填的，起手那一帧本来就不带状态）；任务同理，收场之后 `preview` 已经是
+     * 结论，那才是用户此刻要看的东西。
+     */
+    const settled = base.status !== undefined && base.status !== 'running';
+    return {
+      ...base,
+      preview: settled ? base.preview : (stringOf(event.task) ?? base.preview),
+      expert: stringOf(event.expert) ?? base.expert,
+      status: base.status ?? 'running',
+    };
+  }
+  if (event.type === 'member.status') {
+    return { ...base, status: stringOf(event.status) ?? base.status };
+  }
+  return {
+    ...base,
+    // 报告把任务换成结论：那一刻用户要看的是"它得出了什么"，不是"它领了什么活"。
+    preview: stringOf(event.summary) ?? base.preview,
+    status: stringOf(event.status) ?? base.status,
+    locator: stringOf(event.locator) ?? base.locator,
+  };
+}

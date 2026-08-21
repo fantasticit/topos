@@ -8,6 +8,7 @@ import {
   AGENT_TONES,
   assigneeToneOf,
   expertIdentityOf,
+  memberIdentityOf,
   noticeToneOf,
   processIdentityOf,
   requestToneOf,
@@ -89,6 +90,38 @@ describe('专家身份', () => {
 
   it('专家图标不落到兜底那一个——认得出的必须自带图标', () => {
     expect(expertIdentityOf('researcher').icon).not.toBe(expertIdentityOf('sre-oncall').icon);
+  });
+});
+
+/**
+ * 成员的身份**由两件事拼起来**：名字与色调认的是"团里的哪个位置"，图标认的是
+ * "用的是谁的本事"。这一段是变异检验逼出来的——看板那两条用例杀不死"色调改按专家取"
+ * 与"图标改按成员名取"，因为它们断言的是屏幕上的字。判据于是挪到这一层：
+ * 这两条判断本来就该在纯函数里立住。
+ */
+describe('成员身份', () => {
+  it('同一个专家的两位成员不撞色——色调是用来认人的', () => {
+    const lan = memberIdentityOf('阿岚', 'researcher');
+    const man = memberIdentityOf('小满', 'researcher');
+
+    expect(lan.tone).not.toBe(man.tone);
+    expect(AGENT_TONES).toContain(lan.tone);
+  });
+
+  it('图标跟着专家走：同专家的两位同图标，换了专家就换图标', () => {
+    expect(memberIdentityOf('阿岚', 'researcher').icon).toBe(
+      memberIdentityOf('小满', 'researcher').icon,
+    );
+    expect(memberIdentityOf('阿岚', 'researcher').icon).not.toBe(
+      memberIdentityOf('阿岚', 'writer').icon,
+    );
+  });
+
+  it('成员行的名字是成员名，不是专家名', () => {
+    const identity = processIdentityOf({ kind: 'member', name: '阿岚', expert: 'researcher' });
+
+    expect(identity.label).toBe('阿岚');
+    expect(identity.icon).toBe(expertIdentityOf('researcher').icon);
   });
 });
 

@@ -1,8 +1,7 @@
 import { ExpertGrid, SkillCatalog, WorkflowGrid } from '@/AssetCatalog.js';
-import { PluginPane } from '@/PluginPane.js';
 import { TeamBoard } from '@/TeamBoard.js';
 
-import { BOARD, DISPATCHED, EXPERTS, PLUGINS, SKILLS, WORKFLOWS } from './fixtures.js';
+import { BOARD, MEMBER_ROWS, EXPERTS, SKILLS, WORKFLOWS } from './fixtures.js';
 import type { Section } from './pane.js';
 
 /** 连接器面板那几个页签里的卡片。它们不在转录里，但同属一套卡片语言。 */
@@ -46,38 +45,16 @@ export function panelSections(): readonly Section[] {
       stages: [{ node: <WorkflowGrid items={WORKFLOWS} onOpen={() => undefined} /> }],
     },
     {
-      no: '16',
-      id: 'plugins',
-      title: '插件卡',
-      note: (
-        <>
-          启用之前先审计：点「启用」→ 看它声明要什么 → 才真启用。清单读不出来的那一条仍然列着
-          （看不见就修不动），但<b>不给启用入口</b>。
-        </>
-      ),
-      stages: [
-        {
-          node: (
-            <PluginPane
-              plugins={PLUGINS}
-              onAudit={() => Promise.resolve(undefined)}
-              onSetEnabled={() => undefined}
-            />
-          ),
-        },
-      ],
-    },
-    {
       no: '17',
       id: 'teamboard',
       title: '团队黑板（TeamBoard）',
       note: (
         <>
-          上面一段是<b>人</b>（谁在飞、干什么、回来没有），下面是结论账。名字与颜色跟专家身份走，
-          还在飞的那几位左边带一条自己的色带。
+          <b>转录里的一张卡</b>，派出成员那一刻就在。上面一段是人（谁在跑、干什么、跑砸没有），
+          下面是他们陆续收场时留在黑板上的结论账。还在跑的那几位左边带一条自己的色带。
         </>
       ),
-      stages: [{ node: <TeamBoard board={BOARD} experts={DISPATCHED} /> }],
+      stages: [{ node: <TeamBoard rows={MEMBER_ROWS} board={BOARD} /> }],
     },
   ];
 }

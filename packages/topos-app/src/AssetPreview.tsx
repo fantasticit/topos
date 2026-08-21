@@ -1,0 +1,86 @@
+import { Tag } from 'antd';
+
+import { AgentIcon } from './AgentIcon.js';
+import { expertIdentityOf } from './agent-identity.js';
+import { MarkdownBody } from './MarkdownBody.js';
+import { expertPreviewOf, markdownBodyOf } from './asset-preview.js';
+import styles from './asset-preview.module.css';
+
+export function SkillMarkdownPreview(props: { text: string }) {
+  return (
+    <div className={styles.preview} data-asset-preview="markdown">
+      <div data-md="true">
+        <MarkdownBody text={markdownBodyOf(props.text)} live={false} />
+      </div>
+    </div>
+  );
+}
+
+export function ExpertCardPreview(props: { body: string }) {
+  const preview = expertPreviewOf(props.body);
+  if (preview === undefined) {
+    return null;
+  }
+  const identity = expertIdentityOf(preview.name ?? '');
+  return (
+    <div className={styles.preview} data-asset-preview="expert">
+      <header className={styles.hero}>
+        <span className={styles.face} data-tone={identity.tone} aria-hidden>
+          <AgentIcon icon={identity.icon} size={22} />
+        </span>
+        <div className={styles.heroCopy}>
+          <span className={styles.heroName}>{identity.label}</span>
+          {preview.name === undefined || identity.label === preview.name ? null : (
+            <span className={styles.heroId}>{preview.name}</span>
+          )}
+        </div>
+      </header>
+      {preview.description === undefined ? null : (
+        <p
+          className={styles.lead}
+          data-expert-field="description"
+          data-expert-text={preview.description}
+        >
+          {preview.description}
+        </p>
+      )}
+      {preview.tools.length === 0 ? null : (
+        <section className={styles.block}>
+          <h3 className={styles.label}>工具</h3>
+          <div className={styles.tools}>
+            {preview.tools.map((tool) => (
+              <Tag
+                key={tool}
+                variant="filled"
+                className={styles.chip ?? ''}
+                data-expert-tool={tool}
+              >
+                {tool}
+              </Tag>
+            ))}
+          </div>
+        </section>
+      )}
+      <dl className={styles.facts}>
+        {preview.tier === undefined ? null : (
+          <div className={styles.fact} data-expert-tier={preview.tier}>
+            <dt>档位</dt>
+            <dd>{preview.tier}</dd>
+          </div>
+        )}
+        {preview.mode === undefined ? null : (
+          <div className={styles.fact} data-expert-mode={preview.mode}>
+            <dt>模式</dt>
+            <dd>{preview.mode}</dd>
+          </div>
+        )}
+        {preview.extras.map((field) => (
+          <div key={field.key} className={styles.fact} data-expert-extra={field.key}>
+            <dt>{field.key}</dt>
+            <dd>{field.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}

@@ -1,0 +1,112 @@
+/*
+ * 能力块卡：**这是哪一块 · 它是哪个包 · 这一轮装不装 · 为什么**。
+ *
+ * 与内核插件卡（`kernel-plugin-pane.module.css`）**刻意不共用一份样式**：那张卡的重心是
+ * 「它要什么权限」（点启用是一次授权），而这一组根本没有那一栏——它们与 core 同权限。
+ * 共用一份的话，将来改那边的风险配色会顺手改到这边，而这边一枚风险芯片都不该有。
+ *
+ * 颜色一律走集中 token（`--foreground` / `--tone` / `--radius-*`），不写字面量。
+ */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.name {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+
+/* 包名走等宽：那是他拿去写配置、去搜的那个词，不是一句话。 */
+.id {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.45);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.14);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: hsl(var(--tone));
+}
+
+/* 「为什么是现在这个样子」。它替代了插件卡上那两栏事实——这一组没有权限可看。 */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.summary code {
+  padding: 0 4px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--foreground) / 0.06);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+  min-height: 24px;
+}

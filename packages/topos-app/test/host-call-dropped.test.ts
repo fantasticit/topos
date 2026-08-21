@@ -29,14 +29,14 @@ describe('连接断开时的调用', () => {
   });
 
   it('控制面 close 之后 bridge.call 不再悬着', async () => {
-    const bridge = await openHostBridge({ port: 9, token: 't' }, MuteSocket);
+    const bridge = await openHostBridge({ port: 9, mintTicket: async () => 'ticket' }, MuteSocket);
     const flying = bridge.call('desktop.skin.save');
     MuteSocket.opened.get('control')?.fire('close');
     await expect(flying).rejects.toThrow(/断开/);
   });
 
   it('控制面 error 同样算断开', async () => {
-    const bridge = await openHostBridge({ port: 9, token: 't' }, MuteSocket);
+    const bridge = await openHostBridge({ port: 9, mintTicket: async () => 'ticket' }, MuteSocket);
     const flying = bridge.call('desktop.skin.save');
     MuteSocket.opened.get('control')?.fire('error');
     await expect(flying).rejects.toThrow(/断开/);

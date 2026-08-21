@@ -50,7 +50,9 @@ describe('端点晚到', () => {
       resolveEndpoint: async () => {
         looked += 1;
         // 前三次注入还没到——这正是打包后必然发生的时序。
-        return looked <= 3 ? undefined : ({ port: 7, token: 't' } satisfies HostEndpoint);
+        return looked <= 3
+          ? undefined
+          : ({ port: 7, mintTicket: async () => 't' } satisfies HostEndpoint);
       },
       // `closed` 立刻兑现：连上之后让 `settle` 正常返回，循环才走得到下一轮。
       connect: async () => stubBridge(Promise.resolve()),
@@ -148,19 +150,17 @@ describe('挂载时读不到端点', () => {
 
     // 挂载时两个全局量都是空的，正是打包后那一瞬间的样子。
     delete window.__TOPOS_PORT;
-    delete window.__TOPOS_TOKEN;
     // `liveDispatch` 必须是稳定引用：每次渲染换一个新函数会让 effect 自激重连，
     // 那是用例自己造出来的假象，不是被测行为。真实调用方给的是 reducer 的 dispatch。
     const dispatch = (): void => undefined;
     renderHook(() => useHostRuntime(undefined, dispatch));
 
-    // sidecar 起来了，Rust 这时才把端口与凭证注进来。
+    // sidecar 起来了，Rust 这时才把**端口**注进来。凭证不在其中——页面上没有它。
     window.__TOPOS_PORT = 7;
-    window.__TOPOS_TOKEN = 'late';
 
     await waitFor(() => {
       expect(connected).toHaveLength(1);
     });
-    expect(connected[0]?.token).toBe('late');
+    expect(connected[0]?.port).toBe(7);
   });
 });

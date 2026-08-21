@@ -40,6 +40,21 @@
    * 命名按**用途**而不是尺寸档次：`--radius-control` 是按钮 / 输入框那一档，
    * `--radius-panel` 是浮层 / 卡片那一档。换一次视觉语言只改这里。
    */
+  /*
+   * 活动热力图的色阶。**五档，集中在这里**——它是主题定义的一部分，写进
+   * `profile-center.module.css` 的话，换皮肤时这张图会原样留在旧配色上
+   * （`--danger` 当初正是这么被抄成两份的）。
+   *
+   * 档位靠**同一个色调加不同透明度**做，不是五个各自挑的色值：色调本身
+   * （`--tone-green`）已经按亮/暗各调过一遍，透明度叠在它上面两套自动都成立。
+   * 只有"没有活动"那一档要单独给暗色一份——黑底上 7% 的黑等于没有。
+   */
+  --heat-0: hsl(var(--foreground) / 0.07);
+  --heat-1: hsl(var(--tone-green) / 0.3);
+  --heat-2: hsl(var(--tone-green) / 0.5);
+  --heat-3: hsl(var(--tone-green) / 0.75);
+  --heat-4: hsl(var(--tone-green));
+
   --radius-chip: 6px;
   --radius-control: 8px;
   --radius-card: 12px;
@@ -59,17 +74,79 @@
    * 像被框住的一块，而不是盖在内容上面的一层。
    */
   --shadow-sm: 0 1px 2px hsl(var(--foreground) / 0.06);
-  --shadow-md:
-    0 6px 16px hsl(var(--foreground) / 0.08), 0 2px 6px hsl(var(--foreground) / 0.05);
-  --shadow-lg:
-    0 18px 48px hsl(var(--foreground) / 0.14), 0 4px 12px hsl(var(--foreground) / 0.06);
+  --shadow-md: 0 6px 16px hsl(var(--foreground) / 0.08), 0 2px 6px hsl(var(--foreground) / 0.05);
+  --shadow-lg: 0 18px 48px hsl(var(--foreground) / 0.14), 0 4px 12px hsl(var(--foreground) / 0.06);
 
   --motion: 160ms ease;
   --z-raised: 10;
   --z-overlay: 20;
   --font: ui-sans-serif, system-ui, sans-serif;
+  /*
+   * **等宽字体**。代码块、路径、标识符、日志那一档用它。
+   *
+   * 此前不是这样：这一整条字体栈**在 12 个 CSS 文件里各写了一遍，共 22 处**（实测），
+   * 而且没有任何入口改得动它——主题喂得进来的只有 8 个色彩通道，字体压根不在里面。
+   * 「同一件事写 22 遍」的代价不是难看：想给代码块换一个字体，要改 12 个文件，
+   * 改漏一处的现象是一屏里两种等宽字体，而没有任何东西会红。
+   *
+   * 收编了 20 处；`markdown.css` 里还剩 2 处，那个文件此刻正被另一份改动占着，
+   * 记在 `.eslintrc.cjs` 的存量豁免表里（只许缩不许增）。
+   *
+   * 现在它是一个 token，由 `applyThemeTokens` 按主题的 `fonts.mono` 写到 `html` 上；
+   * 主题没给就落回这里这一份。**新增用等宽字体的地方一律写 `var(--font-mono)`**，
+   * `topos/no-raw-theme-token` 那条 ESLint 规则机检这件事。
+   */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /*
+   * **根字号**：设置里「文字大小」那一档写进这里（`applyAppearance`），落到 `html` 上，
+   * 于是它就是 `rem` 的基准。全仓的字号都相对它写，改这一个数整屏跟着变。
+   *
+   * 此前不是这样：各 CSS Module 里有 167 处写死的 `font-size: Npx` 压在上面，
+   * 用户把字号从 15 调到 22，屏幕上几乎没有变化——变的只有那些恰好靠继承拿字号的地方，
+   * 而 antd 那一侧（`antd-theme.ts` 把它交给了 `fontSize` token）反倒是对的。
+   * 现象因此是"一部分控件变了、正文与标签纹丝不动"，比整个不动更像是坏了。
+   */
   --type-size: 15px;
-  --bg-mask: 0 0% 100% / 0.22;
+
+  /*
+   * **一句用户消息的行高**。输入框里打出来的那句话，和它此后在气泡里的样子，
+   * 必须一样高——那是同一句话的两个时刻，行高不同会让"发送"这个动作看起来
+   * 顺手把文字重排了一遍。
+   *
+   * 此前是两份字面量（输入框 1.5、气泡 1.55），差值小到没人会去查，
+   * 但它是"两处各写一遍必然漂移"的标准形态：下一次谁调其中一个，
+   * 另一个不会跟着动，也不会有任何东西报错。
+   */
+  --leading-message: 1.55;
+
+  /*
+   * **字号档位表**。倍数按默认档 15px 折算，所以默认档下每一档的像素值与改动前一致。
+   *
+   * 建成一张表而不是各处现算 `calc()`：档位数量有限（十档），而"这两处该不该同号"
+   * 是设计问题，散在二十个文件里就没人答得了。此前真实存在的形态是 11 与 11.5、
+   * 12 与 12.5 并存——**同一类文字两个字号，肉眼分不出，只会让行高对不齐**。
+   * 这次一并归档：11.5 归 11、12.5 归 12。
+   */
+  --fs-2xs: 0.7333rem;
+  --fs-xs: 0.8rem;
+  --fs-sm: 0.8667rem;
+  --fs-md: 0.9333rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.0667rem;
+  --fs-xl: 1.2rem;
+  --fs-2xl: 1.4667rem;
+  --fs-3xl: 1.8667rem;
+  --fs-4xl: 2.6667rem;
+  /*
+   * 用户壁纸上的**遮罩**。它存在的全部理由是「那张图不可控」——用户可以设一张
+   * 高对比的照片，而正文要压在它上面。
+   *
+   * 旧值 0.22 等于没设：实测一张带白条纹的壁纸下，条纹原样穿过整段正文。
+   * 这一档要压到「花纹还认得出、但已经不与文字抢注意力」。它是**一层固定的
+   * 覆盖层**，不是 backdrop——没有每帧重采的成本，因此该由它承担的可读性
+   * 不要推给玻璃面去加厚。
+   */
+  --bg-mask: 0 0% 100% / 0.46;
 }
 
 :root[data-scheme='dark'] {
@@ -92,13 +169,15 @@
   --tone-rose: 348 90% 70%;
   --tone-cyan: 196 85% 62%;
   --tone-indigo: 232 90% 76%;
-  --bg-mask: 0 0% 0% / 0.28;
+  --bg-mask: 0 0% 0% / 0.52;
   /*
    * 暗色下投影要更狠、hover 底要更亮：黑底上的黑影看不见，而 5% 的白底在 8% 亮度的
    * 背景上几乎无感。这两组不是"同一套值换个通道"，必须各调一遍。
    */
   --hover-bg: hsl(0 0% 100% / 0.06);
   --active-bg: hsl(0 0% 100% / 0.1);
+  /* 「这天没有活动」那一档：黑底上 7% 的黑等于没有，与 hover 底同一条理由。 */
+  --heat-0: hsl(0 0% 100% / 0.08);
   --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.4);
   --shadow-md: 0 8px 20px hsl(0 0% 0% / 0.5), 0 2px 6px hsl(0 0% 0% / 0.35);
   --shadow-lg: 0 22px 54px hsl(0 0% 0% / 0.62), 0 6px 16px hsl(0 0% 0% / 0.4);
@@ -177,16 +256,41 @@ body,
   line-height: 1.5;
 }
 
+/*
+ * 壁纸**由 `applyAppearance` 直接设 `background-image`**，这里只定它怎么铺。
+ *
+ * 曾经是 `background-image: var(--bg-image, none)`，而那正是 Windows 上背景图不见的
+ * 根因：Chromium 对自定义属性的值有 2 MiB 硬上限（实测 Chrome 151 为 2,097,152 字节
+ * 整），几 MB 的 data URL 一进去整条声明就被丢掉，`setProperty` 静默无效。
+ * 普通属性没有这条限制。**别把图搬回自定义属性里。**
+ */
 html {
-  background-image: var(--bg-image, none);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
 
+/*
+ * **`html` 自己画了底时，`body` 与 `#root` 不许再刷一层不透明的。**
+ *
+ * 上面那条 `html, body, #root { background-color: ... }` 给三层都刷了不透明的
+ * `--background`。壁纸那一路早就在这里免了它，**但气泡主题没有**——而气泡的底纹
+ * （`html[data-native-style='bubble']` 的那几个径向渐变）同样画在 `html` 上。
+ *
+ * 后果实测出来是这样的：`getComputedStyle` 里 `html` 的 `background-image` 一直好好的，
+ * `body` 与 `#root` 却各是一层 `rgb(240,240,240)` 盖在它上面。也就是说**气泡主题的底纹
+ * 从来没有出现在屏幕上过**，整屏是一块匀灰。而气泡是唯一默认开玻璃的主题——
+ * 于是这套液态玻璃从落地起就没有可折射的背景，`backdrop-filter` 采到的是纯色，
+ * 模糊纯色得到的还是纯色。用户说的"效果很差"，根因就是这一条，不是材料参数没调好。
+ *
+ * 条件写成"两者取其一"而不是把气泡也塞进 `data-bg-image`：那个标志同时开着遮罩层
+ * （`data-bg-mask`），而气泡不需要遮罩——它的底是自己画的，不是一张不可控的用户图。
+ */
 html[data-bg-image='on'],
 html[data-bg-image='on'] body,
-html[data-bg-image='on'] #root {
+html[data-bg-image='on'] #root,
+html[data-native-style='bubble'] body,
+html[data-native-style='bubble'] #root {
   background-color: transparent;
 }
 
@@ -202,4 +306,500 @@ html[data-bg-mask='on']::before {
 html[data-bg-mask='on'] #root {
   position: relative;
   z-index: 1;
+}
+
+[data-liquid-glass] {
+  position: relative;
+}
+
+[data-glass-layer='effect'],
+[data-glass-layer='tint'],
+[data-glass-layer='shine'] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/*
+ * 内容层：**布局的唯一定义处**，开不开玻璃都一样。
+ *
+ * `height: 100%` 是必须的，不是可有可无的收尾。壳里的东西（侧栏是最典型的一个）
+ * 用 `height: 100%` + `margin-top: auto` 把页脚推到底，而那条 `100%` 是相对**这一层**
+ * 算的——这一层塌成内容高度，页脚就会停在内容正下方，底下空一大片。
+ *
+ * 曾经只有 `html[data-glass='on']` 那一份带 `height`，于是同一个侧栏在开玻璃的主题下
+ * 贴底、换个主题就不贴。**光在这儿补一个 `height` 治不住**：布局仍然是两份声明，
+ * 下一次照样从某一条开始分岔。所以布局全部收在这里，玻璃那一份只留层叠。
+ */
+[data-glass-layer='content'] {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/*
+ * ============================================================================
+ * 液态玻璃（Liquid Glass）——**全部参数的唯一定义处**
+ * ============================================================================
+ *
+ * 下面这套 token 是照 Apple 的一手材料重做的，取的是这几条（出处写在每条后面）：
+ *
+ * 1. **玻璃是「功能层」，不是内容层。** HIG/Materials 原话：「Liquid Glass forms a
+ *    distinct functional layer for controls and navigation elements — like tab bars
+ *    and sidebars — that floats above the content layer」，紧接着是「Don't use Liquid
+ *    Glass in the content layer.」所以上玻璃的只有侧栏 / 顶栏 / 输入坞 / 浮层这几面；
+ *    转录正文、过程卡片一律**不上**——大面积滥用正是"丑"的来源。
+ *    <https://developer.apple.com/design/human-interface-guidelines/materials>
+ *
+ * 2. **禁止玻璃叠玻璃。** WWDC25 "Meet Liquid Glass" 原话：「always avoid glass on
+ *    glass … When placing elements on top of Liquid Glass, avoid applying the material
+ *    to both layers. Instead, use fills, transparency, and vibrancy for the top
+ *    elements to make them feel like a thin overlay that is part of the material.」
+ *    → 玻璃面**里面**的按钮走 `--glass-overlay-*`（薄覆盖层），不再自带 backdrop。
+ *    <https://developer.apple.com/videos/play/wwdc2025/219/>
+ *
+ * 3. **Regular 档要靠模糊 + 调亮度换可读性。** HIG：「The regular variant blurs and
+ *    adjusts the luminosity of background content to maintain legibility of text and
+ *    other foreground elements … Use the regular variant when background content might
+ *    create legibility issues, or when components have a significant amount of text,
+ *    such as alerts, sidebars, or popovers.」我们**只做 Regular**：Clear 档按 HIG 还要
+ *    配「a dark dimming layer of 35% opacity」且只用于媒体背景，我们两个前提都不成立。
+ *
+ * 4. **越大的玻璃越"厚"。** WWDC25：「its material characteristics change to simulate a
+ *    thicker, more substantial material. It casts deeper, richer shadows, has more
+ *    pronounced lensing and refraction effects」→ 因此有 `*-thick` 一档给面板 / 浮层，
+ *    控件用薄的那一档。
+ *
+ * 5. **周围内容的颜色会洇到玻璃表面上。** WWDC25：「Light from colorful content nearby
+ *    can subtly spill onto its surface」→ `--glass-saturate`（backdrop 提饱和）。
+ *    此前一档都没有，于是玻璃是块灰的。
+ *
+ * 6. **亮/暗不是同一套值调透明度。** WWDC25：「unlike previous materials that had a fixed
+ *    light or dark appearance, each layer continuously adapts … it can also independently
+ *    switch between light and dark」。所以暗色档的色调层是**深色**的（`0 0% 4%`），不是
+ *    "白色再透一点"——白色叠在暗壁纸上得到的是脏灰，既不像玻璃也压不住底下的花纹。
+ *    我们做不到逐元素按背景翻转（CSS 采不到背后的像素），跟着配色档走。
+ *
+ * 7. **着色只给主操作，且是 tint 不是实色。** WWDC25：「a button that is using a solid fill
+ *    instead of the built-in tinting … is completely opaque and breaks the visual character
+ *    of Liquid Glass」「Avoid tinting all your elements.」→ 只有 `--glass-tint-accent` 一档。
+ *
+ * 8. **无障碍是材料的修饰器，不是关掉它。** WWDC25：「Reduced Transparency, makes Liquid
+ *    Glass frostier … Increased contrast, makes elements predominantly black or white and
+ *    highlights them with a contrasting border」→ 文件末尾两个 `@media` 块。
+ *
+ * **性能取舍**（`backdrop-filter` 每一层都要重采一次背景，滚动时尤其贵）：
+ * 上材料的面**数量有上界**——侧栏 1、顶栏 1、输入坞 1–2、当前打开的浮层 ≤2。
+ * 会话列表的每一行、转录里的每一张卡、滚动区内的按钮**一律不上 backdrop**，
+ * 只给薄覆盖层的填充。这与第 2 条是同一条规则的两个面：Apple 因为层次说别叠，
+ * 我们因为每帧重采也不能叠。Apple 自己也这么讲：「Creating too many Liquid Glass effect
+ * containers and applying too many effects to views outside of containers can degrade
+ * performance. Limit the use of Liquid Glass effects onscreen at the same time.」
+ * <https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views>
+ *
+ * 开关是 `data-glass=on`（气泡主题或用户壁纸）。哪些面吃这套 token 见
+ * `glass-surfaces.css`——那份文件**只引用**下面的 token，一个色值字面量都不许写。
+ *
+ * ---
+ *
+ * **为什么这几块用 `@layer`：无障碍是修饰器，它必须压得过配色档。**
+ *
+ * 层叠里媒体查询**不加特异度**。而暗色档的选择器是
+ * `html[data-glass='on'][data-scheme='dark']`（0,2,1），文件末尾两个 `@media` 块里
+ * 写的是 `html[data-glass='on']`（0,1,1）——排在后面也没用，特异度低一档就是低一档。
+ * 实测（把媒体条件换成恒真、其余一字不动、`data-scheme="dark"`）：暗色档重新声明过的
+ * 每一个 token 都拿不到无障碍那一份，漏网的只有暗色档没写的 `--glass-blur`。
+ *
+ * 后果里最狠的一条：`prefers-reduced-transparency: reduce` + 暗色 = **模糊被关掉了、
+ * 透明度却留着**。壁纸花纹从此不经模糊直接压在文字底下——一个明确要求"少透明"的用户
+ * 拿到的可读性比默认更差。这不是没适配，是负向适配。
+ *
+ * 三种改法里选了层：①"两个媒体块各再写一份暗色的"要把十来条声明抄成两份，而这份
+ * 文件存在的全部理由就是参数只有一处；②"抬特异度到跟暗色档打平再靠源序赢"是个平局，
+ * 下次谁给暗色档多加一个属性选择器，无障碍就又悄悄失效了；③ 层把特异度整个移出等式
+ * ——`glass.a11y` 在 `glass.scheme` 之后，无论两边选择器怎么写都是后者赢。这正好是
+ * 头部第 8 条那句话的机器版本。
+ *
+ * 两边都在**真 Chrome 里读过 `getComputedStyle`**（把媒体条件换成 `all`、其余一字不动、
+ * `<html data-glass="on" data-scheme="dark">`）：分层的这一份，`--glass-tint` 拿到的是
+ * 不透明的卡片色、`--glass-rim` / `--glass-specular-top` 换成了前景色实边；把两个
+ * `@layer` 包装拆掉（也就是改之前的形态），同一份文件里这几个 token 原封不动停在
+ * 暗色档的值上。
+ *
+ * `test/glass-cascade.test.ts` 真的算一遍层叠钉住这件事（它算层叠，但它不是浏览器——
+ * "这个引擎支不支持 `@layer`"只有上面那次实测答得了）。
+ */
+@layer glass.scheme, glass.a11y;
+
+@layer glass.scheme {
+  html[data-glass='on'] {
+    /*
+     * **折射/模糊**。旧值是 3px——那点模糊等于没有，壁纸的花纹原样透过来，
+     * 玻璃上的字直接压在花上。Regular 档的职责是"把背后糊到不干扰前景"。
+     */
+    --glass-blur: 18px;
+    --glass-blur-thick: 30px;
+    /*
+     * **提饱和要克制**：WWDC25 那句「Light from colorful content nearby can subtly
+     * spill onto its surface」说的是"微微洇上来"，180% 是把它放大成另一个颜色。
+     *
+     * 实测形态：侧栏（吃 backdrop，因此吃这一档）与读区（内容层，不吃）盖在**同一片**
+     * 底纹上，却因为差着 1.8 倍彩度而读成两种材料——用户看到的是"左右像两个割裂的
+     * 模块"。玻璃要让人相信两边是同一块底，前提就是它别把自己那一半重新调色。
+     */
+    --glass-saturate: 116%;
+    --glass-backdrop: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    --glass-backdrop-thick: blur(var(--glass-blur-thick)) saturate(var(--glass-saturate));
+
+    /*
+     * **折射**：`LiquidGlass.tsx` 里那张 SVG 滤镜。做成 token 是为了让无障碍那一层
+     * 关得掉它——见文件末尾 `glass.a11y`，"少透明"那一档把它整个撤掉。
+     * 它在哪个引擎上真的画东西，写在 `[data-glass-layer='effect']` 那条规则上面。
+     */
+    --glass-refraction: url(#glass-distortion);
+
+    /*
+     * **色调层**：Regular 档"调亮度"那一步。
+     *
+     * 它是**渐变，不是一块平色**——这是玻璃与"半透明白板"的分界线。一块均匀的白
+     * 压在任何背景上都只会得到"那个背景加白"，没有任何一处能读出厚度；真实材料的
+     * 上缘接到更多环境光、下缘更贴近它遮住的东西，所以上亮下沉，中段最透。
+     *
+     * 不透明度整体压低了一档（旧值 0.42/0.55 是在匀灰底上凑出来的"看得见"，
+     * 而底一旦有了内容，那个值会把内容全盖掉——玻璃就又变回白板，只是换了个理由）。
+     * 中段 0.30 是判据点：**背后的色斑要认得出是色斑**，同时压得住花纹不干扰前景。
+     */
+    --glass-tint: linear-gradient(
+      180deg,
+      hsl(0 0% 100% / 0.5) 0%,
+      hsl(0 0% 100% / 0.3) 46%,
+      hsl(0 0% 100% / 0.38) 100%
+    );
+    --glass-tint-thick: linear-gradient(
+      180deg,
+      hsl(0 0% 100% / 0.46) 0%,
+      hsl(0 0% 100% / 0.28) 46%,
+      hsl(0 0% 100% / 0.36) 100%
+    );
+
+    /*
+     * **镜面高光与边缘**。光源在上方：顶边一条亮线、底边一条弱一档的回光，
+     * 外圈再补一道极淡的暗边把轮廓收住（WWDC25：highlights「defining its silhouette」）。
+     *
+     * 比旧实现多的是**内圈那一道**（`--glass-lens`）：真材料的边缘会把背后的光聚起来，
+     * 形成一条比面中央亮、向内几像素就散掉的环。只有 1px 的顶边高光时，面看起来是
+     * 一张贴纸；补上这道环之后它才有厚度。它必须是**向内渐隐**的，所以走
+     * `inset 0 0 Npx` 的扩散而不是又一条实线——实线只会变成"描了两圈边"。
+     */
+    --glass-specular-top: hsl(0 0% 100% / 0.72);
+    --glass-specular-bottom: hsl(0 0% 100% / 0.3);
+    --glass-rim: hsl(0 0% 0% / 0.08);
+    --glass-lens: hsl(0 0% 100% / 0.3);
+    --glass-shine:
+      inset 0 1px 0 0 var(--glass-specular-top), inset 0 -1px 0 0 var(--glass-specular-bottom),
+      inset 0 0 12px 0 var(--glass-lens), inset 0 0 0 1px var(--glass-rim);
+
+    /*
+     * **投影**。WWDC25：「Shadows also play an important role in helping elements feel
+     * grounded and defined」，且玻璃在文字上方会自动加深投影。CSS 采不到背后内容，
+     * 因此给一档固定的、比普通卡片更沉的值——玻璃要"浮"在内容之上，不是贴着。
+     */
+    --glass-shadow: 0 6px 18px hsl(0 0% 0% / 0.12), 0 1px 3px hsl(0 0% 0% / 0.08);
+    --glass-shadow-thick: 0 20px 56px hsl(0 0% 0% / 0.2), 0 2px 8px hsl(0 0% 0% / 0.1);
+    --glass-box-shadow: var(--glass-shine), var(--glass-shadow);
+    --glass-box-shadow-thick: var(--glass-shine), var(--glass-shadow-thick);
+
+    /*
+     * **薄覆盖层**：玻璃面**里面**的控件用它，不带 backdrop（见头部第 2 条）。
+     * 它就是 Apple 说的 “fills, transparency, and vibrancy … a thin overlay that is
+     * part of the material”。hover / active 提一档亮度——WWDC25 说交互时材料
+     * 「illuminates from within」，玻璃的反馈是"更亮"，不是换一个底色。
+     */
+    --glass-overlay-fill: hsl(0 0% 100% / 0.5);
+    --glass-overlay-fill-hover: hsl(0 0% 100% / 0.66);
+    --glass-overlay-fill-active: hsl(0 0% 100% / 0.78);
+
+    /*
+     * **着色**：只给主操作。接在 `--brand` 上而不是另挑一个色——界面里已经有一个锚点色，
+     * 再来一个就是两套语言在抢注意力。留 10% 透明度让底下的环境色透一点上来，
+     * 这正是 Apple 说的 tint 与 solid fill 的差别。
+     */
+    --glass-tint-accent: hsl(var(--brand) / 0.9);
+    --glass-tint-accent-hover: hsl(var(--brand) / 0.96);
+
+    /*
+     * **内容层用的是「标准材料」，不是液态玻璃。** HIG 原话：「Don't use Liquid Glass in
+     * the content layer … Instead, use [standard materials] for elements in the content
+     * layer」。所以卡片、正文面板走这两档：半透 + 一道细边，让壁纸透一点上来保持场所感
+     * （HIG：「Thinner materials … help people retain their context」），但**不带
+     * backdrop-filter**——内容层的盒子数量没有上界，那是滚动卡顿的来源。
+     */
+    --glass-content-fill: hsl(var(--card) / 0.82);
+    --glass-content-border: hsl(0 0% 0% / 0.08);
+
+    /*
+     * **读区的底**（转录、库、设置这些正文面板整体铺的那一层）。
+     *
+     * 它此前**不存在**，而缺它的后果实测出来是两条，一条比一条严重：
+     *
+     *  1. **壁纸主题下正文基本读不了**。开玻璃时读区被置成 `transparent`
+     *     （`app-shell.module.css` 的 `.main`），于是黑字直接压在壁纸的花纹上；
+     *     唯一挡在中间的 `--bg-mask` 只有 22% 的白，压不住任何有对比度的图。
+     *  2. **气泡主题下四种面糊成一片**：侧栏/顶栏/输入坞都是白，读区也是白，
+     *     层级读不出来。玻璃要"浮"，底下就必须有一层它浮在其上的东西。
+     *
+     * 比 `--glass-content-fill`（卡片）更透一档：读区是最大的一块面，给足不透明度会
+     * 把刚做实的底纹整个盖掉，那等于绕一圈又回到白板。这一档的判据是**底纹的色相
+     * 认得出来、而正文对比度不下降**。
+     *
+     * **不带 backdrop-filter**：它铺满整块读区且随滚动重绘，挂上去就是每帧重采一次
+     * 整屏背景——那正是 `glass-backdrop-budget` 那条审计在数的东西。
+     */
+    --glass-canvas-fill: hsl(var(--card) / 0.4);
+    --glass-canvas-border: hsl(0 0% 100% / 0.28);
+  }
+
+  /*
+   * 暗色档。**不是把亮色档调暗**：色调层整个翻成深色（见头部第 6 条），高光留白色但
+   * 大幅压低，外圈暗边换成亮边（黑底上的黑边等于没有边），投影加狠。
+   */
+  html[data-glass='on'][data-scheme='dark'] {
+    /* 暗背景过饱和会发脏，收一档。 */
+    /* 暗色下同理收窄；暗底过饱和还会发脏。 */
+    --glass-saturate: 108%;
+
+    /*
+     * 暗色档的色调层同样是渐变，但方向**反过来**：暗色下光仍然从上方来，
+     * 于是上缘要更"透"（少压一点、让背后的亮处透上来），下缘更沉。亮色档是
+     * "上面白得多"，这里是"上面黑得少"——两者是同一件事在两个底色下的写法。
+     */
+    --glass-tint: linear-gradient(
+      180deg,
+      hsl(0 0% 4% / 0.34) 0%,
+      hsl(0 0% 4% / 0.46) 54%,
+      hsl(0 0% 4% / 0.54) 100%
+    );
+    --glass-tint-thick: linear-gradient(
+      180deg,
+      hsl(0 0% 4% / 0.5) 0%,
+      hsl(0 0% 4% / 0.62) 54%,
+      hsl(0 0% 4% / 0.7) 100%
+    );
+
+    --glass-specular-top: hsl(0 0% 100% / 0.28);
+    --glass-specular-bottom: hsl(0 0% 100% / 0.07);
+    --glass-rim: hsl(0 0% 100% / 0.1);
+    /* 暗底上那道内环要收得多：白光在黑面上扩散一大片就成了雾，不是玻璃。 */
+    --glass-lens: hsl(0 0% 100% / 0.1);
+
+    --glass-shadow: 0 8px 24px hsl(0 0% 0% / 0.55), 0 1px 3px hsl(0 0% 0% / 0.4);
+    --glass-shadow-thick: 0 26px 68px hsl(0 0% 0% / 0.7), 0 2px 10px hsl(0 0% 0% / 0.5);
+
+    --glass-overlay-fill: hsl(0 0% 100% / 0.1);
+    --glass-overlay-fill-hover: hsl(0 0% 100% / 0.16);
+    --glass-overlay-fill-active: hsl(0 0% 100% / 0.22);
+
+    --glass-content-fill: hsl(var(--card) / 0.72);
+    --glass-content-border: hsl(0 0% 100% / 0.09);
+
+    /* 读区：暗色下要压得更实一点——亮壁纸透上来的光在暗底上比反过来更伤可读性。 */
+    --glass-canvas-fill: hsl(var(--card) / 0.7);
+    --glass-canvas-border: hsl(0 0% 100% / 0.08);
+  }
+}
+
+/*
+ * **无障碍：材料的修饰器，不是关掉它。** WWDC25：「Reduced Transparency, makes Liquid
+ * Glass frostier … Increased contrast, makes elements predominantly black or white and
+ * highlights them with a contrasting border」。
+ *
+ * 这一层排在 `glass.scheme` 之后，因此**无论选择器怎么写都压得过亮/暗两档**——
+ * 这正是它必须是一层而不是一条更长的选择器的原因（论证在上面那段注释里）。
+ * 每档只写一份、不分亮暗：下面引到的 `--card` / `--muted` / `--brand` / `--foreground`
+ * 本身就是随配色档换的，抄成两份反而会漂移。
+ */
+@layer glass.a11y {
+  /*
+   * **降低透明度**：把玻璃变得更"霜"、挡住更多背后的东西（「makes Liquid Glass
+   * frostier and obscures more of the content behind it」），不是把材料拆掉。
+   * 这里直接给不透明的卡片色——霜到底就是不透。
+   *
+   * 撤掉的是 backdrop 本身（`none`，不是 `blur(0px)`）：0 半径的模糊照样让引擎为
+   * 每一面开一个合成层、每帧重采一次背景，换来的是一张与原图逐像素相同的位图。
+   * 折射同理撤掉——它位移的就是那张背景图。
+   */
+  @media (prefers-reduced-transparency: reduce) {
+    html[data-glass='on'] {
+      --glass-backdrop: none;
+      --glass-backdrop-thick: none;
+      --glass-refraction: none;
+      --glass-tint: hsl(var(--card));
+      --glass-tint-thick: hsl(var(--card));
+      --glass-overlay-fill: hsl(var(--card));
+      --glass-overlay-fill-hover: hsl(var(--muted));
+      --glass-overlay-fill-active: hsl(var(--muted));
+      --glass-tint-accent: hsl(var(--brand));
+      --glass-tint-accent-hover: hsl(var(--brand));
+    }
+  }
+
+  /*
+   * **提高对比度**：色调层逼近不透明的卡片色，边缘换成前景色的实边
+   * （不再是那道 8% 的淡轮廓）。
+   */
+  @media (prefers-contrast: more) {
+    html[data-glass='on'] {
+      --glass-tint: hsl(var(--card) / 0.94);
+      --glass-tint-thick: hsl(var(--card) / 0.97);
+      --glass-overlay-fill: hsl(var(--card) / 0.94);
+      --glass-rim: hsl(var(--foreground) / 0.8);
+      --glass-specular-top: hsl(var(--foreground) / 0.8);
+      --glass-specular-bottom: hsl(var(--foreground) / 0.8);
+    }
+  }
+}
+
+/*
+ * 气泡主题的底。**它是这个主题里唯一"玻璃背后的东西"**，因此它有多强，
+ * 玻璃就有多明显——这不是配色偏好，是这套材料成不成立的前提。
+ *
+ * 旧值是三层 `0.22 / 0.18 / 0.1` 的色调、55% 处就透没了。在 1440 宽上铺开之后
+ * 整屏是一块匀灰（实测截图逐像素几乎无变化），而 `blur(30px) saturate(180%)` 作用在
+ * 匀灰上得到的还是匀灰，再叠 42% 的白 tint 就是一块白板。于是侧栏、顶栏、输入坞、
+ * 内容层四种面全落在 #FFF–#F5F5F5 里，明度差不到 3%，层级完全糊在一起——
+ * 用户说的"液态玻璃效果很差"，根因就在这一条，不在材料的参数上。
+ *
+ * 改法是**把色斑做实**：四个更大、更浓、位置岔开的场，让屏幕不同位置的底色真的不同。
+ * 判据不是"好看"，是**玻璃面挪一个位置，透上来的颜色要跟着变**——不变就说明背后
+ * 仍然没有信息，材料再准也是白板。
+ *
+ * 上限由可读性给：内容层此后有自己的标准材料压着（见 `glass-surfaces.css` ④），
+ * 正文不直接压在这片底上，所以这里可以比"背景"该有的浓度更进一步。
+ */
+html[data-native-style='bubble'] {
+  --radius-panel: 16px;
+  --radius-modal: 18px;
+  --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.04);
+  --shadow-md: 0 6px 6px hsl(0 0% 0% / 0.2), 0 0 20px hsl(0 0% 0% / 0.1);
+  --shadow-lg: 0 10px 40px hsl(0 0% 0% / 0.12), 0 2px 6px hsl(0 0% 0% / 0.04);
+  background-color: hsl(var(--background));
+  background-image:
+    /*
+     * **一条横贯整屏的主渐变打底**，热点在屏幕中部而不是任何一条面的边界上。
+     * 它是"两边是同一块底"的那句话本身：侧栏与读区各自透上来的颜色，必须是
+     * 这条渐变在各自位置上的取值，而不是两个不同的色斑。
+     */
+    linear-gradient(
+      118deg,
+      hsl(var(--tone-blue) / 0.26) 0%,
+      hsl(var(--tone-teal) / 0.16) 44%,
+      hsl(var(--tone-violet) / 0.24) 100%
+    ),
+    /*
+     * 两个**很大、很淡**的场只负责让"同一片底"内部有明暗起伏，供玻璃去折射。
+     * 强度刻意压到 0.2 以下：再高就会各自成为一块可辨认的色斑，而一块正好落在
+     * 侧栏上的色斑，就是"左右像两个割裂模块"的成因。
+     */
+    radial-gradient(120% 90% at 62% -20%, hsl(0 0% 100% / 0.5), transparent 62%),
+    radial-gradient(110% 85% at 30% 120%, hsl(var(--tone-violet) / 0.18), transparent 60%);
+}
+
+html[data-native-style='bubble'][data-scheme='dark'] {
+  --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.4);
+  --shadow-md: 0 8px 24px hsl(0 0% 0% / 0.45);
+  --shadow-lg: 0 16px 48px hsl(0 0% 0% / 0.55);
+}
+
+/*
+ * **四层壳**（effect / tint / shine / 内容）走到这里。它与 `glass-surfaces.css` 里的
+ * 单元素配方是**同一套 token 的两种落法**：这里三条声明分在三个子层上（`LiquidGlass.tsx`
+ * 的 DOM 已经这么排、`appearance-wire` 钉着），那里三条声明落在同一个盒子上。
+ * 参数只有一份，所以两条路径不会漂移。
+ */
+html[data-glass='on'] [data-liquid-glass] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: transparent;
+  /* 侧栏 / 输入坞是大面，按"越大越厚"取厚的那一档。 */
+  box-shadow: var(--glass-shadow-thick);
+}
+
+html[data-glass='on'] [data-liquid-glass][data-glass-overflow='visible'] {
+  overflow: visible;
+}
+
+/*
+ * **`filter: var(--glass-refraction)` 是真的在画东西——在 Chromium 上。**
+ *
+ * 它曾被当死代码删掉，理由是"这一层是个空的透明 div，`filter` 作用于
+ * `SourceGraphic`，位移的是空"。**那条理由被实验证伪了**：Chromium 里元素的
+ * `filter` 会作用在 `backdrop-filter` 已经算出的那张背景图上。对照实验用与这一层
+ * 完全同构的结构（同一张滤镜图、同样 `inset: 0` 的空透明 div、同样的
+ * `backdrop-filter`、外层同样 `isolation: isolate`），只差一条 `filter` 引用：
+ * 带引用的那一半，背后的条纹被扭成液态形状；不带的只是被模糊的直条纹。
+ *
+ * **引擎矩阵**（都是真浏览器实测，不是推断）：
+ *
+ *   - **Chromium**（Windows 的 WebView2、开发时的 Chrome）：折射**有**。删掉这条引用
+ *     等于在主力平台上删掉唯一的折射效果。
+ *   - **WebKit**（macOS 的 Safari 26 实测）：`backdrop-filter` 照常生效，`filter` 那一步
+ *     **不产生任何位移**——带不带引用画出来一模一样。这个 hack 在 WebKit 上不成立，
+ *     但也**不会更差**，所以留着是安全的。
+ *   - **Tauri 的 WKWebView**：没有直接验证过。它与 Safari 同引擎，预期同上，
+ *     但没跑过就是没跑过。
+ *
+ * 折射之外，边缘那一半照旧由镜面高光 + 轮廓暗/亮边（`--glass-shine`）承担——
+ * 这样 WebKit 上仍然像玻璃，只是少了面中央那点扭曲。
+ *
+ * **滤镜图里确实有死原语**（原注释这一半是对的，已在 `LiquidGlass.tsx` 里清掉）：
+ * `feSpecularLighting` → `feComposite` 算出的 `litImage`、以及 `feComponentTransfer`
+ * 的 `mapped`，都没有任何后继原语消费——末条 `feDisplacementMap` 的 in / in2 是
+ * `SourceGraphic` 与 `softMap`。去掉那三条原语前后的截图逐眼比对无差别。
+ */
+html[data-glass='on'] [data-glass-layer='effect'] {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  filter: var(--glass-refraction);
+  backdrop-filter: var(--glass-backdrop-thick);
+  -webkit-backdrop-filter: var(--glass-backdrop-thick);
+}
+
+html[data-glass='on'] [data-glass-layer='tint'] {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-tint-thick);
+}
+
+html[data-glass='on'] [data-glass-layer='shine'] {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  box-shadow: var(--glass-shine);
+}
+
+/*
+ * 玻璃开着时，内容要压在三个装饰层上面——**这是它唯一需要覆盖的东西**。
+ *
+ * 布局在基础规则里（见 `[data-glass-layer='content']`）。此前这一份把 `display` /
+ * `width` / `height` 等又抄了一遍，而基础规则恰好少一个 `height`，于是"内容层撑不撑满"
+ * 变成了主题的函数。`test/glass-layout-single-source.test.ts` 钉住这一份不许再抄。
+ */
+html[data-glass='on'] [data-glass-layer='content'] {
+  z-index: 3;
 }
