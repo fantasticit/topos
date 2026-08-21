@@ -23,4 +23,13 @@ serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
-tauri-plugin-updater = "2"
+# **不走 `rustls`**（那是它的缺省）。`rustls` 拉 `ring`，而 `ring` 要为目标平台
+# 编译一段 C——在 macOS 上交叉编译 Windows 包时，`cc` 没有 MSVC 工具链，整个构建
+# 当场失败（实测：`ring-0.17.14/crypto/curve25519/curve25519.c` 编不过）。
+#
+# `native-tls` 在 Windows 上走系统的 schannel、在 macOS 上走 Security.framework，
+# 两边都不需要编译 C。这条链本来也只是去取一份更新清单，不需要自带一个 TLS 实现。
+#
+# **`zip` 也一并关掉**：它拉 `zip`/`tar`/`flate2`，而本壳的 `check_update` 今天
+# 硬编码 `Ok(false)`，一次都没走到过下载解包那一段。
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
