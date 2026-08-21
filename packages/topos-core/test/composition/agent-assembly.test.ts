@@ -9,13 +9,11 @@ import {
   openSessionContext,
   openWorkspaceContext,
 } from '@/composition/index';
-import { TRUNCATION_MARKER } from '@/store';
-import { ARTIFACT_TOOL_NAMES, CONTEXT_TOOL_NAMES, DEFAULT_TOOL_NAMES } from '@/tools/index';
+import { DEFAULT_TOOL_NAMES } from '@/tools/index';
 import { ASK_TOOL_NAME } from '@/security/index';
-import type { SkillSource } from '@/tools/ports';
 import type { Tool } from '@/tools/types';
 
-import { textStep, toolStep, userInput } from '../loop/support';
+import { textStep, userInput } from '../loop/support';
 import {
   fakeSandbox,
   makeAgentFixture,
@@ -53,28 +51,16 @@ describe('组合根装配 agent：工具面', () => {
       requiredEnforcement: 'full',
     });
 
-    // 产物三件套不在 `DEFAULT_TOOL_NAMES` 里（它们要一份工作区级的资料库，
-    // 装配点在组合根），但缺省装上——交付面是任务的正常组成部分。
-    expect(suite.tools.map((tool) => tool.name)).toEqual([
-      ...DEFAULT_TOOL_NAMES,
-      ...CONTEXT_TOOL_NAMES,
-      ...ARTIFACT_TOOL_NAMES,
-    ]);
-  });
-
-  it('宿主接管交付面时可以关掉产物三件套，其余工具一个不少', async () => {
-    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-
-    const suite = createToolSuite(fixture.run, {
-      deploymentMode: 'workspace-write',
-      requiredEnforcement: 'full',
-      artifactTools: false,
-    });
-
-    expect(suite.tools.map((tool) => tool.name)).toEqual([
-      ...DEFAULT_TOOL_NAMES,
-      ...CONTEXT_TOOL_NAMES,
-    ]);
+    /*
+     * **core 自己装出来的就是内置表本身，一个字都不多。**
+     *
+     * `blob_read`、产物三件套（`artifact_*`）都不在这里：前者随溢出搬去了
+     * `@topos/plugin-context`，后者随交付面搬去了 `@topos/plugin-artifact`，
+     * 两者都经 `toolExtensions` 贡献进来。core 自己装出来的表里再出现它们，
+     * 就意味着有人把插件的东西写回了内置表——那会让「没装那个插件的部署」
+     * 拿到一个每次调用都失败的工具。
+     */
+    expect(suite.tools.map((tool) => tool.name)).toEqual([...DEFAULT_TOOL_NAMES]);
   });
 
   it('没有应答通道就不注册提问工具——模型看不见一个永远等不到回答的选项', async () => {
@@ -98,19 +84,14 @@ describe('组合根装配 agent：工具面', () => {
     const replaced = createToolSuite(fixture.run, { ...base, tools: [NOOP_TOOL] });
     const appended = createToolSuite(fixture.run, { ...base, extraTools: [NOOP_TOOL] });
 
-    // 产物三件套与 `ask_user` 同规矩：它们不属于「内置工具表」，因此整体替换
-    // 换掉的是内置表，交付面照旧挂着——宿主要连它一起摘，用 `artifactTools: false`。
-    expect(replaced.tools.map((tool) => tool.name)).toEqual([
-      'HostTool',
-      ...CONTEXT_TOOL_NAMES,
-      ...ARTIFACT_TOOL_NAMES,
-    ]);
-    expect(appended.tools.map((tool) => tool.name)).toEqual([
-      ...DEFAULT_TOOL_NAMES,
-      ...CONTEXT_TOOL_NAMES,
-      ...ARTIFACT_TOOL_NAMES,
-      'HostTool',
-    ]);
+    /*
+     * 整体替换换掉的是**内置表**，`ask_user` 那一档与能力块贡献的那些都不在其中。
+     * 两张表里都没有 `blob_read` 与 `artifact_*`：它们分别由 `@topos/plugin-context`
+     * 与 `@topos/plugin-artifact` 经 `toolExtensions` 贡献，core 单独装配时压根不存在，
+     * 也就谈不上被整体替换换掉或保留。
+     */
+    expect(replaced.tools.map((tool) => tool.name)).toEqual(['HostTool']);
+    expect(appended.tools.map((tool) => tool.name)).toEqual([...DEFAULT_TOOL_NAMES, 'HostTool']);
   });
 
   it('工作区根就是沙箱边界，且解析过——全局只此一份事实', async () => {
@@ -236,60 +217,17 @@ describe('组合根装配 agent：端点与审批', () => {
     expect(agent.policy.extraWritableRoots).toEqual([fixture.home]);
   });
 
-  it('outputLimit 接的是溢出策略：超阈的工具输出在落进日志前就被截断了', async () => {
-    fixture = await makeAgentFixture({
-      attempts: [toolStep([{ callId: 'c1', name: 'Bulk' }]), textStep('看完了')],
-    });
-    const full = 'x'.repeat(5_000);
-    const agent = fixture.agent({
-      outputLimit: 100,
-      extraTools: [
-        {
-          name: 'Bulk',
-          description: '吐一大坨',
-          inputSchema: { type: 'object', properties: {} },
-          // 工具自己不截断——截断是策略的事，这正是本用例要证明的。
-          execute: async () => ({ ok: true, output: full }),
-        },
-      ],
-    });
-
-    await agent.start({ input: userInput('跑一下') });
-
-    const results = (await fixture.records()).filter((event) => event.type === 'tool.result');
-    expect(results).toHaveLength(1);
-    const output = results[0]?.type === 'tool.result' ? results[0].output : '';
-    expect(output).toContain(TRUNCATION_MARKER);
-    expect(output.length).toBeLessThan(full.length);
-  });
-
-  it('spill: false 时输出原样进日志——宿主自己接管截断的那条路', async () => {
-    fixture = await makeAgentFixture({
-      attempts: [toolStep([{ callId: 'c1', name: 'Bulk' }]), textStep('看完了')],
-    });
-    const full = 'x'.repeat(5_000);
-    const agent = fixture.agent({
-      spill: false,
-      outputLimit: 100,
-      extraTools: [
-        {
-          name: 'Bulk',
-          description: '吐一大坨',
-          inputSchema: { type: 'object', properties: {} },
-          execute: async () => ({ ok: true, output: full }),
-        },
-      ],
-    });
-
-    await agent.start({ input: userInput('跑一下') });
-
-    const results = (await fixture.records()).filter((event) => event.type === 'tool.result');
-    const output = results[0]?.type === 'tool.result' ? results[0].output : '';
-    expect(output).toBe(full);
-    // 不溢出就没有定位符可回读，回读工具也就不该出现在模型眼前——
-    // 一个每次调用都被白名单拒绝的选项，只会让模型反复试它。
-    expect(agent.tools.map((tool) => tool.name)).not.toContain('blob_read');
-  });
+  /*
+   * 这里原本有两条溢出用例（`outputLimit 接的是溢出策略：…` 与
+   * `spill: false 时输出原样进日志…`）。**溢出整块已经不在 core 了**——
+   * `attachSpillPolicy` 住在 `@topos/plugin-context/src/spill-policy.ts`，
+   * 由该包的 `register.ts` 以 order 20 注册成拦截器，`outputLimit` / `spill`
+   * 也不再是 `AgentConfig` 的字段（改走 `AgentConfig.extensions` 那个不透明口袋）。
+   *
+   * 留在这里会变成空头支票：core 里没有任何东西会截断，那条"截断了"永远红、
+   * 那条"没截断"永远绿——两条都不再对任何实现施加约束。等价覆盖应当由
+   * `@topos/plugin-context` 自己的用例承担。
+   */
 
   it('已关闭的运行装配不出 agent：关掉的作用域不该还能开出新东西', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
@@ -301,36 +239,14 @@ describe('组合根装配 agent：端点与审批', () => {
   });
 });
 
-describe('组合根装配 agent：技能来源随工作区', () => {
-  it('技能来源可被宿主替换，且它是工作区级的资产', async () => {
-    const skills: SkillSource = {
-      load: async (name) => (name === 'demo' ? '# 技能正文' : null),
-      list: async () => ['demo'],
-    };
-    fixture = await makeAgentFixture({
-      attempts: [{ chunks: [] }],
-    });
-
-    // 换一个工作区就换一份技能来源；进程层没有它。
-    const { openWorkspaceContext } = await import('@/composition/index');
-    const other = await openWorkspaceContext(fixture.runtime, {
-      userId: 'u1',
-      workspaceId: 'w2',
-      skills,
-    });
-
-    expect(await other.skills.list()).toEqual(['demo']);
-    /*
-     * 这里断的是**隔离**：`w2` 的技能不许串到 `w1` 去。
-     *
-     * 从前写的是 `toEqual([])`——那借的是"默认工作区恰好是空的"这个巧合，
-     * 而不是隔离本身。包自带一批技能之后那个巧合没了，但要守的东西一个字没变。
-     */
-    expect(await fixture.workspace.skills.list()).not.toContain('demo');
-    expect(Object.keys(fixture.runtime)).not.toContain('skills');
-    other.dispose();
-  });
-});
+/*
+ * **「技能来源随工作区」那个 describe 搬走了。**
+ *
+ * `WorkspaceContext.skills` 随技能外置一起删掉了（core 不该为一个插件的资产去认识
+ * 它的类型），于是那两条断言在这里连编译都过不去。判据一字未改地搬进
+ * `packages/topos-plugin-skill/test/workspace-source.test.ts`——**隔离**仍然落在
+ * 「一个工作区里装的技能不出现在另一个工作区的清单里」，进程层没有它那一条也在。
+ */
 
 /** 取一次调用抛出的东西。`expect().toThrow` 只看形状，拿不到实例做码断言。 */
 function catchOf(fn: () => unknown): unknown {

@@ -70,17 +70,11 @@ describe('组合根/进程层：预览接缝', () => {
     const stored = await context.blobs.put(new TextEncoder().encode('第一行\n第二行'));
 
     const outcome = await context.preview.preview({
-      id: 'a1',
-      workspaceId: 'w1',
-      origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
       name: 'note.txt',
-      labels: [],
       kind: 'document',
       mediaType: 'text/plain',
       bytes: 12,
-      digest: stored.locator,
       locator: stored.locator,
-      createdAt: 1,
     });
 
     expect(outcome.preview?.excerpt).toBe('第一行\n第二行');

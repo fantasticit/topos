@@ -66,28 +66,24 @@ export {
 export {
   BUILTIN_ASSETS_DIR,
   BUILTIN_EXPERTS_DIR,
-  BUILTIN_SKILLS_DIR,
-  BUILTIN_TEAMS_DIR,
   createBuiltinExperts,
-  createBuiltinSkills,
-  createBuiltinTeams,
   createUserExperts,
-  createUserSkills,
   overlaySource,
 } from './assets.js';
 export {
   catalogOf,
   describeAsset,
   expertCatalogOf,
-  skillCatalogOf,
   type CatalogOptions,
   type CatalogSource,
 } from './catalog.js';
 export {
   EMPTY_MODEL_DOC,
   currentModelProfile,
+  imageGenProfileOf,
   listModelProfiles,
   removeModelProfile,
+  selectImageGenModel,
   selectModelProfile,
   selectVisionModel,
   upsertModelProfile,
@@ -96,6 +92,17 @@ export {
   type ModelProfile,
   type ModelProfileDoc,
 } from './model-profiles.js';
+/**
+ * **视觉端口**（拿 `visionProfileOf` 查出来的那份凭据真的发一次）。
+ *
+ * 与它上面那份词汇表放在一起，理由是同一条：模型档案「三端共读同一份」，而两个组合根
+ * 都要拿这份凭据把图发出去。写成两份的下场是同一件事两份实现然后漂移，且漂移只在某个
+ * 端点的具体回包上现形。能力本身（两件工具、两节提示词）住 `@topos/plugin-vision`，
+ * 那个包一个字节都不出网——core 交出去的就是它要的那样东西。
+ */
+export { visionPortOf, type VisionDescribeCall, type VisionPortOptions } from './vision-port.js';
+export { SUPPORTED_IMAGE_LABEL, imageMediaTypeOf } from './image-media.js';
+export type { GeneratedImageBytes, ImageGenerateCall } from './image-gen-port.js';
 export {
   EMPTY_SYSTEM_CONFIG,
   SYSTEM_CONFIG_KEY,
@@ -108,10 +115,16 @@ export {
   type SystemConfig,
   type WorkspaceEntry,
 } from './system-config.js';
-export { searchUserArtifacts, type UserArtifactEntry } from './user-library.js';
+/*
+ * **跨工作空间的产物总览搬去了 `@topos/plugin-artifact`**（`searchUserArtifacts`）：
+ * 它遍历的是资料库，而 core 已经不认识"资料库"这个词。
+ */
 
 export type { PromptCapabilityConfig, PromptFlagName, PromptFlags } from './prompt-flags.js';
 export { PROMPT_FLAG_NAMES, promptFlagsOf } from './prompt-flags.js';
+/** 变量那一半，与标志逐条对应（闭集 + 唯一翻译处 + 重名当场拒绝）。 */
+export type { PromptVarName, PromptVarSources, PromptVars } from './prompt-vars.js';
+export { PROMPT_VAR_NAMES, promptVarsOf } from './prompt-vars.js';
 export { assembleAgentPrompt, pickOptionalPromptSections } from './prompt-sections.js';
 
 export type { ProcessConfig, ProcessContext } from './process.js';
@@ -131,28 +144,68 @@ export { openSessionContext } from './session.js';
 export type { RunConfig, RunContext, RunTelemetry } from './run.js';
 export { beginRun } from './run.js';
 
-export type { TeamSuiteConfig, ToolSuite, ToolSuiteConfig } from './tools.js';
+export type { ToolExtension, ToolExtensionContext, ToolSuite, ToolSuiteConfig } from './tools.js';
 export { createToolSuite } from './tools.js';
 
-export type { MemoryConfig } from './memory.js';
-export {
-  MEMORY_INJECT_FAILED_CODE,
-  attachMemoryInjection,
-  createMemoryStoreFor,
-} from './memory.js';
-
-export type { TeamLoadOptions } from './team.js';
-export { TEAM_NOT_FOUND_CODE, TeamCompositionError, loadTeam } from './team.js';
-
 export type { Agent, AgentConfig, AgentRunOptions } from './agent.js';
-export { ARTIFACT_COLLECT_FAILED_CODE, createAgent } from './agent.js';
+export { createAgent } from './agent.js';
 
-/*
- * 子代理会话标识的**格式与它的反向判定**。
+/**
+ * **派生运行的注册点**：`createAgent` 这一层唯一的扩展面。
  *
- * 转出反向那两个是必须的：子代理的日志与用户的对话住在同一个 `<ws>/sessions/`
- * 目录里，任何一处「把这个目录列出来」的宿主代码都得分得清两者。不转出，宿主
- * 只能自己抄一份 `--sub-` 字面量，而改格式那天两端会悄悄不认——症状是用户的
- * 任务列表里凭空多出几条他没开过的对话。
+ * 它与工具贡献、拦截器两个口子的差别只有一条，而那一条决定了它必须单独存在——
+ * **它在工具面装好之后、专家白名单裁剪之前求值一次**，因此一次安装可以同时交出
+ * 工具与钩子，且两者出自同一个实例。work / subagent / team 三块要的正是这个点，
+ * 论证写在 `agent-extensions.ts` 的文件头（那个"环"其实不是环）。
  */
-export { childSessionIdOf, isChildSessionId } from './subagent.js';
+export type {
+  AgentExtension,
+  AgentExtensionContext,
+  AgentInstallation,
+  InstalledAgentExtensions,
+} from './agent-extensions.js';
+export { installAgentExtensions } from './agent-extensions.js';
+
+/**
+ * 一次运行的拦截器注册表（`topos-pluggable-core` D6）。
+ *
+ * **`createAgent` 从此不认识拦截器清单**：加一个能力块只需往这张表里注册，
+ * 顺序由显式 `order` 回答，不再是 `start()` 里那个数组字面量的书写顺序。
+ */
+export type { RunInterceptor, RunInterceptorContext } from './interceptors.js';
+export {
+  RUN_INTERCEPTOR_ORDERS,
+  attachRunInterceptors,
+  registerRunInterceptor,
+  runInterceptors,
+} from './interceptors.js';
+
+/**
+ * 内核级插件的装配（D7）：**发现 → 授信 → 真的 import**。
+ *
+ * 转出的是这个装配函数本身，**不是它内部用的那些工厂**（`createNodePluginTrustStore`
+ * 一类）——包外没有第二个装配点，因此也没有第二种「授信账本落在哪」的答案。
+ */
+export {
+  bootKernelPlugins,
+  createKernelPluginRegistry,
+  /**
+   * 「盘上有什么、哪些批过」这一问。**不执行任何插件代码**，因此宿主可以在用户
+   * 点头之前把机器事实摆到界面上——桌面那一屏的全部前提就是这一条。
+   */
+  surveyKernelPlugins,
+  type KernelPluginBootOptions,
+  type KernelPluginBootResult,
+  /** 插件 `activate(registry)` 收到的那一份。**写插件的人引的是这个类型**。 */
+  type KernelPluginRegistry,
+  /** 收集面。**只有组合根该拿它**——插件不该看得见自己之外还注册了什么。 */
+  type KernelPluginRegistrar,
+  type KernelPluginSurvey,
+  type KernelPluginSurveyEntry,
+} from './kernel-plugins.js';
+
+/**
+ * 连清单都没读出来的那些。**类型转出去，工厂不转**：宿主要把它们摆进插件页
+ * （看不见就修不动），而"去哪个目录扫、怎么算摘要"仍然只有组合根一个答案。
+ */
+export type { RejectedKernelPlugin } from '../node/kernel-plugins.js';

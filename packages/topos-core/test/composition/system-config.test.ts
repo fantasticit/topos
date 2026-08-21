@@ -85,6 +85,9 @@ describe('系统配置的落点', () => {
           // 读回来会补上它（`modelsOf` 是显式重建对象）：没配视觉模型就是 `null`，
           // 与 `currentId` 同一档——"没选过"不是"随便挑一个"。
           visionId: null,
+          // 生图那一格逐字同理：**读回来会补上它**。这一行不在，`modelsOf` 漏列一行
+          // 也不会红——而漏列的现象是用户配好的生图模型重启之后没了。
+          imageGenId: null,
           profiles: [
             {
               id: 'p1',

@@ -31,6 +31,26 @@ export interface ExpertConfig {
    * 悄悄获得它，而没有任何地方会报错——那正是"不含写入类工具的专家"这条要防的事。
    */
   readonly tools: readonly string[];
+  /**
+   * **装了就给、没装也能干活**的那些工具名。
+   *
+   * 能力块外置之后，一个工具名不在本次装配里有两种原因：**这台部署没装贡献它的
+   * 那个插件**，或者**这一行是个错字**。core 分不出来——它认识的名字就是本次装配
+   * 注册的那一批，插件的名字它一个都不认识，而让它认识就等于把刚搬出去的东西
+   * 搬回来（proposal 的判据：core 的公开面只许变小）。
+   *
+   * 知道答案的是**写这份配置的人**。于是判据落在声明上：`tools` 是硬要求（不认识
+   * 即抛，一个字没松），本字段是"有就用"。内置的八个专家把 `Skill` 写在这里——
+   * 它随 `@topos/plugin-skill` 外置了，而 core 自己发布的资产不该在一台没装那个
+   * 插件的机器上整体起不来。
+   *
+   * **代价如实说**：写在这一栏里的错字会被静默丢掉，因为作者已经说了"没有也行"。
+   * 这与 `resolve.ts` 里命令工具那条既有的静默丢弃同形，只是把词汇表换成了声明。
+   *
+   * 同一个名字**不许同时**出现在两栏里：那是一句自相矛盾的话（既"必须有"又
+   * "可以没有"），解析当场拒绝，不挑一边赢。
+   */
+  readonly optionalTools?: readonly string[] | undefined;
   /** 追加的提示词分节 id（在核心节之后、插件节之前）。 */
   readonly promptSections?: readonly string[] | undefined;
   readonly tier?: ModelTier | undefined;
@@ -92,14 +112,30 @@ export class ExpertError extends Error {
 }
 
 /**
- * 专家配置的来源。**只读**：专家由用户与插件提供，运行时不写它。
+ * 专家配置的来源。
  *
  * 做成端口而不是直接读盘：`src/` 下除 `store/local/` 与 `node/` 外禁 `node:fs`，
  * 而这条规矩的回报正是——换成从数据库、从插件清单里取专家，这一层一行都不用改。
+ *
+ * **这里曾经写着"只读：专家由用户与插件提供，运行时不写它"。** 那句话收窄成了
+ * `save` 的注释：运行时仍然不**凭空产出** `ExpertConfig`（唯一入口还是
+ * `parseExpertConfig(text)`），只是那份文本现在可以由模型写下来。
  */
 export interface ExpertSource {
   /** 取一份配置的原始文本；没有这个名字时返回 `null`（"没有"是正常状态，不是异常）。 */
   load(name: ExpertName): Promise<string | null>;
   /** 已登记的专家名，用于未知名时给出可选项。 */
   list(): Promise<readonly ExpertName[]>;
+  /**
+   * 落一份专家配置的**文本**。
+   *
+   * **可选**，与 `TeamSource.save` 一字不差的理由：来源可以是只读的（包自带的那批、
+   * 插件带来的、将来从数据库取的），而只读不是一种错误。没有它时 `expert_create`
+   * 如实报"这个来源不支持新建"——比给一个空实现强得多：空实现会让模型以为建好了，
+   * 然后在组队时撞「没有这个专家」。
+   *
+   * **不解析、不校验内容**：合不合法由 `parseExpertConfig` 判，判两遍必然漂移。
+   * 名字仍要过安全片段校验——写路径比读路径危险，读错顶多泄漏，写错是覆盖。
+   */
+  save?(name: ExpertName, text: string): Promise<void>;
 }

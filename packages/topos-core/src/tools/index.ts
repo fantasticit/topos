@@ -28,7 +28,6 @@ export type {
   ProcessRunRequest,
   ProcessRunResult,
   ProcessRunner,
-  SkillSource,
   WorkspaceFileEntry,
   WorkspaceFs,
 } from './ports.js';
@@ -36,16 +35,33 @@ export type {
 export type { ReadLedger } from './ledger.js';
 export { createReadLedger } from './ledger.js';
 
-export type { PathGuardOutcome } from './guard.js';
-export { assertEnforcementRequirement, checkEnforcement, guardWorkspacePath } from './guard.js';
+export type { PathGuardOutcome, RuntimeWriteAccess } from './guard.js';
+export {
+  assertEnforcementRequirement,
+  assertReadableRoots,
+  assertRuntimeWriteAccess,
+  checkEnforcement,
+  guardReadablePath,
+  guardRuntimeWritePath,
+  guardReadPath,
+  guardWriteMode,
+  guardWritePath,
+} from './guard.js';
+
+export { FS_SCOPES, type FsScope, type FsWriteOptions } from './fs-scope.js';
 
 export type { ClosestOptions, SnippetCandidate } from './match.js';
 export { findClosestSnippets } from './match.js';
 
-export { createReadTool } from './fs-read.js';
+export { createReadTool, type ReadToolOptions } from './fs-read.js';
 export { createWriteTool } from './fs-write.js';
 export { createEditTool } from './fs-edit.js';
-export { createSkillTool, type SkillToolOptions } from './skill.js';
+/*
+ * `Skill` **搬去了 `@topos/plugin-skill`**，连同 `SkillSource` 这个端口：core 既不再
+ * 有那个工具，也不再有 `WorkspaceContext.skills` 这个字段，端口留在这里就是一个
+ * 没有消费者的类型。装配同样走 `toolExtensions`——技能来源的缺省是三层叠加
+ * （工作区 > 用户级 > 包自带），而第一层要 `RunContext` 才拿得到。
+ */
 
 export type { BashToolOptions } from './bash.js';
 export { createBashTool } from './bash.js';
@@ -58,73 +74,54 @@ export { defaultToolNamesFor } from './registry.js';
 export { createPowerShellTool } from './bash.js';
 export { createWorkspaceSearchEngine } from './search-fs.js';
 
-export type {
-  ArtifactToolName,
-  ContextToolName,
-  DefaultToolName,
-  DefaultToolsOptions,
-} from './registry.js';
-export {
-  ARTIFACT_TOOL_NAMES,
-  CONTEXT_TOOL_NAMES,
-  DEFAULT_TOOL_NAMES,
-  createDefaultTools,
-} from './registry.js';
+export type { ContextToolName, DefaultToolName, DefaultToolsOptions } from './registry.js';
+export { CONTEXT_TOOL_NAMES, DEFAULT_TOOL_NAMES, createDefaultTools } from './registry.js';
 
-/**
- * 流程两件套与团队黑板两件套。装配点同样在组合根——它们要工作区级的模板来源与团队配置。
- */
-export type { WorkflowToolName, WorkflowToolsOptions } from './workflow-tools.js';
-export { WORKFLOW_TOOL_NAMES, createWorkflowTools } from './workflow-tools.js';
-export type { MemoryToolName, MemoryToolStore, MemoryToolsOptions } from './memory-tools.js';
-export { MEMORY_SEARCH_MORE_NOTE, MEMORY_TOOL_NAMES, createMemoryTools } from './memory-tools.js';
-
-export type { TeamToolName, TeamToolsOptions } from './team-tools.js';
-export { TEAM_TOOL_NAMES, createTeamTools } from './team-tools.js';
-
-/**
- * 子代理两件套。装配点同样在组合根：它们要一份会话级的账本与工作项存储。
- */
-export type { SubagentToolName, SubagentToolsOptions } from './subagent-tools.js';
-export {
-  SUBAGENT_CONTAINER_ID,
-  SUBAGENT_TOOL_NAMES,
-  createSubagentTools,
-} from './subagent-tools.js';
-
-/**
- * 工作项三件套。与产物三件套同规矩：装配点在组合根——它们要一份会话级的工作项存储，
- * 而那要到会话层才装配得出来。
- */
-export type { WorkToolName, WorkToolsOptions } from './work-tools.js';
-export { WORK_TOOL_NAMES, createWorkTools } from './work-tools.js';
-
-/**
- * 溢出内容的回读。白名单来自**会话日志的投影**而不是进程内缓存——
- * 缓存意味着进程一重启，历史里那些定位符就全成了模型读不了的死字符串。
+/*
+ * 长驻进程：注册表 + 两个配套工具。**注册表按会话建**（宿主那边有池子），
+ * 因此它是转出去的东西里少数几个不属于进程层的——理由写在 `background.ts` 文件头。
  */
 export type {
-  BlobReadToolOptions,
-  RecordedLocatorSource,
-  RecordedLocators,
-  RecordedSpill,
-} from './blob-read.js';
+  BackgroundProcesses,
+  BackgroundProcessesOptions,
+  BackgroundReadResult,
+  BackgroundSnapshot,
+  BackgroundStartSpec,
+  BackgroundStatus,
+} from './background.js';
 export {
-  BLOB_END_NOTE,
-  BLOB_MORE_NOTE,
-  BLOB_READ_TOOL_NAME,
-  createBlobReadTool,
-  createSessionRecordedLocators,
-  recordedSpillsOf,
-} from './blob-read.js';
+  BACKGROUND_TIMEOUT_MS,
+  DEFAULT_BACKGROUND_OUTPUT_CHARS,
+  createBackgroundProcesses,
+} from './background.js';
+export { BACKGROUND_TOOL_NAMES, createBackgroundTools } from './background-tools.js';
 
-/**
- * 产物三件套。转出工厂与其余工具同规矩——它们不持有边界，
- * 资料库与溯源都由装配点注入。
+/*
+ * 流程两件套**搬去了 `@topos/plugin-workflow`**。它满足搬家的全部前提（零会话事件、
+ * 零协议事件、零接缝、零 loop 钩子、零自有存储），装配走 `ToolSuiteConfig.toolExtensions`。
  */
-export type { ArtifactPublishToolOptions } from './artifact-publish.js';
-export { ARTIFACT_PUBLISH_TOOL_NAME, createArtifactPublishTool } from './artifact-publish.js';
-export type { ArtifactSearchToolOptions } from './artifact-search.js';
-export { ARTIFACT_SEARCH_TOOL_NAME, createArtifactSearchTool } from './artifact-search.js';
-export type { ArtifactReadToolOptions } from './artifact-read.js';
-export { ARTIFACT_READ_TOOL_NAME, createArtifactReadTool } from './artifact-read.js';
+
+/*
+ * 记忆三件套**搬去了 `@topos/plugin-memory`**，装配同样走 `toolExtensions`。
+ */
+
+/*
+ * 团队两套（黑板 / 管理面）、子代理三件套、工作项四件套**分别搬去了
+ * `@topos/plugin-team` / `-subagent` / `-work`**，装配一律走 `toolExtensions`。
+ * core 因此不再认识 `WorkStore`、`Blackboard`、`SubagentRegistry` 这几个类型。
+ */
+
+/*
+ * 溢出内容的回读（`blob_read`）**搬去了 `@topos/plugin-context`**：它与产生溢出的
+ * 那条策略是同一块能力的两半，分开住等于让"截断了"与"读得回来"由两个包各自决定。
+ * 名字仍留在 `CONTEXT_TOOL_NAMES` 里——那张表回答的是"专家白名单要放行谁"，
+ * 是 core 的判定，与谁实现它无关。
+ */
+
+/*
+ * 产物三件套（发布 / 检索 / 取回）**搬去了 `@topos/plugin-artifact`**，装配同样走
+ * `toolExtensions`——它们各要一份工作区级的资料库，而那本来就不在默认工具表能拿到的
+ * 东西里（`ARTIFACT_TOOL_NAMES` 从前刻意不在 `DEFAULT_TOOL_NAMES` 里，正是这个理由）。
+ * 三个名字仍在 `DEFAULT_TOOL_KINDS` 里——那张表回答的是"界面画一行时用什么图标"，
+ * 而那个类别会随 `tool.started` 进只追加的会话日志，与谁实现它无关。
+ */

@@ -31,6 +31,21 @@ export const COMPOSITION_ERROR_CODES = [
   'CAPABILITY_SECTION_NOT_PICKABLE',
   /** 专家清单点名的 optional 节在目录里不存在。 */
   'OPTIONAL_SECTION_NOT_FOUND',
+  /**
+   * 插件递进来的装配标志与核心闭集重名。
+   *
+   * 不拒的话核心那一份会赢（`{ ...extraFlags, ...flags }`），现象是"装了插件，
+   * 那一节永远不出现"，而**没有任何一处报错**。这条错误的全部意义就是把它变响。
+   */
+  'PROMPT_FLAG_SHADOWED',
+  /**
+   * 插件递进来的模板变量与核心闭集重名。
+   *
+   * 与 `PROMPT_FLAG_SHADOWED` 同源，但后果**更难看出来**：标志被核心压掉的结果是
+   * 整节消失，变量被压掉的结果是那一节**照常渲染、事实被掏空**（团队三样的兜底是
+   * 空串）。这条错误的全部意义就是把它变响。
+   */
+  'PROMPT_VAR_SHADOWED',
 ] as const;
 
 export type CompositionErrorCode = (typeof COMPOSITION_ERROR_CODES)[number];

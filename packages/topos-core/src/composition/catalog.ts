@@ -3,10 +3,10 @@
  *
  * ## 为什么必须有这个
  *
- * `28-skills.md` 一直在说"先看清单里的元数据（名字、适用时机），匹配了再用 `Skill`
- * 取正文"——而在此之前**根本没有清单**：`SkillSource.list()` 只给名字，`metadata`
- * 字段只参与缓存指纹（传输层不发它），`subagent_start` 的 `expert` 参数只写着
- * "专家名"。模型唯一能看到技能名的时机，是它**已经拼错了一个名字之后**那条报错。
+ * 各家的能力节一直在说"先看清单里的元数据（名字、适用时机），匹配了再取正文"——
+ * 而在此之前**根本没有清单**：来源的 `list()` 只给名字，`metadata` 字段只参与缓存
+ * 指纹（传输层不发它），`subagent_start` 的 `expert` 参数只写着"专家名"。
+ * 模型唯一能看到一个名字的时机，是它**已经拼错了一次之后**那条报错。
  *
  * 于是装多少资产都是死的：模型不知道它们存在，也就永远不会去取。
  *
@@ -16,7 +16,6 @@
  * 而每一份技能正文都会挤占上下文——那正是按名加载这套机制要避免的事。
  */
 import type { ExpertSource } from '../expert/types.js';
-import type { SkillSource } from '../tools/ports.js';
 
 /** 一份 markdown 资产的 frontmatter 头。与提示词节共用同一种形状，但键不同。 */
 const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
@@ -103,11 +102,11 @@ export async function catalogOf(
   return rows.join('\n');
 }
 
-/** 技能清单。空表要说清楚：模型据此知道"不是我没找到，是真的没有"。 */
-export function skillCatalogOf(skills: SkillSource): Promise<string> {
-  return catalogOf(skills, { empty: '（这个工作区还没有登记任何技能。）' });
-}
-
+/*
+ * **技能清单搬去了 `@topos/plugin-skill`**（`skillCatalogOf`）。
+ * 抠描述与列成一行那两半是**资产的通用形状**（专家那一批也用它），因此留在这里；
+ * 「技能」这个概念本身不在 core 了，那一档的空表措辞跟着它自己的包走。
+ */
 /** 专家清单。派子代理前模型得先知道有谁可派。 */
 export function expertCatalogOf(experts: ExpertSource): Promise<string> {
   return catalogOf(experts, { empty: '（这个工作区还没有登记任何专家。）' });

@@ -76,6 +76,34 @@ export interface ProcessRunRequest {
    * **不做节流**：实现按读到的分片如实回调，合并与限频由调用方决定。
    */
   readonly onOutput?: ((chunk: string) => void) | undefined;
+  /**
+   * 只走 {@link onOutput} 交付：端口**不累积全文**，也**不按 `maxOutputBytes`
+   * 把进程收走**。此时结果里的 `stdout` / `stderr` 恒为空串。
+   *
+   * 它是给长驻进程用的，而那条路上前台那两条约束各自都会变成事故：
+   *
+   *  - **累积**：一个跑一整天的开发服务器，它的日志会一直攒在端口的缓冲里，
+   *    而这份全文**没有任何人会去读**——调用方要的是"自上次以来的新增"。
+   *  - **按上限收走**：前台撞上限杀掉进程是对的（一条 `yes` 不该吃光内存），
+   *    对服务却是一次停机——日志写满 8 MB 就把用户的 `pnpm dev` 杀掉，
+   *    症状是"服务莫名其妙没了"，而没有任何一处说得出为什么。
+   *
+   * **内存的上限并没有因此消失，只是换了人守**：调用方自己按尾部截断
+   * （`tools/background.ts` 的环形缓冲），因为只有它知道"要保留多长的尾巴"。
+   */
+  readonly streamOnly?: boolean | undefined;
+  /**
+   * 把子进程放进**自己的进程组**，收走时连同整组一起收。
+   *
+   * 不给即沿用旧行为（`kill` 只作用于直接子进程）。这一条在前台那条路上无关紧要
+   * ——一条跑 30 秒的命令留下的孙进程很快也就退了；在长驻进程上它是**硬要求**：
+   * `pnpm dev` 起的是 `pnpm` → `node`，只杀 `pnpm` 的结果是端口仍被占着，
+   * 而账上写着"已经杀掉了"。
+   *
+   * **Windows 上只是尽力而为**：那里没有进程组这个东西，收走仍只到直接子进程
+   * （要根治得配 kill-on-close job object，见 `topos-sandbox-consent` 的已知口子）。
+   */
+  readonly detached?: boolean | undefined;
 }
 
 export interface ProcessRunResult {
@@ -103,21 +131,8 @@ export interface ProcessRunner {
   run(request: ProcessRunRequest): Promise<ProcessRunResult>;
 }
 
-/** 技能正文的来源。技能是什么、放在哪，由宿主决定；工具只负责按名取。 */
-export interface SkillSource {
-  /** 取技能正文；没有这个名字时返回 `null`——「没有」是正常状态，不是异常。 */
-  load(name: string): Promise<string | null>;
-  /** 已登记的技能名，用于未知名时给出可读的可选项。 */
-  list(): Promise<readonly string[]>;
-  /**
-   * 这份技能**落在磁盘的哪个目录**。给不出就不给（内存来源、远端来源）。
-   *
-   * 存在的理由只有一个：Agent Skills 的通行形态是「SKILL.md + scripts/」，正文里写的是
-   * `"$SKILL_ROOT/scripts/x.sh"`。只回正文的话，模型拿到一句相对谁都不知道的路径——
-   * 而技能可能来自用户家目录，也可能来自 `@topos/core` 的内置资产（两者由 overlay 合并），
-   * 它没有任何办法自己推出来。这类技能因此装了等于没装。
-   *
-   * **可选方法**：不是每种来源都有目录，而"没有目录"不该逼着每个实现编一个出来。
-   */
-  dirOf?(name: string): Promise<string | null>;
-}
+/*
+ * **`SkillSource` 搬去了 `@topos/plugin-skill`**（那里的 `ports.ts`）。
+ * 技能是一块能力，不是运行时的地基：core 既不再有 `Skill` 这个工具，
+ * 也不再有 `WorkspaceContext.skills` 这个字段，端口留在这里就成了一个没有消费者的类型。
+ */

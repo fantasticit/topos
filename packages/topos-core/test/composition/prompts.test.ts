@@ -20,7 +20,7 @@ const ALWAYS_ON = ['identity', 'loop', 'tools', 'errors', 'workspace', 'safety',
 
 function assembleContext(workspaceRoot: string) {
   return {
-    flags: promptFlagsOf({ tools: [], artifactTools: false }),
+    flags: promptFlagsOf({ tools: [] }),
     vars: { workspaceRoot },
   };
 }

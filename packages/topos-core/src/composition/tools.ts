@@ -20,23 +20,13 @@ import type {
   SandboxModeSource,
 } from '../exec/index.js';
 import { resolveSandboxPolicy } from '../exec/index.js';
+import { runtimeReadableRoots } from '../scope/index.js';
 import { createAskTools, type InputResponder } from '../security/index.js';
-import { applyWorkOperation, createWorkStore, type WorkId, type WorkStore } from '../work/index.js';
-import type { WorkflowSource } from '../workflow/index.js';
-import { openBlackboard, type Blackboard, type TeamActor, type TeamConfig } from '../team/index.js';
 import {
-  createArtifactPublishTool,
-  createArtifactReadTool,
-  createArtifactSearchTool,
-  createBlobReadTool,
   createDefaultTools,
   createReadLedger,
-  createSessionRecordedLocators,
-  createMemoryTools,
-  createTeamTools,
-  createWorkTools,
-  createWorkflowTools,
   createWorkspaceSearchEngine,
+  type BackgroundProcesses,
   type SearchCommands,
   type SearchEngine,
   type ShellDialect,
@@ -46,21 +36,69 @@ import {
 
 import type { AgentEventSink } from '../loop/index.js';
 
-import { announcedArtifacts } from './artifacts.js';
-import { createMemoryStoreFor, type MemoryConfig } from './memory.js';
-
-/** 团队装配所需的三样东西：谁在说话、团章是什么、黑板落在哪。 */
-export interface TeamSuiteConfig {
-  readonly actor: TeamActor;
-  readonly config: TeamConfig;
+/**
+ * 一条工具贡献拿得到的东西。
+ *
+ * 与 `RunInterceptorContext` 是同一个形状、同一条纪律：外置的能力块拿到的一律是
+ * 装配好的东西，自己造不出任何接缝（`test/composition/seam-construction.test.ts`
+ * 那两道闸一个字没动）。
+ *
+ * ## 什么东西够资格进这张表：**同一性有语义**
+ *
+ * 流程那一组切这个口子时留了一句话——「**这个清单定不下来，每一组都会各加一个
+ * 字段**」。它定得下来，只是判据不是"谁需要什么"，而是这一条：
+ *
+ * > **重新造一份就会错的东西才进来。** 其余一律不进。
+ *
+ * 照这条判据把四组真实需求逐个走一遍（这不是推演，是四组各自撞出来的）：
+ *
+ * | 谁要什么 | 判据 | 结论 |
+ * |---|---|---|
+ * | 谁都要 `RunContext` | 它就是四层作用域那个唯一的句柄，本来就造不出第二份 | **进** |
+ * | 谁都要**本次装配的配置** | 能力块自己那份配置在 `extensions` 口袋里，而口袋挂在配置上；不给它，一条工具贡献就只能靠组合根当场闭包，于是"这次装了什么"在两个扩展面上有两种拿法 | **进**：与 `RunInterceptorContext` / `AgentExtensionContext` 逐字同形 |
+ * | 产物要 `ArtifactLibrary` | `announcedArtifacts(run, config)` 是**无状态装饰器**（`library/announce.ts` 里只是包了一层 `publish`，不持有任何基线），造两份行为逐字相同；而它的两个入参都从 `run` 与配置够得着 | **不进**（已兑现）：交付面外置时，`announcedArtifacts` 跟着搬进 `@topos/plugin-artifact` 并由那个包自己转出，core 这张表一个字段都没加——加字段意味着**每一次**装配都替所有人算一遍它 |
+ * | `expert_create` 要**后绑定的** `knownToolNames` | 这是**时序**问题不是同一性问题（`createToolSuite` 里那个 `let assembled` 闭包）。而工具贡献本来就**排在整张表的最后**求值，一个 thunk 字段是纯增量、不破坏任何已有贡献 | **暂不进**：专家已裁决不外置，今天零消费者，按「不写投机性代码」不加。要加的那天判据是"某个外置块贡献的工具要按本次装配的**工具全集**做校验" |
+ * | work/subagent/team 要 claim 源 / 收场钩子 / 装配期工具贡献 | **范畴错**：这三样活在 `createAgent` 里，而 `createToolSuite` 跑在它之前；一条工具贡献的返回类型是 `readonly Tool[]`，它表达不出"注册一个收场钩子" | **不进**：它们要的是**另一个接缝**（`createAgent` 那一层的扩展点），不是把这张表撑大 |
+ *
+ * 于是"每一组各加一个字段"这件事不会发生：**四组里只有一组真的往这里加了东西**，
+ * 另外三组分别落在"转出一个装饰器"、"等到有消费者"、"那是另一个接缝"上。
+ * `test/composition/tool-extensions.test.ts` 有一条跳闸把字段表钉死——多一个没在
+ * 上表里报备过的字段就红，逼着下一个人来这里把它的判据写清楚。
+ *
+ * ## `workStore` 这个字段去哪了
+ *
+ * 它此前在这里：core 在 `createToolSuite` 内部造出工作项存储、包两层，再顺着这张表
+ * 递给贡献方。那条路要求 **core 认识 `WorkStore` 这个类型**，而工作项已经外置到
+ * `@topos/plugin-work`——留着它等于让 core 为了一个字段依赖一个插件包，方向是反的。
+ *
+ * 同一性的要求一个字没变，换了个人回答：`workStoreFor(run, config)` 由那个包**按运行
+ * 记忆一份**，谁问都是同一个实例（理由写在它自己的文件头）。于是这张表上少一个字段，
+ * 而"两份基线互不知情"那条后果由拿得到 `run` 的**任何一方**自己避免，不必经过 core。
+ */
+export interface ToolExtensionContext {
+  readonly run: RunContext;
   /**
-   * 黑板。不给即按标准落点自建（`<ws>/work` 那条流之外的自己一条）。
-   * 可覆盖是为了让宿主把黑板接到自家的协作系统上。
+   * 本次装配的配置。能力块从 `config.extensions[自己的键]` 取自己那份，
+   * **core 一个键都不解释**。
    */
-  readonly blackboard?: Blackboard | undefined;
+  readonly config: ToolSuiteConfig;
+  /**
+   * 本次装配**最终**有哪些工具名。**thunk，不是数组**：这张表装完才知道答案，
+   * 而工具贡献本来就排在整张表的最后求值——现算一份交出去，得到的只会是空表。
+   *
+   * 加它的条件此前写在这条注释里：「等真有消费者时再加」。消费者到了——
+   * `@topos/plugin-team` 的 `expert_create` 要按"本次装配注册了哪些工具"校验新专家的
+   * 白名单（只能收窄，不能凭空长出能力）。它此前住在 core 的 `teamAdminTools` 里，
+   * 那个 `let assembled` 闭包就在隔壁；搬出去之后它够不着，而没有它的后果是
+   * **每一次新建专家都报「这个工具不存在」**。
+   */
+  knownToolNames(): readonly string[];
 }
+
+/** 一条工具贡献。装配之后求值，返回这次要追加的工具（不装即空表）。 */
+export type ToolExtension = (context: ToolExtensionContext) => readonly Tool[];
+
 import { assertActive } from './lifecycle.js';
-import { publishingWorkStore } from './work-publish.js';
 import type { ProcessContext } from './process.js';
 import type { RunContext } from './run.js';
 
@@ -81,6 +119,19 @@ export interface ToolSuiteConfig {
   readonly approvedMode?: SandboxMode | undefined;
   /** 模式之外逐条列名的额外可写根（如受限子代理的状态目录）。 */
   readonly extraWritableRoots?: readonly string[] | undefined;
+  /**
+   * 数据根（`.topos`）里**开放给模型写**的那几个目录，如桌面宿主的主题目录。
+   *
+   * 由宿主给而不是这里派生，理由与目录名的归属一致：`<home>/desktop/themes` 这个
+   * 名字是宿主自己的（`topos-host` 的 `themesRoot`），核心不认识它。核心管的是
+   * **判定**——`assertRuntimeWriteAccess` 会在构造期拒绝任何把捆绑的 Node、插件
+   * 产物、会话日志或明文密钥圈进来的根，因此"宿主随手给一个 `<home>`"当场就炸。
+   *
+   * **缺省不给即那条路一律拒绝**（fail-closed）。这条路**不进沙箱的可写根**：
+   * `Bash` 里的 `rm` 走的是 `extraWritableRoots`，两者刻意分开——把主题目录一并
+   * 交给受限进程，等于用一个只为写 JSON 开的口子换来一整片可被 `rm -rf` 的目录。
+   */
+  readonly runtimeWritableRoots?: readonly string[] | undefined;
   /**
    * `Bash` 子进程的**完整**环境变量表，缺省空表。
    *
@@ -109,6 +160,15 @@ export interface ToolSuiteConfig {
    */
   readonly bashTool?: boolean | undefined;
   /**
+   * 长驻进程的**会话级**注册表。不给即整条后台的路不装（降级明确，不是错误）。
+   *
+   * **必须比运行长命**，因此只能由宿主按会话给：这一层每轮新建一份，而"起个开发
+   * 服务器"的全部意义就是活过这一轮。宿主那边的池子见 `topos-host` 的
+   * `background-pool.ts`，形状照 `MemberRegistryPool` 抄——那一份是被用户实测
+   * 逼出来的（「主会话会主动停止，导致派出去的成员全部被杀了」）。
+   */
+  readonly background?: BackgroundProcesses | undefined;
+  /**
    * 命令工具讲哪种方言。缺省按 `platform` 取（win32 → PowerShell）。
    *
    * **跟着解析出来的壳走，不跟着平台走**（`topos-windows-runnable` D-W1）：
@@ -116,66 +176,6 @@ export interface ToolSuiteConfig {
    * 宿主拿 `resolveAgentShell().dialect` 填这一项。
    */
   readonly shellDialect?: ShellDialect | undefined;
-  /**
-   * 单条工具结果进上下文的字符上限，缺省 `DEFAULT_TOOL_OUTPUT_LIMIT`。
-   *
-   * 它配的是**溢出策略**而不是某个工具：截断挂在 `tools.post-execute` 上，
-   * 工具一律返回全文（`context/spill-policy.ts`）。
-   */
-  readonly outputLimit?: number | undefined;
-  /**
-   * `false` 表示不装溢出策略——工具输出原样进上下文。
-   *
-   * 正当理由只有一个：宿主自己接管了截断（例如换成远程存储的实现）。
-   * 关掉它而不接管，一次 `yes` 就能把上下文撑爆。
-   */
-  readonly spill?: boolean | undefined;
-  /**
-   * 工作项面。**不给即整块不装**——工作项会改变模型的行为方式（它会开始拆解、
-   * 标记、汇报），那是部署方要显式选择的东西。
-   *
-   * `store` 可覆盖：宿主自己接管工作项存储（换成远程服务、或与自家任务系统对接）时用它。
-   */
-  readonly work?:
-    | {
-        readonly store?: WorkStore | undefined;
-        /**
-         * 运行时实例标识。**给了才做孤儿作业回收**——没有它就分不清「别的实例正握着
-         * 这条作业」和「上一个实例死了没来得及收场」，而猜错的代价是杀掉正在干的活。
-         * 不给即不回收：留着一批孤儿比杀错一个便宜得多。
-         */
-        readonly lifecycleId?: string | undefined;
-      }
-    | undefined;
-  /**
-   * 团队身份。**给了就逐次校验编排权**，并装上黑板两件套。
-   *
-   * 不给即单人会话：一次编排权判定都不做，也没有黑板——那不是"降级"，
-   * 是绝大多数会话的正常形态。
-   *
-   * **身份由装配点注入，绝不由模型自称。** 模型的工具入参里没有身份字段，
-   * 因此提示词层面的花言巧语改不了判定（`team/authority.ts` 有用例钉着）。
-   */
-  readonly team?: TeamSuiteConfig | undefined;
-  /**
-   * 流程。**不给即整块不装**，且**没有工作项时也不装**——`workflow_start` 干的事
-   * 就是把模板落成一棵工作项子树，没有工作项存储时装上它，模型每次调用都会
-   * 撞在一个没有落点的写入上。
-   *
-   * `newId` 可覆盖：缺省按「运行标识 + 序号」生成，确定性、不引随机源。
-   * 宿主自己有一套工作项编号规则时用它接过去。
-   */
-  readonly workflow?:
-    | {
-        readonly source: WorkflowSource;
-        readonly newId?: (() => WorkId) | undefined;
-      }
-    | undefined;
-  /**
-   * 分级记忆。**不给即整块不装**，理由与工作项同：记忆会让模型带着上次会话的结论
-   * 进来，那是部署方要显式选择的东西。
-   */
-  readonly memory?: MemoryConfig | undefined;
   /** 提问应答通道。**不给即不注册 `ask_user`**（design D5 / D7）。 */
   readonly ask?: InputResponder | undefined;
   readonly askTimeoutMs?: number | undefined;
@@ -187,20 +187,75 @@ export interface ToolSuiteConfig {
   /** 追加在工具表之后的宿主工具。与 `tools` 正交，两者都给即「自己的表 + 追加」。 */
   readonly extraTools?: readonly Tool[] | undefined;
   /**
-   * 是否装上产物三件套（发布 / 检索 / 取回），缺省 `true`。
+   * 能力块贡献的工具。与 `extraTools` 的差别只有一条，而那一条是要害：
+   * **它在装配之后才求值**，因此拿得到这次装配的 `RunContext` 与整份配置。
    *
-   * 与 `ask_user` 的取舍不同：提问工具没有应答通道就**必须**不装（否则模型会卡在
-   * 一次永远等不到回答的调用上），而资料库总是在的——工作区层已经装配好了它。
-   * 关掉它的正当理由只有一个：宿主自己接管了交付面。
+   * 为什么非要多这一个字段（`topos-pluggable-core` 第 1 期实测出来的）：`extraTools`
+   * 是**入参**，组合根要造它就得在 `createToolSuite` 之前把工具全造出来，而一个要写
+   * 工作项的工具此刻还拿不到 `run`——它能拿到的只有自己另造的一份存储，而两份存储
+   * 各写各的，后果不是报错：是 `work.delta` 少发一帧，界面上的任务列表要等下一次
+   * `work_*` 调用才追上（`@topos/plugin-work` 的 `publish.ts` 写的正是这件事）。
+   *
+   * 复用 `extraTools` 而不是新开一个字段也不行：`promptFlagsOf` 要**枚举**它的名字
+   * 来判 `skills` 标志，把它变成函数就等于让那个判定当场瞎掉。两件事，两个字段。
    */
-  readonly artifactTools?: boolean | undefined;
-  /** 本次运行归属的工作项，落进产物溯源。 */
-  readonly workItemId?: string | undefined;
+  readonly toolExtensions?: readonly ToolExtension[] | undefined;
   /**
-   * 宿主可见事件的出口。**模型客户端、循环与产物发布共用它**，顺序即宿主看到的顺序。
+   * 能力块自己的装配配置。**core 一个键都不认识**，只负责原样带到它该到的地方。
    *
-   * 它在工具面这一层就要存在，而不是只挂在 `AgentConfig` 上：显式发布是模型的一次
-   * 工具调用，产物事件因此必须从工具面这条路发得出去。只在 agent 层接的话，
+   * ## 为什么非要有这么一个口袋
+   *
+   * 工具那一半不需要它：`toolExtensions` 是组合根**当场造的闭包**，配置可以直接
+   * 闭进去。而**拦截器不行**——它注册在进程级的表上，一次注册服务所有运行，
+   * 因此"这次运行按什么阈值压缩"只能随本次运行的配置走。而这类配置确实是逐运行
+   * 变的：上下文上限取自本次挑中的模型档案（`contextWindow`），换个档案就是另一个数。
+   *
+   * ## 为什么是不透明的 `unknown`
+   *
+   * 写成具体类型就等于把 `MemoryConfig` / `AgentContextConfig` 这些能力块的形状
+   * 重新请回 core——那正是本次改造要去掉的东西。校验归拿它的人做：能力块自己
+   * 认得出自己的键，也只有它知道那份配置该长什么样。
+   *
+   * ## 键怎么取
+   *
+   * 与扩展事件同一条规矩：带命名空间（`topos.memory` / `topos.context`），
+   * 由能力块**导出成常量**，组合根引那个常量而不是抄一遍字面量。
+   *
+   * **随 `...base` 一层层传下去**：子代理与团队成员因此与父代理拿到同一份能力配置，
+   * 与 `rateLimiter` 同一条路。
+   *
+   * ## 裁决：**不配 `mergeExtensions`，也不改成数组形态**
+   *
+   * 提出的问题是真的：`AgentConfig` 是靠若干次 `...` 展开拼起来的，同一个键写两处，
+   * 后写的把前一处整个盖掉，而**没有任何一处会报错**。本仓已经为这件事栽过一次
+   * （`topos-host` 的 `extraTools` 两个互斥分支各写一个，一类工具悄悄消失）。
+   *
+   * 但两个候选方案都不对：
+   *
+   *  - **数组形态**（`extensions: [{k: v}, {k2: v2}]`）更糟：取用点从一次查表变成
+   *    一次 `find`，而"两份都声明了同一个键时谁赢"这个问题**原样还在**，只是从
+   *    对象字面量那种一眼看得见的形态，挪进了一个要读实现才答得出来的地方。
+   *  - **`mergeExtensions(a, b, …)`** 只有在它**拒绝重名**时才有价值（那才是要害：
+   *    两个包抢同一个命名空间 = 一块能力安静地不装）。而今天没有任何一个能力块
+   *    导出"一口气给好几个键"的配置包，重名在结构上发生不了——键全是各包导出的
+   *    命名空间常量，组合根写的是 `{ [A]: …, [B]: … }` 这种字面量。为一个当下不可能
+   *    发生的冲突引一个帮手，正是 `rules/llm-as-dev.md` §2 点名的投机性代码。
+   *
+   * **落地的做法是纪律，不是帮手**：这个键**只由组合根里的一个函数产出**
+   * （`topos-cli` 与 `topos-host` 各有一个 `pluginWiringOf`，`toolExtensions` /
+   * `promptContext` 两个键也一并在那里给）。合并因此发生在一个对象字面量里，
+   * 一眼看得全，多写一次就是肉眼可见的重复键。
+   *
+   * **改这条裁决的条件写在这里**：哪天有能力块开始导出多键的配置包（形如
+   * `contextExtensions(cfg)` 返回两三个键），就该上 `mergeExtensions`，而且它
+   * **必须对重名抛错**，不能是又一次 spread。
+   */
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+  /**
+   * 宿主可见事件的出口。**模型客户端、循环与能力块共用它**，顺序即宿主看到的顺序。
+   *
+   * 它在工具面这一层就要存在，而不是只挂在 `AgentConfig` 上：一次显式发布是模型的
+   * 一次工具调用，交付面的事件因此必须从工具面这条路发得出去。只在 agent 层接的话，
    * 单独装配工具面的宿主会得到一条"发布了但没人知道"的路径。
    */
   readonly events?: AgentEventSink | undefined;
@@ -208,14 +263,6 @@ export interface ToolSuiteConfig {
 
 export interface ToolSuite {
   readonly tools: readonly Tool[];
-  /**
-   * 这次装配用的工作项存储，**已经包过发布层**。
-   *
-   * 转出来是因为子代理面也要写工作项（账本），而它必须用**同一个实例**：
-   * 各造一个的话，两份 `previous` 基线互不知情，一方写完另一方下次 diff
-   * 会把早就存在的项报成一次刚发生的 `added`。不给 `work` 时是 `undefined`。
-   */
-  readonly workStore?: WorkStore | undefined;
   /** 一次运行一份：登记册与策略都在里面。 */
   readonly context: ToolContext;
   readonly policy: SandboxExecutionPolicy;
@@ -244,6 +291,13 @@ function builtinTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[]
   const runtime = workspace.process;
   const platform = config.platform ?? process.platform;
   const engine = searchEngineFor(runtime, platform);
+  /*
+   * **这里是唯一把 `.topos` 的读写口子具体化的地方。** 可写根来自宿主的配置，
+   * 可读根由它派生（写得进就必须读得出，否则覆盖前的「先读后写」永远过不了）。
+   * 两份各算各的，就会出现"写得进却读不到"这种从外面看不出原因的形态。
+   */
+  const runtimeWritableRoots = config.runtimeWritableRoots ?? [];
+  const runtimeWrite = { agentHome: runtime.home, roots: runtimeWritableRoots };
   return createDefaultTools({
     sandbox: runtime.sandbox,
     runner: runtime.runner,
@@ -251,154 +305,45 @@ function builtinTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[]
     ...(engine === undefined ? {} : { searchEngine: engine }),
     ...(config.bashTool === undefined ? {} : { bashTool: config.bashTool }),
     shellDialect: dialectFor(config, platform),
-    skills: workspace.skills,
+    /*
+     * `Read` 的只读那条路开放哪些目录。**这里是唯一把它具体化的地方**，且清单不是
+     * 手填的，是从工作区作用域派生的——手填一个 `<home>` 进去，明文密钥就一起开放了，
+     * 而不会有任何一处报错。
+     */
+    readableRoots: runtimeReadableRoots(workspace.scope, runtimeWritableRoots),
+    ...(runtimeWritableRoots.length === 0 ? {} : { runtimeWrite }),
     requiredEnforcement: config.requiredEnforcement,
     ...(config.env === undefined ? {} : { env: config.env }),
     ...(config.shell === undefined ? {} : { shell: config.shell }),
     ...(config.timeoutMs === undefined ? {} : { timeoutMs: config.timeoutMs }),
     ...(config.searchCommands === undefined ? {} : { searchCommands: config.searchCommands }),
+    /*
+     * 长驻进程的注册表**由宿主按会话给**，本层只负责原样带下去。
+     *
+     * 它是这张表里唯一一个**比运行长命**的东西，而那正是它存在的理由：一条后台起的
+     * 服务如果挂在运行上，本轮一收场它就没了——那就是本次要修的那个 bug 本身。
+     * 按会话给（`topos-host` 的 `background-pool.ts`）是照 `MemberRegistryPool`
+     * 那条已经被用户实测验证过的形状抄的。
+     */
+    ...(config.background === undefined ? {} : { background: config.background }),
   });
 }
 
 /**
- * 产物三件套。溯源在**装配点**填好：工具不认识会话与运行，也不该认识——
- * 让它自己去某处取当前会话，等于给它一条绕过上下文的路。
- */
-function artifactTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[] {
-  if (config.artifactTools === false) {
-    return [];
-  }
-  // 经宣告装饰器拿资料库：显式发布同样要上线，与自动收录走的是同一个发出点。
-  const library = announcedArtifacts(run, config.events);
-  const origin = { sessionId: run.session.sessionId, runId: run.runId };
-  return [
-    createArtifactPublishTool({
-      library,
-      origin,
-      ...(config.workItemId === undefined ? {} : { workItemId: config.workItemId }),
-    }),
-    createArtifactSearchTool({ library }),
-    createArtifactReadTool({ library }),
-  ];
-}
-
-/**
- * 工作项存储：两条流都落在 `<ws>/work/` 下。
+ * 能力块贡献的工具。**装配之后才求值**，把这次装配的运行与整份配置递给它们。
  *
- * 会话作用域的项走 `session-<sid>` 这条流，**不进会话日志**——`SessionEvent` 是封闭
- * 联合，`SessionLog.records()` 的返回类型据此写死，往那条流里塞工作项记录会让那句
- * 类型变成谎话，且没有任何东西会报错。两条流的落点因此都在工作项自己的目录下。
+ * 工作项、子代理、团队、流程、记忆、交付面六块此前都住在这一层之上（有的是 core 自己的
+ * `workTools` / `artifactTools`，有的已经是贡献）。逐字同义的降级判定现在写在各自那一侧：
+ * 拿不到自己那份配置就返回空表（`preview.seam` 那条样板）。核心因此不再认识
+ * "工作项"、"团队"这些词，而"没有落点就不装"这条纪律一个字都没丢。
  */
-export function createWorkStoreFor(run: RunContext): WorkStore {
-  const workspace = run.session.workspace;
-  const store = workspace.process.storage.createEventStore(workspace.scope.paths.work);
-  return createWorkStore({
-    session: {
-      sessionId: run.session.sessionId,
-      streamId: `session-${run.session.sessionId}`,
-      store,
-    },
-    workspaceStore: store,
-    applyOperation: applyWorkOperation,
-  });
-}
-
-/**
- * 工作项三件套。同样在组合根装配：它们要一份**会话级**的工作项存储。
- *
- * **不给 `work` 配置即整块不装。** 工作项会改变模型的行为方式（它会开始拆解、
- * 标记、汇报），那是部署方要显式选择的东西，不是一个可以替它默认打开的开关。
- */
-function workTools(config: ToolSuiteConfig, store: WorkStore | undefined): readonly Tool[] {
-  if (config.work === undefined || store === undefined) {
-    return [];
-  }
-  return createWorkTools({
-    store,
-    // 团队身份**在这里**汇入。这一行是整条编排权规则唯一的生效点：
-    // 不传它，`work-tools.ts` 的闸门永远拿到 `undefined`，`team/authority.ts`
-    // 那一整套判定与它的用例就都成了摆设——而这件事没有任何现象。
-    ...(config.team === undefined
-      ? {}
-      : { team: { actor: config.team.actor, config: config.team.config } }),
-  });
-}
-
-/**
- * 流程两件套。
- *
- * **与工作项共用同一份存储**：`workflow_start` 落下去的子树，模型紧接着要用
- * `work_update` 去推进。两份存储读同一条事件流，今天还看不出差别，
- * 而那正是这种缺陷最贵的时候——等到 `WorkStore` 有了内存态才显形。
- *
- * `newId` 缺省按「运行标识 + 序号」生成：同一次运行内唯一（序号），跨运行也唯一
- * （运行标识唯一），且**不引随机源**——组合根不该为了造一个标识去依赖 `node:crypto`。
- */
-function workflowTools(
+function extensionTools(
   run: RunContext,
   config: ToolSuiteConfig,
-  store: WorkStore | undefined,
+  knownToolNames: () => readonly string[],
 ): readonly Tool[] {
-  if (config.workflow === undefined || store === undefined) {
-    return [];
-  }
-  let seq = 0;
-  const fallback = (): WorkId => {
-    seq += 1;
-    return `${run.runId}-wf-${String(seq)}` as WorkId;
-  };
-  return createWorkflowTools({
-    source: config.workflow.source,
-    work: store,
-    newId: config.workflow.newId ?? fallback,
-  });
-}
-
-/**
- * 黑板两件套。**跟着团队配置走**：没有团队就没有黑板——它是成员之间唯一的
- * 间接通道，单人会话里读写一块只有自己的黑板没有任何意义。
- */
-function teamTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[] {
-  if (config.team === undefined) {
-    return [];
-  }
-  const workspace = run.session.workspace;
-  return createTeamTools({
-    blackboard:
-      config.team.blackboard ??
-      openBlackboard({
-        team: config.team.actor.team,
-        store: workspace.process.storage.createEventStore(workspace.scope.paths.work),
-      }),
-    actor: config.team.actor,
-  });
-}
-
-/**
- * 记忆两件套。同样是显式开关，且**与每步注入共用同一份存储**（见 `memory.ts` 的缓存）。
- *
- * 只装工具面不开注入是合法配置（`inject: false`）：那时模型写得进、查得到，
- * 但不会有东西被主动塞进上下文——适合"记忆由用户维护、模型按需查"的部署。
- */
-function memoryTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[] {
-  if (config.memory === undefined) {
-    return [];
-  }
-  return createMemoryTools({ store: config.memory.store ?? createMemoryStoreFor(run) });
-}
-
-/**
- * 溢出内容的回读工具。装配点在这里而不是 `createDefaultTools` 里，理由与产物三件套相同：
- * 它要一份**会话级**的白名单，而会话层要到组合根才有。
- *
- * **关掉溢出就不装它**：没有溢出就不会有定位符被记进日志，白名单恒空，
- * 那时装上它等于给模型一个每次调用都被拒绝的选项。
- */
-function contextTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[] {
-  if (config.spill === false) {
-    return [];
-  }
-  return [createBlobReadTool({ locators: createSessionRecordedLocators(run.session.log) })];
+  const context: ToolExtensionContext = { run, config, knownToolNames };
+  return (config.toolExtensions ?? []).flatMap((contribute) => contribute(context));
 }
 
 /**
@@ -429,6 +374,18 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
     resolver: runtime.pathResolver,
     fs: runtime.workspaceFs,
     blobs: runtime.blobs,
+    /*
+     * **两个宿主事实，两条边界各要一个**（`tools/guard.ts` 的 `guardWritePath`）：
+     *
+     *  - `tempDirs` 与 `Bash` 那条路取**同一份**（`sandboxHost`），否则
+     *    `workspace-write` 档下会长出「bash 写得进 `/tmp` 而 `Write` 写不进」；
+     *  - `agentHome` 只用于「这个落点是不是运行时必需的」那条保护——边界跟着模式
+     *    放开之后，`danger-full-access` 下不接它就意味着模型能覆盖自己的会话日志。
+     *
+     * 这两行是本次改动的接线证据，`test/composition/tool-context-wiring.test.ts` 钉着。
+     */
+    tempDirs: runtime.sandboxHost.tempDirs,
+    agentHome: runtime.home,
     // 一次运行一份登记册：它是「先读后写」的记忆，跨运行复用等于把过期的认知
     // 当成读过（design D5 的第二条配套细节）。
     ledger: createReadLedger(),
@@ -441,36 +398,24 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
   });
 
   /*
-   * 工作项存储算一次，工作项与流程共用。两处各建一份的话，将来 `WorkStore`
-   * 一旦有了内存态，模型就会遇到"流程刚落下的子树，`work_query` 查不到"。
-   *
-   * **外面再包一层发布器**：写工作项的入口不止一个（四个 `work_*` 工具、流程
-   * 实例化、子代理账本、作业收尾），而 `apply` 是它们唯一的出口。包在这里，
-   * 每一条写入都会发出 `work.delta`——此前那条事件全仓零生产者，界面上的
-   * 「任务列表」点开永远是空的。
+   * **这张表装完才知道自己有哪些工具**，而 `expert_create` 要按它校验新专家的白名单
+   * （只能收窄，不能凭空长出能力）。它只在模型真的调用时才问，那时下面这个变量早已
+   * 填好——现算一份交给它，得到的只会是一张空表。
    */
-  const rawWorkStore =
-    config.work === undefined ? undefined : (config.work.store ?? createWorkStoreFor(run));
-  const workStore =
-    rawWorkStore === undefined || config.events === undefined
-      ? rawWorkStore
-      : publishingWorkStore({ store: rawWorkStore, emit: config.events });
-
-  return Object.freeze({
+  let assembled: readonly Tool[] = [];
+  const suite = Object.freeze({
     tools: Object.freeze([
       ...(config.tools ?? builtinTools(run, config)),
       ...ask,
-      ...workTools(config, workStore),
-      ...workflowTools(run, config, workStore),
-      ...memoryTools(run, config),
-      ...teamTools(run, config),
-      ...contextTools(run, config),
-      ...artifactTools(run, config),
       ...(config.extraTools ?? []),
+      // **排在最后**：能力块的工具要能看见（并且不覆盖）宿主自己追加的那些，
+      // 而 `knownToolNames` 读的是这张表装完之后的全集，两者顺序无关。
+      ...extensionTools(run, config, () => assembled.map((tool) => tool.name)),
     ]),
     context,
     policy,
     modeSource,
-    ...(workStore === undefined ? {} : { workStore }),
   });
+  assembled = suite.tools;
+  return suite;
 }

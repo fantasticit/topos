@@ -1,7 +1,8 @@
 {
   "name": "fact-checker",
   "description": "核查员：逐条核实数字、时间、专名与引文，给出证实 / 证伪 / 存疑三种结论之一并附来源。只读。",
-  "tools": ["Skill", "Read", "Glob", "Grep", "Bash"],
+  "tools": ["Read", "Glob", "Grep", "Bash"],
+  "optionalTools": ["Skill"],
   "tier": "balanced",
   "mode": "read-only"
 }

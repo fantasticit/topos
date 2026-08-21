@@ -16,6 +16,7 @@ export type {
   BlobBlock,
   BookkeepingEvent,
   CompactionSummaryEvent,
+  ExtensionEvent,
   InvariantMode,
   InvariantReport,
   InvariantViolation,
@@ -55,9 +56,23 @@ export {
   isModelVisible,
 } from './types.js';
 
+/*
+ * 模型可见事件的注册表（`topos-pluggable-core` D1/D2/D3）。
+ * **`Projection` 转出、`PROVENANCE` 不转出**：能力块交纯数据，印章由 core 盖。
+ */
+export type { ModelVisibleProjector, Projection } from './model-visible.js';
+export {
+  MODEL_VISIBLE_DUPLICATE_CODE,
+  ModelVisibleRegistryError,
+  modelVisibleKeys,
+  modelVisibleProjectorOf,
+  projectionKeyOf,
+  registerModelVisibleEvent,
+} from './model-visible.js';
+
 export { replayEvents } from './replay.js';
 export type { DeriveOptions, ModelHistory } from './derive.js';
-export { deriveMessages } from './derive.js';
+export { deriveMessages, maskBoundaryOf } from './derive.js';
 
 export type {
   ForkSessionInput,

@@ -2,7 +2,7 @@ import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   ModelVisibleNotLoggedError,
@@ -12,11 +12,16 @@ import {
   deriveMessages,
   openSessionContext,
   openWorkspaceContext,
+  type CompactionSummaryEvent,
+  type MemoryInjectedEvent,
+  type WorkInjectedEvent,
   type ModelMessage,
   type ProcessContext,
   type SessionContext,
   type WorkspaceContext,
 } from '@/index';
+import { registerModelVisibleEvent } from '@/session/model-visible';
+import type { Disposer } from '@/registry/disposer';
 
 import { dropHome, makeHome } from '../composition/support';
 
@@ -40,6 +45,57 @@ const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtur
 
 const USER_ID = 'u1';
 const WORKSPACE_ID = 'w1';
+
+let installed: Disposer[] = [];
+
+/**
+ * **录制里的两种事件，投影规则已经不在 core 了。**
+ *
+ * 这份 jsonl 是一段真实会话，里面有 `memory.injected`（2 条）、`compaction.summary`
+ * （1 条）与 `work.injected`（1 条）。三者的**类型**仍在 core（冻进 v1、已经写进历史
+ * 日志），但投影规则随实现搬去了 `@topos/plugin-memory` / `-context` / `-work`——
+ * 而 core 引不到它们（那是反向依赖）。
+ *
+ * 于是这里就地装上三条**与那三个包逐字同形**的规则（各是一次纯搬运，见
+ * `projectMemoryInjected` / `projectCompactionSummary` / `projectWorkInjected`），
+ * 让本文件继续测它该测的东西：
+ * 分片读取、跨进程重放、`replace` 的站位、以及不变量复核。
+ *
+ * **代价如实写在这里，并且下面有一条用例把它钉住**：这三行等于一句假设——
+ * "重放这段日志的那个进程装了那三个插件"。装配清单里少一个，那几条模型可见内容
+ * 会被**静默跳过**（`derive.ts` 对没有投影器的事件就是跳过），重建出的历史比当时
+ * 真正发出去的短，而没有任何一处报错。这是本次外置**真实付出的代价**，不是笔误。
+ *
+ * 「联合里每一支全仓都有人实现」由 `test/session/model-visible.test.ts` 那条跨包静态
+ * 扫描守着；「这次运行装了谁」则只能由组合根的装配清单负责，两个宿主各有用例。
+ */
+beforeAll(() => {
+  installed = [
+    registerModelVisibleEvent<MemoryInjectedEvent>('memory.injected', (event) => ({
+      kind: 'message',
+      role: 'user',
+      content: [{ kind: 'text', text: event.text }],
+    })),
+    registerModelVisibleEvent<CompactionSummaryEvent>('compaction.summary', (event) => ({
+      kind: 'replace',
+      role: 'user',
+      replacesThroughSeq: event.replacesThroughSeq,
+      content: [{ kind: 'text', text: event.summary }],
+    })),
+    registerModelVisibleEvent<WorkInjectedEvent>('work.injected', (event) => ({
+      kind: 'message',
+      role: 'user',
+      content: [{ kind: 'text', text: event.text }],
+    })),
+  ];
+});
+
+afterAll(() => {
+  // 注册表是**进程级**的：不摘掉，同一次 vitest 里别的用例文件会看见这两条。
+  for (const off of installed.splice(0)) {
+    off();
+  }
+});
 
 interface RecordedMessage {
   readonly role: string;
@@ -150,6 +206,51 @@ describe('集成：重放一份历史会话日志', () => {
     // 「遮蔽到最后一条」的情形，那时摘要放哪儿都一样，问题被掩盖了）。
     expect(seqs).toEqual([14, 18, 15, 16, 17, 19, 20]);
     expect(request.messages[0]?.role).toBe('system');
+  });
+
+  /**
+   * **没装那个插件，历史就真的短了一截——而且一声不吭。**
+   *
+   * 这一条不是在测 core 的某个功能，它把上面那段 `beforeAll` 里的**假设**变成一条
+   * 会红的断言：把记忆那条投影规则临时摘掉（等价于"这个进程没装
+   * `@topos/plugin-memory`"），同一份日志重放出来的历史里，那两条模型可见内容
+   * 直接消失，`deriveMessages` 不抛错、不留痕、不发通知。
+   *
+   * 为什么值得单独占一条用例：这是本次外置**唯一一处会让"模型可见即已记录"
+   * 在重放侧失真**的地方，而它的现象是"少了几句话"——放在注释里没人会发现它变了，
+   * 放在断言里，哪天有人给这条路补上兜底（比如遇到未知的模型可见事件时发一条
+   * 通知），这条用例会红，那时该改的是这条用例，而不是悄悄接受它。
+   */
+  it('少装一个插件，那种事件的内容会被静默跳过——外置的代价，钉在这里', async () => {
+    const session = openRecorded('main');
+    const records = await session.log.records();
+    /*
+     * **截到第 12 条**。这份录制里唯一那条记忆注入在第 8 条，而第 18 条的压缩摘要
+     * 顶掉了第 12 条及之前派生出的全部消息——走完全程的话它本来就不在结果里，
+     * 那时"少了它"与"压缩盖住了它"分不开，断言会退化成 `0 === 0` 的空头支票。
+     * 第一版正是这么写的，实测恒绿。
+     */
+    const upToSeq = 12;
+    const withPlugin = deriveMessages('main', records, { upToSeq });
+
+    // 摘掉记忆那一条（`installed[0]`），等价于这个进程没装 `@topos/plugin-memory`。
+    installed[0]?.();
+    const without = deriveMessages('main', records, { upToSeq });
+    // 装回去，别影响本文件其余用例——注册表是进程级的。
+    installed[0] = registerModelVisibleEvent<MemoryInjectedEvent>('memory.injected', (event) => ({
+      kind: 'message',
+      role: 'user',
+      content: [{ kind: 'text', text: event.text }],
+    }));
+
+    // 前提：截到这里，那条注入**确实**在结果里，否则下面全是空头支票。
+    expect(withPlugin.messages.map((one) => one.origin.seq)).toContain(8);
+    // 少掉的**恰好**是它，别的一条不少——"整段历史都没了"是另一种毛病。
+    expect(without.messages.map((one) => one.origin.seq)).toEqual(
+      withPlugin.messages.map((one) => one.origin.seq).filter((seq) => seq !== 8),
+    );
+    // **静默**：截止序号一模一样，不抛错、不留痕。日志读到了，只是有一条没被解释。
+    expect(without.throughSeq).toBe(withPlugin.throughSeq);
   });
 
   it('记账事件不进模型请求：日志里有、模型看不到是允许的', async () => {

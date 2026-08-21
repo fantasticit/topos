@@ -4,6 +4,8 @@
  * ```
  * turn/start
  *   → agent/pre-step              请求前：可改写或拒绝本次输入
+ *      … 认领到的输入落盘 …
+ *      → agent/request            请求已装配、即将发出：只许看，不许改
  *      step/start … 模型请求 …
  *      → capability/tools.pre-execute    工具执行前
  *         tools/execute
@@ -13,8 +15,15 @@
  * turn/end
  * ```
  *
- * 四个点**全部是瀑布事件**：拦截器拿到 `next()`，不调用即中断链条。
- * 工作项注入、记忆注入、上下文临近提醒将来都挂在这里，**不动主循环一行**。
+ * 五个点**全部是瀑布事件**：拦截器拿到 `next()`，不调用即中断链条。
+ * 工作项注入、记忆注入、上下文临近提醒都挂在这里，**不动主循环一行**。
+ *
+ * **`agent/pre-step` 与 `agent/request` 为什么是两个点，不是一个**：
+ * 前者必须派发在输入落盘**之前**（拦截器要能改写、拒绝本次输入，改写后的那一份
+ * 才是要落盘的），后者要的恰恰是落盘**之后**的那一份（"这一步实际发出去的是什么"）。
+ * 同一个时刻满足不了这两个相反的要求，于是拆成两个——**不是把顺序调过来**。
+ * 调顺序的话，要么拦截器改不动输入，要么估算又漏掉本步刚认领的那一段
+ * （实测：一句 78,644 字的话，本轮只估出系统提示词那 9,244 token）。
  *
  * 两处口径要写死：
  *
@@ -28,7 +37,7 @@
  *    步与轮次挂 `agent`（它们携带的是在飞的 agent）。
  */
 import { defineWaterfall, type WaterfallEventDefinition } from '../registry/events.js';
-import type { SessionId, ToolCallRecord } from '../session/types.js';
+import type { ModelMessage, SessionId, ToolCallRecord } from '../session/types.js';
 import type { ToolResult } from '../tools/types.js';
 
 import type { StepClaim, ToolCallOutcome, TurnOutcome } from './types.js';
@@ -61,6 +70,39 @@ export const AGENT_PRE_STEP: WaterfallEventDefinition<
   PreStepPayload,
   Promise<PreStepDecision>
 > = defineWaterfall<PreStepPayload, Promise<PreStepDecision>>('agent', 'pre-step');
+
+// ── 请求已装配、即将发出 ──────────────────────────────────────────────────
+
+export interface RequestPayload {
+  readonly runId: string;
+  readonly sessionId: SessionId;
+  /**
+   * **这一步真正要发出去的那一份历史，一字不差**。
+   *
+   * 它不是"再去读一遍日志"的替代品，而是那件事的正解：拦截器自己去投影，得到的
+   * 是它读那一刻的日志，与实际发出的那一份之间没有任何机制保证相等；这里给的
+   * 就是同一个数组对象。
+   *
+   * 它已经过了「模型可见即已记录」那道关卡（`session/request.ts` 的装配器），
+   * 因此拦截器拿到的每一条都带着自己的出身序号，指得回日志。
+   */
+  readonly messages: readonly ModelMessage[];
+}
+
+/**
+ * 请求即将发出。**拦截器改变不了这次请求**——它没有返回值可改，也拿不到可写的引用。
+ *
+ * 这是刻意的：要改内容的东西（注入、压缩、改写输入）全部属于 `agent/pre-step`，
+ * 因为改完还要落盘，而「模型可见即已记录」不给任何旁路。到了这里，请求已经封印、
+ * 已经过了不变量校验，再让人改就等于在关卡之后开一个后门。
+ *
+ * 它存在的理由只有一条：**有些事只有在"输入已经落盘"之后才算得准**——
+ * 上下文用量的事前估算是第一个，也是它被拆出来的原因。
+ */
+export const AGENT_REQUEST: WaterfallEventDefinition<
+  RequestPayload,
+  Promise<void>
+> = defineWaterfall<RequestPayload, Promise<void>>('agent', 'request');
 
 // ── 工具执行前后 ──────────────────────────────────────────────────────────
 

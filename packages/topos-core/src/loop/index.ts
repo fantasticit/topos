@@ -18,17 +18,21 @@
  */
 export type { ToolFailureClass, LoopErrorCode } from './failure.js';
 export {
+  DEFAULT_MAX_RUN_FIXED_FAILURES,
   LOOP_ERROR_CODES,
+  RUN_FIXED_FAILURE_CODES,
   TOOL_FAILURE_CLASSES,
   TOOL_FAILURE_CLASSIFICATION,
   classifyToolFailure,
   countsAgainstBudget,
   isFatalFailure,
+  isRunFixedFailure,
 } from './failure.js';
 
 export type {
   PreStepDecision,
   PreStepPayload,
+  RequestPayload,
   ToolPostExecutePayload,
   ToolPreDecision,
   ToolPreExecutePayload,
@@ -36,12 +40,16 @@ export type {
 } from './events.js';
 export {
   AGENT_PRE_STEP,
+  AGENT_REQUEST,
   AGENT_TURN_STOPPING,
   TOOLS_POST_EXECUTE,
   TOOLS_PRE_EXECUTE,
 } from './events.js';
 
 export { trimHistory } from './history.js';
+
+/** 缺省的一次性认领源。组合根要把别的源接在它后面（`composition/member-claim.ts`）。 */
+export { oneShotClaim } from './state.js';
 
 export type { TerminalGate } from './terminal.js';
 export { createTerminalGate } from './terminal.js';

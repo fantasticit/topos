@@ -11,12 +11,13 @@
  * 根之外的绝对路径与含 `..` 的键在**触碰文件系统之前**就被拒绝——
  * 「先落盘再检查」等于没检查。
  */
-import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, readdir, rename, stat, unlink } from 'node:fs/promises';
+import { readFile, readdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { DocKey, DocStore } from '../types.js';
 import { StoreError } from '../types.js';
+
+import { writeFileAtomic } from './atomic-write.js';
 
 export interface LocalDocStoreOptions {
   /** 文档库根目录（典型取值是 AGENT_HOME）。所有文档都必须落在它之内。 */
@@ -112,47 +113,11 @@ async function collectKeys(dir: string, prefix: readonly string[], out: DocKey[]
   }
 }
 
-/**
- * 文档的创建权限：**只有属主读写**。
- *
- * 根典型取值是 `AGENT_HOME`，里面是会话日志全文、记忆里的个人事实、宿主存的模型
- * 档案（含明文密钥）。缺省的 0666 & ~umask（多数机器上 0644）意味着同机任何用户
- * 都读得到这些，而这些东西没有一样是打算给别人看的。
- *
- * 收紧必须发生在**创建的那一刻**：事后 `chmod` 有一个真实的窗口——rename 之后、
- * chmod 之前文件已经可读。目录权限不在这里管（`mkdir` 走缺省）：目录名本身不是
- * 秘密，而收紧目录会连带影响同一棵树下别的用途。
+/*
+ * 原子替换与那个权限位的正文都搬去了 `atomic-write.ts`：团队配置的写入
+ * （`node/team-source.ts`）要的是一模一样的东西，而抄一份过去的下场很具体——
+ * 两份里迟早有一份漏掉 `fsync`，掉电时留下一个名字换好了、内容还在页缓存里的空文件。
  */
-const DOC_FILE_MODE = 0o600;
-
-/**
- * 原子替换。三个细节都不是可选的：
- *  1. 临时文件与目标**同目录**——跨文件系统的 rename 会以 `EXDEV` 失败，
- *     退化成 copy + unlink 就没有原子性可言；
- *  2. rename 之前 `fsync`——rename 只保证「要么旧要么新」，不保证新内容已落到介质，
- *     掉电时可能出现「名字换好了、内容还在页缓存里」，读到一个空文件；
- *  3. 失败时清掉临时文件——半截临时文件不会被读到，但会一直堆在配置目录里。
- *
- * 权限位跟着临时文件走：rename 保留源 inode 的权限，因此**建临时文件时就得对**，
- * 否则改的是一个马上要被替换掉的 inode。
- */
-async function writeAtomic(file: string, contents: string): Promise<void> {
-  await mkdir(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  try {
-    const handle = await open(temporary, 'w', DOC_FILE_MODE);
-    try {
-      await handle.writeFile(contents, 'utf8');
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    await rename(temporary, file);
-  } catch (cause) {
-    await unlink(temporary).catch(() => undefined);
-    throw cause;
-  }
-}
 
 export function createLocalDocStore(options: LocalDocStoreOptions): DocStore {
   const root = path.resolve(options.root);
@@ -172,7 +137,7 @@ export function createLocalDocStore(options: LocalDocStoreOptions): DocStore {
     },
 
     async write(key: DocKey, contents: string): Promise<void> {
-      await writeAtomic(fileOf(key), contents);
+      await writeFileAtomic(fileOf(key), contents);
     },
 
     async exists(key: DocKey): Promise<boolean> {

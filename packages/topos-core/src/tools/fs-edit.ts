@@ -12,7 +12,15 @@
  * 匹配是**精确**的：不做正则、不做空白归一。模糊匹配意味着模型以为自己在改 A，
  * 实际改了 B，而这种错误在下游没有任何地方能被发现。
  */
-import { guardWorkspacePath, messageOf } from './guard.js';
+import {
+  assertRuntimeWriteAccess,
+  guardRuntimeWritePath,
+  guardWritePath,
+  guardWriteMode,
+  messageOf,
+  type RuntimeWriteAccess,
+} from './guard.js';
+import { runtimeScopeField, writeScopeSchema, type FsWriteOptions } from './fs-scope.js';
 import { findClosestSnippets, type SnippetCandidate } from './match.js';
 import {
   fieldOf,
@@ -28,8 +36,12 @@ const SCHEMA: ToolInputSchema = {
   properties: {
     newText: { description: '替换成的文本。', type: 'string' },
     oldText: { description: '待替换的文本，必须与文件内容精确一致。', type: 'string' },
-    path: { description: '工作区内的文件路径，可相对可绝对。', type: 'string' },
+    path: {
+      description: '文件路径，可相对可绝对；相对路径以所选 scope 的根为基准。',
+      type: 'string',
+    },
     replaceAll: { description: '出现多处时是否全部替换，缺省 false。', type: 'boolean' },
+    ...writeScopeSchema(),
   },
   required: ['path', 'oldText', 'newText'],
   type: 'object',
@@ -83,14 +95,32 @@ function parseInput(input: unknown): EditInput | string {
   return { newText, oldText, replaceAll: replaceAll === true };
 }
 
-export function createEditTool(): Tool {
+/** 没配可写根即空表——`guardRuntimeWritePath` 对空表一律拒绝（fail-closed）。 */
+const EMPTY: RuntimeWriteAccess = { agentHome: '', roots: [] };
+
+export function createEditTool(options: FsWriteOptions = {}): Tool {
+  const runtime: RuntimeWriteAccess =
+    options.runtimeWrite === undefined ? EMPTY : assertRuntimeWriteAccess(options.runtimeWrite);
   return {
     description:
-      '精确匹配替换工作区内某个文件的一个片段；必须先读过该文件，且多处匹配时需显式声明全量替换。',
+      '精确匹配替换某个文件的一个片段；必须先读过该文件，且多处匹配时需显式声明全量替换。' +
+      '缺省改工作区；scope=runtime 则改运行时开放出来的那几个目录（如主题）。',
     inputSchema: SCHEMA,
     name: 'Edit',
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
-      const guarded = guardWorkspacePath(context, fieldOf(input, 'path'));
+      // **模式闸排在所有路径判定之前**，与 `Write` 同一条判定（见 `guardWriteMode`）。
+      const forbidden = guardWriteMode(context.policy, 'Edit');
+      if (forbidden !== undefined) {
+        return forbidden;
+      }
+      const scope = runtimeScopeField(input);
+      if (scope === null) {
+        return toolFailure('invalid-input', 'scope 只能是 workspace / runtime 之一。');
+      }
+      const guarded =
+        scope === 'runtime'
+          ? guardRuntimeWritePath(runtime, fieldOf(input, 'path'), context.resolver)
+          : guardWritePath(context, fieldOf(input, 'path'));
       if (guarded.kind === 'rejected') {
         return guarded.result;
       }

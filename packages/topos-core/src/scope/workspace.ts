@@ -225,3 +225,10 @@ function assertKeepsLogsOutside(
 export function resolveInWorkspace(scope: WorkspaceScope, requested: string): string {
   return resolveWithinWorkspace(scope.root, requested, scope.resolver);
 }
+
+/*
+ * **`runtimeReadableRoots` 搬到 `runtime-access.ts` 去了。**
+ *
+ * 那里同时管着可写根的校验与「哪些文件改不得」的判定，三者是同一条边界的三个面：
+ * 有人加一个可写根却忘了同步保护名单时，只有摆在一起才会被看见。
+ */

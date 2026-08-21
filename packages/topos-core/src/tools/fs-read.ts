@@ -1,13 +1,35 @@
 /**
- * `Read`：读工作区内的文件（design D5）。
+ * `Read`：读工作区内的文件（design D5），以及**只读地**读运行时自己记下的东西。
  *
- * 两个决定：
+ * 三个决定：
  *
  *  - **返回原文，不加行号前缀。** `Edit` 做的是精确匹配，模型手里拿的必须就是
  *    文件里的字节；给它一份带装饰的副本，它照抄回来的 `oldText` 永远匹配不上。
  *  - **读过即登记**，登记的是解析后的真实路径（见 `ledger.ts`）。
+ *  - **`scope: 'runtime'` 那条路不登记**：登记册是「先读后写」的记忆，而这条路上
+ *    没有配套的写入。登记它等于在册子里留下一条永远兑不了现的凭据。
+ *
+ * ## 为什么运行日志也从这里读
+ *
+ * 与技能子文件同一个形状（`skill.ts` 开头那段）：会话日志住在 `<ws>/sessions`，
+ * 而可写边界是 `<ws>/files`——两者平级，日志**本来就**在边界之外，而且那是刻意的
+ * （`scope/workspace.ts` 的 `assertKeepsLogsOutside`：agent 能改自己的历史，改过之后
+ * 没有任何地方看得出来）。
+ *
+ * 因此修法是给它一条**只读**的路，不是把可写边界撕开。开放哪些目录由
+ * `runtimeReadableRoots(scope)` 单点派生，装配点不自己填列表——`<home>/config.json`
+ * 里的明文密钥被挡住，靠的是「它从来没被包含进来」，不是一条点名它的黑名单。
  */
-import { guardWorkspacePath, messageOf } from './guard.js';
+import path from 'node:path';
+
+import {
+  assertReadableRoots,
+  guardReadPath,
+  guardReadablePath,
+  messageOf,
+  type PathGuardOutcome,
+} from './guard.js';
+import { FS_SCOPES, runtimeScopeField } from './fs-scope.js';
 import {
   fieldOf,
   toolFailure,
@@ -17,15 +39,39 @@ import {
   type ToolResult,
 } from './types.js';
 
+/** 读不出来时最多列几个同根文件。列全等于把一个上百会话的目录整个倒进上下文。 */
+const LISTING_LIMIT = 40;
+
 const SCHEMA: ToolInputSchema = {
   properties: {
     limit: { description: '最多读取的行数，缺省读到文件末尾。', type: 'integer' },
     offset: { description: '起始行号，从 1 起，缺省 1。', type: 'integer' },
-    path: { description: '工作区内的文件路径，可相对可绝对。', type: 'string' },
+    path: {
+      description: '文件路径，可相对可绝对；相对路径以所选 scope 的根为基准。',
+      type: 'string',
+    },
+    scope: {
+      description:
+        `读哪一片：${FS_SCOPES.join(' / ')}，缺省 workspace。` +
+        'runtime 是运行时自己那片目录（会话日志、主题等），只到开放的那几个目录为止；' +
+        '其中只有少数几个是可写的，会话日志与运行时必需的文件一律只读。',
+      enum: [...FS_SCOPES],
+      type: 'string',
+    },
   },
   required: ['path'],
   type: 'object',
 };
+
+export interface ReadToolOptions {
+  /**
+   * `scope: 'runtime'` 放行的目录，由 `runtimeReadableRoots(scope)` 派生。
+   *
+   * **缺省为空即那条路一律拒绝**（fail-closed）：不给就没有任何路径走得通，
+   * 而不是悄悄退回工作区边界去读一个同名文件。
+   */
+  readonly readableRoots?: readonly string[] | undefined;
+}
 
 /** 可选的正整数字段：给了就必须是正整数，「给了个 0」是入参错误而不是缺省。 */
 function positiveIntegerField(
@@ -70,13 +116,47 @@ function looksBinary(bytes: Uint8Array): boolean {
   return false;
 }
 
-export function createReadTool(): Tool {
+/**
+ * 只读根里到底有哪些文件，按相对路径给，列不出来就空表。
+ *
+ * 与技能子文件那条路同一个道理：只说「没有」，模型只会把同一个不存在的路径再拼一遍。
+ */
+async function listingHint(roots: readonly string[], context: ToolContext): Promise<string> {
+  const names: string[] = [];
+  for (const root of roots) {
+    try {
+      const entries = await context.fs.listFiles(root);
+      names.push(...entries.map((entry) => path.relative(root, entry.path)));
+    } catch {
+      // 列不出来不该变成一次失败：读失败本身才是要报的事。
+    }
+  }
+  if (names.length === 0) {
+    return '';
+  }
+  const shown = names.sort().slice(0, LISTING_LIMIT);
+  const more =
+    names.length > shown.length ? `（另有 ${names.length - shown.length} 个未列出）` : '';
+  return `这几个只读目录里有：${shown.join('、')}${more}。`;
+}
+
+export function createReadTool(options: ReadToolOptions = {}): Tool {
+  const readableRoots = assertReadableRoots(options.readableRoots ?? []);
   return {
-    description: '读取工作区内某个文件的内容，可按行偏移与行数截取。',
+    description:
+      '读取某个文件的内容，可按行偏移与行数截取。缺省读工作区；' +
+      'scope=runtime 则只读地读运行时自己记下的东西（会话日志等），那片目录写不得。',
     inputSchema: SCHEMA,
     name: 'Read',
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
-      const guarded = guardWorkspacePath(context, fieldOf(input, 'path'));
+      const scope = runtimeScopeField(input);
+      if (scope === null) {
+        return toolFailure('invalid-input', `scope 只能是 ${FS_SCOPES.join(' / ')} 之一。`);
+      }
+      const guarded: PathGuardOutcome =
+        scope === 'runtime'
+          ? guardReadablePath(readableRoots, fieldOf(input, 'path'), context.resolver)
+          : guardReadPath(context, fieldOf(input, 'path'));
       if (guarded.kind === 'rejected') {
         return guarded.result;
       }
@@ -90,7 +170,8 @@ export function createReadTool(): Tool {
       try {
         bytes = await context.fs.readBytes(guarded.path);
       } catch (error) {
-        return toolFailure('read-failed', `读取失败：${messageOf(error)}`);
+        const hint = scope === 'runtime' ? await listingHint(readableRoots, context) : '';
+        return toolFailure('read-failed', `读取失败：${messageOf(error)}。${hint}`);
       }
       /*
        * **二进制要响亮地失败**，不许吐一堆替换字符。
@@ -111,8 +192,15 @@ export function createReadTool(): Tool {
       }
       const contents = new TextDecoder().decode(bytes);
 
-      // 即便只读了一个片段也登记：约束要挡的是「凭记忆改写」，不是「没读全」。
-      // 真正把错误面积收窄到一个片段的是精确匹配，不是这本册子。
+      /*
+       * 即便只读了一个片段也登记：约束要挡的是「凭记忆改写」，不是「没读全」。
+       * 真正把错误面积收窄到一个片段的是精确匹配，不是这本册子。
+       *
+       * **runtime 那条路同样登记。** 此前它不登记，理由是"那片没有配套的写入，
+       * 登记等于留一张兑不了现的凭据"——而现在其中几个目录（主题）是可写的，
+       * 不登记就意味着模型永远覆盖不了一份既有主题：`Write` 会说"你没读过它"，
+       * 而它刚刚读过。放行与否始终由 `guardRuntimeWritePath` 决定，不由这本册子决定。
+       */
       context.ledger.markRead(guarded.path);
       // 全文原样返回，截断交给 `tools.post-execute` 上的溢出策略。
       return { ok: true, output: slice(contents, offset.value, limit.value) };

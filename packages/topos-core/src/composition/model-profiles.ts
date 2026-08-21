@@ -27,6 +27,16 @@ export interface ModelProfile {
   /** 允许补零的用量字段。**缺省空表**：不声明就不补零。 */
   readonly fillUsage: readonly string[];
   readonly contextWindow?: number | undefined;
+  /**
+   * 这个端点每分钟收几次请求（RPM）。**不给即不限流**，撞了走重试。
+   *
+   * 与 `contextWindow` 同一条理由：本端不猜，也不内置「端点 → 额度」表——不同套餐
+   * 数字不同，而一张过期的表比没有表更危险（它让人以为限流生效了）。
+   *
+   * 这个数字**不是**直接交给装配点的：宿主要按「端点 + 凭证 + 额度」造出**同一个**
+   * 闸的实例再交下去，否则并发的子代理各限各的，等于没限。
+   */
+  readonly rpmLimit?: number | undefined;
   readonly usageScope?: 'cache-included' | 'cache-excluded' | undefined;
 }
 
@@ -41,6 +51,19 @@ export interface ModelProfileDoc {
    * 被删掉的理由。**没配就是没配**：拿主力模型顶上等于把用户没同意的图发了出去。
    */
   readonly visionId?: string | null | undefined;
+  /**
+   * 指定给**生图**用的那个档案 id。`null` = 没配过。**与 `visionId` 并列，不是同一格。**
+   *
+   * 「能识图的模型一般也能生图」不成立：Claude 全系不生图；GPT-4o 看得了图，生图要
+   * `gpt-image-1`，那是另一个模型、另一个端点（`POST /images/generations`）；只有
+   * Gemini flash-image 那类能在 chat 里直接出图。**能不能、哪个模型、哪个端点**是三件
+   * 各不相同的事，同一个 `visionId` 表达不了——按它设计的后果很具体：设置页显示
+   * 「已配置」，第一次生图返回 404。
+   *
+   * 复用同一份 0600 文档的理由与 `visionId` 当初并列进来时一字不差：生图模型也是一个
+   * 端点加一份密钥，另起一份配置就有了"密钥存在哪"的第二个真相。
+   */
+  readonly imageGenId?: string | null | undefined;
   readonly profiles: readonly ModelProfile[];
   /** 档案 id → 密钥。与档案同文档：`DocStore` 建文件即 0600，不留 chmod 窗口。 */
   readonly secrets: Readonly<Record<string, string>>;
@@ -54,6 +77,7 @@ export interface ListedModelProfile extends ModelProfile {
 export const EMPTY_MODEL_DOC: ModelProfileDoc = Object.freeze({
   currentId: null,
   visionId: null,
+  imageGenId: null,
   profiles: Object.freeze([]),
   secrets: Object.freeze({}),
 });
@@ -108,6 +132,9 @@ export function removeModelProfile(doc: ModelProfileDoc, profileId: string): Mod
     // 视觉那个指针同理。**这里是显式重建对象**：加字段忘了列一行，删任何一个无关档案
     // 都会把它顺手抹掉，而界面上看不出任何区别。
     visionId: doc.visionId === profileId ? null : (doc.visionId ?? null),
+    // 生图那个指针，逐字同理。漏掉这一行的现象是**设置页显示已配置、一用就报
+    // 「没有这个模型档案」**——而那时用户早就忘了自己删过一个档案。
+    imageGenId: doc.imageGenId === profileId ? null : (doc.imageGenId ?? null),
     profiles: doc.profiles.filter((one) => one.id !== profileId),
     secrets,
   };
@@ -145,31 +172,26 @@ export function currentModelProfile(
 }
 
 /**
- * 指定（或取消指定）视觉模型。**不存在返回 `null`**，与 `selectModelProfile` 同规矩。
+ * 一格指针指过去成不成立。**`null` 是"取消指定"，永远成立**；指向一个不存在的档案
+ * 不成立（由调用方翻成 `null`，宿主再决定这算不算错误、怎么报）。
+ *
+ * 视觉与生图两格共用这一句判定：各写一份的话，某天其中一格会开始收下悬空 id，
+ * 而现象要到用图 / 用生图的那一刻才现形。
  */
-export function selectVisionModel(
-  doc: ModelProfileDoc,
-  profileId: string | null,
-): ModelProfileDoc | null {
-  if (profileId === null) {
-    return { ...doc, visionId: null };
-  }
-  if (!doc.profiles.some((one) => one.id === profileId)) {
-    return null;
-  }
-  return { ...doc, visionId: profileId };
+function pointerAllowed(doc: ModelProfileDoc, profileId: string | null): boolean {
+  return profileId === null || doc.profiles.some((one) => one.id === profileId);
 }
 
 /**
- * 取出视觉档案与它的密钥。**没配、档案没了、或者没配密钥，都给 `undefined`**。
+ * 按 id 取档案与它的密钥。**没配、档案没了、或者没配密钥，都给 `undefined`**。
  *
  * 密钥为空也算没配：一次注定被端点拒的请求要花几十秒才回来，而那次拒绝说的还是
- * "没有凭据"——不如当场说清。
+ * "没有凭据"——不如当场说清。视觉与生图两格共用这一句，理由同 `pointerAllowed`。
  */
-export function visionProfileOf(
+function credentialsOf(
   doc: ModelProfileDoc,
+  id: string | null,
 ): { readonly profile: ModelProfile; readonly apiKey: string } | undefined {
-  const id = doc.visionId ?? null;
   if (id === null) {
     return undefined;
   }
@@ -179,4 +201,41 @@ export function visionProfileOf(
     return undefined;
   }
   return { profile, apiKey };
+}
+
+/**
+ * 指定（或取消指定）视觉模型。**不存在返回 `null`**，与 `selectModelProfile` 同规矩。
+ */
+export function selectVisionModel(
+  doc: ModelProfileDoc,
+  profileId: string | null,
+): ModelProfileDoc | null {
+  return pointerAllowed(doc, profileId) ? { ...doc, visionId: profileId } : null;
+}
+
+/**
+ * 指定（或取消指定）生图模型。**与视觉那格并列的第二格**，形态逐字相同。
+ *
+ * 不复用 `selectVisionModel`：两格是两次不同的授权，用户可能只配其中一样
+ * （看图的模型与生图的模型往往不是同一个）。
+ */
+export function selectImageGenModel(
+  doc: ModelProfileDoc,
+  profileId: string | null,
+): ModelProfileDoc | null {
+  return pointerAllowed(doc, profileId) ? { ...doc, imageGenId: profileId } : null;
+}
+
+/** 取出视觉档案与它的密钥。三种"没有"都给 `undefined`，见 `credentialsOf`。 */
+export function visionProfileOf(
+  doc: ModelProfileDoc,
+): { readonly profile: ModelProfile; readonly apiKey: string } | undefined {
+  return credentialsOf(doc, doc.visionId ?? null);
+}
+
+/** 取出生图档案与它的密钥。形态与 `visionProfileOf` 逐字相同，读的是另一格。 */
+export function imageGenProfileOf(
+  doc: ModelProfileDoc,
+): { readonly profile: ModelProfile; readonly apiKey: string } | undefined {
+  return credentialsOf(doc, doc.imageGenId ?? null);
 }

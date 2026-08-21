@@ -9,7 +9,7 @@
  * 三条纪律：
  *
  *  1. **不 import `node:fs`。** 碰盘只经端口——`src/tools/` 里一旦出现一次直接
- *     读盘，工作区边界就多了一条不经 `guardWorkspacePath` 的入口。
+ *     读盘，工作区边界就多了一条不经 `guardReadPath` 的入口。
  *  2. **不新写 walker。** `WorkspaceFs.listFiles` 已经递归普通文件、不跟随符号链接、
  *     按路径排序；再写一份必然与它漂移，而漂移的表现是「某种链接能穿出去」。
  *  3. **语义对齐 POSIX 缺省，而不是对齐「常见 glob 库」。** 见下。
@@ -22,9 +22,13 @@
  *
  * 已知差异，不藏着：
  *
- *  - **正则方言**：这里用 JavaScript `RegExp`，POSIX `grep` 用 BRE。同一个 pattern
- *    在 Windows 与 Unix 上可能给出不同结果。要消灭这个分叉得把 Unix 也切过来，
- *    那是独立回归，不是让 Windows 能用的前置。
+ *  - **正则方言**：这里用 JavaScript `RegExp`。分叉已经收窄过两次（起因是一次实测：
+ *    查中文回来「unicode escape 有问题」）——POSIX 那条改用 `-E`（ERE），
+ *    而 `\uXXXX` / `\u{...}` / `\x{...}` 由**工具层**统一解码成字面字符，两条路径
+ *    拿到的是同一个模式（见 `search.ts` 的 `decodeUnicodeEscapes`）。**剩下的差异
+ *    仍然存在**：`\d` / `\w` / `\b` 与全 ASCII 码点（U+0000–U+007F）的转义在 ERE 上
+ *    不成立，在这里成立。彻底对齐要么把 Unix 切到 `-P`（不是每台机器都有），
+ *    要么在这里实现一个 ERE 子集——都是独立的一项。
  *  - **路径分隔符**：模式里的 `/` 与 `\` 都当分隔符匹配。模型产出的是 `src/*.ts`，
  *    而 Windows 上的真实路径是 `src\a.ts`；不认这一条，Windows 上带目录前缀的模式
  *    全都不命中。

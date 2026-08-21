@@ -1,14 +1,70 @@
+/**
+ * 投影机器本身：`message` 追加、`system` 顶替、`replace` 站位、出身戳。
+ *
+ * ## 为什么这里的样本换成了扩展事件
+ *
+ * `replace` 这一支在 core 里**一个生产者都没有**——唯一发它的是压缩摘要，而那条
+ * 投影规则随 `@topos/plugin-context` 搬走了；`memory.injected` 同理。可 `replace`
+ * 的**语义**（摘要站在被它顶掉的那段前缀的位置上，而不是按序号追加到末尾）是
+ * `derive.ts` 自己的东西，不是任何能力块的，因此必须在 core 里被测到。
+ *
+ * 于是这里就地注册两条**测试自己的**投影规则，走的是扩展事件的信封
+ * （`{ type: 'extension', extType, payload }`）。这比"假装某个插件的事件"诚实：
+ * core 测的是自己的机器，而不是对某个插件的投影规则做二手复述——后者一旦与插件
+ * 那边分叉，这里照样绿。顺带还多守住一件事：**扩展事件在黄金用例这条主路上是
+ * 一等公民**，与 core 自带的事件混在一起投影不出任何差别。
+ */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { deriveMessages, type ModelHistory } from '@/session/derive';
 import { openSessionLog } from '@/session/log';
-import type { ModelMessage, SessionEvent } from '@/session/types';
+import { registerModelVisibleEvent } from '@/session/model-visible';
+import type { ExtensionEvent, ModelMessage, SessionEvent } from '@/session/types';
 import { createLocalEventStore } from '@/store/local/event-store';
+import type { Disposer } from '@/registry/disposer';
 import type { StoredRecord } from '@/store/types';
+
+/** 一条"某个能力块塞进来的正文"。形态与 `work.injected` 一样：user 角色的一段文本。 */
+const NOTE = 'topos-test.note';
+/** 一条"顶掉前缀"的摘要。形态与压缩摘要一样：`replace` + 一个遮蔽边界。 */
+const DIGEST = 'topos-test.digest';
+
+function note(text: string): ExtensionEvent {
+  return { type: 'extension', extType: NOTE, payload: { text } };
+}
+
+function digest(text: string, replacesThroughSeq: number): ExtensionEvent {
+  return { type: 'extension', extType: DIGEST, payload: { text, replacesThroughSeq } };
+}
+
+let registered: Disposer[] = [];
+
+beforeAll(() => {
+  registered = [
+    registerModelVisibleEvent<ExtensionEvent>(NOTE, (event) => ({
+      kind: 'message',
+      role: 'user',
+      content: [{ kind: 'text', text: String(event.payload.text) }],
+    })),
+    registerModelVisibleEvent<ExtensionEvent>(DIGEST, (event) => ({
+      kind: 'replace',
+      role: 'user',
+      replacesThroughSeq: Number(event.payload.replacesThroughSeq),
+      content: [{ kind: 'text', text: String(event.payload.text) }],
+    })),
+  ];
+});
+
+afterAll(() => {
+  // 注册表是**进程级**的：不摘掉，同一次 vitest 里别的用例文件会看见这两条。
+  for (const off of registered.splice(0)) {
+    off();
+  }
+});
 
 /** 把事件数组当成"已落盘的一段流"，seq 从 1 开始连续——与 EventStore 的发号一致。 */
 function recorded(events: readonly SessionEvent[]): readonly StoredRecord<SessionEvent>[] {
@@ -27,7 +83,8 @@ function sourceTypes(history: ModelHistory): string[] {
 /**
  * 黄金用例：一段"当时确实发给模型"的会话。
  * 含系统提示词装配结果、用户输入、带工具调用的助手回复、工具结果、
- * 记忆注入、工作项注入，以及一条**不该进入模型**的记账事件。
+ * **某个能力块的注入**（走扩展事件信封）、工作项注入，
+ * 以及一条**不该进入模型**的记账事件。
  */
 const GOLDEN: readonly SessionEvent[] = [
   { type: 'session.started', sessionId: 'sess-1', cwd: '/w' },
@@ -40,8 +97,16 @@ const GOLDEN: readonly SessionEvent[] = [
   },
   { type: 'tool.result', callId: 'c1', name: 'read_file', output: '{"timeoutMs":5000}' },
   { type: 'session.notice', level: 'info', message: '沙箱后端 = seatbelt' },
-  { type: 'memory.injected', scope: 'workspace', text: '该项目的超时单位是毫秒。' },
-  { type: 'work.injected', text: '待办：1. 改超时 2. 跑测试', workIds: ['w1', 'w2'] },
+  note('该项目的超时单位是毫秒。'),
+  /*
+   * **第二条能力块注入**（形态与 `work.injected` 一模一样：user 角色的一段文本）。
+   *
+   * 此前这里写的就是 `work.injected` 本身；工作项外置之后它的投影规则住在
+   * `@topos/plugin-work`，core 这个进程里取不到，留着会让它被当成记账事实静默跳过。
+   * 换成同形态的扩展事件之后，这条黄金用例测的东西一个字没变——它守的是**投影链**
+   * （顺序、角色、出身戳），不是"工作项这块能力"。
+   */
+  note('待办：1. 改超时 2. 跑测试'),
   { type: 'assistant.message', text: '已改为 30000 毫秒。' },
 ];
 
@@ -74,13 +139,17 @@ describe('session/derive 模型历史投影', () => {
     const history = deriveMessages('sess-1', recorded(GOLDEN));
 
     expect(history.messages.map((message) => message.origin.seq)).toEqual([2, 3, 4, 5, 7, 8, 9]);
+    /*
+     * 扩展事件的出身戳是它的 `extType`（`projectionKeyOf`），不是信封那个
+     * `'extension'`——否则一份日志里所有能力块的注入在归因上就分不开了。
+     */
     expect(sourceTypes(history)).toEqual([
       'system.prompt',
       'user.message',
       'assistant.message',
       'tool.result',
-      'memory.injected',
-      'work.injected',
+      NOTE,
+      NOTE,
       'assistant.message',
     ]);
     expect(new Set(history.messages.map((message) => message.origin.sessionId))).toEqual(
@@ -143,7 +212,7 @@ describe('session/derive 模型历史投影', () => {
     expect(history.throughSeq).toBe(4);
   });
 
-  it('压缩摘要顶掉它覆盖的那段历史，系统提示词不受影响', () => {
+  it('replace 形态顶掉它覆盖的那段历史，系统提示词不受影响', () => {
     const history = deriveMessages(
       'sess-1',
       recorded([
@@ -151,11 +220,7 @@ describe('session/derive 模型历史投影', () => {
         { type: 'user.message', text: '第一问' },
         { type: 'assistant.message', text: '第一答' },
         { type: 'user.message', text: '第二问' },
-        {
-          type: 'compaction.summary',
-          summary: '用户问了两件事，均已回答。',
-          replacesThroughSeq: 4,
-        },
+        digest('用户问了两件事，均已回答。', 4),
         { type: 'user.message', text: '第三问' },
       ]),
     );
@@ -178,7 +243,7 @@ describe('session/derive 模型历史投影', () => {
         { type: 'user.message', text: '老问题' },
         { type: 'assistant.message', text: '老回答' },
         { type: 'user.message', text: '新问题' },
-        { type: 'compaction.summary', summary: '此前聊过一轮。', replacesThroughSeq: 3 },
+        digest('此前聊过一轮。', 3),
       ]),
     );
 

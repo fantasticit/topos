@@ -38,6 +38,13 @@ export interface RunState {
   steps: number;
   /** 已累计的 `ran-and-failed` 次数。另外两类**不进这个数**。 */
   toolFailures: number;
+  /**
+   * 「运行固定属性」类失败码各自撞了几次（`failure.ts` 的 `RUN_FIXED_FAILURE_CODES`）。
+   *
+   * **按码分别计数，不合成一个总数**：两个不同的死路各撞两次，与同一个死路撞四次，
+   * 是两回事——前者模型还在换方向，后者它已经原地打转。合成总数就分不出来了。
+   */
+  readonly runFixedFailures: Map<string, number>;
   stopReason: import('../model/types.js').ModelStopReason | undefined;
   /** 端点原样回的终止原因；只有 `stopReason === 'unknown'` 时才有值，随终态留痕。 */
   rawStopReason: string | undefined;
@@ -46,8 +53,15 @@ export interface RunState {
   failure: ToposError | undefined;
 }
 
-/** 一次性的认领源：第一次给出起始输入，之后一律为空。 */
-function oneShotClaim(input: readonly ModelVisibleEvent[]): ClaimSource {
+/**
+ * 一次性的认领源：第一次给出起始输入，之后一律为空。
+ *
+ * **转出去**是因为组合根要把「等成员」那条源接在它后面（`composition/member-claim.ts`）：
+ * `createRunState` 里 `claim` 与 `input` 是二选一的（给了 `claim` 就不看 `input`），
+ * 于是任何一条组合出来的源都必须自己先把起始输入交出来。在那边照抄一份的话，
+ * 两份"第一次给、之后为空"的语义迟早分叉。
+ */
+export function oneShotClaim(input: readonly ModelVisibleEvent[]): ClaimSource {
   let pending: readonly ModelVisibleEvent[] | undefined = input;
   return () => {
     const claimed = pending ?? [];
@@ -76,6 +90,7 @@ export function createRunState(options: LoopRunOptions): RunState {
     toolOutcomes: [],
     steps: 0,
     toolFailures: 0,
+    runFixedFailures: new Map<string, number>(),
     stopReason: undefined,
     rawStopReason: undefined,
     interrupted: false,

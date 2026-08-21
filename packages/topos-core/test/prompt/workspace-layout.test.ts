@@ -28,7 +28,7 @@ import { assemblePrompt, loadPromptSections } from '@/prompt';
 import { createNodePromptFileSystem } from '@/node/prompt-fs';
 
 /** 关掉一切能力：留下的就是恒启用的那几节。 */
-const CLOSED_OFF = promptFlagsOf({ tools: [], artifactTools: false });
+const CLOSED_OFF = promptFlagsOf({ tools: [] });
 
 async function alwaysOnText(): Promise<string> {
   const sections = await loadPromptSections(createNodePromptFileSystem(), BUILTIN_PROMPTS_DIR);

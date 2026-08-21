@@ -1,0 +1,452 @@
+import { describe, expect, it } from 'vitest';
+
+import { inspectRun } from '@/observability/inspect';
+import { foldSessionReplay } from '@/observability/replay';
+import type { ReplayEntry, SessionReplayRun } from '@/observability/types';
+import type { SessionEvent } from '@/session/types';
+import type { StoredRecord } from '@/store/types';
+
+import {
+  assistantMessage,
+  at,
+  log,
+  runModel,
+  runSettled,
+  subagentReport,
+  toolCall,
+  toolResult,
+  turnEnded,
+  turnStarted,
+  usage,
+  userMessage,
+} from './log-fixture';
+
+/** 只取某一类条目，用例里反复要。 */
+function kindsOf(run: SessionReplayRun): readonly string[] {
+  return run.entries.map((entry) => entry.kind);
+}
+
+function entryAt(run: SessionReplayRun, index: number): ReplayEntry {
+  const entry = run.entries[index];
+  if (entry === undefined) {
+    throw new Error(`第 ${index} 条条目不存在（共 ${run.entries.length} 条）`);
+  }
+  return entry;
+}
+
+function runAt(records: readonly StoredRecord<SessionEvent>[], index: number): SessionReplayRun {
+  const one = foldSessionReplay(records).runs[index];
+  if (one === undefined) {
+    throw new Error(`第 ${index} 块不存在`);
+  }
+  return one;
+}
+
+/**
+ * 一份**照实测形状**造的日志：`system.prompt` 写在 `run.model` **之前**
+ * （`composition/agent.ts` 的 `start()` 里 `recordPrompt` 排在 `recordRunModel` 前面），
+ * 每次运行一遍。用户真实日志里 seq 1..17 就是这个样子。
+ */
+function twoRunLog() {
+  return log(
+    { type: 'session.started', sessionId: 's1' },
+    { type: 'system.prompt', text: 'x'.repeat(40) },
+    runModel('r1', 'gpt-5'),
+    turnStarted(at('2026-03-01T10:00:00Z')),
+    userMessage('调研万科发展始末'),
+    { type: 'memory.injected', scope: 'workspace', text: '上次查到的东西' },
+    assistantMessage({
+      text: '我先查一下',
+      toolCalls: [toolCall('c1', 'memory_search', { q: 'a' })],
+    }),
+    toolResult({ callId: 'c1', name: 'memory_search' }),
+    turnEnded(at('2026-03-01T10:00:10Z')),
+    runSettled({
+      runId: 'r1',
+      status: 'ok',
+      steps: 2,
+      usage: usage({ inputTokens: 1000, outputTokens: 240, wallMs: 10_600 }),
+      at: at('2026-03-01T10:00:11Z'),
+    }),
+    { type: 'system.prompt', text: 'y'.repeat(50) },
+    runModel('r2', 'gpt-5-mini', 'p2'),
+    turnStarted(at('2026-03-01T10:01:00Z')),
+    userMessage('继续'),
+    assistantMessage({ toolCalls: [toolCall('c2', 'Bash')] }),
+    toolResult({ callId: 'c2', name: 'Bash', isError: true, code: 'launch-failed' }),
+    turnEnded(at('2026-03-01T10:01:05Z')),
+    runSettled({
+      runId: 'r2',
+      status: 'error',
+      steps: 1,
+      errorCode: 'TOOL_EXECUTION_IMPOSSIBLE',
+      usage: usage({ inputTokens: 20, outputTokens: 5, wallMs: 5_000 }),
+      at: at('2026-03-01T10:01:06Z'),
+    }),
+  );
+}
+
+describe('foldSessionReplay · 主分组是运行', () => {
+  it('一个会话折成它的每一次运行，收场 / 步数 / token / 耗时都从 run.settled 来', () => {
+    const replay = foldSessionReplay(twoRunLog());
+
+    expect(replay.runs.map((one) => one.runId)).toEqual(['r1', 'r2']);
+    expect(replay.runs.map((one) => one.model)).toEqual(['gpt-5', 'gpt-5-mini']);
+    expect(replay.runs.map((one) => one.profileId)).toEqual([undefined, 'p2']);
+    expect(replay.runs.map((one) => one.status)).toEqual(['ok', 'error']);
+    expect(replay.runs.map((one) => one.steps)).toEqual([2, 1]);
+    expect(replay.runs.map((one) => one.turns)).toEqual([1, 1]);
+    expect(replay.runs.map((one) => one.durationMs)).toEqual([10_600, 5_000]);
+    expect(replay.runs.map((one) => one.errorCode)).toEqual([
+      undefined,
+      'TOOL_EXECUTION_IMPOSSIBLE',
+    ]);
+    expect(replay.runs[0]?.tokens).toEqual({
+      runs: 1,
+      inputTokens: 1000,
+      outputTokens: 240,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    });
+  });
+
+  it('时间轴取块内最早 / 最晚的 at——日志里只有轮次留痕与 run.settled 带 at', () => {
+    const first = runAt(twoRunLog(), 0);
+
+    expect(first.startedAt).toBe(at('2026-03-01T10:00:00Z'));
+    expect(first.endedAt).toBe(at('2026-03-01T10:00:11Z'));
+  });
+
+  it('系统提示词写在 run.model 之前，仍然算在它引发的那次运行里', () => {
+    const replay = foldSessionReplay(twoRunLog());
+
+    // 第一块把 `session.started` 与系统提示词一起收进来：它们是这次 `start()` 写的。
+    expect(kindsOf(replay.runs[0] as SessionReplayRun).slice(0, 3)).toEqual([
+      'other',
+      'system-prompt',
+      'user',
+    ]);
+    // 第二次运行同理——不然每次运行前面都会挂一块「没有运行标记」的碎片。
+    expect(kindsOf(replay.runs[1] as SessionReplayRun)[0]).toBe('system-prompt');
+    expect(replay.runs).toHaveLength(2);
+  });
+
+  it('轮次留痕只计进「几步」，不占条目；条目里也没有运行边界那两条', () => {
+    const first = runAt(twoRunLog(), 0);
+
+    expect(kindsOf(first)).toEqual(['other', 'system-prompt', 'user', 'memory', 'assistant']);
+  });
+
+  /**
+   * **缝里的轮次留痕不算这次运行的步数，但必须看得见。**
+   *
+   * 一块比 `segments.ts` 划的那一段往前多含一道缝（系统提示词写在 `run.model` 之前）。
+   * 「几步」如果照整块数，同一个 `runId` 在回放页与明细页上就会显示不同的轮次——
+   * 而那正是本 change 一直在防的「两份真相」，且没有任何东西会报错。
+   *
+   * 另一半同样要钉：不计进步数**不等于**可以丢掉。缝里出现轮次留痕本身就是日志坏了的
+   * 证据，它得以一条普通留痕的形态露在条目里。
+   */
+  it('缝里的轮次留痕不计进步数，但照样占一条条目', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      turnStarted(at('2026-03-01T10:00:00Z')),
+      runSettled({ runId: 'r1' }),
+      // 收场之后、下一次 `run.model` 之前——这一条落在缝里。
+      turnStarted(at('2026-03-01T10:00:30Z')),
+      runModel('r2', 'gpt-5'),
+      turnStarted(at('2026-03-01T10:01:00Z')),
+      runSettled({ runId: 'r2' }),
+    );
+    const second = runAt(records, 1);
+
+    expect(second.runId).toBe('r2');
+    expect(second.turns).toBe(1);
+    expect(second.turns).toBe(inspectRun({ records }, 'r2')?.turns);
+    // 丢不得：它是日志坏了的现场证据。
+    expect(second.entries.map((entry) => [entry.kind, entry.seq])).toEqual([['notice', 4]]);
+  });
+
+  it('「几轮」与 inspectRun 是同一个数字——分段只有一份真相（design D3）', () => {
+    const records = twoRunLog();
+    const replay = foldSessionReplay(records);
+
+    for (const one of replay.runs) {
+      const detail = inspectRun({ records }, one.runId as string);
+      expect(detail?.turns).toBe(one.turns);
+      expect(detail?.toolCalls.map((call) => call.callId)).toEqual(
+        toolCallsOf(one).map((call) => call.callId),
+      );
+      expect(detail?.toolCalls.map((call) => call.outcome)).toEqual(
+        toolCallsOf(one).map((call) => call.outcome),
+      );
+    }
+  });
+});
+
+/** 一块里全部的工具调用，按发起顺序。 */
+function toolCallsOf(run: SessionReplayRun) {
+  return run.entries.flatMap((entry) => (entry.kind === 'assistant' ? entry.toolCalls : []));
+}
+
+describe('foldSessionReplay · 工具调用与结果按 callId 配对', () => {
+  it('配上的带结果状态、错误码与输出字数，并指回结果那一条', () => {
+    const second = runAt(twoRunLog(), 1);
+    const [call] = toolCallsOf(second);
+
+    expect(call?.name).toBe('Bash');
+    expect(call?.outcome).toBe('error');
+    expect(call?.code).toBe('launch-failed');
+    expect(call?.resultSeq).toBe(16);
+  });
+
+  it('入参原样带上——「Skill ✓ research」这一栏没有它就写不出来', () => {
+    const [call] = toolCallsOf(runAt(twoRunLog(), 0));
+
+    expect(call?.input).toEqual({ q: 'a' });
+  });
+
+  it('调了没结果：outcome 整个缺席，不是 ok 也不是 error', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      assistantMessage({ toolCalls: [toolCall('c1', 'Bash'), toolCall('c2', 'Glob')] }),
+      toolResult({ callId: 'c2', name: 'Glob' }),
+      runSettled({ runId: 'r1' }),
+    );
+
+    const calls = toolCallsOf(runAt(records, 0));
+    expect(calls.map((call) => call.callId)).toEqual(['c1', 'c2']);
+    expect(calls.map((call) => call.outcome)).toEqual([undefined, 'ok']);
+  });
+
+  it('有结果没调用：单独占一条条目，绝不静默丢掉', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      toolResult({ callId: 'ghost', name: 'Bash', isError: true, code: 'launch-failed' }),
+      runSettled({ runId: 'r1' }),
+    );
+
+    const entry = entryAt(runAt(records, 0), 0);
+    expect(entry.kind).toBe('orphan-tool-result');
+    expect(entry).toMatchObject({ callId: 'ghost', name: 'Bash', code: 'launch-failed' });
+  });
+});
+
+describe('foldSessionReplay · 没有记账的那些形态', () => {
+  it('没有 run.settled：token / 收场 / 步数 / 耗时整个缺席，而不是一堆 0（design D8）', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      turnStarted(at('2026-03-01T10:00:00Z')),
+      userMessage('嗨'),
+    );
+
+    const one = runAt(records, 0);
+    expect(one.runId).toBe('r1');
+    expect(one.tokens).toBeUndefined();
+    expect(one.status).toBeUndefined();
+    expect(one.steps).toBeUndefined();
+    expect(one.durationMs).toBeUndefined();
+    expect(one.warnings.map((warning) => warning.issue)).toEqual(['unsettled']);
+  });
+
+  it('整份日志一条 run.model 都没有（老日志）：仍然折得出一块，内容一条不少', () => {
+    const records = log(
+      { type: 'system.prompt', text: 'p' },
+      turnStarted(at('2026-03-01T10:00:00Z')),
+      userMessage('嗨'),
+      assistantMessage({ text: '在' }),
+      turnEnded(at('2026-03-01T10:00:03Z')),
+    );
+
+    const replay = foldSessionReplay(records);
+    expect(replay.runs).toHaveLength(1);
+    const one = replay.runs[0] as SessionReplayRun;
+    expect(one.runId).toBeUndefined();
+    expect(one.tokens).toBeUndefined();
+    expect(one.turns).toBe(1);
+    expect(kindsOf(one)).toEqual(['system-prompt', 'user', 'assistant']);
+    // 没有 `run.model` 就没有「这次运行没收场」可言——它压根没开过。
+    expect(one.warnings).toEqual([]);
+  });
+
+  it('只有后半截（宿主只递了 run.settled）：收场与 token 照给，模型名缺席', () => {
+    const records = log(
+      userMessage('嗨'),
+      runSettled({ runId: 'r1', usage: usage({ inputTokens: 7 }) }),
+    );
+
+    const one = runAt(records, 0);
+    expect(one.runId).toBe('r1');
+    expect(one.model).toBeUndefined();
+    expect(one.tokens?.inputTokens).toBe(7);
+    expect(one.warnings).toEqual([]);
+  });
+
+  it('末尾还有事件却没有下一次运行：单独一块，runId 缺席', () => {
+    const records = log(runModel('r1', 'gpt-5'), runSettled({ runId: 'r1' }), {
+      type: 'system.prompt',
+      text: 'p',
+    });
+
+    const replay = foldSessionReplay(records);
+    expect(replay.runs.map((one) => one.runId)).toEqual(['r1', undefined]);
+    expect(kindsOf(replay.runs[1] as SessionReplayRun)).toEqual(['system-prompt']);
+  });
+});
+
+describe('foldSessionReplay · 并发前提被打破时（design D3）', () => {
+  it('同一 runId 重开：取最近一段，并报 reopened', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      userMessage('第一次'),
+      runModel('r1', 'gpt-5'),
+      userMessage('第二次'),
+      runSettled({ runId: 'r1' }),
+    );
+
+    const replay = foldSessionReplay(records);
+    const last = replay.runs[replay.runs.length - 1] as SessionReplayRun;
+    expect(last.runId).toBe('r1');
+    expect(last.warnings.map((warning) => warning.issue)).toContain('reopened');
+  });
+
+  it('段内插进别的 runId：数字照给，但把这件事报出来', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      runModel('r2', 'gpt-5'),
+      userMessage('谁的？'),
+      runSettled({ runId: 'r1' }),
+      runSettled({ runId: 'r2' }),
+    );
+
+    const first = runAt(records, 0);
+    expect(first.runId).toBe('r1');
+    expect(first.warnings.filter((one) => one.issue === 'overlapping')).toEqual([
+      { issue: 'overlapping', seq: 2, otherRunId: 'r2' },
+    ]);
+  });
+
+  it('首尾相接不算并发，一条警告都不报', () => {
+    const replay = foldSessionReplay(twoRunLog());
+
+    expect(replay.runs.flatMap((one) => one.warnings)).toEqual([]);
+  });
+});
+
+describe('foldSessionReplay · 分块是一个划分，没有任何一条被静默丢掉', () => {
+  it('条目 + 运行边界 + 段内轮次留痕，加起来恰好是日志条数', () => {
+    const records = log(
+      { type: 'session.started', sessionId: 's1' },
+      { type: 'system.prompt', text: 'p' },
+      runModel('r1', 'gpt-5'),
+      turnStarted(at('2026-03-01T10:00:00Z')),
+      userMessage('嗨'),
+      { type: 'memory.injected', scope: 'session', text: 'm' },
+      { type: 'work.injected', text: 'w', workIds: ['w1'] },
+      assistantMessage({ text: '在', toolCalls: [toolCall('c1', 'Read')] }),
+      toolResult({ callId: 'c1', name: 'Read' }),
+      subagentReport({ subagentId: 'a1', expert: 'research' }),
+      { type: 'compaction.summary', summary: 's', replacesThroughSeq: 3 },
+      {
+        type: 'compaction.started',
+        compactionId: 'k1',
+        lifecycleId: 'l1',
+        candidateSeq: 1,
+        throughSeq: 2,
+        instruction: 'i',
+      },
+      { type: 'compaction.finished', compactionId: 'k1', outcome: 'completed', summarySeq: 11 },
+      {
+        type: 'session.notice',
+        level: 'warn',
+        message: '端点降级',
+        code: 'topos.model.stream-degraded',
+      },
+      turnEnded(at('2026-03-01T10:00:09Z')),
+      runSettled({ runId: 'r1' }),
+    );
+
+    const replay = foldSessionReplay(records);
+    const entries = replay.runs.reduce((sum, one) => sum + one.entries.length, 0);
+    const pairedResults = 1;
+    const boundaries = 2;
+    const turnNotices = 2;
+
+    expect(replay.events).toBe(records.length);
+    expect(entries + pairedResults + boundaries + turnNotices).toBe(records.length);
+  });
+
+  it('认不出的记账事件走 other 那一档，原样带上事件类型', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'session.forked', parentSessionId: 'p', parentSeq: 3, seedCount: 1 },
+      runSettled({ runId: 'r1' }),
+    );
+
+    expect(entryAt(runAt(records, 0), 0)).toEqual({
+      kind: 'other',
+      seq: 2,
+      eventType: 'session.forked',
+    });
+  });
+
+  /**
+   * **逃生舱对新增的会话事件同样成立**（协议次版本 15 的 `member.wakeup`）。
+   *
+   * 这一条守的是"老端收到新事件不崩"那条兼容承诺：`entryOf` 没有为它开分支，
+   * 于是它落进 `default`，变成一条带类型名的 `other`——这正是一个**没听说过
+   * `member.wakeup` 的旧版本**会走的同一条路。断言写成整条条目而不是"不抛错"：
+   * 后者在这一档退化成"整条消失"时照样绿，而整条消失才是最难发现的那种坏。
+   */
+  it('新增的 member.wakeup 也走 other 那一档——老端接得住，不崩也不消失', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      {
+        type: 'member.wakeup',
+        text: '成员「撰稿」已收场：工作项 w1 进了 done。',
+        member: '撰稿',
+        workItemId: 'w1',
+        status: 'completed',
+      },
+      runSettled({ runId: 'r1' }),
+    );
+
+    expect(entryAt(runAt(records, 0), 0)).toEqual({
+      kind: 'other',
+      seq: 2,
+      eventType: 'member.wakeup',
+    });
+  });
+
+  it('各类消息的正文与要点都带得出来', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      { type: 'memory.injected', scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
+      { type: 'work.injected', text: '待办', workIds: ['w1', 'w2'] },
+      {
+        type: 'user.message',
+        text: '看这张图',
+        attachments: [{ locator: { kind: 'blob', id: 'b1' } as never }],
+      },
+      subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
+      { type: 'compaction.summary', summary: '摘要', replacesThroughSeq: 2 },
+      runSettled({ runId: 'r1' }),
+    );
+
+    const one = runAt(records, 0);
+    expect(one.entries).toEqual([
+      { kind: 'memory', seq: 2, scope: 'workspace', text: '记忆', source: 'MEMORY.md' },
+      { kind: 'work', seq: 3, text: '待办', workIds: ['w1', 'w2'] },
+      { kind: 'user', seq: 4, text: '看这张图', attachments: 1 },
+      {
+        kind: 'subagent-report',
+        seq: 5,
+        text: '',
+        subagentId: 'a1',
+        status: 'failed',
+        expert: 'research',
+      },
+      { kind: 'compaction-summary', seq: 6, text: '摘要', replacesThroughSeq: 2 },
+    ]);
+  });
+});

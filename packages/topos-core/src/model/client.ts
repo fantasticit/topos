@@ -16,6 +16,7 @@ import type { Usage } from '../protocol/events.js';
 import type { ModelMessage } from '../session/types.js';
 
 import { CACHE_TELEMETRY_KEYS, cacheTelemetryFields, type CacheAssembler } from './cache.js';
+import type { ModelRateLimiter, RateLimitQueueInfo } from './rate-limit.js';
 import { accumulateUsage, finalizeResult } from './result.js';
 import { callWithRetry, type RetryAttemptInfo, type RetryOptions } from './retry.js';
 import { createDeliveryTracker, readModelStream, type DeliveryTracker } from './stream.js';
@@ -46,6 +47,21 @@ export const MODEL_TELEMETRY_KEYS = [
   'topos.model.stop_reason',
   'topos.model.input_tokens',
   'topos.model.output_tokens',
+  /**
+   * 这次调用一共在限流闸前排了多久（毫秒，含各次重试的排队）。
+   *
+   * **没装闸时恒为 0，而不是缺席**：缺席的话，"没配限流"与"配了但从没排过队"
+   * 在监控里不可分——而这两件事的下一步完全不同（前者要去配额度，后者说明额度够用）。
+   */
+  'topos.model.rate_limit_wait_ms',
+  /**
+   * 这次调用被砍掉了几条历史。
+   *
+   * **没砍时恒为 0，而不是缺席**：与上一条同一条理由——缺席的话，"从来没撞过上限"
+   * 与"撞过并且悄悄砍掉了一半对话"在监控里不可分，而后者正是用户口中
+   * 「模型怎么突然忘了前面说的话」。
+   */
+  'topos.model.history_trimmed',
   ...CACHE_TELEMETRY_KEYS,
 ] as const;
 
@@ -57,6 +73,14 @@ export interface ModelClientOptions {
   readonly retry?: RetryOptions | undefined;
   /** 提示词缓存装配器。不传即不启用缓存断点。 */
   readonly cache?: CacheAssembler | undefined;
+  /**
+   * 请求限流闸。**不传即不限流**，行为与从前一字不差（本包不猜额度，见 `rate-limit.ts`）。
+   *
+   * 传的是**一个实例**而不是一个数字，这一点是本机制的全部要害：额度是端点上的一份
+   * 共享资源，所以"共享"必须是同一个对象。给数字的话，每个子代理各按那个数造一个闸，
+   * 四个子代理就把 15/min 变成 4 × 15/min——那正是要治的病。
+   */
+  readonly rateLimiter?: ModelRateLimiter | undefined;
 }
 
 export interface ModelCallOptions {
@@ -91,6 +115,43 @@ export interface ModelClient {
   call(request: ModelCallRequest, options?: ModelCallOptions): Promise<ModelCallOutcome>;
 }
 
+/**
+ * 一次历史裁剪到底砍掉了什么。
+ *
+ * **按对象身份取差集**，不去复算"从哪一头砍了几条"：裁剪函数是**调用方注入的**
+ * （`ModelCallOptions.trimHistory`），本模块对它下刀的位置没有任何知情权。照着
+ * `loop/history.ts` 今天的做法反推，等于把一份实现细节抄成第二份判据——那两份迟早
+ * 不一样，而不一样的时候留痕会安静地报出一段错的序号。
+ *
+ * 序号跨度是**指回去的那根手指**：被砍掉的内容仍然躺在会话日志里（日志只追加），
+ * 每条模型消息都带着自己的出身序号。只说"砍过"而不说砍的是哪一段，事后仍然拼不回
+ * 「模型那一步到底看到了什么」。
+ */
+interface HistoryTrim {
+  readonly dropped: number;
+  readonly kept: number;
+  /** 被砍掉那几条的日志序号跨度。一条都数不出出身时两者都缺省。 */
+  readonly fromSeq: number | undefined;
+  readonly throughSeq: number | undefined;
+}
+
+function historyTrimOf(
+  before: readonly ModelMessage[],
+  after: readonly ModelMessage[],
+): HistoryTrim {
+  const survivors = new Set<ModelMessage>(after);
+  const seqs = before
+    .filter((message) => !survivors.has(message))
+    .map((message) => message.origin?.seq)
+    .filter((seq): seq is number => typeof seq === 'number');
+  return {
+    dropped: before.length - after.length,
+    kept: after.length,
+    fromSeq: seqs.length === 0 ? undefined : Math.min(...seqs),
+    throughSeq: seqs.length === 0 ? undefined : Math.max(...seqs),
+  };
+}
+
 interface CallState {
   messages: readonly ModelMessage[];
   streaming: boolean;
@@ -99,10 +160,87 @@ interface CallState {
   /** 缓存是**试过之后被端点拒绝**才关掉的（与"压根没开缓存"不是一回事）。 */
   cacheDegraded: boolean;
   plan: AssembledCache | undefined;
+  /** 历史被砍过一次的话，砍掉了什么。没砍就是 `undefined`。 */
+  historyTrim: HistoryTrim | undefined;
   messageId: string | undefined;
   attempts: number;
+  /** 本次调用在闸前一共排了多久（含各次重试的排队）。 */
+  rateLimitWaitMs: number;
   readonly delivery: DeliveryTracker;
   readonly retries: RetryAttemptInfo[];
+  /** 过闸。**一个客户端一份**，因此判重状态跨得过同一次运行里的多次调用。 */
+  readonly gate: QueueGate;
+}
+
+/** 取一个额度位，返回排了多久。没装闸时恒为 0 且不做任何事。 */
+type QueueGate = (signal: AbortSignal | undefined) => Promise<number>;
+
+function queueNoticeMessage(info: RateLimitQueueInfo): string {
+  return (
+    `模型请求正在限流闸前排队：额度为每 ${info.windowMs} 毫秒 ${info.limit} 次，` +
+    `本次预计等待 ${info.waitMs} 毫秒。并发的子代理与团队成员共享同一份额度，` +
+    '队列越长每个请求等得越久。同一轮拥塞只提示这一次。'
+  );
+}
+
+/**
+ * 造一个过闸函数，附带"这一轮拥塞说过没有"的判重。
+ *
+ * **判重挂在客户端而不是闸上**，尽管闸是共享的：事件出口是每个客户端各自的，而子代理
+ * 那一份被刻意掐掉了（`composition/subagent.ts`）。判重若挂在共享的闸上，就会出现
+ * "拥塞的第一个恰好是子代理 → 那条通知发进了空出口 → 用户什么也看不到"的形态。
+ *
+ * 判重的复位条件是**一次没排队的放行**：那说明拥塞过去了，下一次再堵是新的一轮，
+ * 值得再说一次。不复位的话，一个跑几小时的会话只会在最开头说一次。
+ */
+function createQueueGate(client: ModelClientOptions): QueueGate {
+  let announced = false;
+  return async (signal: AbortSignal | undefined): Promise<number> => {
+    const limiter = client.rateLimiter;
+    if (limiter === undefined) {
+      return 0;
+    }
+    const waited = await limiter.acquire({
+      signal,
+      onQueued: (info) => {
+        if (announced) {
+          return;
+        }
+        announced = true;
+        client.events?.({
+          type: 'notice',
+          level: 'warn',
+          code: 'MODEL_RATE_LIMIT_WAIT',
+          message: queueNoticeMessage(info),
+        });
+      },
+    });
+    if (waited === 0) {
+      announced = false;
+    }
+    return waited;
+  };
+}
+
+/**
+ * 裁剪那一条留痕的正文。**说人话，并且指得回去。**
+ *
+ * 用户看到的现象是「模型怎么突然忘了前面说的话」，所以这句话要先回答"发生了什么、
+ * 丢了什么"；序号跨度则是给排障与重放用的手指——被砍掉的内容一个字节都没少，
+ * 只是这一步的模型没看到，照着那段序号在日志里就能原样翻出来。
+ */
+function historyTrimMessage(trim: HistoryTrim): string {
+  const span =
+    trim.fromSeq === undefined || trim.throughSeq === undefined
+      ? '（这几条没带出身序号，指不回具体位置）'
+      : `（会话日志序号 ${trim.fromSeq} 到 ${trim.throughSeq}）`;
+  return (
+    `本次请求超出端点的上下文上限，已砍掉较早的 ${trim.dropped} 条历史${span}重发，` +
+    `模型这一步只看到剩下的 ${trim.kept} 条。被砍掉的内容仍原样留在会话日志里，` +
+    '一个字节都没丢；丢的是模型对那一段对话的记忆——它接下来可能重复问已经问过的事、' +
+    '或者忘记先前定下的口径。要根治得压缩历史或换一个窗口更大的模型，' +
+    '本次裁剪只是让这一步发得出去。'
+  );
 }
 
 /**
@@ -122,6 +260,13 @@ function degradationsOf(state: CallState): readonly ModelDegradation[] {
       message:
         '本次模型调用降级为非流式。流式是默认路径：超过十分钟的非流式请求会被上游拒绝，' +
         '长期停在这条路上的端点应当尽快修复或更换。',
+    });
+  }
+  if (state.historyTrim !== undefined) {
+    list.push({
+      kind: 'history',
+      code: codeFor('trim-history'),
+      message: historyTrimMessage(state.historyTrim),
     });
   }
   if (state.cacheDegraded) {
@@ -217,6 +362,12 @@ async function attemptOnce(
   attempt: number,
 ): Promise<ModelCallResult> {
   state.attempts = attempt;
+  /*
+   * **过闸在这里，不在 `call()` 那一层**：端点数的是它收到的请求数，退避重发的那一次
+   * 它照样算。用户实测那条错误就是这个形状——`quota: 15` 而 `used: 31`。
+   * 闸放在 `call()` 上的话，一次撞了 429 的调用会连着重发五次而一次都不排队。
+   */
+  state.rateLimitWaitMs += await state.gate(call.signal);
   state.plan =
     client.cache !== undefined && client.cache.enabled
       ? client.cache.assemble({
@@ -288,6 +439,8 @@ function createAdapters(
       if (trimmed === undefined || trimmed.length >= state.messages.length) {
         return false;
       }
+      // **趁两份历史都还在手上记账**：换完之后就再也算不出砍掉的是哪几条了。
+      state.historyTrim = historyTrimOf(state.messages, trimmed);
       state.messages = trimmed;
       // 裁剪必然让缓存前缀短掉一截，这是一次**已知且合法**的失效：显式重设基线，
       // 否则下一次装配会把它当成"有人删了历史前部"而拒绝。
@@ -326,6 +479,8 @@ function retryNotice(client: ModelClientOptions, info: RetryAttemptInfo): void {
 }
 
 export function createModelClient(client: ModelClientOptions): ModelClient {
+  // 一个客户端一份：判重要跨得过多次调用（见 `createQueueGate`）。
+  const gate = createQueueGate(client);
   return {
     async call(request: ModelCallRequest, call: ModelCallOptions = {}): Promise<ModelCallOutcome> {
       if (client.transport.stream === undefined && client.transport.complete === undefined) {
@@ -343,10 +498,13 @@ export function createModelClient(client: ModelClientOptions): ModelClient {
         cacheApplied: client.cache?.enabled ?? false,
         cacheDegraded: false,
         plan: undefined,
+        historyTrim: undefined,
         messageId: undefined,
         attempts: 0,
+        rateLimitWaitMs: 0,
         delivery: createDeliveryTracker(),
         retries: [],
+        gate,
       };
 
       const result = await callWithRetry(
@@ -376,6 +534,10 @@ export function createModelClient(client: ModelClientOptions): ModelClient {
         'topos.model.stop_reason': result.stopReason,
         'topos.model.input_tokens': result.usage.inputTokens,
         'topos.model.output_tokens': result.usage.outputTokens,
+        'topos.model.rate_limit_wait_ms': state.rateLimitWaitMs,
+        // design D2 要求降级在**日志与遥测**里都留痕。日志那一半在 `loop/step.ts`，
+        // 这里是遥测那一半：0 与 >0 的差别就是"这一步模型少看了几条"。
+        'topos.model.history_trimmed': state.historyTrim?.dropped ?? 0,
         ...cacheTelemetryFields({
           enabled: state.cacheApplied,
           cache: state.plan,

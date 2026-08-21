@@ -7,33 +7,32 @@
  * **本文件不 import 任何 `node:` 内置**，也就没有落盘与起进程的能力——
  * 由 `test/preview/dependency-audit.test.ts` 机检。
  */
-import type { Artifact } from '../artifact/types.js';
-import type { ArtifactBlobReader } from '../artifact/ports.js';
-
 import type {
   ArtifactPreview,
+  PreviewBlobReader,
   PreviewDescriptor,
   PreviewInput,
   PreviewOutcome,
   PreviewProvider,
+  PreviewSubject,
 } from './types.js';
 
 export interface PreviewSeamOptions {
   /** 按登记顺序选取，**先声明支持的先用**——不去比谁"更合适"，那是猜。 */
   readonly providers?: readonly PreviewProvider[] | undefined;
   /** 取内容用的对象库。不给即提供方拿不到内容，随即降级。 */
-  readonly blobs?: ArtifactBlobReader | undefined;
+  readonly blobs?: PreviewBlobReader | undefined;
 }
 
 export interface PreviewSeam {
   /** 已登记的提供方名，供宿主自查这套装配到底接了什么。 */
   readonly providers: readonly string[];
   /** 生成预览。**永不抛异常**：降级形态是可用状态，不是缺陷。 */
-  preview(artifact: Artifact): Promise<PreviewOutcome>;
+  preview(artifact: PreviewSubject): Promise<PreviewOutcome>;
 }
 
 /** 降级形态：四项全部来自元数据，一个字节的内容都不用读。 */
-function descriptorOf(artifact: Artifact): PreviewDescriptor {
+function descriptorOf(artifact: PreviewSubject): PreviewDescriptor {
   return {
     kind: artifact.kind,
     mediaType: artifact.mediaType,
@@ -91,7 +90,7 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function inputOf(artifact: Artifact, blobs: ArtifactBlobReader | undefined): PreviewInput {
+function inputOf(artifact: PreviewSubject, blobs: PreviewBlobReader | undefined): PreviewInput {
   return {
     locator: artifact.locator,
     mediaType: artifact.mediaType,
@@ -113,7 +112,7 @@ export function createPreviewSeam(options: PreviewSeamOptions = {}): PreviewSeam
   return Object.freeze({
     providers: providers.map((provider) => provider.name),
 
-    async preview(artifact: Artifact): Promise<PreviewOutcome> {
+    async preview(artifact: PreviewSubject): Promise<PreviewOutcome> {
       const descriptor = descriptorOf(artifact);
       const selected = selectProvider(providers, artifact.mediaType);
       if (selected.provider === undefined) {

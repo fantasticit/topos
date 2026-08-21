@@ -17,93 +17,37 @@
  *  4. **运行索引由本层登记。** 运行标识只活在在途的帧头与 `run.started` 里，
  *     不落任何持久记录；不在这里登记，每个宿主就得自建一份互不相通的索引。
  */
-import path from 'node:path';
-
-import { DEFAULT_OUTPUT_DIRNAME, collectOutputDir } from '../artifact/collect.js';
-import {
-  attachAutoCompaction,
-  attachContextPressure,
-  attachSpillPolicy,
-} from '../context/index.js';
-import { injectWorkView, reclaimOrphanJobs } from '../work/index.js';
-import { deriveMessages } from '../session/index.js';
-import { AGENT_PRE_STEP, AGENT_TURN_STOPPING } from '../loop/events.js';
-import {
-  createCacheAssembler,
-  createModelClient,
-  type CacheAssemblerOptions,
-} from '../model/index.js';
+import type { SandboxMode } from '../exec/index.js';
+import type { CacheAssemblerOptions } from '../model/index.js';
 import type {
   ModelClient,
+  ModelRateLimiter,
   ModelTelemetrySink,
   ModelTransport,
   RetryOptions,
 } from '../model/index.js';
 import type { PromptContext } from '../prompt/index.js';
 import { recordSystemPrompt } from '../prompt/index.js';
-import { runAgentLoop } from '../loop/index.js';
+import { oneShotClaim, runAgentLoop } from '../loop/index.js';
 import type { ClaimSource, LoopRunResult, ToolKindResolver } from '../loop/index.js';
-import { combineDisposers, type Disposer } from '../registry/index.js';
 import { createApprovalGate } from '../security/index.js';
 import type { ApprovalGate, BoundaryGuard, PermissionResponder } from '../security/index.js';
 import type { InvariantOptions } from '../session/index.js';
 import type { ModelVisibleEvent } from '../session/index.js';
 
-import { announcedArtifacts } from './artifacts.js';
-import { attachMemoryInjection, createMemoryStoreFor } from './memory.js';
-import { CompositionError } from './errors.js';
+import { installAgentExtensions, type AgentExtension } from './agent-extensions.js';
+import { attachRunInterceptors } from './interceptors.js';
+import { modelClientOf } from './model-client.js';
 import { assertActive } from './lifecycle.js';
 import type { RunContext } from './run.js';
-import {
-  createToolSuite,
-  createWorkStoreFor,
-  type ToolSuite,
-  type ToolSuiteConfig,
-} from './tools.js';
+import { createToolSuite, type ToolSuite, type ToolSuiteConfig } from './tools.js';
 import { instantiateExpertTools } from '../expert/index.js';
 import { CONTEXT_TOOL_NAMES } from '../tools/index.js';
 
 import { assembleAgentPrompt } from './prompt-sections.js';
-import { expertCatalogOf, skillCatalogOf } from './catalog.js';
 import { promptFlagsOf } from './prompt-flags.js';
+import { promptVarsOf } from './prompt-vars.js';
 import { BUILTIN_OPTIONAL_PROMPTS_DIR } from './prompts.js';
-import { createSubagentSuite, type SubagentSuiteConfig } from './subagent-suite.js';
-import {
-  deliverPendingReports,
-  type ReportInbox,
-  type SubagentRegistry,
-} from '../subagent/index.js';
-
-/**
- * 上下文管理的装配配置。**整块可缺省即整块不装**——不给上限就没有任何一条策略会说话。
- *
- * `mode` **必填、无缺省**：压缩会改写模型看到的历史，这是个宿主必须自己做的决定。
- * 替它选 `auto`，用户会在某天发现自己的对话被悄悄折叠了；替它选 `notify`，
- * 长任务会照旧撞上限而死。两种默认都是替宿主背锅。
- */
-export interface AgentContextConfig {
-  /**
-   * 上下文上限（token）。**只能由部署方给**：兼容端点既不在请求前告知窗口，
-   * 也不随响应回传，它只存在于模型文档里。本包不猜，也不内置「模型名 → 上限」表——
-   * 那种表换模型时会静默过期，而过期的上限比没有上限更危险。
-   */
-  readonly limitTokens: number;
-  /** `auto` = 越阈就压；`notify` = 只发提醒，压不压由宿主决定。 */
-  readonly mode: 'auto' | 'notify';
-  /**
-   * 运行时实例标识（一个进程/一次运行时实例一个）。锁据它判定未闭合的压缩
-   * 是「正在进行」还是「孤儿」，因此**多实例部署下必须逐实例不同**。
-   * 由调用方给而不是本层生成：组合根不该为此依赖 `node:crypto`。
-   */
-  readonly lifecycleId: string;
-  /** 自动压缩的触发比例，缺省 `DEFAULT_AUTO_COMPACT_THRESHOLD`。 */
-  readonly threshold?: number | undefined;
-  /** 提醒的档位（可多档），缺省 `DEFAULT_PRESSURE_THRESHOLDS`。 */
-  readonly thresholds?: readonly number[] | undefined;
-  readonly keepRecentEvents?: number | undefined;
-  /** 生成摘要用的模型，缺省与主对话同一个。摘要是便宜活，换个小模型很常见。 */
-  readonly summaryModel?: string | undefined;
-}
 
 export interface AgentConfig extends ToolSuiteConfig {
   /** 端点上的模型名，原样透传给传输层。 */
@@ -112,6 +56,21 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly transport?: ModelTransport | undefined;
   readonly telemetry?: ModelTelemetrySink | undefined;
   readonly retry?: RetryOptions | undefined;
+  /**
+   * 模型请求的限流闸。**不给即不限流**（撞了仍走重试，行为与从前一字不差）——
+   * 本包不猜额度，理由与上下文上限一字不差（那一条现在住在 `@topos/plugin-context`）：不同端点、
+   * 不同套餐的 RPM 不同，且只写在各家文档里，猜出来的表换端点那天会静默过期。
+   *
+   * 收的是**一个实例**而不是一个数字，这一点是整条机制的要害：额度是端点上的一份
+   * 共享资源，因此"共享"必须是同一个对象。子代理（`childAgentConfig`）与团队成员
+   * （`memberAgentConfig`）都靠 `...base` 把它原样带下去，于是父子、成员之间共用
+   * 同一份额度；给数字的话，每一次 `createAgent` 各造一个闸，四个子代理就把
+   * 15/min 变成 4 × 15/min——限了等于没限。
+   *
+   * 想让整个进程共用一份，就在宿主那边造一次、交给所有运行；想让每个任务各领一份，
+   * 就每个任务造一个。**这个范围由部署方划**，本层不替它决定。
+   */
+  readonly rateLimiter?: ModelRateLimiter | undefined;
   /** 提示词缓存。缺省启用三处断点；`false` 表示整体关掉（端点明确不支持时）。 */
   readonly cache?: CacheAssemblerOptions | false | undefined;
   /** 边界判定器。**不给即没有任何调用需要审批**（design D7）。 */
@@ -134,7 +93,8 @@ export interface AgentConfig extends ToolSuiteConfig {
          * 为什么判定在这里而不是调用方先裁好再传：工具表是分槽拼起来的
          * （`createToolSuite` 之后还要追加子代理面），调用方手里那份是**第一个槽**，
          * 裁它只裁掉了八分之一。实测过的形态：只读专家白名单只有 `Read`，最终拿到
-         * 8 个工具，含 `artifact_publish` 与 `subagent_start`。
+         * 8 个工具，含 `artifact_publish` 与 `subagent_start`（两者今天都由插件贡献，
+         * 而那条路同样绕过第一个槽）。
          */
         readonly toolNames?: readonly string[] | undefined;
       }
@@ -152,19 +112,24 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;
   /**
-   * 约定输出目录（相对工作区根），缺省 `out`。
+   * **派生运行的扩展点**（`composition/agent-extensions.ts`）。
    *
-   * 轮次结束时扫描它，其中的文件成为产物。给 `false` 即完全关掉自动收录——
-   * 那意味着模型只能靠 `artifact_publish` 显式交付，摩擦更高但噪声更低。
+   * 与 `toolExtensions` 的差别只有一条，而那一条是要害：**它在工具面装好之后、
+   * 专家白名单裁剪之前求值一次**，因此它交出来的东西可以同时是工具**和**钩子
+   * （拦截器 / 起跑前 / 认领源 / 收场），且全部闭着同一个实例。工具贡献那个口子
+   * 站不到这个点上——它在 `createToolSuite` 内部求值，那时 suite 还不存在。
+   *
+   * **做成配置字段而不是全局注册表**，理由与工具一致（`@topos/core/extension`
+   * 的文件头写着）：它贡献的工具要受专家白名单裁剪，而白名单是**按运行**的；
+   * 做成全局注册表就等于让"这次运行有哪些工具"从配置里答不出来。
+   *
+   * **随 `...base` 一层层传下去**，与 `toolExtensions` / `extensions` 同一条路：
+   * 派生出去的运行（子代理、团队成员）拿到同一批扩展。这不需要额外的裁剪——
+   * **每条扩展按自己的配置决定装不装**，而派生配置里该关的东西早就关掉了
+   * （`childAgentConfig` 清 `work`、`memberAgentConfig` 与它都清 `members`）。
+   * 靠"别继承"来关一块能力是第二处判定，而两处判定必然漂移。
    */
-  readonly outputDir?: string | false | undefined;
-  /** 上下文管理（提醒与自动压缩）。不给即两条策略都不装。 */
-  readonly context?: AgentContextConfig | undefined;
-  /**
-   * 子代理面。**不给即整块不装**——多一个执行世界就多一份沙箱策略、多一套成本，
-   * 那是部署方要显式选择的东西。
-   */
-  readonly subagent?: SubagentSuiteConfig | undefined;
+  readonly agentExtensions?: readonly AgentExtension[] | undefined;
 }
 
 export interface AgentRunOptions {
@@ -182,29 +147,6 @@ export interface Agent {
   readonly model: ModelClient;
   /** 跑完一次运行。返回终态、用量与全部工具结局。 */
   start(options?: AgentRunOptions): Promise<LoopRunResult>;
-}
-
-function transportOf(run: RunContext, config: AgentConfig): ModelTransport {
-  const transport = config.transport ?? run.session.workspace.process.transport;
-  if (transport === undefined) {
-    throw new CompositionError(
-      'MODEL_TRANSPORT_MISSING',
-      `装配运行 ${run.runId} 的 agent 需要一个模型端点：请把实现了 ModelTransport 的对象` +
-        '传给 createProcessContext({ transport }) 或 createAgent(run, { transport })。' +
-        '本包不认识任何端点，也不会替部署方猜一个。',
-    );
-  }
-  return transport;
-}
-
-function modelClientOf(run: RunContext, config: AgentConfig): ModelClient {
-  return createModelClient({
-    transport: transportOf(run, config),
-    ...(config.events === undefined ? {} : { events: config.events }),
-    ...(config.telemetry === undefined ? {} : { telemetry: config.telemetry }),
-    ...(config.retry === undefined ? {} : { retry: config.retry }),
-    ...(config.cache === false ? {} : { cache: createCacheAssembler(config.cache ?? {}) }),
-  });
 }
 
 function approvalGateOf(run: RunContext, config: AgentConfig): ApprovalGate {
@@ -232,8 +174,19 @@ async function recordLocation(run: RunContext): Promise<void> {
   });
 }
 
-/** 系统提示词：装配 → 落成会话事件。指纹未变则不追加，因此每次运行都调是安全的。 */
-async function recordPrompt(run: RunContext, config: AgentConfig): Promise<void> {
+/**
+ * 系统提示词：装配 → 落成会话事件。指纹未变则不追加，因此每次运行都调是安全的。
+ *
+ * **`mode` 必须是已解析的那个**（`ToolSuite.policy.mode`），不是 `config` 上那三个
+ * 原始字段中的任何一个：优先级是 `approvedMode > sessionMode > deploymentMode`，
+ * 拿其中任何一档去判，都会在另外两档有值时让提示词说出与真实边界相反的话。
+ * 它因此由 `createAgent` 从已经装好的工具面上取，而不是从配置里现推一遍。
+ */
+async function recordPrompt(
+  run: RunContext,
+  config: AgentConfig,
+  mode: SandboxMode,
+): Promise<void> {
   if (config.systemPrompt === false) {
     return;
   }
@@ -245,25 +198,24 @@ async function recordPrompt(run: RunContext, config: AgentConfig): Promise<void>
     ...(config.expert?.promptSections === undefined
       ? {}
       : { expertSections: config.expert.promptSections }),
-    flags: promptFlagsOf(config),
+    flags: promptFlagsOf({ ...config, mode }),
     /*
-     * **清单在这里进提示词**，因为这是唯一一处两个宿主都必经、且拿得到工作区来源的地方。
+     * **核心闭集只剩 `workspaceRoot` 一个了。**
      *
-     * 缺省值不能省：`renderTemplate` 对缺变量是**抛错**（那是对的——把 `{{x}}` 原样
-     * 发给模型更糟），于是任何一处不给，整份系统提示词当场装不出来。技能节几乎总是
-     * 启用（`Skill` 在默认工具表里），所以这两个变量实际上是无条件必需的。
+     * 技能清单（`skillCatalog`）随 `@topos/plugin-skill` 走了，团章那三样随
+     * `@topos/plugin-team`，专家清单随 `@topos/plugin-subagent`——闭集的判据是
+     * "core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走，
+     * 否则核心那份兜底值会**压掉**插件递进来的真值（那一节照常渲染、事实被掏空）。
      *
-     * 调用方给的同名变量仍然盖过它：展开在后的 `promptContext.vars` 说了算。
+     * 翻译本身在 `promptVarsOf` 里，**这里一个字都不拼**：那是闭集的唯一产出处，
+     * 与标志那一侧的 `promptFlagsOf` 同一形态。插件的变量走 `extraVars`，
+     * 重名当场拒绝（`assertNoShadowedVars`）——核心闭集不许被悄悄改写。
      */
-    vars: {
-      workspaceRoot: workspace.scope.root,
-      skillCatalog: await skillCatalogOf(workspace.skills),
-      expertCatalog: await expertCatalogOf(workspace.experts),
-      ...config.promptContext?.vars,
-    },
+    vars: promptVarsOf({ workspaceRoot: workspace.scope.root }),
     ...(config.promptContext?.flags === undefined
       ? {}
       : { extraFlags: config.promptContext.flags }),
+    ...(config.promptContext?.vars === undefined ? {} : { extraVars: config.promptContext.vars }),
   });
   await recordSystemPrompt(run.session.log, assembled);
 }
@@ -286,275 +238,19 @@ async function recordRunModel(run: RunContext, config: AgentConfig): Promise<voi
   ]);
 }
 
-/**
- * 约定输出目录的收录：挂在**轮次终止**拦截点上，一次运行一份，跑完就摘。
- *
- * 三处取舍：
- *  1. **挂拦截点而不是写进主循环**：收录是交付面的事，循环不该认识产物。
- *     这正是四个拦截点存在的理由（design `topos-agent-loop` D1）。
- *  2. **轮次末而不是文件写入时**：写到一半的文件不该被当成交付物（design D1）。
- *  3. **`await next()` 之后才扫**：让链条上其余拦截器先跑完，收录看到的是
- *     这一轮最终的目录状态。
- *
- * 收录失败**不让轮次失败**：一次扫描出问题（目录权限、磁盘满）不该把一次
- * 本来干完了的运行拖下水。失败经通知事件如实说出来，而不是静默吞掉。
- */
-function attachOutputCollector(run: RunContext, config: AgentConfig): Disposer | undefined {
-  if (config.outputDir === false) {
-    return undefined;
-  }
-  const workspace = run.session.workspace;
-  const dir = path.join(workspace.scope.root, config.outputDir ?? DEFAULT_OUTPUT_DIRNAME);
-  const bus = workspace.process.registry.events;
-  return bus.use(AGENT_TURN_STOPPING, async (payload, next) => {
-    await next();
-    try {
-      await collectOutputDir({
-        // 收录到的每一件都要上线：宣告接在资料库的发布口上，两条产生路径共用。
-        library: announcedArtifacts(run, config.events),
-        fs: workspace.process.workspaceFs,
-        dir,
-        origin: { sessionId: payload.sessionId, runId: payload.runId },
-      });
-    } catch (error) {
-      config.events?.({
-        type: 'notice',
-        level: 'warn',
-        code: ARTIFACT_COLLECT_FAILED_CODE,
-        message: `扫描约定输出目录失败，本轮的交付物没有被收录：${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      });
-    }
-  });
-}
-
-/** 收录失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */
-export const ARTIFACT_COLLECT_FAILED_CODE = 'topos.artifact.collect-failed';
-
-/**
- * 上下文管理：提醒 + （按配置）自动压缩，同样是一次运行一份、跑完就摘。
- *
- * **提醒总是装，压缩看配置。** 两者不是二选一：宿主既想在界面上看到"快满了"、
- * 又想让运行自己撑过去，是完全正常的诉求。`notify` 模式下只有提醒，
- * 压不压由收到事件的人决定——那条路径不在本包里。
- *
- * 历史来源是**每次现读日志再投影**，不是缓存：压缩刚刚改过历史，缓存会让下一步
- * 拿着压缩前的估算做判断，于是要么白压一次，要么该压时不压。
- */
-function attachContextManagement(run: RunContext, config: AgentConfig): Disposer | undefined {
-  const context = config.context;
-  if (context === undefined) {
-    return undefined;
-  }
-  const log = run.session.log;
-  const bus = run.session.workspace.process.registry.events;
-  const emit = config.events ?? ((): void => undefined);
-  const attached: Disposer[] = [
-    attachContextPressure({
-      bus,
-      emit,
-      limitTokens: context.limitTokens,
-      history: async () => deriveMessages(log.sessionId, await log.records()).messages,
-      ...(context.thresholds === undefined ? {} : { thresholds: context.thresholds }),
-    }),
-  ];
-  if (context.mode === 'auto') {
-    attached.push(
-      attachAutoCompaction({
-        bus,
-        log,
-        // **摘要那次调用不带提示词缓存。** 缓存装配器会为一条会话钉一个前缀基线，
-        // 而每次压缩发出的前缀都不一样（历史本来就在变）——复用主对话那个客户端，
-        // 同一次运行里的**第二次**压缩必然撞上"缓存前缀被改写"的守卫而失败。
-        // 这不是绕过守卫：守卫保护的是主对话的缓存命中率，而摘要调用一次一个样，
-        // 本来就没有可复用的前缀。
-        llm: modelClientOf(run, { ...config, cache: false }),
-        model: context.summaryModel ?? config.modelName,
-        lifecycleId: context.lifecycleId,
-        limitTokens: context.limitTokens,
-        emit,
-        ...(context.threshold === undefined ? {} : { threshold: context.threshold }),
-        ...(context.keepRecentEvents === undefined
-          ? {}
-          : { keepRecentEvents: context.keepRecentEvents }),
-        ...(config.telemetry === undefined ? {} : { telemetry: config.telemetry }),
-        signal: run.signal,
-      }),
-    );
-  }
-  return combineDisposers(...attached);
-}
-
-/**
- * 工作项视图的每步注入：挂在**请求前**拦截点上，主循环一行不改。
- *
- * 三处取舍：
- *  1. **在 `next()` 之前注入**。视图要出现在这一步的模型历史里，晚一步就等于让模型
- *     带着上一轮的计划做决定。
- *  2. **注入是幂等的**（`work/view.ts` 按内容指纹判定）。树没变就不写——否则每一步
- *     都在制造新的冗余快照，而 P4 的压缩省下的空间会被它们吃回去。
- *  3. **注入失败不终止轮次**。清单没刷新最坏是模型少看一眼计划，把轮次打死则是
- *     凭空多出来的损失。失败经通知事件如实说出来。
- */
-function attachWorkInjection(run: RunContext, config: AgentConfig): Disposer | undefined {
-  if (config.work === undefined) {
-    return undefined;
-  }
-  const store = config.work.store ?? createWorkStoreFor(run);
-  const log = run.session.log;
-  const bus = run.session.workspace.process.registry.events;
-  return bus.use(AGENT_PRE_STEP, async (payload, next) => {
-    // 与记忆注入同一条纪律：拦截器在进程级总线上，不认自己那次运行的话，
-    // 并发的另一次运行会把它的计划刷进本运行的日志。
-    if (payload.runId !== run.runId) {
-      return next();
-    }
-    try {
-      await injectWorkView({ log, items: await store.load() });
-    } catch (error) {
-      config.events?.({
-        type: 'notice',
-        level: 'warn',
-        code: WORK_INJECT_FAILED_CODE,
-        message: `刷新工作项视图失败，本步按上一份计划继续：${
-          error instanceof Error ? error.message : String(error)
-        }`,
-      });
-    }
-    return next();
-  });
-}
-
-/** 孤儿作业回收失败的留痕码。 */
-export const ORPHAN_RECLAIM_FAILED_CODE = 'topos.work.orphan-reclaim-failed';
-
-/**
- * 起跑之前先收掉上一个实例留下的孤儿作业。
- *
- * **顺序有意如此：先回收，再干活。** `layer-busy` 认的是 `in_progress`，
- * 一批没人收场的孤儿会把同层的新项**全部挡死**，而现象是「模型建了个项，
- * 说这一层有人占着位，但那个人早就不在了」。
- *
- * **不传 `jobs`。** 孤儿按定义握在**别的**实例手里，那些进程随那个实例一起没了，
- * 本进程没有可掐的东西；而本进程刚起来，自己的 `JobManager` 里本来就是空的。
- * 真正需要掐进程的是级联取消那条路（`work/cancel-on-cascade.ts`），不是这里。
- *
- * **失败不挡起跑。** 回收是清理，不是前提；一次写入被拒不该让这次运行起不来。
- */
-async function reclaimOrphans(run: RunContext, config: AgentConfig): Promise<void> {
-  const lifecycleId = config.work?.lifecycleId;
-  if (config.work === undefined || lifecycleId === undefined) {
-    return;
-  }
-  const notify = (message: string): void => {
-    config.events?.({
-      type: 'notice',
-      level: 'warn',
-      code: ORPHAN_RECLAIM_FAILED_CODE,
-      message,
-    });
-  };
-  try {
-    const outcome = await reclaimOrphanJobs({
-      store: config.work.store ?? createWorkStoreFor(run),
-      lifecycleId,
-      onFailure: (failure) => {
-        notify(`回收孤儿作业 ${failure.workId} 失败：${failure.message}`);
-      },
-    });
-    void outcome;
-  } catch (error) {
-    notify(
-      `回收孤儿作业整批失败，本次运行照常起跑：${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-  }
-}
-
-/** 视图注入失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */
-export const WORK_INJECT_FAILED_CODE = 'topos.work.inject-failed';
-
-/**
- * 记忆的每步注入。与工作项视图挂同一个拦截点，取舍逐条写在 `memory.ts` 里。
- *
- * **`inject: false` 只关注入、不关工具面**：那时模型仍写得进查得到，只是不会有
- * 东西被主动塞进上下文。两件事分开，是因为"别自动往上下文里塞"与"别用记忆"
- * 是两个不同的部署决定。
- */
-function attachMemoryInject(run: RunContext, config: AgentConfig): Disposer | undefined {
-  if (config.memory === undefined || config.memory.inject === false) {
-    return undefined;
-  }
-  return attachMemoryInjection({
-    run,
-    store: config.memory.store ?? createMemoryStoreFor(run),
-    ...(config.memory.injectLimit === undefined ? {} : { limit: config.memory.injectLimit }),
-    onNotice: (notice) => {
-      config.events?.({ type: 'notice', level: 'warn', ...notice });
-    },
-  });
-}
-
-/**
- * 溢出策略：与收录器同一个形态——注册在进程级总线上，一次运行一份，跑完就摘。
- *
- * **默认装上。** 不装的后果是一次 `yes` 就能把上下文撑爆，而这不是一个部署方
- * 应当默认承担的风险；要自己接管截断的宿主显式给 `spill: false`。
- */
-function attachSpill(run: RunContext, config: AgentConfig): Disposer | undefined {
-  if (config.spill === false) {
-    return undefined;
-  }
-  const runtime = run.session.workspace.process;
-  return attachSpillPolicy({
-    bus: runtime.registry.events,
-    blobs: runtime.blobs,
-    ...(config.outputLimit === undefined ? {} : { limit: config.outputLimit }),
-  });
-}
-
-/**
- * 这次装配是不是以**团队成员**的身份跑的。团长与单人会话都返回 `undefined`。
- *
- * 只用来做一件事：**成员装不上子代理工具面**。
- *
- * 为什么把禁令做在装配层而不是工具里再判一次——`subagent_start` 不走 `work_create`，
- * 它自己直接写工作项（`subagent-tools.ts` 拿的是裸 `WorkStore`），因此
- * `team/authority.ts` 那道闸**根本够不着它**。在工具内部补一道判定就成了第二处判定，
- * 而两处判定必然漂移；不给这个工具，则是一条**表达不出来**的禁令——模型的工具表里
- * 没有它，提示词里怎么说都没用。
- *
- * 这条禁令是编排权的定义本身（裁决原话：子代理「是按成员数展开的扇出，正是编排权要防的
- * 东西」），与放开 `job` 那条恰成对照：那一条只降低可观测性，这一条真的减少能力。
- */
-function memberOf(config: AgentConfig): string | undefined {
-  return config.team?.actor.role === 'member' ? config.team.actor.member : undefined;
-}
-
 export function createAgent(run: RunContext, config: AgentConfig): Agent {
   assertActive(run, `装配运行 ${run.runId} 的 agent`);
   const suite = createToolSuite(run, config);
-  // 子代理面接在工具面之后：它要知道**当前这次装配认识哪些工具名**，
-  // 才能按专家的白名单去筛——白名单里写了一个本次没装的工具，那是配置错误，
-  // 而这件事只有在这里才判得出来。
-  const subagents =
-    config.subagent === undefined || memberOf(config) !== undefined
-      ? undefined
-      : createSubagentSuite(
-          run,
-          config,
-          // 把**装好的那批工具**一并交下去：专家白名单要裁的就是它们。
-          {
-            ...config.subagent,
-            inheritedTools: suite.tools,
-            // **同一个实例**：各造一份的话两边基线互不知情，一方写完
-            // 另一方下次 diff 会把早就存在的项报成一次刚发生的新增。
-            ...(suite.workStore === undefined ? {} : { workStore: suite.workStore }),
-          },
-          suite.tools.map((tool) => tool.name),
-        );
+  /*
+   * **派生运行的注册点在这里求值**，位置是刻意的：工具面已经装好（贡献方要拿它当
+   * 白名单的裁剪源、要拿同一份工作项存储），而 `expertScoped` 还没跑（贡献的工具
+   * 必须被白名单裁得到）。`composition/agent-extensions.ts` 的文件头写着为什么
+   * 只有这个点站得住——两个既有扩展面各自钉死在它的两侧。
+   *
+   * **core 自己一条都不带**：收孤儿、子代理面、成员名册三条已经分别搬进
+   * `@topos/plugin-work` / `-subagent` / `-team`，由组合根写进 `agentExtensions`。
+   */
+  const installed = installAgentExtensions({ run, config, suite }, config.agentExtensions ?? []);
   const model = modelClientOf(run, config);
   const gate = approvalGateOf(run, config);
   /**
@@ -566,14 +262,14 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * 而装配方确信自己装上了。两处必须是同一个对象，不是两份长得像的。
    */
   const assembled: ToolSuite =
-    subagents === undefined
+    installed.tools.length === 0
       ? suite
-      : Object.freeze({ ...suite, tools: Object.freeze([...suite.tools, ...subagents.tools]) });
+      : Object.freeze({ ...suite, tools: Object.freeze([...suite.tools, ...installed.tools]) });
   /*
    * **白名单在出口上过一遍**，不在任何一个中间槽上。
    *
-   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / work / workflow /
-   * memory / team / context / artifact / extra 八类，加上这里刚追加的子代理面，
+   * 装配是分槽拼的，而白名单此前只裁第一个槽——其后的 ask / work / team /
+   * artifact / extra / 能力块贡献的那些，加上这里刚追加的子代理面，
    * 全部绕过了它。专家配置里 `tools` 是必填字段，解析器那句注释写得很死：
    * 「白名单缺席不等于全都给」。既然如此，它就得管住最终这张表。
    *
@@ -594,47 +290,42 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
     async start(options: AgentRunOptions = {}): Promise<LoopRunResult> {
       assertActive(run, `启动运行 ${run.runId}`);
       await recordLocation(run);
-      await recordPrompt(run, config);
+      await recordPrompt(run, config, suite.policy.mode);
       await recordRunModel(run, config);
-      await reclaimOrphans(run, config);
-      // 拦截器随本次运行来去：注册在进程级总线上，跑完必须摘掉，
-      // 否则一个跑几小时的宿主会攒下几千个指向已结束运行的收录器。
-      const attached = [
-        attachOutputCollector(run, config),
-        attachSpill(run, config),
-        attachContextManagement(run, config),
-        attachWorkInjection(run, config),
-        attachMemoryInject(run, config),
-        subagents?.attach(),
-      ].filter((disposer): disposer is Disposer => disposer !== undefined);
+      // **起跑前的那一刀**（今天只有一条：收掉上一个实例留下的孤儿作业）。
+      // 位置与从前逐字一致：记完这次用的模型之后、挂拦截器之前。
+      await installed.prepare();
+      /*
+       * 拦截器随本次运行来去：注册在进程级总线上，跑完必须摘掉，
+       * 否则一个跑几小时的宿主会攒下几千个指向已结束运行的收录器。
+       *
+       * **清单与顺序都不在这里**（`topos-pluggable-core` D6）：此前是一个数组字面量，
+       * 于是加一个能力块就要改这一行，而"谁在链条外层"这件事只能靠读代码顺序推出来。
+       * 现在由 `composition/interceptors.ts` 的注册表按显式 order 回答。
+       */
+      const detach = attachRunInterceptors({ run, config }, installed.interceptors);
       try {
-        return await runLoop(run, config, model, gate, loopSuite, options);
+        /*
+         * **认领源在这里合成，不在宿主那边。**
+         *
+         * `createRunState` 里 `claim` 与 `input` 是二选一的，于是任何一条"等别人"的
+         * 认领源都必须先把起始输入交出来——让每个宿主各拼一遍的话，忘拼的那个宿主的
+         * 第一句话会安静地丢掉。装饰是从里往外套的，没有人贡献 `claim` 时这里逐字
+         * 返回原来那一份（`installAgentExtensions` 的 `reduce` 初值就是它）。
+         */
+        return await runLoop(run, config, model, gate, loopSuite, {
+          ...options,
+          claim: installed.claim(options.claim ?? oneShotClaim(options.input ?? [])),
+        });
       } finally {
         // **先把人等回来，再摘钩子**：摘了之后就再没有人排空收件箱了。
-        await settleSubagents(run, subagents);
-        combineDisposers(...attached)();
+        await installed.settle();
+        detach();
       }
     },
   });
 }
 
-/**
- * 收尾前把**在飞的子代理**等回来，再把收件箱最后排空一次。
- *
- * 不等的后果实测过，是同时发生的三件事：子会话继承了父运行的中止信号，宿主一
- * `run.dispose()` 它就变成 `interrupted`、`summary` 为空（活干了一半被掐死）；
- * 报告落进一个再也不会被排空的收件箱（排空钩子挂在步首，且随本次运行摘掉，而
- * 收件箱与账本都是按运行造的），模型永远看不到；而 `subagent_start` 的返回值
- * 还明写着「它的报告完成后会自己出现在你的上下文里」。
- *
- * **等待不设人造超时**：子代理自己有轮数预算，用户按停会经中止信号一路传下去，
- * 两条路都会让这里解开。再叠一个墙钟只会多一种说不清的收场。
- *
- * 报告进的是**会话日志**，所以这一轮来不及用上它，下一轮却看得见——那份工作不再白做。
- * 模型想在**本轮**用上结论，路是 `subagent_wait`（那是它自己的决定）。
- *
- * **收尾不许把运行拖下水**：等待或投递出问题，最多是少看一眼报告。
- */
 /**
  * 按专家白名单裁最终工具表。没给白名单（父代理那一档）就原样返回。
  *
@@ -659,21 +350,6 @@ function expertScoped(suite: ToolSuite, toolNames: readonly string[] | undefined
     ...suite,
     tools: instantiateExpertTools({ toolNames: allowed }, suite.tools),
   });
-}
-
-async function settleSubagents(
-  run: RunContext,
-  subagents: { registry: SubagentRegistry; inbox: ReportInbox } | undefined,
-): Promise<void> {
-  if (subagents === undefined) {
-    return;
-  }
-  try {
-    await subagents.registry.waitFor();
-    await deliverPendingReports({ log: run.session.log, inbox: subagents.inbox });
-  } catch {
-    // 见上：少一份报告，比把一次跑完了的运行拖成失败便宜得多。
-  }
 }
 
 function runLoop(

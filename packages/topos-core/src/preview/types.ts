@@ -9,8 +9,37 @@
  * 反过来说，若接缝能报错，界面就必须为"预览挂了"另写一条路径，而那条路径上
  * 除了一句道歉什么都显示不出来——名称和大小明明一直都在。
  */
-import type { ArtifactKind } from '../artifact/types.js';
 import type { BlobLocator } from '../store/types.js';
+
+/**
+ * 要被预览的那一件东西。**本地端口，不是从交付面引过来的类型**（`CollectorLibrary`
+ * 是同一条先例）。
+ *
+ * 这五个字段此前直接写成 `Artifact`，于是 `src/preview/**` 反向依赖 `src/artifact/**`。
+ * 交付面搬进 `@topos/plugin-artifact` 之后那三行会变成 bare import，而
+ * `test/preview/dependency-audit.test.ts` 断言本目录**一个非相对 import 都没有**
+ * （"连 `node:` 内置都不碰"）——预览是 proposal 点名的"做对了的样板"，
+ * 不该被交付面拖走。
+ *
+ * `kind` 因此从 `ArtifactKind` 放宽成 `string`，而这不是一次降级：协议上那个字段
+ * （`ArtifactView.kind`）本来就是 `string`，理由写在它自己的注释里——**取值集合归
+ * 产生它的那一块所有，接收方认不出显示个通用图标即可**。预览接缝在这件事上正是
+ * 接收方：它拿 `kind` 只做一件事，原样放进降级形态里交给界面。
+ */
+export interface PreviewSubject {
+  /** 粗分类。**不透明字符串**：谁在扩充这个集合是交付面的事，不是预览的事。 */
+  readonly kind: string;
+  readonly mediaType: string;
+  readonly name: string;
+  readonly bytes: number;
+  /** 不透明定位符。 */
+  readonly locator: BlobLocator;
+}
+
+/** 取内容用的对象库。同样按消费者需要裁剪，不引整份 `BlobStore`。 */
+export interface PreviewBlobReader {
+  get(locator: BlobLocator): Promise<Uint8Array>;
+}
 
 /**
  * 提供方产出的摘要。三项都可缺——一个只会做缩略图的提供方不该被逼着编个摘录出来。
@@ -34,8 +63,8 @@ export interface ArtifactPreview {
  * 这正是它能当作降级形态的原因。
  */
 export interface PreviewDescriptor {
-  /** 粗分类，界面据它选图标。 */
-  readonly kind: ArtifactKind;
+  /** 粗分类，界面据它选图标。**不透明字符串**，理由见 `PreviewSubject.kind`。 */
+  readonly kind: string;
   readonly mediaType: string;
   readonly name: string;
   readonly bytes: number;

@@ -18,25 +18,23 @@ export {
 export { createNodePathResolver } from './path-resolver.js';
 export { createNodeProcessRunner } from './process-runner.js';
 export { createNodeWorkspaceFs } from './workspace-fs.js';
-export {
-  SKILL_FILE_NAME,
-  createNodeSkillSource,
-  type NodeSkillSourceOptions,
-} from './skill-source.js';
-export { installSkills, type InstallSpec } from './skill-install.js';
-export {
-  SKILL_INSTALL_CHOICES,
-  SKILL_INSTALL_TOOL_NAME,
-  createSkillInstallTool,
-  type SkillInstallToolOptions,
-} from './skill-install-tool.js';
 export { createNodeExpertSource, type NodeExpertSourceOptions } from './expert-source.js';
-export {
-  createNodeWorkflowSource,
-  type NodeWorkflowSource,
-  type NodeWorkflowSourceOptions,
-} from './workflow-source.js';
-export { createNodeTeamSource, type NodeTeamSourceOptions } from './team-source.js';
+/*
+ * 技能那一整块（来源、解压、安装、`skill_install`）搬去了 `@topos/plugin-skill`。
+ * 目录布局（`<ws>/skills/<name>/SKILL.md`）与 `SKILL_FILE_NAME` / `USER_SKILLS_DIRNAME`
+ * 两个名字留下——前者在 `WorkspacePaths.skills` 上，后两个在 `@topos/core/protocol` 里，
+ * 都是**布局**不是能力，插件没装的时候那条路径照样存在。
+ */
+/*
+ * 流程来源的 Node 实现搬去了 `@topos/plugin-workflow/node`。目录布局
+ * （`<ws>/workflows/<name>/WORKFLOW.md`）留在这里——它是运行时的地基，
+ * 插件没装的时候那条路径照样存在。
+ */
+/*
+ * 团队来源的 Node 实现搬去了 `@topos/plugin-team/node`。目录布局
+ * （`<ws>/teams/<name>/TEAM.md`）留在这里——它是运行时的地基，
+ * 插件没装的时候那条路径照样存在（宿主的资产面读的就是它）。
+ */
 export { createNodeSandboxHost } from './sandbox-host.js';
 export { createNodeSandboxProbe } from './sandbox-probe.js';
 export {

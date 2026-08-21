@@ -1,0 +1,81 @@
+/**
+ * 能力 → 提示词装配**变量**的唯一翻译处。**与 `prompt-flags.ts` 是同一套形状。**
+ *
+ * ## 为什么变量也需要一个闭集
+ *
+ * `renderTemplate` 对缺变量是**抛错**（那是对的——把 `{{x}}` 原样发给模型更糟）。
+ * 于是变量与节的关系，和标志与节的关系完全同构：
+ *
+ *  - **节里写了 `{{x}}` 却没人给 `x`** → `MISSING_VAR` → 整份系统提示词装不出来。
+ *    这条是响的，与 `UNKNOWN_FLAG` 同构，跑一遍就知道。
+ *  - **块已经搬进插件，变量却留在这张表里** → 核心那份产出兜底值（团队三样是空串）
+ *    并且**压掉**插件递进来的真值 → 那一节照常渲染，只是内容被掏空。
+ *
+ * **第二条比标志那条更坏**：标志被压掉的结果是整节消失，变量被压掉的结果是
+ * 「一段读起来正常、事实全空」的提示词。`team-prompt.ts` 的文件头记着这个形态的
+ * 实测后果——模型拿到了黑板与闸门，却不知道自己在哪个团队、要达成什么、能派给谁。
+ *
+ * 两道闸因此照抄标志那两道，一个字不另发明（`test/composition/prompt-var-parity.test.ts`）：
+ * 静态那道钉「闭集 == core 自己 prompts/ 里插值到的那些」，运行那道在
+ * `assembleAgentPrompt` 里对重名当场拒绝。
+ *
+ * ## 外置的能力块**不在这张表里**
+ *
+ * 它们把自己的变量经 `promptContext.vars` 递进来（`assembleAgentPrompt` 的
+ * `extraVars`）。搬走时必须把自己那几行从 `PROMPT_VAR_NAMES` 里删掉——`promptVarsOf`
+ * 的返回值是**对象字面量**、类型是闭集的 `Record`，因此删了名字而没删产出（或反过来）
+ * 当场编译不过。这正是标志那边 `PromptFlags` 给的那个编译期穷举，一字不差地照搬。
+ *
+ * **团队三样、专家清单与技能清单都已经走了这条路**：`teamName` / `teamCharter` /
+ * `teamMembers` 随 `@topos/plugin-team` 外置，`expertCatalog` 随 `@topos/plugin-subagent`
+ * 外置，`skillCatalog` 随 `@topos/plugin-skill` 外置（各自那一节是它唯一的插值处——
+ * 闭集的判据是"core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走）。
+ * 三处都用 `promptContext.vars` 递真值，闸二保证核心不会拿一个兜底值把它压掉。
+ * 这几行从闭集里删掉的同时，编译器逼着把 `promptVarsOf` 里对应的产出一起删——
+ * 那正是这个设计要的东西。**闭集因此只剩 `workspaceRoot` 一个**。
+ */
+/**
+ * core 自己的 `prompts/` 里插值到的全部变量名。**闭集**。
+ *
+ * 顺序无所谓（静态那道闸两侧都排序后比较），但**每一行都要有一个真的用它的节**：
+ * 多一个 = 上面第二条那个不响的形态，少一个 = `MISSING_VAR`。
+ */
+export const PROMPT_VAR_NAMES = ['workspaceRoot'] as const;
+
+export type PromptVarName = (typeof PROMPT_VAR_NAMES)[number];
+
+/** 变量全部显式声明。缺键与「值为空串」不是一回事。 */
+export type PromptVars = Record<PromptVarName, string>;
+
+/*
+ * **兜底值这一整段跟着技能走了。**
+ *
+ * 它此前给的是 `skillCatalog`（"本次装配没有提供技能清单"）。技能外置之后那个变量
+ * 归 `@topos/plugin-skill`，兜底也跟着去了那边的 `skillPromptVars`——判据一字未改：
+ * 兜底是"这个变量没人给时取什么值"，那是**翻译处**的职责，而翻译处随变量走。
+ *
+ * 剩下的 `workspaceRoot` **没有兜底，也不该有**：它是 design §2 说的"全局只此一份
+ * 事实"，编一个假的工作区根发给模型，比装配失败糟得多。
+ */
+
+/**
+ * 翻译入参。字段与装配点手上那几样同名同义，抽成窄接口是为了让本函数
+ * 不必拖进整份运行配置（与 `PromptCapabilityConfig` 同一条理由）。
+ */
+export interface PromptVarSources {
+  /** 工作区根。**全局只此一份事实**（design §2），因此没有兜底。 */
+  readonly workspaceRoot: string;
+}
+
+/**
+ * 把本次装配手上的东西翻译成模板变量。
+ *
+ * **此处是唯一判定**：任何第二份「团队配置怎么变成 `{{teamName}}`」都会与这里漂移。
+ *
+ * 返回的是**对象字面量**且类型钉死在闭集上——这不是形式主义，它是闭集的执行层：
+ * 从 `PROMPT_VAR_NAMES` 删一个名字，下面这个字面量立刻多出一个"未知属性"；
+ * 加一个名字而不给产出，立刻少一个必填属性。两个方向都编译不过。
+ */
+export function promptVarsOf(sources: PromptVarSources): PromptVars {
+  return { workspaceRoot: sources.workspaceRoot };
+}

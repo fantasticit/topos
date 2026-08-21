@@ -1,0 +1,143 @@
+/**
+ * **呈现描述**（`topos-plugin-surface` D1 的 L0 层）：插件交出的是**数据**，不是代码。
+ *
+ * ## 它为什么住在协议层
+ *
+ * 消费端早就建好了——`topos-app` 的 `presentation.ts`（闭集 schema、四道上限、
+ * 不递归、不 `eval`）与 `PresentationCard.tsx`，四个用例走真解码器守着。**缺的一直
+ * 是生产端**：`grep 'display'` 在 core、宿主与所有 `topos-plugin-*` 的 `src` 里
+ * 零命中，`extensionEventType` 全仓只有它自己的测试引它。一层渲染契约，建完了，
+ * 没接线——这是本仓招牌病的第五次出现。
+ *
+ * 字段名与信封因此必须住在**两端都够得着**的地方。协议子模块零运行时依赖，界面
+ * 直接 import 得到（`live-state.ts` 早就这么做），插件侧经 `@topos/core/extension`
+ * 拿到同一份。两边各写一个 `'display'` 字面量的下场写在 `PRESENTATION_FIELD` 上。
+ *
+ * ## 生产端的类型与消费端的解码器**刻意不是同一个**
+ *
+ * 这里的类型是**给插件作者的编译期帮手**：它照抄界面认得的那个闭集，让「多写一种块」
+ * 在插件包里就编译不过。而界面那一侧仍然是一份**防御性解码器**，因为线上来的东西
+ * 一律不可信——插件可以是运行时装进来的，可以是老版本编的，可以根本不是 TypeScript
+ * 写的。**两者不共用一个类型，也不该共用**：共用等于让界面相信线上的形状。
+ *
+ * ## 上限在消费端，不在这里
+ *
+ * 四道上限（标题 120 字、正文 4000 字、8 块、每块 50 条）由界面在解码时截断。这里
+ * 不截：截了就有两处答案，而"我发了 60 条它只画了 50 条"这件事本来就该由画的那一端
+ * 说了算。代价如实说——插件发一万条，那一万条真的会上线一次，然后被丢掉 9950 条。
+ *
+ * ## `display` 不是模型可见的
+ *
+ * 它只进 **agent 事件**（跑完就散的那条帧流），永远不进模型请求，也不登记任何投影器。
+ * 「模型可见即已记录」是**单向**的（模型可见 ⇒ 已记录），因此它对 `display` 一无要求。
+ * 反过来也不该把它写进会话日志：那会把一堆渲染细节变成不可变的已录事实，而它描述的
+ * 那个事实本身另有落点（工具结果、能力块自己的会话事件）。**代价是重放一条历史会话
+ * 时看不见这些卡片**——与 `work.delta` / `subagent.*` 今天的处境逐字相同，那些也都是
+ * 跑完就散的 agent 事件。
+ */
+import { extensionEventType, unknownAgentEvent, type UnknownAgentEvent } from './events.js';
+
+/**
+ * 事件里装呈现描述的那个字段名。**全仓只此一处**——生产端（本文件）与消费端
+ * （`topos-app/src/presentation.ts` 从这里 re-export）读的是同一个常量。
+ *
+ * 两边各写一个字符串字面量的话，改一个字就会让所有插件卡片**静静地消失**：
+ * 没有类型错误、没有运行时异常，只是转录里从此不再画那张卡。
+ */
+export const PRESENTATION_FIELD = 'display';
+
+/** 键值表里的一行。值不是字符串时由界面 `JSON.stringify` 之后照列。 */
+export interface DisplayField {
+  readonly key: string;
+  readonly value: unknown;
+}
+
+/** 一枚小标签。`tone` 认不出即落中性档（词汇表是界面的，见 `agent-identity.ts`）。 */
+export interface DisplayChip {
+  readonly label: string;
+  readonly tone?: string | undefined;
+}
+
+/** 条目列表里的一条。 */
+export interface DisplayItem {
+  readonly label: string;
+  readonly tone?: string | undefined;
+  readonly state?: string | undefined;
+  readonly tag?: string | undefined;
+}
+
+/**
+ * 正文块。**四种，不许递归**——块里不能再套块。
+ *
+ * 这个闭集是从界面上已经存在的五张卡倒推出来的（论证在 `topos-app/src/presentation.ts`
+ * 的文件头），不是设计出来的。**要加第五种必须先有一张现存的卡需要它**，且渲染器那边
+ * 要同轮加上对应分支——只在这里加一支，线上会多出一种没人画得出来的块。
+ */
+export type DisplayBlock =
+  | { readonly kind: 'text'; readonly text: string; readonly format?: 'markdown' | 'plain' }
+  | { readonly kind: 'fields'; readonly fields: readonly DisplayField[] }
+  | { readonly kind: 'chips'; readonly chips: readonly (string | DisplayChip)[] }
+  | { readonly kind: 'items'; readonly items: readonly DisplayItem[] };
+
+/**
+ * 一份呈现描述。
+ *
+ * `title` 必填：给不出标题的描述就不是描述，界面拿它当"这份东西读不读得出来"的判据，
+ * 读不出就退回一行通用提示（那是**明确的降级**，不是错误）。
+ *
+ * `icon` / `tone` 是**不透明字符串**，词汇表住在界面（`agent-identity.ts` 的图标闭集
+ * 与九档色调）。写错一个只丢掉那一枚图标 / 落中性档，不让转录白屏。核心不复制那两张
+ * 表——复制了就有两份会漂移的答案，而漂移只在"某个图标突然变成扳手"时现形。
+ */
+export interface ExtensionDisplay {
+  readonly title: string;
+  readonly icon?: string | undefined;
+  readonly tone?: string | undefined;
+  /** 抬头上那枚标签：「这是哪一类事」。 */
+  readonly tag?: string | undefined;
+  /** 跟在标题后面的一行小字：「对什么下手」。 */
+  readonly summary?: string | undefined;
+  /** 右侧那个状态词。**界面原样显示**，不翻译插件自己的状态枚举。 */
+  readonly state?: string | undefined;
+  readonly blocks?: readonly DisplayBlock[] | undefined;
+}
+
+export interface ExtensionDisplayEventInput {
+  /** 插件标识。与 `name` 拼成线上类型，撞上核心事件类型即抛。 */
+  readonly pluginId: string;
+  readonly name: string;
+  readonly display: ExtensionDisplay;
+  /**
+   * **读不出 `display` 时的那一行正文**。
+   *
+   * 不是可有可无的装饰：对端可能是一个根本没有 `PresentationCard` 的宿主（命令行
+   * 今天就静默丢弃八种已知事件），也可能是一份比这份描述更老的界面。`message` 是
+   * 逃生舱之外唯一有普遍性的约定——协议里 `notice` 用的就是它。
+   */
+  readonly message?: string | undefined;
+}
+
+/**
+ * 造一条**带呈现描述的扩展 agent 事件**。
+ *
+ * ## 载荷里为什么必须再写一次 `type`
+ *
+ * 逃生舱分支在编码时被整个换回它的 `payload`（`codec.ts` 的 `toWireFrame`），而
+ * 解码器要求线上的 `event.type` 是**非空字符串**，否则整帧判 `missing-field` 丢掉。
+ * 也就是说：漏写这一个字段，插件发出的每一帧都会在对端消失，而本端一个字都不报。
+ * 把它锁在这个函数里，是为了让"发一条扩展事件"不再有第二种写法。
+ *
+ * ## 它只造事件，不负责发
+ *
+ * 发是 `AgentEventSink` 的事，而那个出口由组合根经 `ToolSuiteConfig.events` /
+ * `AgentConfig.events` 递给插件。**这里刻意不去碰那条路**：核心一旦替插件持有出口，
+ * 「这次运行的事件都发到哪儿」就从配置里答不出来了。
+ */
+export function extensionDisplayEvent(input: ExtensionDisplayEventInput): UnknownAgentEvent {
+  const type = extensionEventType(input.pluginId, input.name);
+  return unknownAgentEvent(type, {
+    type,
+    [PRESENTATION_FIELD]: input.display,
+    ...(input.message === undefined ? {} : { message: input.message }),
+  });
+}

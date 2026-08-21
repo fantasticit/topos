@@ -13,6 +13,13 @@
  *
  * 判据必须**逐方言**过一遍：只按开发机那一种方言校验，等于让这条机检在出问题的
  * 那个平台上永远沉默。
+ *
+ * ## 能力块外置之后多了一半
+ *
+ * `Skill` 随 `@topos/plugin-skill` 出包之后，"未注册"多了第二种原因：**这台部署
+ * 没装那个插件**。core 分不出它与错字，因此判据落在声明上——内置专家把 `Skill`
+ * 写进 `optionalTools`，于是这里的两组断言各守一半：**没装也起得来**（下面前两条）
+ * 与**装了就真的拿得到**（第三条）。只守前一半的话，把那一行整个删掉照样全绿。
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -60,6 +67,25 @@ describe('内置专家与默认工具表', () => {
    * 上一条只说「解析得出来」，它对一个**根本不声明命令工具**的专家也成立。
    * 这一条钉的是另一半：声明了命令工具的那些，在两种方言下都要真的拿得到一个。
    */
+  /**
+   * **可选那一栏的另一半：装了那个插件的部署里，它真的要拿得到。**
+   *
+   * 上面两条只说"没装也起得来"，对一份把 `optionalTools` 整个删掉的资产同样成立——
+   * 那才是这次外置真正的风险：内置技能与内置专家是一一配对的
+   * （research↔researcher、diagnosis↔debugger、reviewing↔reviewer……），
+   * 少了这一行，命令行与桌面上派出去的每个专家都不再读得到任何技能，而**不响**。
+   */
+  it('装了技能插件的部署里，每个内置专家都真的拿得到 Skill', () => {
+    const known = [...defaultToolNamesFor('bash'), 'Skill'];
+
+    for (const [file, text] of builtinExperts()) {
+      const config = parseExpertConfig(text, path.basename(file, '.json'));
+      const resolved = resolveExpertConfig(config, known);
+
+      expect({ file, has: resolved.toolNames.includes('Skill') }).toEqual({ file, has: true });
+    }
+  });
+
   it('声明了命令工具的专家，在两种方言下都拿得到对应的那一个', () => {
     for (const [file, text] of builtinExperts()) {
       const config = parseExpertConfig(text, path.basename(file, '.json'));

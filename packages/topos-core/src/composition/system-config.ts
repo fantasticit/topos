@@ -136,6 +136,8 @@ function modelsOf(raw: Partial<ModelProfileDoc> | undefined): ModelProfileDoc {
      * （`removeModelProfile` 是同一个坑的另一处。）
      */
     visionId: typeof raw.visionId === 'string' ? raw.visionId : null,
+    // 生图那一格，逐字同理：漏掉这一行的现象是"在设置里指定了生图模型，重启之后没了"。
+    imageGenId: typeof raw.imageGenId === 'string' ? raw.imageGenId : null,
     profiles: Array.isArray(raw.profiles) ? raw.profiles.filter(isRecordWithId<ModelProfile>) : [],
     secrets: typeof raw.secrets === 'object' && raw.secrets !== null ? raw.secrets : {},
   };

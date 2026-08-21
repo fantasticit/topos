@@ -1,7 +1,8 @@
 {
   "name": "writer",
   "description": "撰稿员：把已经想清楚的结论写成给特定受众看的成品，并落到文件里。可写工作区。",
-  "tools": ["Skill", "Read", "Write", "Edit", "Glob", "Grep"],
+  "tools": ["Read", "Write", "Edit", "Glob", "Grep"],
+  "optionalTools": ["Skill"],
   "tier": "balanced",
   "mode": "workspace-write"
 }

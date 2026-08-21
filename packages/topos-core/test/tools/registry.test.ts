@@ -7,14 +7,9 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_TOOL_NAMES, createDefaultTools, type SkillSource } from '@/tools';
+import { DEFAULT_TOOL_NAMES, createDefaultTools } from '@/tools';
 
 import { makeFixture, recordingSandbox, scriptedRunner } from './support';
-
-const skills: SkillSource = {
-  list: () => Promise.resolve([]),
-  load: () => Promise.resolve(null),
-};
 
 function tools() {
   return createDefaultTools({
@@ -22,21 +17,17 @@ function tools() {
     runner: scriptedRunner().runner,
     sandbox: recordingSandbox(),
     searchRunner: scriptedRunner().runner,
-    skills,
   });
 }
 
 describe('默认工具列表', () => {
-  it('就是这七个，顺序固定', () => {
-    expect([...DEFAULT_TOOL_NAMES]).toEqual([
-      'Skill',
-      'Read',
-      'Write',
-      'Edit',
-      'Glob',
-      'Grep',
-      'Bash',
-    ]);
+  /**
+   * **`Skill` 不在这里了**：它随技能整块搬去了 `@topos/plugin-skill`，由那个包经
+   * `toolExtensions` 贡献。它此前是第一项（"技能在前，它决定怎么干"），
+   * 而那个位置的前提是"技能是运行时自带的"——外置之后不再成立。
+   */
+  it('就是这六个，顺序固定', () => {
+    expect([...DEFAULT_TOOL_NAMES]).toEqual(['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash']);
   });
 
   it('装配出来的工具与名单逐一对应', () => {
@@ -84,7 +75,6 @@ describe('默认工具列表', () => {
       },
       searchRunner: searchRunner.runner,
       shell: ['/bin/sh', '-c'],
-      skills,
       timeoutMs: 4_242,
     });
     const context = makeFixture('registry-options');

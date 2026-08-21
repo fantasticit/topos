@@ -105,6 +105,33 @@ function vocabularyField<T extends string>(
 }
 
 /**
+ * 硬要求与可选两栏**不许有交集**。
+ *
+ * 同一个名字写在两边是一句自相矛盾的话：既"没有它就别起我"，又"没有也能干活"。
+ * 挑一边赢都不对——让可选赢，一次手滑就把一条硬要求悄悄降级了；让硬要求赢，
+ * 那作者写在可选栏里的意思就白写了。因此当场拒绝。
+ *
+ * **读与写共用这一处**（`serialize.ts` 也调它）：写出去再让解析器报错是最坏的
+ * 选择——用户看到的是"我建的专家用不了"，而现场早就不在了。
+ */
+export function assertToolsDisjoint(
+  tools: readonly string[],
+  optionalTools: readonly string[] | undefined,
+  name: string,
+): void {
+  if (optionalTools === undefined) {
+    return;
+  }
+  const required = new Set(tools);
+  const both = optionalTools.filter((tool) => required.has(tool));
+  if (both.length > 0) {
+    throw invalid(
+      `专家 ${name} 把 ${both.join(' / ')} 同时写进了 tools 与 optionalTools；一个工具要么是硬要求，要么可有可无，不能两者都是。`,
+    );
+  }
+}
+
+/**
  * 解析一份专家配置。
  *
  * `expectedName` **必填**且必须与配置里的 `name` 一致。文件名即专家名，两者不符时
@@ -127,6 +154,11 @@ export function parseExpertConfig(text: string, expectedName: string): ExpertCon
     return dieOnField('tools', name, undefined);
   }
 
+  // **缺席与空表在这里是一回事**（都表示"没有可选工具"），因此不像 `tools` 那样
+  // 对缺席报错：可选栏本来就可以不写。
+  const optionalTools = stringArray(raw, 'optionalTools', name);
+  assertToolsDisjoint(tools, optionalTools, name);
+
   const promptSections = stringArray(raw, 'promptSections', name);
   for (const section of promptSections ?? []) {
     if (!SECTION_ID.test(section)) {
@@ -144,6 +176,7 @@ export function parseExpertConfig(text: string, expectedName: string): ExpertCon
     description,
     name,
     tools,
+    ...(optionalTools === undefined ? {} : { optionalTools }),
     ...(promptSections === undefined ? {} : { promptSections }),
     ...(tier === undefined ? {} : { tier }),
     ...(mode === undefined ? {} : { mode }),

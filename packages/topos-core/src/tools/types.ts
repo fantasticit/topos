@@ -75,6 +75,14 @@ export const TOOL_ERROR_CODES = [
   'artifact-cleaned',
   'read-failed',
   'write-failed',
+  /**
+   * 本次运行的沙箱模式是 `read-only`，写入类工具一律拒绝。
+   *
+   * 与 `path-outside-workspace` **必须分开**：后者说「换个路径就成」，
+   * 前者说「这次运行不许写，换什么路径都一样」。合成一个码，模型只会
+   * 把预算烧在换路径重试上。
+   */
+  'read-only-mode',
   /** 本主机没有可用沙箱后端。**不得降级为不受限执行。** */
   'sandbox-unavailable',
   /** 策略是不受限模式：绕过必须是调用方的显式分支，不是本工具的一种模式。 */
@@ -164,6 +172,31 @@ export interface ToolContext {
   readonly blobs: BlobStore;
   /** 「先读后写」的登记册，生存期是**一次运行**。 */
   readonly ledger: ReadLedger;
+  /**
+   * 本机的临时区（**已解析的真实路径**），取自沙箱宿主那一份。
+   *
+   * 它在这里，是为了让文件工具与 `Bash` 用**同一个函数**算可写根
+   * （`exec/sandbox.ts` 的 `writableRootsFor`）。不给它的后果说得出口：
+   * `workspace-write` 档下 `bash` 写得进 `/tmp` 而 `Write` 写不进——那正是
+   * 上游用一个函数消灭掉的不对称，而它不会让任何一条用例变红。
+   *
+   * 缺省空表：装配点没给就少放行一个目录，是**安全侧**的失败。
+   * 真正把它接上的是 `composition/tools.ts`，有接线用例钉着。
+   */
+  readonly tempDirs?: readonly string[] | undefined;
+  /**
+   * 数据根（`AGENT_HOME`）。**只用来判「这个落点是不是运行时必需的」**
+   * （`scope/runtime-access.ts` 的 `runtimeCriticalReason`），不放行任何东西。
+   *
+   * 为什么它必须在这里、而不是只在 `scope: 'runtime'` 那条路上：边界跟着模式走
+   * 之后，`danger-full-access` 下 `scope: 'workspace'` 也能写到盘上任何位置——
+   * 包括 `<home>/users`（会话日志，审计链的根）与 `<home>/bin`（捆绑的 Node）。
+   * **放开「能不能写工作区之外」不等于放开「能不能改运行时自己的骨头」**，
+   * 而后者的判定本来就只有一份，接上它即可，不必新写一套。
+   *
+   * 缺省不给即那条保护不生效（老装配与单测）；组合根一律给。
+   */
+  readonly agentHome?: string | undefined;
   /**
    * 本次调用的进度上报通道。**由循环层按调用注入**，宿主不必自己接。
    * 缺省即宿主不要进度——工具照跑，只是没人看中间过程。

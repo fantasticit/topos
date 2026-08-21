@@ -196,6 +196,22 @@ export function isConfinedMode(mode: SandboxMode): mode is ConfinedSandboxMode {
 }
 
 /**
+ * 这份策略受不受限——**类型层收窄的那一半**。
+ *
+ * 与 {@link assertConfinedPolicy} 分工明确：那个是**断言**（不受限就抛，且顺带校验
+ * 根已解析），本函数是**谓词**，给的是「那就走另一条路」而不是「出错了」。工具面的
+ * 写入闸要的正是后者：`danger-full-access` 不是错误，它是一条显式分支
+ * （`topos-sandbox` D2），而分支之后要拿 {@link writableRootsFor} 算可写根，那个函数
+ * 在类型上只收受限策略。
+ *
+ * **它只看模式**，与 `isConfinedMode` 一样——「根是不是已解析」由 `assertConfinedPolicy`
+ * 在真正进接缝时验，不在这里重复一遍。
+ */
+export function isConfinedPolicy(policy: SandboxExecutionPolicy): policy is SandboxPolicy {
+  return isConfinedMode(policy.mode);
+}
+
+/**
  * 运行时断言：把一个来路不明的策略收窄成能进 provider 的策略。
  *
  * 类型层已经挡住了 `danger-full-access`，这里再挡一次，因为**策略常常来自 JSON
@@ -266,8 +282,21 @@ function assertNotFilesystemRoot(root: string): void {
  * 临时区是 D2 明确承认的例外：shell、编译器、打包工具都在那里落中间文件，禁掉等于
  * 什么都跑不了。去重是为了不在授权表里把同一个边界写两遍——重复本身无害，但它会让
  * 「读 argv 就能看清边界」这件事变难。
+ *
+ * ## 命令那条路与文件工具那条路**共用它**
+ *
+ * 此前它只喂给沙箱（`Bash`），而 `Write` / `Edit` 另有一套与模式无关的工作区边界。
+ * 两套判定必然漂移，且漂移的形态是可以直接说出口的：**`Write` 写不进临时区而 `bash`
+ * 能**、**完全访问档下 `bash` 出得去而 `Write` 出不去**。上游把这件事写在它那个同名
+ * 函数的文件头上——一个函数，正是为了让这类不对称在结构上长不出来。
+ *
+ * 入参因此只要「临时区有哪些」这一个宿主事实，不要整个 {@link SandboxHost}：
+ * 工具面拿不到、也不该拿到 `isExecutable` 这种探测能力。
  */
-export function writableRootsFor(policy: SandboxPolicy, host: SandboxHost): readonly string[] {
+export function writableRootsFor(
+  policy: SandboxPolicy,
+  host: Pick<SandboxHost, 'tempDirs'>,
+): readonly string[] {
   const byMode = policy.mode === 'read-only' ? [] : [policy.workspaceRoot, ...host.tempDirs];
   const seen = new Set<string>();
   const roots: string[] = [];

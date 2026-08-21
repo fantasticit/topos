@@ -11,7 +11,13 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createNodeProcessRunner } from '@/node/process-runner';
-import { createBashTool, createGlobTool, createGrepTool } from '@/tools';
+import { createNodeWorkspaceFs } from '@/node/workspace-fs';
+import {
+  createBashTool,
+  createGlobTool,
+  createGrepTool,
+  createWorkspaceSearchEngine,
+} from '@/tools';
 
 import { makeFixture, recordingSandbox, scriptedRunner, type Fixture } from './support';
 
@@ -74,14 +80,21 @@ describe('查找工具不经沙箱化 shell', () => {
     expect(result.code).toBe('search-failed');
   });
 
-  it('查找根越界被拒绝，且没有启动任何进程', async () => {
+  /*
+   * **查找是读，读不设防**（`topos-sandbox` D9 与 `guardReadPath` 的裁决）：
+   * 同一个目录 `bash` 里一条 `grep -r` 一直搜得到，工具面拦下 `Grep` 只是让模型
+   * 绕道去 `bash`——而那条路没有归一化的模式方言、没有溢出策略。
+   * 拦的那一半仍在：**写**才按可写根判。
+   */
+  it('查找根落在工作区之外照样搜，且搜的确实是那个根', async () => {
     const runner = scriptedRunner();
     const grep = createGrepTool({ runner: runner.runner });
 
-    const result = await grep.execute({ pattern: 'x', path: '../..' }, fixture.ctx);
+    const result = await grep.execute({ pattern: 'x', path: '..' }, fixture.ctx);
 
-    expect(result.code).toBe('path-outside-workspace');
-    expect(runner.requests).toEqual([]);
+    expect(result.ok).toBe(true);
+    expect(runner.requests).toHaveLength(1);
+    expect(runner.requests[0]?.argv).toContain(fixture.base);
   });
 
   it('缺 pattern 判为非法入参', async () => {
@@ -150,5 +163,117 @@ describe('查找工具跑在真进程上', () => {
 
     expect(result.output).toContain('docs');
     expect(result.output).not.toContain('src');
+  });
+});
+
+/**
+ * 用户实测：「grep 具体的中文文件跑不起来，说 unicode escape 有问题」。
+ *
+ * 模型写正则时用的是 JavaScript / PCRE 方言，而 POSIX `grep` 的 BRE / ERE **没有
+ * `\uXXXX` 这种东西**：反斜杠与 `u` 只是括号表达式里的两个普通字符。于是「任意汉字」
+ * 的那条标准写法 `[一-龥]` 在 POSIX 上退化成一个 ASCII 字节类——
+ * 它匹配纯英文行、匹配不到中文，**而且不报错**；换成 `\x{...}` 写法则直接
+ * 以退出码 2 失败。两种表现都是同一个根因：模式没被翻译成执行它的那个引擎的方言。
+ *
+ * 这里全部用**真的中文**：把 `一` 写成转义能过的用例，恰好绕开了出事的那条路。
+ */
+describe('Unicode 转义在两条查找路径上是同一件事', () => {
+  const runner = createNodeProcessRunner();
+  const engine = createWorkspaceSearchEngine(createNodeWorkspaceFs());
+
+  /** 一个英文文件、一个中文文件：ASCII 字节类退化的表现是**前者**被命中。 */
+  function bilingual(): void {
+    fixture.file('docs/plain.md', 'plain ascii line 42\n');
+    fixture.file('docs/中文.md', '第一行中文内容\n');
+  }
+
+  it('POSIX：`[\\u4e00-\\u9fa5]` 命中中文而不是英文', async () => {
+    bilingual();
+    const grep = createGrepTool({ runner });
+
+    const result = await grep.execute({ pattern: '[\\u4e00-\\u9fa5]' }, fixture.ctx);
+
+    expect(result.ok).toBe(true);
+    expect(result.output).toContain('第一行中文内容');
+    expect(result.output).not.toContain('plain ascii');
+  });
+
+  it('POSIX：`\\x{...}` 写法不再以查找失败告终', async () => {
+    bilingual();
+    const grep = createGrepTool({ runner });
+
+    const result = await grep.execute({ pattern: '[\\x{4e00}-\\x{9fa5}]' }, fixture.ctx);
+
+    expect(result.ok).toBe(true);
+    expect(result.output).toContain('第一行中文内容');
+  });
+
+  it('POSIX：`\\u4e2d\\u6587` 与直接写「中文」找到同一批行', async () => {
+    fixture.file('docs/a.md', '第一行中文内容\nplain ascii\n');
+    const grep = createGrepTool({ runner });
+
+    const escaped = await grep.execute({ pattern: '\\u4e2d\\u6587' }, fixture.ctx);
+    const literal = await grep.execute({ pattern: '中文' }, fixture.ctx);
+
+    expect(escaped.output).toBe(literal.output);
+    expect(escaped.output).toContain('第一行中文内容');
+  });
+
+  it('两条路径对同一个模式给出同一个结果', async () => {
+    bilingual();
+    const posix = createGrepTool({ runner });
+    const workspace = createGrepTool({ runner, engine });
+
+    for (const pattern of ['[\\u4e00-\\u9fa5]+', '第一行|设计', '中文(内容)', '\\u4e2d\\u6587']) {
+      const left = await posix.execute({ pattern }, fixture.ctx);
+      const right = await workspace.execute({ pattern }, fixture.ctx);
+      expect({ pattern, ...left }).toEqual({ pattern, ...right });
+    }
+  });
+
+  /**
+   * ASCII 码点**不解码**，这条界限是解码器成立的前提：`.` 指的是字面的点，
+   * 解出来却是元字符 `.`——「任意字符」。两条路径都不许出现这个升格。
+   *
+   * （代价如实记在 `search.ts` 的注释里：`.` 这类全 ASCII 的转义在 POSIX 上
+   * 仍然找不到东西，而在 JavaScript 那条路上能找到。修它要区分「在不在字符类里」，
+   * 因为 POSIX 的括号表达式根本不认反斜杠转义——那是独立的一项。）
+   */
+  it('ASCII 码点的转义不解码：`\\u002E` 不会升格成「任意字符」', async () => {
+    fixture.file('docs/dot.md', 'a.b\n');
+    fixture.file('docs/any.md', 'axb\n');
+    const posix = createGrepTool({ runner });
+    const workspace = createGrepTool({ runner, engine });
+
+    for (const grep of [posix, workspace]) {
+      const result = await grep.execute({ pattern: 'a\\u002Eb' }, fixture.ctx);
+      expect(result.output).not.toContain('any.md');
+    }
+    // JavaScript 那条路上它本来就该命中字面的点。
+    const found = await workspace.execute({ pattern: 'a\\u002Eb' }, fixture.ctx);
+    expect(found.output).toContain('dot.md');
+  });
+
+  it('转义过的反斜杠不是 Unicode 转义，仍按字面量查', async () => {
+    // 文件里存的是六个 ASCII 字符 `中`，不是那个汉字。
+    fixture.file('docs/literal.md', 'token \\u4e2d here\n');
+    fixture.file('docs/han.md', '中\n');
+    const grep = createGrepTool({ runner });
+
+    const result = await grep.execute({ pattern: '\\\\u4e2d' }, fixture.ctx);
+
+    expect(result.output).toContain('literal.md');
+    expect(result.output).not.toContain('han.md');
+  });
+
+  it('Glob 的模式走同一套转义归一', async () => {
+    fixture.file('docs/中文.md', '');
+    fixture.file('docs/plain.md', '');
+    const glob = createGlobTool({ runner });
+
+    const result = await glob.execute({ pattern: '*\\u4e2d\\u6587*' }, fixture.ctx);
+
+    expect(result.output).toContain('中文.md');
+    expect(result.output).not.toContain('plain.md');
   });
 });

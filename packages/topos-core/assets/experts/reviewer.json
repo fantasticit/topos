@@ -1,7 +1,8 @@
 {
   "name": "reviewer",
   "description": "审阅员：按给定判据逐条核对一份产出，分「错 / 缺 / 可改进」三类报回，每条带失败场景。只读，不代改。",
-  "tools": ["Skill", "Read", "Glob", "Grep"],
+  "tools": ["Read", "Glob", "Grep"],
+  "optionalTools": ["Skill"],
   "tier": "deep",
   "mode": "read-only"
 }

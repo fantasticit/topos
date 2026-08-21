@@ -14,13 +14,25 @@
       "types": "./dist/protocol/index.d.ts",
       "import": "./dist/protocol/index.js"
     },
-    "./skills": {
-      "types": "./dist/node/skill-install-tool.d.ts",
-      "import": "./dist/node/skill-install-tool.js"
+    "./extension": {
+      "types": "./dist/extension/index.d.ts",
+      "import": "./dist/extension/index.js"
+    },
+    "./observability": {
+      "types": "./dist/observability/index.d.ts",
+      "import": "./dist/observability/index.js"
+    },
+    "./tool-guard": {
+      "types": "./dist/tools/guard.d.ts",
+      "import": "./dist/tools/guard.js"
     },
     "./deploy": {
       "types": "./dist/node/deploy.d.ts",
       "import": "./dist/node/deploy.js"
+    },
+    "./rate-limit": {
+      "types": "./dist/model/rate-limit.d.ts",
+      "import": "./dist/model/rate-limit.js"
     },
     "./package.json": "./package.json"
   },
@@ -32,7 +44,10 @@
   "engines": {
     "node": ">=20"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/session/model-visible.js",
+    "./dist/composition/interceptors.js"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",

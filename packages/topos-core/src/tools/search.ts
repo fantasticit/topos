@@ -19,7 +19,7 @@ import path from 'node:path';
 
 import { CONFINED_LOCALE_ENV } from '../exec/locale.js';
 
-import { guardWorkspacePath } from './guard.js';
+import { guardReadPath } from './guard.js';
 import type { ProcessRunResult, ProcessRunner } from './ports.js';
 import type { SearchEngine } from './search-fs.js';
 import {
@@ -36,6 +36,52 @@ import {
 const NO_MATCH_EXIT_CODE = 1;
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+
+/**
+ * 模式里的 Unicode 转义 → 它指代的那个字符。**两条查找路径共用的归一，做在工具层。**
+ *
+ * 起因是一次实测：让它查中文，回来的是「unicode escape 有问题，跑不起来」。
+ * 根因不在中文，在**方言**——模型写正则用的是 JavaScript / PCRE，而 POSIX `grep`
+ * 的 BRE / ERE 里根本没有 Unicode 转义这种东西，反斜杠与 `u` 只是括号表达式里的
+ * 两个普通字符。于是「任意汉字」的标准写法（用 `\u` 转义写出的 U+4E00–U+9FA5
+ * 区间）在 POSIX 上退化成一个 **ASCII 字节类**：它命中纯英文行、命中不到中文，
+ * **而且不报错**——比报错糟得多。换成 `\x{…}` 写法则直接以退出码 2
+ * （`invalid character range`）失败，那正是用户看到的那条「跑不起来」。
+ *
+ * 归一放在工具层而不是各自的实现里，是因为「Grep 的模式是什么方言」是**一句话**：
+ * 分别写在 argv 构造与 `search-fs.ts` 里，两边必然漂移，而漂移的表现正是这次的
+ * 现象——同一个模式在 Windows 上对、在 macOS 上错。
+ *
+ * **只解码非 ASCII 码点（≥ U+0080）**，这条界限是必需的：U+002E 解出来是元字符
+ * `.`，解码等于把「字面的点」改写成「任意字符」；而 POSIX 的括号表达式根本不认
+ * 反斜杠转义，想再转义回去也没处转。非 ASCII 码点在任何一种正则方言里都不是元字符，
+ * 因此解码它只还原字符、不改变结构。代价是**全 ASCII 码点的转义**（U+0000–U+007F）
+ * 在 POSIX 上仍然找不到东西，而在 JavaScript 那条路上能——已知，不藏着，
+ * 见 `search-fs.ts` 顶部的差异清单。
+ */
+const UNICODE_ESCAPE =
+  /\\\\|\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\x\{([0-9a-fA-F]{1,6})\}/g;
+
+const MAX_ASCII_CODE_POINT = 0x7f;
+const MAX_CODE_POINT = 0x10ffff;
+const HEX = 16;
+
+function decodeUnicodeEscapes(pattern: string): string {
+  return pattern.replace(
+    UNICODE_ESCAPE,
+    (whole: string, braced?: string, plain?: string, hex?: string): string => {
+      // `\\` 整个原样带过：转义过的反斜杠后面跟着的 `u4e2d` 是字面量，不是转义。
+      const digits = braced ?? plain ?? hex;
+      if (digits === undefined) {
+        return whole;
+      }
+      const code = Number.parseInt(digits, HEX);
+      return code > MAX_ASCII_CODE_POINT && code <= MAX_CODE_POINT
+        ? String.fromCodePoint(code)
+        : whole;
+    },
+  );
+}
 
 export interface SearchCommandRequest {
   readonly pattern: string;
@@ -67,11 +113,17 @@ export const POSIX_SEARCH_COMMANDS: SearchCommands = Object.freeze({
   ],
   // `-I` 跳过二进制文件：一坨乱码进上下文既没用又贵。`--` 之后才是模式，
   // 否则以 `-` 开头的模式会被当成选项。
+  //
+  // `-E` 不是可选的加固：缺省的 BRE 里 `|`、`()`、`+`、`{n,m}` 全是字面量，
+  // 而模型写的是 ERE/PCRE，另一条路径（`search-fs.ts`）用的是 JavaScript `RegExp`。
+  // 不加它，`第一行|设计` 在 Windows 上有命中、在 Unix 上「无匹配」——
+  // 一个**看起来像结论**的错误答案。
   grep: ({ pattern, root }: SearchCommandRequest): readonly string[] => [
     '/usr/bin/grep',
     '-r',
     '-n',
     '-I',
+    '-E',
     '--',
     pattern,
     root,
@@ -167,12 +219,15 @@ function createSearchTool(
     inputSchema: schema,
     name,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
-      const pattern = stringField(input, 'pattern');
-      if (pattern === undefined || pattern === '') {
+      const given = stringField(input, 'pattern');
+      if (given === undefined || given === '') {
         return toolFailure('invalid-input', 'pattern 必须是非空字符串。');
       }
+      // 归一在这里做，两条实现路径与宿主自带的实现都在它下游：
+      // 「模式是什么方言」只能有一份答案。
+      const pattern = decodeUnicodeEscapes(given);
       const requested = fieldOf(input, 'path');
-      const guarded = guardWorkspacePath(context, requested ?? context.policy.workspaceRoot);
+      const guarded = guardReadPath(context, requested ?? context.policy.workspaceRoot);
       if (guarded.kind === 'rejected') {
         return guarded.result;
       }

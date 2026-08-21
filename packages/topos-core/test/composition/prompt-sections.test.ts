@@ -11,6 +11,7 @@ import {
   isCompositionError,
   openWorkspaceContext,
   promptFlagsOf,
+  promptVarsOf,
   type ProcessContext,
 } from '@/composition';
 import { createNodePromptFileSystem } from '@/node/prompt-fs';
@@ -66,8 +67,8 @@ describe('组合根：专家挑选 optional 节', () => {
       core,
       optionalDir,
       expertSections: ['research-discipline'],
-      flags: promptFlagsOf({ artifactTools: false }),
-      vars: { workspaceRoot: '/tmp/ws' },
+      flags: promptFlagsOf({}),
+      vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
     });
 
     expect(assembled.sections.map((section) => section.id)).toEqual([
@@ -89,8 +90,8 @@ describe('组合根：专家挑选 optional 节', () => {
         core,
         optionalDir,
         expertSections: ['work'],
-        flags: promptFlagsOf({ work: {} }),
-        vars: { workspaceRoot: '/tmp/ws' },
+        flags: promptFlagsOf({}),
+        vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
       }),
     ).rejects.toSatisfy(
       (error: unknown) =>
@@ -114,8 +115,8 @@ describe('组合根：专家挑选 optional 节', () => {
         core,
         optionalDir,
         expertSections: ['does-not-exist'],
-        flags: promptFlagsOf({ artifactTools: false }),
-        vars: { workspaceRoot: '/tmp/ws' },
+        flags: promptFlagsOf({}),
+        vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
       }),
     ).rejects.toBeInstanceOf(CompositionError);
 
@@ -125,8 +126,8 @@ describe('组合根：专家挑选 optional 节', () => {
         core,
         optionalDir,
         expertSections: ['does-not-exist'],
-        flags: promptFlagsOf({ artifactTools: false }),
-        vars: { workspaceRoot: '/tmp/ws' },
+        flags: promptFlagsOf({}),
+        vars: promptVarsOf({ workspaceRoot: '/tmp/ws' }),
       }),
     ).rejects.toMatchObject({ code: 'OPTIONAL_SECTION_NOT_FOUND' });
   });
@@ -141,8 +142,8 @@ describe('组合根：专家挑选 optional 节', () => {
       fs: workspace.process.promptFs,
       core: await workspace.prompts.sections(),
       optionalDir: BUILTIN_OPTIONAL_PROMPTS_DIR,
-      flags: promptFlagsOf({ artifactTools: false }),
-      vars: { workspaceRoot: workspace.scope.root },
+      flags: promptFlagsOf({}),
+      vars: promptVarsOf({ workspaceRoot: workspace.scope.root }),
     });
 
     expect(
