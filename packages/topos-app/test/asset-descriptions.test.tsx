@@ -145,21 +145,30 @@ describe('资产清单的展示', () => {
     expect(cardsOf('skill')).toEqual([{ name: '手写的' }]);
   });
 
-  it('带描述的技能进精选条，换一批不丢条目', async () => {
+  /**
+   * **精选条撤了：一屏里每个技能只出现一次。**
+   *
+   * 它此前把带描述的前四条又摆了一遍，而下面那张网格里同样有——用户看到的是前四个
+   * 技能各印两张卡，中间还夹着一个「换一批」。
+   *
+   * 判据是**每个名字的出现次数**，不是「某个标记不存在」：后者换个标记名就恒真了
+   * （本轮评审在别处正好抓到过这种断言）。按次数断的话，精选条以任何形态回来都会红。
+   */
+  it('一屏里每个技能只出现一次——精选条不许以任何形态回来', async () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
         skills={[{ name: 'a', description: '甲' }, { name: 'b', description: '乙' }, { name: 'c' }]}
       />,
     );
+
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    const featuredOf = (): string[] =>
-      [...document.querySelectorAll('[data-skill-featured]')].map(
-        (one) => (one as HTMLElement).dataset.skillFeatured ?? '',
-      );
-    expect(featuredOf().sort()).toEqual(['a', 'b']);
-    await user.click(document.querySelector('[data-skill-shuffle]')!);
-    expect(featuredOf().sort()).toEqual(['a', 'b']);
+
+    const names = cardsOf('skill').map((one) => one.name);
+    expect(names).toEqual(['a', 'b', 'c']);
+    expect(new Set(names).size).toBe(names.length);
+    // 「换一批」是那一条独有的入口：它还在，就说明条也还在。
+    expect(document.querySelector('[data-skill-shuffle]')).toBeNull();
   });
 
   it('有写入能力才出现添加技能入口', async () => {

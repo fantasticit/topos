@@ -67,29 +67,11 @@
   width: 100%;
 }
 
-.featured {
-  margin-bottom: 20px;
-}
-
-.featuredHead {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
-}
-
-.featuredRow {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-}
-
-.featuredCard,
 .card {
   border-radius: 12px;
 }
 
-.card:hover,
-.featuredCard:hover {
+.card:hover {
   background: hsl(var(--muted));
 }
 
