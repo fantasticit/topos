@@ -126,6 +126,13 @@ describe('本 change 未实现的五件事', () => {
   const PLUGIN_MACHINERY = [
     'PluginError',
     'bootKernelPlugins',
+    /*
+     * 把插件贡献的专家叠进那条叠加链（工作区 > 用户级 > 包自带 > 插件）。
+     * **必须转出**：叠加发生在两个组合根里，而叠加顺序与"两个插件带来同名专家算不算
+     * 错"是一条裁决，不是两个宿主各自的口味。各拼一遍的后果是同一个插件在两个宿主上
+     * 排位不同，而两边都不报错。它不是接缝实现（不落盘、不认识文件系统）。
+     */
+    'expertsWithPlugins',
     // **转出的是组合根的装配函数**，不是它内部那些工厂——
     // `createNodePluginTrustStore` / `discoverKernelPlugins` 刻意留在包内。
     // 插件 `activate` 收到的那份注册面的工厂：两个宿主共用一份形状。

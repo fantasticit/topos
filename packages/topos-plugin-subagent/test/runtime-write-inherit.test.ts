@@ -48,7 +48,6 @@ describe('运行时可写根不往下继承', () => {
       name: 'scout',
       description: '只读调研',
       toolNames: ['Read'],
-      promptSections: [],
       tier: 'fast',
       mode: 'read-only',
     } as const;

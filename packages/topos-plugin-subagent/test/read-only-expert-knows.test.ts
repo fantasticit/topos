@@ -45,7 +45,6 @@ const READ_ONLY_EXPERT = {
   name: 'researcher',
   description: '只读调研',
   toolNames: ['Read', 'Glob', 'Grep', 'Bash'],
-  promptSections: [],
   tier: 'fast',
   mode: 'read-only',
 } as const;

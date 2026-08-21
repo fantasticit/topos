@@ -30,7 +30,6 @@ const SCOUT: ResolvedExpert = {
   name: 'scout',
   description: '只读调研',
   toolNames: ['Read', 'Glob'],
-  promptSections: [],
   tier: 'fast',
   mode: 'read-only',
 };
@@ -85,7 +84,6 @@ const READ_ONLY: ResolvedExpert = {
   mode: 'read-only',
   tier: 'balanced',
   toolNames: ['Read'],
-  promptSections: [],
 };
 
 describe('专家白名单', () => {
@@ -193,13 +191,5 @@ describe('专家白名单管住最终工具表', () => {
 
     // 同上：`blob_read` 住在 `@topos/plugin-context`，core 单独装配时不存在。
     expect(names).toEqual(['Read', 'Grep']);
-  });
-
-  it('专家声明的提示词节也要接上——同一处此前一并漏了', async () => {
-    const sectioned = { ...READ_ONLY, promptSections: ['deep-research'] } as ResolvedExpert;
-
-    const child = childAgentConfig(ASSEMBLED_BASE, sectioned, { inheritedTools: [] });
-
-    expect(child.expert?.promptSections).toEqual(['deep-research']);
   });
 });

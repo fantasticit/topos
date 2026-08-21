@@ -21,9 +21,11 @@ import { readFile, stat } from 'node:fs/promises';
 
 import {
   expertCatalogOf,
+  expertsWithPlugins,
   resolveWithinWorkspace,
   visionPortOf,
   type AgentConfig,
+  type ExpertSource,
   type InputResponder,
   type WorkspaceContext,
 } from '@topos/core';
@@ -94,7 +96,7 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import { readDisabledCapabilities } from './capability-state.js';
 import { autoCompactEnabled, readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
-import { kernelPluginToolsOf } from './kernel-plugins.js';
+import { kernelPluginExpertsOf, kernelPluginToolsOf } from './kernel-plugins.js';
 import { HostError } from './errors.js';
 import { capabilityEnabledSet, type ToposHost } from './host.js';
 import { readSessionTeam, writeSessionTeam } from './session-team.js';
@@ -285,6 +287,17 @@ interface WiringFacts {
    * 正是为这种「部署方拨过就锁死、没拨过用户说了算」设计的，界面上还说得出 `lockedBy`。
    */
   readonly appTheme: boolean;
+  /**
+   * 这一次装配面对的那批专家：**工作区 > 用户级 > 包自带 > 内核插件**。
+   *
+   * 前三层是 core 在 `openWorkspaceContext` 里叠好的（`workspace.experts`），插件那一层
+   * 由本文件叠在最下面。放在 facts 上是因为**有三个消费者**：团队拿它校验成员、
+   * 子代理拿它当来源、那一节提示词拿它算清单。三处各叠一遍必然漂移，而漂移的现象是
+   * "清单里有、`subagent_start` 取不到"——那不报错。
+   *
+   * **顺序与撞车的处置在 core 的 `composition/plugin-experts.ts`**，两个组合根共用一份。
+   */
+  readonly experts: ExpertSource;
 }
 
 async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
@@ -305,7 +318,20 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     env: input.host.env,
     disabled: await readDisabledCapabilities(input.host.process.docs),
   });
+  /*
+   * **插件贡献的专家叠在这里，一次**。这一行就是「插件的专家真能被召唤」的落点：
+   * 收集面收下来的东西若不叠进这条链，插件页上照样有它、卡片上照样念它的名字，
+   * 而模型手上一个都没有。
+   *
+   * 它与 `kernelPluginToolsOf` 走同一轮装配（同一个承诺），因此不多一次 `import()`、
+   * 也不多问一次授信。
+   */
+  const experts = expertsWithPlugins(
+    input.workspace.experts,
+    await kernelPluginExpertsOf(input.host),
+  );
   return {
+    experts,
     work: enabled.has('work'),
     workflow: enabled.has('workflow'),
     subagent: enabled.has('subagent'),
@@ -315,7 +341,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * 用户会得到一个"召集得出团队、但它一个字都写不进黑板"的组合。
      */
     team: enabled.has('team')
-      ? await teamOf(input.host, input.workspace, input.sessionId)
+      ? await teamOf(input.host, input.workspace, input.sessionId, experts)
       : undefined,
     teamAdmin: enabled.has('team'),
     /*
@@ -436,7 +462,8 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
     ...(facts.subagent
       ? {
           [SUBAGENT_CONFIG_KEY]: {
-            experts: workspace.experts,
+            // **这次真正装上的那一份**（含插件贡献的），与下面那份清单同一个对象。
+            experts: facts.experts,
             lifecycleId: host.lifecycleId,
             newId: () => randomUUID(),
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
@@ -574,7 +601,7 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
    * 那些"，节走了变量就得跟着走。清单本身仍由 core 的 `expertCatalogOf` 从工作区级的
    * 专家来源算：那是工作区的资产，插件不认识工作区。
    */
-  const expertCatalog = await expertCatalogOf(input.workspace.experts);
+  const expertCatalog = await expertCatalogOf(facts.experts);
   /*
    * **技能清单同理**：`56-skills.md` 是 `{{skillCatalog}}` 唯一的插值处，节随
    * `@topos/plugin-skill` 走了，变量也跟着走。取的是**三层叠加的那一份**——
@@ -675,6 +702,11 @@ async function teamOf(
   host: ToposHost,
   workspace: WorkspaceContext,
   sessionId: string,
+  /**
+   * 校验成员身份用的那份来源。**必须是这次真正装上的那一个**（含插件贡献的），
+   * 否则一个成员写着插件带来的专家名时会被判成"没有这个专家"，而它明明在。
+   */
+  experts: ExpertSource,
 ): Promise<TeamRuntimeConfig | undefined> {
   const teamName = await readSessionTeam(workspace, sessionId, host.env);
   if (teamName === undefined || teamName === '') {
@@ -696,7 +728,7 @@ async function teamOf(
   const config = parseTeamConfig(text, teamName);
   // 引用了不存在的专家绝不能静默通过：召集出来的团队会少一个人，
   // 而少的那个人负责的活会安静地没人干。
-  assertTeamExpertsExist(config, await workspace.experts.list());
+  assertTeamExpertsExist(config, await experts.list());
   return {
     actor: { team: teamName, role: 'leader' },
     config,

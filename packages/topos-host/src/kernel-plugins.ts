@@ -41,6 +41,7 @@
 import {
   bootKernelPlugins,
   createKernelPluginRegistry,
+  type KernelPluginExpertContribution,
   type KernelPluginOutcome,
   type ToolExtension,
 } from '@topos/core';
@@ -52,6 +53,13 @@ interface BootState {
   readonly loaded: Set<string>;
   /** 累积的工具贡献，按加载顺序。**跨轮累积**：第二轮的注册面是新的一份。 */
   readonly tools: ToolExtension[];
+  /**
+   * 累积的专家来源，同样跨轮累积、同样记在贡献者名下。
+   *
+   * 与工具分开存不是形式：它们进的是 `AgentConfig` 上完全不同的两处，而漏接一样的
+   * 现象是**不响**——插件页上它好好的，模型手上没有那个专家。
+   */
+  readonly experts: KernelPluginExpertContribution[];
   /** 串行队列的尾巴。**自己永不 reject**，否则一次失败会把此后每一轮都堵死。 */
   tail: Promise<unknown>;
   /** 全量那一轮的承诺。有值即"这个进程已经全量装过了"。 */
@@ -65,7 +73,12 @@ function stateOf(host: ToposHost): BootState {
   if (found !== undefined) {
     return found;
   }
-  const fresh: BootState = { loaded: new Set(), tools: [], tail: Promise.resolve() };
+  const fresh: BootState = {
+    loaded: new Set(),
+    tools: [],
+    experts: [],
+    tail: Promise.resolve(),
+  };
   states.set(host, fresh);
   return fresh;
 }
@@ -95,6 +108,8 @@ async function bootOnce(
   const result = await bootKernelPlugins({
     layout: host.process.layout,
     registry,
+    // **按包绑一份注册面**：收下来的专家要记在贡献者名下，撞车时才说得出该删哪个。
+    registryFor: (pluginId) => registry.forPlugin(pluginId),
     ...(host.pluginTrust === undefined ? {} : { confirm: host.pluginTrust }),
     // **本进程装过的不再走一遍**：ESM 模块表按 URL 缓存，重装的现象是集体失败。
     alreadyLoaded: new Set(state.loaded),
@@ -106,6 +121,7 @@ async function bootOnce(
     }
   }
   state.tools.push(...registry.toolExtensions);
+  state.experts.push(...registry.expertSources);
   return result.outcomes;
 }
 
@@ -121,6 +137,23 @@ export function kernelPluginToolsOf(host: ToposHost): Promise<readonly ToolExten
     await bootOnce(host, state);
   });
   return state.full.then(() => Object.freeze([...state.tools]));
+}
+
+/**
+ * 这台机器上装着的内核插件贡献的**专家来源**。
+ *
+ * 与 {@link kernelPluginToolsOf} 走同一轮装配（同一个 `state.full` 承诺），
+ * 因此它不会多起一遍 `import()`，也不会多问一次授信。分两轮装的话，同一个进程里
+ * 会有两份"已装上"的说法，而它们迟早不一致。
+ */
+export function kernelPluginExpertsOf(
+  host: ToposHost,
+): Promise<readonly KernelPluginExpertContribution[]> {
+  const state = stateOf(host);
+  state.full ??= enqueue(state, async () => {
+    await bootOnce(host, state);
+  });
+  return state.full.then(() => Object.freeze([...state.experts]));
 }
 
 /**

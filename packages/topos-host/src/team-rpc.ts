@@ -1,5 +1,11 @@
-import type { WorkspaceContext } from '@topos/core';
-import { openBlackboard } from '@topos/plugin-team';
+import type { ExpertDisplay, ExpertName, WorkspaceContext } from '@topos/core';
+import { expertDisplayOf, parseExpertConfig } from '@topos/core';
+import {
+  openBlackboard,
+  parseTeamConfig,
+  teamDisplayOf,
+  type TeamDisplay,
+} from '@topos/plugin-team';
 import { TEAM_FILE_NAME } from '@topos/plugin-team/node';
 
 import { listNamedDirs } from './assets.js';
@@ -103,8 +109,66 @@ async function selectTeam(
 async function readTeam(
   workspace: WorkspaceContext,
   params: Record<string, unknown>,
-): Promise<{ body: string | null }> {
-  return { body: await teamSourceOf(workspace).load(requiredString(params, 'name')) };
+): Promise<{ body: string | null; display?: TeamDisplay }> {
+  const name = requiredString(params, 'name');
+  const body = await teamSourceOf(workspace).load(name);
+  if (body === null) {
+    return { body: null };
+  }
+  const display = await teamDisplayFor(workspace, body, name);
+  return { body, ...(display === undefined ? {} : { display }) };
+}
+
+/**
+ * 一份团队的**展示面**（`topos-expert-market` 第 7 步）：一张列得出人名与职业的名单。
+ *
+ * **原文与名单一起给，不是二选一。** 解析不过时 `display` 缺席而 `body` 照给——
+ * 界面得看得见那份坏的才改得动它（与工作流那一路同一条裁决）。给一份空名单是最坏的
+ * 选择：屏幕上会是"这个团一个人都没有"，而配置里明明写着四位。
+ *
+ * 专家展示面**只取这个团点到的那几位**，不是整份目录：主理人那一行的职业只能来自
+ * 他用的那个专家（配置里他只有一个专家名），而为了一行字去把整个专家目录读一遍，
+ * 会让每次点开一张团队卡都变成一次全量扫描。
+ */
+async function teamDisplayFor(
+  workspace: WorkspaceContext,
+  body: string,
+  name: string,
+): Promise<TeamDisplay | undefined> {
+  let config;
+  try {
+    config = parseTeamConfig(body, name);
+  } catch {
+    return undefined;
+  }
+  const referenced = [...new Set([config.leader, ...config.members.map((one) => one.expert)])];
+  const entries = await Promise.all(
+    referenced.map(async (expert) => expertDisplayFor(workspace, expert)),
+  );
+  return teamDisplayOf(
+    config,
+    new Map(entries.filter((entry): entry is [ExpertName, ExpertDisplay] => entry !== undefined)),
+  );
+}
+
+/**
+ * 一位专家的展示面。**取不到就没有**——名单里那一行退回显示专家标识，
+ * 而不是让整张团队卡打不开。团队引用了一个不存在的专家是一种真实状态
+ * （`assertTeamExpertsExist` 在召集那一刻才报它），界面在那之前照样要画得出来。
+ */
+async function expertDisplayFor(
+  workspace: WorkspaceContext,
+  expert: ExpertName,
+): Promise<[ExpertName, ExpertDisplay] | undefined> {
+  const text = await workspace.experts.load(expert).catch(() => null);
+  if (text === null) {
+    return undefined;
+  }
+  try {
+    return [expert, expertDisplayOf(parseExpertConfig(text, expert))];
+  } catch {
+    return undefined;
+  }
 }
 
 async function readBlackboard(

@@ -9,6 +9,7 @@ import { artifactLibraryFor } from '@topos/plugin-artifact';
 import { workspaceSkillSource } from '@topos/plugin-skill';
 
 import {
+  listExpertsForUi,
   listNamedDirs,
   readAsset,
   workflowPath,
@@ -476,7 +477,13 @@ async function handleAsset(
        */
       return listNamedDirs(host.process.docs, paths.workflows, WORKFLOW_FILE_NAME);
     }
-    return describedList(workspace.experts);
+    /*
+     * **专家不走 `describedList`**：它抠的是 `description`，而那是**模型面**
+     * （`topos-expert-market` D1）——「只读，不改动任何文件」这句要写清边界给模型看，
+     * 卡片上放不下。这一路走展示面，`displayDescription` 没写就逐字回退到
+     * `description`，于是 8 份内置资产一个字不改，界面上与今天逐字一样。
+     */
+    return listExpertsForUi(workspace.experts);
   }
   const name = requiredString(params, 'name');
   if (action === 'read') {

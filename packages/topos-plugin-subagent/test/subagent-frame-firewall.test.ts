@@ -45,7 +45,6 @@ const SCOUT: ResolvedExpert = {
   name: 'scout',
   description: '只读调研',
   toolNames: ['Read', 'Glob', 'Grep'],
-  promptSections: [],
   tier: 'fast',
   mode: 'read-only',
 };
