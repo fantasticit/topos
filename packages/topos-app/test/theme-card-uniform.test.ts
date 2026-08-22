@@ -98,3 +98,33 @@ describe('名字不许换行', () => {
     expect(blockOf('.using {')).toMatch(/flex:\s*0 0 auto/);
   });
 });
+
+/**
+ * **谁是网格格子，决定了谁被行高拉满。**
+ *
+ * 上面那组把「页脚同高、外框同规则」全钉住了，却漏掉这一件：原生卡的 `.nativeCard`
+ * 直接就是格子，被行高拉满；皮肤卡外面为了放删除钮包了一层 `.card`，于是格子变成了
+ * `.card`，而里面的 `.pick` 只按内容算高。
+ *
+ * 实测差 6px（皮肤卡 118 = 1 + 预览 72 + 页脚 44 + 1；行高 124 由「从图片创建」那一格的
+ * `min-height` 定），现象是同一排里**包过层的卡片底下空一条**——而上面那一整组审计
+ * 当时全是绿的。**两层都要把高度传下去，少一层就漏**，所以这里两条分开断。
+ */
+describe('包了一层的卡也要撑满自己那一格', () => {
+  it('包装层把高度传下去', () => {
+    expect(blockOf('.card {')).toMatch(/height:\s*100%/);
+  });
+
+  it('包装层里面那张卡也把高度传下去', () => {
+    /*
+     * 只能找**单独**那条 `.pick { ... }`：`indexOf('.pick {')` 会先撞上分组里的那一个
+     * （`.nativeCard,\n.pick {`），而那条管的是外框、本来就不该写 `height`。
+     */
+    const own = [...css.matchAll(/(^|\n)\.pick\s*\{([^}]*)\}/g)].filter(
+      (hit) => !/\.nativeCard\s*,\s*$/.test(css.slice(0, hit.index ?? 0)),
+    );
+
+    expect(own).toHaveLength(1);
+    expect(own[0]?.[2] ?? '').toMatch(/height:\s*100%/);
+  });
+});

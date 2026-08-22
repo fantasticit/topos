@@ -28,6 +28,7 @@ import { containsPath, resolveRealPath } from '@topos/core';
 import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
 
+import { skillCatalogOf } from './catalog.js';
 import type { SkillSource } from './ports.js';
 
 const SCHEMA: ToolInputSchema = {
@@ -37,9 +38,9 @@ const SCHEMA: ToolInputSchema = {
         '可选：读这份技能目录里的某个子文件，路径相对于 SKILL_ROOT（如 references/x.md）。不给即返回技能正文。',
       type: 'string',
     },
-    name: { description: '技能名。', type: 'string' },
+    name: { description: '技能名。不给即返回可用技能的清单。', type: 'string' },
   },
-  required: ['name'],
+  required: [],
   type: 'object',
 };
 
@@ -110,18 +111,38 @@ async function readSkillFile(dir: string, file: string, context: ToolContext): P
  */
 export const SKILL_TOOL_NAME = 'Skill';
 
+/**
+ * 这一次调用是**问清单**还是**取正文**。
+ *
+ * 判的是 `name` 这个键**在不在**，不是它的值取不取得出字符串。两者差一个真实的形态：
+ * `{ name: 7 }` 是模型自己填错了，它需要被告知；`{}` 是它在问"有什么可用"。
+ * 合成一条的话，前者会得到一份它没要的清单，而那次填错永远不会被发现。
+ */
+function asksForCatalog(input: unknown): boolean {
+  return typeof input !== 'object' || input === null || !Object.hasOwn(input, 'name');
+}
+
 export function createSkillTool(options: SkillToolOptions): Tool {
   return {
     description:
-      '按名加载一份技能正文，作为完成当前任务的操作指引。' +
+      '按名加载一份技能正文，作为完成当前任务的操作指引。**不给 name 即返回可用技能的清单**' +
+      '（名字 + 各自的适用时机），系统提示词里没有这份清单。' +
       '正文里点到的子文件（references/、scripts/ 等）用同一个工具加 file 参数读——' +
       '技能目录在工作区之外，Read 读不到它们。',
     inputSchema: SCHEMA,
     name: SKILL_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
+      /*
+       * **清单模式排在最前面**：它是「技能清单从系统提示词里撤掉」之后模型发现技能的
+       * 唯一入口。排在校验之后的话，`{}` 会先被那句「name 必须是非空字符串」顶回去，
+       * 而模型手上就再也没有一条问得出"有什么"的路——那不是省下上下文，是把功能删了。
+       */
+      if (asksForCatalog(input)) {
+        return { ok: true, output: await skillCatalogOf(options.skills) };
+      }
       const name = stringField(input, 'name');
       if (name === undefined || name === '') {
-        return toolFailure('invalid-input', 'name 必须是非空字符串。');
+        return toolFailure('invalid-input', 'name 给了就必须是非空字符串；不给即返回清单。');
       }
 
       const body = await options.skills.load(name);

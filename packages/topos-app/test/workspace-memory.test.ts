@@ -84,6 +84,34 @@ describe('在 app 里新建工作区', () => {
     expect(select?.params?.workspaceId).toBe('ws-new');
   });
 
+  /**
+   * **挑了文件夹就得把它发出去。**
+   *
+   * 这是那条链的最后一格：界面挑路径 → 这一层发 `workspace.create` → 宿主
+   * `createWorkspaceFrom` 读 `root` → `ToposHost.createWorkspace` 第三参 →
+   * `composition/workspace.ts` 落点登记表。**中间任何一格丢掉它，落点都会静默
+   * 退回 `~/topos/<id>`**——实测形态是用户在 Windows 上挑了 D 盘一个目录，
+   * 产物仍旧写进 `C:\Users\<他>\topos\<id>`，而没有任何一处报错。
+   */
+  it('挑了文件夹时把它作为 root 一起发出去', async () => {
+    const host = hostWithMemory();
+
+    await createWorkspace(host, 'myproject', () => undefined, 'D:\\work\\myproject');
+
+    const created = host.calls.find((call) => call.method === 'workspace.create');
+    expect(created?.params?.root).toBe('D:\\work\\myproject');
+  });
+
+  /** 没挑文件夹时**不带这个键**——送一个 undefined 与"用缺省"在协议上不是一回事。 */
+  it('没挑文件夹时不带 root 这个键', async () => {
+    const host = hostWithMemory();
+
+    await createWorkspace(host, 'ws-new', () => undefined);
+
+    const created = host.calls.find((call) => call.method === 'workspace.create');
+    expect(created?.params !== undefined && 'root' in created.params).toBe(false);
+  });
+
   it('新建之后工作区列表要重新问一遍，否则侧栏里看不到它', async () => {
     const host = hostWithMemory();
 

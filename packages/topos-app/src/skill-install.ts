@@ -1,17 +1,29 @@
 /**
- * **上传压缩包装技能：界面这一侧要先说清的三件事。**
+ * **上传压缩包装技能：界面这一侧要先说清的四件事。**
  *
- * 「这个后缀认不认」「它会装成什么名字」「是不是撞上已经装过的」——三件事都必须在
- * 把几十 MB base64 发出去**之前**说得出来。传完再报错的代价不是慢，是用户盯着一个
- * 进度条等完了才知道这一趟本来就走不通。
+ * 「这个后缀认不认」「它会装成什么名字」「是不是撞上已经装过的」「内联传得下吗」
+ * ——四件事都必须在把几十 MB base64 发出去**之前**说得出来。传完再报错的代价不是慢，
+ * 是用户盯着一个进度条等完了才知道这一趟本来就走不通；而第四件更狠：超限那一下
+ * 会把整条控制面撑断，界面跟着掉线。
  *
  * **后缀表与基名判定不在本包**：从 `@topos/core/protocol` 引，与真正解压的那一侧
  * （`node/skill-archive.ts`）是同一个函数。这里再抄一份的后果不报错——界面预览
  * `charts`、盘上装出来叫别的；或者界面放行了解压侧当场拒绝的东西。
  */
-import { ARCHIVE_SUFFIXES, archiveBaseName, isArchiveFile } from '@topos/core/protocol';
+import {
+  ARCHIVE_SUFFIXES,
+  archiveBaseName,
+  isArchiveFile,
+  maxInlineUploadBytes,
+} from '@topos/core/protocol';
 
-/** 一次安装要发给宿主的东西。**两条来路，落点是同一个**（`<AGENT_HOME>/skills`）。 */
+/**
+ * 一次安装要发给宿主的东西。**两条来路，落点是同一个**（`<AGENT_HOME>/skills`）。
+ *
+ * 两条不是并列的：**有路径就走路径**。`path` 那条把一条盘上的位置交给宿主，
+ * 内容一个字节都不进内存；`archive` 那条是**没有原生对话框时的回退**——webview
+ * 里的 `File` 说不出自己在哪，只能把内容整个读出来编码传过去。
+ */
 export type SkillInstallRequest =
   | {
       readonly kind: 'archive';
@@ -21,8 +33,13 @@ export type SkillInstallRequest =
       readonly force: boolean;
     }
   | {
-      readonly kind: 'folder';
-      /** 本机上一个已有目录。桌面端从系统选择器里挑（`pickFolderPath`）。 */
+      readonly kind: 'path';
+      /**
+       * 本机上一条已有的路径：**目录或压缩包都行**。
+       *
+       * 宿主那一侧 `installSkills` 的 `fetchSource` 本来就两种都认（是目录就直接用，
+       * 是文件就先解到临时目录）——所以这一条不必为压缩包再开一条 RPC。
+       */
       readonly source: string;
       readonly force: boolean;
     };
@@ -62,4 +79,29 @@ export function archivePlanOf(
  */
 export function unsupportedArchiveMessage(fileName: string): string {
   return `${fileName} 不是受支持的压缩包：仅支持 ${ARCHIVE_SUFFIXES.join(' / ')}。若为技能目录，请改用「选择目录」。`;
+}
+
+/**
+ * 内联上传装不下时的那句话；装得下就 `undefined`。
+ *
+ * **这条只发生在网页里。** 桌面端选压缩包走原生对话框拿路径（`pick-archive.ts`），
+ * 与包多大无关；只有拿不到路径、退回 `<input type="file">` 时才要把内容塞进
+ * 控制面，而控制面一条消息有上限。
+ *
+ * 为什么非拦不可：收的那一侧超限时**关掉整条连接**，而控制面是页面唯一那条——
+ * 断了不只是这次安装失败，是整个界面掉线重连。用户传个大点的包属于良性操作，
+ * 不该付这个代价。
+ *
+ * 判据用 `file.size`，**在读内容之前**：读完再说的话，那几十 MB 已经进过一次内存了。
+ */
+export function oversizeArchiveMessage(fileName: string, size: number): string | undefined {
+  const limit = maxInlineUploadBytes();
+  if (size <= limit) {
+    return undefined;
+  }
+  const mb = (bytes: number): string => (bytes / (1024 * 1024)).toFixed(0);
+  return (
+    `${fileName} 有 ${mb(size)} MB，超过网页版的上传上限 ${mb(limit)} MB。` +
+    '桌面版可直接选择该压缩包，不受此上限；或先将其解压，再改用「选择目录」安装。'
+  );
 }

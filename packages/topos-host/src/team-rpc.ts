@@ -2,18 +2,19 @@ import type { ExpertDisplay, ExpertName, WorkspaceContext } from '@topos/core';
 import { expertDisplayOf, parseExpertConfig } from '@topos/core';
 import {
   openBlackboard,
-  parseTeamConfig,
   teamDisplayOf,
+  type TeamConfig,
   type TeamDisplay,
 } from '@topos/plugin-team';
 import { TEAM_FILE_NAME } from '@topos/plugin-team/node';
 
 import { listNamedDirs } from './assets.js';
-import { HostError } from './errors.js';
+import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
-import { readSessionTeam, writeSessionTeam } from './session-team.js';
-import { teamSourceOf } from './team-source.js';
+import { readSessionSummon } from './session-team.js';
+import { applySummon } from './summon.js';
+import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
 
 export async function handleTeam(
   host: ToposHost,
@@ -27,11 +28,22 @@ export async function handleTeam(
     return listTeams(host, workspace);
   }
   if (method === 'team.current') {
+    const summoned = await readSessionSummon(
+      workspace,
+      requiredString(params, 'sessionId'),
+      host.env,
+    );
     return {
-      // `null` 而不是缺席：界面要能把"不带团队"画成一个选中项，
-      // 而"这个字段没有"在 JSON 里与"值是空"是同一种形态。
-      name:
-        (await readSessionTeam(workspace, requiredString(params, 'sessionId'), host.env)) ?? null,
+      /*
+       * `null` 而不是缺席：界面要能把"不带团队"画成一个选中项，
+       * 而"这个字段没有"在 JSON 里与"值是空"是同一种形态。
+       *
+       * **召唤了一位专家时这里也是 `null`**，因为那时确实没有团队（互斥，D4）。
+       * 这一条是给旧界面留的门：它只认得团队，而"带着专家"这件事它说不出口——
+       * 报一个专家名给它，它会把那个名字当团队去 `team.read`，然后画一张打不开的卡。
+       * 界面要看得见另一半，走 `summon.current`。
+       */
+      name: summoned?.kind === 'team' ? summoned.id : null,
     };
   }
   if (method === 'team.select') {
@@ -83,16 +95,18 @@ async function selectTeam(
   if (name !== undefined && (await teamSourceOf(workspace).load(name)) === null) {
     const listed = await listTeams(host, workspace);
     const available = [...listed.names, ...listed.builtin];
-    throw new HostError(
-      'TEAM_NOT_FOUND',
-      `没有名为 ${name} 的团队。${
-        available.length === 0
-          ? '这个工作区里一个团队都没有登记。'
-          : `可选的是：${available.join(' / ')}。`
-      }`,
-    );
+    throw new HostError('TEAM_NOT_FOUND', teamNotFoundMessage(name, available));
   }
-  await writeSessionTeam(workspace, sessionId, name);
+  /*
+   * **落的是判别联合那一支**（`topos-expert-market` D4）：这个字段现在也装得下
+   * 「带着一位专家」，而选团队自然就把专家清掉了——互斥不是一条要记得写的规则，
+   * 是这个字段只有一个位置。
+   */
+  await applySummon(
+    workspace,
+    sessionId,
+    name === undefined ? undefined : { kind: 'team', id: name },
+  );
   return { name: name ?? null };
 }
 
@@ -111,36 +125,43 @@ async function readTeam(
   params: Record<string, unknown>,
 ): Promise<{ body: string | null; display?: TeamDisplay }> {
   const name = requiredString(params, 'name');
-  const body = await teamSourceOf(workspace).load(name);
-  if (body === null) {
+  /*
+   * **来源现在吐 `TeamConfig`，不吐原文**（`plugin-team` 的 `TeamSource`）：随仓预制的
+   * 团队住在专家包里，它没有、也不该有一份 `TEAM.md` 形态的原文（口子 ⑭）。
+   *
+   * `body` 因此改成**团章**——这个字段本来就叫「一个团队的团章原文」，界面拿它当
+   * markdown 渲染，而团章正是那份要给人读的东西。代价如实说：`<ws>/teams/` 里那份
+   * `TEAM.md` 的 frontmatter 与成员行不再原样出现在卡片上，它们现在只经 `display`
+   * 那一份结构化名单露出来；而一份**读不出来**的 `TEAM.md` 从「原文照给、名单缺席」
+   * 变成整张卡打不开（`load` 会抛）。这一条记进报告。
+   */
+  const config = await teamSourceOf(workspace).load(name);
+  if (config === null) {
     return { body: null };
   }
-  const display = await teamDisplayFor(workspace, body, name);
-  return { body, ...(display === undefined ? {} : { display }) };
+  const display = await teamDisplayFor(workspace, config);
+  return { body: config.charter, display };
 }
 
 /**
  * 一份团队的**展示面**（`topos-expert-market` 第 7 步）：一张列得出人名与职业的名单。
  *
- * **原文与名单一起给，不是二选一。** 解析不过时 `display` 缺席而 `body` 照给——
- * 界面得看得见那份坏的才改得动它（与工作流那一路同一条裁决）。给一份空名单是最坏的
- * 选择：屏幕上会是"这个团一个人都没有"，而配置里明明写着四位。
+ * **解析那一步搬进来源了**（`TeamSource.load` 现在吐 `TeamConfig`），因此这里拿到的
+ * 一定是一份读得懂的配置，不再有"解析不过就把名单省掉"这一档——读不出来的那一份
+ * 在 `load` 那里就抛了，`readTeam` 上的注释记着这个代价。
  *
  * 专家展示面**只取这个团点到的那几位**，不是整份目录：主理人那一行的职业只能来自
- * 他用的那个专家（配置里他只有一个专家名），而为了一行字去把整个专家目录读一遍，
- * 会让每次点开一张团队卡都变成一次全量扫描。
+ * 他用的那个专家（`TEAM.md` 那一路他只有一个专家名），而为了一行字去把整个专家目录
+ * 读一遍，会让每次点开一张团队卡都变成一次全量扫描。
+ *
+ * **专家团包那一路查不到东西，那是对的**：包里的主理人与成员都不是
+ * `<ws>/experts/*.json`，他们的人名与职业已经由清单的 `members[]` 直接落在
+ * `TeamConfig` 上了（`teamFromExpertPackage`），`teamDisplayOf` 的回退链原样接住。
  */
 async function teamDisplayFor(
   workspace: WorkspaceContext,
-  body: string,
-  name: string,
-): Promise<TeamDisplay | undefined> {
-  let config;
-  try {
-    config = parseTeamConfig(body, name);
-  } catch {
-    return undefined;
-  }
+  config: TeamConfig,
+): Promise<TeamDisplay> {
   const referenced = [...new Set([config.leader, ...config.members.map((one) => one.expert)])];
   const entries = await Promise.all(
     referenced.map(async (expert) => expertDisplayFor(workspace, expert)),
@@ -223,8 +244,4 @@ function optionalNumber(params: Record<string, unknown>, field: string): number 
     throw new HostError('INVALID_PARAMS', `${field} 必须是数字。`, { rpcCode: -32602 });
   }
   return value;
-}
-
-function failWorkspace(): never {
-  throw new HostError('NO_WORKSPACE', '没有选中的工作区。');
 }

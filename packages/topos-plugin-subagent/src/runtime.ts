@@ -158,20 +158,33 @@ export function subagentPromptFlags(config: SubagentHostConfig): Readonly<Record
   return { [SUBAGENT_PROMPT_FLAG]: subagentConfigOf(config) !== undefined };
 }
 
+/** 本包那一节要插值的变量名。**这一节只报数，不报名单**（见下）。 */
+export const EXPERT_ROSTER_VAR = 'expertRoster';
+
 /**
- * 本包那一节要插值的**专家清单**变量。
+ * 本包那一节要插值的**专家规模**变量。
  *
- * 它此前在 core 的 `PROMPT_VAR_NAMES` 闭集里，而 `66-subagent.md` 是它**唯一**的插值处
- * ——闭集的判据是"core 自己 `prompts/` 里插值到的那些"，节走了变量就必须跟着走。
- * 留在那边的话核心那份兜底值会**压掉**这里递进来的真值（`{ ...extraVars, ...vars }`，
- * 核心排在后面），现象是"派子代理之前不知道有谁可派"，且零报错。
+ * ## 为什么是一个数，而不是那份名单
  *
- * 清单本身由组合根用 core 的 `expertCatalogOf(workspace.experts)` 算——那是工作区级的
- * 资产，本包不认识工作区。
+ * 这里从前递的是 `expertCatalogOf(...)` 的整份输出——名字连描述逐条列出，实测随仓
+ * 那批 35 位吐 **7,762 字符**，整份进系统提示词，也就是**每一轮请求都发**，而绝大多数
+ * 轮次一个专家都不派。判据是：**提示词里只留「不知道就会做错事」的策略，「有什么
+ * 可用」一律改成按需检索。** 名单改由 `subagent_experts` 按需取。
  *
- * 兜底的措辞**说的是状态本身**，不是一句空话：模型据此知道"不是我没找到，是这次装配
- * 没提供清单"，而不是对着一段没头没尾的空白猜。判据落在"不是空串"上。
+ * ## 为什么还要报数
+ *
+ * 撤掉名单唯一真正的代价是"模型压根不去查"。一句不带数量、不带入口的指针等于没有：
+ * 它既不知道值不值得查，也不知道从哪查起。所以那一节留下的话必须同时说得出
+ * **有多少位**与**用哪个工具查**，两条各有一条用例钉着。
+ *
+ * 数由组合根从工作区级的专家来源数——本包不认识工作区。
+ *
+ * **兜底说的是状态本身，不是编一个数字。** 「本次装配没有报数」与「有 0 位专家」是
+ * 两件事，而后者会让模型直接放弃派人。判据落在"不是一个数"上。
  */
-export function subagentPromptVars(expertCatalog?: string): Readonly<Record<string, string>> {
-  return { expertCatalog: expertCatalog ?? '（本次装配没有提供专家清单。）' };
+export function subagentPromptVars(expertCount?: number): Readonly<Record<string, string>> {
+  return {
+    [EXPERT_ROSTER_VAR]:
+      expertCount === undefined ? '本次装配没有报数' : `${String(expertCount)} 位`,
+  };
 }

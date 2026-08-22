@@ -16,7 +16,7 @@ import {
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
 import { searchUserArtifacts, type ArtifactQuery } from '@topos/plugin-artifact';
 
-import { hostPromptDirs, rememberUserName } from './user-prompt.js';
+import { dropPromptCaches, hostPromptDirs, rememberUserName } from './user-prompt.js';
 import { deliverEnvelope } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { searchAllLibraries } from './library-rpc.js';
@@ -46,7 +46,7 @@ import {
   PROCESS_TOOLS,
   quotaToolResult,
 } from './budget.js';
-import { HostError } from './errors.js';
+import { failWorkspace, HostError } from './errors.js';
 import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
 import { HeldLocks } from './held-locks.js';
@@ -354,9 +354,13 @@ export class ToposHost {
     writeDesktopConfig(this.process.home, { appearance });
   }
 
-  /** 记住用户希望被怎么称呼。配置与那一节提示词一起写，见 `rememberUserName`。 */
+  /**
+   * 记住用户希望被怎么称呼。配置、那一节提示词、以及已开工作区的提示词缓存
+   * **三件一起处理**——少了最后一件就是"界面改了模型还叫旧的"，见 `user-prompt.ts`。
+   */
   async rememberName(displayName: string): Promise<void> {
     await rememberUserName(this.process.home, displayName);
+    dropPromptCaches(this.workspaces.values());
   }
 
   async saveSkin(skin: StoredSkin): Promise<void> {
@@ -536,7 +540,7 @@ export class ToposHost {
   ): Promise<HostSession> {
     const workspace = workspaceId ?? this.selectedWorkspaceId;
     if (workspace === null || workspace === undefined) {
-      throw new HostError('NO_WORKSPACE', '没有选中的工作区。');
+      failWorkspace();
     }
     const id = sessionId ?? randomUUID();
     await this.heldLocks.acquire(id);
@@ -562,7 +566,7 @@ export class ToposHost {
     }
     const workspaceId = this.selectedWorkspaceId;
     if (workspaceId === null) {
-      throw new HostError('NO_WORKSPACE', '没有选中的工作区。');
+      failWorkspace();
     }
     try {
       const workspace = await this.workspaceOf(workspaceId);
@@ -579,7 +583,11 @@ export class ToposHost {
           return;
         }
         if ((await readLock(this.process.docs, sessionId)) === null) {
-          throw new HostError('SESSION_NOT_FOUND', `会话 ${sessionId} 不存在。`);
+          throw new HostError(
+            'SESSION_NOT_FOUND',
+            `会话 ${sessionId} 不存在，它可能已被删除，或从未创建成功。` +
+              '请在左侧的「任务」列表中另选一条，或点「新建任务」重新开始。',
+          );
         }
       }
       await this.heldLocks.acquire(sessionId, { force });
@@ -622,9 +630,9 @@ export class ToposHost {
   async archiveSession(sessionId: string): Promise<void> {
     const held = this.sessions.get(sessionId);
     const workspaceId = held?.workspaceId ?? this.selectedWorkspaceId;
-    this.sessions.interrupt(sessionId, '这条会话被归档了');
+    this.sessions.interrupt(sessionId, '该会话已归档');
     // 会话是这两样的作用域：作用域没了，挂在它下面的人与进程都不该继续跑。
-    dropSessionPools(this.pools, sessionId, '这条会话被归档了');
+    dropSessionPools(this.pools, sessionId, '该会话已归档');
     this.sessions.remove(sessionId);
     this.dropJournal(sessionId);
     this.writeLocks.releaseAll(sessionId);

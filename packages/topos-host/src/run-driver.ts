@@ -165,7 +165,8 @@ function execConfigOf(
  * **这里曾经还有第三样：沙箱插件贡献的工具**（`enabledPluginTools`，一次调用起一个
  * 进程、清单声明权限、`plugins/enabled.json` 白名单）。整条机制已经退役。运行时装进来
  * 的插件现在走内核那条路（`kernel-plugins.ts` → `AgentConfig.toolExtensions`），
- * 视觉那一块则成了 `@topos/plugin-vision`——凭据不再穿任何进程边界。
+ * 图像那两块则成了 `@topos/plugin-image-understanding` 与 `@topos/plugin-image-generation`
+ * ——凭据不再穿任何进程边界。
  */
 function extraToolsOf(
   host: ToposHost,
@@ -421,7 +422,7 @@ export const defaultDriver: RunDriver = async (host, submit) => {
      * **必须合并**：两处各写一个 `extraTools` 的话，后写的会把前一个整个盖掉——
      * 而那种覆盖没有任何地方会报错，只是某一类工具在模型的表里悄悄消失。
      *
-     * **视觉不从这里进**：它是 `@topos/plugin-vision` 的工具贡献，走 `wiring` 那条
+     * **图像那两块不从这里进**：它们是那两个插件包的工具贡献，走 `wiring` 那条
      * （`toolExtensions`），因此拿得到这次装配真正在用的那份运行上下文。
      */
     ...(extraToolsOf(host, ask, run).length === 0

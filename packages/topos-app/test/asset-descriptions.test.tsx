@@ -8,7 +8,7 @@
  * 三条要守的：描述要一路传到界面；**没有描述的条目照常显示**（抠不出来不等于不存在）；
  * 老版本 sidecar 返回纯字符串数组时**退化成只有名字**，不能让整栏空掉或整页崩掉。
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -171,20 +171,45 @@ describe('资产清单的展示', () => {
     expect(document.querySelector('[data-skill-shuffle]')).toBeNull();
   });
 
-  it('有写入能力才出现添加技能入口', async () => {
+  /**
+   * **「添加技能」这个入口撤了。**
+   *
+   * 在这一页手写一份空技能是个几乎没人用的动作——技能是攒出来或者装进来的，
+   * 而两条入口并排摆着，用户每次都要先分辨"添加"和"安装"差在哪。留一条
+   * （安装），少一次分辨。
+   *
+   * **编辑器本身没撤**：点已有的那张卡照样打得开（下一条守着它）。
+   */
+  it('技能页不再有「添加技能」这个入口', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<ConnectorsPane skills={[{ name: 'research' }]} />);
-    await user.click(screen.getByRole('tab', { name: '技能' }));
-    expect(document.querySelector('[data-add-skill]')).toBeNull();
-    rerender(
+    render(
       <ConnectorsPane
         skills={[{ name: 'research' }]}
         onReadAsset={async () => '# x'}
         onWriteAsset={vi.fn()}
       />,
     );
-    expect(document.querySelector('[data-add-skill]')).not.toBeNull();
-    await user.click(document.querySelector('[data-add-skill]')!);
-    expect(document.querySelector('[data-asset-editor]')).not.toBeNull();
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+
+    expect(document.querySelector('[data-add-skill]')).toBeNull();
+  });
+
+  it('已有技能仍然点得开来编辑——撤掉的只是「新建一份空的」', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConnectorsPane
+        skills={[{ name: 'research' }]}
+        onReadAsset={async () => '# x'}
+        onWriteAsset={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-asset-editor]')).not.toBeNull();
+    });
   });
 });

@@ -24,14 +24,14 @@ export function CreateWorkspaceModal(props: {
     <Modal open={props.open} footer={null} closable={false} width={440} centered destroyOnHidden>
       <div data-workspace-create-modal="true" className={styles.box}>
         <header className={styles.head}>
-          <strong>新建工作空间</strong>
+          <strong>新建工作区</strong>
           <Button type="text" aria-label="关闭" icon={<X size={16} />} onClick={props.onClose} />
         </header>
-        <p className={styles.hint}>为工作空间命名，本地将自动创建同名文件夹，命名后不可随意更改</p>
+        <p className={styles.hint}>为工作区命名，本地将自动创建同名文件夹，命名后不可随意更改</p>
         <Input
           data-workspace-name="true"
           value={name}
-          placeholder="输入工作空间名称"
+          placeholder="输入工作区名称"
           autoFocus
           onChange={(event) => {
             setName(event.target.value);

@@ -31,26 +31,26 @@ export function RunDetailCard(props: { view: RunInspectView }) {
           <Metric name="steps" label="模型请求" value={view.steps} />
         )}
         <Metric name="tool-calls" label="工具调用" value={view.toolCalls.length} />
-        <Metric name="children" label="派出去的会话" value={view.childCount} />
+        <Metric name="children" label="派生会话" value={view.childCount} />
         {view.ownTotal === undefined ? null : (
-          <Metric name="own-tokens" label="自己烧的 token" value={view.ownTotal} />
+          <Metric name="own-tokens" label="本次消耗 token" value={view.ownTotal} />
         )}
         {view.grandTotal === undefined ? null : (
-          <Metric name="total-tokens" label="含派出去的 token" value={view.grandTotal} />
+          <Metric name="total-tokens" label="含派生会话的 token" value={view.grandTotal} />
         )}
         {view.delegatedTotal === undefined ? null : (
-          <Metric name="delegated-tokens" label="其中派出去的" value={view.delegatedTotal} />
+          <Metric name="delegated-tokens" label="其中派生会话" value={view.delegatedTotal} />
         )}
       </div>
       {view.model === undefined ? null : (
         <p className={styles.hint}>
-          用的是 <span className={styles.code}>{view.model}</span>
+          使用模型 <span className={styles.code}>{view.model}</span>
           {view.status === undefined ? '，尚未结束。' : `，结束状态 ${view.status}。`}
         </p>
       )}
       {view.ownTotal === undefined ? (
         <p className={styles.hint}>
-          这次运行没有留下用量记录——不是没烧，是当时没记下来，永远补不回来。
+          这次运行未留下用量记录。并非没有消耗，而是当时未记账，事后无法补录。
         </p>
       ) : null}
       {/*
@@ -78,8 +78,8 @@ export function RunDetailCard(props: { view: RunInspectView }) {
            */}
           <TriangleAlert size={13} /> 日志第 {warning.seq} 条：
           {RUN_INSPECT_ISSUE_LABELS[warning.issue]}
-          {warning.otherRunId === undefined ? '' : `（撞上的是 ${warning.otherRunId}）`}
-          {warning.sessionId === undefined ? '' : `（那份日志是 ${warning.sessionId}）`}。
+          {warning.otherRunId === undefined ? '' : `（与之交叠的是 ${warning.otherRunId}）`}
+          {warning.sessionId === undefined ? '' : `（对应日志为 ${warning.sessionId}）`}。
         </p>
       ))}
       {/*
@@ -105,7 +105,7 @@ export function RunDetailCard(props: { view: RunInspectView }) {
       {/* 卡内小标题走 `subheading`：与段标题共用一个样式的话，整页就只剩一个层级。 */}
       <h4 className={styles.subheading}>工具调用序列</h4>
       {view.toolCalls.length === 0 ? (
-        <p className={styles.empty}>这次运行一个工具都没调。</p>
+        <p className={styles.empty}>这次运行未调用任何工具。</p>
       ) : (
         <div className={styles.calls}>
           {view.toolCalls.map((call) => (
@@ -119,7 +119,7 @@ export function RunDetailCard(props: { view: RunInspectView }) {
               <span className={styles.callSeq}>#{call.seq}</span>
               <span className={styles.callName}>{call.name}</span>
               {call.code === undefined ? null : <span className={styles.code}>{call.code}</span>}
-              {call.outcome === undefined ? <span className={styles.empty}>没有结果</span> : null}
+              {call.outcome === undefined ? <span className={styles.empty}>无返回结果</span> : null}
             </div>
           ))}
         </div>

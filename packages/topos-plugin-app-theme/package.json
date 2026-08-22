@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-app-theme",
   "version": "0.0.1",
-  "description": "Topos 桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版），以及它们那一节提示词",
+  "description": "Topos 桌面主题：主题清单的 schema 与盘上形态、四件工具（列 / 存 / 换 / 排版）",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -13,8 +13,7 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist",
-    "prompts"
+    "dist"
   ],
   "engines": {
     "node": ">=22"

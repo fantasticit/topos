@@ -42,7 +42,7 @@ function off(): PromptFlags {
  * 只读本包那一节的话，"为假则一个字都不在"会因为整份提示词只有一节而恒真——
  * 而真正要防的是"它混在一整份提示词里也开得掉关得上"。
  */
-async function assembleWith(patch: Readonly<Record<string, boolean>>, expertCatalog?: string) {
+async function assembleWith(patch: Readonly<Record<string, boolean>>, expertCount?: number) {
   const fs = createNodePromptFileSystem();
   const sections = [
     ...(await loadPromptSections(fs, BUILTIN_PROMPTS_DIR)),
@@ -50,7 +50,7 @@ async function assembleWith(patch: Readonly<Record<string, boolean>>, expertCata
   ];
   return assemblePrompt(sections, {
     flags: { ...off(), [SUBAGENT_PROMPT_FLAG]: false, ...patch },
-    vars: { ...VARS, ...subagentPromptVars(expertCatalog) },
+    vars: { ...VARS, ...subagentPromptVars(expertCount) },
   });
 }
 
@@ -109,29 +109,39 @@ describe('重复与残留的提示词纪律：子代理那一条', () => {
 });
 
 /**
- * **专家清单要真的出现在模型看得见的那段文本里。**
+ * **专家名单从系统提示词里撤掉，换成一句指针。**
  *
- * 这条此前住在 core 的 `test/composition/catalog-wiring.test.ts`——那时 `expertCatalog`
- * 还在 core 的闭集里，由 `agent.ts` 从工作区来源算好塞进变量表。`66-subagent.md`
- * 是它**唯一**的插值处，节跟着本包走之后那个变量也跟着走了。
+ * 这条以前是反过来的（"名字与描述都要在装配结果里"）。改判的理由是实测的体积：
+ * `expertCatalogOf` 对随仓那批吐 7,762 字符，整份进 `{{expertCatalog}}`，也就是
+ * **每一轮请求都发**——而绝大多数轮次一个专家都不派。判据因此变成：
+ * **提示词里只留「不知道就会做错事」的策略，「有什么可用」改成按需检索。**
  *
- * **如实说的降级**：那边那条走的是 `createAgent` 全链路（工作区来源 → 变量 →
- * `system.prompt` 事件），这一条只走到装配结果。少掉的那一段现在由两个组合根的
- * `promptContext.vars` 接线负责，而"忘了接"的后果不是空白——是核心那份兜底值
- * （"本次装配没有提供专家清单"）留在提示词里，那正是下面第二条断言盯的东西。
+ * 撤掉之后唯一真正的代价是「模型可能压根不去查」。这一组把那句指针的两个必要条件
+ * 钉死：**说得出有多少位**（不然它不知道值不值得去查）、**说得出用哪个工具查**
+ * （不然它无从查起）。一个不带数量、不带入口的指针等于没有。
  */
-describe('专家清单进提示词', () => {
-  it('工作区里的专家名与它的描述都在装配结果里', async () => {
+describe('专家名单不进提示词，只留一句指针', () => {
+  it('专家的描述一个字都不在装配结果里——那 7 KB 正是这一刀要省的', async () => {
     const catalog = await expertCatalogOf(createBuiltinExperts());
-    const assembled = await assembleWith({ [SUBAGENT_PROMPT_FLAG]: true }, catalog);
+    const assembled = await assembleWith({ [SUBAGENT_PROMPT_FLAG]: true }, 8);
 
-    expect(assembled.text).toContain('researcher');
-    expect(assembled.text).toContain('只读');
+    // `researcher` 那份配置里的描述。它在清单里，不该在提示词里。
+    const described = catalog.slice(catalog.indexOf('researcher'));
+    expect(described.length).toBeGreaterThan(20);
+    expect(assembled.text).not.toContain(described.slice(0, 20));
   });
 
-  it('不给清单时那一格是兜底说明，不是一段空白——模型据此知道是装配没给', async () => {
+  it('指针说得出有多少位，也说得出用哪个工具去查', async () => {
+    const assembled = await assembleWith({ [SUBAGENT_PROMPT_FLAG]: true }, 27);
+
+    expect(assembled.text).toContain('27');
+    expect(assembled.text).toContain('subagent_experts');
+  });
+
+  it('组合根没报数时那一格说的是状态本身，不是一个编出来的数字', async () => {
     const assembled = await assembleWith({ [SUBAGENT_PROMPT_FLAG]: true });
 
-    expect(assembled.text).toContain('没有提供专家清单');
+    expect(assembled.text).toContain('没有报数');
+    expect(assembled.text).toContain('subagent_experts');
   });
 });

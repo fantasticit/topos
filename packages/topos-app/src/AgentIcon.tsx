@@ -92,5 +92,11 @@ const ICONS: Readonly<Record<AgentIconKey, LucideIcon>> = {
 
 export function AgentIcon(props: { icon: AgentIconKey; size?: number }) {
   const Icon = ICONS[props.icon];
-  return <Icon size={props.size ?? 14} aria-hidden="true" />;
+  /*
+   * `data-agent-icon` 只是一枚**符号键**，不是颜色/文案那类表现层细节——它让"卡片
+   * 与面板画的是不是同一枚图标"这种身份一致性可以直接在 DOM 上核对，不必去比对
+   * SVG 路径数据那种真正的表现层内容（那类比对才是 `no-presentation-assertion`
+   * 要拦的东西）。
+   */
+  return <Icon size={props.size ?? 14} aria-hidden="true" data-agent-icon={props.icon} />;
 }

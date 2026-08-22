@@ -10,6 +10,16 @@
  *
  * 于是装多少资产都是死的：模型不知道它们存在，也就永远不会去取。
  *
+ * ## 它**不再**整份进系统提示词
+ *
+ * 这份输出曾经整份插进 `66-subagent.md` / `56-skills.md`，也就是**每一轮请求都发**：
+ * 实测专家那份 7,762 字符、技能那份 2,287 字符，两份占整份系统提示词的六成以上，
+ * 而绝大多数轮次两样都用不上。判据因此改成：**提示词里只留「模型不知道就会做错事」
+ * 的策略，「有什么可用」一律改成按需检索。**
+ *
+ * 于是本函数的调用点从"装配提示词"挪到了**工具执行**——`subagent_experts`，以及
+ * 不给 `name` 的 `Skill`。提示词那两节各留一句说得出**数量**与**入口**的指针。
+ *
  * ## 清单里只放描述，不放正文
  *
  * 清单存在的意义是让模型**决定取不取**。把正文灌进去，"取"这一步就没有了，
@@ -19,7 +29,51 @@ import type { ExpertSource } from '../expert/types.js';
 
 /** 一份 markdown 资产的 frontmatter 头。与提示词节共用同一种形状，但键不同。 */
 const FRONTMATTER = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
-const DESCRIPTION = /^description[ \t]*:[ \t]*(.+)$/m;
+const DESCRIPTION_KEY = /^description[ \t]*:[ \t]*(.*)$/;
+/** YAML 的块标量记号：`|` / `>`，可带 `-` / `+` 的 chomping 后缀。 */
+const BLOCK_SCALAR = /^[|>][-+]?$/;
+
+/**
+ * 从 frontmatter 里取 `description` 的**完整**值。
+ *
+ * `description` 的写法有三种，而只认第一种的代价全落在模型身上、一处都不报错：
+ *
+ * | 写法 | 只认单行时抠出来的 |
+ * | --- | --- |
+ * | `description: 一句话` | 对 |
+ * | `description: \|`（正文缩进在下面几行） | **`\|` 这个记号本身** |
+ * | `description: 半句`（下面缩进续行） | **只有前半句** |
+ *
+ * 随仓预制的 32 份自带技能里有 12 份是第二种——清单里那一行写着
+ * `- ui-designer/frontend-dev —— |`，而模型据以判断"该不该取"的正是这句话。
+ *
+ * **续行的判据是缩进**，与 YAML 一致：下一个不缩进的行即另一个键，到此为止。
+ * 块标量里允许夹空行（`impeccable` 的描述真有分段），普通续行遇空行即止。
+ */
+function describeFrontmatter(block: string): string | undefined {
+  const lines = block.split(/\r?\n/);
+  const at = lines.findIndex((line) => DESCRIPTION_KEY.test(line));
+  if (at < 0) {
+    return undefined;
+  }
+  const head = (DESCRIPTION_KEY.exec(lines[at] as string)?.[1] ?? '').trim();
+  const scalar = BLOCK_SCALAR.test(head);
+  const parts = scalar ? [] : [head];
+  for (const line of lines.slice(at + 1)) {
+    if (line.trim() === '') {
+      if (!scalar) {
+        break;
+      }
+      continue;
+    }
+    if (!/^[ \t]/.test(line)) {
+      break;
+    }
+    parts.push(line.trim());
+  }
+  const described = parts.join(' ').trim();
+  return described === '' ? undefined : described;
+}
 
 /**
  * 从一份资产正文里抠出描述。
@@ -38,9 +92,7 @@ export function describeAsset(body: string): string | undefined {
     return fromJson;
   }
   const matched = FRONTMATTER.exec(body);
-  const block = matched?.[1] ?? body.slice(0, 512);
-  const described = DESCRIPTION.exec(block)?.[1]?.trim();
-  return described === undefined || described === '' ? undefined : described;
+  return describeFrontmatter(matched?.[1] ?? body.slice(0, 512));
 }
 
 /** JSON 形态的资产（专家配置）。**解析不了不是错误**——那多半是 markdown。 */
@@ -107,7 +159,12 @@ export async function catalogOf(
  * 抠描述与列成一行那两半是**资产的通用形状**（专家那一批也用它），因此留在这里；
  * 「技能」这个概念本身不在 core 了，那一档的空表措辞跟着它自己的包走。
  */
-/** 专家清单。派子代理前模型得先知道有谁可派。 */
+/**
+ * 专家清单。派子代理前模型得先知道有谁可派。
+ *
+ * **产线消费者是 `subagent_experts` 那个工具**（`@topos/plugin-subagent`），不再是
+ * 提示词装配——见本文件头「它不再整份进系统提示词」。
+ */
 export function expertCatalogOf(experts: ExpertSource): Promise<string> {
   return catalogOf(experts, { empty: '（这个工作区还没有登记任何专家。）' });
 }

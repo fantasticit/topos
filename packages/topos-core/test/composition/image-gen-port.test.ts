@@ -1,10 +1,9 @@
 /**
  * **生图端口**：拿「用户指定给生图用的那个档案」真的画一张。
  *
- * 它与 `describe` 同住一个 `visionPortOf`，但读的是**另一格档案**（`imageGenId`），
- * 而且**两半各自可缺省**——装配层按端口上有哪几个方法决定装哪几件工具。这条纪律的
- * 反面本轮真实发生过：装上一条问了必然失败的路，模型会反复重试直到把步数耗光
- * （用户实测「十四次调用」那一回）。
+ * 它与识图那一次外发**读的是另一个绑定键**，且两块能力各配各的——装配层按「这一块指派
+ * 了没有」决定装不装那件工具。这条纪律的反面本轮真实发生过：装上一条问了必然失败的路，
+ * 模型会反复重试直到把步数耗光（用户实测「十四次调用」那一回）。
  *
  * ## 三条判据
  *
@@ -20,11 +19,35 @@ import { describe, expect, it } from 'vitest';
 
 import {
   EMPTY_MODEL_DOC,
-  selectImageGenModel,
-  selectVisionModel,
+  selectModelBinding,
   upsertModelProfile,
 } from '@/composition/model-profiles';
-import { visionPortOf } from '@/composition/vision-port';
+import type { ModelProfileDoc } from '@/composition/model-profiles';
+import { imageGeneratorFor } from '@/composition/image-gen-port';
+import { imageDescriberFor } from '@/composition/image-describe-port';
+
+/** 两块能力各自的绑定键。**用例自己给**：core 不认识任何插件的名字。 */
+const SEEING = 'topos.image-understanding';
+const DRAWING = 'topos.image-generation';
+
+/**
+ * 把「查两个绑定 + 各造一次外发」包成组合根那一侧的形状。**这一层没有判定**：
+ * 「配了就有、没配就没有」全在被测的那两个函数里。
+ */
+function visionPortOf(
+  doc: ModelProfileDoc,
+  options: { readonly fetchImpl: typeof fetch; readonly signal?: AbortSignal },
+) {
+  const describe = imageDescriberFor(doc, SEEING, options);
+  const generate = imageGeneratorFor(doc, DRAWING, options);
+  if (describe === undefined && generate === undefined) {
+    return undefined;
+  }
+  return {
+    ...(describe === undefined ? {} : { describe }),
+    ...(generate === undefined ? {} : { generate }),
+  };
+}
 
 const BASE = 'http://127.0.0.1:11434/v1';
 
@@ -55,7 +78,7 @@ function docWith(...profiles: readonly (typeof VISION)[]) {
 
 /** 只配了生图，没配视觉。 */
 function drawingOnly() {
-  return selectImageGenModel(docWith(DRAW), 'd1')!;
+  return selectModelBinding(docWith(DRAW), DRAWING, 'd1')!;
 }
 
 interface Call {
@@ -89,7 +112,7 @@ describe('装不装生图这一半', () => {
   });
 
   it('只配了视觉：端口只有看图那一半，生图那一半必须不在', () => {
-    const port = visionPortOf(selectVisionModel(docWith(VISION), 'v1')!, {
+    const port = visionPortOf(selectModelBinding(docWith(VISION), SEEING, 'v1')!, {
       fetchImpl: endpoint({}).impl,
     });
 
@@ -103,7 +126,11 @@ describe('装不装生图这一半', () => {
   });
 
   it('两格各配各的档案，两半读的不是同一个模型', async () => {
-    const both = selectImageGenModel(selectVisionModel(docWith(VISION, DRAW), 'v1')!, 'd1')!;
+    const both = selectModelBinding(
+      selectModelBinding(docWith(VISION, DRAW), SEEING, 'v1')!,
+      DRAWING,
+      'd1',
+    )!;
     const stub = endpoint({
       [CHAT_URL]: { choices: [{ message: { content: '一张报错截图' } }] },
       [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] },
@@ -157,7 +184,7 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
         ],
       },
     });
-    const port = visionPortOf(selectImageGenModel(docWith(CHATTY), 'g1')!, {
+    const port = visionPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
       fetchImpl: stub.impl,
     });
 
@@ -175,7 +202,7 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
         ],
       },
     });
-    const port = visionPortOf(selectImageGenModel(docWith(CHATTY), 'g1')!, {
+    const port = visionPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
       fetchImpl: stub.impl,
     });
 
@@ -242,7 +269,7 @@ describe('端点没给出图要说得清', () => {
 
   it('chat 那一档只回了话没回图，同样算失败', async () => {
     const stub = endpoint({ [CHAT_URL]: { choices: [{ message: { content: '我画不了' } }] } });
-    const port = visionPortOf(selectImageGenModel(docWith(CHATTY), 'g1')!, {
+    const port = visionPortOf(selectModelBinding(docWith(CHATTY), DRAWING, 'g1')!, {
       fetchImpl: stub.impl,
     });
 

@@ -106,11 +106,11 @@ export function baseUrlProblemOf(value: string): string | undefined {
   try {
     parsed = new URL(value.trim());
   } catch {
-    return '解析不出来，要带上协议头（形如 http://127.0.0.1:11434/v1）';
+    return '无法解析该地址，请补上协议头（形如 http://127.0.0.1:11434/v1）';
   }
   return parsed.protocol === 'http:' || parsed.protocol === 'https:'
     ? undefined
-    : `协议是 ${parsed.protocol}，这个接口只走 http 或 https`;
+    : `协议为 ${parsed.protocol}，该接口仅支持 http 或 https`;
 }
 
 export function profileDraftOf(input: {

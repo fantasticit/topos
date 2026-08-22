@@ -2,7 +2,6 @@ import type { LaunchpadAsset, UiSession } from './app-state.js';
 // 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
 import type { TeamBoardData } from './team-board-data.js';
 import type { HostBridge } from './host-bridge.js';
-import { readImageGenModel, readVisionModel } from './vision-commands.js';
 import type {
   LibraryRow,
   ListedAsset,
@@ -53,7 +52,9 @@ async function loadTrustedPluginSurfaces(
       }
       dispatch({
         type: 'error',
-        message: `插件 ${outcome.pluginId} 的界面部分没能加载：${outcome.reason ?? '原因不明。'}`,
+        message:
+          `插件「${outcome.pluginId}」的界面部分未能加载：${outcome.reason ?? '后台服务未说明原因。'}` +
+          '该插件的其余功能不受影响。请在「插件」页确认它的内容未被改动，必要时重新批准。',
       });
     },
   });
@@ -174,10 +175,11 @@ export async function loadWorkspaceScope(
   const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
   const library = await loadAllArtifacts(bridge);
   const teams = await listTeams(bridge, scope);
-  // 看图 / 生图各用哪个档案：设置页要标出来，而它们与工作区无关，随整表灌回一起拉。
-  // **两格分开读**：它们是两次不同的授权，共用一次读会让其中一格的失败带走另一格。
-  const visionId = await readVisionModel(bridge);
-  const imageGenId = await readImageGenModel(bridge);
+  /*
+   * **这里从前还读两格「看图 / 生图各用哪个档案」。** 那条指派现在跟着能力块走
+   * （`capability.list` 的每一行自带 `models`），因此不必在这条路上再拉一次——
+   * 拉两次的下场是同一个事实有两个来源，而不一致的那天没有任何一处会红。
+   */
   /*
    * **黑板不在这里读。**
    *
@@ -195,8 +197,6 @@ export async function loadWorkspaceScope(
     workflows,
     library,
     teams,
-    visionId,
-    imageGenId,
     openedWorkspaceId: workspaceId,
   });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。
@@ -329,8 +329,21 @@ export async function createWorkspace(
   bridge: HostBridge,
   workspaceId: string,
   dispatch: (action: LiveAction) => void,
+  /**
+   * 用户在系统选择器里挑的那个文件夹。**不给就落在宿主的缺省**（`~/topos/<id>`）。
+   *
+   * 与 `workspaceId` 各答一个问题：id 是目录名（core 的 `assertSafePathSegment`
+   * 只收单段），root 是它在盘上的位置。此前这条只送 id，宿主那边 `root` 一路是
+   * `undefined`——用户挑了 D 盘一个文件夹，产物仍旧写进 `C:\\Users\\<他>\\topos\\<id>`。
+   */
+  root?: string | undefined,
 ): Promise<void> {
-  await bridge.call('workspace.create', { workspaceId, name: workspaceId });
+  await bridge.call('workspace.create', {
+    workspaceId,
+    name: workspaceId,
+    // `exactOptionalPropertyTypes`：没挑目录时**不带这个键**，而不是送一个 undefined。
+    ...(root === undefined || root === '' ? {} : { root }),
+  });
   const workspaces = asWorkspaces(await bridge.call('workspace.list'));
   dispatch({ type: 'hydrate', workspaces });
   await loadWorkspaceScope(bridge, workspaceId, dispatch);
@@ -547,30 +560,6 @@ export async function readTeamCharter(
   return typeof body === 'string' ? body : undefined;
 }
 
-/** 这条会话当下带着哪个团队。`null` = 不带。 */
-export async function currentTeam(
-  bridge: HostBridge,
-  query: { sessionId: string; workspaceId: string },
-): Promise<string | null> {
-  // 同样不吞：一次失败与"这条会话不带团队"在屏幕上同形，而两者的下一步完全不同。
-  const reply = await bridge.call('team.current', query);
-  const name = (reply as { name?: unknown } | null)?.name;
-  return typeof name === 'string' && name !== '' ? name : null;
-}
-
-/**
- * 给这条会话换一个团队。**下一轮才生效**（宿主在装配那一刻读它）。
- *
- * 与技能 / 专家那两档不同，这里发的是一次真的状态变更，不是往编辑器里插一段文本：
- * 带不带团队决定的是装不装黑板与编排权闸门，而一段文本改变不了它们。
- */
-export async function selectTeam(
-  bridge: HostBridge,
-  query: { sessionId: string; workspaceId: string; name: string | null },
-): Promise<void> {
-  await bridge.call('team.select', query);
-}
-
 /**
  * 把用户挑的一份文件交给宿主，落进工作区的 `uploads/`。
  *
@@ -606,8 +595,8 @@ export async function revealArtifact(
 }
 
 /**
- * 读一块黑板。**失败往上抛，不吞成一块空板**——理由与上面的 `currentTeam` 一字不差：
- * 一次失败与"板上还没有话"在屏幕上同形，而两者的下一步完全不同。
+ * 读一块黑板。**失败往上抛，不吞成一块空板**——理由与上面的 `listTeamOptions` 一字
+ * 不差：一次失败与"板上还没有话"在屏幕上同形，而两者的下一步完全不同。
  *
  * 吞掉的代价实测过：增量那一支拿一块空板与自己合并，结果是"板一个字没变"，而调用方
  * 据此以为这条触发器已经消费干净——那位成员的结论从此再也拉不回来，全链路零报错。
@@ -682,7 +671,10 @@ export async function installSkillFromFolder(
 function installedNamesOf(reply: unknown): readonly string[] {
   const installed = (reply as { installed?: unknown } | null)?.installed;
   if (!Array.isArray(installed)) {
-    throw new Error('宿主未返回已安装的技能列表，无法确认本次安装结果。');
+    throw new Error(
+      '后台服务未返回已安装的技能列表，无法确认本次安装是否成功。' +
+        '请在「插件 → 技能」中查看该技能是否已出现；若未出现，请重新安装。',
+    );
   }
   return installed.filter((one): one is string => typeof one === 'string');
 }

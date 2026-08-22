@@ -37,6 +37,7 @@ import { attachAutoCompaction } from './auto-compact.js';
 import { createBlobReadTool, createSessionRecordedLocators } from './blob-read.js';
 import { COMPACTION_SUMMARY_EVENT, projectCompactionSummary } from './events.js';
 import { attachContextPressure } from './pressure.js';
+import { limitContradictionOf } from './limit-sanity.js';
 import { contextConfigOf, spillConfigOf } from './runtime.js';
 import { attachSpillPolicy } from './spill-policy.js';
 
@@ -136,6 +137,13 @@ function attachContextPressureHook({ run, config }: RunInterceptorContext): Disp
     bus: run.session.workspace.process.registry.events,
     emit: config.events ?? ((): void => undefined),
     limitTokens: context.limitTokens,
+    /*
+     * **上限对不对，端点已经回答过了**（`limit-sanity.ts` 写着判据为什么是硬的）。
+     * 接线在这里而不是让那一层自己读日志：它拿的是拦截点载荷，既没有 `SessionLog`
+     * 也不该有。压缩那一半读的是同一个判定——两处认同一份事实。
+     */
+    contradiction: async () =>
+      limitContradictionOf(await run.session.log.records(), context.limitTokens),
     /*
      * **来源原样带过去**：提醒里那个数是猜的时候，收到提醒的人必须听得见这句。
      * 在这里丢掉它，界面上就只剩一个看起来很确定的数字。

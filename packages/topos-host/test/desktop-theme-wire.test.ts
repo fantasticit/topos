@@ -3,8 +3,8 @@
  *
  * 写了工具、导出了、甚至有一整份用例——但组合根没装它，模型的工具表里根本没有它，
  * 等于没做。本仓真出过这个形态（`orphanJobsOf`：有实现、有用例、有导出，全仓零调用者）。
- * 这一条现在守的是 `@topos/plugin-app-theme` 那三件必须同进同出的事：配置键、
- * 工具贡献、提示词目录加标志。**缺一件都不报错。**
+ * 这一条现在守的是 `@topos/plugin-app-theme` 那两件必须同进同出的事：配置键与
+ * 工具贡献。**缺一件都不报错。**
  *
  * 判据落在**传输层收到的请求**上：那是模型真正看见的那一份。`agent.tools` 不作数
  * ——core 那边修过一个正是两者不一致的缺陷，`capabilities.test.ts` 顶上写着同一句。
@@ -44,10 +44,9 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
 /**
  * 模型这一轮真正**看见**的东西：工具表，以及系统提示词的原文。
  *
- * 两样一起取是必需的，而且是变异检验逼出来的：把 `promptFlagsOf` 里那一句
- * `...appThemePromptFlags({ extensions })` 换成写死的 `appTheme: false`，
- * **全仓 481 条一条都不红**——工具照样在表里，那一节却一个字都不进提示词。
- * 那正是「工具在手却从没被告知过」的形态，`prompts.ts` 头上写着它不响。
+ * 两样一起取，但要的是**两者不重叠**：本包一节提示词都不贡献了（那一节 920 字符
+ * 逐句都是四件工具描述的同义复述，判据在 `@topos/plugin-app-theme` 的
+ * `test/no-prompt-section.test.ts`），因此「有什么可用」只由工具表说。
  *
  * 判据落在 `messages` 里那条 system 上：那是模型真正读到的那一份，
  * 不是我们以为装配出来的那一份。
@@ -94,28 +93,29 @@ describe('桌面外观工具的接线', () => {
   });
 
   /**
-   * **工具在手，而且真的被告知过。**
+   * **系统提示词里一个字都不提这四件工具。**
    *
-   * 这一条与上一条必须分开：装配面上「给配置键 + 挂工具贡献」和「加提示词目录 +
-   * 声明标志」是两处独立的动作，而后者漏掉**一个字都不报**——模型手里有四件工具，
-   * 却从没读到过一句怎么用它们，于是它要么不用，要么照着自己编的参数用。
+   * 这是这一整刀的判据本身：怎么调归工具描述，系统提示词只留「不知道就会做错事」的
+   * 策略。同一句话写在两处，每一轮都付两遍钱——而外观这一块**没有任何一句**是
+   * 工具描述说不了的。把那一节加回来，这条就红。
    */
-  it('那一节提示词真的进了系统提示词——不然模型手里有工具却从没被告知过', async () => {
-    const { system } = await seenByModel();
+  it('系统提示词里一个字都不提这四件工具——怎么调归工具描述', async () => {
+    const { tools, system } = await seenByModel();
 
-    expect(system).toContain('theme_typography');
-    expect(system).toContain('theme_apply');
+    // 防空头支票：工具确实装上了，否则下面那条恒真。
+    expect(tools).toContain('theme_apply');
+    for (const name of ['theme_list', 'theme_save', 'theme_apply', 'theme_typography']) {
+      expect(system).not.toContain(name);
+    }
   });
 
-  it('关得掉——不想让模型碰外观的部署拨一下就整块没有了：工具与那一节一起消失', async () => {
-    const { tools, system } = await seenByModel({ TOPOS_DESKTOP_THEME: '0' });
+  it('关得掉——不想让模型碰外观的部署拨一下就整块没有了', async () => {
+    const { tools } = await seenByModel({ TOPOS_DESKTOP_THEME: '0' });
 
     expect(tools).not.toContain('theme_apply');
     expect(tools).not.toContain('theme_save');
     expect(tools).not.toContain('theme_list');
     expect(tools).not.toContain('theme_typography');
-    // 关掉之后那一节也不许留下——留着就是教模型用一件它没有的工具。
-    expect(system).not.toContain('theme_typography');
   });
 
   it('与技能安装共存：两类工具走的是两个字段，谁也不许盖掉谁', async () => {

@@ -27,7 +27,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { RunContext, SectionOrigin, Tool, ToolExtension } from '@topos/core';
+import type { ExpertSource, RunContext, SectionOrigin, Tool, ToolExtension } from '@topos/core';
 import type { AgentExtension } from '@topos/core/extension';
 import type { WorkAssignee, WorkAssigneeContribution, WorkOperationGate } from '@topos/plugin-work';
 
@@ -126,6 +126,21 @@ export function createMemberRegistryPool(
 export interface TeamRuntimeConfig {
   readonly actor: TeamActor;
   readonly config: TeamConfig;
+  /**
+   * **这一轮真正装上的那份专家来源**（含插件与专家包贡献的那一层）。
+   *
+   * 放在这里而不是让成员执行体自己去 `workspace.experts` 取，是因为
+   * **「这个成员存不存在」在一次运行里只能有一个答案**。此前是两个：装配那一侧用
+   * 组合根叠好的那一份（`assertTeamMembersExist`），成员执行体用工作区那一层
+   * （`parent.session.workspace.experts`）。两份不一致的现象实测过——随仓预制的
+   * 专家团搬进专家包之后，`work_create(assignee: member)` 建得出来、编排权也放行，
+   * 而推进到进行中的那一刻只得到一条通知：「没有名为 requirement-analyst 的专家」，
+   * 那条项从此停在进行中。
+   *
+   * **可选**：装配点没交这一份时，成员执行体只能如实报「装配还没完成」——比悄悄
+   * 退回工作区那一层强，后者恰恰是那个洞本来的形状。
+   */
+  readonly experts?: ExpertSource | undefined;
   /**
    * 黑板。不给即按标准落点自建（`<ws>/work` 那条流之外的自己一条）。
    * 可覆盖是为了让宿主把黑板接到自家的协作系统上。

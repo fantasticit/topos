@@ -46,15 +46,27 @@ export function AppTopbar(props: {
             {title}
           </span>
         )}
-        <span
-          data-testid="topbar-status"
-          data-connected={String(props.connected)}
-          className={styles.status}
-          title={props.connected ? '已连接宿主' : '未连接宿主'}
-        >
-          <StatusIcon size={13} />
-          {props.connected ? '已连接' : '未连接'}
-        </span>
+        {/*
+         * **连上了就不吭声，断了才说话。**
+         *
+         * 「已连接」是常态——把常态摆在标题旁边，等于每一页的抬头都多一句永远不变的
+         * 废话，而真正要紧的那一档（断开）反倒淹在里面。异常态仍然显式说出来：
+         * `app-flows.ts` 那句引导还指着这个状态（「恢复为『已连接』后重试」），
+         * 断开时它必须在。
+         *
+         * 外层 `data-connected` 照旧写着，样式与用例读的是它，不受这条影响。
+         */}
+        {props.connected ? null : (
+          <span
+            data-testid="topbar-status"
+            data-connected="false"
+            className={styles.status}
+            title="未连接到后台服务"
+          >
+            <StatusIcon size={13} />
+            未连接
+          </span>
+        )}
       </div>
       {props.threadId === undefined ? null : (
         <span

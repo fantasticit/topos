@@ -33,12 +33,11 @@ describe('字号分档', () => {
 });
 
 describe('外观应用到根节点', () => {
-  it('有皮肤壁纸就标 on 并写下色板，回到原生就清掉', () => {
+  it('有皮肤壁纸就挂上背景图并写下色板，回到原生就清掉', () => {
     const root = document.createElement('div');
     applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: pictured }, 'dark');
     expect(root.dataset.bgImage).toBe('on');
     expect(root.dataset.bgMask).toBe('on');
-    expect(root.dataset.glass).toBe('on');
     expect(root.dataset.skin).toBe(pictured.id);
     // 图落在普通属性上，不经自定义属性——理由见下面「壁纸走哪条属性」那一组。
     expect(root.style.backgroundImage).toContain('data:image/png;base64,aa');
@@ -47,7 +46,6 @@ describe('外观应用到根节点', () => {
     applyAppearance(root, DEFAULT_APPEARANCE, 'light');
     expect(root.dataset.bgImage).toBe('off');
     expect(root.dataset.bgMask).toBe('off');
-    expect(root.dataset.glass).toBeUndefined();
     expect(root.dataset.skin).toBe(NATIVE_SKIN.id);
     expect(root.style.backgroundImage).toBe('');
     expect(root.style.getPropertyValue('--foreground')).toBe('');
@@ -64,22 +62,6 @@ describe('外观应用到根节点', () => {
       'off',
       'paper',
     ]);
-    expect(root.dataset.glass).toBeUndefined();
-    expect(root.style.getPropertyValue('--foreground')).not.toBe('');
-  });
-
-  it('光影气泡不挂壁纸，根节点记下 bubble 风格键', () => {
-    const bubble = nativeSkinOf('native-bubble');
-    expect(bubble).toBeDefined();
-    const root = document.createElement('div');
-    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: bubble! }, 'light');
-    expect([root.dataset.skin, root.dataset.bgImage, root.dataset.nativeStyle]).toEqual([
-      'native-bubble',
-      'off',
-      'bubble',
-    ]);
-    expect(root.dataset.glass).toBe('on');
-    expect(root.style.backgroundImage).toBe('');
     expect(root.style.getPropertyValue('--foreground')).not.toBe('');
   });
 });

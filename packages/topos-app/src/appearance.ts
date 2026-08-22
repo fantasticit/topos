@@ -49,7 +49,6 @@ export function applyAppearance(
   root.dataset.font = appearance.font;
   root.dataset.size = String(appearance.typeSize);
   root.dataset.skin = appearance.skin.id;
-  writeGlassFlag(root, appearance.skin);
   /*
    * **字体、字号、圆角、语义色调走同一处**（`theme-tokens.ts`）。
    *
@@ -91,18 +90,6 @@ export function applyAppearance(
    */
   root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
   writeChannels(root, appearance.skin.colors, scheme);
-}
-
-function writeGlassFlag(root: HTMLElement, skin: SkinManifest): void {
-  /*
-   * 液态玻璃要采背后的像素。气泡主题本身提供一层可折射的底；用户壁纸更是
-   * 原仓库那种花纹场景。清晰 / 纸张那些实心底不挂材料，免得磨砂一层看不见。
-   */
-  if (skin.id === 'native-bubble' || (skin.origin === 'user' && Boolean(skin.hero))) {
-    root.dataset.glass = 'on';
-    return;
-  }
-  delete root.dataset.glass;
 }
 
 function writeChannels(

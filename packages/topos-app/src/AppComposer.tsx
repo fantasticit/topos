@@ -11,14 +11,21 @@ import { ComposerModel } from './ComposerModel.js';
 import { ComposerFooter } from './ComposerFooter.js';
 import { ComposerAttach } from './ComposerAttach.js';
 import { ComposerPlus } from './ComposerPlus.js';
+import { SummonChip } from './SummonChip.js';
+import type { SummonPort } from './use-summon.js';
 import type { TeamPicker } from './use-team-picker.js';
 import { uploadAsMention, type UploadFile } from './attachments.js';
 import type { PendingRequest, RequestAnswer } from './pending-request.js';
 import { SlashPicker } from './SlashPicker.js';
-import { slashNeedle, slashPicks, stepActive, type SlashPick } from './slash-picker.js';
+import {
+  slashEffectOf,
+  slashNeedle,
+  slashPicks,
+  stepActive,
+  type SlashPick,
+} from './slash-picker.js';
 import { buildPayload, modelChoice } from './slash.js';
 import type { ListedModel } from './live-state.js';
-import { GlassLayers } from './LiquidGlass.js';
 import { cx } from './cx.js';
 import styles from './app-composer.module.css';
 
@@ -74,6 +81,12 @@ function SendButton(props: {
       data-composer-send={props.busy ? 'stop' : 'send'}
       aria-busy={props.busy}
       aria-label={props.busy ? '停止' : '发送'}
+      /*
+       * **把发送键写在按钮上。** 回车改成换行之后，不说的话用户会一直按回车、
+       * 一直换行，然后以为发不出去。两个修饰键都写出来（⌘ 与 Ctrl），与
+       * `ComposerEditor` 那边"两个都收、不嗅探平台"同一条理由。
+       */
+      title={props.busy ? '停止' : '发送（⌘/Ctrl + Enter）'}
       icon={props.busy ? <Loader size={16} className={styles.spin ?? ''} /> : <ArrowUp size={16} />}
       onClick={() => {
         if (props.busy) {
@@ -97,7 +110,7 @@ export function AppComposer(props: {
   onSend?: (payload: ReturnType<typeof buildPayload>) => void;
   onStop?: () => void;
   onSelectWorkspace?: (workspaceId: string) => void;
-  onCreateWorkspace?: (workspaceId: string) => void;
+  onCreateWorkspace?: (workspaceId: string, root?: string) => void;
   models?: readonly ListedModel[];
   currentModelId?: string | null;
   onSelectModel?: (profileId: string) => void;
@@ -114,12 +127,23 @@ export function AppComposer(props: {
   /**
    * 团队。**不给即 `/` 里那一分区整个不出现**——摆一个点了没反应的入口比不摆更糟。
    *
-   * 它不是 mention：选中发的是一次真的状态变更（`team.select`），而 mention 只是
-   * 往编辑器里插一段文本。两者在这一层长得像，语义完全不同。
+   * 它不是 mention：选中发的是一次真的状态变更（走 `summon.select`，见下面的
+   * `summon`），而 mention 只是往编辑器里插一段文本。两者在这一层长得像，语义完全不同。
+   *
+   * **它只管"能选什么"**：选中之后落到哪儿由 `summon` 那一份说了算——界面上
+   * 「这一段带着谁」只有一份真相，两份必然漂移（`use-team-picker.ts` 的头注释里
+   * 有两个实测形态，两边都零报错）。因此 `onPickTeam` 缺席时这一分区也不摆。
    *
    * **只剩 `/` 这一条路**：`+` 号里那一档与页脚那一格都撤了（`composer-team-removed.test.tsx`）。
    */
   teamPicker?: TeamPicker;
+  /**
+   * 召唤。**不给即 `/` 里那两分区、`+` 里那两档与下方那枚芯片全都不出现。**
+   *
+   * 它与 `teamPicker` 是同一类东西（一次真的状态变更，落在宿主同一个字段上、互斥），
+   * 与技能 / 专家配置卡那两档不是：那两档走 `placeMention`，往编辑器里插一段文本。
+   */
+  summon?: SummonPort;
   /**
    * 别的页面选中、等着插进来的那一份技能标识。**空串即没有。**
    *
@@ -127,6 +151,13 @@ export function AppComposer(props: {
    * 后果是两处插芯片的行为慢慢分叉，而分叉不会有任何东西报错。
    */
   pendingSkill?: string;
+  /**
+   * 召唤时带进来的那句开场白。**空串即没有。**
+   *
+   * 与 `pendingSkill` 是两个入口而不是一个：那一个插 mention 节点，这一个填裸文本。
+   * 复用那一条的结果是开场白变成一枚指向不存在技能的芯片，而不报错。
+   */
+  pendingPrompt?: string;
 }) {
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
@@ -149,9 +180,17 @@ export function AppComposer(props: {
   const openTeams = props.teamPicker?.onOpenTeams;
   const openTeamsRef = useRef(openTeams);
   openTeamsRef.current = openTeams;
+  /*
+   * 召唤目录同理，且理由一字不差：模型可以在会话中途装上一个新的专家包，而一份开场
+   * 缓存里没有它——用户刚让它装完，`/` 里却找不到。
+   */
+  const openSummon = props.summon?.onOpen;
+  const openSummonRef = useRef(openSummon);
+  openSummonRef.current = openSummon;
   useEffect(() => {
     if (listing) {
       openTeamsRef.current?.();
+      openSummonRef.current?.();
     }
   }, [listing]);
   /*
@@ -186,6 +225,27 @@ export function AppComposer(props: {
       dispatchRef.current({ type: 'compose-skill', skill: '' });
     });
   }, [pendingSkill, editorReady]);
+  /*
+   * 接住召唤带进来的那句开场白。**三件事与上面那一条逐字同一条理由**：等编辑器真的
+   * 挂上（`immediatelyRender: false`）、推到微任务里再填（`setContent` 内部走
+   * `flushSync`）、消费掉立刻回报空串（不清的话每次重渲染都再填一遍）。
+   *
+   * **草稿不在这里另写一遍。** 真正提交出去的是 `draft`（表单里那格 hidden input 与
+   * `buildPayload` 读的都是它），而它由编辑器自己的 `onUpdate` 回灌——`setText` 一落
+   * 就走那条路。手动再 `setDraft(pendingPrompt)` 一次是**实测出来的死代码**（删掉它
+   * 一条用例都不红），而且它在编辑器已经卸载、`setText` 没落地的那一拍会让草稿与屏幕
+   * 上的字分家。守住这件事的是那条断言 hidden input 值的用例，不是这一行。
+   */
+  const pendingPrompt = props.pendingPrompt ?? '';
+  useEffect(() => {
+    if (pendingPrompt === '' || !editorReady) {
+      return;
+    }
+    queueMicrotask(() => {
+      editorRef.current?.setText(pendingPrompt);
+      dispatchRef.current({ type: 'compose-prompt', text: '' });
+    });
+  }, [pendingPrompt, editorReady]);
   /**
    * 粘贴 / 拖进来的文件：上传，成了就插一枚 `file` 芯片。
    *
@@ -222,23 +282,31 @@ export function AppComposer(props: {
   const pickTeam = props.teamPicker?.onPickTeam;
   const pickSlash = (item: SlashPick) => {
     /*
-     * **团队这一支不走 mention。**
+     * **团队与召唤这两支不走 mention。**
      *
-     * 技能与专家选中后插一段 `@skill{x}` 文本，模型可看可不看；团队是一次真的
-     * 状态变更——带不带它决定这次运行装不装黑板、装不装编排权闸门、系统提示词里
-     * 有没有团章，三样都在装配那一刻定死，一段文本改变不了它们。顺手把它改成
-     * mention 的效果是「用户选了团队，界面上有个漂亮的芯片，而运行时一切照旧」，
-     * 且不报错。
+     * 技能与专家配置卡选中后插一段 `@skill{x}` 文本，模型可看可不看；团队与召唤是
+     * 真的状态变更——带不带团队决定这次运行装不装黑板、装不装编排权闸门、系统提示词
+     * 里有没有团章；召唤决定装不装那位专家的正文、进不进他那几份技能。全都在装配
+     * 那一刻定死，一段文本改变不了它们。顺手把它改成 mention 的效果是「用户选了，
+     * 界面上有个漂亮的芯片，而运行时一切照旧」，且不报错。
      *
-     * 草稿要自己收：`insertMention` 那条路顺带把 `/xxx` 换成了节点，这条没有。
+     * **分流判据来自 `slashEffectOf`，不在这里再写一遍 `kind` 比对**：多一种 kind
+     * 而这里漏认的话，它会静静地落进 mention 那一支——正是上面那句话描述的东西。
+     *
+     * 草稿要自己收：`insertMention` 那条路顺带把 `/xxx` 换成了节点，这两条没有。
      */
-    if (item.kind === 'team') {
-      pickTeam?.(item.id);
-      editorRef.current?.clear();
-      setDraft('');
+    const effect = slashEffectOf(item.kind);
+    if (effect.on === 'mention') {
+      placeMention({ kind: effect.kind, id: item.id, label: item.id });
       return;
     }
-    placeMention({ kind: item.kind, id: item.id, label: item.id });
+    if (effect.on === 'team') {
+      pickTeam?.(item.id);
+    } else {
+      props.summon?.onSummon?.({ kind: effect.kind, id: item.id });
+    }
+    editorRef.current?.clear();
+    setDraft('');
   };
   if (props.placement === 'hidden') {
     return null;
@@ -252,7 +320,15 @@ export function AppComposer(props: {
   const picks =
     needle === undefined
       ? []
-      : slashPicks({ skills, experts, teams: props.teamPicker?.teamChoices ?? [], needle });
+      : slashPicks({
+          skills,
+          experts,
+          // **选不动就不列**：`onPickTeam` 缺席时那几行点下去什么都不会发生。
+          teams: pickTeam === undefined ? [] : (props.teamPicker?.teamChoices ?? []),
+          summonExperts: props.summon?.experts ?? [],
+          summonTeams: props.summon?.teams ?? [],
+          needle,
+        });
   return (
     <div
       className={cx(
@@ -264,7 +340,6 @@ export function AppComposer(props: {
         ref={formRef}
         className={styles.form}
         data-composer="true"
-        data-liquid-glass="true"
         data-glass-overflow="visible"
         onSubmit={(event) => {
           event.preventDefault();
@@ -291,7 +366,6 @@ export function AppComposer(props: {
           setDraft('');
         }}
       >
-        <GlassLayers />
         <div data-glass-layer="content">
           <div className={styles.body}>
             {atListing ? (
@@ -338,7 +412,7 @@ export function AppComposer(props: {
               />
             </div>
             <div className={styles.toolbar}>
-              <div className={styles.toolbarLeft}>
+              <div className={styles.toolbarLeft} data-composer-tools="left">
                 {props.onUpload === undefined ? null : (
                   <ComposerAttach
                     upload={props.onUpload}
@@ -349,6 +423,7 @@ export function AppComposer(props: {
                 )}
                 <ComposerPlus
                   assets={props.assets ?? []}
+                  {...(props.summon === undefined ? {} : { summon: props.summon })}
                   onPickSkill={(id) => {
                     placeMention({ kind: 'skill', id, label: id });
                   }}
@@ -358,6 +433,19 @@ export function AppComposer(props: {
                   }}
                   onOpenChange={setPlusOpen}
                 />
+                {/*
+                 * **紧挨着「+」**：那个按钮是"去召唤"，这枚芯片是"现在带着谁"，
+                 * 一件事的两半。此前它自成一行夹在工具条与页脚之间，用户要在两处
+                 * 各看一眼才知道这次运行是怎么配的。
+                 *
+                 * 仍然**不进 `[data-composer-footer]`**：那一排两格是常驻的
+                 * （工作区、权限），而召唤只有一态才出现，混进去会让格数随会话变，
+                 * 而 `composer-team-removed.test.tsx` 把「恰好两格」钉成了规格。
+                 * 那条理由否掉的是页脚，不是工具条。
+                 *
+                 * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
+                 */}
+                {props.summon === undefined ? null : <SummonChip summon={props.summon} />}
               </div>
               <div className={styles.toolbarRight}>
                 <ComposerModel
@@ -413,7 +501,7 @@ function AnsweringComposer(props: {
   onStop: () => void;
   onAnswer?: (payload: RequestAnswer) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
-  onCreateWorkspace?: (workspaceId: string) => void;
+  onCreateWorkspace?: (workspaceId: string, root?: string) => void;
   onSelectModel?: (profileId: string) => void;
 }) {
   return (
@@ -426,13 +514,11 @@ function AnsweringComposer(props: {
       <form
         className={styles.form}
         data-composer="true"
-        data-liquid-glass="true"
         data-glass-overflow="visible"
         onSubmit={(event) => {
           event.preventDefault();
         }}
       >
-        <GlassLayers />
         <div data-glass-layer="content">
           <div className={styles.body}>
             <div className={styles.field}>
@@ -502,7 +588,7 @@ function answering(
     onStop?: () => void;
     onAnswer?: (payload: RequestAnswer) => void;
     onSelectWorkspace?: (workspaceId: string) => void;
-    onCreateWorkspace?: (workspaceId: string) => void;
+    onCreateWorkspace?: (workspaceId: string, root?: string) => void;
     onSelectModel?: (profileId: string) => void;
   },
   workspaces: readonly { id: string; name: string }[],

@@ -22,6 +22,7 @@ import type { HostActions } from './host-actions.js';
 import type { LibraryRow, ListedModel, ListedWorkspace } from './live-state.js';
 import type { RequestAnswer } from './pending-request.js';
 import type { TeamPicker } from './use-team-picker.js';
+import type { SummonPort } from './use-summon.js';
 import styles from './app-shell.module.css';
 
 export interface ComposerDockProps {
@@ -38,11 +39,12 @@ export interface ComposerDockProps {
   readonly lastError: string;
   readonly submitError?: SubmitErrorProps | undefined;
   readonly teamPicker?: TeamPicker | undefined;
+  readonly summon?: SummonPort | undefined;
   readonly onSend: (payload: ReturnType<typeof buildPayload>) => void;
   readonly onStop: () => void;
   readonly onAnswer: (payload: RequestAnswer) => void;
   readonly onSelectWorkspace: (workspaceId: string) => void;
-  readonly onCreateWorkspace: (workspaceId: string) => void;
+  readonly onCreateWorkspace: (workspaceId: string, root?: string) => void;
   readonly onSelectModel: (profileId: string) => void;
 }
 
@@ -70,6 +72,8 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         placement={placement}
         // 别处（插件页那个「开发插件」）选中、等着插进来的那一份技能。
         pendingSkill={state.pendingSkill}
+        // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
+        pendingPrompt={state.pendingPrompt}
         {...(props.assets === undefined ? {} : { assets: props.assets })}
         files={sessionFilesOf(props.library, state.currentSessionId)}
         workspaces={props.workspaces}
@@ -91,6 +95,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         })()}
         onAnswer={props.onAnswer}
         {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
+        {...(props.summon === undefined ? {} : { summon: props.summon })}
       />
     </div>
   );

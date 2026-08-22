@@ -35,6 +35,7 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/experts": "workspace:*",
     "@topos/doctor": "workspace:*",
     "@topos/plugin-context": "workspace:*",
     "@topos/plugin-memory": "workspace:*",
@@ -42,7 +43,8 @@
     "@topos/plugin-work": "workspace:*",
     "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
-    "@topos/plugin-vision": "workspace:*",
+    "@topos/plugin-image-understanding": "workspace:*",
+    "@topos/plugin-image-generation": "workspace:*",
     "@topos/plugin-artifact": "workspace:*",
     "@topos/plugin-skill": "workspace:*",
     "ink": "^7.1.1",

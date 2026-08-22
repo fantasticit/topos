@@ -200,6 +200,11 @@ export const DEFAULT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   subagent_ask: 'other',
   subagent_wait: 'other',
   /**
+   * 列举可派的专家。**归 `read` 而不是跟着上面三个走**：按**效果**归类是这张表的规矩，
+   * 而它只读一份清单，既不起执行分支也不改任何状态。
+   */
+  subagent_experts: 'read',
+  /**
    * 流程与黑板。`workflow_load` / `blackboard_read` 是读，`workflow_start` 写出一棵
    * 子树、`blackboard_write` 往共享账上追加一条——按**效果**归类，与名字无关。
    */

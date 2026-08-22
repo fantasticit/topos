@@ -149,6 +149,34 @@ describe('一条条目摊成界面要的形状', () => {
     expect(view.detail).not.toContain('launch-failed');
   });
 
+  /**
+   * **扩展记录要说得出是谁落的哪一件事。**
+   *
+   * 信封的 `type` 恒等于 `extension`，十个能力块落下的记录只印它就长成同一句
+   * 「未知记录类型 extension」——而其中一条（`summon.selected`）的全部意义就是
+   * 给排障的人回答「这段对话中途换过人吗」，长成同一句时他一条都分不出来。
+   *
+   * 断言落在**那个动态值有没有流到这一行**，不在措辞上：`extType` 是投影键，
+   * 印错了这一页就指不回日志现场。同时钉住"信封的名字不许顶替它"——那正是修之前
+   * 的形态。
+   */
+  it('扩展记录印的是信封里那个类型，不是「extension」这个信封名', () => {
+    const view = replayEntryViewOf({
+      kind: 'other',
+      seq: 11,
+      eventType: 'extension',
+      extType: 'summon.selected',
+    });
+    expect(view.detail).toContain('summon.selected');
+    expect(view.detail).not.toContain('extension');
+  });
+
+  /** 没有信封的那些（`session.started` 一类）一个字没变：仍然原样印事件类型。 */
+  it('不是扩展的那些仍然原样印事件类型', () => {
+    const view = replayEntryViewOf({ kind: 'other', seq: 12, eventType: 'session.forked' });
+    expect(view.detail).toContain('session.forked');
+  });
+
   /** 助手只调工具不说话是常态：**那时也得有话说**，不能给一行空白。 */
   it('助手没说话时也给得出一句交代，工具调用原样带出来', () => {
     const call: ReplayToolCall = { callId: 'c1', name: 'Bash', seq: 5, outcome: 'ok' };

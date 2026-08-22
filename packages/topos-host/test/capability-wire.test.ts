@@ -14,7 +14,6 @@ import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/
 
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import type { ToposHost } from '@/host.js';
-import { writeSessionTeam } from '@/session-team.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
@@ -74,10 +73,20 @@ describe('盘上那份能力块偏好真的进装配', () => {
     expect(names).toContain('memory_write');
   });
 
+  /**
+   * **这条从前还顺手召唤了一个专家团，那一行删掉了。**
+   *
+   * 「关掉 `team` + 会话里带着一个团」这个组合此后当场抛（`SUMMON_NEEDS_CAPABILITY`，
+   * 判据在 `summon-capability.test.ts`）：它是用户实测报上来的那个缺陷——主理人正文
+   * 照样进提示词、派活工具一个没有，模型只能在正文里道歉，而整条路上没有一处响。
+   * 留着那一行等于把那个缺陷钉成合约（本仓的 `approval.test.ts` 为「同意无效」
+   * 干过一次同样的事）。
+   *
+   * 本条的主张与那次召唤无关，去掉之后一字未减：**这一块关掉就连管理面也不装**。
+   */
   it('停用团队之后，连团队管理面都不装——第一个团队也召集不了', async () => {
     const names = await toolsSeenByModel(async (host) => {
       await writeDisabledCapabilities(host.process.docs, new Set(['team']));
-      await writeSessionTeam(await host.workspaceOf('w1'), 's-cap', 'research-brief');
     });
 
     expect(names).not.toContain('team_start');

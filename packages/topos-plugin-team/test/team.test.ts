@@ -17,6 +17,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { TeamCompositionError, TEAM_NOT_FOUND_CODE, loadTeam } from '@/load';
+import { parseTeamConfig } from '@/parse';
 import { ExpertError, type ExpertSource } from '@core/expert/types';
 import { TeamError, type TeamSource } from '@/types';
 
@@ -58,9 +59,14 @@ function expertSource(files: Readonly<Record<string, string>>): CountingExpertSo
   };
 }
 
+/**
+ * 一个假来源。收的仍然是 `TEAM.md` 文本——**解析必须真的发生**，否则这一组用例
+ * 测的就只是"我传了什么就拿到什么"。来源现在吐配置，于是解析落在这里。
+ */
 function teamSource(files: Readonly<Record<string, string>>): TeamSource {
   return {
-    load: (name: string) => Promise.resolve(files[name] ?? null),
+    load: (name: string) =>
+      Promise.resolve(files[name] === undefined ? null : parseTeamConfig(files[name], name)),
     list: () => Promise.resolve(Object.keys(files).sort()),
   };
 }

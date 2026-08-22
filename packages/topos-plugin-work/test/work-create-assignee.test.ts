@@ -125,6 +125,34 @@ describe('work_create 的 assignee 在 schema 层就让模型填不错', () => {
     expect(String(schema.description)).toContain('command');
     expect(String(schema.description)).toContain('reviewer');
   });
+
+  /**
+   * **`job` 那一支要的是一条壳能跑的命令行。**
+   *
+   * 实测事故：模型想把一项交给子代理，写成 `assignee="job"` +
+   * `command="subagent researcher"` ——那不是一条命令，直接失败。
+   *
+   * 机理不是"模型没读说明"，而是**这一格里压根没有"派子代理"这个取值**：本包只认
+   * `self` / `job` / `user` 加贡献支，而子代理插件**没有贡献任何一支**（团队那一支是
+   * 唯一的贡献者）。模型在这一格里找不到想要的东西，就去挑最像的那个。
+   *
+   * 「后台命令」四个字撑不住这个区分——它读起来像"一件在后台做的事"，而不是
+   * "一条 shell 命令行"。说清它要什么、并明说派生执行者不走这一格，是最小的修法。
+   *
+   * **不点名任何具体工具**：本包不依赖子代理插件（横向依赖只有 `team → subagent` 与
+   * `{…} → work` 两条，方向都不是这个）。点名一个可能没装的工具等于给模型一个
+   * 指向空处的指路牌。
+   */
+  it('job 那一支说清它要一条壳能跑的命令，且派生执行者不走这一格', () => {
+    const schema = assigneeSchemaOf(createToolWith([REVIEWER]));
+    const description = String(schema.description);
+
+    expect(description).toMatch(/命令行|shell|壳/);
+    // 说得出"派子代理/起流程不填这一格"，模型才不会来挑最像的那个。
+    expect(description).toMatch(/各自的工具|不走这一格|不是.*入口/);
+    // 但不许点名具体工具——本包不认识子代理。
+    expect(description).not.toContain('subagent');
+  });
 });
 
 describe('work_create 填错 assignee 之后，拒绝正文要能让模型一次改对', () => {

@@ -20,7 +20,7 @@ import type {
   SessionStats,
 } from '@topos/core/observability';
 
-import { HostError } from './errors.js';
+import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import {
   childLogsOf,
@@ -126,7 +126,7 @@ export interface RunInspectInput extends SessionScopeInput {
 function workspaceIdOf(host: ToposHost, given: string | undefined): string {
   const workspaceId = given ?? host.selectedWorkspaceId;
   if (workspaceId === null || workspaceId === undefined) {
-    throw new HostError('NO_WORKSPACE', '没有选中的工作区。');
+    failWorkspace();
   }
   return workspaceId;
 }
@@ -192,7 +192,9 @@ export async function runInspect(host: ToposHost, input: RunInspectInput): Promi
   if (detail === undefined) {
     throw new HostError(
       'RUN_NOT_FOUND',
-      `会话 ${input.sessionId} 的日志里没有运行 ${input.runId}。`,
+      `在会话 ${input.sessionId} 的日志中找不到标识为 ${input.runId} 的那次运行，因此无法展开它的明细。` +
+        '该会话的日志可能已被清理，或这次运行的记录未能写入。' +
+        '请在「设置 → 诊断」中改选另一次运行；同一条会话的其余运行不受影响。',
     );
   }
   return detail;

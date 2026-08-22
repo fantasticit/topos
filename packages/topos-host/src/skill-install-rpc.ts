@@ -71,13 +71,17 @@ export async function installSkillArchive(
 ): Promise<SkillInstallResult> {
   const safe = uploadNameOf(args.name);
   if (safe === undefined) {
-    throw new HostError('INVALID_PARAMS', '这个文件名落不了盘。', { rpcCode: -32602 });
+    throw new HostError(
+      'INVALID_PARAMS',
+      '该文件名无法在本机保存，安装未开始。请重命名后重新选择。',
+      { rpcCode: -32602 },
+    );
   }
   if (!isArchiveFile(safe)) {
     throw new HostError(
       'INVALID_PARAMS',
-      `${safe} 不是支持的压缩包格式：只认 ${ARCHIVE_SUFFIXES.join(' / ')}。` +
-        '若它本来就是一个技能目录，请改用「选择目录」那一路。',
+      `${safe} 不是受支持的压缩包格式：仅支持 ${ARCHIVE_SUFFIXES.join(' / ')}。` +
+        '若它本身就是一个技能目录，请改用「选择目录」。',
       { rpcCode: -32602 },
     );
   }
@@ -98,10 +102,20 @@ export async function installSkillArchive(
 }
 
 /**
- * 从本机一个**已有目录**装。
+ * 从本机一条**已有路径**装：**目录或压缩包都走这里**。
  *
  * 存在的理由：用户自己在盘上攒了一份技能（或从别处 clone 下来的一整个仓库），
- * 让他先压成 zip 再传上来是白绕一圈——而桌面端本来就选得到目录（`pick_path`）。
+ * 让他先压成 zip 再传上来是白绕一圈——而桌面端本来就选得到（`pick_path` / `pick_file`）。
+ *
+ * ## 为什么压缩包也走这条，而不是上面那条 base64
+ *
+ * 上面那条是**没有原生对话框时的回退**：webview 里的 `File` 说不出自己在盘上的
+ * 位置，只能把内容整个读出来编码传过去。有路径就别读内容——那一整圈上实测出过
+ * 两处毛病（控制面的消息上限对单帧形同虚设、接收是 O(n²)，见 `ws.ts`），
+ * 且代价随包的大小涨，而这条与包多大完全无关。
+ *
+ * 不必为压缩包另开一条 RPC：`installSkills` 的 `fetchSource` 本来就两种都认——
+ * 是目录直接用，是文件先解到临时目录。方法名里的 `dir` 是历史，语义是"本机路径"。
  *
  * 路径由用户在系统选择器里挑，**不做额外的路径限制**：这与"往任意位置写"是反过来
  * 的方向（这里是读），而落点仍然只有 `<AGENT_HOME>/skills` 一个。

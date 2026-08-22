@@ -1,0 +1,462 @@
+/**
+ * **召唤**：把这一段对话的主体换成某个专家或专家团（`topos-expert-market` D4，第 8 步）。
+ *
+ * 本模块只回答两个问题——**召唤得动谁**、**召唤了之后拿到什么**。
+ * 「这一段带着谁」这个状态住在 `session-team.ts`，装配住在 `run-wiring.ts`。
+ *
+ * ## 召唤的对象是**包**，不是 `<ws>/experts/*.json` 那种配置卡
+ *
+ * 本仓里有两种叫「专家」的东西，它们不是同一种：
+ *
+ * | | `ExpertConfig`（`<ws>/experts/*.json`） | 专家包（`expert.json` + `agents/*.md`） |
+ * | --- | --- | --- |
+ * | 有什么 | 工具白名单 / 模式 / 档位 | **正文**、成员表、自带技能 |
+ * | 没什么 | **正文**（`expert/types.ts`：配置是数据不是代码） | 工具面（`expert/roster.ts`：能在数据里写下自己的工具面，等于白名单不存在） |
+ * | 谁用它 | `subagent_start` 按名派 | 召唤 |
+ *
+ * 召唤要的正是前者没有的那样东西，所以它只认包。`SummonRef.id` 因此是**包 id**
+ * （＝目录名＝清单里的 `name`）——它同时是自带技能的命名空间前缀，取别的会让
+ * 「自带技能跟着主人走」恒空转，**而恒空转不报错**（tasks.md 已知口子 ①）。
+ *
+ * ## 专家团有两半，而它们今天还不认识对方
+ *
+ * `topos-expert-market` 已知口子 ⑭：同一个团队在本仓有两份并行表示——
+ * `TEAM.md` 那一份有团章、黑板与编排权闸门但成员没有正文；专家包那一份有主理人与
+ * 成员的正文但没有团章。**本模块两边都列、两边都召唤得动**，各自给出各自那一半：
+ *
+ *  - 包里的团 → 主理人正文替换 `persona`；
+ *  - `TEAM.md` 的团 → 团章那一节 + 黑板 + 编排权（一个字节都没变）。
+ *
+ * 合并它们不是这一刀该做的事（那要么让 `TEAM.md` 的成员指得到包里的正文，要么让包
+ * 也带团章），但**分不清哪一半用户是看得出来的**：清单里那一条 `source` 就是为此。
+ */
+import { skillNameOf, type LoadedExpertPackage, type WorkspaceContext } from '@topos/core';
+import { namespacedSkillName } from '@topos/plugin-skill';
+import { teamDisplayOf, teamFromExpertPackage, type TeamConfig } from '@topos/plugin-team';
+
+import { capabilityEnabledSet } from './host-capabilities.js';
+import { readDisabledCapabilities } from './capability-state.js';
+import { HostError } from './errors.js';
+import type { ToposHost } from './host.js';
+import { kernelExpertPackagesOf } from './kernel-plugins.js';
+import { writeSessionSummon, type SummonKind, type SummonRef } from './session-team.js';
+import { recordSummon } from './summon-log.js';
+import { teamSourceOf } from './team-source.js';
+
+/**
+ * 名单上的一行（含主理人）。
+ *
+ * `role` 与 `TeamRole` **刻意是同一套词**（`leader` / `member`）：同一件事在协议面上
+ * 换一个拼法，界面就要为两个来源各写一次判定，而两次必然漂移。
+ */
+export interface SummonMemberListing {
+  /** agent 名 / 成员名。**派子代理与编排权认的是它**，不是下面那两个给人看的字。 */
+  readonly id: string;
+  /** 人名。缺省回退到职业。 */
+  readonly displayName: string;
+  /** 职业。缺省回退到 `id`。 */
+  readonly profession: string;
+  readonly role: 'leader' | 'member';
+}
+
+/** 一条可召唤项。**界面拿它画卡片**，因此每一栏都得是今天真取得到的东西。 */
+export interface SummonListing {
+  readonly kind: SummonKind;
+  /** 包 id / 团队名。召唤时原样回传。 */
+  readonly id: string;
+  /** 被召唤之后说话的那一位。包那一路是主 agent 名，`TEAM.md` 那一路是团长的专家名。 */
+  readonly lead: string;
+  /**
+   * **模型面**那一句：写清边界与失败形态（「只读，不改动任何文件」这句必须在）。
+   *
+   * **与 `displayDescription` 分开两栏，不许合并**（D1）。两者的写法要求相反，
+   * 合成一份的结果是两边都不称职，而合成之后没有任何一处会报错。
+   */
+  readonly description?: string;
+  /**
+   * 人名（「像素君」）。**没写就缺席，本层不替它回退。**
+   *
+   * 这一栏与 `profession` 是**身份**，而身份那两栏的回退归界面：卡片上职业是大字、
+   * 人名是小字，人名回退到职业的结果是一大一小两行同样的字，而用户读不出那是
+   * 「今天还没有人名」（`topos-app/src/summon-catalog.ts` 已经为这一条写下判定）。
+   * 本层再回退一次，那条判定就永远等不到它要的那个信号。
+   */
+  readonly displayName?: string;
+  /** 职业（「UI设计师」）。同上，**没写就缺席**。 */
+  readonly profession?: string;
+  /**
+   * **用户面**那一句，卡片上摆的就是它。
+   *
+   * **缺省逐字回退到 `description`**（D1），且回退**无痕**——不是"（未提供简介）"：
+   * 那句话把一次正常的降级演成了一处缺陷。两栏都没有时这一栏缺席，界面据此不画。
+   *
+   * 回退在本层而不在界面，与上面那两栏**刻意相反**，界线是"这一栏要不要说得出
+   * 「没写」"：**内容**那一栏永远要有话说（卡片上一片空白比一句长话糟得多），
+   * **身份**那两栏必须说得出没写。
+   */
+  readonly displayDescription?: string;
+  /** 擅长领域，卡片上摆三个。**空表即没有**，不必再判 `undefined`。 */
+  readonly tags: readonly string[];
+  /** 「试试这样问我」：点一下就填进输入框并召唤的那几句。 */
+  readonly quickPrompts: readonly string[];
+  /**
+   * 归类。**原样透传，本层不认识任何一个具体分类**——页签由界面对这一栏 `groupBy`
+   * 得出（D5：分类从数据派生，不许写死一张表）。缺席即"没分类"，落界面那个兜底档。
+   */
+  readonly category?: string;
+  /**
+   * 名单，**主理人在第一位**。单专家包是空表：一位专家没有成员。
+   *
+   * 此前这一栏是 `string[]`（agent 标识），摆进详情弹窗就是一列
+   * `requirement-analyst` 这样的英文标识——而清单里明明写着「析客 / 需求分析师」。
+   */
+  readonly members: readonly SummonMemberListing[];
+  /** 自带技能，**带命名空间**。召唤之后它们才进技能目录（第 5 步）。 */
+  readonly skills: readonly string[];
+  /**
+   * 这一条从哪来。`team-md` 的团有团章与黑板、成员没有正文；`package` 的团反过来。
+   * 界面说不出这个差别的话，用户会问"为什么这个团没有黑板"。
+   */
+  readonly source: 'package' | 'team-md';
+}
+
+export interface SummonCatalog {
+  readonly experts: readonly SummonListing[];
+  readonly teams: readonly SummonListing[];
+}
+
+/** 包声明的类型 → 召唤时的类型。**一一对应，不许猜**。 */
+function kindOf(manifest: LoadedExpertPackage['manifest']): SummonKind {
+  return manifest.kind === 'team' ? 'team' : 'expert';
+}
+
+/**
+ * 展示面的**输入**：清单与 `TeamConfig` 各自能给出的那几栏（两者的字段名恰好同名，
+ * 这不是巧合——`teamFromExpertPackage` 就是把清单那几栏原样落到 `TeamConfig` 上的）。
+ *
+ * 做成一个中间形状而不是两条各写一遍，是因为那条回退本身就是裁决（D1）：写两遍
+ * 必然漂移，而漂移的现象只是"同一句话在专家卡上和团队卡上不一样"，没有一处会报错。
+ */
+interface DisplaySource {
+  readonly description?: string | undefined;
+  readonly displayName?: string | undefined;
+  readonly profession?: string | undefined;
+  readonly displayDescription?: string | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly quickPrompts?: readonly string[] | undefined;
+  readonly category?: string | undefined;
+}
+
+type SummonDisplay = Pick<
+  SummonListing,
+  | 'category'
+  | 'description'
+  | 'displayDescription'
+  | 'displayName'
+  | 'profession'
+  | 'quickPrompts'
+  | 'tags'
+>;
+
+/**
+ * **只回退一条**：`displayDescription` → `description`（D1 的核心裁决）。两栏仍然
+ * 分开报，合并的话模型面那句「只读，不改动任何文件」会原样印在卡片上。
+ *
+ * `displayName` / `profession` **原样透传、没写就缺席**，理由写在 `SummonListing`
+ * 那两栏上（界面要据"没写"这个信号决定摆不摆那一行）。
+ *
+ * `tags` / `quickPrompts` **恒是表**（可能为空），`category` 缺席即缺席——
+ * 空串会被下游当成"有一个叫空的分类"，而那会多出一个页签。
+ */
+function displayOf(source: DisplaySource): SummonDisplay {
+  const displayDescription = source.displayDescription ?? source.description;
+  return {
+    tags: Object.freeze([...(source.tags ?? [])]),
+    quickPrompts: Object.freeze([...(source.quickPrompts ?? [])]),
+    ...(source.description === undefined ? {} : { description: source.description }),
+    ...(displayDescription === undefined ? {} : { displayDescription }),
+    ...(source.displayName === undefined ? {} : { displayName: source.displayName }),
+    ...(source.profession === undefined ? {} : { profession: source.profession }),
+    ...(source.category === undefined ? {} : { category: source.category }),
+  };
+}
+
+/**
+ * 名单，**主理人在第一位**。
+ *
+ * 走 `teamDisplayOf` 而不是在这里另拼一份：那一份是「团里这一位叫什么」的唯一回退链
+ * （`plugin-team/display.ts`），而 `from-package.ts` 的 `memberOf` 已经为同一条理由
+ * 刻意不填回退。递 `null` 进来即空表——单专家包没有成员，读不出来的 `TEAM.md` 也没有。
+ */
+function membersOf(config: TeamConfig | null): readonly SummonMemberListing[] {
+  if (config === null) {
+    return Object.freeze([]);
+  }
+  return Object.freeze(
+    teamDisplayOf(config).members.map((row) =>
+      Object.freeze({
+        id: row.name,
+        displayName: row.displayName,
+        profession: row.profession,
+        role: row.role,
+      }),
+    ),
+  );
+}
+
+/**
+ * 一个包里的团队配置，**只为拿那份名单**。不是团队、或一个成员都没有的返回 `null`。
+ *
+ * 那两道判定不是形式：`teamFromExpertPackage` 对这两种输入都当场抛，而这里抛出去的
+ * 后果是**整份目录一条都列不出来**——一个作者写坏的第三方包会让本机全部专家消失，
+ * 而这与「坏一个不让其余从列表上消失」正相反。
+ */
+function packageTeamOf(pkg: LoadedExpertPackage): TeamConfig | null {
+  const { manifest, roster } = pkg;
+  if (manifest.kind !== 'team' || roster.members.length === 0) {
+    return null;
+  }
+  return teamFromExpertPackage(roster);
+}
+
+function listingOf(pkg: LoadedExpertPackage): SummonListing {
+  const { manifest, roster } = pkg;
+  return {
+    kind: kindOf(manifest),
+    id: manifest.id,
+    lead: roster.lead.name,
+    ...displayOf({
+      /*
+       * **清单那句在前，主理人那句兜底**——与 `teamFromExpertPackage` 逐字同一条
+       * 回退（那里写着"只此一处"）。清单的 `description` 是可选的：一份没写它的
+       * 第三方包不该整个装不进来，而主理人那份由 `parseAgentDefinition` 保证非空，
+       * 因此这条回退永远落得到地。
+       */
+      description: manifest.description ?? roster.lead.description,
+      displayName: manifest.displayName,
+      profession: manifest.profession,
+      displayDescription: manifest.displayDescription,
+      tags: manifest.tags,
+      quickPrompts: manifest.quickPrompts,
+      category: manifest.category,
+    }),
+    members: membersOf(packageTeamOf(pkg)),
+    skills: manifest.skillDirs.map((dir) => namespacedSkillName(manifest.id, skillNameOf(dir))),
+    source: 'package',
+  };
+}
+
+/**
+ * 工作区那一路的团队（含包自带的三个 `TEAM.md`）。
+ *
+ * **解析不过的仍然列出来**，只是少一句描述与成员名单：界面得看得见那份坏的才改得动
+ * 它（与 `team.read` 同一条裁决）。整条剔掉的现象是"我写的团队不见了"。
+ */
+async function teamMdListings(workspace: WorkspaceContext): Promise<readonly SummonListing[]> {
+  const teams = teamSourceOf(workspace);
+  const names = await teams.list();
+  return Promise.all(
+    names.map(async (name): Promise<SummonListing> => {
+      /*
+       * **解析搬进来源了**（`TeamSource.load` 现在吐 `TeamConfig`）。`catch` 留着，
+       * 理由一个字没变：读不出来的仍然列出来，只是少一句描述与成员名单——
+       * 界面得看得见那份坏的才改得动它。整条剔掉的现象是"我写的团队不见了"。
+       */
+      const config = await teams.load(name).catch(() => null);
+      return {
+        kind: 'team',
+        id: name,
+        lead: config?.leader ?? '',
+        ...displayOf({
+          description: config?.description,
+          displayName: config?.displayName,
+          /*
+           * **`TEAM.md` 那一路没有职业、也没有「试试这样问我」这两栏**，于是那两栏
+           * 缺席、开场白是空表。这是一次明确的降级，不是缺陷：给 `TeamConfig` 补两栏
+           * 它今天表达不出来的东西，才会让"这个团的职业写在哪"有两个答案。
+           */
+          displayDescription: config?.displayDescription,
+          tags: config?.tags,
+          category: config?.category,
+        }),
+        members: membersOf(config),
+        skills: [],
+        source: 'team-md',
+      };
+    }),
+  );
+}
+
+/**
+ * 召唤得动的**专家**。只问包，不碰团队目录。
+ *
+ * 分成两问不是为了省一次 `readdir`：`assertSummonable` 校验一位专家时去扫团队目录，
+ * 会让「工作区里有一份写坏的 `TEAM.md`」变成「召唤不了任何专家」——两件毫无关系的
+ * 事被绑在一起，而报错信息只会说后者。
+ */
+export async function summonableExperts(host: ToposHost): Promise<readonly SummonListing[]> {
+  const packages = await kernelExpertPackagesOf(host);
+  return Object.freeze(packages.map(listingOf).filter((one) => one.kind === 'expert'));
+}
+
+/** 召唤得动的**专家团**：包里的那种在前，`TEAM.md` 那种在后。 */
+export async function summonableTeams(
+  host: ToposHost,
+  workspace: WorkspaceContext,
+): Promise<readonly SummonListing[]> {
+  const packages = await kernelExpertPackagesOf(host);
+  const packageTeams = packages.map(listingOf).filter((one) => one.kind === 'team');
+  /*
+   * **同一个 id 只出现一次，包那一份赢。**
+   *
+   * 不排的结果是同一个团在目录页上出现两张卡，而两张卡召唤出来的是同一个东西——
+   * 用户没有任何办法判断该点哪一张。包那一份赢，因为它是有正文的那一半；
+   * `TEAM.md` 那一份的团章仍然经 `teamSourceOf` 装上（`run-wiring.ts` 的
+   * `teamRuntimeOf`），不会因为这次排重丢掉。
+   */
+  const covered = new Set(packageTeams.map((one) => one.id));
+  const fromTeamMd = (await teamMdListings(workspace)).filter((one) => !covered.has(one.id));
+  return Object.freeze([...packageTeams, ...fromTeamMd]);
+}
+
+/**
+ * 这台机器上召唤得动的全部。
+ *
+ * **两栏分开报，不合成一份**：D5 那两个页签（专家 / 专家团）本来就是两种东西，
+ * 合成一份之后界面要自己按 `kind` 再分一次，而那是第二处判定。
+ */
+export async function listSummonable(
+  host: ToposHost,
+  workspace: WorkspaceContext,
+): Promise<SummonCatalog> {
+  const [experts, teams] = await Promise.all([
+    summonableExperts(host),
+    summonableTeams(host, workspace),
+  ]);
+  return Object.freeze({ experts, teams });
+}
+
+/**
+ * 这个引用指到的那个包。**`kind` 必须与包自己的声明一致**。
+ *
+ * 不比对 `kind` 的话，`{ kind: 'expert', id: 'product-strategy-team' }` 会召唤出一个
+ * 团的主理人，而界面上它挂在「专家」那一栏——「它是一位专家还是一个团」于是有了
+ * 两个答案，而清单解析器早就为同一件事拒过一次（`agentName` 与 `teamInfo.leadAgent`
+ * 不是同一个人时当场抛）。
+ *
+ * **纯函数**：`run-wiring.ts` 手边已经有那批包，不该为一次比对再问一遍。
+ */
+export function summonedPackageOf(
+  packages: readonly LoadedExpertPackage[],
+  ref: SummonRef | undefined,
+): LoadedExpertPackage | undefined {
+  if (ref === undefined) {
+    return undefined;
+  }
+  return packages.find((one) => one.manifest.id === ref.id && kindOf(one.manifest) === ref.kind);
+}
+
+/**
+ * 召唤之前先确认这个人在。**当场拒，并列出可选项。**
+ *
+ * 静默退回"不带"的现象是：界面上挂着那枚芯片，而模型收到的是宿主的人格与一份
+ * 没有他那几个技能的目录——一个字都不报错。`team.select` 为同一件事拒过一次
+ * （`TEAM_NOT_FOUND`），这里照抄那条裁决。
+ */
+/**
+ * **一个专家团要用到的能力块。**
+ *
+ * 只列 `team`：`work` 由 `CAPABILITY_BLOCKS.requires` 的级联带出来（关掉 `work`
+ * 会把 `team` 一起关掉），把两个都写在这里等于把那条级联抄了第二遍，而抄本会漂移。
+ *
+ * **专家（单人）不在此列**：他不派活，关着这几块照样说得上话——那是一次正常的
+ * 降级，拦下来只会把一个能用的东西拦掉。
+ */
+const TEAM_NEEDS = 'team';
+
+/**
+ * **派活的能力块关着时，专家团不许被召唤下去。**
+ *
+ * 实测的失败形态（`summon-capability.test.ts` 头注释里有复现步骤）：`work` 关掉 →
+ * 级联把 `team` 也关掉 → `teamRuntimeOf` 返回 `undefined`，**而主理人正文照样进
+ * 系统提示词**。模型于是读到一份写着"这份研究由成员瑞思做"的团章，手里却没有
+ * `work_create` / `subagent_start`，只能在正文里道歉。整条路上一个字都不响。
+ *
+ * 拒在这里而不是让它跑完：用户此刻正在做「召唤」这个动作，错误落在动作上才可行动。
+ */
+export async function assertSummonCapable(
+  host: ToposHost,
+  /** **收得下 `undefined`**：没召唤是常态，这条闸只对专家团说话。 */
+  ref: SummonRef | undefined,
+): Promise<void> {
+  if (ref?.kind !== 'team') {
+    return;
+  }
+  const enabled = capabilityEnabledSet({
+    env: host.env,
+    disabled: await readDisabledCapabilities(host.process.docs),
+  });
+  if (enabled.has(TEAM_NEEDS)) {
+    return;
+  }
+  /*
+   * **三段式，且一个内部标识都不出现**（`rules/user-facing-copy.md`）。
+   *
+   * 这条消息的第一版是反例本身，规则文件里逐字引着它：口语（"派活"/"干活"）、
+   * 内部标识（`team`/`work`）、以及一个用户对不上号的页面名。
+   */
+  throw new HostError(
+    'SUMMON_NEEDS_CAPABILITY',
+    '专家团需要「团队」与「工作项」两项能力才能协同工作，当前「团队」未启用。' +
+      '未启用时召唤只会得到主理人一人独立完成全部工作。' +
+      '请在「插件」页的能力列表中启用「团队」后重试。',
+  );
+}
+
+export async function assertSummonable(
+  host: ToposHost,
+  workspace: WorkspaceContext,
+  ref: SummonRef,
+): Promise<void> {
+  const bucket =
+    ref.kind === 'expert' ? await summonableExperts(host) : await summonableTeams(host, workspace);
+  if (bucket.some((one) => one.id === ref.id)) {
+    return;
+  }
+  const available = bucket.map((one) => one.id);
+  const what = ref.kind === 'expert' ? '专家' : '专家团';
+  /*
+   * 三段式（`rules/user-facing-copy.md`）：没有这个 → 为什么 → 下一步。
+   * 第三段两种情形指向不同的位置，因为用户此刻该做的事本来就不同：一个都没装的
+   * 要去装，装了但名字不对的要从现有的里面挑。
+   *
+   * **不许承诺「在『插件』页安装」**：界面上没有这个动作。技能有「安装技能」那个
+   * 按钮，专家没有——专家包只能随内核级插件进来（`<数据根>/plugins/`，再在插件页
+   * 上批准），或者是随安装包发布的那批。写一个点不到的按钮，用户会照着找一遍。
+   */
+  throw new HostError(
+    'SUMMON_NOT_FOUND',
+    `未找到名为 ${ref.id} 的${what}。${
+      available.length === 0
+        ? `本机尚未安装任何${what}。${what}随插件一同提供：请将提供它的插件放入数据根目录下的 ` +
+          `plugins 文件夹，然后在「插件 → 插件」中批准它；批准后它会出现在「插件 → ${what}」中。`
+        : `当前可用的${what}为：${available.join(' / ')}，请从中选择后重试。`
+    }`,
+  );
+}
+
+/**
+ * 落一次召唤：**先留痕、再落状态**（顺序的理由在 `summon-log.ts`）。
+ *
+ * 校验不在这里，在调用点（`assertSummonable`）——`team_start` 那条路校验的是团队
+ * 目录、`summon.select` 校验的是整份目录，两处问的不是同一个问题。这里只负责
+ * 「这两件事一起做，而且按这个顺序」。
+ */
+export async function applySummon(
+  workspace: WorkspaceContext,
+  sessionId: string,
+  summoned: SummonRef | undefined,
+): Promise<void> {
+  await recordSummon(workspace, sessionId, summoned);
+  await writeSessionSummon(workspace, sessionId, summoned);
+}

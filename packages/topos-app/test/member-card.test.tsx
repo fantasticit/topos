@@ -65,6 +65,37 @@ describe('转录里的成员', () => {
     expect((card?.textContent ?? '').includes(expertIdentityOf('researcher').label)).toBe(true);
   });
 
+  /**
+   * **成员名与专家名相同时，别把同一个词摆两遍。**
+   *
+   * 两格各自回答一个问题（团里的哪个位置 / 这个位置上用的是谁的本事），所以两个
+   * 都要——这条没变。但团队配置里成员名**常常就是专家标识**（`data-analyst` 既是
+   * 位置也是本事），那时并排出现两个一模一样的词，读起来像两件事，而且白占掉
+   * 一张窄卡里最宝贵的横向空间（实测把状态徽章挤成了竖排的两个字）。
+   *
+   * 同一条规矩在 `ProcessCard.tsx` 里已经对「类别标签 vs 标题」写过一次：
+   * 「同一个词并排出现两次，读起来像两件事」。这里是它漏掉的另一对。
+   */
+  it('成员名与专家名相同时，那个词只出现一次', () => {
+    const same = [
+      event(1, {
+        type: 'member.started',
+        member: 'data-analyst',
+        workItemId: WORK_ITEM_ID,
+        expert: 'data-analyst',
+        task: '看市场数据',
+      }),
+    ].reduce(applyFrame, emptyTranscript());
+    const { container } = render(<TranscriptPane transcript={same} session={IDLE} />);
+    const card = container.querySelector('[data-member-name="data-analyst"]');
+
+    // 名字那一格照旧在。
+    expect(card?.querySelector('[data-roster-name]')?.textContent).toBe('data-analyst');
+    // 但整张卡的抬头里，这个词只数得出一个。
+    const meta = card?.querySelector('[data-member-meta]')?.textContent ?? '';
+    expect(meta.split('data-analyst').length - 1).toBe(1);
+  });
+
   it('卡片上没有裸的工作项标识，状态也翻译过', () => {
     const { container } = render(<TranscriptPane transcript={transcript()} session={IDLE} />);
     const text = container.querySelector('[data-member-name="阿岚"]')?.textContent ?? '';

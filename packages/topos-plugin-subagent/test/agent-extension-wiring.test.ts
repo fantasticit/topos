@@ -35,12 +35,6 @@ afterEach(async () => {
   fixture = undefined;
 });
 
-const SUBAGENT = {
-  experts: { load: async () => null, list: async () => [] },
-  lifecycleId: 'life-1',
-  newId: () => 'sub-1',
-} as const;
-
 /** 一个白名单只有三样的只读专家。用来看"裁剪源交对了没有"。 */
 const SCOUT_SOURCE = {
   load: async (name: string) =>
@@ -55,6 +49,20 @@ const SCOUT_SOURCE = {
       : null,
   list: async () => ['scout'],
 };
+
+/**
+ * **专家来源必须真有 `scout`。**
+ *
+ * 它从前是一份空来源（`load` 恒为 `null`），而下面那条用例照样派得出 `scout`——
+ * 靠的正是 `subagent_start` 那个已经修掉的"假成功"：名字解析在异步执行里，工具当场
+ * 返回成功、工作项照建。现在解析排在建容器之前，空来源等于一条都派不出去，
+ * 而这条用例要看的恰恰是**子代理那次写入经哪条发布路径出去**。
+ */
+const SUBAGENT = {
+  experts: SCOUT_SOURCE,
+  lifecycleId: 'life-1',
+  newId: () => 'sub-1',
+} as const;
 
 /**
  * 等一个条件成立。**到点大声失败**，不能悄悄返回——那会把"事件根本没来"伪装成

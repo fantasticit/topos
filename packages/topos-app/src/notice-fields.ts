@@ -26,6 +26,45 @@ import type { GuiRow } from './transcript-model.js';
 export const MUTED_NOTICES = new Set(['MODEL_USAGE_FILLED']);
 
 /**
+ * **整片静掉的码前缀。**
+ *
+ * ## `topos.turn.` —— 轮次留痕
+ *
+ * 一次运行的每一轮都往日志里记一条开始与结束（`loop/types.ts` 的 `TURN_NOTICE_CODES`）。
+ * 它们是**记账**，不是对话：让人知道"这次跑了几轮"是诊断页的活（那一页按段统计，
+ * 见 `observability/segments.ts` 的 `isTurnBoundaryNotice`——它正是这么排除的）。
+ * 漏在对话流里的后果，是用户翻开一条历史会话，看到的第一屏全是「轮次 0 结束」。
+ *
+ * ## `topos.replay.` —— 回放时的降级提示
+ *
+ * 历史会话由 `session/replay.ts` 的 `replayEvents` 现投影出来，它对认不出的记录
+ * （系统提示词、记忆注入、工作项、压缩摘要、`run.settled` 这些）一律降级成一条
+ * `topos.replay.<事件类型>` 的提示。**core 那一侧不丢弃是对的**——丢了历史就缺一块
+ * 而毫无痕迹，而诊断页正靠它把每一条记录都摆出来。
+ *
+ * 但**对话流不是排障页**。那些提示的正文就是事件类型本身（一条写着 `system.prompt`、
+ * 一条写着 `run.settled`），对读对话的人零信息量。用户报的两条现象都出自这里：
+ * 每条历史会话开头那个"空内容"是 `system.prompt` 那条，末尾那些是 `run.settled`。
+ *
+ * **`topos.replay.user` 不受影响**：用户当初说的那一句在 `applyFrame` 里**早于**这道
+ * 静音判据就被分流走了（`REPLAY_NOTICE_CODES.user` → `appendUserTurn`）。顺序本身
+ * 就是那条保护，不必在这里再列一次例外——列了反而会让人以为顺序可以随便改。
+ */
+export const MUTED_NOTICE_PREFIXES = ['topos.turn.', 'topos.replay.'] as const;
+
+/**
+ * 这条提示该不该占屏幕。
+ *
+ * **序号照旧记下**（调用方负责）：漏了序号，续传重发同一帧时"这一帧见过没有"会答错。
+ */
+export function isMutedNotice(code: unknown): boolean {
+  if (typeof code !== 'string') {
+    return false;
+  }
+  return MUTED_NOTICES.has(code) || MUTED_NOTICE_PREFIXES.some((prefix) => code.startsWith(prefix));
+}
+
+/**
  * 从 `error` / `notice` 里把**给人看的那部分**取出来。
  *
  * 两者的形状不同（`error` 把码与文案裹在 `error` 里，`notice` 摊平在事件上），
@@ -130,7 +169,9 @@ function interruptedFields(event: Record<string, unknown>): Partial<GuiRow> {
     return {};
   }
   const text =
-    typeof by === 'string' && by.trim() !== '' ? `运行已中止：${by}` : '运行已中止，中止来源未知。';
+    typeof by === 'string' && by.trim() !== ''
+      ? `运行已中止，中止来源：${by}`
+      : '运行已中止，但未能记录中止来源。';
   return { status: 'warn', text, preview: text };
 }
 

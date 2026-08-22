@@ -82,15 +82,22 @@ async function mintTicket(globals: HostGlobals, fetchImpl: typeof fetch): Promis
     if (typeof ticket === 'string' && ticket !== '') {
       return ticket;
     }
-    throw new Error('壳没有换出握手票据。');
+    throw new Error(
+      '桌面客户端未能签发连接凭证，应用无法连接到后台服务。请重启应用；若仍未恢复，请重新安装。',
+    );
   }
   const response = await fetchImpl(HOST_TICKET_PATH, { cache: 'no-store' });
   if (!response.ok) {
-    throw new Error(`换握手票据失败：${response.status}`);
+    throw new Error(
+      `获取连接凭证失败（HTTP ${response.status}）：应用无法连接到后台服务。` +
+        '请重启应用；若仍未恢复，请重新安装。',
+    );
   }
   const body = (await response.json()) as { ticket?: unknown };
   if (typeof body.ticket !== 'string' || body.ticket === '') {
-    throw new Error('开发服没有换出握手票据。');
+    throw new Error(
+      '开发服务器未能签发连接凭证，应用无法连接到后台服务。请重启开发服务器后刷新页面。',
+    );
   }
   return body.ticket;
 }

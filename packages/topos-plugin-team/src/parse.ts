@@ -445,14 +445,44 @@ function displayFields(fields: ReadonlyMap<string, string>, name: string): Parti
  * 由装配点在实例化团队之前调用一次。
  */
 export function assertTeamExpertsExist(config: TeamConfig, known: readonly ExpertName[]): void {
+  assertNamesExist(config, [config.leader, ...config.members.map((one) => one.expert)], known);
+}
+
+/**
+ * **只查成员**，不查团长。这一条是专家包那条路逼出来的，理由要写清楚。
+ *
+ * 一个专家团包的团长是**被召唤的那一位**：他的正文替换 `persona`，走
+ * `AgentConfig.expert.definition` 那条路，而 `expertPackageSource` 的 `dispatchableOf`
+ * **刻意不把他放进 `ExpertSource`**（放进去他就同时是一个派得动的子代理，而团章里
+ * 「成员不许派子代理」那条规矩当场没有对象）。拿他去查专家清单，必然查不到。
+ *
+ * **这不是把闸放松了，因为那道闸本来就不是运行时判据。** 全仓没有任何一处按团长名
+ * 去 `ExpertSource` 取东西：`resolveExpert` 只对成员调（`member.ts`），`display.ts`
+ * 那次查找本来就可选、取不到就退回显示标识；唯一按团长名解析专家配置的是 `loadTeam`，
+ * 而它**零产线调用者**。团长在不在专家清单里，今天只影响团队卡上那一行字。
+ *
+ * **完整那一条留给 `team_create`**（`assertTeamExpertsExist`）：那条路上团长确实是
+ * 一个专家名，而「leader 填了成员名」是用户实测撞过的错——`memberNameHint` 那一整段
+ * 就是为它写的，不能跟着一起丢。
+ *
+ * 代价如实说：`<ws>/teams/` 里手写的一份 `TEAM.md` 把团长名拼错时，装配不再当场拒，
+ * 现象是团队详情最上面那一行写着原始标识。**看得见，且不放权。**
+ */
+export function assertTeamMembersExist(config: TeamConfig, known: readonly ExpertName[]): void {
+  assertNamesExist(
+    config,
+    config.members.map((one) => one.expert),
+    known,
+  );
+}
+
+function assertNamesExist(
+  config: TeamConfig,
+  referenced: readonly ExpertName[],
+  known: readonly ExpertName[],
+): void {
   const available = new Set(known);
-  const missing = [
-    ...new Set(
-      [config.leader, ...config.members.map((member) => member.expert)].filter(
-        (expert) => !available.has(expert),
-      ),
-    ),
-  ];
+  const missing = [...new Set(referenced.filter((expert) => !available.has(expert)))];
   if (missing.length > 0) {
     throw invalid(
       `团队 ${config.name} 引用了不存在的专家：${missing.join(' / ')}；` +

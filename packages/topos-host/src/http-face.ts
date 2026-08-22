@@ -72,7 +72,11 @@ async function servePluginAsset(
     process.stderr.write(
       `[topos-host] 插件资源 ${asset.pluginId}/${asset.path} 判定失败：${String(error)}\n`,
     );
-    return { ok: false as const, status: 403 as const, reason: '这个插件的授信状态判不出来。' };
+    return {
+      ok: false as const,
+      status: 403 as const,
+      reason: '无法判定该插件的授信状态，其资源不予加载。请在「插件」页重新批准它。',
+    };
   });
   if (!result.ok) {
     response.writeHead(result.status, { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' });

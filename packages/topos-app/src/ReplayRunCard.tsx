@@ -99,10 +99,10 @@ export function ReplayRunCard(props: {
             用时 {durationTextOf(run.durationMs)}
           </span>
         )}
-        {run.model === undefined ? null : <span>用的是 {run.model}</span>}
+        {run.model === undefined ? null : <span>使用模型 {run.model}</span>}
       </div>
       {tokens === undefined ? (
-        <p className={styles.empty}>这次运行没有留下用量记录——不是没烧，是当时没记下来。</p>
+        <p className={styles.empty}>这次运行未留下用量记录：并非没有消耗，而是当时未记账。</p>
       ) : null}
       {advice === undefined ? null : <AdviceBlock advice={advice} />}
       {run.warnings.map((warning) => (
@@ -114,7 +114,7 @@ export function ReplayRunCard(props: {
           {/* 说法取自 inspect 那张登记表，一个字都不新写；标识原样摆，它是跳回现场的线索。 */}
           <TriangleAlert size={12} aria-hidden="true" /> 日志第 {warning.seq} 条：
           {RUN_INSPECT_ISSUE_LABELS[warning.issue]}
-          {warning.otherRunId === undefined ? '' : `（撞上的是 ${warning.otherRunId}）`}。
+          {warning.otherRunId === undefined ? '' : `（与之交叠的是 ${warning.otherRunId}）`}。
         </p>
       ))}
       {open ? (

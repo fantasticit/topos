@@ -50,7 +50,12 @@ import {
   type WorkSettlementRejection,
   type WorkSettler,
 } from '@topos/plugin-work';
-import { MEMBER_ASSIGNEE_KIND, createMemberStarter, type MemberRegistry } from '@topos/plugin-team';
+import {
+  MEMBER_ASSIGNEE_KIND,
+  createMemberStarter,
+  teamConfigOf,
+  type MemberRegistry,
+} from '@topos/plugin-team';
 
 export interface WorkRuntimeInput {
   readonly run: RunContext;
@@ -96,12 +101,18 @@ export interface WorkRuntime {
 
 function stalledMessage(stalled: StalledWorkDispatch): string {
   return stalled.kind === 'unregistered'
-    ? `工作项 ${stalled.workId} 指派给了 ${stalled.assignee}，但这个部署没有登记对应的执行体——它会一直停在进行中`
-    : `工作项 ${stalled.workId} 的 ${stalled.assignee} 执行体没起来：${stalled.message}`;
+    ? `工作项 ${stalled.workId} 指派给了 ${stalled.assignee}，但当前部署未登记对应的执行体，` +
+        '该项将一直停留在「进行中」。请联系部署方补齐该执行体，或在任务清单中手动关闭该项。'
+    : `工作项 ${stalled.workId} 的 ${stalled.assignee} 执行体未能启动：${stalled.message}。` +
+        '该项不会被执行，请在任务清单中确认后重试。';
 }
 
 function rejectedMessage(rejection: WorkSettlementRejection): string {
-  return `工作项 ${rejection.workId} 跑完了，但结局写不回树上（${rejection.code ?? '存储抛错'}）：${rejection.message}`;
+  return (
+    `工作项 ${rejection.workId} 已执行完毕，但结果未能写回任务清单` +
+    `（${rejection.code ?? '存储写入失败'}）：${rejection.message}。` +
+    '清单上的状态因此不准确，请重新打开该会话以刷新。'
+  );
 }
 
 export function createWorkRuntime(input: WorkRuntimeInput): WorkRuntime {
@@ -130,7 +141,9 @@ export function createWorkRuntime(input: WorkRuntimeInput): WorkRuntime {
     // 箭头把解析推迟到真的收场那一刻——建作业管理器时收尾器还不存在。
     onFinished: (outcome) => {
       if (settler === undefined) {
-        input.onProblem(`作业 ${outcome.workId} 收场时收尾器还没装上：结局没写回树上`);
+        input.onProblem(
+          `后台作业 ${outcome.workId} 结束时，任务清单的收尾组件尚未就绪，结果未写回清单。`,
+        );
         return;
       }
       void settler.settleJob(outcome);
@@ -143,9 +156,9 @@ export function createWorkRuntime(input: WorkRuntimeInput): WorkRuntime {
     },
     onCancelFailed: (workId, error) => {
       input.onProblem(
-        `工作项 ${workId} 被级联收尾了，但掐它的时候出了问题：${
+        `工作项 ${workId} 已被级联取消，但终止它时出错：${
           error instanceof Error ? error.message : String(error)
-        }——账上写着取消了，进程可能还在烧`,
+        }。清单上已记为取消，其进程可能仍在运行并继续消耗资源。`,
       );
     },
     executors: {
@@ -170,7 +183,9 @@ export function createWorkRuntime(input: WorkRuntimeInput): WorkRuntime {
       [MEMBER_ASSIGNEE_KIND]: {
         start: async (item) => {
           if (config === undefined || settler === undefined || inheritedTools === undefined) {
-            input.onProblem(`工作项 ${item.id} 派给成员时装配还没完成：这一项不会有人跑`);
+            input.onProblem(
+              `工作项 ${item.id} 指派给团队成员时，本轮装配尚未完成，该项不会被执行。`,
+            );
             return;
           }
           /*
@@ -179,9 +194,31 @@ export function createWorkRuntime(input: WorkRuntimeInput): WorkRuntime {
            * `start-failed` 报出去——不 await 的话那条项会停在进行中，且它从来没跑起来过。
            * 契约仍是 `executors.ts` 写的那一条：返回的 promise 只表示起没起来。
            */
+          /*
+           * **专家来源从团队配置上取，不是 `workspace.experts`。**
+           *
+           * 那一层只有 `<ws>/experts/` 盖过用户级、盖过 core 自带的八份，**不含插件
+           * 与专家包贡献的**。随仓预制的专家团搬进专家包之后这个洞当场现形：建项通过、
+           * 编排权放行，推进到进行中却只得到「没有名为 requirement-analyst 的专家」，
+           * 那条项从此停在进行中。理由整段写在 `TeamRuntimeConfig.experts` 上。
+           */
+          const experts = teamConfigOf(config)?.experts;
+          if (experts === undefined) {
+            /*
+             * **给部署方的那句话留在这里，不进用户那条消息**（`rules/user-facing-copy.md`）：
+             * 装配点要在 `TEAM_CONFIG_KEY` 上带一份 `experts`（叠好插件与专家包那一层的
+             * 那份）。把它抛到屏幕上，用户读到的是一个他既看不懂、也动不了的键名。
+             */
+            input.onProblem(
+              `工作项 ${item.id} 指派给团队成员时，本轮未提供可用的专家来源，该项不会被执行。` +
+                '请确认该团队的每一位成员都有对应的专家定义。',
+            );
+            return;
+          }
           const started = await createMemberStarter(input.run, config, {
             members: input.members,
             inheritedTools,
+            experts,
           })(item, { emit: input.emit });
           void started.done.then((settled) => settler?.settleMember(item.id, settled));
         },

@@ -409,6 +409,15 @@ function hostWithTeams(
     if (method === 'team.current') {
       return { name: current };
     }
+    /*
+     * **`summon.current` 与 `team.current` 说的是同一件事。** 真宿主上它们读的就是
+     * 同一个字段（`session-team.ts` 那份判别联合，`team.current` 只是它在旧界面上的
+     * 投影），而看板现在收的是前者——界面上「这一段带着谁」只剩一份缓存了。
+     * 只答后者的假宿主等于造一个真宿主上不存在的状态。
+     */
+    if (method === 'summon.current') {
+      return { summoned: { kind: 'team', id: current } };
+    }
     if (method === 'team.blackboard.read') {
       return { topics: [], entries: [] };
     }

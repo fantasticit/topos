@@ -1,20 +1,45 @@
 import { useState } from 'react';
 import { Button } from 'antd';
-import { ChevronRight, Plus, Sparkles } from 'lucide-react';
+import { Bot, ChevronRight, Plus, Sparkles, UsersRound } from 'lucide-react';
 
 import type { LaunchpadAsset } from './app-state.js';
 import { listedSkills } from './app-state.js';
 import { SkillPicker } from './SkillPicker.js';
+import { SummonPicker } from './SummonPicker.js';
+import type { SummonPort } from './use-summon.js';
+import type { SummonCard, SummonRef } from './summon-catalog.js';
 import { useDismiss } from './use-dismiss.js';
 import { cx } from './cx.js';
 import menu from './composer-menu.module.css';
 import styles from './composer-plus.module.css';
 
 /**
- * `+` 里现在只剩技能一档：专家与团队那两条「发消息前先挑一个」的路已撤
- * （用户裁决，用例在 `composer-team-removed.test.tsx`）。
+ * `+` 里有哪几档。**技能恒在，召唤那两档由数据点亮。**
+ *
+ * ## 这不是把撤掉的那套搬回来
+ *
+ * 上一轮撤掉的是 `ComposerTeam.tsx` 那条链：一个 96 行、**从未被任何文件 import**
+ * 的组件，加上 `ComposerPlus` 上五个"调用方老实传着、渲染体一个字都不读"的死 prop。
+ * 那次的病不是「`+` 里不该有第二档」，是**签名里写着的东西没有一处真的读它**，而
+ * TypeScript 不会为此报一个字、屏幕上也看不出区别。
+ *
+ * 这一轮的两档与它正相反：
+ *
+ *  - 入参只有一个（`summon`），**渲染体逐栏读它**；
+ *  - **没有这个入参就一档都不多**，有了但目录是空的也不多——档位是数出来的，
+ *    不是硬编码的两个按钮（用例 `summon-composer.test.tsx` 两头都断）；
+ *  - 选中之后发的是一次真的状态变更（`summon.select`），不是往编辑器里插一段文本。
+ *
+ * 第三条尤其要紧：`AppComposer.tsx` 那条注释写死过它的反面——「用户选了，界面上有个
+ * 漂亮的芯片，而运行时一切照旧」，且不报错。
  */
-type PlusPane = 'root' | 'skill';
+type PlusPane = 'root' | 'skill' | 'summon-expert' | 'summon-team';
+
+/** 召唤那两档各自的样子。**一张表，两处（档位按钮与二级面板）读同一份。** */
+const SUMMON_PANES = [
+  { pane: 'summon-expert' as const, label: '专家', icon: Bot },
+  { pane: 'summon-team' as const, label: '专家团', icon: UsersRound },
+];
 
 /**
  * **入参就是这一档剩下的全部。**
@@ -29,6 +54,13 @@ export function ComposerPlus(props: {
   onPickSkill: (id: string) => void;
   onManageSkills: () => void;
   onOpenChange?: (open: boolean) => void;
+  /**
+   * 召唤。**不给即那两档整个不出现**——摆一个点了没反应的入口比不摆更糟。
+   *
+   * 它不是 mention：选中发的是一次真的状态变更（`summon.select`），而 mention 只是
+   * 往编辑器里插一段文本。两者在这一层长得像，语义完全不同。
+   */
+  summon?: SummonPort | undefined;
 }) {
   const [pane, setPane] = useState<PlusPane | null>(null);
   const [query, setQuery] = useState('');
@@ -40,6 +72,13 @@ export function ComposerPlus(props: {
   const root = useDismiss(pane !== null, () => {
     setOpen(null);
   });
+  const cardsOf = (which: PlusPane): readonly SummonCard[] =>
+    which === 'summon-team' ? (props.summon?.teams ?? []) : (props.summon?.experts ?? []);
+  const takeSummon = (ref: SummonRef): void => {
+    props.summon?.onSummon?.(ref);
+    setOpen(null);
+    setQuery('');
+  };
   return (
     <div className={styles.wrap} ref={root}>
       <Button
@@ -50,6 +89,10 @@ export function ComposerPlus(props: {
         aria-label="添加"
         icon={<Plus size={16} />}
         onClick={() => {
+          if (pane === null) {
+            // 清单要露面之前先把召唤目录取回来——模型可能刚刚装上一个新的专家包。
+            props.summon?.onOpen?.();
+          }
           setOpen(pane === null ? 'root' : null);
           setQuery('');
         }}
@@ -57,20 +100,29 @@ export function ComposerPlus(props: {
       {pane === null ? null : (
         <div className={styles.flyout}>
           <div className={cx(menu.panel, styles.categories)} data-plus-menu="true">
-            <Button
-              type="text"
-              block
-              className={cx(menu.row, pane === 'skill' && menu.rowActive)}
-              data-plus-item="skill"
-              onClick={() => {
-                setPane('skill');
+            <PlusEntry
+              pane="skill"
+              label="技能"
+              icon={Sparkles}
+              active={pane === 'skill'}
+              onOpen={(next) => {
+                setPane(next);
                 props.onOpenChange?.(true);
               }}
-            >
-              <Sparkles size={16} />
-              <span className={menu.name}>技能</span>
-              <ChevronRight size={14} className={menu.trail ?? ''} />
-            </Button>
+            />
+            {SUMMON_PANES.filter((entry) => cardsOf(entry.pane).length > 0).map((entry) => (
+              <PlusEntry
+                key={entry.pane}
+                pane={entry.pane}
+                label={entry.label}
+                icon={entry.icon}
+                active={pane === entry.pane}
+                onOpen={(next) => {
+                  setPane(next);
+                  props.onOpenChange?.(true);
+                }}
+              />
+            ))}
           </div>
           {pane === 'skill' ? (
             <SkillPicker
@@ -89,8 +141,52 @@ export function ComposerPlus(props: {
               }}
             />
           ) : null}
+          {pane === 'summon-expert' || pane === 'summon-team' ? (
+            <SummonPicker
+              cards={cardsOf(pane)}
+              summoned={props.summon?.summoned ?? null}
+              query={query}
+              nested
+              onQuery={setQuery}
+              onPick={takeSummon}
+              {...(props.summon?.onClear === undefined
+                ? {}
+                : {
+                    onClear: () => {
+                      props.summon?.onClear?.();
+                      setOpen(null);
+                      setQuery('');
+                    },
+                  })}
+            />
+          ) : null}
         </div>
       )}
     </div>
+  );
+}
+
+function PlusEntry(props: {
+  pane: PlusPane;
+  label: string;
+  icon: typeof Sparkles;
+  active: boolean;
+  onOpen: (pane: PlusPane) => void;
+}) {
+  const Icon = props.icon;
+  return (
+    <Button
+      type="text"
+      block
+      className={cx(menu.row, props.active && menu.rowActive)}
+      data-plus-item={props.pane}
+      onClick={() => {
+        props.onOpen(props.pane);
+      }}
+    >
+      <Icon size={16} />
+      <span className={menu.name}>{props.label}</span>
+      <ChevronRight size={14} className={menu.trail ?? ''} />
+    </Button>
   );
 }

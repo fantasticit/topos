@@ -58,7 +58,7 @@ export function freshUploadName(name: string, taken: (candidate: string) => bool
     }
   }
   // 一千个同名文件之后不再猜：这时候用户遇到的是别的问题。
-  throw new Error(`同名文件太多，取不出新名字：${name}`);
+  throw new Error(`同名文件过多，无法为 ${name} 生成新的文件名。请重命名后重新上传。`);
 }
 
 /**
@@ -103,7 +103,11 @@ export async function saveUploadFor(
   const workspace = await host.workspaceOf(workspaceId);
   const saved = await saveUploadTo(workspace.scope.root, name, base64Bytes);
   if (saved === undefined) {
-    throw new HostError('INVALID_PARAMS', '这个文件名落不了盘。', { rpcCode: -32602 });
+    throw new HostError(
+      'INVALID_PARAMS',
+      '该文件名无法在本机保存，附件未上传。请重命名后重新选择。',
+      { rpcCode: -32602 },
+    );
   }
   return saved;
 }

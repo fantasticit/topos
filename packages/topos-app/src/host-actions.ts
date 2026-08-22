@@ -13,12 +13,11 @@ import {
 import type { InstallSkill, SkillInstallRequest } from './skill-install.js';
 import { explainArtifact, type ArtifactExplanation } from './library-explain.js';
 import {
-  pickImageGenModel,
-  pickVisionModel,
-  readImageGenModel,
-  readVisionModel,
-} from './vision-commands.js';
-import { loadCapabilities, setCapabilityEnabled } from './capability-commands.js';
+  capabilityBlockLabelOf,
+  loadCapabilities,
+  setCapabilityEnabled,
+  setCapabilityModel,
+} from './capability-commands.js';
 import { approveKernelPlugin, loadKernelPlugins } from './kernel-plugin-commands.js';
 import type { LiveAction } from './live-state.js';
 import type { UiSession } from './app-state.js';
@@ -40,10 +39,6 @@ export interface HostActions {
   revealArtifact(id: string): Promise<void>;
   /** 把用户挑的文件落进工作区的 `uploads/`，回它的相对路径。 */
   uploadFile(name: string, base64Bytes: string): Promise<{ path: string } | undefined>;
-  /** 指定（或取消指定）看图用的那个模型档案。 */
-  pickVisionModel(profileId: string | null): Promise<void>;
-  /** 指定（或取消指定）生图用的那个模型档案。**与看图那格并列，不是同一个。** */
-  pickImageGenModel(profileId: string | null): Promise<void>;
   searchArtifacts(kind: string): Promise<void>;
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   /**
@@ -53,6 +48,14 @@ export interface HostActions {
   approveKernelPlugin(id: string, digest: string): Promise<void>;
   /** 拨一个能力块。**下次运行生效**，本轮的装配不会中途变。 */
   setCapabilityEnabled(id: string, enabled: boolean): Promise<void>;
+  /**
+   * 给一块能力指派（或取消指派）它要用的那个模型档案。
+   *
+   * **这条取代了从前的 `pickVisionModel` / `pickImageGenModel` 两条。** 那两条各自
+   * 只认识一块能力，于是每多一块要模型的能力就得多一条动作、多一格状态、多一处接线；
+   * 这一条不认识任何一块——它只认识「哪一块、哪一格槽、指到哪个档案」。
+   */
+  setCapabilityModel(id: string, key: string, profileId: string | null): Promise<void>;
   readAsset(kind: AssetKind, name: string): Promise<string | undefined>;
   /**
    * 取一份团章。**与 `readAsset` 分开**：团队不是可编辑资产（宿主没有 `team.write`），
@@ -77,22 +80,12 @@ export function createHostActions(
     explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
     revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
     uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),
-    pickVisionModel: async (profileId) => {
-      await pickVisionModel(bridge, profileId);
-      // 指定完要把状态拉回来：不拉的话界面得等下一次整表灌回才变，
-      // 用户看到的是"点了没反应"，于是再点一次——那一下正好取消掉。
-      dispatch({ type: 'hydrate', visionId: await readVisionModel(bridge) });
-    },
-    pickImageGenModel: async (profileId) => {
-      await pickImageGenModel(bridge, profileId);
-      // 同上。**只拉自己那一格**：顺手把另一格也拉回来会让一次点击变成两次读，
-      // 而两格的失败形态不一样（其中一格读不到时，另一格不该跟着被清空）。
-      dispatch({ type: 'hydrate', imageGenId: await readImageGenModel(bridge) });
-    },
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     approveKernelPlugin: (id, digest) => trustKernelPlugin(bridge, id, digest, dispatch),
     setCapabilityEnabled: (id, enabled) => toggleCapability(bridge, id, enabled, dispatch),
+    setCapabilityModel: (id, key, profileId) =>
+      assignCapabilityModel(bridge, id, key, profileId, dispatch),
     readAsset: (kind, name) => readAsset(bridge, kind, name, workspaceId),
     readTeam: (name) => readTeamCharter(bridge, name, workspaceId),
     writeAsset: (kind, name, body) => saveAsset(bridge, kind, name, body, workspaceId, dispatch),
@@ -147,6 +140,35 @@ async function refreshLibrary(
  * 而**拨不动时不刷新**——那只会用一份没变的清单盖掉现状，看上去像"改了又弹回去"。
  * 宿主拒绝的理由（钉死的、被环境变量锁住的）要说出来，否则用户只会以为界面坏了。
  */
+/**
+ * 指派一块能力要用的模型。
+ *
+ * **回执就是整张表**（那一行的「还差一件配置」会跟着变），因此不必再拉一次；
+ * 而**失败时不刷新**——那只会用一份没变的清单盖掉现状，看上去像"改了又弹回去"。
+ * 宿主拒绝的理由（档案已被删掉、这一块没有这一格）要说出来，否则用户只会以为界面坏了。
+ */
+async function assignCapabilityModel(
+  bridge: HostBridge,
+  id: string,
+  key: string,
+  profileId: string | null,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  const rows = await setCapabilityModel(bridge, id, key, profileId);
+  if (rows === undefined) {
+    dispatch({
+      type: 'error',
+      message:
+        `「${capabilityBlockLabelOf(id)}」的模型未能保存：所选的模型档案可能已被删除。` +
+        '请在「设置 → 模型」中确认该档案后重试。',
+    });
+    // 拉一次真实状态回来：用户改过的那个下拉得弹回它本来的样子。
+    dispatch({ type: 'hydrate', capabilities: await loadCapabilities(bridge) });
+    return;
+  }
+  dispatch({ type: 'hydrate', capabilities: rows });
+}
+
 async function toggleCapability(
   bridge: HostBridge,
   id: string,
@@ -157,7 +179,9 @@ async function toggleCapability(
   if (rows === undefined) {
     dispatch({
       type: 'error',
-      message: `能力块 ${id} 无法切换：该项已固定，或由环境变量决定。`,
+      message:
+        `「${capabilityBlockLabelOf(id)}」无法切换：该项为必备能力，或由环境变量控制。` +
+        '请在「插件」页查看该项卡片上的说明，其中写明了当前由哪一项决定。',
     });
     // 拉一次真实状态回来：用户点过的那个开关得弹回它本来的样子。
     dispatch({ type: 'hydrate', capabilities: await loadCapabilities(bridge) });
@@ -205,7 +229,12 @@ async function saveAsset(
 ): Promise<boolean> {
   const ok = await writeAsset(bridge, kind, name, body, workspaceId);
   if (!ok) {
-    dispatch({ type: 'error', message: `${name} 保存失败。` });
+    dispatch({
+      type: 'error',
+      message:
+        `「${name}」保存失败，内容未写入当前工作区。` +
+        '请确认该工作区目录仍然存在且可写，然后重新保存。',
+    });
     return false;
   }
   const assets = await loadWorkspaceAssets(bridge, workspaceId);

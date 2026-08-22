@@ -105,7 +105,11 @@ describe('包自带的基础提示词节', () => {
 
     const assembled = assemblePrompt(sections, {
       flags: CLOSED_OFF,
-      vars: { workspaceRoot: '/tmp/ws', runtimeInventory: '- node：/usr/bin/node' },
+      vars: {
+        workspaceRoot: '/tmp/ws',
+        runtimeInventory: '- node：/usr/bin/node',
+        today: '2026-08-22',
+      },
     });
 
     expect(assembled.sections.map((section) => section.id)).toEqual([

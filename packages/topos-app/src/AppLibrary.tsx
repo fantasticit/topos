@@ -10,8 +10,10 @@ import {
   Typography,
   type TableColumnsType,
 } from 'antd';
-import { Filter, Search, X } from 'lucide-react';
+import { Filter, Folder, Search, X } from 'lucide-react';
 
+import { humanBytes } from './human-bytes.js';
+import { foldLibraryTree, isDirectoryNode, type LibraryTreeNode } from './library-tree.js';
 import { foldLibraryDuplicates } from './library-dedupe.js';
 import type { LibraryRow } from './live-state.js';
 import type { ArtifactExplanation } from './library-explain.js';
@@ -49,19 +51,23 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
     key: 'name',
     ellipsis: true,
     render: (value: string, item: LibraryRow) => (
-      <span className={styles.name}>
+      <span className={styles.name} data-library-row-name={value}>
+        {/* 目录与文件一眼分得开：图标比"类型"那一列离名字近得多。 */}
+        {isDirectoryNode(item as LibraryTreeNode) ? (
+          <Folder size={14} aria-hidden className={styles.dirIcon ?? ''} />
+        ) : null}
         <span>{value}</span>
         {/*
          * **只在"确实没了"这一档出声。** 还在的那一档不必说（那是常态），
          * 说不出来的那一档更不许说——把"答不上来"显示成"没了"就是造一个事实。
          */}
-        {item.delivered === false ? <span className={styles.gone}>交付目录里已没有</span> : null}
+        {item.delivered === false ? <span className={styles.gone}>交付目录中已不存在</span> : null}
       </span>
     ),
   },
   { title: '类型', dataIndex: 'kind', key: 'kind', width: 120 },
   {
-    title: '空间',
+    title: '工作区',
     dataIndex: 'workspaceId',
     key: 'workspaceId',
     width: 120,
@@ -79,7 +85,18 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
       <span data-library-time-format="short">{formatLibraryTime(value)}</span>
     ),
   },
-  { title: '大小', dataIndex: 'bytes', key: 'bytes', width: 96 },
+  {
+    title: '大小',
+    dataIndex: 'bytes',
+    key: 'bytes',
+    width: 96,
+    /*
+     * **人读得懂的形态**：这一列存在的意义是"一眼看出哪份大"，而原始字节
+     * （`192568`）要人在心里数位数——等于没有这一列。缺失与 0 分得开，见
+     * `humanBytes`。
+     */
+    render: (value: string) => <span data-library-bytes={value}>{humanBytes(value)}</span>,
+  },
 ];
 
 /**
@@ -207,16 +224,30 @@ export function LibraryPane(props: {
          * 页码收回来。一句永远不会红的防御比没有更糟，它让人以为那件事是这里在守。
          * 守它的用例留着（那是真实的用户行为），实现退回不受控的那一档。
          */}
-        <Table<LibraryRow>
+        {/*
+         * **按目录折起来。** 此前一行一个文件、名字是整条路径
+         * （`kanban/node_modules/xmlchars/xmlns/1.0/ed3.js`）——一次 `npm install`
+         * 之后整页翻不到头，用户自己产出的那几份埋在几千行依赖里。
+         *
+         * 折树是纯派生（`library-tree.ts`），展开了哪几个由表格自己记：目录节点的
+         * `id` 带 `dir:` 前缀，与文件 id 不会撞——撞了的话点开一个目录会连带展开
+         * 另一行。
+         *
+         * **分页数的是顶层节点**：一个目录连同底下几千个文件只占一行，这正是要的。
+         */}
+        <Table<LibraryTreeNode>
           size="small"
           pagination={{ pageSize: LIBRARY_PAGE_SIZE, showSizeChanger: false }}
           rowKey="id"
-          columns={columnsWith(props.onReveal)}
-          dataSource={[...visible]}
+          columns={columnsWith(props.onReveal) as TableColumnsType<LibraryTreeNode>}
+          dataSource={[...foldLibraryTree(visible)]}
           onRow={(item) =>
-            libraryRowProps(item, () => {
-              void openLibraryRow(item, props, setPreview, setExplained);
-            })
+            // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
+            isDirectoryNode(item)
+              ? {}
+              : libraryRowProps(item, () => {
+                  void openLibraryRow(item, props, setPreview, setExplained);
+                })
           }
         />
       </div>

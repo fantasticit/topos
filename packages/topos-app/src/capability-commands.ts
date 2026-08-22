@@ -14,7 +14,7 @@
  * 合成一份表、一条 RPC 的后果是用户用对待前者的随意去点后者。
  */
 import type { HostBridge } from './host-bridge.js';
-import type { CapabilityRow } from './live-state.js';
+import type { CapabilityModelBinding, CapabilityRow } from './live-state.js';
 
 /**
  * 给人看的名字。**认不出的原样显示标识**（与工具名同一条纪律）：将来多一块时，
@@ -30,7 +30,8 @@ const LABELS: Readonly<Record<string, string>> = {
   artifact: '产物',
   skill: '技能',
   'app-theme': '外观',
-  vision: '视觉（看图与生图）',
+  'image-understanding': '图像理解',
+  'image-generation': '图像生成',
 };
 
 export function capabilityBlockLabelOf(id: string): string {
@@ -84,7 +85,57 @@ export function capabilityRowsOf(value: unknown): CapabilityRow[] {
         ...(typeof item.lockedBy === 'string' ? { lockedBy: item.lockedBy } : {}),
         ...(typeof item.blockedBy === 'string' ? { blockedBy: item.blockedBy } : {}),
         ...(typeof item.needsConfig === 'string' ? { needsConfig: item.needsConfig } : {}),
+        ...(Array.isArray(item.models) ? { models: modelSlotsOf(item.models) } : {}),
       },
     ];
   });
+}
+
+/**
+ * 这一块声明的模型槽。**老宿主不回它时就是没有**，卡片上少一个下拉而已——
+ * 摆一个填不进去的下拉比不摆更糟。
+ *
+ * 与 `capabilityRowsOf` 同一条纪律：**缺字段的那一格挑掉，不让它把整张表拖垮**。
+ */
+function modelSlotsOf(raw: readonly unknown[]): CapabilityModelBinding[] {
+  return raw.flatMap((one) => {
+    if (typeof one !== 'object' || one === null) {
+      return [];
+    }
+    const slot = one as Record<string, unknown>;
+    if (typeof slot.key !== 'string' || typeof slot.label !== 'string') {
+      return [];
+    }
+    return [
+      {
+        key: slot.key,
+        label: slot.label,
+        ...(typeof slot.hint === 'string' ? { hint: slot.hint } : {}),
+        profileId: typeof slot.profileId === 'string' ? slot.profileId : null,
+      },
+    ];
+  });
+}
+
+/**
+ * 给一块能力指派（或取消指派）模型档案。
+ *
+ * **回执是整张表**，理由与 `setCapabilityEnabled` 逐字相同：这一下会改变某一行的
+ * 「还差一件配置」。失败给 `undefined`——界面据此不刷新，用户看到的仍是改之前那份
+ * 真实状态，而不是一份编出来的。
+ */
+export async function setCapabilityModel(
+  bridge: HostBridge,
+  id: string,
+  key: string,
+  profileId: string | null,
+): Promise<CapabilityRow[] | undefined> {
+  const raw = await bridge
+    .call('capability.set-model', {
+      id,
+      key,
+      ...(profileId === null ? {} : { profileId }),
+    })
+    .catch(() => undefined);
+  return raw === undefined ? undefined : capabilityRowsOf(raw);
 }

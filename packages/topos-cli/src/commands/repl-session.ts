@@ -21,7 +21,6 @@ import type {
   PluginTrustPrompt,
   ProcessContext,
   SessionContext,
-  ToolExtension,
   WorkspaceContext,
 } from '@topos/core';
 
@@ -38,6 +37,7 @@ import {
   openProcess,
   openSession,
   openWorkspace,
+  type CliKernelPluginContributions,
 } from './runtime.js';
 import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
@@ -86,7 +86,7 @@ async function openWorkspaceAt(
 }
 
 /**
- * 进程层 + 这台机器上装着的内核插件贡献的工具。**两样一起给**。
+ * 进程层 + 这台机器上装着的内核插件贡献的工具与专家。**一起给**。
  *
  * 合成一个函数不是为了少写一行：插件**按进程装一次**（`import()` 的模块表按 URL
  * 缓存，而 `activate` 里那些注册大多重名即抛——装第二次的现象是所有插件集体
@@ -101,18 +101,22 @@ async function openReplRuntime(
   deps: ReplSessionDeps,
   env: EnvTable,
   transport: ModelTransport | undefined,
-): Promise<{ readonly runtime: ProcessContext; readonly pluginTools: readonly ToolExtension[] }> {
+): Promise<{
+  readonly runtime: ProcessContext;
+  /** 工具与专家两样一起交出来：只接一半的现象是**不响**（插件页上有它，模型手上没有）。 */
+  readonly plugins: CliKernelPluginContributions;
+}> {
   const runtime = openProcess({
     home: resolveHome(env, { homedir: deps.homedir }),
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env,
     ...(transport === undefined ? {} : { modelTransport: transport }),
   });
-  const pluginTools = await bootCliKernelPlugins(runtime, {
+  const plugins = await bootCliKernelPlugins(runtime, {
     ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
     ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
   });
-  return { runtime, pluginTools };
+  return { runtime, plugins };
 }
 
 export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSession> {
@@ -124,7 +128,7 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
     (config.endpoint === undefined
       ? undefined
       : endpointTransport(config.endpoint, config.fillUsage));
-  const { runtime, pluginTools } = await openReplRuntime(deps, env, transport);
+  const { runtime, plugins } = await openReplRuntime(deps, env, transport);
   const counters: Counters = {
     runsOpened: 0,
     runsReleased: 0,
@@ -175,7 +179,8 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
           prompt: spec.prompt,
           sandboxMode: config.sandboxMode,
           env,
-          pluginTools,
+          pluginTools: plugins.tools,
+          pluginExperts: plugins.experts,
           requiredEnforcement: config.requiredEnforcement,
           maxTurns: spec.maxTurns,
           ...(deps.now === undefined ? {} : { now: deps.now }),

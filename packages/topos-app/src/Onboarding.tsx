@@ -36,7 +36,7 @@ export function Onboarding(props: {
   onSaveName: (displayName: string) => void;
   /** 「先跳过」。**要落盘**——它与"填了个名字"一样是用户的一次表态。 */
   onSkipName: () => void;
-  onCreateWorkspace: (workspaceId: string) => void;
+  onCreateWorkspace: (workspaceId: string, root?: string) => void;
   onSaveModel: (draft: Record<string, unknown>) => void;
 }) {
   const skipped: readonly OnboardingStep[] = props.nameSkipped === true ? ['name'] : [];
@@ -152,7 +152,7 @@ function StepBody(props: {
   step: OnboardingStep;
   models: readonly ListedModel[];
   onSaveName: (displayName: string) => void;
-  onCreateWorkspace: (workspaceId: string) => void;
+  onCreateWorkspace: (workspaceId: string, root?: string) => void;
   onSaveModel: (draft: Record<string, unknown>) => void;
 }) {
   if (props.step === 'name') {
@@ -186,7 +186,7 @@ function NameStep(props: { onSave: (displayName: string) => void }) {
         size="large"
         autoFocus
         data-onboarding-name="true"
-        placeholder="比如：老赵"
+        placeholder="请输入您希望被称呼的名字"
         value={name}
         onChange={(event) => {
           setName(event.target.value);
@@ -221,7 +221,7 @@ function NameStep(props: { onSave: (displayName: string) => void }) {
  * **选完就直接建、不再多一步确认**：用户在系统对话框里点的那下「选择」已经是确认了，
  * 再要他按一次「建好并打开」是同一个决定问两遍。
  */
-function WorkspaceStep(props: { onCreate: (workspaceId: string) => void }) {
+function WorkspaceStep(props: { onCreate: (workspaceId: string, root?: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState('');
   const pick = (): void => {
@@ -243,7 +243,8 @@ function WorkspaceStep(props: { onCreate: (workspaceId: string) => void }) {
            */
           return;
         }
-        props.onCreate(workspaceId);
+        // id 回答"叫什么"（core 只收单段），path 回答"在哪儿"——两个都要送。
+        props.onCreate(workspaceId, path);
       } finally {
         setBusy(false);
       }

@@ -4,6 +4,7 @@ import {
   Clock,
   LayoutGrid,
   Library,
+  ListTodo,
   Loader,
   MessageCircleQuestion,
   PanelLeft,
@@ -12,7 +13,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
-import { Button, Input } from 'antd';
+import { Button, Input, Popover } from 'antd';
 
 import type { AppAction, AppState, UiSession } from './app-state.js';
 import { CreateWorkspaceModal } from './CreateWorkspaceModal.js';
@@ -25,7 +26,6 @@ import {
   type PrimaryNavId,
 } from './nav.js';
 import { APP_VERSION } from './version.js';
-import { LiquidGlass } from './LiquidGlass.js';
 import { MentionText } from './MentionText.js';
 import nav from './nav-item.module.css';
 import styles from './app-sidebar.module.css';
@@ -47,7 +47,7 @@ export function AppSidebar(props: {
   readonly onNew?: () => void;
   readonly onSelectWorkspace?: (workspaceId: string) => void;
   /** 新建一个空间。**不给即不显示入口**——没有能力就别画按钮。 */
-  readonly onCreateWorkspace?: (workspaceId: string) => void;
+  readonly onCreateWorkspace?: (workspaceId: string, root?: string) => void;
   /**
    * 归档一条任务。同样是**不给即不显示入口**。
    *
@@ -70,14 +70,25 @@ export function AppSidebar(props: {
     const title = (session.preview ?? session.sessionId).toLowerCase();
     return title.includes(needle);
   });
-  const sessions = showAllSessions ? matched : matched.slice(0, SESSION_LIST_LIMIT);
+  /*
+   * **新的排最上面，而且截断要留新的那一头。**
+   *
+   * 上游按时间正序追加，所以直接 `slice(0, LIMIT)` 截下来的是**最旧的**那几条——
+   * 刚建的任务压根不在列表里，现象是"新建了一个任务，侧栏里找不着"。那不是排序
+   * 难看，是功能坏了。所以先反转再截，两步的顺序不能换。
+   *
+   * 只做一次反转、不自己编排序键：`UiSession` 上没有时间字段，"新"这件事今天只能
+   * 由上游的追加顺序表达。真要按时间排得先让协议把时间带上来。
+   */
+  const newestFirst = [...matched].reverse();
+  const sessions = showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT);
   const spaces =
     props.workspaces.length === 0 && state.workspaceId !== ''
       ? [{ id: state.workspaceId, name: state.workspaceId }]
       : props.workspaces;
   return (
     <>
-      <LiquidGlass className={styles.glass ?? ''}>
+      <>
         <nav
           data-sidebar="true"
           data-collapsed={String(collapsed)}
@@ -157,6 +168,54 @@ export function AppSidebar(props: {
                 }}
               />
             ))}
+            {/*
+             * **折起来时，任务列表得有个够得着的入口。**
+             *
+             * 折栏之后下面那整段不渲染（见滚动区那条注释），于是"我刚才那个任务在哪"
+             * 在折栏状态下一个入口都没有——用户只能先把侧栏展开。折栏是为了省横向
+             * 空间，不该顺带少一个功能。
+             *
+             * **排在导航那两项之后**（资料库 / 插件 / 任务列表）：前两项是常驻的去处，
+             * 这一枚是折栏才出现的补位——插在最前会把两个常驻项每次都往下推一格。
+             *
+             * 浮层里复用 `SessionRow`（不是另画一份列表）：选中态、归档钮、正在跑的
+             * 那圈转都在里面，另写一份必然漂移成两个样子。
+             */}
+            {collapsed ? (
+              <Popover
+                placement="right"
+                trigger="hover"
+                content={
+                  <div className={styles.collapsedTasks} data-collapsed-task-list="true">
+                    {sessions.length === 0 ? (
+                      <div className={styles.sectionTitle}>还没有任务</div>
+                    ) : (
+                      sessions.map((session) => (
+                        <SessionRow
+                          key={session.sessionId}
+                          session={session}
+                          current={session.sessionId === state.currentSessionId}
+                          onClick={() => {
+                            dispatch({ type: 'select-session', sessionId: session.sessionId });
+                          }}
+                          onArchive={props.onArchiveSession}
+                        />
+                      ))
+                    )}
+                  </div>
+                }
+              >
+                <Button
+                  type="text"
+                  htmlType="button"
+                  className={styles.navBtn ?? ''}
+                  data-collapsed-tasks="true"
+                  data-icon="lucide"
+                  aria-label="任务列表"
+                  icon={<ListTodo size={16} />}
+                />
+              </Popover>
+            ) : null}
           </div>
           {/*
            * **只有这一段滚。**
@@ -201,14 +260,14 @@ export function AppSidebar(props: {
                 </section>
                 <section className={styles.section}>
                   <div className={styles.sectionTitle}>
-                    空间 ({spaces.length})
+                    工作区 ({spaces.length})
                     {props.onCreateWorkspace === undefined ? null : (
                       <Button
                         type="text"
                         htmlType="button"
                         data-create-workspace="true"
-                        aria-label="新建空间"
-                        title="新建空间"
+                        aria-label="新建工作区"
+                        title="新建工作区"
                         className={styles.sectionAction ?? ''}
                         icon={<Plus size={13} />}
                         onClick={() => {
@@ -258,7 +317,7 @@ export function AppSidebar(props: {
             </Button>
           </div>
         </nav>
-      </LiquidGlass>
+      </>
       {props.onCreateWorkspace === undefined ? null : (
         <CreateWorkspaceModal
           open={creating}

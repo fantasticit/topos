@@ -44,6 +44,7 @@ async function plantSharedProfile(
   try {
     const doc: ModelProfileDoc = {
       currentId: 'p1',
+      bindings: {},
       profiles: [
         {
           id: 'p1',

@@ -17,6 +17,12 @@
  *
  * ## 名字仍然要过两道
  *
+ * ## 扩展名不补，但那句话要说出口
+ *
+ * 实测里模型写入 `book_summary`、随后按 `book_summary.md` 去读，找不到。**原样落盘是对的**
+ * ——猜调用方意图是这一层最不该做的事。缺的只是那句话：原说明举的例子带扩展名，
+ * 而一个举例只示范了正确形态，排除不掉错误形态。
+ *
  * `assertArtifactName` 管**词法**（不能是绝对路径、不能含 `..` 与空段），
  * `guardWritePath` 管**文件系统语义**（realpath 之后仍落在本次运行的可写根内，因此指向
  * 外面的软链同样被拒）。两道都要：前者拦得住 `../../x`，拦不住一条指向工作区外的软链；
@@ -33,7 +39,9 @@ export function landingSchemaProperties(what: string): ToolInputSchema['properti
   return {
     contents: { description: `${what}的完整内容。`, type: 'string' },
     name: {
-      description: `${what}的名称，可含 / 表示层级（如 report/2024/q1.csv）。不是路径，别带 ..。`,
+      description:
+        `${what}的名称，可含 / 表示层级（如 report/2024/q1.csv）。不是路径，别带 ..。` +
+        '扩展名要自己写全，系统按给的名字原样落盘、不会替你补。',
       type: 'string',
     },
   };

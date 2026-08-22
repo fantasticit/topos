@@ -15,7 +15,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PERSONA_SECTION_ID } from '@/prompt/override';
 import { parseExpertPackage } from '@/expert/package';
-import { expertPackageSource, loadExpertRoster, type ExpertPackageDefaults } from '@/expert/roster';
+import {
+  expertPackageDefinitions,
+  expertPackageSource,
+  loadExpertRoster,
+  type ExpertPackageDefaults,
+} from '@/expert/roster';
 import { parseExpertConfig } from '@/expert/parse';
 import { ExpertError } from '@/expert/types';
 
@@ -34,6 +39,7 @@ function agentFile(name: string, body: string): string {
 /** 实物形态：`agents` 是一个目录字符串，且目录里躺着一份没被点名的草稿。 */
 const TEAM_MANIFEST = JSON.stringify({
   name: 'product-strategy-team',
+  description: '产品战略团队',
   expertType: 'team',
   agents: './agents/',
   teamInfo: {
@@ -107,11 +113,21 @@ describe('装成可用的执行者', () => {
     expect(() => loadExpertRoster(manifest, readerOf(missing))).toThrowError(ExpertError);
   });
 
-  it('单专家包（agents 是数组）一个成员都没有，只有一份人格', async () => {
+  /**
+   * **单专家包那一位既是人格、也是派得动的那一个。**
+   *
+   * 这条曾经断言的是 `list()` 为空，理由抄的是团队那一条（「主 agent 是被召唤的那位，
+   * 不是被派出去的那位」）。团队那条成立，因为团章写着「成员不许派子代理」，把团长
+   * 放进名单会让那条规矩当场没有对象；**单专家包里没有团章，也没有成员**——把它排除
+   * 掉的结果是这个包一个执行者都不贡献，它的正文在召唤做出来之前一次都到不了模型。
+   * 12 个单专家包全是这个形状。
+   */
+  it('单专家包那一位派得出去：它是这个包唯一的执行者，排除它等于整个包不贡献任何东西', async () => {
     const manifest = parseExpertPackage(
       '/plugins/ui-designer/expert.json',
       JSON.stringify({
         name: 'ui-designer',
+        description: '界面设计专家',
         expertType: 'agent',
         agentName: 'ui-designer',
         agents: ['./agents/ui-designer.md'],
@@ -123,7 +139,27 @@ describe('装成可用的执行者', () => {
     );
 
     expect(roster.persona.body).toContain('你是 UI 设计师');
-    expect(await expertPackageSource(roster, DEFAULTS).list()).toEqual([]);
+    expect(await expertPackageSource(roster, DEFAULTS).list()).toEqual(['ui-designer']);
+  });
+
+  /**
+   * **正文得跟着那个名字一起交出去，否则派出去的仍是宿主的人格。**
+   *
+   * `ExpertSource` 的契约是吐一份 `ExpertConfig` 文本，而 `ExpertConfig` 里**没有正文
+   * 这一栏**、也不该有（`expert/types.ts`：配置是数据不是代码，正文是提示词的事）。
+   * 于是这份定义只能走另一条道递到子代理那一层——没有这个映射，`agent-file.ts` /
+   * `personaOverrideOf` / `AgentConfig.expert.definition` 三样全都是零调用者。
+   */
+  it('派得出去的那些人，正文按名字取得回来——成员在里面，团队主理人不在', () => {
+    const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
+
+    const definitions = expertPackageDefinitions(loadExpertRoster(manifest, readerOf()));
+
+    expect([...definitions.keys()]).toEqual(['requirement-analyst', 'user-researcher']);
+    expect(definitions.get('requirement-analyst')?.body).toBe('你写 PRD。');
+    // 名单与正文表**必须是同一批人**：一边有一边没有的那一位，派出去时静静地用了
+    // 宿主的人格，而没有任何一处会报错。
+    expect(definitions.has('product-director')).toBe(false);
   });
 
   it('agents 字段缺席时照样装得起来（software-company 的实物形态）', () => {
@@ -131,6 +167,7 @@ describe('装成可用的执行者', () => {
       SOURCE,
       JSON.stringify({
         name: 'software-company',
+        description: '软件交付团队',
         expertType: 'team',
         agentName: 'software-team-lead',
         teamInfo: { leadAgent: 'software-team-lead', memberAgents: ['software-engineer'] },

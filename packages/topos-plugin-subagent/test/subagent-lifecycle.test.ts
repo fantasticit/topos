@@ -175,7 +175,20 @@ describe('集成：子代理面接在一次运行上', () => {
     expect(reportText).toContain('结论');
   }, 20_000);
 
-  it('未知专家名不会让工作项停在进行中——它要有一个带原因的终态', async () => {
+  /**
+   * **判据换了一条，因为形态本身该换。**
+   *
+   * 它从前断言的是「未知专家名要留下一条带原因的 `failed` 工作项」——那条判据本身没错，
+   * 错的是它默认了"这次派发已经发生过"。实际发生的事是：`subagent_start` 当场返回
+   * 「已起子代理 #…」，模型据此往下走，一整轮之后才随失败报告知道真相，而树上那条
+   * `failed` 记录说的是一件从来没发生过的派发。
+   *
+   * 解析提到建容器之前以后，正确的形态是**这次派发压根没开始**：当场失败、说得出
+   * 可选项、树上一条工作项都没有。「起不来也要有交代」那条纪律没有作废，它退回到它
+   * 自己该在的那一层——账本的 `startOne`（`registry.test.ts` 那条 `throwOnStart`
+   * 用例守着它），管的是**闸放行之后**才炸的那一类。
+   */
+  it('未知专家名当场失败，一条工作项都不落在树上', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const agent = fixture.agent({
       transport: transport(['好']),
@@ -184,15 +197,14 @@ describe('集成：子代理面接在一次运行上', () => {
     });
     const start = agent.tools.find((tool) => tool.name === 'subagent_start');
 
-    await start?.execute({ expert: '压根没有这个专家', task: '干点啥' }, agent.toolContext);
-    const settled = await untilSubagentSettled(fixture.run);
+    const result = await start?.execute(
+      { expert: '压根没有这个专家', task: '干点啥' },
+      agent.toolContext,
+    );
 
-    // 起不来同样是一种收场：不给交代的话，那一项会永远停在进行中，
-    // 而它从来没跑起来过——僵尸正是这么来的。断言落在**工作项的终态与原因**上，
-    // 而不是"报告数没变少"那种恒真的话。
-    const subagentItems = settled;
-    expect(subagentItems).toHaveLength(1);
-    expect(subagentItems[0]?.status).toBe('failed');
-    expect(subagentItems[0]?.terminalReason ?? '').toContain('专家');
+    expect(result?.ok).toBe(false);
+    // 可选项是模型唯一能自救的信息，且它必须在**这一次返回值里**，不是下一轮。
+    expect(result?.output ?? '').toContain('scout');
+    expect(await workStoreOf(fixture.run).load()).toEqual([]);
   }, 20_000);
 });

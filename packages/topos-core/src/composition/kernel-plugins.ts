@@ -38,7 +38,11 @@ import type { RejectedKernelPlugin } from '../node/kernel-plugins.js';
 import type { ExpertSource } from '../expert/types.js';
 import type { ToolExtension } from './tools.js';
 import { loadKernelPlugins } from '../plugin/loader.js';
-import type { KernelPluginOutcome, PluginLoadNotice } from '../plugin/loader.js';
+import type {
+  KernelPluginOutcome,
+  KernelPluginPackage,
+  PluginLoadNotice,
+} from '../plugin/loader.js';
 import { pluginTrustVerdict } from '../plugin/trust.js';
 import type { PluginTrustPrompt, PluginTrustVerdict } from '../plugin/trust.js';
 import type { KernelPluginRegistrations, PluginId } from '../plugin/types.js';
@@ -203,6 +207,17 @@ export interface KernelPluginBootOptions<R> {
 
 export interface KernelPluginBootResult {
   readonly outcomes: readonly KernelPluginOutcome[];
+  /**
+   * 这一轮**真的装起来了**的那些包（id + 包根 + 摘要）。
+   *
+   * 有它才谈得上"顺带看看这个包带不带专家"（`collectExpertPackages`）：那件事需要
+   * 包根，而组合根手里只有一份 id。**刻意只给装起来的那些**——没批过的包一个字节
+   * 都不该被读，包括它的 `expert.json`：那份清单里的名字会出现在模型面前。
+   *
+   * 也刻意**不复用 `surveyKernelPlugins`** 去补这份信息：那一句的单价是逐包 hash
+   * 整棵树（含 `node_modules/`，实测全量 17 包 166 ms），而这一轮刚刚算过一遍。
+   */
+  readonly packages: readonly KernelPluginPackage[];
 }
 
 /**
@@ -306,11 +321,12 @@ export async function bootKernelPlugins<R>(
   });
 
   const skip = options.alreadyLoaded;
+  const candidates =
+    skip === undefined
+      ? found.packages
+      : found.packages.filter((pkg) => !skip.has(pkg.manifest.id));
   const outcomes = await loadKernelPlugins<R>({
-    packages:
-      skip === undefined
-        ? found.packages
-        : found.packages.filter((pkg) => !skip.has(pkg.manifest.id)),
+    packages: candidates,
     registry: options.registry,
     ...(options.registryFor === undefined ? {} : { registryFor: options.registryFor }),
     /*
@@ -333,5 +349,10 @@ export async function bootKernelPlugins<R>(
     ...(options.onNotice === undefined ? {} : { onNotice: options.onNotice }),
   });
 
-  return Object.freeze({ outcomes: Object.freeze([...rejected, ...outcomes]) });
+  // **只给装起来的那些**：没批过的包一个字节都不该被读，包括它的 `expert.json`。
+  const loaded = new Set(outcomes.filter((one) => one.loaded).map((one) => one.id));
+  return Object.freeze({
+    outcomes: Object.freeze([...rejected, ...outcomes]),
+    packages: Object.freeze(candidates.filter((pkg) => loaded.has(pkg.manifest.id))),
+  });
 }

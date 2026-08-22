@@ -208,6 +208,91 @@ describe('foldStats：从一份会话日志重建数字', () => {
     expect(stats.tokens.runs).toBe(3);
   });
 
+  /**
+   * **按天的 token 与按天的轮次是两条不同的曲线。**
+   *
+   * `calendar` 问"哪天开过工"（只认轮次留痕，D0），`tokenCalendar` 问"哪天烧得多"
+   * ——一天开十轮小问答与一天跑一次长任务，前者一样、后者差两个数量级。界面上的
+   * 用量热力图要的是后者。
+   */
+  it('token 按天记，与轮次那条日历各算各的', () => {
+    const stats = foldStats(
+      log(
+        turnStarted(at('2026-03-02T01:00:00Z')),
+        runSettled({
+          runId: 'r1',
+          at: at('2026-03-02T02:00:00Z'),
+          usage: usage({ inputTokens: 100, outputTokens: 20 }),
+        }),
+        runSettled({
+          runId: 'r2',
+          at: at('2026-03-02T09:00:00Z'),
+          usage: usage({ inputTokens: 5, outputTokens: 5 }),
+        }),
+        runSettled({
+          runId: 'r3',
+          at: at('2026-03-05T02:00:00Z'),
+          usage: usage({ inputTokens: 1, outputTokens: 1 }),
+        }),
+      ),
+    );
+
+    // 同一天的两次合并成一格；另一天单独一格。
+    expect(stats.tokenCalendar['2026-03-02']).toBe(130);
+    expect(stats.tokenCalendar['2026-03-05']).toBe(2);
+    // 轮次那条只有一格（只开过一轮），两条曲线互不干扰。
+    expect(stats.calendar['2026-03-02']).toBe(1);
+    expect(stats.calendar['2026-03-05']).toBeUndefined();
+  });
+
+  /**
+   * **缓存读写不算进去**：那两笔的计价与"这天干了多少活"不是一回事，混进来会让
+   * 一天反复命中缓存的会话看起来烧得很多。要看它们，`TokenStats` 那几栏还在。
+   */
+  it('缓存读写不进按天的 token', () => {
+    const stats = foldStats(
+      log(
+        runSettled({
+          runId: 'r1',
+          at: at('2026-03-02T02:00:00Z'),
+          usage: usage({
+            inputTokens: 10,
+            outputTokens: 5,
+            cacheReadTokens: 900,
+            cacheWriteTokens: 80,
+          }),
+        }),
+      ),
+    );
+
+    expect(stats.tokenCalendar['2026-03-02']).toBe(15);
+    expect(stats.tokens.cacheReadTokens).toBe(900);
+  });
+
+  /** 合并是逐键相加——跨会话、跨工作区的那份总账靠它拼起来。 */
+  it('两份日志的按天 token 逐键相加', () => {
+    const left = foldStats(
+      log(
+        runSettled({
+          runId: 'r1',
+          at: at('2026-03-02T02:00:00Z'),
+          usage: usage({ inputTokens: 10 }),
+        }),
+      ),
+    );
+    const right = foldStats(
+      log(
+        runSettled({
+          runId: 'r2',
+          at: at('2026-03-02T20:00:00Z'),
+          usage: usage({ outputTokens: 7 }),
+        }),
+      ),
+    );
+
+    expect(mergeStats(left, right).tokenCalendar['2026-03-02']).toBe(17);
+  });
+
   it('空日志折出来就是合并的单位元', () => {
     expect(foldStats(log())).toEqual(emptyStats());
     expect(emptyStats().sessions).toBe(0);

@@ -160,7 +160,7 @@ export function createMemberRegistry(options: MemberRegistryOptions = {}): Membe
       const timer = setTimeout(() => {
         ctx.onTimeout?.(info, ctx.timeoutMs);
         controller.abort(
-          `成员 ${info.member} 跑了超过 ${String(ctx.timeoutMs)}ms 还没收场，已按墙钟上限掐掉`,
+          `成员 ${info.member} 运行超过 ${String(ctx.timeoutMs)}ms 仍未结束，已按时长上限终止`,
         );
       }, ctx.timeoutMs);
       /*

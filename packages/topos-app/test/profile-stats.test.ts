@@ -124,12 +124,12 @@ describe('个人资料页的派生', () => {
    */
   it('热力图铺满固定天数，最后一格是截止日，计数落在对应那天', () => {
     const view = profileViewOf(
-      overviewOf({ calendar: { '2026-08-18': 5, '2026-08-12': 2 } }),
+      overviewOf({ tokenCalendar: { '2026-08-18': 5, '2026-08-12': 2 } }),
       NOW,
       0,
     );
 
-    const cells = view.heatmap;
+    const cells = view.tokenHeatmap;
     expect(cells).toHaveLength(HEATMAP_WEEKS * 7);
     expect(cells.at(-1)).toEqual({ day: '2026-08-18', count: 5, level: 4 });
     expect(cells.at(-7)).toEqual({ day: '2026-08-12', count: 2, level: 2 });
@@ -139,7 +139,7 @@ describe('个人资料页的派生', () => {
   /**
    * **定档的分母是这张图里的峰值，不是全部历史。**
    *
-   * 半年前有过一次 200 轮爆肝日的用户，此后每一天都会被那个数压到第 1 档，整张
+   * 半年前有过一次爆肝日的用户，此后每一天都会被那个数压到第 1 档，整张
    * 热力图看起来像"我几乎没用过"——而"一眼看出节奏"正是它唯一的用处。
    */
   it('窗口之外的峰值不参与定档', () => {
@@ -147,25 +147,27 @@ describe('个人资料页的派生', () => {
     // 26 周窗口往回只到 2026-02 上旬，这一天远在窗口之外。
     const withOldPeak = { ...inside, '2025-01-01': 1000 };
 
-    const near = profileViewOf(overviewOf({ calendar: inside }), NOW, 0);
-    const far = profileViewOf(overviewOf({ calendar: withOldPeak }), NOW, 0);
+    const near = profileViewOf(overviewOf({ tokenCalendar: inside }), NOW, 0);
+    const far = profileViewOf(overviewOf({ tokenCalendar: withOldPeak }), NOW, 0);
 
-    expect(far.heatmap.map((cell) => cell.level)).toEqual(near.heatmap.map((cell) => cell.level));
+    expect(far.tokenHeatmap.map((cell) => cell.level)).toEqual(
+      near.tokenHeatmap.map((cell) => cell.level),
+    );
     // 具体档位也钉住：窗口内峰值是 10，5 恰好落在半档上。
-    expect([far.heatmap.at(-1)?.level, far.heatmap.at(-2)?.level]).toEqual([4, 3]);
+    expect([far.tokenHeatmap.at(-1)?.level, far.tokenHeatmap.at(-2)?.level]).toEqual([4, 3]);
   });
 
   it('没有任何活动时热力图仍然铺满，每一格都是零档', () => {
     const view = profileViewOf(overviewOf({}), NOW, 0);
 
-    expect(view.heatmap.filter((cell) => cell.level !== 0)).toEqual([]);
+    expect(view.tokenHeatmap.filter((cell) => cell.level !== 0)).toEqual([]);
   });
 
   it('日界跟着调用方给的时区偏移走，不读本机时区', () => {
     // NOW 是 08-18 10:00 UTC；偏移 -720 分钟（西十二区）时它还是 08-17。
     const view = profileViewOf(overviewOf({}), NOW, -720);
 
-    expect(view.heatmap.at(-1)?.day).toBe('2026-08-17');
+    expect(view.tokenHeatmap.at(-1)?.day).toBe('2026-08-17');
   });
 
   /**

@@ -2,9 +2,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { selectModelBinding } from '@topos/core';
 import type { ModelTransport, SandboxSelector } from '@topos/core';
 
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
+import { readModelDoc, writeModelDoc } from '@/model-doc.js';
 
 export async function tempHome(): Promise<string> {
   return mkdtemp(path.join(os.tmpdir(), 'topos-host-'));
@@ -116,6 +118,24 @@ export const SAMPLE_PROFILE = {
 export async function provisionModel(host: ToposHost): Promise<void> {
   await host.upsertModel(SAMPLE_PROFILE, 'secret-key');
   await host.selectModel('p1');
+}
+
+/**
+ * 把一个模型档案指派给某一块能力（`ModelProfileDoc.bindings` 那一格）。
+ *
+ * 走 core 的 `selectModelBinding` 而不是直接改文档：**"指向一个不存在的档案不成立"
+ * 这条判定只有一处**，用例绕过它就等于在测一条产线上不存在的路。
+ */
+export async function assignModel(
+  host: ToposHost,
+  key: string,
+  profileId: string | null,
+): Promise<void> {
+  const next = selectModelBinding(await readModelDoc(host.process.docs), key, profileId);
+  if (next === null) {
+    throw new Error(`模型档案 ${String(profileId)} 不存在，指派不成立`);
+  }
+  await writeModelDoc(host.process.docs, next);
 }
 
 export async function openWorkspace(host: ToposHost, workspaceId = 'w1'): Promise<void> {

@@ -14,7 +14,79 @@
  * 这件事），所以字段一律"新的有就用新的，没有就留旧的"。
  */
 import { upsertNamed } from './transcript-rows.js';
-import type { TranscriptState } from './transcript-model.js';
+import type { GuiRow, TranscriptState } from './transcript-model.js';
+
+function stringOf(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+interface SubagentFields {
+  readonly preview: string;
+  readonly status?: string | undefined;
+  readonly name?: string | undefined;
+  readonly parentId?: string | undefined;
+  readonly locator?: string | undefined;
+  readonly reason?: string | undefined;
+}
+
+/**
+ * 三种帧各自只覆盖它说得出的字段，其余留住旧值。
+ *
+ * 抽成纯函数不只是为了复杂度：它是这一整块**唯一**做判断的地方，而它做的每一条
+ * 判断都属于"哪个字段该被哪一帧覆盖"这一个问题。留在上面那个函数里，它会和
+ * "行标识怎么拼""插在哪一轮"混成一坨。
+ */
+function mergedFields(
+  existing: GuiRow | undefined,
+  event: Record<string, unknown>,
+): SubagentFields {
+  const base: SubagentFields = {
+    preview: existing?.preview ?? '',
+    status: existing?.status,
+    name: existing?.name,
+    parentId: stringOf(event.parentId) ?? existing?.parentId,
+    locator: existing?.locator,
+    reason: existing?.reason,
+  };
+  if (event.type === 'subagent.started') {
+    return {
+      ...base,
+      name: stringOf(event.expert) ?? base.name,
+      preview: stringOf(event.task) ?? '',
+      status: 'running',
+    };
+  }
+  if (event.type === 'subagent.status') {
+    /*
+     * **收场原因只在这一帧上**（报告帧按协议根本没有这个字段），而它是一张写着「失败」
+     * 的卡上唯一说得出"为什么"的东西。此前这里一个字都没读——原因就在事件里躺着，
+     * 屏幕上却一片空白，且没有任何一处会报错。
+     *
+     * 取值用 `stringOf` 而不是 `??` 兜真值：**空串与缺席是两件事**（见 `GuiRow.reason`），
+     * `stringOf('')` 给的是 `''`，只有真的没写这个键才落回旧值。
+     */
+    return {
+      ...base,
+      status: stringOf(event.status) ?? base.status,
+      reason: stringOf(event.reason) ?? base.reason,
+    };
+  }
+  /*
+   * **空结论不是结论，不许拿它盖掉任务正文。**
+   *
+   * `summary` 在协议里是必填的，失败与被中断时它就是空串（插件那一侧跑一次真的失败
+   * 录下来的三帧：`{ status: 'failed', summary: '' }`）。原来这里只判"是不是字符串"，
+   * 于是 `started` 帧带来的任务当场被抹平——那张卡就此整个空掉，而任务正文是那一刻
+   * 唯一还说得出"它在干什么"的东西。
+   */
+  const summary = stringOf(event.summary);
+  return {
+    ...base,
+    preview: summary === undefined || summary === '' ? base.preview : summary,
+    status: stringOf(event.status) ?? base.status,
+    locator: stringOf(event.locator) ?? base.locator,
+  };
+}
 
 export function applySubagent(
   state: TranscriptState,
@@ -23,37 +95,12 @@ export function applySubagent(
   event: Record<string, unknown>,
   runId: string | undefined,
 ): TranscriptState {
-  const rawId = typeof event.id === 'string' ? event.id : `sa-${seq}`;
-  const id = `subagent-${rawId}`;
+  const id = `subagent-${stringOf(event.id) ?? `sa-${seq}`}`;
   const rows = [...state.rows];
-  const existing = rows.find((row) => row.id === id);
-  let preview = existing?.preview ?? '';
-  let status = existing?.status;
-  let name = existing?.name;
-  let parentId = existing?.parentId;
-  let locator = existing?.locator;
-  if (typeof event.parentId === 'string') {
-    parentId = event.parentId;
-  }
-  if (event.type === 'subagent.started') {
-    name = typeof event.expert === 'string' ? event.expert : name;
-    preview = typeof event.task === 'string' ? event.task : '';
-    status = 'running';
-  }
-  if (event.type === 'subagent.status' && typeof event.status === 'string') {
-    status = event.status;
-  }
-  if (event.type === 'subagent.report') {
-    if (typeof event.status === 'string') {
-      status = event.status;
-    }
-    if (typeof event.summary === 'string') {
-      preview = event.summary;
-    }
-    if (typeof event.locator === 'string') {
-      locator = event.locator;
-    }
-  }
+  const next = mergedFields(
+    rows.find((row) => row.id === id),
+    event,
+  );
   return {
     rows: upsertNamed(
       rows,
@@ -61,12 +108,14 @@ export function applySubagent(
         id,
         kind: 'subagent',
         seq,
-        frozen: status !== undefined && status !== 'running',
-        preview,
-        ...(status === undefined ? {} : { status }),
-        ...(name === undefined ? {} : { name }),
-        ...(parentId === undefined ? {} : { parentId }),
-        ...(locator === undefined ? {} : { locator }),
+        frozen: next.status !== undefined && next.status !== 'running',
+        preview: next.preview,
+        ...(next.status === undefined ? {} : { status: next.status }),
+        ...(next.name === undefined ? {} : { name: next.name }),
+        // 没有原因就**不写这个键**：写一个 `undefined` 与写一个空串在下游是同一种形态。
+        ...(next.reason === undefined ? {} : { reason: next.reason }),
+        ...(next.parentId === undefined ? {} : { parentId: next.parentId }),
+        ...(next.locator === undefined ? {} : { locator: next.locator }),
       },
       runId,
     ),

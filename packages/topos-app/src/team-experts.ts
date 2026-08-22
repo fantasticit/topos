@@ -24,6 +24,17 @@ export interface TeamMemberRow {
   /** 交给它的任务；收尾之后这里是它的结论摘要（投影就是这么覆盖的）。 */
   readonly task: string;
   readonly status: string;
+  /**
+   * **非正常收尾的原因**（协议 `member.status.reason`）。
+   *
+   * 与 `status` 分开、也与 `task` 分开：`status` 回答"它怎么收的尾"（闭集），这一句
+   * 回答"为什么"（开集，只有人读得懂），而 `task` 那一栏在跑砸时按定义是空的——
+   * 没有它，一张写着「失败」的卡上一个字都说不出原因。
+   *
+   * **缺席与空串是两件事**，因此这里是 `string | undefined` 而不是 `string`：
+   * 上游没说 / 上游明确无可奉告，处置完全不同（见 `GuiRow.reason`）。
+   */
+  readonly reason?: string | undefined;
 }
 
 /**
@@ -60,5 +71,7 @@ export function membersOf(rows: readonly GuiRow[]): readonly TeamMemberRow[] {
       workItemId: workItemIdOfRow(row.id),
       task: row.preview ?? '',
       status: row.status ?? 'running',
+      // 缺席就**不写这个键**：`row.reason ?? ''` 会把"没说"与"说了一句空话"合成一类。
+      ...(row.reason === undefined ? {} : { reason: row.reason }),
     }));
 }

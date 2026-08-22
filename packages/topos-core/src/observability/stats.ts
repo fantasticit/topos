@@ -102,6 +102,8 @@ interface Accumulator {
   failedToolCalls: number;
   readonly models: Map<string, ModelStat>;
   readonly calendar: Map<DayKey, number>;
+  /** 日键 → 那天烧掉多少 token。只由 `run.settled` 填，见 `SessionStats.tokenCalendar`。 */
+  readonly tokenCalendar: Map<DayKey, number>;
   readonly tools: Map<string, number>;
   readonly skills: Map<string, number>;
   readonly experts: Map<string, number>;
@@ -127,6 +129,7 @@ function createAccumulator(): Accumulator {
     failedToolCalls: 0,
     models: new Map(),
     calendar: new Map(),
+    tokenCalendar: new Map(),
     tools: new Map(),
     skills: new Map(),
     experts: new Map(),
@@ -223,6 +226,8 @@ function absorbSettled(
   acc: Accumulator,
   event: Extract<SessionEvent, { type: 'run.settled' }>,
   modelByRun: ReadonlyMap<string, string>,
+  /** 时区偏移：日键按用户所在的那一天切，与 `absorbNotice` 用的是同一个。 */
+  offset: number,
 ): void {
   const { usage } = event;
   acc.settledRuns += 1;
@@ -232,6 +237,14 @@ function absorbSettled(
   acc.cacheWriteTokens += usage.cacheWriteTokens;
   if (event.at !== undefined) {
     acc.since = acc.since === undefined ? event.at : Math.min(acc.since, event.at);
+    /*
+     * **按天记 token**：热力图问的是"哪天烧得多"，而 `calendar` 问的是"哪天开过工"
+     * ——一天十轮小问答与一天一次长任务，轮次一样、token 差两个数量级。
+     *
+     * 只算进 + 出，不含缓存读写：那两笔与"这天干了多少活"不是一回事，混进来会让
+     * 一天反复命中缓存的会话看起来烧得很多。
+     */
+    bump(acc.tokenCalendar, dayKeyOf(event.at, offset), usage.inputTokens + usage.outputTokens);
   }
   bump(acc.runStatuses, event.status);
   if (event.errorCode !== undefined) {
@@ -304,7 +317,7 @@ function absorb(acc: Accumulator, event: SessionEvent, ctx: FoldContext): void {
       break;
     }
     case 'run.settled':
-      absorbSettled(acc, event, ctx.modelByRun);
+      absorbSettled(acc, event, ctx.modelByRun, ctx.offset);
       break;
     case 'subagent.report':
       acc.reports += 1;
@@ -330,6 +343,7 @@ function tokensOf(acc: Accumulator): TokenStats {
 
 function finalize(acc: Accumulator, sessions: number): SessionStats {
   const calendar = freeze(acc.calendar);
+  const tokenCalendar = freeze(acc.tokenCalendar);
   const span =
     acc.firstTurnAt === undefined || acc.lastTurnAt === undefined
       ? 0
@@ -341,6 +355,7 @@ function finalize(acc: Accumulator, sessions: number): SessionStats {
     tokens: tokensOf(acc),
     models: Object.fromEntries(acc.models),
     calendar,
+    tokenCalendar,
     longestStreakDays: longestStreakOf(Object.keys(calendar)),
     longestSessionMs: span,
     tools: freeze(acc.tools),
@@ -429,6 +444,8 @@ function mergeModels(
  */
 export function mergeStats(left: SessionStats, right: SessionStats): SessionStats {
   const calendar = mergeCounts(left.calendar, right.calendar);
+  // 与 `calendar` 一样是逐键相加；连续天数只从 `calendar` 算，token 那份不参与。
+  const tokenCalendar = mergeCounts(left.tokenCalendar, right.tokenCalendar);
   return {
     sessions: left.sessions + right.sessions,
     turns: left.turns + right.turns,
@@ -437,6 +454,7 @@ export function mergeStats(left: SessionStats, right: SessionStats): SessionStat
       assistant: left.messages.assistant + right.messages.assistant,
     },
     tokens: mergeTokens(left.tokens, right.tokens),
+    tokenCalendar,
     models: mergeModels(left.models, right.models),
     calendar,
     longestStreakDays: longestStreakOf(Object.keys(calendar)),

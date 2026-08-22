@@ -146,9 +146,11 @@ describe('expert.list 给的是用户面那句话', () => {
 
 describe('team.read 给得出一份列得出人的名单', () => {
   it('内置团队的名单里，主理人在第一位，每一位都有人名与职业', async () => {
+    // 随仓预制的团队搬进了专家包（口子 ⑭ 的了结）：`research-team` 那份 `TEAM.md`
+    // 退役，同一个团队现在是 `gpt-researcher-team`，团章是主理人的正文。
     const host = await openHost();
     try {
-      const read = (await rpc(host, 'team.read', { name: 'research-team' })) as {
+      const read = (await rpc(host, 'team.read', { name: 'gpt-researcher-team' })) as {
         body: string | null;
         display?: {
           members?: readonly { displayName: string; profession: string; role: string }[];
@@ -166,19 +168,26 @@ describe('team.read 给得出一份列得出人的名单', () => {
   });
 
   /**
-   * 主理人那一行的职业**来自专家资产的 `profession`**：宿主手里有专家来源，
-   * 不递进去的话，团队详情最上面那一行会写着 `chief-editor` 这样的英文标识。
+   * 主理人那一行的人名与职业**来自清单的 `members[]`**。
+   *
+   * 换过一次来源，而性质没变：从前它只能来自专家资产的 `profession`（`TEAM.md` 里
+   * 团长只有一个专家名），现在专家团包的清单自己就写着「顾全之 · 研究主编」，经
+   * `teamFromExpertPackage` 落到 `TeamConfig` 上。判据仍然是**不许露出英文标识**——
+   * 那正是团队详情最上面那一行会写着 `research-chief-editor` 的那种失败。
    */
-  it('主理人显示的是专家的中文职业，不是英文标识', async () => {
+  it('主理人显示的是清单里的中文人名与职业，不是英文标识', async () => {
     const host = await openHost();
     try {
-      const read = (await rpc(host, 'team.read', { name: 'research-team' })) as {
-        display?: { members?: readonly { expert: string; profession: string }[] };
+      const read = (await rpc(host, 'team.read', { name: 'gpt-researcher-team' })) as {
+        display?: {
+          members?: readonly { expert: string; displayName: string; profession: string }[];
+        };
       };
       const leader = read.display?.members?.[0];
 
-      expect(leader?.expert).toBe('chief-editor');
-      expect(leader?.profession).not.toBe('chief-editor');
+      expect(leader?.expert).toBe('research-chief-editor');
+      expect(leader?.profession).toBe('研究主编');
+      expect(leader?.displayName).toBe('顾全之');
     } finally {
       host.dispose();
     }

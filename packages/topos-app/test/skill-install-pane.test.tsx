@@ -19,11 +19,13 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectorsPane } from '@/AppPanes.js';
+import { maxInlineUploadBytes } from '@topos/core/protocol';
 import type { SkillInstallRequest } from '@/skill-install.js';
 
 afterEach(() => {
   cleanup();
   delete window.__TOPOS_PICK_FOLDER;
+  delete window.__TOPOS_PICK_ARCHIVE;
 });
 
 function archive(name: string, text = '# 技能\n'): File {
@@ -248,7 +250,169 @@ describe('指定一个已有目录', () => {
     await waitFor(() => {
       expect(seen).toHaveLength(1);
     });
-    expect(seen[0]).toEqual({ kind: 'folder', source: '/Users/me/我的技能', force: false });
+    expect(seen[0]).toEqual({ kind: 'path', source: '/Users/me/我的技能', force: false });
+  });
+
+  it('选压缩包也走原生对话框：发出去的是路径，内容一个字节都不读', async () => {
+    const user = userEvent.setup();
+    const seen: SkillInstallRequest[] = [];
+    window.__TOPOS_PICK_ARCHIVE = async () => 'C:\\Users\\me\\charts.zip';
+    render(
+      pane({
+        onInstallSkill: async (request: SkillInstallRequest) => {
+          seen.push(request);
+          return ['charts'];
+        },
+      }),
+    );
+    await openInstaller(user);
+
+    await user.click(query('[data-skill-pick-archive]')!);
+    // 路径也预览得出会装成什么名字：`archiveBaseName` 剥两种分隔符。
+    await waitFor(() => {
+      expect(query('[data-skill-install-source]')?.dataset.skillInstallSource).toBe(
+        'C:\\Users\\me\\charts.zip',
+      );
+    });
+    await user.click(query('[data-skill-install-go]')!);
+
+    await waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    // **这一条是本次修复的核心**：有路径就不该出现 base64。
+    expect(seen[0]).toEqual({ kind: 'path', source: 'C:\\Users\\me\\charts.zip', force: false });
+  });
+
+  /**
+   * 路径来的压缩包同样要过撞名闸：撞了就不许直接装，与上传那条一视同仁。
+   * 少了这一条，换条路进来就能静默覆盖用户改过的技能。
+   */
+  it('路径来的压缩包撞上同名时，不勾覆盖装不出去', async () => {
+    const user = userEvent.setup();
+    const install = vi.fn();
+    window.__TOPOS_PICK_ARCHIVE = async () => '/Users/me/charts.zip';
+    render(pane({ skills: [{ name: 'charts' }], onInstallSkill: install }));
+    await openInstaller(user);
+
+    await user.click(query('[data-skill-pick-archive]')!);
+    await waitFor(() => {
+      expect(query('[data-skill-overwrite]')).not.toBeNull();
+    });
+    await user.click(query('[data-skill-install-go]')!);
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  /** 原生对话框认不出的后缀，与上传那条同一句话拒掉——判据本来就是同一个函数。 */
+  it('路径的后缀不认时当场拒，不发出去', async () => {
+    const user = userEvent.setup();
+    const install = vi.fn();
+    window.__TOPOS_PICK_ARCHIVE = async () => '/Users/me/notes.txt';
+    render(pane({ onInstallSkill: install }));
+    await openInstaller(user);
+
+    await user.click(query('[data-skill-pick-archive]')!);
+    await waitFor(() => {
+      expect(query('[data-skill-install-refused]')).not.toBeNull();
+    });
+    await user.click(query('[data-skill-install-go]')!);
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  /**
+   * **单独部署成网页时，这条按钮仍然要能用。**
+   *
+   * 页面不一定跑在 Tauri 里：开发服是浏览器，app 也可能被单独部署。那时没有
+   * `pick_file` 这条 invoke，唯一的出路是退回 `<input type="file">` ——内容读成
+   * base64 走控制面，慢一些，但装得上。
+   *
+   * 这一条钉的是**回退真的发生**。少了它，"没有原生对话框"这一支就只剩类型上
+   * 成立：点下去什么都不发生，而没有任何用例会红。
+   */
+  it('没有原生对话框时，点按钮退回网页文件框', async () => {
+    const user = userEvent.setup();
+    const clicked = vi.spyOn(HTMLInputElement.prototype, 'click');
+    try {
+      render(pane({ onInstallSkill: vi.fn() }));
+      await openInstaller(user);
+
+      await user.click(query('[data-skill-pick-archive]')!);
+      await waitFor(() => {
+        expect(clicked).toHaveBeenCalled();
+      });
+    } finally {
+      clicked.mockRestore();
+    }
+  });
+
+  /**
+   * **网页回退那条有天花板，而撞上去的代价是整个界面掉线。**
+   *
+   * 控制面收到超过 `MAX_CONTROL_MESSAGE_BYTES` 的消息时会关掉连接（RFC 6455 的
+   * 1009，且一条永不结束的消息除了断开没有别的止损办法）。但控制面是页面**唯一**
+   * 那条连接——断了不只是这次安装失败，是整个界面掉线重连。
+   *
+   * 用户传一个大点的技能包属于良性操作，不该付这个代价。所以在读内容**之前**
+   * 就按 `file.size` 算一遍，装不下就当场说清楚，一个字节都不发。
+   *
+   * 桌面端不受这条约束——它走路径（`pick_file`），与包多大无关。
+   */
+  it('网页回退那条上传超限时当场拒，不把整条控制面撑断', async () => {
+    const user = userEvent.setup();
+    const install = vi.fn();
+    render(pane({ onInstallSkill: install }));
+    await openInstaller(user);
+
+    const huge = archive('huge.zip');
+    // 真造一份几十 MB 只为量一个 size 太贵——判据本来就是 `size` 这一格。
+    Object.defineProperty(huge, 'size', { value: maxInlineUploadBytes() + 1 });
+    choose(huge);
+
+    await waitFor(() => {
+      expect(query('[data-skill-install-refused]')).not.toBeNull();
+    });
+    await user.click(query('[data-skill-install-go]')!);
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  /** 天花板之内的照常走——挡的是超限，不是"大"。 */
+  it('上限之内的上传照常发出去', async () => {
+    const user = userEvent.setup();
+    const seen: SkillInstallRequest[] = [];
+    render(
+      pane({
+        onInstallSkill: async (request: SkillInstallRequest) => {
+          seen.push(request);
+          return ['big'];
+        },
+      }),
+    );
+    await openInstaller(user);
+
+    const big = archive('big.zip');
+    Object.defineProperty(big, 'size', { value: maxInlineUploadBytes() });
+    choose(big);
+    await waitFor(() => {
+      expect(query('[data-skill-install-preview]')).not.toBeNull();
+    });
+    await user.click(query('[data-skill-install-go]')!);
+
+    await waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    expect(seen[0]?.kind).toBe('archive');
+  });
+
+  it('选压缩包被取消时什么都不发生，也不退回去弹网页文件框', async () => {
+    const user = userEvent.setup();
+    const install = vi.fn();
+    window.__TOPOS_PICK_ARCHIVE = async () => undefined;
+    render(pane({ onInstallSkill: install }));
+    await openInstaller(user);
+
+    await user.click(query('[data-skill-pick-archive]')!);
+    await user.click(query('[data-skill-install-go]')!);
+    expect(install).not.toHaveBeenCalled();
+    expect(query('[data-skill-install-source]')).toBeNull();
   });
 
   it('选目录被取消时什么都不发生——不该留下一个空的待装项', async () => {

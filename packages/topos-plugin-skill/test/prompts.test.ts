@@ -30,10 +30,10 @@ import {
 
 import { SKILL_TOOL_NAME } from '@/tool';
 import {
-  SKILL_CATALOG_VAR,
   SKILL_PLUGIN_ID,
   SKILL_PROMPTS_DIR,
   SKILL_PROMPT_FLAG,
+  SKILL_ROSTER_VAR,
   skillPromptDir,
   skillPromptVars,
 } from '@/runtime';
@@ -77,8 +77,8 @@ describe('技能提示词节', () => {
     expect(await readFile(FILE, 'utf8')).toContain(`when: ${SKILL_PROMPT_FLAG}`);
   });
 
-  it('正文插值到的变量名就是包导出的那一个——名字对不上，清单会被掏空且不报错', async () => {
-    expect(await readFile(FILE, 'utf8')).toContain(`{{${SKILL_CATALOG_VAR}}}`);
+  it('正文插值到的变量名就是包导出的那一个——名字对不上，那一格会被掏空且不报错', async () => {
+    expect(await readFile(FILE, 'utf8')).toContain(`{{${SKILL_ROSTER_VAR}}}`);
   });
 
   /**
@@ -92,7 +92,7 @@ describe('技能提示词节', () => {
     // 少了它，关闭那一路测的就变成"抛不抛错"而不是"这一节在不在"。
     const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
     const sections = [always, await section()];
-    const vars = skillPromptVars('- demo：演示用。');
+    const vars = skillPromptVars(3);
 
     const closed = assemblePrompt(sections, { flags: { [SKILL_PROMPT_FLAG]: false }, vars });
     const opened = assemblePrompt(sections, { flags: { [SKILL_PROMPT_FLAG]: true }, vars });
@@ -102,20 +102,46 @@ describe('技能提示词节', () => {
     expect(opened.sections.map((one) => one.id)).toContain('skills');
     expect(opened.text).toContain(SKILL_TOOL_NAME);
   });
+});
 
-  /**
-   * **清单真的被插进去了**，而不是"变量传进去了"。
-   *
-   * 这一条与上一条不是同一件事：`renderTemplate` 对缺变量是抛错，因此"传了"
-   * 只能证明装配没崩；要证明的是那份清单**逐字出现在模型看得见的正文里**。
-   */
-  it('递进去的清单逐字出现在装配结果里', async () => {
-    const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
-    const assembled = assemblePrompt([always, await section()], {
+/**
+ * **技能清单从系统提示词里撤掉，换成一句指针。**
+ *
+ * 这一组以前是反过来的（"递进去的清单要逐字出现在装配结果里"）。改判的理由是体积：
+ * 那份清单实测 2,287 字符，整份进 `{{skillCatalog}}`，也就是**每一轮请求都发**。
+ *
+ * 撤掉之后唯一真正的代价是「模型可能压根不去查」。这一组把那句指针的两个必要条件
+ * 钉死：**说得出有多少份**、**说得出用哪个工具查**。缺任一个，指针等于没有。
+ */
+describe('技能清单不进提示词，只留一句指针', () => {
+  const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
+
+  async function assembleWith(count?: number) {
+    return assemblePrompt([always, await section()], {
       flags: { [SKILL_PROMPT_FLAG]: true },
-      vars: skillPromptVars('- research：把一个模糊问题查成结论。'),
+      vars: skillPromptVars(count),
     });
+  }
 
-    expect(assembled.text).toContain('- research：把一个模糊问题查成结论。');
+  it('指针说得出有多少份，也说得出用哪个工具去查', async () => {
+    const assembled = await assembleWith(16);
+
+    expect(assembled.text).toContain('16');
+    expect(assembled.text).toContain(SKILL_TOOL_NAME);
+    expect(assembled.text).toContain('name');
+  });
+
+  /** 递进去的是一个数，不是一份清单——那一节里不该出现任何 `- 名字 —— 描述` 的行。 */
+  it('清单那种逐条行不在装配结果里', async () => {
+    const assembled = await assembleWith(16);
+
+    expect(assembled.text).not.toContain(' —— ');
+  });
+
+  it('组合根没报数时那一格说的是状态本身，不是一个编出来的数字', async () => {
+    const assembled = await assembleWith();
+
+    expect(assembled.text).toContain('没有报数');
+    expect(assembled.text).toContain(SKILL_TOOL_NAME);
   });
 });

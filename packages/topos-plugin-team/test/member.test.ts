@@ -126,6 +126,7 @@ async function runMember(
   const starter = createMemberStarter(fixture.run, base, {
     members: createMemberRegistry(),
     inheritedTools: leader.tools,
+    experts: fixture.run.session.workspace.experts,
   });
   const started = await starter(itemFor(member), {
     emit: (event: AgentEvent) => emitted.push(event),
@@ -163,6 +164,7 @@ async function runSelfMadeMember(tools: readonly string[]) {
   const starter = createMemberStarter(fixture.run, base, {
     members: createMemberRegistry(),
     inheritedTools: leader.tools,
+    experts: fixture.run.session.workspace.experts,
   });
   const started = await starter(itemFor('自建'), { emit: () => {} });
   await started.done;
@@ -394,6 +396,7 @@ describe('成员执行体', () => {
     const starter = createMemberStarter(fixture.run, base, {
       members: createMemberRegistry(),
       inheritedTools: fixture.agent(base).tools,
+      experts: fixture.run.session.workspace.experts,
     });
 
     await expect(starter(itemFor('查无此人'), { emit: () => undefined })).rejects.toThrow(

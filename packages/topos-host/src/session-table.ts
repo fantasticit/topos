@@ -27,7 +27,7 @@ export function createSessionTable(): SessionTable {
 export const USER_STOP_REASON = '用户手动停止';
 
 /** 会话被移出内存表（归档 / 收场）时的中止原因。**不是用户按的停止**。 */
-const REMOVE_REASON = '这条会话被移除了（归档或宿主收场）';
+const REMOVE_REASON = '该会话已被移除（归档，或后台服务停止）';
 
 export class SessionTable {
   private readonly sessions = new Map<string, SessionRecord>();

@@ -33,6 +33,7 @@ import {
   resolveExpert,
   type AgentConfig,
   type AgentEventSink,
+  type ExpertSource,
   type ResolvedExpert,
   type RunContext,
   type Tool,
@@ -139,6 +140,25 @@ export interface MemberStarterOptions {
    * 含 `Write` / `Edit` / `artifact_publish`，相对团长只少三个 `subagent_*`。
    */
   readonly inheritedTools?: readonly Tool[] | undefined;
+  /**
+   * 按成员名取那位专家的来源。**必填**，而这一条是被一次实测的失败逼出来的。
+   *
+   * 它此前是 `parent.session.workspace.experts`——**工作区那一层**，也就是
+   * `<ws>/experts/` 盖过用户级、盖过 core 自带的那八份。它**不含插件与专家包贡献的
+   * 那些**（那一层由组合根用 `expertsWithPlugins` 叠在最下面）。
+   *
+   * 随仓预制的专家团搬进专家包之后，这个洞当场现形：团队的成员表写的是
+   * `requirement-analyst`（清单 `teamInfo.memberAgents` 点名的那一位），而它只存在于
+   * 包贡献的那一层。实测拿到的是一条 `WORK_DISPATCH` 通知——
+   * 「没有名为 requirement-analyst 的专家；可选：architect / chief-editor / …」，
+   * 那份「可选」清单正好是 core 自带的八份。**装配那一侧的
+   * `assertTeamMembersExist` 用的是叠好的那一份，这里用的是另一份**，
+   * 于是「这个成员存不存在」在一次运行里有两个答案，而它们只在派活那一刻才对上。
+   *
+   * 做成必填而不是"缺省回退到工作区那一层"：缺省就是把这个洞原样留着，
+   * 而它的现象是**那条项停在进行中**，界面上什么都不说。
+   */
+  readonly experts: ExpertSource;
 }
 
 /**
@@ -322,6 +342,22 @@ function memberOf(config: AgentConfig, name: string): TeamMember {
   return found;
 }
 
+/**
+ * 兜底的那句收场原因，**说人话，但不丢原始终态**。
+ *
+ * 此前写的是「成员以 ${result.status} 收场」：「收场」与术语表里的「挂了 / 崩了」
+ * 同一语域，而 `result.status` 是一个裸的英文枚举（`max_turns` / `truncated` …）。
+ * 这两样从前只进模型的上下文，成员失败原因上屏之后（`TeamBoard.tsx`）它们成了
+ * 用户读到的字。
+ *
+ * 终态说成中文，原始枚举进括号：**两边都得站得住**——模型要靠那个枚举分辨是轮数
+ * 用尽还是输出截断，用户要靠前半句知道发生了什么。
+ */
+function terminalTextOf(status: MemberTerminalStatus, result: { readonly status: string }): string {
+  const said = status === 'interrupted' ? '成员已被中断' : '成员未能完成这条工作项';
+  return `${said}（运行终态：${result.status}）`;
+}
+
 /** 把一次收场翻成线上的终态。**被中断与失败必须分开**（与作业、子代理同规矩）。 */
 function statusOf(ok: boolean, aborted: boolean): MemberTerminalStatus {
   if (aborted) {
@@ -371,7 +407,9 @@ export function createMemberStarter(
      */
     const expert = await resolveExpert({
       name: member.expert,
-      source: parent.session.workspace.experts,
+      // **叠好的那一份**，由装配点交下来（见 `MemberStarterOptions.experts`）：
+      // 工作区那一层不含插件与专家包贡献的成员，而团队的成员表正是从那里来的。
+      source: starterOptions.experts,
       knownToolNames: (starterOptions.inheritedTools ?? base.tools ?? []).map((tool) => tool.name),
     });
 
@@ -413,11 +451,18 @@ export function createMemberStarter(
         status = statusOf(result.status === 'ok', ticket.signal.aborted);
         if (status !== 'completed') {
           reason =
-            abortReasonOf(ticket.signal) ?? result.error?.message ?? `成员以 ${result.status} 收场`;
+            abortReasonOf(ticket.signal) ?? result.error?.message ?? terminalTextOf(status, result);
         }
       } catch (error) {
-        // 成员炸了**不许把团长也带走**：隔离风险正是它有自己会话的全部意义。
-        reason = `成员异常：${error instanceof Error ? error.message : String(error)}`;
+        /*
+         * 成员炸了**不许把团长也带走**：隔离风险正是它有自己会话的全部意义。
+         *
+         * 原文照留，但后面补一句下一步——这句话现在同时进模型的上下文与团队看板
+         * （`TeamBoard.tsx`），而一条只说"异常"的消息在屏幕上等于没说。
+         */
+        reason =
+          `成员执行时出错：${error instanceof Error ? error.message : String(error)}。` +
+          '这一条工作项没有产出，可重新指派给该成员，或改交给另一位。';
       } finally {
         await postToBoard(parent, config, { member: name, workId: item.id, summary, reason });
         options.emit(

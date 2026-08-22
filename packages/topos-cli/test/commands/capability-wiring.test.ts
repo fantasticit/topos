@@ -136,20 +136,31 @@ describe('缺省装配：五块能力都在模型手上', () => {
 
   /**
    * **技能那一节还带着一个变量**，而它漏了的失败形态与上面那条相反：那一节照常
-   * 渲染，`{{skillCatalog}}` 被插件那句兜底话顶掉——模型于是"知道有技能这回事，
-   * 但一个名字都看不到"。**零报错**。
+   * 渲染，`{{skillRoster}}` 被插件那句兜底话顶掉（"本次装配没有报数"）。**零报错**。
    *
    * 因此判据必须落在**模型真正收到的系统消息正文**上，而不是节清单：装了包、
    * 接了目录、拨了标志，四件事做了三件，节清单照样全绿。
+   *
+   * ## 判据从"清单在提示词里"改成了"数量在提示词里"
+   *
+   * 那份清单实测 2,287 字符，整份进系统提示词、每一轮请求都发，而绝大多数轮次一份
+   * 技能都不用；名字与适用时机改由不给 `name` 的 `Skill` 按需取。留在提示词里的是
+   * 一句带**数量**与**入口**的指针——数量正是"变量真的递到了"仅剩的那个证据，
+   * 因此这条用例守的那个不响的形态一个字没放宽，只是换了个观察点。
    */
-  it('技能清单真的进了系统提示词——只接目录不递清单是不响的那条路', async () => {
+  it('技能那一格是真数量，不是兜底话——只接目录不递数是不响的那条路', async () => {
     const temp = home();
 
     const { model } = await runOnce(temp);
-    const system = model.requests[0]?.messages.find((one) => one.role === 'system');
+    const system = JSON.stringify(
+      model.requests[0]?.messages.find((one) => one.role === 'system') ?? {},
+    );
 
-    // 包自带的那批（`assets/skills/`）在一个全新工作区里就该看得见。
-    expect(JSON.stringify(system ?? {})).toContain('reviewing');
+    // 包自带的那批（`assets/skills/`）在一个全新工作区里就该被数到。
+    expect(/[1-9]\d* 份/.test(system)).toBe(true);
+    expect(system).not.toContain('没有报数');
+    // 而清单本身不在这里——那正是这一刀省下的字节。
+    expect(system).not.toContain('reviewing');
   });
 
   /**

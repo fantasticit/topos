@@ -12,6 +12,17 @@
  * 一切照旧」，且不报错。
  *
  * 因此本文件的两条判据是：**选中要发出 RPC**，且**编辑器里一个字都不多**。
+ *
+ * ## 选中发的是 `summon.select`，不是 `team.select`
+ *
+ * 界面上「这一段带着谁」此前有**两份互不通知的缓存**（团队一份、召唤一份），而两份
+ * 读的是宿主同一个字段——漂移的现象是「芯片说带着甲，`/` 里标着当前是乙」，两边都
+ * 零报错。并作一份之后，从 `/` 选一个团队与召唤一个专家团走的是同一条路
+ * （宿主那边 `team.select` 本来就是 `applySummon(..., { kind: 'team', id })`）。
+ *
+ * 「会话建出来之前选的那一次」原本在本文件末尾，判据落在 `flushPendingTeam` 上；
+ * 那个函数连同它那份缓存一起退役，同一组语义（没选过 / 显式取消 / 没有会话 /
+ * 没连上宿主）逐条都在 `summon-commands.test.ts` 上。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -19,8 +30,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
-
-import { flushPendingTeam } from '@/app-flows.js';
 
 import { createFakeHost } from './fake-host.js';
 
@@ -136,7 +145,7 @@ describe('/ 里的团队分区', () => {
     });
   });
 
-  it('选中发出 team.select，**而且编辑器里一个字都不多**——它不是 mention', async () => {
+  it('选中发出 summon.select，**而且编辑器里一个字都不多**——它不是 mention', async () => {
     const host = teamBridge();
     const user = userEvent.setup();
     render(<App initial={withSession()} bridge={host} />);
@@ -156,63 +165,12 @@ describe('/ 里的团队分区', () => {
     await user.click(row);
 
     await waitFor(() => {
-      expect(host.calls.find((one) => one.method === 'team.select')?.params).toMatchObject({
-        name: 'review',
+      expect(host.calls.find((one) => one.method === 'summon.select')?.params).toMatchObject({
+        kind: 'team',
+        id: 'review',
       });
     });
     // 走 mention 的那一版会在这里留下 `@team{review}`；不收草稿的那一版会留下 `/`。
     expect(composerText()).toBe('');
-  });
-});
-
-/**
- * **新开一个对话时会话还没建出来**（它要到第一次发送才存在），而"这次带谁"恰恰是
- * 那一刻要决定的事。这时先记在本地，等会话真的建出来再落——不落的话，用户选了团队
- * 而运行时一切照旧，且没有任何一处报错。
- *
- * 判据落在 `flushPendingTeam` 上而不是整个 App：`initial` 只喂 `useReducer` 的初值，
- * 在 App 这一层驱动不出"会话从无到有"这一步，硬测出来的会是一条什么都不验的用例。
- */
-describe('会话建出来之前选的团队', () => {
-  it('会话一出现就落下去', async () => {
-    const host = teamBridge();
-
-    await flushPendingTeam({
-      bridge: host,
-      workspaceId: 'w1',
-      sessionId: 's1',
-      chosen: 'review',
-    });
-
-    expect(host.calls.find((one) => one.method === 'team.select')?.params).toMatchObject({
-      name: 'review',
-      sessionId: 's1',
-    });
-  });
-
-  it('没选过（undefined）时一个字都不发——它与"选了不带"是两回事', async () => {
-    const host = teamBridge();
-
-    await flushPendingTeam({ bridge: host, workspaceId: 'w1', sessionId: 's1', chosen: undefined });
-
-    expect(host.calls.some((one) => one.method === 'team.select')).toBe(false);
-  });
-
-  it('显式选了不带（null）照样要落——它得压过环境变量里那个初始值', async () => {
-    const host = teamBridge();
-
-    await flushPendingTeam({ bridge: host, workspaceId: 'w1', sessionId: 's1', chosen: null });
-
-    expect(host.calls.find((one) => one.method === 'team.select')?.params).toMatchObject({
-      name: null,
-    });
-  });
-
-  it('会话还是空的时候什么都不发，不会拿一个空标识去写', async () => {
-    const host = teamBridge();
-
-    await flushPendingTeam({ bridge: host, workspaceId: 'w1', sessionId: null, chosen: 'review' });
-
-    expect(host.calls.some((one) => one.method === 'team.select')).toBe(false);
   });
 });

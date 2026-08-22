@@ -185,43 +185,134 @@ describe('能力块列表', () => {
 });
 
 /**
- * **视觉这一块：拨得动，而且说得出自己还缺什么。**
+ * **要模型的那几块：卡片上直接选，别让用户去另一个页面找。**
  *
- * 它此前刻意不在这张表上，理由是"两个开关都能让 `image_describe` 消失而界面说不出
- * 是哪一个"。用户报的现象恰恰是那条裁决的反面——他在插件页上**找不到生图**，
- * 也没有任何一处告诉他该去哪儿找。
+ * 这一组取代了从前的 `vision-model-pick.test.tsx` 与 `image-gen-model-pick.test.tsx`
+ * ——那两份测的是「设置 → 模型」每张档案卡右下角那两枚图标（「设为视觉模型」
+ * 「设为生图模型」）。那种画法把一条**指派**画成了模型档案的属性，于是能力的开关在
+ * 这一页、能力用哪个模型在另一页。
  *
- * 于是这一格照给，同时那句"说不出"由 `needsConfig` 补上。这两条用例钉的正是它：
- * 少了这句话，改动就退回成当初被否掉的那个方案。
+ * 三条判据：
+ *
+ *  1. **一块能力声明了几个槽就摆几个下拉**，界面不认识「图像」这两个字；
+ *  2. **选中的那个要显示出来**，否则用户看不出自己配过没有；
+ *  3. **改一下真的报出去**（哪一块、哪一格、指到哪），而且**清得掉**——指派是一次
+ *     授权（把图发给谁、由谁计费），只能设不能取消的话用户回不到"没配过"。
  */
-describe('视觉这一块', () => {
-  const visionRow = (needsConfig?: string) =>
+describe('要模型的那几块', () => {
+  const imageRow = (profileId: string | null, needsConfig?: string) =>
     capabilityRowsOf([
       {
-        id: 'vision',
-        packageName: '@topos/plugin-vision',
+        id: 'image-understanding',
+        packageName: '@topos/plugin-image-understanding',
         enabled: true,
         selfEnabled: true,
         requires: [],
+        models: [
+          {
+            key: 'topos.image-understanding',
+            label: '图像理解模型',
+            hint: '被查看的图片会发送到该模型档案配置的端点。',
+            profileId,
+          },
+        ],
         ...(needsConfig === undefined ? {} : { needsConfig }),
       },
     ]);
 
-  it('没配模型档案时，这一行明说还缺什么', () => {
+  const MODELS = [
+    {
+      id: 'p1',
+      displayName: '甲端点',
+      baseUrl: 'http://127.0.0.1:9',
+      model: 'qwen-vl',
+      apiKeySet: true,
+    },
+    {
+      id: 'p2',
+      displayName: '乙端点',
+      baseUrl: 'http://127.0.0.1:9',
+      model: 'gpt-4o',
+      apiKeySet: true,
+    },
+  ];
+
+  it('没指派模型时，这一行明说还缺什么', () => {
     render(
       <CapabilityPane
-        capabilities={visionRow('还没指定视觉 / 生图模型：到「设置 → 模型」里点一个。')}
+        capabilities={imageRow(
+          null,
+          '尚未指定「图像理解模型」，相应功能不会出现。请在本卡片中选择一个模型档案。',
+        )}
+        models={MODELS}
       />,
     );
 
     const note = document.querySelector('[data-capability-needs-config]');
     expect(note?.textContent).toContain('已启用');
-    expect(note?.textContent).toContain('设置');
+    expect(note?.textContent).toContain('模型档案');
   });
 
   it('配好之后不再提配置的事——那句话会变成噪音', () => {
-    render(<CapabilityPane capabilities={visionRow()} />);
+    render(<CapabilityPane capabilities={imageRow('p1')} models={MODELS} />);
 
     expect(document.querySelector('[data-capability-needs-config]')).toBeNull();
+  });
+
+  /**
+   * **下拉就摆在这张卡上**，而且它知道现在选的是谁。判据落在那个 `data-` 标记上而不是
+   * 显示出来的文字：后者是 antd 的渲染细节，改一次组件库版本就得改一次用例。
+   */
+  it('卡片上摆着这一块自己那格下拉，并标出当前选中的档案', () => {
+    render(<CapabilityPane capabilities={imageRow('p2')} models={MODELS} />);
+
+    expect(
+      document
+        .querySelector('[data-capability-model-slot="topos.image-understanding"]')
+        ?.querySelector('[data-capability-model-current]')
+        ?.getAttribute('data-capability-model-current'),
+    ).toBe('p2');
+  });
+
+  /**
+   * **改一下要报出「哪一块、哪一格、指到哪」三样。** 少任何一样，宿主那边就得猜——
+   * 而猜错的现象是用户为甲配的模型落到了乙头上，两块都真实存在、都不报错。
+   */
+  it('选一个之后把三样都报出去', async () => {
+    const onSetModel = vi.fn();
+    render(
+      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={onSetModel} />,
+    );
+
+    await userEvent.click(
+      document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
+    );
+    await userEvent.click(
+      [...document.querySelectorAll('.ant-select-item-option')].find(
+        (one) => one.textContent === '乙端点',
+      ) as Element,
+    );
+
+    expect(onSetModel).toHaveBeenCalledWith(
+      'image-understanding',
+      'topos.image-understanding',
+      'p2',
+    );
+  });
+
+  /** 不给回调即**不给改**：摆一个点了什么都不会发生的下拉比没有它更糟。 */
+  it('宿主没给这条动作时下拉是停用的', () => {
+    render(<CapabilityPane capabilities={imageRow('p1')} models={MODELS} />);
+
+    expect(
+      document.querySelector('[data-capability-model-select] input')?.hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  /** 没有模型槽的块整栏不出现——那一栏对它们没有任何意义。 */
+  it('不要模型的块不摆这一栏', () => {
+    render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
+
+    expect(document.querySelector('[data-capability-models]')).toBeNull();
   });
 });

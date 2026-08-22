@@ -120,11 +120,24 @@ function recordOf(value: unknown): Record<string, unknown> {
  * **形状不对就抛**，不给一份看着正常的空壳：一个全零的个人资料页与"这台机器上
  * 真的什么都没发生过"在屏幕上一模一样，而两者的下一步完全不同。
  */
+/**
+ * **形状不认得**时那一句，四个解析点共用一份。
+ *
+ * 三段齐（`rules/user-facing-copy.md`）：这一页呈现不出来、多半是版本不一致、
+ * 下一步是重启或更新。写四遍必然漂移，而漂移的现象只是"同一类失败有四种说法"。
+ */
+function malformedReply(what: string): Error {
+  return new Error(
+    `后台服务返回的${what}格式无法识别，本页无法呈现。` +
+      '这通常是应用与后台服务版本不一致所致：请重启应用；若仍未恢复，请更新到最新版本。',
+  );
+}
+
 export function asStatsOverview(value: unknown): StatsOverview {
   const body = recordOf(value);
   const stats = body.stats;
   if (typeof body.conversations !== 'number' || typeof stats !== 'object' || stats === null) {
-    throw new Error('宿主返回的统计总览格式非法。');
+    throw malformedReply('统计总览');
   }
   const unreadable = unreadableCountOf(body.unreadable);
   return {
@@ -156,7 +169,7 @@ export function asDoctorReport(value: unknown): DoctorReport {
     typeof body.sandbox !== 'object' ||
     typeof body.skills !== 'object'
   ) {
-    throw new Error('宿主返回的自检结果格式非法。');
+    throw malformedReply('环境自检结果');
   }
   const remedy = body.sandboxRemedy;
   return {
@@ -178,7 +191,7 @@ export function asSessionReplay(value: unknown): SessionReplay {
   const body = recordOf(value);
   const replay = recordOf('replay' in body ? body.replay : body);
   if (typeof replay.events !== 'number' || !Array.isArray(replay.runs)) {
-    throw new Error('宿主返回的会话回放格式非法。');
+    throw malformedReply('会话回放');
   }
   return replay as unknown as SessionReplay;
 }
@@ -186,7 +199,7 @@ export function asSessionReplay(value: unknown): SessionReplay {
 export function asRunDetail(value: unknown): RunDetail {
   const body = recordOf(value);
   if (typeof body.runId !== 'string' || !Array.isArray(body.toolCalls)) {
-    throw new Error('宿主返回的运行明细格式非法。');
+    throw malformedReply('运行明细');
   }
   return body as unknown as RunDetail;
 }

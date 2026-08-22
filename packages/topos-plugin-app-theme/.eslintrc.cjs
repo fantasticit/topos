@@ -1,7 +1,7 @@
 /**
  * `@topos/plugin-app-theme` 的 ESLint 配置。
  *
- * 与 `@topos/plugin-vision` 一字不差：`extends` 共享基座（复杂度 / 行数 / 风格 11 条），
+ * 与 `@topos/plugin-image-understanding` 一字不差：`extends` 共享基座（复杂度 / 行数 / 风格 11 条），
  * 再补两组测试质量门禁与禁占位内容。**没有本包特有的规则**——主题插件跑在宿主进程里，
  * 与 core 同一套约束，多写一条只会让两处慢慢分叉。
  *

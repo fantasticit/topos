@@ -131,9 +131,9 @@ async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Pr
     state.failure = {
       code: 'TOOL_FAILURE_DEAD_END',
       message:
-        `同一个失败码 ${dead} 已经连撞 ${DEFAULT_MAX_RUN_FIXED_FAILURES} 次。` +
-        '它是本次运行的固定属性，与入参无关——换路径、换工具、换一种写法，答案完全相同。' +
-        '继续试下去只会把预算烧完，本次运行到此为止。',
+        `同一个失败码 ${dead} 已连续出现 ${DEFAULT_MAX_RUN_FIXED_FAILURES} 次。` +
+        '它是本次运行的固定属性，与入参无关——更换路径、更换工具、更换写法都是同样的结果。' +
+        '继续重试只会耗尽预算，本次运行到此为止。',
       retryable: false,
     };
     return true;

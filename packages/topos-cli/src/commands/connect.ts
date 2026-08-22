@@ -74,7 +74,7 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
      * 也在任何界面挂起之前问（`run.ts` 的一次性路径里，`connect` 早于 `mount`）——
      * 一条终端问答与 ink 抢同一个屏幕是查起来最费劲的那类现象。
      */
-    const pluginTools = await bootCliKernelPlugins(runtime, {
+    const plugins = await bootCliKernelPlugins(runtime, {
       ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
       ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
     });
@@ -102,7 +102,9 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         maxTurns: spec.maxTurns,
         // 可选能力的开关从环境表读，因此它必须一路穿到组合根。
         env: spec.env,
-        pluginTools,
+        pluginTools: plugins.tools,
+        // 专家那一半与工具一起递：只递工具的话，插件页上有它、模型手上没有。
+        pluginExperts: plugins.experts,
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
       }),

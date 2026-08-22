@@ -134,7 +134,7 @@ export function DiagnosticsCenter(props: {
         </div>
         {error === '' ? null : (
           <p className={styles.error} data-doctor-error="">
-            自检未能执行：{error}
+            环境自检未能执行：{error}
           </p>
         )}
         {report === null ? (
@@ -264,7 +264,11 @@ function probeIconOf(ok: boolean | undefined) {
 function endpointDetailOf(report: DoctorReport): string {
   const endpoint = report.facts.endpoint;
   if (!endpoint.configured) {
-    return `还缺这几项：${endpoint.missing.join('、')}。缺全了就一个请求都不发，所以连通性是「没问过」。`;
+    return (
+      `尚未配置：${endpoint.missing.join('、')}。` +
+      '配置齐全之前不会发出任何请求，因此连通性显示为「未检测」。' +
+      '请在「设置 → 模型」中补齐上述项。'
+    );
   }
   return `${endpoint.detail}（地址来自 ${endpoint.sources.baseUrl}、密钥来自 ${endpoint.sources.apiKey}、模型来自 ${endpoint.sources.model}）`;
 }

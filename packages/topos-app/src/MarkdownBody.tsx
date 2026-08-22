@@ -81,7 +81,27 @@ export function MarkdownBody(props: {
          */
         a: MarkdownLink,
       }}
-      plugins={{ code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN }}
+      /*
+       * **流式期间不挂高亮，定稿之后才挂。**
+       *
+       * `@streamdown/code` 的缓存键里带着 `code.length` 与末尾 100 字符
+       * （它 `dist` 里那个 `x()`）——流式时每多一个字符键就变、缓存永不命中，
+       * `highlight()` 当帧返回 `null`（这一帧没有高亮），异步算完再回调塞进去。
+       * 于是**每个字符都走一遍「无色 → 有色」**，屏幕上就是代码块一直在闪。
+       *
+       * 实测：74 字符的代码逐字符喂进去，74 帧里当帧拿到结果的次数是 **0**；
+       * 内容不变时重复 5 次全部命中。所以不是"高亮慢"，是"流式的每一帧对它
+       * 都是全新内容"——这条在插件那一侧改不了，只能不在那个阶段用它。
+       *
+       * 代价是流式时代码没有颜色。换来的是它**稳定**：定稿那一刻一次上色，
+       * 只跳一次，且跳在用户本来就在等的那个节点上。
+       *
+       * **Mermaid 一起关，而且它更该关**：那个插件（`@streamdown/mermaid`）连缓存
+       * 都没有，每一帧都真跑一次 `mermaid.render()`——而流式中途的图定义大多是
+       * 半截的，`suppressErrorRendering` 把失败吞掉，屏幕上就是一张图反复出现又
+       * 消失。一次完整渲染的代价也远大于一次高亮。定稿之前先让用户看着源码长出来。
+       */
+      plugins={props.live ? {} : { code: CODE_PLUGIN, mermaid: MERMAID_PLUGIN }}
       shikiTheme={['github-light', 'github-dark']}
       mermaid={{
         config: {

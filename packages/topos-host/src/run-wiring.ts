@@ -20,19 +20,24 @@ import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 
 import {
-  expertCatalogOf,
+  expertDefinitionsOf,
   expertsWithPlugins,
+  imageDescriberFor,
+  imageGeneratorFor,
   resolveWithinWorkspace,
-  visionPortOf,
   type AgentConfig,
+  type AgentDefinition,
   type ExpertSource,
+  type GeneratedImageBytes,
+  type ImageDescribeCall,
+  type ImageGenerateCall,
   type InputResponder,
+  type LoadedExpertPackage,
   type WorkspaceContext,
 } from '@topos/core';
 import {
   APP_THEME_CONFIG_KEY,
   MAX_HERO_BYTES,
-  appThemePromptFlags,
   appThemeToolExtension,
   type AppThemeConfig,
   type HeroSource,
@@ -51,7 +56,6 @@ import {
 import { MEMORY_CONFIG_KEY, MEMORY_PROMPT_FLAG, memoryToolExtension } from '@topos/plugin-memory';
 import {
   SKILL_CONFIG_KEY,
-  skillCatalogOf,
   skillPromptFlags,
   skillPromptVars,
   skillToolExtension,
@@ -68,8 +72,7 @@ import {
 import {
   TEAM_ADMIN_CONFIG_KEY,
   TEAM_CONFIG_KEY,
-  assertTeamExpertsExist,
-  parseTeamConfig,
+  assertTeamMembersExist,
   teamAgentExtension,
   teamPromptFlags,
   teamPromptVarsOf,
@@ -87,11 +90,16 @@ import {
   type WorkExecutorRegistry,
 } from '@topos/plugin-work';
 import {
-  VISION_CONFIG_KEY,
+  IMAGE_GENERATION_CONFIG_KEY,
+  IMAGE_GENERATION_MODEL_SLOT,
+  imageGenerationToolExtension,
+} from '@topos/plugin-image-generation';
+import {
+  IMAGE_UNDERSTANDING_CONFIG_KEY,
+  IMAGE_UNDERSTANDING_MODEL_SLOT,
+  imageUnderstandingToolExtension,
   mediaTypeOf,
-  visionPromptFlags,
-  visionToolExtension,
-} from '@topos/plugin-vision';
+} from '@topos/plugin-image-understanding';
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
@@ -106,8 +114,9 @@ import {
 import { expertSkillContributionsOf } from './expert-package-skills.js';
 import { HostError } from './errors.js';
 import { capabilityEnabledSet, type ToposHost } from './host.js';
-import { readSessionTeam, writeSessionTeam } from './session-team.js';
-import { teamSourceOf } from './team-source.js';
+import { readSessionSummon, writeSessionSummon, type SummonRef } from './session-team.js';
+import { assertSummonCapable, summonedPackageOf } from './summon.js';
+import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
 import type { ModelProfile } from './types.js';
 import { workRuntimeFor, type WorkRuntimeInput } from './work-runtime.js';
 import type { WorkRuntime } from './work-executors.js';
@@ -136,20 +145,31 @@ export const DEFAULT_TURN_BUDGET = 3000;
  * 撞到端点拒收为止。用户实测报的「core 里面的 context 没有被接入」，根子就是这一条。
  * 「开箱即用」在这里的含义很具体：不配任何东西也得说得出一句"快满了"。
  *
- * ## 为什么是 128K 而不是别的数
+ * ## 为什么从 128K 抬到 1M
  *
- * 判据是**猜低比猜高安全**——这个数只驱动提醒（见下），猜低的代价是提醒来得早
- * （一条带着"这是猜的"的提醒），猜高的代价是提醒根本不来，与今天一模一样。
+ * **这一栏原来的论证是「猜低比猜高安全」，那条判据在今天不成立了**，理由不是它算错，
+ * 是它默认的那个世界变了：当时 128K 取的是「托管兼容端点的下界」，而现在主流一档
+ * 已经是 200K–1M（本仓自己的开发就跑在 1M 上）。
  *
- * 128K 是当下**托管兼容端点的下界而非中位数**：Llama 3.3、Qwen2.5-Coder 一档就是
- * 128K，DeepSeek 与 Qwen 的新版本、Claude、GPT 系全都在它之上（多数远在其上）。
- * 取下界因此在绝大多数机器上是低估，方向正确。
+ * 一个 128K 的假定值放在一台 1M 的模型上，**提醒会在真实用量走到 13% 时就响**。
+ * 而"提醒来得早"的代价并不像原来写的那样只是"早一点"——**一条在 13% 就响、且每次
+ * 都响的提醒，会把用户训练成无视它**，那比没有提醒更彻底地毁掉这块功能：真正快满的
+ * 那一次，他也不会看。
  *
- * **它对本地端点仍然偏高**：Ollama 一类的 `num_ctx` 缺省只有几千 token，那种部署上
- * 这条提醒会来得太晚。这是一个已知的、说得出口的缺口——它的正解是把窗口填进档案，
- * 而那条附注说的正是这句话。
+ * ## 猜高的代价，如实写在这里
+ *
+ * 端点真的只有 128K（DeepSeek、Qwen 一档）或几千（Ollama 的 `num_ctx` 缺省）时，
+ * **这条提醒会来得太晚或根本不来**——退回这块功能存在之前的状态：一路撞到端点拒收。
+ * 这是一次明知的取舍，不是疏漏。
+ *
+ * 它之所以可接受，是因为**这个数永远不驱动压缩**（见下面 `mode` 那一行：`assumed`
+ * 一档恒 `notify`）。猜高只会少一条警告，不会让任何人的真实对话被照着一个假数折叠。
+ * 两种错的方向在这一点上不对称，而不对称的那一侧决定了该往哪边猜。
+ *
+ * **正解始终是把窗口填进模型档案**（设置 → 模型 → 上下文窗口），填了就走
+ * `limitSource: 'configured'`，这个数一次都不会被用到。
  */
-export const ASSUMED_CONTEXT_WINDOW = 131_072;
+export const ASSUMED_CONTEXT_WINDOW = 1_000_000;
 
 /**
  * 上下文管理装不装、怎么装。**现在总是装**，分岔在上限是谁给的。
@@ -275,20 +295,21 @@ interface WiringFacts {
    */
   readonly teamAdmin: boolean;
   /**
-   * 视觉端口。**没指定"给看图用的那个模型档案"就是 `undefined`**，整块不装。
+   * 识图那一次外发。**这一块没被指派模型档案就是 `undefined`**，整块不装。
    *
-   * 它**刻意不进 `CAPABILITY_BLOCKS`**：那张表管的是「缺省全开、用户可以关掉」的能力块，
-   * 而视觉的缺省是**关**，开关早就在设置 → 模型那一屏上（指定/取消指定视觉档案）。
-   * 再给一个开关，就有了两个都能让 `image_describe` 消失的地方，而界面上没有任何一处
-   * 说得出这次是哪一个在起作用。
+   * **与下面那一格是两回事**，不是同一个端口的两半：能识图的模型一般也能生图不成立，
+   * 而且识图只读、生图会写盘。它们从前同住一个 `vision` 字段，于是插件页上只有一行
+   * 「图像理解与生成」，一个只配了看图的用户看到「已启用」而生图工具不在模型手里。
    */
-  readonly vision: ReturnType<typeof visionPortOf>;
+  readonly imageUnderstanding: ((input: ImageDescribeCall) => Promise<string>) | undefined;
+  /** 生图那一次外发。判据与上面那格逐条同构，读的是**另一个绑定键**。 */
+  readonly imageGeneration:
+    ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
   /**
    * 桌面外观这一块装不装。
    *
-   * **它进了 `CAPABILITY_BLOCKS`**（与 `@topos/plugin-vision` 刻意不进相反），
-   * 理由写在那张表上：视觉的开关早就在「设置 → 模型」那一屏，再给一个就有了两个
-   * 都能让 `image_describe` 消失的地方；而外观在本轮之前**只有一个环境变量**
+   * **它进了 `CAPABILITY_BLOCKS`**，与图像那两块一样。理由写在那张表上：
+   * 外观在本轮之前**只有一个环境变量**
    * （`TOPOS_DESKTOP_THEME`），也就是说桌面客户端的用户事实上关不掉它——他不会去
    * 设环境变量。`capabilityStatesOf` 的优先级（钉死 > 环境变量 > 用户偏好 > 缺省开）
    * 正是为这种「部署方拨过就锁死、没拨过用户说了算」设计的，界面上还说得出 `lockedBy`。
@@ -318,6 +339,40 @@ interface WiringFacts {
    * 这条改动一个字节的行为都没变。
    */
   readonly skills: SkillSource;
+  /**
+   * 专家包带来的那些**正文**，按专家名索引（`agents/<name>.md` 的整篇）。
+   *
+   * 与 `experts` 分开是因为它们进的是 `AgentConfig` 上完全不同的两处：那一份答
+   * 「以什么身份去干」（工具面 / 模式 / 档位），这一份答「它是谁、它怎么干活」，
+   * 而后者**进不了 `ExpertConfig`**——core 的 `expert/types.ts` 那条：配置是数据不是
+   * 代码。少了它，派出去的专家用的仍是这个宿主的人格（`05-persona.md` 那节），
+   * 而**没有任何一处会报错**。
+   */
+  readonly expertDefinitions: ReadonlyMap<string, AgentDefinition>;
+  /**
+   * **被召唤那一位的正文**（`topos-expert-market` D4 / 第 8 步）。
+   *
+   * 它进的是 `AgentConfig.expert.definition`，最终由 core 的 `overridesOf` →
+   * `personaOverrideOf` → `applySectionOverrides` 把 `persona` 那一节**整个换掉**。
+   *
+   * 与 `expertDefinitions` 分开不是形式：那一张表答的是「模型派 X 出去时 X 是谁」，
+   * 按名字查；这一份答的是「**这一段对话**是谁在说话」，按会话状态查。两条路的供给
+   * 方不同——打通子代理那一轮并没有顺带打通召唤，因为那个会话字段当时只有一种取值。
+   *
+   * 没召唤时是 `undefined`，那一轮的提示词与这条改动之前逐字相同。
+   */
+  readonly persona?: AgentDefinition | undefined;
+}
+
+/**
+ * 这一轮带着谁，以及那个人是不是一个**专家包**。
+ *
+ * 两问一次答完，因为它们必须看同一份包清单：分两次问的话，「技能跟着谁走」与
+ * 「人格换成谁」会各查一遍，而两次之间插进一轮插件重载就能让它们分岔。
+ */
+interface SummonFacts {
+  readonly ref: SummonRef | undefined;
+  readonly persona: AgentDefinition | undefined;
 }
 
 async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
@@ -351,54 +406,110 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     await kernelPluginExpertsOf(input.host),
   );
   /*
-   * **自带技能跟着主人走**（第 5 步）。「这一段带着谁」读的是会话上那一个字段
-   * （`session-team.ts`）——第 8 步的裁决正是「召唤与团队互斥，落在同一个字段上」，
-   * 因此这里读它不是占位，而是那个字段此刻的全部含义。
-   *
-   * 没召唤 / 召唤的那位不带技能时，`skillsFollowingSummon` **原样返回**入参那个
-   * 来源：这台机器上的行为与这条改动之前逐字相同。
+   * **专家包与它们的正文只取一次**：`kernelExpertPackagesOf` 与上面那两问走同一个
+   * 承诺，因此这里不会多起一遍 `import()`、也不会多问一次授信。
    */
-  const summoned = await readSessionTeam(input.workspace, input.sessionId, input.host.env);
+  const packages = await kernelExpertPackagesOf(input.host);
+  const summon = await summonOf(input, packages);
+  /*
+   * **带着一个专家团、而派活那一块关着时，这一轮不跑。**
+   *
+   * 闸在 `summon.select` 上已经有一道，但那道只管「召唤那一刻」——先召唤、后去插件页
+   * 关掉，同一个洞换个时序又开：会话里躺着团队引用，下面这行 `enabled.has('team')`
+   * 判否，于是**主理人正文照样装进提示词、团队运行时却是 `undefined`**，模型读着
+   * 一份派不动人的团章跑完一整轮，只在正文里道个歉（用户实测到的正是这一句）。
+   *
+   * 放在这里而不是 `teamRuntimeOf` 里面：那个函数只在这一块**开着**时才被调，
+   * 闸放进去永远不会响——这一行就是第一版写错的地方。
+   */
+  await assertSummonCapable(input.host, summon.ref);
   return {
     experts,
+    expertDefinitions: expertDefinitionsOf(packages),
+    ...(summon.persona === undefined ? {} : { persona: summon.persona }),
+    /*
+     * **自带技能跟着主人走**（第 5 步）。
+     *
+     * 递下去的是**包 id**（`summon.ref.id`），不是团队名——命名空间就是包 id
+     * （`expert-package-skills.ts`），而这条链此前恒空转正是因为这里递的是团队名：
+     * 两个名字空间，那个 filter 永远为空，32 份自带技能正文一条都进不了模型。
+     * **它空转时不报错**，所以判据只能落在模型收到的那份清单上（`summon-wire.test.ts`）。
+     *
+     * 没召唤 / 召唤的那位不带技能时，`skillsFollowingSummon` **原样返回**入参那个
+     * 来源：这台机器上的行为与这条改动之前逐字相同。
+     */
     skills: skillsFollowingSummon(
       workspaceSkillSource(input.workspace),
-      expertSkillContributionsOf(await kernelExpertPackagesOf(input.host)),
-      summoned,
+      expertSkillContributionsOf(packages),
+      summon.ref?.id,
     ),
     work: enabled.has('work'),
     workflow: enabled.has('workflow'),
     subagent: enabled.has('subagent'),
     /*
-     * 团队还多一层：块开着**且**这次会话真的点了名。关掉这一块时连管理面
-     * （`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
+     * 团队还多三层：块开着、这次会话真的点了名、**且点的是一个团队**。关掉这一块时
+     * 连管理面（`team_create` / `expert_create`）也不装——只关黑板、留着管理面的话，
      * 用户会得到一个"召集得出团队、但它一个字都写不进黑板"的组合。
+     *
+     * **召唤了一位专家时这里必然是 `undefined`**，而那不是一次判断：那个会话字段
+     * 只有一个位置（`session-team.ts`），`teamRefOf` 拿不到团队引用就没有团队。
      */
-    team: enabled.has('team')
-      ? await teamOf(input.host, input.workspace, input.sessionId, experts)
-      : undefined,
+    team: enabled.has('team') ? await teamRuntimeOf(input, summon, experts) : undefined,
     teamAdmin: enabled.has('team'),
     /*
-     * 视觉的凭据与端点来自**用户单独指定的那两格模型档案**（`config.json` 的
-     * `models.visionId` 与 `models.imageGenId`，两个宿主共读同一份）。端口由 core 造，
+     * 两块图像能力的凭据与端点来自**用户在「插件」页上为各自指派的那个模型档案**
+     * （`config.json` 的 `models.bindings`，两个宿主共读同一份）。外发由 core 造，
      * 因为命令行那边要的是逐字相同的一份——同一件事两份实现然后漂移，是本仓反复吃亏
-     * 的形态。**两格各配各的**：能识图的模型一般也能生图不成立，端口按哪一格配了
-     * 决定有哪个方法，插件再按方法决定装哪件工具。
+     * 的形态。**两块各配各的**：能识图的模型一般也能生图不成立，指派了哪一块就装
+     * 哪一件工具。
+     *
+     * **绑定键从插件包引，不抄字面量**：抄错一个字的后果是那一块安静地不装。
      *
      * **中止信号在这里闭进去**：工具面拿不到它（`ToolContext` 上没有），不给的后果是
      * 用户按下停止之后，一次生图仍要跑完几十秒。
      *
      * **每次装配读一次**，与能力块那份盘上偏好同一条纪律：本轮的工具表在
-     * `createAgent` 那一刻定死，用户中途在设置里换档案影响的是下一轮。
+     * `createAgent` 那一刻定死，用户中途换档案影响的是下一轮。
      *
-     * **这一块现在还多一道能力块开关**（`vision` 进了 `CAPABILITY_BLOCKS`）。两个
-     * 开关的分工在那张表上写着：这一道答"许不许用"，模型档案那一格答"用哪个模型"。
-     * 关掉即整块不装——端口造出来也没人接，索性连读都不读。
+     * **每一块还多一道能力块开关。** 两个开关的分工在能力块表上写着：这一道答
+     * "许不许用"，模型指派那一格答"用哪个模型"。关掉即整块不装——外发造出来也没人接。
      */
-    vision: enabled.has('vision')
-      ? visionPortOf(await readModelDoc(input.host.process.docs), { signal: input.signal })
-      : undefined,
+    ...(await imagePortsOf(input, enabled)),
     appTheme: enabled.has('app-theme'),
+  };
+}
+
+/**
+ * 图像那两块各自的外发。**读一次模型档案，答两个独立的问题。**
+ *
+ * 抽成一个函数而不是在 `factsOf` 里写两行，是因为**那份文档只该读一次**：读两次的话，
+ * 两块能力可能落在同一轮装配里的两份不同快照上——而那种不一致没有任何一处会报错。
+ *
+ * 每一块要过两道判定，缺一不可：
+ *
+ *  1. **能力块开着吗**（用户在「插件」页拨的那一下）；
+ *  2. **指派过模型档案吗**（同一张卡片上那个下拉）。
+ *
+ * 两道都过才有那件工具。它们在界面上分得开：前者答"许不许用"，后者答"用哪个模型"，
+ * 后者没过时能力卡片上明写「还差哪一步」（`needsConfig`）。
+ */
+async function imagePortsOf(
+  input: WiringInput,
+  enabled: ReadonlySet<string>,
+): Promise<{
+  readonly imageUnderstanding: ((input: ImageDescribeCall) => Promise<string>) | undefined;
+  readonly imageGeneration:
+    ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+}> {
+  const doc = await readModelDoc(input.host.process.docs);
+  const transport = { ...(input.signal === undefined ? {} : { signal: input.signal }) };
+  return {
+    imageUnderstanding: enabled.has('image-understanding')
+      ? imageDescriberFor(doc, IMAGE_UNDERSTANDING_MODEL_SLOT.key, transport)
+      : undefined,
+    imageGeneration: enabled.has('image-generation')
+      ? imageGeneratorFor(doc, IMAGE_GENERATION_MODEL_SLOT.key, transport)
+      : undefined,
   };
 }
 
@@ -498,6 +609,15 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
           [SUBAGENT_CONFIG_KEY]: {
             // **这次真正装上的那一份**（含插件贡献的），与下面那份清单同一个对象。
             experts: facts.experts,
+            /*
+             * **专家自己的那份正文递下去**（`topos-expert-market` 已知口子 ⑧）。
+             *
+             * 少这一行，一个专家包里的成员被派出去时用的仍是本宿主的
+             * `05-persona.md`（「你是 Topos，用户的智能管家」），而它自己那几百行
+             * 正文一个字都到不了模型——`agent-file.ts` / `personaOverrideOf` /
+             * `AgentConfig.expert.definition` 整条链因此曾经产线零调用者。
+             */
+            definitions: facts.expertDefinitions,
             lifecycleId: host.lifecycleId,
             newId: () => randomUUID(),
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
@@ -518,7 +638,14 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
       ? {
           [TEAM_ADMIN_CONFIG_KEY]: {
             teams: teamSourceOf(workspace),
-            select: (name: string) => writeSessionTeam(workspace, sessionId, name),
+            /*
+             * **这里只落状态，不另记一条留痕**（`summon-log.ts` 那条裁决）：
+             * 那条 `extension` 事件回答的是「**用户**召唤了谁」，而 `team_start` 是
+             * 模型自己的一次工具调用——它本来就以 `assistant.message` 的 `toolCalls`
+             * 加 `tool.result` 落在同一条日志里，再记一条只会让同一件事有两处记载。
+             */
+            select: (name: string) =>
+              writeSessionSummon(workspace, sessionId, { kind: 'team', id: name }),
           },
         }
       : {}),
@@ -544,15 +671,16 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
      */
     [SKILL_CONFIG_KEY]: { skills: facts.skills },
     /*
-     * **视觉：给了端口才装**。端口就是那个开关——`@topos/plugin-vision` 按端口上有哪几个
-     * 方法决定装哪几件工具，提示词标志读的也是同一个端口，因此工具面与提示词面不可能分岔。
-     *
-     * 端口上有哪几个方法，由用户在设置 → 模型里指定了哪几格决定（`visionId` /
-     * `imageGenId`）。只配了看图的机器上就只有 `image_describe`，提示词里也只有那一节；
-     * 两格都没配即整块不装。**不拿看图那个档案去顶生图**——那得到的是一件问了必然
-     * 失败的 `image_generate`，而模型会反复重试直到把步数耗光。
+     * **图像那两块：给了外发才装**，而且**各给各的**。只配了图像理解的机器上就只有
+     * `image_describe`。**不拿识图那个档案去顶生图**——那得到的是一件问了必然失败的
+     * `image_generate`，而模型会反复重试直到把步数耗光（用户实测「十四次调用」那一回）。
      */
-    ...(facts.vision === undefined ? {} : { [VISION_CONFIG_KEY]: { port: facts.vision } }),
+    ...(facts.imageUnderstanding === undefined
+      ? {}
+      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: facts.imageUnderstanding } } }),
+    ...(facts.imageGeneration === undefined
+      ? {}
+      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: facts.imageGeneration } } }),
     /*
      * **桌面外观：这一块开着才装**。它此前是宿主的 `extraTools` 里两个互斥分支中的
      * 一个——而 `extraTools` 是一个字段，后写的把前一个整个盖掉，本文件真的为它栽过
@@ -576,16 +704,9 @@ function promptFlagsOf(
     ...artifactPromptFlags({ extensions }),
     ...skillPromptFlags({ extensions }),
     /*
-     * 视觉两节各一个标志，两条都从**同一个端口**算（`visionPromptFlags`）——
-     * 只配了看图的机器拿不到一段教它用 `image_generate` 的提示词。
+     * **视觉与外观没有标志，因为它们没有提示词节。** 两个包只注册工具，
+     * 「有什么可用」由模型自己从工具表里发现（见 `prompts.ts` 那张表末尾的说明）。
      */
-    ...visionPromptFlags({ extensions }),
-    /*
-     * 外观那一节。**从同一份配置算**（`appThemePromptFlags` 读的就是上面那个键），
-     * 因此提示词面与工具面不可能分岔——关掉这一块的机器上，模型既没有那四件工具，
-     * 也读不到一段教它换主题的话。
-     */
-    ...appThemePromptFlags({ extensions }),
     [WORK_PROMPT_FLAG]: facts.work,
     /*
      * 审批那一节跟着工作项走（它讲的是"需要审批的工作项怎么登记"），而它还要求
@@ -630,24 +751,37 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
   const facts = await wiringFactsOf(input);
   const extensions = extensionsOf(input, facts);
   /*
-   * **专家清单在这里算，然后经 `promptContext.vars` 递给子代理那一节。**
+   * **递进去的是两个数，不是两份名单。**
    *
-   * 它此前是 core 闭集里的一个变量（`promptVarsOf` 产出），而唯一插值到它的
-   * `66-subagent.md` 随子代理外置走了——闭集的判据是"core 自己 `prompts/` 里插值到的
-   * 那些"，节走了变量就得跟着走。清单本身仍由 core 的 `expertCatalogOf` 从工作区级的
-   * 专家来源算：那是工作区的资产，插件不认识工作区。
-   */
-  const expertCatalog = await expertCatalogOf(facts.experts);
-  /*
-   * **技能清单同理**：`56-skills.md` 是 `{{skillCatalog}}` 唯一的插值处，节随
-   * `@topos/plugin-skill` 走了，变量也跟着走。取的是**三层叠加的那一份**——
-   * 与 `skillToolExtension()` 这次真正装上的来源是同一个对象（插件按工作区记一份）。
+   * 这里从前算的是 `expertCatalogOf` / `skillCatalogOf` 的整份输出，然后整份进系统
+   * 提示词——实测专家那份 7,762 字符、技能那份 2,287 字符，两份加起来占整份系统提示词
+   * 的六成以上，而它们**每一轮请求都发**。判据是：**提示词里只留「不知道就会做错事」
+   * 的策略，「有什么可用」一律改成按需检索。** 名单改由工具按需取
+   * （`subagent_experts`、以及不给 `name` 的 `Skill`）。
    *
-   * 漏递它**不响**：那一节照常渲染，清单被插件那句兜底话顶掉，模型于是
-   * "知道有技能这回事，但一个名字都看不到"。
+   * 留下报数是因为撤名单唯一真正的代价是"模型压根不去查"：一句不带数量、不带入口的
+   * 指针等于没有。两个数都从**这次真正装上的那份来源**数——专家那份是工作区级的资产
+   * （插件不认识工作区），技能那份是三层叠加后与 `skillToolExtension()` 同一个对象。
+   *
+   * 漏递它**不响**：那一节照常渲染，那一格被插件那句兜底话顶掉。
    */
-  const skillCatalog = await skillCatalogOf(facts.skills);
+  const expertCount = (await facts.experts.list()).length;
+  const skillCount = (await facts.skills.list()).length;
   return {
+    /*
+     * **被召唤那一位的正文**（`topos-expert-market` 第 8 步）。它由 core 的
+     * `overridesOf` → `personaOverrideOf` → `applySectionOverrides` 把 `persona`
+     * 那一节**整个换掉**，不是追加。
+     *
+     * **`toolNames` 刻意不填**（D4 边界①的裁决）：倾向「照用专家的 tools / mode」的
+     * 前提是专家**声明过**自己的工具面，而专家包的清单里刻意没有这一栏
+     * （`expert/roster.ts`：能在数据里写下自己的工具面，等于白名单不存在）。唯一
+     * 现成的那份 `EXPERT_PACKAGE_DEFAULTS` 自己写着它是**成员**的工具面（只读那一套）
+     * ——拿它裁被召唤的人，结果是「召唤了前端开发工程师之后写不了文件」，而用户在
+     * 提交时自己选的沙箱档位说的是另一回事，界面同样说不出为什么。
+     * 落点已经在这儿：清单里将来真有那一栏时，填的就是这个字段。
+     */
+    ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     toolExtensions: [
       ...(facts.work ? [workToolExtension()] : []),
       ...(facts.workflow
@@ -681,12 +815,13 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
        */
       blobReadToolExtension(),
       /*
-       * 视觉两件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
-       * 教它用 `image_describe` 却没有那个工具的提示词，而且**不响**。
+       * 图像那两块，**各一条**。必须与上面那两个配置键同进同出：只给键不给贡献，
+       * 模型手里就少一件工具，而**一处都不报错**。
        *
-       * 这里不再判一次"配没配视觉"：插件那一侧拿不到端口就返回空表，两处判定必然漂移。
+       * 这里不再判一次"配没配"：插件那一侧拿不到配置就返回空表，两处判定必然漂移。
        */
-      visionToolExtension(),
+      imageUnderstandingToolExtension(),
+      imageGenerationToolExtension(),
       /*
        * 外观四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
        * 教它用 `theme_apply` 却没有那个工具的提示词，而且**不响**。
@@ -720,54 +855,117 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
        * 重名闸保证不会被兜底值压掉。
        */
       vars: {
-        ...subagentPromptVars(expertCatalog),
+        ...subagentPromptVars(expertCount),
         ...teamPromptVarsOf({ extensions }),
-        ...skillPromptVars(skillCatalog),
+        ...skillPromptVars(skillCount),
       },
     },
   };
 }
 
 /**
+ * 这一轮带着谁，以及那个人的正文。
+ *
+ * 两件事一次答完（见 {@link SummonFacts}）。`persona` 只有召唤到一个**专家包**时才有
+ * ——`TEAM.md` 那一路今天没有主理人正文（`topos-expert-market` 已知口子 ⑭：同一个
+ * 团队在本仓有两份并行表示，各有对方没有的一半）。
+ *
+ * **召唤了一个包却对不上号时不静默**：`summon.select` 已经拒过一次不存在的 id，
+ * 走到这里还对不上只可能是那个包在两次之间被卸了。安静地退回宿主人格的现象是
+ * 「界面上挂着那枚芯片，模型收到的却是 Topos」——正是这条链最要防的那一类。
+ */
+async function summonOf(
+  input: WiringInput,
+  packages: readonly LoadedExpertPackage[],
+): Promise<SummonFacts> {
+  const ref = await readSessionSummon(input.workspace, input.sessionId, input.host.env);
+  const found = summonedPackageOf(packages, ref);
+  if (ref?.kind === 'expert' && found === undefined) {
+    throw new HostError(
+      'SUMMON_NOT_FOUND',
+      /*
+       * **下一步要指向能救这条会话的那个动作。**
+       *
+       * 此前第一顺位写的是「请在『专家』中改选一位」——顶层导航里没有叫「专家」的
+       * 地方（它是「插件」下的一个页签），而那一页上的召唤走的是 `onSummonTask`：
+       * 它**新建一条任务**，救不了用户手上这条已经坏掉的会话。真正能改这条会话的
+       * 是输入框 `+` 里那一档（`SummonPicker.tsx` 的「取消召唤」）。
+       */
+      `本会话已召唤专家 ${ref.id}，但该专家已不在本机上，因此无法继续。` +
+        '它多半来自一个已被移除的插件。' +
+        '请在输入框的「+ → 专家」中点「取消召唤」，本会话即可继续；' +
+        '若仍要用这位专家，请重新装回提供它的那个插件。',
+    );
+  }
+  return { ref, persona: found?.roster.lead };
+}
+
+/**
  * 这一轮带着哪个团队。
  *
- * **带哪个团队是会话级的**（`session-team.ts`）。环境变量退居初始值：它是进程级的，
+ * **带着谁是会话级的**（`session-team.ts`）。环境变量退居初始值：它是进程级的，
  * 一台机器上跑着的所有会话会一起换团队，而桌面端没有任何界面碰得到它。
+ *
+ * ## 团章取不到时**分两种情况**，这是本函数唯一的分支
+ *
+ * 专家包里的团（`expertType: team`）今天在 `teamSourceOf` 里没有对应物：它有主理人
+ * 与成员的正文，没有团章、黑板与编排权（`topos-expert-market` 已知口子 ⑭ 记的正是
+ * 这两份并行表示）。对它抛 `TEAM_NOT_FOUND` 是错的——它明明召唤成功了，人格也换上了。
+ *
+ * 于是判据是「**这次召唤有没有被别的东西满足**」：`persona` 有值即那半件事已经成了，
+ * 团章那一半今天没有，安静地不装是如实的降级；`persona` 也没有才是真的查无此团。
+ *
+ * **这条分支是向前兼容的**：格式统一之后 `teamSourceOf` 若开始把专家包的团也吐出来，
+ * `text` 不再是 `null`，两半会一起装上，本函数一个字都不用改。
  */
-async function teamOf(
-  host: ToposHost,
-  workspace: WorkspaceContext,
-  sessionId: string,
+async function teamRuntimeOf(
+  input: WiringInput,
+  summon: SummonFacts,
   /**
    * 校验成员身份用的那份来源。**必须是这次真正装上的那一个**（含插件贡献的），
    * 否则一个成员写着插件带来的专家名时会被判成"没有这个专家"，而它明明在。
    */
   experts: ExpertSource,
 ): Promise<TeamRuntimeConfig | undefined> {
-  const teamName = await readSessionTeam(workspace, sessionId, host.env);
-  if (teamName === undefined || teamName === '') {
+  if (summon.ref?.kind !== 'team') {
     return undefined;
   }
+  const { host, workspace } = input;
+  const teamName = summon.ref.id;
   const teams = teamSourceOf(workspace);
-  const text = await teams.load(teamName);
-  if (text === null) {
+  /*
+   * **来源现在吐 `TeamConfig`，不吐 `TEAM.md` 原文**（`plugin-team` 的 `TeamSource`）。
+   * 随仓预制的团队住在专家包里，它的团章是主理人的正文，而那份正文装不进 `TEAM.md`
+   * ——硬编一份文本表示就是把「同一个团队两份表示」又造回来（口子 ⑭）。
+   * 于是这里少一步 `parseTeamConfig`：怎么读出来是来源自己的事。
+   */
+  const config = await teams.load(teamName);
+  if (config === null) {
+    if (summon.persona !== undefined) {
+      return undefined;
+    }
     const available = await teams.list();
-    throw new HostError(
-      'TEAM_NOT_FOUND',
-      `没有名为 ${teamName} 的团队。${
-        available.length === 0
-          ? '这个工作区里一个团队都没有登记。'
-          : `已登记的是：${available.join(' / ')}。`
-      }`,
-    );
+    throw new HostError('TEAM_NOT_FOUND', teamNotFoundMessage(teamName, available));
   }
-  const config = parseTeamConfig(text, teamName);
-  // 引用了不存在的专家绝不能静默通过：召集出来的团队会少一个人，
-  // 而少的那个人负责的活会安静地没人干。
-  assertTeamExpertsExist(config, await experts.list());
+  /*
+   * 成员引用了不存在的专家绝不能静默通过：召集出来的团队会少一个人，而少的那个人
+   * 负责的活会安静地没人干。
+   *
+   * **不查团长**（`assertTeamMembersExist` 而不是 `assertTeamExpertsExist`）：专家团包
+   * 的团长是被召唤的那一位，`dispatchableOf` 刻意不把他放进 `ExpertSource`，拿他去查
+   * 必然查不到。完整那一条留给 `team_create`，理由整段写在那个函数上。
+   */
+  assertTeamMembersExist(config, await experts.list());
   return {
     actor: { team: teamName, role: 'leader' },
     config,
+    /*
+     * **成员执行体按名取专家用的就是这一份**（`TeamRuntimeConfig.experts`）。
+     * 交下去而不是让它自己去 `workspace.experts` 取：那一层不含插件与专家包贡献的
+     * 成员，于是「这个成员存不存在」在一次运行里会有两个答案——上面那句
+     * `assertTeamMembersExist` 放行、派活那一刻却报「没有这个专家」。
+     */
+    experts,
     // 在飞成员名册的**池子**：成员的中止信号由它给，不由本次运行给。
     members: host.members,
   };

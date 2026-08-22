@@ -44,7 +44,7 @@ import { AGENT_RUNTIMES_ENV, describeRuntimeInventory } from '../node/agent-env.
  * 顺序无所谓（静态那道闸两侧都排序后比较），但**每一行都要有一个真的用它的节**：
  * 多一个 = 上面第二条那个不响的形态，少一个 = `MISSING_VAR`。
  */
-export const PROMPT_VAR_NAMES = ['workspaceRoot', 'runtimeInventory'] as const;
+export const PROMPT_VAR_NAMES = ['workspaceRoot', 'runtimeInventory', 'today'] as const;
 
 export type PromptVarName = (typeof PROMPT_VAR_NAMES)[number];
 
@@ -80,6 +80,17 @@ export interface PromptVarSources {
    * "本次没拿到清单"，而不是编一份。
    */
   readonly env?: Readonly<Record<string, string>> | undefined;
+  /**
+   * 现在几点。**只用来算"今天是哪天"**。
+   *
+   * 存在的理由是模型**猜不出来**：它手上只有训练数据的截止时间，而那离现在可能
+   * 已经很远。实测形态——用户装了浏览器技能让它查资料，它按记忆里的年份去搜，
+   * 搜回来一堆两年前的东西，而整条链上没有一处报错。
+   *
+   * 走接缝而不是直接 `new Date()`：这一层是纯翻译，一旦自己去读挂钟，
+   * 「同一份输入装出同一份提示词」就不再成立，用例也没法钉住某一天。
+   */
+  readonly now?: (() => Date) | undefined;
 }
 
 /**
@@ -95,5 +106,17 @@ export function promptVarsOf(sources: PromptVarSources): PromptVars {
   return {
     workspaceRoot: sources.workspaceRoot,
     runtimeInventory: describeRuntimeInventory(sources.env?.[AGENT_RUNTIMES_ENV]),
+    today: localDateOf((sources.now ?? (() => new Date()))()),
   };
+}
+
+/**
+ * `YYYY-MM-DD`，**按本机时区**。
+ *
+ * 不用 `toISOString().slice(0, 10)`：那给的是 UTC 那一天，东八区的深夜与西半球的
+ * 清晨都会差出一整天——而"今天"这件事上差一天，正是这个变量要治的病本身。
+ */
+function localDateOf(at: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${String(at.getFullYear())}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }

@@ -325,3 +325,19 @@
   height: 22px;
   padding: 0;
 }
+
+/*
+ * 折栏时那枚任务图标浮出来的列表。
+ *
+ * 宽度写死一档：浮层没有可依附的宽度（触发它的是一枚 32px 的图标），不给的话
+ * antd 会按内容撑——一条长任务名能把它拉到半屏。高度也封顶，任务多了自己滚，
+ * 而不是顶穿窗口。
+ */
+.collapsedTasks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 260px;
+  max-height: 60vh;
+  overflow-y: auto;
+}

@@ -68,7 +68,7 @@ export interface AppearancePort {
   write(patch: AppearanceSettings): void;
 }
 
-/** 一张图的字节与它的媒体类型。与 `@topos/plugin-vision` 的 `ImageBytes` 同形，刻意不共享类型：两个包之间没有依赖，共享一个类型就得造一条。 */
+/** 一张图的字节与它的媒体类型。与图像那两个插件包的 `ImageBytes` 同形，刻意不共享类型：包与包之间没有依赖，共享一个类型就得造一条。 */
 export interface HeroImage {
   readonly bytes: Uint8Array;
   readonly mediaType: string;

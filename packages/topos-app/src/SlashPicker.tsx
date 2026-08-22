@@ -19,8 +19,15 @@ function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
   if (kind === 'expert') {
     return expertIdentityOf(id);
   }
-  if (kind === 'team') {
+  if (kind === 'team' || kind === 'summon-team') {
     return { label: id, tone: 'teal', icon: 'users-round' };
+  }
+  /*
+   * **召唤得动的专家没有头像**（D3 那条文件服务推后了），落回既有那套「按名字哈希
+   * 取色 + 图标」。一个专家因为没有头像就整行不渲染，是把装饰当成了必需。
+   */
+  if (kind === 'summon-expert') {
+    return { label: id, tone: toneOfName(id), icon: 'bot' };
   }
   return { label: id, tone: toneOfName(id), icon: 'puzzle' };
 }
@@ -31,6 +38,8 @@ function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
  */
 const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
   { kind: 'skill', name: 'skills' },
+  { kind: 'summon-expert', name: 'summon-experts' },
+  { kind: 'summon-team', name: 'summon-teams' },
   { kind: 'expert', name: 'experts' },
   { kind: 'team', name: 'teams' },
 ];

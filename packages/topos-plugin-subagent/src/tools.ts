@@ -1,5 +1,5 @@
 /**
- * 子代理的模型工具面：`subagent_start` / `subagent_ask` / `subagent_wait`。
+ * 子代理的模型工具面：`subagent_start` / `subagent_ask` / `subagent_wait` / `subagent_experts`。
  *
  * **判据只有一条——输入输出比超过十比一才值得。** 这句话必须写进工具描述里让模型看见：
  * 为并行而并行不划算，子代理没有主上下文，方向做错的返工比省下的时间更贵。
@@ -9,15 +9,34 @@
  * 标了「本层可并行」的父项把它们收进去——本模块**显式建这个容器项**，
  * 而不是让账本层偷偷去放松树的不变量。容器是一条真实、可见、可审计的工作项，
  * 模型与用户在树上都看得到它。
+ *
+ * 另一处：**两个"点名"入口都必须先确认那个名字/标识存在，再动手。** `subagent_start`
+ * 的专家名与 `subagent_wait` 的子代理标识从前都是"照单收下"，各自变成一种假成功
+ * （前者返回「已起子代理」并在树上留下一条从没跑起来的失败记录，后者返回「没有在飞的
+ * 子代理」而真正派出去的那位还在跑）。两条的理由分别写在 `SubagentToolsOptions.resolveExpert`
+ * 与 `unknownIdProblem` 上。
  */
-import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
+import {
+  ExpertError,
+  expertCatalogOf,
+  type ExpertSource,
+  type ResolvedExpert,
+  type Tool,
+  type ToolInputSchema,
+  type ToolResult,
+} from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
 import { isTerminalStatus, type WorkItem, type WorkStore } from '@topos/plugin-work';
 
 import type { SubagentRegistry } from './registry.js';
 import { SubagentError, subagentParamsOf, type SubagentMode } from './types.js';
 
-export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_ask', 'subagent_wait'] as const;
+export const SUBAGENT_TOOL_NAMES = [
+  'subagent_start',
+  'subagent_ask',
+  'subagent_wait',
+  'subagent_experts',
+] as const;
 export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 
 /** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
@@ -47,6 +66,38 @@ export interface SubagentToolsOptions {
   readonly work: WorkStore;
   /** 子代理标识的生成。**由调用方给**：本模块不依赖 `node:crypto`。 */
   readonly newId: () => string;
+  /**
+   * 专家来源。`subagent_experts` 按它列清单。
+   *
+   * **与 `SubagentSuiteConfig.experts` 必须是同一个对象**：清单与解析各读一份的话，
+   * 模型会拿到一份"清单里有、派不出去"的名单，而两处都不报错。
+   */
+  readonly experts: ExpertSource;
+  /**
+   * 专家解析。`subagent_start` 在**建任何东西之前**先 await 一次。
+   *
+   * ## 为什么它必须在这一层，而不是留给账本
+   *
+   * 专家配置从盘上读（异步），而 `SubagentLauncher` 是同步的（`(spec) => SubagentLaunch`）。
+   * 于是解析只能发生在 `launch().done` 那个已经起跑的异步体里——而那时工作项早就建好、
+   * 工具也早就返回 `ok:true` 了。实测形态：拼错一个名字得到「已起子代理 #…」，真相
+   * 一整轮之后随失败报告回来，树上还留着一条**从来没跑起来过**的 `failed` 记录。
+   *
+   * 把这一步提到工具面，三件事同时成立：当场失败、报错自带可选项（`resolveExpert` 本来
+   * 就把可选项写在 `expert-not-found` 里）、以及**一条工作项都不落**。
+   *
+   * ## 代价：零次额外读盘
+   *
+   * **必须与起子代理时用的是同一个解析器**（`suite.ts` 的 `expertResolver` 按名缓存
+   * `Promise`）。同一个的话，这一次 await 之后 `launchOne` 拿到的是同一个已完成的
+   * `Promise`，多出来的开销是一次 Map 查表；各给一份的话，同一份配置读两遍，
+   * 而两遍之间用户改了文件就会出现"查得过、派不出去"。
+   *
+   * **不做成可选**：缺省即跳过校验，等于把这个缺陷改成"某些装配下还在"，而那种
+   * 半成立的修复没有任何地方报得出来（`resolveExpert` 自己的 `knownToolNames` 上
+   * 写着同一条理由）。
+   */
+  readonly resolveExpert: (name: string) => Promise<ResolvedExpert>;
 }
 
 const START_SCHEMA: ToolInputSchema = {
@@ -297,7 +348,47 @@ function failureOf(error: unknown): ToolResult {
     // 结构化的码写进正文：模型看得见的只有正文，而它正是要据此改道的人。
     return toolFailure('invalid-input', `${error.code}：${error.message}`);
   }
+  /*
+   * **专家解析的失败也走返回值通道**，与上面同规矩：这一类里最常见的
+   * `expert-not-found` 自带可选项，而抛出去的话模型一个字都读不到——它看得见的只有正文。
+   */
+  if (error instanceof ExpertError) {
+    return toolFailure('invalid-input', `${error.code}：${error.message}`);
+  }
   throw error;
+}
+
+const EXPERTS_SCHEMA: ToolInputSchema = { properties: {}, required: [], type: 'object' };
+
+/**
+ * 「有谁可派」。
+ *
+ * ## 为什么这是一个工具，而不是提示词里的一段名单
+ *
+ * 名单曾经整份写在 `66-subagent.md` 的 `{{expertCatalog}}` 里，也就是**每一轮请求都发**
+ * ——实测随仓那 35 位吐 7,762 字符，占整份系统提示词的四成以上，而绝大多数轮次一个
+ * 专家都不派。判据是：**系统提示词里只留「不知道就会做错事」的策略，「有什么可用」
+ * 一律改成按需检索。** 那一节留下的那句指针说得出有多少位、以及用哪个工具查。
+ *
+ * ## 为什么不复用 `subagent_start` 的报错
+ *
+ * 拼错名字那条路要先猜一个名字，而这里要答的是"不知道任何名字时怎么办"。
+ *
+ * **那条路本身已经修好了**（`resolveExpert` 提到建容器之前，可选项当场就在返回值里，
+ * 树上也不再落一条从没跑起来的失败记录），但它仍然只是一条**确认**的路：前提是
+ * 手里先有一个名字。发现要的是"不必先知道任何名字"，两件事不互相替代。
+ */
+function expertsTool(options: SubagentToolsOptions): Tool {
+  return {
+    description:
+      '列出可派的专家：名字 + 各自的适用时机。**派之前先查这一份**——' +
+      '系统提示词里没有这份名单，而 expert 必须逐字照抄清单里的名字。',
+    inputSchema: EXPERTS_SCHEMA,
+    name: 'subagent_experts',
+    async execute(): Promise<ToolResult> {
+      return { ok: true, output: await expertCatalogOf(options.experts) };
+    },
+  };
 }
 
 function startTool(options: SubagentToolsOptions): Tool {
@@ -322,6 +413,15 @@ function startTool(options: SubagentToolsOptions): Tool {
       const retryOf = rawRetry === undefined || rawRetry === '' ? undefined : rawRetry;
 
       try {
+        /*
+         * **专家名先解析，再谈别的。** 这是本工具里唯一一处"看似可以推迟、实际不能推迟"
+         * 的判定：推迟一步，模型拿到的就是一条 `ok:true`，而它从来没被派出去过
+         * （理由与代价见 `SubagentToolsOptions.resolveExpert`）。
+         *
+         * 排在重发判定之前：拼错名字是这两者里更常见、也更早就该拦下的那一个，
+         * 而两条路都要求"一条工作项都不落"，谁先谁后不影响那个后置条件。
+         */
+        await options.resolveExpert(expert);
         // **判在建容器之前**：指错了标识或者已经试到头时，一条容器项都不该被建出来。
         const rejected =
           retryOf === undefined ? undefined : await retryProblem(options.work, retryOf);
@@ -387,6 +487,35 @@ function askTool(options: SubagentToolsOptions): Tool {
 }
 
 /**
+ * 点名等的那个标识**存不存在**。返回一句拒绝理由，或 `undefined` 表示可以等。
+ *
+ * ## 为什么这一条必须判
+ *
+ * `waitFor` 按 `ids.includes(id)` 过滤在飞的那批，打错标识过出来的是空集，于是等待
+ * 当场返回、工具报「没有在飞的子代理」——而真正派出去的那一位还在跑。这是与
+ * `subagent_start` 拼错专家名**同一族**的假成功：模型问的是 A，得到的是关于 B 的
+ * 一句真话，而它读到那句话的合理动作正是收尾。这一轮于是在专家说话之前结束。
+ *
+ * **判据落在账本上，不落在"本进程还握着谁"上**：后者只答得出"在不在飞"，而
+ * 「它已经回来了」与「根本没有这个人」是两件事——合成一句，模型会对着一个其实已经
+ * 收尾的子代理反复改标识。
+ */
+async function unknownIdProblem(
+  registry: SubagentRegistry,
+  id: string,
+): Promise<string | undefined> {
+  if ((await registry.descendants()).some((record) => record.id === id)) {
+    return undefined;
+  }
+  const flying = registry.list().map((one) => one.id);
+  return (
+    `没有标识为 ${id} 的子代理。` +
+    `${flying.length === 0 ? '当前也没有任何子代理在飞。' : `当前在飞的是：${flying.join('、')}。`}` +
+    '点名要用 subagent_start 返回的那个标识；不点名就是等当前在飞的全部。'
+  );
+}
+
+/**
  * 等在飞的子代理回来。
  *
  * **不返回报告正文**：正文只走「收件箱 → 下一步步首」那一条路
@@ -401,11 +530,15 @@ function waitTool(options: SubagentToolsOptions): Tool {
     inputSchema: WAIT_SCHEMA,
     name: 'subagent_wait',
     async execute(input: unknown): Promise<ToolResult> {
-      const id = stringField(input, 'id');
+      const raw = stringField(input, 'id');
+      const id = raw === undefined || raw === '' ? undefined : raw;
       try {
-        const waited = await options.registry.waitFor(
-          id === undefined || id === '' ? undefined : [id],
-        );
+        // **点名之前先确认那个人存在**，理由见 `unknownIdProblem`。
+        const unknown = id === undefined ? undefined : await unknownIdProblem(options.registry, id);
+        if (unknown !== undefined) {
+          return toolFailure('invalid-input', unknown);
+        }
+        const waited = await options.registry.waitFor(id === undefined ? undefined : [id]);
         if (waited.length === 0) {
           return { ok: true, output: '没有在飞的子代理。' };
         }
@@ -423,5 +556,5 @@ function waitTool(options: SubagentToolsOptions): Tool {
 }
 
 export function createSubagentTools(options: SubagentToolsOptions): readonly Tool[] {
-  return [startTool(options), askTool(options), waitTool(options)];
+  return [startTool(options), askTool(options), waitTool(options), expertsTool(options)];
 }

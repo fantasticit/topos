@@ -4,6 +4,10 @@
  * 从 `host.ts` 分出来是因为那份文件已到有效行上限，而这一块本来就自成一件事——
  * 它只认环境变量，不认宿主实例。
  */
+import type { ModelBindingSlot } from '@topos/core';
+import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
+import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
+
 /**
  * 可选能力的开关：**缺省全开**，显式关掉才关。
  *
@@ -106,17 +110,16 @@ export interface CapabilityBlock {
   /** 停不了的理由。**有值即界面不给开关**，理由要摆给用户看。 */
   readonly pinned?: string | undefined;
   /**
-   * 光开着还不够用时，**还缺的那件事**该怎么说。
+   * **这一块要用哪几个模型**，由提供它的那个插件包声明（`models: [XXX_MODEL_SLOT]`）。
    *
-   * 它与 `pinned` / `lockedBy` 是三件不同的事，别混：那两个回答"这一格能不能拨"，
-   * 这一个回答"拨到开了之后，能力是不是真的在"。今天只有视觉这一块需要它——它的
-   * 工具由**模型档案**决定（指定了视觉档案才有 `image_describe`，指定了生图档案
-   * 才有 `image_generate`），开关只管许不许用。
+   * 引插件导出的那个常量，**不许抄字面量**：抄错一个字的后果是用户在界面上把模型
+   * 指派给了甲，而装配去读乙——能力页显示「已配置」，工具却始终不在模型手里。
    *
-   * **有它才有资格给这一格开关**：视觉此前被挡在这张表外，理由正是"两个开关都能
-   * 让工具消失而界面说不出是哪一个"。这个字段就是那句"说得出"。
+   * 有槽而槽没绑时，`capabilityStatesOf` 自动生成那句「拨到开了，为什么还是没生效」
+   * （从前那是每块能力手写的一个 `needsConfig` 字符串）。于是再加一块要模型的能力，
+   * 这句话自动就有了，而不是等着谁想起来写。
    */
-  readonly needsConfig?: string | undefined;
+  readonly models?: readonly ModelBindingSlot[] | undefined;
 }
 
 /**
@@ -153,37 +156,32 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
     id: 'memory',
     packageName: '@topos/plugin-memory',
     requires: Object.freeze([]),
-    pinned: '桌面客户端的用户期待「上次说过的事这次还记得」，那是这个宿主的产品形态本身。',
+    pinned: '桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。',
   }),
   Object.freeze({
     id: 'context',
     packageName: '@topos/plugin-context',
     requires: Object.freeze([]),
     pinned:
-      '溢出回读（blob_read）跟着它走，而溢出默认装上——关掉它，一次 yes 就能把上下文撑爆。' +
-      '「要不要自动压缩」是单独一档，不必再来一个。',
+      '超长内容的转存与回读依赖此项，而转存默认启用。停用后，一次较大的工具输出即可占满' +
+      '上下文并导致会话中断。是否自动压缩上下文是另一项独立设置，不由此项控制。',
   }),
   Object.freeze({
     id: 'artifact',
     packageName: '@topos/plugin-artifact',
     requires: Object.freeze([]),
-    pinned: '产出卡片、资料库面板与 library.* 那几条 RPC 全建立在它上面。',
+    pinned: '对话中的产物卡片与「资料库」页均依赖此项，停用后这两处将没有任何内容可显示。',
   }),
   Object.freeze({
     id: 'skill',
     packageName: '@topos/plugin-skill',
     requires: Object.freeze([]),
-    pinned: '「安装技能」界面、skill.* 那几条 RPC 与模型手里的 Skill 说的是同一件事。',
+    pinned: '「插件 → 技能」、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。',
   }),
   /*
-   * **桌面外观。它该进这张表，而 `@topos/plugin-vision` 刻意不进——差别在于「今天有
-   * 几个开关」。**
+   * **桌面外观。**
    *
-   * 视觉的开关早就在「设置 → 模型」那一屏（指定 / 取消指定视觉档案）。再给它一格，
-   * 就有了两个都能让 `image_describe` 消失的地方，而界面上没有任何一处说得出这次是
-   * 哪一个在起作用——那是不该造出来的歧义。
-   *
-   * 外观在本轮之前**只有 `TOPOS_DESKTOP_THEME` 一个环境变量**，也就是说桌面客户端的
+   * 它在本轮之前**只有 `TOPOS_DESKTOP_THEME` 一个环境变量**，也就是说桌面客户端的
    * 用户事实上关不掉它：他不会去设环境变量。而这块能力的性质恰恰要求关得掉——它让
    * 模型改用户这台机器长什么样，是「我不想让它碰这个」最典型的那一类。
    *
@@ -202,29 +200,35 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
     requires: Object.freeze([]),
   }),
   /*
-   * **视觉。这一格此前刻意不给，现在给了——原来的顾虑由 `needsConfig` 解掉。**
+   * **图像理解与图像生成。这里从前是一格叫 `vision` 的，现在是两格。**
    *
-   * 不给的理由当初写得很清楚：视觉的开关早就在「设置 → 模型」那一屏（指定 / 取消指定
-   * 视觉与生图档案），再给一格就有**两个**都能让 `image_describe` 消失的地方，
-   * 而界面上没有任何一处说得出这次是哪一个在起作用。
+   * 一格表达不了两件事。「能识图的模型一般也能生图」不成立：Claude 全系不生图；
+   * GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点；只有 Gemini flash-image 那类
+   * 能在 chat 里直接出图。**能不能、哪个模型、哪个端点是三件各不相同的事**，加上一条
+   * 只有生图才有的——**它会往盘上写字节**，因此过 `guardWriteMode`，而识图不过。
    *
-   * 那个顾虑成立的前提是"界面说不出"。用户报的现象恰恰是它的反面：他在插件页上
-   * **找不到生图**，也没有任何一处告诉他该去哪儿找——不给开关并没有消除歧义，
-   * 只是把整块能力藏了起来。
+   * 合成一格的后果是用户报过的那个：那一格的「还差一件配置」只能写成「尚未指定视觉
+   * **或**生图模型」，于是一个只配了看图的人看到一行「已启用」，而 `image_generate`
+   * 不在模型手里，**没有任何一处说得出为什么**。
    *
-   * 现在两件事一起做：这一格照给，同时 `needsConfig` 让每一行都说得出自己缺什么。
-   * 于是那两个开关在界面上**分得开**：这一格答"许不许用"，模型档案那一格答
-   * "用哪个模型"，缺后者时这一行明写「已启用，但还没指定视觉/生图模型」。
+   * 这两格的 `needsConfig` 由 `capabilityStatesOf` 按「声明了模型槽、而槽没绑」自动生成，
+   * 不是手写字符串——于是再加一块要模型的能力时，那句话自动就有了。
    *
-   * **不 `pinned`**：关掉它之后界面一点都不空——那两件工具只是从模型手里消失，
-   * 用户自己在设置里照常指定档案。与 `artifact` / `skill` 那种「关掉等于把一半界面
-   * 变成空的」不是一回事。
+   * **不 `pinned`**：关掉之后界面一点都不空——那件工具只是从模型手里消失，用户照常在
+   * 这张卡片上指派模型。与 `artifact` / `skill` 那种「关掉等于把一半界面变成空的」
+   * 不是一回事。
    */
   Object.freeze({
-    id: 'vision',
-    packageName: '@topos/plugin-vision',
+    id: 'image-understanding',
+    packageName: '@topos/plugin-image-understanding',
     requires: Object.freeze([]),
-    needsConfig: '还没指定视觉 / 生图模型：到「设置 → 模型」里给一个档案点上，工具才会出现。',
+    models: Object.freeze([IMAGE_UNDERSTANDING_MODEL_SLOT]),
+  }),
+  Object.freeze({
+    id: 'image-generation',
+    packageName: '@topos/plugin-image-generation',
+    requires: Object.freeze([]),
+    models: Object.freeze([IMAGE_GENERATION_MODEL_SLOT]),
   }),
 ]);
 
@@ -249,6 +253,19 @@ export interface CapabilityState {
    * 为什么是关的"，这一个回答"拨到开了，为什么还是没生效"。
    */
   readonly needsConfig?: string | undefined;
+  /**
+   * 这一块要的模型，**以及它现在指到哪个档案**。界面据它在能力卡片上摆下拉。
+   *
+   * 有槽的块才有这个字段。`profileId` 为 `null` 即还没指派——那正是上面那句
+   * `needsConfig` 的来源。
+   */
+  readonly models?: readonly CapabilityModelBinding[] | undefined;
+}
+
+/** 一格模型槽在这一刻的处境：**要什么** + **现在指到哪**。 */
+export interface CapabilityModelBinding extends ModelBindingSlot {
+  /** 当前指派的档案 id。`null` = 还没指派。 */
+  readonly profileId: string | null;
 }
 
 export interface CapabilityResolution {
@@ -256,17 +273,57 @@ export interface CapabilityResolution {
   /** 用户在界面上停用过的那些（落盘在 `capability-state.ts`）。 */
   readonly disabled: ReadonlySet<string>;
   /**
-   * 已经配好了的那些块（今天只有 `vision`：指定过视觉或生图档案）。
+   * **模型指派表**：绑定键 → 档案 id（`ModelProfileDoc.bindings` 原样）。
    *
-   * **缺省当作"都没配"**：调用方不给这份事实时，带 `needsConfig` 的块会如实说
-   * "还差一件配置"。反过来（默认当作配好了）会让界面在真的没配时保持沉默，
-   * 而那正是用户报的那个形态——能力看着开着，工具却不在。
+   * **缺省当作"都没指派"**：调用方不给这份事实时，有模型槽的块会如实说"还差一件
+   * 配置"。反过来（默认当作配好了）会让界面在真的没配时保持沉默，而那正是用户报的
+   * 那个形态——能力看着开着，工具却不在。
+   *
+   * 这里收的是**一整张表**而不是「哪些块配好了」那种布尔集合：界面要在卡片上把
+   * 当前选中的那个档案显示出来，一个布尔说不出「选的是哪一个」。
    */
-  readonly configured?: ReadonlySet<string> | undefined;
+  readonly modelBindings?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
- * 这一轮八块各是什么处境。**唯一的判定处**——`run-wiring.ts` 与控制面 RPC 都读它。
+ * 这一块的模型槽现在各指到哪，以及**还差没差**。
+ *
+ * 「差」的判据是**任意一格没指派**：一块声明了两个模型的能力，只配了一个仍然跑不起来，
+ * 而那时界面必须还在说"还差一件配置"——否则又回到"看着开着、工具却不在"。
+ */
+function modelStateOf(
+  block: CapabilityBlock,
+  bindings: Readonly<Record<string, string>>,
+): { readonly models?: readonly CapabilityModelBinding[]; readonly missing: boolean } {
+  if (block.models === undefined || block.models.length === 0) {
+    return { missing: false };
+  }
+  const models = block.models.map((slot) => ({
+    ...slot,
+    profileId: bindings[slot.key] ?? null,
+  }));
+  return { models, missing: models.some((one) => one.profileId === null) };
+}
+
+/**
+ * 「拨到开了，为什么还是没生效」那句话。
+ *
+ * **算出来而不是每块手写一个字符串**：手写的那种在加第三块能力时会被忘掉，而漏掉的
+ * 现象是一行写着「已启用」的能力，模型手里却一件工具都没有，界面上一个字都不说。
+ *
+ * 三段齐全（`rules/user-facing-copy.md`）：发生了什么、为什么、下一步在界面上真实存在
+ * 的哪个位置——那个位置就是用户此刻正看着的这张卡片。
+ */
+function needsConfigTextOf(models: readonly CapabilityModelBinding[]): string {
+  const names = models
+    .filter((one) => one.profileId === null)
+    .map((one) => `「${one.label}」`)
+    .join('、');
+  return `尚未指定${names}，相应功能不会出现。请在本卡片中选择一个模型档案；若没有可选项，请先在「设置 → 模型」中添加。`;
+}
+
+/**
+ * 这一轮每一块各是什么处境。**唯一的判定处**——`run-wiring.ts` 与控制面 RPC 都读它。
  *
  * 优先级：**钉死 > 环境变量 > 用户偏好 > 缺省开**。环境变量显式拨过即锁死，
  * 因为那是部署方的决定；没拨过时缺省不算一次决定，用户说了算。两者混同的形态是
@@ -279,6 +336,7 @@ export function capabilityStatesOf(input: CapabilityResolution): readonly Capabi
     const locked = block.envKey === undefined ? undefined : input.env[block.envKey];
     const selfEnabled = selfEnabledOf(block, locked !== undefined, input);
     const blockedBy = block.requires.find((need) => !enabled.has(need));
+    const model = modelStateOf(block, input.modelBindings ?? {});
     const on = selfEnabled && blockedBy === undefined;
     if (on) {
       enabled.add(block.id);
@@ -294,12 +352,17 @@ export function capabilityStatesOf(input: CapabilityResolution): readonly Capabi
         ...(locked === undefined || block.envKey === undefined ? {} : { lockedBy: block.envKey }),
         ...(blockedBy === undefined || !selfEnabled ? {} : { blockedBy }),
         /*
-         * **只在这一块开着的时候才说**。关着的时候"还差一件配置"是句废话——用户先
-         * 要把它打开，而那句话会和 `pinned` / `blockedBy` 挤在同一行里互相矛盾。
+         * 模型槽**不论开关都摆出来**：用户得先看得见「这一块要一个模型」才知道去配它，
+         * 而卡片上的下拉正是配它的地方。关着的块照样配得了——下一轮打开就直接生效。
          */
-        ...(block.needsConfig === undefined || !on || input.configured?.has(block.id) === true
-          ? {}
-          : { needsConfig: block.needsConfig }),
+        ...(model.models === undefined ? {} : { models: model.models }),
+        /*
+         * **那句话只在这一块开着的时候才说**。关着的时候"还差一件配置"是句废话——
+         * 用户先要把它打开，而那句话会和 `pinned` / `blockedBy` 挤在同一行里互相矛盾。
+         */
+        ...(on && model.missing && model.models !== undefined
+          ? { needsConfig: needsConfigTextOf(model.models) }
+          : {}),
       }),
     );
   }

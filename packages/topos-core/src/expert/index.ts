@@ -50,7 +50,15 @@ export {
   type ExpertPackageManifest,
 } from './package.js';
 
+/*
+ * 清单的展示面。**必须转出去**：`@topos/plugin-team` 拿它把一个专家团包翻成
+ * `TeamConfig`（团名、给用户看的那句话、每一位的人名与职业），而 `TEAM.md` 退役之后
+ * 这是那些字段唯一的落点。为什么这一半现在产出，见 `package-display.ts` 的文件头。
+ */
+export type { ExpertPackageDisplay, ExpertPackagePerson } from './package-display.js';
+
 export {
+  expertPackageDefinitions,
   expertPackageSource,
   loadExpertRoster,
   type ExpertPackageDefaults,

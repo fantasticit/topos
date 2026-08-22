@@ -1,11 +1,11 @@
 import { Button, Tabs } from 'antd';
-import { Wrench } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { AssetKind } from './asset-commands.js';
+import type { DormantSkillsPort } from './use-dormant-skills.js';
 import { AssetEditor } from './AssetEditor.js';
 import { CatalogTools, SkillCatalog, catalogItemsOf } from './AssetCatalog.js';
-import type { CapabilityRow } from './live-state.js';
+import type { CapabilityRow, ListedModel } from './live-state.js';
 import { TeamCatalog } from './TeamCatalog.js';
 import { CapabilityPane } from './CapabilityPane.js';
 import { KernelPluginPane } from './KernelPluginPane.js';
@@ -14,6 +14,9 @@ import { PLUGIN_DEV_SKILL } from './plugin-dev.js';
 import { SkillInstaller } from './SkillInstaller.js';
 import type { InstallSkill } from './skill-install.js';
 import type { ListedAsset } from './live-state.js';
+import { SummonCatalogPane } from './SummonCatalog.js';
+import type { SummonPort } from './use-summon.js';
+import type { SummonCard, SummonRef } from './summon-catalog.js';
 import styles from './app-panes.module.css';
 
 /**
@@ -38,9 +41,16 @@ export function ConnectorsPane(props: {
   /** 工作流只有名字：`workflow.list` 扫目录（坏模板也要列出来），拿不到描述。 */
   workflows?: readonly string[];
   /**
-   * 九个能力块。**与内核级插件分开的字段**，不是同一张表的两半——见 `CapabilityPane`。
+   * 各个能力块。**与内核级插件分开的字段**，不是同一张表的两半——见 `CapabilityPane`。
    */
   capabilities?: readonly CapabilityRow[];
+  /**
+   * 可选的模型档案。**能力卡片上那个「这一块用哪个模型」的下拉要它**——那条指派
+   * 跟着插件走，配置就摆在这一页上，而不是让用户去「设置 → 模型」再找一遍。
+   */
+  models?: readonly ListedModel[] | undefined;
+  /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
+  onSetCapabilityModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
   /**
    * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开
    * （见 `KernelPluginPane`），它唯一的闸是用户的一次点头。**空表即整组不出现**。
@@ -77,6 +87,46 @@ export function ConnectorsPane(props: {
    * 这一层不知道输入框在哪，也不该知道。**不给即不摆按钮。**
    */
   onDevelopPlugin?: ((skill: string) => void) | undefined;
+  /**
+   * **召唤目录**：这台机器上召唤得动的专家与专家团（D5 那两个页签）。
+   *
+   * ## 这是一次回滚，而「这次为什么不一样」得说清
+   *
+   * 下面 `defaultTab` 那行注释记着上一轮的裁决：「流程与专家两个页签都已撤（专家
+   * 不再由用户手工挑）」。撤的是**专家配置卡**（`<ws>/experts/*.json`）那一档——
+   * 它要求用户在还没开始干活时就答"该派谁"，而那正是他要 Topos 替他判断的事；何况
+   * 那一挑只往输入框插一段文本，运行时一切照旧。
+   *
+   * 这两个页签摆的是**专家包**（有正文、有成员表、有自带技能），三点都不一样：
+   *
+   *  1. 两个 id 空间不相交（`summon.ts` 头注释那张表）；
+   *  2. 选中是一次真的状态变更（`summon.select`）：装谁的正文、进谁的技能；
+   *  3. **模型召唤不了自己**——这是用户唯一够得着专家包的地方，不摆等于那批资产不可达。
+   *
+   * **不给即两档整个不出现**，上一轮那条裁决在"没有召唤"的世界里一个字没变。
+   */
+  summon?: SummonPort | undefined;
+  /**
+   * **装着、但技能页上这一刻一条都看不见**的那些自带技能。
+   *
+   * 自带技能跟着主人走（召唤了谁，谁的技能才进目录）之后，用户装了 15 个专家包、
+   * 32 份自带技能，技能页上一份都不出现——而那是**一片正常的空白**，没有任何一处
+   * 报错。design.md 逐字预言过用户会问的那句话：「我装了这个专家，为什么技能页上
+   * 没有他的技能」，并把这一句写进了那条裁决的做完判据。
+   *
+   * **不给即那一句不出现**，不是摆一句「另有 0 个」。
+   */
+  dormantSkills?: DormantSkillsPort | undefined;
+  /**
+   * 从目录页召唤一位：**开一个新任务**，把他召到那一个上，并把开场白（第二个入参）
+   * 填进输入框。
+   *
+   * **与 `summon.onSummon` 是两条路，刻意不共用**：那一条是"这一次运行带谁"，
+   * 落在**当前**会话上，`/`、`+`、芯片三处用的都是它——用户在那三处正打着字，
+   * 顺手给他新建一个任务会把草稿丢掉。目录页那一下不一样，他要的是"从这一位开始
+   * 一件新的事"。**不给即目录页里那条召唤通栏不摆**（详情仍看得），不退回另一条。
+   */
+  onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   /** 从工作流路由进来时停在技能档——流程与专家两个页签都已撤（专家不再由用户手工挑）。 */
   defaultTab?: 'skills' | 'plugins';
 }) {
@@ -93,6 +143,8 @@ export function ConnectorsPane(props: {
   const onOpen = editable ? { onOpen: openAsset } : {};
   const teams = props.teams ?? [];
   const listed = catalogItemsOf(props.experts ?? [], props.skills ?? [], [], query);
+  useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
+  const expertTab = summonTabKeyOf(props.summon);
   return (
     <section data-view="connectors">
       <Tabs
@@ -104,11 +156,11 @@ export function ConnectorsPane(props: {
             query={query}
             onQuery={setQuery}
             installed={(props.skills ?? []).length}
-            {...(props.onWriteAsset === undefined
+            {...(props.onDevelopPlugin === undefined
               ? {}
               : {
-                  onAddSkill: () => {
-                    setEditing({ kind: 'skill', name: '', body: '' });
+                  onDevelopPlugin: () => {
+                    props.onDevelopPlugin?.(PLUGIN_DEV_SKILL);
                   },
                 })}
             {...(props.onInstallSkill === undefined
@@ -124,7 +176,21 @@ export function ConnectorsPane(props: {
           {
             key: 'skills',
             label: <span data-tab="skills">技能</span>,
-            children: <SkillCatalog items={listed.skills} {...onOpen} />,
+            children: (
+              <>
+                <DormantSkillsNote
+                  dormant={props.dormantSkills}
+                  {...(expertTab === undefined
+                    ? {}
+                    : {
+                        onOpenExperts: () => {
+                          setTab(expertTab);
+                        },
+                      })}
+                />
+                <SkillCatalog items={listed.skills} {...onOpen} />
+              </>
+            ),
           },
           {
             key: 'plugins',
@@ -141,20 +207,6 @@ export function ConnectorsPane(props: {
              */
             children: (
               <>
-                {props.onDevelopPlugin === undefined ? null : (
-                  <div className={styles.paneTools}>
-                    <Button
-                      type="default"
-                      icon={<Wrench size={14} />}
-                      data-plugin-develop="true"
-                      onClick={() => {
-                        props.onDevelopPlugin?.(PLUGIN_DEV_SKILL);
-                      }}
-                    >
-                      开发插件
-                    </Button>
-                  </div>
-                )}
                 {/*
                  * **内核级插件排在最前**：它是这一页上唯一一组"点一下就获得
                  * core 全部权限"的东西，而待批的那些正是用户来这一页要处理的事。
@@ -168,9 +220,13 @@ export function ConnectorsPane(props: {
                 />
                 <CapabilityPane
                   capabilities={props.capabilities ?? []}
+                  models={props.models ?? []}
                   {...(props.onSetCapabilityEnabled === undefined
                     ? {}
                     : { onSetEnabled: props.onSetCapabilityEnabled })}
+                  {...(props.onSetCapabilityModel === undefined
+                    ? {}
+                    : { onSetModel: props.onSetCapabilityModel })}
                 />
               </>
             ),
@@ -181,6 +237,12 @@ export function ConnectorsPane(props: {
            * ——而那一档里摆的是运行时看板，与它旁边三档（技能、专家、插件）
            * 是两种东西。人在哪现在写在对话流里（`TeamBoard.tsx`）。
            */
+          /*
+           * **召唤那两档由数据点亮**：一位都装不到时不摆一个点进去是空的页签。
+           * 抽成一个函数是因为两档只差三个字，写两遍必然有一处漏改（`+` 号那一档
+           * 上一轮就是这么散掉的）。
+           */
+          ...summonTabs(props.summon, query, props.onSummonTask),
           ...(teams.length > 0
             ? [
                 {
@@ -224,6 +286,111 @@ export function ConnectorsPane(props: {
       <div data-store="false" data-remote-catalog="false" hidden />
     </section>
   );
+}
+
+/**
+ * **这一页一露面就把两份目录重新取一次。**
+ *
+ * `summon-commands.ts` 上写着「每次打开选择器都重新取……模型可以在会话中途装上
+ * 一个新的专家包」——那句话此前只在 `/` 与 `+` 两条路上成立。目录页从不刷新的现象是：
+ * 用户让模型装完一个专家包、打开「专家」页签，那位不在，敲一下 `/` 才会出现。
+ *
+ * **挂在这一页露面上，不挂在某个页签被点上**：一位都装不到时那一档整个不摆
+ * （`summonTabs` 的 `filter`），"点进去再刷新"对刚装上的第一个包永远走不通。
+ *
+ * 两个回调都用 ref 拿：调用方每次渲染都新造一个闭包，进依赖数组就是每渲染一次取一次。
+ */
+function useCatalogRefresh(
+  openSummon: (() => void) | undefined,
+  openDormant: (() => void) | undefined,
+): void {
+  const summonRef = useRef(openSummon);
+  summonRef.current = openSummon;
+  const dormantRef = useRef(openDormant);
+  dormantRef.current = openDormant;
+  useEffect(() => {
+    summonRef.current?.();
+    dormantRef.current?.();
+  }, []);
+}
+
+/**
+ * 「另有 N 个技能……」那一句该跳到哪一档。
+ *
+ * **专家优先，没有专家档就落到专家团那一档**：自带技能既可能来自单专家包、也可能
+ * 来自专家团包，而只装了团的机器上「专家」那一档根本不存在——写死跳它就是一个
+ * 点了没反应的按钮。两档都没有时给 `undefined`，那句话仍在，只是不摆跳转。
+ */
+function summonTabKeyOf(summon: SummonPort | undefined): string | undefined {
+  if (summon === undefined) {
+    return undefined;
+  }
+  if (summon.experts.length > 0) {
+    return 'summon-experts';
+  }
+  return summon.teams.length > 0 ? 'summon-teams' : undefined;
+}
+
+/**
+ * **「另有 N 个技能随已装专家提供」**（`topos-expert-market` 第 5 步的做完判据）。
+ *
+ * 自带技能跟着主人走之后，用户装了一批专家包、技能页上一份都不出现，而那是一片
+ * 正常的空白：没有任何一处报错，也没有任何一句话说得出它们在哪。这一句就是那条
+ * 裁决的必要配套——用户的动作是**去技能页找**，不是去专家详情里找。
+ *
+ * **一个都没有时整句不出现**：「另有 0 个」把一次正常的状态演成了一处缺陷。
+ */
+function DormantSkillsNote(props: {
+  dormant?: DormantSkillsPort | undefined;
+  onOpenExperts?: (() => void) | undefined;
+}) {
+  const count = props.dormant?.count ?? 0;
+  if (count === 0) {
+    return null;
+  }
+  return (
+    <div className={styles.dormantSkills} data-dormant-skills={String(count)}>
+      <span>另有 {count} 个技能由已安装的专家提供，召唤该专家后即可在对话中使用。</span>
+      {props.onOpenExperts === undefined ? null : (
+        <Button
+          type="link"
+          size="small"
+          data-dormant-skills-open="true"
+          onClick={props.onOpenExperts}
+        >
+          查看专家
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** 召唤那两档：专家、专家团。**一位都装不到的那一档整个不出现。** */
+function summonTabs(
+  summon: SummonPort | undefined,
+  query: string,
+  onSummonTask: ((ref: SummonRef, prompt: string) => void) | undefined,
+) {
+  if (summon === undefined) {
+    return [];
+  }
+  const buckets: readonly { key: string; label: string; cards: readonly SummonCard[] }[] = [
+    { key: 'summon-experts', label: '专家', cards: summon.experts },
+    { key: 'summon-teams', label: '专家团', cards: summon.teams },
+  ];
+  return buckets
+    .filter((bucket) => bucket.cards.length > 0)
+    .map((bucket) => ({
+      key: bucket.key,
+      label: <span data-tab={bucket.key}>{bucket.label}</span>,
+      children: (
+        <SummonCatalogPane
+          cards={bucket.cards}
+          query={query}
+          {...(onSummonTask === undefined ? {} : { onSummon: onSummonTask })}
+        />
+      ),
+    }));
 }
 
 /**

@@ -4,6 +4,7 @@ import { CircleCheck, CircleDashed, CircleX } from 'lucide-react';
 
 import type { ReplayEntry, ReplayToolCall } from '@topos/core/observability';
 
+import { MentionText } from './MentionText.js';
 import {
   replayEntryBodyOf,
   replayEntryHasBody,
@@ -46,7 +47,21 @@ export function ReplayEntryRow(props: { entry: ReplayEntry }) {
       <div className={styles.entryHead}>
         <span className={styles.seq}>#{view.seq}</span>
         <span className={styles.kind}>{view.label}</span>
-        <span className={styles.detail}>{view.detail}</span>
+        {/*
+         * **提及要画成芯片，不能摆原始语法。**
+         *
+         * 用户在输入框里 `@` 出来的东西，落进日志的是 `@file{uploads/image.png|image.png}`
+         * 这样的**序列化形式**——转录那一侧一直用 `MentionText` 把它还原成芯片，
+         * 而这一页漏接了，于是同一句话在两个页面上长得完全不同：一边是一枚写着
+         * `image.png` 的芯片，一边是一串大括号加竖线的语法。
+         *
+         * **不给 `onOpenFile`**：这一行在诊断页上，点开一份文件不是它的活；
+         * 不给的话芯片就只是芯片（`MentionChip` 那时连 `role="button"` 都不加），
+         * 也就不会在一行摘要里造出一个按下去什么都不发生的按钮。
+         */}
+        <span className={styles.detail}>
+          <MentionText text={view.detail} />
+        </span>
         {replayEntryHasBody(props.entry) ? (
           <Button
             type="text"
@@ -184,7 +199,7 @@ function ReplayToolRow(props: { call: ReplayToolCall }) {
           ) : null}
           {input.malformed ? (
             <p className={styles.inputNote}>
-              这是模型原样吐出来的、没解析成的入参——多半就是这次调用没有结果的原因。
+              这是模型原样输出、未能解析成结构化入参的内容，通常也是本次调用没有结果的原因。
             </p>
           ) : null}
         </>

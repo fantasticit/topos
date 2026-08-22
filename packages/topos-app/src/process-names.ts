@@ -14,8 +14,8 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   // Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）。少这一条
   // 不报错，只是界面上原样显示英文工具名——那种降级没人会去查。
   PowerShell: '执行命令',
-  BackgroundOutput: '看后台进程',
-  BackgroundKill: '收走后台进程',
+  BackgroundOutput: '查看后台进程',
+  BackgroundKill: '终止后台进程',
   Glob: '按名字找文件',
   Grep: '搜索内容',
   Skill: '装载技能',
@@ -37,13 +37,15 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   artifact_read: '取回产物',
   artifact_search: '检索产物',
   blob_read: '读取附件',
-  image_describe: '看图',
-  image_generate: '画图',
+  image_describe: '理解图像',
+  image_generate: '生成图像',
   subagent_start: '派出专家',
   subagent_ask: '询问专家',
   subagent_wait: '等待专家',
+  subagent_experts: '查看可用专家',
   workflow_load: '装载流程',
   workflow_start: '启动流程',
+  workflow_list: '查看可用流程',
   // 外观四件（`@topos/plugin-app-theme`）。缺这几条不报错，只是转录里冒出一行
   // `theme_apply`——而那正是这张表存在的理由。
   theme_list: '查看主题',
@@ -91,6 +93,67 @@ export const PROCESS_KIND_LABELS: Readonly<Record<string, string>> = {
   workflow: '流程',
 };
 
+/**
+ * **谁在干**的标签。
+ *
+ * `self` 不标：那是缺省，处处标一遍等于处处没标。其余几类各自是一句用户真的需要
+ * 知道的话——尤其 `job`：那是一件**正在后台跑着**的事，不标出来的话它和一条 agent
+ * 顺手记下的清单项在屏幕上完全一样。
+ *
+ * 认不出的分类**原样显示**：`assignee` 在协议里是不透明字符串，将来长出新值时
+ * 一个陌生的词比一个被吞掉的状态强得多。
+ *
+ * ## 为什么这里有**两套**键
+ *
+ * 运行时把 `subagent` / `member` 两支执行者改成了**带命名空间的信封**
+ * （`topos-pluggable-core` D5：它们的实现搬去了 `@topos/plugin-subagent` /
+ * `-team`，工作项那一块不再认识它们）。线上那个字段现在取的是**派发键**，
+ * 于是新写入的项报 `topos.subagent` / `topos.team.member`。
+ *
+ * 裸的 `subagent` / `member` **必须留着**：`<ws>/work/` 里那些改造之前落盘的项
+ * 仍然带着旧形状，重放它们时报出来的就是旧值。少了这两行的现象不是崩，是那些项的
+ * 标签从"子代理"退回一个英文枚举——而那正是这张表存在的理由。
+ *
+ * ## 为什么住在这里，而不是 `TaskListCard.tsx`
+ *
+ * 这张表最初就长在 `TaskListCard.tsx` 里。活跃条目浮坞（`ActiveDock.tsx`）接进来
+ * 之后需要显示同一件事（`assignee === 'job'`），而它不该从一个组件文件 import
+ * 一张纯字符串表——那只是把耦合换个方向。这份文件本来就是**零依赖的措辞表**
+ * （`toolLabelOf` / `processState` / `isDoneStatus` 都住这儿），一张
+ * `assignee → 中文` 的表天然属于它。移出来之后 `TaskListCard.tsx` 与
+ * `ActiveDock.tsx` 各自从这里 import，两处显示的词因此**保证是同一个字符串**，
+ * 不会出现"卡片写后台作业、面板写后台"这种漂移。
+ */
+export const ASSIGNEE_LABELS: Readonly<Record<string, string>> = {
+  job: '后台作业',
+  'topos.subagent': '子代理',
+  'topos.team.member': '团队成员',
+  // 改造之前落盘的那些项报的是裸值，见上。
+  subagent: '子代理',
+  member: '团队成员',
+  user: '待处理',
+};
+
+/**
+ * 一件事的 assignee 标签，一处判据、一处表。
+ *
+ * **不只是表要共用，"该不该标"这条判据本身也要共用。** 此前 `TaskListCard.tsx`
+ * 与 `ActiveDock.tsx` 各写了一份"`undefined` / `self` 不标，其余都标"——两处代码
+ * 长得几乎一样，直到有一天其中一处漏改（review 实测过一次：面板只对 `job` 标，
+ * 卡片对所有非 `self` 标，`assignee: 'user'`——**正等着用户本人动手**的那一条——
+ * 在面板上和普通清单项长得一模一样）。判据与表并成一个函数，两处消费者
+ * （`TaskListCard.tsx`、`ActiveDock.tsx`）都从这里 import，谁也不再自己判一遍。
+ *
+ * 返回 `undefined` 就是"这一件不该标"；返回字符串就是**该显示的那句话**，
+ * 认不出的分类原样透传（见 `ASSIGNEE_LABELS` 上方的说明）。
+ */
+export function assigneeLabelOf(assignee: string | undefined): string | undefined {
+  if (assignee === undefined || assignee === 'self') {
+    return undefined;
+  }
+  return ASSIGNEE_LABELS[assignee] ?? assignee;
+}
+
 const DONE_STATUSES: ReadonlySet<string> = new Set([
   'done',
   'completed',
@@ -110,6 +173,15 @@ export function isDoneStatus(status: string | undefined): boolean {
  * 一个陌生的英文词比一个被吞掉的状态强得多。
  */
 export function processState(status: string): string {
+  /*
+   * **工作项最常见的那个初始状态**，此前漏在这张表外面，于是屏幕上出现
+   * 「已完成 / 失败 / pending」混排——三个词两种语言，而最该看懂的偏偏是英文那个。
+   *
+   * 「待办」而不是「等待中」：它是清单上还没轮到的那一项，不是在等谁。
+   */
+  if (status === 'pending') {
+    return '待办';
+  }
   if (status === 'in_progress' || status === 'running') {
     return '运行中';
   }
@@ -140,10 +212,22 @@ export function processState(status: string): string {
  * 这张卡默认展开还是收起。
  *
  * **运行中的展开、已完成的收起**：干完的东西不该继续占屏幕，而正在跑的要看得见。
+ *
+ * **带着收场原因的那一张是例外，一律展开。** 非正常收尾的原因是这张卡上唯一必须被
+ * 读到的一句话（协议给 `subagent.status` 加这个字段的理由原话：不给原因，界面只能
+ * 显示"失败了"，而"为什么"恰恰是用户唯一想知道的）。它同时又必然落在
+ * `frozen === true` 那一侧——收场了才有原因——于是不单开这一条，它每次都被那条
+ * "干完的收起"规则藏进折叠里，用户看到的仍旧是一张写着「失败」的空卡。
+ *
+ * 空串不算："上游明确无可奉告"没有任何东西可展开，为它默认展开只会摆出一个空框。
  */
 export function defaultOpenOf(row: {
   readonly frozen: boolean;
   readonly status?: string | undefined;
+  readonly reason?: string | undefined;
 }): boolean {
+  if (row.reason !== undefined && row.reason !== '') {
+    return true;
+  }
   return !(row.frozen || isDoneStatus(row.status));
 }

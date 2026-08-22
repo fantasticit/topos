@@ -8,33 +8,25 @@
  * 目录布局（`<ws>/teams/<name>/TEAM.md`）仍由 `@topos/core` 的 `WorkspacePaths.teams`
  * 给出——那是运行时的地基，本插件没装的时候那条路径照样存在，宿主的资产面读的就是它。
  */
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import type { TeamSource } from '../types.js';
-
-import { createNodeTeamSource } from './source.js';
-
 export { createNodeTeamSource, TEAM_FILE_NAME, type NodeTeamSourceOptions } from './source.js';
 
-/**
- * 包自带的团队所在目录。
+/*
+ * ## `createBuiltinTeams()` 与 `assets/teams/` 已退役
  *
- * 从本模块位置回推包根：`src/node/` 与 `dist/node/` 到包根都是两级，源码跑测试与
- * 产物跑生产因此指向同一个 `assets/`。目录随包发布（`package.json` 的 `files` 含它）
- * ——**不进 files 就等于装了包却一个团队都没有**，而那不会报错，只会让清单是空的。
+ * 本包此前随包发布三份 `TEAM.md`（`research-team` / `product-team` / `software-team`）。
+ * 它们与 `@topos/experts` 里的三个专家团包（`gpt-researcher-team` /
+ * `product-strategy-team` / `software-company`）**是同一批团队的两个版本**，
+ * 各有各缺的那一半，而没有任何一处代码知道它们是同一个团队
+ * （`topos-expert-market` 已知口子 ⑭）。
  *
- * 它此前是 core 的 `BUILTIN_TEAMS_DIR`。搬过来的判据与技能那一条一字不差：
- * 资产要与**唯一的加载器**同包，否则"内置的从哪来"就有了两个答案。
+ * 用户的裁决：以 workbuddy 那套为准。随仓预制的团队现在**只有专家包一种表示**，
+ * 由 `expertPackageTeams()` 读出来（团章是主理人的正文）。
+ *
+ * **实测的爆炸半径**：移走这三份资产再跑全量是 **9 条红 / 6 个文件 / 2 个包**
+ * （plugin-team 2/2、host 7/4），全部是「内置团队清单不能是空的」那一类断言。
+ * 与 core 那 8 份专家 JSON 的 41/17/7 不是一个量级——退役这一刀便宜得多。
+ *
+ * `createNodeTeamSource` **留着**：`<ws>/teams/<名>/TEAM.md` 仍然是用户与
+ * `team_create` 手写一个团队的落点。退役的是「随仓预制的团队用 `TEAM.md` 表示」
+ * 这件事，不是这个文件格式本身。
  */
-export const BUILTIN_TEAMS_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  'assets',
-  'teams',
-);
-
-export function createBuiltinTeams(): TeamSource {
-  return createNodeTeamSource({ dir: BUILTIN_TEAMS_DIR });
-}

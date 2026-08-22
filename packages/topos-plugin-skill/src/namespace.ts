@@ -114,17 +114,31 @@ export function expertSkillLayer(
 /**
  * 这一次运行**真正看得见**的技能：常规三层，加上**被召唤的那一位**自带的那些。
  *
- * 没召唤（或召唤的那位不带技能）时**原样返回入参那个来源**——不是叠一层空的：
- * 叠一层空的会把 `dirOf` 这类只在具体实现上的能力挡在包装后面，而"这台机器上没有
- * 专家包"是最常见的形态，不该为它改变任何行为（与 `expertsWithPlugins` 同一条）。
+ * ## 第三个参数是**命名空间**，不是团队名——这一条曾经让整条链恒空转
+ *
+ * 它的名字从前叫 `summoned`，而宿主递进来的是「这一段会话带着哪个**团队**」那个
+ * 字段的值。命名空间是**贡献这份技能的那个包的 id**（`<插件id>/<技能名>`），
+ * 两者是两个不同的名字空间：`namespace === summoned` 于是永远为假，函数恒走早返回、
+ * 原样吐回入参，**32 份自带技能正文一条都进不了模型**——而它一个字都不报错，
+ * 因为"原样返回"正是没召唤时的正确行为（`topos-expert-market` 已知口子 ①）。
+ *
+ * 改名不是洁癖：这个参数是 `string` 类型，两个名字空间的取值形状一模一样，
+ * 编译器帮不上任何忙，唯一挡得住第二次的是这个名字与这段话。
+ *
+ * ## 没召唤时原样返回入参
+ *
+ * **不是叠一层空的**：叠一层空的会把 `dirOf` 这类只在具体实现上的能力挡在包装后面，
+ * 而"这台机器上没有专家包"是最常见的形态，不该为它改变任何行为
+ * （与 `expertsWithPlugins` 同一条）。
  */
 export function skillsFollowingSummon(
   base: SkillSource,
   contributions: readonly NamespacedSkillContribution[],
-  summoned: string | null | undefined,
+  /** 被召唤那一位的**包 id**。与 `NamespacedSkillContribution.namespace` 同一个名字空间。 */
+  namespace: string | null | undefined,
 ): SkillSource {
-  const own = contributions.filter((one) => one.namespace === summoned);
-  if (summoned === null || summoned === undefined || own.length === 0) {
+  const own = contributions.filter((one) => one.namespace === namespace);
+  if (namespace === null || namespace === undefined || own.length === 0) {
     return base;
   }
   const layer = expertSkillLayer(own);
@@ -151,8 +165,9 @@ export function skillsFollowingSummon(
  */
 export async function dormantSkillNames(
   contributions: readonly NamespacedSkillContribution[],
-  summoned?: string | null | undefined,
+  /** 被召唤那一位的**包 id**（同 {@link skillsFollowingSummon}）。不给即"一个都没召唤"。 */
+  namespace?: string | null | undefined,
 ): Promise<readonly string[]> {
-  const dormant = contributions.filter((one) => one.namespace !== summoned);
+  const dormant = contributions.filter((one) => one.namespace !== namespace);
   return expertSkillLayer(dormant).list();
 }

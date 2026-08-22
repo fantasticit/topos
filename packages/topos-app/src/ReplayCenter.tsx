@@ -3,6 +3,7 @@ import { Button } from 'antd';
 
 import type { SessionReplay } from '@topos/core/observability';
 
+import { MentionText } from './MentionText.js';
 import { ReplayRunCard } from './ReplayRunCard.js';
 import { replaySessionTitleOf } from './session-replay-view.js';
 import styles from './session-replay.module.css';
@@ -74,12 +75,12 @@ export function ReplayCenter(props: {
   return (
     <>
       {props.sessions.length === 0 ? (
-        <p className={styles.empty}>这个工作区里还没有会话。</p>
+        <p className={styles.empty}>当前工作区还没有会话。</p>
       ) : (
         <>
           <p className={styles.hint}>
-            这个顺序是宿主给的（按会话标识排的），不是时间顺序。名字要回放过一次才认得
-            出来——它取自这条对话里用户说的第一句话。
+            此处按会话标识排序，并非按时间先后。会话名称取自该对话中用户的第一句话，
+            需回放一次后才会显示。
           </p>
           <div className={styles.picker}>
             {props.sessions.map((session) => (
@@ -98,10 +99,10 @@ export function ReplayCenter(props: {
       )}
       {error === '' ? null : (
         <p className={styles.warning} data-replay-error="">
-          这条会话的回放读不出来：{error}
+          无法读取该会话的回放：{error}
         </p>
       )}
-      {loading ? <p className={styles.hint}>正在把这条会话的日志摊开……</p> : null}
+      {loading ? <p className={styles.hint}>正在展开该会话的日志……</p> : null}
       {replay === null ? null : <ReplayBody replay={replay} sandboxRemedy={props.sandboxRemedy} />}
     </>
   );
@@ -128,10 +129,10 @@ function ReplayBody(props: { replay: SessionReplay; sandboxRemedy: string }) {
         data-events={String(props.replay.events)}
         data-runs={String(runs.length)}
       >
-        日志共 {props.replay.events.toLocaleString('en-US')} 条记录，摊成 {runs.length} 次运行。
+        日志共 {props.replay.events.toLocaleString('en-US')} 条记录，划分为 {runs.length} 次运行。
       </p>
       {runs.length === 0 ? (
-        <p className={styles.empty}>这条会话的日志里一次运行都没有。</p>
+        <p className={styles.empty}>该会话的日志中没有任何运行记录。</p>
       ) : (
         <div className={styles.runs}>
           {runs.map((run, index) => (
@@ -174,7 +175,17 @@ function SessionChip(props: {
       onClick={props.onPick}
     >
       <span className={styles.sessionId}>{props.sessionId.slice(0, 8)}</span>
-      {props.title === '' ? null : <span className={styles.sessionTitle}>{props.title}</span>}
+      {/*
+       * 标题就是用户自己说的第一句话，因此**同样可能带提及**——摆原始语法的话，
+       * 这一排芯片上会出现 `@file{uploads/image.png|image.png}` 这种东西，
+       * 而它在一个本来就窄的按钮里会把整条会话的标题挤没。`MentionChip` 是 `span`，
+       * 嵌在按钮里合法；不给 `onOpenFile` 它就不带 `role="button"`，不会造出嵌套按钮。
+       */}
+      {props.title === '' ? null : (
+        <span className={styles.sessionTitle}>
+          <MentionText text={props.title} />
+        </span>
+      )}
     </Button>
   );
 }

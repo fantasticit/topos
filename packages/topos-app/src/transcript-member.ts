@@ -76,6 +76,8 @@ export function applyMember(
         name: member,
         ...(next.expert === undefined ? {} : { expert: next.expert }),
         ...(next.status === undefined ? {} : { status: next.status }),
+        // 没有原因就**不写这个键**：写一个 `undefined` 与写一个空串在下游是同一种形态。
+        ...(next.reason === undefined ? {} : { reason: next.reason }),
         ...(next.locator === undefined ? {} : { locator: next.locator }),
       },
       runId,
@@ -90,6 +92,7 @@ interface MemberFields {
   readonly expert?: string | undefined;
   readonly status?: string | undefined;
   readonly locator?: string | undefined;
+  readonly reason?: string | undefined;
 }
 
 /**
@@ -104,6 +107,7 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     expert: existing?.expert,
     status: existing?.status,
     locator: existing?.locator,
+    reason: existing?.reason,
   };
   if (event.type === 'member.started') {
     /*
@@ -128,12 +132,34 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     };
   }
   if (event.type === 'member.status') {
-    return { ...base, status: stringOf(event.status) ?? base.status };
+    /*
+     * **收场原因只在这一帧上**（报告帧按协议根本没有这个字段），而它是一张写着「失败」
+     * 的名册卡上唯一说得出"为什么"的东西。此前这里一个字都没读——原因就在事件里躺着，
+     * 屏幕上却一片空白，且没有任何一处会报错（子代理那一路是同一个洞，同一次修）。
+     *
+     * 取值用 `stringOf` 而不是判真值：**空串与缺席是两件事**（见 `GuiRow.reason`）。
+     * 落回旧值也不能少——续传会重发状态帧，而 `reason` 是可选的：这一帧没写不等于
+     * 原因没了，抹掉的话那句话会在一次重连之后凭空消失。
+     */
+    return {
+      ...base,
+      status: stringOf(event.status) ?? base.status,
+      reason: stringOf(event.reason) ?? base.reason,
+    };
   }
+  /*
+   * 报告把任务换成结论：那一刻用户要看的是"它得出了什么"，不是"它领了什么活"。
+   *
+   * **但空结论不是结论，不许拿它盖掉任务正文。** `summary` 在协议里是必填的，跑砸与
+   * 被叫停时它就是空串（插件那一侧跑一次真的失败录下来的三帧：
+   * `{ status: 'failed', summary: '' }`）。原来这里只判"是不是字符串"，于是 `started`
+   * 帧带来的任务当场被抹平——那张卡就此整个空掉，而任务正文是那一刻唯一还说得出
+   * "它在干什么"的东西。
+   */
+  const summary = stringOf(event.summary);
   return {
     ...base,
-    // 报告把任务换成结论：那一刻用户要看的是"它得出了什么"，不是"它领了什么活"。
-    preview: stringOf(event.summary) ?? base.preview,
+    preview: summary === undefined || summary === '' ? base.preview : summary,
     status: stringOf(event.status) ?? base.status,
     locator: stringOf(event.locator) ?? base.locator,
   };

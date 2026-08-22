@@ -239,6 +239,12 @@ interface Entry {
   readonly task: string;
   interrupted: boolean;
   interruptReason?: string | undefined;
+  /**
+   * **谁掐的**。中断方没给理由时，兜底那句话要靠它说清是用户按了停止、还是主理人
+   * 自己撤回了这次派活——两件事的下一步完全不同，而从前它们共用一句「被有权方中断」
+   * （「有权方」是本仓编排权的内部概念，不是用户读得懂的词）。
+   */
+  interruptBy?: InterruptAuthority | undefined;
   settled: boolean;
   finished: Promise<void>;
 }
@@ -312,6 +318,23 @@ function terminalOf(
   return outcome.ok ? 'completed' : 'failed';
 }
 
+/**
+ * 中断方没给理由时，兜底那句话。
+ *
+ * 「被有权方中断」里的**「有权方」是本仓编排权的内部概念**（`INTERRUPT_AUTHORITIES`
+ * 那两个值），用户没有任何办法知道它指谁。这句话现在会随失败原因上屏
+ * （`transcript-subagent.ts` → `ProcessCard`），所以它必须说得出到底是谁掐的。
+ *
+ * `by` 缺席只可能是记账在 `interruptOne` 之外被改过——那时说一句中性的实话，
+ * 别硬猜一个执行者。
+ */
+function interruptTextOf(by: InterruptAuthority | undefined): string {
+  if (by === 'user') {
+    return '已被用户中断';
+  }
+  return by === 'parent' ? '已被主理人中断' : '已被中断（未记录中断方）';
+}
+
 function settleReason(
   entry: Entry,
   outcome: SubagentLaunchOutcome,
@@ -319,7 +342,7 @@ function settleReason(
   graceMs: number,
 ): string | undefined {
   if (entry.interrupted) {
-    const base = entry.interruptReason ?? '被有权方中断';
+    const base = entry.interruptReason ?? interruptTextOf(entry.interruptBy);
     return forced ? `${base}；中断后未在 ${graceMs}ms 宽限期内自行收尾，已强制记为终态` : base;
   }
   return outcome.ok ? undefined : outcome.reason;
@@ -446,7 +469,10 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     try {
       await settleEntry(ctx, entry, await handle.done);
     } catch (error) {
-      await settleEntry(ctx, entry, { ok: false, reason: `子代理异常收场：${messageOf(error)}` });
+      await settleEntry(ctx, entry, {
+        ok: false,
+        reason: `专家执行时出错：${messageOf(error)}。这次派活没有产出，可重新派一次。`,
+      });
     }
   })();
   return info;
@@ -477,9 +503,10 @@ async function interruptOne(
   }
   entry.interrupted = true;
   entry.interruptReason = reason;
+  entry.interruptBy = by;
   entry.launch.abort(reason);
   if (!(await within(entry.finished, ctx.graceMs))) {
-    await settleEntry(ctx, entry, { ok: false, reason: reason ?? '被有权方中断' }, true);
+    await settleEntry(ctx, entry, { ok: false, reason: reason ?? interruptTextOf(by) }, true);
   }
   return true;
 }

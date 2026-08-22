@@ -50,7 +50,7 @@ export function missingSteps(facts: OnboardingFacts): readonly OnboardingStep[] 
 /** 这一步在问什么。进度条与标题共用，两处各写一遍必然漂移。 */
 export function stepTitleOf(step: OnboardingStep): string {
   if (step === 'name') {
-    return '如何称呼你';
+    return '如何称呼您';
   }
   if (step === 'workspace') {
     return '选择工作区';
@@ -61,7 +61,7 @@ export function stepTitleOf(step: OnboardingStep): string {
 /** 这一步为什么要问。用户有权知道每一格数据的去处。 */
 export function stepHintOf(step: OnboardingStep): string {
   if (step === 'name') {
-    return '仅保存在本机，用于称呼你。可跳过，跳过后使用默认称呼。';
+    return '仅保存在本机，用于称呼您。可跳过，跳过后使用默认称呼。';
   }
   if (step === 'workspace') {
     return '工作区是 Topos 可读写的目录，任务、产物与记忆均存放于此。';

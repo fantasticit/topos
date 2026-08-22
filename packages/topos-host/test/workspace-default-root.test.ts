@@ -17,6 +17,7 @@ import { readSystemConfig } from '@topos/core';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { dispatchControl } from '@/control.js';
 import { ToposHost } from '@/host.js';
 
 const dirs: string[] = [];
@@ -60,6 +61,55 @@ describe('新建工作空间', () => {
       const workspace = await host.workspaceOf('自选');
 
       expect(workspace.scope.root).toContain(path.basename(mine));
+    } finally {
+      host.dispose();
+    }
+  });
+
+  /**
+   * **控制面那一格也得把它送到底。**
+   *
+   * 上面那条走的是 `ToposHost.createWorkspace` 的第三个入参——库这一层一直是对的。
+   * 但界面够不着那个方法，它只发一条 `workspace.create`，而**那条 RPC 从来没读过
+   * `root`**：`createWorkspaceFrom` 只取 `workspaceId` 与 `name`，于是 `root` 恒为
+   * `undefined`，落点一路退回 `~/topos/<id>`。
+   *
+   * 实测形态：用户在 Windows 上挑了 D 盘一个文件夹，产物仍旧写进
+   * `C:\Users\<他>\topos\<id>`。能力、签名、登记表全都在，**只有这一格没接**——
+   * 与 `orphanJobsOf` 是同一种失败。
+   */
+  it('控制面 workspace.create 带上 root 时，落点就是它', async () => {
+    const { host } = await openHost();
+    const mine = await tempDir('topos-wdr-rpc-');
+    try {
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'workspace.create',
+        params: { workspaceId: '走控制面', name: '走控制面', root: mine },
+      });
+      const workspace = await host.workspaceOf('走控制面');
+
+      expect(workspace.scope.root).toContain(path.basename(mine));
+    } finally {
+      host.dispose();
+    }
+  });
+
+  /** 不给 `root` 的那条照旧落在缺省——补一格不许把老路改掉。 */
+  it('控制面不给 root 时仍落在 ~/topos/<id>', async () => {
+    const { homedir, host } = await openHost();
+    try {
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'workspace.create',
+        params: { workspaceId: '没给根' },
+      });
+      const workspace = await host.workspaceOf('没给根');
+
+      expect(workspace.scope.root).toContain(path.join('topos', '没给根'));
+      expect(workspace.scope.root).toContain(path.basename(homedir));
     } finally {
       host.dispose();
     }

@@ -21,16 +21,32 @@ import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
+/**
+ * 第一次请求问一次「有谁可派」，第二次说一句话收场。
+ *
+ * **为什么要走这一步**：专家名单已经不在系统提示词里了（实测 7,762 字符、每轮必发，
+ * 而绝大多数轮次一个专家都不派），改成模型按需检索。于是"插件的专家进没进得了模型
+ * 手上"这个判据的观察点也跟着挪：从第一次请求的系统消息，挪到**第二次请求的历史**。
+ */
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
+  let asked = false;
   return {
     id: 'recording',
     requests,
     async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
       requests.push(request);
-      yield { type: 'message_start', messageId: 'm1' };
-      yield { type: 'text_delta', text: '好' };
-      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+      if (asked) {
+        yield { type: 'text_delta', text: '好' };
+        yield { type: 'stop', reason: 'end_turn' };
+      } else {
+        asked = true;
+        yield { type: 'tool_call_start', callId: 'c1', name: 'subagent_experts' };
+        yield { type: 'tool_call_input_delta', callId: 'c1', partialJson: '{}' };
+        yield { type: 'tool_call_end', callId: 'c1' };
+        yield { type: 'stop', reason: 'tool_use' };
+      }
       yield { type: 'usage', usage: USAGE };
     },
   };
@@ -100,8 +116,10 @@ function plantExpertPlugin(home: string, id: string, expert: string, about: stri
 
 interface RunOutcome {
   readonly tools: readonly string[];
-  /** 模型这一次收到的系统提示词全文（专家清单插值在子代理那一节里）。 */
+  /** 模型这一次收到的系统提示词全文。**专家名单已经不在这里了**（见下）。 */
   readonly system: string;
+  /** 模型问过一次 `subagent_experts` 之后，它手上真正拿到的那些字节。 */
+  readonly fetched: string;
   readonly notices: readonly string[];
   readonly asked: number;
 }
@@ -149,6 +167,7 @@ async function runWithPlugin(options: {
     system: JSON.stringify(
       transport.requests[0]?.messages.find((message) => message.role === 'system') ?? {},
     ),
+    fetched: JSON.stringify(transport.requests[1]?.messages ?? []),
     notices,
     asked: confirm?.mock.calls.length ?? 0,
   };
@@ -214,26 +233,52 @@ describe('桌面宿主组合根：内核插件装到模型面前', () => {
  * **判据是「它的专家真的出现在 `expertCatalogOf` 的输出里」**，不是「插件装得进」。
  *
  * 两者之间隔着整个注册面：清单过了、插件页上有它、卡片念得出它的名字，而模型手上
- * 一个专家都没有。断言因此落在**模型这一次收到的系统提示词**上——把 `run-wiring.ts`
- * 里 `expertsWithPlugins` 那一层拆掉，这条要当场红。
+ * 一个专家都没有。
+ *
+ * **断言落在模型问过一次 `subagent_experts` 之后它手上的那些字节上**——名单已经不在
+ * 系统提示词里了（实测 7,762 字符、每轮必发），改成按需检索。把 `run-wiring.ts` 里
+ * `expertsWithPlugins` 那一层拆掉，这条照样当场红：观察点挪了，守的东西一个字没变。
  */
 describe('桌面宿主组合根：只贡献专家的插件，它的专家进得了模型的专家清单', () => {
-  it('用户点头之后，插件带来的专家出现在系统提示词的专家清单里', async () => {
+  it('用户点头之后，模型问一次 subagent_experts 就拿得到这个插件带来的专家', async () => {
     const outcome = await runWithPlugin({
-      plant: (home) => plantExpertPlugin(home, 'acme-experts', 'pixel', '像素君：只读地看图'),
+      plant: (home) =>
+        plantExpertPlugin(home, 'acme-experts', 'acme-untrusted-expert', '只读地看图'),
       approve: true,
     });
 
-    expect(outcome.system).toContain('pixel');
-    expect(outcome.system).toContain('像素君：只读地看图');
+    expect(outcome.fetched).toContain('acme-untrusted-expert');
+    expect(outcome.fetched).toContain('只读地看图');
+  });
+
+  /**
+   * **另一半：它不在每轮必发的那段文本里。**
+   *
+   * 与上一条一起才说得出这一刀干了什么——名单没有消失，只是从"每轮都发"变成
+   * "要了才发"。`system` 取的是第一次请求的系统消息，那时模型还没问过任何东西。
+   */
+  it('专家名单不在系统提示词里', async () => {
+    const outcome = await runWithPlugin({
+      plant: (home) =>
+        plantExpertPlugin(home, 'acme-experts', 'acme-untrusted-expert', '只读地看图'),
+      approve: true,
+    });
+
+    expect(outcome.system).not.toContain('acme-untrusted-expert');
   });
 
   it('没人点头就一个专家都不贡献：专家这条路不绕开授信', async () => {
     const outcome = await runWithPlugin({
-      plant: (home) => plantExpertPlugin(home, 'acme-experts', 'pixel', '像素君：只读地看图'),
+      plant: (home) =>
+        plantExpertPlugin(home, 'acme-experts', 'acme-untrusted-expert', '只读地看图'),
       approve: false,
     });
 
-    expect(outcome.system).not.toContain('pixel');
+    /*
+     * **标记词必须是这个插件独有的。** 它此前是 `pixel`，而随仓预制的
+     * `ui-designer` 的描述里有 `pixel-perfect`——于是这条断言会对着一段与授信
+     * 毫无关系的字节红，把一条真门禁变成噪音。
+     */
+    expect(outcome.system).not.toContain('acme-untrusted-expert');
   });
 });

@@ -1,0 +1,94 @@
+/**
+ * **侧栏折起来时，任务列表仍然够得着。**
+ *
+ * 折起之后那一栏只剩几枚图标：折栏、新建、资料库、插件。任务列表整段不渲染
+ * （见 `AppSidebar` 里那段注释：折起时滚动区里什么都不画）——于是"我刚才那个任务
+ * 在哪"这件事在折栏状态下**没有任何入口**，用户只能先把侧栏展开。
+ *
+ * 补一枚图标按钮，鼠标停上去把列表浮出来：折栏是为了省横向空间，不是为了少一个功能。
+ *
+ * ## 判据落在哪
+ *
+ * **按钮的存在与它只在折栏时出现**——展开时那一栏本来就有完整列表，再摆一枚
+ * 图标只是重复。浮层的内容取同一份 `sessions`，所以只钉"浮出来之后列得出任务"，
+ * 不重复钉排序（那由 `sidebar-session-order.test.tsx` 管）。
+ *
+ * 悬停用 `pointerEnter`：antd 的浮层认这个事件，而 `mouseOver` 在 jsdom 里不触发它。
+ */
+import { cleanup, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { AppSidebar } from '@/AppSidebar.js';
+import { initialState, type UiSession } from '@/app-state.js';
+
+afterEach(cleanup);
+
+function sessions(count: number): UiSession[] {
+  return Array.from({ length: count }, (_, index) => ({
+    sessionId: `s${String(index)}`,
+    workspaceId: 'ws',
+    phase: 'idle',
+    pendingRequests: [],
+    preview: `任务 ${String(index)}`,
+  })) as UiSession[];
+}
+
+function renderSidebar(collapsed: boolean) {
+  return render(
+    <AppSidebar
+      state={{
+        ...initialState(),
+        workspaceId: 'ws',
+        sidebarCollapsed: collapsed,
+        sessions: sessions(3),
+      }}
+      dispatch={() => undefined}
+      workspaces={[{ id: 'ws', name: '测试' }]}
+      onNew={() => undefined}
+      onSelectWorkspace={() => undefined}
+      onCreateWorkspace={() => undefined}
+    />,
+  );
+}
+
+describe('折起来的侧栏', () => {
+  it('摆一枚任务列表的入口', () => {
+    const view = renderSidebar(true);
+
+    expect(view.container.querySelector('[data-collapsed-tasks]')).not.toBeNull();
+  });
+
+  /** 展开时不摆：那一栏本来就有完整列表，再来一枚图标只是重复。 */
+  it('展开时没有这枚入口', () => {
+    const view = renderSidebar(false);
+
+    expect(view.container.querySelector('[data-collapsed-tasks]')).toBeNull();
+  });
+
+  /**
+   * **排在导航那两项之后**：资料库 / 插件是常驻的去处，这一枚是折栏才出现的补位。
+   * 插在最前会把两个常驻项每次都往下推一格，而它们的位置本该是稳定的。
+   */
+  it('排在资料库与插件之后，不是抢在最前', () => {
+    const view = renderSidebar(true);
+    const order = [...view.container.querySelectorAll('[data-nav], [data-collapsed-tasks]')]
+      .map((node) => node.getAttribute('data-nav') ?? 'tasks')
+      // 「新建任务」那颗不在这一组里，它自己一格。
+      .filter((one) => one !== 'new');
+
+    expect(order).toEqual(['library', 'catalog', 'tasks']);
+  });
+
+  it('鼠标停上去，任务列在浮层里', async () => {
+    const user = userEvent.setup();
+    const view = renderSidebar(true);
+
+    await user.hover(view.container.querySelector('[data-collapsed-tasks]') as Element);
+
+    await waitFor(() => {
+      const shown = [...document.querySelectorAll('[data-session]')];
+      expect(shown.length).toBeGreaterThan(0);
+    });
+  });
+});

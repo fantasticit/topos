@@ -2,14 +2,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { CORE_ORIGIN } from '@topos/core';
-import { appThemePromptDir } from '@topos/plugin-app-theme';
 import { artifactPromptDir } from '@topos/plugin-artifact';
 import { contextPromptDir } from '@topos/plugin-context';
 import { memoryPromptDir } from '@topos/plugin-memory';
 import { skillPromptDir } from '@topos/plugin-skill';
 import { subagentPromptDir } from '@topos/plugin-subagent';
 import { teamPromptDir } from '@topos/plugin-team';
-import { visionPromptDir } from '@topos/plugin-vision';
 import { workPromptDir } from '@topos/plugin-work';
 import { workflowPromptDir } from '@topos/plugin-workflow/node';
 
@@ -70,15 +68,13 @@ export const HOST_PROMPT_DIRS = [
   artifactPromptDir(),
   skillPromptDir(),
   /*
-   * 视觉两节（`54-vision.md` / `55-image-gen.md`）。目录同样**无条件加**，两个标志由
-   * `visionPromptFlags` 从「组合根到底给没给那个端口、端口上有哪几个方法」算出来——
-   * 没指定视觉档案的机器上两个标志都是假，两节一个字都不进提示词。
+   * **视觉与外观刻意不在这张表上，那不是漏了。**
+   *
+   * 图像那两个包与 `@topos/plugin-app-theme` 一节提示词都不贡献：它们那三节
+   * （`54-vision.md` / `55-image-gen.md` / `58-app-theme.md`，装配出来共 1,621 字符）
+   * 逐句都是各自工具描述的同义复述，而系统提示词与工具描述**每一轮都发**，写两遍
+   * 就付两遍钱。模型看见 `image_describe` / `theme_apply` 就知道自己看得了图、
+   * 改得动外观——「有什么可用」不该由提示词讲。
+   * 判据与守它的用例在两个包各自的 `test/no-prompt-section.test.ts`。
    */
-  visionPromptDir(),
-  /*
-   * 外观那一节（`58-app-theme.md`）。目录同样**无条件加**，标志由
-   * `appThemePromptFlags` 从「组合根到底给没给那个配置键」算出来——关掉这一块的
-   * 机器上标志为假，那一节一个字都不进提示词，而模型手里也确实没有那四件工具。
-   */
-  appThemePromptDir(),
 ] as const;

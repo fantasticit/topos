@@ -159,6 +159,9 @@ const BASH: Dialect = {
  *  - **`npm` / `npx` / `node_modules\.bin\` 下的入口是批处理**（`.cmd`），不是 `.exe`。
  *    按 Unix 常识当成可执行文件去调，撞上解析规则就只能一路手动拆
  *    （实测退到了 `node node_modules/jest/bin/jest.js`）。
+ *  - **5.1 没有 `&&` / `||`**：管道链操作符是 PowerShell 7 才引入的，而 Windows 自带的
+ *    是 5.1。这是模型从 Unix 侧带过来的最强习惯之一，实测里第一条命令就撞上了。
+ *    光说"不支持"不够——不给替代写法，它的下一步是退回 `cmd /c`，而那条路上面刚堵掉。
  *  - **写文件的编码**：三处实测的坑都发生在模型自己写脚本时，工具层拦不住，只能先说。
  *    `-Encoding ASCII` 把非 ASCII 换成 `?`（用户的 `.npmrc` 里中文路径就这么坏的，
  *    随后 npm 去 `mkdir '…\??\npm-cache'`）；Windows PowerShell 5.1 的
@@ -175,6 +178,8 @@ const POWERSHELL: Dialect = {
     '路径用原生 Windows 形态（C:\\...），读环境变量用 $env:NAME。' +
     '每次调用都是全新进程：cwd、变量、函数都不跨调用保留，要换目录就在同一条命令里 cd 之后接 ;。' +
     '壳本身就是 PowerShell，不要再套 cmd /c 或 powershell -Command——多一层壳就多一层引号规则，含空格的路径正是从那里断的。' +
+    'Windows PowerShell 5.1 没有 && 与 ||（管道链操作符是 PowerShell 7 才引入的）：' +
+    '多条命令用 ; 串接，要「前一条成功才继续」就判 $LASTEXITCODE。' +
     'npm / npx 以及 node_modules\\.bin\\ 下的入口都是 .cmd 批处理，直接按名字调即可。' +
     '写文件注意编码：-Encoding ASCII 会把中文等非 ASCII 字符变成 ?，' +
     'Windows PowerShell 5.1 的 -Encoding UTF8 会写 BOM（Python 的 json 会因此报错）；' +

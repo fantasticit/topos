@@ -13,8 +13,9 @@
 import { describe, expect, it } from 'vitest';
 
 import * as authorityModule from '@/authority';
+import { teamFromExpertPackage } from '@/from-package';
 import * as parseModule from '@/parse';
-import { assertTeamExpertsExist, parseTeamConfig } from '@/parse';
+import { assertTeamExpertsExist, assertTeamMembersExist, parseTeamConfig } from '@/parse';
 import { TeamError, type TeamErrorCode } from '@/types';
 
 /** 取回抛出的 `TeamError` 本身——只断言"抛了"会漏掉 code 这处契约。 */
@@ -333,6 +334,26 @@ describe('成员引用了不存在的专家名', () => {
       assertTeamExpertsExist(team, ['tech-lead', 'frontend-expert', 'backend-expert']);
     }).not.toThrow();
   });
+
+  /**
+   * **运行时那一条只查成员**，理由整段写在 `assertTeamMembersExist` 上：一个专家团包
+   * 的团长是被召唤的那一位，`expertPackageSource` 刻意不把他放进 `ExpertSource`，
+   * 拿他去查必然查不到——而全仓没有任何一处按团长名去取专家配置。
+   *
+   * 两条并排放在一起，因为它们的差别**只有一行**，而那一行是本轮唯一被放松的判定。
+   */
+  it('运行时那一条：团长不在专家清单里照样通过，成员不在仍然报错', () => {
+    const team = parseTeamConfig(FULL, 'review-team');
+
+    expect(() => {
+      assertTeamMembersExist(team, ['frontend-expert', 'backend-expert']);
+    }).not.toThrow();
+    expect(
+      caught(() => {
+        assertTeamMembersExist(team, ['tech-lead', 'frontend-expert']);
+      }).message,
+    ).toContain('backend-expert');
+  });
 });
 
 /**
@@ -441,7 +462,12 @@ describe('章节标题的级别写错时，要说得出"只认二级"', () => {
 describe('审计：运行时没有"新建团队"这条路径', () => {
   /**
    * 团队若能在运行时被拼出来，每次组出来的阵容都不一样，事后没人答得出"上次是谁干的"。
-   * 因此本阶段交付的两个模块里，**唯一能产出 `TeamConfig` 的入口是"解析一份用户写的文本"**。
+   *
+   * **产出 `TeamConfig` 的入口从一个变成了两个，而那条裁决没有松。** 新的那个是
+   * `teamFromExpertPackage`（专家团包 → 团队，`topos-expert-market` 口子 ⑭）。
+   * 判据不是"只有一个入口"，是**每个入口都必须先给它一份落盘的资产**：
+   * 一个要一段用户写下的文本，另一个要一份读出来的名册。凭空造不出团队这件事
+   * 由「无参调用一律抛」钉住，而不是由入口的个数钉住。
    */
   it('团队模块没有导出任何构造 / 注册 / 修改团队的入口', () => {
     const surface = [...Object.keys(parseModule), ...Object.keys(authorityModule)];
@@ -451,17 +477,16 @@ describe('审计：运行时没有"新建团队"这条路径', () => {
     }
   });
 
-  it('产出 TeamConfig 的入口有且只有一个，且必须喂给它一段文本', () => {
-    const producers = Object.entries(parseModule).filter(
-      ([name]) => typeof (parseModule as Record<string, unknown>)[name] === 'function',
-    );
+  it('产出 TeamConfig 的两个入口都要求先给它一份落盘的资产', () => {
+    expect(
+      Object.keys(parseModule)
+        .filter((name) => typeof (parseModule as Record<string, unknown>)[name] === 'function')
+        .sort(),
+    ).toEqual(['assertTeamExpertsExist', 'assertTeamMembersExist', 'parseTeamConfig']);
 
-    expect(producers.map(([name]) => name).sort()).toEqual([
-      'assertTeamExpertsExist',
-      'parseTeamConfig',
-    ]);
-    // 没有文本就没有团队：无参调用不会返回一个"空团队"，而是抛错。
+    // 没有资产就没有团队：无参调用不会返回一个"空团队"，而是抛错。
     expect(() => (parseTeamConfig as (...args: unknown[]) => unknown)()).toThrow();
+    expect(() => (teamFromExpertPackage as (...args: unknown[]) => unknown)()).toThrow();
   });
 
   it('判定模块只导出判定，不导出任何能改团队的东西', () => {

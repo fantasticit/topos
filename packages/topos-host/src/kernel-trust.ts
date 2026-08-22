@@ -178,13 +178,17 @@ export async function approveKernelPlugin(
   const survey = await surveyKernelPlugins({ layout: host.process.layout });
   const entry = survey.entries.find((one) => one.id === id);
   if (entry === undefined) {
-    throw new HostError('PLUGIN_NOT_FOUND', `插件 ${id} 不在插件目录里，或它的清单读不出来。`);
+    throw new HostError(
+      'PLUGIN_NOT_FOUND',
+      `插件 ${id} 不在插件目录中，或它的清单无法解析，因此无法批准。` +
+        '请确认该插件目录仍然存在、清单文件完整，然后在「插件」页重新批准。',
+    );
   }
   if (entry.digest !== digest) {
     throw new HostError(
       'PLUGIN_DIGEST_STALE',
-      `插件 ${id} 的内容已经不是你看到的那一份了（现在是 ${entry.digest}）。` +
-        '这次不加载：批准的是那一份内容，不是那个名字。请重新看过再决定。',
+      `插件 ${id} 的内容已与您审阅时不一致（当前摘要为 ${entry.digest}），本次不予加载。` +
+        '批准针对的是某一份具体内容，而非插件名称。请重新审阅该目录下的代码后再决定是否批准。',
     );
   }
   if (loadedKernelPluginsOf(host).has(id)) {
@@ -196,7 +200,7 @@ export async function approveKernelPlugin(
     const outcomes = await reloadKernelPlugins(host);
     const mine = outcomes.find((one) => one.id === id);
     if (mine === undefined || !mine.loaded) {
-      return { id, loaded: false, reason: mine?.reason ?? '这一轮装配没有走到它。' };
+      return { id, loaded: false, reason: mine?.reason ?? '本轮装配未加载该插件。' };
     }
     return { id, loaded: true };
   } finally {

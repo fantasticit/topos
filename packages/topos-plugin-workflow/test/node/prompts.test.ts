@@ -30,6 +30,7 @@ import {
 } from '@topos/core';
 
 import { WORKFLOW_PLUGIN_ID, WORKFLOW_PROMPT_FLAG } from '@/plugin';
+import { WORKFLOW_LIST_TOOL_NAME, WORKFLOW_TOOL_NAMES } from '@/tools';
 import { WORKFLOW_PROMPTS_DIR, workflowPromptDir } from '@/node/prompts';
 
 const FILE = path.join(WORKFLOW_PROMPTS_DIR, '60-workflow.md');
@@ -125,5 +126,29 @@ describe('真装配一次', () => {
     expect(closed.sections.map((one) => one.id)).not.toContain('workflow');
     expect(opened.sections.map((one) => one.id)).toContain('workflow');
     expect(opened.text).toContain('[必经]');
+  });
+
+  /**
+   * **这一节点到的发现入口，必须是工具面真有的那一个。**
+   *
+   * 它守的是一笔真账：这一节从前指的是一条**绕路**——「名字不确定就随便给一个去
+   * `workflow_load`，回话会把登记过的都列出来」。那条路要先猜一个名字、以一次失败为
+   * 代价，而且它答不了"不知道任何名字时怎么办"。同期 `56-skills` / `66-subagent`
+   * 两节已经改成按需检索（不给 `name` 的 `Skill`、零入参的 `subagent_experts`），
+   * 流程这一档没跟上。
+   *
+   * 判据与 `SUBAGENT_RETRY_OF_FIELD` 那条同形：**名字从工具面那一侧取**，
+   * 任一边先改，这条当场红。只写一个字面量的话，改了工具名没人拦得住。
+   */
+  it('节里点的发现入口就是工具面真有的那个工具名', async () => {
+    const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
+    const sections = [always, ...(await loadPromptSections(promptFs, WORKFLOW_PROMPTS_DIR))];
+
+    const closed = assemblePrompt(sections, { flags: { [WORKFLOW_PROMPT_FLAG]: false }, vars: {} });
+    const opened = assemblePrompt(sections, { flags: { [WORKFLOW_PROMPT_FLAG]: true }, vars: {} });
+
+    expect(closed.text).not.toContain(WORKFLOW_LIST_TOOL_NAME);
+    expect(opened.text).toContain(WORKFLOW_LIST_TOOL_NAME);
+    expect(WORKFLOW_TOOL_NAMES).toContain(WORKFLOW_LIST_TOOL_NAME);
   });
 });

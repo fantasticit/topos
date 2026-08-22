@@ -61,7 +61,11 @@ export function hasSecret(listed: readonly ListedModelProfile[]): boolean {
 export function selectProfile(doc: ModelProfileDoc, profileId: string): ModelProfileDoc {
   const next = selectModelProfile(doc, profileId);
   if (next === null) {
-    throw new HostError('MODEL_NOT_FOUND', `模型档案 ${profileId} 不存在。`);
+    throw new HostError(
+      'MODEL_NOT_FOUND',
+      `模型档案 ${profileId} 不存在，无法选用。` +
+        '它可能已被删除。请在「设置 → 模型」中另选一个已保存的模型档案。',
+    );
   }
   return next;
 }
@@ -79,7 +83,11 @@ export function currentTransportParts(doc: ModelProfileDoc): {
 } {
   const current = currentModelProfile(doc);
   if (current === null) {
-    throw new HostError('MODEL_NOT_CONFIGURED', '没有可用的当前模型档案。', { rpcCode: -32003 });
+    throw new HostError(
+      'MODEL_NOT_CONFIGURED',
+      '尚未配置可用的模型，无法发起请求。请在「设置 → 模型」中添加一个模型档案并填写 API 密钥。',
+      { rpcCode: -32003 },
+    );
   }
   return { profile: current.profile, apiKey: current.apiKey };
 }
@@ -98,7 +106,7 @@ function contextWindowOf(value: unknown): { readonly contextWindow?: number } {
     return {};
   }
   if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
-    throw new HostError('INVALID_PARAMS', 'contextWindow 要一个正整数 token 数。', {
+    throw new HostError('INVALID_PARAMS', '「上下文窗口」需填写正整数 token 数；留空表示不限制。', {
       rpcCode: -32602,
     });
   }
@@ -115,7 +123,7 @@ function rpmLimitOf(value: unknown): { readonly rpmLimit?: number } {
     return {};
   }
   if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
-    throw new HostError('INVALID_PARAMS', 'rpmLimit 要一个正整数（每分钟请求数）。', {
+    throw new HostError('INVALID_PARAMS', '「每分钟请求数上限」需填写正整数；留空表示不限流。', {
       rpcCode: -32602,
     });
   }

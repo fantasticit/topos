@@ -139,11 +139,27 @@ export interface CapabilityRow {
    * **开着，但还差一件配置**，因此工具仍然不在模型手里。有值即把这句话摆出来。
    *
    * 与上面三条的分工：那三条回答"这一格为什么拨不动 / 为什么是关的"，这一条回答
-   * "拨到开了，为什么还是没生效"。今天只有视觉这一块用得上它——它的工具由模型
-   * 档案决定，而那一格在「设置 → 模型」里。**这句话就是那两个开关分得开的全部理由**：
+   * "拨到开了，为什么还是没生效"。**这句话就是那两个开关分得开的全部理由**：
    * 少了它，插件页上一行写着"已启用"的能力，模型手里却一件工具都没有。
    */
   readonly needsConfig?: string | undefined;
+  /**
+   * 这一块要用哪几个模型，以及**现在各指到哪个档案**。
+   *
+   * 有它即在卡片上摆一个下拉——「插件要用的模型，配置跟着插件走」的落点就是这里。
+   * 从前这条指派在「设置 → 模型」那一屏上（每张档案卡两个图标），于是用户要在两个
+   * 页面之间来回：能力的开关在这边，能力用哪个模型在那边。
+   */
+  readonly models?: readonly CapabilityModelBinding[] | undefined;
+}
+
+/** 一格模型槽：**要什么**（`label` / `hint`）+ **现在指到哪**（`profileId`）。 */
+export interface CapabilityModelBinding {
+  readonly key: string;
+  readonly label: string;
+  readonly hint?: string | undefined;
+  /** 当前指派的档案 id。`null` = 还没指派。 */
+  readonly profileId: string | null;
 }
 
 export interface LiveState {
@@ -190,15 +206,11 @@ export interface LiveState {
   readonly teams: readonly string[];
   /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
   readonly board: TeamBoardData;
-  /** 当前指定给看图用的模型档案。`null` = 没配过。 */
-  readonly visionId: string | null;
-  /**
-   * 当前指定给**生图**用的模型档案。`null` = 没配过。
-   *
-   * **与 `visionId` 并列的第二格**：看图的模型与生图的模型往往不是同一个，合成一格
-   * 的后果是设置页显示「已配置」、第一次生图返回 404。
+  /*
+   * **这里从前有 `visionId` 与 `imageGenId` 两格。** 它们是「哪一块能力用哪个模型」
+   * 这条指派在主模型配置上的两个具名字段，现在住在能力块自己那一行里
+   * （`CapabilityRow.models`）——配置跟着插件走。
    */
-  readonly imageGenId: string | null;
   /**
    * 工作区里的流程模板。**含解析不了的那些**——用户得看得见才改得动。
    *
@@ -206,7 +218,7 @@ export interface LiveState {
    * 整份校验并**过滤掉坏模板**，正好和"看得见才改得动"相反。
    */
   readonly workflows: readonly string[];
-  /** 九个能力块这一轮的处境。见 `CapabilityRow`。 */
+  /** 各个能力块这一轮的处境。见 `CapabilityRow`。 */
   readonly capabilities: readonly CapabilityRow[];
   /**
    * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开的字段，
@@ -269,8 +281,6 @@ export type LiveAction =
       readonly experts?: readonly ListedAsset[];
       readonly teams?: readonly string[];
       readonly board?: TeamBoardData;
-      readonly visionId?: string | null;
-      readonly imageGenId?: string | null;
       readonly workflows?: readonly string[];
       readonly capabilities?: readonly CapabilityRow[];
       readonly kernelPlugins?: KernelPluginListing;
@@ -343,8 +353,6 @@ export function emptyLive(): LiveState {
     experts: [],
     teams: [],
     board: emptyBoard(),
-    visionId: null,
-    imageGenId: null,
     workflows: [],
     kernelPlugins: { plugins: [], rejected: [] },
     capabilities: [],

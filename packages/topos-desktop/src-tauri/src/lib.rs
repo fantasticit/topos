@@ -10,7 +10,7 @@ use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
-const INVOKE_ALLOWLIST: &[&str] = &["pick_path", "check_update", "mint_ticket"];
+const INVOKE_ALLOWLIST: &[&str] = &["pick_path", "pick_file", "check_update", "mint_ticket"];
 
 /// 插件前端资源那条自定义协议的名字。CSP 的 `script-src` 里放行的就是它。
 const PLUGIN_ASSET_SCHEME: &str = "topos-plugin";
@@ -166,6 +166,27 @@ async fn pick_path(app: AppHandle) -> Result<Option<String>, String> {
       .dialog()
       .file()
       .blocking_pick_folder()
+      .map(|path| path.to_string()),
+  )
+}
+
+/// 选一个压缩包，**回它在盘上的路径**。
+///
+/// 为什么不用 webview 里的 `<input type="file">`：那里拿到的 `File` 说不出自己在
+/// 哪，于是安装只能走「读进内存 → base64（+37%）→ JSON 串 → 控制面 → 解码 →
+/// 写回盘」。而 sidecar 的 `installSkills` 要的本来就是一条路径——那一整圈上
+/// 实测出过两处毛病（控制面的消息上限对单帧形同虚设、接收是 O(n²)）。
+///
+/// 过滤器里的 `gz` 覆盖 `.tar.gz`：原生面板按**最后一段**扩展名匹配，
+/// 写 `tar.gz` 反而一个都选不中。
+#[tauri::command]
+async fn pick_file(app: AppHandle) -> Result<Option<String>, String> {
+  Ok(
+    app
+      .dialog()
+      .file()
+      .add_filter("技能压缩包", &["zip", "tar", "tgz", "gz"])
+      .blocking_pick_file()
       .map(|path| path.to_string()),
   )
 }
@@ -614,7 +635,7 @@ pub fn run() {
         responder.respond(plugin_asset_response(&app, &uri).await);
       });
     })
-    .invoke_handler(tauri::generate_handler![pick_path, check_update, mint_ticket])
+    .invoke_handler(tauri::generate_handler![pick_path, pick_file, check_update, mint_ticket])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
       let handle = app.handle().clone();

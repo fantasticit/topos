@@ -48,6 +48,8 @@ export default defineConfig({
       // 同一条规矩、同一个陷阱：`@topos/doctor/node` 必须排在 `@topos/doctor` 前面。
       '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
+      // 随仓预制的专家包：它是资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
+      '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
       // 三个能力块插件同理，且同一个陷阱：`/node` 子入口必须排在裸包名前面。
       '@topos/plugin-workflow/node': path.resolve(
         __dirname,
@@ -62,7 +64,14 @@ export default defineConfig({
       '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
       '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
-      '@topos/plugin-vision': path.resolve(__dirname, '../topos-plugin-vision/src/index.ts'),
+      '@topos/plugin-image-understanding': path.resolve(
+        __dirname,
+        '../topos-plugin-image-understanding/src/index.ts',
+      ),
+      '@topos/plugin-image-generation': path.resolve(
+        __dirname,
+        '../topos-plugin-image-generation/src/index.ts',
+      ),
       '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },

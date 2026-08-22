@@ -41,7 +41,7 @@ export interface NotifyInput {
 }
 
 const TITLES: Readonly<Record<NotifyKind, string>> = {
-  'needs-input': '等待你的确认',
+  'needs-input': '等待您的确认',
   finished: '任务已完成',
   failed: '任务失败',
 };

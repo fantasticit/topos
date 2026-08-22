@@ -195,9 +195,9 @@ type QueueGate = (signal: AbortSignal | undefined) => Promise<number>;
 
 function queueNoticeMessage(info: RateLimitQueueInfo): string {
   return (
-    `模型请求正在限流闸前排队：额度为每 ${info.windowMs} 毫秒 ${info.limit} 次，` +
+    `模型请求正在限流队列中等待：额度为每 ${info.windowMs} 毫秒 ${info.limit} 次，` +
     `本次预计等待 ${info.waitMs} 毫秒。并发的子代理与团队成员共享同一份额度，` +
-    '队列越长每个请求等得越久。同一轮拥塞只提示这一次。'
+    '队列越长，每个请求等待越久。同一轮拥塞只提示一次。'
   );
 }
 

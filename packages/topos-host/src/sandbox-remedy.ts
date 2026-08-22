@@ -24,28 +24,31 @@ import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
  * 现在走 `WorkspaceFs`。把两件事绑在一句话里，用户会去配一个与他的症状无关的东西。
  */
 export function sandboxRemedyOf(platform: string = process.platform): string {
+  const selfCheck =
+    '运行一次环境自检（桌面端在「设置 → 诊断」，命令行为 topos doctor）可给出探测结论。';
   if (platform === 'win32') {
     return (
-      `Windows 上的沙箱要一个原生受限令牌启动器，路径由 ${WINDOWS_CONFINE_ENV} 指定，` +
-      '而这份安装包没有捆绑它。在配好它之前，**跑命令**这一件事做不了；' +
-      '读写文件与按名字 / 按内容查找不受影响，它们不经这条接缝。' +
-      '要不受限地跑命令，只能显式选择完全访问模式，而那意味着 agent 能碰工作区之外的东西。'
+      `Windows 上的沙箱需要一个原生受限令牌启动器，其路径由环境变量 ${WINDOWS_CONFINE_ENV} 指定，` +
+      '而当前安装包未附带该组件。在配置完成之前，「执行命令」这一项不可用；' +
+      '读写文件与按名称、按内容检索不经过沙箱，不受影响。' +
+      '若需要在不受沙箱约束的情况下执行命令，只能显式选择完全访问模式，' +
+      '而该模式下模型可以访问工作区之外的文件。'
     );
   }
   if (platform === 'darwin') {
     return (
-      'macOS 上走的是 seatbelt（sandbox-exec），系统自带。它被判定不可用通常意味着' +
-      '二进制不在预期位置或被安全策略拦住了——`topos doctor` 会把探针的结论打出来。'
+      `macOS 使用系统自带的 seatbelt（sandbox-exec）。判定为不可用通常意味着该二进制不在` +
+      `预期位置，或被安全策略拦截——${selfCheck}`
     );
   }
   if (platform === 'linux') {
     return (
-      'Linux 上依次试 bwrap 与 Landlock。两者都不可用通常是没装 bubblewrap、' +
-      '或者用户命名空间被内核策略禁掉了——`topos doctor` 会把探针的结论打出来。'
+      `Linux 依次尝试 bwrap 与 Landlock。两者均不可用通常是未安装 bubblewrap，` +
+      `或用户命名空间被内核策略禁用——${selfCheck}`
     );
   }
   return (
-    `这个平台（${platform}）没有内置的沙箱后端，需要部署方自己注入一个 SandboxSeam。` +
-    '在那之前命令类工具跑不了；要不受限地跑，只能显式选择完全访问模式。'
+    `当前平台（${platform}）没有内置的沙箱后端，需要由部署方自行接入一个沙箱实现。` +
+    '在此之前命令类工具不可用；若需要在不受沙箱约束的情况下执行命令，只能显式选择完全访问模式。'
   );
 }

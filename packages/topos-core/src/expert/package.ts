@@ -24,13 +24,17 @@
  * 看得见的执行者，**而他没有声明过**。与 `plugin/types.ts` 那条既有裁决同构——
  * 「看不到它要注册什么，那次确认就是走过场」，而确认卡片上念的正是声明。
  *
- * ## 闭集二十三个键，产出只有六样
+ * ## 闭集二十三个键，产出名册、定位与展示面三样
  *
  * 与 `agent-file.ts` 逐字同构的一条纪律：「认得」与「产出字段」是两件事。
- * 闭集取的是实测分布（`third/` 下 17 份清单的键并集）。**产出的只有名册与定位
- * 那几样**；展示面那一批（`displayName` / `profession` / `avatar` / `tags` …）
- * 认得但不产出——「这位专家在界面上叫什么」的真相源是 `ExpertConfig` 那七栏
- * （D1，回退链唯一定义在 `display.ts`），在这里再收一份就是第二个真相源。
+ * 闭集取的是实测分布（`third/` 下 17 份清单的键并集）。
+ *
+ * **产出面放宽过两次，理由写在 `package-display.ts` 的文件头**：原来的裁决是
+ * 「展示面一个都不产出，真相源是 `ExpertConfig` 那七栏」，那句话对单专家成立、
+ * **对专家团不成立**——一个团队没有 `ExpertConfig`，它的团名与每一位的人名、职业
+ * 此前住在 `TEAM.md` 里，而 `TEAM.md` 已经退役；第二次放宽收下了包级 `profession`
+ * 与 `quickPrompts`（目录卡与「试试这样问我」要摆的正是它们）。
+ * `avatar` / `defaultInitPrompt` / `members[].role` 仍然不产出（逐条理由同上）。
  *
  * **闭集之外一律抛**，其中 `commands` / `hooks` / `plugin` 值得点名（别家生态的
  * 清单里真的有）：让一份 json 看起来声明得了命令与钩子而实际一条都不生效，
@@ -38,6 +42,8 @@
  */
 import { isSafePathSegment } from '../scope/paths.js';
 
+import { localizedTextOf } from './localized.js';
+import { expertPackageDisplayOf, type ExpertPackageDisplay } from './package-display.js';
 import { ExpertError } from './types.js';
 
 /** 专家包清单的固定文件名，落在**包根**（不是 `<ws>/experts/<name>.json`，那是另一种东西）。 */
@@ -89,14 +95,26 @@ export const EXPERT_PACKAGE_KEYS = [
 const TEAM_INFO_KEYS = ['leadAgent', 'memberAgents'] as const;
 
 /**
- * 一份专家包清单。**只有名册与定位**，不含任何展示面、不含任何缺省人格。
+ * 一份专家包清单：**名册、定位与展示面**，不含任何缺省人格、不含任何工具面。
  */
-export interface ExpertPackageManifest {
+export interface ExpertPackageManifest extends ExpertPackageDisplay {
   /** 清单的路径。进错误信息与归因，排障靠它定位是哪一个包。 */
   readonly source: string;
   /** 包名即包 id。自带技能的命名空间前缀用的就是它（第 5 步）。 */
   readonly id: string;
   readonly kind: ExpertPackageKind;
+  /**
+   * **模型面**的一句话（团队清单里念的那句），与 `ExpertConfig.description` 同一栏。
+   *
+   * **可选，且这一条是被一个实测的回归逼出来的**：把它做成必填之后，一份没写
+   * `description` 的第三方专家包会整个进 `rejected`——它带来的专家与技能一个都不装，
+   * 而现象只是"这个专家没了"。为一个**有明确回退**的字段付这个代价不值得：
+   * 团队那一侧回退到主理人的 `description`（`teamFromExpertPackage`，只此一处），
+   * 单专家那一侧本来就用每位 agent 自己那份。
+   *
+   * 给用户看的那句是 `displayDescription`。
+   */
+  readonly description?: string | undefined;
   /** 主 agent 的名字。被召唤时它的正文替换 `persona` 那一节。 */
   readonly lead: string;
   /** subagent 的名字，按声明顺序。主理人派得动它们。 */
@@ -329,10 +347,13 @@ export function parseExpertPackage(source: string, text: string): ExpertPackageM
 
   const kind = kindOf(raw, source);
   const { lead, members } = rosterFieldsOf(raw, kind, source);
+  const description = localizedTextOf(raw.description, `专家包清单 ${source} 的 description`);
   return Object.freeze({
+    ...expertPackageDisplayOf(raw, source),
     source,
     id: requiredString(raw, 'name', source),
     kind,
+    ...(description === undefined ? {} : { description }),
     lead,
     members,
     agentsDir: agentsDirOf(raw, source),

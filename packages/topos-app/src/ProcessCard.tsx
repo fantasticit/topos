@@ -2,7 +2,12 @@ import type { ReactNode } from 'react';
 import { Button } from 'antd';
 
 import { AgentIcon } from './AgentIcon.js';
-import { expertIdentityOf, processIdentityOf } from './agent-identity.js';
+import {
+  expertIdentityOf,
+  firstNonEmpty,
+  processIdentityOf,
+  processTitle,
+} from './agent-identity.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { ProcessShell } from './ProcessShell.js';
 import {
@@ -49,8 +54,21 @@ export function ProcessCard(props: {
         'data-parent': row.parentId,
         'data-locator': row.locator,
         'data-work-focus': row.focused === true ? 'true' : undefined,
+        /*
+         * 收场原因**原样挂在行上**，空串照挂。上游没说这个键时 React 干脆不写这个
+         * 属性——"这次没有原因"与"原因是一句空话"因此在 DOM 上也分得开，而这正是
+         * 「原因被谁悄悄丢了」这个问题唯一还答得出的地方。
+         */
+        'data-fail-reason': row.reason,
+        /*
+         * 活跃条目浮坞的锚点，**只给活跃四类里走这条渲染路径的两类**（`subagent` /
+         * `workflow`；`task` 走 `TaskListCard`、`member` 走 `TeamBoard`，各自在自己
+         * 那边挂）。`think` / `tool` 也走这张卡，但它们从不进面板，不必带这个属性。
+         */
+        'data-dock-target': dockTargetOf(row),
       }}
     >
+      <FailureReason row={row} />
       <ProcessDetail row={row} />
       {row.locator === undefined ? null : (
         <Button
@@ -77,15 +95,6 @@ export function ProcessCard(props: {
  * 「有未决请求时工具行必然未 frozen 因而展开」挡不住这条：用户手动收起之后折叠
  * 状态就归他管了，后来的请求照样被藏。
  */
-
-function firstNonEmpty(...parts: Array<string | undefined>): string {
-  for (const part of parts) {
-    if (part !== undefined && part !== '') {
-      return part;
-    }
-  }
-  return '';
-}
 
 /**
  * 图标与色调都由**身份**给（`agent-identity.ts`）：读文件是蓝的、执行命令是紫的、
@@ -114,6 +123,15 @@ function processTag(row: GuiRow): string | undefined {
 }
 
 /**
+ * 这一行该不该带活跃条目浮坞的锚点。**只有 `subagent` / `workflow`**——
+ * `task` 走 `TaskListCard`、`member` 走 `TeamBoard`，各自在自己的行节点上挂，
+ * 不经过这张卡；`think` / `tool` 不属于活跃四类，面板永远不会导航到它们。
+ */
+function dockTargetOf(row: GuiRow): string | undefined {
+  return row.kind === 'subagent' || row.kind === 'workflow' ? row.id : undefined;
+}
+
+/**
  * 标题旁边那一行小字。
  *
  * 工具行来自入参摘要（`tool-input.ts`）；成员行是**它用的是谁的本事**——成员名回答
@@ -127,37 +145,6 @@ function processSummary(row: GuiRow): string | undefined {
   // 内置专家显示中文称呼，用户自己写的原样显示标识（`agent-identity.ts`）。
   const expert = row.expert ?? '';
   return expert === '' ? undefined : expertIdentityOf(expert).label;
-}
-
-function processTitle(row: GuiRow): string {
-  if (row.kind === 'subagent') {
-    /*
-     * 内置专家显示中文名（「调研员」而不是 `researcher`）——那个称呼来自资产自己的
-     * 描述，不是这里编的。用户自己写的专家原样显示标识，见 `agent-identity.ts`。
-     */
-    /*
-     * **退路里没有行标识**。子代理标识按协议是不透明串（`protocol/subagent.ts` 明说
-     * 不得从中解析出名称），摆上去用户读到的是「1391874d-6d2c-…」——一行里没有一个字
-     * 是给他的。续传时可能只收到状态帧（那一帧不带名字也不带任务），最后退到类别词。
-     */
-    return firstNonEmpty(processIdentityOf(row).label, row.preview, PROCESS_KIND_LABELS.subagent);
-  }
-  /*
-   * 成员的标题是**成员名**，不是任务、更不是行标识（那里面裹着不透明的工作项标识）。
-   * 同上，编不出名字时退到类别词，不把标识摆给用户看。
-   */
-  if (row.kind === 'member') {
-    return firstNonEmpty(row.name, PROCESS_KIND_LABELS.member);
-  }
-  if (row.kind === 'tool') {
-    // 工具名换成给人看的名字。**认不出的原样显示**，见 process-names.ts。
-    return row.name === undefined ? firstNonEmpty(row.preview) : processIdentityOf(row).label;
-  }
-  if (row.kind === 'think') {
-    // 思考流的正文归内容区：整段思考塞进标题，折叠头就成了一堵墙。
-    return '思考';
-  }
-  return firstNonEmpty(row.preview, row.name);
 }
 
 /**
@@ -175,11 +162,50 @@ function processTitle(row: GuiRow): string {
  * 结论恒为"可展开"，于是没有输出的工具照样摆一个点开是空的箭头。
  */
 function hasDetail(row: GuiRow): boolean {
+  // 原因那一块也是内容。不算进来的话，一次只有原因、没有输出的失败会被判成"没东西
+  // 可展开"，`ProcessShell` 于是连折叠区都不渲染——原因写到了行上，还是上不了屏。
+  if (failureReasonOf(row) !== undefined) {
+    return true;
+  }
   const body = detailBody(row);
   if (body === '' && row.argBytes !== undefined) {
     return true;
   }
   return body !== '' && body !== processTitle(row);
+}
+
+/**
+ * 这张卡该摆出来的**收场原因**（`GuiRow.reason`）。
+ *
+ * 空串不摆：那是"上游明确无可奉告"，摆一个空框比不摆更糟——用户会以为界面又吞了
+ * 什么。它与"上游没说"仍然分得开，分辨落在卡片根节点的 `data-fail-reason` 上
+ * （在 / 不在），不落在这段正文上。
+ */
+function failureReasonOf(row: GuiRow): string | undefined {
+  return row.reason === undefined || row.reason === '' ? undefined : row.reason;
+}
+
+/**
+ * 失败 / 被中断时那一句给人读的话，**摆在详情最前面**。
+ *
+ * 它不与 `ProcessDetail` 合成一块：那一块是"它得出了什么 / 它对什么下手"，这一块是
+ * "它为什么没走到底"。合起来之后，正文空着的失败（失败时 `summary` 按定义就是空的）
+ * 就只剩一张写着「失败」的空卡——现场看到的正是这一幕。
+ *
+ * **原样摆，不加一个字**。「执行失败」「出错了」这种概括等于没说，模型与用户都据此
+ * 做不了下一步；而原因是开集（崩溃的异常、中断者给的话、预算耗尽），本来就没有一句
+ * 通用的话概括得了它。
+ */
+function FailureReason(props: { row: GuiRow }): ReactNode {
+  const reason = failureReasonOf(props.row);
+  if (reason === undefined) {
+    return null;
+  }
+  return (
+    <div className={styles.detailBody} data-process-detail="reason">
+      {reason}
+    </div>
+  );
 }
 
 function ProcessDetail(props: { row: GuiRow }): ReactNode {

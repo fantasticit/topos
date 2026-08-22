@@ -22,3 +22,4 @@ packages/topos-desktop/src-tauri/gen/
 */src/**/*.js
 */src/**/*.js.map
 */src/**/*.d.ts
+third

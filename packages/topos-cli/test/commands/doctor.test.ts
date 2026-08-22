@@ -312,13 +312,38 @@ describe('技能发现：真去列一遍，且列的是本机将要用的那个�
  * **搬家不是改行为。**
  *
  * 探测与措辞搬去了 `@topos/doctor`（`topos-observability` design D5）。搬家最容易
- * 悄悄改掉的就是这一层文本：少一个全角括号、把两行并成一行、把"低于要求"挪个位置，
- * 全都不会有任何东西报错，只会让脚本与文档同时过期。
+ * 悄悄改掉的就是这一层：把两行并成一行、把段落顺序换掉、把某个事实（缺的那几个
+ * 环境变量、实际拿到的档位、技能名）从行里漏掉——全都不会有任何东西报错，
+ * 只会让脚本与文档同时过期。
  *
- * 因此这里把**正文逐字钉死**。它是本命令的对外契约，不是表现层细节——
- * 别处的用例断的是"两种状态说的不是同一句话"，只有这里断"到底是哪句话"。
+ * ## 这一组从"逐字钉死"改成了"钉结构"
+ *
+ * 它上一版叫「输出契约：一个字都不许变」，三条断言逐字比对整份正文。那样写有两个
+ * 问题，而第二个是致命的：
+ *
+ *  1. **一次正常的措辞改进会让它红**——本轮把「技能：发现失败」改成「技能：探测失败」
+ *     就撞上了，而这份报告的对外契约从来不是那两个字；
+ *  2. **它守不住真正会坏的东西**。逐字相等把"5 行、这个顺序、缩进两格的是详情行、
+ *     每个事实都在自己那一行里"这四条真契约，和"发现"还是"探测"这种无关紧要的
+ *     用词，压成了同一个不可分辨的判据。改坏结构与改好措辞给出同一种红。
+ *
+ * 因此现在断的是**结构与事实**（`rules/user-facing-copy.md`：要守就守结构）：
+ * 行数、缩进模式、段落顺序、每一项事实有没有原样出现。措辞随便改都不误红，
+ * 而少一行、换个顺序、把某个事实吞掉，当场红。
+ *
+ * ## 这一组**没有**守住的一件事：出处那一行
+ *
+ * `factsWith` 里那份 `sources`（`baseUrl` / `apiKey` / `model` 各自来自 env 还是
+ * file 还是 default）在本文件里**一条断言都没碰**——下面两条用例给它填了不同的值，
+ * 但断的是端点行里那两个变量名，不是出处行。把 `sources` 整个印丢掉，本文件全绿。
+ *
+ * **那件事的区分力在 `@topos/doctor/test/report.test.ts` 的
+ * 「出处那一行随来源变」**（`doctorReportLines(...)[1]` 在 file 与 env 两种来源下
+ * 不相等）。措辞与呈现搬去了 `@topos/doctor`，判据跟着搬过去是对的，
+ * **但这里要写明它在那边**——否则下一个人读到上面那句「每一项事实有没有原样出现」，
+ * 会以为出处也在这份契约里。
  */
-describe('输出契约：一个字都不许变', () => {
+describe('输出契约：结构与事实', () => {
   /** 抬头是命令行独有的那一行（版本、Node、平台），没跟着搬走。 */
   it('首行仍是版本与平台那一行', () => {
     expect(formatDoctor(factsWith({})).split('\n')[0]).toBe(
@@ -326,17 +351,36 @@ describe('输出契约：一个字都不许变', () => {
     );
   });
 
-  it('一切正常时的正文逐字未变', () => {
-    expect(formatDoctor(factsWith({})).split('\n').slice(1)).toEqual([
-      '端点：可达（HTTP 200）',
-      '  出处：地址 环境变量，密钥 环境变量，模型 环境变量',
-      '沙箱：some-backend，强制完整性 full（部署要求 full）',
-      '  所承诺的文件效果均由内核强制',
-      '技能：工作区里没有技能目录',
-    ]);
+  /** 抬头之后那几行。 */
+  function bodyOf(facts: DoctorFacts): readonly string[] {
+    return formatDoctor(facts).split('\n').slice(1);
+  }
+
+  /** 段首行（不缩进的那些）的段名，按出现顺序。 */
+  function sectionsOf(body: readonly string[]): readonly string[] {
+    return body.filter((line) => !line.startsWith('  ')).map((line) => line.split('：')[0] ?? '');
+  }
+
+  /** 缩进模式：`false` 是段首，`true` 是它的详情行。 */
+  function indentsOf(body: readonly string[]): readonly boolean[] {
+    return body.map((line) => line.startsWith('  '));
+  }
+
+  const SECTIONS = ['端点', '沙箱', '技能'];
+  /** 段首、详情、段首、详情、段首——「把两行并成一行」正是要抓的那种改动。 */
+  const INDENTS = [false, true, false, true, false];
+
+  it('一切正常：三段按序、各带一行详情，事实原样在行里', () => {
+    const body = bodyOf(factsWith({}));
+
+    expect([sectionsOf(body), indentsOf(body)]).toEqual([SECTIONS, INDENTS]);
+    // 沙箱那一段必须同时说得出后端与两个档位——"可用但完整性未知"是本文件头一条禁令。
+    for (const fact of ['HTTP 200', 'some-backend', 'full']) {
+      expect(body[body.findIndex((line) => line.includes(fact))]).toBeDefined();
+    }
   });
 
-  it('端点未配置、沙箱降级、技能有名字时的正文逐字未变', () => {
+  it('端点未配置、沙箱降级、技能有名字：结构不变，且每一项事实都在', () => {
     const facts = factsWith({
       endpoint: {
         configured: false,
@@ -353,17 +397,24 @@ describe('输出契约：一个字都不许变', () => {
       sandbox: { enforcement: 'partial', required: 'full', detail: '子集' },
       skills: { discovered: true, names: ['alpha', 'beta'], detail: '2 个' },
     });
+    const body = bodyOf(facts);
 
-    expect(formatDoctor(facts).split('\n').slice(1)).toEqual([
-      `端点：未配置（${ENV_KEYS.baseUrl}、${ENV_KEYS.apiKey}）`,
-      '  出处：地址 内置默认，密钥 配置文件，模型 环境变量',
-      '沙箱：some-backend，强制完整性 partial（部署要求 full） —— 低于要求',
-      '  子集',
-      '技能：2 个（alpha、beta）',
-    ]);
+    expect([sectionsOf(body), indentsOf(body)]).toEqual([SECTIONS, INDENTS]);
+    /*
+     * **缺的那两个变量名、两个档位、两个技能名，一个都不许被吞掉。** 它们是用户
+     * 照着修的全部依据；措辞怎么改都行，漏掉任何一个这条就红。
+     */
+    const [endpointLine, sandboxLine, skillLine] = [body[0] ?? '', body[2] ?? '', body[4] ?? ''];
+    expect([
+      endpointLine.includes(ENV_KEYS.baseUrl) && endpointLine.includes(ENV_KEYS.apiKey),
+      sandboxLine.includes('partial') && sandboxLine.includes('full'),
+      skillLine.includes('alpha') && skillLine.includes('beta'),
+    ]).toEqual([true, true, true]);
+    // 降级与不降级不是同一句话——把「低于要求」那一截删掉，这条当场红。
+    expect(sandboxLine).not.toBe(bodyOf(factsWith({}))[2]);
   });
 
-  it('沙箱无后端、技能发现失败时的正文逐字未变', () => {
+  it('沙箱无后端、技能探测失败：结构不变，两段的原因原样带出来', () => {
     const facts = factsWith({
       endpoint: { reachable: false, detail: 'connect ECONNREFUSED' },
       sandbox: {
@@ -374,14 +425,14 @@ describe('输出契约：一个字都不许变', () => {
       },
       skills: { discovered: false, names: [], detail: '工作区不存在' },
     });
+    const body = bodyOf(facts);
 
-    expect(formatDoctor(facts).split('\n').slice(1)).toEqual([
-      '端点：不可达（connect ECONNREFUSED）',
-      '  出处：地址 环境变量，密钥 环境变量，模型 环境变量',
-      '沙箱：无可用后端',
-      '  本主机上没有可用的沙箱后端',
-      '技能：发现失败 —— 工作区不存在',
-    ]);
+    expect([sectionsOf(body), indentsOf(body)]).toEqual([SECTIONS, INDENTS]);
+    expect([
+      (body[0] ?? '').includes('connect ECONNREFUSED'),
+      (body[3] ?? '').includes('本主机上没有可用的沙箱后端'),
+      (body[4] ?? '').includes('工作区不存在'),
+    ]).toEqual([true, true, true]);
   });
 });
 

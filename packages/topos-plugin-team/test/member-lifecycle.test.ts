@@ -160,6 +160,7 @@ describe('成员的中止信号挂会话名册，不挂团长那一次运行', (
     const starter = createMemberStarter(fixture.run, base, {
       members,
       inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
     });
 
     const started = await starter(itemFor('撰稿'), { emit: () => undefined });
@@ -182,6 +183,7 @@ describe('成员的中止信号挂会话名册，不挂团长那一次运行', (
     const starter = createMemberStarter(fixture.run, base, {
       members,
       inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
     });
 
     const started = await starter(itemFor('撰稿'), { emit: () => undefined });
@@ -208,6 +210,7 @@ describe('成员的中止信号挂会话名册，不挂团长那一次运行', (
     const starter = createMemberStarter(fixture.run, base, {
       members,
       inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
     });
 
     const started = await starter(itemFor('撰稿'), { emit: () => undefined });

@@ -22,6 +22,7 @@ import { createNodePromptFileSystem } from '@/node/prompt-fs';
 const VARS = {
   workspaceRoot: '/tmp/ws',
   runtimeInventory: '- node：/usr/bin/node',
+  today: '2026-08-22',
   skillCatalog: '- 某技能',
   expertCatalog: '- 某专家',
 };

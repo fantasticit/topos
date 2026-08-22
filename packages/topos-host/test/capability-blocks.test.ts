@@ -35,16 +35,17 @@ function resolve(
 }
 
 describe('能力块清单', () => {
-  it('十块一个不少，且每块都指得出自己是哪个包——界面上要能把它与内核插件分开', () => {
+  it('十一块一个不少，且每块都指得出自己是哪个包——界面上要能把它与内核插件分开', () => {
     expect(CAPABILITY_BLOCKS.map((one) => one.id).sort()).toEqual([
       'app-theme',
       'artifact',
       'context',
+      'image-generation',
+      'image-understanding',
       'memory',
       'skill',
       'subagent',
       'team',
-      'vision',
       'work',
       'workflow',
     ]);

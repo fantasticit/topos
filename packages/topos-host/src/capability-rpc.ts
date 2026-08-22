@@ -21,43 +21,73 @@
  * `capability-state.ts`。本模块只把两者接起来，并把"拨不动"翻成一条**说得出理由**
  * 的错误——静默无视的形态是用户点一下、开关弹回去、没有任何地方说为什么。
  */
+import { selectModelBinding } from '@topos/core';
+
 import {
   CAPABILITY_BLOCKS,
   capabilityStatesOf,
+  type CapabilityBlock,
   type CapabilityState,
 } from './host-capabilities.js';
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
 import { HostError } from './errors.js';
-import { readModelDoc } from './model-doc.js';
+import { readModelDoc, writeModelDoc } from './model-doc.js';
 import type { ToposHost } from './host.js';
 
 /** 线上那一行。`CapabilityState` 原样发出去即可——它每一档都已经带着理由。 */
 export type CapabilityRow = CapabilityState;
 
-/**
- * 已经配好了的那些块。**今天只有视觉这一块要回答这个问题**。
- *
- * 它的工具由模型档案决定（指定了视觉档案才有 `image_describe`，指定了生图档案才有
- * `image_generate`），而能力块开关只管"许不许用"。两件事都能让工具从模型手里消失，
- * 于是界面必须说得出这次是哪一个——那正是视觉此前被挡在这张表外的全部理由。
- *
- * **两格任一有值即算配过**：只配了看图的机器照样该显示"已生效"，它只是没有生图。
- * 更细的"哪一格配了"由「设置 → 模型」那一屏自己说，不必在这里再报一遍。
- */
-async function configuredOf(host: ToposHost): Promise<ReadonlySet<string>> {
-  const models = await readModelDoc(host.process.docs);
-  // `null` 是"配过又取消了"，与"从没配过"（`undefined`）在这里是同一件事：都没有。
-  const hasVision =
-    (models.visionId ?? undefined) !== undefined || (models.imageGenId ?? undefined) !== undefined;
-  return new Set(hasVision ? ['vision'] : []);
-}
-
 async function statesOf(host: ToposHost): Promise<readonly CapabilityState[]> {
   return capabilityStatesOf({
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
-    configured: await configuredOf(host),
+    /*
+     * **模型指派表原样递下去**，判定一个字都不在这里（那是 `host-capabilities.ts`
+     * 的独家职责）。这一层只把两份事实接起来。
+     *
+     * 一块能力可以被两件事拿走：开关拨到关，或者没指派模型。两件事在界面上必须
+     * 分得开——那正是这张表要送过去的原因，一个「配好了没有」的布尔说不出「选的是
+     * 哪一个档案」，而卡片上那个下拉要显示它。
+     */
+    modelBindings: (await readModelDoc(host.process.docs)).bindings,
   });
+}
+
+/**
+ * 给一块能力指派（或取消指派）模型档案。
+ *
+ * **键必须属于这一块**：不校验的话，任何客户端都能往绑定表里写任意键——那张表是
+ * `ModelProfileDoc` 的一部分，脏键会一直留在用户的 `config.json` 里，而没有任何一处
+ * 会清它。
+ *
+ * `profileId` 不给即**取消指派**，与「指派一个不存在的档案」是两件事：后者当场报错，
+ * 不许悄悄写进去——写进去之后卡片上显示「已配置」，而第一次用它才报「没有这个档案」。
+ */
+async function setModelBinding(
+  host: ToposHost,
+  block: CapabilityBlock,
+  params: Record<string, unknown>,
+): Promise<unknown> {
+  const key = typeof params.key === 'string' ? params.key : '';
+  if (block.models?.some((slot) => slot.key === key) !== true) {
+    throw new HostError(
+      'CAPABILITY_MODEL_SLOT_NOT_FOUND',
+      `「${block.packageName}」没有名为 ${key} 的模型设置项，无法保存。请将应用更新到最新版本后重试。`,
+      { rpcCode: -32602 },
+    );
+  }
+  const profileId = typeof params.profileId === 'string' ? params.profileId : null;
+  const next = selectModelBinding(await readModelDoc(host.process.docs), key, profileId);
+  if (next === null) {
+    throw new HostError(
+      'MODEL_NOT_FOUND',
+      `模型档案 ${String(profileId)} 不存在，无法指定。` +
+        '它可能已被删除。请在「设置 → 模型」中确认该档案，或另选一个。',
+      { rpcCode: -32602 },
+    );
+  }
+  await writeModelDoc(host.process.docs, next);
+  return statesOf(host);
 }
 
 export async function handleCapability(
@@ -71,15 +101,32 @@ export async function handleCapability(
   const id = typeof params.id === 'string' ? params.id : '';
   const block = CAPABILITY_BLOCKS.find((one) => one.id === id);
   if (block === undefined) {
-    throw new HostError('CAPABILITY_NOT_FOUND', `没有名为 ${id} 的能力块。`, { rpcCode: -32602 });
+    throw new HostError(
+      'CAPABILITY_NOT_FOUND',
+      `当前版本不认识名为 ${id} 的能力，无法更改它的启用状态。请将应用更新到最新版本后重试。`,
+      { rpcCode: -32602 },
+    );
+  }
+  /*
+   * **指派模型不走下面那三道闸。** 那三道（钉死 / 环境变量锁定 / 依赖没开）问的是
+   * 「这一格能不能拨」，而指派模型问的是「它要用哪个模型」——一块钉死的能力照样要
+   * 配模型，一块被环境变量锁开的也是。混成一条路的话，用户会遇到「开关拨不动，
+   * 于是模型也配不了」。
+   */
+  if (method === 'capability.set-model') {
+    return setModelBinding(host, block, params);
   }
   if (block.pinned !== undefined) {
-    throw new HostError('CAPABILITY_PINNED', `${block.packageName} 停不掉：${block.pinned}`);
+    throw new HostError(
+      'CAPABILITY_PINNED',
+      `${block.packageName} 是必备能力，无法停用：${block.pinned}`,
+    );
   }
   if (block.envKey !== undefined && host.env[block.envKey] !== undefined) {
     throw new HostError(
       'CAPABILITY_LOCKED',
-      `${block.packageName} 这一档由环境变量 ${block.envKey} 决定，界面改不了它。`,
+      `${block.packageName} 由环境变量 ${block.envKey} 控制，无法在界面中更改。` +
+        '如需更改，请修改该环境变量后重启应用。',
     );
   }
   const disabled = new Set(await readDisabledCapabilities(host.process.docs));

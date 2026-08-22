@@ -13,6 +13,29 @@ export interface SocketLike {
 
 export type SocketCtor = new (url: string) => SocketLike;
 
+/**
+ * 握手失败的两种收场，各有一个**稳定的码**。
+ *
+ * 为什么要码：两条路给用户看的是**同一句话**（对用户而言"连不上"就是连不上，
+ * 区分 `error` 事件与 `close` 事件只会让文案变成技术噪音），于是仅凭 message
+ * **分不出这一次走的是哪条**。用例因此只能断"抛了 + 不含内部标识"——一份把两条
+ * 路都接错、或者干脆只接一条的实现照样能过。
+ *
+ * 码是给程序读的那一栏，文案是给人读的那一栏，两栏分开正是
+ * `rules/user-facing-copy.md` 那条「断结构不断措辞」得以成立的前提。
+ */
+export const BRIDGE_OPEN_ERRORED = 'BRIDGE_OPEN_ERRORED';
+export const BRIDGE_OPEN_CLOSED = 'BRIDGE_OPEN_CLOSED';
+
+export class HostBridgeError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'HostBridgeError';
+    this.code = code;
+  }
+}
+
 export interface HostBridge {
   call(method: string, params?: Record<string, unknown>): Promise<unknown>;
   attach(sessionId: string, fromSeq?: number): void;
@@ -52,7 +75,7 @@ export async function openHostBridge(
        * 这件事在界面、控制台、日志三处同时无声。
        */
       const dropped = (): void => {
-        rpc.fail(new Error('宿主通道已断开。'));
+        rpc.fail(new Error('与后台服务的连接已断开，本次操作未完成。应用会自动重连，请稍后重试。'));
       };
       control.addEventListener('close', dropped);
       control.addEventListener('error', dropped);
@@ -107,16 +130,20 @@ function bindRpc(socket: SocketLike): RpcClient {
   });
 }
 
+/** 握手失败时用户看到的那句话。**两条路共用一句**，理由见 `HostBridgeError`。 */
+const OPEN_FAILED_MESSAGE = '无法与后台服务建立连接。应用会自动重试；若持续失败，请重启应用。';
+
 function opened(socket: SocketLike): Promise<void> {
   return new Promise((resolve, reject) => {
     socket.addEventListener('open', () => {
       resolve();
     });
+    // 两条路给用户的是同一句话，**分得开的是码**（见 `HostBridgeError` 上的说明）。
     socket.addEventListener('error', () => {
-      reject(new Error('宿主通道打开失败。'));
+      reject(new HostBridgeError(BRIDGE_OPEN_ERRORED, OPEN_FAILED_MESSAGE));
     });
     socket.addEventListener('close', () => {
-      reject(new Error('宿主通道打开失败。'));
+      reject(new HostBridgeError(BRIDGE_OPEN_CLOSED, OPEN_FAILED_MESSAGE));
     });
   });
 }

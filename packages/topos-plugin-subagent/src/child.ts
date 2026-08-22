@@ -24,7 +24,9 @@ import {
   createAgent,
   openSessionContext,
   type AgentConfig,
+  type AgentDefinition,
   type AgentEventSink,
+  type ExpertName,
   type ResolvedExpert,
   type RunContext,
   type Tool,
@@ -79,6 +81,19 @@ export interface ChildSessionStarterOptions {
    * 实测：只读的 `researcher` 拿到了全套 17 个工具，含 `subagent_start` 与 `Write`。
    */
   readonly inheritedTools?: readonly Tool[] | undefined;
+  /**
+   * **专家自己的那份正文**，按专家名索引（来自专家包的 `agents/<name>.md`）。
+   *
+   * 不给即行为一个字不变：`<ws>/experts/*.json` 手写的那些专家本来就没有正文，
+   * 它们仍然用宿主的人格。**这一栏不许有缺省**——"取不到就随手挑一份"的形态，
+   * 现象是某个专家忽然换了个人格而没有任何一处报错。
+   *
+   * 为什么不从 `ExpertSource` 顺出来：那一侧的契约是吐一份 `ExpertConfig` 文本，
+   * 而正文不在 `ExpertConfig` 上、也不该在（core 的 `expert/types.ts`：配置是数据
+   * 不是代码）。于是正文走这条并行的道，由组合根从专家包那边取
+   * （`expertDefinitionsOf`）。
+   */
+  readonly definitions?: ReadonlyMap<ExpertName, AgentDefinition> | undefined;
 }
 
 /**
@@ -127,6 +142,15 @@ export function childAgentConfig(
   expert: ResolvedExpert,
   options: ChildSessionStarterOptions = {},
 ): AgentConfig {
+  /*
+   * **按名字取，取不到就没有**（不落回任何一份"手边的"定义）。
+   *
+   * 这一行是「专家包的正文真的到得了模型」那条链上的最后一步：core 那边
+   * `overridesOf` 会把它转成一份 `persona` 覆盖，覆盖节把原来那一节**剔出装配面**
+   * 而不是追加。在它之前，`agent-file.ts` / `personaOverrideOf` /
+   * `AgentConfig.expert.definition` 三样全是零产线调用者。
+   */
+  const definition = options.definitions?.get(expert.name);
   return {
     ...base,
     /*
@@ -193,7 +217,10 @@ export function childAgentConfig(
      * （`createAgent` 之后还会追加子代理面，绕过它），给了这个字段才由
      * `createAgent` 在出口上再裁一次。
      */
-    expert: { toolNames: expert.toolNames },
+    expert: {
+      toolNames: expert.toolNames,
+      ...(definition === undefined ? {} : { definition }),
+    },
     /*
      * **工作项面掐掉**：子代理不自己再起子代理（那条路要经账本的深度检查，而账本在
      * 上一层），而账本写的是工作项。
@@ -285,14 +312,22 @@ export function createChildSessionStarter(
           : {
               summary,
               aborted: false,
-              reason: result.error?.message ?? `子代理以 ${result.status} 收场`,
+              /*
+               * **终态说成中文，原始枚举进括号。** 这句话现在同时进模型的上下文与
+               * 屏幕（`transcript-subagent.ts` 把失败原因摆上卡片），两边要的东西
+               * 不一样：模型靠 `result.status` 分辨轮数用尽与输出截断，用户靠前半
+               * 句知道发生了什么。丢掉任一半都有人读不懂。
+               */
+              reason: result.error?.message ?? `专家未能完成这次任务（运行终态：${result.status}）`,
             };
       } catch (error) {
         // 子代理炸了**不许把父代理也带走**：它的全部意义就是把风险隔离在外面。
         return {
           summary: '',
           aborted,
-          reason: `子代理异常：${error instanceof Error ? error.message : String(error)}`,
+          reason:
+            `专家执行时出错：${error instanceof Error ? error.message : String(error)}。` +
+            '这次派活没有产出，可重新派一次。',
         };
       } finally {
         run.dispose();

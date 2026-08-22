@@ -33,7 +33,9 @@ export function asWorkspaces(value: unknown): ListedWorkspace[] {
 export function asWorkspace(value: unknown): ListedWorkspace {
   const [first] = asWorkspaces([value]);
   if (first === undefined) {
-    throw new Error('工作区响应非法。');
+    throw new Error(
+      '后台服务返回的工作区数据格式无法识别。这通常是应用与后台服务版本不一致所致，请重启应用。',
+    );
   }
   return first;
 }
@@ -66,7 +68,9 @@ export function asSessions(value: unknown): UiSession[] {
 export function asSession(value: unknown): UiSession {
   const [first] = asSessions([value]);
   if (first === undefined) {
-    throw new Error('会话响应非法。');
+    throw new Error(
+      '后台服务返回的会话数据格式无法识别。这通常是应用与后台服务版本不一致所致，请重启应用。',
+    );
   }
   return first;
 }

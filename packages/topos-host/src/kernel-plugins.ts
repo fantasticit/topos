@@ -48,6 +48,8 @@ import {
   type ToolExtension,
 } from '@topos/core';
 
+import { builtinExpertPackages } from '@topos/experts';
+
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
 import type { ToposHost } from './host.js';
 
@@ -75,6 +77,8 @@ interface BootState {
   tail: Promise<unknown>;
   /** 全量那一轮的承诺。有值即"这个进程已经全量装过了"。 */
   full?: Promise<void>;
+  /** 随仓预制的那批收过了没有。**收第二遍会让每个名字在清单里出现两次。** */
+  builtin?: boolean;
 }
 
 const states = new WeakMap<ToposHost, BootState>();
@@ -156,6 +160,47 @@ async function bootOnce(
 }
 
 /**
+ * **随仓预制的那批专家包**，只在全量那一轮收一次。
+ *
+ * 排在插件之前收，于是它们的名字在专家清单里领先；真撞名时 `pluginLayer` 会抛
+ * （`PLUGIN_EXPERT_SHADOWED`），不会有人静默顶掉谁。
+ *
+ * 它们**不过授信账本**，理由整段写在 `@topos/experts` 的文件头（同一批性质的字节
+ * 不能有两个答案；账本防的那条物理路径在安装包里不成立；纯数据不进加载链）。
+ * 内容闸一条都没免：清单与正文仍走同两个闸集解析器，工具面仍由本宿主的
+ * `EXPERT_PACKAGE_DEFAULTS` 给。
+ *
+ * 只在第二轮之后不再重收（`state.builtin`）：重装一轮是为了"刚批准的插件当场生效"，
+ * 而这一批与授信无关，收第二遍只会让每个名字在清单里出现两次。
+ */
+async function bootBuiltinExperts(host: ToposHost, state: BootState): Promise<void> {
+  if (state.builtin) {
+    return;
+  }
+  state.builtin = true;
+  const say =
+    host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
+  const found = await builtinExpertPackages(EXPERT_PACKAGE_DEFAULTS);
+  for (const one of found.rejected) {
+    // 预制的读不出来是**我们自己的**手滑，比第三方那一条更该喊出来。
+    say(`[topos-host] BUILTIN_EXPERT_PACKAGE_INVALID ${one.pluginId}：${one.reason}`);
+  }
+  state.experts.push(...found.expertSources);
+  state.expertPackages.push(...found.packages);
+}
+
+/**
+ * 全量那一轮：**先收随仓预制的那批，再走插件那条链**。
+ *
+ * 顺序是有意的：预制的名字在专家清单里领先，而真撞名时 `pluginLayer` 会抛，
+ * 谁都顶不掉谁。
+ */
+async function fullBoot(host: ToposHost, state: BootState): Promise<void> {
+  await bootBuiltinExperts(host, state);
+  await bootOnce(host, state);
+}
+
+/**
  * 这台机器上装着的内核插件贡献的工具。**第一次调用时真的去装，此后共用同一份。**
  *
  * 承诺**在 await 之前就记进状态里**：`run-wiring.ts` 是按运行调用的，而两次提交
@@ -164,7 +209,7 @@ async function bootOnce(
 export function kernelPluginToolsOf(host: ToposHost): Promise<readonly ToolExtension[]> {
   const state = stateOf(host);
   state.full ??= enqueue(state, async () => {
-    await bootOnce(host, state);
+    await fullBoot(host, state);
   });
   return state.full.then(() => Object.freeze([...state.tools]));
 }
@@ -181,7 +226,7 @@ export function kernelPluginExpertsOf(
 ): Promise<readonly KernelPluginExpertContribution[]> {
   const state = stateOf(host);
   state.full ??= enqueue(state, async () => {
-    await bootOnce(host, state);
+    await fullBoot(host, state);
   });
   return state.full.then(() => Object.freeze([...state.experts]));
 }
@@ -195,7 +240,7 @@ export function kernelPluginExpertsOf(
 export function kernelExpertPackagesOf(host: ToposHost): Promise<readonly LoadedExpertPackage[]> {
   const state = stateOf(host);
   state.full ??= enqueue(state, async () => {
-    await bootOnce(host, state);
+    await fullBoot(host, state);
   });
   return state.full.then(() => Object.freeze([...state.expertPackages]));
 }

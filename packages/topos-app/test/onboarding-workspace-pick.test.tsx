@@ -39,7 +39,7 @@ afterEach(() => {
   delete window.__TOPOS_PICK_FOLDER;
 });
 
-function renderStep(onCreateWorkspace: (workspaceId: string) => void) {
+function renderStep(onCreateWorkspace: (workspaceId: string, root?: string) => void) {
   return render(
     <Onboarding
       displayName="老赵"
@@ -85,6 +85,29 @@ describe('引导页的工作区这一步', () => {
 
     await waitFor(() => {
       expect(created).toEqual(['topos']);
+    });
+  });
+
+  /**
+   * **挑中的那条路径要跟着交出去，不能只留最后一段。**
+   *
+   * id 是目录名（core 的 `assertSafePathSegment` 只收单段），但**落点是整条路径**。
+   * 此前这里只交 id，宿主拿不到根，于是一路退回 `~/topos/<id>`——用户在 Windows 上
+   * 挑了 D 盘一个文件夹，产物却写进 `C:\Users\<他>\topos\<id>`。
+   *
+   * 两个值都要：一个回答"叫什么"，一个回答"在哪儿"。
+   */
+  it('把挑中的整条路径一起交出去，不只是最后一段', async () => {
+    const created: { id: string; root?: string | undefined }[] = [];
+    picked = 'D:\\work\\myproject';
+    const view = renderStep((id, root) => created.push({ id, root }));
+
+    await userEvent.click(
+      view.container.querySelector('[data-onboarding-pick-workspace]') as Element,
+    );
+
+    await waitFor(() => {
+      expect(created).toEqual([{ id: 'myproject', root: 'D:\\work\\myproject' }]);
     });
   });
 

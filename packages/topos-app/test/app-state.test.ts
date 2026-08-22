@@ -163,3 +163,35 @@ describe('应答出队', () => {
     expect(next.sessions.map((item) => item.pendingRequests.length)).toEqual([0, 1]);
   });
 });
+
+/**
+ * **召唤带进来的那句开场白。**
+ *
+ * 两条各守一个不报错的坏形态：填了话却把用户留在没有输入框的那一屏（他看不见自己
+ * 刚点的那句话去哪了），以及消费掉时顺手把他从别处拽走。
+ */
+describe('开场白落进输入框', () => {
+  it('填一句话就把用户带到有输入框的那一屏，而不是留在插件页', () => {
+    const next = reduceApp(
+      { ...initialState(), route: 'connectors' },
+      { type: 'compose-prompt', text: '帮我画一个登录页' },
+    );
+
+    expect(next.pendingPrompt).toBe('帮我画一个登录页');
+    expect(next.route).toBe('launchpad');
+  });
+
+  /**
+   * 空串是输入框自己发回来的「消费掉了」。**那一刻一个字都不许动路由**——用户此刻
+   * 可能已经点进了别处，把他拽回起始页等于替他做了一次他没要的导航。
+   */
+  it('回报空串时只清那一格，不碰用户此刻在看的那一屏', () => {
+    const next = reduceApp(
+      { ...initialState(), route: 'library', pendingPrompt: '帮我画一个登录页' },
+      { type: 'compose-prompt', text: '' },
+    );
+
+    expect(next.pendingPrompt).toBe('');
+    expect(next.route).toBe('library');
+  });
+});

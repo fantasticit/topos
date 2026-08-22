@@ -44,6 +44,14 @@ import { closeSubagentContainer, createSubagentTools } from './tools.js';
 export interface SubagentSuiteConfig {
   /** 专家配置的来源。**必填**：没有专家就没有子代理——它是"以什么身份去干"的答案。 */
   readonly experts: ExpertSource;
+  /**
+   * 专家包带来的那些**正文**，按专家名索引（`expertDefinitionsOf`）。
+   *
+   * 与 `experts` 分开而不是合成一个：那一份是「以什么身份去干」的**配置**，这一份是
+   * 「它是谁、它怎么干活」的**正文**，而正文进不了 `ExpertConfig`（core 的
+   * `expert/types.ts`：配置是数据不是代码）。不给即所有子代理照旧用宿主的人格。
+   */
+  readonly definitions?: ChildSessionStarterOptions['definitions'] | undefined;
   /** 运行时实例标识。孤儿判定靠它，多实例部署下必须逐实例不同。 */
   readonly lifecycleId: string;
   /** 子代理标识的生成。由调用方给——组合根不该为此依赖 `node:crypto`。 */
@@ -220,6 +228,11 @@ export function createSubagentSuite(
      * 拿到了全套 17 个工具，含 `subagent_start` 与 `Write`。
      */
     inheritedTools: inherited,
+    /*
+     * **专家包的正文递到底**：少这一行，`childAgentConfig` 那个按名取的查表永远
+     * 取到 `undefined`，而现象是「派出去的专家用的仍是宿主的人格」——零报错。
+     */
+    ...(config.definitions === undefined ? {} : { definitions: config.definitions }),
   });
 
   /**
@@ -241,6 +254,12 @@ export function createSubagentSuite(
    * **专家解析失败要变成一次失败的执行，而不是抛给账本**：账本记的是"这个子代理
    * 怎么了"，而"专家名拼错了"正是它该记下来的一种收场——抛出去的话，
    * 工作项会停在进行中，而它从来没跑起来过。
+   *
+   * **但这条路不再是拼错名字的主闸。** 它做不了主闸，因为 `SubagentLauncher` 是同步的
+   * （`(spec) => SubagentLaunch`）而配置从盘上读：解析只能发生在下面那个已经起跑的
+   * 异步体里，而那时工作项早就建好、`subagent_start` 也早就返回 `ok:true` 了。主闸
+   * 因此提到了工具面（`tools.ts` 的 `resolveExpert`），这里留着的是**同一份缓存**
+   * 的第二次 await 与它的兜底——闸放行之后配置才被改掉，仍要有人如实收场。
    */
   const launch = (spec: Parameters<SubagentRegistry['start']>[0]): SubagentLaunch =>
     launchOne({ spec, resolve, starter, emit });
@@ -304,6 +323,22 @@ export function createSubagentSuite(
       registry,
       work: workStore,
       newId: config.newId,
+      /*
+       * **与 `resolve` 读的是同一个来源对象**（上面 `expertResolver(config, …)` 闭的
+       * 就是 `config.experts`）。各给一份的话，`subagent_experts` 会列出一批
+       * `subagent_start` 派不出去的名字，而两处都不报错。
+       */
+      experts: config.experts,
+      /*
+       * **与起子代理时用的是同一个解析器**（上面那个按名缓存 `Promise` 的 `resolve`）。
+       * `subagent_start` 拿它在建任何东西之前先 await 一次——那一步就是"拼错名字
+       * 不再是假成功"的全部（理由写在 `tools.ts` 的 `resolveExpert` 上）。
+       *
+       * 同一个才不多读一次盘：工具那一次 await 之后，`launchOne` 拿到的是同一个
+       * 已完成的 `Promise`。各给一份的话，同一份配置读两遍，而两遍之间用户改了文件
+       * 就会出现"查得过、派不出去"。
+       */
+      resolveExpert: resolve,
     }),
     attach(): Disposer {
       const bus = run.session.workspace.process.registry.events;

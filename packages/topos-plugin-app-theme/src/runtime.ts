@@ -1,5 +1,11 @@
 /**
- * 主题能力接进一次运行的那几样：配置键、提示词标志、工具贡献。
+ * 主题能力接进一次运行的那两样：配置键、工具贡献。
+ *
+ * **没有提示词那一样，那是刻意的。** 本包此前还带一节 `58-app-theme.md`（装配出来
+ * 920 字符），而它逐句都能在四件工具自己的描述与入参说明里找到同义的一句。系统提示词
+ * 每一轮都发，工具描述也是——同一句话写两遍，付两遍钱。判据见
+ * `test/no-prompt-section.test.ts`：模型看见 `theme_save` / `theme_apply` 就知道自己
+ * 改得动外观，不需要提示词再讲一遍「有什么可用」。
  *
  * **本模块拿到的一律是装配好的东西**：数据根、应答通道、广播回调、取图的那一手，
  * 全由组合根交进来。本包自己不去猜数据根在哪、不认识信封、不认识工作区边界。
@@ -17,33 +23,14 @@ import { createAppThemeTools } from './tools.js';
  */
 export const APP_THEME_CONFIG_KEY = 'topos.appTheme';
 
-/**
- * `58-app-theme.md` 那一节的装配标志名。
- *
- * 标志名只能是 `[A-Za-z_][A-Za-z0-9_.]*`（core 的 `FLAG_CONDITION`），因此是 `appTheme`
- * 而不是 `app-theme`——写成带横杠的，`when` 那一行会在装配期抛 `INVALID_CONDITION`。
- */
-export const APP_THEME_PROMPT_FLAG = 'appTheme';
-
 /** 带 `extensions` 口袋的配置。core 一个键都不解释，能力块自己来取。 */
 export interface AppThemeHostConfig {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
 }
 
-/** 取本包那一份配置。没给即整块不装（没有工具、提示词里也不会提外观）。 */
+/** 取本包那一份配置。没给即整块不装（一件工具都没有）。 */
 export function appThemeConfigOf(config: AppThemeHostConfig): AppThemeConfig | undefined {
   return config.extensions?.[APP_THEME_CONFIG_KEY] as AppThemeConfig | undefined;
-}
-
-/**
- * 交给 `promptContext.flags` 的那一条。
- *
- * 与工具面读的是**同一份配置**，因此两面不可能分岔：没给配置的机器上标志为假，
- * 那一节一个字都不进提示词，而工具表里也确实一件都没有。组合根把它并进自己那份
- * flags 即可，不必也不该自己去判断这个布尔。
- */
-export function appThemePromptFlags(config: AppThemeHostConfig): Readonly<Record<string, boolean>> {
-  return { [APP_THEME_PROMPT_FLAG]: appThemeConfigOf(config) !== undefined };
 }
 
 /**

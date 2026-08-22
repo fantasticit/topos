@@ -22,7 +22,7 @@
 
 ### 包与组合根
 
-十六个包，但**组合根只有两个**——这个区别比包的数量重要得多：
+十七个包，但**组合根只有两个**——这个区别比包的数量重要得多：
 
 - `@topos/core`（`packages/topos-core`）——协议、地基与运行时。**它自己不 `new` 任何接缝实现。**
 - `@topos/cli`（`packages/topos-cli`）——**组合根之一**，命令行宿主，协议的第一个真实消费者。
@@ -30,7 +30,7 @@
 - `@topos/app`（`packages/topos-app`）——桌面界面（React，跑在 webview 里）。
 - `topos-desktop`（`packages/topos-desktop`）——Tauri 薄壳，领域 API 一律走 sidecar。
 - `@topos/doctor`（`packages/topos-doctor`）——**不是宿主**，是自己不具体化任何接缝的共享库（`ProcessContext` 由调用方传入）。切成 `.` 与 `./node` 两个入口，好让 webview 里的 app 也引得动纯函数那一半。
-- **十个插件包**（`topos-pluggable-core`）：`@topos/plugin-work`（工作项树，另外几块的地基）、`@topos/plugin-subagent`、`@topos/plugin-team`、`@topos/plugin-workflow`、`@topos/plugin-memory`、`@topos/plugin-context`、`@topos/plugin-artifact`、`@topos/plugin-skill`、`@topos/plugin-app-theme`、`@topos/plugin-vision`。**其中九个进 `CAPABILITY_BLOCKS`（缺省全开、界面上关得掉），`@topos/plugin-vision` 刻意不进**——它的开关早就在「设置 → 模型」那一屏，再给一格就有两个都能让 `image_describe` 消失的地方，而界面说不出这次是哪一个在起作用。**它们与 core 同进程、同信任级**，经 `@topos/core/extension` 把投影规则、拦截器、执行体挂回来，经 `AgentConfig` 的 `toolExtensions` / `agentExtensions` / `extensions` 由组合根装配。横向依赖只有两条，都是单向的：`team → subagent`（「成员不许派子代理」这条规矩的主人是团队）、`{subagent,team,workflow,context} → work`（工作项是它们的账本）。
+- **十一个插件包**（`topos-pluggable-core`）：`@topos/plugin-work`（工作项树，另外几块的地基）、`@topos/plugin-subagent`、`@topos/plugin-team`、`@topos/plugin-workflow`、`@topos/plugin-memory`、`@topos/plugin-context`、`@topos/plugin-artifact`、`@topos/plugin-skill`、`@topos/plugin-app-theme`、`@topos/plugin-image-understanding`、`@topos/plugin-image-generation`。**十一个全部进 `CAPABILITY_BLOCKS`（缺省全开、界面上关得掉）。** 图像那两块从前是一个 `@topos/plugin-vision`、在表上占一格；拆成两个包是因为**能不能、哪个模型、哪个端点是三件各不相同的事**（Claude 全系不生图；GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点），而一格的「还差一件配置」只能写成「尚未指定视觉**或**生图模型」——一个只配了看图的用户看到一行「已启用」，而 `image_generate` 不在模型手里，没有任何一处说得出为什么。**「这一块用哪个模型」现在由插件自己声明、在「插件」页那张卡片上配**（`ModelBindingSlot` + `ModelProfileDoc.bindings` + `capability.set-model`，裁决见 `openspec/changes/topos-plugin-model-binding`），不再占用主模型配置的格子。**它们与 core 同进程、同信任级**，经 `@topos/core/extension` 把投影规则、拦截器、执行体挂回来，经 `AgentConfig` 的 `toolExtensions` / `agentExtensions` / `extensions` 由组合根装配。横向依赖只有两条，都是单向的：`team → subagent`（「成员不许派子代理」这条规矩的主人是团队）、`{subagent,team,workflow,context} → work`（工作项是它们的账本）。
 
 **两个组合根装的东西本来就不一样**（例如命令行没有上下文管理、团队管理面与工作项执行体，桌面端没有预览提供方）。这不是缺陷，是宿主自己的装配决定。
 
@@ -78,6 +78,7 @@
 - 业务代码（含注释/字符串）禁占位域名邮箱，改用 `127.0.0.1`/`localhost`、字面量 `ip:port`、`***@***`（`topos/no-placeholder-domain` + `check:no-placeholder` 双重落地）
 - 代码风格 11 条由 ESLint + Prettier 强制；提交前 husky/lint-staged 校验不通过不允许提交
 - 组件样式禁未经主题判断的颜色字面量（细则见 `rules/frontend-theming.md`）
+- **面向用户的文字必须是企业级产品的措辞**（细则见 `rules/user-facing-copy.md`）：不许把内部标识（`team` / `work` / `subagent`）当名词抛给用户，不许用口语（"派活"、"干活"、"点一下就好了"），不许用调侃或卖萌。**判据是：一个第一次打开这个产品的企业用户，读完这句话知不知道下一步该做什么。**
 
 ## 已知欠账
 
@@ -95,5 +96,6 @@
 | `rules/llm-as-dev.md`         | LLM 编码护栏（先想后写、简单优先、外科手术式）  |
 | `rules/llm-as-judge.md`       | 方案 / 设计 / PR 评审方法论                     |
 | `rules/frontend-theming.md`   | 前端主题适配（亮/暗）、颜色 token 集中          |
+| `rules/user-facing-copy.md`   | 面向用户的措辞：术语表、禁用词、错误消息三段式  |
 
 **`rules/` 是唯一真相来源，不要创建或依赖其他地方的副本。**

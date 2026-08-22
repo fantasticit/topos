@@ -6,21 +6,50 @@
  * `runtime.ts` 一处，这里不 `createAgent`、不碰接缝。
  */
 import {
-  expertCatalogOf,
+  expertDefinitionsOf,
   expertsWithPlugins,
-  overlaySource,
+  type AgentDefinition,
+  type ExpertPackageCollection,
   type ExpertSource,
   type KernelPluginExpertContribution,
   type WorkspaceContext,
 } from '@topos/core';
+import { builtinExpertPackages } from '@topos/experts';
 import {
-  assertTeamExpertsExist,
-  parseTeamConfig,
+  assertTeamMembersExist,
+  expertPackageTeams,
+  overlayTeams,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import { createBuiltinTeams, createNodeTeamSource } from '@topos/plugin-team/node';
+import { createNodeTeamSource } from '@topos/plugin-team/node';
 
 import { ENV_KEYS, type EnvTable } from './config.js';
+import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
+
+/**
+ * **随仓预制的那批专家包，按进程读一次。**
+ *
+ * `expertSuiteOf` 是按轮调的（`capabilitiesOf` 在每一轮里算一次工具面），而这批资产
+ * 随包发布、进程内不会变。不记这一份的后果只是每轮多读三十来个文件，但那是白读的。
+ *
+ * **承诺记下来而不是结果**：两轮并发时先记结果会各读一遍。
+ */
+let builtinPackages: Promise<ExpertPackageCollection> | undefined;
+
+/**
+ * 它们**不过授信账本**——理由整段写在 `@topos/experts` 的文件头（随包发布的字节与
+ * `@topos/core/assets/experts/*.json` 同一个信任级；账本防的那条物理路径在安装包里
+ * 不成立；纯数据不进加载链）。内容闸一条都没免：清单与正文仍走同两个闸集解析器，
+ * 工具面仍由本宿主的 `EXPERT_PACKAGE_DEFAULTS` 给。
+ *
+ * **两个组合根这一条必须一样**：桌面有而命令行没有的话，同一批资产在两处会给出不同
+ * 的专家清单，而没有任何一处说得出为什么（`topos-expert-market` 已知口子 ② 记的正是
+ * 这类不对称）。
+ */
+function builtinExpertsOf(): Promise<ExpertPackageCollection> {
+  builtinPackages ??= builtinExpertPackages(EXPERT_PACKAGE_DEFAULTS);
+  return builtinPackages;
+}
 
 /**
  * 这一次装配面对的那批专家：**一个来源，一份由它算出来的清单**。
@@ -31,7 +60,21 @@ import { ENV_KEYS, type EnvTable } from './config.js';
  */
 export interface ExpertSuite {
   readonly source: ExpertSource;
-  readonly catalog: string;
+  /**
+   * 这一次有多少位专家。**是一个数，不是那份名单。**
+   *
+   * 名单从前整份进系统提示词（实测 7,762 字符 / 每轮必发），现在改由
+   * `subagent_experts` 按需取；提示词那一节只留一句带数量与入口的指针。
+   * 数从 `source` 自己数——与那份名单同一个来源，不会出现"报了 35 位、派得动的只有 8 位"。
+   */
+  readonly count: number;
+  /**
+   * 专家包带来的那些**正文**，按专家名索引。
+   *
+   * 与 `source` 同一个理由绑在一起：它们必须来自同一批包。分头算的失败形态是
+   * 「清单里派得动它，而它跑起来用的是宿主的人格」——两处都不响。
+   */
+  readonly definitions: ReadonlyMap<string, AgentDefinition>;
 }
 
 /**
@@ -49,8 +92,25 @@ export async function expertSuiteOf(
   workspace: WorkspaceContext,
   pluginExperts: readonly KernelPluginExpertContribution[],
 ): Promise<ExpertSuite> {
-  const source = expertsWithPlugins(workspace.experts, pluginExperts);
-  return { source, catalog: await expertCatalogOf(source) };
+  const builtin = await builtinExpertsOf();
+  /*
+   * **预制的排在插件之前**：它们的名字在清单里领先；真撞名时 `pluginLayer` 会抛
+   * （`PLUGIN_EXPERT_SHADOWED`），谁都顶不掉谁。
+   */
+  const source = expertsWithPlugins(workspace.experts, [
+    ...builtin.expertSources,
+    ...pluginExperts,
+  ]);
+  return {
+    source,
+    count: (await source.list()).length,
+    /*
+     * 正文只从**包**来：`ExpertSource` 那条路吐的是 `ExpertConfig` 的文本，而正文不在
+     * `ExpertConfig` 上、也不该在（core 的 `expert/types.ts`：配置是数据不是代码）。
+     * 插件带来的专家包今天还没接进这一侧（已知口子 ②），它们的正文因此也还没有。
+     */
+    definitions: expertDefinitionsOf(builtin.packages),
+  };
 }
 
 /**
@@ -73,16 +133,24 @@ export async function teamSuiteOf(
     return undefined;
   }
   /*
-   * 团队来源在这里现造：工作区里那些盖过包自带的那些。它此前是
-   * `WorkspaceContext.teams` 一个硬字段，而团队已经外置——留着那个字段等于让 core
-   * 为了一个插件的资产去认识它的类型（流程外置时走的是同一条路）。
+   * 团队来源在这里现造：**工作区自己写的那些盖过随仓预制的那些**。
+   *
+   * 随仓预制的那一层此前是 `createBuiltinTeams()`（三份 `TEAM.md`），现在是
+   * `@topos/experts` 里那三个 `expertType: team` 的包——它们与那三份 `TEAM.md`
+   * 本来就是同一批团队的两个版本（`topos-expert-market` 口子 ⑭），用户的裁决是
+   * 以 workbuddy 那套为准。团章因此是主理人的正文。
+   *
+   * **两个组合根这一条必须一样**：桌面那边的落点是 `host/src/team-source.ts`。
+   * 一处有一处没有的话，同一批资产在两处会给出不同的团队清单，而没有任何一处
+   * 说得出为什么（已知口子 ② 记的正是这类不对称）。
    */
-  const teams = overlaySource(
+  const builtin = await builtinExpertsOf();
+  const teams = overlayTeams(
     createNodeTeamSource({ dir: workspace.scope.paths.teams }),
-    createBuiltinTeams(),
+    expertPackageTeams(builtin.packages.map((one) => one.roster)),
   );
-  const text = await teams.load(name);
-  if (text === null) {
+  const config = await teams.load(name);
+  if (config === null) {
     const available = await teams.list();
     throw new Error(
       `没有名为 ${name} 的团队。${
@@ -92,9 +160,16 @@ export async function teamSuiteOf(
       }`,
     );
   }
-  const config = parseTeamConfig(text, name);
-  // 引用了不存在的专家绝不能静默通过：那样召集出来的团队会少一个人，
-  // 而少的那个人负责的活会安静地没人干。
-  assertTeamExpertsExist(config, await experts.list());
-  return { actor: { team: name, role: 'leader' }, config };
+  /*
+   * 成员引用了不存在的专家绝不能静默通过：那样召集出来的团队会少一个人，
+   * 而少的那个人负责的活会安静地没人干。
+   *
+   * **不查团长**（`assertTeamMembersExist` 而不是 `assertTeamExpertsExist`）：
+   * 专家团包的团长是被召唤的那一位，`dispatchableOf` 刻意不把他放进 `ExpertSource`，
+   * 拿他去查必然查不到。完整那一条留给 `team_create`，理由整段写在那个函数上。
+   */
+  assertTeamMembersExist(config, await experts.list());
+  // `experts` 交下去而不是让成员执行体自己去 `workspace.experts` 取：那一层不含
+  // 插件与专家包贡献的成员（理由整段写在 `TeamRuntimeConfig.experts` 上）。
+  return { actor: { team: name, role: 'leader' }, config, experts };
 }

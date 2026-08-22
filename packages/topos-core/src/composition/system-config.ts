@@ -124,7 +124,62 @@ async function quarantine(docs: DocStore, raw: string): Promise<void> {
   }
 }
 
-function modelsOf(raw: Partial<ModelProfileDoc> | undefined): ModelProfileDoc {
+/**
+ * **旧的两格具名指针 → 通用绑定表的键。**
+ *
+ * 这是一张**单向的、要删掉的迁移表**，不是接线。它存在的唯一理由是：`config.json` 里
+ * 从前有 `visionId` / `imageGenId` 两个字段，而升级上来的机器一次重配都不该做。
+ *
+ * **代价如实说**：core 因此认识两个插件的键串。它有一道守卫——宿主侧一条用例断言这两个
+ * 值与两个插件包导出的模型槽键**逐字相同**（漂了的话迁移会写进一个没人读的键，
+ * 现象正是「旧配置静默失效」）。删除条件是一个大版本之后。
+ */
+export const LEGACY_MODEL_BINDINGS = Object.freeze({
+  visionId: 'topos.image-understanding',
+  imageGenId: 'topos.image-generation',
+});
+
+/** `config.json` 里那份模型段可能带的旧字段。**只有下面那个归一函数认识它们。** */
+interface LegacyModelFields {
+  readonly visionId?: unknown;
+  readonly imageGenId?: unknown;
+}
+
+/**
+ * 把旧的两格折进绑定表。
+ *
+ * **新表优先**：用户在新界面上改过之后，旧字段仍然躺在文件里（要等下一次写入才被抹掉）。
+ * 旧的覆盖新的话，现象是用户每改一次、重启一次就被改回去一次——比静默失效更难查，
+ * 因为它看起来像"没保存成功"。
+ */
+function foldLegacyBindings(
+  bindings: Record<string, string>,
+  raw: LegacyModelFields,
+): Record<string, string> {
+  const folded = { ...bindings };
+  for (const [field, key] of Object.entries(LEGACY_MODEL_BINDINGS)) {
+    const id = (raw as Record<string, unknown>)[field];
+    if (typeof id === 'string' && id !== '' && folded[key] === undefined) {
+      folded[key] = id;
+    }
+  }
+  return folded;
+}
+
+function bindingsOf(raw: unknown): Record<string, string> {
+  if (typeof raw !== 'object' || raw === null) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
+function modelsOf(
+  raw: (Partial<ModelProfileDoc> & LegacyModelFields) | undefined,
+): ModelProfileDoc {
   if (raw === undefined || raw === null) {
     return EMPTY_MODEL_DOC;
   }
@@ -132,12 +187,12 @@ function modelsOf(raw: Partial<ModelProfileDoc> | undefined): ModelProfileDoc {
     currentId: typeof raw.currentId === 'string' ? raw.currentId : null,
     /*
      * **这里是显式重建对象**：加一个字段而不在这里列一行，它就在读盘那一步被悄悄丢掉——
-     * 用户在设置里指定了视觉模型，重启之后没了，而界面上看不出任何区别。
-     * （`removeModelProfile` 是同一个坑的另一处。）
+     * 用户配好的东西重启之后没了，而界面上看不出任何区别。
+     *
+     * 绑定表这一行同时是**旧配置的归一点**，而这里是全仓唯一一处把 JSON 变成
+     * `ModelProfileDoc` 的地方：放在这里，每一个消费者都不必知道曾经有过旧字段。
      */
-    visionId: typeof raw.visionId === 'string' ? raw.visionId : null,
-    // 生图那一格，逐字同理：漏掉这一行的现象是"在设置里指定了生图模型，重启之后没了"。
-    imageGenId: typeof raw.imageGenId === 'string' ? raw.imageGenId : null,
+    bindings: foldLegacyBindings(bindingsOf(raw.bindings), raw),
     profiles: Array.isArray(raw.profiles) ? raw.profiles.filter(isRecordWithId<ModelProfile>) : [],
     secrets: typeof raw.secrets === 'object' && raw.secrets !== null ? raw.secrets : {},
   };

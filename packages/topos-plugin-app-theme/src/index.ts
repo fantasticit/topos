@@ -23,31 +23,30 @@
  *
  * ## 引它**不等于**装上了
  *
- * 与 `@topos/plugin-vision` 同一条纪律。本包一处进程级注册都没有，因此组合根必须
- * 显式做三件事，**缺一件的后果都不报错**：
+ * 与图像那两个插件包同一条纪律。本包一处进程级注册都没有，因此组合根必须
+ * 显式做两件事，**缺一件的后果都不报错**：
  *
  *  1. `extensions: { [APP_THEME_CONFIG_KEY]: { home, ask, appearance, onApplied, hero? } }`
  *     —— 不给即整块不装；
- *  2. `toolExtensions: [appThemeToolExtension()]` —— 不给即模型改不了外观；
- *  3. `promptDirs` 加上 `appThemePromptDir()`、`promptContext.flags` 并进
- *     `appThemePromptFlags(config)` —— 不给即提示词里从头到尾没提过这四件工具。
+ *  2. `toolExtensions: [appThemeToolExtension()]` —— 不给即模型改不了外观。
  *
- * 第 2 与第 3 条**必须同进同出**：只给其中一样，得到的要么是「提示词教它用
- * `theme_apply`、工具表里却没有」，要么是「工具在手却从没被告知过」。两种都不响。
+ * ## 从前还有第三件，删了
+ *
+ * 那一件是「`promptDirs` 加上 `appThemePromptDir()`、`promptContext.flags` 并进
+ * `appThemePromptFlags(config)`」，它带来一节 `58-app-theme.md`（装配出来 920 字符）。
+ * **它整节都是四件工具描述的同义复述**——先调 `theme_list`、存下不等于用上、换外观
+ * 每次都要用户当场同意、字号是另一件工具、对比度不到 4.5:1 会被拒，每一句在工具那侧
+ * 都写着。系统提示词每一轮都发，工具描述也是；同一句话写两遍，付两遍钱。
+ * 判据与守它的用例在 `test/no-prompt-section.test.ts`。
  *
  * ## 摘掉它会怎样
  *
- * **界面退回内置样式，而不是崩。** 宿主不给配置键时四件工具一件都不装、那一节提示词
- * 一个字不进；界面那一侧 `desktop.skin.list` 回空表，选择器里只剩五套内置样式
+ * **界面退回内置样式，而不是崩。** 宿主不给配置键时四件工具一件都不装；
+ * 界面那一侧 `desktop.skin.list` 回空表，选择器里只剩五套内置样式
  * （`NATIVE_STYLES`），而主题喂的那些 CSS token 一个都不写，于是全部落回 `tokens.css`
  * 里的缺省值。这与 `preview.seam` 那条本仓唯一做对了的纪律同源：**缺省一个都不接，
  * 不接的结果是明确的降级而不是错误。**
  */
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-import type { SectionOrigin } from '@topos/core';
-
 export {
   APP_THEME_CHOICES,
   APP_THEME_TOOL_NAMES,
@@ -105,38 +104,10 @@ export { createAppThemeTools } from './tools.js';
 
 export {
   APP_THEME_CONFIG_KEY,
-  APP_THEME_PROMPT_FLAG,
   appThemeConfigOf,
-  appThemePromptFlags,
   appThemeToolExtension,
   type AppThemeHostConfig,
 } from './runtime.js';
 
-/** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
+/** 本包的 id。装配层要点名是谁贡献了这几件工具时用它。 */
 export const APP_THEME_PLUGIN_ID = '@topos/plugin-app-theme';
-
-/**
- * 本包自带的提示词节所在目录（`58-app-theme.md`）。
- *
- * 从本模块位置回推包根：`src/` 与 `dist/` 到包根都是一级，源码跑测试与产物跑生产因此
- * 指向同一个 `prompts/`（与 core 的 `BUILTIN_PROMPTS_DIR` 同一手法）。
- *
- * order 是 **58**，落在 `PLUGIN_ORDER_RANGE = [50, 89]` 里，且在安全约束节之后。
- */
-export const APP_THEME_PROMPTS_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-  'prompts',
-);
-
-/**
- * 直接交给 `WorkspaceConfig.promptDirs` 的那一项。
- *
- * **`origin` 必须是 `plugin`，因此这件事不能留给组合根自己拼**：缺省是核心来源，而核心
- * 来源允许的区间是 [0, 99]——一个宿主写 `{ dir: APP_THEME_PROMPTS_DIR }` 而忘了
- * `origin`，本包声称 `order: 10` 的提示词会被照单收下，插到安全约束节**之前**，
- * 且没有任何一处报错。形态与 `visionPromptDir()` 一字不差。
- */
-export function appThemePromptDir(): { readonly dir: string; readonly origin: SectionOrigin } {
-  return { dir: APP_THEME_PROMPTS_DIR, origin: { kind: 'plugin', plugin: APP_THEME_PLUGIN_ID } };
-}

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Tooltip } from 'antd';
 
 import { dayKeyOf } from '@topos/core/observability';
 import type { RankEntry } from '@topos/core/observability';
 
 import { timeZoneOffsetMinutes, type StatsOverview } from './observability-commands.js';
 import { profileViewOf, type HeatCell, type ProfileView } from './profile-stats.js';
+import { tokenCellTitleOf } from './token-heatmap.js';
 import styles from './profile-center.module.css';
 
 /**
@@ -62,7 +64,7 @@ export function ProfileCenter(props: {
     return (
       <div className={styles.center}>
         <p className={styles.error} data-profile-error="">
-          统计没有拉回来：{error}
+          统计数据获取失败：{error}
         </p>
       </div>
     );
@@ -70,7 +72,7 @@ export function ProfileCenter(props: {
   if (view === null) {
     return (
       <div className={styles.center}>
-        <p className={styles.hint}>正在从会话日志里折算……</p>
+        <p className={styles.hint}>正在根据会话日志汇总……</p>
       </div>
     );
   }
@@ -87,7 +89,7 @@ export function ProfileCenter(props: {
        */}
       {view.unreadable === undefined || view.unreadable <= 0 ? null : (
         <p className={styles.gap} data-unreadable="" data-value={String(view.unreadable)}>
-          有 {view.unreadable} 份日志没读出来，这次扫描跳过了它们。下面每一个数字都是下界。
+          有 {view.unreadable} 份日志无法读取，本次统计已跳过它们，因此下列数字均为下界。
         </p>
       )}
       <section className={styles.section}>
@@ -113,7 +115,8 @@ export function ProfileCenter(props: {
           />
         </div>
         <p className={styles.hint}>
-          「对话次数」不含子代理与团队成员那些派生会话；「会话总数」含——它们一样烧了 token。
+          「对话次数」不含子代理与团队成员产生的派生会话；「会话总数」包含它们，因为它们同样消耗
+          token。
         </p>
       </section>
 
@@ -126,7 +129,7 @@ export function ProfileCenter(props: {
           }
         >
           <div className={styles.sectionHead}>
-            <h3 className={styles.heading}>token 消耗</h3>
+            <h3 className={styles.heading}>Token 消耗</h3>
           </div>
           <div className={styles.tokenPanel}>
             <span
@@ -148,26 +151,37 @@ export function ProfileCenter(props: {
         </section>
       )}
 
-      <section className={styles.section}>
-        {/*
-         * **图铺到哪儿、从哪天到哪天，得写出来。** 一张没有横轴的方格图，用户读得出
-         * 密疏却读不出这是半年还是一年——而"最近一周很空"与"半年前很空"是两件事。
-         * 起讫日直接取自图的两端，不另算一份。
-         */}
+      {/*
+       * **Token 活动**：这一页上唯一那张方格图。
+       *
+       * 它画的是"哪天烧得多"，不是"哪天开过工"——旁边曾经还有一张按轮次的，撤了：
+       * 一天十轮小问答与一天跑一次长任务，轮次一样而 token 差两个数量级，两张摆在
+       * 一起只有后者说得出用量的形状。轮次那本账仍然在（连续天数就是从它算的），
+       * 只是不再单画一张图。
+       *
+       * **图铺到哪儿、从哪天到哪天要写出来**：一张没有横轴的方格图，用户读得出
+       * 密疏却读不出这是半年还是一年——而"最近一周很空"与"半年前很空"是两件事。
+       * 起讫日直接取自图的两端，不另算一份。
+       *
+       * 提示走 `Tooltip` 而不是原生 `title`：后者要停一秒才出来、样式跟着系统走，
+       * 而这一格上要说的是"哪天、多少"——那是扫图时随手要看的东西，慢一秒就等于没有。
+       */}
+      <section className={styles.section} data-profile-section="tokens">
         <div className={styles.sectionHead}>
-          <h3 className={styles.heading}>活动</h3>
-          <span className={styles.scope} data-heatmap-scope="">
-            {heatmapScopeTextOf(view.heatmap)}
+          <h3 className={styles.heading}>Token 活动</h3>
+          <span className={styles.scope} data-token-heatmap-scope="">
+            {heatmapScopeTextOf(view.tokenHeatmap)}
           </span>
         </div>
-        <div className={styles.heatmap} data-heatmap="">
-          {view.heatmap.map((cell) => (
-            <span
-              key={cell.day}
-              className={styles.cell}
-              data-heat-level={String(cell.level)}
-              title={`${cell.day}：${cell.count} 轮`}
-            />
+        <div className={styles.heatmap} data-token-heatmap="">
+          {view.tokenHeatmap.map((cell) => (
+            <Tooltip key={cell.day} title={tokenCellTitleOf(cell)} mouseEnterDelay={0}>
+              <span
+                className={styles.cell}
+                data-heat-level={String(cell.level)}
+                data-token-cell={cell.day}
+              />
+            </Tooltip>
           ))}
         </div>
         <div className={styles.legend}>
@@ -304,5 +318,5 @@ function sinceTextOf(since: number | undefined, offset: number): string {
   if (since === undefined) {
     return '起算时间未知：本批记录均无时间戳。此数值仅涵盖已记账部分，非全量。';
   }
-  return `自 ${dayKeyOf(since, offset)} 起统计。此前的运行未记录用量，无法追溯。`;
+  return `自 ${dayKeyOf(since, offset)} 起统计。`;
 }

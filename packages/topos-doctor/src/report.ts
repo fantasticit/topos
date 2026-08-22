@@ -33,9 +33,9 @@ const SOURCE_LABELS: Readonly<Record<SettingSource, string>> = {
  */
 export const VERDICT_LABELS: Readonly<Record<DoctorVerdict, string>> = {
   ok: '一切正常',
-  'sandbox-unavailable': '没有可用的沙箱',
-  'endpoint-unconfigured': '端点没配好',
-  'endpoint-unreachable': '端点连不上',
+  'sandbox-unavailable': '无可用的沙箱后端',
+  'endpoint-unconfigured': '端点未配置完整',
+  'endpoint-unreachable': '端点不可达',
 };
 
 /**
@@ -75,7 +75,7 @@ function sandboxLines(facts: SandboxFacts): readonly string[] {
 function skillLine(facts: DoctorFacts['skills']): string {
   return facts.discovered
     ? `技能：${facts.detail}${facts.names.length === 0 ? '' : `（${facts.names.join('、')}）`}`
-    : `技能：发现失败 —— ${facts.detail}`;
+    : `技能：探测失败 —— ${facts.detail}`;
 }
 
 /**

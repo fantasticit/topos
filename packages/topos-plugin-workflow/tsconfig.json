@@ -14,6 +14,8 @@
     "types": ["node"],
     "paths": {
       "@/*": ["./src/*"],
+      // 仅用例用：core 的包内路径，理由写在 vitest.config.ts 上。
+      "@core/*": ["../topos-core/src/*"],
       // tsc 与 vitest 看同一份 core 源码。指到 dist（不写 paths 时的默认解析路径）
       // 的话，core 的 src 改坏了本包照样绿——实测过：把 `stringField` 加一个必填
       // 参数，`@topos/plugin-memory` 当场红，本包一声不吭。`vitest.config.ts` 顶部

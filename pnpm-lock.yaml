@@ -143,12 +143,21 @@ importers:
       '@topos/doctor':
         specifier: workspace:*
         version: link:../topos-doctor
+      '@topos/experts':
+        specifier: workspace:*
+        version: link:../topos-experts
       '@topos/plugin-artifact':
         specifier: workspace:*
         version: link:../topos-plugin-artifact
       '@topos/plugin-context':
         specifier: workspace:*
         version: link:../topos-plugin-context
+      '@topos/plugin-image-generation':
+        specifier: workspace:*
+        version: link:../topos-plugin-image-generation
+      '@topos/plugin-image-understanding':
+        specifier: workspace:*
+        version: link:../topos-plugin-image-understanding
       '@topos/plugin-memory':
         specifier: workspace:*
         version: link:../topos-plugin-memory
@@ -161,9 +170,6 @@ importers:
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
-      '@topos/plugin-vision':
-        specifier: workspace:*
-        version: link:../topos-plugin-vision
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
@@ -310,6 +316,37 @@ importers:
         specifier: ^2.1.2
         version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
 
+  packages/topos-experts:
+    dependencies:
+      '@topos/core':
+        specifier: workspace:*
+        version: link:../topos-core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
   packages/topos-host:
     dependencies:
       '@topos/core':
@@ -318,6 +355,9 @@ importers:
       '@topos/doctor':
         specifier: workspace:*
         version: link:../topos-doctor
+      '@topos/experts':
+        specifier: workspace:*
+        version: link:../topos-experts
       '@topos/plugin-app-theme':
         specifier: workspace:*
         version: link:../topos-plugin-app-theme
@@ -327,6 +367,12 @@ importers:
       '@topos/plugin-context':
         specifier: workspace:*
         version: link:../topos-plugin-context
+      '@topos/plugin-image-generation':
+        specifier: workspace:*
+        version: link:../topos-plugin-image-generation
+      '@topos/plugin-image-understanding':
+        specifier: workspace:*
+        version: link:../topos-plugin-image-understanding
       '@topos/plugin-memory':
         specifier: workspace:*
         version: link:../topos-plugin-memory
@@ -339,9 +385,6 @@ importers:
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
-      '@topos/plugin-vision':
-        specifier: workspace:*
-        version: link:../topos-plugin-vision
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
@@ -448,6 +491,68 @@ importers:
       '@topos/plugin-memory':
         specifier: workspace:*
         version: link:../topos-plugin-memory
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
+  packages/topos-plugin-image-generation:
+    dependencies:
+      '@topos/core':
+        specifier: workspace:*
+        version: link:../topos-core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
+  packages/topos-plugin-image-understanding:
+    dependencies:
+      '@topos/core':
+        specifier: workspace:*
+        version: link:../topos-core
+    devDependencies:
       '@types/node':
         specifier: ^22.7.4
         version: 22.20.1
@@ -580,37 +685,6 @@ importers:
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
-    devDependencies:
-      '@types/node':
-        specifier: ^22.7.4
-        version: 22.20.1
-      '@typescript-eslint/eslint-plugin':
-        specifier: ^8.8.0
-        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
-      '@typescript-eslint/parser':
-        specifier: ^8.8.0
-        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
-      '@vitest/coverage-v8':
-        specifier: ^2.1.2
-        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
-      eslint:
-        specifier: ^8.57.1
-        version: 8.57.1
-      eslint-plugin-topos:
-        specifier: workspace:*
-        version: link:../../tools/eslint-plugin-topos
-      typescript:
-        specifier: ^5.6.2
-        version: 5.9.3
-      vitest:
-        specifier: ^2.1.2
-        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
-
-  packages/topos-plugin-vision:
-    dependencies:
-      '@topos/core':
-        specifier: workspace:*
-        version: link:../topos-core
     devDependencies:
       '@types/node':
         specifier: ^22.7.4

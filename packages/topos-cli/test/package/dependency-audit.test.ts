@@ -101,13 +101,17 @@ const APP_FRAMEWORK_BLACKLIST = [
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
   '@topos/doctor',
+  // 随仓预制的专家与专家团：资产 + 一个读取函数，**是依赖不是插件**（它一行运行时
+  // 代码都不注册）。漏声明的现象是「专家清单里少了 27 个人」，而没有一处会报错。
+  '@topos/experts',
   '@topos/plugin-artifact',
   '@topos/plugin-context',
   '@topos/plugin-memory',
   '@topos/plugin-skill',
   '@topos/plugin-subagent',
   '@topos/plugin-team',
-  '@topos/plugin-vision',
+  '@topos/plugin-image-understanding',
+  '@topos/plugin-image-generation',
   '@topos/plugin-work',
   '@topos/plugin-workflow',
   'ink',

@@ -94,6 +94,26 @@ describe('PowerShell 工具的描述要说清「怎么调」，不只是「在�
     expect(powerShell.description).not.toContain('path 参数');
   });
 
+  /**
+   * **同一份描述已经细到写了 5.1 的 BOM 编码坑，却漏了同一版本的语法差异。**
+   * 作者显然知道 5.1 与 7 不是一回事，只是没覆盖到这一条。
+   *
+   * 实测里模型第一条命令就用了 `||`：管道链操作符（`&&` / `||`）是 PowerShell 7
+   * 才引入的，Windows 自带的 5.1 直接语法报错。而这是模型从 Unix 侧带过来的最强
+   * 习惯之一——不点名，它每次都会再犯。
+   *
+   * 只说"不支持"不够：模型得知道**改用什么**，否则它会退回 `cmd /c`，
+   * 而那条路上面那条用例刚刚堵掉。
+   */
+  it('说明 Windows PowerShell 5.1 没有 && 与 ||，并给出替代写法', () => {
+    const { powerShell } = dialectTools();
+
+    expect(powerShell.description).toContain('&&');
+    expect(powerShell.description).toContain('||');
+    expect(powerShell.description).toContain('5.1');
+    expect(powerShell.description).toContain('$LASTEXITCODE');
+  });
+
   it('Unix 那一支一个字都不多——坏的那个平台承担改动', () => {
     const { bash } = dialectTools();
 

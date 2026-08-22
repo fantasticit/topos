@@ -42,6 +42,7 @@ function teamPackage(extra: Readonly<Record<string, unknown>> = {}): string {
   return JSON.stringify({
     name: 'product-strategy-team',
     version: '1.0.0',
+    description: '产品战略团队，五位专家覆盖从构思到上线',
     expertType: 'team',
     agentName: 'product-director',
     agents: './agents/',
@@ -201,30 +202,161 @@ describe('专家包清单的闭集', () => {
     );
   });
 
-  it('展示面那几个键认得，但本层一个都不产出', () => {
-    // 「这位专家叫什么、什么头像」的真相源是展示面那七栏（D1，回退链在 display.ts）。
-    // 在这里再收一份就是第二个真相源，而两个真相源必然漂移。
+  it('目录卡要摆的那六栏全产出，头像与 defaultInitPrompt 仍然不产出', () => {
+    /*
+     * **产出面放宽过两次，两次的理由都要写下来。**
+     *
+     * 第一次（第 7 步）：原裁决是「展示面一个都不产出，真相源是 `ExpertConfig`
+     * 那七栏」——那句话对**单专家**成立（每位成员都有一份 `ExpertConfig`），
+     * 对**专家团不成立**：一个团队没有 `ExpertConfig`，它的人名、职业、团名此前住在
+     * `TEAM.md` 里，而 `TEAM.md` 已经退役。
+     *
+     * 第二次（第 9 步的前置，`tasks.md` 已知口子 ⑦）：`profession` 与 `quickPrompts`
+     * 曾以「那是目录页才有的位置」为由留在闸集里不产出。**目录页现在就是要做的那件
+     * 事**，而它们今天没有任何一处代码读得到——一份清单里躺着「像素君 / UI设计师 /
+     * 试试这样问我」，而卡片上一个字都摆不出来。
+     *
+     * **仍然不产出的两个**：`avatar` 指向一个没进仓的 png（`packages/topos-experts/
+     * assets` 下零个图片文件），产出它就是产出一条取不到的路径；`defaultInitPrompt`
+     * 在实物里逐字等于 `quickPrompts[0]`，收下它就是同一句话的第二个真相源。
+     */
     const manifest = parseExpertPackage(
       SOURCE,
       agentPackage({
-        displayName: { zh: '像素君' },
-        profession: { zh: 'UI设计师' },
         avatar: 'avatars/expert.png',
-        tags: [{ zh: 'UI设计' }],
         quickPrompts: [{ zh: '帮我设计' }],
+        defaultInitPrompt: { zh: '帮我设计一张卡片' },
+        profession: { zh: 'UI设计师' },
+        displayName: { zh: '像素君' },
+        displayDescription: { zh: '把想法画成界面' },
         categoryId: '01-ProductDesign',
+        tags: [{ zh: 'UI设计' }],
       }),
     );
 
     expect(Object.keys(manifest).sort()).toEqual([
       'agentsDir',
+      'category',
+      'description',
+      'displayDescription',
+      'displayName',
       'id',
       'kind',
       'lead',
       'members',
+      'people',
+      'profession',
+      'quickPrompts',
       'skillDirs',
       'source',
+      'tags',
     ]);
+    expect(manifest.profession).toBe('UI设计师');
+    expect(manifest.quickPrompts).toEqual(['帮我设计']);
+    expect(manifest).not.toHaveProperty('avatar');
+    expect(manifest).not.toHaveProperty('defaultInitPrompt');
+  });
+
+  it('包级展示面按 { en, zh } 降级读出来，中文优先', () => {
+    const manifest = parseExpertPackage(
+      SOURCE,
+      teamPackage({
+        displayName: { en: 'Product Strategy Team', zh: '产品战略团队' },
+        displayDescription: { en: 'Five specialists', zh: '五位专家' },
+        categoryId: '01-ProductDesign',
+        tags: [{ zh: '需求澄清' }, { zh: '竞品与用户' }],
+      }),
+    );
+
+    expect(manifest.description).toBe('产品战略团队，五位专家覆盖从构思到上线');
+    expect(manifest.displayName).toBe('产品战略团队');
+    expect(manifest.displayDescription).toBe('五位专家');
+    expect(manifest.category).toBe('01-ProductDesign');
+    expect(manifest.tags).toEqual(['需求澄清', '竞品与用户']);
+  });
+
+  it('members[] 里那几位的人名与职业按 agent 名索引读得出来', () => {
+    /*
+     * 这是 `TEAM.md` 的 `[人名: 析客] [职业: 需求分析师]` 在新形态里的落点。
+     * **不产出 `role`**：谁是主理人、谁是成员由三处点名回答，`members[].role`
+     * 在这里再答一遍就是第二个真相源。
+     */
+    const manifest = parseExpertPackage(
+      SOURCE,
+      teamPackage({
+        members: [
+          {
+            id: 'product-director',
+            name: { en: 'Fang', zh: '方向明' },
+            profession: { en: 'Product Helmsman', zh: '产品舵手' },
+            avatar: 'avatars/team-lead.png',
+            role: 'lead',
+          },
+          {
+            id: 'requirement-analyst',
+            name: { zh: '析客' },
+            profession: { zh: '需求分析师' },
+            role: 'member',
+          },
+        ],
+      }),
+    );
+
+    expect(manifest.people.get('product-director')).toEqual({
+      displayName: '方向明',
+      profession: '产品舵手',
+    });
+    expect(manifest.people.get('requirement-analyst')).toEqual({
+      displayName: '析客',
+      profession: '需求分析师',
+    });
+    // 清单没提的那位：没有这一行，而不是一行空值——「没写」与「写了个空的」不同。
+    expect(manifest.people.has('user-researcher')).toBe(false);
+  });
+
+  it('members[] 缺席时 people 是空表，不是 undefined', () => {
+    // `software-company` 之外的实物形态。空表让调用方少一条 `?.`，而那条 `?.`
+    // 迟早有一处忘了写。
+    const manifest = parseExpertPackage(SOURCE, agentPackage());
+
+    expect(manifest.people.size).toBe(0);
+  });
+
+  it('description 缺席时字段也缺席——不是空串，也不是整个包读不出来', () => {
+    /*
+     * **这一条是被一个实测的回归逼出来的。** 先做成必填，`topos-host` 的
+     * `expert-package-wire.test.ts` 那份没写 description 的第三方包 fixture 当场整个
+     * 进 `rejected`——它带来的专家与技能一个都不装，而现象只是"这个专家没了"。
+     * 为一个有明确回退的字段付这个代价不值得：团队那一侧回退到主理人的 description
+     * （`teamFromExpertPackage`，只此一处）。
+     */
+    const manifest = parseExpertPackage(SOURCE, agentPackage({ description: undefined }));
+
+    expect(manifest).not.toHaveProperty('description');
+  });
+
+  it('members 不是数组、或某一项不是对象时当场抛', () => {
+    expect(() => parseExpertPackage(SOURCE, teamPackage({ members: 'nobody' }))).toThrowError(
+      ExpertError,
+    );
+    expect(() => parseExpertPackage(SOURCE, teamPackage({ members: ['x'] }))).toThrowError(
+      ExpertError,
+    );
+  });
+
+  it('members[] 里同一个 id 出现两次时当场抛', () => {
+    // 「这一位叫什么」不能有两个答案，而取到哪一份会由数组顺序决定。
+    expect(() =>
+      parseExpertPackage(
+        SOURCE,
+        teamPackage({
+          members: [
+            { id: 'requirement-analyst', name: { zh: '析客' } },
+            { id: 'requirement-analyst', name: { zh: '别人' } },
+          ],
+        }),
+      ),
+    ).toThrowError(ExpertError);
   });
 
   it('闭集逐字钉住：加一个键必须是一次显式改动', () => {

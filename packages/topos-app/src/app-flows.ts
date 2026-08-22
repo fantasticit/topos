@@ -4,7 +4,6 @@ import {
   retrievePayloadOf,
   ensureWorkspace,
   modelListOf,
-  selectTeam,
   startSession,
   submitTurn,
 } from './host-commands.js';
@@ -13,6 +12,7 @@ import type { AssetKind } from './asset-commands.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
 import type { SubmitErrorProps } from './SubmitError.js';
+import type { SummonRef } from './summon-catalog.js';
 import type { buildPayload } from './slash.js';
 
 /**
@@ -22,16 +22,24 @@ import type { buildPayload } from './slash.js';
  * 一次动作 → 几次 RPC → 几个 action。放在组件文件里只会让那份文件继续长，
  * 而它们本来就与"长什么样"无关。
  */
+/**
+ * 建一条新会话（侧栏那个「新建任务」）。
+ *
+ * **回报新会话的标识**，`null` 表示这一次没建成。调用方靠它决定下一步——召唤那条路
+ * 必须知道"该把这一位落到哪一条上"，而只看 `state.currentSessionId` 的话，建失败时
+ * 那次召唤会静静地落到**上一条会话**上：用户在 A 里点了召唤 B，A 的历史被另一个
+ * 人格接管，且没有任何一处报错。
+ */
 export async function createLiveSession(
   bridge: HostBridge | undefined,
   workspaceId: string,
   workspaces: readonly { id: string; name: string }[],
   dispatch: (action: AppAction) => void,
   dispatchLive: (action: LiveAction) => void,
-): Promise<void> {
+): Promise<string | null> {
   dispatch({ type: 'route', route: 'launchpad' });
   if (bridge === undefined) {
-    return;
+    return null;
   }
   try {
     const workspace = await ensureWorkspace(bridge, workspaceId, workspaces);
@@ -44,11 +52,98 @@ export async function createLiveSession(
         : [...workspaces, workspace],
     });
     dispatch({ type: 'begin', sessionId: session.sessionId, workspaceId: workspace.id });
+    return session.sessionId;
   } catch (error) {
     // 带上码：`session.create` 同样会撞 `SESSION_LOCKED`（`host.ts` 的
     // `adoptIfOnDisk`），不带的话那条路上用户拿不到接管入口。
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
+    return null;
   }
+}
+
+/**
+ * **召唤一位专家 ＝ 开一个新任务、把他召到那一个上、并把开场白带进输入框。**
+ *
+ * 三件事按这个顺序，而顺序本身是裁决：
+ *
+ *  1. **先建会话**。召唤是挂在会话上的（`session-team.ts`），落在当前那一条上的后果
+ *     是用户在 A 会话里召唤 B，A 的历史被另一个人格接管——他要的是"从这一位开始一件
+ *     新的事"，不是"把刚才那段话改由另一个人继续说"。
+ *  2. **没建成就不召唤**（`sessionId === null` 直接收手）。建失败时 `state` 里那条
+ *     当前会话一个字没变，硬发下去就正是第 1 条要防的形态，而失败原因已经由
+ *     `createLiveSession` 说出去了。
+ *  3. **召唤发在新会话建出来之后**：`select` 这一步走的是调用方给的那个口子
+ *     （`use-summon` 的 `onSummon`），它按 `state.currentSessionId` 落盘，而那一格
+ *     此刻已经是新的那条。
+ *
+ * 开场白**空串就不填**——`quickPrompts` 真的有一个都没写的包（实测），那时任务照建，
+ * 只是不带话；不建的话用户点了召唤什么都没发生，他分不清是包没写还是召唤坏了。
+ */
+export async function summonInNewTask(input: {
+  readonly bridge: HostBridge | undefined;
+  readonly workspaceId: string;
+  readonly workspaces: readonly { id: string; name: string }[];
+  readonly ref: SummonRef;
+  readonly prompt: string;
+  readonly dispatch: (action: AppAction) => void;
+  readonly dispatchLive: (action: LiveAction) => void;
+  readonly onSummon: (ref: SummonRef) => void;
+}): Promise<void> {
+  const sessionId = await createLiveSession(
+    input.bridge,
+    input.workspaceId,
+    input.workspaces,
+    input.dispatch,
+    input.dispatchLive,
+  );
+  if (sessionId === null) {
+    return;
+  }
+  input.onSummon(input.ref);
+  if (input.prompt !== '') {
+    input.dispatch({ type: 'compose-prompt', text: input.prompt });
+  }
+}
+
+/**
+ * 目录页那条「召唤」通栏的口子。
+ *
+ * **没有召唤能力（`onSummon` 缺席，即没连上宿主）就不给这个口子**——那条通栏因此
+ * 根本不摆，而不是摆一个点了什么都不发生的按钮。
+ *
+ * 抽出来是行数逼出来的，但这一层本来就该在 `App.tsx` 之外：它是「点了之后依次发生
+ * 什么」这条流程的一部分，与本文件里另外几条同类。
+ */
+export function summonTaskHandlerOf(input: {
+  readonly bridge: HostBridge | undefined;
+  readonly workspaceId: string;
+  readonly workspaces: readonly { id: string; name: string }[];
+  readonly dispatch: (action: AppAction) => void;
+  readonly dispatchLive: (action: LiveAction) => void;
+  readonly onSummon: ((ref: SummonRef) => void) | undefined;
+}): ((ref: SummonRef, prompt: string) => void) | undefined {
+  const onSummon = input.onSummon;
+  if (onSummon === undefined) {
+    return undefined;
+  }
+  return (ref, prompt) => {
+    void summonInNewTask({ ...input, ref, prompt, onSummon });
+  };
+}
+
+/**
+ * **没连上后台服务时的那一句**，两个调用点共用一份（这里的发送、`App.tsx` 的新建
+ * 工作空间）。各写一遍必然漂移，而漂移的现象只是"同一件事在两处有两种说法"，
+ * 没有任何一处会报错。
+ *
+ * 三段齐（`rules/user-facing-copy.md`）：发生了什么（`consequence`）、为什么
+ * （未连接）、下一步（看顶栏那个状态，它在界面上真的存在）。
+ */
+export function offlineMessageOf(consequence: string): string {
+  return (
+    `尚未连接到后台服务，${consequence}。` +
+    '应用会自动重连，请留意顶栏的连接状态，恢复为「已连接」后重试。'
+  );
 }
 
 export async function sendLive(
@@ -60,7 +155,7 @@ export async function sendLive(
   dispatchLive: (action: LiveAction) => void,
 ): Promise<void> {
   if (bridge === undefined) {
-    dispatchLive({ type: 'error', message: '未连接宿主。' });
+    dispatchLive({ type: 'error', message: offlineMessageOf('本次内容未发送') });
     return;
   }
   // **在 try 外面**：catch 要说得出这次失败属于哪条会话，而那正是它的入参之一。
@@ -109,6 +204,21 @@ export async function sendLive(
   }
 }
 
+/**
+ * 保存一个模型档案。
+ *
+ * **保存不等于"以后都用它"。** 这里从前在 `upsert` 之后无条件 `model.select`，而
+ * `model.select` 改的是**全局默认**——于是给插件配一个模型（生图要 `gpt-image-1`
+ * 那种另一个端点的模型）会顺手把对话切过去，而用户根本没点过"用这个"。
+ *
+ * 输入框旁边那个下拉为**同一个病**搬过一次家（`session-model-submit.test.ts`：
+ * 「此前它调的是 `model.select`——那是改全局默认，他开着的另一个会话会在下一轮悄悄
+ * 换掉模型，而那边界面上显示的还是原来那个」）。这是它漏掉的第二处。
+ *
+ * **只留一种会设默认的情形**：这台机器上还一个当前模型都没有。那不是"替用户做决定"，
+ * 是引导——没有默认就一句话都发不出去。判据取自宿主回的 `currentId`，不是本地状态：
+ * 本地那份可能还没灌过。
+ */
 export async function saveModel(
   bridge: HostBridge,
   draft: Record<string, unknown>,
@@ -116,6 +226,11 @@ export async function saveModel(
 ): Promise<void> {
   try {
     await bridge.call('model.upsert', draft);
+    const saved = modelListOf(await bridge.call('model.list'));
+    if (saved.currentModelId !== null) {
+      dispatchLive({ type: 'hydrate', models: saved.models, currentModelId: saved.currentModelId });
+      return;
+    }
     await bridge.call('model.select', { profileId: String(draft.id) });
     const listed = modelListOf(await bridge.call('model.list'));
     dispatchLive({ type: 'hydrate', models: listed.models, currentModelId: listed.currentModelId });
@@ -258,6 +373,13 @@ export function connectorHandlers(actions: HostActions | undefined) {
     onSetCapabilityEnabled: (id: string, enabled: boolean) => {
       void actions.setCapabilityEnabled(id, enabled);
     },
+    /*
+     * 给一块能力指派模型。**它与上面那条是两件事**：那条答"许不许用"，这条答
+     * "用哪个模型"，两件都能让工具从模型手里消失，而卡片上分别说得出是哪一个。
+     */
+    onSetCapabilityModel: (id: string, key: string, profileId: string | null) => {
+      void actions.setCapabilityModel(id, key, profileId);
+    },
     // **不包一层 `void`**：安装面板要等这个 promise，失败时还要拿到宿主那句原话。
     onInstallSkill: actions.installSkill,
   };
@@ -346,76 +468,4 @@ export function answerOk(result: unknown): boolean {
     return false;
   }
   return (result as { ok?: unknown }).ok === true;
-}
-
-/**
- * `+` 号里团队那一档的两个口子。**没有宿主就一个都不给**——摆一个点了没反应的入口
- * 比不摆更糟（与 `onUpload` 同一条规矩）。
- *
- * **没有会话不等于不能选。** 新开一个对话时 `currentSessionId` 还是空的（会话要到
- * 第一次发送才建出来），而"这次我想带谁"恰恰是那一刻要决定的事。因此这时先记在
- * 本地，等会话真的建出来再落——落不下去的话，用户选了团队而运行时一切照旧，
- * 且没有任何一处报错。
- *
- * 抽出来是因为 `exactOptionalPropertyTypes` 下"有条件地给一组可选属性"写在 JSX 里
- * 会变成一大坨三元，而那一坨没有任何地方测得到。
- */
-export function teamPickerProps(input: {
-  readonly bridge: HostBridge | undefined;
-  readonly workspaceId: string;
-  readonly sessionId: string | null;
-  readonly refresh: (
-    bridge: HostBridge,
-    workspaceId: string,
-    sessionId: string | null,
-  ) => Promise<void>;
-  /** 宿主报的"当下带谁"。有会话时选中即刻更新它。 */
-  readonly setHostTeam: (name: string | null) => void;
-  /** 会话还没建出来时把选择记在这儿，由 `flushPendingTeam` 落盘。 */
-  readonly setPendingTeam: (name: string | null | undefined) => void;
-  readonly onError: (error: unknown) => void;
-}): {
-  onOpenTeams?: () => void;
-  onPickTeam?: (name: string | null) => void;
-} {
-  const { bridge, sessionId } = input;
-  if (bridge === undefined) {
-    return {};
-  }
-  return {
-    onOpenTeams: () => {
-      void input.refresh(bridge, input.workspaceId, sessionId).catch(input.onError);
-    },
-    onPickTeam: (name) => {
-      if (sessionId === null) {
-        // 没有会话可落：记下来，等它建出来（`flushPendingTeam`）。
-        input.setPendingTeam(name);
-        return;
-      }
-      // 先落本地再发 RPC：发不出去时下一次打开会重新取，覆盖回真相。
-      input.setHostTeam(name);
-      void selectTeam(bridge, { sessionId, workspaceId: input.workspaceId, name }).catch(
-        input.onError,
-      );
-    },
-  };
-}
-
-/**
- * 把「会话建出来之前选的那个团队」落到刚建出来的会话上。
- *
- * 判据是 `chosen !== undefined`：`null` 是一个**真的选择**（显式不带团队，要压过
- * 环境变量里那个初始值），只有 `undefined` 才是"没选过"。
- */
-export async function flushPendingTeam(input: {
-  readonly bridge: HostBridge | undefined;
-  readonly workspaceId: string;
-  readonly sessionId: string | null;
-  readonly chosen: string | null | undefined;
-}): Promise<void> {
-  const { bridge, sessionId, chosen } = input;
-  if (bridge === undefined || sessionId === null || chosen === undefined) {
-    return;
-  }
-  await selectTeam(bridge, { sessionId, workspaceId: input.workspaceId, name: chosen });
 }

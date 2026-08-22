@@ -193,13 +193,17 @@ describe('设置里的个人资料页', () => {
     expect(document.querySelector('[data-unreadable]')).toBeNull();
   });
 
-  it('活动热力图铺满固定天数', async () => {
-    renderApp({ ...READY, 'stats.overview': overviewOf({ calendar: { '2026-08-01': 3 } }) });
+  /** 按轮次那张图撤了，页上只剩 Token 活动这一张。 */
+  it('Token 活动图铺满固定天数', async () => {
+    renderApp({
+      ...READY,
+      'stats.overview': overviewOf({ tokenCalendar: { '2026-08-01': 3000 } }),
+    });
 
     await openProfile();
 
     await waitFor(() => {
-      expect(document.querySelectorAll('[data-heatmap] [data-heat-level]')).toHaveLength(
+      expect(document.querySelectorAll('[data-token-heatmap] [data-heat-level]')).toHaveLength(
         HEATMAP_WEEKS * 7,
       );
     });

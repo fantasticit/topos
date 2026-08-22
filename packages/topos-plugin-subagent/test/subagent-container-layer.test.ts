@@ -21,12 +21,24 @@ import path from 'node:path';
 
 import { createLocalEventStore } from '@core/store/local/event-store';
 import type { EventStore } from '@core/store/types';
+import type { ResolvedExpert } from '@core/expert/types';
 import { createSubagentTools } from '@/tools';
 import type { Tool, ToolContext } from '@core/tools/types';
 import { createSubagentRegistry, type SubagentLaunch } from '@/registry';
 import { applyWorkOperation } from '@topos/plugin-work';
 import { createWorkStore } from '@topos/plugin-work';
 import type { WorkStore } from '@topos/plugin-work';
+
+/** 本组用例不关心专家清单；`subagent_experts` 有自己的用例文件。 */
+const NO_EXPERTS = { list: async () => [], load: async () => null };
+
+/**
+ * 本组用例**不测专家解析**（那是 `subagent-unknown-expert.test.ts` 的活）：一律放行。
+ *
+ * 放行而不是省略：`resolveExpert` 是必填的，缺省即跳过校验会让"拼错名字是假成功"
+ * 这个缺陷在某些装配下悄悄复活，而那种半成立的修复没有任何地方报得出来。
+ */
+const ANY_EXPERT = async (): Promise<ResolvedExpert> => ({}) as ResolvedExpert;
 
 const roots: string[] = [];
 
@@ -61,7 +73,13 @@ async function harness(): Promise<{ start: Tool; work: WorkStore }> {
     lifecycleId: 'life-1',
     launch: () => pendingLaunch(),
   });
-  const tools = createSubagentTools({ registry, work, newId: () => `sub-${(seq += 1)}` });
+  const tools = createSubagentTools({
+    registry,
+    work,
+    newId: () => `sub-${(seq += 1)}`,
+    experts: NO_EXPERTS,
+    resolveExpert: ANY_EXPERT,
+  });
   return { start: tools.find((tool) => tool.name === 'subagent_start') as Tool, work };
 }
 
@@ -131,6 +149,8 @@ describe('建不出容器时的报错', () => {
       registry,
       work: refusing,
       newId: () => `sub-${(seq += 1)}`,
+      experts: NO_EXPERTS,
+      resolveExpert: ANY_EXPERT,
     }).find((tool) => tool.name === 'subagent_start') as Tool;
 
     const result = await start.execute({ expert: 'scout', task: 'A' }, CTX);

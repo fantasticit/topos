@@ -229,6 +229,27 @@ describe('指定一个已有目录安装', () => {
     });
   });
 
+  /**
+   * **压缩包的路径也走这一条。**
+   *
+   * 桌面端选压缩包从此走原生对话框（`pick_file`）拿路径，不再把内容读成 base64
+   * 过控制面——那一整圈上实测出过两处毛病（消息上限对单帧形同虚设、接收 O(n²)，
+   * 见 `ws.ts`），而代价随包的大小涨。
+   *
+   * 这一条钉的是"不必为压缩包另开一条 RPC"：`installSkills` 的 `fetchSource`
+   * 本来就两种都认。少了它，那条路是不是真的通只能靠读代码断定——而本仓吃过
+   * 「有实现、有导出、零调用者」的亏。
+   */
+  it('给的是压缩包路径时同样装得上，且技能名取包名而不是临时目录名', async () => {
+    await withHost(async (host, home) => {
+      const source = path.join(await tempDir(), 'charts.tar.gz');
+      await writeFile(source, gzipSync(makeTar([{ name: 'SKILL.md', contents: '# 画图\n' }])));
+      const result = await installSkillFromDir(host, { source, force: false });
+      expect([...result.installed]).toEqual(['charts']);
+      expect(await skillBody(home, 'charts')).toContain('画图');
+    });
+  });
+
   it('一个目录里带一批技能时，装上的是全部，返回的是它们的名字', async () => {
     await withHost(async (host, home) => {
       const source = await tempDir();

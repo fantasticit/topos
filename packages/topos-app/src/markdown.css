@@ -132,6 +132,8 @@
 [data-md] [data-streamdown='code-block'] {
   content-visibility: visible !important;
   contain-intrinsic-size: none !important;
+  /* 复制按钮的定位上下文——它绝对定位到右上角，见下面那条。 */
+  position: relative;
 }
 
 /* 头一行：语言名。它是标签，不是标题——压到最小、最淡。 */
@@ -316,7 +318,21 @@
  * 内容本身，而它要的只是"需要时找得到"。键盘用户不受影响——`:focus-visible` 单独提上来，
  * 否则 Tab 过去时焦点落在一个几乎透明的按钮上。
  */
+/*
+ * **定位到右上角，压在语言标签那一行上。**
+ *
+ * 不定位的话它就是代码块的一个普通流式子元素，而代码块是 `flex-direction: column`
+ * ——于是它排在语言标签**下面**、正文**上面**，占掉一整行，看起来像是代码的一部分。
+ *
+ * 用绝对定位而不是"塞进 header 里排到最右"：那一行的 DOM 由 Streamdown 生成，
+ * 按钮是不是 header 的兄弟节点是**它的实现细节**，跟着它排等于把布局押在一个
+ * 随时会变的结构上。绝对定位只依赖代码块这一个定位上下文。
+ */
 [data-md] [data-streamdown='code-block-copy-button'] {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;

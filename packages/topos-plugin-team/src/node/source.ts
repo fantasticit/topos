@@ -1,8 +1,16 @@
 /**
  * `TeamSource` 的 Node 实现：团队配置来自 `<workspace>/teams/<name>/TEAM.md`。
  *
- * 与本层其余适配器同规矩——只做最薄的转接，**不解析、不校验**。校验留在
- * `src/team/parse.ts`：换成从数据库或插件清单取团队时，那一份一行都不用改。
+ * ## 它现在是 `TEAM.md` 这条路的**唯一**居所
+ *
+ * 随仓预制的三个团队搬去了专家包（`@topos/experts` 的 `expertType: team` 那三个），
+ * 因为主理人的正文装不进 `TEAM.md`（论证见 `from-package.ts` 的文件头）。留下的
+ * `TEAM.md` 只服务一件事：**用户或 `team_create` 在这个工作区里手写的团队**。
+ *
+ * 于是解析搬进了本模块。原来那条「只做最薄的转接、不解析」的规矩是跟着
+ * 「`TeamSource` 吐文本」来的，而那个接口已经改成吐配置——**「怎么读出来」正是
+ * 一个来源自己的事**，专家包那一路读的是清单加正文，这一路读的是一份 md。
+ * 判定本身仍然只有一处（`parseTeamConfig`），本模块一个字都不自己判。
  *
  * 三处看起来像判定的地方，必须说明：
  *
@@ -12,11 +20,11 @@
  *  2. **目录不存在返回空表 / null，而不是抛错。**「这个工作区还没有团队」是**正常状态**；
  *     抛错只会让一个新建的工作区连一次任务都跑不起来。真正的 fail-closed 在上一层：
  *     拿不到配置就没有团队，而不是拿到一个默认团队。
- *  3. **`save` 写的是文本，一个字都不解析。** 这里曾经写着"没有任何写入口"，
- *     理由是"团队由用户编排"。`topos-team-runtime` 改了这一条：`team_create` 让模型
- *     也能写一份阵容。**改的不是那条裁决**——团队仍然是一份落盘的、可版本化可 diff 的
- *     文本，产出 `TeamConfig` 的入口仍然只有 `parseTeamConfig`；改的是"这份文本只能由
- *     人写"。于是审计点跟着挪：不再是"没有写入口"，而是"写入口写的是文本"。
+ *  3. **`save` 收配置、由本模块序列化。** 这里曾经写着"没有任何写入口"，理由是
+ *     "团队由用户编排"。`topos-team-runtime` 改了这一条：`team_create` 让模型也能写
+ *     一份阵容。**改的不是那条裁决**——团队仍然是一份落盘的、可版本化可 diff 的
+ *     文本；改的是"这份文本只能由人写"。序列化收在这里而不是让调用方做，
+ *     是因为「这份文本长什么样」只该有一个答案。
  *
  *     写路径的名字校验比读路径更要紧：读错顶多泄漏一份文件，写错是**覆盖**一份文件。
  *     因此这里的非法名字**抛错**，而 `load` 的非法名字只是返回 `null`——两者的正确
@@ -28,7 +36,9 @@ import path from 'node:path';
 import { isSafePathSegment } from '@topos/core';
 import { writeFileAtomic } from '@topos/core/extension';
 
-import { TeamError, type TeamName, type TeamSource } from '../types.js';
+import { parseTeamConfig } from '../parse.js';
+import { serializeTeamConfig } from '../serialize.js';
+import { TeamError, type TeamConfig, type TeamName, type TeamSource } from '../types.js';
 
 /** 团队配置的固定文件名（design 的 AGENT_HOME 布局：`teams/<name>/TEAM.md`）。 */
 export const TEAM_FILE_NAME = 'TEAM.md';
@@ -48,18 +58,23 @@ async function isFile(target: string): Promise<boolean> {
 
 export function createNodeTeamSource(options: NodeTeamSourceOptions): TeamSource {
   return Object.freeze({
-    async load(name: TeamName): Promise<string | null> {
+    async load(name: TeamName): Promise<TeamConfig | null> {
       if (!isSafePathSegment(name)) {
         return null;
       }
+      let text: string;
       try {
-        return await readFile(path.join(options.dir, name, TEAM_FILE_NAME), 'utf8');
+        text = await readFile(path.join(options.dir, name, TEAM_FILE_NAME), 'utf8');
       } catch {
-        // 「没有这个团队」与「这份配置读不出来」在调用方那一侧的处置是同一个：
-        // 报「没有这个团队」并列出可选项。区分二者要多一种失败形态，
-        // 而没有任何调用方能拿它做出不同的决定。
+        // 「没有这个团队」在调用方那一侧的处置是：报「没有这个团队」并列出可选项。
         return null;
       }
+      /*
+       * **解析失败抛，不当成"没有这个团队"。** 两者的下一步完全不同：前者要用户去
+       * 修那份文件（错误信息里写着哪一行不认识），后者要他去挑一个别的团队。
+       * 揉成 `null` 的现象是「我明明写了这个团队，它说没有」。
+       */
+      return parseTeamConfig(text, name);
     },
 
     async list(): Promise<readonly TeamName[]> {
@@ -82,7 +97,8 @@ export function createNodeTeamSource(options: NodeTeamSourceOptions): TeamSource
     },
 
     /**
-     * 落一份团队配置的文本。**不解析、不校验内容**——合不合法由 `team/parse.ts` 判。
+     * 落一份团队配置。**序列化收在这里**——「这份文本长什么样」只该有一个答案，
+     * 而 `serializeTeamConfig` 就是那个答案；让调用方各自序列化一遍就是第二个写法。
      *
      * 非法名字**抛错**，与 `load` 的返回 `null` 相反：那两处的正确兜底方向本来就不同。
      * "这个团队不存在"是一种正常答案；"我把你要的名字改了改然后写了"不是。
@@ -90,7 +106,7 @@ export function createNodeTeamSource(options: NodeTeamSourceOptions): TeamSource
      * 写入走与 `DocStore` 同一份原子替换：截断式覆写在进程被杀时会留下半截文件，
      * 而一份半截的 `TEAM.md` 意味着团长与成员的界线当场消失。
      */
-    async save(name: TeamName, text: string): Promise<void> {
+    async save(name: TeamName, config: TeamConfig): Promise<void> {
       if (!isSafePathSegment(name)) {
         throw new TeamError(
           'team-invalid',
@@ -98,7 +114,10 @@ export function createNodeTeamSource(options: NodeTeamSourceOptions): TeamSource
             `一个没被拦住的 ../ 在写这一侧是覆盖任意文件，不只是读到它`,
         );
       }
-      await writeFileAtomic(path.join(options.dir, name, TEAM_FILE_NAME), text);
+      await writeFileAtomic(
+        path.join(options.dir, name, TEAM_FILE_NAME),
+        serializeTeamConfig(config),
+      );
     },
   });
 }

@@ -10,6 +10,14 @@ import styles from './composer-editor.module.css';
 
 export interface ComposerEditorHandle {
   insertMention(mention: Mention): void;
+  /**
+   * 把整段正文换成这一句**裸文本**（召唤带进来的开场白）。
+   *
+   * **与 `insertMention` 是两条路**：那一条插的是一个 mention 节点，模型看见的是一个
+   * 引用；这一条插的是用户接着会去改的一句话。把开场白走 mention 那条路的结果是
+   * 输入框里出现一枚指向不存在技能的芯片，而没有任何一处会报错。
+   */
+  setText(text: string): void;
   serialized(): string;
   clear(): void;
 }
@@ -76,7 +84,24 @@ export function ComposerEditor(props: {
         if (options.current.onKey?.(event) === true) {
           return true;
         }
-        if (event.key !== 'Enter' || event.shiftKey || !options.current.submitOnEnter) {
+        /*
+         * **Enter 换行，Cmd/Ctrl+Enter 发送。**
+         *
+         * 从前是反的。改的理由是这个框里写的不是聊天短句，是任务描述——多行是常态，
+         * 而"想换行却把话发出去了"没有撤回。发送因此要一个带修饰键的动作：手不会
+         * 顺手按到，肌肉记忆也与"提交"对得上。
+         *
+         * **两个修饰键都收**，不去嗅探平台：macOS 按 ⌘（`metaKey`）、其余按 Ctrl，
+         * 嗅错的代价是这个框在那台机器上发不出去，而多认一个键没有任何代价。
+         *
+         * `submitOnEnter` 这一格照旧管用——它是"这一刻能不能发"（补全菜单开着时
+         * 由外面关掉），与用哪个键发无关。
+         */
+        if (event.key !== 'Enter' || !options.current.submitOnEnter) {
+          return false;
+        }
+        if (!event.metaKey && !event.ctrlKey) {
+          // 光按回车（含 Shift+Enter）就是换行：交回 ProseMirror 走它的默认行为。
           return false;
         }
         event.preventDefault();
@@ -145,6 +170,17 @@ export function ComposerEditor(props: {
             return;
           }
           editor.chain().focus().insertContent(node).run();
+        },
+        setText(text: string) {
+          /*
+           * **整段换掉，不是追加。** 这一句是新任务的开场白，而那一刻输入框里可能还
+           * 留着上一次没发出去的半句——拼在一起的那段话两边都不认识。
+           */
+          editor.commands.setContent({
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+          });
+          editor.commands.focus('end');
         },
         serialized() {
           return editor.getText();

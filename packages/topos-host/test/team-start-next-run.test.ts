@@ -57,7 +57,7 @@ function toolNamesOf(request: TransportRequest | undefined): readonly string[] {
 
 describe('模型召集团队之后，下一轮的工具表里才有黑板', () => {
   it('本轮召集、下一轮生效，且两轮的差别就是黑板', async () => {
-    const transport = callsTeamStart('research-team');
+    const transport = callsTeamStart('gpt-researcher-team');
 
     await withHost(
       async (host) => {

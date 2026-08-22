@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { SKILL_TOOL_NAME } from '@/tool';
 import type { SkillSource } from '@/ports';
 import {
-  SKILL_CATALOG_VAR,
+  SKILL_ROSTER_VAR,
   SKILL_CONFIG_KEY,
   SKILL_PROMPT_FLAG,
   skillConfigOf,
@@ -125,23 +125,26 @@ describe('这次运行按哪一份来源取技能', () => {
   });
 });
 
-describe('技能清单那个模板变量', () => {
-  it('给了清单就用清单', () => {
-    expect(skillPromptVars('- a：甲。')[SKILL_CATALOG_VAR]).toBe('- a：甲。');
+describe('技能规模那个模板变量', () => {
+  it('给了数就报那个数', () => {
+    expect(skillPromptVars(16)[SKILL_ROSTER_VAR]).toContain('16');
   });
 
   /**
-   * **兜底说的是状态本身，不是一句空话。**
+   * **兜底说的是状态本身，不是编一个数字。**
    *
    * `renderTemplate` 对缺变量是抛错，而调用 `assembleAgentPrompt` 的路径不止组合根
-   * 一条。兜底若是空串，那一节照常渲染、清单是空的，而模型无从判断是"真没有"
-   * 还是"这次没递给我"。
+   * 一条。兜底若报成 0，模型读到的是"这台机器上没有技能"，于是它连查都不会去查——
+   * 而清单从提示词里撤掉之后，"去不去查"正是这一块唯一还剩的风险。
    */
-  it('没给清单时兜底非空，且说得出"这次没提供"', () => {
-    expect(skillPromptVars()[SKILL_CATALOG_VAR]).toContain('没有提供');
+  it('没报数时兜底非空，且不是一个数字', () => {
+    const value = skillPromptVars()[SKILL_ROSTER_VAR] ?? '';
+
+    expect(value).toContain('没有报数');
+    expect(/\d/.test(value)).toBe(false);
   });
 
-  it('调用方显式给的空串是他的决定，兜底不顶掉它', () => {
-    expect(skillPromptVars('')[SKILL_CATALOG_VAR]).toBe('');
+  it('0 份是一个真实答案，不被兜底顶掉', () => {
+    expect(skillPromptVars(0)[SKILL_ROSTER_VAR]).toContain('0');
   });
 });

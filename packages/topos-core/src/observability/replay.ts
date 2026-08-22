@@ -360,7 +360,19 @@ function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): Repl
         outputChars: event.output.length,
       };
     default:
-      return { ...base, kind: 'other', eventType: event.type };
+      /*
+       * 逃生舱。**扩展事件多带一栏 `extType`**：`type` 对那一支恒等于字符串
+       * `extension`（信封的名字），十个能力块落下的记录只带 `type` 就长成同一条，
+       * 而其中一条的全部意义就是给人读（宿主的 `summon.selected`：
+       * 「这段对话中途换过人吗」）。`extType` 是投影键，也是这一档唯一说得出
+       * 「谁落的哪一件事」的那一栏。载荷仍不带——core 一个字段都不认识它。
+       */
+      return {
+        ...base,
+        kind: 'other',
+        eventType: event.type,
+        ...(event.type === 'extension' ? { extType: event.extType } : {}),
+      };
   }
 }
 

@@ -70,11 +70,11 @@ describe('宿主装上的提示词目录覆盖它声明的每一个标志', () =
        */
       'skills',
       /*
-       * 视觉是**两节两个标志**（看图与生图各一），因为用户很可能只配了其中一样。
-       * 漏掉任一个的现象都不响：要么模型手里有那件工具却从没被告知过，要么反过来。
+       * **视觉与外观不在这份名单上，那不是漏了。** 那两个包一节提示词都不贡献，
+       * 因此也没有标志——判据在各自的 `test/no-prompt-section.test.ts`。
+       * 它们的能力由模型从工具表里自己发现：看见 `image_describe` / `theme_apply`
+       * 就知道自己看得了图、改得动外观。
        */
-      'vision',
-      'imageGen',
     ]) {
       expect({ flag, present: flags.has(flag) }).toEqual({ flag, present: true });
     }
@@ -91,7 +91,7 @@ describe('宿主装上的提示词目录覆盖它声明的每一个标志', () =
     const foreign = HOST_PROMPT_DIRS.filter((one) => !one.dir.includes('topos-host'));
 
     // 防空头支票：确实有几个插件目录，否则下面那条恒真。
-    expect(foreign.length).toBeGreaterThanOrEqual(9);
+    expect(foreign.length).toBeGreaterThanOrEqual(8);
     expect(
       foreign.filter((one) => (one as { origin?: { kind?: string } }).origin?.kind !== 'plugin'),
     ).toEqual([]);

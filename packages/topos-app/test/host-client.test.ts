@@ -109,9 +109,49 @@ describe('打开宿主桥', () => {
     expect(seen).toEqual([]);
   });
 
-  it('握手阶段收到 close 视为打开失败', async () => {
+  /**
+   * **断的是结构，不是措辞**（`rules/user-facing-copy.md`）：这条 rejection 的 message
+   * 会原样落到用户眼前，因此它必须非空、且不含任何内部标识。
+   *
+   * 这条用例的上一版断的是 `toThrow(/宿主通道/)`——把"宿主"这个代码里的词钉成了
+   * 面向用户的合约，一次正常的措辞改进会让它红，而真正泄漏标识时它反而是绿的。
+   *
+   * **文案那部分只测得动这么多，剩下的靠码**：`opened()` 的两条失败路径给用户的是
+   * 同一句话，仅凭 message 分不出这一次走的是哪条——一份只接了 `close`、把 `error`
+   * 漏掉的实现照样过得去。区分力落在下一条上。
+   */
+  it('握手阶段收到 close 视为打开失败，且失败原因说得出话、不含内部标识', async () => {
     const { openHostBridge } = await import('@/host-bridge.js');
-    await expect(openHostBridge(endpointWithTicket(), ClosingSocket)).rejects.toThrow(/宿主通道/);
+    const failure = await openHostBridge(endpointWithTicket(), ClosingSocket).catch(
+      (e: unknown) => e,
+    );
+
+    expect(failure).toBeInstanceOf(Error);
+    const message = (failure as Error).message;
+    expect(message).not.toBe('');
+    for (const id of ['宿主', 'host', 'sidecar', 'socket', 'WebSocket']) {
+      expect(message).not.toContain(id);
+    }
+  });
+
+  /**
+   * **两条失败路径各自报得出是哪一条。**
+   *
+   * 文案共用一句是刻意的（对用户而言"连不上"就是连不上），因此**码是唯一分得开
+   * 两条路的东西**。断它，`opened()` 里少接一个监听、或者两条接反，都当场红。
+   */
+  it('握手的两条失败路径各带自己的码——close 与 error 分得开', async () => {
+    const { openHostBridge, BRIDGE_OPEN_CLOSED, BRIDGE_OPEN_ERRORED } =
+      await import('@/host-bridge.js');
+    const byClose = await openHostBridge(endpointWithTicket(), ClosingSocket).catch(
+      (e: unknown) => e,
+    );
+    const byError = await openHostBridge(endpointWithTicket(), ErroringSocket).catch(
+      (e: unknown) => e,
+    );
+
+    expect((byClose as { code?: string }).code).toBe(BRIDGE_OPEN_CLOSED);
+    expect((byError as { code?: string }).code).toBe(BRIDGE_OPEN_ERRORED);
   });
 });
 
@@ -123,10 +163,12 @@ class ClosingSocket {
     error: [],
     close: [],
   };
+  /** 握手时先发哪一种。子类改这一个字段就换了一条失败路径。 */
+  protected readonly failWith: 'close' | 'error' = 'close';
   constructor(url: string) {
     this.url = url;
     queueMicrotask(() => {
-      this.fire('close');
+      this.fire(this.failWith);
     });
   }
   addEventListener(type: string, listener: (event: { data?: unknown }) => void): void {
@@ -143,4 +185,9 @@ class ClosingSocket {
       listener(event);
     }
   }
+}
+
+/** 握手时发 `error` 而不是 `close`——`opened()` 的另一条失败路径。 */
+class ErroringSocket extends ClosingSocket {
+  protected override readonly failWith = 'error' as const;
 }

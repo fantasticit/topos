@@ -70,8 +70,18 @@ export {
   type WorkflowName,
 } from './types.js';
 
-export { assertTeamExpertsExist, parseTeamConfig } from './parse.js';
+export { assertTeamExpertsExist, assertTeamMembersExist, parseTeamConfig } from './parse.js';
 export { serializeTeamConfig } from './serialize.js';
+
+/*
+ * **专家包 → 团队**（`topos-expert-market` 口子 ⑭ 的了结）。必须转出去：
+ * 随仓预制的团队现在只有专家包一种表示，而读包的是两个组合根。
+ *
+ * `teamFromExpertPackage` 是纯函数，`expertPackageTeams` 把一批包做成一个只读来源，
+ * `overlayTeams` 让工作区自己写的那些盖过它们。三样都在这里，因为
+ * **「一个团队是什么」只该有一个答案**，而那个答案现在住在这三个函数里。
+ */
+export { expertPackageTeams, overlayTeams, teamFromExpertPackage } from './from-package.js';
 
 /*
  * 展示面（`topos-expert-market` D1 / 第 7 步）。**必须转出去**：消费者是宿主与界面

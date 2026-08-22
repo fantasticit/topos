@@ -80,6 +80,21 @@ export interface TeamConfig {
    */
   readonly charter: string;
   readonly leader: ExpertName;
+  /**
+   * ── 主理人这一位的展示面 ─────────────────────────────────────────────
+   *
+   * **两栏都可选，而缺席的理由随来源不同**：
+   *
+   *  - `TEAM.md` 那一路**给不出**——团长在那份文法里只有一个专家名，没有他自己的
+   *    方括号。`display.ts` 于是从他用的那个专家的展示面借（借不到就露出标识）。
+   *  - 专家团包那一路**清单里就写着**（`members[]` 里 `role: lead` 那一行，
+   *    workbuddy 的实物形态），`teamFromExpertPackage` 直接落在这里。
+   *
+   * 不把主理人塞进 `members`：编排权按成员名判，而团长的权限不由成员表决定
+   * （`display.ts` 开头那段裁决写得很清楚，这两栏是它的补足，不是它的替代）。
+   */
+  readonly leaderDisplayName?: string | undefined;
+  readonly leaderProfession?: string | undefined;
   readonly members: readonly TeamMember[];
   /** 团专属技能与流程。缺省即只用工作区级的那些。 */
   readonly skills?: readonly string[] | undefined;
@@ -181,20 +196,36 @@ export class TeamError extends Error {
   }
 }
 
-/** 团队配置的来源。只读，与专家、流程同规矩。 */
+/**
+ * 团队配置的来源。
+ *
+ * ## 它吐配置，不吐文本——这一条换过一次
+ *
+ * 从前 `load` 吐的是 `TEAM.md` 的**原文**，由调用方各自 `parseTeamConfig` 一遍。
+ * 那个形状预设了「一个团队总有一份文本表示」，而这个预设已经不成立了：
+ * 随仓预制的团队现在住在**专家包**里（清单 + `agents/*.md`），它的团章是主理人的
+ * 正文，而那份正文**装不进 `TEAM.md`**（它有 `## ` 小节，`splitSections` 当场抛，
+ * 见 `from-package.ts` 的文件头）。硬要给它编一份文本表示，就是把刚合并掉的
+ * 「同一个团队两份表示」又造回来。
+ *
+ * 于是接缝上移一层：**来源负责给出一份读得懂的团队，怎么读出来的是它自己的事。**
+ * `<ws>/teams/<名>/TEAM.md` 那一路照旧（`createNodeTeamSource` 内部解析），
+ * 专家包那一路走 `teamFromExpertPackage`，两者在这个接口上会合。
+ */
 export interface TeamSource {
   list(): Promise<readonly TeamName[]>;
-  load(name: TeamName): Promise<string | null>;
+  /** **没有这个团队就是 `null`**，不是抛——「这个工作区还没有团队」是正常状态。 */
+  load(name: TeamName): Promise<TeamConfig | null>;
   /**
-   * 落一份团队配置的**文本**。
+   * 落一份团队配置。
    *
-   * **可选**：来源可以是只读的（插件自带的那批、将来从数据库取的那种），而只读
+   * **可选**：来源可以是只读的（专家包那一批、将来从数据库取的那种），而只读
    * 不是一种错误。没有它时 `team_create` 如实报"这个来源不支持新建"——比给一个
    * 空实现强得多：空实现会让模型以为建好了，然后召集不到。
    *
-   * 与 `load` 同规矩：**不解析、不校验内容**。合不合法由 `parseTeamConfig` 判，
-   * 判两遍必然漂移出两套结论。名字仍要过安全片段校验——写路径比读路径更危险，
-   * 读错顶多泄漏，写错是覆盖。
+   * 收 `TeamConfig` 而不是文本：**「这份文本长什么样」只该有一个答案**，
+   * 而那个答案是 `serializeTeamConfig`。让调用方自己序列化一遍，就是第二个写法。
+   * 名字仍要过安全片段校验——写路径比读路径更危险，读错顶多泄漏，写错是覆盖。
    */
-  save?(name: TeamName, text: string): Promise<void>;
+  save?(name: TeamName, config: TeamConfig): Promise<void>;
 }

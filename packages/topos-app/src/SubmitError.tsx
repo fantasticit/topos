@@ -58,7 +58,9 @@ export function SubmitError(props: SubmitErrorProps) {
 function LockedDetail(props: { message: string }) {
   return (
     <>
-      <div>关掉那个窗口再发，或者强制接管——接管之后另一端再发的话会写进同一份记录。</div>
+      <div>
+        请关闭该窗口后重新发送，或强制接管本会话；接管后，另一端再发送的内容会写入同一份记录。
+      </div>
       <div className={styles.submitErrorRaw ?? ''}>{props.message}</div>
     </>
   );

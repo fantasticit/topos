@@ -47,14 +47,14 @@ function shellRemedyOf(platform: string): string {
     // 兜底候选是 `System32\WindowsPowerShell\v1.0\powershell.exe`，随系统出厂。
     // 走到这一档说明连它都不在——那不是「没装东西」，是这台机器本身不对劲。
     return (
-      '这台机器上找不到任何可用的 shell：连系统自带的 Windows PowerShell ' +
-      '（System32\\WindowsPowerShell\\v1.0）都不在。' +
-      `要指定别的，把 ${AGENT_SHELL_ENV} 指到那个可执行文件的**绝对路径**。`
+      '本机未找到任何可用的命令解释器：连系统自带的 Windows PowerShell ' +
+      '（System32\\WindowsPowerShell\\v1.0）也不存在，命令类工具因此无法装载。' +
+      `如需指定其他解释器，请将环境变量 ${AGENT_SHELL_ENV} 设为该可执行文件的绝对路径。`
     );
   }
   return (
-    `找不到可用的 shell（缺省是 /bin/bash）。用 ${AGENT_SHELL_ENV} 指到一个` +
-    '可执行文件的绝对路径，命令类工具才装得上。'
+    '本机未找到可用的命令解释器（默认路径为 /bin/bash），命令类工具因此无法装载。' +
+    `请将环境变量 ${AGENT_SHELL_ENV} 设为一个可执行文件的绝对路径。`
   );
 }
 

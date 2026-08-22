@@ -219,7 +219,12 @@ async function loadOne(
   }
   if (status !== 200) {
     // 403 走这一支：插件在，但没批过或者内容变了。这条要让用户看见。
-    return { pluginId, loaded: false, absent: false, reason: `资源不可用（${status}）。` };
+    return {
+      pluginId,
+      loaded: false,
+      absent: false,
+      reason: `界面资源不可用（HTTP ${status}）。`,
+    };
   }
   try {
     await load(url);

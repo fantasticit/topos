@@ -235,6 +235,9 @@ export const SIDECAR_PACKAGES = Object.freeze([
   Object.freeze({ name: '@topos/core', dir: 'topos-core' }),
   Object.freeze({ name: '@topos/host', dir: 'topos-host' }),
   Object.freeze({ name: '@topos/doctor', dir: 'topos-doctor' }),
+  // 随仓预制的专家与专家团：`dist` 只有一个读取函数，真东西全在 `assets/`
+  // （`PACKAGE_PARTS` 已经含它）。漏铺的现象是专家清单里少了 27 个人，零报错。
+  Object.freeze({ name: '@topos/experts', dir: 'topos-experts' }),
   Object.freeze({ name: '@topos/plugin-app-theme', dir: 'topos-plugin-app-theme' }),
   Object.freeze({ name: '@topos/plugin-artifact', dir: 'topos-plugin-artifact' }),
   Object.freeze({ name: '@topos/plugin-context', dir: 'topos-plugin-context' }),
@@ -242,7 +245,11 @@ export const SIDECAR_PACKAGES = Object.freeze([
   Object.freeze({ name: '@topos/plugin-skill', dir: 'topos-plugin-skill' }),
   Object.freeze({ name: '@topos/plugin-subagent', dir: 'topos-plugin-subagent' }),
   Object.freeze({ name: '@topos/plugin-team', dir: 'topos-plugin-team' }),
-  Object.freeze({ name: '@topos/plugin-vision', dir: 'topos-plugin-vision' }),
+  Object.freeze({
+    name: '@topos/plugin-image-understanding',
+    dir: 'topos-plugin-image-understanding',
+  }),
+  Object.freeze({ name: '@topos/plugin-image-generation', dir: 'topos-plugin-image-generation' }),
   Object.freeze({ name: '@topos/plugin-work', dir: 'topos-plugin-work' }),
   Object.freeze({ name: '@topos/plugin-workflow', dir: 'topos-plugin-workflow' }),
 ]);
@@ -279,8 +286,10 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
    * 而源码里那句预言成真了（实测装出来的包）：模型又开始自称"AI 助手"。**不报错。**
    *
    * 这里曾经还铺 `plugins/`（宿主自带的那个沙箱视觉插件，`BUNDLED_PLUGINS_DIR`）。
-   * 沙箱插件那条路整条退役了，那个目录也随之删掉：视觉现在是
-   * `@topos/plugin-vision`，跟着下面那份清单以 `node_modules/@topos/` 铺进去。
+   * 沙箱插件那条路整条退役了，那个目录也随之删掉：图像能力现在是
+   * `@topos/plugin-image-understanding` 与 `@topos/plugin-image-generation` 两个包，
+   * 跟着下面那份清单以 `node_modules/@topos/` 铺进去。**两个包少铺任何一个，
+   * 现象都只是模型手里少一件工具，一处都不报错。**
    */
   await copy(path.join(host, 'prompts'), 'prompts');
   /*

@@ -69,9 +69,15 @@ describe('本包的提示词节按标志开关', () => {
     const opened = await assembleWith({ [WORK_PROMPT_FLAG]: true });
 
     expect(closed.sections.some((section) => section.id === 'work')).toBe(false);
-    expect(closed.text).not.toContain('awaiting-user:');
+    /*
+     * **判据换过一次**：此前断的是 `awaiting-user:` 这个受阻原因的格式串，而那串
+     * 逐字写在 `work_update` 的 `blockReason` 那一格的说明里，且写得比提示词更全
+     * （四种前缀都列了）。同一句话写两遍、每一轮都发两遍，于是提示词那一份撤掉了。
+     * 现在断的是这一节里**只有它讲得出**的那件事：受阻之后没人替你恢复。
+     */
+    expect(closed.text).not.toContain('运行时不会替你恢复');
     expect(opened.sections.some((section) => section.id === 'work')).toBe(true);
-    expect(opened.text).toContain('awaiting-user:');
+    expect(opened.text).toContain('运行时不会替你恢复');
   });
 
   it('approval 为假则审批节一个字都不在；为真则必在', async () => {

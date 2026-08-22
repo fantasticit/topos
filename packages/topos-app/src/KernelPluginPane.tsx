@@ -63,7 +63,7 @@ export function KernelPluginPane(props: {
         </span>
         <span className={styles.groupTitle}>内核级插件</span>
         <span className={styles.groupHint}>
-          与 core 同进程、同权限，不受沙箱限制；唯一的闸是你这一次点头
+          与运行时同进程、同权限，不受沙箱约束；唯一的控制点是这一次人工批准
         </span>
       </header>
       <div className={styles.grid}>
@@ -173,7 +173,7 @@ function KernelCard(props: {
         </div>
         {plugin.approvedDigest === undefined ? null : (
           <div className={styles.fact}>
-            <dt className={styles.factLabel}>上次批的</dt>
+            <dt className={styles.factLabel}>上次批准的内容</dt>
             <dd className={styles.path}>{plugin.approvedDigest}</dd>
           </div>
         )}
@@ -204,14 +204,14 @@ function KernelBadge(props: { plugin: KernelPluginRow }) {
   if (props.plugin.loaded) {
     return (
       <span className={styles.badge} data-tone="green" data-kernel-badge="loaded">
-        已装进本进程
+        已加载至当前进程
       </span>
     );
   }
   if (props.plugin.state === 'changed') {
     return (
       <span className={styles.badge} data-tone="rose" data-kernel-badge="changed">
-        内容变了
+        内容已变更
       </span>
     );
   }
@@ -253,10 +253,10 @@ function KernelActions(props: {
   return (
     <div className={styles.warn} data-kernel-approve-card={plugin.id}>
       <span className={styles.warnLine}>
-        批准之后它会被 import 进这个进程，与 core 同权限、不受沙箱限制：它能读到这台机器上的
-        凭证，也能改运行时本身。上面那份声明是它自己写的，拦不住它。
+        批准后，该插件的代码将载入当前进程，与运行时拥有相同权限且不受沙箱约束：它可以读取本机上的
+        凭据，也可以修改运行时本身。上方的注册声明由插件自行提供，运行时无法据此限制它的实际行为。
       </span>
-      <span className={styles.warnLine}>只有你亲自看过这个目录里的代码，才该点下去。</span>
+      <span className={styles.warnLine}>请仅在已亲自审阅该目录下的代码后再继续。</span>
       <div className={styles.warnActions}>
         <Button size="small" data-kernel-approve-cancel={plugin.id} onClick={props.onCancel}>
           取消
@@ -273,7 +273,7 @@ function KernelActions(props: {
             approve(plugin.id, plugin.digest);
           }}
         >
-          我看过这个目录里的代码，批准
+          已审阅该目录下的代码，确认批准
         </Button>
       </div>
     </div>

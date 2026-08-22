@@ -28,7 +28,7 @@ export function AdviceBlock(props: { advice: FailureAdvice }) {
       </p>
       {advice.interruptedBy === undefined ? null : (
         <p className={styles.what} data-interrupted-by="">
-          是谁掐的：{advice.interruptedBy}
+          中止来源：{advice.interruptedBy}
         </p>
       )}
       <ul className={styles.steps}>

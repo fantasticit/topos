@@ -20,7 +20,6 @@ import type { ExpertDisplay } from '@topos/core';
 
 import { parseTeamConfig } from '@/parse';
 import { teamDisplayOf } from '@/display';
-import { createBuiltinTeams } from '@/node/index';
 
 /** 一份只写了今天那几样的团队配置：展示面一个字段都没有。 */
 const BARE = [
@@ -160,29 +159,29 @@ describe('团队自己的展示面', () => {
       tags: ['审阅', '核查'],
     });
   });
-});
 
-/**
- * **判据落在真实的内置资产上**，不是一份手写 fixture：抄一份 fixture 只能证明
- * "回退这个函数会回退"，证明不了"仓里那三个团队此刻真的列得出人"。
- */
-describe('三个内置团队一个字不改也照常显示', () => {
-  it('每个团队的名单都非空，且每一位的人名与职业都不是空的', async () => {
-    const teams = createBuiltinTeams();
-    const names = await teams.list();
+  /**
+   * **主理人那一行的三级回退，顺序即裁决**（`display.ts` 的 `leaderRowOf`）。
+   *
+   * 配置自己写的那两栏最准（专家团包的清单里就有），专家的展示面次之
+   * （`TEAM.md` 那一路唯一的来源），标识兜底。倒过来的现象是团队详情最上面那一行
+   * 写着专家的通用职业，而清单里明明写着他的人名。
+   */
+  it('主理人那两栏：配置自己写的盖过专家的，都没有才露出标识', () => {
+    const base = parseTeamConfig(BARE, 'review-board');
+    const experts = expertsOf({ reviewer: { displayName: '审哥', profession: '复审员' } });
 
-    expect(names.length).toBeGreaterThan(0);
-    for (const name of names) {
-      const display = teamDisplayOf(parseTeamConfig((await teams.load(name)) as string, name));
-      const blank = display.members.filter(
-        (one) => one.displayName.trim() === '' || one.profession.trim() === '',
-      );
-
-      expect({ name, count: display.members.length === 0, blank }).toEqual({
-        blank: [],
-        count: false,
-        name,
-      });
-    }
+    expect(
+      teamDisplayOf({ ...base, leaderDisplayName: '顾全之', leaderProfession: '研究主编' }, experts)
+        .members[0],
+    ).toMatchObject({ displayName: '顾全之', profession: '研究主编' });
+    expect(teamDisplayOf(base, experts).members[0]).toMatchObject({
+      displayName: '审哥',
+      profession: '复审员',
+    });
+    expect(teamDisplayOf(base).members[0]).toMatchObject({
+      displayName: 'reviewer',
+      profession: 'reviewer',
+    });
   });
 });

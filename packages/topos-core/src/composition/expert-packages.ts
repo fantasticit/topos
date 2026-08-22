@@ -20,7 +20,14 @@
  * 全部专家。与 `discoverKernelPlugins` 对坏清单的处置逐字同向。
  */
 import { readExpertPackage, type NodeExpertPackage } from '../node/expert-package.js';
-import { expertPackageSource, type ExpertPackageDefaults } from '../expert/roster.js';
+import {
+  expertPackageDefinitions,
+  expertPackageSource,
+  type ExpertPackageDefaults,
+  type ExpertPackageRoster,
+} from '../expert/roster.js';
+import type { AgentDefinition } from '../expert/agent-file.js';
+import type { ExpertName } from '../expert/types.js';
 import type { PluginId } from '../plugin/types.js';
 
 import type { KernelPluginExpertContribution } from './kernel-plugins.js';
@@ -57,6 +64,33 @@ export interface CollectExpertPackagesOptions {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 一批包 → **一张「专家名 → 它自己的正文」的表**，交给组合根填进
+ * `AgentConfig.expert.definition`。
+ *
+ * 为什么正文不跟着 `ExpertSource` 一起走：那一侧的契约是吐一份 `ExpertConfig` 文本，
+ * 而 `ExpertConfig` 上没有正文这一栏、也不该有（`expert/types.ts` 开头那条：配置是
+ * 数据不是代码，「怎么做」是提示词正文的事）。往那份可移植数据里加一栏人格，等于让
+ * 任何能往 `<ws>/experts/` 放一个 json 的人改写提示词。
+ *
+ * **撞名时先来的赢**，且这与 `expertsWithPlugins` 那一侧不矛盾：那边一撞就抛
+ * （`PLUGIN_EXPERT_SHADOWED`），也就是说真撞上时这张表根本轮不到被用；这里的顺序
+ * 只是为了不让"取到哪一份"变成一件由 `Map` 的插入语义偷偷决定、而谁都说不出口的事。
+ */
+export function expertDefinitionsOf(
+  packages: readonly { readonly roster: ExpertPackageRoster }[],
+): ReadonlyMap<ExpertName, AgentDefinition> {
+  const merged = new Map<ExpertName, AgentDefinition>();
+  for (const one of packages) {
+    for (const [name, definition] of expertPackageDefinitions(one.roster)) {
+      if (!merged.has(name)) {
+        merged.set(name, definition);
+      }
+    }
+  }
+  return merged;
 }
 
 /** 问一遍「你带专家吗」。不带的返回 `null`，那是绝大多数包的正常状态。 */

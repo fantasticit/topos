@@ -41,12 +41,6 @@ export function AppSettings(props: {
   currentModelId?: string | null | undefined;
   lastError?: string;
   onSaveModel?: (draft: Record<string, unknown>) => void;
-  /** 当前指定给看图用的模型档案；`onPickVision` 不给即不摆那个入口。 */
-  visionId?: string | null | undefined;
-  onPickVision?: ((profileId: string | null) => void) | undefined;
-  /** 当前指定给生图用的模型档案；`onPickImageGen` 不给即不摆那个入口。 */
-  imageGenId?: string | null | undefined;
-  onPickImageGen?: ((profileId: string | null) => void) | undefined;
   /**
    * 用户希望被怎么称呼，与保存它的口子。
    *
@@ -148,12 +142,6 @@ export function AppSettings(props: {
                   ? {}
                   : { currentModelId: props.currentModelId })}
                 {...(props.onSaveModel === undefined ? {} : { onSaveModel: props.onSaveModel })}
-                {...(props.visionId === undefined ? {} : { visionId: props.visionId })}
-                {...(props.onPickVision === undefined ? {} : { onPickVision: props.onPickVision })}
-                {...(props.imageGenId === undefined ? {} : { imageGenId: props.imageGenId })}
-                {...(props.onPickImageGen === undefined
-                  ? {}
-                  : { onPickImageGen: props.onPickImageGen })}
               />
             ) : null}
             {pane === 'user' && props.onSaveName !== undefined ? (

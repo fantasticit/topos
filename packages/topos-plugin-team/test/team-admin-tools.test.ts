@@ -26,7 +26,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createNodeTeamSource } from '@/node/source';
 import { parseExpertConfig } from '@core/expert/parse';
 import type { ExpertSource } from '@core/expert/types';
-import { parseTeamConfig } from '@/parse';
 import { createTeamAdminTools } from '@/admin-tools';
 import { createWorkTools, type WorkStore } from '@topos/plugin-work';
 import type { Tool, ToolContext } from '@core/tools/types';
@@ -228,12 +227,11 @@ describe('team_create：把一份阵容落成 TEAM.md', () => {
     const tools = await makeTools();
     await createOne(tools);
 
-    const text = await tools.source.load('brief');
-    const config = parseTeamConfig(text ?? '', 'brief');
+    const config = await tools.source.load('brief');
 
-    expect(config.leader).toBe('planner');
-    expect(config.members.map((member) => member.name)).toEqual(['调研', '撰稿']);
-    expect(config.members[1]?.writable).toBe(true);
+    expect(config?.leader).toBe('planner');
+    expect(config?.members.map((member) => member.name)).toEqual(['调研', '撰稿']);
+    expect(config?.members[1]?.writable).toBe(true);
   });
 
   it('引用了不存在的专家当场拒——召集出来的团队会少一个人，而那个人的活会没人干', async () => {
@@ -345,9 +343,7 @@ describe('expert_create：模型自己建一个专家', () => {
     });
 
     expect(team.ok).toBe(true);
-    expect(parseTeamConfig((await tools.source.load('brief')) ?? '', 'brief').leader).toBe(
-      'auditor',
-    );
+    expect((await tools.source.load('brief'))?.leader).toBe('auditor');
   });
 
   it('缺省是只读——可写必须显式声明，与子代理默认更严的边界同一条裁决', async () => {

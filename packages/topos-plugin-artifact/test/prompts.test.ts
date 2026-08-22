@@ -28,7 +28,7 @@ import {
   parsePromptSection,
 } from '@topos/core';
 
-import { ARTIFACT_DRAFT_TOOL_NAME, ARTIFACT_SEARCH_TOOL_NAME } from '@/tools/index';
+import { ARTIFACT_DRAFT_TOOL_NAME } from '@/tools/index';
 import {
   ARTIFACT_PLUGIN_ID,
   ARTIFACT_PROMPTS_DIR,
@@ -78,13 +78,17 @@ describe('产物提示词节', () => {
   });
 
   /**
-   * **标志为假就一个字都不在，为真就必在**，且为真时正文点到 `artifact_search`。
+   * **标志为假就一个字都不在，为真就必在**，且为真时正文点到那两件产出工具。
    *
    * 判据是工具名而不是 `out/`：目录约定住在 core **恒启用**的工作区节里（模型无论
    * 装没装交付面都得知道东西往哪写），拿 `out/` 当产物节的指纹会永远为真。
-   * 「发之前先搜」这件事没有工具名就说不出口——那是一次真实的退化。
+   *
+   * **此前这里断的是 `artifact_search`**（「发之前先搜」）。那句话撤了，因为
+   * `artifact_publish` **自己就会先搜**（`tools/artifact-publish.ts`：内容逐字节相同
+   * 就跳过入库，并在返回值里说出来）——写成一句提示词的话，模型忘了就没了，而且
+   * 事后分不清是它没遵守还是机制坏了。同一件事既有机制又写一遍提示词，是白付两遍钱。
    */
-  it('标志为假则产物节一个字都不在；为真则必在，且点到检索工具的名字', async () => {
+  it('标志为假则产物节一个字都不在；为真则必在，且点到那两件产出工具', async () => {
     // 陪跑一节恒真的节：`assemblePrompt` 对"一节都没启用"抛 `EMPTY_ASSEMBLY`，
     // 少了它，关闭那一路测的就变成"抛不抛错"而不是"这一节在不在"。
     const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
@@ -96,7 +100,8 @@ describe('产物提示词节', () => {
     expect(closed.sections.map((one) => one.id)).not.toContain('artifacts');
     expect(closed.text).not.toContain('artifact_publish');
     expect(opened.sections.map((one) => one.id)).toContain('artifacts');
-    expect(opened.text).toContain(ARTIFACT_SEARCH_TOOL_NAME);
+    expect(opened.text).toContain(ARTIFACT_DRAFT_TOOL_NAME);
+    expect(opened.text).toContain('artifact_publish');
   });
 
   /**

@@ -274,6 +274,10 @@ describe('接线：App 把黑板喂进转录', () => {
       if (method === 'team.current') {
         return { name: 'review' };
       }
+      // 同一个字段的两种读法（见 `team-board.test.tsx` 里那段注释）：看板收的是前者。
+      if (method === 'summon.current') {
+        return { summoned: { kind: 'team', id: 'review' } };
+      }
       if (method === 'team.blackboard.read') {
         return {
           topics: [LAN_WORK],

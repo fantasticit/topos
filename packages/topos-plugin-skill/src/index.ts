@@ -99,11 +99,11 @@ export {
 } from './install-tool.js';
 
 export {
-  SKILL_CATALOG_VAR,
   SKILL_CONFIG_KEY,
   SKILL_PLUGIN_ID,
   SKILL_PROMPTS_DIR,
   SKILL_PROMPT_FLAG,
+  SKILL_ROSTER_VAR,
   skillConfigOf,
   skillPromptDir,
   skillPromptFlags,

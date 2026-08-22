@@ -152,22 +152,23 @@ export async function readPluginAsset(request: PluginAssetRequest): Promise<Plug
     return refuse(
       404,
       rejected === undefined
-        ? `插件目录里没有 ${request.pluginId}。`
-        : `插件 ${request.pluginId} 读不出来：${rejected.reason}`,
+        ? `插件目录中没有 ${request.pluginId}。`
+        : `插件 ${request.pluginId} 无法读取：${rejected.reason}`,
     );
   }
   if (entry.verdict.kind !== 'trusted') {
     return refuse(
       403,
       entry.verdict.kind === 'unknown'
-        ? `插件 ${request.pluginId} 没有被批准过，它的资源进不了页面。`
-        : `插件 ${request.pluginId} 的内容变了（批的是 ${entry.verdict.approvedDigest}，` +
-            `现在是 ${entry.digest}）。批准的是那一份内容，不是那个名字。`,
+        ? `插件 ${request.pluginId} 尚未被批准，其资源不会加载到页面中。请在「插件」页批准它。`
+        : `插件 ${request.pluginId} 的内容已变更（已批准的摘要为 ${entry.verdict.approvedDigest}，` +
+            `当前为 ${entry.digest}）。批准针对的是某一份具体内容，而非插件名称。` +
+            '请在「插件」页重新审阅并批准。',
     );
   }
   const contentType = CONTENT_TYPES.get(path.extname(request.path).toLowerCase());
   if (contentType === undefined) {
-    return refuse(403, `${request.path} 的类型不在可发布的闭集里。`);
+    return refuse(403, `${request.path} 的文件类型不在允许发布的范围内。`);
   }
   /*
    * **可执行的字节要清单里声明过前端入口才发**（`registers.ui`）。
@@ -186,10 +187,10 @@ export async function readPluginAsset(request: PluginAssetRequest): Promise<Plug
   if (contentType === EXECUTABLE_TYPE && entry.registers.ui.length === 0) {
     return refuse(
       403,
-      `插件 ${request.pluginId} 的清单里没有声明前端入口（registers.ui），` +
-        `因此它的 ${request.path} 不进页面：插件的前端代码与应用同 realm、同权限，` +
-        '而你点头时看到的那份声明里没有这一项。要给它前端，先把入口写进清单，' +
-        '下次确认时它会出现在卡片上。',
+      `插件 ${request.pluginId} 的清单中未声明前端入口，因此 ${request.path} 不会加载到页面中。` +
+        '插件的前端代码与应用同权限运行，而您批准时看到的声明中并没有这一项。' +
+        '若该插件确应提供界面，请由插件作者在清单中声明前端入口；' +
+        '下次批准时，它会出现在插件卡片的声明中。',
     );
   }
   return readWithinPlugin(entry.root, request, contentType);
@@ -209,7 +210,7 @@ async function readWithinPlugin(
      */
     resolved = resolveWithinWorkspace(root, request.path, request.resolver);
   } catch {
-    return refuse(403, `${request.path} 落在插件目录之外。`);
+    return refuse(403, `${request.path} 超出了该插件目录的范围。`);
   }
   try {
     const info = await stat(resolved);

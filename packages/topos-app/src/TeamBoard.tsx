@@ -1,4 +1,5 @@
 import { AgentIcon } from './AgentIcon.js';
+import { MarkdownBody } from './MarkdownBody.js';
 import { expertIdentityOf, memberIdentityOf } from './agent-identity.js';
 import { PROCESS_KIND_LABELS, processState } from './process-names.js';
 import { membersOf, signerIdentityOf, type TeamMemberRow } from './team-experts.js';
@@ -33,8 +34,33 @@ function rosterName(name: string): string {
  * 跑砸的、被叫停的必须与"还在跑"长得不一样，那正是用户此前撞到的
  * 「忙活半天没成，界面上没有任何一句话」。
  */
+/**
+ * 名字旁边那一格「用的是谁的本事」。**与名字同词时不摆**。
+ *
+ * 两格各自回答一个问题（团里的哪个位置 / 这个位置上用的是谁的本事），所以缺省两个
+ * 都要。但团队配置里成员名常常就是专家标识——那时它回答不了第二个问题，只是把
+ * 第一个答案再念一遍。
+ */
+function roleAsideOf(member: TeamMemberRow): string | undefined {
+  const role = expertIdentityOf(member.expert).label;
+  return role === rosterName(member.member) ? undefined : role;
+}
+
+/**
+ * 这张卡该摆出来的**收场原因**（协议 `member.status.reason`）。
+ *
+ * 空串不摆：那是"上游明确无可奉告"，摆一个空框比不摆更糟——用户会以为界面又吞了
+ * 什么。它与"上游没说"仍然分得开，分辨落在卡片根节点的 `data-fail-reason` 上
+ * （在 / 不在），不落在这段正文上。
+ */
+function failureReasonOf(member: TeamMemberRow): string | undefined {
+  return member.reason === undefined || member.reason === '' ? undefined : member.reason;
+}
+
 function MemberCard(props: { member: TeamMemberRow }) {
   const { member } = props;
+  const role = roleAsideOf(member);
+  const reason = failureReasonOf(member);
   return (
     <article
       className={styles.expert}
@@ -42,19 +68,80 @@ function MemberCard(props: { member: TeamMemberRow }) {
       data-member-expert={member.expert}
       data-member-status={member.status}
       data-tone={memberIdentityOf(member.member, member.expert).tone}
+      // 活跃条目浮坞按这个属性把面板一行滚到它对应的转录行；挂在这一位成员自己的
+      // 节点上，不是外层的团队卡——见 `openspec/changes/topos-active-dock/design.md` D4。
+      data-dock-target={member.id}
+      /*
+       * 收场原因**原样挂在卡上**，空串照挂。上游没说这个键时 React 干脆不写这个属性
+       * ——"这次没有原因"与"原因是一句空话"因此在 DOM 上也分得开，而这正是
+       * 「原因被谁悄悄丢了」这个问题唯一还答得出的地方。
+       */
+      data-fail-reason={member.reason}
     >
-      <p className={styles.meta}>
+      {/*
+       * **还在跑的那位：一条彩带绕着边框走。**
+       *
+       * 为什么是 SVG 而不是纯 CSS：想让光带沿**周长匀速**跑，只有
+       * `stroke-dashoffset` 做得到。试过 `conic-gradient` 旋转——它按**角度**均匀，
+       * 而卡片是扁的，上下两条长边占掉绝大部分角度，光带会黏在底边、左右一闪而过
+       * （实拍验证过）。`pathLength="100"` 把周长归一化成 100，于是 dash 的长度与
+       * 速度都与卡片多宽多高无关，一行里宽窄不同的卡看起来是一致的。
+       *
+       * 尺寸与圆角走 CSS（`.flow rect`），这里只放结构：那样它跟着卡片自适应，
+       * 不必把宽高读进 JS。
+       */}
+      {member.status === 'running' ? (
+        <svg className={styles.flow} data-member-flow="" aria-hidden="true">
+          <rect pathLength={100} />
+        </svg>
+      ) : null}
+      <p className={styles.meta} data-member-meta="">
         <span className={styles.expertFace} aria-hidden="true">
           <AgentIcon icon={memberIdentityOf(member.member, member.expert).icon} size={15} />
         </span>
-        {/* 名字是成员自己的；专家是"用的是谁的本事"，两个都要。 */}
+        {/*
+         * 名字是成员自己的；专家是"用的是谁的本事"，两个都要——**除非它们是同一个词**。
+         *
+         * 团队配置里成员名常常就是专家标识（`data-analyst` 既是位置也是本事），
+         * 那时并排摆两遍读起来像两件事，还白占掉一张窄卡里最宝贵的横向空间
+         * （实测把状态徽章挤成了竖排）。`ProcessCard.tsx` 对「类别标签 vs 标题」
+         * 早写过同一条规矩，这里是它漏掉的另一对。
+         */}
         <span className={styles.expertName} data-roster-name="">
           {rosterName(member.member)}
         </span>
-        <span className={styles.expertRole}>{expertIdentityOf(member.expert).label}</span>
+        {role === undefined ? null : <span className={styles.expertRole}>{role}</span>}
         <span className={styles.topicTag}>{processState(member.status)}</span>
       </p>
-      <p className={styles.content}>{member.task}</p>
+      {/*
+       * **跑砸 / 被叫停时那一句给人读的话，排在结论前面。**
+       *
+       * 与下面那块结论刻意分开：那一块是"它得出了什么"，这一块是"它为什么没走到底"。
+       * 合起来之后，结论空着的失败（跑砸时 `summary` 按定义就是空的）就只剩一张写着
+       * 「失败」的空卡——用户实测截图上的正是这一幕。
+       *
+       * **原样摆，不加一个字**：「执行失败」这种概括等于没说，模型与用户都据此做不了
+       * 下一步；而原因是开集（崩溃的异常、叫停者给的话、预算耗尽），本来就没有一句
+       * 通用的话概括得了它。
+       *
+       * 摆在 `data-member-meta` **之外**：抬头那一行是"谁 / 用谁的本事 / 什么状态"，
+       * 挤进去会把这张窄卡的横向空间吃光（`roleAsideOf` 那条去重正是为了省它）。
+       */}
+      {reason === undefined ? null : (
+        <p className={styles.reason} data-member-reason="">
+          {reason}
+        </p>
+      )}
+      {/*
+       * **结论是 markdown，不是纯文本。** 成员写回来的东西与子代理报告、助手正文
+       * 是同一种：带标题、列表、行内代码。塞进一个 `<p>` 的结果是满屏 `**核心结论**`
+       * 和裸着的反引号，而那恰恰是这张卡上唯一有信息量的部分。
+       *
+       * `live` 跟着状态走：还在跑的那位正一个字一个字往外吐，收尾了的就是定稿。
+       */}
+      <div className={styles.content}>
+        <MarkdownBody text={member.task} live={member.status === 'running'} />
+      </div>
     </article>
   );
 }
@@ -101,7 +188,10 @@ function EntryGroup(props: {
               {signerIdentityOf(entry.by, props.members).label}
             </span>
           </p>
-          <p className={styles.content}>{entry.content}</p>
+          {/* 留言与成员结论同源，同样是 markdown；写下的留言不会再变，`live` 恒假。 */}
+          <div className={styles.content}>
+            <MarkdownBody text={entry.content} live={false} />
+          </div>
         </article>
       ))}
     </section>

@@ -27,14 +27,26 @@ import {
 import { readUserSkin, writeUserSkin, type StoredSkin } from './store.js';
 import { failure } from './tools.js';
 
+/*
+ * ## 这份 schema 是本包**每一轮都要发一遍**的东西，所以它按字数管
+ *
+ * 工具定义与系统提示词一样进每一次模型请求。这一件曾经是全仓最大的一个工具定义
+ * （1,650 字符，其中 1,478 在 schema 上），比当时最大的那节提示词还大。裁的判据
+ * 与提示词那边同一条：**留「怎么调」，撤「怎么审美」**——「辅色要与主色拉开色相」
+ * 「语义色调不做大面积底色」这类是设计建议，模型少读一句不会把参数填错。
+ *
+ * 另外撤掉的一句是 `hero` 上的「比如 `image_generate` 刚写出来的那个落点」：
+ * **它点名了另一个插件的工具**，而生图与外观是两个互不相干的开关。没配生图的机器上
+ * 那句话教的是一件手上没有的工具，而模型会反复重试直到把步数耗光（本仓实测过）。
+ */
 const COLOR_SCHEMA = {
   type: 'object',
   description: '四个色值，都写成 #RRGGBB。',
   properties: {
     accent: { type: 'string', description: '主色：按钮、链接、选中态。' },
-    secondary: { type: 'string', description: '辅色：次级强调，与主色拉开色相。' },
+    secondary: { type: 'string', description: '辅色：次级强调。' },
     surface: { type: 'string', description: '卡片与面板的底色。' },
-    text: { type: 'string', description: '正文颜色。与 surface 的对比度不足 4.5:1 会被拒。' },
+    text: { type: 'string', description: '正文色。与 surface 对比度不足 4.5:1 会被拒。' },
   },
   required: ['accent', 'secondary', 'surface', 'text'],
 } as const;
@@ -43,40 +55,35 @@ const SCHEMA = {
   type: 'object',
   properties: {
     id: { type: 'string', description: '主题标识：小写字母、数字与连字符，如 ocean-night。' },
-    name: { type: 'string', description: '给人看的名字，会显示在主题选择器里。' },
-    appearance: { type: 'string', description: 'light 或 dark：这套配色是浅底还是深底。' },
+    name: { type: 'string', description: '给人看的名字，显示在主题选择器里。' },
+    appearance: { type: 'string', description: 'light 或 dark。' },
     colors: COLOR_SCHEMA,
     fonts: {
       type: 'object',
-      description:
-        '这套主题用的字体栈，CSS font-family 的写法（逗号分隔的后备链）。' +
-        'sans 是正文，mono 是代码与路径那一档。只写字体名，不要写分号或 url()。',
+      description: 'CSS font-family 的写法（逗号分隔的后备链），不要写分号或 url()。',
       properties: {
-        sans: { type: 'string', description: '正文字体栈，如 Inter, system-ui, sans-serif。' },
-        mono: { type: 'string', description: '等宽字体栈，如 IBM Plex Mono, monospace。' },
+        sans: { type: 'string', description: '正文，如 Inter, system-ui, sans-serif。' },
+        mono: { type: 'string', description: '代码与路径那一档，如 IBM Plex Mono, monospace。' },
       },
     },
     typeScale: {
       type: 'number',
       description:
-        `字号倍率，${String(TYPE_SCALE_MIN)} 到 ${String(TYPE_SCALE_MAX)}。它**乘在用户自己调过的字号上**，` +
-        '不是字号本身——想直接改字号用 theme_typography。不给即完全不动用户那一档。',
+        `字号倍率，${String(TYPE_SCALE_MIN)} 到 ${String(TYPE_SCALE_MAX)}，**乘在用户自己调过的字号上**，` +
+        '不是字号本身。不给即不动用户那一档。',
     },
     radius: {
       type: 'object',
-      description: `圆角，整数像素，0 到 ${String(MAX_RADIUS)}。档位：${RADIUS_KEYS.join(' / ')}。`,
+      description: `圆角，整数像素 0 到 ${String(MAX_RADIUS)}。档位：${RADIUS_KEYS.join(' / ')}。`,
     },
     tones: {
       type: 'object',
-      description:
-        `语义色调，每个写成 #RRGGBB。档位：${TONE_KEYS.join(' / ')}。` +
-        '它们只画图标、标记与细边，不做大面积底色。',
+      description: `语义色调，每个 #RRGGBB。档位：${TONE_KEYS.join(' / ')}。`,
     },
     hero: {
       type: 'string',
       description:
-        '壁纸：工作区内那张图的路径（比如 image_generate 刚写出来的那个落点）。' +
-        '**不要在这里塞 data URL 或 base64**——那会原样进会话日志。不给即这套主题没有壁纸。',
+        '壁纸：工作区内那张图的路径。**不要塞 data URL 或 base64**——那会原样进会话日志。',
     },
   },
   required: ['id', 'name', 'appearance', 'colors'],

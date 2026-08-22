@@ -118,7 +118,7 @@ describe('铺出来的包树', () => {
    * sidecar 的时候没拷**——源码里那句预言成真了：模型又开始自称"AI 助手"。**不报错。**
    *
    * 这条从前还断 `plugins/vision/`（宿主自带的沙箱插件）。那条路整条退役之后，
-   * 视觉是 `@topos/plugin-vision`，由下面那条「宿主的每一个 workspace 依赖都得铺」
+   * 图像能力是两个 workspace 包，由下面那条「宿主的每一个 workspace 依赖都得铺」
    * 的用例守着——**判据从一个写死的路径换成了一条从依赖表推出来的规则，更硬不是更松**。
    */
   it('宿主自带的人格节铺进去了', () => {
@@ -126,19 +126,28 @@ describe('铺出来的包树', () => {
   });
 
   /**
-   * **视觉那两节提示词跟着插件包进去了。**
+   * **图像那两个插件包各自的产物在包里，而它们的提示词目录都不该在。**
    *
-   * 它是上面那条的另一半：包铺进去了不等于它的 `prompts/` 也在（`PACKAGE_PARTS`
-   * 按存在与否铺）。少了它**一个字都不报**——模型手里有 `image_describe`，
-   * 却从没被告知过。
+   * 这条从前是**一条**，断的是 `plugin-vision` 那一个目录。拆包之后必须是**两条**：
+   * 少铺其中任何一个包，现象都只是模型手里少一件工具（看不了图 / 画不出图），
+   * **一处都不报错**——而一条合并的断言在只铺了其中一个时仍然可以是绿的。
+   *
+   * 每一条各断两件事：
+   *
+   *  1. **`dist` 必须在**——少了它，打好的包里那件工具直接消失；
+   *  2. **`prompts/` 必须不在**——打包脚本按存在与否铺（`PACKAGE_PARTS` 含 `prompts`），
+   *     所以哪天有人在源码里把那个目录加回来，这一条会在**打包这一层**再拦一次。
+   *     两个包各自有一份源码侧的守卫（`test/no-prompt-section.test.ts`），这里是第二道。
    */
-  it('视觉插件的提示词节也在包里', () => {
-    expect(
-      existsSync(
-        path.join(staged, 'node_modules', '@topos', 'plugin-vision', 'prompts', '54-vision.md'),
-      ),
-    ).toBe(true);
-  });
+  it.each([['plugin-image-understanding'], ['plugin-image-generation']])(
+    '%s 的产物在包里，且它不带提示词目录',
+    (name) => {
+      const dir = path.join(staged, 'node_modules', '@topos', name);
+
+      expect(existsSync(path.join(dir, 'dist'))).toBe(true);
+      expect(existsSync(path.join(dir, 'prompts'))).toBe(false);
+    },
+  );
 
   /**
    * **`@topos/doctor` 的两个子路径都要在包里。**

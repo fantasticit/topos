@@ -37,7 +37,6 @@ afterEach(cleanup);
  */
 const TEAM_PICKER = {
   teamChoices: [{ id: 't1', builtin: false }],
-  currentTeam: 't1',
   onPickTeam: () => undefined,
   onOpenTeams: () => undefined,
 } as never;

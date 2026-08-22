@@ -28,6 +28,7 @@ import type {
   SessionReplayRun,
 } from '@topos/core/observability';
 
+import { segmentsOf, serializeMention } from './mention.js';
 import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
 
 /**
@@ -145,9 +146,39 @@ export interface ReplayEntryView {
 /** 一行摘要的长度上限。它是摘要不是正文——整段塞进去会把这一列顶垮。 */
 const DETAIL_LIMIT = 96;
 
+/**
+ * 一行摘要的截断。
+ *
+ * ## 不许把一处提及切成两半
+ *
+ * 日志里存的是**序列化形式**（`@file{uploads/image.png|image.png}`，35 字），而界面
+ * 上它会被还原成一枚写着 `image.png` 的芯片（`MentionText`）。按字符数硬切的话，
+ * 切点落进大括号里就会得到 `@file{uploads/ima…`——**一段再也解析不出来的残句**，
+ * 芯片没了，露出来的是实现细节。
+ *
+ * 所以按**段**切：文本段可以切，提及段要么整个留下、要么整个不要。长度也按**显示
+ * 长度**算（提及按它的标签长度），否则一句带三处提及的话会因为那些看不见的语法
+ * 被提前砍掉大半。
+ */
 function clamp(text: string, limit = DETAIL_LIMIT): string {
   const line = text.split('\n')[0]?.trim() ?? '';
-  return line.length <= limit ? line : `${line.slice(0, limit - 1)}…`;
+  let out = '';
+  let shown = 0;
+  for (const part of segmentsOf(line)) {
+    const raw = part.type === 'text' ? part.text : serializeMention(part.mention);
+    const width = part.type === 'text' ? part.text.length : part.mention.label.length;
+    if (shown + width <= limit) {
+      out += raw;
+      shown += width;
+      continue;
+    }
+    // 文本段还能切一刀；提及段切不得，到此为止。
+    if (part.type === 'text') {
+      out += part.text.slice(0, Math.max(limit - shown - 1, 0));
+    }
+    return `${out}…`;
+  }
+  return out;
 }
 
 function counted(value: number): string {
@@ -196,7 +227,7 @@ const COMPACTION_OUTCOME_LABELS: Readonly<Record<string, string>> = {
   completed: '完成',
   failed: '失败',
   // 上一个运行时实例死在压缩中间，留下一把没人来闭合的锁，本次把它收了。
-  abandoned: '孤儿锁已回收',
+  abandoned: '残留的压缩锁已回收',
 };
 
 /**
@@ -250,8 +281,17 @@ function orphanDetail(entry: Extract<ReplayEntry, { kind: 'orphan-tool-result' }
  * **`eventType` 是这一页上唯一原样摆出来的码**，而且是刻意的：这一档的定义就是
  * 「认不出的事件类型，含将来新增的」，没有任何闭集能给它配一张全量措辞表。
  * 前面那句中文说清了它是什么，码本身摆成等宽芯片——它是跳回日志现场的线索。
+ *
+ * **能力块落下的记录印信封里那个类型，不印信封的名字。** 扩展事件的 `eventType`
+ * 恒等于 `extension`，十条记录印出来是十句一模一样的话——而其中一条
+ * （宿主的 `summon.selected`）的全部意义就是回答排障的人那句「这段对话中途换过
+ * 人吗」，长成同一句时他一条都分不出来。前一句中文也跟着换：它不是"认不出"，
+ * 是一份由某个能力提供的记录，用户读到这一行时该知道去哪一块找它。
  */
 function otherDetail(entry: Extract<ReplayEntry, { kind: 'other' }>): string {
+  if (entry.extType !== undefined) {
+    return `能力提供的记录 ${entry.extType}`;
+  }
   return `未知记录类型 ${entry.eventType}`;
 }
 

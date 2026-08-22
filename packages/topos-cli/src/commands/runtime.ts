@@ -22,8 +22,9 @@ import {
   createTextExcerptProvider,
   openSessionContext,
   openWorkspaceContext,
+  imageDescriberFor,
+  imageGeneratorFor,
   readSystemConfig,
-  visionPortOf,
   USER_SKILLS_DIRNAME,
 } from '@topos/core';
 import type {
@@ -34,6 +35,9 @@ import type {
   KernelPluginExpertContribution,
   ModelTransport,
   PermissionResponder,
+  GeneratedImageBytes,
+  ImageDescribeCall,
+  ImageGenerateCall,
   PluginTrustPrompt,
   ProcessContext,
   RunContext,
@@ -94,7 +98,6 @@ import {
 import {
   SKILL_CONFIG_KEY,
   createSkillInstallTool,
-  skillCatalogOf,
   skillPromptDir,
   skillPromptFlags,
   skillPromptVars,
@@ -102,11 +105,15 @@ import {
   workspaceSkillSource,
 } from '@topos/plugin-skill';
 import {
-  VISION_CONFIG_KEY,
-  visionPromptDir,
-  visionPromptFlags,
-  visionToolExtension,
-} from '@topos/plugin-vision';
+  IMAGE_GENERATION_CONFIG_KEY,
+  IMAGE_GENERATION_MODEL_SLOT,
+  imageGenerationToolExtension,
+} from '@topos/plugin-image-generation';
+import {
+  IMAGE_UNDERSTANDING_CONFIG_KEY,
+  IMAGE_UNDERSTANDING_MODEL_SLOT,
+  imageUnderstandingToolExtension,
+} from '@topos/plugin-image-understanding';
 
 import {
   buildAgentProcessEnv,
@@ -223,14 +230,31 @@ export function openWorkspace(
       artifactPromptDir(),
       skillPromptDir(),
       /*
-       * 视觉两节（`54-vision.md` / `55-image-gen.md`）。同样无条件加，两个标志由
-       * `visionPromptFlags` 从「组合根到底给没给那个端口、端口上有哪几个方法」算出来
-       * ——没指定视觉档案的机器上两个标志都是假，两节一个字都不进提示词。
+       * **图像那两块刻意不在这张表上，那不是漏了。** 两个包一节提示词都不贡献：
+       * 它们从前那两节逐句都是 `image_describe` / `image_generate` 自己描述的同义
+       * 复述，而系统提示词与工具描述每一轮都发，写两遍就付两遍钱。判据与守它的用例
+       * 在两个包各自的 `test/no-prompt-section.test.ts`（**两份，各守各的**）。
        */
-      visionPromptDir(),
     ],
     ...(options.root === undefined ? {} : { root: options.root }),
   });
+}
+
+/**
+ * 图像那两块各自的外发。**读一次模型档案，答两个独立的问题。**
+ *
+ * 抽成一个函数而不是在调用点写两行，是因为**那份文档只该读一次**：读两次的话，
+ * 两块能力可能落在同一轮装配里的两份不同快照上——而那种不一致没有任何一处会报错。
+ *
+ * 本宿主**没有能力块开关**（与桌面端不同，那边还多一道），因此这里唯一的判据就是
+ * 「用户指派过模型档案没有」。
+ */
+async function imagePortsOf(workspace: WorkspaceContext, signal: AbortSignal) {
+  const { models } = await readSystemConfig(workspace.process.docs);
+  return {
+    describe: imageDescriberFor(models, IMAGE_UNDERSTANDING_MODEL_SLOT.key, { signal }),
+    generate: imageGeneratorFor(models, IMAGE_GENERATION_MODEL_SLOT.key, { signal }),
+  };
 }
 
 /** 开一个会话上下文。持续会话把它**跨轮持有**，一次性模式开完就关。 */
@@ -315,6 +339,14 @@ export async function bootCliKernelPlugins(
     // 问完就把标准输入还回去：挂着 readline 不放，后面那个常驻输入框收不到按键。
     terminal?.close();
   }
+  /*
+   * **随仓预制的那批专家包不在这里收**，尽管它们也贡献专家。
+   *
+   * 本函数的返回值回答的是「插件贡献了什么」，而那句话有一条用例逐字钉着（没人点头
+   * 时它必须**整个是空的**——"只查一样的话，另一条路可以绕开这道闸而没人发现"）。
+   * 把一批与授信无关的东西混进同一个数组，等于让那条门禁再也断不出真假。
+   * 预制的那批在 `expertSuiteOf` 里叠进来（那里才是"这一次面对哪批专家"的答案）。
+   */
   return { tools: registry.toolExtensions, experts: registry.expertSources };
 }
 
@@ -515,7 +547,7 @@ function pluginWiringOf(
   lifecycleId: string,
   maxTurns: number,
   /**
-   * 这一次的专家：**来源与清单一起递进来**（`expertCatalogOf` 是异步的，而本函数
+   * 这一次的专家：**来源与数量一起递进来**（数一遍要 await，而本函数
    * 是同步的），两样必须出自同一个对象——`expertSuiteOf` 保证了这一点。
    *
    * 清单此前是 core 闭集里的一个变量，而唯一插值到它的 `66-subagent.md` 随子代理
@@ -523,25 +555,34 @@ function pluginWiringOf(
    */
   experts: ExpertSuite,
   /**
-   * 技能清单。**与专家清单同一条理由**（`skillCatalogOf` 是异步的，本函数是同步的）。
+   * 这一次有多少份技能。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
    *
-   * 漏递它的现象是**不响**：技能那一节照常渲染，清单被插件那句兜底话顶掉，
-   * 模型于是"知道有技能这回事，但一个名字都看不到"。
+   * 递的是一个数不是那份清单：清单从前整份进系统提示词（实测 2,287 字符 / 每轮必发），
+   * 现在改由不给 `name` 的 `Skill` 按需取，那一节只留一句带数量与入口的指针。
+   *
+   * 漏递它的现象是**不响**：那一节照常渲染，数被插件那句兜底话顶掉。
    */
-  skillCatalog: string,
+  skillCount: number,
   /**
    * 内核级插件贡献的工具。**接在这一个函数里**，与七个能力块共用同一个键——
    * `toolExtensions` 只由本函数产出，写两处的话后写的把前一处整个盖掉且不报错。
    */
   pluginTools: readonly ToolExtension[],
   /**
-   * 视觉端口。**由调用方从共用的那份模型档案算好递进来**（`readSystemConfig` 是异步的，
-   * 而本函数是同步的），没指定"给看图用的那个档案"即 `undefined`，整块不装。
+   * 图像那两块各自的外发。**由调用方从共用的那份模型档案算好递进来**
+   * （`readSystemConfig` 是异步的，而本函数是同步的），哪一块没被指派模型档案，
+   * 哪一块就是 `undefined`、整块不装。
    *
-   * 端点与密钥**不进这个包的任何一处**：它们闭在这个端口里，由 core 的 `visionPortOf`
-   * 造。`@topos/plugin-vision` 一个字节都不出网，它自己有机检守着这条。
+   * **两块分开递**，不是一个带两个可选方法的端口：它们是两次不同的指派、两份不同的
+   * 账单，而且识图只读、生图会写盘。
+   *
+   * 端点与密钥**不进那两个包的任何一处**：它们闭在这两次外发里，由 core 造。
+   * 两个插件包一个字节都不出网，各自有机检守着这条。
    */
-  vision: ReturnType<typeof visionPortOf>,
+  images: {
+    readonly describe: ((input: ImageDescribeCall) => Promise<string>) | undefined;
+    readonly generate: ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  },
 ): Partial<AgentConfig> {
   const workflow = capabilityEnabled(env, ENV_KEYS.workflow);
   const subagent = capabilityEnabled(env, ENV_KEYS.subagent);
@@ -569,6 +610,12 @@ function pluginWiringOf(
       ? {
           [SUBAGENT_CONFIG_KEY]: {
             experts: experts.source,
+            /*
+             * **专家自己的那份正文递下去**（`topos-expert-market` 已知口子 ⑧）。
+             * 少这一行，一个专家包里的成员被派出去时用的仍是宿主的人格，
+             * 而它自己那几百行正文一个字都到不了模型。
+             */
+            definitions: experts.definitions,
             lifecycleId,
             newId: () => randomUUID(),
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
@@ -597,14 +644,19 @@ function pluginWiringOf(
      */
     [SKILL_CONFIG_KEY]: {},
     /*
-     * **视觉：给了端口才装**。端口本身就是那个开关——用户在设置里指定了"给看图用的
-     * 那个模型档案"才有它，而那份档案与桌面端共用同一个文件。
+     * **图像那两块：给了外发才装，而且各给各的。** 指派本身就是那个开关——用户在桌面端
+     * 「插件」页上为某一块指派了模型档案才有它，而那份档案与桌面端共用同一个文件。
      *
-     * 本包**不给第二个开关**（没有 `ENV_KEYS.vision` 这种东西）：那样一台机器上就有两个
+     * 本包**不给第二个开关**（没有 `ENV_KEYS.image*` 这种东西）：那样一台机器上就有两个
      * 都能让 `image_describe` 消失的地方，而命令行里没有任何一处说得出这次是哪一个在
-     * 起作用。要临时关掉，取消指定那个档案即可。
+     * 起作用。要临时关掉，取消那一块的指派即可。
      */
-    ...(vision === undefined ? {} : { [VISION_CONFIG_KEY]: { port: vision } }),
+    ...(images.describe === undefined
+      ? {}
+      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: images.describe } } }),
+    ...(images.generate === undefined
+      ? {}
+      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: images.generate } } }),
     /*
      * **上下文管理：配了窗口就装，没配就整块不装。**
      *
@@ -614,7 +666,7 @@ function pluginWiringOf(
      * 得到的仍然是零，那个数只喂状态栏与 `/context` 的显示。**配了也没用 = 配置项
      * 是摆设**，且没有任何一处说得出来。
      *
-     * **不跟桌面那侧的假定值**（`ASSUMED_CONTEXT_WINDOW = 131_072`）。两个组合根的
+     * **不跟桌面那侧的假定值**（`ASSUMED_CONTEXT_WINDOW`，今天是 1M）。两个组合根的
      * 装配本来就不必相同，而这里的差别有它自己的理由：桌面那侧当初必须假定，是因为
      * 它对"没配窗口"的降级**看不见**；命令行早就有一种看得见的形态——状态栏与
      * `/context` 不显示百分比。看得见的降级不需要用一个猜出来的数去补。
@@ -671,12 +723,13 @@ function pluginWiringOf(
        */
       blobReadToolExtension(),
       /*
-       * 视觉两件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是一段
-       * 教它用 `image_describe` 却没有那个工具的提示词，而且**不响**。
+       * 图像那两块，**各一条**。必须与上面那两个配置键同进同出：只给键不给贡献，
+       * 模型手里就少一件工具，而**一处都不报错**。
        *
-       * 这里不再判一次"配没配视觉"：插件那一侧拿不到端口就返回空表，两处判定必然漂移。
+       * 这里不再判一次"配没配"：插件那一侧拿不到配置就返回空表，两处判定必然漂移。
        */
-      visionToolExtension(),
+      imageUnderstandingToolExtension(),
+      imageGenerationToolExtension(),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
@@ -722,11 +775,6 @@ function pluginWiringOf(
         ...artifactPromptFlags({ extensions }),
         ...skillPromptFlags({ extensions }),
         /*
-         * 视觉是**两节两个标志**（看图与生图各一），两条都从同一个端口算——
-         * 只配了看图的机器拿不到一段教它用 `image_generate` 的提示词。
-         */
-        ...visionPromptFlags({ extensions }),
-        /*
          * **恒假**：这一节讲的是"运行时会替你压缩历史"，而本包给的一律是
          * `mode: 'notify'`——一条压缩策略都不装，说这句话就是骗模型。
          * 装上上下文配置之后它仍然恒假，理由从"配置缺席"换成了"那一档不压缩"，
@@ -744,9 +792,9 @@ function pluginWiringOf(
        * 重名闸保证不会被兜底值压掉。
        */
       vars: {
-        ...subagentPromptVars(experts.catalog),
+        ...subagentPromptVars(experts.count),
         ...teamPromptVarsOf({ extensions }),
-        ...skillPromptVars(skillCatalog),
+        ...skillPromptVars(skillCount),
       },
     },
   };
@@ -835,31 +883,30 @@ async function capabilitiesOf(
       options.maxTurns ?? DEFAULT_TURN_BUDGET,
       experts,
       /*
-       * 技能清单取**三层叠加的那一份**——与 `skillToolExtension()` 这次真正装上的
+       * 技能数取**三层叠加的那一份**——与 `skillToolExtension()` 这次真正装上的
        * 来源是同一个对象（插件按工作区记一份）。本包无条件装技能，因此这里不再
-       * 重复一遍那个判定；两边分家的现象是"清单里有、`Skill` 取不到"，而那不报错。
+       * 重复一遍那个判定；两边分家的现象是"报了 16 份、`Skill` 一份都取不到"，
+       * 而那不报错。
        */
-      await skillCatalogOf(workspaceSkillSource(workspace)),
+      (await workspaceSkillSource(workspace).list()).length,
       options.pluginTools ?? [],
       /*
-       * **视觉端口从共用的那份模型档案来**（`<home>/config.json` 的 `models.visionId`
-       * 与 `models.imageGenId` 两格）。
+       * **两次外发都从共用的那份模型档案来**（`<home>/config.json` 的 `models.bindings`
+       * 里，两个各自的键）。
        *
        * 与桌面端读的是同一个文件——模型档案那边开篇就写着「三端共读同一份」，
        * 各存一份的下场是同一台机器上要配两遍，而配出来的东西结构还不一样。
+       * **绑定键从插件包引，不抄字面量**：抄错一个字的后果是那一块安静地不装。
        *
-       * **生图这一半命令行照装**：它与看图那一半共用同一条装配（端口有哪个方法就装
-       * 哪件工具），刻意不装反而要在这里加一条只有命令行才有的特例。生成的图是写盘，
-       * 而写盘在这个宿主上受的是同一道 `guardWriteMode` / `guardWritePath`——`--read-only`
-       * 跑起来的那一轮一次外发都不会发。差别只有一处，且是明确的降级：命令行今天对
-       * 扩展事件是静默丢弃的，所以画完那张卡没人看，工具返回的落点照样印在转录里。
+       * **生图这一半命令行照装**：写盘在这个宿主上受的是同一道 `guardWriteMode` /
+       * `guardWritePath`——`--read-only` 跑起来的那一轮一次外发都不会发。差别只有一处，
+       * 且是明确的降级：命令行今天对扩展事件是静默丢弃的，所以画完那张卡没人看，
+       * 工具返回的落点照样印在转录里。
        *
-       * 端点与密钥闭在这个端口里，`@topos/plugin-vision` 一个字节都不出网。
-       * **中止信号也闭在里面**：工具面拿不到它，不给就等于 Ctrl-C 之后那次外发还在跑。
+       * 端点与密钥闭在这两次外发里，两个插件包一个字节都不出网。**中止信号也闭在
+       * 里面**：工具面拿不到它，不给就等于 Ctrl-C 之后那次外发还在跑。
        */
-      visionPortOf((await readSystemConfig(workspace.process.docs)).models, {
-        signal: run.signal,
-      }),
+      await imagePortsOf(workspace, run.signal),
     ),
     /*
      * **壳由宿主解析**（`topos-windows-runnable` D-W1）。

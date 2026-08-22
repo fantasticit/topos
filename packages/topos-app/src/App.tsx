@@ -1,19 +1,22 @@
 import { ConfigProvider, Layout } from 'antd';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
+import { ActiveDock } from './ActiveDock.js';
 import { ComposerDock } from './ComposerDock.js';
-import { useTeamPicker, type TeamPicker } from './use-team-picker.js';
+import { useTeamPicker } from './use-team-picker.js';
+import { useSummon } from './use-summon.js';
+import { useDormantSkills } from './use-dormant-skills.js';
 import { titledSessions } from './session-title.js';
 import { AppTopbar } from './AppTopbar.js';
-import { SubmitError, type SubmitErrorProps } from './SubmitError.js';
+import { SubmitError } from './SubmitError.js';
 import { AppSettings } from './AppSettings.js';
-import type { HostActions } from './host-actions.js';
 import { useHostActions } from './use-host-actions.js';
 import {
   answerOk,
   reportTo,
   composerPlacementOf,
   createLiveSession,
+  offlineMessageOf,
   saveModel,
   sendLive,
   submitErrorOf,
@@ -21,6 +24,7 @@ import {
   libraryHandlers,
   retrieveArtifact,
   sidebarHandlers,
+  summonTaskHandlerOf,
   topbarThreadOf,
 } from './app-flows.js';
 import { AppSidebar } from './AppSidebar.js';
@@ -32,20 +36,13 @@ import { TranscriptPane } from './AppTranscript.js';
 import { ScrollToLatest } from './ScrollToLatest.js';
 import { LibraryPane } from './AppLibrary.js';
 import { applyAppearance } from './appearance.js';
-import { LiquidGlassFilter } from './LiquidGlass.js';
 import { antdTheme } from './antd-theme.js';
 import './antd-button.css';
 import { NATIVE_SKIN, surfaceFromSkin } from './skin.js';
 import { surfaceOf } from './theme.js';
 import { useAppearanceSync } from './use-appearance-sync.js';
 import { useWindowChrome } from './use-window-chrome.js';
-import {
-  reduceApp,
-  initialState,
-  type AppState,
-  type AppAction,
-  type LaunchpadAsset,
-} from './app-state.js';
+import { reduceApp, initialState, type AppState, type LaunchpadAsset } from './app-state.js';
 import {
   assetsOf,
   createWorkspace,
@@ -54,24 +51,21 @@ import {
   rememberName,
 } from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
+import type { ShellProps } from './app-shell-props.js';
 import {
-  type ListedAsset,
   emptyLive,
   reduceLive,
   type LibraryRow,
   type ListedModel,
   type ListedWorkspace,
   type LiveAction,
-  type CapabilityRow,
 } from './live-state.js';
-import type { KernelPluginListing } from './kernel-plugin-commands.js';
-import type { TeamBoardData } from './team-board-data.js';
 import { MAIN_ROUTES } from './nav.js';
-import { answeredPartsOf, headRequest, type RequestAnswer } from './pending-request.js';
+import { answeredPartsOf, headRequest } from './pending-request.js';
 import { buildPayload } from './slash.js';
 import { emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
-import { useDiagnostics, type DiagnosticsPort } from './use-observability.js';
+import { useDiagnostics } from './use-observability.js';
 import { settingsPanelPropsOf } from './settings-panel.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
 import { cx } from './cx.js';
@@ -203,11 +197,48 @@ export function App(props: AppProps) {
     }
     dispatch({ type: 'workspace', workspaceId: live.openedWorkspaceId });
   }, [state.workspaceId, live.openedWorkspaceId]);
-  const teamPicker = useTeamPicker({
+  /*
+   * 专家与专家团。**一份，五处用**（目录页 / `/` / `+` / 芯片 / 看板）——各处自己
+   * 再取一次的后果是「芯片说带着甲、`/` 里标着当前是乙」，而两处都不会报错。
+   *
+   * 「这一段带着谁」在界面上**只有这一份**：团队是它的第二种取值（宿主那边互斥落在
+   * 同一个字段上），因此下面那份团队清单只管"能选什么"，选中与当下带谁都走这里。
+   */
+  const summon = useSummon({
     bridge,
     workspaceId: state.workspaceId,
     sessionId: state.currentSessionId,
     onError: reportTo(dispatchLive),
+  });
+  const teamPicker = useTeamPicker({
+    bridge,
+    workspaceId: state.workspaceId,
+    summon,
+    onError: reportTo(dispatchLive),
+  });
+  /*
+   * 技能页上那句「另有 N 个技能由已安装的专家提供」。**自带技能跟着主人走**那条裁决
+   * 的必要配套：没有它，用户装了一批专家包而技能页上一份都不出现，且那是一片正常的
+   * 空白（`use-dormant-skills.ts` 的头注释里有全文）。
+   */
+  const dormantSkills = useDormantSkills({ bridge, onError: reportTo(dispatchLive) });
+  /*
+   * 目录页那条「召唤」通栏：**开一个新任务**再把他召上去，顺带把开场白填进输入框。
+   *
+   * 与 `summon.onSummon`（`/`、`+`、芯片那三处）**不是同一件事**：那三处是"这一次
+   * 运行带谁"，用户正打着字；目录页那一下是"从这一位开始一件新的事"。共用一条的
+   * 后果写在 `app-flows.ts` 的 `summonInNewTask` 上——用户在 A 会话召唤 B，
+   * A 的历史被另一个人格接管，且没有任何一处报错。
+   *
+   * **没有召唤能力就不给这个口子**（没连上宿主），于是那条通栏根本不摆。
+   */
+  const summonTask = summonTaskHandlerOf({
+    bridge,
+    workspaceId: state.workspaceId,
+    workspaces: live.workspaces,
+    dispatch,
+    dispatchLive,
+    onSummon: summon.onSummon,
   });
   const library = live.connected ? live.library : (props.library ?? []);
   /*
@@ -227,14 +258,23 @@ export function App(props: AppProps) {
     : (props.assets ?? []);
   const composerPlacement = composerPlacementOf(state.route);
   /*
-   * 黑板跟着**这条会话选中的团队**走，不是工作区登记的第一个——两者不一样的时候，
+   * 黑板跟着**这条会话召唤的那个团**走，不是工作区登记的第一个——两者不一样的时候，
    * 后者读回来的是别人团里的结论，而屏幕上看不出区别（见 `use-team-board.ts`）。
+   *
+   * **收的是召唤那一份，不是团队清单那一份。** 两者此前是两块互不通知的缓存，而只有
+   * 后者会因一次 `/` 重取：用户从芯片或 `+` 召唤一个专家团，成员卡照常出现（那来自
+   * agent 事件），而看板的「留言」区一直是空的，直到他碰巧敲一次 `/`。零报错。
+   *
+   * **`summoned.id` 就是黑板的键**：装配那一侧 `teamRuntimeOf` 直接拿它当团队名开板
+   * （`run-wiring.ts` 的 `actor: { team: teamName }`），两处因此不可能指向两块板。
+   * 召唤的是一位专家时给 `null`——那时确实没有团队，看板该清空。
    */
+  const summonedTeam = summon.summoned?.kind === 'team' ? summon.summoned.id : null;
   useTeamBoardRefresh(
     bridge,
     state.currentSessionId,
     transcript ?? emptyTranscript(),
-    teamPicker.currentTeam,
+    summonedTeam,
     live.board,
     workspaceId,
     dispatchLive,
@@ -287,9 +327,11 @@ export function App(props: AppProps) {
            * 发生的；吞掉之后用户看到的是"点了没反应"，而他没有第二条路可走。同一个
            * `createWorkspace` 在下面的 `onCreateWorkspace` 上一直带着 `.catch`，这里漏了。
            */
-          onCreateWorkspace={(workspaceId) => {
+          onCreateWorkspace={(workspaceId, root) => {
             if (bridge !== undefined) {
-              void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
+              void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(
+                reportTo(dispatchLive),
+              );
             }
           }}
           onSaveModel={(draft) => {
@@ -323,6 +365,9 @@ export function App(props: AppProps) {
         teams={live.teams}
         board={live.board}
         teamPicker={teamPicker}
+        summon={summon}
+        dormantSkills={dormantSkills}
+        {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
         lastError={live.lastError}
         submitError={submitErrorOf({
           live,
@@ -333,13 +378,15 @@ export function App(props: AppProps) {
         })}
         current={current}
         composerPlacement={composerPlacement}
-        onCreateWorkspace={(workspaceId) => {
+        onCreateWorkspace={(workspaceId, root) => {
           if (bridge === undefined) {
-            dispatchLive({ type: 'error', message: '未连接宿主。' });
+            dispatchLive({ type: 'error', message: offlineMessageOf('无法新建工作空间') });
             return;
           }
           dispatch({ type: 'workspace', workspaceId });
-          void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
+          void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(
+            reportTo(dispatchLive),
+          );
         }}
         onSelectWorkspace={(workspaceId) => {
           dispatch({ type: 'workspace', workspaceId });
@@ -402,8 +449,6 @@ export function App(props: AppProps) {
           }
         }}
         onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
-        visionId={live.visionId}
-        imageGenId={live.imageGenId}
         {...(actions === undefined ? {} : { actions })}
         {...(diagnostics === undefined ? {} : { diagnostics })}
       />
@@ -411,65 +456,7 @@ export function App(props: AppProps) {
   );
 }
 
-function Shell(props: {
-  state: AppState;
-  dispatch: (action: AppAction) => void;
-  assets: readonly LaunchpadAsset[];
-  /** 用户希望被怎么称呼。起始页拿它打招呼；空串即还没填过。 */
-  userName: string;
-  transcript: TranscriptState;
-  liveConnected: boolean;
-  workspaces: readonly ListedWorkspace[];
-  models: readonly ListedModel[];
-  currentModelId: string | null;
-  library: readonly LibraryRow[];
-  skills: readonly ListedAsset[];
-  experts: readonly ListedAsset[];
-  /** 九个能力块。**与内核级插件分开**，见 `CapabilityPane`。 */
-  capabilities: readonly CapabilityRow[];
-  /**
-   * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开的字段，
-   * 理由见 `KernelPluginPane`——它唯一的闸是用户的一次点头，而那一点收不回来。
-   */
-  kernelPlugins: KernelPluginListing;
-  teams: readonly string[];
-  board: TeamBoardData;
-  /**
-   * 输入框 `+` 号里那一档。**与上面的 `teams` 分开**：那一份是工作区自己登记的
-   * （看板用它），这一份还含包自带的那几个——选择器要的是"我能选什么"。
-   */
-  teamPicker?: TeamPicker | undefined;
-  /** 界面能对宿主做的那些事，已绑好当前工作区。**不给即那些入口都不出现**。 */
-  actions?: HostActions | undefined;
-  /** 统计、自检、inspect 与失败清单。**不给即设置里那两格不出现**。 */
-  diagnostics?: DiagnosticsPort | undefined;
-  lastError: string;
-  /** 输入框旁边那条失败提示的全部入参（含码与「强制接管」）。见 `submitErrorOf`。 */
-  submitError?: SubmitErrorProps | undefined;
-  current: AppState['sessions'][number] | undefined;
-  composerPlacement: 'launchpad' | 'transcript' | 'hidden';
-  /**
-   * 选中一个工作区。**此前这个口子是空的**——`AppSidebar` 声明了它，而这里
-   * 从没传过，于是点一个空间只改了本地 state，host 完全不知道，会话与资料库
-   * 还是上一个工作区的。
-   */
-  onSelectWorkspace: (workspaceId: string) => void;
-  /** 新建一个空间并立刻打开它。 */
-  onCreateWorkspace: (workspaceId: string) => void;
-  onNew: () => void;
-  onSend: (payload: ReturnType<typeof buildPayload>) => void;
-  onStop: () => void;
-  onAnswer: (payload: RequestAnswer) => void;
-  onSaveModel: (draft: Record<string, unknown>) => void;
-  /** 改称呼。引导页问过一次，但那是**唯一**一次——没有这个口子就再也改不了。 */
-  onSaveName: (displayName: string) => void;
-  /** 当前指定给看图用的模型档案。 */
-  visionId?: string | null;
-  /** 当前指定给生图用的模型档案。**与看图那格并列，不是同一个。** */
-  imageGenId?: string | null;
-  onSelectModel: (profileId: string) => void;
-  onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
-}) {
+function Shell(props: ShellProps) {
   const { state, dispatch } = props;
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const composer = (
@@ -493,6 +480,7 @@ function Shell(props: {
       {...(props.actions === undefined ? {} : { actions: props.actions })}
       {...(props.submitError === undefined ? {} : { submitError: props.submitError })}
       {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
+      {...(props.summon === undefined ? {} : { summon: props.summon })}
     />
   );
   // 兜底位置：只在**输入框整个不在场**时才用（设置页、资料库）。输入框在的时候
@@ -506,7 +494,6 @@ function Shell(props: {
       data-scheme={state.scheme}
       data-host={props.liveConnected ? 'up' : 'down'}
     >
-      <LiquidGlassFilter />
       <Layout hasSider className={styles.frame}>
         <Layout.Sider
           width={272}
@@ -573,8 +560,21 @@ function Shell(props: {
                         skills={props.skills}
                         experts={props.experts}
                         capabilities={props.capabilities}
+                        /*
+                         * **模型档案摆到这一页上来**：能力卡片上那个「这一块用哪个
+                         * 模型」的下拉要它。那条指派从前在「设置 → 模型」的档案卡上，
+                         * 于是用户要在两个页面之间来回找同一件事。
+                         */
+                        models={props.models}
                         kernelPlugins={props.kernelPlugins}
                         teams={props.teams}
+                        {...(props.summon === undefined ? {} : { summon: props.summon })}
+                        {...(props.dormantSkills === undefined
+                          ? {}
+                          : { dormantSkills: props.dormantSkills })}
+                        {...(props.onSummonTask === undefined
+                          ? {}
+                          : { onSummonTask: props.onSummonTask })}
                         /*
                          * 「开发插件」。**交给已有的技能选择那条路**：动作只是把
                          * 那份技能选进输入框，剩下的由 AI 照着技能正文做——包括
@@ -588,7 +588,10 @@ function Shell(props: {
                     ) : null}
                   </div>
                   {state.route === 'transcript' ? (
-                    <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
+                    <>
+                      <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
+                      <ActiveDock rows={props.transcript.rows} />
+                    </>
                   ) : null}
                 </div>
                 {composer}

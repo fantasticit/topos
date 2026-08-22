@@ -174,14 +174,18 @@
   -webkit-line-clamp: 3;
 }
 
+
 /*
- * 插件页上那一排动作（今天只有「开发插件」）。
- *
- * 摆在两组插件**之上**而不是页签栏里：它不是筛选，是一次动作——点下去会把一份技能
- * 选进输入框并把人带走。混进 `CatalogTools` 那一排的话，它会长得像一个筛选器。
+ * 「另有 N 个技能随已装专家提供」那一句。**贴着网格上方摆一行**，不做成卡片：
+ * 它是一句交代，不是一份资产；做成卡片会在这一页上多出一个看起来点得开的东西。
  */
-.paneTools {
+.dormantSkills {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.6);
 }

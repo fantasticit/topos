@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Button, Form, Input, Modal, Select, Tag, Tooltip } from 'antd';
-import { Eye, ImagePlus, Pencil, Plus, X } from 'lucide-react';
+import { Pencil, Plus, X } from 'lucide-react';
 
 import type { ListedModel } from './live-state.js';
 import {
@@ -18,25 +18,17 @@ export function ModelCenter(props: {
   /** 这一刻在用的那个档案。**不给即不标**——猜一个"当前"比不标更糟。 */
   currentModelId?: string | null | undefined;
   onSaveModel?: (draft: Record<string, unknown>) => void;
-  /** 当前指定给**看图**用的那个档案。`null`/缺省 = 没配过。 */
-  visionId?: string | null | undefined;
-  /**
-   * 指定（或取消指定）视觉模型。**不给即不摆这个入口**。
+  /*
+   * **这里从前还有四个 prop：`visionId` / `onPickVision` / `imageGenId` /
+   * `onPickImageGen`。它们没了。**
    *
-   * 为什么它不跟着主力模型走：看图是另一次外发——把哪张截图发给谁，是用户要点头的事。
-   * 替他默认一个端点，等于替他同意了一次他没同意的外发。
-   */
-  onPickVision?: ((profileId: string | null) => void) | undefined;
-  /** 当前指定给**生图**用的那个档案。`null`/缺省 = 没配过。 */
-  imageGenId?: string | null | undefined;
-  /**
-   * 指定（或取消指定）生图模型。**不给即不摆这个入口。**
+   * 那四个把「哪一块能力用哪个模型」画成了**模型档案的属性**（每张卡两枚图标、
+   * 两个徽章），而它其实是某一块能力的选择。后果有两层：这一页要认识每一块用模型的
+   * 能力（再来一块就再加两个 prop），而用户要在两个页面之间来回——能力的开关在
+   * 「插件」页，能力用哪个模型在这里。
    *
-   * **与视觉那格并列的第二格，不是同一件事。** 「能识图的模型一般也能生图」不成立：
-   * Claude 全系不生图；GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点。合成一格
-   * 的后果很具体——这里显示「已配置」，而第一次生图返回 404。
+   * 现在那条指派住在「插件」页上那一块自己的卡片里（`CapabilityPane`）。
    */
-  onPickImageGen?: ((profileId: string | null) => void) | undefined;
 }) {
   /**
    * 编辑器当前在改哪一条。`null` 即新增，`undefined` 即没开。
@@ -94,16 +86,6 @@ export function ModelCenter(props: {
                         使用中
                       </span>
                     ) : null}
-                    {props.visionId === profile.id ? (
-                      <span className={styles.badge} data-tone="rose">
-                        看图用它
-                      </span>
-                    ) : null}
-                    {props.imageGenId === profile.id ? (
-                      <span className={styles.badge} data-tone="violet">
-                        生图用它
-                      </span>
-                    ) : null}
                   </div>
                   <div className={styles.itemMeta}>
                     <span className={styles.model}>{profile.model}</span>
@@ -117,31 +99,6 @@ export function ModelCenter(props: {
                  * 一张卡看起来像两个主操作，而卡片真正要说的是"这个档案是什么"。
                  */}
                 <div className={styles.itemActions}>
-                  <PointerAction
-                    mark="data-model-vision"
-                    currentMark="data-vision-current"
-                    label={props.visionId === profile.id ? '取消视觉模型' : '设为视觉模型'}
-                    icon={<Eye size={15} />}
-                    profileId={profile.id}
-                    current={props.visionId === profile.id}
-                    {...(props.onPickVision === undefined ? {} : { onPick: props.onPickVision })}
-                  />
-                  {/*
-                   * **生图是并列的第二格，不是看图那格的别名。** 两个入口、两个标记、
-                   * 两个回调：共用任何一样，点「设为生图」就会顺手把看图那格也改掉，
-                   * 而那是两次不同的授权、两份不同的账单。
-                   */}
-                  <PointerAction
-                    mark="data-model-image-gen"
-                    currentMark="data-image-gen-current"
-                    label={props.imageGenId === profile.id ? '取消生图模型' : '设为生图模型'}
-                    icon={<ImagePlus size={15} />}
-                    profileId={profile.id}
-                    current={props.imageGenId === profile.id}
-                    {...(props.onPickImageGen === undefined
-                      ? {}
-                      : { onPick: props.onPickImageGen })}
-                  />
                   <Tooltip title="修改">
                     <Button
                       type="text"
@@ -181,48 +138,6 @@ export function ModelCenter(props: {
         }}
       />
     </div>
-  );
-}
-
-/**
- * 「把这个档案指给某件事用」的那枚图标按钮。看图与生图各摆一枚。
- *
- * 抽出来不是为了少写几行：两枚按钮的**行为**必须逐字相同——点当前那个就是取消
- * （否则用户没有回头路）、宿主没给这条能力就不摆入口。各写一份的话，某天其中一枚会
- * 悄悄变成"点了只能设不能取消"，而界面上看不出任何区别。
- *
- * **标记名是参数，不是共用的一个**：两格是两次不同的授权，共用一个 `data-` 标记会让
- * 「当前指给谁」这个问题在同一屏上有两个答案。
- */
-function PointerAction(props: {
-  readonly mark: string;
-  readonly currentMark: string;
-  readonly label: string;
-  readonly icon: ReactNode;
-  readonly profileId: string;
-  readonly current: boolean;
-  /** 不给即**不摆这个入口**：摆一个按下去什么都不会发生的按钮比没有它更糟。 */
-  readonly onPick?: ((profileId: string | null) => void) | undefined;
-}) {
-  if (props.onPick === undefined) {
-    return null;
-  }
-  const pick = props.onPick;
-  return (
-    <Tooltip title={props.label}>
-      <Button
-        type="text"
-        size="small"
-        className={styles.iconAction ?? ''}
-        {...{ [props.mark]: props.profileId, [props.currentMark]: String(props.current) }}
-        aria-label={props.label}
-        icon={props.icon}
-        onClick={() => {
-          // 点当前那个就是取消：否则用户没有回头路。
-          pick(props.current ? null : props.profileId);
-        }}
-      />
-    </Tooltip>
   );
 }
 

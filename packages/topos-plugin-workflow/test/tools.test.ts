@@ -19,9 +19,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import type { ToolContext } from '@topos/core';
+import type { Tool, ToolContext } from '@topos/core';
 import type { WorkId, WorkStore } from '@topos/plugin-work';
 
+import { parseWorkflowMeta } from '@/parse';
 import { createWorkflowTools } from '@/tools';
 import type { WorkflowSource } from '@/types';
 
@@ -55,6 +56,15 @@ function source(entries: Readonly<Record<string, string>>): WorkflowSource {
   };
 }
 
+/** 一份**带 `whenToUse`** 的流程：清单里那半句"什么时候用"的来源。 */
+const AUDIT = `---
+description: 上线前走查
+whenToUse: 要把一个改动放到生产上时
+---
+
+# 看一遍变更
+`;
+
 interface Harness {
   readonly load: {
     execute(input: unknown, ctx: ToolContext): Promise<{ ok: boolean; output: string }>;
@@ -86,6 +96,77 @@ async function idOf(work: WorkStore, title: string): Promise<WorkId> {
 function advance(work: WorkStore, id: WorkId): ReturnType<WorkStore['apply']> {
   return work.apply([{ kind: 'update', id, status: 'in_progress' }]);
 }
+
+/**
+ * 一份**真的按 frontmatter 解析**的来源，与 Node 那一份同规矩（`list()` 只交元数据）。
+ * 手写元数据的话，"描述与适用时机确实从模板里来"这件事就没人守了。
+ */
+function metaSource(entries: Readonly<Record<string, string>>): WorkflowSource {
+  return {
+    async list() {
+      return Object.entries(entries).map(([name, body]) => parseWorkflowMeta(body, name));
+    },
+    async load(name) {
+      return entries[name] ?? null;
+    },
+  };
+}
+
+function listToolOf(entries: Readonly<Record<string, string>>): Tool {
+  const found = createWorkflowTools({
+    newId: () => 'wf-1' as WorkId,
+    source: metaSource(entries),
+    work: memoryWorkStore(memoryEventStore()),
+  }).find((tool) => tool.name === 'workflow_list');
+  if (found === undefined) {
+    throw new Error('工具面里没有 workflow_list');
+  }
+  return found;
+}
+
+/**
+ * **`workflow_list`：不必先知道任何一个流程名，就问得出全部。**
+ *
+ * 在它之前，发现流程的唯一路是「随便给一个名字调 `workflow_load`，看它把可用清单
+ * 列在错误里」——一条**要先猜对形状、且以一次失败为代价**的路。而
+ * `56-skills` / `66-subagent` 两节早已把目录从提示词里撤走、改成按需检索
+ * （`Skill` 不给 `name` 即列清单、零入参的 `subagent_experts`），流程这一档没跟上。
+ */
+describe('workflow_list', () => {
+  it('列出每份流程的名字、描述与适用时机——只有名字模型只能靠猜', async () => {
+    const result = await listToolOf({ release: RELEASE, audit: AUDIT }).execute({}, CTX);
+
+    expect(result.ok).toBe(true);
+    expect(result.output).toContain('release');
+    expect(result.output).toContain('发版流程');
+    expect(result.output).toContain('audit');
+    expect(result.output).toContain('上线前走查');
+    // 「什么时候用」是模型决定取不取正文的依据，不能只给名字。
+    expect(result.output).toContain('要把一个改动放到生产上时');
+  });
+
+  /** **不必先知道名字**：空入参就问得出全部。这条才是"发现"，而不是"确认"。 */
+  it('不需要任何入参', () => {
+    expect(listToolOf({ release: RELEASE }).inputSchema.required ?? []).toEqual([]);
+  });
+
+  it('一份流程都没登记时说的是状态本身，不是一段空白', async () => {
+    const result = await listToolOf({}).execute({}, CTX);
+
+    expect(result.ok).toBe(true);
+    expect(result.output).toContain('还没有登记任何流程');
+  });
+
+  /**
+   * **清单里只放元数据，不放正文。** 放了正文，"先看清单再决定取不取"这一步就没有了，
+   * 而每份正文都挤占上下文——那正是渐进加载要避免的事。
+   */
+  it('正文一个字都不在清单里', async () => {
+    const result = await listToolOf({ release: RELEASE }).execute({}, CTX);
+
+    expect(result.output).not.toContain('红着就不许往下走');
+  });
+});
 
 describe('流程的一整条路', () => {
   it('加载正文 → 实例化 → 必经挡住后继 → 完成后放行', async () => {

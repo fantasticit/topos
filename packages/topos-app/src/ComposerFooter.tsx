@@ -20,7 +20,7 @@ export function ComposerFooter(props: {
   sandboxMode: AppState['sandboxMode'];
   dispatch: (action: AppAction) => void;
   onSelectWorkspace?: ((workspaceId: string) => void) | undefined;
-  onCreateWorkspace?: ((workspaceId: string) => void) | undefined;
+  onCreateWorkspace?: ((workspaceId: string, root?: string) => void) | undefined;
 }) {
   return (
     <div className={styles.footer} data-composer-footer="true">

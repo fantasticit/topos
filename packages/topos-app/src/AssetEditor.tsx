@@ -61,8 +61,8 @@ export function AssetEditor(props: {
         {...(creating ? { 'data-asset-create': 'true' } : {})}
       >
         <p className={styles.hint}>
-          保存只写入当前工作区这一层。与内置或用户级的同名资产重名时，工作区这一份会盖住
-          它们，而那两层原样不动。
+          保存仅写入当前工作区。若与内置或用户级的同名资产重名，工作区中的这一份将优先生效，
+          另外两层保持不变。
         </p>
         {creating ? (
           <Input

@@ -18,6 +18,13 @@ export default defineConfig({
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
       '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
+      /*
+       * **仅供用例**：core 的包内路径。端到端夹具要真的组合根、真的传输层类型才立得住
+       * （`createProcessContext` / `ModelTransport`），而这些**刻意不在 `@topos/core`
+       * 的公开面上**——"运行时入口不导出具体工厂"是那边的一道闸，不该为了让用例好写
+       * 而松掉。于是用例走这条别名直接引包内路径，而 `src/` 一个字节都不许用它。
+       */
+      '@core': path.resolve(__dirname, '../topos-core/src'),
     },
   },
   test: {

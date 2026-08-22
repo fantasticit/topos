@@ -144,10 +144,18 @@ export async function explainArtifact(library: ArtifactLibrary, id: string) {
 export async function retrieveArtifact(library: ArtifactLibrary, id: string) {
   const lookup = await library.get(id);
   if (lookup.kind === 'missing') {
-    throw new HostError('LIBRARY_MISSING', '产物标识从未出现。', { rpcCode: -32004 });
+    throw new HostError(
+      'LIBRARY_MISSING',
+      '资料库中没有这件产物，它可能从未生成或已被删除。请在「资料库」中确认后重试。',
+      { rpcCode: -32004 },
+    );
   }
   if (lookup.kind === 'cleaned') {
-    throw new HostError('LIBRARY_CLEANED', '产物已清理，内容不可取回。', { rpcCode: -32005 });
+    throw new HostError(
+      'LIBRARY_CLEANED',
+      '这件产物的内容已被清理，无法取回；「资料库」中仅保留它的记录。请重新生成一次。',
+      { rpcCode: -32005 },
+    );
   }
   const bytes = await library.fetch(id);
   return {
@@ -176,7 +184,11 @@ export async function revealArtifact(
 ): Promise<{ path: string; selected: boolean }> {
   const lookup = await artifactLibraryFor(workspace).get(id);
   if (lookup.kind === 'missing') {
-    throw new HostError('LIBRARY_MISSING', '产物标识从未出现。', { rpcCode: -32004 });
+    throw new HostError(
+      'LIBRARY_MISSING',
+      '资料库中没有这件产物，它可能从未生成或已被删除。请在「资料库」中确认后重试。',
+      { rpcCode: -32004 },
+    );
   }
   const root = workspace.scope.root;
   const target = revealTargetOf(root, lookup.entry.artifact);
@@ -188,7 +200,8 @@ export async function revealArtifact(
   if (command === undefined) {
     throw new HostError(
       'REVEAL_UNSUPPORTED',
-      `这个平台（${platform}）没有已知的文件管理器调用方式。`,
+      `当前平台（${platform}）没有可用的文件管理器调用方式，无法打开所在位置。` +
+        '请手动前往该工作区目录查看。',
     );
   }
   await revealPath(command);

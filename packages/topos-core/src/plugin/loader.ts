@@ -275,9 +275,9 @@ function reportUndeclared<R>(
     level: 'warn',
     code: 'PLUGIN_UNDECLARED',
     message:
-      `插件 ${pkg.manifest.id}（${pkg.root}）注册了它没有声明过的东西：${surprises.join('、')}。` +
-      '你当初点头时看到的那份清单里没有它们——这一次已经生效了（内核插件与 core 同权限，' +
-      '声明拦不住它），下一次要不要继续信任它，据此判。',
+      `插件 ${pkg.manifest.id}（${pkg.root}）注册了它未曾声明的内容：${surprises.join('、')}。` +
+      '您批准时看到的声明中并没有这些项——它们本次已经生效（内核级插件与运行时同权限，' +
+      '声明无法限制它的实际行为）。请据此判断下一次是否继续信任该插件。',
   });
 }
 
@@ -313,8 +313,8 @@ async function activate<R>(ctx: Ctx<R>, pkg: KernelPluginPackage): Promise<Kerne
     level: 'warn',
     code: 'PLUGIN_KERNEL_LOADED',
     message:
-      `插件 ${pkg.manifest.id}（${pkg.root}）已加载进本进程，与 core 同权限——` +
-      '它不受沙箱限制，唯一的闸是你此前的那次授信。',
+      `插件 ${pkg.manifest.id}（${pkg.root}）已加载至当前进程，与运行时同权限——` +
+      '它不受沙箱约束，唯一的控制点是您此前的那次批准。',
   });
   return { id: pkg.manifest.id, loaded: true };
 }

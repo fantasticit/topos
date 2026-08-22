@@ -59,7 +59,9 @@ describe('侧栏的滚动范围', () => {
     const scroll = view.container.querySelector('[data-sidebar-scroll]');
 
     expect(scroll).not.toBeNull();
-    expect(scroll?.querySelector('[data-session="s0"]')).not.toBeNull();
+    // 不绑具体 id：列表按「新的在前」排并截断（`AppSidebar` 那段），钉死 `s0`
+    // 等于顺带钉住了排序，而这条用例问的是"任务行在不在滚动区里"。
+    expect(scroll?.querySelector('[data-session]')).not.toBeNull();
   });
 
   it('导航（资料库 / 插件）在滚动区之外——它们不该被任务列表挤走', () => {

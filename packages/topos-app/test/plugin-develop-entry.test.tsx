@@ -17,7 +17,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -40,6 +40,34 @@ describe('插件页上的「开发插件」', () => {
     await user.click(document.querySelector('[data-plugin-develop="true"]')!);
 
     expect(develop.mock.calls).toEqual([[PLUGIN_DEV_SKILL]]);
+  });
+
+  /**
+   * **摆在页签那一行的右侧，与技能页的「安装技能」同一处。**
+   *
+   * 它此前落在内容区顶部、分割线**下面**，自成一条只有一个按钮的横杠——那条横杠
+   * 白吃掉一屏高度，而且同一页上出现了两条工具带（页签行一条、内容区一条）。
+   * 每一页的动作都归页签行那一条，位置才是可预期的。
+   *
+   * 判据落在**它挂在哪个容器里**，不是它长什么样：`tabBarExtraContent` 渲染出的
+   * 那一格就是「安装技能」所在的那一格。
+   */
+  it('挂在页签行的工具位里，和「安装技能」同一处', () => {
+    render(<ConnectorsPane defaultTab="plugins" onDevelopPlugin={vi.fn()} />);
+    const tools = document.querySelector('[data-catalog-tools]');
+
+    expect(tools).not.toBeNull();
+    expect(tools?.querySelector('[data-plugin-develop="true"]')).not.toBeNull();
+  });
+
+  /** 只在插件页出现——它是那一页的动作，不该跟着页签乱跑。 */
+  it('技能页上没有这个按钮', async () => {
+    const user = userEvent.setup();
+    render(<ConnectorsPane defaultTab="plugins" onDevelopPlugin={vi.fn()} />);
+
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+
+    expect(document.querySelector('[data-plugin-develop="true"]')).toBeNull();
   });
 
   it('不给回调即不摆按钮——摆了就是邀请一次不会发生的交互', () => {

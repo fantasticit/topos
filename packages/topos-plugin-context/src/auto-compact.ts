@@ -27,6 +27,11 @@ import {
 
 import { compactSession, type CompactionResult } from './compact.js';
 import { estimateContextTokens } from './estimate.js';
+import {
+  LIMIT_CONTRADICTED_CODE,
+  limitContradictionMessage,
+  limitContradictionOf,
+} from './limit-sanity.js';
 
 /** 触发档位缺省值：占上限的比例。与 `pressure.ts` 的缺省提醒档一致。 */
 export const DEFAULT_AUTO_COMPACT_THRESHOLD = 0.8;
@@ -260,6 +265,25 @@ export function attachAutoCompaction(options: AutoCompactionOptions): Disposer {
       const records = await options.log.records();
       const history = deriveMessages(options.log.sessionId, records);
       if (estimate(history.messages) < trigger) {
+        return next();
+      }
+
+      /*
+       * **上限已经被端点证伪时不压。**
+       *
+       * 压缩是不可逆的——它把真实历史换成一段摘要。按一个**已知是错的**上限去做这件
+       * 事，损失是实打实的，而收益是零：真实窗口还空着 99%。
+       *
+       * 实测那次：用户把窗口填成 10000，模型的真实窗口是 1,048,576，于是每一步都在
+       * 折叠历史、每一步都喊快满了，而端点一直在如实回报"我这次吃了 13,423 个 token
+       * 并且成功了"。两个数字摆在同一份日志里互相矛盾，却谁都没看它们一眼。
+       *
+       * **说出来而不是静默跳过**：静默的话，用户只会觉得"压缩时好时坏"，而那个填错的
+       * 数字继续在别处（提醒、余量显示）说假话。
+       */
+      const contradiction = limitContradictionOf(records, options.limitTokens);
+      if (contradiction !== undefined) {
+        notice(options.emit, LIMIT_CONTRADICTED_CODE, limitContradictionMessage(contradiction));
         return next();
       }
 

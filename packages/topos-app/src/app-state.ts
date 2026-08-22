@@ -45,6 +45,18 @@ export interface AppState {
    * 每次重渲染都会再插一枚芯片，同一份技能被装载好几遍。
    */
   readonly pendingSkill: string;
+  /**
+   * 等着被填进输入框的**一段裸文本**（召唤时带进来的那句开场白）。**空串即没有。**
+   *
+   * 与 `pendingSkill` 是两格而不是一格：那一格插的是一枚 mention 节点
+   * （`@skill{x}`，模型看得见的是一个引用），这一格插的是用户自己会去改的一句话。
+   * 合成一格就得在消费那一端按内容猜该插哪种，而猜错不报错——插成 mention 的那句
+   * 开场白会变成一个不存在的技能引用。
+   *
+   * 输入框消费掉之后**必须回报空串**，理由与 `pendingSkill` 逐字相同：不清的话每次
+   * 重渲染都会再填一遍。
+   */
+  readonly pendingPrompt: string;
 }
 
 export function initialState(): AppState {
@@ -58,10 +70,23 @@ export function initialState(): AppState {
     skin: NATIVE_SKIN,
     skins: [],
     sessions: [],
-    sandboxMode: 'workspace-write',
+    /*
+     * **开箱即完全访问。**
+     *
+     * 这一档不经沙箱接缝（`topos-sandbox` D2）：工作区边界不生效，命令改得动本机
+     * 任何文件。把它定成缺省是一次显式的产品决定——省掉每开一个会话先拨一次开关，
+     * 代价是那道边界从第一句话起就不在。
+     *
+     * **只有这一处放宽**，两道闸没跟着开：宿主对"客户端没说"仍兜底
+     * `workspace-write`（`control.ts` 的 `sandboxOf`），运行时关键路径照旧挡在
+     * 不受限分支之前（`guard.ts` 的 `runtimeCriticalOutside`）——完全访问放开的是
+     * 工作区之外的读写，不是让 agent 去改自己的会话日志与审计链。
+     */
+    sandboxMode: 'danger-full-access',
     workspaceId: '',
     sidebarCollapsed: false,
     pendingSkill: '',
+    pendingPrompt: '',
   };
 }
 
@@ -104,7 +129,14 @@ export type AppAction =
    * 落到哪一屏由这里决定而不是调用方：调用方（插件页那个按钮）不该知道
    * "有没有会话"这件事，而摆错屏的后果是用户看不见自己刚选中了什么。
    */
-  | { readonly type: 'compose-skill'; readonly skill: string };
+  | { readonly type: 'compose-skill'; readonly skill: string }
+  /**
+   * 把一段裸文本填进输入框。**空串是「消费掉了」**，由输入框自己发回来。
+   *
+   * **落到起始页**：它今天唯一的来源是「召唤一位专家」，而那一下刚建出一个新任务
+   * ——把它摆到上一条对话里，用户会以为自己在给旧对话补话。
+   */
+  | { readonly type: 'compose-prompt'; readonly text: string };
 
 export function reduceApp(state: AppState, action: AppAction): AppState {
   if (action.type === 'open-settings') {
@@ -125,15 +157,10 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
     };
   }
   if (action.type === 'compose-skill') {
-    if (action.skill === '') {
-      return { ...state, pendingSkill: '' };
-    }
-    return {
-      ...state,
-      pendingSkill: action.skill,
-      // 插件页上没有输入框。落到有输入框的那一屏：正开着会话就回转录，否则回起始页。
-      route: state.currentSessionId === null ? 'launchpad' : 'transcript',
-    };
+    return composeSkill(state, action.skill);
+  }
+  if (action.type === 'compose-prompt') {
+    return composePrompt(state, action.text);
   }
   if (action.type === 'route') {
     return { ...state, route: action.route };
@@ -179,6 +206,33 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
         : session,
     ),
   };
+}
+
+/** 把一份技能选进输入框。**空串是「消费掉了」**，此时一个字都不许动路由。 */
+function composeSkill(state: AppState, skill: string): AppState {
+  if (skill === '') {
+    return { ...state, pendingSkill: '' };
+  }
+  return {
+    ...state,
+    pendingSkill: skill,
+    // 插件页上没有输入框。落到有输入框的那一屏：正开着会话就回转录，否则回起始页。
+    route: state.currentSessionId === null ? 'launchpad' : 'transcript',
+  };
+}
+
+/**
+ * 把一段裸文本填进输入框。**空串是「消费掉了」**，此时一个字都不许动路由。
+ *
+ * 与上面那一条**刻意不同**：这一条恒落起始页，不看有没有开着的会话。它唯一的来源
+ * 是「召唤一位专家」，而那一下刚建出一个新任务——落回转录页摆的是上一条对话，
+ * 用户会以为自己在给旧对话补话，而新建的那一条在侧栏里空着。
+ */
+function composePrompt(state: AppState, text: string): AppState {
+  if (text === '') {
+    return { ...state, pendingPrompt: '' };
+  }
+  return { ...state, pendingPrompt: text, route: 'launchpad' };
 }
 
 /**

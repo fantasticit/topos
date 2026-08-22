@@ -103,12 +103,6 @@ export const NATIVE_STYLES: readonly SkinManifest[] = [
     surface: '#F1F5F9',
     text: '#0F172A',
   }),
-  nativeStyleOf('native-bubble', '气泡', {
-    accent: '#007AFF',
-    secondary: '#8E8E93',
-    surface: '#FFFFFF',
-    text: '#1D1D1F',
-  }),
 ];
 
 export function nativeSkinOf(id: string): SkinManifest | undefined {

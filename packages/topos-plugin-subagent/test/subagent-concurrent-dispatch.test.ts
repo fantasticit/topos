@@ -25,6 +25,7 @@ import path from 'node:path';
 
 import { createLocalEventStore } from '@core/store/local/event-store';
 import type { EventStore } from '@core/store/types';
+import type { ResolvedExpert } from '@core/expert/types';
 import { SUBAGENT_CONTAINER_ID, closeSubagentContainer, createSubagentTools } from '@/tools';
 import type { Tool, ToolContext } from '@core/tools/types';
 import { createSubagentRegistry, type SubagentLaunch } from '@/registry';
@@ -32,6 +33,17 @@ import { applyWorkOperation } from '@topos/plugin-work';
 import { createWorkStore } from '@topos/plugin-work';
 import { isTerminalStatus } from '@topos/plugin-work';
 import type { WorkItem, WorkStore } from '@topos/plugin-work';
+
+/** 本组用例不关心专家清单；`subagent_experts` 有自己的用例文件。 */
+const NO_EXPERTS = { list: async () => [], load: async () => null };
+
+/**
+ * 本组用例**不测专家解析**（那是 `subagent-unknown-expert.test.ts` 的活）：一律放行。
+ *
+ * 放行而不是省略：`resolveExpert` 是必填的，缺省即跳过校验会让"拼错名字是假成功"
+ * 这个缺陷在某些装配下悄悄复活，而那种半成立的修复没有任何地方报得出来。
+ */
+const ANY_EXPERT = async (): Promise<ResolvedExpert> => ({}) as ResolvedExpert;
 
 const roots: string[] = [];
 
@@ -80,7 +92,13 @@ async function makeTools(): Promise<Harness> {
     },
     onSettled: () => closeSubagentContainer(work),
   });
-  const [start] = createSubagentTools({ registry, work, newId: () => `sub-${(seq += 1)}` });
+  const [start] = createSubagentTools({
+    registry,
+    work,
+    newId: () => `sub-${(seq += 1)}`,
+    experts: NO_EXPERTS,
+    resolveExpert: ANY_EXPERT,
+  });
   return {
     start: start as Tool,
     work,
@@ -189,7 +207,13 @@ describe('容器确实开不了时', () => {
       lifecycleId: 'life-2',
       launch: () => pendingLaunch(),
     });
-    const [start] = createSubagentTools({ registry, work, newId: () => 'sub-x' });
+    const [start] = createSubagentTools({
+      registry,
+      work,
+      newId: () => 'sub-x',
+      experts: NO_EXPERTS,
+      resolveExpert: ANY_EXPERT,
+    });
     return start as Tool;
   }
 

@@ -125,11 +125,41 @@ function configOf(definition: AgentDefinition, defaults: ExpertPackageDefaults):
 }
 
 /**
- * 这个包贡献的**专家来源**：成员一个一条，主 agent 不在里面。
+ * 这个包里**派得出去的那些人**：成员总在里面，主 agent 只有单专家包才在。
  *
- * 主 agent 刻意不进来：它是「被召唤的那一位」，走的是 `AgentConfig.expert.definition`
- * 那条路。放进来的话，一个团队的主理人会同时是一个派得动的子代理，而团章里
- * 「成员不许派子代理」那条规矩当场没有对象。
+ * 两种包的分界不是形式：
+ *
+ *  - **专家团**的主理人刻意不进来。它是「被召唤的那一位」，走
+ *    `AgentConfig.expert.definition` 那条路；放进来的话，一个团队的主理人会同时是
+ *    一个派得动的子代理，而团章里「成员不许派子代理」那条规矩当场没有对象。
+ *  - **单专家包**里没有团章、也没有成员，那一位就是这个包的全部。把它一并排除掉的
+ *    结果是这个包**一个执行者都不贡献**——它的正文在召唤做出来之前一次都到不了模型，
+ *    而随仓预制的 15 个包里有 12 个是这个形状。
+ */
+function dispatchableOf(roster: ExpertPackageRoster): readonly AgentDefinition[] {
+  return roster.manifest.kind === 'agent' ? [roster.lead, ...roster.members] : roster.members;
+}
+
+/**
+ * 派得出去的那些人的**正文**，按名字索引。
+ *
+ * 为什么另有一条路而不是塞进 `ExpertSource`：那一侧的契约是吐一份 `ExpertConfig`
+ * 文本，而 `ExpertConfig` 上**没有正文这一栏**、也不该有（`types.ts` 开头那句
+ * 「配置是数据，不是代码……不声明『怎么做』，后者是提示词正文的事」）。往那份可移植
+ * 数据里加一栏人格，等于让任何能往 `<ws>/experts/` 放一个 json 的人改写提示词。
+ *
+ * 于是正文走这条并行的道，**只由包提供、只到组合根为止**，由组合根按名字交给
+ * `AgentConfig.expert.definition`。名单与本表**必须是同一批人**（都取
+ * `dispatchableOf`）：一边有一边没有的那一位，派出去时静静地用了宿主的人格。
+ */
+export function expertPackageDefinitions(
+  roster: ExpertPackageRoster,
+): ReadonlyMap<ExpertName, AgentDefinition> {
+  return new Map(dispatchableOf(roster).map((one) => [one.name, one]));
+}
+
+/**
+ * 这个包贡献的**专家来源**：`dispatchableOf` 点出来的那些人，一人一条。
  *
  * **序列化发生在构造时，不是每次 `load` 时**：这样一份表达不出来的配置（空白名单）
  * 在装配那一刻就炸，而不是等到模型第一次去派人。
@@ -139,7 +169,7 @@ export function expertPackageSource(
   defaults: ExpertPackageDefaults,
 ): ExpertSource {
   const texts = new Map<ExpertName, string>(
-    roster.members.map((one) => [one.name, serializeExpertConfig(configOf(one, defaults))]),
+    dispatchableOf(roster).map((one) => [one.name, serializeExpertConfig(configOf(one, defaults))]),
   );
   const names = Object.freeze([...texts.keys()]);
   return Object.freeze({

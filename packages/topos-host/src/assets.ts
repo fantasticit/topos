@@ -106,7 +106,11 @@ function listedExpertOf(name: string, body: string): ListedExpert {
 export async function readAsset(docs: DocStore, filePath: string): Promise<string> {
   const raw = await docs.read(filePath);
   if (raw === null) {
-    throw new HostError('ASSET_NOT_FOUND', `资产不存在：${filePath}`);
+    throw new HostError(
+      'ASSET_NOT_FOUND',
+      `读不到这份文件，它已不在原来的位置：${filePath}。` +
+        '多半是被删除或移动了。请确认该文件仍在工作区中，或重新创建这份内容。',
+    );
   }
   return raw;
 }

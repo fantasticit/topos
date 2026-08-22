@@ -131,20 +131,20 @@ const STATUS_NOTICES: Partial<Record<RunStatus, { code: string; message: string 
   max_turns: {
     code: 'MAX_TURNS_REACHED',
     message:
-      '轮数预算已耗尽，模型仍未收尾。这是一次未完成的运行，不是正常结束；' +
-      '需要的话调高预算或把任务拆小再跑。',
+      '轮数预算已耗尽，模型仍未收尾。这是一次未完成的运行，不是正常结束。' +
+      '请调高本次运行的轮数预算，或将任务拆小后重新提交。',
   },
   truncated: {
     code: 'OUTPUT_TRUNCATED',
     message:
-      '模型输出撞上长度上限被截断。截出来的那半段往往看着是完整的，别当成答案；' +
-      '这次运行可以从断点续写，而不必推倒重来。',
+      '模型输出达到长度上限被截断。被截断的部分往往看起来是完整的，请勿直接当作最终答案。' +
+      '可以让它从断点继续输出，不必重新开始。',
   },
   unknown_stop: {
     code: 'STOP_REASON_UNKNOWN',
     message:
-      '端点回了一个本端不认识的终止原因。模型的回答已经收下——不因认不出这个值就把' +
-      '整轮判成失败；但也不能当作正常结束，那会把可能被截断的输出伪装成完整答案。',
+      '端点返回了一个本客户端不认识的终止原因。模型的回答已经保留——不会因为无法识别该值' +
+      '就将整轮判为失败；但也不应视为正常结束，那会把可能被截断的输出当成完整答案。',
   },
 };
 
@@ -204,9 +204,9 @@ async function recordSettled(
       type: 'notice',
       level: 'warn',
       code: RUN_SETTLED_FAILED_NOTICE_CODE,
-      message: `这次运行的收场记录没能写进会话日志：${
+      message: `本次运行的收尾记录未能写入会话日志：${
         error instanceof Error ? error.message : String(error)
-      }。运行照常收尾，但它的用量与失败码事后无从重建。`,
+      }。运行本身已正常结束，但它的用量与失败码事后无法重建。`,
     });
   }
 }

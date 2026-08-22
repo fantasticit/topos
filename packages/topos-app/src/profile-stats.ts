@@ -80,7 +80,14 @@ export interface ProfileView {
    * 而屏幕上那个 0 看起来毫无破绽。
    */
   readonly tokens?: ProfileTokens;
-  readonly heatmap: readonly HeatCell[];
+  /**
+   * **Token 用量那张图**，资料页上唯一那张方格图。
+   *
+   * 画的是"哪天烧得多"，不是"哪天开过工"——按轮次的那张撤了（一天十轮小问答与
+   * 一天跑一次长任务，轮次一样而 token 差两个数量级）。轮次那本账仍在用，
+   * 连续天数就是从 `stats.calendar` 算的，只是不再单画一张图。
+   */
+  readonly tokenHeatmap: readonly HeatCell[];
   readonly tools: readonly RankEntry[];
   readonly skills: readonly RankEntry[];
   readonly experts: readonly RankEntry[];
@@ -203,7 +210,18 @@ export function profileViewOf(
     skillCalls: totalOf(stats.skills),
     subagentReports: stats.subagents.reports,
     ...(tokens === undefined ? {} : { tokens }),
-    heatmap: heatmapOf(stats.calendar, now, offsetMinutes),
+    /*
+     * **缺这本账时当空的，不是让整页崩掉。**
+     *
+     * `tokenCalendar` 是后加的字段，而 `observability-commands.ts` 那边是
+     * `stats as SessionStats`——一句类型断言，宿主实际回什么它管不着。旧版宿主、
+     * 手工造的数据都可能没有这一格，而 `heatmapOf` 会去 `calendar[day]` 取值，
+     * 拿 `undefined` 当对象读就是当场抛，**整个资料页一起白屏**（实测撞到过：
+     * 连旁边那张轮次图都不见了）。
+     *
+     * 空账折出来是一整张零格的图——那正好是实话："这段时间没有用量记录"。
+     */
+    tokenHeatmap: heatmapOf(stats.tokenCalendar ?? {}, now, offsetMinutes),
     tools: rankOf(stats.tools),
     skills: rankOf(stats.skills),
     experts: rankOf(stats.subagents.experts),

@@ -46,6 +46,7 @@ export {
 } from './diagnostics.js';
 
 export {
+  WORKFLOW_LIST_TOOL_NAME,
   WORKFLOW_TOOL_NAMES,
   createWorkflowTools,
   type WorkflowToolName,

@@ -4,9 +4,11 @@ import { ARCHIVE_SUFFIXES } from '@topos/core/protocol';
 import { FolderOpen, Upload } from 'lucide-react';
 
 import { readFileBase64 } from './attachments.js';
+import { pickArchivePath } from './pick-archive.js';
 import { pickFolderPath } from './pick-folder.js';
 import {
   archivePlanOf,
+  oversizeArchiveMessage,
   unsupportedArchiveMessage,
   type ArchivePlan,
   type InstallSkill,
@@ -30,7 +32,12 @@ import styles from './skill-installer.module.css';
 type Pick =
   | { readonly kind: 'archive'; readonly file: File; readonly plan: ArchivePlan }
   | { readonly kind: 'refused'; readonly message: string }
-  | { readonly kind: 'folder'; readonly source: string };
+  /**
+   * 一条本机路径：目录，或者原生对话框挑出来的压缩包。
+   *
+   * `plan` 只在挑的是压缩包时算得出来——目录里有哪几份技能，不打开看是不知道的。
+   */
+  | { readonly kind: 'path'; readonly source: string; readonly plan?: ArchivePlan | undefined };
 
 type Outcome =
   | { readonly kind: 'done'; readonly installed: readonly string[] }
@@ -61,11 +68,20 @@ export function SkillInstaller(props: {
       return;
     }
     const plan = archivePlanOf(file.name, props.installed);
-    reset(
-      plan === undefined
-        ? { kind: 'refused', message: unsupportedArchiveMessage(file.name) }
-        : { kind: 'archive', file, plan },
-    );
+    /*
+     * **两道拒绝，顺序不能反。** 后缀不认是"这东西根本装不了"，超限是"这条路
+     * 塞不下它"——先判后缀，用户才不会为一个 `.rar` 收到一句谈上传上限的话。
+     *
+     * 超限那一道只在这条路上存在：走原生对话框那条交的是路径，与包多大无关。
+     */
+    const oversize = oversizeArchiveMessage(file.name, file.size);
+    if (plan === undefined) {
+      reset({ kind: 'refused', message: unsupportedArchiveMessage(file.name) });
+    } else if (oversize !== undefined) {
+      reset({ kind: 'refused', message: oversize });
+    } else {
+      reset({ kind: 'archive', file, plan });
+    }
     // 同一份文件连挑两次要能触发第二次 change：不清值的话浏览器认为没变化。
     if (inputRef.current !== null) {
       inputRef.current.value = '';
@@ -76,11 +92,39 @@ export function SkillInstaller(props: {
     const source = await pickFolderPath(window);
     // 取消了就什么都不动：留下一个空的待装项比没反应更糟。
     if (source !== undefined && source !== '') {
-      reset({ kind: 'folder', source });
+      reset({ kind: 'path', source });
     }
   };
 
-  const clash = pick?.kind === 'archive' && pick.plan.clash;
+  /**
+   * **有原生对话框就拿路径，没有才退回 `<input type="file">`。**
+   *
+   * 拿到路径之后内容一个字节都不进内存——而回退那条要把整份包读出来做 base64
+   * （+37%）再走控制面，实测在那条路上撞过两处毛病（单帧不受上限约束、接收 O(n²)）。
+   *
+   * 完整路径可以**直接**交给 `archivePlanOf`：它内部的 `archiveBaseName` 本来就剥
+   * 两种分隔符，Windows 的 `C:\…\charts.zip` 与 POSIX 的都算得出 `charts`。
+   */
+  const takeArchive = async (): Promise<void> => {
+    const picked = await pickArchivePath(window);
+    if (picked.kind === 'cancelled') {
+      return;
+    }
+    if (picked.kind === 'unsupported') {
+      inputRef.current?.click();
+      return;
+    }
+    const plan = archivePlanOf(picked.path, props.installed);
+    reset(
+      plan === undefined
+        ? { kind: 'refused', message: unsupportedArchiveMessage(picked.path) }
+        : { kind: 'path', source: picked.path, plan },
+    );
+  };
+
+  const clash =
+    (pick?.kind === 'archive' && pick.plan.clash) ||
+    (pick?.kind === 'path' && pick.plan?.clash === true);
   const blocked = pick === undefined || pick.kind === 'refused' || busy || (clash && !overwrite);
 
   const install = async (): Promise<void> => {
@@ -141,7 +185,7 @@ export function SkillInstaller(props: {
             data-skill-pick-archive="true"
             icon={<Upload size={15} />}
             onClick={() => {
-              inputRef.current?.click();
+              void takeArchive();
             }}
           >
             选择压缩包
@@ -166,7 +210,7 @@ export function SkillInstaller(props: {
                 setOverwrite(event.target.checked);
               }}
             >
-              覆盖已经装过的同名技能（原来那份会被替换掉，且不可撤销）
+              覆盖已安装的同名技能（原有内容将被替换，且不可撤销）
             </Checkbox>
           </div>
         ) : null}
@@ -204,17 +248,19 @@ function PickSummary(props: { pick: Pick | undefined }) {
       <Alert type="error" showIcon data-skill-install-refused={pick.message} title={pick.message} />
     );
   }
-  if (pick.kind === 'folder') {
+  if (pick.kind === 'path') {
     return (
       <p className={styles.summary} data-skill-install-source={pick.source}>
-        <span className={styles.label}>来源目录</span>
-        <code className={styles.value}>{pick.source}</code>
+        {/* 压缩包算得出会装成什么名字，目录算不出——不打开看不知道里面有几份。 */}
+        <span className={styles.label}>{pick.plan === undefined ? '来源目录' : '将安装为'}</span>
+        <code className={styles.value}>{pick.plan?.skillName ?? pick.source}</code>
+        {pick.plan === undefined ? null : <span className={styles.label}>{pick.source}</span>}
       </p>
     );
   }
   return (
     <p className={styles.summary} data-skill-install-preview={pick.plan.skillName}>
-      <span className={styles.label}>将装成</span>
+      <span className={styles.label}>将安装为</span>
       <code className={styles.value}>{pick.plan.skillName}</code>
       <span className={styles.label}>{pick.file.name}</span>
     </p>
@@ -256,8 +302,9 @@ async function requestOf(
   pick: Exclude<Pick, { kind: 'refused' }>,
   force: boolean,
 ): Promise<Parameters<InstallSkill>[0]> {
-  if (pick.kind === 'folder') {
-    return { kind: 'folder', source: pick.source, force };
+  if (pick.kind === 'path') {
+    // 有路径就把路径交出去：内容一个字节都不进内存，与包多大无关。
+    return { kind: 'path', source: pick.source, force };
   }
   const base64Bytes = await readFileBase64(pick.file);
   if (base64Bytes === undefined) {
@@ -269,5 +316,7 @@ async function requestOf(
 /** 失败的消息**原样**取出来：那句话是写给用户的，包一层通用话等于把它删掉。 */
 function messageOf(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
-  return message === '' ? '安装失败，宿主未说明原因。' : message;
+  return message === ''
+    ? '安装失败，后台服务未说明原因。请确认所选内容是一个完整的技能包，然后重试。'
+    : message;
 }

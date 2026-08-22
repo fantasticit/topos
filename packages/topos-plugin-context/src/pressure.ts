@@ -51,6 +51,11 @@ import {
 } from '@topos/core';
 
 import { estimateContextTokens, type EstimatableMessage } from './estimate.js';
+import {
+  LIMIT_CONTRADICTED_CODE,
+  limitContradictionMessage,
+  type LimitContradiction,
+} from './limit-sanity.js';
 
 /**
  * 缺省阈值：用满八成就提醒。
@@ -119,6 +124,13 @@ export interface ContextPressureOptions {
    * 保证相等——本步刚认领的输入正是从这条缝里漏掉的。
    */
   readonly history?: PressureHistorySource | undefined;
+  /**
+   * 问一句「上面那个上限是不是已经被端点证伪了」。**不给即不检查**（降级明确）。
+   *
+   * 做成回调而不是让本模块自己去读日志：这一层拿的是拦截点载荷，它既没有 `SessionLog`
+   * 也不该有——判定住在 `limit-sanity.ts`，接线由组合根做（`register.ts`）。
+   */
+  readonly contradiction?: (() => Promise<LimitContradiction | undefined>) | undefined;
 }
 
 interface Threshold {
@@ -166,6 +178,11 @@ export function attachContextPressure(options: ContextPressureOptions): Disposer
   const thresholds = validate(options);
   /** 每个会话已经提醒到哪一档（比例）。见文件头「为什么要去抖」。 */
   const watermarks = new Map<SessionId, number>();
+  /**
+   * 已经说过"上限填错了"的会话。**一条会话只说一次**：那个数字不会自己变好，
+   * 每一步重复一遍只会把它自己也变成噪音——而这条恰恰是要用户去动手改的。
+   */
+  const contradicted = new Set<SessionId>();
 
   const notifyFailure = (error: unknown): void => {
     const message = error instanceof Error ? error.message : String(error);
@@ -178,6 +195,29 @@ export function attachContextPressure(options: ContextPressureOptions): Disposer
   };
 
   const check = async (payload: RequestPayload): Promise<void> => {
+    /*
+     * **上限已经被端点证伪时，这条提醒本身就是假的。**
+     *
+     * 端点成功吃下去过的输入 token 数不可能超过它真实的窗口，所以"实测 > 配置"
+     * 一定意味着配置填小了。照那个数喊"接近上限"，用户得到的是每一步一条误报，
+     * 而真实窗口还空着 99%——实测那次差了一百倍（填 10000，真实 1,048,576）。
+     *
+     * 换成一条**说得出为什么、也说得出去哪儿改**的话，并且不再发常规提醒：
+     * 两条一起发的话，用户先读到的仍是那个错的余量数字。
+     */
+    const contradiction = await (options.contradiction ?? (async () => undefined))();
+    if (contradiction !== undefined) {
+      if (!contradicted.has(payload.sessionId)) {
+        contradicted.add(payload.sessionId);
+        options.emit({
+          type: 'notice',
+          level: 'warn',
+          code: LIMIT_CONTRADICTED_CODE,
+          message: limitContradictionMessage(contradiction),
+        });
+      }
+      return;
+    }
     const messages = await (options.history ?? ((at: RequestPayload) => at.messages))(payload);
     const estimate = estimateContextTokens(messages);
     const crossed = crossedBy(estimate.estimatedTokens, thresholds);

@@ -86,6 +86,11 @@ describe('记忆提示词节', () => {
 
     expect(closed.sections.map((one) => one.id)).not.toContain('memory');
     expect(opened.sections.map((one) => one.id)).toContain('memory');
-    expect(opened.text).toContain('memory_remove');
+    /*
+     * **判据换过一次**：此前断的是 `memory_remove`，而那件工具自己的描述、以及每次
+     * 注入的那段包裹文本，都已经逐字讲过「先删旧的再写新的」。这一节现在只剩两头
+     * 主动性——查与写，而检索那一头是它唯一点得到名的工具。
+     */
+    expect(opened.text).toContain('memory_search');
   });
 });

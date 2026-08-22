@@ -282,6 +282,7 @@ describe('成员装不上子代理工具面', () => {
         begin: () => ({ signal: new AbortController().signal, settle: () => {} }),
       } as never,
       inheritedTools: createAgent(fixture.run, leader as never).tools,
+      experts: fixture.run.session.workspace.experts,
     });
     const names = createAgent(fixture.run, derived).tools.map((tool) => tool.name);
 
@@ -317,6 +318,7 @@ describe('成员装不上子代理工具面', () => {
         begin: () => ({ signal: new AbortController().signal, settle: () => {} }),
       } as never,
       inheritedTools: [],
+      experts: fixture.run.session.workspace.experts,
     });
 
     // 防空头支票：团长那一份**确实配了**子代理，禁令要挡的正是它。

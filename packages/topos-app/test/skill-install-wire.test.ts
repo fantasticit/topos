@@ -94,7 +94,7 @@ describe('绑好工作区的那一层也接上了', () => {
       base64Bytes: 'YWJj',
       force: false,
     });
-    await actions.installSkill({ kind: 'folder', source: '/tmp/技能', force: true });
+    await actions.installSkill({ kind: 'path', source: '/tmp/技能', force: true });
     expect(host.calls.map((one) => one.method)).toEqual([
       'skill.install-archive',
       'skill.list',

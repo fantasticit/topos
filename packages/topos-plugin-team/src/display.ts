@@ -78,19 +78,29 @@ function memberRowOf(
 }
 
 /**
- * 主理人那一行。他在配置里只有一个专家名，因此人名与职业**只能来自那位专家**；
- * 递不进专家展示面时回退到标识本身——与界面上「认不出的原样显示标识」同一条纪律，
- * 硬造一个中文名比露出标识更糟。
+ * 主理人那一行。**三级回退，顺序即裁决**：
+ *
+ *  1. **配置自己写的那两栏**（`leaderDisplayName` / `leaderProfession`）。专家团包
+ *     的清单里就有它们（`members[]` 里 `role: lead` 那一行），这是最准的一份；
+ *  2. **他用的那个专家的展示面**。`TEAM.md` 那一路只有这一条路——团长在那份文法里
+ *     只有一个专家名，没有他自己的方括号；
+ *  3. **标识本身**。与界面上「认不出的原样显示标识」同一条纪律——硬造一个中文名
+ *     比露出标识更糟。
+ *
+ * 顺序不能倒过来：专家那一份是"这个能力叫什么"，配置这一份是"这个团里这个人是谁"，
+ * 后者更具体。倒过来的现象是团队详情最上面那一行写着专家的通用职业，而清单里
+ * 明明写着他的人名。
  */
 function leaderRowOf(
-  leader: ExpertName,
+  config: TeamConfig,
   experts: ExpertDisplayLookup | undefined,
 ): TeamMemberDisplay {
+  const leader = config.leader;
   const expert = experts?.get(leader);
-  const profession = expert?.profession ?? leader;
+  const profession = config.leaderProfession ?? expert?.profession ?? leader;
   const avatar = expert?.avatar;
   return Object.freeze({
-    displayName: expert?.displayName ?? profession,
+    displayName: config.leaderDisplayName ?? expert?.displayName ?? profession,
     expert: leader,
     name: leader,
     profession,
@@ -112,7 +122,7 @@ export function teamDisplayOf(config: TeamConfig, experts?: ExpertDisplayLookup)
     displayDescription: config.displayDescription ?? config.description,
     displayName: config.displayName ?? config.name,
     members: Object.freeze([
-      leaderRowOf(config.leader, experts),
+      leaderRowOf(config, experts),
       ...config.members.map((member) => memberRowOf(member, experts)),
     ]),
     name: config.name,

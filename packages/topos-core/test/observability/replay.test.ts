@@ -418,6 +418,37 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     });
   });
 
+  /**
+   * **扩展事件要把信封里那个类型带出来。**
+   *
+   * `type` 对这一支恒等于字符串 `extension`——十个能力块落下的每一条都长成同一个样子。
+   * 只带 `type` 的后果实测过：宿主的 `summon.selected`（「这段对话中途换过人吗」，
+   * 那条事件的读者本来就是人）在回放页上显示成「未知记录类型 extension」，
+   * 与另外九个能力块的记录**逐字相同**，排障的人一条都分不出来。
+   *
+   * `extType` 才是投影键（`session/model-visible.ts` 就按它分发），因此它也是
+   * 这一档唯一说得出「这是谁落的哪一件事」的那一栏。载荷仍然不带：core 一个字段
+   * 都不认识它，摊开来只会把一份别人的私有结构印在这一页上。
+   */
+  it('扩展事件走 other 那一档时带得出 extType——十个能力块不再长成同一条', () => {
+    const records = log(
+      runModel('r1', 'gpt-5'),
+      {
+        type: 'extension',
+        extType: 'summon.selected',
+        payload: { summoned: { kind: 'expert', id: 'ui-designer' } },
+      },
+      runSettled({ runId: 'r1' }),
+    );
+
+    expect(entryAt(runAt(records, 0), 0)).toEqual({
+      kind: 'other',
+      seq: 2,
+      eventType: 'extension',
+      extType: 'summon.selected',
+    });
+  });
+
   it('各类消息的正文与要点都带得出来', () => {
     const records = log(
       runModel('r1', 'gpt-5'),

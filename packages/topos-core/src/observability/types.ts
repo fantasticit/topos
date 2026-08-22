@@ -126,6 +126,19 @@ export interface SessionStats {
    */
   readonly calendar: CountMap;
   /**
+   * 日键 → 那天烧掉多少 token（进 + 出，不含缓存读写）。
+   *
+   * **与 `calendar` 是两个问题，不是同一条时间轴的两个来源**：那条问"哪天开过工"
+   * （只认轮次留痕，D0 说的就是它），这条问"哪天烧得多"。界面上的用量热力图要的
+   * 是后者——一天开十轮小问答与一天跑一次长任务，轮次一样而 token 差两个数量级。
+   *
+   * 单一来源仍然成立：只由 `run.settled` 填，别的事件哪怕带了 `at` 也不进。
+   *
+   * **不含缓存读写**：那两笔的计价与"这天干了多少活"不是一回事，混进来会让一天
+   * 反复命中缓存的会话看起来像烧了很多。要看它们各自有 `TokenStats` 那几栏。
+   */
+  readonly tokenCalendar: CountMap;
+  /**
    * 最长连续活跃天数。
    *
    * **从 `calendar` 现算，不是折叠时累积的一个数**。这是 `mergeStats` 可结合的关键：
@@ -458,7 +471,22 @@ export type ReplayEntry =
       readonly code?: ToolErrorCode;
       readonly outputChars: number;
     })
-  | (ReplayEntryBase & { readonly kind: 'other'; readonly eventType: SessionEventType });
+  | (ReplayEntryBase & {
+      readonly kind: 'other';
+      readonly eventType: SessionEventType;
+      /**
+       * 扩展事件信封里那个类型（形如 `<pluginId>.<name>`）。**只有 `extension` 那一支有。**
+       *
+       * 没有它的话，十个能力块落下的每一条在这一页上都长成同一句「未知记录类型
+       * extension」——`eventType` 对这一支恒等于字符串 `extension`，而那是信封的名字，
+       * 不是那件事的名字。宿主的 `summon.selected` 头注释写着「这条事件的读者是人——
+       * 排障的人问『这段对话中途换过人吗』」，而没有这一栏他一条都分不出来。
+       *
+       * **载荷仍然不带**：core 一个字段都不认识它（那正是逃生舱的定义），
+       * 摊开来只会把一份别人的私有结构原样印在这一页上。
+       */
+      readonly extType?: string;
+    });
 
 /**
  * 一次运行在回放里的样子。**主分组是运行，不是轮次**——日常说的「一轮对话」

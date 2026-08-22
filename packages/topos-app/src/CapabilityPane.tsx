@@ -1,9 +1,9 @@
-import { Button, Card, Tooltip } from 'antd';
+import { Button, Card, Select, Tooltip } from 'antd';
 import { Blocks, Lock } from 'lucide-react';
 
 import { toneOfName } from './agent-identity.js';
 import { capabilityBlockLabelOf } from './capability-commands.js';
-import type { CapabilityRow } from './live-state.js';
+import type { CapabilityModelBinding, CapabilityRow, ListedModel } from './live-state.js';
 import grid from './app-panes.module.css';
 import styles from './capability-pane.module.css';
 
@@ -29,6 +29,13 @@ import styles from './capability-pane.module.css';
 export function CapabilityPane(props: {
   capabilities: readonly CapabilityRow[];
   onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  /**
+   * 可选的模型档案。**卡片上那个下拉的候选就是它**，与「设置 → 模型」那一屏读的是
+   * 同一份清单（`model.list`，不带密钥）。
+   */
+  models?: readonly ListedModel[] | undefined;
+  /** 给一块能力指派（或取消指派）模型。**不给即只显示不给改**。 */
+  onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
 }) {
   return (
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
@@ -37,7 +44,9 @@ export function CapabilityPane(props: {
           <CapabilityCard
             key={block.id}
             block={block}
+            models={props.models ?? []}
             {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
+            {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
           />
         ))}
       </div>
@@ -47,7 +56,9 @@ export function CapabilityPane(props: {
 
 function CapabilityCard(props: {
   block: CapabilityRow;
+  models: readonly ListedModel[];
   onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
+  onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
 }) {
   const { block } = props;
   return (
@@ -74,6 +85,11 @@ function CapabilityCard(props: {
           <CapabilityBadge block={block} />
         </header>
         <CapabilityReason block={block} />
+        <CapabilityModels
+          block={block}
+          models={props.models}
+          {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
+        />
         <CapabilityActions
           block={block}
           {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
@@ -83,18 +99,28 @@ function CapabilityCard(props: {
   );
 }
 
-/** 两档：这一轮装着（绿）、这一轮不装（中性）。**没有第三档**——它不会"坏掉"。 */
+/**
+ * 两档：已启用（绿）、已停用（中性）。**没有第三档**——它不会"坏掉"。
+ *
+ * **措辞必须时态中性。** 这一栏的数据源是 `capability.list` → `capabilityStatesOf`，
+ * 读的是**刚落盘的那份偏好**，而装配在下一次运行时才读同一份文档。因此它表达的是
+ * 「设置成了什么」，不是「这一轮在跑什么」。
+ *
+ * 曾经写成「本轮已启用 / 本轮未启用」——用户点一下停用，徽章当场变成「本轮未启用」，
+ * 而同一张卡下方那句摘要写着「本轮的装配不会中途改变」：**两句话互相否定，且徽章
+ * 那句是假的**（当前运行仍然装着它）。时机由下方那句独家负责讲，徽章不掺和。
+ */
 function CapabilityBadge(props: { block: CapabilityRow }) {
   if (props.block.enabled) {
     return (
       <span className={styles.badge} data-tone="green">
-        已装上
+        已启用
       </span>
     );
   }
   return (
     <span className={styles.badge} data-tone="slate">
-      下轮不装
+      已停用
     </span>
   );
 }
@@ -104,8 +130,8 @@ function CapabilityBadge(props: { block: CapabilityRow }) {
  * 一个点不动的开关而没有理由，用户只会以为界面坏了。
  *
  * 第四条（`needsConfig`）与前三条问的不是同一件事：那三条答"这一格为什么拨不动 /
- * 为什么是关的"，它答"**拨到开了，为什么还是没生效**"。视觉这一块的工具由模型档案
- * 决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
+ * 为什么是关的"，它答"**拨到开了，为什么还是没生效**"。要模型的那几块由下面那栏
+ * 下拉决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
  * 最容易让人以为坏掉的状态。
  */
 function CapabilityReason(props: { block: CapabilityRow }) {
@@ -123,19 +149,95 @@ function CapabilityReason(props: { block: CapabilityRow }) {
   if (block.lockedBy !== undefined) {
     return (
       <p className={styles.summary}>
-        <Lock size={12} /> 这一档由环境变量 <code>{block.lockedBy}</code> 决定，界面改不了。
+        <Lock size={12} /> 此项由环境变量 <code>{block.lockedBy}</code> 控制，无法在界面中更改。
       </p>
     );
   }
   if (block.blockedBy !== undefined) {
     return (
       <p className={styles.summary}>
-        它的地基 <code>{capabilityBlockLabelOf(block.blockedBy)}</code>{' '}
-        关着，因此这一轮也不装；把地基开回来它就回来。
+        此项依赖「<code>{capabilityBlockLabelOf(block.blockedBy)}</code>
+        」，而后者当前未启用，因此本轮不会装载。在本页启用「
+        {capabilityBlockLabelOf(block.blockedBy)}」后，此项将随之恢复。
       </p>
     );
   }
-  return <p className={styles.summary}>改动在下一次运行生效，这一轮的装配不会中途变。</p>;
+  return <p className={styles.summary}>更改将在下一次运行时生效，本轮的装配不会中途改变。</p>;
+}
+
+/**
+ * **这一块要用哪个模型。**
+ *
+ * 这一栏就是「插件要用的模型，配置跟着插件走」那句话的落点。它从前在「设置 → 模型」
+ * 那一屏上——每张模型档案卡右下角两枚图标（「设为视觉模型」「设为生图模型」）。
+ * 那种画法把一条**指派**画成了档案的属性，后果有两层：设置页要认识每一块用模型的
+ * 能力（再来一块就再加两枚图标），而用户要在两个页面之间来回。
+ *
+ * **一块能力声明了几个槽就摆几个下拉**，这里不认识「图像」这两个字——槽是宿主从
+ * 插件包里读出来的（`capability.list` 的 `models`）。
+ *
+ * **没有槽的块整栏不出现**，不是摆一个空的：那一栏对它们没有任何意义。
+ */
+function CapabilityModels(props: {
+  block: CapabilityRow;
+  models: readonly ListedModel[];
+  onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
+}) {
+  const slots = props.block.models ?? [];
+  if (slots.length === 0) {
+    return null;
+  }
+  return (
+    <div className={styles.models} data-capability-models={props.block.id}>
+      {slots.map((slot) => (
+        <ModelSlot
+          key={slot.key}
+          blockId={props.block.id}
+          slot={slot}
+          models={props.models}
+          {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * 一格模型槽。
+ *
+ * **清得掉**（`allowClear`）：指派是一次授权——把图发给谁、由谁为一次生成计费——
+ * 用户必须收得回。只能设不能取消的开关，用户第一次点下去就再也回不到"没配过"。
+ *
+ * **一个档案都没有时照样摆这个下拉，但摆得出为什么是空的**：空态那句话指向添加档案的
+ * 地方。换成"干脆不摆"的话，用户在这张卡上看到的是一句"还差一件配置"和一片空白。
+ */
+function ModelSlot(props: {
+  blockId: string;
+  slot: CapabilityModelBinding;
+  models: readonly ListedModel[];
+  onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
+}) {
+  const { slot, onSetModel } = props;
+  return (
+    <label className={styles.slot} data-capability-model-slot={slot.key}>
+      <span className={styles.slotLabel}>{slot.label}</span>
+      <Select
+        size="small"
+        allowClear
+        disabled={onSetModel === undefined}
+        placeholder="选择一个模型档案"
+        notFoundContent="尚无模型档案。请先在「设置 → 模型」中添加。"
+        data-capability-model-select={slot.key}
+        data-capability-model-current={slot.profileId ?? ''}
+        value={slot.profileId ?? undefined}
+        options={props.models.map((one) => ({ value: one.id, label: one.displayName }))}
+        onChange={(value: string | undefined) => {
+          onSetModel?.(props.blockId, slot.key, value ?? null);
+        }}
+      />
+      {slot.hint === undefined ? null : <span className={styles.slotHint}>{slot.hint}</span>}
+    </label>
+  );
 }
 
 /**

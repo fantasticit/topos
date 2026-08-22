@@ -22,7 +22,7 @@ const ALWAYS_ON = ['identity', 'loop', 'tools', 'errors', 'workspace', 'safety',
 function assembleContext(workspaceRoot: string) {
   return {
     flags: promptFlagsOf({ tools: [] }),
-    vars: { workspaceRoot, runtimeInventory: '- node：/usr/bin/node' },
+    vars: { workspaceRoot, runtimeInventory: '- node：/usr/bin/node', today: '2026-08-22' },
   };
 }
 

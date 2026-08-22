@@ -17,7 +17,7 @@ import {
   writeSkill,
   writeWorkflow,
 } from './assets.js';
-import { HostError, isHostError } from './errors.js';
+import { failWorkspace, HostError, isHostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import {
   asRecord,
@@ -45,10 +45,10 @@ import { approveKernelPlugin, listKernelPlugins } from './kernel-trust.js';
 import { saveUploadFor } from './uploads.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
-import { readImageGenId, readVisionId, setImageGenModel, setVisionModel } from './vision.js';
 import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
+import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
@@ -109,7 +109,7 @@ const METHODS: Record<string, MethodHandler> = {
    * 不会去设环境变量，那等于这个功能永远不发生。搬进桌面配置之后读那一侧不必再加
    * 方法：`desktop.settings` 回的就是整份 `DesktopConfig`，这一格跟着一起出去。
    *
-   * 与 `model.set-vision` 同一条路子直接写盘，不经 `ToposHost` 的方法：那份文件
+   * 与 `capability.set-model` 同一条路子直接写盘，不经 `ToposHost` 的方法：那份文件
    * 已经顶到有效行上限，而这一下没有任何只有宿主实例才知道的东西。
    */
   'desktop.remember-auto-compact': (host, params) => rememberAutoCompact(host, params),
@@ -131,26 +131,12 @@ const METHODS: Record<string, MethodHandler> = {
     host.upsertModel(profileFromParams(params), optionalString(params, 'apiKey')),
   'model.select': (host, params) => host.selectModel(requiredString(params, 'profileId')),
   /*
-   * 视觉模型**单独指定**：它是另一次外发（把哪张截图发给谁），不该跟着主力模型走。
-   * 读写分成两个方法，是因为界面上它是一格独立的设置，不是模型清单的一个字段。
-   */
-  'model.vision': async (host) => ({ visionId: await readVisionId(host.process.docs) }),
-  'model.set-vision': async (host, params) => {
-    const raw = optionalString(params, 'profileId');
-    await setVisionModel(host.process.docs, raw ?? null);
-    return { visionId: raw ?? null };
-  },
-  /*
-   * 生图模型是**并列的第二格**，不是视觉那格的别名：能识图的模型一般也能生图不成立
-   * （Claude 全系不生图；GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点）。
-   * 合成一格的后果是设置页显示「已配置」，而第一次生图返回 404。
-   */
-  'model.image-gen': async (host) => ({ imageGenId: await readImageGenId(host.process.docs) }),
-  'model.set-image-gen': async (host, params) => {
-    const raw = optionalString(params, 'profileId');
-    await setImageGenModel(host.process.docs, raw ?? null);
-    return { imageGenId: raw ?? null };
-  },
+   * **这里从前有四条 `model.vision` / `model.set-vision` / `model.image-gen` /
+   * `model.set-image-gen`。它们没了，换成了 `capability.set-model`。**
+   *
+   * 那四条把「哪一块能力用哪个模型」做成了**主模型配置的两个具名字段**，于是 core 的
+   * 模型档案结构里写着某个插件的名字，而第三方插件想要一个自己的模型时唯一的路是
+   * 回来改 core。现在那条指派住在通用绑定表里，键由声明它的那个包拥有。
   /*
    * **不留一个半吊子的关停。**
    *
@@ -213,7 +199,14 @@ const METHODS: Record<string, MethodHandler> = {
    * ——拨一个能力块是可来回拨的偏好（下次运行生效），批一个内核插件是一次不可逆的
    * 授信（当场 `import`，而 ESM 没有卸载）。理由写在 `capability-rpc.ts` 的文件头。
    */
-  ...bindMethods(['capability.list', 'capability.set'], handleCapability),
+  /*
+   * 能力块三条：列出来、拨一下、**给它指派一个模型**。
+   *
+   * 第三条是「插件要用的模型，配置跟着插件走」的落点：它不认识「图像」这两个字，
+   * 只认识「哪一块、哪一格槽、指到哪个档案」——因此再来一块要模型的能力时，
+   * 这里一行都不用改。
+   */
+  ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
   /*
    * 可观测性四件套（`topos-observability` §8）。
    *
@@ -240,6 +233,18 @@ const METHODS: Record<string, MethodHandler> = {
     ['team.list', 'team.current', 'team.select', 'team.read', 'team.blackboard.read'],
     handleTeam,
   ),
+  /*
+   * **召唤四条**（`topos-expert-market` 第 8 步）：列出可召唤的 / 召唤一个 /
+   * 取消召唤 / 读当前带着谁。
+   *
+   * 与 `team.*` 并存而不是替掉它：那一批今天的语义是"这一段带哪个团队"，回的是
+   * 一个团队名；召唤多出来的那半件事（带着一位**专家**说话）它说不出口，而硬塞进
+   * 同一个字段的后果是旧界面拿一个专家名去 `team.read`，画出一张打不开的卡。
+   *
+   * 两批方法读写的是**同一个会话字段**（`session-team.ts` 那个判别联合），因此
+   * 它们不可能给出互相矛盾的答案——互斥是那个字段只有一个位置，不是两处各判一次。
+   */
+  ...bindMethods(SUMMON_METHODS, handleSummon),
   /*
    * 装一份技能。**两条来路，一个落点**（`<AGENT_HOME>/skills`，见 `skill-install-rpc.ts`）。
    *
@@ -292,12 +297,30 @@ async function handle(host: ToposHost, method: string, rawParams: unknown): Prom
   return run(host, params);
 }
 
+/**
+ * 新建一个工作空间。
+ *
+ * **`root` 这一格必须往下送**：它是用户在系统选择器里挑的那个文件夹。此前这里只读
+ * `workspaceId` 与 `name`，`root` 一路是 `undefined`，于是落点退回 `~/topos/<id>`
+ * ——实测形态是用户在 Windows 上挑了 D 盘一个目录，产物仍旧写进
+ * `C:\\Users\\<他>\\topos\\<id>`。
+ *
+ * 库那一层（`ToposHost.createWorkspace` 的第三个入参、`composition/workspace.ts`
+ * 的落点登记表）一直是齐的，**断的只有这一格**。
+ *
+ * `name` 与 `root` 各自可缺：`exactOptionalPropertyTypes` 下可选参数不收显式
+ * `undefined`，所以按实际给了哪几个分别调用，而不是传一串 undefined 下去。
+ */
 function createWorkspaceFrom(
   host: ToposHost,
   params: Record<string, unknown>,
 ): Promise<{ id: string; name: string }> {
   const workspaceId = requiredString(params, 'workspaceId');
   const name = optionalString(params, 'name');
+  const root = optionalString(params, 'root');
+  if (root !== undefined) {
+    return host.createWorkspace(workspaceId, name ?? workspaceId, root);
+  }
   return name === undefined
     ? host.createWorkspace(workspaceId)
     : host.createWorkspace(workspaceId, name);
@@ -502,7 +525,16 @@ async function handleAsset(
   if (action === 'read') {
     const body = await loadAsset(workspace, kind, name);
     if (body === null) {
-      throw new HostError('ASSET_MISSING', `资产不存在：${kind} / ${name}`);
+      /*
+       * 三段式（`rules/user-facing-copy.md`）。此前这里只有第一段，而且把 `kind`
+       * 这个内部键原样抛给了用户——屏幕上是「资产不存在：skill / research」，
+       * 一半中文一半代码。
+       */
+      throw new HostError(
+        'ASSET_MISSING',
+        `找不到名为 ${name} 的${assetKindLabelOf(kind)}，无法打开它的正文。` +
+          '它可能已被删除或改名。请返回列表刷新后重新选择。',
+      );
     }
     return { name, body };
   }
@@ -549,6 +581,23 @@ async function describedList(source: {
       return description === undefined ? { name } : { name, description };
     }),
   );
+}
+
+/**
+ * 资产种类的**中文名**。`skill` / `expert` / `workflow` 是路由键，不是产品词汇
+ * （`rules/user-facing-copy.md` 第一条禁令）。
+ *
+ * 认不出的落回「资产」而不是原样吐那个键：这条路由只有这三种，多出第四种时用户读到
+ * 一个笼统但读得懂的词，比读到一个英文标识强。
+ */
+function assetKindLabelOf(kind: string): string {
+  if (kind === 'skill') {
+    return '技能';
+  }
+  if (kind === 'expert') {
+    return '专家';
+  }
+  return kind === 'workflow' ? '流程' : '资产';
 }
 
 /** 按种类取正文。**三者共用同一批来源**，与模型看到的是同一份。 */
@@ -664,10 +713,6 @@ function storedSkinOf(params: Record<string, unknown>): StoredSkin {
 function foldOptionsOf(params: Record<string, unknown>): { timeZoneOffsetMinutes?: number } {
   const offset = params.timeZoneOffsetMinutes;
   return typeof offset === 'number' ? { timeZoneOffsetMinutes: offset } : {};
-}
-
-function failWorkspace(): never {
-  throw new HostError('NO_WORKSPACE', '没有选中的工作区。');
 }
 
 function failure(id: string | number | null, error: unknown): JsonRpcResponse {

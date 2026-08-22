@@ -103,9 +103,22 @@
   width: 100%;
 }
 
+/*
+ * 起始页那一档：输入框居中。
+ *
+ * **`flex-direction` 这一句不是可选的。** 这一层不只装着输入框，还装着发不出去时
+ * 那句话（`SubmitError`）——缺省的 `row` 把两者排成了同一行的两个 flex item：
+ * 报错挤在输入框左边，各占半屏。
+ *
+ * 对话中那一档（`.dockBottom`）没有这个毛病，因为它压根不是 flex，走的是普通
+ * 块级流——所以这个错位只在起始页出现，而起始页恰恰是召唤失败最常发生的地方。
+ *
+ * 竖排之后水平居中要换成 `align-items`：`justify-content` 在 column 里管的是纵轴。
+ */
 .dockCenter {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
 }
 
 .dockBottom {
@@ -138,4 +151,18 @@
 /* 发不出去的那句话，摆在输入框上方——用户刚动作完，眼睛就在这儿。 */
 .submitError {
   margin-bottom: 8px;
+}
+
+/*
+ * 起始页那一档要**与输入框同宽**，否则竖排之后它会收缩到文案宽度——一句长报错
+ * 比输入框还宽，一句短的又窄一截，两种都读成"这块东西不属于下面那个框"。
+ *
+ * 只约束这一档：对话中那一档（`.dockBottom`）不是 flex，错误卡本来就是全宽的块，
+ * 在那里写死 720px 反而会让它凭空缩窄一块、还靠到左边去。
+ *
+ * 720 这个数与 `app-composer.module.css` 的 `.stack` 是同一个约定，改一处要连带
+ * 改另一处——它们对齐的正是同一条边。
+ */
+.dockCenter .submitError {
+  width: min(720px, 100%);
 }

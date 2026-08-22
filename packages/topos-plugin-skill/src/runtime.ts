@@ -42,8 +42,8 @@ export const SKILL_CONFIG_KEY = 'topos.skill';
 /** 技能那一节提示词的装配标志名（`56-skills.md` 的 `when`）。 */
 export const SKILL_PROMPT_FLAG = 'skills';
 
-/** 技能清单那个模板变量的名字（`56-skills.md` 里插值到的就是它）。 */
-export const SKILL_CATALOG_VAR = 'skillCatalog';
+/** 技能规模那个模板变量的名字（`56-skills.md` 里插值到的就是它）。 */
+export const SKILL_ROSTER_VAR = 'skillRoster';
 
 export interface SkillRuntimeConfig {
   /**
@@ -156,17 +156,26 @@ export function skillPromptFlags(config: SkillHostConfig): Readonly<Record<strin
 }
 
 /**
- * 技能清单那个模板变量的唯一产出处，走 `promptContext.vars` 递进去。
+ * 技能**规模**那个模板变量的唯一产出处，走 `promptContext.vars` 递进去。
  *
- * 它此前在 core 的 `PROMPT_VAR_NAMES` 闭集里，而唯一插值到它的 `56-skills.md`
- * 随本包走了——闭集的判据是"core 自己 `prompts/` 里插值到的那些"，节走了变量就必须
- * 跟着走，否则核心那份兜底值会**压掉**这里递进来的真值（现象是"装了技能，提示词里
- * 那份清单永远是空的"，零报错）。
+ * ## 为什么是一个数，而不是那份清单
+ *
+ * 这里从前递的是 `skillCatalogOf(...)` 的整份输出——名字连描述逐条列出，实测包自带
+ * 那批吐 **2,287 字符**，整份进系统提示词，也就是**每一轮请求都发**。判据是：
+ * **提示词里只留「不知道就会做错事」的策略，「有什么可用」一律改成按需检索。**
+ * 清单改由 `Skill`（不给 `name`）按需取。
+ *
+ * ## 为什么还要报数
+ *
+ * 撤掉清单唯一真正的代价是"模型压根不去查"。一句不带数量、不带入口的指针等于没有。
+ * 那一节留下的话因此必须同时说得出**有多少份**与**用哪个工具查**，各有一条用例钉着。
  *
  * **兜底留在这里**：`renderTemplate` 对缺变量是抛错，而调用 `assembleAgentPrompt`
- * 的路径不止组合根一条。兜底的措辞说的是**状态本身**，不是一句空话。
+ * 的路径不止组合根一条。兜底说的是**状态本身**，不是编一个数字——「本次装配没有报数」
+ * 与「有 0 份技能」是两件事，而后者会让模型直接放弃去查。
  */
-export function skillPromptVars(catalog?: string): Readonly<Record<string, string>> {
-  // `??` 而不是 `||`：调用方显式给的空串是它的决定，兜底不该把它顶掉。
-  return { [SKILL_CATALOG_VAR]: catalog ?? '（本次装配没有提供技能清单。）' };
+export function skillPromptVars(skillCount?: number): Readonly<Record<string, string>> {
+  return {
+    [SKILL_ROSTER_VAR]: skillCount === undefined ? '本次装配没有报数' : `${String(skillCount)} 份`,
+  };
 }

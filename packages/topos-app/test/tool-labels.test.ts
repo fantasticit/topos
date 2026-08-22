@@ -77,7 +77,7 @@ function toolNamesIn(dir: string): readonly string[] {
       names.add(match[1] as string);
     }
     /*
-     * **工具名写成常量、再由 `name:` 引用**的那一种（`@topos/plugin-vision` 用的就是它）。
+     * **工具名写成常量、再由 `name:` 引用**的那一种（图像那两个包用的就是它）。
      *
      * 只认字面量会**漏**而不是红——那正是这条用例最该防的形态：漏掉一整棵源码树，
      * 判据静静缩水，而屏幕上那些工具照样显示成裸名加兜底扳手。实测就是这么发现

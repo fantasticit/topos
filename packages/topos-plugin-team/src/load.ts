@@ -10,7 +10,7 @@
  */
 import { resolveExpert, type ExpertSource } from '@topos/core';
 
-import { assertTeamExpertsExist, parseTeamConfig } from './parse.js';
+import { assertTeamExpertsExist } from './parse.js';
 import type { TeamConfig, TeamName, TeamSource } from './types.js';
 
 export interface TeamLoadOptions {
@@ -48,15 +48,14 @@ export class TeamCompositionError extends Error {
  * 而它买到的是「配置错误一律在召集时暴露」这条性质。
  */
 export async function loadTeam(name: TeamName, options: TeamLoadOptions): Promise<TeamConfig> {
-  const text = await options.teams.load(name);
-  if (text === null) {
+  const config = await options.teams.load(name);
+  if (config === null) {
     const known = await options.teams.list();
     throw new TeamCompositionError(
       TEAM_NOT_FOUND_CODE,
       `没有名为 ${name} 的团队；已登记的有：${[...known].sort().join(' / ') || '（一个都没有）'}`,
     );
   }
-  const config = parseTeamConfig(text, name);
   assertTeamExpertsExist(config, await options.experts.list());
   for (const expert of new Set([config.leader, ...config.members.map((member) => member.expert)])) {
     await resolveExpert({

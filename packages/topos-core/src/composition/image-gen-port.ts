@@ -17,9 +17,13 @@
  * 或 WebP）。照它说的报上去，落盘那一步就会写出一个名字在撒谎的文件。
  */
 import { SUPPORTED_IMAGE_LABEL, imageMediaTypeOf } from './image-media.js';
-import type { ModelProfile } from './model-profiles.js';
+import { boundModelProfile } from './model-profiles.js';
+import type { ModelProfile, ModelProfileDoc } from './model-profiles.js';
 
-/** 一次生图请求的入参。与 `@topos/plugin-vision` 的 `VisionGenerateInput` 结构相同。 */
+/**
+ * 一次生图请求的入参。与 `@topos/plugin-image-generation` 的 `ImageGenerateInput`
+ * 结构相同。
+ */
 export interface ImageGenerateCall {
   readonly prompt: string;
   /** 期望尺寸，形如 `1024x1024`。**本端不校验、不猜缺省**：合法值是端点的属性。 */
@@ -54,6 +58,27 @@ function shapeOf(model: string): EndpointShape {
 
 /** 端点回来的那张图在哪：内联的 base64，或者一个要再取一次的地址。 */
 type ImageSource = { readonly b64: string } | { readonly at: string };
+
+/**
+ * 这块能力指派的那个档案配好了吗——配好了就造一次外发，没配就是 `undefined`。
+ *
+ * 与 `imageDescriberFor` 逐条同构（**`key` 由调用方给，core 不认识任何插件的名字**），
+ * 但**刻意不与它合成一个函数**：两次指派是两次不同的授权，用户往往只配其中一样，
+ * 而合成一个的第一步一定是加一个「这次要哪一半」的参数——那正是被拆掉的那个盒子。
+ */
+export function imageGeneratorFor(
+  doc: ModelProfileDoc,
+  key: string,
+  transport: Omit<ImageGenTransport, 'fetchImpl'> & { readonly fetchImpl?: typeof fetch },
+): ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined {
+  const bound = boundModelProfile(doc, key);
+  return bound === undefined
+    ? undefined
+    : createImageGenerator(bound.profile, bound.apiKey, {
+        ...transport,
+        fetchImpl: transport.fetchImpl ?? fetch,
+      });
+}
 
 /**
  * 造一个「画一张图」的函数。**档案与凭据在这一刻就闭进去了**，此后调用方只给描述。

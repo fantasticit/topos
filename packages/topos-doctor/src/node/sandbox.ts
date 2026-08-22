@@ -49,7 +49,7 @@ export function probeSandbox(input: SandboxProbeInput): SandboxFacts {
       required: input.required,
       detail:
         confined.enforcement === 'partial'
-          ? '只能管住所承诺效果的一个子集：需要绝对边界的调用方不得把它当作 full'
+          ? '仅能强制所承诺文件效果的一个子集：要求绝对边界的调用方不应将其视为完整强制'
           : '所承诺的文件效果均由内核强制',
     };
   } catch (error: unknown) {

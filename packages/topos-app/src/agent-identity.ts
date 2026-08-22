@@ -238,8 +238,12 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   subagent_start: { tone: 'violet', icon: 'users-round' },
   subagent_ask: { tone: 'violet', icon: 'messages-square' },
   subagent_wait: { tone: 'violet', icon: 'hourglass' },
+  subagent_experts: { tone: 'violet', icon: 'telescope' },
   workflow_load: { tone: 'cyan', icon: 'workflow' },
   workflow_start: { tone: 'cyan', icon: 'workflow' },
+  // 与 `theme_list` 同规矩：同族共色，列清单那一件用族里已有的图标即可——
+  // 三件事在转录里靠中文名区分，不必为一次只读的枚举再占一枚图标。
+  workflow_list: { tone: 'cyan', icon: 'workflow' },
   ask_user: { tone: 'amber', icon: 'message-question' },
   /*
    * 外观四件套。**整族独占 `indigo`**——九档色调里它此前一个工具都没占，而外观

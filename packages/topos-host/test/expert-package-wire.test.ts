@@ -28,16 +28,38 @@ const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteT
 
 const PLUGIN_ID = 'strategy-team';
 
+/**
+ * 第一次请求把两份目录都问一遍（`subagent_experts` + 不给 `name` 的 `Skill`），
+ * 第二次说一句话收场。
+ *
+ * **为什么要走这一步**：两份目录已经不在系统提示词里了（每轮必发的 7,762 + 2,287
+ * 字符，绝大多数轮次两样都用不上），改成模型按需检索。于是"它们进没进得了模型手上"
+ * 这个判据的观察点也跟着挪：从第一次请求的系统消息，挪到**第二次请求的历史**。
+ */
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
+  let asked = false;
   return {
     id: 'recording',
     requests,
     async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
       requests.push(request);
-      yield { type: 'message_start', messageId: 'm1' };
-      yield { type: 'text_delta', text: '好' };
-      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+      if (asked) {
+        yield { type: 'text_delta', text: '好' };
+        yield { type: 'stop', reason: 'end_turn' };
+      } else {
+        asked = true;
+        for (const [callId, name] of [
+          ['c1', 'subagent_experts'],
+          ['c2', 'Skill'],
+        ] as const) {
+          yield { type: 'tool_call_start', callId, name };
+          yield { type: 'tool_call_input_delta', callId, partialJson: '{}' };
+          yield { type: 'tool_call_end', callId };
+        }
+        yield { type: 'stop', reason: 'tool_use' };
+      }
       yield { type: 'usage', usage: USAGE };
     },
   };
@@ -100,6 +122,8 @@ function plantExpertPackage(home: string): void {
 
 interface Outcome {
   readonly system: string;
+  /** 模型问过两份目录之后，它手上真正拿到的那些字节。 */
+  readonly fetched: string;
   readonly dormant: Record<string, unknown>;
 }
 
@@ -139,34 +163,57 @@ async function runWithExpertPackage(): Promise<Outcome> {
     system: JSON.stringify(
       transport.requests[0]?.messages.find((message) => message.role === 'system') ?? {},
     ),
+    fetched: JSON.stringify(transport.requests[1]?.messages ?? []),
     dormant,
   };
 }
 
 describe('桌面宿主组合根：专家包装到模型面前', () => {
-  it('清单点名的成员进得了模型的专家清单，主 agent 与草稿都不在里面', async () => {
+  it('清单点名的成员，模型问一次 subagent_experts 就拿得到；主 agent 与草稿都不在里面', async () => {
     const outcome = await runWithExpertPackage();
 
     // 成员是被派得动的那一批（第 4 步：`memberAgents[]` → subagent）。
-    expect(outcome.system).toContain('pkg-analyst');
+    expect(outcome.fetched).toContain('pkg-analyst');
     // 主 agent 是被召唤的那一位，不是被派出去的：它不该出现在子代理的专家清单里。
-    expect(outcome.system).not.toContain('pkg-lead');
+    expect(outcome.fetched).not.toContain('pkg-lead');
     // **目录里有不算数**：清单一处都没点到它。
-    expect(outcome.system).not.toContain('pkg-draft');
+    expect(outcome.fetched).not.toContain('pkg-draft');
   });
 
-  it('没召唤时，自带技能一条都不进技能清单——那份清单整份进 system.prompt 事件', async () => {
+  /**
+   * **两份目录都不在每轮必发的那段文本里。**
+   *
+   * 这一条是上面那条的另一半：上面证明"要得到"，这一条证明"不白发"。两条一起才
+   * 说得出这一刀干了什么——名单没有消失，只是从"每轮都发"变成"要了才发"。
+   */
+  it('专家名单不在系统提示词里', async () => {
+    const outcome = await runWithExpertPackage();
+
+    expect(outcome.system).not.toContain('pkg-analyst');
+  });
+
+  it('没召唤时，自带技能一条都不进技能清单——模型问了也拿不到', async () => {
     const outcome = await runWithExpertPackage();
 
     expect(outcome.system).not.toContain('product-playbook');
+    expect(outcome.fetched).not.toContain('product-playbook');
   });
 
+  /*
+   * **只数这个插件带来的那些。** 这台机器上还躺着随仓预制的 15 个专家包，它们各自
+   * 也带技能，因此总数不是一个能写死的常量；而这条用例要守的从来是另一件事——
+   * **声明过的进得来、目录里躺着但没声明的不算数**。把它写成"总数是 1"是让一条真
+   * 判据搭在一个与它无关的数字上。
+   */
   it('技能页那句话拿得到数字，名字带着「谁带来的」这个前缀', async () => {
     const outcome = await runWithExpertPackage();
+    const names = outcome.dormant.names as readonly string[];
+    const own = names.filter((one) => one.startsWith(`${PLUGIN_ID}/`));
 
-    expect(outcome.dormant.count).toBe(1);
-    expect(outcome.dormant.names).toEqual([`${PLUGIN_ID}/product-playbook`]);
+    expect(own).toEqual([`${PLUGIN_ID}/product-playbook`]);
     // 清单没声明的那个技能目录**不算数**，与草稿那条同一个判据。
-    expect(outcome.dormant.names).not.toContain(`${PLUGIN_ID}/undeclared-extra`);
+    expect(names).not.toContain(`${PLUGIN_ID}/undeclared-extra`);
+    // 数字与名单必须出自同一份东西：两处各算一遍的现象是「说有 N 个，列出来 M 个」。
+    expect(outcome.dormant.count).toBe(names.length);
   });
 });

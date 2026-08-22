@@ -26,8 +26,6 @@ export function settingsPanelPropsOf(
     readonly userName: string;
     readonly onSaveModel: (draft: Record<string, unknown>) => void;
     readonly onSaveName: (displayName: string) => void;
-    readonly visionId?: string | null;
-    readonly imageGenId?: string | null;
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
   },
@@ -46,14 +44,7 @@ export function settingsPanelPropsOf(
     onSaveModel: shell.onSaveModel,
     displayName: shell.userName,
     onSaveName: shell.onSaveName,
-    ...(shell.actions === undefined
-      ? {}
-      : {
-          onPickVision: shell.actions.pickVisionModel,
-          onPickImageGen: shell.actions.pickImageGenModel,
-        }),
-    ...(shell.visionId === undefined ? {} : { visionId: shell.visionId }),
-    ...(shell.imageGenId === undefined ? {} : { imageGenId: shell.imageGenId }),
+    ...(shell.actions === undefined ? {} : {}),
     ...(port === undefined
       ? {}
       : {

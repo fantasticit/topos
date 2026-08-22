@@ -7,13 +7,19 @@
  *  - 目录加了、标志没声明 → `UNKNOWN_FLAG`，整份系统提示词当场装不出来。**响的**。
  *  - 标志声明了、目录没加 → 那一节压根不在装配面里。`test/prompt-dirs.test.ts` 守它。
  *  - 键给了、工具贡献没给 → 提示词教模型用 `Skill`，工具表里没有。**不响**。
- *  - 前三件都做了、**变量漏递** → 那一节照常渲染，`{{skillCatalog}}` 被插件那句
- *    兜底话顶掉，模型"知道有技能这回事，但一个名字都看不到"。**同样不响**，
- *    而且是最难发现的一种：提示词长度、节清单、工具表三样全都对。
+ *  - 前三件都做了、**变量漏递** → 那一节照常渲染，`{{skillRoster}}` 被插件那句
+ *    兜底话顶掉（"本次装配没有报数"）。**同样不响**，而且是最难发现的一种：
+ *    提示词长度、节清单、工具表三样全都对。
  *
- * 判据因此落在**传输层收到的那一次请求**上：工具表里有 `Skill`，系统消息正文里
- * 有包自带技能的名字。断 `HOST_PROMPT_DIRS` 或断 `skillPromptVars` 的返回值都不作数
- * ——那只能证明那个函数是对的。
+ * 判据落在**传输层收到的那些请求**上，断 `HOST_PROMPT_DIRS` 或断 `skillPromptVars`
+ * 的返回值都不作数——那只能证明那个函数是对的。
+ *
+ * ## 观察点为什么从"系统提示词里有清单"挪到了"模型问得出清单"
+ *
+ * 那份清单实测 **2,287 字符**，整份进系统提示词、每一轮请求都发，而绝大多数轮次一份
+ * 技能都不用。判据因此改成：**提示词里只留策略，「有什么可用」改成按需检索。**
+ * 于是这里断两件事：那一节留下的指针带着**真实数量**（变量漏递即当场红），
+ * 而模型不给 `name` 调一次 `Skill` 就**真的拿得到**那份清单。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -26,24 +32,34 @@ import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
-/** 一个不联网的端点：说一句话就收工，并把收到的请求留下来。 */
+/** 一个不联网的端点：先问一次技能清单，再说一句话收工，并把收到的请求留下来。 */
 function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
+  let asked = false;
   return {
     id: 'recording',
     requests,
     async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
       requests.push(request);
-      yield { type: 'message_start', messageId: 'm1' };
-      yield { type: 'text_delta', text: '好' };
-      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+      if (asked) {
+        yield { type: 'text_delta', text: '好' };
+        yield { type: 'stop', reason: 'end_turn' };
+      } else {
+        asked = true;
+        // **不给 `name`**：这正是模型发现技能的那条路，它不必先知道任何一个名字。
+        yield { type: 'tool_call_start', callId: 'c1', name: SKILL_TOOL_NAME };
+        yield { type: 'tool_call_input_delta', callId: 'c1', partialJson: '{}' };
+        yield { type: 'tool_call_end', callId: 'c1' };
+        yield { type: 'stop', reason: 'tool_use' };
+      }
       yield { type: 'usage', usage: USAGE };
     },
   };
 }
 
-/** 起一次真运行并等它落回 idle，交出模型收到的那一次请求。 */
-async function requestSeenByModel(): Promise<TransportRequest | undefined> {
+/** 起一次真运行并等它落回 idle，交出模型收到的那些请求。 */
+async function requestsSeenByModel(): Promise<readonly TransportRequest[]> {
   const transport = recordingTransport();
   await withHost(
     async (host: ToposHost) => {
@@ -62,17 +78,42 @@ async function requestSeenByModel(): Promise<TransportRequest | undefined> {
     },
     { transport },
   );
-  return transport.requests[0];
+  return transport.requests;
+}
+
+function systemTextOf(requests: readonly TransportRequest[]): string {
+  const system = requests[0]?.messages.find((message) => message.role === 'system');
+  return JSON.stringify(system ?? {});
 }
 
 describe('技能装到了模型面前', () => {
-  it('工具表里有 Skill，系统提示词里有那份清单', async () => {
-    const request = await requestSeenByModel();
+  /**
+   * **清单不在提示词里，而那句指针带着真实数量。**
+   *
+   * 数量是"变量真的递到了"唯一还留在提示词里的证据：漏递的话这里是"本次装配没有报数"
+   * ——那正是这条用例从前守的那个不响的形态，换了个观察点，一个字没放宽。
+   */
+  it('工具表里有 Skill；清单不在提示词里，留下的指针带着真实数量', async () => {
+    const requests = await requestsSeenByModel();
+    const system = systemTextOf(requests);
 
-    expect((request?.tools ?? []).map((tool) => tool.name)).toContain(SKILL_TOOL_NAME);
-    // 包自带的那批（`@topos/plugin-skill` 的 `assets/skills/`）在一个全新工作区里就该看得见。
-    const system = request?.messages.find((message) => message.role === 'system');
-    expect(JSON.stringify(system ?? {})).toContain('reviewing');
+    expect((requests[0]?.tools ?? []).map((tool) => tool.name)).toContain(SKILL_TOOL_NAME);
+    // 包自带的那批（`@topos/plugin-skill` 的 `assets/skills/`）在清单里，不在提示词里。
+    expect(system).not.toContain('reviewing');
+    expect(/[1-9]\d* 份/.test(system)).toBe(true);
+  });
+
+  /**
+   * **这一条是整刀的验收**：清单没有消失，只是从"每轮都发"变成"要了才发"。
+   *
+   * 断言落在**第二次请求的历史**上，不是工具的返回值上——后者只证明函数对，
+   * 前者证明那份清单真的到了模型手里，而且它不必先知道任何一个技能名。
+   */
+  it('模型不给 name 调一次 Skill，下一次请求的历史里就带着整份清单', async () => {
+    const requests = await requestsSeenByModel();
+
+    expect(systemTextOf(requests)).not.toContain('reviewing');
+    expect(JSON.stringify(requests[1]?.messages ?? [])).toContain('reviewing');
   });
 
   /**
@@ -82,10 +123,7 @@ describe('技能装到了模型面前', () => {
    * 一条防"灌多了"。合成一条时任何一侧变红都指向同一个用例名，查起来更慢。
    */
   it('技能正文一个字都不进提示词', async () => {
-    const request = await requestSeenByModel();
-
-    const system = request?.messages.find((message) => message.role === 'system');
     // `research/SKILL.md` 正文里的句子。
-    expect(JSON.stringify(system ?? {})).not.toContain('二手来源之间互相印证');
+    expect(systemTextOf(await requestsSeenByModel())).not.toContain('二手来源之间互相印证');
   });
 });

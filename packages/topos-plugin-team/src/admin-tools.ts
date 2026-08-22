@@ -43,7 +43,6 @@ import {
 import { fieldOf, serializeExpertConfig, stringField, toolFailure } from '@topos/core/extension';
 
 import { assertTeamExpertsExist } from './parse.js';
-import { serializeTeamConfig } from './serialize.js';
 import { TeamError, type TeamConfig, type TeamMember, type TeamSource } from './types.js';
 
 export const TEAM_ADMIN_TOOL_NAMES = ['team_start', 'team_create', 'expert_create'] as const;
@@ -219,7 +218,18 @@ function startTool(options: TeamAdminToolsOptions): Tool {
       if (name === undefined || name === '') {
         return toolFailure('invalid-input', 'name 必须是非空字符串。');
       }
-      if ((await options.source.load(name)) === null) {
+      /*
+       * **读坏了与没有，报的不是同一句话。** 来源现在吐配置而不是文本，于是一份
+       * 写坏的 `TEAM.md` 在这里抛而不是给 `null`——揉成"没有这个团队"的现象是
+       * 「我明明写了它，它说没有」，而模型据那句话会去建一个同名的新团队。
+       */
+      let found;
+      try {
+        found = await options.source.load(name);
+      } catch (error) {
+        return failureOf(error);
+      }
+      if (found === null) {
         // 列出可选项：不列的话模型只能挨个猜名字，而每猜一次就是一步。
         return toolFailure(
           'invalid-input',
@@ -283,16 +293,19 @@ function createTool(options: TeamAdminToolsOptions): Tool {
         ...(skills === undefined ? {} : { skills }),
         ...(workflows === undefined ? {} : { workflows }),
       };
-      let text: string;
       try {
-        // 顺序有意如此：**先校验再序列化再落盘**。反过来的话，一个引用了不存在专家的
-        // 团队会先躺到盘上，而模型拿到的是一句失败——盘上那份没人会去收。
+        /*
+         * 顺序有意如此：**先校验再落盘**。反过来的话，一个引用了不存在专家的团队会先
+         * 躺到盘上，而模型拿到的是一句失败——盘上那份没人会去收。
+         *
+         * `serializeTeamConfig` 那一道（名字里不许有换行之类）现在在来源里边，
+         * 它照样在落盘之前抛，因此这条顺序性质没变。
+         */
         assertTeamExpertsExist(config, await options.experts.list());
-        text = serializeTeamConfig(config);
+        await save(name, config);
       } catch (error) {
         return failureOf(error);
       }
-      await save(name, text);
       return {
         ok: true,
         output:

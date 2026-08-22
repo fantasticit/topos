@@ -210,6 +210,31 @@
   line-height: 1.55;
 }
 
+/*
+ * **收场原因**：非正常收尾时那一句给人读的话。它不是输出，是事故说明——与详情共用
+ * 一种灰的话，一张失败的卡和一张跑完的卡在视觉上没有分界，而这一句恰恰是整张卡上
+ * 唯一必须被读到的内容。给它一块底与一条竖线把它拎出来；`pre-wrap` 是因为原因可能
+ * 带换行（异常消息、中断者写的几句话）。
+ */
+.detailBody[data-process-detail='reason'] {
+  padding: 8px 10px;
+  border-left: 2px solid hsl(var(--foreground) / 0.2);
+  border-radius: 0 6px 6px 0;
+  background: hsl(var(--muted));
+  white-space: pre-wrap;
+}
+
+/*
+ * 失败那一档换成玫瑰，与标题栏那枚「失败」同一档色（上面 `.state` 那条）。
+ * **只对 `failed` 生效**：被中断不是一次失败，把它也染红等于把用户自己按下的停止
+ * 报成故障——协议把 `interrupted` 与 `failed` 分成两态正是为了这件事。
+ * 色值只出档位名，亮暗两套在 tokens.css 里（rules/frontend-theming.md）。
+ */
+.card[data-status='failed'] .detailBody[data-process-detail='reason'] {
+  border-left-color: hsl(var(--tone-rose) / 0.55);
+  background: hsl(var(--tone-rose) / 0.08);
+}
+
 .detailBody pre {
   overflow-x: auto;
 }
@@ -363,5 +388,26 @@
 @keyframes tone-sweep {
   to {
     background-position: -200% 0;
+  }
+}
+
+/*
+ * **不喜欢动效的人，两条无限循环都停下。**
+ *
+ * 停的是"一直在动"这件事，不是那条信息：色带与转圈各自的静止形态仍然与收尾的
+ * 那一档长得不一样（颜色、位置都在），所以"这一条还在跑"照旧看得出来。
+ *
+ * 与 `team-board.module.css` 里那条流光同一套规矩：动效可以减，信息不能减。
+ */
+@media (prefers-reduced-motion: reduce) {
+  /*
+   * 选择器要与上面那两条**逐字对齐**（含属性那一段）：写一个特异度更低的
+   * `.icon` 压不住 `.card[data-status='running'] .icon`，而那种失败是静默的
+   * ——媒体查询照样匹配，动画照样在转。
+   */
+  .card[data-status='running'] .icon,
+  .card[data-status='in_progress'] .icon,
+  .spin {
+    animation: none;
   }
 }

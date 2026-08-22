@@ -8,7 +8,7 @@ import { applyForeign } from './transcript-foreign.js';
 import { applyMember } from './transcript-member.js';
 import { applySubagent } from './transcript-subagent.js';
 import { applyWorkDelta, applyWorkFocus } from './transcript-work.js';
-import { durationFields, MUTED_NOTICES, noticeFields } from './notice-fields.js';
+import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
 import { toolInputFieldsOf } from './tool-input.js';
 
@@ -108,6 +108,21 @@ export interface GuiRow {
   readonly argsText?: string | undefined;
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
+  /**
+   * **非正常收尾的原因**：一句给人读的话（协议的 `subagent.status.reason` /
+   * `member.status.reason`）。
+   *
+   * 与 `status` 分开、也与 `preview` 分开：`status` 回答"它怎么收的尾"（闭集，程序据此
+   * 分支），这一句回答"为什么"（开集，只有人读得懂），而 `preview` 是它得出了什么——
+   * 失败时那一栏按定义是空的。没有它，一张写着「失败」的卡上没有任何一个字说得出原因，
+   * 用户与模型都据此做不了下一步（协议里那个字段存在的理由一字不差就是这一条）。
+   *
+   * **缺席与空串是两件事。** 帧里没写这个键 = 上游没说；写了但是空串 = 上游明确
+   * 无可奉告。合成一类之后，"原因被谁悄悄丢了"这个问题在整条链上再也没有一处答得出，
+   * 而它正是这次要修的毛病本身。因此投影按 `typeof event.reason === 'string'` 判，
+   * 不按真值判；没有就**不写这个键**。
+   */
+  readonly reason?: string | undefined;
   /**
    * 产物有多大（`artifact.published` 的 `bytes`）。
    *
@@ -346,7 +361,7 @@ function applyEvent(
    *
    * 序号不能漏：漏了之后续传重发同一帧时，"这一帧见过没有"会答错。
    */
-  if (typeof event.code === 'string' && MUTED_NOTICES.has(event.code)) {
+  if (isMutedNotice(event.code)) {
     return { rows: state.rows, lastSeq: seq, seen };
   }
   if (event.type === 'message.end') {

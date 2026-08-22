@@ -82,12 +82,12 @@ describe('系统配置的落点', () => {
         version: 1,
         models: {
           currentId: 'p1',
-          // 读回来会补上它（`modelsOf` 是显式重建对象）：没配视觉模型就是 `null`，
-          // 与 `currentId` 同一档——"没选过"不是"随便挑一个"。
-          visionId: null,
-          // 生图那一格逐字同理：**读回来会补上它**。这一行不在，`modelsOf` 漏列一行
-          // 也不会红——而漏列的现象是用户配好的生图模型重启之后没了。
-          imageGenId: null,
+          /*
+           * 读回来会补上它（`modelsOf` 是显式重建对象）：没有任何能力指派过模型时
+           * 就是一张空表。这一行不在，`modelsOf` 漏列一行也不会红——而漏列的现象是
+           * 用户配好的图像理解 / 图像生成模型重启之后没了。
+           */
+          bindings: {},
           profiles: [
             {
               id: 'p1',
@@ -113,7 +113,7 @@ describe('系统配置的落点', () => {
 describe('工作空间登记', () => {
   const empty: SystemConfig = {
     version: 1,
-    models: { currentId: null, profiles: [], secrets: {} },
+    models: { currentId: null, bindings: {}, profiles: [], secrets: {} },
     workspaces: [],
   };
 
@@ -150,7 +150,7 @@ describe('工作空间登记', () => {
   it('**其余字段原样保留**：登记一个工作空间不该把模型配置抹掉', () => {
     const withModel: SystemConfig = {
       ...empty,
-      models: { currentId: 'p1', profiles: [], secrets: { p1: 'sk' } },
+      models: { currentId: 'p1', bindings: {}, profiles: [], secrets: { p1: 'sk' } },
     };
 
     const next = registerWorkspaceEntry(withModel, { id: 'w1', name: 'x' });

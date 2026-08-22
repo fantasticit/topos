@@ -116,7 +116,7 @@ interface AssigneeBranch {
 function branchesOf(assignees: readonly WorkAssigneeContribution[]): readonly AssigneeBranch[] {
   return [
     { name: 'self', description: '自己做，缺省', fields: [] },
-    { name: 'job', description: '后台命令', fields: ['command'] },
+    { name: 'job', description: '后台跑一条壳能执行的命令行', fields: ['command'] },
     { name: 'user', description: '等用户', fields: [] },
     ...assignees.map((one) => ({
       name: one.name,
@@ -168,7 +168,9 @@ function createSchemaOf(assignees: readonly WorkAssigneeContribution[]): ToolInp
   return {
     properties: {
       assignee: {
-        description: `执行者：${branches.map(describeBranch).join(' / ')}。`,
+        description:
+          `执行者：${branches.map(describeBranch).join(' / ')}。` +
+          '派子代理、起流程这类事情用它们各自的工具，不填这一格。',
         enum: branches.map((one) => one.name),
         type: 'string',
       },
@@ -203,7 +205,10 @@ const UPDATE_SCHEMA: ToolInputSchema = {
     reopen: { description: '把一个已终结的项重新打开（回到待办）。', type: 'boolean' },
     scope: { description: '改作用域：session 或 workspace。标识与历史不变。', type: 'string' },
     status: {
-      description: `新状态：${WORK_STATUSES.join(' / ')}。`,
+      description:
+        `新状态：${WORK_STATUSES.join(' / ')}。` +
+        '终态（done / failed / cancelled）不能直接改成别的状态，要先用 reopen 重开；' +
+        '置为 blocked 必须同时带 blockReason。',
       type: 'string',
     },
     title: { description: '改标题。', type: 'string' },

@@ -93,9 +93,15 @@ const DESKTOP_BLACKLIST = [
  *   **逐个点名**，不许开 `@topos/plugin-*` 通配：否则"这个部署装了什么"就从一份
  *   可读的清单退化成一次 glob 匹配，而 `build-sidecar.mjs` 照着这份清单铺产物。
  */
+/**
+ * - `@topos/experts`：随仓预制的专家与专家团（资产 + 一个读取函数）。**是依赖不是
+ *   插件**——它一行运行时代码都不注册，`build-sidecar.mjs` 照着这份清单铺产物，
+ *   漏铺的现象是「专家清单里少了 27 个人」而没有任何一处报错。
+ */
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
   '@topos/doctor',
+  '@topos/experts',
   '@topos/plugin-app-theme',
   '@topos/plugin-artifact',
   '@topos/plugin-skill',
@@ -103,7 +109,8 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-memory',
   '@topos/plugin-subagent',
   '@topos/plugin-team',
-  '@topos/plugin-vision',
+  '@topos/plugin-image-understanding',
+  '@topos/plugin-image-generation',
   '@topos/plugin-work',
   '@topos/plugin-workflow',
 ];
