@@ -68,13 +68,15 @@ export function limitContradictionOf(
  * 这句话要说清三件事：**发生了什么、凭什么这么说、该去改哪儿**。
  *
  * 只说"上限可能不对"是没用的——用户不知道那个数在哪儿填，也不知道该填多少。
+ *
+ * **第二人称一律用「您」**（`rules/user-facing-copy.md` 裁决一）。
  */
 export function limitContradictionMessage(found: LimitContradiction): string {
   return (
     `模型档案里的上下文窗口填的是 ${found.configured.toLocaleString('en-US')} token，` +
     `但这条会话里已经有一次请求成功吃下了 ${found.observed.toLocaleString('en-US')} token` +
     '——**端点吃得下的量不可能超过它真实的窗口**，所以那个数填小了。' +
-    '照它算出来的"接近上限"与自动压缩全都是误报，而压缩会真的折叠掉你的历史。' +
+    '照它算出来的"接近上限"与自动压缩全都是误报，而压缩会真的折叠掉您的历史。' +
     '到「设置 → 模型」里把这个档案的上下文窗口改成模型的实际值。'
   );
 }

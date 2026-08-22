@@ -52,7 +52,7 @@ prompt = f"""## 任务
 
 ## 验证
 完成JSON输出后，运行验证脚本确保字段完整覆盖：
-python ~/.claude/skills/research/validate_json.py -f {fields_path} -j {output_path}
+python "$SKILL_ROOT/research/validate_json.py" -f {fields_path} -j {output_path}
 验证通过后才算完成任务。
 """
 ```
@@ -78,7 +78,7 @@ description: Microsoft/GitHub开发，首个主流AI编程助手，市场份额�
 
 ## 验证
 完成JSON输出后，运行验证脚本确保字段完整覆盖：
-python ~/.claude/skills/research/validate_json.py -f /home/weizhena/AIcoding/aicoding-history/fields.yaml -j /home/weizhena/AIcoding/aicoding-history/results/GitHub_Copilot.json
+python "$SKILL_ROOT/research/validate_json.py" -f /home/weizhena/AIcoding/aicoding-history/fields.yaml -j /home/weizhena/AIcoding/aicoding-history/results/GitHub_Copilot.json
 验证通过后才算完成任务。
 ```
 

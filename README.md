@@ -2,7 +2,25 @@
 
 一个**通用 agent 运行时**。名字取自希腊语 τόπος（场所），亦即 Grothendieck 的拓扑斯——一个自带内蕴逻辑的独立世界。
 
-它**领域无关**：不含、也不得含任何宿主业务的概念。仓库里有三条跳闸用例守着这一点。
+它**领域无关**：不含、也不得含任何宿主业务的概念。
+
+**这条承诺守在哪、不守在哪，说清楚**——跳闸用例扫的是**运行时那一半**，共**四个面、
+五份用例**（内置提示词节那一面被两份用例各扫一遍）：
+
+| 扫什么                         | 用例                                                                             |
+| ------------------------------ | -------------------------------------------------------------------------------- |
+| `@topos/core` 内置提示词节     | `test/prompt/builtin-sections.test.ts`、`test/composition/prompt-audits.test.ts` |
+| `@topos/core` 内置专家         | `test/composition/builtin-assets.test.ts`                                        |
+| `@topos/plugin-skill` 内置技能 | `test/builtin-skills.test.ts`                                                    |
+| `@topos/cli` 整棵源码树        | `test/package/layer-boundaries.test.ts` 的「领域无关」一节                       |
+
+命中禁词表即红。**`@topos/host` 不在这张表上**——那是今天的实情，不是设计。
+
+**`@topos/experts` 明确不在此列。** 那个包装的是照抄进来的第三方专家与技能资产，里面
+有大量演示文稿领域的正文（`ppt` / `slide` / 幻灯 一类的词命中近八百个文件，其中一个整包
+就叫 `ppt-implement`）。它是**素材**，不是运行时的一部分：装它的宿主自己决定要不要装。
+拿 `ls packages/topos-experts/assets` 来反驳上面那句话是找错了地方，但拿它来反驳
+「core 领域无关」同样不成立——两者是两个包。
 
 ---
 
@@ -29,10 +47,21 @@
 
 ```bash
 pnpm install
-pnpm -r build
+pnpm -r build   # bin/topos.mjs 直接 import dist/，不构建就跑不起来
 
 # 首次：配置向导（用户名、数据根、工作区、模型端点）
-node packages/topos-cli/dist/main.js init
+node packages/topos-cli/bin/topos.mjs init
+```
+
+### `topos` 这个词怎么敲得出来
+
+**从仓库里装是敲不出来的**：`pnpm install` 不会把 `topos` 放进根 `node_modules/.bin`
+（那是 `@topos/cli` 自己 `package.json` 的 `bin`，工作区不往上提）。下面所有写成
+`topos xxx` 的地方，实际要敲的是这两条之一：
+
+```bash
+node packages/topos-cli/bin/topos.mjs xxx     # 仓库根下直接跑，最短的一条
+pnpm --filter @topos/cli exec topos xxx       # 走包自己的 bin，与发布后的形态一致
 ```
 
 命令行的主要入口：
@@ -55,7 +84,7 @@ topos artifact list|show|get
 
 ## 架构
 
-### 十七个包，**两个组合根**
+### 十八个包，**两个组合根**
 
 包的数量不重要，**组合根只有两个**这件事很重要——那是唯一允许把接缝变成具体实现的地方。
 
@@ -102,10 +131,20 @@ graph TD
   TEAM --> WORK
   TEAM --> SUB
   FLOW --> WORK
+  FLOW --> SUB
   CTX --> WORK
 ```
 
-横向依赖**只有两条，都是单向的**：`team → subagent`（「成员不许派子代理」这条规矩的主人是团队）、`{subagent, team, workflow, context} → work`（工作项是它们的账本）。
+横向依赖**三条，都是单向的**：
+
+- `{subagent, team, workflow, context} → work`——工作项是它们的账本；
+- `team → subagent`——「成员不许派子代理」这条规矩的主人是团队；
+- `workflow → subagent`——流程实例化时要一个指派键（`instantiate.ts` 引的
+  `subagentAssignee`）。这条边此前既没写在这句话里、也没画进上面那张图。
+
+**运行期依赖比这张图更松。** `host-capabilities.ts` 的 `requires` 只写运行时真要求对方
+装着的那些：后两条都只是为了一个常量与一条禁令，关掉子代理不会让团队或流程消失。
+照抄 `package.json` 会得到一张**比事实更严**的图，而它的后果同样不响。
 
 **两个组合根装的东西本来就不一样**——命令行没有上下文管理面与团队管理界面，桌面端没有预览提供方。这不是缺陷，是宿主自己的装配决定。
 
@@ -209,7 +248,7 @@ flowchart TD
   Q -->|"否：第三方分发"| KP["<b>运行时内核级插件</b><br/>&lt;home&gt;/plugins/&lt;单层目录&gt;"]
 
   CB --> CB1["由组合根经 AgentConfig 装配"]
-  CB1 --> CB2["可注册四类东西<br/>（@topos/core/extension）"]
+  CB1 --> CB2["可注册四类东西<br/>（三类经 @topos/core/extension，<br/>工作项执行体经 @topos/plugin-work）"]
 
   KP --> KP1["用户当场点头授信<br/>（带内容摘要）"]
   KP1 --> KP2["import() 后调 activate(registry)"]
@@ -218,14 +257,17 @@ flowchart TD
 
 ### 一、编译期能力块
 
-由组合根显式装配。**四类可注册的东西经 `@topos/core/extension`**：
+由组合根显式装配。**四类可注册的东西，但入口不在同一个包**——前三类经
+`@topos/core/extension`，工作项执行体随工作项整块搬去了 `@topos/plugin-work`
+（core 的 `extension/index.ts` 里那段注释就是这条纠正：D5 开放的那个键空间本来就属于
+工作项那一块，留在 core 的扩展面上等于让 core 认识一个它不再拥有的概念）：
 
-| 注册什么              | 入口                                    | 代价                                                      |
-| --------------------- | --------------------------------------- | --------------------------------------------------------- |
-| 模型可见事件 + 投影器 | `registerModelVisibleEvent`             | core 不解释扩展事件，**无法机检**它的「模型可见即已记录」 |
-| 运行拦截器            | `registerRunInterceptor`                | 顺序由显式 `order` 定，冲突要人来裁                       |
-| 工作项执行体          | `createWorkExecutorRegistry().register` | 漏注册会让项停在进行中（有停摆出口报警）                  |
-| 提示词节              | `createPromptRegistry().register`       | order 区间受限，**插不到安全约束节之前**                  |
+| 注册什么              | 入口                                                            | 代价                                                      |
+| --------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
+| 模型可见事件 + 投影器 | `registerModelVisibleEvent`                                     | core 不解释扩展事件，**无法机检**它的「模型可见即已记录」 |
+| 运行拦截器            | `registerRunInterceptor`                                        | 顺序由显式 `order` 定，冲突要人来裁                       |
+| 提示词节              | `createPromptRegistry().register`                               | order 区间受限，**插不到安全约束节之前**                  |
+| 工作项执行体          | `createWorkExecutorRegistry().register`（`@topos/plugin-work`） | 漏注册会让项停在进行中（有停摆出口报警）                  |
 
 **工具与派生运行不在这张表里**：它们走 `AgentConfig` 的 `extraTools` / `toolExtensions` / `agentExtensions`，由组合根显式递进去。这不是遗漏——两者贡献的工具都要受专家白名单裁剪，而白名单是**按运行**的；做成全局注册表就等于让"这次运行有哪些工具"从配置里答不出来。
 
@@ -338,8 +380,10 @@ pnpm lint
 
 **如实列在这里，因为它们会影响你对这个项目的判断：**
 
-- **没有 CI。** 所有门禁都是本地钩子，一个 `--no-verify` 就能绕过。
-- **随仓分发第三方可执行内容。** `@topos/experts` 里有 248 个可执行源文件（`.py` / `.js` / `.sh` / `.cs`），技能正文会指示模型去跑它们，管得住的只有那一次运行的沙箱档。随附的 192 个字体现已**每个字族都配着它自己的 OFL 许可证**——原先有 24 个无证的，已全部删除（删前查证过没有任何正文或脚本点名引用它们）。细节见 `openspec/changes/topos-expert-market/`。
+- **没有 CI 门禁。** `.github/workflows/` 下确实有一条流水线，但它只做桌面端发版
+  （`desktop-release.yml`），**不跑 typecheck / test / lint**。所有质量门禁都是本地钩子，
+  一个 `--no-verify` 就能绕过，而没有任何一处会在事后发现它被绕过了。
+- **随仓分发第三方可执行内容。** `@topos/experts` 里有 245 个可执行源文件（`.py` / `.js` / `.sh` / `.cs`；再算上 3 个 `.ps1` 是 248），技能正文会指示模型去跑它们，管得住的只有那一次运行的沙箱档。随附的 192 个字体现已**每个字族都配着它自己的 OFL 许可证**——原先有 24 个无证的，已全部删除（删前查证过没有任何正文或脚本点名引用它们）。细节见 `openspec/changes/topos-expert-market/`。
 - **`read-only` 挡不住出网。** 三档沙箱一律不限网（网络管控是独立接缝，今天没有实现）。`read-only` 的真实语义是「能读全盘、能出网、不能写盘」；`danger-full-access` 一层都不包。
 - **技能与专家的作用域是清单作用域，不是文件系统作用域。** 「自带技能跟着主人走」管的是模型看得见的清单，而盘上那些字节任何一次会话都 `Read` / `Bash` 得到。
 - 其余口子逐条记在各 `openspec/changes/topos-*/tasks.md` 的「已知口子」小节里。

@@ -62,6 +62,11 @@ function registersBlock(request: PluginTrustRequest): string {
 /**
  * 交给用户过目的那张卡片。**纯函数**——它是本模块里唯一值得逐字断言的东西，
  * 而"问没问、答的是什么"由下面那个通道负责。
+ *
+ * **警示那一段与桌面端那张卡逐字同源**（`topos-app/src/KernelPluginPane.tsx` 的
+ * `warnLine`）：同一道授信闸，两个宿主对用户说两种话是没有道理的。它此前说的是
+ * 「与 **core** 同权限」「只有**你**亲自看过」——`core` 是内部标识，第二人称按裁决一
+ * 一律用「您」，两条都写在 `rules/user-facing-copy.md` 里，而 CLI 那一侧从没跟上过。
  */
 export function pluginTrustCard(request: PluginTrustRequest): string {
   const changed =
@@ -77,9 +82,10 @@ export function pluginTrustCard(request: PluginTrustRequest): string {
     '  它声明要注册：',
     registersBlock(request),
     '',
-    '内核级插件与 core 同权限、**不受沙箱限制**：它能读到这台机器上的凭证，',
-    '也能改运行时本身。声明拦不住它——那份清单只是它自己写的，不是强制。',
-    '只有你亲自看过这个目录里的代码，才该点头。',
+    '批准后，该插件的代码将载入当前进程，与运行时拥有相同权限且不受沙箱约束：',
+    '它可以读取本机上的凭据，也可以修改运行时本身。',
+    '上方的注册声明由插件自行提供，运行时无法据此限制它的实际行为。',
+    '请仅在已亲自审阅该目录下的代码后再继续。',
     '',
   ].join('\n');
 }

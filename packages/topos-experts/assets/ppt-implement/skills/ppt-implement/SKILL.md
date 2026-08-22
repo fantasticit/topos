@@ -49,8 +49,10 @@ description: implement ppt(powerpoint) project with best practices, start's with
 ## Path Variables
 
 Path variables used in this document:
-- `CORE_DIR`: Project core directory, i.e. `${CODEBUDDY_PLUGIN_ROOT}`
-- `WORKSPACE_DIR`: Project root directory, i.e. `${CODEBUDDY_PROJECT_DIR}`
+- `CORE_DIR`: this expert package's root directory. The `Skill` tool prints `SKILL_ROOT=<dir>` at
+  the end of this skill body; that `SKILL_ROOT` is `<CORE_DIR>/skills/ppt-implement`, so
+  `CORE_DIR` is `$SKILL_ROOT/../..`
+- `WORKSPACE_DIR`: the workspace root. Every `Bash` call already starts there, so `.` works
 
 ## General Principles
 

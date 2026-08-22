@@ -38,7 +38,7 @@ export interface ShellProps {
   library: readonly LibraryRow[];
   skills: readonly ListedAsset[];
   experts: readonly ListedAsset[];
-  /** 九个能力块。**与内核级插件分开**，见 `CapabilityPane`。 */
+  /** 十一个能力块。**与内核级插件分开**，见 `CapabilityPane`。 */
   capabilities: readonly CapabilityRow[];
   /**
    * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开的字段，

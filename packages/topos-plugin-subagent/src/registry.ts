@@ -471,7 +471,8 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     } catch (error) {
       await settleEntry(ctx, entry, {
         ok: false,
-        reason: `专家执行时出错：${messageOf(error)}。这次派活没有产出，可重新派一次。`,
+        // 措辞与 `child.ts` 那一处同源，理由写在那边（这句话会印在卡片正文上）。
+        reason: `专家执行时出错：${messageOf(error)}。本次执行没有产出结果，可重新发起该任务。`,
       });
     }
   })();

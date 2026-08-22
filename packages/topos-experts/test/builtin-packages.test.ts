@@ -29,6 +29,80 @@ const DEFAULTS: ExpertPackageDefaults = {
   optionalTools: ['Skill'],
 };
 
+/**
+ * **别家的产品名不许挂在我们的产出上，也不许写进给模型的指令里。**
+ *
+ * 与「身份指令」那条是两件事：那条防的是「模型自称别人」，这条防的是
+ * **别人的品牌被盖在用户拿到的东西上**，以及**照抄带进来的真故障**——
+ * 别家运行时才设置的变量、别家才存在的目录，在这台机器上展开成空串或不存在的路径，
+ * 而没有任何一处会因此报错。
+ *
+ * ## 这份判据换过一次，因为上一版是假绿的
+ *
+ * 上一版写的是 `/CodeBuddy/.test(text) || /CLAUDE_[A-Z_]+/.test(text)`——两条都**大小写
+ * 敏感**，而盘上这种精确写法一个都不剩（实测 `grep -oI CodeBuddy` = 0，`CLAUDE_` = 0），
+ * 同时 `grep -oIi codebuddy` = **60**。也就是说这条声称「别家产品名不许挂在产出上」的
+ * 用例**永远不会红**，它绿了七条只是因为它什么都没在看。判据改成下面这张表之后，
+ * 第一次跑当场红出 **29 个文件**（4 个包 + `ppt-implement` 整个技能子树）。
+ *
+ * ## 每一条在防什么
+ *
+ *  1. **`codebuddy` 不分大小写**——盘上全是 `CODEBUDDY_PLUGIN_ROOT` / `.codebuddy/` /
+ *     `CODEBUDDY.md` 这种形态，一条大小写敏感的判据一个都拦不到。
+ *  2. **别家运行时才设置的变量**（`${CLAUDE_SKILL_DIR}` 一类）——本仓给的是
+ *     `SKILL_ROOT`（`plugin-skill/src/tool.ts` 在正文末尾报出 `SKILL_ROOT=<dir>`）。
+ *     这类串展开成空串、路径退化到 `/`，是照抄带进来的真故障，不只是品牌问题。
+ *  3. **别家的家目录**（`~/.claude/…`）——同上，指令里那条路径在这台机器上不存在。
+ *  4. **别家的项目级配置文件名**（`.cursorrules`）——它会**留在用户自己的项目里**。
+ *  5. **把别家产品写死成产出的作者**——`--author` 缺省值、`pack.py` 的 docx 元数据。
+ *     它不只在对话里说，它**写进用户交付的 `.docx`、跟着文件流出去**。判据是
+ *     「`author` 附近 80 字符内跟着一个厂商名」，不是裸的厂商名（见下）。
+ *
+ * ## 哪些**刻意放行**，为什么
+ *
+ * **不禁裸的厂商名**——下面四类扩大判据会当场误伤，逐条核过：
+ *
+ *  - **Apache-2.0 / NOTICE 要求的署名**（`impeccable` 基于 Anthropic 的 frontend-design
+ *    技能，`license/impeccable-NOTICE.txt`）——那是法定义务，删了是许可证违规；
+ *  - **把厂商名当技术事实陈述**（`humanizer` 用「ChatGPT 会输出弯引号」当识别判据；
+ *    `agent-team-orchestration/references/team-setup.md:31` 的选型表
+ *    `Top tier (e.g., Claude Opus, GPT-4.5)`）——删了是把技能弄坏；
+ *  - **真在调用的服务**（`minimax_*.py` 打 `api.minimax.io`）——那是这份技能干的活本身；
+ *  - **技能自己 frontmatter 里的 `metadata.author`**（三份 `minimax-docx/SKILL.md`
+ *    写着 `author: MiniMaxAI`，紧挨着 `license: MIT`）——**那是这份技能的作者本人**。
+ *    改成 `Topos` 就是替一份 MIT 技能冒领作者，比它要解决的问题更坏。
+ *
+ * **第四类正是第 5 条要求值必须带引号的原因**：`w:author="MiniMaxAI"`（用户 `.docx`
+ * 里的修订作者，要改）带引号，`author: MiniMaxAI`（技能自己的署名，不改）不带。
+ * 同一个厂商名，两种位置两个答案，而位置由引号区分得开。窗口写法同时放过第三类：
+ * `minimax_image.py` 里的端点附近没有 `author`。
+ *
+ * ## `expert.json` 从放行改成受管
+ *
+ * 这条例外存在过：`author.name` 里写着 `CodeBuddy` / `CodeBuddy Teams`，当时的理由是
+ * 「那是被照抄那批资产的真实作者记录，删掉等于抹掉别人的署名」。**用户已裁决删除**，
+ * 而署名并没有消失——它移进了 `openspec/changes/topos-expert-market/proposal.md`
+ * 的「出处与授权」，那里说得比一个 `author` 栏更清楚（哪个包出自谁、原许可证是什么）。
+ * 例外去掉之后，判据覆盖 `expert.json`（`.json` 本来就在后缀白名单里）。
+ */
+const FOREIGN_MARKS: readonly { readonly why: string; readonly pattern: RegExp }[] = [
+  {
+    why: 'codebuddy 这个名字（含 ${CODEBUDDY_*}、.codebuddy/、CODEBUDDY.md）',
+    pattern: /codebuddy/i,
+  },
+  {
+    why: '别家运行时才设置的变量，本仓给的是 SKILL_ROOT',
+    pattern: /\b(?:CLAUDE|CURSOR|COPILOT|GEMINI)_[A-Z_]{2,}/,
+  },
+  { why: '别家的家目录，这台机器上不存在', pattern: /~\/\.(?:claude|codebuddy|cursor|gemini)\b/i },
+  { why: '别家的项目级配置文件名，会留在用户自己的项目里', pattern: /\.cursorrules\b/ },
+  {
+    why: '把别家产品写死成产出的作者，会跟着 .docx 流出去',
+    pattern:
+      /author[\s\S]{0,80}?["'(:=]\s*["'](?:CodeBuddy|Claude|ChatGPT|Copilot|Gemini|Cursor|MiniMaxAI?)\b/i,
+  },
+];
+
 describe('随仓预制的专家包', () => {
   it('十五个包全部读得出来，一个都没被拒', async () => {
     const found = await builtinExpertPackages(DEFAULTS);
@@ -113,43 +187,6 @@ describe('随仓预制的专家包', () => {
     expect(offenders).toEqual([]);
   });
 
-  /**
-   * **别家的产品名不许挂在我们的产出上，也不许写进给模型的指令里。**
-   *
-   * 与上面那条（身份指令）是两件事：那条防的是「模型自称别人」，这条防的是
-   * **别人的品牌被盖在用户拿到的东西上**。实测存在过两种，都已清掉：
-   *
-   *  1. `document-skills` 的三份副本把 `CodeBuddy` 写死成 Word 修订与批注的作者
-   *     （`--author` 缺省值、`pack.py` 的元数据、`SKILL.md` 里让模型照抄的 XML 例子）。
-   *     它不只在对话里说，它**写进用户交付的 `.docx`、跟着文件流出去**。
-   *  2. `anti-distill` 的正文引用 `${CLAUDE_SKILL_DIR}`——那是别家的变量，
-   *     **本仓的运行时从不设置它**（我们给的是 `SKILL_ROOT`，见 `plugin-skill/tool.ts`）。
-   *     既是别家品牌，也是一处照抄带进来的真故障。
-   *
-   * ## 判据为什么这么窄
-   *
-   * 只禁这两个具体串，**不禁所有厂商名**——下面三类是刻意放行的，扩大判据会当场误伤：
-   *
-   *  - **Apache-2.0 / NOTICE 要求的署名**（`impeccable` 基于 Anthropic 的 frontend-design
-   *    技能）——那是法定义务，删了是许可证违规；
-   *  - **把厂商名当技术事实陈述**（`humanizer` 用「ChatGPT 会输出弯引号」当识别判据、
-   *    选型表里的 `Claude Opus / GPT-4o-mini` 档位）——删了是把技能弄坏；
-   *  - **真在调用的服务**（`minimax_*.py` 的 API 端点）——那是这份技能干的活本身。
-   *
-   * ## `expert.json` 从放行改成受管
-   *
-   * 这条例外存在过：`author.name` 里写着 `CodeBuddy` / `CodeBuddy Teams`，当时的理由是
-   * 「那是被照抄那批资产的真实作者记录，删掉等于抹掉别人的署名」。**用户已裁决删除**，
-   * 而署名并没有消失——它移进了 `openspec/changes/topos-expert-market/proposal.md`
-   * 的「出处与授权」，那里说得比一个 `author` 栏更清楚（哪个包出自谁、原许可证是什么）。
-   *
-   * 把署名放在**数据**里的代价是：那一栏今天不进 `SummonListing`、界面上一处都看不见、
-   * 运行时零消费（`EXPERT_PACKAGE_KEYS` 收下它只是为了不让整包被闭集解析器拒掉），
-   * 于是它既尽不到署名的作用，又让别家的产品名留在会随发布物流出去的字节里。
-   * 移到文档里两头都解决。
-   *
-   * 例外去掉之后，判据覆盖 `expert.json`（`.json` 本来就在后缀白名单里）。
-   */
   it('别家的产品名没有挂在产出上，也没有写进给模型的指令里', () => {
     const offenders: string[] = [];
     const walk = (dir: string): void => {
@@ -163,13 +200,15 @@ describe('随仓预制的专家包', () => {
           continue;
         }
         const text = readFileSync(target, 'utf8');
-        if (/CodeBuddy/.test(text) || /CLAUDE_[A-Z_]+/.test(text)) {
-          offenders.push(target);
+        for (const mark of FOREIGN_MARKS) {
+          if (mark.pattern.test(text)) {
+            offenders.push(`${path.relative(BUILTIN_EXPERT_PACKAGES_DIR, target)} —— ${mark.why}`);
+          }
         }
       }
     };
     walk(BUILTIN_EXPERT_PACKAGES_DIR);
 
-    expect(offenders).toEqual([]);
+    expect(offenders.sort()).toEqual([]);
   });
 });

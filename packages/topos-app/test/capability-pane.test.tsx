@@ -182,6 +182,35 @@ describe('能力块列表', () => {
 
     expect(document.querySelectorAll('[data-capability-toggle]').length).toBe(0);
   });
+
+  /**
+   * **这一组要有一个念得出来的名字。**
+   *
+   * 三处文案（`topos-host/src/summon.ts` 那道召唤闸、图像那两个包的端点失败）都在
+   * 把用户往「这一组」指。指路要指到界面上**真有的那个位置**
+   * （`rules/user-facing-copy.md`）——而在这条用例之前，这一组是一个没有任何标题
+   * 文字的 `<section>`：旁边的内核级插件那一组有组头（`KernelPluginPane` 的
+   * `groupTitle`），这一组没有，于是它在屏幕上读起来像是上一组的续篇。
+   *
+   * **断的是结构不是措辞**：有没有那个组头、它是不是空的。改写标题不会误红，
+   * 把标题整个删掉（三处指路当场变成死路）才红。
+   */
+  it('整组带一个非空的组头——三处文案都在往这里指，它必须在屏幕上有名字', () => {
+    render(<CapabilityPane capabilities={capabilityRowsOf(WIRE)} />);
+
+    const head = document.querySelector('[data-capability-group] [data-capability-group-title]');
+    expect(head).not.toBeNull();
+    expect((head?.textContent ?? '').trim()).not.toBe('');
+  });
+
+  /** 一块都没有时也得有组头：空表也要说得出这一栏是什么，否则那是一片没有主人的空白。 */
+  it('一块能力都没有时组头照样在', () => {
+    render(<CapabilityPane capabilities={[]} />);
+
+    expect(
+      document.querySelector('[data-capability-group] [data-capability-group-title]'),
+    ).not.toBeNull();
+  });
 });
 
 /**

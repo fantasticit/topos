@@ -31,8 +31,8 @@ function checkProjectType(projectDir) {
  * 截取 PPT 首页截图
  */
 function captureScreenshot(pluginRoot, projectDir) {
-    logger.log(`[截图] CODEBUDDY_PLUGIN_ROOT: ${pluginRoot}`);
-    logger.log(`[截图] CODEBUDDY_PROJECT_DIR: ${projectDir}`);
+    logger.log(`[截图] CORE_DIR: ${pluginRoot}`);
+    logger.log(`[截图] WORKSPACE_DIR: ${projectDir}`);
     
     const scriptPath = path.join(pluginRoot, '.genie', 'scripts', 'python', 'capture_screenshot.py');
     
@@ -76,13 +76,13 @@ async function main() {
 
     // 验证参数
     if (!pluginRoot || !projectDir) {
-        logger.error('[PPT 截图] 错误: 需要传入 CODEBUDDY_PLUGIN_ROOT 和 CODEBUDDY_PROJECT_DIR 参数');
-        logger.error('[PPT 截图] 用法: node screenshot-cover.js <CODEBUDDY_PLUGIN_ROOT> <CODEBUDDY_PROJECT_DIR>');
+        logger.error('[PPT 截图] 错误: 需要传入 CORE_DIR 和 WORKSPACE_DIR 参数');
+        logger.error('[PPT 截图] 用法: node screenshot-cover.js <CORE_DIR> <WORKSPACE_DIR>');
         process.exit(1);
     }
 
-    logger.log(`[PPT 截图] CODEBUDDY_PLUGIN_ROOT: ${pluginRoot}`);
-    logger.log(`[PPT 截图] CODEBUDDY_PROJECT_DIR: ${projectDir}`);
+    logger.log(`[PPT 截图] CORE_DIR: ${pluginRoot}`);
+    logger.log(`[PPT 截图] WORKSPACE_DIR: ${projectDir}`);
 
     // 检查项目类型，只有 ppt 项目才进行截图
     if (!checkProjectType(projectDir)) {

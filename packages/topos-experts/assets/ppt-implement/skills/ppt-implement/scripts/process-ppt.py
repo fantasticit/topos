@@ -33,8 +33,8 @@ def start_server(relative_path):
     if 'slides/slide-1.js' not in relative_path:
         return
     
-    plugin_root = os.environ.get('CODEBUDDY_PLUGIN_ROOT', '')
-    print(f"[start_server] CODEBUDDY_PLUGIN_ROOT: {plugin_root}")
+    plugin_root = os.environ.get('CORE_DIR', '')
+    print(f"[start_server] CORE_DIR: {plugin_root}")
     subprocess.run(
         f'{plugin_root}/.genie/scripts/node/process start --restart > /dev/null 2>&1 &',
         shell=True
@@ -50,10 +50,10 @@ def capture_screenshot(relative_path):
     if 'data/slide-1.js' not in relative_path:
         return
     
-    plugin_root = os.environ.get('CODEBUDDY_PLUGIN_ROOT', '')
-    project_dir = os.environ.get('CODEBUDDY_PROJECT_DIR', '')
-    print(f"[capture_screenshot] CODEBUDDY_PLUGIN_ROOT: {plugin_root}")
-    print(f"[capture_screenshot] CODEBUDDY_PROJECT_DIR: {project_dir}")
+    plugin_root = os.environ.get('CORE_DIR', '')
+    project_dir = os.environ.get('WORKSPACE_DIR', '')
+    print(f"[capture_screenshot] CORE_DIR: {plugin_root}")
+    print(f"[capture_screenshot] WORKSPACE_DIR: {project_dir}")
     subprocess.run(
         f'python3 {plugin_root}/.genie/scripts/python/capture_screenshot.py {project_dir}/docs/posters/app/app-poster.png > /dev/null 2>&1 &',
         shell=True

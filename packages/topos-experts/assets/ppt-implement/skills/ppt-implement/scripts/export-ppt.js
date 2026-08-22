@@ -23,13 +23,13 @@ async function main() {
 
     // 验证参数
     if (!pluginRoot || !projectDir) {
-        logger.error('[PPT Stop Hook] 错误: 需要传入 CODEBUDDY_PLUGIN_ROOT 和 CODEBUDDY_PROJECT_DIR 参数');
-        logger.error('[PPT Stop Hook] 用法: node stop.js <CODEBUDDY_PLUGIN_ROOT> <CODEBUDDY_PROJECT_DIR>');
+        logger.error('[PPT Stop Hook] 错误: 需要传入 CORE_DIR 和 WORKSPACE_DIR 参数');
+        logger.error('[PPT Stop Hook] 用法: node stop.js <CORE_DIR> <WORKSPACE_DIR>');
         process.exit(1);
     }
 
-    logger.log(`[PPT Stop Hook] CODEBUDDY_PLUGIN_ROOT: ${pluginRoot}`);
-    logger.log(`[PPT Stop Hook] CODEBUDDY_PROJECT_DIR: ${projectDir}`);
+    logger.log(`[PPT Stop Hook] CORE_DIR: ${pluginRoot}`);
+    logger.log(`[PPT Stop Hook] WORKSPACE_DIR: ${projectDir}`);
 
     // 检查 project.json 是否存在
     const projectJsonPath = path.join(projectDir, 'docs', 'project.json');
@@ -138,8 +138,8 @@ async function runCommandsSequentially(commands, cwd) {
 
 /**
  * 执行 HTML 转 PPTX 导出
- * @param {string} pluginRoot - 插件根目录路径 (CODEBUDDY_PLUGIN_ROOT)
- * @param {string} projectDir - 项目根目录路径 (CODEBUDDY_PROJECT_DIR)
+ * @param {string} pluginRoot - 插件根目录路径 (CORE_DIR)
+ * @param {string} projectDir - 项目根目录路径 (WORKSPACE_DIR)
  * @param {string} frontendDir - 前端目录路径
  * @param {string} pptxFilePath - 输出 PPTX 文件路径
  * @param {string} versionFilePath - 版本文件路径，用于记录 MD5

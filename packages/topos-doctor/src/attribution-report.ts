@@ -50,7 +50,8 @@ interface RemedyEntry {
  */
 const REMEDIES: Readonly<Record<FailureCause, RemedyEntry>> = {
   'sandbox-unavailable': {
-    what: '本机没有可用的沙箱后端，命令类工具一次都未能执行，本轮运行因此终止。',
+    // 「本机没有」是术语表明令禁止的写法（`rules/user-facing-copy.md`），改「当前不可用」。
+    what: '当前没有可用的沙箱后端，命令类工具一次都未能执行，本轮运行因此终止。',
     next: [
       '本档不会自动降级为不受限执行。如需在不受沙箱约束的情况下执行命令，只能显式选择完全访问模式，而该模式下模型可以访问工作区之外的文件。',
       '读写文件、按名称或按内容检索不经过沙箱，这几项不受影响。',

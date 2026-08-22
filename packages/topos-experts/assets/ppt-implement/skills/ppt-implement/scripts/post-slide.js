@@ -91,14 +91,14 @@ function startServer(relativePath, pluginRoot) {
     // if (!relativePath.includes('slides/slide-1.js')) {
     //     return;
     // }
-    // 每次写入内容都时候都重启服务，codebuddy 的hooks 有时候不准确
+    // 每次写入内容都时候都重启服务，宿主的 hooks 有时候不准确
     const match = relativePath.match(/slides\/slide-\d+\.js$/);
     if (!match) {
         logger.log(`[updateIndexHtml] 忽略更新: ${relativePath}`);
         return;
     }
     
-    logger.log(`[startServer] CODEBUDDY_PLUGIN_ROOT: ${pluginRoot}`);
+    logger.log(`[startServer] CORE_DIR: ${pluginRoot}`);
     
     const scriptPath = path.join(pluginRoot, '.genie', 'scripts', 'node', 'process');
     const nodeCmd = process.platform === 'win32' ? 'node.exe' : 'node';
@@ -230,13 +230,13 @@ async function main() {
     const projectDir = args[1];
 
     logger.log('[PPT PostToolUse Hook] 开始执行...');
-    logger.log(`[PPT PostToolUse Hook] CODEBUDDY_PLUGIN_ROOT: ${pluginRoot}`);
-    logger.log(`[PPT PostToolUse Hook] CODEBUDDY_PROJECT_DIR: ${projectDir}`);
+    logger.log(`[PPT PostToolUse Hook] CORE_DIR: ${pluginRoot}`);
+    logger.log(`[PPT PostToolUse Hook] WORKSPACE_DIR: ${projectDir}`);
 
     // 验证参数
     if (!pluginRoot || !projectDir) {
-        logger.error('[PPT PostToolUse Hook] 错误: 需要传入 CODEBUDDY_PLUGIN_ROOT 和 CODEBUDDY_PROJECT_DIR 参数');
-        logger.error('[PPT PostToolUse Hook] 用法: node post-tool-use.js <CODEBUDDY_PLUGIN_ROOT> <CODEBUDDY_PROJECT_DIR>');
+        logger.error('[PPT PostToolUse Hook] 错误: 需要传入 CORE_DIR 和 WORKSPACE_DIR 参数');
+        logger.error('[PPT PostToolUse Hook] 用法: node post-tool-use.js <CORE_DIR> <WORKSPACE_DIR>');
         // 输出空 JSON 对象
         process.exit(0);
     }

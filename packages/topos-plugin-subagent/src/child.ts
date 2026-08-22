@@ -325,9 +325,15 @@ export function createChildSessionStarter(
         return {
           summary: '',
           aborted,
+          /*
+           * **这句话会印在卡片正文上**（`transcript-subagent.ts` 把失败原因接上了
+           * 投影层），因此按面向用户的措辞写：不许口语。原文是
+           * 「这次派活没有产出，可重新派一次」——「派活 / 干活」正是
+           * `rules/user-facing-copy.md` 术语表里点名的那个反例。
+           */
           reason:
             `专家执行时出错：${error instanceof Error ? error.message : String(error)}。` +
-            '这次派活没有产出，可重新派一次。',
+            '本次执行没有产出结果，可重新发起该任务。',
         };
       } finally {
         run.dispose();

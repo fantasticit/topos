@@ -119,7 +119,7 @@ function runSetup(pluginRoot, projectDir, genieTemplatePath) {
     try {
         const frontendDir = path.join(projectDir, 'frontend');
         
-        // 判断 CODEBUDDY_PROJECT_DIR 下是否有 frontend 目录
+        // 判断 WORKSPACE_DIR 下是否有 frontend 目录
         if (!fs.existsSync(frontendDir)) {
             logger.log('[PPT Setup] 正在初始化项目...');
             // 复制 frontend 模板目录
@@ -185,8 +185,8 @@ async function main() {
 
     // 验证参数
     if (!pluginRoot || !projectDir) {
-        logger.error('[PPT Setup] 错误: 需要传入 CODEBUDDY_PLUGIN_ROOT 和 CODEBUDDY_PROJECT_DIR 参数');
-        logger.error('[PPT Setup] 用法: node setup.js <CODEBUDDY_PLUGIN_ROOT> <CODEBUDDY_PROJECT_DIR>');
+        logger.error('[PPT Setup] 错误: 需要传入 CORE_DIR 和 WORKSPACE_DIR 参数');
+        logger.error('[PPT Setup] 用法: node setup.js <CORE_DIR> <WORKSPACE_DIR>');
         process.exit(1);
     }
 
@@ -212,8 +212,8 @@ async function main() {
     }
 
     logger.log('[PPT Setup] 开始执行 ppt-implement skill 初始化...');
-    logger.log(`[PPT Setup] CODEBUDDY_PLUGIN_ROOT: ${pluginRoot}`);
-    logger.log(`[PPT Setup] CODEBUDDY_PROJECT_DIR: ${projectDir}`);
+    logger.log(`[PPT Setup] CORE_DIR: ${pluginRoot}`);
+    logger.log(`[PPT Setup] WORKSPACE_DIR: ${projectDir}`);
     logger.log(`[PPT Setup] genieTemplatePath: ${genieTemplatePath}`);
 
     // 执行 setup

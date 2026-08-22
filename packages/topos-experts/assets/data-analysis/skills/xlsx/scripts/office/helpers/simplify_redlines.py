@@ -195,7 +195,7 @@ def _get_authors_from_docx(docx_path: Path) -> dict[str, int]:
         return {}
 
 
-def infer_author(modified_dir: Path, original_docx: Path, default: str = "Claude") -> str:
+def infer_author(modified_dir: Path, original_docx: Path, default: str = "Topos") -> str:
     """Infer the author to validate by finding who added tracked changes.
 
     Compares tracked change counts between modified and original documents.

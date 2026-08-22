@@ -954,17 +954,32 @@ function sandboxUsableFor(run: RunContext, options: TurnRunOptions): boolean {
   }
 }
 
-/** 命令能力不可用时，命令行这一侧该说的话。**与桌面那句不同**，见调用点。 */
+/**
+ * **「此刻还能做什么」那一句。**
+ *
+ * 抽成常量是为了让用例守得住**它在不在**，而不是守它写的是哪几个字
+ * （`rules/user-facing-copy.md` 末段：不许用断言文案来守措辞）。少了这一句，
+ * 用户读到的是一句纯粹的坏消息，会以为整个运行时都用不了了——而实际上除命令之外
+ * 一切照旧。
+ */
+export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
+
+/**
+ * 命令能力不可用时，命令行这一侧该说的话。**与桌面那句不同**，见调用点。
+ *
+ * 措辞按 `rules/user-facing-copy.md`：术语表里「本机没有」明令改成「尚未安装 /
+ * 当前不可用」，「跑不了命令」是口语。这几个字此前是规则文件自己拿来举例的两个
+ * CLI 反例之一——同一道闸桌面端早就改了，命令行没有。
+ */
 export function commandRemedyOf(blocked: readonly CommandBlocker[], platform: string): string {
   const said = blocked.map((blocker) => {
     if (blocker === 'shell') {
-      return `找不到可用的 shell。用 ${ENV_KEYS.shell} 指到一个可执行文件的**绝对路径**。`;
+      return `找不到可用的命令解释器。请用 ${ENV_KEYS.shell} 指向一个可执行文件的**绝对路径**。`;
     }
     return platform === 'win32'
-      ? `本机没有可用的沙箱：Windows 需要受限令牌启动器，路径由 ${WINDOWS_CONFINE_ENV} 指定，` +
-          '或随包安装那个可选依赖。在那之前跑不了命令，读写与查找不受影响。'
-      : '本机没有可用的沙箱后端，跑不了命令；`topos doctor` 会把探针的结论打出来。' +
-          '读写与查找不受影响。';
+      ? `当前没有可用的沙箱：Windows 需要受限令牌启动器，其路径由 ${WINDOWS_CONFINE_ENV} 指定，` +
+          `也可随包安装对应的可选依赖。在此之前无法执行命令，${COMMAND_STILL_AVAILABLE}`
+      : `当前没有可用的沙箱后端，无法执行命令；运行 \`topos doctor\` 可查看各项探测的结论。${COMMAND_STILL_AVAILABLE}`;
   });
   return said.join('\n\n');
 }

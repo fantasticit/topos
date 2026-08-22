@@ -56,6 +56,7 @@ import {
   teamConfigOf,
   type MemberRegistry,
 } from '@topos/plugin-team';
+import { SUBAGENT_ASSIGNEE_KIND } from '@topos/plugin-subagent';
 
 export interface WorkRuntimeInput {
   readonly run: RunContext;
@@ -99,12 +100,45 @@ export interface WorkRuntime {
   ready(agent: Agent, config: AgentConfig): Agent;
 }
 
-function stalledMessage(stalled: StalledWorkDispatch): string {
+/**
+ * 派发键 → 给用户看的名字。
+ *
+ * **与界面那一侧的 `ASSIGNEE_LABELS` 是同一张表**（`topos-app/src/process-names.ts`），
+ * 抄一份而不是 import：宿主不许引界面包（`test/package/layer-boundaries.test.ts`），
+ * 而这张表是纯字符串。不抄的代价是同一件事在转录卡片上写「团队成员」、在这条报警里
+ * 写 `topos.team.member`——用户在两处读到两个词，其中一个还是内部标识。
+ *
+ * **两支键都要有**：`SUBAGENT_ASSIGNEE_KIND` / `MEMBER_ASSIGNEE_KIND` 是 D5 之后的
+ * 信封形态，裸的 `subagent` / `member` 是改造之前落盘的项重放时报出来的旧值。
+ *
+ * **认不出的原样透传**（`?? assignee`）：`assignee` 在协议里是不透明字符串，硬编一句
+ * 「未知执行者」会让用户连一个拿去搜的词都没有。
+ */
+const ASSIGNEE_LABELS: Readonly<Record<string, string>> = {
+  job: '后台作业',
+  [SUBAGENT_ASSIGNEE_KIND]: '子代理',
+  [MEMBER_ASSIGNEE_KIND]: '团队成员',
+  subagent: '子代理',
+  member: '团队成员',
+  user: '待处理',
+};
+
+/**
+ * 一条工作项停摆时对用户说的那句话。**导出是为了让它单独可测**——它是这条路上用户
+ * 能读到的全部，而走整条链才能触发一次停摆。
+ *
+ * 三段齐（`rules/user-facing-copy.md`）：发生了什么、为什么、下一步。前一版有两处
+ * 违规，各自都会让读到它的人卡住：`assignee` 原样念出内部标识；「联系部署方」是一个
+ * 本仓一处都说不出渠道在哪的动作（与规则里点名的「联系技术支持」同形）。真正做得到
+ * 的下一步只有一个——去「任务列表」里把那一项收掉。
+ */
+export function stalledMessage(stalled: StalledWorkDispatch): string {
+  const who = ASSIGNEE_LABELS[stalled.assignee] ?? stalled.assignee;
   return stalled.kind === 'unregistered'
-    ? `工作项 ${stalled.workId} 指派给了 ${stalled.assignee}，但当前部署未登记对应的执行体，` +
-        '该项将一直停留在「进行中」。请联系部署方补齐该执行体，或在任务清单中手动关闭该项。'
-    : `工作项 ${stalled.workId} 的 ${stalled.assignee} 执行体未能启动：${stalled.message}。` +
-        '该项不会被执行，请在任务清单中确认后重试。';
+    ? `工作项 ${stalled.workId} 需要由${who}执行，但当前版本未提供这种执行方式，` +
+        '该项将一直停留在「进行中」。请在「任务列表」中手动关闭该项。'
+    : `工作项 ${stalled.workId} 的${who}未能启动：${stalled.message}。` +
+        '该项不会被执行，请在「任务列表」中确认后重试。';
 }
 
 function rejectedMessage(rejection: WorkSettlementRejection): string {

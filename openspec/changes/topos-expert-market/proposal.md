@@ -163,6 +163,14 @@ third/team/product-strategy-team/
    那条裁决的目的是不要把别人的东西删残，而这 24 个文件恰恰是**别人没给我们权利
    分发的东西**，留着才是问题。
 
+**那条裁决至今被定向推翻过三次，逐条记在 `tasks.md`**：① 删这 24 个无证字体
+（口子 ⑮）；② 拿掉两处 `author.name`（见下一节）；③ **本轮**——别家运行时才设置的
+变量（`${CODEBUDDY_*}`）、别家的家目录（`~/.claude/`）、会留在用户项目里的别家文件名
+（`.cursorrules`、`.codebuddy/`）、被写死成用户 `.docx` 作者的厂商名
+（`Claude` / `MiniMaxAI`），以及两份锁文件的 registry（口子 ⑱、㉒）。
+**三次的共同判据是同一条**：改的不是「上游的内容」，而是**上游对它自己那台机器的
+假设**，或者**别家的品牌被盖在用户交付物上**。逐处的改法、理由与变异实测在口子 ㉒。
+
 **别家的身份指令仍然不在**（这一条不是「没抄」，是**删掉的**，且只此一处）：
 开头那整块 `🚨 CRITICAL IDENTITY DIRECTIVE`（「You MUST NOT identify yourself as
 CodeBuddy, Claude, GPT, MiniMax…」）与文末那一节 `🔒 Final Identity Reminder
@@ -363,10 +371,15 @@ diff 得出、评审得了。这既是它比一个 `.dll` 好的地方，也说�
 3. **16 个 API 出站脚本**：`minimax_{image,video,tts,music}.py`（4 个专家包各一套）
    从环境里读 `MINIMAX_API_KEY`、打 `api.minimax.io`；
    `sogou_search.py` 抓 `weixin.sogou.com` 并**伪造 `Referer`** 取正文。
-4. **供应链**：两份锁文件把 **188 处** `resolved` 钉在 `mirrors.tencent.com`
+4. **供应链**：两份锁文件曾把 **188 处** `resolved` 钉在 `mirrors.tencent.com`
    （`package-lock.json` 52 处 + `yarn.lock` 136 处），而
    `ppt-implement/skills/ppt-implement/scripts/setup-project.js:74` 是
    `execSync('npm install')`。模型跑那一步时，依赖**不走用户配置的 registry**。
+   →**已改回 `registry.npmjs.org`**（第三次定向例外，见 `tasks.md` 口子 ⑱）：
+   188/188 条的 `integrity` 与 `#sha1` 逐条与官方 registry 核对一致，`npm ci` 与
+   `yarn install` 各跑通一次，只换了 URL 前缀。**但这一条并没有整个消失**：
+   那份 `yarn.lock` 在改动之前就缺了 `juice` 的整棵依赖子树（约 40 个包，
+   `--frozen-lockfile` 在原件上同样是红的），那一部分照旧当场重新解析。
 5. **`ppt-implement/.genie/`（9 个文件）不在任何一条 `skills[]` 里**——
    该包的清单只声明了 `./skills/ppt-implement`，于是 `.genie/` 进不了技能清单、
    模型不会被它引导，但**它在盘上，`Bash` / `Glob` / `Read` 够得着**。里面有

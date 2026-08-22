@@ -14,6 +14,6 @@ let projectDir = args[1]; // 获取工作目录目录
 let hookName = args[2]; // 第三个参数
 
 logger.log('[Set Env] 开始设置环境变量...');
-logger.log(`[Set Env] 原始参数 CODEBUDDY_PLUGIN_ROOT: ${pluginRoot}`);
-logger.log(`[Set Env] 原始参数 CODEBUDDY_PROJECT_DIR: ${projectDir}`);
+logger.log(`[Set Env] 原始参数 CORE_DIR: ${pluginRoot}`);
+logger.log(`[Set Env] 原始参数 WORKSPACE_DIR: ${projectDir}`);
 logger.log(`[Set Env] 原始参数 hookName: ${hookName}`);

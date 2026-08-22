@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 处理环境特定的模板文件
-从指定的环境目录中读取配置并合并到基础 CODEBUDDY.md 文件中
+从指定的环境目录中读取配置并合并到基础 AGENTS.md 文件中
 """
 
 import os
@@ -45,8 +45,8 @@ def process_env_template(project_root, env_type):
         bool: 处理是否成功
     """
     # 构建路径
-    env_template = os.path.join(project_root, f'.templates/core/{env_type}/CODEBUDDY.md')
-    base_template = os.path.join(project_root, 'CODEBUDDY.md')
+    env_template = os.path.join(project_root, f'.templates/core/{env_type}/AGENTS.md')
+    base_template = os.path.join(project_root, 'AGENTS.md')
     # 验证文件是否存在
     if not os.path.exists(env_template):
         print(f"❌ Environment template not found: {env_template}")

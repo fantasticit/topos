@@ -39,6 +39,29 @@ export function CapabilityPane(props: {
 }) {
   return (
     <section className={styles.group} data-capability-group="true" data-capability-scope="next-run">
+      {/*
+       * **组头**：这一组在屏幕上叫什么。
+       *
+       * 三处文案在把用户往这里指——`topos-host/src/summon.ts` 那道召唤闸、
+       * 图像那两个包的端点失败提示。指路要指到界面上真有的那个位置
+       * （`rules/user-facing-copy.md`），而在这之前这一组是个**一个标题字都没有**
+       * 的 `<section>`：旁边的内核级插件那一组有组头，这一组没有，于是它读起来
+       * 像是上一组的续篇，而三处指路指向的那四个字屏幕上根本不存在。
+       *
+       * 与 `KernelPluginPane` 的组头**同一个形状**（图标 + 名字 + 一句限定），
+       * 不共用样式的理由与那两张卡不共用是同一条：那一组的重心是"它要什么权限"。
+       */}
+      <header className={styles.groupHead}>
+        <span className={styles.groupIcon} aria-hidden="true">
+          <Blocks size={14} />
+        </span>
+        <span className={styles.groupTitle} data-capability-group-title="true">
+          能力
+        </span>
+        <span className={styles.groupHint}>
+          随 Topos 一同发布，缺省全部启用；更改在下一次运行时生效
+        </span>
+      </header>
       <div className={styles.grid}>
         {props.capabilities.map((block) => (
           <CapabilityCard

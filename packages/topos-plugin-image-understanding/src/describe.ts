@@ -60,13 +60,18 @@ const SCHEMA: ToolInputSchema = {
  * `openspec/changes/topos-plugin-vision/tasks.md`）。在那之前**不拿 `read-failed` 冒充**
  * ——那个码会让模型以为是这张图读不出来，转头去换一个路径重试，而端点 401 换多少个
  * 路径都是 401。
+ *
+ * **句子后半截是让模型转述给用户的，因此按面向用户的措辞写**
+ * （`rules/user-facing-copy.md`）：位置逐级写全，且每一级都是屏幕上真有的那个词。
+ * 从前写的是「插件 → 能力」——顶层导航那一格与它下面的页签同名（都叫「插件」），
+ * 缩成一级会让用户在页签栏里找一个不存在的「能力」页签。
  */
 function endpointFailure(error: unknown): ToolResult {
   const reason = error instanceof Error ? error.message : String(error);
   return toolFailure(
     'command-failed',
     `图像理解模型这次没给出结果：${reason}。这是端点那一侧的事，换一个路径重试没有用；` +
-      '要么让用户在「插件 → 能力」的「图像理解」中确认所选的模型档案，' +
+      '要么让用户打开「插件」页的「插件」页签，在「能力」一组的「图像理解」中确认所选的模型档案，' +
       '要么改用别的办法拿到这张图里的信息。',
   );
 }

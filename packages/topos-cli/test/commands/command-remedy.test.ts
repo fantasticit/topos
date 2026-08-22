@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
-import { commandRemedyOf } from '@/commands/runtime';
+import { COMMAND_STILL_AVAILABLE, commandRemedyOf } from '@/commands/runtime';
 import { ENV_KEYS } from '@/commands/config';
 
 describe('命令行侧的补救文案', () => {
@@ -35,9 +35,16 @@ describe('命令行侧的补救文案', () => {
     expect(commandRemedyOf(['sandbox'], 'darwin')).not.toContain(WINDOWS_CONFINE_ENV);
   });
 
-  it('都说清了「读写与查找不受影响」——那是用户此刻还能做的事', () => {
+  /**
+   * **守的是那一段在不在，不是它写的是哪几个字**（`rules/user-facing-copy.md` 末段
+   * 禁止用断言文案来守措辞）。此前这里断的是字面量 `'查找'`——一次正常的措辞改进
+   * （「查找」→「检索」，与 `@topos/doctor` 那一侧对齐）就会把它变成一片红，而
+   * 那次改动没有让任何用户少读到一件事。判据改挂在导出的那个常量上：措辞随时改得动，
+   * 把这一整段删掉（用户只读到一句纯粹的坏消息）才红。
+   */
+  it('都说清了用户此刻还能做的事——只说坏消息会让人以为整个运行时都废了', () => {
     for (const platform of ['win32', 'darwin']) {
-      expect(commandRemedyOf(['sandbox'], platform)).toContain('查找');
+      expect(commandRemedyOf(['sandbox'], platform)).toContain(COMMAND_STILL_AVAILABLE);
     }
   });
 });

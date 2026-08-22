@@ -380,7 +380,8 @@ export function App(props: AppProps) {
         composerPlacement={composerPlacement}
         onCreateWorkspace={(workspaceId, root) => {
           if (bridge === undefined) {
-            dispatchLive({ type: 'error', message: offlineMessageOf('无法新建工作空间') });
+            // 「工作区」是这件东西唯一的名字（`rules/user-facing-copy.md` 裁决二）。
+            dispatchLive({ type: 'error', message: offlineMessageOf('无法新建工作区') });
             return;
           }
           dispatch({ type: 'workspace', workspaceId });
