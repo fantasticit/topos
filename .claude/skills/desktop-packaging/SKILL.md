@@ -10,8 +10,10 @@ description: 要打桌面端安装包时使用——macOS 的 dmg、Windows 的�
 ## 先跑门禁，别跳
 
 ```bash
-pnpm -r run test
+pnpm -r run lint && pnpm -r run typecheck && pnpm -r run test
 ```
+
+（CI 那三条门禁就是这些，见 workflow 的「门禁」一步。）
 
 不是形式主义：这个工作树里常有并行 agent 在改代码，实测撞到过三次——`@topos/host` 编不过、`plugin-team` 缺导出、`ProcessCard` 引用了不存在的组件。**它们都不报"打包失败"，而是让 `beforeBuildCommand` 挂在半路**，日志要翻到底才看得出真正的那行。
 
@@ -25,13 +27,28 @@ TOPOS_TARGET_TRIPLE=aarch64-apple-darwin \
   pnpm exec tauri build --target aarch64-apple-darwin
 ```
 
-产物两个：`bundle/macos/Topos.app` 与 `bundle/dmg/Topos_<版本>_aarch64.dmg`。
+产物两个，都在 `src-tauri/target/aarch64-apple-darwin/release/` 下：`bundle/macos/Topos.app` 与 `bundle/dmg/Topos_<版本>_aarch64.dmg`。**落点随 `--target` 变**。
 
-`TOPOS_TARGET_TRIPLE` 是给 `prepare-bundle.mjs` 用来给 sidecar 命名的。**名字与 `--target` 对不上时 Tauri 不报错，只是什么都不打进去**。
+`TOPOS_TARGET_TRIPLE` 是给 `prepare-bundle.mjs` 用来给 sidecar 命名的，**名字必须与 `--target` 对上**。对不上时的行为分两种，第二种才是真正的坑：
+
+- **干净树**：`tauri-build` 的 `copy_binaries` 找不到 `binaries/topos-host-<triple>`，当场报
+  `resource path 'binaries/topos-host-…' doesn't exist`，构建失败。
+- **打过别的平台的树**：`binaries/` **从不自清**（`stageNodeBinary` 只有 `mkdir` + `copyFile`，
+  而 `stageSidecar` 只 `rm` 了 `sidecar/`）——上一次那个 triple 的 Node 还躺在那儿，于是构建
+  **成功**，装进包里的是另一个平台的 Node。这正是 §4 要防的「装得上、起不来」。
+
+**换 triple 前先 `rm -rf src-tauri/binaries`。** 本机实测过：那个目录里同时躺着
+`topos-host-aarch64-apple-darwin`（105 MB）与 `topos-host-x86_64-pc-windows-msvc.exe`（81 MB）。
 
 ## 二、Windows（在 macOS 上交叉编译）
 
-`.github/workflows/desktop-release.yml` 开头写着「不交叉编译」——**那句话描述的是修好之前的状态**。今天这条路是支持的，只要备齐三样目标平台的料。
+`.github/workflows/desktop-release.yml` 开头写着「不交叉编译」。**过时的只是它给的理由**
+（「这件事不会有任何一处报错」——今天 `assertNodeBinaryFormat` 会当场抛）；**那条策略本身仍然
+成立**：CI 的四个切包一律在原生 runner 上打，同一份 workflow 在矩阵注释里又重申了一遍
+（「不能用 macos-14 打 x64……真要换 runner，得同时给 `actions/setup-node` 加
+`architecture: x64` 并给 `stageNodeBinary` 显式传 source」）。
+
+**本机交叉编译是另一条路，只用来自验**（见 §5），不是"CI 那条可以改成交叉编译"。
 
 ### 备料
 
@@ -52,7 +69,7 @@ TOPOS_NODE_BINARY=/路径/node-v22.17.0-win-x64/node.exe \
   pnpm exec tauri build --target x86_64-pc-windows-msvc --runner cargo-xwin
 ```
 
-产物：`bundle/nsis/Topos_<版本>_x64-setup.exe`。
+产物：`src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Topos_<版本>_x64-setup.exe`。
 
 日志里这几条**是正常的**，别当成失败：
 
@@ -90,10 +107,16 @@ Topos/
 file -b <包内>/topos-desktop.exe                     # 要 PE32+ (GUI) x86-64
 file -b src-tauri/binaries/topos-host-<triple>.exe    # 要 PE32+ (console) x86-64
 file -b src-tauri/sidecar/node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node
-cat src-tauri/sidecar/sidecar.json                    # triple 与 node 版本要对得上
+cat src-tauri/sidecar/sidecar.json                    # 只看 triple，别看 node（见下）
 ```
 
 **一件 Mach-O 都不许有。** 绿色版还要多验一步：按上面那两条路径规则确认 `topos-host.exe` 与 `sidecar/bin/topos-host.mjs` 真的落在该在的位置。
+
+**`sidecar.json` 里的 `node` 不是包里那份的版本。** `writeStamp` 写的是 `process.version`——
+跑 `prepare-bundle.mjs` 的**构建机**那个 Node，与 `TOPOS_NODE_BINARY` 指的目标平台 node.exe
+毫无关系（`buildSidecar` 压根没把 `source` 传给它）。本机 Node 恰好同版本时它会给出一次
+**虚假的通过**，不同版本时又给出虚假的失败。**包里那份是什么，只有上面 `file -b` 的魔数说了算。**
+`triple` 那半是有效的（它就是这次请求的 triple）。
 
 ## 五、发版走 CI，不用本机产物
 
@@ -103,6 +126,5 @@ cat src-tauri/sidecar/sidecar.json                    # triple 与 node 版本�
 
 ## 已知的坑
 
-- **产物超过 30 MB 发不出去**（对话里的传输上限）。给路径，别试图直接发文件。
 - **NSIS 那份改不出免安装版**：`nsis` target 只出安装器，绿色版必须自己收集文件。
-- **`sidecar/` 有 80 MB 上下、7000 多个文件**（内置 Node + node_modules），zip 一次要点时间，别以为卡住了。
+- **`sidecar/` 有 80 MB 上下、6000 多个文件**（内置 Node + node_modules），zip 一次要点时间，别以为卡住了。
