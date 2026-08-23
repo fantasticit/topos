@@ -141,9 +141,10 @@ export { assembleAgentPrompt } from './prompt-sections.js';
 export type { ProcessConfig, ProcessContext } from './process.js';
 export { createProcessContext } from './process.js';
 
-export type { WorkspaceConfig, WorkspaceContext } from './workspace.js';
+export type { SessionEntry, WorkspaceConfig, WorkspaceContext } from './workspace.js';
 export {
   defaultWorkspaceRoot,
+  listSessionEntries,
   listSessionIds,
   listWorkspaceIds,
   openWorkspaceContext,
@@ -215,7 +216,44 @@ export {
   type KernelPluginSurveyEntry,
   /** 一次专家贡献，记在贡献它的那个包名下。**组合根拿它去叠链**。 */
   type KernelPluginExpertContribution,
+  /** 一次命令贡献，同上。 */
+  type KernelPluginCommandContribution,
+  /** 一个提示词目录贡献，`origin` 已被注册面改写成贡献者。 */
+  type KernelPluginPromptContribution,
 } from './kernel-plugins.js';
+
+/**
+ * 插件的提示词标志：`plugin.` + 净化过的插件 id。
+ *
+ * **必须转出去，而且必须只有这一份。** 两个组合根都要算它（把它并进
+ * `promptContext.flags`），而插件作者要亲手把同一个字符串写进自己节的 `when:`、
+ * 把它的后半段写进节 id 的前缀。
+ *
+ * 不转出的后果**已经真实发生过一次**：两个组合根各抄了一份影子实现，而净化规则
+ * 在同一轮里被改动（`@acme/thing` 由 `_acme_thing` 改成 `acme_thing`，因为节 id 的
+ * 正则不许下划线开头）——两份影子当场与真身分叉，算出来的标志与提示词节实际要求的
+ * 对不上，**而没有任何一处会红**。这一行转出就是那次事故的补丁。
+ */
+export { pluginPromptFlag } from './kernel-plugin-contrib.js';
+
+/**
+ * 「这些插件的提示词目录，被一个**在它们装上之前就已经打开**的工作区错过了。」
+ *
+ * **必须转出，理由与上面那一行一模一样**：桌面端要它（客户端进门第一件事
+ * `workspace.list` 会把每个工作区都开一遍，而那发生在插件装配之前），而不转出的
+ * 后果已经真实发生过——宿主照着先例又抄了一份影子。
+ *
+ * `undefined` 与 `[]` 在这里**不是同一件事**：`undefined` 表示一个工作区都没开过
+ * （命令行首次装配），答案必须是"没有人错过"；`[]` 表示开着的那个一个目录都没带，
+ * 那才是真的全错过。合成一个的后果是命令行每次启动都对着刚装好的插件说
+ * "下次打开才生效"。
+ */
+export {
+  promptDirectoriesMissedByOpenWorkspace,
+  type MissedPromptDirectory,
+  type OpenWorkspacePromptDirs,
+  type PromptDirectoryContribution,
+} from './kernel-plugin-contrib.js';
 
 /**
  * 把插件贡献的专家叠进那条链。

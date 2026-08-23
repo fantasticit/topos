@@ -3,10 +3,12 @@ import { ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 
 import type {
+  KernelPluginRegisterItem,
   KernelPluginRejection,
   KernelPluginRow,
   KernelPluginRegisters,
 } from './kernel-plugin-commands.js';
+import type { RejectedSlashCommand } from './plugin-slash-commands.js';
 import styles from './kernel-plugin-pane.module.css';
 
 /**
@@ -42,17 +44,29 @@ import styles from './kernel-plugin-pane.module.css';
 export function KernelPluginPane(props: {
   plugins: readonly KernelPluginRow[];
   rejected?: readonly KernelPluginRejection[];
+  /**
+   * 插件带来了、但**没生效**的那些斜杠命令。
+   *
+   * 摆在这一组里而不是另起一屏：用户装了插件、命令没出现，他来的就是这一页，
+   * 而这几行说的正是"你刚装的那个包里有一条命令没上"。理由是宿主原样交过来的
+   * 那一句，**这里一个字都不改写**。
+   */
+  commandRejections?: readonly RejectedSlashCommand[];
   /** 批准并加载。**交出去的是卡片上那一份摘要**，理由见 `kernel-plugin-commands.ts`。 */
   onApprove?: ((id: string, digest: string) => void) | undefined;
 }) {
   const [pending, setPending] = useState<string>('');
   const rejected = props.rejected ?? [];
+  const commandRejections = props.commandRejections ?? [];
   /*
    * **一个内核插件都没有就整组不出现。** 绝大多数机器上一个都没装，摆一块
    * "暂无"只是噪音；而这一组的存在本身就是一句话——"这台机器上有与 core 同权限
    * 的第三方代码"，那句话不该在没有对象时被说出来。
+   *
+   * **被拒的命令也算"有对象"**：它出现就说明这台机器上装着插件，而那几行恰恰是
+   * 用户唯一能拿到的解释——漏进这个判断的后果是整组连同解释一起消失。
    */
-  if (props.plugins.length === 0 && rejected.length === 0) {
+  if (props.plugins.length === 0 && rejected.length === 0 && commandRejections.length === 0) {
     return null;
   }
   return (
@@ -92,22 +106,42 @@ export function KernelPluginPane(props: {
             <span className={styles.reason}>{one.error}</span>
           </div>
         ))}
+        {commandRejections.map((one, index) => (
+          <div
+            /* 名字读不出来时也得占一行，因此 key 里带上序号。 */
+            key={`${one.pluginId}:${one.name}:${String(index)}`}
+            className={styles.brokenCard}
+            data-command-rejected={one.name}
+          >
+            {one.name === '' ? null : <span className={styles.name}>{`/${one.name}`}</span>}
+            {/*
+             * **理由原样摆出来。** 它是 core 写的三段式（发生了什么、为什么、
+             * 下一步），已经指得出该停用哪个包、或者该找谁改；再包一层通用文案
+             * 只会把它唯一有用的部分挤掉。
+             */}
+            <span className={styles.reason}>{one.reason}</span>
+          </div>
+        ))}
       </div>
     </section>
   );
 }
 
-/** 三张注册表在卡片上的中文名。**顺序即念给用户听的顺序**，与命令行那张卡一致。 */
+/** 七张注册表在卡片上的中文名。**顺序即念给用户听的顺序**，与命令行那张卡一致。 */
 /*
  * **写成映射类型，漏一档当场编译不过。**
  *
  * 此前它是一个手列的元组数组：`KernelPluginRegisters` 上加一档而这里不补一行，
- * 不会有任何一处报错——卡片少念一类，而用户读到的是「它只注册这三样」。
- * `experts` 与 `ui` 就是这么差点漏掉的，而 `ui` 那一档决定这个包的 `ui/index.js`
- * 发不发得出去，那段 JS 与本应用同 realm、同权限。
+ * 不会有任何一处报错——卡片少念一类，而用户读到的是「它只注册这几样」。
  *
- * 顺序即渲染顺序（字符串键按插入序）。**新的两档排在后面**：它们是后加的，
- * 排到前面会让既有用户觉得卡片换了个样子。
+ * **但映射类型只管得住本地那份类型，管不住 core。** 上一轮 core 扩到七档，而本地
+ * 这份 `KernelPluginRegisters` 停在五档：编译全过，卡片少念 `prompts` 与 `commands`
+ * 两档，用户点头时不知道自己批准了一段**进入每一次模型请求**的提示词。真正守住
+ * 全集的是 `test/kernel-plugin-registers-parity.test.ts`——它直接 import core 的
+ * `KERNEL_REGISTER_KEYS` 来数下面这张表。
+ *
+ * 顺序即渲染顺序（字符串键按插入序），与 core 的 `KERNEL_REGISTER_KEYS`、命令行那张
+ * 卡逐档同序：同一道授信闸，两个宿主念的顺序不一样只会让人以为看的是两样东西。
  */
 const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   tools: '工具',
@@ -115,16 +149,68 @@ const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   interceptors: '拦截点',
   experts: '专家',
   ui: '界面代码',
+  prompts: '提示词',
+  commands: '命令',
 };
+
+/** 卡片上到底念了哪几档。**对账用例数它**，不去正则那段渲染结果。 */
+export const KERNEL_REGISTER_CARD_KEYS: readonly (keyof KernelPluginRegisters)[] = Object.keys(
+  REGISTER_LABELS,
+) as (keyof KernelPluginRegisters)[];
 
 const REGISTER_ROWS = Object.entries(REGISTER_LABELS) as readonly (readonly [
   keyof KernelPluginRegisters,
   string,
 ])[];
 
-/** 机检得到的那一串：`tools:a,b;events:...;interceptors:...`。 */
+/**
+ * 结构化那两档在卡片上的**相对位置**分界，与命令行那张卡同一个数
+ * （core 的 `SAFETY_SECTION_ORDER`，`prompt/section.ts`）。
+ *
+ * **不念裸的 order 数字**：屏幕上出现一行 `acme.guide: 58` 对用户等于没说。念的是
+ * 它插在安全约束的哪一侧——那是这个数字唯一有意义的部分，也是用户此刻要判断的事。
+ *
+ * 写成一个判断而不是一句写死的话，理由与命令行那一侧一字不差：插件区间（50–89）
+ * 整段都在安全约束节之后，所以今天这句话恒为"之后"；而区间是配置出来的，一句写死的
+ * 保证会在区间改动的那天变成谎话，且没有任何一处会报错。
+ *
+ * **命令行那一侧直接从 `@topos/core` 引这个数，这一侧引不动**：core 的根入口带着
+ * 一整条读盘的路，webview 里碰不得（层边界与 ESLint 各挡一道），而
+ * `SAFETY_SECTION_ORDER` 今天不在任何一个浏览器安全的窄入口上。因此这里留一份，
+ * 而**对账用例真的把 core 那个常量 import 进来比一遍**
+ * （`test/kernel-plugin-registers-parity.test.ts`）：core 把它挪走或改值的那天，
+ * 这张卡片会平静地把"之后"念成"之前"，那条用例是唯一会喊的东西。
+ */
+export const CARD_SAFETY_ORDER = 40;
+
+function positionOf(order: number): string {
+  return order > CARD_SAFETY_ORDER ? '排在安全约束之后' : '排在安全约束之前';
+}
+
+/** 一项在卡片上念成的那行字。**座次读不出来时只念名字**，不编一个位置出来。 */
+function itemLabel(item: KernelPluginRegisterItem): string {
+  return item.order === undefined ? item.id : `${item.id}（${positionOf(item.order)}）`;
+}
+
+/**
+ * 一档摊平成机检读得到的那几项。
+ *
+ * 结构化那两档写成 `id@order`，**不写那句人话**：属性是给机检读的，把文案编进去会让
+ * 一次措辞调整变成一片红，而这一档真正的事实是"名字 + 座次"。
+ */
+function registerFacts(
+  value: KernelPluginRegisters[keyof KernelPluginRegisters],
+): readonly string[] {
+  return value.map((one) =>
+    typeof one === 'string' ? one : `${one.id}${one.order === undefined ? '' : `@${one.order}`}`,
+  );
+}
+
+/** 机检得到的那一串：`tools:a,b;events:...;interceptors:id@58;...`。 */
 function registersAttr(registers: KernelPluginRegisters): string {
-  return REGISTER_ROWS.map(([key]) => `${key}:${registers[key].join(',')}`).join(';');
+  return REGISTER_ROWS.map(([key]) => `${key}:${registerFacts(registers[key]).join(',')}`).join(
+    ';',
+  );
 }
 
 function KernelCard(props: {
@@ -178,23 +264,46 @@ function KernelCard(props: {
           </div>
         )}
         {REGISTER_ROWS.map(([key, label]) => (
-          <div key={key} className={styles.fact}>
-            <dt className={styles.factLabel}>{label}</dt>
-            <dd className={styles.chips}>
-              {plugin.registers[key].length === 0 ? (
-                <span className={styles.none}>无</span>
-              ) : (
-                plugin.registers[key].map((one) => (
-                  <span key={one} className={styles.chip}>
-                    {one}
-                  </span>
-                ))
-              )}
-            </dd>
-          </div>
+          <RegisterFact key={key} label={label} value={plugin.registers[key]} />
         ))}
       </dl>
       <KernelActions {...props} />
+    </div>
+  );
+}
+
+/**
+ * 卡片上的一档。
+ *
+ * **空表要念出「无」来。** 它与"这一档没读出来"在屏幕上长得一样，因此读不出来时
+ * `registersOf` 给的是空表而不是缺席——这句话的责任在解析那一侧，不在这里。
+ */
+function RegisterFact(props: {
+  label: string;
+  value: KernelPluginRegisters[keyof KernelPluginRegisters];
+}) {
+  return (
+    <div className={styles.fact}>
+      <dt className={styles.factLabel}>{props.label}</dt>
+      <dd className={styles.chips}>
+        {props.value.length === 0 ? (
+          <span className={styles.none}>无</span>
+        ) : (
+          props.value.map((one) => {
+            const item: KernelPluginRegisterItem = typeof one === 'string' ? { id: one } : one;
+            return (
+              <span
+                key={item.id}
+                className={styles.chip}
+                data-register-item={item.id}
+                {...(item.order === undefined ? {} : { 'data-register-order': String(item.order) })}
+              >
+                {itemLabel(item)}
+              </span>
+            );
+          })
+        )}
+      </dd>
     </div>
   );
 }

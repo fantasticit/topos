@@ -22,6 +22,10 @@
       "types": "./dist/observability/index.d.ts",
       "import": "./dist/observability/index.js"
     },
+    "./plugin-commands": {
+      "types": "./dist/plugin/commands.d.ts",
+      "import": "./dist/plugin/commands.js"
+    },
     "./tool-guard": {
       "types": "./dist/tools/guard.d.ts",
       "import": "./dist/tools/guard.js"

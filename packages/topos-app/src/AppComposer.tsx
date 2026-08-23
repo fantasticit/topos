@@ -18,44 +18,22 @@ import { uploadAsMention, type UploadFile } from './attachments.js';
 import type { PendingRequest, RequestAnswer } from './pending-request.js';
 import { SlashPicker } from './SlashPicker.js';
 import {
+  handleSlashKey,
   slashEffectOf,
   slashNeedle,
   slashPicks,
-  stepActive,
   type SlashPick,
 } from './slash-picker.js';
-import { buildPayload, modelChoice } from './slash.js';
+import {
+  buildPayload,
+  composeSlashCommands,
+  modelChoice,
+  slashSubmissionOf,
+  type SlashCommand,
+} from './slash.js';
 import type { ListedModel } from './live-state.js';
 import { cx } from './cx.js';
 import styles from './app-composer.module.css';
-
-function handleSlashKey(
-  event: KeyboardEvent,
-  listing: boolean,
-  picks: readonly SlashPick[],
-  active: number,
-  setActive: (index: number) => void,
-  pick: (item: SlashPick) => void,
-): boolean {
-  if (!listing) {
-    return false;
-  }
-  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-    event.preventDefault();
-    setActive(stepActive(active, picks.length, event.key === 'ArrowDown' ? 1 : -1));
-    return true;
-  }
-  if (event.key !== 'Enter' || event.shiftKey) {
-    return false;
-  }
-  const item = picks[active];
-  if (item === undefined) {
-    return false;
-  }
-  event.preventDefault();
-  pick(item);
-  return true;
-}
 
 /**
  * 输入框右下角那个圆钮：**在跑就是停止钮，不在跑才是发送钮**。
@@ -111,6 +89,8 @@ export function AppComposer(props: {
   onStop?: () => void;
   onSelectWorkspace?: (workspaceId: string) => void;
   onCreateWorkspace?: (workspaceId: string, root?: string) => void;
+  /** 在系统文件管理器里打开某个工作区的文件夹。**不给即菜单里不摆这个入口。** */
+  onRevealWorkspace?: (workspaceId: string) => void;
   models?: readonly ListedModel[];
   currentModelId?: string | null;
   onSelectModel?: (profileId: string) => void;
@@ -158,6 +138,17 @@ export function AppComposer(props: {
    * 复用那一条的结果是开场白变成一枚指向不存在技能的芯片，而不报错。
    */
   pendingPrompt?: string;
+  /**
+   * 插件贡献的斜杠命令。**不给即一条都没有**，`/` 里那一分区整个不出现。
+   *
+   * 它是这个包里**唯一**认得命令的地方：命令要在发出去之前被拦下（既不进模型历史，
+   * 也不写会话日志），而拦截只发生在提交那一下。转录里那些**历史**消息一律不查这张
+   * 表——同一条历史在装 / 不装某插件时必须长得一样（见 `slash.ts` 的 `HISTORY_COMMANDS`）。
+   *
+   * 与技能撞名的那些在这里被 `composeSlashCommands` 挡掉：技能是用户自己装的，
+   * 优先级更高。
+   */
+  commands?: readonly SlashCommand[];
 }) {
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
@@ -300,6 +291,17 @@ export function AppComposer(props: {
       placeMention({ kind: effect.kind, id: item.id, label: item.id });
       return;
     }
+    /*
+     * **命令选中只是补全，不是执行。** 填一行 `/<名字> ` 进去，让用户接着敲参数；
+     * 真正的拦截在提交那一下（`slashSubmissionOf`），全包只有那一个落点。
+     *
+     * 末尾那个空格不是排版：`slashNeedle` 一见空白就收清单，于是选完这一下清单
+     * 自己关掉、回车也恢复成换行——否则清单会挂在屏幕上，而针还是 `/deploy`。
+     */
+    if (effect.on === 'command') {
+      editorRef.current?.setText(`/${item.id} `);
+      return;
+    }
     if (effect.on === 'team') {
       pickTeam?.(item.id);
     } else {
@@ -317,10 +319,20 @@ export function AppComposer(props: {
   const atListing = draft === '@' || /(?:^|\s)@$/.test(draft);
   const skills = listedSkills(props.assets ?? []);
   const experts = listedExperts(props.assets ?? []);
+  /*
+   * **这一份算一次，清单与提交路径都吃它。** 两处各算一次的后果是"清单上没有这条
+   * 命令，敲下去却被它拦了"——而两边的技能名单本来就来自同一个 `props.assets`，
+   * 分头算只会制造漂移的机会。
+   */
+  const commands = composeSlashCommands(
+    props.commands ?? [],
+    skills.map((asset) => asset.id),
+  );
   const picks =
     needle === undefined
       ? []
       : slashPicks({
+          commands,
           skills,
           experts,
           // **选不动就不列**：`onPickTeam` 缺席时那几行点下去什么都不会发生。
@@ -354,11 +366,27 @@ export function AppComposer(props: {
           if (text.trim() === '') {
             return;
           }
+          /*
+           * **命令在这一句里被拦下。** 这是全包唯一的落点，理由见 `commands` 那一栏。
+           *
+           * 认不出来的斜杠输入照原样往下走——静默吞掉一句刚敲完的话是这里最坏的
+           * 处置（`repl/commands.ts` 那条铁律的第二半）。
+           */
+          const submission = slashSubmissionOf(text, commands);
+          if (submission.on === 'insert') {
+            /*
+             * **填进去就完了：不发送、不清空。** 草稿不在这里另写一遍——`setText`
+             * 走编辑器自己的 `onUpdate` 回灌 `draft`（与 `pendingPrompt` 那条同一条
+             * 实测结论）。
+             */
+            editorRef.current?.setText(submission.text);
+            return;
+          }
           props.onSend?.(
             buildPayload({
               workspaceId: props.workspaceId,
               sandboxMode: props.sandboxMode,
-              text,
+              text: submission.text,
               ...modelChoice(props.currentModelId),
             }),
           );
@@ -477,6 +505,7 @@ export function AppComposer(props: {
             dispatch={props.dispatch}
             onSelectWorkspace={props.onSelectWorkspace}
             onCreateWorkspace={props.onCreateWorkspace}
+            onRevealWorkspace={props.onRevealWorkspace}
           />
         </div>
       </form>
@@ -502,6 +531,8 @@ function AnsweringComposer(props: {
   onAnswer?: (payload: RequestAnswer) => void;
   onSelectWorkspace?: (workspaceId: string) => void;
   onCreateWorkspace?: (workspaceId: string, root?: string) => void;
+  /** 在系统文件管理器里打开某个工作区的文件夹。**不给即菜单里不摆这个入口。** */
+  onRevealWorkspace?: (workspaceId: string) => void;
   onSelectModel?: (profileId: string) => void;
 }) {
   return (
@@ -560,6 +591,7 @@ function AnsweringComposer(props: {
             dispatch={props.dispatch}
             onSelectWorkspace={props.onSelectWorkspace}
             onCreateWorkspace={props.onCreateWorkspace}
+            onRevealWorkspace={props.onRevealWorkspace}
           />
         </div>
       </form>
@@ -589,6 +621,7 @@ function answering(
     onAnswer?: (payload: RequestAnswer) => void;
     onSelectWorkspace?: (workspaceId: string) => void;
     onCreateWorkspace?: (workspaceId: string, root?: string) => void;
+    onRevealWorkspace?: (workspaceId: string) => void;
     onSelectModel?: (profileId: string) => void;
   },
   workspaces: readonly { id: string; name: string }[],
@@ -615,6 +648,9 @@ function answering(
       {...(props.onCreateWorkspace === undefined
         ? {}
         : { onCreateWorkspace: props.onCreateWorkspace })}
+      {...(props.onRevealWorkspace === undefined
+        ? {}
+        : { onRevealWorkspace: props.onRevealWorkspace })}
       {...(props.onSelectModel === undefined ? {} : { onSelectModel: props.onSelectModel })}
     />
   );

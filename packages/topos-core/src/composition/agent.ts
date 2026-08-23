@@ -174,6 +174,15 @@ function approvalGateOf(run: RunContext, config: AgentConfig): ApprovalGate {
     ...(config.boundary === undefined ? {} : { guard: config.boundary }),
     ...(config.permission === undefined ? {} : { permission: config.permission }),
     ...(config.approvalTimeoutMs === undefined ? {} : { timeoutMs: config.approvalTimeoutMs }),
+    /*
+     * **无人值守时的预先批准。** 闸门只**携带**它、不使用它——`authorize()` 仍然原样
+     * 产生 `unavailable` / `no-channel` 并归档（四态一个都没退化），处置发生在
+     * `loop/pipeline.ts` 那个强制点上。
+     *
+     * 走闸门而不是另开一条平行传递路径：闸门本来就是从组合根一路传到管线的那个对象。
+     * 缺省即"这一场没有预先批准"，与今天（无人可问就停住）的行为一字不差。
+     */
+    ...(config.preapproval === undefined ? {} : { preapproval: config.preapproval }),
   });
 }
 

@@ -33,9 +33,12 @@ function record(id: string, digest: string): PluginTrustRecord {
     registers: {
       tools: ['acme_search'],
       events: [],
-      interceptors: [],
+      // 结构化两档：往返用例要真的带上内容，空表证明不了「写得进、读得回」。
+      interceptors: [{ id: 'acme-guard', order: 130 }],
       experts: ['pixel'],
       ui: ['ui/index.js'],
+      prompts: [{ id: 'acme.guide', order: 58, when: 'plugin.acme' }],
+      commands: ['acme'],
     },
   };
 }

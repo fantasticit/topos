@@ -6,6 +6,7 @@
 import type { HostActions } from './host-actions.js';
 import type { SubmitErrorProps } from './SubmitError.js';
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
+import type { PluginCommandListing } from './plugin-slash-commands.js';
 import type { TeamBoardData } from './team-board-data.js';
 import type { RequestAnswer } from './pending-request.js';
 import type { buildPayload } from './slash.js';
@@ -45,6 +46,13 @@ export interface ShellProps {
    * 理由见 `KernelPluginPane`——它唯一的闸是用户的一次点头，而那一点收不回来。
    */
   kernelPlugins: KernelPluginListing;
+  /**
+   * 这些插件贡献的**斜杠命令**：生效的那张表进输入框，没生效的那些进插件页。
+   *
+   * 两处都必须接：只接前者的话，用户装了插件、命令没出现，而没有任何一处说得出
+   * 为什么；只接后者的话，插件页上写着"某条命令未启用"，而生效的那些一条也用不了。
+   */
+  pluginCommands: PluginCommandListing;
   teams: readonly string[];
   board: TeamBoardData;
   /**

@@ -167,7 +167,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).toBeNull();
     expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
     await user.click(document.querySelector('[data-skill-manage]')!);
-    expect(document.querySelector('[data-view="connectors"]')).not.toBeNull();
+    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
   });
 
   it('输入卡内可选模型，配置自定义模型打开设置', async () => {
@@ -724,7 +724,8 @@ describe('输入条、斜杠与审批', () => {
     const input = document.querySelector('[name="text"]') as HTMLInputElement;
     input.value = '/help';
     fireEvent.submit(form);
-    expect(resolveSlash('/help').kind).toBe('unregistered');
+    // 命令表现在是必填的（缺省值是个陷阱，见 `slash.ts`）：一张空表就是"没装插件"。
+    expect(resolveSlash('/help', []).kind).toBe('unregistered');
     expect(form.dataset.receipt).toBeUndefined();
     expect(sent.map((item) => item.text)).toEqual(['/help']);
   });
@@ -1012,7 +1013,7 @@ describe('壳布局', () => {
     render(<App />);
     await user.click(document.querySelector('[data-nav="catalog"]')!);
     expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('connectors');
-    expect(document.querySelector('[data-view="connectors"]')).not.toBeNull();
+    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
   });
 
   it('设置浮层左栏可切到模型页，关后会话仍在', async () => {
@@ -1079,7 +1080,7 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
       'true',
     );
-    expect(document.querySelector('[data-view="connectors"]')).not.toBeNull();
+    expect(document.querySelector('[data-view="plugins"]')).not.toBeNull();
     expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
     expect(document.querySelector('[data-asset-empty="workflow"]')).toBeNull();
   });

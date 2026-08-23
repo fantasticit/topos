@@ -12,6 +12,8 @@ import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/co
 // 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
 import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
+import { NO_PLUGIN_COMMANDS, type PluginCommandListing } from './plugin-slash-commands.js';
+import { emptyAutomation, type AutomationSnapshot } from './automation-view.js';
 
 export type SessionPhase = UiSession['phase'];
 
@@ -108,6 +110,16 @@ export interface LibraryRow {
 export interface ListedAsset {
   readonly name: string;
   readonly description?: string | undefined;
+  /**
+   * 给人看的称呼（内置专家那批是**人名**，如「寇豆码」）与职业。
+   *
+   * **两栏都是后台报上来的**（`expert.list` 走 `expertDisplayOf`），界面不自己造：
+   * 它们写在专家卡自己的 JSON 里，而这一侧连那份文件都读不到。
+   *
+   * **技能没有这两栏**——它的正文里根本没有这两个字段，缺席是常态而不是异常。
+   */
+  readonly displayName?: string | undefined;
+  readonly profession?: string | undefined;
 }
 
 /*
@@ -227,6 +239,28 @@ export interface LiveState {
    */
   readonly kernelPlugins: KernelPluginListing;
   /**
+   * 这些插件贡献的**斜杠命令**：生效的那张表，加上每一条没生效的理由。
+   *
+   * 与 `kernelPlugins` 分开的字段，因为它们答的不是同一个问题：那一份是「盘上有
+   * 哪些包、哪些我批过」（点头之前的那一屏，一行插件代码都不执行），这一份是
+   * 「批过的那些给我带来了哪几条命令」（宿主为了答它必须真的把包装起来）。
+   *
+   * **被拒的那些也在这里**：不带的话，用户装了插件、命令没出现，而没有任何一处
+   * 说得出为什么。
+   */
+  readonly pluginCommands: PluginCommandListing;
+  /**
+   * 「定时任务」那一屏读到的一整份：任务、运行记录、以及**后台服务在不在**。
+   *
+   * **住在这里而不是组件里**：挂在组件上的话，用户切走再切回来就得重新问一次宿主，
+   * 而 `automation.list` 在任务文档被手工改坏时会抛错——那次重问会把一条与他此刻做的
+   * 事毫无关系的失败摆回他面前。
+   *
+   * `service` 缺省是「说不上来」而不是「在跑」（`emptyAutomation`）：把不知道缺省成
+   * 在跑，界面就会在还没问过宿主时画出一屏"任务会按时执行"。
+   */
+  readonly automation: AutomationSnapshot;
+  /**
    * host 当前**真正打开**的那个工作区。
    *
    * 它与界面上的选中项分开：选中是意图，这个是事实。两者一样时界面是对的；
@@ -284,6 +318,8 @@ export type LiveAction =
       readonly workflows?: readonly string[];
       readonly capabilities?: readonly CapabilityRow[];
       readonly kernelPlugins?: KernelPluginListing;
+      readonly pluginCommands?: PluginCommandListing;
+      readonly automation?: AutomationSnapshot;
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
@@ -355,6 +391,8 @@ export function emptyLive(): LiveState {
     board: emptyBoard(),
     workflows: [],
     kernelPlugins: { plugins: [], rejected: [] },
+    pluginCommands: NO_PLUGIN_COMMANDS,
+    automation: emptyAutomation(),
     capabilities: [],
     openedWorkspaceId: null,
     userName: '',

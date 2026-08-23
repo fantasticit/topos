@@ -30,7 +30,15 @@ function pack(id: string, digest: string): KernelPluginPackage {
       id,
       version: '1.0.0',
       entry: 'index.mjs',
-      registers: { tools: [`${id}_search`], events: [], interceptors: [], experts: [], ui: [] },
+      registers: {
+        tools: [`${id}_search`],
+        events: [],
+        interceptors: [],
+        experts: [],
+        ui: [],
+        prompts: [],
+        commands: [],
+      },
     },
     root,
     entryPath: path.join(root, 'index.mjs'),
@@ -56,7 +64,15 @@ function recordFor(id: string, digest: string): PluginTrustRecord {
     id,
     digest,
     approvedAt: 1,
-    registers: { tools: [`${id}_search`], events: [], interceptors: [], experts: [], ui: [] },
+    registers: {
+      tools: [`${id}_search`],
+      events: [],
+      interceptors: [],
+      experts: [],
+      ui: [],
+      prompts: [],
+      commands: [],
+    },
   };
 }
 
@@ -171,7 +187,15 @@ describe('授信门禁：没批过就一个字节都不加载', () => {
       id: 'acme',
       root: path.join(ROOT, 'acme'),
       digest: 'sha256:NEW',
-      registers: { tools: ['acme_search'], events: [], interceptors: [], experts: [], ui: [] },
+      registers: {
+        tools: ['acme_search'],
+        events: [],
+        interceptors: [],
+        experts: [],
+        ui: [],
+        prompts: [],
+        commands: [],
+      },
       approvedDigest: 'sha256:OLD',
     });
   });
@@ -185,7 +209,15 @@ describe('授信门禁：没批过就一个字节都不加载', () => {
         id: 'acme',
         digest: 'sha256:a',
         approvedAt: 1_700_000_000_000,
-        registers: { tools: ['acme_search'], events: [], interceptors: [], experts: [], ui: [] },
+        registers: {
+          tools: ['acme_search'],
+          events: [],
+          interceptors: [],
+          experts: [],
+          ui: [],
+          prompts: [],
+          commands: [],
+        },
       },
     ]);
   });
@@ -350,9 +382,11 @@ describe('对账：它实际注册的与它声明的对不上就出声', () => {
         registers: {
           tools: [],
           events: ['acme.finding'],
-          interceptors: ['bash-guard'],
+          interceptors: [{ id: 'bash-guard', order: 120 }],
           experts: [],
           ui: [],
+          prompts: [],
+          commands: [],
         },
       },
     };

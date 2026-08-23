@@ -27,10 +27,11 @@
  * 入口两种解释」，是**两种语义各自绑在各自的 id 空间上**。
  */
 import type { LaunchpadAsset } from './app-state.js';
+import { personLabelOf } from './asset-label.js';
+import type { SlashCommand } from './slash.js';
 import {
   summonBlurbOf,
   summonMatches,
-  summonLinesOf,
   type SummonCard,
   type SummonKind,
 } from './summon-catalog.js';
@@ -44,9 +45,17 @@ import {
 export interface TeamChoice {
   readonly id: string;
   readonly builtin: boolean;
+  /**
+   * 团队自己声明的名字与一句话（后台 `team.list` 的 `displays`）。
+   *
+   * **两栏都可缺席**：团章坏掉时只剩标识，而那一个恰恰是用户最需要看见、以便去修的。
+   */
+  readonly displayName?: string | undefined;
+  readonly description?: string | undefined;
 }
 
-export type SlashPickKind = 'skill' | 'summon-expert' | 'summon-team' | 'expert' | 'team';
+export type SlashPickKind =
+  'command' | 'skill' | 'summon-expert' | 'summon-team' | 'expert' | 'team';
 
 /**
  * 选中之后到底会发生什么。**由 `kind` 唯一决定**（见本文件头注释）。
@@ -56,6 +65,14 @@ export type SlashPickKind = 'skill' | 'summon-expert' | 'summon-team' | 'expert'
  * 而它与这里的分流可以悄悄地不一致。
  */
 export type SlashPickEffect =
+  /**
+   * 命令：**把 `/<名字> ` 填进输入框，就这一件事，不执行。**
+   *
+   * 选中不等于执行，是刻意的：命令还要收参数，而"拦下命令"这条通道只许有**一个**
+   * 落点（提交那一下）。在这里再执行一次，等于同一条裁决有两处实现，而两处迟早
+   * 会对同一条命令给出不同的结果。
+   */
+  | { readonly on: 'command' }
   | { readonly on: 'mention'; readonly kind: 'skill' | 'expert' }
   | { readonly on: 'team' }
   | { readonly on: 'summon'; readonly kind: SummonKind };
@@ -68,6 +85,11 @@ export interface SlashPick {
 }
 
 export interface SlashPickSource {
+  /**
+   * 这一刻真正生效的插件命令。**必须是 `composeSlashCommands` 的产物**——清单与提交
+   * 路径吃同一份表，否则会出现"清单上没有这条命令，敲下去却被它拦了"。
+   */
+  readonly commands?: readonly SlashCommand[] | undefined;
   readonly skills: readonly LaunchpadAsset[];
   readonly experts: readonly LaunchpadAsset[];
   /** 可选：宿主不支持选团队时这一分区整个不出现。 */
@@ -85,6 +107,9 @@ export interface SlashPickSource {
  * 用户选了，界面上有个漂亮的芯片，而运行时一切照旧，且不报错。
  */
 export function slashEffectOf(kind: SlashPickKind): SlashPickEffect {
+  if (kind === 'command') {
+    return { on: 'command' };
+  }
   if (kind === 'summon-expert' || kind === 'summon-team') {
     return { on: 'summon', kind: kind === 'summon-team' ? 'team' : 'expert' };
   }
@@ -113,10 +138,13 @@ export function slashNeedle(draft: string): string | undefined {
 }
 
 /**
- * 分区顺序：技能 → 召唤专家 → 召唤专家团 → 专家配置卡 → 团队。
+ * 分区顺序：命令 → 技能 → 召唤专家 → 召唤专家团 → 专家配置卡 → 团队。
  *
- * **召唤那两档排在 mention 那一档之前**，因为它们是真会改变下一轮运行的那两档；
- * 技能仍在最前，那是这个清单最常被用来找的东西。
+ * **命令排在最前**，因为它是这一列里唯一一档"敲下 `/` 本来就是在找它"的东西：
+ * 其余五档都是往正文里插一段引用或改这次运行的配法，而命令是一条指令。撞名时命令
+ * 让位给技能（`composeSlashCommands`），所以排在前面不会盖掉用户自己装的东西。
+ *
+ * **召唤那两档排在 mention 那一档之前**，因为它们是真会改变下一轮运行的那两档。
  *
  * 顺序必须与 `SlashPicker.tsx` 的 `SECTIONS` 一致：那边按 kind 分组渲染，而高亮下标
  * 来自这里拍平的数组，两边一旦错开，上下键就会跳着走。
@@ -125,8 +153,29 @@ export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
   const needle = source.needle.trim().toLowerCase();
   const skills = source.skills.filter((asset) => matches(needle, asset.id, asset.summary ?? ''));
   const experts = source.experts.filter((asset) => matches(needle, asset.id, asset.summary ?? ''));
-  const teams = (source.teams ?? []).filter((team) => matches(needle, team.id, noteOf(team)));
+  /*
+   * **随仓预制的团队不列两遍。**
+   *
+   * `team.list` 的「包自带」那一半与 `summon.list` 的专家团**是同一批东西**：预制团队
+   * 只剩专家包一种表示（`team-source.ts` 的 `expertPackageTeams`），两条 RPC 各读了它
+   * 一次。屏幕上因此同一个团队出现两行——召唤那一行写着「深度研究团队」加一句介绍，
+   * 团队那一行写着 `gpt-researcher-team` 加一句「内置」，而它们选中之后做的事一模一样
+   * （`use-team-picker` 的 `onPickTeam` 内部走的就是 `summon.select`）。
+   *
+   * 留召唤那一档、滤掉这一档，判据是"哪一份说得更清楚"。
+   *
+   * **只滤「包自带」那一半。** 工作区自己写的团队撞上同名的包时**照列**：那是用户
+   * 自己的东西，而且装配那一刻盖在包上面的正是它（`overlayTeams`）——按名字一律滤掉
+   * 的话，屏幕上只剩包那一份的名字与介绍，而真正被装进这一轮的是另一个团队。
+   */
+  const summoned = new Set((source.summonTeams ?? []).map((card) => card.id));
+  const teams = (source.teams ?? []).filter(
+    (team) =>
+      !(team.builtin && summoned.has(team.id)) &&
+      matches(needle, team.id, `${team.displayName ?? ''} ${noteOf(team)}`),
+  );
   return [
+    ...commandPicks(source.commands, needle),
     ...skills.map((asset) => assetPick(asset)),
     ...summonPicks(source.summonExperts, 'summon-expert', needle),
     ...summonPicks(source.summonTeams, 'summon-team', needle),
@@ -136,8 +185,35 @@ export function slashPicks(source: SlashPickSource): readonly SlashPick[] {
 }
 
 /**
- * 一张召唤卡 → 一行。**标题走卡片同一条两行字里的大字**（`displayName`，缺席退到
- * 包 id），而标识仍在 `id` 上，选中时原样回传给 `summon.select`。
+ * 一条命令 → 一行。**标题带着斜杠与参数提示**（`/deploy <环境>`）：这一列里只有这一档
+ * 是"敲下去会执行"的，斜杠是它与旁边那些引用项唯一的区别；而参数提示不写在标题上，
+ * 用户就得先选中、再猜后面该跟什么。
+ *
+ * `id` 仍是不含斜杠的名字——选中时要拼回一行 `/<名字> `，多一个斜杠就拼成 `//`。
+ */
+function commandPicks(
+  commands: readonly SlashCommand[] | undefined,
+  needle: string,
+): readonly SlashPick[] {
+  return (commands ?? [])
+    .map((command) => ({
+      kind: 'command' as const,
+      id: command.name,
+      title:
+        command.argHint === undefined ? `/${command.name}` : `/${command.name} ${command.argHint}`,
+      summary: command.summary,
+    }))
+    .filter((pick) => matches(needle, pick.title, pick.summary));
+}
+
+/**
+ * 一张召唤卡 → 一行。**标题与专家卡那一档同一个函数**：目录页有两行可用
+ * （大字 `displayName`、小字 `profession`），这一列只有一行，因此并成「人名 · 职业」。
+ *
+ * 两档共用一处的理由很具体：同一位专家在两个入口叫不同的名字，用户没有办法把他们
+ * 对上——而那正是本仓「同一件事同一个身份」那条纪律要防的事。
+ *
+ * 标识仍在 `id` 上，选中时原样回传给 `summon.select`。
  */
 function summonPicks(
   cards: readonly SummonCard[] | undefined,
@@ -149,7 +225,16 @@ function summonPicks(
     .map((card) => ({
       kind,
       id: card.id,
-      title: summonLinesOf(card).title,
+      /*
+       * 取的是卡片**原始的** `displayName`，不是 `summonLinesOf` 那个已经退过一次的
+       * 大字：那一支缺席时给的是包 id，并进来就成了「gpt-researcher · 课题研究员」
+       * ——一个标识配一个中文职业，比只写职业更难读。
+       */
+      title: personLabelOf({
+        displayName: card.displayName,
+        profession: card.profession,
+        fallback: card.id,
+      }),
       summary: summonBlurbOf(card),
     }));
 }
@@ -193,19 +278,93 @@ function matches(needle: string, title: string, summary: string): boolean {
   return `${title} ${summary}`.toLowerCase().includes(needle);
 }
 
+/**
+ * 一份技能 / 专家卡 → 一行。**标题写「人名 · 职业」，不是文件名。**
+ *
+ * 后台每一条专家都带着这两栏（`expert.list` 走 `expertDisplayOf`），此前这里只写
+ * `asset.id`——屏幕上是一排 `engineer`、`product-director`。技能没有这两栏，
+ * `personLabelOf` 退回标识，那一档一个字没变。
+ *
+ * **`id` 仍是标识**：选中时要拿它去插 mention / 派活，换成人名当场找不到那份资产。
+ */
 function assetPick(asset: LaunchpadAsset): SlashPick {
   return {
     kind: asset.kind,
     id: asset.id,
-    title: asset.id,
+    title: personLabelOf({
+      displayName: asset.displayName,
+      profession: asset.profession,
+      fallback: asset.id,
+    }),
     summary: asset.summary ?? '',
   };
 }
 
+/**
+ * 团队那一行的副标题：**有介绍就写介绍**，没有才退到「内置」这个出处标记。
+ *
+ * 顺序不能反：一句「这个团队是干什么的」比「它是随包发来的」有用得多，而后者只在
+ * 前者缺席时才值得占用这一行——原来那一版恒写出处，于是三行团队的副标题一模一样。
+ */
 function noteOf(team: TeamChoice): string {
+  const described = (team.description ?? '').trim();
+  if (described !== '') {
+    return described;
+  }
   return team.builtin ? BUILTIN_NOTE : '';
 }
 
+/**
+ * 一个团队 → 一行。**标题写团队自己声明的名字**（`displayName`），缺席才退到标识。
+ *
+ * 与专家那两档同一个函数：团队没有"职业"这一栏，`personLabelOf` 因此只写一级。
+ * `id` 仍是标识，选中时原样回传。
+ */
 function teamPick(team: TeamChoice): SlashPick {
-  return { kind: 'team', id: team.id, title: team.id, summary: noteOf(team) };
+  return {
+    kind: 'team',
+    id: team.id,
+    title: personLabelOf({ displayName: team.displayName, fallback: team.id }),
+    summary: noteOf(team),
+  };
+}
+
+/**
+ * `/` 清单开着时，一次按键该不该被它接走。**接走了就返回 `true`**，调用方据此
+ * 不再把这一下当成普通输入。
+ *
+ * 从 `AppComposer.tsx` 搬过来（那份文件到了有效行上限）。它本来就该在这儿：
+ * 上下键走的是 `stepActive`，而那一位就在本文件里——判断与步进分在两处，某天改了
+ * 夹持规则只会改到其中一个。
+ *
+ * 三条边界都是实打实的：**清单没开就一概不接**（否则回车再也发不出消息）；
+ * **Shift+Enter 不接**（那是换行）；**高亮指向空位时不接**（清单刚被过滤空，
+ * 此时吞掉回车等于让输入框卡死）。
+ */
+export function handleSlashKey(
+  event: KeyboardEvent,
+  listing: boolean,
+  picks: readonly SlashPick[],
+  active: number,
+  setActive: (index: number) => void,
+  pick: (item: SlashPick) => void,
+): boolean {
+  if (!listing) {
+    return false;
+  }
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    setActive(stepActive(active, picks.length, event.key === 'ArrowDown' ? 1 : -1));
+    return true;
+  }
+  if (event.key !== 'Enter' || event.shiftKey) {
+    return false;
+  }
+  const item = picks[active];
+  if (item === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  pick(item);
+  return true;
 }

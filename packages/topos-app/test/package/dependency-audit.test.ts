@@ -116,7 +116,24 @@ describe('依赖与层边界', () => {
    * 不会有任何东西报错，而 webview 里的失败形态是白屏。
    */
   it('@topos/* 的 import 说明符逐个在白名单里', () => {
-    const allowed = new Set(['@topos/core/protocol', '@topos/core/observability', '@topos/doctor']);
+    /*
+     * `@topos/core/plugin-commands` 是斜杠命令的声明、`{args}` 展开与重名裁决。
+     * 它进这张表消掉的是 `src/slash.ts` 里一份**刻意的镜像**——同一套四条边界从前
+     * 在桌面端与命令行各写一份，分叉的现象是同一条命令展开成两段不同的文本，
+     * 而没有任何一处会红。
+     *
+     * **它引得动，靠的不是它名字里有 `plugin`**：那个包名下的 `loader.ts` /
+     * `trust.ts` 正是读盘的路。这一格成立的全部前提是 `commands.ts` 的模块图闭包
+     * 只有它自己与 `plugin/types.ts`，守在 core 的
+     * `test/package/browser-safe-entries.test.ts`。**不许把 `@topos/core/plugin`
+     * 或根入口加进来。**
+     */
+    const allowed = new Set([
+      '@topos/core/protocol',
+      '@topos/core/observability',
+      '@topos/core/plugin-commands',
+      '@topos/doctor',
+    ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');
       const specifiers = [...text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)]

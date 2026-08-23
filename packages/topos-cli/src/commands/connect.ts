@@ -105,6 +105,14 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         pluginTools: plugins.tools,
         // 专家那一半与工具一起递：只递工具的话，插件页上有它、模型手上没有。
         pluginExperts: plugins.experts,
+        /*
+         * 提示词那两样**必须一起递**：目录进 `promptDirs`、标志进
+         * `promptContext.flags`。只递目录的话，那几节的 `when: plugin.<id>` 引用了
+         * 一个未声明的标志，`UNKNOWN_FLAG` 把整份系统提示词打死；只递标志的话，
+         * 那几节永远不在而且不响。
+         */
+        pluginPromptFlags: plugins.promptFlags,
+        pluginPromptDirs: plugins.promptDirectories,
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
       }),

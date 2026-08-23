@@ -5,6 +5,10 @@
   "author": {
     "name": "rackeyyang"
   },
+  "displayName": {
+    "en": "ppt-implement",
+    "zh": "智能 PPT 生成助手"
+  },
   "homepage": "",
   "repository": "",
   "keywords": [

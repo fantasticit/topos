@@ -19,7 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ToposHost } from '@/host.js';
 import { HostError } from '@/errors.js';
 import { revealArtifact } from '@/library-rpc.js';
-import { revealPath } from '@/reveal.js';
+import { revealPath, revealWorkspace, type RevealCommand } from '@/reveal.js';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 const dirs: string[] = [];
@@ -132,6 +132,85 @@ describe('揭示一件产物', () => {
 
       expect(failed).toBeInstanceOf(HostError);
       expect((failed as HostError).code).toBe('REVEAL_UNSUPPORTED');
+    } finally {
+      host.dispose();
+    }
+  });
+});
+
+/**
+ * **揭示一个工作区的文件夹。**
+ *
+ * 用户在侧栏和工作区菜单上看得到工作区的名字，却没有任何入口能到达它在盘上的位置——
+ * 而那正是他放材料、取产物的地方。与「揭示一件产物」共用同一条路（同一套命令、
+ * 同一条"起不来才算失败"的约定），只是目标从一个文件换成了一个目录。
+ *
+ * **真跑起来那一下不在这里验**：那会在跑用例的人脸上弹出一个文件管理器窗口。
+ * 执行口由调用方递进来，判据落在**它算出来要揭示哪个路径**上。
+ */
+describe('揭示一个工作区', () => {
+  it('揭示的是这个工作区自己的根目录', async () => {
+    const host = await openHost();
+    try {
+      await host.createWorkspace('w1', 'w1');
+      const workspace = await host.workspaceOf('w1');
+      const ran: RevealCommand[] = [];
+
+      const result = await revealWorkspace(workspace, {
+        platform: 'darwin',
+        run: async (command) => {
+          ran.push(command);
+        },
+      });
+
+      expect(result.path).toBe(workspace.scope.root);
+      // 目录不是文件：`open -R` 是"选中它"，对一个目录该做的是把它打开。
+      expect(ran).toEqual([{ command: 'open', args: [workspace.scope.root] }]);
+    } finally {
+      host.dispose();
+    }
+  });
+
+  it('平台认不出时明说，不硬造一条命令去跑', async () => {
+    const host = await openHost();
+    try {
+      await host.createWorkspace('w1', 'w1');
+      const workspace = await host.workspaceOf('w1');
+      const ran: RevealCommand[] = [];
+
+      const failed = await revealWorkspace(workspace, {
+        platform: 'sunos',
+        run: async (command) => {
+          ran.push(command);
+        },
+      }).catch((error: unknown) => error);
+
+      expect(failed).toBeInstanceOf(HostError);
+      expect((failed as HostError).code).toBe('REVEAL_UNSUPPORTED');
+      expect(ran).toEqual([]);
+    } finally {
+      host.dispose();
+    }
+  });
+
+  /**
+   * **目录不在了要说出口**，不能退到某个上级路径：工作区根可能被用户挪走、删掉，
+   * 或者它所在的卷根本没挂上。打开一个"最接近的"目录，用户会以为自己的东西都没了。
+   */
+  it('工作区目录不在了就报出来，不退到别的路径', async () => {
+    const host = await openHost();
+    try {
+      await host.createWorkspace('w1', 'w1');
+      const workspace = await host.workspaceOf('w1');
+      await rm(workspace.scope.root, { recursive: true, force: true });
+
+      const failed = await revealWorkspace(workspace, {
+        platform: 'darwin',
+        run: async () => undefined,
+      }).catch((error: unknown) => error);
+
+      expect(failed).toBeInstanceOf(HostError);
+      expect((failed as HostError).code).toBe('WORKSPACE_ROOT_MISSING');
     } finally {
       host.dispose();
     }

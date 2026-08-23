@@ -1,0 +1,469 @@
+/**
+ * 定时任务编辑页的**纯逻辑那一半**：草稿形状、逐条校验、草稿 ↔ 任务载荷。
+ *
+ * ## 字段照抄任务文档，不自己发明一套
+ *
+ * `AutomationTaskFields` 与 `topos-host/src/automation/types.ts` 的 `AutomationTask`
+ * 逐字段对齐（**除了 `taskId`**——文件名就是标识，正文里再写一份就有了两个真相来源，
+ * 那是 `types.ts` 明写的裁决）。界面不得 `import @topos/host`（`.eslintrc.cjs` 明令，
+ * 两者之间只有 JSON-RPC），所以这里是一份**声明上的镜像**，不是另一套模型。
+ *
+ * > `modelProfileId` 与 `summon` **在宿主那侧已经有落点**：`AutomationTask` 上有这两格，
+ * > `store.ts` 的 `taskFrom` 读它们（`readModelProfileId` / `readSummon`）、`documentOf`
+ * > 写它们。技能不在此列——它按既有 mention 文法写进 `prompt`，那一格本来就是任务文档
+ * > 的字段。
+ *
+ * ## 草稿里的数字是文本，不是数字
+ *
+ * `hour` / `minute` / `dayOfMonth` / `intervalEvery` / `graceSeconds` 在草稿里全是 `string`。
+ * 这不是偷懒：数字输入框会把越界值**悄悄夹回**边界（`InputNumber` 的 `min`/`max`），
+ * 于是用户敲进去的 `24` 变成 `23`，屏幕上没有任何一处说他填错了——而这正是本页要
+ * 提供的反馈。留成文本，越界就报得出来。
+ *
+ * ## 校验只看当前那一档
+ *
+ * 三种触发形态共用一份草稿，另外两档里必然留着上一次填的东西。把它们一起校验，
+ * 用户会看到一条自己根本没在编辑的字段挡着保存，而那一格在屏幕上是隐藏的——
+ * 一个找不到出口的死表单。
+ */
+import type { SummonRef } from './summon-catalog.js';
+import {
+  civilDateOf,
+  intervalPeriodMs,
+  isRealLocalDate,
+  isValidTimeZone,
+  localDateTextOf,
+  localFieldsOf,
+  nextAnchorEpochMs,
+  resolveLocalEpochMs,
+} from './automation-time.js';
+
+/**
+ * 预先批准的两档。
+ *
+ * **「完全访问」不在其中，而且不是漏了。** 那一档不经沙箱接缝，沿途一个断言都不会响；
+ * 而定时任务在无人值守时没有人能当场点头，因此它只能是此刻这个人为某一次提交做的决定。
+ * `store.ts` 的解析层已经拒了它——**界面不许把它列进选项**：列出来再报错，
+ * 等于先给一个承诺再收回。
+ */
+export const AUTOMATION_APPROVED_MODES = ['read-only', 'workspace-write'] as const;
+export type AutomationApprovedMode = (typeof AUTOMATION_APPROVED_MODES)[number];
+
+/**
+ * 两档的**档位名与说明**。
+ *
+ * 说明写的是"这个档位允许这条任务在无人看管时做什么"，不是内部标识的直译
+ * （`rules/user-facing-copy.md`）。
+ *
+ * **「工作区内可写」那一句刻意与别处对 `workspace-write` 的描述不同。** 桌面交互档下
+ * 它放行的是整个主目录（`node/writable-roots.ts` 非 Windows 返回 `[homedir]`），
+ * 而自动化运行**已经被收窄**成"工作区 + 临时区"（core 的 `narrowPolicyForAutomation`）。
+ * 照抄那一份会把一句已经不成立的话摆到用户眼前，而这一格恰恰是用户唯一一次
+ * 判断"让它在无人看管时能做到哪一步"的机会。
+ */
+export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
+  readonly value: AutomationApprovedMode;
+  readonly label: string;
+  readonly detail: string;
+}[] = [
+  {
+    value: 'read-only',
+    label: '只读',
+    detail:
+      '任务运行时只能读取文件与查询信息，不能新建、修改或删除任何文件；需要写入的操作会被拒绝。若这条任务需要产出文件，请改选「工作区内可写」。',
+  },
+  {
+    value: 'workspace-write',
+    label: '工作区内可写',
+    detail:
+      '除读取外，任务还可以在它所选的工作区目录与系统临时目录中新建和修改文件。这两处以外的位置（包括您的主目录）一律不可写入，批量删除操作始终会被拒绝。',
+  },
+];
+
+/** 周期那一档的三种节律，与任务文档的 `AUTOMATION_CALENDAR_UNITS` 是同一个闭集。 */
+export const AUTOMATION_CALENDAR_UNITS = ['daily', 'weekly', 'monthly'] as const;
+export type AutomationCalendarUnit = (typeof AUTOMATION_CALENDAR_UNITS)[number];
+
+/** 间隔那一档只有分钟与小时：秒级间隔比调度 tick 还短，"每 N 天"该用周期那一档。 */
+export const AUTOMATION_INTERVAL_UNITS = ['minutes', 'hours'] as const;
+export type AutomationIntervalUnit = (typeof AUTOMATION_INTERVAL_UNITS)[number];
+
+export const AUTOMATION_TRIGGER_KINDS = ['calendar', 'interval', 'once'] as const;
+export type AutomationTriggerKind = (typeof AUTOMATION_TRIGGER_KINDS)[number];
+
+/** 与 `schedule.ts` 的 `assertValidTrigger` 同一个上界；本层松一格就会出现"存得进去、跑起来抛错"。 */
+const MAX_INTERVAL_EVERY = 100_000;
+const MAX_GRACE_SECONDS = 24 * 60 * 60;
+
+/** 宽限窗缺省 300 秒（`DEFAULT_AUTOMATION_GRACE_SECONDS`）：取 0 等于"永远不跑"。 */
+const DEFAULT_GRACE_SECONDS = 300;
+
+/**
+ * 编辑页上的一份草稿。**扁平**——除了召唤那一格（它本来就是 `kind` + `id` 一对），
+ * 全是标量。三种触发形态共用 `hour` / `minute`：切页签时用户已经填的时刻不该丢。
+ */
+export interface AutomationDraft {
+  readonly name: string;
+  /** 工作区可选。**空串即不绑定**，与"点名了一个不存在的工作区"是两回事。 */
+  readonly workspaceId: string;
+  readonly prompt: string;
+  /** 空串即不指定，交给宿主用它的缺省档案。 */
+  readonly modelProfileId: string;
+  readonly summon: SummonRef | null;
+  /**
+   * 收 `string` 而不是那两档的联合类型：一份手工改过的任务文档可能带着别的值
+   * （`danger-full-access` 就是最要紧的那一个），界面要能把它显示出来并当场报错，
+   * 而不是在类型层面假装它不可能存在。
+   */
+  readonly approvedMode: string;
+  /**
+   * 启用与否。**编辑页上有这一格**（列表卡片上也有一个），而它同时必须原样带回：
+   * 一次改名把用户在列表上打开的任务悄悄关掉，是没有任何提示的数据损失。
+   */
+  readonly enabled: boolean;
+  readonly timeZone: string;
+  readonly graceSeconds: string;
+  /** 生效区间两端。**留空即那一端不设限**。 */
+  readonly fromDate: string;
+  readonly untilDate: string;
+  readonly triggerKind: AutomationTriggerKind;
+  readonly calendarUnit: AutomationCalendarUnit;
+  /** 0 = 周日 … 6 = 周六，与 `Date` 的 `getUTCDay()` 同一编号。 */
+  readonly weekday: number;
+  readonly dayOfMonth: string;
+  readonly hour: string;
+  readonly minute: string;
+  readonly intervalEvery: string;
+  readonly intervalUnit: AutomationIntervalUnit;
+  readonly onceDate: string;
+}
+
+export function emptyAutomationDraft(timeZone: string): AutomationDraft {
+  return {
+    name: '',
+    workspaceId: '',
+    prompt: '',
+    modelProfileId: '',
+    summon: null,
+    // 缺省取最窄的一档，与 `readApprovedMode` 的 `undefined → 'read-only'` 同一个决定。
+    approvedMode: 'read-only',
+    /*
+     * **新建缺省启用，这与存储层的 fail-closed 不是同一件事。**
+     *
+     * `store.ts` 那条（缺 `enabled` 视为未启用）判的是**一份没写明要启用的文档**——
+     * 沉默不该被读成"让它在无人值守时跑起来"，那条裁决是对的，别去改它。而这里判的是
+     * 另一件事：用户在编辑页上填完一张表、按下了保存。那是一个明确的动作，且
+     * `automationTaskOf` 交出去的载荷里 `enabled` 永远显式带着一个值（真或假），
+     * 存储层那条缺省根本轮不到它。
+     *
+     * 缺省关掉的代价是：新建出来的每一条任务都停着，而"再去哪里把它打开"是用户猜不到的
+     * 第二步。缺省打开的代价则被两处兜住——这一格就摆在他眼前（要停用当场拨得回去），
+     * 而这条任务在无人看管时做得到什么另有一格（预批准的权限范围，缺省仍是最窄的只读）。
+     */
+    enabled: true,
+    timeZone,
+    graceSeconds: String(DEFAULT_GRACE_SECONDS),
+    fromDate: '',
+    untilDate: '',
+    triggerKind: 'calendar',
+    calendarUnit: 'daily',
+    weekday: 1,
+    dayOfMonth: '1',
+    hour: '9',
+    minute: '0',
+    intervalEvery: '30',
+    intervalUnit: 'minutes',
+    onceDate: '',
+  };
+}
+
+export type AutomationIssueField =
+  | 'name'
+  | 'prompt'
+  | 'approvedMode'
+  | 'weekday'
+  | 'dayOfMonth'
+  | 'onceDate'
+  | 'hour'
+  | 'minute'
+  | 'intervalEvery'
+  | 'fromDate'
+  | 'untilDate'
+  | 'effectiveRange'
+  | 'timeZone'
+  | 'graceSeconds';
+
+export interface AutomationIssue {
+  readonly field: AutomationIssueField;
+  readonly message: string;
+}
+
+const isBlank = (text: string): boolean => text.trim() === '';
+
+/** 整数且落在闭区间内。空串、小数、`1e3`、`0x10` 一律不算——`Number` 认得它们，用户不认得。 */
+function integerWithin(text: string, min: number, max: number): number | null {
+  if (!/^-?\d+$/.test(text.trim())) {
+    return null;
+  }
+  const value = Number(text.trim());
+  return value >= min && value <= max ? value : null;
+}
+
+/**
+ * 校验的**顺序就是屏幕上的顺序**。
+ *
+ * 这不是巧合而是要求：编辑页把每条反馈画在对应那一格旁边，两者的次序一旦漂开，
+ * 用例里"报出来的问题与纯逻辑那一层逐条一致"就红——而那条用例守的正是
+ * "界面不会自己少报一条或多报一条"。
+ */
+export function automationIssuesOf(draft: AutomationDraft): readonly AutomationIssue[] {
+  const issues: AutomationIssue[] = [];
+  const add = (field: AutomationIssueField, message: string): void => {
+    issues.push({ field, message });
+  };
+  if (isBlank(draft.name)) {
+    add('name', '请填写任务名称，它是这条任务在列表中的标识。');
+  }
+  if (isBlank(draft.prompt)) {
+    add('prompt', '请填写提示词，它是这条任务每次运行时执行的内容。');
+  }
+  if (!AUTOMATION_APPROVED_MODES.some((mode) => mode === draft.approvedMode)) {
+    add(
+      'approvedMode',
+      '这条任务当前的权限范围无法预先批准。定时任务在无人看管时运行，无法向您请求授权，请在上方重新选择一档。',
+    );
+  }
+  collectTriggerIssues(draft, add);
+  collectRangeIssues(draft, add);
+  if (!isValidTimeZone(draft.timeZone)) {
+    add('timeZone', '请从列表中选择一个时区，它决定这条任务按哪里的时间执行。');
+  }
+  if (integerWithin(draft.graceSeconds, 0, MAX_GRACE_SECONDS) === null) {
+    add('graceSeconds', `请填写 0 到 ${MAX_GRACE_SECONDS} 之间的整秒数。`);
+  }
+  return issues;
+}
+
+type AddIssue = (field: AutomationIssueField, message: string) => void;
+
+function collectTriggerIssues(draft: AutomationDraft, add: AddIssue): void {
+  if (draft.triggerKind === 'interval') {
+    if (integerWithin(draft.intervalEvery, 1, MAX_INTERVAL_EVERY) === null) {
+      add('intervalEvery', `请填写 1 到 ${MAX_INTERVAL_EVERY} 之间的整数。`);
+    }
+    return;
+  }
+  if (draft.triggerKind === 'once') {
+    if (!isRealLocalDate(draft.onceDate)) {
+      add('onceDate', '请选择一个真实存在的日期，格式为 2026-03-01。');
+    }
+  }
+  if (draft.triggerKind === 'calendar') {
+    collectCadenceIssues(draft, add);
+  }
+  if (integerWithin(draft.hour, 0, 23) === null) {
+    add('hour', '小时请填写 0 到 23 之间的整数。');
+  }
+  if (integerWithin(draft.minute, 0, 59) === null) {
+    add('minute', '分钟请填写 0 到 59 之间的整数。');
+  }
+}
+
+function collectCadenceIssues(draft: AutomationDraft, add: AddIssue): void {
+  if (
+    draft.calendarUnit === 'weekly' &&
+    !(Number.isInteger(draft.weekday) && draft.weekday >= 0 && draft.weekday <= 6)
+  ) {
+    add('weekday', '请选择一周中的某一天。');
+  }
+  if (draft.calendarUnit === 'monthly' && integerWithin(draft.dayOfMonth, 1, 31) === null) {
+    add('dayOfMonth', '请填写 1 到 31 之间的整数。没有这一天的月份将整月不执行。');
+  }
+}
+
+function collectRangeIssues(draft: AutomationDraft, add: AddIssue): void {
+  const from = draft.fromDate.trim();
+  const until = draft.untilDate.trim();
+  if (from !== '' && !isRealLocalDate(from)) {
+    add('fromDate', '起始日期请写成 2026-03-01 这样的格式，且那一天要真实存在。');
+  }
+  if (until !== '' && !isRealLocalDate(until)) {
+    add('untilDate', '结束日期请写成 2026-03-01 这样的格式，且那一天要真实存在。');
+  }
+  // `YYYY-MM-DD` 的字典序就是日期序，这里不需要再解析一次。
+  if (isRealLocalDate(from) && isRealLocalDate(until) && from > until) {
+    add('effectiveRange', '起始日期晚于结束日期，这条任务永远不会执行。请调换两者或清空其中一端。');
+  }
+}
+
+export type AutomationCadenceFields =
+  | { readonly unit: 'daily' }
+  | { readonly unit: 'weekly'; readonly weekday: number }
+  | { readonly unit: 'monthly'; readonly dayOfMonth: number };
+
+export type AutomationTriggerFields =
+  | {
+      readonly kind: 'calendar';
+      readonly cadence: AutomationCadenceFields;
+      readonly at: { readonly hour: number; readonly minute: number };
+    }
+  | {
+      readonly kind: 'interval';
+      readonly every: number;
+      readonly unit: AutomationIntervalUnit;
+      readonly anchorEpochMs: number;
+    }
+  | { readonly kind: 'once'; readonly atEpochMs: number };
+
+/**
+ * 交给宿主的那一份。**不含 `taskId`**：标识由调用方给（新建时它现造一个，
+ * 编辑时它本来就有），正文里不写——文件名就是标识。
+ */
+export interface AutomationTaskFields {
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly workspaceId?: string;
+  readonly prompt: string;
+  readonly approvedMode: AutomationApprovedMode;
+  readonly timeZone: string;
+  readonly graceSeconds: number;
+  readonly effectiveRange: {
+    readonly fromDate: string | null;
+    readonly untilDate: string | null;
+  };
+  readonly trigger: AutomationTriggerFields;
+  /** 见文件头：这两格在任务文档上有落点，`store.ts` 两侧都读写它们。 */
+  readonly modelProfileId?: string;
+  readonly summon?: SummonRef;
+}
+
+/** 越界值在这一步已经不可能出现（`automationTaskOf` 先过 `automationIssuesOf`）。 */
+const intOf = (text: string): number => Number(text.trim());
+
+function triggerOf(draft: AutomationDraft, nowEpochMs: number): AutomationTriggerFields {
+  if (draft.triggerKind === 'interval') {
+    const every = intOf(draft.intervalEvery);
+    return {
+      kind: 'interval',
+      every,
+      unit: draft.intervalUnit,
+      anchorEpochMs: nextAnchorEpochMs(nowEpochMs, intervalPeriodMs(every, draft.intervalUnit)),
+    };
+  }
+  const hour = intOf(draft.hour);
+  const minute = intOf(draft.minute);
+  if (draft.triggerKind === 'once') {
+    const civil = civilDateOf(draft.onceDate.trim());
+    return {
+      kind: 'once',
+      // 校验已经保证这一天存在；`?? ` 那一支只是让类型收口，不是一条容错分支。
+      atEpochMs:
+        civil === null ? nowEpochMs : resolveLocalEpochMs(civil, hour, minute, draft.timeZone),
+    };
+  }
+  return { kind: 'calendar', cadence: cadenceOf(draft), at: { hour, minute } };
+}
+
+function cadenceOf(draft: AutomationDraft): AutomationCadenceFields {
+  if (draft.calendarUnit === 'weekly') {
+    return { unit: 'weekly', weekday: draft.weekday };
+  }
+  if (draft.calendarUnit === 'monthly') {
+    return { unit: 'monthly', dayOfMonth: intOf(draft.dayOfMonth) };
+  }
+  return { unit: 'daily' };
+}
+
+const textOrNull = (text: string): string | null => (text.trim() === '' ? null : text.trim());
+
+/**
+ * 草稿 → 载荷。**挑得出毛病就交不出东西**（返回 `null`）：让宿主替界面做输入校验，
+ * 用户看到的会是一条来自远处的错，而它指不出是哪一格。
+ */
+export function automationTaskOf(
+  draft: AutomationDraft,
+  nowEpochMs: number,
+): AutomationTaskFields | null {
+  if (automationIssuesOf(draft).length > 0) {
+    return null;
+  }
+  const mode = AUTOMATION_APPROVED_MODES.find((one) => one === draft.approvedMode);
+  if (mode === undefined) {
+    return null;
+  }
+  const workspaceId = draft.workspaceId.trim();
+  const modelProfileId = draft.modelProfileId.trim();
+  return {
+    name: draft.name.trim(),
+    enabled: draft.enabled,
+    // 没选的那几格**不带这个键**：空串在宿主那边是"点名了一个不存在的东西"。
+    ...(workspaceId === '' ? {} : { workspaceId }),
+    prompt: draft.prompt,
+    approvedMode: mode,
+    timeZone: draft.timeZone,
+    graceSeconds: intOf(draft.graceSeconds),
+    effectiveRange: {
+      fromDate: textOrNull(draft.fromDate),
+      untilDate: textOrNull(draft.untilDate),
+    },
+    trigger: triggerOf(draft, nowEpochMs),
+    ...(modelProfileId === '' ? {} : { modelProfileId }),
+    ...(draft.summon === null ? {} : { summon: draft.summon }),
+  };
+}
+
+/**
+ * 载荷 → 草稿：打开一条已有的任务。
+ *
+ * **打开再保存一次，交出去的东西必须一字不差**——少了这条，"编辑"会变成一次静默的
+ * 数据损失：用户改了名称，另外七格被一份转换不全的草稿悄悄改写。
+ */
+export function automationDraftOf(task: AutomationTaskFields): AutomationDraft {
+  return {
+    ...emptyAutomationDraft(task.timeZone),
+    name: task.name,
+    enabled: task.enabled,
+    workspaceId: task.workspaceId ?? '',
+    prompt: task.prompt,
+    modelProfileId: task.modelProfileId ?? '',
+    summon: task.summon ?? null,
+    approvedMode: task.approvedMode,
+    graceSeconds: String(task.graceSeconds),
+    fromDate: task.effectiveRange.fromDate ?? '',
+    untilDate: task.effectiveRange.untilDate ?? '',
+    ...triggerDraftOf(task.trigger, task.timeZone),
+  };
+}
+
+function triggerDraftOf(
+  trigger: AutomationTriggerFields,
+  timeZone: string,
+): Partial<AutomationDraft> {
+  if (trigger.kind === 'interval') {
+    return {
+      triggerKind: 'interval',
+      intervalEvery: String(trigger.every),
+      intervalUnit: trigger.unit,
+    };
+  }
+  if (trigger.kind === 'once') {
+    // 绝对时刻在这里还原成本地时刻——文件负责说得准，界面负责把它显示成人话。
+    const fields = localFieldsOf(trigger.atEpochMs, timeZone);
+    return {
+      triggerKind: 'once',
+      onceDate: localDateTextOf(fields),
+      hour: String(fields.hour),
+      minute: String(fields.minute),
+    };
+  }
+  return {
+    triggerKind: 'calendar',
+    hour: String(trigger.at.hour),
+    minute: String(trigger.at.minute),
+    calendarUnit: trigger.cadence.unit,
+    ...(trigger.cadence.unit === 'weekly' ? { weekday: trigger.cadence.weekday } : {}),
+    ...(trigger.cadence.unit === 'monthly'
+      ? { dayOfMonth: String(trigger.cadence.dayOfMonth) }
+      : {}),
+  };
+}

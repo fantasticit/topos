@@ -21,6 +21,7 @@ import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
 import type { HostActions } from './host-actions.js';
 import type { LibraryRow, ListedModel, ListedWorkspace } from './live-state.js';
 import type { RequestAnswer } from './pending-request.js';
+import type { SlashCommand } from './slash.js';
 import type { TeamPicker } from './use-team-picker.js';
 import type { SummonPort } from './use-summon.js';
 import styles from './app-shell.module.css';
@@ -40,6 +41,11 @@ export interface ComposerDockProps {
   readonly submitError?: SubmitErrorProps | undefined;
   readonly teamPicker?: TeamPicker | undefined;
   readonly summon?: SummonPort | undefined;
+  /**
+   * 插件贡献的斜杠命令。**原样递给 `AppComposer`，这一层不判任何东西**：
+   * 撞名过滤与"拦下命令"都只许有一个落点，而那个落点在输入框里（提交那一下）。
+   */
+  readonly commands?: readonly SlashCommand[] | undefined;
   readonly onSend: (payload: ReturnType<typeof buildPayload>) => void;
   readonly onStop: () => void;
   readonly onAnswer: (payload: RequestAnswer) => void;
@@ -96,6 +102,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         onAnswer={props.onAnswer}
         {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
         {...(props.summon === undefined ? {} : { summon: props.summon })}
+        {...(props.commands === undefined ? {} : { commands: props.commands })}
       />
     </div>
   );

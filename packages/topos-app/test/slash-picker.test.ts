@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { LaunchpadAsset } from '@/app-state.js';
 import { slashNeedle, slashPicks, stepActive, revealDelta } from '@/slash-picker.js';
+import type { SummonCard } from '@/summon-catalog.js';
 
 const skills: readonly LaunchpadAsset[] = [
   { kind: 'skill', id: 'research', workspaceId: 'w1', summary: '调研' },
@@ -45,6 +46,41 @@ describe('斜杠清单', () => {
       'drafting',
     ]);
   });
+
+  /**
+   * **一行专家写的是「人名 · 职业」，不是文件名。**
+   *
+   * 后台每一条专家都带着这两栏（`expert.list` 走 `expertDisplayOf`），而这份清单
+   * 此前写的是 `asset.id`——屏幕上是一排 `engineer`、`product-director`，那两栏
+   * 一个字都没上屏，且没有任何一处会报错。
+   */
+  it('专家写「人名 · 职业」，标识仍留在 id 上', () => {
+    const picks = slashPicks({
+      skills: [],
+      experts: [
+        {
+          kind: 'expert',
+          id: 'engineer',
+          workspaceId: 'w1',
+          summary: '按定好的方案把改动写出来',
+          displayName: '寇豆码',
+          profession: '开发工程师',
+        },
+      ],
+      needle: '',
+    });
+
+    expect(picks[0]?.title).toBe('寇豆码 · 开发工程师');
+    // 标识不能跟着换：选中时要拿它去插 mention / 派活。
+    expect(picks[0]?.id).toBe('engineer');
+  });
+
+  /** 技能没有那两栏，它这一档一个字没变。 */
+  it('没有展示面那两栏的照旧写标识', () => {
+    const picks = slashPicks({ skills, experts: [], needle: '' });
+
+    expect(picks.map((item) => item.title)).toEqual(['research', 'drafting']);
+  });
 });
 
 /**
@@ -57,6 +93,19 @@ describe('斜杠清单里的团队', () => {
     { id: 'review', builtin: false },
     { id: 'research-brief', builtin: true },
   ];
+
+  /** 一张召唤得动的专家团卡：这几条只用得上标识与团名两栏。 */
+  function summonTeam(id: string, displayName: string): SummonCard {
+    return {
+      kind: 'team',
+      id,
+      lead: 'lead',
+      members: [],
+      skills: [],
+      source: 'package',
+      displayName,
+    };
+  }
 
   it('工作区自己登记的与包自带的都列得出来，且都标着 team', () => {
     const picks = slashPicks({ skills, experts, teams, needle: '' });
@@ -86,6 +135,92 @@ describe('斜杠清单里的团队', () => {
   it('一个团队都没有时这一分区整个不出现，不摆一行空的', () => {
     const picks = slashPicks({ skills, experts, teams: [], needle: '' });
     expect(picks.some((item) => item.kind === 'team')).toBe(false);
+  });
+
+  /**
+   * **团队也写自己声明的名字**：后台报得出团名与一句介绍（`team.list` 的 `displays`），
+   * 而这一档此前恒写目录名、副标题恒写「内置」——三行团队的副标题一模一样。
+   */
+  it('写团名与那一句介绍，标识仍留在 id 上', () => {
+    const picks = slashPicks({
+      skills: [],
+      experts: [],
+      teams: [
+        {
+          id: 'review',
+          builtin: false,
+          displayName: '评审团',
+          description: '把变更评审到可以合并',
+        },
+      ],
+      needle: '',
+    });
+
+    expect(picks[0]?.title).toBe('评审团');
+    expect(picks[0]?.summary).toBe('把变更评审到可以合并');
+    expect(picks[0]?.id).toBe('review');
+  });
+
+  it('没有介绍时才退到「内置」这个出处标记', () => {
+    const picks = slashPicks({
+      skills: [],
+      experts: [],
+      teams: [
+        { id: 'a', builtin: true, displayName: '甲队' },
+        { id: 'b', builtin: false, displayName: '乙队' },
+      ],
+      needle: '',
+    });
+
+    expect(picks.map((item) => item.summary)).toEqual(['内置', '']);
+  });
+
+  /**
+   * **同一个团队不列两遍。**
+   *
+   * `team.list` 的「包自带」那一半与 `summon.list` 的专家团是同一批东西——预制团队
+   * 只剩专家包一种表示，两条 RPC 各读了它一次。屏幕上因此出现两行：召唤那一行写着
+   * 中文团名加一句介绍，团队那一行写着目录名加一句「内置」，而两行选中之后做的事
+   * 一模一样。留说得清楚的那一份。
+   */
+  it('已经在召唤清单里的包自带团队不再重复列一遍', () => {
+    const picks = slashPicks({
+      skills: [],
+      experts: [],
+      teams: [
+        { id: 'gpt-researcher-team', builtin: true },
+        { id: 'review', builtin: false, displayName: '评审团' },
+      ],
+      summonTeams: [summonTeam('gpt-researcher-team', '深度研究团队')],
+      needle: '',
+    });
+
+    // 召唤那一档留着，团队那一档只剩工作区自己写的那个。
+    expect(picks.filter((item) => item.kind === 'summon-team').map((item) => item.id)).toEqual([
+      'gpt-researcher-team',
+    ]);
+    expect(picks.filter((item) => item.kind === 'team').map((item) => item.id)).toEqual(['review']);
+  });
+
+  /**
+   * **工作区自己写的团队撞上同名的包时照列。**
+   *
+   * 装配那一刻盖在包上面的正是工作区那一份（`overlayTeams`）。按名字一律去重的话，
+   * 屏幕上只剩包那一份的名字与介绍，而真正被装进这一轮的是另一个团队——一次
+   * 不会报错的张冠李戴。
+   */
+  it('工作区自己写的团队不因为撞名而消失', () => {
+    const picks = slashPicks({
+      skills: [],
+      experts: [],
+      teams: [{ id: 'review', builtin: false, displayName: '我的评审团' }],
+      summonTeams: [summonTeam('review', '包里那个评审团')],
+      needle: '',
+    });
+
+    expect(picks.filter((item) => item.kind === 'team').map((item) => item.title)).toEqual([
+      '我的评审团',
+    ]);
   });
 });
 

@@ -10,6 +10,7 @@ import { TeamCatalog } from './TeamCatalog.js';
 import { CapabilityPane } from './CapabilityPane.js';
 import { KernelPluginPane } from './KernelPluginPane.js';
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
+import type { RejectedSlashCommand } from './plugin-slash-commands.js';
 import { PLUGIN_DEV_SKILL } from './plugin-dev.js';
 import { SkillInstaller } from './SkillInstaller.js';
 import type { InstallSkill } from './skill-install.js';
@@ -56,6 +57,14 @@ export function ConnectorsPane(props: {
    * （见 `KernelPluginPane`），它唯一的闸是用户的一次点头。**空表即整组不出现**。
    */
   kernelPlugins?: KernelPluginListing | undefined;
+  /**
+   * 插件带来了、但**没生效**的那些斜杠命令，各带一句宿主写的理由。
+   *
+   * **摆在这一页而不是输入框旁边**：用户装了插件、命令没出现，他来的是这一页；
+   * 而输入框旁边那条提示只有一格，几条被拒会互相盖掉，最后只剩一条。
+   * **不给即那一组不出现**，不是摆一块"暂无"。
+   */
+  commandRejections?: readonly RejectedSlashCommand[] | undefined;
   /** 批准并加载一个内核插件。**不给即只能看不能批**——那正是"拒绝是默认"。 */
   onApproveKernelPlugin?: ((id: string, digest: string) => void) | undefined;
   /**
@@ -146,7 +155,7 @@ export function ConnectorsPane(props: {
   useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
   const expertTab = summonTabKeyOf(props.summon);
   return (
-    <section data-view="connectors">
+    <section data-view="plugins" style={{ marginTop: -12 }}>
       <Tabs
         activeKey={tab}
         onChange={setTab}
@@ -214,6 +223,7 @@ export function ConnectorsPane(props: {
                 <KernelPluginPane
                   plugins={props.kernelPlugins?.plugins ?? []}
                   rejected={props.kernelPlugins?.rejected ?? []}
+                  commandRejections={props.commandRejections ?? []}
                   {...(props.onApproveKernelPlugin === undefined
                     ? {}
                     : { onApprove: props.onApproveKernelPlugin })}

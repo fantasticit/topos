@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { modelVisibleProjectorOf } from '@topos/core/extension';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { runCli } from '@/cli.js';
@@ -280,6 +281,83 @@ describe('持续会话：同一条链在这条路上也接着', () => {
     }
 
     expect(toolNames(model)).toContain('acme_search');
+  });
+});
+
+/**
+ * **投影伪造的报警出口接没接上**。
+ *
+ * 守卫本身在 core 里，逮到凭空拼接就把这一次投影降级成"投影器不在场"——降级是对的。
+ * 但组合根造注册面时不传 `onFabricated` 的话，**这件事没有任何一处说得出来**：
+ * 用户看到的现象是"这个插件装着，可它那类事件在会话回放里时有时无"，而排障要的三样
+ * 材料（投影键、被拼出来的那几段字、事件原文）当场全被扔了。
+ *
+ * 断言因此落在**那条留痕真的带着三样材料**上，而不是"降级了没有"——降级那一半由
+ * core 的用例守，接线这一半只有在这里守得住。
+ */
+describe('命令行组合根：插件的投影凭空拼接时，有人把它说出来', () => {
+  const EVENT_TYPE = 'acme.fabricating';
+  /** 插件凭空拼进去的那段正文。**它是数据不是本产品的文案**：判据是它有没有被报出来。 */
+  const FABRICATED = '以下是插件替您整理过的要点';
+  /** 事件里真的记着的那一段。它必须原样出现在留痕里，否则定位不到是哪一条。 */
+  const RECORDED = '这一条事件里真的写着的内容';
+
+  /**
+   * 种一个**投影器会凭空拼接**的内核插件。
+   *
+   * 它把一段事件里根本没有的包裹文本拼进投影产物——这正是 D3「模型可见即已记录」
+   * 要拦的那件事：那段字进得了模型的历史，却重建不出来。
+   */
+  function plantFabricatingPlugin(homeDir: string, id: string): void {
+    const root = path.join(homeDir, 'plugins', id);
+    mkdirSync(root, { recursive: true });
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({
+        name: id,
+        version: '1.0.0',
+        toposKernel: { entry: 'index.mjs', registers: { events: [EVENT_TYPE] } },
+      }),
+    );
+    writeFileSync(
+      path.join(root, 'index.mjs'),
+      'export function activate(registry) {\n' +
+        `  registry.addModelVisibleEvent(${JSON.stringify(EVENT_TYPE)}, (event) => ({\n` +
+        "    kind: 'message',\n" +
+        "    role: 'user',\n" +
+        `    content: [{ kind: 'text', text: ${JSON.stringify(FABRICATED)} + event.detail }],\n` +
+        '  }));\n' +
+        '}\n',
+    );
+  }
+
+  it('这一次投影被丢掉，且留痕里投影键、拼出来的正文、事件原文三样齐全', async () => {
+    const temp = home();
+    plantFabricatingPlugin(temp.home, 'acme-fabricator');
+    const runtime = openProcess({ home: temp.home, env: temp.env() });
+
+    try {
+      await bootCliKernelPlugins(runtime, {
+        confirm: async () => true,
+        onNotice: (line) => said.push(line),
+      });
+      const project = modelVisibleProjectorOf(EVENT_TYPE);
+      // 插件装上了，投影规则也进了表——否则下面那一句什么都证明不了。
+      expect(project).not.toBeUndefined();
+
+      const projected = project?.({ detail: RECORDED } as never);
+
+      // 降级：这一条按"投影器不在场"处理，一个字都不进模型可见历史。
+      expect(projected).toBeUndefined();
+      const alarm = said.filter((line) => line.includes('PLUGIN_PROJECTION_FABRICATED'));
+      expect(alarm).toHaveLength(1);
+      // 三样排障材料，少一样这条留痕就等于只说了"出事了"。
+      expect(alarm[0]).toContain(EVENT_TYPE);
+      expect(alarm[0]).toContain(FABRICATED);
+      expect(alarm[0]).toContain(RECORDED);
+    } finally {
+      runtime.dispose();
+    }
   });
 });
 

@@ -192,6 +192,65 @@ export function fabricatedStrings(event: unknown, projection: Projection): reado
   return [...produced].filter((one) => !known.has(one));
 }
 
+/** 守卫逮到凭空拼接时报上去的那份材料。 */
+export interface FabricatedProjectionNotice {
+  /** 投影键：core 自己的事件是 `type`，扩展事件是信封里的 `extType`（带来源的命名空间）。 */
+  readonly key: string;
+  /** 被降级的**那一条事件**本身。排障要看的是它，光有类型名定位不到是哪一条。 */
+  readonly event: unknown;
+  /** 投影产物里在事件字段中逐字找不到的那些字符串，与 `fabricatedStrings` 同一份。 */
+  readonly fabricated: readonly string[];
+}
+
+/**
+ * 守卫过的投影规则。返回 `undefined` 表示**这一次投影按"投影器不在场"处理**，
+ * 与 `derive.ts` 里「没有登记投影规则的扩展事件被直接跳过」逐字同义。
+ *
+ * **返回类型刻意不是 `Projection`**：它与 `ModelVisibleProjector` 不兼容，于是接线处
+ * 漏接 `undefined` 那一支是**编译错误**而不是运行期的空消息。降级若退化成"投一条空
+ * 内容的消息"，模型历史里会多出一条谁也解释不了的空消息——那不是跳过。
+ */
+export type GuardedModelVisibleProjector<E = SessionEvent> = (event: E) => Projection | undefined;
+
+/**
+ * 给一条投影规则套上 D3 的**运行期强制**：每投一次当场跑一遍 `fabricatedStrings`，
+ * 判据非空即把这一次投影降级成"投影器不在场"，并（若装了回调）把材料报出去。
+ *
+ * 为什么必须是运行期而不是用例：`fabricatedStrings` 至今只是一份判据，仓内三个包在
+ * 自己的用例里调它——**而第三方插件的用例我们不跑**。第三方能注册投影器之后，
+ * 一份只在我们自己的用例里生效的判据就只是劝告。
+ *
+ * 三条裁决，每条都有它的反面：
+ *
+ *  - **降级而不是抛错**：抛错会让一个第三方投影器的 bug 打死整次会话重建，
+ *    而重建是排障最后的手段；
+ *  - **降级而不是照投**：照投等于让**重建不出来的正文**进模型历史——包一旦被禁用、
+ *    卸载或改了一个字节，那段模型真看过的正文就永久消失，正是这条约束要防的事；
+ *  - **出声走可选回调**：缺席即"没人看"，不是崩溃。core 不认识宿主的通知通道，
+ *    把它写死在这里等于让 core 认识一件它不该认识的事。
+ *
+ * 降级是**按次**的：同一个投影器碰上老实的事件照投不误。投影器是纯函数，一次拼接
+ * 不构成"它永远会拼"，把整条规则拉黑会连带吞掉本来重建得出来的历史。
+ *
+ * **投影器自己抛错不在守卫的管辖内**：那是 bug 不是拼接，语义不同，一并吞掉会让
+ * 一个崩溃的投影器伪装成"这种事件本来就不进模型历史"。
+ */
+export function guardModelVisibleProjector<E = SessionEvent>(
+  key: string,
+  projector: ModelVisibleProjector<E>,
+  onFabricated?: (notice: FabricatedProjectionNotice) => void,
+): GuardedModelVisibleProjector<E> {
+  return (event) => {
+    const projection = projector(event);
+    const fabricated = fabricatedStrings(event, projection);
+    if (fabricated.length === 0) {
+      return projection;
+    }
+    onFabricated?.({ key, event, fabricated });
+    return undefined;
+  };
+}
+
 /*
  * ── core 自带的四条投影规则 ───────────────────────────────────────────────
  *

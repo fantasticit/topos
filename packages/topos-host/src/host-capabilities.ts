@@ -81,7 +81,7 @@ function isOff(raw: string): boolean {
   return normalized === '0' || normalized === 'false' || normalized === 'off' || normalized === '';
 }
 
-// ── 十一个能力块 ──────────────────────────────────────────────────────────
+// ── 十二个能力块 ──────────────────────────────────────────────────────────
 
 /**
  * 一个能力块。**与运行时装进来的内核级插件是两种东西**，别混着看：
@@ -229,6 +229,31 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
     packageName: '@topos/plugin-image-generation',
     requires: Object.freeze([]),
     models: Object.freeze([IMAGE_GENERATION_MODEL_SLOT]),
+  }),
+  /*
+   * **知识库**（`@topos/plugin-wiki`）：工作区里一份由模型维护、由人阅读的 wiki。
+   *
+   * **`requires` 是空的，而这不是省事。** 它长在沙箱根下的 `wiki/`，用的是通用文件
+   * 工具够得着的那棵目录树；它不记工作项、不派子代理、不进黑板，与 `work` 那条
+   * 地基没有任何关系。照着"看起来相关"去写一条依赖，得到的是一张比事实更严的图，
+   * 而它的后果同样不响：用户关掉工作项，知识库跟着消失。
+   *
+   * **没有环境键**：本轮不给它部署方那一档。加一个"缺省开、只能靠环境变量关"的键，
+   * 在这个宿主上等于给了一个没人会用的开关（用户不设环境变量），而界面上那一格
+   * 已经关得掉了——多一处能让同一件工具消失的地方，只会让"这次是哪一个在起作用"
+   * 变得答不出来。
+   *
+   * **不 `pinned`**：关掉之后界面一点都不空。那几件工具只是从模型手里消失，
+   * 而 `wiki/` 是普通目录，用户照常拿编辑器读、拿 git 看历史。这与 `artifact` /
+   * `skill` 那种「关掉等于把一半界面变成空的」不是一回事。
+   *
+   * **也没有 `models`**：它一个模型都不额外要。整理那一步是主模型自己做的
+   * （`ToolContext` 上没有模型客户端，见那个包的 `index.ts` 文件头那句诚实话）。
+   */
+  Object.freeze({
+    id: 'wiki',
+    packageName: '@topos/plugin-wiki',
+    requires: Object.freeze([]),
   }),
 ]);
 

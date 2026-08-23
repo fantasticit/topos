@@ -49,6 +49,15 @@ export type PromptErrorCode =
   | 'SECTION_NOT_OVERRIDABLE'
   /** 节的 order 超出其来源允许的区间。 */
   | 'ORDER_OUT_OF_RANGE'
+  /**
+   * 插件贡献的节 id 没带 `<净化过的插件 id>.` 前缀。
+   *
+   * 它与 `DUPLICATE_SECTION_ID` 是同一件事的两个时刻：不带前缀的节撞上核心的 id
+   * （比如 `safety`）时，`register` 确实会抛重复——但**谁先注册谁活**，而注册顺序是
+   * 目录枚举顺序，换台机器就变；且那条重复错只知道两个 source，说不出该改的是谁。
+   * 前缀把它提前到注册那一刻，且拒的一定是插件那一方。
+   */
+  | 'SECTION_ID_NOT_PREFIXED'
   /** 配置出来的插件区间本身不合法（越过安全约束节等）。 */
   | 'INVALID_PLUGIN_RANGE'
   /**
@@ -61,6 +70,13 @@ export type PromptErrorCode =
   | 'MISSING_SECTION_ORIGIN'
   /** `when` 引用了上下文没有声明的标志。 */
   | 'UNKNOWN_FLAG'
+  /**
+   * 插件 id 净化完一个字母数字都不剩（`@/`、`___` 这类纯符号 id）。
+   *
+   * **不能静默产出空串**：空前缀是 `.`，而合成标志会变成 `plugin.`——一个所有此类
+   * 插件共用的名字。那等于这道闸不存在，且不存在得毫无声息。
+   */
+  | 'INVALID_PLUGIN_ID'
   /** 插值引用了上下文没有提供的变量。 */
   | 'MISSING_VAR'
   /** 一节都没启用——空系统提示词是配置事故，不是合法结果。 */
@@ -121,6 +137,74 @@ export type SectionOrigin =
   { readonly kind: 'core' } | { readonly kind: 'plugin'; readonly plugin: string };
 
 export const CORE_ORIGIN: SectionOrigin = Object.freeze({ kind: 'core' });
+
+/** 插件 id 里**不能**原样出现在标志与节 id 前缀里的字符。 */
+const PLUGIN_ID_UNSAFE = /[^A-Za-z0-9_]/g;
+/** 换出来的前导下划线：留着就过不了节 id 那条正则（见下）。 */
+const PLUGIN_ID_LEADING_UNDERSCORE = /^_+/;
+
+/**
+ * 把插件 id 净化成一个**以字母或数字开头、只含 `[A-Za-z0-9_]`** 的形态。
+ *
+ * **这是全仓那一套净化规则的唯一定义**，`composition/kernel-plugin-contrib.ts` 的
+ * `pluginPromptFlag`（合成提示词标志）与本文件的 `pluginSectionIdPrefix`（节 id 前缀）
+ * 都从这里长出来。两处各抄一遍会分叉，而分叉的形态是：插件作者按标志的拼法写 `when`、
+ * 按前缀的另一种拼法写 id，其中一处对、另一处错，且错的那一处才报错。
+ *
+ * ## 两条正则，不是一条——首字符那一位上它们不一样
+ *
+ * 换字符这一步由 `FLAG_CONDITION`（`/^(!?)([A-Za-z_][A-Za-z0-9_.]*)$/`）逼出来：插件 id
+ * 是 npm 包名，`topos-plugin-weather` 带连字符、`@acme/thing` 还带 `@` 与 `/`，一个都
+ * 过不了。**但产出还要拼成节 id 的前缀**，而节 id 的正则是
+ * `/^[A-Za-z0-9][A-Za-z0-9._-]*$/`——**首字符不许是下划线**。
+ *
+ * 只顾前一条的后果实测过：`@acme/thing` 净化成 `_acme_thing`，唯一合法的前缀因此是
+ * `_acme_thing.`，而它首字符是下划线，于是**任何 `@scope/name` 形态的三方插件从目录
+ * 那条路（`addPromptDirectory`，三方唯一在用的那条）一节提示词都发不出来**，报
+ * `INVALID_ID`。npm 上带作用域的包名极其常见，这是一条真死路。
+ *
+ * **裁决是改这里，不是放宽节 id 的正则**：那条正则是所有节（含 core 自己的）共用的
+ * 语法，为一条只影响插件的需求去放宽它，代价面大得多。做法是把开头那些被换成 `_`
+ * 的字符直接丢掉（`@acme/thing` → `acme_thing`）——**可预测**是硬判据，这个名字要由
+ * 插件作者亲手写进自己节的 `when:` 与节 id，带哈希、带序号、带计数器的方案作者算不
+ * 出来，等于没有名字。
+ *
+ * ## 撞车面因此比从前更宽
+ *
+ * 从前 `@acme/thing` 独占 `_acme_thing`；现在它与 `acme-thing`、`acme_thing`、
+ * `_acme_thing` 挤进同一格 `acme_thing`。**这不在这一层解决**：撞车的几个插件提示词节
+ * 一个都不装、并说清是哪几个，那条裁决落在组合根（`topos-cli` / `topos-host` 的
+ * `promptContributionsOf`）。挑一个装等于让"谁生效"取决于目录枚举顺序。
+ *
+ * ## 空产出当场拒
+ *
+ * 一个纯符号的 id（`@/`、`___`）净化完什么都不剩。**不返回空串**：空前缀是 `.`、
+ * 合成标志是 `plugin.`，那等于这道闸不存在，且不存在得毫无声息。
+ */
+export function sanitizePluginId(pluginId: string): string {
+  const sanitized = pluginId
+    .replace(PLUGIN_ID_UNSAFE, '_')
+    .replace(PLUGIN_ID_LEADING_UNDERSCORE, '');
+  if (sanitized === '') {
+    throw new PromptError(
+      'INVALID_PLUGIN_ID',
+      `插件标识 ${JSON.stringify(pluginId)} 里一个字母或数字都没有，无法为它命名提示词节与标志：` +
+        '请把这个包的标识改成含字母或数字的形态。',
+      { plugin: pluginId },
+    );
+  }
+  return sanitized;
+}
+
+/**
+ * 插件贡献的节 id 必须带的前缀：净化过的插件 id 加一个点。
+ *
+ * **点是前缀的一部分，不是分隔符上的洁癖**：没有它，插件 `x` 能注册 `xylophone`，
+ * 而那照样撞得上一节真叫 `xylophone` 的核心节——前缀就白加了。
+ */
+export function pluginSectionIdPrefix(pluginId: string): string {
+  return `${sanitizePluginId(pluginId)}.`;
+}
 
 // ── md 解析 ───────────────────────────────────────────────────────────────
 
@@ -309,6 +393,46 @@ export function assertOrderAllowed(
   );
 }
 
+/**
+ * 插件贡献的节 id 不带前缀即拒。**核心来源不受约束**——核心节本来就该叫 `safety`，
+ * 它才是被保护的那一方。
+ *
+ * 错误里写出该写成什么前缀：只说"不行"帮不到插件作者，而这道闸拦下的一定是他的代码。
+ *
+ * ## 两个调用点，覆盖面不同，这是刻意的
+ *
+ * 1. `createPromptRegistry().register()`——**代码注册**的节，凡 plugin 来源一律要前缀。
+ * 2. `watch.ts` 的 `loadDirectory`——**目录**读进来的节，**只对标了
+ *    `PromptDirectory.thirdParty` 的目录**跑这一判。
+ *
+ * 第二条上那个条件不是权宜：仓内十一个能力块贡献的也是目录、origin 也是 `plugin`，
+ * 而它们的节就叫 `work` / `approval` / `memory` / `skills` / `artifacts` / `workflow` /
+ * `subagent` / `team` / `team-admin` / `context`，一个都不带前缀——那是对的，它们是
+ * **编译期**随仓发布、id 早与 core 协调过的东西。要拦的是**运行时**从
+ * `<TOPOS_HOME>/plugins/` 动态导入、没有人审过它 id 的那一拨。判据写在
+ * `PromptDirectory.thirdParty` 上，标记由 `composition/kernel-plugin-contrib.ts` 的
+ * `pluginPromptDirectory` 一律改写着打上，插件自己说了不算。
+ *
+ * **带作用域的包名从前在这里是一条死路**（`@acme/thing` → 前缀 `_acme_thing.`，而 `ID`
+ * 首字符不许是下划线），已修：`sanitizePluginId` 现在保证产出以字母或数字开头，于是
+ * 这类插件的前缀是 `acme_thing.`。`test/prompt/watch.test.ts` 有一条端到端用例钉着它。
+ */
+export function assertSectionIdAllowed(section: PromptSection, origin: SectionOrigin): void {
+  if (origin.kind !== 'plugin') {
+    return;
+  }
+  const prefix = pluginSectionIdPrefix(origin.plugin);
+  if (section.id.startsWith(prefix)) {
+    return;
+  }
+  throw new PromptError(
+    'SECTION_ID_NOT_PREFIXED',
+    `插件 ${origin.plugin} 贡献的节 ${section.id}（来源 ${section.source}）必须以 ${prefix} 开头：` +
+      '不带前缀的节 id 撞上核心的节时，谁先注册谁活，而注册顺序是目录枚举顺序。',
+    { id: section.id, prefix, plugin: origin.plugin },
+  );
+}
+
 export interface PromptRegistryOptions {
   /** 覆盖插件允许区间；下界仍必须严格高于安全约束节。 */
   readonly pluginRange?: OrderRange;
@@ -344,6 +468,7 @@ export function createPromptRegistry(options: PromptRegistryOptions = {}): Promp
   return {
     register(section: PromptSection, origin: SectionOrigin = CORE_ORIGIN): Disposer {
       assertOrderAllowed(section, origin, pluginRange);
+      assertSectionIdAllowed(section, origin);
       const existing = entries.get(section.id);
       if (existing !== undefined) {
         throw new PromptError(

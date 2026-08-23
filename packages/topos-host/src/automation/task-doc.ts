@@ -1,0 +1,446 @@
+/**
+ * 自动化任务文档的**解析与落盘形态**：一份任意的 JSON ⇄ 一条 `AutomationTask`。
+ *
+ * 从 `store.ts` 里拆出来，理由是那份文件到了 `max-lines` 的 500 行上限；而这条缝本来
+ * 就该在这里——本文件一个字节的存储都不认识（没有 `DocStore`、没有 `EventStore`、
+ * 没有墙钟），它只回答"这堆字段合不合法、写回去长什么样"。
+ *
+ * 三条裁决仍然是 `store.ts` 文件头那三条，其中第三条的主人在这里：
+ *
+ * **校验的边界与 `schedule.ts` 的 `assertValidTask` 逐条对齐，且只会更严不会更松。**
+ * 两层的关注点不同：调度层收的是**已经类型正确**的对象（它的校验是最后一道保险丝），
+ * 本层收的是**一份任意的 JSON**（用户手改的、或别的程序写的），所以每个字段都得有运行时
+ * 校验。但两层的**上下界必须是同一组数**——本层松一格就会出现"保存成功、然后每个 tick
+ * 都在离用户最远的那一层抛错"的任务。这条约束由用例「存得进去的一定跑得起来」钉住。
+ */
+import type { DocKey } from '@topos/core';
+
+import { HostError } from '../errors.js';
+import { SUMMON_KINDS } from '../session-team.js';
+
+import type { CalendarCadence, LocalDate, LocalTimeOfDay, Weekday } from './schedule.js';
+import {
+  AUTOMATION_APPROVED_MODES,
+  AUTOMATION_CALENDAR_UNITS,
+  AUTOMATION_INTERVAL_UNITS,
+  AUTOMATION_RUN_STATUSES,
+  AUTOMATION_TASK_SUFFIX,
+  AUTOMATION_TRIGGER_KINDS,
+  DEFAULT_AUTOMATION_GRACE_SECONDS,
+  MAX_AUTOMATION_GRACE_SECONDS,
+  isSafeAutomationId,
+  type AutomationApprovedMode,
+  type AutomationEffectiveRange,
+  type AutomationRunRecord,
+  type AutomationRunStatus,
+  type AutomationTask,
+  type AutomationTrigger,
+  type SummonRef,
+} from './types.js';
+
+/** 造一条错。三条路径（读盘 / 写入 / 读运行记录）只有码与外壳不同，校验规则是同一份。 */
+export type Fail = (reason: string, cause?: unknown) => HostError;
+
+export function corruptTask(key: DocKey, id: string): Fail {
+  return (reason, cause) =>
+    new HostError(
+      'AUTOMATION_TASK_CORRUPT',
+      `定时任务「${id}」的配置无法读取：${reason}。该文件可能在手工编辑时被改坏，` +
+        `位置是 ${key}。请修正该文件后重试；若不再需要这条任务，请删除该文件。`,
+      cause === undefined ? {} : { cause },
+    );
+}
+
+export function invalidTask(id: string): Fail {
+  return (reason) =>
+    new HostError(
+      'AUTOMATION_TASK_INVALID',
+      `定时任务「${id}」保存失败：${reason}。请在「定时任务」中修改该任务后重新保存。`,
+      { rpcCode: -32602 },
+    );
+}
+
+export function corruptRun(taskId: string, seq: number): Fail {
+  return (reason) =>
+    new HostError(
+      'AUTOMATION_RUN_CORRUPT',
+      `定时任务「${taskId}」的运行记录无法读取（第 ${seq} 条）：${reason}。` +
+        '运行记录是只追加的审计日志，出现这种情况通常意味着它被外部程序改写过。' +
+        '请检查该任务的运行记录文件是否被修改，恢复后重试。',
+    );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function readText(value: unknown, label: string, fail: Fail): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw fail(`「${label}」必须是一段非空文本`);
+  }
+  return value;
+}
+
+/**
+ * 闭集里挑一个。
+ *
+ * 用 `find` 而不是 `includes` + `as`：`as` 在这里会把"运行时查过了"与"类型上确实是它"
+ * 混成一件事，于是哪天闭集与类型漂开了，编译器一声不吭。`find` 的返回值本身就带着类型。
+ */
+function readOneOf<T extends string | number>(
+  value: unknown,
+  label: string,
+  allowed: readonly T[],
+  fail: Fail,
+): T {
+  const found = allowed.find((item) => item === value);
+  if (found === undefined) {
+    throw fail(`「${label}」只能是 ${allowed.join(' / ')} 之一，收到的是 ${JSON.stringify(value)}`);
+  }
+  return found;
+}
+
+function readIntegerWithin(
+  value: unknown,
+  label: string,
+  range: readonly [number, number],
+  fail: Fail,
+): number {
+  const [min, max] = range;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw fail(`「${label}」必须是 ${min} 到 ${max} 之间的整数，收到的是 ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
+/**
+ * 绝对时刻（epoch 毫秒）。**不接受 ISO 字符串**——那是上一版的落盘形态。
+ *
+ * 悄悄兼容它的代价是：`Date.parse` 认得半打互不等价的写法（带偏移的、不带的、只有日期的），
+ * 而不带偏移的那种由运行环境决定含义。宁可让一份旧文档当场报错，也不要让它按某个
+ * 谁也说不清的时区跑起来。
+ */
+function readEpochMs(value: unknown, label: string, fail: Fail): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw fail(`「${label}」必须是一个绝对时刻（epoch 毫秒），收到的是 ${JSON.stringify(value)}`);
+  }
+  return value;
+}
+
+/** 缺 `enabled` 视为**未启用**：一份没写完的文档不该自己在无人值守时跑起来。 */
+function readEnabled(value: unknown, fail: Fail): boolean {
+  if (value === undefined) {
+    return false;
+  }
+  if (typeof value !== 'boolean') {
+    throw fail('「启用」只能是 true 或 false');
+  }
+  return value;
+}
+
+/**
+ * 预先批准的档位。**fail-closed，未知值也拒**：`exec/sandbox.ts` 在
+ * `danger-full-access` 下走的是显式分支、根本不进接缝，沿途一个断言都不会响，
+ * 而 TypeScript 对一份手改的 JSON 帮不上任何忙——这道闸只能设在这里。
+ */
+function readApprovedMode(value: unknown, fail: Fail): AutomationApprovedMode {
+  if (value === undefined) {
+    return 'read-only';
+  }
+  if (value === 'danger-full-access') {
+    throw fail(
+      '「预先批准」不接受「完全访问」——自动化任务在无人值守时无法请求授权，' +
+        '这一档只能由您在提交某一次运行时当场选择；请改为「只读」或「仅工作区」',
+    );
+  }
+  return readOneOf(value, '预先批准', AUTOMATION_APPROVED_MODES, fail);
+}
+
+/**
+ * 时区名拼错**当场拒**。
+ *
+ * 不拒的话它会安静地退回本机时区，于是一条本该在东八区九点跑的任务在别的钟点上跑，
+ * 而界面上、日志里、文件里三处都看不出哪里不对。
+ *
+ * 文档里没写时，补上组合根注入的那一个（通常是本机时区）并**参与落盘**：这样"没写"
+ * 这件含糊事只有一次机会存在，写回去之后同一份文档换台机器读到的仍是同一个时区。
+ */
+export function readTimeZone(value: unknown, fallback: string, fail: Fail): string {
+  const name = value === undefined ? fallback : readText(value, '时区', fail);
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: name });
+  } catch (cause) {
+    throw fail(`「时区」不是可识别的时区名：${JSON.stringify(name)}`, cause);
+  }
+  return name;
+}
+
+/** 宽限窗。缺省与上界的理由写在 `types.ts` 的两个常量上。 */
+function readGraceSeconds(value: unknown, fail: Fail): number {
+  if (value === undefined) {
+    return DEFAULT_AUTOMATION_GRACE_SECONDS;
+  }
+  return readIntegerWithin(value, '宽限窗（秒）', [0, MAX_AUTOMATION_GRACE_SECONDS], fail);
+}
+
+/**
+ * 模型档案标识。**可选，不写就是"用这次装配的默认模型"**——不比对档案是否真的存在，
+ * 那要读模型配置那一侧的清单，而装配时机不在本模块手里（与 `workspaceId` 同一个
+ * 决定：这里只管形状对不对，"点名了一个不存在的东西"留给调用点去发现）。
+ */
+function readModelProfileId(value: unknown, fail: Fail): string | undefined {
+  return value === undefined ? undefined : readText(value, '模型档案标识', fail);
+}
+
+/**
+ * 召唤的专家或团队。**未知类型、缺标识一律拒，不猜也不退回"不召唤"**——与触发形态
+ * 同一条道理：一个把 `kind` 拼错的用户宁可当场看到一条错，也不该得到一条悄悄没有
+ * 召唤任何人的任务。
+ */
+function readSummon(value: unknown, fail: Fail): SummonRef | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!isRecord(value)) {
+    throw fail('「召唤的专家/团队」不是一个对象');
+  }
+  return {
+    kind: readOneOf(value.kind, '召唤类型', SUMMON_KINDS, fail),
+    id: readText(value.id, '召唤标识', fail),
+  };
+}
+
+const LOCAL_DATE_SHAPE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** `new Date(Date.UTC(…))` 是**纯转换**（给定字段 → 同一个值），不是取当前时间。 */
+const daysInMonth = (year: number, month: number): number =>
+  new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+/**
+ * 生效区间的一端：本地日 `YYYY-MM-DD`，且**那一天真的存在**（`2026-02-30` 拒）。
+ *
+ * 形态校验在这里重写了一遍而不是复用 `schedule.ts` 的 `parseLocalDate`：那一份抛的是裸
+ * `Error`，而本层欠用户的是一条带错误码、带文件位置、说得出下一步的消息。两份的**判据**
+ * 必须一致，靠的是「存得进去的一定跑得起来」那条用例，不是靠共用一个函数。
+ */
+function readLocalDate(value: unknown, label: string, fail: Fail): LocalDate {
+  const text = readText(value, label, fail);
+  const [year, month, day] = text.split('-').map(Number);
+  const shaped =
+    LOCAL_DATE_SHAPE.test(text) &&
+    year !== undefined &&
+    month !== undefined &&
+    day !== undefined &&
+    year >= 1970 &&
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= daysInMonth(year, month);
+  if (!shaped) {
+    throw fail(
+      `「${label}」必须写成 YYYY-MM-DD 且那一天真实存在，收到的是 ${JSON.stringify(text)}`,
+    );
+  }
+  return text;
+}
+
+/**
+ * 生效区间：两端都是**本地日、闭区间**，缺的那一端是 `null` 而不是"不存在这个键"。
+ *
+ * 落盘时即便两端都是 `null` 也照写——这份文件的读者包括人，把缺省摆在明处比让人去猜
+ * "没有这一格是什么意思"便宜得多。
+ */
+function readEffectiveRange(value: unknown, fail: Fail): AutomationEffectiveRange {
+  if (value === undefined) {
+    return { fromDate: null, untilDate: null };
+  }
+  if (!isRecord(value)) {
+    throw fail('「生效区间」不是一个对象');
+  }
+  const read = (raw: unknown, label: string): LocalDate | null =>
+    raw === undefined || raw === null ? null : readLocalDate(raw, label, fail);
+  const fromDate = read(value.fromDate, '生效区间起点');
+  const untilDate = read(value.untilDate, '生效区间终点');
+  // `YYYY-MM-DD` 的字典序就是日期序，这里不需要再解析一次。
+  if (fromDate !== null && untilDate !== null && fromDate > untilDate) {
+    throw fail('「生效区间」的起点晚于终点，这条任务永远不会触发');
+  }
+  return { fromDate, untilDate };
+}
+
+const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+
+function readCadence(value: unknown, fail: Fail): CalendarCadence {
+  if (!isRecord(value)) {
+    throw fail('「周期」缺失，或者它不是一个对象');
+  }
+  const unit = readOneOf(value.unit, '周期', AUTOMATION_CALENDAR_UNITS, fail);
+  if (unit === 'weekly') {
+    return { unit, weekday: readOneOf(value.weekday, '星期', WEEKDAYS, fail) };
+  }
+  if (unit === 'monthly') {
+    return { unit, dayOfMonth: readIntegerWithin(value.dayOfMonth, '每月的日期', [1, 31], fail) };
+  }
+  return { unit };
+}
+
+function readTimeOfDay(value: unknown, fail: Fail): LocalTimeOfDay {
+  if (!isRecord(value)) {
+    throw fail('「触发时刻」缺失，或者它不是一个对象');
+  }
+  return {
+    hour: readIntegerWithin(value.hour, '小时', [0, 23], fail),
+    minute: readIntegerWithin(value.minute, '分钟', [0, 59], fail),
+  };
+}
+
+/**
+ * 三种形态之外的一切一律拒（未知 `kind` 不猜、不退回缺省）：一个把 `kind` 拼错的
+ * 用户，宁可当场看到一条错，也不该得到一条"存下了但永远不触发"的任务。
+ *
+ * **上一版的 `cron` 同样落在"未知"这一档**，而且不是漏了——见 `types.ts` 文件头。
+ */
+function readTrigger(value: unknown, fail: Fail): AutomationTrigger {
+  if (!isRecord(value)) {
+    throw fail('「触发方式」缺失，或者它不是一个对象');
+  }
+  const kind = readOneOf(value.kind, '触发方式', AUTOMATION_TRIGGER_KINDS, fail);
+  if (kind === 'calendar') {
+    return { kind, cadence: readCadence(value.cadence, fail), at: readTimeOfDay(value.at, fail) };
+  }
+  if (kind === 'interval') {
+    return {
+      kind,
+      // 上界与 `schedule.ts` 的 `assertValidTrigger` 是同一个数（见文件头第三条）。
+      every: readIntegerWithin(value.every, '间隔', [1, 100_000], fail),
+      unit: readOneOf(value.unit, '间隔单位', AUTOMATION_INTERVAL_UNITS, fail),
+      anchorEpochMs: readEpochMs(value.anchorEpochMs, '起算时刻', fail),
+    };
+  }
+  return { kind, atEpochMs: readEpochMs(value.atEpochMs, '执行时刻', fail) };
+}
+
+/** 解析一份任务文档要给的东西：出错怎么说、以及文档没写时区时补哪一个。 */
+export interface ParseContext {
+  readonly fail: Fail;
+  readonly defaultTimeZone: string;
+}
+
+/**
+ * 一份文档正文 → 一条任务。
+ *
+ * 读盘与写入共用它，且不是为了少写几行：两条路径若各校验一套，迟早会出现
+ * "存得进去、读不回来"的任务，而那种任务在界面上表现为一条打不开的记录。
+ */
+export function taskFrom(
+  taskId: string,
+  fields: Record<string, unknown>,
+  ctx: ParseContext,
+): AutomationTask {
+  const { fail } = ctx;
+  const workspaceId =
+    fields.workspaceId === undefined ? undefined : readText(fields.workspaceId, '工作区', fail);
+  const modelProfileId = readModelProfileId(fields.modelProfileId, fail);
+  const summon = readSummon(fields.summon, fail);
+  return {
+    taskId,
+    name: readText(fields.name, '名称', fail),
+    enabled: readEnabled(fields.enabled, fail),
+    ...(workspaceId === undefined ? {} : { workspaceId }),
+    prompt: readText(fields.prompt, '提示词', fail),
+    ...(modelProfileId === undefined ? {} : { modelProfileId }),
+    ...(summon === undefined ? {} : { summon }),
+    approvedMode: readApprovedMode(fields.approvedMode, fail),
+    timeZone: readTimeZone(fields.timeZone, ctx.defaultTimeZone, fail),
+    graceSeconds: readGraceSeconds(fields.graceSeconds, fail),
+    effectiveRange: readEffectiveRange(fields.effectiveRange, fail),
+    trigger: readTrigger(fields.trigger, fail),
+  };
+}
+
+export function parseTask(
+  key: DocKey,
+  id: string,
+  text: string,
+  defaultTimeZone: string,
+): AutomationTask {
+  const fail = corruptTask(key, id);
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (cause) {
+    throw fail('文件里的内容不是合法的 JSON', cause);
+  }
+  if (!isRecord(value)) {
+    throw fail('文件里的内容不是一个 JSON 对象');
+  }
+  return taskFrom(id, value, { fail, defaultTimeZone });
+}
+
+/** 落盘形态：**标识不在正文里**（文件名就是它），字段顺序按人读的顺序排。 */
+export function documentOf(task: AutomationTask): string {
+  const doc = {
+    name: task.name,
+    enabled: task.enabled,
+    ...(task.workspaceId === undefined ? {} : { workspaceId: task.workspaceId }),
+    prompt: task.prompt,
+    ...(task.modelProfileId === undefined ? {} : { modelProfileId: task.modelProfileId }),
+    ...(task.summon === undefined ? {} : { summon: task.summon }),
+    approvedMode: task.approvedMode,
+    timeZone: task.timeZone,
+    graceSeconds: task.graceSeconds,
+    effectiveRange: task.effectiveRange,
+    trigger: task.trigger,
+  };
+  // 缩进两格、换行收尾：这份文件的读者包括人，一行流不是给人看的。
+  return `${JSON.stringify(doc, null, 2)}\n`;
+}
+
+export function taskIdOf(key: DocKey): string {
+  const name = key.split('/').pop() ?? key;
+  return name.slice(0, name.length - AUTOMATION_TASK_SUFFIX.length);
+}
+
+export function assertId(id: unknown, fail: Fail): string {
+  if (!isSafeAutomationId(id)) {
+    throw fail(
+      `任务标识 ${JSON.stringify(id)} 不可用——只允许字母、数字与 . _ -，且必须以字母或数字开头`,
+    );
+  }
+  return id;
+}
+
+export function readStatus(value: unknown, fail: Fail): AutomationRunStatus {
+  return readOneOf(value, '结果', AUTOMATION_RUN_STATUSES, fail);
+}
+
+export function parseRun(
+  taskId: string,
+  seq: number,
+  value: unknown,
+  defaultTimeZone: string,
+): AutomationRunRecord {
+  const fail = corruptRun(taskId, seq);
+  if (!isRecord(value)) {
+    throw fail('这条记录不是一个对象');
+  }
+  const at = value.at;
+  if (typeof at !== 'number' || !Number.isFinite(at)) {
+    throw fail('「时刻」缺失或不是一个数字');
+  }
+  const detail = value.detail === undefined ? undefined : readText(value.detail, '说明', fail);
+  if (!isRecord(value.task)) {
+    throw fail('这条记录里没有当时那份任务的快照');
+  }
+  return {
+    taskId: assertId(value.taskId, fail),
+    windowKey: readText(value.windowKey, '触发窗口', fail),
+    at,
+    status: readStatus(value.status, fail),
+    ...(detail === undefined ? {} : { detail }),
+    task: taskFrom(assertId(value.task.taskId ?? taskId, fail), value.task, {
+      fail,
+      defaultTimeZone,
+    }),
+  };
+}

@@ -15,11 +15,16 @@ import {
   bootKernelPlugins,
   createKernelPluginRegistry,
   surveyKernelPlugins,
+  UNBOUND_PLUGIN_ID,
+  type KernelPluginRegistrar,
+  type KernelPluginRegistry,
 } from '@/composition/kernel-plugins';
 import { pluginTrustLedgerPath, type PluginTrustRequest } from '@/plugin/trust';
-import { registerRunInterceptor } from '@/composition/interceptors';
+import { registerRunInterceptor, runInterceptors } from '@/composition/interceptors';
+import type { KernelPluginOutcome } from '@/plugin/loader';
 import type { Disposer } from '@/registry/disposer';
 import { createAgentHomeLayout } from '@/scope/home';
+import { modelVisibleProjectorOf } from '@/session/model-visible';
 
 const roots: string[] = [];
 
@@ -413,5 +418,201 @@ describe('第二轮装配：已经在本进程里的那些不重装', () => {
 
     expect(registry.added).toEqual(['zeta']);
     expect(notices).toEqual(['PLUGIN_KERNEL_LOADED:zeta']);
+  });
+});
+
+/**
+ * **提示词目录写相对路径的插件，装得上。**
+ *
+ * `create-topos-plugin` 技能教插件作者写 `addPromptDirectory({ dir: 'prompts' })`，而
+ * 路径形状那道闸拒收任何非绝对路径，拒法是在 `activate` 里当场抛。那一抛被加载器兜住，
+ * 于是**整个插件 `plugin-load-failed`**——后果不是"少一节提示词"，是工具、专家、命令、
+ * 事件、拦截器、提示词六类一样都不剩，用户看到的是一个装不上的包。
+ *
+ * 包根是**运行时已知的事实**（加载器手里就有 `pkg.root`）。让每个插件作者各自用
+ * `import.meta.url` + `node:url` 现算一遍，是把一件确定的事外包出去。
+ *
+ * ## 这几条为什么都用 `(pluginId) => registrar.forPlugin(pluginId)`
+ *
+ * 因为两个组合根逐字就是这么写的（`topos-cli/src/commands/runtime-plugins.ts`、
+ * `topos-host/src/kernel-plugins.ts`）。宿主的那行 lambda 只转发一个 id，**根本没有
+ * 机会转发包根**——若这条链要求宿主把根递下去，修的就只是"未来写对的那些宿主"，
+ * 今天这两个照旧装不上。用它们的写法当判据，才断得出这一点。
+ */
+describe('提示词目录：相对路径由运行时拼到包根上', () => {
+  const registrars: KernelPluginRegistrar[] = [];
+
+  afterEach(() => {
+    // 进程级那两张表先摘干净：模型可见事件重名即抛，不摘的话下一条用例集体加载失败。
+    for (const registrar of registrars.splice(0)) {
+      registrar.dispose();
+    }
+  });
+
+  /** 六个注册方法各用一次的插件正文——`create-topos-plugin` 的示例就是这个形状。 */
+  function sixWaySource(id: string, dir: string): string {
+    return (
+      'export function activate(registry) {\n' +
+      `  registry.addToolExtension(() => [{ name: '${id}_tool' }]);\n` +
+      `  registry.addExpertSource({ load: async () => null, list: async () => ['${id}-analyst'] });\n` +
+      `  registry.addPromptDirectory({ dir: ${JSON.stringify(dir)} });\n` +
+      `  registry.addSlashCommand({ name: '${id}', summary: '复述一句话',` +
+      " action: { kind: 'send', template: '{args}' } });\n" +
+      `  registry.addModelVisibleEvent('${id}.note', (event) => ({ kind: 'message',` +
+      " role: 'user', content: [{ kind: 'text', text: String(event.payload.text) }] }));\n" +
+      `  registry.addRunInterceptor({ id: '${id}.watch', order: 100, attach: () => undefined });\n` +
+      '}\n'
+    );
+  }
+
+  /** 只贡献提示词目录的插件：路径被拒时，收集面上不会有别的东西干扰断言。 */
+  function promptOnlySource(dir: string): string {
+    return `export function activate(registry) {\n  registry.addPromptDirectory({ dir: ${JSON.stringify(dir)} });\n}\n`;
+  }
+
+  /** 种一个真包。`registers` 逐档写全，免得对账那条声混进 notice 里。 */
+  function plant(home: string, id: string, source: string, sixWay: boolean): string {
+    const root = path.join(home, 'plugins', id);
+    mkdirSync(path.join(root, 'prompts'), { recursive: true });
+    const prompts = [{ id: `${id}.usage`, order: 55, when: `plugin.${id}` }];
+    const registers = sixWay
+      ? {
+          tools: [`${id}_tool`],
+          experts: [`${id}-analyst`],
+          prompts,
+          events: [`${id}.note`],
+          interceptors: [{ id: `${id}.watch`, order: 100 }],
+          commands: [id],
+        }
+      : { prompts };
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({
+        name: id,
+        version: '1.0.0',
+        toposKernel: { entry: 'index.mjs', registers },
+      }),
+    );
+    writeFileSync(path.join(root, 'index.mjs'), source);
+    writeFileSync(
+      path.join(root, 'prompts', '55-usage.md'),
+      `---\nid: ${id}.usage\norder: 55\nwhen: plugin.${id}\n---\n\n需要复述时调用 \`${id}_tool\`。\n`,
+    );
+    return root;
+  }
+
+  async function bootWith(
+    home: string,
+  ): Promise<{ registrar: KernelPluginRegistrar; outcomes: readonly KernelPluginOutcome[] }> {
+    const registrar = createKernelPluginRegistry();
+    registrars.push(registrar);
+    const result = await bootKernelPlugins<KernelPluginRegistry>({
+      layout: createAgentHomeLayout(home),
+      registry: registrar,
+      // **逐字照抄两个组合根那一行**：它只转发 id，转发不了包根。
+      registryFor: (pluginId) => registrar.forPlugin(pluginId),
+      confirm: async () => true,
+    });
+    return { registrar, outcomes: result.outcomes };
+  }
+
+  it('一个声明相对路径的插件装得上，且六类贡献一样不少', async () => {
+    const home = makeHome();
+    const id = 'relplug';
+    const root = plant(home, id, sixWaySource(id, 'prompts'), true);
+
+    const { registrar, outcomes } = await bootWith(home);
+
+    expect(outcomes).toEqual([{ id, loaded: true }]);
+    // 拼出来的是**这个包在磁盘上的那个目录**，不是进程的工作目录。
+    expect(registrar.promptDirectories.map((one) => one.directory.dir)).toEqual([
+      path.join(root, 'prompts'),
+    ]);
+    expect(registrar.promptDirectories[0]?.directory.origin).toEqual({
+      kind: 'plugin',
+      plugin: id,
+    });
+    expect(registrar.toolExtensions).toHaveLength(1);
+    expect(registrar.expertSources.map((one) => one.pluginId)).toEqual([id]);
+    expect(registrar.commands.map((one) => one.command.name)).toEqual([id]);
+    expect(modelVisibleProjectorOf(`${id}.note`)).not.toBeUndefined();
+    expect(runInterceptors().map((one) => one.id)).toContain(`${id}.watch`);
+  });
+
+  /**
+   * **连 `registryFor` 都没给的宿主，相对路径照样拼得上。**
+   *
+   * 那种宿主拿到的是同一份收集面，只是贡献全记在 `(未绑定)` 名下（那是既有的、
+   * 刻意刺眼的降级）。**降级的是署名，不是"这个包装不装得上"**——两件事绑在一起的话，
+   * 同一个插件会在一个宿主上装得上、在另一个宿主上装不上，而这正是本组要根除的形态。
+   */
+  it('宿主没给 registryFor 时也拼得上，只是贡献记在未绑定名下', async () => {
+    const home = makeHome();
+    const id = 'nobind';
+    const root = plant(home, id, promptOnlySource('prompts'), false);
+    const registrar = createKernelPluginRegistry();
+    registrars.push(registrar);
+
+    await bootKernelPlugins<KernelPluginRegistry>({
+      layout: createAgentHomeLayout(home),
+      registry: registrar,
+      confirm: async () => true,
+    });
+
+    expect(registrar.promptDirectories.map((one) => one.directory.dir)).toEqual([
+      path.join(root, 'prompts'),
+    ]);
+    expect(registrar.promptDirectories.map((one) => one.pluginId)).toEqual([UNBOUND_PLUGIN_ID]);
+  });
+
+  /**
+   * **宿主自己算好的绝对路径照收，而且不会被再拼一次。**
+   *
+   * 拼第二次的现象是 `<root>/<root>/prompts`：它形状合法、不越界、一路畅通，
+   * 直到打开工作区时读不动——那时错误说的是"某个提示词目录读不动"，与"是哪个插件"
+   * 之间没有任何一条连线。
+   */
+  it('绝对路径照收，不会被当成相对路径再拼一次', async () => {
+    const home = makeHome();
+    const id = 'absplug';
+    const absolute = path.join(home, 'plugins', id, 'prompts');
+    plant(home, id, promptOnlySource(absolute), false);
+
+    const { registrar, outcomes } = await bootWith(home);
+
+    expect(outcomes).toEqual([{ id, loaded: true }]);
+    expect(registrar.promptDirectories.map((one) => one.directory.dir)).toEqual([absolute]);
+  });
+
+  /**
+   * **拼完必须仍在包根之内。**
+   *
+   * 与 `entry` / `registers.ui` 同一条规矩（`plugin/manifest.ts` 的
+   * `escapesPackageRoot`）：一个包不得拿包外的文件冒充自己的东西。提示词这一档尤其
+   * 便宜不得——那些正文**每一次请求都会发给模型**，而它享受的是这个包被批过的授信。
+   */
+  it('往上越界的相对路径当场拒，一条都进不了收集面', async () => {
+    const home = makeHome();
+    const id = 'escplug';
+    plant(home, id, promptOnlySource('../../etc'), false);
+
+    const { registrar, outcomes } = await bootWith(home);
+
+    expect(outcomes).toEqual([
+      { id, loaded: false, code: 'plugin-load-failed', reason: expect.any(String) },
+    ]);
+    expect(registrar.promptDirectories).toEqual([]);
+  });
+
+  it('相对路径里含 \\ 的同样拒：它与 entry / registers.ui 是同一条规矩', async () => {
+    const home = makeHome();
+    const id = 'sepplug';
+    plant(home, id, promptOnlySource('prompts\\extra'), false);
+
+    const { outcomes } = await bootWith(home);
+
+    expect(outcomes).toEqual([
+      { id, loaded: false, code: 'plugin-load-failed', reason: expect.any(String) },
+    ]);
   });
 });

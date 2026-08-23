@@ -137,11 +137,15 @@
 }
 
 /*
- * 一行任务：标题占满，归档钮压在右端。
- * 归档钮平时**隐着**——一排常驻的删除样按钮会把侧栏变成一片操作面板，
- * 而这一栏首先是"我在做的事"的清单。
+ * 一行**带次级动作**的条目：正文占满，动作钮压在右端、悬停才现身。
+ *
+ * 任务行的归档钮与工作区行的「打开文件夹」共用它——两处要的是同一件事，各写一份的话
+ * 迟早只改一处，而漂移的形态是两排本该一样的按钮一个在左一个在右、一个常驻一个隐着。
+ *
+ * 动作钮平时**隐着**：一排常驻的按钮会把侧栏变成一片操作面板，而这一栏首先是
+ * "我在做的事"与"我在哪个工作区"的清单。
  */
-.sessionRow {
+.hoverRow {
   position: relative;
   display: flex;
   align-items: center;
@@ -173,7 +177,7 @@
   cursor: pointer;
 }
 
-.sessionRow:hover .rowAction,
+.hoverRow:hover .rowAction,
 .rowAction:focus-visible {
   opacity: 1;
   pointer-events: auto;

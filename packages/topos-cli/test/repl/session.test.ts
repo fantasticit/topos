@@ -17,6 +17,7 @@ import { openReplSession } from '@/commands/repl-session.js';
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { EXIT_CODES } from '@/exit-codes.js';
 import { runReplLoop } from '@/repl/loop.js';
+import type { SlashCompositionRequest } from '@/repl/commands.js';
 import type { ReadLine, ReplSession } from '@/repl/types.js';
 
 import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
@@ -71,7 +72,11 @@ function home(): TempHome {
 async function converse(
   lines: readonly string[],
   turns: readonly ModelTurn[],
-  options: { readonly sessionId?: string; readonly temp?: TempHome } = {},
+  options: {
+    readonly sessionId?: string;
+    readonly temp?: TempHome;
+    readonly pluginCommands?: SlashCompositionRequest;
+  } = {},
 ): Promise<Conversation> {
   const temp = options.temp ?? home();
   const env = temp.env();
@@ -89,6 +94,7 @@ async function converse(
     readLine: scripted(lines),
     session,
     now: () => FIXED_TS,
+    ...(options.pluginCommands === undefined ? {} : { pluginCommands: options.pluginCommands }),
   });
   return { model, session, env, out };
 }
@@ -178,6 +184,35 @@ describe('斜杠命令不进模型历史、不写会话日志（tasks 2.1，spec
     expect(model.requests).toHaveLength(1);
     expect(JSON.stringify(model.requests[0]?.messages ?? [])).not.toContain('/help');
     expect(await logTextOf(env, 'sess-slash')).not.toContain('/help');
+  });
+
+  it('插件命令展开后的那段话进历史与日志，命令本身两处都没有（tasks 8.2）', async () => {
+    const { model, env } = await converse(['/acme_wiki 拓扑斯'], [saysTurn('查到了')], {
+      sessionId: 'sess-plugin-cmd',
+      pluginCommands: {
+        sources: [
+          {
+            pluginId: 'acme-wiki',
+            commands: [
+              {
+                name: 'acme_wiki',
+                summary: '在知识库中检索',
+                action: { kind: 'send', template: '检索：{args}' },
+              },
+            ],
+          },
+        ],
+        skills: [],
+      },
+    });
+
+    // 展开出来的是一次普通用户输入：它**本来就该**进历史、该写日志。
+    expect(textOf(model.requests[0]?.messages ?? [], 'user')).toContain('检索：拓扑斯');
+    const log = await logTextOf(env, 'sess-plugin-cmd');
+    expect(log).toContain('检索：拓扑斯');
+    // 被拦下的是命令那一行本身：模型请求与会话日志里都不该有它。
+    expect(JSON.stringify(model.requests[0]?.messages ?? [])).not.toContain('/acme_wiki');
+    expect(log).not.toContain('/acme_wiki');
   });
 
   it('未注册的斜杠输入按普通输入发给模型——它不是命令，也不该被吞掉（tasks 2.9）', async () => {

@@ -36,4 +36,17 @@ describe('数据根只有一处主人', () => {
     expect(source).not.toContain(".topos'");
     expect(source).not.toContain('.topos"');
   });
+
+  /**
+   * **"去哪读它写的记录"与"它落在哪个数据根"是同一个问题。**
+   *
+   * 宿主的就绪通知里没有数据根（`daemonReadyLine` 只给 `ready` / `address` / `port`），
+   * 而开发服务器必须知道它才找得到 `<home>/daemon.json` 里那份一次性引导凭据。
+   * 这里唯一正确的答案是**去问那一处主人**——照着优先级再拼一遍就是第二份事实，
+   * 而上一条用例记着的正是那份事实说错话时的样子。
+   */
+  it('数据根去问 `resolveStartup`，且喂给它的 argv 是空的——与子进程看到的一字不差', () => {
+    expect(source).toContain('resolveStartup');
+    expect(source).toContain('resolveStartup([], process.env)');
+  });
 });

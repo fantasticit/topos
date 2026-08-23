@@ -13,6 +13,13 @@ export function ComposerWorkspace(props: {
   workspaces: readonly { id: string; name: string }[];
   onSelect: (workspaceId: string) => void;
   onCreate?: (workspaceId: string, root?: string) => void;
+  /**
+   * 在系统文件管理器里打开这个工作区的文件夹。**不给即不显示入口。**
+   *
+   * 与下面那条「打开本地文件夹」不是一回事，两者容易混：那一条是**挑一个目录来
+   * 新建工作区**，这一枚是**去看一个已有工作区的目录**。
+   */
+  onReveal?: (workspaceId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -60,20 +67,41 @@ export function ComposerWorkspace(props: {
           />
           <div className={styles.list}>
             {visible.map((workspace) => (
-              <Button
-                key={workspace.id}
-                type="text"
-                block
-                className={styles.row ?? ''}
-                data-workspace-id={workspace.id}
-                onClick={() => {
-                  props.onSelect(workspace.id);
-                  setOpen(false);
-                }}
-              >
-                <Folder size={14} />
-                <span className={styles.name}>{workspace.name}</span>
-              </Button>
+              /*
+               * 「打开文件夹」那一枚是这一行的**兄弟而不是子元素**：按钮套按钮在 HTML
+               * 里非法，且点它会连带切到那个工作区去——用户想看一眼目录，结果换了地方。
+               */
+              <div key={workspace.id} className={styles.hoverRow}>
+                <Button
+                  type="text"
+                  block
+                  className={styles.row ?? ''}
+                  data-workspace-id={workspace.id}
+                  onClick={() => {
+                    props.onSelect(workspace.id);
+                    setOpen(false);
+                  }}
+                >
+                  <Folder size={14} />
+                  <span className={styles.name}>{workspace.name}</span>
+                </Button>
+                {props.onReveal === undefined ? null : (
+                  <Button
+                    type="text"
+                    htmlType="button"
+                    className={styles.rowAction ?? ''}
+                    data-reveal-workspace={workspace.id}
+                    aria-label="打开工作区文件夹"
+                    title="在文件管理器中打开"
+                    icon={<FolderOpen size={13} />}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setOpen(false);
+                      props.onReveal?.(workspace.id);
+                    }}
+                  />
+                )}
+              </div>
             ))}
           </div>
           {props.onCreate === undefined ? null : (

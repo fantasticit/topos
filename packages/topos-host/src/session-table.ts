@@ -3,6 +3,14 @@ import type { HostSession, SessionPhase } from './types.js';
 export interface SessionRecord {
   readonly sessionId: string;
   readonly workspaceId: string;
+  /**
+   * 这条会话在**本进程**里被建起来的时刻（epoch 毫秒）。
+   *
+   * **只对"盘上还没有任何字节"的新会话有意义。** 从盘上接管回来的那些
+   * （`adoptIfOnDisk`）拿到的是接管那一刻，不是它当初开始的时刻——列表排序因此
+   * 一律以盘上第一份字节的写入时刻为准，只有盘上查不到时才退到这一位。
+   */
+  readonly createdAt?: number;
   phase: SessionPhase;
   run?: HostSession['run'];
   readonly inputQueue: string[];
@@ -40,13 +48,18 @@ export class SessionTable {
     return [...this.sessions.values()].map((session) => viewOf(session));
   }
 
-  create(sessionId: string, workspaceId: string): HostSession {
+  /**
+   * `createdAt` **由调用方给**，这一层不读钟：读钟的类没法验"两条会话的先后"，
+   * 而那正是任务列表要的东西。接管盘上已有的会话时不给——它真正的时刻在盘上。
+   */
+  create(sessionId: string, workspaceId: string, createdAt?: number): HostSession {
     if (this.sessions.has(sessionId)) {
       throw new Error(`会话 ${sessionId} 已存在。`);
     }
     const record: SessionRecord = {
       sessionId,
       workspaceId,
+      ...(createdAt === undefined ? {} : { createdAt }),
       phase: 'idle',
       lastSeq: 0,
       emittedSeqs: new Map(),
@@ -176,6 +189,7 @@ function viewOf(record: SessionRecord): HostSession {
     sessionId: record.sessionId,
     workspaceId: record.workspaceId,
     phase: record.phase,
+    ...(record.createdAt === undefined ? {} : { createdAt: record.createdAt }),
     ...(record.run === undefined ? {} : { run: record.run }),
   };
 }

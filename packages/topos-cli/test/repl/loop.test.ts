@@ -180,6 +180,91 @@ describe('斜杠命令本地处理，不起运行（tasks 2.1 / 2.8 / 2.10）', 
   });
 });
 
+/**
+ * 插件贡献的命令（`topos-plugin-open-surface` design §3）。
+ *
+ * 铁律的两半在这里各有一条守着：**命令本身被拦下**（`prompts` 里没有那一行），
+ * 而**匹配不上的斜杠输入照样发出去**（上一节最后那条）。
+ */
+describe('插件命令接进循环', () => {
+  const wiki = {
+    name: 'acme_wiki',
+    summary: '在知识库中检索',
+    action: { kind: 'send', template: '检索：{args}' },
+  };
+  const draft = {
+    name: 'acme_draft',
+    summary: '起草一段内容供编辑',
+    action: { kind: 'insert', template: '请起草：{args}' },
+  };
+
+  it('`send` 命令发出去的是展开后的文本，命令那一行一个字都没进去', async () => {
+    const session = fakeReplSession();
+    const shell = capture();
+
+    await runReplLoop({
+      io: shell.io,
+      readLine: scriptedReader(['/acme_wiki 拓扑斯']),
+      session,
+      pluginCommands: { sources: [{ pluginId: 'acme-wiki', commands: [wiki] }], skills: [] },
+    });
+
+    expect(session.prompts).toEqual(['检索：拓扑斯']);
+    expect(session.prompts.join('\n')).not.toContain('/acme_wiki');
+  });
+
+  it('`insert` 不起运行：命令行没有输入框可填，内容摆出来交给用户', async () => {
+    const session = fakeReplSession();
+    const shell = capture();
+
+    await runReplLoop({
+      io: shell.io,
+      readLine: scriptedReader(['/acme_draft 年度总结']),
+      session,
+      pluginCommands: { sources: [{ pluginId: 'acme-wiki', commands: [draft] }], skills: [] },
+    });
+
+    expect(session.prompts).toEqual([]);
+    expect(shell.out.join('\n')).toContain('请起草：年度总结');
+  });
+
+  it('`/` 与 `/help` 的清单里都有插件命令——两处念的是同一张合成表', async () => {
+    const session = fakeReplSession();
+    const shell = capture();
+
+    await runReplLoop({
+      io: shell.io,
+      readLine: scriptedReader(['/', '/help']),
+      session,
+      pluginCommands: { sources: [{ pluginId: 'acme-wiki', commands: [wiki] }], skills: [] },
+    });
+
+    expect(session.prompts).toEqual([]);
+    expect(shell.out.filter((line) => line.includes('/acme_wiki'))).toHaveLength(2);
+  });
+
+  it('被拒的命令在开场就说给用户听：静默不装是这里唯一不可接受的处置', async () => {
+    const session = fakeReplSession();
+    const shell = capture();
+
+    await runReplLoop({
+      io: shell.io,
+      readLine: scriptedReader([]),
+      session,
+      pluginCommands: {
+        sources: [
+          { pluginId: 'acme-wiki', commands: [wiki] },
+          { pluginId: 'other-wiki', commands: [wiki] },
+        ],
+        skills: [],
+      },
+    });
+
+    // 两个插件撞名，两个都不装，两条都得有话说。
+    expect(shell.out.filter((line) => line.includes('acme_wiki'))).toHaveLength(2);
+  });
+});
+
 describe('应答通道的有无（与一次性模式同一条规矩）', () => {
   /** 一个先问审批、再收尾的运行体。裁决记进 `seen`。 */
   function asker(seen: string[]): RunBody {

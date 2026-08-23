@@ -5,16 +5,40 @@
  * 动了会话、哪一条只动屏幕。至于「命令确实没进模型历史」这条，判定在这里、
  * 后果在 `session.test.ts`——那边用真会话日志验，因为只有那里验得了。
  */
+import type { PluginCommandSource } from '@topos/core/plugin-commands';
 import { describe, expect, it } from 'vitest';
 
 import {
   SLASH_COMMANDS,
   commandListing,
+  composeSlashCommands,
   resolveInput,
   type SlashContext,
+  type SlashEntry,
 } from '@/repl/commands.js';
 import { createReplState } from '@/repl/state.js';
 import type { ReplSession, TurnSpec } from '@/repl/types.js';
+
+/** 只有内置那几条的表。**没有任何一处再从缺省参数里变出它来**，因此这里显式造。 */
+const BUILTIN_TABLE = composeSlashCommands({ sources: [], skills: [] }).entries;
+
+function sourceOf(pluginId: string, ...commands: readonly unknown[]): PluginCommandSource {
+  return { pluginId, commands };
+}
+
+/** 一条合法的插件命令声明；`overrides` 用来造各种撞名与另一种动作。 */
+function declaration(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    name: 'acme_wiki',
+    summary: '在知识库中检索',
+    action: { kind: 'send', template: '检索：{args}' },
+    ...overrides,
+  };
+}
+
+function namesOf(entries: readonly SlashEntry[]): readonly string[] {
+  return entries.map((entry) => entry.command.name);
+}
 
 interface Harness {
   readonly context: SlashContext;
@@ -66,6 +90,7 @@ function harness(workspaces: readonly string[] = ['ws-a', 'ws-b']): Harness {
       out: (text) => out.push(text),
       session,
       state: createReplState(),
+      commands: BUILTIN_TABLE,
       clearScreen: () => {
         cleared += 1;
       },
@@ -83,35 +108,149 @@ function commandNamed(name: string) {
 
 describe('哪一行是命令（tasks 2.2 / 2.9 / 2.10）', () => {
   it('注册过的名字才被拦下，其余以斜杠开头的输入是普通输入', () => {
-    expect(resolveInput('/help').kind).toBe('command');
-    expect(resolveInput('/etc/hosts 是什么').kind).toBe('unregistered');
-    expect(resolveInput('今天几号').kind).toBe('plain');
+    expect(resolveInput('/help', BUILTIN_TABLE).kind).toBe('command');
+    expect(resolveInput('/etc/hosts 是什么', BUILTIN_TABLE).kind).toBe('unregistered');
+    expect(resolveInput('今天几号', BUILTIN_TABLE).kind).toBe('plain');
   });
 
   it('未注册时把名字与原文都留着：界面要说得出它被当成了什么', () => {
-    const resolved = resolveInput('/nope 带点参数');
+    const resolved = resolveInput('/nope 带点参数', BUILTIN_TABLE);
 
     expect(resolved).toEqual({ kind: 'unregistered', name: 'nope', text: '/nope 带点参数' });
   });
 
   it('命令的参数是名字之后的整段，不再切分', () => {
-    expect(resolveInput('/model gpt-x --fast')).toMatchObject({
+    expect(resolveInput('/model gpt-x --fast', BUILTIN_TABLE)).toMatchObject({
       kind: 'command',
       args: 'gpt-x --fast',
     });
   });
 
   it('光一个斜杠是"给我看看有什么命令"，不是一个叫空字符串的命令', () => {
-    expect(resolveInput('/').kind).toBe('listing');
+    expect(resolveInput('/', BUILTIN_TABLE).kind).toBe('listing');
   });
 
   it('清单里七条命令一条不少，且每条都带一行说明', () => {
-    const listing = commandListing().join('\n');
+    const listing = commandListing(BUILTIN_TABLE).join('\n');
 
     for (const name of ['/help', '/new', '/clear', '/model', '/context', '/ws', '/exit']) {
       expect(listing).toContain(name);
     }
     expect(SLASH_COMMANDS.every((command) => command.summary !== '')).toBe(true);
+  });
+});
+
+/**
+ * 合成表（`topos-plugin-open-surface` design §3）。
+ *
+ * 这一节验的是**命令行真的走了 core 那三条重名裁决**，而不是在这一头另拼一套：
+ * 拼两套的后果是同一个插件在命令行与桌面上生效与否不一样，且两边都不报错。
+ */
+describe('合成表：内置七条 + 插件贡献', () => {
+  it('插件贡献的命令进了表，且带着提供方——清单要说得出是谁给的', () => {
+    const composed = composeSlashCommands({
+      sources: [sourceOf('acme-wiki', declaration())],
+      skills: [],
+    });
+
+    expect(namesOf(composed.entries)).toEqual([...SLASH_COMMANDS.map((c) => c.name), 'acme_wiki']);
+    expect(composed.rejected).toEqual([]);
+    const added = composed.entries.at(-1);
+    expect(added?.kind).toBe('plugin');
+    expect(added?.kind === 'plugin' ? added.command.pluginId : undefined).toBe('acme-wiki');
+  });
+
+  it('顶不掉内置命令：被拒的那条留下了理由，而内置那条照样分派得动', () => {
+    const composed = composeSlashCommands({
+      sources: [sourceOf('acme-wiki', declaration({ name: 'help' }))],
+      skills: [],
+    });
+
+    expect(namesOf(composed.entries)).toEqual(SLASH_COMMANDS.map((c) => c.name));
+    expect(composed.rejected.map((each) => each.code)).toEqual(['builtin-conflict']);
+    // 理由要能直接念给用户：空串等于什么都没说。
+    expect(composed.rejected.every((each) => each.reason.trim() !== '')).toBe(true);
+    expect(resolveInput('/help', composed.entries).kind).toBe('command');
+  });
+
+  it('两个插件撞名两个都不装，与技能撞名则命令不装——每一条都拿得到理由', () => {
+    const clash = composeSlashCommands({
+      sources: [sourceOf('acme-wiki', declaration()), sourceOf('other-wiki', declaration())],
+      skills: [],
+    });
+    const skilled = composeSlashCommands({
+      sources: [sourceOf('acme-wiki', declaration())],
+      skills: ['acme_wiki'],
+    });
+
+    expect(namesOf(clash.entries)).not.toContain('acme_wiki');
+    expect(clash.rejected.map((each) => each.pluginId)).toEqual(['acme-wiki', 'other-wiki']);
+    expect(namesOf(skilled.entries)).not.toContain('acme_wiki');
+    expect(skilled.rejected.map((each) => each.code)).toEqual(['skill-conflict']);
+  });
+
+  it('声明本身读不出来时只拖累它自己，同一个插件的另一条照样装得上', () => {
+    const composed = composeSlashCommands({
+      sources: [sourceOf('acme-wiki', declaration({ name: '不是合法名字' }), declaration())],
+      skills: [],
+    });
+
+    expect(namesOf(composed.entries)).toContain('acme_wiki');
+    expect(composed.rejected.map((each) => each.code)).toEqual(['invalid']);
+  });
+});
+
+/**
+ * 两种动作各自落在哪儿（design §3「`send` 今天无处落地」那一段）。
+ *
+ * `send` **直接展开成 `plain`**：它因此天然走完既有的发送路径，而铁律的两个"不"
+ * 一个字都没松——被拦下的是命令本身，发出去的是它展开的文本，那本来就该进历史。
+ */
+describe('插件命令的两种动作', () => {
+  const table = composeSlashCommands({
+    sources: [
+      sourceOf(
+        'acme-wiki',
+        declaration(),
+        declaration({ name: 'acme_draft', action: { kind: 'insert', template: '请起草：{args}' } }),
+      ),
+    ],
+    skills: [],
+  }).entries;
+
+  it('`send` 展开成普通输入，命令与斜杠一个字都不留在里面', () => {
+    expect(resolveInput('/acme_wiki 拓扑斯', table)).toEqual({
+      kind: 'plain',
+      text: '检索：拓扑斯',
+    });
+  });
+
+  it('展开的规矩仍由 core 说了算：没有占位符时参数追加在末尾，不丢字', () => {
+    const appended = composeSlashCommands({
+      sources: [
+        sourceOf(
+          'acme-ops',
+          declaration({ name: 'deploy', action: { kind: 'send', template: '执行部署' } }),
+        ),
+      ],
+      skills: [],
+    }).entries;
+
+    expect(resolveInput('/deploy staging', appended)).toEqual({
+      kind: 'plain',
+      text: '执行部署 staging',
+    });
+  });
+
+  it('`insert` 是另一支：它不是普通输入，得由界面层落地', () => {
+    expect(resolveInput('/acme_draft 年度总结', table)).toEqual({
+      kind: 'insert',
+      text: '请起草：年度总结',
+    });
+  });
+
+  it('插件命令同样逐字匹配：名字对不上仍是"未注册"，不许被吞掉', () => {
+    expect(resolveInput('/acme_Wiki 拓扑斯', table)).toMatchObject({ kind: 'unregistered' });
   });
 });
 
@@ -309,6 +448,20 @@ describe('`/ws`（tasks 2.7）', () => {
 
     expect(rig.session.workspaceId).toBe('ws-a');
     expect(rig.out.join('')).toContain('切换失败');
+  });
+});
+
+describe('`/help` 念的是上下文里那张表', () => {
+  it('插件命令列得出来——`/help` 若只认内置那七条，这里不会有任何一处报错', async () => {
+    const rig = harness();
+    const composed = composeSlashCommands({
+      sources: [sourceOf('acme-wiki', declaration())],
+      skills: [],
+    });
+
+    await commandNamed('help').run('', { ...rig.context, commands: composed.entries });
+
+    expect(rig.out.join('\n')).toContain('/acme_wiki');
   });
 });
 

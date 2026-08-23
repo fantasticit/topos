@@ -111,6 +111,7 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-team',
   '@topos/plugin-image-understanding',
   '@topos/plugin-image-generation',
+  '@topos/plugin-wiki',
   '@topos/plugin-work',
   '@topos/plugin-workflow',
 ];

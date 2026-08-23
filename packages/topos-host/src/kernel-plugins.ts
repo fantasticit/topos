@@ -42,20 +42,139 @@ import {
   bootKernelPlugins,
   collectExpertPackages,
   createKernelPluginRegistry,
+  pluginPromptFlag,
+  promptDirectoriesMissedByOpenWorkspace,
   type KernelPluginExpertContribution,
+  type KernelPluginRegistrar,
   type KernelPluginOutcome,
   type LoadedExpertPackage,
+  type PromptDirectory,
   type ToolExtension,
 } from '@topos/core';
 
 import { builtinExpertPackages } from '@topos/experts';
 
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
+import { hostPromptDirs } from './user-prompt.js';
 import type { ToposHost } from './host.js';
+
+/**
+ * 一次斜杠命令贡献，记在贡献者名下。
+ *
+ * **经收集面的类型索引取出来，而不是直接引那个具名类型**：
+ * `KernelPluginCommandContribution` 今天不在 `@topos/core` 的转出面上
+ * （`composition/index.ts` 只转出了专家那一条同类的），而收集面本身转出了。
+ * 索引取到的**就是同一个类型**，不是一份影子——core 那边改了形状，这里当场红。
+ * 转出面一开，这一行换成直接引它即可。
+ */
+type CommandContribution = KernelPluginRegistrar['commands'][number];
+
+/**
+ * 一次提示词目录贡献，`origin` 已被注册面改写成贡献者。
+ *
+ * 取法与上面那一条一字不差（经收集面的类型索引），理由也一样：
+ * `KernelPluginPromptContribution` 今天不在 `@topos/core` 的转出面上。
+ */
+type PromptContribution = KernelPluginRegistrar['promptDirectories'][number];
+
+/** 一条**没赶上**某个已开工作区那次装配的提示词目录。 */
+interface PromptDeferral {
+  readonly pluginId: string;
+  readonly dir: string;
+  /** 说给用户听的那一句，三段式。**留痕与将来的界面读的是同一份字符串。** */
+  readonly message: string;
+}
+
+/**
+ * 已经打开的那些工作区**共同**带着的提示词目录。一个都没开过时回 `undefined`。
+ *
+ * 取**交集**而不是并集：判据是"这条目录有没有哪个开着的工作区没带上"。并集会让一个
+ * 装配之后才新建的工作区替此前那些已经错过的工作区打掩护——而用户正在用的恰恰
+ * 可能是先开的那一个。
+ */
+function openWorkspaceDirsOf(
+  state: BootState,
+): { readonly promptDirs: readonly string[] } | undefined {
+  const opened = [...state.openedPromptDirs.values()];
+  const first = opened[0];
+  if (first === undefined) {
+    return undefined;
+  }
+  const rest = opened.slice(1);
+  return { promptDirs: first.filter((dir) => rest.every((dirs) => dirs.includes(dir))) };
+}
+
+/**
+ * 「这个插件的提示词没赶上」说给用户听的那一句。三段式：发生了什么 / 为什么 / 下一步。
+ *
+ * **下一步只指一个此刻真的执行得了的动作**（重新启动）：提示词目录在
+ * `openWorkspaceContext` 那一刻就定死，而重开一个已经打开的工作区会丢掉正在跑的运行
+ * 与会话上下文——界面上没有、也不该有那个按钮。指向一个不存在的位置比不指更糟。
+ *
+ * 插件标识**挂在「插件」这个名词后面**，不单独抛出去：它是这台机器上那个包的名字，
+ * 用户要动的是插件页上的某一张卡片，那句话必须指得出是哪一张。
+ */
+function promptDeferredReason(pluginId: string): string {
+  return (
+    `插件「${pluginId}」提供的提示词尚未生效：提示词在工作区打开时一次性载入，` +
+    '而当前工作区在该插件启用之前就已打开。请重新启动 Topos，' +
+    '重启后该插件提供的提示词将随工作区一同载入。'
+  );
+}
+
+/**
+ * 撞车时说给用户听的那一句。三段式：发生了什么、为什么、下一步。
+ *
+ * **下一步只指真实存在的动作**（停用其中一个包）：这一句会落到 sidecar 的留痕里，
+ * 而那份留痕最终要能原样念给用户听。
+ */
+function promptConflictReason(pluginIds: readonly string[], flag: string): string {
+  const said = pluginIds.map((id) => `「${id}」`).join('、');
+  return (
+    `插件${said}提供的提示词未启用：它们的标识规范化之后完全相同（${flag}），` +
+    '系统无法区分应当应用哪一份。请停用其中一个插件，另一个插件提供的提示词即可生效。'
+  );
+}
+
+/**
+ * 这一轮装上的那些插件各自的提示词标志。**撞车的两边都算作假。**
+ *
+ * 撞车的处置是"声明为假"而不是"根本不声明"：`when` 引用未声明的标志是
+ * **fail-closed** 的（`UNKNOWN_FLAG` 让整份系统提示词当场装不出来），而用户装的
+ * 那两个插件本身完全正常——把一次罕见的命名撞车升级成"这台机器一轮都跑不起来"，
+ * 代价与它要防的东西完全不成比例。
+ *
+ * 挑一个算作真同样不行：那等于让"谁生效"取决于目录枚举顺序，换台机器就变，
+ * 且没有任何一处报错。
+ */
+function promptFlagsOf(
+  loaded: Iterable<string>,
+  announce: (flag: string, pluginIds: readonly string[]) => void,
+): Record<string, boolean> {
+  const byFlag = new Map<string, string[]>();
+  for (const pluginId of loaded) {
+    const flag = pluginPromptFlag(pluginId);
+    byFlag.set(flag, [...(byFlag.get(flag) ?? []), pluginId]);
+  }
+  const flags: Record<string, boolean> = {};
+  for (const [flag, pluginIds] of byFlag) {
+    const clashed = pluginIds.length > 1;
+    flags[flag] = !clashed;
+    if (clashed) {
+      announce(flag, pluginIds);
+    }
+  }
+  return flags;
+}
 
 interface BootState {
   /** 本进程里**已经 import 并 activate 过**的那些。第二轮据它排除。 */
   readonly loaded: Set<string>;
+  /**
+   * 已经报过撞车的那些标志。**第二轮不再报同一条**：重装一轮是为了让刚批准的插件
+   * 当场生效，而不是把上一轮那句话再说一遍。
+   */
+  readonly announcedClashes: Set<string>;
   /** 累积的工具贡献，按加载顺序。**跨轮累积**：第二轮的注册面是新的一份。 */
   readonly tools: ToolExtension[];
   /**
@@ -73,6 +192,38 @@ interface BootState {
    * **自带技能**（走命名空间那一层）。合成一份的话，第 5 步那个数字就没有出处。
    */
   readonly expertPackages: LoadedExpertPackage[];
+  /**
+   * 累积的**斜杠命令**贡献，同样跨轮累积、同样记在贡献者名下。
+   *
+   * 与工具、专家分开存的理由一字不差：它进的是控制面上的另一条方法
+   * （`plugin-command-rpc.ts`），而漏接的现象同样是**不响**——插件页上那个包好好的，
+   * 用户敲 `/deploy` 什么都不会发生。撞名裁决不在这里（跨插件才判得出来），
+   * 这里只负责一条不漏地攒着。
+   */
+  readonly commands: CommandContribution[];
+  /**
+   * 累积的**提示词目录**贡献，同样跨轮累积、同样记在贡献者名下。
+   *
+   * 与上面几档分开存的理由多一层：这一档进的是 `openWorkspaceContext` 的 `promptDirs`
+   * ——**一个只在打开工作区那一刻存在的入口**。工具与专家累在这里，下一次运行就生效；
+   * 这一档累在这里，只对**此后才打开的**工作区生效。差额由 {@link missedByOpenWorkspace}
+   * 算出来，不是靠谁记得。
+   */
+  readonly promptDirs: PromptContribution[];
+  /**
+   * 已经说出去的那些"没赶上"。**按 `<插件 id> <目录>` 去重**：装配一个进程里会跑
+   * 不止一轮（`reloadKernelPlugins`），而每一轮都会把此前累积的那些重新算一遍
+   * ——不去重的现象是同一句话在留痕里出现 N 次，N 等于用户批准过几个插件。
+   */
+  readonly deferrals: PromptDeferral[];
+  /**
+   * 每个已打开的工作区**当时实际带着的**那份提示词目录（只记路径）。
+   *
+   * **住在这里而不是 `ToposHost` 上**：它唯一的读者是上面那两档的差额计算，而宿主
+   * 那个类已经顶到 `max-lines` 的 500 行。放在这里还顺带说清了它的身份——它不是
+   * 宿主的状态，是"这一轮装配相对于已经发生过的那些装配错过了什么"的账本。
+   */
+  readonly openedPromptDirs: Map<string, readonly string[]>;
   /** 串行队列的尾巴。**自己永不 reject**，否则一次失败会把此后每一轮都堵死。 */
   tail: Promise<unknown>;
   /** 全量那一轮的承诺。有值即"这个进程已经全量装过了"。 */
@@ -90,9 +241,14 @@ function stateOf(host: ToposHost): BootState {
   }
   const fresh: BootState = {
     loaded: new Set(),
+    announcedClashes: new Set(),
     tools: [],
     experts: [],
     expertPackages: [],
+    commands: [],
+    promptDirs: [],
+    deferrals: [],
+    openedPromptDirs: new Map(),
     tail: Promise.resolve(),
   };
   states.set(host, fresh);
@@ -102,6 +258,96 @@ function stateOf(host: ToposHost): BootState {
 /** 本进程里已经装起来的那些。插件页据它说"已装上"，与"已批过"是两回事。 */
 export function loadedKernelPluginsOf(host: ToposHost): ReadonlySet<string> {
   return stateOf(host).loaded;
+}
+
+/**
+ * 这台机器上装着的插件各自的**提示词标志**，交给 `run-wiring.ts` 并进
+ * `promptContext.flags`。
+ *
+ * ## 为什么算在这里而不是算在装配里
+ *
+ * 装配**按运行**发生（每提交一次算一遍），而撞车那句话是关于"这台机器上装了什么"的
+ * ——算在装配里就等于每提交一次把同一句话再说一遍。这里与工具、专家同一条路：
+ * 同一个 `state.full` 承诺，因此不多起一遍 `import()`、也不多问一次授信。
+ *
+ * **与 `kernelPluginToolsOf` 走同一轮**，理由与专家那一问一字不差：分两轮装的话，
+ * 同一个进程里会有两份"已装上"的说法，而它们迟早不一致。
+ */
+export function kernelPluginPromptFlagsOf(
+  host: ToposHost,
+): Promise<Readonly<Record<string, boolean>>> {
+  const state = stateOf(host);
+  state.full ??= enqueue(state, async () => {
+    await fullBoot(host, state);
+  });
+  return state.full.then(() => promptFlagsFor(host, state));
+}
+
+/**
+ * 按**此刻已经装起来的那批**算一次标志，并把没报过的撞车报出去。
+ *
+ * 每次问都重算而不是缓存一份：第二轮批准的插件也要有自己的标志
+ * （`reloadKernelPlugins`），而缓存一份的现象是"刚批准的那个插件的提示词永远不生效"。
+ */
+function promptFlagsFor(host: ToposHost, state: BootState): Readonly<Record<string, boolean>> {
+  const say =
+    host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
+  return Object.freeze(
+    promptFlagsOf(state.loaded, (flag, pluginIds) => {
+      if (state.announcedClashes.has(flag)) {
+        return;
+      }
+      state.announcedClashes.add(flag);
+      for (const pluginId of pluginIds) {
+        // **每个撞车方各一条**：插件页要按包把话摆到对应那一张卡片上，
+        // 而一条合并留痕只挂得住其中一个包。
+        say(
+          `[topos-host] PLUGIN_PROMPT_CONFLICT ${pluginId}：${promptConflictReason(pluginIds, flag)}`,
+        );
+      }
+    }),
+  );
+}
+
+/**
+ * 凭空拼出来的那几段，**摘一份**给留痕用。
+ *
+ * 有上限：一个坏掉的投影器可以生成任意长的正文，而这条留痕最后落进的是一份有上限的
+ * 轮转日志——让它把别的线索挤出去，等于用一条告警毁掉这份日志。
+ */
+export const FABRICATED_DIGEST_MAX = 200;
+
+function fabricatedDigest(fabricated: readonly string[]): string {
+  const joined = fabricated.map((one) => JSON.stringify(one)).join('、');
+  return joined.length <= FABRICATED_DIGEST_MAX
+    ? joined
+    : `${joined.slice(0, FABRICATED_DIGEST_MAX)}…（后续内容已省略）`;
+}
+
+/**
+ * **投影伪造告警的出口。**
+ *
+ * 守卫本身一直是接上的（插件的投影器没有不套的选项），但 `onFabricated` 从前两个组合根
+ * 都传空参：三方插件的投影器凭空拼接正文时，那条事件被**静默**丢出模型可见历史。
+ * 降级本身是对的（抛错会打死整次会话重建），可用户看到的现象是「这个插件装了，但它
+ * 那类事件在会话回放里时有时无」，而排障需要的材料一样都没留下。
+ *
+ * **只报 `key` 与被凭空拼出来的那几段，不把 `event` 原样打出去**：那是一条会话事件，
+ * 正文里可能带着用户的提示词，而这条留痕的去处包括插件页。被凭空拼出来的那几段是插件
+ * 自己造的字、不是用户的——它们恰好也是定位问题唯一真正需要的东西。
+ */
+export function fabricatedProjectionSink(
+  say: (line: string) => void,
+): (notice: { readonly key: string; readonly fabricated: readonly string[] }) => void {
+  return (notice) => {
+    say(
+      `[topos-host] PLUGIN_PROJECTION_FABRICATED ${notice.key}：` +
+        `该插件为这类事件生成的展示内容中，有 ${String(notice.fabricated.length)} 处文字` +
+        '在事件本身中找不到出处，本次已跳过该事件的展示，以免把凭空生成的内容当作运行记录。' +
+        `找不到出处的内容为：${fabricatedDigest(notice.fabricated)}。` +
+        '请联系该插件的提供方修正；在此之前，该类事件不会出现在会话回放中。',
+    );
+  };
 }
 
 /** 排一轮装配。**串行**：两轮同时跑会各 `import()` 一遍同一个包。 */
@@ -118,9 +364,12 @@ async function bootOnce(
   host: ToposHost,
   state: BootState,
 ): Promise<readonly KernelPluginOutcome[]> {
-  const registry = createKernelPluginRegistry();
   const say =
     host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
+  /*
+   * **报警出口接上，否则这条降级永远无声**（见 `fabricatedProjectionSink`）。
+   */
+  const registry = createKernelPluginRegistry({ onFabricated: fabricatedProjectionSink(say) });
   const result = await bootKernelPlugins({
     layout: host.process.layout,
     registry,
@@ -138,6 +387,13 @@ async function bootOnce(
   }
   state.tools.push(...registry.toolExtensions);
   state.experts.push(...registry.expertSources);
+  state.commands.push(...registry.commands);
+  state.promptDirs.push(...registry.promptDirectories);
+  /*
+   * **算完当场说**：这一句是关于"这一轮装配相对于已经打开的那些工作区错过了什么"，
+   * 而那个"已经打开的"集合此后只会变大——晚一步问，答案就变了。
+   */
+  announceMissedPromptDirs(state, say);
   /*
    * **顺带问一句「你带专家包吗」**（`topos-expert-market` 第 4 步）。
    *
@@ -157,6 +413,33 @@ async function bootOnce(
   state.experts.push(...found.expertSources);
   state.expertPackages.push(...found.packages);
   return result.outcomes;
+}
+
+/**
+ * 把"哪些提示词目录没赶上"算出来、记下来，并**逐个插件**说一句。
+ *
+ * 逐个插件而不是合并成一条：插件页要把话摆到对应那一张卡片上，而一条合并留痕只
+ * 挂得住其中一个包。同一个插件贡献多个目录时也只说一句——用户要做的动作只有一个，
+ * 说几遍不会让它变得更可执行。
+ */
+function announceMissedPromptDirs(state: BootState, say: (line: string) => void): void {
+  const missed = promptDirectoriesMissedByOpenWorkspace(
+    openWorkspaceDirsOf(state),
+    state.promptDirs,
+  );
+  const known = new Set(state.deferrals.map((one) => `${one.pluginId} ${one.dir}`));
+  const said = new Set(state.deferrals.map((one) => one.pluginId));
+  for (const one of missed) {
+    if (known.has(`${one.pluginId} ${one.dir}`)) {
+      continue;
+    }
+    const message = promptDeferredReason(one.pluginId);
+    state.deferrals.push({ ...one, message });
+    if (!said.has(one.pluginId)) {
+      said.add(one.pluginId);
+      say(`[topos-host] PLUGIN_PROMPT_DEFERRED ${one.pluginId}：${message}`);
+    }
+  }
 }
 
 /**
@@ -243,6 +526,88 @@ export function kernelExpertPackagesOf(host: ToposHost): Promise<readonly Loaded
     await fullBoot(host, state);
   });
   return state.full.then(() => Object.freeze([...state.expertPackages]));
+}
+
+/**
+ * 这台机器上装着的内核插件贡献的**斜杠命令**（未经撞名裁决的原始贡献）。
+ *
+ * 与上面三问走同一轮装配（同一个 `state.full` 承诺），理由一字不差：分两轮装的话，
+ * 同一个进程里会有两份"已装上"的说法，而它们迟早不一致。
+ *
+ * **回的是原始贡献而不是最终那张表**：撞名要跨插件、还要吃这台机器上的技能名单，
+ * 那是 `plugin-command-rpc.ts` 的事。在这里就裁的话，"名单从哪来"这个问题会被
+ * 埋进装配层，而它的答案按宿主而不同。
+ */
+export function kernelPluginCommandsOf(host: ToposHost): Promise<readonly CommandContribution[]> {
+  const state = stateOf(host);
+  state.full ??= enqueue(state, async () => {
+    await fullBoot(host, state);
+  });
+  return state.full.then(() => Object.freeze([...state.commands]));
+}
+
+/**
+ * 这一刻**已经装起来的**那些插件贡献的提示词目录。
+ *
+ * ## 为什么是同步的，而且**刻意不触发装配**
+ *
+ * 调用点是 `host.ts` 的 `workspaceOf` / `createWorkspace`，而客户端进门第一件事
+ * `workspace.list` 会把每个工作区都开一遍。在那里 `await` 一轮装配的后果有两层：
+ *
+ *  1. **授信确认被顶到一个还没有人可问的时刻**——而那一问要走客户端此刻正在等的
+ *     同一条通道，等于把 `workspace.list` 的应答压在一个可能永不发生的事件上；
+ *  2. sidecar 起来那一刻必须尽快答话，装配这条链从头到尾都是异步的（见文件头）。
+ *
+ * 于是这里的语义是"**这一刻装好了多少就带多少**"。差额不是被忽略了：它由
+ * {@link kernelPluginPromptDeferralsOf} 算出来并被说出去。
+ */
+export function kernelPluginPromptDirsOf(host: ToposHost): readonly PromptDirectory[] {
+  return Object.freeze(stateOf(host).promptDirs.map((one) => one.directory));
+}
+
+/**
+ * 打开一个工作区时**实际带上**的那份提示词目录，并把它记进账本。
+ *
+ * **`host.ts` 的 `workspaceOf` / `createWorkspace` 两处调它，那是 `promptDirs` 在整个
+ * 桌面端的唯一落点。**宿主自己那几个排在前面、插件贡献的排在后面：order 区间已经把
+ * 三方圈在 [50, 89]，顺序只在同 order 撞上时才说话，而那时先来的该是仓内那几节。
+ *
+ * 记账不是可选项：`promptDirs` 在 `openWorkspaceContext` 那一刻就定死，之后往收集面里
+ * 再加多少个目录，这个工作区都不会重读。不记下来，"这个插件的提示词这一轮没赶上"
+ * 在本进程里就没有任何一处答得出来——而那正是静默降级的定义。
+ */
+export function workspacePromptDirs(
+  host: ToposHost,
+  workspaceId: string,
+): readonly PromptDirectory[] {
+  const state = stateOf(host);
+  const dirs = [...hostPromptDirs(host.process.home), ...state.promptDirs.map((o) => o.directory)];
+  state.openedPromptDirs.set(
+    workspaceId,
+    dirs.map((one) => one.dir),
+  );
+  return dirs;
+}
+
+/**
+ * 那些**没赶上**已开工作区那次装配的提示词目录，连同说给用户听的那一句。
+ *
+ * ## 它为什么必须存在
+ *
+ * `promptDirs` 在 `openWorkspaceContext` 那一刻就定死，此后往收集面里再加多少个目录，
+ * 已开的那个工作区都不会重读——那个插件的提示词节对它**永远不生效，且不报错**。
+ * 这是本轮唯一没能消掉的降级，裁决写在 `topos-plugin-open-surface` design 第五节：
+ * **明说，不假装生效。**
+ *
+ * 让宿主自己去重开工作区是错的：重开会丢掉会话上下文与正在跑的运行，那不是一次
+ * 装配有资格做的决定。因此这里交出去的是一件**事实**，不是一次修复。
+ *
+ * **今天的消费者只有留痕那一条**（`onPluginNotice`，与 `PLUGIN_PROMPT_CONFLICT` 同一条
+ * 通道）。把它摆到插件页那张卡片上要动 `kernel-trust.ts` 的 `KernelPluginRow`，
+ * 那一步还没做——这一格是**接上了但还没接到界面**，不是已完成。
+ */
+export function kernelPluginPromptDeferralsOf(host: ToposHost): readonly PromptDeferral[] {
+  return Object.freeze([...stateOf(host).deferrals]);
 }
 
 /**

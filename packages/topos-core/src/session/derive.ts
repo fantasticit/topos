@@ -120,8 +120,19 @@ export function deriveMessages(
     throughSeq = record.seq;
     const key = projectionKeyOf(record.value);
     const projector = modelVisibleProjectorOf(key);
-    if (projector !== undefined) {
-      apply(projector(record.value), key, { sessionId, seq: record.seq }, draft);
+    /*
+     * **两种"这一条不进模型历史"，走同一条出口**：
+     *
+     *  1. 压根没登记投影规则（`projector === undefined`）——记账事件与不认识的扩展事件；
+     *  2. 登记了，但这一次投出来的东西**凭空拼接**，被守卫降级
+     *     （`guardModelVisibleProjector` 返回 `undefined`，见 `model-visible.ts`）。
+     *
+     * 第 2 种若在这里被当成一份投影塞进去，`apply` 会 `build()` 出一条带出身戳的
+     * **空消息**——那不是"跳过"，那是在模型历史里留下一条谁也解释不了的空白。
+     */
+    const projection = projector?.(record.value);
+    if (projection !== undefined) {
+      apply(projection, key, { sessionId, seq: record.seq }, draft);
     }
   }
 

@@ -412,7 +412,34 @@ export function sidebarHandlers(actions: HostActions | undefined) {
         onArchiveSession: (sessionId: string) => {
           void actions.archiveSession(sessionId);
         },
+        onRevealWorkspace: (workspaceId: string) => {
+          void actions.revealWorkspace(workspaceId);
+        },
       };
+}
+
+/**
+ * 输入框那一路的「打开工作区文件夹」，与上面的侧栏那一路是同一个动作。
+ *
+ * 回的是**一组 props**（与 `sidebarHandlers` / `libraryHandlers` 同一形态）而不是
+ * 一个可能为空的回调：没连上宿主时这一格必须**整个缺席**，而不是带着一个 `undefined`
+ * 传下去——那既过不了 `exactOptionalPropertyTypes`，也会让"不给即不画按钮"这条约定
+ * 在每个调用点各判一次。
+ *
+ * **失败由 `createHostActions` 那一层说出口**（目录被挪走、平台没有文件管理器都是
+ * 用户能据以行动的信息），这里只负责不把一个 promise 悬在半空。
+ */
+export function workspaceRevealProps(actions: HostActions | undefined): {
+  onRevealWorkspace?: (workspaceId: string) => void;
+} {
+  if (actions === undefined) {
+    return {};
+  }
+  return {
+    onRevealWorkspace: (workspaceId: string) => {
+      void actions.revealWorkspace(workspaceId);
+    },
+  };
 }
 
 /**

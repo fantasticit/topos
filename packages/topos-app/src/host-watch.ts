@@ -3,14 +3,14 @@ import type { HostEndpoint } from './host-endpoint.js';
 
 export const HOST_RETRY_MS = [250, 500, 1000, 2000, 4000] as const;
 
-export function onSidecarExit(stopping: () => boolean, respawn: () => void): () => void {
-  return () => {
-    if (stopping()) {
-      return;
-    }
-    respawn();
-  };
-}
+/*
+ * `onSidecarExit` 从前住在这里，现在住在 `vite-plugin-host.ts`。
+ *
+ * 它的唯一使用者一直是那个开发服务器插件——**这个文件里真正属于前端的是
+ * `watchHostBridge`**。搬走买到两样：它不再随前端产物打包出去，以及这个文件不再被
+ * 拖进 Vite 的配置依赖图（理由与实测写在 `vite-plugin-host.ts` 的 `HOST_DISCOVERY_PATH`
+ * 上：配置依赖图里的任何一个文件变了，开发服务器就整个重启）。
+ */
 
 export async function watchHostBridge(options: {
   signal: AbortSignal;

@@ -20,8 +20,18 @@
  * `unavailable` 的语义是"没有可用通道"，宿主完全可能对它采取比拒绝宽松的策略
  * （例如在受信 CI 里按配置放行）。通道存在却答不上来时给出 `unavailable`，
  * 等于把那条宽松策略偷偷接到了一个失败的通道上。
+ *
+ * **上表是闸门产生的全部结局，本 change 一格都没动。** 「无人值守时按预批准放行」
+ * 这件事发生在闸门**之外**（{@link applyPreapproval}，成因 `preapproved`），
+ * 而它的判据正是上面这段话的直接推论：只在 `unavailable` **且** `no-channel` 上成立。
  */
-import type { ApprovalDecision, PermissionRequest } from '../protocol/requests.js';
+import { CONFINED_SANDBOX_MODES, type ConfinedSandboxMode } from '../exec/sandbox.js';
+import {
+  BOUNDARY_VIOLATION_KINDS,
+  type ApprovalDecision,
+  type BoundaryViolationKind,
+  type PermissionRequest,
+} from '../protocol/requests.js';
 
 import { defaultTimeoutSeam, settleWithin, type TimeoutSeam } from './deadline.js';
 import type {
@@ -30,6 +40,7 @@ import type {
   ApprovalGate,
   ApprovalOutcome,
   ApprovalSubject,
+  AutomationPreapproval,
   BoundaryGuard,
   PermissionAnswer,
   PermissionResponder,
@@ -38,9 +49,185 @@ import type {
 /** 五分钟。够人从别的窗口切回来，又不至于让一次无人值守的运行挂到天亮。 */
 export const DEFAULT_APPROVAL_TIMEOUT_MS = 300_000;
 
+/**
+ * **预批准永不放行的边界类别。**
+ *
+ * `delete.bulk` 在这里，因为它是那条攻击链上唯一还会说话的闸（design §3.1）：
+ * `workspace-write` 下写文件本来就不触发审批，`rm -rf ~/Documents` 之所以还会被问一句，
+ * 全靠 `boundary.ts` 把批量删除单列出来。把它交给一份可配置的清单，等于把这条链的
+ * 最后一环也交出去。
+ *
+ * **它不是"缺省不放行"，是"配了也不放行"**：`parseAutomationPreapproval` 见到它整份拒，
+ * `applyPreapproval` 再拒一次。两层的分工很具体——第一层挡的是手改的 JSON，
+ * 第二层挡的是绕开解析层直接造出来的对象。
+ */
+export const NEVER_PREAPPROVABLE_VIOLATION_KINDS: readonly BoundaryViolationKind[] = Object.freeze([
+  'delete.bulk',
+]);
+
+export const PREAPPROVAL_ERROR_CODES = [
+  /** 沙箱档不在 `CONFINED_SANDBOX_MODES` 里（含 `danger-full-access`、未知值、缺失）。 */
+  'INVALID_PREAPPROVED_MODE',
+  /** 放行类别不是已知的边界类别，或落在永不放行的名单里。 */
+  'INVALID_ALLOWED_VIOLATION',
+  /** 整份文档的形状就不对：不是对象、类别不是数组。 */
+  'MALFORMED_PREAPPROVAL',
+] as const;
+export type PreapprovalErrorCode = (typeof PREAPPROVAL_ERROR_CODES)[number];
+
+/**
+ * 预批准文档解析失败。
+ *
+ * 单开一个错误类型，是为了让宿主分得清「这条任务的配置有误」与「这次运行出故障了」：
+ * 前者要把任务停下来并告诉用户去改，后者该重试。混成一个 `Error` 之后，
+ * 唯一的区分手段是匹配错误文案。
+ */
+export class PreapprovalError extends Error {
+  readonly code: PreapprovalErrorCode;
+
+  constructor(code: PreapprovalErrorCode, message: string) {
+    super(message);
+    this.name = 'PreapprovalError';
+    this.code = code;
+  }
+}
+
+export function isPreapprovalError(value: unknown, code?: PreapprovalErrorCode): boolean {
+  return value instanceof PreapprovalError && (code === undefined || value.code === code);
+}
+
+function parseMode(raw: Record<string, unknown>): ConfinedSandboxMode {
+  const value = raw['approvedMode'];
+  const found = CONFINED_SANDBOX_MODES.find((mode) => mode === value);
+  if (found === undefined) {
+    throw new PreapprovalError(
+      'INVALID_PREAPPROVED_MODE',
+      `预先批准的执行范围只能取 ${CONFINED_SANDBOX_MODES.join(' 或 ')}，收到：${JSON.stringify(value)}。` +
+        '完全访问必须由用户当场批准，无人值守的任务不得预先获得它；' +
+        '请在「定时任务」中重新选择该任务的执行范围。',
+    );
+  }
+  return found;
+}
+
+function parseViolations(raw: Record<string, unknown>): readonly BoundaryViolationKind[] {
+  const value = raw['allowedViolations'];
+  if (!Array.isArray(value)) {
+    throw new PreapprovalError(
+      'MALFORMED_PREAPPROVAL',
+      `预先批准的操作类别必须是一个列表，收到：${JSON.stringify(value)}。`,
+    );
+  }
+  return Object.freeze(value.map(parseViolationKind));
+}
+
+function parseViolationKind(value: unknown): BoundaryViolationKind {
+  const found = BOUNDARY_VIOLATION_KINDS.find((kind) => kind === value);
+  if (found === undefined) {
+    throw new PreapprovalError(
+      'INVALID_ALLOWED_VIOLATION',
+      `${JSON.stringify(value)} 不是一种已知的操作类别，本次不予采信。` +
+        '请在「定时任务」中重新选择该任务预先批准的操作类别。',
+    );
+  }
+  if (NEVER_PREAPPROVABLE_VIOLATION_KINDS.includes(found)) {
+    throw new PreapprovalError(
+      'INVALID_ALLOWED_VIOLATION',
+      '批量删除不能预先批准，它必须由用户当场确认。' +
+        '请在「定时任务」中移除该项，或改为手动运行该任务。',
+    );
+  }
+  return found;
+}
+
+/**
+ * 把一份**来路不明的**预批准文档解析成值对象；任何拿不准都当场抛错。
+ *
+ * ## 为什么闸门在解析层而不是在使用处
+ *
+ * `exec/sandbox.ts` 的 `isUnrestricted` 下，调用方走**显式分支直接启动原命令行、
+ * 根本不进接缝**——`assertConfinedPolicy` 沿途一次都不会响。也就是说一份写着
+ * `danger-full-access` 的任务文档，在运行期不会撞上任何一道断言，它只是安静地
+ * 以完全访问跑起来。唯一还来得及说话的地方，就是把 JSON 变成对象的这一刻。
+ *
+ * ## fail-closed，未知值也拒
+ *
+ * 不做"认不出就当没配"的兜底：那会让一次手滑（`workspace_write` 少了个连字符）
+ * 悄悄降级成部署默认，而用户在界面上看到的仍然是自己选的那一档。
+ */
+export function parseAutomationPreapproval(raw: unknown): AutomationPreapproval {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new PreapprovalError(
+      'MALFORMED_PREAPPROVAL',
+      `预先批准的配置必须是一个对象，收到：${JSON.stringify(raw)}。`,
+    );
+  }
+  const record = raw as Record<string, unknown>;
+  return Object.freeze({
+    approvedMode: parseMode(record),
+    allowedViolations: parseViolations(record),
+  });
+}
+
+/** 这条边界能不能由预批准放行。两条都要成立，且第二条不受配置摆布。 */
+function isPreapprovable(kind: BoundaryViolationKind, preapproval: AutomationPreapproval): boolean {
+  return (
+    preapproval.allowedViolations.includes(kind) &&
+    !NEVER_PREAPPROVABLE_VIOLATION_KINDS.includes(kind)
+  );
+}
+
+/**
+ * 把预批准策略叠到一次审批结局上——**唯一把 `unavailable` 变成放行的地方**。
+ *
+ * ## 判据键在 `decision` **与** `cause` 两件事上，缺一不可
+ *
+ * `PermissionAnswer` 的映射表里含 `unavailable` 一项，也就是说一个**活着的**应答方
+ * 也能回 `unavailable`（成因是 `answered`）。只看 `decision` 就会把这条宽松策略接到
+ * 一条活着的通道上——那正是本文件头明文禁止的事：
+ *
+ * > 通道存在却答不上来时给出 `unavailable`，等于把那条宽松策略偷偷接到了一个失败的通道上。
+ *
+ * 于是 `timeout` / `send-failed` / `mismatched` 一条都不放行：它们的 `decision` 本就是
+ * `rejected`，而即便有人日后把其中某条改判成 `unavailable`，成因这一半仍然拦得住。
+ *
+ * ## 它不改闸门的账本
+ *
+ * 返回的是一个**新对象**；闸门 `decisions` 里那条仍然是 `unavailable` / `no-channel`。
+ * 两条记录靠同一个 `approvalId` 串起来，于是审计既读得出「当时没有人可问」，
+ * 也读得出「随后按预批准放行了」。四态一个都没少，变的只是拿到它之后怎么办。
+ */
+export function applyPreapproval(
+  outcome: ApprovalOutcome,
+  preapproval: AutomationPreapproval | undefined,
+): ApprovalOutcome {
+  if (preapproval === undefined) {
+    return outcome;
+  }
+  if (outcome.decision !== 'unavailable' || outcome.cause !== 'no-channel') {
+    return outcome;
+  }
+  const violation = outcome.violation;
+  if (violation === undefined || !isPreapprovable(violation.kind, preapproval)) {
+    return outcome;
+  }
+  return {
+    ...outcome,
+    decision: 'allowed-once',
+    cause: 'preapproved',
+    reason:
+      '本次运行没有可用的授权通道，已按该自动化任务的预先批准范围放行该操作' +
+      `（操作类别：${violation.kind}）。`,
+  };
+}
+
 export interface ApprovalGateOptions {
   /** 边界判定器。不给即没有任何调用需要审批（见 `BoundaryGuard` 的说明）。 */
   readonly guard?: BoundaryGuard | undefined;
+  /**
+   * 本次运行的任务预先批准。**闸门只携带它，不使用它**——见 `ApprovalGate.preapproval`。
+   */
+  readonly preapproval?: AutomationPreapproval | undefined;
   /** 宿主的权限应答通道。**不给即结局为「不可用」**，而不是「拒绝」。 */
   readonly permission?: PermissionResponder | undefined;
   /** `<= 0` 表示不设超时。缺省 `DEFAULT_APPROVAL_TIMEOUT_MS`。 */
@@ -183,6 +370,7 @@ export function createApprovalGate(options: ApprovalGateOptions = {}): ApprovalG
 
   return {
     decisions,
+    preapproval: options.preapproval,
 
     async authorize(subject: ApprovalSubject): Promise<ApprovalOutcome> {
       // 每次调用都**新起一个审批标识**：审批绑定的是这一次调用，不是"这个工具"。

@@ -70,12 +70,32 @@ export function artifactRowOf(entry: ArtifactEntry, workspaceRoot?: string | und
   };
 }
 
+/**
+ * **交付目录里已经没有的那些，不列出去。**
+ *
+ * 这一条推翻了当初的裁决（`openspec/changes/topos-pluggable-core/tasks.md` 里
+ * 「没有隐藏"盘上没了"的行」那一段），是用户看过那一页之后拍的板：标一句
+ * 「交付目录中已不存在」还留在表里，对他来说只是一屏他已经删掉的东西。
+ *
+ * **代价是明的，他知道并接受**：记录仍在索引里、内容仍在对象库里、`library.retrieve`
+ * 按 id 照样取得回——但界面上从此没有任何入口能碰到它们。
+ *
+ * **只滤第二态。** 三态是「还在 / 没了 / 说不出来」，最后一态（残骸、越界的名字、
+ * 拿不到工作区根）字段整个缺席。把缺席也滤掉，一件其实还躺在盘上的东西会凭空消失，
+ * 而用户没有任何办法分辨，也没有任何一处会报错。
+ */
+function listable<T extends { readonly delivered?: boolean }>(rows: readonly T[]): T[] {
+  return rows.filter((row) => row.delivered !== false);
+}
+
 export async function searchLibrary(
   library: ArtifactLibrary,
   workspaceRoot?: string | undefined,
   query?: ArtifactQuery,
 ) {
-  return (await library.search(query)).map((entry) => artifactRowOf(entry, workspaceRoot));
+  return listable(
+    (await library.search(query)).map((entry) => artifactRowOf(entry, workspaceRoot)),
+  );
 }
 
 /**
@@ -105,10 +125,14 @@ export function userArtifactRowsOf(
   entries: readonly UserArtifactEntry[],
   rootOf?: ((workspaceId: string) => string | undefined) | undefined,
 ) {
-  return entries.map((entry) => ({
-    ...artifactRowOf(entry, rootOf?.(entry.workspaceId)),
-    workspaceId: entry.workspaceId,
-  }));
+  // 与单空间那一档同一个 `listable`：两条路对同一件产物给出相反的答案，
+  // 是本仓踩过好几次的那种分叉。
+  return listable(
+    entries.map((entry) => ({
+      ...artifactRowOf(entry, rootOf?.(entry.workspaceId)),
+      workspaceId: entry.workspaceId,
+    })),
+  );
 }
 
 /**

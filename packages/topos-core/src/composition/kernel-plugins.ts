@@ -15,8 +15,10 @@
  *
  * ## 注册表的形状不归这里定
  *
- * `registry` 仍是泛型参数，本模块一个字段都不读——宿主要往里塞自己的东西，
- * 填上自己的类型即可，这里一行都不用改。
+ * `registry` 仍是泛型参数，宿主要往里塞自己的东西，填上自己的类型即可，
+ * 这里一行都不用改。**唯一的例外是一枚符号**（`BIND_PACKAGE_ROOT`），而那枚符号
+ * 只可能盖在本模块自己发出去的那一面上：认它等于只认自己的东西，不是去猜宿主
+ * 那份注册面长什么样。
  *
  * 本模块同时给出一份**缺省的注册面**（{@link createKernelPluginRegistry}），
  * 两件事不冲突：泛型说的是"本模块不解释它"，缺省说的是"两个宿主别各造一份"。
@@ -29,6 +31,8 @@
  * `PluginTrustPrompt` 上（时序上那条通道还不存在；而且这道闸防的正是模型自己）。
  * 不给就什么都不加载：没有人可问，就没有人点过头。
  */
+import path from 'node:path';
+
 import {
   createNodePluginTrustStore,
   discoverKernelPlugins,
@@ -45,10 +49,20 @@ import type {
 } from '../plugin/loader.js';
 import { pluginTrustVerdict } from '../plugin/trust.js';
 import type { PluginTrustPrompt, PluginTrustVerdict } from '../plugin/trust.js';
+import type { PluginCommand } from '../plugin/commands.js';
 import type { KernelPluginRegistrations, PluginId } from '../plugin/types.js';
-import { modelVisibleKeys } from '../session/model-visible.js';
+import type { PromptDirectory } from '../prompt/watch.js';
+import type { Disposer } from '../registry/index.js';
+import { modelVisibleKeys, type FabricatedProjectionNotice } from '../session/model-visible.js';
+import type { Projection } from '../session/model-visible.js';
 import type { AgentHomeLayout } from '../scope/home.js';
-import { runInterceptors } from './interceptors.js';
+import {
+  KernelPluginContribError,
+  pluginPromptDirectory,
+  registerPluginModelVisibleEvent,
+  registerPluginRunInterceptor,
+} from './kernel-plugin-contrib.js';
+import { runInterceptors, type RunInterceptor } from './interceptors.js';
 
 /**
  * 递给每个插件 `activate` 的那份**注册面**。
@@ -90,6 +104,48 @@ export interface KernelPluginRegistry {
    */
   addToolExtension(extension: ToolExtension): void;
   /**
+   * 贡献一个**提示词目录**。
+   *
+   * 插件递进来的 `origin` **一律被丢弃并改写成本插件**，不是"校验它写对没有"：
+   * 一个自称 `{ kind: 'core' }` 的插件目录能让它的正文落到 order 0–39——包括
+   * 安全约束节之前，而那一路今天一个字都不报。
+   *
+   * 节 id 必须带 `<净化过的插件 id>.` 前缀，不带即拒（`assertSectionIdPrefixed`）：
+   * 撞上核心的节 id 时 `register` 直接抛，谁先注册谁活，而顺序是目录枚举顺序。
+   */
+  addPromptDirectory(dir: PromptDirectory): void;
+  /**
+   * 贡献一条**模型可见事件**的投影规则。
+   *
+   * 投影器**一律被套上守卫**（`guardModelVisibleProjector`），插件没有不套的选项：
+   * 每投一次当场跑 `fabricatedStrings`，凭空拼接即把这一次投影降级成"投影器不在场"。
+   * 不套的后果不是"投出来的东西丑一点"——**是那段正文重建不出来**：包被卸载、禁用、
+   * 或摘要变了的那一刻，它就从模型历史里永久消失，而日志里根本没有它。
+   */
+  addModelVisibleEvent<E>(type: string, project: (event: E) => Projection): void;
+  /**
+   * 贡献一条**运行拦截器**。
+   *
+   * 来源在这里被显式传死。`registerRunInterceptor` 的 origin 参数有缺省值（落回内置），
+   * 而缺省一旦在这条路上生效，插件拦截器会静默注册成内置、order 区间闸完全不响。
+   *
+   * **拦截器是这六样里最危险的一样**：它改写每一条进模型的消息，而它的注入不写日志。
+   * 区间闸（`>= 100`）挡的只是"抢内置的座次"，挡不住它改内容——那一条今天没有闸，
+   * 是全开放的既定代价，记在 change 的「已知口子」里。
+   */
+  addRunInterceptor(interceptor: RunInterceptor): void;
+  /**
+   * 贡献一条**斜杠命令**。
+   *
+   * 动作是闭集两条（`send` / `insert`），最终产生的都是"用户输入"——那本来就该进
+   * 模型历史、该写会话日志，因此 `repl/commands.ts` 那条铁律的两个"不"（不进历史、
+   * 不写日志）说的是**命令本身**被拦下，不受影响。
+   *
+   * 收下来只是**登记**：撞不撞名要跨插件才判得出来，那是装配那一层的事
+   * （`resolvePluginCommands`）。
+   */
+  addSlashCommand(command: PluginCommand): void;
+  /**
    * 贡献一批**专家**（`topos-expert-market` D2：专家就是插件，不另造分发机制）。
    *
    * ## 为什么这一样必须在这里，而不是又一张全局表
@@ -122,6 +178,18 @@ export interface KernelPluginExpertContribution {
   readonly source: ExpertSource;
 }
 
+/** 一条命令贡献，**记在贡献者名下**：撞名时用户要删的是一个包，那句话得指得出名字。 */
+export interface KernelPluginCommandContribution {
+  readonly pluginId: PluginId;
+  readonly command: PluginCommand;
+}
+
+/** 一个提示词目录贡献，**记在贡献者名下**（同上，且它还带着已被改写的 origin）。 */
+export interface KernelPluginPromptContribution {
+  readonly pluginId: PluginId;
+  readonly directory: PromptDirectory;
+}
+
 /** 收集面加上它收到的东西。**组合根拿的是这一个**，插件拿到的只有上面那个。 */
 export interface KernelPluginRegistrar extends KernelPluginRegistry {
   /** 这一轮装配收到的工具贡献，按插件的加载顺序。 */
@@ -129,16 +197,126 @@ export interface KernelPluginRegistrar extends KernelPluginRegistry {
   /** 这一轮装配收到的专家来源，按插件的加载顺序。 */
   readonly expertSources: readonly KernelPluginExpertContribution[];
   /**
+   * 这一轮收到的提示词目录，`origin` 已被改写成贡献者。
+   *
+   * **是收集面而不是全局表**，与工具、专家同一条理由：提示词目录由组合根在
+   * `openWorkspaceContext` 那一刻拼进 `promptDirs`，做成全局表就等于"这次运行装了
+   * 哪些节"从装配里答不出来。
+   */
+  readonly promptDirectories: readonly KernelPluginPromptContribution[];
+  /** 这一轮收到的斜杠命令。撞名判定跨插件，由装配层做（`resolvePluginCommands`）。 */
+  readonly commands: readonly KernelPluginCommandContribution[];
+  /**
+   * 把本轮往**进程级表**里加的东西全部摘掉（模型可见事件 + 拦截器）。
+   *
+   * 收集面那几样不需要摘：它们没进任何全局表，组合根丢掉这份 registrar 就等于没发生。
+   * 而这两样进了，插件被禁用/卸载时不摘，历史会话的重放与每一次运行的拦截链都还
+   * 挂着一个不存在的包。**幂等**。
+   */
+  dispose(): void;
+  /**
    * 绑到某个插件名下的那一面。**`bootKernelPlugins` 逐个插件调它**。
    *
    * 直接用未绑定的那一面也收得下东西（工具那条路从来如此），只是贡献会记在
    * `(未绑定)` 名下——那是一个刺眼的名字，不是一个看起来正常的缺省。
+   *
+   * **`packageRoot` 给了才认得出包根下的相对提示词目录**（`{ dir: 'prompts' }`）。
+   * 不给不是坏掉：相对路径照旧被那道形状判拒下，错误里带着插件 id。
+   * `bootKernelPlugins` 自己会把根接上（见 {@link BIND_PACKAGE_ROOT}），
+   * 因此宿主那行 `registryFor: (id) => registrar.forPlugin(id)` 一个字都不用改。
    */
-  forPlugin(pluginId: PluginId): KernelPluginRegistry;
+  forPlugin(pluginId: PluginId, packageRoot?: string): KernelPluginRegistry;
 }
 
 /** 没经 `forPlugin` 绑过的贡献记在这个名下。**刻意刺眼**：它出现在错误里就是线索。 */
 export const UNBOUND_PLUGIN_ID = '(未绑定)';
+
+/**
+ * 把包根接到一份**本模块自己发出去的**注册面上。
+ *
+ * ## 为什么要一枚符号，而不是让宿主把根转发下来
+ *
+ * 两个组合根写的都是 `registryFor: (pluginId) => registry.forPlugin(pluginId)`——那行
+ * lambda 只转发一个 id。给 `registryFor` 加一个包根参数，修的只是"将来记得转发的那些
+ * 宿主"，今天这两个照旧把相对路径拒到底。而**包根是运行时已知的事实**：让每个宿主
+ * 各自记得转发一次，与让每个插件作者各自用 `import.meta.url` 现算一次，是同一种外包。
+ *
+ * 于是由 `bootKernelPlugins` 在拿到那一面之后自己把根接上。认的是这枚符号而不是
+ * "它有没有 `addPromptDirectory` 这个方法"：**只认自己盖过章的东西**——泛型 `R` 的
+ * 形状仍然不归本模块解释，宿主换一份自己的注册面，这里原样放行，一个字段都不碰。
+ */
+const BIND_PACKAGE_ROOT = Symbol('topos.kernelPlugin.bindPackageRoot');
+
+interface PackageRootBindable {
+  readonly [BIND_PACKAGE_ROOT]: (packageRoot: string) => KernelPluginRegistry;
+}
+
+/** 接得上就返回接好根的那一面，接不上原样返回。**不复制、不改写传进来的对象。** */
+function bindPackageRoot<R>(registry: R, packageRoot: string): R {
+  const bindable = registry as unknown as Partial<PackageRootBindable> | null | undefined;
+  const bind = bindable?.[BIND_PACKAGE_ROOT];
+  return typeof bind === 'function' ? (bind(packageRoot) as unknown as R) : registry;
+}
+
+/**
+ * 相对提示词目录里**不许出现的东西**：与 `entry` / `registers.ui` 同一条规矩
+ * （`plugin/manifest.ts` 的 `escapesPackageRoot`）。
+ *
+ * 拼到包根上之前就判，不是拼完再判：`path.join` 会把 `..` 规范化掉，
+ * `join(<root>, '../../etc')` 得到的是一个**形状完全合法**的包外绝对路径——不越界、
+ * 不含 `..`、下游那道形状判一个字都不会说。
+ */
+function relativeDirDefect(dir: string): string | undefined {
+  if (dir.includes('\\')) {
+    return '含 \\ 分隔符（包根下的相对路径一律用 /）';
+  }
+  const segments = dir.split('/');
+  return segments.some((one) => one === '' || one === '.' || one === '..')
+    ? '含空段或 . / .. 段'
+    : undefined;
+}
+
+/**
+ * 把插件递进来的目录变成一条**绝对路径**。
+ *
+ * 三条分支各有各的理由：
+ *
+ *  - **绝对路径原样放行**：宿主自己算好的目录就是绝对的，再拼一次会得到
+ *    `<root>/<root>/prompts`——形状合法、不越界、一路畅通，直到打开工作区时读不动；
+ *  - **相对路径拼包根**：这是本函数存在的全部理由，见 `BIND_PACKAGE_ROOT` 上那段；
+ *  - **没有包根**（`forPlugin(id)` 直接取的那一面）**原样放行**：这里不知道该拼到
+ *    哪儿，编一个（比如进程的工作目录）正是"按谁的工作目录解析"这个真问题本身。
+ *    交给下游那道形状判去说"不是绝对路径"，那句话带着插件 id。
+ */
+function promptDirUnderRoot(
+  pluginId: PluginId,
+  packageRoot: string | undefined,
+  dir: string,
+): string {
+  if (packageRoot === undefined || dir.trim() === '' || path.isAbsolute(dir)) {
+    return dir;
+  }
+  const defect = relativeDirDefect(dir);
+  if (defect !== undefined) {
+    throw new KernelPluginContribError(
+      pluginId,
+      `插件 ${pluginId} 贡献的提示词目录 ${JSON.stringify(dir)} ${defect}：` +
+        '它要么是包根下的相对路径，要么是一条绝对路径——与入口、前端入口同一条规矩，' +
+        '否则这个包就能拿包外的文件冒充自己的提示词，而那些正文每一次请求都会发给模型。',
+    );
+  }
+  return path.join(packageRoot, dir);
+}
+
+export interface KernelPluginRegistryOptions {
+  /**
+   * 某个插件的投影器凭空拼接、于是这一次投影被降级时，报上来。
+   *
+   * **缺席即"没人看"，不是崩溃**——与 `config.events` 同一条纪律。宿主不给出口，
+   * 后果是降级照做但没人知道；给了，就能在插件页上说清是哪个包的哪条事件。
+   */
+  readonly onFabricated?: ((notice: FabricatedProjectionNotice) => void) | undefined;
+}
 
 /**
  * 造一份注册面。
@@ -146,17 +324,48 @@ export const UNBOUND_PLUGIN_ID = '(未绑定)';
  * **一个插件都没装时它是空数组而不是 `undefined`**：调用方要能无条件把它展开进
  * `toolExtensions`，一个需要判空的收集面迟早会在某个宿主上被判漏。
  */
-export function createKernelPluginRegistry(): KernelPluginRegistrar {
+export function createKernelPluginRegistry(
+  options: KernelPluginRegistryOptions = {},
+): KernelPluginRegistrar {
   const toolExtensions: ToolExtension[] = [];
   const expertSources: KernelPluginExpertContribution[] = [];
-  const faceOf = (pluginId: PluginId): KernelPluginRegistry => ({
+  const promptDirectories: KernelPluginPromptContribution[] = [];
+  const commands: KernelPluginCommandContribution[] = [];
+  /** 进了进程级表的那两样，摘除句柄攒在这里。 */
+  const disposers: Disposer[] = [];
+
+  const faceOf = (
+    pluginId: PluginId,
+    packageRoot?: string,
+  ): KernelPluginRegistry & PackageRootBindable => ({
     addToolExtension(extension: ToolExtension): void {
       toolExtensions.push(extension);
     },
     addExpertSource(source: ExpertSource): void {
       expertSources.push({ pluginId, source });
     },
+    addPromptDirectory(dir: PromptDirectory): void {
+      const resolved = { ...dir, dir: promptDirUnderRoot(pluginId, packageRoot, dir.dir) };
+      promptDirectories.push({ pluginId, directory: pluginPromptDirectory(pluginId, resolved) });
+    },
+    addModelVisibleEvent<E>(type: string, project: (event: E) => Projection): void {
+      disposers.push(
+        registerPluginModelVisibleEvent<E>(pluginId, type, project, {
+          ...(options.onFabricated === undefined ? {} : { onFabricated: options.onFabricated }),
+        }),
+      );
+    },
+    addRunInterceptor(interceptor: RunInterceptor): void {
+      disposers.push(registerPluginRunInterceptor(pluginId, interceptor));
+    },
+    addSlashCommand(command: PluginCommand): void {
+      commands.push({ pluginId, command });
+    },
+    /** 见 {@link BIND_PACKAGE_ROOT}：同一个插件，换一面接好了包根的。 */
+    [BIND_PACKAGE_ROOT]: (packageRootOfPlugin: string): KernelPluginRegistry =>
+      faceOf(pluginId, packageRootOfPlugin),
   });
+
   return {
     ...faceOf(UNBOUND_PLUGIN_ID),
     forPlugin: faceOf,
@@ -165,6 +374,18 @@ export function createKernelPluginRegistry(): KernelPluginRegistrar {
     },
     get expertSources(): readonly KernelPluginExpertContribution[] {
       return Object.freeze([...expertSources]);
+    },
+    get promptDirectories(): readonly KernelPluginPromptContribution[] {
+      return Object.freeze([...promptDirectories]);
+    },
+    get commands(): readonly KernelPluginCommandContribution[] {
+      return Object.freeze([...commands]);
+    },
+    dispose(): void {
+      // `splice(0)` 清空：再调一次是空转，不是二次摘除。
+      for (const off of disposers.splice(0)) {
+        off();
+      }
     },
   };
 }
@@ -178,8 +399,12 @@ export interface KernelPluginBootOptions<R> {
    *
    * 缺省注册面的用法是 `registryFor: (id) => registrar.forPlugin(id)`——不绑的后果
    * 不是坏掉，是贡献全记在 `(未绑定)` 名下，撞车时说不出该删哪个包。
+   *
+   * **第二个参数是包根**，为的是宿主自己那份注册面也用得上它。**缺省注册面不需要
+   * 宿主转发这一个参数**：本函数拿到那一面之后自己把根接上（见
+   * {@link BIND_PACKAGE_ROOT}），因此两个组合根那行只转发 id 的 lambda 一个字不用改。
    */
-  readonly registryFor?: ((pluginId: PluginId) => R) | undefined;
+  readonly registryFor?: ((pluginId: PluginId, packageRoot: string) => R) | undefined;
   /** 宿主自己的确认路径。**不给就一个都不加载。** */
   readonly confirm?: PluginTrustPrompt | undefined;
   readonly onNotice?: ((notice: PluginLoadNotice) => void) | undefined;
@@ -328,7 +553,16 @@ export async function bootKernelPlugins<R>(
   const outcomes = await loadKernelPlugins<R>({
     packages: candidates,
     registry: options.registry,
-    ...(options.registryFor === undefined ? {} : { registryFor: options.registryFor }),
+    /*
+     * **包根在这里接上**，而不是指望宿主把它转发下来：两个组合根写的都是
+     * `(pluginId) => registry.forPlugin(pluginId)`，那行 lambda 转发不了第二个参数。
+     * 接不上的注册面（宿主自带的那种）原样放行，见 `bindPackageRoot`。
+     */
+    registryFor: (pluginId, packageRoot) =>
+      bindPackageRoot(
+        options.registryFor?.(pluginId, packageRoot) ?? options.registry,
+        packageRoot,
+      ),
     /*
      * **对账**：把 core 那两张全局表接给加载器，让它在每个插件前后各取一次快照。
      *

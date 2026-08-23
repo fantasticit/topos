@@ -12,6 +12,7 @@ import type { ParsedCommand } from './args.js';
 import { artifactCommand, libraryCommand } from './artifact.js';
 import { expertCommand, workflowCommand } from './asset.js';
 import { createInProcessConnector } from './connect.js';
+import { daemonCommand } from './daemon.js';
 import { doctorCommand } from './doctor.js';
 import { initCommand, type InitDeps } from './init.js';
 import { replayCommand } from './replay.js';
@@ -21,6 +22,7 @@ import { inkWizardRunner } from './setup-ui.js';
 import { skillCommand } from './skill.js';
 import type { WizardRunner } from './setup.js';
 import { wsCommand } from './ws.js';
+import type { DaemonDeps } from './daemon.js';
 import type { ReplHostDeps } from '../repl/types.js';
 import type { CliIo } from '../cli.js';
 import type { EnvTable } from './config.js';
@@ -63,6 +65,12 @@ export const USAGE = `topos ${CLI_VERSION}
   topos workflow list           列出 <ws>/workflows 下的流程。**解析不了的也列出来**，
                                 并把它坏在哪儿写到标准错误——看不见就没法去改它
   topos workflow show <名>      打印这份流程的模板正文（坏模板照样读得出来）
+  topos daemon start            启动后台服务并**驻留在前台**（桌面应用与平台的开机
+                                自启机制走的是同一个程序）。同一台机器上只允许一个：
+                                已经有一个在运行时退出，并报出它的进程号。
+  topos daemon status           在跑吗、进程号、端口、最近一次心跳。
+  topos daemon stop             停这一次，**不动**开机自启注册
+  topos daemon uninstall        停掉**且**撤销开机自启注册
   topos ws list|use <id>|new <id>
   topos artifact list           列出本工作区的产物（交付物，不是工作区里的所有文件）
     --run <id>                  只看某次运行产出的
@@ -98,6 +106,8 @@ export const USAGE = `topos ${CLI_VERSION}
                                 关掉工作项会连带关掉流程（流程要落成工作项子树）。
   TOPOS_TEAM=<团队名>           点名才带队；工作区里读不出这个团队即报错，
                                 不静默退回单人会话。
+  TOPOS_HOST_ENTRY              后台服务程序文件的完整路径。仅在自定义安装位置、
+                                本命令找不到它时才需要设置。
   TOPOS_ASCII=1                 符号降级到纯 ASCII
 
 反馈问题时请附上 topos report <runId> 的产物：它是纯文本、白名单脱敏，
@@ -129,6 +139,13 @@ export interface DispatchDeps {
    * 走的是 `run` 那条路，两处必须是同一个实现。
    */
   readonly runWizard?: WizardRunner;
+  /**
+   * 后台服务命令的接线（端口、自启注册器、执行体）。
+   *
+   * **两个出入口与主目录不在其列**：它们由本层统一给，各命令各取一份的下场是
+   * 「`daemon status` 看的是另一棵数据根」——`ws` 曾经就是这样。
+   */
+  readonly daemon?: Omit<DaemonDeps, 'io' | 'env' | 'homedir'>;
 }
 
 /**
@@ -252,6 +269,22 @@ function dispatchAsset(command: ParsedCommand, deps: DispatchDeps): Promise<numb
   return undefined;
 }
 
+/**
+ * 后台服务那一组。**又切一刀**，理由与 `dispatchAsset` 完全相同：
+ * `dispatchStandalone` 的圈复杂度贴着上限，往里再塞一条 `if` 就顶出去了。
+ */
+function dispatchDaemon(command: ParsedCommand, deps: DispatchDeps): Promise<number> | undefined {
+  if (command.kind !== 'daemon') {
+    return undefined;
+  }
+  return daemonCommand(command.action, {
+    ...deps.daemon,
+    io: deps.io,
+    env: deps.env,
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+  });
+}
+
 export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Promise<number> {
   const standalone = dispatchStandalone(command, deps);
   if (standalone !== undefined) {
@@ -260,6 +293,10 @@ export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Prom
   const asset = dispatchAsset(command, deps);
   if (asset !== undefined) {
     return asset;
+  }
+  const daemon = dispatchDaemon(command, deps);
+  if (daemon !== undefined) {
+    return daemon;
   }
   if (command.kind === 'run') {
     return runRun(command, deps);

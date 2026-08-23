@@ -68,11 +68,58 @@ export async function handleTeam(
 async function listTeams(
   host: ToposHost,
   workspace: WorkspaceContext,
-): Promise<{ names: string[]; builtin: string[] }> {
+): Promise<{ names: string[]; builtin: string[]; displays: ListedTeamDisplay[] }> {
   const names = await listNamedDirs(host.process.docs, workspace.scope.paths.teams, TEAM_FILE_NAME);
   const own = new Set(names);
-  const all = await teamSourceOf(workspace).list();
-  return { names: [...names], builtin: all.filter((name) => !own.has(name)) };
+  const source = teamSourceOf(workspace);
+  const all = await source.list();
+  return {
+    names: [...names],
+    builtin: all.filter((name) => !own.has(name)),
+    displays: await teamDisplaysOf(source, [...new Set([...names, ...all])]),
+  };
+}
+
+/** 清单里一个团队的展示面。**两栏都可缺席**——团章坏掉时只剩名字。 */
+interface ListedTeamDisplay {
+  readonly name: string;
+  readonly displayName?: string;
+  readonly description?: string;
+}
+
+/**
+ * 每个团队叫什么、一句话是什么。
+ *
+ * **与专家那一档同一条路数**（`listExpertsForUi`）：清单上写的必须是团队自己声明的
+ * 名字，而不是它的目录名。少了这一份，`/` 里团队那一分区就是一排 `gpt-researcher-team`
+ * 这样的标识，而同一份清单里专家那几行有中文名——一类有名字、一类只有标识。
+ *
+ * **解析不出来的那一个只报名字，不整份塌掉、也不让它消失**（与 `describedList` 同一条
+ * 裁决）：一份坏掉的团章正是用户最需要看见、以便去修的那一个。
+ *
+ * `experts` 不递进去：`teamDisplayOf` 只在主理人那一行用它，而这份清单不列成员——
+ * 为一份清单去把整个专家目录读一遍不划算（那条降级写在 `teamDisplayOf` 自己的注释里）。
+ */
+async function teamDisplaysOf(
+  source: { load(name: string): Promise<TeamConfig | null> },
+  names: readonly string[],
+): Promise<ListedTeamDisplay[]> {
+  return Promise.all(
+    names.map(async (name) => {
+      const config = await source.load(name).catch(() => null);
+      if (config === null) {
+        return { name };
+      }
+      const display = teamDisplayOf(config);
+      return {
+        name,
+        ...(display.displayName === undefined ? {} : { displayName: display.displayName }),
+        ...(display.displayDescription === undefined
+          ? {}
+          : { description: display.displayDescription }),
+      };
+    }),
+  );
 }
 
 /**

@@ -304,23 +304,63 @@ export async function openWorkspaceContext(
  * 用户点开得到一个空转录——那看起来像数据丢了。
  */
 export async function listSessionIds(workspace: WorkspaceContext): Promise<readonly string[]> {
+  return (await listSessionEntries(workspace)).map((entry) => entry.sessionId);
+}
+
+/** 盘上的一条会话，连同它是什么时候开始的。 */
+export interface SessionEntry {
+  readonly sessionId: string;
+  /**
+   * 这条会话第一次写下字节的时刻（epoch 毫秒）。**约等于它被创建的时刻**：
+   * 会话在盘上的第一份字节就是首轮那条日志。
+   *
+   * **存储后端答不出写入时刻时缺席**（`DocStore.stat` 是可选能力）。缺席与 0
+   * 是两回事：0 会把这条会话钉在时间轴的开头，而缺席让调用方自己决定怎么降级。
+   */
+  readonly createdAt?: number;
+}
+
+/**
+ * 枚举盘上已有的会话，**每条带上它是什么时候开始的**。
+ *
+ * 时刻这一位不是装饰：会话 id 是随机 uuid，字典序与时间毫无关系。少了它，
+ * 任何"最近的排最前"的清单都只能按 id 排——用户看到的就是列表每重列一次就换一个
+ * 顺序，而刚建的那条常常掉到最下面。
+ *
+ * **顺序仍是 id 的字典序**（与 `listSessionIds` 一字未变）：按时间排是调用方的事，
+ * 它才知道自己要的是创建时刻还是最后活动时刻，也才知道内存里那些还没落盘的会话
+ * 该插在哪里。
+ */
+export async function listSessionEntries(
+  workspace: WorkspaceContext,
+): Promise<readonly SessionEntry[]> {
   const sessionsDir = workspace.scope.paths.sessions;
   const parent = workspace.process;
   // 分片名是布局的事实，不在这里抄一份字面量：问布局要第一个分片的名字即可。
   const suffix = `/${path.basename(parent.layout.session(workspace.userId, workspace.workspaceId, 'x').eventsSegment(0))}`;
   const depth = path.relative(parent.home, sessionsDir).split(path.sep).length;
 
-  const ids = new Set<string>();
+  const firstSegments = new Map<string, string>();
   for (const key of await parent.docs.list(sessionsDir)) {
     if (!key.endsWith(suffix)) {
       continue;
     }
     const trailing = key.slice(0, -suffix.length).split('/').slice(depth);
-    if (trailing.length === 1 && trailing[0] !== undefined) {
-      ids.add(trailing[0]);
+    const sessionId = trailing.length === 1 ? trailing[0] : undefined;
+    if (sessionId !== undefined) {
+      firstSegments.set(sessionId, key);
     }
   }
-  return [...ids].sort();
+
+  const entries: SessionEntry[] = [];
+  for (const sessionId of [...firstSegments.keys()].sort()) {
+    const key = firstSegments.get(sessionId);
+    // 读的是元信息不是内容：一次 stat，不碰日志正文。会话多起来之后，
+    // 「把每份日志都打开一遍」会让侧栏那一次列表卡上好几秒。
+    const info = key === undefined ? undefined : await parent.docs.stat?.(key);
+    entries.push({ sessionId, ...(info === undefined ? {} : { createdAt: info.createdAt }) });
+  }
+  return entries;
 }
 
 /**

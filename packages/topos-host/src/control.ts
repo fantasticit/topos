@@ -37,11 +37,14 @@ import {
   revealArtifact,
   searchLibrary,
 } from './library-rpc.js';
+import { revealWorkspace } from './reveal.js';
 import { handleCapability } from './capability-rpc.js';
+import { AUTOMATION_METHODS, handleAutomation } from './automation-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { profileFromParams } from './model-doc.js';
 import { runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
 import { approveKernelPlugin, listKernelPlugins } from './kernel-trust.js';
+import { listPluginCommands } from './plugin-command-rpc.js';
 import { saveUploadFor } from './uploads.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
@@ -74,6 +77,19 @@ type MethodHandler = (
 
 const METHODS: Record<string, MethodHandler> = {
   'workspace.list': (host) => host.listWorkspaces(),
+  /*
+   * 在文件管理器里打开一个工作区的文件夹。
+   *
+   * **路径由宿主自己算**（`workspace.scope.root`），客户端只说得出"哪个工作区"——
+   * 与 `library.reveal` 同一条裁决：界面传路径等于把「揭示任意路径」这个能力交给
+   * 渲染层，而它只该说得出一个标识。
+   */
+  'workspace.reveal': async (host, params) =>
+    revealWorkspace(
+      await host.workspaceOf(
+        optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+      ),
+    ),
   'workspace.create': createWorkspaceFrom,
   'workspace.select': selectWorkspaceFrom,
   /*
@@ -194,6 +210,18 @@ const METHODS: Record<string, MethodHandler> = {
   'plugin.kernel.approve': (host, params) =>
     approveKernelPlugin(host, requiredString(params, 'id'), requiredString(params, 'digest')),
   /*
+   * **插件贡献的斜杠命令**：生效的那张表，加上每一条没生效的理由。
+   *
+   * 与上面两条又是不同的副作用等级：`list` 一行插件代码都不执行，`approve` 把一份
+   * 三方代码拉进本进程，而这一条**要装**（命令是插件在 `activate` 里注册的），
+   * 走的却是同一轮装配（`state.full`）——因此它既不多问一次授信，也不多 `import`
+   * 一遍。全文与三个裁决（内置名单为空、技能名单取进程级两层、被拒的一并吐出）
+   * 写在 `plugin-command-rpc.ts` 的文件头上。
+   *
+   * **批准之后要再问一次**：第二轮装上的包带来的命令只能这么拿到（拉取式，不推送）。
+   */
+  'plugin.kernel.commands': (host) => listPluginCommands(host),
+  /*
    * 能力块那一半。**与 `plugin.kernel.*` 分开**：极性相反（缺省全开 vs 缺省不加载）、
    * 装载方式不同（编译期链接 vs 运行时发现），而最要紧的是**那两下不是同一种动作**
    * ——拨一个能力块是可来回拨的偏好（下次运行生效），批一个内核插件是一次不可逆的
@@ -207,6 +235,15 @@ const METHODS: Record<string, MethodHandler> = {
    * 这里一行都不用改。
    */
   ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
+  /*
+   * **定时任务五条**：列 / 读 / 存 / 删 / 看某一条的运行记录。
+   *
+   * 每一条的回执都带着「后台服务在不在」，而那个答案是**推导出来的**：桌面宿主
+   * （`main.ts`）装了探针、调度主循环真的在推进，于是它答"在"；命令行那一路没有
+   * 后台服务这回事，于是它答 `unavailable`——**存得进去、但不会跑**。这句话由那一格
+   * 说出来，理由与形状写在 `automation-rpc.ts` 与 `automation/wiring.ts` 的文件头。
+   */
+  ...bindMethods(AUTOMATION_METHODS, handleAutomation),
   /*
    * 可观测性四件套（`topos-observability` §8）。
    *

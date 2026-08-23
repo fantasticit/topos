@@ -88,6 +88,38 @@ describe('归档会话', () => {
     expect(sessions?.map((one) => one.sessionId)).toEqual([]);
   });
 
+  /**
+   * **用户报的就是这一条：归档一个旧任务之后，新任务跑到了列表最下面。**
+   *
+   * 归档会把整份列表换成后台重列的那一份，而后台那一份的顺序是「内存里的按创建先后、
+   * 盘上恢复的按 id 字典序」——id 是随机 uuid。所以判据要一路走到屏幕上：
+   * 后台带来的时刻只要在解析层被丢掉一次，界面就静悄悄退回按数组顺序排，
+   * 而没有任何一处会报错。
+   */
+  it('归档之后重列，屏幕上仍是「最近创建的在最前」', async () => {
+    const bridge = fakeBridge({
+      'session.list': [
+        { sessionId: '刚建的', workspaceId: 'w1', phase: 'idle', createdAt: 3_000 },
+        { sessionId: 'a-去年的', workspaceId: 'w1', phase: 'idle', createdAt: 1_000 },
+        { sessionId: 'b-上周的', workspaceId: 'w1', phase: 'idle', createdAt: 2_000 },
+      ],
+    });
+
+    const sessions = await archiveSession(bridge, '归档掉的', 'w1', () => undefined);
+    render(
+      <AppSidebar
+        state={{ ...initialState(), workspaceId: 'w1', sessions: sessions ?? [] }}
+        dispatch={() => undefined}
+        workspaces={[{ id: 'w1', name: '测试' }]}
+      />,
+    );
+    const shown = [...document.querySelectorAll('[data-session]')].map((node) =>
+      node.getAttribute('data-session'),
+    );
+
+    expect(shown).toEqual(['刚建的', 'b-上周的', 'a-去年的']);
+  });
+
   it('没有工作区标识时不硬编一个——那一问问的是所有会话', async () => {
     const bridge = fakeBridge({ 'session.list': [] });
 

@@ -15,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   credentialReason,
+  runtimeCriticalPaths,
   runtimeCriticalReason,
   runtimeReadableRoots,
 } from '@/scope/runtime-access';
@@ -234,5 +235,66 @@ describe('desktop 下面两个子目录待遇相反', () => {
 
   it('desktop 本身不整个挡掉——挡掉就顺手打死了 themes', () => {
     expect(runtimeCriticalReason(HOME, `${HOME}/desktop`)).toBeUndefined();
+  });
+});
+
+/**
+ * **预批准文档改不得**（`topos-automation` design §3.4）。
+ *
+ * 落点是 `users/<uid>/automation/tasks/<id>.json`（`@topos/host` 的 `automation/types.ts`
+ * 定死在那里），因此这条保护走的是 design §3.4 给的**第二条路：论证 `users/` 的继承**，
+ * 而不是新加一条 `CRITICAL_DIRS` 条目。
+ *
+ * **为什么不能加那条条目**：`runtimeCriticalReason` 用 `find` 取**第一条**前缀命中的
+ * 条目，不取最长匹配；`['users']` 排在前面且是所有 `users/<uid>/…` 的前缀，于是任何
+ * 嵌套条目永远轮不到——加进去是一条不会执行的死规则外加一句读不到的理由。
+ * 下面第一条用例就把这个事实钉住，免得下一个人再写一遍。
+ *
+ * 断言的是**那条覆盖关系**（`users/` 这条条目存在，且它就是命中的那一条），
+ * 不是"这次改不动"。后者会因为错误的理由通过：今天 `<home>/users/…` 恰好也不在任何
+ * 可写根里，于是"改不动"靠的是别处的结构性排除；下一次有人把数据根整个放进可写集合，
+ * 那种断言会无声地破掉，而这几条不会。
+ */
+describe('自动化任务文档（含预批准档）继承 users/ 的保护', () => {
+  const HOME = path.join(path.sep, 'srv', 'topos-home');
+  const USERS = path.join(HOME, 'users');
+  /** 存储那一侧定死的落点形状，逐段照抄。 */
+  const TASK_DOC = path.join(USERS, 'u-1', 'automation', 'tasks', 'nightly.json');
+
+  it('先列先胜：`users/` 抢先命中，嵌在它之下的条目永远轮不到', () => {
+    // 命中的是 `users/` 这一条本身——理由里点的正是那一层，而不是更深的哪一段。
+    // 这一条一旦变红，说明判定改成了最长匹配，那时才轮得到"加一条嵌套条目"这个选项。
+    expect(runtimeCriticalReason(HOME, TASK_DOC)).toContain(USERS);
+    expect(runtimeCriticalReason(HOME, path.join(USERS, 'u-1', 'automation'))).toContain(USERS);
+  });
+
+  it('覆盖关系的结构性证据：`users/` 是一条列出来的受保护落点', () => {
+    expect(runtimeCriticalPaths(HOME)).toContain(USERS);
+  });
+
+  it('`users/` 之下**任意深度**都被覆盖，任务文档只是其中一例', () => {
+    const under = [
+      USERS,
+      path.join(USERS, 'u-1'),
+      path.join(USERS, 'u-1', 'automation'),
+      path.join(USERS, 'u-1', 'automation', 'tasks'),
+      TASK_DOC,
+      path.join(USERS, 'u-1', 'automation', 'runs', 'events-00000.jsonl'),
+    ];
+
+    expect(under.filter((target) => runtimeCriticalReason(HOME, target) === undefined)).toEqual([]);
+  });
+
+  it('那条理由必须把自动化任务说进去——否则读到拒绝的人以为只是碰了会话日志', () => {
+    // 不断言具体措辞，只断言它同时提到了两件事里的第二件：这条目录如今守着两样东西。
+    const reason = runtimeCriticalReason(HOME, TASK_DOC) ?? '';
+
+    expect(reason).toContain('自动化');
+  });
+
+  it('数据根之外的同名布局不受影响——用户项目里也可以有一个 users/', () => {
+    expect(
+      runtimeCriticalReason(HOME, path.join(path.sep, 'home', 'u', 'users', 'x', 'automation')),
+    ).toBeUndefined();
   });
 });

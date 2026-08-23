@@ -30,6 +30,7 @@
  */
 import { createInterface, type Interface } from 'node:readline';
 
+import { SAFETY_SECTION_ORDER } from '@topos/core';
 import type { PluginLoadNotice, PluginTrustPrompt, PluginTrustRequest } from '@topos/core';
 
 /**
@@ -46,15 +47,50 @@ const REGISTER_LABELS: readonly (readonly [keyof PluginTrustRequest['registers']
   ['experts', '专家'],
   // 它是一句关于权限的话：这个插件会在页面里跑一段与应用同权限的代码。
   ['ui', '前端入口（与应用同权限）'],
+  // 一节提示词**每一次请求都在里面**，比加一件工具危险得多，因此念的不止是名字。
+  ['prompts', '提示词'],
+  ['commands', '命令'],
 ];
 
 /** 卡片上到底念了哪几档。**用例数它**，不去正则那段人话。 */
 export const PLUGIN_TRUST_CARD_KEYS: readonly (keyof PluginTrustRequest['registers'])[] =
   REGISTER_LABELS.map(([key]) => key);
 
+/**
+ * 结构化两档念成一行人话。
+ *
+ * **不念裸的 order 数字**：屏幕上出现一行 `acme_thing.guide: 58` 对用户等于没说。
+ * 念的是**相对位置**——用户要判断的是"它插在安全约束之前还是之后"，而那是这个
+ * 数字唯一有意义的部分。数字留给日志。
+ *
+ * 分界取安全约束节的 order：插件区间（50–89）整段都在它之后，所以今天这句话恒为
+ * "之后"；写成一个判断而不是一句写死的话，是因为区间是配置出来的，而一句写死的
+ * 保证会在区间改动的那天变成谎话，且没有任何一处会报错。
+ *
+ * **分界值从 `@topos/core` 引，不在这里抄一个字面量。** 抄一个的话，上面那句"写成
+ * 判断免得变谎话"自己就是那句谎话——判断在，数字仍然是钉死的，core 把
+ * `SAFETY_SECTION_ORDER` 挪走的那天这张卡片会平静地把"之后"念成"之前"，
+ * 而没有任何一处会报错。
+ */
+function positionOf(order: number): string {
+  return order > SAFETY_SECTION_ORDER ? '排在安全约束之后' : '排在安全约束之前';
+}
+
+function describeRegister(
+  key: keyof PluginTrustRequest['registers'],
+  value: PluginTrustRequest['registers'][keyof PluginTrustRequest['registers']],
+): readonly string[] {
+  if (key === 'prompts' || key === 'interceptors') {
+    return (value as readonly { readonly id: string; readonly order: number }[]).map(
+      (one) => `${one.id}（${positionOf(one.order)}）`,
+    );
+  }
+  return value as readonly string[];
+}
+
 function registersBlock(request: PluginTrustRequest): string {
   return REGISTER_LABELS.map(([key, label]) => {
-    const names = request.registers[key];
+    const names = describeRegister(key, request.registers[key]);
     return `    ${label}：${names.length === 0 ? '（无）' : names.join('、')}`;
   }).join('\n');
 }

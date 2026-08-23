@@ -231,6 +231,9 @@ describe('Windows 上不弹控制台窗口', () => {
     }
 
     expect(byFile).toEqual({
+      // `topos daemon start` 拉起的是后台服务本身，而它可能由 Windows 的计划任务
+      // （开机自启）执行——那条路上父进程可能没有控制台，系统会给它分配一个。
+      'topos-cli/src/commands/daemon.ts': ['windowsHide'],
       'topos-cli/src/transport/stdio.ts': ['windowsHide'],
       'topos-core/src/node/process-runner.ts': ['windowsHide'],
       'topos-core/src/node/sandbox-probe.ts': ['windowsHide'],

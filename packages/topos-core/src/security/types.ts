@@ -17,9 +17,11 @@
  *     `authorize()` 里被**快照并冻结**，此后无论谁改原对象都影响不到它——
  *     "批准与执行之间参数被替换"是审批机制最经典的一个绕过。
  */
+import type { ConfinedSandboxMode } from '../exec/sandbox.js';
 import type {
   ApprovalDecision,
   BoundaryViolation,
+  BoundaryViolationKind,
   InputChoice,
   InputRequest,
   PermissionReply,
@@ -45,8 +47,45 @@ export const APPROVAL_CAUSES = [
   'aborted',
   /** 应答回填的审批标识与本次不符——串台的应答绝不放行。 */
   'mismatched',
+  /**
+   * **按任务预先批准的策略放行**——不是人按下的同意（`topos-automation` design §3.3）。
+   *
+   * 为什么非得单开一格：`answeredVerdict` 给放行填的固定文案是「用户本次允许该操作。」，
+   * 于是**机器放行与人点头在 `ApprovalOutcome` 里逐字节不可区分**。事后要回答
+   * 「这次是谁放的行」，就只剩下猜。
+   *
+   * 只增不减，且加在末尾：这个闭集被当作词汇表逐项比对（`test/loop/public-surface.test.ts`），
+   * 插在中间会让一次纯增补看起来像一次改动。
+   */
+  'preapproved',
 ] as const;
 export type ApprovalCause = (typeof APPROVAL_CAUSES)[number];
+
+/**
+ * **一份任务的预先批准**：无人值守时，这条任务可以自行放行到什么程度。
+ *
+ * 它是三种寿命里的第三种（design §3.5）：部署默认管一次运行、会话同意管一次调用或
+ * 一条会话，而它由用户在创建任务时定，**跨会话常驻**，只能在「定时任务」里改。
+ *
+ * 两半合在一个值对象里，因为**单独任何一半都有洞**：只收窄可写集合挡不住工作区内的
+ * `rm -rf`，只按类别放行挡不住逐个文件覆写。拆成两个配置项就等于允许只配一半。
+ *
+ * **只能由 `parseAutomationPreapproval` 造出来**（`security/approval.ts`）。那道闸是
+ * fail-closed 的：`danger-full-access` 与未知值一律拒。理由很具体——`isUnrestricted`
+ * 下调用方走**显式分支直接启动原命令行、根本不进接缝**，`assertConfinedPolicy` 沿途
+ * 一次都不会响；而这份配置来自一份可以被手改的 JSON，类型系统在那里一点忙帮不上。
+ */
+export interface AutomationPreapproval {
+  /** 这条任务跑在哪一档。**类型层就排除了 `danger-full-access`**。 */
+  readonly approvedMode: ConfinedSandboxMode;
+  /**
+   * 预批准放行的边界类别。
+   *
+   * 空数组是合法的一份：它表达「按这一档跑，且什么都不预先放行」。
+   * `delete.bulk` 永远不在其中——见 `NEVER_PREAPPROVABLE_VIOLATION_KINDS`。
+   */
+  readonly allowedViolations: readonly BoundaryViolationKind[];
+}
 
 /** 被审批的对象：一次具体的工具调用。 */
 export interface ApprovalSubject {
@@ -110,6 +149,19 @@ export interface ApprovalGate {
   authorize(subject: ApprovalSubject): Promise<ApprovalOutcome>;
   /** 已作出的全部裁决，按发生顺序。「审批不跨调用复用」由它可证。 */
   readonly decisions: readonly ApprovalOutcome[];
+  /**
+   * 本次运行的任务预先批准，没有就是 `undefined`。
+   *
+   * **闸门只携带它，不使用它。** `authorize()` 照旧产生四态里的原样结局——没有应答
+   * 通道就是 `unavailable` / `no-channel`，且照旧归档进 `decisions`。处置发生在
+   * **唯一的强制点** `loop/pipeline.ts` 上（design §3.3）。
+   *
+   * 这个分工不是洁癖：闸门若自己把 `unavailable` 改写成放行，四态就在闸门内部退化成
+   * 三态，`decisions` 里再也读不出「当时根本没有人可问」这个事实——而那正是运维
+   * 事后唯一能据以判断"这次为什么执行了"的东西。它挂在闸门上只是因为闸门本来就是
+   * 从组合根一路传到管线的那个对象，多一条平行的传递路径只会多一处忘了传的机会。
+   */
+  readonly preapproval: AutomationPreapproval | undefined;
 }
 
 // ── 提问侧 ────────────────────────────────────────────────────────────────

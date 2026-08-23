@@ -52,6 +52,12 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   theme_save: '新建主题',
   theme_apply: '切换主题',
   theme_typography: '调整排版',
+  // 知识库四件（`@topos/plugin-wiki`）。缺这几条不报错，只是转录里冒出一行
+  // `wiki_ingest`——而那正是这张表存在的理由。
+  wiki_init: '建立知识库',
+  wiki_ingest: '收录资料',
+  wiki_organize: '整理知识库',
+  wiki_status: '查看知识库',
 };
 
 export function toolLabelOf(name: string): string {

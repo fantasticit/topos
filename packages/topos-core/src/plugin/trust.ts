@@ -32,7 +32,13 @@ import path from 'node:path';
 import type { AgentHomeLayout } from '../scope/home.js';
 import { runtimeCriticalReason } from '../scope/runtime-access.js';
 
-import { PluginError, type KernelPluginRegistrations, type PluginId } from './types.js';
+import {
+  PluginError,
+  type KernelPluginInterceptor,
+  type KernelPluginPromptSection,
+  type KernelPluginRegistrations,
+  type PluginId,
+} from './types.js';
 
 /**
  * 账本里的一条：**这个 id、这份内容**，人在这一刻点过头。
@@ -108,6 +114,44 @@ function nameArray(raw: unknown, field: string): readonly string[] {
   return Object.freeze([...(raw as string[])]);
 }
 
+/**
+ * 结构化两档（`prompts` / `interceptors`）的回读。
+ *
+ * 与 `nameArray` 同一条纪律——**坏了就抛，不静默丢弃那一项**：一条被丢掉的声明
+ * 意味着用户当初点头时看见过、而下次启动看不见的东西，那正是这道闸最不该有的
+ * 失衡方向。`withWhen` 区分两档：`prompts` 每项多一个 `when`。
+ */
+function structuredArray(
+  raw: unknown,
+  field: string,
+  withWhen: boolean,
+): readonly { readonly id: string; readonly order: number; readonly when?: string }[] {
+  if (raw === undefined) {
+    return Object.freeze([]);
+  }
+  if (!Array.isArray(raw)) {
+    throw invalid(`授信账本的记录里 ${field} 不是数组。`);
+  }
+  return Object.freeze(
+    raw.map((one) => {
+      const entry = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
+      if (typeof entry.id !== 'string' || entry.id.trim() === '') {
+        throw invalid(`授信账本的记录里 ${field} 有一项缺少 id。`);
+      }
+      if (typeof entry.order !== 'number' || !Number.isInteger(entry.order)) {
+        throw invalid(`授信账本的记录里 ${field} 的 ${entry.id} 缺少整数 order。`);
+      }
+      if (!withWhen) {
+        return Object.freeze({ id: entry.id, order: entry.order });
+      }
+      if (typeof entry.when !== 'string' || entry.when.trim() === '') {
+        throw invalid(`授信账本的记录里 ${field} 的 ${entry.id} 缺少 when。`);
+      }
+      return Object.freeze({ id: entry.id, order: entry.order, when: entry.when });
+    }),
+  );
+}
+
 function parseRecord(value: unknown): PluginTrustRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw invalid('授信账本的记录不是对象。');
@@ -135,9 +179,25 @@ function parseRecord(value: unknown): PluginTrustRecord {
     registers: Object.freeze({
       tools: nameArray(registers.tools, 'registers.tools'),
       events: nameArray(registers.events, 'registers.events'),
-      interceptors: nameArray(registers.interceptors, 'registers.interceptors'),
       experts: nameArray(registers.experts, 'registers.experts'),
       ui: nameArray(registers.ui, 'registers.ui'),
+      commands: nameArray(registers.commands, 'registers.commands'),
+      /*
+       * 结构化两档回读时也逐档挑，理由同上一段；**但它们不能用 `nameArray`**
+       * ——那条判据要的是字符串数组，而这两档每一项是 `{ id, order }`（`prompts`
+       * 还多一个 `when`）。用错判据的后果不是报错，是把一批合法记录判成"账本坏了"，
+       * 而那正是本文件下面刚说过的、最不该发生的那种误判。
+       */
+      prompts: structuredArray(
+        registers.prompts,
+        'registers.prompts',
+        true,
+      ) as readonly KernelPluginPromptSection[],
+      interceptors: structuredArray(
+        registers.interceptors,
+        'registers.interceptors',
+        false,
+      ) as readonly KernelPluginInterceptor[],
     }),
   });
 }

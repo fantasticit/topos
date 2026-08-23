@@ -8,6 +8,7 @@ import {
   loadWorkspaceAssets,
   readTeamCharter,
   revealArtifact,
+  revealWorkspace,
   uploadFile,
 } from './host-commands.js';
 import type { InstallSkill, SkillInstallRequest } from './skill-install.js';
@@ -19,6 +20,7 @@ import {
   setCapabilityModel,
 } from './capability-commands.js';
 import { approveKernelPlugin, loadKernelPlugins } from './kernel-plugin-commands.js';
+import { loadPluginCommands } from './plugin-slash-commands.js';
 import type { LiveAction } from './live-state.js';
 import type { UiSession } from './app-state.js';
 
@@ -37,6 +39,14 @@ export interface HostActions {
   explainArtifact(id: string): Promise<ArtifactExplanation | undefined>;
   /** 在系统文件管理器里打开这件产物所在的位置。 */
   revealArtifact(id: string): Promise<void>;
+  /**
+   * 在系统文件管理器里打开一个工作区的文件夹。
+   *
+   * **点名是哪一个**，不是「当前那个」：侧栏与工作区菜单上每一行都摆得出这个入口，
+   * 而用户多半正是想去看**另一个**工作区里放着什么——按当前那个打开会开错文件夹，
+   * 且没有任何一处会报错。
+   */
+  revealWorkspace(workspaceId: string): Promise<void>;
   /** 把用户挑的文件落进工作区的 `uploads/`，回它的相对路径。 */
   uploadFile(name: string, base64Bytes: string): Promise<{ path: string } | undefined>;
   searchArtifacts(kind: string): Promise<void>;
@@ -79,6 +89,7 @@ export function createHostActions(
   return {
     explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
     revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
+    revealWorkspace: (id) => openWorkspaceFolder(bridge, id, dispatch),
     uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
@@ -91,6 +102,26 @@ export function createHostActions(
     writeAsset: (kind, name, body) => saveAsset(bridge, kind, name, body, workspaceId, dispatch),
     installSkill: (request) => runInstall(bridge, request, workspaceId, dispatch),
   };
+}
+
+/**
+ * 打开一个工作区的文件夹，**失败要说出口**。
+ *
+ * 这是用户按下去的一次动作，什么都不发生比报错更难查——而后台那句话正是他能据以
+ * 行动的信息（目录被挪走了、所在磁盘没连上、这个平台没有可用的文件管理器）。
+ * **原样摆出来，不在这里翻译**：那几句都是照 `rules/user-facing-copy.md` 的三段式
+ * 写好的，换成一句通用的失败提示等于把唯一有用的部分丢掉。
+ */
+async function openWorkspaceFolder(
+  bridge: HostBridge,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  try {
+    await revealWorkspace(bridge, workspaceId);
+  } catch (error) {
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+  }
 }
 
 /**
@@ -212,7 +243,19 @@ async function trustKernelPlugin(
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     return;
   }
-  dispatch({ type: 'hydrate', kernelPlugins: await loadKernelPlugins(bridge) });
+  /*
+   * **两张表一起重拉。** 刚批准的那个包可能带着斜杠命令，而命令表是拉取式的
+   * （不推送，理由在 `plugin-slash-commands.ts` 的文件头）——不在这里重问一次，
+   * 用户就得重启客户端才用得上他刚批准的那几条命令，而界面上说它"已批准"。
+   *
+   * 也正是这一次重拉让**被拒的理由**跟着更新：新装的包可能与已有的命令撞名，
+   * 那两条的处置是双双不装，而用户必须在插件页上看得到这件事。
+   */
+  dispatch({
+    type: 'hydrate',
+    kernelPlugins: await loadKernelPlugins(bridge),
+    pluginCommands: await loadPluginCommands(bridge),
+  });
 }
 
 /**

@@ -1,0 +1,161 @@
+/**
+ * 把一次到点的触发**真的交出去执行**：开一条会话，把任务的提示词提交进去。
+ *
+ * 这是 `loop.ts` 与 `ToposHost` 之间那条接缝的唯一实现。摆在自己的文件里而不是
+ * 写进 `main.ts`，有两条理由：`main.ts` 不在覆盖率的尺子上（`vitest.config.ts` 明写
+ * 排除它），塞进去的判断没有任何用例会碰；而这一层要判的东西不止一句转发——
+ * 会话标识怎么定、没绑工作区时说什么，两件都需要用例钉住。
+ *
+ * ## 一、会话标识从「任务 + 窗口」推出来，不是随机的
+ *
+ * `auto-<taskId>-<窗口起点>` 与 `idempotencyKeyOf` 取的是同一对坐标，于是它
+ * **天然幂等**：同一个窗口重复交付会落回同一条会话，而不是每次刷出一条新的。
+ * 随机标识的备选在正常路径上看不出区别，只在重试那一刻现形——那时用户会看到
+ * 两条内容一模一样的会话，且没有任何一处说得出它们是同一次触发。
+ *
+ * 两段坐标都在 `SAFE_ID`（`types.ts`）划出的字符集里，拼出来的标识既当得了会话锁的
+ * 键，也当得了事件流的 id——两边的交集本来就是 `SAFE_ID` 被定得比流 id 更严的原因。
+ *
+ * ## 二、一次触发一条会话，不往同一条里追加
+ *
+ * 每天九点的晨报追加进同一条会话的话，上下文会一天天涨到装不下，而"这次跑了什么"
+ * 也再也分不开。一条一次是审计上唯一说得清的形态。
+ *
+ * ## 三、`approvedMode` 直接就是沙箱档位，中间没有转换
+ *
+ * `AutomationApprovedMode` 是 `SandboxOption` 的真子集（`danger-full-access` 在任务
+ * 文档解析层就被拒了，理由写在 `types.ts` 的 `AUTOMATION_APPROVED_MODES` 上）。
+ * 于是这里**不写映射函数**：写一个只会给"哪一档对哪一档"这件已经由类型答完的事
+ * 再开一个出错的机会，而那种错是静默的。
+ */
+import { parseAutomationPreapproval, type AutomationPreapproval } from '@topos/core';
+
+import { HostError } from '../errors.js';
+import type { ToposHost } from '../host.js';
+import { applySummon, assertSummonable } from '../summon.js';
+
+import type { RunOutcomeWatcher } from './outcome.js';
+import type { ScheduleWindow } from './schedule.js';
+import type { AutomationTask } from './types.js';
+
+/** 会话标识那一段前缀。**与手工新建的会话分得开**，界面据它认得出这是自动触发的。 */
+const AUTOMATION_SESSION_PREFIX = 'auto';
+
+export function automationSessionIdOf(taskId: string, windowStartEpochMs: number): string {
+  return `${AUTOMATION_SESSION_PREFIX}-${taskId}-${windowStartEpochMs}`;
+}
+
+/**
+ * 没绑工作区时抛的那一条。
+ *
+ * **不猜一个工作区**：后台服务起来时没有"当前选中的工作区"这回事（那是界面的状态），
+ * 而随手挑一个的后果是任务在用户没预期的目录里改文件——一次静默的越界。
+ *
+ * 三段式，且第三段指得到界面上真实存在的位置。
+ */
+function missingWorkspace(task: AutomationTask): HostError {
+  return new HostError(
+    'AUTOMATION_TASK_NO_WORKSPACE',
+    `定时任务「${task.name}」未指定工作区，因此本次触发无法执行。` +
+      '自动执行不会自行选择工作区，否则任务可能在您未预期的目录中运行。' +
+      '请在「定时任务」中打开该任务，为它指定一个工作区后重新保存。',
+    { rpcCode: -32602 },
+  );
+}
+
+/**
+ * 这条任务的**预先批准**。
+ *
+ * ## 为什么必须走 `parseAutomationPreapproval`，不许自己拼一个对象
+ *
+ * 那道闸是 fail-closed 的，且它挡的三样在这里都是活的：拒 `danger-full-access`
+ * （无人值守时没有人能当场点头，而那一档**不经沙箱接缝**，沿途一个断言都不会响）、
+ * 拒未知类别、拒 `delete.bulk`。自己拼一个对象等于把这三道判定一起绕过去，
+ * 而绕过去之后**没有任何一处会报错**。
+ *
+ * ## 放行类别为什么是空的
+ *
+ * 这一格的语义是「无人可问时，哪些边界穿越仍然放行」。任务文档里**没有**这一格，
+ * 界面上也没有让用户选它的地方——凭空替他放行任何一类，等于替一个不在场的人做决定。
+ * 于是空表：边界穿越照旧停住（与今天一字不差），而这份预批准买到的是另外两件事——
+ * 可写集合收窄（主目录进不来），以及模式来源如实记成「预先批准」。
+ *
+ * 哪天任务文档真的长出这一格，它从这里读，判定仍在同一道闸上。
+ */
+function preapprovalOf(task: AutomationTask): AutomationPreapproval {
+  return parseAutomationPreapproval({
+    approvedMode: task.approvedMode,
+    allowedViolations: [],
+  });
+}
+
+/**
+ * 造一个交付函数。
+ *
+ * **返回的 promise 由 `loop.ts` 决定要不要等**——按那边文件头第一条，它不等：
+ * 一次两小时的运行不许占住调度的一拍。这里因此一路 `await` 到 `host.submit`
+ * 返回为止（也就是"这次提交被受理了"），再往后的事归执行那一侧。
+ */
+export function createAutomationDispatch(
+  host: ToposHost,
+  /**
+   * 盯结局的那一位。**不给即不盯**——命令行与一部分用例这条路上没有结局回写这回事，
+   * 而缺省一个都不接、不接的结果是明确的降级（运行记录停在"已提交"）而不是错误，
+   * 与 `preview.seam` 同一个路子。
+   */
+  outcomes?: Pick<RunOutcomeWatcher, 'expect' | 'forget'> | undefined,
+) {
+  return async (task: AutomationTask, window: ScheduleWindow): Promise<void> => {
+    const workspaceId = task.workspaceId;
+    if (workspaceId === undefined || workspaceId.trim() === '') {
+      throw missingWorkspace(task);
+    }
+    const sessionId = automationSessionIdOf(task.taskId, window.startEpochMs);
+    await host.createSession(sessionId, workspaceId);
+    /*
+     * **召唤要落在提交之前。**
+     *
+     * 装配那一侧是在运行起来的时候读这条会话带着谁的（`run-wiring.ts` 的
+     * `readSessionSummon`），落晚了就等于没落——这一次仍以默认 agent 跑完，而
+     * 沿途一句话都不说。这正是本仓被点名过的那个形状：界面上配了，运行时静默不理。
+     *
+     * 两步都走产线那一对函数，**不自己拼**：`assertSummonable` 认的是这台机器上
+     * 装着的专家包与这个工作区的团队目录，`applySummon` 保证"先留痕、再落状态"
+     * 那个顺序。绕开任何一个都会得到一条与手动召唤不等价的路径，而不等价的地方
+     * 只在出错时才现形。
+     */
+    if (task.summon !== undefined) {
+      const workspace = await host.workspaceOf(workspaceId);
+      // 名字不对时**当场抛**，由调用方留一条失败记录——静默忽略是这里唯一不许有的结局。
+      await assertSummonable(host, workspace, task.summon);
+      await applySummon(workspace, sessionId, task.summon);
+    }
+    /*
+     * **盯上它要排在提交之前。**
+     *
+     * `emitStatus` 是同步派发的，而一次运行可以在 `submit` 返回之前就跑完（假 driver、
+     * 或者一次当场失败的运行）。排在后面就是一个真实的竞态：那条 `idle` 已经发过了，
+     * 再盯就永远等不到——记录停在"已提交"，而它其实早就结束了。
+     */
+    outcomes?.expect(sessionId, task, window.idempotencyKey);
+    try {
+      await host.submit(
+        sessionId,
+        task.prompt,
+        // 真子集，见文件头第三条：这里不做转换，由编译器保证两边是同一套词。
+        task.approvedMode,
+        task.modelProfileId,
+        /*
+         * **这一格就是"无人值守"与"有人在场"的分界。** 少了它，这次运行与用户手动
+         * 提交的一次运行在策略上一字不差——也就是整个主目录可写
+         * （`run-driver.ts` 的 `extraWritableRoots`）。见 `preapprovalOf`。
+         */
+        preapprovalOf(task),
+      );
+    } catch (error: unknown) {
+      // 提交本身没成：结局由调用方另记一条失败，这里别留一个永远等不到的盯梢。
+      outcomes?.forget(sessionId);
+      throw error;
+    }
+  };
+}

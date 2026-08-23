@@ -8,6 +8,22 @@
 export { parseArgs, TRANSPORTS } from './args.js';
 export type { ArtifactFilter, ParsedCommand, RunArgs, TransportKind } from './args.js';
 
+/**
+ * **后台服务那一组（`daemon*.ts`）刻意不在转出面上。**
+ *
+ * 判据与 `createScriptedConnector` 那条一模一样：**它有没有给出转出面上还没有的、
+ * 且现在真有人要的能力**。答案是没有——本仓里一个消费者都没有。桌面宿主
+ * （`@topos/host`）是另一个组合根，**它不依赖本包**；而壳现在**直接执行宿主的入口
+ * 脚本**（`sidecar/bin/topos-host.mjs`），中间连命令行这一层都不再隔——这一组东西
+ * 因此比从前更没有跨包消费者。
+ *
+ * 而这张清单上的每一个名字都是**公开承诺**（`test/entrypoints.test.ts` 的原话：
+ * 「多一个名字是无意中许下的承诺」）。这一组读的是 `@topos/host` 写下的两份记录，
+ * 那份格式的主人在那边——转出去等于替别人的格式许一个诺。
+ *
+ * 真有跨包消费者的那一天再加，一并把 `entrypoints` 那张清单补上。
+ */
+
 export {
   DEFAULT_USER_ID,
   DEFAULT_WORKSPACE_ID,

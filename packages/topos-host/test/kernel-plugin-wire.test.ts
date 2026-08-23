@@ -16,6 +16,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import type { ToposHost } from '@/host.js';
+import { FABRICATED_DIGEST_MAX, fabricatedProjectionSink } from '@/kernel-plugins.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
@@ -280,5 +281,61 @@ describe('桌面宿主组合根：只贡献专家的插件，它的专家进得�
      * 毫无关系的字节红，把一条真门禁变成噪音。
      */
     expect(outcome.system).not.toContain('acme-untrusted-expert');
+  });
+});
+
+/**
+ * **投影被降级时那条告警。**
+ *
+ * 守卫本身一直接着（插件的投影器没有不套的选项），但报警出口从前两个组合根都传空参：
+ * 三方插件的投影器凭空拼接正文时，那条事件被**静默**丢出模型可见历史。用户的现象是
+ * 「这个插件装了，但它那类事件在会话回放里时有时无」，而排障需要的材料一样都没留下。
+ */
+describe('投影伪造的那条告警说得出材料', () => {
+  it('说得出是哪一类事件、有几处凭空生成、以及那几处是什么', () => {
+    const said: string[] = [];
+
+    fabricatedProjectionSink((line) => said.push(line))({
+      key: 'acme.brief',
+      fabricated: ['我编的一句', '我编的第二句'],
+    });
+
+    // 断的是**信息量**不是文案：投影键（去哪个插件找）、几处（严重程度）、
+    // 以及那几段本身（唯一定位得到问题的东西）。
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('acme.brief');
+    expect(said[0]).toContain('2');
+    expect(said[0]).toContain('我编的第二句');
+  });
+
+  /**
+   * **事件正文一个字节都不许进这条告警。**
+   *
+   * 它是一条会话事件——正文里可能带着用户的提示词，而这条留痕的去处包括插件页与
+   * 一份没人管权限的轮转日志。被凭空拼出来的那几段是插件自己造的字，那些才该报。
+   */
+  it('不把事件正文原样打出去', () => {
+    const said: string[] = [];
+
+    fabricatedProjectionSink((line) => said.push(line))({
+      key: 'acme.brief',
+      fabricated: ['我编的一句'],
+      // 结构上多一格，与产线上那份 `FabricatedProjectionNotice` 同形。
+      ...{ event: { type: 'acme.brief', secret: '用户的提示词原文' } },
+    });
+
+    expect(said.join('')).not.toContain('用户的提示词原文');
+  });
+
+  /** 一个坏掉的投影器可以生成任意长的正文，而它落进的是一份有上限的轮转日志。 */
+  it('超长的那几段被截断——一条告警不许把别的线索挤出日志', () => {
+    const said: string[] = [];
+
+    fabricatedProjectionSink((line) => said.push(line))({
+      key: 'acme.brief',
+      fabricated: ['编'.repeat(5_000)],
+    });
+
+    expect(said[0]?.length).toBeLessThan(FABRICATED_DIGEST_MAX + 400);
   });
 });

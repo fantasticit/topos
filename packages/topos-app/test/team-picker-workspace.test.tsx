@@ -100,3 +100,54 @@ describe('还没点过工作区时也要选得到团队', () => {
     });
   });
 });
+
+/**
+ * **后台报上来的团名与介绍要一路走到清单上。**
+ *
+ * 这是典型的 Wire 断点：`team.list` 早就带着 `displays` 了，而解析层只要漏掉这一栏，
+ * 屏幕上就退回一排目录名——`personLabelOf` 会老老实实退到标识，任何一处都不会报错。
+ * 因此判据落在**从原始回包到 `TeamChoice`** 这一跳上。
+ */
+describe('团队的展示面一路带到清单', () => {
+  it('displays 里的团名与介绍落在选项上', async () => {
+    const { listTeamOptions } = await import('@/host-commands.js');
+    const bridge = {
+      call: async () => ({
+        names: ['review'],
+        builtin: ['gpt-researcher-team'],
+        displays: [
+          { name: 'review', displayName: '评审团', description: '把变更评审到可以合并' },
+          { name: 'gpt-researcher-team', displayName: '深度研究团队' },
+        ],
+      }),
+      attach: () => undefined,
+      detach: () => undefined,
+    } as never;
+
+    const options = await listTeamOptions(bridge, { workspaceId: 'w1' });
+
+    expect(options).toEqual([
+      {
+        id: 'review',
+        builtin: false,
+        displayName: '评审团',
+        description: '把变更评审到可以合并',
+      },
+      { id: 'gpt-researcher-team', builtin: true, displayName: '深度研究团队' },
+    ]);
+  });
+
+  /** 老后台不报这一栏时照常给出选项，只是没有名字可写——不是整份清单塌掉。 */
+  it('后台不报 displays 时仍列得出团队', async () => {
+    const { listTeamOptions } = await import('@/host-commands.js');
+    const bridge = {
+      call: async () => ({ names: ['review'], builtin: [] }),
+      attach: () => undefined,
+      detach: () => undefined,
+    } as never;
+
+    expect(await listTeamOptions(bridge, { workspaceId: 'w1' })).toEqual([
+      { id: 'review', builtin: false },
+    ]);
+  });
+});

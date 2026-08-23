@@ -19,6 +19,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ToposHost } from '@/host.js';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 
+import { publishDelivered } from './support.js';
+
 const dirs: string[] = [];
 
 afterEach(async () => {
@@ -31,16 +33,15 @@ async function openHost() {
   return new ToposHost({ home, homedir: home, env: {} });
 }
 
-/** 在某个工作空间里发布一件产物。 */
+/**
+ * 在某个工作空间里发布一件产物。
+ *
+ * **进库与落盘两步都做**（`publishDelivered`）：那是产线的形态，而列举会滤掉交付
+ * 目录里已经没有的那些——只进库的话这一整份用例拿到的是空表，而它们测的是别的东西。
+ */
 async function publishInto(host: ToposHost, workspaceId: string, name: string): Promise<void> {
   await host.createWorkspace(workspaceId, workspaceId);
-  const workspace = await host.workspaceOf(workspaceId);
-  await artifactLibraryFor(workspace).publish({
-    name,
-    content: new TextEncoder().encode(`${name} 的内容`),
-    mediaType: 'text/plain',
-    origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
-  });
+  await publishDelivered(host, workspaceId, name);
 }
 
 describe('跨工作空间的资料库', () => {

@@ -26,7 +26,28 @@ export {
   type PluginId,
 } from './types.js';
 
-export { PLUGIN_KERNEL_MANIFEST_FIELD, parseKernelPluginManifest } from './manifest.js';
+export {
+  KERNEL_REGISTER_KEYS,
+  PLUGIN_KERNEL_MANIFEST_FIELD,
+  parseKernelPluginManifest,
+} from './manifest.js';
+
+/**
+ * **斜杠命令那一批刻意不从这里转出**，尽管两个宿主都要用它。
+ *
+ * 它们走的是**窄入口** `@topos/core/plugin-commands`（`package.json` 的 exports 里
+ * 单指 `dist/plugin/commands.js` 那一个文件），理由不是洁癖：
+ *
+ *  1. **桌面端引不动这个桶文件。** 它跑在 webview 里，而本文件一路带出 `loader.ts` /
+ *     `trust.ts` 的读盘路径。要让两个宿主共用同一份 `{args}` 展开与三条重名裁决
+ *     ——不共用的后果是同一个插件在两台机器上生效与否不一样，且两边都不报错——
+ *     那份实现就必须待在一个 webview 引得动的地方。
+ *  2. **包公开面是逐项报备的**（`test/package/out-of-scope.test.ts`）。为了让命令行
+ *     引得到而把它们挂上根入口，等于让一件宿主内部的事去扩大 core 的对外承诺。
+ *
+ * `test/package/browser-safe-entries.test.ts` 按模块图闭包守着那个窄入口：
+ * `commands.ts` 只许经 `types.ts` 这一条边，多一跳当场红。
+ */
 
 // ── 运行时加载与 D7 授信门禁 ──────────────────────────────────────────────
 export {

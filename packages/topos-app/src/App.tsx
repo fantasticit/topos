@@ -1,15 +1,11 @@
-import { ConfigProvider, Layout } from 'antd';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { ConfigProvider } from 'antd';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 
-import { ActiveDock } from './ActiveDock.js';
-import { ComposerDock } from './ComposerDock.js';
+import { AppShell } from './AppShell.js';
 import { useTeamPicker } from './use-team-picker.js';
 import { useSummon } from './use-summon.js';
 import { useDormantSkills } from './use-dormant-skills.js';
 import { titledSessions } from './session-title.js';
-import { AppTopbar } from './AppTopbar.js';
-import { SubmitError } from './SubmitError.js';
-import { AppSettings } from './AppSettings.js';
 import { useHostActions } from './use-host-actions.js';
 import {
   answerOk,
@@ -20,21 +16,13 @@ import {
   saveModel,
   sendLive,
   submitErrorOf,
-  connectorHandlers,
-  libraryHandlers,
   retrieveArtifact,
-  sidebarHandlers,
   summonTaskHandlerOf,
-  topbarThreadOf,
 } from './app-flows.js';
-import { AppSidebar } from './AppSidebar.js';
 import { Onboarding } from './Onboarding.js';
 import { useSessionNotifications } from './use-notify.js';
 import { missingSteps } from './onboarding-steps.js';
-import { ConnectorsPane, Launchpad } from './AppPanes.js';
-import { TranscriptPane } from './AppTranscript.js';
-import { ScrollToLatest } from './ScrollToLatest.js';
-import { LibraryPane } from './AppLibrary.js';
+import { useAutomation } from './use-automation.js';
 import { applyAppearance } from './appearance.js';
 import { antdTheme } from './antd-theme.js';
 import './antd-button.css';
@@ -51,7 +39,6 @@ import {
   rememberName,
 } from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
-import type { ShellProps } from './app-shell-props.js';
 import {
   emptyLive,
   reduceLive,
@@ -60,16 +47,12 @@ import {
   type ListedWorkspace,
   type LiveAction,
 } from './live-state.js';
-import { MAIN_ROUTES } from './nav.js';
 import { answeredPartsOf, headRequest } from './pending-request.js';
 import { buildPayload } from './slash.js';
 import { emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
 import { useDiagnostics } from './use-observability.js';
-import { settingsPanelPropsOf } from './settings-panel.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
-import { cx } from './cx.js';
-import styles from './app-shell.module.css';
 
 export interface AppProps {
   readonly assets?: readonly LaunchpadAsset[];
@@ -253,6 +236,12 @@ export function App(props: AppProps) {
    * 需要自检的时候（见 `use-observability.ts`）。
    */
   const diagnostics = useDiagnostics(bridge, workspaceId, live.runs);
+  /*
+   * 「定时任务」那一屏。**只在用户真的打开它时才去问宿主**：`automation.list` 在任务
+   * 文档被手工改坏时会抛错，而那时用户可能正在对话页——一个与他此刻做的事毫无关系的
+   * 失败跳到脸上，是最糟的那种打扰。开场那一轮拉取因此也不含它。
+   */
+  const automation = useAutomation(bridge, state.route, live.automation, dispatchLive);
   const assets = live.connected
     ? assetsOf(live.skills, live.experts, workspaceId)
     : (props.assets ?? []);
@@ -341,7 +330,7 @@ export function App(props: AppProps) {
           }}
         />
       )}
-      <Shell
+      <AppShell
         state={{ ...state, sessions }}
         dispatch={dispatch}
         assets={assets}
@@ -362,6 +351,8 @@ export function App(props: AppProps) {
         experts={live.experts}
         capabilities={live.capabilities}
         kernelPlugins={live.kernelPlugins}
+        pluginCommands={live.pluginCommands}
+        automation={automation}
         teams={live.teams}
         board={live.board}
         teamPicker={teamPicker}
@@ -454,157 +445,5 @@ export function App(props: AppProps) {
         {...(diagnostics === undefined ? {} : { diagnostics })}
       />
     </ConfigProvider>
-  );
-}
-
-function Shell(props: ShellProps) {
-  const { state, dispatch } = props;
-  const [pane, setPane] = useState<HTMLDivElement | null>(null);
-  const composer = (
-    <ComposerDock
-      state={state}
-      dispatch={dispatch}
-      placement={props.composerPlacement}
-      workspaces={props.workspaces}
-      library={props.library}
-      models={props.models}
-      currentModelId={props.currentModelId}
-      current={props.current}
-      lastError={props.lastError}
-      onSend={props.onSend}
-      onStop={props.onStop}
-      onAnswer={props.onAnswer}
-      onSelectWorkspace={props.onSelectWorkspace}
-      onCreateWorkspace={props.onCreateWorkspace}
-      onSelectModel={props.onSelectModel}
-      {...(props.assets === undefined ? {} : { assets: props.assets })}
-      {...(props.actions === undefined ? {} : { actions: props.actions })}
-      {...(props.submitError === undefined ? {} : { submitError: props.submitError })}
-      {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
-      {...(props.summon === undefined ? {} : { summon: props.summon })}
-    />
-  );
-  // 兜底位置：只在**输入框整个不在场**时才用（设置页、资料库）。输入框在的时候
-  // 那句话摆在它旁边（`SubmitError`）——这里是滚动区顶部，长对话里在屏幕之外。
-  const error =
-    props.composerPlacement === 'hidden' ? <SubmitError message={props.lastError} /> : null;
-  return (
-    <div
-      className={styles.root}
-      data-shell="true"
-      data-scheme={state.scheme}
-      data-host={props.liveConnected ? 'up' : 'down'}
-    >
-      <Layout hasSider className={styles.frame}>
-        <Layout.Sider
-          width={272}
-          collapsedWidth={72}
-          collapsed={state.sidebarCollapsed}
-          trigger={null}
-        >
-          <AppSidebar
-            state={state}
-            dispatch={dispatch}
-            workspaces={props.workspaces}
-            onNew={props.onNew}
-            onSelectWorkspace={props.onSelectWorkspace}
-            onCreateWorkspace={props.onCreateWorkspace}
-            {...sidebarHandlers(props.actions)}
-          />
-        </Layout.Sider>
-        <Layout>
-          <main
-            className={styles.main}
-            data-main={state.route}
-            data-session-id={state.currentSessionId ?? ''}
-          >
-            <AppTopbar
-              route={state.route}
-              connected={props.liveConnected}
-              {...topbarThreadOf(state.route, props.current)}
-            />
-            {props.composerPlacement === 'launchpad' ? (
-              <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
-                {error}
-                <Launchpad userName={props.userName} />
-                {composer}
-              </div>
-            ) : (
-              <>
-                <div className={styles.stage} data-scroll-stage="true">
-                  <div className={styles.body} data-scroll-pane="true" ref={setPane}>
-                    {error}
-                    {state.route === 'transcript' ? (
-                      <TranscriptPane
-                        transcript={props.transcript}
-                        session={props.current}
-                        library={props.library}
-                        board={props.board}
-                        onOpenLibrary={() => {
-                          dispatch({ type: 'route', route: 'library' });
-                        }}
-                        onRetrieve={props.onRetrieve}
-                        {...(props.actions === undefined
-                          ? {}
-                          : { onExplain: props.actions.explainArtifact })}
-                      />
-                    ) : null}
-                    {state.route === 'library' ? (
-                      <LibraryPane
-                        items={props.library}
-                        onRetrieve={props.onRetrieve}
-                        {...libraryHandlers(props.actions)}
-                      />
-                    ) : null}
-                    {state.route === 'connectors' || state.route === 'workflows' ? (
-                      <ConnectorsPane
-                        skills={props.skills}
-                        experts={props.experts}
-                        capabilities={props.capabilities}
-                        /*
-                         * **模型档案摆到这一页上来**：能力卡片上那个「这一块用哪个
-                         * 模型」的下拉要它。那条指派从前在「设置 → 模型」的档案卡上，
-                         * 于是用户要在两个页面之间来回找同一件事。
-                         */
-                        models={props.models}
-                        kernelPlugins={props.kernelPlugins}
-                        teams={props.teams}
-                        {...(props.summon === undefined ? {} : { summon: props.summon })}
-                        {...(props.dormantSkills === undefined
-                          ? {}
-                          : { dormantSkills: props.dormantSkills })}
-                        {...(props.onSummonTask === undefined
-                          ? {}
-                          : { onSummonTask: props.onSummonTask })}
-                        /*
-                         * 「开发插件」。**交给已有的技能选择那条路**：动作只是把
-                         * 那份技能选进输入框，剩下的由 AI 照着技能正文做——包括
-                         * 最后那一步安装，它仍然要走加载前的授信确认，不绕。
-                         */
-                        onDevelopPlugin={(skill) => {
-                          props.dispatch({ type: 'compose-skill', skill });
-                        }}
-                        {...connectorHandlers(props.actions)}
-                      />
-                    ) : null}
-                  </div>
-                  {state.route === 'transcript' ? (
-                    <>
-                      <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
-                      <ActiveDock rows={props.transcript.rows} />
-                    </>
-                  ) : null}
-                </div>
-                {composer}
-              </>
-            )}
-          </main>
-        </Layout>
-      </Layout>
-      {state.overlay === 'settings' ? (
-        <AppSettings {...settingsPanelPropsOf(state, dispatch, props)} />
-      ) : null}
-      <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
-    </div>
   );
 }

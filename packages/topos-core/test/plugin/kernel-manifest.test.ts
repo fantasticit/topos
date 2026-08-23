@@ -28,7 +28,11 @@ function pkg(kernel: unknown, extra: Record<string, unknown> = {}): string {
 
 const declaration = {
   entry: 'dist/index.mjs',
-  registers: { tools: ['acme_search'], events: ['acme.finding'], interceptors: ['beforeStep'] },
+  registers: {
+    tools: ['acme_search'],
+    events: ['acme.finding'],
+    interceptors: [{ id: 'beforeStep', order: 110 }],
+  },
 };
 
 describe('内核插件清单：声明的是"要注册什么"', () => {
@@ -42,9 +46,11 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       registers: {
         tools: ['acme_search'],
         events: ['acme.finding'],
-        interceptors: ['beforeStep'],
+        interceptors: [{ id: 'beforeStep', order: 110 }],
         experts: [],
         ui: [],
+        prompts: [],
+        commands: [],
       },
     });
   });
@@ -60,6 +66,8 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       interceptors: [],
       experts: [],
       ui: [],
+      prompts: [],
+      commands: [],
     });
     expect(() => parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: {} }))).toThrow(
       PluginError,
@@ -107,6 +115,48 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       interceptors: [],
       experts: ['pixel'],
       ui: [],
+      prompts: [],
+      commands: [],
+    });
+  });
+
+  /**
+   * `KERNEL_REGISTER_KEYS` 五栏 → 七栏，新增 `prompts` 与 `commands`。全空判定
+   * 必须按新的七档全集算，不能停在旧的五档——否则一个只贡献提示词节或只贡献
+   * 命令的包会被"你什么都没注册"拒之门外，而它恰恰注册了东西。
+   */
+  it('只声明 prompts 的包过得了解析：七档全空判定不漏掉新加的这一档', () => {
+    const manifest = parseKernelPluginManifest(
+      pkg({
+        entry: 'index.mjs',
+        registers: { prompts: [{ id: 'acme.guide', order: 60, when: 'plugin.acme_thing' }] },
+      }),
+    );
+
+    expect(manifest.registers).toEqual({
+      tools: [],
+      events: [],
+      interceptors: [],
+      experts: [],
+      ui: [],
+      prompts: [{ id: 'acme.guide', order: 60, when: 'plugin.acme_thing' }],
+      commands: [],
+    });
+  });
+
+  it('只声明 commands 的包过得了解析', () => {
+    const manifest = parseKernelPluginManifest(
+      pkg({ entry: 'index.mjs', registers: { commands: ['acme_status'] } }),
+    );
+
+    expect(manifest.registers).toEqual({
+      tools: [],
+      events: [],
+      interceptors: [],
+      experts: [],
+      ui: [],
+      prompts: [],
+      commands: ['acme_status'],
     });
   });
 
@@ -145,6 +195,127 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
     );
 
     expect(manifest.registers.tools).toEqual(['b_tool', 'a_tool']);
+  });
+
+  it('registers 里不认识的键报错时把七档全部列成可选项', () => {
+    let caught: unknown;
+    try {
+      parseKernelPluginManifest(
+        pkg({
+          entry: 'index.mjs',
+          registers: { toolz: ['x'] } as unknown as Record<string, unknown>,
+        }),
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(PluginError);
+    const message = (caught as PluginError).message;
+    for (const key of ['tools', 'events', 'interceptors', 'experts', 'ui', 'prompts', 'commands']) {
+      expect(message).toContain(key);
+    }
+  });
+});
+
+/**
+ * `registers.prompts` 与其余六栏形状不同：其余是纯名字数组，这一档每一项要带
+ * id、order、when——三者都要能被授信确认卡念出来（`design.md` 第四节）。
+ *
+ * **`when` 语义校验不在这里**：设计要求它只许引用本插件那个合成标志
+ * 那个合成标志，但它由组合根在装配阶段合成、只有那时才知道
+ * `promptContext.flags` 里有什么。这里只保证它是一个非空字符串——形状对，
+ * 不代表语义对，语义校验是装配阶段的事。
+ */
+describe('registers.prompts：形状与其余六栏不同，每一项带 id / order / when', () => {
+  const withPrompts = (prompts: unknown) =>
+    pkg({ entry: 'index.mjs', registers: { prompts } as unknown as Record<string, unknown> });
+
+  it('合法的一项被原样读出来', () => {
+    const manifest = parseKernelPluginManifest(
+      withPrompts([{ id: 'acme.guide', order: 60, when: 'plugin.acme_thing' }]),
+    );
+
+    expect(manifest.registers.prompts).toEqual([
+      { id: 'acme.guide', order: 60, when: 'plugin.acme_thing' },
+    ]);
+  });
+
+  it('多项按声明顺序原样读出来', () => {
+    const manifest = parseKernelPluginManifest(
+      withPrompts([
+        { id: 'acme.guide', order: 60, when: 'plugin.acme_thing' },
+        { id: 'acme.tips', order: 61, when: '!plugin.acme_thing' },
+      ]),
+    );
+
+    expect(manifest.registers.prompts).toEqual([
+      { id: 'acme.guide', order: 60, when: 'plugin.acme_thing' },
+      { id: 'acme.tips', order: 61, when: '!plugin.acme_thing' },
+    ]);
+  });
+
+  it('registers.prompts 本身必须是数组', () => {
+    expect(() => parseKernelPluginManifest(withPrompts({ id: 'acme.guide' }))).toThrow(PluginError);
+  });
+
+  it('一项缺 id 即拒', () => {
+    expect(() =>
+      parseKernelPluginManifest(withPrompts([{ order: 60, when: 'plugin.acme_thing' }])),
+    ).toThrow(PluginError);
+  });
+
+  it('一项缺 order 即拒', () => {
+    expect(() =>
+      parseKernelPluginManifest(withPrompts([{ id: 'acme.guide', when: 'plugin.acme_thing' }])),
+    ).toThrow(PluginError);
+  });
+
+  it('order 不是整数即拒', () => {
+    expect(() =>
+      parseKernelPluginManifest(
+        withPrompts([{ id: 'acme.guide', order: 60.5, when: 'plugin.acme_thing' }]),
+      ),
+    ).toThrow(PluginError);
+  });
+
+  it('一项缺 when 即拒——它是确认卡片要念出来的三件事之一', () => {
+    expect(() => parseKernelPluginManifest(withPrompts([{ id: 'acme.guide', order: 60 }]))).toThrow(
+      PluginError,
+    );
+  });
+
+  it('一项里有不认识的键即拒', () => {
+    expect(() =>
+      parseKernelPluginManifest(
+        withPrompts([{ id: 'acme.guide', order: 60, when: 'plugin.acme_thing', extra: 1 }]),
+      ),
+    ).toThrow(PluginError);
+  });
+});
+
+describe('registers.commands：命令名', () => {
+  it('合法的命令名被原样读出来', () => {
+    const manifest = parseKernelPluginManifest(
+      pkg({ entry: 'index.mjs', registers: { commands: ['acme_status'] } }),
+    );
+
+    expect(manifest.registers.commands).toEqual(['acme_status']);
+  });
+
+  it.each([['acme-status'], ['我的命令'], ['1status'], ['acme status']])(
+    '清单里的命令名 %s 与注册时同一道判据，不合法即拒——放松这里会让确认卡片念出一个注册时必被拒的命令',
+    (name) => {
+      expect(() =>
+        parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: { commands: [name] } })),
+      ).toThrow(PluginError);
+    },
+  );
+
+  it('命令名含斜杠即拒：斜杠由界面统一加，声明里带斜杠是两份说法漂移', () => {
+    expect(() =>
+      parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: { commands: ['/acme'] } })),
+    ).toThrow(PluginError);
   });
 });
 

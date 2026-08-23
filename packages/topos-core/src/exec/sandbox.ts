@@ -349,6 +349,43 @@ export function writableRootsFor(
 }
 
 /**
+ * **无人值守运行的可写集合收窄**（`topos-automation` design §3.1 / §3.2）。
+ *
+ * ## 它挡的是一条完整的攻击链，不是一个假想
+ *
+ * `workspace-write` 在本仓**不等于"工作区"**：`node/writable-roots.ts` 的
+ * `defaultWritableRootsFor` 在非 Windows 上返回 `[homedir]`，`host/run-driver.ts`
+ * 把它当 `extraWritableRoots` 原样传进策略，于是 `writableRootsFor` 算出来的
+ * 可写集合含**整个 `$HOME`**，且写它不触发审批。链路是：
+ *
+ * > 定时任务读到一段提示注入 → `rm -rf ~/Documents` → `delete.bulk` → 无人可问
+ * > → 预批准放行 → **`~/Documents` 在可写集合里** → 执行。
+ *
+ * 放开主目录本身是一条有理有据的裁决（不放开就 `npm install` 都跑不了），但那是
+ * **桌面交互档**的裁决：那条路上有人坐在屏幕前。无人值守时没有，因此这一档把
+ * "workspace-write" 收回这个词的字面意思。
+ *
+ * ## 为什么逐字段重建而不是删掉一个键
+ *
+ * 逐字段列出来，**将来给 `SandboxExecutionPolicy` 加的任何新字段都默认进不了自动化
+ * 运行**，除非有人来这里显式把它加上。反过来写（`delete policy.extraWritableRoots`）
+ * 的话，下一个放宽用的字段会搭着车自动生效，而那一刻不会有任何地方报错。
+ *
+ * 收掉的只有额外可写根这一项：禁区（`deniedWritableRoots`）是收紧的一侧，
+ * 会话归因是遥测事实，两者都没有理由在这一档消失。
+ */
+export function narrowPolicyForAutomation(policy: SandboxExecutionPolicy): SandboxExecutionPolicy {
+  return {
+    mode: policy.mode,
+    workspaceRoot: policy.workspaceRoot,
+    ...(policy.deniedWritableRoots === undefined
+      ? {}
+      : { deniedWritableRoots: policy.deniedWritableRoots }),
+    ...(policy.sessionId === undefined ? {} : { sessionId: policy.sessionId }),
+  };
+}
+
+/**
  * 这份策略要在可写根里挖掉哪些洞，**只留真正落在可写集合之内的那些**。
  *
  * 筛掉够不着的那些不是优化：一条 `(deny file-write* (subpath "/etc"))` 在本来就写不了
