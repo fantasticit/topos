@@ -13,14 +13,28 @@
  *  4. **执行完整性必须在启动之前核对**（tasks 5.10）：接缝只能报告 `partial`，
  *     真正把它挡下来的是这里。
  *
+ * 第 3 条与「用户显式选了不受限」是两件事，别读混：fail-closed 禁止的是**一个需要
+ * 限制的策略被静默地按不受限方式执行**。策略本身就是 `danger-full-access` 时，
+ * 不受限执行正是它字面要求的东西，而这条路由 {@link planLaunch} 的显式分支走
+ * （`topos-sandbox` D2）。
+ *
  * 本文件**没有**任何理解命令意图的代码：安全边界由沙箱强制，命令文本的风险分类
  * 必然被绕过（`topos-sandbox` D1），将来也不该有。
  */
+import type { ClassifierRules } from '../exec/classify.js';
 import { classifyExecution } from '../exec/classify.js';
-import type { ConfinedArgv, SandboxSeam } from '../exec/sandbox.js';
+import { isUnrestricted } from '../exec/policy.js';
+import type { ConfinedArgv, SandboxEnforcement, SandboxSeam } from '../exec/sandbox.js';
 import { assertConfinedPolicy, isSandboxError } from '../exec/sandbox.js';
 
-import { assertEnforcementRequirement, checkEnforcement, messageOf } from './guard.js';
+import type { BackgroundProcesses } from './background.js';
+import {
+  allowsWrite,
+  assertEnforcementRequirement,
+  checkEnforcement,
+  messageOf,
+  readOnlyDenialMessage,
+} from './guard.js';
 import type { ProcessRunResult, ProcessRunner } from './ports.js';
 import {
   ToolConfigError,
@@ -72,38 +86,137 @@ interface Dialect {
   readonly commandHint: string;
   /** 缺省 argv 前缀。PowerShell 没有——落点是部署事实，本包不猜。 */
   readonly defaultShell: readonly string[] | undefined;
+  /**
+   * 拼在模型那条命令**前面**的一段，与命令同处一个 argv 元素。
+   *
+   * 空串表示这门方言不需要（Unix 侧一个字都不许多）。
+   */
+  readonly commandPrelude: string;
 }
+
+/**
+ * 让 PowerShell 自己讲 UTF-8。
+ *
+ * ## 为什么必须有这一段
+ *
+ * `node/process-runner.ts` 把子进程两路输出**按 UTF-8 解**，这在 Unix 上是事实，
+ * 在 Windows 上不是：Windows PowerShell 5.1 是 .NET Framework 控制台程序，写字符串
+ * 时用 `[Console]::OutputEncoding`，而那个值默认跟随控制台代码页——中文系统上是
+ * 936（GBK）。于是 `中文` 走的是四个 GBK 字节，按 UTF-8 解出来是三个 U+FFFD，
+ * **不可逆**：模型此后再也看不到那几个字，而它会把这串替换字符当成真的文件名，
+ * 原样写进下一条命令的入参——「显示出来的 PowerShell 参数是乱码」由此而来，
+ * 且那条命令必然找不到文件。
+ *
+ * ## 为什么修在这一端，而不是在解码端猜代码页
+ *
+ * 猜要知道本机 `GetACP()`（Node 不给），且 pwsh 7 与 5.1 的缺省不一样，PowerShell
+ * 里再调起来的 native 工具又各说各话。把编码器本身钉死是唯一一处**说了算**的地方：
+ * `[Console]::OutputEncoding` 同时决定 PowerShell 怎么**写**自己的字符串、以及怎么
+ * **读** native 命令的标准输出，一处赋值把两个方向一起摆正。
+ *
+ * `$OutputEncoding` 是第三个方向（PowerShell 管道送进 native 命令的 stdin）：
+ * 5.1 的缺省是 **ASCII**，不动它的话 `… | native.exe` 这一路的中文被逐字换成 `?`。
+ *
+ * ## 三处刻意的写法
+ *
+ *  - **`try`/`catch` 兜住**：没有控制台可依附时 setter 会抛。一次编码修复不许把
+ *    模型的命令整条弄挂——修不成就退回原状，那只是回到今天的行为。
+ *  - **不换行**：与命令同行，PowerShell 报错里的行号才还指着模型写的那一行。
+ *  - **`UTF8Encoding` 的无参构造**（不是 `[Text.Encoding]::UTF8`）：后者带 BOM 标识。
+ *
+ * **在真 Windows 上没有验证过**（开发机是 macOS，跑不了 PowerShell）：机检只到
+ * 「交给运行器的 argv 长这样」为止，「输出真的变成 UTF-8 了」仍是缺口。
+ */
+const POWERSHELL_UTF8_PRELUDE =
+  'try{[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new()}catch{};' +
+  '$OutputEncoding=[Console]::OutputEncoding;';
 
 const BASH: Dialect = {
   name: 'Bash',
   description: '在受限沙箱内执行一条 shell 命令，返回退出码与两路输出。',
   commandHint: '要执行的 shell 命令。',
   defaultShell: DEFAULT_SHELL,
+  commandPrelude: '',
 };
 
 /**
- * PowerShell 那份描述里的三句话都是**模型会猜错的事**，不是客套：
+ * PowerShell 那份描述里的每一句都是**模型会猜错、且实测撞过的事**，不是客套。
+ *
+ * 前三句是语言与生命周期：
  *
  *  - 路径形态：它默认会写 `/c/Users/...` 或 `~`，那在原生 Win32 路径上不成立；
  *  - 环境变量：`$VAR` 在 PowerShell 里是它自己的变量，读进程环境要 `$env:VAR`；
  *  - **每次调用是全新进程**：模型默认假设 `cd` 能跨调用保留，而这里不能——
  *    不写明的话它会先 `cd` 再在下一次调用里用相对路径，然后困惑于文件找不到。
+ *    **换目录只能在同一条命令里做**（这个工具的入参只有 `command` 与 `timeoutMs`，
+ *    没有 `path`——原来那句「传 path 参数」指着一个不存在的参数，照它写必然先错一次）。
+ *
+ * 后三句是「怎么调」，来自一次真机实测的完整失败链（两个人各自耗尽预算）：
+ *
+ *  - **不要再套 `cmd /c` / `powershell -Command`**：壳本身就是 PowerShell，多套一层
+ *    就多一层引号规则。实测形态是 `cmd /c "C:\…\npm.cmd install"` 被 cmd 的嵌套引号
+ *    规则粘成一个 token，报 `'"C:\…\npm.cmd install' is not recognized`。
+ *  - **`npm` / `npx` / `node_modules\.bin\` 下的入口是批处理**（`.cmd`），不是 `.exe`。
+ *    按 Unix 常识当成可执行文件去调，撞上解析规则就只能一路手动拆
+ *    （实测退到了 `node node_modules/jest/bin/jest.js`）。
+ *  - **5.1 没有 `&&` / `||`**：管道链操作符是 PowerShell 7 才引入的，而 Windows 自带的
+ *    是 5.1。这是模型从 Unix 侧带过来的最强习惯之一，实测里第一条命令就撞上了。
+ *    光说"不支持"不够——不给替代写法，它的下一步是退回 `cmd /c`，而那条路上面刚堵掉。
+ *  - **写文件的编码**：三处实测的坑都发生在模型自己写脚本时，工具层拦不住，只能先说。
+ *    `-Encoding ASCII` 把非 ASCII 换成 `?`（用户的 `.npmrc` 里中文路径就这么坏的，
+ *    随后 npm 去 `mkdir '…\??\npm-cache'`）；Windows PowerShell 5.1 的
+ *    `-Encoding UTF8` **带 BOM**，Python 的 `json` 当场报 `Unexpected UTF-8 BOM`。
+ *
+ * **代价要说清**：这几句每次请求都进上下文。它们只在 PowerShell 工具真被注册时
+ * 存在——Unix 侧一个字节都不多，这正是选「按平台分叉的描述」而不是提示词的理由
+ * （完整裁决见 `test/tools/powershell-dialect.test.ts` 文件头）。
  */
 const POWERSHELL: Dialect = {
   name: 'PowerShell',
   description:
     '在受限沙箱内执行一条 PowerShell 命令，返回退出码与两路输出。' +
     '路径用原生 Windows 形态（C:\\...），读环境变量用 $env:NAME。' +
-    '每次调用都是全新进程：cwd、变量、函数都不跨调用保留，要换目录就传 path 参数而不是 cd。',
+    '每次调用都是全新进程：cwd、变量、函数都不跨调用保留，要换目录就在同一条命令里 cd 之后接 ;。' +
+    '壳本身就是 PowerShell，不要再套 cmd /c 或 powershell -Command——多一层壳就多一层引号规则，含空格的路径正是从那里断的。' +
+    'Windows PowerShell 5.1 没有 && 与 ||（管道链操作符是 PowerShell 7 才引入的）：' +
+    '多条命令用 ; 串接，要「前一条成功才继续」就判 $LASTEXITCODE。' +
+    'npm / npx 以及 node_modules\\.bin\\ 下的入口都是 .cmd 批处理，直接按名字调即可。' +
+    '写文件注意编码：-Encoding ASCII 会把中文等非 ASCII 字符变成 ?，' +
+    'Windows PowerShell 5.1 的 -Encoding UTF8 会写 BOM（Python 的 json 会因此报错）；' +
+    '要无 BOM 的 UTF-8 就用 [IO.File]::WriteAllText(路径, 内容)。',
   commandHint: '要执行的 PowerShell 命令。每次调用是全新进程，状态不保留。',
   defaultShell: undefined,
+  commandPrelude: POWERSHELL_UTF8_PRELUDE,
 };
 
-function schemaOf(dialect: Dialect): ToolInputSchema {
+/**
+ * 后台那个入参的说明。**只在装了注册表时才出现在 schema 里**（`preview.seam` 那条
+ * 样板：缺省一个都不接，不接的结果是明确的降级而不是错误）。
+ *
+ * 三句话各挡一件实测会犯的错：
+ *
+ *  - **哪些命令该走它**：模型默认把开发服务器当普通命令跑，然后困惑于超时；
+ *  - **怎么拿输出**：不写明的话它会以为起完就没有下文了；
+ *  - **不吃 `timeoutMs`**：写明"不受它约束"，否则模型会顺手填一个两分钟的上限，
+ *    然后它的服务在两分钟后消失，而它不知道是自己填的。
+ */
+const BACKGROUND_HINT =
+  '为真时把这条命令挂到后台：立刻返回一个进程 id，进程**活过本轮**，' +
+  '之后用 BackgroundOutput 读它的新增输出、用 BackgroundKill 收走它。' +
+  '开发服务器、watch 模式这类不会自己结束的命令必须走它。' +
+  '后台进程不受 timeoutMs 约束。';
+
+/** camelCase 与同一张 schema 上的 `timeoutMs` 一致——一张表里两种拼法是自找的坑。 */
+const BACKGROUND_FIELD = 'runInBackground';
+
+function schemaOf(dialect: Dialect, background: boolean): ToolInputSchema {
   return {
     properties: {
       command: { description: dialect.commandHint, type: 'string' },
       timeoutMs: { description: '本次执行的墙钟上限，只能比工具配置更短。', type: 'integer' },
+      ...(background
+        ? { [BACKGROUND_FIELD]: { description: BACKGROUND_HINT, type: 'boolean' } }
+        : {}),
     },
     required: ['command'],
     type: 'object',
@@ -124,6 +237,15 @@ export interface BashToolOptions {
   readonly env?: Readonly<Record<string, string>> | undefined;
   readonly timeoutMs?: number | undefined;
   readonly maxOutputBytes?: number | undefined;
+  /**
+   * 长驻进程的会话级注册表。**不给即整条后台的路不装**——入参里不出现那个字段，
+   * 模型也就不会去要一个这个部署给不了的东西（`preview.seam` 那条样板）。
+   *
+   * 它**不是一个新接缝**：注册表自己不起进程，进程仍由本工具那一份 `runner` 起
+   * （`BackgroundStartSpec.runner` 逐次给）。于是"后台跑的和前台跑的是同一个运行器"
+   * 在结构上成立，而不是靠装配点两处填对同一个实例。
+   */
+  readonly background?: BackgroundProcesses | undefined;
 }
 
 function assertNoLoginShell(shell: readonly string[]): readonly string[] {
@@ -150,10 +272,137 @@ function childEnv(base: Readonly<Record<string, string>>): Record<string, string
 }
 
 function sandboxErrorResult(error: unknown): ToolResult {
+  /*
+   * `SANDBOX_MODE_NOT_CONFINABLE` 这一档**本工具自己已经到不了了**：不受限策略在
+   * {@link planLaunch} 里就分岔走了直接启动，压根不会递给接缝。留着映射不是死代码
+   * ——`sandbox` 是注入进来的端口，宿主自造的接缝仍可能抛它，而那时把它读成
+   * 「本机没有沙箱后端」会指着一个与症状无关的东西。
+   */
   const code: ToolErrorCode = isSandboxError(error, 'SANDBOX_MODE_NOT_CONFINABLE')
     ? 'sandbox-mode-not-confinable'
     : 'sandbox-unavailable';
   return toolFailure(code, messageOf(error));
+}
+
+/**
+ * 一次执行的**归因材料**：这条命令是谁包的、它的拒绝方言与运行器失败规则是什么。
+ *
+ * 刻意比 {@link ConfinedArgv} 窄。归因那三个函数（{@link verdictCode}、
+ * {@link bodyOf}、{@link deniedByReadOnly}）本来就只用得着这三样，而收窄之后它们
+ * **在类型上就读不到 `enforcement`**——那正是不受限那条路上唯一一个无法诚实填写的
+ * 字段（既不是 `full` 也不是 `partial`，是「没有后端可报告」）。用 `ConfinedArgv`
+ * 兜住两条路，就得给不受限那条编一个假的完整性，而那是 `topos-sandbox` D7 明令禁止
+ * 的「静默的不受限透传」换了个更难看出来的形态。
+ */
+type ExecutionOrigin = ClassifierRules & { readonly backend: string };
+
+/**
+ * 不受限那条路的归因材料。
+ *
+ * **两组规则都空，是事实不是省事**：没有后端，就没有后端的拒绝方言，也没有启动器
+ * 的致命签名。于是 `classifyExecution` 在这条路上恒为 `ordinary`——一条完全没经过
+ * 限制的命令，它的非零退出只可能是它自己失败了。填上别的后端的方言等于声称一次
+ * 根本不存在的拦截。
+ *
+ * `backend` 因此永远不会被读到（`denied` 分支不可达），留一个说得出口的名字是为了
+ * 万一将来有人把它打进日志时，那行字是「没有」而不是某个后端的名字。
+ */
+const UNCONFINED_ORIGIN: ExecutionOrigin = Object.freeze({
+  backend: 'none',
+  denialSignatures: Object.freeze([]),
+  runnerFailureRules: Object.freeze([]),
+});
+
+/**
+ * 这一条命令**怎么启动**：受限那条经沙箱包装，不受限那条直接启动原命令行。
+ *
+ * 与 `guard.ts` 的 `PathGuardOutcome` 同形：`rejected` 就当场返回给模型，
+ * 调用方一句 `if` 打发，不必分辨是哪一种拒绝。
+ */
+type LaunchPlan =
+  | {
+      readonly kind: 'launch';
+      readonly argv: readonly string[];
+      readonly origin: ExecutionOrigin;
+    }
+  | { readonly kind: 'rejected'; readonly result: ToolResult };
+
+/**
+ * **不受限模式的那条显式分支**（`topos-sandbox` D2）。
+ *
+ * D2 的原话是「`danger-full-access` 的消费者根本不调用本接缝，直接启动原命令行；
+ * 绕过是一条显式分支，不是 provider 内部的条件判断」。命令工具是这条接缝**唯一**
+ * 的消费者，也就是那句话里的调用方——这个函数就是那条分支。
+ *
+ * 它从前不存在，只有半句：`assertConfinedPolicy` 把不受限策略挡下来，而挡下来之后
+ * 该走的路谁都没写。桌面端接通那一档之后，用户拿到的是一段自相矛盾的输出——宿主先
+ * 发一条 `RUN_UNCONFINED`（「这一轮命令不经沙箱」），紧接着每一次调用都以
+ * `sandbox-mode-not-confinable` 收场，而那个码归 `never-ran`，第一次撞上就终止整轮。
+ *
+ * ## 这个函数**只决定两件事**：argv 包不包、归因材料是什么
+ *
+ * 它刻意不启动进程、不碰环境表、不碰超时与输出上限——那些由调用方在本函数之外
+ * **一处**施加，两条分支到那里合流。这不是随手选的形状，是唯一挡得住漂移的形状：
+ * 两条路各写一份启动代码，超时与输出上限会各自漂移，而**那种漂移没有任何测试会红**。
+ *
+ * 上游（`@deepseek-ai/dsh-sandbox-windows-acl` 所在的那个仓）用继承拿到同一件事：
+ * 不受限那条走 `super.run(spec)`，受限那条走 `this.runArgv(spec, confined.argv)`，
+ * 底下是同一个 spec、同一套限额。机制不同，性质一样。
+ *
+ * ## 三条不许跟着一起放开的东西
+ *
+ *  - **超时与输出上限照旧**：它们与沙箱无关，是「别让一条 `yes` 吃光内存 / 别让一条
+ *    命令挂死整轮」。合流之后统一施加，因此这里根本没有放开它们的口子。
+ *  - **环境表不随模式变**：不受限那条拿到的就是装配点给的那一张，一个键都不多。
+ *    这一条最容易被想反——「都完全访问了还挡什么」。挡的是**凭证**
+ *    （`TOPOS_MODEL_API_KEY` 一类真的躺在宿主环境里），而模型能把它发到哪儿，在不受限
+ *    这一档只会更宽不会更窄：三个后端本来就都不限制出网，不受限连文件边界都没有。
+ *    至于那张表**该怎么造**（`buildAgentProcessEnv` 已经改成擦除式：整份宿主环境
+ *    减去像凭证的键名与自家 `TOPOS_*` 前缀），是另一件事、另一刀——它对三档一视同仁，
+ *    不归本分支管。这里要守的只有「同一次装配给出的表，不因模式而不同」。
+ *  - **`checkEnforcement` 不适用，不是被跳过**：要核对的是「后端报告的完整性」，
+ *    而这条路上没有后端、没有报告。要求 `full` 的部署不该因此在用户显式选择的完全
+ *    访问下一条命令都跑不了——那正是本轮修的这个 bug 的另一种形态。
+ *
+ * ## 这里**没有**新增第二层告警
+ *
+ * 「这一轮不受限」由宿主逐次留痕（`run-driver.ts` 的 `RUN_UNCONFINED`），每次运行
+ * 一条 warn 帧。工具再补一条只会让同一件事在转录里出现两遍，而重复的告警会被读者
+ * 学会忽略——那比只说一遍更糟。
+ *
+ * 上游在**结果**上盖一个 `sandbox: { mode, denied: false }` 的结构化留痕（注意它那条
+ * 路上同样**没有** `enforcement` 字段——没有后端就报不出完整性，与 {@link ExecutionOrigin}
+ * 收窄的理由一字不差）。我们没有照抄：`ToolResult` 上没有这个字段，加一个是协议改动
+ * （得抬次版本），而它要表达的事实这条链上已经有了——`policy.mode` 与那条逐次的帧。
+ */
+function planLaunch(
+  argv: readonly string[],
+  policy: ToolContext['policy'],
+  sandbox: SandboxSeam,
+  required: SandboxEnforcement,
+): LaunchPlan {
+  /*
+   * 判据用 `isUnrestricted`，不在这里再写一次 `mode === 'danger-full-access'`。
+   *
+   * 那个函数的文档里写的就是这条分支（「调用方据此走显式分支直接启动原命令行」），
+   * 可它在本次改动之前**全仓零个产线调用者**——为一条从来没写出来的分支准备的谓词，
+   * 正是这个 bug 留下的痕迹。
+   */
+  if (isUnrestricted(policy)) {
+    return { kind: 'launch', argv, origin: UNCONFINED_ORIGIN };
+  }
+  let confined: ConfinedArgv;
+  try {
+    confined = sandbox.confine(argv, assertConfinedPolicy(policy));
+  } catch (error) {
+    return { kind: 'rejected', result: sandboxErrorResult(error) };
+  }
+  // **核对必须发生在启动之前**（tasks 5.10）：核对发生在启动之后就什么都没挡住。
+  const insufficient = checkEnforcement(confined, required);
+  if (insufficient !== undefined) {
+    return { kind: 'rejected', result: insufficient };
+  }
+  return { kind: 'launch', argv: confined.argv, origin: confined };
 }
 
 /** 退出码在**第一行**，且信号、超时、输出上限三种「不是普通退出」的情形都写明。 */
@@ -171,30 +420,87 @@ function headerOf(observed: ProcessRunResult): string {
   return parts.join('；');
 }
 
+/**
+ * 这次失败是不是「只读运行里的一次写入尝试」。
+ *
+ * **判据是两个已有的结构化事实的合取，一个字的命令文本分析都没有**（`topos-sandbox` D1
+ * 与本文件顶部第四条）：
+ *
+ *  > 沙箱**自己**报的 `denied` 判决（后端声明的拒绝方言，`exec/classify.ts`）
+ *  > **且** 这次运行的模式不允许写（`guard.ts` 的 `allowsWrite`，与 `Write`/`Edit`
+ *  > 那道闸同一个判据）。
+ *
+ * ## 为什么必须是合取
+ *
+ * 只看模式：只读运行里一次红测试、一次编译报错同样是非零退出，把它们也说成"只读"，
+ * 模型会去要一个它根本不需要的权限，而它真正该做的是读那条报错。更糟的是死路刹车
+ * （`loop/failure.ts`）按码计数——三次红测试就会把运行掐掉。
+ *
+ * 只看 `denied`：可写运行里被拦下的动作（出网、某个受限的系统调用）与只读无关，
+ * 那时说"这次运行是只读的"是一句假话。
+ *
+ * ## 它**不保证拦得住**，只保证拦住之后说得清
+ *
+ * 沙箱缺席、拒绝方言不匹配、或者边界被放宽时，这里一个字都不会说——那一半靠系统
+ * 提示词里那句「本次运行是只读的」（`prompts/41-mode.md`）。两层是互补的，
+ * 不是同一层的两份实现。
+ */
+function deniedByReadOnly(
+  observed: ProcessRunResult,
+  origin: ExecutionOrigin,
+  policy: ToolContext['policy'],
+): boolean {
+  return !allowsWrite(policy.mode) && classifyExecution(observed, origin).verdict === 'denied';
+}
+
 function verdictCode(
   observed: ProcessRunResult,
-  confined: ConfinedArgv,
+  origin: ExecutionOrigin,
+  policy: ToolContext['policy'],
 ): ToolErrorCode | undefined {
   if (observed.spawnError !== undefined) {
     return 'launch-failed';
   }
   // 运行器失败优先于一切：命令根本没执行，与「命令失败了」正交（`exec/classify.ts`）。
-  if (classifyExecution(observed, confined).verdict === 'runner-failure') {
+  if (classifyExecution(observed, origin).verdict === 'runner-failure') {
     return 'sandbox-runner-failure';
   }
   if (observed.timedOut) {
     return 'timeout';
   }
-  return observed.exitCode === 0 ? undefined : 'command-failed';
+  if (observed.exitCode === 0) {
+    return undefined;
+  }
+  /*
+   * **排在 `command-failed` 之前，排在超时之后。**
+   *
+   * 超时说的是"进程被我们收走了"，那是关于执行本身的事实，比"为什么被拦"更靠前；
+   * 而 `command-failed` 是兜底档——只读那一档比它具体，具体的必须先说话。
+   */
+  return deniedByReadOnly(observed, origin, policy) ? 'read-only-mode' : 'command-failed';
 }
 
-function bodyOf(observed: ProcessRunResult, confined: ConfinedArgv): string {
+function bodyOf(
+  observed: ProcessRunResult,
+  origin: ExecutionOrigin,
+  policy: ToolContext['policy'],
+): string {
   const sections = [headerOf(observed)];
   if (observed.spawnError !== undefined) {
     sections.push(`进程未能启动：${observed.spawnError}`);
   }
-  if (classifyExecution(observed, confined).verdict === 'denied') {
-    sections.push(`沙箱拦下了这条命令的某个动作（后端 ${confined.backend}）。`);
+  if (classifyExecution(observed, origin).verdict === 'denied') {
+    /*
+     * 只读那一档换一段**说得出「别再试了」**的话。从前这里只有一句
+     * 「沙箱拦下了这条命令的某个动作」——它读起来完全可以是路径不对或权限没配好，
+     * 而那正是实测事故里模型换了十几种写法的原因。措辞与 `Write` / `Edit`
+     * 同一份出处（`guard.ts`），两条路不许各说各的。
+     */
+    sections.push(
+      deniedByReadOnly(observed, origin, policy)
+        ? readOnlyDenialMessage(policy.mode, origin.backend)
+        : `沙箱拦下了这条命令的某个动作（后端 ${origin.backend}）。`,
+    );
   }
   if (observed.stdout !== '') {
     sections.push(`--- 标准输出 ---\n${observed.stdout}`);
@@ -203,6 +509,21 @@ function bodyOf(observed: ProcessRunResult, confined: ConfinedArgv): string {
     sections.push(`--- 标准错误 ---\n${observed.stderr}`);
   }
   return sections.join('\n');
+}
+
+/**
+ * 后台起完之后回给模型的那段话。
+ *
+ * **必须带上下一步怎么做**：只回一个 id，模型会以为这条命令的输出就此没有下文，
+ * 于是要么再跑一次前台版（然后超时），要么当场宣布做完了。
+ */
+function backgroundBodyOf(id: string, dialect: Dialect): string {
+  return (
+    `已在后台启动，进程 id 是 ${id}。它**活过本轮**，不随这一轮结束被收走。\n` +
+    `读它自上次以来的新增输出：BackgroundOutput（id 传 ${id}）。\n` +
+    `不用了就收走它：BackgroundKill（id 传 ${id}）。\n` +
+    `注意 ${dialect.name} 每次调用都是全新进程，后台这条也一样——它的 cwd 与变量不影响别的调用。`
+  );
 }
 
 function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
@@ -220,9 +541,11 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
   const ceiling = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
 
+  const background = options.background;
+
   return {
     description: dialect.description,
-    inputSchema: schemaOf(dialect),
+    inputSchema: schemaOf(dialect, background !== undefined),
     name: dialect.name,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
       const command = stringField(input, 'command');
@@ -236,39 +559,63 @@ function createCommandTool(dialect: Dialect, options: BashToolOptions): Tool {
           ? Math.min(asked, ceiling)
           : ceiling;
 
-      let confined: ConfinedArgv;
-      try {
-        // `danger-full-access` 在这里被挡下：绕过必须是调用方的显式分支，
-        // 不是本工具的一种模式（`topos-sandbox` D2）。
-        const policy = assertConfinedPolicy(context.policy);
-        confined = options.sandbox.confine([...shell, command], policy);
-      } catch (error) {
-        return sandboxErrorResult(error);
+      /*
+       * 受限与不受限在这里分岔（见 {@link planLaunch}）。前奏与命令**同处一个 argv
+       * 元素**：`-Command` 之后的多个 token 由 PowerShell 自己按空格拼回去，拼法与
+       * 引号处理都不在我们手上。
+       */
+      const plan = planLaunch(
+        [...shell, dialect.commandPrelude + command],
+        context.policy,
+        options.sandbox,
+        required,
+      );
+      if (plan.kind === 'rejected') {
+        return plan.result;
       }
 
-      // **核对必须发生在启动之前**（tasks 5.10）：核对发生在启动之后就什么都没挡住。
-      const insufficient = checkEnforcement(confined, required);
-      if (insufficient !== undefined) {
-        return insufficient;
+      /*
+       * **后台在这里分岔，而且是在 {@link planLaunch} 之后。**
+       *
+       * 位置不是随手选的：包不包 argv、完整性够不够，两条路必须由**同一段**代码回答。
+       * 分岔提前到计划之前的话，「后台起的服务绕过了沙箱」这种事不会有任何一条用例
+       * 变红——它看起来只是少了一次 `confine` 调用。
+       *
+       * 分岔之后**刻意不合流**：长驻进程的超时与输出上限与前台是两套语义（前台撞上限
+       * 杀进程是对的，对一个服务却是一次停机），那两个数因此归注册表管，本工具一个都
+       * 不往下传。
+       */
+      if (background !== undefined && fieldOf(input, BACKGROUND_FIELD) === true) {
+        const started = background.start({
+          command,
+          runner: options.runner,
+          request: { argv: plan.argv, cwd: context.policy.workspaceRoot, env },
+        });
+        return { ok: true, output: backgroundBodyOf(started.id, dialect) };
       }
 
-      // 有上报通道才要回调：宿主不看进度时，端口那边连一次多余的解码都不做。
+      /*
+       * **两条分支到这里合流**：cwd、环境表、超时、输出上限、进度回调一个都不分叉。
+       * 「不进沙箱」放开的只有沙箱那一层，与它无关的约束照旧。
+       *
+       * 有上报通道才要回调：宿主不看进度时，端口那边连一次多余的解码都不做。
+       */
       const observed = await options.runner.run({
-        argv: confined.argv,
+        argv: plan.argv,
         cwd: context.policy.workspaceRoot,
         env,
         maxOutputBytes,
         timeoutMs,
         ...(context.progress === undefined ? {} : { onOutput: context.progress }),
       });
-      const code = verdictCode(observed, confined);
+      const code = verdictCode(observed, plan.origin, context.policy);
       // 输出原样返回：截断是 `tools.post-execute` 上那条策略的事，工具不参与
       // （`context/spill-policy.ts`）。工具自己截一道，卸载策略就卸不干净。
       return {
         ...(code === undefined ? {} : { code }),
         exitCode: observed.exitCode,
         ok: code === undefined,
-        output: bodyOf(observed, confined),
+        output: bodyOf(observed, plan.origin, context.policy),
       };
     },
   };

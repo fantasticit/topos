@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Button, Form, Input, Modal, Select, Tag, Tooltip } from 'antd';
-import { Eye, Pencil, Plus, X } from 'lucide-react';
+import { Pencil, Plus, X } from 'lucide-react';
 
 import type { ListedModel } from './live-state.js';
 import {
   DEFAULT_PROVIDER_ID,
   MODEL_CONFIG_KEY,
+  baseUrlProblemOf,
   profileDraftOf,
   providerGroups,
   providerOf,
@@ -17,15 +18,17 @@ export function ModelCenter(props: {
   /** 这一刻在用的那个档案。**不给即不标**——猜一个"当前"比不标更糟。 */
   currentModelId?: string | null | undefined;
   onSaveModel?: (draft: Record<string, unknown>) => void;
-  /** 当前指定给**看图**用的那个档案。`null`/缺省 = 没配过。 */
-  visionId?: string | null | undefined;
-  /**
-   * 指定（或取消指定）视觉模型。**不给即不摆这个入口**。
+  /*
+   * **这里从前还有四个 prop：`visionId` / `onPickVision` / `imageGenId` /
+   * `onPickImageGen`。它们没了。**
    *
-   * 为什么它不跟着主力模型走：看图是另一次外发——把哪张截图发给谁，是用户要点头的事。
-   * 替他默认一个端点，等于替他同意了一次他没同意的外发。
+   * 那四个把「哪一块能力用哪个模型」画成了**模型档案的属性**（每张卡两枚图标、
+   * 两个徽章），而它其实是某一块能力的选择。后果有两层：这一页要认识每一块用模型的
+   * 能力（再来一块就再加两个 prop），而用户要在两个页面之间来回——能力的开关在
+   * 「插件」页，能力用哪个模型在这里。
+   *
+   * 现在那条指派住在「插件」页上那一块自己的卡片里（`CapabilityPane`）。
    */
-  onPickVision?: ((profileId: string | null) => void) | undefined;
 }) {
   /**
    * 编辑器当前在改哪一条。`null` 即新增，`undefined` 即没开。
@@ -83,11 +86,6 @@ export function ModelCenter(props: {
                         使用中
                       </span>
                     ) : null}
-                    {props.visionId === profile.id ? (
-                      <span className={styles.badge} data-tone="violet">
-                        看图用它
-                      </span>
-                    ) : null}
                   </div>
                   <div className={styles.itemMeta}>
                     <span className={styles.model}>{profile.model}</span>
@@ -101,25 +99,6 @@ export function ModelCenter(props: {
                  * 一张卡看起来像两个主操作，而卡片真正要说的是"这个档案是什么"。
                  */}
                 <div className={styles.itemActions}>
-                  {props.onPickVision === undefined ? null : (
-                    <Tooltip
-                      title={props.visionId === profile.id ? '取消视觉模型' : '设为视觉模型'}
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        className={styles.iconAction ?? ''}
-                        data-model-vision={profile.id}
-                        data-vision-current={String(props.visionId === profile.id)}
-                        aria-label={props.visionId === profile.id ? '取消视觉模型' : '设为视觉模型'}
-                        icon={<Eye size={15} />}
-                        onClick={() => {
-                          // 点当前那个就是取消：否则用户没有回头路。
-                          props.onPickVision?.(props.visionId === profile.id ? null : profile.id);
-                        }}
-                      />
-                    </Tooltip>
-                  )}
                   <Tooltip title="修改">
                     <Button
                       type="text"
@@ -179,18 +158,53 @@ function providerIdOf(profile: ListedModel | undefined): string {
 /**
  * 界面**不编辑、但必须原样带回去**的那几项。
  *
- * `ModelProfile` 上有 `fillUsage` / `contextWindow` / `usageScope`，而这张表单只管
- * 提供方、模型名、端点、密钥。`upsertModelProfile` 是整条替换——不带回去，一次
- * "改个密钥"就把用户手配的东西全清了，而屏幕上没有任何区别。
+ * `ModelProfile` 上有 `fillUsage` / `usageScope`，而这张表单不管它们。
+ * `upsertModelProfile` 是整条替换——不带回去，一次"改个密钥"就把用户手配的东西
+ * 全清了，而屏幕上没有任何区别。
+ *
+ * **`contextWindow` 与 `rpmLimit` 都不在这份名单里**：它们现在是表单里真正的两格，
+ * 由 `positiveIntDraft` 出值。留在这里的话，用户清空那一格之后旧值会被原样带回去，
+ * 于是"取消配置"这件事永远做不到。
  *
  * `fresh` 恒发 `fillUsage: []`，所以这里要**排在它后面**覆盖掉。
  */
 function carriedOver(initial: ListedModel): Record<string, unknown> {
   return {
     ...(initial.fillUsage === undefined ? {} : { fillUsage: initial.fillUsage }),
-    ...(initial.contextWindow === undefined ? {} : { contextWindow: initial.contextWindow }),
     ...(initial.usageScope === undefined ? {} : { usageScope: initial.usageScope }),
   };
+}
+
+/**
+ * 输入框里那串字符该变成档案里的什么。
+ *
+ * 三种结局分得很开：**空 = 没配过**（字段整个不发，那正是今天所有档案的形态，
+ * 也是运行时「整块不装」的入口）；**正整数 = 配了**；**其余 = 拦住**。
+ *
+ * 拦在这里而不是等控制面拒：那边确实会回 `INVALID_PARAMS`，但用户拿到的是一条
+ * 与他刚做的事毫无联系的报错，而这一格自己就判得出来。发一个 `0` 出去更糟——
+ * core 对非正整数的上限是**装配期抛**，那会把此后每一次运行都带走。
+ *
+ * 上下文窗口与 RPM 额度**共用这一份判定**：两格的三种结局逐条同义，各写一份的话
+ * 迟早分叉，而分叉的那一天没有任何地方会说——只是其中一格开始收下 `0`。
+ * 差别只有量纲那一个词，所以它是参数。
+ */
+function positiveIntDraft(
+  raw: string,
+  unit: string,
+): {
+  readonly value?: number | undefined;
+  readonly problem?: string | undefined;
+} {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return {};
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return { problem: `请输入正整数${unit}；留空表示不配置。` };
+  }
+  return { value: parsed };
 }
 
 /** 显示名跟着模型名走；模型名没改就保留原来那个（用户可能手改过它）。 */
@@ -215,8 +229,18 @@ function ModelEditor(props: {
   const [baseUrl, setBaseUrl] = useState(
     initial?.baseUrl ?? providerOf(DEFAULT_PROVIDER_ID).baseUrl,
   );
+  const [contextWindow, setContextWindow] = useState(
+    initial?.contextWindow === undefined ? '' : String(initial.contextWindow),
+  );
+  const [rpmLimit, setRpmLimit] = useState(
+    initial?.rpmLimit === undefined ? '' : String(initial.rpmLimit),
+  );
   const provider = providerOf(providerId);
   const fresh = profileDraftOf({ providerId, model, apiKey, baseUrl });
+  // 判的是**最终会存下去的那个地址**（预设提供商用它自己的），不是输入框里的字符串。
+  const urlProblem = baseUrlProblemOf(fresh.baseUrl);
+  const windowDraft = positiveIntDraft(contextWindow, ' token 数');
+  const rpmDraft = positiveIntDraft(rpmLimit, '（每分钟请求数）');
   /*
    * **改的时候 id 不动。**
    *
@@ -235,11 +259,19 @@ function ModelEditor(props: {
           id: initial.id,
           displayName: displayNameOf(fresh, initial),
           // **界面不认识的字段原样带回去**：`upsertModelProfile` 是整条替换，
-          // 漏掉它们就等于一次"改个密钥"把用户手配的补零字段与上下文窗口清空。
+          // 漏掉它们就等于一次"改个密钥"把用户手配的补零字段清空。
           ...carriedOver(initial),
         };
   if (initial !== undefined && apiKey.trim() === '') {
     delete draft.apiKey;
+  }
+  // 空 = 没配过，字段整个不发。发一个 `0` 或 `NaN` 出去，运行时那一整块要么装不上，
+  // 要么在装配期抛——两种都是"看着配好了、实则更糟"。
+  if (windowDraft.value !== undefined) {
+    draft.contextWindow = windowDraft.value;
+  }
+  if (rpmDraft.value !== undefined) {
+    draft.rpmLimit = rpmDraft.value;
   }
   return (
     <Modal open={props.open} footer={null} closable={false} width={520} centered destroyOnHidden>
@@ -277,7 +309,17 @@ function ModelEditor(props: {
             />
           </Form.Item>
           {provider.id === 'custom' ? (
-            <Form.Item label="端点">
+            /*
+             * **地址不对当场说出来**，不要等到第一次发请求。此前只判空串，于是
+             * `api.example` 这类非空但解析不了的写法一路存进配置，直到发请求时
+             * 才炸成一条光秃秃的 `Invalid URL`——不说是哪个字段、哪个档案。
+             */
+            <Form.Item
+              label="端点"
+              {...(urlProblem === undefined
+                ? {}
+                : { validateStatus: 'error' as const, help: urlProblem })}
+            >
               <Input
                 data-model-base-url="true"
                 value={baseUrl}
@@ -294,7 +336,7 @@ function ModelEditor(props: {
             <Input.Password
               data-model-key="true"
               value={apiKey}
-              placeholder="输入你的 API Key"
+              placeholder="输入 API Key"
               onChange={(event) => {
                 setApiKey(event.target.value);
               }}
@@ -309,6 +351,56 @@ function ModelEditor(props: {
               }}
             />
           </Form.Item>
+          {/*
+           * **上下文窗口只能用户填。**
+           *
+           * 兼容端点既不在请求前告知窗口大小，也不随响应回传；运行时也刻意不内置
+           * 「模型名 → 上限」表——那种表换模型时会静默过期，而一个过期的上限比
+           * 没有上限更危险（照着它压缩，压掉的是真内容）。
+           *
+           * 说明文字要说清**填了会发生什么**：只有提醒，历史一个字不动。
+           * 压缩会改写模型看到的对话，那不能靠一格输入框顺手打开。
+           */}
+          <Form.Item
+            label="上下文窗口（token）"
+            extra="请参考文档手动设置。配置后将在接近上限时提示收尾，避免会话中断；留空则不限制。默认仅预警，不修改对话历史"
+            {...(windowDraft.problem === undefined
+              ? {}
+              : { validateStatus: 'error' as const, help: windowDraft.problem })}
+          >
+            <Input
+              data-model-context-window="true"
+              value={contextWindow}
+              placeholder="留空表示不限制，例如 128000"
+              onChange={(event) => {
+                setContextWindow(event.target.value);
+              }}
+            />
+          </Form.Item>
+          {/*
+           * **每分钟请求数同样只能用户填。**
+           *
+           * 端点不在响应里回传自己的额度，而额度还随套餐变；猜一张表出来，换个套餐
+           * 那天它会静默过期。填了之后，模型请求发出前先排队——**排队不是退避**：
+           * 撞了再退的话，并发的子代理各退各的，谁也不知道另外几个也在占同一份额度，
+           * 于是一起退、一起冲、再一起撞（那正是 `used: 31` 的形状）。
+           */}
+          <Form.Item
+            label="每分钟请求数上限"
+            extra="请填入每分钟请求上限。设置后请求将排队发出，由团队成员共享额度；留空则不限流，触发上限时将自动重试"
+            {...(rpmDraft.problem === undefined
+              ? {}
+              : { validateStatus: 'error' as const, help: rpmDraft.problem })}
+          >
+            <Input
+              data-model-rpm-limit="true"
+              value={rpmLimit}
+              placeholder="留空表示不限流，例如 15"
+              onChange={(event) => {
+                setRpmLimit(event.target.value);
+              }}
+            />
+          </Form.Item>
           <input type="hidden" data-model-id="true" value={String(draft.id)} readOnly />
           <div className={styles.actions}>
             <Button data-model-editor-cancel="true" onClick={props.onClose}>
@@ -317,7 +409,12 @@ function ModelEditor(props: {
             <Button
               type="primary"
               data-model-save="true"
-              disabled={model.trim() === '' || draft.baseUrl === ''}
+              disabled={
+                model.trim() === '' ||
+                urlProblem !== undefined ||
+                windowDraft.problem !== undefined ||
+                rpmDraft.problem !== undefined
+              }
               onClick={() => {
                 props.onSave({ ...draft });
               }}

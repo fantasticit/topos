@@ -37,7 +37,7 @@ export function SubmitError(props: SubmitErrorProps) {
       data-host-error="true"
       {...(locked ? { 'data-session-locked': 'true' } : {})}
       // antd 6 把 `message` 废弃成了 `title`（跑测试时它每次都在刷弃用警告）。
-      title={locked ? '这个对话正在另一个 Topos 窗口里进行。' : props.message}
+      title={locked ? '该会话已在另一个 Topos 窗口中打开。' : props.message}
       description={locked ? <LockedDetail message={props.message} /> : undefined}
       {...(locked && props.onTakeover !== undefined
         ? { action: <TakeoverButton key={props.message} onTakeover={props.onTakeover} /> }
@@ -58,7 +58,9 @@ export function SubmitError(props: SubmitErrorProps) {
 function LockedDetail(props: { message: string }) {
   return (
     <>
-      <div>关掉那个窗口再发，或者强制接管——接管之后另一端再发的话会写进同一份记录。</div>
+      <div>
+        请关闭该窗口后重新发送，或强制接管本会话；接管后，另一端再发送的内容会写入同一份记录。
+      </div>
       <div className={styles.submitErrorRaw ?? ''}>{props.message}</div>
     </>
   );

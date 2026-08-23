@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createPromptSource } from '@/prompt';
+import { CORE_ORIGIN, createPromptSource } from '@/prompt';
 import { createNodePromptFileSystem, createNodePromptWatcher } from '@/node/prompt-fs';
 
 import { captureAsyncError, writeUntilObserved } from './support';
@@ -54,7 +54,7 @@ describe('Node 提示词文件端口', () => {
   it('接上真实目录即可装配出提示词', async () => {
     const source = createPromptSource({
       fs: createNodePromptFileSystem(),
-      dirs: [{ dir: root }],
+      dirs: [{ dir: root, origin: CORE_ORIGIN }],
     });
 
     expect((await source.assemble()).text).toBe('你是一个通用 agent。');
@@ -94,7 +94,7 @@ describe('Node 提示词监听端口', () => {
   it('接上真实监听后改 md，下一次装配拿到的是新正文', async () => {
     const source = createPromptSource({
       fs: createNodePromptFileSystem(),
-      dirs: [{ dir: root }],
+      dirs: [{ dir: root, origin: CORE_ORIGIN }],
       watcher: createNodePromptWatcher(),
     });
 

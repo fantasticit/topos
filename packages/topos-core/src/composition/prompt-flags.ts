@@ -1,3 +1,6 @@
+import type { SandboxMode } from '../exec/sandbox.js';
+import { allowsWrite } from '../tools/guard.js';
+
 /**
  * 能力 → 提示词装配标志的**唯一**翻译处。
  *
@@ -5,18 +8,29 @@
  * **覆盖全集**的对象：装了的为真，没装的显式为假。漏一个，对应那一节整节装配失败。
  *
  * 标志之间的蕴含关系也只在这里保证——提示词文件是数据，不该写 `work && approval`。
+ *
+ * ## 外置的能力块**不在这张表里**
+ *
+ * 它们把自己的标志经 `promptContext.flags` 递进来（`assembleAgentPrompt` 的
+ * `extraFlags`）。**留在这里反而是错的**：`assembleAgentPrompt` 里核心标志压过
+ * 附加标志，于是一个已经搬走的块留在这张表里，它的判定恒为假且**压掉**插件自己给的
+ * 那个真值——现象是"装了插件，提示词里那一节永远不出现"，而没有任何一处报错。
+ * 流程（`workflow`）、记忆（`memory`）、压缩（`compaction`）、工作项（`work`）、
+ * 审批（`approval`）、子代理（`subagent`）、团队（`team` / `teamAdmin`）、
+ * 产物（`artifacts`）、技能（`skills`）搬出去时都是照这条把自己那一行删掉的。
+ *
+ * ## 这张表曾经空了，现在有一个
+ *
+ * 能力块搬走之后，core 自己的 `prompts/` 下一度没有任何一个带 `when` 的节。
+ * `readOnly` 是收缩到底之后**长回来的第一个**，而它长在 core 是对的：
+ * 沙箱模式不是任何能力块的概念，它是**运行本身的属性**（`resolveSandboxPolicy`
+ * 解析出来的那个值），而且用户直接对话的那个 agent 与派出去的子代理同样会撞上它。
+ * 放进任何一个插件，一台没装那个插件的机器上只读运行就不再说话了。
+ *
+ * 闭集的判据一字未改（"core 自己 `prompts/` 里用到的那些"），
+ * 由 `test/composition/prompt-flag-parity.test.ts` 逐字比对。
  */
-export const PROMPT_FLAG_NAMES = [
-  'work',
-  'approval',
-  'skills',
-  'workflow',
-  'artifacts',
-  'subagent',
-  'compaction',
-  'memory',
-  'team',
-] as const;
+export const PROMPT_FLAG_NAMES = ['readOnly'] as const;
 
 export type PromptFlagName = (typeof PROMPT_FLAG_NAMES)[number];
 
@@ -24,51 +38,38 @@ export type PromptFlagName = (typeof PROMPT_FLAG_NAMES)[number];
 export type PromptFlags = Record<PromptFlagName, boolean>;
 
 /**
- * 翻译入参。字段与 `AgentConfig` / `ToolSuiteConfig` 同名同义，
- * 抽成窄接口是为了让本函数不必拖进整份运行配置。
+ * 翻译入参。字段与 `AgentConfig` / `ToolSuiteConfig` 同名同义，抽成窄接口是为了让
+ * 本函数不必拖进整份运行配置。
  */
 export interface PromptCapabilityConfig {
-  readonly work?: unknown;
-  readonly permission?: unknown;
-  readonly ask?: unknown;
   readonly tools?: readonly { readonly name: string }[] | undefined;
   readonly extraTools?: readonly { readonly name: string }[] | undefined;
-  readonly workflow?: unknown;
-  readonly artifactTools?: boolean | undefined;
-  readonly subagent?: unknown;
-  readonly context?: { readonly mode: string } | undefined;
-  readonly memory?: unknown;
-  readonly team?: unknown;
-}
-
-function hasNamedTool(config: PromptCapabilityConfig, name: string): boolean {
-  if (config.tools === undefined) {
-    // 内置表含 Skill；宿主整体替换后，只认表里真有这个名字。
-    return name === 'Skill' || (config.extraTools ?? []).some((tool) => tool.name === name);
-  }
-  return [...config.tools, ...(config.extraTools ?? [])].some((tool) => tool.name === name);
+  /**
+   * **已经解析过的**沙箱模式（`ToolSuite.policy.mode`），不是 `AgentConfig` 上那三个
+   * 原始字段中的任何一个。
+   *
+   * 必须是解析后的那个值：优先级是 `approvedMode > sessionMode > deploymentMode`，
+   * 拿其中任何一档去判，都会在另外两档有值时说出与真实边界相反的话。
+   *
+   * **可缺省，缺省即不表态**（`readOnly: false`）。理由不是图省事：这个标志决定的是
+   * "要不要多说一句话"，而不是"允不允许写"——真正的闸在 `guardWriteMode`，它没有
+   * 缺省、也不看这里。缺省成真会让每一个不传模式的调用方（今天全是用例）都收到一段
+   * 关于自己没有的限制的提示词，那才是骗模型。
+   */
+  readonly mode?: SandboxMode | undefined;
 }
 
 /**
  * 把本次运行装了哪些能力翻译成装配标志。
  *
- * **此处是唯一判定**：任何第二份「if 装了 work 则 flags.work = true」都会与这里漂移。
+ * **此处是唯一判定**：任何第二份「if 装了 X 则 flags.X = true」都会与这里漂移。
+ *
+ * `readOnly` 刻意**不自己写判据**，而是问 `tools/guard.ts` 的 `allowsWrite`——
+ * 那正是把 `Write` / `Edit` 拒掉的同一个谓词。提示词说的与闸真正做的必须永远一致：
+ * 各写一份的话，往 `WRITE_ALLOWING_MODES` 里加一个模式就会得到一段说"你写不了"
+ * 却其实写得了的提示词，而没有任何一处会报错
+ * （`test/composition/read-only-prompt.test.ts` 按模式全集比对这一条）。
  */
 export function promptFlagsOf(config: PromptCapabilityConfig): PromptFlags {
-  const work = config.work !== undefined;
-  return {
-    work,
-    approval: work && (config.permission !== undefined || config.ask !== undefined),
-    skills: hasNamedTool(config, 'Skill'),
-    workflow: work && config.workflow !== undefined,
-    artifacts: config.artifactTools !== false,
-    subagent: config.subagent !== undefined,
-    compaction: config.context?.mode === 'auto',
-    // 记忆此前不在这张表里：工具装上了，而提示词从头到尾没提过"你有记忆"。
-    // 模型只有在扫工具表时才可能注意到它——实测的后果是它转头用 `Write`
-    // 把该记住的事写进了工作区的一个文件。
-    memory: config.memory !== undefined,
-    // 团队与黑板同进同出：`teamTools` 的装配条件就是这一个（没有团队就没有黑板）。
-    team: config.team !== undefined,
-  };
+  return { readOnly: config.mode !== undefined && !allowsWrite(config.mode) };
 }

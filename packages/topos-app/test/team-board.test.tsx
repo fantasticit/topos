@@ -1,20 +1,27 @@
 /**
- * **连接器里的团队黑板是只读的。**
+ * **黑板是会话级的运行时产物，跟着这条会话选的团队走。**
  *
- * 人不能往黑板上写——那是成员之间的共享状态，写入口只在工具面。
- * 没有团队就不占页签；有团队则按主题过滤已有条目。
+ * 此前它跟着 `teams[0]` 走——工作区里登记的**第一个**团队。用户在输入框页脚选了
+ * 「乙队」，屏幕上读的却是「甲队」那块板：两块板都真实存在，都不报错，而界面上
+ * 没有任何东西说得出自己读错了人。
+ *
+ * 另一半是**什么时候再读**。成员收场时结论由运行时追加上黑板
+ * （`composition/member.ts` 的 `postToBoard`，主题就是那条工作项的标识），
+ * 那条路径上**没有 `blackboard_write` 工具调用**——只认工具行的触发器因此一次都不会响，
+ * 成员干完了而板上一直是空的。
+ *
+ * 判据落在**发出去的请求**（问的是哪个团队、带不带 `sinceSeq`）与**灌回来的状态**上，
+ * 不断言文案。
  */
-import { act, cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
-import { ConnectorsPane } from '@/AppPanes.js';
 import { initialState } from '@/app-state.js';
 import { loadWorkspaceScope } from '@/host-commands.js';
 import { emptyLive, reduceLive, type LiveAction } from '@/live-state.js';
-import type { TeamBoardData } from '@/TeamBoard.js';
-import type { TranscriptState } from '@/transcript-model.js';
+import type { TeamBoardData } from '@/team-board-data.js';
+import type { GuiRow, TranscriptState } from '@/transcript-model.js';
 import { useTeamBoardRefresh } from '@/use-team-board.js';
 
 import { createFakeHost } from './fake-host.js';
@@ -36,108 +43,119 @@ function hydrateOf(host: ReturnType<typeof createFakeHost>) {
   };
 }
 
-describe('连接器团队黑板', () => {
-  it('无团队不占页签；有团队只读且按主题过滤', async () => {
-    const user = userEvent.setup();
-    const { rerender } = render(<ConnectorsPane />);
-    expect(document.querySelector('[data-tab="teams"]')).toBeNull();
-    rerender(
-      <ConnectorsPane
-        teams={['review']}
-        board={{
-          topics: ['scope', 'risk'],
-          entries: [
-            { seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 },
-            { seq: 2, by: 'lead', topic: 'risk', content: '后写', at: 2 },
-          ],
-        }}
-      />,
-    );
-    await user.click(screen.getByRole('tab', { name: '团队' }));
-    await user.click(document.querySelector('[data-topic="scope"]')!);
-    expect(
-      [...document.querySelectorAll('[data-entry-seq]')].map((node) =>
-        node.getAttribute('data-entry-seq'),
-      ),
-    ).toEqual(['1']);
-    expect(document.querySelector('[data-entry-seq="1"]')?.getAttribute('data-entry-at')).toBe('1');
-    expect(document.querySelector('[data-board-write]')).toBeNull();
-    expect(
-      document.querySelector('#connectors textarea, [data-view="connectors"] textarea'),
-    ).toBeNull();
-  });
+describe('黑板读的是这条会话选中的团队', () => {
+  it('工作区登记了两个团队，会话选的是后一个——读的就是后一个', async () => {
+    const host = hostWithTeams(['alpha', 'beta'], 'beta');
 
-  it('team.list 成功则把名字灌进 live state', async () => {
-    const host = createFakeHost();
-    const inner = host.call.bind(host);
-    host.call = async (method, params) => {
-      if (method === 'team.list') {
-        await inner(method, params);
-        return { names: ['review', 'broken'] };
-      }
-      return inner(method, params);
-    };
-    const live = hydrateOf(host);
-
-    await loadWorkspaceScope(host, 'w1', live.dispatch);
-
-    expect(live.state.teams).toEqual(['review', 'broken']);
-    expect(host.calls.some((call) => call.method === 'team.list')).toBe(true);
-  });
-
-  it('team.list 抛错或方法不存在时团队列表是空的', async () => {
-    const missing = hydrateOf(createFakeHost());
-    await loadWorkspaceScope(missing.host, 'w1', missing.dispatch);
-    expect(missing.state.teams).toEqual([]);
-
-    const throwing = createFakeHost();
-    const inner = throwing.call.bind(throwing);
-    throwing.call = async (method, params) => {
-      if (method === 'team.list') {
-        throw new Error('NO_SUCH_METHOD');
-      }
-      return inner(method, params);
-    };
-    const failed = hydrateOf(throwing);
-    await loadWorkspaceScope(throwing, 'w1', failed.dispatch);
-    expect(failed.state.teams).toEqual([]);
-  });
-
-  it('当前会话 blackboard_write 定稿后按已有最大 seq 再读', async () => {
-    const host = hostWithBoard();
     render(
       <App
         bridge={host}
         initial={{
           ...initialState(),
-          route: 'connectors',
+          route: 'transcript',
           currentSessionId: 's1',
           workspaceId: 'w1',
         }}
       />,
     );
+
     await waitUntil(() => readsOf(host).length >= 1);
-    expect(document.querySelector('[data-tab="teams"]')).not.toBeNull();
-    expect(readsOf(host).at(-1)?.params?.sinceSeq).toBeUndefined();
-
-    host.emit({
-      type: 'frame',
-      sessionId: 's1',
-      frame: {
-        v: 1,
-        runId: 'r1',
-        seq: 10,
-        ts: 10,
-        kind: 'event',
-        event: { type: 'tool.finished', callId: 'c1', name: 'blackboard_write', status: 'ok' },
-      },
-    });
-
-    await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq === 2));
-    expect(readsOf(host).some((call) => call.params?.sinceSeq === 2)).toBe(true);
+    expect(readsOf(host).map((call) => call.params?.team)).not.toContain('alpha');
+    expect(readsOf(host).map((call) => call.params?.team)).toContain('beta');
   });
 
-  it('换会话后同 callId 的 blackboard_write 定稿仍再读', async () => {
+  it('这条会话不带团队时一次都不问，也不留着上一个团队的板', async () => {
+    const host = createFakeHost();
+    const actions: LiveAction[] = [];
+    const { rerender } = render(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcriptOf(writeRow('topos-tool-0'))}
+        board={boardOf([{ seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 }])}
+        onAction={(action) => {
+          actions.push(action);
+        }}
+      />,
+    );
+    await waitUntil(() => readsOf(host).length >= 1);
+    const before = readsOf(host).length;
+
+    await act(async () => {
+      rerender(
+        <BoardRefresh
+          bridge={host}
+          sessionId="s1"
+          workspaceId="w1"
+          team={null}
+          transcript={transcriptOf(writeRow('topos-tool-0'))}
+          board={boardOf([{ seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 }])}
+          onAction={(action) => {
+            actions.push(action);
+          }}
+        />,
+      );
+    });
+
+    expect(readsOf(host).length).toBe(before);
+    // 上一个团队那块板必须被换掉：留着它，屏幕上就是别人团里的结论。
+    expect(lastBoard(actions)?.entries).toEqual([]);
+  });
+});
+
+describe('什么时候再读一次', () => {
+  it('成员落到终态就再读一截——那条路径上根本没有写黑板的工具调用', async () => {
+    const host = createFakeHost();
+    const board = boardOf([{ seq: 4, by: 'lead', topic: 'scope', content: '先读', at: 4 }]);
+    const { rerender } = render(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcriptOf(memberRow('running'))}
+        board={board}
+      />,
+    );
+    await waitUntil(() => readsOf(host).length >= 1);
+    const before = readsOf(host).length;
+
+    rerender(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcriptOf(memberRow('completed'))}
+        board={board}
+      />,
+    );
+
+    await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq === 4));
+    expect(readsOf(host).length).toBeGreaterThan(before);
+  });
+
+  it('还在跑的成员不触发再读：那时候板上本来就还没有它的话', async () => {
+    const host = createFakeHost();
+    render(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcriptOf(memberRow('running'))}
+        board={boardOf([{ seq: 4, by: 'lead', topic: 'scope', content: '先读', at: 4 }])}
+      />,
+    );
+
+    await waitUntil(() => readsOf(host).length >= 1);
+    // 开场那一次是整块重读（不带 `sinceSeq`）；一个还在跑的成员不该再叠一次增量读。
+    expect(readsOf(host).filter((call) => call.params?.sinceSeq !== undefined)).toEqual([]);
+  });
+
+  it('换会话后同 callId 的写黑板定稿仍再读', async () => {
     const host = createFakeHost();
     const board = boardOf([
       { seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 },
@@ -148,11 +166,12 @@ describe('连接器团队黑板', () => {
         bridge={host}
         sessionId="s1"
         workspaceId="w1"
-        transcript={writeTranscript('topos-tool-0')}
+        team="review"
+        transcript={transcriptOf(writeRow('topos-tool-0'))}
         board={board}
       />,
     );
-    await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq === 2));
+    await waitUntil(() => readsOf(host).length >= 1);
     const before = readsOf(host).length;
 
     rerender(
@@ -160,13 +179,114 @@ describe('连接器团队黑板', () => {
         bridge={host}
         sessionId="s2"
         workspaceId="w1"
-        transcript={writeTranscript('topos-tool-0')}
+        team="review"
+        transcript={transcriptOf(writeRow('topos-tool-0'))}
         board={board}
       />,
     );
 
     await waitUntil(() => readsOf(host).length > before);
     expect(readsOf(host).length).toBeGreaterThan(before);
+  });
+
+  /**
+   * **一次读失败不许把那条触发器吃掉。**
+   *
+   * 增量那一支此前"先把触发器记进 `seen`、再发请求"，而 `readTeamBoard` 又把所有错误
+   * 吞成一块空板——于是板一个字没变，触发器却已经消费掉了，此后除非作用域整个换过
+   * 再也不会重拉。成员收场那一刻 sidecar 抖一下，这位成员的结论在这条会话里就永远
+   * 不出现：屏幕上是一张「已完成」但没有留言的卡，零报错。
+   */
+  it('增量读失败之后还会再拉一次——那条结论不能就这么丢了', async () => {
+    const host = createFakeHost();
+    const inner = host.call.bind(host);
+    let failures = 0;
+    host.call = async (method, params) => {
+      if (method === 'team.blackboard.read') {
+        await inner(method, params);
+        if (params?.sinceSeq === undefined) {
+          // 开场那次整块读：那时这位成员还没收场，板上还没有它的话。
+          return { topics: ['scope'], entries: [] };
+        }
+        if (failures === 0) {
+          failures += 1;
+          throw new Error('sidecar 抖了一下');
+        }
+        return {
+          topics: ['wi-77ab04'],
+          entries: [{ seq: 5, by: '阿岚', topic: 'wi-77ab04', content: '核完了', at: 5 }],
+        };
+      }
+      return inner(method, params);
+    };
+    const board = boardOf([{ seq: 4, by: 'lead', topic: 'scope', content: '先读', at: 4 }]);
+    const actions: LiveAction[] = [];
+    const view = (transcript: TranscriptState) => (
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcript}
+        board={board}
+        onAction={(action) => {
+          actions.push(action);
+        }}
+      />
+    );
+    const { rerender } = render(view(transcriptOf(memberRow('running'))));
+    await waitUntil(() => readsOf(host).length >= 1);
+
+    rerender(view(transcriptOf(memberRow('completed'))));
+    await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq !== undefined));
+    await act(async () => undefined);
+
+    // 又来一帧（流式输出时每条 delta 都是一次新的转录对象），这时该重试那次读。
+    rerender(view(transcriptOf(memberRow('completed'))));
+    await waitUntil(() => (lastBoard(actions)?.entries ?? []).some((entry) => entry.seq === 5));
+    expect(lastBoard(actions)?.entries.map((entry) => entry.seq)).toContain(5);
+  });
+
+  /**
+   * **重试不等于连珠炮。** 模型流式输出时每条 delta 都换一个转录对象，效应因此每秒
+   * 重跑几十次；在途的那次读还没回来就再发一次，等于把宿主当鼓敲。
+   */
+  it('增量读还在途中时，转录再变多少次都不重复发', async () => {
+    const host = createFakeHost();
+    const inner = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'team.blackboard.read') {
+        await inner(method, params);
+        if (params?.sinceSeq !== undefined) {
+          // 一直不回话——这一段正是"用户还在看着模型往下写"的那一段。
+          return new Promise<never>(() => undefined);
+        }
+        return { topics: [], entries: [] };
+      }
+      return inner(method, params);
+    };
+    const board = boardOf([{ seq: 4, by: 'lead', topic: 'scope', content: '先读', at: 4 }]);
+    const view = (transcript: TranscriptState) => (
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcript}
+        board={board}
+      />
+    );
+    const { rerender } = render(view(transcriptOf(memberRow('running'))));
+    await waitUntil(() => readsOf(host).length >= 1);
+    rerender(view(transcriptOf(memberRow('completed'))));
+    await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq !== undefined));
+
+    for (let index = 0; index < 5; index += 1) {
+      rerender(view(transcriptOf(memberRow('completed'))));
+      await act(async () => undefined);
+    }
+
+    expect(readsOf(host).filter((call) => call.params?.sinceSeq !== undefined)).toHaveLength(1);
   });
 
   it('工作区已切走后，在途的旧读不得揉进新黑板', async () => {
@@ -192,7 +312,8 @@ describe('连接器团队黑板', () => {
         bridge={host}
         sessionId="s1"
         workspaceId="w1"
-        transcript={writeTranscript('topos-tool-0')}
+        team="review"
+        transcript={transcriptOf(writeRow('topos-tool-0'))}
         board={boardOf([{ seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 }])}
         onAction={(action) => {
           actions.push(action);
@@ -206,7 +327,8 @@ describe('连接器团队黑板', () => {
         bridge={host}
         sessionId="s1"
         workspaceId="w2"
-        transcript={writeTranscript('topos-tool-0')}
+        team="review"
+        transcript={transcriptOf(writeRow('topos-tool-0'))}
         board={boardOf([{ seq: 5, by: 'lead', topic: 'now', content: '新空间', at: 5 }])}
         onAction={(action) => {
           actions.push(action);
@@ -228,7 +350,49 @@ describe('连接器团队黑板', () => {
   });
 });
 
-function hostWithBoard(): ReturnType<typeof createFakeHost> {
+describe('工作区打开时只灌团队清单', () => {
+  it('team.list 成功则把名字灌进 live state', async () => {
+    const host = createFakeHost();
+    const inner = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'team.list') {
+        await inner(method, params);
+        return { names: ['review', 'broken'] };
+      }
+      return inner(method, params);
+    };
+    const live = hydrateOf(host);
+
+    await loadWorkspaceScope(host, 'w1', live.dispatch);
+
+    expect(live.state.teams).toEqual(['review', 'broken']);
+    // 板不在这里读：这一层还说不出这条会话选的是谁，猜一个就是读错人。
+    expect(host.calls.some((call) => call.method === 'team.blackboard.read')).toBe(false);
+  });
+
+  it('team.list 抛错或方法不存在时团队列表是空的', async () => {
+    const missing = hydrateOf(createFakeHost());
+    await loadWorkspaceScope(missing.host, 'w1', missing.dispatch);
+    expect(missing.state.teams).toEqual([]);
+
+    const throwing = createFakeHost();
+    const inner = throwing.call.bind(throwing);
+    throwing.call = async (method, params) => {
+      if (method === 'team.list') {
+        throw new Error('NO_SUCH_METHOD');
+      }
+      return inner(method, params);
+    };
+    const failed = hydrateOf(throwing);
+    await loadWorkspaceScope(throwing, 'w1', failed.dispatch);
+    expect(failed.state.teams).toEqual([]);
+  });
+});
+
+function hostWithTeams(
+  names: readonly string[],
+  current: string,
+): ReturnType<typeof createFakeHost> {
   const host = createFakeHost();
   const inner = host.call.bind(host);
   host.call = async (method, params) => {
@@ -240,16 +404,22 @@ function hostWithBoard(): ReturnType<typeof createFakeHost> {
       return [{ sessionId: 's1', workspaceId: 'w1', phase: 'idle' }];
     }
     if (method === 'team.list') {
-      return { names: ['review'] };
+      return { names: [...names] };
+    }
+    if (method === 'team.current') {
+      return { name: current };
+    }
+    /*
+     * **`summon.current` 与 `team.current` 说的是同一件事。** 真宿主上它们读的就是
+     * 同一个字段（`session-team.ts` 那份判别联合，`team.current` 只是它在旧界面上的
+     * 投影），而看板现在收的是前者——界面上「这一段带着谁」只剩一份缓存了。
+     * 只答后者的假宿主等于造一个真宿主上不存在的状态。
+     */
+    if (method === 'summon.current') {
+      return { summoned: { kind: 'team', id: current } };
     }
     if (method === 'team.blackboard.read') {
-      return {
-        topics: ['scope', 'risk'],
-        entries: [
-          { seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 },
-          { seq: 2, by: 'lead', topic: 'risk', content: '后写', at: 2 },
-        ],
-      };
+      return { topics: [], entries: [] };
     }
     return inner(method, params);
   };
@@ -260,6 +430,7 @@ function BoardRefresh(props: {
   bridge: ReturnType<typeof createFakeHost>;
   sessionId: string;
   workspaceId: string;
+  team: string | null;
   transcript: TranscriptState;
   board: TeamBoardData;
   onAction?: (action: LiveAction) => void;
@@ -268,7 +439,7 @@ function BoardRefresh(props: {
     props.bridge,
     props.sessionId,
     props.transcript,
-    ['review'],
+    props.team,
     props.board,
     props.workspaceId,
     props.onAction ?? (() => undefined),
@@ -276,25 +447,35 @@ function BoardRefresh(props: {
   return null;
 }
 
-function writeTranscript(callId: string): TranscriptState {
+function writeRow(callId: string): GuiRow {
+  return { id: callId, kind: 'tool', name: 'blackboard_write', frozen: true, seq: 10, callId };
+}
+
+function memberRow(status: string): GuiRow {
   return {
-    rows: [
-      {
-        id: callId,
-        kind: 'tool',
-        name: 'blackboard_write',
-        frozen: true,
-        seq: 10,
-        callId,
-      },
-    ],
-    lastSeq: 10,
-    seen: new Set([10]),
+    id: 'member::阿岚::wi-77ab04',
+    kind: 'member',
+    name: '阿岚',
+    expert: 'researcher',
+    frozen: status !== 'running',
+    seq: 11,
+    status,
   };
+}
+
+function transcriptOf(...rows: readonly GuiRow[]): TranscriptState {
+  return { rows: [...rows], lastSeq: 11, seen: new Set<string>() };
 }
 
 function boardOf(entries: TeamBoardData['entries']): TeamBoardData {
   return { topics: [...new Set(entries.map((entry) => entry.topic))], entries };
+}
+
+function lastBoard(actions: readonly LiveAction[]): TeamBoardData | undefined {
+  const boards = actions.flatMap((action) =>
+    action.type === 'hydrate' && action.board !== undefined ? [action.board] : [],
+  );
+  return boards[boards.length - 1];
 }
 
 function readsOf(host: ReturnType<typeof createFakeHost>) {

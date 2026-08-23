@@ -27,7 +27,8 @@ afterEach(() => {
   root.removeAttribute('data-bg-mask');
   root.removeAttribute('data-scheme');
   root.removeAttribute('data-skin');
-  root.style.removeProperty('--bg-image');
+  root.removeAttribute('data-native-style');
+  root.style.removeProperty('background-image');
 });
 
 describe('用户皮肤接到产线', () => {
@@ -46,7 +47,7 @@ describe('用户皮肤接到产线', () => {
 
     const root = document.documentElement;
     expect([root.dataset.bgImage, root.dataset.skin]).toEqual(['on', pictured.id]);
-    expect(root.style.getPropertyValue('--bg-image')).toContain('data:image/png;base64,aa');
+    expect(root.style.backgroundImage).toContain('data:image/png;base64,aa');
     expect(document.querySelector(`[data-current-skin="${pictured.id}"]`)).not.toBeNull();
     expect(document.querySelector(`[data-skin-option="${pictured.id}"]`)).not.toBeNull();
     const preview = document.querySelector(`[data-skin-preview="${pictured.id}"]`);

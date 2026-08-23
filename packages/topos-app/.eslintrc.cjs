@@ -70,5 +70,39 @@ module.exports = {
       plugins: ['topos'],
       rules: { 'topos/no-placeholder-domain': 'error' },
     },
+    /*
+     * **样式文件也进 lint。**
+     *
+     * `rules/frontend-theming.md` 第 5 节那几条硬规则此前**一条机检都没有**——那份
+     * 文件第 6 节自陈的落地方式是「改样式的 PR 必跑」的两条 grep，全靠人记得跑。
+     * 而这一轮刚把 22 处一模一样的等宽字体栈收敛成 `--font-mono`，防它长回来的东西
+     * 同样是零。
+     *
+     * `parser` 交出的是一个**空的 `Program`**（见 `css-parser.cjs`），因此共享基座里
+     * 那些基于 AST 的规则在 `.css` 上一条都不会触发。唯一要关掉的是 `max-lines`：
+     * 它数的是行数，不看 AST，而 `tokens.css` 有八百行。
+     */
+    {
+      files: ['**/*.css'],
+      parser: require.resolve('eslint-plugin-topos/css-parser.cjs'),
+      plugins: ['topos'],
+      rules: {
+        'topos/no-raw-theme-token': [
+          'error',
+          {
+            /*
+             * **存量豁免表（ratchet，只许缩不许增）**，与 `max-lines` 那份技术债
+             * 登记表同一条规矩。
+             *
+             * `src/markdown.css` 还剩两处写死的等宽字体栈（行内代码与代码块的标题条）。
+             * 它们没在这一轮收编，是因为那个文件此刻正被另一份改动占着——**这是一条
+             * 说得出口的欠账，不是一个例外**。收编之后必须把这一行删掉。
+             */
+            allow: ['src/markdown.css'],
+          },
+        ],
+        'max-lines': 'off',
+      },
+    },
   ],
 };

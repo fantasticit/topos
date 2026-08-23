@@ -1,6 +1,7 @@
 import path from 'node:path';
 
-import { openBlackboard, type WorkspaceContext } from '@topos/core';
+import type { WorkspaceContext } from '@topos/core';
+import { openBlackboard } from '@topos/plugin-team';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';

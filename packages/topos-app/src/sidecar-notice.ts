@@ -30,10 +30,21 @@ export function sidecarNoticeOf(notice: SidecarNotice): string {
     return '';
   }
   if (notice.state === 'restarting') {
-    return `后台服务崩溃${because}，正在自动重启`;
+    return `后台服务已中断${because}，正在自动重启，请稍候`;
   }
   if (notice.state === 'failed') {
-    return `后台服务起不来${because}，请把日志发出来`;
+    /*
+     * **下一步只写他此刻真能做的那两件。**
+     *
+     * 从前这里写着「联系技术支持」，而本仓没有任何一处告诉用户支持渠道在哪——
+     * 那半句话在屏幕上是个死胡同。这一档也不能把人指去「设置 → 诊断」：自检本身
+     * 就要问后台服务，而后台服务正是起不来的那个东西。
+     *
+     * 留下的是两件在这台机器上确实做得到的事：重启，以及去看那份日志——壳把
+     * sidecar 的 stderr 逐行转进应用日志目录的 `sidecar.log`
+     * （`src-tauri/src/lib.rs` 的 `log_line`），排障时那里才有全部的行。
+     */
+    return `后台服务启动失败${because}，本次无法处理任何任务。请退出并重新打开应用；若仍未恢复，请查看应用日志目录下的 sidecar.log，其中逐行记录了后台服务每次启动与退出的原因`;
   }
   // 认不出的状态**原样带出来**。壳将来多一档时，少说一句比说错一句强，
   // 但一个字都不说就等于把一次异常吞了。

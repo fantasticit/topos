@@ -116,6 +116,55 @@ describe('装配选项确实落到请求上', () => {
     expect((missingKey as Error).message).not.toContain('baseUrl');
   });
 
+  /**
+   * **非空但解析不了的地址，此前一路放行到 SDK。**
+   *
+   * `requireConfig` 只判「是不是非空字符串」，于是 `api.example` 这种没有协议头的写法
+   * 过得去，随后 SDK 自己 `new URL()` 抛一句光秃秃的 `Invalid URL`——不说是哪个字段、
+   * 哪个档案、期望长什么样。实测就是这么现形的：用户配了一个档案，界面上一条红色的
+   * `Invalid URL`，而他无从知道该去改哪儿。
+   *
+   * 判据同时钉住**消息里要有 `baseUrl` 三个字**：只断言"抛了"的话，把它改成任何一条
+   * 别的拒绝都照样绿，而模型端点配错正是最需要说清楚的那一类。
+   */
+  it('地址非空但解析不出来时当场拒，且点名是 baseUrl 而不是抛一句 Invalid URL', () => {
+    for (const bad of ['api.example', '127.0.0.1:1234', '/v1', 'http://', '://x']) {
+      const thrown = (() => {
+        try {
+          return createOpenAITransport({ baseUrl: bad, apiKey: 'k' });
+        } catch (error: unknown) {
+          return error;
+        }
+      })();
+
+      expect(isModelError(thrown, 'MODEL_TRANSPORT_UNUSABLE'), `${bad} 应当被拒`).toBe(true);
+      expect((thrown as Error).message).toContain('baseUrl');
+    }
+  });
+
+  it('协议不是 http(s) 的一样拒——SDK 不会走那些协议，放过去只是把失败推后', () => {
+    for (const bad of ['ftp://x/v1', 'file:///tmp/v1', 'ws://127.0.0.1/v1']) {
+      const thrown = (() => {
+        try {
+          return createOpenAITransport({ baseUrl: bad, apiKey: 'k' });
+        } catch (error: unknown) {
+          return error;
+        }
+      })();
+
+      expect(isModelError(thrown, 'MODEL_TRANSPORT_UNUSABLE'), `${bad} 应当被拒`).toBe(true);
+    }
+  });
+
+  it('正常的地址照过——这条对照没有的话，上面两条在"什么都拒"时也成立', () => {
+    expect(() =>
+      createOpenAITransport({ baseUrl: 'http://127.0.0.1:1/v1', apiKey: 'k' }),
+    ).not.toThrow();
+    expect(() =>
+      createOpenAITransport({ baseUrl: 'https://127.0.0.1/v1/', apiKey: 'k' }),
+    ).not.toThrow();
+  });
+
   it('自定义请求头随每次请求发出——网关的路由头靠它', () => {
     const fetchImpl = fakeFetch([
       {

@@ -33,22 +33,27 @@ const DOMAIN_WORDS = [
   '编辑器',
 ];
 
+/**
+ * core 自己 `prompts/` 下那几份。
+ *
+ * **工作项(50) / 审批(51) / 产物(62) / 管理面(64) / 子代理(66) / 团队(68) 已经不在
+ * 这里了**：它们跟着各自的实现搬进了 `@topos/plugin-work` / `-subagent` / `-team` /
+ * `-artifact`，由各包的 `prompts.test.ts` 用同一套判据守着。留在这张表里的是
+ * **恒启用的那几节**加技能这一节能力节——那正是 core 收缩之后该有的样子。
+ */
 const MAIN_FILES = [
   '00-identity.md',
   '10-loop.md',
   '20-tools.md',
   '22-errors.md',
-  '24-work.md',
-  '25-memory.md',
-  '26-approval.md',
-  '28-skills.md',
   '29-workspace.md',
-  '30-workflow.md',
-  '32-artifacts.md',
-  '34-subagent.md',
-  '35-team.md',
-  '36-context.md',
   '40-safety.md',
+  /*
+   * **`41-mode.md` 是 core 收缩到底之后长回来的第一节能力节**，而它长在 core 是对的：
+   * 沙箱模式不是任何能力块的概念，是**运行本身的属性**。它带 `when: readOnly`，
+   * 因此下面「全集 flags 关掉之后只剩恒启用那几节」的用例里它照旧不出现。
+   */
+  '41-mode.md',
   '90-language.md',
 ];
 
@@ -57,7 +62,7 @@ async function builtinFiles(): Promise<string[]> {
   return names.filter((name) => name.endsWith('.md')).sort();
 }
 
-const CLOSED_OFF = promptFlagsOf({ tools: [], artifactTools: false });
+const CLOSED_OFF = promptFlagsOf({ tools: [] });
 
 describe('包自带的基础提示词节', () => {
   it('主目录是恒启用节加各能力节，optional 不在这份清单里', async () => {
@@ -73,7 +78,20 @@ describe('包自带的基础提示词节', () => {
       }),
     );
 
-    expect(declared).toEqual([0, 10, 20, 22, 24, 25, 26, 28, 29, 30, 32, 34, 35, 36, 40, 90]);
+    /*
+     * **要外置的能力节刻意不再与文件名前缀同调**（`topos-pluggable-core`
+     * tasks.md 的 order 映射表）：它们要变成插件贡献的节，而插件区间是 [50, 89]。
+     * 已经改过的：工作项 24→50、产物 32→62、组队 33→64、（技能 28→56 已随包搬走）
+     * 子代理 34→66、团队 35→68。文件名留在原前缀是有意的——搬家之前重命名
+     * 只会把 diff 淹掉。
+     *
+     * 留在 core 的节（identity / loop / tools / errors / approval / workspace /
+     * safety / language）一个数字都不动，因此 `26` 与 `29` 仍在安全约束节之前。
+     *
+     * 这一条因此从"顺带确认前缀与 order 一致"变成了本用例名字真正说的那件事：
+     * **前缀不参与定序**，order 只认 frontmatter。
+     */
+    expect(declared).toEqual([0, 10, 20, 22, 29, 40, 41, 90]);
   });
 
   it('安全约束节的 order 与全局约定一致，插件永远插不到它之前', async () => {
@@ -87,7 +105,11 @@ describe('包自带的基础提示词节', () => {
 
     const assembled = assemblePrompt(sections, {
       flags: CLOSED_OFF,
-      vars: { workspaceRoot: '/tmp/ws' },
+      vars: {
+        workspaceRoot: '/tmp/ws',
+        runtimeInventory: '- node：/usr/bin/node',
+        today: '2026-08-22',
+      },
     });
 
     expect(assembled.sections.map((section) => section.id)).toEqual([

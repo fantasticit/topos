@@ -10,16 +10,38 @@ import styles from './slash-picker.module.css';
 /**
  * 这一行**是谁**。专家走自己那份身份（调研员的望远镜、审阅员的核对板……），
  * 技能走一枚拼图 + 按名字定的色调——此前两类各一个灰图标，一列十几行只能读名字。
+ *
+ * 团队与转录里的 `team_start` 同色同图标（`agent-identity.ts` 的 TOOL_IDENTITY）：
+ * 「带上这个团队」与「转录里那一行召集」是同一件事的两个面，两处不同色，色调就
+ * 从索引退化成噪音。
  */
 function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
-  return kind === 'expert'
-    ? expertIdentityOf(id)
-    : { label: id, tone: toneOfName(id), icon: 'puzzle' };
+  if (kind === 'expert') {
+    return expertIdentityOf(id);
+  }
+  if (kind === 'team' || kind === 'summon-team') {
+    return { label: id, tone: 'teal', icon: 'users-round' };
+  }
+  /*
+   * **召唤得动的专家没有头像**（D3 那条文件服务推后了），落回既有那套「按名字哈希
+   * 取色 + 图标」。一个专家因为没有头像就整行不渲染，是把装饰当成了必需。
+   */
+  if (kind === 'summon-expert') {
+    return { label: id, tone: toneOfName(id), icon: 'bot' };
+  }
+  return { label: id, tone: toneOfName(id), icon: 'puzzle' };
 }
 
+/**
+ * 分区顺序**必须与 `slashPicks` 拼清单的顺序一致**：这里按 kind 分组渲染，而高亮
+ * 下标来自那个拍平的数组，两边顺序一旦错开，上下键就会跳着走。
+ */
 const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
   { kind: 'skill', name: 'skills' },
+  { kind: 'summon-expert', name: 'summon-experts' },
+  { kind: 'summon-team', name: 'summon-teams' },
   { kind: 'expert', name: 'experts' },
+  { kind: 'team', name: 'teams' },
 ];
 
 export function SlashPicker(props: {

@@ -49,7 +49,7 @@ export function skillCapsuleOf(
 
 export interface ComposerPayload {
   readonly workspaceId: string;
-  readonly sandboxMode: 'read-only' | 'workspace-write';
+  readonly sandboxMode: SandboxChoice;
   readonly text: string;
   /**
    * 这一次用哪个模型档案。**缺省表示用全局默认**。
@@ -60,10 +60,28 @@ export interface ComposerPayload {
   readonly modelProfileId?: string | undefined;
 }
 
-export const SANDBOX_CHOICES = ['read-only', 'workspace-write'] as const;
+/**
+ * 输入框那个盾牌菜单摆得出来的档位。**与宿主 `SANDBOX_OPTIONS` 同一套词。**
+ *
+ * `danger-full-access` 此前不在这里，于是运行时早就认得的那一档在桌面端**一次都
+ * 选不到**——菜单里没有、类型里没有、连 `buildPayload` 都会把它打回只读。
+ *
+ * 它进了词汇表不代表它变普通了：它**不是缺省**（`initialState` 仍是
+ * `workspace-write`），菜单里选中要再点一次确认（见 `ComposerPermission`），
+ * 而且每一次运行宿主都会在帧流里留一条告警（`RUN_UNCONFINED`）。
+ */
+export const SANDBOX_CHOICES = ['read-only', 'workspace-write', 'danger-full-access'] as const;
+export type SandboxChoice = (typeof SANDBOX_CHOICES)[number];
 
+/**
+ * 发出去之前最后过一道。
+ *
+ * **认不出来的档位夹回 `read-only`**——夹的是垃圾输入（状态被别处写坏、旧版本
+ * 存下来的串），不是某一档。判据直接拿 `SANDBOX_CHOICES`，不再手写一串等号：
+ * 手写的那一版正是漏掉新档位的地方。
+ */
 export function buildPayload(state: ComposerPayload): ComposerPayload {
-  if (state.sandboxMode === 'read-only' || state.sandboxMode === 'workspace-write') {
+  if ((SANDBOX_CHOICES as readonly string[]).includes(state.sandboxMode)) {
     return state;
   }
   return { ...state, sandboxMode: 'read-only' };

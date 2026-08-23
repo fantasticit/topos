@@ -1,4 +1,4 @@
-export const PRIMARY_NAV = ['new', 'assistant', 'library', 'catalog'] as const;
+export const PRIMARY_NAV = ['library', 'catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 export const MAIN_ROUTES = [
@@ -22,15 +22,7 @@ export function isForbiddenNav(value: string): boolean {
   return (FORBIDDEN_NAV as readonly string[]).includes(value.toLowerCase());
 }
 
-export function routeForNav(id: PrimaryNavId, currentSessionId?: string | null): MainRoute {
-  if (id === 'new') {
-    return 'launchpad';
-  }
-  if (id === 'assistant') {
-    return currentSessionId === undefined || currentSessionId === null || currentSessionId === ''
-      ? 'launchpad'
-      : 'transcript';
-  }
+export function routeForNav(id: PrimaryNavId): MainRoute {
   if (id === 'catalog') {
     return 'connectors';
   }

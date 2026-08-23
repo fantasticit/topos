@@ -85,7 +85,8 @@ async function prepare(state: RunState, turnIndex: number, cursor: TurnCursor): 
   if (isAborted(state)) {
     state.interrupted = true;
     cursor.outcome = 'stopped';
-    cursor.reason = '运行已被中止。';
+    // 与 `haltReasonOf` 同一句话：中止要说得出是谁掐的，两处口径必须一致。
+    cursor.reason = haltReasonOf(state);
     return false;
   }
   if (state.steps >= state.maxTurns) {
@@ -94,6 +95,28 @@ async function prepare(state: RunState, turnIndex: number, cursor: TurnCursor): 
     return false;
   }
   return true;
+}
+
+/**
+ * 这一步为什么停了。
+ *
+ * **中止与失败要分得开，且中止要说得出是谁掐的**：`state.failure` 为空时这里曾经
+ * 一律写「运行提前终止。」——那句话对任何一种停法都成立，因而对任何一种都没用。
+ * 而"是谁"就在中止信号的 `reason` 里，只是从来没人读过它。
+ *
+ * 信号的 `reason` 不是字符串时（`abort()` 不给值时默认是一个 `DOMException`）
+ * 只说"被中止"，不把「AbortError: This operation was aborted」当成解释——
+ * 那句话看着像原因，实际什么都没说。
+ */
+function haltReasonOf(state: RunState): string {
+  if (state.failure !== undefined) {
+    return state.failure.message;
+  }
+  if (!isAborted(state)) {
+    return '运行提前终止。';
+  }
+  const reason: unknown = state.options.signal?.reason;
+  return typeof reason === 'string' && reason.trim() !== '' ? `被中止（${reason}）` : '被中止。';
 }
 
 export async function runTurn(
@@ -118,7 +141,7 @@ export async function runTurn(
     cursor.steps += 1;
     if (step.halted) {
       cursor.outcome = 'stopped';
-      cursor.reason = state.failure?.message ?? '运行提前终止。';
+      cursor.reason = haltReasonOf(state);
       break;
     }
     if (step.owesTools) {
@@ -152,10 +175,19 @@ export async function runTurn(
     },
     async () => {},
   );
+  /*
+   * **原因要写进留痕**。这里曾经只写 `（${outcome}，${steps} 步）`，把刚算出来的
+   * `cursor.reason` 整个丢了——于是从会话日志里**没有任何办法**分辨一次
+   * 「stopped，1 步」走的是哪条路：模型调用炸了、还是被谁掐了。
+   *
+   * 用户的真实日志里有 5 个轮次是这个形态，而排查在这一步卡住：日志是唯一的证据，
+   * 它却没记下已经算出来的那句话。
+   */
+  const why = cursor.reason === undefined ? '' : `：${cursor.reason}`;
   await note(
     state,
     TURN_NOTICE_CODES.ended,
-    `轮次 ${turnIndex} 结束（${cursor.outcome}，${cursor.steps} 步）。`,
+    `轮次 ${turnIndex} 结束（${cursor.outcome}，${cursor.steps} 步）${why}`,
   );
   return record;
 }

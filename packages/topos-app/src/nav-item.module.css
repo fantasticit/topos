@@ -12,7 +12,7 @@
   border-radius: var(--radius-control);
   padding: 6px 10px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-md);
   text-align: left;
   appearance: none;
   cursor: pointer;
@@ -48,4 +48,14 @@
   height: auto;
   border-width: var(--ant-btn-border-width);
   border-style: var(--ant-btn-border-style);
+}
+
+.item:global(.ant-btn-icon-only),
+.item:global(.ant-btn-icon-only):hover,
+.item:global(.ant-btn-icon-only):active {
+  justify-content: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
 }

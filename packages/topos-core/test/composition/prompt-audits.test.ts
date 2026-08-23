@@ -4,7 +4,6 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  BUILTIN_OPTIONAL_PROMPTS_DIR,
   BUILTIN_PROMPTS_DIR,
   createProcessContext,
   openWorkspaceContext,
@@ -74,10 +73,7 @@ function collectDescriptions(schema: ToolInputSchema | undefined): string[] {
 
 describe('核心节机检', () => {
   it('包自带节不含任何具体产品或业务领域的概念词', async () => {
-    const files = [
-      ...(await listMarkdown(BUILTIN_PROMPTS_DIR)),
-      ...(await listMarkdown(BUILTIN_OPTIONAL_PROMPTS_DIR)),
-    ];
+    const files = await listMarkdown(BUILTIN_PROMPTS_DIR);
     const offenders: string[] = [];
 
     for (const file of files) {
@@ -100,7 +96,7 @@ describe('核心节机检', () => {
         (await listMarkdown(BUILTIN_PROMPTS_DIR)).map((file) => readFile(file, 'utf8')),
       );
       const corpus = bodies.join('\n');
-      const tools = fixture.agent({ work: {}, artifactTools: true }).tools;
+      const tools = fixture.agent({}).tools;
       const overlaps: string[] = [];
 
       for (const tool of tools) {
@@ -159,14 +155,17 @@ describe('核心节机检', () => {
     expect(new Set(orders).size).toBe(orders.length);
 
     const sections = await loadPromptSections(createNodePromptFileSystem(), BUILTIN_PROMPTS_DIR);
-    const flags = promptFlagsOf({
-      work: {},
-      permission: {},
-      workflow: {},
-      subagent: {},
-      context: { mode: 'auto' },
-    });
-    const vars = { workspaceRoot: '/tmp/ws', skillCatalog: '- 某技能', expertCatalog: '- 某专家' };
+    /*
+     * **`context` 已经不在这份入参里**：上下文管理搬去了 `@topos/plugin-context`，
+     * 它的标志由组合根经 `promptContext.flags` 递，`promptFlagsOf` 不再认识这个名字。
+     * 本条断言的是核心那几节的 id 顺序，与那一节在不在无关。
+     */
+    const flags = promptFlagsOf({});
+    const vars = {
+      workspaceRoot: '/tmp/ws',
+      runtimeInventory: '- node：/usr/bin/node',
+      today: '2026-08-22',
+    };
     const first = assemblePrompt(sections, { flags, vars });
     const second = assemblePrompt(sections, { flags, vars });
 
@@ -175,15 +174,14 @@ describe('核心节机检', () => {
       'loop',
       'tools',
       'errors',
-      'work',
-      'approval',
-      'skills',
       'workspace',
-      'workflow',
-      'artifacts',
-      'subagent',
-      'context',
       'safety',
+      // 能力节**整体**排在安全约束节之后，这是 order 重排的净效果：插件区间
+      // [50, 89] 的下界就是"插不到 40-safety 之前"，于是提示词注入那条防线
+      // 成为最后的规范性发言。core 自己只剩这一节——工作项(50) / 审批(51) /
+      // 产物(62) / 管理面(64) / 子代理(66) / 团队(68) 跟着各自的实现搬进了插件包，
+      // 它们与这一节的相对次序由各包自己的 `prompts.test.ts` 守（判据同样是
+      // "排在 safety 之后"）。映射表见 `openspec/changes/topos-pluggable-core/tasks.md`。
       'language',
     ]);
     expect(second.hash).toBe(first.hash);

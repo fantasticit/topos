@@ -12,12 +12,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import {
-  assertTeamExpertsExist,
-  parseExpertConfig,
-  parseTeamConfig,
-  parseWorkflowTemplate,
-} from '@topos/core';
+import { parseExpertConfig } from '@topos/core';
+import { assertTeamExpertsExist, parseTeamConfig } from '@topos/plugin-team';
+// 流程的解析搬去了插件包；脚手架吐出来的那份样例模板仍要真解析得过。
+import { parseWorkflowTemplate } from '@topos/plugin-workflow';
 
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { scaffoldWorkspace } from '@/commands/scaffold.js';

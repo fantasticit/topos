@@ -73,12 +73,12 @@ function RequestIcon(props: { type: string; status: string | undefined }): React
 
 function headTitle(type: string, pending: boolean): string {
   if (type === 'permission') {
-    return pending ? '等你批准' : '权限请求';
+    return pending ? '待批准' : '权限请求';
   }
   if (type === 'input') {
-    return pending ? '等你回答' : '向你提问';
+    return pending ? '待回答' : '提问';
   }
-  return pending ? '等你处理' : '请求';
+  return pending ? '待处理' : '请求';
 }
 
 function RequestBody(props: { row: GuiRow }) {

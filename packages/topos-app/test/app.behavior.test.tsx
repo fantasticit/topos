@@ -7,7 +7,7 @@ import { AppSettings } from '@/AppSettings.js';
 import { ComposerWorkspace } from '@/ComposerWorkspace.js';
 import { initialState, reduceApp, launchpadEntries, type UiSession } from '@/app-state.js';
 import { FORBIDDEN_NAV, PRIMARY_NAV } from '@/nav.js';
-import { buildPayload, resolveSlash, SANDBOX_CHOICES } from '@/slash.js';
+import { buildPayload, resolveSlash } from '@/slash.js';
 import { contrastPair, nextScheme, THEME_ROLES } from '@/theme.js';
 import { applyFrame, emptyTranscript, groupTurns, visibleRows } from '@/transcript-model.js';
 import type { LibraryRow } from '@/live-state.js';
@@ -99,15 +99,18 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-overlay="settings"]')).toBeNull();
   });
 
-  it('一级导航是闭集，不含 Craft/Plan/Ask，也不把任务/空间做成一级', () => {
-    expect(PRIMARY_NAV).toEqual(['new', 'assistant', 'library', 'catalog']);
+  it('一级导航是闭集，不含 Craft/Plan/Ask，也不把任务/空间/助理做成一级', () => {
+    expect(PRIMARY_NAV).toEqual(['library', 'catalog']);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
+    expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
     render(<App />);
     expect(document.querySelector('[data-nav="tasks"]')).toBeNull();
     expect(document.querySelector('[data-nav="craft"]')).toBeNull();
     expect(document.querySelector('[data-nav="project"]')).toBeNull();
-    expect(document.querySelector('[data-nav="assistant"]')).not.toBeNull();
+    expect(document.querySelector('[data-nav="assistant"]')).toBeNull();
+    expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
+    expect(document.querySelector('[data-new-task]')).not.toBeNull();
     expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
@@ -150,7 +153,9 @@ describe('信息架构', () => {
     );
     await user.click(document.querySelector('[data-skill-toggle]')!);
     expect(document.querySelector('[data-plus-menu] [data-plus-item="skill"]')).not.toBeNull();
-    expect(document.querySelector('[data-plus-menu] [data-plus-item="expert"]')).not.toBeNull();
+    // 专家与团队两档已撤（不再由用户在发消息前手工挑）；`+` 里只剩技能。
+    expect(document.querySelector('[data-plus-menu] [data-plus-item="expert"]')).toBeNull();
+    expect(document.querySelector('[data-plus-menu] [data-plus-item="team"]')).toBeNull();
     expect(document.querySelector('[data-plus-item="files"]')).toBeNull();
     expect(document.querySelector('[data-plus-item="mode"]')).toBeNull();
     expect(document.querySelector('[data-plus-item="connectors"]')).toBeNull();
@@ -163,30 +168,6 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
     await user.click(document.querySelector('[data-skill-manage]')!);
     expect(document.querySelector('[data-view="connectors"]')).not.toBeNull();
-  });
-
-  it('加号打开专家目录，点选留下专家片', async () => {
-    const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[
-          { kind: 'expert', id: 'e-w1', workspaceId: 'w1', summary: 'builder' },
-          { kind: 'expert', id: 'e-other', workspaceId: 'w2' },
-          { kind: 'skill', id: 'alpha', workspaceId: 'w1' },
-        ]}
-      />,
-    );
-    await user.click(document.querySelector('[data-skill-toggle]')!);
-    await user.click(document.querySelector('[data-plus-item="expert"]')!);
-    expect(document.querySelector('[data-expert-menu] [data-asset-id="e-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-expert-menu] [data-asset-id="e-other"]')).not.toBeNull();
-    expect(document.querySelector('[data-expert-menu] [data-asset-id="alpha"]')).toBeNull();
-    await user.click(document.querySelector('[data-expert-menu] [data-asset-id="e-w1"]')!);
-    expect(
-      document.querySelector('[data-mention-kind="expert"][data-mention-id="e-w1"]'),
-    ).not.toBeNull();
-    expect(document.querySelector('[data-expert-chip]')).toBeNull();
   });
 
   it('输入卡内可选模型，配置自定义模型打开设置', async () => {
@@ -480,7 +461,7 @@ describe('转录呈现', () => {
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
           lastSeq: 2,
-          seen: new Set([1, 2]),
+          seen: new Set<string>(),
           rows: [
             {
               id: 'u',
@@ -512,7 +493,7 @@ describe('转录呈现', () => {
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
           lastSeq: 1,
-          seen: new Set([1]),
+          seen: new Set<string>(),
           rows: [{ id: 'a', kind: 'text', frozen: false, seq: 1, text: '**ok**' }],
         }}
       />,
@@ -528,7 +509,7 @@ describe('转录呈现', () => {
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
           lastSeq: 1,
-          seen: new Set([1]),
+          seen: new Set<string>(),
           rows: [
             {
               id: 'a',
@@ -554,7 +535,7 @@ describe('转录呈现', () => {
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
           lastSeq: 3,
-          seen: new Set([1, 2, 3]),
+          seen: new Set<string>(),
           rows: [
             { id: 'n1', kind: 'notice', frozen: true, seq: 1 },
             { id: 'a', kind: 'text', frozen: true, seq: 2, text: 'done' },
@@ -574,7 +555,7 @@ describe('转录呈现', () => {
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
           lastSeq: 1,
-          seen: new Set([1]),
+          seen: new Set<string>(),
           rows: [
             {
               id: 'u',
@@ -614,7 +595,7 @@ describe('转录呈现', () => {
         }}
         transcript={{
           lastSeq: 1,
-          seen: new Set([1]),
+          seen: new Set<string>(),
           rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text: 'done' }],
         }}
         library={[
@@ -640,7 +621,7 @@ describe('转录呈现', () => {
         }}
         transcript={{
           lastSeq: 1,
-          seen: new Set([1]),
+          seen: new Set<string>(),
           rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text: 'done' }],
         }}
         library={[
@@ -670,7 +651,7 @@ describe('转录呈现', () => {
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
           lastSeq: 4,
-          seen: new Set([1, 2, 3, 4]),
+          seen: new Set<string>(),
           rows: [
             { id: 'th', kind: 'think', frozen: true, seq: 1, text: 'plan first' },
             {
@@ -717,7 +698,7 @@ describe('转录呈现', () => {
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
         transcript={{
           lastSeq: 1,
-          seen: new Set([1]),
+          seen: new Set<string>(),
           rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text: 'yo' }],
         }}
       />,
@@ -731,13 +712,9 @@ describe('转录呈现', () => {
 });
 
 describe('输入条、斜杠与审批', () => {
-  it('composer 发送携带 workspaceId + sandboxMode，选项不含 danger-full-access', () => {
+  it('composer 发送携带 workspaceId + sandboxMode', () => {
     const payload = buildPayload({ workspaceId: 'w', sandboxMode: 'read-only', text: 'x' });
-    expect([
-      payload.workspaceId,
-      payload.sandboxMode,
-      SANDBOX_CHOICES.includes('danger-full-access' as never),
-    ]).toEqual(['w', 'read-only', false]);
+    expect([payload.workspaceId, payload.sandboxMode]).toEqual(['w', 'read-only']);
   });
 
   it('/help 当作普通输入发出去，不再拦成空命令', () => {
@@ -1001,6 +978,26 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-space]')).toBeNull();
   });
 
+  /*
+   * 折栏是图标轨：品牌字、用户字再留着会把 72px 挤爆，图标贴左边。
+   * 入口还在，只是不再跟文字抢行。
+   */
+  it('折栏后品牌与用户字撤掉，导航仍是可点的图标', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(document.querySelector('[data-sidebar-brand]')).not.toBeNull();
+    expect(document.querySelector('[data-local-user]')).not.toBeNull();
+    await user.click(document.querySelector('[data-collapse-sidebar]')!);
+    expect(document.querySelector('[data-sidebar]')?.getAttribute('data-collapsed')).toBe('true');
+    expect(document.querySelector('[data-sidebar-brand]')).toBeNull();
+    expect(document.querySelector('[data-local-user]')).toBeNull();
+    expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
+    expect(document.querySelector('[data-nav="new"]')?.getAttribute('aria-label')).toBe('新建任务');
+    expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
+    expect(document.querySelector('[data-open-settings]')).not.toBeNull();
+    expect(document.querySelector('[data-open-settings]')?.getAttribute('aria-label')).toBe('设置');
+  });
+
   it('资料库是一级导航，点开进资料库', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -1076,15 +1073,15 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-model-save]')).not.toBeNull();
   });
 
-  it('工作流不在一级导航，路由落到连接器流程页', () => {
+  it('工作流不在一级导航，路由落到连接器页也不再打开流程档', () => {
     render(<App initial={{ ...initialState(), route: 'workflows' }} />);
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')?.getAttribute('data-active')).toBe(
       'true',
     );
     expect(document.querySelector('[data-view="connectors"]')).not.toBeNull();
-    expect(document.querySelector('[data-workflow-empty]')).toBeNull();
-    expect(document.querySelector('[data-asset-empty="workflow"]')).not.toBeNull();
+    expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
+    expect(document.querySelector('[data-asset-empty="workflow"]')).toBeNull();
   });
 
   it('工作区与权限在输入卡页脚，不在卡外', async () => {
@@ -1153,7 +1150,8 @@ describe('壳布局', () => {
     delete window.__TOPOS_PICK_FOLDER;
   });
 
-  it('权限菜单只有沙箱两档，不含完全访问', async () => {
+  // 完全访问那一档的门（点两次才换得过去）在 `sandbox-full-access.test.tsx` 里。
+  it('权限菜单摆得出三档，挑一档就换过去', async () => {
     const user = userEvent.setup();
     render(
       <App initial={{ ...initialState(), sandboxMode: 'workspace-write', workspaceId: 'w1' }} />,
@@ -1163,7 +1161,7 @@ describe('壳布局', () => {
     expect(menu).not.toBeNull();
     expect(menu?.querySelector('[data-sandbox-option="read-only"]')).not.toBeNull();
     expect(menu?.querySelector('[data-sandbox-option="workspace-write"]')).not.toBeNull();
-    expect(menu?.querySelector('[data-sandbox-option="danger-full-access"]')).toBeNull();
+    expect(menu?.querySelector('[data-sandbox-option="danger-full-access"]')).not.toBeNull();
     await user.click(document.querySelector('[data-sandbox-option="read-only"]')!);
     expect(
       document.querySelector('[data-permission-pick]')?.getAttribute('data-sandbox-mode'),

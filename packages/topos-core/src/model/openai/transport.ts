@@ -85,6 +85,29 @@ const FINISH_REASONS: Readonly<Record<string, ModelStopReason>> = {
   content_filter: 'refusal',
 };
 
+/**
+ * 地址得是一条**绝对的 http(s) 地址**。
+ *
+ * 只判非空是不够的：`api.example`、`127.0.0.1:1234`、`/v1` 这些都非空，而 SDK 随后
+ * 自己 `new URL()` 抛出来的是一句光秃秃的 `Invalid URL`——不说是哪个字段、哪个档案、
+ * 期望长什么样。实测就是这么现形的：用户配了一个模型档案，界面上一条红色的
+ * `Invalid URL`，而他无从知道该去改哪儿。
+ *
+ * 协议也要判：`ftp://` / `file://` 解析得过 `new URL`，但 SDK 根本不会走那些协议。
+ * 放过去只是把同一个失败推到第一次真的发请求那一刻，而那时现场更远。
+ */
+function urlProblemOf(value: string): string | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return '解析不出来（要带上协议头，形如 http://127.0.0.1:11434/v1）';
+  }
+  return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    ? undefined
+    : `协议是 ${parsed.protocol}，而这个接口只走 http 或 https`;
+}
+
 function requireConfig(options: OpenAITransportOptions): void {
   const missing = (['baseUrl', 'apiKey'] as const).filter(
     (key) => typeof options[key] !== 'string' || options[key].trim() === '',
@@ -94,6 +117,14 @@ function requireConfig(options: OpenAITransportOptions): void {
       'MODEL_TRANSPORT_UNUSABLE',
       `装配 OpenAI 传输层缺少 ${missing.join(' 与 ')}：本包不认识任何端点，也不会去环境变量里捡一个。` +
         '请由组合根显式传入端点地址与凭证。',
+    );
+  }
+  const problem = urlProblemOf(options.baseUrl.trim());
+  if (problem !== undefined) {
+    // 点名字段：拒绝理由里没有 `baseUrl` 三个字的话，用户手上只有"某个地址不对"。
+    throw new ModelError(
+      'MODEL_TRANSPORT_UNUSABLE',
+      `装配 OpenAI 传输层的 baseUrl ${problem}。去模型设置里把这个档案的端点地址改对。`,
     );
   }
 }

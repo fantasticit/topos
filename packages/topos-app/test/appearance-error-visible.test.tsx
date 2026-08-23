@@ -30,7 +30,7 @@ afterEach(() => {
   root.removeAttribute('data-bg-mask');
   root.removeAttribute('data-scheme');
   root.removeAttribute('data-skin');
-  root.style.removeProperty('--bg-image');
+  root.style.removeProperty('background-image');
 });
 
 describe('外观存不下去要看得见', () => {

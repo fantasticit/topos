@@ -7,9 +7,25 @@
   gap: 28px;
 }
 
+/*
+ * 气泡在右，时刻贴在它下面靠右——**跟着气泡走，不是跟着行走**：靠左摆的话，
+ * 一句短消息的时刻会孤零零地飘在半屏之外。
+ */
 .userTurn {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+/*
+ * 时刻是**辅助信息**：它要读得到，但不该跟正文抢注意力。等宽数字免得同一列上下抖。
+ */
+.userAt {
+  padding: 0 4px;
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.45);
 }
 
 .userBubble {
@@ -18,8 +34,18 @@
   color: hsl(var(--foreground));
   border-radius: 16px;
   padding: 10px 14px;
-  line-height: 1.55;
+  /* 与输入框同源（`--leading-message`）：同一句话的两个时刻不该重排。 */
+  line-height: var(--leading-message);
   overflow-wrap: anywhere;
+  /*
+   * **换行原样留着。** HTML 默认把连续空白折叠成一个空格——用户分三行写的需求，
+   * 在气泡里会变成一整段跑马灯。`pre-wrap` 保留换行与缩进，同时仍然按容器宽度回绕
+   * （`pre` 不回绕，长行会把气泡撑破）。
+   *
+   * 这条规则**归 CSS 管，不归渲染那一侧**：在组件里把 `\n` 拆成 `<br>` 等于把一条
+   * 排版规则搬进数据层，还得再去处理 `\r\n`。
+   */
+  white-space: pre-wrap;
 }
 
 .skillCapsule {
@@ -30,7 +56,7 @@
   background: hsl(var(--muted));
   border-radius: 999px;
   padding: 8px 14px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .assistant {
@@ -74,7 +100,7 @@
 }
 
 .toolStatus {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
 }
 
@@ -83,7 +109,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.72);
 }
@@ -95,18 +121,29 @@
 
 .processState {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .name {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .status {
   min-height: 1em;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
+}
+
+/*
+ * 这一段跑了多久，摆在正文末尾。与用户那一侧的时刻同一个视觉分量——
+ * 它们回答的是同一类问题（这件事发生在什么时候、花了多久），不该一个比一个重。
+ */
+.duration {
+  align-self: flex-start;
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.45);
 }
 
 /*
@@ -144,8 +181,8 @@
 }
 
 .tool {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12.5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
   line-height: 1.55;
   color: hsl(var(--foreground) / 0.72);
   background: hsl(var(--muted));
@@ -228,7 +265,7 @@
 }
 
 .artifactSize {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
 }
 
@@ -238,7 +275,7 @@
   cursor: pointer;
   padding: 0;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 /*
@@ -266,20 +303,20 @@
  * 还大两号。
  */
 .notice:global(.ant-alert-with-description) :global(.ant-alert-title) {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
 }
 
 /* 码是给排障的，压成等宽小字：它不是给用户读的那一句。 */
 .notice :global(.ant-alert-description) {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
   line-height: 1.5;
   opacity: 0.62;
 }
 
 .notice:global(.ant-alert-with-description) :global(.ant-alert-icon) {
-  font-size: 15px;
+  font-size: var(--fs-base);
   margin-inline-end: 8px;
 }
 
@@ -303,7 +340,7 @@
   gap: 8px;
   /* 左内边距比过程行多 1px：那一行的折叠头是 antd 按钮，还带一圈 1px 的透明边框。 */
   padding: 2px 4px 2px 5px;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.55);
 }
@@ -338,7 +375,7 @@
 /* 码给排障用，压得比正文更淡：它不是给用户读的那一句。 */
 .noticeCode {
   flex-shrink: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.38);
 }

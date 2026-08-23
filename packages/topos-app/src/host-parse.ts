@@ -33,7 +33,9 @@ export function asWorkspaces(value: unknown): ListedWorkspace[] {
 export function asWorkspace(value: unknown): ListedWorkspace {
   const [first] = asWorkspaces([value]);
   if (first === undefined) {
-    throw new Error('工作区响应非法。');
+    throw new Error(
+      '后台服务返回的工作区数据格式无法识别。这通常是应用与后台服务版本不一致所致，请重启应用。',
+    );
   }
   return first;
 }
@@ -66,7 +68,9 @@ export function asSessions(value: unknown): UiSession[] {
 export function asSession(value: unknown): UiSession {
   const [first] = asSessions([value]);
   if (first === undefined) {
-    throw new Error('会话响应非法。');
+    throw new Error(
+      '后台服务返回的会话数据格式无法识别。这通常是应用与后台服务版本不一致所致，请重启应用。',
+    );
   }
   return first;
 }
@@ -90,6 +94,7 @@ export function asModelDoc(value: unknown): { currentId: string | null; profiles
         apiKeySet?: unknown;
         fillUsage?: unknown;
         contextWindow?: unknown;
+        rpmLimit?: unknown;
         usageScope?: unknown;
       };
       if (typeof item.id !== 'string') {
@@ -103,12 +108,15 @@ export function asModelDoc(value: unknown): { currentId: string | null; profiles
           model: typeof item.model === 'string' ? item.model : '',
           apiKeySet: item.apiKeySet === true,
           /*
-           * 下面三项界面**不编辑，只负责原样带回去**：`upsertModelProfile` 是整条
-           * 替换，界面丢掉它们就等于一次"改个密钥"把用户手配的补零字段、上下文
-           * 窗口、用量口径全部清空，而屏幕上没有任何区别。
+           * `upsertModelProfile` 是整条替换，因此这几项一个都不能在这里丢：丢掉就等于
+           * 一次"改个密钥"把用户手配的东西清空，而屏幕上没有任何区别。
+           *
+           * `contextWindow` 与 `rpmLimit` 界面还真的编辑（表单里各占一格），它们
+           * 读不回来的话那两格永远显示空白——而空白在保存时的语义正是"取消配置"。
            */
           ...(Array.isArray(item.fillUsage) ? { fillUsage: item.fillUsage as string[] } : {}),
           ...(typeof item.contextWindow === 'number' ? { contextWindow: item.contextWindow } : {}),
+          ...(typeof item.rpmLimit === 'number' ? { rpmLimit: item.rpmLimit } : {}),
           ...(typeof item.usageScope === 'string' ? { usageScope: item.usageScope } : {}),
         },
       ];
@@ -132,6 +140,7 @@ export function asLibrary(value: unknown): LibraryRow[] {
       sessionId?: unknown;
       workspaceId?: unknown;
       digest?: unknown;
+      delivered?: unknown;
     };
     if (typeof item.id !== 'string') {
       return [];
@@ -150,6 +159,9 @@ export function asLibrary(value: unknown): LibraryRow[] {
         ...(typeof item.workspaceId === 'string' ? { workspaceId: item.workspaceId } : {}),
         // 摘要用来折叠历史残渣（同一份字节两条记录），老宿主没有这个字段。
         ...(typeof item.digest === 'string' ? { digest: item.digest } : {}),
+        // 「交付目录里那个文件还在不在」。**不给缺省值**：老宿主不回它，而
+        // 补一个 false 会把每一行都说成"盘上没了"——那是凭空造一个事实。
+        ...(typeof item.delivered === 'boolean' ? { delivered: item.delivered } : {}),
       },
     ];
   });
@@ -198,6 +210,17 @@ export function asTeamNames(value: unknown): string[] {
     return [];
   }
   return asStrings((value as { names?: unknown }).names);
+}
+
+/**
+ * 包自带的那几个团队。**与 `names` 分开**：合成一份就分不出"这个团队在不在我的
+ * 工作区里"，而选择器要把这件事显示出来（改它要去哪儿改，取决于它住在哪儿）。
+ */
+export function asBuiltinTeamNames(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) {
+    return [];
+  }
+  return asStrings((value as { builtin?: unknown }).builtin);
 }
 
 export function asBoard(value: unknown): TeamBoardData {

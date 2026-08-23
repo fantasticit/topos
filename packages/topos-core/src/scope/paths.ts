@@ -197,6 +197,30 @@ export function containsPath(root: string, candidate: string): boolean {
 }
 
 /**
+ * 以工作区根为基准解析一个路径，**不做任何边界判定**。
+ *
+ * 单独转出来，是因为「怎么解析」与「解析出来的东西许不许碰」是两个问题，而**解析
+ * 这一半只许有一份实现**：相对路径以哪儿为基准、`..` 在软链下折到哪儿、尚不存在的
+ * 尾段怎么留——这三件事各写一遍必然漂移，而漂移的表现是「某种写法能穿出去」。
+ *
+ * 边界判定由调用方接着做，且做法按调用方的语义各不相同：
+ * {@link resolveWithinWorkspace} 判「在不在工作区里」，工具面的写入闸判
+ * 「在不在**本次运行的可写根**里」（`tools/guard.ts`）——后者跟着沙箱模式走，
+ * 因此它要的是这一半，不是整条。
+ */
+export function resolveFromWorkspace(
+  workspaceRoot: string,
+  requested: string,
+  resolver: PathResolver,
+): string {
+  const root = resolveRealPath(workspaceRoot, resolver);
+  const absolute = path.isAbsolute(requested)
+    ? requested
+    : concatPreservingSegments(root, requested);
+  return resolveRealPath(absolute, resolver);
+}
+
+/**
  * 在工作区内解析一个路径，越界即抛 `WorkspaceBoundaryError`。
  *
  * 相对路径以工作区根为基准。绝对路径同样要过边界检查——
@@ -208,10 +232,7 @@ export function resolveWithinWorkspace(
   resolver: PathResolver,
 ): string {
   const root = resolveRealPath(workspaceRoot, resolver);
-  const absolute = path.isAbsolute(requested)
-    ? requested
-    : concatPreservingSegments(root, requested);
-  const resolved = resolveRealPath(absolute, resolver);
+  const resolved = resolveFromWorkspace(root, requested, resolver);
   if (!containsPath(root, resolved)) {
     throw new WorkspaceBoundaryError({ workspaceRoot: root, requested, resolved });
   }

@@ -106,6 +106,14 @@ function registeredNameOf(declared: string, known: ReadonlySet<string>): string 
   return COMMAND_TOOL_NAMES.find((name) => known.has(name));
 }
 
+/**
+ * 把一份已解析的配置变成事实。
+ *
+ * **两栏工具的处置不同，这是本函数最要紧的一条**：`tools` 里认不出的名字抛错，
+ * `optionalTools` 里认不出的名字丢掉。分界的理由写在 `types.ts` 的
+ * `optionalTools` 上——知道"这个名字是插件带来的、还是打错了"的人是写配置的那个，
+ * 不是 core。
+ */
 export function resolveExpertConfig(
   config: ExpertConfig,
   knownToolNames: readonly string[],
@@ -127,15 +135,17 @@ export function resolveExpertConfig(
     description: config.description,
     mode: config.mode ?? DEFAULT_EXPERT_MODE,
     name: config.name,
-    promptSections: Object.freeze([...(config.promptSections ?? [])]),
     tier: config.tier ?? DEFAULT_EXPERT_TIER,
     // **落进事实的是注册名**，不是配置里那个拼法：下游 `selectTools` 按名字从
     // 工具池里挑，拿配置里的名字去挑会在 Windows 上一个都挑不到。
     // 去重：两种拼法同时写在白名单里时（脚手架模板一度就是这样），映射之后会是
     // 同一个名字两遍，而 `selectTools` 按名字挑，模型的工具表里就会出现两条同名工具。
+    // 可选那一栏**排在硬要求之后**：顺序是呈现给模型的顺序，而"没有它也能干活"
+    // 的东西排在后面与它的分量一致。同一次映射、同一次去重，因此两栏走的是
+    // 逐字相同的一条路——差别只在上面那道未知检查放不放行。
     toolNames: Object.freeze([
       ...new Set(
-        config.tools
+        [...config.tools, ...(config.optionalTools ?? [])]
           .map((tool) => registeredNameOf(tool, known))
           .filter((name): name is string => name !== undefined),
       ),

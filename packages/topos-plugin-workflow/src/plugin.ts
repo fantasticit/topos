@@ -1,0 +1,89 @@
+/**
+ * 流程插件接进一次运行的那一件东西。
+ *
+ * ## 为什么是「贡献一个工厂」而不是「注册进一张全局表」
+ *
+ * `@topos/core/extension` 那张表里刻意没有工具（它自己的注释写了理由）：工具表要受
+ * **按运行**的专家白名单裁剪，做成全局注册表就等于让"这次运行有哪些工具"从配置里
+ * 答不出来。所以本包不注册任何东西，只导出工厂，由组合根显式递进去。
+ *
+ * ## 为什么工厂收的是**装配之后**的上下文
+ *
+ * `workflow_start` 干的事是把模板落成一棵工作项子树，因此它必须拿到**这次装配真正
+ * 在用的那一份** `WorkStore`——不是另造一份。而那一份是 `createToolSuite` 在内部造
+ * 并**包了两层**（发增量、派活）才得到的，只出现在返回值上；`extraTools` 是入参，
+ * 时序上根本够不着它。两处各持一份存储的后果不是报错，是界面上的任务列表少更新一次
+ * （`composition/work-publish.ts` 的文件头写的正是这件事）。
+ *
+ * 于是核心那一侧开了 `toolExtensions`：**装配完再求值**，把 `RunContext` 与整份配置
+ * 递进来。这是本包在第 1 期里唯一逼着核心改形状的地方，理由就是上面这一条。
+ *
+ * 工作项外置之后，那份存储不再由核心递（核心已经不认识 `WorkStore` 这个类型），
+ * 改由 `@topos/plugin-work` 的 `workStoreFor(run, config)` 按运行记忆一份交出来。
+ * **同一性的要求一字没变**，换的只是谁回答它。
+ *
+ * ## 降级的形态照 `preview.seam` 抄
+ *
+ * 没有工作项存储 → **返回空表**，不抛错。这与它此前住在 core 里时的判定逐字同义
+ * （`config.workflow === undefined || store === undefined` 即整块不装）：装上一个
+ * 没有落点的 `workflow_start`，模型每次调用都会撞在一次写不进去的写入上，
+ * 而那比"这次部署没有流程"难查得多。
+ */
+import type { Tool, ToolExtension } from '@topos/core';
+import { workStoreFor, type WorkId } from '@topos/plugin-work';
+
+import { createWorkflowTools } from './tools.js';
+import type { WorkflowSource } from './types.js';
+
+/** 插件标识。提示词目录的 `origin` 与将来的清单都用它，字面量只此一份。 */
+export const WORKFLOW_PLUGIN_ID = 'workflow';
+
+/**
+ * 本插件那一节提示词的**装配标志名**。
+ *
+ * 宿主必须把它放进 `promptContext.flags`：`assemblePrompt` 对 `when` 里引用了
+ * 未声明标志的节是**抛错**（`UNKNOWN_FLAG`），不是当作 false。那条是对的——
+ * 静默退化的最坏情况是安全约束节整节消失且毫无征兆——但代价是"装了目录忘了给标志"
+ * 会让整份系统提示词装不出来。所以名字从这里出去，宿主不必抄字面量。
+ */
+export const WORKFLOW_PROMPT_FLAG = 'workflow';
+
+export interface WorkflowToolExtensionOptions {
+  readonly source: WorkflowSource;
+  /**
+   * 工作项标识生成。缺省按「运行标识 + 序号」——同一次运行内唯一（序号），
+   * 跨运行也唯一（运行标识唯一），且**不引随机源**：为了造一个标识去依赖
+   * `node:crypto`，会让这半个包再也进不了没有 Node 的运行时。
+   */
+  readonly newId?: ((runId: string) => () => WorkId) | undefined;
+}
+
+/** 缺省生成器。与它此前住在 `composition/tools.ts` 里时**逐字同形**。 */
+function sequentialIds(runId: string): () => WorkId {
+  let seq = 0;
+  return () => {
+    seq += 1;
+    return `${runId}-wf-${String(seq)}` as WorkId;
+  };
+}
+
+/**
+ * 造一条工具贡献。**求值推迟到装配之后**，因此拿得到本次装配那一份工作项存储。
+ *
+ * 没有工作项存储即返回空表——降级，不是错误（见文件头）。
+ */
+export function workflowToolExtension(options: WorkflowToolExtensionOptions): ToolExtension {
+  const mint = options.newId ?? sequentialIds;
+  return (context): readonly Tool[] => {
+    /*
+     * **本次运行那一份工作项存储**，由 `@topos/plugin-work` 按运行记忆一份交出来。
+     * 它此前是 core 递过来的 `context.workStore`；工作项外置之后 core 不再持有它，
+     * 而"必须是同一个实例"这条要求一个字没变（见下面那段降级说明的上一段）。
+     */
+    const work = workStoreFor(context.run, context.config);
+    if (work === undefined) {
+      return [];
+    }
+    return createWorkflowTools({ newId: mint(context.run.runId), source: options.source, work });
+  };
+}

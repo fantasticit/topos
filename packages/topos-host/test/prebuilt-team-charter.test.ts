@@ -1,0 +1,214 @@
+/**
+ * **随仓预制的专家团，在真机上跑起来是什么样。**（`topos-expert-market` 口子 ⑭ 的了结）
+ *
+ * 这是这一刀的判据用例，钉两件事，两件都必须落在**模型真的收到了什么**上：
+ *
+ *  1. **主理人的正文真的进了系统提示词。** 新形态里团章就是主理人那份 md 的正文
+ *     （对着实物定的：`product-strategy-team/agents/product-director.md` 开头是
+ *     「# 产品战略团队 - 主理人」+ 成员表 + 「团队协作机制（铁律）」+ SOP）。
+ *  2. **成员真的派得出去。** 清单 `teamInfo.memberAgents` 里那几位既是
+ *     `TeamConfig.members`（编排权与 `work_create` 认的名字），又是
+ *     `expertPackageSource` 贡献的专家（`resolveExpert` 取得到的那一份）。
+ *     两边分家的现象是「派了一个不存在的成员」或「派出去跑不起来」。
+ *
+ * ## 为什么这条不能拆成两条单元用例
+ *
+ * 中间隔着六段，而**任何一段断掉的现象都一样且不报错**：
+ *
+ *  1. `builtinExpertPackages` 读出这个包；
+ *  2. `expertPackageTeams` 只收 `expertType: team` 的那些，翻成 `TeamConfig`；
+ *  3. `teamSourceOf` 把它叠在 `<ws>/teams/` 下面；
+ *  4. `run-wiring.ts` 的 `teamRuntimeOf` 按会话上那个 `{ kind: 'team', id }` 取出来；
+ *  5. `teamPromptVarsOf` → `{{teamCharter}}` → `68-team.md` → 渲染进系统提示词；
+ *  6. `teamWorkContribution` 那一支执行者 + `createMemberStarter` 真的起一次运行。
+ *
+ * 断在任何一处，用户看到的都是「选了团队但它没照团队的方式干活」——那句话本仓已经
+ * 因为团章零消费者听过一次（`plugin-team/src/prompt.ts` 的文件头）。
+ */
+import { describe, expect, it } from 'vitest';
+
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { applyWorkOperation, createWorkStore } from '@topos/plugin-work';
+
+import { openWorkspace, provisionModel, withHost } from './support.js';
+
+const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+/** 随仓预制的专家团，**新格式**：清单 + `agents/*.md`，没有任何 `TEAM.md`。 */
+const TEAM = 'product-strategy-team';
+/** 主理人 `product-director.md` 正文里的一句。**取正文不取 frontmatter**。 */
+const CHARTER_LINE = '所有跨成员的信息流必须经主理人中转，不得互相直连';
+/** 清单 `teamInfo.memberAgents` 点名的一位。成员名与专家名在新形态里是同一个。 */
+const MEMBER = 'requirement-analyst';
+
+/**
+ * 团长这一轮：建一条指派给成员的项，推进到进行中，然后收工。
+ *
+ * **走真的 `work_create` / `work_update`**，不直接写存储：要验的正是"模型这么填的
+ * 时候，那个成员真的跑起来"。直接写存储证明不了这条路对模型可达。
+ */
+function dispatchesToMember(): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  const steps = [
+    {
+      name: 'work_create',
+      input: { id: 'w1', title: '写一份 PRD', assignee: 'member', member: MEMBER },
+    },
+    { name: 'work_update', input: { id: 'w1', status: 'in_progress' } },
+  ];
+  return {
+    id: 'prebuilt-team',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      const index = requests.length;
+      requests.push(request);
+      yield { type: 'message_start', messageId: `m${String(index)}` };
+      const step = steps[index];
+      if (step === undefined) {
+        yield { type: 'text_delta', text: '交给析客了' };
+        yield { type: 'stop', reason: 'end_turn' };
+      } else {
+        yield { type: 'tool_call_start', callId: `c${String(index)}`, name: step.name };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: `c${String(index)}`,
+          partialJson: JSON.stringify(step.input),
+        };
+        yield { type: 'tool_call_end', callId: `c${String(index)}` };
+        yield { type: 'stop', reason: 'tool_use' };
+      }
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+function systemTextOf(request: TransportRequest): string {
+  const system = request.messages.find((message) => message.role === 'system');
+  return system === undefined ? '' : JSON.stringify(system);
+}
+
+const TERMINAL = new Set(['done', 'failed', 'cancelled']);
+
+async function waitIdle(host: {
+  onEnvelope: (fn: (envelope: unknown) => void) => () => void;
+}): Promise<void> {
+  await new Promise<void>((resolve) => {
+    const stop = host.onEnvelope((envelope) => {
+      const one = envelope as { type?: string; phase?: string };
+      if (one.type === 'status' && one.phase === 'idle') {
+        stop();
+        resolve();
+      }
+    });
+  });
+}
+
+/** 轮询到条件成立。**不睡固定时长**：那在慢机器上是 flaky、在快机器上是白等。 */
+async function until<T>(probe: () => Promise<T | undefined>, budgetMs = 30_000): Promise<T> {
+  const deadline = Date.now() + budgetMs;
+  for (;;) {
+    const value = await probe();
+    if (value !== undefined) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      throw new Error('等到超时：条件一直没成立');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+interface Outcome {
+  readonly requests: readonly TransportRequest[];
+  readonly members: readonly string[];
+  readonly status: string;
+}
+
+/**
+ * 跑一轮，带着 `product-strategy-team`。
+ *
+ * 团队从环境变量点名（`readSessionSummon` 的初始值那一档）——**它走的是与用户在界面上
+ * 选一个团队完全同一条装配路**，只是不必先造一次控制面往返。
+ */
+async function runWithTeam(): Promise<Outcome> {
+  const transport = dispatchesToMember();
+  const started: string[] = [];
+  let status = '';
+  await withHost(
+    async (host) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const listener = (envelope: unknown): void => {
+        const one = envelope as {
+          type?: string;
+          frame?: { event?: { type?: string; member?: string } };
+        };
+        if (one.type === 'frame' && one.frame?.event?.type === 'member.started') {
+          started.push(one.frame.event.member ?? '');
+        }
+      };
+      host.onEnvelope(listener);
+      await host.createSession('s-team', 'w1');
+      // 帧只发给**订阅了这条会话**的监听器；只 `onEnvelope` 拿得到状态、拿不到帧。
+      host.attach(listener, 's-team', 0);
+      await host.submit('s-team', '给这个功能写一份 PRD', 'workspace-write');
+      await waitIdle(host);
+      // 成员跑在自己那条会话上，团长收场不代表它收场——判据落在树上那条项的终态。
+      /*
+       * **必须读装配点用的那一份**：工作项落在 `<ws>/work` 那条流上，不是会话流
+       * （`composition/tools.ts` 的 `createWorkStoreFor`）。读错一份的现象是
+       * "树上什么都没有"，而那与"活根本没派出去"不可分辨。
+       */
+      const events = workspace.process.storage.createEventStore(workspace.scope.paths.work);
+      const store = createWorkStore({
+        session: { sessionId: 's-team', streamId: 'session-s-team', store: events },
+        workspaceStore: events,
+        applyOperation: applyWorkOperation,
+      });
+      status = await until(async () => {
+        const found = (await store.load()).find((one) => one.id === 'w1');
+        return found !== undefined && TERMINAL.has(found.status) ? found.status : undefined;
+      });
+    },
+    { transport, env: { TOPOS_TEAM: TEAM } },
+  );
+  return { requests: transport.requests, members: started, status };
+}
+
+describe('随仓预制的专家团（新格式：清单 + agents/*.md，没有 TEAM.md）', () => {
+  it('主理人那份 md 的正文真的进了团长这一轮的系统提示词', async () => {
+    const outcome = await runWithTeam();
+
+    // 第一次请求就该有：团章在装配那一刻渲染，不是跑着跑着才加上的。
+    expect(systemTextOf(outcome.requests[0] as TransportRequest)).toContain(CHARTER_LINE);
+  });
+
+  it('清单点名的成员真的派得出去，那条工作项走到了终态', async () => {
+    const outcome = await runWithTeam();
+
+    /*
+     * 三条缺一不可，各挡一种"看着接上了其实没有"：
+     *
+     *  - `member.started` 带着**清单里那个 agent 名**——成员名与专家名在新形态里
+     *    是同一个，取错一边的现象是「团队里没有名叫 X 的成员」；
+     *  - 那条项**落了终态**，也就是执行体真的被叫起来、真的跑完了。停在进行中
+     *    正是「派了但没人接」的形状；
+     *  - 终态不是 `failed`——`resolveExpert` 取不到这位成员时它会以失败收场，
+     *    而那恰恰是「清单贡献的专家」与「团队的成员表」分了家的现象。
+     */
+    expect(outcome.members).toEqual([MEMBER]);
+    expect(outcome.status).toBe('done');
+  });
+
+  it('这一切都不依赖任何 TEAM.md——工作区里一份都没有', async () => {
+    /*
+     * 这条不是重复上面两条：它排除的是"其实是从某份 `TEAM.md` 读来的"这种解释。
+     * `<ws>/teams/` 一个文件都没写过，而团队照样召集得起来。
+     */
+    const outcome = await runWithTeam();
+
+    expect(outcome.requests.length).toBeGreaterThan(1);
+    expect(systemTextOf(outcome.requests[0] as TransportRequest)).toContain(CHARTER_LINE);
+  });
+});

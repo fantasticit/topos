@@ -23,6 +23,11 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * `@streamdown/code` / `@streamdown/mermaid`：Streamdown 2.5 把代码高亮（Shiki）与
  * 图表渲染（Mermaid）拆成了插件包，主包只留插件接口。不装这两个的后果是**静默降级**：
  * 代码块照样渲染、只是一色的灰；`mermaid` 围栏照样显示、显示的是源码。
+ *
+ * `@topos/doctor`：**裸包名那一半刻意零 Node 依赖**（失败归因的判定与措辞，全是纯
+ * 函数），诊断页正是它的消费者。不引它的话，「这次运行为什么停」这句话就得在界面
+ * 里再写一遍——而判断各写一份的下场是同一台机器上两个客户端给出不同结论。
+ * **`@topos/doctor/node` 不许引**：那一半 `spawn` 真进程，webview 里一崩就是白屏。
  */
 const ALLOW = [
   '@streamdown/code',
@@ -33,6 +38,7 @@ const ALLOW = [
   '@tiptap/react',
   '@tiptap/starter-kit',
   '@topos/core',
+  '@topos/doctor',
   'antd',
   'lucide-react',
   'react',
@@ -78,19 +84,48 @@ describe('依赖与层边界', () => {
     expect([manifest.name, manifest.files]).toEqual(['@topos/app', ['dist']]);
   });
 
-  it('源码不 import @topos/cli、@topos/host、@topos/core 的 Node 入口、node:fs', () => {
+  /**
+   * 这一条按"提到没提到"扫，因此**连字符串拼出来的模块名也拦得住**。
+   *
+   * `@topos/core` 不在这张表里：它有合法的子入口（`/protocol`、`/observability`），
+   * 而这种扫法分不出裸包名与子路径——原先那个「提到 core 但没提到 protocol」的近似
+   * 有个明摆着的漏洞：一个文件只要在注释里写过一次 protocol，它再 import 裸包名就
+   * 查不出来了。那一条改由下面按 import 说明符逐个比对的用例守，判据严格得多。
+   */
+  it('源码不 import @topos/cli、@topos/host、node:fs（含拼出来的模块名）', () => {
     const offenders = filesUnder(srcRoot)
       .map((file) => ({ path: path.relative(packageRoot, file), text: readFileSync(file, 'utf8') }))
       .flatMap((file) => {
         const hits = ['@topos/cli', '@topos/host', 'node:fs', '@tauri-apps/plugin-fs'].filter(
           (name) => mentions(file.text, name),
         );
-        const coreNode =
-          mentions(file.text, '@topos/core') && !mentions(file.text, '@topos/core/protocol');
-        return hits.length === 0 && !coreNode
-          ? []
-          : [`${file.path}: ${[...hits, coreNode ? '@topos/core' : ''].join(' ')}`];
+        return hits.length === 0 ? [] : [`${file.path}: ${hits.join(' ')}`];
       });
+    expect(offenders).toEqual([]);
+  });
+
+  /**
+   * **界面引得动的 `@topos/*` 入口是一张点名表。**
+   *
+   * 上面那条按"提到没提到"扫，因此对注释里的反引号无能为力，也就只能用
+   * 「提到 `@topos/core` 但没提到 `@topos/core/protocol`」这种近似——一个文件
+   * 只要在注释里写过一次 protocol，它再 import 裸包名就查不出来了。
+   *
+   * 这一条改扫**真正的 import 说明符**（`from '…'` / `import('…')`），因此可以
+   * 严格逐个比对。少了它，`@topos/doctor/node`（真 `spawn` 进程的那一半）混进来
+   * 不会有任何东西报错，而 webview 里的失败形态是白屏。
+   */
+  it('@topos/* 的 import 说明符逐个在白名单里', () => {
+    const allowed = new Set(['@topos/core/protocol', '@topos/core/observability', '@topos/doctor']);
+    const offenders = filesUnder(srcRoot).flatMap((file) => {
+      const text = readFileSync(file, 'utf8');
+      const specifiers = [...text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)]
+        .map((match) => match[1] ?? '')
+        .filter((name) => name.startsWith('@topos/'));
+      return specifiers
+        .filter((name) => !allowed.has(name))
+        .map((name) => `${path.relative(packageRoot, file)}: ${name}`);
+    });
     expect(offenders).toEqual([]);
   });
 

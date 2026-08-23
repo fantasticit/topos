@@ -25,7 +25,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import { ToposHost } from '@/host.js';
-import { readUserSkin } from '@/desktop-skins.js';
+import { readUserSkin } from '@topos/plugin-app-theme';
 import { attachWs } from '@/ws.js';
 
 const dirs: string[] = [];

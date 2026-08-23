@@ -49,15 +49,15 @@ describe('顶栏说得出当前状态', () => {
     expect(document.querySelector('[data-topbar-thread]')).toBeNull();
   });
 
-  it('每个视图都有自己的标题，不复用同一个词', () => {
-    const titles = new Set<string>();
-    for (const route of ['transcript', 'launchpad', 'library', 'connectors'] as const) {
+  it('对话页不写路由标题，其它页才标当前在哪', () => {
+    render(<AppTopbar route="transcript" connected={true} />);
+    expect(document.querySelector('[data-testid="topbar-title"]')).toBeNull();
+
+    for (const route of ['launchpad', 'library', 'connectors'] as const) {
       cleanup();
       render(<AppTopbar route={route} connected={true} />);
-      titles.add(screen.getByTestId('topbar-title').textContent ?? '');
+      expect(screen.getByTestId('topbar-title').getAttribute('data-topbar-route')).toBe(route);
     }
-
-    expect(titles.size).toBe(4);
   });
 });
 

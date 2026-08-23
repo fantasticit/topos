@@ -19,3 +19,7 @@ packages/topos-desktop/src-tauri/binaries/
 # 两边的检出永远对不上——一次 `cargo check` 就能把工作树弄脏（独立审查实测撞到过）。
 packages/topos-desktop/src-tauri/gen/
 *.pyc
+*/src/**/*.js
+*/src/**/*.js.map
+*/src/**/*.d.ts
+third

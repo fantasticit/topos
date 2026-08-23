@@ -10,16 +10,13 @@
  */
 import path from 'node:path';
 
-import type { ArtifactRecord } from '../artifact/types.js';
-import { createArtifactLibrary, type ArtifactLibrary } from '../library/library.js';
-import type { RetentionPolicy } from '../library/retention.js';
+import { createNodeExpertSource } from '../node/index.js';
 import {
-  createNodeExpertSource,
-  createNodeSkillSource,
-  createNodeTeamSource,
-  createNodeWorkflowSource,
-} from '../node/index.js';
-import { createPromptSource, type PromptDirectory, type PromptSource } from '../prompt/index.js';
+  CORE_ORIGIN,
+  createPromptSource,
+  type PromptDirectory,
+  type PromptSource,
+} from '../prompt/index.js';
 
 import {
   readSystemConfig,
@@ -27,19 +24,9 @@ import {
   workspaceEntryOf,
   writeSystemConfig,
 } from './system-config.js';
-import {
-  createBuiltinExperts,
-  createBuiltinSkills,
-  createBuiltinTeams,
-  createUserExperts,
-  createUserSkills,
-  overlaySource,
-} from './assets.js';
+import { createBuiltinExperts, createUserExperts, overlaySource } from './assets.js';
 import type { SessionEvent } from '../session/types.js';
-import type { SkillSource } from '../tools/ports.js';
 import type { ExpertSource } from '../expert/types.js';
-import type { WorkflowSource } from '../workflow/types.js';
-import type { TeamSource } from '../team/types.js';
 import {
   createWorkspaceManifest,
   createWorkspaceScope,
@@ -81,18 +68,22 @@ export interface WorkspaceConfig {
    */
   readonly promptDirs?: readonly PromptDirectory[] | undefined;
   /**
-   * 技能正文的来源，缺省读 `<workspace>/skills/<name>/SKILL.md`。
+   * 专家来源，缺省读 `<workspace>/experts`。
    *
-   * 在工作区层而非进程层：技能是**工作区的资产**（与专家、插件同类）。做成进程级
-   * 单例，第一个多工作区的宿主就会把别人的技能发给模型。
-   */
-  readonly skills?: SkillSource | undefined;
-  /**
-   * 专家、流程与团队的来源，缺省分别读 `<workspace>/experts`、`workflows`、`teams`。
+   * 判据是：它是**工作区的资产**。做成进程级单例，第一个多工作区的宿主就会把别人的
+   * 专家发给模型。它必须在这一层出现，否则宿主拿不到它——`createNode*` 工厂刻意
+   * 不在包的转出面上（接缝的具体化只发生在组合根）。
    *
-   * 与技能同一条判据：它们都是**工作区的资产**。做成进程级单例，第一个多工作区的
-   * 宿主就会把别人的专家发给模型。三者必须在这一层出现，否则宿主拿不到它们——
-   * `createNode*` 工厂刻意不在包的转出面上（接缝的具体化只发生在组合根）。
+   * **流程、团队、资料库与技能都不在这里了**：它们分别搬去了
+   * `@topos/plugin-workflow` / `-team` / `-artifact` / `-skill`，实例由宿主在组合根里
+   * 造（`createNodeWorkflowSource` / `createNodeTeamSource` / `artifactLibraryFor` /
+   * `workspaceSkillSource`）并直接交给那个插件。核心因此连"工作区里有流程 / 团队 /
+   * 产物索引 / 技能这种东西"都不必知道——目录名仍在 `WorkspacePaths.workflows` /
+   * `.teams` / `.library` / `.skills` 上，那是布局不是能力。
+   *
+   * **只剩专家一样留在这里**，理由是它没有外置：`ResolvedExpert` 决定的是一次派生
+   * 运行的工具面与文件效果模式，那是 core 自己的装配（`composition/agent.ts` 的
+   * `expertScoped`），不是某个能力块的私事。
    */
   /**
    * 沙箱根（agent 可写的那片目录）。**不给即读 `config.json` 里这个工作空间的登记**，
@@ -102,15 +93,6 @@ export interface WorkspaceConfig {
    */
   readonly root?: string | undefined;
   readonly experts?: ExpertSource | undefined;
-  readonly workflows?: WorkflowSource | undefined;
-  readonly teams?: TeamSource | undefined;
-  /**
-   * 产物保留策略，缺省 `DEFAULT_RETENTION_POLICY`。
-   *
-   * 在工作区层：产物数量与总大小的上限说的是**这个工作区**能攒多少，
-   * 做成进程级配置就没法给不同工作区不同的额度。
-   */
-  readonly retention?: RetentionPolicy | undefined;
 }
 
 export interface WorkspaceContext {
@@ -138,21 +120,8 @@ export interface WorkspaceContext {
    * `StorageProvider`（进程）之于 `EventStore` 实例（工作区）是同一条判据。
    */
   readonly prompts: PromptSource;
-  /** 技能来源：`Skill` 工具按名从这里取正文。 */
-  readonly skills: SkillSource;
   /** 专家来源：子代理以什么身份去干，答案在这里。 */
   readonly experts: ExpertSource;
-  /** 流程来源：`workflow_load` / `workflow_start` 读的就是它。 */
-  readonly workflows: WorkflowSource;
-  /** 团队来源：宿主据它决定这次会话有没有团队身份。 */
-  readonly teams: TeamSource;
-  /**
-   * 本工作区的资料库：产物索引 + 内容寻址存储。
-   *
-   * 索引在工作区层（根是 `<workspace>/library`），内容在进程层（跨工作区去重）——
-   * 两者的生命周期本来就不同，硬凑到一层，要么去重失效，要么工作区之间互相看得见。
-   */
-  readonly artifacts: ArtifactLibrary;
   readonly disposed: boolean;
   dispose(): void;
 }
@@ -205,7 +174,8 @@ async function loadManifest(
  */
 function promptDirsOf(config: WorkspaceConfig): readonly PromptDirectory[] {
   const builtin: readonly PromptDirectory[] =
-    config.builtinPrompts === false ? [] : [{ dir: BUILTIN_PROMPTS_DIR }];
+    // `origin` 是必填的，这里也照写：包自带的那份确实是核心来源，而漏标现在当场抛。
+    config.builtinPrompts === false ? [] : [{ dir: BUILTIN_PROMPTS_DIR, origin: CORE_ORIGIN }];
   return [...builtin, ...(config.promptDirs ?? [])];
 }
 
@@ -285,8 +255,8 @@ export async function openWorkspaceContext(
     /*
      * **盘上那份盖过包自带那份。**
      *
-     * 不叠内置的话，一个全新的工作区里三套机制都是空的：模型手上有 `Skill`、
-     * 有 `subagent_start`，清单却一条都没有，于是它只会如实回答"我做不到"。
+     * 不叠内置的话，一个全新的工作区里机制是空的：模型手上有 `subagent_start`，
+     * 清单却一条都没有，于是它只会如实回答"我做不到"。
      *
      * 显式注入时**不叠**：调用方说了算。硬塞的话每个用例都得先把内置的减掉，
      * 而"注入了一个来源"这件事本身就意味着调用方要的是一个干净的世界。
@@ -295,38 +265,21 @@ export async function openWorkspaceContext(
      * 决定它的活该怎么走。
      */
     /*
-     * **三层：工作区 > 用户级（`<home>/skills`）> 包自带。**
+     * **三层：工作区 > 用户级（`<home>/experts`）> 包自带。**
      *
-     * 越靠近具体场景的越说了算。反过来的话，用户改了全局那份技能，某个工作区里却
+     * 越靠近具体场景的越说了算。反过来的话，用户改了全局那份专家，某个工作区里却
      * 还在用包自带的，且看不出为什么。
      *
-     * 用户级这一层是**安装的落点**：技能跟着人走，装在工作区里的话换个工作区就得
-     * 再装一遍，而用户并不认为自己换了个人。
+     * 技能那一份同形，只是它跟着 `@topos/plugin-skill` 走了
+     * （`workspaceSkillSource`）——三层叠加的实现因此只此一份，不许每个宿主各拼一遍。
      */
-    skills:
-      config.skills ??
-      overlaySource(
-        createNodeSkillSource({ dir: scope.paths.skills }),
-        overlaySource(createUserSkills(parent.home), createBuiltinSkills()),
-      ),
     experts:
       config.experts ??
       overlaySource(
         createNodeExpertSource({ dir: scope.paths.experts }),
         overlaySource(createUserExperts(parent.home), createBuiltinExperts()),
       ),
-    workflows: config.workflows ?? createNodeWorkflowSource({ dir: scope.paths.workflows }),
-    teams:
-      config.teams ??
-      overlaySource(createNodeTeamSource({ dir: scope.paths.teams }), createBuiltinTeams()),
     events: parent.storage.createEventStore(scope.paths.sessions),
-    artifacts: createArtifactLibrary({
-      workspaceId: config.workspaceId,
-      // 与会话日志走同一个提供方：产物索引不是第二条落盘路径，只是第二条流。
-      index: parent.storage.createEventStore<ArtifactRecord>(scope.paths.library),
-      blobs: parent.blobs,
-      ...(config.retention === undefined ? {} : { retention: config.retention }),
-    }),
     get disposed(): boolean {
       return life.disposed;
     },

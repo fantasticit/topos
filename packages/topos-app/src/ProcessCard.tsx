@@ -2,10 +2,20 @@ import type { ReactNode } from 'react';
 import { Button } from 'antd';
 
 import { AgentIcon } from './AgentIcon.js';
-import { processIdentityOf } from './agent-identity.js';
+import {
+  expertIdentityOf,
+  firstNonEmpty,
+  processIdentityOf,
+  processTitle,
+} from './agent-identity.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { ProcessShell } from './ProcessShell.js';
-import { defaultOpenOf, toolDetailKindOf } from './process-names.js';
+import {
+  defaultOpenOf,
+  PROCESS_KIND_LABELS,
+  processState,
+  toolDetailKindOf,
+} from './process-names.js';
 import { formatBytes, type GuiRow } from './transcript-model.js';
 import styles from './process-card.module.css';
 
@@ -15,13 +25,21 @@ export function ProcessCard(props: {
   onOpenLibrary?: (() => void) | undefined;
 }) {
   const row = props.row;
+  const title = processTitle(row);
+  const summary = processSummary(row);
+  /*
+   * 名字编不出来时，标题退到的**正是这枚标签的那个词**（`PROCESS_KIND_LABELS`）。
+   * 那种时候标签就不再摆了——同一个词并排出现两次，读起来像两件事。
+   */
+  const kindTag = processTag(row);
+  const tag = kindTag === title ? undefined : kindTag;
   return (
     <ProcessShell
       defaultOpen={defaultOpenOf(row)}
-      title={processTitle(row)}
+      title={title}
       icon={processIcon(row)}
-      {...(processTag(row) === undefined ? {} : { tag: processTag(row) as string })}
-      {...(row.summary === undefined ? {} : { summary: row.summary })}
+      {...(tag === undefined ? {} : { tag })}
+      {...(summary === undefined ? {} : { summary })}
       {...(row.status === undefined ? {} : { state: processState(row.status) })}
       pinned={props.children}
       expandable={hasDetail(row)}
@@ -36,8 +54,21 @@ export function ProcessCard(props: {
         'data-parent': row.parentId,
         'data-locator': row.locator,
         'data-work-focus': row.focused === true ? 'true' : undefined,
+        /*
+         * 收场原因**原样挂在行上**，空串照挂。上游没说这个键时 React 干脆不写这个
+         * 属性——"这次没有原因"与"原因是一句空话"因此在 DOM 上也分得开，而这正是
+         * 「原因被谁悄悄丢了」这个问题唯一还答得出的地方。
+         */
+        'data-fail-reason': row.reason,
+        /*
+         * 活跃条目浮坞的锚点，**只给活跃四类里走这条渲染路径的两类**（`subagent` /
+         * `workflow`；`task` 走 `TaskListCard`、`member` 走 `TeamBoard`，各自在自己
+         * 那边挂）。`think` / `tool` 也走这张卡，但它们从不进面板，不必带这个属性。
+         */
+        'data-dock-target': dockTargetOf(row),
       }}
     >
+      <FailureReason row={row} />
       <ProcessDetail row={row} />
       {row.locator === undefined ? null : (
         <Button
@@ -65,15 +96,6 @@ export function ProcessCard(props: {
  * 状态就归他管了，后来的请求照样被藏。
  */
 
-function firstNonEmpty(...parts: Array<string | undefined>): string {
-  for (const part of parts) {
-    if (part !== undefined && part !== '') {
-      return part;
-    }
-  }
-  return '';
-}
-
 /**
  * 图标与色调都由**身份**给（`agent-identity.ts`）：读文件是蓝的、执行命令是紫的、
  * 派出去的专家各有各的颜色。此前四类事共用两个灰图标，一屏过程得逐条读字才分得清。
@@ -90,32 +112,39 @@ function processIcon(row: GuiRow): ReactNode {
  * 一屏灰字，没有任何东西告诉他"这里派出去了一个 agent"。
  */
 function processTag(row: GuiRow): string | undefined {
-  if (row.kind === 'subagent') {
-    return '子代理';
-  }
-  if (row.kind === 'workflow') {
-    return '流程';
-  }
-  return undefined;
+  /*
+   * 成员**必须与子代理标成两类**：两者跑起来长得像，但一个是一次性的上下文防火墙、
+   * 结论直接回给父代理，另一个是团里的长期身份、受编排权约束、结论走黑板。用同一枚
+   * 标签，用户就再也分不出屏幕上这一位是哪一种。
+   *
+   * 词从 `process-names.ts` 取：标题的退路用的是同一份，两处各写一遍必然漂移。
+   */
+  return PROCESS_KIND_LABELS[row.kind];
 }
 
-function processTitle(row: GuiRow): string {
-  if (row.kind === 'subagent') {
-    /*
-     * 内置专家显示中文名（「调研员」而不是 `researcher`）——那个称呼来自资产自己的
-     * 描述，不是这里编的。用户自己写的专家原样显示标识，见 `agent-identity.ts`。
-     */
-    return firstNonEmpty(processIdentityOf(row).label, row.preview, row.id);
+/**
+ * 这一行该不该带活跃条目浮坞的锚点。**只有 `subagent` / `workflow`**——
+ * `task` 走 `TaskListCard`、`member` 走 `TeamBoard`，各自在自己的行节点上挂，
+ * 不经过这张卡；`think` / `tool` 不属于活跃四类，面板永远不会导航到它们。
+ */
+function dockTargetOf(row: GuiRow): string | undefined {
+  return row.kind === 'subagent' || row.kind === 'workflow' ? row.id : undefined;
+}
+
+/**
+ * 标题旁边那一行小字。
+ *
+ * 工具行来自入参摘要（`tool-input.ts`）；成员行是**它用的是谁的本事**——成员名回答
+ * "团里的哪个位置"，专家回答"这个位置上用的是谁的本事"，缺了后者，一屏成员卡看不出
+ * 各自的能力，而同一个专家本来就可以出现在两个位置上。
+ */
+function processSummary(row: GuiRow): string | undefined {
+  if (row.kind !== 'member') {
+    return row.summary;
   }
-  if (row.kind === 'tool') {
-    // 工具名换成给人看的名字。**认不出的原样显示**，见 process-names.ts。
-    return row.name === undefined ? firstNonEmpty(row.preview) : processIdentityOf(row).label;
-  }
-  if (row.kind === 'think') {
-    // 思考流的正文归内容区：整段思考塞进标题，折叠头就成了一堵墙。
-    return '思考';
-  }
-  return firstNonEmpty(row.preview, row.name);
+  // 内置专家显示中文称呼，用户自己写的原样显示标识（`agent-identity.ts`）。
+  const expert = row.expert ?? '';
+  return expert === '' ? undefined : expertIdentityOf(expert).label;
 }
 
 /**
@@ -133,11 +162,50 @@ function processTitle(row: GuiRow): string {
  * 结论恒为"可展开"，于是没有输出的工具照样摆一个点开是空的箭头。
  */
 function hasDetail(row: GuiRow): boolean {
+  // 原因那一块也是内容。不算进来的话，一次只有原因、没有输出的失败会被判成"没东西
+  // 可展开"，`ProcessShell` 于是连折叠区都不渲染——原因写到了行上，还是上不了屏。
+  if (failureReasonOf(row) !== undefined) {
+    return true;
+  }
   const body = detailBody(row);
   if (body === '' && row.argBytes !== undefined) {
     return true;
   }
   return body !== '' && body !== processTitle(row);
+}
+
+/**
+ * 这张卡该摆出来的**收场原因**（`GuiRow.reason`）。
+ *
+ * 空串不摆：那是"上游明确无可奉告"，摆一个空框比不摆更糟——用户会以为界面又吞了
+ * 什么。它与"上游没说"仍然分得开，分辨落在卡片根节点的 `data-fail-reason` 上
+ * （在 / 不在），不落在这段正文上。
+ */
+function failureReasonOf(row: GuiRow): string | undefined {
+  return row.reason === undefined || row.reason === '' ? undefined : row.reason;
+}
+
+/**
+ * 失败 / 被中断时那一句给人读的话，**摆在详情最前面**。
+ *
+ * 它不与 `ProcessDetail` 合成一块：那一块是"它得出了什么 / 它对什么下手"，这一块是
+ * "它为什么没走到底"。合起来之后，正文空着的失败（失败时 `summary` 按定义就是空的）
+ * 就只剩一张写着「失败」的空卡——现场看到的正是这一幕。
+ *
+ * **原样摆，不加一个字**。「执行失败」「出错了」这种概括等于没说，模型与用户都据此
+ * 做不了下一步；而原因是开集（崩溃的异常、中断者给的话、预算耗尽），本来就没有一句
+ * 通用的话概括得了它。
+ */
+function FailureReason(props: { row: GuiRow }): ReactNode {
+  const reason = failureReasonOf(props.row);
+  if (reason === undefined) {
+    return null;
+  }
+  return (
+    <div className={styles.detailBody} data-process-detail="reason">
+      {reason}
+    </div>
+  );
 }
 
 function ProcessDetail(props: { row: GuiRow }): ReactNode {
@@ -181,7 +249,7 @@ function ProcessDetail(props: { row: GuiRow }): ReactNode {
 }
 
 function detailBody(row: GuiRow): string {
-  if (row.kind === 'subagent' || row.kind === 'tool') {
+  if (row.kind === 'subagent' || row.kind === 'member' || row.kind === 'tool') {
     /*
      * 没有输出的工具（`subagent_start`、`work_update`）此前点开是空的——它们
      * 从头到尾一个字都不吐。入参正文因此是那一刻**唯一可看的东西**：
@@ -198,21 +266,10 @@ function detailBody(row: GuiRow): string {
   return '';
 }
 
-export function processState(status: string): string {
-  if (status === 'in_progress' || status === 'running') {
-    return '运行中';
-  }
-  if (status === 'done' || status === 'completed') {
-    return '已完成';
-  }
-  if (status === 'blocked') {
-    return '受阻';
-  }
-  if (status === 'failed') {
-    return '失败';
-  }
-  if (status === 'interrupted') {
-    return '已中断';
-  }
-  return status;
-}
+/*
+ * **正文住 `process-names.ts`，这里只再导出一次。**
+ *
+ * 摘要那一侧（`tool-input.ts`）也要翻状态，而它是纯投影，不该为了一个字符串映射
+ * 把整条 React 组件链拖进自己的模块图。已经从这里取的地方不必跟着改导入。
+ */
+export { processState };

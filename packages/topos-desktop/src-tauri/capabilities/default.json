@@ -1,6 +1,12 @@
 {
   "identifier": "default",
-  "description": "Topos 桌面壳默认能力：窗口、对话框、更新器。领域 API 走 sidecar。",
+  "description": "Topos 桌面壳默认能力：窗口、对话框、通知、更新器。领域 API 走 sidecar。",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:default", "updater:default"]
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "dialog:default",
+    "notification:default",
+    "updater:default"
+  ]
 }

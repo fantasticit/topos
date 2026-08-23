@@ -1,0 +1,397 @@
+/*
+ * 诊断页第四段：**对话任务观测回放**。
+ *
+ * 层级只有三层，而且必须一眼读得出来：**运行** → **条目** → **工具调用**。
+ * 靠的是左边那条竖轨与缩进，不是颜色——一屏几十条，每条一块彩色底会盖过内容本身
+ * （`process-card.module.css` 与 `diagnostics-center.module.css` 开头那两段裁决）。
+ *
+ * 颜色一律走 token（`rules/frontend-theming.md`）：这里没有一个色值字面量，
+ * 亮 / 暗两套由 `tokens.css` 的 `:root` 与 `:root[data-scheme='dark']` 各给一份。
+ * 状态**同时换图标形状**，色觉障碍的用户靠图形也读得出（与三项探测同一条）。
+ */
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/*
+ * 一条会话。**hover 只改底色与文字色，不碰尺寸**——一排芯片里任何一个 hover 时长大
+ * 一点，整排都会跟着换行位置，而用户的指针正停在上面。
+ */
+.session {
+  margin: 0;
+  padding: 3px 10px;
+  height: auto;
+  max-width: 100%;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.72);
+  font-size: var(--fs-xs);
+  transition:
+    background var(--motion),
+    color var(--motion);
+}
+
+.session:hover {
+  background: var(--hover-bg);
+  color: hsl(var(--foreground));
+}
+
+.session:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+ * 选中那一条。**边框一直在，只是平时透明**：只在选中时才加边框的话，选中的瞬间
+ * 这枚芯片会宽出 2px，把它右边的整排都顶走一格。
+ */
+.session {
+  border: 1px solid transparent;
+}
+
+.session[data-active='true'] {
+  border-color: hsl(var(--tone-blue) / 0.5);
+  background: hsl(var(--tone-blue) / 0.1);
+  color: hsl(var(--foreground));
+}
+
+/** 会话标识摆等宽：一列 uuid 不对齐时，眼睛根本扫不出哪一条是哪一条。 */
+.sessionId {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.sessionTitle {
+  margin-left: 6px;
+}
+
+.runs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/*
+ * 一次运行。左边那道竖条按终态换色，**同时头上有一枚换形状的图标**——
+ * 颜色不作唯一指示。
+ */
+.run {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-left: 3px solid hsl(var(--subtle) / 0.5);
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.run[data-status='ok'] {
+  border-left-color: hsl(var(--tone-green) / 0.55);
+}
+
+.run[data-status='error'],
+.run[data-status='unknown_stop'] {
+  border-left-color: hsl(var(--danger) / 0.55);
+}
+
+.run[data-status='interrupted'],
+.run[data-status='max_turns'],
+.run[data-status='truncated'] {
+  border-left-color: hsl(var(--tone-amber) / 0.55);
+}
+
+.runHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/*
+ * 展开这一次运行。整行都可点，但**边框宽度不碰**（`antd-button.css` 那条裁决）：
+ * 写 `border: 0` 的话 antd 6 会在 hover 时用 shorthand 把 1px 加回来，盒模型抖一下。
+ */
+.runToggle {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 2px 6px;
+  height: auto;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+.runToggle:hover {
+  background: var(--hover-bg);
+}
+
+.runToggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/* 只转箭头，不缩放控件：hover 时改尺寸会让下面整列跟着跳。 */
+.chevron {
+  flex: 0 0 auto;
+  transition: transform var(--motion);
+}
+
+.runToggle[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.runStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: hsl(var(--subtle));
+}
+
+.run[data-status='ok'] .runStatus {
+  color: hsl(var(--tone-green));
+}
+
+.run[data-status='error'] .runStatus,
+.run[data-status='unknown_stop'] .runStatus {
+  color: hsl(var(--danger));
+}
+
+.run[data-status='interrupted'] .runStatus,
+.run[data-status='max_turns'] .runStatus,
+.run[data-status='truncated'] .runStatus {
+  color: hsl(var(--tone-amber));
+}
+
+/* 一行小计。**缺席的那一栏整个不在**（design D8），所以这一行的项数是会变的。 */
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-left: 6px;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/* 小计里的一项。数字等宽，一列小计换行时才对得齐。 */
+.metric {
+  white-space: nowrap;
+}
+
+.warning {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--tone-amber));
+}
+
+/*
+ * 条目那一列。左边那条轨是**层级的唯一视觉依据**：没有它，条目与工具调用会读成
+ * 同一层的两串东西，而"哪次调用是哪句话引出来的"正是这一页存在的理由。
+ */
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 6px;
+  padding-left: 12px;
+  border-left: 1px solid hsl(var(--foreground) / 0.12);
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.entryHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.seq {
+  flex: 0 0 auto;
+  min-width: 28px;
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.36);
+}
+
+/** 档位那枚小标签。平时中性，只有两档要跳出来。 */
+.kind {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--foreground) / 0.06);
+  color: hsl(var(--foreground) / 0.68);
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+}
+
+.entry[data-kind='user'] .kind {
+  background: hsl(var(--tone-blue) / 0.14);
+  color: hsl(var(--tone-blue));
+}
+
+.entry[data-kind='orphan-tool-result'] .kind {
+  background: hsl(var(--danger) / 0.12);
+  color: hsl(var(--danger));
+}
+
+.entry[data-kind='notice'] .kind {
+  background: hsl(var(--tone-amber) / 0.14);
+  color: hsl(var(--tone-amber));
+}
+
+.detail {
+  min-width: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.8);
+  overflow-wrap: anywhere;
+}
+
+/* 工具调用：再缩进一层，同样靠一条轨说清它挂在上面那条消息下面。 */
+.calls {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 36px;
+  padding-left: 10px;
+  border-left: 1px solid hsl(var(--foreground) / 0.1);
+}
+
+.call {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.callHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-xs);
+}
+
+/* 结果图标：**形状也换**，不只换颜色。 */
+.callIcon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: hsl(var(--subtle));
+}
+
+.call[data-outcome='ok'] .callIcon {
+  color: hsl(var(--tone-green));
+}
+
+.call[data-outcome='error'] .callIcon {
+  color: hsl(var(--danger));
+}
+
+.callName {
+  font-family: var(--font-mono);
+  font-weight: 500;
+}
+
+.callNote {
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.call[data-outcome='error'] .callNote {
+  color: hsl(var(--danger));
+}
+
+/** 展开入参。全页最轻的控件：多数时候没人需要看那一坨 JSON。 */
+.inputToggle,
+.bodyToggle {
+  align-self: flex-start;
+  margin: 0;
+  padding: 0 6px;
+  height: auto;
+  border-radius: var(--radius-chip);
+  background: transparent;
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
+}
+
+.inputToggle:hover,
+.bodyToggle:hover {
+  background: var(--hover-bg);
+  color: hsl(var(--foreground) / 0.8);
+}
+
+.inputToggle:focus-visible,
+.bodyToggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+/*
+ * 入参正文。**高度封顶并自己滚**：一次 `Write` 的入参上百 KB，让它把整页撑开的话，
+ * 上面那几次运行就全被顶出视口了。横向也自己滚——外层页面绝不许出现横向滚动条。
+ */
+.inputBody,
+.bodyText {
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--foreground) / 0.05);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 提示词正文比入参高一截：**它是用户点开这一条要读的东西**，而入参多半只是瞄一眼。
+ * 上限仍在——这一页上面还摆着几次运行的小计，正文把它们顶出视口就本末倒置了。
+ * 字号也回到正常正文的大小：那是拿来读的，不是拿来认的。
+ */
+.bodyText {
+  max-height: 420px;
+  font-size: var(--fs-xs);
+}
+
+/*
+ * 「截过了」那句话。**它不是装饰**：偷偷截断的话，用户以为读到的是全部，
+ * 而排障恰恰要看被截掉的那一半在不在。
+ */
+.inputNote,
+.bodyNote {
+  margin: 4px 0 0;
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--tone-amber));
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.empty {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.44);
+}

@@ -39,11 +39,13 @@ export * from './protocol/index.js';
 export * from './composition/index.js';
 
 /**
- * 技能正文的固定文件名。
+ * 技能与流程正文的固定文件名。
  *
- * **转出的是常量，不是工厂**（`createNodeSkillSource` 仍然不在转出面上）：
- * 宿主要往 `<ws>/skills/` 里装东西，就得知道运行时按什么名字去读它，
- * 否则它只能自己抄一份字面量，而抄错的后果是装完了模型看不见。
+ * **转出的是常量，不是工厂**：宿主要往 `<ws>/skills/`、`<ws>/workflows/` 里装东西，
+ * 就得知道运行时按什么名字去读它，否则它只能自己抄一份字面量，而抄错的后果是
+ * 装完了模型看不见。两个名字都在 `protocol/paths.ts` 里——它们是**布局**，
+ * 与"哪个包在解释这个目录"无关（技能已经搬去 `@topos/plugin-skill`，
+ * 流程已经搬去 `@topos/plugin-workflow`，而两条路径照样在这里）。
  */
 export { SKILL_FILE_NAME, WORKFLOW_FILE_NAME } from './protocol/paths.js';
 
@@ -313,6 +315,7 @@ export type {
   PromptRegistry,
   PromptRegistryOptions,
   PromptSection,
+  PromptSectionOverride,
   PromptSource,
   PromptSourceOptions,
   PromptWatcher,
@@ -323,9 +326,11 @@ export type {
 export {
   CORE_ORDER_RANGE,
   CORE_ORIGIN,
+  OVERRIDABLE_SECTION_ORDERS,
   PLUGIN_ORDER_RANGE,
   PromptError,
   SAFETY_SECTION_ORDER,
+  applySectionOverrides,
   assemblePrompt,
   assertOrderAllowed,
   assertUniqueIds,
@@ -416,6 +421,11 @@ export {
   redactSecrets,
   resolveRunStop,
 } from './model/index.js';
+/*
+ * **限流闸的工厂不从这里转出**，走 `@topos/core/rate-limit` 这个窄入口，
+ * 理由与 `./skills` / `./deploy` 一字不差：本文件已经顶到 `max-lines` 的 500 行
+ * 上限，加不进去。宿主要造那**一个**被父子代理共用的闸，从那个入口引。
+ */
 
 // ── 工具面：接口与词汇表，**具体工具的装配在组合根** ──────────────────────
 /**
@@ -428,7 +438,6 @@ export type {
   ProcessRunRequest,
   ProcessRunResult,
   ProcessRunner,
-  SkillSource,
   Tool,
   ToolContext,
   ToolErrorCode,
@@ -436,147 +445,65 @@ export type {
   ToolResult,
   WorkspaceFs,
 } from './tools/index.js';
-export {
-  ARTIFACT_TOOL_NAMES,
-  DEFAULT_TOOL_NAMES,
-  TOOL_ERROR_CODES,
-  ToolConfigError,
-} from './tools/index.js';
-
-// ── 上下文管理：溢出、压缩、临近提醒 ──────────────────────────────────────
-/**
- * 全部是**挂在拦截点上的策略**。转出它们，是因为宿主要能决定装不装、按什么阈值装——
- * 而不是让每个宿主自己去 `bus.use(...)` 里手搓一份。
+export { DEFAULT_TOOL_NAMES, TOOL_ERROR_CODES, ToolConfigError } from './tools/index.js';
+/*
+ * 长驻进程的注册表**要转出来**，与内置工具的工厂不同：它由宿主**按会话**建一份
+ * （工厂造出来的东西按运行走，而"活过本轮"正是它的全部意义），因此组合根之外的
+ * 那一层——宿主的会话表——必须够得着它。
  */
-// 与组合根同规矩：`context/index.ts` 本身是零 `export *` 的精挑清单，
-// 泄漏风险在那一层就被挡住了，根桶再抄一遍只会多出一份必然漂移的副本。
-export * from './context/index.js';
+export type { BackgroundProcesses, BackgroundSnapshot } from './tools/index.js';
+export { createBackgroundProcesses } from './tools/index.js';
 
-// ── 记忆 / 插件 / 附件：跨会话积累、三方扩展、多模态 ──────────────────────
-/**
- * 三个 `index.ts` 同样是精挑清单。
- *
- * **转出的是接缝与纯逻辑**：记忆的存储与检索、插件的清单解析与宿主、附件的定位符存取，
- * 接的全是已装配好的接缝（`DocStore` / `BlobStore` / `ProcessRunner`），自己不碰任何实现。
+/*
+ * **上下文管理（溢出 / 压缩 / 临近提醒）与分级记忆已经不在这里了**：
+ * 它们住在 `@topos/plugin-context` 与 `@topos/plugin-memory`，各自经
+ * `@topos/core/extension` 把投影规则、拦截器与提示词节挂回来。宿主要装它们，
+ * 引那两个包；core 的这个入口从此不认识"压缩"与"记忆"这两个词。
  */
-export * from './memory/index.js';
+
+// ── 插件：三方扩展 ────────────────────────────────────────────────────────
+/**
+ * `plugin/index.ts` 是精挑清单。**转出的是清单解析与策略推导**，
+ * 接的全是已装配好的接缝（`ProcessRunner`），自己不碰任何实现。
+ */
 export * from './plugin/index.js';
-export * from './attachment/index.js';
 
-// ── 流程与团队：工作项树的模板来源 ────────────────────────────────────────
-/**
- * 同上，两个 `index.ts` 都是精挑清单。
- *
- * **流程与团队都不是新机制**：前者产出一批工作项操作，后者产出一个"允不允许"的裁决。
- * 两者都不持有执行面，因此转出它们不构成第二条装配路径。
+/*
+ * 内核路的 Node 侧（发现 / 内容摘要 / 授信账本落盘）**刻意不在这里转出**：
+ * `createNodePluginTrustStore` 是一个具体实现的工厂，转出它就等于在包外开了第二个
+ * 装配点——`test/composition/seam-construction.test.ts` 那条跳闸正是为此存在，
+ * 而它当场逮住了本轮第一版。宿主要的那一个是组合根的 `bootKernelPlugins`，
+ * 随 `composition/index.js` 一起出去。
  */
-export * from './workflow/index.js';
-export * from './team/index.js';
 
-// ── 专家与子代理：上下文防火墙 ────────────────────────────────────────────
+// ── 专家：一组能力的命名组合 ──────────────────────────────────────────────
 /**
- * 同上，两个 `index.ts` 都是精挑清单。
- *
- * **转出的是账本、投递与专家解析，不是"起一个 agent"的第二条路**：
- * 执行那一半（起子会话）留在组合根，`createSubagentRegistry` 接的是一个**注入的
- * 启动函数**，自己不认识执行世界——它不构成第二个装配点。
+ * `expert/index.ts` 是精挑清单。**转出的是解析与实例化，不是"起一个 agent"的第二条路**。
  */
 export * from './expert/index.js';
-export * from './subagent/index.js';
 
-// ── 工作项：一棵树，不是三套机制 ──────────────────────────────────────────
-/**
- * 同上，`work/index.ts` 也是精挑清单。
+/*
+ * **工作项、子代理、团队已经不在这里了**：它们住在 `@topos/plugin-work` /
+ * `@topos/plugin-subagent` / `@topos/plugin-team`，各自经 `@topos/core/extension`
+ * 把投影规则、拦截器、执行体与提示词节挂回来。宿主要装它们，引那三个包；
+ * core 的这个入口从此不认识"工作项"、"子代理"与"团队"这三个词。
  *
- * **转出的是纯逻辑与接缝，不是装配好的实例**：`createWorkStore` / `createJobManager`
- * 是工厂不假，但它们接的全是已装配好的接缝（`EventStore` / `ProcessRunner` / `BlobStore`），
- * 自己不碰任何实现——与 `createArtifactLibrary` 同一类，不构成第二条装配路径。
+ * 留在 core 的只有**词汇表**：`WorkInjectedEvent` / `SubagentReportEvent` /
+ * `MemberWakeupEvent` 三条会话事件的类型（已冻进 v1、已写进历史会话日志），
+ * 以及 `@topos/core/protocol` 里那一整套线上形状——`protocol/` 零运行时依赖是它
+ * 存在的全部理由，而 webview 引的正是它。
  */
-export * from './work/index.js';
 
-// ── 产物与资料库：交付面 ──────────────────────────────────────────────────
-/**
- * 产物的词汇表、纯函数与资料库接口都转出去：宿主要呈现「这次产出了什么」、
- * 要实现下载端点、要按定位符取内容，靠的就是这些类型。
+/*
+ * **交付面（产物与资料库）已经不在这里了**：它住在 `@topos/plugin-artifact`——
+ * 快照与版本链、工作区级索引、三件套工具、约定输出目录的收录、跨工作空间的总览，
+ * 全部跟着走了，连同 `WorkspaceContext.artifacts` 这个硬字段。宿主要装它，引那个包。
  *
- * **资料库的实例由组合根装配好挂在 `WorkspaceContext.artifacts` 上**，
- * 因此 `createArtifactLibrary` 也在其列——它不是一个绕开接缝的装配点：
- * 它接的就是 `EventStore` 与 `BlobStore` 两个已装配好的接缝，自己不碰任何实现。
- * 反过来，产物三件套的工具工厂不转出：装配它们要一份工作区级的资料库，
- * 而那正是 `createToolSuite` 在组合根里做的事。
+ * 留在 core 的只有**词汇表**：`ArtifactView` / `ArtifactPublishedEvent` /
+ * `ArtifactSupersededEvent`（协议次版本 6 就是为它们抬的，已经冻进 v1）住在
+ * `@topos/core/protocol`，而 webview 引的正是它；以及 `DEFAULT_TOOL_KINDS` 里
+ * `artifact_*` 那三行——类别会随 `tool.started` 进只追加的会话日志，是已录的事实。
  */
-export type {
-  Artifact,
-  ArtifactErrorCode,
-  ArtifactExportDeps,
-  ArtifactExportInput,
-  ArtifactExportLibrary,
-  ArtifactExportOutcome,
-  ArtifactFs,
-  ArtifactId,
-  ArtifactKind,
-  ArtifactOrigin,
-  ArtifactRecord,
-  ArtifactVia,
-  CollectOutputInput,
-  CollectedArtifact,
-  PublishArtifactInput,
-  TombstoneReason,
-} from './artifact/index.js';
-export {
-  ARTIFACT_ERROR_CODES,
-  ARTIFACT_EXPORT_ACTION,
-  ARTIFACT_KINDS,
-  ARTIFACT_VIA,
-  ArtifactError,
-  DEFAULT_MEDIA_TYPE,
-  DEFAULT_OUTPUT_DIRNAME,
-  TOMBSTONE_REASONS,
-  artifactPublishedEvent,
-  artifactSupersededEvent,
-  artifactViewOf,
-  assertArtifactName,
-  collectOutputDir,
-  digestOf,
-  exportArtifact,
-  headsOf,
-  historyOf,
-  isArtifactError,
-  isArtifactKind,
-  isArtifactVia,
-  kindOf,
-  mediaTypeOf,
-  publishFromWorkspace,
-  resolveAutoSupersedes,
-  supersededIds,
-} from './artifact/index.js';
-
-export type {
-  ArtifactEntry,
-  ArtifactLibrary,
-  ArtifactLibraryOptions,
-  ArtifactLookup,
-  ArtifactQuery,
-  ArtifactStatus,
-  RebuildReport,
-  RetentionEviction,
-  RetentionPolicy,
-  SweepOptions,
-  SweepReport,
-} from './library/index.js';
-export {
-  ARTIFACT_INDEX_STREAM,
-  ARTIFACT_STATUSES,
-  DEFAULT_RETENTION_POLICY,
-  assertRetentionPolicy,
-  createArtifactLibrary,
-  explainLookup,
-  filterEntries,
-  planRetention,
-  projectRecords,
-  rebuildArtifactIndex,
-  salvageIndex,
-} from './library/index.js';
 
 // ── 预览：接缝与降级形态（**核心不认识任何具体格式**） ─────────────────────
 /**
@@ -618,6 +545,7 @@ export type {
   LoopRunResult,
   PreStepDecision,
   PreStepPayload,
+  RequestPayload,
   ToolCallOutcome,
   ToolFailureClass,
   ToolKindResolver,
@@ -630,12 +558,15 @@ export type {
 } from './loop/index.js';
 export {
   AGENT_PRE_STEP,
+  AGENT_REQUEST,
   AGENT_TURN_STOPPING,
+  DEFAULT_MAX_RUN_FIXED_FAILURES,
   DEFAULT_MAX_TOOL_FAILURES,
   DEFAULT_MAX_TURNS,
   DEFAULT_TOOL_KINDS,
   DEGRADATION_NOTICE_CODES,
   LOOP_ERROR_CODES,
+  RUN_FIXED_FAILURE_CODES,
   TOOLS_POST_EXECUTE,
   TOOLS_PRE_EXECUTE,
   TOOL_FAILURE_CLASSES,
@@ -645,6 +576,7 @@ export {
   classifyToolFailure,
   countsAgainstBudget,
   isFatalFailure,
+  isRunFixedFailure,
 } from './loop/index.js';
 
 // ── 审批与提问：**部署方要实现的三个通道类型** ────────────────────────────
@@ -675,3 +607,12 @@ export {
   DEFAULT_APPROVAL_TIMEOUT_MS,
   DEFAULT_ASK_TIMEOUT_MS,
 } from './security/index.js';
+
+/*
+ * **可观测的折叠不从这里转出**，走 `@topos/core/observability` 这个窄入口。
+ *
+ * 两个理由，与 `./skills` / `./deploy` 当初的理由是同一条（见
+ * `test/package/package-manifest.test.ts`）：本文件已经顶到 `max-lines` 的 500 行
+ * 上限，加不进去；而更要紧的是那一半**零运行时依赖**——它只 import 类型与一张
+ * 留痕码常量表，因此跑在 webview 里的桌面端可以直接引它，不必把整个运行时拖进去。
+ */

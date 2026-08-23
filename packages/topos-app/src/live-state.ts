@@ -5,11 +5,13 @@ import {
   type RequestOutcomeEntry,
   type RequestOutcomeStatus,
 } from './pending-request.js';
-import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
+import { applyFrameWith, emptyTranscript, type TranscriptState } from './transcript-model.js';
+import { appendRun, emptyLedger, type RunLedger } from './run-ledger.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
 
 // 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
 import { emptyBoard, type TeamBoardData } from './team-board-data.js';
+import type { KernelPluginListing } from './kernel-plugin-commands.js';
 
 export type SessionPhase = UiSession['phase'];
 
@@ -30,7 +32,15 @@ export type AgentEnvelope =
        * 相位都是 `idle`。
        */
       readonly replay?: boolean;
-    };
+    }
+  /**
+   * **客户端自己的东西被宿主改了**，去重读一遍。
+   *
+   * 唯一一条不带 `sessionId` 的信封：外观是整个客户端的状态，不属于任何一条会话。
+   * 它今天只有一个来源——模型调了 `theme_apply` 并且用户点了头。收不到它的后果
+   * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
+   */
+  | { readonly type: 'desktop'; readonly change: 'appearance' };
 
 export interface ListedWorkspace {
   readonly id: string;
@@ -44,14 +54,18 @@ export interface ListedModel {
   readonly model: string;
   readonly apiKeySet: boolean;
   /**
-   * 下面三项界面**不编辑，只负责原样带回去**。
+   * `fillUsage` 与 `usageScope` 界面**不编辑，只负责原样带回去**。
    *
    * `upsertModelProfile` 是整条替换：界面不带它们，一次"改个密钥"就把用户手配的
-   * 补零字段、上下文窗口、用量口径**全部清空**，而屏幕上没有任何区别——
-   * 而 `contextWindow` 是喂给上下文预算的。
+   * 补零字段、用量口径**全部清空**，而屏幕上没有任何区别。
+   *
+   * `contextWindow` 与 `rpmLimit` 是表单里真正的两格（见 `ModelCenter.tsx`）：
+   * 前者喂上下文预算，后者喂 RPM 闸。它们要读得回来，否则编辑时那两格永远是空白，
+   * 而一次保存就把配好的数清掉。
    */
   readonly fillUsage?: readonly string[] | undefined;
   readonly contextWindow?: number | undefined;
+  readonly rpmLimit?: number | undefined;
   readonly usageScope?: string | undefined;
 }
 
@@ -74,6 +88,15 @@ export interface LibraryRow {
    * 名字恰恰不同，按名字什么都抓不到。老宿主不回传它，因此是可缺省的。
    */
   readonly digest?: string | undefined;
+  /**
+   * 交付目录里那个文件还在不在。**三态，`undefined` 是其中一态**：老宿主不回这个
+   * 字段，捞回来的残骸也说不出落点——那时什么都别说，别把"答不上来"显示成"没了"。
+   *
+   * 它与 `status` 是两件不同的事，别合并：`status` 说的是**资料库里那份内容**还在不在
+   * （墓碑 = 已清理），这一位说的是**用户手上那个文件**还在不在。删掉 `out/` 只动后者，
+   * 而那正是实测报的 bug——页面此前对此一个字都不说。
+   */
+  readonly delivered?: boolean | undefined;
 }
 
 /**
@@ -87,21 +110,56 @@ export interface ListedAsset {
   readonly description?: string | undefined;
 }
 
-export interface PluginRow {
+/*
+ * **这里曾经有 `PluginRow`**：沙箱插件（一次工具调用起一个进程、清单声明权限、
+ * `plugins/enabled.json` 白名单）在界面上的那一行。整条机制已经退役——「只有一种
+ * 插件：内核级、与 core 同进程同信任级」那条裁决之后，它描述的是一个不存在的差别。
+ * 运行时装进来的那些现在走 `KernelPluginListing`（授信门禁那一条）。
+ */
+
+/**
+ * 一个**能力块**（九个 `@topos/plugin-*`）。与运行时装进来的内核级插件
+ * （`KernelPluginListing`）是两种东西，因此是两个类型：能力块编译期链接、缺省全开，
+ * 「停用」的意思是**下次运行不装**且随时拨得回来。
+ */
+export interface CapabilityRow {
   readonly id: string;
+  readonly packageName: string;
+  /** 级联之后的结论：下一轮到底装不装。 */
   readonly enabled: boolean;
-  readonly error?: string | undefined;
+  /** 它自己那一档。与 `enabled` 不同时说明是被地基带着关的。 */
+  readonly selfEnabled: boolean;
+  /** 停不了的理由。有值即不给开关——那不是"暂时不支持"，是这个宿主的形态。 */
+  readonly pinned?: string | undefined;
+  /** 被哪个环境变量锁死。有值即界面改不动——那是部署方的决定。 */
+  readonly lockedBy?: string | undefined;
+  /** 被哪一块带着关了。 */
+  readonly blockedBy?: string | undefined;
   /**
-   * 清单里的那几样：给人看的名字、它要什么权限、它带来哪些工具。
+   * **开着，但还差一件配置**，因此工具仍然不在模型手里。有值即把这句话摆出来。
    *
-   * **都是可缺的**：老宿主不回这些字段，那时卡片少几行，但不该整个画不出来。
+   * 与上面三条的分工：那三条回答"这一格为什么拨不动 / 为什么是关的"，这一条回答
+   * "拨到开了，为什么还是没生效"。**这句话就是那两个开关分得开的全部理由**：
+   * 少了它，插件页上一行写着"已启用"的能力，模型手里却一件工具都没有。
    */
-  readonly name?: string | undefined;
-  readonly description?: string | undefined;
-  readonly capabilities?: readonly string[] | undefined;
-  readonly tools?: readonly string[] | undefined;
-  /** 随 Topos 一起来的那些。来路要说清——它不是用户自己装的。 */
-  readonly bundled?: boolean | undefined;
+  readonly needsConfig?: string | undefined;
+  /**
+   * 这一块要用哪几个模型，以及**现在各指到哪个档案**。
+   *
+   * 有它即在卡片上摆一个下拉——「插件要用的模型，配置跟着插件走」的落点就是这里。
+   * 从前这条指派在「设置 → 模型」那一屏上（每张档案卡两个图标），于是用户要在两个
+   * 页面之间来回：能力的开关在这边，能力用哪个模型在那边。
+   */
+  readonly models?: readonly CapabilityModelBinding[] | undefined;
+}
+
+/** 一格模型槽：**要什么**（`label` / `hint`）+ **现在指到哪**（`profileId`）。 */
+export interface CapabilityModelBinding {
+  readonly key: string;
+  readonly label: string;
+  readonly hint?: string | undefined;
+  /** 当前指派的档案 id。`null` = 还没指派。 */
+  readonly profileId: string | null;
 }
 
 export interface LiveState {
@@ -130,6 +188,14 @@ export interface LiveState {
   readonly bootstrapped: boolean;
   readonly sessions: readonly UiSession[];
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
+  /**
+   * 这个客户端**见过哪几次运行、各自怎么收的场**（`run-ledger.ts`）。
+   *
+   * 与转录分开：转录记的是"屏幕上该出现什么"，台账记的是"哪一次运行、什么标识"。
+   * 后者此前根本不存在——`runId` 一路带到了转录里，却只被拿去拼 React key，于是
+   * 诊断页想 inspect 一次运行时，连它的标识都说不出来。
+   */
+  readonly runs: RunLedger;
   readonly workspaces: readonly ListedWorkspace[];
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
@@ -140,8 +206,11 @@ export interface LiveState {
   readonly teams: readonly string[];
   /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
   readonly board: TeamBoardData;
-  /** 当前指定给看图用的模型档案。`null` = 没配过。 */
-  readonly visionId: string | null;
+  /*
+   * **这里从前有 `visionId` 与 `imageGenId` 两格。** 它们是「哪一块能力用哪个模型」
+   * 这条指派在主模型配置上的两个具名字段，现在住在能力块自己那一行里
+   * （`CapabilityRow.models`）——配置跟着插件走。
+   */
   /**
    * 工作区里的流程模板。**含解析不了的那些**——用户得看得见才改得动。
    *
@@ -149,7 +218,14 @@ export interface LiveState {
    * 整份校验并**过滤掉坏模板**，正好和"看得见才改得动"相反。
    */
   readonly workflows: readonly string[];
-  readonly plugins: readonly PluginRow[];
+  /** 各个能力块这一轮的处境。见 `CapabilityRow`。 */
+  readonly capabilities: readonly CapabilityRow[];
+  /**
+   * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开的字段，
+   * 因为它们的"开关"是两种动作：能力块是可来回拨的偏好，这一档是一次**不可逆**的
+   * 授信（点头即 `import`，而 ESM 没有卸载，收回要重启客户端）。
+   */
+  readonly kernelPlugins: KernelPluginListing;
   /**
    * host 当前**真正打开**的那个工作区。
    *
@@ -205,9 +281,9 @@ export type LiveAction =
       readonly experts?: readonly ListedAsset[];
       readonly teams?: readonly string[];
       readonly board?: TeamBoardData;
-      readonly visionId?: string | null;
       readonly workflows?: readonly string[];
-      readonly plugins?: readonly PluginRow[];
+      readonly capabilities?: readonly CapabilityRow[];
+      readonly kernelPlugins?: KernelPluginListing;
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
@@ -225,6 +301,15 @@ export type LiveAction =
       readonly type: 'local-user';
       readonly sessionId: string;
       readonly text: string;
+      /**
+       * 用户按下发送的那一刻（Unix 毫秒）。
+       *
+       * **由发起方给，不在 reducer 里读钟**：reducer 是纯函数（跨天那一档只有喂得进
+       * 时刻才测得出），而且这个值必须是"提交那一瞬"而不是"这次 reduce 那一瞬"。
+       *
+       * 缺席就是缺席——界面那时不摆时刻，不拿此刻顶上。
+       */
+      readonly at?: number | undefined;
       /** 本次点名的模型档案。接管之后的重发要用同一个。 */
       readonly modelProfileId?: string | undefined;
     };
@@ -249,6 +334,9 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (body.type === 'frame' && typeof body.sessionId === 'string') {
     return { type: 'frame', sessionId: body.sessionId, frame: body.frame };
   }
+  if (body.type === 'desktop' && body.change === 'appearance') {
+    return { type: 'desktop', change: 'appearance' };
+  }
   return undefined;
 }
 
@@ -256,6 +344,7 @@ export function emptyLive(): LiveState {
   return {
     sessions: [],
     transcripts: {},
+    runs: emptyLedger(),
     workspaces: [],
     models: [],
     currentModelId: null,
@@ -264,9 +353,9 @@ export function emptyLive(): LiveState {
     experts: [],
     teams: [],
     board: emptyBoard(),
-    visionId: null,
     workflows: [],
-    plugins: [],
+    kernelPlugins: { plugins: [], rejected: [] },
+    capabilities: [],
     openedWorkspaceId: null,
     userName: '',
     nameSkipped: false,
@@ -334,7 +423,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
   }
   if (action.type === 'local-user') {
     return {
-      ...appendLocalUser(state, action.sessionId, action.text),
+      ...appendLocalUser(state, action.sessionId, action.text, action.at),
       lastUserText: action.text,
       lastUserModelProfileId: action.modelProfileId ?? '',
     };
@@ -423,12 +512,25 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
       ),
     };
   }
+  /*
+   * **外观变更不进这份状态。** 它由 `useAppearanceSync` 单独接（那边要发 RPC 重读
+   * 配置），这里只需要不把它当帧去解——不挡的话它会一路走到 `serverFrameOf`，
+   * 而那正是"一次协议增补让整页白屏"的经典形状。
+   */
+  if (envelope.type === 'desktop') {
+    return state;
+  }
   const frame = serverFrameOf(envelope.frame);
   if (frame === undefined) {
     return state;
   }
   const current = state.transcripts[envelope.sessionId] ?? emptyTranscript();
-  const nextTranscript = applyFrame(current, frame);
+  /*
+   * **回放这件事要一路带到投影里。** 历史会话的帧是宿主现投影出来的
+   * （`history-replay.ts`），帧头的 `ts` 是此刻、收场那一帧的 `wallMs` 写死 0。
+   * 不告诉投影层这一点，昨天那段对话下面会写着「0 毫秒」，而屏幕上毫无破绽。
+   */
+  const nextTranscript = applyFrameWith(current, frame, { replay: envelope.replay === true });
   /*
    * **回放的请求帧不进未决队列。**
    *
@@ -446,11 +548,21 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
   return {
     ...state,
     transcripts: { ...state.transcripts, [envelope.sessionId]: nextTranscript },
+    /*
+     * **台账在这里喂**，与转录同一帧。分两处收帧的话，两份记录迟早对不上，
+     * 而对不上的形态是诊断页里有一次运行、转录里没有（或者反过来）。
+     */
+    runs: appendRun(state.runs, envelope.sessionId, frame),
     sessions: state.sessions.map((session) => mergeRequest(session, envelope.sessionId, pending)),
   };
 }
 
-function appendLocalUser(state: LiveState, sessionId: string, text: string): LiveState {
+function appendLocalUser(
+  state: LiveState,
+  sessionId: string,
+  text: string,
+  at: number | undefined,
+): LiveState {
   const current = state.transcripts[sessionId] ?? emptyTranscript();
   return {
     ...state,
@@ -472,6 +584,12 @@ function appendLocalUser(state: LiveState, sessionId: string, text: string): Liv
             preview: text,
             seq: current.lastSeq,
             role: 'user',
+            /*
+             * **这是唯一说得出这一刻的地方。** 协议里没有"用户消息"事件，会话日志里
+             * `user.message` 也不带 `at`——重启之后这条气泡由日志投影补回来，那时
+             * 时刻就真的没有了，界面据此不摆。这里能记下是因为**用户此刻就在**。
+             */
+            ...(at === undefined ? {} : { at }),
           },
         ],
       },

@@ -259,9 +259,45 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     text: 'text',
     toolCalls: { list: { callId: 'scalar', name: 'scalar', input: 'payload' } },
   }),
-  'tool.result': eventMap({ callId: 'scalar', name: 'scalar', output: 'text', isError: 'scalar' }),
+  /*
+   * `code` 是失败的**分类**（协议次版本 14）。它必须出现在现场里：`isError` 只说得出
+   * "错了"，而 `never-ran`（整轮终止）与 `ran-and-failed`（接着干）的处置完全相反，
+   * 而这正是一份现场最先要回答的问题。它是闭集里的一个枚举值，不含任何用户内容。
+   */
+  'tool.result': eventMap({
+    callId: 'scalar',
+    name: 'scalar',
+    output: 'text',
+    isError: 'scalar',
+    code: 'scalar',
+  }),
   'memory.injected': eventMap({ scope: 'scalar', text: 'text', source: 'scalar' }),
   'work.injected': eventMap({ text: 'text', workIds: 'scalar-list' }),
+  /*
+   * 一次运行怎么收的场、烧了多少（协议次版本 14）。
+   *
+   * 六个字段里**五个是标识与数字**，唯独 `interruptedBy` 不是：它的取值是中止方给的
+   * 那句话，而本仓真实产生的就是中文整句（`session-table.ts` 的「用户按了停止」、
+   * `host.ts` 的「这条会话被归档了」）。走 `scalar` 因此**不构成泄漏但也不是"没有
+   * 正文"**——字符串走 `scalar` 与走 `text` 过的是**同一个** `redactor.text`
+   * （见 `scalarOf`），路径与密钥形状照样被抹掉。两档真正的区别只在非字符串：
+   * `scalar` 收数字与布尔，`text` 一律丢弃并计数。所以这里选 `scalar` 是对的，
+   * 只是"没有正文"这句描述不成立。
+   *
+   * `usage` 走 `payload` 是一处**明知的降级**：它是协议解释的结构（六个具名数字），
+   * 按本文件头那条「协议不解释的东西才不按结构出去」，它理应按结构出去。但这张表的
+   * 规则语言只表达得了标量 / 文本 / 载荷 / 列表，**没有嵌套对象**，而为一个字段去扩
+   * 规则语言不成比例。降级为 payload 的代价是六个数字在现场里变成一段文本；
+   * 好过整条消失——那才是这张表存在的全部理由。
+   */
+  'run.settled': eventMap({
+    runId: 'scalar',
+    status: 'scalar',
+    usage: 'payload',
+    steps: 'scalar',
+    errorCode: 'scalar',
+    interruptedBy: 'scalar',
+  }),
   /**
    * 子代理的汇报。`text` 是子代理自己写的正文，与 `tool.result.output` 同一档，
    * 走 `text`（脱敏器会处理里面的路径与密钥形状）。
@@ -274,7 +310,26 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     text: 'text',
     subagentId: 'scalar',
     status: 'scalar',
+    // 专家名是**不透明标签**（`protocol/subagent.ts`），不是路径也不是正文。
+    expert: 'scalar',
     locator: 'scalar',
+  }),
+  /**
+   * 团队成员落终态之后把团长叫醒的那条通知（协议次版本 15）。
+   *
+   * `text` 是**进模型上下文的全文**（含"去黑板按 topic=… 取"那句包裹说明），与
+   * `subagent.report.text` 同一档，走 `text`。它里面**没有成员的结论**——结论只在
+   * 黑板上（D5），这条只说"去哪儿取"。
+   *
+   * 另外三个都是标识：成员名与工作项标识是团队配置 / 模型给的名字，终态是闭集里的
+   * 一个枚举值。它们必须出现在现场里——少了它们，一条"某某回来了"就再也对不上是
+   * 哪条工作项，而那正是排查"团长为什么没去取结论"时第一个要看的东西。
+   */
+  'member.wakeup': eventMap({
+    text: 'text',
+    member: 'scalar',
+    workItemId: 'scalar',
+    status: 'scalar',
   }),
   'compaction.summary': eventMap({ summary: 'text', replacesThroughSeq: 'scalar' }),
   'compaction.started': eventMap({
@@ -290,6 +345,25 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     reason: 'text',
     summarySeq: 'scalar',
   }),
+  /**
+   * 能力块自带的会话事件（`topos-pluggable-core` D1/D4）。
+   *
+   * **一个键管全部扩展事件**，因为线上它们共用一个信封：`{ type: 'extension',
+   * extType, payload }`。这张表因此仍然是**编译期穷举**的——core 加一种会话事件、
+   * 或者把信封改了形状，这里照样红。开放的是 `extType` 的取值，不是这张表的键。
+   *
+   * `extType` 走 `scalar`：它是个标识（`<pluginId>.<name>`），不含用户内容。
+   * **必须出去**——少了它，一份现场里所有扩展事件长得一模一样，连"是哪个块写的"
+   * 都答不出来。
+   *
+   * `payload` 走 `payload`：**core 不解释它，本文件的登记表也就无从登记它的字段**。
+   * 这与工具入参走同一条规矩（见文件头最后一段）——白名单管不了没有已知形状的东西，
+   * 就交给能管的那一层（文本脱敏），而不是原样放行，也不是整条丢弃。
+   *
+   * **代价如实写在这里**：扩展事件的载荷只过得了文本层那道黑名单，过不了结构层那道
+   * 白名单。装了会往载荷里塞凭证的插件，这份归档就兜不住——那条纪律在插件那一侧。
+   */
+  extension: eventMap({ extType: 'scalar', payload: 'payload' }),
 });
 
 export interface RedactedEvent {

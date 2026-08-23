@@ -24,6 +24,7 @@
 import { POSIX_ENV_EXEC_PATH, localeEnvPrefix } from '../locale.js';
 import {
   SandboxError,
+  deniedWritableRootsFor,
   writableRootsFor,
   type ConfinedArgv,
   type SandboxBackend,
@@ -94,7 +95,15 @@ function buildProfile(policy: SandboxPolicy, host: SandboxHost): string {
   const allows = writableRootsFor(policy, host).map(
     (root) => `(allow file-write* (subpath ${quotePath(root)}))`,
   );
-  return [...BASE_PROFILE, ...allows, ''].join('\n');
+  /*
+   * **禁区排在 allow 之后**，这一点不是风格问题：SBPL 按顺序求值，最后匹配上的那条
+   * 说了算。写在前面等于什么都没写——放行整个主目录的那条会把它盖掉，而现象是
+   * 「策略里明明有 deny，日志却照样被删了」。
+   */
+  const denies = deniedWritableRootsFor(policy, host).map(
+    (root) => `(deny file-write* (subpath ${quotePath(root)}))`,
+  );
+  return [...BASE_PROFILE, ...allows, ...denies, ''].join('\n');
 }
 
 export interface SeatbeltBackendOptions {

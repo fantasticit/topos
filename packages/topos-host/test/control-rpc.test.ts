@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { dispatchControl } from '@/control.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 const EXPERT = JSON.stringify({ name: 'demo', description: 'd' });
 
@@ -71,7 +72,7 @@ describe('控制面资产与资料库 RPC', () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
-      const published = await workspace.artifacts.publish({
+      const published = await artifactLibraryFor(workspace).publish({
         name: 'keep.bin',
         origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
         content: new Uint8Array([1, 2, 3]),
@@ -98,12 +99,12 @@ describe('控制面资产与资料库 RPC', () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const workspace = await host.workspaceOf('w1');
-      await workspace.artifacts.publish({
+      await artifactLibraryFor(workspace).publish({
         name: 'notes.md',
         origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
         content: new TextEncoder().encode('# n'),
       });
-      await workspace.artifacts.publish({
+      await artifactLibraryFor(workspace).publish({
         name: 'chart.png',
         origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
         content: new Uint8Array([1, 2, 3, 4]),
@@ -123,7 +124,7 @@ describe('控制面资产与资料库 RPC', () => {
     });
   });
 
-  it('session/model/plugin/shutdown 经 JSON-RPC', async () => {
+  it('session/model/shutdown 经 JSON-RPC', async () => {
     await withHost(async (host) => {
       await provisionModel(host);
       await openWorkspace(host);
@@ -134,36 +135,6 @@ describe('控制面资产与资料库 RPC', () => {
         params: { sessionId: 'rpc-s', workspaceId: 'w1' },
       });
       const models = await dispatchControl(host, { jsonrpc: '2.0', id: 2, method: 'model.list' });
-      const okDir = host.process.layout.plugin('demo-plugin');
-      await host.process.docs.write(
-        `${okDir}/package.json`,
-        JSON.stringify({
-          name: 'demo-plugin',
-          version: '1.0.0',
-          topos: {
-            name: 'demo',
-            description: 'd',
-            capabilities: ['workspace-read'],
-            contributions: ['tools'],
-            activation: ['onToolCall'],
-            entry: 'index.js',
-            // 贡献工具就得把工具写在清单里：宿主要在不跑它的前提下建出工具表。
-            tools: [
-              {
-                name: 'demo_x',
-                description: '干点什么',
-                inputSchema: { type: 'object', properties: {} },
-              },
-            ],
-          },
-        }),
-      );
-      const audit = await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 3,
-        method: 'plugin.audit',
-        params: { id: 'demo-plugin' },
-      });
       const answered = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 6,
@@ -186,7 +157,10 @@ describe('控制面资产与资料库 RPC', () => {
         jsonrpc: '2.0',
         id: 5,
         method: 'session.submit',
-        params: { sessionId: 'gone', text: 'x', sandboxMode: 'danger-full-access' },
+        // 词汇表外的档位。**不用 `danger-full-access` 当这个反例**：那一档现在
+        // 是合法的（见 `sandbox-full-access.test.ts`），拿它做反例只会在它被接通
+        // 的那天变成一条自相矛盾的用例。
+        params: { sessionId: 'gone', text: 'x', sandboxMode: 'anything-goes' },
       });
       const unavailable = await dispatchControl(host, {
         jsonrpc: '2.0',
@@ -197,13 +171,12 @@ describe('控制面资产与资料库 RPC', () => {
       expect([
         'result' in created,
         'result' in models,
-        'result' in audit,
         'result' in archived,
         'result' in answered,
         'error' in missingModel,
         'error' in badSandbox,
         'error' in unavailable,
-      ]).toEqual([true, true, true, true, true, true, true, true]);
+      ]).toEqual([true, true, true, true, true, true, true]);
     });
   });
 

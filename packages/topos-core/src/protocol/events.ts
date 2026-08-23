@@ -4,6 +4,7 @@
  * 事件只描述"发生了什么"，不描述"该怎么显示"——渲染是宿主的事。
  * 因此这里出现的都是枚举与结构化字段，不放供直接展示的文案。
  */
+import type { MemberReportEvent, MemberStartedEvent, MemberStatusEvent } from './member.js';
 import type { SubagentReportEvent, SubagentStartedEvent, SubagentStatusEvent } from './subagent.js';
 import type { WorkDeltaEvent, WorkFocusEvent } from './work.js';
 
@@ -118,6 +119,18 @@ export interface RunFinishedEvent {
   readonly usage: Usage;
   /** 仅 `status === 'error'` 时有意义。 */
   readonly error?: ToposError;
+  /**
+   * **谁掐的**。仅 `status === 'interrupted'` 时有意义，取自中止信号的 `reason`。
+   *
+   * 没有它的时候，一次中止在线上只剩一个状态词，而能掐一次运行的至少有三样：
+   * 用户按了停止、会话被归档、宿主收场（sidecar 重启时客户端会自动重连重生，
+   * 用户根本看不到进程换过）。**三者同形，且界面对 `interrupted` 是完全静默的**
+   * ——用户看到的就是"上一轮对话莫名结束了"，那是实测原话。
+   *
+   * **中止方不给原因时就没有这个字段**，不编一个：编出来的那句话会被当成事实，
+   * 而"不知道是谁掐的"本身就是要如实说出口的东西。
+   */
+  readonly interruptedBy?: string;
 }
 
 export interface MessageDeltaEvent {
@@ -401,6 +414,13 @@ export type KnownAgentEvent =
   | SubagentStartedEvent
   | SubagentStatusEvent
   | SubagentReportEvent
+  // 团队成员的三个事件定义在 `./member.js`，分文件的理由与上面两组一字不差。
+  // 它们与子代理那三个**不是同一组**：成员是配置里的具名条目、由一项工作指派而起，
+  // 因此定位靠「成员名 + 工作项标识」而不是一个不透明标识加父子链。合并成一组
+  // 就要在字段上再分一次流，而那正是"三类而不是一类"要防的猜谜。
+  | MemberStartedEvent
+  | MemberStatusEvent
+  | MemberReportEvent
   | NoticeEvent
   | ErrorEvent;
 
@@ -452,6 +472,9 @@ const KNOWN_EVENT_TYPES: Readonly<Record<KnownAgentEventType, true>> = {
   'subagent.started': true,
   'subagent.status': true,
   'subagent.report': true,
+  'member.started': true,
+  'member.status': true,
+  'member.report': true,
   notice: true,
   error: true,
 };
@@ -481,6 +504,46 @@ export const AGENT_EVENT_TYPES = Object.keys(KNOWN_EVENT_TYPES) as readonly Know
 /** 只认协议已定义的事件类型；逃生舱的保留名不算已知类型。 */
 export function isAgentEventType(value: unknown): value is KnownAgentEventType {
   return typeof value === 'string' && Object.hasOwn(KNOWN_EVENT_TYPES, value);
+}
+
+/**
+ * 扩展事件的线上类型：`<pluginId>.<name>`（`topos-pluggable-core` D4）。
+ *
+ * ## 它不是新增的协议机制
+ *
+ * 承载它的是 `codec.ts` 已有的 `$unknown` 逃生舱：core 认不出这个类型，于是把整个
+ * 事件对象原样收进 `payload`，编码时再原样吐回去。**协议因此不抬次版本**——次版本
+ * 已经为单个能力块抬过六次，而那正是要止住的事。
+ *
+ * ## 代价，写死在这里
+ *
+ * core 不解释扩展事件 = core 也**无法机检**该事件的「模型可见即已记录」。那条纪律
+ * 由扩展自己守（`session/model-visible.ts` 里 D3 的那条契约用例是扩展包自己的责任）。
+ * 已验证的降级证据：命令行的 `translate.ts` 今天就在静默丢弃八种**已知**事件，
+ * 没有崩、没有报错——宿主"不认识某块的事件"这条路本来就是通的。
+ *
+ * @throws TypeError 组合出来的名字撞上核心事件类型时。这不是理论风险：核心事件
+ * 类型本身就是 `<域>.<名>` 的形状，一个叫 `run` 的插件注册 `started` 就会被 core
+ * 当成自己的 `run.started` 解释掉。
+ */
+export function extensionEventType(pluginId: string, name: string): string {
+  const type = `${pluginId}.${name}`;
+  if (isAgentEventType(type)) {
+    throw new TypeError(
+      `扩展事件类型 ${type} 与协议自带的事件类型撞名；core 会把它当成自己的事件解释掉。`,
+    );
+  }
+  return type;
+}
+
+/**
+ * 这是不是一个扩展事件的线上类型。
+ *
+ * 判据两条，缺一不可：**带命名空间**（有点号）且**不是核心已知类型**。裸名
+ * （`notice` / `error` 那种形状）是核心保留的，不许扩展占用。
+ */
+export function isExtensionEventType(value: unknown): boolean {
+  return typeof value === 'string' && value.includes('.') && !isAgentEventType(value);
 }
 
 export function unknownAgentEvent(unknownType: string, payload: unknown): UnknownAgentEvent {

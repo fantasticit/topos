@@ -1,11 +1,10 @@
 import { Button, Card, Empty, Input } from 'antd';
-import { Puzzle } from 'lucide-react';
-import { useState } from 'react';
+import { Puzzle, Wrench } from 'lucide-react';
 
 import { AgentIcon } from './AgentIcon.js';
 import { expertIdentityOf, toneOfName } from './agent-identity.js';
 import type { AssetKind } from './asset-commands.js';
-import { featuredAssets, filterListedAssets } from './asset-catalog.js';
+import { filterListedAssets } from './asset-catalog.js';
 import type { ListedAsset } from './live-state.js';
 import { cx } from './cx.js';
 import styles from './app-panes.module.css';
@@ -15,26 +14,56 @@ export function CatalogTools(props: {
   query: string;
   onQuery: (value: string) => void;
   installed: number;
-  onAddSkill?: (() => void) | undefined;
+  /**
+   * 打开「上传压缩包装技能」的面板。
+   *
+   * **这里曾经还有一格「添加技能」**（从零手写一份正文）。撤了：技能是攒出来或者
+   * 装进来的，在这一页手写一份空的几乎没人用，而两条入口并排摆着，用户每次都要
+   * 先分辨"添加"和"安装"差在哪。编辑器本身没撤——点已有那张卡照样打得开。
+   *
+   * 宿主给不出安装能力就不摆——摆了就是一个点了必然失败的按钮。
+   */
+  onUploadSkill?: (() => void) | undefined;
+  /**
+   * 插件页那一格「开发插件」。
+   *
+   * 摆在这条工具带上而不是内容区顶部：**每一页的动作都归页签行这一条**。
+   * 它此前自成一条只有一个按钮的横杠落在分割线下面，白吃一屏高度，还让同一页上
+   * 出现了两条工具带。
+   */
+  onDevelopPlugin?: (() => void) | undefined;
 }) {
-  const searchable = props.tab === 'experts' || props.tab === 'skills' || props.tab === 'workflows';
+  const searchable = props.tab === 'experts' || props.tab === 'skills';
   return (
-    <div className={styles.tools}>
+    <div className={styles.tools} data-catalog-tools="true">
       {props.tab === 'skills' ? (
         <span data-skill-installed={String(props.installed)} className={styles.installed}>
           已安装 {props.installed}
         </span>
       ) : null}
-      {props.tab === 'skills' && props.onAddSkill !== undefined ? (
+      {props.tab === 'plugins' && props.onDevelopPlugin !== undefined ? (
         <Button
           type="default"
           htmlType="button"
           size="small"
           className={styles.toolBtn ?? ''}
-          data-add-skill="true"
-          onClick={props.onAddSkill}
+          icon={<Wrench size={14} />}
+          data-plugin-develop="true"
+          onClick={props.onDevelopPlugin}
         >
-          添加技能
+          开发插件
+        </Button>
+      ) : null}
+      {props.tab === 'skills' && props.onUploadSkill !== undefined ? (
+        <Button
+          type="default"
+          htmlType="button"
+          size="small"
+          className={styles.toolBtn ?? ''}
+          data-install-skill="true"
+          onClick={props.onUploadSkill}
+        >
+          安装技能
         </Button>
       ) : null}
       {searchable ? (
@@ -66,36 +95,15 @@ export function SkillCatalog(props: {
   items: readonly ListedAsset[];
   onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
 }) {
-  const [offset, setOffset] = useState(0);
-  const featured = featuredAssets(props.items, offset);
-  return (
-    <div>
-      {featured.length === 0 ? null : (
-        <div className={styles.featured} data-skill-featured-strip="true">
-          <div className={styles.featuredHead}>
-            <Button
-              type="default"
-              htmlType="button"
-              size="small"
-              className={styles.toolBtn ?? ''}
-              data-skill-shuffle="true"
-              onClick={() => {
-                setOffset((value) => value + 1);
-              }}
-            >
-              换一批
-            </Button>
-          </div>
-          <div className={styles.featuredRow}>
-            {featured.map((item) => (
-              <FeaturedCard key={item.name} item={item} {...openProp(props.onOpen)} />
-            ))}
-          </div>
-        </div>
-      )}
-      <AssetGrid kind="skill" items={props.items} variant="skill" {...openProp(props.onOpen)} />
-    </div>
-  );
+  /*
+   * **这里此前有一条「精选」**：把带描述的前四条又摆一遍，配一个「换一批」。撤掉的
+   * 理由是它与下面那张网格摆的是同一批东西——用户看到的是前四个技能各印两张卡。
+   *
+   * 一屏里每个技能只出现一次这件事有用例按**出现次数**钉着（不是按标记名，那样换个
+   * 名字就恒真了）。要再做「精选」的话，它得先回答"凭什么这几条值得占两倍面积"，
+   * 而按"有没有写描述"排显然不是那个答案。
+   */
+  return <AssetGrid kind="skill" items={props.items} variant="skill" {...openProp(props.onOpen)} />;
 }
 
 export function WorkflowGrid(props: {
@@ -190,29 +198,6 @@ function AssetCard(props: {
         // 中文名之外仍要露出标识：那是他拿去写配置、去搜的那个词。
         <span className={styles.assetId}>{item.name}</span>
       ) : null}
-      {item.description === undefined ? null : (
-        <span className={styles.assetSummary}>{item.description}</span>
-      )}
-    </Card>
-  );
-}
-
-function FeaturedCard(props: {
-  item: ListedAsset;
-  onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
-}) {
-  const { item } = props;
-  return (
-    <Card
-      className={cx(
-        styles.card,
-        styles.featuredCard,
-        props.onOpen === undefined ? undefined : styles.clickable,
-      )}
-      data-skill-featured={item.name}
-      {...clickProp(props.onOpen, 'skill', item.name)}
-    >
-      <span className={styles.assetName}>{item.name}</span>
       {item.description === undefined ? null : (
         <span className={styles.assetSummary}>{item.description}</span>
       )}

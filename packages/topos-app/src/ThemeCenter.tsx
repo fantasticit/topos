@@ -186,7 +186,10 @@ function TypeSection(props: {
     <section data-theme-section="type" className={styles.section}>
       <h3 className={styles.heading}>文字</h3>
       <Form layout="vertical" className={styles.type ?? ''}>
-        <Form.Item label="全局文字字体" extra="CSS font-family，逗号分隔，可写多后备。">
+        <Form.Item
+          label="全局文字字体"
+          extra="CSS font-family，多个字体以逗号分隔，靠后的作为后备。"
+        >
           <Input
             data-appearance-font="true"
             value={props.font}

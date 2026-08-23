@@ -7,6 +7,7 @@ import {
   type PixelBuffer,
   type SkinManifest,
 } from './skin.js';
+import { applyThemeTokens } from './theme-tokens.js';
 import { THEME_ROLES, type ColorScheme } from './theme.js';
 
 export interface Appearance {
@@ -48,13 +49,21 @@ export function applyAppearance(
   root.dataset.font = appearance.font;
   root.dataset.size = String(appearance.typeSize);
   root.dataset.skin = appearance.skin.id;
-  root.style.setProperty('--font', appearance.font);
-  root.style.setProperty('--type-size', `${appearance.typeSize}px`);
+  /*
+   * **字体、字号、圆角、语义色调走同一处**（`theme-tokens.ts`）。
+   *
+   * `--font` 与 `--type-size` 从前就在这两行里写死成「用户那一档」，而主题碰不到
+   * 它们；等宽字体更是压根没有 token，23 处分散写死在 13 个 CSS 文件里。合到一处
+   * 之后，「用户那一格」与「主题给的默认」之间的优先级只有一份实现，而**「主题没给
+   * 就把上一套写下的撤掉」**这条也只有一份——只写不撤的话，换回内置样式之后
+   * `tokens.css` 里那些缺省永远轮不到生效（内联样式压过一切）。
+   */
+  applyThemeTokens(root, appearance.skin, appearance);
   const hero = appearance.skin.hero;
   if (appearance.skin.origin === 'native' || hero === null || hero === '') {
     root.dataset.bgImage = 'off';
     root.dataset.bgMask = 'off';
-    root.style.removeProperty('--bg-image');
+    root.style.removeProperty('background-image');
     if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
       root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
       writeChannels(root, appearance.skin.colors, scheme);
@@ -67,7 +76,19 @@ export function applyAppearance(
   delete root.dataset.nativeStyle;
   root.dataset.bgImage = 'on';
   root.dataset.bgMask = 'on';
-  root.style.setProperty('--bg-image', `url(${JSON.stringify(hero)})`);
+  /*
+   * **图直接设成 `background-image`，不经 CSS 自定义属性。**
+   *
+   * Chromium 对自定义属性的值有一条 2 MiB 硬上限（实测 Chrome 151：临界值
+   * 2,097,152 字节整），超过之后**整条声明被丢掉**——`setProperty` 静默无效，
+   * 而普通属性同样长度照收。壁纸是几 MB 的 data URL，正好压在这条线上。
+   *
+   * 不修的话它长这样（用户实测）：Windows 上设完主题，`data-bg-image=on` 在、
+   * 色板也写上了、**就是没有背景图**，一个错都不报。平台差异来自渲染引擎——
+   * Windows 的 Tauri 用 WebView2（Chromium，有上限），macOS 用 WKWebView
+   * （WebKit，没有）；而换一张小图两边都好，所以它只挑大图。
+   */
+  root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
   writeChannels(root, appearance.skin.colors, scheme);
 }
 

@@ -16,21 +16,26 @@
  *  4. 铺出来的包树里 `prompts/` 与 `assets/` 与 `dist/` **同级**——
  *     `@topos/core` 那两个常量回推的就是这一层，铺错一级，提示词整份装配不出来。
  */
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { execFile } from 'node:child_process';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   hostTriple,
+  koffiNativePackage,
   nodeBinarySource,
   sidecarBinaryName,
   stageNodeBinary,
   stageSidecar,
+  SIDECAR_PACKAGES,
 } from '../scripts/build-sidecar.mjs';
+import { prepareBundle } from '../scripts/prepare-bundle.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')) as {
@@ -106,18 +111,84 @@ describe('铺出来的包树', () => {
     await rm(staged, { recursive: true, force: true });
   });
 
+  /**
+   * **宿主自己的人格节也要进包。**
+   *
+   * 它与 core 的 `prompts/` 是同一种东西：`package.json` 的 `files` 里写着，但**铺
+   * sidecar 的时候没拷**——源码里那句预言成真了：模型又开始自称"AI 助手"。**不报错。**
+   *
+   * 这条从前还断 `plugins/vision/`（宿主自带的沙箱插件）。那条路整条退役之后，
+   * 图像能力是两个 workspace 包，由下面那条「宿主的每一个 workspace 依赖都得铺」
+   * 的用例守着——**判据从一个写死的路径换成了一条从依赖表推出来的规则，更硬不是更松**。
+   */
+  it('宿主自带的人格节铺进去了', () => {
+    expect(existsSync(path.join(staged, 'prompts', '05-persona.md'))).toBe(true);
+  });
+
+  /**
+   * **图像那两个插件包各自的产物在包里，而它们的提示词目录都不该在。**
+   *
+   * 这条从前是**一条**，断的是 `plugin-vision` 那一个目录。拆包之后必须是**两条**：
+   * 少铺其中任何一个包，现象都只是模型手里少一件工具（看不了图 / 画不出图），
+   * **一处都不报错**——而一条合并的断言在只铺了其中一个时仍然可以是绿的。
+   *
+   * 每一条各断两件事：
+   *
+   *  1. **`dist` 必须在**——少了它，打好的包里那件工具直接消失；
+   *  2. **`prompts/` 必须不在**——打包脚本按存在与否铺（`PACKAGE_PARTS` 含 `prompts`），
+   *     所以哪天有人在源码里把那个目录加回来，这一条会在**打包这一层**再拦一次。
+   *     两个包各自有一份源码侧的守卫（`test/no-prompt-section.test.ts`），这里是第二道。
+   */
+  it.each([['plugin-image-understanding'], ['plugin-image-generation']])(
+    '%s 的产物在包里，且它不带提示词目录',
+    (name) => {
+      const dir = path.join(staged, 'node_modules', '@topos', name);
+
+      expect(existsSync(path.join(dir, 'dist'))).toBe(true);
+      expect(existsSync(path.join(dir, 'prompts'))).toBe(false);
+    },
+  );
+
+  /**
+   * **`@topos/doctor` 的两个子路径都要在包里。**
+   *
+   * 它有裸包名（判断与措辞，webview 也用得上）与 `/node`（真探测）两条入口，各自由
+   * `package.json` 的 `exports` 指到 `dist/` 里的不同文件。少了 `package.json`，
+   * Node 连 `exports` 都读不到；少了 `dist/node/`，`@topos/doctor/node` 以
+   * `ERR_PACKAGE_PATH_NOT_EXPORTED` 被拒——**两种情况下现象都只是"诊断页一片空白"**。
+   *
+   * 判据落在**那两个入口文件真的在**，不是"目录存在"：目录在而入口不在，
+   * 表现与什么都没铺一模一样（koffi 那次就是这个形态）。
+   */
+  it('环境自检包的两个子路径入口都铺进去了', () => {
+    const doctor = path.join(staged, 'node_modules', '@topos', 'doctor');
+
+    expect([
+      existsSync(path.join(doctor, 'package.json')),
+      existsSync(path.join(doctor, 'dist', 'index.js')),
+      existsSync(path.join(doctor, 'dist', 'node', 'index.js')),
+    ]).toEqual([true, true, true]);
+  });
+
   it('prompts 与 assets 和 dist 同级，入口与依赖都在', () => {
     const core = path.join(staged, 'node_modules', '@topos', 'core');
+    /*
+     * **内置技能不在 core 里了**：`assets/skills/` 随 `createBuiltinSkills()` 去了
+     * `@topos/plugin-skill`（资产要与唯一的加载器同包）。判据跟着搬到那个包的
+     * 落点上——留在 core 那一行会从"守着一件事"变成恒假，而改成恒真更糟。
+     */
+    const skill = path.join(staged, 'node_modules', '@topos', 'plugin-skill');
 
     expect([
       existsSync(path.join(staged, 'bin', 'topos-host.mjs')),
       existsSync(path.join(staged, 'dist', 'main.js')),
       existsSync(path.join(core, 'dist', 'composition', 'prompts.js')),
-      // 这两条是那个"不报错的坏包"的判据：少了它们要到运行时才发现。
+      // 这三条是那个"不报错的坏包"的判据：少了它们要到运行时才发现。
       existsSync(path.join(core, 'prompts')),
-      existsSync(path.join(core, 'assets', 'skills')),
+      existsSync(path.join(skill, 'assets', 'skills')),
+      existsSync(path.join(skill, 'prompts', '56-skills.md')),
       existsSync(path.join(staged, 'node_modules', 'openai')),
-    ]).toEqual([true, true, true, true, true, true]);
+    ]).toEqual([true, true, true, true, true, true, true]);
   });
 
   /**
@@ -133,8 +204,60 @@ describe('铺出来的包树', () => {
 
     expect([
       existsSync(path.join(acl, 'lib', 'runner.js')),
-      existsSync(path.join(staged, 'node_modules', 'koffi')),
+      existsSync(path.join(staged, 'node_modules', 'koffi', 'index.cjs')),
     ]).toEqual([true, true]);
+  });
+
+  /**
+   * **koffi 的 `.node` 在另一个包里。**
+   *
+   * koffi 3.x 自己只有加载器，真正 dlopen 的那个二进制住在
+   * `@koromix/koffi-<平台>-<架构>`（它的 optionalDependencies），加载时按
+   * `<koffi>/../../@koromix/koffi-<平台>-<架构>` 去找。只铺 koffi 本体，
+   * 装出来的包里就是一个**加载不了的加载器**。
+   *
+   * 后果与少了 runner 完全不同、也更难查：`supports()` 看到 runner 在、node 在，
+   * 判沙箱可用；然后每一条命令在 `require('koffi')` 处炸，退出码 1、没有
+   * `windows-acl-run: ` 前缀，于是归因成"你的命令失败了"——真相是沙箱压根没起来
+   * （`exec/backends/windows-acl.ts` 里 `supports()` 那段注释讲的就是这种误判）。
+   * 实测原话：「powershell 工具当前因 native module 缺失无法执行」。
+   *
+   * 判据落在**那个 `.node` 文件真的在**，不是"目录存在"：目录在而二进制不在，
+   * 表现与什么都没铺一模一样。
+   */
+  it('koffi 的原生二进制也铺进去了，不只是那个加载器', () => {
+    const native = path.join(
+      staged,
+      'node_modules',
+      ...koffiNativePackage(hostTriple()).split('/'),
+    );
+
+    expect(existsSync(native)).toBe(true);
+    expect(
+      readdirSync(native, { recursive: true }).some(
+        (entry) => typeof entry === 'string' && entry.endsWith('.node'),
+      ),
+    ).toBe(true);
+  });
+
+  /**
+   * **铺哪一份原生二进制，由目标三元组决定，不由这台机器决定。**
+   *
+   * 在 macOS 上打 Windows 包而铺了 darwin 的 `.node`，与什么都没铺是同一种失败，
+   * 且同样不报错——这与 `stageNodeBinary` 交叉打包那条是同一个坑。
+   */
+  it('原生包按目标三元组选，不按本机', () => {
+    expect([
+      koffiNativePackage('x86_64-pc-windows-msvc'),
+      koffiNativePackage('aarch64-pc-windows-msvc'),
+      koffiNativePackage('aarch64-apple-darwin'),
+      koffiNativePackage('x86_64-unknown-linux-gnu'),
+    ]).toEqual([
+      '@koromix/koffi-win32-x64',
+      '@koromix/koffi-win32-arm64',
+      '@koromix/koffi-darwin-arm64',
+      '@koromix/koffi-linux-x64',
+    ]);
   });
 
   it('拷过来的是实文件，不是指向 pnpm 虚拟仓库的软链', () => {
@@ -144,6 +267,32 @@ describe('铺出来的包树', () => {
       lstatSync(path.join(staged, 'node_modules', 'openai')).isSymbolicLink(),
     ]).toEqual([false, false]);
   });
+
+  /**
+   * **原生包装不上时，铺包当场失败。**
+   *
+   * 那些 `@koromix/koffi-*` 声明了 `os` / `cpu`，pnpm 默认只装本机那一份；缺了它，
+   * 铺出来的包看着完整，装到目标机器上每条命令都跑不了，而**此前一个字都不会说**。
+   *
+   * 这条用例原本拿 Windows 当"外平台"，理由是本仓没配 `supportedArchitectures`。
+   * **那个前提已经不成立**：为了在 macOS 上交叉打 Windows 包，根 `package.json` 现在
+   * 配了它（`os: [current, win32]` × `cpu: [current, x64]`），于是 `win32-x64` 与
+   * `win32-arm64` 在本机都有——拿它们造不出"不在"了。
+   *
+   * 改用 Linux：`koffiNativePackage` 只映射 arm64 / x64 两档，而这台机器上没有任何
+   * 一份 linux 的 koffi。守的性质一个字没变，只是换了一个当前配置下**真的缺**的目标。
+   *
+   * 与 `TOPOS_NODE_BINARY` 那条同一个规矩：交叉打包必须是一件说得清对错的事。
+   */
+  it('目标平台的原生包不在时当场报错，不铺一棵跑不起来的树', async () => {
+    const foreign = await mkdtemp(path.join(tmpdir(), 'topos-sidecar-foreign-'));
+    try {
+      const other = 'x86_64-unknown-linux-gnu';
+      await expect(stageSidecar(foreign, other)).rejects.toThrow(koffiNativePackage(other));
+    } finally {
+      await rm(foreign, { recursive: true, force: true });
+    }
+  }, 120_000);
 });
 
 /**
@@ -157,19 +306,79 @@ describe('铺出来的包树', () => {
  * 给一个显式的口子之后，交叉打包变成一件说得清对错的事：喂对了就是对的，
  * 没喂就还是原来那个缺省。
  */
+/**
+ * **这一档必须用真的 `node` 跑，不能跑在 vitest 里。**
+ *
+ * 打包脚本靠 `createRequire` 解析可选依赖，而**vitest 给 worker 注了一个 `NODE_PATH`**，
+ * 里面有 pnpm 那个隐藏的提升目录（`node_modules/.pnpm/node_modules/`）。于是
+ * 「从 core 解析 koffi」这种写法在用例里解析得到、是绿的；而真正的构建入口是 Tauri 的
+ * `beforeBuildCommand: node ./scripts/prepare-bundle.mjs`——**那里没有这个变量**，
+ * 解析失败、返回 `undefined`、静默跳过，包里从来没有过 koffi，没有一条用例会红。
+ *
+ * 实测确认过：把解析改回从 core 出发，上面那一整档用例**一条都不红**。这不是断言
+ * 写松了，是断言站错了层。因此这里起一个子进程，并且**把 `NODE_PATH` / `NODE_OPTIONS`
+ * 从它的环境里摘掉**——不摘的话子进程照样继承污染，这一档就白设了。
+ */
+/** 与 `node ./scripts/prepare-bundle.mjs` 同样的环境：把测试跑器塞进来的那两个摘掉。 */
+function buildLikeEnv(): NodeJS.ProcessEnv {
+  const { NODE_PATH, NODE_OPTIONS, ...rest } = process.env;
+  void NODE_PATH;
+  void NODE_OPTIONS;
+  return rest;
+}
+
+describe('用真 node 铺一遍（vitest 给 worker 注了 NODE_PATH，这一档专治那个）', () => {
+  it('生产路径铺出来的树里，koffi 与它的 .node 都在', async () => {
+    const target = await mkdtemp(path.join(tmpdir(), 'topos-sidecar-real-'));
+    const script = pathToFileURL(path.join(root, 'scripts', 'build-sidecar.mjs')).href;
+    try {
+      await promisify(execFile)(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          `const m = await import(${JSON.stringify(script)});\nawait m.stageSidecar(${JSON.stringify(target)});`,
+        ],
+        { cwd: root, env: buildLikeEnv() },
+      );
+
+      const koffi = path.join(target, 'node_modules', 'koffi');
+      const native = path.join(
+        target,
+        'node_modules',
+        ...koffiNativePackage(hostTriple()).split('/'),
+      );
+      expect([
+        existsSync(path.join(koffi, 'index.cjs')),
+        readdirSync(native, { recursive: true }).some(
+          (entry) => typeof entry === 'string' && entry.endsWith('.node'),
+        ),
+      ]).toEqual([true, true]);
+    } finally {
+      await rm(target, { recursive: true, force: true });
+    }
+  }, 180_000);
+});
+
 describe('交叉打包时的 Node', () => {
   it('显式指定了就用那一份，不用当前进程这个', async () => {
     const fake = path.join(tmpdir(), `topos-fake-node-${String(process.pid)}`);
-    await writeFile(fake, '不是真的 node，只是一串可辨认的字节');
-    let target = '';
+    /*
+     * **开头两个字节必须是真的 PE 头**（`MZ`）：`stageNodeBinary` 现在会核对魔数
+     * 与目标三元组对不对得上。此前这里是一句中文，那时没有这道闸——而正是没有它，
+     * 一个 Mach-O 的 node 被拷成 `.exe` 发进了安装包。
+     */
+    await writeFile(fake, Buffer.concat([Buffer.from([0x4d, 0x5a]), Buffer.from('可辨认的字节')]));
+    // 落点同样走临时目录：写真实的 `src-tauri/binaries/` 会踩掉上一次打包留下的产物。
+    const dir = await mkdtemp(path.join(tmpdir(), 'topos-stage-pick-'));
     try {
-      target = await stageNodeBinary('x86_64-pc-windows-msvc', fake);
+      const target = await stageNodeBinary('x86_64-pc-windows-msvc', fake, dir);
 
       expect(path.basename(target)).toBe('topos-host-x86_64-pc-windows-msvc.exe');
-      expect(await readFile(target, 'utf8')).toBe('不是真的 node，只是一串可辨认的字节');
+      expect(await readFile(target, 'utf8')).toBe('MZ可辨认的字节');
     } finally {
       await rm(fake, { force: true });
-      await rm(target, { force: true });
+      await rm(dir, { recursive: true, force: true });
     }
   });
 
@@ -177,6 +386,139 @@ describe('交叉打包时的 Node', () => {
     const target = await stageNodeBinary(hostTriple());
 
     expect((await stat(target)).size).toBe((await stat(process.execPath)).size);
+  });
+});
+
+/**
+ * **要铺进包的，和要构建的，必须是同一份清单。**
+ *
+ * 实测撞到过：`@topos/doctor` 是新加的包，`stageSidecar` 把它的 `dist` 铺进 sidecar，
+ * 而 `prepareBundle` 的构建清单里只有 core / host / app——**漏了它**。后果不是报错：
+ * `stageSidecar` 只检查 `dist` 存不存在、不看新不新，于是包里装的是上一次手工构建
+ * 留下的旧 doctor，而打包全程一个字都不说。
+ *
+ * 这是本仓反复禁止的那个形状：同一件事（"哪些包要进这个安装包"）列了两遍。
+ * 一处定义之后，新增一个要铺的包时，忘了构建它这件事在结构上就不可能发生。
+ */
+describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
+  it('清单里有 doctor——它是新加的包，最容易被漏掉的那个', () => {
+    expect(SIDECAR_PACKAGES.map((one) => one.name)).toContain('@topos/doctor');
+  });
+
+  it('`prepareBundle` 把清单里每一个都构建了，一个不少', () => {
+    const built: string[] = [];
+    prepareBundle(hostTriple(), (name, _command, args) => {
+      void name;
+      const at = args.indexOf('--filter');
+      if (at >= 0) {
+        built.push(args[at + 1] ?? '');
+      }
+    });
+
+    for (const one of SIDECAR_PACKAGES) {
+      expect(built).toContain(one.name);
+    }
+  });
+
+  it('界面那一份也得构建——它不进 sidecar，但 `frontendDist` 指着它', () => {
+    const built: string[] = [];
+    prepareBundle(hostTriple(), (name, _command, args) => {
+      void name;
+      const at = args.indexOf('--filter');
+      if (at >= 0) {
+        built.push(args[at + 1] ?? '');
+      }
+    });
+
+    expect(built).toContain('@topos/app');
+  });
+});
+
+/**
+ * **喂错平台的 Node 要当场抛，不能等到用户的机器上。**
+ *
+ * 实测撞到过：在 macOS 上打 Windows 包时忘了给 `TOPOS_NODE_BINARY`，于是一个
+ * Mach-O 的 arm64 二进制被拷成 `topos-host-x86_64-pc-windows-msvc.exe` 装进了安装包。
+ * 用户装上之后 Windows 报「由于与 64 位版本的 Windows 不兼容，host 进程无法启动」
+ * ——而**这条链上此前没有任何一处会红**：包打得出来、体积正常、测试全绿。
+ *
+ * 上面那两条用例测的是「拷了哪个文件」，测不到「拷进去的东西能不能在目标平台上跑」，
+ * 这就是断言站错了层。
+ *
+ * 判据取**文件魔数**而不是文件名或后缀：后缀是我们自己拼上去的，它永远"对"。
+ * 认不出的格式一律拒——这条路径上放行的代价是一个装得上、起不来的包，
+ * 而它到用户手里之前没有第二道关。koffi 那一份（`stageWindowsLauncher`）早就是
+ * 这么做的；Node 本体比它更要紧，却一直只在注释里提醒。
+ */
+describe('Node 二进制的平台要与目标三元组对得上', () => {
+  /** 造一个只有魔数的假二进制。判据只看开头几个字节，后面是什么无所谓。 */
+  async function fakeBinary(name: string, magic: readonly number[]): Promise<string> {
+    const file = path.join(tmpdir(), `topos-magic-${name}-${String(process.pid)}`);
+    await writeFile(file, Buffer.from([...magic, 0x00, 0x01, 0x02, 0x03]));
+    return file;
+  }
+
+  const MACH_O_ARM64 = [0xcf, 0xfa, 0xed, 0xfe];
+  const PE = [0x4d, 0x5a];
+  const ELF = [0x7f, 0x45, 0x4c, 0x46];
+
+  it('拿 macOS 的 Node 打 Windows 包：当场抛，且说得出该怎么办', async () => {
+    const fake = await fakeBinary('macho', MACH_O_ARM64);
+    try {
+      await expect(stageNodeBinary('x86_64-pc-windows-msvc', fake)).rejects.toThrow(
+        /TOPOS_NODE_BINARY/u,
+      );
+    } finally {
+      await rm(fake, { force: true });
+    }
+  });
+
+  it('拿 Windows 的 Node 打 macOS 包：同样拒', async () => {
+    const fake = await fakeBinary('pe', PE);
+    try {
+      await expect(stageNodeBinary('aarch64-apple-darwin', fake)).rejects.toThrow();
+    } finally {
+      await rm(fake, { force: true });
+    }
+  });
+
+  /**
+   * **落点用临时目录，绝不写真实的 `src-tauri/binaries/`。**
+   *
+   * 第一版就是直接写真目录的，后果隔着一整个包才现形：这条用例对
+   * `aarch64-apple-darwin` 跑那一遍时，用 4 字节的假二进制**覆盖了本机那份真的 Node**，
+   * 跑完又在 `finally` 里删掉——于是 `cargo test` 报
+   * `resource path 'binaries/topos-host-…' doesn't exist`，看起来像 Rust 那边坏了。
+   */
+  it('对得上就照放——三个平台各一条', async () => {
+    const cases = [
+      ['x86_64-pc-windows-msvc', 'pe-ok', PE],
+      ['aarch64-apple-darwin', 'macho-ok', MACH_O_ARM64],
+      ['x86_64-unknown-linux-gnu', 'elf-ok', ELF],
+    ] as const;
+    const dir = await mkdtemp(path.join(tmpdir(), 'topos-stage-ok-'));
+    try {
+      for (const [triple, name, magic] of cases) {
+        const fake = await fakeBinary(name, magic);
+        try {
+          const target = await stageNodeBinary(triple, fake, dir);
+          expect(path.basename(target)).toContain(triple);
+        } finally {
+          await rm(fake, { force: true });
+        }
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('认不出的格式一律拒——放行的代价是一个装得上、起不来的包', async () => {
+    const fake = await fakeBinary('script', [0x23, 0x21, 0x2f, 0x62]); // `#!/b`
+    try {
+      await expect(stageNodeBinary('x86_64-pc-windows-msvc', fake)).rejects.toThrow();
+    } finally {
+      await rm(fake, { force: true });
+    }
   });
 });
 
@@ -188,5 +530,32 @@ describe('打包用哪一份 Node', () => {
   it('空串与没给一样，退回当前进程那个——半个配置不许当配置用', () => {
     expect(nodeBinarySource({ TOPOS_NODE_BINARY: '   ' })).toBe(process.execPath);
     expect(nodeBinarySource({})).toBe(process.execPath);
+  });
+});
+
+/**
+ * **宿主的每一个 workspace 运行时依赖都得在铺包清单里。**
+ *
+ * `run-wiring.ts` 顶层 import 六个能力块插件。少铺任何一个，Node 在**加载宿主入口
+ * 那一刻**就以 `ERR_MODULE_NOT_FOUND` 死掉——桌面端的现象是 sidecar 起不来，
+ * 而 `tauri build` 全程一个字都不说（它只管把目录塞进包里）。
+ *
+ * 这个洞不是某一次搬家引进的：记忆 / 上下文 / 流程三块外置时就漏了，工作项 /
+ * 子代理 / 团队三块又照原样扩大了三倍。判据因此**从依赖表推**，而不是再手写一份
+ * 名单——手写的那份正是漏掉的方式。下次再搬一块能力出去，这条会红。
+ */
+describe('铺包清单覆盖宿主的全部 workspace 依赖', () => {
+  it('`topos-host` 的 dependencies 里每一个 workspace 包都在 SIDECAR_PACKAGES 里', () => {
+    const manifest = JSON.parse(
+      readFileSync(path.join(root, '..', 'topos-host', 'package.json'), 'utf8'),
+    ) as { dependencies?: Readonly<Record<string, string>> };
+    const workspaceDeps = Object.entries(manifest.dependencies ?? {})
+      .filter(([, range]) => range.startsWith('workspace:'))
+      .map(([name]) => name);
+    const staged = new Set<string>(SIDECAR_PACKAGES.map((one) => one.name));
+
+    // 防空头支票：依赖表塌成空的话，下面那条永远成立。
+    expect(workspaceDeps.length).toBeGreaterThanOrEqual(6);
+    expect(workspaceDeps.filter((name) => !staged.has(name))).toEqual([]);
   });
 });

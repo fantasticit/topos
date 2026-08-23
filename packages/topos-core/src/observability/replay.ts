@@ -1,0 +1,451 @@
+/**
+ * 把一条会话日志摊成**它的每一次运行**（`topos-observability` design D3 / D6 / D8）。
+ *
+ * ## 主分组是运行
+ *
+ * 三个概念别混：**会话**是一条对话、一份日志；**运行**是「用户发一句话 → agent 跑到底」，
+ * `run.model` 起、`run.settled` 收；**轮次**是一次运行内部的循环步（`topos.turn.started`
+ * 编号 0,1,2…）。日常说的「一轮对话」对应的是**运行**，所以主分组是它，轮次只作为
+ * 块里的「几步」显示。
+ *
+ * ## 分段不在这里
+ *
+ * 「哪些事件属于这次运行」只有 `segments.ts` 一个答案，本模块**复用它**：
+ * `segmentsOf` 划段、`scanSegment` 扫段。两处各写一遍分段正是本 change 一直在防的事
+ * （上一轮刚为此删掉一个模块）。本模块只多做两件段落之外的事：
+ *
+ *  1. 把 `run.model` **之前**那道缝并进它引发的那次运行（见 `SessionReplayRun` 的注释）；
+ *  2. 把没被任何段覆盖的尾巴单独成块，好让老日志与只有后半截的日志也显示得出来。
+ *
+ * ## 零 IO
+ *
+ * 子会话一律不读，因此这里的 token 是**自己烧的**那一份。「含派出去的」是
+ * `run.inspect` 的活（design D4），它有宿主替它把子日志读上来。
+ */
+import type { RunStatus, Usage } from '../protocol/events.js';
+import type { SessionEvent } from '../session/types.js';
+import type { StoredRecord } from '../store/types.js';
+
+import {
+  isTurnBoundaryNotice,
+  overlapsIn,
+  scanSegment,
+  segmentsOf,
+  type Segment,
+} from './segments.js';
+import { addUsage, ZERO_TOKENS } from './tokens.js';
+import type {
+  ReplayEntry,
+  ReplayToolCall,
+  RunInspectWarning,
+  SessionReplay,
+  SessionReplayRun,
+  SessionRecords,
+  TokenTotals,
+} from './types.js';
+
+/** 一块：从上一块结束之后到这次运行收场为止。`segment` 是严格按 D3 划的那一段。 */
+interface Block {
+  readonly runId?: string;
+  readonly from: number;
+  readonly to: number;
+  readonly segment?: Segment;
+  /** 这个 `runId` 在日志里开了不止一次——只取了最近那一段。 */
+  readonly reopened: boolean;
+}
+
+/** 日志里出现过的 `runId`，**按首次出现的顺序**。 */
+function runIdsOf(records: SessionRecords): readonly string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const { value } of records) {
+    if (value.type !== 'run.model' && value.type !== 'run.settled') {
+      continue;
+    }
+    if (!seen.has(value.runId)) {
+      seen.add(value.runId);
+      ids.push(value.runId);
+    }
+  }
+  return ids;
+}
+
+interface PickedSegment {
+  readonly runId: string;
+  readonly segment: Segment;
+  readonly reopened: boolean;
+}
+
+/**
+ * 每个 `runId` 取**最近一段**，与 `inspectRun` 同一条规矩。
+ *
+ * 取最早那一段是另一条路，不走：重开意味着前一段被打断，而用户要看的是最后真正
+ * 跑起来的那一次。两处取法不同的下场是同一个 `runId` 在两个页面上显示不同的内容。
+ */
+function pickSegments(records: SessionRecords): readonly PickedSegment[] {
+  const picked: PickedSegment[] = [];
+  for (const runId of runIdsOf(records)) {
+    const all = segmentsOf(records, runId);
+    const segment = all[all.length - 1];
+    if (segment !== undefined) {
+      picked.push({ runId, segment, reopened: all.length > 1 });
+    }
+  }
+  return [...picked].sort((left, right) => left.segment.startIndex - right.segment.startIndex);
+}
+
+/**
+ * 把日志切成块。**块是一个划分**：连起来恰好覆盖 `0 .. records.length - 1`。
+ *
+ * 段之间互相重叠（并发前提被打破）时按游标钳一下——重叠的那一截归先开的那一块，
+ * 而这件事本身由 `overlapping` 报出去，不靠钳的结果去暗示。
+ */
+function blocksOf(records: SessionRecords): readonly Block[] {
+  const blocks: Block[] = [];
+  let cursor = 0;
+  for (const one of pickSegments(records)) {
+    if (one.segment.endIndex < cursor) {
+      continue;
+    }
+    const segment: Segment = {
+      ...one.segment,
+      startIndex: Math.max(one.segment.startIndex, cursor),
+    };
+    blocks.push({
+      runId: one.runId,
+      from: cursor,
+      to: segment.endIndex,
+      segment,
+      reopened: one.reopened,
+    });
+    cursor = segment.endIndex + 1;
+  }
+  if (cursor <= records.length - 1) {
+    blocks.push({ from: cursor, to: records.length - 1, reopened: false });
+  }
+  return blocks;
+}
+
+function rangeOf(from: number, to: number): Segment {
+  return { startIndex: from, endIndex: to, opened: false, closed: false };
+}
+
+/**
+ * 「几步」是在哪个范围上数的。
+ *
+ * 有段就只数段内——于是这个数字与 `inspectRun` 给出的**是同一个**。没有段的那一块
+ * （老日志、只剩后半截）按整块数：那时它就是全部内容，不数等于把它的轮次凭空抹掉。
+ *
+ * 这个范围同时决定**哪些轮次留痕不再占条目**：两者必须是同一个范围，否则会出现
+ * 「既被计进步数、又露在条目里」或者反过来「既没被数也没显示」的一条留痕。
+ */
+function countedRangeOf(block: Block): Segment {
+  return block.segment ?? rangeOf(block.from, block.to);
+}
+
+/** 段首那条 `run.model`——**认 `runId`**，别的运行插进来的那条不算这次的头。 */
+function headOf(records: SessionRecords, block: Block): { model?: string; profileId?: string } {
+  const event = block.segment === undefined ? undefined : records[block.segment.startIndex]?.value;
+  if (event?.type !== 'run.model' || event.runId !== block.runId) {
+    return {};
+  }
+  return {
+    model: event.model,
+    ...(event.profileId === undefined ? {} : { profileId: event.profileId }),
+  };
+}
+
+function tailOf(
+  records: SessionRecords,
+  block: Block,
+): Extract<SessionEvent, { type: 'run.settled' }> | undefined {
+  const event = block.segment?.closed === true ? records[block.segment.endIndex]?.value : undefined;
+  return event?.type === 'run.settled' && event.runId === block.runId ? event : undefined;
+}
+
+/** 收场那一条能说出来的全部。没有它时**每一个字段都缺席**，不是一堆 0（design D8）。 */
+function settledFieldsOf(settled: Extract<SessionEvent, { type: 'run.settled' }> | undefined) {
+  if (settled === undefined) {
+    return {};
+  }
+  return {
+    status: settled.status satisfies RunStatus,
+    steps: settled.steps,
+    tokens: addUsage(ZERO_TOKENS, settled.usage satisfies Usage) satisfies TokenTotals,
+    durationMs: settled.usage.wallMs,
+    ...(settled.errorCode === undefined ? {} : { errorCode: settled.errorCode }),
+    ...(settled.interruptedBy === undefined ? {} : { interruptedBy: settled.interruptedBy }),
+  };
+}
+
+/** 块内最早 / 最晚的 `at`。一条带时刻的记录都没有时两个字段都缺席。 */
+function spanOf(records: SessionRecords, block: Block): { startedAt?: number; endedAt?: number } {
+  let startedAt: number | undefined;
+  let endedAt: number | undefined;
+  for (let index = block.from; index <= block.to; index += 1) {
+    const when = records[index]?.value.at;
+    if (when === undefined) {
+      continue;
+    }
+    startedAt = startedAt === undefined ? when : Math.min(startedAt, when);
+    endedAt = endedAt === undefined ? when : Math.max(endedAt, when);
+  }
+  return {
+    ...(startedAt === undefined ? {} : { startedAt }),
+    ...(endedAt === undefined ? {} : { endedAt }),
+  };
+}
+
+function warningsOf(records: SessionRecords, block: Block): readonly RunInspectWarning[] {
+  if (block.segment === undefined || block.runId === undefined) {
+    // 没有运行标记的那一块**不报 `unsettled`**：它压根没开过，谈不上没收场。
+    return [];
+  }
+  const seq = records[block.segment.startIndex]?.seq ?? 0;
+  return [
+    ...(block.reopened ? [{ issue: 'reopened' as const, seq }] : []),
+    ...(block.segment.closed ? [] : [{ issue: 'unsettled' as const, seq }]),
+    ...overlapsIn(records, block.segment, block.runId),
+  ];
+}
+
+function inRange(index: number, range: Segment): boolean {
+  return index >= range.startIndex && index <= range.endIndex;
+}
+
+/**
+ * 这一条是不是**已经进了别的字段**，因此不该再占一条条目。
+ *
+ * 两类：数进「几步」的轮次留痕（范围见 `countedRangeOf`），以及这次运行自己的
+ * 那两条边界记账（它们已经成了 `runId` / `model` / `status` / `tokens`）。
+ *
+ * **别的运行插进来的边界照常显示**——它们是并发前提被打破的现场证据，藏起来的话
+ * 用户看到的就只是一个莫名其妙的数字。
+ */
+function isAccountedFor(record: StoredRecord<SessionEvent>, index: number, block: Block): boolean {
+  const event = record.value;
+  if (inRange(index, countedRangeOf(block)) && isTurnBoundaryNotice(event)) {
+    return true;
+  }
+  if (block.segment === undefined || !inRange(index, block.segment)) {
+    return false;
+  }
+  return (
+    (event.type === 'run.model' || event.type === 'run.settled') && event.runId === block.runId
+  );
+}
+
+function baseOf(record: StoredRecord<SessionEvent>) {
+  return {
+    seq: record.seq,
+    ...(record.value.at === undefined ? {} : { at: record.value.at }),
+  };
+}
+
+/**
+ * 一条记录 → 一条条目。
+ *
+ * `assistant.message` 的工具调用由调用方回填（配对判据在 `scanSegment` 里，只此一份），
+ * 已配对的 `tool.result` 由调用方跳过——落到这里的 `tool.result` 都是配不上的那些。
+ */
+function entryOf(record: StoredRecord<SessionEvent>): ReplayEntry {
+  const event = record.value;
+  const base = baseOf(record);
+  switch (event.type) {
+    case 'system.prompt':
+      return {
+        ...base,
+        kind: 'system-prompt',
+        text: event.text,
+        ...(event.sections === undefined ? {} : { sections: event.sections }),
+        ...(event.promptHash === undefined ? {} : { promptHash: event.promptHash }),
+      };
+    case 'memory.injected':
+      return {
+        ...base,
+        kind: 'memory',
+        scope: event.scope,
+        text: event.text,
+        ...(event.source === undefined ? {} : { source: event.source }),
+      };
+    case 'work.injected':
+      return {
+        ...base,
+        kind: 'work',
+        text: event.text,
+        ...(event.workIds === undefined ? {} : { workIds: event.workIds }),
+      };
+    case 'user.message':
+      return {
+        ...base,
+        kind: 'user',
+        text: event.text,
+        attachments: event.attachments?.length ?? 0,
+      };
+    case 'assistant.message':
+      return {
+        ...base,
+        kind: 'assistant',
+        ...(event.text === undefined ? {} : { text: event.text }),
+        toolCalls: [],
+      };
+    default:
+      return tailEntryOf(event, base);
+  }
+}
+
+/**
+ * `entryOf` 的后半截。
+ *
+ * **拆开纯粹是为了圈复杂度上限**（一个 switch 就是一堆分支点），不是因为这两组
+ * 在语义上有什么分别。加新档时随便放哪一半，只要那一半没顶到上限。
+ */
+function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): ReplayEntry {
+  switch (event.type) {
+    case 'compaction.summary':
+      return {
+        ...base,
+        kind: 'compaction-summary',
+        text: event.summary,
+        replacesThroughSeq: event.replacesThroughSeq,
+      };
+    /*
+     * 锁的两半各占一条。**它们不属于逃生舱**：两者都在协议 v1 里、字段齐全，而
+     * 逃生舱那一档的定义是"认不出的事件类型"。落在那儿的现象是诊断页上写着
+     * 「未知记录类型 compaction.started」——把 core 自己定义的事件说成未知的。
+     */
+    case 'compaction.started':
+      return {
+        ...base,
+        kind: 'compaction-lock',
+        phase: 'started',
+        compactionId: event.compactionId,
+        throughSeq: event.throughSeq,
+        candidateSeq: event.candidateSeq,
+      };
+    case 'compaction.finished':
+      return {
+        ...base,
+        kind: 'compaction-lock',
+        phase: 'finished',
+        compactionId: event.compactionId,
+        outcome: event.outcome,
+        ...(event.reason === undefined ? {} : { reason: event.reason }),
+      };
+    case 'subagent.report':
+      return {
+        ...base,
+        kind: 'subagent-report',
+        text: event.text,
+        subagentId: event.subagentId,
+        status: event.status,
+        ...(event.expert === undefined ? {} : { expert: event.expert }),
+      };
+    case 'session.notice':
+      return {
+        ...base,
+        kind: 'notice',
+        level: event.level,
+        message: event.message,
+        ...(event.code === undefined ? {} : { code: event.code }),
+      };
+    case 'tool.result':
+      return {
+        ...base,
+        kind: 'orphan-tool-result',
+        callId: event.callId,
+        name: event.name,
+        outcome: event.isError === true ? 'error' : 'ok',
+        ...(event.code === undefined ? {} : { code: event.code }),
+        outputChars: event.output.length,
+      };
+    default:
+      /*
+       * 逃生舱。**扩展事件多带一栏 `extType`**：`type` 对那一支恒等于字符串
+       * `extension`（信封的名字），十个能力块落下的记录只带 `type` 就长成同一条，
+       * 而其中一条的全部意义就是给人读（宿主的 `summon.selected`：
+       * 「这段对话中途换过人吗」）。`extType` 是投影键，也是这一档唯一说得出
+       * 「谁落的哪一件事」的那一栏。载荷仍不带——core 一个字段都不认识它。
+       */
+      return {
+        ...base,
+        kind: 'other',
+        eventType: event.type,
+        ...(event.type === 'extension' ? { extType: event.extType } : {}),
+      };
+  }
+}
+
+interface Pairing {
+  /** 发起序号 → 那一条 `assistant.message` 上的调用。 */
+  readonly byCallSeq: ReadonlyMap<number, readonly ReplayToolCall[]>;
+  /** 已经挂到某次调用上的结果序号，这些不再单独占条目。 */
+  readonly pairedResultSeqs: ReadonlySet<number>;
+}
+
+/**
+ * 整块扫一遍做配对，**而不是只扫段内**。
+ *
+ * 缝里真出现 `assistant.message` 时（日志坏了），只扫段内会让它的工具调用一条不剩地
+ * 消失——正是「别静默丢」要防的那一种。轮次计数仍然只看段内，两者分开。
+ */
+function pairingOf(records: SessionRecords, block: Block): Pairing {
+  const scan = scanSegment(records, rangeOf(block.from, block.to));
+  const byCallSeq = new Map<number, ReplayToolCall[]>();
+  const pairedResultSeqs = new Set<number>();
+  for (const call of scan.toolCalls) {
+    const bucket = byCallSeq.get(call.seq) ?? [];
+    bucket.push(call);
+    byCallSeq.set(call.seq, bucket);
+    if (call.resultSeq !== undefined) {
+      pairedResultSeqs.add(call.resultSeq);
+    }
+  }
+  return { byCallSeq, pairedResultSeqs };
+}
+
+function entriesOf(records: SessionRecords, block: Block): readonly ReplayEntry[] {
+  const { byCallSeq, pairedResultSeqs } = pairingOf(records, block);
+  const entries: ReplayEntry[] = [];
+  for (let index = block.from; index <= block.to; index += 1) {
+    const record = records[index];
+    if (record === undefined || isAccountedFor(record, index, block)) {
+      continue;
+    }
+    if (record.value.type === 'tool.result' && pairedResultSeqs.has(record.seq)) {
+      continue;
+    }
+    const entry = entryOf(record);
+    entries.push(
+      entry.kind === 'assistant' ? { ...entry, toolCalls: byCallSeq.get(record.seq) ?? [] } : entry,
+    );
+  }
+  return entries;
+}
+
+function runOf(records: SessionRecords, block: Block): SessionReplayRun {
+  const settled = tailOf(records, block);
+  const counted = scanSegment(records, countedRangeOf(block));
+  return {
+    ...(block.runId === undefined ? {} : { runId: block.runId }),
+    ...headOf(records, block),
+    turns: counted.turns,
+    ...settledFieldsOf(settled),
+    ...spanOf(records, block),
+    entries: entriesOf(records, block),
+    warnings: warningsOf(records, block),
+  };
+}
+
+/**
+ * 折出一条会话的回放。
+ *
+ * 空日志折出**零块**：一份什么都没有的日志与「有一次运行但没记账」是两回事，
+ * 造一个空块出来等于让界面显示一次并不存在的运行。
+ */
+export function foldSessionReplay(records: SessionRecords): SessionReplay {
+  return {
+    events: records.length,
+    runs: blocksOf(records).map((block) => runOf(records, block)),
+  };
+}

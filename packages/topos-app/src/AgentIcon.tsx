@@ -1,5 +1,7 @@
 import {
   Bot,
+  CircleStop,
+  Eraser,
   Brain,
   Bug,
   Compass,
@@ -10,6 +12,7 @@ import {
   Paperclip,
   ClipboardCheck,
   Database,
+  Download,
   FilePen,
   Hammer,
   Hourglass,
@@ -20,6 +23,8 @@ import {
   MessageCircleQuestion,
   MessagesSquare,
   NotebookPen,
+  Paintbrush,
+  Palette,
   PenLine,
   Puzzle,
   Search,
@@ -27,6 +32,8 @@ import {
   SquarePen,
   SquareTerminal,
   Telescope,
+  Type,
+  UserRoundPlus,
   UsersRound,
   Workflow,
   Wrench,
@@ -44,6 +51,7 @@ import type { AgentIconKey } from './agent-identity.js';
  */
 const ICONS: Readonly<Record<AgentIconKey, LucideIcon>> = {
   bot: Bot,
+  eraser: Eraser,
   telescope: Telescope,
   'list-tree': ListTree,
   'clipboard-check': ClipboardCheck,
@@ -59,7 +67,9 @@ const ICONS: Readonly<Record<AgentIconKey, LucideIcon>> = {
   'list-checks': ListChecks,
   'notebook-pen': NotebookPen,
   database: Database,
+  download: Download,
   'users-round': UsersRound,
+  'user-round-plus': UserRoundPlus,
   'messages-square': MessagesSquare,
   workflow: Workflow,
   'message-question': MessageCircleQuestion,
@@ -74,9 +84,19 @@ const ICONS: Readonly<Record<AgentIconKey, LucideIcon>> = {
   paperclip: Paperclip,
   image: ImageIcon,
   hourglass: Hourglass,
+  'circle-stop': CircleStop,
+  palette: Palette,
+  paintbrush: Paintbrush,
+  type: Type,
 };
 
 export function AgentIcon(props: { icon: AgentIconKey; size?: number }) {
   const Icon = ICONS[props.icon];
-  return <Icon size={props.size ?? 14} aria-hidden="true" />;
+  /*
+   * `data-agent-icon` 只是一枚**符号键**，不是颜色/文案那类表现层细节——它让"卡片
+   * 与面板画的是不是同一枚图标"这种身份一致性可以直接在 DOM 上核对，不必去比对
+   * SVG 路径数据那种真正的表现层内容（那类比对才是 `no-presentation-assertion`
+   * 要拦的东西）。
+   */
+  return <Icon size={props.size ?? 14} aria-hidden="true" data-agent-icon={props.icon} />;
 }

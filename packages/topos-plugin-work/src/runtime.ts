@@ -1,0 +1,353 @@
+/**
+ * 工作项插件**接进一次运行**的那几样：配置口袋、存储的唯一实例、每步注入、起跑前回收。
+ *
+ * ## 为什么工作项存储由本模块**按运行记忆**，而不是由 core 递过来
+ *
+ * 它此前是 `ToolSuite.workStore`：core 在 `createToolSuite` 内部造出来、包两层，
+ * 再顺着 `ToolExtensionContext` / `AgentExtensionContext` 递给各扩展。那条路要求
+ * **core 认识 `WorkStore` 这个类型**，而这正是本次外置要去掉的最后一根线。
+ *
+ * 同一性的要求一个字没变，只是换了个人回答：
+ *
+ *  - 工作项四件套、流程实例化、子代理账本、作业收尾、每步注入——**必须是同一个实例**。
+ *    各造一份的话，两份 `previous` 基线互不知情，一方写完另一方下次 diff 会把早就存在
+ *    的项报成一次刚发生的 `added`；派发那一层同理，裸的那一份**一帧都发不出去**。
+ *  - 于是这里按 `RunContext` 记一份（`WeakMap`，运行没了就跟着回收）。**键是运行而不是
+ *    会话**：登记册、沙箱策略、事件出口全是按运行的，跨运行复用等于把上一轮的事件出口
+ *    接到这一轮的写入上。
+ *
+ * **第一次调用时的配置说了算**：同一次运行只有一份 `AgentConfig`（`createAgent` 收的
+ * 就是它），因此这不是一个会被踩到的歧义；写下来是因为 `WeakMap` 让它不再显而易见。
+ */
+import { AGENT_PRE_STEP } from '@topos/core';
+import type {
+  AgentEventSink,
+  Disposer,
+  RunContext,
+  SectionOrigin,
+  Tool,
+  ToolExtension,
+} from '@topos/core';
+import { workFocusEvent } from '@topos/core/protocol';
+import {
+  RUN_INTERCEPTOR_ORDERS,
+  type AgentExtension,
+  type RunInterceptorContext,
+} from '@topos/core/extension';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { dispatchingWorkStore } from './dispatch.js';
+import type { WorkExecutorRegistry } from './executors.js';
+import { publishingWorkStore } from './publish.js';
+import { reclaimOrphanJobs } from './reclaim.js';
+import { createWorkStore } from './store.js';
+import { applyWorkOperation } from './tree.js';
+import { createWorkTools } from './tools.js';
+import type { WorkAssigneeContribution, WorkOperationGate } from './tools.js';
+import { WORK_NAMESPACE } from './types.js';
+import type { WorkId, WorkStore } from './types.js';
+import { injectWorkView } from './view.js';
+
+/** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
+export const WORK_PLUGIN_ID = '@topos/plugin-work';
+
+/**
+ * 配置口袋里的键。**由本包导出成常量**，组合根引它而不是抄一遍字面量——
+ * 抄错的后果是整块能力安静地不装。
+ *
+ * 值取自 `WORK_NAMESPACE`：它与本包扩展事件的线上前缀是**同一个串**（理由写在那里）。
+ */
+export const WORK_CONFIG_KEY = WORK_NAMESPACE;
+
+/** 工作项那一节的装配标志名（`50-work.md` 的 `when`）。 */
+export const WORK_PROMPT_FLAG = 'work';
+
+/**
+ * 审批那一节的装配标志名（`51-approval.md` 的 `when`）。
+ *
+ * **它跟着工作项走，不留在 core**：那一节从头到尾讲的是"需要审批的工作项，顺序是
+ * 先登记为等待审批的受阻，再进入进行中"——没有工作项面的部署读到它，得到的是一段
+ * 关于自己没有的东西的指令。它此前留在 core 的判据是 `work && (permission || ask)`，
+ * 而 `work` 这个词从 core 消失之后，留在那边只剩两条路：要么删掉 `work &&`
+ * （于是没装工作项的部署也会看到它，即「装配出一段撒谎的提示词，不响」），
+ * 要么把它搬过来。搬过来。
+ *
+ * order 从 26 挪到 51，**相对次序一字未变**（此前 24 < 26 < 33/34/35，
+ * 现在 50 < 51 < 64/66/68），净效果与其余能力节一致：整体移到安全约束节之后。
+ */
+export const APPROVAL_PROMPT_FLAG = 'approval';
+
+/** 视图注入失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */
+export const WORK_INJECT_FAILED_CODE = 'topos.work.inject-failed';
+
+/** 孤儿作业回收失败的留痕码。 */
+export const ORPHAN_RECLAIM_FAILED_CODE = 'topos.work.orphan-reclaim-failed';
+
+/**
+ * 本次运行的工作项面配置。**不给这个键即整块不装**——工作项会改变模型的行为方式
+ * （它会开始拆解、标记、汇报），那是部署方要显式选择的东西。
+ */
+export interface WorkConfig {
+  /** 覆盖存储。宿主自己接管工作项存储（换成远程服务、或与自家任务系统对接）时用它。 */
+  readonly store?: WorkStore | undefined;
+  /**
+   * 运行时实例标识。**给了才做孤儿作业回收**——没有它就分不清「别的实例正握着这条作业」
+   * 和「上一个实例死了没来得及收场」，而猜错的代价是杀掉正在干的活。
+   */
+  readonly lifecycleId?: string | undefined;
+  /**
+   * `assignee` → 执行体的注册表。**不给即不派任何活**，也不掐任何活——
+   * 一条指派出去的项会安静地永远停在进行中。
+   */
+  readonly executors?: WorkExecutorRegistry | undefined;
+  /** 能力块贡献的执行者支（团队的 `member` 就是一条）。 */
+  readonly assignees?: readonly WorkAssigneeContribution[] | undefined;
+  /** 逐次操作的闸（编排权就是一条）。不给即不判。 */
+  readonly gate?: WorkOperationGate | undefined;
+}
+
+/**
+ * 本包从 `AgentConfig` 上只读这两样。
+ *
+ * 抽成窄接口而不是收整份配置，与 core 的 `PromptCapabilityConfig` 同一条理由：
+ * 让本模块不必拖进整份运行配置，也让"它到底看了什么"一眼数得清。
+ */
+export interface WorkHostConfig {
+  readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+  readonly events?: AgentEventSink | undefined;
+}
+
+/** 取本次运行的工作项配置。**认不出即整块不装**，与 `preview.seam` 那条降级同形。 */
+export function workConfigOf(config: WorkHostConfig): WorkConfig | undefined {
+  return config.extensions?.[WORK_CONFIG_KEY] as WorkConfig | undefined;
+}
+
+/**
+ * 工作项存储：两条流都落在 `<ws>/work/` 下。**裸的那一份**（没包发布层、没包派发层）。
+ *
+ * 转出它是给**独立使用某个上层面**的场合用的：子代理面不经 `createToolSuite` 单独装配
+ * 时，账本仍然要有一棵树可写——那条路此前就在（`composition/subagent-suite.ts` 的
+ * `publishedWorkStore`），外置之后它够不着 core 的内部函数，只能由本包转出。
+ * **绝大多数调用方要的是 `workStoreFor`**：那一份按运行记忆、包过两层。
+ *
+ *
+ * 会话作用域的项走 `session-<sid>` 这条流，**不进会话日志**——`SessionEvent` 是封闭
+ * 联合，`SessionLog.records()` 的返回类型据此写死，往那条流里塞工作项记录会让那句
+ * 类型变成谎话，且没有任何东西会报错。两条流的落点因此都在工作项自己的目录下。
+ */
+export function createWorkStoreFor(run: RunContext): WorkStore {
+  const workspace = run.session.workspace;
+  const store = workspace.process.storage.createEventStore(workspace.scope.paths.work);
+  return createWorkStore({
+    session: {
+      sessionId: run.session.sessionId,
+      streamId: `session-${run.session.sessionId}`,
+      store,
+    },
+    workspaceStore: store,
+    applyOperation: applyWorkOperation,
+  });
+}
+
+const stores = new WeakMap<RunContext, WorkStore>();
+
+/**
+ * 这次运行那**一份**工作项存储，已经包过发布层与派发层。没配工作项面时是 `undefined`。
+ *
+ * 两层的顺序是**先发后派**（派发在内层，写入落盘之后才轮到它）：发帧是"让界面看得见"，
+ * 派活是"让它真的跑"，两件事分两层，一次发帧失败不该连坐派活。
+ */
+export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore | undefined {
+  const work = workConfigOf(config);
+  if (work === undefined) {
+    return undefined;
+  }
+  const hit = stores.get(run);
+  if (hit !== undefined) {
+    return hit;
+  }
+  const raw = work.store ?? createWorkStoreFor(run);
+  const published =
+    config.events === undefined ? raw : publishingWorkStore({ store: raw, emit: config.events });
+  const dispatching =
+    work.executors === undefined
+      ? published
+      : dispatchingWorkStore({ store: published, registry: work.executors });
+  stores.set(run, dispatching);
+  return dispatching;
+}
+
+/**
+ * 工作项四件套的工具贡献。
+ *
+ * **走 `toolExtensions` 而不是 `extraTools`**：它要与每步注入、流程实例化、子代理账本
+ * **共用同一份存储**，而那一份只有拿到 `RunContext` 才建得出来（见文件头）。
+ */
+export function workToolExtension(): ToolExtension {
+  return ({ run, config }): readonly Tool[] => {
+    const work = workConfigOf(config);
+    const store = workStoreFor(run, config);
+    if (work === undefined || store === undefined) {
+      return [];
+    }
+    return createWorkTools({
+      store,
+      ...(work.assignees === undefined ? {} : { assignees: work.assignees }),
+      ...(work.gate === undefined ? {} : { gate: work.gate }),
+    });
+  };
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 工作项视图的每步注入：挂在**请求前**拦截点上，主循环一行不改。
+ *
+ * 三处取舍：
+ *  1. **在 `next()` 之前注入**。视图要出现在这一步的模型历史里，晚一步就等于让模型
+ *     带着上一轮的计划做决定。
+ *  2. **注入是幂等的**（`view.ts` 按内容指纹判定）。树没变就不写——否则每一步
+ *     都在制造新的冗余快照，而自动压缩省下的空间会被它们吃回去。
+ *  3. **注入失败不终止轮次**。清单没刷新最坏是模型少看一眼计划，把轮次打死则是
+ *     凭空多出来的损失。失败经通知事件如实说出来。
+ */
+function attachWorkInjection({ run, config }: RunInterceptorContext): Disposer | undefined {
+  const store = workStoreFor(run, config);
+  if (store === undefined) {
+    return undefined;
+  }
+  const log = run.session.log;
+  const bus = run.session.workspace.process.registry.events;
+  /*
+   * 上一帧焦点说的是哪一项。**只在它变了的时候发**——协议那边写着焦点几乎每步都动，
+   * 但"每步都动"不等于"每步都换了项"，同一项重复发就是纯字节浪费。
+   *
+   * 初值 `undefined` 与"当前没有焦点"是同一个值，因此空树那一步一帧都不发；
+   * 焦点从有到无（全部终结）时会发一帧不带标识的，那正是协议里"缺省即没有焦点"的写法。
+   */
+  let lastFocus: WorkId | undefined;
+  return bus.use(AGENT_PRE_STEP, async (payload, next) => {
+    // 与记忆注入同一条纪律：拦截器在进程级总线上，不认自己那次运行的话，
+    // 并发的另一次运行会把它的计划刷进本运行的日志。
+    if (payload.runId !== run.runId) {
+      return next();
+    }
+    try {
+      const { view } = await injectWorkView({ log, items: await store.load() });
+      /*
+       * `work.focus` 的**唯一生产者**（次版本 8 引入，此前全仓零生产者，界面上那个
+       * 焦点标记从来没亮过）。
+       *
+       * 发在这里而不是发布器里，理由写在协议的 `WorkFocusEvent` 上：焦点
+       * **不能由「哪一项是 `in_progress`」反推**（可并行的一层里进行中的项不止一个，
+       * 而焦点按定义只有一个），而发布器手里只有一份工作项集合，要造焦点就只能走
+       * 那条被点名否掉的反推。真正的焦点在这一层已经算好了——`view.ts` 的
+       * `resolveFocus` 每一步都算它，算出来的那一项在注入正文里被标成「当前焦点」。
+       *
+       * 于是**模型看到的焦点与界面看到的焦点是同一个**，来源只有一处。
+       */
+      if (view.focusId !== lastFocus) {
+        lastFocus = view.focusId;
+        config.events?.(workFocusEvent(lastFocus));
+      }
+    } catch (error) {
+      config.events?.({
+        type: 'notice',
+        level: 'warn',
+        code: WORK_INJECT_FAILED_CODE,
+        message: `刷新工作项视图失败，本步按上一份计划继续：${messageOf(error)}`,
+      });
+    }
+    return next();
+  });
+}
+
+/** 每步注入那一条拦截器，座次仍来自 core 的公示表（跨块约束不许有第二份出处）。 */
+export const workInjectionInterceptor = Object.freeze({
+  id: 'work-injection',
+  order: RUN_INTERCEPTOR_ORDERS['work-injection'],
+  attach: attachWorkInjection,
+});
+
+/**
+ * 起跑之前先收掉上一个实例留下的孤儿作业。
+ *
+ * **顺序有意如此：先回收，再干活。** `layer-busy` 认的是 `in_progress`，
+ * 一批没人收场的孤儿会把同层的新项**全部挡死**，而现象是「模型建了个项，
+ * 说这一层有人占着位，但那个人早就不在了」。
+ *
+ * **不传 `jobs`。** 孤儿按定义握在**别的**实例手里，那些进程随那个实例一起没了，
+ * 本进程没有可掐的东西；而本进程刚起来，自己的 `JobManager` 里本来就是空的。
+ * 真正需要掐进程的是级联取消那条路，现在由执行体注册表的 `cancel` 回答。
+ *
+ * **失败不挡起跑。** 回收是清理，不是前提；一次写入被拒不该让这次运行起不来。
+ */
+async function reclaimOrphans(
+  run: RunContext,
+  config: WorkHostConfig,
+  lifecycleId: string,
+): Promise<void> {
+  const store = workStoreFor(run, config);
+  if (store === undefined) {
+    return;
+  }
+  const notify = (message: string): void => {
+    config.events?.({ type: 'notice', level: 'warn', code: ORPHAN_RECLAIM_FAILED_CODE, message });
+  };
+  try {
+    await reclaimOrphanJobs({
+      store,
+      lifecycleId,
+      onFailure: (failure) => {
+        notify(`回收孤儿作业 ${failure.workId} 失败：${failure.message}`);
+      },
+    });
+  } catch (error) {
+    notify(`回收孤儿作业整批失败，本次运行照常起跑：${messageOf(error)}`);
+  }
+}
+
+/**
+ * 起跑前收孤儿作业。**不给 `lifecycleId` 即整块不装**（分不清孤儿与在跑的活）。
+ *
+ * 它此前是 core 的 `BUILTIN_AGENT_EXTENSIONS` 三条之一；搬过来一行未改，
+ * 只是回收用的存储从 `config.work.store ?? createWorkStoreFor(run)` 换成了
+ * **本次运行那一份**——顺手补上了那边记着的一条账：孤儿回收的写入此前发不出
+ * `work.delta`，界面上那几条被收成 `failed` 的项要等下一次 `work_*` 调用才追上。
+ */
+export function workAgentExtension(): AgentExtension {
+  return ({ run, config }) => {
+    const lifecycleId = workConfigOf(config)?.lifecycleId;
+    if (lifecycleId === undefined) {
+      return undefined;
+    }
+    return { prepare: () => reclaimOrphans(run, config, lifecycleId) };
+  };
+}
+
+/**
+ * 本包自带的提示词节所在目录（`50-work.md` / `51-approval.md`）。
+ *
+ * 从本模块位置回推包根：`src/` 与 `dist/` 到包根都是一级，源码跑测试与产物跑生产
+ * 因此指向同一个 `prompts/`（与 core 的 `BUILTIN_PROMPTS_DIR` 同一手法）。
+ */
+export const WORK_PROMPTS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'prompts',
+);
+
+/**
+ * 直接交给 `WorkspaceConfig.promptDirs` 的那一项。
+ *
+ * **`origin` 必须是 `plugin`，因此这件事不能留给组合根自己拼**：缺省是核心来源，
+ * 而核心来源允许的区间是 [0, 99]——也就是说，一个宿主写 `{ dir: WORK_PROMPTS_DIR }`
+ * 而忘了 `origin`，本包一节声称 `order: 10` 的提示词会被照单收下，插到安全约束节
+ * **之前**，且没有任何一处报错。区间约束不是"多写一个字段"，那一行就是那道闸本身。
+ */
+export function workPromptDir(): { readonly dir: string; readonly origin: SectionOrigin } {
+  return { dir: WORK_PROMPTS_DIR, origin: { kind: 'plugin', plugin: WORK_PLUGIN_ID } };
+}

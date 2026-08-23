@@ -13,6 +13,8 @@ import { mkdirSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { CORE_ORIGIN, type PromptDirectory, type WorkspaceContext } from '@topos/core';
+
 import { DESKTOP_CONFIG_DIRNAME, writeDesktopConfig } from './desktop-config.js';
 import { HOST_PROMPT_DIRS } from './prompts.js';
 
@@ -93,13 +95,48 @@ export async function rememberUserName(home: string, displayName: string): Promi
 }
 
 /**
+ * 把已开工作区的**提示词目录缓存**丢掉，让下一轮重新读盘。
+ *
+ * ## 为什么非有这一步不可
+ *
+ * 上面那个函数把称呼写了两处（配置 + `06-user.md`），但**读**的那一侧隔着一层缓存：
+ * `prompt/watch.ts` 论证过「装配每一轮都会发生，每轮重扫目录、重读文件不可接受」，
+ * 所以「缓存默认永久有效，由监听端口来失效它」。而桌面 sidecar **不注入那个端口**
+ * （它是开发期的东西）——于是"永久有效"就一路生效到用户面前：他在设置里改了称呼，
+ * 界面立刻变了（那条读 `desktop/config.json`，每次现读），模型却还在用旧的叫他。
+ *
+ * `invalidate()` 正是为这种场景留的，它自己的注释写着「**没有监听端口时的退路**」。
+ * 对桌面端来说，这条退路就是正路。
+ *
+ * ## 为什么是每一个工作区
+ *
+ * `06-user.md` 由 `hostPromptDirs(home)` 提供，**是全局那一份**，不是某个空间私有的。
+ * 只失效"当前那个"的话，用户切回另一个开着的空间又会看到旧称呼——而那种不一致
+ * 比一直是旧的更难查。
+ *
+ * 已经 dispose 的跳过：对一个关掉的工作区调它没有意义，而它的内部状态未必还完整。
+ */
+export function dropPromptCaches(workspaces: Iterable<WorkspaceContext>): void {
+  for (const workspace of workspaces) {
+    if (!workspace.disposed) {
+      workspace.prompts.invalidate();
+    }
+  }
+}
+
+/**
  * 装配时的提示词来源：包自带的人格节 + 这台机器上生成的用户节。
  *
  * **目录必须存在**（`promptDirs` 是 fail-closed 的），而"还没填过称呼"是正常状态——
  * 因此这里顺手把目录建出来，不让一次没填过名字的启动把整次装配炸掉。
  */
-export function hostPromptDirs(home: string): readonly { dir: string }[] {
+export function hostPromptDirs(home: string): readonly PromptDirectory[] {
   const dir = userPromptsDir(home);
   mkdirSync(dir, { recursive: true });
-  return [...HOST_PROMPT_DIRS, { dir }];
+  /*
+   * **这一节也是核心来源**：它由宿主自己在运行时生成（`06-user.md`，order 6），
+   * 内容只有用户填的那个称呼，与运行时同信任级。`origin` 现在是必填的——写下来
+   * 是要让「往这个数组里再塞一个来路不同的目录」变成一次看得见的表态。
+   */
+  return [...HOST_PROMPT_DIRS, { dir, origin: CORE_ORIGIN }];
 }

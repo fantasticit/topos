@@ -1,0 +1,199 @@
+/**
+ * `@topos/plugin-work` —— 工作项：**一棵树，不是三套机制**。
+ *
+ * 它此前是 `@topos/core` 的 `src/work/` + `src/tools/work-tools.ts` +
+ * `src/composition/work-publish.ts` + `src/composition/work-dispatch.ts` +
+ * `prompts/24-work.md` + `prompts/26-approval.md`，一共六处。外置之后 core 那边留下的
+ * 只有**词汇表**：`WorkInjectedEvent` 已经冻进 v1、已经写进历史会话日志，搬走它等于改
+ * 一次线上契约（协调裁决一）；协议层的 `WorkItemView` / `work.delta` / `work.focus`
+ * 同理留在 `@topos/core/protocol`——`protocol/` 零运行时依赖是它存在的全部理由，
+ * 而 webview 引的正是它。
+ *
+ * **一条实现、一条投影规则、一个装配字段都没留下**：`ToolSuiteConfig.work` /
+ * `workExecutors`、`ToolSuite.workStore`、`Agent.workStore`、`prompt-flags.ts` 里那两行、
+ * `composition/interceptors.ts` 里那个 `attach`、`BUILTIN_AGENT_EXTENSIONS` 里那一条，
+ * 全都跟着走了。
+ *
+ * ## 各模块守什么
+ *
+ *  - `types.ts`：形状与词汇表（唯一的共享契约）；
+ *  - `tree.ts`：不变量与状态机，**纯函数**，不碰 I/O；
+ *  - `store.ts`：两条流的持久化，不认识不变量（校验由注入的函数做）；
+ *  - `view.ts`：裁剪与注入，不认识存储；
+ *  - `job.ts`：后台作业的生命周期，经 `subprocess` 接缝；
+ *  - `executors.ts` / `settle.ts` / `reclaim.ts`：派发、写回结局、重启后收孤儿；
+ *  - `publish.ts` / `dispatch.ts`：包在 `WorkStore` 外面的两层（发帧、派活 + 掐活）；
+ *  - `tools.ts`：模型工具面四件套；
+ *  - `runtime.ts`：接进一次运行的那几样（配置口袋、存储的唯一实例、拦截器、起跑前回收）。
+ *
+ * ## 引它就等于装上了
+ *
+ * 投影规则与每步注入拦截器在 `register.ts` 里**以 import 副作用注册**。组合根还要做
+ * 四件事，缺一件的后果都不报错：
+ *
+ *  1. `extensions: { [WORK_CONFIG_KEY]: { … } }` —— 不给即整块不装；
+ *  2. `toolExtensions: [workToolExtension()]` —— 不给即模型建不了项；
+ *  3. `agentExtensions: [workAgentExtension()]` —— 不给即重启后的孤儿作业永远挡着同层；
+ *  4. `promptDirs` 加上 `workPromptDir()`、`promptContext.flags` 里给
+ *     `[WORK_PROMPT_FLAG]` 与 `[APPROVAL_PROMPT_FLAG]`。
+ */
+import './register.js';
+
+export {
+  BLOCK_REASON_KINDS,
+  TERMINAL_WORK_STATUSES,
+  WAIVABLE_CONSTRAINTS,
+  WORK_REJECTION_CODES,
+  WORK_SCOPES,
+  WORK_NAMESPACE,
+  WORK_STATUSES,
+  WorkError,
+  type BlockReason,
+  type BlockResolution,
+  type ExtensionAssignee,
+  type WaivableConstraint,
+  type WorkApplyResult,
+  type WorkAssignee,
+  type WorkId,
+  type WorkItem,
+  type WorkOperation,
+  type WorkOrigin,
+  type WorkRejectionCode,
+  type WorkRejectionDetails,
+  type WorkScope,
+  type WorkStatus,
+  type WorkStore,
+  type WorkView,
+  type WorkWaiver,
+} from './types.js';
+
+export { applyWorkOperation, applyWorkOperations, findBlockedBy, resumeBlocked } from './tree.js';
+
+export {
+  DEFAULT_WORK_STREAM_ID,
+  WORK_RECORD_TYPE,
+  createWorkStore,
+  type SessionStream,
+  type WorkStoreOptions,
+} from './store.js';
+
+export {
+  buildWorkView,
+  injectWorkView,
+  type WorkInjectionPort,
+  type WorkViewOptions,
+} from './view.js';
+
+export { isTerminalStatus } from './terminal.js';
+
+export {
+  DEFAULT_JOB_OUTPUT_LIMIT,
+  createJobManager,
+  orphanJobsOf,
+  type JobManager,
+  type JobManagerOptions,
+  type JobOutcome,
+  type RunningJob,
+} from './job.js';
+
+/**
+ * `assignee` → 执行体。**转出纯判定与注册表两样**：前者值得单独测（"这一项该由谁跑"
+ * 是一句可以在没有任何执行体的情况下问清楚的话），后者是装配点要拿的东西。
+ */
+export {
+  DISPATCHABLE_ASSIGNEE_KINDS,
+  createWorkExecutorRegistry,
+  decideWorkDispatch,
+  dispatchKeyOf,
+  isDispatchableAssignee,
+  isDispatchableAssigneeKind,
+  type DispatchableAssigneeKind,
+  type SelfDrivenAssigneeKind,
+  type StalledWorkDispatch,
+  type WorkAssigneeKind,
+  type WorkDispatchDecision,
+  type WorkDispatchOutcome,
+  type WorkExecutor,
+  type WorkExecutorRegistry,
+  type WorkExecutorRegistryOptions,
+} from './executors.js';
+
+/**
+ * 执行体跑完之后**把结局写回工作项**——`executors.ts` 的另一半。
+ *
+ * 两样都转出去：纯映射（`jobSettlement` / `memberSettlement`，"这份结局该往树上写什么"
+ * 是一句不碰存储就答得清的话），与写盘那一侧（装配点要拿的东西）。
+ */
+export {
+  createWorkSettler,
+  jobSettlement,
+  memberSettlement,
+  type MemberSettlementInput,
+  type SettledWorkStatus,
+  type WorkSettleOutcome,
+  type WorkSettlement,
+  type WorkSettlementRejection,
+  type WorkSettler,
+  type WorkSettlerOptions,
+} from './settle.js';
+
+export {
+  ORPHAN_RECLAIM_MARKER,
+  orphanReclaimReason,
+  planOrphanReclaim,
+  reclaimOrphanJobs,
+  type OrphanReclaimOutcome,
+  type OrphanReclaimStep,
+  type ReclaimOrphanJobsOptions,
+  type ReclaimFailure,
+  type ReclaimedJob,
+} from './reclaim.js';
+
+export {
+  WORK_TOOL_NAMES,
+  createWorkTools,
+  type WorkAssigneeContribution,
+  type WorkOperationGate,
+  type WorkToolName,
+  type WorkToolsOptions,
+} from './tools.js';
+
+export { publishingWorkStore, workItemViewOf, type PublishingStoreOptions } from './publish.js';
+export { dispatchingWorkStore, type DispatchingStoreOptions } from './dispatch.js';
+
+export { WORK_INJECTED_EVENT, projectWorkInjected } from './events.js';
+
+export {
+  APPROVAL_PROMPT_FLAG,
+  ORPHAN_RECLAIM_FAILED_CODE,
+  WORK_CONFIG_KEY,
+  WORK_INJECT_FAILED_CODE,
+  WORK_PLUGIN_ID,
+  WORK_PROMPTS_DIR,
+  WORK_PROMPT_FLAG,
+  createWorkStoreFor,
+  workAgentExtension,
+  workConfigOf,
+  workInjectionInterceptor,
+  workPromptDir,
+  workStoreFor,
+  workToolExtension,
+  type WorkConfig,
+  type WorkHostConfig,
+} from './runtime.js';
+
+export { uninstallWork } from './register.js';
+
+/**
+ * 后台作业收场时转录里那条**扩展事件**（`topos-plugin-surface` D1 的 L0）。
+ *
+ * 它补的是「作业为什么失败」：退出码与输出在 `jobSettlement` 里被丢掉（对的，账本不该
+ * 装 stdout），而剩下两样落在 `terminalReason` / `outputLocator` 这两个**不在线上视图里**
+ * 的只写字段上。这条事件是那两样的第二个去处：给人看的那一份。
+ */
+export {
+  JOB_SETTLED_DISPLAY_EVENT,
+  JOB_SETTLED_DISPLAY_TYPE,
+  jobSettledDisplayEvent,
+  jobSettledDisplayOf,
+} from './display.js';

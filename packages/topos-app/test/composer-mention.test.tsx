@@ -61,10 +61,16 @@ describe('composer mention 节点', () => {
         onSend={onSend}
       />,
     );
-    await waitForComposerInput();
-    await user.click(document.querySelector('[data-skill-toggle]')!);
-    await user.click(document.querySelector('[data-plus-item="expert"]')!);
-    await user.click(document.querySelector('[data-expert-menu] [data-asset-id="reviewer"]')!);
+    /*
+     * **走斜杠那条路**：`+` 号里的专家档已撤（用户裁决，见
+     * `composer-team-removed.test.tsx`）。这条用例守的不是那个入口，是
+     * **`@expert{id}` 这个 mention 进不进得了消息**——那条语法一个字没变，
+     * 只是现在从 `/` 里挑，或者直接打 `@`。
+     */
+    const input = await waitForComposerInput();
+    input.focus();
+    await user.keyboard('/');
+    await user.click(document.querySelector('[data-asset-id="reviewer"]')!);
     await waitFor(() => {
       expect(
         document.querySelector('[data-mention-kind="expert"][data-mention-id="reviewer"]'),

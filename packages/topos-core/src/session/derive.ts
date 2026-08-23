@@ -7,24 +7,25 @@
  * 两条性质是刻意的：
  *  - **纯函数**：只吃已落盘的记录，不碰任何进程内状态。进程重启后重新读盘投影，
  *    结果逐条相同（这正是 spec「进程重启后历史不丢失」的验收点）。
- *  - **投影表必须覆盖全部模型可见事件类型**：`PROJECTORS` 声明成
- *    `Record<ModelVisibleEventType, …>`，少一条规则就是编译错误。
- *    "新增一种模型可见输入 = 新增一个会话事件"这条推论由此变成机器检查。
+ *  - **每种模型可见事件都必须有一条投影规则**：规则从 `model-visible.ts` 的注册表取，
+ *    而那张表**没有投影器就注册不进来**。此前这条由 `Record<ModelVisibleEventType, …>`
+ *    的键穷举在编译期保证，改成注册表之后由装配期保证 + 一条静态扫描的跳闸用例补位
+ *    （`topos-pluggable-core` D1）。
+ *
+ * **出身戳仍然只在这里盖**（D2）：投影器交出的是纯数据 `Projection`，`PROVENANCE`
+ * 一步都没往外走。扩展因此造不出合法的 `ModelMessage`。
  */
 import type { StoredRecord } from '../store/types.js';
 
+import { modelVisibleProjectorOf, projectionKeyOf, type Projection } from './model-visible.js';
 import { PROVENANCE, digestOf, mintMessage } from './provenance.js';
 import type {
-  MessageAttachment,
   ModelContentBlock,
   ModelMessage,
   ModelRole,
-  ModelVisibleEvent,
-  ModelVisibleEventType,
   SessionEvent,
   SessionId,
 } from './types.js';
-import { isModelVisible } from './types.js';
 
 export interface ModelHistory {
   readonly sessionId: SessionId;
@@ -49,24 +50,10 @@ interface ProjectionContext {
   readonly seq: number;
 }
 
-function text(value: string): ModelContentBlock {
-  return { kind: 'text', text: value };
-}
-
-function attachmentBlocks(
-  attachments: readonly MessageAttachment[] | undefined,
-): ModelContentBlock[] {
-  return (attachments ?? []).map((attachment) =>
-    attachment.mediaType === undefined
-      ? { kind: 'blob', locator: attachment.locator }
-      : { kind: 'blob', locator: attachment.locator, mediaType: attachment.mediaType },
-  );
-}
-
 /** 造一条消息并盖上出身戳。**投影之外没有第二处调用 `mintMessage`**。 */
 function build(
   ctx: ProjectionContext,
-  sourceType: ModelVisibleEventType,
+  sourceType: string,
   role: ModelRole,
   content: readonly ModelContentBlock[],
 ): ModelMessage {
@@ -84,100 +71,38 @@ function build(
   return mintMessage(message);
 }
 
-type Projector<K extends ModelVisibleEventType> = (
-  event: Extract<ModelVisibleEvent, { type: K }>,
-  ctx: ProjectionContext,
-  draft: Draft,
-) => void;
-
 /**
- * 投影规则表。键必须穷举 `ModelVisibleEventType`——漏一个就编译不过，
- * 多一个（写错事件名）同样编译不过。
+ * 把一份投影产物落进草稿。**三支各自对应一种真实形态，不合并**：
+ *
+ *  - `system`：后装配的顶替先前的——提示词热重载后，模型看到的就是最新那份；
+ *  - `message`：追加；
+ *  - `replace`：**摘要落在幸存者之前，不是追加到末尾**。它顶掉的是一段前缀，因此
+ *    它就站在那段前缀的位置上。追加到末尾会让模型先读到最近一轮、再读到一句
+ *    「以下是此前对话的摘要」——时序当场倒置。摘要事件的序号比幸存者大，所以
+ *    「按序号排」在这里恰恰是错的：序号是**记录时刻**，而摘要代表的是**被它顶掉
+ *    的那段时间**。系统提示词不在 `messages` 里，因此天然不受影响。
  */
-const PROJECTORS: { [K in ModelVisibleEventType]: Projector<K> } = {
-  'system.prompt': (event, ctx, draft) => {
-    // 后装配的顶替先前的：提示词热重载后，模型看到的就是最新那份。
-    draft.system = build(ctx, 'system.prompt', 'system', [text(event.text)]);
-  },
-
-  'user.message': (event, ctx, draft) => {
-    draft.messages.push(
-      build(ctx, 'user.message', 'user', [
-        text(event.text),
-        ...attachmentBlocks(event.attachments),
-      ]),
-    );
-  },
-
-  'assistant.message': (event, ctx, draft) => {
-    const content: ModelContentBlock[] = [];
-    if (event.text !== undefined && event.text !== '') {
-      content.push(text(event.text));
-    }
-    for (const call of event.toolCalls ?? []) {
-      content.push(
-        call.input === undefined
-          ? { kind: 'tool_use', callId: call.callId, name: call.name }
-          : { kind: 'tool_use', callId: call.callId, name: call.name, input: call.input },
-      );
-    }
-    draft.messages.push(build(ctx, 'assistant.message', 'assistant', content));
-  },
-
-  'tool.result': (event, ctx, draft) => {
-    const block: ModelContentBlock =
-      event.isError === undefined
-        ? { kind: 'tool_result', callId: event.callId, output: event.output }
-        : {
-            kind: 'tool_result',
-            callId: event.callId,
-            output: event.output,
-            isError: event.isError,
-          };
-    draft.messages.push(build(ctx, 'tool.result', 'tool', [block]));
-  },
-
-  'memory.injected': (event, ctx, draft) => {
-    draft.messages.push(build(ctx, 'memory.injected', 'user', [text(event.text)]));
-  },
-
-  'work.injected': (event, ctx, draft) => {
-    draft.messages.push(build(ctx, 'work.injected', 'user', [text(event.text)]));
-  },
-
-  'subagent.report': (event, ctx, draft) => {
-    // 与记忆注入、工作项注入同规矩：**全文来自事件**，这里只做搬运。
-    draft.messages.push(build(ctx, 'subagent.report', 'user', [text(event.text)]));
-  },
-
-  'compaction.summary': (event, ctx, draft) => {
-    // 压缩顶掉它覆盖的那一段；系统提示词不在 messages 里，因此天然不受影响。
+function apply(projection: Projection, key: string, ctx: ProjectionContext, draft: Draft): void {
+  if (projection.kind === 'system') {
+    draft.system = build(ctx, key, 'system', projection.content);
+    return;
+  }
+  const message = build(ctx, key, projection.role, projection.content);
+  if (projection.kind === 'replace') {
     const survivors = draft.messages.filter(
-      (message) => message.origin.seq > event.replacesThroughSeq,
+      (kept) => kept.origin.seq > projection.replacesThroughSeq,
     );
-    // **摘要落在幸存者之前，不是追加到末尾。** 它顶掉的是一段前缀，因此它就站在
-    // 那段前缀的位置上。追加到末尾会让模型先读到最近一轮、再读到一句「以下是此前
-    // 对话的摘要」——时序当场倒置。摘要事件的序号比幸存者大，所以「按序号排」在
-    // 这里恰恰是错的：序号是**记录时刻**，而摘要代表的是**被它顶掉的那段时间**。
-    draft.messages = [
-      build(ctx, 'compaction.summary', 'user', [text(event.summary)]),
-      ...survivors,
-    ];
-  },
-};
-
-/** 表的键已被类型穷举，这里的擦除是安全的：不存在取不到规则的分支。 */
-type ErasedProjector = (event: ModelVisibleEvent, ctx: ProjectionContext, draft: Draft) => void;
-
-function project(event: ModelVisibleEvent, ctx: ProjectionContext, draft: Draft): void {
-  (PROJECTORS[event.type] as ErasedProjector)(event, ctx, draft);
+    draft.messages = [message, ...survivors];
+    return;
+  }
+  draft.messages.push(message);
 }
 
 /**
  * 从一段日志记录投影出模型历史。
  *
- * 记账事件（`session.*`）被直接跳过——日志里有、模型看不到是允许的；
- * 反过来"模型看得到、日志里没有"才是 `invariant.ts` 要拦的事。
+ * 记账事件（`session.*`）与**没有登记投影规则的扩展事件**都被直接跳过——日志里有、
+ * 模型看不到是允许的；反过来"模型看得到、日志里没有"才是 `invariant.ts` 要拦的事。
  */
 export function deriveMessages(
   sessionId: SessionId,
@@ -193,11 +118,47 @@ export function deriveMessages(
       break;
     }
     throughSeq = record.seq;
-    if (isModelVisible(record.value)) {
-      project(record.value, { sessionId, seq: record.seq }, draft);
+    const key = projectionKeyOf(record.value);
+    const projector = modelVisibleProjectorOf(key);
+    if (projector !== undefined) {
+      apply(projector(record.value), key, { sessionId, seq: record.seq }, draft);
     }
   }
 
   const messages = draft.system === undefined ? draft.messages : [draft.system, ...draft.messages];
   return { sessionId, messages, throughSeq };
+}
+
+/**
+ * 日志里**最后一次遮蔽**到的序号；没有任何遮蔽即 0。
+ *
+ * ## 它替换掉的是一处能力块之间的类型硬编码
+ *
+ * 「这条注入现在还看得见吗」是每一个做**幂等注入**的能力块都要问的问题。此前记忆与
+ * 工作项视图各写了一遍同样的循环，两遍写的都是
+ * `record.value.type === 'compaction.summary'`——那句话把两个互不相干的能力块
+ * **钉死在第三个能力块的事件类型上**。压缩搬进 `@topos/plugin-context` 之后，
+ * 记忆（`@topos/plugin-memory` 的 `inject.ts`）改问这个函数，两个插件包之间因此
+ * 没有任何一条边。
+ *
+ * 判据的**真实形态**从来不是"有没有那种事件"，而是"投影里有没有一条 `replace`"——
+ * 而 `replace` 是 core 自己的投影形态（见 `apply`），不是任何能力块的。所以这个问题
+ * 归 core 回答：谁遮蔽的、叫什么名字，问的人不需要知道。
+ *
+ * **`work/view.ts` 还没改过来**：它仍然按 `compaction.summary` 这个类型名判断，
+ * 而那个类型作为冻结词汇表留在 core，所以今天仍然是对的。工作项那一块外置时
+ * 应当一并改到这里——那时它就成了跨包的硬编码。
+ *
+ * **纯函数**，与 `deriveMessages` 同一条纪律：只吃已落盘的记录，投影器本身也必须是纯的。
+ */
+export function maskBoundaryOf(records: readonly StoredRecord<SessionEvent>[]): number {
+  let boundary = 0;
+  for (const record of records) {
+    const projector = modelVisibleProjectorOf(projectionKeyOf(record.value));
+    const projection = projector?.(record.value);
+    if (projection?.kind === 'replace') {
+      boundary = Math.max(boundary, projection.replacesThroughSeq);
+    }
+  }
+  return boundary;
 }

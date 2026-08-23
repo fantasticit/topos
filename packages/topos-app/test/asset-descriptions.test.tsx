@@ -8,7 +8,7 @@
  * 三条要守的：描述要一路传到界面；**没有描述的条目照常显示**（抠不出来不等于不存在）；
  * 老版本 sidecar 返回纯字符串数组时**退化成只有名字**，不能让整栏空掉或整页崩掉。
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -118,22 +118,11 @@ describe('资产清单的展示', () => {
     expect(cardsOf('skill')).toEqual([{ name: '手写的' }, { name: 'research', description: '查' }]);
   });
 
-  it('专家那一栏同样带描述', async () => {
-    const user = userEvent.setup();
-    render(<ConnectorsPane experts={[{ name: 'researcher', description: '调研员' }]} />);
-
-    await user.click(screen.getByRole('tab', { name: '专家' }));
-
-    expect(cardsOf('expert')).toEqual([{ name: 'researcher', description: '调研员' }]);
-  });
-
-  it('工作流那一栏只有名字，没有描述可带', async () => {
-    const user = userEvent.setup();
+  it('工作流那一栏撤了，有名字也不摆出来', () => {
     render(<ConnectorsPane workflows={['走查']} />);
 
-    await user.click(screen.getByRole('tab', { name: '流程' }));
-
-    expect(cardsOf('workflow')).toEqual([{ name: '走查' }]);
+    expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
+    expect(cardsOf('workflow')).toEqual([]);
   });
 
   it('搜索按名字和描述收窄，没有描述的条目仍能靠名字命中', async () => {
@@ -156,59 +145,71 @@ describe('资产清单的展示', () => {
     expect(cardsOf('skill')).toEqual([{ name: '手写的' }]);
   });
 
-  it('专家卡片带缩写头像，点卡仍打开编辑器', async () => {
-    const user = userEvent.setup();
-    const read = vi.fn(async () => '# 专家');
-    render(
-      <ConnectorsPane
-        experts={[{ name: 'researcher', description: '调研员' }]}
-        onReadAsset={read}
-        onWriteAsset={vi.fn()}
-      />,
-    );
-    await user.click(screen.getByRole('tab', { name: '专家' }));
-    expect(
-      document.querySelector(
-        '[data-connector-kind="expert"][data-asset-id="researcher"] [data-asset-avatar]',
-      ),
-    ).not.toBeNull();
-    await user.click(
-      document.querySelector('[data-connector-kind="expert"][data-asset-id="researcher"]')!,
-    );
-    expect(read.mock.calls).toEqual([['expert', 'researcher']]);
-  });
-
-  it('带描述的技能进精选条，换一批不丢条目', async () => {
+  /**
+   * **精选条撤了：一屏里每个技能只出现一次。**
+   *
+   * 它此前把带描述的前四条又摆了一遍，而下面那张网格里同样有——用户看到的是前四个
+   * 技能各印两张卡，中间还夹着一个「换一批」。
+   *
+   * 判据是**每个名字的出现次数**，不是「某个标记不存在」：后者换个标记名就恒真了
+   * （本轮评审在别处正好抓到过这种断言）。按次数断的话，精选条以任何形态回来都会红。
+   */
+  it('一屏里每个技能只出现一次——精选条不许以任何形态回来', async () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
         skills={[{ name: 'a', description: '甲' }, { name: 'b', description: '乙' }, { name: 'c' }]}
       />,
     );
+
     await user.click(screen.getByRole('tab', { name: '技能' }));
-    const featuredOf = (): string[] =>
-      [...document.querySelectorAll('[data-skill-featured]')].map(
-        (one) => (one as HTMLElement).dataset.skillFeatured ?? '',
-      );
-    expect(featuredOf().sort()).toEqual(['a', 'b']);
-    await user.click(document.querySelector('[data-skill-shuffle]')!);
-    expect(featuredOf().sort()).toEqual(['a', 'b']);
+
+    const names = cardsOf('skill').map((one) => one.name);
+    expect(names).toEqual(['a', 'b', 'c']);
+    expect(new Set(names).size).toBe(names.length);
+    // 「换一批」是那一条独有的入口：它还在，就说明条也还在。
+    expect(document.querySelector('[data-skill-shuffle]')).toBeNull();
   });
 
-  it('有写入能力才出现添加技能入口', async () => {
+  /**
+   * **「添加技能」这个入口撤了。**
+   *
+   * 在这一页手写一份空技能是个几乎没人用的动作——技能是攒出来或者装进来的，
+   * 而两条入口并排摆着，用户每次都要先分辨"添加"和"安装"差在哪。留一条
+   * （安装），少一次分辨。
+   *
+   * **编辑器本身没撤**：点已有的那张卡照样打得开（下一条守着它）。
+   */
+  it('技能页不再有「添加技能」这个入口', async () => {
     const user = userEvent.setup();
-    const { rerender } = render(<ConnectorsPane skills={[{ name: 'research' }]} />);
-    await user.click(screen.getByRole('tab', { name: '技能' }));
-    expect(document.querySelector('[data-add-skill]')).toBeNull();
-    rerender(
+    render(
       <ConnectorsPane
         skills={[{ name: 'research' }]}
         onReadAsset={async () => '# x'}
         onWriteAsset={vi.fn()}
       />,
     );
-    expect(document.querySelector('[data-add-skill]')).not.toBeNull();
-    await user.click(document.querySelector('[data-add-skill]')!);
-    expect(document.querySelector('[data-asset-editor]')).not.toBeNull();
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+
+    expect(document.querySelector('[data-add-skill]')).toBeNull();
+  });
+
+  it('已有技能仍然点得开来编辑——撤掉的只是「新建一份空的」', async () => {
+    const user = userEvent.setup();
+    render(
+      <ConnectorsPane
+        skills={[{ name: 'research' }]}
+        onReadAsset={async () => '# x'}
+        onWriteAsset={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await user.click(
+      document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-asset-editor]')).not.toBeNull();
+    });
   });
 });

@@ -102,9 +102,21 @@ export type Adaptation = (typeof ADAPTATIONS)[number];
  * 而那是循环层才有的装配。把它塞进模型客户端，客户端就得认识会话——
  * 一个只该认识"请求进、结果出"的模块从此多了一条通往持久层的依赖。
  */
-export const MODEL_DEGRADATION_KINDS = ['streaming', 'cache'] as const;
+export const MODEL_DEGRADATION_KINDS = ['streaming', 'cache', 'history'] as const;
 export type ModelDegradationKind = (typeof MODEL_DEGRADATION_KINDS)[number];
 
+/**
+ * `history` 为什么必须在这张表里。
+ *
+ * 三种改法（`ADAPTATIONS`）里有两种早就在这张表上，唯独 `trim-history` 不在——
+ * 于是端点拒了一次、客户端**砍掉一半历史重发**、成功了就不抛错，会话日志里
+ * 一个字都没有。用户侧的现象是「模型怎么突然忘了前面说的话」，而没有任何一处
+ * 说得出为什么。
+ *
+ * 它还比另外两种更该记：流式与缓存降级改的是**怎么发**，裁剪改的是**发什么**——
+ * 被砍掉的那一半曾经在请求里、现在不在了，而重放日志得到的历史比模型真正看到的
+ * 多出一截。不记这一笔，那个差没有任何一处说得出来。
+ */
 export interface ModelDegradation {
   readonly kind: ModelDegradationKind;
   /** 触发降级的错误码；端点压根没有该能力（而非试过才知道）时缺省。 */
@@ -199,6 +211,8 @@ export const MODEL_ERROR_CODES = [
   'MODEL_CACHE_UNSUPPORTED',
   'MODEL_CACHE_PREFIX_MUTATED',
   'MODEL_TRANSPORT_UNUSABLE',
+  /** 限流闸的额度配置不可用（0 / 负数 / 非整数）。这是配置错误，在装配处就拒绝。 */
+  'MODEL_RATE_LIMIT_INVALID',
   'MODEL_ABORTED',
   'MODEL_UNKNOWN',
 ] as const;

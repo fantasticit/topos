@@ -44,7 +44,6 @@ function defaultTools(): readonly Tool[] {
     runner: scriptedRunner().runner,
     sandbox: recordingSandbox(),
     searchRunner: scriptedRunner().runner,
-    skills: { load: () => Promise.resolve(null), list: () => Promise.resolve([]) },
   });
 }
 
@@ -156,6 +155,88 @@ describe('专家决定工具面', () => {
   });
 });
 
+/**
+ * **「这次装配没装那个插件」与「工具名写错了」是两件事，处置也不一样。**
+ *
+ * 能力块外置之后，一个工具名不在 `knownToolNames` 里有两种完全不同的原因：
+ * 这台部署没装贡献它的那个插件，或者配置里那一行是个错字。core 分不出来——
+ * 它认识的工具名就是本次装配注册的那一批，插件的名字它一个都不认识，
+ * 而让它认识就等于把刚搬出去的东西搬回来。
+ *
+ * 知道答案的是**写这份专家配置的人**：他清楚 `Skill` 是"有就用、没有也能干活"，
+ * 而 `Read` 是"没有就别起我"。于是判据落在声明上——`tools` 是硬要求（不认识即抛，
+ * 一个字没松），`optionalTools` 是"装了就给"。
+ *
+ * 这不是新发明的宽容：`registeredNameOf` 对命令工具早就有同一形状的静默丢弃
+ * （"这台机器整体没有的能力"），本节只是把那条从一张写死的词汇表变成可声明的。
+ */
+describe('专家的可选工具', () => {
+  it('本次装配注册了它 → 照常拿得到，与写在硬要求里没有区别', async () => {
+    const resolved = await resolveResearcher({ tools: ['Read'], optionalTools: ['Grep'] });
+
+    expect(resolved.toolNames).toEqual(['Read', 'Grep']);
+    expect(instantiateExpertTools(resolved, defaultTools()).map((tool) => tool.name)).toEqual([
+      'Read',
+      'Grep',
+    ]);
+  });
+
+  it('本次装配没注册它 → 专家照常起得来，只是少这一样', async () => {
+    const resolved = await resolveExpert({
+      knownToolNames: ALL_TOOL_NAMES,
+      name: 'researcher',
+      source: memorySource({
+        researcher: expert({ tools: ['Read'], optionalTools: ['Skill'] }),
+      }),
+    });
+
+    expect(ALL_TOOL_NAMES).not.toContain('Skill');
+    expect(resolved.toolNames).toEqual(['Read']);
+  });
+
+  it('可选那一栏放宽的只是它自己：硬要求里的错字照样抛', async () => {
+    const error = await rejected(
+      resolveExpert({
+        knownToolNames: ALL_TOOL_NAMES,
+        name: 'researcher',
+        source: memorySource({
+          researcher: expert({ tools: ['Read', 'Nuke'], optionalTools: ['Skill'] }),
+        }),
+      }),
+    );
+
+    expect(error.code).toBe('expert-unknown-capability');
+    expect(error.message).toContain('Nuke');
+  });
+
+  it('同一个名字既硬要求又可选 → 当场拒绝，不许有一半的要求', async () => {
+    const error = await rejected(
+      resolveExpert({
+        knownToolNames: ALL_TOOL_NAMES,
+        name: 'researcher',
+        source: memorySource({
+          researcher: expert({ tools: ['Read', 'Grep'], optionalTools: ['Grep'] }),
+        }),
+      }),
+    );
+
+    expect(error.code).toBe('expert-invalid');
+    expect(error.message).toContain('Grep');
+  });
+
+  it('可选的命令工具跟着方言换名字，与硬要求那一栏同一条规矩', async () => {
+    const resolved = await resolveExpert({
+      knownToolNames: ['Read', 'PowerShell'],
+      name: 'researcher',
+      source: memorySource({
+        researcher: expert({ tools: ['Read'], optionalTools: ['Bash'] }),
+      }),
+    });
+
+    expect(resolved.toolNames).toEqual(['Read', 'PowerShell']);
+  });
+});
+
 describe('专家决定文件效果模式', () => {
   const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'topos-expert-')));
   const root = path.join(base, 'ws');
@@ -248,22 +329,17 @@ describe('专家决定文件效果模式', () => {
 });
 
 describe('实例化的缺省', () => {
-  it('未声明档位与提示词分节时给出确定的缺省', async () => {
+  it('未声明档位时给出确定的缺省', async () => {
     const resolved = await resolveResearcher();
 
     expect(resolved.tier).toBe(DEFAULT_EXPERT_TIER);
     expect(DEFAULT_EXPERT_TIER).toBe('balanced');
-    expect(resolved.promptSections).toEqual([]);
   });
 
-  it('声明了的档位与分节原样保留', async () => {
-    const resolved = await resolveResearcher({
-      promptSections: ['research-discipline'],
-      tier: 'deep',
-    });
+  it('声明了的档位原样保留', async () => {
+    const resolved = await resolveResearcher({ tier: 'deep' });
 
     expect(resolved.tier).toBe('deep');
-    expect(resolved.promptSections).toEqual(['research-discipline']);
   });
 });
 

@@ -11,15 +11,23 @@
  * 所以这里做的是釜底抽薪：查找根本不调用沙箱接缝，也**不调用 `classifyExecution`**。
  * 退出码 1 就是「没找到」，退出码 ≥ 2 才是「查找失败」，与沙箱毫无关系。
  *
- * 代价要说清楚：查找因此**不受沙箱限制**。它可接受的前提是查找工具本身只读、
- * 且根被工作区边界判定钉死（与 `Read` 同一份实现）；一旦有人往这里加一个能写的
- * 查找参数，这条前提就作废了。
+ * 代价要说清楚：查找因此**不受沙箱限制**——`exec.searchRunner` 不穿沙箱，宿主的
+ * `createDesktopBoundary` 也不看这两个工具。也就是说**工具面是这条路上唯一的闸**，
+ * 而它们在 `tools/registry.ts` 里是无条件装的（只有 `Bash` 受 `bashTool` 开关管）。
+ * 于是这里有两道闸，缺一不可：
+ *
+ *  1. **查找根跟着沙箱模式走**（`guardConfinedReadPath`）。「读一律不设防」那条裁决
+ *     讲的是具名单文件的读，对递归发现一个字都不成立。
+ *  2. **命中行落在明文凭证文件上的，逐条剔除**。路径级的黑名单挡不住 `grep -r`：
+ *     实测 `Grep {pattern:'sk-', path:<home>}` 曾把 `config.json` 的正文原样带回来，
+ *     而同一个文件 `Read` 是拒的。第 1 道闸挡不住这一条——`TOPOS_HOME` 配在工作区
+ *     里面时，凭证文件本来就在合法的查找范围之内。
  */
 import path from 'node:path';
 
 import { CONFINED_LOCALE_ENV } from '../exec/locale.js';
 
-import { guardWorkspacePath } from './guard.js';
+import { credentialPathsOf, guardConfinedReadPath } from './guard.js';
 import type { ProcessRunResult, ProcessRunner } from './ports.js';
 import type { SearchEngine } from './search-fs.js';
 import {
@@ -36,6 +44,52 @@ import {
 const NO_MATCH_EXIT_CODE = 1;
 
 const DEFAULT_TIMEOUT_MS = 30_000;
+
+/**
+ * 模式里的 Unicode 转义 → 它指代的那个字符。**两条查找路径共用的归一，做在工具层。**
+ *
+ * 起因是一次实测：让它查中文，回来的是「unicode escape 有问题，跑不起来」。
+ * 根因不在中文，在**方言**——模型写正则用的是 JavaScript / PCRE，而 POSIX `grep`
+ * 的 BRE / ERE 里根本没有 Unicode 转义这种东西，反斜杠与 `u` 只是括号表达式里的
+ * 两个普通字符。于是「任意汉字」的标准写法（用 `\u` 转义写出的 U+4E00–U+9FA5
+ * 区间）在 POSIX 上退化成一个 **ASCII 字节类**：它命中纯英文行、命中不到中文，
+ * **而且不报错**——比报错糟得多。换成 `\x{…}` 写法则直接以退出码 2
+ * （`invalid character range`）失败，那正是用户看到的那条「跑不起来」。
+ *
+ * 归一放在工具层而不是各自的实现里，是因为「Grep 的模式是什么方言」是**一句话**：
+ * 分别写在 argv 构造与 `search-fs.ts` 里，两边必然漂移，而漂移的表现正是这次的
+ * 现象——同一个模式在 Windows 上对、在 macOS 上错。
+ *
+ * **只解码非 ASCII 码点（≥ U+0080）**，这条界限是必需的：U+002E 解出来是元字符
+ * `.`，解码等于把「字面的点」改写成「任意字符」；而 POSIX 的括号表达式根本不认
+ * 反斜杠转义，想再转义回去也没处转。非 ASCII 码点在任何一种正则方言里都不是元字符，
+ * 因此解码它只还原字符、不改变结构。代价是**全 ASCII 码点的转义**（U+0000–U+007F）
+ * 在 POSIX 上仍然找不到东西，而在 JavaScript 那条路上能——已知，不藏着，
+ * 见 `search-fs.ts` 顶部的差异清单。
+ */
+const UNICODE_ESCAPE =
+  /\\\\|\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\x\{([0-9a-fA-F]{1,6})\}/g;
+
+const MAX_ASCII_CODE_POINT = 0x7f;
+const MAX_CODE_POINT = 0x10ffff;
+const HEX = 16;
+
+function decodeUnicodeEscapes(pattern: string): string {
+  return pattern.replace(
+    UNICODE_ESCAPE,
+    (whole: string, braced?: string, plain?: string, hex?: string): string => {
+      // `\\` 整个原样带过：转义过的反斜杠后面跟着的 `u4e2d` 是字面量，不是转义。
+      const digits = braced ?? plain ?? hex;
+      if (digits === undefined) {
+        return whole;
+      }
+      const code = Number.parseInt(digits, HEX);
+      return code > MAX_ASCII_CODE_POINT && code <= MAX_CODE_POINT
+        ? String.fromCodePoint(code)
+        : whole;
+    },
+  );
+}
 
 export interface SearchCommandRequest {
   readonly pattern: string;
@@ -67,11 +121,17 @@ export const POSIX_SEARCH_COMMANDS: SearchCommands = Object.freeze({
   ],
   // `-I` 跳过二进制文件：一坨乱码进上下文既没用又贵。`--` 之后才是模式，
   // 否则以 `-` 开头的模式会被当成选项。
+  //
+  // `-E` 不是可选的加固：缺省的 BRE 里 `|`、`()`、`+`、`{n,m}` 全是字面量，
+  // 而模型写的是 ERE/PCRE，另一条路径（`search-fs.ts`）用的是 JavaScript `RegExp`。
+  // 不加它，`第一行|设计` 在 Windows 上有命中、在 Unix 上「无匹配」——
+  // 一个**看起来像结论**的错误答案。
   grep: ({ pattern, root }: SearchCommandRequest): readonly string[] => [
     '/usr/bin/grep',
     '-r',
     '-n',
     '-I',
+    '-E',
     '--',
     pattern,
     root,
@@ -95,8 +155,22 @@ export interface SearchToolOptions {
   readonly maxOutputBytes?: number | undefined;
 }
 
+/*
+ * **描述必须与闸说同一件事。** 这里此前写着「工作区内」，而实测 `read-only` 档下
+ * `Grep {path:'/etc/passwd'}` 返回 `ok:true`——对模型撒谎在本仓是不可接受的，
+ * 且这一种撒谎的代价很具体：模型据此以为自己够不到工作区外，于是不会去试；
+ * 真需要时它又发现试得通，而两次它都无从判断哪一次是对的。
+ *
+ * 模式是**每次调用**才知道的，schema 是**构造期**固定的，因此这里写的是三档共同
+ * 的事实（"工作区之外只有完全访问档下才查得到"），不是当前这一档的答案。
+ */
 const SCHEMA_BASE = {
-  path: { description: '查找根，工作区内的相对或绝对路径，缺省工作区根。', type: 'string' },
+  path: {
+    description:
+      '查找根：相对路径按工作区根解析，也接受绝对路径，缺省即工作区根。' +
+      '工作区之外的根只有沙箱模式为完全访问时才查得到，其余两档一律拒。',
+    type: 'string',
+  },
 } as const;
 
 const GLOB_SCHEMA: ToolInputSchema = {
@@ -135,6 +209,64 @@ function relativize(stdout: string, workspaceRoot: string): string {
     .join('\n');
 }
 
+interface SiftedOutput {
+  readonly stdout: string;
+  /** 真的被扣下了行的那几个凭证文件。空表即这次查找一个字节都没碰到它们。 */
+  readonly withheld: readonly string[];
+}
+
+/**
+ * 输出里**落在明文凭证文件上的行，逐条剔掉**。
+ *
+ * ## 为什么判在这一层
+ *
+ * 判在**根**那一层（"根之下含凭证文件就拒"）会把 `TOPOS_HOME` 配在工作区里面的
+ * 那种布局整个打死：缺省的那次 `Grep`（根就是工作区根）当场被拒，而模型完全看不出
+ * 为什么。范围不是罪名——扫到了不等于要交出去，交出去的只有命中行。
+ *
+ * ## 判据是「这一行提到了那个落点吗」，不是「这一行以它开头吗」
+ *
+ * 两条实现路径吐出来的都是 `<绝对路径>[:行号:正文]`（`grep -r -n` 与
+ * `search-fs.ts` 的 `collectGrep` 一字不差），前缀判定对它们够用。用 `includes`
+ * 是因为**命令是接缝**：宿主换 `rg` 就是换 `SearchCommands`，那边的列格式、
+ * `--json` 之类都不长这样。任何一种**说得出命中落在哪个文件**的格式都会把这个
+ * 绝对路径写在行里，因此 `includes` 在换实现之后仍然咬得住；代价是正文里恰好
+ * 出现那条绝对路径的行会被误剔——那是**朝安全一侧**的误差，且不是静默的
+ * （剔了就说，见 {@link withheldNotice}）。
+ *
+ * **咬不住的那一种要说清**：输出里根本不含落点路径的格式（`grep -h` 一类）过不了
+ * 这一层。那不是这里能补的——不说清命中在哪个文件，`Grep` 对模型本来就没用。
+ */
+function siftCredentialHits(stdout: string, credentials: readonly string[]): SiftedOutput {
+  if (credentials.length === 0) {
+    return { stdout, withheld: [] };
+  }
+  const withheld = new Set<string>();
+  const kept = stdout.split('\n').filter((line) => {
+    const found = credentials.find((target) => line.includes(target));
+    if (found === undefined) {
+      return true;
+    }
+    withheld.add(found);
+    return false;
+  });
+  return { stdout: kept.join('\n'), withheld: [...withheld] };
+}
+
+/**
+ * 被扣下的那几行，**说给模型听**。
+ *
+ * 静默剔除是「对模型撒谎」的另一种写法：它会把剩下的结果当成全部，据此断定那些
+ * 文件里没有匹配。而它一旦知道被扣的是凭证，就不会再换个模式去试第二遍——
+ * 与 `guardReadPath` 的拒绝理由同一条纪律。
+ */
+function withheldNotice(withheld: readonly string[]): string {
+  return (
+    `（另有命中行落在明文凭证文件上，已剔除，不会回给你：${withheld.join('、')}。` +
+    '三档都一样，换个模式、换个查找根都拿不到；需要那把密钥请让用户自己去配。）'
+  );
+}
+
 function failureOf(observed: ProcessRunResult): ToolResult | undefined {
   if (observed.spawnError !== undefined) {
     return toolFailure('search-failed', `查找进程未能启动：${observed.spawnError}`);
@@ -167,12 +299,15 @@ function createSearchTool(
     inputSchema: schema,
     name,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
-      const pattern = stringField(input, 'pattern');
-      if (pattern === undefined || pattern === '') {
+      const given = stringField(input, 'pattern');
+      if (given === undefined || given === '') {
         return toolFailure('invalid-input', 'pattern 必须是非空字符串。');
       }
+      // 归一在这里做，两条实现路径与宿主自带的实现都在它下游：
+      // 「模式是什么方言」只能有一份答案。
+      const pattern = decodeUnicodeEscapes(given);
       const requested = fieldOf(input, 'path');
-      const guarded = guardWorkspacePath(context, requested ?? context.policy.workspaceRoot);
+      const guarded = guardConfinedReadPath(context, requested ?? context.policy.workspaceRoot);
       if (guarded.kind === 'rejected') {
         return guarded.result;
       }
@@ -196,24 +331,44 @@ function createSearchTool(
         return failure;
       }
 
-      const body = relativize(observed.stdout, context.policy.workspaceRoot);
+      /*
+       * **剔除排在 `relativize` 之前**：凭证落点是绝对路径，而相对化会把工作区根
+       * 那一段削掉——`TOPOS_HOME` 配在工作区里面时，削完就对不上了，而对不上的
+       * 表现是这层保护静默失效。
+       */
+      const sifted = siftCredentialHits(observed.stdout, credentialPathsOf(context));
+      const body = relativize(sifted.stdout, context.policy.workspaceRoot);
+      const notice = sifted.withheld.length === 0 ? '' : withheldNotice(sifted.withheld);
       if (body === '') {
-        return { ok: true, output: `无匹配：${pattern}` };
+        return { ok: true, output: notice === '' ? `无匹配：${pattern}` : notice };
       }
       // 命中列表原样返回，截断交给 `tools.post-execute` 上的溢出策略。
-      return { ok: true, output: body };
+      return { ok: true, output: notice === '' ? body : `${body}\n${notice}` };
     },
   };
 }
 
+/*
+ * 两条描述此前都写着「工作区内」，而它们**不是**——查找根一直没有边界判定
+ * （`Grep {path:'/etc/passwd'}` 在只读档下实测返回 `ok:true`）。现在有了，但它跟着
+ * 模式走，因此描述照 schema 那条同一个写法：说三档共同的事实，不说当前这一档。
+ */
+const OUTSIDE_NOTE = '缺省在工作区内找；工作区之外的根只有沙箱模式为完全访问时才查得到。';
+
 export function createGlobTool(options: SearchToolOptions): Tool {
-  return createSearchTool('Glob', '按文件名模式列出工作区内的文件。', GLOB_SCHEMA, 'glob', options);
+  return createSearchTool(
+    'Glob',
+    `按文件名模式列出文件。${OUTSIDE_NOTE}`,
+    GLOB_SCHEMA,
+    'glob',
+    options,
+  );
 }
 
 export function createGrepTool(options: SearchToolOptions): Tool {
   return createSearchTool(
     'Grep',
-    '在工作区内按正则查找文件内容，返回命中的文件与行号。',
+    `按正则查找文件内容，返回命中的文件与行号。${OUTSIDE_NOTE}`,
     GREP_SCHEMA,
     'grep',
     options,

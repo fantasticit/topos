@@ -88,8 +88,8 @@ async function sectionsOf(env: Readonly<Record<string, string>>): Promise<readon
   }
 }
 
-describe('缺省装配：四块能力都在模型手上', () => {
-  it('工具表里有工作项、子代理、流程与记忆四组', async () => {
+describe('缺省装配：五块能力都在模型手上', () => {
+  it('工具表里有工作项、子代理、流程、记忆与技能五组', async () => {
     const temp = home();
 
     const { model } = await runOnce(temp);
@@ -99,6 +99,13 @@ describe('缺省装配：四块能力都在模型手上', () => {
     expect(names).toContain('subagent_start');
     expect(names).toContain('workflow_load');
     expect(names).toContain('memory_write');
+    /*
+     * **`Skill` 现在也要单独点名。** 它此前是 `DEFAULT_TOOL_NAMES` 的第一项，
+     * 装配点一个字都不用写；随 `@topos/plugin-skill` 外置之后变成"装了才有"，
+     * 而漏装**不响**：模型看不见清单、也没有取正文的路，它只会把每件事从头
+     * 自己想一遍，包里预制的那批做法说明一个字都用不上。
+     */
+    expect(names).toContain('Skill');
   });
 
   it('提示词里对应的几节也装上了——有工具而没说明，模型未必会用', async () => {
@@ -107,22 +114,69 @@ describe('缺省装配：四块能力都在模型手上', () => {
     const { env } = await runOnce(temp);
     const sections = await sectionsOf(env);
 
-    expect(sections).toContain('24-work.md');
-    expect(sections).toContain('25-memory.md');
-    expect(sections).toContain('30-workflow.md');
-    expect(sections).toContain('34-subagent.md');
+    /*
+     * **文件名全换了，因为这几节都换了包**：记忆去了 `@topos/plugin-memory`
+     * （`25-memory.md` → `52-memory.md`）、流程去了 `@topos/plugin-workflow`
+     * （`30-workflow.md` → `60-workflow.md`）、工作项与审批去了 `@topos/plugin-work`
+     * （`24-work.md` → `50-work.md`、`26-approval.md` → `51-approval.md`）、
+     * 子代理去了 `@topos/plugin-subagent`（`34-subagent.md` → `66-subagent.md`）。
+     * 序号跟着 `PLUGIN_ORDER_RANGE = [50, 89]` 挪到安全约束节之后，那是
+     * `topos-pluggable-core/tasks.md` 定死的映射表。
+     *
+     * 断言仍落在**文件名**上而不是节 id：id 只说"这一节叫什么"，文件名同时说出
+     * "它从哪个包来"——而本用例守的正是"插件那一节真的被这个宿主接上了"。
+     */
+    expect(sections).toContain('50-work.md');
+    expect(sections).toContain('52-memory.md');
+    // 技能去了 `@topos/plugin-skill`（`28-skills.md` → `56-skills.md`）。
+    expect(sections).toContain('56-skills.md');
+    expect(sections).toContain('60-workflow.md');
+    expect(sections).toContain('66-subagent.md');
+  });
+
+  /**
+   * **技能那一节还带着一个变量**，而它漏了的失败形态与上面那条相反：那一节照常
+   * 渲染，`{{skillRoster}}` 被插件那句兜底话顶掉（"本次装配没有报数"）。**零报错**。
+   *
+   * 因此判据必须落在**模型真正收到的系统消息正文**上，而不是节清单：装了包、
+   * 接了目录、拨了标志，四件事做了三件，节清单照样全绿。
+   *
+   * ## 判据从"清单在提示词里"改成了"数量在提示词里"
+   *
+   * 那份清单实测 2,287 字符，整份进系统提示词、每一轮请求都发，而绝大多数轮次一份
+   * 技能都不用；名字与适用时机改由不给 `name` 的 `Skill` 按需取。留在提示词里的是
+   * 一句带**数量**与**入口**的指针——数量正是"变量真的递到了"仅剩的那个证据，
+   * 因此这条用例守的那个不响的形态一个字没放宽，只是换了个观察点。
+   */
+  it('技能那一格是真数量，不是兜底话——只接目录不递数是不响的那条路', async () => {
+    const temp = home();
+
+    const { model } = await runOnce(temp);
+    const system = JSON.stringify(
+      model.requests[0]?.messages.find((one) => one.role === 'system') ?? {},
+    );
+
+    // 包自带的那批（`assets/skills/`）在一个全新工作区里就该被数到。
+    expect(/[1-9]\d* 份/.test(system)).toBe(true);
+    expect(system).not.toContain('没有报数');
+    // 而清单本身不在这里——那正是这一刀省下的字节。
+    expect(system).not.toContain('reviewing');
   });
 
   /**
    * 审批那一节的启用条件是 `work && (permission || ask)`。命令行一直传着应答通道，
    * 却因为没装工作项而连带丢了这一节——一个开关拉低了两节，这正是它值得单独钉住的理由。
+   *
+   * 它现在与工作项**同包**（`@topos/plugin-work`，`26-approval.md` → `51-approval.md`）：
+   * 那一节从头到尾讲的是"需要审批的工作项怎么登记"，留在 core 的话，没装工作项面的
+   * 部署会读到一段关于自己没有的东西的指令。
    */
   it('审批那一节跟着工作项一起回来了', async () => {
     const temp = home();
 
     const { env } = await runOnce(temp);
 
-    expect(await sectionsOf(env)).toContain('26-approval.md');
+    expect(await sectionsOf(env)).toContain('51-approval.md');
   });
 });
 
@@ -213,7 +267,7 @@ describe('样例铺好之后，团队与专家真的用得上', () => {
     });
 
     expect(toolNames(model)).toContain('blackboard_write');
-    expect(await sectionsOf(env)).toContain('35-team.md');
+    expect(await sectionsOf(env)).toContain('68-team.md');
   });
 });
 
@@ -234,5 +288,50 @@ describe('技能安装工具接到了模型手上', () => {
     const { model } = await runOnce(temp, { [ENV_KEYS.skillInstall]: '0' });
 
     expect(toolNames(model)).not.toContain('skill_install');
+  });
+});
+
+/**
+ * **哪几个环境键是布尔开关，哪几个不是。**
+ *
+ * `ENV_KEYS` 是一张混装的平表：`TOPOS_HOME` / `TOPOS_WORKSPACE` / `TOPOS_MODEL` /
+ * `TOPOS_SHELL` 都是取值，只有几个是「拨开/拨掉」。**`TOPOS_TEAM` 是团队名，不是开关**
+ * ——桌面宿主那张表里曾经并排放着一条 `team`，照表写 `TOPOS_TEAM=0` 会去找一个名叫
+ * `0` 的团队然后 `TEAM_NOT_FOUND`（那条已摘，`host-capabilities.ts` 留着墓碑）。
+ *
+ * 扫的是**源码里 `capabilityEnabled` 的实参**，不是某张手抄的名单——手抄的那份
+ * 漏掉下一个新开关时同样不报错，而这正是那次误用的形态本身。
+ */
+describe('布尔开关那一档', () => {
+  it('走 capabilityEnabled 的恰好是这四个，团队不在其中', async () => {
+    const { readFile, readdir } = await import('node:fs/promises');
+    const path = await import('node:path');
+
+    const root = path.resolve(__dirname, '../../src');
+    const files: string[] = [];
+    const walk = async (dir: string): Promise<void> => {
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          await walk(full);
+        } else if (entry.name.endsWith('.ts')) {
+          files.push(full);
+        }
+      }
+    };
+    await walk(root);
+
+    const switches = new Set<string>();
+    for (const file of files) {
+      const text = await readFile(file, 'utf8');
+      for (const matched of text.matchAll(/capabilityEnabled\(\s*env\s*,\s*ENV_KEYS\.(\w+)/g)) {
+        switches.add(matched[1] as string);
+      }
+    }
+
+    // 元断言：扫空了的话下面那条恒真，而这正是本轮抓到过的一次假绿。
+    expect(switches.size).toBeGreaterThan(0);
+    expect([...switches].sort()).toEqual(['skillInstall', 'subagent', 'work', 'workflow']);
+    expect(switches.has('team')).toBe(false);
   });
 });

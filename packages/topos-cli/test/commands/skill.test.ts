@@ -25,6 +25,8 @@ import { runCli } from '@/cli.js';
 import { EXIT_CODES } from '@/exit-codes.js';
 import { SKILL_NOT_WRITABLE_CODE } from '@/commands/skill.js';
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
+// 三层叠加的那一份由插件给——core 的 `WorkspaceContext.skills` 随技能外置删掉了。
+import { workspaceSkillSource } from '@topos/plugin-skill';
 
 import { makeHome } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
@@ -65,7 +67,7 @@ async function installedNames(temp: TempHome): Promise<readonly string[]> {
       createIfMissing: true,
     });
     try {
-      return await workspace.skills.list();
+      return await workspaceSkillSource(workspace).list();
     } finally {
       workspace.dispose();
     }
@@ -163,7 +165,7 @@ describe('从本地目录装', () => {
         createIfMissing: true,
       });
       try {
-        expect(await workspace.skills.load('dup')).toContain('第二版');
+        expect(await workspaceSkillSource(workspace).load('dup')).toContain('第二版');
       } finally {
         workspace.dispose();
       }

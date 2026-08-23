@@ -50,23 +50,23 @@ export function missingSteps(facts: OnboardingFacts): readonly OnboardingStep[] 
 /** 这一步在问什么。进度条与标题共用，两处各写一遍必然漂移。 */
 export function stepTitleOf(step: OnboardingStep): string {
   if (step === 'name') {
-    return '怎么称呼你';
+    return '如何称呼您';
   }
   if (step === 'workspace') {
-    return '选一个工作区';
+    return '选择工作区';
   }
-  return '配一个模型';
+  return '配置模型';
 }
 
 /** 这一步为什么要问。用户有权知道每一格数据的去处。 */
 export function stepHintOf(step: OnboardingStep): string {
   if (step === 'name') {
-    return '只存在这台机器上，用来称呼你。跳过也行——那就用默认口吻。';
+    return '仅保存在本机，用于称呼您。可跳过，跳过后使用默认称呼。';
   }
   if (step === 'workspace') {
-    return '工作区是它能读写的那个文件夹。所有任务、产物与记忆都落在里面。';
+    return '工作区是 Topos 可读写的目录，任务、产物与记忆均存放于此。';
   }
-  return '模型是它的脑子。密钥只存在本机的模型档案里，不随任何东西上传。';
+  return '模型提供推理能力。密钥仅保存在本机的模型档案中，不会上传。';
 }
 
 /** 这一步能不能跳过。**只有称呼能**——没有工作区与模型时这个界面事实上不能用。 */

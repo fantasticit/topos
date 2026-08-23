@@ -2,6 +2,21 @@ import { createHash } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 
+/**
+ * **一条消息攒到多大就不再攒**——这个数从协议层取，本文件只是它的执行者。
+ *
+ * 上限的主人确实在收的这一侧（重组是必需的，但它引进了一个放大面：从前每帧交付完
+ * 就撒手，现在分片会一直留在内存里。一个坏客户端一直发 `FIN=0`，**一条连接就能把
+ * sidecar 撑到 OOM**）。但界面要在把几十 MB base64 发出去**之前**说清这一趟走不走
+ * 得通，于是这个数必须两端共享。
+ *
+ * 此前这里是一份本地字面量 `32 * 1024 * 1024`，与协议层那个恰好相等所以一直无症状。
+ * **恰好相等不是同一个数**：只改一处的那天，界面会放行一条本侧当场拒收的消息，
+ * 而代价不是这一次操作失败，是整条控制面连接被关掉（RFC 6455 的 1009）——
+ * 控制面是页面唯一那条连接，断了就是整个界面掉线重连。
+ */
+import { MAX_CONTROL_MESSAGE_BYTES } from '@topos/core';
+
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const OP_CONT = 0x0;
 const OP_TEXT = 0x1;
@@ -41,6 +56,56 @@ function encodeFrame(opcode: number, payload: Buffer): Buffer {
     header.writeUInt32BE(length, 6);
   }
   return Buffer.concat([header, payload]);
+}
+
+/** 帧头最长多少：2 字节基本头 + 8 字节 64 位长度 + 4 字节掩码。 */
+const MAX_HEADER_BYTES = 14;
+
+/**
+ * 只看帧头，算出**这一帧总共占多少字节**、以及它的载荷有多大。
+ *
+ * 存在的理由是性能上的：有了它，载荷还没收全时**根本不必把分片合并起来**——
+ * 而合并正是那条 O(n²) 的来源（每个 TCP 分片都把已收到的全部重抄一遍）。
+ * 头最多 14 字节，从分片队列里凑出来是 O(1)。
+ *
+ * 头本身还不够长就回 `undefined`：那不是错，是「再等等」。
+ */
+function frameSizeOf(head: Buffer): { total: number; payload: number } | undefined {
+  if (head.length < 2) {
+    return undefined;
+  }
+  const byte2 = head[1] ?? 0;
+  const masked = (byte2 & 0x80) !== 0;
+  let length = byte2 & 0x7f;
+  let offset = 2;
+  if (length === 126) {
+    if (head.length < 4) {
+      return undefined;
+    }
+    length = head.readUInt16BE(2);
+    offset = 4;
+  } else if (length === 127) {
+    if (head.length < 10) {
+      return undefined;
+    }
+    length = head.readUInt32BE(6);
+    offset = 10;
+  }
+  return { total: offset + (masked ? 4 : 0) + length, payload: length };
+}
+
+/** 从分片队列里凑出开头那不超过 14 字节，**不合并整体**。 */
+function peekHead(chunks: readonly Buffer[]): Buffer {
+  const parts: Buffer[] = [];
+  let taken = 0;
+  for (const chunk of chunks) {
+    parts.push(chunk.subarray(0, MAX_HEADER_BYTES - taken));
+    taken += Math.min(chunk.length, MAX_HEADER_BYTES - taken);
+    if (taken >= MAX_HEADER_BYTES) {
+      break;
+    }
+  }
+  return parts.length === 1 ? (parts[0] ?? Buffer.alloc(0)) : Buffer.concat(parts);
 }
 
 function decodeFrame(
@@ -94,18 +159,6 @@ function decodeFrame(
 }
 
 /**
- * 一条消息攒到多大就不再攒。
- *
- * 重组本身是必需的（见 `takeCompleteText`），但它引进了一个放大面：从前每帧交付完
- * 就撒手，现在分片会一直留在内存里。一个坏客户端（或被截断的连接）一直发 `FIN=0`，
- * **一条连接就能把 sidecar 撑到 OOM**——控制面除了握手令牌之外没有任何帧尺寸门。
- *
- * 32 MB 的选法：最大的真实载荷是主题图（几 MB 的 data URL），留一个量级的余量；
- * 超过它的不是正常客户端。
- */
-const MAX_MESSAGE_BYTES = 32 * 1024 * 1024;
-
-/**
  * RFC 6455：一条文本消息可以拆成「TEXT + CONTINUATION*」。WKWebView 对大
  * 载荷就会这么拆；把每一帧当完整消息，JSON-RPC 会在第一片上直接解析失败。
  *
@@ -134,7 +187,7 @@ function takeCompleteText(
   // 分片数 n 就是 O(n²)（两万片实测 596ms）。
   pending.push(payload);
   const total = pending.reduce((sum, part) => sum + part.length, 0);
-  if (total > MAX_MESSAGE_BYTES) {
+  if (total > MAX_CONTROL_MESSAGE_BYTES) {
     return { pending: null, text: undefined, overflow: true };
   }
   if (!fin) {
@@ -167,7 +220,9 @@ export function completeHandshake(request: IncomingMessage, socket: Duplex): voi
 export type WsErrorHandler = (error: unknown) => void;
 
 export function attachWs(socket: Duplex, onText: TextHandler, onError?: WsErrorHandler): WsSocket {
-  let buffer: Buffer = Buffer.alloc(0);
+  /** 收到但还没解成帧的 TCP 分片。**攒着不合并**，理由见 `data` 处理里那段。 */
+  let chunks: Buffer[] = [];
+  let buffered = 0;
   let pending: Buffer[] | null = null;
   let closed = false;
 
@@ -192,13 +247,46 @@ export function attachWs(socket: Duplex, onText: TextHandler, onError?: WsErrorH
   };
 
   socket.on('data', (chunk: Buffer) => {
-    buffer = Buffer.from(Buffer.concat([buffer, chunk]));
+    chunks.push(chunk);
+    buffered += chunk.length;
     for (;;) {
+      /*
+       * **载荷没收全就别合并。**
+       *
+       * 从前这里是每来一个 TCP 分片就 `Buffer.concat([buffer, chunk])` 再
+       * `Buffer.from(...)`——已收到的全部数据重抄两遍，收一条 n 字节的消息要复制
+       * O(n²) 字节（实测 16 MB 要 454 ms、40 MB 要 4.3 s）。而帧头最多 14 字节就
+       * 说得出这一帧总共多大，凑那 14 字节是 O(1)：够了才合并一次，不够就直接回去等。
+       */
+      const size = frameSizeOf(peekHead(chunks));
+      if (size === undefined || buffered < size.total) {
+        return;
+      }
+      /*
+       * **上限在这里挡，而不是攒完再说。**
+       *
+       * 从前这道闸只在分片重组那一支（`takeCompleteText`）检查，发单帧的客户端
+       * 完全不受限——实测 40 MB 单帧畅通无阻。而这个常量存在的理由正是
+       * 「一条连接就能把 sidecar 撑到 OOM」，只挡分片等于把门锁在没关的窗户旁边。
+       */
+      if (size.payload > MAX_CONTROL_MESSAGE_BYTES) {
+        onError?.(
+          new Error(
+            `一帧载荷 ${String(size.payload)} 字节超过上限 ${String(MAX_CONTROL_MESSAGE_BYTES)}，已断开。`,
+          ),
+        );
+        close();
+        return;
+      }
+      // 单片时直接用它：合并一个元素的数组是一次没必要的整份复制。
+      const buffer =
+        chunks.length === 1 ? (chunks[0] ?? Buffer.alloc(0)) : Buffer.concat(chunks, buffered);
       const frame = decodeFrame(buffer);
       if (frame === null) {
         return;
       }
-      buffer = frame.rest;
+      chunks = frame.rest.length === 0 ? [] : [frame.rest];
+      buffered = frame.rest.length;
       if (frame.opcode === OP_CLOSE) {
         close();
         return;
@@ -214,7 +302,9 @@ export function attachWs(socket: Duplex, onText: TextHandler, onError?: WsErrorH
          * 一条永不结束的消息：**关掉这条连接**，不许继续攒。留痕是必须的——
          * 静默关连接与"网络抖了一下"在客户端看来一模一样。
          */
-        onError?.(new Error(`一条消息超过 ${String(MAX_MESSAGE_BYTES)} 字节仍未结束，已断开。`));
+        onError?.(
+          new Error(`一条消息超过 ${String(MAX_CONTROL_MESSAGE_BYTES)} 字节仍未结束，已断开。`),
+        );
         close();
         return;
       }

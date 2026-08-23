@@ -26,6 +26,45 @@ import type { GuiRow } from './transcript-model.js';
 export const MUTED_NOTICES = new Set(['MODEL_USAGE_FILLED']);
 
 /**
+ * **整片静掉的码前缀。**
+ *
+ * ## `topos.turn.` —— 轮次留痕
+ *
+ * 一次运行的每一轮都往日志里记一条开始与结束（`loop/types.ts` 的 `TURN_NOTICE_CODES`）。
+ * 它们是**记账**，不是对话：让人知道"这次跑了几轮"是诊断页的活（那一页按段统计，
+ * 见 `observability/segments.ts` 的 `isTurnBoundaryNotice`——它正是这么排除的）。
+ * 漏在对话流里的后果，是用户翻开一条历史会话，看到的第一屏全是「轮次 0 结束」。
+ *
+ * ## `topos.replay.` —— 回放时的降级提示
+ *
+ * 历史会话由 `session/replay.ts` 的 `replayEvents` 现投影出来，它对认不出的记录
+ * （系统提示词、记忆注入、工作项、压缩摘要、`run.settled` 这些）一律降级成一条
+ * `topos.replay.<事件类型>` 的提示。**core 那一侧不丢弃是对的**——丢了历史就缺一块
+ * 而毫无痕迹，而诊断页正靠它把每一条记录都摆出来。
+ *
+ * 但**对话流不是排障页**。那些提示的正文就是事件类型本身（一条写着 `system.prompt`、
+ * 一条写着 `run.settled`），对读对话的人零信息量。用户报的两条现象都出自这里：
+ * 每条历史会话开头那个"空内容"是 `system.prompt` 那条，末尾那些是 `run.settled`。
+ *
+ * **`topos.replay.user` 不受影响**：用户当初说的那一句在 `applyFrame` 里**早于**这道
+ * 静音判据就被分流走了（`REPLAY_NOTICE_CODES.user` → `appendUserTurn`）。顺序本身
+ * 就是那条保护，不必在这里再列一次例外——列了反而会让人以为顺序可以随便改。
+ */
+export const MUTED_NOTICE_PREFIXES = ['topos.turn.', 'topos.replay.'] as const;
+
+/**
+ * 这条提示该不该占屏幕。
+ *
+ * **序号照旧记下**（调用方负责）：漏了序号，续传重发同一帧时"这一帧见过没有"会答错。
+ */
+export function isMutedNotice(code: unknown): boolean {
+  if (typeof code !== 'string') {
+    return false;
+  }
+  return MUTED_NOTICES.has(code) || MUTED_NOTICE_PREFIXES.some((prefix) => code.startsWith(prefix));
+}
+
+/**
  * 从 `error` / `notice` 里把**给人看的那部分**取出来。
  *
  * 两者的形状不同（`error` 把码与文案裹在 `error` 里，`notice` 摊平在事件上），
@@ -55,7 +94,35 @@ export function noticeFields(event: Record<string, unknown>): Partial<GuiRow> {
       ...(typeof event.code === 'string' ? { name: event.code } : {}),
     };
   }
+  if (event.type === 'context.pressure') {
+    return contextPressureFields(event);
+  }
   return {};
+}
+
+/**
+ * 上下文快满了。
+ *
+ * **必须带数字**：只说「快满了」而不说还剩多少，用户没法判断是"马上收尾"还是"还早"。
+ * 用量是**估计值**（`context/estimate.ts` 明说量级正确、方向偏高），所以摆的是千分位
+ * 的近似而不是精确到个位——把估计值印成精确数字，读的人会当它是精确的。
+ *
+ * 走 `warn` 而不是 `error`：它是提前预警，这一刻什么都还没坏。染成红色会让用户
+ * 学会无视整类提示（本文件开头那条实测记着）。
+ */
+function contextPressureFields(event: Record<string, unknown>): Partial<GuiRow> {
+  const used = typeof event.estimatedTokens === 'number' ? event.estimatedTokens : undefined;
+  const limit = typeof event.limitTokens === 'number' ? event.limitTokens : undefined;
+  if (used === undefined || limit === undefined) {
+    return {};
+  }
+  const text = `上下文已使用约 ${kilo(used)} / ${kilo(limit)} token，接近上限。`;
+  return { status: 'warn', name: 'topos.context.pressure', text, preview: text };
+}
+
+/** 千分位，估计值不必精确到个位。 */
+function kilo(value: number): string {
+  return value.toLocaleString('en-US');
 }
 
 /**
@@ -75,6 +142,39 @@ export function noticeFields(event: Record<string, unknown>): Partial<GuiRow> {
  *  - 其余（`max_turns` / `truncated` / `unknown_stop`）按提示呈现：它们是
  *    **未完成**，把它当成正常结束会让用户把一次没做完的运行当成做完了。
  */
+/**
+ * **用户自己按的停止**。与宿主那一侧（`session-table.ts` 的 `USER_STOP_REASON`）
+ * 逐字相同：两边各写一份中文串的话，改一个字就会让"该静默的说了话、该说话的静默了"，
+ * 而没有一处会报错。它经协议的 `interruptedBy` 传过来，是一个不透明的字符串。
+ */
+export const USER_STOP_REASON = '用户手动停止';
+
+/**
+ * 一次中止**该不该说出口**，取决于是谁掐的。
+ *
+ * 这里曾经一律静默，理由是「用户自己按的停止，他知道自己停了什么，再给他一块
+ * 黄告示只是噪音」。那条理由对**用户按停**成立，对别的中止不成立——而能掐一次运行的
+ * 至少有三样：用户手动停止、会话被归档、宿主收场（sidecar 重启时客户端自动重连重生，
+ * 用户根本看不到进程换过）。后两种落进同一档静默之后，屏幕上就是
+ * 「上一轮对话莫名结束」——那是用户的实测原话。
+ *
+ * **不知道是谁掐的也要说出口**：缺了 `interruptedBy` 的情形有两种（老端点、
+ * 或中止方没给原因），两种都不能当成用户按停。把未知归进静默那一档，正是这次要修的
+ * 那个毛病——它会让一整类真实故障继续没有声音。
+ */
+function interruptedFields(event: Record<string, unknown>): Partial<GuiRow> {
+  const by = event.interruptedBy;
+  if (by === USER_STOP_REASON) {
+    // 他知道自己停了什么；中止这件事在别处有更合适的表达（会话相位、那一行状态）。
+    return {};
+  }
+  const text =
+    typeof by === 'string' && by.trim() !== ''
+      ? `运行已中止，中止来源：${by}`
+      : '运行已中止，但未能记录中止来源。';
+  return { status: 'warn', text, preview: text };
+}
+
 function runFinishedFields(event: Record<string, unknown>): Partial<GuiRow> {
   const status = typeof event.status === 'string' ? event.status : 'unknown';
   if (status === 'ok') {
@@ -84,7 +184,7 @@ function runFinishedFields(event: Record<string, unknown>): Partial<GuiRow> {
     const error = typeof event.error === 'object' && event.error !== null ? event.error : {};
     const message = (error as { message?: unknown }).message;
     const code = (error as { code?: unknown }).code;
-    const text = typeof message === 'string' && message !== '' ? message : '这次运行以失败收场。';
+    const text = typeof message === 'string' && message !== '' ? message : '运行以失败结束。';
     return {
       status: 'error',
       text,
@@ -93,15 +193,34 @@ function runFinishedFields(event: Record<string, unknown>): Partial<GuiRow> {
     };
   }
   if (status === 'interrupted') {
-    /*
-     * **用户自己按的停止，不留痕。**
-     *
-     * 与 `ok` 同处：他知道自己停了什么，再给他一块"这次运行没有做完"的黄告示
-     * 只是噪音——而这次改动的全部动机正是黄块通胀让人学会无视整类提示。
-     * 中止这件事在别处有更合适的表达（会话相位、那一行状态）。
-     */
+    return interruptedFields(event);
+  }
+  const text = `运行未完成（${status}）。`;
+  return { status: 'warn', text, preview: text, name: status };
+}
+
+/**
+ * 收场那一帧上的**墙钟耗时**，如果这一帧确实带得出来的话。
+ *
+ * 与上面几个字段同住一处：它们都是"`run.finished` 这一帧能给界面什么"，分开住的话
+ * 下一个人只会在其中一处找。
+ *
+ * 三道闸各挡一种假数：**回放的帧一律不认**（`core/session/replay.ts` 投影时写死
+ * `wallMs: 0`，那是投影自己的收场）、**非数字不认**（老服务端漏字段）、**非正数不认**
+ * （一次真跑起来的运行不可能是 0 毫秒，那个 0 只可能是补上去的）。任何一道漏过去，
+ * 屏幕上都会出现一个看着毫无破绽的「0 毫秒」——它说的是"这次回答是瞬间完成的"。
+ */
+export function durationFields(
+  event: Record<string, unknown>,
+  context: { readonly replay?: boolean },
+): Partial<GuiRow> {
+  if (context.replay === true || event.type !== 'run.finished') {
     return {};
   }
-  const text = `这次运行没有做完（${status}）。`;
-  return { status: 'warn', text, preview: text, name: status };
+  const usage = typeof event.usage === 'object' && event.usage !== null ? event.usage : {};
+  const wallMs = (usage as { wallMs?: unknown }).wallMs;
+  if (typeof wallMs !== 'number' || !Number.isFinite(wallMs) || wallMs <= 0) {
+    return {};
+  }
+  return { durationMs: wallMs };
 }

@@ -61,6 +61,35 @@ pnpm --filter topos-desktop exec tauri build --target x86_64-apple-darwin
 xattr -dr com.apple.quarantine /Applications/Topos.app
 ```
 
+## 在 macOS 上打 Windows 包（应急，不是流水线走的路）
+
+`.github/workflows/desktop-release.yml` 第一句就写着**不交叉编译**——四个切包各在自己的
+原生 runner 上打。下面这条只是开发者本机想验一下时的应急手段。
+
+```sh
+PATH="/opt/homebrew/opt/llvm/bin:$PATH" \
+  pnpm exec tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc
+```
+
+三条前置，**每一条的报错都不提示该怎么办**，所以写在这里：
+
+| 撞到的报错                                                | 真正缺的东西                                                                               |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `cc ... ring-…/curve25519.c` 编不过                       | MSVC 工具链。已由 `Cargo.toml` 里 updater 走 `native-tls` 绕开                             |
+| `NotAttempted("llvm-rc")`                                 | `llvm-rc`，在 homebrew 的 llvm 里（**不在缺省 PATH 上**）                                  |
+| `linker \`link.exe\` not found`，建议「装 Visual Studio」 | 在 macOS 上装不了。要走 `cargo-xwin`（`cargo install cargo-xwin`），它自带 MSVC 头文件与库 |
+
+**`cargo check` 会骗人**：它不链接，所以第三条要到真构建才现形。
+
+**验产物架构再发布**：主程序与捆绑的 Node sidecar 都该是 `PE32+ x86-64`
+（安装器本身是 NSIS 的 32 位壳，那是正常的）。有过一次「与 64 位版本 Windows 不兼容」
+的事故，出事点正是这两个给成了 arm64。
+
+```sh
+file src-tauri/target/x86_64-pc-windows-msvc/release/topos-desktop.exe
+file src-tauri/binaries/topos-host-x86_64-pc-windows-msvc.exe
+```
+
 ## 本机联调
 
 1. `pnpm --filter @topos/host exec topos-host --home <dir>`

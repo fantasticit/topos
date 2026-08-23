@@ -13,12 +13,17 @@
  * 中止先到就直接收尾——主流程之后爱跑多久跑多久，它已经发不出第二个终态了。
  */
 import { resolveRunStop, type RunStopReason } from '../model/result.js';
-import type { AgentEvent, RunStatus } from '../protocol/events.js';
+import type { AgentEvent, RunStatus, ToposError, Usage } from '../protocol/events.js';
+import type { SessionEvent } from '../session/types.js';
 
 import { createRunState, isAborted, toposErrorOf, type RunState } from './state.js';
 import { createTerminalGate } from './terminal.js';
 import { runTurn } from './turn.js';
-import type { LoopRunOptions, LoopRunResult } from './types.js';
+import {
+  RUN_SETTLED_FAILED_NOTICE_CODE,
+  type LoopRunOptions,
+  type LoopRunResult,
+} from './types.js';
 
 /**
  * 事件出口的护栏。宿主的 sink 抛错不该把一次已经跑完的运行也带下水——
@@ -78,6 +83,32 @@ async function runTurns(state: RunState): Promise<void> {
   }
 }
 
+/**
+ * **谁掐的**，从中止信号上取。
+ *
+ * 这个信息此前从来没被捕获过：`resolveRunStop` 对中止只给一个分类词 `'interrupted'`，
+ * 而"是谁"在信号的 `reason` 里。桌面宿主里能掐一次运行的至少有三样——用户按了停止、
+ * 会话被归档、宿主收场——**三者在线上完全同形**，而界面对中止是静默的，于是后两种
+ * 在屏幕上就成了"上一轮对话莫名结束"（用户实测原话）。
+ *
+ * **只在中止时取**：别的终态下信号可能也已中止（收尾时 `dispose` 会掐它），
+ * 那时写上去会把一次正常收尾说成"被谁掐了"。
+ *
+ * **不是字符串就当没给**：`abort()` 的 `reason` 是 `unknown`，默认值是一个
+ * `DOMException`。把它 `String()` 一下会得到「AbortError: This operation was aborted」
+ * ——那句话冒充"原因"比没有原因更糟，它看着像一条解释。
+ */
+function interruptedByOf(
+  status: RunStatus,
+  signal: AbortSignal | undefined,
+): { interruptedBy?: string } {
+  if (status !== 'interrupted') {
+    return {};
+  }
+  const reason: unknown = signal?.reason;
+  return typeof reason === 'string' && reason.trim() !== '' ? { interruptedBy: reason } : {};
+}
+
 function statusOf(state: RunState): { status: RunStatus; reason: RunStopReason } {
   return resolveRunStop({
     stopReason: state.stopReason,
@@ -100,20 +131,20 @@ const STATUS_NOTICES: Partial<Record<RunStatus, { code: string; message: string 
   max_turns: {
     code: 'MAX_TURNS_REACHED',
     message:
-      '轮数预算已耗尽，模型仍未收尾。这是一次未完成的运行，不是正常结束；' +
-      '需要的话调高预算或把任务拆小再跑。',
+      '轮数预算已耗尽，模型仍未收尾。这是一次未完成的运行，不是正常结束。' +
+      '请调高本次运行的轮数预算，或将任务拆小后重新提交。',
   },
   truncated: {
     code: 'OUTPUT_TRUNCATED',
     message:
-      '模型输出撞上长度上限被截断。截出来的那半段往往看着是完整的，别当成答案；' +
-      '这次运行可以从断点续写，而不必推倒重来。',
+      '模型输出达到长度上限被截断。被截断的部分往往看起来是完整的，请勿直接当作最终答案。' +
+      '可以让它从断点继续输出，不必重新开始。',
   },
   unknown_stop: {
     code: 'STOP_REASON_UNKNOWN',
     message:
-      '端点回了一个本端不认识的终止原因。模型的回答已经收下——不因认不出这个值就把' +
-      '整轮判成失败；但也不能当作正常结束，那会把可能被截断的输出伪装成完整答案。',
+      '端点返回了一个本客户端不认识的终止原因。模型的回答已经保留——不会因为无法识别该值' +
+      '就将整轮判为失败；但也不应视为正常结束，那会把可能被截断的输出当成完整答案。',
   },
 };
 
@@ -131,6 +162,53 @@ function statusNoticeOf(
     return notice;
   }
   return { ...notice, message: `${notice.message}端点原样回的值是「${rawStopReason ?? ''}」。` };
+}
+
+/**
+ * 把这次运行**怎么收的场、烧了多少**记进会话日志（`topos-observability` D1）。
+ *
+ * 数据全部来自已经算好的那一份，本函数一个数字都不自己算：`status` / `usage` /
+ * `steps` 取自本次运行的状态，`interruptedBy` 由调用方连同 `run.finished` 一起给下来
+ * ——**同源**，不是第二处判定。两处各判一次必然漂移，而漂移了没有任何东西会报错。
+ *
+ * **失败不上抛、但也不静默。** 终态事件是这一层的铁律（一个发不出终态的运行会让宿主
+ * 永远等下去），因此写不进去只留一条带码的痕迹，把终态照常发出去。
+ */
+async function recordSettled(
+  options: LoopRunOptions,
+  emit: (event: AgentEvent) => void,
+  settled: {
+    readonly status: RunStatus;
+    readonly usage: Usage;
+    readonly steps: number;
+    readonly error: ToposError | undefined;
+    readonly interruptedBy: { interruptedBy?: string };
+  },
+): Promise<void> {
+  const event: SessionEvent = {
+    type: 'run.settled',
+    // 与这次运行的 `run.model` **是同一个值**，两条据此配对。
+    runId: options.runId,
+    status: settled.status,
+    usage: settled.usage,
+    steps: settled.steps,
+    // 码，不是文案：归因据它分流。没有失败就**不写这个键**。
+    ...(settled.error === undefined ? {} : { errorCode: settled.error.code }),
+    ...settled.interruptedBy,
+    at: (options.now ?? Date.now)(),
+  };
+  try {
+    await options.log.append([event]);
+  } catch (error: unknown) {
+    emit({
+      type: 'notice',
+      level: 'warn',
+      code: RUN_SETTLED_FAILED_NOTICE_CODE,
+      message: `本次运行的收尾记录未能写入会话日志：${
+        error instanceof Error ? error.message : String(error)
+      }。运行本身已正常结束，但它的用量与失败码事后无法重建。`,
+    });
+  }
 }
 
 export async function runAgentLoop(options: LoopRunOptions): Promise<LoopRunResult> {
@@ -171,11 +249,25 @@ export async function runAgentLoop(options: LoopRunOptions): Promise<LoopRunResu
   if (notice !== undefined) {
     emit({ type: 'notice', level: 'warn', code: notice.code, message: notice.message });
   }
+  /*
+   * **`interruptedBy` 只判这一次**，随后同时喂给终态事件与落盘的收场记录。
+   * 各判一次的话，两条记录会在某个边角悄悄说出不同的话，而没有任何东西会报错。
+   */
+  const interruptedBy = interruptedByOf(status, options.signal);
+  // **先落盘，再报终态**：宿主收到终态就可能立刻去读日志，那时这条记账必须已经在了。
+  await recordSettled(options, emit, {
+    status,
+    usage: state.usage,
+    steps: state.steps,
+    error,
+    interruptedBy,
+  });
   gate.settle({
     type: 'run.finished',
     status,
     usage: state.usage,
     ...(error === undefined ? {} : { error }),
+    ...interruptedBy,
   });
 
   return {

@@ -70,9 +70,10 @@ topos --version / --help
 「已产出 report.md 2.4 MB topos artifact get …」，粘进终端跑不动，而这件事用户要试过才知道。
 非交互模式（`topos run --no-interactive`）打的是同样两行，理由一样：管道对面那个人照样要把东西拿到手。
 
-产物有两种来源：写进工作区 `out/` 目录的文件（**轮次结束时**自动收录），或模型调用
-`artifact_publish` 显式发布。两条路都会发出协议的 `artifact.published`；声明了取代关系时
-另发一条 `artifact.superseded`。
+产物有两种来源：模型调用 `artifact_publish` 交付（**主路**——它只给名字与内容，内容由工具
+写进交付目录并同时存进资料库），或它用别的工具把文件落进了那个目录（**兜底网**，
+**轮次结束时**自动收录）。两条路都会发出协议的 `artifact.published`；声明了取代关系时
+另发一条 `artifact.superseded`。两条路按内容摘要合流，同一份字节不会并排出两条记录。
 
 ### 「已过期清理」不是「不存在」
 

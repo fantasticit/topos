@@ -90,7 +90,7 @@ describe('斜杠选择器', () => {
         .querySelector('[data-slash-menu] [data-slash-active="true"]')
         ?.getAttribute('data-asset-id'),
     ).toBe('reviewer');
-    await user.keyboard('{Enter}');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
     await waitFor(() => {
       expect(
         document.querySelector('[data-mention-kind="expert"][data-mention-id="reviewer"]'),

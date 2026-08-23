@@ -28,7 +28,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test gallery --ext .ts,.tsx --max-warnings=0",
+    "lint": "eslint src test gallery --ext .ts,.tsx,.css --max-warnings=0",
     "format": "prettier --write src test gallery"
   },
   "dependencies": {
@@ -40,6 +40,7 @@
     "@tiptap/react": "^3.30.1",
     "@tiptap/starter-kit": "^3.30.1",
     "@topos/core": "workspace:*",
+    "@topos/doctor": "workspace:*",
     "antd": "^6.6.0",
     "lucide-react": "^0.511.0",
     "react": "19.2.8",

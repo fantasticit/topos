@@ -12,11 +12,24 @@
   min-height: 48px;
   padding: 0 24px;
   background: hsl(var(--card));
-  font-size: 14px;
+  font-size: var(--fs-md);
+  /*
+   * 它是**窗口的拖拽带**（`data-tauri-drag-region` 在 `AppTopbar.tsx` 上）。
+   * 拖拽带上还能拖选文字、还跳 I 形光标的话，一按下去到底是选字还是拖窗口就成了
+   * 掷骰子——原生标题栏两样都没有。
+   */
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 :global(html[data-bg-image='on']) .bar {
   background: hsl(var(--card) / 0.28);
+}
+
+:global(html[data-glass='on']) .bar {
+  background: transparent;
+  box-shadow: none;
 }
 
 .lead {

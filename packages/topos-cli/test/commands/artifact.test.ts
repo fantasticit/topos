@@ -21,6 +21,7 @@ import { EXIT_CODES } from '@/exit-codes.js';
 
 import { makeHome } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
+import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 const homes: TempHome[] = [];
 
@@ -77,7 +78,7 @@ async function seed(
   const ids: string[] = [];
   try {
     for (const item of items) {
-      const artifact = await workspace.artifacts.publish({
+      const artifact = await artifactLibraryFor(workspace).publish({
         content: new TextEncoder().encode(item.text),
         name: item.name,
         origin: { sessionId: 'sess-seed', runId: 'run-seed', via: 'publish' },
@@ -87,7 +88,7 @@ async function seed(
     }
     if (options.sweep === true) {
       // 把时钟推到保留期之外：清理只删内容，索引留墓碑——这正是要验的形态。
-      await workspace.artifacts.sweep({ now: Date.now() + 60 * 24 * 60 * 60 * 1000 });
+      await artifactLibraryFor(workspace).sweep({ now: Date.now() + 60 * 24 * 60 * 60 * 1000 });
     }
   } finally {
     workspace.dispose();

@@ -29,7 +29,7 @@
   align-items: center;
   gap: 6px;
   margin-bottom: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--tone));
 }
@@ -48,7 +48,7 @@
 /* 「在下方输入区作答」：告诉他按钮在哪。压得比标题淡——它是脚注，不是标题的一部分。 */
 .headHint {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.45);
 }
 
@@ -57,7 +57,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 
@@ -79,12 +79,26 @@
 }
 
 .outcome {
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 /* keyframes 必须定义在本文件里：CSS Modules 会把引用处的名字局部化（见 process-card）。 */
 @keyframes edge-pulse {
   50% {
     border-left-color: hsl(var(--tone) / 0.28);
+  }
+}
+
+/*
+ * **不喜欢动效的人，边框不再呼吸。**
+ *
+ * 停掉之后那条边仍然是它自己的颜色——"这里在等你答话"由颜色说，不由呼吸说。
+ * 与 `team-board.module.css` 里那条流光同一套规矩：动效可以减，信息不能减。
+ */
+@media (prefers-reduced-motion: reduce) {
+  /* 与上面那条逐字对齐：`.card` 一个类压不住带属性的那两个选择器。 */
+  .card[data-request-status='pending'],
+  .card:not([data-request-status]) {
+    animation: none;
   }
 }

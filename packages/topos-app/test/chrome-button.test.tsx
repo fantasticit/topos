@@ -70,7 +70,15 @@ describe('antd 按钮 hover 不得改边框宽度', () => {
 
   it('界面源码不再手写 button 或 textarea', () => {
     for (const file of tsxFiles(srcDir)) {
-      const src = readFileSync(file, 'utf8');
+      /*
+       * **先去注释再扫**，与本仓其余几条源码审计同一口径（`glass-tokens` /
+       * `type-scale` 那几条开头都写着这一句）。
+       *
+       * 不去的话，一段解释「第三方把链接渲染成了 `<button>`，所以我们接管它」的注释
+       * 会被判成违规——而它恰恰是**不用 button** 的理由。审计强度一个字没松：
+       * JSX 不可能写在注释里。
+       */
+      const src = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
       expect(src.includes('<button'), file).toBe(false);
       expect(src.includes('<textarea'), file).toBe(false);
     }

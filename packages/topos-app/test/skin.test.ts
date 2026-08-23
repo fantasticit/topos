@@ -74,7 +74,9 @@ describe('原生皮肤', () => {
   });
 
   it('内置几套风格，都能按 id 找回，且都没有壁纸', () => {
-    expect(NATIVE_STYLES.length).toBeGreaterThanOrEqual(4);
+    // 气泡撤掉之后恰好四个（清晰 / 纸张 / 墨水 / 石墨）。钉死而不是给下界：
+    // 再加一个内置样式是一次产品决定，该由改的人来更新这个数。
+    expect(NATIVE_STYLES.length).toBe(4);
     expect(NATIVE_STYLES.every((style) => style.origin === 'native' && style.hero === null)).toBe(
       true,
     );

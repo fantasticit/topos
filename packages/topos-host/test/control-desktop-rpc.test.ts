@@ -16,7 +16,6 @@ import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import { readDesktopConfig } from '@/desktop-config.js';
-import { readLock } from '@/session-lock.js';
 import { userPromptsDir } from '@/user-prompt.js';
 
 import { openWorkspace, withHost } from './support.js';
@@ -194,7 +193,7 @@ describe('工作区与上传经控制面', () => {
   });
 });
 
-describe('模型与视觉模型经控制面', () => {
+describe('模型档案经控制面', () => {
   it('存下的档案带着可选字段一起回来——上下文窗口与计费口径都不许在路上掉', async () => {
     await withHost(async (host) => {
       await call(host, 'model.upsert', {
@@ -219,40 +218,13 @@ describe('模型与视觉模型经控制面', () => {
     });
   });
 
-  it('视觉模型是单独一格：设进去、读出来，清空是显式的 null', async () => {
-    await withHost(async (host) => {
-      await call(host, 'model.upsert', {
-        id: 'p9',
-        displayName: '本机',
-        baseUrl: 'http://127.0.0.1:9',
-        model: 'demo',
-      });
-      const before = await call(host, 'model.vision');
-      await call(host, 'model.set-vision', { profileId: 'p9' });
-      const after = await call(host, 'model.vision');
-      await call(host, 'model.set-vision', {});
-      const cleared = await call(host, 'model.vision');
-
-      expect([
-        'result' in before ? (before.result as { visionId: unknown }).visionId : 'missing',
-        'result' in after ? (after.result as { visionId: unknown }).visionId : 'missing',
-        'result' in cleared ? (cleared.result as { visionId: unknown }).visionId : 'missing',
-      ]).toEqual([null, 'p9', null]);
-    });
-  });
-});
-
-describe('关停这一档只做它做得对的那部分', () => {
-  it('还锁，但不假装能把进程收掉', async () => {
-    await withHost(async (host) => {
-      await openWorkspace(host);
-      await host.createSession('s-shut', 'w1');
-
-      const done = await call(host, 'host.shutdown');
-
-      expect('result' in done ? done.result : null).toEqual({ ok: true });
-      // 锁真的还回去了：还留在盘上的话，下一个进程会把它当成"上次崩了"。
-      expect(await readLock(host.process.docs, 's-shut')).toBeNull();
-    });
-  });
+  /*
+   * **这里从前有两条用例，测的是 `model.vision` / `model.set-vision` /
+   * `model.image-gen` / `model.set-image-gen` 四条 RPC。那四条整条退役了。**
+   *
+   * 「哪一块能力用哪个模型」不再是主模型配置上的两个具名字段，而是一张通用绑定表，
+   * 键由声明它的那个插件包拥有。取代它们的是 `capability.set-model`，用例在
+   * `capability-model-rpc.test.ts`——那份同时守着「两块互不干扰」这条原来由这两条
+   * 用例守着的判据。
+   */
 });

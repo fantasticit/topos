@@ -19,10 +19,11 @@
   bottom: calc(100% + 8px);
 }
 
-.nested {
-  position: relative;
+.panel.nested {
+  position: absolute;
+  left: calc(100% + 8px);
   top: auto;
-  bottom: auto;
+  bottom: 0;
   width: min(320px, 70vw);
 }
 
@@ -99,7 +100,7 @@
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: hsl(var(--tone) / 0.12);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: hsl(var(--tone));
 }
 
@@ -111,7 +112,7 @@
 }
 
 .name {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -119,7 +120,7 @@
 }
 
 .summary {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
   overflow: hidden;
   text-overflow: ellipsis;

@@ -158,17 +158,25 @@ describe('展开与折叠不改变任何持久数据', () => {
     await settle();
     type('\r');
 
-    // 等这一轮真正落盘（含 turn.ended），再拍快照——否则展开等待期间迟到的落盘会被误判成「展开改了盘」。
+    /*
+     * 等这一轮真正落盘再拍快照——否则展开等待期间迟到的落盘会被误判成「展开改了盘」。
+     *
+     * **收场记录是 `run.settled`，不是 `topos.turn.ended`。** 后者是轮次留痕，
+     * 而运行的收场（协议次版本 14 新增的那条）写在它**之后**：只等留痕的话，
+     * 快照一与快照二之间会多出一条 `run.settled`，用例以「盘上多了字节」的形态
+     * 假红——实测三次里红两次，且它与被测的折叠行为毫无关系。
+     */
     let logBefore = '';
     for (let attempt = 0; attempt < 50; attempt += 1) {
       await settle(50);
       logBefore = await logTextOf(env, 'sess-collapse');
-      if (logBefore.includes('topos.turn.ended')) {
+      if (logBefore.includes('run.settled')) {
         break;
       }
     }
     expect(logBefore).toContain('干活');
     expect(logBefore).toContain('topos.turn.ended');
+    expect(logBefore).toContain('run.settled');
     for (const event of noisyTool()) {
       ui.onEvent(event);
     }

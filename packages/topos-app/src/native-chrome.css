@@ -1,0 +1,104 @@
+/*
+ * 桌面外框的样子：**顶部安全区** 与 **滚动条**。
+ *
+ * 两个开关都由 `window-chrome.ts` 写在根节点上（`data-titlebar` / `data-scrollbar`），
+ * 这里只负责"长什么样"。分成独立一份文件而不是塞进 `tokens.css`：那份是主题定义
+ * （颜色、圆角、投影），这份是**窗口壳**——同一时间常有人在改主题，两件事挤在一份
+ * 文件里只会互相踩。这里出现的颜色**一律从 `--foreground` 派生**，因此亮 / 暗两套
+ * 自动都成立，没有任何一处自己挑的色值。
+ */
+
+:root {
+  /*
+   * 顶部为红绿灯让出的高度。**这里的 0 是兜底**：产线值由 `applyWindowChrome`
+   * 按平台写在根节点的行内样式上（macOS 的壳里才不是 0）。写死在 CSS 里做不到
+   * 这件事——CSS 认不出自己跑在哪个平台。
+   */
+  --titlebar-inset: 0px;
+
+  /*
+   * 滚动条。**槽是透明的，只有一颗胶囊状的滑块**——这正是 macOS overlay 滚动条
+   * 与 Chromium 默认那条灰带的区别所在。
+   *
+   * 10px 的轨道里用 3px 透明边框把滑块夹成 4px 宽（`background-clip: padding-box`），
+   * 于是它看起来是浮在内容上的一条细线，而不是右边多出来的一根灰柱子。
+   */
+  --scrollbar-size: 10px;
+  --scrollbar-inset: 3px;
+  --scrollbar-thumb: hsl(var(--foreground) / 0.22);
+  --scrollbar-thumb-strong: hsl(var(--foreground) / 0.42);
+}
+
+/*
+ * **只在自绘的那一侧生效。**
+ *
+ * macOS（`data-scrollbar='native'`）什么都不做：WKWebView 的滚动条本来就是 overlay
+ * 式的——不占布局、静止时收起，还跟着系统「显示滚动条」的偏好走。一旦这里写下任何
+ * `::-webkit-scrollbar` 规则，WebKit 就会切到经典滚动条，反而把原生那套顶掉。
+ *
+ * 属性没写上去时（JS 还没跑、或者是别的宿主）同样不匹配，默认停在系统那套——
+ * 兜底方向选的是"别乱画"，不是"先画上再说"。
+ */
+html[data-scrollbar='styled']::-webkit-scrollbar,
+html[data-scrollbar='styled'] *::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+html[data-scrollbar='styled']::-webkit-scrollbar-track,
+html[data-scrollbar='styled'] *::-webkit-scrollbar-track,
+html[data-scrollbar='styled']::-webkit-scrollbar-corner,
+html[data-scrollbar='styled'] *::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+html[data-scrollbar='styled']::-webkit-scrollbar-thumb,
+html[data-scrollbar='styled'] *::-webkit-scrollbar-thumb {
+  border: var(--scrollbar-inset) solid transparent;
+  border-radius: var(--radius-pill);
+  background-color: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+/*
+ * 指针进到这块滚动区里就加深一档。**不做成"平时完全隐藏"**：Windows 与 Linux 上
+ * 滚动条一直可见是常态，全隐起来只会让人不知道这块还能往下翻——而 macOS 那套真正的
+ * 自动隐藏这里本来就没接管。
+ */
+html[data-scrollbar='styled'] *:hover::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb-strong);
+}
+
+/*
+ * 两端那对箭头按钮：Windows 上会画出来，而它是"这是网页"最刺眼的一处。
+ * 收掉之后轨道两端就干净了。
+ */
+html[data-scrollbar='styled']::-webkit-scrollbar-button,
+html[data-scrollbar='styled'] *::-webkit-scrollbar-button {
+  display: none;
+}
+
+/*
+ * **不许把整屏选蓝。**
+ *
+ * `⌘A` 在网页上会把侧栏、按钮文字、页脚一起选中——原生应用不会这样，那是这个界面
+ * 最容易露馅的地方之一。开关由 `native-chrome.ts` 写在根节点上，**只在桌面壳里挂**：
+ * 在浏览器里禁选择是网页最招人烦的行为。
+ *
+ * **内容必须显式开回来。** 模型的回复、代码块、诊断里的报错，用户就是要复制它们；
+ * 一刀切禁掉等于为了"像原生"砍掉一个真在用的功能。所以下面第二条把正文那几类
+ * 重新放开——判据是 `[data-selectable]` 与输入类元素，与右键放行用的是同一套。
+ */
+html[data-native-chrome='on'] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html[data-native-chrome='on'] input,
+html[data-native-chrome='on'] textarea,
+html[data-native-chrome='on'] [contenteditable='true'],
+html[data-native-chrome='on'] [data-selectable],
+html[data-native-chrome='on'] [data-selectable] * {
+  user-select: text;
+  -webkit-user-select: text;
+}

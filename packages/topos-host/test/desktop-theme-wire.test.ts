@@ -1,0 +1,317 @@
+/**
+ * 外观四件套要真的**装到模型面前**（TDD 的 Wire 那一步）。
+ *
+ * 写了工具、导出了、甚至有一整份用例——但组合根没装它，模型的工具表里根本没有它，
+ * 等于没做。本仓真出过这个形态（`orphanJobsOf`：有实现、有用例、有导出，全仓零调用者）。
+ * 这一条现在守的是 `@topos/plugin-app-theme` 那两件必须同进同出的事：配置键与
+ * 工具贡献。**缺一件都不报错。**
+ *
+ * 判据落在**传输层收到的请求**上：那是模型真正看见的那一份。`agent.tools` 不作数
+ * ——core 那边修过一个正是两者不一致的缺陷，`capabilities.test.ts` 顶上写着同一句。
+ *
+ * 还有一条同样要钉：外观搬去 `toolExtensions` 之后，`extraTools` 那个**单字段**只剩
+ * 技能安装一个占用者。两类工具仍必须**共存**——那正是当初两处各写一个 `extraTools`
+ * 时消失掉的东西，而覆盖没有任何一处会报错。
+ */
+import { describe, expect, it } from 'vitest';
+
+import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+
+import { readDesktopConfig } from '@/desktop-config.js';
+import { APP_THEME_CHOICES, writeUserSkin, type StoredSkin } from '@topos/plugin-app-theme';
+import { ToposHost } from '@/host.js';
+import type { AgentEnvelope } from '@/types.js';
+
+import { openWorkspace, provisionModel, withHost } from './support.js';
+
+const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+function recordingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  return {
+    id: 'recording',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      requests.push(request);
+      yield { type: 'message_start', messageId: 'm1' };
+      yield { type: 'text_delta', text: '好' };
+      yield { type: 'stop', reason: 'end_turn' };
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+/**
+ * 模型这一轮真正**看见**的东西：工具表，以及系统提示词的原文。
+ *
+ * 两样一起取，但要的是**两者不重叠**：本包一节提示词都不贡献了（那一节 920 字符
+ * 逐句都是四件工具描述的同义复述，判据在 `@topos/plugin-app-theme` 的
+ * `test/no-prompt-section.test.ts`），因此「有什么可用」只由工具表说。
+ *
+ * 判据落在 `messages` 里那条 system 上：那是模型真正读到的那一份，
+ * 不是我们以为装配出来的那一份。
+ */
+async function seenByModel(
+  env: Readonly<Record<string, string>> = {},
+): Promise<{ readonly tools: readonly string[]; readonly system: string }> {
+  const transport = recordingTransport();
+  await withHost(
+    async (host: ToposHost) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      await host.createSession('s-theme', 'w1');
+      await host.submit('s-theme', '把界面换个颜色', 'workspace-write');
+      await new Promise<void>((resolve) => {
+        const stop = host.onEnvelope((envelope) => {
+          if (envelope.type === 'status' && envelope.phase === 'idle') {
+            stop();
+            resolve();
+          }
+        });
+      });
+    },
+    { transport, env },
+  );
+  const request = transport.requests[0];
+  const system = (request?.messages ?? []).find(
+    (message) => (message as { role?: string }).role === 'system',
+  );
+  return {
+    tools: (request?.tools ?? []).map((tool) => tool.name),
+    system: JSON.stringify(system ?? {}),
+  };
+}
+
+describe('桌面外观工具的接线', () => {
+  it('四件套都在模型的工具表里', async () => {
+    const { tools } = await seenByModel();
+
+    expect(tools).toContain('theme_list');
+    expect(tools).toContain('theme_save');
+    expect(tools).toContain('theme_apply');
+    expect(tools).toContain('theme_typography');
+  });
+
+  /**
+   * **系统提示词里一个字都不提这四件工具。**
+   *
+   * 这是这一整刀的判据本身：怎么调归工具描述，系统提示词只留「不知道就会做错事」的
+   * 策略。同一句话写在两处，每一轮都付两遍钱——而外观这一块**没有任何一句**是
+   * 工具描述说不了的。把那一节加回来，这条就红。
+   */
+  it('系统提示词里一个字都不提这四件工具——怎么调归工具描述', async () => {
+    const { tools, system } = await seenByModel();
+
+    // 防空头支票：工具确实装上了，否则下面那条恒真。
+    expect(tools).toContain('theme_apply');
+    for (const name of ['theme_list', 'theme_save', 'theme_apply', 'theme_typography']) {
+      expect(system).not.toContain(name);
+    }
+  });
+
+  it('关得掉——不想让模型碰外观的部署拨一下就整块没有了', async () => {
+    const { tools } = await seenByModel({ TOPOS_DESKTOP_THEME: '0' });
+
+    expect(tools).not.toContain('theme_apply');
+    expect(tools).not.toContain('theme_save');
+    expect(tools).not.toContain('theme_list');
+    expect(tools).not.toContain('theme_typography');
+  });
+
+  it('与技能安装共存：两类工具走的是两个字段，谁也不许盖掉谁', async () => {
+    const { tools } = await seenByModel();
+
+    expect(tools).toContain('skill_install');
+    expect(tools).toContain('theme_apply');
+  });
+});
+
+const SKIN: StoredSkin = {
+  schemaVersion: 1,
+  id: 'ocean-night',
+  name: '深海',
+  origin: 'user',
+  appearance: 'dark',
+  hero: null,
+  colors: { accent: '#4EA8DE', secondary: '#7A86D8', surface: '#101828', text: '#F2F5FA' },
+};
+
+/** 按脚本调工具，然后收工。 */
+function scriptedTransport(script: readonly { name: string; input: unknown }[]): ModelTransport {
+  let step = 0;
+  return {
+    id: 'theming',
+    async *stream(): AsyncIterable<ModelStreamChunk> {
+      const call = script[step];
+      const id = `c${String(step)}`;
+      step += 1;
+      yield { type: 'message_start', messageId: id };
+      if (call === undefined) {
+        yield { type: 'text_delta', text: '改好了' };
+        yield { type: 'stop', reason: 'end_turn' };
+      } else {
+        yield { type: 'tool_call_start', callId: id, name: call.name };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: id,
+          partialJson: JSON.stringify(call.input),
+        };
+        yield { type: 'tool_call_end', callId: id };
+        yield { type: 'stop', reason: 'tool_use' };
+      }
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+/**
+ * 跑一轮**真的**：真 `defaultDriver`、真工具、真应答通道。模型调那件工具，界面上
+ * 弹出那一问，用户点「换」，然后同一条 agent 通道上必须冒出一条 `desktop` 信封。
+ *
+ * 返回收工时盘上那份外观偏好与这一轮见过的所有信封。判据落在**盘上与信封上**，
+ * 不落在工具的返回值——后者在"什么都没写成"的时候也可能长得很像对的。
+ */
+async function runScripted(options: {
+  readonly script: readonly { name: string; input: unknown }[];
+  readonly seed?: ((home: string) => void) | undefined;
+}): Promise<{
+  readonly appearance: ReturnType<typeof readDesktopConfig>['appearance'];
+  readonly seen: readonly AgentEnvelope[];
+}> {
+  const seen: AgentEnvelope[] = [];
+  let appearance: ReturnType<typeof readDesktopConfig>['appearance'];
+  await withHost(
+    async (host: ToposHost, home: string) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      await host.createSession('s-live', 'w1');
+      await new Promise<void>((resolve) => {
+        // `attach` 当场就补一条 `idle`（会话刚建好）：不等到真跑起来再认这条相位，
+        // 用例会在提交之前就收工。
+        let running = false;
+        const listener = (envelope: AgentEnvelope): void => {
+          seen.push(envelope);
+          if (envelope.type === 'status' && envelope.phase === 'running') {
+            running = true;
+          }
+          const frame = envelope.type === 'frame' ? envelope.frame : undefined;
+          const asked = frame as { kind?: string; id?: string } | undefined;
+          if (asked?.kind === 'request' && asked.id !== undefined) {
+            const requestId = asked.id;
+            /*
+             * **不能在这一刻同步回答**：请求帧是先发出来、再挂等待槽的
+             * （`run-driver.ts` 里 `emitFrame` 在 `parkInput` 之前）。同步答的话
+             * 槽还不存在，`answerRequest` 回 `false`，那个 promise 永远悬着。
+             * 真客户端隔着一条 WebSocket，天然不会这么快——这里排到下一个微任务，
+             * 而不是靠一个墙钟 sleep 去赌。
+             */
+            queueMicrotask(() => {
+              host.answerRequest('s-live', requestId, {
+                type: 'input',
+                outcome: 'answered',
+                // 与工具那一侧同一个常量：抄一份字面量过去，改名那天这条会在
+                // 「用户明明点了同意」的情况下变红。
+                choiceId: APP_THEME_CHOICES.yes,
+              });
+            });
+          }
+          if (running && envelope.type === 'status' && envelope.phase === 'idle') {
+            stop();
+            resolve();
+          }
+        };
+        const stop = host.onEnvelope(listener);
+        // 帧只发给订阅了这条会话的监听器：不 attach 就收不到那一问。
+        host.attach(listener, 's-live');
+        void host.submit('s-live', '把界面改一下', 'workspace-write');
+      });
+      appearance = readDesktopConfig(home).appearance;
+    },
+    {
+      transport: scriptedTransport(options.script),
+      ...(options.seed === undefined ? {} : { seed: options.seed }),
+    },
+  );
+  return { appearance, seen };
+}
+
+/**
+ * **界面当场变**，这条是验收标准。
+ *
+ * 少了那一下广播，改完的主题要等到下次重启才看得见，而在那之前屏幕上没有任何东西
+ * 说"改成功了"。
+ *
+ * ## 主题是**铺在盘上**的，不是这一轮里 `theme_save` 出来的
+ *
+ * 这条曾经是一条真 flaky：脚本原本先调 `theme_save` 再调 `theme_apply`，而
+ * `theme_save` 写进的 `<home>/desktop/themes/` **正是宿主自己看着的那个目录**
+ * （`desktop-skin-watch.ts`，防抖 150ms）。于是这一轮里有两个都合法的
+ * `desktop/appearance` 广播源：`theme_apply` 的 `onApplied`（本条要验的那一个），
+ * 和监视器为那次保存补的一发。后者到底落不落进"从挂监听到 idle"这个窗口，取决于
+ * 这一轮跑得比 150ms 快还是慢——空机器上写盘到 idle 只有 2ms，满载时实测到 176ms。
+ * 断言数出几条，其实数的是这场墙钟赛跑谁先到。
+ *
+ * **修的是场景不是断言**：那条广播不是缺陷，它就是监视器的职责（客户端收到任何
+ * 一条 `desktop` 都会连主题清单一起重读，模型刚存下的那套主题正是靠它当场出现在
+ * 选择器里）。所以把它从这条用例的场景里挪走——主题在宿主造出来之前就铺好，
+ * 监视器那时还没开流。剩下唯一的广播源就是 `onApplied`，"恰好一条"这才是一条
+ * 真属性，而不是一个时机。
+ */
+describe('模型换完主题之后，界面当场收到通知', () => {
+  it('用户点头之后落盘，并广播一条 desktop 信封', async () => {
+    const { appearance, seen } = await runScripted({
+      script: [{ name: 'theme_apply', input: { id: SKIN.id } }],
+      seed: (home: string) => {
+        writeUserSkin(home, SKIN);
+      },
+    });
+
+    expect(appearance?.skinId).toBe('ocean-night');
+    expect(seen.filter((envelope) => envelope.type === 'desktop')).toEqual([
+      { type: 'desktop', change: 'appearance' },
+    ]);
+  });
+});
+
+/**
+ * **模型真的改得动字体字号。**
+ *
+ * 这是用户视角那条：一句「把字调大一点」要真的落到盘上、真的通知界面。判据不是
+ * 「工具返回了 ok」——那句话在什么都没写成的时候也说得出口——而是
+ * **`<home>/desktop/config.json` 里那两项真的变了**。
+ *
+ * 走的是整条真链路：装配（`run-wiring.ts` 给配置键 + 工具贡献）→ 模型的工具表 →
+ * 工具执行 → 那一问 → 用户点头 → 外观端口写盘 → `emitDesktop` 广播。
+ * 其中任何一环没接上，这条都红——而在此之前，那一整环里**没有一件工具存在过**：
+ * `theme_apply` 只写得了 `skinId` 与 `scheme`。
+ */
+describe('模型改得动字体与字号', () => {
+  it('一句「把字调大」落到盘上，并广播一条 desktop 信封', async () => {
+    const { appearance, seen } = await runScripted({
+      script: [
+        {
+          name: 'theme_typography',
+          input: { font: 'IBM Plex Sans, system-ui, sans-serif', typeSize: 20 },
+        },
+      ],
+    });
+
+    expect(appearance?.font).toBe('IBM Plex Sans, system-ui, sans-serif');
+    expect(appearance?.typeSize).toBe(20);
+    expect(seen.filter((envelope) => envelope.type === 'desktop')).toEqual([
+      { type: 'desktop', change: 'appearance' },
+    ]);
+  });
+
+  it('改排版不碰用户选中的主题——那个正交是刻意的', async () => {
+    const { appearance } = await runScripted({
+      script: [{ name: 'theme_typography', input: { typeSize: 20 } }],
+      seed: (home: string) => {
+        writeUserSkin(home, SKIN);
+      },
+    });
+
+    expect(appearance?.typeSize).toBe(20);
+    expect(appearance?.skinId).toBeUndefined();
+  });
+});

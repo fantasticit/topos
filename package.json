@@ -2,6 +2,14 @@
   "name": "topos",
   "private": true,
   "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fantasticit/topos.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fantasticit/topos/issues"
+  },
+  "homepage": "https://github.com/fantasticit/topos#readme",
   "description": "Topos：领域无关的通用 agent 运行时",
   "type": "module",
   "packageManager": "pnpm@10.0.0",
@@ -32,5 +40,17 @@
     "prettier": "^3.3.3",
     "tsx": "^4.19.1",
     "typescript": "^5.6.2"
+  },
+  "pnpm": {
+    "supportedArchitectures": {
+      "os": [
+        "current",
+        "win32"
+      ],
+      "cpu": [
+        "current",
+        "x64"
+      ]
+    }
   }
 }

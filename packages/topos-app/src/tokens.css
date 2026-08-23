@@ -40,6 +40,21 @@
    * 命名按**用途**而不是尺寸档次：`--radius-control` 是按钮 / 输入框那一档，
    * `--radius-panel` 是浮层 / 卡片那一档。换一次视觉语言只改这里。
    */
+  /*
+   * 活动热力图的色阶。**五档，集中在这里**——它是主题定义的一部分，写进
+   * `profile-center.module.css` 的话，换皮肤时这张图会原样留在旧配色上
+   * （`--danger` 当初正是这么被抄成两份的）。
+   *
+   * 档位靠**同一个色调加不同透明度**做，不是五个各自挑的色值：色调本身
+   * （`--tone-green`）已经按亮/暗各调过一遍，透明度叠在它上面两套自动都成立。
+   * 只有"没有活动"那一档要单独给暗色一份——黑底上 7% 的黑等于没有。
+   */
+  --heat-0: hsl(var(--foreground) / 0.07);
+  --heat-1: hsl(var(--tone-green) / 0.3);
+  --heat-2: hsl(var(--tone-green) / 0.5);
+  --heat-3: hsl(var(--tone-green) / 0.75);
+  --heat-4: hsl(var(--tone-green));
+
   --radius-chip: 6px;
   --radius-control: 8px;
   --radius-card: 12px;
@@ -59,17 +74,79 @@
    * 像被框住的一块，而不是盖在内容上面的一层。
    */
   --shadow-sm: 0 1px 2px hsl(var(--foreground) / 0.06);
-  --shadow-md:
-    0 6px 16px hsl(var(--foreground) / 0.08), 0 2px 6px hsl(var(--foreground) / 0.05);
-  --shadow-lg:
-    0 18px 48px hsl(var(--foreground) / 0.14), 0 4px 12px hsl(var(--foreground) / 0.06);
+  --shadow-md: 0 6px 16px hsl(var(--foreground) / 0.08), 0 2px 6px hsl(var(--foreground) / 0.05);
+  --shadow-lg: 0 18px 48px hsl(var(--foreground) / 0.14), 0 4px 12px hsl(var(--foreground) / 0.06);
 
   --motion: 160ms ease;
   --z-raised: 10;
   --z-overlay: 20;
   --font: ui-sans-serif, system-ui, sans-serif;
+  /*
+   * **等宽字体**。代码块、路径、标识符、日志那一档用它。
+   *
+   * 此前不是这样：这一整条字体栈**在 12 个 CSS 文件里各写了一遍，共 22 处**（实测），
+   * 而且没有任何入口改得动它——主题喂得进来的只有 8 个色彩通道，字体压根不在里面。
+   * 「同一件事写 22 遍」的代价不是难看：想给代码块换一个字体，要改 12 个文件，
+   * 改漏一处的现象是一屏里两种等宽字体，而没有任何东西会红。
+   *
+   * 收编了 20 处；`markdown.css` 里还剩 2 处，那个文件此刻正被另一份改动占着，
+   * 记在 `.eslintrc.cjs` 的存量豁免表里（只许缩不许增）。
+   *
+   * 现在它是一个 token，由 `applyThemeTokens` 按主题的 `fonts.mono` 写到 `html` 上；
+   * 主题没给就落回这里这一份。**新增用等宽字体的地方一律写 `var(--font-mono)`**，
+   * `topos/no-raw-theme-token` 那条 ESLint 规则机检这件事。
+   */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  /*
+   * **根字号**：设置里「文字大小」那一档写进这里（`applyAppearance`），落到 `html` 上，
+   * 于是它就是 `rem` 的基准。全仓的字号都相对它写，改这一个数整屏跟着变。
+   *
+   * 此前不是这样：各 CSS Module 里有 167 处写死的 `font-size: Npx` 压在上面，
+   * 用户把字号从 15 调到 22，屏幕上几乎没有变化——变的只有那些恰好靠继承拿字号的地方，
+   * 而 antd 那一侧（`antd-theme.ts` 把它交给了 `fontSize` token）反倒是对的。
+   * 现象因此是"一部分控件变了、正文与标签纹丝不动"，比整个不动更像是坏了。
+   */
   --type-size: 15px;
-  --bg-mask: 0 0% 100% / 0.22;
+
+  /*
+   * **一句用户消息的行高**。输入框里打出来的那句话，和它此后在气泡里的样子，
+   * 必须一样高——那是同一句话的两个时刻，行高不同会让"发送"这个动作看起来
+   * 顺手把文字重排了一遍。
+   *
+   * 此前是两份字面量（输入框 1.5、气泡 1.55），差值小到没人会去查，
+   * 但它是"两处各写一遍必然漂移"的标准形态：下一次谁调其中一个，
+   * 另一个不会跟着动，也不会有任何东西报错。
+   */
+  --leading-message: 1.55;
+
+  /*
+   * **字号档位表**。倍数按默认档 15px 折算，所以默认档下每一档的像素值与改动前一致。
+   *
+   * 建成一张表而不是各处现算 `calc()`：档位数量有限（十档），而"这两处该不该同号"
+   * 是设计问题，散在二十个文件里就没人答得了。此前真实存在的形态是 11 与 11.5、
+   * 12 与 12.5 并存——**同一类文字两个字号，肉眼分不出，只会让行高对不齐**。
+   * 这次一并归档：11.5 归 11、12.5 归 12。
+   */
+  --fs-2xs: 0.7333rem;
+  --fs-xs: 0.8rem;
+  --fs-sm: 0.8667rem;
+  --fs-md: 0.9333rem;
+  --fs-base: 1rem;
+  --fs-lg: 1.0667rem;
+  --fs-xl: 1.2rem;
+  --fs-2xl: 1.4667rem;
+  --fs-3xl: 1.8667rem;
+  --fs-4xl: 2.6667rem;
+  /*
+   * 用户壁纸上的**遮罩**。它存在的全部理由是「那张图不可控」——用户可以设一张
+   * 高对比的照片，而正文要压在它上面。
+   *
+   * 旧值 0.22 等于没设：实测一张带白条纹的壁纸下，条纹原样穿过整段正文。
+   * 这一档要压到「花纹还认得出、但已经不与文字抢注意力」。它是**一层固定的
+   * 覆盖层**，不是 backdrop——没有每帧重采的成本，因此该由它承担的可读性
+   * 不要推给玻璃面去加厚。
+   */
+  --bg-mask: 0 0% 100% / 0.46;
 }
 
 :root[data-scheme='dark'] {
@@ -92,13 +169,15 @@
   --tone-rose: 348 90% 70%;
   --tone-cyan: 196 85% 62%;
   --tone-indigo: 232 90% 76%;
-  --bg-mask: 0 0% 0% / 0.28;
+  --bg-mask: 0 0% 0% / 0.52;
   /*
    * 暗色下投影要更狠、hover 底要更亮：黑底上的黑影看不见，而 5% 的白底在 8% 亮度的
    * 背景上几乎无感。这两组不是"同一套值换个通道"，必须各调一遍。
    */
   --hover-bg: hsl(0 0% 100% / 0.06);
   --active-bg: hsl(0 0% 100% / 0.1);
+  /* 「这天没有活动」那一档：黑底上 7% 的黑等于没有，与 hover 底同一条理由。 */
+  --heat-0: hsl(0 0% 100% / 0.08);
   --shadow-sm: 0 1px 2px hsl(0 0% 0% / 0.4);
   --shadow-md: 0 8px 20px hsl(0 0% 0% / 0.5), 0 2px 6px hsl(0 0% 0% / 0.35);
   --shadow-lg: 0 22px 54px hsl(0 0% 0% / 0.62), 0 6px 16px hsl(0 0% 0% / 0.4);
@@ -177,13 +256,28 @@ body,
   line-height: 1.5;
 }
 
+/*
+ * 壁纸**由 `applyAppearance` 直接设 `background-image`**，这里只定它怎么铺。
+ *
+ * 曾经是 `background-image: var(--bg-image, none)`，而那正是 Windows 上背景图不见的
+ * 根因：Chromium 对自定义属性的值有 2 MiB 硬上限（实测 Chrome 151 为 2,097,152 字节
+ * 整），几 MB 的 data URL 一进去整条声明就被丢掉，`setProperty` 静默无效。
+ * 普通属性没有这条限制。**别把图搬回自定义属性里。**
+ */
 html {
-  background-image: var(--bg-image, none);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
 }
 
+/*
+ * **`html` 自己画了底（用户壁纸）时，`body` 与 `#root` 不许再刷一层不透明的。**
+ *
+ * 上面那条 `html, body, #root { background-color: ... }` 给三层都刷了不透明的
+ * `--background`；壁纸画在 `html` 上，不免掉后两层的话它一个像素都露不出来。
+ *
+ * 这里原本还带着气泡主题的两条选择器——气泡与整套液态玻璃一起撤了，跟着删。
+ */
 html[data-bg-image='on'],
 html[data-bg-image='on'] body,
 html[data-bg-image='on'] #root {

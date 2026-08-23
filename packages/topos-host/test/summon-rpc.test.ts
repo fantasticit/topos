@@ -1,0 +1,324 @@
+/**
+ * **控制面的召唤**（`topos-expert-market` D4 / 第 8 步）：界面靠这四条方法列出可召唤
+ * 的、召唤一个、取消召唤、读当前带着谁。
+ *
+ * 它**不能**做成 mention。`AppComposer.tsx` 把这条界线写死过一次：
+ *
+ * > 技能与专家选中后插一段 `@skill{x}` 文本，模型可看可不看；团队是一次真的状态变更。
+ *
+ * 召唤和团队一样是**状态变更**——它决定这一轮装不装那份人格、进不进那几份技能，
+ * 两样都在装配那一刻定死。照 mention 做出来的效果是「用户点了召唤，界面上有个漂亮
+ * 的芯片，而运行时一切照旧」，且不报错。
+ */
+import type { WorkspaceContext } from '@topos/core';
+import { openSessionLog } from '@topos/core';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+import type { LoadedExpertPackage } from '@topos/core';
+
+import { dispatchControl } from '@/control.js';
+import type { ToposHost } from '@/host.js';
+import { readSessionSummon } from '@/session-team.js';
+import { summonedPackageOf } from '@/summon.js';
+
+import { openWorkspace, provisionModel, withHost } from './support.js';
+
+const TEAM_MD = [
+  '---',
+  'name: review',
+  'description: 评审团',
+  'leader: planner',
+  '---',
+  '',
+  '## 团章',
+  '',
+  '把变更评审到可以合并。',
+  '',
+  '## 成员',
+  '',
+  '- 审阅: reviewer',
+  '',
+].join('\n');
+
+async function writeTeam(workspace: WorkspaceContext, name: string, body: string): Promise<void> {
+  await workspace.process.docs.write(path.join(workspace.scope.paths.teams, name, 'TEAM.md'), body);
+}
+
+function resultOf(reply: unknown): Record<string, unknown> {
+  const value = (reply as { result?: unknown }).result;
+  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+}
+
+let nextId = 0;
+
+function call(host: ToposHost, method: string, params: Record<string, unknown>): Promise<unknown> {
+  nextId += 1;
+  return dispatchControl(host, { jsonrpc: '2.0', id: nextId, method, params });
+}
+
+/** 一条会话，工作区里另铺一个手写团队。 */
+async function withSession(
+  run: (host: ToposHost, workspace: WorkspaceContext) => Promise<void>,
+  env?: Readonly<Record<string, string | undefined>>,
+): Promise<void> {
+  await withHost(
+    async (host: ToposHost) => {
+      await provisionModel(host);
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      await writeTeam(workspace, 'review', TEAM_MD);
+      await host.createSession('s1', 'w1');
+      await run(host, workspace);
+    },
+    env === undefined ? {} : { env },
+  );
+}
+
+describe('控制面：召唤', () => {
+  it('列得出专家与专家团两批，随仓预制的专家在里面', async () => {
+    await withSession(async (host) => {
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+      const experts = (listed.experts as { id: string }[]).map((one) => one.id);
+      const teams = (listed.teams as { id: string }[]).map((one) => one.id);
+
+      expect(experts).toContain('ui-designer');
+      // 专家团两半都要列：专家包里的那种，与 `TEAM.md` 那种（含用户自己写的）。
+      expect(teams).toEqual(expect.arrayContaining(['product-strategy-team', 'review']));
+      // 一个包只能出现在它自己那一栏里——摆错栏的话用户点进去看到的是另一种东西。
+      expect(experts).not.toContain('product-strategy-team');
+    });
+  });
+
+  it('列出来的每一条都带着它自带的技能名，界面据此说得出「召唤后才可用」', async () => {
+    await withSession(async (host) => {
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+      const found = (listed.experts as { id: string; skills: string[] }[]).find(
+        (one) => one.id === 'ui-designer',
+      );
+
+      // **带命名空间**：模型在清单里看到的与用户在这里看到的必须是同一个名字。
+      expect(found?.skills).toEqual(expect.arrayContaining(['ui-designer/impeccable']));
+    });
+  });
+
+  it('召唤一个专家之后 summon.current 报得出来，且真的落了盘', async () => {
+    await withSession(async (host, workspace) => {
+      await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        kind: 'expert',
+        id: 'ui-designer',
+      });
+      const current = resultOf(
+        await call(host, 'summon.current', {
+          workspaceId: 'w1',
+          sessionId: 's1',
+        }),
+      );
+
+      expect(current.summoned).toEqual({ kind: 'expert', id: 'ui-designer' });
+      // 判据也落在状态本身：只看 RPC 回声证明不了它落了盘。
+      expect(await readSessionSummon(workspace, 's1', host.env)).toEqual({
+        kind: 'expert',
+        id: 'ui-designer',
+      });
+    });
+  });
+
+  /**
+   * **互斥的两个方向都要验**。只验一个方向的话，一份"选专家时清团队、选团队时不清
+   * 专家"的实现照样能过，而那时这一段会话同时带着两个人——「被召唤的专家算不算团队
+   * 成员」当场没有答案。
+   */
+  it('选专家自动清团队，选团队自动清专家', async () => {
+    await withSession(async (host) => {
+      await call(host, 'team.select', { workspaceId: 'w1', sessionId: 's1', name: 'review' });
+      await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        kind: 'expert',
+        id: 'ui-designer',
+      });
+      const teamGone = resultOf(
+        await call(host, 'team.current', {
+          workspaceId: 'w1',
+          sessionId: 's1',
+        }),
+      );
+
+      await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        kind: 'team',
+        id: 'review',
+      });
+      const nowTeam = resultOf(
+        await call(host, 'summon.current', {
+          workspaceId: 'w1',
+          sessionId: 's1',
+        }),
+      );
+
+      expect(teamGone.name).toBeNull();
+      expect(nowTeam.summoned).toEqual({ kind: 'team', id: 'review' });
+    });
+  });
+
+  it('旧的 team.select 仍然可用，读回来是一个团队——界面那一侧不必同时改', async () => {
+    await withSession(async (host) => {
+      await call(host, 'team.select', { workspaceId: 'w1', sessionId: 's1', name: 'review' });
+
+      const current = resultOf(
+        await call(host, 'summon.current', {
+          workspaceId: 'w1',
+          sessionId: 's1',
+        }),
+      );
+
+      expect(current.summoned).toEqual({ kind: 'team', id: 'review' });
+    });
+  });
+
+  it('召唤一个不存在的当场拒，并列出可选项', async () => {
+    await withSession(async (host) => {
+      const reply = await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        kind: 'expert',
+        id: '查无此人',
+      });
+
+      // 静默退回"不带"会让用户以为自己带着那位专家，而模型收到的是宿主的人格。
+      expect('error' in (reply as object)).toBe(true);
+      expect(JSON.stringify(reply)).toContain('ui-designer');
+    });
+  });
+
+  /**
+   * **这条打到的是 `assertSummonable`，不是 `summonedPackageOf`。**
+   *
+   * 两个函数都比对 `kind`，而这条走的是 RPC，`summon.select` 在
+   * `assertSummonable` 那一步就按 `kind` 取了不同的那一桶（`summonableExperts`
+   * 只吐 `kindOf === 'expert'` 的包），于是根本走不到装配那一侧。
+   * `summonedPackageOf` 上那道闸另有一条直接喂纯函数的用例守着（见文件末尾）。
+   *
+   * 判据落在**错误码**上，不是「有没有 error」：后者被任何一次失败满足——参数校验
+   * 挂了、工作区没开、方法名打错，都是 `'error' in reply` 为真，而这条要证明的是
+   * **它以"查无此人"被拒**。`data.code` 是宿主给出的那个稳定标识
+   * （`control.ts` 的 `failure()`：`rpcFailure(id, rpcCode, message, { code })`）。
+   */
+  it('kind 与那个包的声明对不上时也拒——「它是一位专家还是一个团」不能有两个答案', async () => {
+    await withSession(async (host) => {
+      const reply = await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        kind: 'expert',
+        id: 'product-strategy-team',
+      });
+
+      expect((reply as { error?: { data?: { code?: string } } }).error?.data?.code).toBe(
+        'SUMMON_NOT_FOUND',
+      );
+    });
+  });
+
+  it('取消召唤压过 TOPOS_TEAM，而不是退回它', async () => {
+    await withSession(
+      async (host) => {
+        await call(host, 'summon.clear', { workspaceId: 'w1', sessionId: 's1' });
+        const current = resultOf(
+          await call(host, 'summon.current', {
+            workspaceId: 'w1',
+            sessionId: 's1',
+          }),
+        );
+
+        expect(current.summoned).toBeNull();
+      },
+      { TOPOS_TEAM: 'gpt-researcher-team' },
+    );
+  });
+
+  /**
+   * **召唤是一个用户动作，它要留在会话日志里**（D4 的第三个边界）。
+   *
+   * 走 `extension` 信封而不是新加一种会话事件类型：协议 v1 已冻结，加东西只准抬次
+   * 版本，而这里够不上。**投影层给消息带上说话者是另一件事，本轮不做**（那要改
+   * `session/derive.ts`，影响面远大于加一个事件类型）——「重放拿得回当时的提示词」
+   * 这件事 `system.prompt` 已经免费提供：换专家 → persona 节内容变 → 指纹变 →
+   * append 一条新的。
+   */
+  it('召唤与取消都在会话日志里留了一条 extension 事件', async () => {
+    await withSession(async (host, workspace) => {
+      await call(host, 'summon.select', {
+        workspaceId: 'w1',
+        sessionId: 's1',
+        kind: 'expert',
+        id: 'ui-designer',
+      });
+      await call(host, 'summon.clear', { workspaceId: 'w1', sessionId: 's1' });
+
+      const records = await openSessionLog({ store: workspace.events, sessionId: 's1' }).records();
+      const summons = records
+        .map((one) => one.value)
+        .filter((one) => one.type === 'extension' && one.extType === 'summon.selected');
+
+      expect(summons.map((one) => (one as { payload: unknown }).payload)).toEqual([
+        { summoned: { kind: 'expert', id: 'ui-designer' } },
+        { summoned: null },
+      ]);
+    });
+  });
+});
+
+/**
+ * `summonedPackageOf` 的 `kind` 比对，**直接喂纯函数**。
+ *
+ * ## 为什么必须单独有这一条
+ *
+ * 实测：把 `summon.ts:356` 的 `&& kindOf(one.manifest) === ref.kind` 删掉再跑
+ * `topos-host` 全量——**107 个文件 583 条，零红**。而那道闸自己的文档注释
+ * （`summon.ts:340-346`）逐字写着它防的是「`{ kind:'expert', id:'product-strategy-team' }`
+ * 会召唤出一个团的主理人」。上面那条 `summon.select` 的用例看起来在守它，
+ * 实际打到的是**另一个函数** `assertSummonable`——那条路按 `kind` 先取了不同的一桶，
+ * 根本走不到装配这一侧。
+ *
+ * ## 它今天可达吗：可达，但只在**状态过期**这一路上
+ *
+ * 走 RPC 的都过了 `assertSummonable`；`TOPOS_TEAM` 那一路 `kind` 恒为 `team`。
+ * 但 `summonOf` 读的是**落了盘的会话状态**（`readSessionSummon`），它是上一次
+ * 召唤时写下的：那之后包被升级、`expert.json` 的 `kind` 从 `agent` 改成 `team`
+ * （或者反过来），盘上那条引用与包的声明就对不上了。这道闸是那一刻唯一说得出
+ * 「对不上号」的地方——所以它**不是纵深冗余，是真的有人会撞上**，只是撞上的
+ * 入口不是 RPC。
+ *
+ * 因此选的是「补用例」而不是「改注释说它不可达」：注释说的那件事是真的，
+ * 缺的只是一条守着它的断言。
+ *
+ * **假包只填这个函数读的那两栏**（`manifest.id` / `manifest.kind`）。补齐整份
+ * `LoadedExpertPackage` 只会让"这条用例到底在问什么"淹在噪音里；读不到的字段
+ * 一旦被读，类型转换会当场以 `undefined` 炸掉，不会静默给出错误答案。
+ */
+function fakePackage(id: string, kind: 'agent' | 'team'): LoadedExpertPackage {
+  return { manifest: { id, kind } } as unknown as LoadedExpertPackage;
+}
+
+describe('summonedPackageOf：kind 与包的声明必须一致', () => {
+  const packages = [fakePackage('solo-expert', 'agent'), fakePackage('the-team', 'team')];
+
+  it('id 对上、kind 也对上时取到那个包', () => {
+    expect(summonedPackageOf(packages, { kind: 'expert', id: 'solo-expert' })).toBe(packages[0]);
+    expect(summonedPackageOf(packages, { kind: 'team', id: 'the-team' })).toBe(packages[1]);
+  });
+
+  /**
+   * **这条才是那道闸本身。** 删掉 `kindOf(one.manifest) === ref.kind` 之后，
+   * 下面两行各会取到一个包——一个团的主理人被当成"专家"装上，界面上它挂在
+   * 「专家」那一栏，而"它是一位专家还是一个团"从此有两个答案。
+   */
+  it('id 对上但 kind 对不上时查无此人——一个团不许被当成专家召唤', () => {
+    expect(summonedPackageOf(packages, { kind: 'expert', id: 'the-team' })).toBeUndefined();
+    expect(summonedPackageOf(packages, { kind: 'team', id: 'solo-expert' })).toBeUndefined();
+  });
+});

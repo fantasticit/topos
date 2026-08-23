@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProcessCard } from '@/ProcessCard.js';
+import { PROCESS_KIND_LABELS } from '@/process-names.js';
 import { TaskListCard } from '@/TaskListCard.js';
 import { TranscriptPane } from '@/AppTranscript.js';
 import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
@@ -105,13 +106,13 @@ describe('过程卡片', () => {
     );
   });
 
-  it('过程区按 kind 分卡，子代理摆内置专家的中文名', () => {
+  it('过程区按 kind 分卡，子代理摆预制专家的中文名', () => {
     render(<ProcessCard row={subagentRow} />);
     expect(document.querySelector('[data-row="subagent"]')?.getAttribute('data-status')).toBe(
       'running',
     );
     const title = document.querySelector('[data-process-title]');
-    expect(title?.getAttribute('data-process-title')).toBe('调研员');
+    expect(title?.getAttribute('data-process-title')).toBe('课题研究员');
   });
 
   it('用户自己写的专家原样显示标识——硬造中文名比露出标识更糟', () => {
@@ -127,15 +128,26 @@ describe('过程卡片', () => {
     expect(document.querySelector('details')).toBeNull();
   });
 
-  it('专家名和 preview 都缺时标题回退到标识', () => {
+  /*
+   * **这条原先要求的正是那个 bug**：它断言退路是行标识（`subagent-child`）。
+   * 而子代理标识按协议是不透明串（`protocol/subagent.ts` 明说不得从中解析出名称），
+   * 摆到屏幕上用户读到的是「1391874d-6d2c-…」——一行里没有一个字是给他的，
+   * 与「任务列表 cmsk-research → in_progress」是同一款毛病。退路改成类别词。
+   */
+  it('专家名和 preview 都缺时标题退到类别词，绝不摆行标识', () => {
     render(
       <ProcessCard
         row={{ ...subagentRow, name: undefined, preview: undefined, id: 'subagent-child' }}
       />,
     );
-    expect(document.querySelector('[data-process-title]')?.getAttribute('data-process-title')).toBe(
-      'subagent-child',
-    );
+    const title = document
+      .querySelector('[data-process-title]')
+      ?.getAttribute('data-process-title');
+
+    expect(title).toBe(PROCESS_KIND_LABELS.subagent);
+    expect(title?.includes('subagent-child')).toBe(false);
+    // 标题已经是那个词了，标签就不再说第二遍。
+    expect(document.querySelector('[data-process-tag]')).toBeNull();
   });
 
   it('interrupted 与 failed 分值', () => {
@@ -325,11 +337,46 @@ describe('任务列表卡片', () => {
   it('转录里连着的任务行归到同一张任务列表卡', () => {
     render(
       <TranscriptPane
-        transcript={{ rows: taskRows, lastSeq: 1, seen: new Set([1]) }}
+        transcript={{ rows: taskRows, lastSeq: 1, seen: new Set<string>() }}
         session={undefined}
       />,
     );
     expect(document.querySelectorAll('[data-task-list]')).toHaveLength(1);
     expect(document.querySelectorAll('[data-task-list] [data-row="task"]')).toHaveLength(2);
+  });
+
+  it('标题里的 @skill / @expert 画成 mention 芯片，不是原文', () => {
+    render(
+      <TaskListCard
+        rows={[
+          {
+            id: 'task-s1',
+            kind: 'task',
+            seq: 1,
+            frozen: false,
+            preview: '@skill{grill-me} 做一个地铁牌',
+            status: 'todo',
+          },
+          {
+            id: 'task-e1',
+            kind: 'task',
+            seq: 1,
+            frozen: false,
+            preview: '@expert{writer} 华为调研',
+            status: 'todo',
+          },
+        ]}
+      />,
+    );
+    expect(
+      document.querySelector(
+        '[data-task="task-s1"] [data-mention-kind="skill"][data-mention-id="grill-me"]',
+      ),
+    ).not.toBeNull();
+    expect(
+      document.querySelector(
+        '[data-task="task-e1"] [data-mention-kind="expert"][data-mention-id="writer"]',
+      ),
+    ).not.toBeNull();
   });
 });

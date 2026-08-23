@@ -18,6 +18,16 @@ on:
         description: 打完是否建 Release（不建就只留构件）
         type: boolean
         default: false
+      platform:
+        description: 只打哪一个切包（all＝四端齐发）
+        type: choice
+        default: all
+        options:
+          - all
+          - windows-x64
+          - macos-arm64
+          - macos-x64
+          - linux-x64
 
 permissions:
   contents: write
@@ -27,37 +37,74 @@ env:
   NODE_VERSION: '22.17.0'
 
 jobs:
-  bundle:
-    name: ${{ matrix.label }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      # 一个平台挂掉不该把其余三个一起取消：分发是四份独立产物。
-      fail-fast: false
-      matrix:
-        include:
-          - label: macos-arm64
-            os: macos-14
-            triple: aarch64-apple-darwin
+  # 这一趟打哪几个切包。
+  #
+  # **为什么要单独一个 job**：想「只打 Windows」最省事的写法是给 `bundle` 加一句
+  # job 级 `if`，但 **job 级 `if` 访问不到 `matrix` 上下文**（那里只有 github /
+  # needs / vars / inputs）——写了不会报错，只会对所有切包求出同一个值，四个一起跑
+  # 或一起不跑。所以过滤必须发生在矩阵**生成**的时候。
+  #
+  # 切包表因此住在这里，是**唯一一份**。它与
+  # `packages/topos-desktop/src/invoke-allowlist.ts` 的 PACKAGES 逐条对应，
+  # 那边有一条用例钉着。
+  plan:
+    name: 选切包
+    runs-on: ubuntu-22.04
+    outputs:
+      targets: ${{ steps.pick.outputs.targets }}
+    steps:
+      - id: pick
+        # 没给（push tag 那条路）就是四端齐发——这条路的行为一个字没变。
+        env:
+          WANT: ${{ inputs.platform || 'all' }}
+        run: |
           # **不能用 macos-14 打 x64**：`stageNodeBinary` 拷的是当前正在跑的那个
           # Node，在 arm runner 上会把 arm64 的 Node 装进 x86_64 的包里，而这件事
           # 不报错——包打得出来，装上去 sidecar 起不来。真要换 runner，得同时给
           # `actions/setup-node` 加 `architecture: x64` 并给 `stageNodeBinary`
           # 显式传 source。GitHub 已宣布 macOS 13 镜像退役，这一档要先验再发。
-          - label: macos-x64
-            os: macos-13
-            triple: x86_64-apple-darwin
-          - label: windows-x64
-            os: windows-latest
-            triple: x86_64-pc-windows-msvc
-          - label: linux-x64
-            os: ubuntu-22.04
-            triple: x86_64-unknown-linux-gnu
+          all='[
+            {"label":"macos-arm64","os":"macos-14","triple":"aarch64-apple-darwin"},
+            {"label":"macos-x64","os":"macos-13","triple":"x86_64-apple-darwin"},
+            {"label":"windows-x64","os":"windows-latest","triple":"x86_64-pc-windows-msvc"},
+            {"label":"linux-x64","os":"ubuntu-22.04","triple":"x86_64-unknown-linux-gnu"}
+          ]'
+          if [ "$WANT" = "all" ]; then
+            picked=$(echo "$all" | jq -c '.')
+          else
+            picked=$(echo "$all" | jq -c --arg w "$WANT" '[.[] | select(.label == $w)]')
+          fi
+          # 挑空了就当场停：矩阵为空时 `bundle` 会被静默跳过，而后面的
+          # `release` 拿着零个构件照样能建出一个空的 Release。
+          if [ "$(echo "$picked" | jq 'length')" = "0" ]; then
+            echo "::error::没有匹配的切包：$WANT"
+            exit 1
+          fi
+          echo "targets=$picked" >> "$GITHUB_OUTPUT"
+          echo "这一趟打：$(echo "$picked" | jq -r '[.[].label] | join(", ")')"
+
+  bundle:
+    name: ${{ matrix.label }}
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # 一个平台挂掉不该把其余三个一起取消：分发是四份独立产物。
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.targets) }}
 
     steps:
       - uses: actions/checkout@v4
 
       # Linux 的 WebView 是 webkit2gtk，不装就是链接期报一堆找不到符号。
       # README 里对用户声明的那条运行时依赖，在这里是构建期依赖。
+      #
+      # **`libssl-dev` 现在是承重的，别当它是 WebView 那一摊的。**
+      # `tauri-plugin-updater` 走 `native-tls`（为了躲开 `rustls` → `ring` 那段 C，
+      # 见 `src-tauri/Cargo.toml`），而 `native-tls` 在 Linux 上落到 `openssl-sys`，
+      # 它的 build script 用 pkg-config 找 libssl/libcrypto。这一行是从 Tauri 官方
+      # 前置清单抄来的，**当初与 WebView 无关、现在承担了一个它自己不知道的职责**——
+      # 精简这份清单的人删掉它，会拿到一条跟 WebView 毫不相干的报错。
       - name: 装 Linux 的 WebView 依赖
         if: runner.os == 'Linux'
         run: |
@@ -132,7 +179,8 @@ jobs:
 
   release:
     name: 建 Release
-    needs: bundle
+    # 也依赖 plan：发行注记要说清这一趟到底带了哪几个包。
+    needs: [plan, bundle]
     runs-on: ubuntu-22.04
     # 打了 tag 才发；手动触发要显式点头——误发一个版本比晚发一天贵。
     if: startsWith(github.ref, 'refs/tags/v') || inputs.publish
@@ -160,4 +208,6 @@ jobs:
             - **Windows**：未签名，SmartScreen 会拦一次，选「仍要运行」。
             - **Linux**：需要 `webkit2gtk-4.1`。AppImage 需 `chmod +x` 后运行。
 
-            四个切包：macos-arm64 / macos-x64 / windows-x64 / linux-x64。
+            本次包含：${{ join(fromJSON(needs.plan.outputs.targets).*.label, ' / ') }}
+
+            > 只打了一部分切包时，缺的那几个不是构建失败——是这一趟没让它跑。

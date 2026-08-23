@@ -60,3 +60,28 @@ export function statusEnvelope(
 export function frameEnvelope(sessionId: string, frame: unknown): AgentEnvelope {
   return { type: 'frame', sessionId, frame };
 }
+
+/**
+ * 把一个信封交给一个监听器，**它抛错也不许往外冒**。
+ *
+ * 监听器是客户端那一侧的代码（渲染、转发、日志）。它抛出会顺着广播循环冒回
+ * `events` 回调、再冒回 core，最终变成一个无人处理的 rejection——Node 22 对此
+ * 的默认反应是退出进程。**一个客户端的渲染出岔子，把整个 sidecar 连同其余
+ * 所有会话一起带走**，这个代价和起因完全不成比例。
+ *
+ * 也不许无声无息：`stderr` 是这个进程唯一的痕迹，吞掉不留印等于让这类问题
+ * 永远查不出来。
+ *
+ * **它一个实例字段都不读**，因此住在这里而不是 `ToposHost` 上：那个文件顶在
+ * 有效行上限上，而一个不碰 `this` 的方法留在类里，只是让上限来得更早一点。
+ */
+export function deliverEnvelope(
+  listener: (envelope: AgentEnvelope) => void,
+  envelope: AgentEnvelope,
+): void {
+  try {
+    listener(envelope);
+  } catch (error: unknown) {
+    process.stderr.write(`[topos-host] 监听器抛错：${String(error)}\n`);
+  }
+}

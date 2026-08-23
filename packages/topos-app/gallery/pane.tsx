@@ -35,7 +35,7 @@ export function Pane(props: {
   });
   return (
     <TranscriptPane
-      transcript={{ rows: props.rows, lastSeq: 0, seen: new Set<number>() }}
+      transcript={{ rows: props.rows, lastSeq: 0, seen: new Set<string>() }}
       session={session}
       library={props.library ?? []}
       onOpenLibrary={() => undefined}

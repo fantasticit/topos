@@ -1,8 +1,8 @@
 /**
- * 包自带的技能 / 专家 / 团队，以及"工作区盖过内置"的组合。
+ * 包自带的专家，以及"工作区盖过内置"的组合。
  *
  * 与 `prompts.ts` 同一条理由（design §9 末段）：不自带，每个宿主都得从零攒一套，
- * 而更常见的结局是**根本没人攒**——三套机制齐备，一个可用的资产都没有，模型面对的
+ * 而更常见的结局是**根本没人攒**——机制齐备，一个可用的资产都没有，模型面对的
  * 是一份空清单，于是它只会说"我做不到"。
  *
  * ## 覆盖，不是合并
@@ -21,13 +21,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { USER_EXPERTS_DIRNAME, USER_SKILLS_DIRNAME } from '../protocol/paths.js';
+import { USER_EXPERTS_DIRNAME } from '../protocol/paths.js';
 import { createNodeExpertSource } from '../node/expert-source.js';
-import { createNodeSkillSource } from '../node/skill-source.js';
-import { createNodeTeamSource } from '../node/team-source.js';
 import type { ExpertSource } from '../expert/types.js';
-import type { TeamSource } from '../team/types.js';
-import type { SkillSource } from '../tools/ports.js';
 
 /**
  * 包自带资产的根目录。
@@ -44,37 +40,32 @@ export const BUILTIN_ASSETS_DIR = path.resolve(
   'assets',
 );
 
-export const BUILTIN_SKILLS_DIR = path.join(BUILTIN_ASSETS_DIR, 'skills');
 export const BUILTIN_EXPERTS_DIR = path.join(BUILTIN_ASSETS_DIR, 'experts');
-export const BUILTIN_TEAMS_DIR = path.join(BUILTIN_ASSETS_DIR, 'teams');
-
-export function createBuiltinSkills(): SkillSource {
-  return createNodeSkillSource({ dir: BUILTIN_SKILLS_DIR });
-}
+/*
+ * **内置团队与内置技能都不在这里了**：`assets/teams/` 随 `createBuiltinTeams()` 搬进了
+ * `@topos/plugin-team`，`assets/skills/` 随 `createBuiltinSkills()` 搬进了
+ * `@topos/plugin-skill`。判据一字不差——资产要与**唯一的加载器**同包，
+ * 否则"内置的从哪来"就有了两个答案。core 的 `assets/` 因此只剩 `experts/`。
+ */
 
 export function createBuiltinExperts(): ExpertSource {
   return createNodeExpertSource({ dir: BUILTIN_EXPERTS_DIR });
 }
 
-export function createBuiltinTeams(): TeamSource {
-  return createNodeTeamSource({ dir: BUILTIN_TEAMS_DIR });
-}
-
 /**
- * 用户级资产目录：`<home>/skills`、`<home>/experts`。
+ * 用户级资产目录：`<home>/experts`。
  *
- * **装一个新技能就落在这里**。它是"这个人有哪些技能"，跟着人走，不跟着某一个工作区走：
- * 装在工作区里的话，换个工作区就得再装一遍，而用户并不认为自己换了个人。
+ * 它是"这个人有哪些专家"，跟着人走，不跟着某一个工作区走：装在工作区里的话，
+ * 换个工作区就得再装一遍，而用户并不认为自己换了个人。
  *
  * 不带 `users/<uid>/` 那一层——这与用户的表述一致（"安装在 `.topos` 文件夹内"），
  * 且默认就是单用户。真要按用户分，那是另一次改动，不该现在预留一个空目录。
+ *
+ * 目录名走协议层那份常量：宿主要往同一个地方装东西，两处各抄一份字面量的
+ * 后果**不报错**——装完了模型看不见。
+ *
+ * **`<home>/skills` 那一份跟着技能搬去了 `@topos/plugin-skill`**（`createUserSkills`）。
  */
-export function createUserSkills(home: string): SkillSource {
-  // 目录名走协议层那份常量：宿主要往同一个地方装东西，两处各抄一份字面量的
-  // 后果**不报错**——装完了模型看不见。那两个常量的注释说的正是这件事。
-  return createNodeSkillSource({ dir: path.join(home, USER_SKILLS_DIRNAME) });
-}
-
 export function createUserExperts(home: string): ExpertSource {
   return createNodeExpertSource({ dir: path.join(home, USER_EXPERTS_DIRNAME) });
 }

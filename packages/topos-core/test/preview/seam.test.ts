@@ -8,22 +8,20 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import type { Artifact } from '@/artifact';
 import { createPreviewSeam } from '@/preview';
-import type { PreviewProvider } from '@/preview';
+import type { PreviewProvider, PreviewSubject } from '@/preview';
 
-const artifact = (overrides: Partial<Artifact> = {}): Artifact => ({
-  id: 'art-1',
-  workspaceId: 'ws-1',
-  origin: { sessionId: 's-1', runId: 'r-1', via: 'publish' },
+/**
+ * 要被预览的那一件东西。**用本地端口 `PreviewSubject` 而不是 `Artifact`**：
+ * 交付面已经搬进 `@topos/plugin-artifact`，而预览这一块刻意不认识它——
+ * `dependency-audit.test.ts` 断言 `src/preview/**` 一个非相对 import 都没有。
+ */
+const artifact = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
   name: 'report.pdf',
-  labels: [],
   kind: 'document',
   mediaType: 'application/pdf',
   bytes: 2_400_000,
-  digest: 'd'.repeat(64),
   locator: 'a'.repeat(64),
-  createdAt: 1,
   ...overrides,
 });
 
@@ -174,7 +172,6 @@ describe('提供方的选取与输入', () => {
           reads.push(locator);
           return new Uint8Array();
         },
-        stat: async () => undefined,
       },
       providers: [provider({ generate: async () => ({ pages: 3 }) })],
     });
@@ -193,7 +190,6 @@ describe('提供方的选取与输入', () => {
           seen.push(locator);
           return new TextEncoder().encode('内容');
         },
-        stat: async () => undefined,
       },
       providers: [
         provider({

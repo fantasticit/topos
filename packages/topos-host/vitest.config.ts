@@ -3,7 +3,78 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    alias: { '@': path.resolve(__dirname, 'src') },
+    /*
+     * **`@topos/core` 指到它的 `src`，不是 `dist`。**
+     *
+     * 不指的话，`@topos/core` 经 `node_modules` 的软链解析到包的 `exports`，也就是
+     * 编译产物。后果实测过：在 core 的 `src` 里把一处判定改坏，本包的用例**全绿**
+     * ——整个测试面可以建立在一个过期的 core 构建上，而本仓没有 CI，本地钩子是唯一门禁。
+     *
+     * 这与桌面端"选不到团队"是同一个病根的两个面：那边是应用起了一份旧的铺包，
+     * 这边是用例读了一份旧的 `dist`。两处都不报错。
+     *
+     * **子路径必须排在前面**：别名按「完全相等或前缀 + `/`」匹配，`@topos/core`
+     * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
+     */
+    alias: {
+      '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
+      /*
+       * 守卫**刻意不从根入口 `.` 转出**，理由与折叠器那条一字不差：`src/index.ts`
+       * 已经顶到 `max-lines` 的 500 行上限（实测加一行即 501，当场红）。
+       *
+       * 开的是 `tools/guard.ts` 这一个文件而不是整个 `tools/` 桶：桶里连内置工具的
+       * 工厂一起转出，而那些工厂要沙箱接缝与两个子进程端口才装得起来——把它们摆到
+       * 宿主面前，第一个绕开组合根的人就出现了。守卫只会收窄，不会放宽。
+       */
+      '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
+      /*
+       * 扩展入口。**本包自己不引它**，是三个能力块插件引的——而插件的源码经下面
+       * 那几条别名进了本包的模块图，于是它们的依赖也得在这里解析得开。
+       * 漏一条的现象是整个 suite 加载失败，与用例本身无关。
+       */
+      '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
+      '@topos/core/deploy': path.resolve(__dirname, '../topos-core/src/node/deploy.ts'),
+      '@topos/core/rate-limit': path.resolve(__dirname, '../topos-core/src/model/rate-limit.ts'),
+      /*
+       * 折叠器**刻意不从根入口 `.` 转出**：`src/index.ts` 已经顶到 `max-lines` 的
+       * 500 行上限。走窄入口的代价是这里必须单独登记一条，而漏登记不会报错——
+       * 它会落回 `node_modules` 里那份 `dist`（见上面那段）。
+       */
+      '@topos/core/observability': path.resolve(
+        __dirname,
+        '../topos-core/src/observability/index.ts',
+      ),
+      '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
+      // 同一条规矩、同一个陷阱：`@topos/doctor/node` 必须排在 `@topos/doctor` 前面。
+      '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),
+      '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
+      // 随仓预制的专家包：它是资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
+      '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
+      // 三个能力块插件同理，且同一个陷阱：`/node` 子入口必须排在裸包名前面。
+      '@topos/plugin-workflow/node': path.resolve(
+        __dirname,
+        '../topos-plugin-workflow/src/node/index.ts',
+      ),
+      '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
+      '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
+      '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
+      '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
+      '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
+      '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
+      '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
+      '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
+      '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
+      '@topos/plugin-image-understanding': path.resolve(
+        __dirname,
+        '../topos-plugin-image-understanding/src/index.ts',
+      ),
+      '@topos/plugin-image-generation': path.resolve(
+        __dirname,
+        '../topos-plugin-image-generation/src/index.ts',
+      ),
+      '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
+      '@': path.resolve(__dirname, 'src'),
+    },
   },
   test: {
     globals: false,
@@ -16,6 +87,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
       exclude: [
+        // core 与 doctor 的源码经别名进来了，但它们不是本包该测的代码——
+        // 算进来只会让尺子说假话（那两个包各有自己的棘轮）。
+        '../topos-core/**',
+        '../topos-doctor/**',
         'dist/**',
         'bin/**',
         'test/**',
@@ -26,18 +101,6 @@ export default defineConfig({
         'src/index.ts',
         'src/ws.ts',
         'src/run-driver.ts',
-        /*
-         * 自带的样板插件。**它是资产不是源码**：宿主从不 import 它，插件进程在沙箱里
-         * 把它当独立程序起起来，契约是 stdio 上的协议而不是函数签名。
-         *
-         * 与 `topos-core` 排掉 `assets/**` 同一条理由——157 行 0% 的插件正文进来，
-         * 本包从 90% 掉到 85%，跌掉的点里没有一行是本包该测的代码。
-         *
-         * 它并非没被测：`test/plugin-vision-e2e.test.ts` 真把它起起来跑通一次。
-         * 只是那是**另一个进程**，v8 的插桩落在本进程里，天然看不见——排掉它是让尺子
-         * 说实话，不是把没测的说成测了。
-         */
-        'plugins/**',
       ],
       // 棘轮：本次补测后基线是 94.90 / 89.00 / 98.52，门槛设在下方留 1~3 个点冗余。
       // 只允许上调，不允许为了让新代码过关而下调。

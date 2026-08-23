@@ -1,0 +1,91 @@
+/*
+ * 通用呈现描述画出来的那几块。
+ *
+ * **一个颜色字面量都没有**：底、字、边全走 `tokens.css` 里的语义变量与 `--tone`
+ * 通道（档位名由数据给，色值按亮暗两套定义在一处）。插件说得出"哪一档"，
+ * 说不出"哪个色"——那正是这条路能在两套主题下都成立的原因。
+ *
+ * 版式刻意与既有卡片同源：键值表抄专家卡那份 `<dl>`（全 app 唯一"未知字段照样渲染"
+ * 的先例），条目行抄任务清单那一行。装进来的插件因此看起来像这个应用的一部分，
+ * 而不是嵌了一块别人的界面。
+ */
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fields {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(72px, max-content) 1fr;
+  gap: 12px;
+  align-items: baseline;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: hsl(var(--muted) / 0.55);
+}
+
+.field dt {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.5);
+}
+
+.field dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 条目行与任务清单那一行同一套版式：标记留给状态词，标题占满，标签与状态跟在后面。 */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-left: 2px solid transparent;
+  border-radius: 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+
+.item:hover {
+  background: hsl(var(--foreground) / 0.04);
+}
+
+/* 每条自己的色调只落在那一小截竖线上：整行上色，一屏十条就成了噪音。 */
+.item[data-tone] {
+  border-left-color: hsl(var(--tone) / 0.55);
+}
+
+.itemLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.itemState {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+}

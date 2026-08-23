@@ -88,11 +88,27 @@ export const TURN_NOTICE_CODES = {
   rejected: 'topos.turn.rejected',
 } as const;
 
-/** 降级留痕（design D2：日志与遥测都要留痕；遥测那一半在 `model/client.ts`）。 */
+/**
+ * 降级留痕（design D2：日志与遥测都要留痕；遥测那一半在 `model/client.ts`）。
+ *
+ * `history` 是「砍掉一半历史重发」那一次。它与另外两条不是同一量级的事：
+ * 前两条改的是**怎么发**（流式还是整块、带不带缓存字段），它改的是**发什么**。
+ * 少了这一行，一次真实的记忆缺口在会话日志里没有任何痕迹。
+ */
 export const DEGRADATION_NOTICE_CODES = {
   streaming: 'topos.model.stream-degraded',
   cache: 'topos.model.cache-degraded',
+  history: 'topos.model.history-trimmed',
 } as const;
+
+/**
+ * 「这次运行的收场记录没能写进日志」的留痕码。
+ *
+ * 收场记录写失败**不许把终态吞掉**：一个写不进去的日志比界面崩了更没有理由让运行
+ * 永远不结束（见本层「恰好一个终态」那条铁律）。但也不许静默——记账整条消失而
+ * 没有任何痕迹，正是这次增补要治的病本身。
+ */
+export const RUN_SETTLED_FAILED_NOTICE_CODE = 'topos.run.settled-record-failed';
 
 /**
  * 「端点回了一个认不出的终止原因」的日志留痕码。
@@ -140,16 +156,19 @@ export const DEFAULT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   Skill: 'skill',
   ask_user: 'ask',
   /**
-   * 产物三件套。类别说的是**效果**，不是名字：
+   * 产物四件套。类别说的是**效果**，不是名字：
    *
    *  - `artifact_read` 归 `write`，因为它做的事是往工作区里落一个文件——
    *    界面据类别选图标与危险度提示，把它画成一次读取会让"取回覆盖了同名文件"
    *    这种事看起来毫无风险；
-   *  - `artifact_publish` 同理：它把一份内容写进资料库，且写完不可变。
+   *  - `artifact_publish` 同理，而且更重：它既往工作区的交付目录落一个文件，
+   *    又把那份内容写进资料库，且写完不可变；
+   *  - `artifact_draft` 就是一次工作区写入，与 `Write` 同类——只是落点由运行时定。
    *
-   * 不登记的话三者一律落到 `other`，界面上只剩一个通用圆点——而这恰恰是
+   * 不登记的话它们一律落到 `other`，界面上只剩一个通用圆点——而这恰恰是
    * 交付面最该被人一眼认出来的那几行。
    */
+  artifact_draft: 'write',
   artifact_publish: 'write',
   artifact_search: 'search',
   artifact_read: 'write',
@@ -180,6 +199,11 @@ export const DEFAULT_TOOL_KINDS: Readonly<Record<string, ToolKind>> = {
   subagent_start: 'other',
   subagent_ask: 'other',
   subagent_wait: 'other',
+  /**
+   * 列举可派的专家。**归 `read` 而不是跟着上面三个走**：按**效果**归类是这张表的规矩，
+   * 而它只读一份清单，既不起执行分支也不改任何状态。
+   */
+  subagent_experts: 'read',
   /**
    * 流程与黑板。`workflow_load` / `blackboard_read` 是读，`workflow_start` 写出一棵
    * 子树、`blackboard_write` 往共享账上追加一条——按**效果**归类，与名字无关。

@@ -6,6 +6,8 @@ import { URL } from 'node:url';
 import { dispatchControl } from './control.js';
 import { parseEnvelope } from './envelope.js';
 import type { ToposHost } from './host.js';
+import { serveHttp } from './http-face.js';
+import { createTicketBook, type TicketBook } from './ticket.js';
 import { TOKEN_HEADER, TOKEN_QUERY } from './types.js';
 import { tokensEqual } from './token.js';
 import { attachWs, completeHandshake, type WsSocket } from './ws.js';
@@ -14,6 +16,11 @@ export interface ListenOptions {
   readonly host: ToposHost;
   readonly token: string;
   readonly port?: number | undefined;
+  /**
+   * 一次性握手票据的账本。**不给就自己开一本**——不给不等于关掉这条路，
+   * 关掉它就等于逼着页面继续拿长期令牌。
+   */
+  readonly tickets?: TicketBook | undefined;
 }
 
 export interface ListeningHost {
@@ -22,6 +29,11 @@ export interface ListeningHost {
   readonly address: string;
   readonly controlUrl: string;
   readonly agentUrl: string;
+  /**
+   * 签一张只够建**一条** WebSocket 的票。壳与开发服拿它转交给页面，
+   * 页面因此不必、也不再持有长期令牌。
+   */
+  mintTicket(): string;
   close(): Promise<void>;
 }
 
@@ -46,15 +58,25 @@ export function sidecarHello(listening: Pick<ListeningHost, 'port' | 'address' |
 }
 
 export function startListening(options: ListenOptions): Promise<ListeningHost> {
+  const tickets = options.tickets ?? createTicketBook();
   const server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+    /*
+     * **HTTP 面只认长期令牌，一张票据都不认。**
+     *
+     * 票据的定义是"只能用于建立那一条 WebSocket"。让 HTTP 面也吃票据，等于把
+     * 「一次性」改成「一次任意用途」——而这条路上最先撞见的就是一次走错路的
+     * 请求（预取、favicon、开发服的探针）把用户手里那张票烧掉，页面于是连不上，
+     * 且现场看起来像"凭证是错的"。
+     *
+     * 这条路上的凭证持有者只有壳与开发服，它们本来就拿着长期令牌。
+     */
     if (!tokensEqual(options.token, tokenOf(request, url))) {
       response.writeHead(401);
       response.end();
       return;
     }
-    response.writeHead(404);
-    response.end();
+    void serveHttp({ host: options.host, tickets, request, response, url });
   });
 
   const sockets = new Set<Duplex>();
@@ -86,13 +108,27 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
     // `connection` 已经登记过它了：这里再登记一次只会给同一条 socket 挂两组
     // 监听器，白往 MaxListeners 上顶。
     const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-    if (!tokensEqual(options.token, tokenOf(request, url))) {
+    const path = url.pathname;
+    const known = path === '/control' || path === '/agent';
+    const presented = tokenOf(request, url);
+    /*
+     * **长期令牌先判，且判到了就不再往票据那边走。**
+     *
+     * 顺序反过来的后果是长期令牌被当票据兑掉一次——`redeem` 对它当然是不认的，
+     * 但把这两件事的先后写反，读代码的人就有理由以为长期令牌也是一次性的。
+     * 它不是：壳与开发服靠它反复换票，它必须能反复用。
+     *
+     * **票据只在通道对得上时才兑。** `known` 挡在前面是因为兑现是有代价的动作
+     * （兑掉就没了）：一次打到 `/nope` 的请求不该烧掉用户手里那张票，否则页面
+     * 下一步的真连接会莫名其妙地被拒。
+     */
+    const allowed = tokensEqual(options.token, presented) || (known && tickets.redeem(presented));
+    if (!allowed) {
       socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
       socket.destroy();
       return;
     }
-    const path = url.pathname;
-    if (path !== '/control' && path !== '/agent') {
+    if (!known) {
       socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
       socket.destroy();
       return;
@@ -115,7 +151,7 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
         return;
       }
       listening = true;
-      resolve(wrap(server, options.token, bound, sockets));
+      resolve(wrap(server, options.token, bound, sockets, tickets));
     });
     /*
      * **起来之后的错误不能静默丢掉。**
@@ -139,6 +175,7 @@ function wrap(
   token: string,
   bound: AddressInfo,
   sockets: Set<Duplex>,
+  tickets: TicketBook,
 ): ListeningHost {
   return {
     token,
@@ -146,6 +183,7 @@ function wrap(
     address: bound.address,
     controlUrl: `ws://127.0.0.1:${bound.port}/control`,
     agentUrl: `ws://127.0.0.1:${bound.port}/agent`,
+    mintTicket: () => tickets.mint(),
     close: () =>
       new Promise((resolve, reject) => {
         for (const socket of sockets) {

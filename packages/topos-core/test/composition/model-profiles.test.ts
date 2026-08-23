@@ -26,7 +26,7 @@ import {
   type ModelProfileDoc,
 } from '@/composition';
 
-const EMPTY: ModelProfileDoc = { currentId: null, profiles: [], secrets: {} };
+const EMPTY: ModelProfileDoc = { currentId: null, bindings: {}, profiles: [], secrets: {} };
 
 const profile = (id: string, model = 'demo'): ModelProfile => ({
   id,

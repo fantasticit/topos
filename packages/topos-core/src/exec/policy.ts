@@ -33,6 +33,13 @@ export interface ResolveSandboxPolicyInput {
    * 恰恰是最没有理由少检查一遍的路径。
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
+  /**
+   * 可写根内部挖掉的洞（`SandboxExecutionPolicy.deniedWritableRoots`）。
+   *
+   * 同样先 realpath 再词法规范化，且理由更硬：一个**没解析**的禁区可以被
+   * `~/.topos` → 软链 绕过去，而绕过去的现象是"策略里写着禁写、日志照样被删"。
+   */
+  readonly deniedWritableRoots?: readonly string[] | undefined;
   readonly resolver: PathResolver;
   /** 相对路径的基准目录，缺省取进程 cwd。 */
   readonly base?: string | undefined;
@@ -78,6 +85,7 @@ export function resolveSandboxPolicy(input: ResolveSandboxPolicyInput): Resolved
     resolveWorkspaceRoot(root, { resolver: input.resolver, base: input.base });
   const workspaceRoot = resolveRoot(input.workspaceRoot);
   const extra = (input.extraWritableRoots ?? []).map(resolveRoot);
+  const denied = (input.deniedWritableRoots ?? []).map(resolveRoot);
 
   return {
     policy: {
@@ -86,6 +94,7 @@ export function resolveSandboxPolicy(input: ResolveSandboxPolicyInput): Resolved
       // 没声明就**没有这个字段**，而不是一个空数组：空数组读起来像「声明过、只是空的」，
       // 而这两件事在审策略时不是一回事。
       ...(extra.length === 0 ? {} : { extraWritableRoots: extra }),
+      ...(denied.length === 0 ? {} : { deniedWritableRoots: denied }),
       ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
     },
     modeSource: source,

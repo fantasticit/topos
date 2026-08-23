@@ -6,7 +6,10 @@
  * 该约束由 ESLint（no-restricted-imports）与静态扫描测试双重强制。
  */
 export * from './events.js';
+export * from './presentation.js';
 export * from './paths.js';
+export * from './archive-names.js';
+export * from './control-limits.js';
 export * from './requests.js';
 export * from './frames.js';
 export * from './version.js';
@@ -15,3 +18,4 @@ export * from './seq.js';
 export * from './work.js';
 export * from './work-sync.js';
 export * from './subagent.js';
+export * from './member.js';

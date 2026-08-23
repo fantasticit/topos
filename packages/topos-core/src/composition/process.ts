@@ -17,6 +17,7 @@ import type { ModelTransport } from '../model/types.js';
 import {
   createNodePathResolver,
   createNodeProcessRunner,
+  createNodeSandboxHost,
   createNodeWorkspaceFs,
 } from '../node/index.js';
 import { createPreviewSeam, type PreviewProvider, type PreviewSeam } from '../preview/index.js';
@@ -168,6 +169,13 @@ export interface ProcessContext {
    */
   readonly sandbox: SandboxSeam;
   /**
+   * 沙箱后端探测所依据的宿主事实。**它在这里，是因为不止沙箱一个人要它**：
+   * 工具面的写入边界要按 `writableRootsFor` 算可写根，而那个函数要临时区
+   * （`ToolContext.tempDirs`）。同一份事实两处各造一份，就会长出
+   * 「`bash` 写得进 `/tmp` 而 `Write` 写不进」这种没有测试会红的不对称。
+   */
+  readonly sandboxHost: SandboxHost;
+  /**
    * 产物预览接缝。**没有提供方是正常形态**：`preview()` 返回降级结果而不是报错，
    * 界面据「类型 + 名称 + 大小」照常呈现。
    */
@@ -199,9 +207,16 @@ export function createProcessContext(config: ProcessConfig = {}): ProcessContext
   const docs = storage.createDocStore(home);
   const blobs = storage.createBlobStore(path.join(home, BLOBS_DIRNAME));
   const promptFs = selectPromptFileSystem(config.promptFs);
+  /*
+   * **宿主事实在这里落地一次，两个消费者共用**：沙箱后端要它（探测 + 可写根），
+   * 工具面也要它的临时区那一项（`ToolContext.tempDirs`）。各造一份的后果是
+   * 「`bash` 认的临时区」与「`Write` 认的临时区」可以不是同一个，而那种不对称
+   * 不会让任何一条用例变红。
+   */
+  const sandboxHost = config.sandboxHost ?? createNodeSandboxHost();
   const sandbox = selectSandbox({
     selector: config.sandbox,
-    host: config.sandboxHost,
+    host: sandboxHost,
     backends: config.sandboxBackends,
     telemetry: config.sandboxTelemetry,
   });
@@ -252,6 +267,7 @@ export function createProcessContext(config: ProcessConfig = {}): ProcessContext
     runIndex: createRunIndex(docs),
     promptFs,
     sandbox,
+    sandboxHost,
     preview,
     workspaceFs,
     runner,

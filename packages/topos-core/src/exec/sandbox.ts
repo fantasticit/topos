@@ -74,6 +74,26 @@ export interface SandboxExecutionPolicy {
    * 错误的目录，形成绕过。
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
+  /**
+   * **可写根内部挖掉的洞**：即使落在某个可写根之下也不许写。
+   *
+   * 它为一件具体的事而存在：部署方把整个用户主目录放进可写集合之后，`~/.topos`
+   * 也跟着进去了——而那里面躺着会话日志（审计链）、捆绑的 Node、插件产物与明文
+   * 配置。工具面早有一道 `assertRuntimeWriteAccess` 拦着 `Write`/`Edit`，但 `Bash`
+   * 那条路此前只靠"不在可写根里"来拦，一旦父目录被放行就什么都不剩了。
+   *
+   * **这不是"再来一个 extraWritableRoots 的反面"那么简单**——三个后端对它的支持
+   * 并不齐平，因此它的语义写死为「**能挖就挖，挖不动就把整个父根收回**」：
+   *
+   * - Seatbelt：`(deny file-write* (subpath …))` 排在 allow 之后，后写的赢 → 真挖洞；
+   * - bwrap：`--ro-bind` 排在 `--bind` 之后，后绑定的赢 → 真挖洞；
+   * - Landlock：**做不到**。它的规则是授权的并集，给了父目录 rw 就再也收不回来。
+   *   那个后端因此把"内部含禁区"的可写根整个剔除（见 `landlock.ts`）——功能退化，
+   *   但绝不静默地把审计链交出去。
+   *
+   * 每一项同样要「先 realpath 再词法规范化」，理由与 `extraWritableRoots` 一字不差。
+   */
+  readonly deniedWritableRoots?: readonly string[] | undefined;
   /** 只用于遥测归因，**不参与策略生成**（design D2）。 */
   readonly sessionId?: SessionId | undefined;
 }
@@ -196,6 +216,22 @@ export function isConfinedMode(mode: SandboxMode): mode is ConfinedSandboxMode {
 }
 
 /**
+ * 这份策略受不受限——**类型层收窄的那一半**。
+ *
+ * 与 {@link assertConfinedPolicy} 分工明确：那个是**断言**（不受限就抛，且顺带校验
+ * 根已解析），本函数是**谓词**，给的是「那就走另一条路」而不是「出错了」。工具面的
+ * 写入闸要的正是后者：`danger-full-access` 不是错误，它是一条显式分支
+ * （`topos-sandbox` D2），而分支之后要拿 {@link writableRootsFor} 算可写根，那个函数
+ * 在类型上只收受限策略。
+ *
+ * **它只看模式**，与 `isConfinedMode` 一样——「根是不是已解析」由 `assertConfinedPolicy`
+ * 在真正进接缝时验，不在这里重复一遍。
+ */
+export function isConfinedPolicy(policy: SandboxExecutionPolicy): policy is SandboxPolicy {
+  return isConfinedMode(policy.mode);
+}
+
+/**
  * 运行时断言：把一个来路不明的策略收窄成能进 provider 的策略。
  *
  * 类型层已经挡住了 `danger-full-access`，这里再挡一次，因为**策略常常来自 JSON
@@ -218,7 +254,26 @@ export function assertConfinedPolicy(policy: SandboxExecutionPolicy): SandboxPol
     assertResolvedRoot(extra, 'INVALID_WRITABLE_ROOT', '额外可写根');
     assertNotFilesystemRoot(extra);
   }
+  /*
+   * 禁区同等待遇，但**不查"是不是文件系统根"**：`deniedWritableRoots: ['/']` 表达的是
+   * "什么都别写"，那是一句自洽且安全的声明——与放行整盘正好相反，没有理由拦它。
+   */
+  for (const denied of policy.deniedWritableRoots ?? []) {
+    assertResolvedRoot(denied, 'INVALID_WRITABLE_ROOT', '禁写根');
+  }
   return policy as SandboxPolicy;
+}
+
+/**
+ * 一个路径是不是落在某个根之下（含等于）。**词法判定**，因为两边都已经解析过了
+ * （`resolveSandboxPolicy` 保证）——在这里再去碰盘既多余，也违反本模块不碰文件系统的约束。
+ */
+export function isWithinRoot(target: string, root: string): boolean {
+  if (target === root) {
+    return true;
+  }
+  const prefix = root.endsWith(path.sep) ? root : `${root}${path.sep}`;
+  return target.startsWith(prefix);
 }
 
 function assertResolvedRoot(root: string, code: SandboxErrorCode, label: string): void {
@@ -266,8 +321,21 @@ function assertNotFilesystemRoot(root: string): void {
  * 临时区是 D2 明确承认的例外：shell、编译器、打包工具都在那里落中间文件，禁掉等于
  * 什么都跑不了。去重是为了不在授权表里把同一个边界写两遍——重复本身无害，但它会让
  * 「读 argv 就能看清边界」这件事变难。
+ *
+ * ## 命令那条路与文件工具那条路**共用它**
+ *
+ * 此前它只喂给沙箱（`Bash`），而 `Write` / `Edit` 另有一套与模式无关的工作区边界。
+ * 两套判定必然漂移，且漂移的形态是可以直接说出口的：**`Write` 写不进临时区而 `bash`
+ * 能**、**完全访问档下 `bash` 出得去而 `Write` 出不去**。上游把这件事写在它那个同名
+ * 函数的文件头上——一个函数，正是为了让这类不对称在结构上长不出来。
+ *
+ * 入参因此只要「临时区有哪些」这一个宿主事实，不要整个 {@link SandboxHost}：
+ * 工具面拿不到、也不该拿到 `isExecutable` 这种探测能力。
  */
-export function writableRootsFor(policy: SandboxPolicy, host: SandboxHost): readonly string[] {
+export function writableRootsFor(
+  policy: SandboxPolicy,
+  host: Pick<SandboxHost, 'tempDirs'>,
+): readonly string[] {
   const byMode = policy.mode === 'read-only' ? [] : [policy.workspaceRoot, ...host.tempDirs];
   const seen = new Set<string>();
   const roots: string[] = [];
@@ -278,6 +346,23 @@ export function writableRootsFor(policy: SandboxPolicy, host: SandboxHost): read
     }
   }
   return roots;
+}
+
+/**
+ * 这份策略要在可写根里挖掉哪些洞，**只留真正落在可写集合之内的那些**。
+ *
+ * 筛掉够不着的那些不是优化：一条 `(deny file-write* (subpath "/etc"))` 在本来就写不了
+ * `/etc` 的策略里是**噪音**，而策略正文是排障时用肉眼读的东西（`-p` 内联在 argv 上）。
+ * 留一堆恒真的规则，等于让"读 argv 就能看清边界"这件事变难。
+ */
+export function deniedWritableRootsFor(
+  policy: SandboxPolicy,
+  host: Pick<SandboxHost, 'tempDirs'>,
+): readonly string[] {
+  const writable = writableRootsFor(policy, host);
+  return (policy.deniedWritableRoots ?? []).filter((denied) =>
+    writable.some((root) => isWithinRoot(denied, root)),
+  );
 }
 
 function assertArgv(argv: readonly string[]): void {

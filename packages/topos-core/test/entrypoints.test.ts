@@ -67,17 +67,11 @@ const REQUIRED_RUNTIME_EXPORTS = [
   'DEFAULT_TOOL_NAMES',
   'TOOL_ERROR_CODES',
   'ToolConfigError',
-  // artifact / library（交付面：词汇表、纯函数与资料库接口；工具工厂不在其列）
-  'ARTIFACT_KINDS',
-  'ArtifactError',
-  'collectOutputDir',
-  'publishFromWorkspace',
-  'createArtifactLibrary',
-  'DEFAULT_RETENTION_POLICY',
-  'explainLookup',
-  'planRetention',
-  'artifactViewOf',
-  'exportArtifact',
+  /*
+   * **交付面（产物与资料库）已经不在这份名单里了**：它整块搬去了
+   * `@topos/plugin-artifact`。留在 core 的只有协议那一半（`ArtifactView` 等），
+   * 而那是 `REQUIRED_PROTOCOL_EXPORTS` 的事。
+   */
   // preview（接缝与核心自带的唯一提供方；宿主的渲染器一律从外面接进来）
   'createPreviewSeam',
   'createTextExcerptProvider',

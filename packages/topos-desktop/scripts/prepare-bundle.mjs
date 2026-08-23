@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildSidecar, hostTriple, repoRoot } from './build-sidecar.mjs';
+import { buildSidecar, hostTriple, repoRoot, SIDECAR_PACKAGES } from './build-sidecar.mjs';
 
 /** 一步。失败即整条中止——半个包比没有包更糟，它看起来是成功的。 */
 export function step(name, command, args, cwd = repoRoot) {
@@ -30,10 +30,28 @@ export function step(name, command, args, cwd = repoRoot) {
   }
 }
 
-export function prepareBundle(triple = process.env.TOPOS_TARGET_TRIPLE ?? hostTriple()) {
-  step('构建 @topos/core', 'pnpm', ['--filter', '@topos/core', 'build']);
-  step('构建 @topos/host', 'pnpm', ['--filter', '@topos/host', 'build']);
-  step('构建 @topos/app', 'pnpm', ['--filter', '@topos/app', 'build']);
+/**
+ * 构建要进包的每一份产物。
+ *
+ * **要构建谁不在这里列**，而是读 `SIDECAR_PACKAGES`——那是「哪些包要铺进 sidecar」
+ * 的唯一定义处。此前这里手写了三行，而 `@topos/doctor` 只加进了铺包那一侧：
+ * 于是包里装的是上一次手工构建留下的旧 `dist`，**且不报错**（铺包只检查 `dist`
+ * 存不存在，不看新不新）。
+ *
+ * `@topos/app` 单独一行：它不进 sidecar，是 `frontendDist` 指着的那份界面产物——
+ * 两种角色，不该混进同一份清单。
+ *
+ * `run` 可注入是为了让「清单里每一个都构建了」这条**测得到**：真去跑一遍 pnpm
+ * 要几分钟，而这条断言要守的是清单有没有漏，不是构建本身成不成。
+ */
+export function prepareBundle(
+  triple = process.env.TOPOS_TARGET_TRIPLE ?? hostTriple(),
+  run = step,
+) {
+  for (const one of SIDECAR_PACKAGES) {
+    run(`构建 ${one.name}`, 'pnpm', ['--filter', one.name, 'build']);
+  }
+  run('构建 @topos/app', 'pnpm', ['--filter', '@topos/app', 'build']);
   return triple;
 }
 

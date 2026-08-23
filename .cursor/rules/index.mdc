@@ -13,3 +13,4 @@ alwaysApply: true
 @file rules/llm-as-dev.md
 @file rules/llm-as-judge.md
 @file rules/frontend-theming.md
+@file rules/user-facing-copy.md

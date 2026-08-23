@@ -11,11 +11,13 @@
  */
 export type {
   ArtifactPreview,
+  PreviewBlobReader,
   PreviewDegradeReason,
   PreviewDescriptor,
   PreviewInput,
   PreviewOutcome,
   PreviewProvider,
+  PreviewSubject,
 } from './types.js';
 export { PREVIEW_DEGRADE_REASONS } from './types.js';
 

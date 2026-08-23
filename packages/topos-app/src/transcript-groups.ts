@@ -1,0 +1,163 @@
+/**
+ * 转录里**先把行归好堆**的那一层：连着的任务并成一份清单、连着的成员并成一次派活、
+ * 刷屏的同码提示并成一条、挂得上工具行的请求认出来。
+ *
+ * 从 `AppTranscript.tsx` 分出来是行数逼出来的（那份文件贴着 500 行的上限），但这条线
+ * 本来就该在：这里全是**纯函数**——输入是行、输出还是行，一个 JSX 都不产生。分开之后
+ * 它们各自测得动，也不必为了改一条合并规则去翻一整份组件。
+ */
+import type { GuiRow } from './transcript-model.js';
+
+/**
+ * 连着的任务行归到**同一张**任务列表卡。
+ *
+ * 它们本来就是一份清单的若干项，一项一张卡摆在转录里只是把清单拆碎。
+ */
+export function groupTasks(rows: readonly GuiRow[]): readonly (GuiRow | readonly GuiRow[])[] {
+  return groupRuns(rows, 'task');
+}
+
+/**
+ * 连着的成员行归到**同一张团队黑板卡**。
+ *
+ * 与任务列表同一条道理：一轮派出去的几个人是**一次派活**，一人一张卡摆在转录里
+ * 只是把这队人拆碎——而"这队人现在到哪一步了"恰恰只有摆在一起才看得出来。
+ * 黑板的留言接在名册下面，两半都是这一次派活的账。
+ */
+export function groupMembers(
+  rows: readonly (GuiRow | readonly GuiRow[])[],
+): readonly (GuiRow | readonly GuiRow[])[] {
+  const out: (GuiRow | readonly GuiRow[])[] = [];
+  for (const entry of rows) {
+    const row = Array.isArray(entry) ? undefined : (entry as GuiRow);
+    const last = out[out.length - 1];
+    if (row?.kind !== 'member') {
+      out.push(entry);
+      continue;
+    }
+    if (Array.isArray(last) && (last as GuiRow[])[0]?.kind === 'member') {
+      (last as GuiRow[]).push(row);
+    } else {
+      out.push([row]);
+    }
+  }
+  return out;
+}
+
+/** 连着的同类行并成一段。两处分组（任务、成员）本来就是同一件事，别写两遍。 */
+function groupRuns(rows: readonly GuiRow[], kind: string): readonly (GuiRow | readonly GuiRow[])[] {
+  const out: (GuiRow | GuiRow[])[] = [];
+  for (const row of rows) {
+    const last = out[out.length - 1];
+    if (row.kind !== kind) {
+      out.push(row);
+      continue;
+    }
+    if (Array.isArray(last)) {
+      last.push(row);
+    } else {
+      out.push([row]);
+    }
+  }
+  return out;
+}
+
+/** 一条提示给人看的正文。 */
+function bodyOf(row: GuiRow): string {
+  return row.text ?? row.preview ?? '';
+}
+
+/**
+ * 这两条能不能并成一条。
+ *
+ * 同码是必要条件，但**不充分**：`error` 级的两条同码提示往往是两件不同的事
+ * （同一个 code 配不同的正文），并掉之后只留最后一条，第一条的正文彻底消失，
+ * 屏幕上没有任何痕迹说它发生过。
+ *
+ * 重试那种刷屏正相反：正文只差一个次数（第 1 次 / 第 2 次），逐条画出来两条就
+ * 占满整屏。所以按级别分：`error` 要一字不差才合并，其余同码即合并。
+ */
+function mergeable(head: GuiRow, row: GuiRow): boolean {
+  if (head.name !== row.name) {
+    return false;
+  }
+  const grave = head.status === 'error' || row.status === 'error';
+  return !grave || bodyOf(head) === bodyOf(row);
+}
+
+/**
+ * 连着的**同码同正文**提示合并成一条，只留最后那一条 + 一个次数。
+ *
+ * 一次网络抖动会连发好几条 `MODEL_RETRY`（第 1 次、第 2 次、第 3 次……）。逐条画出来
+ * 的话，两条就占满整屏，正文被挤没了——实测截图就是这个样子。重试的信息量是
+ * "它在重试、试了几次"，不是"这里有三段几乎一样的话"。
+ *
+ * **只合并连着的**：中间隔了正文的两段属于两段对话，合起来会把时序抹平。
+ * **留最后一条**：用户要知道它现在到哪一步了，不是它从哪一步开始的。
+ */
+export function mergeNotices(
+  rows: readonly (GuiRow | readonly GuiRow[])[],
+): readonly (GuiRow | readonly GuiRow[])[] {
+  const out: (GuiRow | readonly GuiRow[])[] = [];
+  let run: GuiRow[] = [];
+  const flush = (): void => {
+    if (run.length === 0) {
+      return;
+    }
+    const last = run[run.length - 1] as GuiRow;
+    out.push(run.length === 1 ? last : { ...last, repeats: run.length });
+    run = [];
+  };
+  for (const entry of rows) {
+    const row = Array.isArray(entry) ? undefined : (entry as GuiRow);
+    if (row?.kind === 'notice' && row.name !== undefined) {
+      const head = run[0] as GuiRow | undefined;
+      if (head !== undefined && !mergeable(head, row)) {
+        flush();
+      }
+      run.push(row);
+      continue;
+    }
+    flush();
+    out.push(entry);
+  }
+  flush();
+  return out;
+}
+
+/**
+ * 挂得上工具行的那些请求。
+ *
+ * **只有审批挂得上**：协议里 `InputRequest` 根本没有 `callId`（`protocol/requests.ts`），
+ * 一次 `ask_user` 的提问按设计就是转录里独立的一行。
+ *
+ * 还要求那一行**真的在屏幕上**——`tool.started` 之后尚无输出的工具行会被
+ * `surfaceRows` 滤掉，往一个不存在的宿主上挂，请求就整个消失了。
+ */
+export function nestedRequestIds(rows: readonly GuiRow[]): ReadonlySet<string> {
+  const visibleCalls = new Set(
+    rows
+      .filter(
+        (row): row is GuiRow & { callId: string } =>
+          row.kind === 'tool' && row.callId !== undefined,
+      )
+      .map((row) => row.callId),
+  );
+  return new Set(
+    rows
+      .filter((row) => row.kind === 'request' && row.callId !== undefined)
+      .filter((row) => visibleCalls.has(row.callId as string))
+      .map((row) => row.id),
+  );
+}
+
+/**
+ * 这一行**只是来带耗时的**，本身没有话说。
+ *
+ * 顺利收场的 `run.finished` 就长这样：它被 `rowHasSurface` 留了下来（整段的墙钟只有
+ * 它说得出），但正文是空的。放它进正文区会画出一条只有图标、没有字的提示行——那正是
+ * 从前把它整个滤掉的原因。耗时由块尾那一格统一摆，这一行到此为止。
+ */
+export function isDurationOnly(row: GuiRow): boolean {
+  return row.durationMs !== undefined && row.kind === 'notice' && bodyOf(row) === '';
+}

@@ -47,6 +47,48 @@ describe('斜杠清单', () => {
   });
 });
 
+/**
+ * 团队这一分区**与上面两类语义不同**：技能与专家被选中时插一段 `@skill{x}` 文本，
+ * 团队被选中时发一次 `team.select`。因此消费端必须分得清它是哪一类——`kind` 就是
+ * 那条分界线，这几条钉的正是它。
+ */
+describe('斜杠清单里的团队', () => {
+  const teams = [
+    { id: 'review', builtin: false },
+    { id: 'research-brief', builtin: true },
+  ];
+
+  it('工作区自己登记的与包自带的都列得出来，且都标着 team', () => {
+    const picks = slashPicks({ skills, experts, teams, needle: '' });
+    const listed = picks.filter((item) => item.kind === 'team');
+    expect(listed.map((item) => item.id)).toEqual(['review', 'research-brief']);
+  });
+
+  it('排在技能与专家之后——清单的显示顺序与键盘步进的下标必须是同一个顺序', () => {
+    const picks = slashPicks({ skills, experts, teams, needle: '' });
+    const kinds = picks.map((item) => item.kind);
+    expect(kinds).toEqual(['skill', 'skill', 'expert', 'team', 'team']);
+  });
+
+  it('包自带的那几个带着一句说明，工作区自己登记的不带——清单里要分得出来', () => {
+    const picks = slashPicks({ skills, experts, teams, needle: '' });
+    const own = picks.find((item) => item.id === 'review');
+    const packaged = picks.find((item) => item.id === 'research-brief');
+    expect(own?.summary).toBe('');
+    expect(packaged?.summary).not.toBe('');
+  });
+
+  it('按针过滤，和技能专家同一套', () => {
+    const picks = slashPicks({ skills, experts, teams, needle: 'brief' });
+    expect(picks.map((item) => item.id)).toEqual(['research-brief']);
+  });
+
+  it('一个团队都没有时这一分区整个不出现，不摆一行空的', () => {
+    const picks = slashPicks({ skills, experts, teams: [], needle: '' });
+    expect(picks.some((item) => item.kind === 'team')).toBe(false);
+  });
+});
+
 describe('键盘步进', () => {
   it('到头不再往外走', () => {
     expect(stepActive(0, 3, -1)).toBe(0);

@@ -1,42 +1,28 @@
+/*
+ * 黑板现在是**转录里的一张卡**，不是一整块抽屉页面。
+ *
+ * 因此没有了左边那条 200px 的话题筛选栏（它连同 `min-height` 一起去掉了）：一张
+ * 内联卡不该在对话流里先占出小半屏空白，而"按主题过滤"在一次派活只有几条结论时
+ * 是个多余的动作。归组改成竖着排的小标题段（`.topicGroup`）。
+ */
 .board {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 16px;
-  min-height: 240px;
-}
-
-.topics {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-right: 12px;
-  border-right: 1px solid hsl(var(--border));
+  gap: 12px;
 }
 
-.topic,
-.topicActive {
-  display: block;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: transparent;
-  color: hsl(var(--foreground));
-  text-align: left;
-  cursor: pointer;
+/* 一组留言：抬头写"谁写的"，下面是他的结论。 */
+.topicGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.topicActive {
-  background: hsl(var(--muted));
-}
-
-.topic:global(.ant-btn),
-.topicActive:global(.ant-btn),
-.topic:global(.ant-btn):hover,
-.topicActive:global(.ant-btn):hover {
-  justify-content: flex-start;
-  height: auto;
-  border-width: var(--ant-btn-border-width);
-  border-style: var(--ant-btn-border-style);
+.topicHead {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: hsl(var(--subtle));
 }
 
 .entries {
@@ -64,7 +50,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--subtle));
 }
 
@@ -80,36 +66,116 @@
   color: hsl(var(--tone));
 }
 
+/*
+ * **撑不下就省略号，不许断行。**
+ *
+ * `.meta` 是 flex，子项缺省 `min-width: auto`——于是一个长标识
+ * （`competitive-analyst`）会把自己劈成两行，把整张卡顶高，还连带把右边那枚状态
+ * 徽章挤成竖排的两个字（实测「运行中」竖成了三行）。
+ *
+ * `min-width: 0` 是让 flex 子项**可以被压到比内容窄**的那一句，缺了它
+ * `text-overflow` 永远不会触发。
+ */
 .expertName {
+  min-width: 0;
+  overflow: hidden;
   font-weight: 600;
   color: hsl(var(--tone));
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* 话题 / 状态那枚徽标：靠右，弱底，永远不抢名字。 */
+/*
+ * 成员那一行里的「用的是谁的本事」：跟在名字后面，比名字弱一档。
+ *
+ * 不与名字同色——同色两块字会读成一个长名字，而它们回答的是两个问题
+ * （团里的哪个位置 / 这个位置上用的是谁的本事）。
+ */
+.expertRole {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  color: hsl(var(--subtle));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * 话题 / 状态那枚徽标：靠右，弱底，永远不抢名字。
+ *
+ * `flex-shrink: 0` 与 `nowrap` 两句缺一不可：名字长的时候这枚徽标会被一路压扁，
+ * 「运行中」三个字竖成三行——而它恰恰是这张卡上最该一眼读到的东西。
+ * 该让步的是名字（上面那两格已经改成省略号），不是状态。
+ */
 .topicTag {
+  flex-shrink: 0;
   margin-left: auto;
+  white-space: nowrap;
   padding: 1px 8px;
   border-radius: 999px;
   background: hsl(var(--foreground) / 0.06);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.6);
+}
+
+/*
+ * **收场原因**：跑砸 / 被叫停时那一句给人读的话。它不是结论，是事故说明——与下面那块
+ * 结论共用一种字的话，一张跑砸的卡和一张干完的卡在视觉上没有分界，而这一句恰恰是整张
+ * 卡上唯一必须被读到的内容。一块底加一条竖线把它拎出来；`pre-wrap` 是因为原因可能带
+ * 换行（异常消息、叫停者写的几句话）。
+ */
+.reason {
+  margin: 8px 0 0;
+  padding: 6px 9px;
+  border-left: 2px solid hsl(var(--foreground) / 0.2);
+  border-radius: 0 6px 6px 0;
+  background: hsl(var(--foreground) / 0.05);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.85);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 跑砸那一档换成玫瑰。**只对 `failed` 生效**：被叫停不是一次失败，把它也染红等于把
+ * 用户自己按下的停止报成故障——协议把 `interrupted` / `cancelled` 与 `failed` 分开
+ * 正是为了这件事。色值只出档位名，亮暗两套在 tokens.css 里
+ * （rules/frontend-theming.md：颜色不进组件）。
+ */
+.expert[data-member-status='failed'] .reason {
+  border-left-color: hsl(var(--tone-rose) / 0.55);
+  background: hsl(var(--tone-rose) / 0.08);
 }
 
 .content {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
 /*
- * 专家段：黑板上面那一截"人"。**横跨整块看板**——它此前是网格的第一个子元素，
- * 于是被塞进左边那 200px 的话题栏里，一行任务描述被挤成一竖条。
+ * 名册：**一个人时占满整行，两个人各一半，再多就按宽度铺、铺不下换行。**
+ *
+ * 关键只在 `auto-fit` 这一个词（原来是 `auto-fill`）。两者算轨道数的方式一样，
+ * 差别在**空轨道怎么处理**：
+ *
+ *  - `auto-fill` 把算得出来的空轨道**留着**——一千像素宽的容器铺得下四列，就真的
+ *    摆四列。于是一个人的团队只占最左边那 240px，右边空出四分之三；两个人挤在
+ *    左半边，右边照样空着。屏幕越宽越难看。
+ *  - `auto-fit` 把空轨道**折叠掉**，剩下的列平分整行。一个人 → 一列全宽；
+ *    两个人 → 两列各半；三个人 → 三列各三分之一；放不下的自然掉到下一行。
+ *
+ * 所以这三条不必写成三段 `[data-board-members='1']` 之类的选择器——那种写法要为
+ * 每个数字各写一条，而第四个人一来就漏。列数交给网格自己算，人数变了不用改样式。
+ *
+ * `minmax` 的下界 240px 是"一张卡最窄能有多窄"：低于它名字与状态徽章就开始打架
+ * （那正是上面 `.expertName` 那段省略号在治的事）。窄窗口下它保证换行而不是压扁。
  */
 .roster {
-  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px;
   padding-block-end: 4px;
 }
@@ -118,6 +184,7 @@
  * 左边那条永远是 2px，回来了的时候是灰的。宽度不随状态变，卡片内容就不会横向抖。
  */
 .expert {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -133,33 +200,99 @@
  *
  * 走**边框**而不是绝对定位的伪元素——伪元素是一条直条，到了 12px 圆角那两头就露出
  * 底色，看起来像贴歪了一条胶带；边框会沿着圆角包过去。
+ *
+ * 它此前还带着一段左边框呼吸的动画，现在换成了下面那条绕整圈的彩带（`.flow`）：
+ * 一条只在左边闪的带子与"已完成"的灰带只差一个颜色，扫一眼分不出来。
+ * 这一句留下来当**静态标识**，理由见 `.flow` 那段的最后一节。
  */
-.expert[data-expert-status='running'] {
+.expert[data-member-status='running'] {
   border-left-color: hsl(var(--tone));
-  animation: edge-pulse 2.2s ease-in-out infinite;
 }
 
-/* 收尾的两档分得开：回来了是绿的，炸了是红的。 */
-.expert[data-expert-status='completed'] .topicTag,
-.expert[data-expert-status='done'] .topicTag {
+/*
+ * **一条彩带沿整圈边框匀速流转**（下 → 左 → 上 → 右）。
+ *
+ * ## 为什么用 SVG 的 dash，而不是转一个 conic 渐变
+ *
+ * conic 按**角度**均匀，而这张卡是扁的：从中心看出去，上下两条长边占掉了绝大部分
+ * 角度，左右两条短边只占一点点。于是光带会黏在底边、在左右边一闪而过——实拍验证过，
+ * 那不是"沿边框跑"。`stroke-dashoffset` 走的是**路径长度**，天生匀速。
+ *
+ * `pathLength="100"`（写在标签上）把周长归一化成 100，所以 `16 84` 的意思是
+ * "16% 的周长是亮的"——一行里宽窄不同的卡，光带的比例与转一圈的时间都一致。
+ *
+ * ## 方向
+ *
+ * `stroke-dashoffset` 往**负**走 = 顺着 `rect` 的路径方向 = 下 → 左 → 上 → 右。
+ * 往正走是反的，两者只差一个符号，改之前先想清楚要哪个。
+ *
+ * ## 它是增强，不是唯一信源
+ *
+ * 上面那条 `border-left-color` 留着：`prefers-reduced-motion` 下这段动画整个不播
+ * （见文件末尾那一档），那时"这里还在跑"就只剩那条静态色带说得出来。
+ */
+.flow {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.flow rect {
+  /* 内缩 1px：描边居中在路径上，正好盖住 1px 的边框而不溢出圆角外沿。 */
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 11px;
+  fill: none;
+  stroke: hsl(var(--tone));
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 16 84;
+  animation: ribbon-flow 2.4s linear infinite;
+}
+
+@keyframes ribbon-flow {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+/*
+ * 收尾的几档分得开：回来了是绿的，跑砸 / 被叫停 / 被打断是红的。
+ *
+ * 只写成员这一套：子代理不进名册（它有自己那张过程卡），而成员这一侧真实存在
+ * 子代理没有的候选状态（见 `@topos/core/protocol` 的 `member.ts`）。
+ */
+.expert[data-member-status='completed'] .topicTag,
+.expert[data-member-status='done'] .topicTag {
   background: hsl(var(--tone-green) / 0.14);
   color: hsl(var(--tone-green));
 }
 
-.expert[data-expert-status='failed'] .topicTag,
-.expert[data-expert-status='interrupted'] .topicTag {
+.expert[data-member-status='failed'] .topicTag,
+.expert[data-member-status='interrupted'] .topicTag,
+.expert[data-member-status='cancelled'] .topicTag {
   background: hsl(var(--tone-rose) / 0.14);
   color: hsl(var(--tone-rose));
 }
 
-.expert[data-expert-status='running'] .topicTag {
+.expert[data-member-status='running'] .topicTag {
   background: hsl(var(--tone-blue) / 0.14);
   color: hsl(var(--tone-blue));
 }
 
-/* keyframes 必须定义在本文件里：CSS Modules 会把引用处的名字局部化（见 process-card）。 */
-@keyframes edge-pulse {
-  50% {
-    border-left-color: hsl(var(--tone) / 0.28);
+/*
+ * **不喜欢动效的人，边框就静止。**
+ *
+ * 只停动画、不撤那条彩带：撤掉的话运行中与已完成两张卡的差别就只剩左边一条
+ * 色带的颜色，而那正是这条动效当初要解决的"扫一眼分不出来"。停在原地的彩带
+ * 仍然是一眼看得见的记号。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .flow rect {
+    animation: none;
   }
 }

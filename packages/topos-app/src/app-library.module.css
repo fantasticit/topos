@@ -1,6 +1,12 @@
+/*
+ * **与插件页同一个边距**：两页都靠外层 `.body`（`app-shell.module.css`，
+ * `32px 40px 24px`）定内边距，这里不再自己套一层。
+ *
+ * 从前这里有 `max-width: 960px; margin: 0 auto`——于是宽屏上资料库缩在中间一条，
+ * 而隔壁插件页是撑满的，两页并排看像是两个产品。表格本来就想要宽：多出来的横向
+ * 空间直接变成文件名那一列的可读长度（此前长路径被截成 `…/xmlns/1.0/ed3.js.`）。
+ */
 .page {
-  max-width: 960px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -25,6 +31,23 @@
   opacity: 0.55;
 }
 
+.name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+/*
+ * 「交付目录里已没有」这一句。用 amber 而不是 danger：这不是一次失败，
+ * 是一条事实——他自己删掉了那个文件，而资料库里的那一份仍然取得回。
+ */
+.gone {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: hsl(var(--tone-amber));
+}
+
 .table :global(tr[data-library-id]) {
   cursor: pointer;
   transition: background-color var(--motion);
@@ -37,4 +60,10 @@
 .page iframe,
 .page pre {
   max-width: 100%;
+}
+
+/* 目录那枚小图标：跟名字同一行、弱一档，别抢名字本身。 */
+.dirIcon {
+  flex-shrink: 0;
+  color: hsl(var(--subtle));
 }

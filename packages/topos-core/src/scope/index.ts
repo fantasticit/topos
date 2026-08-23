@@ -13,4 +13,5 @@ export * from './errors.js';
 export * from './paths.js';
 export * from './home.js';
 export * from './workspace.js';
+export * from './runtime-access.js';
 export * from './session.js';

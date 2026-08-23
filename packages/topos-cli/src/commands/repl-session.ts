@@ -18,6 +18,7 @@ import { listWorkspaceIds } from '@topos/core';
 import type {
   BoundaryGuard,
   ModelTransport,
+  PluginTrustPrompt,
   ProcessContext,
   SessionContext,
   WorkspaceContext,
@@ -30,11 +31,13 @@ import type { EnvTable } from './config.js';
 import { loadSettings, resolveHome } from './settings.js';
 import type { RunConnection } from './run.js';
 import {
+  bootCliKernelPlugins,
   createTurnRunBody,
   endpointTransport,
   openProcess,
   openSession,
   openWorkspace,
+  type CliKernelPluginContributions,
 } from './runtime.js';
 import { serveRun } from './serve.js';
 import { SELECTION_DOC_KEY } from './ws.js';
@@ -46,6 +49,16 @@ export interface ReplSessionDeps extends ReplSessionOptions {
   readonly boundary?: BoundaryGuard | undefined;
   /** 用户主目录（引导文件的落点）。**测试注入的就是它**，生产取 `os.homedir()`。 */
   readonly homedir?: string;
+  /**
+   * 内核级插件的确认通道。**测试注入的就是它**；生产在标准输入是终端时接一条
+   * 真的终端问答，不是终端就一条都不给（拒绝是默认）。
+   *
+   * 与一次性模式同一条时序：**问在界面挂起之前**——`replMode` 先 `openSession`
+   * 再 `mountReplUi`，而这一遭就在 `openSession` 里。
+   */
+  readonly pluginTrust?: PluginTrustPrompt | undefined;
+  /** 插件加载留痕的去处。缺省写标准错误；**测试注入的就是它**。 */
+  readonly onPluginNotice?: ((line: string) => void) | undefined;
 }
 
 interface Counters {
@@ -55,7 +68,12 @@ interface Counters {
   workspacesOpened: number;
 }
 
-/** 工作区根必须先存在，理由与一次性模式相同（见 `runtime.ts` 的长注释）。 */
+/**
+ * 工作区根必须先存在，理由与一次性模式相同（见 `runtime.ts` 的长注释）。
+ *
+ * 建的是 `scope.root`——**子进程的工作目录就是它**。`scope.paths.files` 只在没给
+ * 自定义根时才是同一个目录，而工作空间的根登记在 `config.json` 里、随时可以在别处。
+ */
 async function openWorkspaceAt(
   runtime: ProcessContext,
   userId: string,
@@ -63,8 +81,42 @@ async function openWorkspaceAt(
   createIfMissing: boolean,
 ): Promise<WorkspaceContext> {
   const workspace = await openWorkspace(runtime, { userId, workspaceId, createIfMissing });
-  await mkdir(workspace.scope.paths.files, { recursive: true });
+  await mkdir(workspace.scope.root, { recursive: true });
   return workspace;
+}
+
+/**
+ * 进程层 + 这台机器上装着的内核插件贡献的工具与专家。**一起给**。
+ *
+ * 合成一个函数不是为了少写一行：插件**按进程装一次**（`import()` 的模块表按 URL
+ * 缓存，而 `activate` 里那些注册大多重名即抛——装第二次的现象是所有插件集体
+ * 加载失败，而它们其实都好好的），而持续会话的进程层也只在这里开一次。
+ * 分两处的话，"开了进程却没装插件"是一次**不响的失败**：模型的工具表里少几条，
+ * 它不报错，只会如实回答"我做不到"。
+ *
+ * 时序上它也必须在这里：**问在界面挂起之前**——`replMode` 先 `openSession`
+ * 再 `mountReplUi`，一条终端问答与 ink 抢同一个屏幕是最费劲的那类现象。
+ */
+async function openReplRuntime(
+  deps: ReplSessionDeps,
+  env: EnvTable,
+  transport: ModelTransport | undefined,
+): Promise<{
+  readonly runtime: ProcessContext;
+  /** 工具与专家两样一起交出来：只接一半的现象是**不响**（插件页上有它，模型手上没有）。 */
+  readonly plugins: CliKernelPluginContributions;
+}> {
+  const runtime = openProcess({
+    home: resolveHome(env, { homedir: deps.homedir }),
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+    env,
+    ...(transport === undefined ? {} : { modelTransport: transport }),
+  });
+  const plugins = await bootCliKernelPlugins(runtime, {
+    ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
+    ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
+  });
+  return { runtime, plugins };
 }
 
 export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSession> {
@@ -76,12 +128,7 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
     (config.endpoint === undefined
       ? undefined
       : endpointTransport(config.endpoint, config.fillUsage));
-  const runtime = openProcess({
-    home: resolveHome(env, { homedir: deps.homedir }),
-    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
-    env,
-    ...(transport === undefined ? {} : { modelTransport: transport }),
-  });
+  const { runtime, plugins } = await openReplRuntime(deps, env, transport);
   const counters: Counters = {
     runsOpened: 0,
     runsReleased: 0,
@@ -132,6 +179,8 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
           prompt: spec.prompt,
           sandboxMode: config.sandboxMode,
           env,
+          pluginTools: plugins.tools,
+          pluginExperts: plugins.experts,
           requiredEnforcement: config.requiredEnforcement,
           maxTurns: spec.maxTurns,
           ...(deps.now === undefined ? {} : { now: deps.now }),

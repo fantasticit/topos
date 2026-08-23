@@ -3,7 +3,59 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    alias: { '@': path.resolve(__dirname, 'src') },
+    /*
+     * **`@topos/core` 指到它的 `src`，不是 `dist`。**
+     *
+     * 不指的话，`@topos/core` 经 `node_modules` 的软链解析到包的 `exports`，也就是
+     * 编译产物。后果实测过：在 core 的 `src` 里把一处判定改坏，本包的用例**全绿**
+     * ——整个测试面可以建立在一个过期的 core 构建上，而本仓没有 CI，本地钩子是唯一门禁。
+     *
+     * 这与桌面端"选不到团队"是同一个病根的两个面：那边是应用起了一份旧的铺包，
+     * 这边是用例读了一份旧的 `dist`。两处都不报错。
+     *
+     * **子路径必须排在前面**：别名按「完全相等或前缀 + `/`」匹配，`@topos/core`
+     * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
+     */
+    alias: {
+      '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
+      /*
+       * 扩展入口。**本包自己不引它**，是 `@topos/plugin-workflow` 引的——而插件的源码
+       * 经下面那条别名进了本包的模块图，于是它的依赖也得在这里解析得开。
+       * 漏一条的现象是整个 suite 加载失败，与用例本身无关。
+       */
+      '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
+      '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
+      '@topos/core/deploy': path.resolve(__dirname, '../topos-core/src/node/deploy.ts'),
+      '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
+      // 同一条规矩、同一个陷阱：`@topos/doctor/node` 必须排在 `@topos/doctor` 前面。
+      '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),
+      '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
+      // 随仓预制的专家包：资产 + 一个读取函数，同样指到 src（理由与上面一条同）。
+      '@topos/experts': path.resolve(__dirname, '../topos-experts/src/index.ts'),
+      // 插件同理，且同一个陷阱：`/node` 子入口必须排在裸包名前面。
+      '@topos/plugin-workflow/node': path.resolve(
+        __dirname,
+        '../topos-plugin-workflow/src/node/index.ts',
+      ),
+      '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
+      '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
+      '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
+      '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
+      '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
+      '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
+      '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
+      '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
+      '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
+      '@topos/plugin-image-understanding': path.resolve(
+        __dirname,
+        '../topos-plugin-image-understanding/src/index.ts',
+      ),
+      '@topos/plugin-image-generation': path.resolve(
+        __dirname,
+        '../topos-plugin-image-generation/src/index.ts',
+      ),
+      '@': path.resolve(__dirname, 'src'),
+    },
   },
   esbuild: { jsx: 'automatic' },
   test: {
@@ -23,6 +75,10 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
       exclude: [
+        // core 与 doctor 的源码经别名进来了，但它们不是本包该测的代码——
+        // 算进来只会让尺子说假话（那两个包各有自己的棘轮）。
+        '../topos-core/**',
+        '../topos-doctor/**',
         'dist/**',
         'bin/**',
         'test/**',

@@ -87,6 +87,7 @@ export type {
   CacheAssembler,
   CacheAssemblerOptions,
   CacheAssemblyInput,
+  CacheBaseline,
   CacheTelemetryInput,
 } from './cache.js';
 export {
@@ -95,6 +96,19 @@ export {
   checkAppendOnly,
   createCacheAssembler,
 } from './cache.js';
+
+/**
+ * 限流闸。**造它的是部署方**：额度只写在各家端点的文档里，本包不猜也不内置
+ * （与 `AgentContextConfig.limitTokens` 同一条裁决）。它必须能从桶里拿到，
+ * 否则宿主没有办法造出那**一个**要被父子代理共用的实例。
+ */
+export type {
+  ModelRateLimiter,
+  ModelRateLimiterOptions,
+  RateLimitAcquireOptions,
+  RateLimitQueueInfo,
+} from './rate-limit.js';
+export { DEFAULT_RATE_LIMIT_WINDOW_MS, createModelRateLimiter } from './rate-limit.js';
 
 export type {
   ModelCallOptions,

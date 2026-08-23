@@ -163,9 +163,24 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 「工作项的增量同步帧与焦点帧」（test/protocol/work-events.test.ts）推到 8，
     // 「子代理的开始 / 状态变更 / 报告三类事件」（test/protocol/subagent-events.test.ts）推到 9，
     // 「工作项视图带上豁免标记」（test/protocol/work-waiver.test.ts）推到 10，
-    // 「模型正在生成工具入参」（`tool.pending`，test/model/tool-input-silence.test.ts）推到 11。
+    // 「模型正在生成工具入参」（`tool.pending`，test/model/tool-input-silence.test.ts）推到 11，
+    // 「团队成员的开始 / 状态变更 / 报告三类事件」（test/protocol/member-events.test.ts）推到 12，
+    // 「一次中止是谁掐的」（`run.finished.interruptedBy`，test/loop/interrupt-reason.test.ts）推到 13。
+    // 「让已经发生过的事实留在盘上」——新会话事件 `run.settled` 加上
+    // `subagent.report.expert` 与 `tool.result.code` 两个可选字段，推到 14
+    // （类型层面的性质在 test/session/run-settled.test.ts，真跑一次运行看它有没有
+    // 落盘在 test/loop/run-settled.test.ts；`topos-observability`）。
+    // 「团队成员落终态之后把团长叫醒」——新会话事件 `member.wakeup`，推到 15
+    // （类型与投影的性质在 test/session/log.test.ts 与 test/observability/replay.test.ts，
+    // 真跑一次运行看它有没有落盘、且正文与进模型的那段逐字相同在
+    // test/composition/member-lifecycle.test.ts；`topos-team-lifecycle`）。
+    // 「能力块自带事件的信封」——新会话事件 `extension`，推到 16
+    // （类型、投影与降级的性质在 test/session/model-visible.test.ts 与
+    // test/session/extension-escape-hatch.test.ts，线上那一侧在
+    // test/protocol/extension-events.test.ts；`topos-pluggable-core`）。
+    // **这是最后一次为"新增一种会话事件"抬次版本**：此后能力块的事件全走这个信封。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
-    expect(PROTOCOL_MINOR_VERSION).toBe(11);
+    expect(PROTOCOL_MINOR_VERSION).toBe(16);
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });

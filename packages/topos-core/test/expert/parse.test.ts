@@ -28,19 +28,19 @@ const FULL = JSON.stringify({
   name: 'researcher',
   description: '只查不改的调研专家',
   tools: ['Read', 'Glob', 'Grep'],
-  promptSections: ['research-discipline'],
+  optionalTools: ['Skill'],
   tier: 'fast',
   mode: 'read-only',
 });
 
 describe('专家配置解析', () => {
-  it('四项声明（工具面 / 提示词分节 / 模型档位 / 文件效果模式）都读得出来', () => {
+  it('三项声明（工具面 / 模型档位 / 文件效果模式）都读得出来', () => {
     const config = parseExpertConfig(FULL, 'researcher');
 
     expect(config.name).toBe('researcher');
     expect(config.description).toBe('只查不改的调研专家');
     expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
-    expect(config.promptSections).toEqual(['research-discipline']);
+    expect(config.optionalTools).toEqual(['Skill']);
     expect(config.tier).toBe('fast');
     expect(config.mode).toBe('read-only');
   });
@@ -54,7 +54,8 @@ describe('专家配置解析', () => {
 
     expect(config.mode).toBeUndefined();
     expect(config.tier).toBeUndefined();
-    expect(config.promptSections).toBeUndefined();
+    // 可选栏缺席就是缺席，不长出一个空表——空表与缺席在往返里必须分得开。
+    expect(config.optionalTools).toBeUndefined();
     expect(config.tools).toEqual([]);
   });
 
@@ -107,11 +108,6 @@ describe('配置损坏一律显式报错', () => {
         code: 'expert-invalid',
       },
       {
-        why: 'promptSections 元素不是合法分节 id',
-        text: JSON.stringify({ name: 'x', description: 'd', tools: [], promptSections: ['../a'] }),
-        code: 'expert-invalid',
-      },
-      {
         why: 'tier 类型不对',
         text: JSON.stringify({ name: 'x', description: 'd', tools: [], tier: 3 }),
         code: 'expert-invalid',
@@ -124,6 +120,21 @@ describe('配置损坏一律显式报错', () => {
       {
         why: '文件名与配置里的 name 不一致',
         text: JSON.stringify({ name: 'writer', description: 'd', tools: [] }),
+        code: 'expert-invalid',
+      },
+      {
+        why: 'optionalTools 类型不对',
+        text: JSON.stringify({ name: 'x', description: 'd', tools: [], optionalTools: 'Skill' }),
+        code: 'expert-invalid',
+      },
+      {
+        why: '同一个工具既写进 tools 又写进 optionalTools',
+        text: JSON.stringify({
+          name: 'x',
+          description: 'd',
+          tools: ['Read'],
+          optionalTools: ['Read'],
+        }),
         code: 'expert-invalid',
       },
       {

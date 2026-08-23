@@ -30,6 +30,7 @@ import {
 } from '@/composition/index';
 import type { ConfinedArgv, SandboxSeam } from '@/exec/index';
 import type { PreviewProvider } from '@/preview';
+import type { PromptDirectory } from '@/prompt/watch';
 import type { AgentEvent } from '@/protocol/events';
 import type { SessionEvent } from '@/session/types';
 import type { ProcessRunner, ProcessRunResult } from '@/tools/ports';
@@ -97,6 +98,12 @@ export interface AgentFixtureOptions {
   readonly enforcement?: 'full' | 'partial';
   /** 预览提供方。**缺省一个都不接**——那正是生产的缺省形态（降级可用）。 */
   readonly previewProviders?: readonly PreviewProvider[];
+  /**
+   * 追加的提示词目录。**缺省一个都不加**：core 自带的 `prompts/` 里没有人格节，
+   * 那一节住在宿主（`topos-host/prompts/05-persona.md`）。要证明"专家正文换掉了
+   * 人格节"，就得先有一台装了人格节的宿主，因此这个口子必须存在。
+   */
+  readonly promptDirs?: readonly PromptDirectory[];
 }
 
 export async function makeAgentFixture(options: AgentFixtureOptions): Promise<AgentFixture> {
@@ -118,7 +125,11 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
       ? {}
       : { previewProviders: options.previewProviders }),
   });
-  const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
+  const workspace = await openWorkspaceContext(runtime, {
+    userId: 'u1',
+    workspaceId: 'w1',
+    ...(options.promptDirs === undefined ? {} : { promptDirs: options.promptDirs }),
+  });
   const session = openSessionContext(workspace, { sessionId: options.sessionId ?? 's1' });
   const run = beginRun(session, { runId: options.runId ?? 'r1' });
   fs.mkdirSync(workspace.scope.root, { recursive: true });

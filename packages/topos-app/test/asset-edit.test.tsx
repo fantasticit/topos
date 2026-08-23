@@ -9,7 +9,7 @@
  * 内置技能 = 在当前工作区里建一份同名的覆盖它。不说清的话，用户以为自己改的是
  * 全局那份，换个工作区回头发现改动"没了"。
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -118,12 +118,12 @@ describe('连接器页上的资产编辑', () => {
     expect(read.mock.calls).toEqual([['skill', 'research']]);
   });
 
-  it('读回来的正文进编辑器', async () => {
+  it('读回来的正文默认渲染 markdown，切到源码才进编辑框', async () => {
     const user = userEvent.setup();
     render(
       <ConnectorsPane
         skills={[{ name: 'research' }]}
-        onReadAsset={async () => '# 原正文'}
+        onReadAsset={async () => '### 技能描述\n- bash'}
         onWriteAsset={vi.fn()}
       />,
     );
@@ -133,8 +133,18 @@ describe('连接器页上的资产编辑', () => {
       document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
     );
 
-    expect((document.querySelector('[data-asset-body]') as HTMLTextAreaElement | null)?.value).toBe(
-      '# 原正文',
+    expect(document.querySelector('[data-asset-preview="markdown"]')).not.toBeNull();
+    expect(document.querySelector('[data-asset-preview="markdown"] [data-md]')).not.toBeNull();
+    expect(document.querySelector('[data-asset-body]')).toBeNull();
+
+    await user.click(document.querySelector('[data-asset-mode="source"]')!);
+    await waitFor(() => {
+      expect(document.querySelector('[data-asset-body]')?.getAttribute('contenteditable')).toBe(
+        'true',
+      );
+    });
+    expect(document.querySelector('[data-asset-source]')?.getAttribute('data-asset-source')).toBe(
+      '### 技能描述\n- bash',
     );
   });
 
@@ -179,29 +189,17 @@ describe('连接器页上的资产编辑', () => {
     await user.click(
       document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
     );
-    await user.type(document.querySelector('[data-asset-body]')!, '改了');
+    await user.click(document.querySelector('[data-asset-mode="source"]')!);
+    await waitFor(() => {
+      expect(document.querySelector('[data-asset-body]')?.getAttribute('contenteditable')).toBe(
+        'true',
+      );
+      expect(document.activeElement?.getAttribute('data-asset-body')).toBe('true');
+    });
+    await user.keyboard('改了');
     await user.click(document.querySelector('[data-asset-save="research"]')!);
 
     expect(write.mock.calls).toEqual([['skill', 'research', '原正文改了']]);
-  });
-
-  it('专家那一栏走的是专家那一路', async () => {
-    const user = userEvent.setup();
-    const read = vi.fn(async () => '# 专家');
-    render(
-      <ConnectorsPane
-        experts={[{ name: 'researcher' }]}
-        onReadAsset={read}
-        onWriteAsset={vi.fn()}
-      />,
-    );
-
-    await user.click(screen.getByRole('tab', { name: '专家' }));
-    await user.click(
-      document.querySelector('[data-connector-kind="expert"][data-asset-id="researcher"]')!,
-    );
-
-    expect(read.mock.calls).toEqual([['expert', 'researcher']]);
   });
 
   /*
@@ -226,16 +224,10 @@ describe('连接器页上的资产编辑', () => {
     expect(document.querySelector('[data-asset-editor]')).toBeNull();
   });
 
-  it('工作流点开走 AssetEditor，读写 workflow.*', async () => {
-    const user = userEvent.setup();
+  it('工作流点开不再走连接器流程档——那一档已经撤了', async () => {
     const read = vi.fn(async () => 'name: 走查\n');
-    const write = vi.fn();
-    render(<ConnectorsPane workflows={['走查']} onReadAsset={read} onWriteAsset={write} />);
-    await user.click(screen.getByRole('tab', { name: '流程' }));
-    await user.click(
-      document.querySelector('[data-connector-kind="workflow"][data-asset-id="走查"]')!,
-    );
-    expect(read.mock.calls).toEqual([['workflow', '走查']]);
-    expect(document.querySelector('[data-asset-editor]')).not.toBeNull();
+    render(<ConnectorsPane workflows={['走查']} onReadAsset={read} onWriteAsset={vi.fn()} />);
+    expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
+    expect(read).not.toHaveBeenCalled();
   });
 });

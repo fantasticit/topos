@@ -1,19 +1,22 @@
 import { ConfigProvider, Layout } from 'antd';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
-import { AppComposer } from './AppComposer.js';
-import { sessionFilesOf } from './session-files.js';
+import { ActiveDock } from './ActiveDock.js';
+import { ComposerDock } from './ComposerDock.js';
+import { useTeamPicker } from './use-team-picker.js';
+import { useSummon } from './use-summon.js';
+import { useDormantSkills } from './use-dormant-skills.js';
 import { titledSessions } from './session-title.js';
 import { AppTopbar } from './AppTopbar.js';
-import { SubmitError, type SubmitErrorProps } from './SubmitError.js';
+import { SubmitError } from './SubmitError.js';
 import { AppSettings } from './AppSettings.js';
-import type { HostActions } from './host-actions.js';
 import { useHostActions } from './use-host-actions.js';
 import {
   answerOk,
   reportTo,
   composerPlacementOf,
   createLiveSession,
+  offlineMessageOf,
   saveModel,
   sendLive,
   submitErrorOf,
@@ -21,10 +24,12 @@ import {
   libraryHandlers,
   retrieveArtifact,
   sidebarHandlers,
+  summonTaskHandlerOf,
   topbarThreadOf,
 } from './app-flows.js';
 import { AppSidebar } from './AppSidebar.js';
 import { Onboarding } from './Onboarding.js';
+import { useSessionNotifications } from './use-notify.js';
 import { missingSteps } from './onboarding-steps.js';
 import { ConnectorsPane, Launchpad } from './AppPanes.js';
 import { TranscriptPane } from './AppTranscript.js';
@@ -36,13 +41,8 @@ import './antd-button.css';
 import { NATIVE_SKIN, surfaceFromSkin } from './skin.js';
 import { surfaceOf } from './theme.js';
 import { useAppearanceSync } from './use-appearance-sync.js';
-import {
-  reduceApp,
-  initialState,
-  type AppState,
-  type AppAction,
-  type LaunchpadAsset,
-} from './app-state.js';
+import { useWindowChrome } from './use-window-chrome.js';
+import { reduceApp, initialState, type AppState, type LaunchpadAsset } from './app-state.js';
 import {
   assetsOf,
   createWorkspace,
@@ -51,23 +51,22 @@ import {
   rememberName,
 } from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
+import type { ShellProps } from './app-shell-props.js';
 import {
-  type ListedAsset,
   emptyLive,
   reduceLive,
   type LibraryRow,
   type ListedModel,
   type ListedWorkspace,
   type LiveAction,
-  type PluginRow,
 } from './live-state.js';
-import type { TeamBoardData } from './team-board-data.js';
 import { MAIN_ROUTES } from './nav.js';
-import { answeredPartsOf, headRequest, type RequestAnswer } from './pending-request.js';
+import { answeredPartsOf, headRequest } from './pending-request.js';
 import { buildPayload } from './slash.js';
-import { applyFrame, emptyTranscript, type TranscriptState } from './transcript-model.js';
+import { emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
-import { expertsOf } from './team-experts.js';
+import { useDiagnostics } from './use-observability.js';
+import { settingsPanelPropsOf } from './settings-panel.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
 import { cx } from './cx.js';
 import styles from './app-shell.module.css';
@@ -86,6 +85,7 @@ export interface AppProps {
 }
 
 export function App(props: AppProps) {
+  useWindowChrome();
   const [state, dispatch] = useReducer(reduceApp, props.initial ?? initialState());
   const [live, dispatchLive] = useReducer(reduceLive, emptyLive());
   const currentRef = useRef(state.currentSessionId);
@@ -129,7 +129,9 @@ export function App(props: AppProps) {
   const appearanceFailed = useCallback((error: unknown) => {
     dispatchLive({
       type: 'error',
-      message: `外观没有保存到宿主：${error instanceof Error ? error.message : String(error)}`,
+      // 这个出口现在同时接读（灌回、主题清单）与写（save / remember）两侧的失败，
+      // 措辞不能再只说"保存"——读不出来时那句话会把人往错的方向引。
+      message: `外观同步失败：${error instanceof Error ? error.message : String(error)}`,
     });
   }, []);
   useAppearanceSync(
@@ -161,6 +163,12 @@ export function App(props: AppProps) {
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
   );
+  /*
+   * **窗口在后台时把要紧的事告诉用户。** 一次运行停在 `needs-input` 等批准，而用户
+   * 切走了——他不知道，运行就停在那儿。什么时候该弹在 `notify-policy.ts`，
+   * 怎么发在 `notify.ts`；这里只负责让它看得见会话状态。
+   */
+  useSessionNotifications(sessions);
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
   const transcript =
     state.currentSessionId !== null && live.transcripts[state.currentSessionId] !== undefined
@@ -169,17 +177,104 @@ export function App(props: AppProps) {
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? []);
   const models = live.connected ? live.models : (props.models ?? []);
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
+  /*
+   * **一打开就带着一个工作区**：上次选的那个，没有就第一个。
+   *
+   * 启动路径其实早就算出了该开哪一个（`loadWorkspaceScope` 的
+   * `remembered ?? workspaces[0]`），但那个结论只灌进 live 状态的 `openedWorkspaceId`，
+   * 而 reducer 那一份（`state.workspaceId`）要等用户手点才有值——**两份真相分了家**。
+   *
+   * 于是每个消费者各自回落，而漏掉回落的那个坏掉且不报错。实测原话是用户连着三次报
+   * 「还是选不到团队」：团队选择器发的是裸的空串，宿主拒
+   * `workspaceId 必须是非空字符串`，应用侧 `catch` 吞掉错误返回空表，屏幕上看起来
+   * 就像"这个工作区里没有团队"。整条链上没有一处报错。
+   *
+   * **只在 reducer 还没有值时补**：用户点过之后以他点的为准，开场默认不许盖回去。
+   */
+  useEffect(() => {
+    if (state.workspaceId !== '' || live.openedWorkspaceId === null) {
+      return;
+    }
+    dispatch({ type: 'workspace', workspaceId: live.openedWorkspaceId });
+  }, [state.workspaceId, live.openedWorkspaceId]);
+  /*
+   * 专家与专家团。**一份，五处用**（目录页 / `/` / `+` / 芯片 / 看板）——各处自己
+   * 再取一次的后果是「芯片说带着甲、`/` 里标着当前是乙」，而两处都不会报错。
+   *
+   * 「这一段带着谁」在界面上**只有这一份**：团队是它的第二种取值（宿主那边互斥落在
+   * 同一个字段上），因此下面那份团队清单只管"能选什么"，选中与当下带谁都走这里。
+   */
+  const summon = useSummon({
+    bridge,
+    workspaceId: state.workspaceId,
+    sessionId: state.currentSessionId,
+    onError: reportTo(dispatchLive),
+  });
+  const teamPicker = useTeamPicker({
+    bridge,
+    workspaceId: state.workspaceId,
+    summon,
+    onError: reportTo(dispatchLive),
+  });
+  /*
+   * 技能页上那句「另有 N 个技能由已安装的专家提供」。**自带技能跟着主人走**那条裁决
+   * 的必要配套：没有它，用户装了一批专家包而技能页上一份都不出现，且那是一片正常的
+   * 空白（`use-dormant-skills.ts` 的头注释里有全文）。
+   */
+  const dormantSkills = useDormantSkills({ bridge, onError: reportTo(dispatchLive) });
+  /*
+   * 目录页那条「召唤」通栏：**开一个新任务**再把他召上去，顺带把开场白填进输入框。
+   *
+   * 与 `summon.onSummon`（`/`、`+`、芯片那三处）**不是同一件事**：那三处是"这一次
+   * 运行带谁"，用户正打着字；目录页那一下是"从这一位开始一件新的事"。共用一条的
+   * 后果写在 `app-flows.ts` 的 `summonInNewTask` 上——用户在 A 会话召唤 B，
+   * A 的历史被另一个人格接管，且没有任何一处报错。
+   *
+   * **没有召唤能力就不给这个口子**（没连上宿主），于是那条通栏根本不摆。
+   */
+  const summonTask = summonTaskHandlerOf({
+    bridge,
+    workspaceId: state.workspaceId,
+    workspaces: live.workspaces,
+    dispatch,
+    dispatchLive,
+    onSummon: summon.onSummon,
+  });
   const library = live.connected ? live.library : (props.library ?? []);
-  const workspaceId = state.workspaceId === '' ? (live.workspaces[0]?.id ?? '') : state.workspaceId;
+  /*
+   * 这里曾经再回落一次 `live.workspaces[0]`。**删掉了**：上面那条效应一落，
+   * `state.workspaceId` 就是唯一真相，而两处各写一份"该开哪一个"的规则必然漂移
+   * ——漂移的那一刻，屏幕上这一格与发给宿主的那个标识会指向不同的工作区。
+   */
+  const workspaceId = state.workspaceId;
+  /*
+   * 统计、自检、inspect 三件事。**与 `actions` 分开**：那一份要求已经打开了一个
+   * 工作区，而这三样跨全部工作区，一个都没打开时它们照样答得出话——而那正是最
+   * 需要自检的时候（见 `use-observability.ts`）。
+   */
+  const diagnostics = useDiagnostics(bridge, workspaceId, live.runs);
   const assets = live.connected
     ? assetsOf(live.skills, live.experts, workspaceId)
     : (props.assets ?? []);
   const composerPlacement = composerPlacementOf(state.route);
+  /*
+   * 黑板跟着**这条会话召唤的那个团**走，不是工作区登记的第一个——两者不一样的时候，
+   * 后者读回来的是别人团里的结论，而屏幕上看不出区别（见 `use-team-board.ts`）。
+   *
+   * **收的是召唤那一份，不是团队清单那一份。** 两者此前是两块互不通知的缓存，而只有
+   * 后者会因一次 `/` 重取：用户从芯片或 `+` 召唤一个专家团，成员卡照常出现（那来自
+   * agent 事件），而看板的「留言」区一直是空的，直到他碰巧敲一次 `/`。零报错。
+   *
+   * **`summoned.id` 就是黑板的键**：装配那一侧 `teamRuntimeOf` 直接拿它当团队名开板
+   * （`run-wiring.ts` 的 `actor: { team: teamName }`），两处因此不可能指向两块板。
+   * 召唤的是一位专家时给 `null`——那时确实没有团队，看板该清空。
+   */
+  const summonedTeam = summon.summoned?.kind === 'team' ? summon.summoned.id : null;
   useTeamBoardRefresh(
     bridge,
     state.currentSessionId,
     transcript ?? emptyTranscript(),
-    live.teams,
+    summonedTeam,
     live.board,
     workspaceId,
     dispatchLive,
@@ -232,9 +327,11 @@ export function App(props: AppProps) {
            * 发生的；吞掉之后用户看到的是"点了没反应"，而他没有第二条路可走。同一个
            * `createWorkspace` 在下面的 `onCreateWorkspace` 上一直带着 `.catch`，这里漏了。
            */
-          onCreateWorkspace={(workspaceId) => {
+          onCreateWorkspace={(workspaceId, root) => {
             if (bridge !== undefined) {
-              void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
+              void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(
+                reportTo(dispatchLive),
+              );
             }
           }}
           onSaveModel={(draft) => {
@@ -263,9 +360,14 @@ export function App(props: AppProps) {
         library={library}
         skills={live.skills}
         experts={live.experts}
-        plugins={live.plugins}
+        capabilities={live.capabilities}
+        kernelPlugins={live.kernelPlugins}
         teams={live.teams}
         board={live.board}
+        teamPicker={teamPicker}
+        summon={summon}
+        dormantSkills={dormantSkills}
+        {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
         lastError={live.lastError}
         submitError={submitErrorOf({
           live,
@@ -276,13 +378,16 @@ export function App(props: AppProps) {
         })}
         current={current}
         composerPlacement={composerPlacement}
-        onCreateWorkspace={(workspaceId) => {
+        onCreateWorkspace={(workspaceId, root) => {
           if (bridge === undefined) {
-            dispatchLive({ type: 'error', message: '未连接宿主。' });
+            // 「工作区」是这件东西唯一的名字（`rules/user-facing-copy.md` 裁决二）。
+            dispatchLive({ type: 'error', message: offlineMessageOf('无法新建工作区') });
             return;
           }
           dispatch({ type: 'workspace', workspaceId });
-          void createWorkspace(bridge, workspaceId, dispatchLive).catch(reportTo(dispatchLive));
+          void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(
+            reportTo(dispatchLive),
+          );
         }}
         onSelectWorkspace={(workspaceId) => {
           dispatch({ type: 'workspace', workspaceId });
@@ -345,96 +450,40 @@ export function App(props: AppProps) {
           }
         }}
         onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
-        visionId={live.visionId}
         {...(actions === undefined ? {} : { actions })}
+        {...(diagnostics === undefined ? {} : { diagnostics })}
       />
     </ConfigProvider>
   );
 }
 
-function Shell(props: {
-  state: AppState;
-  dispatch: (action: AppAction) => void;
-  assets: readonly LaunchpadAsset[];
-  /** 用户希望被怎么称呼。起始页拿它打招呼；空串即还没填过。 */
-  userName: string;
-  transcript: TranscriptState;
-  liveConnected: boolean;
-  workspaces: readonly ListedWorkspace[];
-  models: readonly ListedModel[];
-  currentModelId: string | null;
-  library: readonly LibraryRow[];
-  skills: readonly ListedAsset[];
-  experts: readonly ListedAsset[];
-  plugins: readonly PluginRow[];
-  teams: readonly string[];
-  board: TeamBoardData;
-  /** 界面能对宿主做的那些事，已绑好当前工作区。**不给即那些入口都不出现**。 */
-  actions?: HostActions | undefined;
-  lastError: string;
-  /** 输入框旁边那条失败提示的全部入参（含码与「强制接管」）。见 `submitErrorOf`。 */
-  submitError?: SubmitErrorProps | undefined;
-  current: AppState['sessions'][number] | undefined;
-  composerPlacement: 'launchpad' | 'transcript' | 'hidden';
-  /**
-   * 选中一个工作区。**此前这个口子是空的**——`AppSidebar` 声明了它，而这里
-   * 从没传过，于是点一个空间只改了本地 state，host 完全不知道，会话与资料库
-   * 还是上一个工作区的。
-   */
-  onSelectWorkspace: (workspaceId: string) => void;
-  /** 新建一个空间并立刻打开它。 */
-  onCreateWorkspace: (workspaceId: string) => void;
-  onNew: () => void;
-  onSend: (payload: ReturnType<typeof buildPayload>) => void;
-  onStop: () => void;
-  onAnswer: (payload: RequestAnswer) => void;
-  onSaveModel: (draft: Record<string, unknown>) => void;
-  /** 改称呼。引导页问过一次，但那是**唯一**一次——没有这个口子就再也改不了。 */
-  onSaveName: (displayName: string) => void;
-  /** 当前指定给看图用的模型档案。 */
-  visionId?: string | null;
-  onSelectModel: (profileId: string) => void;
-  onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
-}) {
+function Shell(props: ShellProps) {
   const { state, dispatch } = props;
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
-  const composer =
-    props.composerPlacement === 'hidden' ? null : (
-      <div
-        className={cx(
-          styles.dock,
-          props.composerPlacement === 'launchpad' ? styles.dockCenter : styles.dockBottom,
-        )}
-        data-composer-dock={props.composerPlacement === 'launchpad' ? 'center' : 'bottom'}
-      >
-        <SubmitError {...(props.submitError ?? { message: props.lastError })} />
-        <AppComposer
-          workspaceId={state.workspaceId}
-          sandboxMode={state.sandboxMode}
-          placement={props.composerPlacement}
-          assets={props.assets}
-          files={sessionFilesOf(props.library, state.currentSessionId)}
-          workspaces={props.workspaces}
-          dispatch={dispatch}
-          onSend={props.onSend}
-          busy={props.current?.phase === 'running' || props.current?.phase === 'queued'}
-          onStop={props.onStop}
-          onSelectWorkspace={props.onSelectWorkspace}
-          onCreateWorkspace={props.onCreateWorkspace}
-          models={props.models}
-          currentModelId={props.currentModelId}
-          onSelectModel={props.onSelectModel}
-          {...(props.actions === undefined ? {} : { onUpload: props.actions.uploadFile })}
-          {...(() => {
-            // `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
-            // 没有待答请求时**不传这个键**，而不是传一个 undefined。
-            const pending = headRequest(props.current?.pendingRequests ?? []);
-            return pending === undefined ? {} : { pending };
-          })()}
-          onAnswer={props.onAnswer}
-        />
-      </div>
-    );
+  const composer = (
+    <ComposerDock
+      state={state}
+      dispatch={dispatch}
+      placement={props.composerPlacement}
+      workspaces={props.workspaces}
+      library={props.library}
+      models={props.models}
+      currentModelId={props.currentModelId}
+      current={props.current}
+      lastError={props.lastError}
+      onSend={props.onSend}
+      onStop={props.onStop}
+      onAnswer={props.onAnswer}
+      onSelectWorkspace={props.onSelectWorkspace}
+      onCreateWorkspace={props.onCreateWorkspace}
+      onSelectModel={props.onSelectModel}
+      {...(props.assets === undefined ? {} : { assets: props.assets })}
+      {...(props.actions === undefined ? {} : { actions: props.actions })}
+      {...(props.submitError === undefined ? {} : { submitError: props.submitError })}
+      {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
+      {...(props.summon === undefined ? {} : { summon: props.summon })}
+    />
+  );
   // 兜底位置：只在**输入框整个不在场**时才用（设置页、资料库）。输入框在的时候
   // 那句话摆在它旁边（`SubmitError`）——这里是滚动区顶部，长对话里在屏幕之外。
   const error =
@@ -490,6 +539,7 @@ function Shell(props: {
                         transcript={props.transcript}
                         session={props.current}
                         library={props.library}
+                        board={props.board}
                         onOpenLibrary={() => {
                           dispatch({ type: 'route', route: 'library' });
                         }}
@@ -510,17 +560,39 @@ function Shell(props: {
                       <ConnectorsPane
                         skills={props.skills}
                         experts={props.experts}
-                        plugins={props.plugins}
+                        capabilities={props.capabilities}
+                        /*
+                         * **模型档案摆到这一页上来**：能力卡片上那个「这一块用哪个
+                         * 模型」的下拉要它。那条指派从前在「设置 → 模型」的档案卡上，
+                         * 于是用户要在两个页面之间来回找同一件事。
+                         */
+                        models={props.models}
+                        kernelPlugins={props.kernelPlugins}
                         teams={props.teams}
-                        board={props.board}
-                        dispatched={expertsOf(props.transcript.rows)}
+                        {...(props.summon === undefined ? {} : { summon: props.summon })}
+                        {...(props.dormantSkills === undefined
+                          ? {}
+                          : { dormantSkills: props.dormantSkills })}
+                        {...(props.onSummonTask === undefined
+                          ? {}
+                          : { onSummonTask: props.onSummonTask })}
+                        /*
+                         * 「开发插件」。**交给已有的技能选择那条路**：动作只是把
+                         * 那份技能选进输入框，剩下的由 AI 照着技能正文做——包括
+                         * 最后那一步安装，它仍然要走加载前的授信确认，不绕。
+                         */
+                        onDevelopPlugin={(skill) => {
+                          props.dispatch({ type: 'compose-skill', skill });
+                        }}
                         {...connectorHandlers(props.actions)}
-                        {...(state.route === 'workflows' ? { defaultTab: 'workflows' } : {})}
                       />
                     ) : null}
                   </div>
                   {state.route === 'transcript' ? (
-                    <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
+                    <>
+                      <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
+                      <ActiveDock rows={props.transcript.rows} />
+                    </>
                   ) : null}
                 </div>
                 {composer}
@@ -530,26 +602,9 @@ function Shell(props: {
         </Layout>
       </Layout>
       {state.overlay === 'settings' ? (
-        <AppSettings
-          scheme={state.scheme}
-          font={state.font}
-          typeSize={state.typeSize}
-          skin={state.skin}
-          skins={state.skins}
-          dispatch={dispatch}
-          models={props.models}
-          currentModelId={props.currentModelId}
-          lastError={props.lastError}
-          onSaveModel={props.onSaveModel}
-          displayName={props.userName}
-          onSaveName={props.onSaveName}
-          {...(props.actions === undefined ? {} : { onPickVision: props.actions.pickVisionModel })}
-          {...(props.visionId === undefined ? {} : { visionId: props.visionId })}
-        />
+        <AppSettings {...settingsPanelPropsOf(state, dispatch, props)} />
       ) : null}
       <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
     </div>
   );
 }
-
-export { applyFrame, emptyTranscript };

@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +8,7 @@ import {
   AGENT_TONES,
   assigneeToneOf,
   expertIdentityOf,
+  memberIdentityOf,
   noticeToneOf,
   processIdentityOf,
   requestToneOf,
@@ -24,27 +25,55 @@ describe('专家身份', () => {
    * 那边加一位而这边没加，界面上会显示英文标识——降级不报错，因此靠这条守着。
    */
   const BUILTIN = [
+    'chief-editor',
     'researcher',
-    'planner',
     'reviewer',
-    'fact-checker',
     'writer',
-    'debugger',
-    'implementer',
-    'explorer',
+    'product-director',
+    'architect',
+    'engineer',
+    'delivery-lead',
   ];
 
-  it('内置专家都有中文名', () => {
+  it('预制专家都有中文名', () => {
     expect(BUILTIN.map((name) => expertIdentityOf(name).label)).toEqual([
-      '调研员',
-      '拆解员',
-      '审阅员',
-      '核查员',
-      '撰稿员',
-      '排障员',
-      '实施员',
-      '勘察员',
+      '研究主编',
+      '课题研究员',
+      '草稿审稿人',
+      '报告撰写人',
+      '产品舵手',
+      '架构师',
+      '开发工程师',
+      '交付总监',
     ]);
+  });
+
+  /**
+   * **称呼的真相源是资产里的 `profession`，这张表只是镜像**
+   * （`topos-expert-market` 裁决①）。
+   *
+   * 这个词此前同时住在三处：资产描述的第一句、这张表的 `label`、以及本轮新增的
+   * `profession`。三处平级就必然漂移——本仓已经踩过（工具名的三张表至今不同步）。
+   * 裁决把 `profession` 定成唯一真相源之后，剩下两处各有归宿：描述第一句降级成
+   * **散文**（全仓没有一行代码从它里面切称呼，也不许有），这张表降级成**镜像**，
+   * 由这条用例逐字咬住。
+   *
+   * 为什么镜像还留着：这个模块跑在 webview 里，`subagent.started` 只发得出专家标识，
+   * 它读不到资产 JSON。删掉这张表的代价是转录里显示 `fact-checker`。
+   * **镜像与抄件的差别就是有没有这条用例**——漂了当场红，而不是等谁哪天看见。
+   */
+  it('这张表的中文名逐字来自资产的 profession，不是这里发明的', () => {
+    const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), EXPERTS_REL);
+    const declared = BUILTIN.map((name) => {
+      const raw = JSON.parse(readFileSync(path.join(dir, `${name}.json`), 'utf8')) as {
+        profession?: unknown;
+      };
+      return { name, profession: raw.profession };
+    });
+
+    expect(declared).toEqual(
+      BUILTIN.map((name) => ({ name, profession: expertIdentityOf(name).label })),
+    );
   });
 
   /**
@@ -52,7 +81,7 @@ describe('专家身份', () => {
    * 成英文标识——降级不报错、没人会去查，因此只能靠机检守着。判据落在资产目录本身，
    * 不是另抄一份名单（抄两份就是同一个问题换个地方）。
    */
-  it('内置专家名单与 core 的资产目录逐个对上', () => {
+  it('预制专家名单与 core 的资产目录逐个对上', () => {
     const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), EXPERTS_REL);
     const assets = readdirSync(dir)
       .filter((file) => file.endsWith('.json'))
@@ -61,7 +90,7 @@ describe('专家身份', () => {
     expect([...BUILTIN].sort()).toEqual(assets);
   });
 
-  it('内置专家各占一种色调、一个图标——同色同图标就等于没有身份', () => {
+  it('预制专家各占一种色调、一个图标——同色同图标就等于没有身份', () => {
     expect(new Set(BUILTIN.map((name) => expertIdentityOf(name).tone)).size).toBe(BUILTIN.length);
     expect(new Set(BUILTIN.map((name) => expertIdentityOf(name).icon)).size).toBe(BUILTIN.length);
   });
@@ -89,6 +118,38 @@ describe('专家身份', () => {
 
   it('专家图标不落到兜底那一个——认得出的必须自带图标', () => {
     expect(expertIdentityOf('researcher').icon).not.toBe(expertIdentityOf('sre-oncall').icon);
+  });
+});
+
+/**
+ * 成员的身份**由两件事拼起来**：名字与色调认的是"团里的哪个位置"，图标认的是
+ * "用的是谁的本事"。这一段是变异检验逼出来的——看板那两条用例杀不死"色调改按专家取"
+ * 与"图标改按成员名取"，因为它们断言的是屏幕上的字。判据于是挪到这一层：
+ * 这两条判断本来就该在纯函数里立住。
+ */
+describe('成员身份', () => {
+  it('同一个专家的两位成员不撞色——色调是用来认人的', () => {
+    const lan = memberIdentityOf('阿岚', 'researcher');
+    const man = memberIdentityOf('小满', 'researcher');
+
+    expect(lan.tone).not.toBe(man.tone);
+    expect(AGENT_TONES).toContain(lan.tone);
+  });
+
+  it('图标跟着专家走：同专家的两位同图标，换了专家就换图标', () => {
+    expect(memberIdentityOf('阿岚', 'researcher').icon).toBe(
+      memberIdentityOf('小满', 'researcher').icon,
+    );
+    expect(memberIdentityOf('阿岚', 'researcher').icon).not.toBe(
+      memberIdentityOf('阿岚', 'writer').icon,
+    );
+  });
+
+  it('成员行的名字是成员名，不是专家名', () => {
+    const identity = processIdentityOf({ kind: 'member', name: '阿岚', expert: 'researcher' });
+
+    expect(identity.label).toBe('阿岚');
+    expect(identity.icon).toBe(expertIdentityOf('researcher').icon);
   });
 });
 

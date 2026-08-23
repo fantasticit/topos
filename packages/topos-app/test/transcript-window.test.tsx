@@ -36,7 +36,15 @@ function delta(seq: number, text: string): ServerFrame {
 function longTranscript() {
   let state = emptyTranscript();
   for (let i = 1; i <= 120; i += 1) {
-    // 每条都定稿，才会各占一行，而不是拼进同一个气泡。
+    /*
+     * 每条都定稿，才会各占一行，而不是拼进同一个气泡。
+     *
+     * **事件类型必须是真的那个 `message.end`**。这里曾经写的是 `message.completed`
+     * ——协议里没有这个类型，于是它落进投影的兜底分支、插了一行没有正文的行，
+     * 而这 120 句是靠**那行垃圾**隔开的（旧的归组判据认"最后一行"）。也就是说
+     * 这条用例当时依赖的正是后来被修掉的那个 bug；归组改成按通道找之后它当场红，
+     * 而红得对：真发 `message.end` 才是"定稿"。
+     */
     state = applyFrame(state, delta(i * 2 - 1, `第 ${String(i)} 句`));
     state = applyFrame(state, {
       v: 1,
@@ -44,7 +52,7 @@ function longTranscript() {
       seq: i * 2,
       ts: i * 2,
       kind: 'event',
-      event: { type: 'message.completed', channel: 'answer' },
+      event: { type: 'message.end', channel: 'answer' },
     } as unknown as ServerFrame);
   }
   return state;

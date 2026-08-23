@@ -6,7 +6,7 @@
   background: hsl(var(--muted));
   color: hsl(var(--foreground));
   padding: 1px 8px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   vertical-align: baseline;
   white-space: nowrap;

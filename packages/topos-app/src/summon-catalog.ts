@@ -1,0 +1,377 @@
+/**
+ * **召唤目录的纯数据面**（`topos-expert-market` D5）：读一份 `summon.list` 的回话，
+ * 派生出目录页要的分类、卡片文案与成员名单。
+ *
+ * ## 为什么是宽的解析，而不是严的校验
+ *
+ * 宿主那份 `SummonListing` 今天只有六栏（`kind` / `id` / `lead` / `description` /
+ * `members` / `skills` / `source`），**展示面那七栏解析器认得但不产出**
+ * （`summon.ts` 自己的注释，已知口子 ⑦）。它们随时可能落地，而落地的那一刻界面
+ * 不该需要同一轮改动才显示得出来。所以这里每一栏都是可选的，**缺席走回退**：
+ *
+ *  - 职业退到主 agent 名（`lead`）——认不出的原样显示标识，与 `agent-identity.ts` 同一条；
+ *  - 一句话退到模型面那份 `description`（D1：回退这件事要在界面上无痕）；
+ *  - **人名缺席就是空串**，界面据此**不摆那一行**。退到职业的话，卡片上会出现
+ *    一大一小两行同样的字，而用户读不出那是「没有人名」。
+ *
+ * 反过来，**缺 `id` 的那一条丢掉**：它召唤不动（`summon.select` 要的就是这个），
+ * 摆在目录里就是一张点了必然 `SUMMON_NOT_FOUND` 的卡。
+ *
+ * ## 分类从数据派生
+ *
+ * D5 原文：写死的表在第 15 个分类出现时不会报错，只会把它归到「全部」里。因此这里
+ * 没有任何一张分类名单——档位是把 `category` 去重出来的，没有分类的落一个兜底档，
+ * 而**兜底档只在真有无分类的卡时才出现**。
+ */
+
+export type SummonKind = 'expert' | 'team';
+
+/** 召唤谁。**`kind` 与 `id` 一起才是一个引用**——两栏里可以有同名的东西。 */
+export interface SummonRef {
+  readonly kind: SummonKind;
+  readonly id: string;
+}
+
+/** 名单上的一位。`lead` 是主理人标记，**它只有一个真相源**：清单三处点名的那位。 */
+export interface SummonPerson {
+  readonly id: string;
+  readonly displayName?: string | undefined;
+  readonly profession?: string | undefined;
+  readonly lead: boolean;
+}
+
+/** 名单上一行的原始形状。`role` 是宿主给的主理人判定，**有它就以它为准**。 */
+interface RawPerson {
+  readonly displayName?: string;
+  readonly profession?: string;
+  readonly role?: 'leader' | 'member';
+}
+
+export interface SummonCard {
+  readonly kind: SummonKind;
+  readonly id: string;
+  /** 被召唤之后说话的那一位。包那一路是主 agent 名，`TEAM.md` 那一路是团长。 */
+  readonly lead: string;
+  /** 模型面那一句（`description`）。展示面缺席时它顶上。 */
+  readonly description?: string | undefined;
+  readonly members: readonly string[];
+  /** 自带技能，带命名空间。**召唤之后它们才进技能目录**。 */
+  readonly skills: readonly string[];
+  readonly source: 'package' | 'team-md';
+  readonly displayName?: string | undefined;
+  readonly profession?: string | undefined;
+  readonly displayDescription?: string | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly quickPrompts?: readonly string[] | undefined;
+  readonly category?: string | undefined;
+  /** agent 名 → 那一位的人名与职业。**清单没提的那位没有这一行**，不是一行空值。 */
+  readonly people?: Readonly<Record<string, RawPerson>>;
+}
+
+export interface SummonCatalog {
+  readonly experts: readonly SummonCard[];
+  readonly teams: readonly SummonCard[];
+}
+
+/** 没有分类的那些落这一档。**它只在真有无分类的卡时出现。** */
+export const UNCATEGORIZED = '未分类';
+
+/** 卡片上摆得下几个 tag。第四个会把网格撑得参差不齐。 */
+const MAX_TAGS = 3;
+
+export function emptySummonCatalog(): SummonCatalog {
+  return { experts: [], teams: [] };
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+function listOf(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
+}
+
+function optionalListOf(value: unknown): readonly string[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const items = listOf(value);
+  return items.length === 0 ? undefined : items;
+}
+
+/**
+ * 成员表。**两种写法都认**：今天是一串 agent 名，而展示面落地之后它可能变成一串
+ * 带人名与职业的对象。认一种的后果不是报错，是团队详情里一位都叫不出名字。
+ */
+function membersOf(value: unknown): {
+  readonly members: readonly string[];
+  readonly people: SummonCard['people'];
+} {
+  if (!Array.isArray(value)) {
+    return { members: [], people: undefined };
+  }
+  const members: string[] = [];
+  const people: Record<string, RawPerson> = {};
+  for (const entry of value) {
+    if (typeof entry === 'string') {
+      members.push(entry);
+      continue;
+    }
+    if (typeof entry !== 'object' || entry === null) {
+      continue;
+    }
+    const raw = entry as Record<string, unknown>;
+    const id = textOf(raw.id) ?? textOf(raw.name);
+    if (id === undefined) {
+      continue;
+    }
+    members.push(id);
+    const person = personOf(raw);
+    if (person !== undefined) {
+      people[id] = person;
+    }
+  }
+  return {
+    members,
+    people: Object.keys(people).length === 0 ? undefined : people,
+  };
+}
+
+/**
+ * 一位的人名、职业与角色。
+ *
+ * **`name` 是人名那一栏**（清单实物里成员的 `name` 就是人名，而索引这张表的键是
+ * `id`），因此它与 `displayName` 是同一件事的两个写法。
+ *
+ * **`role` 有就以它为准**：宿主那侧（`summon.ts` 的 `SummonMemberListing`）已经按
+ * 「三处点名」算出了谁是主理人，界面再拿 `lead` 字段比对一次就是第二处判定，
+ * 而两份说法不一致时没有任何一处会报错。
+ */
+function personOf(raw: Record<string, unknown>): RawPerson | undefined {
+  const displayName =
+    textOf(raw.displayName) ?? (textOf(raw.id) === undefined ? undefined : textOf(raw.name));
+  const profession = textOf(raw.profession);
+  const role = raw.role === 'leader' || raw.role === 'member' ? raw.role : undefined;
+  if (displayName === undefined && profession === undefined && role === undefined) {
+    return undefined;
+  }
+  return {
+    ...(displayName === undefined ? {} : { displayName }),
+    ...(profession === undefined ? {} : { profession }),
+    ...(role === undefined ? {} : { role }),
+  };
+}
+
+/** 后端另给一张 `people` 表时（`ExpertPackageDisplay.people` 序列化后的形状）读它。 */
+function peopleTableOf(value: unknown): SummonCard['people'] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const table: Record<string, RawPerson> = {};
+  for (const [id, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry !== 'object' || entry === null) {
+      continue;
+    }
+    const person = personOf({ id, ...(entry as Record<string, unknown>) });
+    if (person !== undefined) {
+      table[id] = person;
+    }
+  }
+  return Object.keys(table).length === 0 ? undefined : table;
+}
+
+/**
+ * 一条清单 → 一张卡。**`kind` 以外层那一栏为准**，不听数据自己声明的：一条摆在
+ * `experts` 里却声明成 `team` 的数据会让召唤发错 `kind`，而宿主当场拒
+ * （`summon.ts`：不比对 `kind` 的话，「它是一位专家还是一个团」于是有了两个答案）。
+ */
+function cardOf(raw: unknown, kind: SummonKind): SummonCard | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const item = raw as Record<string, unknown>;
+  const id = textOf(item.id);
+  if (id === undefined) {
+    return undefined;
+  }
+  const { members, people } = membersOf(item.members);
+  const table = peopleTableOf(item.people) ?? people;
+  return {
+    kind,
+    id,
+    lead: textOf(item.lead) ?? '',
+    members,
+    skills: listOf(item.skills),
+    source: item.source === 'team-md' ? 'team-md' : 'package',
+    ...(textOf(item.description) === undefined ? {} : { description: textOf(item.description) }),
+    ...(textOf(item.displayName) === undefined ? {} : { displayName: textOf(item.displayName) }),
+    ...(textOf(item.profession) === undefined ? {} : { profession: textOf(item.profession) }),
+    ...(textOf(item.displayDescription) === undefined
+      ? {}
+      : { displayDescription: textOf(item.displayDescription) }),
+    ...(optionalListOf(item.tags) === undefined ? {} : { tags: optionalListOf(item.tags) }),
+    ...(optionalListOf(item.quickPrompts) === undefined
+      ? {}
+      : { quickPrompts: optionalListOf(item.quickPrompts) }),
+    ...(textOf(item.category) === undefined ? {} : { category: textOf(item.category) }),
+    ...(table === undefined ? {} : { people: table }),
+  };
+}
+
+function bucketOf(raw: unknown, kind: SummonKind): readonly SummonCard[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw.map((one) => cardOf(one, kind)).filter((one): one is SummonCard => one !== undefined);
+}
+
+export function asSummonCatalog(raw: unknown): SummonCatalog {
+  if (typeof raw !== 'object' || raw === null) {
+    return emptySummonCatalog();
+  }
+  const body = raw as Record<string, unknown>;
+  return {
+    experts: bucketOf(body.experts, 'expert'),
+    teams: bucketOf(body.teams, 'team'),
+  };
+}
+
+/** 一处身份的两行字。**大字永远非空，小字空串即整行不摆。** */
+export interface SummonLines {
+  readonly title: string;
+  readonly subtitle: string;
+}
+
+/**
+ * 两行字的唯一拼法。
+ *
+ * **小字与大字逐字相同就没有小字**：一大一小印着同一个词时，用户读不出那是「另一栏
+ * 也叫这个名字」，只会当成一次渲染事故——实测形态就是一张写着 `data-analyst
+ * data-analyst` 的卡。判据放在这一层而不是各个组件里：写两遍必然有一处漏改，
+ * 而漏掉的那一处不报错，只是继续把同一个词印两遍。
+ */
+function twoLines(title: string, subtitle: string | undefined): SummonLines {
+  const second = subtitle ?? '';
+  return { title, subtitle: second === title ? '' : second };
+}
+
+/**
+ * 卡片上那两行字：**大字 `displayName`，缺席退到源里的 `name`；小字是职业**。
+ *
+ * 用户的原话：「界面上应该展示 `displayName`、`displayDescription` 中的 zh，没有这个
+ * 字段再降级展示：`name`、`description`」。**退的是 `name` 而不是主 agent 名**——
+ * `expert.json` 的 `name` 就是包 id（`summon.ts` 头注释那张表），落到这一层是
+ * `card.id`；`card.lead` 是清单里的 `agentName`，两者在 `data-analysis` 这样的包里
+ * 根本不是同一个词，退错了摆在卡上的就是另一个标识。
+ *
+ * **职业不再参与大字**：它此前是大字，于是没写职业的包退到 agent 名、写了职业又没写
+ * 人名的包在卡上只有职业——同一格里两种语义，用户读不出这一行说的到底是谁。
+ */
+export function summonLinesOf(card: SummonCard): SummonLines {
+  return twoLines(card.displayName ?? card.id, card.profession);
+}
+
+/** 团队名单里一行的两行字，与卡片同一条：人名缺席退到 agent 名，职业摆第二行。 */
+export function memberLinesOf(person: SummonPerson): SummonLines {
+  return twoLines(person.displayName ?? person.id, person.profession);
+}
+
+/** 给用户看的那一句。缺席时退到模型面那一份（D1），**不显示「未提供简介」**。 */
+export function summonBlurbOf(card: SummonCard): string {
+  return card.displayDescription ?? card.description ?? '';
+}
+
+export function summonTagsOf(card: SummonCard): readonly string[] {
+  return (card.tags ?? []).slice(0, MAX_TAGS);
+}
+
+export interface SummonCategory {
+  readonly id: string;
+  readonly count: number;
+}
+
+/**
+ * 分类档位。**按第一次出现的顺序**，兜底档恒在最后。
+ *
+ * 排序不按数量：数量会随着装了什么插件而变，于是同一个人两次打开目录页看到的
+ * 页签顺序不一样——而页签是靠位置记住的。
+ */
+export function categoriesOf(cards: readonly SummonCard[]): readonly SummonCategory[] {
+  const counts = new Map<string, number>();
+  let loose = 0;
+  for (const card of cards) {
+    if (card.category === undefined) {
+      loose += 1;
+      continue;
+    }
+    counts.set(card.category, (counts.get(card.category) ?? 0) + 1);
+  }
+  const named = [...counts].map(([id, count]) => ({ id, count }));
+  return loose === 0 ? named : [...named, { id: UNCATEGORIZED, count: loose }];
+}
+
+export function cardsInCategory(
+  cards: readonly SummonCard[],
+  category: string,
+): readonly SummonCard[] {
+  if (category === UNCATEGORIZED) {
+    return cards.filter((one) => one.category === undefined);
+  }
+  return cards.filter((one) => one.category === category);
+}
+
+/**
+ * 团队成员名单：**主理人在最前并被标出来**，其余按清单顺序。
+ *
+ * 主理人不在 `members` 里时也要出现——他是被召唤之后说话的那一位，名单上没有他
+ * 的话，用户会以为这个团里没人负责。
+ *
+ * **谁是主理人以宿主给的 `role` 为准**（`SummonMemberListing.role`），它没给时才退回
+ * 与 `lead` 比对。反过来（永远自己比对）等于在界面上再答一遍同一个问题，而两份说法
+ * 不一致时没有任何一处会报错。
+ */
+export function rosterOf(card: SummonCard): readonly SummonPerson[] {
+  const lead = card.lead;
+  const rest = card.members.filter((one) => one !== lead);
+  const ids = lead === '' ? rest : [lead, ...rest];
+  return ids.map((id) => {
+    const person = card.people?.[id];
+    return {
+      id,
+      lead: person?.role === undefined ? id === lead : person.role === 'leader',
+      ...(person?.displayName === undefined ? {} : { displayName: person.displayName }),
+      ...(person?.profession === undefined ? {} : { profession: person.profession }),
+    };
+  });
+}
+
+/**
+ * 这张卡搭不搭这根针。**职业、人名、一句话、标识、tag 都算**——只搜标识的话，
+ * 用户得先知道标识才找得到，而目录页正是他用来「还不知道有谁」的那一页。
+ */
+export function summonMatches(card: SummonCard, needle: string): boolean {
+  const trimmed = needle.trim().toLowerCase();
+  if (trimmed === '') {
+    return true;
+  }
+  const lines = summonLinesOf(card);
+  const haystack = [
+    card.id,
+    card.lead,
+    lines.title,
+    card.profession ?? '',
+    summonBlurbOf(card),
+    ...(card.tags ?? []),
+  ]
+    .join(' ')
+    .toLowerCase();
+  return haystack.includes(trimmed);
+}
+
+/** 两个引用指的是不是同一位。 */
+export function sameSummon(left: SummonRef | null, right: SummonRef | null): boolean {
+  if (left === null || right === null) {
+    return left === right;
+  }
+  return left.kind === right.kind && left.id === right.id;
+}

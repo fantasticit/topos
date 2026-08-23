@@ -7,7 +7,7 @@ import { execSync } from 'node:child_process';
 
 import type { Connect, Plugin } from 'vite';
 
-import { HOST_DISCOVERY_PATH } from './src/host-endpoint.js';
+import { HOST_DISCOVERY_PATH, HOST_TICKET_PATH } from './src/host-endpoint.js';
 import { onSidecarExit } from './src/host-watch.js';
 
 interface HostHello {
@@ -28,6 +28,7 @@ export function toposHostPlugin(): Plugin {
       }
       await bootSidecar(state);
       server.middlewares.use(discoveryMiddleware(() => state.hello));
+      server.middlewares.use(ticketMiddleware(() => state.hello));
       const kill = (): void => {
         state.stopping = true;
         state.child?.kill();
@@ -39,7 +40,12 @@ export function toposHostPlugin(): Plugin {
       if (state.hello === undefined) {
         return html;
       }
-      const snippet = `<script>window.__TOPOS_PORT=${state.hello.port};window.__TOPOS_TOKEN=${JSON.stringify(state.hello.token)};</script>`;
+      /*
+       * **只注端口。** 从前这里还注了长期令牌，于是它躺在 HTML 源码里——
+       * 页面上任何一段脚本、任何一次"查看源代码"、任何一份崩溃转储都读得到，
+       * 而它是控制面的全部权限。凭证改走 `HOST_TICKET_PATH` 现要现用。
+       */
+      const snippet = `<script>window.__TOPOS_PORT=${state.hello.port};</script>`;
       return html.replace('<head>', `<head>${snippet}`);
     },
   };
@@ -55,8 +61,63 @@ export function discoveryMiddleware(
       return;
     }
     response.setHeader('Content-Type', 'application/json');
-    response.end(JSON.stringify(helloOf() ?? {}));
+    const hello = helloOf();
+    /*
+     * **端口是公开的，令牌不是。** 这条发现接口从前把 hello 整个原样吐出去，
+     * 包括令牌——那等于开发服在 `http://127.0.0.1:5173` 上无条件派发控制面全权。
+     */
+    response.end(JSON.stringify(hello === undefined ? {} : { port: hello.port }));
   };
+}
+
+/**
+ * 开发服这一侧的换票口。**长期令牌只在这个 Node 进程里**，页面拿到的永远是票据。
+ *
+ * 这条路本身不设门禁，与它在 Tauri 那侧的对应物（`invoke('mint_ticket')`）同级：
+ * 能敲到它的就是这一页自己。它买到的是"页面上不驻留长期凭证"，**不是**"页面里的
+ * 代码拿不到控制面"——后者需要一层真的隔离，本轮没做，裁决在 `plugin-surface.ts`。
+ */
+export function ticketMiddleware(helloOf: () => HostHello | undefined): Connect.NextHandleFunction {
+  return (request, response, next) => {
+    const url = request.url ?? '';
+    if (url !== HOST_TICKET_PATH && url !== `${HOST_TICKET_PATH}/`) {
+      next();
+      return;
+    }
+    const hello = helloOf();
+    if (hello === undefined) {
+      response.statusCode = 503;
+      response.end();
+      return;
+    }
+    void mintTicket(hello).then(
+      (ticket) => {
+        response.setHeader('Content-Type', 'application/json');
+        response.setHeader('Cache-Control', 'no-store');
+        response.end(JSON.stringify({ ticket }));
+      },
+      (error: unknown) => {
+        // sidecar 刚好在换票这一刻没了。**说出来**：静默 200 会让页面拿着空票去连。
+        process.stderr.write(`[topos-host] 换握手票据失败：${String(error)}\n`);
+        response.statusCode = 502;
+        response.end();
+      },
+    );
+  };
+}
+
+async function mintTicket(hello: HostHello): Promise<string> {
+  const response = await fetch(`http://127.0.0.1:${hello.port}/ticket`, {
+    headers: { 'x-topos-token': hello.token },
+  });
+  if (!response.ok) {
+    throw new Error(`sidecar 回了 ${response.status}`);
+  }
+  const body = (await response.json()) as { ticket?: unknown };
+  if (typeof body.ticket !== 'string' || body.ticket === '') {
+    throw new Error('sidecar 没给出票据。');
+  }
+  return body.ticket;
 }
 
 async function bootSidecar(state: {

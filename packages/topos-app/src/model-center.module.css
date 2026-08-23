@@ -12,7 +12,7 @@
 
 .heading {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -29,13 +29,13 @@
 }
 
 .configTitle {
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .configHint {
   margin: 4px 0 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.56);
 }
@@ -63,7 +63,7 @@
 
 .empty p {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.56);
 }
@@ -112,7 +112,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--fs-md);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -123,7 +123,7 @@
   padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: hsl(var(--tone) / 0.14);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   color: hsl(var(--tone));
 }
@@ -132,13 +132,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.56);
 }
 
 /* 模型名走等宽：它是拿去和端点对的那个字符串，不是一句话。 */
 .model {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -168,8 +168,21 @@
   color: hsl(var(--foreground));
 }
 
-/* 已经是视觉模型的那个：常亮，因为它此刻表达的是**状态**而不是动作。 */
+/*
+ * 已经被指定的那个：常亮，因为它此刻表达的是**状态**而不是动作。
+ *
+ * 两格**必须是两个色**：都亮成同一色的话，同时配了看图与生图的档案上会并排出现两枚
+ * 一模一样的亮图标，而"这一枚说的是哪件事"只能靠图标形状去分。
+ *
+ * 色跟着**工具身份**走（`agent-identity.ts`：`image_describe` 是 rose、`image_generate`
+ * 是 violet），不是在这里另挑两个：同一件事在转录里与设置里是两个颜色的话，色调就从
+ * 索引变成了噪音——那正是那张身份表开篇写着的纪律。
+ */
 .iconAction[data-vision-current='true'] {
+  color: hsl(var(--tone-rose));
+}
+
+.iconAction[data-image-gen-current='true'] {
   color: hsl(var(--tone-violet));
 }
 

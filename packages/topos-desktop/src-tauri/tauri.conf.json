@@ -15,11 +15,33 @@
       {
         "title": "Topos",
         "width": 1280,
-        "height": 800
+        "height": 800,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "decorations": true
       }
     ],
     "security": {
-      "csp": null
+      "csp": {
+        "default-src": ["'self'"],
+        "script-src": ["'self'", "topos-plugin:", "http://topos-plugin.localhost"],
+        "style-src": ["'self'", "'unsafe-inline'"],
+        "img-src": ["'self'", "data:", "blob:", "topos-plugin:", "http://topos-plugin.localhost"],
+        "font-src": ["'self'", "data:", "topos-plugin:", "http://topos-plugin.localhost"],
+        "connect-src": [
+          "'self'",
+          "ipc:",
+          "http://ipc.localhost",
+          "ws://127.0.0.1:*",
+          "http://127.0.0.1:*",
+          "topos-plugin:",
+          "http://topos-plugin.localhost"
+        ],
+        "object-src": ["'none'"],
+        "base-uri": ["'self'"],
+        "frame-ancestors": ["'none'"],
+        "form-action": ["'none'"]
+      }
     }
   },
   "bundle": {

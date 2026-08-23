@@ -7,21 +7,16 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import type { Artifact } from '@/artifact';
 import { createPreviewSeam, createTextExcerptProvider, isTextualMediaType } from '@/preview';
+import type { PreviewSubject } from '@/preview';
 
-const artifact = (overrides: Partial<Artifact> = {}): Artifact => ({
-  id: 'art-1',
-  workspaceId: 'ws-1',
-  origin: { sessionId: 's-1', runId: 'r-1', via: 'publish' },
+/** 本地端口，不是 `Artifact`：交付面已经外置，预览这一块刻意不认识它。 */
+const artifact = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
   name: 'notes.txt',
-  labels: [],
   kind: 'document',
   mediaType: 'text/plain',
   bytes: 10,
-  digest: 'd'.repeat(64),
   locator: 'a'.repeat(64),
-  createdAt: 1,
   ...overrides,
 });
 
@@ -29,7 +24,6 @@ const artifact = (overrides: Partial<Artifact> = {}): Artifact => ({
 function blobsOf(content: string) {
   return {
     get: async (): Promise<Uint8Array> => new TextEncoder().encode(content),
-    stat: async (): Promise<undefined> => undefined,
   };
 }
 

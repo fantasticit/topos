@@ -1,10 +1,14 @@
-import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
+import { REPLAY_NOTICE_CODES, UNKNOWN_EVENT_TYPE } from '@topos/core/protocol';
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 
 import { requestOutcomeOf, requestStatusOf, type RequestOutcomeEntry } from './pending-request.js';
-import { upsertNamed } from './transcript-rows.js';
+import type { Presentation } from './presentation.js';
+import { insertRow, upsertNamed } from './transcript-rows.js';
+import { applyForeign } from './transcript-foreign.js';
+import { applyMember } from './transcript-member.js';
+import { applySubagent } from './transcript-subagent.js';
 import { applyWorkDelta, applyWorkFocus } from './transcript-work.js';
-import { MUTED_NOTICES, noticeFields } from './notice-fields.js';
+import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
 import { toolInputFieldsOf } from './tool-input.js';
 
@@ -14,8 +18,21 @@ export type GuiRowKind =
   | 'tool'
   | 'task'
   | 'subagent'
+  /**
+   * 团队成员的一次执行。**与 `subagent` 分开的一类**：子代理是一次性的上下文防火墙，
+   * 成员是团里的长期身份、受编排权约束。并成一类，界面就再也说不出这一行是哪一种。
+   */
+  | 'member'
   | 'workflow'
   | 'artifact'
+  /**
+   * **本端不认识的东西自己说的那张卡**（`transcript-foreign.ts`）。
+   *
+   * 与 `unknown` 分开：那一档是"我认不出，只能摆一行提示"，这一档是"我认不出，
+   * 但它自带一份呈现描述，照着画就是了"。并成一类的话，渲染层就再也说不出这一行
+   * 是该画卡还是该画提示。
+   */
+  | 'view'
   | 'unknown'
   | 'request'
   | 'notice';
@@ -30,8 +47,39 @@ export interface GuiRow {
   readonly text?: string | undefined;
   readonly seq: number;
   readonly role?: GuiRowRole | undefined;
+  /**
+   * 这一行**什么时候发生的**（Unix 毫秒）。
+   *
+   * 今天只有用户自己发的那一句有：它由提交那一瞬的本机时钟记下，经 `local-user`
+   * 动作带进来（会话日志里 `user.message` 一条都不带 `at`，协议里也没有"用户消息"
+   * 这种事件——这一刻**只有客户端说得出**）。
+   *
+   * **不许拿帧头的 `ts` 顶替。** 历史会话是宿主现投影出来的（`history-replay.ts`
+   * 现编一份日志本），那批帧的 `ts` 是**此刻**；照抄它，昨天的对话会集体盖上今天的
+   * 时刻戳，而屏幕上毫无破绽。缺席就是缺席——界面那时干脆不摆这一格。
+   */
+  readonly at?: number | undefined;
+  /**
+   * 这次运行的**墙钟耗时**（毫秒），取自 `run.finished` 的 `usage.wallMs`。
+   *
+   * 口径是**整次运行**：`loop/run.ts` 从 `run.started` 计到收场，**含工具执行时间**，
+   * 不是模型请求那一段。两者在一次带十个工具调用的运行里能差几十倍，而用户等的正是
+   * 前者——他要知道的是"我等了多久"，不是"模型算了多久"。
+   *
+   * **回放那一帧不认**：`core/session/replay.ts` 收尾时写死 `wallMs: 0`，那是投影
+   * 自己的收场、不是当初那次运行的。照抄它，每一段历史回答下面都会写「0 毫秒」。
+   */
+  readonly durationMs?: number | undefined;
   readonly status?: string | undefined;
   readonly name?: string | undefined;
+  /**
+   * 这一行用的是**谁的本事**（`member.started` 的 `expert`）。
+   *
+   * 与 `name` 分开：成员行的 `name` 是成员名（团里的哪个位置），而同一个专家可以
+   * 出现在两个位置上。只留一个的话，界面要么显示一个看不出能力的代号，要么把两个
+   * 同专家的成员画成同一行。子代理没有这个问题——它匿名，`name` 直接就是专家。
+   */
+  readonly expert?: string | undefined;
   readonly requestType?: 'permission' | 'input' | 'unknown' | undefined;
   readonly violationKind?: string | undefined;
   readonly enforcedBy?: 'policy' | 'kernel' | undefined;
@@ -61,6 +109,21 @@ export interface GuiRow {
   readonly parentId?: string | undefined;
   readonly locator?: string | undefined;
   /**
+   * **非正常收尾的原因**：一句给人读的话（协议的 `subagent.status.reason` /
+   * `member.status.reason`）。
+   *
+   * 与 `status` 分开、也与 `preview` 分开：`status` 回答"它怎么收的尾"（闭集，程序据此
+   * 分支），这一句回答"为什么"（开集，只有人读得懂），而 `preview` 是它得出了什么——
+   * 失败时那一栏按定义是空的。没有它，一张写着「失败」的卡上没有任何一个字说得出原因，
+   * 用户与模型都据此做不了下一步（协议里那个字段存在的理由一字不差就是这一条）。
+   *
+   * **缺席与空串是两件事。** 帧里没写这个键 = 上游没说；写了但是空串 = 上游明确
+   * 无可奉告。合成一类之后，"原因被谁悄悄丢了"这个问题在整条链上再也没有一处答得出，
+   * 而它正是这次要修的毛病本身。因此投影按 `typeof event.reason === 'string'` 判，
+   * 不按真值判；没有就**不写这个键**。
+   */
+  readonly reason?: string | undefined;
+  /**
    * 产物有多大（`artifact.published` 的 `bytes`）。
    *
    * 与 `argBytes` 分开：那个是"入参正在传输"的一行状态，这个是一件已经落库的东西的
@@ -68,6 +131,14 @@ export interface GuiRow {
    */
   readonly bytes?: number | undefined;
   readonly focused?: boolean | undefined;
+  /**
+   * 这一行**属于哪一轮**（帧头的 `runId`），建行那一刻定死。
+   *
+   * 它不上屏，只回答一个问题：新到的一行该插在哪儿。上一轮派出去的成员比团长活得久，
+   * 它的帧到得比下一轮还晚——没有这个字段就只能追加到末尾，而 `groupTurns` 按位置
+   * 分块，那几行于是落进新的那一块。**归属由帧自己说了算**，不由"此刻是哪一轮"说了算。
+   */
+  readonly runId?: string | undefined;
   /**
    * 这件事**谁在干**：`self` / `job` / `subagent` / `member` / `user`
    * （协议的 `WorkItemView.assignee`，不透明分类）。
@@ -102,66 +173,103 @@ export interface GuiRow {
    * 呈现上的决定（三个几乎一样的大黄块会把正文挤没），因此值也只活在呈现层。
    */
   readonly repeats?: number | undefined;
+  /**
+   * 这一行**自己说它该长什么样**（`presentation.ts`）。
+   *
+   * 只有本端不认识的事件才有：它们没有 app 侧的专用组件可走，而通用渲染器需要的
+   * 全部输入都在这一份描述里。**它是数据不是代码**——里面没有回调、没有 URL、
+   * 没有原始 HTML，图标与色调都已经在读取那一步降级到闭集里了。
+   */
+  readonly view?: Presentation | undefined;
 }
 
 export interface TranscriptState {
   readonly rows: readonly GuiRow[];
   readonly lastSeq: number;
-  readonly seen: ReadonlySet<number>;
   /**
-   * 上面那个集合属于**哪一次运行**。
+   * 收过的帧，键是 `运行标识#序号`（`seenKeyOf`）。
    *
-   * 序号由服务端按运行计数（每次运行从头数），而这份转录活得和会话一样久。
-   * 不记住这一点，第二次运行的第 1 号帧会撞上第一次留下的第 1 号被丢掉——
-   * 用户说第二句话，界面上什么都不出现。
+   * **一帧一格，按运行分开，从不整体清空。** 序号由服务端按运行计数（每次运行从头
+   * 数），所以裸序号不足以标识一帧；而此前的做法是"换了运行就把整个集合清空"，那在
+   * 迟到帧面前直接判错：上一轮的帧在下一轮中途到达，集合被清空一次，此后这一轮
+   * 续传重发的帧全部放行——同一段回答在屏幕上被拼出两遍（实测：`好` → `好好`）。
    */
-  readonly seenRunId?: string | undefined;
+  readonly seen: ReadonlySet<string>;
+}
+
+/**
+ * 一帧的去重键。**格式只此一处**：两边各拼一次，改一个字符就会让去重悄悄失效，
+ * 而失效的形态是内容翻倍，没有任何一处会报错。
+ */
+export function seenKeyOf(runId: string | undefined, seq: number): string {
+  return `${runId ?? ''}#${seq}`;
 }
 
 export function emptyTranscript(): TranscriptState {
-  return { rows: [], lastSeq: 0, seen: new Set() };
+  return { rows: [], lastSeq: 0, seen: new Set<string>() };
 }
 
+/**
+ * 收这一帧时还需要知道的事。
+ *
+ * `replay` 是**宿主说的**（`AgentEnvelope.replay`），界面自己判不出来：一条刚建好的
+ * 会话与一条早就结束的会话，相位都是 `idle`。它今天只影响耗时——回放那一帧的
+ * `wallMs` 是投影现编的 0，认了就等于给每一段历史回答写上「0 毫秒」。
+ */
+export interface FrameContext {
+  readonly replay?: boolean;
+}
+
+/**
+ * 收一帧，**没有额外上下文的那一版**。
+ *
+ * 保持两个参数不是随意的：它一路被 `frames.reduce(applyFrame, state)` 这么用，
+ * 而 `reduce` 的第三个参数是下标——真给 `applyFrame` 加第三个参数，那些地方会把
+ * 一个数字当成上下文喂进来。要带上下文就用 `applyFrameWith`。
+ */
 export function applyFrame(state: TranscriptState, frame: ServerFrame): TranscriptState {
+  return applyFrameWith(state, frame, {});
+}
+
+export function applyFrameWith(
+  state: TranscriptState,
+  frame: ServerFrame,
+  context: FrameContext,
+): TranscriptState {
   const runId =
     typeof (frame as { runId?: unknown }).runId === 'string'
       ? (frame as { runId: string }).runId
       : undefined;
   /*
-   * 换了一次运行就换一套序号。**帧不清**——它们是这个会话的转录，
-   * 换运行不等于换话题。
+   * **去重按"哪一轮的第几号"，一格一帧。**
    *
-   * 没带 `runId` 的帧（老服务端）退回按会话去重：那是增补之前的行为，
-   * 重复渲染比漏一帧更糟。
+   * 序号由服务端按运行计数（每次运行从头数），所以键里必须有运行标识；而集合**从不
+   * 清空**——上一轮的迟到帧在下一轮中途到达是常态（成员比团长活得久），换成"换了
+   * 运行就清空"的话，那一刻这一轮已经收过的帧全部作废，续传一重发就再画一遍。
+   *
+   * 没带 `runId` 的帧（老服务端）落进同一格前缀，退回按会话去重：那是增补之前的
+   * 行为，重复渲染比漏一帧更糟。
    */
-  const fresh = runId !== undefined && runId !== state.seenRunId;
-  if (!fresh && state.seen.has(frame.seq)) {
+  const key = seenKeyOf(runId, frame.seq);
+  if (state.seen.has(key)) {
     return state;
   }
-  const seen = fresh ? new Set<number>() : new Set(state.seen);
-  seen.add(frame.seq);
+  const seen = new Set(state.seen).add(key);
   if (frame.kind === 'request') {
     return {
       lastSeq: frame.seq,
       seen,
-      // **这一支也要带 `seenRunId`。** 不带的话下一帧的 `fresh` 判成 true、
-      // `seen` 被清空，续传重发的旧帧就全部放行——而 `RequestFrame` 的 `runId`
-      // 是必填的，于是每次审批 / ask_user 都会触发。实测：喂
-      // `delta(1,'A') → request(2) → delta(3,'B') → delta(1,'A')` 得到 `A|BA`。
-      seenRunId: runId ?? state.seenRunId,
-      rows: [...state.rows, requestRowOf(frame)],
+      rows: insertRow(state.rows, requestRowOf(frame), runId),
     };
   }
-  const next = applyEvent(
+  return applyEvent(
     state,
     frame.seq,
     seen,
     frame.event as { type: string } & Record<string, unknown>,
     runId,
+    context,
   );
-  // **在这一处统一补上**：`applyEvent` 有十来个 return 分支，逐个带这个字段
-  // 迟早漏掉一个，而漏掉的那一支会让去重悄悄退回按会话——同一段内容出现两次。
-  return { ...next, seenRunId: runId ?? state.seenRunId };
 }
 
 function requestRowOf(frame: RequestFrame): GuiRow {
@@ -210,12 +318,37 @@ function rowIdOf(runId: string | undefined, kind: string, seq: number): string {
   return runId === undefined ? `${kind}-${seq}` : `${runId}-${kind}-${seq}`;
 }
 
+/**
+ * 一次调用的四种帧走**同一条归组**：它们是同一个 `callId`，
+ * 先画一行"待定"再画一行"开始"会让一次调用在屏幕上变成两件事。
+ * （`tool.pending` 是模型**正在生成**这次调用的入参，协议次版本 11。）
+ */
+const TOOL_EVENTS: ReadonlySet<string> = new Set([
+  'tool.started',
+  'tool.pending',
+  'tool.progress',
+  'tool.finished',
+]);
+
+const SUBAGENT_EVENTS: ReadonlySet<string> = new Set([
+  'subagent.started',
+  'subagent.status',
+  'subagent.report',
+]);
+
+const MEMBER_EVENTS: ReadonlySet<string> = new Set([
+  'member.started',
+  'member.status',
+  'member.report',
+]);
+
 function applyEvent(
   state: TranscriptState,
   seq: number,
-  seen: ReadonlySet<number>,
+  seen: ReadonlySet<string>,
   event: { type: string } & Record<string, unknown>,
   runId: string | undefined,
+  context: FrameContext,
 ): TranscriptState {
   if (event.type === 'message.delta') {
     return appendDelta(state, seq, seen, event, runId);
@@ -228,44 +361,45 @@ function applyEvent(
    *
    * 序号不能漏：漏了之后续传重发同一帧时，"这一帧见过没有"会答错。
    */
-  if (typeof event.code === 'string' && MUTED_NOTICES.has(event.code)) {
+  if (isMutedNotice(event.code)) {
     return { rows: state.rows, lastSeq: seq, seen };
   }
   if (event.type === 'message.end') {
-    return freezeText(state, seq, seen, event);
+    return freezeText(state, seq, seen, event, runId);
   }
-  if (
-    event.type === 'tool.started' ||
-    // 模型**正在生成**这次调用的入参（协议次版本 11）。走同一条归组：
-    // 它与随后的开始、结束是同一个 `callId`，先画一行"待定"再画一行"开始"
-    // 会让一次调用在屏幕上变成两件事。
-    event.type === 'tool.pending' ||
-    event.type === 'tool.progress' ||
-    event.type === 'tool.finished'
-  ) {
+  /*
+   * **逃生舱先接住。** 插件事件的线上类型带点号（`<插件标识>.<名字>`），core 不解释
+   * 它们，解码器一律收进 `$unknown`。落到下面的兜底分支的话，正文为空、随即被
+   * `rowHasSurface` 滤掉——那正是"装了插件屏幕上什么都没有"的全部原因。
+   */
+  if (event.type === UNKNOWN_EVENT_TYPE) {
+    return applyForeign(state, seq, seen, event, runId);
+  }
+  if (TOOL_EVENTS.has(event.type)) {
     return upsertTool(state, seq, seen, event, runId);
   }
   if (event.type === 'work.delta') {
-    return applyWorkDelta(state, seq, seen, event);
+    return applyWorkDelta(state, seq, seen, event, runId);
   }
   if (event.type === 'work.focus') {
     return applyWorkFocus(state, seq, seen, event);
   }
   if (event.type === 'artifact.published') {
-    return applyArtifact(state, seq, seen, event);
+    return applyArtifact(state, seq, seen, event, runId);
   }
-  if (
-    event.type === 'subagent.started' ||
-    event.type === 'subagent.status' ||
-    event.type === 'subagent.report'
-  ) {
-    return applySubagent(state, seq, seen, event);
+  if (SUBAGENT_EVENTS.has(event.type)) {
+    return applySubagent(state, seq, seen, event, runId);
+  }
+  // **成员走自己的一支**：两者的帧形状像，但子代理是一次性的上下文防火墙，
+  // 成员是团里的长期身份——并进上面那一支，界面就再也分不出这一行是哪一种。
+  if (MEMBER_EVENTS.has(event.type)) {
+    return applyMember(state, seq, seen, event, runId);
   }
   return {
     lastSeq: seq,
     seen,
-    rows: [
-      ...state.rows,
+    rows: insertRow(
+      state.rows,
       {
         id: rowIdOf(runId, 'unknown', seq),
         kind: knownType(event.type) ? 'notice' : 'unknown',
@@ -274,8 +408,10 @@ function applyEvent(
         // **正文在这里接住**。此前兜底分支只造一个空行，`error.message` 当场蒸发，
         // 随后又被 `rowHasSurface` 滤掉——agent 炸了，屏幕上一个字都没有。
         ...noticeFields(event),
+        ...durationFields(event, context),
       },
-    ],
+      runId,
+    ),
   };
 }
 
@@ -293,7 +429,7 @@ function applyEvent(
 function appendUserTurn(
   state: TranscriptState,
   seq: number,
-  seen: ReadonlySet<number>,
+  seen: ReadonlySet<string>,
   event: Record<string, unknown>,
   runId: string | undefined,
 ): TranscriptState {
@@ -302,8 +438,8 @@ function appendUserTurn(
     ...state,
     lastSeq: seq,
     seen,
-    rows: [
-      ...state.rows,
+    rows: insertRow(
+      state.rows,
       {
         id: rowIdOf(runId, 'replay-user', seq),
         kind: 'text',
@@ -313,45 +449,101 @@ function appendUserTurn(
         seq,
         role: 'user',
       },
-    ],
+      runId,
+    ),
   };
+}
+
+/**
+ * 这个通道当下那一段落在第几行；没有就是 `-1`。
+ *
+ * **同一通道 + 同一轮**才拼得上。协议给的不变式（`protocol/events.ts`）约束的是
+ * 通道，而通道属于一次运行：上一轮的段若没定稿（`message.end` 没发、或重放时丢了），
+ * 不认这一条的话，新一轮的第一条增量会被拼进上一轮那一段里——两轮在屏幕上合成一轮，
+ * 而产物、任务清单这些"跟着轮次走"的东西会一起挪位。
+ *
+ * **帧不带运行标识时（老服务端）退回用户那一行当墙**：那时分不出轮次，而"一段助手
+ * 文本不可能跨过一条用户消息"是仅剩的判据。实测：两条都不设时 `turn-scope` 与
+ * `transcript-window` 三条用例当场红。
+ *
+ * 反过来，带了运行标识就**必须跨过用户行继续往回找**：用户可以在上一轮还没说完时就
+ * 发下一句（那一句当场入队并落一行），此后上一轮每一条增量都会另起一行——一段话在
+ * 屏幕上碎成几十行。
+ */
+function openSegmentAt(rows: readonly GuiRow[], kind: GuiRowKind, runId?: string): number {
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index];
+    if (row === undefined || (runId === undefined && row.role === 'user')) {
+      return -1;
+    }
+    if (row.kind === kind && !row.frozen && sameRun(row, runId)) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/** 这一行是不是那一轮的。**两边有一边说不出就算是**——分不出轮次时维持旧行为。 */
+function sameRun(row: GuiRow, runId: string | undefined): boolean {
+  return row.runId === undefined || runId === undefined || row.runId === runId;
 }
 
 function appendDelta(
   state: TranscriptState,
   seq: number,
-  seen: ReadonlySet<number>,
+  seen: ReadonlySet<string>,
   event: Record<string, unknown>,
   runId: string | undefined,
 ): TranscriptState {
   const text = typeof event.text === 'string' ? event.text : '';
   const kind: GuiRowKind = event.channel === 'reasoning' ? 'think' : 'text';
   const rows = [...state.rows];
-  const last = rows[rows.length - 1];
-  if (last !== undefined && last.kind === kind && !last.frozen) {
-    rows[rows.length - 1] = { ...last, text: `${last.text ?? ''}${text}`, seq };
+  /*
+   * **往回找这个通道最后一条未定稿的行，不是"转录里的最后一行"。**
+   *
+   * 协议给的不变式是「同一通道在任一时刻至多有一个未结束的文本段」
+   * （`protocol/events.ts`）——它约束的是**通道**，从没说过同一段的增量在帧流上
+   * 是连着的。按"最后一行"归组等于凭空加了一条更强的假设，而真实帧流里它天天不成立：
+   *
+   *  1. `tool.pending` 夹在思考增量之间——模型边想边开工具调用时**必然**发生；
+   *  2. 思考与正文增量**逐条交替**——端点在同一条 SSE delta 里同时给 `content` 与
+   *     `reasoning_content` 时，`model/openai/chunks.ts` 会按 content → reasoning
+   *     各发一条，两个通道在帧流上因此逐条穿插。
+   *
+   * 第 2 种就是用户实测看到的形态：一段思考被切成一堆一两个字的块
+   * （「思考/需要、思考/用、思考/技能」）。第 1 种更隐蔽——投影不认识的事件会落进
+   * 兜底分支追加一行没有正文的行，那一行随后被 `rowHasSurface` 滤掉，**于是屏幕上
+   * 看不见断点，但那一段确确实实被切开了**。
+   *
+   * 这也让本文件内部自洽：`freezeText` 冻结的是该通道**所有**未定稿的行，
+   * 它一直是按正确的不变式写的，只有这里不是。
+   */
+  const at = openSegmentAt(rows, kind, runId);
+  const open = at === -1 ? undefined : rows[at];
+  if (open !== undefined) {
+    rows[at] = { ...open, text: `${open.text ?? ''}${text}`, seq };
     return { rows, lastSeq: seq, seen };
   }
-  rows.push({
-    id: rowIdOf(runId, kind, seq),
-    kind,
-    seq,
-    frozen: false,
-    text,
-    role: 'assistant',
-  });
-  return { rows, lastSeq: seq, seen };
+  const next = insertRow(
+    rows,
+    { id: rowIdOf(runId, kind, seq), kind, seq, frozen: false, text, role: 'assistant' },
+    runId,
+  );
+  return { rows: next, lastSeq: seq, seen };
 }
 
 function freezeText(
   state: TranscriptState,
   seq: number,
-  seen: ReadonlySet<number>,
+  seen: ReadonlySet<string>,
   event: Record<string, unknown>,
+  runId: string | undefined,
 ): TranscriptState {
   const kind: GuiRowKind = event.channel === 'reasoning' ? 'think' : 'text';
+  // **只定稿自己那一轮的段**：上一轮的收尾帧到得比下一轮晚，一律定稿会把新那一轮
+  // 正在写的那一段当场封住，此后每一条增量都另起一行。
   const rows = state.rows.map((row) =>
-    row.kind === kind && !row.frozen ? { ...row, frozen: true, seq } : row,
+    row.kind === kind && !row.frozen && sameRun(row, runId) ? { ...row, frozen: true, seq } : row,
   );
   return { rows, lastSeq: seq, seen };
 }
@@ -375,7 +567,7 @@ export function formatBytes(bytes: number): string {
 function upsertTool(
   state: TranscriptState,
   seq: number,
-  seen: ReadonlySet<number>,
+  seen: ReadonlySet<string>,
   event: Record<string, unknown>,
   runId: string | undefined,
 ): TranscriptState {
@@ -403,7 +595,11 @@ function upsertTool(
    */
   const pending = event.type === 'tool.pending';
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
-  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index]);
+  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
+    workTitle: (id) => rows.find((row) => row.kind === 'task' && row.id === `task-${id}`)?.preview,
+    expertName: (id) =>
+      rows.find((row) => row.kind === 'subagent' && row.id === `subagent-${id}`)?.name,
+  });
   const next: GuiRow = {
     id: rowId,
     kind: 'tool',
@@ -419,65 +615,10 @@ function upsertTool(
     ...(typeof event.name === 'string' ? { name: event.name } : {}),
   };
   if (index === -1) {
-    rows.push(next);
-  } else {
-    rows[index] = { ...rows[index], ...next, frozen: rows[index]?.frozen === true || next.frozen };
+    return { rows: insertRow(rows, next, runId), lastSeq: seq, seen };
   }
+  rows[index] = { ...rows[index], ...next, frozen: rows[index]?.frozen === true || next.frozen };
   return { rows, lastSeq: seq, seen };
-}
-
-function applySubagent(
-  state: TranscriptState,
-  seq: number,
-  seen: ReadonlySet<number>,
-  event: Record<string, unknown>,
-): TranscriptState {
-  const rawId = typeof event.id === 'string' ? event.id : `sa-${seq}`;
-  const id = `subagent-${rawId}`;
-  const rows = [...state.rows];
-  const existing = rows.find((row) => row.id === id);
-  let preview = existing?.preview ?? '';
-  let status = existing?.status;
-  let name = existing?.name;
-  let parentId = existing?.parentId;
-  let locator = existing?.locator;
-  if (typeof event.parentId === 'string') {
-    parentId = event.parentId;
-  }
-  if (event.type === 'subagent.started') {
-    name = typeof event.expert === 'string' ? event.expert : name;
-    preview = typeof event.task === 'string' ? event.task : '';
-    status = 'running';
-  }
-  if (event.type === 'subagent.status' && typeof event.status === 'string') {
-    status = event.status;
-  }
-  if (event.type === 'subagent.report') {
-    if (typeof event.status === 'string') {
-      status = event.status;
-    }
-    if (typeof event.summary === 'string') {
-      preview = event.summary;
-    }
-    if (typeof event.locator === 'string') {
-      locator = event.locator;
-    }
-  }
-  return {
-    rows: upsertNamed(rows, {
-      id,
-      kind: 'subagent',
-      seq,
-      frozen: status !== undefined && status !== 'running',
-      preview,
-      ...(status === undefined ? {} : { status }),
-      ...(name === undefined ? {} : { name }),
-      ...(parentId === undefined ? {} : { parentId }),
-      ...(locator === undefined ? {} : { locator }),
-    }),
-    lastSeq: seq,
-    seen,
-  };
 }
 
 /**
@@ -493,8 +634,9 @@ function applySubagent(
 function applyArtifact(
   state: TranscriptState,
   seq: number,
-  seen: ReadonlySet<number>,
+  seen: ReadonlySet<string>,
   event: Record<string, unknown>,
+  runId: string | undefined,
 ): TranscriptState {
   const view = typeof event.artifact === 'object' && event.artifact !== null ? event.artifact : {};
   const artifact = view as Record<string, unknown>;
@@ -503,24 +645,33 @@ function applyArtifact(
     return { rows: state.rows, lastSeq: seq, seen };
   }
   return {
-    rows: upsertNamed(state.rows, {
-      id: `artifact-${id}`,
-      kind: 'artifact',
-      seq,
-      frozen: true,
-      name: typeof artifact.name === 'string' ? artifact.name : id,
-      ...(typeof artifact.bytes === 'number' ? { bytes: artifact.bytes } : {}),
-      ...(typeof artifact.locator === 'string' ? { locator: artifact.locator } : {}),
-    }),
+    rows: upsertNamed(
+      state.rows,
+      {
+        id: `artifact-${id}`,
+        kind: 'artifact',
+        seq,
+        frozen: true,
+        name: typeof artifact.name === 'string' ? artifact.name : id,
+        ...(typeof artifact.bytes === 'number' ? { bytes: artifact.bytes } : {}),
+        ...(typeof artifact.locator === 'string' ? { locator: artifact.locator } : {}),
+      },
+      runId,
+    ),
     lastSeq: seq,
     seen,
   };
 }
 
+/**
+ * 这一帧画不画得出来。认不出的落进 `unknown`，随后被 `rowHasSurface` 滤掉。
+ * `context.pressure` 单列：它既不叫 `notice` 也不以 `run.` 开头，而它恰恰**最不该
+ * 被滤掉**——此前宿主一直在发、屏幕上一个字都没有，且没有一处会报错。
+ */
+const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(['notice', 'error', 'context.pressure']);
+
 function knownType(type: string): boolean {
-  return (
-    type.startsWith('run.') || type.startsWith('work.') || type === 'notice' || type === 'error'
-  );
+  return type.startsWith('run.') || type.startsWith('work.') || KNOWN_EVENT_TYPES.has(type);
 }
 
 export function mergeFrameBatch(
@@ -584,6 +735,17 @@ function rowHasSurface(row: GuiRow): boolean {
   if (row.kind === 'request') {
     return true;
   }
+  /*
+   * **带着耗时的那一行留着。**
+   *
+   * 顺利收场的 `run.finished` 没有正文（`runFinishedFields` 对 `ok` 返回空），从前
+   * 就在这里被滤掉，而这一整段的墙钟只有它说得出。留下它不等于让它占屏幕：
+   * `assistantSurface` 那一层认得出"只带耗时、没有正文"的行并跳过它，耗时由这一段
+   * 的块尾统一摆出来。
+   */
+  if (row.durationMs !== undefined) {
+    return true;
+  }
   if (row.kind === 'text' || row.kind === 'think') {
     return !row.frozen || (row.text ?? row.preview ?? '').trim() !== '';
   }
@@ -604,6 +766,26 @@ function rowHasSurface(row: GuiRow): boolean {
    * 而那正是"这一轮产出了什么"唯一的痕迹。
    */
   if (row.kind === 'artifact') {
+    return true;
+  }
+  /*
+   * **派出去的人只要存在就看得见**，哪怕这一刻还不知道它领了什么活。
+   *
+   * 协议里子代理与成员的三帧**都带定位信息**，理由写得一字不差：断线续传后才接上来的
+   * 消费者**可能从未见过开始帧**（`protocol/subagent.ts`、`protocol/member.ts`）。
+   * 而开始帧是唯一带任务与名字的那一帧——按"有没有正文"过滤的话，那种情况下整行连同
+   * 它的转圈一起从屏幕上消失，用户看到的是「没有人在跑」。这与工具行那一条同一个判断：
+   * 标题与状态本身就是这张卡要说的全部，不需要正文来证明自己发生过。
+   */
+  if (row.kind === 'subagent' || row.kind === 'member') {
+    return true;
+  }
+  /*
+   * 自带呈现描述的那一行**正文就是那张卡本身**：标题、状态、几块内容都在 `view` 里，
+   * 而 `text` / `preview` 一个字都没有。按"有没有正文"过滤的话，插件画得最用心的那种
+   * 情形反而整行消失——恰好与它存在的理由相反。
+   */
+  if (row.kind === 'view') {
     return true;
   }
   return (row.preview ?? row.text ?? '').trim() !== '';

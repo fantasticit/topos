@@ -18,6 +18,8 @@ import type { SessionLog } from '../session/log.js';
 import type { StoredRecord } from '../store/types.js';
 import type { SessionEvent, SystemPromptEvent } from '../session/types.js';
 
+import type { PromptSectionOverride } from './override.js';
+import { applySectionOverrides } from './override.js';
 import type { PromptContext, PromptSection } from './section.js';
 import { PromptError, assertUniqueIds, compareSections } from './section.js';
 
@@ -59,13 +61,20 @@ function isEnabled(section: PromptSection, context: PromptContext): boolean {
  *
  * 排序在这里做而不是依赖调用方传进来的顺序：装配结果的指纹必须只由"哪些节 + 什么内容"
  * 决定，与调用方的遍历顺序无关，否则同一份配置在两个进程里会算出两个版本号。
+ *
+ * **覆盖在这里应用，而不是交给调用方先拼好再传进来**：这是正文变成 `event.text` 的
+ * 唯一咽喉，「覆盖了就一定看不见原节」这条不变量只有钉在这里才是全域成立的。
+ * 放在调用方那侧的话，第二个调用方一忘就退化成追加，而追加不响
+ * （见 `override.ts` 文件头）。
  */
 export function assemblePrompt(
   sections: readonly PromptSection[],
   context: PromptContext = {},
+  overrides: readonly PromptSectionOverride[] = [],
 ): AssembledPrompt {
-  assertUniqueIds(sections);
-  const enabled = [...sections]
+  const merged = applySectionOverrides(sections, overrides);
+  assertUniqueIds(merged);
+  const enabled = [...merged]
     .sort(compareSections)
     .filter((section) => isEnabled(section, context));
   if (enabled.length === 0) {

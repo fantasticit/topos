@@ -20,6 +20,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
+import type { AgentEnvelope } from '@/types.js';
 import { startListening } from '@/listen.js';
 import { mintToken } from '@/token.js';
 
@@ -58,8 +59,8 @@ describe('attach 一个不在内存里的会话', () => {
     const host = new ToposHost({ home, homedir: home, env: {} });
     try {
       await openWorkspace(host);
-      const seen: { sessionId?: string }[] = [];
-      const listener = (envelope: { sessionId?: string }): void => {
+      const seen: AgentEnvelope[] = [];
+      const listener = (envelope: AgentEnvelope): void => {
         seen.push(envelope);
       };
       const stop = host.onEnvelope(listener);
@@ -71,7 +72,9 @@ describe('attach 一个不在内存里的会话', () => {
       host.emitFrame('s-later', { seq: 1, kind: 'event', event: { type: 'run.started' } } as never);
       stop();
 
-      expect(seen.filter((one) => one.sessionId === 's-later').length).toBeGreaterThan(0);
+      expect(
+        seen.filter((one) => 'sessionId' in one && one.sessionId === 's-later').length,
+      ).toBeGreaterThan(0);
     } finally {
       host.dispose();
     }

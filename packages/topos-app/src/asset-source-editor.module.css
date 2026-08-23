@@ -1,0 +1,22 @@
+.host {
+  min-height: min(62vh, 560px);
+  max-height: min(70vh, 640px);
+  overflow: auto;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.surface {
+  min-height: min(62vh, 560px);
+  padding: 16px 18px 24px;
+  outline: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: hsl(var(--foreground));
+}
+
+.surface p {
+  margin: 0;
+}

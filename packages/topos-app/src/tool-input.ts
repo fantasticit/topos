@@ -11,7 +11,56 @@
  *    用户会当真。认不出就返回 `undefined`，标题退回工具名那一档。
  *  - **有上限。** 入参可以是几万字符的文件正文（`Write` 的 `content`），
  *    整段塞进标题栏或折叠区都会把界面顶垮。
+ *
+ * 第三条是后来实测逼出来的：**入参里的标识是写给模型看的**。`work_update` 传的是
+ * 模型自己起的工作项标识、`subagent_wait` 传的是一串 uuid，原样摆进标题栏，用户
+ * 读到的是「任务列表 cmsk-research → in_progress」——这一行里没有一个字是给他的。
+ * 名字两样都在转录里（工作项有标题、子代理有专家名），摘要按标识回查即可；
+ * **查不到就退回标识**，仍然是"认不出的不硬造"。
  */
+import { expertIdentityOf } from './agent-identity.js';
+import { processState } from './process-names.js';
+
+/**
+ * 标识 → 名字。**由调用方给**：本模块是纯投影，手里没有转录。
+ *
+ * 两个函数都允许返回 `undefined`——那是"这一刻还查不到"，不是错误：`tool.started`
+ * 可能先于建出那一行到达。
+ */
+export interface ToolNameLookup {
+  /** 工作项标识 → 标题。 */
+  readonly workTitle?: ((id: string) => string | undefined) | undefined;
+  /** 子代理标识 → 专家名。 */
+  readonly expertName?: ((id: string) => string | undefined) | undefined;
+}
+
+const NO_LOOKUP: ToolNameLookup = {};
+
+/**
+ * 专家标识 → **给人看的称呼**。
+ *
+ * 少了这一层，同一位专家在同一屏上有两个名字：子代理那张卡显示「调研员」
+ * （`processIdentityOf` 早就翻了），紧挨着的「派出专家」「等待专家」两张工具卡
+ * 显示 `researcher`。上一轮只做到「uuid → 专家标识」，摘要这一半停在了标识上。
+ *
+ * **认不出的原样返回**（`expertIdentityOf` 的兜底）：用户自己写的专家、以及回查
+ * 没查着而退回来的那个子代理标识，都照原样走——与 `process-names.ts` 同一条规矩。
+ */
+function expertLabelOf(name: string | undefined): string | undefined {
+  return name === undefined ? undefined : expertIdentityOf(name).label;
+}
+
+function named(
+  lookup: ToolNameLookup,
+  key: 'workTitle' | 'expertName',
+  id: string | undefined,
+): string | undefined {
+  if (id === undefined) {
+    return undefined;
+  }
+  const found = lookup[key]?.(id);
+  return found === undefined || found === '' ? id : found;
+}
 
 /** 标题栏里那一行的长度上限。超过就截断——它是摘要，不是正文。 */
 const SUMMARY_LIMIT = 80;
@@ -55,11 +104,17 @@ function clamp(value: string | undefined): string | undefined {
 }
 
 /** 每个工具**自己说**它的摘要怎么写。认不出的落到 `undefined`。 */
-const SUMMARIES: Readonly<Record<string, (input: unknown) => string | undefined>> = {
+const SUMMARIES: Readonly<
+  Record<string, (input: unknown, lookup: ToolNameLookup) => string | undefined>
+> = {
   subagent_start: (input) =>
-    joined(textOf(input, 'expert'), firstLine(textOf(input, 'task') ?? '') || undefined),
-  subagent_ask: (input) => textOf(input, 'id'),
-  subagent_wait: (input) => textOf(input, 'id') ?? '全部',
+    joined(
+      expertLabelOf(textOf(input, 'expert')),
+      firstLine(textOf(input, 'task') ?? '') || undefined,
+    ),
+  subagent_ask: (input, lookup) => expertLabelOf(named(lookup, 'expertName', textOf(input, 'id'))),
+  subagent_wait: (input, lookup) =>
+    expertLabelOf(named(lookup, 'expertName', textOf(input, 'id'))) ?? '全部',
   Read: (input) => textOf(input, 'path'),
   Write: (input) => textOf(input, 'path'),
   Edit: (input) => textOf(input, 'path'),
@@ -72,18 +127,28 @@ const SUMMARIES: Readonly<Record<string, (input: unknown) => string | undefined>
     const count = countOf(input, 'items');
     return count === undefined ? textOf(input, 'title') : `${String(count)} 项`;
   },
-  work_update: (input) => {
-    const id = textOf(input, 'id');
-    const status = textOf(input, 'status');
-    if (id !== undefined && status !== undefined) {
-      return `${id} → ${status}`;
+  work_update: (input, lookup) => {
+    const title = named(lookup, 'workTitle', textOf(input, 'id'));
+    const raw = textOf(input, 'status');
+    const status = raw === undefined ? undefined : processState(raw);
+    if (title !== undefined && status !== undefined) {
+      return `${title} → ${status}`;
     }
-    return id ?? status;
+    return title ?? status;
   },
-  work_query: (input) => textOf(input, 'status') ?? textOf(input, 'id'),
-  work_waive: (input) => textOf(input, 'id'),
+  work_query: (input) => {
+    const raw = textOf(input, 'status');
+    return raw === undefined ? textOf(input, 'id') : processState(raw);
+  },
+  work_waive: (input, lookup) => named(lookup, 'workTitle', textOf(input, 'id')),
   memory_write: (input) => textOf(input, 'title') ?? textOf(input, 'key'),
   memory_search: (input) => textOf(input, 'query'),
+  /*
+   * 删掉的那条**只有标识可摆**——入参就一个 `id`，正文在盘上（而且马上就不在了）。
+   * 摆标识不好看，但比空着强：一屏过程里连着几条「删掉记忆」而分不出删的是不同的东西，
+   * 那条留痕就等于没有。
+   */
+  memory_remove: (input) => textOf(input, 'id'),
   blackboard_read: (input) => textOf(input, 'team'),
   blackboard_write: (input) => joined(textOf(input, 'team'), textOf(input, 'title')),
   workflow_load: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
@@ -94,12 +159,16 @@ const SUMMARIES: Readonly<Record<string, (input: unknown) => string | undefined>
 /**
  * 这次调用**对什么下手**，一行。给不出就 `undefined`——标题退回工具名那一档。
  */
-export function toolSummaryOf(name: string | undefined, input: unknown): string | undefined {
+export function toolSummaryOf(
+  name: string | undefined,
+  input: unknown,
+  lookup: ToolNameLookup = NO_LOOKUP,
+): string | undefined {
   if (name === undefined) {
     return undefined;
   }
   const make = SUMMARIES[name];
-  return make === undefined ? undefined : clamp(make(input));
+  return make === undefined ? undefined : clamp(make(input, lookup));
 }
 
 /**
@@ -132,11 +201,12 @@ export interface ToolInputFields {
 export function toolInputFieldsOf(
   event: Record<string, unknown>,
   previous: ToolInputFields | undefined,
+  lookup: ToolNameLookup = NO_LOOKUP,
 ): ToolInputFields {
   const carried = 'input' in event;
   const summary =
     (carried
-      ? toolSummaryOf(typeof event.name === 'string' ? event.name : undefined, event.input)
+      ? toolSummaryOf(typeof event.name === 'string' ? event.name : undefined, event.input, lookup)
       : undefined) ?? previous?.summary;
   const argsText = (carried ? toolArgsTextOf(event.input) : '') || (previous?.argsText ?? '');
   return {

@@ -71,6 +71,20 @@ export function requiredText(params: Record<string, unknown>, field: string): st
   return value;
 }
 
+/**
+ * 一档开关。**只收真正的布尔**，`'false'` / `0` 一律拒。
+ *
+ * 宽松收下的形态很具体：客户端漏了个引号，`'false'` 被真值化成"开"，于是用户点了
+ * "关"、开关弹回去，而没有任何一处说得出为什么。开关这类字段的错值必须响。
+ */
+export function requiredBoolean(params: Record<string, unknown>, field: string): boolean {
+  const value = params[field];
+  if (typeof value !== 'boolean') {
+    throw new HostError('INVALID_PARAMS', `${field} 必须是布尔。`, { rpcCode: -32602 });
+  }
+  return value;
+}
+
 export function optionalString(params: Record<string, unknown>, field: string): string | undefined {
   const value = params[field];
   if (value === undefined) {

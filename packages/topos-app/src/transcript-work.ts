@@ -6,15 +6,21 @@ import { asObjects, upsertNamed } from './transcript-rows.js';
 import type { GuiRow, TranscriptState } from './transcript-model.js';
 
 /**
- * 基线帧（`reset`）要**换掉内容，不是换掉位置**。
+ * 基线帧（`reset`）是**对齐**，不是"这一轮发生的事"。
  *
  * 每次运行都新建一个发布器（`publishingWorkStore`），那一轮第一次读写工作项就会发一帧
- * 基线——它带的是**跨会话的全部工作项**，不是"这一轮新增的"。此前的做法是把所有任务行
- * 删掉再重新追加，于是第一轮创建的那份清单每开一轮就跳到最新一轮的末尾：用户看到的是
- * 「上一轮的任务列表又出现在这一轮」。
+ * 基线——它说的是「这一轮开始前树上是什么样」（`composition/work-publish.ts`），内容是
+ * 本会话流碰过的**全部**项，外加所有工作区作用域的项（跨会话可见）。
  *
- * 正确的语义是：不在新集合里的项消失（那才是"忘掉你手里的"），仍在的项**留在原位**，
- * 内容由随后的 `added` 逐条 upsert 更新，真正新出现的项才追加到末尾。
+ * 于是它有两条纪律：
+ *
+ *  1. **不在新集合里的项消失**——那才是"忘掉你手里的"，是基线唯一说得出而增量说不出
+ *     的那句话；
+ *  2. **没见过的项不建行**。工作项树是**状态**，本来就跨轮次、跨会话存在；把它画进
+ *     流水，用户看到的就是「新的对话里展示着别处没做完的任务」（实测原话）。这一轮
+ *     真正新增的项一定以 `added` 增量到达，一条不漏。
+ *
+ * 仍在的项**留在原位**，内容由 `added` 逐条对齐更新。
  */
 function resetRows(rows: readonly GuiRow[], event: Record<string, unknown>): GuiRow[] {
   const keep = new Set(
@@ -28,15 +34,21 @@ function resetRows(rows: readonly GuiRow[], event: Record<string, unknown>): Gui
 export function applyWorkDelta(
   state: TranscriptState,
   seq: number,
-  seen: ReadonlySet<number>,
+  seen: ReadonlySet<string>,
   event: Record<string, unknown>,
+  runId?: string,
 ): TranscriptState {
-  let rows = event.reset === true ? resetRows(state.rows, event) : [...state.rows];
+  const aligning = event.reset === true;
+  let rows = aligning ? resetRows(state.rows, event) : [...state.rows];
   for (const item of asObjects(event.added)) {
-    rows = upsertNamed(rows, taskRowOf(item, seq));
+    const row = taskRowOf(item, seq);
+    if (aligning && !rows.some((existing) => existing.id === row?.id)) {
+      continue;
+    }
+    rows = upsertNamed(rows, row, runId);
   }
   for (const item of asObjects(event.changed)) {
-    rows = upsertNamed(rows, taskRowOf(item, seq));
+    rows = upsertNamed(rows, taskRowOf(item, seq), runId);
   }
   const removed = new Set(
     (Array.isArray(event.removed) ? event.removed : []).filter(
@@ -52,7 +64,7 @@ export function applyWorkDelta(
 export function applyWorkFocus(
   state: TranscriptState,
   seq: number,
-  seen: ReadonlySet<number>,
+  seen: ReadonlySet<string>,
   event: Record<string, unknown>,
 ): TranscriptState {
   const focusId = typeof event.id === 'string' ? event.id : '';

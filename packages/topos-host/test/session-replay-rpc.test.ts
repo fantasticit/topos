@@ -1,0 +1,231 @@
+/**
+ * `session.replay`：把**一条会话**摊成它的每一次运行（`topos-observability` §8 的续）。
+ *
+ * 折叠本身是 core 的纯函数，已经有自己的用例。这里守的是宿主这一层独有的三件事：
+ * 读日志走的是**会抛的**那条路、参数怎么解、以及**重开桌面之后还选得到历史会话**。
+ */
+import { appendFile } from 'node:fs/promises';
+
+import { openSessionLog } from '@topos/core';
+import type { SessionEvent } from '@topos/core';
+import type { SessionReplay } from '@topos/core/observability';
+import { describe, expect, it } from 'vitest';
+
+import { dispatchControl } from '@/control.js';
+import { ToposHost } from '@/host.js';
+import type { HostSession, JsonRpcResponse } from '@/types.js';
+
+import { openWorkspace, tempHome, withHost } from './support.js';
+
+interface ReplayResult {
+  readonly sessionId: string;
+  readonly workspaceId: string;
+  readonly replay: SessionReplay;
+}
+
+function resultOf<T>(response: JsonRpcResponse): T {
+  if (!('result' in response)) {
+    throw new Error(`RPC 失败：${JSON.stringify(response)}`);
+  }
+  return response.result as T;
+}
+
+function usageOf(input: number) {
+  return {
+    inputTokens: input,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    turns: 1,
+    wallMs: 1_234,
+  };
+}
+
+/** 一次跑成了的运行；系统提示词照实测形状写在 `run.model` **之前**。 */
+function okRun(runId: string, input: number) {
+  return [
+    { type: 'system.prompt', text: '你是一个 agent' },
+    { type: 'run.model', runId, model: 'demo' },
+    { type: 'session.notice', level: 'info', message: '起', code: 'topos.turn.started', at: 1 },
+    { type: 'user.message', text: '干活' },
+    { type: 'assistant.message', text: '好', toolCalls: [{ callId: `${runId}-c1`, name: 'Read' }] },
+    { type: 'tool.result', callId: `${runId}-c1`, name: 'Read', output: 'ok' },
+    { type: 'session.notice', level: 'info', message: '收', code: 'topos.turn.ended', at: 2 },
+    { type: 'run.settled', runId, status: 'ok', usage: usageOf(input), steps: 1 },
+  ] as const satisfies readonly SessionEvent[];
+}
+
+/** 一次死在工具启动上的运行——今天那个真实场景（cwd 不在盘上 → `launch-failed`）。 */
+function failedRun(runId: string) {
+  return [
+    { type: 'run.model', runId, model: 'demo' },
+    { type: 'session.notice', level: 'info', message: '起', code: 'topos.turn.started', at: 3 },
+    { type: 'user.message', text: '再来' },
+    { type: 'assistant.message', toolCalls: [{ callId: `${runId}-c2`, name: 'Bash' }] },
+    {
+      type: 'tool.result',
+      callId: `${runId}-c2`,
+      name: 'Bash',
+      output: '进程未能启动',
+      isError: true,
+      code: 'launch-failed',
+    },
+    {
+      type: 'run.settled',
+      runId,
+      status: 'error',
+      usage: usageOf(5),
+      steps: 1,
+      errorCode: 'TOOL_EXECUTION_IMPOSSIBLE',
+    },
+  ] as const satisfies readonly SessionEvent[];
+}
+
+async function writeSession(
+  host: ToposHost,
+  workspaceId: string,
+  sessionId: string,
+  events: readonly SessionEvent[],
+): Promise<void> {
+  const workspace = await host.workspaceOf(workspaceId);
+  await openSessionLog({ store: workspace.events, sessionId }).append(events);
+}
+
+async function corruptSession(
+  host: ToposHost,
+  workspaceId: string,
+  sessionId: string,
+): Promise<void> {
+  const segment = host.process.layout.session(host.userId, workspaceId, sessionId).eventsSegment(0);
+  await appendFile(segment, '{ 这不是 JSON\n');
+}
+
+function replay(host: ToposHost, params: Record<string, unknown>): Promise<JsonRpcResponse> {
+  return dispatchControl(host, { jsonrpc: '2.0', id: 1, method: 'session.replay', params });
+}
+
+describe('session.replay', () => {
+  it('一条会话摊成它的每一次运行，收场与失败码都在', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await writeSession(host, 'w1', 's1', [...okRun('r1', 100), ...failedRun('r2')]);
+
+      const result = resultOf<ReplayResult>(await replay(host, { sessionId: 's1' }));
+
+      expect({
+        sessionId: result.sessionId,
+        workspaceId: result.workspaceId,
+        runIds: result.replay.runs.map((one) => one.runId),
+        statuses: result.replay.runs.map((one) => one.status),
+        errorCodes: result.replay.runs.map((one) => one.errorCode),
+        inputs: result.replay.runs.map((one) => one.tokens?.inputTokens),
+        turns: result.replay.runs.map((one) => one.turns),
+        durations: result.replay.runs.map((one) => one.durationMs),
+      }).toEqual({
+        sessionId: 's1',
+        workspaceId: 'w1',
+        runIds: ['r1', 'r2'],
+        statuses: ['ok', 'error'],
+        errorCodes: [undefined, 'TOOL_EXECUTION_IMPOSSIBLE'],
+        inputs: [100, 5],
+        turns: [1, 1],
+        durations: [1_234, 1_234],
+      });
+    });
+  });
+
+  it('工具失败的那一条带着结构化错误码，归因据它分流而不是解析文案', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await writeSession(host, 'w1', 's1', failedRun('r2'));
+
+      const result = resultOf<ReplayResult>(await replay(host, { sessionId: 's1' }));
+      const calls = (result.replay.runs[0]?.entries ?? []).flatMap((entry) =>
+        entry.kind === 'assistant' ? entry.toolCalls : [],
+      );
+
+      expect(calls.map((call) => [call.name, call.outcome, call.code])).toEqual([
+        ['Bash', 'error', 'launch-failed'],
+      ]);
+    });
+  });
+
+  /**
+   * **「日志坏了」不是「这个会话什么都没有」**（与 `runInspect` 一字不差的理由）。
+   *
+   * 走容错的 `readSessionRecords` 的话，读失败会变成 `[]`，于是这条 RPC 会**成功**
+   * 返回一份空回放——用户点的就是这一条会话，而界面会告诉他它是空的。
+   *
+   * 「一个坏会话不该让整份统计消失」这条理由在这条路上不适用：没有别的会话会被连坐。
+   */
+  it('日志读不出来时如实抛错，绝不成功返回一份空回放', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await writeSession(host, 'w1', 's1', okRun('r1', 100));
+      await corruptSession(host, 'w1', 's1');
+
+      const response = await replay(host, { sessionId: 's1' });
+
+      expect('error' in response).toBe(true);
+    });
+  });
+
+  it('工作区可以显式指定，与"当前选中哪个"无关', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      await openWorkspace(host, 'w2');
+      await writeSession(host, 'w1', 's1', okRun('r1', 100));
+      host.selectWorkspace('w2');
+
+      const result = resultOf<ReplayResult>(
+        await replay(host, { sessionId: 's1', workspaceId: 'w1' }),
+      );
+
+      expect(result.replay.runs.map((one) => one.runId)).toEqual(['r1']);
+    });
+  });
+
+  /**
+   * **重开桌面之后，历史会话仍然选得到**（tasks.md 那条已知口子的正面用例）。
+   *
+   * 诊断页的失败清单来自客户端自己维护的运行台账，喂料是帧流——于是重开桌面就是空的，
+   * 而盘上的日志仍在。这条用例走的正是那个场景：**换一个全新的宿主实例**（内存里
+   * 一条会话都没有），只有盘上的字节。`session.list` 列得出它，`session.replay`
+   * 折得出那次失败运行与它的错误码，于是入口不再依赖"这次连上之后见过"。
+   */
+  it('换一个宿主实例：盘上的会话仍列得出来、也回放得出来', async () => {
+    // 「重开」用的是**同一个 home 上新建一个 `ToposHost`**：会话表是纯内存的，
+    // 新实例的内存里一条都没有，这与重启进程是同一个状态（沿用 `restart-restore` 的做法）。
+    const home = await tempHome();
+    const first = new ToposHost({ home, homedir: home, env: {} });
+    try {
+      await openWorkspace(first, 'w1');
+      await writeSession(first, 'w1', 's1', failedRun('r2'));
+    } finally {
+      first.dispose();
+    }
+
+    const second = new ToposHost({ home, homedir: home, env: {} });
+    try {
+      second.selectWorkspace('w1');
+      expect(second.sessions.list()).toEqual([]);
+
+      const listed = resultOf<readonly HostSession[]>(
+        await dispatchControl(second, {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'session.list',
+          params: { workspaceId: 'w1' },
+        }),
+      );
+      expect(listed.map((one) => one.sessionId)).toContain('s1');
+
+      const result = resultOf<ReplayResult>(
+        await replay(second, { sessionId: 's1', workspaceId: 'w1' }),
+      );
+      expect(result.replay.runs.map((one) => one.errorCode)).toEqual(['TOOL_EXECUTION_IMPOSSIBLE']);
+    } finally {
+      second.dispose();
+    }
+  });
+});

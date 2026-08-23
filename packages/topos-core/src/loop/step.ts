@@ -12,9 +12,15 @@
  *     模型收到错误后原地重试（见 `failure.ts` 的说明）。
  */
 import { isModelError, type ModelCallResult, type ModelDegradation } from '../model/types.js';
-import type { SessionEvent, ToolCallRecord } from '../session/types.js';
+import type { ModelRequest, SessionEvent, ToolCallRecord } from '../session/types.js';
 
-import { countsAgainstBudget, isFatalFailure } from './failure.js';
+import { AGENT_REQUEST } from './events.js';
+import {
+  DEFAULT_MAX_RUN_FIXED_FAILURES,
+  countsAgainstBudget,
+  isFatalFailure,
+  isRunFixedFailure,
+} from './failure.js';
 import { trimHistory } from './history.js';
 import { dispatchToolCalls } from './pipeline.js';
 import { isAborted, kindOf, note, toposErrorOf, type RunState } from './state.js';
@@ -40,20 +46,53 @@ const STOPPED: StepResult = { owesTools: false, halted: true };
  * 模型看的自由文本，靠解析它来枚举「本会话产生过哪些对象」，等于把回读的白名单
  * 拴在一段措辞上——改一次文案当场失效，且不会有任何东西报错。
  *
- * 两个字段都用「有才写」的形态而不是写 `undefined`：日志要逐字可重建，而
+ * **失败的分类同样只能落结构化字段**。`isError` 只说得出"错了"，而下一步完全取决于
+ * 错在哪一类：`launch-failed` 属 `never-ran`（整轮终止，重试无意义），`command-failed`
+ * 是命令真跑了并返回非零（模型该读着 stderr 继续干活）。这个码结果里本来就有，此前
+ * 却在写事件时被丢掉了——实测日志里只剩「进程未能启动：… ENOENT」这句人话，
+ * 要归因就只能去解析文案，而改一次文案所有归因当场失效。
+ *
+ * 三个字段都用「有才写」的形态而不是写 `undefined`：日志要逐字可重建，而
  * `undefined` 会在 JSON 序列化时被悄悄吃掉，重放回来的事件形状与写进去的不一致。
  */
 function resultEventOf(outcome: ToolCallOutcome): SessionEvent {
-  const { locator, bytes } = outcome.result;
+  const { code, locator, bytes } = outcome.result;
   return {
     type: 'tool.result',
     callId: outcome.callId,
     name: outcome.name,
     output: outcome.result.output,
     isError: !outcome.result.ok,
+    ...(code === undefined ? {} : { code }),
     ...(locator === undefined ? {} : { locator }),
     ...(bytes === undefined ? {} : { bytes }),
   };
+}
+
+/**
+ * 死路刹车：**同一个「运行固定属性」失败码**撞满上限即终止（`failure.ts`）。
+ *
+ * 与失败预算是两把不同的尺子，各自答一个问题：预算问"失败了多少次"，这里问
+ * "**再问一次**有没有可能得到别的答案"。少了后者，一个只读运行里模型换十几种写法
+ * 去试同一件写不成的事，会一路烧到预算耗尽——12 次失败 = 12 次完整的模型请求，
+ * 而答案在第一次就已经确定（实测事故，`failure.ts` 里记着形态）。
+ *
+ * **上限不做成配置项**：它不是一份可以按部署调紧调松的预算，而是一个"答案恒定"
+ * 的判据。给它一个旋钮，第一个把它调到 100 的部署就等于把这道闸拆了。
+ */
+function deadEnd(state: RunState, outcomes: readonly ToolCallOutcome[]): string | undefined {
+  for (const outcome of outcomes) {
+    const code = outcome.result.code;
+    if (!isRunFixedFailure(code) || code === undefined) {
+      continue;
+    }
+    const seen = (state.runFixedFailures.get(code) ?? 0) + 1;
+    state.runFixedFailures.set(code, seen);
+    if (seen >= DEFAULT_MAX_RUN_FIXED_FAILURES) {
+      return code;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -75,6 +114,26 @@ async function triage(state: RunState, outcomes: readonly ToolCallOutcome[]): Pr
       message:
         `工具 ${impossible.name} 的调用 ${impossible.callId} 根本没有执行` +
         `（${impossible.result.code ?? '未分类'}）。这类失败重试无意义，本次运行到此为止。`,
+      retryable: false,
+    };
+    return true;
+  }
+
+  /*
+   * **死路判定排在失败预算之前。**
+   *
+   * 两者可能在同一步同时成立（上限撞满的那一次也计预算）。排在后面的话，同一件事会
+   * 被报成"失败预算耗尽"——而那句话的下一步（去读工具最后几次的输出、把那件事解决掉）
+   * 对一条答案恒定的路是错的建议。更准的那个码必须先说话。
+   */
+  const dead = deadEnd(state, outcomes);
+  if (dead !== undefined) {
+    state.failure = {
+      code: 'TOOL_FAILURE_DEAD_END',
+      message:
+        `同一个失败码 ${dead} 已连续出现 ${DEFAULT_MAX_RUN_FIXED_FAILURES} 次。` +
+        '它是本次运行的固定属性，与入参无关——更换路径、更换工具、更换写法都是同样的结果。' +
+        '继续重试只会耗尽预算，本次运行到此为止。',
       retryable: false,
     };
     return true;
@@ -170,8 +229,36 @@ async function noteUnknownStopReason(state: RunState, result: ModelCallResult): 
   );
 }
 
+/**
+ * 「请求即将发出」的拦截点。**派发在装配之后**——那时候手里的才是本步真正要发的
+ * 那一份，而这正是它与 `agent/pre-step` 分家的全部理由（见 `events.ts` 文件头）。
+ *
+ * 派发本身**绝不许把一次请求赔进去**：这条链上挂的是观察者（用量估算一类），
+ * 它们炸了最多让人少看一眼数字，而让整轮运行陪葬是凭空多出来的损失。
+ * 与 `guardedSink` 同一条规矩。
+ */
+async function announceRequest(state: RunState, request: ModelRequest): Promise<void> {
+  if (state.options.bus === undefined) {
+    return;
+  }
+  try {
+    await state.options.bus.run(
+      AGENT_REQUEST,
+      {
+        runId: state.options.runId,
+        sessionId: state.options.log.sessionId,
+        messages: request.messages,
+      },
+      async () => {},
+    );
+  } catch {
+    // 观察者自己抛了。运行照常——它们没有否决权，出错更没有。
+  }
+}
+
 export async function runStep(state: RunState): Promise<StepResult> {
   const request = await state.assembler.assemble();
+  await announceRequest(state, request);
 
   let outcome;
   try {

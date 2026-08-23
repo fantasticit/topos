@@ -4,7 +4,7 @@
 
 .title {
   margin: 0;
-  font-size: 40px;
+  font-size: var(--fs-4xl);
   font-weight: 650;
   letter-spacing: -0.03em;
   line-height: 1.2;
@@ -14,7 +14,7 @@
 .hint {
   margin: 12px 0 0;
   color: hsl(var(--foreground) / 0.55);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .grid {
@@ -37,7 +37,7 @@
 }
 
 .installed {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.55);
   white-space: nowrap;
   flex-shrink: 0;
@@ -52,7 +52,7 @@
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -67,29 +67,11 @@
   width: 100%;
 }
 
-.featured {
-  margin-bottom: 20px;
-}
-
-.featuredHead {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 8px;
-}
-
-.featuredRow {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
-}
-
-.featuredCard,
 .card {
   border-radius: 12px;
 }
 
-.card:hover,
-.featuredCard:hover {
+.card:hover {
   background: hsl(var(--muted));
 }
 
@@ -140,19 +122,10 @@
   cursor: pointer;
 }
 
-/* 正文编辑框：等宽字体，够高到能看见一份技能的骨架而不必一直滚。 */
-.editor {
-  width: 100%;
-  min-height: 420px;
-  padding: 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 8px;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 13px;
-  line-height: 1.6;
-  resize: vertical;
+.modeBar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 12px;
 }
 
 /* 一行按钮：审批材料下面那两个钮不该顶在文字上。 */
@@ -165,7 +138,7 @@
 
 .auditNote {
   display: block;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.6);
 }
@@ -180,8 +153,8 @@
 .assetId {
   display: block;
   margin-top: 2px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
   color: hsl(var(--foreground) / 0.45);
 }
 
@@ -192,11 +165,27 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.6);
 }
 
 .expertGrid .assetSummary {
   -webkit-line-clamp: 3;
+}
+
+
+/*
+ * 「另有 N 个技能随已装专家提供」那一句。**贴着网格上方摆一行**，不做成卡片：
+ * 它是一句交代，不是一份资产；做成卡片会在这一页上多出一个看起来点得开的东西。
+ */
+.dormantSkills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.6);
 }

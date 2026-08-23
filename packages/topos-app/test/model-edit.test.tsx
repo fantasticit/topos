@@ -197,3 +197,64 @@ describe('改别的、不碰密钥', () => {
     expect(saved[0]?.apiKey).toBe('sk-新密钥');
   });
 });
+
+/**
+ * **端点填错的时候，保存这条路要是走不通的。**
+ *
+ * 此前只判空串，于是 `api.example` 这类非空但解析不了的写法存得进去，直到第一次
+ * 真的发请求才炸成一条光秃秃的 `Invalid URL`——不说是哪个字段、哪个档案、
+ * 期望长什么样。实测就是这么现形的：用户配了一个自定义档案，界面上一条红条，
+ * 而他无从知道该去改哪儿。
+ *
+ * 判据是**保存真的发不出去**（`onSaveModel` 一次都没被叫），不是"按钮上有个属性"：
+ * 后者在按钮换个实现时就失效，而这条性质与实现无关。
+ */
+describe('端点填错时存不进去', () => {
+  /*
+   * 端点得是**任何预设都对不上的**那种：`providerIdOf` 按端点反查提供方，对上预设
+   * 就不是"自定义"，而端点输入框只在自定义下可编辑（预设的端点由提供方定，
+   * 用户改不了，那时也没有填错的机会）。
+   */
+  const CUSTOM = {
+    id: 'pc',
+    displayName: '自配的',
+    baseUrl: 'http://127.0.0.1:9/v1',
+    model: 'm1',
+    apiKeySet: true,
+  };
+
+  async function saveWith(value: string): Promise<Record<string, unknown>[]> {
+    const user = userEvent.setup();
+    const saved: Record<string, unknown>[] = [];
+    render(
+      <ModelCenter
+        models={[CUSTOM]}
+        onSaveModel={(draft) => {
+          saved.push(draft);
+        }}
+      />,
+    );
+    await user.click(document.querySelector('[data-model-edit="pc"]') as HTMLElement);
+    const url = document.querySelector('[data-model-base-url]') as HTMLInputElement;
+    await user.clear(url);
+    await user.type(url, value);
+    await user.click(document.querySelector('[data-model-save]') as HTMLElement);
+    return saved;
+  }
+
+  it('非空但解析不了的地址，点保存一次都发不出去', async () => {
+    for (const value of ['api.example', '127.0.0.1:1234', '/v1']) {
+      cleanup();
+
+      expect(await saveWith(value), `${value} 不该存得进去`).toEqual([]);
+    }
+  });
+
+  /**
+   * 对照。没有它的话，上面那条在"保存整个坏了"时也成立——而那正是变异检验
+   * 第一轮杀不死的原因：既有用例里一个坏地址的场景都没有。
+   */
+  it('地址正常时照样存得进去', async () => {
+    expect(await saveWith('http://127.0.0.1:11434/v1')).toHaveLength(1);
+  });
+});

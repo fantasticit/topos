@@ -33,12 +33,6 @@ export const BUILTIN_PROMPTS_DIR = path.resolve(
   'prompts',
 );
 
-/**
- * 专家可选节目录。`PromptFileSystem.list` 不递归，主目录读不到这里。
- * 只有被 `expert.promptSections` 点名的节才参与装配。
- */
-export const BUILTIN_OPTIONAL_PROMPTS_DIR = path.join(BUILTIN_PROMPTS_DIR, 'optional');
-
 /** 文件端口的配置形态：内置名，或直接给一个实现。 */
 export type PromptFileSystemSelector = 'node' | PromptFileSystem;
 

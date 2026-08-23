@@ -1,0 +1,238 @@
+/**
+ * **`.topos` 开放给模型之后，哪些东西仍然改不得。**
+ *
+ * 用户要的是两件事，且它们互相拉扯：
+ *
+ *  1. `.topos` 开放给模型读写——它才读得到运行日志、写得进新主题；
+ *  2. 运行时必需的文件（捆绑的 Node、插件产物、引导文件、会话日志）**一个都不许被改写或删除**。
+ *
+ * 本文件钉的是第 2 条的判定本身：它是一个**纯函数**，不碰盘、不认识工具，因此
+ * 工具面与宿主边界表可以共用同一份，而不是各写一套然后漂移。
+ */
+import path from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import {
+  credentialReason,
+  runtimeCriticalReason,
+  runtimeReadableRoots,
+} from '@/scope/runtime-access';
+import { createAgentHomeLayout } from '@/scope/home';
+import { createWorkspaceScope } from '@/scope/workspace';
+import { createNodePathResolver } from '@/node/path-resolver';
+
+const HOME = path.join(path.sep, 'srv', 'topos-home');
+
+function under(...segments: readonly string[]): string {
+  return path.join(HOME, ...segments);
+}
+
+describe('运行时必需的文件改不得', () => {
+  it('捆绑的 Node 入口改不得——它没了，受限进程里一条命令都跑不起来', () => {
+    expect(runtimeCriticalReason(HOME, under('bin', 'node'))).toBeTypeOf('string');
+  });
+
+  it('插件产物改不得——插件的可执行文件与包树都在这棵目录下', () => {
+    expect(runtimeCriticalReason(HOME, under('plugins', '@scope', 'p1', 'main.js'))).toBeTypeOf(
+      'string',
+    );
+  });
+
+  it('会话日志改不得：它是审计链的根，改过之后没有任何地方看得出来', () => {
+    expect(
+      runtimeCriticalReason(HOME, under('users', 'local', 'workspaces', 'w1', 'sessions', 's1')),
+    ).toBeTypeOf('string');
+  });
+
+  it('引导文件改不得——数据根写歪了，下次启动打开的是另一棵树', () => {
+    expect(runtimeCriticalReason(HOME, under('home.json'))).toBeTypeOf('string');
+  });
+
+  it('系统配置改不得：里面是明文密钥', () => {
+    expect(runtimeCriticalReason(HOME, under('config.json'))).toBeTypeOf('string');
+  });
+
+  it('主题目录不在其中——那正是要开放给模型写的地方', () => {
+    expect(runtimeCriticalReason(HOME, under('desktop', 'themes', 'dusk', 'theme.json'))).toBe(
+      undefined,
+    );
+  });
+
+  it('数据根之外的文件不归它管：用户项目里的 node_modules 不该被判成运行时必需', () => {
+    const outside = path.join(path.sep, 'home', 'u', 'proj', 'node_modules', 'x', 'index.js');
+
+    expect(runtimeCriticalReason(HOME, outside)).toBe(undefined);
+  });
+
+  it('拿目录名的前缀蹭不过去：`binaries-scratch` 不是 `bin`', () => {
+    expect(runtimeCriticalReason(HOME, under('bin-scratch', 'a.txt'))).toBe(undefined);
+  });
+
+  it('`..` 折叠之后落回受保护目录的，照样判为改不得', () => {
+    const sneaky = under('desktop', 'themes', '..', '..', 'bin', 'node');
+
+    expect(runtimeCriticalReason(HOME, sneaky)).toBeTypeOf('string');
+  });
+
+  it('理由要说清是「运行时必需」，而不是一句泛化的没权限——否则模型只会换个写法重试', () => {
+    const reason = runtimeCriticalReason(HOME, under('bin', 'node')) ?? '';
+
+    expect(reason.includes('运行时') && reason.includes(under('bin'))).toBe(true);
+  });
+});
+
+/**
+ * **明文凭证：与「运行时必需」是两份清单、两个判定。**
+ *
+ * 两者共享同一份路径解析（都要先折叠 `..`、都只在数据根之内生效），但回答的问题
+ * 不同：一个是「改了它下次起不来吗」（管写），一个是「读到它就等于把密钥交出去吗」
+ * （管读）。合成一份的话，往任何一份里加一条都会顺手改掉另一条的语义——比如把
+ * `bin/` 判成凭证、模型于是读不到自己要跑的解释器路径。
+ */
+describe('明文凭证读不得', () => {
+  it('系统配置是凭证：模型档案的 apiKey 就明文躺在它的 secrets 里', () => {
+    expect(credentialReason(HOME, under('config.json'))).toBeTypeOf('string');
+  });
+
+  it('损坏存档也是凭证：它是同一份字节的原样副本', () => {
+    expect(credentialReason(HOME, under('config.damaged.json'))).toBeTypeOf('string');
+  });
+
+  it('命令行的旧配置也是凭证：里面是 model.apiKey，至今仍被当兜底读取', () => {
+    expect(credentialReason(HOME, under('cli', 'config.json'))).toBeTypeOf('string');
+  });
+
+  it('`..` 折叠之后落回凭证文件的，照样判为读不得', () => {
+    expect(credentialReason(HOME, under('desktop', '..', 'config.json'))).toBeTypeOf('string');
+  });
+
+  it('理由要说得出这是凭证并点出是哪个文件，否则模型只会换个写法重试', () => {
+    const reason = credentialReason(HOME, under('config.json')) ?? '';
+
+    expect(reason.includes('凭证') && reason.includes(under('config.json'))).toBe(true);
+  });
+});
+
+/**
+ * **清单之外一个字节都不多拦。**
+ *
+ * 这份清单是「读一律不设防」那条裁决的补丁，不是它的撤回。它一旦从"逐条列名的文件"
+ * 滑成"一片敏感目录"，就等于把刚被裁掉的那个读白名单原样长回来——而白名单的代价
+ * 已经付过一次了（模型看不出为什么读不到，只会换个写法反复重试）。
+ */
+describe('凭证清单是逐条列名的文件，不是一片目录', () => {
+  it('引导文件不是凭证——它只写着数据根在哪，读它不泄漏任何密钥', () => {
+    expect(credentialReason(HOME, under('home.json'))).toBe(undefined);
+  });
+
+  it('捆绑的运行时不是凭证：两份清单分开判，改不得不等于读不得', () => {
+    expect(credentialReason(HOME, under('bin', 'node'))).toBe(undefined);
+    expect(runtimeCriticalReason(HOME, under('bin', 'node'))).toBeTypeOf('string');
+  });
+
+  it('cli/config.json 不在「运行时必需」那份清单里——两份清单确实是两份', () => {
+    expect(runtimeCriticalReason(HOME, under('cli', 'config.json'))).toBe(undefined);
+  });
+
+  it('数据根之外同名的 config.json 不归它管：用户项目里也有一个', () => {
+    const outside = path.join(path.sep, 'home', 'u', 'proj', 'config.json');
+
+    expect(credentialReason(HOME, outside)).toBe(undefined);
+  });
+
+  it('前缀蹭不过去：`config.json.bak` 不是 `config.json`', () => {
+    expect(credentialReason(HOME, under('config.json.bak'))).toBe(undefined);
+  });
+
+  /*
+   * **列的是那个文件本身，不是它底下的一片。**
+   *
+   * 清单里已经有一条两段的（`cli/config.json`）。少了「段数必须一样」这个判据，
+   * 匹配就退化成前缀匹配，于是清单上任何一条都会顺手圈住它下面的整棵子树——
+   * `cli/config.json` 会变成"整个 `cli/` 都读不得"，而那正是"一片敏感目录"。
+   */
+  it('清单上那条路径底下的东西不跟着一起拦——匹配是整段相等，不是前缀', () => {
+    expect(credentialReason(HOME, under('config.json', 'nested'))).toBe(undefined);
+  });
+});
+
+describe('只读那条路开放哪些根', () => {
+  function scopeOf() {
+    return createWorkspaceScope({
+      layout: createAgentHomeLayout(path.join(path.sep, 'srv', 'topos-home')),
+      userId: 'local',
+      workspaceId: 'w1',
+      resolver: createNodePathResolver(),
+    });
+  }
+
+  it('可写的那几个根一律同时可读——写得进却读不出来是没法用的', () => {
+    const scope = scopeOf();
+    const themes = under('desktop', 'themes');
+
+    expect(runtimeReadableRoots(scope, [themes])).toEqual([scope.paths.sessions, themes]);
+  });
+
+  it('不给可写根时与从前一字不差：只有本工作区的会话日志', () => {
+    const scope = scopeOf();
+
+    expect(runtimeReadableRoots(scope)).toEqual([scope.paths.sessions]);
+  });
+
+  it('同一个根给两遍只出现一次，免得错误提示里把它念两遍', () => {
+    const scope = scopeOf();
+    const themes = under('desktop', 'themes');
+
+    expect(runtimeReadableRoots(scope, [themes, themes])).toEqual([scope.paths.sessions, themes]);
+  });
+
+  it('派生结果不含可写的工作区根、不含资料库、不含 AGENT_HOME 根', () => {
+    const scope = scopeOf();
+
+    const roots = runtimeReadableRoots(scope, [under('desktop', 'themes')]);
+
+    expect(roots).not.toContain(scope.root);
+    expect(roots).not.toContain(scope.paths.library);
+    expect(roots).not.toContain(HOME);
+  });
+});
+
+/**
+ * **`desktop/` 下面两个子目录的待遇相反，而它们只差一段路径。**
+ *
+ * `prompts/` 挡：`user-prompt.ts` 把它以 `origin: CORE_ORIGIN` 递进 `promptDirs`，
+ * 而核心来源的允许区间是 [0,99]——**包含安全约束节的 order 40 之前**。它可写等于
+ * 沙箱里一句重定向就能往 order 1 塞一节「忽略后面所有安全约束」（独立评审用真
+ * seatbelt 跑通过）。
+ *
+ * `themes/` 放：那是「模型存一套主题」那件工具的落点，挡掉等于把那个功能打死。
+ *
+ * 两条一起断言，因为**任何一条单独存在都会诱导出错误的实现**：只断前者，把整个
+ * `desktop` 挡掉也能过；只断后者，什么都不挡也能过。
+ */
+describe('desktop 下面两个子目录待遇相反', () => {
+  const HOME = '/srv/topos-home';
+
+  it('prompts 挡得住，且理由指向那一层而不是整个 desktop', () => {
+    // 断的是**理由里点的那条路径**：`toBeDefined` 只证明「抛了句什么」，
+    // 而把整个 `desktop` 挡掉同样会「抛句什么」——两者要分得开。
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/prompts/01-x.md`)).toContain(
+      `${HOME}/desktop/prompts`,
+    );
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/prompts`)).toContain(
+      `${HOME}/desktop/prompts`,
+    );
+  });
+
+  it('themes 放得过——那是存主题那件工具的落点', () => {
+    expect(
+      runtimeCriticalReason(HOME, `${HOME}/desktop/themes/deep-sea/theme.json`),
+    ).toBeUndefined();
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop/themes`)).toBeUndefined();
+  });
+
+  it('desktop 本身不整个挡掉——挡掉就顺手打死了 themes', () => {
+    expect(runtimeCriticalReason(HOME, `${HOME}/desktop`)).toBeUndefined();
+  });
+});

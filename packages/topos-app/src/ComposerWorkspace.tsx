@@ -12,7 +12,7 @@ export function ComposerWorkspace(props: {
   workspaceId: string;
   workspaces: readonly { id: string; name: string }[];
   onSelect: (workspaceId: string) => void;
-  onCreate?: (workspaceId: string) => void;
+  onCreate?: (workspaceId: string, root?: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -89,7 +89,7 @@ export function ComposerWorkspace(props: {
                 }}
               >
                 <Plus size={14} />
-                <span>新建工作空间</span>
+                <span>新建工作区</span>
               </Button>
               <Button
                 type="text"
@@ -138,11 +138,16 @@ function matchingWorkspaces(
 }
 
 async function openPickedFolder(
-  create: ((workspaceId: string) => void) | undefined,
+  create: ((workspaceId: string, root?: string) => void) | undefined,
 ): Promise<void> {
   const path = await pickFolderPath(window);
   const workspaceId = path === undefined ? undefined : workspaceIdFromPath(path);
   if (workspaceId !== undefined) {
-    create?.(workspaceId);
+    /*
+     * **整条路径一起交**：id 是目录名（core 的 `assertSafePathSegment` 只收单段），
+     * 而落点是这条路径本身。只交 id 的话宿主拿不到根，一路退回 `~/topos/<id>`——
+     * 用户挑了 D 盘一个文件夹，产物却写进 `C:\Users\<他>\topos\<id>`。
+     */
+    create?.(workspaceId, path);
   }
 }

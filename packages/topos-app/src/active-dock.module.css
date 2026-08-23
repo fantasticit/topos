@@ -1,0 +1,171 @@
+/*
+ * 活跃条目浮坞。贴 `.stage` 右侧空白区（design.md D3）——`.stage` 已经是
+ * `position: relative`（`app-shell.module.css`），这里只管自己浮在哪儿，
+ * 不改对话区的宽度。
+ *
+ * 宽窗口下展开成 `.panel`，窄于断点（`ActiveDock.tsx` 的 `NARROW_BREAKPOINT_PX`）
+ * 时折叠成 `.badge`——两者是二选一，不叠加。断点看视口不看容器，是已知口子
+ * （design.md「已知口子」）。
+ */
+.panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 240px;
+  max-height: calc(100% - 32px);
+  padding: 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-md);
+}
+
+.panelHead {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/*
+ * 按钮走 antd（`rules/frontend-theming.md` #7）：**不写 `border: 0`**——antd 6 在
+ * hover 时用 `border:` shorthand 把 `--ant-btn-border-width` 加回来，写 0 会让盒
+ * 模型抖 1px。这里只覆盖尺寸与 hover 底色，边框宽度交给 `antd-button.css`。
+ */
+.collapseButton {
+  width: 22px;
+  height: 22px;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.collapseButton:hover {
+  background: hsl(var(--muted));
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rowButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  padding: 6px 8px;
+  color: inherit;
+  text-align: left;
+  font-size: var(--fs-xs);
+}
+
+.rowButton:hover {
+  background: hsl(var(--muted));
+}
+
+.rowIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: hsl(var(--tone));
+}
+
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowBadge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.rowStatus {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.55);
+}
+
+/* 降级链走到第三档时的反馈：既没有行级锚点也没有所属卡片。 */
+.rowMissing {
+  display: block;
+  padding: 0 8px 4px 34px;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--tone));
+}
+
+/*
+ * 同上：**只改 `border-color`，不写整条 `border` shorthand**——antd 默认按钮的
+ * 边框宽度/样式已经由它自己的变量钉住，写整条 shorthand 会在 hover 时被
+ * `antd-button.css` 的 `!important` 半路截断，颜色与宽度就对不上。
+ */
+.badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: var(--z-raised);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-color: hsl(var(--border));
+  border-radius: var(--radius-pill);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: var(--shadow-sm);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge:hover {
+  background: hsl(var(--muted));
+}
+
+/*
+ * 点击导航后的一次性高亮。**类不移除**——已知口子（design.md）：连点两次同一行，
+ * 第二次动画不会重播，因为类还在。要治本得为一次视觉反馈引入一份状态，暂不做。
+ */
+.highlight {
+  animation: activeDockHighlight 1.4s ease-out;
+}
+
+@keyframes activeDockHighlight {
+  from {
+    background: hsl(var(--tone-blue) / 0.18);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+/*
+ * **不喜欢动效的人，只留结果不留过程。**
+ *
+ * 那道高亮是"我把你带到这儿了"的回执，撤掉它用户会不知道刚才那一下有没有生效——
+ * 所以**不是关掉，是缩到一帧**：颜色照样落上，只是不再扫。
+ *
+ * 与 `team-board.module.css` 里那条流光是同一套规矩：动效可以减，信息不能减。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .highlight {
+    animation-duration: 0.01ms;
+  }
+}

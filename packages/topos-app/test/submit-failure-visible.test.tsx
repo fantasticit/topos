@@ -56,7 +56,7 @@ describe('发不出去的时候', () => {
 
     await user.click(document.querySelector('[data-composer-input]') as HTMLElement);
     await user.keyboard('在吗');
-    await user.keyboard('{Enter}');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
 
     await waitUntil(() => document.body.textContent?.includes('占用') === true);
     expect(document.body.textContent).toContain('pid=4321');
@@ -75,7 +75,7 @@ describe('发不出去的时候', () => {
 
     await user.click(document.querySelector('[data-composer-input]') as HTMLElement);
     await user.keyboard('在吗');
-    await user.keyboard('{Enter}');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
     await waitUntil(() => document.querySelector('[data-submit-error]') !== null);
 
     const shown = document.querySelector('[data-submit-error]');

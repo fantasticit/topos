@@ -37,6 +37,8 @@
  */
 import { localeSetenvAssignmentArgs } from '../locale.js';
 import {
+  deniedWritableRootsFor,
+  isWithinRoot,
   writableRootsFor,
   type ConfinedArgv,
   type SandboxBackend,
@@ -90,11 +92,30 @@ const RUNNER_FAILURE_RULES = [
   },
 ] as const;
 
+/**
+ * **本后端挖不了洞，只能把整个父根收回。**
+ *
+ * Landlock 的规则集是**授权的并集**：对一个路径的访问，只要存在一条覆盖它并授予该
+ * 权限的 `path_beneath` 规则就放行。因此 `--rw $HOME` 之后再声明 `--ro $HOME/.topos`
+ * 收不回任何东西——那条 rw 规则仍然覆盖着它。Seatbelt 的 `deny`、bwrap 的后置
+ * `--ro-bind` 各自靠"后写的赢"做得到，这里没有对应的东西。
+ *
+ * 于是取舍摆在明面上：**内部含禁区的可写根整个不放行**。后果是功能退化——把主目录
+ * 放进可写集合的部署，在 Landlock 机器上仍然只有工作区与临时区可写；而另一条路
+ * （照放不误、假装挖了洞）是把会话日志这条审计链静默交出去，那是不可接受的。
+ */
+function writableRootsWithoutHoles(policy: SandboxPolicy, host: SandboxHost): readonly string[] {
+  const denied = deniedWritableRootsFor(policy, host);
+  return writableRootsFor(policy, host).filter(
+    (root) => !denied.some((hole) => isWithinRoot(hole, root)),
+  );
+}
+
 function buildPolicyArgs(policy: SandboxPolicy, host: SandboxHost): string[] {
   // 读根恒为 `/`：词汇表里没有描述读限制的模式（D9），这一项与策略无关但必须显式。
   const args = ['--ro', '/'];
   // 可写根的构成（含额外可写根与临时区例外）是后端无关的策略语义，只有一份实现。
-  for (const root of writableRootsFor(policy, host)) {
+  for (const root of writableRootsWithoutHoles(policy, host)) {
     args.push('--rw', root);
   }
   args.push(...localeSetenvAssignmentArgs());

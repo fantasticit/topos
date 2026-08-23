@@ -132,5 +132,68 @@ placeholderTester.run('no-placeholder-domain', plugin.rules['no-placeholder-doma
   ],
 });
 
+/**
+ * no-raw-theme-token 跑在 `.css` 上，因此要换那个只交出空 `Program` 的解析器。
+ *
+ * 文件名给 `x.css` 不是装饰：规则要按文件名判豁免表，而 RuleTester 的默认文件名
+ * 是 `.js`。
+ */
+const cssTester = new RuleTester({
+  parser: require.resolve('./css-parser.cjs'),
+});
+
+cssTester.run('no-raw-theme-token', plugin.rules['no-raw-theme-token'], {
+  valid: [
+    // token 消费处——正是要的写法
+    { code: '.a { font-family: var(--font-mono); }', filename: 'a.css' },
+    { code: '.a { font-size: var(--fs-sm); }', filename: 'a.css' },
+    // **token 定义处**：自定义属性不是 `font-family:`，天然不命中
+    { code: ':root { --font-mono: ui-monospace, Menlo, monospace; }', filename: 'tokens.css' },
+    // 相对单位跟着 `--type-size` 那个基准走，是对的
+    { code: '.a { font-size: 0.92em; }', filename: 'a.css' },
+    { code: '.a { font-size: 1.2rem; }', filename: 'a.css' },
+    { code: '.a { font-size: inherit; }', filename: 'a.css' },
+    { code: '.a { font-family: inherit; }', filename: 'a.css' },
+    // 注释里的反例不算——本仓的注释里写满了「此前是 font-size: 14px」这种话
+    { code: '/* 此前是 font-size: 14px; */\n.a { font-size: var(--fs-md); }', filename: 'a.css' },
+    // 存量豁免表（ratchet，只许缩不许增）
+    {
+      code: '.a { font-family: ui-monospace, Menlo, monospace; }',
+      filename: 'src/markdown.css',
+      options: [{ allow: ['src/markdown.css'] }],
+    },
+  ],
+  invalid: [
+    {
+      code: '.a { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }',
+      filename: 'a.css',
+      errors: [{ messageId: 'raw' }],
+    },
+    {
+      code: '.a { font-size: 13px; }',
+      filename: 'a.css',
+      errors: [{ messageId: 'raw' }],
+    },
+    {
+      code: '.a { font-size: 11pt; }',
+      filename: 'a.css',
+      errors: [{ messageId: 'raw' }],
+    },
+    {
+      // 一份文件里两处，两条都要报——只报第一条的话，改完第一条以为清干净了
+      code: '.a { font-family: Menlo, monospace; }\n.b { font-size: 12px; }',
+      filename: 'a.css',
+      errors: [{ messageId: 'raw' }, { messageId: 'raw' }],
+    },
+    {
+      // 豁免表按路径**后缀**匹配：别的文件不受它的庇护
+      code: '.a { font-size: 12px; }',
+      filename: 'src/other.css',
+      options: [{ allow: ['src/markdown.css'] }],
+      errors: [{ messageId: 'raw' }],
+    },
+  ],
+});
+
 // 跑到这里说明全部用例通过（失败会在上面抛出）。
 process.stdout.write('eslint-plugin-topos: all rule tests passed\n');

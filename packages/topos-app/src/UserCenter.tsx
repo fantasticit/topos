@@ -29,13 +29,13 @@ export function UserCenter(props: {
       <section className={styles.section}>
         <h3 className={styles.heading}>称呼</h3>
         <p>
-          它这么称呼你。只存在这台机器上，并作为一节提示词发给模型——留空就是不用称呼，
-          那时它用默认口吻。
+          模型将以此称呼您。该称呼仅保存在本机，并作为提示词的一部分发送给模型；留空则不使用
+          称呼，模型将采用默认表述。
         </p>
         <Input
           value={draft}
           data-user-name-input=""
-          placeholder="留空即不用称呼"
+          placeholder="留空则不使用称呼"
           onChange={(event) => {
             setDraft(event.target.value);
           }}

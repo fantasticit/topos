@@ -245,7 +245,13 @@ const DEFAULT_MAX_ATTEMPTS = 6;
 const DEFAULT_BASE_DELAY_MS = 500;
 const DEFAULT_MAX_DELAY_MS = 30_000;
 
-async function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+/**
+ * 缺省等待：到点或被中止都解开，**不抛**——抛不抛由调用方的下一次信号检查决定。
+ *
+ * 转出去给 `rate-limit.ts` 用：限流闸的等待与退避的等待要的是同一件事（可被中止、
+ * 可被注入替换），各写一份的话，"中止时不再空等"这条性质迟早只在其中一处成立。
+ */
+export async function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) {
     return;
   }

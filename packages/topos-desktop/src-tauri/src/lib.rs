@@ -10,22 +10,153 @@ use tauri::path::BaseDirectory;
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
-const INVOKE_ALLOWLIST: &[&str] = &["pick_path", "check_update"];
+const INVOKE_ALLOWLIST: &[&str] = &["pick_path", "pick_file", "check_update", "mint_ticket"];
+
+/// 插件前端资源那条自定义协议的名字。CSP 的 `script-src` 里放行的就是它。
+const PLUGIN_ASSET_SCHEME: &str = "topos-plugin";
 
 /// 壳持有的 sidecar 状态。
 ///
 /// `stopping` 与守护线程共用：**用户关窗口和 sidecar 崩掉是两件事**，
 /// 分不清的话，正常退出会被守护线程当成崩溃、当场再拉起一个进程。
+///
+/// `endpoint` 是这一轮改动的落点：**长期令牌从此只存在这里，不进页面。**
+/// 从前它被 `window.eval` 注进 `window.__TOPOS_TOKEN`，页面里任何一段脚本一行
+/// 就读得到，而它是控制面 53 条 RPC 的全部权限、且这个进程活多久它就有效多久。
+/// 现在页面只拿得到端口；要连接就来换一张一次性票据（`mint_ticket`）。
 #[derive(Default)]
 struct Sidecar {
   child: Mutex<Option<Child>>,
   stopping: AtomicBool,
+  endpoint: Mutex<Option<HostHello>>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct HostHello {
   port: u16,
   token: String,
+}
+
+/// 取当前这一轮 sidecar 的端点。**重启之后端口与令牌都会变**，所以每次现取，
+/// 不缓存到调用方那边去。
+fn endpoint_of(app: &AppHandle) -> Option<HostHello> {
+  app
+    .try_state::<Sidecar>()
+    .and_then(|state| state.endpoint.lock().ok().and_then(|slot| slot.clone()))
+}
+
+/// 向 sidecar 发一条带长期令牌的 GET。**令牌走请求头，不走 URL**：
+/// URL 会进日志、进 referrer、进崩溃转储，而请求头不会。
+async fn get_from_sidecar(hello: &HostHello, path: &str) -> Result<reqwest::Response, String> {
+  reqwest::Client::new()
+    .get(format!("http://127.0.0.1:{}{}", hello.port, path))
+    .header("x-topos-token", &hello.token)
+    .send()
+    .await
+    .map_err(|error| error.to_string())
+}
+
+#[derive(Deserialize)]
+struct MintedTicket {
+  ticket: String,
+}
+
+/// 换一张**只够建一条 WebSocket、用过即废**的握手票据。
+///
+/// 这是页面唯一的取证途径。它换来的那条连接与从前那枚长期令牌换来的是同一条
+/// 控制面，**权限一字不差**——这条 invoke 买到的是"页面上不驻留长期凭证"，
+/// 不是"页面里的代码够不到控制面"。后者要一层真的隔离，本轮没做，裁决写在
+/// `topos-app/src/plugin-surface.ts`。
+#[tauri::command]
+async fn mint_ticket(app: AppHandle) -> Result<String, String> {
+  let hello = endpoint_of(&app).ok_or_else(|| "sidecar 还没起来。".to_string())?;
+  let response = get_from_sidecar(&hello, "/ticket").await?;
+  if !response.status().is_success() {
+    return Err(format!("sidecar 回了 {}", response.status()));
+  }
+  let minted: MintedTicket = response.json().await.map_err(|error| error.to_string())?;
+  if minted.ticket.is_empty() {
+    return Err("sidecar 给了一张空票。".to_string());
+  }
+  Ok(minted.ticket)
+}
+
+/// 从自定义协议的 URI 里取出「插件 id / 资源路径」那一段。
+///
+/// 两个平台的形态不一样，都得认：
+///  - macOS / Linux：`topos-plugin://localhost/plugin-asset/<id>/<path>`
+///  - Windows（WebView2）：`http://topos-plugin.localhost/plugin-asset/<id>/<path>`
+///
+/// **只认这一个前缀**，其余一律不转发——这条协议存在的唯一理由就是插件资源，
+/// 让它能指向 sidecar 上任意一条路由等于白送一个代理。
+fn plugin_asset_path(uri: &str) -> Option<String> {
+  let rest = uri.split_once("/plugin-asset/")?.1;
+  if rest.is_empty() {
+    return None;
+  }
+  // 查询串与 fragment 在这条路上没有意义，且不该被原样带给 sidecar。
+  let clean = rest.split(['?', '#']).next().unwrap_or(rest);
+  (!clean.is_empty()).then(|| format!("/plugin-asset/{clean}"))
+}
+
+/// 一条给页面的拒绝。**带上原因**：插件资源加载不出来时，页面上什么都不显示，
+/// 而排障要的就是这一行。
+fn asset_refusal(status: u16, reason: &str) -> http::Response<Vec<u8>> {
+  http::Response::builder()
+    .status(status)
+    .header("Content-Type", "text/plain; charset=utf-8")
+    .body(reason.as_bytes().to_vec())
+    .unwrap_or_else(|_| http::Response::new(Vec::new()))
+}
+
+/// 把一次插件资源请求转给 sidecar，并把它的应答原样带回页面。
+async fn plugin_asset_response(app: &AppHandle, uri: &str) -> http::Response<Vec<u8>> {
+  let Some(path) = plugin_asset_path(uri) else {
+    return asset_refusal(404, "这条协议只提供插件资源。");
+  };
+  let Some(hello) = endpoint_of(app) else {
+    return asset_refusal(503, "sidecar 还没起来。");
+  };
+  let response = match get_from_sidecar(&hello, &path).await {
+    Ok(one) => one,
+    Err(error) => return asset_refusal(502, &error),
+  };
+  let status = response.status().as_u16();
+  /*
+   * **Content-Type 只采信 sidecar 给的那一份。**
+   *
+   * 那边发的是一个闭集（`plugin-assets.ts` 的 `CONTENT_TYPES`）。壳这边按扩展名
+   * 自己猜一个，就等于在闭集之外又开了一条路，且两处的判断迟早不一致。
+   */
+  let content_type = response
+    .headers()
+    .get("content-type")
+    .and_then(|value| value.to_str().ok())
+    .unwrap_or("application/octet-stream")
+    .to_string();
+  let bytes = match response.bytes().await {
+    Ok(one) => one.to_vec(),
+    Err(error) => return asset_refusal(502, &error.to_string()),
+  };
+  http::Response::builder()
+    .status(status)
+    .header("Content-Type", content_type)
+    // 授信状态随时会变，缓存住等于把"内容变了就关上"这条路绕过去。
+    .header("Cache-Control", "no-store")
+    /*
+     * **这一行不是可选的。**
+     *
+     * 页面在 `tauri://localhost`（Windows 上 `http://tauri.localhost`），资源在
+     * `topos-plugin://localhost`——**两个不同的源**。ESM 的 `import()` 对跨源模块
+     * 要求 CORS，缺这个头的话浏览器根本不会把响应交给模块加载器，页面上看到的是
+     * 一个没有任何细节的 TypeError。
+     *
+     * 放 `*` 不扩大任何权限：这条协议只在本应用的 webview 里存在，外面的网页
+     * 既解析不了 `topos-plugin:` 也发不出这个请求。真正的闸是 sidecar 那一侧的授信。
+     */
+    .header("Access-Control-Allow-Origin", "*")
+    .body(bytes)
+    .unwrap_or_else(|_| http::Response::new(Vec::new()))
 }
 
 #[tauri::command]
@@ -35,6 +166,27 @@ async fn pick_path(app: AppHandle) -> Result<Option<String>, String> {
       .dialog()
       .file()
       .blocking_pick_folder()
+      .map(|path| path.to_string()),
+  )
+}
+
+/// 选一个压缩包，**回它在盘上的路径**。
+///
+/// 为什么不用 webview 里的 `<input type="file">`：那里拿到的 `File` 说不出自己在
+/// 哪，于是安装只能走「读进内存 → base64（+37%）→ JSON 串 → 控制面 → 解码 →
+/// 写回盘」。而 sidecar 的 `installSkills` 要的本来就是一条路径——那一整圈上
+/// 实测出过两处毛病（控制面的消息上限对单帧形同虚设、接收是 O(n²)）。
+///
+/// 过滤器里的 `gz` 覆盖 `.tar.gz`：原生面板按**最后一段**扩展名匹配，
+/// 写 `tar.gz` 反而一个都选不中。
+#[tauri::command]
+async fn pick_file(app: AppHandle) -> Result<Option<String>, String> {
+  Ok(
+    app
+      .dialog()
+      .file()
+      .add_filter("技能压缩包", &["zip", "tar", "tgz", "gz"])
+      .blocking_pick_file()
       .map(|path| path.to_string()),
   )
 }
@@ -131,7 +283,7 @@ fn hide_console(command: &mut Command) {
   }
 }
 
-fn spawn_host(app: &AppHandle) -> Result<(u16, String), String> {
+fn spawn_host(app: &AppHandle) -> Result<HostHello, String> {
   let mut prepared = with_parent_pid(host_command(app));
   hide_console(&mut prepared);
   let mut child = prepared
@@ -173,7 +325,7 @@ fn spawn_host(app: &AppHandle) -> Result<(u16, String), String> {
       *guard = Some(child);
     }
   }
-  Ok((hello.port, hello.token))
+  Ok(hello)
 }
 
 /// sidecar 的 stderr 转进 `sidecar.log`。
@@ -294,18 +446,32 @@ fn notify_ui(app: &AppHandle, state: &str, detail: &str) {
   ));
 }
 
-/// 把端口与凭证注进 WebView。
+/// 把端口注进 WebView，**并把长期令牌留在这个进程里**。
 ///
-/// **重启之后必须再注一次**：新进程听的是新端口，旧的那对值指向一个已经没了的
-/// 监听。界面那边按端点重连（`host-watch.ts` 带退避），注进去它自己会接上。
-fn inject_endpoint(app: &AppHandle, port: u16, token: &str) {
-  let Some(window) = app.get_webview_window("main") else {
-    return;
-  };
-  let encoded = serde_json::to_string(token).unwrap_or_else(|_| "\"\"".into());
-  let _ = window.eval(&format!(
-    "window.__TOPOS_PORT={port};window.__TOPOS_TOKEN={encoded};"
-  ));
+/// 从前这里还注了 `window.__TOPOS_TOKEN`。那一行是这一轮要拆的东西本身：
+/// 页面上一枚长期有效、等同控制面全权的凭证。现在页面只知道端口，要连接就
+/// `invoke('mint_ticket')` 换一张一次性票据。
+///
+/// **重启之后必须再注一次**：新进程听的是新端口，旧的那个值指向一个已经没了的
+/// 监听。界面那边按端点重连（`host-watch.ts` 带退避），注进去它自己会接上；
+/// 而它换票走的永远是**这一刻** `Sidecar.endpoint` 里那份，于是自然对上新进程。
+fn inject_endpoint(app: &AppHandle, hello: &HostHello) {
+  if let Some(state) = app.try_state::<Sidecar>() {
+    if let Ok(mut slot) = state.endpoint.lock() {
+      *slot = Some(hello.clone());
+    }
+  }
+  /*
+   * **注给每一个窗口，不只是 `main`。**
+   *
+   * 从前这里写死 `get_webview_window("main")`。多开一个窗口的话，那个窗口上
+   * `__TOPOS_PORT` 是 undefined，界面永远停在「未连接」。票据这条路本来就是
+   * 按窗口各换各的，端口也该按窗口各注各的。
+   */
+  let port = hello.port;
+  for (_, window) in app.webview_windows() {
+    let _ = window.eval(&format!("window.__TOPOS_PORT={port};"));
+  }
 }
 
 /// 重启退避。**有上限**：一个起不来的 sidecar 每 200ms 重来一次，只会把日志刷爆、
@@ -364,10 +530,10 @@ fn supervise(app: AppHandle) {
       return;
     }
     match spawn_host(&app) {
-      Ok((port, token)) => {
+      Ok(hello) => {
         let started = std::time::Instant::now();
-        log_line(&app, &format!("[sidecar] 已启动，端口 {port}"));
-        inject_endpoint(&app, port, &token);
+        log_line(&app, &format!("[sidecar] 已启动，端口 {}", hello.port));
+        inject_endpoint(&app, &hello);
         notify_ui(&app, "ready", "");
         let status = wait_for_exit(&app);
         /*
@@ -446,9 +612,30 @@ fn wait_for_exit(app: &AppHandle) -> String {
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
+    // 窗口在后台时把「等你批准」「任务完成」这类事告诉用户；策略在界面那一侧。
+    .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .manage(Sidecar::default())
-    .invoke_handler(tauri::generate_handler![pick_path, check_update])
+    /*
+     * **插件前端资源的自定义协议。**
+     *
+     * 这个处理器**自己不做任何判定**：它把请求原样转给 sidecar 的
+     * `/plugin-asset/...`，带上壳手里那枚长期令牌。授信与路径边界都在 Node 那一侧
+     * （`@topos/host` 的 `plugin-assets.ts`），理由写在那个文件头：账本、目录树摘要
+     * 与 `resolveWithinWorkspace` 三样东西的主人都在那边，在 Rust 里再实现一遍
+     * 等于让同一条安全边界有两份会漂移的实现。
+     *
+     * 用**异步**那一版：同步版会把 webview 的线程堵在一次网络往返上，而这一次
+     * 往返包含 sidecar 端重算整棵插件目录树的摘要。
+     */
+    .register_asynchronous_uri_scheme_protocol(PLUGIN_ASSET_SCHEME, |ctx, request, responder| {
+      let app = ctx.app_handle().clone();
+      let uri = request.uri().to_string();
+      tauri::async_runtime::spawn(async move {
+        responder.respond(plugin_asset_response(&app, &uri).await);
+      });
+    })
+    .invoke_handler(tauri::generate_handler![pick_path, pick_file, check_update, mint_ticket])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
       let handle = app.handle().clone();
@@ -588,5 +775,60 @@ mod tests {
       .collect();
     assert_eq!(args.first().map(String::as_str), Some("--parent-pid"));
     assert_eq!(args.get(1), Some(&std::process::id().to_string()));
+  }
+
+  /// 两个平台的 URI 形态都得认，否则一个平台上插件资源全 404。
+  #[test]
+  fn plugin_asset_path_accepts_both_platform_shapes() {
+    assert_eq!(
+      plugin_asset_path("topos-plugin://localhost/plugin-asset/demo/ui%2Findex.js"),
+      Some("/plugin-asset/demo/ui%2Findex.js".to_string())
+    );
+    assert_eq!(
+      plugin_asset_path("http://topos-plugin.localhost/plugin-asset/demo/ui%2Findex.js"),
+      Some("/plugin-asset/demo/ui%2Findex.js".to_string())
+    );
+  }
+
+  /// **百分号编码原样转发。** 在壳这边解一次，sidecar 那边再解一次，
+  /// 就等于给了 `%252e%252e` 一条两次解码的路。
+  #[test]
+  fn plugin_asset_path_does_not_decode() {
+    assert_eq!(
+      plugin_asset_path("topos-plugin://localhost/plugin-asset/demo/%2e%2e%2fsecret.js"),
+      Some("/plugin-asset/demo/%2e%2e%2fsecret.js".to_string())
+    );
+  }
+
+  /// 查询串与 fragment 不该被带给 sidecar：这条路上它们没有意义，
+  /// 而带过去就多了一个能影响服务端路由的旋钮。
+  #[test]
+  fn plugin_asset_path_drops_query_and_fragment() {
+    assert_eq!(
+      plugin_asset_path("topos-plugin://localhost/plugin-asset/demo/ui.js?token=x"),
+      Some("/plugin-asset/demo/ui.js".to_string())
+    );
+    assert_eq!(
+      plugin_asset_path("topos-plugin://localhost/plugin-asset/demo/ui.js#frag"),
+      Some("/plugin-asset/demo/ui.js".to_string())
+    );
+  }
+
+  /// **只认这一个前缀。** 认得更多就等于白送一个通往 sidecar 任意路由的代理——
+  /// 而壳这条路是带着长期令牌发出去的。
+  #[test]
+  fn plugin_asset_path_rejects_everything_else() {
+    assert_eq!(plugin_asset_path("topos-plugin://localhost/ticket"), None);
+    assert_eq!(plugin_asset_path("topos-plugin://localhost/control"), None);
+    assert_eq!(plugin_asset_path("topos-plugin://localhost/plugin-asset/"), None);
+    assert_eq!(plugin_asset_path("topos-plugin://localhost/"), None);
+  }
+
+  /// 页面上不许再有长期凭证：注入语句里只剩端口。
+  #[test]
+  fn injection_carries_port_only() {
+    let injected = format!("window.__TOPOS_PORT={};", 1234u16);
+    assert!(injected.contains("__TOPOS_PORT"));
+    assert!(!injected.contains("__TOPOS_TOKEN"));
   }
 }

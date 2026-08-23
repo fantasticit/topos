@@ -5,10 +5,19 @@ import StarterKit from '@tiptap/starter-kit';
 
 import type { Mention } from './mention.js';
 import { createMentionExtension } from './mention-extension.js';
+import { filesFromClipboard, filesFromDrop } from './paste-files.js';
 import styles from './composer-editor.module.css';
 
 export interface ComposerEditorHandle {
   insertMention(mention: Mention): void;
+  /**
+   * 把整段正文换成这一句**裸文本**（召唤带进来的开场白）。
+   *
+   * **与 `insertMention` 是两条路**：那一条插的是一个 mention 节点，模型看见的是一个
+   * 引用；这一条插的是用户接着会去改的一句话。把开场白走 mention 那条路的结果是
+   * 输入框里出现一枚指向不存在技能的芯片，而没有任何一处会报错。
+   */
+  setText(text: string): void;
   serialized(): string;
   clear(): void;
 }
@@ -19,16 +28,33 @@ export function ComposerEditor(props: {
   onSubmit?: () => void;
   onKey?: (event: KeyboardEvent) => boolean;
   submitOnEnter?: boolean;
+  /**
+   * 编辑器真的挂上了。
+   *
+   * **`immediatelyRender: false`**，因此第一次渲染时 `ref.current` 还是 `null`——
+   * 外面那些"挂载之后往编辑器里插点什么"的动作全都会静静地落空。这个回调是它们
+   * 唯一等得到的信号。
+   */
+  onReady?: () => void;
+  /**
+   * 粘贴 / 拖进来的文件交给谁。**不给即这条能力不存在**——与「不给 `onUpload` 就不摆
+   * 回形针」同一条纪律：拦下一次粘贴却什么都不做，比不拦更糟（用户会以为粘上了）。
+   */
+  onFiles?: (files: readonly File[]) => void;
   ref?: Ref<ComposerEditorHandle | null>;
 }) {
+  const readyRef = useRef(props.onReady);
+  readyRef.current = props.onReady;
   const options = useRef({
     onSubmit: props.onSubmit,
     onKey: props.onKey,
+    onFiles: props.onFiles,
     submitOnEnter: props.submitOnEnter !== false,
   });
   options.current = {
     onSubmit: props.onSubmit,
     onKey: props.onKey,
+    onFiles: props.onFiles,
     submitOnEnter: props.submitOnEnter !== false,
   };
   const editor = useEditor({
@@ -45,7 +71,7 @@ export function ComposerEditor(props: {
         link: false,
       }),
       Placeholder.configure({
-        placeholder: '今天帮你做些什么？ @ 引用对话文件，/ 调用技能与专家',
+        placeholder: '输入任务描述；@ 引用文件，/ 调用技能与专家',
       }),
       createMentionExtension(),
     ],
@@ -58,12 +84,48 @@ export function ComposerEditor(props: {
         if (options.current.onKey?.(event) === true) {
           return true;
         }
-        if (event.key !== 'Enter' || event.shiftKey || !options.current.submitOnEnter) {
+        /*
+         * **Enter 换行，Cmd/Ctrl+Enter 发送。**
+         *
+         * 从前是反的。改的理由是这个框里写的不是聊天短句，是任务描述——多行是常态，
+         * 而"想换行却把话发出去了"没有撤回。发送因此要一个带修饰键的动作：手不会
+         * 顺手按到，肌肉记忆也与"提交"对得上。
+         *
+         * **两个修饰键都收**，不去嗅探平台：macOS 按 ⌘（`metaKey`）、其余按 Ctrl，
+         * 嗅错的代价是这个框在那台机器上发不出去，而多认一个键没有任何代价。
+         *
+         * `submitOnEnter` 这一格照旧管用——它是"这一刻能不能发"（补全菜单开着时
+         * 由外面关掉），与用哪个键发无关。
+         */
+        if (event.key !== 'Enter' || !options.current.submitOnEnter) {
+          return false;
+        }
+        if (!event.metaKey && !event.ctrlKey) {
+          // 光按回车（含 Shift+Enter）就是换行：交回 ProseMirror 走它的默认行为。
           return false;
         }
         event.preventDefault();
         options.current.onSubmit?.();
         return true;
+      },
+      /*
+       * **粘贴文件。** 截图、从文件管理器复制的文件，都走这里。
+       *
+       * 挑不出文件就 `return false` 交回 ProseMirror——那是普通的文本粘贴，
+       * 拦下来会让"粘一段字"这件最常用的事失灵（挑选规则见 `paste-files.ts`：
+       * 剪贴板里同时有文本时一律当文本处理）。
+       */
+      handlePaste(_view, event) {
+        const picked = filesFromClipboard(event.clipboardData ?? {}, Date.now());
+        return takeFiles(picked, event, options.current.onFiles);
+      },
+      /*
+       * **拖文件进输入框。** 与粘贴共用同一条上传，只是挑选规则不看文本
+       * （浏览器拖文件时会顺带给一个文件名文本，见 `filesFromDrop`）。
+       */
+      handleDrop(_view, event) {
+        const picked = filesFromDrop(event.dataTransfer ?? {}, Date.now());
+        return takeFiles(picked, event, options.current.onFiles);
       },
     },
     onUpdate: ({ editor: current }) => {
@@ -109,6 +171,17 @@ export function ComposerEditor(props: {
           }
           editor.chain().focus().insertContent(node).run();
         },
+        setText(text: string) {
+          /*
+           * **整段换掉，不是追加。** 这一句是新任务的开场白，而那一刻输入框里可能还
+           * 留着上一次没发出去的半句——拼在一起的那段话两边都不认识。
+           */
+          editor.commands.setContent({
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+          });
+          editor.commands.focus('end');
+        },
         serialized() {
           return editor.getText();
         },
@@ -119,6 +192,14 @@ export function ComposerEditor(props: {
     },
     [editor],
   );
+
+  // 挂上了就出声一次。**依赖里只有 `editor`**：把回调本身放进去会变成每渲染一次
+  // 报一次，而外面那边正是靠它决定"要不要插一枚芯片"。
+  useEffect(() => {
+    if (editor !== null) {
+      readyRef.current?.();
+    }
+  }, [editor]);
 
   useEffect(() => {
     if (editor === null) {
@@ -135,4 +216,23 @@ export function ComposerEditor(props: {
       <EditorContent editor={editor} className={styles.host ?? ''} />
     </>
   );
+}
+
+/**
+ * 收下这次粘贴 / 拖放里的文件。
+ *
+ * **返回值就是"拦不拦"**：拦了 ProseMirror 就不再走默认处理。挑不出文件、或者
+ * 没人接（没给 `onFiles`）时一律不拦——拦下来却什么都不做，用户会以为粘上了。
+ */
+function takeFiles(
+  files: readonly File[],
+  event: { preventDefault: () => void },
+  onFiles?: (files: readonly File[]) => void,
+): boolean {
+  if (files.length === 0 || onFiles === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  onFiles(files);
+  return true;
 }

@@ -15,6 +15,8 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { OVERRIDABLE_SECTION_ORDERS } from '@topos/core';
+
 import { ToposHost } from '@/host.js';
 
 const homes: string[] = [];
@@ -67,5 +69,20 @@ describe('宿主注入的人格节', () => {
     expect(persona).toBeDefined();
     expect(identity?.order ?? 0).toBeLessThan(persona?.order ?? 0);
     expect(persona?.order ?? 0).toBeLessThan(loop?.order ?? 0);
+  });
+
+  /*
+   * 「人格节的位置」现在写在**两个地方**：这份 md 的 frontmatter，与 core 那份
+   * 可覆盖白名单（专家的正文按名替换 persona 时落在哪一格）。两者一分家，被召唤的
+   * 专家就排在别处——**而两边各自都合法，没有任何一处会报错**。这条把它们绑起来。
+   */
+  it('宿主人格节的位置与 core 白名单给覆盖留的那一格是同一个', async () => {
+    const home = freshHome();
+    const host = new ToposHost({ home, homedir: home, env: {} });
+
+    const sections = await host.workspaceOf('w1').then((ws) => ws.prompts.sections());
+    const persona = sections.find((section) => section.id === 'persona');
+
+    expect(persona?.order).toBe(OVERRIDABLE_SECTION_ORDERS.persona);
   });
 });

@@ -61,6 +61,62 @@ describe('外观状态', () => {
     expect([next.skin.id, next.scheme, next.typeSize]).toEqual([skin.id, 'dark', 12]);
   });
 
+  /**
+   * **去重按 id，不按名字。**
+   *
+   * id 就是盘上的目录名，也是保存与删除唯一认得的那把键——两张卡片共用一个 id
+   * 时，任何写操作都分不清点的是哪一张，留着两张就是在骗人。名字恰恰相反：
+   * 从图片建的主题一律叫「我的主题」，按名字折叠会把几张互不相干的壁纸吞掉。
+   */
+  it('灌回的清单里同一个 id 出现两次时只留一条，且留先来的那条', () => {
+    const first = userSkinOf('data:image/png;base64,aa', {
+      appearance: 'dark',
+      colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
+    });
+    const second = { ...first, name: '后来的' };
+
+    const next = reduceApp(initialState(), {
+      type: 'hydrate-appearance',
+      skins: [first, second],
+    });
+
+    expect(next.skins.map((entry) => entry.id)).toEqual([first.id]);
+    expect(next.skins.map((entry) => entry.name)).toEqual([first.name]);
+  });
+
+  it('同名不同 id 的两张都留着——名字不是身份', () => {
+    const one = userSkinOf('data:image/png;base64,aa', {
+      appearance: 'dark',
+      colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
+    });
+    const other = userSkinOf('data:image/png;base64,bb', {
+      appearance: 'dark',
+      colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
+    });
+
+    const next = reduceApp(initialState(), {
+      type: 'hydrate-appearance',
+      skins: [one, other],
+    });
+
+    expect(next.skins.map((entry) => entry.id).sort()).toEqual([one.id, other.id].sort());
+  });
+
+  it('正在用的那张已经在清单里时不再补一条', () => {
+    const skin = userSkinOf('data:image/png;base64,aa', {
+      appearance: 'dark',
+      colors: { accent: '#E0B458', secondary: '#7A86D8', surface: '#171A2E', text: '#F0E6C8' },
+    });
+    const selected = reduceApp(initialState(), { type: 'skin', skin });
+
+    const next = reduceApp(selected, {
+      type: 'hydrate-appearance',
+      skins: [{ ...skin, name: '盘上那份' }],
+    });
+
+    expect(next.skins.map((entry) => entry.id)).toEqual([skin.id]);
+  });
+
   it('宿主灌回原生风格 id 时能还原那一套', () => {
     const next = reduceApp(initialState(), {
       type: 'hydrate-appearance',
@@ -105,5 +161,37 @@ describe('应答出队', () => {
       { type: 'answer', requestId: 'pa' },
     );
     expect(next.sessions.map((item) => item.pendingRequests.length)).toEqual([0, 1]);
+  });
+});
+
+/**
+ * **召唤带进来的那句开场白。**
+ *
+ * 两条各守一个不报错的坏形态：填了话却把用户留在没有输入框的那一屏（他看不见自己
+ * 刚点的那句话去哪了），以及消费掉时顺手把他从别处拽走。
+ */
+describe('开场白落进输入框', () => {
+  it('填一句话就把用户带到有输入框的那一屏，而不是留在插件页', () => {
+    const next = reduceApp(
+      { ...initialState(), route: 'connectors' },
+      { type: 'compose-prompt', text: '帮我画一个登录页' },
+    );
+
+    expect(next.pendingPrompt).toBe('帮我画一个登录页');
+    expect(next.route).toBe('launchpad');
+  });
+
+  /**
+   * 空串是输入框自己发回来的「消费掉了」。**那一刻一个字都不许动路由**——用户此刻
+   * 可能已经点进了别处，把他拽回起始页等于替他做了一次他没要的导航。
+   */
+  it('回报空串时只清那一格，不碰用户此刻在看的那一屏', () => {
+    const next = reduceApp(
+      { ...initialState(), route: 'library', pendingPrompt: '帮我画一个登录页' },
+      { type: 'compose-prompt', text: '' },
+    );
+
+    expect(next.pendingPrompt).toBe('');
+    expect(next.route).toBe('library');
   });
 });

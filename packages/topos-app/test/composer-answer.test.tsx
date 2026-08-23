@@ -75,7 +75,7 @@ describe('composer 应答面', () => {
     expect(document.querySelector('[data-skill-toggle]')).toBeNull();
     expect(document.querySelector('[data-composer-model]')).not.toBeNull();
     expect(document.querySelector('[data-permission-pick]')).not.toBeNull();
-    await user.keyboard('{Enter}');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
     expect(calls).toEqual([]);
     await user.click(document.querySelector('[data-answer-allow]')!);
     expect(calls).toEqual([{ type: 'permission', decision: 'allowed-once' }]);
@@ -186,7 +186,7 @@ describe('composer 应答面', () => {
     expect(
       document.querySelector('[data-answer-choice="w"]')?.getAttribute('data-answer-active'),
     ).toBe('true');
-    await user.keyboard('{Enter}');
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', choiceId: 'w', value: '西' }]);
   });
 

@@ -55,19 +55,13 @@ describe('Bash 经沙箱接缝包装后启动', () => {
     expect(runner.requests).toEqual([]);
   });
 
-  it('不受限策略不是本工具的一种模式——它必须是调用方的显式分支', async () => {
-    const sandbox = recordingSandbox();
-    const runner = scriptedRunner();
-    const tool = createBashTool({ requiredEnforcement: 'full', runner: runner.runner, sandbox });
-
-    const result = await tool.execute(
-      { command: 'echo ok' },
-      { ...fixture.ctx, policy: { mode: 'danger-full-access', workspaceRoot: fixture.root } },
-    );
-
-    expect(result.code).toBe('sandbox-mode-not-confinable');
-    expect(runner.requests).toEqual([]);
-  });
+  /*
+   * 这里从前有一条「不受限策略被本工具拒绝」的用例，它把一个 bug 钉成了契约：
+   * 拒绝之后该走的那条显式分支（D2 的「直接启动原命令行」）从来没有人写，于是
+   * 用户选完「完全访问」一条命令都跑不了。那条分支与它的全部约束现在在
+   * `bash-unconfined.test.ts`；**接缝自己仍然拒收不受限策略**（fail-closed），
+   * 那一半在 `test/exec/sandbox.test.ts` 与 `test/exec/probe.test.ts`。
+   */
 
   it('工作目录取工作区根', async () => {
     const runner = scriptedRunner();

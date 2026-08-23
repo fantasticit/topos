@@ -12,12 +12,16 @@
  *  2. **目录不存在返回空表 / null，而不是抛错。** 「这个工作区还没有专家」是
  *     **正常状态**；抛错只会让一个新建的工作区连一次任务都跑不起来。真正的
  *     fail-closed 在上一层：拿不到配置就没有专家，而不是拿到一个默认专家。
+ *
+ * `save` 是后来补的（`expert_create`），规矩与团队来源那一侧一字不差：不解析、
+ * 不校验内容，名字非法**抛**而不是改一改再写，写入走同一份原子替换。
  */
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { ExpertName, ExpertSource } from '../expert/types.js';
+import { ExpertError, type ExpertName, type ExpertSource } from '../expert/types.js';
 import { isSafePathSegment } from '../scope/paths.js';
+import { writeFileAtomic } from '../store/local/atomic-write.js';
 
 /** 专家配置的固定扩展名（design 的 AGENT_HOME 布局：`experts/<name>.json`）。 */
 export const EXPERT_FILE_EXTENSION = '.json';
@@ -55,6 +59,27 @@ export function createNodeExpertSource(options: NodeExpertSourceOptions): Expert
         .map((entry) => entry.name.slice(0, -EXPERT_FILE_EXTENSION.length))
         .filter((name) => isSafePathSegment(name))
         .sort();
+    },
+
+    /**
+     * 落一份专家配置的文本。**不解析、不校验内容**——合不合法由 `expert/parse.ts` 判。
+     *
+     * 非法名字**抛错**，与 `load` 的返回 `null` 相反：那两处的正确兜底方向本来就不同。
+     * "这个专家不存在"是一种正常答案；"我把你要的名字改了改然后写了"不是。
+     *
+     * 写入走与 `DocStore` 同一份原子替换（团队来源那一侧一字不差）：截断式覆写在
+     * 进程被杀时会留下半截文件，而一份半截的专家配置意味着解析失败——用它的那个
+     * 子代理或成员当场起不来。
+     */
+    async save(name: ExpertName, text: string): Promise<void> {
+      if (!isSafePathSegment(name)) {
+        throw new ExpertError(
+          'expert-invalid',
+          `专家名 ${JSON.stringify(name)} 不合法：不得含路径分隔符或首尾空白——` +
+            `一个没被拦住的 ../ 在写这一侧是覆盖任意文件，不只是读到它`,
+        );
+      }
+      await writeFileAtomic(path.join(options.dir, `${name}${EXPERT_FILE_EXTENSION}`), text);
     },
   });
 }

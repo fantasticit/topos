@@ -51,7 +51,7 @@
   padding: 4px 10px;
   border-radius: var(--radius-pill);
   background: hsl(var(--foreground) / 0.05);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.5);
 }
 
@@ -93,7 +93,7 @@
 
 .title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--fs-2xl);
   font-weight: 650;
   letter-spacing: -0.02em;
   color: hsl(var(--foreground));
@@ -101,7 +101,7 @@
 
 .hint {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   color: hsl(var(--foreground) / 0.6);
 }

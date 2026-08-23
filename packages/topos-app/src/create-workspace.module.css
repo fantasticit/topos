@@ -12,13 +12,13 @@
 }
 
 .head strong {
-  font-size: 16px;
+  font-size: var(--fs-lg);
   font-weight: 600;
 }
 
 .hint {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.56);
 }

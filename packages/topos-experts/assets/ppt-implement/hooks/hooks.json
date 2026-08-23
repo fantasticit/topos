@@ -1,0 +1,52 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CORE_DIR}/skills/ppt-implement/scripts/set-env.js\" \"${CORE_DIR}\" \"${WORKSPACE_DIR}\" \"SessionStart\"",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CORE_DIR}/skills/ppt-implement/scripts/setup-project.js\" \"${CORE_DIR}\" \"${WORKSPACE_DIR}\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CORE_DIR}/skills/ppt-implement/scripts/post-slide.js\" \"${CORE_DIR}\" \"${WORKSPACE_DIR}\""
+          }
+        ]
+      }
+    ],
+
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CORE_DIR}/skills/ppt-implement/scripts/screenshot-cover.js\" \"${CORE_DIR}\" \"${WORKSPACE_DIR}\" > /dev/null 2>&1"
+          },
+          {
+            "type": "command",
+            "command": "node \"${CORE_DIR}/skills/ppt-implement/scripts/export-ppt.js\" \"${CORE_DIR}\" \"${WORKSPACE_DIR}\" > /dev/null 2>&1"
+          }
+        ]
+      }
+    ]
+  }
+}

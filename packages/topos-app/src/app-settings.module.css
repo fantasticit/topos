@@ -1,12 +1,26 @@
+/*
+ * 设置弹窗的框子。**高度定死，内容自己滚，头钉在上面。**
+ *
+ * 此前外框是「560px 的下限配 min(80vh, 740px) 的上限」夹着内容自适应，而五格的
+ * 内容高度差得很远——「资料」有热力图和几张排行、「诊断」随失败条数变长、「称呼」
+ * 只有一个输入框。于是每切一格整块弹窗就弹一次；标题与右上角那枚关闭按钮又住在
+ * 那块会滚的正文里，跟着内容一起上下跑、还会被滚出视野。
+ */
+
 .shell {
   padding: 0;
   overflow: hidden;
 }
 
+/*
+ * 高度是一个**与内容无关**的确定值——这正是「不抖」的全部含义。
+ *
+ * 跟视口走只是为了小屏：矮屏幕上取 82vh，高屏幕上钉在 700px；两端都不看内容。
+ */
 .overlay {
   display: flex;
-  min-height: 560px;
-  max-height: min(80vh, 740px);
+  height: min(82vh, 700px);
+  overflow: hidden;
 }
 
 /*
@@ -20,29 +34,57 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: hsl(var(--foreground) / 0.03);
   border-right: 1px solid hsl(var(--border));
 }
 
+/*
+ * 右栏分成**钉住的头**与**自己滚的身子**两段，滚动只挂在后者上。
+ *
+ * `min-height: 0` 不能少：flex 子项的默认最小尺寸是内容高度，缺了它，内容多的那几格
+ * 会把外框顶开，定高等于白定。
+ */
 .body {
   flex: 1;
   min-width: 0;
-  padding: 20px 28px 28px;
-  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-/* 标题与内容之间给一条线：没有它，标题会看起来像正文的第一行。 */
+/*
+ * 内边距从整块正文挪到头与身子各自身上：那条分隔线因此贯穿整幅宽度，
+ * "上面是一条钉住的横栏"这件事才看得出来。
+ */
 .header {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 0 20px;
-  padding-bottom: 14px;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px 14px 28px;
   border-bottom: 1px solid hsl(var(--border));
 }
 
 .header strong {
-  font-size: 16px;
+  font-size: var(--fs-lg);
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+/*
+ * 滚动落在这一层。`overscroll-behavior: contain` 挡住滚动接力——没有它，内容滚到底
+ * 之后外层页面会跟着动，用户看到的是"弹窗后面那一片自己走了"。
+ */
+.content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 28px 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }

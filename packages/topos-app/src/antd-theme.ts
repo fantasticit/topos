@@ -87,6 +87,12 @@ function componentTokens(
     },
     Button: {
       colorPrimary: surface.brand,
+      /*
+       * **底设了，字也必须设。** 不设的话 antd 按"这是不是深色主题"去猜字色，
+       * 而它猜的对象是整体主题、不是这颗按钮的底——暗色档下 `--brand` 是近白，
+       * 于是白底配浅字，按钮上什么都看不见（用户实测）。
+       */
+      primaryColor: primaryTextOn(surface.brand),
       primaryShadow: 'none',
     },
     Select: {
@@ -150,4 +156,64 @@ function componentTokens(
       itemActiveColor: surface.foreground,
     },
   };
+}
+
+/**
+ * **主按钮上那行字用什么颜色。**
+ *
+ * 它必须**算**，不能写死：主色接在 `--brand` 上（界面只该有一个锚点色），而那一档
+ * 亮色主题里是近黑、暗色主题里是近白，用户换皮肤时更是任意值。写死白字的下场就是
+ * 用户实际看到的那个 bug——暗色档下「新建任务」是白底白字，按钮上什么都没有。
+ *
+ * 判据是**与底色的实际对比度**，在近黑与近白之间取高的那一个。
+ *
+ * 不拿主题自己的 `foreground` / `card` 当字色：那两档是为**页面底色**挑的，与这颗按钮
+ * 的底无关——用户自定义皮肤里主色可能是任意亮度，实测（浅色皮肤那组）会掉到 4.5 以下。
+ * 近黑/近白不参与皮肤，因此它们与任何主色的对比都是可算的、稳定的。
+ *
+ * 结果由 `primary-button-contrast.test.ts` 按 4.5:1 钉着，含自定义皮肤一亮一暗两组。
+ */
+function primaryTextOn(brand: string): string {
+  const luminance = relativeLuminance(brand);
+  const onDark = (luminance + 0.05) / 0.05;
+  const onLight = 1.05 / (luminance + 0.05);
+  return onDark >= onLight ? PRIMARY_TEXT_DARK : PRIMARY_TEXT_LIGHT;
+}
+
+/**
+ * 主按钮字色的两档。**刻意不接主题通道**（理由见上）：它们要与任意主色都对得上，
+ * 而主题通道会跟着皮肤变。不用纯黑纯白是因为那两个在大色块上会显得发涩。
+ */
+const PRIMARY_TEXT_DARK = 'hsl(0 0% 10%)';
+const PRIMARY_TEXT_LIGHT = 'hsl(0 0% 100%)';
+
+/** `hsl(H S% L%)` → 相对亮度（WCAG）。主题里的色值全是这个形态；认不出就按暗底处理。 */
+function relativeLuminance(css: string): number {
+  const matched = /hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/.exec(css);
+  if (matched === null) {
+    return 0;
+  }
+  const hue = Number(matched[1]);
+  const saturation = Number(matched[2]) / 100;
+  const lightness = Number(matched[3]) / 100;
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const second = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const base = lightness - chroma / 2;
+  const sector = Math.floor(hue / 60) % 6;
+  const rgb = SECTORS[sector]?.(chroma, second) ?? [0, 0, 0];
+  const [red, green, blue] = rgb.map((part) => gamma(part + base));
+  return 0.2126 * (red ?? 0) + 0.7152 * (green ?? 0) + 0.0722 * (blue ?? 0);
+}
+
+const SECTORS: readonly ((chroma: number, second: number) => readonly number[])[] = [
+  (c, x) => [c, x, 0],
+  (c, x) => [x, c, 0],
+  (c, x) => [0, c, x],
+  (c, x) => [0, x, c],
+  (c, x) => [x, 0, c],
+  (c, x) => [c, 0, x],
+];
+
+function gamma(value: number): number {
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 }

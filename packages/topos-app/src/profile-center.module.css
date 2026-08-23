@@ -1,0 +1,273 @@
+/*
+ * 个人资料页。**排版走数据密集那一路**：小卡片密排、留白压到刚够分组，
+ * 一屏之内把"我用了多少"说完——它不是营销页，用户来这里是查数字的。
+ *
+ * 颜色一律走 token（`rules/frontend-theming.md`），热力图的五档色阶也在
+ * `tokens.css` 里，不在这份文件里另挑一套。
+ */
+
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/*
+ * 段标题那一行。**底下那条线不是装饰**：没有它，标题只是一行浮在卡片上方的灰字，
+ * 与"这一段的名字"读不出区别（与诊断页同一条）。
+ */
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  /* --border 在亮色下是 92%，压在 100% 的卡片底上等于没有；分隔线要从前景色派生。 */
+  border-bottom: 1px solid hsl(var(--foreground) / 0.1);
+}
+
+/*
+ * 两级标题。此前段标题（「用得最多的」）与卡内小标题（「工具 · 共 N 次」）共用
+ * 同一个 12px / 56% 的样式，于是整页只有一个层级——什么都不比什么更重要。
+ */
+.heading {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: hsl(var(--foreground) / 0.88);
+}
+
+/** 卡片内部的小标题，比段标题低一级。 */
+.subheading {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/** 段标题右端那一句限定语（「最近 26 周」这类），说清这一段的取数范围。 */
+.scope {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.tileValue {
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  /* 等宽数字：一排卡片里数字不等宽的话，眼睛读到的是"这几格没对齐"。 */
+  font-variant-numeric: tabular-nums;
+}
+
+.tileLabel {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.tokenPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.tokenTotal {
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tokenParts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+}
+
+.tokenPart {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tokenPartValue {
+  font-size: var(--fs-md);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 起算日那一行**不是补充说明，是这一栏成立的前提**（design D8）：只说"累计 N"
+ * 而不说"从某日起算"的页面比不显示更糟，它让人以为自己看到了全貌。
+ */
+.since {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.heatmap {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 11px);
+  gap: 3px;
+  padding-bottom: 4px;
+  /* 窄窗口下横着滚，而不是把格子挤成一条线。 */
+  overflow-x: auto;
+}
+
+.cell {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--heat-0);
+}
+
+.cell[data-heat-level='1'] {
+  background: var(--heat-1);
+}
+
+.cell[data-heat-level='2'] {
+  background: var(--heat-2);
+}
+
+.cell[data-heat-level='3'] {
+  background: var(--heat-3);
+}
+
+.cell[data-heat-level='4'] {
+  background: var(--heat-4);
+}
+
+/*
+ * 图例摆在图的**右端**而不是另起一行顶格：顶格的话它读起来像下一段的开头，
+ * 而它其实是上面那张图的注脚。
+ */
+.legend {
+  display: flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.ranks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.rankCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.rankRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 6px;
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-sm);
+}
+
+/*
+ * 条子垫在底下而不是画在旁边：一行里既有名字又有数字，再插一根柱子会把两边
+ * 挤到读不出来。它只表达相对量级，不承担精确读数——数字就在右边。
+ */
+.rankBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--tone-blue) / 0.16);
+  pointer-events: none;
+}
+
+.rankName {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rankCount {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.empty {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.44);
+}
+
+/*
+ * 「有几份日志没读出来」。**用琥珀而不是危险色**：这一页照样是可读的，只是每个数字
+ * 都成了下界——摆成一块红的会让人以为统计坏了。颜色走 token，亮暗两套各有一份。
+ */
+.gap {
+  padding: 10px 14px;
+  border: 1px solid hsl(var(--tone-amber) / 0.4);
+  border-radius: var(--radius-card);
+  background: hsl(var(--tone-amber) / 0.08);
+  color: hsl(var(--tone-amber));
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.error {
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--danger) / 0.4);
+  border-radius: var(--radius-card);
+  background: hsl(var(--danger) / 0.08);
+  color: hsl(var(--danger));
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}

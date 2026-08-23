@@ -19,6 +19,8 @@ import { createDesktopBoundary } from '@/boundary.js';
 import { PROCESS_TOOLS } from '@/budget.js';
 
 const ROOT = '/tmp/topos-boundary-fixture';
+const HOMEDIR = '/tmp/topos-boundary-home';
+const AGENT_HOME = `${HOMEDIR}/.topos`;
 
 /**
  * 边界判定器要一份路径解析端口，但**批量删除那条分支根本不碰它**（它只看命令文本）。
@@ -32,7 +34,12 @@ const BULK_DELETE = { command: 'rm -rf ./build ./dist ./out' };
 
 describe('命令工具的消费者按集合判断', () => {
   it('批量删除守卫对两个名字都生效', () => {
-    const guard = createDesktopBoundary(ROOT, RESOLVER);
+    const guard = createDesktopBoundary({
+      agentHome: AGENT_HOME,
+      homedir: HOMEDIR,
+      resolver: RESOLVER,
+      workspaceRoot: ROOT,
+    });
 
     for (const name of COMMAND_TOOL_NAMES) {
       const violation = guard({ callId: 'c1', toolName: name, input: BULK_DELETE });
@@ -48,7 +55,12 @@ describe('命令工具的消费者按集合判断', () => {
   });
 
   it('不是命令工具的照旧不受这两条约束', () => {
-    const guard = createDesktopBoundary(ROOT, RESOLVER);
+    const guard = createDesktopBoundary({
+      agentHome: AGENT_HOME,
+      homedir: HOMEDIR,
+      resolver: RESOLVER,
+      workspaceRoot: ROOT,
+    });
 
     expect(guard({ callId: 'c1', toolName: 'Read', input: BULK_DELETE })).toBeUndefined();
     expect(PROCESS_TOOLS.has('Read')).toBe(false);

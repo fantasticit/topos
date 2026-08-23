@@ -16,16 +16,8 @@
  */
 import { CONFINED_SANDBOX_MODES, type ConfinedSandboxMode } from '../exec/index.js';
 
+import { localizedListOf, localizedTextOf } from './localized.js';
 import { ExpertError, MODEL_TIERS, type ExpertConfig, type ModelTier } from './types.js';
-
-/**
- * 提示词分节 id 的字符集，与 `src/prompt/section.ts` 的 `ID` 一致。
- *
- * 刻意在这里再写一遍而不是从提示词层导出：这条校验的目的不是"和那边保持一致"，
- * 而是**不让专家配置里出现路径形状的东西**。专家可以来自插件，`../../etc/x`
- * 这样的"分节 id"若被原样带到装配处，就是一条从数据到任意文件的路径。
- */
-const SECTION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 function invalid(message: string, cause?: unknown): ExpertError {
   return new ExpertError('expert-invalid', message, cause === undefined ? undefined : { cause });
@@ -105,6 +97,69 @@ function vocabularyField<T extends string>(
 }
 
 /**
+ * 硬要求与可选两栏**不许有交集**。
+ *
+ * 同一个名字写在两边是一句自相矛盾的话：既"没有它就别起我"，又"没有也能干活"。
+ * 挑一边赢都不对——让可选赢，一次手滑就把一条硬要求悄悄降级了；让硬要求赢，
+ * 那作者写在可选栏里的意思就白写了。因此当场拒绝。
+ *
+ * **读与写共用这一处**（`serialize.ts` 也调它）：写出去再让解析器报错是最坏的
+ * 选择——用户看到的是"我建的专家用不了"，而现场早就不在了。
+ */
+export function assertToolsDisjoint(
+  tools: readonly string[],
+  optionalTools: readonly string[] | undefined,
+  name: string,
+): void {
+  if (optionalTools === undefined) {
+    return;
+  }
+  const required = new Set(tools);
+  const both = optionalTools.filter((tool) => required.has(tool));
+  if (both.length > 0) {
+    throw invalid(
+      `专家 ${name} 把 ${both.join(' / ')} 同时写进了 tools 与 optionalTools；一个工具要么是硬要求，要么可有可无，不能两者都是。`,
+    );
+  }
+}
+
+/**
+ * 展示面那七栏（`topos-expert-market` D1）。
+ *
+ * **与运行时判据分开读**，两条理由：
+ *
+ *  1. 它们全是可选的、全走 `localized.ts` 那条 `{en, zh}` 降级，而 `tools` / `mode`
+ *     那几样一个字都不许松——混在一起读，迟早有人把宽容的读法用到严格的字段上。
+ *  2. 缺省一个都不填在这里。`displayDescription` 回退到 `description`、`profession`
+ *     回退到专家名，只发生在 `display.ts` 一处——本文件那条「这里不填缺省」的纪律
+ *     对展示面同样成立，而且更要紧：回退填两遍，两遍会在不同的时候各自变。
+ */
+function displayFields(raw: Record<string, unknown>, name: string): Partial<ExpertConfig> {
+  const text = (field: string): string | undefined =>
+    localizedTextOf(raw[field], `专家 ${name} 的 ${field}`);
+  const list = (field: string): readonly string[] | undefined =>
+    localizedListOf(raw[field], `专家 ${name} 的 ${field}`);
+
+  const displayName = text('displayName');
+  const profession = text('profession');
+  const displayDescription = text('displayDescription');
+  const avatar = text('avatar');
+  const category = text('category');
+  const tags = list('tags');
+  const quickPrompts = list('quickPrompts');
+
+  return {
+    ...(displayName === undefined ? {} : { displayName }),
+    ...(profession === undefined ? {} : { profession }),
+    ...(displayDescription === undefined ? {} : { displayDescription }),
+    ...(avatar === undefined ? {} : { avatar }),
+    ...(tags === undefined ? {} : { tags }),
+    ...(quickPrompts === undefined ? {} : { quickPrompts }),
+    ...(category === undefined ? {} : { category }),
+  };
+}
+
+/**
  * 解析一份专家配置。
  *
  * `expectedName` **必填**且必须与配置里的 `name` 一致。文件名即专家名，两者不符时
@@ -127,12 +182,10 @@ export function parseExpertConfig(text: string, expectedName: string): ExpertCon
     return dieOnField('tools', name, undefined);
   }
 
-  const promptSections = stringArray(raw, 'promptSections', name);
-  for (const section of promptSections ?? []) {
-    if (!SECTION_ID.test(section)) {
-      throw invalid(`专家 ${name} 的提示词分节 id 非法：${JSON.stringify(section)}。`);
-    }
-  }
+  // **缺席与空表在这里是一回事**（都表示"没有可选工具"），因此不像 `tools` 那样
+  // 对缺席报错：可选栏本来就可以不写。
+  const optionalTools = stringArray(raw, 'optionalTools', name);
+  assertToolsDisjoint(tools, optionalTools, name);
 
   const tier = vocabularyField<ModelTier>(raw, 'tier', name, MODEL_TIERS);
   // **只认受限的两档**：`danger-full-access` 在配置文件里根本声明不出来，
@@ -144,7 +197,8 @@ export function parseExpertConfig(text: string, expectedName: string): ExpertCon
     description,
     name,
     tools,
-    ...(promptSections === undefined ? {} : { promptSections }),
+    ...displayFields(raw, name),
+    ...(optionalTools === undefined ? {} : { optionalTools }),
     ...(tier === undefined ? {} : { tier }),
     ...(mode === undefined ? {} : { mode }),
   });

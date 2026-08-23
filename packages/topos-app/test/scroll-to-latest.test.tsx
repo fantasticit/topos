@@ -116,7 +116,7 @@ function transcriptOf(lastSeq: number): TranscriptState {
   if (lastSeq >= 3) {
     rows.push({ id: 'a2', kind: 'text', frozen: true, seq: 3, text: 'next' });
   }
-  return { lastSeq, seen: new Set(rows.map((row) => row.seq)), rows };
+  return { lastSeq, seen: new Set(rows.map((row) => String(row.seq))), rows };
 }
 
 function leaveBottom(pane: HTMLElement): void {

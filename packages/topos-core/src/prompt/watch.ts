@@ -24,6 +24,7 @@ import type {
 } from './section.js';
 import {
   CORE_ORIGIN,
+  PromptError,
   assertOrderAllowed,
   createPromptRegistry,
   loadPromptSections,
@@ -31,8 +32,19 @@ import {
 
 export interface PromptDirectory {
   readonly dir: string;
-  /** 这个目录里的节算谁贡献的；缺省核心。插件目录必须显式声明，否则区间约束形同虚设。 */
-  readonly origin?: SectionOrigin;
+  /**
+   * 这个目录里的节算谁贡献的。**必须显式写，漏标即当场失败**（`MISSING_SECTION_ORIGIN`）。
+   *
+   * 从前这里可以不写、缺省落回核心，注释也写着「插件目录必须显式声明，否则区间约束
+   * 形同虚设」——而那句话只是一条**纪律**，没有任何一处执行它。真实的失败形态：宿主
+   * 图省事把某个插件的 prompts 目录当普通 `promptDirs` 传进去，[50, 89] 那道闸静默
+   * 失效，那个插件的正文落到 order 0–39，**包括安全约束节之前**，一个字都不报。
+   *
+   * 组合根拿自己那几个目录（core 的 `prompts/`、宿主自己的人格节、宿主在运行时生成的
+   * 那一节）当然是核心来源——但那也要**写出来**，因为写出来的时候人会看一眼自己写的
+   * 是不是真话，而缺省不会让任何人看任何一眼。
+   */
+  readonly origin: SectionOrigin;
 }
 
 export interface PromptSourceOptions {
@@ -57,12 +69,35 @@ export interface PromptSource {
   readonly dispose: Disposer;
 }
 
+/**
+ * 漏标 `origin` 当场抛。
+ *
+ * **在造 `PromptSource` 的那一刻就查，而不是等到第一次装配**：这是一条纯配置错误，
+ * 不必碰盘就能判定，而拖到装配时才发现意味着工作区已经开出来了、日志已经在写了，
+ * 报出来的却是一个看起来像"提示词目录有问题"的错。
+ *
+ * 类型上它已经是必填字段，这道运行时闸守的是类型系统够不着的那一半：配置从
+ * JSON / 环境变量来的宿主，`as` 断言，以及未编译的 JS 调用方。
+ */
+function assertOriginDeclared(dirs: readonly PromptDirectory[]): void {
+  for (const entry of dirs) {
+    if ((entry.origin as SectionOrigin | undefined) === undefined) {
+      throw new PromptError(
+        'MISSING_SECTION_ORIGIN',
+        `提示词目录 ${entry.dir} 没有声明 origin；不声明的话 order 区间约束形同虚设，` +
+          '插件的正文能落到安全约束节之前而不报错。核心自带的目录请显式写 CORE_ORIGIN。',
+        { dir: entry.dir },
+      );
+    }
+  }
+}
+
 async function loadDirectory(
   fs: PromptFileSystem,
   entry: PromptDirectory,
   pluginRange: OrderRange | undefined,
 ): Promise<readonly PromptSection[]> {
-  const origin = entry.origin ?? CORE_ORIGIN;
+  const origin = entry.origin;
   const sections = await loadPromptSections(fs, entry.dir);
   for (const section of sections) {
     // 文件里的节与代码注册的节走同一条区间校验：插件塞一个 `05-xxx.md` 进目录，
@@ -74,6 +109,7 @@ async function loadDirectory(
 
 export function createPromptSource(options: PromptSourceOptions): PromptSource {
   const { fs, dirs, watcher } = options;
+  assertOriginDeclared(dirs);
   const registry: PromptRegistry = createPromptRegistry(
     options.pluginRange === undefined ? {} : { pluginRange: options.pluginRange },
   );

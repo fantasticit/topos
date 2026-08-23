@@ -160,6 +160,31 @@ describe('会话事件的登记表', () => {
     expect([applied.value?.seq, applied.omitted]).toEqual([7, 1]);
   });
 
+  /**
+   * 能力块自带的会话事件（协议次版本 16）。
+   *
+   * 两件事一起钉：**`extType` 必须出去**（少了它，一份现场里所有扩展事件长得一模一样，
+   * 连是哪个块写的都答不出来），而 **`payload` 只过得了文本层那道黑名单**——
+   * core 不解释它，白名单也就无从登记它的字段。这是一处明知的降级，写成用例免得
+   * 有人以为结构层兜住了它。
+   */
+  it('扩展事件：`extType` 直出，载荷整体降级成一段脱敏后的文本', () => {
+    const applied = redactSessionEvent(
+      9,
+      {
+        type: 'extension',
+        extType: 'topos-memory.recalled',
+        payload: { note: `顺手带了 ${FAKE_CREDENTIAL}`, count: 3 },
+      },
+      redactor,
+    );
+
+    expect(applied.value?.event['extType']).toBe('topos-memory.recalled');
+    // 载荷仍在（否则一份现场里这条事实整个消失），但凭证原值被抹掉了。
+    expect(String(applied.value?.event['payload'])).toContain('count');
+    expect(String(applied.value?.event['payload'])).not.toContain(FAKE_CREDENTIAL);
+  });
+
   it('`session.started` 的 cwd 不导出：绝对路径一律带着本机账户名', () => {
     const applied = redactSessionEvent(
       1,

@@ -18,7 +18,11 @@
  * 界面画错了只是难看，帧错了是运行拿到了错误的裁决，而模型看不懂拒绝原因
  * 会让它一头撞死在同一堵墙上。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterEach, afterAll, describe, expect, it } from 'vitest';
 import type { ServerFrame } from '@topos/core/protocol';
 
 import { runCli } from '@/cli.js';
@@ -36,8 +40,27 @@ import { outsideWorkspaceGuard } from '../fixtures/boundary.js';
 
 const FIXED_TS = 1_700_000_000_000;
 const SESSION_ID = 'sess-approval';
-/** 工作区之外的一个路径。**只用来触发边界判定**，测试从不真的读它。 */
-const OUTSIDE = '/etc/hosts';
+/**
+ * 工作区之外的一个**真文件**。
+ *
+ * 它此前是 `/etc/hosts`，注释写着「只用来触发边界判定，测试从不真的读它」——因为
+ * 那时**读不成**：闸门放行之后，工具自己那道与模式无关的边界会再拒一次。
+ * 那条路已经改了（读不设防，写按可写根判），于是「允许一次」终于有了后果，
+ * 而要断言那个后果，样本必须是一个内容已知的文件。
+ */
+const OUTSIDE_DIR = fs.realpathSync.native(
+  // **落在用户主目录下，不落在临时区**：临时区本身就在可写根里（`writableRootsFor`），
+  // 拿它当"工作区之外"的样本，一份仍然拦读的实现照样能过这条用例。
+  fs.mkdtempSync(path.join(os.homedir(), '.topos-approval-outside-')),
+);
+const OUTSIDE = path.join(OUTSIDE_DIR, 'note.txt');
+const OUTSIDE_BODY = '工作区之外那份文件的内容';
+
+fs.writeFileSync(OUTSIDE, `${OUTSIDE_BODY}\n`, 'utf8');
+
+afterAll(() => {
+  fs.rmSync(OUTSIDE_DIR, { recursive: true, force: true });
+});
 
 const homes: TempHome[] = [];
 
@@ -192,16 +215,23 @@ describe('拒绝之后运行继续，而不是崩掉', () => {
 });
 
 describe('允许与拒绝是两条真的不同的路径', () => {
-  it('允许之后调用**真的执行了**：结局来自工具自己，不是闸门', async () => {
+  /*
+   * **「允许一次」终于有了后果。**
+   *
+   * 这条此前断的是 `status: 'error'` + 「落在工作区根之外」——也就是说用户点了头，
+   * 闸门放行，然后工具自己那道与模式无关的边界再拒一次，**盘上一个字节都没动**。
+   * 那正是本轮要修的东西：边界跟着模式走之后，工具面不再有第二套自己的判定。
+   *
+   * 断言落在**模型看到的东西**上：`ok` 只说明没报错，而"真的执行了"要有内容作证。
+   */
+  it('允许之后调用**真的执行了**，内容进到了模型手里', async () => {
     const temp = home();
     const outcome = await runOnce(temp.env(), { choice: 'allow' });
     const finished = finishedEvent(outcome.frames);
 
-    // 闸门放行了，于是 `Read` 真的跑了一趟——挡下它的是工具自己的工作区守卫。
-    // 这与被闸门短路（`rejected`）在结局上就分得开，而分得开正是四态设计的意义。
-    expect(finished?.['status']).toBe('error');
+    expect(finished?.['status']).toBe('ok');
     expect(finished?.['name']).toBe('Read');
-    expect(JSON.stringify(outcome.model.requests[1] ?? {})).toContain('落在工作区根之外');
+    expect(JSON.stringify(outcome.model.requests[1] ?? {})).toContain(OUTSIDE_BODY);
   });
 
   it('取消不是拒绝：结局是 `cancelled`，措辞也不同', async () => {

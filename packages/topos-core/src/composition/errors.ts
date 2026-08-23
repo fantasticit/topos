@@ -26,11 +26,30 @@ export const COMPOSITION_ERROR_CODES = [
    */
   'MODEL_TRANSPORT_MISSING',
   /**
-   * 专家清单点名了一节主目录里的能力节。能力节由标志决定，不由配置挑选。
+   * 插件递进来的装配标志与核心闭集重名。
+   *
+   * 不拒的话核心那一份会赢（`{ ...extraFlags, ...flags }`），现象是"装了插件，
+   * 那一节永远不出现"，而**没有任何一处报错**。这条错误的全部意义就是把它变响。
    */
-  'CAPABILITY_SECTION_NOT_PICKABLE',
-  /** 专家清单点名的 optional 节在目录里不存在。 */
-  'OPTIONAL_SECTION_NOT_FOUND',
+  'PROMPT_FLAG_SHADOWED',
+  /**
+   * 插件递进来的模板变量与核心闭集重名。
+   *
+   * 与 `PROMPT_FLAG_SHADOWED` 同源，但后果**更难看出来**：标志被核心压掉的结果是
+   * 整节消失，变量被压掉的结果是那一节**照常渲染、事实被掏空**（团队三样的兜底是
+   * 空串）。这条错误的全部意义就是把它变响。
+   */
+  'PROMPT_VAR_SHADOWED',
+  /**
+   * 两个内核插件贡献了同名的专家。
+   *
+   * 与上面两条同源，但这里**没有"谁更靠近具体场景"这句话可讲**：工作区盖过用户级、
+   * 用户级盖过内置，那是叠加链本来的语义；而两个平级的插件之间，赢家只能由目录
+   * 枚举顺序决定——那不是任何人做过的决定。静默的后果是模型照着 A 的描述派出了
+   * B 的人，**而它不报错**（提示词那边同一条早就写死了：「后注册的悄悄顶掉先注册的，
+   * 是最难查的事故」）。这条错误的全部意义就是把它变响，并指出是哪两个插件。
+   */
+  'PLUGIN_EXPERT_SHADOWED',
 ] as const;
 
 export type CompositionErrorCode = (typeof COMPOSITION_ERROR_CODES)[number];

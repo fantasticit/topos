@@ -1,0 +1,164 @@
+/**
+ * **给一块能力指派模型**（`capability.set-model`）。
+ *
+ * 这条方法取代了从前的四条 `model.vision` / `model.set-vision` / `model.image-gen` /
+ * `model.set-image-gen`。那四条把「哪一块能力用哪个模型」做成了**主模型配置上的两个
+ * 具名字段**，于是 core 的模型档案结构里写着某个插件的名字，而第三方插件想要一个自己的
+ * 模型时唯一的路是回来改 core。
+ *
+ * 这份用例守的是新那条路的三件事：
+ *
+ *  1. **它是通用的**——入参是「哪一块、哪一格槽、指到哪个档案」，一个字都不认识「图像」；
+ *  2. **写不进脏东西**——槽必须属于那一块，档案必须真的存在（悄悄写进去的现象是
+ *     卡片显示「已配置」，而第一次用它才报「没有这个档案」）；
+ *  3. **两块互不干扰**——指派其中一块不会顺手改掉另一块，那是两次不同的授权、
+ *     两份不同的账单。
+ */
+import { describe, expect, it } from 'vitest';
+
+import { EMPTY_MODEL_DOC, upsertModelProfile } from '@topos/core';
+import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
+import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
+
+import { dispatchControl } from '@/control.js';
+import { readModelDoc, writeModelDoc } from '@/model-doc.js';
+
+import { withHost } from './support.js';
+
+type Host = Parameters<typeof dispatchControl>[0];
+
+const SEEING = IMAGE_UNDERSTANDING_MODEL_SLOT.key;
+const DRAWING = IMAGE_GENERATION_MODEL_SLOT.key;
+
+const PROFILE = {
+  id: 'v1',
+  displayName: '看图的那个',
+  baseUrl: 'http://127.0.0.1:11434/v1',
+  model: 'qwen-vl',
+  fillUsage: [],
+};
+const DRAW = { ...PROFILE, id: 'd1', displayName: '画图的那个', model: 'gpt-image-1' };
+
+async function plantProfiles(host: Host): Promise<void> {
+  const one = upsertModelProfile(EMPTY_MODEL_DOC, PROFILE, 'sk');
+  await writeModelDoc(host.process.docs, upsertModelProfile(one, DRAW, 'sk2'));
+}
+
+async function setModel(
+  host: Host,
+  params: Record<string, unknown>,
+): Promise<{ ok: boolean; rows: readonly { id: string; needsConfig?: string }[] }> {
+  const reply = await dispatchControl(host, {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'capability.set-model',
+    params,
+  });
+  if (!('result' in reply)) {
+    return { ok: false, rows: [] };
+  }
+  return { ok: true, rows: reply.result as readonly { id: string; needsConfig?: string }[] };
+}
+
+async function bindingsOf(host: Host): Promise<Readonly<Record<string, string>>> {
+  return (await readModelDoc(host.process.docs)).bindings;
+}
+
+describe('capability.set-model', () => {
+  it('指派之后落在绑定表里，而回执是整张能力表', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host);
+
+      const { ok, rows } = await setModel(host, {
+        id: 'image-understanding',
+        key: SEEING,
+        profileId: 'v1',
+      });
+
+      expect(ok).toBe(true);
+      expect(await bindingsOf(host)).toEqual({ [SEEING]: 'v1' });
+      /*
+       * **回执给整张表**，与 `capability.set` 同一条理由：这一下会改变某一行的
+       * 「还差一件配置」，只回被点的那一行的话，界面上别的行要等下次刷新才跟上。
+       */
+      expect(rows.find((one) => one.id === 'image-understanding')?.needsConfig).toBeUndefined();
+    });
+  });
+
+  /**
+   * **两块是两次不同的指派。** 共用一格的后果很具体：用户为图像生成挑了一个模型，
+   * 图像理解那一格被顺手改掉，而界面上看不出任何区别，直到下一次用图。
+   */
+  it('指派一块不会动到另一块', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host);
+      await setModel(host, { id: 'image-understanding', key: SEEING, profileId: 'v1' });
+
+      await setModel(host, { id: 'image-generation', key: DRAWING, profileId: 'd1' });
+
+      expect(await bindingsOf(host)).toEqual({ [SEEING]: 'v1', [DRAWING]: 'd1' });
+    });
+  });
+
+  it('不给档案即取消指派，且只取消那一格', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host);
+      await setModel(host, { id: 'image-understanding', key: SEEING, profileId: 'v1' });
+      await setModel(host, { id: 'image-generation', key: DRAWING, profileId: 'd1' });
+
+      await setModel(host, { id: 'image-understanding', key: SEEING });
+
+      expect(await bindingsOf(host)).toEqual({ [DRAWING]: 'd1' });
+    });
+  });
+
+  /**
+   * **指向不存在的档案要当场报错，不许悄悄写进去。** 写进去之后卡片上显示「已配置」，
+   * 而第一次用它才报「没有这个档案」——那时用户早忘了自己删过一个档案。
+   */
+  it('指向不存在的档案报错，绑定表一个字节都不动', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host);
+
+      const { ok } = await setModel(host, {
+        id: 'image-understanding',
+        key: SEEING,
+        profileId: '没有这个',
+      });
+
+      expect(ok).toBe(false);
+      expect(await bindingsOf(host)).toEqual({});
+    });
+  });
+
+  /**
+   * **槽必须属于那一块。** 不校验的话任何客户端都能往绑定表里写任意键，而那张表是
+   * 用户 `config.json` 的一部分——脏键会一直留在那儿，没有任何一处会清它。
+   */
+  it('往一块能力里写它没声明过的槽，拒掉', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host);
+
+      const { ok } = await setModel(host, {
+        id: 'image-understanding',
+        key: DRAWING,
+        profileId: 'v1',
+      });
+
+      expect(ok).toBe(false);
+      expect(await bindingsOf(host)).toEqual({});
+    });
+  });
+
+  /** 不认识的能力标识同样拒掉，而不是造一格出来。 */
+  it('不认识的能力标识拒掉', async () => {
+    await withHost(async (host) => {
+      await plantProfiles(host);
+
+      const { ok } = await setModel(host, { id: '没有这一块', key: SEEING, profileId: 'v1' });
+
+      expect(ok).toBe(false);
+      expect(await bindingsOf(host)).toEqual({});
+    });
+  });
+});
