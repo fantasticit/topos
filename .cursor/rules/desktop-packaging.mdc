@@ -1,0 +1,40 @@
+---
+description: 打桌面端安装包时遵循的流程（macOS dmg / Windows 安装版与免安装版），含交叉编译备料与产物校验
+alwaysApply: false
+---
+
+# 桌面端打包
+
+> 完整流程见 `.claude/skills/desktop-packaging/SKILL.md`（三端共用唯一来源）。本规则是 Cursor 端的触发入口与要点摘录。
+
+**先跑 `pnpm -r run test` 再打包。** 这个工作树里常有并行改动，编不过的包会让 `beforeBuildCommand` 挂在半路，而日志不会说"打包失败"。
+
+## 三种产物
+
+| 产物 | 命令要点 |
+|---|---|
+| macOS dmg | `TOPOS_TARGET_TRIPLE=aarch64-apple-darwin tauri build --target aarch64-apple-darwin` |
+| Windows 安装版 | 交叉编译，另需 `TOPOS_NODE_BINARY` 指向 **Windows 版 node.exe** + `--runner cargo-xwin` |
+| Windows 免安装版 | 从 `target/<triple>/release/` 收集三样平铺进一个目录再压 zip（`nsis` target 出不了它） |
+
+`TOPOS_TARGET_TRIPLE` 与 `--target` 对不上时**不报错**，只是什么都不打进去。
+
+## 免安装版的布局
+
+Windows 的 exe 不是自包含的。三样必须平铺在同一层：
+
+```
+Topos.exe        主程序（可改名）
+topos-host.exe   sidecar，名字写死在 bundled_node_name()，不许改
+sidecar/         资源，Windows 上 resource_dir 就是 exe 所在目录
+```
+
+## 产物校验（每次都做）
+
+交叉编译最容易安静出错的是**把 Mach-O 装进了 Windows 包**——包打得出来、装得上，只是 sidecar 起不来，界面永远停在"连接中"。
+
+用 `file -b` 逐件确认主程序、sidecar Node、koffi 原生件**都是 PE32+ x86-64**，并核对 `sidecar/sidecar.json` 里的 triple。
+
+## 发版
+
+正式发版走 CI（`desktop-release` workflow），本机交叉编译的包只适合自己验——Tauri 自己标着 experimental。

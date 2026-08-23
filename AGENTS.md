@@ -70,6 +70,7 @@
 - `openspec/changes/topos-*` 是**设计决策的唯一载体**（`proposal.md` / `design.md` / `tasks.md` / `specs/*/spec.md`）。**不再走九阶段 OpenSpec 流程**，新工作直接写代码 + 测试；但若要留下提案、裁决或任务清单，必须写成该目录下一份 change。禁止 `docs/superpowers/` 或其它平行 spec/plan 树。改动碰到某条既有裁决时，去对应 change 里读它当初为什么那么定。
 - 修复 bug / 调查测试失败或非预期行为时，**优先使用 `systematic-debugging` 技能**（先定位根因再动手，未完成根因调查不得提出修复）。本仓库两次 flaky 都是靠它挖到根因的，而两次的第一个假设都被实验证伪了。
 - 声称"完成 / 已修复 / 通过"或提交、创建 PR 之前，**使用 `verification-before-completion` 技能**（先跑验证命令确认输出，再下结论）。
+- 打桌面端安装包（macOS dmg / Windows 安装版与免安装版）时，**使用 `desktop-packaging` 技能**。交叉编译最容易安静打出一个"装得上、起不来"的包——那里记着三样必须换成目标平台的料，以及每次都要做的 `file -b` 校验。
 - 多 Agent 技能/规则：Claude 用 `.claude/skills/`，Codex 用 `.agents/skills/`（符号链接复用 `.claude/skills/`，**禁止复制正文**），Cursor 用 `.cursor/rules/*.mdc`；Codex 执行门禁见 `.codex/hooks.json`。
 
 ## 关键约束（速览，权威细则见 `rules/`）
