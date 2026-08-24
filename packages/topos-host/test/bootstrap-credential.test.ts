@@ -245,20 +245,68 @@ describe('重铸：只跟着真的连接走', () => {
   });
 
   /*
-   * **这一条是上一条的另一半，也是可发现性的守卫。**
+   * **这一条是上一条的另一半：兑走了却没有任何人连上来。**
    *
-   * 兑走了却没有任何人连上来——这正是「被抢先兑走」的形态。此时不许补票：
-   * 补了，用户下一次打开应用就一切正常，而那次失窃再也没有任何一处说得出来。
+   * `clientClosed()` 在这一档什么都不做——`clientOpened()` 一次都没发生过，它第一行
+   * 就返回了。所以盘上那份记录仍然是"没有可兑的东西"，**不会有人替这个状态解套**。
+   *
+   * 从前这就是终点：此后任何客户端都进不来，直到有人手工把后台服务停掉。而它的
+   * 触发条件是常态——客户端在"兑到凭证"与"建起连接"之间死掉就够了。
    */
-  it('兑走了却没人连上来：一份都不补，第二次兑仍然是「已被取走」', async () => {
+  it('兑走了却没人连上来：`clientClosed()` 不解套，盘上仍然没有可兑的东西', async () => {
     await book.arm();
     await book.redeem(await onDisk());
 
     await book.clientClosed();
 
-    const read = await readDaemonEndpoint(home);
-    const again = await book.redeem(mintToken());
-    expect([read.state, again.ok ? '' : again.reason]).toEqual(['consumed', 'consumed']);
+    expect((await readDaemonEndpoint(home)).state).toBe('consumed');
+  });
+
+  /*
+   * **封账之后一份都不铸——收场途中来的那一次兑换也不例外。**
+   *
+   * 这一条守的是自愈那条路与收场的交叉点。`seal()` 排在关监听**之前**（`main.ts` 的
+   * `stop()`），为的是不让迟到的重铸在盘上留下一份指向已关端口的可兑凭据；而自愈
+   * 是在 `redeem` 里补的，它**不经过 `clientClosed()` 那道 `sealed` 闸**。闸因此必须
+   * 落在 `mint()` 自己身上，否则收场那一刻恰好来一次兑换，就会在盘上写下一份
+   * 用户下一次照着连、必然连不上的凭据——而那次失败的措辞与真相对不上。
+   *
+   * **判据必须同时看盘和账，只看盘杀不死。** `enqueue()` 封账之后本来就是空操作，
+   * 所以"盘上没写"两种实现都成立——变异检验实测：把 `mint()` 那道闸摘掉，只断言盘的
+   * 用例一条都不红。真正的差别在**内存里那本账**：没有那道闸，收场途中这本账会翻成
+   * `armed`、手里攥着一份盘上永远不存在的凭据。一本已经封了的账不该再动，
+   * 而"状态与盘对不上"正是排障时最难看懂的那种现场。
+   */
+  it('封账之后来的兑换：照答「已被取走」，但账和盘都不再动一下', async () => {
+    await book.arm();
+    await book.redeem(await onDisk());
+    await book.seal();
+
+    const outcome = await book.redeem(mintToken());
+
+    expect(outcome.ok ? '' : outcome.reason).toBe('consumed');
+    expect(await onDisk()).toBe(undefined);
+    // 这一条才有区分力：没有那道闸，它会是 `armed`。
+    expect(book.state()).toBe('pending');
+  });
+
+  /*
+   * **解套的是 `redeem` 自己，而且顺序是全部：先报一次警，再补一份。**
+   *
+   * 先补再答就等于没修——用户拿到的是 200、一切正常，那次失窃从此没有任何一处
+   * 说得出来。所以这条用例把两件事一起钉住：这一次**必须**失败且原因是「已被取走」，
+   * 而下一次**必须**兑得过。
+   */
+  it('兑走了却没人连上来：这一次答「已被取走」，下一次兑得过', async () => {
+    await book.arm();
+    await book.redeem(await onDisk());
+
+    const reported = await book.redeem(mintToken());
+
+    expect(reported.ok ? '' : reported.reason).toBe('consumed');
+    const next = await onDisk();
+    expect(isTokenShaped(next)).toBe(true);
+    expect((await book.redeem(next)).ok).toBe(true);
   });
 
   it('有客户端连着时盘上不留凭据——占用期间那份文件里没有可兑的东西', async () => {

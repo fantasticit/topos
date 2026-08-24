@@ -2,12 +2,13 @@ import { Button, Input, Radio, Select, Switch } from 'antd';
 import { useState } from 'react';
 import { Bot, Puzzle } from 'lucide-react';
 
-import { AutomationField, AutomationIssueText } from './AutomationField.js';
+import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
 import { AutomationSchedule } from './AutomationSchedule.js';
 import { ComposerModel } from './ComposerModel.js';
 import { SkillPicker } from './SkillPicker.js';
 import { SummonPicker } from './SummonPicker.js';
 import {
+  AUTOMATION_APPROVED_MODE_FIELD,
   AUTOMATION_APPROVED_MODE_OPTIONS,
   automationDraftOf,
   automationIssuesOf,
@@ -43,8 +44,11 @@ import styles from './automation-editor.module.css';
  * 1. **预批准只有两档**，「完全访问」不在选项里（理由见 `automation-draft.ts` 的
  *    `AUTOMATION_APPROVED_MODES`）。列出来再报错，等于先给一个承诺再收回。
  * 2. **时区是一格真的控件**，不是兜底。"每天 09:00"必须说得出是哪里的九点。
- * 3. **保存不暗示"它要开始跑了"**。daemon 与宿主生命周期那一半（design §1/§2）
- *    今天还没有；页脚那句话说的是保存到底做了什么，不是一句"已启动"。
+ * 3. **保存说的是保存，不是"这一条现在会跑了"**。调度主循环已经落地并接在后台服务上
+ *    （宿主 `automation/loop.ts`，由 `main.ts` 的 `startScheduleLoop` 拉起），因此
+ *    "永远不会跑"那个前提已经不成立；但**这一条会不会按时执行**取决于此刻后台服务在不在，
+ *    而那件事由「定时任务」那一屏顶上那一格（`AutomationServiceNotice`，措辞归宿主）说。
+ *    页脚那句话因此只说保存这一下做了什么，既不说"已启动"，也不说"不会执行"。
  *
  * ## 没有的两样，都不是漏了
  *
@@ -77,6 +81,22 @@ export function AutomationEditor(props: {
    * 正确反应，不是把失败吞掉。
    */
   onSubmit: (task: AutomationTaskFields) => void | Promise<AutomationTaskFields | null>;
+  /**
+   * 上一次保存**成功了**，且草稿从那以后没被改过。判据在调用方手里（它才知道回执
+   * 长什么样），这里只负责把回执画在**按钮旁边**。
+   */
+  saved?: boolean | undefined;
+  /**
+   * 上一次保存**没成**的理由（原样来自宿主）。空串即没有。
+   *
+   * ## 这两格为什么摆在页脚而不是页首
+   *
+   * 这两句话从前画在整屏的最上方。而这张表实测 1504px 高、保存钮在最底下，
+   * 900px 的窗口里按下去的那一刻它们在屏幕外一千多像素处——**回执确实生成了，
+   * 用户一个字也看不见**，于是"点了保存什么都没发生"。回执要与它回执的那个动作
+   * 在同一屏上，这是这两格唯一的要求。
+   */
+  error?: string | undefined;
   /**
    * 这两条是**必填**：两个选择器自带「配置自定义模型」与「管理技能」的出口，
    * 不接上就是两个点了没反应的钮。接到哪里由主面板决定——但要注意它们会离开本页，
@@ -148,15 +168,20 @@ export function AutomationEditor(props: {
         patch={patch}
       />
 
+      {/*
+       * **收窄的是输入框，不是这一整格。** `narrow` 从前挂在 `AutomationField` 上，
+       * 而那一格里装着标题、控件、说明与反馈四样东西——120px 的上限于是把底下那句
+       * 说明一起夹住了，实测在 1440×900 下折成五行，而它右边是四百多像素的空白。
+       */}
       <AutomationField
         label="宽限窗（秒）"
         hint="后台服务在计划时刻之后的这段时间内启动，本次仍会执行；超出则记为已跳过，不会补执行。"
         issue={issueOf('graceSeconds')}
-        className={cx(styles.narrow)}
       >
         <Input
           data-automation-grace="true"
           aria-label="宽限窗（秒）"
+          className={cx(styles.narrow)}
           value={value.graceSeconds}
           onChange={(event) => {
             patch({ graceSeconds: event.currentTarget.value });
@@ -166,6 +191,8 @@ export function AutomationEditor(props: {
 
       <EditorFooter
         blocked={issues.length > 0}
+        saved={props.saved === true}
+        error={props.error ?? ''}
         onCancel={props.onCancel}
         onSave={() => {
           const task = automationTaskOf(value, (props.now ?? Date.now)());
@@ -439,7 +466,7 @@ function ApprovedModeField(props: {
 }) {
   return (
     <AutomationField
-      label="预先批准的权限范围"
+      label={AUTOMATION_APPROVED_MODE_FIELD}
       hint="定时任务在无人看管时运行，无法在运行过程中向您请求授权。此处选定的范围就是它运行时的上限；需要完整系统权限的操作只能由您在提交某一次运行时当场选择，不能预先批准。"
       issue={props.issue}
     >
@@ -471,7 +498,22 @@ function ApprovedModeField(props: {
   );
 }
 
-/** 生效日期区间。**两端都可留空**，留空即那一端不设限。 */
+/**
+ * 生效日期区间。**两端都可留空**，留空即那一端不设限。
+ *
+ * ## 为什么是日期选择控件而不是文本框
+ *
+ * 这两格的合法形态只有 `YYYY-MM-DD` 一种，而一个文本框对用户的要求是"猜对我要的格式"
+ * ——猜错的下场是一条挡着保存的反馈，而他本来只想指一个日子。日历还顺手答掉了
+ * "那一天是星期几""这个月有没有 31 号"，那正是选一段生效区间时真正在问的事。
+ *
+ * ## 它交出来的是**日历上的一天**，不是一个时刻
+ *
+ * 换算只经 `pickerDateOf` / `pickedDateTextOf` 这一对（民用字段进、民用字段出，
+ * 一次都不碰 epoch，理由写在那两个函数上）。这一格与「时区」那一格因此是**互不相干**
+ * 的两件事：日子由用户在这里指，那一天按哪里的钟点开始由 `task.timeZone` 说了算，
+ * 保存前后都不会有任何一层去替它换算。
+ */
 function EffectiveRangeField(props: {
   value: AutomationDraft;
   issueOf: (field: AutomationIssueField) => AutomationIssue | undefined;
@@ -487,13 +529,12 @@ function EffectiveRangeField(props: {
           issue={issueOf('fromDate')}
           className={cx(styles.rowItem)}
         >
-          <Input
-            data-automation-from="true"
-            aria-label="生效日期"
-            placeholder="2026-03-01"
+          <AutomationDate
+            hook="data-automation-from"
+            label="生效日期"
             value={value.fromDate}
-            onChange={(event) => {
-              patch({ fromDate: event.currentTarget.value });
+            onPick={(next) => {
+              patch({ fromDate: next });
             }}
           />
         </AutomationField>
@@ -504,13 +545,12 @@ function EffectiveRangeField(props: {
           issue={issueOf('untilDate')}
           className={cx(styles.rowItem)}
         >
-          <Input
-            data-automation-until="true"
-            aria-label="结束日期"
-            placeholder="2026-03-31"
+          <AutomationDate
+            hook="data-automation-until"
+            label="结束日期"
             value={value.untilDate}
-            onChange={(event) => {
-              patch({ untilDate: event.currentTarget.value });
+            onPick={(next) => {
+              patch({ untilDate: next });
             }}
           />
         </AutomationField>
@@ -557,22 +597,38 @@ function TimeZoneField(props: {
 }
 
 /**
- * 页脚。
+ * 页脚：一句"保存这一下做了什么"、两个动作，以及**上一次保存的回执**。
  *
- * 那句话说的是**保存到底做了什么**：它记下了配置，仅此而已。定时任务今天要靠后台服务
- * 才跑得起来，而那一半（design §1/§2）尚未落地——一句"已启动"会让用户以为任务在跑，
- * 而无人值守最坏的失败正是"静默不跑"。
+ * ## 那句常驻的话
+ *
+ * 它说的是**保存到底做了什么**：它记下了配置，仅此而已。调度主循环今天已经在后台服务
+ * 里跑着（宿主 `automation/loop.ts`），所以"存了也永远不会跑"已经不成立；但**这一条
+ * 会不会按时执行**取决于此刻后台服务在不在，而那件事由这一屏顶上那一格说。这里因此
+ * 既不说"已启动"，也不说"不会执行"——两句都是这一层答不上来的。
+ *
+ * ## 回执为什么在这里
+ *
+ * 用户按的是这颗钮，眼睛就在这儿。这两句话从前画在整屏最上方，而这张表实测 1504px 高
+ * ——按下保存的那一刻它们在屏幕外一千多像素处，于是"点了保存，什么都没发生"。
+ *
+ * **成功与失败各占一档，且互斥**：一次失败之后屏幕上不许还留着上一次的"已保存"。
+ * 两段都是活区（`role="status"` / `role="alert"`），读屏用户不必回头去找。
  */
 function EditorFooter(props: {
   blocked: boolean;
+  saved: boolean;
+  error: string;
   onCancel?: (() => void) | undefined;
   onSave: () => void;
 }) {
   return (
-    <div className={cx(styles.footer)}>
-      <p className={cx(styles.notice)} data-automation-run-notice="true">
-        保存只会记录这条任务的配置。它是否按计划执行取决于后台服务的状态，请在「定时任务」列表中查看。
-      </p>
+    <div className={cx(styles.footer)} data-automation-footer="true">
+      <div className={cx(styles.footerSay)}>
+        <p className={cx(styles.notice)} data-automation-run-notice="true">
+          保存会记录这条任务的配置。它是否按计划执行取决于后台服务此刻的状态，请在本页顶部查看。
+        </p>
+        <SaveReceipt saved={props.saved} error={props.error} />
+      </div>
       {props.onCancel === undefined ? null : (
         <Button type="text" data-automation-cancel="true" onClick={props.onCancel}>
           取消
@@ -587,5 +643,32 @@ function EditorFooter(props: {
         保存
       </Button>
     </div>
+  );
+}
+
+/**
+ * 上一次保存的结果。**失败压过成功**：两者同时为真时该说的是失败那一条，
+ * 而"已保存"留在屏幕上会让用户以为那次失败无关紧要。
+ *
+ * 失败那一句**原样来自宿主**（它已经是三段式），这里只补一句用户此刻做得到的动作
+ * ——他的草稿还在表里，改一格就能重试。
+ */
+function SaveReceipt(props: { saved: boolean; error: string }) {
+  if (props.error !== '') {
+    return (
+      <p className={cx(styles.saveFailed)} data-automation-save-error="true" role="alert">
+        {props.error}
+        <br />
+        您填写的内容仍保留在本页，请按上述说明修改后重新保存。
+      </p>
+    );
+  }
+  if (!props.saved) {
+    return null;
+  }
+  return (
+    <p className={cx(styles.saved)} data-automation-saved="true" role="status">
+      配置已保存。您可以继续修改这条定时任务，或返回列表查看全部定时任务。
+    </p>
   );
 }

@@ -330,6 +330,31 @@ export function attachWs(socket: Duplex, onText: TextHandler, onError?: WsErrorH
     }
   });
 
+  /*
+   * **对端读完了就收尾。WebSocket 没有"半关"这回事。**
+   *
+   * 这三行修的是一条会把整个后台服务卡死的缺陷，理由必须写全：
+   *
+   * `http.Server` 造 socket 时给的是 **`allowHalfOpen: true`**（Node 自己的
+   * `_http_server.js` 里写死的，HTTP 需要"收完请求还能继续写应答"）。而 `'upgrade'`
+   * 之后这条 socket 连同它的全部生命周期一并交给了我们。于是对端一断（进程没了、
+   * 页面卸载了、窗口关了），本侧收到 EOF、emit 一次 `'end'`——**然后什么都不再发生**：
+   * 没人 `end()`、没人 `destroy()`，socket 对象与它那个 fd 就此长驻，
+   * **`'close'` 永远不会 emit**。
+   *
+   * 现场长这样（真实抓到过）：`lsof` 里一条 `TCP …->… (CLOSED)`，TCP 两侧都走完了，
+   * 而后台服务这一侧的 fd 还开着。挂在 `'close'` 上的每一件事都随之停摆——其中一件是
+   * `listen.ts` 里的 `book.clientClosed()`，也就是"客户端名额还回去、盘上补一份新的
+   * 引导凭据"。结果是用户关掉窗口再打开，读到一句「后台服务当前已有一个客户端在连接」，
+   * 而那一刻**一条连接都没有**。
+   *
+   * 为什么是 `end()` 而不是 `destroy()`：还没写出去的帧要让它写完。读完即无可读，
+   * Node 随后自己 `destroy()`，`'close'` 照常。
+   */
+  socket.on('end', () => {
+    socket.end();
+  });
+
   socket.on('close', () => {
     closed = true;
   });

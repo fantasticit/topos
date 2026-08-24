@@ -28,6 +28,13 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * 函数），诊断页正是它的消费者。不引它的话，「这次运行为什么停」这句话就得在界面
  * 里再写一遍——而判断各写一份的下场是同一台机器上两个客户端给出不同结论。
  * **`@topos/doctor/node` 不许引**：那一半 `spawn` 真进程，webview 里一崩就是白屏。
+ *
+ * `dayjs`：**antd 的 `DatePicker` 只认它**（`antd/es/date-picker` 的值类型就是 `Dayjs`），
+ * 而定时任务那三格日期换成日历控件之后，界面这一侧得造得出、也读得回那个值。
+ * 它本来就是 antd 自己的依赖，装在这里只是把它从传递依赖抬成直接依赖——pnpm 的
+ * 严格 `node_modules` 下不抬就 `import` 不到。**用法被限死在民用字段上**
+ * （`automation-time.ts` 的 `pickerDateOf` / `pickedDateTextOf`）：不碰 epoch、
+ * 不碰 `toISOString()`，否则用户选的 3 月 1 日会在东八区被存成 2 月 28 日。
  */
 const ALLOW = [
   '@streamdown/code',
@@ -40,6 +47,7 @@ const ALLOW = [
   '@topos/core',
   '@topos/doctor',
   'antd',
+  'dayjs',
   'lucide-react',
   'react',
   'react-dom',

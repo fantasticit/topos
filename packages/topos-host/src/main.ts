@@ -30,6 +30,7 @@ import { ToposHost } from './host.js';
 import { confirmKernelPlugin } from './kernel-trust.js';
 import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
 import { outliveParent } from './parent-watchdog.js';
+import { sweepStaleTemporaries } from './stale-temp.js';
 import { mintToken } from './token.js';
 import { DEFAULT_USER_ID } from './types.js';
 
@@ -342,6 +343,20 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
    * "它为什么没起来"的东西。
    */
   const lock = await holdSingleInstance(target.home, stderr, () => unwind.run());
+  /*
+   * **第三步：扫掉上一次没写完的原子写留下的中间文件。**
+   *
+   * 排在抢到锁之后、本进程往盘上写第一个字节之前：锁在手才说明此刻没有第二个后台
+   * 服务，还留着的中间文件按定义都没有主人；抢锁之前扫就是在删别人正在写的那个。
+   * 整段理由（连同那两个文件里躺着完整引导凭据这件事）写在 `stale-temp.ts` 的文件头。
+   */
+  const swept = await sweepStaleTemporaries(target.home);
+  if (swept.length > 0) {
+    stderr.write(
+      `[topos-host] 清理了 ${String(swept.length)} 个上次未写完的中间文件——` +
+        '说明上一次后台服务不是正常退出的。\n',
+    );
+  }
   // **锁也得还**：不还的话这个数据根下一次启动会撞上一把没有主人的锁，
   // 而它的持有者已经不在了——那正是端口这条路唯一不该出现的形态。
   unwind.push(() => lock.release());

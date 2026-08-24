@@ -638,6 +638,33 @@ describe('预先批准：校验闸在任务文档解析层，fail-closed', () =>
 
     expect(await codeOf(() => f.store.readTask('unknown-mode'))).toBe('AUTOMATION_TASK_CORRUPT');
   });
+
+  /**
+   * **同一格东西，交到用户手上的名字只许有一个。**
+   *
+   * 那一格在界面上叫「执行权限」（`topos-app` 的 `AUTOMATION_APPROVED_MODE_FIELD`，
+   * 全仓唯一真相）。而解析器里两句拒绝一度各叫各的：拒「完全访问」那句说「执行权限」，
+   * 挨着的档位校验那句说「预先批准」——用户拿着后一个名字去表单上找，找到的是一个
+   * 不存在的格子。
+   *
+   * **判据是结构性的：宿主交出去的用户可见字串里不出现那个内部说法。** 不断言具体
+   * 句子（`rules/user-facing-copy.md`：措辞由人守，用例守结构）；`preapproval` 一类
+   * 标识符不在此列，它们不是用户读得到的东西。
+   */
+  it('拒绝里不许出现「预先批准」这个内部说法——界面上没有这个名字的格子', async () => {
+    const f = await fixture();
+    await f.seedTask('wide.json', { approvedMode: 'danger-full-access' });
+    await f.seedTask('unknown-mode.json', { approvedMode: 'full' });
+
+    const said = [
+      await messageOf(() => f.store.readTask('wide')),
+      await messageOf(() => f.store.readTask('unknown-mode')),
+      await messageOf(() => f.store.writeTask({ ...DAILY, approvedMode: 'full' as never })),
+    ];
+
+    expect(said.every((one) => one.length > 0)).toBe(true);
+    expect(said.filter((one) => one.includes('预先批准'))).toEqual([]);
+  });
 });
 
 describe('两层之间的接缝：盘上读回来的就是调度层的入参', () => {

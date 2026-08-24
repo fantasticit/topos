@@ -21,6 +21,7 @@
  * 漂开的后果不是报错，是"界面上写着九点半、实际在别的钟点跑"。因此
  * `test/automation-draft.test.ts` 里那两条夏令时用例是这份重写的验收，不是装饰。
  */
+import dayjs, { type Dayjs } from 'dayjs';
 
 const SECOND_MS = 1_000;
 const MINUTE_MS = 60_000;
@@ -118,6 +119,35 @@ const pad2 = (value: number): string => String(value).padStart(2, '0');
 
 export const localDateTextOf = (civil: CivilDate): string =>
   `${String(civil.year).padStart(4, '0')}-${pad2(civil.month)}-${pad2(civil.day)}`;
+
+/**
+ * 日期选择控件那两个方向的换算。
+ *
+ * ## 这三格是**民用日期**，不是时刻，因此一次都不许经过绝对时刻
+ *
+ * `fromDate` / `untilDate` / `onceDate` 落盘时都是 `YYYY-MM-DD` 这样一串日历上的日子，
+ * 由宿主按**这条任务自己的时区**（`task.timeZone`）去解释——那一格另有一个控件，
+ * 与这三格毫无关系。因此这里的规矩只有一条：**只读写民用字段（年 / 月 / 日），
+ * 不碰 epoch、不碰 `toISOString()`、不碰 `utc()`。**
+ *
+ * 破了这条的后果不是报错：一个跑在东八区的用户选了 3 月 1 日，经 `toISOString()`
+ * 存下去的是 2 月 28 日，而屏幕上、文件里、日志里三处各自都"对"。
+ *
+ * `dayjs(new Date(年, 月-1, 日))` 造的是**本机时区的那一天零点**，`.year()/.month()/.date()`
+ * 读回来的还是同样那三个数——换台机器、换个时区，进去什么出来什么。
+ */
+export function pickerDateOf(text: string): Dayjs | null {
+  const civil = civilDateOf(text.trim());
+  return civil === null ? null : dayjs(new Date(civil.year, civil.month - 1, civil.day));
+}
+
+/** 选择器交出来的那一天 → `YYYY-MM-DD`。**没选即空串**，那正是"这一端不设限"。 */
+export function pickedDateTextOf(value: Dayjs | null | undefined): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  return localDateTextOf({ year: value.year(), month: value.month() + 1, day: value.date() });
+}
 
 const FORMATTERS = new Map<string, Intl.DateTimeFormat>();
 

@@ -405,9 +405,20 @@ export async function readAutomationTask(
 ): Promise<AutomationTaskFields> {
   const fields = taskOfReceipt(await bridge.call(AUTOMATION_READ, { taskId }));
   if (fields === null) {
+    /*
+     * **第三段要指得到东西。** 这句话从前以「或修正该任务的配置文件」收尾，而它没说
+     * 那份文件在哪——一条指向不明的指路等于没有指路（`rules/user-facing-copy.md`）。
+     *
+     * 界面这一侧说得出的是**相对位置**，不是绝对路径：数据根由宿主决定（可以被
+     * `AGENT_HOME` 改掉），界面猜一个绝对路径就是编造。相对位置是任务文档的落点
+     * （宿主 `automation/types.ts` 的 `automationTaskKey`：`users/<用户>/automation/tasks/<标识>.json`），
+     * 它不随那个根变。**能走到这一步的人本来就在文件系统里**——这份文档正是被外部
+     * 改过才读不出来的，所以这一段对他是真的可执行。
+     */
     throw new Error(
       `定时任务「${taskId}」的配置无法读取，其中有这个版本认不出来的内容。` +
-        '它可能被外部修改过。请在「定时任务」列表中删除后重新创建，或修正该任务的配置文件。',
+        '它可能被外部修改过。请在「定时任务」列表中删除后重新创建；' +
+        `若要直接修正，这条任务的配置文件位于应用数据目录下的 automation/tasks/${taskId}.json。`,
     );
   }
   return fields;

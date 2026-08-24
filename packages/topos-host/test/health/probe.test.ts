@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AutomationSchedulerStatus } from '@/automation/wiring';
+import { resolveSchedulerStatus, type AutomationSchedulerStatus } from '@/automation/wiring';
 import { serializeHeartbeat, type HeartbeatRecord } from '@/health/record';
 import { automationSchedulerProbeFrom, readHealth } from '@/health/probe';
 import { evaluateHealth, type HealthVerdict } from '@/health/verdict';
@@ -135,6 +135,26 @@ describe('接成「定时任务」那一侧的探针', () => {
     })();
     expect(status.state).toBe('unhealthy');
     expect(status.detail.length).toBeGreaterThan(0);
+  });
+
+  /**
+   * **「答不上来」那一句只有一份。**
+   *
+   * 两层保险各抄一份的后果已经现形过：前半句逐字相同，后半句分叉成「请重启应用」与
+   * 「请退出并重新打开应用」两种说法，而用户读到哪一种取决于是哪一层先答不上来。
+   *
+   * 判据落在**同一性**上（两处是同一个对象），不落在文案上——措辞该改的时候只需改
+   * 一处，而这条用例仍然成立；真被人抄回去两份，它当场红。
+   */
+  it('两层保险读的是同一个常量，不是两份逐字相同的副本', async () => {
+    const fromInner = await automationSchedulerProbeFrom(() => {
+      throw new Error('读盘炸了');
+    })();
+    const fromOuter = await resolveSchedulerStatus(() => {
+      throw new Error('探针自己炸了');
+    });
+
+    expect(fromInner).toBe(fromOuter);
   });
 });
 

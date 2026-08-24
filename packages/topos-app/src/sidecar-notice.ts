@@ -30,8 +30,10 @@ export interface SidecarNotice {
   /**
    * 连不上的七档里的哪一档（`missing` / `consumed` / …）。
    *
-   * **这是代码里的键，不许当名词抛给用户**（`rules/user-facing-copy.md`）。它只在
-   * {@link detail} 空着的时候进那句兜底的括号里——那一档没有正文，它是仅剩的线索。
+   * **这是代码里的键，不进任何面向用户的句子**（`rules/user-facing-copy.md` 第一条；
+   * 壳那侧 `daemon.rs` 的 `reason_key` 上写着同一条，还有一条 Rust 用例守着）。
+   * 它照样解出来并留在这份通报上——排障的人从载荷与 `shell.log` 里读得到它，
+   * 而那正是它该在的地方。**别把它拼进 {@link sidecarNoticeOf} 交出来的那句话。**
    */
   readonly reason?: string;
   /** 壳这一次给不给出「重新启动后台服务」这个入口（只有「已被取走」那一档给）。 */
@@ -55,9 +57,22 @@ export function sidecarNoticeOf(notice: SidecarNotice): string {
   if (notice.state === 'failed') {
     return failedText(notice);
   }
-  // 认不出的状态**原样带出来**。壳将来多一档时，少说一句比说错一句强，
-  // 但一个字都不说就等于把一次异常吞了。
-  return `后台服务状态：${notice.state}${because}`;
+  /*
+   * **认不出的那一档**（壳将来多一档，或载荷畸形被兜底成 `unknown`）。
+   *
+   * 这里从前写的是 `后台服务状态：${notice.state}`，于是屏幕上会出现
+   * 「后台服务状态：unknown」——一个代码里的键当名词抛给了用户
+   * （`rules/user-facing-copy.md` 第一条明令），而且三段一段都没有：
+   * 它既没说这件事对用户意味着什么，也没给出任何下一步。
+   *
+   * **那个键不进句子，但也没有丢**：它仍在派过来的载荷里，排障时从日志读得到
+   * （壳那侧 `daemon.rs` 的 `reason_key` 上逐字写着同一条规矩）。
+   * 屏幕上要有的是三段：发生了什么 / 因此会怎样 / 现在做什么。
+   */
+  return (
+    `无法确认后台服务当前的状态${because}，因此本次能否处理任务暂时无法确认。` +
+    '请退出并重新打开应用；若仍未恢复，请查看应用日志目录下的 shell.log。'
+  );
 }
 
 /**
@@ -87,9 +102,15 @@ function failedText(notice: SidecarNotice): string {
    * 叫 `shell.log`（`lib.rs` 的 `log_line`），后台服务另有自己的一份
    * （宿主包里的 `health/log.ts`，那份不归界面管）。**指一个不存在的文件比不指更糟**：
    * 照着提示去找的用户会以为是自己找错了地方。
+   *
+   * **`notice.reason` 不进这句话。** 它是七档里的哪一档（`missing` / `consumed` / …），
+   * 是代码里的键；这个文件开头那条注释、以及壳那侧 `daemon.rs` 的 `reason_key`
+   * 都逐字写着同一条规矩（后者还有一条 Rust 用例守着壳自己不许犯）。此前它被塞进括号
+   * 里抛给用户，理由是"那一档没有正文，它是仅剩的线索"——但一个英文键对用户不构成
+   * 线索，它构成的是一句读不懂的话。**线索留在它该在的地方**：那个键仍在派过来的载荷
+   * 里，也在下面这句话指着的 `shell.log` 中，排障的人查得到。
    */
-  const clue = notice.reason === undefined ? '' : `（${notice.reason}）`;
-  return `后台服务启动失败${clue}，本次无法处理任何任务。请退出并重新打开应用；若仍未恢复，请查看应用日志目录下的 shell.log，其中逐行记录了每一次连接与启动的结果`;
+  return '后台服务启动失败，本次无法处理任何任务。请退出并重新打开应用；若仍未恢复，请查看应用日志目录下的 shell.log，其中逐行记录了每一次连接与启动的结果';
 }
 
 /**

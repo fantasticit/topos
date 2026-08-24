@@ -90,8 +90,6 @@ describe('sidecar 状态翻成人话', () => {
     expect(said).toContain('无法处理任何任务');
     expect(said).toContain('退出并重新打开应用');
     expect(said).toContain('shell.log');
-    // 这一档没有正文，`reason` 就是排障时仅剩的线索——吞掉它等于把一次异常吞了。
-    expect(said).toContain('malformed');
   });
 
   /**
@@ -137,9 +135,62 @@ describe('sidecar 状态翻成人话', () => {
     expect(sidecarNoticeOf({ state: 'ready', detail: '' })).toBe('');
   });
 
-  it('认不出的状态原样带出来，不吞掉', () => {
+  it('认不出的状态说得出话来，不吞掉', () => {
     // 壳将来多一档状态时，界面少说一句比说错一句强，但**不能什么都不说**。
     expect(sidecarNoticeOf({ state: 'zonked' as SidecarState, detail: '' })).not.toBe('');
+  });
+
+  /**
+   * **认不出那一档也要说满三段。**
+   *
+   * 这里从前写的是 `后台服务状态：${state}`，于是屏幕上会出现「后台服务状态：unknown」
+   * ——既是一个内部标识，三段又一段都没有：它没说这对用户意味着什么，也没给下一步。
+   * 判据落在**有没有那三段**（`rules/user-facing-copy.md` 自己指定的落地方式），
+   * 不落在那三段怎么写。
+   */
+  it('认不出那一档同样说得出后果与下一步', () => {
+    const said = sidecarNoticeOf({ state: 'unknown', detail: '' });
+
+    expect(said).toContain('后台服务');
+    expect(said).toContain('退出并重新打开应用');
+    expect(said).toContain('shell.log');
+  });
+});
+
+/**
+ * **七个内部标识，一个都不许进面向用户的句子。**
+ *
+ * 这一条与壳那侧的 Rust 用例（`daemon.rs` 的 `拉不起来那一句里没有内部标识`）是同一条，
+ * 只是守在低一层：壳自己不许犯，界面拿到载荷之后同样不许犯——而界面此前正是把
+ * `reason` 塞进括号里抛了出去，同一个文件的开头还写着"这是代码里的键，不许当名词
+ * 抛给用户"。
+ *
+ * 连状态那几个词也一起扫：`unknown` 走的是另一条分支，它此前也在屏幕上出现过。
+ */
+describe('屏幕上一个内部标识都没有', () => {
+  const KEYS = ['missing', 'malformed', 'stale', 'absent', 'consumed', 'mismatch', 'occupied'];
+  const STATES: readonly SidecarState[] = ['ready', 'restarting', 'failed', 'unknown'];
+
+  it('七档的键与状态名都不出现在任何一句话里', () => {
+    const said = STATES.flatMap((state) => [
+      sidecarNoticeOf({ state, detail: '' }),
+      sidecarNoticeOf({ state, detail: '', restartable: true }),
+      ...KEYS.map((reason) => sidecarNoticeOf({ state, detail: '', reason })),
+    ]).join('\n');
+
+    const leaked = [...KEYS, ...STATES].filter((key) => said.includes(key));
+    expect(leaked).toEqual([]);
+  });
+
+  /**
+   * **壳给了正文那一档不在此列**，而且必须不在：那段正文是壳（或后台服务）写的、
+   * 已经是三段式，界面原样显示。要是哪天它自己带了个内部标识，那是壳那一侧的账，
+   * 在这里替它改写就成了第二份事实。
+   */
+  it('壳给的正文照旧原样透传，界面不替它审字', () => {
+    const authored = '应用无法连接到后台服务：连接凭据已被取走。请重新启动后台服务后再打开应用。';
+
+    expect(sidecarNoticeOf({ state: 'failed', detail: authored })).toBe(authored);
   });
 });
 

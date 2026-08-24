@@ -54,6 +54,20 @@ export interface ListeningHost {
    * 页面因此不必、也不再持有长期令牌。
    */
   mintTicket(): string;
+  /**
+   * 此刻**真的**还连着几个客户端。
+   *
+   * 它与 `BootstrapBook` 里那个由 `clientOpened` / `clientClosed` 加减出来的计数
+   * **是两样东西**，而这正是它存在的理由：那个计数只有一个减回去的入口（socket 的
+   * `'close'`），事件一旦不到就永久卡住——本轮修掉的那条缺陷就是这么来的。
+   * 这里不读任何事件的结果，**当场从 socket 对象上问**：销毁了没有、还读不读得着。
+   *
+   * 为什么"读得着"就等于"对端还在"：这个端口**只绑回环**
+   * （`startListening` 里那道 `isLoopback` 闸），对端与本进程在同一台机器上。
+   * 同机进程一死，内核必然替它发出 FIN 或 RST，本侧必然收到 EOF——
+   * 没有"对端悄悄消失、连接却看着完好"那一档（那一档要跨网络才出得来）。
+   */
+  liveClients(): number;
   close(): Promise<void>;
 }
 
@@ -118,7 +132,7 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
      * `bootstrap-credential.ts`，判据在内存里（盘上那份只是副本，自己往文件里塞一份
      * 是兑不过去的）。
      */
-    if (serveBootstrap(options.bootstrap?.(), request, response, url)) {
+    if (serveBootstrap(options.bootstrap?.(), liveClients, request, response, url)) {
       return;
     }
     /*
@@ -140,6 +154,20 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
   });
 
   const sockets = new Set<Duplex>();
+  /**
+   * 鉴权过、握过手的那些客户端连接。**`sockets` 装的是这个端口上的全部连接**
+   * （含被 401 挡下的、含普通 HTTP 的），拿它去数客户端会把任何一次探测都算成一个客户端。
+   */
+  const clients = new Set<Duplex>();
+  const liveClients = (): number => {
+    let live = 0;
+    for (const socket of clients) {
+      if (stillConnected(socket)) {
+        live += 1;
+      }
+    }
+    return live;
+  };
   /**
    * 一条连接的**全部**登记：进集合、关掉时出集合、**出错时不许炸**。
    *
@@ -195,7 +223,7 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
     }
     completeHandshake(request, socket);
     /*
-     * **记账排在鉴权与握手之后，一条都不能提前。**
+     * **记账排在鉴权与握手之后，一条都不能提前。** 下面两笔账都受这条管。
      *
      * 提前的后果很具体：被 401 挡下的那些不是连接，把它们算进去，等于任何人往这个端口
      * 敲一下就能作废盘上那份还没兑的凭据——一条谁都能踩的拒绝服务，而它与"真的被抢先
@@ -205,7 +233,16 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
      * **`once` 不是 `on`**：上面 `track()` 的 `error` 分支会 `destroy()` 这条 socket，
      * 而 `destroy()` 之后仍然 emit 一次 `close`。用 `on` 再叠一个别的出口，同一条连接
      * 就会被减两次——账上于是提前归零，盘上凭空多出一份没人认领、却仍然可兑的凭据。
+     *
+     * **第一笔是这个集合，第二笔才是账本，两笔各算各的。** 集合是
+     * `liveClients()` 的原料，也就是"现在真的还连着几条"；账本那个计数记的是
+     * "发生过几次连上、几次断开"。两者打架时以前者为准——理由写在
+     * `ListeningHost.liveClients` 与 `BootstrapBook.reconcile` 上。
      */
+    clients.add(socket);
+    socket.once('close', () => {
+      clients.delete(socket);
+    });
     const book = options.bootstrap?.();
     if (book !== undefined) {
       void book.clientOpened();
@@ -230,7 +267,9 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
         return;
       }
       listening = true;
-      resolve(wrap(server, options.token, bound, sockets, tickets));
+      resolve(
+        wrap({ server, token: options.token, bound, sockets, clients, liveClients, tickets }),
+      );
     });
     /*
      * **起来之后的错误不能静默丢掉。**
@@ -262,6 +301,7 @@ export function startListening(options: ListenOptions): Promise<ListeningHost> {
  */
 function serveBootstrap(
   book: BootstrapBook | undefined,
+  liveClients: () => number,
   request: IncomingMessage,
   response: ServerResponse,
   url: URL,
@@ -283,7 +323,7 @@ function serveBootstrap(
     response.end();
     return true;
   }
-  void answerRedeem(book, request, response);
+  void answerRedeem(book, liveClients(), request, response);
   return true;
 }
 
@@ -302,11 +342,25 @@ function serveBootstrap(
  */
 async function answerRedeem(
   book: BootstrapBook,
+  liveClients: number,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
   let answer: BootstrapHttpResponse;
   try {
+    /*
+     * **先把真实连接数递给账本，再兑。顺序不能反。**
+     *
+     * 账本上那个"还有几个客户端"是 `clientOpened` / `clientClosed` 加减出来的，而
+     * 减回去的唯一入口是 socket 的 `'close'`。那个事件一旦不到（`ws.ts` 那条 `'end'`
+     * 监听上写着它为什么会不到），账就永远停在「有人连着」，这条路于是永远答
+     * 「已被占用」——**用户关掉窗口再打开就再也进不来，除了把后台服务整个杀掉
+     * 没有第二条出路**，而那句话让他去关一个根本不存在的窗口。
+     *
+     * 这里是这条兜底**唯一**的接线点，而它落在 `listen.ts` 而不是组合根，是为了
+     * 测得出来：`main.ts` 与用例走的是同一个 `startListening`。
+     */
+    await book.reconcile(liveClients);
     answer = bootstrapHttpResponse(await book.redeem(presentedCredential(request)));
   } catch (error: unknown) {
     process.stderr.write(`[topos-host] 签发接入凭证失败：${String(error)}\n`);
@@ -321,13 +375,39 @@ async function answerRedeem(
   }
 }
 
-function wrap(
-  server: Server,
-  token: string,
-  bound: AddressInfo,
-  sockets: Set<Duplex>,
-  tickets: TicketBook,
-): ListeningHost {
+/**
+ * 一条客户端连接此刻还算不算数。
+ *
+ * **两条都是从 socket 对象上当场读出来的属性，不是任何一次事件的结果。**
+ * `destroyed` 是已经收场了，`readable` 是"还能不能再读到东西"——对端一发 FIN，
+ * Node 走完 `'end'` 之后就把它落成 `false`。判据落在这两条上，等于**不依赖
+ * `'close'` 送不送得到**：本轮那条缺陷的形态恰恰是 EOF 到了、`'close'` 永远不来。
+ *
+ * ## 为什么它是导出的
+ *
+ * `clients` 那个集合是靠 socket 的 `'close'` 清理的——**与出事的那条路同一个事件**。
+ * 事件不到，集合里就永远躺着一条早已断掉的连接，而这个函数是那一刻**唯一**说得出
+ * 真话的东西。也就是说它只在"`'close'` 没送到"时才承重，而那个局面从监听面外部
+ * 造不出来（源头修好之后事件每次都到）：一条黑盒用例把这里改成恒真也不会红
+ * ——变异检验实测如此。判据因此挪到它自己这一层，用例直接拿一条对端已经走掉的
+ * 真 socket 问它。**导出是为了让这条判据杀得死，不是为了给别人调用。**
+ */
+export function stillConnected(socket: Duplex): boolean {
+  return !socket.destroyed && socket.readable;
+}
+
+interface WrapOptions {
+  readonly server: Server;
+  readonly token: string;
+  readonly bound: AddressInfo;
+  readonly sockets: Set<Duplex>;
+  readonly clients: Set<Duplex>;
+  readonly liveClients: () => number;
+  readonly tickets: TicketBook;
+}
+
+function wrap(options: WrapOptions): ListeningHost {
+  const { server, token, bound, sockets, clients, tickets } = options;
   return {
     token,
     port: bound.port,
@@ -335,12 +415,14 @@ function wrap(
     controlUrl: `ws://127.0.0.1:${bound.port}/control`,
     agentUrl: `ws://127.0.0.1:${bound.port}/agent`,
     mintTicket: () => tickets.mint(),
+    liveClients: options.liveClients,
     close: () =>
       new Promise((resolve, reject) => {
         for (const socket of sockets) {
           socket.destroy();
         }
         sockets.clear();
+        clients.clear();
         server.closeAllConnections();
         server.close((error) => {
           if (error) {

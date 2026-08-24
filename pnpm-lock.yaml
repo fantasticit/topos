@@ -70,6 +70,9 @@ importers:
       antd:
         specifier: ^6.6.0
         version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      dayjs:
+        specifier: ^1.11.11
+        version: 1.11.21
       lucide-react:
         specifier: ^0.511.0
         version: 0.511.0(react@19.2.8)

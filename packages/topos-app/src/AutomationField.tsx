@@ -1,6 +1,8 @@
+import { DatePicker } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { AutomationIssue } from './automation-draft.js';
+import { pickedDateTextOf, pickerDateOf } from './automation-time.js';
 import { cx } from './cx.js';
 import styles from './automation-editor.module.css';
 
@@ -42,6 +44,48 @@ export function AutomationField(props: {
       {props.hint === undefined ? null : <span className={cx(styles.hint)}>{props.hint}</span>}
       <AutomationIssueText issue={props.issue} />
     </div>
+  );
+}
+
+/**
+ * 一格日期。**三格日期共用这一个**（生效日期、结束日期、单次那一档的执行日期），
+ * 好让"日历交出来的东西怎么落进草稿"只有一份实现。
+ *
+ * ## 为什么是日历而不是文本框
+ *
+ * 这三格的合法形态只有 `YYYY-MM-DD` 一种，而一个文本框对用户的要求是"猜对我要的格式"
+ * ——猜错的下场是一条挡着保存的反馈，而他本来只想指一个日子。日历还顺手答掉了
+ * "那一天是星期几""这个月有没有 31 号"，那正是选日期时真正在问的事。
+ *
+ * ## 它交出来的是**日历上的一天**，不是一个时刻
+ *
+ * 换算只经 `pickerDateOf` / `pickedDateTextOf` 这一对（民用字段进、民用字段出，
+ * 一次都不碰 epoch，理由写在那两个函数上）。这几格与「时区」那一格因此是**互不相干**
+ * 的两件事：日子由用户在这里指，那一天按哪里的钟点算由 `task.timeZone` 说了算，
+ * 保存前后都不会有任何一层去替它换算。
+ *
+ * `allowClear` 是必须的：这三格里有两格可以留空，而"清空"在日历上没有别的出口。
+ */
+export function AutomationDate(props: {
+  /** 落成一个 `data-*` 钩子，用例按它认这一格。 */
+  hook: string;
+  label: string;
+  value: string;
+  onPick: (next: string) => void;
+}) {
+  return (
+    <DatePicker
+      {...{ [props.hook]: 'true' }}
+      aria-label={props.label}
+      className={cx(styles.date)}
+      allowClear
+      format="YYYY-MM-DD"
+      placeholder="选择日期"
+      value={pickerDateOf(props.value)}
+      onChange={(next) => {
+        props.onPick(pickedDateTextOf(next));
+      }}
+    />
   );
 }
 

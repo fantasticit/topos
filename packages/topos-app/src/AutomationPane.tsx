@@ -3,6 +3,7 @@ import { ArrowLeft, CalendarClock, RefreshCw, TriangleAlert } from 'lucide-react
 import { useState } from 'react';
 
 import { AutomationEditor } from './AutomationEditor.js';
+import { AUTOMATION_APPROVED_MODE_FIELD } from './automation-draft.js';
 import {
   approvedModeLabelOf,
   emptyAutomation,
@@ -25,11 +26,12 @@ import styles from './automation-pane.module.css';
 /**
  * 「定时任务」这一屏：**任务列表 · 运行记录**，两个页签，一个不多。
  *
- * ## 这一屏这一轮唯一不能出错的事
+ * ## 这一屏唯一不能出错的事
  *
- * **不许假装任务会跑。** `topos-automation` 的 §1/§2（daemon 与宿主生命周期改造）还没做，
- * 今天没有任何东西会到点执行；一个存得进去、却永远不响的定时任务，是这一轮最容易造出
- * 的谎言。因此顶部那一格（`AutomationServiceNotice`）的判据是**宿主报的那一档**
+ * **不许假装任务会跑。** 调度主循环今天已经落地（宿主 `automation/loop.ts`，由 `main.ts`
+ * 的 `startScheduleLoop` 拉起），因此"存得进去、却永远不响"这个前提已经不成立；
+ * 但**此刻会不会跑**仍取决于后台服务在不在——它没起来时任务照样一条都不执行。
+ * 因此顶部那一格（`AutomationServiceNotice`）的判据是**宿主报的那一档**
  * （`automation.*` 每一条回执都带着 `scheduler.state`），而缺省是「说不上来」而不是
  * 「在跑」——把不知道缺省成在跑，界面就会在什么都不知道时画出一屏"任务会按时执行"。
  *
@@ -72,14 +74,28 @@ export function AutomationPane(props: {
   // **不给也画得出来**：那时是一屏「说不上来」，与没连上宿主时看到的完全一样。
   const port: AutomationPort = props.automation ?? emptyAutomation();
   const { editing } = port;
+  /*
+   * 卡片上那一格工作区要按名字显示，而这份清单本来就在编辑页那一份上下文里
+   * （`automationEditorContextOf` 从骨架的 props 装的）。**不给即退回标识**：
+   * 那时至少还是一条线索，而编一个名字出来不是。
+   */
+  const workspaces = props.editor?.workspaces ?? [];
   if (editing !== undefined && props.editor !== undefined) {
     return (
       <section data-view="automation" className={styles.pane}>
-        {/* **编辑期间这一格照旧摆着**：它说的是"这些任务今天不会执行"，而那正是
-            用户此刻最需要知道、也最容易被一屏漂亮的表单盖过去的事。 */}
+        {/* **编辑期间这一格照旧摆着**：它说的是这些任务此刻会不会被执行，而那正是
+            用户最需要知道、也最容易被一屏漂亮的表单盖过去的事。 */}
         <AutomationServiceNotice service={port.service} />
-        <AutomationActionFailure message={port.actionError ?? ''} />
-        <AutomationEditorScreen editing={editing} context={props.editor} />
+        {/*
+         * **保存的成败不在这里画。** 那一段从前也摆在这个位置，而编辑页那张表实测
+         * 1504px 高、保存钮在最底下——用户按下去的那一刻，这里在屏幕外一千多像素处。
+         * 回执要与它回执的那个动作在同一屏上，因此它跟着按钮走（`EditorFooter`）。
+         */}
+        <AutomationEditorScreen
+          editing={editing}
+          context={props.editor}
+          actionError={port.actionError ?? ''}
+        />
       </section>
     );
   }
@@ -111,7 +127,7 @@ export function AutomationPane(props: {
           {
             key: 'automation-tasks',
             label: <span data-tab="automation-tasks">任务列表</span>,
-            children: <AutomationTaskList port={port} />,
+            children: <AutomationTaskList port={port} workspaces={workspaces} />,
           },
           {
             key: 'automation-runs',
@@ -160,6 +176,8 @@ export function AutomationRoute(props: {
 function AutomationEditorScreen(props: {
   readonly editing: AutomationEditing;
   readonly context: AutomationEditorContext;
+  /** 上一次保存没成的理由（原样来自宿主）。空串即没有。 */
+  readonly actionError: string;
 }) {
   const { editing, context } = props;
   return (
@@ -176,21 +194,18 @@ function AutomationEditorScreen(props: {
         </Button>
       </div>
       {/*
-       * **这句话只说配置记下来了。** 今天没有任何东西会到点执行这些任务，一句
-       * 「已保存，将于每天 09:00 运行」是本轮最容易造出的谎言；会不会执行由上方
-       * 那一格（`AutomationServiceNotice`）负责说，这里不另说一套。
+       * **成败两句话都交给编辑页的页脚**，它们在那里紧挨着保存钮。这一层只负责把
+       * "上一次那下成没成"这两个事实递进去——判断它们的人在 `useAutomation` 里，
+       * 而**画在哪**是编辑页自己的事。
        */}
-      {editing.saved ? (
-        <p className={styles.noticeDetail} data-automation-saved="true" role="status">
-          配置已保存。您可以继续修改这条定时任务，或返回列表查看全部定时任务。
-        </p>
-      ) : null}
       <AutomationEditor
         value={editing.draft}
         workspaces={context.workspaces}
         models={context.models}
         skills={context.skills}
         summons={context.summons}
+        saved={editing.saved}
+        error={props.actionError}
         onChange={editing.onChange}
         onSubmit={editing.onSubmit}
         onConfigureModel={context.onConfigureModel}
@@ -275,7 +290,10 @@ function AutomationFailure(props: { readonly error: string }) {
   );
 }
 
-function AutomationTaskList(props: { readonly port: AutomationPort }) {
+function AutomationTaskList(props: {
+  readonly port: AutomationPort;
+  readonly workspaces: readonly ListedWorkspace[];
+}) {
   const { port } = props;
   if (port.error !== '') {
     return <AutomationFailure error={port.error} />;
@@ -294,7 +312,12 @@ function AutomationTaskList(props: { readonly port: AutomationPort }) {
       </div>
       <div className={styles.grid}>
         {port.tasks.map((task) => (
-          <AutomationTaskCard key={task.taskId} task={task} port={port} />
+          <AutomationTaskCard
+            key={task.taskId}
+            task={task}
+            port={port}
+            workspaces={props.workspaces}
+          />
         ))}
       </div>
     </>
@@ -344,9 +367,24 @@ function AutomationEmptyTasks(props: { readonly onNew?: (() => void) | undefined
   );
 }
 
+/**
+ * 一条任务的卡片。
+ *
+ * ## 卡片上不摆内部标识
+ *
+ * 任务标识（`task-20260824T000419-397d`）从前就印在名称下面。它是**文件名**，不是给人
+ * 读的名字——`automation-commands.ts` 的 `newAutomationTaskId` 上逐字写着这一条。
+ * 用户读的是他自己填的名称；那一串留在卡片的 `title` 上，出事时人还查得到它，但它不再
+ * 占用屏幕上一整行去说一件用户不问的事。
+ *
+ * 工作区同理：卡片上从前印的是 `w` 这样一个标识，而编辑页那个下拉是**按名字选的**。
+ * 这里拿同一份清单反查名字，**查不到才退回标识**——那时它至少还是一条线索，
+ * 而一个假的名字不是。
+ */
 function AutomationTaskCard(props: {
   readonly task: AutomationTaskView;
   readonly port: AutomationPort;
+  readonly workspaces: readonly ListedWorkspace[];
 }) {
   const { task } = props;
   return (
@@ -360,9 +398,12 @@ function AutomationTaskCard(props: {
         <span className={styles.cardIcon} data-tone="indigo" aria-hidden="true">
           <CalendarClock size={16} />
         </span>
-        <span className={styles.cardTitle}>
+        {/*
+         * 任务标识挂在**悬停提示**上，不占正文。它是盘上那个文件名，排障时是唯一能
+         * 对上那份 JSON 的东西，因此不能扔；但用户读的是他自己填的名称。
+         */}
+        <span className={styles.cardTitle} title={`任务标识：${task.taskId}`}>
           <span className={styles.cardName}>{task.name}</span>
-          <span className={styles.cardId}>{task.taskId}</span>
         </span>
         <span className={styles.badge} data-tone={task.enabled ? 'green' : 'slate'}>
           {task.enabled ? '已启用' : '已停用'}
@@ -375,13 +416,27 @@ function AutomationTaskCard(props: {
         <AutomationFact label="时区" value={task.timeZone === '' ? '未指定' : task.timeZone} />
         {/* **没绑工作区不是缺陷**，是任务自己的形态；那一行因此整条不出现。 */}
         {task.workspaceId === undefined ? null : (
-          <AutomationFact label="工作区" value={task.workspaceId} />
+          <AutomationFact
+            label="工作区"
+            value={workspaceNameOf(props.workspaces, task.workspaceId)}
+          />
         )}
-        <AutomationFact label="执行权限" value={approvedModeLabelOf(task.approvedMode)} />
+        <AutomationFact
+          label={AUTOMATION_APPROVED_MODE_FIELD}
+          value={approvedModeLabelOf(task.approvedMode)}
+        />
       </dl>
       <AutomationTaskActions taskId={task.taskId} port={props.port} />
     </Card>
   );
+}
+
+/**
+ * 标识 → 名字。**查不到就退回标识**：那条工作区可能已经被删了，或者这一屏还没拿到
+ * 清单；此时摆出标识至少还是一条线索，而编一个名字出来不是。
+ */
+function workspaceNameOf(workspaces: readonly ListedWorkspace[], workspaceId: string): string {
+  return workspaces.find((one) => one.id === workspaceId)?.name ?? workspaceId;
 }
 
 /**

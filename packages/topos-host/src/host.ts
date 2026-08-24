@@ -65,6 +65,7 @@ import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
+import { attachFrames, recordUserTurn } from './session-frames.js';
 import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
@@ -278,12 +279,14 @@ export class ToposHost {
       set = new Set();
       this.attached.set(listener, set);
     }
+    // 补发哪些帧、以及**重复 attach 为什么一帧都不补**：见 `session-frames.ts` 文件头。
+    const frames = attachFrames({
+      journal: this.journals.get(sessionId),
+      remembered: this.sessions.framesAfter(sessionId, fromSeq),
+      fromSeq,
+      resent: set.has(sessionId),
+    });
     set.add(sessionId);
-    const journal = this.journals.get(sessionId);
-    const frames =
-      journal === undefined
-        ? this.sessions.framesAfter(sessionId, fromSeq)
-        : resumeFrames(journal, fromSeq);
     for (const frame of frames) {
       deliverEnvelope(listener, { type: 'frame', sessionId, frame });
     }
@@ -298,6 +301,19 @@ export class ToposHost {
    *
    * `attach` 是同步的、只发内存里的帧，历史会话在内存里一帧都没有——不补这一手，
    * 用户点开昨天那个会话看到的是一片空白。读盘要 `await`，所以它没法并进 `attach`。
+   *
+   * **下面那道闸建立在「有帧 ⊇ 有日志」上**：内存里有帧，就说明这条会话在本进程里跑过，
+   * 那份帧比日志新、也更全，再投影一遍等于内容翻倍（投影帧带的是另一个运行标识
+   * `replay-<sessionId>`，客户端按「哪一轮的第几号」去重根本挡不住——实测过）。
+   *
+   * 这条前提**一度是假的**：用户说的那一句从来没进过帧流，于是凡是在本进程里跑过的
+   * 会话，重新连上去拿到的都是一份缺了用户轮次的帧。修法是补上前提而不是放宽这道闸
+   * （`session-frames.ts` 的 `recordUserTurn`），因为放宽只治这一种缺失，下一个消费
+   * 帧流的人会再踩一次同一个坑。
+   *
+   * **仍剩一个已知口子**：一条跨越宿主重启的会话，本进程只握着重启之后那几轮的帧，
+   * 这道闸照样跳过投影，早先那几轮看不见。补它要客户端能把投影帧与实时帧认成同一段
+   * 历史，那是客户端那侧的去重，不在本进程里。
    */
   async replayHistory(listener: FrameListener, sessionId: string): Promise<void> {
     if (this.journals.has(sessionId) || this.sessions.framesAfter(sessionId, 0).length > 0) {
@@ -761,6 +777,14 @@ export class ToposHost {
       this.emitStatus(sessionId, 'queued');
       return this.sessions.get(sessionId) as HostSession;
     }
+    /*
+     * **这一轮真的要跑了，把用户说的这一句记进帧表**（记而不发，理由见 `session-frames.ts`）。
+     *
+     * 位置卡在这里而不是方法开头：上面两条早返回把文本压进了队列，那一句要等**下一次**
+     * `submit` 才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
+     * 同一句话并排出现两次。
+     */
+    recordUserTurn(this.sessions, sessionId, text);
     await this.driver(this, {
       sessionId,
       text,
@@ -816,9 +840,4 @@ export class ToposHost {
 
 function sessionIdOfRun(host: ToposHost, runId: string): string | undefined {
   return host.sessions.list().find((session) => session.run?.runId === runId)?.sessionId;
-}
-
-function resumeFrames(journal: ServerJournal, fromSeq: number): readonly unknown[] {
-  const result = journal.resume(fromSeq);
-  return result.ok ? result.frames : [];
 }

@@ -5,10 +5,16 @@
  * 一个字都答不出来（`orphanJobsOf` 那种形态正是这么来的——有实现、有用例、零调用者）。
  * run driver 换成一个只记账的假件，因为本文件不判"跑得对不对"，只判"交出去了没有"。
  */
+import { parseAutomationPreapproval } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
-import { automationSessionIdOf, createAutomationDispatch } from '@/automation/dispatch.js';
+import {
+  PREAPPROVAL_REMEDY,
+  automationSessionIdOf,
+  createAutomationDispatch,
+} from '@/automation/dispatch.js';
 import type { AutomationTask } from '@/automation/types.js';
+import { isHostError } from '@/errors.js';
 import { readSessionSummon } from '@/session-team.js';
 
 import { openWorkspace, provisionModel, withHost } from '../support.js';
@@ -196,6 +202,63 @@ describe('交付', () => {
         await expect(
           createAutomationDispatch(host)(taskOf({ workspaceId: undefined }), WINDOW),
         ).rejects.toThrow(/未指定工作区/);
+        // 一次都不许提交出去。
+        expect(started).toBe(0);
+      },
+      {
+        driver: async () => {
+          started += 1;
+        },
+      },
+    );
+  });
+
+  /**
+   * **预先批准配置有误时，那句话的三段是两个包各出一半拼起来的。**
+   *
+   * core 只说「发生了什么 / 为什么」——它是领域无关的地基，`@topos/cli` 与桌面宿主
+   * 的界面根本不是同一个，写死「请在「定时任务」中……」对其中一个必然是假话
+   * （理由写在 `@topos/core` 的 `PreapprovalError` 上）。第三段归这一层。
+   *
+   * 判据落在**两处的拼接关系**上，不落在文案上：core 那句一个字都不许丢（用例不抄
+   * 一份副本，而是当场向 core 要），宿主那份下一步读的是同一个常量。措辞怎么改，
+   * 这条结构都该照旧成立。
+   */
+  it('预先批准配置有误：core 那句原样带上，宿主再补上界面上做得到的下一步', async () => {
+    // core 的原话当场问它要，**不在用例里抄一份**——抄一份的那天它改了，这里不会红。
+    let coreSaid = '';
+    try {
+      parseAutomationPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] });
+    } catch (error: unknown) {
+      coreSaid = (error as Error).message;
+    }
+    expect(coreSaid.length).toBeGreaterThan(0);
+
+    let started = 0;
+    await withHost(
+      async (host) => {
+        await openWorkspace(host, 'w1');
+        await provisionModel(host);
+
+        // 绕开任务文档解析层直接造一个坏值：那正是这一层存在的理由（第二道闸）。
+        const forged = taskOf({
+          approvedMode: 'danger-full-access' as AutomationTask['approvedMode'],
+        });
+        const thrown: unknown = await createAutomationDispatch(host)(forged, WINDOW).catch(
+          (error: unknown) => error,
+        );
+
+        expect(isHostError(thrown)).toBe(true);
+        const said = (thrown as Error).message;
+        expect(said).toContain(coreSaid);
+        expect(said.endsWith(PREAPPROVAL_REMEDY)).toBe(true);
+        /*
+         * **拼出来的这一句里，那一格只许有一个名字。** 用户读到的是三段拼起来的
+         * 一整句，其中一段来自 core：宿主这边改成界面上的「执行权限」而 core 那边
+         * 仍说「预先批准」的话，同一句话里就有两个名字，而其中一个在表单上找不到。
+         * 判据落在"不出现那个内部说法"上，不落在措辞上。
+         */
+        expect(said).not.toContain('预先批准');
         // 一次都不许提交出去。
         expect(started).toBe(0);
       },

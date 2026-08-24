@@ -51,6 +51,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 16px;
+  margin-top: 12px;
 }
 
 .card {
@@ -92,14 +93,10 @@
 }
 
 /* 标识走等宽：那是用户拿去改文件名、去搜的那个词，不是一句话。 */
-.cardId {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  color: hsl(var(--foreground) / 0.45);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/*
+ * 任务标识那一行**已经从卡片上撤掉**（它是文件名，不是给人读的名字），因此这里
+ * 不再需要它的样式。留一句是为了说明它去哪了：那一串现在挂在卡片的 `title` 上。
+ */
 
 .badge {
   flex-shrink: 0;

@@ -179,6 +179,39 @@ const CREDENTIAL_FILES: ReadonlyArray<readonly [readonly string[], string]> = [
 ];
 
 /**
+ * 原子写的中间文件名（`<目标>.<uuid>.tmp`）。
+ *
+ * **按完整的 uuid 形态精确匹配，不是笼统的 `.tmp` 后缀。** 判据与 `store/local/doc-store.ts`
+ * 里那一条同形（那边用它挑出"不是文档"的条目），理由在这里更重：放宽成"任意 `.tmp`"
+ * 会把用户自己放在数据根上的 `notes.tmp` 一并判成读不得、改不得，而模型完全看不出
+ * 为什么——那是另一种坏，且是静默的。
+ */
+const TEMPORARY_FILE = /\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/i;
+
+/**
+ * 把末段还原成**它的正主**：`config.json.<uuid>.tmp` → `config.json`；不是中间文件
+ * 就原样交回来（连同 `segments` 本身，好让调用方用 `!==` 判"动过没有"）。
+ *
+ * ## 为什么两份清单都要过这一道
+ *
+ * `writeFileAtomic`（`store/local/atomic-write.ts`，全仓唯一那一份原子写）的形态是
+ * 「建 `<目标>.<uuid>.tmp` → 写 → fsync → rename」。而两份清单判的是**路径段逐字
+ * 相等**，于是那零点几秒里盘上躺着一个**内容与正主逐字相同、却不在册**的文件：
+ * 实测形态是 `Read <home>/daemon.json` 被拒、`Read <home>/daemon.json.<uuid>.tmp`
+ * 原样返回完整的一次性引导凭据；同一个形状对 `config.json` 成立，那一份里是明文
+ * 模型密钥。**内容一样，判定就必须一样**，否则这两份清单守的是文件名不是内容。
+ *
+ * **只还原末段**：中间文件是就地建在正主旁边的，目录那几段一个字都不会变。
+ */
+function landingSegments(segments: readonly string[]): readonly string[] {
+  const tail = segments.at(-1);
+  if (tail === undefined || !TEMPORARY_FILE.test(tail)) {
+    return segments;
+  }
+  return [...segments.slice(0, -1), tail.replace(TEMPORARY_FILE, '')];
+}
+
+/**
  * `target` 落在数据根之内吗；是就交出**规范化后的数据根**与**相对路径的各段**。
  *
  * 三条判定（运行时必需、明文凭证、以及将来任何一条）共用这一份解析，理由不是
@@ -231,10 +264,17 @@ export function credentialReason(home: string, target: string): string | undefin
   if (inside === undefined) {
     return undefined;
   }
-  const found = CREDENTIAL_FILES.find(([name]) => sameSegments(name, inside.segments));
-  return found === undefined
-    ? undefined
-    : `${path.join(inside.root, ...found[0])} 存着明文凭证，读不得：${found[1]}`;
+  const landing = landingSegments(inside.segments);
+  const found = CREDENTIAL_FILES.find(([name]) => sameSegments(name, landing));
+  if (found === undefined) {
+    return undefined;
+  }
+  const file = path.join(inside.root, ...found[0]);
+  const reason = `${file} 存着明文凭证，读不得：${found[1]}`;
+  return landing === inside.segments
+    ? reason
+    : `${path.join(inside.root, ...inside.segments)} 是 ${file} 正在写入时的中间文件，` +
+        `里面是同一批内容，因此同样读不得：${found[1]}`;
 }
 
 /** `segments` 是不是以 `prefix` 这几段开头（含逐字相等）。 */
@@ -258,6 +298,23 @@ function sameSegments(name: readonly string[], segments: readonly string[]): boo
  *
  * 形状照 {@link runtimeCriticalPaths} 抄，理由相同：两份清单各有各的问法，但
  * 「有哪几个落点」这个问题在同一个文件里只能有一种算法。
+ *
+ * ## 原子写的中间文件**不在这份枚举里，而它仍然被咬住**
+ *
+ * 中间文件名是 `<落点>.<uuid>.tmp`，uuid 每次都不一样——枚举不出来，也不该假装
+ * 枚举得出来（往表里塞一条通配符，`assertRuntimeWriteAccess` 与沙箱禁区那两个
+ * 按**绝对路径**消费清单的地方会当场拿到一条不存在的路径）。
+ *
+ * 它被咬住靠的是一条结构性事实：中间文件名是**在落点后面接后缀**，因此消费这份
+ * 枚举的那一层（`tools/search.ts` 的 `siftCredentialHits`，判据是「这一行提到了那个
+ * 落点吗」）对它同样成立——`<home>/config.json.<uuid>.tmp:3:sk-…` 这一行里含着
+ * `<home>/config.json`。**代价如实记**：剔除说明里报的是**落点**的名字，不是那份
+ * 中间文件的名字。
+ *
+ * 路径级的那两个问法（{@link credentialReason} / {@link runtimeCriticalReason}）不靠
+ * 这条巧合，它们自己认得那个形状（{@link landingSegments}）。哪天中间文件改成落点
+ * **旁边**另起一个名字，这条巧合就没了——`test/tools/temporary-landing.test.ts` 的
+ * 「枚举那一侧」把这个前提钉在那里。
  */
 export function credentialPaths(home: string): readonly string[] {
   const root = normalizeLexically(home);
@@ -277,7 +334,6 @@ export function runtimeCriticalReason(home: string, target: string): string | un
     return undefined;
   }
   const { root, segments } = inside;
-  const head = segments[0] ?? '';
   /*
    * **按路径段前缀匹配，不是只比第一段。**
    *
@@ -288,10 +344,22 @@ export function runtimeCriticalReason(home: string, target: string): string | un
   if (dir !== undefined) {
     return `${path.join(root, ...dir[0])} 是运行时必需的目录，改不得：${dir[1]}`;
   }
-  const file = segments.length === 1 ? CRITICAL_FILES.find(([name]) => name === head) : undefined;
-  return file === undefined
-    ? undefined
-    : `${path.join(root, file[0])} 是运行时必需的文件，改不得：${file[1]}`;
+  /*
+   * **中间文件与正主同罪**（{@link landingSegments}）：`daemon.json.<uuid>.tmp` 里躺着
+   * 与 `daemon.json` 逐字相同的内容，改得动它就等于改得动那份记录——正主被拒而它放行，
+   * 这份清单守的就成了文件名而不是内容。
+   */
+  const landing = landingSegments(segments);
+  const file =
+    landing.length === 1 ? CRITICAL_FILES.find(([name]) => name === landing[0]) : undefined;
+  if (file === undefined) {
+    return undefined;
+  }
+  const landingPath = path.join(root, file[0]);
+  return landing === segments
+    ? `${landingPath} 是运行时必需的文件，改不得：${file[1]}`
+    : `${path.join(root, ...segments)} 是 ${landingPath} 正在写入时的中间文件，改它等于改那一份，` +
+        `因此同样改不得：${file[1]}`;
 }
 
 /** 数据根下每一个受保护的落点。`assertRuntimeWriteAccess` 用它判断一个根圈进了什么。 */

@@ -17,7 +17,11 @@
  * 「纽约时间九点」的任务在北京的屏幕上写着别的时刻，而两处都不会报错。
  */
 
-import type { AutomationDraft, AutomationTaskFields } from './automation-draft.js';
+import {
+  AUTOMATION_APPROVED_MODE_LABELS,
+  type AutomationDraft,
+  type AutomationTaskFields,
+} from './automation-draft.js';
 
 /**
  * 后台服务这一刻的处境。**五档，而 `unknown` 是我们自己那一档。**
@@ -133,8 +137,8 @@ export interface AutomationEditing {
   /**
    * 上一次保存**成功了**，且草稿从那以后没被改过。
    *
-   * 它只说"配置记下来了"，**不说这条任务会不会跑**——后者归主面板那一格
-   * （`AutomationServiceNotice`），今天的答案是不会。
+   * 它只说"配置记下来了"，**不说这条任务会不会跑**——后者取决于此刻后台服务在不在，
+   * 归主面板那一格（`AutomationServiceNotice`）说。
    */
   readonly saved: boolean;
   readonly onChange: (next: AutomationDraft) => void;
@@ -199,17 +203,19 @@ const RUN_STATUS_LABELS: Record<AutomationRunStatus, string> = {
   skipped: '已跳过',
 };
 
-const APPROVED_MODE_LABELS: Record<AutomationApprovedMode, string> = {
-  'read-only': '仅读取',
-  'workspace-write': '可写入工作区',
-};
-
 export function runStatusLabelOf(status: AutomationRunStatus): string {
   return RUN_STATUS_LABELS[status];
 }
 
+/**
+ * 档位名**读那张唯一的表，这里一个字都不另写**。
+ *
+ * 这里从前有一份自己的 `APPROVED_MODE_LABELS`：用户在编辑页选定的那一档，回到列表
+ * 卡片上看到的是另一个名字，而两份实现各自都"对"，没有任何一处会报错。最终定的那
+ * 两个词与它们的理由在 `sandbox-labels.ts` 上。
+ */
 export function approvedModeLabelOf(mode: AutomationApprovedMode): string {
-  return APPROVED_MODE_LABELS[mode];
+  return AUTOMATION_APPROVED_MODE_LABELS[mode];
 }
 
 function pad2(value: number): string {

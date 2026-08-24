@@ -8,8 +8,9 @@
  *    不落在报的是哪几个字（`topos/no-presentation-assertion`）。
  * 2. **`danger-full-access` 不许出现在预批准的选项里**。列出来再报错等于先给一个
  *    承诺再收回；那一档在无人值守时没有人能当场点头，`store.ts` 的解析层已经拒了它。
- * 3. **保存不暗示"它要开始跑了"**。daemon 那一半（design §1/§2）今天还没有，
- *    一句"已启动"会让用户以为任务在跑。
+ * 3. **保存说的是保存，不是"这一条现在会跑了"**。调度主循环已经落地并接在后台服务上
+ *    （宿主 `automation/loop.ts`），但**这一条会不会按时执行**取决于此刻后台服务在不在
+ *    ——那件事由「定时任务」那一屏顶上那一格说，页脚不另说一套。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -120,6 +121,24 @@ const type = (selector: string, value: string): void => {
   fireEvent.change(pick(selector), { target: { value } });
 };
 
+/**
+ * 挑一个日子。
+ *
+ * 三格日期换成了 antd 的日历控件（`AutomationDate`），它**不是**一个受控文本框：
+ * 敲进去的字要等到那一串真的解析成一个日子才会交出去，因此驱动它比 `type` 多两步。
+ * `data-*` 钩子落在里面那个 `<input>` 上，选择器因此没变。
+ *
+ * **它挑不出不存在的日子**，那正是换掉文本框的理由之一；那一档的反馈另有用例，
+ * 走的是"一份手工改坏的任务文档被打开"这条真实路径。
+ */
+const pickDate = (selector: string, value: string): void => {
+  const input = pick(selector);
+  fireEvent.mouseDown(input);
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value } });
+  fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+};
+
 describe('预批准：一条安全裁决，不是一个选择器', () => {
   /**
    * **`danger-full-access` 不在选项里，而且不是漏了。**
@@ -228,18 +247,24 @@ describe('校验是即时的：存储层拒的每一条，这里都当场说', (
   it('生效区间起点晚于终点时当场报出来', () => {
     mount({});
 
-    type('[data-automation-from]', '2026-03-02');
-    type('[data-automation-until]', '2026-03-01');
+    pickDate('[data-automation-from]', '2026-03-02');
+    pickDate('[data-automation-until]', '2026-03-01');
 
     expect(issueFields()).toEqual(['effectiveRange']);
   });
 
-  it('生效区间里不存在的日期当场报出来', () => {
-    mount({});
-
-    type('[data-automation-from]', '2026-02-30');
+  /**
+   * **不存在的日期只可能来自一份手工改过的任务文档**——日历控件挑不出 2 月 30 日，
+   * 那正是换掉文本框的理由之一。因此这一条走的是它真实的入口：打开那份文档。
+   *
+   * 这一格此时在屏幕上是空的（日历显示不出一个不存在的日子），所以那条反馈是用户
+   * 唯一的线索，且它必须挡着保存——放行就是把用户没碰过的一格悄悄改写。
+   */
+  it('打开一份日期被改坏的任务文档时，那一格当场报出来且拦住保存', () => {
+    mount({ initial: filledDraft({ fromDate: '2026-02-30' }) });
 
     expect(issueFields()).toEqual(['fromDate']);
+    expect((pick('[data-automation-save]') as HTMLButtonElement).disabled).toBe(true);
   });
 
   /** 时区拼错会让任务在错误的钟点上跑，而沿途没有任何一处会报错——这里必须说。 */
@@ -352,7 +377,7 @@ describe('执行频率：三种形态，形状取自 AutomationTrigger', () => {
     mount({ onSubmit: submit });
 
     await user.click(pick('[data-automation-trigger-tab="once"]'));
-    type('[data-automation-once-date]', '2026-03-01');
+    pickDate('[data-automation-once-date]', '2026-03-01');
     type('[data-automation-hour]', '9');
     type('[data-automation-minute]', '30');
     fireEvent.click(pick('[data-automation-save]'));

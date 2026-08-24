@@ -16,7 +16,11 @@
  */
 import { readFileSync } from 'node:fs';
 
-import type { AutomationSchedulerProbe, AutomationSchedulerStatus } from '../automation/wiring.js';
+import {
+  SCHEDULER_SILENT,
+  type AutomationSchedulerProbe,
+  type AutomationSchedulerStatus,
+} from '../automation/wiring.js';
 
 import { isProcessAlive } from '../process-alive.js';
 
@@ -75,13 +79,12 @@ export function readHealth(options: ReadHealthOptions): HealthVerdict {
  *
  * 与 `wiring.ts` 的 `SCHEDULER_SILENT` 是同一件事的两层保险——那一层守的是探针本身
  * 抛错，这一层守的是探针内部抛错。两层都往 `unhealthy` 落，没有任何一条路通向 `running`。
+ *
+ * **因此那句话也只有一份**：这里读的就是那边那个常量，不再另抄一遍。抄过一遍的后果
+ * 已经现形——前半句逐字相同、后半句分叉成了两种说法（详见 `SCHEDULER_SILENT` 上的
+ * 注释）。「同一件事的两层保险」说的是判定分两层，不是说辞也该有两份。
  */
-const PROBE_FAILED: AutomationSchedulerStatus = {
-  state: 'unhealthy',
-  detail:
-    '无法获取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。' +
-    '请退出并重新打开应用后重试；若状态仍无法获取，请在「设置 → 诊断」中查看运行环境检查结果。',
-};
+const PROBE_FAILED: AutomationSchedulerStatus = SCHEDULER_SILENT;
 
 /**
  * 把一条健康判据接成「定时任务」那一侧的探针。

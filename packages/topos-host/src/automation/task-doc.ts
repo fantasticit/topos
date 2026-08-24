@@ -148,12 +148,38 @@ function readApprovedMode(value: unknown, fail: Fail): AutomationApprovedMode {
     return 'read-only';
   }
   if (value === 'danger-full-access') {
+    /*
+     * **这句话里的三个名字，一律以「定时任务」那张表单上写着的为准。**
+     *
+     * 它是一句**指路**：用户读完要能在界面上找到那一格、按那个名字选一档。所以字段名
+     * 取表单上的「执行权限」（`topos-app` 的 `automation-draft.ts`：
+     * `AUTOMATION_APPROVED_MODE_FIELD`），档名取那张唯一的档位表（`sandbox-labels.ts`
+     * 的 `SANDBOX_MODE_LABELS`：「只读」/「可写入工作区」）。
+     *
+     * 这里从前写的是「仅工作区」，后来是「工作区内可写」——三处各叫一个名字，用户按
+     * 这句话去表单里找，找到的是一个不存在的选项。**「可写入工作区」说的是能力不是
+     * 边界**：交互档下 `workspace-write` 放行整个主目录，被收窄过的自动化运行可写的也是
+     * 「工作区加上系统临时目录」，「仅」与「内」两种说法在这两个语境下都不为真。
+     *
+     * **界面依赖不到宿主**（两者之间只有 JSON-RPC），所以这里只能靠"两边说同一个词"
+     * 对齐——`sandbox-labels.ts` 的文件头也记着这一条，改那张表时要一起改这句。
+     */
     throw fail(
-      '「预先批准」不接受「完全访问」——自动化任务在无人值守时无法请求授权，' +
-        '这一档只能由您在提交某一次运行时当场选择；请改为「只读」或「仅工作区」',
+      '「执行权限」不接受「完全访问」——自动化任务在无人值守时无法请求授权，' +
+        '这一档只能由您在提交某一次运行时当场选择；请改为「只读」或「可写入工作区」',
     );
   }
-  return readOneOf(value, '预先批准', AUTOMATION_APPROVED_MODES, fail);
+  /*
+   * **字段名与上面那句、与界面上那一格，三处必须是同一个词。**
+   *
+   * 这里从前写的是「预先批准」，而同一个解析器上面那句已经改成了「执行权限」——
+   * 同一份文档的同一格，用户在两句拒绝里读到两个名字，其中一个在表单上根本找不到。
+   * 唯一真相是界面上那张表单（`topos-app` 的 `AUTOMATION_APPROVED_MODE_FIELD`），
+   * 与档名那张表（`sandbox-labels.ts`）同一条纪律：**界面依赖不到宿主，只能靠两边
+   * 说同一个词对齐**。`preapproval` / `AutomationPreapproval` 那些标识符不跟着改，
+   * 它们不是用户读得到的东西。
+   */
+  return readOneOf(value, '执行权限', AUTOMATION_APPROVED_MODES, fail);
 }
 
 /**

@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { parseHeartbeat, supervisionFromArgv, type HeartbeatRecord } from '@/health/record';
-import { startHeartbeat, type HeartbeatTimerSeam } from '@/health/heartbeat';
+import { heartbeatStagingPath, startHeartbeat, type HeartbeatTimerSeam } from '@/health/heartbeat';
 import { evaluateHealth } from '@/health/verdict';
 
 const BEAT_MS = 5_000;
@@ -239,5 +243,55 @@ describe('心跳文件的编解码', () => {
       delete partial[key];
       expect(parseHeartbeat(JSON.stringify(partial))).toBeUndefined();
     }
+  });
+});
+
+/**
+ * **缺省落盘那条路：中间文件名不许是固定的。**
+ *
+ * 上面那些用例一律注入 `write`，于是真正跑在产线上的那一份此前**一行都没被跑到**。
+ * 它的固定名 `<目标>.tmp` 在用户机器的排障日志里留下过十三行
+ * `心跳落盘失败：ENOENT: rename …/daemon-health.json.tmp → …/daemon-health.json`
+ * ——两个后台服务同时拍心跳，用的是同一个名字，一个的 rename 把另一个的中间文件
+ * 端走了。
+ *
+ * 判据落在**两条结构性事实**上，不落在"这次没报错"：名字每次都不一样（两个写者
+ * 撞不上），以及名字是 `<目标>.<uuid>.tmp` 那个形状（`stale-temp.ts` 的清扫按这个
+ * 形状精确匹配，认不出别的写法，于是残留会永远留在盘上）。
+ */
+describe('缺省落盘：中间文件带 uuid，不是固定名', () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'topos-heartbeat-'));
+  const target = path.join(dir, 'daemon-health.json');
+
+  afterAll(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('两次落盘用的不是同一个中间文件名——两个写者撞不到一起', () => {
+    expect(heartbeatStagingPath(target)).not.toBe(heartbeatStagingPath(target));
+  });
+
+  it('中间文件名是 stale-temp 认得的那个形状，残留下一次启动扫得掉', () => {
+    // 判据逐字取自 `stale-temp.ts`：那边放宽一个字，这里就该红。
+    const shape = /\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/i;
+    expect(shape.test(heartbeatStagingPath(target))).toBe(true);
+  });
+
+  it('真的落盘，收场之后目录里一个残留都不剩', () => {
+    const beat = startHeartbeat({
+      path: target,
+      pid: 4242,
+      supervision: 'platform',
+      now: () => 0,
+      beatIntervalMs: BEAT_MS,
+      scheduleIntervalMs: TICK_MS,
+      schedule: () => () => undefined,
+    });
+
+    expect(parseHeartbeat(readFileSync(target, 'utf8'))?.pid).toBe(4242);
+    expect(readdirSync(dir)).toEqual(['daemon-health.json']);
+
+    beat.stop();
+    expect(readdirSync(dir)).toEqual([]);
   });
 });

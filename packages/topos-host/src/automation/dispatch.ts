@@ -83,10 +83,49 @@ function missingWorkspace(task: AutomationTask): HostError {
  * 哪天任务文档真的长出这一格，它从这里读，判定仍在同一道闸上。
  */
 function preapprovalOf(task: AutomationTask): AutomationPreapproval {
-  return parseAutomationPreapproval({
-    approvedMode: task.approvedMode,
-    allowedViolations: [],
-  });
+  try {
+    return parseAutomationPreapproval({
+      approvedMode: task.approvedMode,
+      allowedViolations: [],
+    });
+  } catch (error: unknown) {
+    throw badPreapproval(task, error);
+  }
+}
+
+/**
+ * 解析层那几句话的**第三段**，由宿主补。
+ *
+ * core 只说「发生了什么 / 为什么」，理由写在 `@topos/core` 的 `PreapprovalError` 上：
+ * 它是领域无关的地基，不知道自己长在哪个宿主里，而「请在「定时任务」中……」这句话
+ * 在命令行那个组合根上指的是一个根本不存在的页面。**这里是唯一一个既显示那句话、
+ * 又认识自己界面的地方**，所以第三段落在这儿。
+ *
+ * 两级都写全（打开任务改一格；改不回来就删了重建），因为走到这里的成因不止一种：
+ * 档位不认识时改那一格就够，而一份形状就不对的配置在界面上没有对应的格子可改。
+ * 位置名以界面上的原名为准，与同文件 `missingWorkspace` 那句同源。
+ */
+export const PREAPPROVAL_REMEDY =
+  '请在「定时任务」中打开该任务，重新选择它的「执行权限」后保存；' +
+  '若保存后仍然如此，请删除该任务并重新创建。';
+
+/**
+ * 预先批准配置有误时抛的那一条。
+ *
+ * **把 core 那句原样带上**，与 `loop.ts` 的 `failedDetail` 同一条理由：这一层不认识
+ * 到底是哪一格配坏了，自己概括一句只会把唯一说得清的那句话丢掉。任务名点出来——
+ * 运行记录里同时躺着好几条失败时，那是用户唯一对得上号的东西。
+ *
+ * `rpcCode` 取 `-32602`（无效参数），与 `missingWorkspace` 同一档：这是**这份配置
+ * 有误**，不是一次运行故障，宿主与界面据它决定该让用户去改，而不是重试。
+ */
+function badPreapproval(task: AutomationTask, cause: unknown): HostError {
+  const reason = cause instanceof Error ? cause.message : String(cause);
+  return new HostError(
+    'AUTOMATION_TASK_BAD_PREAPPROVAL',
+    `定时任务「${task.name}」的「执行权限」配置无法采信，因此本次触发无法执行。${reason}${PREAPPROVAL_REMEDY}`,
+    { rpcCode: -32602, cause },
+  );
 }
 
 /**

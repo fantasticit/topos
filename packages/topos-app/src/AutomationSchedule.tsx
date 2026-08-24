@@ -1,7 +1,7 @@
 import { Input, Segmented } from 'antd';
 import type { ReactNode } from 'react';
 
-import { AutomationField } from './AutomationField.js';
+import { AutomationDate, AutomationField } from './AutomationField.js';
 import type {
   AutomationCalendarUnit,
   AutomationDraft,
@@ -69,19 +69,13 @@ function TriggerBody(props: { value: AutomationDraft; issueOf: IssueOf; onPatch:
   if (value.triggerKind === 'once') {
     return (
       <>
-        <AutomationField
-          label="执行日期"
-          hint="这条任务只执行一次。"
-          issue={issueOf('onceDate')}
-          className={cx(styles.narrow)}
-        >
-          <Input
-            data-automation-once-date="true"
-            aria-label="执行日期"
-            placeholder="2026-03-01"
+        <AutomationField label="执行日期" hint="这条任务只执行一次。" issue={issueOf('onceDate')}>
+          <AutomationDate
+            hook="data-automation-once-date"
+            label="执行日期"
             value={value.onceDate}
-            onChange={(event) => {
-              onPatch({ onceDate: event.currentTarget.value });
+            onPick={(next) => {
+              onPatch({ onceDate: next });
             }}
           />
         </AutomationField>
@@ -130,11 +124,11 @@ function CalendarFields(props: { value: AutomationDraft; issueOf: IssueOf; onPat
           label="每月的日期"
           hint="没有这一天的月份将整月不执行。"
           issue={issueOf('dayOfMonth')}
-          className={cx(styles.narrow)}
         >
           <Input
             data-automation-day-of-month="true"
             aria-label="每月的日期"
+            className={cx(styles.narrow)}
             value={value.dayOfMonth}
             onChange={(event) => {
               onPatch({ dayOfMonth: event.currentTarget.value });
@@ -151,14 +145,11 @@ function IntervalFields(props: { value: AutomationDraft; issueOf: IssueOf; onPat
   const { value, issueOf, onPatch } = props;
   return (
     <div className={cx(styles.row)}>
-      <AutomationField
-        label="间隔"
-        issue={issueOf('intervalEvery')}
-        className={cx(styles.rowItem, styles.narrow)}
-      >
+      <AutomationField label="间隔" issue={issueOf('intervalEvery')} className={cx(styles.rowItem)}>
         <Input
           data-automation-interval-every="true"
           aria-label="间隔"
+          className={cx(styles.narrow)}
           value={value.intervalEvery}
           onChange={(event) => {
             onPatch({ intervalEvery: event.currentTarget.value });
@@ -199,14 +190,11 @@ function TimeOfDayFields(props: {
   const { value, issueOf, onPatch } = props;
   return (
     <div className={cx(styles.row)}>
-      <AutomationField
-        label="小时"
-        issue={issueOf('hour')}
-        className={cx(styles.rowItem, styles.narrow)}
-      >
+      <AutomationField label="小时" issue={issueOf('hour')} className={cx(styles.rowItem)}>
         <Input
           data-automation-hour="true"
           aria-label="小时"
+          className={cx(styles.narrow)}
           value={value.hour}
           onChange={(event) => {
             onPatch({ hour: event.currentTarget.value });
@@ -217,11 +205,12 @@ function TimeOfDayFields(props: {
         label="分钟"
         hint="按下方所选时区的本地时间执行。"
         issue={issueOf('minute')}
-        className={cx(styles.rowItem, styles.narrow)}
+        className={cx(styles.rowItem)}
       >
         <Input
           data-automation-minute="true"
           aria-label="分钟"
+          className={cx(styles.narrow)}
           value={value.minute}
           onChange={(event) => {
             onPatch({ minute: event.currentTarget.value });

@@ -453,12 +453,27 @@ fn adopt(state: &Daemon, child: std::process::Child) {
  * 而这里是"壳试着把它起起来，没起来"——一种它们都没覆盖的处境，因此必须自己措辞，
  * 而不是挑一档最像的去套。措辞守 `rules/user-facing-copy.md`：三段式，
  * 最后一段是用户此刻真的执行得了的动作。
+ *
+ * ## 最后一段为什么不是「在终端里执行 `topos daemon status`」
+ *
+ * **桌面安装包里没有命令行。** `tauri.conf.json` 的 `externalBin` 只有
+ * `binaries/topos-host`（那还是捆绑进来的 Node 本体），`resources` 只有 `sidecar/**/*`，
+ * 而 `build-sidecar.mjs` 的 `SIDECAR_PACKAGES` 里一条 `@topos/cli` 都没有。也就是说
+ * 一个只装了桌面端的用户打开终端敲 `topos`，拿到的是 `command not found`——
+ * 那句话曾经把用户指向一个装不上的命令，正是 `rules/user-facing-copy.md` 明禁的
+ * "指向一个不存在的动作"。`topos daemon …` 那一套只留给命令行那一侧的文案。
+ *
+ * 换成什么：**与只读缺失那一档同一个动作**（`daemon.rs` 的 `MESSAGE_MISSING`）。
+ * 这一句走的正是 `Failure::Missing`，而 `offers_restart` 不给这一档「重新启动
+ * 后台服务」那个按钮（对话框上只有一个「知道了」），因此"退出并重新打开应用"
+ * 是用户此刻**唯一**真的做得到的动作。同一档两句话给同一个下一步，也就不会出现
+ * 用户按一句做完、另一句又要他做别的。
  */
 fn launch_failure_text(detail: &str) -> String {
   format!(
     "应用无法启动后台服务：本次尝试启动没有成功（{detail}）。\
 后台服务负责执行会话与定时任务，没有它应用无法处理任何任务。\
-请在终端中执行 topos daemon status 查看它的状态；若显示未在运行，请执行 topos daemon start 手动启动后重新打开应用。"
+请退出并重新打开应用。"
   )
 }
 
@@ -551,13 +566,17 @@ async fn redeem(app: &AppHandle, port: u16, credential: Option<String>) -> Resul
 }
 
 /// 连接过程中的传输失败。**同样不在那七档里**，所以壳自己措辞。
+///
+/// 最后一段与 {@link launch_failure_text} 同一条理由：桌面安装包里没有 `topos` 这个
+/// 命令行，把用户指过去只会得到 `command not found`。这一档剩下的、他真做得到的动作
+/// 就是"稍候重新打开应用"，那句本来就在，把指向命令行的那半句去掉即可。
 fn transport_denial(detail: &str) -> Denial {
   Denial {
     failure: Failure::Absent,
     message: format!(
       "应用无法连接到后台服务：本次连接请求没有得到应答（{detail}）。\
 后台服务可能正在启动或已经停止。\
-请稍候重新打开应用；若仍未恢复，请在终端中执行 topos daemon status 查看它的状态。"
+请稍候退出并重新打开应用。"
     ),
   }
 }
@@ -942,6 +961,10 @@ mod tests {
    *
    * 顺带钉住"死因不许丢"：`detail` 是排障时唯一的线索（`spawn` 的 errno、退出码、
    * 等待超时），吞掉它，剩下的就是一句放之四海皆准的废话。
+   *
+   * **最后一段的判据不落在文案上**：不比对具体那几个字，而是钉住"它与只读缺失那一档
+   * 给的是同一个动作"——两句话都走 `Failure::Missing`，给出两个不同的下一步就是让用户
+   * 照着其中一句做完之后还得再猜。措辞怎么改都行，这条结构不许破。
    */
   #[test]
   fn 拉不起来那一句说得出出了什么事_什么后果_以及现在做什么() {
@@ -950,9 +973,31 @@ mod tests {
     assert!(said.contains("退出码 3"), "{said}");
     assert!(said.contains("无法启动后台服务"), "{said}");
     assert!(said.contains("无法处理任何任务"), "{said}");
-    // 最后一段是两条他此刻真的执行得了的命令，而不是"联系技术支持"那种死胡同。
-    assert!(said.contains("topos daemon status"), "{said}");
-    assert!(said.contains("topos daemon start"), "{said}");
+    let same_failure = read_side_message(Failure::Missing).expect("只读缺失那一档必须有正文");
+    assert!(said.contains(last_sentence(same_failure)), "{said}");
+  }
+
+  /// 一句话的最后一段（末尾句号之前那一句）。
+  fn last_sentence(text: &str) -> &str {
+    text.trim_end_matches('。').rsplit('。').next().unwrap_or(text)
+  }
+
+  /**
+   * **桌面端的下一步不许指向命令行。**
+   *
+   * 桌面安装包里根本没有 `topos` 这个命令（`externalBin` 只有 `binaries/topos-host`，
+   * `SIDECAR_PACKAGES` 里没有 `@topos/cli`），一个只装了桌面端的用户照着敲只会得到
+   * `command not found`。判据落在"这句话里有没有命令行的名字"这件结构性事实上，
+   * 而不是某一版措辞。
+   */
+  #[test]
+  fn 壳自己措辞的两句都不指向装不上的命令行() {
+    for detail in ["退出码 3", "等待超时"] {
+      let said = launch_failure_text(detail);
+      assert!(!said.contains("topos"), "{said}");
+      // 连不上那一句是壳自己措辞的第二处，同一条约束。
+      assert!(!transport_denial(detail).message.contains("topos"), "{detail}");
+    }
   }
 
   /// **内部标识不许抛给用户**（`rules/user-facing-copy.md`）：`reason_key` 那七个字符串

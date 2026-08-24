@@ -14,7 +14,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { APPROVAL_DECISIONS, type BoundaryViolation } from '@/protocol/requests';
+import {
+  APPROVAL_DECISIONS,
+  BOUNDARY_VIOLATION_KINDS,
+  type BoundaryViolation,
+  type BoundaryViolationKind,
+} from '@/protocol/requests';
 import {
   NEVER_PREAPPROVABLE_VIOLATION_KINDS,
   applyPreapproval,
@@ -367,5 +372,96 @@ describe('四态不退化成三态', () => {
     expect(settled.approvalId).toBe(gate.approvalId);
     expect(settled.input).toBe(gate.input);
     expect(settled.violation).toBe(gate.violation);
+  });
+});
+
+/**
+ * **人读的那句话里不许有协议的键，界面位置也不许在 core 里写死。**
+ *
+ * 两条都是 `rules/user-facing-copy.md` 的直接推论，且都在这里真发生过：
+ *
+ *  1. 放行那句写的是「（操作类别：path.outside）」——`BoundaryViolationKind` 是协议
+ *     里的键，界面靠它渲染、宿主靠它选策略，而它不是产品词汇；
+ *  2. 三条解析错误写着「请在「定时任务」中……」——桌面宿主上那个页面是真的，
+ *     `@topos/cli` 上没有它，**同一句话对两个组合根里的一个是错的**。
+ *
+ * 判据刻意都不落在文案上（`topos/no-presentation-assertion` 禁的正是那个）：
+ * 一条是"键一个都不许出现、五个键各有映射且互不相同"，另一条是"宿主界面的位置名
+ * 一个都不许出现"。措辞怎么改，这两条都该照旧成立。
+ */
+describe('措辞的两条结构性约束', () => {
+  /** 每一种边界类别的一个样本。**`BOUNDARY_VIOLATION_KINDS` 有几个这里就得有几个。** */
+  const SAMPLES: Readonly<Record<BoundaryViolationKind, BoundaryViolation>> = {
+    'path.outside': PATH_OUTSIDE,
+    'network.egress': { kind: 'network.egress', host: '127.0.0.1', port: 8080 },
+    'delete.bulk': BULK_DELETE,
+    'host.tool': { kind: 'host.tool', tool: 'Deploy' },
+    quota: { kind: 'quota', resource: 'tokens', limit: 10, requested: 20 },
+  };
+
+  /** 放行得了的那几类：`delete.bulk` 永不放行，因此那一句根本产生不出来。 */
+  const PREAPPROVABLE = BOUNDARY_VIOLATION_KINDS.filter(
+    (kind) => !NEVER_PREAPPROVABLE_VIOLATION_KINDS.includes(kind),
+  );
+
+  const reasonOf = async (kind: BoundaryViolationKind): Promise<string> => {
+    const preapproval = Object.freeze({
+      approvedMode: 'workspace-write',
+      allowedViolations: Object.freeze([kind]),
+    }) as AutomationPreapproval;
+    const { settled } = await settle({}, preapproval, SAMPLES[kind]);
+    expect(settled.cause).toBe('preapproved');
+    return settled.reason;
+  };
+
+  it('样本表覆盖协议里的每一种类别——少一个，下面那几条就悄悄少扫一格', () => {
+    expect(Object.keys(SAMPLES).sort()).toEqual([...BOUNDARY_VIOLATION_KINDS].sort());
+  });
+
+  it('放行那句话里一个协议的键都没有，且五类各说各的话', async () => {
+    const reasons = await Promise.all(PREAPPROVABLE.map(reasonOf));
+
+    for (const reason of reasons) {
+      for (const kind of BOUNDARY_VIOLATION_KINDS) {
+        expect(reason).not.toContain(kind);
+      }
+      // 漏掉一格映射的运行期形态就是 `undefined` 被拼进句子——它不报错。
+      expect(reason).not.toContain('undefined');
+    }
+    // 五类各有各的说法：全都映到同一句上，等于把这一格的信息抹掉。
+    expect(new Set(reasons).size).toBe(reasons.length);
+  });
+
+  it('结构化的那一格照旧带着键——键没有丢，只是不进人读的句子', async () => {
+    const { settled } = await settle({});
+
+    expect(settled.violation?.kind).toBe('path.outside');
+  });
+
+  it('解析层的三条错误消息都不指向任何一个宿主的界面位置', () => {
+    /** 顶层导航那四格加上桌面宿主自己的页面名。core 认不得它们中的任何一个。 */
+    const HOST_PLACES = ['定时任务', '新建任务', '资料库', '插件', '设置', '工作区'];
+    const messages = [
+      catchError(() =>
+        parseAutomationPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] }),
+      ),
+      catchError(() =>
+        parseAutomationPreapproval({ approvedMode: 'read-only', allowedViolations: ['rm.rf'] }),
+      ),
+      catchError(() =>
+        parseAutomationPreapproval({
+          approvedMode: 'read-only',
+          allowedViolations: ['delete.bulk'],
+        }),
+      ),
+    ].map((error) => (error as Error).message);
+
+    expect(messages).toHaveLength(3);
+    for (const message of messages) {
+      expect(message.length).toBeGreaterThan(0);
+      for (const place of HOST_PLACES) {
+        expect(message).not.toContain(place);
+      }
+    }
   });
 });

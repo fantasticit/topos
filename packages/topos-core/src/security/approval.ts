@@ -81,6 +81,26 @@ export type PreapprovalErrorCode = (typeof PREAPPROVAL_ERROR_CODES)[number];
  * 单开一个错误类型，是为了让宿主分得清「这条任务的配置有误」与「这次运行出故障了」：
  * 前者要把任务停下来并告诉用户去改，后者该重试。混成一个 `Error` 之后，
  * 唯一的区分手段是匹配错误文案。
+ *
+ * ## 这几条消息为什么只说「发生了什么 / 为什么」，不说「下一步」
+ *
+ * `rules/user-facing-copy.md` 要的三段式里，第三段必须**指向界面上真实存在的位置**——
+ * 而 core 是领域无关的地基，它不知道自己此刻长在哪个宿主里。这三句从前写着
+ * 「请在「定时任务」中……」：桌面宿主上那个页面是真的，`@topos/cli` 上根本没有它，
+ * **同一句话对两个组合根里的一个是错的**。其中一句还更糟——它让用户去重新选择
+ * 「预先批准的操作类别」，而那一格在任何界面上都不存在（`allowedViolations` 今天
+ * 恒为空表，见 `topos-host/src/automation/dispatch.ts` 的 `preapprovalOf`），
+ * 正是本规则明禁的"指向一个不存在的动作"。
+ *
+ * 因此分工是：**core 说事实，宿主拼下一步**。第三段由唯一那个既显示这句话、又认识
+ * 自己界面的地方补上（`topos-host/src/automation/dispatch.ts` 的 `PREAPPROVAL_REMEDY`）。
+ *
+ * **没有为这三句话新造接缝**，代价与收益不成比例：调用方全仓只有一个
+ * （`topos-host` 的 `preapprovalOf`），能显示它的宿主也只有一个，一个只有一份提供方、
+ * 且提供方永远不会缺席的接缝买不到任何可替换性，只会多一层没人换过的间接
+ * ——而本仓的规矩是「Wire 未完成不算完成」，不是「先把架子搭上」。真出现第二个
+ * 有界面的宿主时，{@link PreapprovalErrorCode} 这一格已经足够它自己映射一份，
+ * 那时再谈接缝。
  */
 export class PreapprovalError extends Error {
   readonly code: PreapprovalErrorCode;
@@ -102,9 +122,8 @@ function parseMode(raw: Record<string, unknown>): ConfinedSandboxMode {
   if (found === undefined) {
     throw new PreapprovalError(
       'INVALID_PREAPPROVED_MODE',
-      `预先批准的执行范围只能取 ${CONFINED_SANDBOX_MODES.join(' 或 ')}，收到：${JSON.stringify(value)}。` +
-        '完全访问必须由用户当场批准，无人值守的任务不得预先获得它；' +
-        '请在「定时任务」中重新选择该任务的执行范围。',
+      `「执行权限」只能取 ${CONFINED_SANDBOX_MODES.join(' 或 ')}，收到：${JSON.stringify(value)}。` +
+        '完全访问必须由用户当场批准，无人值守的任务不得预先获得它，因此本次不予采信。',
     );
   }
   return found;
@@ -115,7 +134,7 @@ function parseViolations(raw: Record<string, unknown>): readonly BoundaryViolati
   if (!Array.isArray(value)) {
     throw new PreapprovalError(
       'MALFORMED_PREAPPROVAL',
-      `预先批准的操作类别必须是一个列表，收到：${JSON.stringify(value)}。`,
+      `「执行权限」中的操作类别必须是一个列表，收到：${JSON.stringify(value)}。`,
     );
   }
   return Object.freeze(value.map(parseViolationKind));
@@ -126,15 +145,15 @@ function parseViolationKind(value: unknown): BoundaryViolationKind {
   if (found === undefined) {
     throw new PreapprovalError(
       'INVALID_ALLOWED_VIOLATION',
-      `${JSON.stringify(value)} 不是一种已知的操作类别，本次不予采信。` +
-        '请在「定时任务」中重新选择该任务预先批准的操作类别。',
+      `${JSON.stringify(value)} 不是一种已知的操作类别。` +
+        '该任务的「执行权限」配置含有无法识别的项，已整份拒绝。',
     );
   }
   if (NEVER_PREAPPROVABLE_VIOLATION_KINDS.includes(found)) {
     throw new PreapprovalError(
       'INVALID_ALLOWED_VIOLATION',
-      '批量删除不能预先批准，它必须由用户当场确认。' +
-        '请在「定时任务」中移除该项，或改为手动运行该任务。',
+      '批量删除无法通过「执行权限」提前放行，必须由用户当场确认。' +
+        '该任务的「执行权限」配置含有这一项，已整份拒绝。',
     );
   }
   return found;
@@ -159,7 +178,7 @@ export function parseAutomationPreapproval(raw: unknown): AutomationPreapproval 
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new PreapprovalError(
       'MALFORMED_PREAPPROVAL',
-      `预先批准的配置必须是一个对象，收到：${JSON.stringify(raw)}。`,
+      `「执行权限」的配置必须是一个对象，收到：${JSON.stringify(raw)}。`,
     );
   }
   const record = raw as Record<string, unknown>;
@@ -168,6 +187,28 @@ export function parseAutomationPreapproval(raw: unknown): AutomationPreapproval 
     allowedViolations: parseViolations(record),
   });
 }
+
+/**
+ * 五种边界类别**各自的中文说法**。
+ *
+ * `BoundaryViolationKind` 的取值（`path.outside` / `network.egress` / …）是协议里的键：
+ * 界面靠它渲染、宿主靠它选策略，而**它一个字都不该出现在人读的句子里**
+ * （`rules/user-facing-copy.md` 第一条禁令）。放行那句话从前直接把键拼了进去，
+ * 用户读到的是「（操作类别：path.outside）」。
+ *
+ * 键本身没有丢：它在 `ApprovalOutcome.violation.kind` 这个**结构化字段**上，审计与界面
+ * 读的是那一格。这里给的是同一件事的人话面。
+ *
+ * `Record` 而不是 `Partial<Record>`：漏掉任何一个键，编译当场不过——一个漏网的键
+ * 在运行期的形态是 `undefined` 拼进句子，而那正是这次要修的东西。
+ */
+const VIOLATION_LABELS: Readonly<Record<BoundaryViolationKind, string>> = {
+  'path.outside': '访问工作区以外的路径',
+  'network.egress': '访问外部网络',
+  'delete.bulk': '批量删除文件',
+  'host.tool': '调用宿主提供的工具',
+  quota: '超出配额限制',
+};
 
 /** 这条边界能不能由预批准放行。两条都要成立，且第二条不受配置摆布。 */
 function isPreapprovable(kind: BoundaryViolationKind, preapproval: AutomationPreapproval): boolean {
@@ -216,8 +257,8 @@ export function applyPreapproval(
     decision: 'allowed-once',
     cause: 'preapproved',
     reason:
-      '本次运行没有可用的授权通道，已按该自动化任务的预先批准范围放行该操作' +
-      `（操作类别：${violation.kind}）。`,
+      '本次运行没有可用的授权通道，已按该自动化任务的「执行权限」放行该操作' +
+      `（操作类别：${VIOLATION_LABELS[violation.kind]}）。`,
   };
 }
 

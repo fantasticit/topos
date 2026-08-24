@@ -274,6 +274,7 @@ describe('兑换炸了也要有一次应答', () => {
       redeem: () => Promise.reject(new Error('ENOSPC: no space left on device')),
       clientOpened: async () => undefined,
       clientClosed: async () => undefined,
+      reconcile: async () => undefined,
       seal: async () => undefined,
     };
     const listening = await startListening({

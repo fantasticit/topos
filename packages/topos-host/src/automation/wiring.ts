@@ -86,12 +86,24 @@ const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
   detail: '当前版本尚未提供后台服务，定时任务可以创建和保存，但不会自动执行。',
 };
 
-/** 探针答不上来时的那一档。三段式：发生了什么 / 为什么 / 下一步。 */
-const SCHEDULER_SILENT: AutomationSchedulerStatus = {
+/**
+ * 探针答不上来时的那一档。三段式：发生了什么 / 为什么 / 下一步。
+ *
+ * **这一句只有这一份，`health/probe.ts` 读的就是这个常量。** 从前那边另抄了一份，
+ * 前半句逐字相同、后半句已经分叉（这边写「请重启应用」，那边写「请退出并重新打开
+ * 应用」），而 `probe.ts` 自己的注释说这两处是"同一件事的两层保险"——同一件事在
+ * 屏幕上有两种说法，用户读到哪一种取决于是哪一层先答不上来，没有任何一处说得出
+ * 为什么。抄两份的东西不会被改两份（与 `errors.ts` 的 `failWorkspace` 同一条裁决）。
+ *
+ * 统一取「请退出并重新打开应用」：本轮其余各处（`health/verdict.ts` 的那几档、
+ * `bootstrap-credential.ts` 的 `FAILURE_MESSAGES`）用的都是这一句，而"重启应用"
+ * 与"重启计算机"在中文里差着一个字，读的人分不清要重开哪一个。
+ */
+export const SCHEDULER_SILENT: AutomationSchedulerStatus = {
   state: 'unhealthy',
   detail:
     '无法获取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。' +
-    '请重启应用后重试；若状态仍无法获取，请在「设置 → 诊断」中查看运行环境检查结果。',
+    '请退出并重新打开应用后重试；若状态仍无法获取，请在「设置 → 诊断」中查看运行环境检查结果。',
 };
 
 const PROBES = new WeakMap<ToposHost, AutomationSchedulerProbe>();

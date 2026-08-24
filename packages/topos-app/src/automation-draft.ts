@@ -26,6 +26,7 @@
  * 用户会看到一条自己根本没在编辑的字段挡着保存，而那一格在屏幕上是隐藏的——
  * 一个找不到出口的死表单。
  */
+import { SANDBOX_MODE_LABELS } from './sandbox-labels.js';
 import type { SummonRef } from './summon-catalog.js';
 import {
   civilDateOf,
@@ -50,12 +51,32 @@ export const AUTOMATION_APPROVED_MODES = ['read-only', 'workspace-write'] as con
 export type AutomationApprovedMode = (typeof AUTOMATION_APPROVED_MODES)[number];
 
 /**
- * 两档的**档位名与说明**。
+ * 这两档在界面上的名字。**引 `sandbox-labels.ts` 那张表，这里一个字都不另写。**
+ *
+ * 同一个档位此前在三处各有一个名字（输入框的盾牌菜单、这一页、列表卡片），
+ * 而定时任务这两处恰好是其中两处。理由与最终定的那两个词写在那张表上。
+ */
+export const AUTOMATION_APPROVED_MODE_LABELS: Record<AutomationApprovedMode, string> = {
+  'read-only': SANDBOX_MODE_LABELS['read-only'],
+  'workspace-write': SANDBOX_MODE_LABELS['workspace-write'],
+};
+
+/**
+ * 这一格的**字段名**。编辑页与列表卡片共用同一个词，同样只有这一份。
+ *
+ * 编辑页原先叫「预先批准的权限范围」、卡片叫「执行权限」。取后者：它最短，且不含
+ * 「预先批准」这种只有实现者才分得清的限定——「在无人看管时能做到哪一步」这件事
+ * 由下面那一句说明去说，不靠字段名去说。
+ */
+export const AUTOMATION_APPROVED_MODE_FIELD = '执行权限';
+
+/**
+ * 两档的**档位名与说明**。档位名引 {@link AUTOMATION_APPROVED_MODE_LABELS}，不在这里另写。
  *
  * 说明写的是"这个档位允许这条任务在无人看管时做什么"，不是内部标识的直译
  * （`rules/user-facing-copy.md`）。
  *
- * **「工作区内可写」那一句刻意与别处对 `workspace-write` 的描述不同。** 桌面交互档下
+ * **可写那一档的说明刻意与别处对 `workspace-write` 的描述不同。** 桌面交互档下
  * 它放行的是整个主目录（`node/writable-roots.ts` 非 Windows 返回 `[homedir]`），
  * 而自动化运行**已经被收窄**成"工作区 + 临时区"（core 的 `narrowPolicyForAutomation`）。
  * 照抄那一份会把一句已经不成立的话摆到用户眼前，而这一格恰恰是用户唯一一次
@@ -68,13 +89,18 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
 }[] = [
   {
     value: 'read-only',
-    label: '只读',
+    label: AUTOMATION_APPROVED_MODE_LABELS['read-only'],
+    /*
+     * **指路那一句里的档位名也引常量**：写死一份的话，改一次档位名这句话就会指向
+     * 一个屏幕上不存在的选项，而 `rules/user-facing-copy.md` 明写指路必须指到真实位置。
+     */
     detail:
-      '任务运行时只能读取文件与查询信息，不能新建、修改或删除任何文件；需要写入的操作会被拒绝。若这条任务需要产出文件，请改选「工作区内可写」。',
+      '任务运行时只能读取文件与查询信息，不能新建、修改或删除任何文件；需要写入的操作会被拒绝。' +
+      `若这条任务需要产出文件，请改选「${AUTOMATION_APPROVED_MODE_LABELS['workspace-write']}」。`,
   },
   {
     value: 'workspace-write',
-    label: '工作区内可写',
+    label: AUTOMATION_APPROVED_MODE_LABELS['workspace-write'],
     detail:
       '除读取外，任务还可以在它所选的工作区目录与系统临时目录中新建和修改文件。这两处以外的位置（包括您的主目录）一律不可写入，批量删除操作始终会被拒绝。',
   },
@@ -255,7 +281,12 @@ function collectTriggerIssues(draft: AutomationDraft, add: AddIssue): void {
   }
   if (draft.triggerKind === 'once') {
     if (!isRealLocalDate(draft.onceDate)) {
-      add('onceDate', '请选择一个真实存在的日期，格式为 2026-03-01。');
+      add(
+        'onceDate',
+        draft.onceDate.trim() === ''
+          ? '请在下方选择这条任务执行的日期。'
+          : unreadableDateText('执行日期', draft.onceDate.trim()),
+      );
     }
   }
   if (draft.triggerKind === 'calendar') {
@@ -281,14 +312,24 @@ function collectCadenceIssues(draft: AutomationDraft, add: AddIssue): void {
   }
 }
 
+/**
+ * 认不出来的那个值**要在消息里说出来**。
+ *
+ * 日期三格用的是日期选择控件，而它只显示得出真实存在的日期——一份手工改坏的任务文档
+ * （`2026-02-30`、或干脆是一段别的文字）在那一格里长得和"没填"一模一样。不把原值
+ * 摆出来，用户看到的就是一条挡着保存、却指不出哪里不对的反馈。
+ */
+const unreadableDateText = (label: string, raw: string): string =>
+  `${label}「${raw}」不是一个真实存在的日期，这条任务的配置文件可能被外部修改过。请在下方重新选择一个日期，或清空这一格。`;
+
 function collectRangeIssues(draft: AutomationDraft, add: AddIssue): void {
   const from = draft.fromDate.trim();
   const until = draft.untilDate.trim();
   if (from !== '' && !isRealLocalDate(from)) {
-    add('fromDate', '起始日期请写成 2026-03-01 这样的格式，且那一天要真实存在。');
+    add('fromDate', unreadableDateText('起始日期', from));
   }
   if (until !== '' && !isRealLocalDate(until)) {
-    add('untilDate', '结束日期请写成 2026-03-01 这样的格式，且那一天要真实存在。');
+    add('untilDate', unreadableDateText('结束日期', until));
   }
   // `YYYY-MM-DD` 的字典序就是日期序，这里不需要再解析一次。
   if (isRealLocalDate(from) && isRealLocalDate(until) && from > until) {

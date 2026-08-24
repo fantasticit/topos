@@ -469,12 +469,109 @@ describe('保存的回执是落盘后那一份，交回编辑页', () => {
     await user.click(pick('[data-automation-save]'));
 
     await waitFor(() => {
-      expect(pick('[data-automation-action-error]')?.textContent).toContain(
+      expect(pick('[data-automation-save-error]')?.textContent).toContain(
         '任务文档写入失败：磁盘空间不足。',
       );
     });
     expect(pick('[data-automation-editor]')).not.toBeNull();
     expect(valueOf('[data-automation-name]')).toBe('每日晨报');
+  });
+
+  /**
+   * **回执必须与它回执的那个动作在同一屏上。**
+   *
+   * 用户报的现象是"点了保存，屏幕上什么都不变"。查下来回执一直都生成着，只是画在
+   * 整屏的最上方：编辑页那张表在 1440×900 下实测 1504px 高、保存钮在最底下，按下去的
+   * 那一刻回执在屏幕外一千多像素处——**它存在，但没有任何人看得见**。
+   *
+   * 判据因此落在**位置关系**上，不落在文案上：那两段回执要与保存钮在同一个页脚里。
+   * 把它们挪回页首，这两条当场红；而挪回去在既有的"有没有这一段"那种断言下一条都不红，
+   * 那正是这个缺陷当初能活下来的原因。
+   */
+  it('保存成功那句回执与保存钮在同一个页脚里', async () => {
+    const user = userEvent.setup();
+    const { host } = automationHost();
+    open(host);
+    await waitFor(() => {
+      expect(pick('[data-automation-empty="tasks"]')).not.toBeNull();
+    });
+
+    await user.click(pick('[data-automation-new]'));
+    await user.type(pick('[data-automation-name]'), '每日晨报');
+    await user.type(pick('[data-automation-prompt]'), '汇总昨天的进展。');
+    await user.click(pick('[data-automation-save]'));
+
+    await waitFor(() => {
+      expect(pick('[data-automation-saved]')).not.toBeNull();
+    });
+    const footer = pick('[data-automation-save]').closest('[data-automation-footer]');
+    expect(footer).not.toBeNull();
+    expect(footer?.contains(pick('[data-automation-saved]'))).toBe(true);
+  });
+
+  it('保存失败那句回执同样与保存钮在同一个页脚里', async () => {
+    const user = userEvent.setup();
+    const { host } = automationHost();
+    const inner = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'automation.save') {
+        throw new Error('任务文档写入失败：磁盘空间不足。');
+      }
+      return inner(method, params);
+    };
+    open(host);
+    await waitFor(() => {
+      expect(pick('[data-automation-empty="tasks"]')).not.toBeNull();
+    });
+
+    await user.click(pick('[data-automation-new]'));
+    await user.type(pick('[data-automation-name]'), '每日晨报');
+    await user.type(pick('[data-automation-prompt]'), '汇总昨天的进展。');
+    await user.click(pick('[data-automation-save]'));
+
+    await waitFor(() => {
+      expect(pick('[data-automation-save-error]')).not.toBeNull();
+    });
+    const footer = pick('[data-automation-save]').closest('[data-automation-footer]');
+    expect(footer?.contains(pick('[data-automation-save-error]'))).toBe(true);
+  });
+
+  /**
+   * **失败压过成功。** 存成功一次、再失败一次，屏幕上不许还留着上一次那句"已保存"
+   * ——留着的话用户会以为刚才那次失败无关紧要，而他的改动其实一个字都没落盘。
+   */
+  it('先成功后失败时，屏幕上只剩失败那一句', async () => {
+    const user = userEvent.setup();
+    const { host } = automationHost();
+    const inner = host.call.bind(host);
+    let reject = false;
+    host.call = async (method, params) => {
+      if (method === 'automation.save' && reject) {
+        throw new Error('任务文档写入失败：磁盘空间不足。');
+      }
+      return inner(method, params);
+    };
+    open(host);
+    await waitFor(() => {
+      expect(pick('[data-automation-empty="tasks"]')).not.toBeNull();
+    });
+
+    await user.click(pick('[data-automation-new]'));
+    await user.type(pick('[data-automation-name]'), '每日晨报');
+    await user.type(pick('[data-automation-prompt]'), '汇总昨天的进展。');
+    await user.click(pick('[data-automation-save]'));
+    await waitFor(() => {
+      expect(pick('[data-automation-saved]')).not.toBeNull();
+    });
+
+    reject = true;
+    await user.type(pick('[data-automation-name]'), '（改一格）');
+    await user.click(pick('[data-automation-save]'));
+
+    await waitFor(() => {
+      expect(pick('[data-automation-save-error]')).not.toBeNull();
+    });
+    expect(pick('[data-automation-saved]')).toBeNull();
   });
 });
 

@@ -294,3 +294,58 @@ describe('ComposerModel 的位置参数', () => {
     expect(new Set([up, upStart, down]).size).toBe(3);
   });
 });
+
+/* ------------------------------------------------------------------------- *
+ * 收窄的是控件，不是那一整格
+ * ------------------------------------------------------------------------- */
+
+/**
+ * **用户报的第二条：「宽限窗（秒）」那一格的说明折成了五行。**
+ *
+ * 根因是那个 `narrow`（`max-width: 120px`）挂在 `AutomationField` 上，而那一格里装着
+ * 标题、控件、说明与反馈四样东西——120px 的上限于是把说明一起夹住了。真浏览器里量到的
+ * 修复前后：1440×900 下那一格 120px 宽 / 说明五行，改完 760px 宽 / 一行。
+ *
+ * **jsdom 里量不出来**（CSS Module 不生效、没有布局引擎），因此这一条与上面那两条 CSS
+ * 声明同一个手法：**读源码**。判据是"没有任何一个 `AutomationField` 带着 narrow"，
+ * 把它挂回去当场红；而按"这一格在不在"那种断言，挂回去一条都不会红——那正是这个缺陷
+ * 当初能活下来的原因。
+ */
+describe('宽度上限挂在控件上，不挂在整格上', () => {
+  const srcOf = (file: string): string =>
+    readFileSync(
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src', file),
+      'utf8',
+    );
+
+  /** 每一个 `<AutomationField …>` 开标签里的那一段属性文本。 */
+  const fieldTags = (source: string): readonly string[] =>
+    [...source.matchAll(/<AutomationField\b([^>]*)>/gu)].map((match) => match[1] ?? '');
+
+  it.each(['AutomationEditor.tsx', 'AutomationSchedule.tsx'])(
+    '%s 里没有任何一格把 narrow 挂在 AutomationField 上',
+    (file) => {
+      expect(fieldTags(srcOf(file)).filter((attrs) => attrs.includes('styles.narrow'))).toEqual([]);
+    },
+  );
+
+  /** 反过来也要有：`narrow` 得真的还用在某个控件上，否则删光了这条也绿。 */
+  it('narrow 仍然挂在控件上，而且不止一处', () => {
+    const used = ['AutomationEditor.tsx', 'AutomationSchedule.tsx']
+      .map((file) => srcOf(file).split('styles.narrow').length - 1)
+      .reduce((sum, count) => sum + count, 0);
+    expect(used).toBeGreaterThanOrEqual(2);
+  });
+
+  it('那条上限本身还在样式表里', () => {
+    const css = readFileSync(
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../src',
+        'automation-editor.module.css',
+      ),
+      'utf8',
+    );
+    expect(css).toMatch(/\.narrow\s*\{[^}]*max-width:/u);
+  });
+});

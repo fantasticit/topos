@@ -214,7 +214,7 @@ export function ticketMiddleware(helloOf: () => HostHello | undefined): Connect.
         response.end(JSON.stringify({ ticket }));
       },
       (error: unknown) => {
-        // sidecar 刚好在换票这一刻没了。**说出来**：静默 200 会让页面拿着空票去连。
+        // 后台服务刚好在换票这一刻没了。**说出来**：静默 200 会让页面拿着空票去连。
         process.stderr.write(`[topos-host] 换握手票据失败：${String(error)}\n`);
         response.statusCode = 502;
         response.end();
@@ -228,11 +228,11 @@ async function mintTicket(hello: HostHello): Promise<string> {
     headers: { 'x-topos-token': hello.token },
   });
   if (!response.ok) {
-    throw new Error(`sidecar 回了 ${response.status}`);
+    throw new Error(`后台服务回了 ${response.status}`);
   }
   const body = (await response.json()) as { ticket?: unknown };
   if (typeof body.ticket !== 'string' || body.ticket === '') {
-    throw new Error('sidecar 没给出票据。');
+    throw new Error('后台服务没给出票据。');
   }
   return body.ticket;
 }
@@ -638,7 +638,7 @@ async function bootSidecar(
   /*
    * 起不来时**必须把端点清掉**。
    *
-   * 留着它的后果实测过：sidecar 崩了之后重启也崩，而 `state.hello` 还是上一条
+   * 留着它的后果实测过：后台服务崩了之后重启也崩，而 `state.hello` 还是上一条
    * 已死的 port/token。刷新页面拿到的是这份死凭证，WS 连不上、bridge 造不出来，
    * 于是界面**一个请求都不发**（连 `desktop.skin.list` 都没有），看起来像"主题
    * 功能没接线"。清掉之后 `/__topos-host` 返回空，界面走"没有宿主"那条明路。
@@ -915,7 +915,7 @@ function ensureBuilt(hostRoot: string): void {
  *
  * 花了两小时的实测事故：`packages/topos-core/dist/node/deploy.js` 是某次改名改到
  * 一半时编出来的，从 `../tools/registry.js` 再导出一个那边已经没有的名字。文件全在，
- * `existsSync` 全过，而 sidecar 每次起都崩在 import 期：
+ * `existsSync` 全过，而后台服务每次起都崩在 import 期：
  *
  *     SyntaxError: The requested module '../tools/registry.js'
  *       does not provide an export named 'COMMAND_TOOL_NAMES'

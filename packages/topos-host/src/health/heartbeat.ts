@@ -20,6 +20,7 @@
  * 留着的话，下一次读判成 `exited`（"没收场就没了，而且没有任何东西把它拉起来"），
  * 那是一句假话，且它指向的下一步是排障。删掉之后 `absent` 与 `exited` 才真的分得开。
  */
+import { randomUUID } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -80,6 +81,34 @@ const defaultSchedule: HeartbeatTimerSeam = (fn, intervalMs) => {
 };
 
 /**
+ * 这一拍的中间文件名。**每次都不一样，不是固定的 `<目标>.tmp`。**
+ *
+ * ## 固定名换来过一串实测的 ENOENT
+ *
+ * 用户机器的 `~/.topos/logs/daemon.log` 里连着十三行
+ * `心跳落盘失败：ENOENT: rename '.../daemon-health.json.tmp' -> '.../daemon-health.json'`，
+ * 紧挨在两行端口相邻的 `{"ready":…}` 后面——**两个后台服务同时在拍心跳**，而它们
+ * 用的是同一个固定名：A 写完、B 写完、A rename 走了那个文件，B 的 rename 落在一个
+ * 已经不存在的路径上。名字带 uuid 之后这条撞车结构性地没了，两个写者各写各的。
+ *
+ * **单实例互斥并不能替代这一条。** 那把锁挡的是"参与它的进程"，一个跑着旧构建、
+ * 压根不认识那把锁的后台服务照样拍它的心跳（那正是日志里那一幕的成因）。
+ *
+ * ## 顺带买到的第二样：残留扫得掉了
+ *
+ * 写到一半被 `SIGKILL` 会留下中间文件。固定名那一份**永远留在盘上**——
+ * `stale-temp.ts` 的清扫按 `<目标>.<uuid>.tmp` 精确匹配（它必须精确，否则用户自己的
+ * `notes.tmp` 会被顺手删掉），认不出 `daemon-health.json.tmp`。换成同一个形状之后，
+ * 下一次启动那一遍清扫就把它带走了。
+ *
+ * （固定名**不会**挡住下一次写：`writeFileSync` 直接截断覆盖。所以这条改的是撞车与
+ * 残留，不是"写不进去"——别把它记成后者。）
+ */
+export function heartbeatStagingPath(target: string): string {
+  return `${target}.${randomUUID()}.tmp`;
+}
+
+/**
  * 缺省落盘：临时文件 + rename。
  *
  * 直接覆写的话，读方有机会读到半截 JSON——那会被判成 `unreadable`，也就是把一次正常
@@ -88,13 +117,24 @@ const defaultSchedule: HeartbeatTimerSeam = (fn, intervalMs) => {
  */
 function writeAtomically(target: string, text: string): void {
   mkdirSync(path.dirname(target), { recursive: true });
-  const staging = `${target}.tmp`;
-  writeFileSync(staging, text, { encoding: 'utf8', mode: 0o600 });
-  renameSync(staging, target);
+  const staging = heartbeatStagingPath(target);
+  try {
+    writeFileSync(staging, text, { encoding: 'utf8', mode: 0o600 });
+    renameSync(staging, target);
+  } catch (error: unknown) {
+    // 这个名字只有本次这一拍认得，收干净它不会碰到任何别人正在写的东西。
+    rmSync(staging, { force: true });
+    throw error;
+  }
 }
 
 function removeQuietly(target: string): void {
   rmSync(target, { force: true });
+  /*
+   * **这一行不是死代码**：固定名那种中间文件只有旧构建才写得出来，而
+   * `stale-temp.ts` 的清扫按 uuid 形态精确匹配，认不出它。收场时顺手带走，
+   * 是这台机器上那一份残留唯一会被清掉的时机。
+   */
   rmSync(`${target}.tmp`, { force: true });
 }
 
