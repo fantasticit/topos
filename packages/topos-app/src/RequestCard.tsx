@@ -131,8 +131,13 @@ function RequestAnswerLine(props: { row: GuiRow }) {
     return null;
   }
   if (row.answerValue !== undefined) {
+    // 提问那一半加了，回答这一半不能漏——那是用户自己填的话，同样得抄得走。
     return (
-      <Typography.Paragraph className={styles.answer ?? ''} data-request-answer={row.answerValue}>
+      <Typography.Paragraph
+        className={styles.answer ?? ''}
+        data-request-answer={row.answerValue}
+        data-selectable
+      >
         {row.answerValue}
       </Typography.Paragraph>
     );

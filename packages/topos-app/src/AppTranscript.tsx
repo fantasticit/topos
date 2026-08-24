@@ -431,6 +431,8 @@ function NoticeRow(props: { row: GuiRow }) {
     'data-notice-code': props.row.name,
     'data-notice-level': props.row.status,
     'data-notice-count': String(repeats),
+    // 排障时码比文案有用（下面 Alert 那支自己的注释这么说）：码得抄得走，桌面壳整页禁选。
+    'data-selectable': true,
     /*
      * **占一块还是占一行**，用我们自己的词说出来。
      *

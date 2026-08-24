@@ -37,10 +37,12 @@ export function ExpertCardPreview(props: { body: string }) {
         </div>
       </header>
       {preview.description === undefined ? null : (
+        // 这是一段散文，不是结构化事实卡的一格——与技能正文同一条理由，得让人抄得走。
         <p
           className={styles.lead}
           data-expert-field="description"
           data-expert-text={preview.description}
+          data-selectable
         >
           {preview.description}
         </p>

@@ -245,12 +245,19 @@ function PickSummary(props: { pick: Pick | undefined }) {
   }
   if (pick.kind === 'refused') {
     return (
-      <Alert type="error" showIcon data-skill-install-refused={pick.message} title={pick.message} />
+      <Alert
+        type="error"
+        showIcon
+        data-skill-install-refused={pick.message}
+        title={pick.message}
+        data-selectable
+      />
     );
   }
   if (pick.kind === 'path') {
+    // 里面那个绝对路径是用户接下来要去 Finder / 资源管理器里找的东西，得抄得走。
     return (
-      <p className={styles.summary} data-skill-install-source={pick.source}>
+      <p className={styles.summary} data-skill-install-source={pick.source} data-selectable>
         {/* 压缩包算得出会装成什么名字，目录算不出——不打开看不知道里面有几份。 */}
         <span className={styles.label}>{pick.plan === undefined ? '来源目录' : '将安装为'}</span>
         <code className={styles.value}>{pick.plan?.skillName ?? pick.source}</code>
@@ -285,6 +292,7 @@ function OutcomeNote(props: { outcome: Outcome | undefined }) {
         showIcon
         data-skill-install-error={outcome.message}
         title={outcome.message}
+        data-selectable
       />
     );
   }
@@ -294,6 +302,7 @@ function OutcomeNote(props: { outcome: Outcome | undefined }) {
       showIcon
       data-skill-installed-names={outcome.installed.join(',')}
       title={`已安装：${outcome.installed.join('、')}`}
+      data-selectable
     />
   );
 }

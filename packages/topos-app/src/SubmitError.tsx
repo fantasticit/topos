@@ -61,7 +61,10 @@ function LockedDetail(props: { message: string }) {
       <div>
         请关闭该窗口后重新发送，或强制接管本会话；接管后，另一端再发送的内容会写入同一份记录。
       </div>
-      <div className={styles.submitErrorRaw ?? ''}>{props.message}</div>
+      {/* 桌面壳整页禁选，而它是排障时唯一的线索——上面那句注释已经说过一遍。 */}
+      <div className={styles.submitErrorRaw ?? ''} data-selectable>
+        {props.message}
+      </div>
     </>
   );
 }

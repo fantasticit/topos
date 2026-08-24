@@ -412,8 +412,9 @@ function PreviewBody(props: { item: RetrievedPayload; mode: PreviewMode }) {
     );
   }
   if (props.mode === 'text') {
+    // 这张面板存在的唯一理由就是把内容读出来、抄出去；桌面壳整页禁选，得放开。
     return (
-      <Typography.Paragraph>
+      <Typography.Paragraph data-selectable>
         <pre data-preview-text="true">{decodePreviewText(bytesFromBase64(props.item.bytes))}</pre>
       </Typography.Paragraph>
     );

@@ -243,6 +243,8 @@ function KernelCard(props: {
       {...(plugin.approvedDigest === undefined
         ? {}
         : { 'data-kernel-approved-digest': plugin.approvedDigest })}
+      // 这张卡的全部意义是"批准前自己去这个目录读代码"——路径与摘要都得抄得走。
+      data-selectable
     >
       <header className={styles.head}>
         <span className={styles.name}>{plugin.id}</span>
