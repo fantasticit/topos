@@ -62,6 +62,57 @@ function groupRuns(rows: readonly GuiRow[], kind: string): readonly (GuiRow | re
   return out;
 }
 
+/**
+ * 派出子代理的那个工具。**字面量在本文件只此一处**——它是下面那条折叠规则的全部
+ * 前提，混在判断里会让"改的是哪一个工具"读不出来。
+ */
+const SUBAGENT_DISPATCH_TOOL = 'subagent_start';
+
+/**
+ * 派出成功之后**让位**的那些工具行。
+ *
+ * 一次派出此前在转录里占两块：一张「派出专家 · 调研员 · 调研竞品定价」的工具卡，
+ * 紧跟一张子代理卡——专家名与任务正文逐字重复，而子代理卡收起来只剩两个字，夹在
+ * 助手正文之间读起来像模型突然蹦出一个词。用户报的「子代理的内容串到主 agent
+ * 对话里」说的就是这一幕（帧流那一侧没有串，`subagent-frame-firewall` 钉着）。
+ *
+ * ## 判据是时序，不是配对
+ *
+ * 工具调用**并发执行**（core 的 `loop/pipeline.ts` 按泳道并行），同一批派出的
+ * `tool.started` 与 `subagent.started` 在帧流上会交错，"工具行的下一行就是它的
+ * 子代理行"当场不成立；而协议里两者没有共同键（`subagent.started` 不带 `callId`，
+ * 那是刻意的——子代理标识不透明）。
+ *
+ * 于是判据落在一条时序事实上：**`subagent.started` 由工具执行体在内部发出，必然
+ * 早于这次调用的 `tool.finished`**。三种情形因此各有各的答案：
+ *
+ *  1. 收场且没失败 → 子代理行必然已经在了，工具行让位；
+ *  2. 还在跑 → 子代理行可能还没到，留着它，屏幕上不许空窗；
+ *  3. 失败 → 从来没有过子代理行（专家名拼错在工具那一步就返回错误），
+ *     留着它，否则一次没派成的派出在屏幕上一点痕迹都没有。
+ *
+ * **挂过审批的那一行也留着**：那张卡是这份审批的落点（`nestedRequestIds`），
+ * 让位之后审批要么无处可挂、要么从工具行下面跳出来独立成块——两种都比重复一块糟。
+ *
+ * **一条子代理行都没有时，一律不让位。** 那是历史会话的形状：回放是投影不是录像，
+ * 三个 `subagent.*` 是 agent 事件、日志里根本没有，`core/session/replay.ts` 只把
+ * `assistant.message` 的工具调用投成 `tool.started`、`tool.result` 投成
+ * `tool.finished`。于是历史里那次派出长成「收场、没失败、却没人接手」——照上面那条
+ * 规矩让位的话，昨天派过的那位专家在屏幕上一点痕迹都不剩。
+ */
+export function dispatchToolIds(rows: readonly GuiRow[]): ReadonlySet<string> {
+  if (!rows.some((row) => row.kind === 'subagent')) {
+    return new Set();
+  }
+  const claimed = new Set(rows.filter((row) => row.kind === 'request').map((row) => row.callId));
+  return new Set(
+    rows
+      .filter((row) => row.kind === 'tool' && row.name === SUBAGENT_DISPATCH_TOOL)
+      .filter((row) => row.frozen && row.status !== 'failed' && !claimed.has(row.callId))
+      .map((row) => row.id),
+  );
+}
+
 /** 一条提示给人看的正文。 */
 function bodyOf(row: GuiRow): string {
   return row.text ?? row.preview ?? '';

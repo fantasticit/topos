@@ -22,6 +22,7 @@ import { RequestCard } from './RequestCard.js';
 import { TaskListCard } from './TaskListCard.js';
 import { TeamBoard } from './TeamBoard.js';
 import {
+  dispatchToolIds,
   groupMembers,
   groupTasks,
   isDurationOnly,
@@ -301,10 +302,18 @@ function assistantSurface(
   },
 ): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
-  const nested = nestedRequestIds(rows);
-  const requests = rows.filter((row) => row.kind === 'request');
+  /*
+   * **派出成功的那张工具卡先撤下来**，子代理卡接手说这件事（`dispatchToolIds`）。
+   *
+   * 撤在算 `nested` 之前：那一步要的是"宿主行真的在屏幕上"，拿撤掉之前的行去算，
+   * 挂在它上面的审批会被判成有落点、随后连同宿主一起消失。
+   */
+  const dispatched = dispatchToolIds(rows);
+  const kept = rows.filter((row) => !dispatched.has(row.id));
+  const nested = nestedRequestIds(kept);
+  const requests = kept.filter((row) => row.kind === 'request');
   const nodes: ReactNode[] = [];
-  const shown = rows.filter((row) => !nested.has(row.id) && !isDurationOnly(row));
+  const shown = kept.filter((row) => !nested.has(row.id) && !isDurationOnly(row));
   for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
     if (Array.isArray(entry)) {
       nodes.push(groupNode(entry as readonly GuiRow[], view.board));
