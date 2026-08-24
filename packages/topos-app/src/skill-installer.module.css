@@ -37,9 +37,29 @@
   background: hsl(var(--muted) / 0.4);
 }
 
+/*
+ * 这一格有两种内容：「来源目录」这类短标签，以及**用户挑的那个压缩包的完整路径**
+ * （`SkillInstaller.tsx` 的 `PickSummary`：选目录时路径进 `.value`，选压缩包时
+ * 名字进 `.value`、路径落到这里）。
+ *
+ * **必须能在无断点的长串上断行**。`.summary` 是 flex 容器，而 flex 子项的
+ * `min-width: auto` 等于它的 min-content 宽——一条不含空格、连字符、中文的路径
+ * （`/Users/…/myveryverylongskillbundlename`）的 min-content 就是它整条，于是这一格
+ * 把弹窗顶穿。实测溢出 160px，而路径正是用户接下来要拿去 Finder 里找的东西。
+ *
+ * 用 `overflow-wrap: anywhere` 而不是另外两个候选，三条都是量出来的：
+ *
+ *  - `min-width: 0`：不再顶穿，但**仍是一行**——文字被裁掉而不是换行，比顶穿更糟
+ *    （顶穿至少看得见，裁掉是无声的）。
+ *  - `word-break: break-all`：效果与 anywhere 相同，但它对短标签也逐字符断，
+ *    而这一格同时摆着「将安装为」这种词。
+ *  - `overflow-wrap: anywhere`：只在放不下时才断，且它**参与 min-content 计算**
+ *    ——那正是 flex 子项这一处需要的性质。
+ */
 .label {
   font-size: var(--fs-xs);
   color: hsl(var(--foreground) / 0.6);
+  overflow-wrap: anywhere;
 }
 
 .value {
