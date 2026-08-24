@@ -165,6 +165,22 @@ export interface KernelPluginRegistry {
   addExpertSource(source: ExpertSource): void;
 }
 
+/**
+ * 一次工具贡献，**记在贡献者名下**。
+ *
+ * 四档收集面里它此前是唯一一个裸的（`ToolExtension` 直接进数组），而另外三档的
+ * 理由对它一字不差地成立：撞车时用户要做的动作是删掉某个包，"有人撞了"这句话得
+ * 指得出该删哪个。
+ *
+ * 少了归属还多丢一样东西：**停用一个插件时它的工具摘不掉**。宿主的 `state.tools`
+ * 是跨轮累积的一个裸数组，撤销授信之后模型手上照样握着那个包的工具——而这一档
+ * 插件与 core 同进程、同权限、不受沙箱限制。
+ */
+export interface KernelPluginToolContribution {
+  readonly pluginId: PluginId;
+  readonly extension: ToolExtension;
+}
+
 /** 一次专家贡献，**记在贡献者名下**。 */
 export interface KernelPluginExpertContribution {
   /**
@@ -192,8 +208,8 @@ export interface KernelPluginPromptContribution {
 
 /** 收集面加上它收到的东西。**组合根拿的是这一个**，插件拿到的只有上面那个。 */
 export interface KernelPluginRegistrar extends KernelPluginRegistry {
-  /** 这一轮装配收到的工具贡献，按插件的加载顺序。 */
-  readonly toolExtensions: readonly ToolExtension[];
+  /** 这一轮装配收到的工具贡献，按插件的加载顺序，**各自记着是谁给的**。 */
+  readonly toolExtensions: readonly KernelPluginToolContribution[];
   /** 这一轮装配收到的专家来源，按插件的加载顺序。 */
   readonly expertSources: readonly KernelPluginExpertContribution[];
   /**
@@ -214,6 +230,19 @@ export interface KernelPluginRegistrar extends KernelPluginRegistry {
    * 挂着一个不存在的包。**幂等**。
    */
   dispose(): void;
+  /**
+   * 把**某一个插件**往进程级表里加的东西摘掉。
+   *
+   * 与 {@link dispose} 是两件事：那一个是"这一轮装配整个作废"，这一个是"停用其中
+   * 一个包"——同一轮里装起来的别的包一个都不该受牵连。没有这条，宿主停用插件时
+   * 要么撤不干净（那个包的拦截器还改写着每一条进模型的消息），要么把无辜的包
+   * 一起摘掉。
+   *
+   * **收集面那几样不动**，与 `dispose` 同一条理由：它们没进任何全局表，是组合根
+   * 自己的账（宿主跨轮累积的那一份由宿主自己过滤）。**幂等**，摘一个没注册过
+   * 东西的包是空转。
+   */
+  disposePlugin(pluginId: PluginId): void;
   /**
    * 绑到某个插件名下的那一面。**`bootKernelPlugins` 逐个插件调它**。
    *
@@ -327,19 +356,28 @@ export interface KernelPluginRegistryOptions {
 export function createKernelPluginRegistry(
   options: KernelPluginRegistryOptions = {},
 ): KernelPluginRegistrar {
-  const toolExtensions: ToolExtension[] = [];
+  const toolExtensions: KernelPluginToolContribution[] = [];
   const expertSources: KernelPluginExpertContribution[] = [];
   const promptDirectories: KernelPluginPromptContribution[] = [];
   const commands: KernelPluginCommandContribution[] = [];
-  /** 进了进程级表的那两样，摘除句柄攒在这里。 */
-  const disposers: Disposer[] = [];
+  /**
+   * 进了进程级表的那两样，摘除句柄攒在这里，**按贡献者分组**。
+   *
+   * 分组不是为了好看：停用一个包时只有它自己该退场，而一整包 disposer 只答得出
+   * "全摘还是不摘"。
+   */
+  const disposers = new Map<PluginId, Disposer[]>();
+
+  const remember = (pluginId: PluginId, off: Disposer): void => {
+    disposers.set(pluginId, [...(disposers.get(pluginId) ?? []), off]);
+  };
 
   const faceOf = (
     pluginId: PluginId,
     packageRoot?: string,
   ): KernelPluginRegistry & PackageRootBindable => ({
     addToolExtension(extension: ToolExtension): void {
-      toolExtensions.push(extension);
+      toolExtensions.push({ pluginId, extension });
     },
     addExpertSource(source: ExpertSource): void {
       expertSources.push({ pluginId, source });
@@ -349,14 +387,15 @@ export function createKernelPluginRegistry(
       promptDirectories.push({ pluginId, directory: pluginPromptDirectory(pluginId, resolved) });
     },
     addModelVisibleEvent<E>(type: string, project: (event: E) => Projection): void {
-      disposers.push(
+      remember(
+        pluginId,
         registerPluginModelVisibleEvent<E>(pluginId, type, project, {
           ...(options.onFabricated === undefined ? {} : { onFabricated: options.onFabricated }),
         }),
       );
     },
     addRunInterceptor(interceptor: RunInterceptor): void {
-      disposers.push(registerPluginRunInterceptor(pluginId, interceptor));
+      remember(pluginId, registerPluginRunInterceptor(pluginId, interceptor));
     },
     addSlashCommand(command: PluginCommand): void {
       commands.push({ pluginId, command });
@@ -369,7 +408,7 @@ export function createKernelPluginRegistry(
   return {
     ...faceOf(UNBOUND_PLUGIN_ID),
     forPlugin: faceOf,
-    get toolExtensions(): readonly ToolExtension[] {
+    get toolExtensions(): readonly KernelPluginToolContribution[] {
       return Object.freeze([...toolExtensions]);
     },
     get expertSources(): readonly KernelPluginExpertContribution[] {
@@ -382,8 +421,16 @@ export function createKernelPluginRegistry(
       return Object.freeze([...commands]);
     },
     dispose(): void {
-      // `splice(0)` 清空：再调一次是空转，不是二次摘除。
-      for (const off of disposers.splice(0)) {
+      // 取出即清空：再调一次是空转，不是二次摘除。
+      for (const pluginId of [...disposers.keys()]) {
+        this.disposePlugin(pluginId);
+      }
+    },
+    disposePlugin(pluginId: PluginId): void {
+      // 先删键再跑：跑到一半抛出去时，已经摘掉的那几个不该在下一次重来一遍。
+      const own = disposers.get(pluginId) ?? [];
+      disposers.delete(pluginId);
+      for (const off of own) {
         off();
       }
     },
@@ -483,6 +530,34 @@ export interface KernelPluginSurvey {
  * 的是异常，于是它说得出"账本坏了"，而不是画出一屏"全都没批过"——后者正是攻击者
  * 想要的中间态（先把账本弄坏，再赌用户对着一屏待批项挨个点同意）。
  */
+/**
+ * 把一次点头**收回去**：账本上删掉这个 id 的记录。
+ *
+ * 与 {@link surveyKernelPlugins} 同族，理由也一样——**转出的是这个动作，不是
+ * `createNodePluginTrustStore` 那个工厂**（转出工厂就等于在包外开了第二个写账本
+ * 的入口，而这份账本是整道闸的地基，两个写入点必然漂移）。宿主要的从来不是一个
+ * store，是"把这条记录撤掉"这件事。
+ *
+ * **幂等**：账本里本来就没有这条记录时什么都不做。撤销一个没批过的包不是错误，
+ * 它本来就处在"已停用"这个状态。
+ *
+ * **它只管账本**。撤销之后那个包在**本进程里**留下的东西（已经 import 的代码、
+ * 已经注册进进程级表的拦截器与事件投影、已经攒进装配账的工具与专家）不归它管——
+ * 那些是组合根自己的账，由组合根摘（桌面端是 `revokeKernelPluginContributions`）。
+ * 混在一起的话，这一层就要认识"一次装配长什么样"，而它连装没装过都不知道。
+ */
+export async function revokeKernelPluginTrust(options: {
+  readonly layout: AgentHomeLayout;
+  readonly ledgerPath?: string | undefined;
+  readonly pluginId: PluginId;
+}): Promise<void> {
+  const trust = createNodePluginTrustStore({
+    layout: options.layout,
+    ...(options.ledgerPath === undefined ? {} : { ledgerPath: options.ledgerPath }),
+  });
+  await trust.revoke(options.pluginId);
+}
+
 export async function surveyKernelPlugins(options: {
   readonly layout: AgentHomeLayout;
   readonly ledgerPath?: string | undefined;

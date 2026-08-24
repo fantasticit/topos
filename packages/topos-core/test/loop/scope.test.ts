@@ -221,6 +221,14 @@ const PLUGIN_ENTRY_EXPORTS = [
    * 用户点头之前把机器事实摆出来，而那个过程一行插件代码都不能执行。
    */
   'surveyKernelPlugins',
+  /*
+   * 撤销一次授信，**与 `surveyKernelPlugins` 同族**。转出的是这个动作而不是
+   * `createNodePluginTrustStore` 那个工厂——转出工厂就等于在包外开了第二个写账本的
+   * 入口，而这份账本是整道闸的地基。宿主要的从来不是一个 store，是"把这条记录撤掉"。
+   *
+   * 它必须在这份名单上：没有它，一个与运行时同权限的包**装上了就再也拿不下来**。
+   */
+  'revokeKernelPluginTrust',
 ];
 
 /**

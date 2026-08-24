@@ -375,6 +375,9 @@ export function connectorHandlers(actions: HostActions | undefined) {
     onApproveKernelPlugin: (id: string, digest: string) => {
       void actions.approveKernelPlugin(id, digest);
     },
+    onRevokeKernelPlugin: (id: string) => {
+      void actions.revokeKernelPlugin(id);
+    },
     onSetCapabilityEnabled: (id: string, enabled: boolean) => {
       void actions.setCapabilityEnabled(id, enabled);
     },

@@ -18,9 +18,19 @@ import styles from './kernel-plugin-pane.module.css';
  *
  * 能力块与 core 编译期链接、由组合根装配，停用 = **下次运行不装**，而且随时拨得回来；
  * 内核级插件是**运行时从 `<home>/plugins/` 发现并 `import` 进来的**——进去那一刻它就
- * 能读到这台机器上的凭证，也能改运行时本身，而且**收不回来**（ESM 没有卸载，真要收回
- * 得关掉客户端重开）。两者同进程、同信任级，差别在那一下**是不是可逆的**。
- * 它唯一的闸就是这一次点头。
+ * 能读到这台机器上的凭证，也能改运行时本身。两者同进程、同信任级，
+ * 差别在那一下**可逆到什么程度**。
+ *
+ * ## 停用撤得回什么、撤不回什么
+ *
+ * 这一页现在有停用了（`plugin.kernel.revoke`）。它撤得回的是**能力面**：撤销授权、
+ * 把这个包的工具/专家/命令从装配账里摘掉、把它注册进进程级表的拦截器与事件投影
+ * 摘掉，于是下一次运行起模型就见不到它，重启后也不会再被载入。
+ *
+ * 撤不回的是**已经载入的代码**：ESM 没有卸载这回事，那个包的顶层早跑过了；它的
+ * 提示词节对已经打开的工作区也仍然有效（`openWorkspaceContext` 那一刻定死）。
+ * 这两样只有重启才清得掉，而二次确认里那一句必须**据实说出来**——一个说着
+ * 「已彻底移除」的界面，比不给这个按钮更糟。
  *
  * ## 为什么这一屏在插件页里，而不是启动闪屏
  *
@@ -38,9 +48,16 @@ import styles from './kernel-plugin-pane.module.css';
  *
  * ## 两步才点得下去
  *
- * 第一下只把后果摆出来。理由是这是一次授权，而**授权不该是一次手滑**——
- * 尤其它还是这一页上唯一一个点下去就收不回来的动作。
+ * 两个动作各自两步，第一下只把后果摆出来。理由对两边不同但同样成立：批准是一次
+ * 授权，而**授权不该是一次手滑**；停用动的是一个**正在跑的**包，而它撤不回的
+ * 那一半得先让用户读到。
  */
+/**
+ * 这张卡上那两个带后果的动作。**各自两步**，而同一时刻只有一个处在第二步——
+ * 两块警示同时摊开会让用户读不出自己正在确认哪一件。
+ */
+type KernelAction = 'approve' | 'revoke';
+
 export function KernelPluginPane(props: {
   plugins: readonly KernelPluginRow[];
   rejected?: readonly KernelPluginRejection[];
@@ -54,8 +71,17 @@ export function KernelPluginPane(props: {
   commandRejections?: readonly RejectedSlashCommand[];
   /** 批准并加载。**交出去的是卡片上那一份摘要**，理由见 `kernel-plugin-commands.ts`。 */
   onApprove?: ((id: string, digest: string) => void) | undefined;
+  /**
+   * 停用：把一次点头收回去。**只交标识，不交摘要**——撤的是这个包，不是某一份内容。
+   *
+   * 不给这条即整张卡上没有停用入口（老宿主没有这条方法）：一个点了没反应的按钮，
+   * 会让用户以为一个与运行时同权限的包已经停用了。
+   */
+  onRevoke?: ((id: string) => void) | undefined;
 }) {
-  const [pending, setPending] = useState<string>('');
+  const [pending, setPending] = useState<{ id: string; action: KernelAction } | undefined>(
+    undefined,
+  );
   const rejected = props.rejected ?? [];
   const commandRejections = props.commandRejections ?? [];
   /*
@@ -85,13 +111,14 @@ export function KernelPluginPane(props: {
           <KernelCard
             key={plugin.id}
             plugin={plugin}
-            confirming={pending === plugin.id}
+            confirming={pending?.id === plugin.id ? pending.action : undefined}
             {...(props.onApprove === undefined ? {} : { onApprove: props.onApprove })}
-            onAsk={() => {
-              setPending(plugin.id);
+            {...(props.onRevoke === undefined ? {} : { onRevoke: props.onRevoke })}
+            onAsk={(action) => {
+              setPending({ id: plugin.id, action });
             }}
             onCancel={() => {
-              setPending('');
+              setPending(undefined);
             }}
           />
         ))}
@@ -215,9 +242,10 @@ function registersAttr(registers: KernelPluginRegisters): string {
 
 function KernelCard(props: {
   plugin: KernelPluginRow;
-  confirming: boolean;
+  confirming: KernelAction | undefined;
   onApprove?: ((id: string, digest: string) => void) | undefined;
-  onAsk: () => void;
+  onRevoke?: ((id: string) => void) | undefined;
+  onAsk: (action: KernelAction) => void;
   onCancel: () => void;
 }) {
   const plugin = props.plugin;
@@ -338,28 +366,134 @@ function KernelBadge(props: { plugin: KernelPluginRow }) {
 
 function KernelActions(props: {
   plugin: KernelPluginRow;
-  confirming: boolean;
+  confirming: KernelAction | undefined;
   onApprove?: ((id: string, digest: string) => void) | undefined;
-  onAsk: () => void;
+  onRevoke?: ((id: string) => void) | undefined;
+  onAsk: (action: KernelAction) => void;
+  onCancel: () => void;
+}) {
+  if (props.confirming === 'revoke') {
+    return <RevokeConfirm {...props} />;
+  }
+  if (props.confirming === 'approve') {
+    return <ApproveConfirm {...props} />;
+  }
+  return (
+    <div className={styles.actions}>
+      <ApproveButton {...props} />
+      <RevokeButton {...props} />
+    </div>
+  );
+}
+
+/**
+ * 「批准并加载」。**已经装进这个进程的那个不再给**：它已经跑起来了，此刻这个动作
+ * 没有对象。要把它拿下来走的是旁边那个按钮。
+ */
+function ApproveButton(props: {
+  plugin: KernelPluginRow;
+  onApprove?: ((id: string, digest: string) => void) | undefined;
+  onAsk: (action: KernelAction) => void;
+}) {
+  const plugin = props.plugin;
+  if (props.onApprove === undefined || plugin.loaded) {
+    return null;
+  }
+  return (
+    <Button
+      size="small"
+      type="primary"
+      data-kernel-approve={plugin.id}
+      onClick={() => {
+        props.onAsk('approve');
+      }}
+    >
+      {plugin.state === 'changed' ? '重新批准并加载' : '批准并加载'}
+    </Button>
+  );
+}
+
+/**
+ * 「停用」。**批过的、或此刻装着的才给**——从没批过的那张卡上没有可撤的对象，
+ * 摆一个点下去什么都不发生的按钮只会让人怀疑自己看错了状态。
+ */
+function RevokeButton(props: {
+  plugin: KernelPluginRow;
+  onRevoke?: ((id: string) => void) | undefined;
+  onAsk: (action: KernelAction) => void;
+}) {
+  const plugin = props.plugin;
+  if (props.onRevoke === undefined || (!plugin.loaded && plugin.state === 'unknown')) {
+    return null;
+  }
+  return (
+    <Button
+      size="small"
+      data-kernel-revoke={plugin.id}
+      onClick={() => {
+        props.onAsk('revoke');
+      }}
+    >
+      停用
+    </Button>
+  );
+}
+
+/**
+ * 停用的第二步。**这一块的重点是说清做不到的那一半。**
+ *
+ * 撤销之后模型下一轮就见不到这个包的工具与专家了，但它已经载入的代码在这个进程里
+ * 拿不出来（ESM 没有卸载这回事），它的提示词也对已经打开的工作区仍然有效。不说
+ * 这一句的话，用户会以为那段与运行时同权限的代码已经从进程里出去了——**一个说着
+ * "已彻底移除"的界面，比不给这个按钮更糟**。
+ */
+function RevokeConfirm(props: {
+  plugin: KernelPluginRow;
+  onRevoke?: ((id: string) => void) | undefined;
+  onCancel: () => void;
+}) {
+  const plugin = props.plugin;
+  const revoke = props.onRevoke;
+  return (
+    <div className={styles.warn} data-kernel-revoke-card={plugin.id}>
+      <span className={styles.warnLine}>
+        停用后将撤销对该插件的授权：下一次运行起，它提供的工具、专家与命令不再进入模型可用范围，
+        重新启动后也不会再被载入。
+      </span>
+      <span className={styles.warnLine} data-kernel-revoke-restart="">
+        该插件已载入的代码无法从当前进程中卸载，它提供的提示词对已打开的工作区也仍然有效。
+        请重新启动 Topos，以彻底清除本次会话中它已产生的影响。
+      </span>
+      <div className={styles.warnActions}>
+        <Button size="small" data-kernel-revoke-cancel={plugin.id} onClick={props.onCancel}>
+          取消
+        </Button>
+        <Button
+          size="small"
+          danger
+          data-kernel-revoke-confirm={plugin.id}
+          onClick={() => {
+            props.onCancel();
+            // **只交标识，不交摘要**：撤的是这个包，不是某一份内容（宿主同一条裁决）。
+            revoke?.(plugin.id);
+          }}
+        >
+          确认停用
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ApproveConfirm(props: {
+  plugin: KernelPluginRow;
+  onApprove?: ((id: string, digest: string) => void) | undefined;
   onCancel: () => void;
 }) {
   const plugin = props.plugin;
   const approve = props.onApprove;
-  /*
-   * 已经装进这个进程的那个不再给入口：它已经跑起来了，此刻"批准"这个动作没有
-   * 对象——真正要收回它得关掉客户端，而那句话不该伪装成一个按钮。
-   */
-  if (approve === undefined || plugin.loaded) {
+  if (approve === undefined) {
     return null;
-  }
-  if (!props.confirming) {
-    return (
-      <div className={styles.actions}>
-        <Button size="small" type="primary" data-kernel-approve={plugin.id} onClick={props.onAsk}>
-          {plugin.state === 'changed' ? '重新批准并加载' : '批准并加载'}
-        </Button>
-      </div>
-    );
   }
   return (
     <div className={styles.warn} data-kernel-approve-card={plugin.id}>

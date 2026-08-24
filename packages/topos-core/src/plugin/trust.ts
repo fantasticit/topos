@@ -78,6 +78,25 @@ export function pluginTrustVerdict(
     : { kind: 'changed', approvedDigest: found.digest };
 }
 
+/**
+ * **把一次点头收回去**：账本里删掉这个 id 的记录。
+ *
+ * 撤销之后 {@link pluginTrustVerdict} 对它的答案回到 `unknown`——与"从未批过"
+ * **同一个结论**，因此下一次加载会重新停在那道闸前面。这不是巧合：撤销要的正是
+ * 这件事，所以这里不需要第四种判定，删掉记录就够了。
+ *
+ * **幂等**：本来就不在账本里时原样返回。一次撤销撞上另一处刚删过的并发写入，
+ * 正确的处置是"结果一样"而不是抛——调用方对着一个已经不存在的授信无事可做。
+ *
+ * 与 {@link upsertTrustRecord} 成对：两者都不碰 I/O，落盘由 `PluginTrustStore` 那一侧做。
+ */
+export function removeTrustRecord(
+  records: readonly PluginTrustRecord[],
+  id: PluginId,
+): readonly PluginTrustRecord[] {
+  return Object.freeze(records.filter((one) => one.id !== id));
+}
+
 /** 一个 id 只留一条记录：留着旧的等于"内容改回去"是一条免确认的路（裁决 3）。 */
 export function upsertTrustRecord(
   records: readonly PluginTrustRecord[],
@@ -287,6 +306,16 @@ export interface PluginTrustStore {
   read(): Promise<readonly PluginTrustRecord[]>;
   /** 记下一次点头。同 id 覆盖。 */
   approve(record: PluginTrustRecord): Promise<void>;
+  /**
+   * **收回一次点头**：删掉这个 id 的记录，下一次加载重新停在闸前。
+   *
+   * 与 `approve` 成对。少了它，这一档「与 core 同进程、同权限、不受沙箱限制」的
+   * 插件就是**装上了再也拿不下来**——用户对一段自己已经不再信任的代码毫无办法，
+   * 而那正是这道闸存在的理由的反面。
+   *
+   * **幂等**：本来就没有那条记录时什么都不做，不抛。
+   */
+  revoke(id: PluginId): Promise<void>;
 }
 
 /** 交给用户过目的一次确认。**每一项都是机器事实**，理由见 {@link PluginTrustPrompt}。 */

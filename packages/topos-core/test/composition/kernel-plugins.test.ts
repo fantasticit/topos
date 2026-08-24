@@ -198,9 +198,9 @@ describe('注册面：插件加的工具要能被组合根拿到', () => {
 
     expect(registry.toolExtensions).toHaveLength(1);
     expect(
-      (registry.toolExtensions[0] as (context: unknown) => readonly { name: string }[])({}).map(
-        (tool) => tool.name,
-      ),
+      (registry.toolExtensions[0]?.extension as (context: unknown) => readonly { name: string }[])(
+        {},
+      ).map((tool) => tool.name),
     ).toEqual(['acme_search']);
   });
 

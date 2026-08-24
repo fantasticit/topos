@@ -14,6 +14,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  UNBOUND_PLUGIN_ID,
   createKernelPluginRegistry,
   type KernelPluginRegistrar,
 } from '@/composition/kernel-plugins';
@@ -536,6 +537,104 @@ describe('未绑定的贡献记在一个刺眼的名下', () => {
 
     registrar.addToolExtension(spy);
 
-    expect(registrar.toolExtensions).toEqual([spy]);
+    expect(registrar.toolExtensions).toEqual([{ pluginId: UNBOUND_PLUGIN_ID, extension: spy }]);
+  });
+});
+
+/**
+ * **工具贡献也得记在贡献者名下。**
+ *
+ * 四档收集面里它此前是**唯一一个裸的**（`expertSources` / `commands` /
+ * `promptDirectories` 都是 `{ pluginId, ... }`），而那三档的注释把理由写得一字不差：
+ * 撞车时用户要做的动作是删掉某个包，"有人撞了"这句话得指得出该删哪个。
+ *
+ * 少了归属，多出来的不只是一句话说不全：**停用一个插件时它的工具摘不掉**。
+ * 宿主那边 `state.tools` 是跨轮累积的一个裸数组，撤销授信之后模型手上照样握着
+ * 那个包的工具——而这一档插件与 core 同进程、同权限。
+ */
+describe('工具贡献的归属', () => {
+  it('经 forPlugin 收下的工具记着是谁给的', () => {
+    const registrar = registrarFor();
+    const spy = vi.fn(() => []);
+
+    registrar.forPlugin(PLUGIN).addToolExtension(spy);
+
+    expect(registrar.toolExtensions).toEqual([{ pluginId: PLUGIN, extension: spy }]);
+  });
+
+  it('两个包各给一件，分得出各是谁的', () => {
+    const registrar = registrarFor();
+    const mine = vi.fn(() => []);
+    const yours = vi.fn(() => []);
+
+    registrar.forPlugin(PLUGIN).addToolExtension(mine);
+    registrar.forPlugin('@other/thing').addToolExtension(yours);
+
+    expect(registrar.toolExtensions.map((one) => one.pluginId)).toEqual([PLUGIN, '@other/thing']);
+  });
+});
+
+/**
+ * **按插件摘除**：停用一个包时，只有它自己该退场。
+ *
+ * `dispose()` 是整份 registrar 一起摘，那是"这一轮装配整个作废"的语义；停用是
+ * 另一件事——同一轮里装起来的别的包一个都不该受牵连。没有这条，宿主要么撤不干净
+ * （那个包的拦截器还改写着每一条进模型的消息），要么把无辜的包一起摘掉。
+ */
+describe('按插件摘除', () => {
+  it('只摘它自己的事件投影与拦截器，别人的一条不动', () => {
+    const registrar = registrarFor();
+    registrar.forPlugin(PLUGIN).addRunInterceptor({
+      id: 'acme-only',
+      order: 150,
+      attach: () => undefined,
+    });
+    registrar.forPlugin(PLUGIN).addModelVisibleEvent('acme.only', (): Projection => ({
+      kind: 'message',
+      role: 'user',
+      content: [],
+    }));
+    registrar.forPlugin('@other/thing').addRunInterceptor({
+      id: 'other-stays',
+      order: 151,
+      attach: () => undefined,
+    });
+
+    registrar.disposePlugin(PLUGIN);
+
+    expect(runInterceptors().map((one) => one.id)).not.toContain('acme-only');
+    expect(modelVisibleKeys()).not.toContain('acme.only');
+    expect(runInterceptors().map((one) => one.id)).toContain('other-stays');
+  });
+
+  it('幂等：再摘一次是空转', () => {
+    const registrar = registrarFor();
+    registrar.forPlugin(PLUGIN).addRunInterceptor({
+      id: 'acme-twice-off',
+      order: 160,
+      attach: () => undefined,
+    });
+
+    registrar.disposePlugin(PLUGIN);
+    expect(() => registrar.disposePlugin(PLUGIN)).not.toThrow();
+  });
+
+  it('摘一个没在这一轮里注册过东西的包：空转，不是错误', () => {
+    const registrar = registrarFor();
+
+    expect(() => registrar.disposePlugin('@never/here')).not.toThrow();
+  });
+
+  /**
+   * **收集面那几样不受它影响**，与 `dispose` 同一条理由：它们没进任何全局表。
+   * 宿主那边要把它们从自己跨轮累积的账里过滤掉——那是宿主的账，不是这一轮的。
+   */
+  it('收集面不受影响：那是组合根自己的账', () => {
+    const registrar = registrarFor();
+    registrar.forPlugin(PLUGIN).addToolExtension(() => []);
+
+    registrar.disposePlugin(PLUGIN);
+
+    expect(registrar.toolExtensions).toHaveLength(1);
   });
 });

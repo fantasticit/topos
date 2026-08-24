@@ -59,6 +59,7 @@
  * 两个写入点必然漂移。
  */
 import {
+  revokeKernelPluginTrust,
   surveyKernelPlugins,
   type KernelPluginRegistrations,
   type PluginTrustRequest,
@@ -66,7 +67,11 @@ import {
 
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
-import { loadedKernelPluginsOf, reloadKernelPlugins } from './kernel-plugins.js';
+import {
+  loadedKernelPluginsOf,
+  reloadKernelPlugins,
+  revokeKernelPluginContributions,
+} from './kernel-plugins.js';
 
 /**
  * 用户刚在插件页上点过、**还没被兑现**的那一次许可：id → 他批的那份摘要。
@@ -153,6 +158,61 @@ export async function listKernelPlugins(host: ToposHost): Promise<KernelPluginLi
       loaded: loaded.has(entry.id),
     })),
     rejected: survey.rejected.map((one) => ({ id: one.id, root: one.root, error: one.reason })),
+  };
+}
+
+/**
+ * 一次停用的结局。
+ *
+ * `restartRequired` 不是一个装饰性的布尔：它是这条路上**唯一诚实的那一半**。
+ * 撤销之后模型下一轮就见不到这个包的工具与专家了，但它已经被 import 的代码在本
+ * 进程里拿不出来（ESM 模块表按 URL 缓存），它的提示词节对已经打开的工作区也不会
+ * 消失（`openWorkspaceContext` 那一刻定死）。这两样只有重启才清得掉，而界面必须
+ * 据实说出来——一个说着"已彻底移除"的界面，比不给这个按钮更糟。
+ */
+export interface KernelPluginRevocation {
+  readonly id: string;
+  /** 本进程里当时真的装着它吗。没装着的话，撤销就只是账本上的事。 */
+  readonly wasLoaded: boolean;
+  /** 还需要重启才能彻底清除吗。 */
+  readonly restartRequired: boolean;
+}
+
+/**
+ * 用户在插件页上把一次点头收回去。**撤账本 + 摘掉本进程里的能力面。**
+ *
+ * 与 {@link approveKernelPlugin} 对称，但**不核对摘要**：批准针对的是某一份具体
+ * 内容（用户看着卡片点的头），而撤销针对的是**这个包**——他要收回的是"这个东西
+ * 能在我的运行时里跑"这件事，那与它此刻是哪一份内容无关。真要求摘要一致的话，
+ * 一个刚刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
+ *
+ * **盘上没有这个包时抛**：那说明用户点的是一张已经不该存在的卡片，正确的处置是
+ * 让他刷新一次而不是悄悄成功。而**账本里没有这条记录不是错误**——撤销是幂等的，
+ * 一个没批过的包本来就处在"已停用"这个状态。
+ */
+export async function revokeKernelPlugin(
+  host: ToposHost,
+  id: string,
+): Promise<KernelPluginRevocation> {
+  const survey = await surveyKernelPlugins({ layout: host.process.layout });
+  if (!survey.entries.some((one) => one.id === id)) {
+    throw new HostError(
+      'PLUGIN_NOT_FOUND',
+      `插件 ${id} 不在插件目录中，因此无法停用。` +
+        '它可能已被移除，或其清单文件已损坏。请在「插件」页刷新列表后确认当前状态。',
+    );
+  }
+  await revokeKernelPluginTrust({ layout: host.process.layout, pluginId: id });
+  const dropped = revokeKernelPluginContributions(host, id);
+  return {
+    id,
+    wasLoaded: dropped.wasLoaded,
+    /*
+     * **装着过就要重启**：那一刻它的代码已经进了本进程的模块表，此后拿不出来。
+     * 提示词单列一档是因为它可以在"没装上"的情况下仍然留着（贡献攒在装配账里、
+     * 已打开的工作区早就读过了）。
+     */
+    restartRequired: dropped.wasLoaded || dropped.hadPromptDirs,
   };
 }
 

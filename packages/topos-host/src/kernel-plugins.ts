@@ -46,6 +46,7 @@ import {
   promptDirectoriesMissedByOpenWorkspace,
   type KernelPluginExpertContribution,
   type KernelPluginRegistrar,
+  type KernelPluginToolContribution,
   type KernelPluginOutcome,
   type LoadedExpertPackage,
   type PromptDirectory,
@@ -171,12 +172,27 @@ interface BootState {
   /** 本进程里**已经 import 并 activate 过**的那些。第二轮据它排除。 */
   readonly loaded: Set<string>;
   /**
+   * 每一轮装配的那份注册面。**停用一个包时要靠它把进程级表里的东西摘掉**
+   * （模型可见事件投影与运行拦截器，`registrar.disposePlugin`）。
+   *
+   * 攒着而不是只留最后一份：一个进程里会装不止一轮（见文件头），而某个包是在
+   * 哪一轮装起来的，停用它的时候没人记得——挨个问一遍最省事，且 `disposePlugin`
+   * 对没注册过东西的包是空转。
+   */
+  readonly registrars: KernelPluginRegistrar[];
+  /**
    * 已经报过撞车的那些标志。**第二轮不再报同一条**：重装一轮是为了让刚批准的插件
    * 当场生效，而不是把上一轮那句话再说一遍。
    */
   readonly announcedClashes: Set<string>;
-  /** 累积的工具贡献，按加载顺序。**跨轮累积**：第二轮的注册面是新的一份。 */
-  readonly tools: ToolExtension[];
+  /**
+   * 累积的工具贡献，按加载顺序。**跨轮累积**：第二轮的注册面是新的一份。
+   *
+   * **带着贡献者的名字存**（`KernelPluginToolContribution`）：停用一个包时要把它的
+   * 工具从这份账里过滤掉，而一个裸的函数数组答不出"这件是谁给的"——现象是撤销了
+   * 授信、模型手上照样握着那个包的工具。
+   */
+  readonly tools: KernelPluginToolContribution[];
   /**
    * 累积的专家来源，同样跨轮累积、同样记在贡献者名下。
    *
@@ -241,6 +257,7 @@ function stateOf(host: ToposHost): BootState {
   }
   const fresh: BootState = {
     loaded: new Set(),
+    registrars: [],
     announcedClashes: new Set(),
     tools: [],
     experts: [],
@@ -370,6 +387,11 @@ async function bootOnce(
    * **报警出口接上，否则这条降级永远无声**（见 `fabricatedProjectionSink`）。
    */
   const registry = createKernelPluginRegistry({ onFabricated: fabricatedProjectionSink(say) });
+  /*
+   * **这一轮的注册面攒起来**：停用一个包时要靠它把进程级表里的那两样摘掉。
+   * 记在装配之前，装到一半抛出去时已经注册进去的东西一样撤得掉。
+   */
+  state.registrars.push(registry);
   const result = await bootKernelPlugins({
     layout: host.process.layout,
     registry,
@@ -494,7 +516,8 @@ export function kernelPluginToolsOf(host: ToposHost): Promise<readonly ToolExten
   state.full ??= enqueue(state, async () => {
     await fullBoot(host, state);
   });
-  return state.full.then(() => Object.freeze([...state.tools]));
+  // 账里带着贡献者的名字，交出去的是一张干净的工具表——归属只在撤销时用得上。
+  return state.full.then(() => Object.freeze(state.tools.map((one) => one.extension)));
 }
 
 /**
@@ -619,4 +642,57 @@ export function kernelPluginPromptDeferralsOf(host: ToposHost): readonly PromptD
 export function reloadKernelPlugins(host: ToposHost): Promise<readonly KernelPluginOutcome[]> {
   const state = stateOf(host);
   return enqueue(state, async () => bootOnce(host, state));
+}
+
+/**
+ * 停用一个包在**本进程里**留下的东西：这一轮之后模型就见不到它了。
+ *
+ * ## 摘得掉的与摘不掉的
+ *
+ * 摘得掉：工具、专家、专家包、斜杠命令（都记着贡献者，从这份跨轮的账里过滤掉），
+ * 以及它注册进**进程级表**的模型可见事件投影与运行拦截器（`disposePlugin`，逐轮
+ * 问一遍——某个包是在哪一轮装起来的没人记得，而对没注册过东西的包它是空转）。
+ * `loaded` 也要删：不删的话下一轮 `alreadyLoaded` 还把它当"已经装过"，用户重新
+ * 批准时它反而装不回来。
+ *
+ * **摘不掉的一样要说出来，不许假装**：
+ *
+ *  - **已经 import 的代码**。ESM 模块表按 URL 缓存，那个包的顶层早跑过了——它起过
+ *    的定时器、打开的句柄、改过的全局对象都还在。只有重启才清得掉。
+ *  - **提示词节**。它在 `openWorkspaceContext` 那一刻就定死（与
+ *    `PLUGIN_PROMPT_DEFERRED` 是同一件事的两个方向），已经打开的工作区不会重读。
+ *
+ * 因此这里返回一份**据实的清单**，由控制面转给界面去说。
+ */
+export function revokeKernelPluginContributions(
+  host: ToposHost,
+  pluginId: string,
+): { readonly wasLoaded: boolean; readonly hadPromptDirs: boolean } {
+  const state = stateOf(host);
+  const wasLoaded = state.loaded.delete(pluginId);
+  const hadPromptDirs = state.promptDirs.some((one) => one.pluginId === pluginId);
+  drop(state.tools, (one) => one.pluginId === pluginId);
+  drop(state.experts, (one) => one.pluginId === pluginId);
+  drop(state.expertPackages, (one) => one.pluginId === pluginId);
+  drop(state.commands, (one) => one.pluginId === pluginId);
+  drop(state.promptDirs, (one) => one.pluginId === pluginId);
+  for (const registrar of state.registrars) {
+    registrar.disposePlugin(pluginId);
+  }
+  return { wasLoaded, hadPromptDirs };
+}
+
+/**
+ * 就地删掉数组里命中的那些。
+ *
+ * **就地**是必须的：这几份账是 `BootState` 上的 `readonly` 字段（引用不可换），
+ * 而它们同时被 `kernelPluginToolsOf` 那几个闭包读着。换一个新数组只会让这里的
+ * 过滤对那边不可见——现象是撤销之后工具照旧在。
+ */
+function drop<T>(list: T[], hit: (one: T) => boolean): void {
+  for (let index = list.length - 1; index >= 0; index -= 1) {
+    if (hit(list[index] as T)) {
+      list.splice(index, 1);
+    }
+  }
 }

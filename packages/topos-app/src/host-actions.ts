@@ -19,7 +19,11 @@ import {
   setCapabilityEnabled,
   setCapabilityModel,
 } from './capability-commands.js';
-import { approveKernelPlugin, loadKernelPlugins } from './kernel-plugin-commands.js';
+import {
+  approveKernelPlugin,
+  loadKernelPlugins,
+  revokeKernelPlugin,
+} from './kernel-plugin-commands.js';
 import { loadPluginCommands } from './plugin-slash-commands.js';
 import type { LiveAction } from './live-state.js';
 import type { UiSession } from './app-state.js';
@@ -56,6 +60,13 @@ export interface HostActions {
    * 由宿主与磁盘上重算的对一遍——批准的是那一份内容，不是那个名字。
    */
   approveKernelPlugin(id: string, digest: string): Promise<void>;
+  /**
+   * 停用一个内核插件：撤销授权，并把它从本进程的能力面上摘掉。
+   *
+   * **只交标识，不交摘要**——撤的是这个包，不是某一份内容（宿主同一条裁决：
+   * 要求摘要一致的话，刚被改过内容的包反而撤不掉，而那正是最该撤的情形）。
+   */
+  revokeKernelPlugin(id: string): Promise<void>;
   /** 拨一个能力块。**下次运行生效**，本轮的装配不会中途变。 */
   setCapabilityEnabled(id: string, enabled: boolean): Promise<void>;
   /**
@@ -94,6 +105,7 @@ export function createHostActions(
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     approveKernelPlugin: (id, digest) => trustKernelPlugin(bridge, id, digest, dispatch),
+    revokeKernelPlugin: (id) => untrustKernelPlugin(bridge, id, dispatch),
     setCapabilityEnabled: (id, enabled) => toggleCapability(bridge, id, enabled, dispatch),
     setCapabilityModel: (id, key, profileId) =>
       assignCapabilityModel(bridge, id, key, profileId, dispatch),
@@ -251,6 +263,34 @@ async function trustKernelPlugin(
    * 也正是这一次重拉让**被拒的理由**跟着更新：新装的包可能与已有的命令撞名，
    * 那两条的处置是双双不装，而用户必须在插件页上看得到这件事。
    */
+  dispatch({
+    type: 'hydrate',
+    kernelPlugins: await loadKernelPlugins(bridge),
+    pluginCommands: await loadPluginCommands(bridge),
+  });
+}
+
+/**
+ * 把一次点头收回去，然后**把两张表一起重拉**。
+ *
+ * 与 `trustKernelPlugin` 对称，两处都必须重拉的理由一字不差：命令表是拉取式的
+ * （不推送），刚被停用的那个包带来的斜杠命令还留在输入框里；而它一让开，
+ * 此前与它撞名、双双没装成的那两条可能有一条能上了——那件事同样只有重拉才看得见。
+ *
+ * **失败不刷新，且把宿主那句原话说出来。** 停用是一次安全动作，一个"点了没反应"
+ * 的按钮会让用户以为一个与运行时同权限的包已经停用了。
+ */
+async function untrustKernelPlugin(
+  bridge: HostBridge,
+  id: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  try {
+    await revokeKernelPlugin(bridge, id);
+  } catch (error) {
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    return;
+  }
   dispatch({
     type: 'hydrate',
     kernelPlugins: await loadKernelPlugins(bridge),

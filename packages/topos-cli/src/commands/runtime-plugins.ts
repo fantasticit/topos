@@ -262,7 +262,13 @@ export async function bootCliKernelPlugins(
    * 预制的那批在 `expertSuiteOf` 里叠进来（那里才是"这一次面对哪批专家"的答案）。
    */
   return {
-    tools: registry.toolExtensions,
+    /*
+     * 收集面上每件工具都记着**是谁给的**（`KernelPluginToolContribution`），而命令行
+     * 这一侧用不上那个名字：它是一次性的进程，没有"停用某个插件"这条路（桌面端才有，
+     * 见 `topos-host` 的 `revokeKernelPlugin`）。因此在这里就把归属摘掉，
+     * 对外仍然是一张干净的工具表。
+     */
+    tools: registry.toolExtensions.map((one) => one.extension),
     experts: registry.expertSources,
     commands: registry.commands,
     /*

@@ -43,7 +43,8 @@ export interface ShellProps {
   capabilities: readonly CapabilityRow[];
   /**
    * **内核级插件**：运行时从 `<home>/plugins/` 装进来的那些。与能力块分开的字段，
-   * 理由见 `KernelPluginPane`——它唯一的闸是用户的一次点头，而那一点收不回来。
+   * 理由见 `KernelPluginPane`——它唯一的闸是用户的一次点头；停用撤得回能力面，
+   * 但撤不回已经载入的代码（那一半要重启）。
    */
   kernelPlugins: KernelPluginListing;
   /**

@@ -205,6 +205,7 @@ export {
    * 「盘上有什么、哪些批过」这一问。**不执行任何插件代码**，因此宿主可以在用户
    * 点头之前把机器事实摆到界面上——桌面那一屏的全部前提就是这一条。
    */
+  revokeKernelPluginTrust,
   surveyKernelPlugins,
   type KernelPluginBootOptions,
   type KernelPluginBootResult,
@@ -220,6 +221,7 @@ export {
   type KernelPluginCommandContribution,
   /** 一个提示词目录贡献，`origin` 已被注册面改写成贡献者。 */
   type KernelPluginPromptContribution,
+  type KernelPluginToolContribution,
 } from './kernel-plugins.js';
 
 /**

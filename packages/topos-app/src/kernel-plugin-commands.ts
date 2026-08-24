@@ -120,6 +120,44 @@ export async function approveKernelPlugin(
   };
 }
 
+/** 一次停用的结局。**`restartRequired` 是这条路上唯一诚实的那一半**，见下。 */
+export interface KernelPluginRevocation {
+  /** 停用那一刻它真的装在进程里吗。 */
+  readonly wasLoaded: boolean;
+  /**
+   * 还需要重启才彻底清除吗。
+   *
+   * 撤销之后模型下一轮就见不到这个包的工具与专家了，但它**已经 import 的代码在本
+   * 进程里拿不出来**（ESM 模块表按 URL 缓存），它的提示词节对已经打开的工作区也
+   * 不会消失。界面要靠这一条决定说哪句话——一个说着"已彻底移除"的界面，比不给
+   * 这个按钮更糟。
+   */
+  readonly restartRequired: boolean;
+}
+
+/**
+ * 把一次点头**收回去**。
+ *
+ * **只交插件标识，不交摘要**，与批准刻意不同：批准针对的是用户看着卡片点头的那一份
+ * 内容，而停用针对的是这个包——他要收回的是"这个东西能在我的运行时里跑"这件事。
+ * 要求摘要一致的话，一个刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
+ *
+ * **失败一律往上抛**：老宿主不认这条方法时，一个"点了没反应也没报错"的按钮会让
+ * 用户以为插件已经停用了——对一个与运行时同权限的包来说，这个误解的代价比一条
+ * 错误消息大得多。
+ */
+export async function revokeKernelPlugin(
+  bridge: HostBridge,
+  id: string,
+): Promise<KernelPluginRevocation> {
+  const raw = await bridge.call('plugin.kernel.revoke', { id });
+  const body = (typeof raw === 'object' && raw !== null ? raw : {}) as {
+    wasLoaded?: unknown;
+    restartRequired?: unknown;
+  };
+  return { wasLoaded: body.wasLoaded === true, restartRequired: body.restartRequired === true };
+}
+
 const STATES = ['unknown', 'changed', 'trusted'] as const;
 
 export function kernelListingOf(value: unknown): KernelPluginListing {

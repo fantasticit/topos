@@ -43,7 +43,7 @@ import { AUTOMATION_METHODS, handleAutomation } from './automation-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { profileFromParams } from './model-doc.js';
 import { runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
-import { approveKernelPlugin, listKernelPlugins } from './kernel-trust.js';
+import { approveKernelPlugin, listKernelPlugins, revokeKernelPlugin } from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { saveUploadFor } from './uploads.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
@@ -209,6 +209,14 @@ const METHODS: Record<string, MethodHandler> = {
   'plugin.kernel.list': (host) => listKernelPlugins(host),
   'plugin.kernel.approve': (host, params) =>
     approveKernelPlugin(host, requiredString(params, 'id'), requiredString(params, 'digest')),
+  /*
+   * **停用**：与 `approve` 对称的那一半，此前整条链上一处都没有。
+   *
+   * **不收 `digest`**，与批准刻意不同：批准针对的是用户看着卡片点头的那一份内容，
+   * 而停用针对的是这个包——他要收回的是「这个东西能在我的运行时里跑」这件事。
+   * 要求摘要一致的话，一个刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
+   */
+  'plugin.kernel.revoke': (host, params) => revokeKernelPlugin(host, requiredString(params, 'id')),
   /*
    * **插件贡献的斜杠命令**：生效的那张表，加上每一条没生效的理由。
    *

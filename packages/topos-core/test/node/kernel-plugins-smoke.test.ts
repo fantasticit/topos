@@ -166,7 +166,8 @@ describe('六类贡献各自真的落到了地方', () => {
 
     const suite = createToolSuite(fixture.run, {
       ...CONFIG,
-      toolExtensions: booted.registrar.toolExtensions,
+      // 收集面记着"是谁给的"，装配要的只是那件东西本身。
+      toolExtensions: booted.registrar.toolExtensions.map((one) => one.extension),
     });
 
     expect(suite.tools.map((tool) => tool.name)).toContain(TOOL_NAME);

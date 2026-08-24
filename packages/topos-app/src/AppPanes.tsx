@@ -68,6 +68,13 @@ export function ConnectorsPane(props: {
   /** 批准并加载一个内核插件。**不给即只能看不能批**——那正是"拒绝是默认"。 */
   onApproveKernelPlugin?: ((id: string, digest: string) => void) | undefined;
   /**
+   * 停用一个内核插件：把一次点头收回去。
+   *
+   * 与上面那条分成两个字段而不是一个开关：两者的后果完全不对称（一个是授予 core
+   * 的全部权限，一个是撤销），措辞、确认文案与失败时该说的话都不一样。
+   */
+  onRevokeKernelPlugin?: ((id: string) => void) | undefined;
+  /**
    * 这个工作区里**登记了哪些团队**。它是一份静态目录，与黑板无关——黑板是会话级的
    * 运行时产物，长在对话流里（`TeamBoard.tsx`）。两者此前混在这一档里，而 `teams`
    * 只参与"这一档出不出现"的判断、从没被画出来：登记了团队的用户点进去是一片空白。
@@ -227,6 +234,9 @@ export function ConnectorsPane(props: {
                   {...(props.onApproveKernelPlugin === undefined
                     ? {}
                     : { onApprove: props.onApproveKernelPlugin })}
+                  {...(props.onRevokeKernelPlugin === undefined
+                    ? {}
+                    : { onRevoke: props.onRevokeKernelPlugin })}
                 />
                 <CapabilityPane
                   capabilities={props.capabilities ?? []}

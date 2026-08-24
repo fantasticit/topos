@@ -48,13 +48,20 @@ function pack(id: string, digest: string): KernelPluginPackage {
 
 function fakeStore(initial: readonly PluginTrustRecord[] = []): PluginTrustStore & {
   readonly approved: PluginTrustRecord[];
+  readonly revoked: string[];
 } {
   const approved: PluginTrustRecord[] = [];
+  const revoked: string[] = [];
   return {
     approved,
+    revoked,
     read: async () => initial,
     approve: async (one) => {
       approved.push(one);
+    },
+    // 加载器这一侧从不撤销（那是宿主控制面的动作），记下来只为"真被调了就看得见"。
+    revoke: async (id) => {
+      revoked.push(id);
     },
   };
 }
@@ -228,6 +235,7 @@ describe('授信门禁：没批过就一个字节都不加载', () => {
         throw new Error('账本坏了');
       },
       approve: async () => undefined,
+      revoke: async () => undefined,
     };
     const result = await run({
       packages: [pack('acme', 'sha256:a')],
