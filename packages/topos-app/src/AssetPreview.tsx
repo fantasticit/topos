@@ -9,7 +9,8 @@ import styles from './asset-preview.module.css';
 export function SkillMarkdownPreview(props: { text: string }) {
   return (
     <div className={styles.preview} data-asset-preview="markdown">
-      <div data-md="true">
+      {/* 桌面壳整页禁选（`native-chrome.css`），这里是技能正文，用户要复制它。 */}
+      <div data-md="true" data-selectable>
         <MarkdownBody text={markdownBodyOf(props.text)} live={false} />
       </div>
     </div>

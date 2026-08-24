@@ -92,7 +92,13 @@ function RequestBody(props: { row: GuiRow }) {
            * 一个 `Typography.Paragraph` 直接吐原文，用户读到的是满屏 `**` 和反引号，
            * 而这恰恰是最需要读清楚的一屏——他要照着它做决定。
            */
-          <div className={styles.prompt ?? ''} data-request-prompt="" data-md="true">
+          // 桌面壳整页禁选，这里是他要照着做决定的提问正文，得让他抄得走。
+          <div
+            className={styles.prompt ?? ''}
+            data-request-prompt=""
+            data-md="true"
+            data-selectable
+          >
             <MarkdownBody text={row.preview} live={!row.frozen} />
           </div>
         )}

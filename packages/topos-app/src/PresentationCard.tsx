@@ -106,11 +106,13 @@ function Block(props: { block: PresentationBlock }) {
 function TextBlock(props: { text: string; format: 'markdown' | 'plain' }) {
   if (props.format === 'markdown') {
     return (
+      // 桌面壳整页禁选，这里是模型写出来的正文，得让用户抄得走。
       <div
         className={processStyles.detailBody}
         data-presentation-block="text"
         data-process-detail="markdown"
         data-md="true"
+        data-selectable
       >
         <MarkdownBody text={props.text} live={false} />
       </div>
@@ -121,6 +123,7 @@ function TextBlock(props: { text: string; format: 'markdown' | 'plain' }) {
       className={processStyles.detailBody}
       data-presentation-block="text"
       data-process-detail="plain"
+      data-selectable
     >
       {props.text}
     </div>

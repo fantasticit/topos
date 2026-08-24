@@ -128,7 +128,8 @@ function MemberCard(props: { member: TeamMemberRow }) {
        * 挤进去会把这张窄卡的横向空间吃光（`roleAsideOf` 那条去重正是为了省它）。
        */}
       {reason === undefined ? null : (
-        <p className={styles.reason} data-member-reason="">
+        // 桌面壳整页禁选，这一句失败原因是用户去搜索、去贴进 issue 的那句原文。
+        <p className={styles.reason} data-member-reason="" data-selectable>
           {reason}
         </p>
       )}
@@ -139,7 +140,8 @@ function MemberCard(props: { member: TeamMemberRow }) {
        *
        * `live` 跟着状态走：还在跑的那位正一个字一个字往外吐，收尾了的就是定稿。
        */}
-      <div className={styles.content}>
+      {/* 桌面壳整页禁选，主理人的结论正是这块黑板存在的意义，得让用户抄得走。 */}
+      <div className={styles.content} data-selectable>
         <MarkdownBody text={member.task} live={member.status === 'running'} />
       </div>
     </article>
@@ -189,7 +191,8 @@ function EntryGroup(props: {
             </span>
           </p>
           {/* 留言与成员结论同源，同样是 markdown；写下的留言不会再变，`live` 恒假。 */}
-          <div className={styles.content}>
+          {/* 桌面壳整页禁选，黑板上的留言正是这块板存在的意义，得让用户抄得走。 */}
+          <div className={styles.content} data-selectable>
             <MarkdownBody text={entry.content} live={false} />
           </div>
         </article>

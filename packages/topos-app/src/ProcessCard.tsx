@@ -202,7 +202,8 @@ function FailureReason(props: { row: GuiRow }): ReactNode {
     return null;
   }
   return (
-    <div className={styles.detailBody} data-process-detail="reason">
+    // 桌面壳整页禁选，而这一块常是用户去搜索、去贴进 issue 的那句报错原文。
+    <div className={styles.detailBody} data-process-detail="reason" data-selectable>
       {reason}
     </div>
   );
@@ -234,15 +235,21 @@ function ProcessDetail(props: { row: GuiRow }): ReactNode {
    */
   const args = (row.preview ?? '') === '' && (row.argsText ?? '') !== '';
   if (args || row.detailKind === 'plain' || toolDetailKindOf(row.name) === 'plain') {
+    // 桌面壳整页禁选，这里常是工具入参 / 原始输出（路径、报错），一样得抄得走。
     return (
-      <div className={styles.detailBody} data-process-detail="plain">
+      <div className={styles.detailBody} data-process-detail="plain" data-selectable>
         {body}
       </div>
     );
   }
   const live = !row.frozen;
   return (
-    <div className={styles.detailBody} data-process-detail="markdown" data-md="true">
+    <div
+      className={styles.detailBody}
+      data-process-detail="markdown"
+      data-md="true"
+      data-selectable
+    >
       <MarkdownBody text={body} live={live} />
     </div>
   );

@@ -191,7 +191,12 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
     >
-      <div className={styles.userBubble}>
+      {/*
+       * **`data-selectable` 是这条气泡能被划选复制的唯一原因。** 桌面壳把整页
+       * `user-select: none`（`native-chrome.css`），只在这个属性圈住的地方放开——
+       * 用户自己打的这几句话正是他最想原样复制走的内容之一。
+       */}
+      <div className={styles.userBubble} data-selectable>
         <UserMessage
           text={row.text ?? row.preview ?? ''}
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
@@ -485,6 +490,7 @@ function AssistantText(props: { row: GuiRow }) {
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
       data-md="true"
+      data-selectable
       data-stream={live ? 'live' : 'static'}
     >
       <MarkdownBody text={row.text ?? ''} live={live} animating={live && Boolean(row.text)} />
