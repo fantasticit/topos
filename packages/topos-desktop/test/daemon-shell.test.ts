@@ -76,7 +76,20 @@ function hostMessages(): Record<string, string> {
   const close = bootstrapSource.indexOf('\n};', open);
   expect([at, open, close].every((one) => one > 0)).toBe(true);
   const literal = bootstrapSource.slice(open, close + 2);
-  return Function(`return ${literal}`)() as Record<string, string>;
+  /*
+   * **把那份字面量引到的常量喂进去。**
+   *
+   * 那几句话里有一处要插产品名（`${BRAND_NAME}`）——品牌名在宿主包里只有一处出处，
+   * 而这条用例是把源码抠出来当代码跑，作用域里自然没有它。不喂的话它会炸在
+   * `BRAND_NAME is not defined` 上，而那与"两边文案一致不一致"毫无关系。
+   *
+   * 值从**那个包自己的常量**读，不写死：写死的话改名那天这条会红在一个假理由上。
+   */
+  const brand = /BRAND_NAME = '([^']+)'/.exec(
+    readFileSync(path.join(hostRoot, 'src/brand.ts'), 'utf8'),
+  )?.[1];
+  expect(brand).toBeTypeOf('string');
+  return Function('BRAND_NAME', `return ${literal}`)(brand) as Record<string, string>;
 }
 
 /** Rust 里那三条单行字面量常量。 */
