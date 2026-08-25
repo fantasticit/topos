@@ -4,8 +4,11 @@
  * ## 为什么这条动效值得一个用例
  *
  * 它不是装饰：一屏名册里「谁还在干活」此前只靠左边那条 2px 色带说，而那条带子
- * 与「已完成」的灰带只差一个颜色——扫一眼分不出来。绕圈的彩带是唯一一眼看得见
- * 的"这里还在动"。
+ * 与「已完成」的灰带只差一个颜色——扫一眼分不出来。彩带是唯一一个**非文字、扫一眼
+ * 就到**的运行记号。
+ *
+ * **不是唯一的状态记号**，这一条别说过头：话题徽标按状态分档、徽标里的字也不一样
+ * （「运行中」/「已完成」/「失败」）。彩带解决的是"没人逐张去读徽标"。
  *
  * ## 判据落在结构上，不落在 CSS
  *
@@ -14,11 +17,17 @@
  * 才挂这条带子，其余状态一张都不挂。挂错了的后果是用户以为一个已经收尾的成员
  * 还在跑。
  *
- * ## 静态色带不许被它取代
+ * ## 那条静态左色带已经撤掉了
  *
- * `prefers-reduced-motion` 下动画会被关掉（`team-board.module.css` 里有那一档）。
- * 那时若"在跑"这个事实只由动画表达，它就随动画一起消失了。所以左边那条色带留着
- * ——彩带是增强，不是唯一信源。这条同样钉住。
+ * 它当初留着的理由是「`prefers-reduced-motion` 下动画被关掉，那时'在跑'这个事实
+ * 只由动画表达，会随动画一起消失」。**这个理由不成立**：那一档只停动画、从不撤
+ * 彩带（`team-board.module.css` 末尾那段），带子仍在。留着它的实际效果是左侧叠出
+ * 两条并排的带子——彩带画在边框内沿，那条 2px 画在外面。
+ *
+ * **状态标记本身不在这份文件里钉**：`data-member-status` 由 `team-board-card.test.ts`
+ * 连同三档状态一起守着，在这里再断言一遍杀不掉任何它杀不掉的变异（实测：删掉
+ * `TeamBoard.tsx` 那个属性，红的是那份文件里的两条）。这份文件独占的判据只有两条
+ * ——彩带挂在谁身上、以及它对读屏隐藏。
  */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -79,15 +88,5 @@ describe('运行中的成员卡带一条流转的彩带', () => {
     expect(cardOf('跑着的')?.querySelector('[data-member-flow]')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
-  });
-
-  /**
-   * **静态色带仍在**：`data-member-status` 是样式挂色带的判据，也是
-   * `prefers-reduced-motion` 关掉动画之后"这里还在跑"唯一剩下的信源。
-   */
-  it('running 那张仍带着状态标记，动画不是唯一信源', () => {
-    render(<TranscriptPane transcript={board([memberRow('跑着的', 'running')])} session={IDLE} />);
-
-    expect(cardOf('跑着的')?.getAttribute('data-member-status')).toBe('running');
   });
 });
