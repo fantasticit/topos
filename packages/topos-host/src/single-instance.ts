@@ -51,6 +51,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, realpathSync } from 'node:fs';
 import { createConnection, createServer, type Server, type Socket } from 'node:net';
 import path from 'node:path';
+import { BRAND_NAME } from './brand.js';
 
 /**
  * 锁端口的取值区间：`[LOCK_PORT_BASE, LOCK_PORT_BASE + LOCK_PORT_SPAN)`，即
@@ -411,7 +412,8 @@ export function singleInstanceBusyMessage(busy: SingleInstanceBusy): string {
   const port = String(busy.port);
   if (busy.holder.kind !== 'daemon') {
     return (
-      `Topos 后台服务未能启动：本机端口 ${port} 已被其他程序占用，因此无法确认当前是否已有一个后台服务在运行。` +
+      `${BRAND_NAME} 后台服务未能启动：本机端口 ${port} 已被其他程序占用，` +
+      '因此无法确认当前是否已有一个后台服务在运行。' +
       '后台服务用这个端口保证同一个数据根目录只运行一个实例，占不到它就无法安全启动——' +
       '两个实例同时运行时，应用只连得上其中一个，另一个会在后台继续执行定时任务并消耗配额。' +
       `请结束占用本机端口 ${port} 的程序后重试；若无法确定是哪个程序，重新启动计算机也可以释放该端口。` +
@@ -421,14 +423,15 @@ export function singleInstanceBusyMessage(busy: SingleInstanceBusy): string {
   const pid = String(busy.holder.pid);
   if (busy.holder.home === busy.home) {
     return (
-      `Topos 后台服务未能启动：本机上已有一个后台服务正在使用同一个数据根目录运行（进程号 ${pid}）。` +
+      `${BRAND_NAME} 后台服务未能启动：本机上已有一个后台服务正在使用同一个数据根目录运行` +
+      `（进程号 ${pid}）。` +
       '同一个数据根目录在同一时刻只允许运行一个后台服务，否则两个服务会各自写入连接信息并互相覆盖，' +
       '应用最终只连得上其中一个，另一个会在后台继续执行定时任务并消耗配额。' +
       '若需要重新启动，请先执行 topos daemon stop 停止正在运行的那一个，再重新启动。'
     );
   }
   return (
-    `Topos 后台服务未能启动：本机端口 ${port} 已被另一个 Topos 后台服务占用，` +
+    `${BRAND_NAME} 后台服务未能启动：本机端口 ${port} 已被另一个 ${BRAND_NAME} 后台服务占用，` +
     `它使用的数据根目录是 ${busy.holder.home}（进程号 ${pid}），而本次要启动的是 ${busy.home}。` +
     '该端口由数据根目录的路径推导得出，两个不同的数据根目录在极少数情况下会推导出同一个端口。' +
     `请把环境变量 TOPOS_HOME 设为 ${busy.holder.home} 后执行 topos daemon stop 停止那个后台服务，` +

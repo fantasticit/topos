@@ -32,7 +32,7 @@ import { APP_VERSION } from './version.js';
 import { MentionText } from './MentionText.js';
 import nav from './nav-item.module.css';
 import styles from './app-sidebar.module.css';
-import { BRAND_NAME } from './brand.js';
+import { BrandLockup } from './BrandLockup.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   library: Library,
@@ -129,11 +129,7 @@ export function AppSidebar(props: {
               />
             )}
           </div>
-          {collapsed ? null : (
-            <div className={styles.brand} data-sidebar-brand="true" data-app-version={APP_VERSION}>
-              {BRAND_NAME} {APP_VERSION}
-            </div>
-          )}
+          {collapsed ? null : <BrandLockup version={APP_VERSION} />}
           {collapsed || !searchOpen ? null : (
             <Input
               allowClear

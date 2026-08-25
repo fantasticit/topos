@@ -292,7 +292,17 @@ async fn pick_file(app: AppHandle) -> Result<Option<String>, String> {
 /// 给出的答案。
 #[tauri::command]
 async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
-  let lowered = url.trim().to_ascii_lowercase();
+  /*
+   * **校验哪个字符串，就把哪个交出去。**
+   *
+   * 此前校验的是 `url.trim()`、交出去的是原样的 `url`——`str::trim` 按 Unicode
+   * White_Space 剥离，于是 `"\u{a0}https://x"` 过了闸之后送下去的是带前导 NBSP 的
+   * 那一份。今天三个平台的处置都只是"打不开"，推不成一次提权；但一道安全闸不该留
+   * 这种形状：下一个人换掉 opener 实现或加一个协议时，这条缝的后果就不由今天的
+   * 分析背书了。
+   */
+  let target = url.trim();
+  let lowered = target.to_ascii_lowercase();
   if !OPENABLE_SCHEMES.iter().any(|scheme| lowered.starts_with(scheme)) {
     // **说得出是哪一条不合格**：这句话会原样进用户的错误提示。
     return Err(format!(
@@ -300,7 +310,7 @@ async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     ));
   }
   tauri_plugin_opener::OpenerExt::opener(&app)
-    .open_url(url, None::<&str>)
+    .open_url(target, None::<&str>)
     .map_err(|error| format!("链接未能打开：{error}"))
 }
 

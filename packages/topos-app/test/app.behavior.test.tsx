@@ -986,11 +986,11 @@ describe('壳布局', () => {
   it('折栏后品牌与用户字撤掉，导航仍是可点的图标', async () => {
     const user = userEvent.setup();
     render(<App />);
-    expect(document.querySelector('[data-sidebar-brand]')).not.toBeNull();
+    expect(document.querySelector('[data-brand-lockup]')).not.toBeNull();
     expect(document.querySelector('[data-local-user]')).not.toBeNull();
     await user.click(document.querySelector('[data-collapse-sidebar]')!);
     expect(document.querySelector('[data-sidebar]')?.getAttribute('data-collapsed')).toBe('true');
-    expect(document.querySelector('[data-sidebar-brand]')).toBeNull();
+    expect(document.querySelector('[data-brand-lockup]')).toBeNull();
     expect(document.querySelector('[data-local-user]')).toBeNull();
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="new"]')?.getAttribute('aria-label')).toBe('新建任务');

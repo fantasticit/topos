@@ -56,12 +56,22 @@ export async function openExternalLink(globals: OpenLinkGlobals, url: string): P
   }
   try {
     await invoke(OPEN_EXTERNAL_COMMAND, { url });
-  } catch {
+  } catch (error) {
     /*
-     * **咽掉，但仍然算接管**。壳那句拒绝的话今天没有落点——转录里的链接不属于任何
-     * 一次运行，`lastError` 那一格是提交失败用的。留一条控制台噪音比把一次点击
-     * 变成一次报错弹窗好；而"点了没反应"这件事，与协议不在白名单里是同一个结论。
+     * **挡下来的那一下必须留下线索。**
+     *
+     * 这里此前是个光秃秃的 `catch {}`，注释还写着"留一条控制台噪音"——而那条噪音
+     * 根本不存在：被 `await` 捕获的 rejection 不会自己打印。于是壳那句写成三段式的
+     * 拒绝文案（`lib.rs` 的 `open_external`）进不了任何地方：不是提示、不是控制台、
+     * 不是日志。用户点一个非白名单链接，**毫无反应、零线索**——与这一整块要根除的
+     * 症状逐字相同，只是这次是我们自己盖住的。
+     *
+     * 仍然不弹窗、不派全局错误：转录里的链接不属于任何一次运行，而一次点击不该
+     * 升级成一条打断当前工作的报错。控制台是这条链上唯一既留得住原话、又不抢
+     * 用户注意力的地方。
      */
+    // eslint-disable-next-line no-console -- 见上：这是这条拒绝唯一的落点。
+    console.warn('[open-link]', error instanceof Error ? error.message : String(error));
     return true;
   }
   return true;

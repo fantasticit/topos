@@ -272,6 +272,18 @@ describe('装配在飞时点停用', () => {
         await Promise.all([approving, revoking]);
 
         expect(await toolNamesOf(host, transport, 's1')).not.toContain('acme_search');
+        /*
+         * **账本那一面也得断言。**
+         *
+         * 只看工具表的话，这条用例对「撤账本排进队列」那一半没有区分力——把
+         * `await revokeLedger()` 挪回 `enqueue` 之外，它照样绿（实测）。而那正是
+         * 这次要堵的第二种失效：`gate` 已经拿到 `true`，紧接着
+         * `plugin/loader.ts` 的 `trust.approve(record)` 把记录写回账本，于是
+         * **进程里摘干净了、账本却说 trusted，重启之后它照常载入**。
+         */
+        expect((await listKernel(host)).plugins[0]).toEqual(
+          expect.objectContaining({ state: 'unknown', loaded: false }),
+        );
       },
       {
         transport,

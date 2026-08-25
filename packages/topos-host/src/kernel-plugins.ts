@@ -55,6 +55,7 @@ import {
 
 import { builtinExpertPackages } from '@topos/experts';
 
+import { BRAND_NAME } from './brand.js';
 import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
 import { hostPromptDirs } from './user-prompt.js';
 import type { ToposHost } from './host.js';
@@ -118,7 +119,7 @@ function openWorkspaceDirsOf(
 function promptDeferredReason(pluginId: string): string {
   return (
     `插件「${pluginId}」提供的提示词尚未生效：提示词在工作区打开时一次性载入，` +
-    '而当前工作区在该插件启用之前就已打开。请重新启动 GoodJob，' +
+    `而当前工作区在该插件启用之前就已打开。请重新启动 ${BRAND_NAME}，` +
     '重启后该插件提供的提示词将随工作区一同载入。'
   );
 }
@@ -690,6 +691,10 @@ export function reloadKernelPlugins(host: ToposHost): Promise<readonly KernelPlu
  * 不只是摘贡献。只清 `staged` 挡不住第二条：那只堵到 `confirm` 被调用之前那一段，
  * 一旦 `gate` 已经拿到 `true`，紧接着的 `trust.approve(record)` 照样把记录写回去。
  * 两件事一起排进队列之后，那一轮装配要么整个在撤销之前、要么整个在之后。
+ *
+ * **这一条由用例守着**：`test/kernel-revoke.test.ts` 的「撤销不会被那一轮装配把工具
+ * 写回去」——它把门停在 `confirm` 返回 `true` 之后，同时断言工具表**与账本**两面。
+ * 少了账本那半个断言就没有区分力（把 `revokeLedger` 挪出队列，只看工具表照样绿）。
  */
 export function revokeKernelPluginContributions(
   host: ToposHost,

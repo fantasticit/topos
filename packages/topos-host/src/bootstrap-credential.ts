@@ -70,6 +70,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 
 import { writeDaemonEndpoint } from './daemon-endpoint.js';
 import { mintToken, tokensEqual } from './token.js';
+import { BRAND_NAME } from './brand.js';
 
 /** 兑换被拒的四种原因。**四种要分得开**——它们对用户意味着完全不同的下一步。 */
 export type BootstrapDenial = 'absent' | 'consumed' | 'mismatch' | 'occupied';
@@ -288,7 +289,7 @@ const FAILURE_MESSAGES: Readonly<Record<BootstrapFailure, string>> = {
     '后台服务已重新签发一份。请退出并重新打开应用；若您怀疑是后者，请改用「重新启动后台服务」，它会同时作废已经发出去的凭证。',
   occupied:
     '应用无法连接到后台服务：后台服务当前已有一个客户端在连接，本版本一次只支持一个客户端。' +
-    '请先关闭正在使用它的那个 Topos 窗口，再重试本次连接。',
+    `请先关闭正在使用它的那个 ${BRAND_NAME} 窗口，再重试本次连接。`,
   /*
    * **这一档说的是"我们这边出事了"，不是"你的凭证不对"。**
    *
