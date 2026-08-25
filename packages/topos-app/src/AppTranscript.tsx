@@ -41,6 +41,7 @@ import {
   type TranscriptState,
 } from './transcript-model.js';
 import styles from './app-transcript.module.css';
+import { BRAND_NAME } from './brand.js';
 
 /**
  * 一屏最多渲染多少行。
@@ -237,7 +238,7 @@ function AssistantTurn(props: {
         </span>
         <div className={styles.meta}>
           <span className={styles.name} data-assistant-name="true">
-            Topos
+            {BRAND_NAME}
           </span>
           <div className={styles.statusLine} data-assistant-status-line="true">
             <span className={styles.status} data-assistant-status={props.phase}>

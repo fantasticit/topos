@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Button } from 'antd';
 
 import styles from './app-shell.module.css';
+import { BRAND_NAME } from './brand.js';
 
 /** 被别端握着时宿主给的码。界面靠它决定摆不摆接管入口——不靠匹配中文。 */
 export const SESSION_LOCKED_CODE = 'SESSION_LOCKED';
@@ -37,7 +38,7 @@ export function SubmitError(props: SubmitErrorProps) {
       data-host-error="true"
       {...(locked ? { 'data-session-locked': 'true' } : {})}
       // antd 6 把 `message` 废弃成了 `title`（跑测试时它每次都在刷弃用警告）。
-      title={locked ? '该会话已在另一个 Topos 窗口中打开。' : props.message}
+      title={locked ? `该会话已在另一个 ${BRAND_NAME} 窗口中打开。` : props.message}
       description={locked ? <LockedDetail message={props.message} /> : undefined}
       {...(locked && props.onTakeover !== undefined
         ? { action: <TakeoverButton key={props.message} onTakeover={props.onTakeover} /> }

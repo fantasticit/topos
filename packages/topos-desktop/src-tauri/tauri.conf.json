@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Topos",
+  "productName": "GoodJob",
   "version": "0.0.1",
   "identifier": "dev.topos.desktop",
   "build": {
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Topos",
+        "title": "GoodJob",
         "width": 1280,
         "height": 800,
         "titleBarStyle": "Overlay",

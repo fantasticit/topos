@@ -6,6 +6,7 @@ import { capabilityBlockLabelOf } from './capability-commands.js';
 import type { CapabilityModelBinding, CapabilityRow, ListedModel } from './live-state.js';
 import grid from './app-panes.module.css';
 import styles from './capability-pane.module.css';
+import { BRAND_NAME } from './brand.js';
 
 /**
  * **能力块**那一组。与运行时装进来的内核级插件（`KernelPluginPane.tsx`）分开画。
@@ -59,7 +60,7 @@ export function CapabilityPane(props: {
           能力
         </span>
         <span className={styles.groupHint}>
-          随 Topos 一同发布，缺省全部启用；更改在下一次运行时生效
+          随 {BRAND_NAME} 一同发布，缺省全部启用；更改在下一次运行时生效
         </span>
       </header>
       <div className={styles.grid}>

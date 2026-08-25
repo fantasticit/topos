@@ -20,6 +20,7 @@ import { SummonCatalogPane } from './SummonCatalog.js';
 import type { SummonPort } from './use-summon.js';
 import type { SummonCard, SummonRef } from './summon-catalog.js';
 import styles from './app-panes.module.css';
+import { BRAND_NAME } from './brand.js';
 
 /**
  * 起始页。**填过称呼就用它打招呼**——引导页问的那一句，用户在这里第一次看到回报；
@@ -30,7 +31,7 @@ export function Launchpad(props: { userName?: string | undefined }) {
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
       <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
-        {name === '' ? 'Topos' : `${name}，今天做点什么？`}
+        {name === '' ? BRAND_NAME : `${name}，今天做点什么？`}
       </h1>
     </section>
   );

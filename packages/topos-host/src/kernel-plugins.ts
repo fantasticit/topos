@@ -118,7 +118,7 @@ function openWorkspaceDirsOf(
 function promptDeferredReason(pluginId: string): string {
   return (
     `插件「${pluginId}」提供的提示词尚未生效：提示词在工作区打开时一次性载入，` +
-    '而当前工作区在该插件启用之前就已打开。请重新启动 Topos，' +
+    '而当前工作区在该插件启用之前就已打开。请重新启动 GoodJob，' +
     '重启后该插件提供的提示词将随工作区一同载入。'
   );
 }

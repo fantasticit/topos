@@ -8,7 +8,19 @@
  * `pick_file` 与 `pick_path` 是同一类：**系统文件对话框**，回一条路径。技能安装
  * 本身仍然走 sidecar 的 `skill.install-dir`——壳只负责"用户挑了哪个文件"，
  * 挑完做什么它一个字都不知道。
+ *
+ * `open_external` 同样不是领域 API：它把一条 URL 交给系统的默认处理器，**壳不知道
+ * 那个地址是什么、也不知道它从哪来**。它存在是因为 webview 里 `target="_blank"`
+ * 无处可去（转录里的链接点了没反应）。这条命令自带一道白名单闸
+ * （`lib.rs` 的 `OPENABLE_SCHEMES`，只放行 http / https / mailto），
+ * 而闸在 Rust 侧——那些地址是模型写的，页面上又跑着与本应用同权限的插件 UI。
  */
-export const INVOKE_ALLOWLIST = ['pick_path', 'pick_file', 'check_update', 'mint_ticket'] as const;
+export const INVOKE_ALLOWLIST = [
+  'pick_path',
+  'pick_file',
+  'check_update',
+  'mint_ticket',
+  'open_external',
+] as const;
 
 export const PACKAGES = ['macos-arm64', 'macos-x64', 'windows-x64', 'linux-x64'] as const;

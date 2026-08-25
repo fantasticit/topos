@@ -11,6 +11,7 @@ import type {
 } from './kernel-plugin-commands.js';
 import type { RejectedSlashCommand } from './plugin-slash-commands.js';
 import styles from './kernel-plugin-pane.module.css';
+import { BRAND_NAME } from './brand.js';
 
 /**
  * **内核级插件的授信这一屏**（D7 在桌面上的落点）。
@@ -436,7 +437,8 @@ function RevokeOutcome(props: { pluginId: string; revoked?: KernelPluginRevocati
       </span>
       {revoked.restartRequired ? (
         <span className={styles.warnLine} data-kernel-revoked-restart="">
-          它已载入的代码无法从当前进程中卸载。请重新启动 Topos，以彻底清除本次会话中它已产生的影响。
+          它已载入的代码无法从当前进程中卸载。请重新启动 {BRAND_NAME}
+          ，以彻底清除本次会话中它已产生的影响。
         </span>
       ) : null}
     </div>
@@ -554,7 +556,7 @@ function RevokeConfirm(props: {
       {plugin.loaded ? (
         <span className={styles.warnLine} data-kernel-revoke-restart="">
           该插件已载入的代码无法从当前进程中卸载，它提供的提示词对已打开的工作区也仍然有效。
-          请重新启动 Topos，以彻底清除本次会话中它已产生的影响。
+          请重新启动 {BRAND_NAME}，以彻底清除本次会话中它已产生的影响。
         </span>
       ) : null}
       <div className={styles.warnActions}>
