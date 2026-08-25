@@ -1,4 +1,9 @@
-import { decodeClientFrame, decodeServerFrame, encodeFrame } from '@topos/core/protocol';
+import {
+  decodeClientFrame,
+  decodeServerFrame,
+  encodeFrame,
+  wireFrameOf,
+} from '@topos/core/protocol';
 
 import type { AgentEnvelope, SessionPhase } from './types.js';
 
@@ -29,8 +34,19 @@ export function parseEnvelope(raw: unknown): AgentEnvelope {
   throw new Error('无法识别的 agent 信封。');
 }
 
+/**
+ * 把一个信封编码成一行 JSON。
+ *
+ * **它也要过 {@link wireEnvelope}**，尽管今天生产代码里一个调用者都没有（agent 通道
+ * 自己 `JSON.stringify`，见 `listen.ts`）。理由不是"以防万一"：这个函数是**导出的**，
+ * 名字就叫「编码信封」，下一个要在别处发信封的人第一反应就是伸手拿它——那时逃生舱
+ * 那条缺陷会原样回来，而守着出口的那份用例（`wire-escape-hatch.test.ts`）一条都不会
+ * 红，因为它守的是 `deliverEnvelope` 那条路。
+ *
+ * 一个不过滤的编码函数摆在这里，就是给同一个坑留的第二个入口。
+ */
 export function encodeEnvelope(envelope: AgentEnvelope): string {
-  return JSON.stringify(envelope);
+  return JSON.stringify(wireEnvelope(envelope));
 }
 
 export function decodeInnerClientFrame(frame: unknown): ReturnType<typeof decodeClientFrame> {
@@ -80,8 +96,36 @@ export function deliverEnvelope(
   envelope: AgentEnvelope,
 ): void {
   try {
-    listener(envelope);
+    listener(wireEnvelope(envelope));
   } catch (error: unknown) {
     process.stderr.write(`[topos-host] 监听器抛错：${String(error)}\n`);
   }
+}
+
+/**
+ * 交出去之前把帧换成**线上形状**（`wireFrameOf`）。
+ *
+ * ## 为什么落在这里
+ *
+ * 这是本进程**唯一**的信封出口：广播、`attach` 补发、历史回放三条路都经过它。而
+ * `toWireFrame` 那一步此前只长在 `encodeFrame` 里，桌面这条路一次都没走到——信封是
+ * 整个交给 `JSON.stringify` 的（`encodeEnvelope`，以及 `listen.ts` 的 agent 通道），
+ * 帧只是它里面的一个字段。
+ *
+ * 后果不是"少一层规范化"：插件用 `extensionDisplayEvent` 造的事件带着
+ * `type: '$unknown'` 上线，对端不认识它于是**又包一层**，真正的类型与那份呈现描述
+ * 被埋进内层 payload。用户看到的是「⚠ $unknown $unknown」，而 `PresentationCard`
+ * 在桌面端从来没有生效过——任务清单、记忆、生图那几块画得最用心的卡片全是这两个词。
+ *
+ * ## 为什么不是在 `emitFrame` 里做
+ *
+ * 那样内存帧表里存的仍是逃生舱形态，`attach` 补发时得再想着换一次——而"另一处也要
+ * 记得做"正是这个缺陷的成因。放在唯一出口上，新加一条投递路径不必知道这件事。
+ */
+function wireEnvelope(envelope: AgentEnvelope): AgentEnvelope {
+  if (envelope.type !== 'frame') {
+    return envelope;
+  }
+  const wire = wireFrameOf(envelope.frame);
+  return wire === envelope.frame ? envelope : { ...envelope, frame: wire };
 }
