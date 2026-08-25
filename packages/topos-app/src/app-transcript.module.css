@@ -336,7 +336,12 @@
  */
 .noticeLine {
   display: flex;
-  align-items: center;
+  /*
+   * **顶对齐，不是居中。** 认不出的事件会把自己的本体摆进正文（`transcript-foreign.ts`），
+   * 那是多行的；居中对齐会让图标飘到一段文字的中间去。单行那些靠 `.noticeIcon` 的
+   * 上边距补回视觉居中。
+   */
+  align-items: flex-start;
   gap: 8px;
   /* 左内边距比过程行多 1px：那一行的折叠头是 antd 按钮，还带一圈 1px 的透明边框。 */
   padding: 2px 4px 2px 5px;
@@ -348,6 +353,12 @@
 .noticeIcon {
   display: inline-flex;
   flex-shrink: 0;
+  /*
+   * 与**首行文字**居中对齐。行高（1.5 × `--fs-xs`）比这枚 14px 的图标高一点，
+   * 补上差值的一半。写成 `calc` 而不是一个像素数：字号是 token，硬编码的话
+   * 换一次排版尺寸这里就悄悄错位。
+   */
+  margin-top: calc((var(--fs-xs) * 1.5 - 14px) / 2);
   align-items: center;
   justify-content: center;
   width: 14px;
@@ -370,6 +381,12 @@
 .noticeText {
   min-width: 0;
   overflow-wrap: anywhere;
+  /*
+   * **换行要留住。** 认不出的事件把「那句话 / 类型名 / 本体」分三段摆进正文，
+   * 段与段之间靠换行分开。HTML 默认把换行折成一个空格——不写这一条，那三段会挤成
+   * 一坨没有任何断点的长文字，而这一行存在的全部意义就是让人一眼看出哪段是什么。
+   */
+  white-space: pre-wrap;
 }
 
 /* 码给排障用，压得比正文更淡：它不是给用户读的那一句。 */

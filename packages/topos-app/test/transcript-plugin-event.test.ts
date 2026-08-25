@@ -63,7 +63,19 @@ describe('插件事件进转录', () => {
       pluginFrame(1, { type: 'acme-indexer.finished', message: '索引重建完毕' }),
     );
     expect(surfaceRows(state.rows)).toHaveLength(1);
-    expect(surfaceRows(state.rows)[0]?.text).toBe('索引重建完毕');
+    /*
+     * **那句话在最前面，但它不再是正文的全部。**
+     *
+     * 判据从"等于"改成"以它开头"，原因是**正文的构成变了**：认不出的事件现在把
+     * 本体一并摆出来（`transcript-foreign.ts` 的 `textOf`），好让「无法 debug」那类
+     * 现场至少留下点线索。守的还是同一件事——插件写给人看的那句话到没到屏幕上、
+     * 在不在最前面——只是不再顺带禁止后面跟着别的东西。
+     *
+     * **这份文件与那条「带着逃生舱的壳上线」的缺陷无关**，别把两件事读成一件：
+     * 它整个在解码器的下游（`pluginFrame` 自己调 `parseServerFrame`），而界面收到
+     * 逃生舱形态本来就是解码器该干的事，修好之后一个字都没变。
+     */
+    expect(surfaceRows(state.rows)[0]?.text?.startsWith('索引重建完毕')).toBe(true);
   });
 
   /**

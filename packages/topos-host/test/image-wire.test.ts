@@ -282,7 +282,16 @@ async function drawOnce(): Promise<DrawnRun> {
           return;
         }
         const frame = envelope.frame as { kind?: string; event?: Record<string, unknown> };
-        if (frame.kind === 'event' && frame.event?.unknownType === IMAGE_GENERATED_EVENT_TYPE) {
+        /*
+         * **按它自己声明的类型找，不按逃生舱那个壳找。**
+         *
+         * 这里从前认的是 `event.unknownType === ...`，也就是**逃生舱形态**——而那是
+         * 一个缺陷：插件事件本该在出口处换回自己的线上形状（`envelope.ts` 的
+         * `wireEnvelope`），带着壳出去的后果是对端解码时再包一层，界面画出
+         * 「⚠ $unknown $unknown」。这条用例当时把那个形态一起钉住了，于是它既证明
+         * 不了卡片发得对，还会在真正修好的那天变红。
+         */
+        if (frame.kind === 'event' && frame.event?.type === IMAGE_GENERATED_EVENT_TYPE) {
           cards.push(frame.event);
         }
       };
@@ -319,7 +328,8 @@ describe('真机形态：用户配好生图，模型画一张，转录里看得�
     const run = await drawOnce();
 
     expect(run.cards).toHaveLength(1);
-    const payload = run.cards[0]?.payload as Record<string, unknown>;
+    // 呈现描述在**顶层**：线上形状就是插件自己造的那个对象，没有第二层壳。
+    const payload = run.cards[0] as Record<string, unknown>;
     const display = payload[PRESENTATION_FIELD] as Record<string, unknown>;
     const blocks = display.blocks as readonly Record<string, unknown>[];
     const rows = (blocks.find((block) => block.kind === 'fields')?.fields ?? []) as readonly {

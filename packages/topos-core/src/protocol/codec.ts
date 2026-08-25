@@ -14,8 +14,8 @@
  */
 import { isClientFrameKind, isServerFrameKind } from './frames.js';
 import type { ClientFrame, Frame, FrameDirection, ServerFrame } from './frames.js';
-import { isAgentEventType, isUnknownAgentEvent, unknownAgentEvent } from './events.js';
-import { isAgentRequestType, isUnknownAgentRequest, unknownAgentRequest } from './requests.js';
+import { isAgentEventType, unknownAgentEvent, UNKNOWN_EVENT_TYPE } from './events.js';
+import { isAgentRequestType, unknownAgentRequest, UNKNOWN_REQUEST_TYPE } from './requests.js';
 import { checkVersion } from './version.js';
 import type { VersionMismatch } from './version.js';
 
@@ -214,20 +214,86 @@ function parseWithDirection(
   return { ok: true, frame: normalizeFrame(value) };
 }
 
+/** 这个值能不能当成一个事件 / 请求：**非 null 的非数组对象**。 */
+function isBodyLike(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
- * 还原成线上形状：逃生舱分支写回它原本的载荷。
+ * 逃生舱那一层的载荷；**不该剥的一律返回 `undefined`**（原样放行）。
  *
- * 中转方（宿主转发插件发来的事件）解码后再编码，必须和收到时一模一样，
- * 否则"载荷原样保留"就只是句空话——转发一次就把未知信息磨掉了。
+ * 两条拒绝，各挡一种静默失败：
+ *
+ *  1. **载荷不是一个对象就不剥。** 剥出去的东西会成为帧的 `event` / `request`，而
+ *     解码那一侧要求它是带非空 `type` 的对象——剥一个 `undefined` 出去，对端判
+ *     `missing-field` 把**整帧**丢掉，两端都不报一个字。`presentation.ts` 的文件头
+ *     亲口描述过这种失败（「漏写这一个字段，插件发出的每一帧都会在对端消失」）。
+ *     今天的类型（`UnknownAgentEvent.payload` 必填）挡得住内部调用者，而
+ *     {@link wireFrameOf} 收 `unknown`、主动放弃了那道保护——这一条把它补回来。
+ *  2. **载荷本身也是逃生舱形状就不剥。** 那说明上游把一个已经包过的事件又包了一次，
+ *     剥掉一层只是把证据抹平、让人以为一切正常。留着它，屏幕上那行本体会把两层壳
+ *     都摆出来——那正是查这类问题唯一的线索。**顺带，这一条让 {@link wireFrameOf}
+ *     真的幂等**：剥过一次的正常载荷不再是逃生舱，双重包裹的则一层都不剥。
  */
-function toWireFrame(frame: Frame): unknown {
-  if (frame.kind === 'event' && isUnknownAgentEvent(frame.event)) {
-    return { ...frame, event: frame.event.payload };
+function escapedPayloadOf(
+  value: unknown,
+  marker: string,
+): { readonly payload: unknown } | undefined {
+  if (!isBodyLike(value) || value.type !== marker) {
+    return undefined;
   }
-  if (frame.kind === 'request' && isUnknownAgentRequest(frame.request)) {
-    return { ...frame, request: frame.request.payload };
+  const payload = value.payload;
+  if (!isBodyLike(payload) || payload.type === marker) {
+    return undefined;
+  }
+  return { payload };
+}
+
+/**
+ * 一帧的**线上形状**：逃生舱分支写回它原本的载荷，其余原样。
+ *
+ * 中转方（宿主转发插件发来的事件）解码后再编码，必须和收到时一模一样，否则"载荷原样
+ * 保留"就只是句空话——转发一次就把未知信息磨掉了。
+ *
+ * ## 为什么它是转出去的，而不是 `encodeFrame` 的私事
+ *
+ * **不是每条出口都编码成一行 JSON。** 桌面宿主把整个**信封**交给 `JSON.stringify`，
+ * 帧只是信封里的一个字段（`topos-host` 的 `envelope.ts`）——那条路上此前一次都没走到
+ * 这里。后果是插件用 `extensionDisplayEvent` 造的每一条事件都带着 `type: '$unknown'`
+ * 上线，对端不认识它于是**又包一层**，真正的类型与那份呈现描述被埋进内层 payload。
+ * 用户看到的是「⚠ $unknown $unknown」，而 `PresentationCard` 在桌面端从来没生效过。
+ *
+ * ## 收 `unknown` 是刻意的，它的代价由 {@link escapedPayloadOf} 付
+ *
+ * 调用点手里往往是一个还没断言过类型的值（信封里那个字段）。逼它先 cast 一次，只会
+ * 让每个调用点各写一次不安全的断言。不是帧的东西原样返回。
+ *
+ * 放弃类型保护是有代价的：一个 `payload` 缺失的逃生舱事件剥出去，会让**整帧**在对端
+ * 消失。那一条（连同「双重包裹不剥」）由 {@link escapedPayloadOf} 挡住。
+ *
+ * ## 幂等
+ *
+ * 过一次和过两次结果相同：剥过的正常载荷不再是逃生舱，双重包裹的一层都不剥。这一条
+ * 让"在出口处统一过一遍"成为安全的做法——哪怕某条路上它已经被编码过了。
+ */
+export function wireFrameOf(frame: unknown): unknown {
+  if (typeof frame !== 'object' || frame === null) {
+    return frame;
+  }
+  const value = frame as { kind?: unknown; event?: unknown; request?: unknown };
+  if (value.kind === 'event') {
+    const escaped = escapedPayloadOf(value.event, UNKNOWN_EVENT_TYPE);
+    return escaped === undefined ? frame : { ...value, event: escaped.payload };
+  }
+  if (value.kind === 'request') {
+    const escaped = escapedPayloadOf(value.request, UNKNOWN_REQUEST_TYPE);
+    return escaped === undefined ? frame : { ...value, request: escaped.payload };
   }
   return frame;
+}
+
+function toWireFrame(frame: Frame): unknown {
+  return wireFrameOf(frame);
 }
 
 /** 编码成单行 JSON。传输层负责加分隔符（stdio 加 `\n`、SSE 加 `data: ` 前缀）。 */
