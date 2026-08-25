@@ -83,13 +83,6 @@
   color: hsl(var(--foreground) / 0.7);
 }
 
-.brand {
-  padding: 4px 10px 8px;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.04em;
-  color: hsl(var(--foreground) / 0.55);
-}
-
 .compose {
   display: flex;
   width: 100%;

@@ -87,6 +87,30 @@ describe('交给壳的那一下', () => {
 
     expect(await openExternalLink(window, 'file:///etc/passwd')).toBe(true);
   });
+
+  /**
+   * **被挡下来的那一下要留下线索。**
+   *
+   * 这里此前是个光秃秃的 `catch {}`，而注释写着"留一条控制台噪音"——那条噪音根本
+   * 不存在（被 `await` 捕获的 rejection 不会自己打印）。于是壳那句三段式拒绝进不了
+   * 任何地方，用户点非白名单链接**毫无反应、零线索**，与这一整块要根除的症状逐字
+   * 相同，只是这次是我们自己盖住的。
+   *
+   * 判据落在**有没有留下线索、原话在不在**，不落在措辞：那句话是壳写的，改它不该
+   * 让这条红；而它整个消失必须让这条红。
+   */
+  it('挡下来的那一下留得下线索，且带着壳那句原话', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    plantShell(async () => {
+      throw new Error('链接「file:///etc/passwd」未被打开：仅支持…');
+    });
+
+    await openExternalLink(window, 'file:///etc/passwd');
+
+    expect(warned).toHaveBeenCalled();
+    expect(warned.mock.calls.flat().join(' ')).toContain('未被打开');
+    warned.mockRestore();
+  });
 });
 
 describe('链接本身：点击行为与语义', () => {
