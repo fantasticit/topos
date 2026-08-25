@@ -41,6 +41,7 @@ import path from 'node:path';
 import { runtimeCriticalPaths } from '@topos/core/deploy';
 import { writeFileAtomic } from '@topos/core/extension';
 
+import type { LauncherIdentity } from './launcher-identity.js';
 import { isTokenShaped } from './token.js';
 
 /**
@@ -79,6 +80,17 @@ export interface DaemonEndpoint {
    * 这里落的只是一份供客户端读取的副本：自己往文件里塞一份是兑不过去的。
    */
   readonly bootstrap?: string | undefined;
+  /**
+   * **起这个后台服务的那份入口**（`launcher-identity.ts`）。
+   *
+   * 壳靠它判"跑着的这个是不是我这一版"：壳退出时后台服务刻意活下来，而它此前会
+   * 复用任何一个够得着的实例——换了新包，界面连的仍是旧后台服务，且没有一处说得出。
+   *
+   * **可缺省，且缺席不是异常**：上一版后台服务写的记录里没有这一栏，本进程说不出
+   * 自己是被哪一份起来的时候（`process.argv[1]` 缺席）也没有。缺席的含义是
+   * 「这一侧说不出来」，壳对此的处置是不动它。
+   */
+  readonly launcher?: LauncherIdentity | undefined;
 }
 
 /** 带着一份可兑引导凭据的记录。`live` 那一档给的就是它。 */
@@ -255,12 +267,35 @@ function parseEndpoint(raw: string): DaemonEndpoint | undefined {
   if (!wellFormed) {
     return undefined;
   }
+  const launcher = launcherOf(parsed.launcher);
   return {
     address: address as string,
     pid: pid as number,
     port: port as number,
     ...(bootstrap === undefined ? {} : { bootstrap: bootstrap as string }),
+    ...(launcher === undefined ? {} : { launcher }),
   };
+}
+
+/**
+ * 记录里那份入口身份。**这一栏坏了只丢这一栏，不丢整份记录。**
+ *
+ * 它不参与连接安全（那是地址与凭据两条的事），只用来判版本漂移。把整份记录判成
+ * 认不出，代价是一个**活着的**后台服务连不上——比"这一次判不出版本"严重得多，
+ * 而且严重的方向正好是这条改动要修的那个。
+ */
+function launcherOf(value: unknown): LauncherIdentity | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const { entry, mtimeMs, size } = value as Record<string, unknown>;
+  if (typeof entry !== 'string' || entry === '') {
+    return undefined;
+  }
+  if (!Number.isFinite(mtimeMs) || !Number.isInteger(size)) {
+    return undefined;
+  }
+  return { entry, mtimeMs: mtimeMs as number, size: size as number };
 }
 
 function parseJson(raw: string): Record<string, unknown> | undefined {

@@ -292,7 +292,23 @@ export class ToposHost {
     }
     const session = this.sessions.get(sessionId);
     if (session !== undefined) {
-      deliverEnvelope(listener, { type: 'status', sessionId, phase: session.phase });
+      /*
+       * **收尾这一条把"还等不等人答"一次说清**（`AgentEnvelope` 的 `pending`）。
+       *
+       * 上面补发的帧里可能有当初那次审批的 `request` 帧——内存帧表从不清空，而它
+       * 与一次**活着的**提问在帧上长得一模一样。客户端凭帧只能猜，猜的结果是用户
+       * 退出应用再打开之后，一条早就答过的审批又摆到面前等着点。
+       *
+       * 停着的槽在 `RequestHub` 手里，兑现了就删；所以这里给的是事实而不是推断。
+       * 位置**必须在补发之后**：客户端拿它整体替换，早于那批帧就会被随后到达的
+       * 历史帧重新塞满。
+       */
+      deliverEnvelope(listener, {
+        type: 'status',
+        sessionId,
+        phase: session.phase,
+        pending: this.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
+      });
     }
   }
 

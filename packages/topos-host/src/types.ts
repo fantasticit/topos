@@ -1,4 +1,4 @@
-import type { AutomationPreapproval } from '@topos/core';
+import type { AgentRequest, AutomationPreapproval } from '@topos/core';
 
 // 类型引用，运行期擦除——`host.ts` 反过来引本文件不会形成真的循环。
 import type { ToposHost } from './host.js';
@@ -79,6 +79,20 @@ export type AgentEnvelope =
       readonly sessionId: string;
       readonly phase: SessionPhase;
       readonly reason?: string;
+      /**
+       * 此刻**真正还停着**的那些槽。`attach` 那一条带它，广播出去的不带。
+       *
+       * 「还等不等人答」的真相只在 `RequestHub` 手里（兑现了就从 Map 里删了），
+       * 而客户端此前是用"我收到过这一帧"去猜的。猜错的方向是固定的：内存帧表
+       * 从不清空，`attach` 又把当初那次审批的 `request` 帧原样补发一遍，于是
+       * **一条早就答过的审批在重开客户端之后又摆到人面前等着点**。
+       *
+       * **缺席与空表是两件事。** 缺席的意思是"这个后台服务说不出来"（老版本），
+       * 客户端只能维持原样；空表的意思是"我确认一个都没有"，客户端据此清干净。
+       * 答过那张卡能不能从屏幕上撤下来，全看这个区别——所以它是可缺省的，
+       * 而不是"没有就给空表"。
+       */
+      readonly pending?: readonly { readonly id: string; readonly request: AgentRequest }[];
     }
   /**
    * **客户端自己的东西被改了**，现在就去重读一遍。

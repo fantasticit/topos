@@ -1,5 +1,6 @@
 import type { UiSession } from './app-state.js';
 import {
+  pendingRequestsOf,
   withoutRequest,
   type PendingRequest,
   type RequestOutcomeEntry,
@@ -23,6 +24,18 @@ export type AgentEnvelope =
       readonly sessionId: string;
       readonly phase: SessionPhase;
       readonly reason?: string;
+      /**
+       * 后台服务说：此刻**真正还停着**的就这些。`attach` 收尾那一条带它。
+       *
+       * 界面此前是猜的——"我收到过这条 `request` 帧"就当它还等着人答。而后台服务
+       * 是常驻的、内存帧表从不清空，重开界面时 `attach` 会把当初那次审批的帧原样
+       * 补一遍：**一条早就点过同意的审批于是又摆到人面前**。停着的槽在
+       * `RequestHub` 手里，兑现了就删，所以这一份是事实。
+       *
+       * **缺席不等于空表**：缺席是"这个后台服务说不出来"（老版本），那时维持原样；
+       * 空表是"我确认一个都没有"，那时清干净。
+       */
+      readonly pending?: readonly PendingRequest[];
     }
   | {
       readonly type: 'frame';
@@ -365,10 +378,38 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
       sessionId: body.sessionId,
       phase: body.phase as SessionPhase,
       ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+      /*
+       * **未决名单要过这一关，且过关时就校验。**
+       *
+       * 这个函数是**逐字段白名单重建**的：不认识的字段一律不往下传。所以每加一个
+       * 字段都得在这里补一笔——漏了的形态是宿主那半边挂上去、reducer 那半边读进来，
+       * 两头各有各的用例，中间这一关把它整个丢掉，而**全仓一条用例都不会红**。
+       *
+       * 校验走 `pendingRequestsOf` 而不是原样赋值：这条改动的全部前提就是新老混搭，
+       * 而这份名单随后要被 `withoutRequest` 与 `answerPayloadOf(request.type)` 拿去
+       * 用——半截条目会当场抛在一个与它来路毫无关系的地方。
+       *
+       * **缺席与空表的区别在这里也必须保住**：字段不在就一个键都不写（老后台服务
+       * 说不出，界面维持原样），字段在就给一份清过的表（哪怕是空的，那是"我确认一个
+       * 都没有"）。
+       */
+      ...(body.pending === undefined ? {} : { pending: pendingRequestsOf(body.pending) }),
     };
   }
   if (body.type === 'frame' && typeof body.sessionId === 'string') {
-    return { type: 'frame', sessionId: body.sessionId, frame: body.frame };
+    /*
+     * **回放标记同样要过这一关。**
+     *
+     * 它此前不在白名单上，也就是说「回放的请求帧不进未决队列」那道闸**从落地起就
+     * 没在生产里工作过**——`history-replay.ts` 每一帧都打了标记，而标记走到这里就没了。
+     * 它自己那条用例是手搓信封直接喂 reducer 的，因此一直是绿的。
+     */
+    return {
+      type: 'frame',
+      sessionId: body.sessionId,
+      frame: body.frame,
+      ...(body.replay === true ? { replay: true } : {}),
+    };
   }
   if (body.type === 'desktop' && body.change === 'appearance') {
     return { type: 'desktop', change: 'appearance' };
@@ -545,6 +586,19 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
               // 运行已经结束，提问槽在宿主那边也没人接了：留着作答卡只会让用户
               // 点关闭、选选项、打字全无反应。转录里的 RequestCard 仍在，那是记录。
               ...(ended ? { pendingRequests: [] } : {}),
+              /*
+               * **宿主报了名单就以名单为准**，压过上面那手按相位的清空，也压过帧攒出
+               * 来的那份。
+               *
+               * **今天这两者产不出冲突**，这一条如实写在这里：运行收场时
+               * `requests.dropSession()` 排在 `emitStatus(idle)` 之前（`run-driver.ts`
+               * 的 finally），所以"相位已经 ended、槽却还停着"这个组合发不出来。
+               *
+               * 那么顺序表达的是什么？**优先级**：名单是宿主查出来的事实（`RequestHub`
+               * 里还挂着几个槽），相位只是一个推断（"收场了应该就没人接了"）。哪天那条
+               * 收场时序变了——它只要有人调换两行就变——赢的应当是事实那一侧。
+               */
+              ...(envelope.pending === undefined ? {} : { pendingRequests: envelope.pending }),
             }
           : session,
       ),

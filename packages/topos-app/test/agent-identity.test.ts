@@ -216,9 +216,22 @@ describe('状态色调', () => {
   });
 
   it('未决请求与已答请求不同色——等着人点的那张必须扎眼', () => {
-    expect(requestToneOf('pending')).toBe(requestToneOf(undefined));
-    expect(requestToneOf('pending')).not.toBe(requestToneOf('answered'));
-    expect(requestToneOf('rejected')).not.toBe(requestToneOf('answered'));
-    expect(requestToneOf('cancelled')).toBe('slate');
+    expect(requestToneOf('pending', true)).toBe(requestToneOf(undefined, true));
+    expect(requestToneOf('pending', true)).not.toBe(requestToneOf('answered', true));
+    expect(requestToneOf('rejected', true)).not.toBe(requestToneOf('answered', true));
+    expect(requestToneOf('cancelled', true)).toBe('slate');
+  });
+
+  /**
+   * **状态说不出来的那张卡，颜色由"还等不等人答"定，不由状态定。**
+   *
+   * 两种来路要的颜色相反：刚到、还没入队的那一问就是等着人点的；重开客户端之后
+   * 落点丢了的那些早就结束了（当初批没批只活在上一个界面进程里）。把后者也画成
+   * 扎眼的那一档，用户会在一屏历史里看到一排喊他动手、却一张都点不动的卡片——
+   * 那正是「退出应用再打开，答过的审批又回来了」这条 bug 在颜色上的那一半。
+   */
+  it('同样答不出状态，未决的扎眼、已结束的收进中性', () => {
+    expect(requestToneOf(undefined, false)).toBe('slate');
+    expect(requestToneOf(undefined, false)).not.toBe(requestToneOf(undefined, true));
   });
 });
