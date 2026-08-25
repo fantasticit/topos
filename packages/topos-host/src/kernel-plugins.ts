@@ -666,8 +666,12 @@ export function reloadKernelPlugins(host: ToposHost): Promise<readonly KernelPlu
  *
  * ## 它必须排进那条串行队列
  *
- * `BootState` 的每一次变更都走 `enqueue`（见文件头："两条路共用一条串行队列"），
- * 这一条也不例外——而且它是**最不能例外**的那一条，因为它是一道安全闸。
+ * 装配那两条路都走 `enqueue`（见文件头："两条路共用一条串行队列"），这一条也不
+ * 例外——而且它是**最不能例外**的那一条，因为它是一道安全闸。
+ *
+ * （**不是"`BootState` 的每一次变更都走队列"**：`workspacePromptDirs` 就在队列外
+ * 同步改 `openedPromptDirs`。那一格记的是"哪个工作区带走了哪些目录"，与装配抢不到
+ * 一起；别把这条不变式说得比事实强，后来人会照着它做错判断。）
  *
  * 不排队的后果有两种，都实测得出来，且都没有任何一处会报错：
  *
@@ -677,27 +681,27 @@ export function reloadKernelPlugins(host: ToposHost): Promise<readonly KernelPlu
  *     把它加回 `state.loaded`、把拦截器注册回进程级表。**账本上已撤销，进程里
  *     全须全尾地跑着。**
  *  2. **停用被那次待兑现的许可复活。** `approveKernelPlugin` 先往 `staged` 表里
- *     放一次点头才去 reload；若 reload 在飞时对同一个包点停用，撤销删掉账本记录
- *     之后，在飞的装配走到 `confirmKernelPlugin` 仍从 `staged` 里拿到那次点头，
- *     于是账本记录又被写回去。那一半由 `kernel-trust.ts` 在撤销时清 `staged` 堵住。
+ *     放一次点头才去 reload；若 reload 在飞时对同一个包点停用，在飞的装配走到
+ *     `confirmKernelPlugin` 仍从 `staged` 里拿到那次点头，随后
+ *     `plugin/loader.ts` 的 `gate` 把账本记录写回去——撤销只生效了一半：进程里
+ *     摘干净了，账本却说它 trusted，重启之后它照常载入。
  *
- * ## 这条排队**没有用例守着**，如实记在这里
- *
- * 试过写，写不出有区分力的：两种失效都依赖「装配与撤销两条异步链的相对完成时机」，
- * 而把窗口造稳需要让撤销**赶在**装配写 `state` 之前跑完——排队的实现下 `await` 它
- * 必然死锁（它正等着那一轮装配），不排队的实现下它又未必跑得赢。写过两版，
- * 变异检验（把这行 `enqueue` 换成 `Promise.resolve`）**都杀不死**，于是删掉了，
- * 没有留一条假装守住了的用例。
- *
- * 因此这里靠的是**结构**而不是用例：`BootState` 的每一次变更都走这条队列，
- * 与文件头立的规矩一致。谁要把它改回同步直改，请连带把上面那两条失效读一遍。
+ * **撤账本因此也排在这条队列里**（`revokeLedger` 这个入参就是为它开的），
+ * 不只是摘贡献。只清 `staged` 挡不住第二条：那只堵到 `confirm` 被调用之前那一段，
+ * 一旦 `gate` 已经拿到 `true`，紧接着的 `trust.approve(record)` 照样把记录写回去。
+ * 两件事一起排进队列之后，那一轮装配要么整个在撤销之前、要么整个在之后。
  */
 export function revokeKernelPluginContributions(
   host: ToposHost,
   pluginId: string,
+  revokeLedger: () => Promise<void>,
 ): Promise<{ readonly wasLoaded: boolean; readonly hadPromptDirs: boolean }> {
   const state = stateOf(host);
-  return enqueue(state, async () => dropContributions(state, pluginId));
+  return enqueue(state, async () => {
+    // **撤账本也在队列里**：见上，只摘贡献挡不住那一轮装配把记录写回去。
+    await revokeLedger();
+    return dropContributions(state, pluginId);
+  });
 }
 
 function dropContributions(

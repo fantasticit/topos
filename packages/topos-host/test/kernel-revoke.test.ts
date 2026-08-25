@@ -212,6 +212,131 @@ describe('停用：账本与列表', () => {
   });
 });
 
+/**
+ * **两条竞态，各自一条用例。**
+ *
+ * 停用是一道安全闸，而它最坏的失效形态是「点了停用但其实没停」。两种失效都发生在
+ * 「装配在飞时点停用」这个窗口里，而窗口是**造出来的，不是等出来的**：`pluginTrust`
+ * 是 `withHost` 上的可注入接缝，把装配停在它里面，两条链的相对时机就完全可控。
+ *
+ * 第一版找错了杠杆——试图控制**撤销**那一侧的时机，于是只能赌，两版变异都杀不死。
+ * 可控的接缝在**装配**那一侧。
+ */
+function parkedGate(): {
+  readonly parked: Promise<void>;
+  readonly release: () => void;
+  readonly arrive: () => void;
+  readonly held: Promise<void>;
+} {
+  let arrive = (): void => undefined;
+  let release = (): void => undefined;
+  const parked = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { parked, release: () => release(), arrive: () => arrive(), held };
+}
+
+/** 让出几个宏任务。**只用于排布，不用于断言**——判据在最后那几行。 */
+async function letOthersRun(): Promise<void> {
+  for (let round = 0; round < 5; round += 1) {
+    // eslint-disable-next-line no-await-in-loop -- 就是要一轮一轮地让出去。
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  }
+}
+
+describe('装配在飞时点停用', () => {
+  it('撤销不会被那一轮装配把工具写回去', async () => {
+    const transport = recordingTransport();
+    const box: { host?: ToposHost } = {};
+    const gate = parkedGate();
+    await withHost(
+      async (host) => {
+        box.host = host;
+        await provisionModel(host);
+        await openWorkspace(host);
+        // 先把全量那一轮兑现掉，否则最后那次断言会另起一轮装配，把判据搅浑。
+        await toolNamesOf(host, transport, 's0');
+        const [row] = (await listKernel(host)).plugins;
+
+        const approving = call(host, 'plugin.kernel.approve', { id: 'acme', digest: row?.digest });
+        // 装配已经放行了那次点头，**还没把工具写进 state**——正是那个窗口。
+        await gate.parked;
+        const revoking = call(host, 'plugin.kernel.revoke', { id: 'acme' });
+        await letOthersRun();
+        gate.release();
+        await Promise.all([approving, revoking]);
+
+        expect(await toolNamesOf(host, transport, 's1')).not.toContain('acme_search');
+      },
+      {
+        transport,
+        seed: (home) => void plantPlugin(home, 'acme', 'acme_search'),
+        pluginTrust: async (request) => {
+          const ok = await confirmKernelPlugin(box.host as ToposHost, request);
+          if (!ok) {
+            return ok;
+          }
+          gate.arrive();
+          await gate.held;
+          return ok;
+        },
+        onPluginNotice: () => undefined,
+      },
+    );
+  });
+
+  it('撤销也不会被那一轮装配把账本记录写回去', async () => {
+    const transport = recordingTransport();
+    const box: { host?: ToposHost } = {};
+    const gate = parkedGate();
+    let asked = 0;
+    await withHost(
+      async (host) => {
+        box.host = host;
+        await provisionModel(host);
+        await openWorkspace(host);
+        await toolNamesOf(host, transport, 's0');
+        const [row] = (await listKernel(host)).plugins;
+
+        const approving = call(host, 'plugin.kernel.approve', { id: 'acme', digest: row?.digest });
+        // 这一次停在**授信被问之前**：那次待兑现的许可还在 `staged` 里。
+        await gate.parked;
+        const revoking = call(host, 'plugin.kernel.revoke', { id: 'acme' });
+        await letOthersRun();
+        gate.release();
+        await Promise.all([approving, revoking]);
+
+        expect((await listKernel(host)).plugins[0]).toEqual(
+          expect.objectContaining({ state: 'unknown', loaded: false }),
+        );
+      },
+      {
+        transport,
+        seed: (home) => void plantPlugin(home, 'acme', 'acme_search'),
+        /*
+         * **只停第二轮**。全量那一轮（`toolNamesOf(s0)` 触发的）也会问一次授信，
+         * 无条件停在这里的话，测试自己就先卡死了——第一版正是这么超时的。
+         * 第二轮才是 `approve` 起的那一次，也才是要造的那个窗口。
+         */
+        pluginTrust: async (request) => {
+          asked += 1;
+          if (asked > 1) {
+            gate.arrive();
+            await gate.held;
+          }
+          return confirmKernelPlugin(box.host as ToposHost, request);
+        },
+        onPluginNotice: () => undefined,
+      },
+    );
+  });
+});
+
 describe('停用之后还能重新批准装回来', () => {
   /**
    * **这是新功能最显然的回路，而它踩在一条已知的雷上。**

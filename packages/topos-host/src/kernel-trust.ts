@@ -186,9 +186,13 @@ export interface KernelPluginRevocation {
  * 能在我的运行时里跑"这件事，那与它此刻是哪一份内容无关。真要求摘要一致的话，
  * 一个刚刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
  *
- * **盘上没有这个包时抛**：那说明用户点的是一张已经不该存在的卡片，正确的处置是
- * 让他刷新一次而不是悄悄成功。而**账本里没有这条记录不是错误**——撤销是幂等的，
- * 一个没批过的包本来就处在"已停用"这个状态。
+ * **盘上没有这个包时抛**：那说明目录已经被删掉了，而删掉的包本来就不会再被载入，
+ * 悄悄返回成功会让用户以为自己刚刚做成了一件事。这一页上**没有刷新按钮**
+ * （`loadKernelPlugins` 只在启动与批准/停用之后回灌），所以那句话指的动作是
+ * 「恢复目录后重新批准」，不是「刷新一下」。
+ *
+ * **账本里没有这条记录不是错误**——撤销是幂等的，一个没批过的包本来就处在
+ * "已停用"这个状态。
  */
 export async function revokeKernelPlugin(
   host: ToposHost,
@@ -211,16 +215,20 @@ export async function revokeKernelPlugin(
    * `confirmKernelPlugin` 仍会从 `staged` 里拿到那次点头，于是记录又被写回去——
    * 用户的撤销从账本到进程被整个抹掉，而没有任何一处报错。
    *
-   * 排在撤账本之前：反过来的话，两步之间仍留着一个能让它复活的窗口。
+   * **它今天被下面那条队列覆盖着，单独删掉它测不出差别**——如实记在这里。
    *
-   * **这一行没有用例守着**，理由与 `revokeKernelPluginContributions` 那条排队一样：
-   * 窗口只存在于 `approve` 正在飞的那段时间（它的 `finally` 一收场就把 `staged`
-   * 清了），而把那个窗口造稳需要赌两条异步链的相对时机。写过一版，变异检验
-   * （删掉这一行）杀不死，已删除，不留假装守住了的用例。
+   * 撤账本与摘贡献一起排进了装配那条串行队列（下面那个回调），于是那一轮装配
+   * 要么整个在撤销之前、要么整个在之后，`staged` 里那次点头没有机会插进中间。
+   * 变异检验（删掉这一行）因此杀不死。
+   *
+   * 仍然留着，是因为它表达的是**另一件事**：用户收回了点头，那次还没兑现的点头
+   * 就该当场作废——这与"两件事在同一条队列里"是两条独立的理由，而后者是当前
+   * 实现的性质，不是这条语义的保证。谁要动队列那一侧，这一行是仅剩的那道。
    */
   stagedOf(host).delete(id);
-  await revokeKernelPluginTrust({ layout: host.process.layout, pluginId: id });
-  const dropped = await revokeKernelPluginContributions(host, id);
+  const dropped = await revokeKernelPluginContributions(host, id, () =>
+    revokeKernelPluginTrust({ layout: host.process.layout, pluginId: id }),
+  );
   return {
     id,
     wasLoaded: dropped.wasLoaded,

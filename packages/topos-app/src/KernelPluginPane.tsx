@@ -59,6 +59,24 @@ import styles from './kernel-plugin-pane.module.css';
  */
 type KernelAction = 'approve' | 'revoke';
 
+/**
+ * 那条停用结果**是不是已经过期了**。
+ *
+ * 停用之后用户完全可以当场再点一次「批准并加载」把它装回来——而这张结果卡是记在
+ * 组件状态里的，宿主回灌的新一行不会清掉它。于是同一张卡上会同时挂着「已加载至
+ * 当前进程」和「已撤销该插件的授权……请重新启动 Topos」，对一个与运行时同权限的包
+ * 说了一句关于"它现在到底跑不跑得起来"的假话——而这一整块的立论恰恰是"必须据实说"。
+ *
+ * 判据是**这一行还处在被撤销之后的样子吗**：装回来之后 `loaded` 为真、或者账本里
+ * 又有了记录（`state !== 'unknown'`），两者任一成立，那条结果就不再描述现状。
+ */
+function staleRevocation(
+  plugin: KernelPluginRow,
+  revoked: KernelPluginRevocation | undefined,
+): boolean {
+  return revoked === undefined || plugin.loaded || plugin.state !== 'unknown';
+}
+
 export function KernelPluginPane(props: {
   plugins: readonly KernelPluginRow[];
   rejected?: readonly KernelPluginRejection[];
@@ -133,7 +151,9 @@ export function KernelPluginPane(props: {
                     }
                   },
                 })}
-            {...(revoked[plugin.id] === undefined ? {} : { revoked: revoked[plugin.id] })}
+            {...(staleRevocation(plugin, revoked[plugin.id])
+              ? {}
+              : { revoked: revoked[plugin.id] as KernelPluginRevocation })}
             onAsk={(action) => {
               setPending({ id: plugin.id, action });
             }}
@@ -319,7 +339,10 @@ function KernelCard(props: {
           <RegisterFact key={key} label={label} value={plugin.registers[key]} />
         ))}
       </dl>
-      <RevokeOutcome {...(props.revoked === undefined ? {} : { revoked: props.revoked })} />
+      <RevokeOutcome
+        pluginId={plugin.id}
+        {...(props.revoked === undefined ? {} : { revoked: props.revoked })}
+      />
       <KernelActions {...props} />
     </div>
   );
@@ -397,13 +420,17 @@ function KernelBadge(props: { plugin: KernelPluginRow }) {
  * **不需要重启就只说撤销本身**，不摆一句多余的警告：那会让下一次真的需要重启时，
  * 用户已经学会了无视这句话。
  */
-function RevokeOutcome(props: { revoked?: KernelPluginRevocation | undefined }) {
-  const revoked = props.revoked;
+function RevokeOutcome(props: { pluginId: string; revoked?: KernelPluginRevocation | undefined }) {
+  const { pluginId, revoked } = props;
   if (revoked === undefined) {
     return null;
   }
   return (
-    <div className={styles.warn} data-kernel-revoked={String(revoked.restartRequired)}>
+    <div
+      className={styles.warn}
+      data-kernel-revoked={pluginId}
+      data-kernel-revoked-restart-required={String(revoked.restartRequired)}
+    >
       <span className={styles.warnLine}>
         已撤销该插件的授权：下一次运行起，它提供的工具、专家与命令不再进入模型可用范围。
       </span>

@@ -177,19 +177,28 @@ describe('停用要两步，且第一步得说清做不到的那一半', () => {
  * 「有实现、有用例、有导出，全仓零调用者」吃过一次亏。
  */
 describe('停用之后，宿主说的那句话摆在卡片上', () => {
-  it('宿主说要重启就摆出来', async () => {
+  /**
+   * **走真实那条流程**：点停用时这一行还是「已加载」（否则卡上没有那个按钮），
+   * 停用成功之后宿主回灌，同一个 id 的那一行变成「没批过、没装上」——结果卡是
+   * 挂在**撤销之后**那个状态上的。用 `rerender` 把这两步都走一遍。
+   */
+  async function revokeAndRehydrate(outcome: {
+    wasLoaded: boolean;
+    restartRequired: boolean;
+  }): Promise<void> {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    render(
-      <KernelPluginPane
-        plugins={[LOADED]}
-        onRevoke={async () => ({ wasLoaded: true, restartRequired: true })}
-      />,
-    );
+    const view = render(<KernelPluginPane plugins={[LOADED]} onRevoke={async () => outcome} />);
 
     await user.click(document.querySelector('[data-kernel-revoke="acme"]') as HTMLElement);
     await user.click(document.querySelector('[data-kernel-revoke-confirm="acme"]') as HTMLElement);
+    // 宿主回灌：撤销之后这一行就是「未确认、未装上」。
+    view.rerender(<KernelPluginPane plugins={[BASE]} onRevoke={async () => outcome} />);
+  }
 
-    expect(document.querySelector('[data-kernel-revoked="true"]')).not.toBeNull();
+  it('宿主说要重启就摆出来', async () => {
+    await revokeAndRehydrate({ wasLoaded: true, restartRequired: true });
+
+    expect(document.querySelector('[data-kernel-revoked="acme"]')).not.toBeNull();
     expect(document.querySelector('[data-kernel-revoked-restart]')).not.toBeNull();
   });
 
@@ -199,19 +208,33 @@ describe('停用之后，宿主说的那句话摆在卡片上', () => {
    * 是同一条。
    */
   it('宿主说不必重启，就只说撤销本身，不多一句警告', async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
-    render(
-      <KernelPluginPane
-        plugins={[APPROVED]}
-        onRevoke={async () => ({ wasLoaded: false, restartRequired: false })}
-      />,
-    );
+    await revokeAndRehydrate({ wasLoaded: false, restartRequired: false });
 
+    const said = document.querySelector('[data-kernel-revoked="acme"]');
+    expect(said?.getAttribute('data-kernel-revoked-restart-required')).toBe('false');
+    expect(document.querySelector('[data-kernel-revoked-restart]')).toBeNull();
+  });
+
+  /**
+   * **停用之后又装回来，那条结果就不再描述现状了。**
+   *
+   * 这是第一版真踩到的：`revoked` 那张表只写不清，于是同一张卡上同时挂着
+   * 「已加载至当前进程」和「已撤销该插件的授权……请重新启动 Topos」——对一个与
+   * 运行时同权限的包，说了一句关于"它现在到底跑不跑得起来"的假话。
+   */
+  it('撤销之后重新批准装回来，那条结果就该撤下去', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const outcome = { wasLoaded: true, restartRequired: true };
+    const view = render(<KernelPluginPane plugins={[LOADED]} onRevoke={async () => outcome} />);
     await user.click(document.querySelector('[data-kernel-revoke="acme"]') as HTMLElement);
     await user.click(document.querySelector('[data-kernel-revoke-confirm="acme"]') as HTMLElement);
+    view.rerender(<KernelPluginPane plugins={[BASE]} onRevoke={async () => outcome} />);
+    expect(document.querySelector('[data-kernel-revoked="acme"]')).not.toBeNull();
 
-    expect(document.querySelector('[data-kernel-revoked="false"]')).not.toBeNull();
-    expect(document.querySelector('[data-kernel-revoked-restart]')).toBeNull();
+    // 用户当场又点了「批准并加载」，宿主回灌成「已装上」。
+    view.rerender(<KernelPluginPane plugins={[LOADED]} onRevoke={async () => outcome} />);
+
+    expect(document.querySelector('[data-kernel-revoked="acme"]')).toBeNull();
   });
 });
 
