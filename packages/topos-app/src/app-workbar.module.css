@@ -1,6 +1,12 @@
 .bar {
+  --window-controls-width: 106px;
+
   position: relative;
   z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
   flex-shrink: 0;
   min-width: 0;
   padding: 10px 20px 6px;
@@ -8,6 +14,17 @@
   cursor: default;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.bar[data-window-controls-layout='balanced'] {
+  grid-template-columns:
+    var(--window-controls-width) minmax(0, 1fr)
+    var(--window-controls-width);
+}
+
+.windowControlsBalance {
+  width: var(--window-controls-width);
+  height: 100%;
 }
 
 .surface {
@@ -68,12 +85,56 @@
   color: hsl(var(--tone-rose));
 }
 
+.controls {
+  width: var(--window-controls-width);
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--radius-control);
+  color: hsl(var(--foreground) / 0.62);
+  line-height: 0;
+  cursor: default;
+  transition:
+    background var(--motion),
+    color var(--motion);
+}
+
+.control:hover {
+  background: var(--hover-bg);
+  color: hsl(var(--foreground));
+}
+
+.control:active {
+  background: var(--active-bg);
+}
+
+.control:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.control[data-window-control='close']:hover {
+  background: hsl(var(--tone-rose) / 0.14);
+  color: hsl(var(--tone-rose));
+}
+
 @media (max-width: 720px) {
   .bar {
     padding-inline: 12px;
   }
 
   .surface {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
   }
 }

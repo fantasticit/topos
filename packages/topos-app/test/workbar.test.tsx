@@ -3,11 +3,23 @@
  * “沉浸式”的结构契约是透明拖拽带包裹一个独立表面，具体视觉仍交给主题样式。
  */
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppWorkbar } from '@/AppWorkbar.js';
 
-afterEach(cleanup);
+const DEFAULT_UA = window.navigator.userAgent;
+const WIN_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36';
+
+afterEach(() => {
+  cleanup();
+  delete window.__TAURI_INTERNALS__;
+  Object.defineProperty(window.navigator, 'userAgent', {
+    value: DEFAULT_UA,
+    configurable: true,
+  });
+});
 
 describe('沉浸式工作栏说得出当前状态', () => {
   it('外层拖拽带包住独立工作表面', () => {
@@ -68,5 +80,63 @@ describe('只呈现有真实能力的信息', () => {
     render(<AppWorkbar route="transcript" connected={true} />);
 
     expect(screen.getByTestId('workbar').querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('Windows 壳里呈现三颗原生窗口控制按钮并把点击接到壳', async () => {
+    const calls: [string, unknown][] = [];
+    Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
+    const globals = window as unknown as {
+      __TAURI_INTERNALS__?: {
+        invoke?: (command: string, args?: unknown) => Promise<unknown>;
+      };
+    };
+    globals.__TAURI_INTERNALS__ = {
+      invoke: async (command, args) => void calls.push([command, args]),
+    };
+
+    render(<AppWorkbar route="transcript" connected={true} />);
+
+    const controls = Array.from(document.querySelectorAll<HTMLElement>('[data-window-control]'));
+    const actions = controls.map((button) => button.getAttribute('data-window-control'));
+    expect(actions).toEqual(['minimize', 'toggle-maximize', 'close']);
+
+    const user = userEvent.setup();
+    for (const control of controls) {
+      await user.click(control);
+    }
+    expect(calls).toEqual([
+      ['plugin:window|minimize', { label: 'main' }],
+      ['plugin:window|toggle_maximize', { label: 'main' }],
+      ['plugin:window|close', { label: 'main' }],
+    ]);
+  });
+
+  it('窗口控制区独立于聊天主题表面', () => {
+    Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
+    window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
+
+    render(<AppWorkbar route="transcript" connected={true} threadId="s1" threadTitle="第一问" />);
+
+    const workbar = screen.getByTestId('workbar');
+    const surface = workbar.querySelector('[data-workbar-surface]');
+    const controls = workbar.querySelector('[data-window-controls]');
+    expect(controls).not.toBeNull();
+    expect(surface?.contains(controls)).toBe(false);
+    expect(controls?.parentElement).toBe(workbar);
+  });
+
+  it('窗口控制区左右等宽占位，让聊天主题表面保持居中', () => {
+    Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
+    window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
+
+    render(<AppWorkbar route="transcript" connected={true} threadId="s1" threadTitle="第一问" />);
+
+    const workbar = screen.getByTestId('workbar');
+    const balance = workbar.querySelector('[data-window-controls-balance]');
+    const surface = workbar.querySelector('[data-workbar-surface]');
+    const controls = workbar.querySelector('[data-window-controls]');
+
+    expect(balance).not.toBeNull();
+    expect(Array.from(workbar.children)).toEqual([balance, surface, controls]);
   });
 });

@@ -5,7 +5,8 @@
  * 的配置（`tauri-runtime-wry` 里那个 `match` 在别的平台整个不编译），所以：
  *
  *  - 不在 Tauri 里跑（Vite 开发页、gallery）**没有红绿灯**，留白等于顶部白空一条；
- *  - Windows / Linux 的 Tauri 窗口仍由系统画标题栏，同样不留白。
+ *  - Windows 的 Tauri 窗口由工作栏自绘窗控，不留红绿灯安全区；
+ *  - Linux 的 Tauri 窗口仍由系统画标题栏，同样不留白。
  *
  * 滚动条相反：macOS 的 WKWebView 默认就是 overlay 式（不占布局、静止时收起），
  * 自己再画一套只会把原生的那套顶掉；Chromium（Windows 的 WebView2）默认那条灰色
@@ -68,16 +69,18 @@ describe('顶部为红绿灯让出的安全区', () => {
     expect([chrome.overlayTitlebar, chrome.insetPx]).toEqual([false, 0]);
   });
 
-  it('Windows / Linux 的壳里也不让——那里标题栏还是系统画的', () => {
+  it('Windows 的壳由内容接管但不留红绿灯安全区，Linux 仍交给系统', () => {
     const win = resolveWindowChrome({ userAgent: WIN_UA, inTauri: true });
     const linux = resolveWindowChrome({ userAgent: LINUX_UA, inTauri: true });
 
-    expect([win.overlayTitlebar, win.insetPx, linux.overlayTitlebar, linux.insetPx]).toEqual([
-      false,
-      0,
-      false,
-      0,
-    ]);
+    expect([
+      win.overlayTitlebar,
+      win.customWindowControls,
+      win.insetPx,
+      linux.overlayTitlebar,
+      linux.customWindowControls,
+      linux.insetPx,
+    ]).toEqual([true, true, 0, false, false, 0]);
   });
 });
 
@@ -111,14 +114,14 @@ describe('把结论写到根节点上', () => {
     expect(root.style.getPropertyValue('--titlebar-inset')).toBe(`${TRAFFIC_LIGHT_INSET_PX}px`);
   });
 
-  it('系统画标题栏时安全区归零，滚动条转成自绘', () => {
+  it('Windows 由内容接管标题栏但安全区归零，滚动条转成自绘', () => {
     const root = document.createElement('html');
 
     applyWindowChrome(root, resolveWindowChrome({ userAgent: WIN_UA, inTauri: true }));
 
     expect([root.dataset.platform, root.dataset.titlebar, root.dataset.scrollbar]).toEqual([
       'windows',
-      'system',
+      'overlay',
       'styled',
     ]);
     expect(root.style.getPropertyValue('--titlebar-inset')).toBe('0px');

@@ -1,14 +1,16 @@
 /**
  * 侧栏字标只复用品牌方给定的 PNG，不再维护一份会漂移的内联图形。
- * 契约落在资源来源、品牌名单一来源与版本信息三件事上，不绑定视觉实现细节。
+ * 契约落在资源来源与品牌名单一来源上，不绑定视觉实现细节。
  */
 import { cleanup, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AppSidebar } from '@/AppSidebar.js';
 import { BrandLockup } from '@/BrandLockup.js';
+import { initialState } from '@/app-state.js';
 import { BRAND_NAME } from '@/brand.js';
 
 afterEach(() => {
@@ -43,12 +45,21 @@ describe('字标呈现统一的象外品牌', () => {
     expect(lockup?.querySelector('svg')).toBeNull();
   });
 
-  it('有版本就摆出来，没有就整格不出现', () => {
-    const { rerender } = render(<BrandLockup version="1.2.3" />);
-    expect(document.querySelector('[data-app-version="1.2.3"]')).not.toBeNull();
+  it('侧栏品牌区不在标志后显示应用版本号', () => {
+    render(<AppSidebar state={initialState()} dispatch={vi.fn()} workspaces={[]} />);
+    const lockup = document.querySelector('[data-brand-lockup]');
 
-    rerender(<BrandLockup />);
-    expect(document.querySelector('[data-app-version]')).toBeNull();
+    expect(lockup?.querySelector('[data-app-version]')).toBeNull();
+  });
+
+  it('品牌与侧栏动作位于同一个标题行，动作排在品牌右侧', () => {
+    render(<AppSidebar state={initialState()} dispatch={vi.fn()} workspaces={[]} />);
+    const header = document.querySelector('[data-sidebar-brand-header]');
+    const lockup = document.querySelector('[data-brand-lockup]');
+    const tools = document.querySelector('[data-sidebar-tools]');
+
+    expect(header).not.toBeNull();
+    expect(Array.from(header?.children ?? [])).toEqual([lockup, tools]);
   });
 });
 

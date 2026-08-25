@@ -51,13 +51,13 @@ describe('窗口外框接到产线', () => {
     expect(root.style.getPropertyValue('--titlebar-inset')).toBe(`${TRAFFIC_LIGHT_INSET_PX}px`);
   });
 
-  it('Windows 的壳里：标题栏还是系统的，安全区归零，滚动条转自绘', () => {
+  it('Windows 的壳里：工作栏接管标题栏，安全区归零，滚动条转自绘', () => {
     pretend(WIN_UA, true);
 
     render(<App />);
 
     const root = document.documentElement;
-    expect([root.dataset.titlebar, root.dataset.scrollbar]).toEqual(['system', 'styled']);
+    expect([root.dataset.titlebar, root.dataset.scrollbar]).toEqual(['overlay', 'styled']);
     expect(root.style.getPropertyValue('--titlebar-inset')).toBe('0px');
   });
 

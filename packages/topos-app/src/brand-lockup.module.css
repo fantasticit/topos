@@ -2,7 +2,7 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 6px 10px 10px;
+  padding: 6px 10px;
 }
 
 .mark {
@@ -38,12 +38,4 @@
   color: hsl(var(--foreground) / 0.42);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.version {
-  flex-shrink: 0;
-  margin-left: auto;
-  font-size: var(--fs-2xs);
-  color: hsl(var(--foreground) / 0.38);
-  font-variant-numeric: tabular-nums;
 }

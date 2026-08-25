@@ -80,3 +80,15 @@ describe('顶部安全区', () => {
     expect(paddings.filter((one) => one.includes('--titlebar-inset'))).toHaveLength(2);
   });
 });
+
+describe('侧栏顶部动作', () => {
+  it('品牌标题行垂直居中，动作组在品牌右侧贴到行尾', () => {
+    const header = /\.brandHeader\s*\{([^}]*)\}/u.exec(sidebar)?.[1] ?? '';
+    const tools = /\.tools\s*\{([^}]*)\}/u.exec(sidebar)?.[1] ?? '';
+
+    expect(header).toMatch(/display:\s*flex/u);
+    expect(header).toMatch(/align-items:\s*center/u);
+    expect(header).toMatch(/width:\s*100%/u);
+    expect(tools).toMatch(/margin-left:\s*auto/u);
+  });
+});

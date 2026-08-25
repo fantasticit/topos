@@ -45,7 +45,8 @@ describe('通知能力', () => {
 
   /**
    * **不许顺手把面开大。** 能力清单是这个壳唯一的权限边界，加一条通知不该变成
-   * 加一整片。这条钉住清单仍然只有那几项——多出任何一项都要在这里报备。
+   * 加一整片。这条钉住清单仍然只有那几项——自绘标题栏所需的四项窗口权限也在此
+   * 明确报备，多出其它任何一项都必须让这条用例变红。
    */
   it('没有顺带放开别的权限', () => {
     const capabilities = JSON.parse(read('capabilities', 'default.json')) as {
@@ -55,7 +56,10 @@ describe('通知能力', () => {
     expect([...capabilities.permissions].sort()).toEqual(
       [
         'core:default',
+        'core:window:allow-close',
+        'core:window:allow-minimize',
         'core:window:allow-start-dragging',
+        'core:window:allow-toggle-maximize',
         'dialog:default',
         'notification:default',
         'updater:default',
