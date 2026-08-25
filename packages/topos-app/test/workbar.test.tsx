@@ -3,7 +3,6 @@
  * “沉浸式”的结构契约是标题直接落在透明拖拽带上，不再包进独立卡片表面。
  */
 import { cleanup, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppWorkbar } from '@/AppWorkbar.js';
@@ -84,61 +83,14 @@ describe('只呈现有真实能力的信息', () => {
     expect(screen.getByTestId('workbar').querySelectorAll('button')).toHaveLength(0);
   });
 
-  it('Windows 壳里呈现三颗原生窗口控制按钮并把点击接到壳', async () => {
-    const calls: [string, unknown][] = [];
-    Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
-    const globals = window as unknown as {
-      __TAURI_INTERNALS__?: {
-        invoke?: (command: string, args?: unknown) => Promise<unknown>;
-      };
-    };
-    globals.__TAURI_INTERNALS__ = {
-      invoke: async (command, args) => void calls.push([command, args]),
-    };
-
-    render(<AppWorkbar route="transcript" connected={true} />);
-
-    const controls = Array.from(document.querySelectorAll<HTMLElement>('[data-window-control]'));
-    const actions = controls.map((button) => button.getAttribute('data-window-control'));
-    expect(actions).toEqual(['minimize', 'toggle-maximize', 'close']);
-
-    const user = userEvent.setup();
-    for (const control of controls) {
-      await user.click(control);
-    }
-    expect(calls).toEqual([
-      ['plugin:window|minimize', { label: 'main' }],
-      ['plugin:window|toggle_maximize', { label: 'main' }],
-      ['plugin:window|close', { label: 'main' }],
-    ]);
-  });
-
-  it('窗口控制区独立于聊天主题内容', () => {
+  it('窗口控制区不进入聊天主题所在的工作栏', () => {
     Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
     window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
 
     render(<AppWorkbar route="transcript" connected={true} threadId="s1" threadTitle="第一问" />);
 
     const workbar = screen.getByTestId('workbar');
-    const content = workbar.querySelector('[data-workbar-content]');
-    const controls = workbar.querySelector('[data-window-controls]');
-    expect(controls).not.toBeNull();
-    expect(content?.contains(controls)).toBe(false);
-    expect(controls?.parentElement).toBe(workbar);
-  });
-
-  it('窗口控制区左右等宽占位，让聊天主题内容保持居中', () => {
-    Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
-    window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
-
-    render(<AppWorkbar route="transcript" connected={true} threadId="s1" threadTitle="第一问" />);
-
-    const workbar = screen.getByTestId('workbar');
-    const balance = workbar.querySelector('[data-window-controls-balance]');
-    const content = workbar.querySelector('[data-workbar-content]');
-    const controls = workbar.querySelector('[data-window-controls]');
-
-    expect(balance).not.toBeNull();
-    expect(Array.from(workbar.children)).toEqual([balance, content, controls]);
+    expect(workbar.querySelector('[data-window-controls]')).toBeNull();
+    expect(workbar.querySelectorAll('button')).toHaveLength(0);
   });
 });

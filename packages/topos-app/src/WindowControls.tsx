@@ -1,8 +1,27 @@
 import { Button } from 'antd';
 import { Minus, Square, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 
 import { runWindowControl, type WindowControlGlobals } from './window-controls.js';
+import { isTauriRuntime, resolveWindowChrome, type TauriGlobals } from './window-chrome.js';
 import styles from './window-controls.module.css';
+
+/** Windows 无系统标题栏时唯一的全局窗控层。 */
+export function NativeWindowControls() {
+  const chrome = resolveWindowChrome({
+    userAgent: window.navigator.userAgent,
+    inTauri: isTauriRuntime(window as unknown as TauriGlobals),
+  });
+  if (!chrome.customWindowControls) {
+    return null;
+  }
+  return createPortal(
+    <div className={styles.nativeLayer} data-native-window-controls="true">
+      <WindowControls />
+    </div>,
+    document.body,
+  );
+}
 
 /** 无系统标题栏时仍必须保留的三个窗口动作。 */
 export function WindowControls() {

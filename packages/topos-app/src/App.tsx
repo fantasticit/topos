@@ -30,6 +30,7 @@ import { NATIVE_SKIN, surfaceFromSkin } from './skin.js';
 import { surfaceOf } from './theme.js';
 import { useAppearanceSync } from './use-appearance-sync.js';
 import { useWindowChrome } from './use-window-chrome.js';
+import { NativeWindowControls } from './WindowControls.js';
 import { reduceApp, initialState, type AppState, type LaunchpadAsset } from './app-state.js';
 import {
   assetsOf,
@@ -292,6 +293,7 @@ export function App(props: AppProps) {
       theme={antdTheme(state.scheme, state.typeSize, wallpaper, surface)}
       button={{ autoInsertSpace: false }}
     >
+      <NativeWindowControls />
       {onboarding.length === 0 ? null : (
         <Onboarding
           displayName={live.userName}

@@ -3,7 +3,6 @@ import { Button, Input } from 'antd';
 import { ArrowRight, Bot, Check, Cpu, FolderOpen } from 'lucide-react';
 
 import { ModelCenter } from './ModelCenter.js';
-import { WindowControls } from './WindowControls.js';
 import type { ListedModel, ListedWorkspace } from './live-state.js';
 import {
   missingSteps,
@@ -14,7 +13,6 @@ import {
   type OnboardingStep,
 } from './onboarding-steps.js';
 import { pickFolderPath } from './pick-folder.js';
-import { isTauriRuntime, resolveWindowChrome, type TauriGlobals } from './window-chrome.js';
 import { workspaceIdFromPath } from './workspace-id.js';
 import styles from './onboarding.module.css';
 
@@ -46,23 +44,14 @@ export function Onboarding(props: {
   if (step === undefined) {
     return null;
   }
-  const chrome = resolveWindowChrome({
-    userAgent: window.navigator.userAgent,
-    inTauri: isTauriRuntime(window as unknown as TauriGlobals),
-  });
   /*
    * 引导页盖住整个窗口，工作栏此刻不在场。macOS 上标题栏已经铺进内容，不在这一层
-   * 补一块可拖拽区的话，**第一次打开应用时窗口一处都拖不动**；Windows 又关闭了系统
-   * 标题栏，所以三颗自绘窗控也必须进入这一层，不能留在被覆盖的工作栏里。
+   * 补一块可拖拽区的话，**第一次打开应用时窗口一处都拖不动**。Windows 的自绘窗控
+   * 属于应用最外层，不再由任何业务页面重复渲染。
    * `data-tauri-drag-region` 只对命中的那个元素本身生效，所以卡片和按钮照常可点。
    */
   return (
     <section className={styles.screen} data-onboarding={step} data-tauri-drag-region>
-      {chrome.customWindowControls ? (
-        <div className={styles.windowControls}>
-          <WindowControls />
-        </div>
-      ) : null}
       <div className={styles.card}>
         <Progress current={step} skipped={skipped} facts={props} />
         <header className={styles.head}>

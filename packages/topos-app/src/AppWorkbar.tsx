@@ -2,7 +2,6 @@ import { WifiOff } from 'lucide-react';
 
 import { MentionText } from './MentionText.js';
 import type { MainRoute } from './nav.js';
-import { WindowControls } from './WindowControls.js';
 import { isTauriRuntime, resolveWindowChrome, type TauriGlobals } from './window-chrome.js';
 import styles from './app-workbar.module.css';
 
@@ -84,7 +83,9 @@ export function AppWorkbar(props: {
           </span>
         )}
       </div>
-      {chrome.customWindowControls ? <WindowControls /> : null}
+      {chrome.customWindowControls ? (
+        <span aria-hidden="true" className={styles.windowControlsBalance} data-tauri-drag-region />
+      ) : null}
     </header>
   );
 }

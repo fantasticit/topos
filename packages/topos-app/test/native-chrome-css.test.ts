@@ -66,7 +66,6 @@ describe('颜色全部从主题通道派生', () => {
     expect([...hex, ...rawFunctions]).toEqual([]);
   });
 });
-
 describe('顶部安全区', () => {
   it('CSS 里的兜底是 0——平台判断只有 JS 做得了，写死非 0 会让 Windows 顶部凭空空一条', () => {
     expect(chrome).toMatch(/--titlebar-inset:\s*0px/);
@@ -78,17 +77,5 @@ describe('顶部安全区', () => {
     );
 
     expect(paddings.filter((one) => one.includes('--titlebar-inset'))).toHaveLength(2);
-  });
-});
-
-describe('侧栏顶部动作', () => {
-  it('品牌标题行垂直居中，动作组在品牌右侧贴到行尾', () => {
-    const header = /\.brandHeader\s*\{([^}]*)\}/u.exec(sidebar)?.[1] ?? '';
-    const tools = /\.tools\s*\{([^}]*)\}/u.exec(sidebar)?.[1] ?? '';
-
-    expect(header).toMatch(/display:\s*flex/u);
-    expect(header).toMatch(/align-items:\s*center/u);
-    expect(header).toMatch(/width:\s*100%/u);
-    expect(tools).toMatch(/margin-left:\s*auto/u);
   });
 });

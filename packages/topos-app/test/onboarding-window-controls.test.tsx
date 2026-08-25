@@ -1,14 +1,10 @@
-/**
- * Windows 无系统标题栏时，首次引导也必须保留窗口控制区。
- *
- * 引导层覆盖整个 AppShell；只在工作栏里画窗控，会让全新安装无法用鼠标关闭窗口。
- * 这里钉住真实组合：Windows Tauri 壳 + 缺少工作区的全屏引导。
- */
+/** Windows 无系统标题栏时，窗控必须脱离所有业务浮层并始终可用。 */
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { Onboarding } from '@/Onboarding.js';
+import { App } from '@/App.js';
+import { initialState } from '@/app-state.js';
 
 const DEFAULT_UA = window.navigator.userAgent;
 const WIN_UA =
@@ -23,22 +19,8 @@ afterEach(() => {
   });
 });
 
-function renderOnboarding() {
-  return render(
-    <Onboarding
-      displayName="老赵"
-      workspaces={[]}
-      models={[{ id: 'm1', name: 'm1' } as never]}
-      onSaveName={() => undefined}
-      onSkipName={() => undefined}
-      onCreateWorkspace={() => undefined}
-      onSaveModel={() => undefined}
-    />,
-  );
-}
-
-describe('首次引导覆盖主界面时仍保留原生窗口动作', () => {
-  it('Windows 壳里三颗窗控位于引导层内并接到当前窗口', async () => {
+describe('Windows 原生窗口动作', () => {
+  it('有业务弹窗时仍在应用外层且接到当前窗口', async () => {
     const calls: [string, unknown][] = [];
     Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
     const globals = window as unknown as {
@@ -50,12 +32,15 @@ describe('首次引导覆盖主界面时仍保留原生窗口动作', () => {
       invoke: async (command, args) => void calls.push([command, args]),
     };
 
-    const view = renderOnboarding();
-    const onboarding = view.container.querySelector('[data-onboarding]');
+    const view = render(<App initial={{ ...initialState(), overlay: 'settings' }} />);
+    expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull();
+    const layer = document.querySelector('[data-native-window-controls]');
     const controls = Array.from(
-      onboarding?.querySelectorAll<HTMLElement>('[data-window-control]') ?? [],
+      layer?.querySelectorAll<HTMLElement>('[data-window-control]') ?? [],
     );
 
+    expect(layer?.parentElement).toBe(document.body);
+    expect(view.container.contains(layer)).toBe(false);
     expect(controls.map((one) => one.getAttribute('data-window-control'))).toEqual([
       'minimize',
       'toggle-maximize',
@@ -73,9 +58,11 @@ describe('首次引导覆盖主界面时仍保留原生窗口动作', () => {
     ]);
   });
 
-  it('浏览器里的引导页不伪造系统窗控', () => {
-    const view = renderOnboarding();
+  it('Windows 浏览器不伪造系统窗控', () => {
+    Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
+    const view = render(<App />);
 
-    expect(view.container.querySelector('[data-window-controls]')).toBeNull();
+    expect(view.container.querySelector('[data-native-window-controls]')).toBeNull();
+    expect(document.querySelector('[data-native-window-controls]')).toBeNull();
   });
 });
