@@ -57,6 +57,14 @@ const daemon = code(production(daemonSource));
  * 已经不是一个是非题：用户在对话框上按下「重新启动后台服务」时它**必须**终止一次。
  * 拿整份文件当判据，要么放过收场那条路，要么把那个按钮判成违规。
  */
+function functionsCalling(source: string, needle: string): readonly string[] {
+  return source
+    .split(/\n(?:pub )?fn /u)
+    .slice(1)
+    .filter((block) => block.includes(needle))
+    .map((block) => block.slice(0, block.indexOf('(')));
+}
+
 function functionBody(source: string, signature: string): string {
   const at = source.indexOf(signature);
   expect(at, `找不到 ${signature}`).toBeGreaterThan(0);
@@ -163,10 +171,19 @@ describe('壳退出不许把后台服务带走', () => {
    * 会话凭证，控制面那条路不通，只剩 `daemon.json` 里那个进程号。于是判据从"有没有"
    * 换成了"**在哪儿**"：在 `stop_daemon` 里是对的，出现在收场回调里就是把
    * `kill_sidecar` 装了回来。
+   *
+   * **判据是名字的集合，不是次数。** 从前这里数的是"整份文件里出现几次"，而次数
+   * 随着正当入口的增加必然要改——`replace_foreign_daemon`（跑着的是另一个版本时先
+   * 请它收场）就是第二个。数字一改，这条用例守的东西就从"在哪儿"悄悄退回"有几次"，
+   * 而收场那两条路是否干净反倒没人看了。列名字的写法把新增一个入口这件事变成一次
+   * **要动这张表**的改动，改的人必须在这里写下它叫什么。
    */
-  it('唯一一次终止在停止那个函数里，收场那两条路上一个都没有', () => {
+  it('每一次终止都挂在列得出名字的入口上，收场那两条路上一个都没有', () => {
     expect(functionBody(lib, 'fn stop_daemon(')).toContain('terminate(pid)');
-    expect([...lib.matchAll(/\bterminate\(/gu)]).toHaveLength(1);
+    expect([...functionsCalling(lib, 'terminate(')].sort()).toEqual([
+      'replace_foreign_daemon',
+      'stop_daemon',
+    ]);
     for (const one of ['fn shutdown(', 'fn shutdown_from(']) {
       const body = functionBody(lib, one);
 
@@ -231,5 +248,77 @@ describe('已被取走那一档给得出的那个动作', () => {
     expect(asked).toBeGreaterThan(0);
     // 停在问之后：先斩后奏地重启一个正在跑的后台服务不是这个入口该做的事。
     expect(stopped).toBeGreaterThan(asked);
+  });
+});
+
+describe('跑着的是另一个版本时', () => {
+  /**
+   * **判定接在连接那条路上了。**
+   *
+   * `same_launcher` 那九条 Rust 单测证明的是判得对，证明不了有人去问它——而
+   * `connect_once` 要 `AppHandle`，Rust 单测里造不出来。少了这一句，整条改动会变成
+   * 「函数有、用例有、导出有，全仓零调用者」，而那正是用户报的问题原样保留的样子。
+   */
+  it('连接那条路上真的问过一次「这是不是我这一版」', () => {
+    const body = functionBody(lib, 'fn connect_once');
+
+    expect(body).toContain('replace_foreign_daemon(app, &root, read)');
+  });
+
+  /**
+   * **停在拉起之后、连接之前。**
+   *
+   * 反过来的话，"没在跑就先拉一个"那一步会拉起本版本、随后这一步又把它当成
+   * 另一个版本停掉——一次自己停自己的循环。
+   */
+  it('换版本这一步排在按需拉起之后、发请求之前', () => {
+    const body = functionBody(lib, 'fn connect_once');
+    const launched = body.indexOf('launch_daemon(app, &root)');
+    const replaced = body.indexOf('replace_foreign_daemon');
+    const matched = body.indexOf('match read {');
+
+    expect(launched).toBeGreaterThan(0);
+    expect(replaced).toBeGreaterThan(launched);
+    expect(matched).toBeGreaterThan(replaced);
+  });
+
+  /**
+   * **这一步只在本进程的第一次连接上做。**
+   *
+   * 它的处置是 `SIGTERM`，而 `connect_once` 不只在启动时走：页面掉线后要票走不到
+   * 会话凭证，壳会 `reconnect()` 再连一圈。少了这道闸，那一圈会在用户跑到一半时
+   * 重新判一次——而判定读的是入口文件**此刻**的 stat，它在应用运行期间被就地覆盖过
+   * （免安装包原地解压）mtime 就变了，于是壳会把一个本版本的、正跑着活的后台服务
+   * 停掉，而宿主的收场**不排空在途运行**。
+   *
+   * 这道闸要 `AppHandle`，Rust 单测里造不出来（与 `launcher_of` 同一条），
+   * 判据只能落在这里。
+   */
+  it('闸排在终止之前：一个进程只问一次', () => {
+    const body = functionBody(lib, 'fn replace_foreign_daemon(');
+    const gate = body.indexOf('version_checked.swap(true');
+    const killed = body.indexOf('terminate(pid)');
+
+    expect(gate).toBeGreaterThan(0);
+    expect(killed).toBeGreaterThan(gate);
+  });
+
+  /**
+   * **两侧读写的是同一组字段名。**
+   *
+   * 后台服务写 `launcher: { entry, mtimeMs, size }`，壳照着读。这是文件头点名的那种
+   * 「两份实现迟早漂移」，而漂移之后的现象是**判定悄悄失效**：壳永远读不出那一栏，
+   * 于是永远判"同一份"，用户换了新包照旧连旧服务——与改动之前一模一样，且没有
+   * 任何一处会红。
+   */
+  it('入口身份的三个字段名，两侧逐字相同', () => {
+    const identity = readFileSync(path.join(hostRoot, 'src/launcher-identity.ts'), 'utf8');
+    const declared = [...identity.matchAll(/^\s{2}readonly (\w+):/gmu)].map((one) => one[1]);
+
+    // 防空头支票：抠不到字段名的话下面那圈循环一次都不跑。
+    expect(declared).toEqual(['entry', 'mtimeMs', 'size']);
+    for (const field of declared) {
+      expect(daemon, `壳这边没有读 ${String(field)}`).toContain(field as string);
+    }
   });
 });

@@ -69,6 +69,7 @@
 import type { IncomingHttpHeaders } from 'node:http';
 
 import { writeDaemonEndpoint } from './daemon-endpoint.js';
+import type { LauncherIdentity } from './launcher-identity.js';
 import { mintToken, tokensEqual } from './token.js';
 import { BRAND_NAME } from './brand.js';
 
@@ -132,6 +133,16 @@ export interface BootstrapBookOptions {
    * 不给即**没有落点**：命令行与用例这条路上本来就没有引导凭据这回事。
    */
   readonly onError?: ((error: unknown) => void) | undefined;
+  /**
+   * **起这个后台服务的那份入口**，原样记进盘上那份记录（`DaemonEndpoint.launcher`）。
+   *
+   * 壳靠它判"跑着的这个是不是我这一版"：壳退出时后台服务刻意活下来，而它此前会复用
+   * 任何一个够得着的实例——用户换了新包，界面连的仍是旧后台服务。
+   *
+   * **由调用方观测好了传进来**，这一层不去读 `process.argv`：那样这本账就再也测不出
+   * "记录里到底写了什么"，而它正是壳唯一的判据。不给即这一栏缺席，壳那边维持原样。
+   */
+  readonly launcher?: LauncherIdentity | undefined;
 }
 
 export interface BootstrapBook {
@@ -404,6 +415,7 @@ export function createBootstrapBook(options: BootstrapBookOptions): BootstrapBoo
       pid,
       port: options.port,
       ...(credential === undefined ? {} : { bootstrap: credential }),
+      ...(options.launcher === undefined ? {} : { launcher: options.launcher }),
     });
   }
 

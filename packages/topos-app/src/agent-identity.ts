@@ -432,10 +432,21 @@ export function assigneeToneOf(assignee: string | undefined): AgentTone {
   return 'slate';
 }
 
-/** 请求卡按落点取色：等着人点的最要紧，答完的收进中性。 */
-export function requestToneOf(status: string | undefined): AgentTone {
-  if (status === undefined || status === 'pending') {
+/**
+ * 请求卡按落点取色：等着人点的最要紧，答完的收进中性。
+ *
+ * **`pending` 单独给一位，不由 `status` 推。** 状态说不出来（`undefined`）有两种
+ * 来路，而它们要的颜色相反：一种是这一问**刚到**、还没入队，那时它就是等着人点的；
+ * 另一种是重开客户端之后**落点丢了**——当初批没批只活在上一个界面进程里——那一问
+ * 早就结束了。把后者也画成 amber，用户会在一屏历史里看到一排喊他动手的卡片，
+ * 而它们一个都点不动。
+ */
+export function requestToneOf(status: string | undefined, pending: boolean): AgentTone {
+  if (pending && (status === undefined || status === 'pending')) {
     return 'amber';
+  }
+  if (status === undefined) {
+    return 'slate';
   }
   if (status === 'answered') {
     return 'green';

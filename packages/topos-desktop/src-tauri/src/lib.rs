@@ -32,9 +32,9 @@ use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 
 use daemon::{
-  bootstrap_request, classify_endpoint, daemon_command, detach, failure_from_reason, hide_console,
-  offers_restart, poll_until_gone, process_alive, read_side_message, reason_key, terminate,
-  EndpointRead, Failure, Launcher,
+  bootstrap_request, classify_endpoint, daemon_command, detach, endpoint_launcher,
+  failure_from_reason, hide_console, offers_restart, poll_until_gone, process_alive,
+  read_side_message, reason_key, same_launcher, terminate, EndpointRead, Failure, Launcher,
 };
 
 const INVOKE_ALLOWLIST: &[&str] =
@@ -80,6 +80,19 @@ struct Daemon {
   /// 要紧的那一次也一并被关掉。这与 `sidecar-notice.ts` 里"跑起来了就什么都不说"
   /// 是同一条理由。后续的失败仍然进日志、仍然派给界面，只是不再抢焦点。
   announced: AtomicBool,
+  /// **「跑着的这个是不是我这一版」已经问过了。**
+  ///
+  /// 这一位把那次判定钉死在**本进程的第一次连接**上，理由是那次判定的处置是
+  /// `SIGTERM`——而 `connect_once` 不只在启动时走：页面掉线后要票走不到会话凭证，
+  /// 壳会 `reconnect()` 再连一圈（`mint_ticket` 的空分支）。少了这一位，那一圈会
+  /// 在用户跑到一半时重新判一次，而判定读的是**入口文件此刻的 stat**：那份文件在
+  /// 应用运行期间被就地覆盖过（免安装包原地解压——正是用户描述的那一幕），
+  /// mtime 就变了，于是壳会把一个**本版本的、正跑着活的**后台服务 `SIGTERM` 掉。
+  /// 宿主收到 SIGTERM 走的是完整收场，但它**不排空在途运行**。
+  ///
+  /// 只判一次不损失什么：壳自己那份入口在本进程的寿命里换不掉——换了也要重启壳
+  /// 才生效，而重启壳就是新的一次第一次。
+  version_checked: AtomicBool,
 }
 
 /// 一次连不上，以及给用户看的那一句。
@@ -393,8 +406,14 @@ fn data_root(app: &AppHandle) -> Option<PathBuf> {
 
 /// 读一次端点记录并当场判定它还作数吗。
 fn read_endpoint(root: &std::path::Path) -> EndpointRead {
-  let raw = std::fs::read_to_string(root.join(daemon::ENDPOINT_FILENAME)).ok();
-  classify_endpoint(raw.as_deref(), &process_alive)
+  classify_endpoint(endpoint_raw(root).as_deref(), &process_alive)
+}
+
+/// 盘上那份记录的原文。**入口身份要从这里读**——`EndpointRead` 那五档里没有它，
+/// 而往那个枚举上加字段会牵动它全部既有的判定与用例，为一件不影响连接安全的事
+/// 不划算。多解析一次 JSON 的代价在启动路径上可以忽略。
+fn endpoint_raw(root: &std::path::Path) -> Option<String> {
+  std::fs::read_to_string(root.join(daemon::ENDPOINT_FILENAME)).ok()
 }
 
 /// 按需拉起时最多等它多久起来，以及每隔多久看一眼。
@@ -671,6 +690,7 @@ fn connect_once(app: &AppHandle) -> Result<u16, Denial> {
     }
     read = read_endpoint(&root);
   }
+  read = replace_foreign_daemon(app, &root, read);
   match read {
     EndpointRead::Missing => Err(read_side_denial(Failure::Missing)),
     EndpointRead::Malformed => Err(read_side_denial(Failure::Malformed)),
@@ -682,6 +702,67 @@ fn connect_once(app: &AppHandle) -> Result<u16, Denial> {
       tauri::async_runtime::block_on(redeem(app, port, Some(bootstrap)))
     }
   }
+}
+
+/**
+ * **跑着的那个后台服务不是本版本时，请它收场，再把自己这一份拉起来。**
+ *
+ * ## 为什么必须有这一步
+ *
+ * 壳退出时后台服务是**故意活下来的**（关掉应用之后定时任务要接着跑，见
+ * {@link shutdown}）。而 `connect_once` 此前只问一句"够不够得着"，够得着就复用——
+ * **不管那是哪一版**。用户换了新包之后，新界面连的仍是旧后台服务，两边的协议、
+ * 帧形态、内存里那些会话全是上一版的，而界面上一个字都不说。用户原话：
+ * 「退出应用后台进程还在，导致我想启动新的绿色免安装包都无法启动对应最新的
+ * host 进程。」
+ *
+ * ## 判据与它的方向
+ *
+ * 判据是入口文件本身（{@link daemon::same_launcher}），不是版本号——版本号要靠
+ * 发版纪律才涨，而 `HOST_VERSION` 至今写死 `'0.0.1'`。
+ *
+ * **说不出就不动它**：那条判定的三种"说不出"（记录里没这一栏、壳自己说不出、
+ * 入口 stat 不到）一律判成同一份。判错成"不是同一份"会停掉一个正在跑定时任务的
+ * 后台服务，判错成"是同一份"只是退回今天的样子。
+ *
+ * ## 停不掉、或者停掉之后起不来
+ *
+ * **两种都不当致命错**：停不掉就仍连它（旧版本能用，好过一个都没有）；起不来就把
+ * 读回来的结论原样交出去，用户会看到"未在运行"那一档的文案与「重新启动后台服务」
+ * 那个入口。两条都往日志里留一行——那是事后唯一说得出发生过什么的东西。
+ */
+fn replace_foreign_daemon(
+  app: &AppHandle,
+  root: &std::path::Path,
+  read: EndpointRead,
+) -> EndpointRead {
+  // 够不着的那几档不在此列：没有进程可停，前面那一步已经去拉过了。
+  let Some(pid) = read.pid() else {
+    return read;
+  };
+  // **一个进程只问一次**（理由见 `Daemon::version_checked`）：这一步的处置是
+  // SIGTERM，而它不能落在运行期的某一次重连上。
+  let Some(state) = app.try_state::<Daemon>() else {
+    return read;
+  };
+  if state.version_checked.swap(true, Ordering::SeqCst) {
+    return read;
+  }
+  let mine = launcher_of(app);
+  let entry = mine.leading.first().map(|one| one.as_path());
+  if same_launcher(endpoint_launcher(endpoint_raw(root).as_deref()).as_ref(), entry) {
+    return read;
+  }
+  log_line(app, "[后台服务] 正在运行的是另一个版本，先请它收场再启动本版本");
+  terminate(pid);
+  if !poll_until_gone(pid, STOP_TIMEOUT_MS) {
+    log_line(app, "[后台服务] 另一个版本未能在超时内停下，本次仍与它连接");
+    return read;
+  }
+  if let Err(text) = launch_daemon(app, root) {
+    log_line(app, &format!("[后台服务] 已停止另一个版本，但本版本未能启动：{text}"));
+  }
+  read_endpoint(root)
 }
 
 /// 这一档摆几个按钮。

@@ -19,6 +19,15 @@ import styles from './request-card.module.css';
 export function RequestCard(props: { row: GuiRow }) {
   const type = props.row.requestType ?? 'unknown';
   const status = props.row.status;
+  /*
+   * **"还等不等人答"只算一次，由这一位说了算。**
+   *
+   * 来源是 `projectRequestRow`：它拿宿主给的未决名单判过一遍，未决的那些留
+   * `frozen: false`，其余一律定稿。此前卡片自己按 `status` 判，而重开客户端之后
+   * 落点是空的（`requestOutcomes` 只活在界面进程里）——于是一屏答过的审批集体
+   * 退回「等你作答」，还各带一句"在下方输入区作答"，而输入区那边根本没有它们。
+   */
+  const pending = props.row.frozen !== true;
   const choices = props.row.choiceIds ?? [];
   return (
     <Card
@@ -26,12 +35,12 @@ export function RequestCard(props: { row: GuiRow }) {
       className={styles.card ?? ''}
       data-request={props.row.id}
       data-request-type={type}
-      data-tone={requestToneOf(status)}
+      data-tone={requestToneOf(status, pending)}
       {...(props.row.callId === undefined ? {} : { 'data-request-for': props.row.callId })}
       {...(status === undefined ? {} : { 'data-request-status': status })}
       {...(choices.length === 0 ? {} : { 'data-request-choices': choices.join(',') })}
     >
-      <RequestHead type={type} status={status} />
+      <RequestHead type={type} status={status} pending={pending} />
       <RequestBody row={props.row} />
     </Card>
   );
@@ -44,8 +53,8 @@ export function RequestCard(props: { row: GuiRow }) {
  * 自己拼出"这是在问我要不要放行"。而未决与已答两种状态在屏幕上唯一的差别是底下
  * 有没有一行小字，扫一眼分不出哪张还等着他。
  */
-function RequestHead(props: { type: string; status: string | undefined }) {
-  const pending = props.status === undefined || props.status === 'pending';
+function RequestHead(props: { type: string; status: string | undefined; pending: boolean }) {
+  const pending = props.pending;
   return (
     <div className={styles.head} data-request-head={pending ? 'pending' : 'settled'}>
       <span className={styles.headIcon} aria-hidden="true">

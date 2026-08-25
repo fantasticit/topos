@@ -8,6 +8,7 @@ import { startScheduleLoop, type ScheduleTimerSeam } from './automation/loop.js'
 import { startRunOutcomeWatcher } from './automation/outcome.js';
 import { automationStoreFor, provideAutomationScheduler } from './automation/wiring.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
+import { launcherIdentityOf } from './launcher-identity.js';
 import { removeDaemonEndpoint } from './daemon-endpoint.js';
 import { HostError } from './errors.js';
 import {
@@ -252,6 +253,17 @@ export interface DaemonOptions {
   /** 落哪个数据根、哪个用户目录。不给就按 `resolveStartup` 的优先级解析。 */
   readonly target?: StartupTarget | undefined;
   readonly argv?: readonly string[] | undefined;
+  /**
+   * **起这个进程的那份入口脚本**。不给就是 `process.argv[1]`。
+   *
+   * 它原样记进端点记录（`DaemonEndpoint.launcher`），壳靠它判"跑着的这个后台服务
+   * 是不是我这一版"——壳退出时它刻意活下来，而此前壳会复用任何一个够得着的实例，
+   * 于是换了新包之后界面连的仍是旧后台服务，且没有一处说得出这件事。
+   *
+   * 收成一格是为了**测得出记录里到底写了什么**：读 `process.argv` 的那一版，
+   * 用例只能验证"它写了本次测试进程的入口"，而那与产线上要比对的东西毫无关系。
+   */
+  readonly entry?: string | undefined;
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   /** 墙钟。注入，心跳与健康判据共用同一份读数。 */
   readonly now?: (() => number) | undefined;
@@ -458,11 +470,17 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * 且失败的样子与"被抢先兑走"一模一样——把整条一次性凭据裁决买到的那次真警报，
    * 变成一条每次启动都响的假警报。
    */
+  /*
+   * **起我的是哪一份**：壳拿它判版本漂移（`launcher-identity.ts`）。观测一次就够，
+   * 一个进程的入口在它的寿命里不会变。
+   */
+  const launcher = await launcherIdentityOf(options.entry ?? process.argv[1]);
   const book = createBootstrapBook({
     home: target.home,
     address: listening.address,
     port: listening.port,
     sessionCredential: token,
+    ...(launcher === undefined ? {} : { launcher }),
     /*
      * **落盘失败在这里出去，而不是变成一个无人处理的 rejection。**
      *

@@ -117,6 +117,114 @@ struct EndpointFile {
   pid: Option<i64>,
   port: Option<i64>,
   bootstrap: Option<String>,
+  launcher: Option<LauncherFile>,
+}
+
+#[derive(Deserialize)]
+struct LauncherFile {
+  entry: Option<String>,
+  #[serde(rename = "mtimeMs")]
+  mtime_ms: Option<f64>,
+  size: Option<u64>,
+}
+
+/**
+ * **起后台服务的那份入口的身份**（`@topos/host` 的 `LauncherIdentity` 同形）。
+ *
+ * ## 它回答的问题
+ *
+ * 「跑着的这个后台服务，是不是我这一版起的？」
+ *
+ * 壳退出时后台服务刻意活下来（定时任务要接着跑），而壳启动时此前只问一句"够不够
+ * 得着"，够得着就复用——**不管那是哪一版**。用户换了新包，界面连的仍是旧后台服务，
+ * 而这件事界面上一个字都不说。用户原话：「退出应用后台进程还在，导致我想启动新的
+ * 绿色免安装包都无法启动对应最新的 host 进程。」
+ *
+ * ## 判据为什么不是版本号
+ *
+ * `HOST_VERSION` 写死 `'0.0.1'`、全仓零消费者；版本号要靠发版纪律才涨，而这个仓库
+ * 的纪律已经证明了它不涨。入口文件则是两边对**同一个文件系统对象**做的同样一次
+ * 观测：壳知道自己要执行哪一份（`Launcher.leading[0]`），后台服务知道自己是被哪
+ * 一份起来的（`process.argv[1]`）。
+ */
+#[derive(Clone, Debug, PartialEq)]
+pub struct LauncherIdentity {
+  pub entry: PathBuf,
+  pub mtime_ms: f64,
+  pub size: u64,
+}
+
+/// 记录里那份入口身份。**三样缺一样就当没有**——半份身份比没有更危险（见
+/// {@link same_launcher} 里"说不出就别动它"那条）。
+pub fn endpoint_launcher(raw: Option<&str>) -> Option<LauncherIdentity> {
+  let parsed = serde_json::from_str::<EndpointFile>(raw?).ok()?;
+  let file = parsed.launcher?;
+  Some(LauncherIdentity {
+    entry: PathBuf::from(file.entry?),
+    mtime_ms: file.mtime_ms?,
+    size: file.size?,
+  })
+}
+
+/// 两个时刻算不算同一个。
+///
+/// **两侧的观测精度不同**：Node 的 `mtimeMs` 是带小数的浮点毫秒，Rust 这边
+/// `as_millis()` 是整数。逐位相等会让**同一个文件**判成两份，而那个方向的误判代价
+/// 是每次启动都去停一个完全对得上的后台服务。
+fn same_moment(left: f64, right: f64) -> bool {
+  (left.floor() - right.floor()).abs() < 2.0
+}
+
+/// 两条路径指不指同一个文件。相等就够；不等时再各自 `canonicalize` 一次
+/// （`/var` 与 `/private/var` 这类符号链接差异在 macOS 上是常态）。
+fn same_path(left: &Path, right: &Path) -> bool {
+  if left == right {
+    return true;
+  }
+  match (left.canonicalize(), right.canonicalize()) {
+    (Ok(one), Ok(other)) => one == other,
+    _ => false,
+  }
+}
+
+/**
+ * **跑着的那个后台服务，是不是本次这一份起的。**
+ *
+ * ## 三种"说不出"一律判成"是"
+ *
+ * 记录里没有这一栏（上一版后台服务写的）、壳自己说不出要执行哪一份（开发期走 PATH
+ * 上的 `topos-host`，`Launcher.leading` 是空的）、那份入口 stat 不到——三种情形下
+ * **不动它**。
+ *
+ * 方向是刻意的：判错成"不是同一份"会去停一个正在跑定时任务的后台服务，而判错成
+ * "是同一份"只是退回今天的样子。前者是新造的伤害，后者是已知的现状。
+ *
+ * ## 它挡不住什么
+ *
+ * 新版原样覆盖上去、且文件系统把 mtime 与大小都保住了的时候判不出来。
+ * **这里不假装判据是完备的。**
+ */
+pub fn same_launcher(recorded: Option<&LauncherIdentity>, entry: Option<&Path>) -> bool {
+  let (Some(recorded), Some(entry)) = (recorded, entry) else {
+    return true;
+  };
+  let Ok(meta) = std::fs::metadata(entry) else {
+    return true;
+  };
+  if !meta.is_file() {
+    return true;
+  }
+  let Some(mtime_ms) = meta
+    .modified()
+    .ok()
+    .and_then(|one| one.duration_since(std::time::UNIX_EPOCH).ok())
+    .map(|one| one.as_millis() as f64)
+  else {
+    return true;
+  };
+  same_path(&recorded.entry, entry)
+    && recorded.size == meta.len()
+    && same_moment(recorded.mtime_ms, mtime_ms)
 }
 
 /// 这串东西长得像不像本运行时铸出来的凭据。
@@ -883,5 +991,157 @@ mod tests {
     child.wait().expect("收不了尸");
 
     assert!(!process_alive(pid));
+  }
+
+  /// 一份真实的临时入口文件。**真 IO**：这条判定的全部内容就是对文件系统的观测，
+  /// 拿桩去测等于测一个不存在的东西（同文件里 `存活判定` 那条也是这么定的）。
+  fn temp_entry(tag: &str, body: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("topos-launcher-{}-{tag}", std::process::id()));
+    std::fs::write(&path, body).expect("写不出临时入口");
+    path
+  }
+
+  fn identity_of(entry: &Path) -> LauncherIdentity {
+    let meta = std::fs::metadata(entry).expect("读不到临时入口");
+    LauncherIdentity {
+      entry: entry.to_path_buf(),
+      mtime_ms: meta
+        .modified()
+        .expect("拿不到时刻")
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("时刻在纪元之前")
+        .as_millis() as f64,
+      size: meta.len(),
+    }
+  }
+
+  #[test]
+  fn 记录里没有入口那一栏时读不出身份() {
+    assert_eq!(endpoint_launcher(Some(&record(1, None))), None);
+  }
+
+  #[test]
+  fn 记录里三样齐全时读得出身份() {
+    let raw = r#"{"v":2,"address":"127.0.0.1","pid":1,"port":51234,"launcher":{"entry":"/x/topos-host.mjs","mtimeMs":1720000000123.5,"size":42}}"#;
+
+    assert_eq!(
+      endpoint_launcher(Some(raw)),
+      Some(LauncherIdentity {
+        entry: PathBuf::from("/x/topos-host.mjs"),
+        mtime_ms: 1720000000123.5,
+        size: 42,
+      })
+    );
+  }
+
+  /// **半份身份当没有**：只有路径没有时刻时，比对无从谈起，而"编一个"会去停一个
+  /// 其实对得上的后台服务。
+  #[test]
+  fn 记录里的入口缺一样就当没有() {
+    let raw = r#"{"v":2,"address":"127.0.0.1","pid":1,"port":51234,"launcher":{"entry":"/x/y.mjs"}}"#;
+
+    assert_eq!(endpoint_launcher(Some(raw)), None);
+  }
+
+  #[test]
+  fn 记录说不出入口时不动那个后台服务() {
+    let entry = temp_entry("说不出", "// 入口\n");
+
+    assert!(same_launcher(None, Some(entry.as_path())));
+
+    std::fs::remove_file(&entry).ok();
+  }
+
+  #[test]
+  fn 壳自己说不出要执行哪一份时也不动它() {
+    let entry = temp_entry("壳说不出", "// 入口\n");
+
+    assert!(same_launcher(Some(&identity_of(&entry)), None));
+
+    std::fs::remove_file(&entry).ok();
+  }
+
+  #[test]
+  fn 同一份入口判成同一份() {
+    let entry = temp_entry("同一份", "// 入口\n");
+
+    assert!(same_launcher(Some(&identity_of(&entry)), Some(entry.as_path())));
+
+    std::fs::remove_file(&entry).ok();
+  }
+
+  /// **换目录**：免安装包放到别处再启动，正是用户撞上的那一幕。
+  #[test]
+  fn 记录指着另一个文件时判成不是同一份() {
+    let mine = temp_entry("我这份", "// 入口\n");
+    let theirs = temp_entry("旧那份", "// 入口\n");
+
+    assert!(!same_launcher(Some(&identity_of(&theirs)), Some(mine.as_path())));
+
+    std::fs::remove_file(&mine).ok();
+    std::fs::remove_file(&theirs).ok();
+  }
+
+  /// **原地覆盖**：路径一个字都没变，内容变了。只比路径的判据在这里会漏。
+  #[test]
+  fn 同一个路径但内容变了也算不是同一份() {
+    let entry = temp_entry("原地覆盖", "// 旧的\n");
+    let before = identity_of(&entry);
+    std::fs::write(&entry, "// 新的，长得多得多\n").expect("覆盖不了");
+
+    assert!(!same_launcher(Some(&before), Some(entry.as_path())));
+
+    std::fs::remove_file(&entry).ok();
+  }
+
+  /**
+   * **只有时刻变了也算不是同一份。**
+   *
+   * 这是 `same_moment` 唯一一条守得住它的用例。原地覆盖成**等长**内容时（那个入口
+   * 脚本是个小 shim，两版之间大小很可能一个字节都不差），路径与大小两条判据全都
+   * 答"同一份"，只剩时刻说得出话。没有这一条，把整段 mtime 比对删掉，
+   * `cargo test` 一条都不会红——实测过。
+   *
+   * 用构造的身份而不是"写两次文件"：同一毫秒内写两次拿到的时刻可能相同，那样这条
+   * 用例会变成一条偶尔为真的断言，而本仓不许拿墙钟当等待。
+   */
+  #[test]
+  fn 只有时刻变了也算不是同一份() {
+    let entry = temp_entry("只有时刻", "// 入口\n");
+    let mut older = identity_of(&entry);
+    older.mtime_ms -= 5_000.0;
+
+    assert!(!same_launcher(Some(&older), Some(entry.as_path())));
+
+    std::fs::remove_file(&entry).ok();
+  }
+
+  /**
+   * **差一毫秒仍是同一份。**
+   *
+   * 两侧的观测精度不同：Node 的 `mtimeMs` 带小数，Rust 这边 `as_millis()` 是整数。
+   * 逐位相等会把**同一个文件**判成两份，而那个方向的误判代价是每次启动都去停一个
+   * 完全对得上的后台服务——它可能正在跑定时任务。
+   */
+  #[test]
+  fn 时刻只差一毫秒时仍是同一份() {
+    let entry = temp_entry("差一毫秒", "// 入口\n");
+    let mut jittered = identity_of(&entry);
+    jittered.mtime_ms += 0.75;
+
+    assert!(same_launcher(Some(&jittered), Some(entry.as_path())));
+
+    std::fs::remove_file(&entry).ok();
+  }
+
+  /// **入口不在了也不动它**：那时壳自己也起不来，去停一个还活着的后台服务只会
+  /// 让用户连一个能用的都不剩。
+  #[test]
+  fn 壳那份入口不存在时不动它() {
+    let entry = temp_entry("不存在", "// 入口\n");
+    let identity = identity_of(&entry);
+    std::fs::remove_file(&entry).expect("删不掉");
+
+    assert!(same_launcher(Some(&identity), Some(entry.as_path())));
   }
 }
