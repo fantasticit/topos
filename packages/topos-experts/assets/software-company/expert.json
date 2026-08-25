@@ -1,5 +1,9 @@
 {
   "name": "software-company",
+  "displayName": {
+    "en": "software-company",
+    "zh": "软件开发团队"
+  },
   "version": "1.1.0",
   "description": "Software Development Team - Optimized multi-agent SOP workflow for fast software delivery",
   "expertType": "team",

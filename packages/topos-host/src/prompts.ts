@@ -8,6 +8,7 @@ import { memoryPromptDir } from '@topos/plugin-memory';
 import { skillPromptDir } from '@topos/plugin-skill';
 import { subagentPromptDir } from '@topos/plugin-subagent';
 import { teamPromptDir } from '@topos/plugin-team';
+import { wikiPromptDir } from '@topos/plugin-wiki';
 import { workPromptDir } from '@topos/plugin-work';
 import { workflowPromptDir } from '@topos/plugin-workflow/node';
 
@@ -67,6 +68,11 @@ export const HOST_PROMPT_DIRS = [
   contextPromptDir(),
   artifactPromptDir(),
   skillPromptDir(),
+  /*
+   * 知识库那一节。**目录无条件加，开关只在标志那一侧**（`run-wiring.ts` 的
+   * `wikiPromptFlags`）——与上面每一项同一条规矩，两个方向的失败形态见本常量的头注。
+   */
+  wikiPromptDir(),
   /*
    * **视觉与外观刻意不在这张表上，那不是漏了。**
    *

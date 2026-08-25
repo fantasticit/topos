@@ -81,6 +81,12 @@ import {
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
 import {
+  WIKI_NAMESPACE,
+  wikiPromptFlags,
+  wikiToolExtension,
+  type WikiConfig,
+} from '@topos/plugin-wiki';
+import {
   APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
   WORK_PROMPT_FLAG,
@@ -109,6 +115,7 @@ import { readModelDoc } from './model-doc.js';
 import {
   kernelExpertPackagesOf,
   kernelPluginExpertsOf,
+  kernelPluginPromptFlagsOf,
   kernelPluginToolsOf,
 } from './kernel-plugins.js';
 import { expertSkillContributionsOf } from './expert-package-skills.js';
@@ -316,6 +323,15 @@ interface WiringFacts {
    */
   readonly appTheme: boolean;
   /**
+   * 知识库这一块的装配配置。**这一块关着就是 `undefined`，整块不装。**
+   *
+   * 是一份配置而不是一个布尔，因为它还要带一格事实过去：**图像理解那一块开没开**。
+   * `CAPABILITY_BLOCKS` 是本宿主侧的表，那个包读不到它；不告知的后果不是崩溃，
+   * 是 `wiki_ingest` 收到一张图时**说不出实话**——它只能沉默地把文件存下来，
+   * 而用户以为内容已经被读过了。
+   */
+  readonly wiki: WikiConfig | undefined;
+  /**
    * 这一次装配面对的那批专家：**工作区 > 用户级 > 包自带 > 内核插件**。
    *
    * 前三层是 core 在 `openWorkspaceContext` 里叠好的（`workspace.experts`），插件那一层
@@ -423,6 +439,12 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 闸放进去永远不会响——这一行就是第一版写错的地方。
    */
   await assertSummonCapable(input.host, summon.ref);
+  /*
+   * **图像那两块的外发算在这里，一次**，而不是在下面的对象字面量里展开一句
+   * `...(await imagePortsOf(...))`。理由是知识库那一块要读其中一格：那两处若各问
+   * 一遍，同一轮装配里会出现两份可能不一致的答案，而不一致没有任何一处会报错。
+   */
+  const images = await imagePortsOf(input, enabled);
   return {
     experts,
     expertDefinitions: expertDefinitionsOf(packages),
@@ -474,8 +496,20 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * **每一块还多一道能力块开关。** 两个开关的分工在能力块表上写着：这一道答
      * "许不许用"，模型指派那一格答"用哪个模型"。关掉即整块不装——外发造出来也没人接。
      */
-    ...(await imagePortsOf(input, enabled)),
+    ...images,
     appTheme: enabled.has('app-theme'),
+    /*
+     * **知识库**。这一块关着即 `undefined`，整块不装（配置、工具、标志三样一起没）。
+     *
+     * 那格事实取的是**外发在不在**，不是「图像理解那一块的开关拨到了哪」：一台开着
+     * 那一块、却没给它指派模型档案的机器上，`image_describe` 同样不在模型手里
+     * （见 `imagePortsOf` 的两道判定）。知识库要如实回答的是「这张图读得了吗」，
+     * 而那个问题的答案就是这一格。写成 `enabled.has('image-understanding')` 会让
+     * `wiki_ingest` 在只拨了开关、没配模型的机器上说一句假话。
+     */
+    wiki: enabled.has('wiki')
+      ? { imageUnderstanding: images.imageUnderstanding !== undefined }
+      : undefined,
   };
 }
 
@@ -687,6 +721,12 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
      * 一次。现在它是 `@topos/plugin-app-theme` 的工具贡献，走 `toolExtensions`（数组）。
      */
     ...(facts.appTheme ? { [APP_THEME_CONFIG_KEY]: appThemeConfig(input) } : {}),
+    /*
+     * **知识库：这一块开着才装**，而这个键正是那一块的开关本身（那个包的文件头：
+     * 不给即整块不装）。它同时是「图像理解开没开」这格事实唯一的传递路径——
+     * 那个包读不到 `CAPABILITY_BLOCKS`。
+     */
+    ...(facts.wiki === undefined ? {} : { [WIKI_NAMESPACE]: facts.wiki }),
     ...contextConfigOf(host, input.profile),
   };
 }
@@ -695,14 +735,39 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
 function promptFlagsOf(
   facts: WiringFacts,
   extensions: Record<string, unknown>,
+  /**
+   * 三方内核插件那一批：**每个真的装上了的插件一个**（`kernelPluginPromptFlagsOf`）。
+   *
+   * 它必须与那批插件的提示词目录同进同出——目录进了而标志没声明，`assemblePrompt`
+   * 对 `when: plugin.<id>` 抛 `UNKNOWN_FLAG`，**整份系统提示词当场装不出来**，
+   * 一个第三方目录就能把整次运行打死。反过来只有标志没有目录不响，但那一节永远不在。
+   *
+   * **排在最前面**：底下那几行是核心与随包能力块的，`plugin.` 前缀与它们的名字空间
+   * 不相交，但顺序写下来的意思是"三方的压不掉自家的"。真撞上时 core 那一侧还有
+   * `assertNoShadowedFlags` 兜着。
+   */
+  pluginFlags: Readonly<Record<string, boolean>>,
 ): Record<string, boolean> {
   return {
+    ...pluginFlags,
     [WORKFLOW_PROMPT_FLAG]: facts.workflow,
     [MEMORY_PROMPT_FLAG]: true,
     ...subagentPromptFlags({ extensions }),
     ...teamPromptFlags({ extensions }),
     ...artifactPromptFlags({ extensions }),
     ...skillPromptFlags({ extensions }),
+    /*
+     * 知识库那一组。**无条件并进来，值可以是假**——那一节的目录在 `HOST_PROMPT_DIRS`
+     * 里是无条件加的，而 `when` 引用一个未声明的标志是**抛错**不是当假。写成
+     * `...(facts.wiki === undefined ? {} : …)` 正是把整次运行打死的那种改法：
+     * 这一块一关，标志就没人声明了。
+     *
+     * **读的是 `extensions`，与别的块一字不差**（`artifactPromptFlags` / `skillPromptFlags`
+     * 同形态），而不是把 `facts.wiki` 直接递进去——那个函数问的是"配置口袋里有没有
+     * 这一块的键"，递一份 `WikiConfig` 进去它只会看到 `undefined` 的 `extensions`，
+     * 于是**标志恒假**：目录在、工具在、那一节永远不渲染，而一个字都不报。
+     */
+    ...wikiPromptFlags({ extensions }),
     /*
      * **视觉与外观没有标志，因为它们没有提示词节。** 两个包只注册工具，
      * 「有什么可用」由模型自己从工具表里发现（见 `prompts.ts` 那张表末尾的说明）。
@@ -767,6 +832,11 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
    */
   const expertCount = (await facts.experts.list()).length;
   const skillCount = (await facts.skills.list()).length;
+  /*
+   * **三方插件那一批标志**。与上面那两问走同一个 `state.full` 承诺，因此这一行不多
+   * 起一遍 `import()`、也不多问一次授信。
+   */
+  const pluginFlags = await kernelPluginPromptFlagsOf(input.host);
   return {
     /*
      * **被召唤那一位的正文**（`topos-expert-market` 第 8 步）。它由 core 的
@@ -831,6 +901,17 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
        */
       appThemeToolExtension(),
       /*
+       * 知识库那几件。**必须与上面那个配置键、以及下面那一组标志同进同出**：
+       * 三样里少任何一样都不响，而少的是哪一样决定了症状——
+       * 少工具，模型读着一段教它维护知识库的说明却一件都调不了；
+       * 少标志，`assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
+       *
+       * **配置显式递进去**（不像别的块那样让插件自己去配置口袋里取）：那个包的
+       * 导出面就是这么定的（`wikiToolExtension(config)`），而这一份配置正是
+       * `facts.wiki` 那个对象——与上面那个键同一个引用，不可能分岔。
+       */
+      ...(facts.wiki === undefined ? [] : [wikiToolExtension(facts.wiki)]),
+      /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
        * 悄悄换掉，而工具表里看不出任何异样。
@@ -849,7 +930,7 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
     agentExtensions: [workAgentExtension(), subagentAgentExtension(), teamAgentExtension()],
     extensions,
     promptContext: {
-      flags: promptFlagsOf(facts, extensions),
+      flags: promptFlagsOf(facts, extensions, pluginFlags),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，
        * 重名闸保证不会被兜底值压掉。

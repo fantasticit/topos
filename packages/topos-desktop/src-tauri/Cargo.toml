@@ -25,6 +25,9 @@ serde_json = "1"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-notification = "2"
+# 把链接交给系统默认处理器。**页面拿不到它的权限**（capabilities 里没有 `opener:`）
+# ——只有壳自己的 `open_external` 命令用得上，而那条命令先过协议白名单。
+tauri-plugin-opener = "2"
 # **不走 `rustls`**（那是它的缺省）。`rustls` 拉 `ring`，而 `ring` 要为目标平台编译
 # 一段 C——在 macOS 上交叉编译 Windows 包时 `cc` 没有 MSVC 工具链，整个构建当场失败
 # （实测：`ring-0.17.14/crypto/curve25519/curve25519.c` 编不过）。

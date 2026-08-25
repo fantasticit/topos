@@ -1,0 +1,34 @@
+{
+  "name": "topos-plugin-smoke",
+  "version": "1.0.0",
+  "toposKernel": {
+    "entry": "index.mjs",
+    "registers": {
+      "tools": [
+        "smoke_echo"
+      ],
+      "experts": [
+        "smoke-analyst"
+      ],
+      "prompts": [
+        {
+          "id": "topos_plugin_smoke.usage",
+          "order": 55,
+          "when": "plugin.topos_plugin_smoke"
+        }
+      ],
+      "events": [
+        "topos-plugin-smoke.note"
+      ],
+      "interceptors": [
+        {
+          "id": "topos-plugin-smoke.watch",
+          "order": 100
+        }
+      ],
+      "commands": [
+        "smoke"
+      ]
+    }
+  }
+}

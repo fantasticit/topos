@@ -7,6 +7,7 @@
  */
 import { PassThrough } from 'node:stream';
 
+import { CORE_ORDER_RANGE, SAFETY_SECTION_ORDER } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -23,9 +24,12 @@ const REQUEST = {
   registers: {
     tools: ['acme_search'],
     events: ['acme.finding'],
-    interceptors: ['bash-guard'],
+    // 结构化两档：确认卡片要念得出座次，只念名字念不出"它插在哪"。
+    interceptors: [{ id: 'bash-guard', order: 120 }],
     experts: ['pixel'],
     ui: ['ui/index.js'],
+    prompts: [{ id: 'acme_thing.guide', order: 58, when: 'plugin.acme_thing' }],
+    commands: ['acme'],
   },
 };
 
@@ -73,6 +77,35 @@ describe('确认卡片：只有机器事实，且一样都不许少', () => {
    */
   it('registers 的每一档都念给用户听：卡片上没有的东西，用户就没有批过', () => {
     expect([...PLUGIN_TRUST_CARD_KEYS].sort()).toEqual(Object.keys(REQUEST.registers).sort());
+  });
+
+  /**
+   * **座次那句话的分界必须钉在 core 的 `SAFETY_SECTION_ORDER` 上，不是钉在 40 上。**
+   *
+   * 卡片上念的是相对位置（"排在安全约束之前 / 之后"），而用户要判断的正是"这段正文
+   * 插不插得到安全约束前面"。分界值在这一侧抄成字面量的话，core 把安全约束节挪走的
+   * 那天，这张卡片会平静地把"之后"念成"之前"——一次误判换来的是一份可以覆盖安全
+   * 约束的三方提示词，而没有任何一处会报错。
+   *
+   * 断言不去数那个数字，也不去比对文案：它比的是**分界落在哪儿**——分界值两侧各取
+   * 两个点，同侧的两张卡片必须一模一样，异侧的必须不一样。字面量一旦与 core 的常量
+   * 分叉，这四个点里就有一对会站错边。
+   */
+  it('"之前 / 之后"的分界跟着 core 的安全约束节走，不是一个抄过来的数字', () => {
+    const cardAt = (order: number): string =>
+      pluginTrustCard({
+        ...REQUEST,
+        registers: {
+          ...REQUEST.registers,
+          prompts: [{ id: 'acme_thing.guide', order, when: 'plugin.acme_thing' }],
+        },
+      });
+
+    // 异侧：分界值本身算"之前"，比它大一格算"之后"。
+    expect(cardAt(SAFETY_SECTION_ORDER)).not.toBe(cardAt(SAFETY_SECTION_ORDER + 1));
+    // 同侧：分界只有这一处，两端点必须与各自那一侧的邻居念同一句话。
+    expect(cardAt(SAFETY_SECTION_ORDER)).toBe(cardAt(CORE_ORDER_RANGE.min));
+    expect(cardAt(SAFETY_SECTION_ORDER + 1)).toBe(cardAt(CORE_ORDER_RANGE.max));
   });
 });
 

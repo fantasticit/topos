@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import { DEFAULT_OUTPUT_DIRNAME } from '@topos/core';
+
+import { HostError } from './errors.js';
 
 /**
  * 揭示一个路径要跑的命令。
@@ -68,6 +71,51 @@ export function deliveredPathOf(workspaceRoot: string, source: RevealSource): st
  */
 export function revealTargetOf(workspaceRoot: string, source: RevealSource): string {
   return deliveredPathOf(workspaceRoot, source) ?? workspaceRoot;
+}
+
+/**
+ * 揭示一个**工作区的文件夹**。
+ *
+ * 用户在侧栏与工作区菜单上看得到它的名字，却没有任何入口能到达它在盘上的位置——
+ * 而那正是他放材料、取产物的地方。
+ *
+ * 与揭示一件产物共用同一套命令与同一条"起不来才算失败"的约定，只是目标从一个文件
+ * 换成一个目录（因此 `isFile` 恒假：`open -R` 是"在上级目录里选中它"，对一个目录
+ * 该做的是把它自己打开）。
+ *
+ * **目录不在了就报出来，不退到任何上级路径**：工作区根可能被挪走、删掉，或者它所在
+ * 的卷没挂上。打开一个"最接近的"目录，用户会以为自己的东西都没了——那与产物那一路
+ * 退到工作区根不是一回事，那里退的目标本身是确定存在的。
+ *
+ * `run` 是**执行口**，缺省就是真的把窗口打开。它存在的唯一理由是可测：真跑一次会在
+ * 跑用例的人脸上弹出一个文件管理器窗口，而"揭示的是哪个路径"恰恰是这里唯一要守的事。
+ */
+export async function revealWorkspace(
+  workspace: { readonly scope: { readonly root: string } },
+  options: {
+    readonly platform?: string;
+    readonly run?: (command: RevealCommand) => Promise<void>;
+  } = {},
+): Promise<{ path: string }> {
+  const root = workspace.scope.root;
+  if (!existsSync(root)) {
+    throw new HostError(
+      'WORKSPACE_ROOT_MISSING',
+      `这个工作区的文件夹已不在原来的位置：${root}。` +
+        '它可能被移动或删除了，也可能它所在的磁盘没有连接。' +
+        '请确认该文件夹仍然存在，或新建一个工作区。',
+    );
+  }
+  const command = revealCommandOf(options.platform ?? process.platform, root, false);
+  if (command === undefined) {
+    throw new HostError(
+      'REVEAL_UNSUPPORTED',
+      `当前平台（${options.platform ?? process.platform}）没有可用的文件管理器调用方式，无法打开所在位置。` +
+        '请手动前往该工作区目录查看。',
+    );
+  }
+  await (options.run ?? revealPath)(command);
+  return { path: root };
 }
 
 /**

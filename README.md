@@ -4,17 +4,22 @@
 
 它**领域无关**：不含、也不得含任何宿主业务的概念。
 
-**这条承诺守在哪、不守在哪，说清楚**——跳闸用例扫的是**运行时那一半**，共**四个面、
-五份用例**（内置提示词节那一面被两份用例各扫一遍）：
+**这条承诺守在哪、不守在哪，说清楚**——跳闸用例扫的是**运行时那一半**，共**五个面、
+六份用例**（内置提示词节那一面被两份用例各扫一遍）：
 
-| 扫什么                         | 用例                                                                             |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| `@topos/core` 内置提示词节     | `test/prompt/builtin-sections.test.ts`、`test/composition/prompt-audits.test.ts` |
-| `@topos/core` 内置专家         | `test/composition/builtin-assets.test.ts`                                        |
-| `@topos/plugin-skill` 内置技能 | `test/builtin-skills.test.ts`                                                    |
-| `@topos/cli` 整棵源码树        | `test/package/layer-boundaries.test.ts` 的「领域无关」一节                       |
+| 扫什么                                        | 用例                                                                             |
+| --------------------------------------------- | -------------------------------------------------------------------------------- |
+| `@topos/core` 内置提示词节                    | `test/prompt/builtin-sections.test.ts`、`test/composition/prompt-audits.test.ts` |
+| `@topos/core` 内置专家                        | `test/composition/builtin-assets.test.ts`                                        |
+| `@topos/plugin-skill` 内置技能                | `test/builtin-skills.test.ts`                                                    |
+| `@topos/plugin-wiki` 提示词节与缺省 SCHEMA.md | `test/domain-neutral.test.ts`                                                    |
+| `@topos/cli` 整棵源码树                       | `test/package/layer-boundaries.test.ts` 的「领域无关」一节                       |
 
 命中禁词表即红。**`@topos/host` 不在这张表上**——那是今天的实情，不是设计。
+
+**每一份都硬绑在自己那个包的目录常量上，一份跨包扫描的都没有**（vitest 按包跑、测试
+import 走 `@/` 别名）。因此给一个包加内置资产时，「加进现有用例」物理上做不到：
+**新立一份，禁词表从既有那几份逐条搬来，不要自己发明。**
 
 **`@topos/experts` 明确不在此列。** 那个包装的是照抄进来的第三方专家与技能资产，里面
 有大量演示文稿领域的正文（`ppt` / `slide` / 幻灯 一类的词命中近八百个文件，其中一个整包
@@ -252,7 +257,7 @@ flowchart TD
 
   KP --> KP1["用户当场点头授信<br/>（带内容摘要）"]
   KP1 --> KP2["import() 后调 activate(registry)"]
-  KP2 --> KP3["注册面只有两个方法"]
+  KP2 --> KP3["注册面六个方法<br/>（没有 addWorkExecutor）"]
 ```
 
 ### 一、编译期能力块
@@ -291,8 +296,10 @@ flowchart TD
     "registers": {
       "tools": ["weather_query"], // 这几栏是**声明**，用于展示与审计
       "experts": [], //   —— 不是强制：插件与 core 同权限
+      "prompts": [], // 每条是 { id, order, when }（when 必填）；id 须带 `<插件 id>.` 前缀，order 落在 [50,89]
       "events": [],
-      "interceptors": [],
+      "interceptors": [], // 每条是 { id, order }；order 必须 >= 100，让在内置七条之后
+      "commands": [], // 斜杠命令名
       "ui": [], // 前端入口，同一条越界规矩
     },
   },
@@ -304,11 +311,23 @@ flowchart TD
 ```js
 export function activate(registry) {
   registry.addToolExtension({/* 按运行求值，因此拿得到这次装配真正在用的 RunContext 与工具表 */});
-  // registry.addExpertSource(source);  // 贡献专家：与工作区那层是同一种东西
+  registry.addExpertSource(source); // 贡献专家：与工作区那层是同一种东西
+  registry.addPromptDirectory(dir); // 目录下每个 .md 自带 frontmatter（id / order / when）
+  registry.addModelVisibleEvent(type, project); // 登记读侧：某类会话事件怎么变成模型历史
+  registry.addRunInterceptor(interceptor); // 登记写侧/运行期判断，order 必须 >= 100
+  registry.addSlashCommand(command); // 动作只有 send / insert 两种，闭集
 }
 ```
 
-`activate` 拿到的注册面**只有两个方法**：`addToolExtension` 与 `addExpertSource`。
+`activate` 拿到的注册面是**六个方法**：`addToolExtension` · `addExpertSource` ·
+`addPromptDirectory` · `addModelVisibleEvent` · `addRunInterceptor` · `addSlashCommand`。
+**没有 `addWorkExecutor`**——`WorkExecutor` 住在 `@topos/plugin-work`，把它塞回这里，
+要么让 core 反向依赖 `@topos/plugin-work`（包环），要么在 core 里复制一份类型定义
+（第二个真相来源），两条都推翻上一节那条已经写下来的裁决。要给第三方开这一类，
+正确形状是宿主把 `@topos/plugin-work` 的执行体注册表递进插件注册面，那是另一份 change 的事。
+
+完整的、六个方法都用到的可运行示例，见
+`packages/topos-plugin-skill/assets/skills/create-topos-plugin/SKILL.md`。
 
 加载与授信：
 
@@ -332,11 +351,12 @@ sequenceDiagram
   P-->>L: 贡献记在**这个包名**下
 ```
 
-**三件必须说清楚的事**：
+**四件必须说清楚的事**：
 
 1. **插件与 core 同进程、同信任级、不受沙箱限制。** 它能读到这台机器上的凭据。唯一的闸是那一次人工批准。
 2. **`registers` 是插件自己写的声明，运行时无法据此限制它的实际行为。** 批准针对的是**某一份具体内容**（记的是内容摘要），不是插件名——内容一变就要重新批。
 3. **贡献按包绑名**（`forPlugin`）。两个插件带来同名专家时，用户要做的是删掉其中一个包，而"有人撞了"这句话指不出该删哪个。
+4. **提示词节与拦截器比工具危险得多。** 一节提示词**每一次请求都在里面**，一个拦截器**改写每一条进模型的消息**——所以它们各自多两道闸，不是靠自觉：提示词节 id 强制带 `<插件 id>.` 前缀、`order` 限制在 `[50, 89]`，`when` 只许引用宿主按插件 id 自动合成的那个标志（`plugin:<id>`）；拦截器 `order` 必须 `>= 100`，把内置七条（10–60）让在前面。越界或撞 id 一律拒绝注册，不是警告。细节与可运行示例见上面那份 SKILL.md。
 
 ### 三、写提示词节之前，先读这条判据
 

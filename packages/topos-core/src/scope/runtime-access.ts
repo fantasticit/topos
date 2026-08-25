@@ -52,6 +52,16 @@ import type { WorkspaceScope } from './workspace.js';
  * 这几条各有各的后果，所以理由是逐条写的而不是一句通用的「没权限」：模型读到
  * 泛化的拒绝只会换个写法再试一遍，读到「删了它下次就起不来」才会停手。
  */
+/**
+ * **本表是「先列先胜」的**：{@link runtimeCriticalReason} 用 `find` 取**第一条**
+ * 前缀命中的条目，不取最长匹配。
+ *
+ * 这条性质有一个直接后果，写在这里免得下一个人白写一条规则：**任何嵌在
+ * `users/` 之下的条目都永远轮不到**——`['users']` 排在前面且它是所有
+ * `users/<uid>/…` 的前缀，于是嵌套条目是一条不会执行的死规则，连同它那句
+ * 精心写的理由一起读不到。要保护 `users/` 之下的某样东西，靠的是**继承**，
+ * 而不是再加一条（`topos-automation` design §3.4 给的两条路里的后一条）。
+ */
 const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
   [
     ['bin'],
@@ -78,16 +88,51 @@ const CRITICAL_DIRS: ReadonlyArray<readonly [readonly string[], string]> = [
       '而那些节能排到安全约束之前。**只挡这一层**：同在 `desktop/` 下的 `themes/` ' +
       '是刻意开放给模型写的（存主题那件工具就落在那儿）。',
   ],
+  /*
+   * **这一条同时是「模型改不到自己那份预先批准」的落脚点**（`topos-automation` §3.4）。
+   *
+   * 自动化任务文档落在 `users/<uid>/automation/tasks/<id>.json`，里面写着两样东西：
+   * 跑什么，以及**无人值守时可以自行放行哪些边界**。它可写 = 一次提示注入就能把
+   * 自己被授予的权限改宽，而改动要到下一次定时触发才生效，中间没有任何人会看到。
+   *
+   * **靠继承，不加新条目**——这不是省事，是本表「先列先胜」（见上）逼出来的唯一解：
+   * 一条 `['users','<uid>','automation']` 永远被本条目抢先命中，是死规则；而 `<uid>`
+   * 是运行期才知道的，也没法靠调整顺序绕开。因此这条理由**必须把自动化任务也说进去**，
+   * 否则读到拒绝的人会以为只是碰了会话日志。
+   */
   [
     ['users'],
-    '这里是会话日志、资料库与工作项——审计链的根。它可写就等于历史可以被改，而改过之后没有任何地方看得出来。',
+    '这里是会话日志、资料库、工作项与自动化任务的定义——审计链的根，也是那些任务被授予的权限的存放处。' +
+      '它可写就等于历史可以被改、无人值守时的授权范围可以被自己改宽，而改过之后没有任何地方看得出来。',
   ],
 ];
 
-/** 数据根下**单个文件**改不得的那几个。 */
+/**
+ * 数据根下**单个文件**改不得的那几个。
+ *
+ * **本表只认一段路径**（{@link runtimeCriticalReason} 里 `segments.length === 1` 那道闸）。
+ * 想保护更深的落点，得走 {@link CRITICAL_DIRS}，而那张表是「先列先胜」的——嵌在
+ * `users/` 之下的条目永远轮不到。因此**新落点该落在数据根的根上**，不是随手挑个子目录：
+ * 挑深了，两份保护里只剩下一份表达得出来。
+ */
 const CRITICAL_FILES: ReadonlyArray<readonly [string, string]> = [
   ['home.json', '这是引导文件，写着数据根在哪。写歪一个字，下次启动打开的就是另一棵树。'],
   ['config.json', '这是系统配置，里面是明文密钥。'],
+  /*
+   * **这一条挡的是「模型把壳骗到别人的进程上」**（`topos-automation` §4）。
+   *
+   * 后台服务不再由壳 spawn 之后，端口与令牌只能落盘，客户端靠读这份文件才知道
+   * 连哪儿。它可写 = 一句重定向就能把 `address` / `port` 改到攻击者的进程上，而壳
+   * 连过去做的第一件事就是把令牌发过去——此后用户以为在和自己的运行时说话。
+   *
+   * **它同时在 {@link CREDENTIAL_FILES} 里，那不是重复**：那一份管读（读到令牌 = 拿到
+   * 整个控制面），本条管写（改掉地址 = 把令牌送出去）。两件事，两个后果，缺一边都有洞。
+   */
+  [
+    'daemon.json',
+    '这是后台服务的连接凭据，写着控制面在哪个端口、用哪把令牌。改掉里面的地址，' +
+      '下一次连接就把令牌交给了别的进程，而界面上看不出任何异样。',
+  ],
 ];
 
 /**
@@ -109,7 +154,62 @@ const CREDENTIAL_FILES: ReadonlyArray<readonly [readonly string[], string]> = [
     ['cli', 'config.json'],
     '命令行的旧配置，`model.apiKey` 明文存在里面，至今仍被当作兜底来源读取。',
   ],
+  /*
+   * **这一条与上面三条不是一类东西：它泄漏的不是密钥，是整个控制面。**
+   *
+   * 后台服务把端口与令牌落在这里（`@topos/host` 的 `daemon-endpoint.ts`），因为壳
+   * 不再 spawn 它、stdout 那条通道没了。而这把令牌是控制面**全部方法**的权限：
+   * 提交任意提示词（→ 任意工具）、改模型端点（→ 把密钥外发到别处）、给内核级插件
+   * 授信（**那道闸防的正是"模型给自己装插件"**）、接管会话、关停进程。
+   *
+   * 换句话说：上面三条被读走的后果是"密钥泄漏"，这一条被读走的后果是**模型拿到了
+   * 它自己那道授信闸的钥匙**。所以它必须在表上，且必须比那三条更早被想到。
+   *
+   * **它同样在 `CRITICAL_FILES` 里**——那一份管的是"改掉地址把壳骗走"，与本条无关。
+   *
+   * 拦不住的那条照旧要说清：`Bash` 那条路 `cat <home>/daemon.json` 读得到，工具面
+   * 拦不住它（与 `config.json` 同一个已知口子）。真正的解法是这份文件里那串东西
+   * 不该是一把长期有效的凭证，记在已知口子里，不假装它不存在。
+   */
+  [
+    ['daemon.json'],
+    '这是后台服务的控制面令牌。拿到它就等于拿到控制面的全部权限——' +
+      '提交任意提示词、改模型端点、给内核级插件授信、接管会话、关停进程。',
+  ],
 ];
+
+/**
+ * 原子写的中间文件名（`<目标>.<uuid>.tmp`）。
+ *
+ * **按完整的 uuid 形态精确匹配，不是笼统的 `.tmp` 后缀。** 判据与 `store/local/doc-store.ts`
+ * 里那一条同形（那边用它挑出"不是文档"的条目），理由在这里更重：放宽成"任意 `.tmp`"
+ * 会把用户自己放在数据根上的 `notes.tmp` 一并判成读不得、改不得，而模型完全看不出
+ * 为什么——那是另一种坏，且是静默的。
+ */
+const TEMPORARY_FILE = /\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/i;
+
+/**
+ * 把末段还原成**它的正主**：`config.json.<uuid>.tmp` → `config.json`；不是中间文件
+ * 就原样交回来（连同 `segments` 本身，好让调用方用 `!==` 判"动过没有"）。
+ *
+ * ## 为什么两份清单都要过这一道
+ *
+ * `writeFileAtomic`（`store/local/atomic-write.ts`，全仓唯一那一份原子写）的形态是
+ * 「建 `<目标>.<uuid>.tmp` → 写 → fsync → rename」。而两份清单判的是**路径段逐字
+ * 相等**，于是那零点几秒里盘上躺着一个**内容与正主逐字相同、却不在册**的文件：
+ * 实测形态是 `Read <home>/daemon.json` 被拒、`Read <home>/daemon.json.<uuid>.tmp`
+ * 原样返回完整的一次性引导凭据；同一个形状对 `config.json` 成立，那一份里是明文
+ * 模型密钥。**内容一样，判定就必须一样**，否则这两份清单守的是文件名不是内容。
+ *
+ * **只还原末段**：中间文件是就地建在正主旁边的，目录那几段一个字都不会变。
+ */
+function landingSegments(segments: readonly string[]): readonly string[] {
+  const tail = segments.at(-1);
+  if (tail === undefined || !TEMPORARY_FILE.test(tail)) {
+    return segments;
+  }
+  return [...segments.slice(0, -1), tail.replace(TEMPORARY_FILE, '')];
+}
 
 /**
  * `target` 落在数据根之内吗；是就交出**规范化后的数据根**与**相对路径的各段**。
@@ -164,10 +264,17 @@ export function credentialReason(home: string, target: string): string | undefin
   if (inside === undefined) {
     return undefined;
   }
-  const found = CREDENTIAL_FILES.find(([name]) => sameSegments(name, inside.segments));
-  return found === undefined
-    ? undefined
-    : `${path.join(inside.root, ...found[0])} 存着明文凭证，读不得：${found[1]}`;
+  const landing = landingSegments(inside.segments);
+  const found = CREDENTIAL_FILES.find(([name]) => sameSegments(name, landing));
+  if (found === undefined) {
+    return undefined;
+  }
+  const file = path.join(inside.root, ...found[0]);
+  const reason = `${file} 存着明文凭证，读不得：${found[1]}`;
+  return landing === inside.segments
+    ? reason
+    : `${path.join(inside.root, ...inside.segments)} 是 ${file} 正在写入时的中间文件，` +
+        `里面是同一批内容，因此同样读不得：${found[1]}`;
 }
 
 /** `segments` 是不是以 `prefix` 这几段开头（含逐字相等）。 */
@@ -191,6 +298,23 @@ function sameSegments(name: readonly string[], segments: readonly string[]): boo
  *
  * 形状照 {@link runtimeCriticalPaths} 抄，理由相同：两份清单各有各的问法，但
  * 「有哪几个落点」这个问题在同一个文件里只能有一种算法。
+ *
+ * ## 原子写的中间文件**不在这份枚举里，而它仍然被咬住**
+ *
+ * 中间文件名是 `<落点>.<uuid>.tmp`，uuid 每次都不一样——枚举不出来，也不该假装
+ * 枚举得出来（往表里塞一条通配符，`assertRuntimeWriteAccess` 与沙箱禁区那两个
+ * 按**绝对路径**消费清单的地方会当场拿到一条不存在的路径）。
+ *
+ * 它被咬住靠的是一条结构性事实：中间文件名是**在落点后面接后缀**，因此消费这份
+ * 枚举的那一层（`tools/search.ts` 的 `siftCredentialHits`，判据是「这一行提到了那个
+ * 落点吗」）对它同样成立——`<home>/config.json.<uuid>.tmp:3:sk-…` 这一行里含着
+ * `<home>/config.json`。**代价如实记**：剔除说明里报的是**落点**的名字，不是那份
+ * 中间文件的名字。
+ *
+ * 路径级的那两个问法（{@link credentialReason} / {@link runtimeCriticalReason}）不靠
+ * 这条巧合，它们自己认得那个形状（{@link landingSegments}）。哪天中间文件改成落点
+ * **旁边**另起一个名字，这条巧合就没了——`test/tools/temporary-landing.test.ts` 的
+ * 「枚举那一侧」把这个前提钉在那里。
  */
 export function credentialPaths(home: string): readonly string[] {
   const root = normalizeLexically(home);
@@ -210,7 +334,6 @@ export function runtimeCriticalReason(home: string, target: string): string | un
     return undefined;
   }
   const { root, segments } = inside;
-  const head = segments[0] ?? '';
   /*
    * **按路径段前缀匹配，不是只比第一段。**
    *
@@ -221,10 +344,22 @@ export function runtimeCriticalReason(home: string, target: string): string | un
   if (dir !== undefined) {
     return `${path.join(root, ...dir[0])} 是运行时必需的目录，改不得：${dir[1]}`;
   }
-  const file = segments.length === 1 ? CRITICAL_FILES.find(([name]) => name === head) : undefined;
-  return file === undefined
-    ? undefined
-    : `${path.join(root, file[0])} 是运行时必需的文件，改不得：${file[1]}`;
+  /*
+   * **中间文件与正主同罪**（{@link landingSegments}）：`daemon.json.<uuid>.tmp` 里躺着
+   * 与 `daemon.json` 逐字相同的内容，改得动它就等于改得动那份记录——正主被拒而它放行，
+   * 这份清单守的就成了文件名而不是内容。
+   */
+  const landing = landingSegments(segments);
+  const file =
+    landing.length === 1 ? CRITICAL_FILES.find(([name]) => name === landing[0]) : undefined;
+  if (file === undefined) {
+    return undefined;
+  }
+  const landingPath = path.join(root, file[0]);
+  return landing === segments
+    ? `${landingPath} 是运行时必需的文件，改不得：${file[1]}`
+    : `${path.join(root, ...segments)} 是 ${landingPath} 正在写入时的中间文件，改它等于改那一份，` +
+        `因此同样改不得：${file[1]}`;
 }
 
 /** 数据根下每一个受保护的落点。`assertRuntimeWriteAccess` 用它判断一个根圈进了什么。 */

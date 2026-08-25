@@ -1,0 +1,233 @@
+/*
+ * 「定时任务」这一屏。
+ *
+ * 与能力块那一组（`capability-pane.module.css`）**同形不共用**：那一组的重心是"这一块
+ * 装不装、为什么"，这一屏的重心是"这一条什么时候跑、上一次跑成了吗"。共用一份的话，
+ * 将来改那边会顺手改到这边，而这边一枚"待授信"的记号都不该有。
+ *
+ * 颜色一律走集中 token（`tokens.css` 的 `--tone-*` / `--foreground` / `--border` /
+ * `--card`），一个字面量都不写——档位由 `data-tone` 从元素上给。
+ */
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/*
+ * **后台服务不在**那一格。走琥珀：它不是错误（没有任何一步失败了），是一条会改变
+ * 用户预期的处境——他以为存进去就会跑，而今天不会。
+ */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--tone-amber) / 0.4);
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone-amber) / 0.06);
+}
+
+.noticeIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  margin-top: 1px;
+  color: hsl(var(--tone));
+}
+
+/* 宿主写的那一句。措辞归宿主，摆在哪、什么调子归这里。 */
+.noticeDetail {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: hsl(var(--foreground) / 0.85);
+  overflow-wrap: anywhere;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.card {
+  height: 100%;
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.cardIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.cardTitle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cardName {
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+
+/* 标识走等宽：那是用户拿去改文件名、去搜的那个词，不是一句话。 */
+/*
+ * 任务标识那一行**已经从卡片上撤掉**（它是文件名，不是给人读的名字），因此这里
+ * 不再需要它的样式。留一句是为了说明它去哪了：那一串现在挂在卡片的 `title` 上。
+ */
+
+.badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.14);
+  font-size: var(--fs-2xs);
+  font-weight: 500;
+  color: hsl(var(--tone));
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.factLabel {
+  flex-shrink: 0;
+  width: 4.5em;
+  color: hsl(var(--foreground) / 0.5);
+}
+
+.factValue {
+  margin: 0;
+  min-width: 0;
+  color: hsl(var(--foreground) / 0.85);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 空态。**一句话 + 一个入口**，不摆我们自己编的领域卡片——那种卡片每一张都是具体
+ * 领域内容，而这个运行时不认识任何领域。
+ */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.12);
+  color: hsl(var(--tone));
+}
+
+.emptyText {
+  margin: 0;
+  max-width: 34em;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+/* 读不出来。走玫红：这一档确实是一次失败，与上面那条处境不是一回事。 */
+.failure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--tone-rose) / 0.45);
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone-rose) / 0.08);
+}
+
+.failureHead {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.85);
+  overflow-wrap: anywhere;
+}
+
+.failureNext {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.runs {
+  display: flex;
+  flex-direction: column;
+}
+
+.run {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid hsl(var(--border));
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+/* 时刻走等宽：一列数字对不齐时，"是不是同一分钟里连着来的"就看不出来了。 */
+.runAt {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.5);
+}
+
+.runName {
+  flex-shrink: 0;
+  font-weight: 500;
+  color: hsl(var(--foreground) / 0.85);
+  overflow-wrap: anywhere;
+}
+
+.runDetail {
+  min-width: 0;
+  color: hsl(var(--foreground) / 0.6);
+  overflow-wrap: anywhere;
+}

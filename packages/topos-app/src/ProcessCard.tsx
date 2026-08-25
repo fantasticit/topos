@@ -16,6 +16,7 @@ import {
   processState,
   toolDetailKindOf,
 } from './process-names.js';
+import { summaryLineOf } from './tool-input.js';
 import { formatBytes, type GuiRow } from './transcript-model.js';
 import styles from './process-card.module.css';
 
@@ -139,6 +140,20 @@ function dockTargetOf(row: GuiRow): string | undefined {
  * 各自的能力，而同一个专家本来就可以出现在两个位置上。
  */
 function processSummary(row: GuiRow): string | undefined {
+  /*
+   * **子代理这一格此前恒为空**：`summary` 是工具行才有的字段（`tool-input.ts` 从入参
+   * 里编出来的），子代理行从来不写它。于是那张卡收起之后只剩专家名两个字，夹在助手
+   * 正文之间读起来像模型突然蹦出一个词——而紧挨着的那张「派出专家」工具卡上，专家名
+   * 与任务正文一样不落地摆着。同一件事，画两遍，说得全的那一遍还要被撤掉。
+   *
+   * 摆的是 `preview`，也就是**这一刻它那一栏里的东西**：跑着的时候是它领的任务
+   * （`subagent.started` 的 `task`），收场之后是它给出的结论（`subagent.report` 的
+   * `summary`，见 `transcript-subagent.ts` 的字段合并）。两者都是"这张卡此刻唯一
+   * 值得先读的一行"，不必分两个字段。
+   */
+  if (row.kind === 'subagent') {
+    return summaryLineOf(row.preview);
+  }
   if (row.kind !== 'member') {
     return row.summary;
   }
@@ -167,11 +182,28 @@ function hasDetail(row: GuiRow): boolean {
   if (failureReasonOf(row) !== undefined) {
     return true;
   }
+  /*
+   * **「在资料库打开」也住在折叠区里**，因此它一样算内容。
+   *
+   * 这一条是补的：`hasDetail` 从前只看正文与原因，而带 `locator` 的行（子代理的
+   * 完整产出溢出到了资料库）若正文恰好没有可展开的东西，整个折叠区连同那个入口
+   * 一起不渲染——回读那份产出的唯一路径就此从屏幕上消失，且没有一处会报错。
+   */
+  if (row.locator !== undefined) {
+    return true;
+  }
   const body = detailBody(row);
   if (body === '' && row.argBytes !== undefined) {
     return true;
   }
-  return body !== '' && body !== processTitle(row);
+  /*
+   * **正文与标题栏上已经摆出来的那一行逐字相同时，不给箭头。**
+   *
+   * 子代理领的任务多数只有一句，它现在同时是摘要与折叠区的全部内容——留着箭头，
+   * 用户点开看到的是刚刚读过的那一行。`ProcessShell` 早就立过这条规矩：一个骗人的
+   * 交互比没有交互糟。结论有第二行时 `summaryLineOf` 只截首行，两者不等，箭头照给。
+   */
+  return body !== '' && body !== processTitle(row) && body !== processSummary(row);
 }
 
 /**
@@ -202,7 +234,8 @@ function FailureReason(props: { row: GuiRow }): ReactNode {
     return null;
   }
   return (
-    <div className={styles.detailBody} data-process-detail="reason">
+    // 桌面壳整页禁选，而这一块常是用户去搜索、去贴进 issue 的那句报错原文。
+    <div className={styles.detailBody} data-process-detail="reason" data-selectable>
       {reason}
     </div>
   );
@@ -234,15 +267,21 @@ function ProcessDetail(props: { row: GuiRow }): ReactNode {
    */
   const args = (row.preview ?? '') === '' && (row.argsText ?? '') !== '';
   if (args || row.detailKind === 'plain' || toolDetailKindOf(row.name) === 'plain') {
+    // 桌面壳整页禁选，这里常是工具入参 / 原始输出（路径、报错），一样得抄得走。
     return (
-      <div className={styles.detailBody} data-process-detail="plain">
+      <div className={styles.detailBody} data-process-detail="plain" data-selectable>
         {body}
       </div>
     );
   }
   const live = !row.frozen;
   return (
-    <div className={styles.detailBody} data-process-detail="markdown" data-md="true">
+    <div
+      className={styles.detailBody}
+      data-process-detail="markdown"
+      data-md="true"
+      data-selectable
+    >
       <MarkdownBody text={body} live={live} />
     </div>
   );

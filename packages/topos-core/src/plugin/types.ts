@@ -71,8 +71,16 @@ export interface KernelPluginRegistrations {
   readonly tools: readonly string[];
   /** 模型可见事件的类型名。 */
   readonly events: readonly string[];
-  /** 拦截点名。 */
-  readonly interceptors: readonly string[];
+  /**
+   * 运行拦截器声明（`addRunInterceptor`）。
+   *
+   * **与 `prompts` 同为结构化档，理由比 `prompts` 更硬**：一节提示词每一次请求都在
+   * 里面，而一个拦截器**改写每一条进模型的消息**，并且它的注入不写日志。座次决定
+   * 它排在压缩、工作项注入、记忆注入的哪一侧——`composition/interceptors.ts` 那张
+   * 公示表的存在理由本身就是一个真实 bug（记忆注入排在上下文估算之后，压缩晚触发
+   * 一整步）。只念一个名字，用户看不出它插在哪。
+   */
+  readonly interceptors: readonly KernelPluginInterceptor[];
   /**
    * 专家名（`topos-expert-market` D2）。
    *
@@ -101,6 +109,49 @@ export interface KernelPluginRegistrations {
    * 断在第二跳。路径写在这里是为了让卡片指得出是哪个文件。
    */
   readonly ui: readonly string[];
+  /**
+   * 提示词节声明（`addPromptDirectory`，`topos-plugin-open-surface` design §四 / §五）。
+   *
+   * **形状与那四档纯名字不同**：这一档每一项要带 `id`、`order`、`when`——三者都要
+   * 能被授信确认卡片念出来，理由与 `ui` 同级：一节提示词**每一次请求都在里面**，
+   * 比加一件工具危险得多，只给个名字念不出这句话。
+   */
+  readonly prompts: readonly KernelPluginPromptSection[];
+  /**
+   * 斜杠命令名（`addSlashCommand`）。**不含斜杠**：斜杠由界面统一加，声明里
+   * 带斜杠会让"卡片上念的"与"实际匹配的"变成两份写法，漂移方向永远是更松。
+   */
+  readonly commands: readonly string[];
+}
+
+/**
+ * 插件声明的一节提示词。**`when` 的语义校验不在清单解析层**：设计要求它只许
+ * 引用本插件那个合成标志（`plugin.<净化过的 id>`），但那个标志由组合根在装配阶段合成，
+ * 解析清单文本这一刻根本不知道 `promptContext.flags` 里有什么。这里只保证
+ * `when` 是一个非空字符串——形状对，不代表语义对。
+ */
+export interface KernelPluginPromptSection {
+  /** 节 id。是否带 `<插件 id>.` 前缀不在这里判——那是装配阶段的撞车检测。 */
+  readonly id: string;
+  /** 相对位置（`prompt/section.ts` 的 order）。区间是否合法同样不在这里判。 */
+  readonly order: number;
+  /** 只许引用本插件那个合成标志；这里只校验它是非空字符串。 */
+  readonly when: string;
+}
+
+/**
+ * 插件声明的一条运行拦截器。
+ *
+ * **`order` 是否落在插件专用区间不在这里判**：那道闸在
+ * `composition/interceptors.ts` 的 `assertInterceptorOrderAllowed`，它需要知道这条
+ * 是内置还是插件贡献，而清单解析这一刻只看得见一个包的自述。清单这一层要保证的
+ * 只有一件事——**卡片念得出座次**。
+ */
+export interface KernelPluginInterceptor {
+  /** 拦截器 id，与 `RunInterceptor.id` 同一个名字。 */
+  readonly id: string;
+  /** 座次。念给用户听的是相对位置，数字留给日志。 */
+  readonly order: number;
 }
 
 /**

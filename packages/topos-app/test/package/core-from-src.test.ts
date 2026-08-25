@@ -22,10 +22,20 @@ const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 const coreSrc = path.resolve(packageRoot, '../topos-core/src');
 const doctorSrc = path.resolve(packageRoot, '../topos-doctor/src');
 
-/** 界面引得动的入口 → 它所在包的 `src/`。界面只许引这三个（见 `.eslintrc.cjs`）。 */
+/**
+ * 界面引得动的入口 → 它所在包的 `src/`。界面只许引这几个（见 `.eslintrc.cjs`）。
+ *
+ * **`@topos/core` 裸包名是个例外，它只给用例**：`src/` 那一侧由 ESLint 的
+ * `no-restricted-imports` 与 `dependency-audit.test.ts` 的白名单两道各挡一遍。它在这里
+ * 是为了让内核插件授信卡片那张标签表能真的对着 core 的 `KERNEL_REGISTER_KEYS` 数
+ * ——抄一份常量过来的话，两处漂开时没有任何一处会红，而那正是上一轮的缺陷形状。
+ * 它同样要指到 `src`：对着一份过期构建对账，与不对账没有区别。
+ */
 const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core/protocol': coreSrc,
   '@topos/core/observability': coreSrc,
+  '@topos/core/plugin-commands': coreSrc,
+  '@topos/core': coreSrc,
   '@topos/doctor': doctorSrc,
 };
 
@@ -36,7 +46,11 @@ const SRC_OF: Readonly<Record<string, string>> = {
  * 哪天有人补了 `/node` 的别名却排在前面没登记，界面会解析到一堆 `spawn`。
  */
 const SUBPATHS_OF: Readonly<Record<string, readonly string[]>> = {
-  '@topos/core': ['@topos/core/protocol', '@topos/core/observability'],
+  '@topos/core': [
+    '@topos/core/protocol',
+    '@topos/core/observability',
+    '@topos/core/plugin-commands',
+  ],
 };
 
 describe('工作区内的包从 src 读，不从 dist 读', () => {

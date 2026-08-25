@@ -21,6 +21,8 @@ export function ComposerFooter(props: {
   dispatch: (action: AppAction) => void;
   onSelectWorkspace?: ((workspaceId: string) => void) | undefined;
   onCreateWorkspace?: ((workspaceId: string, root?: string) => void) | undefined;
+  /** 在系统文件管理器里打开某个工作区的文件夹。**不给即菜单里不摆这个入口。** */
+  onRevealWorkspace?: ((workspaceId: string) => void) | undefined;
 }) {
   return (
     <div className={styles.footer} data-composer-footer="true">
@@ -32,6 +34,7 @@ export function ComposerFooter(props: {
           props.onSelectWorkspace?.(workspaceId);
         }}
         {...(props.onCreateWorkspace === undefined ? {} : { onCreate: props.onCreateWorkspace })}
+        {...(props.onRevealWorkspace === undefined ? {} : { onReveal: props.onRevealWorkspace })}
       />
       <ComposerPermission
         sandboxMode={props.sandboxMode}

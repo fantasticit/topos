@@ -103,6 +103,19 @@ function clamp(value: string | undefined): string | undefined {
   return value.length <= SUMMARY_LIMIT ? value : `${value.slice(0, SUMMARY_LIMIT - 1)}…`;
 }
 
+/**
+ * 一段正文 → **标题栏里那一行摘要**：只取第一行，且按同一个上限截断。
+ *
+ * 转出去是为了让上限只有一处：子代理那张卡的摘要（`ProcessCard.tsx`）取的是它领的
+ * 任务 / 它给出的结论，与这里的工具摘要摆在同一格、受同一条排版约束。各写一份的话，
+ * 两处的上限迟早不一样，而现象是同一行字在两类卡上一处截断一处顶垮界面。
+ *
+ * 空（或只有空白）就是 `undefined`——"没有可摆的"与"摆一个空框"是两件事。
+ */
+export function summaryLineOf(value: string | undefined): string | undefined {
+  return clamp(firstLine(value ?? '') || undefined);
+}
+
 /** 每个工具**自己说**它的摘要怎么写。认不出的落到 `undefined`。 */
 const SUMMARIES: Readonly<
   Record<string, (input: unknown, lookup: ToolNameLookup) => string | undefined>

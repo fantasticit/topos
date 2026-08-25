@@ -28,6 +28,13 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * 函数），诊断页正是它的消费者。不引它的话，「这次运行为什么停」这句话就得在界面
  * 里再写一遍——而判断各写一份的下场是同一台机器上两个客户端给出不同结论。
  * **`@topos/doctor/node` 不许引**：那一半 `spawn` 真进程，webview 里一崩就是白屏。
+ *
+ * `dayjs`：**antd 的 `DatePicker` 只认它**（`antd/es/date-picker` 的值类型就是 `Dayjs`），
+ * 而定时任务那三格日期换成日历控件之后，界面这一侧得造得出、也读得回那个值。
+ * 它本来就是 antd 自己的依赖，装在这里只是把它从传递依赖抬成直接依赖——pnpm 的
+ * 严格 `node_modules` 下不抬就 `import` 不到。**用法被限死在民用字段上**
+ * （`automation-time.ts` 的 `pickerDateOf` / `pickedDateTextOf`）：不碰 epoch、
+ * 不碰 `toISOString()`，否则用户选的 3 月 1 日会在东八区被存成 2 月 28 日。
  */
 const ALLOW = [
   '@streamdown/code',
@@ -40,6 +47,7 @@ const ALLOW = [
   '@topos/core',
   '@topos/doctor',
   'antd',
+  'dayjs',
   'lucide-react',
   'react',
   'react-dom',
@@ -116,7 +124,24 @@ describe('依赖与层边界', () => {
    * 不会有任何东西报错，而 webview 里的失败形态是白屏。
    */
   it('@topos/* 的 import 说明符逐个在白名单里', () => {
-    const allowed = new Set(['@topos/core/protocol', '@topos/core/observability', '@topos/doctor']);
+    /*
+     * `@topos/core/plugin-commands` 是斜杠命令的声明、`{args}` 展开与重名裁决。
+     * 它进这张表消掉的是 `src/slash.ts` 里一份**刻意的镜像**——同一套四条边界从前
+     * 在桌面端与命令行各写一份，分叉的现象是同一条命令展开成两段不同的文本，
+     * 而没有任何一处会红。
+     *
+     * **它引得动，靠的不是它名字里有 `plugin`**：那个包名下的 `loader.ts` /
+     * `trust.ts` 正是读盘的路。这一格成立的全部前提是 `commands.ts` 的模块图闭包
+     * 只有它自己与 `plugin/types.ts`，守在 core 的
+     * `test/package/browser-safe-entries.test.ts`。**不许把 `@topos/core/plugin`
+     * 或根入口加进来。**
+     */
+    const allowed = new Set([
+      '@topos/core/protocol',
+      '@topos/core/observability',
+      '@topos/core/plugin-commands',
+      '@topos/doctor',
+    ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');
       const specifiers = [...text.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)]

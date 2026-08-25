@@ -95,6 +95,50 @@ describe('store/DocStore 删除', () => {
   });
 });
 
+/**
+ * **写入时刻这一位**：它是"这份文档是什么时候来的"唯一的来源。
+ *
+ * 没有它，任何按时间排的清单都只能退回名字的字典序——而名字是随机 uuid 时，
+ * 字典序与时间毫无关系。会话列表实测就是这么乱的：归档一条之后整份列表重列，
+ * 用户刚建的那条掉到最下面。
+ */
+describe('store/DocStore 元信息', () => {
+  it('写入后 stat 报得出字节数与写入时刻', async () => {
+    const store = createLocalDocStore({ root });
+    const before = Date.now();
+    await store.write('doc.json', '{"a":1}');
+
+    const info = await store.stat?.('doc.json');
+
+    expect(info?.bytes).toBe(7);
+    // 时刻取的是盘上的时间，与 `Date.now()` 之间有毫秒级的取整差异，因此留一秒余量。
+    expect(info?.createdAt).toBeGreaterThanOrEqual(before - 1000);
+    expect(info?.createdAt).toBeLessThanOrEqual(Date.now() + 1000);
+  });
+
+  it('文档不存在时是 undefined 而不是抛错——与 read 返回 null 同构', async () => {
+    const store = createLocalDocStore({ root });
+
+    expect(await store.stat?.('never-existed.json')).toBeUndefined();
+  });
+
+  it('先写的那份创建时刻更早：清单据此排得出「最近创建的在最前」', async () => {
+    const store = createLocalDocStore({ root });
+
+    await store.write('zzz-first.json', 'x');
+    // 文件系统的时间戳粒度在某些卷上是毫秒甚至更粗；隔开一点才验得出先后。
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    await store.write('aaa-second.json', 'x');
+
+    const first = await store.stat?.('zzz-first.json');
+    const second = await store.stat?.('aaa-second.json');
+
+    expect(first?.createdAt).toBeLessThan(second?.createdAt ?? 0);
+  });
+});
+
 describe('store/DocStore 原子写', () => {
   it('并发写同一文档时结果是其中某一次的完整内容，绝不出现两次内容的拼接', async () => {
     // 这是原子性唯一能被外部观测到的形态：允许丢更新（后写胜），不允许写出半截。

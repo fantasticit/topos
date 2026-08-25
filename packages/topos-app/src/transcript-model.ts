@@ -610,6 +610,20 @@ function upsertTool(
     frozen: event.type === 'tool.finished',
     // 入参那一帧一个字都不写正文：它没有正文可写。
     preview: pending ? existing : `${existing}${incoming}`.slice(0, 200),
+    /*
+     * **砸了的调用要在行上说得出来。**
+     *
+     * `tool.finished` 一直带着 `status`（`loop/pipeline.ts` 逐帧写），而这里此前一个
+     * 字都没读——一次失败的调用和一次顺利的在屏幕上长得一模一样。
+     *
+     * **只记失败那一档。** `ok` 也写进去的话，`processState` 认不出这个枚举、原样
+     * 吐回，于是每一张工具卡的标题栏后面都跟一个英文 `ok`——一屏噪音，还恰好把
+     * 真正该扎眼的那一档淹掉。
+     *
+     * 它同时是「派出专家那张卡该不该让位」的判据（`transcript-groups.ts` 的
+     * `dispatchToolIds`）：没派成的那一次没有子代理行接手，工具行是它唯一的痕迹。
+     */
+    ...(event.status === 'error' ? { status: 'failed' } : {}),
     ...(pending && bytes > 0 ? { argBytes: bytes } : {}),
     detailKind: toolDetailKindOf(event.name),
     ...(typeof event.name === 'string' ? { name: event.name } : {}),

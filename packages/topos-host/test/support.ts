@@ -1,15 +1,88 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-import { selectModelBinding } from '@topos/core';
+import { DEFAULT_OUTPUT_DIRNAME, selectModelBinding } from '@topos/core';
 import type { ModelTransport, SandboxSelector } from '@topos/core';
+import { artifactLibraryFor, type ArtifactVia } from '@topos/plugin-artifact';
 
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
 import { readModelDoc, writeModelDoc } from '@/model-doc.js';
+import { singleInstancePort } from '@/single-instance.js';
 
+/**
+ * 换几次临时目录名就放弃。**必须有上限**：端口被占是一个可能持续存在的外部事实
+ * （另一个程序常驻在那个端口上），无上限的循环会把"这台机器上有东西占着"变成一次
+ * 永远不返回的挂起，而那比失败难查得多。
+ *
+ * 12 次是按"占用率一成也几乎必中"取的：占用率 p 时连着 12 次全撞的概率是 p¹²，
+ * p = 0.1 时是 10⁻¹²。真的连撞 12 次，说明这台机器上的占用率高到不是运气问题，
+ * 那时该看到的是下面那句点名说出端口的失败，不是一个转不完的循环。
+ */
+const HOME_PORT_ATTEMPTS = 12;
+
+/**
+ * 这个端口当下绑得上吗。**判据与产品那一行完全相同**——`listen('127.0.0.1', port)`
+ * 成不成功，不是"连过去有没有人应答"。
+ *
+ * 两者不等价：连不上只说明没有人在 `accept`，而 `bind` 还会被同端口上别的监听方
+ * （别的地址族、别的协议栈状态）挡下。夹具要预判的正是产品那一次 `bind`，用别的
+ * 判据就会放过一部分真的会失败的端口。
+ */
+function lockPortFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = createServer();
+    probe.once('error', () => {
+      resolve(false);
+    });
+    probe.listen(port, '127.0.0.1', () => {
+      // 关完再返回：探针自己占着的那一下不能让调用方看成"被别人占着"。
+      probe.close(() => {
+        resolve(true);
+      });
+    });
+  });
+}
+
+/**
+ * 一个临时数据根，**且它推导出的锁端口当下没被占**。
+ *
+ * ## 为什么夹具要管这件事
+ *
+ * 锁端口是 `hash(数据根路径)` 落进 10000–32767（22768 个，见 `single-instance.ts`）。
+ * 随机取名的临时目录于是每次都在这 22768 个格子里掷一次骰子，而这台机器上那段区间
+ * 从来不是空的：本仓自己的用例进程、开发时跑着的 vite、别的应用，都可能正占着某一个。
+ * 撞上的现象是**一次与被测的事情毫无关系的红**——产品会 fail-closed 并点名说出两个
+ * 数据根，那句话完全正确，红的却是一条在测别的东西的用例。
+ *
+ * **坏的是"随手取一个目录名就用"，不是产品。** 特别地，产品那边**不许**加"撞了就换
+ * 下一个端口"的退让：两个抢同一个数据根的进程会因此落到不同端口上各自绑成功，
+ * 互斥直接被抵消掉（`single-instance.ts` 的注释里写着这条）。夹具换的是**数据根**，
+ * 换完两个进程仍然各算各的、算出同一个数——那条推导一个字都没动。
+ *
+ * ## 这一手压低概率，但**不消除**
+ *
+ * 检查与真正 `bind` 之间隔着一个窗口：探针关掉端口之后、用例把这个数据根交给
+ * `acquireSingleInstance` 之前，别人仍可能绑上去。它把"取名那一刻就已经被占着"这一整类
+ * 消掉了，剩下的只有那个窗口——量级从"每次取名都掷一次 22768 分之 N 的骰子"降到
+ * "两次取名恰好同号、且第二次的检查插在第一次的 bind 之前"。
+ */
 export async function tempHome(): Promise<string> {
-  return mkdtemp(path.join(os.tmpdir(), 'topos-host-'));
+  const rejected: number[] = [];
+  for (let attempt = 0; attempt < HOME_PORT_ATTEMPTS; attempt += 1) {
+    const home = await mkdtemp(path.join(os.tmpdir(), 'topos-host-'));
+    const port = singleInstancePort(home);
+    if (await lockPortFree(port)) {
+      return home;
+    }
+    rejected.push(port);
+    await rm(home, { recursive: true, force: true });
+  }
+  throw new Error(
+    `连着 ${String(HOME_PORT_ATTEMPTS)} 个临时数据根推导出的锁端口都被占着（${rejected.join('、')}）。` +
+      '这台机器上 10000–32767 这段里占用率高得不像运气问题——先查有没有上一轮用例漏下的进程还握着那些端口。',
+  );
 }
 
 export async function withHost<T>(
@@ -141,6 +214,43 @@ export async function assignModel(
 export async function openWorkspace(host: ToposHost, workspaceId = 'w1'): Promise<void> {
   await host.createWorkspace(workspaceId, workspaceId);
   host.selectWorkspace(workspaceId);
+}
+
+/**
+ * 发布一件产物：**内容进资料库，同时落进交付目录**。
+ *
+ * 两步都做才是产线的形态——`artifact_publish` 自己把内容写进 `out/<name>`
+ * （`tools/artifact-write.ts` 的 `landArtifactFile`），收录那一路则本来就是从
+ * `out/` 里扫进来的。
+ *
+ * **只进库不落盘的夹具会得到一张空表**：列举现在滤掉交付目录里已经没有的那些
+ * （`library-rpc.ts` 的 `listable`），而那种夹具测的往往是别的东西（RPC 形状、
+ * 跨空间的出处），于是失败信息指向的地方与真正的原因毫无关系。
+ *
+ * 返回产物标识与那个交付文件的路径：要验"删掉之后会怎样"的用例得先知道删哪个。
+ */
+export async function publishDelivered(
+  host: ToposHost,
+  workspaceId: string,
+  name: string,
+  options: {
+    readonly content?: Uint8Array;
+    readonly mediaType?: string;
+    readonly via?: ArtifactVia;
+  } = {},
+): Promise<{ readonly id: string; readonly file: string }> {
+  const workspace = await host.workspaceOf(workspaceId);
+  const content = options.content ?? new TextEncoder().encode(`${name} 的内容`);
+  const published = await artifactLibraryFor(workspace).publish({
+    name,
+    content,
+    mediaType: options.mediaType ?? 'text/plain',
+    origin: { sessionId: 's1', runId: 'r1', via: options.via ?? 'publish' },
+  });
+  const file = path.join(workspace.scope.root, DEFAULT_OUTPUT_DIRNAME, name);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, content);
+  return { id: published.id, file };
 }
 
 export function holdDriver(): {

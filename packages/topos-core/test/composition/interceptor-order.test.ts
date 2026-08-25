@@ -24,6 +24,8 @@ import {
 } from '@/composition/index';
 import type { AgentConfig } from '@/composition/agent';
 import {
+  CORE_INTERCEPTOR_ORIGIN,
+  PLUGIN_INTERCEPTOR_ORDER_RANGE,
   RUN_INTERCEPTOR_ORDERS,
   attachRunInterceptors,
   registerRunInterceptor,
@@ -214,6 +216,128 @@ describe('撤销句柄', () => {
     expect(during).toBeGreaterThan(before);
     expect(runtime.registry.events.listenerCount(AGENT_PRE_STEP)).toBe(before);
     run.dispose();
+  });
+});
+
+// ── 四、插件贡献的拦截器：order 也要有区间 ─────────────────────────────────
+//
+// `registerRunInterceptor` 此前只查重名，不查 order。第三方插件即将能注册拦截器，
+// 一个 `order: 26` 会插进上下文压缩（25）与工作项注入（30）之间、`order: 0` 会抢在
+// output-collector（10）之前——没有任何一处会报错。拦截器比提示词节危险得多：
+// 它改写每一条进模型的消息。做法与 `prompt/section.ts` 的 `PLUGIN_ORDER_RANGE` 同一
+// 形态：用 origin 区分"内置"与"插件贡献"，只有插件贡献的那一份受这道闸约束。
+
+describe('插件贡献的拦截器：order 区间闸', () => {
+  it('内置七条不受这道闸约束——不传 origin（缺省即核心）时，order 落在 10–60 也照常注册', () => {
+    const entry = {
+      id: 'topos-test.builtin-like',
+      order: RUN_INTERCEPTOR_ORDERS['context-compaction'],
+      attach: () => createDisposer(() => undefined),
+    };
+
+    const off = registerRunInterceptor(entry);
+    off();
+  });
+
+  it('内置七条不受这道闸约束——显式传 core 来源，order 落在 10–60 也照常注册', () => {
+    const entry = {
+      id: 'topos-test.builtin-explicit-core',
+      order: RUN_INTERCEPTOR_ORDERS['output-collector'],
+      attach: () => createDisposer(() => undefined),
+    };
+
+    const off = registerRunInterceptor(entry, CORE_INTERCEPTOR_ORIGIN);
+    off();
+  });
+
+  it('插件贡献的拦截器落在允许区间内（>= 100）时通过', () => {
+    const entry = {
+      id: 'topos-test.plugin-in-range',
+      order: PLUGIN_INTERCEPTOR_ORDER_RANGE.min,
+      attach: () => createDisposer(() => undefined),
+    };
+
+    const off = registerRunInterceptor(entry, { kind: 'plugin', plugin: 'topos-test-plugin' });
+    off();
+  });
+
+  it('插件贡献的拦截器越界（插进内置七条中间）被拒，错误信息含插件 id 与允许区间', () => {
+    const entry = {
+      id: 'topos-test.plugin-out-of-range-low',
+      // 故意选 26：正好落在压缩（25）与工作项注入（30）之间，这正是设计里点名的事故现场。
+      order: 26,
+      attach: () => createDisposer(() => undefined),
+    };
+
+    expect(() =>
+      registerRunInterceptor(entry, { kind: 'plugin', plugin: 'topos-test-plugin' }),
+    ).toThrow(/topos-test-plugin/);
+    expect(() =>
+      registerRunInterceptor(entry, { kind: 'plugin', plugin: 'topos-test-plugin' }),
+    ).toThrow(/topos-test\.plugin-out-of-range-low/);
+    expect(() =>
+      registerRunInterceptor(entry, { kind: 'plugin', plugin: 'topos-test-plugin' }),
+    ).toThrow(/100/);
+    // 越界的拦截器不许留在总线上——注册必须在校验失败时整体失败，不留半条腿。
+    expect(runInterceptors().some((one) => one.id === entry.id)).toBe(false);
+  });
+
+  it('插件贡献的拦截器抢在 output-collector 之前（order: 0）同样被拒', () => {
+    const entry = {
+      id: 'topos-test.plugin-out-of-range-zero',
+      order: 0,
+      attach: () => createDisposer(() => undefined),
+    };
+
+    expect(() =>
+      registerRunInterceptor(entry, { kind: 'plugin', plugin: 'topos-test-plugin' }),
+    ).toThrow(/topos-test-plugin/);
+  });
+
+  /**
+   * **这道闸的失效形态不是"拒错了"，是"根本没拒"。**
+   *
+   * `registerRunInterceptor(entry, origin = CORE_INTERCEPTOR_ORIGIN)` 的默认参数落回
+   * 内置——那是照抄 `prompt/section.ts` 的既有形状（`register(section, origin = CORE_ORIGIN)`）。
+   * 但提示词节那侧的补救不在这一层：`prompt/watch.ts` 的 `assertOriginDeclared` 在
+   * **贡献路径**上强制 `PromptDirectory.origin` 必须显式声明，错误原文写着"不声明的话
+   * order 区间约束**形同虚设**"。
+   *
+   * 拦截器这侧没有那个数据结构，origin 是一个带默认值的调用参数。于是接线处
+   * （`addRunInterceptor`）一旦忘了传，插件拦截器会**静默注册成内置、闸完全不响**，
+   * 而没有任何一处会报错。这条用例把那个失效形态本身钉住：同一条越界的拦截器，
+   * 显式声明插件来源要被拒，而漏传 origin 会被放行——**后者一旦成立，接线就必须传**。
+   */
+  it('漏传 origin 会让越界的插件拦截器被静默放行——这正是接线处必须显式传来源的理由', () => {
+    const outlaw = { id: 'plugin-outlaw', order: 26, attach: () => undefined };
+
+    // 显式声明插件来源：闸响。
+    expect(() => registerRunInterceptor(outlaw, { kind: 'plugin', plugin: '@acme/thing' })).toThrow(
+      TypeError,
+    );
+
+    // 同一条，漏传 origin：默认落回内置，闸不响。
+    const off = registerRunInterceptor(outlaw);
+    expect(runInterceptors().map((one) => one.id)).toContain('plugin-outlaw');
+    off();
+  });
+
+  it('重名仍然被拒——插件贡献但落在区间内的两条同 id 拦截器，第二次注册照样报错', () => {
+    const first = {
+      id: 'topos-test.plugin-dup',
+      order: PLUGIN_INTERCEPTOR_ORDER_RANGE.min,
+      attach: () => createDisposer(() => undefined),
+    };
+    const second = {
+      id: 'topos-test.plugin-dup',
+      order: PLUGIN_INTERCEPTOR_ORDER_RANGE.min + 1,
+      attach: () => createDisposer(() => undefined),
+    };
+    const origin = { kind: 'plugin', plugin: 'topos-test-plugin' } as const;
+
+    const off = registerRunInterceptor(first, origin);
+    expect(() => registerRunInterceptor(second, origin)).toThrow(/topos-test\.plugin-dup/);
+    off();
   });
 });
 

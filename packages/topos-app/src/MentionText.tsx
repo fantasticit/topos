@@ -1,6 +1,7 @@
 import { Children, cloneElement, isValidElement, type HTMLAttributes, type ReactNode } from 'react';
 
 import { MentionChip } from './MentionChip.js';
+import { desktopOpenerOf, openExternalLink } from './open-link.js';
 import { parseMentions, segmentsOf } from './mention.js';
 
 /**
@@ -130,7 +131,40 @@ export function MarkdownLink(
   if (href.trim() === '') {
     return <span {...rest} />;
   }
-  return <a {...rest} data-md-link="" href={href} target="_blank" rel="noopener noreferrer" />;
+  /*
+   * **桌面壳里点击要自己接管。** `target="_blank"` 在 webview 里什么都不会发生
+   * （新窗口请求被拦下，而壳没有把它转给系统浏览器的路），用户点了一下毫无反应、
+   * 也没有一处报错。`openExternalLink` 接管成功就阻止默认行为；拿不到壳（浏览器里
+   * 开的页、将来的 web 版）时它回 `false`，原生行为照旧。
+   *
+   * `href` / `target` / `rel` 一个都不去掉：右键的「复制链接地址」、中键新开、
+   * 读屏对链接的识别都靠它们，而那些在桌面壳里同样是用户会用的动作。
+   */
+  return (
+    <a
+      {...rest}
+      data-md-link=""
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => {
+        // 修饰键交回给平台：用户按住 ⌘/Ctrl 点的时候要的是他自己那套行为。
+        if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey) {
+          return;
+        }
+        /*
+         * **先同步判断是不是桌面壳，再决定阻不阻止默认行为。**
+         * `preventDefault` 过不了 `await`——等异步结果回来那一帧，浏览器早按原生
+         * 行为处理完了；而无条件阻止会让浏览器里的链接彻底打不开。
+         */
+        if (desktopOpenerOf(window) === undefined) {
+          return;
+        }
+        event.preventDefault();
+        void openExternalLink(window, href);
+      }}
+    />
+  );
 }
 
 function flattenText(node: ReactNode): string {

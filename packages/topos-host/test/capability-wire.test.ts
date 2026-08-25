@@ -128,3 +128,44 @@ describe('盘上那份能力块偏好真的进装配', () => {
     expect(names).toContain('subagent_start');
   });
 });
+
+/**
+ * **知识库那一块：工具与提示词标志同进同出。**
+ *
+ * 这两条不是同一件事的两种说法，而是**两处独立的装配**，且它们不一致时的失败形态
+ * 刚好相反：
+ *
+ *  - 目录进了 `HOST_PROMPT_DIRS`、标志没并进 `promptContext.flags` →
+ *    `assemblePrompt` 对 `when: …` 抛 `UNKNOWN_FLAG`，**整份系统提示词当场装不出来**，
+ *    这一轮跑不完，下面那个 `idle` 永远等不到（本条会超时红）。
+ *  - 标志声明了、工具没挂 → **一个字都不报**：模型读着一段教它怎么维护知识库的说明，
+ *    手里却一件 `wiki_*` 都没有。这一条只有靠模型请求里的工具表才看得见。
+ *
+ * 判据因此落在**同一次真运行**上：工具表按前缀数，而"这一轮跑到了 idle"本身就是
+ * 提示词装配没抛的证据。按前缀而不是逐条点名工具全名，是为了不把插件内部的命名
+ * 钉成本宿主的合约——这里要证的是"那一块装上了没有"。
+ */
+describe('知识库这一块在桌面宿主上真的装上了', () => {
+  it('缺省开：模型请求的工具表里有 wiki_ 那一批', async () => {
+    const names = await toolsSeenByModel();
+
+    expect(names.filter((one) => one.startsWith('wiki_')).length).toBeGreaterThan(0);
+  });
+
+  /**
+   * 关掉之后**工具一件不剩，而别的块一个都不许跟着走**——它的 `requires` 是空的。
+   *
+   * 这一条同时是标志那一半的反向证据：关掉时若标志还是真（或者反过来，关掉时把
+   * 标志一并撤成"未声明"），这一轮同样走不到 `idle`。
+   */
+  it('在界面上停用之后，下一次运行一件 wiki_ 工具都没有，且别的块照旧', async () => {
+    const names = await toolsSeenByModel(async (host) => {
+      await writeDisabledCapabilities(host.process.docs, new Set(['wiki']));
+    });
+
+    expect(names.filter((one) => one.startsWith('wiki_'))).toEqual([]);
+    expect(names).toContain('work_create');
+    expect(names).toContain('memory_write');
+    expect(names).toContain('Skill');
+  });
+});

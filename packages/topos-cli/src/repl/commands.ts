@@ -11,7 +11,34 @@
  * （少见但存在，比如问一个绝对路径）会被误判成命令，而"什么都没发生"是最坏的
  * 反馈——用户会以为自己敲错了命令，反复重试一句本该直接发出去的话。因此它按普通
  * 输入发给模型，并且界面明说它被当成了什么。
+ *
+ * ## 插件贡献的那一批，两个"不"仍然成立
+ *
+ * 插件命令只有一个动作（`send` / `insert`），它们在 `resolveInput` 里**当场化成文本**：
+ * `send` 变成一次普通用户输入（`plain`），`insert` 变成交给界面层的一段待编辑内容。
+ * 于是**被拦下的仍然是命令那一行本身**——`/x …` 既不进模型历史也不写会话日志；
+ * 发出去的是它展开的文本，而那本来就是一次用户输入，本来就该进历史、该写日志。
+ * 拦截点也仍然只有 `resolveInput` 一处：合表不新增第二个分派口。
  */
+/*
+ * **走窄入口 `@topos/core/plugin-commands`，不走根入口。**
+ *
+ * 两个理由，各自都够：
+ *
+ *  1. **两个宿主必须是同一条路。** 桌面端跑在 webview 里，根入口一路带出 `loader.ts` /
+ *     `trust.ts` 的读盘路径，它引不动——于是它只能走这个窄入口。命令行若走根入口，
+ *     "同一份实现"就只是巧合，而巧合会在某天有人往根入口加一层包装时结束。
+ *  2. **包公开面是逐项报备的**（`test/package/out-of-scope.test.ts`）。为了让命令行
+ *     引得到而把这批东西挂上根入口，等于让一件宿主内部的事去扩大 core 的对外承诺。
+ */
+import {
+  expandCommandTemplate,
+  resolvePluginCommands,
+  type PluginCommandSource,
+  type RejectedPluginCommand,
+  type ResolvedPluginCommand,
+} from '@topos/core/plugin-commands';
+
 import { contextUsage, formatContextUsage } from '../render/usage.js';
 import type { UsageSettings } from '../render/usage.js';
 
@@ -23,6 +50,14 @@ export interface SlashContext {
   readonly out: (text: string) => void;
   readonly session: ReplSession;
   readonly state: ReplStateStore;
+  /**
+   * 这一场对话认得的**全部**命令：内置那几条 + 插件贡献的那些。
+   *
+   * **必须由外面传进来，不许有缺省值。** `/help` 从前在自己内部念内置那张表，
+   * 于是插件命令一条都列不出来——而不会有任何一处报错。放进上下文之后，
+   * 漏接是编译错误。
+   */
+  readonly commands: readonly SlashEntry[];
   /** 清屏。**只动屏幕**，不动会话与历史（见 `/clear` 与 `/new` 的区别）。 */
   readonly clearScreen: () => void;
   /**
@@ -47,7 +82,24 @@ export interface SlashCommand {
   run(args: string, context: SlashContext): Promise<SlashOutcome> | SlashOutcome;
 }
 
-function label(command: SlashCommand): string {
+/**
+ * 命令表里的一条。**两种来源、一张表**：内置的自带执行体，插件贡献的只有一个动作。
+ *
+ * 不把插件命令硬塞成 `SlashCommand`（给它编一个 `run`）：那样一来"这一条是谁给的"
+ * 在表里就消失了，而清单要说得出提供方，撞名裁决也要按提供方报。
+ */
+export type SlashEntry =
+  | { readonly kind: 'builtin'; readonly command: SlashCommand }
+  | { readonly kind: 'plugin'; readonly command: ResolvedPluginCommand };
+
+/** 清单只需要这三样，两种来源都有。 */
+interface CommandFace {
+  readonly name: string;
+  readonly summary: string;
+  readonly argHint?: string | undefined;
+}
+
+function label(command: CommandFace): string {
   return command.argHint === undefined ? `/${command.name}` : `/${command.name} ${command.argHint}`;
 }
 
@@ -62,14 +114,17 @@ function widthOf(text: string): number {
   return width;
 }
 
-/** 命令清单的可读形态。**发现性靠界面**，因此它同时供 `/help` 与键入 `/` 使用。 */
-export function commandListing(
-  commands: readonly SlashCommand[] = SLASH_COMMANDS,
-): readonly string[] {
-  const width = Math.max(...commands.map((command) => widthOf(label(command))));
-  return commands.map((command) => {
-    const text = label(command);
-    return `  ${text}${' '.repeat(width - widthOf(text))}  ${command.summary}`;
+/**
+ * 命令清单的可读形态。**发现性靠界面**，因此它同时供 `/help` 与键入 `/` 使用。
+ *
+ * **命令表是必填参数**：给它一个"缺省即内置那几条"，插件命令会在两处清单里同时
+ * 消失，而两处都不会报错。
+ */
+export function commandListing(entries: readonly SlashEntry[]): readonly string[] {
+  const width = Math.max(...entries.map((entry) => widthOf(label(entry.command))));
+  return entries.map((entry) => {
+    const text = label(entry.command);
+    return `  ${text}${' '.repeat(width - widthOf(text))}  ${entry.command.summary}`;
   });
 }
 
@@ -78,7 +133,7 @@ const help: SlashCommand = {
   summary: '列出全部命令',
   run(_args, context) {
     context.out('可用命令：');
-    for (const line of commandListing()) {
+    for (const line of commandListing(context.commands)) {
       context.out(line);
     }
     // 这一句不是客套：它是"未注册的斜杠输入会被当成普通话发出去"这条规矩的说明书。
@@ -216,7 +271,12 @@ const exit: SlashCommand = {
   },
 };
 
-/** 全部命令。**顺序即清单顺序**：常用的在前，破坏性的挨着它的近邻好被区分。 */
+/**
+ * **内置**命令。**顺序即清单顺序**：常用的在前，破坏性的挨着它的近邻好被区分。
+ *
+ * 这不是"全部命令"——插件还会贡献一批，合表见 `composeSlashCommands`。
+ * 分派与两处清单认的都是那张合成表，谁都不许直接念这一条。
+ */
 export const SLASH_COMMANDS: readonly SlashCommand[] = [
   help,
   newSession,
@@ -227,9 +287,59 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
   exit,
 ];
 
+// ── 合成表 ────────────────────────────────────────────────────────────────
+
+/** 合表要知道的两件事：谁贡献了什么，以及这台机器上装着哪些技能。 */
+export interface SlashCompositionRequest {
+  readonly sources: readonly PluginCommandSource[];
+  /**
+   * 已安装技能的名字。**与技能撞名时命令不装**——技能是用户自己装的，优先级更高。
+   *
+   * 由装配层给：只有它手里才有"这台机器上装着哪些技能"。给不出来时传空数组，
+   * 后果是明确的（那一类撞名不判），而不是拿一份猜的名单去拒真命令。
+   */
+  readonly skills: readonly string[];
+}
+
+export interface SlashComposition {
+  readonly entries: readonly SlashEntry[];
+  /** 没能装上的那些。**必须说给用户听**：静默不装是这里唯一不可接受的处置。 */
+  readonly rejected: readonly RejectedPluginCommand[];
+}
+
+/**
+ * 内置那几条 + 插件贡献的那些，合成这一场对话认得的整张表。
+ *
+ * 三条重名裁决（内置不可被覆盖、两插件撞名两个都不装、与技能撞名则命令不装）
+ * **一条都不在这里判**，全部交给 core 的 `resolvePluginCommands`。理由是宿主有两个：
+ * 各判各的，同一个插件在命令行与桌面上生效与否会不一样，而两边都不报错。
+ */
+export function composeSlashCommands(request: SlashCompositionRequest): SlashComposition {
+  const resolution = resolvePluginCommands({
+    builtins: SLASH_COMMANDS.map((command) => command.name),
+    skills: request.skills,
+    sources: request.sources,
+  });
+  return {
+    entries: [
+      ...SLASH_COMMANDS.map((command): SlashEntry => ({ kind: 'builtin', command })),
+      ...resolution.commands.map((command): SlashEntry => ({ kind: 'plugin', command })),
+    ],
+    rejected: resolution.rejected,
+  };
+}
+
 /** 一行输入被解读成什么。 */
 export type SlashInput =
   | { readonly kind: 'command'; readonly command: SlashCommand; readonly args: string }
+  /**
+   * 插件命令的 `insert` 动作：**展开好的一段文本，但不发送**。
+   *
+   * 与 `send` 分家的理由就是这个"不"：`send` 展开完就是一次普通用户输入，
+   * 因此它直接以 `plain` 出现在这里、天然走完既有的发送路径；`insert` 要的是
+   * 填进输入框等用户改，那是界面层的事，循环层没有资格替他按下回车。
+   */
+  | { readonly kind: 'insert'; readonly text: string }
   /** 光一个斜杠：**列出命令**。命令的发现性靠界面，不靠文档。 */
   | { readonly kind: 'listing' }
   /**
@@ -241,10 +351,13 @@ export type SlashInput =
   | { readonly kind: 'unregistered'; readonly name: string; readonly text: string }
   | { readonly kind: 'plain'; readonly text: string };
 
-export function resolveInput(
-  line: string,
-  commands: readonly SlashCommand[] = SLASH_COMMANDS,
-): SlashInput {
+/**
+ * **拦截点只有这一处**，因此那条铁律是结构性的（见文件头）。
+ *
+ * 命令表是必填参数：给它一个缺省值，循环层漏接时插件命令会被整批当成"未注册"
+ * 发给模型，而不会有任何一处报错。
+ */
+export function resolveInput(line: string, entries: readonly SlashEntry[]): SlashInput {
   const text = line.trim();
   if (!text.startsWith('/')) {
     return { kind: 'plain', text };
@@ -255,8 +368,18 @@ export function resolveInput(
   const separator = text.search(/\s/u);
   const name = (separator === -1 ? text : text.slice(0, separator)).slice(1);
   const args = separator === -1 ? '' : text.slice(separator + 1);
-  const command = commands.find((each) => each.name === name);
-  return command === undefined
-    ? { kind: 'unregistered', name, text }
-    : { kind: 'command', command, args };
+  const entry = entries.find((each) => each.command.name === name);
+  if (entry === undefined) {
+    return { kind: 'unregistered', name, text };
+  }
+  if (entry.kind === 'builtin') {
+    return { kind: 'command', command: entry.command, args };
+  }
+  // 插件命令**在这里就化成文本**：`send` 是一次普通用户输入（它本来就该进历史、
+  // 该写日志），`insert` 交给界面层。被拦下的是命令那一行本身，两个"不"因此不受影响。
+  const action = entry.command.action;
+  const expanded = expandCommandTemplate(action.template, args);
+  return action.kind === 'send'
+    ? { kind: 'plain', text: expanded }
+    : { kind: 'insert', text: expanded };
 }

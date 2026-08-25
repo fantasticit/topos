@@ -24,7 +24,8 @@ import type { ClientTransport } from '../transport/types.js';
 
 import { runReplLoop } from '../repl/loop.js';
 import { createLineReader } from '../repl/stdin.js';
-import type { ReplHostDeps } from '../repl/types.js';
+import type { SlashCompositionRequest } from '../repl/commands.js';
+import type { ReplHostDeps, ReplSession } from '../repl/types.js';
 
 import type { RunArgs } from './args.js';
 import {
@@ -96,6 +97,25 @@ export interface RunCommandDeps {
    * 是装配点的决定，不是这里替它做的。
    */
   readonly wizard?: InitDeps;
+  /**
+   * 插件贡献的斜杠命令与这台机器上已装的技能名单。**只喂给持续会话**
+   * （`replMode` → `runReplLoop` 的 `pluginCommands`）。
+   *
+   * ## 为什么一次性任务（非交互那条路）不接这个口
+   *
+   * `runCommand` 对一次性任务只有一条路：`promptTextOf` 读到的文本原样交给
+   * `driveRun`，`resolveInput` / `composeSlashCommands` 从未出现在这条路径上——
+   * 命令行上敲 `topos run "/deploy prod"` 今天就是把这句话原样发给模型，不是本次
+   * 改动引入的行为。给它接上插件命令意味着新造一条解析路径，而那条路径上没有
+   * 回显、没有可编辑输入区：`insert` 动作在这里连语义都没有（填进哪个输入框？），
+   * `send` 动作展开完也没有地方能让用户在发出去之前看一眼。**这是本次接线时刻意
+   * 选定的答案，不是遗漏**：斜杠命令只在"能有来回"的持续会话里生效。
+   *
+   * **由装配点给**：本命令层不知道"这台机器装了哪些内核插件"——那件事只有
+   * `bootCliKernelPlugins` 的调用方知道。缺省即"这一场没有插件命令"，
+   * 与此前（插件命令一条都装不上）的外部可见行为一致，不是新的降级。
+   */
+  readonly pluginCommands?: SlashCompositionRequest;
 }
 
 /** 回到左上角并清屏。写成常量是因为它是**行为**（`/clear` 的全部内容），不是装饰。 */
@@ -189,6 +209,39 @@ function configError(config: ToposConfig): string | undefined {
 }
 
 /**
+ * `runReplLoop` 那几个"给了才带"的可选项，**单独一个函数**：塞进 `replMode` 内联的话，
+ * 每加一个 `...(x === undefined ? {} : {…})` 都会把那个函数的圈复杂度再加一，
+ * 而它已经贴着上限——插件命令这一项就是被这道上限逼出来的这次抽取。
+ */
+function replLoopOptionalDepsOf(
+  args: RunArgs,
+  deps: RunCommandDeps,
+  session: ReplSession,
+): Pick<Parameters<typeof runReplLoop>[0], 'maxTurns' | 'now' | 'pluginCommands'> {
+  /*
+   * **插件命令的接线点，两个来源、会话优先。**
+   *
+   * `openReplSession` 装完插件之后把命令贡献挂在它返回的会话上（那一次装配是
+   * **本进程唯一的一次**——`bootCliKernelPlugins` 明写"按进程只装一次"，下游再调
+   * 一次会因全局注册重名当场抛）。所以真身在会话上，而不是靠 `dispatch.ts` 再递一遍。
+   *
+   * `deps.pluginCommands` 留着不是冗余：宿主自带 `openSession` 时（用例、以及将来
+   * 别的嵌入方）会话上可能没有这一格，那时由调用方直接给。**会话优先**——它是
+   * 真的装过插件的那一个。
+   *
+   * 两个都没有即落回"只有内置那几条"，与插件命令从未装配进命令行时的外部可见行为一致。
+   */
+  const pluginCommands =
+    (session as { readonly pluginCommands?: SlashCompositionRequest }).pluginCommands ??
+    deps.pluginCommands;
+  return {
+    ...(args.maxTurns === undefined ? {} : { maxTurns: args.maxTurns }),
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+    ...(pluginCommands === undefined ? {} : { pluginCommands }),
+  };
+}
+
+/**
  * 持续会话形态（design D1 / D2）。
  *
  * 会话开一次、循环里每输入一句开一次运行。**退出码与一次性模式不共用一套**：
@@ -242,8 +295,7 @@ async function replMode(args: RunArgs, deps: RunCommandDeps, config: ToposConfig
       session,
       ascii,
       settings,
-      ...(args.maxTurns === undefined ? {} : { maxTurns: args.maxTurns }),
-      ...(deps.now === undefined ? {} : { now: deps.now }),
+      ...replLoopOptionalDepsOf(args, deps, session),
       clearScreen: host.clearScreen ?? ((): void => deps.io.out(CLEAR_SCREEN)),
       ...(ui === undefined
         ? {}

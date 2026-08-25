@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
-import { artifactLibraryFor } from '@topos/plugin-artifact';
+import { openWorkspace, provisionModel, publishDelivered, withHost } from './support.js';
 
 const EXPERT = JSON.stringify({ name: 'demo', description: 'd' });
 
@@ -71,10 +70,7 @@ describe('控制面资产与资料库 RPC', () => {
   it('library.search 列出可用项，retrieve 成功返回无 URL 载荷', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
-      const workspace = await host.workspaceOf('w1');
-      const published = await artifactLibraryFor(workspace).publish({
-        name: 'keep.bin',
-        origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
+      const published = await publishDelivered(host, 'w1', 'keep.bin', {
         content: new Uint8Array([1, 2, 3]),
       });
       const search = await dispatchControl(host, {
@@ -98,15 +94,10 @@ describe('控制面资产与资料库 RPC', () => {
   it('library.search-all 带着 kind 只回该类型', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
-      const workspace = await host.workspaceOf('w1');
-      await artifactLibraryFor(workspace).publish({
-        name: 'notes.md',
-        origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
+      await publishDelivered(host, 'w1', 'notes.md', {
         content: new TextEncoder().encode('# n'),
       });
-      await artifactLibraryFor(workspace).publish({
-        name: 'chart.png',
-        origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
+      await publishDelivered(host, 'w1', 'chart.png', {
         content: new Uint8Array([1, 2, 3, 4]),
         mediaType: 'image/png',
       });

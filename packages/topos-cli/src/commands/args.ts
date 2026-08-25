@@ -13,6 +13,16 @@
 export const TRANSPORTS = ['inproc', 'stdio'] as const;
 export type TransportKind = (typeof TRANSPORTS)[number];
 
+/**
+ * 后台服务的四个动作。**闭集住在解析层**，与 `TRANSPORTS` 同一个理由：
+ * 命令面认得的取值就是这一份，命令实现再抄一份，两边迟早漂移。
+ *
+ * `uninstall` 不是可选项（automation design §2.4）：**没有卸载路径的自启是流氓软件的
+ * 定义**。它出现在这张表里就是那条裁决的落点。
+ */
+export const DAEMON_ACTIONS = ['start', 'status', 'stop', 'uninstall'] as const;
+export type DaemonAction = (typeof DAEMON_ACTIONS)[number];
+
 export interface RunArgs {
   readonly kind: 'run';
   /** 直接给在命令行上的任务。与 `promptFile` 二选一。 */
@@ -85,6 +95,7 @@ export type ParsedCommand =
       /** 跨**所有**工作空间。缺省只看当前那个——干活时别的空间是干扰。 */
       readonly all: boolean;
     }
+  | { readonly kind: 'daemon'; readonly action: DaemonAction }
   | { readonly kind: 'ws'; readonly action: 'list' }
   | { readonly kind: 'ws'; readonly action: 'use' | 'new'; readonly workspaceId: string }
   /** 参数错误：**未发起任何模型调用**，退出码 2。 */
@@ -234,6 +245,24 @@ function parseReport(argv: readonly string[]): ParsedCommand {
     return usageError(`未知参数：${token}`);
   }
   return { kind: 'report', runId, out, includeFiles };
+}
+
+/**
+ * `daemon start|status|stop|uninstall`。
+ *
+ * **不给动作是参数错误，不猜一个默认动作**：最像默认值的那个是 `start`，而猜错的
+ * 后果是用户敲一下 `topos daemon` 就在机器上留下一个常驻进程。
+ */
+function parseDaemon(argv: readonly string[]): ParsedCommand {
+  const action = argv[0];
+  if (action === undefined || !(DAEMON_ACTIONS as readonly string[]).includes(action)) {
+    return usageError(
+      `daemon 只有 ${DAEMON_ACTIONS.join(' / ')} 四个子命令，收到：${action ?? '（空）'}`,
+    );
+  }
+  return argv.length > 1
+    ? usageError(`未知参数：${String(argv[1])}`)
+    : { kind: 'daemon', action: action as DaemonAction };
 }
 
 function parseWs(argv: readonly string[]): ParsedCommand {
@@ -466,6 +495,9 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
   }
   if (first === 'expert' || first === 'workflow') {
     return parseAsset(first, rest);
+  }
+  if (first === 'daemon') {
+    return parseDaemon(rest);
   }
   if (first === 'ws') {
     return parseWs(rest);

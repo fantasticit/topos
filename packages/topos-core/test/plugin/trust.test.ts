@@ -15,6 +15,7 @@ import {
   parseTrustLedger,
   pluginTrustLedgerPath,
   pluginTrustVerdict,
+  removeTrustRecord,
   serializeTrustLedger,
   upsertTrustRecord,
   type PluginTrustRecord,
@@ -33,9 +34,12 @@ function record(id: string, digest: string): PluginTrustRecord {
     registers: {
       tools: ['acme_search'],
       events: [],
-      interceptors: [],
+      // 结构化两档：往返用例要真的带上内容，空表证明不了「写得进、读得回」。
+      interceptors: [{ id: 'acme-guard', order: 130 }],
       experts: ['pixel'],
       ui: ['ui/index.js'],
+      prompts: [{ id: 'acme.guide', order: 58, when: 'plugin.acme' }],
+      commands: ['acme'],
     },
   };
 }
@@ -67,6 +71,45 @@ describe('授信判定：没批过就是没批过', () => {
       approvedDigest: 'sha256:new',
     });
     expect(after.filter((one) => one.id === 'acme').length).toBe(1);
+  });
+});
+
+/**
+ * **撤销：把一次点头收回去。**
+ *
+ * 此前整条链上只有 `approve`——账本、`PluginTrustStore`、宿主的控制面、界面，
+ * 一处撤销的路都没有。而这一档插件与 core **同进程、同权限、不受沙箱限制**，
+ * 「装上了就再也拿不下来」意味着用户对一段他已经不再信任的代码毫无办法。
+ *
+ * 撤销的判定层就是"账本里没有这条记录"，与"从未批过"**得到同一个结论**
+ * （`unknown` → 默认拒绝）。这不是巧合：撤销要的正是让下一次加载回到那道闸前面。
+ */
+describe('撤销授信', () => {
+  it('撤掉之后判定回到"从未确认过"——下一次加载重新走那道闸', () => {
+    const after = removeTrustRecord([record('acme', 'sha256:aaa')], 'acme');
+
+    expect(pluginTrustVerdict(after, 'acme', 'sha256:aaa')).toEqual({ kind: 'unknown' });
+  });
+
+  it('只撤这一条，别人的记录一条不动', () => {
+    const before = [record('acme', 'sha256:aaa'), record('other', 'sha256:bbb')];
+    const after = removeTrustRecord(before, 'acme');
+
+    expect(after.map((one) => one.id)).toEqual(['other']);
+    expect(pluginTrustVerdict(after, 'other', 'sha256:bbb')).toEqual({ kind: 'trusted' });
+  });
+
+  it('撤一个本来就不在账本里的，原样返回——不是错误，是幂等', () => {
+    const before = [record('other', 'sha256:bbb')];
+
+    expect(removeTrustRecord(before, 'acme').map((one) => one.id)).toEqual(['other']);
+  });
+
+  it('撤销之后的账本仍然写得出、读得回', () => {
+    const before = [record('acme', 'sha256:aaa'), record('other', 'sha256:bbb')];
+    const after = removeTrustRecord(before, 'acme');
+
+    expect(parseTrustLedger(serializeTrustLedger(after)).map((one) => one.id)).toEqual(['other']);
   });
 });
 

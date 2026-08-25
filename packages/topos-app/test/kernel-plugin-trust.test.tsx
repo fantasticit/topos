@@ -46,16 +46,26 @@ const PENDING: KernelPluginRow = {
   root: '/home/plugins/acme',
   digest: DIGEST,
   /*
-   * **每一档都给一个真值**，不是拿空数组把类型糊过去：这份夹具的用途就是「卡片有没有
-   * 把它声明的东西如实念出来」，而空数组念不念都一样。`ui` 那一档尤其要有值——
-   * 它决定这个包的 `ui/index.js` 发不发得出去，那段 JS 与本应用同 realm、同权限。
+   * **七档每一档都给一个真值**，不是拿空数组把类型糊过去：这份夹具的用途就是「卡片
+   * 有没有把它声明的东西如实念出来」，而空数组念不念都一样。`ui` 那一档尤其要有值
+   * ——它决定这个包的 `ui/index.js` 发不发得出去，那段 JS 与本应用同 realm、同权限。
+   *
+   * **结构化那两档必须写成结构化的形状。** 这份夹具此前是五档扁平字符串，于是它自己
+   * 就让断言恒绿：core 早已把 `interceptors` 改成 `{id, order}[]`，而界面那一侧仍拿
+   * `typeof === 'string'` 过滤——真宿主送来的每一项都被滤掉，卡片渲染成「拦截点：（无）」，
+   * 一句主动的假话；而这份夹具喂的是字符串，那条路上一个字都没走到。
+   *
+   * `order` 取插件区间（50–89）里的数：那正是真实清单会出现的值，也是"排在安全约束
+   * 之后"这句话唯一说得通的前提。
    */
   registers: {
     tools: ['acme_search'],
     events: ['acme.found'],
-    interceptors: ['before-model'],
+    interceptors: [{ id: 'acme.rewrite', order: 58 }],
     experts: ['acme-analyst'],
     ui: ['ui/index.js'],
+    prompts: [{ id: 'acme.guide', order: 52 }],
+    commands: ['acme'],
   },
   state: 'unknown',
   loaded: false,
@@ -88,9 +98,54 @@ describe('待批卡片：只摆机器事实', () => {
     expect(card?.getAttribute('data-kernel-root')).toBe('/home/plugins/acme');
     expect(card?.getAttribute('data-kernel-digest')).toBe(DIGEST);
     expect(card?.getAttribute('data-kernel-registers')).toBe(
-      'tools:acme_search;events:acme.found;interceptors:before-model;' +
-        'experts:acme-analyst;ui:ui/index.js',
+      'tools:acme_search;events:acme.found;interceptors:acme.rewrite@58;' +
+        'experts:acme-analyst;ui:ui/index.js;prompts:acme.guide@52;commands:acme',
     );
+  });
+
+  /**
+   * **结构化那两档要念得出座次，而不是被整档滤空。**
+   *
+   * 这是本轮修的那个缺陷本身：core 把 `interceptors` 从 `string[]` 改成 `{id, order}[]`
+   * 之后，界面这一侧仍用 `typeof one === 'string'` 过滤，真宿主送来的每一项都被丢掉，
+   * 卡片上那一行渲染成「拦截点：（无）」——**不是"没显示"，是一句主动的假话**，而
+   * 拦截器改写每一条进模型的消息。
+   *
+   * 断言落在 `data-register-item` / `data-register-order` 这两样**机器事实**上，
+   * 不去正则那句人话：位置那句话改一次措辞不该让这条红，而"名字与座次在不在卡片上"
+   * 是这一档存在的全部理由。
+   */
+  it('拦截点与提示词两档带着座次上卡片，不被当成认不出的东西整档滤掉', () => {
+    render(<KernelPluginPane plugins={[PENDING]} />);
+    const card = document.querySelector('[data-kernel-plugin="acme"]');
+    const chips = [...(card?.querySelectorAll('[data-register-item]') ?? [])].map((one) => [
+      one.getAttribute('data-register-item'),
+      one.getAttribute('data-register-order'),
+    ]);
+
+    expect(chips).toContainEqual(['acme.rewrite', '58']);
+    expect(chips).toContainEqual(['acme.guide', '52']);
+  });
+
+  /**
+   * **座次读不出来时丢掉的是位置那句话，不是这一项。**
+   *
+   * 两种残缺在屏幕上差别极大：少一句位置是"说得不够全"，少一整项是"它什么都没注册"。
+   * 后者正是上一轮那个缺陷的形状，因此这条路必须走 fail-open 的方向。
+   */
+  it('一项读不出座次时名字照样上卡片', () => {
+    render(
+      <KernelPluginPane
+        plugins={[
+          kernelListingOf({
+            plugins: [{ ...PENDING, registers: { ...PENDING.registers, prompts: ['acme.bare'] } }],
+            rejected: [],
+          }).plugins[0]!,
+        ]}
+      />,
+    );
+
+    expect(document.querySelector('[data-register-item="acme.bare"]')).not.toBeNull();
   });
 
   /**
@@ -218,6 +273,34 @@ describe('取数与回送', () => {
     expect(await loadKernelPlugins(bridge)).toEqual({ plugins: [], rejected: [] });
   });
 
+  /**
+   * **宿主送来的结构化那两档要活着穿过解析层。**
+   *
+   * 这一条钉的正是本轮那个缺陷的落点：解析层此前对这两档用的是"只留字符串"的过滤器，
+   * 而宿主送来的每一项都是 `{id, order}` 对象——整档被滤空，卡片上于是写着「（无）」。
+   *
+   * 断在**解析结果**上而不是卡片上：卡片那几条用例喂的是已经解析好的夹具，把这一层
+   * 换成"只留字符串"它们一条都不会红（实测过）。
+   */
+  it('宿主送来的 {id, order} 穿过解析层，名字与座次都在', () => {
+    const listing = kernelListingOf({
+      plugins: [
+        {
+          ...PENDING,
+          registers: {
+            ...PENDING.registers,
+            interceptors: [{ id: 'acme.rewrite', order: 58 }],
+            prompts: [{ id: 'acme.guide', order: 52 }],
+          },
+        },
+      ],
+      rejected: [],
+    });
+
+    expect(listing.plugins[0]?.registers.interceptors).toEqual([{ id: 'acme.rewrite', order: 58 }]);
+    expect(listing.plugins[0]?.registers.prompts).toEqual([{ id: 'acme.guide', order: 52 }]);
+  });
+
   it('缺 digest 的那一行整条丢掉：没有摘要就没有可批准的对象', () => {
     const listing = kernelListingOf({
       plugins: [{ id: 'acme', root: '/p', state: 'unknown' }, PENDING],
@@ -306,9 +389,15 @@ describe('接进产线：首轮拉取与批准之后的回灌', () => {
 
     await actions.approveKernelPlugin('acme', DIGEST);
 
+    /*
+     * **命令表跟着一起重拉**：刚批准的那个包可能带着斜杠命令，而命令表是拉取式的
+     * （不推送）——不重问一次，用户就得重启客户端才用得上他刚批准的那几条命令，
+     * 而界面上说它"已批准"。这一条钉的是"重拉的是两张表，不是一张"。
+     */
     expect(host.calls.map((call) => call.method)).toEqual([
       'plugin.kernel.approve',
       'plugin.kernel.list',
+      'plugin.kernel.commands',
     ]);
     expect(seen[0]?.loaded).toBe(true);
   });

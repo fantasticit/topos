@@ -258,6 +258,23 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   theme_save: { tone: 'indigo', icon: 'pen-line' },
   theme_apply: { tone: 'indigo', icon: 'paintbrush' },
   theme_typography: { tone: 'indigo', icon: 'type' },
+  /*
+   * 知识库四件套（`@topos/plugin-wiki`）。
+   *
+   * **这一族没能独占一档色**，如实写在这里：九档色调此前已经全部有主，而为一族工具
+   * 扩闭集要同时动 `AGENT_TONES`、主题变量与样式三处。选 `blue` 是因为它在工具里
+   * 占得最少（只有 `Read` 与 `blob_read`），而三者的共同点恰好说得通——都是"取一份
+   * 已经存在的材料"。四组 `tone + icon` 的组合仍然各不相同，一屏过程里区分得开。
+   *
+   * 图标同样从闭集里取，不新增：新增一枚要同时动闭集、`AgentIcon.tsx` 的 `Record`
+   * 与真实的 Lucide 组件三处，为四个工具不成比例（`image_generate` 那条已经立过
+   * 这个先例）。四枚各不相同，因为四件事的**不可逆程度**不一样：看一眼是只读的，
+   * 建目录树只发生一次，收录只增不改，而整理会**改写 `gen/` 里已有的页面**。
+   */
+  wiki_init: { tone: 'blue', icon: 'list-tree' },
+  wiki_ingest: { tone: 'blue', icon: 'download' },
+  wiki_organize: { tone: 'blue', icon: 'notebook-pen' },
+  wiki_status: { tone: 'blue', icon: 'file-search' },
 };
 
 export function toolIdentityOf(name: string | undefined): AgentIdentity {

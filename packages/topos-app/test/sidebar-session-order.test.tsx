@@ -3,19 +3,22 @@
  *
  * ## 这不只是顺序问题
  *
- * 列表只显示前 `SESSION_LIST_LIMIT` 条（其余折进「显示全部」）。上游是按时间**正序**
- * 追加的，于是 `slice(0, LIMIT)` 截下来的是**最旧的那几条**——刚建的任务根本不在
- * 列表里。用户看到的现象是"新建了一个任务，侧栏里找不着"，而那不是排序难看，
- * 是功能坏了。
+ * 列表只显示前 `SESSION_LIST_LIMIT` 条（其余折进「显示全部」），所以排序错了不只是
+ * 难看：`slice(0, LIMIT)` 截下来的会是**最旧的那几条**，刚建的任务根本不在列表里。
+ * 用户看到的现象是"新建了一个任务，侧栏里找不着"。
  *
- * 所以两条断言分工：一条钉顺序，一条钉**截断留下的是哪一头**。只有前者的话，
- * 在 slice 之后再反转照样过——而那正是这个 bug 本身。
+ * 所以断言分工：一条钉顺序，一条钉**截断留下的是哪一头**。只有前者的话，
+ * 在 slice 之后再排照样过——而那正是这个 bug 本身。
  *
- * ## 判据为什么是数组顺序而不是时间
+ * ## 判据为什么从"数组顺序"改成了时间
  *
- * `UiSession` 上**没有时间字段**（只有 id / 相位 / 预览）。所以"新"这件事今天只能
- * 由上游的追加顺序表达。这一层因此只做一次反转，不自己编一个排序键——真要按时间
- * 排，得先让协议把时间带上来，那是另一件事。
+ * 从前 `UiSession` 上没有时间字段，"新"只能由上游的追加顺序表达，这一层做一次反转。
+ * 而上游的顺序是「内存里那些按创建先后、盘上恢复的那些按 id 字典序」——id 是随机
+ * uuid。于是任何一次全量重列（归档就会触发）都会把顺序打乱，用户实测到的是
+ * **归档一个旧任务之后，新任务掉到了列表最下面**。
+ *
+ * 现在时刻由后台服务带上来（`HostSession.createdAt`），排序按它。旧版后台一条时刻
+ * 都不带的情形仍退回反转——那条降级路径也在下面钉着。
  */
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,21 +29,27 @@ import { initialState, type UiSession } from '@/app-state.js';
 
 afterEach(cleanup);
 
-/** 上游给的形态：**按时间正序**，`s0` 最旧、最后一个最新。 */
-function sessions(count: number): UiSession[] {
-  return Array.from({ length: count }, (_, index) => ({
-    sessionId: `s${String(index)}`,
+/** 造一条任务。`at` 缺席即"后台没带时刻"。 */
+function session(id: string, at?: number): UiSession {
+  return {
+    sessionId: id,
     workspaceId: 'ws',
     phase: 'idle',
     pendingRequests: [],
-    preview: `任务 ${String(index)}`,
-  })) as UiSession[];
+    preview: `任务 ${id}`,
+    ...(at === undefined ? {} : { createdAt: at }),
+  } as UiSession;
 }
 
-function renderWith(count: number) {
+/** 上游给的形态：**按时间正序**，`s0` 最旧、最后一个最新。 */
+function sessions(count: number): UiSession[] {
+  return Array.from({ length: count }, (_, index) => session(`s${String(index)}`));
+}
+
+function renderSessions(list: readonly UiSession[]) {
   return render(
     <AppSidebar
-      state={{ ...initialState(), workspaceId: 'ws', sessions: sessions(count) }}
+      state={{ ...initialState(), workspaceId: 'ws', sessions: list }}
       dispatch={() => undefined}
       workspaces={[{ id: 'ws', name: '测试' }]}
       onNew={() => undefined}
@@ -50,6 +59,10 @@ function renderWith(count: number) {
   );
 }
 
+function renderWith(count: number) {
+  return renderSessions(sessions(count));
+}
+
 function shownIds(view: ReturnType<typeof render>): string[] {
   return [...view.container.querySelectorAll('[data-session]')].map(
     (node) => node.getAttribute('data-session') ?? '',
@@ -57,7 +70,35 @@ function shownIds(view: ReturnType<typeof render>): string[] {
 }
 
 describe('侧栏的任务顺序', () => {
-  it('最新的排在第一条', () => {
+  /**
+   * **这一条钉的就是用户报的那个 bug。**
+   *
+   * 归档之后界面会拿后台重列的那一份整份换掉，而那一份里"盘上恢复的"按 id 字典序
+   * 排在后面。带上时刻之前，屏幕上就是：刚建的任务掉到了最下面。
+   */
+  it('按创建时刻排，而不是后台给的数组顺序', () => {
+    // 后台给的顺序：一条刚建的排在最前，两条历史会话按 id 字典序跟在后面。
+    const view = renderSessions([
+      session('新建的', 3_000),
+      session('a-去年的', 1_000),
+      session('b-上周的', 2_000),
+    ]);
+
+    expect(shownIds(view)).toEqual(['新建的', 'b-上周的', 'a-去年的']);
+  });
+
+  /** 本地刚建、后台还没列回来的那条没有时刻——它就是最新的，不该沉底。 */
+  it('还没拿到时刻的那条排在最前面', () => {
+    const view = renderSessions([session('有时刻的', 1_000), session('刚建的')]);
+
+    expect(shownIds(view)[0]).toBe('刚建的');
+  });
+
+  /**
+   * **降级路径**：连着一个不带时刻的旧后台服务时，仍按上游的追加顺序反转。
+   * 少了这条，一次版本不一致会让整份列表倒过来，而没有任何东西会报错。
+   */
+  it('一条时刻都没有时，退回「上游追加顺序的反转」', () => {
     const view = renderWith(3);
 
     expect(shownIds(view)[0]).toBe('s2');

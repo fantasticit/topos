@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import { ToposHost } from '@/host.js';
-import { sidecarHello, startListening } from '@/listen.js';
+import { daemonReadyLine, startListening } from '@/listen.js';
 import { mintToken } from '@/token.js';
 
 import { openWorkspace, provisionModel, tempHome, withHost } from './support.js';
@@ -130,16 +130,26 @@ describe('回环绑定与凭证', () => {
     host.dispose();
   });
 
-  it('一次性 token 经 stdout 交给父进程，不落盘', async () => {
+  /**
+   * **就绪通知一个凭证都不带。**
+   *
+   * 这条用例从前叫「一次性 token 经 stdout 交给父进程，不落盘」——那条通道成立的前提
+   * 就是"壳 spawn 了它"。daemon 化之后本进程多半由 launchd / systemd 拉起，而它们对
+   * stdout 的处置是重定向进一份日志文件；把控制面的长期令牌打在那里，等于让它明文
+   * 长期躺在一个没人管权限也没人轮转的文件里。凭证改走盘上那份 0600 的一次性引导凭据
+   * （`daemon-endpoint.ts` + `bootstrap-credential.ts`），stdout 上只剩"起来了，端口是这个"。
+   */
+  it('stdout 上那行就绪通知不带令牌，令牌也不落在数据根的裸文件里', async () => {
     const home = await tempHome();
     const host = new ToposHost({ home, homedir: home });
     const token = mintToken();
     const listening = await startListening({ host, token });
     listeners.push(listening);
-    const hello = JSON.parse(sidecarHello(listening)) as { port: number; token: string };
-    expect([hello.port, hello.token, existsSync(path.join(home, 'token'))]).toEqual([
+    const line = daemonReadyLine(listening);
+    const ready = JSON.parse(line) as { port: number };
+    expect([ready.port, line.includes(token), existsSync(path.join(home, 'token'))]).toEqual([
       listening.port,
-      token,
+      false,
       false,
     ]);
     host.dispose();

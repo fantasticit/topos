@@ -32,6 +32,7 @@ import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { BRAND_NAME } from '@/brand.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -40,7 +41,11 @@ const PACKAGE = 'ui-designer';
 /** 它 `agents/ui-designer.md` 的**正文**里的一句（不是 frontmatter 里的描述）。 */
 const OWN_PERSONA = 'You are **UI Designer**, an expert user interface designer';
 /** 宿主 `prompts/05-persona.md` 那一节。被替换掉之后它一个字都不该在。 */
-const HOST_PERSONA = '你是 **Topos，用户的智能管家**';
+/*
+ * 宿主那句人格。**名字从常量拼**，不写死——改名那一轮这里漏了网，而它断言的是
+ * 「没召唤时仍是宿主的人格」，写死的话改完名字这条会红在一个与它无关的理由上。
+ */
+const HOST_PERSONA = `你是 **${BRAND_NAME}，用户的智能管家**`;
 /** 它自带技能在目录里的名字。**带命名空间**——命名空间就是包 id。 */
 const OWN_SKILL = 'ui-designer/impeccable';
 

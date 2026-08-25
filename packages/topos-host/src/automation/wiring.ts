@@ -1,0 +1,178 @@
+/**
+ * 自动化任务在宿主上的**装配**：把 `DocStore` / `EventStore` / 墙钟 / 缺省时区凑成
+ * `createAutomationStore` 的入参，并回答「今天有没有东西会真的执行这些任务」。
+ *
+ * 存储层与调度层都刻意不认识宿主（一个只收 store，一个只收读数），本文件是它们与
+ * `ToposHost` 之间**唯一**的接线处。
+ *
+ * ## 一、缺省时区由宿主定，且只在这一处读
+ *
+ * `AutomationStoreOptions.defaultTimeZone` 是必填的，理由写在那个字段上：存储层在
+ * 自己内部读一次 `Intl.DateTimeFormat().resolvedOptions().timeZone`，会让**同一份文档
+ * 在两台机器上解析成两条不同的任务**，而分歧不以任何形式现形。
+ *
+ * 于是那个决定落在这里——`hostAutomationTimeZone()` 是全仓唯一读系统时区的地方，
+ * 别处要这个值就调它，不要再读一次。取到的值会**参与落盘**（`store.ts` 的
+ * `readTimeZone` 补上之后写回文档），所以"没写时区"这件含糊事只有一次机会存在：
+ * 第一次保存之后，那份文档换台机器读到的仍是同一个时区。
+ *
+ * 取不到时退到 `UTC` 而不是抛错：一台连时区都报不出的机器上，让整个「定时任务」页
+ * 打不开，比让它按一个明写在文档里的 UTC 跑要糟。
+ *
+ * ## 二、「后台服务在不在」是一个**接缝**，不是一个常量
+ *
+ 写这一段时 daemon 还没落地，"有没有东西会到点执行这些任务"曾经恒为否。把 `false`
+ * 写死在这里有两个坏处：daemon 落地那天要回来改这一层；而在那之前，"没有后台服务"与
+ * "后台服务停了"在协议上根本表达不出区别。
+ *
+ * 做法照抄本仓唯一一个把「能力外置」做对了的样板（`preview.seam`）：**定义在这里、
+ * 提供方由组合根装、缺省一个都不接、不接的结果是一档明确的降级而不是错误**。
+ *
+ * **那一天已经到了，而本文件一行都没改**——这正是这个形状买到的东西：
+ * `main.ts` 的 `provideAutomationScheduler(host, automationSchedulerProbeFrom(...))`
+ * 装上探针，调度主循环（`automation/loop.ts`）真的在推进。`unavailable` 今天仍然
+ * 是**推导出来的**（没有提供方），只不过桌面宿主上不再走到它——命令行那一路仍然走，
+ * 而那是对的：那个进程里确实没有后台服务。
+ *
+ * **不走 `registry.services`**：那张表的键是 core 的十个能力接缝，唯一真相在
+ * `composition/seams.ts`，为一个宿主自己的东西往里塞第十一个键会让那份清单开始说谎。
+ * 这里要的东西比接缝小得多——一个宿主实例上挂一个探针，`WeakMap` 就够，且宿主被回收
+ * 时它跟着走。
+ */
+import path from 'node:path';
+
+import type { ToposHost } from '../host.js';
+
+import { createAutomationStore, type AutomationStore } from './store.js';
+import { automationRunsDirSegments, type AutomationRunRecord } from './types.js';
+
+/**
+ * 后台服务这一刻的处境。
+ *
+ * 四档，**`unavailable` 与 `stopped` 必须分得开**（tasks §1.4 要求 `status` 区分
+ * "没在跑"与"在跑但不健康"，而"这个版本压根没有这东西"是它们之外的第三种）：
+ *
+ * - `unavailable`——本进程没有后台服务这个东西。今天恒是这一档。
+ * - `stopped`——有，但此刻没在运行。
+ * - `running`——在运行，且自认健康。
+ * - `unhealthy`——在，但答不上来或自认不健康。**探针出任何岔子都落在这一档**，
+ *   不许落回 `running`：无人值守的场景里，"我以为它在跑"是最贵的那种错。
+ */
+export type AutomationSchedulerState = 'unavailable' | 'stopped' | 'running' | 'unhealthy';
+
+export interface AutomationSchedulerStatus {
+  readonly state: AutomationSchedulerState;
+  /**
+   * 这一档的理由，**一句可以直接摆给用户看的话**。
+   *
+   * 与 `CapabilityState.pinned` 同一个路子：状态自己带着理由，界面不必为每一档
+   * 各写一份说辞，也就不会出现两处说法不一致。
+   */
+  readonly detail: string;
+}
+
+/** 问一次后台服务。**由组合根提供**；没有提供方是正常形态，不是缺失。 */
+export type AutomationSchedulerProbe = () =>
+  AutomationSchedulerStatus | Promise<AutomationSchedulerStatus>;
+
+/**
+ * 没有提供方时的那一档。
+ *
+ * 措辞上刻意**不指任何界面位置**：这件事用户此刻没有任何可执行的下一步（功能还没发），
+ * 硬编一个"请到某处启用"会指向一个不存在的动作。说清后果就够——存得进去、不会执行。
+ */
+const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
+  state: 'unavailable',
+  detail: '当前版本尚未提供后台服务，定时任务可以创建和保存，但不会自动执行。',
+};
+
+/**
+ * 探针答不上来时的那一档。三段式：发生了什么 / 为什么 / 下一步。
+ *
+ * **这一句只有这一份，`health/probe.ts` 读的就是这个常量。** 从前那边另抄了一份，
+ * 前半句逐字相同、后半句已经分叉（这边写「请重启应用」，那边写「请退出并重新打开
+ * 应用」），而 `probe.ts` 自己的注释说这两处是"同一件事的两层保险"——同一件事在
+ * 屏幕上有两种说法，用户读到哪一种取决于是哪一层先答不上来，没有任何一处说得出
+ * 为什么。抄两份的东西不会被改两份（与 `errors.ts` 的 `failWorkspace` 同一条裁决）。
+ *
+ * 统一取「请退出并重新打开应用」：本轮其余各处（`health/verdict.ts` 的那几档、
+ * `bootstrap-credential.ts` 的 `FAILURE_MESSAGES`）用的都是这一句，而"重启应用"
+ * 与"重启计算机"在中文里差着一个字，读的人分不清要重开哪一个。
+ */
+export const SCHEDULER_SILENT: AutomationSchedulerStatus = {
+  state: 'unhealthy',
+  detail:
+    '无法获取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。' +
+    '请退出并重新打开应用后重试；若状态仍无法获取，请在「设置 → 诊断」中查看运行环境检查结果。',
+};
+
+const PROBES = new WeakMap<ToposHost, AutomationSchedulerProbe>();
+
+/**
+ * 装一个后台服务探针，返回撤销它的句柄。
+ *
+ * 撤销时**只撤自己那一个**（换成别人的之后再撤不该把别人的删掉），与
+ * `registry.services` 的 `register` 返回 disposer 是同一条规矩。
+ */
+export function provideAutomationScheduler(
+  host: ToposHost,
+  probe: AutomationSchedulerProbe,
+): () => void {
+  PROBES.set(host, probe);
+  return () => {
+    if (PROBES.get(host) === probe) {
+      PROBES.delete(host);
+    }
+  };
+}
+
+export function automationSchedulerProbeFor(host: ToposHost): AutomationSchedulerProbe | undefined {
+  return PROBES.get(host);
+}
+
+/** 把探针（或它的缺席）翻成一档状态。**任何岔子都不会翻成 `running`。** */
+export async function resolveSchedulerStatus(
+  probe: AutomationSchedulerProbe | undefined,
+): Promise<AutomationSchedulerStatus> {
+  if (probe === undefined) {
+    return SCHEDULER_ABSENT;
+  }
+  try {
+    return await probe();
+  } catch {
+    return SCHEDULER_SILENT;
+  }
+}
+
+/** **全仓唯一读系统时区的地方**（理由见文件头第一节）。 */
+export function hostAutomationTimeZone(): string {
+  const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return typeof resolved === 'string' && resolved !== '' ? resolved : 'UTC';
+}
+
+/**
+ * 一个宿主一份 store。
+ *
+ * 缓存不是为了省那点开销，是为了让 `claimRun` 的进程内串行队列**只有一条**：每次调用
+ * 现造一个的话，两次并发认领会各自排在自己的空队列后面，而那条队列正是"同一个窗口
+ * 只认领得到一次"今天唯一的依据（`store.ts` 文件头第二条）。
+ */
+const STORES = new WeakMap<ToposHost, AutomationStore>();
+
+export function automationStoreFor(host: ToposHost): AutomationStore {
+  const cached = STORES.get(host);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const store = createAutomationStore({
+    docs: host.process.docs,
+    runs: host.process.storage.createEventStore<AutomationRunRecord>(
+      path.join(host.process.home, ...automationRunsDirSegments(host.userId)),
+    ),
+    userId: host.userId,
+    now: Date.now,
+    defaultTimeZone: hostAutomationTimeZone(),
+  });
+  STORES.set(host, store);
+  return store;
+}

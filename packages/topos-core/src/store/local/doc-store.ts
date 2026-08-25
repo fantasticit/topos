@@ -14,7 +14,7 @@
 import { readFile, readdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { DocKey, DocStore } from '../types.js';
+import type { DocInfo, DocKey, DocStore } from '../types.js';
 import { StoreError } from '../types.js';
 
 import { writeFileAtomic } from './atomic-write.js';
@@ -90,6 +90,23 @@ function resolveFile(root: string, key: DocKey): string {
 }
 
 /**
+ * 这份文件是什么时候来的。
+ *
+ * **`birthtime` 不是每种文件系统都有**：Linux 上的 ext3、以及若干网络文件系统答不出
+ * 创建时刻，Node 在那里给出的是 0 或干脆等于 mtime。拿 0 去排序，会把这些文件
+ * 全部钉在时间轴的开头——一份刚写的文档排到最旧的那一头去。
+ *
+ * 因此答不出（0）或明显晚于最后修改（时钟回拨、文件被复制过来）时退回 mtime：
+ * 「大致的时间」仍然排得出先后，而那正是调用方要的。
+ */
+function birthOf(info: { birthtimeMs: number; mtimeMs: number }): number {
+  if (info.birthtimeMs > 0 && info.birthtimeMs <= info.mtimeMs) {
+    return info.birthtimeMs;
+  }
+  return info.mtimeMs;
+}
+
+/**
  * 深度优先收集文档键。
  *
  * 只收常规文件：目录是本地实现的产物（对象存储里根本没有目录），
@@ -151,6 +168,23 @@ export function createLocalDocStore(options: LocalDocStoreOptions): DocStore {
           throw cause;
         },
       );
+    },
+
+    async stat(key: DocKey): Promise<DocInfo | undefined> {
+      const file = fileOf(key);
+      try {
+        const info = await stat(file);
+        return {
+          bytes: info.size,
+          createdAt: birthOf(info),
+          modifiedAt: info.mtimeMs,
+        };
+      } catch (cause) {
+        if (isMissing(cause)) {
+          return undefined;
+        }
+        throw cause;
+      }
     },
 
     async list(prefix: DocKey = ''): Promise<readonly DocKey[]> {

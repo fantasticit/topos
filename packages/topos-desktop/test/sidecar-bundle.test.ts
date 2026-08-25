@@ -16,7 +16,7 @@
  *  4. 铺出来的包树里 `prompts/` 与 `assets/` 与 `dist/` **同级**——
  *     `@topos/core` 那两个常量回推的就是这一层，铺错一级，提示词整份装配不出来。
  */
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -42,6 +42,80 @@ const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'
   build: { beforeBuildCommand: string; frontendDist: string };
   bundle: { externalBin?: readonly string[]; resources?: readonly string[] };
 };
+
+/**
+ * **壳去找后台服务入口的那条路径，从 `lib.rs` 里抠出来，不在这里再写一遍。**
+ *
+ * 这条路径是两侧的接头：打包脚本按它铺，`bundled_host_entry` 按它找。抄一份到用例里，
+ * 用例守的就变成"抄的那份和铺的那份对得上"——而壳改了路径之后它照样绿，
+ * 现象是按需拉起退到 PATH 上的 `topos-host`，**而用户机器上多半没有它**。
+ */
+function bundledHostEntry(): string {
+  const source = readFileSync(path.join(root, 'src-tauri', 'src', 'lib.rs'), 'utf8');
+  const found = /fn bundled_host_entry[\s\S]*?"(sidecar\/[^"]+)"/u.exec(source);
+  const literal = found?.[1];
+  if (literal === undefined) {
+    throw new Error('lib.rs 的 bundled_host_entry 里找不到那条资源路径——两侧的接头对不上了');
+  }
+  return literal;
+}
+
+/** 轮询 tick。**每一次都重新判条件**，成立即返回——不是"睡 N 毫秒然后直接断言"。 */
+const POLL_TICK_MS = 50;
+
+/** 轮询直到条件成立。**返回成立与否**，不抛——调用方常常要断言的正是"到点了还不成立"。 */
+async function pollUntil(
+  ready: () => boolean | Promise<boolean>,
+  timeoutMs = 30_000,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    if (await ready()) {
+      return true;
+    }
+    if (Date.now() >= deadline) {
+      return false;
+    }
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, POLL_TICK_MS);
+    });
+  }
+}
+
+async function readJsonOrUndefined(file: string): Promise<Record<string, unknown> | undefined> {
+  try {
+    const value: unknown = JSON.parse(await readFile(file, 'utf8'));
+    return typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 轮询等一份 JSON 记录满足条件。
+ *
+ * 等不到就把子进程的标准错误一起抛出来：**那是唯一的线索**。少了它，这一条失败时
+ * 只说"等不到 daemon.json"，而真实原因（少铺了哪个包、哪一句 `ERR_MODULE_NOT_FOUND`）
+ * 全在那几行里。
+ */
+async function pollForJson(
+  file: string,
+  ready: (record: Record<string, unknown>) => boolean,
+  noise: () => string,
+  timeoutMs = 120_000,
+): Promise<Record<string, unknown>> {
+  let last: Record<string, unknown> | undefined;
+  const settled = await pollUntil(async () => {
+    last = await readJsonOrUndefined(file);
+    return last !== undefined && ready(last);
+  }, timeoutMs);
+  if (!settled || last === undefined) {
+    throw new Error(`等不到 ${file} 变成期望的样子；后台服务的标准错误：\n${noise()}`);
+  }
+  return last;
+}
 
 describe('sidecar 真的进了包', () => {
   it('外部可执行文件与资源都在 tauri 配置里声明过', () => {
@@ -259,6 +333,123 @@ describe('铺出来的包树', () => {
       '@koromix/koffi-linux-x64',
     ]);
   });
+
+  /**
+   * **壳按需拉起的就是后台服务本身，那个入口得在包里。**
+   *
+   * `topos-automation` §2 之后壳不再 spawn 自己的 sidecar，改为读 `daemon.json`、
+   * 找不到就把后台服务拉起来一次（`daemon.rs` 的 `launch_daemon` / `launcher_of`）。
+   * 包里没有这个文件时 `launcher_of` 退到 PATH 上的 `topos-host`——**用户机器上多半
+   * 没有它**，后果是每一个还没注册开机自启的用户（含所有人的第一次启动）都撞上
+   * 「应用无法启动后台服务」：**装上去就用不了**。
+   *
+   * 判据取**壳自己写的那条路径**（从 `lib.rs` 抠出来），不是在这里另抄一份。
+   */
+  it('壳去找的那个后台服务入口，真的在铺出来的树里', () => {
+    const relative = bundledHostEntry().slice('sidecar/'.length);
+
+    expect(existsSync(path.join(staged, ...relative.split('/')))).toBe(true);
+  });
+
+  /**
+   * **壳执行的是后台服务，不是命令行。**
+   *
+   * 这条路径曾经指向 `node_modules/@topos/cli/bin/topos.mjs`，走 `topos daemon start`。
+   * 那是错的，而且错得很难查：命令行那套后台服务**根本不启动宿主**——拉起来的进程
+   * 没有控制面、没有自动化存储、没有调度器，写的是 `<home>/daemon/instance.json`，
+   * 而壳读的 `daemon.json` 压根不会出现。现象是壳成功 spawn、子进程打印「已启动」、
+   * 然后壳轮询 30 秒超时。
+   */
+  it('壳去执行的那条路径不指向命令行', () => {
+    const entry = bundledHostEntry();
+
+    expect(entry.endsWith('/topos-host.mjs')).toBe(true);
+    expect(entry).not.toContain('@topos/cli');
+  });
+
+  /**
+   * **命令行不进包，连同它那一支第三方依赖。**
+   *
+   * 它进包是为了让壳去执行 `topos daemon start`；壳直接执行后台服务之后，那条理由
+   * 整个没有了，而它带来的代价是实打实的：`ink` → react / react-reconciler /
+   * es-toolkit / yoga-layout…… 一支 38 个包、约 24 MB，一个字节都买不到东西。
+   */
+  it('命令行与它那一支第三方依赖都不在包里', () => {
+    expect(SIDECAR_PACKAGES.map((one) => one.name)).not.toContain('@topos/cli');
+    expect([
+      existsSync(path.join(staged, 'node_modules', '@topos', 'cli')),
+      existsSync(path.join(staged, 'node_modules', 'react')),
+      existsSync(path.join(staged, 'node_modules', 'ink')),
+    ]).toEqual([false, false, false]);
+  });
+
+  /**
+   * **这一条是这次交付的判据，它不断言任何清单。**
+   *
+   * 「清单里有那个名字」≠「包里有那个东西」≠「那个东西跑得起来」，而这一整轮事故
+   * 的病根就是这三件事被当成了一件。所以它**真的把铺出来的那棵树里的后台服务拉起来**，
+   * 真的等它写下 `daemon.json`，真的拿那份一次性引导凭据兑一次 `/bootstrap`，
+   * 最后真的用 `SIGTERM` 停掉它、看它有没有把记录带走。
+   *
+   * 一次成功的启动等于把整张 ESM 静态图连同 `@topos/*` 那十几个包一起验了一遍
+   * （少铺任何一个都是 `ERR_MODULE_NOT_FOUND`），而后面三步各自钉住一件事：
+   *
+   *  - **写记录** —— 壳的发现机制唯一的输入。它不出现，壳就是轮询 30 秒超时；
+   *  - **兑凭据** —— 那份凭据是一次性的，兑完盘上就没了。这一步同时验了"它烧掉了"；
+   *  - **`SIGTERM` 之后记录消失** —— `topos daemon stop` 与壳的「重新启动后台服务」
+   *    走的都是这条路（宿主入口没有 `stop` 子命令）。它不成立，那两条路就都是假的。
+   *
+   * **环境必须洗干净**：vitest 给 worker 注了 `NODE_PATH`（指向 pnpm 那个隐藏的提升
+   * 目录），不摘掉的话，包里缺的依赖会从仓库里解析到，这一条就白设了——koffi 那次
+   * 就是这么绿着的。
+   */
+  it('铺出来的那份后台服务真的起得来：写下连接记录、兑得出引导凭据、停得下来', async () => {
+    const entry = path.join(staged, ...bundledHostEntry().slice('sidecar/'.length).split('/'));
+    const home = await mkdtemp(path.join(tmpdir(), 'topos-daemon-home-'));
+    const record = path.join(home, 'daemon.json');
+    const child = spawn(process.execPath, [entry, '--home', home], {
+      cwd: tmpdir(),
+      env: { ...buildLikeEnv(), TOPOS_HOME: home },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    const noise: string[] = [];
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk: string) => noise.push(chunk));
+    try {
+      const armed = await pollForJson(
+        record,
+        (one) => one.bootstrap !== undefined,
+        () => noise.join(''),
+      );
+
+      expect([armed.v, armed.address, armed.pid]).toEqual([2, '127.0.0.1', child.pid]);
+      expect(armed.bootstrap).toMatch(/^[0-9a-f]{64}$/u);
+
+      const answer = await fetch(`http://127.0.0.1:${String(armed.port)}/bootstrap`, {
+        method: 'POST',
+        headers: { 'x-topos-bootstrap': String(armed.bootstrap) },
+      });
+      const body = (await answer.json()) as { token?: string };
+
+      expect(answer.status).toBe(200);
+      expect(body.token).toMatch(/^[0-9a-f]{64}$/u);
+      // **一次性**：兑完之后盘上那份就没了，第二次拿不到同一把。
+      const burned = await pollForJson(
+        record,
+        (one) => one.bootstrap === undefined,
+        () => noise.join(''),
+      );
+      expect(burned.bootstrap).toBeUndefined();
+
+      // `SIGTERM` 走的是宿主完整的收场，收场把记录带走——`stop` 那条路全靠它。
+      child.kill('SIGTERM');
+
+      expect(await pollUntil(() => !existsSync(record))).toBe(true);
+    } finally {
+      child.kill('SIGKILL');
+      await rm(home, { recursive: true, force: true });
+    }
+  }, 180_000);
 
   it('拷过来的是实文件，不是指向 pnpm 虚拟仓库的软链', () => {
     // 照搬软链等于打了一个只在这台机器上成立的包：换台机器就是断链。
@@ -545,17 +736,40 @@ describe('打包用哪一份 Node', () => {
  * 名单——手写的那份正是漏掉的方式。下次再搬一块能力出去，这条会红。
  */
 describe('铺包清单覆盖宿主的全部 workspace 依赖', () => {
-  it('`topos-host` 的 dependencies 里每一个 workspace 包都在 SIDECAR_PACKAGES 里', () => {
+  /** 一个包声明的 workspace 依赖。清单该不该有它，判据从这里推，不手写名单。 */
+  function workspaceDepsOf(dir: string): readonly string[] {
     const manifest = JSON.parse(
-      readFileSync(path.join(root, '..', 'topos-host', 'package.json'), 'utf8'),
-    ) as { dependencies?: Readonly<Record<string, string>> };
-    const workspaceDeps = Object.entries(manifest.dependencies ?? {})
+      readFileSync(path.join(root, '..', dir, 'package.json'), 'utf8'),
+    ) as {
+      dependencies?: Readonly<Record<string, string>>;
+    };
+    return Object.entries(manifest.dependencies ?? {})
       .filter(([, range]) => range.startsWith('workspace:'))
       .map(([name]) => name);
+  }
+
+  it('`topos-host` 的 dependencies 里每一个 workspace 包都在 SIDECAR_PACKAGES 里', () => {
+    const workspaceDeps = workspaceDepsOf('topos-host');
     const staged = new Set<string>(SIDECAR_PACKAGES.map((one) => one.name));
 
     // 防空头支票：依赖表塌成空的话，下面那条永远成立。
     expect(workspaceDeps.length).toBeGreaterThanOrEqual(6);
     expect(workspaceDeps.filter((name) => !staged.has(name))).toEqual([]);
+  });
+
+  /**
+   * **壳要执行的那个入口就是宿主自己**，因此上面那条规则已经覆盖得完整。
+   *
+   * 这里曾经还有两条，守的是"命令行也得在清单里"——那时壳按需拉起走的是
+   * `topos daemon start`。命令行那套后台服务被收编之后（壳直接执行宿主的入口脚本），
+   * 那两条守的东西整个不存在了，而**继续留着它们比删掉更坏**：它们会把一支
+   * 24 MB、一个字节都买不到东西的第三方依赖钉在包里。
+   *
+   * 判据不手写：壳自己在 `lib.rs` 里写着去哪儿找它，那条路径落在 sidecar 的**包根上**
+   * （宿主是原样铺开的那一份，不在 `node_modules/` 里）。
+   */
+  it('壳要执行的那个入口落在宿主原样铺开的那一份上，不在 node_modules 里', () => {
+    expect(bundledHostEntry()).not.toContain('node_modules');
+    expect(bundledHostEntry().endsWith('/bin/topos-host.mjs')).toBe(true);
   });
 });

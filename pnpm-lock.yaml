@@ -70,6 +70,9 @@ importers:
       antd:
         specifier: ^6.6.0
         version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      dayjs:
+        specifier: ^1.11.11
+        version: 1.11.21
       lucide-react:
         specifier: ^0.511.0
         version: 0.511.0(react@19.2.8)
@@ -170,6 +173,9 @@ importers:
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
+      '@topos/plugin-wiki':
+        specifier: workspace:*
+        version: link:../topos-plugin-wiki
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
@@ -385,6 +391,9 @@ importers:
       '@topos/plugin-team':
         specifier: workspace:*
         version: link:../topos-plugin-team
+      '@topos/plugin-wiki':
+        specifier: workspace:*
+        version: link:../topos-plugin-wiki
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
@@ -685,6 +694,37 @@ importers:
       '@topos/plugin-work':
         specifier: workspace:*
         version: link:../topos-plugin-work
+    devDependencies:
+      '@types/node':
+        specifier: ^22.7.4
+        version: 22.20.1
+      '@typescript-eslint/eslint-plugin':
+        specifier: ^8.8.0
+        version: 8.67.0(@typescript-eslint/parser@8.67.0(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)(typescript@5.9.3)
+      '@typescript-eslint/parser':
+        specifier: ^8.8.0
+        version: 8.67.0(eslint@8.57.1)(typescript@5.9.3)
+      '@vitest/coverage-v8':
+        specifier: ^2.1.2
+        version: 2.1.9(vitest@2.1.9(@types/node@22.20.1)(jsdom@26.1.0))
+      eslint:
+        specifier: ^8.57.1
+        version: 8.57.1
+      eslint-plugin-topos:
+        specifier: workspace:*
+        version: link:../../tools/eslint-plugin-topos
+      typescript:
+        specifier: ^5.6.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.2
+        version: 2.1.9(@types/node@22.20.1)(jsdom@26.1.0)
+
+  packages/topos-plugin-wiki:
+    dependencies:
+      '@topos/core':
+        specifier: workspace:*
+        version: link:../topos-core
     devDependencies:
       '@types/node':
         specifier: ^22.7.4

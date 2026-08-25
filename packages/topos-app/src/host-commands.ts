@@ -19,11 +19,14 @@ import {
   asSessions,
   asStrings,
   asBuiltinTeamNames,
+  asTeamDisplays,
   asTeamNames,
   asWorkspaces,
 } from './host-parse.js';
+import type { TeamChoice } from './slash-picker.js';
 import { loadCapabilities } from './capability-commands.js';
 import { loadKernelPlugins, type KernelPluginRow } from './kernel-plugin-commands.js';
+import { loadPluginCommands } from './plugin-slash-commands.js';
 import { loadPluginSurfaces } from './plugin-surface.js';
 
 /**
@@ -96,6 +99,18 @@ async function loadInitial(
    * 而用户只会以为这台机器上没有内核插件。老宿主不认它时给空表（自己吞掉）。
    */
   const kernelPlugins = await loadKernelPlugins(bridge);
+  /*
+   * 插件贡献的**斜杠命令**，同样是进程级的（命令跟着插件走，不跟着工作区走），
+   * 因此也留在这一层拉一次。
+   *
+   * **与上面那条分开一问**：那一条一行插件代码都不执行，这一条要宿主真的把包装
+   * 起来才答得出。合成一条的话，"列一下有哪些待批插件"就会顺手把它们全 import
+   * 进去——而那正是授信门禁存在的前提被绕开的样子。
+   *
+   * **它会变**：用户在插件页上批准一个插件之后要重问一次（`host-actions.ts` 的
+   * `trustKernelPlugin`）。老宿主不认这条方法时给空表（自己吞掉）。
+   */
+  const pluginCommands = await loadPluginCommands(bridge);
   dispatch({
     type: 'hydrate',
     workspaces,
@@ -103,6 +118,7 @@ async function loadInitial(
     currentModelId: modelDoc.currentId,
     capabilities,
     kernelPlugins,
+    pluginCommands,
   });
   await loadTrustedPluginSurfaces(kernelPlugins.plugins, dispatch);
   /*
@@ -466,7 +482,13 @@ export function assetsOf(
   ];
 }
 
-/** 描述接成 `summary`：技能菜单据此**搜得到、也看得见**，而不是一排光秃秃的名字。 */
+/**
+ * 描述接成 `summary`：技能菜单据此**搜得到、也看得见**，而不是一排光秃秃的名字。
+ *
+ * **展示面那两栏原样带过来**：清单上写的是「人名 · 职业」（`personLabelOf`），
+ * 而这一层是它们唯一的来路。丢在这里的话，下游只剩 `id` 可写，屏幕上就退回一排
+ * 文件名——那正是这一改要治的毛病，且丢了不会有任何一处报错。
+ */
 function launchpadAssetOf(
   kind: LaunchpadAsset['kind'],
   item: ListedAsset,
@@ -477,6 +499,8 @@ function launchpadAssetOf(
     id: item.name,
     workspaceId,
     ...(item.description === undefined ? {} : { summary: item.description }),
+    ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
+    ...(item.profession === undefined ? {} : { profession: item.profession }),
   };
 }
 
@@ -509,11 +533,13 @@ async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Pr
   }
 }
 
-/** 选择器里的一项。`builtin` 决定它显示成"包自带"还是这个工作区自己的。 */
-export interface TeamOption {
-  readonly id: string;
-  readonly builtin: boolean;
-}
+/**
+ * 选择器里的一项。`builtin` 决定它显示成"包自带"还是这个工作区自己的。
+ *
+ * **就是 `TeamChoice`，不是照它抄的一份**：清单那一侧读的是同一个形状，两份定义
+ * 迟早只改一份，而漂移的形态是"后台明明报了团名，屏幕上还是目录名"。
+ */
+export type TeamOption = TeamChoice;
 
 /**
  * **选得动的团队，每次打开都重新取。**
@@ -536,10 +562,21 @@ export async function listTeamOptions(
   const reply = await bridge.call('team.list', scope);
   const own = asTeamNames(reply);
   const builtin = asBuiltinTeamNames(reply);
-  return [
-    ...own.map((id) => ({ id, builtin: false })),
-    ...builtin.map((id) => ({ id, builtin: true })),
-  ];
+  /*
+   * 展示面按名字查（`displays`）：两份名单是分开报的，而团队叫什么对两份都适用。
+   * 查不到就是没有——团章坏掉的那一个照样列出来，只是写的是标识。
+   */
+  const displays = asTeamDisplays(reply);
+  const choiceOf = (id: string, isBuiltin: boolean): TeamOption => {
+    const shown = displays.get(id);
+    return {
+      id,
+      builtin: isBuiltin,
+      ...(shown?.displayName === undefined ? {} : { displayName: shown.displayName }),
+      ...(shown?.description === undefined ? {} : { description: shown.description }),
+    };
+  };
+  return [...own.map((id) => choiceOf(id, false)), ...builtin.map((id) => choiceOf(id, true))];
 }
 
 /**
@@ -592,6 +629,19 @@ export async function revealArtifact(
   workspaceId: string,
 ): Promise<void> {
   await bridge.call('library.reveal', { id, workspaceId });
+}
+
+/**
+ * 在系统文件管理器里打开一个**工作区的文件夹**。
+ *
+ * 同上，**只传标识**：根目录在哪由后台说了算（用户建工作区时可以把它落在任何地方），
+ * 界面既不知道、也不该拿着一个路径去要求打开它。
+ *
+ * **失败要说出口**：这是用户按下去的一次动作，什么都不发生比报错更难查——目录被挪走、
+ * 所在磁盘没挂上，都是他能据以行动的信息。
+ */
+export async function revealWorkspace(bridge: HostBridge, workspaceId: string): Promise<void> {
+  await bridge.call('workspace.reveal', { workspaceId });
 }
 
 /**

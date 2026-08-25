@@ -1,3 +1,8 @@
+import type { AutomationPreapproval } from '@topos/core';
+
+// 类型引用，运行期擦除——`host.ts` 反过来引本文件不会形成真的循环。
+import type { ToposHost } from './host.js';
+
 export const SESSION_PHASES = ['idle', 'running', 'queued', 'needs-input', 'error'] as const;
 export type SessionPhase = (typeof SESSION_PHASES)[number];
 
@@ -37,6 +42,17 @@ export interface HostSession {
   readonly workspaceId: string;
   readonly run?: { readonly runId: string; readonly lastSeq: number } | undefined;
   readonly phase: SessionPhase;
+  /**
+   * 这条会话是什么时候开的（epoch 毫秒）。
+   *
+   * **界面按它排任务列表**：会话 id 是随机 uuid，没有这一位就只能按 id 排，
+   * 而那与时间毫无关系——用户实测到的是「归档一条之后，刚建的任务掉到最下面」。
+   *
+   * 盘上恢复的那些取日志第一份字节的写入时刻；内存里新建的取创建那一刻。
+   * **存储后端答不出写入时刻时缺席**（`DocStore.stat` 是可选能力），
+   * 缺席即界面自己降级，而不是拿 0 顶上——0 会把它钉在时间轴的开头。
+   */
+  readonly createdAt?: number;
 }
 
 export type AgentEnvelope =
@@ -87,6 +103,35 @@ export type AgentEnvelope =
  */
 export type { ListedModelProfile, ModelProfile } from '@topos/core';
 export type { ModelProfileDoc as ModelDoc } from '@topos/core';
+
+/**
+ * 交给 driver 的一次提交。
+ *
+ * **住在这里而不是 `host.ts`**：那份文件已经顶到 `max-lines` 的 500 行上限，而这两个
+ * 类型本来就是宿主与 driver 之间的**协议**，不是宿主的实现细节。`host.ts` 仍然把它们
+ * 原样转出，所有既有的 `from './host.js'` 一个字都不用改。
+ */
+export interface RunSubmit {
+  readonly sessionId: string;
+  readonly text: string;
+  readonly sandboxMode: SandboxOption;
+  /** 本次点名的模型档案。不给即用全局默认。 */
+  readonly modelProfileId?: string | undefined;
+  /**
+   * **无人值守运行的预先批准**（定时任务在创建时定下的那一份）。
+   *
+   * **只有自动化那条路给它**：交互式提交（控制面 `session.submit`、命令行、桌面端
+   * 用户手动提交）一律不给——那些路上有人可问，预批准既无必要也不该存在。
+   *
+   * 给了它就意味着两件事同时发生：模式来源记成 `preapproval` 而不是冒充"用户当场
+   * 点了头"，以及可写集合按 `narrowPolicyForAutomation` 收窄——**宿主那份"整个
+   * `$HOME`"（`defaultWritableRootsFor`）进不来**。少了这一格，无人值守的定时任务
+   * 就跑在整个主目录可写的策略下，而界面已经反过来向用户承诺了收窄。
+   */
+  readonly preapproval?: AutomationPreapproval | undefined;
+}
+
+export type RunDriver = (host: ToposHost, submit: RunSubmit) => Promise<void>;
 
 export interface SessionLockRecord {
   readonly sessionId: string;

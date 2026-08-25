@@ -1,4 +1,5 @@
 import type { ListedModel, ListedWorkspace } from './live-state.js';
+import { BRAND_NAME } from './brand.js';
 
 /**
  * 第一次打开时要问清楚的三件事。**顺序有意义**：先知道叫谁，再有地方干活，
@@ -64,7 +65,7 @@ export function stepHintOf(step: OnboardingStep): string {
     return '仅保存在本机，用于称呼您。可跳过，跳过后使用默认称呼。';
   }
   if (step === 'workspace') {
-    return '工作区是 Topos 可读写的目录，任务、产物与记忆均存放于此。';
+    return `工作区是 ${BRAND_NAME} 可读写的目录，任务、产物与记忆均存放于此。`;
   }
   return '模型提供推理能力。密钥仅保存在本机的模型档案中，不会上传。';
 }

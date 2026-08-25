@@ -95,7 +95,7 @@ const POSIX_PRESENT = new Set([
 ]);
 
 /** 桌面包里那份 Node：**是 node 本体，名字却不是 `node`**。 */
-const BUNDLED_NODE = '/Applications/Topos.app/Contents/MacOS/topos-host';
+const BUNDLED_NODE = '/Applications/GoodJob.app/Contents/MacOS/topos-host';
 const ALIAS_DIR = '/Users/me/.topos/bin';
 
 /**

@@ -31,6 +31,7 @@ import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/
 import type { ToposHost } from '@/host.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
+import { BRAND_NAME } from '@/brand.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
@@ -39,7 +40,11 @@ const EXPERT = 'requirement-analyst';
 /** 它自己那份 md 的正文里的一句。**取正文不取 frontmatter**——描述那条另有来源。 */
 const OWN_PERSONA = '你是析客，产品战略团队的需求分析师。';
 /** 宿主的 `prompts/05-persona.md` 那一节。被替换掉之后它一个字都不该在。 */
-const HOST_PERSONA = '你是 **Topos，用户的智能管家**';
+/*
+ * 宿主那句人格。**名字从常量拼**，不写死——改名那一轮这里漏了网，而它断言的是
+ * 「没召唤时仍是宿主的人格」，写死的话改完名字这条会红在一个与它无关的理由上。
+ */
+const HOST_PERSONA = `你是 **${BRAND_NAME}，用户的智能管家**`;
 
 /**
  * 第一次请求派一个子代理，其余一律说一句话收场。

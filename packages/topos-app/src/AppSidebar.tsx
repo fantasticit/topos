@@ -1,7 +1,9 @@
 import {
   AlertCircle,
   Archive,
+  CalendarClock,
   Clock,
+  FolderOpen,
   LayoutGrid,
   Library,
   ListTodo,
@@ -25,10 +27,12 @@ import {
   type MainRoute,
   type PrimaryNavId,
 } from './nav.js';
+import { byRecency } from './session-order.js';
 import { APP_VERSION } from './version.js';
 import { MentionText } from './MentionText.js';
 import nav from './nav-item.module.css';
 import styles from './app-sidebar.module.css';
+import { BrandLockup } from './BrandLockup.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   library: Library,
@@ -55,6 +59,13 @@ export function AppSidebar(props: {
    * 因此这里只发出意图，不本地抹掉那一行。
    */
   readonly onArchiveSession?: (sessionId: string) => void;
+  /**
+   * 在系统文件管理器里打开这个工作区的文件夹。**不给即不显示入口。**
+   *
+   * 与选中那一下分开：工作区行的主动作是"切到它上面去"，而用户想去看看那个目录里
+   * 放着什么时，那两件事都得做得到。
+   */
+  readonly onRevealWorkspace?: (workspaceId: string) => void;
 }) {
   const { state, dispatch } = props;
   const [showAllSessions, setShowAllSessions] = useState(false);
@@ -73,14 +84,15 @@ export function AppSidebar(props: {
   /*
    * **新的排最上面，而且截断要留新的那一头。**
    *
-   * 上游按时间正序追加，所以直接 `slice(0, LIMIT)` 截下来的是**最旧的**那几条——
-   * 刚建的任务压根不在列表里，现象是"新建了一个任务，侧栏里找不着"。那不是排序
-   * 难看，是功能坏了。所以先反转再截，两步的顺序不能换。
+   * 列表只显示前 `SESSION_LIST_LIMIT` 条，所以排序错了不只是难看：直接
+   * `slice(0, LIMIT)` 截下来的会是最旧的那几条，刚建的任务压根不在列表里。
+   * 先排序再截，两步的顺序不能换。
    *
-   * 只做一次反转、不自己编排序键：`UiSession` 上没有时间字段，"新"这件事今天只能
-   * 由上游的追加顺序表达。真要按时间排得先让协议把时间带上来。
+   * 排序键是后台服务带上来的创建时刻（`byRecency`）。此前这里只能做一次反转
+   * ——那时协议不带时间，而"内存里的按创建先后、盘上恢复的按 id 字典序"这种
+   * 上游顺序一旦被全量重列（归档就会），刚建的任务就掉到了最下面。
    */
-  const newestFirst = [...matched].reverse();
+  const newestFirst = byRecency(matched);
   const sessions = showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT);
   const spaces =
     props.workspaces.length === 0 && state.workspaceId !== ''
@@ -117,11 +129,7 @@ export function AppSidebar(props: {
               />
             )}
           </div>
-          {collapsed ? null : (
-            <div className={styles.brand} data-sidebar-brand="true" data-app-version={APP_VERSION}>
-              Topos {APP_VERSION}
-            </div>
-          )}
+          {collapsed ? null : <BrandLockup version={APP_VERSION} />}
           {collapsed || !searchOpen ? null : (
             <Input
               allowClear
@@ -168,6 +176,19 @@ export function AppSidebar(props: {
                 }}
               />
             ))}
+            {/*
+             * **「定时任务」排在两个常驻去处之后。**
+             *
+             * 它与「新建任务」是两回事：那颗是"现在开始做一件事"，这一枚是"按时间
+             * 自动发起的那些"。两格并列时名字必须分得开，否则用户不知道该点哪个。
+             */}
+            <AutomationNavButton
+              collapsed={collapsed}
+              active={state.route === 'automation'}
+              onClick={() => {
+                dispatch({ type: 'route', route: 'automation' });
+              }}
+            />
             {/*
              * **折起来时，任务列表得有个够得着的入口。**
              *
@@ -277,21 +298,26 @@ export function AppSidebar(props: {
                     )}
                   </div>
                   {spaces.map((workspace) => (
-                    <Button
-                      key={workspace.id}
-                      type="text"
-                      htmlType="button"
-                      block
-                      className={styles.row ?? ''}
-                      data-space={workspace.id}
-                      data-current={String(workspace.id === state.workspaceId)}
-                      onClick={() => {
-                        props.onSelectWorkspace?.(workspace.id);
-                        dispatch({ type: 'workspace', workspaceId: workspace.id });
-                      }}
-                    >
-                      {workspace.name}
-                    </Button>
+                    <div key={workspace.id} className={styles.hoverRow}>
+                      <Button
+                        type="text"
+                        htmlType="button"
+                        block
+                        className={styles.row ?? ''}
+                        data-space={workspace.id}
+                        data-current={String(workspace.id === state.workspaceId)}
+                        onClick={() => {
+                          props.onSelectWorkspace?.(workspace.id);
+                          dispatch({ type: 'workspace', workspaceId: workspace.id });
+                        }}
+                      >
+                        {workspace.name}
+                      </Button>
+                      <RevealWorkspaceButton
+                        workspaceId={workspace.id}
+                        onReveal={props.onRevealWorkspace}
+                      />
+                    </div>
                   ))}
                 </section>
               </>
@@ -338,6 +364,40 @@ function navActive(id: PrimaryNavId, route: MainRoute): boolean {
     return route === 'connectors' || route === 'workflows';
   }
   return routeForNav(id) === route;
+}
+
+/**
+ * 「定时任务」那个去处。
+ *
+ * ## 为什么它不在 `PRIMARY_NAV` 里
+ *
+ * 那张表是**一级导航的闭集**，`app.behavior` 里有一条用例逐字钉着它是
+ * `['library', 'catalog']`，立那条的裁决是"不把任务/空间/助理做成一级"。「定时任务」
+ * 是它旁边的一个去处，不是它的第三项——撑开那个闭集要另走一次裁决，不该由这一轮
+ * 顺手做掉。同理它的记号是 `data-nav-route` 而不是 `data-nav`：后者是那个闭集的判据，
+ * 混进去会让守着闭集的用例读到一个不属于它的成员。
+ *
+ * 长相与 `NavButton` 一致（同一份 `nav.item`）：用户看到的是并排的三个去处，
+ * 它们在屏幕上本来就该是同一种东西。
+ */
+function AutomationNavButton(props: { active: boolean; collapsed: boolean; onClick: () => void }) {
+  return (
+    <Button
+      type="text"
+      htmlType="button"
+      block={!props.collapsed}
+      className={nav.item ?? ''}
+      data-nav-route="automation"
+      data-icon="lucide"
+      data-active={String(props.active)}
+      aria-label="定时任务"
+      title="定时任务"
+      icon={<CalendarClock size={16} />}
+      onClick={props.onClick}
+    >
+      {props.collapsed ? undefined : '定时任务'}
+    </Button>
+  );
 }
 
 function NavButton(props: {
@@ -397,6 +457,40 @@ export function SessionStatus(props: { session: UiSession }) {
 }
 
 /**
+ * 一行工作区右端那枚「打开文件夹」。
+ *
+ * **不给回调即整枚不画**（没有能力就别摆按钮，与归档钮同一条），而不是画一个点了
+ * 没反应的图标。
+ *
+ * 按钮是工作区行的**兄弟而不是子元素**：按钮套按钮在 HTML 里非法，且点它会连带
+ * 触发切换工作区——用户想看一眼那个目录，结果被切了过去。同理这里要 `stopPropagation`。
+ */
+function RevealWorkspaceButton(props: {
+  workspaceId: string;
+  onReveal?: ((workspaceId: string) => void) | undefined;
+}) {
+  if (props.onReveal === undefined) {
+    return null;
+  }
+  const onReveal = props.onReveal;
+  return (
+    <Button
+      type="text"
+      htmlType="button"
+      className={styles.rowAction ?? ''}
+      data-reveal-workspace={props.workspaceId}
+      aria-label="打开工作区文件夹"
+      title="在文件管理器中打开"
+      icon={<FolderOpen size={13} />}
+      onClick={(event) => {
+        event.stopPropagation();
+        onReveal(props.workspaceId);
+      }}
+    />
+  );
+}
+
+/**
  * 一行任务 + 它的归档入口。
  *
  * 归档钮是**任务行的兄弟而不是子元素**：按钮套按钮在 HTML 里非法，且点归档
@@ -409,7 +503,7 @@ function SessionRow(props: {
   onArchive?: ((sessionId: string) => void) | undefined;
 }) {
   return (
-    <div className={styles.sessionRow}>
+    <div className={styles.hoverRow}>
       <SessionButton session={props.session} current={props.current} onClick={props.onClick} />
       {props.onArchive === undefined ? null : (
         <Button

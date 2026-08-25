@@ -33,7 +33,7 @@
  * 这样不引入 SEA / postject / 打包器三条工具链，代价是包大一些——那是这个项目
  * 早就写在 README 里的取舍（安装包目标 40–70 MB）。
  */
-import { cp, mkdir, open, rm, stat, writeFile, chmod, copyFile } from 'node:fs/promises';
+import { chmod, copyFile, cp, mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -219,10 +219,10 @@ async function stageWindowsLauncher(copy, triple) {
  *
  * `@topos/app` **不在这里**：它不进 sidecar，是 `frontendDist` 指着的那份界面产物。
  *
- * ## 十个能力块插件也在这里，而它们此前一个都不在
+ * ## 能力块插件也在这里，而它们此前一个都不在
  *
- * `topos-host` **顶层 import** 这十个包（记忆、上下文、流程、工作项、子代理、团队、
- * 交付面、技能、视觉、外观）。它们不在这张清单里的时候，装出来的 sidecar 里
+ * `topos-host` **顶层 import** 这一批包（记忆、上下文、流程、工作项、子代理、团队、
+ * 交付面、技能、图像那两块、外观、知识库）。它们不在这张清单里的时候，装出来的 sidecar 里
  * `node_modules/@topos/` 下压根没有它们——Node 在**加载宿主入口那一刻**就以
  * `ERR_MODULE_NOT_FOUND` 死掉，桌面端的现象是 sidecar 起不来。
  *
@@ -230,6 +230,19 @@ async function stageWindowsLauncher(copy, triple) {
  * 真包。工作项 / 子代理 / 团队三块搬过来时把同一个洞照原样扩大了三倍，于是在这里
  * 一次补齐——**判据是「宿主的运行时依赖里每一个 workspace 包都得在这张清单里」**，
  * 由 `test/sidecar-bundle.test.ts` 的一条用例钉住，下次再搬一块能力照样会红。
+ *
+ * ## 壳要执行的那个 Node 程序**就是宿主自己**，因此上面那条规则已经够
+ *
+ * `topos-automation` §2 之后壳不再 spawn 自己的 sidecar：它读 `daemon.json` 找后台
+ * 服务，找不到就把它拉起来一次（`daemon.rs` 的 `launch_daemon`）。
+ *
+ * 这里曾经还铺 `@topos/cli`，理由是那次拉起走的是 `topos daemon start`。**那条路本身
+ * 是错的**：命令行那套后台服务根本不启动宿主，拉起来的进程没有控制面、没有自动化
+ * 存储、没有调度器，写的也是另一个文件名（现象是壳成功 spawn、子进程打印「已启动」、
+ * 然后壳轮询 30 秒超时）。壳改为直接执行宿主的入口脚本之后，命令行进包的理由整个
+ * 没有了，而它的代价是实打实的：它带一支**第三方**依赖（`ink` → react /
+ * react-reconciler / es-toolkit / yoga-layout…… 38 个包、约 24 MB），宿主没有这一支。
+ * 一个字节都买不到东西的 24 MB，因此退了回去。
  */
 export const SIDECAR_PACKAGES = Object.freeze([
   Object.freeze({ name: '@topos/core', dir: 'topos-core' }),
@@ -250,6 +263,7 @@ export const SIDECAR_PACKAGES = Object.freeze([
     dir: 'topos-plugin-image-understanding',
   }),
   Object.freeze({ name: '@topos/plugin-image-generation', dir: 'topos-plugin-image-generation' }),
+  Object.freeze({ name: '@topos/plugin-wiki', dir: 'topos-plugin-wiki' }),
   Object.freeze({ name: '@topos/plugin-work', dir: 'topos-plugin-work' }),
   Object.freeze({ name: '@topos/plugin-workflow', dir: 'topos-plugin-workflow' }),
 ]);
@@ -261,6 +275,10 @@ export const SIDECAR_PACKAGES = Object.freeze([
  * 其余几样按存在与否铺——插件包各自带 `prompts/`（提示词节），团队与技能两个插件
  * 还带 `assets/`（内置团队、内置技能）。**少了它们不报错**：清单是空的，
  * 模型只会说自己没有那样东西。
+ *
+ * **`bin` 不在这张表上。** 这张表管的是 `node_modules/@topos/` 底下那些包，它们没有
+ * 一个是壳会去执行的；宿主自己那份 `bin/`（壳执行的就是它）由 {@link stageSidecar}
+ * 头几行单独原样拷过来，走的不是这条路。
  */
 const PACKAGE_PARTS = Object.freeze(['package.json', 'dist', 'prompts', 'assets']);
 

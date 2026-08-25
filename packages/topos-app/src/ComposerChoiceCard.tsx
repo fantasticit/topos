@@ -85,7 +85,8 @@ export function ComposerChoiceCard(props: {
     >
       <header className={styles.cardHead}>
         {/* 提问正文按 markdown 渲染，理由同 `RequestCard`：这张卡是用户据以作答的那一屏。 */}
-        <div className={styles.prompt} data-answer-prompt="" data-md="true">
+        {/* 桌面壳整页禁选，这里是用户据以作答的提问正文，得让他抄得走。 */}
+        <div className={styles.prompt} data-answer-prompt="" data-md="true" data-selectable>
           <MarkdownBody text={props.prompt} live={false} />
         </div>
         <div

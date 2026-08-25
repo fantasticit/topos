@@ -36,6 +36,7 @@ import {
   assertTrustLedgerProtected,
   parseTrustLedger,
   pluginTrustLedgerPath,
+  removeTrustRecord,
   serializeTrustLedger,
   upsertTrustRecord,
   type PluginTrustRecord,
@@ -315,6 +316,21 @@ export function createNodePluginTrustStore(options: NodePluginTrustStoreOptions)
         ledgerPath,
         serializeTrustLedger(upsertTrustRecord(await read(), record)),
       );
+    },
+    async revoke(id: PluginId): Promise<void> {
+      const records = await read();
+      const next = removeTrustRecord(records, id);
+      /*
+       * **没有那条记录就一个字节都不写。**
+       *
+       * 撤销是幂等的，而一次"写一份逐字相同的账本"不是无害的空转：它是一次真的
+       * 落盘（原子写会换掉 inode），账本的修改时刻因此在什么都没发生时也会动——
+       * 而这份文件恰恰是排查"谁在什么时候批过什么"时要看的那一份。
+       */
+      if (next.length === records.length) {
+        return;
+      }
+      await writeFileAtomic(ledgerPath, serializeTrustLedger(next));
     },
   });
 }

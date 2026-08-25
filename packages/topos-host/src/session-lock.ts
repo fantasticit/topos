@@ -1,6 +1,7 @@
 import type { DocStore } from '@topos/core';
 
 import { HostError } from './errors.js';
+import { isProcessAlive } from './process-alive.js';
 import type { SessionLockRecord } from './types.js';
 
 const LOCK_PREFIX = 'locks/sessions';
@@ -28,30 +29,49 @@ export async function readLock(
  * 没在挡，只是在挡用户——实测的形态是：旧 host 被杀（`app dev` 重启、崩溃）后锁留在
  * 盘上，新 host 起来接不回那个会话，用户刷新之后发现「这个对话废了」，而字节全在盘上。
  *
- * `signal 0` 只做存在性探测，不投递信号：
- *  - 抛 `ESRCH` —— 没有这个进程，锁是死的；
- *  - 抛 `EPERM` —— 有这个进程，只是不归本用户管，**算活着**；
- *  - 不抛 —— 活着。
- *
- * **非正数一律当死的**：POSIX 里 `kill(0, …)` 打的是整个进程组、`kill(-1, …)` 打的是
- * 一切，把它们交给 `process.kill` 是危险的；而一个写着 `pid: 0` 的锁文件本来也只能是
- * 坏数据，让它永久锁死一个会话没有任何道理。
- *
- * **一处如实的局限**：pid 会被系统回收。机器重启之后，某个无关进程正好顶着旧号，
- * 这把锁就会被误判成「还活着」，那个会话要等到手工删锁才接得回来。真要根治得记下
- * 进程启动时刻，而 Node 拿不到可移植的那个值。相比「持有者死了就永久锁死」，
- * 这个残留风险小得多，且方向是安全的一侧（宁可多挡，不可放两个写者进来）。
+ * **判定本身在 `process-alive.ts`，本包只有那一份**（此前抄了三份，收编的理由写在
+ * 那个文件头）。这里仍留一个名字，是因为"锁的持有者还在不在"与"随便哪个 pid 在不在"
+ * 在读代码时不是同一句话；而**"转出的就是那一份、不是抄来的第四份"由用例守着**
+ * （`test/process-alive.test.ts` 断言的是同一性，不是"两边都答 true"）。
  */
-export function isHolderAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) {
-    return false;
-  }
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error: unknown) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
+export const isHolderAlive = isProcessAlive;
+
+/**
+ * 会话被另一个活着的进程握着时，**抛给用户的那句话**。
+ *
+ * ## 为什么这句话要单独拎出来
+ *
+ * 它逐字显示在用户面前：桌面端 `SubmitError.tsx` 把宿主原话原样摆在提示的第二行。
+ * 所以它同时是产品文案和排障线索，两条标准都得过。
+ *
+ * 原话是「会话 s1 正被 **desktop-host** pid=4321 占用。」，两个毛病各自独立：
+ *
+ *  1. `desktop-host` 是代码里的键（`SessionLockRecord.owner` 那个字面量），
+ *     `rules/user-facing-copy.md` 禁令一明写不许把内部标识当名词抛给用户；
+ *  2. **daemon 化之后它还是句假话**——握着锁的不再是"桌面端的 sidecar"，
+ *     而是一个不随窗口退出的后台服务（design §2.2 与退役清单 §十）。
+ *
+ * ## 这句话怎么组织
+ *
+ * 三段式（`rules/user-facing-copy.md`）：发生了什么 / 为什么 / 下一步。下一步指的是
+ * 界面上真实存在的那个动作——`SubmitError.tsx` 里那颗「强制接管」按钮，`session.takeover`
+ * 就是它按下去调的那条。**不指任何页面路径**：这条提示本来就摆在输入框旁边，
+ * 按钮与它同框。
+ *
+ * **进程号留着，但不带字段名。** `pid=` 是把锁记录上的字段直接抛出去；一个裸的号码
+ * 加一句人话的标签，排障要的信息一个字节不少（那是事后唯一能对上号的东西），
+ * 而用户读到的是中文。
+ *
+ * **不带会话标识**：那是一串 uuid，用户对不上号，而这条提示本来就摆在他正看着的
+ * 那条会话旁边。
+ */
+export function sessionBusyMessage(holderPid: number): string {
+  return (
+    '该会话正被另一个进程使用，本次请求未执行。' +
+    '同一条会话在同一时刻只能由一个进程写入，否则会话记录会留下两份互相矛盾的内容。' +
+    '请回到正在使用该会话的窗口继续，或选择「强制接管」后重试。' +
+    `（占用它的进程号：${String(holderPid)}）`
+  );
 }
 
 export interface AcquireLockOptions {
@@ -110,11 +130,7 @@ export async function acquireLock(
       `[topos-host] 强制接管会话 ${sessionId}：原持有者 pid=${String(existing.pid)}。\n`,
     );
   } else if (existing !== null && isHolderAlive(existing.pid)) {
-    throw new HostError(
-      'SESSION_LOCKED',
-      `会话 ${sessionId} 正被 ${existing.owner} pid=${String(existing.pid)} 占用。`,
-      { rpcCode: -32002 },
-    );
+    throw new HostError('SESSION_LOCKED', sessionBusyMessage(existing.pid), { rpcCode: -32002 });
   }
   if (existing !== null && !mine && options.force !== true) {
     /*

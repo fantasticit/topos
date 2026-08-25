@@ -18,6 +18,7 @@ export type {
   BlobLocator,
   BlobRef,
   BlobStore,
+  DocInfo,
   DocKey,
   DocStore,
   EventStore,

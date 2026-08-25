@@ -26,6 +26,7 @@ import {
   CORE_ORIGIN,
   PromptError,
   assertOrderAllowed,
+  assertSectionIdAllowed,
   createPromptRegistry,
   loadPromptSections,
 } from './section.js';
@@ -45,6 +46,32 @@ export interface PromptDirectory {
    * 是不是真话，而缺省不会让任何人看任何一眼。
    */
   readonly origin: SectionOrigin;
+  /**
+   * 这个目录是不是**运行时动态导入的三方内核插件**递进来的。
+   *
+   * ## 为什么它不能由 `origin` 顶替
+   *
+   * `origin.kind === 'plugin'` 今天覆盖两拨来路完全不同的东西：
+   *
+   *  - **仓内十一个能力块**（`workPromptDir()` 一类）：**编译期**随仓发布，经过评审，
+   *    节 id 在写的时候就与 core 协调过——它们的节就叫 `work` / `memory` / `approval`，
+   *    一个都不带前缀，而那是正确的；
+   *  - **三方内核插件**：**运行时**从 `<TOPOS_HOME>/plugins/` 动态导入，没有任何人审过
+   *    它的节 id，它想叫 `safety` 就叫 `safety`。
+   *
+   * 前缀闸要拦的只有后一拨。判在 `origin.kind` 上就是一刀切，而一刀切的结果是仓内十份
+   * 内置提示词节当场全灭——用户的系统提示词里少掉工作项、记忆、审批那几节，且模型
+   * 不会说自己少看了什么。**这个区别与授信那道闸区分的是同一件事**，所以它必须写在
+   * 类型上，而不是靠调用方记得。
+   *
+   * ## 为什么是可选的
+   *
+   * 缺省（不写）= 不是三方 = 不受前缀闸约束，这样十一个能力块的 `xxxPromptDir()` 一个
+   * 都不必改，宿主自己那几个目录也不必改。**放宽的一方必须是缺省**，因为这个字段真正
+   * 的写入点只有一个：`composition/kernel-plugin-contrib.ts` 的 `pluginPromptDirectory`。
+   * 那里与 `origin` 一样是**一律改写而不是校验**——插件自称"我不是三方"正好豁免掉这道闸。
+   */
+  readonly thirdParty?: boolean;
 }
 
 export interface PromptSourceOptions {
@@ -92,6 +119,21 @@ function assertOriginDeclared(dirs: readonly PromptDirectory[]): void {
   }
 }
 
+/**
+ * 一个目录里的每一节要过哪几道闸。
+ *
+ * **两道闸的覆盖面刻意不同**，这不是疏忽：
+ *
+ *  - **order 区间**（`assertOrderAllowed`）对**所有** plugin 来源的目录都管。仓内能力块
+ *    也不许把正文插到安全约束节之前，那条约束与"谁写的"无关。
+ *  - **节 id 前缀**（`assertSectionIdAllowed`）**只对打了 `thirdParty` 标记的目录**管。
+ *    理由写在 `PromptDirectory.thirdParty` 上：仓内十一个能力块的节就叫 `work` /
+ *    `memory` / `approval`，一个都不带前缀，无差别加闸会让这十份当场全灭。
+ *
+ * 前缀闸从前只装在 `createPromptRegistry().register()` 上，而**三方插件递的是一个目录**
+ * （`KernelPluginRegistry.addPromptDirectory`）——也就是说那道闸装在了一条三方根本不走的
+ * 路上。这里补的就是那一半。
+ */
 async function loadDirectory(
   fs: PromptFileSystem,
   entry: PromptDirectory,
@@ -103,6 +145,9 @@ async function loadDirectory(
     // 文件里的节与代码注册的节走同一条区间校验：插件塞一个 `05-xxx.md` 进目录，
     // 与它调 register() 声明 order=5 是同一件事，不能只拦后者。
     assertOrderAllowed(section, origin, pluginRange);
+    if (entry.thirdParty === true) {
+      assertSectionIdAllowed(section, origin);
+    }
   }
   return sections;
 }

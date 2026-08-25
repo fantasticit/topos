@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Shield, ShieldAlert } from 'lucide-react';
 
 import type { AppState } from './app-state.js';
 import { cx } from './cx.js';
+import { sandboxModeLabelOf } from './sandbox-labels.js';
 import { SANDBOX_CHOICES, type SandboxChoice } from './slash.js';
 import { useDismiss } from './use-dismiss.js';
 import styles from './composer-menu.module.css';
@@ -52,7 +53,7 @@ export function ComposerPermission(props: {
         }}
       >
         <Badge size={14} />
-        <span className={styles.label}>{sandboxLabel(props.sandboxMode)}</span>
+        <span className={styles.label}>{sandboxModeLabelOf(props.sandboxMode)}</span>
         <Chevron size={14} />
       </Button>
       {open ? (
@@ -79,7 +80,7 @@ export function ComposerPermission(props: {
                   commit(mode);
                 }}
               >
-                {sandboxLabel(mode)}
+                {sandboxModeLabelOf(mode)}
               </Button>
             ))}
           </div>
@@ -108,21 +109,4 @@ function noteOf(arming: SandboxChoice | null): string {
     return '完全访问会让命令绕过沙箱：工作区边界不再生效，模型可以修改本机上的任何文件。';
   }
   return '当前操作在安全沙箱约束内执行，超出范围时将请求授权。';
-}
-
-/**
- * 每一档叫什么。
- *
- * `workspace-write` 此前叫「默认权限」——**缺省改成完全访问之后那个名字就在撒谎**，
- * 而且它本来也没说出这一档到底管什么。改成按边界命名：三个名字各自回答
- * 「能动哪些东西」，与缺省是哪一档无关，日后再挪缺省也不必跟着改。
- */
-function sandboxLabel(mode: SandboxChoice): string {
-  if (mode === 'read-only') {
-    return '只读';
-  }
-  if (mode === UNRESTRICTED) {
-    return '完全访问';
-  }
-  return '仅工作区';
 }

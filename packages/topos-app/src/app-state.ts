@@ -16,6 +16,13 @@ export interface UiSession {
   /** 每一问的落点。**两种形态**：老的裸状态串与带答案值的对象，读时走归一。 */
   readonly requestOutcomes?: Readonly<Record<string, RequestOutcomeEntry>>;
   readonly preview?: string | undefined;
+  /**
+   * 这条任务是什么时候开的（epoch 毫秒）。**列表按它排**（`session-order.ts`）。
+   *
+   * 由后台服务带上来，界面不自己造：只有它知道盘上那条日志的第一份字节是什么时候
+   * 写下的。缺席是正常形态（本地刚建、后台还没列回来，或后台版本较旧）。
+   */
+  readonly createdAt?: number;
 }
 
 export interface AppState {
@@ -366,6 +373,14 @@ export interface LaunchpadAsset {
   readonly id: string;
   readonly workspaceId: string;
   readonly summary?: string;
+  /**
+   * 给人看的称呼与职业，由后台报上来（见 `ListedAsset` 上的说明）。
+   *
+   * **`id` 仍是那份资产的标识**，选中时原样回传给后台——两者不可互换：
+   * 拿人名去 `subagent_start` 派活，得到的是一句"没有这位专家"。
+   */
+  readonly displayName?: string | undefined;
+  readonly profession?: string | undefined;
 }
 
 export function launchpadEntries(

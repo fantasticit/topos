@@ -133,7 +133,8 @@ export function DiagnosticsCenter(props: {
           </Button>
         </div>
         {error === '' ? null : (
-          <p className={styles.error} data-doctor-error="">
+          // 诊断页存在的理由就是产出一段能贴进 bug 报告的文字，得让人抄得走。
+          <p className={styles.error} data-doctor-error="" data-selectable>
             环境自检未能执行：{error}
           </p>
         )}
@@ -197,7 +198,7 @@ export function DiagnosticsCenter(props: {
       </section>
 
       {detailError === '' ? null : (
-        <p className={styles.error} data-inspect-error="">
+        <p className={styles.error} data-inspect-error="" data-selectable>
           无法读取该运行的明细：{detailError}
         </p>
       )}
@@ -248,7 +249,10 @@ function ProbeRow(props: { name: string; title: string; ok: boolean | undefined;
       <span className={styles.dot}>{probeIconOf(props.ok)}</span>
       <div className={styles.rowBody}>
         <span className={styles.rowTitle}>{props.title}</span>
-        <p className={styles.rowDetail}>{props.detail}</p>
+        {/* 地址/密钥来源、缺哪几项配置、沙箱强制级别——都是照着去改配置用的事实值。 */}
+        <p className={styles.rowDetail} data-selectable>
+          {props.detail}
+        </p>
       </div>
     </div>
   );

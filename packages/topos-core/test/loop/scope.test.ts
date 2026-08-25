@@ -182,6 +182,22 @@ const PLUGIN_ENTRY_EXPORTS = [
   'PLUGIN_TRUST_LEDGER_FILE',
   'PLUGIN_TRUST_LEDGER_VERSION',
   'PluginError',
+
+  /*
+
+   * 插件的提示词标志：`plugin.` + 净化过的插件 id。
+
+   * **必须转出，且必须只有这一份。** 两个组合根都要算它（并进 `promptContext.flags`），
+
+   * 而插件作者要亲手把同一个字符串写进自己节的 `when:`。不转出的后果**真实发生过**：
+
+   * 两个组合根各抄了一份影子，净化规则在同一轮里改动之后当场与真身分叉，
+
+   * 算出来的标志与提示词节实际要求的对不上，而没有任何一处会红。
+
+   */
+
+  'pluginPromptFlag',
   'bootKernelPlugins',
   /*
    * 把插件贡献的专家叠进那条叠加链（工作区 > 用户级 > 包自带 > 插件）。
@@ -205,6 +221,14 @@ const PLUGIN_ENTRY_EXPORTS = [
    * 用户点头之前把机器事实摆出来，而那个过程一行插件代码都不能执行。
    */
   'surveyKernelPlugins',
+  /*
+   * 撤销一次授信，**与 `surveyKernelPlugins` 同族**。转出的是这个动作而不是
+   * `createNodePluginTrustStore` 那个工厂——转出工厂就等于在包外开了第二个写账本的
+   * 入口，而这份账本是整道闸的地基。宿主要的从来不是一个 store，是"把这条记录撤掉"。
+   *
+   * 它必须在这份名单上：没有它，一个与运行时同权限的包**装上了就再也拿不下来**。
+   */
+  'revokeKernelPluginTrust',
 ];
 
 /**

@@ -32,7 +32,13 @@ import { createRunRemedy } from './run-remedy.js';
 
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
 
-import { capabilityEnabled, HOST_ENV_KEYS, type RunDriver, type ToposHost } from './host.js';
+import {
+  capabilityEnabled,
+  HOST_ENV_KEYS,
+  type RunDriver,
+  type RunSubmit,
+  type ToposHost,
+} from './host.js';
 import { HOST_REQUIRED_ENFORCEMENT, type ModelProfile } from './types.js';
 
 /**
@@ -279,11 +285,31 @@ function emitRemedy(
  * **不进沙箱的可写根**（`extraWritableRoots`）：那是 `Bash` 那条路，把主题目录
  * 一并交给受限进程，等于用一个只为写 JSON 开的口子换来一整片可被 `rm -rf` 的目录。
  */
-function runtimeAccessOf(
+export function runtimeAccessOf(
   host: ToposHost,
   workspaceRoot: string,
-): Pick<AgentConfig, 'boundary' | 'runtimeWritableRoots' | 'extraWritableRoots'> {
+  submit: RunSubmit,
+): Pick<
+  AgentConfig,
+  'boundary' | 'runtimeWritableRoots' | 'extraWritableRoots' | 'approvedMode' | 'preapproval'
+> {
   return {
+    /*
+     * **模式从哪来：`approvedMode` 与 `preapproval` 互斥，一次只给一个。**
+     *
+     * 两个都给的话 `pickMode` 取前者，来源记成 `approval`——一个从未有人点头的运行，
+     * 日志里会写着"用户批准的"，而 `SANDBOX_MODE_SOURCES` 存在的全部理由就是回答
+     * 「这次为什么是可写的」。
+     *
+     * 更要命的是可写集合：收窄那条分支（`resolveSandboxPolicy` 里的
+     * `narrowPolicyForAutomation`）键在 `preapproval !== undefined` 上。不给它，
+     * 下面那句 `extraWritableRoots` 就把**整个 `$HOME`** 交给了一次无人值守的运行——
+     * 而那正是 `exec/sandbox.ts` 亲手写下的那条攻击链（提示注入 → `rm -rf ~/Documents`）
+     * 里最后一个还拦得住的环节。
+     */
+    ...(submit.preapproval === undefined
+      ? { approvedMode: submit.sandboxMode as SandboxMode }
+      : { preapproval: submit.preapproval }),
     boundary: createDesktopBoundary({
       agentHome: host.process.home,
       homedir: host.process.homedir,
@@ -454,8 +480,8 @@ export const defaultDriver: RunDriver = async (host, submit) => {
      */
     background: host.background.of(submit.sessionId),
     requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
-    approvedMode: submit.sandboxMode as SandboxMode,
-    ...runtimeAccessOf(host, workspace.scope.root),
+    // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
+    ...runtimeAccessOf(host, workspace.scope.root, submit),
     permission: permissionResponder(host, submit.sessionId, journal),
     ask,
     events: emitEvents(host, submit.sessionId, journal),
@@ -504,7 +530,18 @@ export const defaultDriver: RunDriver = async (host, submit) => {
          * 不带的话它会退回全局默认：用户在这个会话里选了乙、连发两句，第二句
          * 悄悄用了甲——界面上那个下拉还显示着乙，而账单与结果都来自另一个模型。
          */
-        void host.submit(submit.sessionId, queued, submit.sandboxMode, submit.modelProfileId);
+        /*
+         * **预先批准也要沿用同一份。** 不带的话，一条自动化会话里排队的第二句会
+         * 落回交互式那条路——模式来源冒充成 `approval`，可写集合退回整个 `$HOME`，
+         * 而这一切发生在一次**没有任何人在场**的运行里。
+         */
+        void host.submit(
+          submit.sessionId,
+          queued,
+          submit.sandboxMode,
+          submit.modelProfileId,
+          submit.preapproval,
+        );
       }
     });
 };

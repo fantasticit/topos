@@ -84,7 +84,15 @@ export function plantLedger(
     digest: one.digest,
     approvedAt: 1,
     // 账本里的 `registers` 是**留痕不是判据**（判据只有 `digest`），但每一档都必填。
-    registers: { tools: [], events: [], interceptors: [], experts: [], ui: [] },
+    registers: {
+      tools: [],
+      events: [],
+      interceptors: [],
+      experts: [],
+      ui: [],
+      prompts: [],
+      commands: [],
+    },
   }));
   writeFileSync(path.join(usersDir, 'plugin-trust.json'), serializeTrustLedger(records));
 }

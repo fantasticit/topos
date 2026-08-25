@@ -9,7 +9,8 @@ import styles from './asset-preview.module.css';
 export function SkillMarkdownPreview(props: { text: string }) {
   return (
     <div className={styles.preview} data-asset-preview="markdown">
-      <div data-md="true">
+      {/* 桌面壳整页禁选（`native-chrome.css`），这里是技能正文，用户要复制它。 */}
+      <div data-md="true" data-selectable>
         <MarkdownBody text={markdownBodyOf(props.text)} live={false} />
       </div>
     </div>
@@ -36,10 +37,12 @@ export function ExpertCardPreview(props: { body: string }) {
         </div>
       </header>
       {preview.description === undefined ? null : (
+        // 这是一段散文，不是结构化事实卡的一格——与技能正文同一条理由，得让人抄得走。
         <p
           className={styles.lead}
           data-expert-field="description"
           data-expert-text={preview.description}
+          data-selectable
         >
           {preview.description}
         </p>

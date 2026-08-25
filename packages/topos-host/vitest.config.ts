@@ -26,6 +26,15 @@ export default defineConfig({
        * 工厂一起转出，而那些工厂要沙箱接缝与两个子进程端口才装得起来——把它们摆到
        * 宿主面前，第一个绕开组合根的人就出现了。守卫只会收窄，不会放宽。
        */
+      /*
+       * 斜杠命令那一批**同样刻意不从根入口转出**（它要在 webview 里引得动，而
+       * `plugin/index.ts` 一路带出读盘路径）。漏登记这一条不会报错——它会落回
+       * `node_modules` 里那份 `dist`，而那份可以是旧的。
+       */
+      '@topos/core/plugin-commands': path.resolve(
+        __dirname,
+        '../topos-core/src/plugin/commands.ts',
+      ),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
       /*
        * 扩展入口。**本包自己不引它**，是三个能力块插件引的——而插件的源码经下面
@@ -73,6 +82,7 @@ export default defineConfig({
         '../topos-plugin-image-generation/src/index.ts',
       ),
       '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
+      '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },

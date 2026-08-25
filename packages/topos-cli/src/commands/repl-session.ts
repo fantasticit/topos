@@ -20,11 +20,20 @@ import type {
   ModelTransport,
   PluginTrustPrompt,
   ProcessContext,
+  PromptDirectory,
   SessionContext,
   WorkspaceContext,
 } from '@topos/core';
+import type { PluginCommandSource } from '@topos/core/plugin-commands';
+// 三层叠加的技能来源由插件给——core 的 `WorkspaceContext` 不认识技能，与 `skill.ts`
+// 读取已装技能名单同一条路（见该文件顶部注释）。
+import { workspaceSkillSource } from '@topos/plugin-skill';
+// 知识库那一条 `/wiki`。**它不走 `addSlashCommand`**——那是三方 `.mjs` 插件的注册面，
+// 而本包是仓内的编译期能力块，由本组合根直接装配（理由写在 `plugin-wiki/src/commands.ts`）。
+import { wikiCommandSource } from '@topos/plugin-wiki';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
+import type { SlashCompositionRequest } from '../repl/commands.js';
 import type { ReplLedger, ReplSession, ReplSessionOptions, TurnSpec } from '../repl/types.js';
 
 import type { EnvTable } from './config.js';
@@ -69,20 +78,112 @@ interface Counters {
 }
 
 /**
- * 工作区根必须先存在，理由与一次性模式相同（见 `runtime.ts` 的长注释）。
+ * 造一个"按 id 开工作区"的口子，**把这个会话不变的那三样闭进去**：进程、用户、
+ * 以及这台机器上装着的插件贡献的提示词目录。
  *
- * 建的是 `scope.root`——**子进程的工作目录就是它**。`scope.paths.files` 只在没给
- * 自定义根时才是同一个目录，而工作空间的根登记在 `config.json` 里、随时可以在别处。
+ * 工作区根必须先存在，理由与一次性模式相同（见 `runtime.ts` 的长注释）。建的是
+ * `scope.root`——**子进程的工作目录就是它**。`scope.paths.files` 只在没给自定义根时
+ * 才是同一个目录，而工作空间的根登记在 `config.json` 里、随时可以在别处。
+ *
+ * 提示词目录必须闭进来而不是每处调用各自记得传：它挂在工作区上，而工作区在两处开
+ * （开场一次、`/ws` 切换一次）。漏掉切换那一处的现象是**用户切一次工作区，插件的
+ * 提示词就整批消失**——切换之后那是一个全新的 `PromptSource`，而没有任何一处报错。
  */
-async function openWorkspaceAt(
+function workspaceOpenerOf(
   runtime: ProcessContext,
   userId: string,
-  workspaceId: string,
-  createIfMissing: boolean,
-): Promise<WorkspaceContext> {
-  const workspace = await openWorkspace(runtime, { userId, workspaceId, createIfMissing });
-  await mkdir(workspace.scope.root, { recursive: true });
-  return workspace;
+  pluginPromptDirs: readonly PromptDirectory[],
+): (workspaceId: string, createIfMissing: boolean) => Promise<WorkspaceContext> {
+  return async (workspaceId: string, createIfMissing: boolean) => {
+    const workspace = await openWorkspace(runtime, {
+      userId,
+      workspaceId,
+      createIfMissing,
+      pluginPromptDirs,
+    });
+    await mkdir(workspace.scope.root, { recursive: true });
+    return workspace;
+  };
+}
+
+/**
+ * `openReplSession` 真正交出来的类型：在 `ReplSession` 之上多带一份**这一轮插件
+ * 贡献的斜杠命令与技能名单**（已经算成 `composeSlashCommands` 认得的形状）。
+ *
+ * **必须在这里加字段，不能改 `repl/types.ts` 的 `ReplSession`**（那份契约不归本文件
+ * 所有，本次改动也不许碰）。多出来的这一个字段结构上仍然是 `ReplSession` 的超集，
+ * 因此把它当 `ReplSessionOpener`（回填 `ReplHostDeps.openSession`）用，或者直接把
+ * `session` 那部分递给 `runReplLoop`，两条路都不用另外转换。
+ *
+ * 装配点（把命令行真的接通插件命令的那一步）要的是这个类型：**先调一次本函数**
+ * （唯一一次 `bootCliKernelPlugins`），把 `.pluginCommands` 转给
+ * `RunCommandDeps.pluginCommands`，把 `session` 那部分包成一个"直接返回已开好的
+ * 会话"的 `openSession` 传给 `repl` 那组依赖——这样才不会为了凑数据而二次装配插件。
+ */
+export interface ReplSessionWithPluginCommands extends ReplSession {
+  readonly pluginCommands: SlashCompositionRequest;
+}
+
+/**
+ * 把「一条一条」的命令贡献（`registrar.commands` 那份原始清单，记在贡献者名下）
+ * 按插件分桶，变成 `composeSlashCommands` 认得的 `PluginCommandSource[]`。
+ *
+ * 分桶必须在这里做，不在 `runtime-plugins.ts`：那边转出的是"谁贡献了什么"这个
+ * 原始事实（与 `experts` 同一种形状，一条一个贡献者），按插件分组是"喂给合表
+ * 函数"这一个特定消费者才要的形状——混进转出面，`CliKernelPluginContributions`
+ * 就会绑死在唯一一个消费者的输入格式上。
+ */
+function pluginCommandSourcesOf(
+  contributions: CliKernelPluginContributions['commands'],
+): readonly PluginCommandSource[] {
+  const byPlugin = new Map<string, unknown[]>();
+  for (const { pluginId, command } of contributions) {
+    const bucket = byPlugin.get(pluginId);
+    if (bucket === undefined) {
+      byPlugin.set(pluginId, [command]);
+    } else {
+      bucket.push(command);
+    }
+  }
+  return Object.freeze(
+    [...byPlugin.entries()].map(([pluginId, commands]) => ({
+      pluginId,
+      commands: Object.freeze(commands),
+    })),
+  );
+}
+
+/**
+ * 命令与技能一起算，一次性算，跟着开场那次工作区走。
+ *
+ * 技能名单必须来自"这一轮真的打开的那个工作区"（撞名裁决要它），因此不能在
+ * `bootCliKernelPlugins` 那一步算——那时候工作区还没开出来。装不上插件时
+ * `plugins.commands` 本就是空数组（`bootCliKernelPlugins` 的既有纪律），这里
+ * 原样落回一场没有插件命令的对话，不是新的降级。
+ *
+ * **不随 `/ws` 切换重算**：命令表在 `runReplLoop` 里只在循环开场合一次
+ * （`composeSlashCommands` 那一句），本函数交出去的这份快照与它同一条时序——
+ * 若某天要做到"切工作区之后命令表跟着换"，那是循环层的另一次改动，不在这里补。
+ */
+async function pluginCommandsFor(
+  plugins: CliKernelPluginContributions,
+  workspace: WorkspaceContext,
+): Promise<SlashCompositionRequest> {
+  return {
+    /*
+     * **仓内那一份排在三方前面**：清单顺序按贡献顺序排，而先来的该是仓内那几条
+     * （与 `workspacePromptDirs` 把宿主自己那几节排在插件前面同一条）。
+     *
+     * 顺序影响的只是清单排列——撞名裁决与顺序无关：某个三方插件也叫 `wiki` 时
+     * **两条都不装**，并各留一条说得出下一步的理由，那正是 `resolvePluginCommands`
+     * 第二条裁决要买的东西。
+     *
+     * 知识库在本宿主上**无条件装**（`runtime-plugin-wiring.ts` 那句「本包不给第二个
+     * 开关」），因此这里也无条件贡献：命令在、工具在、提示词节也在，三者同进同出。
+     */
+    sources: [wikiCommandSource(), ...pluginCommandSourcesOf(plugins.commands)],
+    skills: await workspaceSkillSource(workspace).list(),
+  };
 }
 
 /**
@@ -119,7 +220,71 @@ async function openReplRuntime(
   return { runtime, plugins };
 }
 
-export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSession> {
+/**
+ * 一次回合的执行体。
+ *
+ * 抽出来是因为 `openReplSession` 顶到了 `max-lines-per-function`，而这一坨里没有
+ * 一行需要看得见那个闭包。
+ *
+ * **这次抽取保住的是既有语义，不是建立了新的。** 抽取前那一格写的是对象字面量的
+ * shorthand（`{ session, modelName, … }`），求值就发生在 `beginTurn` 的同步体里，
+ * 早已把两个 `let` 的当前值拷进了 `options`；现在只是把同一条表达式挪进本函数的
+ * 实参对象，同一个同步 tick、同一个取值时刻。
+ *
+ * 之所以仍要写下来：`session` 与 `modelName` 会被 `/new` 与 `/model` 改写，而
+ * `createTurnRunBody` 交出来的那个 body 是**之后**才被执行的。哪天有人把这两格
+ * 改成 `() => session` 一类的惰性取法，一次回合就会用上另一个会话或另一个模型，
+ * 而那种错在日志里和正常运行长得一模一样。守着它的是
+ * `test/repl/session.test.ts` 里那两条——断的是端点真收到的 `model`
+ * 与模型看不看得见上一轮的话，不是"某个函数被调过"。
+ */
+function turnRunBodyOf(input: {
+  readonly deps: ReplSessionDeps;
+  readonly env: EnvTable;
+  // 两个都对着 `createTurnRunBody` 自己的契约取，不另引一份名字：引进来的那一份
+  // 会独立于它漂，而漂开的现象是这里编得过、传下去的档位却不是它认的那个。
+  readonly sandboxMode: Parameters<typeof createTurnRunBody>[0]['sandboxMode'];
+  readonly requiredEnforcement: Parameters<typeof createTurnRunBody>[0]['requiredEnforcement'];
+  readonly plugins: CliKernelPluginContributions;
+  readonly counters: Counters;
+  readonly session: SessionContext;
+  readonly modelName: string;
+  readonly spec: TurnSpec;
+}): ReturnType<typeof createTurnRunBody> {
+  const { deps, plugins, counters, spec } = input;
+  return createTurnRunBody({
+    session: input.session,
+    runId: spec.runId,
+    modelName: input.modelName,
+    prompt: spec.prompt,
+    sandboxMode: input.sandboxMode,
+    env: input.env,
+    pluginTools: plugins.tools,
+    pluginExperts: plugins.experts,
+    /*
+     * 提示词标志。目录那一半在 `openWorkspaceAt` 里给——两者同进同出，
+     * 只给目录的话 `UNKNOWN_FLAG` 会把整份系统提示词打死。
+     */
+    pluginPromptFlags: plugins.promptFlags,
+    requiredEnforcement: input.requiredEnforcement,
+    maxTurns: spec.maxTurns,
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+    ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
+    observeRun: (phase, run) => {
+      if (phase === 'opened') {
+        counters.runsOpened += 1;
+        return;
+      }
+      // **只认真的释放**：`disposed` 为假说明 `dispose()` 没被调到，
+      // 这时候把它记成已释放，这份账就成了一句自我安慰。
+      counters.runsReleased += run.disposed ? 1 : 0;
+    },
+  });
+}
+
+export async function openReplSession(
+  deps: ReplSessionDeps,
+): Promise<ReplSessionWithPluginCommands> {
   const env: EnvTable = deps.env;
   const config = await loadSettings(env, { homedir: deps.homedir });
   const now = deps.now ?? Date.now;
@@ -135,10 +300,11 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
     sessionsOpened: 0,
     workspacesOpened: 0,
   };
-
   let workspaceId = config.workspaceId;
-  let workspace = await openWorkspaceAt(runtime, config.userId, workspaceId, true);
+  const openWorkspaceAt = workspaceOpenerOf(runtime, config.userId, plugins.promptDirectories);
+  let workspace = await openWorkspaceAt(workspaceId, true);
   counters.workspacesOpened += 1;
+  const pluginCommands = await pluginCommandsFor(plugins, workspace);
   let session: SessionContext = openSession(workspace, deps.sessionId ?? `session-${now()}`);
   counters.sessionsOpened += 1;
   let modelName = config.endpoint?.model ?? '';
@@ -153,6 +319,7 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
   };
 
   return {
+    pluginCommands,
     get sessionId(): string {
       return session.sessionId;
     },
@@ -172,28 +339,17 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
         server: pair.server,
         runId: spec.runId,
         ...(deps.now === undefined ? {} : { now: deps.now }),
-        body: createTurnRunBody({
-          session,
-          runId: spec.runId,
-          modelName,
-          prompt: spec.prompt,
-          sandboxMode: config.sandboxMode,
+        // `session` 与 `modelName` 在这一刻取值，不交给闭包捕获：理由见 `turnRunBodyOf`。
+        body: turnRunBodyOf({
+          deps,
           env,
-          pluginTools: plugins.tools,
-          pluginExperts: plugins.experts,
+          sandboxMode: config.sandboxMode,
           requiredEnforcement: config.requiredEnforcement,
-          maxTurns: spec.maxTurns,
-          ...(deps.now === undefined ? {} : { now: deps.now }),
-          ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
-          observeRun: (phase, run) => {
-            if (phase === 'opened') {
-              counters.runsOpened += 1;
-              return;
-            }
-            // **只认真的释放**：`disposed` 为假说明 `dispose()` 没被调到，
-            // 这时候把它记成已释放，这份账就成了一句自我安慰。
-            counters.runsReleased += run.disposed ? 1 : 0;
-          },
+          plugins,
+          counters,
+          session,
+          modelName,
+          spec,
         }),
       });
       return Promise.resolve({ client: pair.client, finished });
@@ -209,7 +365,7 @@ export async function openReplSession(deps: ReplSessionDeps): Promise<ReplSessio
     async useWorkspace(next: string): Promise<void> {
       // **必须先确认它存在**：允许切到一个不存在的 id，等于把一次拼写错误
       // 存成持久的默认值（与 `topos ws use` 同一条规矩）。
-      const opened = await openWorkspaceAt(runtime, config.userId, next, false);
+      const opened = await openWorkspaceAt(next, false);
       await runtime.docs.write(SELECTION_DOC_KEY, JSON.stringify({ workspaceId: next }));
       session.dispose();
       workspace.dispose();

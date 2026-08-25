@@ -26,7 +26,7 @@ alwaysApply: false
 Windows 的 exe 不是自包含的。三样必须平铺在同一层：
 
 ```
-Topos.exe        主程序（可改名）
+GoodJob.exe        主程序（可改名）
 topos-host.exe   改名后的 node.exe（运行时），名字写死在 bundled_node_name()，不许改
 sidecar/         资源，Windows 上 resource_dir 就是 exe 所在目录
 ```

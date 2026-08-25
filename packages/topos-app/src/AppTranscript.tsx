@@ -22,6 +22,7 @@ import { RequestCard } from './RequestCard.js';
 import { TaskListCard } from './TaskListCard.js';
 import { TeamBoard } from './TeamBoard.js';
 import {
+  dispatchToolIds,
   groupMembers,
   groupTasks,
   isDurationOnly,
@@ -40,6 +41,7 @@ import {
   type TranscriptState,
 } from './transcript-model.js';
 import styles from './app-transcript.module.css';
+import { BRAND_NAME } from './brand.js';
 
 /**
  * 一屏最多渲染多少行。
@@ -191,7 +193,12 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
     >
-      <div className={styles.userBubble}>
+      {/*
+       * **`data-selectable` 是这条气泡能被划选复制的唯一原因。** 桌面壳把整页
+       * `user-select: none`（`native-chrome.css`），只在这个属性圈住的地方放开——
+       * 用户自己打的这几句话正是他最想原样复制走的内容之一。
+       */}
+      <div className={styles.userBubble} data-selectable>
         <UserMessage
           text={row.text ?? row.preview ?? ''}
           {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
@@ -231,7 +238,7 @@ function AssistantTurn(props: {
         </span>
         <div className={styles.meta}>
           <span className={styles.name} data-assistant-name="true">
-            Topos
+            {BRAND_NAME}
           </span>
           <div className={styles.statusLine} data-assistant-status-line="true">
             <span className={styles.status} data-assistant-status={props.phase}>
@@ -296,10 +303,18 @@ function assistantSurface(
   },
 ): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
-  const nested = nestedRequestIds(rows);
-  const requests = rows.filter((row) => row.kind === 'request');
+  /*
+   * **派出成功的那张工具卡先撤下来**，子代理卡接手说这件事（`dispatchToolIds`）。
+   *
+   * 撤在算 `nested` 之前：那一步要的是"宿主行真的在屏幕上"，拿撤掉之前的行去算，
+   * 挂在它上面的审批会被判成有落点、随后连同宿主一起消失。
+   */
+  const dispatched = dispatchToolIds(rows);
+  const kept = rows.filter((row) => !dispatched.has(row.id));
+  const nested = nestedRequestIds(kept);
+  const requests = kept.filter((row) => row.kind === 'request');
   const nodes: ReactNode[] = [];
-  const shown = rows.filter((row) => !nested.has(row.id) && !isDurationOnly(row));
+  const shown = kept.filter((row) => !nested.has(row.id) && !isDurationOnly(row));
   for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
     if (Array.isArray(entry)) {
       nodes.push(groupNode(entry as readonly GuiRow[], view.board));
@@ -426,6 +441,8 @@ function NoticeRow(props: { row: GuiRow }) {
     'data-notice-code': props.row.name,
     'data-notice-level': props.row.status,
     'data-notice-count': String(repeats),
+    // 排障时码比文案有用（下面 Alert 那支自己的注释这么说）：码得抄得走，桌面壳整页禁选。
+    'data-selectable': true,
     /*
      * **占一块还是占一行**，用我们自己的词说出来。
      *
@@ -485,6 +502,7 @@ function AssistantText(props: { row: GuiRow }) {
       data-frozen={String(row.frozen)}
       data-preview={row.preview}
       data-md="true"
+      data-selectable
       data-stream={live ? 'live' : 'static'}
     >
       <MarkdownBody text={row.text ?? ''} live={live} animating={live && Boolean(row.text)} />

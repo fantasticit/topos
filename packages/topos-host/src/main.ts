@@ -1,12 +1,36 @@
-import { resolve } from 'node:path';
+import path, { resolve } from 'node:path';
 
 import { readBootstrap, type BootstrapDeps } from '@topos/core';
 import { readDesktopConfig } from './desktop-config.js';
 
+import { createAutomationDispatch } from './automation/dispatch.js';
+import { startScheduleLoop, type ScheduleTimerSeam } from './automation/loop.js';
+import { startRunOutcomeWatcher } from './automation/outcome.js';
+import { automationStoreFor, provideAutomationScheduler } from './automation/wiring.js';
+import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
+import { removeDaemonEndpoint } from './daemon-endpoint.js';
+import { HostError } from './errors.js';
+import {
+  acquireSingleInstance,
+  singleInstanceBusyMessage,
+  type SingleInstanceHeld,
+} from './single-instance.js';
+import {
+  automationSchedulerProbeFrom,
+  captureStderr,
+  createRotatingLog,
+  readHealth,
+  startHeartbeat,
+  supervisionFromArgv,
+  type HeartbeatController,
+  type RotatingLog,
+  type StderrLike,
+} from './health/index.js';
 import { ToposHost } from './host.js';
 import { confirmKernelPlugin } from './kernel-trust.js';
-import { sidecarHello, startListening, type ListeningHost } from './listen.js';
-import { parentPidOf, watchParent } from './parent-watchdog.js';
+import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
+import { outliveParent } from './parent-watchdog.js';
+import { sweepStaleTemporaries } from './stale-temp.js';
 import { mintToken } from './token.js';
 import { DEFAULT_USER_ID } from './types.js';
 
@@ -103,6 +127,13 @@ const shuttingDown = new WeakMap<object, Promise<void>>();
 export async function shutdownHost(parts: {
   readonly host: Pick<ToposHost, 'releaseSessionLocks' | 'dispose'>;
   readonly listening: Pick<ListeningHost, 'close'>;
+  /**
+   * 心跳停表。**必须排在释放会话锁之后**，理由见下面实现处那段。
+   * 不给即没有——命令行与用例这一路上没有后台服务这回事。
+   */
+  readonly heartbeat?: Pick<HeartbeatController, 'stop'> | undefined;
+  /** 把盘上那份端点记录带走。同样不给即没有。 */
+  readonly endpoint?: (() => Promise<void>) | undefined;
 }): Promise<void> {
   const started = shuttingDown.get(parts.host);
   if (started !== undefined) {
@@ -111,7 +142,22 @@ export async function shutdownHost(parts: {
   const running = (async () => {
     await parts.listening.close();
     await parts.host.releaseSessionLocks();
+    /*
+     * **心跳停在还锁之后。**
+     *
+     * 停表会把心跳文件删掉，而"没有心跳文件"这句话的意思是"它没在跑"
+     * （`health/verdict.ts` 的 `absent` 一档）。排在还锁之前的话，那段窗口里读方看到的
+     * 是一个已经不在的服务、**却仍然握着一把 pid 活着的会话锁**——那正是
+     * `parent-watchdog.ts` 里那个最难查的孤儿形态换了个主语，且这一次是我们自己造的。
+     */
+    parts.heartbeat?.stop();
     parts.host.dispose();
+    /*
+     * 端点记录排在最后：删文件是可能抛的动作（权限、IO），而任何可能抛的东西都不许
+     * 排在还锁前面——还不掉的锁会冒充"上次崩了"。删不掉也不至于把客户端引到一个死端口，
+     * 那份记录自己带着"写它的进程还在不在"这条陈旧判定。
+     */
+    await parts.endpoint?.();
   })();
   shuttingDown.set(parts.host, running);
   return running;
@@ -148,9 +194,9 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
  *
  * ## 为什么注入的不是"弹个窗等用户答"
  *
- * 这个进程起来的那一刻**一个客户端都还没连上**（壳刚 spawn 完它，webview 还没
- * 开始加载），此刻没有人可问；而阻塞着等第一个客户端会把启动挂在一个可能永远
- * 不发生的事件上——壳正在等下面那行 `sidecarHello` 拿端口。
+ * 这个进程起来的那一刻**一个客户端都还没连上**——daemon 化之后这一条只会更强：
+ * 开机自启那一路上，它起来时用户可能连应用都没打开。此刻没有人可问；而阻塞着等
+ * 第一个客户端会把启动挂在一个**可能永远不发生**的事件上。
  *
  * 于是这条通道是「**兑现一次已经点过的头**」：用户在插件页上按下批准之后，
  * `plugin.kernel.approve` 记下"哪个 id、哪一份摘要"并当场再装一轮，装配走到授信闸
@@ -172,31 +218,451 @@ export function createDesktopHost(target: StartupTarget): ToposHost {
   return host;
 }
 
-export async function startFromArgv(argv: readonly string[]): Promise<void> {
-  const target = resolveStartup(argv, process.env);
-  const host = createDesktopHost(target);
-  const token = mintToken();
-  const listening = await startListening({ host, token });
-  process.stdout.write(sidecarHello(listening));
-  /*
-   * **壳没了就自己收场。** 壳正常退出会 `kill_sidecar`，但它被 `SIGKILL`、被系统
-   * 杀掉、或自己崩了的时候那条路一步都走不到——本进程会变成孤儿：没人管，却仍然
-   * 听着端口、握着会话锁。而那些锁的 pid 是**活的**，下一个实例的存活性判定救不了
-   * 它（那条判定防的是死持有者），用户看到的是「会话 X 不存在」。
-   *
-   * 只在壳显式传了 `--parent-pid` 时装：手工从终端起的那份不该跟着 shell 一起死。
+/**
+ * 排障日志的落点。**在数据根之下**——用户备份数据根时它跟着走，而系统临时目录
+ * 会在重启时被清掉，恰好清掉的是"上一次它是怎么没的"。
+ */
+export function daemonLogPath(home: string): string {
+  return path.join(home, 'logs', 'daemon.log');
+}
+
+/**
+ * 心跳文件的落点。与端点记录（`daemon.json`）并列在数据根的根上，因为**读它的人不是
+ * 本进程**：`topos daemon status` 与桌面端的探针都得在只知道数据根的前提下找到它。
+ *
+ * **已知欠账**：它不在 `CRITICAL_DIRS` / `CRITICAL_FILES` 上，也就是说模型改得动它
+ * （与 `capabilities/disabled.json`、`locks/sessions/*.json` 同一个既有口子）。
+ * 改掉它换不到权限，但换得到一句假的状态——"后台服务运行正常"。堵它要动
+ * `@topos/core` 的那两份清单，不在本块范围里。
+ */
+export function daemonHeartbeatPath(home: string): string {
+  return path.join(home, 'daemon-health.json');
+}
+
+/**
+ * 调度主循环多久推进一次。
+ *
+ * **这个数的主人是 §5**（「每个 tick 按墙钟重新判」那条主循环），本块只是把它写进心跳
+ * 记录里供读方判陈旧——`health/record.ts` 明写"两个间隔也写进记录"，为的是升级期间
+ * 新壳读旧 daemon 的心跳时不必自己存一份常量。§5 落地时把值挪过去，这里跟着引。
+ */
+export const DAEMON_SCHEDULE_TICK_MS = 30_000;
+
+export interface DaemonOptions {
+  /** 落哪个数据根、哪个用户目录。不给就按 `resolveStartup` 的优先级解析。 */
+  readonly target?: StartupTarget | undefined;
+  readonly argv?: readonly string[] | undefined;
+  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
+  /** 墙钟。注入，心跳与健康判据共用同一份读数。 */
+  readonly now?: (() => number) | undefined;
+  readonly beatIntervalMs?: number | undefined;
+  readonly scheduleIntervalMs?: number | undefined;
+  /**
+   * 调度主循环的起搏器。**注入只为用例**——固定墙钟 sleep 在本仓不算等待，而这一块
+   * 全部的语义都在"第几拍发生了什么"上（与 `HeartbeatTimerSeam` 同一条理由）。
    */
+  readonly scheduleTimer?: ScheduleTimerSeam | undefined;
+  /** 排障日志。不给就在 {@link daemonLogPath} 上开一份轮转的。 */
+  readonly log?: RotatingLog | undefined;
+  /**
+   * 被接管的那条 stderr。注入只为用例——不许让用例去劫持进程真正的 stderr。
+   *
+   * 就绪通知也走它（见 `daemonReadyLine` 的落点），因此**只有这一条注入口**：
+   * 两条各注一个，用例就得同时盯两处，而其中一处漏了不会有任何一处报错。
+   */
+  readonly stderr?: StderrLike | undefined;
+}
+
+export interface DaemonHandle {
+  readonly host: ToposHost;
+  readonly listening: ListeningHost;
+  readonly heartbeat: HeartbeatController;
+  /*
+   * **这里从前挂着一个 `markScheduled()` 转发，已经收掉。**
+   *
+   * 真正的 Wire 在 `startDaemon()` 里（调度主循环的 `onRoundComplete`）。留在句柄上的
+   * 那个同名转发唯一的调用者是一条用例，而隔壁 `test/automation/loop-wire.test.ts`
+   * 的文件头明写「本文件的断言一律不许自己调 `daemon.markScheduled()`：那正是被冒充掉
+   * 的那一步」——**一个生产类型上挂着一个专供"冒充产线"的口子，而另一份用例在文档里
+   * 禁止用它**。要驱动心跳的那一格，用例走 `handle.heartbeat.markScheduled()`：
+   * 那是心跳自己的方法，读起来就知道这一步是用例替产线做的。
+   */
+  /** 收场。幂等。 */
+  stop(): Promise<void>;
+}
+
+/**
+ * **把后台服务装起来**：日志 → 不随父进程退出 → 宿主 → 监听 → 引导凭据 → 心跳 → 探针。
+ *
+ * 这七步的先后一条都不是随手排的，各自的理由写在下面各步上。抽成一个不碰信号、不碰
+ * stdin、不调 `process.exit` 的函数，是为了让这七步**测得出来**——`startFromArgv`
+ * 里剩下的那点东西全是进程级副作用，那种代码在用例里只会互相打架。
+ */
+export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHandle> {
+  const argv = options.argv ?? [];
+  const target = options.target ?? resolveStartup(argv, options.env ?? process.env);
+  /*
+   * **第一步就是日志。**
+   *
+   * 壳不再 spawn 它之后，`forward_stderr` → `sidecar.log` 那条线整根断掉，而断掉之后
+   * 没有任何一处会说（写 stderr 这个动作本身永远不报错）。丢的东西逐条数得出来，
+   * 且全是排障时仅剩的线索：强制接管留痕、交还锁失败、**已 listening 之后的监听出错**
+   * ——最后那条是"服务停了、进程还活着"，界面永远停在"连接中"。
+   *
+   * 排在建宿主之前，是因为起不来的那一段（插件装配失败、端口绑不上）同样要有落点。
+   */
+  const log = options.log ?? createRotatingLog({ path: daemonLogPath(target.home) });
+  const stderr = options.stderr ?? process.stderr;
+  const stopCapture = captureStderr({ log, stream: stderr });
+  /*
+   * **收场阶梯。** 装配每往前一步就把它的撤销压进来，出岔子时倒着全跑一遍。
+   *
+   * 从前这里只有一个 `try` 包着 `startListening` 那一行，而它**之后**还有四步
+   * （`arm()`、心跳、探针、调度循环）一个清理路径都没有。`startDaemon` 是转出去的
+   * 公开 API（`topos daemon start` 在同一进程里调它），那条路上抛出去会留下：锁没还、
+   * HTTP 面还在监听、宿主没 dispose、`process.stderr` 被 `captureStderr` 永久劫持、
+   * 轮转日志没关——**而下一次启动会撞上一把没有主人的锁**。
+   */
+  const unwind = createUnwind();
+  const stopLogging = (): void => {
+    stopCapture();
+    log.close();
+  };
+  unwind.push(stopLogging);
+  /*
+   * **第二步是抢单实例锁，排在这个进程往盘上写第一个字节之前。**（§1.2）
+   *
+   * 顺序是这一整块的要害。`arm()` 那次落盘走 `writeDaemonEndpoint` → `writeFileAtomic`，
+   * 而那条路是**无条件覆盖**（`DocStore` 自己也明写「后写胜」）——它保证的是"读不到
+   * 半截"，不是"只有一个写者能赢"。取锁排在写记录之后的话，输的那个**在发现自己输了
+   * 之前就已经把赢家的记录盖掉了**：盘上留着一个死端口和一份没有主人的引导凭据，
+   * 壳照着它连过去必然失败，而先起的那个仍握着会话锁、仍在执行定时任务、仍在消耗配额，
+   * 却没有任何一处看得见它。**互斥必须发生在第一次落盘之前，不是落盘的时候。**
+   *
+   * 排在日志之后，是因为抢不到这件事本身要有落点：那一行是事后唯一说得出
+   * "它为什么没起来"的东西。
+   */
+  const lock = await holdSingleInstance(target.home, stderr, () => unwind.run());
+  /*
+   * **第三步：扫掉上一次没写完的原子写留下的中间文件。**
+   *
+   * 排在抢到锁之后、本进程往盘上写第一个字节之前：锁在手才说明此刻没有第二个后台
+   * 服务，还留着的中间文件按定义都没有主人；抢锁之前扫就是在删别人正在写的那个。
+   * 整段理由（连同那两个文件里躺着完整引导凭据这件事）写在 `stale-temp.ts` 的文件头。
+   */
+  const swept = await sweepStaleTemporaries(target.home);
+  if (swept.length > 0) {
+    stderr.write(
+      `[topos-host] 清理了 ${String(swept.length)} 个上次未写完的中间文件——` +
+        '说明上一次后台服务不是正常退出的。\n',
+    );
+  }
+  // **锁也得还**：不还的话这个数据根下一次启动会撞上一把没有主人的锁，
+  // 而它的持有者已经不在了——那正是端口这条路唯一不该出现的形态。
+  unwind.push(() => lock.release());
+  /*
+   * **壳退出时本进程必须活下来**（§2.2）。理由与它挡住的那两条死法写在
+   * `parent-watchdog.ts` 的文件头上。这一步不依赖任何别的东西，越早越好。
+   */
+  const restoreRoot = outliveParent(argv);
+  unwind.push(restoreRoot);
+  const host = createDesktopHost(target);
+  unwind.push(() => {
+    host.dispose();
+  });
+  try {
+    return await wireDaemon({
+      options,
+      target,
+      argv,
+      host,
+      lock,
+      restoreRoot,
+      stderr,
+      unwind,
+      stopLogging,
+    });
+  } catch (error: unknown) {
+    await unwind.run();
+    throw error;
+  }
+}
+
+/** 装配到一半出岔子时要倒着做的那些。 */
+type UnwindStep = () => void | Promise<void>;
+
+interface Unwind {
+  push(step: UnwindStep): void;
+  /**
+   * 倒着跑一遍，**每一步各自兜住**：清理路上一步失败不许挡住后面那些。
+   *
+   * 幂等：跑过一次之后阶梯就空了，再调是空操作（`holdSingleInstance` 抢不到锁时会
+   * 调它一次，而那条路随后就抛出去了）。
+   */
+  run(): Promise<void>;
+}
+
+function createUnwind(): Unwind {
+  const steps: UnwindStep[] = [];
+  return {
+    push: (step) => steps.push(step),
+    run: async () => {
+      for (const step of steps.splice(0).reverse()) {
+        try {
+          await step();
+        } catch {
+          // 清理路上没有第二个人接手：吞掉这一步，继续往下拆。
+        }
+      }
+    },
+  };
+}
+
+interface WiringParts {
+  readonly options: DaemonOptions;
+  readonly target: StartupTarget;
+  readonly argv: readonly string[];
+  readonly host: ToposHost;
+  readonly lock: SingleInstanceHeld;
+  readonly restoreRoot: () => void;
+  readonly stderr: StderrLike;
+  readonly unwind: Unwind;
+  /** 阶梯最底下那一步：撤销 stderr 接管并关掉轮转日志。**收场时最后一个跑。** */
+  readonly stopLogging: () => void;
+}
+
+/**
+ * 监听 → 引导凭据 → 就绪通知 → 心跳 → 探针 → 结局盯梢 → 调度循环。
+ *
+ * **每一步都把自己的撤销压进阶梯**：这一段里任何一处抛出去，调用方会倒着拆干净。
+ */
+async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
+  const { options, target, argv, host, lock, restoreRoot, stderr, unwind } = parts;
+  const now = options.now ?? Date.now;
+  const token = mintToken();
+  /*
+   * **取值函数先给出去，账本等端口绑定完才造得出来。** 账本要把端口写进盘上那份记录，
+   * 而端口是 `startListening` 返回的；传实例就得先绑端口、再造账本、再回头塞进来，
+   * 而"塞进来"之前服务器已经在收连接了。
+   */
+  const holder: { book?: BootstrapBook } = {};
+  const listening: ListeningHost = await startListening({
+    host,
+    token,
+    bootstrap: () => holder.book,
+  });
+  unwind.push(() => listening.close());
+  /*
+   * **arm() 排在就绪通知之前。** `arm()` 落地之前盘上那份记录里没有可兑的凭据，
+   * 而壳看到就绪通知的下一件事就是去读它。顺序写反的现象是壳第一次连接必然失败，
+   * 且失败的样子与"被抢先兑走"一模一样——把整条一次性凭据裁决买到的那次真警报，
+   * 变成一条每次启动都响的假警报。
+   */
+  const book = createBootstrapBook({
+    home: target.home,
+    address: listening.address,
+    port: listening.port,
+    sessionCredential: token,
+    /*
+     * **落盘失败在这里出去，而不是变成一个无人处理的 rejection。**
+     *
+     * 那本账的三个方法全是被 `void book.xxx()` 调的（`listen.ts` 的握手回调与一条
+     * socket 的 `'close'` 监听器），没有一处接得住。写满盘的用户关一次窗口就足以
+     * 让后台服务当场死掉——而"关掉应用之后定时任务继续跑"正是这一整块存在的理由。
+     *
+     * 写**注入的**那条 stderr，不是 `process.stderr`：注入的这条已经被
+     * `captureStderr` 接进排障日志，而用例看得见它。
+     */
+    onError: (error: unknown) => {
+      stderr.write(`[topos-host] 接入凭证落盘失败：${String(error)}\n`);
+    },
+  });
+  holder.book = book;
+  // 起不来时把盘上那份记录带走：留一份指着死端口、还带着可兑凭据的记录，
+  // 下一个客户端会照着它连过去，而那个端口上没有任何人。
+  unwind.push(() => removeDaemonEndpoint(target.home));
+  await book.arm();
+  /*
+   * **就绪通知走 stderr，stdout 上一个字节都不写。**
+   *
+   * 从前那一行（`sidecarHello`）把控制面的长期令牌打到 stdout，前提是"壳 spawn 了它"。
+   * 壳不再 spawn 之后 stdout 的去处由平台决定——launchd / systemd 把它重定向进一份
+   * 没人管权限、也没人轮转的日志文件。凭证因此改走盘上那份 0600 的一次性引导凭据。
+   *
+   * 而**剩下这行不带凭证的通知也不留在 stdout 上**：壳那边已经把子进程的 stdout 接到了
+   * `Stdio::null()`（发现机制统一走 `daemon.json`，一条路比两条路可信），也就是说
+   * 打在 stdout 上的东西今天一个读者都没有。走 stderr 它就落进本进程自己那份轮转日志，
+   * 排障时"它到底起到哪一步了"有据可查。
+   *
+   * **它排在 `arm()` 之后**：这一行的意思是"可以来连了"，而 `arm()` 落地之前盘上那份
+   * 记录里没有可兑的凭据。顺序写反的现象是第一次连接必然失败，且失败的样子与
+   * "被抢先兑走"一模一样——把整条一次性凭据裁决买到的那次真警报，变成每次启动都响的假警报。
+   */
+  stderr.write(daemonReadyLine(listening));
+  /*
+   * 心跳起在**取到单实例锁之后**（清单上写的就是这个）。
+   *
+   * 这一条从前是句空话：那时没有任何互斥，离它最近的一件事只是"服务端口绑成功"，
+   * 而那个端口是 0——内核每次给一个新的，绑成功不构成任何排他性。现在锁在
+   * `holdSingleInstance` 那一行真的拿到了，这句话才成立：心跳记录说"它在运行"，
+   * 而"它"只可能有一个。
+   */
+  const heartbeat = startHeartbeat({
+    path: daemonHeartbeatPath(target.home),
+    pid: process.pid,
+    /*
+     * **写方永远不写 `unknown`**——那一档只属于读方（心跳读不出来时，监管方式同样
+     * 无从谈起）。`supervisionFromArgv` 今天只答两档，但它的返回类型是宽的那一个；
+     * 这里收窄一次而不是断言，是因为断言会在那个函数将来真的答出 `unknown` 时，
+     * 静默写出一份读方判不出监管方式的心跳。
+     */
+    supervision: supervisionFromArgv(argv) === 'platform' ? 'platform' : 'on-demand',
+    now,
+    scheduleIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
+    ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
+    /*
+     * **写注入的那条 stderr，不是 `process.stderr`。** 同一个函数里另外四处写的都是
+     * 注入的那条；这一处漏了的后果是心跳落盘失败**用例看不见**，也不进轮转日志——
+     * 而"心跳写不下去"恰恰是排障时最想知道的那类事实之一。
+     */
+    onError: (error: unknown) => {
+      stderr.write(`[topos-host] 心跳落盘失败：${String(error)}\n`);
+    },
+  });
+  unwind.push(() => {
+    heartbeat.stop();
+  });
+  /*
+   * 探针：把健康判据接到「定时任务」那一侧。**`automation/wiring.ts` 一个字节都不用改**
+   * ——那一层照 `preview.seam` 的样板写成了"缺省一个都不接、不接的结果是明确的降级"，
+   * 于是接上它就是这里一行。
+   */
+  const revokeProbe = provideAutomationScheduler(
+    host,
+    automationSchedulerProbeFrom(() =>
+      readHealth({ path: daemonHeartbeatPath(target.home), nowEpochMs: now() }),
+    ),
+  );
+  unwind.push(revokeProbe);
+  /*
+   * **调度主循环。这里就是本块的 Wire。**
+   *
+   * 在这一行之前，`evaluateSchedule()` 唯一的生产调用者是 `automation-rpc.ts`，而那里
+   * 只取 `next` 给界面显示"下次运行时间"；`markScheduled()` 全仓零生产调用者。于是
+   * 后台服务起来 `3 × DAEMON_SCHEDULE_TICK_MS` 之后必然、且永久地把自己报成
+   * `schedule-stale`——一条对不上真实原因的指引（它叫用户重开应用，而重开改变不了
+   * 任何事，因为压根没有东西在推进调度）。
+   *
+   * **起在探针之后**：探针读的是心跳文件，而循环要往那份记录里推进
+   * `lastScheduledEpochMs`。顺序反过来不会出错，但读起来像是探针依赖循环，而事实相反。
+   */
+  const automation = automationStoreFor(host);
+  /*
+   * **运行结局的回写。**
+   *
+   * 没有它的话运行记录最多停在 `claimed`（"已提交"），`succeeded` 这一档在生产路径上
+   * 零写入者——「运行记录」那一页永远只显示"已交付"，一条连着一周每次都失败的任务
+   * 与一条每次都成功的任务在界面上长得一模一样。
+   */
+  const outcomes = startRunOutcomeWatcher({
+    subscribe: (listener) => host.onEnvelope(listener),
+    store: automation,
+    onError: (error: unknown) => {
+      stderr.write(`[topos-host] 定时任务结局落盘失败：${String(error)}\n`);
+    },
+  });
+  const loop = startScheduleLoop({
+    store: automation,
+    now,
+    dispatch: createAutomationDispatch(host, outcomes),
+    tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
+    ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
+    onRoundComplete: () => {
+      heartbeat.markScheduled();
+    },
+    onError: (error: unknown) => {
+      stderr.write(`[topos-host] 定时任务调度出错：${String(error)}\n`);
+    },
+  });
+  return {
+    host,
+    listening,
+    heartbeat,
+    stop: async () => {
+      /*
+       * **循环先停，排在关监听之前。** 它是唯一一个会在收场过程中**主动发起新运行**
+       * 的东西；留着它转，一次刚好落在这段窗口里的触发会在会话锁已经交还之后重新取
+       * 一把，而进程随即退出——那把锁就留在盘上，冒充"上次崩了"。这与
+       * `shutdownHost` 里"先关监听再还锁"是同一条理由，只不过换了个发起方。
+       *
+       * **停表不够，还要等在飞的落地。** `stop()` 只置停表位，对已经在跑的那一轮和
+       * 已经交出去的 dispatch 没有任何约束（后者刻意不被 await）。实测过：一次干净的
+       * `stop()` 之后盘上躺着一把 pid 已死的会话锁，正常关机与崩溃在盘上长得一模一样
+       * ——恰好毁掉 `shutdownHost` 那段注释里说的唯一线索。`quiesce()` 自带超时，
+       * 等不完也照常往下走：`SIGTERM` 之后不退出的进程比一把残留的锁坏得多。
+       */
+      loop.stop();
+      await loop.quiesce();
+      /*
+       * **封账排在关监听之前。**
+       *
+       * `listening.close()` 里 `socket.destroy()` 是同步发起的，`'close'` 却是异步
+       * emit 的——于是 `clientClosed()` 会在关监听**之后**才被调到，`mint()` 往盘上写
+       * 一份崭新的、可兑的引导凭据，与 `removeDaemonEndpoint()` 抢同一个文件名。
+       * 实测：壳连着时收场之后 `readDaemonEndpoint()` 读回 `live`——一份指向已关端口的
+       * 可兑凭据。封账之后那些迟到的 `'close'` 落到一本封了的账上，什么都不做。
+       */
+      await book.seal();
+      // 盯梢跟着循环一起停：它订阅着宿主的信封，留着就是一条指向已拆宿主的引用。
+      outcomes.stop();
+      await shutdownHost({
+        host,
+        listening,
+        heartbeat,
+        endpoint: () => removeDaemonEndpoint(target.home),
+      });
+      revokeProbe();
+      restoreRoot();
+      /*
+       * **锁最后还，一步都不许提前。**
+       *
+       * 还得早了，下一个实例会在本进程还没收完的那段窗口里起来：那时会话锁还没交还、
+       * 端点记录还没删、心跳文件还在，而它会照着"上一次崩了"去接管——把一次正常重启
+       * 伪装成一次崩溃恢复，恰好毁掉 `shutdownHost` 那段注释里说的唯一线索。
+       *
+       * `SIGKILL` 走不到这一行，**而那正好不需要处理**：进程一没内核就把端口收回去，
+       * 盘上没有任何东西留给下一个人去判定。这是选端口而不是锁文件买到的全部东西。
+       */
+      await lock.release();
+      parts.stopLogging();
+    },
+  };
+}
+
+/**
+ * 进程入口：装好后台服务，再把**只有真进程才有**的那几样接上——关停行、两个信号、
+ * `process.exit`。
+ *
+ * **这里刻意不做任何判断**。所有判断都在 `startDaemon` 里，因为这一层测不了：
+ * 它装信号处理器、劫持 stdin、并且以调 `process.exit` 收尾。
+ */
+export async function startFromArgv(argv: readonly string[]): Promise<void> {
+  const daemon = await startDaemon({ argv, env: process.env });
   /*
    * 收场只有一条实现：**幂等 + 一定接住异常**。
    *
-   * 三条路会触发它（壳没了、信号、壳发来的关停行），而它们此前各自
+   * 三条路会触发它（关停行、`SIGTERM`、`SIGINT`），而它们此前各自
    * `void shutdownHost(...).then(exit)`——第二次调用时 `server.close()` 带
    * `ERR_SERVER_NOT_RUNNING` 回来，变成一个无人处理的 rejection，进程以非零码死掉，
    * 日志看起来像一次崩溃。
+   *
+   * **`SIGHUP` 不在这张表上**：它现在归 `outliveParent()` 管，而那一位的处置是
+   * "什么都不做"——起它的那个会话没了不是关停请求。
    */
   const stop = (why: string): void => {
     process.stderr.write(`[topos-host] ${why}，本进程收场。\n`);
-    void shutdownHost({ host, listening })
+    void daemon
+      .stop()
       .catch((error: unknown) => {
         process.stderr.write(`[topos-host] 收场时出错：${String(error)}\n`);
       })
@@ -205,21 +671,16 @@ export async function startFromArgv(argv: readonly string[]): Promise<void> {
       });
   };
   /*
-   * **壳的关停走 stdin 那条**：`Child::kill()` 在两个平台上都不可捕获，
-   * 于是信号处理器在打包应用里是死代码——每一次正常关窗都变成"上次崩了"。
+   * **一行 `shutdown` 那条通道留着，但它的主人换了。**
+   *
+   * 从前它是壳唯一能用的关停方式（`Child::kill()` 在两个平台上都不可捕获，于是信号
+   * 处理器在打包应用里是死代码）。壳不再 spawn 之后这条路的对端多半没有了；留着是因为
+   * 按需拉起（§6.3）那条路上壳仍然是父进程，而 `topos daemon stop`（§1.4）也需要一条
+   * 两个平台一样的关停通道——Windows 上没有可捕获的 `SIGTERM`。
    */
   watchShutdownLine(process.stdin, () => {
-    stop('壳要求关停');
+    stop('收到关停请求');
   });
-  const parentPid = parentPidOf(argv);
-  if (parentPid !== undefined) {
-    watchParent({
-      pid: parentPid,
-      onGone: () => {
-        stop('壳进程没了');
-      },
-    });
-  }
   /*
    * **两个信号都接**。此前只接 `SIGTERM`，而开发期最常见的收场方式是 Ctrl-C，
    * 走的是 `SIGINT`——于是每一次 `app dev` 重启都留下一把没还的锁。
@@ -229,6 +690,35 @@ export async function startFromArgv(argv: readonly string[]): Promise<void> {
       stop(`收到 ${signal}`);
     });
   }
+}
+
+/**
+ * 抢这个数据根的单实例锁；**抢不到就当场失败**。
+ *
+ * ## 抢不到不许静默退出
+ *
+ * 两处都要：写一行到 stderr（它已经被 `captureStderr` 接进排障日志，是事后唯一
+ * 说得出"它为什么没起来"的地方），**并且**抛。只写日志的话调用方会拿到一个
+ * "起来了"的返回值，而根本没有服务；只抛的话，由平台自启拉起的那一路上
+ * 一行痕都不留——那正是最需要它的一路。
+ *
+ * 抛的是 `HostError` 而不是裸 `Error`：`topos daemon start` 与桌面壳都要分得清
+ * "已经有一个在跑"（一次可预期的拒绝）与"起崩了"（一次故障），而它们分不了堆栈。
+ */
+async function holdSingleInstance(
+  home: string,
+  stderr: StderrLike,
+  cleanUp: () => void,
+): Promise<SingleInstanceHeld> {
+  const outcome = await acquireSingleInstance({ home });
+  if (outcome.ok) {
+    return outcome;
+  }
+  const message = singleInstanceBusyMessage(outcome);
+  stderr.write(`[topos-host] ${message}\n`);
+  // 日志得在抛之前收干净：这条路上没有别人会替它关。
+  cleanUp();
+  throw new HostError('DAEMON_ALREADY_RUNNING', message, { httpStatus: 409, rpcCode: -32003 });
 }
 
 function nonBlank(value: string | undefined): string | undefined {

@@ -30,7 +30,7 @@ describe('包骨架', () => {
     expect(manifest.type).toBe('module');
   });
 
-  it('导出五入口：运行时 . 、零依赖的 ./protocol 与 ./observability 、./deploy 、./rate-limit', () => {
+  it('导出六入口：运行时 . 、零依赖的 ./protocol / ./observability / ./plugin-commands 、./deploy 、./rate-limit', () => {
     expect(Object.keys(manifest.exports)).toContain('.');
     expect(Object.keys(manifest.exports)).toContain('./protocol');
     /*
@@ -39,6 +39,17 @@ describe('包骨架', () => {
      * 运行时（store 的本地实现、node 适配层）一起拖进浏览器。
      */
     expect(Object.keys(manifest.exports)).toContain('./observability');
+    /*
+     * `./plugin-commands` 与上面两个同类，但它存在的理由更具体：**它是为了消掉一份
+     * 镜像实现**。`{args}` 展开那四条边界（空参数、无占位符时追加、多处全替换、用
+     * `split`/`join` 以防参数里的 `$&` 被当替换语法）从前在桌面端各写了一份，分叉的
+     * 现象是同一条命令在两个宿主里展开成不同的文本，而没有任何一处会红。
+     *
+     * 它指的是 `plugin/commands.ts` **单个文件**，不是整个 `plugin/`：那个目录里的
+     * `loader.ts` / `trust.ts` 正是读盘的路，把它们带进 webview 正是这条裁决要防的事。
+     * 守这一点的是 `browser-safe-entries.test.ts` 的模块图闭包，不是这条。
+     */
+    expect(Object.keys(manifest.exports)).toContain('./plugin-commands');
     /*
      * `./deploy` 单开窄入口而不是从 `.` 转出，有两个理由：
      *  - 根入口的 `index.ts` 已经顶到 `max-lines` 的 500 行上限，加不进去；
@@ -62,7 +73,7 @@ describe('包骨架', () => {
     expect(Object.keys(manifest.exports)).toContain('./rate-limit');
   });
 
-  it.each(['.', './protocol', './observability', './deploy', './rate-limit'])(
+  it.each(['.', './protocol', './observability', './plugin-commands', './deploy', './rate-limit'])(
     '入口 %s 同时声明 types 与 import，且源文件存在',
     (entry) => {
       const target = manifest.exports[entry];

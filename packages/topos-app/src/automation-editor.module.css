@@ -1,0 +1,232 @@
+/*
+ * 定时任务编辑页。
+ *
+ * **一个颜色字面量都没有**：底、边框、正文、次级文字、告警一律走 tokens.css 的通道
+ * （`rules/frontend-theming.md`）。亮/暗两套因此自动成立——写死一个 `#666`
+ * 在暗色档下是"看得见但读不清"，而那种缺陷不会有人报障。
+ */
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 760px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.optional {
+  margin-left: 6px;
+  font-weight: 400;
+  color: hsl(var(--foreground) / 0.48);
+}
+
+.hint {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/* 一条当场的反馈。**它是告警而不是装饰**，因此走 --danger 那一档。 */
+.issue {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--danger));
+}
+
+/* 横向排的一组：时:分、日期区间那两格。窄屏下换行，不横向滚。 */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.rowItem {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+/*
+ * **收窄的是控件，不是那一整格。**
+ *
+ * 这个类从前挂在 `AutomationField` 上，而那一格里装着标题、控件、说明与反馈四样东西。
+ * 于是 120px 的上限连同底下那句说明一起夹住了：「宽限窗（秒）」那一句实测在 1440×900
+ * 下折成五行、右边留着四百多像素的空白，而这一页本身宽 760px。这不是"看着挤"，
+ * 是一段本该一行读完的说明被压成一条竖着的字带。
+ *
+ * 现在它挂在 `<Input>` 上，标题与说明照旧占满这一页的宽度。
+ */
+.narrow {
+  max-width: 120px;
+}
+
+/*
+ * 一格日期。日历比一串日期长一点（要放得下图标与"选择日期"这几个字），但同样
+ * **不许铺满整行**——一行里并排两格时，铺满的那一格会把它旁边那格挤成半格。
+ */
+.date {
+  width: 100%;
+  max-width: 220px;
+}
+
+/* 预批准的两档：每一档是一张卡，说明就在档位名下面。 */
+.modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.mode {
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.modeCurrent {
+  border-color: hsl(var(--accent) / 0.4);
+  background: hsl(var(--muted));
+}
+
+.modeDetail {
+  margin: 6px 0 0 24px;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.menu {
+  display: inline-flex;
+}
+
+/*
+ * 三个选择器共用的浮层锚点。**这一行就是定位上下文**，不是每个按钮各一个。
+ *
+ * ## 锚点必须有真实宽度
+ *
+ * `SkillPicker` 的面板写着 `width: min(360px, 100%)`，那个 `100%` 取的是**包含块**的
+ * 宽度。此前这一层套在按钮那个收缩宽度的 `<span>` 里、且自己没有宽度，于是包含块实测
+ * 为 0，`min(360px, 0)` 把面板压成一条 22px 的细条——文字全在，宽度没了，而没有任何
+ * 一处会报错。宽度写在这里，是因为"这一页给得起多宽"只有这一页知道。
+ *
+ * ## 两个方向、两种间距，是因为两个面板的定位归属不同
+ *
+ * `SkillPicker` 自己带 `position: absolute` 与 8px 的间距（`.float*`：锚点只给参照点，
+ * 高度为 0）；`SummonPicker` 是普通文档流里的一块（`.floatGap*`：间距由锚点自己让出来）。
+ * 两者合成一个类的话，其中一个必然贴着按钮或者多出一倍间距。
+ */
+.float {
+  position: absolute;
+  left: 0;
+  z-index: var(--z-overlay);
+  width: min(360px, 100%);
+}
+
+.floatDown {
+  top: 100%;
+}
+
+.floatUp {
+  bottom: 100%;
+}
+
+.floatGapDown {
+  top: calc(100% + 8px);
+}
+
+.floatGapUp {
+  bottom: calc(100% + 8px);
+}
+
+/*
+ * 面板收进这一侧真正剩下的空间里。
+ *
+ * **不这么收的后果不是"露出来一点"**：面板自带 `max-height: min(420px, 70vh)`，而正文区
+ * 是个 852px 高的滚动容器——按钮滚到中段时上下两侧各只剩约 400px，420px 的面板必然被
+ * 裁掉一截，且被裁掉的正是底部那排出口。`inherit` 让面板取到锚点上算好的那个像素值，
+ * 面板内部的列表本来就会滚。
+ *
+ * **`:first-child` 不是为了选得准，是为了选得赢。** 光写 `.float > *` 与面板自己那条
+ * `max-height` 权重相同，谁生效取决于两份样式表被注入的先后——实测输的是这一条，
+ * 而输了不会有任何现象，只是面板照旧被裁。多一个伪类把权重抬到 (0,2,0)。
+ *
+ * 因此在这一页，面板高度由**这一侧真正剩下的空间**决定，而不是组件自带的 420px。
+ * 那个上限想说的本来就是"别把整屏吃掉"，而剩余空间是同一件事更准的说法。
+ */
+.float > :first-child {
+  max-height: inherit;
+}
+
+.assets {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+/*
+ * 页脚左边那一栏：常驻的那句话，加上**上一次保存的回执**。
+ *
+ * 靠左、占满剩下的宽度，与两颗按钮同处一行——回执必须与它回执的那个动作在同一屏上。
+ * 从前那两句话画在整屏最上方，而这张表实测 1504px 高：按下保存的那一刻它们在屏幕外
+ * 一千多像素处，用户看到的就是"点了保存，什么都没发生"。
+ */
+.footerSay {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.notice {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/* 成功那一档走 `--tone-green`，与卡片上「已启用」那一枚同一条通道。 */
+.saved {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--tone-green));
+}
+
+/* 失败与字段级反馈同一档（`--danger`）：两者说的是同一类事，不该有两种红。 */
+.saveFailed {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--danger));
+  overflow-wrap: anywhere;
+}

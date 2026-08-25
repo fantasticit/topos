@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { HostBridge } from '@/host-bridge.js';
 import { discoverHostEndpoint } from '@/host-endpoint.js';
-import { onSidecarExit, watchHostBridge } from '@/host-watch.js';
+import { watchHostBridge } from '@/host-watch.js';
 
 function deferred(): {
   promise: Promise<void>;
@@ -94,22 +94,5 @@ describe('宿主通道监督', () => {
     expect(events).toContain('up');
     expect(events).toContain('down');
     expect(pauses.length).toBeGreaterThan(0);
-  });
-
-  it('sidecar 非主动停止时退出要拉起', () => {
-    let spawned = 0;
-    onSidecarExit(
-      () => false,
-      () => {
-        spawned += 1;
-      },
-    )();
-    onSidecarExit(
-      () => true,
-      () => {
-        spawned += 1;
-      },
-    )();
-    expect(spawned).toBe(1);
   });
 });

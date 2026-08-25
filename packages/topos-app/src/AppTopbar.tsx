@@ -22,6 +22,11 @@ const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   library: '资料库',
   connectors: '插件',
   workflows: '工作流',
+  /**
+   * **漏掉这一格的现象是整页没有抬头**：页面本身好好的，没有任何一处报错。
+   * 它与 `launchpad` 的「新建任务」是两个去处，因此名字必须分得开。
+   */
+  automation: '定时任务',
 };
 
 export function AppTopbar(props: {

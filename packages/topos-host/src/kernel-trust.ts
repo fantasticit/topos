@@ -59,6 +59,7 @@
  * 两个写入点必然漂移。
  */
 import {
+  revokeKernelPluginTrust,
   surveyKernelPlugins,
   type KernelPluginRegistrations,
   type PluginTrustRequest,
@@ -66,7 +67,11 @@ import {
 
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
-import { loadedKernelPluginsOf, reloadKernelPlugins } from './kernel-plugins.js';
+import {
+  loadedKernelPluginsOf,
+  reloadKernelPlugins,
+  revokeKernelPluginContributions,
+} from './kernel-plugins.js';
 
 /**
  * 用户刚在插件页上点过、**还没被兑现**的那一次许可：id → 他批的那份摘要。
@@ -153,6 +158,86 @@ export async function listKernelPlugins(host: ToposHost): Promise<KernelPluginLi
       loaded: loaded.has(entry.id),
     })),
     rejected: survey.rejected.map((one) => ({ id: one.id, root: one.root, error: one.reason })),
+  };
+}
+
+/**
+ * 一次停用的结局。
+ *
+ * `restartRequired` 不是一个装饰性的布尔：它是这条路上**唯一诚实的那一半**。
+ * 撤销之后模型下一轮就见不到这个包的工具与专家了，但它已经被 import 的代码在本
+ * 进程里拿不出来（ESM 模块表按 URL 缓存），它的提示词节对已经打开的工作区也不会
+ * 消失（`openWorkspaceContext` 那一刻定死）。这两样只有重启才清得掉，而界面必须
+ * 据实说出来——一个说着"已彻底移除"的界面，比不给这个按钮更糟。
+ */
+export interface KernelPluginRevocation {
+  readonly id: string;
+  /** 本进程里当时真的装着它吗。没装着的话，撤销就只是账本上的事。 */
+  readonly wasLoaded: boolean;
+  /** 还需要重启才能彻底清除吗。 */
+  readonly restartRequired: boolean;
+}
+
+/**
+ * 用户在插件页上把一次点头收回去。**撤账本 + 摘掉本进程里的能力面。**
+ *
+ * 与 {@link approveKernelPlugin} 对称，但**不核对摘要**：批准针对的是某一份具体
+ * 内容（用户看着卡片点的头），而撤销针对的是**这个包**——他要收回的是"这个东西
+ * 能在我的运行时里跑"这件事，那与它此刻是哪一份内容无关。真要求摘要一致的话，
+ * 一个刚刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
+ *
+ * **盘上没有这个包时抛**：那说明目录已经被删掉了，而删掉的包本来就不会再被载入，
+ * 悄悄返回成功会让用户以为自己刚刚做成了一件事。这一页上**没有刷新按钮**
+ * （`loadKernelPlugins` 只在启动与批准/停用之后回灌），所以那句话指的动作是
+ * 「恢复目录后重新批准」，不是「刷新一下」。
+ *
+ * **账本里没有这条记录不是错误**——撤销是幂等的，一个没批过的包本来就处在
+ * "已停用"这个状态。
+ */
+export async function revokeKernelPlugin(
+  host: ToposHost,
+  id: string,
+): Promise<KernelPluginRevocation> {
+  const survey = await surveyKernelPlugins({ layout: host.process.layout });
+  if (!survey.entries.some((one) => one.id === id)) {
+    throw new HostError(
+      'PLUGIN_NOT_FOUND',
+      `插件 ${id} 不在插件目录中，因此无法停用。` +
+        '它可能已被移除，或其清单文件已损坏。若该目录已被删除，该插件不会再被载入；' +
+        '若您希望它继续可用，请恢复该目录后重新批准。',
+    );
+  }
+  /*
+   * **先作废那次还没兑现的许可，再撤账本。**
+   *
+   * `approveKernelPlugin` 是「先往 `staged` 里放一次点头，再去 reload」；若那一轮
+   * 装配还在飞时用户对同一个包点了停用，撤销删掉账本记录之后，在飞的装配走到
+   * `confirmKernelPlugin` 仍会从 `staged` 里拿到那次点头，于是记录又被写回去——
+   * 用户的撤销从账本到进程被整个抹掉，而没有任何一处报错。
+   *
+   * **它今天被下面那条队列覆盖着，单独删掉它测不出差别**——如实记在这里。
+   *
+   * 撤账本与摘贡献一起排进了装配那条串行队列（下面那个回调），于是那一轮装配
+   * 要么整个在撤销之前、要么整个在之后，`staged` 里那次点头没有机会插进中间。
+   * 变异检验（删掉这一行）因此杀不死。
+   *
+   * 仍然留着，是因为它表达的是**另一件事**：用户收回了点头，那次还没兑现的点头
+   * 就该当场作废——这与"两件事在同一条队列里"是两条独立的理由，而后者是当前
+   * 实现的性质，不是这条语义的保证。谁要动队列那一侧，这一行是仅剩的那道。
+   */
+  stagedOf(host).delete(id);
+  const dropped = await revokeKernelPluginContributions(host, id, () =>
+    revokeKernelPluginTrust({ layout: host.process.layout, pluginId: id }),
+  );
+  return {
+    id,
+    wasLoaded: dropped.wasLoaded,
+    /*
+     * **装着过就要重启**：那一刻它的代码已经进了本进程的模块表，此后拿不出来。
+     * 提示词单列一档是因为它可以在"没装上"的情况下仍然留着（贡献攒在装配账里、
+     * 已打开的工作区早就读过了）。
+     */
+    restartRequired: dropped.wasLoaded || dropped.hadPromptDirs,
   };
 }
 

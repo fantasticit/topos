@@ -19,6 +19,7 @@
  */
 import type { ToolKind } from '../protocol/events.js';
 import type { EventBus } from '../registry/events.js';
+import { applyPreapproval } from '../security/approval.js';
 import type { ApprovalGate, ApprovalOutcome } from '../security/types.js';
 import type { ToolCallRecord } from '../session/types.js';
 import { toolFailure, type Tool, type ToolContext, type ToolResult } from '../tools/types.js';
@@ -205,17 +206,47 @@ async function decidePre(
   }));
 }
 
+/**
+ * 走一次审批，再把这次运行的**任务预先批准**叠上去。
+ *
+ * ## 为什么强制点在这里
+ *
+ * 宿主拿不到"之后再决定"的钩子（`topos-automation` design §3.3）：下面那个
+ * `decision !== 'allowed-once'` 当场把结局变成一条 `ok:false` 的工具结果，
+ * **工具根本没执行**；而 `TOOLS_PRE_EXECUTE` 排在审批之后，且只能 `deny` /
+ * `substitute`——它没有"把不放行改成放行"这个能力，也不该有。
+ *
+ * ## 为什么不是"给闸门配一个总是同意的应答方"
+ *
+ * 那条路绕过的正是 core 唯一的强制点，而且绕过去之后审计分不清是谁放的行：
+ * `answeredVerdict` 给放行填的固定文案是「用户本次允许该操作。」，于是机器放行与
+ * 人点头在 `ApprovalOutcome` 里逐字节不可区分。这里的做法相反——闸门照旧产生
+ * `unavailable` / `no-channel` 并归档它，`applyPreapproval` 在它之外另起一条
+ * 成因为 `preapproved` 的结局。两条记录共用同一个 `approvalId`。
+ */
+async function authorize(
+  options: ToolDispatchOptions,
+  call: ToolCallRecord,
+): Promise<ApprovalOutcome | undefined> {
+  const gate = options.gate;
+  if (gate === undefined) {
+    return undefined;
+  }
+  const outcome = await gate.authorize({
+    callId: call.callId,
+    toolName: call.name,
+    input: call.input,
+  });
+  return applyPreapproval(outcome, gate.preapproval);
+}
+
 /** 审批 + 执行。**参数只在这里取一次**，取的就是审批冻结后的那一份。 */
 async function attempt(
   options: ToolDispatchOptions,
   tool: Tool,
   call: ToolCallRecord,
 ): Promise<Attempt> {
-  const approval = await options.gate?.authorize({
-    callId: call.callId,
-    toolName: call.name,
-    input: call.input,
-  });
+  const approval = await authorize(options, call);
   if (approval !== undefined && approval.decision !== 'allowed-once') {
     return {
       result: { ok: false, code: 'invalid-input', output: approval.reason },

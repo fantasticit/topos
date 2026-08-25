@@ -1,103 +1,185 @@
 /**
- * **父进程没了，sidecar 必须自己收场。**
+ * **换主语：从"父进程没了就自杀"换成"我自己就是根"。**
  *
- * 壳正常退出时会 `kill_sidecar`；但壳被 `SIGKILL`、被系统杀掉、或自己崩了的时候，
+ * ## 从前那条规矩解决的是什么
+ *
+ * 壳 spawn sidecar 的年代，壳被 `SIGKILL`、被系统杀掉、或自己崩了的时候，`kill_sidecar`
  * 那条路一步都走不到——sidecar 就成了**孤儿**：没有窗口、没人管，却仍然听着端口、
- * 握着会话锁。实测（打包后的 `.app`）：`pkill` 掉壳之后 sidecar 活得好好的，
- * 下一次启动机器上就有两个 sidecar。
+ * 握着会话锁。实测（打包后的 `.app`）：`pkill` 掉壳之后 sidecar 活得好好的，下一次启动
+ * 机器上就有两个。它比"根本没启动"更难查，因为它**看起来一切正常**：握着的会话锁
+ * pid 是活的，存活性判定判不出来。
  *
- * 孤儿比"没启动"更难查，因为它**看起来一切正常**：
+ * 于是当时的解法是盯着父进程，它没了就收场。
  *
- *  - 它握着的会话锁 pid 是**活的**，`isHolderAlive` 判不出来，于是新实例接不回
- *    那些会话——用户看到的是「会话 X 不存在」，而那把锁的主人是一个他早就关掉的窗口；
- *  - 每关一次窗口就多攒一个，每个都占着端口与内存。
+ * ## 为什么现在必须反过来
  *
- * 所以要有一条自己的退路：**盯着父进程**，它没了就收场。
+ * daemon 化之后（`topos-automation` §2.1）壳不再 spawn 它：后台服务要在关掉应用之后
+ * 继续把定时任务跑完，**壳退出时它必须活下来**。那条"父没了就自杀"的规矩此刻的效果
+ * 恰好是"用户一关窗口，今晚的定时任务全部不执行"，而且没有任何一处会说。
  *
- * `--parent-pid` 是**显式开关**而不是默认行为：这个二进制也可能被人从终端直接
- * 起来用（`topos-host --home ...`），那时它的父进程就是那个 shell，shell 一退
- * 它就跟着死掉，是个惊喜而不是特性。壳会传这个参数，手工起的不传。
+ * 原来那个孤儿形态没有消失，只是**换了认领人**：它现在由心跳判据认领
+ * （`src/health/`——pid 活着一个字的分量都没有，判据落在两个时刻上）。这件事必须由
+ * 别人接走，否则这一刀就是纯粹的减法。
+ *
+ * ## 于是"活下来"具体要挡住两条真实的死法
+ *
+ *  1. **SIGHUP**——起它的那个 shell / 会话首进程一没，本进程收到 SIGHUP，
+ *     而 Node 对它的默认处置是**终止**。这一条在按需拉起（`on-demand`）那条路上必然踩到。
+ *  2. **stdout / stderr 上的 EPIPE**——壳死了，管道的读端跟着关；下一次往里写就是一个
+ *     **没有监听者**的 `'error'`，Node 22 对此的反应是把进程干掉。而后台服务这一路上
+ *     写 stderr 的地方一个都没少（强制接管留痕、交还锁失败、监听出错）。
+ *
+ * 两条都不是理论：前者是 POSIX 的规定动作，后者是本包 `listen.ts` 里那条 socket
+ * `'error'` 注释描述过的同一个形态换了个流。
  */
-import { spawnSync } from 'node:child_process';
+import { PassThrough } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
-import { parentPidOf, watchParent } from '@/parent-watchdog.js';
+import { outliveParent } from '@/parent-watchdog.js';
 
-/**
- * 一个**确定已经死了**的 pid：起一个立刻退出的子进程，拿它的号。
- *
- * 不用猜的号——那可能正好属于某个活着的进程，用例会在别人的机器上莫名变色。
- */
-function deadPid(): number {
-  const done = spawnSync(process.execPath, ['-e', '']);
-  if (done.pid === undefined) {
-    throw new Error('起不出子进程，拿不到一个确定已死的 pid');
+/** 等一个条件成立。**不许"睡 N 毫秒然后直接断言"**（`rules/coding-standards.md`）。 */
+async function waitFor(label: string, ready: () => boolean): Promise<void> {
+  const started = Date.now();
+  while (!ready()) {
+    if (Date.now() - started > 5_000) {
+      throw new Error(`等「${label}」超时`);
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, 5);
+    });
   }
-  return done.pid;
 }
 
-describe('从命令行读父进程号', () => {
-  it('给了就认', () => {
-    expect(parentPidOf(['--home', '/x', '--parent-pid', '4321'])).toBe(4321);
+function epipe(): NodeJS.ErrnoException {
+  return Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
+}
+
+describe('壳没了，后台服务必须活下来', () => {
+  it('SIGHUP 不再把本进程带走', async () => {
+    const notices: string[] = [];
+    const before = process.listeners('SIGHUP').length;
+    const restore = outliveParent([], { onNotice: (line) => notices.push(line) });
+    try {
+      expect(process.listeners('SIGHUP').length).toBe(before + 1);
+
+      // 真的给自己发一个：没装处理器时 Node 的默认处置是终止本进程，
+      // 那样这条用例会以"测试进程没了"的形态红——而那正是要防的事。
+      process.kill(process.pid, 'SIGHUP');
+      await waitFor('SIGHUP 留痕', () => notices.length > 0);
+
+      expect(notices).toHaveLength(1);
+    } finally {
+      restore();
+    }
+    // 撤销要撤干净：撤不掉等于把信号永久劫持，而下一个装上来的人会串成一条链。
+    expect(process.listeners('SIGHUP').length).toBe(before);
   });
 
-  it('没给就不装看门狗——手工起的进程不该跟着 shell 一起死', () => {
-    expect(parentPidOf(['--home', '/x'])).toBeUndefined();
+  it('输出流上的 EPIPE 不再把本进程带走', () => {
+    const notices: string[] = [];
+    const stdout = new PassThrough();
+    const restore = outliveParent([], {
+      streams: [stdout],
+      onNotice: (line) => notices.push(line),
+    });
+    try {
+      /*
+       * 没有监听者的 `'error'` 会被 EventEmitter 抛出去——`emit` 当场抛，
+       * 因此"不抛"这件事在这里是断言得出来的，不必真去造一根断掉的管子。
+       */
+      expect(() => stdout.emit('error', epipe())).not.toThrow();
+      expect(notices).toHaveLength(1);
+    } finally {
+      restore();
+    }
   });
 
-  it('给了个不像数字的东西，当没给——**不许猜**', () => {
-    expect(parentPidOf(['--parent-pid', '不是数字'])).toBeUndefined();
-    expect(parentPidOf(['--parent-pid'])).toBeUndefined();
-    // 非正数在 POSIX 里有特殊含义（进程组／一切），当没给处置。
-    expect(parentPidOf(['--parent-pid', '0'])).toBeUndefined();
+  it('同一条流只留一次痕——缺省出口就在 stderr 上，留第二次就是个死循环', () => {
+    const notices: string[] = [];
+    const stderr = new PassThrough();
+    const restore = outliveParent([], {
+      streams: [stderr],
+      onNotice: (line) => notices.push(line),
+    });
+    try {
+      stderr.emit('error', epipe());
+      stderr.emit('error', epipe());
+      stderr.emit('error', epipe());
+
+      expect(notices).toHaveLength(1);
+    } finally {
+      restore();
+    }
+  });
+
+  it('撤销之后流上的错误恢复原状——不许留一个永久劫持', () => {
+    const stdout = new PassThrough();
+    const restore = outliveParent([], { streams: [stdout], onNotice: () => undefined });
+    restore();
+
+    expect(() => stdout.emit('error', epipe())).toThrow();
+  });
+
+  it('EPIPE 之外的流错误照样接住——一条写不出去的输出流不该打死服务', () => {
+    const notices: string[] = [];
+    const stderr = new PassThrough();
+    const restore = outliveParent([], {
+      streams: [stderr],
+      onNotice: (line) => notices.push(line),
+    });
+    try {
+      const enospc = Object.assign(new Error('no space left'), { code: 'ENOSPC' });
+
+      expect(() => stderr.emit('error', enospc)).not.toThrow();
+      expect(notices).toHaveLength(1);
+    } finally {
+      restore();
+    }
   });
 });
 
-describe('盯着父进程', () => {
-  it('父进程已经不在了就收场', async () => {
-    let closed = 0;
-    const stop = watchParent({
-      pid: deadPid(),
-      intervalMs: 5,
-      onGone: () => {
-        closed += 1;
-      },
+describe('`--parent-pid` 从自杀开关降格成"谁起的我"', () => {
+  it('给了就留一行痕，且**不装任何看门狗**', async () => {
+    const notices: string[] = [];
+    const restore = outliveParent(['--home', '/x', '--parent-pid', '4321'], {
+      streams: [],
+      onNotice: (line) => notices.push(line),
     });
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    stop();
+    try {
+      await waitFor('启动留痕', () => notices.length > 0);
 
-    // 收场**只发生一次**：反复调收场路径会把还锁交还两遍、进程退两次。
-    expect(closed).toBe(1);
+      // 那一行里要有那个号：否则"机器上有两个后台服务，各自是谁起的"事后无从回答。
+      expect(notices[0]).toContain('4321');
+    } finally {
+      restore();
+    }
   });
 
-  it('父进程还活着就什么都不做', async () => {
-    let closed = 0;
-    const stop = watchParent({
-      pid: process.pid,
-      intervalMs: 5,
-      onGone: () => {
-        closed += 1;
-      },
+  it('没给就一行都不留——手工从终端起的那份不该多出一行噪声', () => {
+    const notices: string[] = [];
+    const restore = outliveParent(['--home', '/x'], {
+      streams: [],
+      onNotice: (line) => notices.push(line),
     });
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    stop();
-
-    expect(closed).toBe(0);
+    try {
+      expect(notices).toEqual([]);
+    } finally {
+      restore();
+    }
   });
 
-  it('停了就不再看——不许把一个定时器留在进程上', async () => {
-    let closed = 0;
-    const stop = watchParent({
-      pid: deadPid(),
-      intervalMs: 5,
-      onGone: () => {
-        closed += 1;
-      },
+  it('给了个不像数字的东西，当没给——**不许猜**', () => {
+    const notices: string[] = [];
+    const restore = outliveParent(['--parent-pid', '0'], {
+      streams: [],
+      onNotice: (line) => notices.push(line),
     });
-    stop();
-    await new Promise((resolve) => setTimeout(resolve, 60));
-
-    expect(closed).toBe(0);
+    try {
+      // 非正数在 POSIX 里有特殊含义（进程组／一切），当没给处置。
+      expect(notices).toEqual([]);
+    } finally {
+      restore();
+    }
   });
 });

@@ -89,7 +89,8 @@ function FailureGroupCard(props: {
              * **失败类型是这张卡的主语。** 此前它与运行标识、终态挤成一排同样大小的
              * 灰芯片，而旁边那个次要动作的按钮反倒比它显眼。
              */}
-            <span className={styles.groupTitle}>
+            {/* 这张卡的主语（上面那句注释已经说过）：用户第一件事就是拿它去搜。 */}
+            <span className={styles.groupTitle} data-selectable>
               {group.errorCode ?? RUN_STATUS_LABELS[group.status]}
             </span>
             {/*

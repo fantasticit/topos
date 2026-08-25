@@ -1,0 +1,67 @@
+/**
+ * 后台服务的健康判据与监管。
+ *
+ * 这一块是 `topos-automation` §6 的四件事，也是 §2 拆掉三重保护（`parent-watchdog`
+ * 的"父没了就自杀"、壳侧 `supervise` 的重启循环、`forward_stderr` → `sidecar.log`）
+ * 之后的**替代品**：
+ *
+ *  1. **健康判据不是 pid 活着**——`record.ts` 的心跳（含最后一次成功调度的墙钟）
+ *     + `verdict.ts` 的三档判定；
+ *  2. **谁重启它**——`SupervisionKind`：平台自启机制（launchd `KeepAlive` /
+ *     systemd `Restart=`）承担重启，**本进程不自己再写一个重启循环**；没接上时
+ *     是一档看得见的降级，不是静默失效；
+ *  3. **拒绝了自启的用户有答案**——`probe.ts` 把判据接成 `AutomationSchedulerProbe`，
+ *     「关闭应用后定时任务将不会执行」这句后果由判据自己带出来；
+ *  4. **stderr 的落点**——`log.ts` 自己落一份并轮转（参数与被它替代的壳侧线路相同）。
+ *
+ * 本目录**一个接线都不做**：起心跳、接 stderr、装探针分别是 §2 在 `main.ts` /
+ * `listen.ts` / 组合根上的动作。这里交的是接缝与判据。
+ */
+export {
+  parseHeartbeat,
+  serializeHeartbeat,
+  supervisionFromArgv,
+  type HeartbeatRecord,
+  type SupervisionKind,
+} from './record.js';
+export {
+  DEFAULT_BEAT_INTERVAL_MS,
+  startHeartbeat,
+  type HeartbeatController,
+  type HeartbeatOptions,
+  type HeartbeatTimerSeam,
+} from './heartbeat.js';
+export {
+  HEALTH_REASONS,
+  MISSED_BEATS_BEFORE_STALE,
+  MISSED_TICKS_BEFORE_STALE,
+  evaluateHealth,
+  type HealthInput,
+  type HealthReason,
+  type HealthState,
+  type HealthVerdict,
+  type HeartbeatReading,
+} from './verdict.js';
+export { automationSchedulerProbeFrom, readHealth, type ReadHealthOptions } from './probe.js';
+/*
+ * **`isProcessAlive` 从这里转出去的那一份，与 `src/index.ts` 转的是同一个实现。**
+ *
+ * 从前 `probe.ts` 里自带一份同名同语义的复制（"全仓第三份同样的十行"），于是同一个包的
+ * 两个公开面上摆着两个同名不同实现的函数——调用方按 import 路径拿到不同的东西，
+ * 而两份里哪天有一份改了判据，没有任何一处会报错。
+ *
+ * **`daemon-endpoint.ts` 里那一份不在收编范围内**：它把 `EPERM` 判成**陈旧**，而这一份
+ * 判成**活着**。两者问的是不同的问题（"这个 pid 上还有进程吗" vs "写下这份记录的还是
+ * 它吗"），方向相反是对的，合并会让其中一处无声地反过来。理由写在 `process-alive.ts`。
+ */
+export { isProcessAlive } from '../process-alive.js';
+export {
+  HEALTH_LOG_MAX_BYTES,
+  captureStderr,
+  createRotatingLog,
+  type CaptureStderrOptions,
+  type LogFileSink,
+  type RotatingLog,
+  type RotatingLogOptions,
+  type StderrLike,
+} from './log.js';

@@ -99,11 +99,13 @@ function EntryBody(props: { body: ReplayBodyView }) {
   const body = props.body;
   return (
     <>
+      {/* 回放页存在的意义就是把当时的正文找回来，得让人抄得走。 */}
       <pre
         className={styles.bodyText}
         data-replay-body-text=""
         data-body-chars={String(body.chars)}
         data-body-truncated={String(body.truncated)}
+        data-selectable
       >
         {body.text}
       </pre>
@@ -178,12 +180,14 @@ function ReplayToolRow(props: { call: ReplayToolCall }) {
       </div>
       {input === undefined ? null : (
         <>
+          {/* 排障时要照着这段入参去复现，得让人抄得走。 */}
           <pre
             className={styles.inputBody}
             data-replay-input-body=""
             data-input-chars={String(input.chars)}
             data-input-truncated={String(input.truncated)}
             data-input-malformed={String(input.malformed)}
+            data-selectable
           >
             {input.text}
           </pre>

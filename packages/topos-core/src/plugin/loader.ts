@@ -133,8 +133,13 @@ export interface KernelPluginLoadOptions<R> {
    * **删掉其中一个包**，他必须知道是哪两个。
    *
    * 本模块仍然一个字都不解释这份注册面的形状（泛型 `R`），它只负责按包递对人。
+   *
+   * **第二个参数是包根**，因为这里是全链路上唯一同时握着"哪个插件"与"它在磁盘上
+   * 的哪个目录"的地方。插件贡献里那些**包根下的相对路径**（提示词目录）要拼成绝对
+   * 路径才认，而包根是运行时已知的事实——不递下去，就只能让每个插件作者各自用
+   * `import.meta.url` 现算一遍，那是把一件确定的事外包给三方。
    */
-  readonly registryFor?: ((pluginId: PluginId) => R) | undefined;
+  readonly registryFor?: ((pluginId: PluginId, packageRoot: string) => R) | undefined;
   readonly trust: PluginTrustStore;
   /**
    * 当场确认的通道。**不给就一个都不加载**（拒绝是默认）。
@@ -263,10 +268,24 @@ function reportUndeclared<R>(
     ...addedSince([...before.events, ...declared.events], after.events).map(
       (one) => `模型可见事件 ${one}`,
     ),
-    ...addedSince([...before.interceptors, ...declared.interceptors], after.interceptors).map(
-      (one) => `拦截器 ${one}`,
-    ),
+    /*
+     * `declared.interceptors` 现在是结构化的（`{ id, order }`）——座次要能被授信
+     * 卡片念出来。对账只认 id：这里回答的是"注册了没声明的东西吗"，而不是
+     * "座次和声明的一样吗"。**后者今天答不出来**，因为全局表的快照只有 id；
+     * 真要答，得让快照也带上 order，那是另一件事。
+     */
+    ...addedSince(
+      [...before.interceptors, ...declared.interceptors.map((one) => one.id)],
+      after.interceptors,
+    ).map((one) => `拦截器 ${one}`),
   ];
+  /*
+   * **`prompts` 与 `commands` 两档暂时不在对账里**，而这不是遗漏：对账的形状是
+   * "全局表的前后差集"，而这两档今天还没有对应的全局表——它们由注册面代管，
+   * 而注册面尚未接上（`topos-plugin-open-surface` tasks §1）。接上的那一刻要
+   * 同时把它们并进这里，否则新开的两档会重演 `events` / `interceptors` 当初的
+   * 形态：清单认得的比运行时兑现的多。
+   */
   if (surprises.length === 0) {
     return;
   }
@@ -299,7 +318,7 @@ async function activate<R>(ctx: Ctx<R>, pkg: KernelPluginPackage): Promise<Kerne
         `入口 ${pkg.entryPath} 没有导出 activate 函数。`,
       );
     }
-    const registry = ctx.options.registryFor?.(pkg.manifest.id) ?? ctx.options.registry;
+    const registry = ctx.options.registryFor?.(pkg.manifest.id, pkg.root) ?? ctx.options.registry;
     await activateFn.call(loaded, registry);
   } catch (error) {
     return denied(ctx as Ctx<unknown>, pkg, 'plugin-load-failed', messageOf(error));

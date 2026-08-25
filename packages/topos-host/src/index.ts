@@ -3,7 +3,36 @@ export { ToposHost } from './host.js';
 export { startListening } from './listen.js';
 export { mintToken, tokensEqual } from './token.js';
 export { dispatchControl } from './control.js';
-export { startFromArgv } from './main.js';
+/**
+ * 后台服务这一层的公开面。
+ *
+ * `startFromArgv` 是进程入口（`bin/topos-host.mjs` 那一行）；`startDaemon` 是同一件事
+ * 去掉信号、stdin 与 `process.exit` 之后的那一半，`topos daemon`（§1）与用例都用它。
+ * 两个落点转出去，是因为**读它们的人不是本进程**：`topos daemon status` 要在只知道
+ * 数据根的前提下找到心跳文件与排障日志。
+ */
+export {
+  DAEMON_SCHEDULE_TICK_MS,
+  daemonHeartbeatPath,
+  daemonLogPath,
+  startDaemon,
+  startFromArgv,
+  type DaemonHandle,
+  type DaemonOptions,
+} from './main.js';
+export { isProcessAlive } from './process-alive.js';
+/**
+ * 单实例互斥。**转出去的理由与两个落点那一条同源：读它的人不是本进程**——
+ * `topos daemon status` 要在只知道数据根的前提下算得出那个锁端口，才说得清
+ * 「已经有一个在运行」到底是从哪儿看出来的。
+ */
+export {
+  acquireSingleInstance,
+  singleInstanceBusyMessage,
+  singleInstancePort,
+  type LockHolder,
+  type SingleInstanceOutcome,
+} from './single-instance.js';
 export { acquireLock, readLock, releaseLock } from './session-lock.js';
 export { createWriteLockMap, decideWriteLock } from './write-lock.js';
 export { createRunBudget, createSubprocessBudget, quotaToolResult } from './budget.js';

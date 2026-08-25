@@ -11,24 +11,36 @@
  * 退出码：0 通过；1 有命中。
  */
 import { readFile, readdir } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
+import { dirname, join, extname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import patterns from './eslint-plugin-topos/placeholder-patterns.cjs';
 
 const { scanText } = patterns;
 
-// 两个包的源码与测试。
-const DEFAULT_DIRS = [
-  'packages/topos-core/src',
-  'packages/topos-core/test',
-  'packages/topos-cli/src',
-  'packages/topos-cli/test',
-  'packages/topos-host/src',
-  'packages/topos-host/test',
-  'packages/topos-app/src',
-  'packages/topos-app/test',
-  'packages/topos-desktop/src',
-  'packages/topos-desktop/test',
-];
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** 每个包里要扫的两棵树。资产（`assets/`）不在内——那里有照抄进来的第三方正文。 */
+const SCANNED_TREES = ['src', 'test'];
+
+/**
+ * 默认扫描根：**当场枚举 `packages/` 下的每一个包**，而不是手抄一张名单。
+ *
+ * 从前这里写死了 core / cli / host / app / desktop 五个包，于是每加一个包就漏一个，
+ * 而漏掉的那天没有任何一处会红。`@topos/plugin-wiki` 就是这么漏的：它的
+ * `.eslintrc.cjs` 开着 `topos/no-placeholder-domain`，但**本脚本那一半的职责是捕获
+ * `eslint-disable` 绕过的场景**——名单漏了它，"双重落地"当场只剩一重，而两处都不报错。
+ *
+ * 枚举的范围与 `lint-staged.config.mjs` 那条 `{src,test}` 的 glob 以及
+ * `verify-files.mjs` 的 `isPlaceholderScope` **三处一致**。这一致性由
+ * `check-no-placeholder.test.ts` 守着。
+ */
+export function defaultScanDirs() {
+  return readdirSync(join(repoRoot, 'packages'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => SCANNED_TREES.map((tree) => `packages/${entry.name}/${tree}`))
+    .filter((relative) => existsSync(join(repoRoot, relative)));
+}
 
 const SCAN_EXT = new Set(['.ts', '.tsx']);
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'coverage', '.stryker-tmp']);
@@ -59,7 +71,7 @@ async function collectFiles(paths) {
 
 async function main() {
   const args = process.argv.slice(2);
-  const targets = args.length > 0 ? args : DEFAULT_DIRS;
+  const targets = args.length > 0 ? args : defaultScanDirs();
   const files = await collectFiles(targets);
   const violations = [];
 
@@ -89,4 +101,11 @@ async function main() {
   process.stderr.write('✓ 未发现占位域名 / 邮箱 / 非环回 IP:端口。\n');
 }
 
-void main();
+/*
+ * **被当作命令跑时才动手。** 用例要 import `defaultScanDirs` 去核对扫描根，而
+ * 顶层直接 `void main()` 的话，一次 import 就会顺带扫一遍全仓、还可能 `process.exit`
+ * ——用例进程当场被它带走。判据取 argv[1]：钩子与 npm 脚本走的都是这条路。
+ */
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void main();
+}

@@ -197,6 +197,33 @@ export interface DocStore {
    * 偶发地依赖上一次的巧合。
    */
   list(prefix?: DocKey): Promise<readonly DocKey[]>;
+  /**
+   * **可选能力**：一份文档的元信息；不存在时 `undefined`（与 `read` 返回 `null` 同构）。
+   *
+   * 之所以是可选而不是必备：本地盘一次 `stat` 就有答案，而"写入时刻"在别的后端
+   * 未必答得上来（WORM 归档、只给 etag 的对象存储）。写成必备会逼它们编一个，
+   * 而编出来的时刻比没有更危险——调用方会拿它当真去排序。
+   *
+   * **它是「这份文档什么时候来的」唯一的来源。** 缺了它，按时间排的清单只能退回
+   * 名字的字典序；而会话目录的名字是随机 uuid，字典序与时间毫无关系——用户看到的
+   * 就是「归档一条之后，刚建的任务掉到列表最下面」。
+   */
+  stat?(key: DocKey): Promise<DocInfo | undefined>;
+}
+
+/** 一份文档的元信息。`DocStore.stat` 的返回形态。 */
+export interface DocInfo {
+  readonly bytes: number;
+  /**
+   * 首次写入时刻（epoch 毫秒）。
+   *
+   * **文件系统答不出创建时刻时退回最后修改时刻**（Linux 的部分文件系统就是如此，
+   * Node 在那里给出的 `birthtime` 是 0 或等于 ctime）。这个退化是刻意的：
+   * 「大致的时间」仍然排得出先后，而 0 会把这份文档钉死在时间轴的开头。
+   */
+  readonly createdAt: number;
+  /** 最后一次写入时刻（epoch 毫秒）。 */
+  readonly modifiedAt: number;
 }
 
 export type StoreErrorCode =

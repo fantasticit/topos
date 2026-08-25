@@ -13,23 +13,48 @@
 import type { HostBridge } from './host-bridge.js';
 
 /**
+ * 结构化那两档里的一项：一个名字，加上**它插在哪**。
+ *
+ * `order` 可缺席，但**名字绝不许因此丢掉**：读不出座次时这一项照样上卡片，只是不带
+ * 位置那句话。反过来（整项丢掉）就是本轮修的那个缺陷——一个真的注册了拦截器的插件，
+ * 卡片上写着「（无）」。少一句位置是"说得不够全"，少一整项是**一句主动的假话**。
+ */
+export interface KernelPluginRegisterItem {
+  readonly id: string;
+  /** 相对位置（core 的 `prompt/section.ts` order）。**读不出来就不摆位置那句话。** */
+  readonly order?: number | undefined;
+}
+
+/**
  * 它声明要注册什么。**每一类分开一张表**：接管一个已有名字与加一个新工具差着量级。
  *
- * **`experts` 与 `ui` 是后加的两档，而它们恰恰是最该被念出来的两档**：
+ * **七档，两种形状**，与 core 的 `KERNEL_REGISTER_KEYS` / `KernelPluginRegistrations`
+ * 逐档同构：五档纯名字，`interceptors` 与 `prompts` 两档带座次。
+ *
+ * 最该被念出来的是后面这四档：
  *
  * - `ui` 决定这个包的 `ui/index.js` 发不发得出去，而那段 JS 与本应用**同 realm、
  *   同权限**（`plugin-surface.ts` 文件头讲的就是这件事）。宿主侧那道闸的判据就是
  *   这一栏声明过没有；卡片上不念它，用户点头时**不知道自己批准了什么**。
  * - `experts` 决定模型手上多出哪几个派得动的人，而专家自带 `tools` 与沙箱模式。
+ * - `prompts` 里的每一节**每一次模型请求都在里面**，比加一件工具危险得多。
+ * - `interceptors` 里的每一个**改写每一条进模型的消息**，而且注入不写日志。
  *
- * 这张表与宿主的 `KERNEL_REGISTER_KEYS` 必须同全集，有一条对账用例守着。
+ * 这张表与 core 的 `KERNEL_REGISTER_KEYS` 必须同全集。那句话此前是**假的**——
+ * 那个常量当时没转出来，跨包拿不到，一条对账用例都不存在，于是 core 扩到七档之后
+ * 这里停在五档整整一轮：`prompts` 与 `commands` 两档在卡片上一行都不出现，
+ * 而 `interceptors` 被下面那个 `names()` 的 `typeof === 'string'` 整档滤空，
+ * 渲染成「拦截点：（无）」。现在它是真的：`test/kernel-plugin-registers-parity.test.ts`
+ * 直接 import core 那个常量来数。
  */
 export interface KernelPluginRegisters {
   readonly tools: readonly string[];
   readonly events: readonly string[];
-  readonly interceptors: readonly string[];
+  readonly interceptors: readonly KernelPluginRegisterItem[];
   readonly experts: readonly string[];
   readonly ui: readonly string[];
+  readonly prompts: readonly KernelPluginRegisterItem[];
+  readonly commands: readonly string[];
 }
 
 export interface KernelPluginRow {
@@ -93,6 +118,44 @@ export async function approveKernelPlugin(
     loaded: body.loaded === true,
     ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
   };
+}
+
+/** 一次停用的结局。**`restartRequired` 是这条路上唯一诚实的那一半**，见下。 */
+export interface KernelPluginRevocation {
+  /** 停用那一刻它真的装在进程里吗。 */
+  readonly wasLoaded: boolean;
+  /**
+   * 还需要重启才彻底清除吗。
+   *
+   * 撤销之后模型下一轮就见不到这个包的工具与专家了，但它**已经 import 的代码在本
+   * 进程里拿不出来**（ESM 模块表按 URL 缓存），它的提示词节对已经打开的工作区也
+   * 不会消失。界面要靠这一条决定说哪句话——一个说着"已彻底移除"的界面，比不给
+   * 这个按钮更糟。
+   */
+  readonly restartRequired: boolean;
+}
+
+/**
+ * 把一次点头**收回去**。
+ *
+ * **只交插件标识，不交摘要**，与批准刻意不同：批准针对的是用户看着卡片点头的那一份
+ * 内容，而停用针对的是这个包——他要收回的是"这个东西能在我的运行时里跑"这件事。
+ * 要求摘要一致的话，一个刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
+ *
+ * **失败一律往上抛**：老宿主不认这条方法时，一个"点了没反应也没报错"的按钮会让
+ * 用户以为插件已经停用了——对一个与运行时同权限的包来说，这个误解的代价比一条
+ * 错误消息大得多。
+ */
+export async function revokeKernelPlugin(
+  bridge: HostBridge,
+  id: string,
+): Promise<KernelPluginRevocation> {
+  const raw = await bridge.call('plugin.kernel.revoke', { id });
+  const body = (typeof raw === 'object' && raw !== null ? raw : {}) as {
+    wasLoaded?: unknown;
+    restartRequired?: unknown;
+  };
+  return { wasLoaded: body.wasLoaded === true, restartRequired: body.restartRequired === true };
 }
 
 const STATES = ['unknown', 'changed', 'trusted'] as const;
@@ -163,9 +226,11 @@ function registersOf(value: unknown): KernelPluginRegisters {
   return {
     tools: names(one.tools),
     events: names(one.events),
-    interceptors: names(one.interceptors),
+    interceptors: items(one.interceptors),
     experts: names(one.experts),
     ui: names(one.ui),
+    prompts: items(one.prompts),
+    commands: names(one.commands),
   };
 }
 
@@ -173,4 +238,30 @@ function names(value: unknown): readonly string[] {
   return (Array.isArray(value) ? value : []).filter(
     (one): one is string => typeof one === 'string',
   );
+}
+
+/**
+ * 结构化那两档。**先要名字，座次是加分项。**
+ *
+ * 这里曾经用的是 `names()`——它 `typeof one === 'string'` 过滤，而这两档的每一项都是
+ * 对象，于是整档被滤空，卡片上渲染成「（无）」。那不是"没显示"，是一句**主动的假话**：
+ * 用户读到的是"这个插件不改写进模型的消息"，而它恰恰在改写每一条。
+ *
+ * 因此这一段的判据只有一条：**只要读得出名字，这一项就上卡片。**
+ */
+function items(value: unknown): readonly KernelPluginRegisterItem[] {
+  return (Array.isArray(value) ? value : []).flatMap((one): KernelPluginRegisterItem[] => {
+    if (typeof one === 'string') {
+      // 老宿主（或纯名字数组）也认：名字念得出来，只是没有座次可念。
+      return one === '' ? [] : [{ id: one }];
+    }
+    if (typeof one !== 'object' || one === null) {
+      return [];
+    }
+    const row = one as { id?: unknown; order?: unknown };
+    if (typeof row.id !== 'string' || row.id === '') {
+      return [];
+    }
+    return [typeof row.order === 'number' ? { id: row.id, order: row.order } : { id: row.id }];
+  });
 }

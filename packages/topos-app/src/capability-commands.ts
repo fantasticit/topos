@@ -32,6 +32,7 @@ const LABELS: Readonly<Record<string, string>> = {
   'app-theme': '外观',
   'image-understanding': '图像理解',
   'image-generation': '图像生成',
+  wiki: '知识库',
 };
 
 export function capabilityBlockLabelOf(id: string): string {

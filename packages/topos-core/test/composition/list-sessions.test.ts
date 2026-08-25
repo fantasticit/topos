@@ -19,7 +19,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { listSessionIds, openSessionContext } from '@/composition';
+import { listSessionEntries, listSessionIds, openSessionContext } from '@/composition';
 
 import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
 
@@ -55,6 +55,32 @@ describe('枚举盘上已有的会话', () => {
     fixture = await makeAgentFixture({ attempts: [] });
 
     expect(await listSessionIds(fixture.workspace)).toEqual([]);
+  });
+
+  /**
+   * **时刻这一位是"最近的排最前"唯一的地基。**
+   *
+   * 会话 id 是随机 uuid，字典序与时间毫无关系：少了这一位，任何按新旧排的清单
+   * 都只能按 id 排，而那等于随机。用户实测到的现象是归档一条之后整份列表重列，
+   * 刚建的那条掉到最下面。
+   */
+  it('每条会话带着它第一次写下字节的时刻，先写的那条更早', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const before = Date.now();
+    await writeSession(fixture, 's-zzz');
+    // 文件系统的时间戳粒度在某些卷上是毫秒甚至更粗；隔开一点才验得出先后。
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+    await writeSession(fixture, 's-aaa');
+
+    const entries = await listSessionEntries(fixture.workspace);
+    const at = new Map(entries.map((entry) => [entry.sessionId, entry.createdAt]));
+
+    // 字典序里 s-aaa 在前，时间上它在后——两者必须真的分得开，否则这一位没有信息量。
+    expect(entries.map((entry) => entry.sessionId)).toEqual(['s-aaa', 's-zzz']);
+    expect(at.get('s-zzz')).toBeLessThan(at.get('s-aaa') ?? 0);
+    expect(at.get('s-zzz')).toBeGreaterThanOrEqual(before - 1000);
   });
 
   it('只认恰好一层之下的会话目录：更深的文件不产出第二个 id', async () => {

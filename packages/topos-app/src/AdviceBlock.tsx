@@ -16,6 +16,14 @@ import styles from './diagnostics-center.module.css';
  */
 export function AdviceBlock(props: { advice: FailureAdvice }) {
   const advice = props.advice;
+  /*
+   * **属性逐个补在三个元素上，不外面套一层 div。**
+   *
+   * `.what` / `.steps` 都是 `margin: 0`——它们之间的间距全靠外层容器
+   * （`.section` 一类）的 flex `gap` 撑开，那要求这三个眼下必须是**外层的直接子元素**。
+   * 套一层 div 的话，三个变成一个，外层数不出三个 gap，间距会当场塌掉——这不是
+   * 假设，是这份 CSS 的写法逼出来的结论。所以宁可逐个补，也不改这里的 DOM 层级。
+   */
   return (
     <>
       {/*
@@ -23,15 +31,15 @@ export function AdviceBlock(props: { advice: FailureAdvice }) {
        * 一组必须**只有一份**措辞——三次一模一样的说明占满整屏正是并组要治的毛病，
        * 而多摆一份在屏幕上只是"看着有点长"，没有任何东西会报错。
        */}
-      <p className={styles.what} data-advice="">
+      <p className={styles.what} data-advice="" data-selectable>
         {advice.what}
       </p>
       {advice.interruptedBy === undefined ? null : (
-        <p className={styles.what} data-interrupted-by="">
+        <p className={styles.what} data-interrupted-by="" data-selectable>
           中止来源：{advice.interruptedBy}
         </p>
       )}
-      <ul className={styles.steps}>
+      <ul className={styles.steps} data-selectable>
         {advice.next.map((step) => (
           <li key={step} data-remedy-step="">
             {step}

@@ -25,6 +25,16 @@ export default defineConfig({
        */
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
+      /*
+       * 斜杠命令。**两个宿主走同一个窄入口**：桌面端引不动 core 的根入口（它一路带出
+       * `loader.ts` / `trust.ts` 的读盘路径），而"同一份 `{args}` 展开与三条重名裁决"
+       * 不能靠巧合维持——不共用的后果是同一个插件在两台机器上生效与否不一样，
+       * 且两边都不报错。
+       */
+      '@topos/core/plugin-commands': path.resolve(
+        __dirname,
+        '../topos-core/src/plugin/commands.ts',
+      ),
       '@topos/core/deploy': path.resolve(__dirname, '../topos-core/src/node/deploy.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       // 同一条规矩、同一个陷阱：`@topos/doctor/node` 必须排在 `@topos/doctor` 前面。
@@ -54,6 +64,7 @@ export default defineConfig({
         __dirname,
         '../topos-plugin-image-generation/src/index.ts',
       ),
+      '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },

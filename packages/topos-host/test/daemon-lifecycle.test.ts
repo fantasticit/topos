@@ -1,0 +1,461 @@
+/**
+ * **后台服务的组装与收场**：`topos-automation` §2 把三重保护拆掉之后，接回来的那几条线。
+ *
+ * 拆掉的是：`parent-watchdog` 的"父没了就自杀"、壳侧 `supervise` 的重启循环、
+ * 壳把 stderr 转进 `sidecar.log`。替代品分别是 `outliveParent()`、平台自启机制（不归本包）、
+ * 以及 `health/log.ts` 那份自己轮转的日志。这些东西**各自都有用例**——本文件守的是
+ * "它们真的被接上了"，那是另一回事，也是本仓点名过的 Wire 阶段（`orphanJobsOf` 形态：
+ * 有实现、有用例、有导出，全仓零调用者）。
+ *
+ * 逐条对应 §6 与 §4 交回来的两份接线清单，外加 §2 自己那几件。
+ */
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { automationSchedulerProbeFor, resolveSchedulerStatus } from '@/automation/wiring.js';
+import { readDaemonEndpoint } from '@/daemon-endpoint.js';
+import { createRotatingLog, parseHeartbeat, readHealth } from '@/health/index.js';
+import {
+  daemonHeartbeatPath,
+  daemonLogPath,
+  shutdownHost,
+  startDaemon,
+  type DaemonHandle,
+} from '@/main.js';
+import { readLock } from '@/session-lock.js';
+import { acquireSingleInstance } from '@/single-instance.js';
+
+import { tempHome } from './support.js';
+
+/** 等一个条件成立。**轮询 tick，不是"睡 N 毫秒然后直接断言"**。 */
+async function until(ready: () => boolean, budgetMs = 5_000): Promise<void> {
+  const deadline = Date.now() + budgetMs;
+  while (!ready()) {
+    if (Date.now() > deadline) {
+      throw new Error('等待超时：条件始终没有成立');
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, 5);
+    });
+  }
+}
+
+const running: DaemonHandle[] = [];
+const dirs: string[] = [];
+
+afterEach(async () => {
+  for (const one of running.splice(0)) {
+    await one.stop();
+  }
+  await Promise.all(dirs.splice(0).map((one) => rm(one, { recursive: true, force: true })));
+});
+
+/** 一条收得到 stderr 的假流。**不许让用例去劫持进程真正的 stderr。** */
+function sink() {
+  const lines: string[] = [];
+  return {
+    lines,
+    stream: {
+      write: (chunk: string | Uint8Array) => {
+        lines.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8'));
+        return true;
+      },
+    },
+  };
+}
+
+async function start(
+  options: {
+    readonly now?: () => number;
+    readonly beatIntervalMs?: number;
+    readonly scheduleIntervalMs?: number;
+    readonly argv?: readonly string[];
+    /** 已经铺好东西的那个数据根。不给就现开一个。 */
+    readonly home?: string;
+  } = {},
+) {
+  const home = options.home ?? (await tempHome());
+  if (options.home === undefined) {
+    dirs.push(home);
+  }
+  const err = sink();
+  const daemon = await startDaemon({
+    target: { home, userId: 'local' },
+    argv: options.argv ?? [],
+    stderr: err.stream,
+    ...(options.now === undefined ? {} : { now: options.now }),
+    ...(options.beatIntervalMs === undefined ? {} : { beatIntervalMs: options.beatIntervalMs }),
+    ...(options.scheduleIntervalMs === undefined
+      ? {}
+      : { scheduleIntervalMs: options.scheduleIntervalMs }),
+  });
+  running.push(daemon);
+  return { daemon, home, err };
+}
+
+describe('起来之后盘上留下的那几样', () => {
+  it('心跳落在约定的落点上，写的是本进程', async () => {
+    const { home } = await start();
+
+    const record = parseHeartbeat(await readFile(daemonHeartbeatPath(home), 'utf8'));
+
+    expect(record?.pid).toBe(process.pid);
+    // 从未成功调度过是 `null`，不许拿启动时刻冒充——冒充之后一个从没跑成过的服务
+    // 在第一个窗口里看着完全健康。
+    expect(record?.lastScheduledEpochMs).toBeNull();
+  });
+
+  it('监管方式从命令行读，不去嗅探环境变量', async () => {
+    const supervised = await start({ argv: ['--supervised'] });
+    const alone = await start({ argv: [] });
+
+    expect(
+      parseHeartbeat(await readFile(daemonHeartbeatPath(supervised.home), 'utf8'))?.supervision,
+    ).toBe('platform');
+    expect(
+      parseHeartbeat(await readFile(daemonHeartbeatPath(alone.home), 'utf8'))?.supervision,
+    ).toBe('on-demand');
+  });
+
+  it('端点记录带着一份可兑的引导凭据——壳读得到才连得上', async () => {
+    const { home } = await start();
+
+    const read = await readDaemonEndpoint(home);
+
+    expect(read.state).toBe('live');
+  });
+
+  it('就绪通知**一个凭证都不带**，且落进排障日志', async () => {
+    const { daemon, home, err } = await start();
+
+    const line = err.lines.find((one) => one.includes('"ready"')) ?? '';
+    expect(JSON.parse(line)).toEqual({
+      ready: true,
+      address: daemon.listening.address,
+      port: daemon.listening.port,
+    });
+    /*
+     * 令牌一个字节都不许出现在这条通知里。从前那一行（`sidecarHello`）带着它，
+     * 前提是"壳 spawn 了它、从管道里读走"；壳不再 spawn 之后，输出的去处由平台决定——
+     * launchd / systemd 会把它重定向进一份没人管权限也没人轮转的文件。
+     */
+    expect(line).not.toContain(daemon.listening.token);
+    expect(await readFile(daemonLogPath(home), 'utf8')).toContain('"ready"');
+  });
+
+  it('就绪通知排在引导凭据落盘之后——看到它就该能去连了', async () => {
+    const { home, err } = await start();
+
+    expect(err.lines.some((one) => one.includes('"ready"'))).toBe(true);
+    // 通知已经发出去了，那么此刻盘上必须已经有可兑的那一份。
+    expect((await readDaemonEndpoint(home)).state).toBe('live');
+  });
+});
+
+describe('stderr 有落点了', () => {
+  it('写到 stderr 上的东西同时进轮转日志', async () => {
+    const { home, err } = await start();
+
+    // 写的是**被接管的那条流**。用例不许去劫持进程真正的 stderr：那会把同一次运行里
+    // 别的用例写出去的东西一并抄进这份日志，断言随之变成看运气。
+    err.stream.write('[topos-host] 一条排障线索\n');
+
+    expect(await readFile(daemonLogPath(home), 'utf8')).toContain('一条排障线索');
+    // **原路照走**：从终端起它的人不该因此看不到东西。
+    expect(err.lines.join('')).toContain('一条排障线索');
+  });
+});
+
+describe('健康探针接上了「定时任务」那一侧', () => {
+  it('刚起来时报"在运行"', async () => {
+    const { daemon } = await start();
+
+    const status = await resolveSchedulerStatus(automationSchedulerProbeFor(daemon.host));
+
+    expect(status.state).toBe('running');
+  });
+
+  it('调度不推进就报不健康；`markScheduled()` 一调就恢复', async () => {
+    let clock = 1_700_000_000_000;
+    const { daemon, home } = await start({
+      now: () => clock,
+      // 心跳间隔取得很大：这条用例要判的是**调度**陈旧，不能先撞上心跳陈旧那一档。
+      beatIntervalMs: 600_000,
+      scheduleIntervalMs: 1_000,
+    });
+    const probe = () => automationSchedulerProbeFor(daemon.host);
+
+    // 三个调度间隔之后仍然一轮都没推进过。
+    clock += 3 * 1_000 + 1;
+    daemon.heartbeat.beat();
+    expect((await resolveSchedulerStatus(probe())).state).toBe('unhealthy');
+    expect(readHealth({ path: daemonHeartbeatPath(home), nowEpochMs: clock }).reason).toBe(
+      'schedule-stale',
+    );
+
+    /*
+     * 主循环跑完一轮：只推进内存里的时刻，落盘交给下一拍。
+     *
+     * **走心跳自己那个方法**，不走句柄上的同名转发（那个已经收掉）：这一步是用例
+     * 替产线做的，写成 `heartbeat.markScheduled()` 就读得出来。产线那一侧真的接没接上，
+     * 由 `automation/loop-wire.test.ts` 守——那一份刻意一次都不调它。
+     */
+    daemon.heartbeat.markScheduled();
+    daemon.heartbeat.beat();
+
+    expect((await resolveSchedulerStatus(probe())).state).toBe('running');
+  });
+});
+
+describe('收场', () => {
+  it('心跳、端点记录、会话锁一样不留', async () => {
+    const { daemon, home } = await start();
+    await daemon.host.createWorkspace('w1', 'w1');
+    daemon.host.selectWorkspace('w1');
+    await daemon.host.createSession('s1', 'w1');
+
+    await running.splice(running.indexOf(daemon), 1)[0]?.stop();
+
+    expect(await readLock(daemon.host.process.docs, 's1')).toBeNull();
+    expect((await readDaemonEndpoint(home)).state).toBe('missing');
+    await expect(readFile(daemonHeartbeatPath(home), 'utf8')).rejects.toThrow();
+  });
+
+  /**
+   * **壳连着的时候收场，盘上不许冒出一份新的端点记录。**
+   *
+   * `listening.close()` 里 `socket.destroy()` 是同步发起的，`'close'` 却是异步 emit
+   * 的——于是 `clientClosed()` 会在关监听**之后**才被调到，那本账照着"最后一条断开就
+   * 重铸"的规矩往盘上写一份**崭新的、可兑的**引导凭据，与 `removeDaemonEndpoint()`
+   * 抢同一个文件名。
+   *
+   * 实测（修之前）：`readDaemonEndpoint()` 读回 **`live`**——盘上躺着一份可兑的凭据，
+   * 指向一个**已经关掉的端口**。用户下一次打开应用照着它连过去必然失败，而失败的
+   * 措辞与真实原因对不上；更糟的是"兑掉即失效、且不重铸"这条裁决买到的那次真警报，
+   * 被一份收场时凭空补出来的凭据抵消掉了。
+   *
+   * 上面那条「一样不留」测不出这件事：它一条客户端连接都没建过。
+   */
+  it('**壳连着时收场**：盘上那份端点记录照样被带走，不会凭空补出一份新的', async () => {
+    const { daemon, home } = await start();
+    const ws = new WebSocket(`${daemon.listening.controlUrl}?token=${daemon.listening.token}`);
+    await new Promise<void>((resolve) => {
+      ws.addEventListener('open', () => {
+        resolve();
+      });
+    });
+    const handle = running.splice(running.indexOf(daemon), 1)[0];
+
+    await handle?.stop();
+    /*
+     * 收场之后再给那次迟到的重铸一个**真实的出错机会**：轮询到 `'close'` 真的派发
+     * 完为止，而不是收场一返回就断言。少了这一步，这条用例在洞还开着时也会绿。
+     */
+    await until(() => ws.readyState === WebSocket.CLOSED);
+    for (let round = 0; round < 20; round += 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 5);
+      });
+    }
+
+    expect((await readDaemonEndpoint(home)).state).toBe('missing');
+  });
+
+  it('收两次不抛——三条路会同时触发它', async () => {
+    const { daemon } = await start();
+    const handle = running.splice(running.indexOf(daemon), 1)[0];
+
+    await handle?.stop();
+
+    await expect(handle?.stop()).resolves.toBeUndefined();
+  });
+});
+
+/**
+ * 收场那四步的**先后**。
+ *
+ * 用假件而不是真宿主：要断言的是顺序本身，而顺序在真宿主上只能靠副作用间接推断，
+ * 那种推断在顺序写反时照样可能通过。
+ */
+function fakeParts() {
+  const calls: string[] = [];
+  return {
+    calls,
+    host: {
+      releaseSessionLocks: async () => {
+        calls.push('release');
+      },
+      dispose: () => {
+        calls.push('dispose');
+      },
+    },
+    listening: {
+      close: async () => {
+        calls.push('close');
+      },
+    },
+    heartbeat: {
+      stop: () => {
+        calls.push('heartbeat');
+      },
+    },
+    endpoint: async () => {
+      calls.push('endpoint');
+    },
+  };
+}
+
+describe('收场的先后', () => {
+  it('心跳停在**释放会话锁之后**', async () => {
+    const parts = fakeParts();
+
+    await shutdownHost(parts);
+
+    /*
+     * 顺序不是随手排的，逐条都有理由：
+     *
+     *  - `close` 在最前：反过来的话，一个刚进来的 `session.submit` 会在还锁之后重新取
+     *    一把，而进程随即退出——那把锁就留在盘上，冒充"上次崩了"。
+     *  - `heartbeat` 在 `release` **之后**：心跳停表会把心跳文件删掉，而"没有心跳文件"
+     *    的意思是"它没在跑"。排在还锁之前的话，那段窗口里读方看到的是一个已经不在的
+     *    服务**却还握着一把活锁**——那正是 `parent-watchdog.ts` 描述的孤儿形态换了个主语。
+     *  - `endpoint` 排在最后：删端点记录是可能抛的动作（权限、IO），任何可能抛的东西都
+     *    不许排在还锁前面。它删不掉也不会把客户端引到死端口——端点记录自己带着
+     *    "写它的进程还在不在"这条陈旧判定。
+     */
+    expect(parts.calls).toEqual(['close', 'release', 'heartbeat', 'dispose', 'endpoint']);
+  });
+
+  it('不给心跳与端点也照常收场——命令行与用例这两样都没有', async () => {
+    const parts = fakeParts();
+
+    await shutdownHost({ host: parts.host, listening: parts.listening });
+
+    expect(parts.calls).toEqual(['close', 'release', 'dispose']);
+  });
+});
+
+describe('日志落点', () => {
+  it('轮转日志接着盘上那一份算，不从零算', async () => {
+    const home = await tempHome();
+    dirs.push(home);
+    const first = createRotatingLog({ path: path.join(home, 'x.log') });
+    first.write('第一行');
+    first.close();
+    const second = createRotatingLog({ path: path.join(home, 'x.log') });
+    second.write('第二行');
+    second.close();
+
+    expect(await readFile(path.join(home, 'x.log'), 'utf8')).toBe('第一行\n第二行\n');
+  });
+
+  it('日志落在数据根之下，不落到系统临时目录里', async () => {
+    const home = await tempHome();
+    dirs.push(home);
+
+    expect(daemonLogPath(home).startsWith(home)).toBe(true);
+    expect(daemonLogPath(home).startsWith(`${os.tmpdir()}${path.sep}topos-host.log`)).toBe(false);
+  });
+});
+
+/**
+ * **装到一半炸了，也要拆干净。**
+ *
+ * `startDaemon` 是转出去的公开 API（`topos daemon start` 在同一进程里调它）。从前
+ * `startListening` 成功之后到 `return` 之间还有四步（`arm()`、心跳、探针、调度循环），
+ * **一个清理路径都没有**——那条路上抛出去会留下：锁没还、HTTP 面还在监听、宿主没
+ * dispose、`process.stderr` 被 `captureStderr` 永久劫持、轮转日志没关。
+ *
+ * 其中"锁没还"是最贵的：这个数据根**下一次启动会撞上一把没有主人的锁**，而端口这条路
+ * 的全部价值就是"进程一没锁就没了"。
+ */
+describe('装配到一半失败：倒着拆干净', () => {
+  /**
+   * 让装配在 `startListening` **之后**炸。
+   *
+   * 用户目录名不合法（`automationStoreFor` → `createAutomationStore` 的 `assertId`
+   * 当场拒），而那一步排在监听、引导凭据、心跳、探针之后——正是那段没有清理路径的窗口。
+   */
+  async function startDoomed(home: string) {
+    const err = sink();
+    const failed = await startDaemon({
+      target: { home, userId: '../逃逸' },
+      argv: [],
+      stderr: err.stream,
+    }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    return { err, failed };
+  }
+
+  it('抛出去了，而不是交回一个半装好的句柄', async () => {
+    const home = await tempHome();
+    dirs.push(home);
+
+    const { failed } = await startDoomed(home);
+
+    expect(failed).toBeInstanceOf(Error);
+  });
+
+  it('单实例锁还回去了——否则这个数据根下一次根本起不来', async () => {
+    const home = await tempHome();
+    dirs.push(home);
+    await startDoomed(home);
+
+    const again = await acquireSingleInstance({ home });
+
+    expect(again.ok).toBe(true);
+    if (again.ok) {
+      await again.release();
+    }
+  });
+
+  it('盘上那份端点记录带走了——留着它，客户端会连向一个死端口', async () => {
+    const home = await tempHome();
+    dirs.push(home);
+
+    await startDoomed(home);
+
+    expect((await readDaemonEndpoint(home)).state).toBe('missing');
+  });
+
+  it('stderr 的接管撤销了、日志关了——不留一条永久劫持', async () => {
+    const home = await tempHome();
+    dirs.push(home);
+    const { err } = await startDoomed(home);
+    const before = await readFile(daemonLogPath(home), 'utf8');
+
+    err.stream.write('[topos-host] 拆干净之后写的一行\n');
+
+    // 这一行仍然照常走它自己那条流（原路照走从来没变），但**不再被抄进日志**。
+    expect(err.lines.join('')).toContain('拆干净之后写的一行');
+    expect(await readFile(daemonLogPath(home), 'utf8')).toBe(before);
+  });
+});
+
+/**
+ * **心跳落盘失败写的是注入的那条 stderr，不是 `process.stderr`。**
+ *
+ * 同一个函数里另外四处写的都是注入的那条。这一处漏了的后果有两个，都不响：用例看不见
+ * 心跳落盘失败，而它也不进轮转日志——**"心跳写不下去"恰恰是排障时最想知道的那类事实**。
+ */
+describe('心跳落盘失败有落点', () => {
+  it('写不下去时那条错落进注入的 stderr，也落进排障日志', async () => {
+    const home = await tempHome();
+    dirs.push(home);
+    /*
+     * 心跳的落点上摆一个**非空目录**：`renameSync(tmp, target)` 当场失败。
+     * 用户把数据目录同步到网盘、或者手工建了个同名目录，都是这个形态。
+     */
+    await mkdir(path.join(daemonHeartbeatPath(home), '占位'), { recursive: true });
+
+    const { err, home: started } = await start({ home });
+
+    expect(err.lines.join('')).toContain('心跳落盘失败');
+    expect(await readFile(daemonLogPath(started), 'utf8')).toContain('心跳落盘失败');
+  });
+});

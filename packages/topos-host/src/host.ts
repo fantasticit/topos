@@ -3,12 +3,15 @@ import { randomUUID } from 'node:crypto';
 import {
   createProcessContext,
   defaultWorkspaceRoot,
+  listSessionEntries,
   listSessionIds,
   listWorkspaceIds,
   openWorkspaceContext,
   TOOLS_PRE_EXECUTE,
+  type AutomationPreapproval,
   type ModelTransport,
   type ProcessContext,
+  type SessionEntry,
   type ToolPreDecision,
   type ToolPreExecutePayload,
   type WorkspaceContext,
@@ -16,7 +19,16 @@ import {
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
 import { searchUserArtifacts, type ArtifactQuery } from '@topos/plugin-artifact';
 
-import { dropPromptCaches, hostPromptDirs, rememberUserName } from './user-prompt.js';
+import { dropPromptCaches, rememberUserName } from './user-prompt.js';
+/*
+ * 打开一个工作区时带上的那份提示词目录 = 宿主自己那几个 + 此刻已经装起来的插件贡献的。
+ *
+ * **它是同步的、且刻意不触发插件装配**（整段理由写在那个函数上）：在这里 await 一轮
+ * 装配，等于把授信确认顶到一个还没有人可问的时刻，而那一问要走客户端此刻正在等的
+ * 同一条通道。于是"装配之前就打开的工作区带不上后装插件的目录"是一个**明知的降级**，
+ * 由 `kernelPluginPromptDeferralsOf` 说出去，不假装它生效了。
+ */
+import { workspacePromptDirs } from './kernel-plugins.js';
 import { deliverEnvelope } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { searchAllLibraries } from './library-rpc.js';
@@ -53,6 +65,8 @@ import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
+import { attachFrames, recordUserTurn } from './session-frames.js';
+import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
   DEFAULT_MAX_SUBPROCESSES,
@@ -60,6 +74,7 @@ import {
   type AgentEnvelope,
   type HostSession,
   type ModelProfile,
+  type RunDriver,
   type SandboxOption,
   type SessionPhase,
 } from './types.js';
@@ -83,15 +98,11 @@ export * from './host-capabilities.js';
 
 export type FrameListener = (envelope: AgentEnvelope) => void;
 
-export interface RunSubmit {
-  readonly sessionId: string;
-  readonly text: string;
-  readonly sandboxMode: SandboxOption;
-  /** 本次点名的模型档案。不给即用全局默认。 */
-  readonly modelProfileId?: string | undefined;
-}
-
-export type RunDriver = (host: ToposHost, submit: RunSubmit) => Promise<void>;
+/*
+ * 宿主与 driver 之间那份协议**住在 `types.ts`**（本文件已到 `max-lines` 上限）。
+ * 从这里原样转出一次：既有的 `from './host.js'` 一个字都不用改。
+ */
+export type { RunDriver, RunSubmit } from './types.js';
 
 export class ToposHost {
   readonly userId: string;
@@ -268,12 +279,14 @@ export class ToposHost {
       set = new Set();
       this.attached.set(listener, set);
     }
+    // 补发哪些帧、以及**重复 attach 为什么一帧都不补**：见 `session-frames.ts` 文件头。
+    const frames = attachFrames({
+      journal: this.journals.get(sessionId),
+      remembered: this.sessions.framesAfter(sessionId, fromSeq),
+      fromSeq,
+      resent: set.has(sessionId),
+    });
     set.add(sessionId);
-    const journal = this.journals.get(sessionId);
-    const frames =
-      journal === undefined
-        ? this.sessions.framesAfter(sessionId, fromSeq)
-        : resumeFrames(journal, fromSeq);
     for (const frame of frames) {
       deliverEnvelope(listener, { type: 'frame', sessionId, frame });
     }
@@ -288,6 +301,19 @@ export class ToposHost {
    *
    * `attach` 是同步的、只发内存里的帧，历史会话在内存里一帧都没有——不补这一手，
    * 用户点开昨天那个会话看到的是一片空白。读盘要 `await`，所以它没法并进 `attach`。
+   *
+   * **下面那道闸建立在「有帧 ⊇ 有日志」上**：内存里有帧，就说明这条会话在本进程里跑过，
+   * 那份帧比日志新、也更全，再投影一遍等于内容翻倍（投影帧带的是另一个运行标识
+   * `replay-<sessionId>`，客户端按「哪一轮的第几号」去重根本挡不住——实测过）。
+   *
+   * 这条前提**一度是假的**：用户说的那一句从来没进过帧流，于是凡是在本进程里跑过的
+   * 会话，重新连上去拿到的都是一份缺了用户轮次的帧。修法是补上前提而不是放宽这道闸
+   * （`session-frames.ts` 的 `recordUserTurn`），因为放宽只治这一种缺失，下一个消费
+   * 帧流的人会再踩一次同一个坑。
+   *
+   * **仍剩一个已知口子**：一条跨越宿主重启的会话，本进程只握着重启之后那几轮的帧，
+   * 这道闸照样跳过投影，早先那几轮看不见。补它要客户端能把投影帧与实时帧认成同一段
+   * 历史，那是客户端那侧的去重，不在本进程里。
    */
   async replayHistory(listener: FrameListener, sessionId: string): Promise<void> {
     if (this.journals.has(sessionId) || this.sessions.framesAfter(sessionId, 0).length > 0) {
@@ -413,7 +439,7 @@ export class ToposHost {
     const all = this.sessions.list().filter((one) => !isDerivedSessionId(one.sessionId));
     const target = workspaceId ?? this.selectedWorkspaceId;
     if (target === null || target === undefined) {
-      return all;
+      return byRecency(all);
     }
     /*
      * **内存里那一批也要按工作区收口。**
@@ -432,26 +458,29 @@ export class ToposHost {
     const live = all.filter((one) => one.workspaceId === target);
     const known = new Set(live.map((session) => session.sessionId));
     let workspace;
-    let historical: readonly string[] = [];
+    let historical: readonly SessionEntry[] = [];
     try {
       workspace = await this.workspaceOf(target);
-      historical = await listSessionIds(workspace);
+      historical = await listSessionEntries(workspace);
     } catch {
       // 工作区打不开（被删了、还没建）时只报内存那一份：一次列表失败
       // 不该让整个客户端起不来。
-      return live;
+      return byRecency(live);
     }
-    const restored: HostSession[] = [];
-    for (const sessionId of historical) {
-      if (known.has(sessionId) || isDerivedSessionId(sessionId)) {
-        continue;
-      }
-      if (await isSessionArchived(workspace, sessionId)) {
-        continue;
-      }
-      restored.push({ sessionId, workspaceId: target, phase: 'idle' });
-    }
-    return [...live, ...restored];
+    const restored = await restoredSessionsOf({
+      historical,
+      workspaceId: target,
+      known,
+      isArchived: async (sessionId) => isSessionArchived(workspace, sessionId),
+    });
+    /*
+     * **内存里那一批的时刻也以盘上为准。** 被接管回来的历史会话（`adoptIfOnDisk`）
+     * 在内存表里记的是接管那一刻——照它排的话，用户点开一条去年的对话，它会当场
+     * 跳到今天新建的任务前面。
+     */
+    const diskAt = new Map(historical.map((entry) => [entry.sessionId, entry.createdAt]));
+    const dated = live.map((one) => withCreatedAt(one, diskAt.get(one.sessionId)));
+    return byRecency([...dated, ...restored]);
   }
 
   async workspaceOf(workspaceId: string): Promise<WorkspaceContext> {
@@ -462,7 +491,7 @@ export class ToposHost {
     const workspace = await openWorkspaceContext(this.process, {
       userId: this.userId,
       workspaceId,
-      promptDirs: hostPromptDirs(this.process.home),
+      promptDirs: workspacePromptDirs(this, workspaceId),
     });
     await restoreSandboxRoot(workspace);
     this.workspaces.set(workspaceId, workspace);
@@ -518,7 +547,7 @@ export class ToposHost {
       ...(name === undefined ? {} : { name }),
       createIfMissing: true,
       root: target,
-      promptDirs: hostPromptDirs(this.process.home),
+      promptDirs: workspacePromptDirs(this, workspaceId),
     });
     await ensureSandboxRoot(workspace);
     this.workspaces.set(workspaceId, workspace);
@@ -544,7 +573,11 @@ export class ToposHost {
     }
     const id = sessionId ?? randomUUID();
     await this.heldLocks.acquire(id);
-    const session = this.sessions.create(id, workspace);
+    /*
+     * **记下这一刻**：一条刚建、还没说过话的会话在盘上一个字节都没有，
+     * 它的时刻只可能来自这里。没有它，新建的任务在列表里排到哪儿全看运气。
+     */
+    const session = this.sessions.create(id, workspace, Date.now());
     this.emitStatus(id, 'idle');
     return session;
   }
@@ -592,7 +625,13 @@ export class ToposHost {
       }
       await this.heldLocks.acquire(sessionId, { force });
       if (this.sessions.get(sessionId) === undefined) {
-        this.sessions.create(sessionId, workspaceId);
+        /*
+         * 这里记下的是**接管这一刻**，不是它当初开始的时刻——它只是兜底，
+         * 用在存储后端答不出写入时刻的那种降级里。列表排序一律以盘上第一份字节的
+         * 时刻为准（`withCreatedAt`），否则用户点开一条去年的对话，它会当场跳到
+         * 今天新建的任务前面。
+         */
+        this.sessions.create(sessionId, workspaceId, Date.now());
       }
     } catch (error: unknown) {
       /*
@@ -722,6 +761,8 @@ export class ToposHost {
     text: string,
     sandboxMode: SandboxOption,
     modelProfileId?: string,
+    /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
+    preapproval?: AutomationPreapproval,
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.requireModel(modelProfileId);
@@ -736,11 +777,20 @@ export class ToposHost {
       this.emitStatus(sessionId, 'queued');
       return this.sessions.get(sessionId) as HostSession;
     }
+    /*
+     * **这一轮真的要跑了，把用户说的这一句记进帧表**（记而不发，理由见 `session-frames.ts`）。
+     *
+     * 位置卡在这里而不是方法开头：上面两条早返回把文本压进了队列，那一句要等**下一次**
+     * `submit` 才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
+     * 同一句话并排出现两次。
+     */
+    recordUserTurn(this.sessions, sessionId, text);
     await this.driver(this, {
       sessionId,
       text,
       sandboxMode,
       ...(modelProfileId === undefined ? {} : { modelProfileId }),
+      ...(preapproval === undefined ? {} : { preapproval }),
     });
     return this.sessions.get(sessionId) as HostSession;
   }
@@ -790,9 +840,4 @@ export class ToposHost {
 
 function sessionIdOfRun(host: ToposHost, runId: string): string | undefined {
   return host.sessions.list().find((session) => session.run?.runId === runId)?.sessionId;
-}
-
-function resumeFrames(journal: ServerJournal, fromSeq: number): readonly unknown[] {
-  const result = journal.resume(fromSeq);
-  return result.ok ? result.frames : [];
 }

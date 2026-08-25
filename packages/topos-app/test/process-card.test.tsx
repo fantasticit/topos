@@ -205,10 +205,20 @@ const toolRow: GuiRow = {
   preview: '- 一\n- 二\n\n```sh\nls\n```',
 };
 
+/**
+ * 折叠那几条要一张**真的有东西可展开**的卡。
+ *
+ * `subagentRow` 的正文只有一行，而那一行现在已经由标题栏的摘要摆出来了
+ * （`ProcessCard.processSummary`）——`hasDetail` 因此判它不可展开，连折叠头都不是
+ * 按钮。那不是这几条要测的性质：它们测的是折叠**机制**（默认开合、各卡各管各的），
+ * 载体得先满足"有内容"这个前提。多给一行就够。
+ */
+const roomyRow: GuiRow = { ...subagentRow, preview: '第一行\n第二行' };
+
 describe('过程卡片可折叠', () => {
   it('运行中的默认展开，点头部就收起', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    render(<ProcessCard row={subagentRow} />);
+    render(<ProcessCard row={roomyRow} />);
     expect(document.querySelector('[data-process-content]')).not.toBeNull();
     await user.click(document.querySelector('[data-process-toggle]') as HTMLElement);
     expect(document.querySelector('[data-process-content]')).toBeNull();
@@ -216,7 +226,7 @@ describe('过程卡片可折叠', () => {
 
   it('已完成的默认收起，点头部才展开', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    render(<ProcessCard row={{ ...subagentRow, status: 'completed', frozen: true }} />);
+    render(<ProcessCard row={{ ...roomyRow, status: 'completed', frozen: true }} />);
     expect(document.querySelector('[data-process-content]')).toBeNull();
     await user.click(document.querySelector('[data-process-toggle]') as HTMLElement);
     expect(document.querySelector('[data-process-content]')).not.toBeNull();
@@ -226,8 +236,8 @@ describe('过程卡片可折叠', () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(
       <>
-        <ProcessCard row={{ ...subagentRow, id: 'subagent-a', parentId: 'a' }} />
-        <ProcessCard row={{ ...subagentRow, id: 'subagent-b', parentId: 'b' }} />
+        <ProcessCard row={{ ...roomyRow, id: 'subagent-a', parentId: 'a' }} />
+        <ProcessCard row={{ ...roomyRow, id: 'subagent-b', parentId: 'b' }} />
       </>,
     );
     const first = document.querySelector('[data-parent="a"]');

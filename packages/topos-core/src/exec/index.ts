@@ -64,3 +64,12 @@ export { SANDBOX_PROBE_DISPOSITIONS, SANDBOX_TELEMETRY_KEYS } from './telemetry.
  * 它们是后端的实现细节，包外能拿到就意味着包外能自己拼一条「像是受限」的命令行。
  */
 export { CONFINED_LOCALE_ENV, POSIX_ENV_EXEC_PATH } from './locale.js';
+
+/*
+ * **自动化运行的可写集合收窄。**
+ *
+ * 转出它是为了让宿主能把这一档**看得见**（诊断面要答得出"这次为什么写不进 `$HOME`"）。
+ * 真正的调用点在 `resolveSandboxPolicy` 里，不是靠调用方记得调——靠自觉的那一刻，
+ * 忘了没有任何地方会报错，而 `workspace-write` 在本仓实际放行的是整个 `$HOME`。
+ */
+export { narrowPolicyForAutomation } from './sandbox.js';
