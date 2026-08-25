@@ -5,11 +5,26 @@
   width: 100%;
 }
 
+/*
+ * **这张卡必须有高度上限，否则问得长一点就按不到提交。**
+ *
+ * 它住在输入坞里，而那条布局链上没有一处会替它兜底：`.dock` 是 `flex-shrink: 0`
+ * （不让位）、`.shell` 是 `overflow: hidden`（溢出直接裁掉，且滚不到）。于是提问
+ * 正文一长，整张卡往下顶出视口，`.cardFoot` 里那颗提交按钮和 `.pager` 里的取消
+ * 一起消失——用户既批不了也拒不了，只能重启客户端。
+ *
+ * Chrome 实测（60 行提问、600px 高的壳）：**提交按钮底边超出壳底 845px**，
+ * 完全在可视区之外；补上下面这几条之后它回到壳内。
+ *
+ * 上限取 `50vh` 而不是一个像素值：这张卡与转录共享同一屏，一半是它能占的极限；
+ * 而 `.shell` 的高度就是视口高度（`height: 100%`），所以 `vh` 在这里量的正是它。
+ */
 .card {
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 100%;
+  max-height: 50vh;
   padding: 12px 14px;
   border: 1px solid hsl(var(--border));
   border-radius: 14px;
@@ -21,15 +36,26 @@
   outline: none;
 }
 
+/*
+ * `min-height: 0` 不是装饰：flex 子项的缺省 `min-height: auto` 会让它拒绝收缩到
+ * 内容高度以下，于是上面那条 `max-height` 对它一点约束力都没有——正文照样把卡撑破。
+ */
 .cardHead {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  min-height: 0;
 }
 
+/*
+ * **正文是那个会长的东西，所以滚动条长在它身上**（而不是整张卡）：动作那一行得
+ * 一直待在原地——一张要滚到底才找得到提交按钮的卡，和按不到没有区别。
+ */
 .prompt {
   flex: 1;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
   margin: 0;
   overflow-wrap: anywhere;
   font-weight: 600;
@@ -86,10 +112,16 @@
   margin-left: 4px;
 }
 
+/*
+ * 选项本身是分页的（`PAGE_SIZE`），但「其他补充」那一格与长标签仍可能把它撑高，
+ * 因此同样给一条退路。`min-height: 0` 的理由同 `.cardHead`。
+ */
 .options {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -185,8 +217,10 @@
   outline: none;
 }
 
+/** **动作行永不收缩**：正文再长，提交与取消也得留在屏幕上。 */
 .cardFoot {
   display: flex;
+  flex-shrink: 0;
   justify-content: flex-end;
 }
 
