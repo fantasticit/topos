@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type {
   KernelPluginRegisterItem,
   KernelPluginRejection,
+  KernelPluginRevocation,
   KernelPluginRow,
   KernelPluginRegisters,
 } from './kernel-plugin-commands.js';
@@ -77,11 +78,20 @@ export function KernelPluginPane(props: {
    * 不给这条即整张卡上没有停用入口（老宿主没有这条方法）：一个点了没反应的按钮，
    * 会让用户以为一个与运行时同权限的包已经停用了。
    */
-  onRevoke?: ((id: string) => void) | undefined;
+  onRevoke?: ((id: string) => Promise<KernelPluginRevocation | undefined>) | undefined;
 }) {
   const [pending, setPending] = useState<{ id: string; action: KernelAction } | undefined>(
     undefined,
   );
+  /*
+   * **停用之后宿主说的那句话**，按插件标识记住。
+   *
+   * 它必须落在界面上某处：`restartRequired` 是宿主唯一算得准的那个答案
+   * （`wasLoaded || hadPromptDirs`），而确认卡是在停用**之前**摆的，那时界面手上
+   * 只有一份可能已经过期的 `loaded` 快照。少了这一格，那个字段就是一条死链——
+   * 本仓已经为「有实现、有用例、有导出，全仓零调用者」吃过一次亏。
+   */
+  const [revoked, setRevoked] = useState<Readonly<Record<string, KernelPluginRevocation>>>({});
   const rejected = props.rejected ?? [];
   const commandRejections = props.commandRejections ?? [];
   /*
@@ -113,7 +123,17 @@ export function KernelPluginPane(props: {
             plugin={plugin}
             confirming={pending?.id === plugin.id ? pending.action : undefined}
             {...(props.onApprove === undefined ? {} : { onApprove: props.onApprove })}
-            {...(props.onRevoke === undefined ? {} : { onRevoke: props.onRevoke })}
+            {...(props.onRevoke === undefined
+              ? {}
+              : {
+                  onRevoke: async (id: string) => {
+                    const outcome = await props.onRevoke?.(id);
+                    if (outcome !== undefined) {
+                      setRevoked((seen) => ({ ...seen, [id]: outcome }));
+                    }
+                  },
+                })}
+            {...(revoked[plugin.id] === undefined ? {} : { revoked: revoked[plugin.id] })}
             onAsk={(action) => {
               setPending({ id: plugin.id, action });
             }}
@@ -245,6 +265,8 @@ function KernelCard(props: {
   confirming: KernelAction | undefined;
   onApprove?: ((id: string, digest: string) => void) | undefined;
   onRevoke?: ((id: string) => void) | undefined;
+  /** 刚刚停用过的话，宿主对这一次说了什么。没停用过就没有。 */
+  revoked?: KernelPluginRevocation | undefined;
   onAsk: (action: KernelAction) => void;
   onCancel: () => void;
 }) {
@@ -297,6 +319,7 @@ function KernelCard(props: {
           <RegisterFact key={key} label={label} value={plugin.registers[key]} />
         ))}
       </dl>
+      <RevokeOutcome {...(props.revoked === undefined ? {} : { revoked: props.revoked })} />
       <KernelActions {...props} />
     </div>
   );
@@ -362,6 +385,35 @@ function KernelBadge(props: { plugin: KernelPluginRow }) {
     );
   }
   return null;
+}
+
+/**
+ * 停用之后**宿主说的那句话**。
+ *
+ * 这是 `restartRequired` 唯一的读者，而它必须有一个：确认卡是在停用之前摆的，那时
+ * 界面手上只有一份可能已经过期的 `loaded` 快照（用户打开插件页之后、点停用之前，
+ * 后台完全可能刚把这个包装上）。宿主算的那个才是权威——`wasLoaded || hadPromptDirs`。
+ *
+ * **不需要重启就只说撤销本身**，不摆一句多余的警告：那会让下一次真的需要重启时，
+ * 用户已经学会了无视这句话。
+ */
+function RevokeOutcome(props: { revoked?: KernelPluginRevocation | undefined }) {
+  const revoked = props.revoked;
+  if (revoked === undefined) {
+    return null;
+  }
+  return (
+    <div className={styles.warn} data-kernel-revoked={String(revoked.restartRequired)}>
+      <span className={styles.warnLine}>
+        已撤销该插件的授权：下一次运行起，它提供的工具、专家与命令不再进入模型可用范围。
+      </span>
+      {revoked.restartRequired ? (
+        <span className={styles.warnLine} data-kernel-revoked-restart="">
+          它已载入的代码无法从当前进程中卸载。请重新启动 Topos，以彻底清除本次会话中它已产生的影响。
+        </span>
+      ) : null}
+    </div>
+  );
 }
 
 function KernelActions(props: {
@@ -460,10 +512,24 @@ function RevokeConfirm(props: {
         停用后将撤销对该插件的授权：下一次运行起，它提供的工具、专家与命令不再进入模型可用范围，
         重新启动后也不会再被载入。
       </span>
-      <span className={styles.warnLine} data-kernel-revoke-restart="">
-        该插件已载入的代码无法从当前进程中卸载，它提供的提示词对已打开的工作区也仍然有效。
-        请重新启动 Topos，以彻底清除本次会话中它已产生的影响。
-      </span>
+      {/*
+       * **这一段只对真的载入过的那些说。**
+       *
+       * 它此前是无条件摊开的，而 `RevokeButton` 对「已批准但本进程尚未载入」
+       * （`loaded: false`，也就是刚开应用、还没提交过任何一句话时的常态）同样给
+       * 停用入口——对那种情形，「已载入的代码无法卸载」是一句**假话**，而这一整段
+       * 的立论恰恰是"必须据实说"。
+       *
+       * 判据用 `plugin.loaded`：那是界面此刻唯一知道的事实。宿主那边的权威答案
+       * （`restartRequired`）要等停用真的发生之后才有，摆在停用**之后**那条结果里
+       * （见 `RevokeOutcome`）——两处说的是同一件事，但各自只在自己说得准的时候说。
+       */}
+      {plugin.loaded ? (
+        <span className={styles.warnLine} data-kernel-revoke-restart="">
+          该插件已载入的代码无法从当前进程中卸载，它提供的提示词对已打开的工作区也仍然有效。
+          请重新启动 Topos，以彻底清除本次会话中它已产生的影响。
+        </span>
+      ) : null}
       <div className={styles.warnActions}>
         <Button size="small" data-kernel-revoke-cancel={plugin.id} onClick={props.onCancel}>
           取消

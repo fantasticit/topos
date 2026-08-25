@@ -73,19 +73,19 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
 
 describe('停用入口：什么时候给、什么时候不给', () => {
   it('已经装进这个进程的那张卡给得出停用', () => {
-    render(<KernelPluginPane plugins={[LOADED]} onRevoke={() => undefined} />);
+    render(<KernelPluginPane plugins={[LOADED]} onRevoke={async () => undefined} />);
 
     expect(document.querySelector('[data-kernel-revoke="acme"]')).not.toBeNull();
   });
 
   it('批过但还没装上的也给：账本上那条记录同样该撤得掉', () => {
-    render(<KernelPluginPane plugins={[APPROVED]} onRevoke={() => undefined} />);
+    render(<KernelPluginPane plugins={[APPROVED]} onRevoke={async () => undefined} />);
 
     expect(document.querySelector('[data-kernel-revoke="acme"]')).not.toBeNull();
   });
 
   it('从没批过的那张卡上没有停用——那里没有可撤的对象', () => {
-    render(<KernelPluginPane plugins={[BASE]} onRevoke={() => undefined} />);
+    render(<KernelPluginPane plugins={[BASE]} onRevoke={async () => undefined} />);
 
     expect(document.querySelector('[data-kernel-revoke="acme"]')).toBeNull();
   });
@@ -99,7 +99,7 @@ describe('停用入口：什么时候给、什么时候不给', () => {
 
 describe('停用要两步，且第一步得说清做不到的那一半', () => {
   it('点一下只摆出后果，不发生任何事', async () => {
-    const onRevoke = vi.fn();
+    const onRevoke = vi.fn(async () => undefined);
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(<KernelPluginPane plugins={[LOADED]} onRevoke={onRevoke} />);
 
@@ -118,7 +118,7 @@ describe('停用要两步，且第一步得说清做不到的那一半', () => {
    */
   it('二次确认里说得出：已经载入的代码要重启才清得掉', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    render(<KernelPluginPane plugins={[LOADED]} onRevoke={() => undefined} />);
+    render(<KernelPluginPane plugins={[LOADED]} onRevoke={async () => undefined} />);
 
     await user.click(document.querySelector('[data-kernel-revoke="acme"]') as HTMLElement);
 
@@ -126,8 +126,25 @@ describe('停用要两步，且第一步得说清做不到的那一半', () => {
     expect((said?.textContent ?? '').trim()).not.toBe('');
   });
 
+  /**
+   * **只对真的载入过的那些说重启。**
+   *
+   * 这一段此前是无条件摊开的，而停用入口对「已批准但本进程尚未载入」同样给
+   * （`loaded: false`，也就是刚开应用、还没提交过任何一句话时的常态）——对那种情形
+   * 「已载入的代码无法卸载」是一句**假话**，而这一整段的立论恰恰是"必须据实说"。
+   */
+  it('还没载入的那个不说「已载入的代码卸不掉」——那对它是假话', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<KernelPluginPane plugins={[APPROVED]} onRevoke={async () => undefined} />);
+
+    await user.click(document.querySelector('[data-kernel-revoke="acme"]') as HTMLElement);
+
+    expect(document.querySelector('[data-kernel-revoke-card="acme"]')).not.toBeNull();
+    expect(document.querySelector('[data-kernel-revoke-restart]')).toBeNull();
+  });
+
   it('确认之后才真的撤，交出去的是插件标识', async () => {
-    const onRevoke = vi.fn();
+    const onRevoke = vi.fn(async () => undefined);
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(<KernelPluginPane plugins={[LOADED]} onRevoke={onRevoke} />);
 
@@ -138,7 +155,7 @@ describe('停用要两步，且第一步得说清做不到的那一半', () => {
   });
 
   it('取消就回到原样，什么都没发生', async () => {
-    const onRevoke = vi.fn();
+    const onRevoke = vi.fn(async () => undefined);
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     render(<KernelPluginPane plugins={[LOADED]} onRevoke={onRevoke} />);
 
@@ -147,6 +164,54 @@ describe('停用要两步，且第一步得说清做不到的那一半', () => {
 
     expect(document.querySelector('[data-kernel-revoke-card="acme"]')).toBeNull();
     expect(onRevoke).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * **宿主对这一次停用的结论要落到屏幕上。**
+ *
+ * `restartRequired` 是宿主唯一算得准的那个答案（`wasLoaded || hadPromptDirs`），而
+ * 确认卡是在停用**之前**摆的——那时界面手上只有一份可能已经过期的 `loaded` 快照
+ * （用户打开插件页之后、点停用之前，后台完全可能刚把这个包装上）。没有这一格，
+ * 那个字段就是一条从 core 一路算到 app 却没人读的死链，而本仓已经为
+ * 「有实现、有用例、有导出，全仓零调用者」吃过一次亏。
+ */
+describe('停用之后，宿主说的那句话摆在卡片上', () => {
+  it('宿主说要重启就摆出来', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <KernelPluginPane
+        plugins={[LOADED]}
+        onRevoke={async () => ({ wasLoaded: true, restartRequired: true })}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-kernel-revoke="acme"]') as HTMLElement);
+    await user.click(document.querySelector('[data-kernel-revoke-confirm="acme"]') as HTMLElement);
+
+    expect(document.querySelector('[data-kernel-revoked="true"]')).not.toBeNull();
+    expect(document.querySelector('[data-kernel-revoked-restart]')).not.toBeNull();
+  });
+
+  /**
+   * **不需要重启就别摆那句警告。** 摆了会让下一次真的需要重启时，用户已经学会了
+   * 无视这句话——这与 `notice-fields.ts` 记着的那次实测（一屏黄块让人无视整类提示）
+   * 是同一条。
+   */
+  it('宿主说不必重启，就只说撤销本身，不多一句警告', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <KernelPluginPane
+        plugins={[APPROVED]}
+        onRevoke={async () => ({ wasLoaded: false, restartRequired: false })}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-kernel-revoke="acme"]') as HTMLElement);
+    await user.click(document.querySelector('[data-kernel-revoke-confirm="acme"]') as HTMLElement);
+
+    expect(document.querySelector('[data-kernel-revoked="false"]')).not.toBeNull();
+    expect(document.querySelector('[data-kernel-revoked-restart]')).toBeNull();
   });
 });
 

@@ -9,6 +9,7 @@ import type { CapabilityRow, ListedModel } from './live-state.js';
 import { TeamCatalog } from './TeamCatalog.js';
 import { CapabilityPane } from './CapabilityPane.js';
 import { KernelPluginPane } from './KernelPluginPane.js';
+import type { KernelPluginRevocation } from './kernel-plugin-commands.js';
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
 import type { RejectedSlashCommand } from './plugin-slash-commands.js';
 import { PLUGIN_DEV_SKILL } from './plugin-dev.js';
@@ -73,7 +74,7 @@ export function ConnectorsPane(props: {
    * 与上面那条分成两个字段而不是一个开关：两者的后果完全不对称（一个是授予 core
    * 的全部权限，一个是撤销），措辞、确认文案与失败时该说的话都不一样。
    */
-  onRevokeKernelPlugin?: ((id: string) => void) | undefined;
+  onRevokeKernelPlugin?: ((id: string) => Promise<KernelPluginRevocation | undefined>) | undefined;
   /**
    * 这个工作区里**登记了哪些团队**。它是一份静态目录，与黑板无关——黑板是会话级的
    * 运行时产物，长在对话流里（`TeamBoard.tsx`）。两者此前混在这一档里，而 `teams`

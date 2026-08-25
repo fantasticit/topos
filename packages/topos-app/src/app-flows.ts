@@ -375,9 +375,11 @@ export function connectorHandlers(actions: HostActions | undefined) {
     onApproveKernelPlugin: (id: string, digest: string) => {
       void actions.approveKernelPlugin(id, digest);
     },
-    onRevokeKernelPlugin: (id: string) => {
-      void actions.revokeKernelPlugin(id);
-    },
+    /*
+     * **不包一层 `void`**（与 `onInstallSkill` 同一条）：插件页要等这个 promise，
+     * 还要拿宿主对这一次停用的结论（`restartRequired`）去决定卡片上说哪句话。
+     */
+    onRevokeKernelPlugin: actions.revokeKernelPlugin,
     onSetCapabilityEnabled: (id: string, enabled: boolean) => {
       void actions.setCapabilityEnabled(id, enabled);
     },

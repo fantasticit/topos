@@ -199,11 +199,28 @@ export async function revokeKernelPlugin(
     throw new HostError(
       'PLUGIN_NOT_FOUND',
       `插件 ${id} 不在插件目录中，因此无法停用。` +
-        '它可能已被移除，或其清单文件已损坏。请在「插件」页刷新列表后确认当前状态。',
+        '它可能已被移除，或其清单文件已损坏。若该目录已被删除，该插件不会再被载入；' +
+        '若您希望它继续可用，请恢复该目录后重新批准。',
     );
   }
+  /*
+   * **先作废那次还没兑现的许可，再撤账本。**
+   *
+   * `approveKernelPlugin` 是「先往 `staged` 里放一次点头，再去 reload」；若那一轮
+   * 装配还在飞时用户对同一个包点了停用，撤销删掉账本记录之后，在飞的装配走到
+   * `confirmKernelPlugin` 仍会从 `staged` 里拿到那次点头，于是记录又被写回去——
+   * 用户的撤销从账本到进程被整个抹掉，而没有任何一处报错。
+   *
+   * 排在撤账本之前：反过来的话，两步之间仍留着一个能让它复活的窗口。
+   *
+   * **这一行没有用例守着**，理由与 `revokeKernelPluginContributions` 那条排队一样：
+   * 窗口只存在于 `approve` 正在飞的那段时间（它的 `finally` 一收场就把 `staged`
+   * 清了），而把那个窗口造稳需要赌两条异步链的相对时机。写过一版，变异检验
+   * （删掉这一行）杀不死，已删除，不留假装守住了的用例。
+   */
+  stagedOf(host).delete(id);
   await revokeKernelPluginTrust({ layout: host.process.layout, pluginId: id });
-  const dropped = revokeKernelPluginContributions(host, id);
+  const dropped = await revokeKernelPluginContributions(host, id);
   return {
     id,
     wasLoaded: dropped.wasLoaded,

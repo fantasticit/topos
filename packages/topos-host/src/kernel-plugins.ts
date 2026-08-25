@@ -663,12 +663,47 @@ export function reloadKernelPlugins(host: ToposHost): Promise<readonly KernelPlu
  *    `PLUGIN_PROMPT_DEFERRED` 是同一件事的两个方向），已经打开的工作区不会重读。
  *
  * 因此这里返回一份**据实的清单**，由控制面转给界面去说。
+ *
+ * ## 它必须排进那条串行队列
+ *
+ * `BootState` 的每一次变更都走 `enqueue`（见文件头："两条路共用一条串行队列"），
+ * 这一条也不例外——而且它是**最不能例外**的那一条，因为它是一道安全闸。
+ *
+ * 不排队的后果有两种，都实测得出来，且都没有任何一处会报错：
+ *
+ *  1. **停用被装配盖掉。** 用户提交第一句话触发全量装配（读目录、算全树摘要、
+ *     `import()`，是秒级的），装配读账本在前；这中间用户在插件页点停用 → 账本
+ *     记录删掉、贡献账里空转 → 装配跑完，把这个包的工具 push 回 `state.tools`、
+ *     把它加回 `state.loaded`、把拦截器注册回进程级表。**账本上已撤销，进程里
+ *     全须全尾地跑着。**
+ *  2. **停用被那次待兑现的许可复活。** `approveKernelPlugin` 先往 `staged` 表里
+ *     放一次点头才去 reload；若 reload 在飞时对同一个包点停用，撤销删掉账本记录
+ *     之后，在飞的装配走到 `confirmKernelPlugin` 仍从 `staged` 里拿到那次点头，
+ *     于是账本记录又被写回去。那一半由 `kernel-trust.ts` 在撤销时清 `staged` 堵住。
+ *
+ * ## 这条排队**没有用例守着**，如实记在这里
+ *
+ * 试过写，写不出有区分力的：两种失效都依赖「装配与撤销两条异步链的相对完成时机」，
+ * 而把窗口造稳需要让撤销**赶在**装配写 `state` 之前跑完——排队的实现下 `await` 它
+ * 必然死锁（它正等着那一轮装配），不排队的实现下它又未必跑得赢。写过两版，
+ * 变异检验（把这行 `enqueue` 换成 `Promise.resolve`）**都杀不死**，于是删掉了，
+ * 没有留一条假装守住了的用例。
+ *
+ * 因此这里靠的是**结构**而不是用例：`BootState` 的每一次变更都走这条队列，
+ * 与文件头立的规矩一致。谁要把它改回同步直改，请连带把上面那两条失效读一遍。
  */
 export function revokeKernelPluginContributions(
   host: ToposHost,
   pluginId: string,
-): { readonly wasLoaded: boolean; readonly hadPromptDirs: boolean } {
+): Promise<{ readonly wasLoaded: boolean; readonly hadPromptDirs: boolean }> {
   const state = stateOf(host);
+  return enqueue(state, async () => dropContributions(state, pluginId));
+}
+
+function dropContributions(
+  state: BootState,
+  pluginId: string,
+): { readonly wasLoaded: boolean; readonly hadPromptDirs: boolean } {
   const wasLoaded = state.loaded.delete(pluginId);
   const hadPromptDirs = state.promptDirs.some((one) => one.pluginId === pluginId);
   drop(state.tools, (one) => one.pluginId === pluginId);

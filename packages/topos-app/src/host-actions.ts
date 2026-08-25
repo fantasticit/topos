@@ -23,6 +23,7 @@ import {
   approveKernelPlugin,
   loadKernelPlugins,
   revokeKernelPlugin,
+  type KernelPluginRevocation,
 } from './kernel-plugin-commands.js';
 import { loadPluginCommands } from './plugin-slash-commands.js';
 import type { LiveAction } from './live-state.js';
@@ -66,7 +67,7 @@ export interface HostActions {
    * **只交标识，不交摘要**——撤的是这个包，不是某一份内容（宿主同一条裁决：
    * 要求摘要一致的话，刚被改过内容的包反而撤不掉，而那正是最该撤的情形）。
    */
-  revokeKernelPlugin(id: string): Promise<void>;
+  revokeKernelPlugin(id: string): Promise<KernelPluginRevocation | undefined>;
   /** 拨一个能力块。**下次运行生效**，本轮的装配不会中途变。 */
   setCapabilityEnabled(id: string, enabled: boolean): Promise<void>;
   /**
@@ -284,18 +285,21 @@ async function untrustKernelPlugin(
   bridge: HostBridge,
   id: string,
   dispatch: (action: LiveAction) => void,
-): Promise<void> {
+): Promise<KernelPluginRevocation | undefined> {
+  let outcome: KernelPluginRevocation;
   try {
-    await revokeKernelPlugin(bridge, id);
+    outcome = await revokeKernelPlugin(bridge, id);
   } catch (error) {
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-    return;
+    // **失败就没有结局可报**：插件页据此不摆那条结果，屏幕上只留宿主那句原话。
+    return undefined;
   }
   dispatch({
     type: 'hydrate',
     kernelPlugins: await loadKernelPlugins(bridge),
     pluginCommands: await loadPluginCommands(bridge),
   });
+  return outcome;
 }
 
 /**

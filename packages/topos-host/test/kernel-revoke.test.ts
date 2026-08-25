@@ -212,6 +212,45 @@ describe('停用：账本与列表', () => {
   });
 });
 
+describe('停用之后还能重新批准装回来', () => {
+  /**
+   * **这是新功能最显然的回路，而它踩在一条已知的雷上。**
+   *
+   * `kernel-plugins.ts` 文件头明写：`activate` 里那些注册大多重名即抛，装第二次的
+   * 现象是所有插件集体 `PLUGIN_LOAD_FAILED`。`revokeKernelPluginContributions` 刻意
+   * `state.loaded.delete(pluginId)`，正是为了让重新批准装得回来——那一下同时把上面
+   * 那条警告说的路重新打开。`disposePlugin` 已经把进程级表里的旧注册摘掉，所以
+   * 重新 `activate` 不会撞名；但那是推断，这条用例是证据。
+   */
+  it('撤销之后重新批准，工具回到模型的工具表里', async () => {
+    const transport = recordingTransport();
+    const box: { host?: ToposHost } = {};
+    await withHost(
+      async (host) => {
+        box.host = host;
+        await provisionModel(host);
+        await openWorkspace(host);
+        const [row] = (await listKernel(host)).plugins;
+        await call(host, 'plugin.kernel.approve', { id: 'acme', digest: row?.digest });
+        await call(host, 'plugin.kernel.revoke', { id: 'acme' });
+        expect(await toolNamesOf(host, transport, 's1')).not.toContain('acme_search');
+
+        const [again] = (await listKernel(host)).plugins;
+        expect(again?.state).toBe('unknown');
+        await call(host, 'plugin.kernel.approve', { id: 'acme', digest: again?.digest });
+
+        expect(await toolNamesOf(host, transport, 's2')).toContain('acme_search');
+      },
+      {
+        transport,
+        seed: (home) => void plantPlugin(home, 'acme', 'acme_search'),
+        ...deskOptions(box),
+        onPluginNotice: () => undefined,
+      },
+    );
+  });
+});
+
 describe('停用：这个进程里当场生效', () => {
   it('撤销之后，下一次运行的工具表里没有它贡献的工具', async () => {
     const transport = recordingTransport();
