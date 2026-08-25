@@ -1,6 +1,6 @@
 /**
  * 沉浸式工作栏承载当前位置、连接异常与当前会话，不复制输入卡中的模型信息。
- * “沉浸式”的结构契约是透明拖拽带包裹一个独立表面，具体视觉仍交给主题样式。
+ * “沉浸式”的结构契约是标题直接落在透明拖拽带上，不再包进独立卡片表面。
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,14 +22,16 @@ afterEach(() => {
 });
 
 describe('沉浸式工作栏说得出当前状态', () => {
-  it('外层拖拽带包住独立工作表面', () => {
+  it('标题直接落在顶部拖拽带，不再包进独立卡片表面', () => {
     render(<AppWorkbar route="transcript" connected={true} />);
     const workbar = screen.getByTestId('workbar');
-    const surface = workbar.querySelector('[data-workbar-surface]');
+    const content = workbar.querySelector('[data-workbar-content]');
 
     expect(workbar.getAttribute('data-workbar')).toBe('immersive');
     expect(workbar.hasAttribute('data-tauri-drag-region')).toBe(true);
-    expect(surface?.hasAttribute('data-tauri-drag-region')).toBe(true);
+    expect(content?.hasAttribute('data-tauri-drag-region')).toBe(true);
+    expect(content?.parentElement).toBe(workbar);
+    expect(workbar.querySelector('[data-workbar-surface]')).toBeNull();
   });
 
   it('连上与没连上是两个可分辨的状态', () => {
@@ -51,8 +53,8 @@ describe('沉浸式工作栏说得出当前状态', () => {
   it('对话页中间写出会话标题与标识', () => {
     render(<AppWorkbar route="transcript" connected={true} threadId="s1" threadTitle="第一问" />);
 
-    const surface = document.querySelector('[data-workbar-surface]');
-    const thread = surface?.querySelector('[data-workbar-thread]');
+    const content = document.querySelector('[data-workbar-content]');
+    const thread = content?.querySelector('[data-workbar-thread]');
     expect(thread?.getAttribute('data-session-id')).toBe('s1');
     expect(thread?.getAttribute('data-thread-title')).toBe('第一问');
   });
@@ -111,21 +113,21 @@ describe('只呈现有真实能力的信息', () => {
     ]);
   });
 
-  it('窗口控制区独立于聊天主题表面', () => {
+  it('窗口控制区独立于聊天主题内容', () => {
     Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
     window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
 
     render(<AppWorkbar route="transcript" connected={true} threadId="s1" threadTitle="第一问" />);
 
     const workbar = screen.getByTestId('workbar');
-    const surface = workbar.querySelector('[data-workbar-surface]');
+    const content = workbar.querySelector('[data-workbar-content]');
     const controls = workbar.querySelector('[data-window-controls]');
     expect(controls).not.toBeNull();
-    expect(surface?.contains(controls)).toBe(false);
+    expect(content?.contains(controls)).toBe(false);
     expect(controls?.parentElement).toBe(workbar);
   });
 
-  it('窗口控制区左右等宽占位，让聊天主题表面保持居中', () => {
+  it('窗口控制区左右等宽占位，让聊天主题内容保持居中', () => {
     Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
     window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
 
@@ -133,10 +135,10 @@ describe('只呈现有真实能力的信息', () => {
 
     const workbar = screen.getByTestId('workbar');
     const balance = workbar.querySelector('[data-window-controls-balance]');
-    const surface = workbar.querySelector('[data-workbar-surface]');
+    const content = workbar.querySelector('[data-workbar-content]');
     const controls = workbar.querySelector('[data-window-controls]');
 
     expect(balance).not.toBeNull();
-    expect(Array.from(workbar.children)).toEqual([balance, surface, controls]);
+    expect(Array.from(workbar.children)).toEqual([balance, content, controls]);
   });
 });

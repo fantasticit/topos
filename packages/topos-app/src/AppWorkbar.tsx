@@ -91,7 +91,7 @@ export function AppWorkbar(props: {
           data-tauri-drag-region
         />
       ) : null}
-      <div className={styles.surface} data-workbar-surface data-tauri-drag-region>
+      <div className={styles.content} data-workbar-content data-tauri-drag-region>
         <div className={styles.lead} data-tauri-drag-region>
           {title === undefined ? null : (
             <span
