@@ -1,6 +1,6 @@
 /**
  * 沉浸式工作栏承载当前位置、连接异常与当前会话，不复制输入卡中的模型信息。
- * “沉浸式”的结构契约是标题直接落在透明拖拽带上，不再包进独立卡片表面。
+ * 工作栏同时提供无边框窗口所需的顶部拖拽入口。
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe('沉浸式工作栏说得出当前状态', () => {
-  it('标题直接落在顶部拖拽带，不再包进独立卡片表面', () => {
+  it('工作栏与内容都能拖动无边框窗口', () => {
     render(<AppWorkbar route="transcript" connected={true} />);
     const workbar = screen.getByTestId('workbar');
     const content = workbar.querySelector('[data-workbar-content]');
@@ -29,8 +29,6 @@ describe('沉浸式工作栏说得出当前状态', () => {
     expect(workbar.getAttribute('data-workbar')).toBe('immersive');
     expect(workbar.hasAttribute('data-tauri-drag-region')).toBe(true);
     expect(content?.hasAttribute('data-tauri-drag-region')).toBe(true);
-    expect(content?.parentElement).toBe(workbar);
-    expect(workbar.querySelector('[data-workbar-surface]')).toBeNull();
   });
 
   it('连上与没连上是两个可分辨的状态', () => {

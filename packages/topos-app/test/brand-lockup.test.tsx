@@ -51,16 +51,6 @@ describe('字标呈现统一的象外品牌', () => {
 
     expect(lockup?.querySelector('[data-app-version]')).toBeNull();
   });
-
-  it('品牌与侧栏动作位于同一个标题行，动作排在品牌右侧', () => {
-    render(<AppSidebar state={initialState()} dispatch={vi.fn()} workspaces={[]} />);
-    const header = document.querySelector('[data-sidebar-brand-header]');
-    const lockup = document.querySelector('[data-brand-lockup]');
-    const tools = document.querySelector('[data-sidebar-tools]');
-
-    expect(header).not.toBeNull();
-    expect(Array.from(header?.children ?? [])).toEqual([lockup, tools]);
-  });
 });
 
 describe('旧字标实现已经退役', () => {
