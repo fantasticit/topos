@@ -46,7 +46,7 @@ function identifierOnly(line: string): boolean {
 
 describe('宿主对用户自称的名字只有一处出处', () => {
   it('常量本身就是产品名', () => {
-    expect(BRAND_NAME).toBe('GoodJob');
+    expect(BRAND_NAME).toBe('象外');
   });
 
   it('src 里没有第二处写死的品牌名', () => {

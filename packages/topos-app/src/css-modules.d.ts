@@ -6,3 +6,8 @@ declare module '*.module.css' {
 declare module 'streamdown/styles.css';
 
 declare module '*.css';
+
+declare module '*.png' {
+  const source: string;
+  export default source;
+}

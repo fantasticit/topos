@@ -71,13 +71,13 @@ describe('窗口外框接到产线', () => {
   });
 });
 
-describe('顶栏是可拖拽区', () => {
-  it('标题栏透明之后，系统那条拖拽带没了——顶栏本身必须能拖动窗口', () => {
+describe('工作栏是可拖拽区', () => {
+  it('标题栏透明之后，系统那条拖拽带没了——工作栏本身必须能拖动窗口', () => {
     pretend(MAC_UA, true);
 
     render(<App />);
 
-    const bar = document.querySelector('[data-topbar]');
+    const bar = document.querySelector('[data-workbar]');
     expect(bar?.hasAttribute('data-tauri-drag-region')).toBe(true);
   });
 });

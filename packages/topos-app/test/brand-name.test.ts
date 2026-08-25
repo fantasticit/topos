@@ -27,7 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { BRAND_NAME } from '@/brand.js';
+import { BRAND_NAME, BRAND_TAGLINE } from '@/brand.js';
 
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src');
 
@@ -63,7 +63,11 @@ function identifierOnly(line: string): boolean {
 
 describe('品牌名只有一处出处', () => {
   it('常量本身就是产品名', () => {
-    expect(BRAND_NAME).toBe('GoodJob');
+    expect(BRAND_NAME).toBe('象外');
+  });
+
+  it('品牌释义也只有一个明确出处', () => {
+    expect(BRAND_TAGLINE).toBe('万象之外，自有其序');
   });
 
   /**

@@ -1,4 +1,6 @@
-# topos-desktop
+# 象外桌面端
+
+> 万象之外，自有其序。
 
 Tauri 2 薄壳：系统 WebView + 捆绑的 Node sidecar（`@topos/host`）。与 `@topos/cli` **平齐、不共享 daemon**。
 
@@ -58,7 +60,7 @@ pnpm --filter topos-desktop exec tauri build --target x86_64-apple-darwin
 产物没有签名也没有公证。macOS 首次打开如提示「已损坏」：
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/GoodJob.app
+xattr -dr com.apple.quarantine /Applications/象外.app
 ```
 
 ## 在 macOS 上打 Windows 包（应急，不是流水线走的路）

@@ -137,17 +137,17 @@ export function summonTaskHandlerOf(input: {
  * 没有任何一处会报错。
  *
  * 三段齐（`rules/user-facing-copy.md`）：发生了什么（`consequence`）、为什么
- * （未连接）、下一步（看顶栏那个提示，它在界面上真的存在）。
+ * （未连接）、下一步（看工作栏那个提示，它在界面上真的存在）。
  *
- * **第三段指的必须是顶栏此刻真会出现的那几个字。** 从前这里写「恢复为「已连接」
- * 后重试」，而顶栏改成「连上了就不吭声，断了才说话」之后（`AppTopbar.tsx`），
+ * **第三段指的必须是工作栏此刻真会出现的那几个字。** 从前这里写「恢复为「已连接」
+ * 后重试」，而工作栏改成「连上了就不吭声，断了才说话」之后（`AppWorkbar.tsx`），
  * 「已连接」那一格整个撤掉了——照着这句话的人会盯着顶栏等一个**永远不会出现**的
- * 字样。断开时顶栏挂的是「未连接」，所以判据改成那一格消失。
+ * 字样。断开时工作栏挂的是「未连接」，所以判据改成那一格消失。
  */
 export function offlineMessageOf(consequence: string): string {
   return (
     `尚未连接到后台服务，${consequence}。` +
-    '应用会自动重连，请留意顶栏的「未连接」提示，该提示消失后重试。'
+    '应用会自动重连，请留意工作栏的「未连接」提示，该提示消失后重试。'
   );
 }
 
@@ -480,10 +480,10 @@ export function composerPlacementOf(
 }
 
 /**
- * 顶栏中间那格：只有真正在一段对话里才有标题可写。其它页（资料库、插件）
+ * 工作栏中间那格：只有真正在一段对话里才有标题可写。其它页（资料库、插件）
  * 写一句空的"对话"是噪声。
  */
-export function topbarThreadOf(
+export function workbarThreadOf(
   route: AppState['route'],
   // `exactOptionalPropertyTypes` 下可选属性要**显式**带上 `undefined`，
   // 否则 `UiSession`（它的 `preview` 是 `string | undefined`）传不进来，

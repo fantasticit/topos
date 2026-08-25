@@ -2,7 +2,7 @@
  * **会话标题里的 mention 要画成芯片，不是把 `@skill{...}` 原样印出来。**
  *
  * `MentionText` 早就存在（`TaskListCard` 与 markdown 正文都在用），只是这两处没接上：
- * 侧栏那一行与顶栏那条会话名各自直出 `session.preview`。用户看到的是
+ * 侧栏那一行与工作栏那条会话名各自直出 `session.preview`。用户看到的是
  * `@skill{create-topos-plugin} 随便开发个插件` 这样一串带花括号的原文——
  * 而同一句话在输入框里、在任务清单里都是芯片。同一个东西三处长相不同。
  *
@@ -16,7 +16,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppSidebar } from '@/AppSidebar.js';
-import { AppTopbar } from '@/AppTopbar.js';
+import { AppWorkbar } from '@/AppWorkbar.js';
 import { initialState } from '@/app-state.js';
 import type { UiSession } from '@/app-state.js';
 
@@ -34,10 +34,10 @@ function sessionWith(preview: string): UiSession {
   } as UiSession;
 }
 
-describe('顶栏的会话名', () => {
+describe('工作栏的会话名', () => {
   it('把 @skill{...} 画成芯片，而不是印出花括号', () => {
     const view = render(
-      <AppTopbar route="transcript" connected threadId="s1" threadTitle={TITLE} />,
+      <AppWorkbar route="transcript" connected threadId="s1" threadTitle={TITLE} />,
     );
 
     const chip = view.container.querySelector('[data-mention-kind="skill"]');
@@ -47,11 +47,11 @@ describe('顶栏的会话名', () => {
 
   it('原始串仍留在属性上，搜索与用例照旧取得到', () => {
     const view = render(
-      <AppTopbar route="transcript" connected threadId="s1" threadTitle={TITLE} />,
+      <AppWorkbar route="transcript" connected threadId="s1" threadTitle={TITLE} />,
     );
 
     expect(
-      view.container.querySelector('[data-topbar-thread]')?.getAttribute('data-thread-title'),
+      view.container.querySelector('[data-workbar-thread]')?.getAttribute('data-thread-title'),
     ).toBe(TITLE);
   });
 });

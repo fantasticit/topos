@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ActiveDock } from './ActiveDock.js';
 import { AppSettings } from './AppSettings.js';
 import { AppSidebar } from './AppSidebar.js';
-import { AppTopbar } from './AppTopbar.js';
+import { AppWorkbar } from './AppWorkbar.js';
 import { ConnectorsPane, Launchpad } from './AppPanes.js';
 import { LibraryPane } from './AppLibrary.js';
 import { TranscriptPane } from './AppTranscript.js';
@@ -17,7 +17,7 @@ import {
   libraryHandlers,
   sidebarHandlers,
   workspaceRevealProps,
-  topbarThreadOf,
+  workbarThreadOf,
 } from './app-flows.js';
 import type { AutomationEditorContext } from './AutomationPane.js';
 import type { ShellProps } from './app-shell-props.js';
@@ -65,7 +65,7 @@ function automationEditorContextOf(props: ShellProps): AutomationEditorContext {
 }
 
 /**
- * 整屏的骨架：侧栏、顶栏、正文那几条路由、输入框、设置抽屉。
+ * 整屏的骨架：侧栏、工作栏、正文那几条路由、输入框、设置抽屉。
  *
  * **从 `App.tsx` 里搬出来的**（那时它叫 `Shell`），正文一个字都没改，只多接了编辑页
  * 那一半要的东西。搬的理由是 `App.tsx` 贴着 `max-lines` 的 500 行硬顶（搬走之前是
@@ -145,10 +145,10 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
             data-main={state.route}
             data-session-id={state.currentSessionId ?? ''}
           >
-            <AppTopbar
+            <AppWorkbar
               route={state.route}
               connected={props.liveConnected}
-              {...topbarThreadOf(state.route, props.current)}
+              {...workbarThreadOf(state.route, props.current)}
             />
             {props.composerPlacement === 'launchpad' ? (
               <div className={cx(styles.body, styles.bodyCentered)} data-scroll-pane="true">
