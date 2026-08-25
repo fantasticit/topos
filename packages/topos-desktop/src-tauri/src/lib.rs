@@ -37,7 +37,16 @@ use daemon::{
   EndpointRead, Failure, Launcher,
 };
 
-const INVOKE_ALLOWLIST: &[&str] = &["pick_path", "pick_file", "check_update", "mint_ticket"];
+const INVOKE_ALLOWLIST: &[&str] =
+  &["pick_path", "pick_file", "check_update", "mint_ticket", "open_external"];
+
+/// 允许交给系统去打开的协议。**白名单，不是黑名单。**
+///
+/// 这条闸防的是「模型写出来的链接」：转录里那些 `<a>` 的地址由模型生成，而
+/// `file://` 能拉起本机文件、`javascript:` 在某些平台的处理器里会被当成脚本、
+/// 各家应用注册的自定义协议（`slack://`、`zoommtg://`…）更是直接启动程序。
+/// 黑名单挡不住下一个没听说过的协议，白名单能。
+const OPENABLE_SCHEMES: &[&str] = &["http://", "https://", "mailto:"];
 
 /// 插件前端资源那条自定义协议的名字。CSP 的 `script-src` 里放行的就是它。
 const PLUGIN_ASSET_SCHEME: &str = "topos-plugin";
@@ -266,6 +275,33 @@ async fn pick_file(app: AppHandle) -> Result<Option<String>, String> {
       .blocking_pick_file()
       .map(|path| path.to_string()),
   )
+}
+
+/// 把一个链接交给系统的默认处理器（浏览器 / 邮件客户端）。
+///
+/// ## 为什么这条闸在 Rust 里，而不是在页面里
+///
+/// 页面上跑着的不只有我们自己的界面：内核级插件可以贡献 `ui/index.js`，那段 JS
+/// 与本应用同 realm、同权限。把协议校验放在 JS 侧，等于让被防的一方自己看门。
+///
+/// ## 为什么不直接给页面 opener 插件的权限
+///
+/// 那样页面就能打开**任意** URL，而这里要的是一条窄得多的路：只有白名单里那几个
+/// 协议过得去（{@link OPENABLE_SCHEMES}）。多包这一层的成本是一个命令，
+/// 换来的是「模型写的链接能把什么东西拉起来」这个问题有一个**在页面够不着的地方**
+/// 给出的答案。
+#[tauri::command]
+async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
+  let lowered = url.trim().to_ascii_lowercase();
+  if !OPENABLE_SCHEMES.iter().any(|scheme| lowered.starts_with(scheme)) {
+    // **说得出是哪一条不合格**：这句话会原样进用户的错误提示。
+    return Err(format!(
+      "链接「{url}」未被打开：仅支持通过浏览器或邮件客户端打开的网址（http、https、mailto）。"
+    ));
+  }
+  tauri_plugin_opener::OpenerExt::opener(&app)
+    .open_url(url, None::<&str>)
+    .map_err(|error| format!("链接未能打开：{error}"))
 }
 
 #[tauri::command]
@@ -866,7 +902,14 @@ pub fn run() {
         responder.respond(plugin_asset_response(&app, &uri).await);
       });
     })
-    .invoke_handler(tauri::generate_handler![pick_path, pick_file, check_update, mint_ticket])
+    .plugin(tauri_plugin_opener::init())
+    .invoke_handler(tauri::generate_handler![
+      pick_path,
+      pick_file,
+      check_update,
+      mint_ticket,
+      open_external
+    ])
     .setup(|app| {
       let _ = INVOKE_ALLOWLIST;
       let handle = app.handle().clone();
