@@ -208,7 +208,7 @@ jobs:
             ## 安装
 
             - **macOS**：未签名未公证。首次打开如提示「已损坏」，执行
-              `xattr -dr com.apple.quarantine /Applications/GoodJob.app` 后再开。
+              `xattr -dr com.apple.quarantine /Applications/象外.app` 后再开。
             - **Windows**：未签名，SmartScreen 会拦一次，选「仍要运行」。
             - **Linux**：需要 `webkit2gtk-4.1`。AppImage 需 `chmod +x` 后运行。
 

@@ -8,9 +8,9 @@
  *  2. **画出可拖拽区**（`data-tauri-drag-region`），否则窗口没有任何地方能拖——
  *     标题栏一透明，系统那条拖拽带就没了。
  *
- * 这两件事**只在 macOS 的壳里成立**：`Overlay` 那段代码在别的平台不编译，
- * Windows / Linux 的标题栏仍是系统画的；浏览器里开发时更是连壳都没有。所以判断
- * 落在「平台 × 在不在壳里」上，不能只看其中一个。
+ * macOS 由 `Overlay` 把系统红绿灯铺进内容；Windows 则由平台配置关闭系统装饰，
+ * 再由工作栏自绘窗控。Linux 的标题栏仍由系统绘制，浏览器里开发时更是连壳都没有。
+ * 所以判断落在「平台 × 在不在壳里」上，不能只看其中一个。
  *
  * 滚动条正相反——WKWebView 默认那套本来就是 overlay 式（不占布局、静止时收起），
  * 自己再画一套只会把原生的顶掉；Chromium（Windows 上的 WebView2）默认那条灰色宽
@@ -33,6 +33,8 @@ export interface WindowChrome {
   readonly platform: WindowPlatform;
   /** 标题栏由界面接管（内容一直铺到窗口顶部，红绿灯浮在上面）。 */
   readonly overlayTitlebar: boolean;
+  /** 工作栏需要呈现最小化、最大化与关闭按钮。 */
+  readonly customWindowControls: boolean;
   /** 顶部安全区高度；不接管标题栏时是 0。 */
   readonly insetPx: number;
   /** 滚动条交还给系统画。 */
@@ -69,11 +71,13 @@ export function isTauriRuntime(globals: TauriGlobals): boolean {
 
 export function resolveWindowChrome(env: WindowChromeEnv): WindowChrome {
   const platform = detectPlatform(env.userAgent);
-  const overlayTitlebar = env.inTauri && platform === 'macos';
+  const macOverlay = env.inTauri && platform === 'macos';
+  const customWindowControls = env.inTauri && platform === 'windows';
   return {
     platform,
-    overlayTitlebar,
-    insetPx: overlayTitlebar ? TRAFFIC_LIGHT_INSET_PX : 0,
+    overlayTitlebar: macOverlay || customWindowControls,
+    customWindowControls,
+    insetPx: macOverlay ? TRAFFIC_LIGHT_INSET_PX : 0,
     nativeScrollbar: platform === 'macos',
   };
 }

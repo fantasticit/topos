@@ -50,9 +50,17 @@
   padding: calc(12px + var(--titlebar-inset, 0px)) 0 10px;
 }
 
+.brandHeader {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
 .tools {
   display: flex;
-  justify-content: flex-start;
+  flex: none;
+  margin-left: auto;
   gap: 2px;
 }
 

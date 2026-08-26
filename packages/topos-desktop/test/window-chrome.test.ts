@@ -5,9 +5,9 @@
  *     系统灰带。`Overlay` 在 `tauri-runtime-wry` 里只做两件事——透明标题栏 +
  *     `fullSizeContentView`，**它不隐藏标题**。缺 `hiddenTitle` 的话，"Topos"
  *     四个字会直接压在界面顶部的内容上；这两条必须成对出现。
- *  2. **系统边框不许关。** Windows 与 Linux 上没有红绿灯，`decorations: false`
- *     之后最小化 / 最大化 / 关闭三个按钮**一个都不剩**，而本仓没有自绘的替代品。
- *     那不是「更沉浸」，那是窗口关不掉。要改这一条，先把自绘窗控连同它的用例一起补上。
+ *  2. **Windows 单独关系统标题栏。** 平台配置的 `app.windows` 是整数组替换，必须把
+ *     通用窗口的完整形状一起带过去；否则只写 `decorations: false` 会顺手丢掉尺寸与标题。
+ *     macOS 仍保留系统红绿灯，Linux 仍保留系统标题栏。
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,8 +29,12 @@ const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'
 const capabilities = JSON.parse(
   readFileSync(path.join(root, 'src-tauri/capabilities/default.json'), 'utf8'),
 ) as { permissions: readonly string[] };
+const windowsConf = JSON.parse(
+  readFileSync(path.join(root, 'src-tauri/tauri.windows.conf.json'), 'utf8'),
+) as typeof conf;
 
 const windows = conf.app.windows;
+const windowsPlatform = windowsConf.app.windows;
 
 describe('沉浸式标题栏', () => {
   it('每个窗口都把 macOS 标题栏铺进内容，并且不再画标题文字', () => {
@@ -40,8 +44,17 @@ describe('沉浸式标题栏', () => {
     );
   });
 
-  it('不关系统边框——那会让 Windows / Linux 上没有任何办法关窗口', () => {
+  it('通用配置保留系统边框——macOS 的红绿灯与 Linux 的系统窗控不能丢', () => {
     expect(windows.map((one) => one.decorations ?? true)).toEqual(windows.map(() => true));
+  });
+
+  it('Windows 平台配置完整复写窗口并关闭系统标题栏', () => {
+    expect(windowsPlatform).toEqual(
+      windows.map((one) => ({
+        ...one,
+        decorations: false,
+      })),
+    );
   });
 });
 
@@ -55,7 +68,14 @@ describe('沉浸式标题栏', () => {
  * 表现就是"标题栏没了，窗口也拖不动"。双击最大化反而是好的，更难看出问题在哪。
  */
 describe('窗口拖得动', () => {
-  it('单独授了 start-dragging——沉浸式标题栏之后它是唯一的拖窗口通道', () => {
-    expect(capabilities.permissions).toContain('core:window:allow-start-dragging');
+  it('自绘标题栏所需的四个窗口动作都已授权', () => {
+    expect(capabilities.permissions).toEqual(
+      expect.arrayContaining([
+        'core:window:allow-close',
+        'core:window:allow-minimize',
+        'core:window:allow-toggle-maximize',
+        'core:window:allow-start-dragging',
+      ]),
+    );
   });
 });

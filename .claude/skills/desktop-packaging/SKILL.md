@@ -27,7 +27,7 @@ TOPOS_TARGET_TRIPLE=aarch64-apple-darwin \
   pnpm exec tauri build --target aarch64-apple-darwin
 ```
 
-产物两个，都在 `src-tauri/target/aarch64-apple-darwin/release/` 下：`bundle/macos/GoodJob.app` 与 `bundle/dmg/GoodJob_<版本>_aarch64.dmg`。**落点随 `--target` 变**。
+产物两个，都在 `src-tauri/target/aarch64-apple-darwin/release/` 下：`bundle/macos/象外.app` 与 `bundle/dmg/象外_<版本>_aarch64.dmg`。**落点随 `--target` 变**。
 
 `TOPOS_TARGET_TRIPLE` 是给 `prepare-bundle.mjs` 用来给 sidecar 命名的，**名字必须与 `--target` 对上**。对不上时的行为分两种，第二种才是真正的坑：
 
@@ -69,7 +69,7 @@ TOPOS_NODE_BINARY=/路径/node-v22.17.0-win-x64/node.exe \
   pnpm exec tauri build --target x86_64-pc-windows-msvc --runner cargo-xwin
 ```
 
-产物：`src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/GoodJob_<版本>_x64-setup.exe`。
+产物：`src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/象外_<版本>_x64-setup.exe`。
 
 日志里这几条**是正常的**，别当成失败：
 
@@ -89,8 +89,8 @@ Windows 上的 `topos-desktop.exe` **不是自包含的**，所以绿色版是�
 于是三样平铺在一起即可（与 NSIS 装出来的布局一致）：
 
 ```
-GoodJob/
-  GoodJob.exe      ← target/<triple>/release/topos-desktop.exe，可改名
+象外/
+  象外.exe         ← target/<triple>/release/topos-desktop.exe，可改名
   topos-host.exe   ← 同目录那个，名字不许改
   sidecar/         ← 同目录那个整份
 ```

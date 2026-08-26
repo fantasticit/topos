@@ -1,12 +1,12 @@
 /**
  * 「定时任务」这条主路由**接全了没有**。
  *
- * 一条路由不是一处改动，是一串：路由表 → 侧栏那个去处 → 顶栏标题 → 主区那个分支。
- * 少任何一环都不会报错，只会以各自的方式坏掉，而其中最阴的是**顶栏标题**：
+ * 一条路由不是一处改动，是一串：路由表 → 侧栏那个去处 → 工作栏标题 → 主区那个分支。
+ * 少任何一环都不会报错，只会以各自的方式坏掉，而其中最阴的是**工作栏标题**：
  * 漏掉 `ROUTE_TITLES` 的现象是一整页没有抬头——页面本身好好的，没有任何一处出错。
  * 因此这里守的是"每一条有正文的主路由都说得出自己叫什么"，不是单点一个 `automation`。
  *
- * **它叫「定时任务」不叫「任务」**：顶栏 `launchpad` 已经是「新建任务」，两格并列时
+ * **它叫「定时任务」不叫「任务」**：工作栏 `launchpad` 已经是「新建任务」，两格并列时
  * 用户分不清该点哪个。这条只在措辞里，不在断言里（断结构不断文案）。
  */
 import { cleanup, render, screen } from '@testing-library/react';
@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/App.js';
 import { AppSidebar } from '@/AppSidebar.js';
-import { AppTopbar } from '@/AppTopbar.js';
+import { AppWorkbar } from '@/AppWorkbar.js';
 import { initialState, type AppState } from '@/app-state.js';
 import { MAIN_ROUTES } from '@/nav.js';
 
@@ -27,20 +27,20 @@ describe('路由表认得这条路由', () => {
   });
 });
 
-describe('顶栏：每一页都说得出自己是哪一页', () => {
+describe('工作栏：每一页都说得出自己是哪一页', () => {
   /**
    * **除了对话页，每一条主路由都必须有标题。**
    *
-   * 对话页故意没有（那一格让给会话标题，见 `AppTopbar` 的注释）。其余每一条漏一格
+   * 对话页故意没有（那一格让给会话标题，见 `AppWorkbar` 的注释）。其余每一条漏一格
    * 就是一页没有抬头，而这条用例是唯一挡得住它的东西——单独断 `automation` 的话，
    * 下一条新路由照样会漏。
    */
   it('对话页之外的每一条主路由都有抬头', () => {
     for (const route of MAIN_ROUTES.filter((one) => one !== 'transcript')) {
       cleanup();
-      render(<AppTopbar route={route} connected={true} />);
+      render(<AppWorkbar route={route} connected={true} />);
 
-      expect(screen.getByTestId('topbar-title').getAttribute('data-topbar-route')).toBe(route);
+      expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(route);
     }
   });
 });

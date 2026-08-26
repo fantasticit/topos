@@ -10,7 +10,7 @@ import { skillCapsuleOf } from './slash.js';
  * ## 与别处走同一条渲染
  *
  * 此前这里挂的是一个**只读 Tiptap 编辑器**：带 mention 的走编辑器、不带的直出裸字符串，
- * 而侧栏、顶栏、任务清单三处走的是 `MentionText`。同一枚芯片两条产生路径，排版细节
+ * 而侧栏、工作栏、任务清单三处走的是 `MentionText`。同一枚芯片两条产生路径，排版细节
  * 迟早分叉；而"带不带 mention 走不同的渲染"更是让同一个气泡有两种行距。
  *
  * 现在统一到 `MentionText`。**芯片长相一个像素都没变**——编辑器那条经 `MentionNodeView`

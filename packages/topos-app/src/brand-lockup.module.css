@@ -1,30 +1,16 @@
-/*
- * 侧栏顶上那个字标。颜色一律走 `tokens.css` 的语义变量——写死一个 hex 的下场是
- * 暗色模式下那支红压在 8% 亮度的背景上读不出来（`--logo-accent` 亮暗各一档）。
- */
 .lockup {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px 10px;
+  gap: 9px;
+  padding: 6px 10px;
 }
 
 .mark {
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-}
-
-.markPlate {
-  fill: hsl(var(--logo-accent));
-}
-
-/*
- * 手是**纸白**，不是前景色：这枚标志的底永远是那支红（它不跟着亮暗翻），
- * 手跟着 `--foreground` 走的话，暗色模式下会变成红底上的浅灰手。
- */
-.markHand {
-  fill: #fff;
+  object-fit: contain;
+  border-radius: 50%;
 }
 
 .words {
@@ -35,26 +21,16 @@
 }
 
 .wordmark {
-  display: flex;
+  overflow: hidden;
   font-size: var(--fs-md);
   font-weight: 700;
   line-height: 1.15;
-  letter-spacing: -0.015em;
-}
-
-.wordHead {
   color: hsl(var(--foreground));
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* 重音在后半截——与图标同一支红。 */
-.wordTail {
-  color: hsl(var(--logo-accent));
-}
-
-/*
- * 副标压得很淡：它是一句气口，不是要读的信息。太重会和上面那行字标抢，
- * 而字标才是这一格存在的理由。
- */
 .tagline {
   overflow: hidden;
   font-size: var(--fs-2xs);
@@ -62,17 +38,4 @@
   color: hsl(var(--foreground) / 0.42);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-/*
- * 版本号推到最右、压到最淡：它是排障要抄走的那串数字，不参与标志。
- * `margin-left: auto` 而不是给 `.words` 加 `flex: 1`——后者会让副标在窄侧栏里
- * 先被挤没，而那一行本来就该是最先让位的。
- */
-.version {
-  flex-shrink: 0;
-  margin-left: auto;
-  font-size: var(--fs-2xs);
-  color: hsl(var(--foreground) / 0.38);
-  font-variant-numeric: tabular-nums;
 }

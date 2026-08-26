@@ -33,4 +33,5 @@
  * 引得动」的包）。品牌名该不该住进去可以争——它是措辞不是诊断——但别把"没有落点"
  * 当成事实讲。今天的选择是各留一份、各有用例。
  */
-export const BRAND_NAME = 'GoodJob';
+export const BRAND_NAME = '象外';
+export const BRAND_TAGLINE = '万象之外，自有其序';

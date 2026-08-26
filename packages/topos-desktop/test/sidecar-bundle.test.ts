@@ -470,15 +470,16 @@ describe('铺出来的包树', () => {
    * 配了它（`os: [current, win32]` × `cpu: [current, x64]`），于是 `win32-x64` 与
    * `win32-arm64` 在本机都有——拿它们造不出"不在"了。
    *
-   * 改用 Linux：`koffiNativePackage` 只映射 arm64 / x64 两档，而这台机器上没有任何
-   * 一份 linux 的 koffi。守的性质一个字没变，只是换了一个当前配置下**真的缺**的目标。
+   * 外平台必须按当前平台选：macOS / Windows 上用 Linux，Linux 上反过来用 macOS。
+   * 写死 Linux 会让这条用例在 Linux 验证容器中拿本机包冒充缺失包，断言因此失真。
    *
    * 与 `TOPOS_NODE_BINARY` 那条同一个规矩：交叉打包必须是一件说得清对错的事。
    */
   it('目标平台的原生包不在时当场报错，不铺一棵跑不起来的树', async () => {
     const foreign = await mkdtemp(path.join(tmpdir(), 'topos-sidecar-foreign-'));
     try {
-      const other = 'x86_64-unknown-linux-gnu';
+      const other =
+        process.platform === 'linux' ? 'x86_64-apple-darwin' : 'x86_64-unknown-linux-gnu';
       await expect(stageSidecar(foreign, other)).rejects.toThrow(koffiNativePackage(other));
     } finally {
       await rm(foreign, { recursive: true, force: true });

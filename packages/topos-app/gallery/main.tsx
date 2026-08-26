@@ -2,6 +2,7 @@ import { ConfigProvider } from 'antd';
 import { createRoot } from 'react-dom/client';
 
 import { antdTheme } from '@/antd-theme.js';
+import { BRAND_NAME } from '@/brand.js';
 import type { ColorScheme } from '@/theme.js';
 
 import { cardSections } from './sections-cards.js';
@@ -41,7 +42,7 @@ function Scheme(props: { scheme: ColorScheme }) {
     <div className="scope" data-scheme={props.scheme}>
       <div className="wrap">
         <h1 className="schemeHead">
-          Topos 消息卡片总览
+          {BRAND_NAME}消息卡片总览
           <span>{dark ? '暗色（--scheme dark）' : '亮色（默认皮肤「清晰」）'}</span>
         </h1>
         <nav className="toc">

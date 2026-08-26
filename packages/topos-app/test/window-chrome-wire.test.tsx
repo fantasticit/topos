@@ -51,13 +51,13 @@ describe('窗口外框接到产线', () => {
     expect(root.style.getPropertyValue('--titlebar-inset')).toBe(`${TRAFFIC_LIGHT_INSET_PX}px`);
   });
 
-  it('Windows 的壳里：标题栏还是系统的，安全区归零，滚动条转自绘', () => {
+  it('Windows 的壳里：工作栏接管标题栏，安全区归零，滚动条转自绘', () => {
     pretend(WIN_UA, true);
 
     render(<App />);
 
     const root = document.documentElement;
-    expect([root.dataset.titlebar, root.dataset.scrollbar]).toEqual(['system', 'styled']);
+    expect([root.dataset.titlebar, root.dataset.scrollbar]).toEqual(['overlay', 'styled']);
     expect(root.style.getPropertyValue('--titlebar-inset')).toBe('0px');
   });
 
@@ -71,13 +71,13 @@ describe('窗口外框接到产线', () => {
   });
 });
 
-describe('顶栏是可拖拽区', () => {
-  it('标题栏透明之后，系统那条拖拽带没了——顶栏本身必须能拖动窗口', () => {
+describe('工作栏是可拖拽区', () => {
+  it('标题栏透明之后，系统那条拖拽带没了——工作栏本身必须能拖动窗口', () => {
     pretend(MAC_UA, true);
 
     render(<App />);
 
-    const bar = document.querySelector('[data-topbar]');
+    const bar = document.querySelector('[data-workbar]');
     expect(bar?.hasAttribute('data-tauri-drag-region')).toBe(true);
   });
 });

@@ -107,29 +107,31 @@ export function AppSidebar(props: {
           data-app-version={APP_VERSION}
           className={styles.sider}
         >
-          <div className={styles.tools}>
-            <Button
-              type="text"
-              data-collapse-sidebar="true"
-              aria-label="折叠侧栏"
-              icon={<PanelLeft size={16} />}
-              onClick={() => {
-                dispatch({ type: 'sidebar', collapsed: !collapsed });
-              }}
-            />
-            {collapsed ? null : (
+          <div className={styles.brandHeader} data-sidebar-brand-header="true">
+            {collapsed ? null : <BrandLockup />}
+            <div className={styles.tools} data-sidebar-tools="true">
               <Button
                 type="text"
-                data-session-search-toggle="true"
-                aria-label="搜索会话"
-                icon={<Search size={16} />}
+                data-collapse-sidebar="true"
+                aria-label="折叠侧栏"
+                icon={<PanelLeft size={16} />}
                 onClick={() => {
-                  setSearchOpen((open) => !open);
+                  dispatch({ type: 'sidebar', collapsed: !collapsed });
                 }}
               />
-            )}
+              {collapsed ? null : (
+                <Button
+                  type="text"
+                  data-session-search-toggle="true"
+                  aria-label="搜索会话"
+                  icon={<Search size={16} />}
+                  onClick={() => {
+                    setSearchOpen((open) => !open);
+                  }}
+                />
+              )}
+            </div>
           </div>
-          {collapsed ? null : <BrandLockup version={APP_VERSION} />}
           {collapsed || !searchOpen ? null : (
             <Input
               allowClear

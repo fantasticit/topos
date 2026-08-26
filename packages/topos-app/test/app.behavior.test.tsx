@@ -910,7 +910,7 @@ describe('壳布局', () => {
     );
   });
 
-  it('对话页顶栏中间是当前会话标题，没有模型名', () => {
+  it('对话页工作栏中间是当前会话标题，没有模型名', () => {
     render(
       <App
         initial={{
@@ -921,11 +921,11 @@ describe('壳布局', () => {
         }}
       />,
     );
-    expect(document.querySelector('[data-topbar-model]')).toBeNull();
-    expect(document.querySelector('[data-topbar-thread]')?.getAttribute('data-session-id')).toBe(
+    expect(document.querySelector('[data-workbar-model]')).toBeNull();
+    expect(document.querySelector('[data-workbar-thread]')?.getAttribute('data-session-id')).toBe(
       's1',
     );
-    expect(document.querySelector('[data-topbar-thread]')?.getAttribute('data-thread-title')).toBe(
+    expect(document.querySelector('[data-workbar-thread]')?.getAttribute('data-thread-title')).toBe(
       '第一问',
     );
   });

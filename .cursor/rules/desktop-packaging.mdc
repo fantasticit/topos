@@ -11,11 +11,11 @@ alwaysApply: false
 
 ## 三种产物
 
-| 产物 | 命令要点 |
-|---|---|
-| macOS dmg | `TOPOS_TARGET_TRIPLE=aarch64-apple-darwin tauri build --target aarch64-apple-darwin` |
-| Windows 安装版 | 交叉编译，另需 `TOPOS_NODE_BINARY` 指向 **Windows 版 node.exe** + `--runner cargo-xwin` |
-| Windows 免安装版 | 从 `target/<triple>/release/` 收集三样平铺进一个目录再压 zip（`nsis` target 出不了它） |
+| 产物             | 命令要点                                                                                |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| macOS dmg        | `TOPOS_TARGET_TRIPLE=aarch64-apple-darwin tauri build --target aarch64-apple-darwin`    |
+| Windows 安装版   | 交叉编译，另需 `TOPOS_NODE_BINARY` 指向 **Windows 版 node.exe** + `--runner cargo-xwin` |
+| Windows 免安装版 | 从 `target/<triple>/release/` 收集三样平铺进一个目录再压 zip（`nsis` target 出不了它）  |
 
 `TOPOS_TARGET_TRIPLE` 与 `--target` 对不上时：干净树上当场报 `resource path ... doesn't exist`；
 但 **`binaries/` 从不自清**，树上留着另一个 triple 的旧产物时构建会**成功**，装进包里的是
@@ -26,7 +26,7 @@ alwaysApply: false
 Windows 的 exe 不是自包含的。三样必须平铺在同一层：
 
 ```
-GoodJob.exe        主程序（可改名）
+象外.exe           主程序（可改名）
 topos-host.exe   改名后的 node.exe（运行时），名字写死在 bundled_node_name()，不许改
 sidecar/         资源，Windows 上 resource_dir 就是 exe 所在目录
 ```
