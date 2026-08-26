@@ -99,6 +99,29 @@ Windows 上的 `topos-desktop.exe` **不是自包含的**，所以绿色版是�
 
 打完压成 zip，并在里面放一份说明——用户第一眼要知道"别把 exe 单独拷走"。
 
+### 固定入口与输出目录
+
+门禁通过后，Windows x64 免安装版统一从仓库根目录执行：
+
+```bash
+pnpm package:portable
+```
+
+产物固定落在：
+
+```text
+packages/topos-desktop/src-tauri/target/portable/象外-<版本>-windows-x64-portable.zip
+```
+
+脚本会计算源码与 Release 产物的内容指纹；两边都没变时复用现有 Release，只重新生成
+并校验 ZIP。需要排除缓存因素时执行 `pnpm package:portable:rebuild`。归档阶段用硬链接与
+目录联接形成临时布局，再由 Windows 自带的 `tar.exe` 直接跟随联接写 ZIP，不复制整棵
+`sidecar/`，也不使用处理大量小文件很慢的 `Compress-Archive`。
+
+两个命令都会检查主程序、Node 宿主与 koffi 原生模块确实是 Windows x64 PE，并从 ZIP
+中抽取关键文件复验目录结构和二进制格式。这个缓存只省掉内容完全相同的 Release 重建，
+不代替本节开头的全仓门禁；同一份源码的门禁证据可以复用，源码发生变化后必须重新跑。
+
 ## 四、产物校验（每次都做）
 
 交叉编译最容易安静出错的地方就是**把宿主平台的料装进了目标平台的包**。包打得出来、装得上，只是 sidecar 起不来，界面永远停在"连接中"。

@@ -1,0 +1,266 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  assertPeX64File,
+  KOFFI_RELATIVE_PATH,
+  outputFingerprint,
+  portablePaths,
+  preparePortableStaging,
+  reusableBuild,
+  sha256File,
+  sourceFingerprint,
+  validatePortableTree,
+  WINDOWS_X64_TRIPLE,
+} from './portable-package.mjs';
+
+const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = path.resolve(desktopRoot, '..', '..');
+
+function run(command, args, { cwd = desktopRoot, capture = false } = {}) {
+  const useShell = process.platform === 'win32' && command === 'pnpm';
+  const done = spawnSync(command, args, {
+    cwd,
+    encoding: capture ? 'utf8' : undefined,
+    env: process.env,
+    shell: useShell,
+    stdio: capture ? 'pipe' : 'inherit',
+  });
+  if (done.status !== 0) {
+    const detail = capture ? done.stderr.trim() : '';
+    throw new Error(
+      `${command} ${args.join(' ')} 失败（退出码 ${String(done.status ?? 'null')}）${detail ? `：${detail}` : ''}`,
+    );
+  }
+  return capture ? done.stdout : '';
+}
+
+function optionsOf(args) {
+  const unknown = args.filter((arg) => arg !== '--rebuild');
+  if (unknown.length > 0) {
+    throw new Error(`不支持的参数：${unknown.join(' ')}`);
+  }
+  return { rebuild: args.includes('--rebuild') };
+}
+
+function assertHostPlatform() {
+  if (process.platform !== 'win32' || process.arch !== 'x64') {
+    throw new Error('Windows x64 免安装包只能在 Windows x64 环境原生构建');
+  }
+  run('tar.exe', ['--version'], { capture: true });
+}
+
+async function readJson(file) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+async function fileExists(file) {
+  try {
+    return (await stat(file)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+async function buildOutputsExist(paths) {
+  return (
+    await Promise.all([
+      fileExists(paths.mainExecutable),
+      fileExists(paths.hostExecutable),
+      fileExists(path.join(paths.sidecar, 'bin', 'topos-host.mjs')),
+      fileExists(path.join(paths.sidecar, 'sidecar.json')),
+      fileExists(path.join(paths.tauriRoot, KOFFI_RELATIVE_PATH)),
+    ])
+  ).every(Boolean);
+}
+
+async function validateBuildOutputs(paths) {
+  const stamp = await readJson(path.join(paths.sidecar, 'sidecar.json'));
+  if (stamp?.triple !== WINDOWS_X64_TRIPLE) {
+    throw new Error(
+      `sidecar 目标三元组应为 ${WINDOWS_X64_TRIPLE}，实际为 ${String(stamp?.triple)}`,
+    );
+  }
+  await Promise.all([
+    assertPeX64File(paths.mainExecutable, { dll: false, subsystem: 'gui' }),
+    assertPeX64File(paths.hostExecutable, { dll: false, subsystem: 'console' }),
+    assertPeX64File(path.join(paths.tauriRoot, KOFFI_RELATIVE_PATH), { dll: true }),
+  ]);
+}
+
+async function rebuildRelease(paths) {
+  process.stdout.write('[package-portable] 重建 Windows x64 Release\n');
+  await rm(paths.binaries, { recursive: true, force: true });
+  const previousTriple = process.env.TOPOS_TARGET_TRIPLE;
+  process.env.TOPOS_TARGET_TRIPLE = WINDOWS_X64_TRIPLE;
+  try {
+    run('pnpm', ['exec', 'tauri', 'build', '--target', WINDOWS_X64_TRIPLE, '--no-bundle']);
+  } finally {
+    if (previousTriple === undefined) {
+      delete process.env.TOPOS_TARGET_TRIPLE;
+    } else {
+      process.env.TOPOS_TARGET_TRIPLE = previousTriple;
+    }
+  }
+}
+
+async function ensureRelease(paths, sourceHash, rebuild) {
+  const stamp = await readJson(paths.buildStamp);
+  const hasOutputs = await buildOutputsExist(paths);
+  const outputHash = hasOutputs ? await outputFingerprint(paths) : undefined;
+  if (!rebuild && outputHash !== undefined && reusableBuild(stamp, sourceHash, outputHash)) {
+    process.stdout.write('[package-portable] 源码与产物指纹未变，复用现有 Release\n');
+    await validateBuildOutputs(paths);
+    return 'reused';
+  }
+  await rebuildRelease(paths);
+  await validateBuildOutputs(paths);
+  const madeHash = await outputFingerprint(paths);
+  await writeFile(
+    paths.buildStamp,
+    `${JSON.stringify(
+      {
+        outputFingerprint: madeHash,
+        sourceFingerprint: sourceHash,
+        triple: WINDOWS_X64_TRIPLE,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  return 'rebuilt';
+}
+
+function requiredArchiveEntries(folderName) {
+  const root = folderName.replaceAll('\\', '/');
+  return [
+    `${root}/象外.exe`,
+    `${root}/topos-host.exe`,
+    `${root}/sidecar/bin/topos-host.mjs`,
+    `${root}/sidecar/sidecar.json`,
+    `${root}/${KOFFI_RELATIVE_PATH.replaceAll('\\', '/')}`,
+    `${root}/使用说明.txt`,
+  ];
+}
+
+function assertArchiveEntries(archive, folderName) {
+  const entries = new Set(
+    run('tar.exe', ['-tf', archive], { capture: true })
+      .split(/\r?\n/u)
+      .filter(Boolean)
+      .map((entry) => entry.replace(/\/$/u, '')),
+  );
+  for (const required of requiredArchiveEntries(folderName)) {
+    if (!entries.has(required)) {
+      throw new Error(`ZIP 缺少条目：${required}`);
+    }
+  }
+}
+
+async function validateArchive(archive, paths) {
+  assertArchiveEntries(archive, paths.folderName);
+  const verifyRoot = await mkdtemp(path.join(paths.outputRoot, '.verify-'));
+  try {
+    run('tar.exe', ['-xf', archive, '-C', verifyRoot, ...requiredArchiveEntries(paths.folderName)]);
+    const extracted = path.join(verifyRoot, paths.folderName);
+    await validatePortableTree(extracted);
+    await Promise.all([
+      assertPeX64File(path.join(extracted, '象外.exe'), { dll: false, subsystem: 'gui' }),
+      assertPeX64File(path.join(extracted, 'topos-host.exe'), {
+        dll: false,
+        subsystem: 'console',
+      }),
+      assertPeX64File(path.join(extracted, KOFFI_RELATIVE_PATH), { dll: true }),
+    ]);
+  } finally {
+    await rm(verifyRoot, { recursive: true, force: true });
+  }
+}
+
+async function publishArchive(temporaryArchive, archive) {
+  const previous = `${archive}.previous`;
+  await rm(previous, { force: true });
+  if (existsSync(archive)) {
+    await rename(archive, previous);
+  }
+  try {
+    await rename(temporaryArchive, archive);
+    await rm(previous, { force: true });
+  } catch (error) {
+    if (existsSync(previous) && !existsSync(archive)) {
+      await rename(previous, archive);
+    }
+    throw error;
+  }
+}
+
+async function makeArchive(paths, version) {
+  const stagingRoot = await mkdtemp(path.join(paths.outputRoot, '.staging-'));
+  const temporaryArchive = path.join(
+    paths.outputRoot,
+    `.${paths.folderName}.${String(process.pid)}.zip`,
+  );
+  let staged;
+  try {
+    staged = await preparePortableStaging({
+      folderName: paths.folderName,
+      hostExecutable: paths.hostExecutable,
+      mainExecutable: paths.mainExecutable,
+      sidecar: paths.sidecar,
+      stagingRoot,
+      version,
+    });
+    await validatePortableTree(staged);
+    run('tar.exe', ['-a', '-c', '-f', temporaryArchive, '-L', '-C', stagingRoot, paths.folderName]);
+    await validateArchive(temporaryArchive, paths);
+    await publishArchive(temporaryArchive, paths.archive);
+  } finally {
+    if (staged !== undefined) {
+      await unlink(path.join(staged, 'sidecar')).catch(() => undefined);
+    }
+    await rm(stagingRoot, { recursive: true, force: true });
+    await rm(temporaryArchive, { force: true });
+  }
+}
+
+async function main() {
+  const startedAt = Date.now();
+  const options = optionsOf(process.argv.slice(2));
+  assertHostPlatform();
+  const config = await readJson(path.join(desktopRoot, 'src-tauri', 'tauri.conf.json'));
+  const version = config?.version;
+  if (typeof version !== 'string' || version.trim() === '') {
+    throw new Error('tauri.conf.json 缺少有效版本号');
+  }
+  const paths = portablePaths(desktopRoot, version);
+  await mkdir(paths.outputRoot, { recursive: true });
+  process.stdout.write('[package-portable] 计算源码指纹\n');
+  const sourceHash = await sourceFingerprint(repoRoot);
+  const build = await ensureRelease(paths, sourceHash, options.rebuild);
+  process.stdout.write('[package-portable] 创建并校验 ZIP\n');
+  await makeArchive(paths, version);
+  const archiveInfo = await stat(paths.archive);
+  const archiveHash = await sha256File(paths.archive);
+  process.stdout.write(`PORTABLE_ARCHIVE=${paths.archive}\n`);
+  process.stdout.write(`PORTABLE_BYTES=${String(archiveInfo.size)}\n`);
+  process.stdout.write(`PORTABLE_SHA256=${archiveHash.toUpperCase()}\n`);
+  process.stdout.write(`PORTABLE_BUILD=${build.toUpperCase()}\n`);
+  process.stdout.write(`PORTABLE_DURATION_MS=${String(Date.now() - startedAt)}\n`);
+}
+
+main().catch((error) => {
+  const message = error instanceof Error ? error.message : String(error);
+  process.stderr.write(`[package-portable] 失败：${message}\n`);
+  process.exitCode = 1;
+});

@@ -22,6 +22,8 @@
     "test": "pnpm -r --parallel run test",
     "test:coverage": "pnpm -r run test:coverage",
     "lint": "pnpm -r --parallel run lint",
+    "package:portable": "pnpm --filter topos-desktop package:portable",
+    "package:portable:rebuild": "pnpm --filter topos-desktop package:portable --rebuild",
     "eval": "node eval/run.mjs",
     "eval:report": "node eval/report.mjs",
     "eval:test": "node --test eval/checks.test.mjs eval/cases.test.mjs eval/frames.test.mjs",

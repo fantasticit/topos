@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "tauri dev",
+    "package:portable": "node ./scripts/package-portable.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node ./scripts/prepare-bundle.mjs && vitest run && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
     "test:coverage": "node ./scripts/prepare-bundle.mjs && vitest run --coverage && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
