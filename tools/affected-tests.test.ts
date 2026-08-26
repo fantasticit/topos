@@ -229,6 +229,15 @@ describe('推送涉及的测试范围', () => {
     ).toContain('@topos/app');
   });
 
+  test('无 scope 的桌面源码变化仍会运行按 packages 源码树扫描的审计测试', () => {
+    const affected = affectedWorkspaceNames(
+      ['packages/topos-desktop/src/invoke-allowlist.ts'],
+      repositoryWorkspaces(),
+    );
+
+    expect(affected).toEqual(expect.arrayContaining(['@topos/core', '@topos/doctor']));
+  });
+
   test('工作区枚举服从 pnpm-workspace.yaml 而不是硬编码目录', () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'topos-workspaces-'));
     try {

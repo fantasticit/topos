@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -155,10 +155,10 @@ function workspaceDirectories(repoRoot) {
  * 仓库里直接读其他包源码的审计测试；这些不是发布依赖，不能塞进 package.json。
  * 对应 app 的 tool-labels / plugin-display-vocabulary / kernel-plugin-registers-parity /
  * user-stop-reason-single-source / vite-plugin-host，core 的 model-visible，
- * 以及 doctor 的 single-sandbox-probe。
+ * command-tool-vocabulary / windows-hide，以及 doctor 的 single-sandbox-probe。
  */
-function sourceAuditDependencies(consumer, workspaceNames) {
-  const internal = [...workspaceNames].filter((name) => name.startsWith('@topos/'));
+function sourceAuditDependencies(consumer, workspaceNames, packageSourceNames) {
+  const internal = [...workspaceNames];
   if (consumer === '@topos/app') {
     return internal.filter(
       (name) =>
@@ -169,10 +169,12 @@ function sourceAuditDependencies(consumer, workspaceNames) {
     );
   }
   if (consumer === '@topos/core') {
-    return internal.filter((name) => name !== '@topos/core');
+    return [...packageSourceNames].filter((name) => name !== '@topos/core');
   }
   if (consumer === '@topos/doctor') {
-    return internal.filter((name) => name !== '@topos/core' && name !== '@topos/doctor');
+    return [...packageSourceNames].filter(
+      (name) => name !== '@topos/core' && name !== '@topos/doctor',
+    );
   }
   return [];
 }
@@ -184,6 +186,15 @@ export function loadWorkspacePackages(repoRoot) {
     manifest: JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')),
   }));
   const workspaceNames = new Set(loaded.map(({ manifest }) => manifest.name));
+  const packageSourceNames = new Set(
+    loaded
+      .filter(
+        ({ directory }) =>
+          normalized(path.relative(repoRoot, directory)).startsWith('packages/') &&
+          existsSync(path.join(directory, 'src')),
+      )
+      .map(({ manifest }) => manifest.name),
+  );
   return loaded.map(({ directory, manifest }) => {
     const declared = {
       ...manifest.dependencies,
@@ -201,7 +212,7 @@ export function loadWorkspacePackages(repoRoot) {
       testDependencies: sorted(
         new Set([
           ...declaredTestDependencies,
-          ...sourceAuditDependencies(manifest.name, workspaceNames),
+          ...sourceAuditDependencies(manifest.name, workspaceNames, packageSourceNames),
         ]),
       ),
       scripts: Object.keys(manifest.scripts ?? {}),
