@@ -60,7 +60,7 @@ function isDocumentationFile(file, workspace) {
 }
 
 function requiresFullSuite(file) {
-  return FULL_SUITE_FILES.has(file) || file.endsWith('/package.json');
+  return FULL_SUITE_FILES.has(file);
 }
 
 function reverseDependentsOf(seedNames, workspaces) {
@@ -98,7 +98,13 @@ export function affectedWorkspaceNames(files, workspaces) {
   const production = new Set();
   for (const file of paths) {
     const owner = ownerOf(file, workspaces);
-    if (!owner || isDocumentationFile(file, owner)) {
+    if (!owner) {
+      if (file.endsWith('/package.json')) {
+        return sorted(workspaces.map(({ name }) => name));
+      }
+      continue;
+    }
+    if (isDocumentationFile(file, owner)) {
       continue;
     }
     direct.add(owner.name);

@@ -151,6 +151,13 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
+  test('已知工作区清单变化只覆盖该包及其反向依赖', () => {
+    expect(affectedWorkspaceNames(['tools/package.json'], workspaces)).toEqual(['@topos/tools']);
+    expect(affectedWorkspaceNames(['packages/topos-plugin-work/package.json'], workspaces)).toEqual(
+      ['@topos/host', '@topos/plugin-work'],
+    );
+  });
+
   test('仓库文档变化不运行用例', () => {
     expect(affectedWorkspaceNames(['README.md', 'rules/git-workflow.md'], workspaces)).toEqual([]);
   });
