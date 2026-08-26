@@ -1,9 +1,11 @@
 /**
- * tasks 5.7：孤儿作业的**回收与留痕**。
+ * tasks 5.7：孤儿工作项的**判定、回收与留痕**。
  *
- * 判定那一半（`orphanJobsOf`）早就有用例了，这里钉的是接线之后才成立的那几条：
- * 谁会被写成终态、写成哪一个终态、留痕里有没有原持有者、撞上终态不变量会不会炸、
- * 连着跑两次会不会重复写、一项被拒会不会连坐、以及**进程是不是真的没了**。
+ * 判定那一半（`orphanWorkOf`）从 `job.test.ts` 搬了过来——判据不再只认
+ * `assignee.kind === 'job'`，它与回收本来就是同一个主题的两半。其余钉的是接线之后
+ * 才成立的那几条：谁会被写成终态、写成哪一个终态、留痕里有没有原持有者、撞上终态
+ * 不变量会不会炸、连着跑两次会不会重复写、一项被拒会不会连坐、**进程是不是真的没了**，
+ * 以及**同层其余项有没有因此被放开**（最后那条才是用户看得见的症状）。
  *
  * 两条取证纪律：
  *
@@ -27,7 +29,12 @@ import { createLocalBlobStore } from '@core/store';
 import { createLocalEventStore } from '@core/store/local/event-store';
 import type { EventStore } from '@core/store/types';
 import { createJobManager, type JobManager, type JobOutcome } from '@/job';
-import { ORPHAN_RECLAIM_MARKER, planOrphanReclaim, reclaimOrphanJobs } from '@/reclaim';
+import {
+  ORPHAN_RECLAIM_MARKER,
+  orphanWorkOf,
+  planOrphanReclaim,
+  reclaimOrphanWork,
+} from '@/reclaim';
 import { createWorkStore } from '@/store';
 import { applyWorkOperation } from '@/tree';
 import type { WorkApplyResult, WorkItem, WorkOperation, WorkStore } from '@/types';
@@ -94,7 +101,6 @@ async function makeHarness(fault?: Fault): Promise<Harness> {
     blobs: createLocalBlobStore({ root: path.join(root, 'blobs') }),
     cwd: root,
     env: { PATH: process.env.PATH ?? '' },
-    lifecycleId: HERE,
     timeoutMs: 30_000,
     onFinished: (outcome) => {
       outcomes.push(outcome);
@@ -139,6 +145,33 @@ function job(
   };
 }
 
+/**
+ * 能力块自带的执行者那一档（成员 / 子代理都是这个形状）。
+ *
+ * **不 import `@topos/plugin-team`**：那会让工作项这一层反过来认识团队。这里要的只是
+ * 「`ExtensionAssignee` 信封」这个形状本身，`extKind` 取什么字符串对判定毫无影响——
+ * 而这正是要钉住的那一点：孤儿判定不认识任何具体的能力块。
+ */
+function extensionItem(
+  id: string,
+  options: {
+    parentId?: string;
+    holder?: string | undefined;
+    status?: WorkItem['status'];
+  } = {},
+): WorkItem {
+  return {
+    id,
+    parentId: options.parentId ?? 'root',
+    title: `派出去的活 ${id}`,
+    status: options.status ?? 'in_progress',
+    scope: 'session',
+    assignee: { kind: 'extension', extKind: 'demo.worker', params: { who: id } },
+    origin: { kind: 'model' },
+    ...(options.holder === undefined ? {} : { lifecycleId: options.holder }),
+  };
+}
+
 async function seed(harness: Harness, items: readonly WorkItem[]): Promise<void> {
   const result = await harness.store.apply(items.map((item) => ({ kind: 'create', item })));
   if (!result.ok) {
@@ -162,6 +195,53 @@ async function waitFor(outcomes: readonly JobOutcome[], timeoutMs = 15_000): Pro
   }
 }
 
+/**
+ * 判定那一半。**从 `job.test.ts` 搬过来的**（判据不再只认 `assignee.kind === 'job'`，
+ * 它跟着回收一起住在孤儿这个主题下），并补上真正逼出这次改动的那一档：能力块自带的
+ * 执行者——团队成员与子代理都是这个形状，而它们此前一条都捞不到。
+ */
+describe('孤儿的判定', () => {
+  it('写着进行中、但持有者不是当前实例的**可派发**项即孤儿', () => {
+    const items: readonly WorkItem[] = [
+      job('w1', { holder: DEAD }),
+      job('w2', { holder: HERE }),
+      job('w3', { holder: DEAD, status: 'done' }),
+      extensionItem('w4', { holder: DEAD }),
+      {
+        id: 'w5',
+        title: '自己干的活',
+        status: 'in_progress',
+        scope: 'session',
+        assignee: { kind: 'self' },
+        origin: { kind: 'model' },
+        lifecycleId: DEAD,
+      },
+      {
+        id: 'w6',
+        title: '在等一个人',
+        status: 'in_progress',
+        scope: 'session',
+        assignee: { kind: 'user' },
+        origin: { kind: 'model' },
+        lifecycleId: DEAD,
+      },
+    ];
+
+    // `self` 与 `user` 一条都不进来：前者重启后 agent 自己的循环接着推得动，
+    // 后者在等的那个人还在——收掉它们是凭空毁掉一件没出事的活。
+    expect(orphanWorkOf(items, HERE).map((item) => item.id)).toEqual(['w1', 'w4']);
+  });
+
+  it('没记持有者的项不算孤儿——判不出来就别判，猜错了会杀掉在跑的活', () => {
+    const items: readonly WorkItem[] = [
+      job('w1', { holder: undefined }),
+      extensionItem('w2', { holder: undefined }),
+    ];
+
+    expect(orphanWorkOf(items, HERE)).toEqual([]);
+  });
+});
+
 describe('孤儿作业的回收', () => {
   it('只动持有者是别的实例、且仍在进行中的作业项', async () => {
     const harness = await makeHarness();
@@ -182,7 +262,7 @@ describe('孤儿作业的回收', () => {
       },
     ]);
 
-    const outcome = await reclaimOrphanJobs({ store: harness.store, lifecycleId: HERE });
+    const outcome = await reclaimOrphanWork({ store: harness.store, lifecycleId: HERE });
 
     expect(outcome.reclaimed.map((entry) => entry.workId)).toEqual(['orphan']);
     expect(outcome.failures).toEqual([]);
@@ -196,7 +276,7 @@ describe('孤儿作业的回收', () => {
     await seed(harness, [root(), job('nameless', { holder: undefined })]);
     harness.jobs.start(job('nameless'));
 
-    const outcome = await reclaimOrphanJobs({
+    const outcome = await reclaimOrphanWork({
       store: harness.store,
       lifecycleId: HERE,
       jobs: harness.jobs,
@@ -214,7 +294,7 @@ describe('孤儿作业的回收', () => {
     const harness = await makeHarness();
     await seed(harness, [root(), job('orphan', { holder: DEAD })]);
 
-    const outcome = await reclaimOrphanJobs({ store: harness.store, lifecycleId: HERE });
+    const outcome = await reclaimOrphanWork({ store: harness.store, lifecycleId: HERE });
 
     const item = await statusOf(harness, 'orphan');
     expect(item?.status).toBe('failed');
@@ -233,7 +313,7 @@ describe('孤儿作业的回收', () => {
       job('child', { parentId: 'parent', holder: DEAD }),
     ]);
 
-    const outcome = await reclaimOrphanJobs({ store: harness.store, lifecycleId: HERE });
+    const outcome = await reclaimOrphanWork({ store: harness.store, lifecycleId: HERE });
 
     expect(outcome.failures).toEqual([]);
     expect((await statusOf(harness, 'parent'))?.status).toBe('failed');
@@ -263,9 +343,9 @@ describe('孤儿作业的回收', () => {
     const harness = await makeHarness();
     await seed(harness, [root(), job('orphan', { holder: DEAD })]);
 
-    await reclaimOrphanJobs({ store: harness.store, lifecycleId: HERE });
+    await reclaimOrphanWork({ store: harness.store, lifecycleId: HERE });
     const before = harness.batches.length;
-    const again = await reclaimOrphanJobs({ store: harness.store, lifecycleId: HERE });
+    const again = await reclaimOrphanWork({ store: harness.store, lifecycleId: HERE });
 
     expect(before).toBe(1);
     expect(harness.batches).toHaveLength(before);
@@ -278,7 +358,7 @@ describe('孤儿作业的回收', () => {
     await seed(harness, [root(), job('bad', { holder: DEAD }), job('good', { holder: DEAD })]);
     const seen: string[] = [];
 
-    const outcome = await reclaimOrphanJobs({
+    const outcome = await reclaimOrphanWork({
       store: harness.store,
       lifecycleId: HERE,
       onFailure: (failure) => {
@@ -298,7 +378,7 @@ describe('孤儿作业的回收', () => {
     const harness = await makeHarness({ id: 'bad', mode: 'throw' });
     await seed(harness, [root(), job('bad', { holder: DEAD }), job('good', { holder: DEAD })]);
 
-    const outcome = await reclaimOrphanJobs({ store: harness.store, lifecycleId: HERE });
+    const outcome = await reclaimOrphanWork({ store: harness.store, lifecycleId: HERE });
 
     expect(outcome.reclaimed.map((entry) => entry.workId)).toEqual(['good']);
     expect(outcome.failures.map((failure) => failure.workId)).toEqual(['bad']);
@@ -312,7 +392,7 @@ describe('孤儿作业的回收', () => {
     harness.jobs.start(job('orphan', { holder: DEAD }));
     expect(harness.jobs.list().map((entry) => entry.workId)).toEqual(['orphan']);
 
-    await reclaimOrphanJobs({
+    await reclaimOrphanWork({
       store: harness.store,
       lifecycleId: HERE,
       jobs: harness.jobs,
@@ -324,4 +404,41 @@ describe('孤儿作业的回收', () => {
     expect(harness.jobs.list()).toEqual([]);
     expect((await statusOf(harness, 'orphan'))?.status).toBe('failed');
   }, 25_000);
+});
+
+/**
+ * **这条是本轮改动唯一真正要紧的性质**：一条握在别的实例手里的能力块执行者项
+ * （团队成员就是这个形状），重启之后不但自己收得掉，而且**把它钉住的同层其余项放开**。
+ *
+ * 判据落在"同层那一项能不能真的进 `in_progress`"上，不落在"孤儿的状态变成了 failed"：
+ * 后者对一个只改状态、却没解开 `layer-busy` 的实现完全免疫，而用户看得见的症状恰恰是
+ * 后面那些活一条都推不动。**回收前先取一次证**：不先证明它当时确实被钉住，这条用例对
+ * 一个"本来就没锁上"的树也照样绿。
+ */
+describe('冷启动：把同层其余项一起放开', () => {
+  it('别的实例握着的成员项被收成 failed，同层下一项当场推得动了', async () => {
+    const harness = await makeHarness();
+    await seed(harness, [
+      { ...root(), id: 'serial', parallelChildren: undefined },
+      extensionItem('m1', { parentId: 'serial', holder: DEAD }),
+      extensionItem('m2', { parentId: 'serial', status: 'pending' }),
+    ]);
+
+    // 回收之前：同层被那条孤儿占着，第二项进不去。
+    const blocked = await harness.store.apply([
+      { kind: 'update', id: 'm2', status: 'in_progress' },
+    ]);
+    expect(blocked.ok).toBe(false);
+    expect(blocked.ok ? undefined : blocked.code).toBe('layer-busy');
+
+    const outcome = await reclaimOrphanWork({ store: harness.store, lifecycleId: HERE });
+
+    expect(outcome.reclaimed.map((entry) => entry.workId)).toEqual(['m1']);
+    const m1 = await statusOf(harness, 'm1');
+    expect(m1?.status).toBe('failed');
+    expect(m1?.terminalReason).toContain(ORPHAN_RECLAIM_MARKER);
+    const freed = await harness.store.apply([{ kind: 'update', id: 'm2', status: 'in_progress' }]);
+    expect(freed.ok).toBe(true);
+    expect((await statusOf(harness, 'm2'))?.status).toBe('in_progress');
+  });
 });

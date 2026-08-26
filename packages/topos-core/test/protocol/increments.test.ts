@@ -179,8 +179,11 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // test/session/extension-escape-hatch.test.ts，线上那一侧在
     // test/protocol/extension-events.test.ts；`topos-pluggable-core`）。
     // **这是最后一次为"新增一种会话事件"抬次版本**：此后能力块的事件全走这个信封。
+    // 「工作项视图带上依赖声明」——`WorkItemView.dependsOn`，推到 17
+    // （test/protocol/work-depends.test.ts；`topos-team-activity` 一期）。它是**加字段**
+    // 而不是加事件类型，因此上面那条"最后一次"没有被推翻。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
-    expect(PROTOCOL_MINOR_VERSION).toBe(16);
+    expect(PROTOCOL_MINOR_VERSION).toBe(17);
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });

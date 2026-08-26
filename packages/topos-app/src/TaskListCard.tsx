@@ -7,6 +7,7 @@ import { assigneeToneOf, taskToneOf } from './agent-identity.js';
 import { MentionText } from './MentionText.js';
 import { assigneeLabelOf, isDoneStatus, TASK_LIST_LABEL } from './process-names.js';
 import { cx } from './cx.js';
+import { workTitleOf } from './transcript-work.js';
 import type { GuiRow } from './transcript-model.js';
 import styles from './process-card.module.css';
 
@@ -42,7 +43,8 @@ export function TaskListCard(props: { rows: readonly GuiRow[] }) {
     >
       <Flex vertical gap={2}>
         {props.rows.map((row) => (
-          <TaskItem key={row.id} row={row} />
+          // 整份清单一起传下去：受阻那一格要拿被等那一项的标识回查它自己的标题。
+          <TaskItem key={row.id} row={row} rows={props.rows} />
         ))}
       </Flex>
     </ProcessShell>
@@ -59,12 +61,60 @@ function TaskListIcon(props: { running: boolean }) {
  * 措辞都不会漂移。见那份文件里这个函数上方的说明。
  */
 
-/** 受阻卡在什么上。同样不透明，同样认不出就原样显示。 */
+/**
+ * 受阻卡在什么上。
+ *
+ * **四档要配齐**：`awaiting-quota` 从前不在表上，而它是 `BLOCK_REASON_KINDS` 里的正式
+ * 一档（`plugin-work` 的 `tools.ts` 还在提示词里教模型怎么写它）——漏掉的后果是屏幕上
+ * 出现字面量 `awaiting-quota`。
+ */
 const BLOCKED_LABELS: Readonly<Record<string, string>> = {
   'awaiting-user': '待回复',
   'awaiting-approval': '等待审批',
   'awaiting-dependency': '等待依赖',
+  'awaiting-quota': '等待资源配额',
 };
+
+/**
+ * 认不出那一档时说的话。
+ *
+ * **不能退回 `kind` 本身**：协议明写这是个不透明分类（`protocol/work.ts`），运行时新增
+ * 一档，原始键就直接上屏——正是 `rules/user-facing-copy.md` 禁令一。少说一句具体的，
+ * 好过甩一个用户读不懂的英文枚举。
+ */
+const BLOCKED_FALLBACK = '等待中';
+
+/**
+ * 受阻标签上那句话。
+ *
+ * 光一个「等待依赖」只答了"为什么停着"，没答"停在谁身上"——而用户此刻唯一要判断的
+ * 就是该去推哪一项。`blockedRef` 里正躺着那一项的标识（`transcript-work.ts` 从
+ * `blocked.ref` 取来），此前一路投影到 `data-blocked-ref` 就再无下文。
+ *
+ * **摆的是那一项的标题，不是它的标识**：工作项标识按协议是不透明串，印在卡上就是
+ * 本仓修过两次的那个毛病（`rules/user-facing-copy.md`）。回查走 `workTitleOf`——
+ * 与工具卡摘要同一个函数，两处不会各写一套而对不上。措辞与活跃条目浮坞那一格
+ * （`ActiveDock.tsx` 的 `dependsTextOf`）同一副引号。
+ *
+ * **只有等依赖这一档回查**：另外三档的 `ref` 分别是一次请求、一次审批与一个资源名
+ * （`plugin-work` 的 `BlockReason`），压根不是树上的工作项，拿去回查会把一个不相干的
+ * 标题贴上去。
+ *
+ * **查不到就退回原来那句**：被等的那一项可能不在这份清单里（由成员卡代表、或落在
+ * 另一段）。少说一句好过摆一串给模型看的字符。
+ */
+function blockedLabelOf(rows: readonly GuiRow[], row: GuiRow): string | undefined {
+  const kind = row.blockedKind;
+  if (kind === undefined) {
+    return undefined;
+  }
+  const fallback = BLOCKED_LABELS[kind] ?? BLOCKED_FALLBACK;
+  if (kind !== 'awaiting-dependency' || row.blockedRef === undefined) {
+    return fallback;
+  }
+  const title = workTitleOf(rows, row.blockedRef);
+  return title === undefined || title === '' ? fallback : `等待「${title}」`;
+}
 
 /**
  * 一项**当下是什么样**：干完了打勾、跑着的转圈、受阻的举一个惊叹号、失败的举一个
@@ -81,11 +131,12 @@ function TaskMark(props: { status: string | undefined; done: boolean }) {
   return props.done ? <Check size={13} /> : <Loader size={13} className={styles.spin ?? ''} />;
 }
 
-function TaskItem(props: { row: GuiRow }) {
+function TaskItem(props: { row: GuiRow; rows: readonly GuiRow[] }) {
   const row = props.row;
   const done = isDoneStatus(row.status);
   const assigneeLabel = assigneeLabelOf(row.assignee);
   const assignee = assigneeLabel === undefined ? undefined : row.assignee;
+  const blockedLabel = blockedLabelOf(props.rows, row);
   return (
     <Flex
       align="center"
@@ -102,6 +153,16 @@ function TaskItem(props: { row: GuiRow }) {
       data-preview={row.preview}
       {...(assignee === undefined ? {} : { 'data-assignee': assignee })}
       {...(row.blockedKind === undefined ? {} : { 'data-blocked': row.blockedKind })}
+      /*
+       * 「它在等谁」的锚点：等依赖时是被等那一项的标识，等回复 / 等审批时是那次请求的
+       * 标识。挂成 `data-*` 而不是印一段正文——它是内部标识，直接甩给用户看等于把
+       * `w1` 这种东西当名词用（`rules/user-facing-copy.md`）。
+       *
+       * **屏幕上那句话由 `blockedLabelOf` 拿它回查标题**（同一行，标签那一格）；这个
+       * 属性本身是给用例与后续的依赖连线定位用的，不是给人读的。活动面板不读它——
+       * 那一侧走的是树上的 `blocked.ref`（`active-dock.ts` 的 `dependencyRefOf`）。
+       */
+      {...(row.blockedRef === undefined ? {} : { 'data-blocked-ref': row.blockedRef })}
       {...(row.focused === true ? { 'data-work-focus': 'true' } : {})}
     >
       <span className={styles.taskMark} aria-hidden="true">
@@ -115,9 +176,14 @@ function TaskItem(props: { row: GuiRow }) {
           {assigneeLabel}
         </Tag>
       )}
-      {row.blockedKind === undefined ? null : (
-        <Tag variant="filled" className={styles.taskTag ?? ''} data-tone="amber">
-          {BLOCKED_LABELS[row.blockedKind] ?? row.blockedKind}
+      {blockedLabel === undefined ? null : (
+        <Tag
+          variant="filled"
+          className={styles.taskTag ?? ''}
+          data-tone="amber"
+          data-blocked-label=""
+        >
+          {blockedLabel}
         </Tag>
       )}
       {row.status === undefined ? null : (

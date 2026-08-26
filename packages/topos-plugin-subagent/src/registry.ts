@@ -111,9 +111,16 @@ export interface SubagentRegistry extends SubagentSeam {
   /** 从存储读整棵后代树；不给根就是全部子代理记录。 */
   descendants(rootId?: WorkId): Promise<readonly SubagentRecord[]>;
   depthOf(id: SubagentId): Promise<number>;
+  /**
+   * 判得出的孤儿（**只读**）。
+   *
+   * **本包不回收它们**：回收是 `plugin-work` 的 `reclaimOrphanWork` 的活，起跑前由
+   * `workAgentExtension` 跑一遍，子代理项（`extension` 信封 + 建项时盖的 `lifecycleId`）
+   * 落在它的判据里。此处从前另有一个 `reapOrphans`，判据与那边逐字同形而**零生产调用者**，
+   * 两份判定迟早分叉，已删——证据见 `test/registry.test.ts` 的「孤儿」一节：那几条走的是
+   * `reclaimOrphanWork`，不碰本包任何方法。
+   */
   orphans(): Promise<readonly SubagentRecord[]>;
-  /** 回收孤儿：记终态、写原因。**留痕**——悄悄清掉等于抹掉事故现场。 */
-  reapOrphans(reason?: string): Promise<readonly SubagentRecord[]>;
   /** 全部中断（运行收尾时用）。 */
   interruptAll(by: InterruptAuthority, reason?: string): Promise<readonly SubagentId[]>;
 }
@@ -554,44 +561,6 @@ async function askOne(ctx: Ctx, id: SubagentId, question: string): Promise<Subag
   };
 }
 
-async function reapOn(ctx: Ctx, reason?: string): Promise<readonly SubagentRecord[]> {
-  // **只收直接判得出的孤儿**，不顺带把后代一起收：同一个死掉的实例起的后代本来就
-  // 带着同一个陌生的 lifecycleId，会被这条判据自己捞到；而"没记持有者"或"记的是
-  // 当前实例"的后代，回收它就是在杀一个可能正在跑的活。
-  const orphans = (await readRecords(ctx)).filter((record) => record.orphan);
-  if (orphans.length === 0) {
-    return [];
-  }
-  // **祖先在前**：一个孤儿父项被记成 failed 时，终态不变量会把它的同域后代整棵
-  // 级联成 cancelled——那些后代因此已经了结，再对它们发一次 update 会撞上
-  // 「终态项必须先 reopen」。按深度排序 + 逐条跳过已终结的，让级联替我们做完的部分
-  // 不被重做一遍。**不能改成一次批量提交**：批量里后面那几条看到的仍是级联前的状态。
-  const ordered = [...orphans].sort((left, right) => left.depth - right.depth);
-  const reaped: SubagentRecord[] = [];
-  for (const record of ordered) {
-    const current = (await readRecords(ctx)).find((entry) => entry.id === record.id);
-    if (current === undefined || current.workStatus !== 'in_progress') {
-      // 已被级联收尾：它仍然算这次回收的战果，只是不必再写一次。
-      if (current !== undefined) {
-        reaped.push(current);
-      }
-      continue;
-    }
-    await commit(ctx, [
-      {
-        kind: 'update' as const,
-        id: record.id,
-        status: 'failed' as const,
-        terminalReason:
-          reason ??
-          `持有它的运行时实例 ${record.lifecycleId ?? '(未记)'} 已结束，该子代理被判定为未完成并放弃`,
-      },
-    ]);
-    reaped.push(record);
-  }
-  return reaped;
-}
-
 export function createSubagentRegistry(options: SubagentRegistryOptions): SubagentRegistry {
   const ctx: Ctx = {
     store: options.store,
@@ -612,7 +581,6 @@ export function createSubagentRegistry(options: SubagentRegistryOptions): Subage
     ask: (id: SubagentId, question: string): Promise<SubagentReport> => askOne(ctx, id, question),
     interrupt: (id: SubagentId, by: InterruptAuthority, reason?: string): Promise<boolean> =>
       interruptOne(ctx, id, by, reason),
-    reapOrphans: (reason?: string): Promise<readonly SubagentRecord[]> => reapOn(ctx, reason),
 
     list(): readonly RunningSubagent[] {
       return [...ctx.running.values()].map((entry) => entry.running);

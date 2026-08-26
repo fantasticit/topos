@@ -20,6 +20,7 @@ import type {
   WorkApplyResult,
   WorkOperation,
   WorkAssignee,
+  WorkId,
   WorkItem,
   WorkScope,
   WorkStatus,
@@ -176,6 +177,17 @@ function createSchemaOf(assignees: readonly WorkAssigneeContribution[]): ToolInp
       },
       command: { description: 'assignee 为 job 时的命令行。', type: 'string' },
       ...Object.assign({}, ...assignees.map((one) => one.properties ?? {})),
+      dependsOn: {
+        description:
+          '前置：这一项要等哪几项**全部完成**才轮得到它，填它们的标识。' +
+          '判据是 done——前置失败或被取消**同样挡着**它的后继（那时的出路是对挡人的' +
+          '那一项提交一次豁免，见 work_waive 的入参说明，而不是把这一格删掉硬开工）。' +
+          '**顺序有意义**：按你写下的顺序取第一个还没完成的，作为"此刻卡在谁身上"。' +
+          '前置必须已经建出来了，作用域也不能比这一项窄（跨会话的项不能等一条会话级的项，' +
+          '会话一没它永远不会完成）。',
+        items: { type: 'string' },
+        type: 'array',
+      },
       detail: { description: '补充说明，不进每步注入的概览。', type: 'string' },
       id: { description: '工作项标识，由你指定，后续推进这一项时要用同一个。', type: 'string' },
       parallelChildren: {
@@ -217,13 +229,31 @@ const UPDATE_SCHEMA: ToolInputSchema = {
   type: 'object',
 };
 
+/**
+ * 每一条可豁免约束在模型那一侧是什么意思。**这张表的键是唯一那份常量**。
+ *
+ * 写成 `Record<WaivableConstraint, string>` 而不是一段散文：`WAIVABLE_CONSTRAINTS`
+ * 加一档的那天，这里少一个键**当场编译不过**。散文那份不会有任何东西报错，模型于是
+ * 在取值表里看见一个没有任何说明的名字——它多半根本不会去用，而那一档正是为它加的。
+ */
+const WAIVABLE_MEANINGS: Readonly<Record<WaivableConstraint, string>> = {
+  required: '「这一步必须做」，豁免它，它的后继就不再被它挡着',
+  'open-children': '「这些子项必须先了结」，豁免它，本项可以带着未了结的子项收尾',
+  'awaiting-dependency':
+    '「要等的那几项必须全部完成」，一条永久失败的前置会把整条链钉死，' +
+    '豁免它，等着它的那些项就不再被它挡着',
+};
+
+/** 逐条含义，`名 = 意思` 一行一条。**取值表与这段说明同出一处**，不许各写一份。 */
+function describeWaivable(): string {
+  return WAIVABLE_CONSTRAINTS.map((one) => `${one} = ${WAIVABLE_MEANINGS[one]}；`).join('');
+}
+
 const WAIVE_SCHEMA: ToolInputSchema = {
   properties: {
     constraint: {
       description:
-        `要豁免哪一条硬约束，只有两条：${WAIVABLE_CONSTRAINTS.join(' / ')}。` +
-        'required = 「这一步必须做」，豁免它，它的后继就不再被它挡着；' +
-        'open-children = 「这些子项必须先了结」，豁免它，本项可以带着未了结的子项收尾。' +
+        `要豁免哪一条硬约束，取值只有这几条：${WAIVABLE_CONSTRAINTS.join(' / ')}。${describeWaivable()}` +
         '结构性约束（同层单一进行中、成环、越界、终态跳变）没有豁免形态，只能去满足它。',
       type: 'string',
     },
@@ -285,6 +315,29 @@ function parseBlockReason(raw: string): BlockReason | undefined {
     default:
       return undefined;
   }
+}
+
+/**
+ * 前置标识表。`undefined` = 没有声明，`null` = 这次入参写坏了。
+ *
+ * **写坏了就当场拒，绝不做静默过滤**：把非字符串或空串悄悄剔掉，得到的是一条
+ * 模型以为在等、实际谁都不等的项——它会被立刻派出去做一件输入还不存在的活，
+ * 而从工具到存储没有任何一处会报错。空表与不写是同一件事（`depends.ts` 对空表也是
+ * 一条都不判），因此不落一个空数组上去。
+ */
+function dependsOnOf(input: unknown): readonly WorkId[] | undefined | null {
+  const raw = fieldOf(input, 'dependsOn');
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(raw)) {
+    return null;
+  }
+  const ids = raw.filter((one): one is string => typeof one === 'string' && one.trim() !== '');
+  if (ids.length !== raw.length) {
+    return null;
+  }
+  return ids.length === 0 ? undefined : ids;
 }
 
 /** 解析结果：成功即执行者信封，失败即一段**模型据此就能改对**的正文。 */
@@ -413,7 +466,13 @@ async function gate(
 function describe(item: WorkItem): string {
   const parent = item.parentId === undefined ? '' : ` 父项=#${item.parentId}`;
   const blocked = item.blockReason === undefined ? '' : ` 受阻=${item.blockReason.kind}`;
-  return `#${item.id} [${item.status}/${item.scope}] ${item.title}${parent}${blocked}`;
+  // 前置**逐个报标识**：一句"有依赖"不告诉模型它在等哪一项，而工作区级的项不自动注入，
+  // 这条查询正文是它唯一能看见那份声明的地方。
+  const deps =
+    item.dependsOn === undefined || item.dependsOn.length === 0
+      ? ''
+      : ` 依赖=${item.dependsOn.map((one) => `#${one}`).join(',')}`;
+  return `#${item.id} [${item.status}/${item.scope}] ${item.title}${parent}${deps}${blocked}`;
 }
 
 function createTool(options: WorkToolsOptions): Tool {
@@ -445,6 +504,15 @@ function createTool(options: WorkToolsOptions): Tool {
        * 把 `false` 也落盘只会让树上多一个看着像决定、实际什么都不改的字段。
        */
       const parallelChildren = fieldOf(input, 'parallelChildren') === true;
+      const dependsOn = dependsOnOf(input);
+      if (dependsOn === null) {
+        return toolFailure(
+          'invalid-input',
+          'dependsOn 是一张标识表：把要等的那几项的标识逐个列进去，例 ["t1","t2"]。' +
+            '非字符串与空串一个都不收——一个被悄悄丢掉的前置会让这一项立刻开工，' +
+            '而它要的东西还没有人做出来。',
+        );
+      }
       const item: WorkItem = {
         id,
         title,
@@ -454,6 +522,7 @@ function createTool(options: WorkToolsOptions): Tool {
         origin: { kind: 'model' },
         ...(parentId === undefined ? {} : { parentId }),
         ...(detail === undefined ? {} : { detail }),
+        ...(dependsOn === undefined ? {} : { dependsOn }),
         ...(parallelChildren ? { parallelChildren } : {}),
       };
 
@@ -553,8 +622,9 @@ function updateTool(options: WorkToolsOptions): Tool {
 function waiveTool(options: WorkToolsOptions): Tool {
   return {
     description:
-      '豁免一条硬约束：必经的前一步永久失败之后放行它的后继（required），' +
-      '或在子项无法逐个了结时收尾本项（open-children）。' +
+      // 取值表在这里也**从常量来**：此前这句话手抄了一遍那两档，于是常量加一档时
+      // 工具说明与入参说明会各说各的，而两处都不会报错。
+      `豁免一条硬约束，可豁免的只有 ${WAIVABLE_CONSTRAINTS.join(' / ')}（逐条的含义见入参说明）。` +
       '豁免**不改写**原来的标记，它另行留痕——事后查得出这里有一条硬约束被推翻过。',
     inputSchema: WAIVE_SCHEMA,
     name: 'work_waive',

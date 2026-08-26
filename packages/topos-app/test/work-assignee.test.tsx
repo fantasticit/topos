@@ -14,7 +14,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { assigneeToneOf } from '@/agent-identity.js';
-import { processState } from '@/process-names.js';
+import { assigneeLabelOf, processState } from '@/process-names.js';
 import { TaskListCard } from '@/TaskListCard.js';
 import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
@@ -87,18 +87,27 @@ describe('工作项带着「谁在干」进投影', () => {
   });
 });
 
+/**
+ * **这里用的是 `job` 与 `user`，不再是 `subagent`。**
+ *
+ * 派给子代理 / 团队成员的工作项在转录里**已经不建任务行**了：那一项由子代理卡 /
+ * 成员卡承担，再建一条 `task-` 行就是同一件事两张卡、两个说法
+ * （`test/transcript-work-one-card.test.ts`）。拿一个到不了这张卡的执行者当输入，
+ * 断言只会退化成空转。`user`（正等着用户本人动手的那一档）与 `job` 同样是"该标"，
+ * 且照旧走任务行——判别力一点没少。
+ */
 describe('后台跑着的东西在清单上看得出来', () => {
-  it('后台作业与子代理各自留下标记，自己干的那条不留', () => {
+  it('后台作业与待处理各自留下标记，自己干的那条不留', () => {
     render(
       <TaskListCard
         rows={rowsOf([
           { id: 'w1', title: '跑构建', status: 'in_progress', scope: 'session', assignee: 'job' },
           {
             id: 'w2',
-            title: '查端点',
+            title: '等你点头',
             status: 'in_progress',
             scope: 'session',
-            assignee: 'subagent',
+            assignee: 'user',
           },
           { id: 'w3', title: '记一笔', status: 'in_progress', scope: 'session', assignee: 'self' },
         ])}
@@ -109,7 +118,7 @@ describe('后台跑着的东西在清单上看得出来', () => {
       node.getAttribute('data-assignee'),
     );
     // `self` 不标：那是缺省，处处标一遍等于处处没标。
-    expect(marked).toEqual(['job', 'subagent', null]);
+    expect(marked).toEqual(['job', 'user', null]);
   });
 
   it('受阻在等人时说得出等的是什么', () => {
@@ -157,39 +166,26 @@ describe('执行者的线上取值换成了带命名空间的派发键', () => {
     expect(assigneeToneOf('topos.team.member')).not.toBe(assigneeToneOf('topos.subagent'));
   });
 
-  it('清单上标出来的仍是人话，不是一个带点号的键', () => {
-    render(
-      <TaskListCard
-        rows={rowsOf([
-          {
-            id: 'w1',
-            title: '查端点',
-            status: 'in_progress',
-            scope: 'session',
-            assignee: 'topos.subagent',
-          },
-          {
-            id: 'w2',
-            title: '写第一稿',
-            status: 'in_progress',
-            scope: 'session',
-            assignee: 'topos.team.member',
-          },
-        ])}
-      />,
-    );
+  /**
+   * **断言挪到了措辞表这一层，因为那张卡已经不是这两个键的落点了。**
+   *
+   * 这两支执行者的工作项在转录里不再建任务行（一项一张卡，由子代理卡 / 成员卡承担，
+   * 见 `test/transcript-work-one-card.test.ts`），所以再拿 `TaskListCard` 去问
+   * "标出来的是不是人话"，问的是一个渲染不出任何东西的输入——那是空转，不是绿灯。
+   *
+   * 但那条缺陷本身没消失：`assigneeLabelOf` 仍然是活跃条目浮坞显示这两档的唯一出口
+   * （`ActiveDock.tsx`，那里的条目来自工作项树，两个派发键照样到得了）。判据因此落在
+   * 这个函数上：**认不出的分类走"原样显示"兜底，于是屏幕上出现 `topos.subagent`
+   * 这种东西**。断的是"给出来的那句话里没有那个键"，不是某句具体文案。
+   */
+  it('这两个键在措辞表上有人话，不会原样吐一个带点号的键', () => {
+    const labels = ['topos.subagent', 'topos.team.member'].map((key) => assigneeLabelOf(key));
 
-    const nodes = [...document.querySelectorAll('[data-row="task"]')];
-    // `data-assignee` 原样带派发键：界面据它分流，而不透明字符串本来就该原样落。
-    expect(nodes.map((node) => node.getAttribute('data-assignee'))).toEqual([
-      'topos.subagent',
-      'topos.team.member',
-    ]);
-    /*
-     * 判据是**它没有把键当标签吐出来**：认不出的分类会走"原样显示"那条兜底，
-     * 于是屏幕上出现 `topos.subagent` 这种东西。断的是"正文里没有那个键"，
-     * 而不是某句具体文案——文案随时会改，退化不会。
-     */
-    expect(nodes.some((node) => (node.textContent ?? '').includes('topos.'))).toBe(false);
+    expect(labels.every((label) => label !== undefined && !label.includes('topos.'))).toBe(true);
+    // 与旧值同一句话：老项重放出来不该换个说法。
+    expect(assigneeLabelOf('topos.subagent')).toBe(assigneeLabelOf('subagent'));
+    expect(assigneeLabelOf('topos.team.member')).toBe(assigneeLabelOf('member'));
+    // 防空头支票：两者不是"都退回同一句兜底"才相等的。
+    expect(assigneeLabelOf('topos.subagent')).not.toBe(assigneeLabelOf('topos.team.member'));
   });
 });

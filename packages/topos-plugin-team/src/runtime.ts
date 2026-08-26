@@ -27,13 +27,22 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ExpertSource, RunContext, SectionOrigin, Tool, ToolExtension } from '@topos/core';
+import type {
+  AgentEventSink,
+  ExpertSource,
+  RunContext,
+  SectionOrigin,
+  Tool,
+  ToolExtension,
+} from '@topos/core';
 import type { AgentExtension } from '@topos/core/extension';
+import { workStoreFor } from '@topos/plugin-work';
 import type { WorkAssignee, WorkAssigneeContribution, WorkOperationGate } from '@topos/plugin-work';
 
 import { authorize } from './authority.js';
+import { autoDispatchReady, awaitTerminal } from './auto-dispatch.js';
 import { openBlackboard, type Blackboard } from './blackboard.js';
-import { memberAwareClaim } from './member-claim.js';
+import { memberAwareClaim, type MemberSettledHook } from './member-claim.js';
 import type { MemberRegistry, MemberRegistryOptions } from './member-registry.js';
 import { createMemberRegistry } from './member-registry.js';
 import { teamPromptVars } from './prompt.js';
@@ -161,9 +170,72 @@ export interface TeamAdminRuntimeConfig {
   readonly select: (name: string) => Promise<void>;
 }
 
-/** 本包从 `AgentConfig` 上只读这一样。 */
+/**
+ * 本包从 `AgentConfig` 上只读这两样。
+ *
+ * `events` 是自动派发那条路带进来的，且**只用来说一句"这次没推成"**：那条路跑在一次
+ * 收场的路径上，抛出去只会把一次本来收好的运行拖成异常收尾，而"下一项没自动开工"这件事
+ * 不说出来的话，屏幕上就只剩一个停着不动的待办项。不给即那句话没人听得见——**明确的降级**。
+ */
 export interface TeamHostConfig {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+  readonly events?: AgentEventSink | undefined;
+}
+
+/** 自动派发没跑成时那条通知的码。 */
+export const TEAM_AUTO_DISPATCH_FAILED_CODE = 'topos.team.auto-dispatch-failed';
+
+/**
+ * 自动派发没跑成时**对用户说的那句话**，按 `rules/user-facing-copy.md` 的三段式。
+ *
+ * ## 上一版错在哪（三处，逐条对应）
+ *
+ * 上一版是「……请在**工作项列表**里手动把下一项**设为进行中**。原因：${error.message}」。
+ *
+ *  1. **界面上没有"工作项列表"**。那张卡自己的标题是「任务列表」
+ *     （`topos-app/src/process-names.ts` 的 `TASK_LIST_LABEL`，由 `TaskListCard.tsx` 用作卡头）。
+ *     **顺带记一笔查出来的事**：会话回放那一侧把同一件东西叫「任务清单」
+ *     （`session-replay-view.ts` 的 `REPLAY_ENTRY_LABELS`）——同一个东西两个名字，
+ *     本身就违反 `rules/user-facing-copy.md` 的术语表。这一版索性不点名那张卡，
+ *     绕开了它；但那处不一致还在，记在 `topos-team-activity/tasks.md` 的口子里。
+ *  2. **更糟的是"设为进行中"这个动作根本不存在**：`TaskListCard.tsx` 上一个按钮、
+ *     一个 `onClick` 都没有，那张卡是只读的。规则逐字点名了这一条——
+ *     「更糟的是指向一个不存在的动作」。
+ *  3. **`error.message` 是 JS 异常原文**，不是"用户能理解的原因"。
+ *
+ * ## 这一版第三段为什么是"在对话中提出"
+ *
+ * 用户此刻真做得到的动作只有一个：对话框还在，跟主理人说一句就行——推进工作项这件事
+ * 本来就是模型手里的能力，而界面上没有任何一处让用户自己推。**指得到、点得着**，
+ * 这是这条规则对第三段的全部要求。
+ *
+ * ## 异常原文为什么还留着，只是挪了位置并改了名分
+ *
+ * `NoticeEvent` 只有 `level / message / code` 三个字段（协议已冻结），**没有第二个
+ * 通道**装诊断信息。整句删掉的代价是：产线上这条通知一旦出现，没有任何一处说得出
+ * 它为什么出现。所以按本仓已有的那个样子办——`member.ts` 的 `terminalTextOf`
+ * 「终态说成中文，原始枚举进括号」——把它**放到可执行的下一步之后**、并明确标成
+ * 技术细节：它不再冒充"原因"那一段，用户读完前面三段已经知道该做什么了。
+ */
+/**
+ * **可执行的那一步。** 三段式里这一段是整条消息存在的理由——用户此刻真做得到的只有
+ * 这一件事。**导出是给用例用的**：钉住这个常量，删掉这一段当场就红，而措辞怎么润色
+ * 都不会假红（`SUPERSEDED_NOTE` 是同一个办法）。
+ */
+export const AUTO_DISPATCH_ACTION = '您可以在对话中要求继续推进后续工作。';
+
+/**
+ * **发生了什么。** 三段式的第一段——少了它，用户读到的是「您可以要求继续推进」而完全
+ * 不知道出了什么事。同样导出给用例钉住：它此前一个守护者都没有。
+ */
+export const AUTO_DISPATCH_WHAT_HAPPENED =
+  '一位成员完成工作后，系统在检查后续工作时出错，这一次没有自动开始新的工作项。';
+
+/** 技术细节那一段的抬头。**它必须排在可执行的一步之后**，否则异常原文会冒充"该做什么"。 */
+export const AUTO_DISPATCH_DETAIL_PREFIX = '（技术细节：';
+
+export function autoDispatchFailedMessage(error: unknown): string {
+  return `${AUTO_DISPATCH_WHAT_HAPPENED}${AUTO_DISPATCH_ACTION}${AUTO_DISPATCH_DETAIL_PREFIX}${messageOf(error)}）`;
 }
 
 /** 取本次运行的团队身份。**认不出即单人会话**。 */
@@ -321,21 +393,76 @@ async function settleMembers(members: MemberRegistry): Promise<void> {
 }
 
 /**
- * 成员那条认领源与收场等待。
+ * 一位成员收场之后**把前置已经齐了的下一项推出去**（二期，D4）。
+ *
+ * 两步，缺一不可：
+ *
+ *  1. **先等刚收场那一项在树上真的落了终态**。名册被划掉是成员 `finally` 的最后一句，
+ *     而终态写回还要再过一次 `.then` + 一次 `store.load()`——不等的话，算出来的后继
+ *     永远"还不就绪"，自动派发**每一次都恰好落空**且零报错（理由整段写在 `awaitTerminal`）。
+ *  2. 再跑一遍派发。四道闸全在 `auto-dispatch.ts` 里，本函数只负责把料凑齐。
+ *
+ * **没装工作项面就整块不装**：没有树可推，也不该有活被派出去（与 `preview.seam`
+ * 那条降级同形）。
+ *
+ * **失败一律咽掉并如实说一句**：这条钩子跑在一次收场的路径上，把它抛出去只会让一条
+ * 已经回来的结论卡在半路。
+ */
+function autoDispatchHook(
+  run: RunContext,
+  config: TeamHostConfig,
+  team: TeamRuntimeConfig,
+  members: MemberRegistry,
+): MemberSettledHook | undefined {
+  const store = workStoreFor(run, config);
+  if (store === undefined) {
+    return undefined;
+  }
+  const roster = team.config.members.map((one) => one.name);
+  return async (settled): Promise<void> => {
+    try {
+      await awaitTerminal(
+        store,
+        settled.map((one) => one.workId),
+      );
+      await autoDispatchReady({ store, roster, inFlight: () => members.inFlight() });
+    } catch (error) {
+      config.events?.({
+        type: 'notice',
+        level: 'warn',
+        code: TEAM_AUTO_DISPATCH_FAILED_CODE,
+        message: autoDispatchFailedMessage(error),
+      });
+    }
+  };
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 成员那条认领源与收场等待，外加**收场之后的自动派发**。
  *
  * **名册按本次运行所在的会话取**：团长自己那条会话上有人在飞，成员与子代理各自的
  * 会话上一个都没有（它们跑在派生出来的会话里）。于是"派生运行不许继承在飞名单"
  * 这条禁令在结构上成立，不必再靠两行 `members: undefined`（见文件头）。
+ *
+ * 自动派发跟着同一条判据落地：成员自己那条会话上的名册永远是空的，
+ * `claimSettled()` 立刻交空表，那条钩子**一次都不会被叫到**——「成员不许派活」这条
+ * 编排权规矩因此在结构上成立，不必再加一道读 `actor.role` 的判断。
  */
 export function teamAgentExtension(): AgentExtension {
   return ({ run, config }) => {
-    const pool = teamConfigOf(config)?.members;
-    if (pool === undefined) {
+    const team = teamConfigOf(config);
+    const pool = team?.members;
+    if (team === undefined || pool === undefined) {
       return undefined;
     }
     const members = pool.of(run.session.sessionId);
+    const onSettled = autoDispatchHook(run, config, team, members);
     return {
-      claim: (base) => memberAwareClaim(base, members),
+      claim: (base) => memberAwareClaim(base, members, onSettled),
       settle: () => settleMembers(members),
     };
   };

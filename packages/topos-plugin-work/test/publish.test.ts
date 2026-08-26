@@ -19,7 +19,8 @@ import { createAgent } from '@core/composition/agent';
 import type { AgentEvent } from '@core/protocol/events';
 
 import { WORK_CONFIG_KEY, workItemViewOf, workToolExtension } from '@/index';
-import type { WorkDeltaEvent } from '@core/protocol/work';
+import { applyWorkDelta } from '@core/protocol/work-sync';
+import type { WorkDeltaEvent, WorkItemView } from '@core/protocol/work';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
@@ -69,14 +70,14 @@ function scripted(): ModelTransport {
   };
 }
 
-async function runWithWork(): Promise<readonly AgentEvent[]> {
+async function runAgent(transport: ModelTransport): Promise<readonly AgentEvent[]> {
   fixture = await makeAgentFixture({ attempts: [] });
   const seen: AgentEvent[] = [];
   const agent = createAgent(fixture.run, {
     modelName: 'test-model',
     deploymentMode: 'workspace-write',
     requiredEnforcement: 'full',
-    transport: scripted(),
+    transport,
     systemPrompt: false,
     // 配置口袋 + 工具贡献：两样都要，缺一样模型就建不出项（工具表里没有 `work_*`）。
     extensions: { [WORK_CONFIG_KEY]: {} },
@@ -87,6 +88,10 @@ async function runWithWork(): Promise<readonly AgentEvent[]> {
   } as never);
   await agent.start({ input: [{ type: 'user.message', text: '干活' }] });
   return seen;
+}
+
+async function runWithWork(): Promise<readonly AgentEvent[]> {
+  return runAgent(scripted());
 }
 
 function deltas(seen: readonly AgentEvent[]): readonly WorkDeltaEvent[] {
@@ -159,6 +164,98 @@ describe('工作项的增量真的发得出去', () => {
     await agent.start({ input: [{ type: 'user.message', text: '干活' }] });
 
     expect(deltas(seen)).toEqual([]);
+  });
+});
+
+/**
+ * **依赖声明一路带到线上那一帧。**
+ *
+ * 这条是一次真实翻车逼出来的：`workItemViewOf` 是全仓**唯一**的 `WorkItemView` 生产者，
+ * 而它没有拷 `dependsOn`。`satisfies WorkItemView` 拦不住——少一个可选字段照样满足。
+ * 连锁反应是 `work-sync.ts` 的 `sameDependsOn` 成死代码、界面那格恒空，**「多前置汇合」
+ * 在产线上根本画不出来**，而这正是这份改动的招牌功能。
+ *
+ * 翻车的根因不是少写一行，是**每一层各自都有用例、没有一条串起来**：工具层证明
+ * `dependsOn` 收得下，运行时层证明就绪判据认得它，协议层证明 diff 比得出它，界面层证明
+ * 拿到它能画——四条全绿，中间那一步把它丢了。
+ *
+ * 因此这条用例**只认两端**：一端是模型真的调了 `work_create` 建出一条带前置的项，
+ * 另一端是一个**只有事件流的消费者**把收到的帧并起来之后手里那份树。中间的任何一层
+ * 都不断言——断言中间层正是上面那四条已经做过的事。
+ *
+ * 折叠用 `applyWorkDelta`（协议自带的接收侧）而不是自己写一遍 upsert：消费者手里那份
+ * 状态是怎么长出来的属于线上契约，测试另写一份等于让判据与线上分家。
+ */
+describe('依赖声明一路带到线上那一帧', () => {
+  /** 建两条前置，再建一条同时等着这两条的项。 */
+  function scriptedWithDepends(): ModelTransport {
+    const steps: readonly (readonly [string, Record<string, unknown>])[] = [
+      ['c1', { id: 't1', title: '收集资料', scope: 'session' }],
+      ['c2', { id: 't2', title: '整理提纲', scope: 'session' }],
+      ['c3', { dependsOn: ['t1', 't2'], id: 't3', scope: 'session', title: '写报告' }],
+    ];
+    let calls = 0;
+    return {
+      id: 'scripted-depends',
+      async *stream(_request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+        const step = steps[calls];
+        calls += 1;
+        yield { type: 'message_start', messageId: `md${String(calls)}` };
+        if (step === undefined) {
+          yield { type: 'text_delta', text: '建好了' };
+          yield { type: 'stop', reason: 'end_turn' };
+        } else {
+          const [callId, input] = step;
+          yield { type: 'tool_call_start', callId, name: 'work_create' };
+          yield { type: 'tool_call_input_delta', callId, partialJson: JSON.stringify(input) };
+          yield { type: 'tool_call_end', callId };
+          yield { type: 'stop', reason: 'tool_use' };
+        }
+        yield { type: 'usage', usage: USAGE };
+      },
+    };
+  }
+
+  /** 一个只有事件流的消费者：把收到的每一帧并进手里那份树，失步当场炸。 */
+  function consumedTree(seen: readonly AgentEvent[]): readonly WorkItemView[] {
+    let items: readonly WorkItemView[] = [];
+    for (const frame of deltas(seen)) {
+      const applied = applyWorkDelta(items, frame);
+      // 失步说明这份判据本身站不住，接着断言 `dependsOn` 只会得到一个说不清的红。
+      expect(applied).toMatchObject({ ok: true });
+      items = applied.ok ? applied.items : items;
+    }
+    return items;
+  }
+
+  it('模型建了一条带两个前置的项，消费者手里那份树上带得出这两个前置', async () => {
+    const seen = await runAgent(scriptedWithDepends());
+
+    const tree = consumedTree(seen);
+    // 先钉住"这一趟真的建出了三条"：少了这句，一个一帧都不发的实现也能让下面那句空过。
+    expect(tree.map((item) => item.id)).toEqual(['t1', 't2', 't3']);
+    const target = tree.find((item) => item.id === 't3');
+    /*
+     * **逐元素比、且比顺序**：声明顺序就是"此刻卡在谁"的取值顺序（协议次版本 17），
+     * 只断言"有这个字段"或"条数是 2"都放得过一个把顺序打乱的投影。
+     */
+    expect(target?.dependsOn).toEqual(['t1', 't2']);
+  });
+
+  /**
+   * **「多前置汇合」这件事在线上分得出来**——那是这个字段存在的全部理由。
+   *
+   * 判据落在**界面真正读的那两个数**上（`active-dock.ts` 的 `count` 与 `pending`），
+   * 而不是再断言一遍字段本身：上面那条已经管字段，这条管的是"拿到它之后，一条链上的
+   * 下一环与一个多路汇合点分不分得开"。
+   */
+  it('线上分得出「单前置连线」与「多前置汇合」', async () => {
+    const seen = await runAgent(scriptedWithDepends());
+
+    const tree = consumedTree(seen);
+    const countOf = (id: string): number =>
+      (tree.find((item) => item.id === id)?.dependsOn ?? []).length;
+    expect([countOf('t1'), countOf('t3')]).toEqual([0, 2]);
   });
 });
 

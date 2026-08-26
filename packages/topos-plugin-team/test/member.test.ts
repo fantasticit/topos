@@ -16,7 +16,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { TEAM_ADMIN_TOOL_NAMES } from '@/admin-tools';
-import { createMemberStarter, isMemberSessionId, memberSessionIdOf } from '@/member';
+import {
+  createMemberStarter,
+  dependencyBriefing,
+  isMemberSessionId,
+  memberSessionIdOf,
+  SUPERSEDED_NOTE,
+} from '@/member';
 import { createMemberRegistry } from '@/member-registry';
 import { openBlackboard } from '@/index';
 import { teamConfigOf } from '@/runtime';
@@ -25,7 +31,7 @@ import { wiring } from './support/wiring';
 import type { AgentEvent } from '@core/protocol/index';
 import type { Tool } from '@topos/core';
 import { memberAssignee, type TeamConfig } from '@/types';
-import type { WorkItem } from '@topos/plugin-work';
+import { workStoreFor, type WorkItem } from '@topos/plugin-work';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep } from './support/loop';
@@ -98,6 +104,7 @@ async function runMember(
   member: string,
   emitted: AgentEvent[] = [],
   extraTools: readonly Tool[] = [],
+  item: WorkItem = itemFor(member),
 ) {
   fixture = await makeAgentFixture({ attempts: [textStep('我做完了，结论是三条。')] });
   // 团长这一轮的事件出口：**成员的任何一帧都不该落进它**。
@@ -128,7 +135,7 @@ async function runMember(
     inheritedTools: leader.tools,
     experts: fixture.run.session.workspace.experts,
   });
-  const started = await starter(itemFor(member), {
+  const started = await starter(item, {
     emit: (event: AgentEvent) => emitted.push(event),
   });
   return { started, emitted, leaderSeen };
@@ -440,5 +447,187 @@ describe('会话标识的转义', () => {
   it('认得出这是一条成员会话，不会被当成用户开的对话列进任务列表', () => {
     expect(isMemberSessionId(memberSessionIdOf('s1', '撰稿', 'w1'))).toBe(true);
     expect(isMemberSessionId('s1')).toBe(false);
+  });
+});
+
+/**
+ * **改派之后，旧成员的结论不再冒充这一项的结论**（`topos-team-activity` 已知口子之一）。
+ *
+ * 编排权那道闸（`authority.ts`）只接在工具面，而 `postToBoard` 直接写黑板：团长把一条
+ * 在飞的项改派给别人是一次**合法**操作，且没有任何一处 abort 掉旧成员——不问一句
+ * "这一项现在还归我吗"，旧成员跑完就把结论写在 `topic = 工作项标识` 上，而那个主题在
+ * 本仓有两个确定的消费者（自动派发教后继成员按它取结论、界面按它把留言归到当前负责人
+ * 名下）。于是后继取到两份结论，而分不出哪一份作数。
+ *
+ * **判据不是"一条都没写"**：那条结论是真的做出来的，扔掉它等于用一次静默的丢失换一次
+ * 静默的污染。判据是**它不再落在这一项的主题上**。
+ */
+describe('改派之后，旧成员的结论换一个主题', () => {
+  async function runAfterReassign(to: string | undefined) {
+    fixture = await makeAgentFixture({ attempts: [textStep('我做完了，结论是三条。')] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const store = workStoreFor(fixture.run, base);
+    if (store === undefined) {
+      throw new Error('装配失败：没有拿到工作项存储');
+    }
+    const item = itemFor('撰稿');
+    // **树上真的有这一项**：判据是"它现在归谁"，而那句话只有在树上才问得出来。
+    await store.apply([{ kind: 'create', item: { ...item, status: 'pending' } }]);
+    await store.apply([{ kind: 'update', id: item.id, status: 'in_progress' }]);
+    if (to !== undefined) {
+      await store.apply([{ kind: 'update', id: item.id, assignee: memberAssignee(to) }]);
+    }
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+    });
+    await (
+      await starter(item, { emit: () => undefined })
+    ).done;
+
+    const workspace = fixture.run.session.workspace;
+    const board = openBlackboard({
+      team: 'delivery',
+      store: workspace.process.storage.createEventStore(workspace.scope.paths.work),
+    });
+    return board.read({});
+  }
+
+  it('改派给别人之后，那条结论不落在这一项的主题上，但正文一个字没丢', async () => {
+    const posted = await runAfterReassign('审阅');
+
+    expect(posted.length).toBe(1);
+    expect(posted[0]?.by).toBe('撰稿');
+    expect(posted[0]?.topic).not.toBe('w-撰稿');
+    // 仍然认得出它是哪一项的旧尝试——换主题不是把线索一起抹掉。
+    expect(posted[0]?.topic).toContain('w-撰稿');
+    expect(posted[0]?.content).toContain('三条');
+    /*
+     * 读到它的人要知道这一条为什么不算数，否则换主题只是把困惑挪了个地方。
+     *
+     * **断言常量不断言那句话**：措辞随时可以改得更好，而这条用例守的是「有没有把
+     * 缘由说出来」——钉住句子只会让每一次润色都变成一次假红（本仓禁止断言文案）。
+     */
+    expect(posted[0]?.content).toContain(SUPERSEDED_NOTE);
+  });
+
+  it('没改派时逐字不变：结论照旧落在这一项的主题上', async () => {
+    const posted = await runAfterReassign(undefined);
+
+    expect(posted.map((one) => ({ by: one.by, topic: one.topic }))).toEqual([
+      { by: '撰稿', topic: 'w-撰稿' },
+    ]);
+    expect(posted[0]?.content).not.toContain(SUPERSEDED_NOTE);
+  });
+});
+
+/**
+ * **「前置的结论在黑板哪个主题」这句话有两个读者，而它只该给其中一个。**
+ *
+ * 模型必须知道去调哪个工具、按什么 topic 取——黑板是纯拉取的，没有这一句，成员除团章与
+ * 团长那段说明之外查不到任何东西。而同一段文字若写进工作项正文，就会经
+ * `member.started.task` 原样画到团队看板上给用户看，屏幕上于是出现 `blackboard_read`、
+ * `topic=w-调研` 这类内部键（`rules/user-facing-copy.md` 禁令一）。
+ *
+ * 所以两个读者各走各的通道：正文只留团长写下的话，机器指令只进模型请求。这三条钉的
+ * 就是这道分界线本身——**少了任何一头，把机器指令搬回正文都不会红**。
+ *
+ * ## 为什么拿 `dependencyBriefing` 的返回值当探针
+ *
+ * 直接断言句子会让每一次润色变成一次假红（本仓禁止断言文案）。这里两头断言的是**同一个
+ * 函数的同一次输出**：它在模型那一份里、不在上屏那一份里。措辞怎么改都不影响判据。
+ */
+describe('前置结论去哪儿取：只进模型请求，不进看板', () => {
+  const DEPS = ['w-调研', 'w-访谈'] as const;
+
+  function itemWithDeps(): WorkItem {
+    return { ...itemFor('撰稿'), dependsOn: [...DEPS] } as WorkItem;
+  }
+
+  /**
+   * 这一次运行真正发给端点的**用户消息**。
+   *
+   * 只取 `role: 'user'` 那几条，不拿整个请求体去匹配：系统提示词与工具 schema 里也带着
+   * 「黑板」「topic」这些词（`blackboard_read` 的描述就是），全串匹配会在机器指令压根
+   * 没发出去的时候照样绿。
+   */
+  function userTextSentToModel(): string {
+    const requests = (fixture?.transport.requests ?? []) as readonly {
+      readonly messages?: readonly {
+        readonly role: string;
+        readonly content?: readonly { readonly text?: string }[];
+      }[];
+    }[];
+    return requests
+      .flatMap((request) => request.messages ?? [])
+      .filter((message) => message.role === 'user')
+      .flatMap((message) => message.content ?? [])
+      .map((part) => part.text ?? '')
+      .join('\n');
+  }
+
+  /**
+   * 上屏的那一份。**取不到就抛，不回退成空串。**
+   *
+   * 回退成空串的代价实测过：`toContain('')` 与 `''.not.toContain(…)` 双双恒真，于是
+   * 「压根不发 `member.started`」这个变异体在本组四条用例下**全绿**——探针把自己
+   * 要守的东西吞掉了。抛出去才能让这一组在事件缺席时如实红。
+   */
+  function startedTaskOf(emitted: readonly AgentEvent[]): string {
+    const started = emitted.find((event) => event.type === 'member.started');
+    const task = (started as { task?: string } | undefined)?.task;
+    if (task === undefined || task === '') {
+      throw new Error('这一次运行没有发出 member.started，或者它带的 task 是空的');
+    }
+    return task;
+  }
+
+  it('模型收到的那一份里带着它', async () => {
+    const emitted: AgentEvent[] = [];
+    const { started } = await runMember('撰稿', emitted, [], itemWithDeps());
+    await started.done;
+
+    expect(userTextSentToModel()).toContain(dependencyBriefing([...DEPS]));
+  });
+
+  /**
+   * **同一次运行的另一头。** 与上一条合起来才是那道分界线；分开看，任何一条单独都
+   * 挡不住"两边都有"或"两边都没有"。
+   */
+  it('上屏的那一份里没有它', async () => {
+    const emitted: AgentEvent[] = [];
+    const { started } = await runMember('撰稿', emitted, [], itemWithDeps());
+    await started.done;
+
+    expect(startedTaskOf(emitted)).not.toContain(dependencyBriefing([...DEPS]));
+  });
+
+  /**
+   * **没有前置就一个字都不加。** 否则每条独立工作项的正文后面都会挂一句"先去黑板取"，
+   * 而黑板上什么都没有——教模型去做一件必然落空的事。
+   */
+  it('没有前置声明时，模型收到的就是团长写下的那一份', async () => {
+    const emitted: AgentEvent[] = [];
+    const { started } = await runMember('撰稿', emitted);
+    await started.done;
+
+    expect(userTextSentToModel()).toContain(startedTaskOf(emitted));
+    expect(dependencyBriefing([])).toBeUndefined();
+  });
+
+  /**
+   * **多个前置时每一个都要点名。** 只报第一个的话，成员取回一份结论就动手，
+   * 另外几项的结论它压根不知道存在——而这正是声明多前置的全部意义。
+   */
+  it('每一个前置的主题都点名，不只报第一个', () => {
+    const ids = ['w-1', 'w-2', 'w-3'];
+    const text = dependencyBriefing(ids) ?? '';
+
+    expect(ids.filter((id) => text.includes(`topic=${id}`))).toHaveLength(ids.length);
   });
 });

@@ -36,7 +36,6 @@ export function workRuntimeFor(input: WorkRuntimeInput): WorkRuntime {
     env: input.exec.env,
     // 与 `Bash` 工具**同一份**壳：两边由不同的壳解释同一条命令是查不出来的坑。
     shell: input.exec.shell,
-    lifecycleId: host.lifecycleId,
     runner: host.process.runner,
     blobs: host.process.blobs,
     emit: (event: AgentEvent) => {

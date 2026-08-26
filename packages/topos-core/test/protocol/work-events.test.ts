@@ -143,6 +143,7 @@ describe('增量而非全量 · 这是本次增补的全部理由', () => {
       ...withoutBlocked,
       blocked: { kind: 'awaiting-user', ref: 'req-1' },
       waivers: [{ constraint: 'required', reason: '上游永久失败，这一步已无从做起' }],
+      dependsOn: ['w-2', 'w-3'],
     };
     const mutations: readonly [keyof WorkItemView, WorkItemView][] = [
       ['id', { ...base, id: 'w-other' }],
@@ -154,6 +155,7 @@ describe('增量而非全量 · 这是本次增补的全部理由', () => {
       ['assignee', { ...base, assignee: 'job' }],
       ['blocked', { ...base, blocked: { kind: 'awaiting-approval', ref: 'req-1' } }],
       ['waivers', { ...base, waivers: [{ constraint: 'open-children', reason: '整条线作废' }] }],
+      ['dependsOn', { ...base, dependsOn: ['w-2', 'w-9'] }],
     ];
 
     for (const [field, mutated] of mutations) {

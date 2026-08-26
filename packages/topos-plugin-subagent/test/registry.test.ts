@@ -35,7 +35,7 @@ import {
   type SubagentSpec,
 } from '@/types';
 import { createWorkStore } from '@topos/plugin-work';
-import { applyWorkOperation } from '@topos/plugin-work';
+import { applyWorkOperation, ORPHAN_RECLAIM_MARKER, reclaimOrphanWork } from '@topos/plugin-work';
 import type { WorkItem, WorkStore } from '@topos/plugin-work';
 
 // ── 脚手架 ────────────────────────────────────────────────────────────────
@@ -504,8 +504,21 @@ describe('崩了有交代', () => {
 
 // ── 6. 重启后的孤儿 ───────────────────────────────────────────────────────
 
+/**
+ * **本节测的是别人家的回收路，而这正是重点。**
+ *
+ * 本包此前自带一份 `reapOrphans`：判据（在飞 + 持有者不是本实例）与 `plugin-work` 的
+ * `orphanWorkOf` 逐字同形，而它**全仓零生产调用者**——`subagentAgentExtension` 从不调它。
+ * `orphanWorkOf` 的判据由「只认 `assignee.kind === 'job'`」放宽成 `isDispatchableAssignee`
+ * 之后，子代理项（`extension` 信封 + 建项时就盖的 `lifecycleId`）自己就落进了通用那条路，
+ * 于是那份自带的判定从"唯一还在工作的一份"变成"迟早分叉的第二份"，已删。
+ *
+ * 因此这几条用例**必须走 `reclaimOrphanWork`**（`plugin-work` 的公开面），不走本包任何
+ * 方法：删掉的那件事仍然有人做着，证据就是这里——通用回收路对本包建出来的记录生效。
+ * 判定那一侧若被改回只认后台作业，这一节立刻变红。
+ */
 describe('孤儿', () => {
-  it('持有者不是当前实例的在飞记录即孤儿；回收后留痕', async () => {
+  it('持有者不是当前实例的在飞记录，被通用回收路收走并留痕', async () => {
     const root = await makeRoot();
     const dead = makeRegistry(openStore(root), controllable().launch, { lifecycleId: 'life-1' });
     await dead.registry.start(spec('s1'));
@@ -515,8 +528,9 @@ describe('孤儿', () => {
     const alive = makeRegistry(openStore(root), controllable().launch, { lifecycleId: 'life-2' });
     expect((await alive.registry.orphans()).map((record) => record.id)).toEqual(['s1', 's1a']);
 
-    const reaped = await alive.registry.reapOrphans('运行时实例 life-1 已结束');
-    expect(reaped.map((record) => record.id)).toEqual(['s1', 's1a']);
+    const outcome = await reclaimOrphanWork({ store: openStore(root), lifecycleId: 'life-2' });
+    expect(outcome.reclaimed.map((entry) => entry.workId)).toEqual(['s1', 's1a']);
+    expect(outcome.failures).toEqual([]);
 
     // 留痕：第三个实例重新读盘，看得到终态与原因——悄悄清掉等于抹掉事故现场。
     const later = makeRegistry(openStore(root), controllable().launch, { lifecycleId: 'life-3' });
@@ -532,6 +546,8 @@ describe('孤儿', () => {
     // 收尾原因的中文来猜它是怎么没的。两条都比"词不够精确"糟。
     expect(listed[0]?.status).toBe('failed');
     expect(listed[0]?.reason).toContain('life-1');
+    // 机器可读的那个标识：留痕出自通用那条路，不是本包自己写的一句中文。
+    expect(listed[0]?.reason).toContain(ORPHAN_RECLAIM_MARKER);
     expect(listed[1]?.status).toBe('interrupted');
     expect(await later.registry.orphans()).toEqual([]);
   });
@@ -547,18 +563,21 @@ describe('孤儿', () => {
     const harness = makeRegistry(store, controllable().launch, { lifecycleId: 'life-9' });
 
     expect(await harness.registry.orphans()).toEqual([]);
-    expect(await harness.registry.reapOrphans()).toEqual([]);
+    const outcome = await reclaimOrphanWork({ store, lifecycleId: 'life-9' });
+    expect(outcome.reclaimed).toEqual([]);
     expect((await harness.registry.descendants())[0]?.status).toBe('running');
   });
 
-  it('自己实例在飞的子代理不是孤儿，回收动作碰都不碰它', async () => {
+  it('自己实例在飞的子代理不是孤儿，通用回收路碰都不碰它', async () => {
     const root = await makeRoot();
     const fake = controllable();
-    const harness = makeRegistry(openStore(root), fake.launch, { lifecycleId: 'life-1' });
+    const store = openStore(root);
+    const harness = makeRegistry(store, fake.launch, { lifecycleId: 'life-1' });
     await harness.registry.start(spec('s1'));
 
     expect(await harness.registry.orphans()).toEqual([]);
-    expect(await harness.registry.reapOrphans()).toEqual([]);
+    const outcome = await reclaimOrphanWork({ store, lifecycleId: 'life-1' });
+    expect(outcome.reclaimed).toEqual([]);
     expect(fake.of('s1').aborts).toEqual([]);
     expect((await harness.registry.descendants())[0]?.status).toBe('running');
   });

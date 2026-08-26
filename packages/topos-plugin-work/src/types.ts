@@ -71,16 +71,23 @@ export const BLOCK_REASON_KINDS = [
 ] as const;
 
 /**
- * 可被豁免的硬约束。**封闭枚举**，只有两条。
+ * 可被豁免的硬约束。**封闭枚举**，只有三条。
  *
- * 开放式的豁免等于给每一条不变量配一把万能钥匙。这两条之所以可豁免，是因为它们表达的
- * 都是**一个可以被推翻的判断**：「这一步必须做」与「这些子项必须了结」，两句话都可能
- * 在现实里被一次有理由的决定否掉（必经项永久失败、一条线整体作废）。
+ * 开放式的豁免等于给每一条不变量配一把万能钥匙。这三条之所以可豁免，是因为它们表达的
+ * 都是**一个可以被推翻的判断**：「这一步必须做」、「这些子项必须了结」与「这一项得先
+ * 完成才轮得到后继」，三句话都可能在现实里被一次有理由的决定否掉（必经项永久失败、
+ * 一条线整体作废、一个前置永久失败）。
+ *
+ * `awaiting-dependency` 是**判据取 `done` 的代价**（`topos-team-activity` 的 D1）：
+ * 前置的判据与必经项一样是「必须完成」而不是「必须收尾」，于是一条 `failed` 的前置会把
+ * 整条依赖链永久钉死。出路只能是显式豁免——**不许靠放宽判据绕过它**，放宽的代价是
+ * 「前置失败了，后继照样被派出去做一件输入不存在的活」。它与 `required` 同一个形状：
+ * 豁免落在**挡人的那一项**身上，一次决定放行所有后继。
  *
  * 结构性约束（同层单一进行中、成环、作用域越界、终态跳变）**不在这里**：它们不是判断，
  * 是树自身的完整性——豁免一次成环得到的不是"放宽的树"，是一棵读不出来的树。
  */
-export const WAIVABLE_CONSTRAINTS = ['required', 'open-children'] as const;
+export const WAIVABLE_CONSTRAINTS = ['required', 'open-children', 'awaiting-dependency'] as const;
 export type WaivableConstraint = (typeof WAIVABLE_CONSTRAINTS)[number];
 
 /**
@@ -152,6 +159,23 @@ export interface WorkItem {
   readonly status: WorkStatus;
   /** 仅 `blocked` 时有意义；离开该状态时必须一并清掉，留着就是一条过期的谎话。 */
   readonly blockReason?: BlockReason | undefined;
+  /**
+   * **声明**：按设计要等哪几项全部 `done` 才轮得到这一项。
+   *
+   * 与上面那条 `blockReason` 是两件事，**不许合并**：
+   *
+   *  - `dependsOn` 由调用方在**建项时**写下，**不随状态变化、不被抹掉**——它回答的是
+   *    「按设计这一项要等谁」，一条静态事实；
+   *  - `blockReason` 是运行时的**此刻卡在谁**，由前者与各前置的状态驱动，前置全 `done`
+   *    时解除。契约上它离开 `blocked` 就必须清空（`coherenceProblem`），所以它**存不住**
+   *    一份声明——`pending` 的项根本携带不了它。
+   *
+   * 判据是 `done` 而不是「终态」，与 `gates.ts` 的必经项逐字同义：`failed` / `cancelled`
+   * 的前置**同样挡住**后继。放宽它的代价是把一个输入根本不存在的活派出去。
+   *
+   * 三条硬形状（`depends.ts` 强制）：不许成环、前置的作用域必须 ≥ 本项、前置必须存在。
+   */
+  readonly dependsOn?: readonly WorkId[] | undefined;
   readonly scope: WorkScope;
   readonly assignee: WorkAssignee;
   /**
@@ -198,11 +222,16 @@ export interface WorkItem {
   /** 作业类项的输出落点（超阈溢出后的定位符）。 */
   readonly outputLocator?: BlobLocator | undefined;
   /**
-   * 作业类项：**哪个运行时实例在跑它**。
+   * **哪个运行时实例在跑它**。
    *
    * 与压缩锁的 `lifecycleId` 同一个用途、同一个理由：进程死了之后，一条仍然写着
-   * `in_progress` 的作业项没有任何办法自证——它到底还在跑，还是随进程一起没了？
-   * 记下持有者之后，"标识不是当前实例的进行中作业"就是一个可判定的孤儿。
+   * `in_progress` 的项没有任何办法自证——它到底还在跑，还是随进程一起没了？
+   * 记下持有者之后，"标识不是当前实例的进行中项"就是一个可判定的孤儿。
+   *
+   * **不限于作业**：后台作业、团队成员、子代理都由某个实例里的执行体握着，三者
+   * 死法一模一样。此前这句注释写的是"作业类项"，而写它的只有子代理那条路
+   * （`subagent/registry.ts` 建项时盖章）——作业与成员从来没有人盖过章，于是
+   * 孤儿判定在产线上恒为空表。现在由 `claim.ts` 在"进入进行中"那一刻统一盖。
    */
   readonly lifecycleId?: string | undefined;
   /**
@@ -241,11 +270,18 @@ export const WORK_REJECTION_CODES = [
   /** 入参本身不合法（空标题、未知状态等）。 */
   'invalid-input',
   /**
-   * 同层排在前面的**必经**项还没完成，因而后继不得进入进行中。
+   * 挡在前面的那一项还没完成，因而后继不得进入进行中。
    *
    * **与 `layer-busy` 分开**：那条说的是"现在有人在跑，等它让位"，可以由对方受阻解开；
    * 这条说的是"顺序上还轮不到你"，只能由对方**完成**解开。合并之后，调度器
    * 就只能靠读中文来决定下一步该干什么。
+   *
+   * **两个生产者共用这一个码**：同层排在前面的必经项（`required`），以及 `dependsOn`
+   * 声明的前置。不为后者另开一个码，是因为成因（对方没 `done`）、出路（先完成它，
+   * 或对它提交一次豁免）与调用方该做的改道逐字相同——分成两个码只是让每个消费者
+   * 多认一个字符串，而它们对这两条的处置一模一样。挡人的那一项走
+   * `details.conflictingId`（必经那一支历来走 `details.openChildren`，两支各自的
+   * 契约不变）。
    */
   'required-pending',
   /**
@@ -325,6 +361,17 @@ export type WorkOperation =
       readonly outputLocator?: BlobLocator | undefined;
       readonly terminalReason?: string | undefined;
       readonly startedAt?: number | undefined;
+      /**
+       * 盖章：**哪个运行时实例从此刻起持有这一项**（`claim.ts`）。
+       *
+       * 它与 `status: 'in_progress'` 必须落在**同一次 `apply`** 里，因此只能是一个操作
+       * 字段，不能是"推进之后再补一次写"：两次写之间进程死掉的话，那一项既在进行中
+       * 又没有持有者，正是孤儿判定唯一判不出来的那种形状。
+       *
+       * **模型面一个字都碰不到它**（`tools.ts` 的入参表里没有这一项）：持有者是运行时
+       * 的事实，不是模型可以声明的东西——能声明就能伪造，而伪造它等于伪造"谁还活着"。
+       */
+      readonly lifecycleId?: string | undefined;
     }
   /** 作用域提升：**只改这一个字段**，标识与历史照旧（spec 的验收点）。 */
   | { readonly kind: 'rescope'; readonly id: WorkId; readonly scope: WorkScope }

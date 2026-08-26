@@ -49,6 +49,27 @@ export function workItemViewOf(item: WorkItem): WorkItemView {
     scope: item.scope,
     assignee: dispatchKeyOf(item.assignee),
     ...(item.blockReason === undefined ? {} : { blocked: blockedViewOf(item.blockReason) }),
+    /*
+     * **依赖声明要上线，而且与 `blocked` 是两句话**（协议次版本 17）。
+     *
+     * `blocked`（`awaiting-dependency` + `ref`）只说得出「此刻卡在谁身上」，它在前置全部
+     * 满足的那一刻就消失；「按设计要等哪几项」只活在这份声明里。少了它，线上永远分不出
+     * 「一条链上的下一环」与「一个多路汇合点」——而那正是这个字段存在的全部理由。
+     *
+     * 漏掉这一行是一次真实的翻车：`satisfies` 拦不住（可选字段少一个照样满足），
+     * `sameDependsOn` 因此成死代码、面板那格恒空，而**每一层各自都有用例**。
+     * 端到端那条守在 `test/publish.test.ts` 的「依赖声明一路带到线上那一帧」。
+     *
+     * **空列表不写**，与 `waivers` 同一条理由，也与 `sameDependsOn` 把「空」与「没写」
+     * 判为相等严丝合缝：两者说的都是「这一项不依赖谁」，两种表示法混着发只会换来
+     * 一帧内容为空的假增量。
+     *
+     * 拷成新数组而不是转发引用：运行时那份是自己的账，线上这份此后要被 diff 逐元素比对，
+     * 共享一个数组等于让协议侧的历史快照跟着运行时一起变。
+     */
+    ...(item.dependsOn === undefined || item.dependsOn.length === 0
+      ? {}
+      : { dependsOn: [...item.dependsOn] }),
     ...(item.waivers === undefined || item.waivers.length === 0
       ? {}
       : {

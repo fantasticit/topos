@@ -7,7 +7,12 @@ import { insertRow, upsertNamed } from './transcript-rows.js';
 import { applyForeign } from './transcript-foreign.js';
 import { applyMember } from './transcript-member.js';
 import { applySubagent } from './transcript-subagent.js';
-import { applyWorkDelta, applyWorkFocus } from './transcript-work.js';
+import {
+  applyWorkDelta,
+  applyWorkFocus,
+  withoutTaskRowOf,
+  workTitleOf,
+} from './transcript-work.js';
 import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
 import { toolInputFieldsOf } from './tool-input.js';
@@ -44,6 +49,19 @@ export interface GuiRow {
   readonly callId?: string | undefined;
   readonly frozen: boolean;
   readonly preview?: string | undefined;
+  /**
+   * 这一行代表的工作项**领的是什么活**——一句不随进展改写的标题。
+   *
+   * **为什么不能复用 `preview`。** 成员 / 子代理卡上的 `preview` 是双职的：起手时是任务，
+   * 收到报告之后换成结论——那是卡片正确的行为（用户此刻要看的是"它得出了什么"）。
+   * 但 `workTitleOf` 要的是标题，拿 `preview` 去回查，一条已报告的成员项会把整段结论
+   * 当标题交出去（实测取到的是 `"结论：三条，其一……其二……其三……"`），随后被印在
+   * 工具卡摘要与受阻标签上。
+   *
+   * 所以起手那一帧把任务另存一份在这里，**后续任何一帧都不覆盖它**。只有那两支执行者
+   * 的行需要它：任务行的 `preview` 本来就是标题，回查时落回去即可。
+   */
+  readonly workTitle?: string | undefined;
   readonly text?: string | undefined;
   readonly seq: number;
   readonly role?: GuiRowRole | undefined;
@@ -167,6 +185,22 @@ export interface GuiRow {
    */
   readonly blockedKind?: string | undefined;
   /**
+   * 受阻时**去看哪个东西**（协议的 `WorkBlockedView.ref`）。
+   *
+   * 与 `blockedKind` 分开是因为它们是两个问题：那个答"为什么停着"（等依赖 / 等审批 /
+   * 等回复 / 等配额，闭集，界面据此分支），这个答"停在谁身上"（开集，一个可定位的
+   * 标识——等依赖时是被等那一项的 `id`，等回复时是那次请求的标识）。只留 `kind`
+   * 的后果是：一条「等待依赖」的项在屏幕上只是一个不动的标记，没有任何东西说得出
+   * 该去推树上的哪一项，而那正是用户此刻唯一需要知道的事。
+   *
+   * **它是内部标识，不是给人读的一句话**：界面拿它反查另一行、画依赖连线，屏幕上
+   * 露出的仍是那一行自己的标题（`rules/user-facing-copy.md`）。
+   *
+   * **缺席就是缺席**：上游没给标识时不写这个键，界面才判得出"没有可定位的对象"，
+   * 而不是拿一个空串去反查一条不存在的项。
+   */
+  readonly blockedRef?: string | undefined;
+  /**
    * 这一条提示**连着重复了几次**。只有渲染层合并出来的行才有。
    *
    * 投影层不合并：它记的是事实，"发生过三次"和"发生过一次"是两回事。合并是
@@ -231,15 +265,23 @@ export function applyFrame(state: TranscriptState, frame: ServerFrame): Transcri
   return applyFrameWith(state, frame, {});
 }
 
+/**
+ * 这一帧属于哪一轮。**只此一处**：去重键要用它，工作项树那条并行的折叠也要用它
+ * （`live-state.ts` 靠 `seenKeyOf(frameRunIdOf(frame), frame.seq)` 判"这一帧收过没有"）。
+ * 两处各抠一遍的话，其中一处哪天漏了那个 `typeof` 判断，去重就会悄悄按另一个键空间走。
+ */
+export function frameRunIdOf(frame: ServerFrame): string | undefined {
+  return typeof (frame as { runId?: unknown }).runId === 'string'
+    ? (frame as { runId: string }).runId
+    : undefined;
+}
+
 export function applyFrameWith(
   state: TranscriptState,
   frame: ServerFrame,
   context: FrameContext,
 ): TranscriptState {
-  const runId =
-    typeof (frame as { runId?: unknown }).runId === 'string'
-      ? (frame as { runId: string }).runId
-      : undefined;
+  const runId = frameRunIdOf(frame);
   /*
    * **去重按"哪一轮的第几号"，一格一帧。**
    *
@@ -387,13 +429,19 @@ function applyEvent(
   if (event.type === 'artifact.published') {
     return applyArtifact(state, seq, seen, event, runId);
   }
+  /*
+   * 这两支之后都要撤掉先前替这一项站着的任务行——**「一件事一张卡」横跨两个投影**，
+   * 判据写在 `transcript-work.ts` 的 `withoutTaskRowOf` 上方。子代理的工作项标识就是
+   * 它自己的 `id`（`plugin-subagent/registry.ts` 的 `item.id = spec.id`），成员那一支
+   * 的在 `workItemId` 上。
+   */
   if (SUBAGENT_EVENTS.has(event.type)) {
-    return applySubagent(state, seq, seen, event, runId);
+    return withoutTaskRowOf(applySubagent(state, seq, seen, event, runId), event.id);
   }
   // **成员走自己的一支**：两者的帧形状像，但子代理是一次性的上下文防火墙，
   // 成员是团里的长期身份——并进上面那一支，界面就再也分不出这一行是哪一种。
   if (MEMBER_EVENTS.has(event.type)) {
-    return applyMember(state, seq, seen, event, runId);
+    return withoutTaskRowOf(applyMember(state, seq, seen, event, runId), event.workItemId);
   }
   return {
     lastSeq: seq,
@@ -596,7 +644,15 @@ function upsertTool(
   const pending = event.type === 'tool.pending';
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
   const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
-    workTitle: (id) => rows.find((row) => row.kind === 'task' && row.id === `task-${id}`)?.preview,
+    /*
+     * **回查走 `workTitleOf`，不在这里认 `task-` 一种形状。**
+     *
+     * 派给成员 / 子代理的工作项不建任务行（`transcript-work.ts` 的
+     * `REPRESENTED_BY_OWN_CARD`：同一件事只出一张卡），代表它的是成员行 / 子代理行。
+     * 只认任务行的话，那些项的 `work_update` 摘要会退回"查不到就摆标识"的兜底
+     * （`tool-input.ts` 的 `named`），屏幕上就是「wi-9f3c21 → 已完成」。
+     */
+    workTitle: (id) => workTitleOf(rows, id),
     expertName: (id) =>
       rows.find((row) => row.kind === 'subagent' && row.id === `subagent-${id}`)?.name,
   });

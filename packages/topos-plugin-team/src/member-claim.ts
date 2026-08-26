@@ -56,6 +56,17 @@ export function memberWakeupEvent(settled: MemberSettlement): MemberWakeupEvent 
 }
 
 /**
+ * 有人收场之后、把唤醒交给模型之前跑一次的钩子。**自动派发挂在这里**。
+ *
+ * 挂在这里而不是另起一条路，是因为这是整条链上**唯一**同时满足两件事的位置：知道"刚
+ * 有谁收场"，并且还没把控制权交回模型。排在唤醒**之前**也是有意的——先把下一位派出去，
+ * 团长这一轮醒来时看到的就是"某某回来了、某某已经接着开工了"，而不是隔一轮才动。
+ *
+ * **不许把认领拖下水**：钩子出问题最多是这一次没往下推，不该让一条已经回来的结论卡住。
+ */
+export type MemberSettledHook = (settled: readonly MemberSettlement[]) => Promise<void>;
+
+/**
  * 把「等成员」接在**已有的**认领源后面。
  *
  * **先问原来那一份**：起始输入、宿主排的队都还是它说了算，等成员只在它交不出东西时
@@ -66,6 +77,7 @@ export function memberWakeupEvent(settled: MemberSettlement): MemberWakeupEvent 
 export function memberAwareClaim(
   base: ClaimSource,
   members: MemberRegistry | undefined,
+  onSettled?: MemberSettledHook | undefined,
 ): ClaimSource {
   if (members === undefined) {
     return base;
@@ -75,6 +87,10 @@ export function memberAwareClaim(
     if (claimed.length > 0) {
       return claimed;
     }
-    return (await members.claimSettled()).map(memberWakeupEvent);
+    const settled = await members.claimSettled();
+    if (settled.length > 0 && onSettled !== undefined) {
+      await onSettled(settled);
+    }
+    return settled.map(memberWakeupEvent);
   };
 }

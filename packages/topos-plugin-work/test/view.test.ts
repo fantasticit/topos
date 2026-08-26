@@ -456,3 +456,81 @@ describe('work/view 幂等', () => {
     expect(lastVisibleWorkInjection(records.slice(0, 2))).toBeUndefined();
   });
 });
+
+/**
+ * 依赖声明的呈现（`topos-team-activity` 一期）。
+ *
+ * 守的是本文件那条既有纪律在依赖上的同一条：**标识必须出现在文本里**。
+ * 一句「在等依赖」不告诉模型它在等**哪一项**，而它下一步唯一能做的事就是去看那一项。
+ *
+ * 断言一律取**视图外**那些项的标识（`g1` / `r2c` 在裁剪面之外），因此文本里出现它们
+ * 只可能来自依赖那一行——用视图内的兄弟当前置的话，这些断言会因为那一项自己在场而假绿。
+ */
+function withDependsOn(id: string, deps: readonly string[]): readonly WorkItem[] {
+  return fixture().map((one): WorkItem => (one.id === id ? { ...one, dependsOn: deps } : one));
+}
+
+describe('work/view 依赖声明', () => {
+  it('逐个点名它在等谁——每一个前置的标识都在文本里', () => {
+    const view = buildWorkView(withDependsOn('f', ['g1', 'r2c']), { focusId: 'f' });
+
+    expect(view.text).toContain('#g1');
+    expect(view.text).toContain('#r2c');
+  });
+
+  it('没有声明时这些标识一个都不出现——依赖那一行不是无条件渲染的', () => {
+    const view = buildWorkView(fixture(), { focusId: 'f' });
+
+    expect(view.text).not.toContain('#g1');
+    expect(view.text).not.toContain('#r2c');
+  });
+
+  it('按声明顺序，不重排——顺序就是「此刻卡在谁」的取法（design D2）', () => {
+    const forward = buildWorkView(withDependsOn('f', ['g1', 'r2c']), { focusId: 'f' }).text;
+    const backward = buildWorkView(withDependsOn('f', ['r2c', 'g1']), { focusId: 'f' }).text;
+
+    expect(forward.indexOf('#g1')).toBeLessThan(forward.indexOf('#r2c'));
+    expect(backward.indexOf('#r2c')).toBeLessThan(backward.indexOf('#g1'));
+  });
+
+  it('前置此刻的状态在场：同一份声明下，前置完成了与永久失败了不是同一段文本', () => {
+    const items = withDependsOn('f', ['g1']);
+    const withStatus = (status: WorkItem['status']): string =>
+      buildWorkView(
+        items.map((one): WorkItem => (one.id === 'g1' ? { ...one, status } : one)),
+        { focusId: 'f' },
+      ).text;
+
+    // 判据是 done：一条 failed 的前置永远不会满足，那是唯一一种"再等下去毫无意义、
+    // 只能豁免"的形状。只写标识的话，它与"还没轮到"在模型眼里长得一模一样。
+    expect(withStatus('done')).not.toBe(withStatus('failed'));
+    expect(withStatus('done')).not.toBe(withStatus('pending'));
+  });
+
+  it('解析不到的前置照样点名，不被静默省略——运行期它按未满足处理', () => {
+    const view = buildWorkView(withDependsOn('f', ['查无此项']), { focusId: 'f' });
+
+    expect(view.text).toContain('查无此项');
+  });
+
+  it('声明落在视图外的项上时不进文本——裁剪面没有因为依赖被撑开', () => {
+    const view = buildWorkView(withDependsOn('g1', ['r2c']), { focusId: 'f' });
+
+    expect(ids(view.items)).toEqual(['r1', 'a1', 'f', 'c1', 'c2', 's1', 's2', 'deep']);
+    expect(view.text).not.toContain('#r2c');
+  });
+
+  it('前置落 done 之后要重新注入——指纹覆盖依赖，否则模型手上的树永远停在"还在等"', async () => {
+    const log = memoryLog();
+    const items = withDependsOn('f', ['g1']);
+    await injectWorkView({ log, items, focusId: 'f' });
+
+    const settled = items.map((one): WorkItem =>
+      one.id === 'g1' ? { ...one, status: 'done' } : one,
+    );
+    const second = await injectWorkView({ log, items: settled, focusId: 'f' });
+
+    expect(second.injected).toBe(true);
+    expect(injectedEvents(log)).toHaveLength(2);
+  });
+});

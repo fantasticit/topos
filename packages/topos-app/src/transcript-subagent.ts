@@ -22,6 +22,8 @@ function stringOf(value: unknown): string | undefined {
 
 interface SubagentFields {
   readonly preview: string;
+  /** 领的是什么活。**起手那一帧记下，后续任何一帧都不覆盖**（见 `GuiRow.workTitle`）。 */
+  readonly workTitle?: string | undefined;
   readonly status?: string | undefined;
   readonly name?: string | undefined;
   readonly parentId?: string | undefined;
@@ -42,6 +44,7 @@ function mergedFields(
 ): SubagentFields {
   const base: SubagentFields = {
     preview: existing?.preview ?? '',
+    workTitle: existing?.workTitle,
     status: existing?.status,
     name: existing?.name,
     parentId: stringOf(event.parentId) ?? existing?.parentId,
@@ -53,6 +56,8 @@ function mergedFields(
       ...base,
       name: stringOf(event.expert) ?? base.name,
       preview: stringOf(event.task) ?? '',
+      // 标题另存一份：`preview` 收到报告后要让位给结论（见 `GuiRow.workTitle`）。
+      workTitle: stringOf(event.task) ?? base.workTitle,
       status: 'running',
     };
   }
@@ -110,6 +115,7 @@ export function applySubagent(
         seq,
         frozen: next.status !== undefined && next.status !== 'running',
         preview: next.preview,
+        ...(next.workTitle === undefined ? {} : { workTitle: next.workTitle }),
         ...(next.status === undefined ? {} : { status: next.status }),
         ...(next.name === undefined ? {} : { name: next.name }),
         // 没有原因就**不写这个键**：写一个 `undefined` 与写一个空串在下游是同一种形态。

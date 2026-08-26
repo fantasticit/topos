@@ -1,11 +1,31 @@
 /*
- * 活跃条目浮坞。贴 `.stage` 右侧空白区（design.md D3）——`.stage` 已经是
+ * 活动面板。贴 `.stage` 右侧空白区（design.md D3）——`.stage` 已经是
  * `position: relative`（`app-shell.module.css`），这里只管自己浮在哪儿，
  * 不改对话区的宽度。
  *
  * 宽窗口下展开成 `.panel`，窄于断点（`ActiveDock.tsx` 的 `NARROW_BREAKPOINT_PX`）
  * 时折叠成 `.badge`——两者是二选一，不叠加。断点看视口不看容器，是已知口子
  * （design.md「已知口子」）。
+ *
+ * ## 这一轮的视觉裁决：四类共用一套**卡片**语法，不是一行扁平文字
+ *
+ * 此前一条条目是一行 flex：图标、标题、徽章、状态词并排。窄栏里那一行一挤就全是
+ * 省略号，而"这条是什么、谁在干、卡在哪"三件事在视觉上没有层级差别。
+ *
+ * 现在每条是一张卡（`.card`），四类填的是同一组格子、位置恒定：
+ *
+ *  - 身份章（`.rowAvatar`，色调来自 `processIdentityOf`，与转录卡同源）在左上角；
+ *  - 主标题（`.rowTitle`）占满中列，至多两行；
+ *  - 状态徽章（`.rowStatus`）恒在右上角——"扫一眼就知道去哪儿找状态"这条判据；
+ *  - 元信息（`.rowMeta`：类别 + 执行者）恒在标题下面一行；
+ *  - 依赖（`.rowDepends`）与定位失败（`.rowMissing`）挂在卡的下半部分。
+ *
+ * **节奏靠卡与卡之间的 8px 与各自的描边**，不靠颜色：一屏十几条，每条一块彩色底会
+ * 盖过内容本身（`process-card.module.css` 开头那段裁决，这里逐条照办）。色调只出现在
+ * 身份章的淡底、徽章的淡底与描边 hover 上。
+ *
+ * **一个色值字面量都没有**（`rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
+ * 与档位，`--tone` 由元素上的 `data-tone` 落（`tokens.css` 里那张映射表）。
  */
 .panel {
   position: absolute;
@@ -14,19 +34,96 @@
   z-index: var(--z-raised);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: 240px;
+  gap: 10px;
+  /*
+   * 窄栏。**约 300px 是刻意的上限**：再宽就开始和对话区抢地方，再窄则卡片的
+   * 「标题 + 右上角状态」两格挤到一起。这个宽度下整张卡不需要任何横向滚动。
+   */
+  width: 284px;
   max-height: calc(100% - 32px);
-  padding: 8px;
+  padding: 12px;
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
   background: hsl(var(--card));
   box-shadow: var(--shadow-md);
 }
 
+/*
+ * 抬头：一行标题（窄窗口下右侧多一枚收起按钮），下面是全局进度。
+ *
+ * **两行而不是一行**：284px 里塞不下「标题 + 进度条 + n/m + 收起按钮」，硬塞的结果是
+ * 进度条被压成一小截，而它正是这一格唯一的信息。
+ */
 .panelHead {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 2px 10px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.panelTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.panelTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+/* 全局进度：一条细进度条 + 一个 n/m。见 `ActiveDock.tsx` 的 `DockProgressBar`。 */
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.progressTrack {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--muted));
+}
+
+/*
+ * 进度用 `--tone-green`：与「任务列表」那张卡自己的色调同源
+ * （`agent-identity.ts` 里 `work_create` 那一档），面板与卡片说的是同一件事。
+ */
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone-green));
+  transition: width 0.2s ease-out;
+}
+
+.progressText {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.55);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 进度条的宽度变化也是动效，同样只减过程不减信息（与下面那道高亮同规矩）。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .progressFill {
+    transition-duration: 0.01ms;
+  }
 }
 
 /*
@@ -35,6 +132,7 @@
  * 模型抖 1px。这里只覆盖尺寸与 hover 底色，边框宽度交给 `antd-button.css`。
  */
 .collapseButton {
+  flex-shrink: 0;
   width: 22px;
   height: 22px;
   color: hsl(var(--foreground) / 0.55);
@@ -47,7 +145,8 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  /* 卡与卡之间留得开——**可扫读的节奏**靠这 8px，不靠颜色。 */
+  gap: 8px;
   overflow-y: auto;
   min-height: 0;
   list-style: none;
@@ -55,36 +154,97 @@
   padding: 0;
 }
 
+/*
+ * 一条条目一张卡。**描边是它唯一的边界**，底色与面板一致：面板本身已经是一块浮起来的
+ * 白，卡再压一层底会变成"框里的框"。
+ *
+ * hover 时描边染成这一条自己的色调（`--tone` 由 `data-tone` 给）——与转录里黑板留言卡
+ * （`team-board.module.css` 的 `.entry:hover`）同一套语言，两处说的是同一件事：
+ * 这张卡是可交互的，且它属于这个人 / 这件事。
+ */
+.card {
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  transition: border-color var(--motion);
+}
+
+.card:hover {
+  border-color: hsl(var(--tone) / 0.45);
+}
+
+/*
+ * 卡的头一行是那个可点的按钮，它撑满整张卡的上半部分——hover 底色因此盖住的是
+ * 一整块，而不是卡里的一小条。圆角跟卡走，底部两角留直：下面还可能接依赖与提示。
+ */
 .rowButton {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   width: 100%;
   height: auto;
-  padding: 6px 8px;
+  padding: 8px 10px;
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
   color: inherit;
   text-align: left;
   font-size: var(--fs-xs);
 }
 
 .rowButton:hover {
-  background: hsl(var(--muted));
+  background: var(--hover-bg);
 }
 
-.rowIcon {
+/*
+ * 身份章。**淡底 + 同色图标**，与转录里成员脸（`team-board.module.css` 的
+ * `.expertFace`）同一个做法——同一位成员在两处认得出是同一位。
+ */
+.rowAvatar {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
 }
 
-.rowTitle {
+.rowText {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 3px;
   min-width: 0;
+}
+
+/*
+ * **至多两行，超出省略。** 单行截断在这个宽度上会把一多半工作项标题切成
+ * 「综合评审并产出…」——那句话里真正区分它与旁边那条的字全在后半截。
+ *
+ * `word-break: break-word` 是给不带空格的长串（路径、标识）留的：不加的话它会把
+ * 整行撑出卡外，而这块面板明令不许出现横向滚动。
+ */
+.rowTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+/* 元信息那一行：类别在前，执行者紧随其后。装不下就换行，不横向滚。 */
+.rowMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rowKind {
+  font-size: var(--fs-2xs);
+  color: hsl(var(--subtle));
 }
 
 .rowBadge {
@@ -96,17 +256,89 @@
   color: hsl(var(--tone));
 }
 
+/*
+ * 状态徽章恒在右上角。**色调按状态走**（`taskToneOf`，`data-tone` 由组件给）：受阻与
+ * 失败两档要在一屏里跳出来，而"待办"落中性档——它本来就不该抢眼。
+ */
 .rowStatus {
   flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
   font-size: var(--fs-2xs);
+  background: hsl(var(--tone) / 0.12);
+  color: hsl(var(--tone));
+}
+
+/*
+ * 依赖那一格，挂在卡的下半部分。左边缩进 22px + 折线 12px + 间距 8px = 42px，
+ * **正好对齐上面主标题的左边**（卡内边距 10 + 身份章 24 + 间距 8）——它讲的是这一条
+ * 自己的事，视觉上要从属于那个标题，而不是自成一条。
+ */
+.rowDepends {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 10px 8px 22px;
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
   color: hsl(var(--foreground) / 0.55);
 }
 
-/* 降级链走到第三档时的反馈：既没有行级锚点也没有所属卡片。 */
+/*
+ * **单前置一条连线，多前置一次汇合。** 两种形状用同一个盒子画：
+ *
+ *  - `link`：一条从上一行拐下来的折线（左边框 + 底边框）；
+ *  - `join`：折线之上再加一条平行的短线（`::before`），读作"好几条并进来"。
+ *
+ * 形状档位由组件出（`data-depends-shape`），颜色只出 token 名，不出色值
+ * （`rules/frontend-theming.md`）。
+ *
+ * **不用 `--border` 画它**：那一档是给卡片描边用的（暗色下 18% 灰压在 11% 灰的卡上），
+ * 一条 1px 的折线用它在暗色下等于没画。改成前景通道加透明度——同一个值亮暗两套都看得见，
+ * 且仍然只是一个 token 加一个透明度，不是新色值。
+ */
+.dependsMark {
+  position: relative;
+  flex-shrink: 0;
+  width: 12px;
+  height: 9px;
+  border-left: 1px solid hsl(var(--foreground) / 0.25);
+  border-bottom: 1px solid hsl(var(--foreground) / 0.25);
+  border-bottom-left-radius: 3px;
+}
+
+.rowDepends[data-depends-shape='join'] .dependsMark::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 0;
+  bottom: 3px;
+  border-bottom: 1px solid hsl(var(--foreground) / 0.25);
+}
+
+/*
+ * **依赖那句话不截断。** 它是"现在卡在谁身上"的全部内容，切一半等于没说；
+ * 卡片本来就是可以长高的，这一句最多两行。
+ */
+.dependsText {
+  min-width: 0;
+  word-break: break-word;
+}
+
+/*
+ * 降级链走到第三档时的反馈：既没有行级锚点也没有所属卡片。
+ *
+ * **横跨整张卡而不跟着标题缩进**：它说的不是这一条工作项的属性，而是"刚才那一下点击
+ * 的结果"——与依赖那一格分层，用户不会把两句话读成一句。
+ */
 .rowMissing {
   display: block;
-  padding: 0 8px 4px 34px;
+  margin: 0 10px 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--tone) / 0.1);
   font-size: var(--fs-2xs);
+  line-height: 1.4;
   color: hsl(var(--tone));
 }
 
