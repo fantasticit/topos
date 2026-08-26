@@ -22,6 +22,12 @@ import {
 
 const temporaryDirectories: string[] = [];
 
+function repositoryLocalGitEnvironment(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+  );
+}
+
 async function temporaryDirectory(): Promise<string> {
   const directory = await mkdtemp(path.join(tmpdir(), 'topos-portable-'));
   temporaryDirectories.push(directory);
@@ -166,7 +172,11 @@ describe('Release 构建复用', () => {
     );
     await writeFile(path.join(directory, 'packages', 'app', 'test', 'main.test.ts'), 'test-v1\n');
     const git = (args: string[]) => {
-      const done = spawnSync('git', args, { cwd: directory, encoding: 'utf8' });
+      const done = spawnSync('git', args, {
+        cwd: directory,
+        encoding: 'utf8',
+        env: repositoryLocalGitEnvironment(),
+      });
       if (done.status !== 0) {
         throw new Error(done.stderr);
       }
@@ -177,24 +187,41 @@ describe('Release 构建复用', () => {
     git(['add', '.']);
     git(['commit', '--quiet', '-m', 'initial']);
 
-    const initial = await sourceFingerprint(directory);
-    await writeFile(path.join(directory, 'packages', 'app', 'test', 'main.test.ts'), 'test-v2\n');
-    expect(await sourceFingerprint(directory)).toBe(initial);
+    const inheritedGitDirectory = process.env.GIT_DIR;
+    const inheritedGitWorkTree = process.env.GIT_WORK_TREE;
+    process.env.GIT_DIR = path.join(directory, 'inherited-hook.git');
+    process.env.GIT_WORK_TREE = directory;
+    try {
+      const initial = await sourceFingerprint(directory);
+      await writeFile(path.join(directory, 'packages', 'app', 'test', 'main.test.ts'), 'test-v2\n');
+      expect(await sourceFingerprint(directory)).toBe(initial);
 
-    await writeFile(
-      path.join(directory, 'packages', 'app', 'package.json'),
-      `${JSON.stringify({
-        name: 'app',
-        scripts: { build: 'build-v1', 'package:portable': 'portable-v2' },
-      })}\n`,
-    );
-    expect(await sourceFingerprint(directory)).toBe(initial);
+      await writeFile(
+        path.join(directory, 'packages', 'app', 'package.json'),
+        `${JSON.stringify({
+          name: 'app',
+          scripts: { build: 'build-v1', 'package:portable': 'portable-v2' },
+        })}\n`,
+      );
+      expect(await sourceFingerprint(directory)).toBe(initial);
 
-    await writeFile(
-      path.join(directory, 'packages', 'app', 'src', 'main.ts'),
-      'export const v = 2;\n',
-    );
-    expect(await sourceFingerprint(directory)).not.toBe(initial);
+      await writeFile(
+        path.join(directory, 'packages', 'app', 'src', 'main.ts'),
+        'export const v = 2;\n',
+      );
+      expect(await sourceFingerprint(directory)).not.toBe(initial);
+    } finally {
+      if (inheritedGitDirectory === undefined) {
+        delete process.env.GIT_DIR;
+      } else {
+        process.env.GIT_DIR = inheritedGitDirectory;
+      }
+      if (inheritedGitWorkTree === undefined) {
+        delete process.env.GIT_WORK_TREE;
+      } else {
+        process.env.GIT_WORK_TREE = inheritedGitWorkTree;
+      }
+    }
   }, 15_000);
 
   test('打包配方、工具链或实际 Node 二进制变化都会让缓存失效', async () => {

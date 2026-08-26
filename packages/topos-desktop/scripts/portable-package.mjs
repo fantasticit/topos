@@ -22,6 +22,12 @@ export const WINDOWS_RELEASE_BUILD_RECIPE = Object.freeze({
   args: Object.freeze(['exec', 'tauri', 'build', '--target', WINDOWS_X64_TRIPLE, '--no-bundle']),
   targetTriple: WINDOWS_X64_TRIPLE,
 });
+
+function repositoryLocalGitEnvironment(environment = process.env) {
+  return Object.fromEntries(
+    Object.entries(environment).filter(([name]) => !name.startsWith('GIT_')),
+  );
+}
 export const KOFFI_RELATIVE_PATH = path.join(
   'sidecar',
   'node_modules',
@@ -396,7 +402,11 @@ export async function sourceFingerprint(repoRoot) {
     ':(exclude)packages/topos-desktop/scripts/portable-package.mjs',
   ];
   const git = (args) => {
-    const done = spawnSync('git', args, { cwd: root, encoding: 'buffer' });
+    const done = spawnSync('git', args, {
+      cwd: root,
+      encoding: 'buffer',
+      env: repositoryLocalGitEnvironment(),
+    });
     if (done.status !== 0) {
       throw new Error(done.stderr.toString('utf8').trim() || `git ${args.join(' ')} 执行失败`);
     }
