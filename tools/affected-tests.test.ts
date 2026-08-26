@@ -2,11 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import {
   affectedWorkspaceNames,
   changedFilesForPush,
+  loadWorkspacePackages,
   parsePushUpdates,
+  pushContextProblem,
   testPlansFor,
   type WorkspacePackage,
 } from './affected-tests.mjs';
@@ -20,36 +23,42 @@ const workspaces: WorkspacePackage[] = [
     name: '@topos/core',
     directory: 'packages/topos-core',
     runtimeDependencies: [],
+    testDependencies: [],
     scripts: ['test', 'test:coverage'],
   },
   {
     name: '@topos/plugin-work',
     directory: 'packages/topos-plugin-work',
     runtimeDependencies: ['@topos/core'],
+    testDependencies: [],
     scripts: ['test', 'test:coverage'],
   },
   {
     name: '@topos/host',
     directory: 'packages/topos-host',
     runtimeDependencies: ['@topos/core', '@topos/plugin-work'],
+    testDependencies: [],
     scripts: ['test', 'test:coverage'],
   },
   {
     name: '@topos/app',
     directory: 'packages/topos-app',
     runtimeDependencies: ['@topos/core'],
+    testDependencies: [],
     scripts: ['test', 'test:coverage'],
   },
   {
     name: '@topos/tools',
     directory: 'tools',
     runtimeDependencies: [],
+    testDependencies: [],
     scripts: ['test'],
   },
   {
     name: 'eslint-plugin-topos',
     directory: 'tools/eslint-plugin-topos',
     runtimeDependencies: [],
+    testDependencies: [],
     scripts: ['test'],
   },
 ];
@@ -93,10 +102,39 @@ describe('推送涉及的测试范围', () => {
     expect(affectedWorkspaceNames(['packages/topos-core/README.md'], workspaces)).toEqual([]);
   });
 
+  test('无法归属的工作区路径按包删除或重命名处理并保守全量', () => {
+    expect(affectedWorkspaceNames(['packages/removed/src/index.ts'], workspaces)).toEqual([
+      '@topos/app',
+      '@topos/core',
+      '@topos/host',
+      '@topos/plugin-work',
+      '@topos/tools',
+      'eslint-plugin-topos',
+    ]);
+  });
+
   test('覆盖率与普通测试按脚本能力分开执行', () => {
     expect(testPlansFor(['@topos/core', '@topos/tools'], workspaces)).toEqual([
       { script: 'test:coverage', packages: ['@topos/core'] },
       { script: 'test', packages: ['@topos/tools'] },
+    ]);
+  });
+
+  test('产线包变化会运行通过开发依赖导入它的跨包集成测试', () => {
+    const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+    const actual = loadWorkspacePackages(repoRoot);
+
+    expect(affectedWorkspaceNames(['packages/topos-plugin-memory/src/store.ts'], actual)).toContain(
+      '@topos/plugin-context',
+    );
+  });
+
+  test('仅提供 lint 规则的开发依赖不会扩散运行时测试', () => {
+    const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+    const actual = loadWorkspacePackages(repoRoot);
+
+    expect(affectedWorkspaceNames(['tools/eslint-plugin-topos/index.cjs'], actual)).toEqual([
+      'eslint-plugin-topos',
     ]);
   });
 });
@@ -117,6 +155,20 @@ describe('pre-push 输入', () => {
         remoteSha: 'bbb',
       },
     ]);
+  });
+
+  test('拒绝测试对象不是当前 HEAD 的推送', () => {
+    expect(pushContextProblem(['other'], 'head', '')).toContain('当前 HEAD');
+  });
+
+  test('拒绝在脏工作树上测试待推提交', () => {
+    expect(pushContextProblem(['head'], 'head', ' M packages/topos-core/src/index.ts')).toContain(
+      '未提交改动',
+    );
+  });
+
+  test('允许多个 ref 指向同一个干净 HEAD', () => {
+    expect(pushContextProblem(['head', 'head'], 'head', '')).toBeNull();
   });
 
   test('按远端与本地提交的端点精确读取推送文件', () => {

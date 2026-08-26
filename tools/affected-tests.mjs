@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ZERO_OID = /^0+$/;
 const FULL_SUITE_FILES = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
+const NON_TEST_WORKSPACE_DEV_DEPENDENCIES = new Set(['eslint-plugin-topos']);
 const IMPLICIT_RUNTIME_DEPENDENCIES = new Map([
   // 桌面测试会先打包界面与 host；这条构建依赖目前没有写进 package.json。
   ['topos-desktop', ['@topos/app', '@topos/host']],
@@ -30,6 +31,17 @@ export function parsePushUpdates(input) {
     .filter(({ localSha }) => !ZERO_OID.test(localSha));
 }
 
+/** 当前工作树必须与所有待推 ref 指向同一提交，否则测试结果不能证明待推内容。 */
+export function pushContextProblem(localCommits, headSha, worktreeStatus) {
+  if (localCommits.some((sha) => sha !== headSha)) {
+    return '待推送 ref 未全部指向当前 HEAD；请检出对应提交后分别推送。';
+  }
+  if (worktreeStatus.trim()) {
+    return '工作树包含未提交改动；请提交或暂存到别处后再推送。';
+  }
+  return null;
+}
+
 function ownerOf(file, workspaces) {
   const target = normalized(file);
   return [...workspaces]
@@ -45,6 +57,21 @@ function isTestFile(file, workspace) {
 function isDocumentationFile(file, workspace) {
   const relative = normalized(file).slice(workspace.directory.length + 1);
   return relative === 'README.md';
+}
+
+function hasUnknownWorkspacePath(file, workspaces) {
+  const [root, child, nested] = normalized(file).split('/');
+  if (!child) {
+    return false;
+  }
+  if (root === 'packages') {
+    return !workspaces.some(({ directory }) => directory === `packages/${child}`);
+  }
+  if (root === 'tools' && nested) {
+    const nestedWorkspace = workspaces.some(({ directory }) => directory === `tools/${child}`);
+    return !nestedWorkspace;
+  }
+  return false;
 }
 
 function reverseDependentsOf(seedNames, workspaces) {
@@ -63,10 +90,21 @@ function reverseDependentsOf(seedNames, workspaces) {
   return affected;
 }
 
+function testDependentsOf(runtimeAffected, workspaces) {
+  return new Set(
+    workspaces
+      .filter(({ testDependencies }) => testDependencies.some((name) => runtimeAffected.has(name)))
+      .map(({ name }) => name),
+  );
+}
+
 /** 根据精确文件清单计算应运行用例的工作区；产线改动会扩散到运行时反向依赖。 */
 export function affectedWorkspaceNames(files, workspaces) {
   const paths = files.map(normalized);
   if (paths.some((file) => FULL_SUITE_FILES.has(file))) {
+    return sorted(workspaces.map(({ name }) => name));
+  }
+  if (paths.some((file) => hasUnknownWorkspacePath(file, workspaces))) {
     return sorted(workspaces.map(({ name }) => name));
   }
 
@@ -82,7 +120,9 @@ export function affectedWorkspaceNames(files, workspaces) {
       production.add(owner.name);
     }
   }
-  return sorted(new Set([...direct, ...reverseDependentsOf(production, workspaces)]));
+  const runtimeAffected = reverseDependentsOf(production, workspaces);
+  const testAffected = testDependentsOf(runtimeAffected, workspaces);
+  return sorted(new Set([...direct, ...runtimeAffected, ...testAffected]));
 }
 
 /** 把有覆盖率棘轮的包与仅有普通测试的工具包分开。 */
@@ -124,8 +164,12 @@ function manifestDirectories(repoRoot) {
 
 /** 从当前 workspace 清单装载包名、脚本与运行时依赖图。 */
 export function loadWorkspacePackages(repoRoot) {
-  return manifestDirectories(repoRoot).map((directory) => {
-    const manifest = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'));
+  const loaded = manifestDirectories(repoRoot).map((directory) => ({
+    directory,
+    manifest: JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')),
+  }));
+  const workspaceNames = new Set(loaded.map(({ manifest }) => manifest.name));
+  return loaded.map(({ directory, manifest }) => {
     const declared = {
       ...manifest.dependencies,
       ...manifest.optionalDependencies,
@@ -136,6 +180,11 @@ export function loadWorkspacePackages(repoRoot) {
       name: manifest.name,
       directory: normalized(path.relative(repoRoot, directory)),
       runtimeDependencies: sorted(new Set([...Object.keys(declared), ...implicit])),
+      testDependencies: sorted(
+        Object.keys(manifest.devDependencies ?? {}).filter(
+          (name) => workspaceNames.has(name) && !NON_TEST_WORKSPACE_DEV_DEPENDENCIES.has(name),
+        ),
+      ),
       scripts: Object.keys(manifest.scripts ?? {}),
     };
   });
@@ -200,6 +249,21 @@ export function changedFilesForPush(updates, repoRoot, remoteName) {
   return sorted(files);
 }
 
+function validatePushContext(updates, repoRoot) {
+  if (updates.length === 0) {
+    return;
+  }
+  const headSha = git(repoRoot, ['rev-parse', 'HEAD']).trim();
+  const localCommits = updates.map(({ localSha }) =>
+    git(repoRoot, ['rev-parse', `${localSha}^{commit}`]).trim(),
+  );
+  const worktreeStatus = git(repoRoot, ['status', '--porcelain', '--untracked-files=all']);
+  const problem = pushContextProblem(localCommits, headSha, worktreeStatus);
+  if (problem) {
+    throw new Error(problem);
+  }
+}
+
 function runPlan(plan, repoRoot) {
   const filters = plan.packages.flatMap((name) => ['--filter', name]);
   const args = ['--recursive', ...filters, 'run', plan.script];
@@ -217,6 +281,7 @@ function runFromHook() {
   const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
   const remoteName = process.argv[2] ?? 'origin';
   const updates = parsePushUpdates(readFileSync(0, 'utf8'));
+  validatePushContext(updates, repoRoot);
   const files = changedFilesForPush(updates, repoRoot, remoteName);
   const workspaces = loadWorkspacePackages(repoRoot);
   const affected = affectedWorkspaceNames(files, workspaces);

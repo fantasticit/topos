@@ -143,7 +143,7 @@ logicalName 查 columnKeyToId，命中失败再按 UUID 在源-新表的 column
 git 操作没有专用 skill，机器门禁由以下各层兜底（详见 `rules/coding-standards.md` §1.7）：
 
 - **commit 前**：`.husky/pre-commit` → `lint-staged` 对暂存文件跑 ESLint（`--fix --max-warnings=0`）+ Prettier + 禁外键 + 禁占位内容检查，未过不允许提交。
-- **push 前**：`.husky/pre-push` 精确读取本次推送的文件。仅测试改动只跑所属包；产线、配置或资产改动跑所属包及其运行时反向依赖；`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` 变化才跑所有工作区测试。
+- **push 前**：`.husky/pre-push` 精确读取本次推送的文件。仅测试改动只跑所属包；产线、配置或资产改动跑所属包、运行时反向依赖与跨包集成测试；`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml` 或工作区结构变化才跑所有工作区测试。为保证测试对象就是待推内容，非当前 `HEAD` 的 ref 与存在未提交改动的工作树会被拒绝，需检出并清理后分别推送。
 - **push / PR 后**：`.github/workflows/ci.yml` 跑 `lint` + `typecheck` + `test` + `check:no-fk` + `check:no-placeholder`；变异测试是有效专项门禁。性能与视觉工作流目前仍有 TODO，只是流程骨架，不得视为有效门禁。
 - **Claude / Codex 分支门禁**：`.claude/settings.json` 与 `.codex/hooks.json` 的 `PreToolUse` 钩子在每次 Bash 执行前跑 `tools/guard-git-branch.mjs`，检测到「在 main 上 commit」或「push 到 main」即 `exit 2` 阻断（白名单操作可设 `ALLOW_MAIN_GIT=1` 放行）。其它端仍靠 Git hook + CI + 人审兜底。
 - **Claude / Codex 推送前 review 门禁**：同一 `PreToolUse` 钩子还跑 `tools/guard-push-review.mjs`，检测到真实 `git push`（排除 `--dry-run` / `-n`）而当前 `HEAD` 尚无「已 review 记录」（`<git-dir>/topos-review-ok` 内容 == `HEAD` SHA）时即 `exit 2` 阻断。审查通过后由 `node tools/guard-push-review.mjs --record` 写入标记（详见上「4. 推送前强制 review」）。确需跳过时设 `ALLOW_UNREVIEWED_PUSH=1` 放行。

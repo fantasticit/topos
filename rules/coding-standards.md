@@ -138,7 +138,7 @@ ESLint 一层涵盖三组规则：代码风格 11 条 + 圈复杂度 / 行数（
 | Claude Code    | 每次 Bash 执行前                   | `PreToolUse` hook 跑 `tools/guard-git-branch.mjs`，拦截「在 main 上 commit / push」（`ALLOW_MAIN_GIT=1` 放行），`exit 2` 回灌原因              | Claude                           |
 | Codex          | 每次 Bash 执行前                   | `.codex/hooks.json` 复用 `guard-git-branch.mjs` 与 `guard-push-review.mjs`                                                                     | Codex                            |
 | Codex          | 每次 apply_patch / Edit / Write 后 | `.codex/hooks.json` 的 `PostToolUse` 跑 `tools/verify-hook.mjs`                                                                                | Codex                            |
-| 覆盖率（本地） | `git push`                         | `.husky/pre-push` 根据推送文件运行所属包及其运行时反向依赖的测试；全局依赖文件变化才跑全量，低于包内棘轮即阻断 push                            | 所有人                           |
+| 覆盖率（本地） | `git push`                         | `.husky/pre-push` 根据推送文件运行所属包、运行时反向依赖与跨包集成测试；全局依赖或工作区结构变化才跑全量，低于包内棘轮即阻断 push              | 所有人                           |
 | 人工           | 随时                               | `pnpm verify`（改动文件）/ `pnpm lint` / `pnpm check:no-placeholder`                                                                           | 所有人                           |
 
 **尚未落地的一层**：CI。仓库独立之初还没有 workflow，上面那张表里**没有任何一行在服务器上跑**——

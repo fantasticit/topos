@@ -2,6 +2,7 @@ export interface WorkspacePackage {
   readonly name: string;
   readonly directory: string;
   readonly runtimeDependencies: readonly string[];
+  readonly testDependencies: readonly string[];
   readonly scripts: readonly string[];
 }
 
@@ -18,6 +19,11 @@ export interface TestPlan {
 }
 
 export function parsePushUpdates(input: string): PushUpdate[];
+export function pushContextProblem(
+  localCommits: readonly string[],
+  headSha: string,
+  worktreeStatus: string,
+): string | null;
 export function affectedWorkspaceNames(
   files: readonly string[],
   workspaces: readonly WorkspacePackage[],
