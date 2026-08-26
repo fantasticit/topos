@@ -3,6 +3,7 @@ export interface WorkspacePackage {
   readonly directory: string;
   readonly runtimeDependencies: readonly string[];
   readonly testDependencies: readonly string[];
+  readonly sourceAuditDependencies?: readonly string[];
   readonly scripts: readonly string[];
 }
 
@@ -14,7 +15,7 @@ export interface PushUpdate {
 }
 
 export interface TestPlan {
-  readonly script: 'test' | 'test:coverage';
+  readonly script: 'test' | 'test:coverage' | 'test:portable';
   readonly packages: string[];
 }
 
@@ -37,6 +38,13 @@ export function affectedWorkspaceNames(
 export function testPlansFor(
   names: readonly string[],
   workspaces: readonly WorkspacePackage[],
+): TestPlan[];
+export function onlyPortableManifestScriptsChanged(before: string, after: string): boolean;
+export function testPlansForChanges(
+  files: readonly string[],
+  names: readonly string[],
+  workspaces: readonly WorkspacePackage[],
+  portableManifestOnly: boolean,
 ): TestPlan[];
 export function pnpmArgsForPlan(plan: TestPlan): string[];
 export function loadWorkspacePackages(repoRoot: string): WorkspacePackage[];

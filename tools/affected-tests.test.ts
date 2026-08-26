@@ -8,11 +8,13 @@ import {
   affectedWorkspaceNames,
   changedFilesForPush,
   loadWorkspacePackages,
+  onlyPortableManifestScriptsChanged,
   parsePushUpdates,
   pnpmArgsForPlan,
   pushContextProblem,
   runAffectedTestsForPush,
   testPlansFor,
+  testPlansForChanges,
   type WorkspacePackage,
 } from './affected-tests.mjs';
 
@@ -252,6 +254,105 @@ describe('推送涉及的测试范围', () => {
     );
 
     expect(affected).toEqual(expect.arrayContaining(['@topos/core', '@topos/doctor']));
+  });
+
+  test('桌面打包入口变化只运行桌面包测试', () => {
+    const affected = affectedWorkspaceNames(
+      [
+        'packages/topos-desktop/package.json',
+        'packages/topos-desktop/scripts/package-portable.mjs',
+        'packages/topos-desktop/test/package-portable.test.ts',
+      ],
+      repositoryWorkspaces(),
+    );
+
+    expect(affected).toEqual(['topos-desktop']);
+  });
+
+  test('免安装打包文件使用定向测试入口', () => {
+    const files = [
+      'packages/topos-desktop/package.json',
+      'packages/topos-desktop/scripts/package-portable.mjs',
+      'packages/topos-desktop/scripts/portable-package.mjs',
+      'packages/topos-desktop/test/package-portable.test.ts',
+    ];
+
+    expect(
+      testPlansForChanges(files, ['@topos/tools', 'topos-desktop'], repositoryWorkspaces(), true),
+    ).toEqual([
+      { script: 'test', packages: ['@topos/tools'] },
+      { script: 'test:portable', packages: ['topos-desktop'] },
+    ]);
+  });
+
+  test('桌面其他文件或清单其他字段变化仍运行完整测试', () => {
+    const actual = repositoryWorkspaces();
+
+    expect(
+      testPlansForChanges(
+        ['packages/topos-desktop/src/invoke-allowlist.ts'],
+        ['topos-desktop'],
+        actual,
+        true,
+      ),
+    ).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
+    expect(
+      testPlansForChanges(
+        [
+          'packages/topos-desktop/package.json',
+          'packages/topos-desktop/scripts/package-portable.mjs',
+        ],
+        ['topos-desktop'],
+        actual,
+        false,
+      ),
+    ).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
+  });
+
+  test('免安装脚本与界面源码同时变化时保留桌面完整回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'packages/topos-desktop/scripts/portable-package.mjs',
+      'packages/topos-app/src/App.tsx',
+    ];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(
+      plans.some(
+        (plan) => plan.script === 'test:coverage' && plan.packages.includes('topos-desktop'),
+      ),
+    ).toBe(true);
+    expect(plans).not.toContainEqual({ script: 'test:portable', packages: ['topos-desktop'] });
+  });
+
+  test('桌面清单只有免安装入口变化时才属于定向范围', () => {
+    const before = JSON.stringify({
+      name: 'topos-desktop',
+      scripts: { test: 'vitest run' },
+      devDependencies: { vitest: '1.0.0' },
+    });
+    const portableOnly = JSON.stringify({
+      name: 'topos-desktop',
+      scripts: {
+        test: 'vitest run',
+        'package:portable': 'node scripts/package-portable.mjs',
+        'test:portable': 'vitest run test/package-portable.test.ts',
+      },
+      devDependencies: { vitest: '1.0.0' },
+    });
+    const dependencyChanged = JSON.stringify({
+      name: 'topos-desktop',
+      scripts: {
+        test: 'vitest run',
+        'package:portable': 'node scripts/package-portable.mjs',
+        'test:portable': 'vitest run test/package-portable.test.ts',
+      },
+      devDependencies: { vitest: '2.0.0' },
+    });
+
+    expect(onlyPortableManifestScriptsChanged(before, portableOnly)).toBe(true);
+    expect(onlyPortableManifestScriptsChanged(before, dependencyChanged)).toBe(false);
   });
 
   test('工作区枚举服从 pnpm-workspace.yaml 而不是硬编码目录', () => {
