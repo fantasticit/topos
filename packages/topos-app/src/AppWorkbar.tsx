@@ -25,20 +25,25 @@ export function AppWorkbar(props: {
   readonly threadTitle?: string;
 }) {
   const title = ROUTE_TITLES[props.route];
+  const hasRouteTitle = title !== undefined;
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,
     inTauri: isTauriRuntime(window as unknown as TauriGlobals),
   });
+  let windowControlsLayout: 'balanced' | 'end-safe' | 'system' = 'system';
+  if (chrome.customWindowControls) {
+    windowControlsLayout = hasRouteTitle ? 'end-safe' : 'balanced';
+  }
   return (
     <header
       data-testid="workbar"
       data-workbar="immersive"
       data-connected={String(props.connected)}
-      data-window-controls-layout={chrome.customWindowControls ? 'balanced' : 'system'}
+      data-window-controls-layout={windowControlsLayout}
       data-tauri-drag-region
       className={styles.bar}
     >
-      {chrome.customWindowControls ? (
+      {chrome.customWindowControls && !hasRouteTitle ? (
         <span
           aria-hidden="true"
           className={styles.windowControlsBalance}
@@ -46,7 +51,12 @@ export function AppWorkbar(props: {
           data-tauri-drag-region
         />
       ) : null}
-      <div className={styles.content} data-workbar-content data-tauri-drag-region>
+      <div
+        className={styles.content}
+        data-workbar-content
+        data-workbar-content-layout={hasRouteTitle ? 'pane' : 'conversation'}
+        data-tauri-drag-region
+      >
         <div className={styles.lead} data-tauri-drag-region>
           {title === undefined ? null : (
             <span
@@ -84,7 +94,12 @@ export function AppWorkbar(props: {
         )}
       </div>
       {chrome.customWindowControls ? (
-        <span aria-hidden="true" className={styles.windowControlsBalance} data-tauri-drag-region />
+        <span
+          aria-hidden="true"
+          className={styles.windowControlsBalance}
+          data-window-controls-balance="true"
+          data-tauri-drag-region
+        />
       ) : null}
     </header>
   );

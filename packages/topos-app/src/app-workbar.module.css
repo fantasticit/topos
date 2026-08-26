@@ -22,6 +22,10 @@
     var(--window-controls-width);
 }
 
+.bar[data-window-controls-layout='end-safe'] {
+  grid-template-columns: minmax(0, 1fr) var(--window-controls-width);
+}
+
 .windowControlsBalance {
   width: var(--window-controls-width);
   height: 100%;
@@ -34,6 +38,11 @@
   min-height: 42px;
   padding: 0 16px;
   column-gap: 16px;
+}
+
+.content[data-workbar-content-layout='pane'] {
+  grid-template-columns: minmax(0, 1fr);
+  padding-inline: 20px;
 }
 
 .lead {

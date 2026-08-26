@@ -90,5 +90,27 @@ describe('只呈现有真实能力的信息', () => {
     const workbar = screen.getByTestId('workbar');
     expect(workbar.querySelector('[data-window-controls]')).toBeNull();
     expect(workbar.querySelectorAll('button')).toHaveLength(0);
+    expect(workbar.getAttribute('data-window-controls-layout')).toBe('balanced');
+    expect(workbar.querySelectorAll('[data-window-controls-balance]')).toHaveLength(2);
+  });
+
+  it('Windows 的普通页面只在右侧给窗口按钮留位，标题从内容起点开始', () => {
+    Object.defineProperty(window.navigator, 'userAgent', { value: WIN_UA, configurable: true });
+    window.__TAURI_INTERNALS__ = { invoke: async () => undefined };
+
+    for (const route of [
+      'launchpad',
+      'library',
+      'connectors',
+      'workflows',
+      'automation',
+    ] as const) {
+      cleanup();
+      render(<AppWorkbar route={route} connected={true} />);
+
+      const workbar = screen.getByTestId('workbar');
+      expect(workbar.getAttribute('data-window-controls-layout')).toBe('end-safe');
+      expect(workbar.querySelectorAll('[data-window-controls-balance]')).toHaveLength(1);
+    }
   });
 });
