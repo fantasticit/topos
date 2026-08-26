@@ -48,9 +48,14 @@ export function prepareBundle(
   triple = process.env.TOPOS_TARGET_TRIPLE ?? hostTriple(),
   run = step,
 ) {
-  for (const one of SIDECAR_PACKAGES) {
-    run(`构建 ${one.name}`, 'pnpm', ['--filter', one.name, 'build']);
-  }
+  const filters = SIDECAR_PACKAGES.flatMap((one) => ['--filter', one.name]);
+  /*
+   * 必须由 pnpm 按 workspace 依赖拓扑统一调度，不能按铺包清单的排列逐个构建。
+   * 铺包顺序本来没有语义；若碰巧把 host 排在插件前面，全新克隆里没有旧 dist
+   * 可借用，host 的 tsc 会直接找不到那些插件。一次递归构建既保留同一份清单，
+   * 也让 pnpm 保证 core → 插件 → host 的真实依赖顺序。
+   */
+  run('构建 sidecar 包树', 'pnpm', ['--recursive', ...filters, 'run', 'build']);
   run('构建 @topos/app', 'pnpm', ['--filter', '@topos/app', 'build']);
   return triple;
 }

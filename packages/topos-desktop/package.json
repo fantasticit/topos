@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "tauri dev",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && node ./scripts/prepare-bundle.mjs && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
-    "test:coverage": "vitest run --coverage && node ./scripts/prepare-bundle.mjs && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
+    "test": "node ./scripts/prepare-bundle.mjs && vitest run && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
+    "test:coverage": "node ./scripts/prepare-bundle.mjs && vitest run --coverage && cargo test --manifest-path src-tauri/Cargo.toml --quiet",
     "lint": "eslint test --ext .ts --max-warnings=0"
   },
   "devDependencies": {
