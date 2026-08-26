@@ -13,12 +13,19 @@
  * 技能安装一个占用者。两类工具仍必须**共存**——那正是当初两处各写一个 `extraTools`
  * 时消失掉的东西，而覆盖没有任何一处会报错。
  */
+import fs from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 
 import { readDesktopConfig } from '@/desktop-config.js';
-import { APP_THEME_CHOICES, writeUserSkin, type StoredSkin } from '@topos/plugin-app-theme';
+import {
+  APP_THEME_CHOICES,
+  themesRoot,
+  writeUserSkin,
+  type StoredSkin,
+} from '@topos/plugin-app-theme';
 import { ToposHost } from '@/host.js';
 import type { AgentEnvelope } from '@/types.js';
 
@@ -229,7 +236,25 @@ async function runScripted(options: {
     },
     {
       transport: scriptedTransport(options.script),
-      ...(options.seed === undefined ? {} : { seed: options.seed }),
+      /**
+       * **主题目录必须赶在宿主造出来之前就存在**，否则这一轮里凭空多一条
+       * `desktop/appearance` 广播。
+       *
+       * 监视器自己建自己要看的那个目录（`desktop-skin-watch.ts`：`mkdirSync(root)`
+       * 紧接着 `fs.watch(root, { recursive: true })`），而 macOS 的 FSEvents 会把
+       * **这次 mkdir 本身**投递给刚起的那条流——目录里一个字节都没有，`bump()` 照样
+       * 响一下，150ms 后补一条广播。产品之外的最小实验测得 19/20 轮复现；目录事先
+       * 存在时那句 `mkdirSync` 是空操作，20/20 轮一次都不响。
+       *
+       * 于是"恰好一条"从前数的是一场墙钟赛跑：从挂监听到 idle 跑得进 150ms 就绿，
+       * 跑不进就红——空机器上 133ms，满载时 204ms。**修的是场景不是断言**：把那个
+       * 产生源从场景里挪走（与上面 `theme_apply` 那条同一条理由），剩下唯一的产生源
+       * 是 `onApplied`，这才是一条真属性。
+       */
+      seed: (home: string) => {
+        fs.mkdirSync(themesRoot(home), { recursive: true });
+        options.seed?.(home);
+      },
     },
   );
   return { appearance, seen };
