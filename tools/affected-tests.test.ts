@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,42 @@ let cachedWorkspaces: WorkspacePackage[] | undefined;
 function repositoryWorkspaces(): WorkspacePackage[] {
   cachedWorkspaces ??= loadWorkspacePackages(repoRoot);
   return cachedWorkspaces;
+}
+
+function fakePnpmEnvironment(binDirectory: string, workspaces: unknown): NodeJS.ProcessEnv {
+  mkdirSync(binDirectory, { recursive: true });
+  const implementation = path.join(binDirectory, 'fake-pnpm.mjs');
+  const record = path.join(binDirectory, 'calls.jsonl');
+  writeFileSync(
+    implementation,
+    [
+      "import { appendFileSync } from 'node:fs';",
+      'const args = process.argv.slice(2);',
+      "if (args[0] === 'list') {",
+      "  process.stdout.write(process.env.TOPOS_FAKE_WORKSPACES ?? '[]');",
+      '} else {',
+      '  appendFileSync(process.env.TOPOS_FAKE_RECORD, `${JSON.stringify(args)}\\n`);',
+      "  process.exit(Number(process.env.TOPOS_FAKE_RUN_EXIT ?? '0'));",
+      '}',
+      '',
+    ].join('\n'),
+  );
+  if (process.platform === 'win32') {
+    writeFileSync(
+      path.join(binDirectory, 'pnpm.cmd'),
+      `@echo off\r\n"${process.execPath}" "%~dp0fake-pnpm.mjs" %*\r\n`,
+    );
+  } else {
+    const executable = path.join(binDirectory, 'pnpm');
+    writeFileSync(executable, `#!/usr/bin/env node\n${readFileSync(implementation, 'utf8')}`);
+    chmodSync(executable, 0o755);
+  }
+  return {
+    ...process.env,
+    PATH: `${binDirectory}${path.delimiter}${process.env.PATH ?? ''}`,
+    TOPOS_FAKE_RECORD: record,
+    TOPOS_FAKE_WORKSPACES: JSON.stringify(workspaces),
+  };
 }
 
 const workspaces: WorkspacePackage[] = [
@@ -187,6 +223,12 @@ describe('推送涉及的测试范围', () => {
     ).toContain('topos-desktop');
   });
 
+  test('host 源码变化会运行直接读取 host 源码的界面审计测试', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-host/src/session-table.ts'], repositoryWorkspaces()),
+    ).toContain('@topos/app');
+  });
+
   test('工作区枚举服从 pnpm-workspace.yaml 而不是硬编码目录', () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'topos-workspaces-'));
     try {
@@ -254,6 +296,7 @@ describe('pre-push 输入', () => {
 
   test('按远端与本地提交的端点精确读取推送文件', () => {
     const directory = mkdtempSync(path.join(tmpdir(), 'topos-affected-tests-'));
+    const binDirectory = mkdtempSync(path.join(tmpdir(), 'topos-fake-pnpm-'));
     try {
       runGit(directory, 'init', '--quiet', '--initial-branch=main');
       runGit(directory, 'config', 'user.name', 'Topos Test');
@@ -313,6 +356,37 @@ describe('pre-push 输入', () => {
       ).toThrow('git fetch origin');
 
       const input = `refs/heads/main ${after} refs/heads/main ${before}\n`;
+      const fakeEnvironment = fakePnpmEnvironment(binDirectory, [
+        { name: 'root', path: directory, private: true },
+        {
+          name: '@topos/core',
+          path: path.join(directory, 'packages/topos-core'),
+          private: false,
+        },
+      ]);
+      const entry = path.join(repoRoot, 'tools/affected-tests.mjs');
+      const invoked = spawnSync(process.execPath, [entry, 'origin'], {
+        cwd: directory,
+        input,
+        encoding: 'utf8',
+        env: fakeEnvironment,
+      });
+      expect(invoked.status).toBe(0);
+      expect(
+        readFileSync(fakeEnvironment.TOPOS_FAKE_RECORD as string, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line)),
+      ).toEqual([['--recursive', '--filter', '@topos/core', 'run', 'test:coverage']]);
+
+      const failed = spawnSync(process.execPath, [entry, 'origin'], {
+        cwd: directory,
+        input,
+        encoding: 'utf8',
+        env: { ...fakeEnvironment, TOPOS_FAKE_RUN_EXIT: '7' },
+      });
+      expect(failed.status).toBe(7);
+
       const executed: unknown[] = [];
       const result = runAffectedTestsForPush(
         input,
@@ -323,6 +397,24 @@ describe('pre-push 输入', () => {
       );
       expect(result.plans).toEqual([{ script: 'test:coverage', packages: ['@topos/core'] }]);
       expect(executed).toEqual(result.plans);
+
+      try {
+        expect(() =>
+          runAffectedTestsForPush(
+            input,
+            directory,
+            'origin',
+            () =>
+              writeFileSync(
+                path.join(directory, 'packages/topos-core/src/new.ts'),
+                'export const changedDuringTest = true;\n',
+              ),
+            () => undefined,
+          ),
+        ).toThrow('未提交改动');
+      } finally {
+        writeFileSync(path.join(directory, 'packages/topos-core/src/new.ts'), 'export {};\n');
+      }
 
       const nonHead = `refs/heads/main ${before} refs/heads/main ${'0'.repeat(40)}\n`;
       expect(() =>
@@ -364,6 +456,7 @@ describe('pre-push 输入', () => {
       ).toThrow('未提交改动');
     } finally {
       rmSync(directory, { recursive: true, force: true });
+      rmSync(binDirectory, { recursive: true, force: true });
     }
   });
 });

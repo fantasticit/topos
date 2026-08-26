@@ -153,15 +153,19 @@ function workspaceDirectories(repoRoot) {
 
 /**
  * 仓库里直接读其他包源码的审计测试；这些不是发布依赖，不能塞进 package.json。
- * 对应 app 的 tool-labels / plugin-display-vocabulary / kernel-plugin-registers-parity、
- * core 的 model-visible，以及 doctor 的 single-sandbox-probe。
+ * 对应 app 的 tool-labels / plugin-display-vocabulary / kernel-plugin-registers-parity /
+ * user-stop-reason-single-source / vite-plugin-host，core 的 model-visible，
+ * 以及 doctor 的 single-sandbox-probe。
  */
 function sourceAuditDependencies(consumer, workspaceNames) {
   const internal = [...workspaceNames].filter((name) => name.startsWith('@topos/'));
   if (consumer === '@topos/app') {
     return internal.filter(
       (name) =>
-        name === '@topos/core' || name === '@topos/cli' || name.startsWith('@topos/plugin-'),
+        name === '@topos/core' ||
+        name === '@topos/cli' ||
+        name === '@topos/host' ||
+        name.startsWith('@topos/plugin-'),
     );
   }
   if (consumer === '@topos/core') {
@@ -291,7 +295,10 @@ export function pnpmArgsForPlan(plan) {
 function runPlan(plan, repoRoot) {
   const result = pnpmResult(repoRoot, pnpmArgsForPlan(plan), 'inherit');
   if (result.status !== 0) {
-    throw new Error(`${plan.script} 测试失败（退出码 ${String(result.status ?? 'null')}）`);
+    const exitCode = result.status ?? 1;
+    const error = new Error(`${plan.script} 测试失败（退出码 ${String(exitCode)}）`);
+    error.exitCode = exitCode;
+    throw error;
   }
 }
 
@@ -310,12 +317,14 @@ export function runAffectedTestsForPush(
   const affected = affectedWorkspaceNames(files, workspaces);
   const plans = testPlansFor(affected, workspaces);
   if (plans.length === 0) {
+    validatePushContext(updates, repoRoot);
     write('本次推送未涉及工作区用例，跳过测试。\n');
     return { files, affected, plans };
   }
   write(`本次推送涉及的测试包：${affected.join('、')}\n`);
   for (const plan of plans) {
     executePlan(plan, repoRoot);
+    validatePushContext(updates, repoRoot);
   }
   return { files, affected, plans };
 }
@@ -330,6 +339,8 @@ if (launched) {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`无法确定受影响的测试范围：${message}\n`);
-    process.exit(1);
+    const exitCode =
+      error && typeof error === 'object' && Number.isInteger(error.exitCode) ? error.exitCode : 1;
+    process.exit(exitCode);
   }
 }
