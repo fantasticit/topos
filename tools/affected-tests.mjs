@@ -17,9 +17,11 @@ const PORTABLE_DESKTOP_FILES = new Set([
   'packages/topos-desktop/test/package-portable.test.ts',
 ]);
 const IMPLICIT_RUNTIME_DEPENDENCIES = new Map([
-  // 桌面测试会先打包界面与 host；这条构建依赖目前没有写进 package.json。
-  ['topos-desktop', ['@topos/app', '@topos/host']],
+  // 桌面测试会把 host 打成 sidecar；这条运行时依赖目前没有写进 package.json。
+  // 界面生产构建另行显式运行，不应因此扩散到原生壳、sidecar 和 Rust 门禁。
+  ['topos-desktop', ['@topos/host']],
 ]);
+const PRODUCTION_BUILD_PACKAGES = new Set(['@topos/app']);
 const SOURCE_AUDIT_TESTS = new Map([
   [
     '@topos/app',
@@ -40,6 +42,7 @@ const SOURCE_AUDIT_TESTS = new Map([
     ],
   ],
   ['@topos/doctor', ['test/package/single-sandbox-probe.test.ts']],
+  ['topos-desktop', ['test/brand-name.test.ts', 'test/page-credentials.test.ts']],
 ]);
 
 const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
@@ -119,7 +122,10 @@ function testDependentsOf(runtimeAffected, workspaces) {
 
 function isSourceAuditFile(file, workspace) {
   const relative = normalized(file).slice(workspace.directory.length + 1);
-  return relative.startsWith('src/') && /\.tsx?$/u.test(relative);
+  const productionSource =
+    relative.startsWith('src/') ||
+    (workspace.name === '@topos/app' && relative === 'vite-plugin-host.ts');
+  return productionSource && /\.tsx?$/u.test(relative);
 }
 
 function sourceAuditDependentsOf(files, workspaces) {
@@ -197,6 +203,23 @@ export function testPlansFor(names, workspaces) {
   ];
 }
 
+function productionBuildPlansForChanges(files, workspaces) {
+  const changed = new Set();
+  for (const file of files.map(normalized)) {
+    const owner = ownerOf(file, workspaces);
+    if (
+      owner &&
+      PRODUCTION_BUILD_PACKAGES.has(owner.name) &&
+      !isTestFile(file, owner) &&
+      !isDocumentationFile(file, owner) &&
+      owner.scripts.includes('build')
+    ) {
+      changed.add(owner.name);
+    }
+  }
+  return changed.size > 0 ? [{ script: 'build', packages: sorted(changed) }] : [];
+}
+
 function manifestWithoutPortableScripts(text) {
   const manifest = JSON.parse(text);
   const scripts = { ...(manifest.scripts ?? {}) };
@@ -220,7 +243,7 @@ function isPortablePackagingScope(files, workspaces, portableManifestOnly) {
     portableManifestOnly &&
     desktopFiles.length > 0 &&
     desktopFiles.every((file) => PORTABLE_DESKTOP_FILES.has(file)) &&
-    !affectedWorkspaceNames(otherFiles, workspaces).includes('topos-desktop')
+    !fullTestWorkspaceNames(otherFiles, workspaces).includes('topos-desktop')
   );
 }
 
@@ -240,6 +263,7 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
     selected.delete('topos-desktop');
   }
   return [
+    ...productionBuildPlansForChanges(files, workspaces),
     ...testPlansFor([...selected], workspaces),
     ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
     ...auditOnly.map((name) => ({
@@ -274,7 +298,8 @@ function workspaceDirectories(repoRoot) {
  * 仓库里直接读其他包源码的审计测试；这些不是发布依赖，不能塞进 package.json。
  * 对应 app 的 tool-labels / plugin-display-vocabulary / kernel-plugin-registers-parity /
  * user-stop-reason-single-source / vite-plugin-host，core 的 model-visible，
- * command-tool-vocabulary / windows-hide，以及 doctor 的 single-sandbox-probe。
+ * command-tool-vocabulary / windows-hide，doctor 的 single-sandbox-probe，以及 desktop 的
+ * brand-name / page-credentials。
  */
 function sourceAuditDependencies(consumer, workspaceNames, packageSourceNames) {
   const internal = [...workspaceNames];
@@ -294,6 +319,9 @@ function sourceAuditDependencies(consumer, workspaceNames, packageSourceNames) {
     return [...packageSourceNames].filter(
       (name) => name !== '@topos/core' && name !== '@topos/doctor',
     );
+  }
+  if (consumer === 'topos-desktop') {
+    return internal.filter((name) => name === '@topos/app');
   }
   return [];
 }
@@ -444,7 +472,7 @@ function runPlan(plan, repoRoot) {
   const result = pnpmResult(repoRoot, pnpmArgsForPlan(plan), 'inherit');
   if (result.status !== 0) {
     const exitCode = result.status ?? 1;
-    const error = new Error(`${plan.script} 测试失败（退出码 ${String(exitCode)}）`);
+    const error = new Error(`${plan.script} 门禁失败（退出码 ${String(exitCode)}）`);
     error.exitCode = exitCode;
     throw error;
   }
@@ -467,10 +495,10 @@ export function runAffectedTestsForPush(
   const plans = testPlansForChanges(files, affected, workspaces, portableManifestOnly);
   if (plans.length === 0) {
     validatePushContext(updates, repoRoot);
-    write('本次推送未涉及工作区用例，跳过测试。\n');
+    write('本次推送未涉及工作区门禁，跳过测试与构建。\n');
     return { files, affected, plans };
   }
-  write(`本次推送涉及的测试包：${affected.join('、')}\n`);
+  write(`本次推送涉及的门禁包：${affected.join('、')}\n`);
   for (const plan of plans) {
     executePlan(plan, repoRoot);
     validatePushContext(updates, repoRoot);

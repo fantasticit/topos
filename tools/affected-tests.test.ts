@@ -246,6 +246,42 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
+  test('生产构建计划转换成应用包自己的 build 命令', () => {
+    expect(pnpmArgsForPlan({ script: 'build', packages: ['@topos/app'] })).toEqual([
+      '--recursive',
+      '--filter',
+      '@topos/app',
+      'run',
+      'build',
+    ]);
+  });
+
+  test('界面产线源码变化会运行应用自身的生产构建', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/App.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(testPlansForChanges(files, affected, actual, true)).toContainEqual({
+      script: 'build',
+      packages: ['@topos/app'],
+    });
+  });
+
+  test.each([
+    'packages/topos-app/src/brand.ts',
+    'packages/topos-app/src/host-endpoint.ts',
+    'packages/topos-app/vite-plugin-host.ts',
+  ])('界面源码变化会运行桌面的两份跨包契约审计：%s', (file) => {
+    const actual = repositoryWorkspaces();
+    const affected = affectedWorkspaceNames([file], actual);
+
+    expect(testPlansForChanges([file], affected, actual, true)).toContainEqual({
+      script: 'test:audit',
+      packages: ['topos-desktop'],
+      tests: ['test/brand-name.test.ts', 'test/page-credentials.test.ts'],
+    });
+  });
+
   test('界面包也只为宿主源码变化运行自己的跨包审计', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-host/src/session-table.ts'];
@@ -307,9 +343,22 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  test('界面源码变化会运行桌面打包测试', () => {
+  test('界面源码变化不会扩散到桌面原生与 sidecar 完整回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/App.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:coverage', packages: ['topos-desktop'] }),
+      ]),
+    );
+  });
+
+  test('host 源码变化仍会运行桌面 sidecar 打包测试', () => {
     expect(
-      affectedWorkspaceNames(['packages/topos-app/src/App.tsx'], repositoryWorkspaces()),
+      affectedWorkspaceNames(['packages/topos-host/src/session-table.ts'], repositoryWorkspaces()),
     ).toContain('topos-desktop');
   });
 
@@ -392,7 +441,7 @@ describe('推送涉及的测试范围', () => {
     ).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
   });
 
-  test('免安装脚本与界面源码同时变化时保留桌面完整回归', () => {
+  test('免安装脚本与界面源码同时变化时仍只运行桌面免安装专项', () => {
     const actual = repositoryWorkspaces();
     const files = [
       'packages/topos-desktop/scripts/portable-package.mjs',
@@ -401,12 +450,12 @@ describe('推送涉及的测试范围', () => {
     const affected = affectedWorkspaceNames(files, actual);
     const plans = testPlansForChanges(files, affected, actual, true);
 
-    expect(
-      plans.some(
-        (plan) => plan.script === 'test:coverage' && plan.packages.includes('topos-desktop'),
-      ),
-    ).toBe(true);
-    expect(plans).not.toContainEqual({ script: 'test:portable', packages: ['topos-desktop'] });
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:coverage', packages: ['topos-desktop'] }),
+      ]),
+    );
+    expect(plans).toContainEqual({ script: 'test:portable', packages: ['topos-desktop'] });
   });
 
   test('桌面清单只有免安装入口变化时才属于定向范围', () => {

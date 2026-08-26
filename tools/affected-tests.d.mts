@@ -15,7 +15,7 @@ export interface PushUpdate {
 }
 
 export interface TestPlan {
-  readonly script: 'test' | 'test:coverage' | 'test:portable' | 'test:audit';
+  readonly script: 'build' | 'test' | 'test:coverage' | 'test:portable' | 'test:audit';
   readonly packages: string[];
   readonly tests?: string[];
 }
