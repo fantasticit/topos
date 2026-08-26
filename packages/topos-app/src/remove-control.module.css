@@ -11,6 +11,38 @@
   justify-content: center;
 }
 
+/*
+ * 精细指针设备上把危险操作留到用户明确关注卡片时再露出。
+ *
+ * 只收起第一步入口，不收二次确认：确认卡已经代表一次明确操作，鼠标移出后不能让它
+ * 突然消失。`opacity` 而不是 `visibility` 也让按钮仍能进入 Tab 顺序；焦点落入卡片时
+ * `:focus-within` 会先把入口显出来。触屏没有 hover，保持默认常显。
+ */
+@media (hover: hover) and (pointer: fine) {
+  .trigger:global(.ant-btn) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global([data-connector-card]:hover) .trigger:global(.ant-btn),
+  :global([data-connector-card]:focus-within) .trigger:global(.ant-btn),
+  :global([data-summon-card]:hover) .trigger:global(.ant-btn),
+  :global([data-summon-card]:focus-within) .trigger:global(.ant-btn),
+  :global([data-kernel-broken]:hover) .trigger:global(.ant-btn),
+  :global([data-kernel-broken]:focus-within) .trigger:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* 二合一设备的主指针可能是鼠标，但触屏仍没有 hover；检测到任意粗指针就保持入口可达。 */
+@media (any-pointer: coarse) {
+  .trigger:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 .confirm {
   display: flex;
   flex-direction: column;

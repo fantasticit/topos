@@ -161,6 +161,27 @@
   margin-top: auto;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .removeAction:global(.ant-btn) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .card:hover .removeAction:global(.ant-btn),
+  .card:focus-within .removeAction:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* 二合一设备需要同时保留触屏入口，不能只按主指针的 hover 能力裁决。 */
+@media (any-pointer: coarse) {
+  .removeAction:global(.ant-btn) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 /*
  * 后果这一段**替代按钮出现**：把它挤在按钮旁边，用户会在没读完的情况下去点确认。
  */
