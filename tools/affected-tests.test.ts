@@ -12,6 +12,7 @@ import {
   parsePushUpdates,
   pnpmArgsForPlan,
   pushContextProblem,
+  withoutGitRepositoryEnvironment,
   runAffectedTestsForPush,
   testPlansFor,
   testPlansForChanges,
@@ -19,7 +20,11 @@ import {
 } from './affected-tests.mjs';
 
 function runGit(directory: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd: directory, encoding: 'utf8' }).trim();
+  return execFileSync('git', args, {
+    cwd: directory,
+    encoding: 'utf8',
+    env: withoutGitRepositoryEnvironment(process.env),
+  }).trim();
 }
 
 const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -511,6 +516,61 @@ describe('推送涉及的测试范围', () => {
 });
 
 describe('pre-push 输入', () => {
+  test('在临时仓库运行 Git 时不继承当前 hook 的仓库指针', () => {
+    const decoy = mkdtempSync(path.join(tmpdir(), 'topos-git-env-decoy-'));
+    const target = mkdtempSync(path.join(tmpdir(), 'topos-git-env-target-'));
+    const names = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'] as const;
+    const previous = new Map(names.map((name) => [name, process.env[name]]));
+    try {
+      process.env.GIT_DIR = path.join(decoy, '.git');
+      process.env.GIT_WORK_TREE = decoy;
+      process.env.GIT_INDEX_FILE = path.join(decoy, '.git', 'index');
+      runGit(decoy, 'init', '--quiet', '--initial-branch=main');
+
+      runGit(target, 'init', '--quiet', '--initial-branch=main');
+      runGit(target, 'config', 'user.name', 'Topos Test');
+      runGit(target, 'config', 'user.email', 'tester@localhost');
+      runGit(target, 'config', 'core.autocrlf', 'false');
+      writeFileSync(path.join(target, 'old.ts'), 'export {};\n');
+      runGit(target, 'add', '.');
+      runGit(target, 'commit', '--quiet', '-m', '初始提交');
+      const before = runGit(target, 'rev-parse', 'HEAD');
+      writeFileSync(path.join(target, 'new.ts'), 'export {};\n');
+      runGit(target, 'add', '.');
+      runGit(target, 'commit', '--quiet', '-m', '新增文件');
+      const after = runGit(target, 'rev-parse', 'HEAD');
+
+      expect(path.resolve(runGit(target, 'rev-parse', '--show-toplevel'))).toBe(
+        path.resolve(target),
+      );
+      expect(
+        changedFilesForPush(
+          [
+            {
+              localRef: 'refs/heads/main',
+              localSha: after,
+              remoteRef: 'refs/heads/main',
+              remoteSha: before,
+            },
+          ],
+          target,
+          'origin',
+        ),
+      ).toEqual(['new.ts']);
+    } finally {
+      for (const name of names) {
+        const value = previous.get(name);
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+      rmSync(decoy, { recursive: true, force: true });
+      rmSync(target, { recursive: true, force: true });
+    }
+  });
+
   test('Husky 生产入口把远端参数与 stdin 交给受影响测试脚本', () => {
     const commands = readFileSync(path.join(repoRoot, '.husky/pre-push'), 'utf8')
       .split(/\r?\n/u)

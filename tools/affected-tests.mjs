@@ -6,6 +6,23 @@ import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const ZERO_OID = /^0+$/;
+const GIT_REPOSITORY_ENVIRONMENT = [
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+  'GIT_CONFIG',
+  'GIT_CONFIG_PARAMETERS',
+  'GIT_CONFIG_COUNT',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_IMPLICIT_WORK_TREE',
+  'GIT_GRAFT_FILE',
+  'GIT_INDEX_FILE',
+  'GIT_NO_REPLACE_OBJECTS',
+  'GIT_REPLACE_REF_BASE',
+  'GIT_PREFIX',
+  'GIT_SHALLOW_FILE',
+  'GIT_COMMON_DIR',
+];
 const FULL_SUITE_FILES = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
 const NON_TEST_WORKSPACE_DEV_DEPENDENCIES = new Set(['eslint-plugin-topos']);
 const DESKTOP_MANIFEST = 'packages/topos-desktop/package.json';
@@ -47,6 +64,15 @@ const SOURCE_AUDIT_TESTS = new Map([
 
 const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
+
+/** 在指定目录发现 Git 仓库，不能沿用调用方 hook 指向的仓库与索引。 */
+export function withoutGitRepositoryEnvironment(environment) {
+  const clean = { ...environment };
+  for (const name of GIT_REPOSITORY_ENVIRONMENT) {
+    delete clean[name];
+  }
+  return clean;
+}
 
 /** 解析 Git pre-push 通过 stdin 传入的 ref 更新。 */
 export function parsePushUpdates(input) {
@@ -366,7 +392,11 @@ export function loadWorkspacePackages(repoRoot) {
 }
 
 function git(repoRoot, args, allowFailure = false) {
-  const result = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+  const result = spawnSync('git', args, {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: withoutGitRepositoryEnvironment(process.env),
+  });
   if (result.status !== 0 && !allowFailure) {
     throw new Error(result.stderr.trim() || `git ${args.join(' ')} 执行失败`);
   }

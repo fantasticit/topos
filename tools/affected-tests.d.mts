@@ -27,6 +27,9 @@ export interface AffectedTestRun {
 }
 
 export function parsePushUpdates(input: string): PushUpdate[];
+export function withoutGitRepositoryEnvironment(
+  environment: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined>;
 export function pushContextProblem(
   localCommits: readonly string[],
   headSha: string,
