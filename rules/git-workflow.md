@@ -2,13 +2,22 @@
 inclusion: always
 ---
 
-# Git 分支工作流规范
+# Git worktree 与分支工作流规范
 
 ## 核心原则
 
 1. 禁止直接在 `main` 分支上开发
-2. 所有功能开发和 bugfix 必须在 feature 分支上进行，通过 PR 合并回中心仓 main
-3. 支持 Fork 工作流和直接 Clone 工作流（见下「Remote 约定」）
+2. 每项新增功能或 bug 修复必须新建一个独占 worktree 和分支，通过 PR 合并回中心仓 `main`
+3. 一项功能或 bug 修复、一个 worktree、一个分支、一个 PR 必须一一对应；不同任务不得共享或复用 worktree
+4. 支持 Fork 工作流和直接 Clone 工作流（见下「Remote 约定」）
+
+## Worktree 隔离边界
+
+- 「一项任务」指一个可独立评审、合并或回滚的功能需求或缺陷修复。同一任务的后续对话、补充修改和 review 修正继续使用该任务已有的 worktree，不重复创建。
+- 新功能或新的缺陷修复开始时，必须先检查当前仓库状态和现有 worktree，随后从最新中心仓 `main` 新建专属 worktree；**完成隔离前不得修改任何文件**。
+- 主检出目录只用于同步、检查和管理 worktree，不承载功能开发或 bug 修复。不得把新任务叠加到已有任务的工作树，即使该工作树当前是干净的。
+- 专属 worktree 内只允许出现该任务范围内的改动。发现其他任务遗留的未提交改动时，必须停止写入，保留现场并改用新 worktree；不得擅自移动、暂存、清理或覆盖他人的改动。
+- worktree 默认基于最新中心仓 `main`；任务明确依赖尚未合并的分支时，可以该依赖分支为起点，但仍须新建独占 worktree，并在 PR 中说明依赖关系。
 
 ## Remote 约定
 
@@ -17,7 +26,18 @@ inclusion: always
 | Fork（推荐） | 个人 fork | 中心仓     | `upstream`    |
 | 直接 Clone   | 中心仓    | 不存在     | `origin`      |
 
-AI 工具通过 `git remote get-url upstream` 是否成功来判断当前工作流，自动选择正确的中心仓 remote（下文用 `$CENTRAL` 表示）。
+AI 工具通过 `git remote get-url upstream` 是否成功来判断当前工作流，自动选择正确的中心仓 remote（下文用 `$CENTRAL` 表示）。每个新的 shell 会话必须先执行下方赋值；`upstream` 与 `origin` 均不存在时立即停止，不得猜测中心仓：
+
+```bash
+if git remote get-url upstream >/dev/null 2>&1; then
+  CENTRAL=upstream
+elif git remote get-url origin >/dev/null 2>&1; then
+  CENTRAL=origin
+else
+  echo '未配置 upstream 或 origin，停止操作。' >&2
+  exit 1
+fi
+```
 
 ## 分支命名
 
@@ -34,31 +54,42 @@ AI 工具通过 `git remote get-url upstream` 是否成功来判断当前工作�
 ### 1. 开始开发前
 
 ```bash
-# 同步中心仓最新 main（$CENTRAL = upstream 或 origin）
-git fetch $CENTRAL
-git checkout main
-git rebase $CENTRAL/main
+# 以下名称是示例，执行前替换为当前任务的唯一名称
+BRANCH='feat/calendar-view'
+WORKTREE='../topos-worktrees/feat-calendar-view'
 
-# 从最新 main 创建 feature 分支
-git checkout -b feat/<feature-name>
+# 同步中心仓最新 main
+git fetch "$CENTRAL" main
+
+# 查看现有工作树，避免目录或分支重名
+git worktree list
+
+# 从最新中心仓 main 同时创建专属分支与 worktree；bug 修复改用 fix/... 分支
+git worktree add --no-track -b "$BRANCH" "$WORKTREE" "$CENTRAL/main"
+
+# 此后的编辑、测试、提交、rebase 和 push 必须全部在新 worktree 中执行
+cd "$WORKTREE"
 ```
+
+worktree 目录名使用不含 `/` 的分支名变体，例如 `feat-calendar-view`、`fix-date-timezone-consistency`。创建前若发现目标分支或目录已存在，只能在确认它属于**同一任务**后继续使用；否则必须换用能唯一标识当前任务的新名称。
 
 ### 2. 开发过程中
 
-- 所有 commit 提交到 feature 分支
+- 所有编辑、测试和 commit 都在该任务的专属 worktree 与分支中完成
+- 执行命令前确认工作目录指向该 worktree，禁止用 `git -C` 等方式把写操作误投到主检出目录或其他任务的 worktree
 - 定期 rebase 到最新中心仓 main，尽早发现冲突：
 
 ```bash
-git fetch $CENTRAL
-git rebase $CENTRAL/main
+git fetch "$CENTRAL" main
+git rebase "$CENTRAL/main"
 ```
 
 ### 3. 开发完成后
 
 ```bash
 # 最终 rebase 确保与最新中心仓 main 兼容
-git fetch $CENTRAL
-git rebase $CENTRAL/main
+git fetch "$CENTRAL" main
+git rebase "$CENTRAL/main"
 
 # 运行全量测试确认无回归
 pnpm -r run typecheck && pnpm -r run lint && pnpm -r run test:coverage
@@ -67,8 +98,8 @@ pnpm -r run typecheck && pnpm -r run lint && pnpm -r run test:coverage
 #   （AI 端由 guard-push-review.mjs 硬门禁，未记录标记即 push 会被 exit 2 阻断）
 node tools/guard-push-review.mjs --record
 
-# 推送 feature 分支
-git push origin feat/<feature-name>
+# 首次推送当前任务分支并建立跟踪关系
+git push -u origin "$(git branch --show-current)"
 ```
 
 然后创建 PR，base 为中心仓的 main 分支。
@@ -154,22 +185,27 @@ rebase 同步主干、运行全量测试、创建 PR 等动作按本文件流程
 
 ## 禁止行为
 
+- ❌ 在主检出目录或其他任务的 worktree 中修改新功能或修复 bug
+- ❌ 让多个独立任务共享一个 worktree，或把已完成任务的 worktree 直接复用于新任务
+- ❌ 在创建专属 worktree 之前修改文件，再把改动搬过去
 - ❌ 直接在 main 分支上 commit 功能代码
 - ❌ 直接 `git push` 到中心仓 main
 - ❌ 在 feature 分支上用 `git merge` 同步主干（用 `git rebase $CENTRAL/main` 代替）
 - ❌ 开发完成后不 rebase 就推送
 - ❌ fork 用户将中心仓 remote 命名为 `upstream` 以外的名字
 - ❌ **AI 严禁使用 `--no-verify`（及等价的 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit / push 钩子**：钩子是质量门禁（ESLint / Prettier / 禁外键 / 分支保护），AI 不得自行跳过；钩子报错应修复问题本身，而非绕过校验。确有特殊需要时由人类开发者手动执行并自负其责。
+- ❌ **AI 不得为功能开发或缺陷修复（包括紧急 hotfix）设置 `ALLOW_MAIN_GIT=1`**：该变量只允许不构成功能或缺陷修复的 main 白名单维护操作使用，不能作为规避独占 worktree 的逃生舱。
 - ❌ **AI 不得为绕过推送前 review 门禁而擅自设 `ALLOW_UNREVIEWED_PUSH=1` 或直接 `--record` 而不实际跑独立 review agent**：该逃生舱面向人类开发者的特殊场景（紧急推送 / 纯配置改动），AI 必须先真正完成 review 再 `--record`。
 
 ## 允许的 main 直接操作
 
-以下操作可以直接在 main 上进行：
+以下不构成功能开发或 bug 修复的纯维护操作可以直接在 main 上进行：
 
 - ✅ 修改 steering 规则文件（`.kiro/steering/*.md`）
 - ✅ 修改 CI/CD 配置
 - ✅ 更新 `.gitignore`、`.prettierrc` 等工具配置
-- ✅ 紧急 hotfix（需在 commit message 中标注 `hotfix:`）
+
+上述文件若实际改动属于新增功能或 bug 修复，仍必须使用独占 worktree。紧急 hotfix 也属于 bug 修复，必须使用独占 worktree 和 `fix/...` 分支，不得作为 main 直改例外。
 
 ## 为什么
 
@@ -178,5 +214,6 @@ rebase 同步主干、运行全量测试、创建 PR 等动作按本文件流程
 1. 其他人基于旧 main 的 PR 合并时静默覆盖你的代码（已发生过）
 2. 无法通过 PR review 发现冲突
 3. 无法利用 CI 在合并前验证兼容性
+4. 并行任务的未提交文件、依赖安装、生成物和测试状态会互相污染，导致改动归属与验证结论失真
 
-推荐 Fork 工作流，因为它从机制上杜绝了对中心仓的直接推送。直接 Clone 用户需要自行遵守分支纪律。
+独占 worktree 把每项任务的文件状态和分支状态物理隔离；推荐 Fork 工作流进一步从机制上杜绝对中心仓的直接推送。直接 Clone 用户需要自行遵守分支纪律。

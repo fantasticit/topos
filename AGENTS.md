@@ -88,7 +88,7 @@
 - TDD：Red → Green → Refactor → **Wire**，**Wire 未完成不算完成**（真出现过：`orphanJobsOf` 有实现、有用例、有导出，全仓零调用者）
 - **变异检验是标准动作**：改坏一处实现 → 跑用例 → 记录红了几条 → 逐字节还原。杀不死要如实说，且正确反应是**把断言挪到有区分力的那一层**，不是放宽它
 - **固定墙钟 sleep 不算等待**：测试里 `setTimeout` 只许当轮询 tick 或刻意制造交错，不许「睡 N 毫秒然后直接断言」
-- 禁止直接在 main 上 commit；feature 分支用 rebase 同步主干
+- 每项新增功能或 bug 修复必须新建独占 worktree；默认基于最新中心仓 `main`，明确依赖未合并分支时可基于该依赖分支；任务、worktree、分支、PR 一一对应，同一任务续作复用自己的 worktree
 - AI 严禁用 `--no-verify`（及 `-n`、`HUSKY=0`、`--no-hooks` 等）绕过 commit/push 钩子门禁
 - 业务代码（含注释/字符串）禁占位域名邮箱，改用 `127.0.0.1`/`localhost`、字面量 `ip:port`、`***@***`（`topos/no-placeholder-domain` + `check:no-placeholder` 双重落地）
 - 代码风格 11 条由 ESLint + Prettier 强制；提交前 husky/lint-staged 校验不通过不允许提交
@@ -107,7 +107,7 @@
 | `rules/general-guidelines.md` | 通用工作方法、效率                              |
 | `rules/coding-standards.md`   | 文件命名、复杂度、测试规范、强制执行层          |
 | `rules/tdd-workflow.md`       | TDD 完整工作流（Red → Green → Refactor → Wire） |
-| `rules/git-workflow.md`       | Git 分支与 commit 规范                          |
+| `rules/git-workflow.md`       | Git worktree、分支与 commit 规范                |
 | `rules/llm-as-dev.md`         | LLM 编码护栏（先想后写、简单优先、外科手术式）  |
 | `rules/llm-as-judge.md`       | 方案 / 设计 / PR 评审方法论                     |
 | `rules/frontend-theming.md`   | 前端主题适配（亮/暗）、颜色 token 集中          |
