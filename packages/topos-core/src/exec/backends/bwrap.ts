@@ -15,11 +15,11 @@
  *    读依赖、读系统库，读白名单会无穷无尽（D9）。凭证由「凭证永不进入 agent 环境」
  *    解决（D10），不靠读限制。
  *
- * ## 为什么只读根仍然写得进 `/dev/null`
+ * ## 为什么显式放行 `/dev/null`
  *
- * 内核的只读挂载检查（`sb_permission`）只对**常规文件、目录、符号链接**返回 EROFS，
- * 字符/块设备节点不在其中。所以 `read-only` 模式下 `cmd > /dev/null` 照常工作，
- * 无需像 Seatbelt 那样逐个列出写入汇——这是机制差异，不是本后端偷懒。
+ * 原生 Linux 通常允许只读根中的设备节点继续接收写入，但 WSL 会把 `/dev` 作为独立挂载
+ * 一并变成只读，`cmd > /dev/null` 因而直接失败。策略词汇已经承诺只读模式保留必要写入汇，
+ * 所以这里只把 `/dev/null` 重新绑定为设备节点，不放开整个 `/dev`。
  */
 import { localeSetenvPairArgs } from '../locale.js';
 import {
@@ -65,7 +65,7 @@ const RUNNER_FAILURE_RULES = [{ fatalSignatures: ['bwrap: '] }] as const;
  * 读 argv 的人第一眼看到的仍是边界本身，语言环境排在它之后。
  */
 function buildBindArgs(policy: SandboxPolicy, host: SandboxHost): string[] {
-  const args = ['--ro-bind', '/', '/'];
+  const args = ['--ro-bind', '/', '/', '--dev-bind', '/dev/null', '/dev/null'];
   for (const root of writableRootsFor(policy, host)) {
     args.push('--bind', root, root);
   }

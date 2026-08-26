@@ -12,13 +12,15 @@ import { UserCenter } from './UserCenter.js';
 import { ThemeCenter } from './ThemeCenter.js';
 import { ProfileCenter } from './ProfileCenter.js';
 import { DiagnosticsCenter } from './DiagnosticsCenter.js';
+import { MemoryCenter } from './MemoryCenter.js';
+import type { MemoryPort } from './use-memory.js';
 import type { DoctorReport, StatsOverview } from './observability-commands.js';
 import type { RunRecord } from './run-ledger.js';
 import { NATIVE_SKIN, type SkinManifest } from './skin.js';
 import nav from './nav-item.module.css';
 import styles from './app-settings.module.css';
 
-type SettingsPane = 'appearance' | 'model' | 'user' | 'profile' | 'diagnostics';
+type SettingsPane = 'appearance' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
 
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
@@ -27,6 +29,7 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   user: '称呼',
   profile: '资料',
   diagnostics: '诊断',
+  memory: '记忆',
 };
 
 export function AppSettings(props: {
@@ -63,6 +66,8 @@ export function AppSettings(props: {
   onReplaySession?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
   /** 回放那一段挑得出来的会话，按宿主给的顺序。 */
   replaySessions?: readonly ReplaySessionRef[] | undefined;
+  /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
+  memory?: MemoryPort | undefined;
 }) {
   const models = props.models ?? [];
   const [pane, setPane] = useState<SettingsPane>('appearance');
@@ -78,6 +83,7 @@ export function AppSettings(props: {
     ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
       ? []
       : (['diagnostics'] as const)),
+    ...(props.memory === undefined ? [] : (['memory'] as const)),
   ];
   return (
     <Modal
@@ -165,6 +171,9 @@ export function AppSettings(props: {
                   ? {}
                   : { onReplay: props.onReplaySession })}
               />
+            ) : null}
+            {pane === 'memory' && props.memory !== undefined ? (
+              <MemoryCenter port={props.memory} />
             ) : null}
           </div>
         </section>

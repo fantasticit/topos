@@ -1,0 +1,132 @@
+.center {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.intro {
+  margin: 0;
+  line-height: 1.7;
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sectionHead h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.sectionHead p {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground) / 0.68);
+  font-size: var(--fs-xs);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.card {
+  padding: 14px 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.5);
+}
+
+.text {
+  margin: 10px 0;
+  white-space: pre-wrap;
+  line-height: 1.65;
+  color: hsl(var(--foreground) / 0.88);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.id {
+  display: block;
+  overflow: hidden;
+  color: hsl(var(--foreground) / 0.42);
+  font-size: var(--fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: 18px;
+  border: 1px dashed hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--muted) / 0.35);
+  color: hsl(var(--foreground) / 0.56);
+  text-align: center;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor label > span {
+  font-weight: 500;
+}
+
+.editorHint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.56);
+}

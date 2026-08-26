@@ -207,8 +207,8 @@ describe('从 git 装', () => {
     const work = path.join(temp.home, 'repo-work');
     const bare = path.join(temp.home, 'repo.git');
     const source = skillDir(work, 'from-git');
-    execFileSync('git', ['init', '--bare', bare], { stdio: 'ignore' });
-    execFileSync('git', ['init'], { cwd: work, stdio: 'ignore' });
+    execFileSync('git', ['init', '--bare', '--initial-branch=main', bare], { stdio: 'ignore' });
+    execFileSync('git', ['init', '--initial-branch=main'], { cwd: work, stdio: 'ignore' });
     execFileSync('git', ['add', '-A'], { cwd: work, stdio: 'ignore' });
     execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'x'], {
       cwd: work,

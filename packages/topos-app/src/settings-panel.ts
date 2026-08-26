@@ -5,6 +5,7 @@ import type { AppAction, AppState } from './app-state.js';
 import type { HostActions } from './host-actions.js';
 import type { ListedModel } from './live-state.js';
 import type { DiagnosticsPort } from './use-observability.js';
+import type { MemoryPort } from './use-memory.js';
 
 /**
  * 设置弹窗要的那一整包入参。
@@ -28,6 +29,7 @@ export function settingsPanelPropsOf(
     readonly onSaveName: (displayName: string) => void;
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
+    readonly memory?: MemoryPort | undefined;
   },
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
@@ -60,5 +62,6 @@ export function settingsPanelPropsOf(
            */
           replaySessions: state.sessions,
         }),
+    ...(shell.memory === undefined ? {} : { memory: shell.memory }),
   };
 }

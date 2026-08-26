@@ -40,9 +40,9 @@ const DEV_PORT = 5173;
 /** sidecar 真正跑的那两个包。界面不在这里——它走 vite，本来就是热的。 */
 const SIDECAR_PACKAGES = ['@topos/core', '@topos/host'];
 
-export function portListening(port) {
+export function portListening(port, connect = net.connect) {
   return new Promise((resolve) => {
-    const socket = net.connect({ port, host: '127.0.0.1' });
+    const socket = connect({ port, host: '127.0.0.1' });
     socket.once('connect', () => {
       socket.end();
       resolve(true);

@@ -66,7 +66,7 @@ describe('exec/backends/bwrap 可用性', () => {
 });
 
 describe('exec/backends/bwrap 包装形态', () => {
-  it('只读策略：整个根只读绑定，没有任何读写绑定', () => {
+  it('只读策略：整个根只读绑定，只额外放行必要写入汇 /dev/null', () => {
     const confined = backend.confine(['/bin/echo', '-n', 'hi'], readOnly);
 
     expect(confined.argv).toEqual([
@@ -74,6 +74,9 @@ describe('exec/backends/bwrap 包装形态', () => {
       '--ro-bind',
       '/',
       '/',
+      '--dev-bind',
+      '/dev/null',
+      '/dev/null',
       // 固定语言环境走 bwrap 原生的 --setenv（design D6.1）：不注入的话，
       // 中文系统上载荷的 `Read-only file system` 会变成中文，拒绝判定整体失效。
       '--setenv',
@@ -98,6 +101,9 @@ describe('exec/backends/bwrap 包装形态', () => {
       '--ro-bind',
       '/',
       '/',
+      '--dev-bind',
+      '/dev/null',
+      '/dev/null',
       '--bind',
       '/ws/files',
       '/ws/files',

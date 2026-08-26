@@ -13,6 +13,7 @@ import type { buildPayload } from './slash.js';
 import type { TranscriptState } from './transcript-model.js';
 import type { DormantSkillsPort } from './use-dormant-skills.js';
 import type { DiagnosticsPort } from './use-observability.js';
+import type { MemoryPort } from './use-memory.js';
 import type { TeamPicker } from './use-team-picker.js';
 import type { SummonPort } from './use-summon.js';
 import type { SummonRef } from './summon-catalog.js';
@@ -83,6 +84,8 @@ export interface ShellProps {
   actions?: HostActions | undefined;
   /** 统计、自检、inspect 与失败清单。**不给即设置里那两格不出现**。 */
   diagnostics?: DiagnosticsPort | undefined;
+  /** 用户级与当前工作区的长期记忆。没连上宿主时不给，设置入口随之隐藏。 */
+  memory?: MemoryPort | undefined;
   lastError: string;
   /** 输入框旁边那条失败提示的全部入参（含码与「强制接管」）。见 `submitErrorOf`。 */
   submitError?: SubmitErrorProps | undefined;

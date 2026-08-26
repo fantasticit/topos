@@ -199,14 +199,16 @@ describe('daemon stop', () => {
   it('把终止信号发给记录里那个进程号，等它真的没了才报成功', async () => {
     const home = await tempHome();
     await writeEndpoint(home);
-    const { deps, io, terminated, living } = harness(home, {
+    const terminated: number[] = [];
+    let signaled = false;
+    const { deps, io } = harness(home, {
+      alive: () => !signaled,
       terminate: (pid) => {
         terminated.push(pid);
+        signaled = true;
         return 'sent';
       },
     });
-    // 收到信号之后它才慢慢收场：下一次探测才判它没了。
-    setTimeout(() => living.clear(), 20);
 
     const code = await daemonCommand('stop', deps);
 

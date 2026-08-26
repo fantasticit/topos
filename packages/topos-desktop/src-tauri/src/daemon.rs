@@ -154,8 +154,8 @@ pub struct LauncherIdentity {
   pub size: u64,
 }
 
-/// 记录里那份入口身份。**三样缺一样就当没有**——半份身份比没有更危险（见
-/// {@link same_launcher} 里"说不出就别动它"那条）。
+/// 记录里那份入口身份。**三样缺一样就当没有**——半份身份不能拿来和当前入口比较；
+/// 打包壳随后会把缺少有效身份的实例视为尚未支持这份记录的旧版。
 pub fn endpoint_launcher(raw: Option<&str>) -> Option<LauncherIdentity> {
   let parsed = serde_json::from_str::<EndpointFile>(raw?).ok()?;
   let file = parsed.launcher?;
@@ -190,10 +190,11 @@ fn same_path(left: &Path, right: &Path) -> bool {
 /**
  * **跑着的那个后台服务，是不是本次这一份起的。**
  *
- * ## 三种"说不出"一律判成"是"
+ * ## 只有壳说不出时才保守判成“是”
  *
- * 记录里没有这一栏（上一版后台服务写的）、壳自己说不出要执行哪一份（开发期走 PATH
- * 上的 `topos-host`，`Launcher.leading` 是空的）、那份入口 stat 不到——三种情形下
+ * 记录里没有这一栏，而壳自己拿得到入口时，说明后台服务来自尚未记录入口身份的旧版；
+ * **必须换掉它**，否则新界面会继续连旧协议。壳自己说不出要执行哪一份（开发期走 PATH
+ * 上的 `topos-host`，`Launcher.leading` 是空的），或者那份入口 stat 不到时，仍然
  * **不动它**。
  *
  * 方向是刻意的：判错成"不是同一份"会去停一个正在跑定时任务的后台服务，而判错成
@@ -205,8 +206,11 @@ fn same_path(left: &Path, right: &Path) -> bool {
  * **这里不假装判据是完备的。**
  */
 pub fn same_launcher(recorded: Option<&LauncherIdentity>, entry: Option<&Path>) -> bool {
-  let (Some(recorded), Some(entry)) = (recorded, entry) else {
+  let Some(entry) = entry else {
     return true;
+  };
+  let Some(recorded) = recorded else {
+    return false;
   };
   let Ok(meta) = std::fs::metadata(entry) else {
     return true;
@@ -1043,11 +1047,13 @@ mod tests {
     assert_eq!(endpoint_launcher(Some(raw)), None);
   }
 
+  /// 旧版后台服务还不会写 `launcher`。壳自己已经知道要启动哪一份时，这不是
+  /// “无法判断”，而是一个明确的跨版本迁移信号；继续复用会让新界面连到旧协议。
   #[test]
-  fn 记录说不出入口时不动那个后台服务() {
+  fn 记录没有入口但壳有入口时判成旧版本() {
     let entry = temp_entry("说不出", "// 入口\n");
 
-    assert!(same_launcher(None, Some(entry.as_path())));
+    assert!(!same_launcher(None, Some(entry.as_path())));
 
     std::fs::remove_file(&entry).ok();
   }

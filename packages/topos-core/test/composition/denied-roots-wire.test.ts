@@ -21,6 +21,7 @@ import {
   openWorkspaceContext,
 } from '@/composition/index';
 import { createToolSuite } from '@/composition/tools';
+import { resolveRealPath } from '@/scope/paths';
 import { homeEscapePaths, runtimeCriticalPaths } from '@/scope/runtime-access';
 
 import { dropHome, makeHome } from './support';
@@ -42,12 +43,17 @@ async function fixture(label: string) {
   const runtime = createProcessContext({ home });
   const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
   const session = openSessionContext(workspace, { sessionId: 's1' });
-  return { home, homedir: runtime.homedir, run: beginRun(session, { runId: 'r1' }) };
+  return {
+    home,
+    homedir: runtime.homedir,
+    resolver: runtime.pathResolver,
+    run: beginRun(session, { runId: 'r1' }),
+  };
 }
 
 describe('运行时禁区接到了组合根', () => {
   it('宿主一个字没说，策略里也已经挖好了那几个洞', async () => {
-    const { home, homedir, run } = await fixture('denied-roots-default');
+    const { home, homedir, resolver, run } = await fixture('denied-roots-default');
     try {
       const suite = createToolSuite(run, {
         deploymentMode: 'workspace-write',
@@ -66,9 +72,10 @@ describe('运行时禁区接到了组合根', () => {
        * 两个根不是一回事（`process.ts` 明写 `home` 与 `homedir` 不同），所以这里
        * 分开取、合起来比——只比其中一份的话，另一份整个漏掉也是绿的。
        */
-      expect([...denied].sort()).toEqual(
-        [...runtimeCriticalPaths(home), ...homeEscapePaths(homedir)].sort(),
-      );
+      const expected = [...runtimeCriticalPaths(home), ...homeEscapePaths(homedir)]
+        .map((root) => resolveRealPath(root, resolver))
+        .sort();
+      expect([...denied].sort()).toEqual(expected);
     } finally {
       run.dispose();
     }

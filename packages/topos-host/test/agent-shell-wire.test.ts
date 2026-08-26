@@ -16,13 +16,30 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AGENT_SHELL_ENV } from '@topos/core/deploy';
-import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import type {
+  ConfinedArgv,
+  ModelStreamChunk,
+  ModelTransport,
+  SandboxSeam,
+  TransportRequest,
+} from '@topos/core';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
 const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
 const MARKER = 'SHELL-WIRED-8f21';
+
+/** 本用例只验 shell 接线；透传接缝避免把主机沙箱与临时数据根形态混进判据。 */
+const passthrough: SandboxSeam = {
+  confine: (argv): ConfinedArgv => ({
+    backend: 'test-passthrough',
+    argv: [...argv],
+    enforcement: 'full',
+    denialSignatures: [],
+    runnerFailureRules: [],
+  }),
+};
 
 let scriptDir: string | undefined;
 
@@ -96,7 +113,7 @@ async function transcriptOf(env: Readonly<Record<string, string | undefined>>): 
       await settled;
       return seen.map((envelope) => JSON.stringify(envelope)).join('');
     },
-    { transport: bashThenStopTransport(), env },
+    { transport: bashThenStopTransport(), env, sandbox: passthrough },
   );
 }
 

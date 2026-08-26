@@ -601,15 +601,25 @@ describe('铺进 sidecar 的包与要构建的包是同一份清单', () => {
     const built: string[] = [];
     prepareBundle(hostTriple(), (name, _command, args) => {
       void name;
-      const at = args.indexOf('--filter');
-      if (at >= 0) {
-        built.push(args[at + 1] ?? '');
+      for (let at = 0; at < args.length; at += 1) {
+        if (args[at] === '--filter') {
+          built.push(args[at + 1] ?? '');
+        }
       }
     });
 
     for (const one of SIDECAR_PACKAGES) {
       expect(built).toContain(one.name);
     }
+  });
+
+  it('sidecar 包树交给 pnpm 递归构建，由 workspace 拓扑决定先后', () => {
+    const invocations: string[][] = [];
+    prepareBundle(hostTriple(), (_name, _command, args) => {
+      invocations.push([...args]);
+    });
+
+    expect(invocations[0]).toContain('--recursive');
   });
 
   it('界面那一份也得构建——它不进 sidecar，但 `frontendDist` 指着它', () => {
