@@ -2,11 +2,20 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 const ZERO_OID = /^0+$/;
 const FULL_SUITE_FILES = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
 const NON_TEST_WORKSPACE_DEV_DEPENDENCIES = new Set(['eslint-plugin-topos']);
+const DESKTOP_MANIFEST = 'packages/topos-desktop/package.json';
+const PORTABLE_DESKTOP_FILES = new Set([
+  DESKTOP_MANIFEST,
+  'packages/topos-desktop/scripts/package-portable.mjs',
+  'packages/topos-desktop/scripts/portable-cache.mjs',
+  'packages/topos-desktop/scripts/portable-package.mjs',
+  'packages/topos-desktop/test/package-portable.test.ts',
+]);
 const IMPLICIT_RUNTIME_DEPENDENCIES = new Map([
   // 桌面测试会先打包界面与 host；这条构建依赖目前没有写进 package.json。
   ['topos-desktop', ['@topos/app', '@topos/host']],
@@ -87,6 +96,28 @@ function testDependentsOf(runtimeAffected, workspaces) {
   );
 }
 
+function isSourceAuditFile(file, workspace) {
+  const relative = normalized(file).slice(workspace.directory.length + 1);
+  return relative.startsWith('src/') && /\.tsx?$/u.test(relative);
+}
+
+function sourceAuditDependentsOf(files, workspaces) {
+  const changedSources = new Set();
+  for (const file of files) {
+    const owner = ownerOf(file, workspaces);
+    if (owner && isSourceAuditFile(file, owner)) {
+      changedSources.add(owner.name);
+    }
+  }
+  return new Set(
+    workspaces
+      .filter(({ sourceAuditDependencies = [] }) =>
+        sourceAuditDependencies.some((name) => changedSources.has(name)),
+      )
+      .map(({ name }) => name),
+  );
+}
+
 /** 根据精确文件清单计算应运行用例的工作区；产线改动会扩散到运行时反向依赖。 */
 export function affectedWorkspaceNames(files, workspaces) {
   const paths = files.map(normalized);
@@ -114,7 +145,8 @@ export function affectedWorkspaceNames(files, workspaces) {
   }
   const runtimeAffected = reverseDependentsOf(production, workspaces);
   const testAffected = testDependentsOf(runtimeAffected, workspaces);
-  return sorted(new Set([...direct, ...runtimeAffected, ...testAffected]));
+  const sourceAuditAffected = sourceAuditDependentsOf(paths, workspaces);
+  return sorted(new Set([...direct, ...runtimeAffected, ...testAffected, ...sourceAuditAffected]));
 }
 
 /** 把有覆盖率棘轮的包与仅有普通测试的工具包分开。 */
@@ -134,6 +166,47 @@ export function testPlansFor(names, workspaces) {
     ...(plain.length > 0
       ? [{ script: 'test', packages: sorted(plain.map(({ name }) => name)) }]
       : []),
+  ];
+}
+
+function manifestWithoutPortableScripts(text) {
+  const manifest = JSON.parse(text);
+  const scripts = { ...(manifest.scripts ?? {}) };
+  delete scripts['package:portable'];
+  delete scripts['test:portable'];
+  return { ...manifest, scripts };
+}
+
+export function onlyPortableManifestScriptsChanged(before, after) {
+  return isDeepStrictEqual(
+    manifestWithoutPortableScripts(before),
+    manifestWithoutPortableScripts(after),
+  );
+}
+
+function isPortablePackagingScope(files, workspaces, portableManifestOnly) {
+  const paths = files.map(normalized);
+  const desktopFiles = paths.filter((file) => file.startsWith('packages/topos-desktop/'));
+  const otherFiles = paths.filter((file) => !PORTABLE_DESKTOP_FILES.has(file));
+  return (
+    portableManifestOnly &&
+    desktopFiles.length > 0 &&
+    desktopFiles.every((file) => PORTABLE_DESKTOP_FILES.has(file)) &&
+    !affectedWorkspaceNames(otherFiles, workspaces).includes('topos-desktop')
+  );
+}
+
+export function testPlansForChanges(files, names, workspaces, portableManifestOnly) {
+  const selected = new Set(names);
+  const portable =
+    selected.has('topos-desktop') &&
+    isPortablePackagingScope(files, workspaces, portableManifestOnly);
+  if (portable) {
+    selected.delete('topos-desktop');
+  }
+  return [
+    ...testPlansFor([...selected], workspaces),
+    ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
   ];
 }
 
@@ -215,12 +288,10 @@ export function loadWorkspacePackages(repoRoot) {
       name: manifest.name,
       directory: normalized(path.relative(repoRoot, directory)),
       runtimeDependencies: sorted(new Set([...Object.keys(declared), ...implicit])),
-      testDependencies: sorted(
-        new Set([
-          ...declaredTestDependencies,
-          ...sourceAuditDependencies(manifest.name, workspaceNames, packageSourceNames),
-        ]),
+      sourceAuditDependencies: sorted(
+        sourceAuditDependencies(manifest.name, workspaceNames, packageSourceNames),
       ),
+      testDependencies: sorted(declaredTestDependencies),
       scripts: Object.keys(manifest.scripts ?? {}),
     };
   });
@@ -258,35 +329,48 @@ function baseForNewBranch(repoRoot, remoteName, localSha) {
   return null;
 }
 
+function baseForUpdate(repoRoot, remoteName, update) {
+  if (ZERO_OID.test(update.remoteSha)) {
+    return baseForNewBranch(repoRoot, remoteName, update.localSha);
+  }
+  const remoteKnown = git(repoRoot, ['cat-file', '-e', `${update.remoteSha}^{commit}`], true);
+  if (remoteKnown === null) {
+    throw new Error(`远端基线不在本地对象库；请先执行 git fetch ${remoteName} 后重试。`);
+  }
+  return update.remoteSha;
+}
+
 /** 精确读取本次 push 的提交差异；新分支以远端默认分支的 merge-base 为基线。 */
 export function changedFilesForPush(updates, repoRoot, remoteName) {
   const files = new Set();
   for (const update of updates) {
-    let output;
-    if (ZERO_OID.test(update.remoteSha)) {
-      const base = baseForNewBranch(repoRoot, remoteName, update.localSha);
-      output = base
-        ? git(repoRoot, ['diff', '--name-only', '-z', base, update.localSha, '--'])
-        : git(repoRoot, ['ls-tree', '-r', '--name-only', '-z', update.localSha]);
-    } else {
-      const remoteKnown = git(repoRoot, ['cat-file', '-e', `${update.remoteSha}^{commit}`], true);
-      if (remoteKnown === null) {
-        throw new Error(`远端基线不在本地对象库；请先执行 git fetch ${remoteName} 后重试。`);
-      }
-      output = git(repoRoot, [
-        'diff',
-        '--name-only',
-        '-z',
-        update.remoteSha,
-        update.localSha,
-        '--',
-      ]);
-    }
+    const base = baseForUpdate(repoRoot, remoteName, update);
+    const output = base
+      ? git(repoRoot, ['diff', '--name-only', '-z', base, update.localSha, '--'])
+      : git(repoRoot, ['ls-tree', '-r', '--name-only', '-z', update.localSha]);
     for (const file of nulSeparated(output)) {
       files.add(file);
     }
   }
   return sorted(files);
+}
+
+function portableManifestOnlyForPush(files, updates, repoRoot, remoteName) {
+  if (!files.includes(DESKTOP_MANIFEST)) {
+    return true;
+  }
+  for (const update of updates) {
+    const base = baseForUpdate(repoRoot, remoteName, update);
+    if (!base) {
+      return false;
+    }
+    const before = git(repoRoot, ['show', `${base}:${DESKTOP_MANIFEST}`], true);
+    const after = git(repoRoot, ['show', `${update.localSha}:${DESKTOP_MANIFEST}`], true);
+    if (before === null || after === null || !onlyPortableManifestScriptsChanged(before, after)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function validatePushContext(updates, repoRoot) {
@@ -332,7 +416,8 @@ export function runAffectedTestsForPush(
   const files = changedFilesForPush(updates, repoRoot, remoteName);
   const workspaces = loadWorkspacePackages(repoRoot);
   const affected = affectedWorkspaceNames(files, workspaces);
-  const plans = testPlansFor(affected, workspaces);
+  const portableManifestOnly = portableManifestOnlyForPush(files, updates, repoRoot, remoteName);
+  const plans = testPlansForChanges(files, affected, workspaces, portableManifestOnly);
   if (plans.length === 0) {
     validatePushContext(updates, repoRoot);
     write('本次推送未涉及工作区用例，跳过测试。\n');

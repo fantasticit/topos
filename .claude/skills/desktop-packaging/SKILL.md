@@ -99,6 +99,43 @@ Windows 上的 `topos-desktop.exe` **不是自包含的**，所以绿色版是�
 
 打完压成 zip，并在里面放一份说明——用户第一眼要知道"别把 exe 单独拷走"。
 
+### 固定入口与输出目录
+
+门禁通过后，Windows x64 免安装版统一从仓库根目录执行：
+
+```bash
+pnpm --filter topos-desktop package:portable
+```
+
+产物固定落在：
+
+```text
+packages/topos-desktop/src-tauri/target/portable/象外-<版本>-windows-x64-portable.zip
+```
+
+脚本会计算源码与 Release 产物的内容指纹；两边都没变时复用现有 Release，只重新生成
+并校验 ZIP。需要排除缓存因素时执行 `pnpm --filter topos-desktop package:portable --rebuild`。
+归档阶段用硬链接与
+目录联接形成临时布局，再由 Windows 自带的 `tar.exe` 直接跟随联接写 ZIP，不复制整棵
+`sidecar/`，也不使用处理大量小文件很慢的 `Compress-Archive`。
+
+Release 与 Cargo 编译缓存不放在当前 worktree，而是放在 `git rev-parse --git-common-dir`
+返回目录下的 `topos-cache/portable/`。同一 clone 的所有 worktree 因而共享缓存；Release
+条目按「源码指纹 + 构建配方/工具链指纹」隔离，生产源码未变时新 worktree 可直接复用。
+最终 ZIP 仍只写到上面的当前 worktree 固定输出目录。整个打包过程持有共享目录锁，多个
+worktree 同时请求时串行执行，异常退出遗留的死进程锁会在下一次请求时回收。
+源码与配方指纹必须在取得这把锁后计算；共享 Release 发布前还要复核源码指纹，构建期间
+源码发生变化时拒绝发布。配方指纹必须覆盖会改变 Rust/Cargo/MSVC 产物的环境变量，但
+不能纳入含 worktree 绝对路径且只影响命令查找的 `PATH`，否则同一 clone 无法共享缓存。
+
+共享缓存不能消除真正必须发生的构建：首次 clone、生产源码变化、工具链/目标 Node/构建
+配方变化，或显式传入 `--rebuild` 时仍会构建；区别是这些构建共享同一份 Cargo target，
+不会因为换了 worktree 就从零编译全部 Rust 依赖。
+
+两个命令都会检查主程序、Node 宿主与 koffi 原生模块确实是 Windows x64 PE，并从 ZIP
+中抽取关键文件复验目录结构和二进制格式。这个缓存只省掉内容完全相同的 Release 重建，
+不代替本节开头的全仓门禁；同一份源码的门禁证据可以复用，源码发生变化后必须重新跑。
+
 ## 四、产物校验（每次都做）
 
 交叉编译最容易安静出错的地方就是**把宿主平台的料装进了目标平台的包**。包打得出来、装得上，只是 sidecar 起不来，界面永远停在"连接中"。
