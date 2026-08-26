@@ -229,6 +229,15 @@ describe('推送涉及的测试范围', () => {
     ).toContain('@topos/app');
   });
 
+  test('CLI 源码变化会运行直接读取 CLI 源码的界面审计测试', () => {
+    expect(
+      affectedWorkspaceNames(
+        ['packages/topos-cli/src/commands/plugin-trust.ts'],
+        repositoryWorkspaces(),
+      ),
+    ).toContain('@topos/app');
+  });
+
   test('无 scope 的桌面源码变化仍会运行按 packages 源码树扫描的审计测试', () => {
     const affected = affectedWorkspaceNames(
       ['packages/topos-desktop/src/invoke-allowlist.ts'],
@@ -262,6 +271,15 @@ describe('推送涉及的测试范围', () => {
 });
 
 describe('pre-push 输入', () => {
+  test('Husky 生产入口把远端参数与 stdin 交给受影响测试脚本', () => {
+    const commands = readFileSync(path.join(repoRoot, '.husky/pre-push'), 'utf8')
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'));
+
+    expect(commands).toEqual(['node tools/affected-tests.mjs "$@"']);
+  });
+
   test('脚本入口接入完整选择流程', () => {
     const output = execFileSync(
       process.execPath,
