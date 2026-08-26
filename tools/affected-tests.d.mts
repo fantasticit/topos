@@ -1,6 +1,7 @@
 export interface WorkspacePackage {
   readonly name: string;
   readonly directory: string;
+  readonly absoluteDirectory?: string;
   readonly runtimeDependencies: readonly string[];
   readonly testDependencies: readonly string[];
   readonly sourceAuditDependencies?: readonly string[];
@@ -15,7 +16,8 @@ export interface PushUpdate {
 }
 
 export interface TestPlan {
-  readonly script: 'build' | 'test' | 'test:coverage' | 'test:portable' | 'test:audit';
+  readonly script:
+    'build' | 'test' | 'test:coverage' | 'test:portable' | 'test:audit' | 'test:files';
   readonly packages: string[];
   readonly tests?: string[];
 }

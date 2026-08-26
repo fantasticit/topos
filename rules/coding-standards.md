@@ -131,15 +131,15 @@ ESLint 一层涵盖三组规则：代码风格 11 条 + 圈复杂度 / 行数（
 `topos/no-placeholder-domain` 与脚本 `tools/check-no-placeholder.mjs` 双重落地。共享校验脚本
 `tools/verify-files.mjs` 封装这些，各层都调用它或等价命令：
 
-| 层             | 触发                               | 机制                                                                                                                                           | 覆盖                             |
-| -------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| Git 提交       | `git commit`                       | `.husky/pre-commit` → `lint-staged`（`eslint --fix` + `prettier --write` + `check-no-placeholder`，仅暂存文件）                                | **所有人，工具无关（最终防线）** |
-| Claude Code    | 每次 Edit/Write 后                 | `PostToolUse` hook 跑 `tools/verify-hook.mjs`（从负载取被编辑文件，**仅校验该文件**再委托 `verify-files.mjs`），失败 `exit 2` 把错误回灌给模型 | Claude                           |
-| Claude Code    | 每次 Bash 执行前                   | `PreToolUse` hook 跑 `tools/guard-git-branch.mjs`，拦截「在 main 上 commit / push」（`ALLOW_MAIN_GIT=1` 放行），`exit 2` 回灌原因              | Claude                           |
-| Codex          | 每次 Bash 执行前                   | `.codex/hooks.json` 复用 `guard-git-branch.mjs` 与 `guard-push-review.mjs`                                                                     | Codex                            |
-| Codex          | 每次 apply_patch / Edit / Write 后 | `.codex/hooks.json` 的 `PostToolUse` 跑 `tools/verify-hook.mjs`                                                                                | Codex                            |
-| 覆盖率（本地） | `git push`                         | `.husky/pre-push` 以 pnpm 实际工作区为准，运行所属包、运行时反向依赖与跨包审计测试；全局依赖或包清单变化才跑全量，低于包内棘轮即阻断 push      | 所有人                           |
-| 人工           | 随时                               | `pnpm verify`（改动文件）/ `pnpm lint` / `pnpm check:no-placeholder`                                                                           | 所有人                           |
+| 层               | 触发                               | 机制                                                                                                                                                       | 覆盖                             |
+| ---------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Git 提交         | `git commit`                       | `.husky/pre-commit` → `lint-staged`（`eslint --fix` + `prettier --write` + `check-no-placeholder`，仅暂存文件）                                            | **所有人，工具无关（最终防线）** |
+| Claude Code      | 每次 Edit/Write 后                 | `PostToolUse` hook 跑 `tools/verify-hook.mjs`（从负载取被编辑文件，**仅校验该文件**再委托 `verify-files.mjs`），失败 `exit 2` 把错误回灌给模型             | Claude                           |
+| Claude Code      | 每次 Bash 执行前                   | `PreToolUse` hook 跑 `tools/guard-git-branch.mjs`，拦截「在 main 上 commit / push」（`ALLOW_MAIN_GIT=1` 放行），`exit 2` 回灌原因                          | Claude                           |
+| Codex            | 每次 Bash 执行前                   | `.codex/hooks.json` 复用 `guard-git-branch.mjs` 与 `guard-push-review.mjs`                                                                                 | Codex                            |
+| Codex            | 每次 apply_patch / Edit / Write 后 | `.codex/hooks.json` 的 `PostToolUse` 跑 `tools/verify-hook.mjs`                                                                                            | Codex                            |
+| 回归门禁（本地） | `git push`                         | `.husky/pre-push` 只对显式登记的文件运行映射用例；其余改动保留所属包脚本与覆盖率棘轮。产线专项仍补生产构建、运行时反向依赖和跨包审计；全局依赖变化才跑全仓 | 所有人                           |
+| 人工             | 随时                               | `pnpm verify`（改动文件）/ `pnpm lint` / `pnpm check:no-placeholder`                                                                                       | 所有人                           |
 
 **尚未落地的一层**：CI。仓库独立之初还没有 workflow，上面那张表里**没有任何一行在服务器上跑**——
 `pre-commit` 与 `pre-push` 是本地钩子，绕过它们只要一个 `--no-verify`。补 CI 之前，这些门禁的

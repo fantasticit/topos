@@ -4,25 +4,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import {
+  baseForUpdate,
+  changedFilesForPush,
+  git,
+  parsePushUpdates,
+  pushContextProblem,
+  validatePushContext,
+  withoutGitRepositoryEnvironment,
+} from './affected-push-git.mjs';
 
-const ZERO_OID = /^0+$/;
-const GIT_REPOSITORY_ENVIRONMENT = [
-  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
-  'GIT_CONFIG',
-  'GIT_CONFIG_PARAMETERS',
-  'GIT_CONFIG_COUNT',
-  'GIT_OBJECT_DIRECTORY',
-  'GIT_DIR',
-  'GIT_WORK_TREE',
-  'GIT_IMPLICIT_WORK_TREE',
-  'GIT_GRAFT_FILE',
-  'GIT_INDEX_FILE',
-  'GIT_NO_REPLACE_OBJECTS',
-  'GIT_REPLACE_REF_BASE',
-  'GIT_PREFIX',
-  'GIT_SHALLOW_FILE',
-  'GIT_COMMON_DIR',
-];
 const FULL_SUITE_FILES = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
 const NON_TEST_WORKSPACE_DEV_DEPENDENCIES = new Set(['eslint-plugin-topos']);
 const DESKTOP_MANIFEST = 'packages/topos-desktop/package.json';
@@ -61,45 +52,40 @@ const SOURCE_AUDIT_TESTS = new Map([
   ['@topos/doctor', ['test/package/single-sandbox-probe.test.ts']],
   ['topos-desktop', ['test/brand-name.test.ts', 'test/page-credentials.test.ts']],
 ]);
+const TARGETED_TESTS_BY_FILE = new Map([
+  ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
+  ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
+  ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
+  ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
+  ['packages/topos-app/src/KernelPluginRemove.tsx', ['test/kernel-plugin-revoke.test.tsx']],
+  [
+    'packages/topos-app/src/RemoveControl.tsx',
+    [
+      'test/asset-remove.test.tsx',
+      'test/kernel-plugin-revoke.test.tsx',
+      'test/summon-catalog-pane.test.tsx',
+    ],
+  ],
+  ['packages/topos-app/src/kernel-plugin-pane.module.css', ['test/kernel-plugin-revoke.test.tsx']],
+  [
+    'packages/topos-app/src/remove-control.module.css',
+    [
+      'test/asset-remove.test.tsx',
+      'test/kernel-plugin-revoke.test.tsx',
+      'test/summon-catalog-pane.test.tsx',
+    ],
+  ],
+]);
 
 const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
 
-/** 在指定目录发现 Git 仓库，不能沿用调用方 hook 指向的仓库与索引。 */
-export function withoutGitRepositoryEnvironment(environment) {
-  const clean = { ...environment };
-  for (const name of GIT_REPOSITORY_ENVIRONMENT) {
-    delete clean[name];
-  }
-  return clean;
-}
-
-/** 解析 Git pre-push 通过 stdin 传入的 ref 更新。 */
-export function parsePushUpdates(input) {
-  return input
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [localRef, localSha, remoteRef, remoteSha] = line.split(/\s+/u);
-      if (!localRef || !localSha || !remoteRef || !remoteSha) {
-        throw new Error(`无法解析 pre-push 输入：${line}`);
-      }
-      return { localRef, localSha, remoteRef, remoteSha };
-    })
-    .filter(({ localSha }) => !ZERO_OID.test(localSha));
-}
-
-/** 当前工作树必须与所有待推 ref 指向同一提交，否则测试结果不能证明待推内容。 */
-export function pushContextProblem(localCommits, headSha, worktreeStatus) {
-  if (localCommits.some((sha) => sha !== headSha)) {
-    return '待推送 ref 未全部指向当前 HEAD；请检出对应提交后分别推送。';
-  }
-  if (worktreeStatus.trim()) {
-    return '工作树包含未提交改动；请提交或暂存到别处后再推送。';
-  }
-  return null;
-}
+export {
+  changedFilesForPush,
+  parsePushUpdates,
+  pushContextProblem,
+  withoutGitRepositoryEnvironment,
+};
 
 function ownerOf(file, workspaces) {
   const target = normalized(file);
@@ -110,7 +96,19 @@ function ownerOf(file, workspaces) {
 
 function isTestFile(file, workspace) {
   const relative = normalized(file).slice(workspace.directory.length + 1);
-  return relative.startsWith('test/');
+  return relative.startsWith('test/') || /\.(?:test|spec)\.tsx?$/u.test(relative);
+}
+
+function targetedTestsForFile(file, workspace) {
+  const target = normalized(file);
+  const configured = TARGETED_TESTS_BY_FILE.get(target);
+  if (configured && workspace.absoluteDirectory && isTestFile(target, workspace)) {
+    const relative = target.slice(workspace.directory.length + 1);
+    if (!existsSync(path.join(workspace.absoluteDirectory, relative))) {
+      return [];
+    }
+  }
+  return configured ?? [];
 }
 
 function isDocumentationFile(file, workspace) {
@@ -136,6 +134,18 @@ function reverseDependentsOf(seedNames, workspaces) {
     }
   }
   return affected;
+}
+
+function runtimeDependentNames(seedNames, workspaces) {
+  const dependents = new Set();
+  for (const seed of seedNames) {
+    const affected = reverseDependentsOf([seed], workspaces);
+    affected.delete(seed);
+    for (const name of affected) {
+      dependents.add(name);
+    }
+  }
+  return dependents;
 }
 
 function testDependentsOf(runtimeAffected, workspaces) {
@@ -180,6 +190,7 @@ function fullTestWorkspaceNames(files, workspaces) {
 
   const direct = new Set();
   const production = new Set();
+  const targeted = new Set();
   for (const file of paths) {
     const owner = ownerOf(file, workspaces);
     if (!owner) {
@@ -191,22 +202,44 @@ function fullTestWorkspaceNames(files, workspaces) {
     if (isDocumentationFile(file, owner)) {
       continue;
     }
-    direct.add(owner.name);
+    if (targetedTestsForFile(file, owner).length > 0) {
+      targeted.add(owner.name);
+    } else {
+      direct.add(owner.name);
+    }
     if (!isTestFile(file, owner)) {
       production.add(owner.name);
     }
   }
   const runtimeAffected = reverseDependentsOf(production, workspaces);
+  const runtimeDependents = runtimeDependentNames(production, workspaces);
+  for (const name of targeted) {
+    if (!direct.has(name) && !runtimeDependents.has(name)) {
+      runtimeAffected.delete(name);
+    }
+  }
   const testAffected = testDependentsOf(runtimeAffected, workspaces);
   return sorted(new Set([...direct, ...runtimeAffected, ...testAffected]));
+}
+
+function targetedWorkspaceNames(files, workspaces) {
+  const affected = new Set();
+  for (const file of files.map(normalized)) {
+    const owner = ownerOf(file, workspaces);
+    if (owner && targetedTestsForFile(file, owner).length > 0) {
+      affected.add(owner.name);
+    }
+  }
+  return affected;
 }
 
 /** 根据精确文件清单计算应运行用例的工作区；产线改动会扩散到运行时反向依赖。 */
 export function affectedWorkspaceNames(files, workspaces) {
   const paths = files.map(normalized);
   const fullTestAffected = fullTestWorkspaceNames(paths, workspaces);
+  const targetedAffected = targetedWorkspaceNames(paths, workspaces);
   const sourceAuditAffected = sourceAuditDependentsOf(paths, workspaces);
-  return sorted(new Set([...fullTestAffected, ...sourceAuditAffected]));
+  return sorted(new Set([...fullTestAffected, ...targetedAffected, ...sourceAuditAffected]));
 }
 
 /** 把有覆盖率棘轮的包与仅有普通测试的工具包分开。 */
@@ -246,6 +279,30 @@ function productionBuildPlansForChanges(files, workspaces) {
   return changed.size > 0 ? [{ script: 'build', packages: sorted(changed) }] : [];
 }
 
+function targetedTestPlansForChanges(files, workspaces, fullTestAffected) {
+  const testsByWorkspace = new Map();
+  for (const file of files.map(normalized)) {
+    const owner = ownerOf(file, workspaces);
+    if (!owner || fullTestAffected.has(owner.name)) {
+      continue;
+    }
+    const tests = targetedTestsForFile(file, owner);
+    if (tests.length === 0) {
+      continue;
+    }
+    const selected = testsByWorkspace.get(owner.name) ?? new Set();
+    for (const test of tests) {
+      selected.add(test);
+    }
+    testsByWorkspace.set(owner.name, selected);
+  }
+  return sorted(testsByWorkspace.keys()).map((name) => ({
+    script: 'test:files',
+    packages: [name],
+    tests: sorted(testsByWorkspace.get(name)),
+  }));
+}
+
 function manifestWithoutPortableScripts(text) {
   const manifest = JSON.parse(text);
   const scripts = { ...(manifest.scripts ?? {}) };
@@ -281,7 +338,12 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
       sourceAuditAffected.has(name) && !fullTestAffected.has(name) && SOURCE_AUDIT_TESTS.has(name),
   );
   const auditOnlySet = new Set(auditOnly);
-  const selected = new Set(names.filter((name) => !auditOnlySet.has(name)));
+  const targetedOnly = targetedWorkspaceNames(files, workspaces);
+  const selected = new Set(
+    names.filter(
+      (name) => !auditOnlySet.has(name) && (!targetedOnly.has(name) || fullTestAffected.has(name)),
+    ),
+  );
   const portable =
     selected.has('topos-desktop') &&
     isPortablePackagingScope(files, workspaces, portableManifestOnly);
@@ -292,6 +354,7 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
     ...productionBuildPlansForChanges(files, workspaces),
     ...testPlansFor([...selected], workspaces),
     ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
+    ...targetedTestPlansForChanges(files, workspaces, fullTestAffected),
     ...auditOnly.map((name) => ({
       script: 'test:audit',
       packages: [name],
@@ -381,6 +444,7 @@ export function loadWorkspacePackages(repoRoot) {
     return {
       name: manifest.name,
       directory: normalized(path.relative(repoRoot, directory)),
+      absoluteDirectory: directory,
       runtimeDependencies: sorted(new Set([...Object.keys(declared), ...implicit])),
       sourceAuditDependencies: sorted(
         sourceAuditDependencies(manifest.name, workspaceNames, packageSourceNames),
@@ -389,68 +453,6 @@ export function loadWorkspacePackages(repoRoot) {
       scripts: Object.keys(manifest.scripts ?? {}),
     };
   });
-}
-
-function git(repoRoot, args, allowFailure = false) {
-  const result = spawnSync('git', args, {
-    cwd: repoRoot,
-    encoding: 'utf8',
-    env: withoutGitRepositoryEnvironment(process.env),
-  });
-  if (result.status !== 0 && !allowFailure) {
-    throw new Error(result.stderr.trim() || `git ${args.join(' ')} 执行失败`);
-  }
-  return result.status === 0 ? result.stdout : null;
-}
-
-function nulSeparated(output) {
-  return output.split('\0').filter(Boolean).map(normalized);
-}
-
-function baseForNewBranch(repoRoot, remoteName, localSha) {
-  const remoteHead = git(
-    repoRoot,
-    ['symbolic-ref', '--quiet', `refs/remotes/${remoteName}/HEAD`],
-    true,
-  )?.trim();
-  const candidates = [
-    remoteHead,
-    `refs/remotes/${remoteName}/main`,
-    `refs/remotes/${remoteName}/master`,
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    const base = git(repoRoot, ['merge-base', localSha, candidate], true)?.trim();
-    if (base) {
-      return base;
-    }
-  }
-  return null;
-}
-
-function baseForUpdate(repoRoot, remoteName, update) {
-  if (ZERO_OID.test(update.remoteSha)) {
-    return baseForNewBranch(repoRoot, remoteName, update.localSha);
-  }
-  const remoteKnown = git(repoRoot, ['cat-file', '-e', `${update.remoteSha}^{commit}`], true);
-  if (remoteKnown === null) {
-    throw new Error(`远端基线不在本地对象库；请先执行 git fetch ${remoteName} 后重试。`);
-  }
-  return update.remoteSha;
-}
-
-/** 精确读取本次 push 的提交差异；新分支以远端默认分支的 merge-base 为基线。 */
-export function changedFilesForPush(updates, repoRoot, remoteName) {
-  const files = new Set();
-  for (const update of updates) {
-    const base = baseForUpdate(repoRoot, remoteName, update);
-    const output = base
-      ? git(repoRoot, ['diff', '--name-only', '-z', base, update.localSha, '--'])
-      : git(repoRoot, ['ls-tree', '-r', '--name-only', '-z', update.localSha]);
-    for (const file of nulSeparated(output)) {
-      files.add(file);
-    }
-  }
-  return sorted(files);
 }
 
 function portableManifestOnlyForPush(files, updates, repoRoot, remoteName) {
@@ -471,26 +473,11 @@ function portableManifestOnlyForPush(files, updates, repoRoot, remoteName) {
   return true;
 }
 
-function validatePushContext(updates, repoRoot) {
-  if (updates.length === 0) {
-    return;
-  }
-  const headSha = git(repoRoot, ['rev-parse', 'HEAD']).trim();
-  const localCommits = updates.map(({ localSha }) =>
-    git(repoRoot, ['rev-parse', `${localSha}^{commit}`]).trim(),
-  );
-  const worktreeStatus = git(repoRoot, ['status', '--porcelain', '--untracked-files=all']);
-  const problem = pushContextProblem(localCommits, headSha, worktreeStatus);
-  if (problem) {
-    throw new Error(problem);
-  }
-}
-
 export function pnpmArgsForPlan(plan) {
-  if (plan.script === 'test:audit') {
+  if (plan.script === 'test:audit' || plan.script === 'test:files') {
     const [name] = plan.packages;
     if (!name || plan.packages.length !== 1 || !plan.tests?.length) {
-      throw new Error('源码审计计划必须且只能指定一个包，并列出至少一份用例。');
+      throw new Error('精确测试计划必须且只能指定一个包，并列出至少一份用例。');
     }
     return ['--filter', name, 'exec', 'vitest', 'run', ...plan.tests];
   }
