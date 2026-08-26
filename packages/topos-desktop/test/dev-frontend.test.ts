@@ -14,7 +14,10 @@ describe('前端 dev 端口', () => {
     expect(await portListening(port)).toBe(true);
     server.close();
     await once(server, 'close');
-    expect(await portListening(port)).toBe(false);
+
+    const refused = new net.Socket();
+    queueMicrotask(() => refused.emit('error', new Error('refused')));
+    expect(await portListening(port, () => refused)).toBe(false);
   });
 });
 

@@ -105,7 +105,17 @@ describe('exec/backends · 额外可写根落进每个后端的授权表', () =>
       ...bwrap.confine(['/bin/echo'], { ...readOnly, extraWritableRoots: [STATE_DIR] }).argv,
     ];
 
-    expect(argv.slice(0, 6)).toEqual([BWRAP_EXEC_PATH, '--ro-bind', '/', '/', '--bind', STATE_DIR]);
+    expect(argv.slice(0, 9)).toEqual([
+      BWRAP_EXEC_PATH,
+      '--ro-bind',
+      '/',
+      '/',
+      '--dev-bind',
+      '/dev/null',
+      '/dev/null',
+      '--bind',
+      STATE_DIR,
+    ]);
     expect(argv).not.toContain('/ws');
     expect(argv).not.toContain('/tmp');
   });

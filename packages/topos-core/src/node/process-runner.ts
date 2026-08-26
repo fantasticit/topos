@@ -161,16 +161,28 @@ export function createNodeProcessRunner(): ProcessRunner {
          * `detachedFor` 被降级掉了，而它本来也换不来一个杀得动的进程组。
          */
         const killAll = (): void => {
+          /*
+           * 前台命令不建独立进程组；它的孙进程可能继续握着从父进程继承的管道。
+           * 直接子进程已经被杀时，若本端仍等那些管道自然关闭，`close` 会一直拖到孙进程
+           * 自己退出。终止路径不再接收后续输出，因此主动关闭本端管道，让结果按直接
+           * 子进程的真实结局及时结算。
+           */
+          const closePipes = (): void => {
+            child.stdout?.destroy();
+            child.stderr?.destroy();
+          };
           const pid = child.pid;
           if (detached && pid !== undefined) {
             try {
               process.kill(-pid, 'SIGKILL');
+              closePipes();
               return;
             } catch {
               /* 组没了或平台不支持：退回单杀。 */
             }
           }
           child.kill('SIGKILL');
+          closePipes();
         };
 
         let timedOut = false;
