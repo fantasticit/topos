@@ -7,7 +7,7 @@ import { insertRow, upsertNamed } from './transcript-rows.js';
 import { applyForeign } from './transcript-foreign.js';
 import { applyMember } from './transcript-member.js';
 import { applySubagent } from './transcript-subagent.js';
-import { applyWorkDelta, applyWorkFocus } from './transcript-work.js';
+import { applyWorkDelta, applyWorkFocus, workTitleOf } from './transcript-work.js';
 import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
 import { toolInputFieldsOf } from './tool-input.js';
@@ -167,6 +167,22 @@ export interface GuiRow {
    */
   readonly blockedKind?: string | undefined;
   /**
+   * 受阻时**去看哪个东西**（协议的 `WorkBlockedView.ref`）。
+   *
+   * 与 `blockedKind` 分开是因为它们是两个问题：那个答"为什么停着"（等依赖 / 等审批 /
+   * 等回复 / 等配额，闭集，界面据此分支），这个答"停在谁身上"（开集，一个可定位的
+   * 标识——等依赖时是被等那一项的 `id`，等回复时是那次请求的标识）。只留 `kind`
+   * 的后果是：一条「等待依赖」的项在屏幕上只是一个不动的标记，没有任何东西说得出
+   * 该去推树上的哪一项，而那正是用户此刻唯一需要知道的事。
+   *
+   * **它是内部标识，不是给人读的一句话**：界面拿它反查另一行、画依赖连线，屏幕上
+   * 露出的仍是那一行自己的标题（`rules/user-facing-copy.md`）。
+   *
+   * **缺席就是缺席**：上游没给标识时不写这个键，界面才判得出"没有可定位的对象"，
+   * 而不是拿一个空串去反查一条不存在的项。
+   */
+  readonly blockedRef?: string | undefined;
+  /**
    * 这一条提示**连着重复了几次**。只有渲染层合并出来的行才有。
    *
    * 投影层不合并：它记的是事实，"发生过三次"和"发生过一次"是两回事。合并是
@@ -231,15 +247,23 @@ export function applyFrame(state: TranscriptState, frame: ServerFrame): Transcri
   return applyFrameWith(state, frame, {});
 }
 
+/**
+ * 这一帧属于哪一轮。**只此一处**：去重键要用它，工作项树那条并行的折叠也要用它
+ * （`live-state.ts` 靠 `seenKeyOf(frameRunIdOf(frame), frame.seq)` 判"这一帧收过没有"）。
+ * 两处各抠一遍的话，其中一处哪天漏了那个 `typeof` 判断，去重就会悄悄按另一个键空间走。
+ */
+export function frameRunIdOf(frame: ServerFrame): string | undefined {
+  return typeof (frame as { runId?: unknown }).runId === 'string'
+    ? (frame as { runId: string }).runId
+    : undefined;
+}
+
 export function applyFrameWith(
   state: TranscriptState,
   frame: ServerFrame,
   context: FrameContext,
 ): TranscriptState {
-  const runId =
-    typeof (frame as { runId?: unknown }).runId === 'string'
-      ? (frame as { runId: string }).runId
-      : undefined;
+  const runId = frameRunIdOf(frame);
   /*
    * **去重按"哪一轮的第几号"，一格一帧。**
    *
@@ -596,7 +620,15 @@ function upsertTool(
   const pending = event.type === 'tool.pending';
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
   const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
-    workTitle: (id) => rows.find((row) => row.kind === 'task' && row.id === `task-${id}`)?.preview,
+    /*
+     * **回查走 `workTitleOf`，不在这里认 `task-` 一种形状。**
+     *
+     * 派给成员 / 子代理的工作项不建任务行（`transcript-work.ts` 的
+     * `REPRESENTED_BY_OWN_CARD`：同一件事只出一张卡），代表它的是成员行 / 子代理行。
+     * 只认任务行的话，那些项的 `work_update` 摘要会退回"查不到就摆标识"的兜底
+     * （`tool-input.ts` 的 `named`），屏幕上就是「wi-9f3c21 → 已完成」。
+     */
+    workTitle: (id) => workTitleOf(rows, id),
     expertName: (id) =>
       rows.find((row) => row.kind === 'subagent' && row.id === `subagent-${id}`)?.name,
   });

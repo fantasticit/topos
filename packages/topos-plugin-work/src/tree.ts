@@ -29,13 +29,15 @@
  *  4. **级联在这里、在一次操作内部完成，不外泄到写路径。** 让调用方"记得补跑那一批"的话，
  *     漏跑不会有任何地方报错，而盘上会留下一个终态项带着一群活后代的状态。
  */
+import { dependentScopeProblem, dependsProblem, widerThan } from './depends.js';
 import {
   APPROVAL_REQUIRED_CODE,
   REQUIRED_PENDING_CODE,
   approvalMissing,
   entryProblem,
-  requiredProblem,
+  settleProblem,
 } from './gates.js';
+import { findBlockedBy, resumeMove } from './resume.js';
 import {
   cascadeCancel,
   completionProblem,
@@ -52,10 +54,9 @@ import type {
   WorkItem,
   WorkOperation,
   WorkRejectionCode,
-  WorkScope,
   WorkStatus,
 } from './types.js';
-import { WORK_SCOPES, WORK_STATUSES } from './types.js';
+import { WAIVABLE_CONSTRAINTS, WORK_SCOPES, WORK_STATUSES } from './types.js';
 
 // ── 小工具 ────────────────────────────────────────────────────────────────
 
@@ -105,13 +106,6 @@ function indexOf(items: readonly WorkItem[]): Map<WorkId, WorkItem> | null {
 }
 
 // ── 校验 ──────────────────────────────────────────────────────────────────
-
-const SCOPE_RANK: Record<WorkScope, number> = { session: 0, workspace: 1 };
-
-/** 子项作用域是否比父项更宽。工作区级的项不能挂在会话级的项下面：父项随会话消失，子项不该。 */
-function widerThan(child: WorkScope, parent: WorkScope): boolean {
-  return SCOPE_RANK[child] > SCOPE_RANK[parent];
-}
 
 /**
  * 受阻原因的结构校验。**核心是那个可定位的标识不能是空的**——空标识等于没有原因，
@@ -173,8 +167,14 @@ function itemProblem(entry: WorkItem): string | undefined {
  * 它们的定义随闸门一起搬去了 `gates.ts`，但调用方一直是从本模块拿的——不变量的唯一
  * 入口在这里，码也该从这里拿。让每个调用方去认识内部的切分，等于把一次纯粹的文件拆分
  * 变成一次公开契约变更。
+ *
+ * **`entryProblem` 走同一条路，但它转出去的理由是另一条**：调度器（今天是
+ * `@topos/plugin-team` 的自动派发）要在写之前问一句「这一项此刻推得动吗」，而那个
+ * 判据必须与写路径上真正拦它的那一份**是同一个函数**。自己照着抄一份的下场
+ * `gates.ts` 的文件头已经写了：「闸门说不行、调度器说就绪」这种没人解释得清的死循环。
+ * 转出的是**判定**不是施加——落地仍然只有 `applyWorkOperation` 一条路。
  */
-export { APPROVAL_REQUIRED_CODE, REQUIRED_PENDING_CODE };
+export { APPROVAL_REQUIRED_CODE, REQUIRED_PENDING_CODE, entryProblem };
 
 // ── 环 ────────────────────────────────────────────────────────────────────
 
@@ -262,7 +262,7 @@ function createGateProblem(index: Index, entry: WorkItem): WorkApplyResult | und
   if (entry.status === 'in_progress') {
     return entryProblem(index, entry);
   }
-  return entry.status === 'done' ? requiredProblem(index, entry, '直接置为完成') : undefined;
+  return entry.status === 'done' ? settleProblem(index, entry) : undefined;
 }
 
 function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem): WorkApplyResult {
@@ -302,6 +302,12 @@ function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem):
       return reject('cycle', `把 ${entry.id} 挂在 ${entry.parentId} 下会形成环`);
     }
   }
+  // 依赖是**第二张图**，上面那一整段一行都盖不到它：`hasCycle` 沿的是 `parentId`，
+  // 而 `widerThan` 上面比的是父项。三条形状（成环 / 跨作用域方向 / 悬空）在 `depends.ts`。
+  const depends = dependsProblem(index, entry);
+  if (depends !== undefined) {
+    return depends;
+  }
   // 建项也要过这几道闸门，否则"先建一个进行中的项"就是一条绕过去的暗道。
   // 一个刚建出来的项不可能已经拿到审批，需审批的项因此只能先建成待办再走审批那条路。
   // `done` 走的是必经这一道（**只有这一道**）：直接建一个已完成的后继，
@@ -335,6 +341,11 @@ function patchOf(op: Extract<WorkOperation, { kind: 'update' }>): Partial<WorkIt
   }
   if (op.startedAt !== undefined) {
     draft.startedAt = op.startedAt;
+  }
+  // 持有者与状态**同一次落盘**：分成两次写的话，两次之间死掉的进程会留下一条
+  // 「在进行中、没有持有者」的记录，而那正是孤儿判定唯一判不出来的形状。
+  if (op.lifecycleId !== undefined) {
+    draft.lifecycleId = op.lifecycleId;
   }
   return draft as Partial<WorkItem>;
 }
@@ -377,7 +388,7 @@ function applyUpdate(
   // 给一个 legacy 的 `done` 项改个标题都会被后代挡下——而那次更新救不回任何东西。
   const entering = isTerminal(status) && !isTerminal(current.status);
   if (entering && status === 'done') {
-    const problem = requiredProblem(index, current, '直接置为完成');
+    const problem = settleProblem(index, current);
     if (problem !== undefined) {
       return problem;
     }
@@ -405,6 +416,25 @@ function commitTerminal(
       return problem;
     }
   }
+  const settled = settleWith(items, index, current, next, open);
+  // 落 `done` 的那一刻**顺带解开等着它的那些项**。挂在这里而不是挂在某个写入点上，
+  // 是因为进 `done` 的路不止一条（模型的工具面、执行体收尾、孤儿回收），而这里是它们
+  // **共同的必经之地**；挂在写入点上就等着漏掉其中一条，而漏掉的表现是"前置早完了，
+  // 后继一直等着"，没有任何地方会报错。
+  //
+  // **只有 `done` 触发**：`failed` / `cancelled` 的前置同样挡住后继（判据是"必须完成"
+  // 不是"必须收尾"，D1），它们的出路是显式豁免，不是把后继放出去。
+  return next.status === 'done' ? withDependentsResumed(settled, next.id) : settled;
+}
+
+/** 落地本身：没有活后代就是一次普通提交，有就连带级联收尾。 */
+function settleWith(
+  items: readonly WorkItem[],
+  index: Index,
+  current: WorkItem,
+  next: WorkItem,
+  open: readonly WorkItem[],
+): WorkApplyResult {
   if (open.length === 0) {
     return commit(items, current, next);
   }
@@ -441,6 +471,22 @@ function applyRescope(
         `${op.id} 降到 ${op.scope} 会让子项 ${child.id} 的 ${child.scope} 更宽`,
       );
     }
+  }
+  // 依赖那张图同样被 rescope 破坏，且同样**双向**：把依赖方提升上去会越过它的前置
+  // （会话级 A 依赖会话级 B，A 提升到工作区就成了被禁的形状），把前置降窄则让依赖它的
+  // 那些失去一个活得够久的前置。**只堵建项挡不住这两条**，而它们的失败形态是永久卡死。
+  //
+  // 整份判据一起过，不挑着过：挑着过就得在两处各维护一份"哪几条与 rescope 有关"的判断，
+  // 而那份判断错了不会有任何地方红。成环与悬空在 rescope 下恒不变（这次操作既不动依赖图
+  // 的边，也不增删项），因此那两条在这条路上等于一次复查——复查一份读回来就坏了的树，
+  // 宁可拒。
+  const depends = dependsProblem(index, { ...current, scope: op.scope });
+  if (depends !== undefined) {
+    return depends;
+  }
+  const dependents = dependentScopeProblem(index, op.id, op.scope);
+  if (dependents !== undefined) {
+    return dependents;
   }
   return commit(items, current, { ...current, scope: op.scope });
 }
@@ -489,14 +535,19 @@ function applyWaive(
   if (!isWaivable(op.constraint)) {
     return reject(
       'not-waivable',
-      `${String(op.constraint)} 不在可豁免的约束里（只有 required 与 open-children 可豁免）；结构性约束没有豁免形态，只能去满足它`,
+      `${String(op.constraint)} 不在可豁免的约束里（只有 ${WAIVABLE_CONSTRAINTS.join(' / ')} 可豁免）；结构性约束没有豁免形态，只能去满足它`,
     );
   }
   if (!nonEmpty(op.reason)) {
     return reject('invalid-input', '豁免必须带非空理由——没有理由的豁免在日志里与一次手滑无法分辨');
   }
   const waivers = [...(current.waivers ?? []), { constraint: op.constraint, reason: op.reason }];
-  return commit(items, current, { ...current, waivers });
+  const result = commit(items, current, { ...current, waivers });
+  // 豁免掉「作为前置挡着人」这条之后，被它挡着的那些项此刻可能已经就绪——这与「落 done」
+  // 是同一件事的两种发生方式（"这一项不再挡人了"），因此走同一条恢复路径。不接的话，
+  // 豁免会变成一个说了不算的决定：约束确实不作数了，而等着它的那些项仍然停在受阻，
+  // 且没有任何地方会报错。
+  return op.constraint === 'awaiting-dependency' ? withDependentsResumed(result, op.id) : result;
 }
 
 /**
@@ -600,37 +651,13 @@ export function approvalNeededFor(
 
 // ── 受阻条件的满足与恢复 ──────────────────────────────────────────────────
 
-function matches(reason: BlockReason, resolution: BlockResolution): boolean {
-  switch (resolution.kind) {
-    case 'awaiting-user':
-      return reason.kind === 'awaiting-user' && reason.requestId === resolution.requestId;
-    case 'awaiting-dependency':
-      return reason.kind === 'awaiting-dependency' && reason.workId === resolution.workId;
-    case 'awaiting-approval':
-      return reason.kind === 'awaiting-approval' && reason.approvalId === resolution.approvalId;
-    case 'awaiting-quota':
-      return reason.kind === 'awaiting-quota' && reason.resource === resolution.resource;
-    default:
-      return false;
-  }
-}
-
 /**
- * 找出正等着这个条件的工作项。
+ * 「谁在等这个条件、它该落到哪」的**判定**在 `resume.ts`，这里只管**施加**。
  *
- * **只看 `blocked` 的项**：终态项身上残留的旧原因不该把它复活。
+ * `findBlockedBy` 从本模块**再导出一次**，理由与上面那两个闸门码逐字相同：调用方一直是
+ * 从这里拿的，让每个调用方去认识内部的切分，等于把一次纯粹的文件拆分变成一次公开契约变更。
  */
-export function findBlockedBy(
-  items: readonly WorkItem[],
-  resolution: BlockResolution,
-): readonly WorkItem[] {
-  return items.filter(
-    (entry) =>
-      entry.status === 'blocked' &&
-      entry.blockReason !== undefined &&
-      matches(entry.blockReason, resolution),
-  );
-}
+export { findBlockedBy };
 
 /**
  * 把等着这个条件的项恢复为**可执行**（`pending`），并清掉受阻原因。
@@ -639,6 +666,11 @@ export function findBlockedBy(
  * 直接置为进行中会与同层已在推进的那一项撞车，于是恢复要么失败、要么就得为它破例——
  * 一个为自动恢复开的例外，等于这条不变量不存在。
  *
+ * **恢复不越过声明**：一个还欠着别的前置的项不会因为这一个条件满足就被放出来，
+ * 它的"卡在谁"改指下一个（判定在 `resume.ts` 的 `resumeMove`）。没有这一条，
+ * 「t1、t2 都完成才轮到 t3」在恢复这条路上就静默失效了——而闸门那边仍然拦着它，
+ * 于是模型会看到一个"可以做、一做就被拒"的项。
+ *
  * 没有项在等这个条件不是错误：重复投递的应答、已被取消的等待者都会走到这里，
  * 返回一份原样的集合与空的变更列表。
  */
@@ -646,12 +678,38 @@ export function resumeBlocked(
   items: readonly WorkItem[],
   resolution: BlockResolution,
 ): WorkApplyResult {
-  const operations = findBlockedBy(items, resolution).map((entry): WorkOperation => ({
-    kind: 'update',
-    id: entry.id,
-    status: 'pending',
-    blockReason: null,
-  }));
+  // 容忍重复标识的索引（后来的覆盖先前的）：真有重复时，下面那条施加路径会以
+  // `duplicate-id` 拒掉整批，判据在这里多算一次也改不了结论。
+  const index: Index = new Map(items.map((entry) => [entry.id, entry]));
+  const operations = findBlockedBy(items, resolution)
+    .map((entry) => resumeMove(index, entry))
+    .filter((operation): operation is WorkOperation => operation !== undefined);
   // 走同一条施加路径，恢复因此不可能绕过任何不变量。
   return applyWorkOperations(items, operations);
+}
+
+/**
+ * 把等着 `id` 的那些项按此刻的前置状态重新安置。**级联同一条纪律：在一次操作内部完成**
+ * （文件头第 4 条）——外泄成"调用方记得补跑一次"的话，漏跑不会有任何地方报错，
+ * 而盘上会留下一条前置早已完成、自己仍然受阻的项。
+ *
+ * 两个触发点，都是"这一项不再挡着人了"的一种发生方式：落 `done`（`commitTerminal`），
+ * 以及被豁免掉 `awaiting-dependency`（`applyWaive`）。
+ */
+function withDependentsResumed(result: WorkApplyResult, id: WorkId): WorkApplyResult {
+  if (!result.ok) {
+    return result;
+  }
+  const resumed = resumeBlocked(result.items, { kind: 'awaiting-dependency', workId: id });
+  if (!resumed.ok) {
+    // 走不到：恢复只发 `pending` / `blocked` 两种更新，两者都不过任何闸门。真走到了
+    // 说明入参那份集合本身就坏了（重复标识），那时**整次操作一起拒**——半棵解开一半的树
+    // 比不解开更难查。
+    return resumed;
+  }
+  const changed = [
+    ...result.changed,
+    ...resumed.changed.filter((one) => !result.changed.includes(one)),
+  ];
+  return accept(resumed.items, changed, result.cascaded ?? []);
 }

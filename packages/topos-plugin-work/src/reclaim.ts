@@ -1,23 +1,30 @@
 /**
- * 孤儿作业的**回收与留痕**（`topos-work-tree` tasks 5.7）。
+ * 孤儿工作项的**判定、回收与留痕**（`topos-work-tree` tasks 5.7）。
  *
- * 判定那一半已经在 `job.ts` 里了（`orphanJobsOf`，与压缩锁的孤儿判定同一形状）。判得出
- * 孤儿而没人回收，等于盘上永久留着一批写着"进行中"的作业项——它们既不会自己收尾（持有
- * 它们的进程早没了），也拦着同层别的项推进（`layer-busy` 认的就是 `in_progress`）。
+ * 判得出孤儿而没人回收，等于盘上永久留着一批写着"进行中"的项——它们既不会自己收尾
+ * （持有它们的进程早没了），也拦着同层别的项推进（`layer-busy` 认的就是 `in_progress`）。
+ *
+ * **判定为什么住在这里**：它此前叫 `orphanJobsOf`、住在 `job.ts`，判据里写死
+ * `assignee.kind === 'job'`。而成员与子代理都不是 `job`（两者都是 `ExtensionAssignee`
+ * 信封），一条都捞不到——`plugin-team` 的自动派发落地之后这个洞被顶到台前：sidecar 重启
+ * 后一条派出去的成员项永久停在 `in_progress`，把同层其余项一起钉死。判据本身与"这一项
+ * 是不是后台作业"无关，只与"它握在别的实例的执行体手里"有关，因此它跟着回收一起住在
+ * 孤儿这个主题下，`job.ts` 只管作业的执行机器。
  *
  * 五条本模块自己裁决的规矩，改之前先读：
  *
- *  1. **判定与副作用分开。** `planOrphanReclaim` 是纯函数：吃一份已落盘的工作项，吐一份
- *     有序的回收计划，同参两次结论逐字相同。写工作项、掐进程留在 `reclaimOrphanJobs`。
- *     这与 `cancel-on-cascade.ts` 把判定留在纯函数、副作用留在装饰器是同一条纪律。
+ *  1. **判定与副作用分开。** `orphanWorkOf` / `planOrphanReclaim` 是纯函数：吃一份已落盘
+ *     的工作项，吐一份有序的回收计划，同参两次结论逐字相同。写工作项、掐进程留在
+ *     `reclaimOrphanWork`。这与 `cancel-on-cascade.ts` 把判定留在纯函数、副作用留在装饰器
+ *     是同一条纪律。
  *
- *  2. **判定只有一处**——直接用 `orphanJobsOf`，本模块**不再补一遍**「持有者非空」的判断。
- *     补上去看着更安全，实则是把同一条判据抄成两份，两份迟早分叉；分叉之后没有任何用例
- *     会变红，而错的那一次是**杀掉一个正在跑的活**。持有者字段缺失时如实记成"未记"
- *     （与 `subagent/registry.ts` 同一写法），不在这里悄悄兜底。
+ *  2. **判定只有一处**——`orphanWorkOf` 是那一处，回收这一半**不再补一遍**「持有者非空」
+ *     的判断。补上去看着更安全，实则是把同一条判据抄成两份，两份迟早分叉；分叉之后没有
+ *     任何用例会变红，而错的那一次是**杀掉一个正在跑的活**。持有者字段缺失时如实记成
+ *     "未记"（与 `subagent/registry.ts` 同一写法），不在这里悄悄兜底。
  *
  *  3. **回收记 `failed`，不是 `cancelled`。** 被叫停不是一次失败，反过来也成立：一次
- *     持有者猝死留下的半截作业**不是一个决定**，把它记成"已取消"会让失败预算与重试策略
+ *     持有者猝死留下的半截活**不是一个决定**，把它记成"已取消"会让失败预算与重试策略
  *     建立在一个假事实上（`job.ts` 里"取消不是失败"的另一面）。
  *
  *  4. **按深度逐条提交，祖先在前，跳过已终态的。** 一个孤儿父项被记成 `failed` 时，终态
@@ -31,9 +38,36 @@
  *     第 1 条同理）。失败经 `failures` / `onFailure` 显式报出去：一次拒绝不该让剩下十个
  *     孤儿继续挂着，也不该把调用方打死——它多半正在启动，抛出去就是启动失败。
  */
-import { orphanJobsOf, type JobManager } from './job.js';
+import { isDispatchableAssignee } from './executors.js';
+import type { JobManager } from './job.js';
 import { isTerminalStatus } from './terminal.js';
 import type { WorkId, WorkItem, WorkRejectionCode, WorkStatus, WorkStore } from './types.js';
+
+/**
+ * 孤儿：写着进行中、有执行体握着它、而握着它的不是当前运行时实例。
+ *
+ * 与压缩锁的孤儿判定同一个形状。**纯函数**，只吃已落盘的工作项——进程重启后重新读盘，
+ * 结论逐条相同。
+ *
+ * **三条判据缺一不可，且第一条是安全线**：
+ *
+ *  - `isDispatchableAssignee`——只有握在**执行体**手里的项才可能随一个进程一起没了。
+ *    `self` 是 agent 自己的循环在推它（重启后接着推得动），`user` 是在等一个人（那个人
+ *    还在），把这两档收成 `failed` 是凭空毁掉一件没有出事的活。判据直接问
+ *    `executors.ts` 那个唯一原语，不在这里列第二份种类清单。
+ *  - 仍在 `in_progress`——终态项没什么好收的（幂等也靠这一条）。
+ *  - 记着持有者、且不是当前实例——**没记就不判**（`reclaim.ts` 第 2 条）：判不出来时
+ *    猜错的代价是杀掉一个正在干的活。
+ */
+export function orphanWorkOf(items: readonly WorkItem[], lifecycleId: string): readonly WorkItem[] {
+  return items.filter(
+    (item) =>
+      isDispatchableAssignee(item.assignee) &&
+      item.status === 'in_progress' &&
+      item.lifecycleId !== undefined &&
+      item.lifecycleId !== lifecycleId,
+  );
+}
 
 /**
  * 留痕里那个**机器可读的标识**。
@@ -47,9 +81,15 @@ export const ORPHAN_RECLAIM_MARKER = '[orphan-reclaim]';
 /** 持有者字段缺失时的占位。**不参与判定**，只是不让留痕出现一个空洞。 */
 const UNRECORDED_HOLDER = '(未记)';
 
-/** 留痕正文：标识 + 原持有者，两样缺一不可。 */
+/**
+ * 留痕正文：标识 + 原持有者，两样缺一不可。
+ *
+ * **不按执行者的种类分几句话说**：这句话回答的是"这一项为什么进了终态"，而答案与它当初
+ * 派给了作业还是成员逐字无关（都是"握着它的进程没了"）。分成几句只会让读取方去猜措辞，
+ * 而"派给谁"本来就写在 `assignee` 上，那才是它该被读到的地方。
+ */
 export function orphanReclaimReason(holder: string | undefined): string {
-  return `${ORPHAN_RECLAIM_MARKER} 持有它的运行时实例 ${holder ?? UNRECORDED_HOLDER} 已结束，该后台作业被判定为未完成并放弃`;
+  return `${ORPHAN_RECLAIM_MARKER} 持有它的运行时实例 ${holder ?? UNRECORDED_HOLDER} 已结束，该工作项被判定为未完成并放弃`;
 }
 
 /** 计划里的一步：回收谁、原持有者是谁、它在树上多深、写什么留痕。 */
@@ -63,7 +103,7 @@ export interface OrphanReclaimStep {
 }
 
 /** 一项回收的战果。**如实记实际落到的终态**：被级联收走的那些是 `cancelled`，不是 `failed`。 */
-export interface ReclaimedJob {
+export interface ReclaimedWork {
   readonly workId: WorkId;
   readonly holder?: string | undefined;
   readonly status: WorkStatus;
@@ -81,11 +121,11 @@ export interface ReclaimFailure {
 }
 
 export interface OrphanReclaimOutcome {
-  readonly reclaimed: readonly ReclaimedJob[];
+  readonly reclaimed: readonly ReclaimedWork[];
   readonly failures: readonly ReclaimFailure[];
 }
 
-export interface ReclaimOrphanJobsOptions {
+export interface ReclaimOrphanWorkOptions {
   readonly store: WorkStore;
   /** 当前运行时实例标识。孤儿判定靠它。 */
   readonly lifecycleId: string;
@@ -123,7 +163,7 @@ export function planOrphanReclaim(
   lifecycleId: string,
 ): readonly OrphanReclaimStep[] {
   const index = new Map(items.map((item) => [item.id, item]));
-  return orphanJobsOf(items, lifecycleId)
+  return orphanWorkOf(items, lifecycleId)
     .map((item) => ({
       workId: item.id,
       ...(item.lifecycleId === undefined ? {} : { holder: item.lifecycleId }),
@@ -163,16 +203,16 @@ async function writeOne(
 }
 
 /**
- * 回收全部孤儿作业：写终态、留痕、掐进程。
+ * 回收全部孤儿工作项：写终态、留痕、掐进程。
  *
- * 幂等：回收过的项已经是终态，因而下一次 `orphanJobsOf` 根本不会再捞到它们——
+ * 幂等：回收过的项已经是终态，因而下一次 `orphanWorkOf` 根本不会再捞到它们——
  * 没有孤儿时**一个操作都不发**（连 `apply` 都不调）。
  */
-export async function reclaimOrphanJobs(
-  options: ReclaimOrphanJobsOptions,
+export async function reclaimOrphanWork(
+  options: ReclaimOrphanWorkOptions,
 ): Promise<OrphanReclaimOutcome> {
   const plan = planOrphanReclaim(await options.store.load(), options.lifecycleId);
-  const reclaimed: ReclaimedJob[] = [];
+  const reclaimed: ReclaimedWork[] = [];
   const failures: ReclaimFailure[] = [];
 
   for (const step of plan) {

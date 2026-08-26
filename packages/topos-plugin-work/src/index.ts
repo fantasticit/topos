@@ -67,7 +67,13 @@ export {
   type WorkWaiver,
 } from './types.js';
 
-export { applyWorkOperation, applyWorkOperations, findBlockedBy, resumeBlocked } from './tree.js';
+export {
+  applyWorkOperation,
+  applyWorkOperations,
+  entryProblem,
+  findBlockedBy,
+  resumeBlocked,
+} from './tree.js';
 
 export {
   DEFAULT_WORK_STREAM_ID,
@@ -89,7 +95,6 @@ export { isTerminalStatus } from './terminal.js';
 export {
   DEFAULT_JOB_OUTPUT_LIMIT,
   createJobManager,
-  orphanJobsOf,
   type JobManager,
   type JobManagerOptions,
   type JobOutcome,
@@ -140,14 +145,21 @@ export {
 export {
   ORPHAN_RECLAIM_MARKER,
   orphanReclaimReason,
+  orphanWorkOf,
   planOrphanReclaim,
-  reclaimOrphanJobs,
+  reclaimOrphanWork,
   type OrphanReclaimOutcome,
   type OrphanReclaimStep,
-  type ReclaimOrphanJobsOptions,
+  type ReclaimOrphanWorkOptions,
   type ReclaimFailure,
-  type ReclaimedJob,
+  type ReclaimedWork,
 } from './reclaim.js';
+
+/**
+ * 盖章那一层。**转出来是给用例与另一个组合根用的**——产线上它由 `workStoreFor` 自己包，
+ * 装配点一个字都不必写（少一处"忘了包"的机会）。
+ */
+export { claimingWorkStore, type ClaimingStoreOptions } from './claim.js';
 
 export {
   WORK_TOOL_NAMES,

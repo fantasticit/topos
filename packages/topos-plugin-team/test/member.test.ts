@@ -25,7 +25,7 @@ import { wiring } from './support/wiring';
 import type { AgentEvent } from '@core/protocol/index';
 import type { Tool } from '@topos/core';
 import { memberAssignee, type TeamConfig } from '@/types';
-import type { WorkItem } from '@topos/plugin-work';
+import { workStoreFor, type WorkItem } from '@topos/plugin-work';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
 import { textStep } from './support/loop';
@@ -440,5 +440,76 @@ describe('会话标识的转义', () => {
   it('认得出这是一条成员会话，不会被当成用户开的对话列进任务列表', () => {
     expect(isMemberSessionId(memberSessionIdOf('s1', '撰稿', 'w1'))).toBe(true);
     expect(isMemberSessionId('s1')).toBe(false);
+  });
+});
+
+/**
+ * **改派之后，旧成员的结论不再冒充这一项的结论**（`topos-team-activity` 已知口子之一）。
+ *
+ * 编排权那道闸（`authority.ts`）只接在工具面，而 `postToBoard` 直接写黑板：团长把一条
+ * 在飞的项改派给别人是一次**合法**操作，且没有任何一处 abort 掉旧成员——不问一句
+ * "这一项现在还归我吗"，旧成员跑完就把结论写在 `topic = 工作项标识` 上，而那个主题在
+ * 本仓有两个确定的消费者（自动派发教后继成员按它取结论、界面按它把留言归到当前负责人
+ * 名下）。于是后继取到两份结论，而分不出哪一份作数。
+ *
+ * **判据不是"一条都没写"**：那条结论是真的做出来的，扔掉它等于用一次静默的丢失换一次
+ * 静默的污染。判据是**它不再落在这一项的主题上**。
+ */
+describe('改派之后，旧成员的结论换一个主题', () => {
+  async function runAfterReassign(to: string | undefined) {
+    fixture = await makeAgentFixture({ attempts: [textStep('我做完了，结论是三条。')] });
+    const base = {
+      ...BASE,
+      ...wiring({ team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM } }),
+    } as never;
+    const leader = fixture.agent(base);
+    const store = workStoreFor(fixture.run, base);
+    if (store === undefined) {
+      throw new Error('装配失败：没有拿到工作项存储');
+    }
+    const item = itemFor('撰稿');
+    // **树上真的有这一项**：判据是"它现在归谁"，而那句话只有在树上才问得出来。
+    await store.apply([{ kind: 'create', item: { ...item, status: 'pending' } }]);
+    await store.apply([{ kind: 'update', id: item.id, status: 'in_progress' }]);
+    if (to !== undefined) {
+      await store.apply([{ kind: 'update', id: item.id, assignee: memberAssignee(to) }]);
+    }
+    const starter = createMemberStarter(fixture.run, base, {
+      members: createMemberRegistry(),
+      inheritedTools: leader.tools,
+      experts: fixture.run.session.workspace.experts,
+    });
+    await (
+      await starter(item, { emit: () => undefined })
+    ).done;
+
+    const workspace = fixture.run.session.workspace;
+    const board = openBlackboard({
+      team: 'delivery',
+      store: workspace.process.storage.createEventStore(workspace.scope.paths.work),
+    });
+    return board.read({});
+  }
+
+  it('改派给别人之后，那条结论不落在这一项的主题上，但正文一个字没丢', async () => {
+    const posted = await runAfterReassign('审阅');
+
+    expect(posted.length).toBe(1);
+    expect(posted[0]?.by).toBe('撰稿');
+    expect(posted[0]?.topic).not.toBe('w-撰稿');
+    // 仍然认得出它是哪一项的旧尝试——换主题不是把线索一起抹掉。
+    expect(posted[0]?.topic).toContain('w-撰稿');
+    expect(posted[0]?.content).toContain('三条');
+    // 读到它的人要知道这一条为什么不算数，否则换主题只是把困惑挪了个地方。
+    expect(posted[0]?.content).toContain('不再由该成员负责');
+  });
+
+  it('没改派时逐字不变：结论照旧落在这一项的主题上', async () => {
+    const posted = await runAfterReassign(undefined);
+
+    expect(posted.map((one) => ({ by: one.by, topic: one.topic }))).toEqual([
+      { by: '撰稿', topic: 'w-撰稿' },
+    ]);
+    expect(posted[0]?.content).not.toContain('不再由该成员负责');
   });
 });

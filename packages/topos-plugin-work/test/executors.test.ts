@@ -78,7 +78,6 @@ function makeJobManager(): { jobs: JobManager; outcomes: JobOutcome[] } {
     blobs: createLocalBlobStore({ root: path.join(root, 'blobs') }),
     cwd: root,
     env: { PATH: process.env.PATH ?? '' },
-    lifecycleId: 'life-1',
     timeoutMs: 20_000,
     onFinished: (outcome) => {
       outcomes.push(outcome);

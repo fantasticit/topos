@@ -51,6 +51,8 @@ import {
 import { answeredPartsOf, headRequest } from './pending-request.js';
 import { buildPayload } from './slash.js';
 import { emptyTranscript, type TranscriptState } from './transcript-model.js';
+import type { WorkTrees } from './work-tree.js';
+import type { WorkItemView } from '@topos/core/protocol';
 import { useHostRuntime } from './use-host.js';
 import { useDiagnostics } from './use-observability.js';
 import { useMemory } from './use-memory.js';
@@ -67,6 +69,16 @@ export interface AppProps {
   readonly onSend?: (payload: ReturnType<typeof buildPayload>) => void;
   readonly initial?: AppState;
   readonly bridge?: HostBridge;
+}
+
+/**
+ * 当前会话那棵工作项树。**与 `transcript` 同一个键空间、同一条取法**——两份记录分两处
+ * 取的话迟早对不上，而对不上的形态是活动面板说「三项在跑」、转录里一项都没有。
+ *
+ * 没有这条会话就是空树：那时活动面板退化成只有转录那一半（见 `ShellProps.workTree`）。
+ */
+function workTreeOf(trees: WorkTrees, sessionId: string | null): readonly WorkItemView[] {
+  return sessionId === null ? [] : (trees[sessionId] ?? []);
 }
 
 export function App(props: AppProps) {
@@ -159,6 +171,7 @@ export function App(props: AppProps) {
     state.currentSessionId !== null && live.transcripts[state.currentSessionId] !== undefined
       ? live.transcripts[state.currentSessionId]
       : (props.transcript ?? emptyTranscript());
+  const workTree = workTreeOf(live.workTrees, state.currentSessionId);
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? []);
   const models = live.connected ? live.models : (props.models ?? []);
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
@@ -341,6 +354,7 @@ export function App(props: AppProps) {
         assets={assets}
         userName={live.userName}
         transcript={transcript ?? emptyTranscript()}
+        workTree={workTree}
         liveConnected={live.connected}
         workspaces={workspaces}
         models={models}

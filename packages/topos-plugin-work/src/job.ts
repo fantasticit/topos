@@ -5,13 +5,17 @@
  * 就做子代理，会做出无法枚举、无法取消、崩溃即丢失的僵尸进程。因此本模块的四件事
  * 一件都不能少——**起得来、数得清、杀得掉、死了有交代**。
  *
- * 三条边界：
+ * 四条边界：
  *
  *  1. **经 `subprocess` 接缝起进程**，本模块不认识 `node:child_process`。
  *  2. **输出走 P4 的溢出路径**，不另造一条：一次 `yes` 的输出该被挡在上下文外面，
  *     这件事与它是工具输出还是作业输出无关。
  *  3. **完成默认静默**。作业跑完就弹一条通知，等于让后台任务有权打断前台推进；
  *     模型在下一次注入工作项视图时看到它，那个时机是它自己选的。
+ *  4. **不收运行时实例标识**。"谁在跑这一项"由 `claim.ts` 在**进入进行中**那一刻盖到
+ *     工作项上；本模块按设计不认识存储，本来就写不了它。`JobManagerOptions` 从前有一个
+ *     必填的 `lifecycleId`，收下之后**一次都没读过**（它是给搬走前的 `orphanJobsOf` 留的），
+ *     已摘。作业项照样带得出持有者，证据在 `test/claim.test.ts`。
  */
 import type { BlobStore } from '@topos/core';
 import { spillText } from '@topos/core';
@@ -51,8 +55,6 @@ export interface JobManagerOptions {
    * 交给后台进程，而这条泄漏路径不会有任何测试变红。
    */
   readonly env: Readonly<Record<string, string>>;
-  /** 运行时实例标识。孤儿判定靠它。 */
-  readonly lifecycleId: string;
   /**
    * shell 的 argv 前缀。**必填、无缺省**（`topos-windows-runnable` D-W1）。
    *
@@ -209,20 +211,4 @@ export function createJobManager(options: JobManagerOptions): JobManager {
       }
     },
   });
-}
-
-/**
- * 孤儿作业：写着进行中、但持有者不是当前运行时实例。
- *
- * 与压缩锁的孤儿判定同一个形状。**纯函数**，只吃已落盘的工作项——进程重启后
- * 重新读盘，结论逐条相同。
- */
-export function orphanJobsOf(items: readonly WorkItem[], lifecycleId: string): readonly WorkItem[] {
-  return items.filter(
-    (item) =>
-      item.assignee.kind === 'job' &&
-      item.status === 'in_progress' &&
-      item.lifecycleId !== undefined &&
-      item.lifecycleId !== lifecycleId,
-  );
 }

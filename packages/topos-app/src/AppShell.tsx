@@ -234,7 +234,10 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                   {state.route === 'transcript' ? (
                     <>
                       <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
-                      <ActiveDock rows={props.transcript.rows} />
+                      <ActiveDock
+                        rows={props.transcript.rows}
+                        {...(props.workTree === undefined ? {} : { tree: props.workTree })}
+                      />
                     </>
                   ) : null}
                 </div>

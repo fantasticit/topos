@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createNodeProcessRunner } from '@core/node/process-runner';
 import { createLocalBlobStore } from '@core/store';
-import { createJobManager, orphanJobsOf, type JobManager, type JobOutcome } from '@/job';
+import { createJobManager, type JobManager, type JobOutcome } from '@/job';
 import type { WorkItem } from '@/types';
 
 import { mkdtempSync, realpathSync } from 'node:fs';
@@ -56,7 +56,6 @@ function makeManager(options: { outputLimit?: number } = {}): Harness {
     cwd: root,
     // 只给 PATH：本端口不与宿主环境合并，凭证不进后台进程。
     env: { PATH: process.env.PATH ?? '' },
-    lifecycleId: 'life-1',
     timeoutMs: 20_000,
     ...(options.outputLimit === undefined ? {} : { outputLimit: options.outputLimit }),
     onFinished: (outcome) => {
@@ -171,7 +170,6 @@ describe('后台作业：死了有交代', () => {
       blobs: createLocalBlobStore({ root: path.join(root, 'blobs') }),
       cwd: root,
       env: {},
-      lifecycleId: 'life-1',
       onFinished: (outcome) => {
         outcomes.push(outcome);
       },
@@ -198,32 +196,5 @@ describe('后台作业：输出走溢出路径', () => {
 
     expect(harness.outcomes[0]?.output.length).toBeLessThan(5_000);
     expect(harness.outcomes[0]?.locator).toBeDefined();
-  });
-});
-
-describe('后台作业：进程重启后的孤儿', () => {
-  it('写着进行中、但持有者不是当前实例的作业即孤儿', () => {
-    const items: readonly WorkItem[] = [
-      { ...jobItem('w1', 'a'), lifecycleId: 'life-old' },
-      { ...jobItem('w2', 'b'), lifecycleId: 'life-new' },
-      { ...jobItem('w3', 'c'), lifecycleId: 'life-old', status: 'done' },
-      {
-        id: 'w4',
-        title: '自己干的活',
-        status: 'in_progress',
-        scope: 'session',
-        assignee: { kind: 'self' },
-        origin: { kind: 'model' },
-        lifecycleId: 'life-old',
-      },
-    ];
-
-    expect(orphanJobsOf(items, 'life-new').map((item) => item.id)).toEqual(['w1']);
-  });
-
-  it('没记持有者的项不算孤儿——判不出来就别判，猜错了会杀掉在跑的活', () => {
-    const items: readonly WorkItem[] = [{ ...jobItem('w1', 'a'), lifecycleId: undefined }];
-
-    expect(orphanJobsOf(items, 'life-new')).toEqual([]);
   });
 });

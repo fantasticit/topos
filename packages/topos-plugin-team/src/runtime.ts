@@ -27,13 +27,22 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ExpertSource, RunContext, SectionOrigin, Tool, ToolExtension } from '@topos/core';
+import type {
+  AgentEventSink,
+  ExpertSource,
+  RunContext,
+  SectionOrigin,
+  Tool,
+  ToolExtension,
+} from '@topos/core';
 import type { AgentExtension } from '@topos/core/extension';
+import { workStoreFor } from '@topos/plugin-work';
 import type { WorkAssignee, WorkAssigneeContribution, WorkOperationGate } from '@topos/plugin-work';
 
 import { authorize } from './authority.js';
+import { autoDispatchReady, awaitTerminal } from './auto-dispatch.js';
 import { openBlackboard, type Blackboard } from './blackboard.js';
-import { memberAwareClaim } from './member-claim.js';
+import { memberAwareClaim, type MemberSettledHook } from './member-claim.js';
 import type { MemberRegistry, MemberRegistryOptions } from './member-registry.js';
 import { createMemberRegistry } from './member-registry.js';
 import { teamPromptVars } from './prompt.js';
@@ -161,10 +170,20 @@ export interface TeamAdminRuntimeConfig {
   readonly select: (name: string) => Promise<void>;
 }
 
-/** 本包从 `AgentConfig` 上只读这一样。 */
+/**
+ * 本包从 `AgentConfig` 上只读这两样。
+ *
+ * `events` 是自动派发那条路带进来的，且**只用来说一句"这次没推成"**：那条路跑在一次
+ * 收场的路径上，抛出去只会把一次本来收好的运行拖成异常收尾，而"下一项没自动开工"这件事
+ * 不说出来的话，屏幕上就只剩一个停着不动的待办项。不给即那句话没人听得见——**明确的降级**。
+ */
 export interface TeamHostConfig {
   readonly extensions?: Readonly<Record<string, unknown>> | undefined;
+  readonly events?: AgentEventSink | undefined;
 }
+
+/** 自动派发没跑成时那条通知的码。 */
+export const TEAM_AUTO_DISPATCH_FAILED_CODE = 'topos.team.auto-dispatch-failed';
 
 /** 取本次运行的团队身份。**认不出即单人会话**。 */
 export function teamConfigOf(config: TeamHostConfig): TeamRuntimeConfig | undefined {
@@ -321,21 +340,78 @@ async function settleMembers(members: MemberRegistry): Promise<void> {
 }
 
 /**
- * 成员那条认领源与收场等待。
+ * 一位成员收场之后**把前置已经齐了的下一项推出去**（二期，D4）。
+ *
+ * 两步，缺一不可：
+ *
+ *  1. **先等刚收场那一项在树上真的落了终态**。名册被划掉是成员 `finally` 的最后一句，
+ *     而终态写回还要再过一次 `.then` + 一次 `store.load()`——不等的话，算出来的后继
+ *     永远"还不就绪"，自动派发**每一次都恰好落空**且零报错（理由整段写在 `awaitTerminal`）。
+ *  2. 再跑一遍派发。四道闸全在 `auto-dispatch.ts` 里，本函数只负责把料凑齐。
+ *
+ * **没装工作项面就整块不装**：没有树可推，也不该有活被派出去（与 `preview.seam`
+ * 那条降级同形）。
+ *
+ * **失败一律咽掉并如实说一句**：这条钩子跑在一次收场的路径上，把它抛出去只会让一条
+ * 已经回来的结论卡在半路。
+ */
+function autoDispatchHook(
+  run: RunContext,
+  config: TeamHostConfig,
+  team: TeamRuntimeConfig,
+  members: MemberRegistry,
+): MemberSettledHook | undefined {
+  const store = workStoreFor(run, config);
+  if (store === undefined) {
+    return undefined;
+  }
+  const roster = team.config.members.map((one) => one.name);
+  return async (settled): Promise<void> => {
+    try {
+      await awaitTerminal(
+        store,
+        settled.map((one) => one.workId),
+      );
+      await autoDispatchReady({ store, roster, inFlight: () => members.inFlight() });
+    } catch (error) {
+      config.events?.({
+        type: 'notice',
+        level: 'warn',
+        code: TEAM_AUTO_DISPATCH_FAILED_CODE,
+        message:
+          '前置完成后自动开始下一项工作时出错，这一次没有推进；' +
+          `请在工作项列表里手动把下一项设为进行中。原因：${messageOf(error)}`,
+      });
+    }
+  };
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * 成员那条认领源与收场等待，外加**收场之后的自动派发**。
  *
  * **名册按本次运行所在的会话取**：团长自己那条会话上有人在飞，成员与子代理各自的
  * 会话上一个都没有（它们跑在派生出来的会话里）。于是"派生运行不许继承在飞名单"
  * 这条禁令在结构上成立，不必再靠两行 `members: undefined`（见文件头）。
+ *
+ * 自动派发跟着同一条判据落地：成员自己那条会话上的名册永远是空的，
+ * `claimSettled()` 立刻交空表，那条钩子**一次都不会被叫到**——「成员不许派活」这条
+ * 编排权规矩因此在结构上成立，不必再加一道读 `actor.role` 的判断。
  */
 export function teamAgentExtension(): AgentExtension {
   return ({ run, config }) => {
-    const pool = teamConfigOf(config)?.members;
-    if (pool === undefined) {
+    const team = teamConfigOf(config);
+    const pool = team?.members;
+    if (team === undefined || pool === undefined) {
       return undefined;
     }
     const members = pool.of(run.session.sessionId);
+    const onSettled = autoDispatchHook(run, config, team, members);
     return {
-      claim: (base) => memberAwareClaim(base, members),
+      claim: (base) => memberAwareClaim(base, members, onSettled),
       settle: () => settleMembers(members),
     };
   };

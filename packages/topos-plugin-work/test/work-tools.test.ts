@@ -17,6 +17,8 @@ import type { Tool, ToolContext } from '@core/tools/types';
 import { createWorkTools, type WorkOperationGate } from '@/tools';
 import { applyWorkOperation } from '@/tree';
 import { createWorkStore } from '@/store';
+import { buildWorkView } from '@/view';
+import { WAIVABLE_CONSTRAINTS } from '@/types';
 import type { WorkItem, WorkStore } from '@/types';
 
 const roots: string[] = [];
@@ -460,5 +462,169 @@ describe('work_query', () => {
     expect(result.output.length).toBeGreaterThan(30_000);
     expect(result.truncated).toBeFalsy();
     expect(result.locator).toBeUndefined();
+  });
+});
+
+/**
+ * 前置声明的模型入口（`topos-team-activity` 一期）。
+ *
+ * 这一组守的是**「模型有没有路径写下这件事」**，不是依赖判据本身——三条硬形状
+ * （成环 / 跨作用域 / 悬空）住在 `depends.ts`，由 `depends.test.ts` 逐条守。
+ * 这里只问一件事：模型经 `work_create` 说出来的那份声明，**原样落到了树上没有**。
+ *
+ * 没有这一组，`dependsOn` 会是一个有实现、有用例、有导出而**全仓零生产者**的字段。
+ */
+describe('work_create：前置声明', () => {
+  it('入参里有这一格，且收的是一张标识表——没有它，模型压根声明不了依赖', async () => {
+    const tools = await makeTools();
+
+    const field = (tools.create.inputSchema.properties as Record<string, { type?: string }>)
+      .dependsOn;
+
+    expect(field?.type).toBe('array');
+  });
+
+  it('建得出一条带多个前置的项，且声明顺序原样落在树上', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 't1', title: '取数' }, CTX);
+    await tools.create.execute({ id: 't2', title: '清洗' }, CTX);
+
+    const result = await tools.create.execute(
+      { id: 't3', title: '出报告', dependsOn: ['t2', 't1'] },
+      CTX,
+    );
+
+    expect(result.ok).toBe(true);
+    const t3 = (await tools.store.load()).find((one) => one.id === 't3');
+    // 顺序不许被重排：界面与 `blockReason` 都按声明顺序取第一个未完成的（design D2）。
+    expect(t3?.dependsOn).toEqual(['t2', 't1']);
+  });
+
+  it('回执与查询里读得出这一项在等谁——只落盘不呈现等于模型看不见', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 't1', title: '取数' }, CTX);
+
+    const created = await tools.create.execute(
+      { id: 't2', title: '出报告', dependsOn: ['t1'] },
+      CTX,
+    );
+    const queried = await tools.query.execute({ text: '出报告' }, CTX);
+
+    expect(created.output).toContain('t1');
+    expect(queried.output).toContain('t1');
+  });
+
+  it('不带声明的建项一个字节都没变：树上不冒出这个字段', async () => {
+    const tools = await makeTools();
+
+    await tools.create.execute({ id: 'w1', title: '照旧' }, CTX);
+
+    const w1 = (await tools.store.load()).find((one) => one.id === 'w1');
+    expect(w1?.dependsOn).toBeUndefined();
+  });
+
+  it('空表与不写是同一件事，不落一个空数组', async () => {
+    const tools = await makeTools();
+
+    const result = await tools.create.execute({ id: 'w1', title: '照旧', dependsOn: [] }, CTX);
+
+    expect(result.ok).toBe(true);
+    expect((await tools.store.load()).find((one) => one.id === 'w1')?.dependsOn).toBeUndefined();
+  });
+
+  it('入参形状不对时当场拒，不静默丢掉一个前置', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 't1', title: '取数' }, CTX);
+
+    const notArray = await tools.create.execute({ id: 'a', title: '甲', dependsOn: 't1' }, CTX);
+    const withJunk = await tools.create.execute(
+      { id: 'b', title: '乙', dependsOn: ['t1', 7] },
+      CTX,
+    );
+
+    // 悄悄过滤掉写坏的那一条，得到的是一条模型以为在等、实际谁都不等的项——
+    // 它会被立刻派出去做一件输入还不存在的活，而没有任何一处报错。
+    expect([notArray.ok, withJunk.ok]).toEqual([false, false]);
+    expect(notArray.output).toContain('dependsOn');
+    expect(withJunk.output).toContain('dependsOn');
+    expect((await tools.store.load()).map((one) => one.id)).toEqual(['t1']);
+  });
+
+  it('不变量绕不过去：悬空的前置走返回值通道被拒，树上不留这一项', async () => {
+    const tools = await makeTools();
+
+    const result = await tools.create.execute(
+      { id: 't3', title: '出报告', dependsOn: ['压根不存在'] },
+      CTX,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('not-found');
+    expect(await tools.store.load()).toEqual([]);
+  });
+
+  it('不变量绕不过去：依赖自己按成环拒，且拒绝是存储那一侧给的', async () => {
+    const tools = await makeTools();
+
+    const result = await tools.create.execute({ id: 'x', title: '甲', dependsOn: ['x'] }, CTX);
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('cycle');
+  });
+
+  it('不变量绕不过去：工作区级的项依赖不了会话级的项', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 's1', title: '本会话的事' }, CTX);
+
+    const result = await tools.create.execute(
+      { id: 'ws1', title: '跨会话任务', scope: 'workspace', dependsOn: ['s1'] },
+      CTX,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('scope-mismatch');
+  });
+});
+
+/**
+ * **Wire**：模型写下的那份声明，到下一步它自己看得见的那段文本为止，端到端通不通。
+ *
+ * 两侧分开测都绿、合起来不通是这条链最容易出的事故形态——入参解析出来的字段名与
+ * 渲染读的字段名对不上，两边的用例各自绿着，而模型建完项之后再也看不到自己写的东西。
+ */
+describe('前置声明端到端：模型写得下，下一步就读得出', () => {
+  it('建出一条等两项的工作项，注入的视图里逐个点得出它在等谁', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 't1', title: '取数' }, CTX);
+    await tools.create.execute({ id: 't2', title: '清洗' }, CTX);
+    await tools.create.execute({ id: 't3', title: '出报告', dependsOn: ['t1', 't2'] }, CTX);
+
+    const view = buildWorkView(await tools.store.load(), { focusId: 't3' });
+
+    expect(view.text).toContain('#t1');
+    expect(view.text).toContain('#t2');
+    expect(view.text.indexOf('#t1')).toBeLessThan(view.text.indexOf('#t2'));
+  });
+});
+
+/**
+ * 可豁免约束表**只有一份真相**（`types.ts` 的 `WAIVABLE_CONSTRAINTS`）。
+ *
+ * 工具面此前在三处各念了一遍这张表：入参说明里的取值、逐条含义、以及工具自己的描述。
+ * 加一档的那天，模型会在取值表里看见一个没有任何说明的名字——**而没有任何一处会报错**。
+ * 逐条含义现在是 `Record<WaivableConstraint, string>`，少一个键当场编译不过；
+ * 下面这条守的是另外两处不再是手抄。
+ */
+describe('work_waive：可豁免约束表从常量派生', () => {
+  it('每一条可豁免约束都出现在入参说明与工具说明里', async () => {
+    const tools = await makeTools();
+    const field = (
+      tools.waive.inputSchema.properties as Record<string, { description: string } | undefined>
+    ).constraint;
+
+    for (const constraint of WAIVABLE_CONSTRAINTS) {
+      expect(field?.description).toContain(constraint);
+      expect(tools.waive.description).toContain(constraint);
+    }
   });
 });

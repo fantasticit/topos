@@ -196,6 +196,37 @@ function describeBlockReason(reason: BlockReason | undefined): string {
 }
 
 /**
+ * 依赖声明的渲染。**每一个前置的标识都要出现在文本里**——与上面那条纪律同一条：
+ * 一句「在等依赖」不告诉模型它在等**哪一项**，而它下一步唯一能做的事就是去看那一项。
+ *
+ * 三条各堵一个失败形态：
+ *
+ *  - **逐个带上前置此刻的状态**。判据是 `done`（design D1），于是一条 `失败` 的前置
+ *    永远不会满足——那是唯一一种"再等下去毫无意义、只能豁免"的形状，而只写标识的话，
+ *    它与"还没轮到"在模型眼里长得一模一样。
+ *  - **解析不到的前置照样点名**，不省略。省略等于告诉模型这一项的前置比实际少一个，
+ *    而运行期它一律按未满足处理（fail closed），两边说的话当场对不上。
+ *  - **按声明顺序，不重排**。写下的顺序就是"卡在谁"的取法（design D2）；按标识或时间
+ *    重排会让同一棵树每次刷新都可能换一个人。
+ *
+ * 前置本身**不必在裁剪面里**：它只是被这一行点名，视图收哪些项一条都不受它影响。
+ */
+function describeDependsOn(
+  item: WorkItem,
+  byId: ReadonlyMap<WorkId, WorkItem>,
+): string | undefined {
+  const deps = item.dependsOn ?? [];
+  if (deps.length === 0) {
+    return undefined;
+  }
+  const parts = deps.map((id) => {
+    const dep = byId.get(id);
+    return `#${id} ${dep === undefined ? '查不到' : STATUS_LABEL[dep.status]}`;
+  });
+  return `依赖：${parts.join('、')}`;
+}
+
+/**
  * 豁免标记。**只落盘不呈现等于没留痕**——「豁免必须对用户可见」是这条机制成立的四条
  * 纪律之一（`topos-work-tree/proposal.md` 的集成后裁决），而这段文本就是模型与用户在
  * 这一步看得见的全部内容。
@@ -243,11 +274,21 @@ function describeParams(params: Readonly<Record<string, unknown>>): string {
   return parts.length === 0 ? '' : `（${parts.join('，')}）`;
 }
 
-function renderLine(node: WorkNode, focusId: WorkId | undefined): string {
+function renderLine(
+  node: WorkNode,
+  focusId: WorkId | undefined,
+  byId: ReadonlyMap<WorkId, WorkItem>,
+): string {
   const { item, depth } = node;
   const notes: string[] = [];
   if (item.status === 'blocked') {
     notes.push(describeBlockReason(item.blockReason));
+  }
+  // 声明在受阻原因**之后**：前者是"按设计要等谁"，后者是"此刻卡在谁身上"，
+  // 两件事并列摆着，模型才看得出一条 blocked 的项是不是还差别的前置。
+  const depends = describeDependsOn(item, byId);
+  if (depends !== undefined) {
+    notes.push(depends);
   }
   notes.push(...describeWaivers(item));
   const assignee = describeAssignee(item.assignee);
@@ -268,11 +309,19 @@ function renderLine(node: WorkNode, focusId: WorkId | undefined): string {
 const HEADER =
   '当前工作项（已裁剪：焦点及其上下文与全部受阻项；工作区级的项不在此列，需要时用工作项查询工具取）：';
 
-function render(nodes: readonly WorkNode[], focusId: WorkId | undefined): string {
+/**
+ * `byId` 是**整棵树的索引，不是裁剪后的那几项**：前置常常落在裁剪面之外，
+ * 拿裁剪后的索引去解析会把一个好端端的前置报成「查不到」。
+ */
+function render(
+  nodes: readonly WorkNode[],
+  focusId: WorkId | undefined,
+  byId: ReadonlyMap<WorkId, WorkItem>,
+): string {
   if (nodes.length === 0) {
     return '';
   }
-  return [HEADER, ...nodes.map((node) => renderLine(node, focusId))].join('\n');
+  return [HEADER, ...nodes.map((node) => renderLine(node, focusId, byId))].join('\n');
 }
 
 /**
@@ -301,7 +350,7 @@ export function buildWorkView(items: readonly WorkItem[], options: WorkViewOptio
   return {
     focusId,
     items: visible.map((node) => node.item),
-    text: render(visible, focusId),
+    text: render(visible, focusId, byId),
   };
 }
 

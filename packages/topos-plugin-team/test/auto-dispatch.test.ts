@@ -1,0 +1,568 @@
+/**
+ * **自动派发**（`topos-team-activity` 二期）：一位成员收场之后，前置已经齐了的下一项
+ * 自己往下推，而不是停在待办上等团长再问一次。
+ *
+ * 本文件分两层，缺一不可：
+ *
+ *  - **判定那一层**（前半）走真存储、真树、真闸门、假执行体，逐条钉四道闸；
+ *  - **接线那一层**（后半）走 `makeAgentFixture` + 真的 `teamAgentExtension`，钉的是
+ *    **落点的那条前提**：动手那一刻，刚收场那一项在树上**已经是终态**。
+ *
+ * 第二层不能省，而且它的判据必须落在"派 t2 的那一刻树长什么样"上，不能落在"最后
+ * t1 是 done"——后者对一个**永远落空**的自动派发完全免疫（t1 迟早会是 done，
+ * 只是那时已经没人去看它的后继了）。这正是 proposal §二 点名 `member-claim.ts`
+ * 那个位置不成立的原因：`ticket.settle` 是成员 `finally` 的最后一句，而终态写回还要
+ * 再过一次 `.then` + 一次 `store.load()`。
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { createLocalEventStore } from '@core/store/local/event-store';
+import type { EventStore } from '@core/store/types';
+import type { AgentConfig } from '@core/composition/agent';
+import {
+  applyWorkOperation,
+  createWorkExecutorRegistry,
+  createWorkSettler,
+  createWorkStore,
+  dispatchingWorkStore,
+  workStoreFor,
+  type WorkItem,
+  type WorkStore,
+} from '@topos/plugin-work';
+
+import { autoDispatchReady, awaitTerminal, dependencyBriefing } from '@/auto-dispatch';
+import { createMemberRegistry, type MemberRegistry } from '@/member-registry';
+import { TEAM_AUTO_DISPATCH_FAILED_CODE, type MemberRegistryPool } from '@/runtime';
+import { MEMBER_ASSIGNEE_KIND, memberAssignee, memberParamsOf, type TeamConfig } from '@/types';
+
+import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
+import { textStep } from './support/loop';
+import { wiring } from './support/wiring';
+
+const roots: string[] = [];
+let fixture: AgentFixture | undefined;
+
+afterEach(async () => {
+  await fixture?.cleanup();
+  fixture = undefined;
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
+
+const TEAM: TeamConfig = {
+  name: 'delivery',
+  description: '交付团队',
+  charter: '把这一稿交出去。',
+  leader: 'planner',
+  members: [
+    { name: '撰稿', expert: 'writer', writable: true },
+    { name: '核查', expert: 'fact-checker' },
+  ],
+};
+
+const ROSTER = TEAM.members.map((one) => one.name);
+
+function itemOf(id: string, patch: Partial<WorkItem> = {}): WorkItem {
+  return {
+    id,
+    title: `${id} 这一项`,
+    status: 'pending',
+    scope: 'session',
+    assignee: { kind: 'self' },
+    origin: { kind: 'model' },
+    ...patch,
+  } as WorkItem;
+}
+
+/** 派给某位成员的一项。 */
+function forMember(id: string, member: string, patch: Partial<WorkItem> = {}): WorkItem {
+  return itemOf(id, { assignee: memberAssignee(member), ...patch });
+}
+
+/** 挡到条件成立。轮询 tick，**不是"睡 N 毫秒然后直接断言"**。 */
+async function until<T>(probe: () => Promise<T | undefined>, budgetMs = 20_000): Promise<T> {
+  const deadline = Date.now() + budgetMs;
+  for (;;) {
+    const value = await probe();
+    if (value !== undefined) {
+      return value;
+    }
+    if (Date.now() > deadline) {
+      throw new Error('等到超时：条件一直没成立');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
+// ── 判定那一层 ────────────────────────────────────────────────────────────
+
+interface Bench {
+  readonly store: WorkStore;
+  readonly members: MemberRegistry;
+  /** 被执行体真的接手的那些项，按顺序。 */
+  readonly started: string[];
+  /** 接手那一刻拿到的那一份项（正文要断言）。 */
+  readonly handed: WorkItem[];
+  /**
+   * 经这份存储发出去的**写入次数**。
+   *
+   * 它是"这道闸真的在挑选那一刻拦住了"与"挑中了、写下去、被树拒了"的**唯一分界**：
+   * 两者的落盘结果一模一样（被拒的一批一个字节都不落盘），只有写入次数分得开。
+   * 变异检验逼出来的——只断言"没派出去"的版本，对一个根本不问闸门的实现完全免疫。
+   */
+  writes(): number;
+  seed(items: readonly WorkItem[]): Promise<void>;
+  itemOf(id: string): Promise<WorkItem | undefined>;
+}
+
+/** 真存储、真树、真闸门、真名册；只有成员执行体是假的（它只记账）。 */
+async function makeBench(): Promise<Bench> {
+  const root = await mkdtemp(path.join(tmpdir(), 'topos-team-auto-'));
+  roots.push(root);
+  const events = createLocalEventStore({ root }) as EventStore<unknown>;
+  const raw = createWorkStore({
+    session: { sessionId: 's1', streamId: 'session-s1', store: events },
+    workspaceStore: events,
+    applyOperation: applyWorkOperation,
+  });
+  const started: string[] = [];
+  const handed: WorkItem[] = [];
+  const registry = createWorkExecutorRegistry({
+    onStalled: (one) => {
+      throw new Error(`不该停摆：${one.kind} / ${one.workId}`);
+    },
+    executors: {
+      [MEMBER_ASSIGNEE_KIND]: {
+        start: (item) => {
+          started.push(item.id);
+          handed.push(item);
+        },
+      },
+    },
+  });
+  const dispatching = dispatchingWorkStore({ store: raw, registry });
+  let writes = 0;
+  const store: WorkStore = {
+    load: () => dispatching.load(),
+    apply: (operations) => {
+      writes += 1;
+      return dispatching.apply(operations);
+    },
+  };
+  return {
+    store,
+    members: createMemberRegistry(),
+    started,
+    handed,
+    writes: () => writes,
+    async seed(items): Promise<void> {
+      const result = await store.apply(items.map((item) => ({ kind: 'create', item }) as const));
+      if (!result.ok) {
+        throw new Error(`铺设失败：${result.message}`);
+      }
+    },
+    async itemOf(id): Promise<WorkItem | undefined> {
+      return (await store.load()).find((item) => item.id === id);
+    },
+  };
+}
+
+interface Pass {
+  /** 真的被推进去的那些。 */
+  readonly pushed: readonly string[];
+  /** 这一趟发出去的写入次数。**挑选那一刻就被拦住的话，这里是 0**。 */
+  readonly writes: number;
+}
+
+async function dispatch(bench: Bench): Promise<Pass> {
+  const before = bench.writes();
+  const pushed = await autoDispatchReady({
+    store: bench.store,
+    roster: ROSTER,
+    inFlight: () => bench.members.inFlight(),
+  });
+  return { pushed, writes: bench.writes() - before };
+}
+
+describe('前置齐了就自动往下推', () => {
+  it('前置落 done 之后，等着它的那一项被推进进行中，成员真的被叫起来', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查', { dependsOn: ['t1'] })]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+
+    const pass = await dispatch(bench);
+
+    expect(pass.pushed).toEqual(['t2']);
+    expect(bench.started).toEqual(['t2']);
+    expect((await bench.itemOf('t2'))?.status).toBe('in_progress');
+    // 一趟只写一次：挑中的那一项是**挑出来的**，不是挨个试出来的。
+    expect(pass.writes).toBe(1);
+  });
+
+  /** 判据是 `done` **不是终态**（D1）：一条失败的前置挡住后继，出路是显式豁免。 */
+  it('前置是 failed 时一项都不推——输入不存在的活不许放出去', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查', { dependsOn: ['t1'] })]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'failed' }]);
+
+    // **一次写入都不许发**：拦在挑选那一刻，不是挑中了再让树把它拒回来。
+    expect(await dispatch(bench)).toEqual({ pushed: [], writes: 0 });
+    expect(bench.started).toEqual([]);
+  });
+
+  it('前置还没收场时一项都不推', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查', { dependsOn: ['t1'] })]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+
+    expect(await dispatch(bench)).toEqual({ pushed: [], writes: 0 });
+  });
+
+  /**
+   * **同层名额那道闸不能靠"写进去被拒"来兑现**：那样每一次收场都会往盘上打一次被拒的
+   * 操作，而挑中的那一项从此再也轮不到（本轮只试一次）。判据落在"一项都没派出去"。
+   */
+  it('同层有人占着名额时不推，且不是靠写入被拒兜住的', async () => {
+    const bench = await makeBench();
+    await bench.seed([
+      forMember('t1', '撰稿'),
+      forMember('busy', '撰稿'),
+      forMember('t2', '核查', { dependsOn: ['t1'] }),
+    ]);
+    await bench.store.apply([
+      { kind: 'update', id: 't1', status: 'done' },
+      { kind: 'update', id: 'busy', status: 'in_progress' },
+    ]);
+
+    expect(await dispatch(bench)).toEqual({ pushed: [], writes: 0 });
+    expect((await bench.itemOf('t2'))?.status).toBe('pending');
+  });
+
+  /** 标了 `parallelChildren` 的父项下两条同时就绪，两个人就真的同时起来。 */
+  it('可并行的一层里两条同时就绪时两条都推得出去', async () => {
+    const bench = await makeBench();
+    await bench.seed([
+      itemOf('p', { parallelChildren: true }),
+      forMember('t1', '撰稿', { parentId: 'p' }),
+      forMember('a', '撰稿', { parentId: 'p', dependsOn: ['t1'] }),
+      forMember('b', '核查', { parentId: 'p', dependsOn: ['t1'] }),
+    ]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+
+    expect(await dispatch(bench)).toEqual({ pushed: ['a', 'b'], writes: 2 });
+    expect(bench.started).toEqual(['a', 'b']);
+  });
+});
+
+describe('本进程还在飞的成员不碰', () => {
+  it('一位成员还在飞时，它名下那条就绪的项不被抢；它一收场就轮到了', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查', { dependsOn: ['t1'] })]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+    const ticket = bench.members.begin({ workId: 'other', member: '核查' });
+
+    const held = await dispatch(bench);
+    ticket.settle({ status: 'completed' });
+    const released = await dispatch(bench);
+
+    expect(held).toEqual({ pushed: [], writes: 0 });
+    expect(released.pushed).toEqual(['t2']);
+  });
+
+  /** 一次派发里同一个人**最多拿一项**：执行体登不登记名册是别人家的事，不该假定它做了。 */
+  it('同一次派发里一个人最多拿一项，哪怕执行体没往名册上登记', async () => {
+    const bench = await makeBench();
+    await bench.seed([
+      itemOf('p', { parallelChildren: true }),
+      forMember('t1', '撰稿', { parentId: 'p' }),
+      forMember('a', '核查', { parentId: 'p', dependsOn: ['t1'] }),
+      forMember('b', '核查', { parentId: 'p', dependsOn: ['t1'] }),
+    ]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+
+    expect(await dispatch(bench)).toEqual({ pushed: ['a'], writes: 1 });
+  });
+});
+
+describe('派发正文指明去读哪个 topic', () => {
+  it('被派的成员拿到的说明里写着按哪个 topic 去黑板取，且团长交代的原话一个字没少', async () => {
+    const bench = await makeBench();
+    await bench.seed([
+      forMember('t1', '撰稿'),
+      forMember('t2', '核查', { detail: '核到能发为止', dependsOn: ['t1'] }),
+    ]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+
+    await dispatch(bench);
+
+    // 判据落在**执行体真的接到的那一份**上：正文改在别处等于没改。
+    const detail = bench.handed[0]?.detail ?? '';
+    expect(detail).toContain('核到能发为止');
+    expect(detail).toContain('blackboard_read');
+    expect(detail).toContain('topic=t1');
+  });
+
+  it('多个前置时每一个的 topic 都点名，不只报第一个', async () => {
+    const briefing = dependencyBriefing(['t1', 't2']);
+
+    expect(briefing).toContain('topic=t1');
+    expect(briefing).toContain('topic=t2');
+  });
+
+  it('同一项被重开后再自动派一次，那句话不会多出第二遍', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查', { dependsOn: ['t1'] })]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+    await dispatch(bench);
+    await bench.store.apply([{ kind: 'update', id: 't2', status: 'cancelled' }]);
+    await bench.store.apply([{ kind: 'reopen', id: 't2' }]);
+
+    await dispatch(bench);
+
+    const detail = (await bench.itemOf('t2'))?.detail ?? '';
+    expect(detail.split('blackboard_read')).toHaveLength(2);
+  });
+});
+
+describe('团长的编排权不被自动派发夺走', () => {
+  /**
+   * **没声明前置的项不自动推**：那是团长还没做的编排决定（他可能正打算改指派、改细节，
+   * 或者在等用户拍板），不是一句已经写下的、等着被兑现的声明。
+   */
+  it('一条没有 dependsOn 的待办项，不会因为别人收场就被推出去', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查')]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+
+    expect(await dispatch(bench)).toEqual({ pushed: [], writes: 0 });
+    expect((await bench.itemOf('t2'))?.status).toBe('pending');
+  });
+
+  it('名单上没有的人，它名下的项一条都不派', async () => {
+    const bench = await makeBench();
+    await bench.seed([
+      forMember('t1', '撰稿'),
+      forMember('t2', '早就离队的人', { dependsOn: ['t1'] }),
+    ]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+
+    expect(await dispatch(bench)).toEqual({ pushed: [], writes: 0 });
+  });
+});
+
+describe('读 → 挑 → 写在同一个临界区', () => {
+  /**
+   * `store.ts` 的队列只串行化**单次 `apply`**，而"读全表 → 挑就绪项 → 写进行中"这段
+   * 决策整个在锁外面。刻意让 `load` 让出一次宏任务把交错造出来——没有锁的话两个派发点
+   * 会各自挑中同一项，于是**另一条本该被派的项这一轮就丢了**。
+   */
+  it('两个并发的派发点不会挑中同一项', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查', { dependsOn: ['t1'] })]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+    const slow: WorkStore = {
+      load: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return bench.store.load();
+      },
+      apply: (operations) => bench.store.apply(operations),
+    };
+    const race = (): Promise<readonly string[]> =>
+      autoDispatchReady({ store: slow, roster: ROSTER, inFlight: () => bench.members.inFlight() });
+
+    const [left, right] = await Promise.all([race(), race()]);
+
+    expect([...left, ...right]).toEqual(['t2']);
+  });
+});
+
+describe('等终态', () => {
+  it('解析不到的标识当作不必等——一条不在树上的记录永远等不到终态', async () => {
+    const bench = await makeBench();
+
+    expect(await awaitTerminal(bench.store, ['查无此项'], { attempts: 1 })).toBe(true);
+  });
+
+  it('还在进行中的项等不到，预算用完如实交出 false', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿')]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+
+    expect(await awaitTerminal(bench.store, ['t1'], { attempts: 2, tick: async () => {} })).toBe(
+      false,
+    );
+  });
+});
+
+// ── 接线那一层 ────────────────────────────────────────────────────────────
+
+interface Wired {
+  readonly store: WorkStore;
+  readonly members: MemberRegistry;
+  /** 每次执行体接手时记一笔：接的是哪一项，**以及那一刻树长什么样**。 */
+  readonly handed: { readonly id: string; readonly tree: readonly WorkItem[] }[];
+  /** 放这一位成员收场。 */
+  release(workId: string): void;
+  start(): Promise<unknown>;
+}
+
+/** 把一份名册包成池子：不管问哪条会话都交出它（与 `member-lifecycle.test.ts` 同形）。 */
+function poolOf(members: MemberRegistry): MemberRegistryPool {
+  return { of: () => members, cancel: () => [], drop: () => undefined };
+}
+
+/**
+ * 真的团长运行：真扩展（`teamAgentExtension`）、真名册、真存储。
+ *
+ * 成员执行体是替身，但**时序与 `member.ts` 逐字同序**：先 `ticket.settle` 把名册划掉，
+ * 再由 `.then` 去写工作项终态。本文件要证的那条前提，成立与否全看这个顺序。
+ */
+async function makeWired(): Promise<Wired> {
+  fixture = await makeAgentFixture({ attempts: [textStep('已经交代下去了')] });
+  const members = createMemberRegistry();
+  const handed: { id: string; tree: readonly WorkItem[] }[] = [];
+  const gates = new Map<string, () => void>();
+
+  const executors = createWorkExecutorRegistry({
+    onStalled: (one) => {
+      throw new Error(`不该停摆：${one.kind} / ${one.workId}`);
+    },
+    executors: {
+      [MEMBER_ASSIGNEE_KIND]: {
+        /*
+         * `store` / `settler` 在下面才声明——**这不是笔误**：执行体要拿到的正是那一份
+         * 包过派发层的存储，而那一份只有在配置拼好之后才取得到，两者互相需要对方。
+         * 闭包体在装配之后才跑，因此引用一个后声明的 `const` 是安全的。
+         */
+        start: async (item) => {
+          handed.push({ id: item.id, tree: await store.load() });
+          const ticket = members.begin({
+            workId: item.id,
+            member: memberParamsOf(item.assignee) ?? '(不是成员)',
+          });
+          const done = new Promise<void>((resolve) => gates.set(item.id, resolve)).then(() => {
+            // **与 `member.ts` 的 finally 逐字同序**：划名册是最后一句。
+            ticket.settle({ status: 'completed' });
+          });
+          void done.then(() => settler.settleMember(item.id, { status: 'completed' }));
+        },
+      },
+    },
+  });
+
+  const config = {
+    modelName: 'm',
+    deploymentMode: 'workspace-write',
+    requiredEnforcement: 'full',
+    ...wiring({
+      team: {
+        actor: { team: TEAM.name, role: 'leader' },
+        config: TEAM,
+        members: poolOf(members),
+      },
+      work: { executors },
+    }),
+  } as AgentConfig;
+  // **同一份存储**：`workStoreFor` 按运行记一份，扩展与本用例问到的是同一个实例。
+  const resolved = workStoreFor(fixture.run, config);
+  if (resolved === undefined) {
+    throw new Error('这次装配没有工作项面');
+  }
+  const store = resolved;
+  const settler = createWorkSettler({
+    store,
+    onRejected: (rejection) => {
+      throw new Error(`写回被拒：${rejection.message}`);
+    },
+  });
+  const agent = fixture.agent(config);
+  return {
+    store,
+    members,
+    handed,
+    release: (workId): void => {
+      gates.get(workId)?.();
+    },
+    start: () => agent.start({ input: [{ type: 'user.message', text: '开工' }] }),
+  };
+}
+
+describe('落点：动手那一刻，刚收场那一项在树上已经是终态', () => {
+  /**
+   * **这是二期唯一一条真正需要被证明的前提。**
+   *
+   * `member-claim.ts` 那个位置不满足它：`ticket.settle` 是成员 `finally` 的最后一句，
+   * 而工作项终态写回还要再过一次 `.then` + 一次 `store.load()`。认领源醒来那一刻，
+   * 刚收场那一项在树上**仍是 `in_progress`**，它的后继算出来永远不就绪——自动派发
+   * 每一次都恰好落空，且没有任何一处会报错。
+   *
+   * 因此判据落在**执行体接手 t2 的那一刻拿到的那份树**上，不落在"最后 t1 是 done"：
+   * 后者对一个永远落空的实现完全免疫。
+   */
+  it('t1 收场把团长叫醒 → t2 被自动派出去，且那一刻 t1 在树上已经是 done', async () => {
+    const wired = await makeWired();
+    await wired.store.apply([
+      { kind: 'create', item: forMember('t1', '撰稿') },
+      { kind: 'create', item: forMember('t2', '核查', { dependsOn: ['t1'] }) },
+    ]);
+    await wired.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+    const run = wired.start();
+
+    await until(async () => (fixture?.transport.requests.length ?? 0) >= 1 || undefined);
+    wired.release('t1');
+    const second = await until(async () => wired.handed[1]);
+    wired.release('t2');
+    await run;
+
+    expect(second.id).toBe('t2');
+    // **前提本身**：动手那一刻它已经是终态，不是"事后终归会是"。
+    expect(second.tree.find((item) => item.id === 't1')?.status).toBe('done');
+    // 顺带钉住第四道闸在接线之后仍然在：被派的成员知道去读哪个 topic。
+    expect(second.tree.find((item) => item.id === 't2')?.detail).toContain('topic=t1');
+  }, 30_000);
+
+  /**
+   * **自动派发出问题时，不许把一条已经回来的结论卡在半路。**
+   *
+   * 这条钩子跑在一次收场的路径上：抛出去只会让一次本来收好的运行变成异常收尾，
+   * 而成员的结论早就在黑板上了。所以出口是"咽掉 + 如实说一句"，两半都要断言——
+   * 只断言"没炸"的话，一个把错误整个吞掉、屏幕上什么都不说的实现照样绿。
+   */
+  it('自动派发出错时唤醒照样送到，并且如实说一句"没能自动往下推"', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('收到')] });
+    const members = createMemberRegistry();
+    const broken: WorkStore = {
+      load: () => Promise.reject(new Error('这块盘读不动了')),
+      apply: () => Promise.reject(new Error('这块盘写不动了')),
+    };
+    const agent = fixture.agent({
+      modelName: 'm',
+      deploymentMode: 'workspace-write',
+      requiredEnforcement: 'full',
+      ...wiring({
+        team: {
+          actor: { team: TEAM.name, role: 'leader' },
+          config: TEAM,
+          members: poolOf(members),
+        },
+        work: { store: broken },
+      }),
+    } as AgentConfig);
+    const ticket = members.begin({ workId: 't1', member: '撰稿' });
+
+    const run = agent.start({ input: [{ type: 'user.message', text: '开工' }] });
+    await until(async () => (fixture?.transport.requests.length ?? 0) >= 1 || undefined);
+    ticket.settle({ status: 'completed' });
+    await run;
+
+    // 唤醒变成了第二次模型请求 —— 那条结论没被这次失败卡住。
+    expect(fixture.transport.requests.length).toBe(2);
+    const said = fixture.events.filter(
+      (event) => event.type === 'notice' && event.code === TEAM_AUTO_DISPATCH_FAILED_CODE,
+    );
+    expect(said).toHaveLength(1);
+  }, 30_000);
+});

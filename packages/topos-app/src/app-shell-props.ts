@@ -11,6 +11,7 @@ import type { TeamBoardData } from './team-board-data.js';
 import type { RequestAnswer } from './pending-request.js';
 import type { buildPayload } from './slash.js';
 import type { TranscriptState } from './transcript-model.js';
+import type { WorkItemView } from '@topos/core/protocol';
 import type { DormantSkillsPort } from './use-dormant-skills.js';
 import type { DiagnosticsPort } from './use-observability.js';
 import type { MemoryPort } from './use-memory.js';
@@ -33,6 +34,18 @@ export interface ShellProps {
   /** 用户希望被怎么称呼。起始页拿它打招呼；空串即还没填过。 */
   userName: string;
   transcript: TranscriptState;
+  /**
+   * 当前会话那棵**工作项树的完整投影**（`LiveState.workTrees[sessionId]`）。
+   *
+   * 与 `transcript` 并列而不是从它里面算：`TranscriptState.rows` 是「这条会话见过的
+   * 那部分」（`transcript-work.ts` 的 `resetRows` 明写没见过的项不建行），拿它去断言
+   * 事实会分母缺项、画依赖会悬空边——而长运行与跨会话正是活动面板存在的全部理由
+   * （`topos-team-activity` design.md D5）。
+   *
+   * **不给即退化成只有转录那一半**：面板照常显示这条会话里跑着的东西，只是没有
+   * 进度与依赖两格。
+   */
+  workTree?: readonly WorkItemView[] | undefined;
   liveConnected: boolean;
   workspaces: readonly ListedWorkspace[];
   models: readonly ListedModel[];

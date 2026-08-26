@@ -3,7 +3,8 @@
  *
  * 四条纪律一条都不能少，缺任何一条它就会变成万能后门：
  *
- *  1. **封闭枚举**——只有 `required` 与 `open-children` 可豁免；结构性约束不可豁免；
+ *  1. **封闭枚举**——只有 `required` / `open-children` / `awaiting-dependency` 可豁免；
+ *     结构性约束不可豁免；
  *  2. **理由必填**——没有理由的豁免在日志里与一次手滑无法分辨；
  *  3. **不改写原字段**——改写了，事后只看得到"这一项本来就不必经"；
  *  4. **对用户可见**——只落盘不呈现等于没留痕。
@@ -72,8 +73,12 @@ function find(result: WorkApplyResult, id: string): WorkItem {
 // ── 9.5 封闭枚举与理由必填 ────────────────────────────────────────────────
 
 describe('waive 是一次独立操作', () => {
-  it('可豁免的约束恰好两条，多一条少一条都是契约变更', () => {
-    expect([...WAIVABLE_CONSTRAINTS]).toEqual(['required', 'open-children']);
+  it('可豁免的约束恰好三条，多一条少一条都是契约变更', () => {
+    // 第三条 `awaiting-dependency` 是 `dependsOn` 判据取 `done` 的代价：一条永久失败的
+    // 前置会把整条链钉死，出路只能是显式豁免（`topos-team-activity` 的 D1）。
+    // 它同时是一次协议增补（`WORK_VIEW_WAIVED_CONSTRAINTS`，次版本 17）——
+    // 只落盘不呈现等于没留痕。
+    expect([...WAIVABLE_CONSTRAINTS]).toEqual(['required', 'open-children', 'awaiting-dependency']);
   });
 
   it('理由为空被拒', () => {

@@ -40,6 +40,25 @@ function sameWaivers(a: WorkItemView['waivers'], b: WorkItemView['waivers']): bo
 }
 
 /**
+ * 依赖声明的相等判定（协议次版本 17）。
+ *
+ * **按元素逐个比，不比引用**：投影每一步都重新组装视图对象，同一份依赖每次都是一个新
+ * 数组。用 `===` 比引用有两种坏法，而**短路成"没变"的那一种更要命**——只有依赖变化的
+ * 项会被判成没变、增量帧根本不发，界面从此停在旧的依赖上，且现场看不出任何异常。
+ *
+ * **顺序算数**：声明顺序就是"此刻卡在谁"的取值顺序，同一份集合换个顺序，界面上那句话
+ * 就换了一个人。因此重排是一次必须被看见的变化，不做集合意义上的比较。
+ *
+ * **"空列表"与"没写"判为相等**，与 `waivers` 同一条理由，依据也同样是形态而不是偏好：
+ * 列表有自然的空形态，两者说的都是同一句话——"这一项不依赖谁"。
+ */
+function sameDependsOn(a: WorkItemView['dependsOn'], b: WorkItemView['dependsOn']): boolean {
+  const left = a ?? [];
+  const right = b ?? [];
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+/**
  * 逐字段比较，**不做深比较**。
  *
  * 用 `JSON.stringify` 对比看着省事，但它的结论取决于键的插入顺序——同一份内容
@@ -56,7 +75,8 @@ function sameWorkItemView(a: WorkItemView, b: WorkItemView): boolean {
     a.scope === b.scope &&
     a.assignee === b.assignee &&
     sameBlocked(a.blocked, b.blocked) &&
-    sameWaivers(a.waivers, b.waivers)
+    sameWaivers(a.waivers, b.waivers) &&
+    sameDependsOn(a.dependsOn, b.dependsOn)
   );
 }
 

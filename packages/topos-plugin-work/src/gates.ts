@@ -1,9 +1,14 @@
 /**
  * 进入进行中 / 直接置为完成这一刻要过的**闸门**。
  *
- * 从 `tree.ts` 里分出来是行数逼出来的，但这条线本来就该在：这里的三道闸门看的都是
- * **一层**（同层谁占着名额、同层谁排在谁前面、这一项开工前问过人没有），而 `tree.ts`
- * 剩下的部分管的是结构与状态机，`terminal.ts` 管的是一棵子树。三种视野各自成篇。
+ * 从 `tree.ts` 里分出来是行数逼出来的，但这条线本来就该在：这里的闸门看的是**这一项
+ * 此刻能不能开工**（同层谁占着名额、同层谁排在谁前面、声明的前置完成没有、开工前问过人
+ * 没有），而 `tree.ts` 剩下的部分管的是结构与状态机，`terminal.ts` 管的是一棵子树，
+ * `depends.ts` 管的是依赖那张图。四种视野各自成篇。
+ *
+ * 四道里有三道看**一层**，依赖那道看的是**跨层的声明**：判据不在本文件里重写一份，
+ * 一律问 `depends.ts` 的 `readyOf`——闸门与就绪判据必须是同一份，两份的那天会出现
+ * 「闸门说不行、调度器说就绪」这种没人解释得清的死循环。
  *
  * 三条本模块自己裁决的规矩：
  *
@@ -17,6 +22,7 @@
  *  3. **闸门只在进入那一刻判。** 一个已经在跑的项不该因为一次改标题的更新被追认成非法，
  *     拒绝那次更新救不回任何东西，只会让标题改不动。
  */
+import { readyOf } from './depends.js';
 import { blocksAsRequired } from './terminal.js';
 import type { WorkApplyResult, WorkId, WorkItem, WorkRejectionCode } from './types.js';
 
@@ -24,6 +30,15 @@ type Index = ReadonlyMap<WorkId, WorkItem>;
 
 function reject(code: WorkRejectionCode, message: string): WorkApplyResult {
   return { ok: false, code, message };
+}
+
+/** 挡人的那一项要**机器可读地**透出去，不能只写进 message（`depends.ts` 第 3 条同规矩）。 */
+function rejectAt(
+  code: WorkRejectionCode,
+  message: string,
+  conflictingId: WorkId,
+): WorkApplyResult {
+  return { ok: false, code, message, details: { conflictingId } };
 }
 
 // ── 同层名额 ──────────────────────────────────────────────────────────────
@@ -120,6 +135,35 @@ export function requiredProblem(
     : reject(REQUIRED_PENDING_CODE, requiredMessage(blocker, entry.id, action));
 }
 
+// ── 依赖声明的强制 ────────────────────────────────────────────────────────
+
+function dependencyMessage(entry: WorkItem, depId: WorkId, blocker: WorkItem | undefined): string {
+  // 前置解析不到时说清"解析不到"，不谎称它是某个状态：出路完全不同（一个是去完成它，
+  // 一个是去把它建出来或改掉这个标识）。
+  const state = blocker === undefined ? '在树上解析不到' : `当前是 ${blocker.status} 而不是 done`;
+  return `工作项 ${entry.id}（${entry.title}）声明的前置 ${depId} ${state}，因而它还不能进入进行中；先把 ${depId} 完成（终态项需先 reopen），或对 ${depId} 提交一次 waive awaiting-dependency`;
+}
+
+/**
+ * 依赖这一道闸门：**前置没全 `done` 就不许进进行中**。
+ *
+ * 没有这道闸，`dependsOn` 只是装饰——声明得下、查得到、界面上画得出，而一次
+ * `update status=in_progress` 照样把活派出去。判据与豁免都在 `depends.ts` 的 `readyOf`，
+ * 与就绪判据**同一份**（它本来就是同一个函数）：两份判据的那天，会出现"闸门说不行、
+ * 调度器说就绪"这种没人解释得清的死循环。
+ *
+ * 它**只管进入进行中这一刻**，与本文件第 3 条一致：一个已经在跑的项不该因为一次改标题
+ * 的更新被追认成非法。
+ */
+export function unmetDependencyProblem(index: Index, entry: WorkItem): WorkApplyResult | undefined {
+  const readiness = readyOf(index, entry);
+  if (readiness.ready) {
+    return undefined;
+  }
+  const depId = readiness.waitingFor;
+  return rejectAt(REQUIRED_PENDING_CODE, dependencyMessage(entry, depId, index.get(depId)), depId);
+}
+
 /**
  * 这一项此刻进入进行中，是否还欠一次审批。
  *
@@ -141,11 +185,38 @@ function approvalMessage(entry: WorkItem): string {
 }
 
 /**
- * 进入进行中这一刻要过的三道闸门，两条路径（建项 / 更新）共用一份。
+ * 进入进行中这一刻要过的**四道**闸门，两条路径（建项 / 更新）共用一份。
  *
  * `entry` 传的是**进入之前**的那一份：受阻原因、当前状态都按旧值判，因为"它是不是刚从
  * 一条已登记的审批上被放行"只有旧值答得出来。
  */
+/**
+ * **直接置为完成**这一刻要过的闸门。与 {@link entryProblem} 对称：那一个管"进入进行中"，
+ * 这一个管"跳过中间直接收尾"。
+ *
+ * ## 为什么依赖也要管这一档
+ *
+ * 只管"进入进行中"的话，跳过一个前置只需要一次 `pending → done`——而必经那条
+ * （{@link requiredProblem}）**两个状态都管**，同一个仓库里两条同类约束就在这一点上给出
+ * 了两个答案。
+ *
+ * 更硬的理由不是对齐：一项声明了要等 t1，而 t1 还没完就把它记成 `done`，**是在断言一件
+ * 假话**——它的输入根本不存在。工作项树是要被重放、被审计的账，一条假的终态比一条被挡下
+ * 的操作贵得多。
+ *
+ * ## 为什么只有 `done` 走这里
+ *
+ * `failed` / `cancelled` 不在此列，理由与 {@link requiredProblem} 那条一字不差：终态不变量
+ * 的级联收尾正是以取消后继的形式发生，连取消也挡的话级联整批被拒、父项永远收不了尾。
+ */
+export function settleProblem(index: Index, entry: WorkItem): WorkApplyResult | undefined {
+  const blocked = requiredProblem(index, entry, '直接置为完成');
+  if (blocked !== undefined) {
+    return blocked;
+  }
+  return unmetDependencyProblem(index, entry);
+}
+
 export function entryProblem(index: Index, entry: WorkItem): WorkApplyResult | undefined {
   const busy = busySibling(index, entry.parentId);
   if (busy !== undefined) {
@@ -156,6 +227,12 @@ export function entryProblem(index: Index, entry: WorkItem): WorkApplyResult | u
   const blocked = requiredProblem(index, entry, '进入进行中');
   if (blocked !== undefined) {
     return blocked;
+  }
+  // 依赖排在必经之后：两条都是"轮不到你"，而必经看的是**同层**、依赖看的是**跨层的声明**。
+  // 先报同层那条，模型改道时手边的信息更完整（它正在推进的就是这一层）。
+  const unmet = unmetDependencyProblem(index, entry);
+  if (unmet !== undefined) {
+    return unmet;
   }
   return approvalMissing(entry)
     ? reject(APPROVAL_REQUIRED_CODE, approvalMessage(entry))

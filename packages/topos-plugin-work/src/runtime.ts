@@ -37,10 +37,11 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { claimingWorkStore } from './claim.js';
 import { dispatchingWorkStore } from './dispatch.js';
 import type { WorkExecutorRegistry } from './executors.js';
 import { publishingWorkStore } from './publish.js';
-import { reclaimOrphanJobs } from './reclaim.js';
+import { reclaimOrphanWork } from './reclaim.js';
 import { createWorkStore } from './store.js';
 import { applyWorkOperation } from './tree.js';
 import { createWorkTools } from './tools.js';
@@ -81,7 +82,7 @@ export const APPROVAL_PROMPT_FLAG = 'approval';
 /** 视图注入失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */
 export const WORK_INJECT_FAILED_CODE = 'topos.work.inject-failed';
 
-/** 孤儿作业回收失败的留痕码。 */
+/** 孤儿工作项回收失败的留痕码。 */
 export const ORPHAN_RECLAIM_FAILED_CODE = 'topos.work.orphan-reclaim-failed';
 
 /**
@@ -92,8 +93,11 @@ export interface WorkConfig {
   /** 覆盖存储。宿主自己接管工作项存储（换成远程服务、或与自家任务系统对接）时用它。 */
   readonly store?: WorkStore | undefined;
   /**
-   * 运行时实例标识。**给了才做孤儿作业回收**——没有它就分不清「别的实例正握着这条作业」
-   * 和「上一个实例死了没来得及收场」，而猜错的代价是杀掉正在干的活。
+   * 运行时实例标识。**给了才盖章、也才做孤儿回收**——没有它就分不清「别的实例正握着
+   * 这一项」和「上一个实例死了没来得及收场」，而猜错的代价是杀掉正在干的活。
+   *
+   * 两件事共用这一个条件，不拆成两个开关：只盖章不回收等于白记，只回收不盖章等于恒为
+   * 空表（那正是本字段落地之前产线上的实况）。
    */
   readonly lifecycleId?: string | undefined;
   /**
@@ -153,10 +157,16 @@ export function createWorkStoreFor(run: RunContext): WorkStore {
 const stores = new WeakMap<RunContext, WorkStore>();
 
 /**
- * 这次运行那**一份**工作项存储，已经包过发布层与派发层。没配工作项面时是 `undefined`。
+ * 这次运行那**一份**工作项存储，已经包过盖章层、发布层与派发层。没配工作项面时是
+ * `undefined`。
  *
- * 两层的顺序是**先发后派**（派发在内层，写入落盘之后才轮到它）：发帧是"让界面看得见"，
- * 派活是"让它真的跑"，两件事分两层，一次发帧失败不该连坐派活。
+ * 三层的顺序是**先盖章、再发帧、最后派活**：
+ *
+ *  - 盖章在**最外面**（`claim.ts`）。它改写的是这一批操作本身，改完才轮到另外两层——
+ *    发出去的帧与派出去的活因此看到的是真正落盘的那一批。它在里面的话，落盘的记录上
+ *    没有持有者，而重启之后那一项就再也判不出是不是孤儿。
+ *  - 发帧（"让界面看得见"）与派活（"让它真的跑"）分两层、发在外派在内：写入落盘之后
+ *    才轮到派活，而一次发帧失败不该连坐派活。
  */
 export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore | undefined {
   const work = workConfigOf(config);
@@ -174,8 +184,17 @@ export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore
     work.executors === undefined
       ? published
       : dispatchingWorkStore({ store: published, registry: work.executors });
-  stores.set(run, dispatching);
-  return dispatching;
+  /*
+   * **装配条件与 `workAgentExtension` 是同一个**（都盯着 `lifecycleId`）：不给它的部署
+   * 既不盖章也不回收。两处条件不同的话会出现"盖了章没人收"或"要收却没章"这种中间态，
+   * 而两种中间态的现象一模一样——一条永远停在进行中的项。
+   */
+  const claiming =
+    work.lifecycleId === undefined
+      ? dispatching
+      : claimingWorkStore({ store: dispatching, lifecycleId: work.lifecycleId });
+  stores.set(run, claiming);
+  return claiming;
 }
 
 /**
@@ -273,7 +292,7 @@ export const workInjectionInterceptor = Object.freeze({
 });
 
 /**
- * 起跑之前先收掉上一个实例留下的孤儿作业。
+ * 起跑之前先收掉上一个实例留下的孤儿工作项。
  *
  * **顺序有意如此：先回收，再干活。** `layer-busy` 认的是 `in_progress`，
  * 一批没人收场的孤儿会把同层的新项**全部挡死**，而现象是「模型建了个项，
@@ -298,20 +317,20 @@ async function reclaimOrphans(
     config.events?.({ type: 'notice', level: 'warn', code: ORPHAN_RECLAIM_FAILED_CODE, message });
   };
   try {
-    await reclaimOrphanJobs({
+    await reclaimOrphanWork({
       store,
       lifecycleId,
       onFailure: (failure) => {
-        notify(`回收孤儿作业 ${failure.workId} 失败：${failure.message}`);
+        notify(`回收孤儿工作项 ${failure.workId} 失败：${failure.message}`);
       },
     });
   } catch (error) {
-    notify(`回收孤儿作业整批失败，本次运行照常起跑：${messageOf(error)}`);
+    notify(`回收孤儿工作项整批失败，本次运行照常起跑：${messageOf(error)}`);
   }
 }
 
 /**
- * 起跑前收孤儿作业。**不给 `lifecycleId` 即整块不装**（分不清孤儿与在跑的活）。
+ * 起跑前收孤儿工作项。**不给 `lifecycleId` 即整块不装**（分不清孤儿与在跑的活）。
  *
  * 它此前是 core 的 `BUILTIN_AGENT_EXTENSIONS` 三条之一；搬过来一行未改，
  * 只是回收用的存储从 `config.work.store ?? createWorkStoreFor(run)` 换成了

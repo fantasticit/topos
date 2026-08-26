@@ -102,6 +102,13 @@ function TaskItem(props: { row: GuiRow }) {
       data-preview={row.preview}
       {...(assignee === undefined ? {} : { 'data-assignee': assignee })}
       {...(row.blockedKind === undefined ? {} : { 'data-blocked': row.blockedKind })}
+      /*
+       * 「它在等谁」的锚点：等依赖时是被等那一项的标识，等回复 / 等审批时是那次请求的
+       * 标识。挂成 `data-*` 而不是印一段正文——它是内部标识，直接甩给用户看等于把
+       * `w1` 这种东西当名词用（`rules/user-facing-copy.md`）。消费者是活动面板的依赖
+       * 连线：据它反查另一行，屏幕上露出的仍是那一行自己的标题。
+       */
+      {...(row.blockedRef === undefined ? {} : { 'data-blocked-ref': row.blockedRef })}
       {...(row.focused === true ? { 'data-work-focus': 'true' } : {})}
     >
       <span className={styles.taskMark} aria-hidden="true">

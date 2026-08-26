@@ -45,10 +45,11 @@ import {
   memberStatusEvent,
   type MemberTerminalStatus,
 } from '@topos/core/protocol';
-import type { WorkItem } from '@topos/plugin-work';
+import { workStoreFor, type WorkItem } from '@topos/plugin-work';
 import { SUBAGENT_CONFIG_KEY, SUBAGENT_TOOL_NAMES } from '@topos/plugin-subagent';
 
 import { TEAM_ADMIN_TOOL_NAMES } from './admin-tools.js';
+import { authorize } from './authority.js';
 import type { MemberRegistry } from './member-registry.js';
 import { blackboardFor, teamConfigOf, TEAM_CONFIG_KEY, type TeamRuntimeConfig } from './runtime.js';
 import { TEAM_TOOL_NAMES } from './tools.js';
@@ -464,7 +465,20 @@ export function createMemberStarter(
           `成员执行时出错：${error instanceof Error ? error.message : String(error)}。` +
           '这一条工作项没有产出，可重新指派给该成员，或改交给另一位。';
       } finally {
-        await postToBoard(parent, config, { member: name, workId: item.id, summary, reason });
+        /*
+         * **上黑板之前先问一次「这一项现在还归我吗」**（见 `stillOwnedBy`）。
+         *
+         * 问的时机只能在这里：判据是**此刻**树上的指派，而改派可以发生在这次运行的
+         * 任何一刻。提前到起跑那会儿问，问的是一个已经过期的答案。
+         */
+        const superseded = !(await stillOwnedBy(parent, base, item.id, name));
+        await postToBoard(parent, config, {
+          member: name,
+          workId: item.id,
+          summary,
+          reason,
+          superseded,
+        });
         options.emit(
           memberStatusEvent({
             member: name,
@@ -500,6 +514,83 @@ function taskOf(item: WorkItem): string {
 }
 
 /**
+ * 收尾这一刻，**这一项还归不归这位成员**。
+ *
+ * ## 为什么这里要再问一遍
+ *
+ * 编排权那道闸（`authority.ts`）只接在**工具面**（`runtime.ts` 的 `WorkOperationGate`，
+ * 由 `plugin-work` 的 `tools.ts` 调）。团长在成员还在飞的时候把这一项改派给别人，
+ * 是一次**合法**的 `work_update`——而没有任何一处会去 abort 那位旧成员。于是它跑完
+ * 之后照旧把结论写在一条已经归别人的项上。这条路一个字都不过闸，`postToBoard` 是
+ * 其中之一（另一条是宿主的 `settleMember`，那一侧自己接同一道闸）。
+ *
+ * ## 判据不是代次凭据，就是那道闸本身
+ *
+ * 问的是 `authorize` 而不是在这里写第二份「assignee 是不是我」：判定只此一处
+ * （`authority.ts` 形态第 1 条）。它顺带把「作业项归属由父项推导」那条一起带上了，
+ * 手写一份必然漏。**它挡得住的与挡不住的都要说清**：A→B 挡得住；A→B→又改回 A
+ * 那种同一成员的旧尝试挡不住——那需要代次凭据，而本 change 裁决过不引入
+ * （proposal 的 Alternatives）。
+ *
+ * ## 判不出就照旧
+ *
+ * 没有团队配置、没有工作项面、读盘炸了——三种都返回"还是我的"。**这是有意的失败
+ * 方向**：这条路上没有重试，判不出就丢掉的话，一次读盘抖动会让一位成员的结论永久
+ * 消失，而它已经没有第二次机会了。写回树的那一侧方向相反（宁可不写），因为往别人
+ * 的项上写一个终态是往账本里记一件假事。
+ */
+async function stillOwnedBy(
+  parent: RunContext,
+  base: AgentConfig,
+  workId: string,
+  member: string,
+): Promise<boolean> {
+  const team = teamConfigOf(base);
+  const store = workStoreFor(parent, base);
+  if (team === undefined || store === undefined) {
+    return true;
+  }
+  try {
+    const items = await store.load();
+    /*
+     * **树上没有这一项时当作"还是我的"**，与宿主那一侧同一条判据（`work-ownership.ts`
+     * 的 `stillOwnedByMember` 写了长的）：`authorize` 在工具面上把"找不到"与"不是你的"
+     * 判成同一个答案是对的（那条路可以让模型改道重试），但在收尾这条路上，把一次
+     * "这棵树上压根没有它"说成"它已经改派给别人了"，是拿一件假事去解释一次装配事故。
+     */
+    if (!items.some((item) => item.id === workId)) {
+      return true;
+    }
+    return authorize(
+      { team: team.config.name, role: 'member', member },
+      { kind: 'update', id: workId },
+      { team: team.config, items },
+    ).ok;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * 改派之后那次写入的**主题后缀**。
+ *
+ * 黑板只追加、没有改写（`blackboard.ts` 第 1 条），所以挡不住旧成员的办法不是"删掉"，
+ * 而是**不让它占用这一项的那个主题**：`topic = <工作项标识>` 在本仓有两个确定的消费者
+ * ——自动派发的正文教后继成员「按 topic=<前置标识> 取结论」（`auto-dispatch.ts`），
+ * 界面的看板按 `topic` 归到当前负责人名下（`TeamBoard.tsx` 的 `groupsOf`）。旧成员写在
+ * 那里，后继取到的就是两份结论而分不出哪份作数。
+ *
+ * 换主题而不是干脆不写：那条结论是真的做出来的，扔掉它等于**用一次静默的丢失换一次
+ * 静默的污染**。换了主题它仍在流上、审计查得到，只是不再冒充这一项的结论。
+ * **代价如实说**：看板那一侧 `groupsOf` 只画主题在当前名册里的那些，所以它在界面上
+ * 不出现——那位成员的正文仍由 `member.report` 那一帧摆在它自己那张卡上。
+ */
+export const SUPERSEDED_TOPIC_SUFFIX = '#superseded';
+
+/** 换了主题那条记录正文里的那句话。**要让读到它的人知道这条为什么不算数**。 */
+const SUPERSEDED_NOTE = '（这一项在收尾前已不再由该成员负责，本条结论不计入该任务。）';
+
+/**
  * 结论上黑板。**失败也要写**——一片空白的黑板与"它还没说话"在团长那边不可分辨，
  * 而这两件事的下一步完全不同。
  *
@@ -509,16 +600,26 @@ function taskOf(item: WorkItem): string {
 async function postToBoard(
   parent: RunContext,
   config: AgentConfig,
-  input: { member: string; workId: string; summary: string; reason?: string | undefined },
+  input: {
+    member: string;
+    workId: string;
+    summary: string;
+    reason?: string | undefined;
+    superseded: boolean;
+  },
 ): Promise<void> {
   const team = teamConfigOf(config);
   if (team === undefined) {
     return;
   }
   const blackboard = blackboardFor(parent, team);
-  const content =
+  const body =
     input.reason === undefined
       ? input.summary
       : `${input.summary}\n\n（未正常收尾：${input.reason}）`;
-  await blackboard.write({ by: input.member, topic: input.workId, content }).catch(() => undefined);
+  const content = [body, input.superseded ? SUPERSEDED_NOTE : '']
+    .filter((one) => one.trim() !== '')
+    .join('\n\n');
+  const topic = input.superseded ? `${input.workId}${SUPERSEDED_TOPIC_SUFFIX}` : input.workId;
+  await blackboard.write({ by: input.member, topic, content }).catch(() => undefined);
 }
