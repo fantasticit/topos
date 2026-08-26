@@ -66,28 +66,40 @@ const MANIFEST_BUILD_FIELDS = [
   'version',
 ];
 
-export function portablePaths(desktopRoot, version) {
-  const absoluteDesktopRoot = path.resolve(desktopRoot);
-  const tauriRoot = path.join(absoluteDesktopRoot, 'src-tauri');
-  const outputRoot = path.join(tauriRoot, 'target', 'portable');
-  const folderName = `象外-${version}-windows-x64-portable`;
+export function releaseInputPaths(tauriRoot) {
+  const absoluteTauriRoot = path.resolve(tauriRoot);
+  const outputRoot = path.join(absoluteTauriRoot, 'target', 'portable');
   return {
-    archive: path.join(outputRoot, `${folderName}.zip`),
-    binaries: path.join(tauriRoot, 'binaries'),
+    binaries: path.join(absoluteTauriRoot, 'binaries'),
     buildStamp: path.join(outputRoot, 'windows-x64-build-stamp.json'),
-    desktopRoot: absoluteDesktopRoot,
-    folderName,
-    hostExecutable: path.join(tauriRoot, 'binaries', `topos-host-${WINDOWS_X64_TRIPLE}.exe`),
+    hostExecutable: path.join(
+      absoluteTauriRoot,
+      'binaries',
+      `topos-host-${WINDOWS_X64_TRIPLE}.exe`,
+    ),
     mainExecutable: path.join(
-      tauriRoot,
+      absoluteTauriRoot,
       'target',
       WINDOWS_X64_TRIPLE,
       'release',
       'topos-desktop.exe',
     ),
     outputRoot,
-    sidecar: path.join(tauriRoot, 'sidecar'),
-    tauriRoot,
+    sidecar: path.join(absoluteTauriRoot, 'sidecar'),
+    tauriRoot: absoluteTauriRoot,
+  };
+}
+
+export function portablePaths(desktopRoot, version) {
+  const absoluteDesktopRoot = path.resolve(desktopRoot);
+  const tauriRoot = path.join(absoluteDesktopRoot, 'src-tauri');
+  const release = releaseInputPaths(tauriRoot);
+  const folderName = `象外-${version}-windows-x64-portable`;
+  return {
+    ...release,
+    archive: path.join(release.outputRoot, `${folderName}.zip`),
+    desktopRoot: absoluteDesktopRoot,
+    folderName,
   };
 }
 
@@ -398,6 +410,7 @@ export async function sourceFingerprint(repoRoot) {
     ':(exclude)package.json',
     ':(exclude)packages/*/package.json',
     ':(exclude)packages/*/test/**',
+    ':(exclude)packages/topos-desktop/scripts/portable-cache.mjs',
     ':(exclude)packages/topos-desktop/scripts/package-portable.mjs',
     ':(exclude)packages/topos-desktop/scripts/portable-package.mjs',
   ];

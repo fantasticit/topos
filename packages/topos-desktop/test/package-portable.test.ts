@@ -7,6 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import {
+  publishReleaseCache,
+  sharedPortableCachePaths,
+  withDirectoryLock,
+} from '../scripts/portable-cache.mjs';
+import {
   assertPeX64,
   assertPeX64File,
   buildRecipeFingerprint,
@@ -277,6 +282,119 @@ describe('Release 构建复用', () => {
 
     await writeFile(arbitraryRuntimeFile, 'runtime-v2');
     expect(await outputFingerprint(paths)).not.toBe(initial);
+  });
+});
+
+describe('跨 worktree 共享缓存', () => {
+  test('同一 Git common directory 共享 Cargo 与 Release，指纹变化会隔离 Release', async () => {
+    const directory = await temporaryDirectory();
+    const commonGitDirectory = path.join(directory, '.git');
+    const first = sharedPortableCachePaths(commonGitDirectory, 'source-a', 'recipe-a');
+    const same = sharedPortableCachePaths(commonGitDirectory, 'source-a', 'recipe-a');
+    const changed = sharedPortableCachePaths(commonGitDirectory, 'source-b', 'recipe-a');
+
+    expect(same).toEqual(first);
+    expect(changed.cargoTarget).toBe(first.cargoTarget);
+    expect(changed.releaseRoot).not.toBe(first.releaseRoot);
+    expect(first.root.startsWith(commonGitDirectory)).toBe(true);
+  });
+
+  test('发布到共享缓存后保持可复用的目录布局与内容指纹', async () => {
+    const directory = await temporaryDirectory();
+    const source = portablePaths(
+      path.join(directory, 'worktree', 'packages', 'topos-desktop'),
+      '1',
+    );
+    await Promise.all([
+      mkdir(path.dirname(source.mainExecutable), { recursive: true }),
+      mkdir(path.dirname(source.hostExecutable), { recursive: true }),
+      mkdir(path.join(source.sidecar, 'bin'), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(source.mainExecutable, 'main'),
+      writeFile(source.hostExecutable, 'host'),
+      writeFile(path.join(source.sidecar, 'bin', 'topos-host.mjs'), 'entry'),
+      writeFile(path.join(source.sidecar, 'sidecar.json'), '{"triple":"x86_64-pc-windows-msvc"}'),
+    ]);
+    const cache = sharedPortableCachePaths(path.join(directory, '.git'), 'source-a', 'recipe-a');
+    const published = await publishReleaseCache(source, cache.releaseRoot, {
+      recipeFingerprint: 'recipe-a',
+      sourceFingerprint: 'source-a',
+    });
+
+    expect(await outputFingerprint(published)).toBe(await outputFingerprint(source));
+    const stamp = JSON.parse(await readFile(published.buildStamp, 'utf8'));
+    expect(reusableBuild(stamp, 'source-a', await outputFingerprint(published), 'recipe-a')).toBe(
+      true,
+    );
+  });
+
+  test('共享锁让两个 worktree 串行打包并在结束后释放', async () => {
+    const directory = await temporaryDirectory();
+    const lock = path.join(directory, 'package.lock');
+    const order: string[] = [];
+    let releaseFirst: (() => void) | undefined;
+    let markFirstEntered: (() => void) | undefined;
+    const firstEntered = new Promise<void>((resolve) => {
+      markFirstEntered = resolve;
+    });
+    const holdFirst = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    const first = withDirectoryLock(lock, async () => {
+      order.push('first-enter');
+      markFirstEntered?.();
+      await holdFirst;
+      order.push('first-leave');
+    });
+    await firstEntered;
+    const second = withDirectoryLock(
+      lock,
+      async () => {
+        order.push('second-enter');
+      },
+      { pollIntervalMs: 1 },
+    );
+    releaseFirst?.();
+    await Promise.all([first, second]);
+
+    expect(order).toEqual(['first-enter', 'first-leave', 'second-enter']);
+    await expect(stat(lock)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  test('异常退出遗留的死进程锁会被下一次打包回收', async () => {
+    const directory = await temporaryDirectory();
+    const lock = path.join(directory, 'package.lock');
+    await mkdir(lock, { recursive: true });
+    await writeFile(
+      path.join(lock, 'owner.json'),
+      `${JSON.stringify({ createdAt: new Date(0).toISOString(), pid: 2_147_483_647 })}\n`,
+    );
+    let entered = false;
+
+    await withDirectoryLock(
+      lock,
+      async () => {
+        entered = true;
+      },
+      { pollIntervalMs: 1, staleGraceMs: 0 },
+    );
+
+    expect(entered).toBe(true);
+    await expect(stat(lock)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  test('打包任务失败时仍会释放共享锁', async () => {
+    const directory = await temporaryDirectory();
+    const lock = path.join(directory, 'package.lock');
+
+    await expect(
+      withDirectoryLock(lock, async () => {
+        throw new Error('模拟打包失败');
+      }),
+    ).rejects.toThrow('模拟打包失败');
+
+    await expect(stat(lock)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });
 

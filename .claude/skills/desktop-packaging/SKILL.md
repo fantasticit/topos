@@ -119,6 +119,16 @@ packages/topos-desktop/src-tauri/target/portable/象外-<版本>-windows-x64-por
 目录联接形成临时布局，再由 Windows 自带的 `tar.exe` 直接跟随联接写 ZIP，不复制整棵
 `sidecar/`，也不使用处理大量小文件很慢的 `Compress-Archive`。
 
+Release 与 Cargo 编译缓存不放在当前 worktree，而是放在 `git rev-parse --git-common-dir`
+返回目录下的 `topos-cache/portable/`。同一 clone 的所有 worktree 因而共享缓存；Release
+条目按「源码指纹 + 构建配方/工具链指纹」隔离，生产源码未变时新 worktree 可直接复用。
+最终 ZIP 仍只写到上面的当前 worktree 固定输出目录。整个打包过程持有共享目录锁，多个
+worktree 同时请求时串行执行，异常退出遗留的死进程锁会在下一次请求时回收。
+
+共享缓存不能消除真正必须发生的构建：首次 clone、生产源码变化、工具链/目标 Node/构建
+配方变化，或显式传入 `--rebuild` 时仍会构建；区别是这些构建共享同一份 Cargo target，
+不会因为换了 worktree 就从零编译全部 Rust 依赖。
+
 两个命令都会检查主程序、Node 宿主与 koffi 原生模块确实是 Windows x64 PE，并从 ZIP
 中抽取关键文件复验目录结构和二进制格式。这个缓存只省掉内容完全相同的 Release 重建，
 不代替本节开头的全仓门禁；同一份源码的门禁证据可以复用，源码发生变化后必须重新跑。

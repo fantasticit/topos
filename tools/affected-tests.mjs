@@ -12,6 +12,7 @@ const DESKTOP_MANIFEST = 'packages/topos-desktop/package.json';
 const PORTABLE_DESKTOP_FILES = new Set([
   DESKTOP_MANIFEST,
   'packages/topos-desktop/scripts/package-portable.mjs',
+  'packages/topos-desktop/scripts/portable-cache.mjs',
   'packages/topos-desktop/scripts/portable-package.mjs',
   'packages/topos-desktop/test/package-portable.test.ts',
 ]);

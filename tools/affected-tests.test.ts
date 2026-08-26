@@ -261,6 +261,7 @@ describe('推送涉及的测试范围', () => {
       [
         'packages/topos-desktop/package.json',
         'packages/topos-desktop/scripts/package-portable.mjs',
+        'packages/topos-desktop/scripts/portable-cache.mjs',
         'packages/topos-desktop/test/package-portable.test.ts',
       ],
       repositoryWorkspaces(),
@@ -273,6 +274,7 @@ describe('推送涉及的测试范围', () => {
     const files = [
       'packages/topos-desktop/package.json',
       'packages/topos-desktop/scripts/package-portable.mjs',
+      'packages/topos-desktop/scripts/portable-cache.mjs',
       'packages/topos-desktop/scripts/portable-package.mjs',
       'packages/topos-desktop/test/package-portable.test.ts',
     ];

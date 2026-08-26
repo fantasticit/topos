@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import {
+  publishReleaseCache,
+  sharedPortableCachePaths,
+  withDirectoryLock,
+} from './portable-cache.mjs';
 import {
   assertPeX64File,
   buildRecipeFingerprint,
   KOFFI_RELATIVE_PATH,
   outputFingerprint,
-  PORTABLE_CACHE_VERSION,
   portablePaths,
   preparePortableStaging,
   relativeFilePaths,
@@ -127,11 +131,24 @@ async function currentRecipeFingerprint() {
   });
 }
 
-async function rebuildRelease(paths) {
+function gitCommonDirectory() {
+  const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    cwd: repoRoot,
+    capture: true,
+  }).trim();
+  if (common === '') {
+    throw new Error('无法确定 Git common directory');
+  }
+  return path.resolve(repoRoot, common);
+}
+
+async function rebuildRelease(paths, cargoTarget) {
   process.stdout.write('[package-portable] 重建 Windows x64 Release\n');
   await rm(paths.binaries, { recursive: true, force: true });
   const previousTriple = process.env.TOPOS_TARGET_TRIPLE;
+  const previousCargoTarget = process.env.CARGO_TARGET_DIR;
   process.env.TOPOS_TARGET_TRIPLE = WINDOWS_X64_TRIPLE;
+  process.env.CARGO_TARGET_DIR = cargoTarget;
   try {
     run(WINDOWS_RELEASE_BUILD_RECIPE.command, WINDOWS_RELEASE_BUILD_RECIPE.args);
   } finally {
@@ -140,40 +157,64 @@ async function rebuildRelease(paths) {
     } else {
       process.env.TOPOS_TARGET_TRIPLE = previousTriple;
     }
+    if (previousCargoTarget === undefined) {
+      delete process.env.CARGO_TARGET_DIR;
+    } else {
+      process.env.CARGO_TARGET_DIR = previousCargoTarget;
+    }
   }
+  return {
+    ...paths,
+    mainExecutable: path.join(cargoTarget, WINDOWS_X64_TRIPLE, 'release', 'topos-desktop.exe'),
+  };
 }
 
-async function ensureRelease(paths, sourceHash, recipeHash, rebuild) {
+async function releaseIsReusable(paths, sourceHash, recipeHash) {
   const stamp = await readJson(paths.buildStamp);
   const hasOutputs = await buildOutputsExist(paths);
   const outputHash = hasOutputs ? await outputFingerprint(paths) : undefined;
-  if (
-    !rebuild &&
-    outputHash !== undefined &&
-    reusableBuild(stamp, sourceHash, outputHash, recipeHash)
-  ) {
-    process.stdout.write('[package-portable] 源码与产物指纹未变，复用现有 Release\n');
-    await validateBuildOutputs(paths);
-    return 'reused';
+  if (outputHash === undefined || !reusableBuild(stamp, sourceHash, outputHash, recipeHash)) {
+    return false;
   }
-  await rebuildRelease(paths);
   await validateBuildOutputs(paths);
-  const madeHash = await outputFingerprint(paths);
-  await writeFile(
-    paths.buildStamp,
-    `${JSON.stringify(
-      {
-        cacheVersion: PORTABLE_CACHE_VERSION,
-        outputFingerprint: madeHash,
-        recipeFingerprint: recipeHash,
-        sourceFingerprint: sourceHash,
-        triple: WINDOWS_X64_TRIPLE,
-      },
-      null,
-      2,
-    )}\n`,
-  );
-  return 'rebuilt';
+  return true;
+}
+
+async function publishedRelease(sourcePaths, cache, sourceHash, recipeHash) {
+  const release = await publishReleaseCache(sourcePaths, cache.releaseRoot, {
+    recipeFingerprint: recipeHash,
+    sourceFingerprint: sourceHash,
+  });
+  if (!(await releaseIsReusable(release, sourceHash, recipeHash))) {
+    throw new Error('共享 Release 缓存发布后校验失败');
+  }
+  return release;
+}
+
+async function ensureRelease(paths, cache, sourceHash, recipeHash, rebuild) {
+  if (!rebuild && (await releaseIsReusable(cache.release, sourceHash, recipeHash))) {
+    process.stdout.write('[package-portable] 复用跨 worktree 共享 Release\n');
+    return { build: 'reused', release: cache.release };
+  }
+  if (!rebuild && (await releaseIsReusable(paths, sourceHash, recipeHash))) {
+    process.stdout.write('[package-portable] 将当前 worktree 的有效 Release 迁移到共享缓存\n');
+    const release = await publishedRelease(paths, cache, sourceHash, recipeHash);
+    return { build: 'reused', release };
+  }
+  const built = await rebuildRelease(paths, cache.cargoTarget);
+  await validateBuildOutputs(built);
+  const release = await publishedRelease(built, cache, sourceHash, recipeHash);
+  return { build: 'rebuilt', release };
+}
+
+function packagingPaths(paths, release) {
+  return {
+    ...paths,
+    hostExecutable: release.hostExecutable,
+    mainExecutable: release.mainExecutable,
+    sidecar: release.sidecar,
+    tauriRoot: release.tauriRoot,
+  };
 }
 
 function requiredArchiveEntries(folderName) {
@@ -346,9 +387,15 @@ async function main() {
     sourceFingerprint(repoRoot),
     currentRecipeFingerprint(),
   ]);
-  const build = await ensureRelease(paths, sourceHash, recipeHash, options.rebuild);
-  process.stdout.write('[package-portable] 创建并校验 ZIP\n');
-  await makeArchive(paths, version);
+  const cache = sharedPortableCachePaths(gitCommonDirectory(), sourceHash, recipeHash);
+  process.stdout.write(`[package-portable] 共享缓存：${cache.root}\n`);
+  let build;
+  await withDirectoryLock(cache.lock, async () => {
+    const ensured = await ensureRelease(paths, cache, sourceHash, recipeHash, options.rebuild);
+    build = ensured.build;
+    process.stdout.write('[package-portable] 创建并校验 ZIP\n');
+    await makeArchive(packagingPaths(paths, ensured.release), version);
+  });
   const archiveInfo = await stat(paths.archive);
   const archiveHash = await sha256File(paths.archive);
   process.stdout.write(`PORTABLE_ARCHIVE=${paths.archive}\n`);
