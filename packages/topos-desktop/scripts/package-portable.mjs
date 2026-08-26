@@ -212,7 +212,7 @@ async function assertArchiveEntries(archive, expectedEntries) {
   const extra = [...entries].filter((entry) => !expected.has(entry));
   if (missing.length > 0 || extra.length > 0) {
     throw new Error(
-      `ZIP 文件清单与打包输入不一致。缺少：${missing.join(', ') || '无'}；多出：${extra.join(', ') || '无'}。请执行 pnpm package:portable:rebuild。`,
+      `ZIP 文件清单与打包输入不一致。缺少：${missing.join(', ') || '无'}；多出：${extra.join(', ') || '无'}。请执行 pnpm --filter topos-desktop package:portable --rebuild。`,
     );
   }
 }

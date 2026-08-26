@@ -104,7 +104,7 @@ Windows 上的 `topos-desktop.exe` **不是自包含的**，所以绿色版是�
 门禁通过后，Windows x64 免安装版统一从仓库根目录执行：
 
 ```bash
-pnpm package:portable
+pnpm --filter topos-desktop package:portable
 ```
 
 产物固定落在：
@@ -114,7 +114,8 @@ packages/topos-desktop/src-tauri/target/portable/象外-<版本>-windows-x64-por
 ```
 
 脚本会计算源码与 Release 产物的内容指纹；两边都没变时复用现有 Release，只重新生成
-并校验 ZIP。需要排除缓存因素时执行 `pnpm package:portable:rebuild`。归档阶段用硬链接与
+并校验 ZIP。需要排除缓存因素时执行 `pnpm --filter topos-desktop package:portable --rebuild`。
+归档阶段用硬链接与
 目录联接形成临时布局，再由 Windows 自带的 `tar.exe` 直接跟随联接写 ZIP，不复制整棵
 `sidecar/`，也不使用处理大量小文件很慢的 `Compress-Archive`。
 

@@ -68,20 +68,12 @@ describe('免安装包的固定落点', () => {
     expect(actual.archive).toBe(path.join(actual.outputRoot, `${actual.folderName}.zip`));
   });
 
-  test('仓库根命令接到桌面包的唯一入口', async () => {
+  test('桌面包公开唯一打包入口', async () => {
     const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-    const repoRoot = path.resolve(desktopRoot, '..', '..');
-    const rootManifest = JSON.parse(await readFile(path.join(repoRoot, 'package.json'), 'utf8'));
     const desktopManifest = JSON.parse(
       await readFile(path.join(desktopRoot, 'package.json'), 'utf8'),
     );
 
-    expect(rootManifest.scripts['package:portable']).toBe(
-      'pnpm --filter topos-desktop package:portable',
-    );
-    expect(rootManifest.scripts['package:portable:rebuild']).toBe(
-      'pnpm --filter topos-desktop package:portable --rebuild',
-    );
     expect(desktopManifest.scripts['package:portable']).toBe('node ./scripts/package-portable.mjs');
   });
 });
@@ -289,7 +281,7 @@ describe('Windows x64 二进制门禁', () => {
     await writeFile(file, peBinary({ machine: 0xaa64 }));
 
     await expect(assertPeX64File(file, { subsystem: 'gui' }, '桌面主程序')).rejects.toThrow(
-      new RegExp(`桌面主程序校验失败：.*wrong\\.exe.*x86-64.*package:portable:rebuild`, 'u'),
+      new RegExp(`桌面主程序校验失败：.*wrong\\.exe.*x86-64.*package:portable.*--rebuild`, 'u'),
     );
   });
 });

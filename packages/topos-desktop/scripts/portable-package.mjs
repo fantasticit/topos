@@ -148,7 +148,7 @@ export async function assertPeX64File(file, expected = {}, role = '二进制文�
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `${role}校验失败：${file}。原因：${reason}。处理方法：确认已安装 Windows x64 构建依赖，然后执行 pnpm package:portable:rebuild。`,
+      `${role}校验失败：${file}。原因：${reason}。处理方法：确认已安装 Windows x64 构建依赖，然后执行 pnpm --filter topos-desktop package:portable --rebuild。`,
       { cause: error },
     );
   } finally {
@@ -232,7 +232,7 @@ export async function validatePortableTree(root) {
 
 function rejectLinkedEntry(entry) {
   throw new Error(
-    `打包输入包含不允许的符号链接或目录联接：${entry}。请移除该联接后重新执行 pnpm package:portable:rebuild。`,
+    `打包输入包含不允许的符号链接或目录联接：${entry}。请移除该联接后重新执行 pnpm --filter topos-desktop package:portable --rebuild。`,
   );
 }
 
