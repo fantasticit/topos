@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -59,19 +59,8 @@ function isDocumentationFile(file, workspace) {
   return relative === 'README.md';
 }
 
-function hasUnknownWorkspacePath(file, workspaces) {
-  const [root, child, nested] = normalized(file).split('/');
-  if (!child) {
-    return false;
-  }
-  if (root === 'packages') {
-    return !workspaces.some(({ directory }) => directory === `packages/${child}`);
-  }
-  if (root === 'tools' && nested) {
-    const nestedWorkspace = workspaces.some(({ directory }) => directory === `tools/${child}`);
-    return !nestedWorkspace;
-  }
-  return false;
+function requiresFullSuite(file) {
+  return FULL_SUITE_FILES.has(file) || file.endsWith('/package.json');
 }
 
 function reverseDependentsOf(seedNames, workspaces) {
@@ -101,10 +90,7 @@ function testDependentsOf(runtimeAffected, workspaces) {
 /** 根据精确文件清单计算应运行用例的工作区；产线改动会扩散到运行时反向依赖。 */
 export function affectedWorkspaceNames(files, workspaces) {
   const paths = files.map(normalized);
-  if (paths.some((file) => FULL_SUITE_FILES.has(file))) {
-    return sorted(workspaces.map(({ name }) => name));
-  }
-  if (paths.some((file) => hasUnknownWorkspacePath(file, workspaces))) {
+  if (paths.some(requiresFullSuite)) {
     return sorted(workspaces.map(({ name }) => name));
   }
 
@@ -145,26 +131,51 @@ export function testPlansFor(names, workspaces) {
   ];
 }
 
-function childDirectories(parent) {
-  if (!existsSync(parent)) {
-    return [];
+function pnpmResult(repoRoot, args, stdio = 'pipe') {
+  return spawnSync('pnpm', args, {
+    cwd: repoRoot,
+    encoding: stdio === 'pipe' ? 'utf8' : undefined,
+    stdio,
+    shell: process.platform === 'win32',
+  });
+}
+
+function workspaceDirectories(repoRoot) {
+  const result = pnpmResult(repoRoot, ['list', '--recursive', '--depth', '-1', '--json']);
+  if (result.status !== 0) {
+    throw new Error(result.stderr.trim() || 'pnpm 无法枚举工作区');
   }
-  return readdirSync(parent, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => path.join(parent, entry.name));
+  const root = path.resolve(repoRoot);
+  return JSON.parse(result.stdout)
+    .map(({ path: directory }) => path.resolve(directory))
+    .filter((directory) => directory !== root);
 }
 
-function manifestDirectories(repoRoot) {
-  const packages = childDirectories(path.join(repoRoot, 'packages'));
-  const tools = path.join(repoRoot, 'tools');
-  return [...packages, tools, ...childDirectories(tools)].filter((directory) =>
-    existsSync(path.join(directory, 'package.json')),
-  );
+/**
+ * 仓库里直接读其他包源码的审计测试；这些不是发布依赖，不能塞进 package.json。
+ * 对应 app 的 tool-labels / plugin-display-vocabulary / kernel-plugin-registers-parity、
+ * core 的 model-visible，以及 doctor 的 single-sandbox-probe。
+ */
+function sourceAuditDependencies(consumer, workspaceNames) {
+  const internal = [...workspaceNames].filter((name) => name.startsWith('@topos/'));
+  if (consumer === '@topos/app') {
+    return internal.filter(
+      (name) =>
+        name === '@topos/core' || name === '@topos/cli' || name.startsWith('@topos/plugin-'),
+    );
+  }
+  if (consumer === '@topos/core') {
+    return internal.filter((name) => name !== '@topos/core');
+  }
+  if (consumer === '@topos/doctor') {
+    return internal.filter((name) => name !== '@topos/core' && name !== '@topos/doctor');
+  }
+  return [];
 }
 
-/** 从当前 workspace 清单装载包名、脚本与运行时依赖图。 */
+/** 通过 pnpm 的真实 workspace 枚举装载包名、脚本与依赖图。 */
 export function loadWorkspacePackages(repoRoot) {
-  const loaded = manifestDirectories(repoRoot).map((directory) => ({
+  const loaded = workspaceDirectories(repoRoot).map((directory) => ({
     directory,
     manifest: JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')),
   }));
@@ -176,14 +187,18 @@ export function loadWorkspacePackages(repoRoot) {
       ...manifest.peerDependencies,
     };
     const implicit = IMPLICIT_RUNTIME_DEPENDENCIES.get(manifest.name) ?? [];
+    const declaredTestDependencies = Object.keys(manifest.devDependencies ?? {}).filter(
+      (name) => workspaceNames.has(name) && !NON_TEST_WORKSPACE_DEV_DEPENDENCIES.has(name),
+    );
     return {
       name: manifest.name,
       directory: normalized(path.relative(repoRoot, directory)),
       runtimeDependencies: sorted(new Set([...Object.keys(declared), ...implicit])),
       testDependencies: sorted(
-        Object.keys(manifest.devDependencies ?? {}).filter(
-          (name) => workspaceNames.has(name) && !NON_TEST_WORKSPACE_DEV_DEPENDENCIES.has(name),
-        ),
+        new Set([
+          ...declaredTestDependencies,
+          ...sourceAuditDependencies(manifest.name, workspaceNames),
+        ]),
       ),
       scripts: Object.keys(manifest.scripts ?? {}),
     };
@@ -233,6 +248,10 @@ export function changedFilesForPush(updates, repoRoot, remoteName) {
         ? git(repoRoot, ['diff', '--name-only', '-z', base, update.localSha, '--'])
         : git(repoRoot, ['ls-tree', '-r', '--name-only', '-z', update.localSha]);
     } else {
+      const remoteKnown = git(repoRoot, ['cat-file', '-e', `${update.remoteSha}^{commit}`], true);
+      if (remoteKnown === null) {
+        throw new Error(`远端基线不在本地对象库；请先执行 git fetch ${remoteName} 后重试。`);
+      }
       output = git(repoRoot, [
         'diff',
         '--name-only',
@@ -264,43 +283,50 @@ function validatePushContext(updates, repoRoot) {
   }
 }
 
-function runPlan(plan, repoRoot) {
+export function pnpmArgsForPlan(plan) {
   const filters = plan.packages.flatMap((name) => ['--filter', name]);
-  const args = ['--recursive', ...filters, 'run', plan.script];
-  const result = spawnSync('pnpm', args, {
-    cwd: repoRoot,
-    stdio: 'inherit',
-    shell: process.platform === 'win32',
-  });
+  return ['--recursive', ...filters, 'run', plan.script];
+}
+
+function runPlan(plan, repoRoot) {
+  const result = pnpmResult(repoRoot, pnpmArgsForPlan(plan), 'inherit');
   if (result.status !== 0) {
-    process.exit(result.status ?? 1);
+    throw new Error(`${plan.script} 测试失败（退出码 ${String(result.status ?? 'null')}）`);
   }
 }
 
-function runFromHook() {
-  const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
-  const remoteName = process.argv[2] ?? 'origin';
-  const updates = parsePushUpdates(readFileSync(0, 'utf8'));
+/** 完整执行一次 pre-push 选择与测试流程；依赖注入只用于验证真实接线。 */
+export function runAffectedTestsForPush(
+  input,
+  repoRoot,
+  remoteName,
+  executePlan = runPlan,
+  write = (message) => process.stdout.write(message),
+) {
+  const updates = parsePushUpdates(input);
   validatePushContext(updates, repoRoot);
   const files = changedFilesForPush(updates, repoRoot, remoteName);
   const workspaces = loadWorkspacePackages(repoRoot);
   const affected = affectedWorkspaceNames(files, workspaces);
   const plans = testPlansFor(affected, workspaces);
   if (plans.length === 0) {
-    process.stdout.write('本次推送未涉及工作区用例，跳过测试。\n');
-    return;
+    write('本次推送未涉及工作区用例，跳过测试。\n');
+    return { files, affected, plans };
   }
-  process.stdout.write(`本次推送涉及的测试包：${affected.join('、')}\n`);
+  write(`本次推送涉及的测试包：${affected.join('、')}\n`);
   for (const plan of plans) {
-    runPlan(plan, repoRoot);
+    executePlan(plan, repoRoot);
   }
+  return { files, affected, plans };
 }
 
 const launched =
   process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (launched) {
   try {
-    runFromHook();
+    const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
+    const remoteName = process.argv[2] ?? 'origin';
+    runAffectedTestsForPush(readFileSync(0, 'utf8'), repoRoot, remoteName);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`无法确定受影响的测试范围：${message}\n`);

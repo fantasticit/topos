@@ -18,6 +18,12 @@ export interface TestPlan {
   readonly packages: string[];
 }
 
+export interface AffectedTestRun {
+  readonly files: string[];
+  readonly affected: string[];
+  readonly plans: TestPlan[];
+}
+
 export function parsePushUpdates(input: string): PushUpdate[];
 export function pushContextProblem(
   localCommits: readonly string[],
@@ -32,9 +38,17 @@ export function testPlansFor(
   names: readonly string[],
   workspaces: readonly WorkspacePackage[],
 ): TestPlan[];
+export function pnpmArgsForPlan(plan: TestPlan): string[];
 export function loadWorkspacePackages(repoRoot: string): WorkspacePackage[];
 export function changedFilesForPush(
   updates: readonly PushUpdate[],
   repoRoot: string,
   remoteName: string,
 ): string[];
+export function runAffectedTestsForPush(
+  input: string,
+  repoRoot: string,
+  remoteName: string,
+  executePlan?: (plan: TestPlan, repoRoot: string) => void,
+  write?: (message: string) => void,
+): AffectedTestRun;
