@@ -137,7 +137,6 @@ const BUILD_ENVIRONMENT_KEYS = new Set([
   'RUSTFLAGS',
   'RUSTUP_TOOLCHAIN',
   'SOURCE_DATE_EPOCH',
-  'TOPOS_TARGET_TRIPLE',
   'VCINSTALLDIR',
   'WINDOWSSDKDIR',
 ]);
@@ -158,7 +157,11 @@ const BUILD_ENVIRONMENT_PREFIXES = [
   'VCTOOLS',
   'WINDOWSSDK',
 ];
-const OVERRIDDEN_BUILD_ENVIRONMENT_KEYS = new Set(['CARGO_TARGET_DIR']);
+const OVERRIDDEN_BUILD_ENVIRONMENT_KEYS = new Set([
+  'CARGO_TARGET_DIR',
+  'TOPOS_TARGET_TRIPLE',
+  'VSCMD_START_DIR',
+]);
 
 function releaseBuildEnvironment(environment = process.env) {
   return Object.fromEntries(
