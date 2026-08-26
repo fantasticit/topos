@@ -47,6 +47,31 @@ const SKIN = {
 };
 
 describe('桌面状态经控制面写下去', () => {
+  it('发送快捷键经控制面保存后能从桌面设置读回', async () => {
+    await withHost(async (host, home) => {
+      await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });
+      const loaded = await call(host, 'desktop.settings');
+
+      expect(readDesktopConfig(home).composerSendShortcut).toBe('enter');
+      expect('result' in loaded ? loaded.result : null).toEqual(
+        expect.objectContaining({ composerSendShortcut: 'enter' }),
+      );
+    });
+  });
+
+  it('不支持的发送快捷键会被拒绝，且不覆盖已保存的选择', async () => {
+    await withHost(async (host, home) => {
+      await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });
+
+      const refused = await call(host, 'desktop.remember-composer-shortcut', {
+        shortcut: '任意按键',
+      });
+
+      expect('error' in refused).toBe(true);
+      expect(readDesktopConfig(home).composerSendShortcut).toBe('enter');
+    });
+  });
+
   it('记住工作区、外观、称呼——三样都落进同一份配置，且互不覆盖', async () => {
     await withHost(async (host, home) => {
       await openWorkspace(host);

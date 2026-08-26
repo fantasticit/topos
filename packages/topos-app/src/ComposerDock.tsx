@@ -80,6 +80,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         pendingSkill={state.pendingSkill}
         // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
         pendingPrompt={state.pendingPrompt}
+        composerSendShortcut={state.composerSendShortcut}
         {...(props.assets === undefined ? {} : { assets: props.assets })}
         files={sessionFilesOf(props.library, state.currentSessionId)}
         workspaces={props.workspaces}

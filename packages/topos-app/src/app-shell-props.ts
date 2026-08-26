@@ -19,6 +19,7 @@ import type { TeamPicker } from './use-team-picker.js';
 import type { SummonPort } from './use-summon.js';
 import type { SummonRef } from './summon-catalog.js';
 import type { AppState, AppAction, LaunchpadAsset } from './app-state.js';
+import type { ComposerSendShortcut } from './composer-shortcut.js';
 import type {
   ListedAsset,
   LibraryRow,
@@ -119,6 +120,8 @@ export interface ShellProps {
   onSaveModel: (draft: Record<string, unknown>) => void;
   /** 改称呼。引导页问过一次，但那是**唯一**一次——没有这个口子就再也改不了。 */
   onSaveName: (displayName: string) => void;
+  /** 保存输入框的发送快捷键。不给即设置里不摆一个无法持久化的选项。 */
+  onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   onSelectModel: (profileId: string) => void;
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
 }

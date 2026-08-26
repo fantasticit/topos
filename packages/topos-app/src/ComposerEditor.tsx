@@ -6,6 +6,11 @@ import StarterKit from '@tiptap/starter-kit';
 import type { Mention } from './mention.js';
 import { createMentionExtension } from './mention-extension.js';
 import { filesFromClipboard, filesFromDrop } from './paste-files.js';
+import {
+  DEFAULT_COMPOSER_SEND_SHORTCUT,
+  submitsComposerOnEnter,
+  type ComposerSendShortcut,
+} from './composer-shortcut.js';
 import styles from './composer-editor.module.css';
 
 export interface ComposerEditorHandle {
@@ -28,6 +33,7 @@ export function ComposerEditor(props: {
   onSubmit?: () => void;
   onKey?: (event: KeyboardEvent) => boolean;
   submitOnEnter?: boolean;
+  sendShortcut?: ComposerSendShortcut;
   /**
    * 编辑器真的挂上了。
    *
@@ -50,12 +56,14 @@ export function ComposerEditor(props: {
     onKey: props.onKey,
     onFiles: props.onFiles,
     submitOnEnter: props.submitOnEnter !== false,
+    sendShortcut: props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT,
   });
   options.current = {
     onSubmit: props.onSubmit,
     onKey: props.onKey,
     onFiles: props.onFiles,
     submitOnEnter: props.submitOnEnter !== false,
+    sendShortcut: props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT,
   };
   const editor = useEditor({
     immediatelyRender: false,
@@ -81,27 +89,26 @@ export function ComposerEditor(props: {
         'data-composer-input': 'true',
       },
       handleKeyDown(_view, event) {
+        // 输入法确认候选词必须先交回编辑器；补全菜单同样不能抢走这次 Enter。
+        if (event.isComposing || event.keyCode === 229) {
+          return false;
+        }
         if (options.current.onKey?.(event) === true) {
           return true;
         }
         /*
-         * **Enter 换行，Cmd/Ctrl+Enter 发送。**
+         * **Enter 与 Cmd/Ctrl+Enter 二选一发送，另一种自动换行。**
          *
-         * 从前是反的。改的理由是这个框里写的不是聊天短句，是任务描述——多行是常态，
-         * 而"想换行却把话发出去了"没有撤回。发送因此要一个带修饰键的动作：手不会
-         * 顺手按到，肌肉记忆也与"提交"对得上。
+         * 两个修饰键都收，不嗅探平台：macOS 按 ⌘（`metaKey`）、其余按 Ctrl。
+         * Shift+Enter 不参与切换，始终交回 ProseMirror 处理为换行。
          *
-         * **两个修饰键都收**，不去嗅探平台：macOS 按 ⌘（`metaKey`）、其余按 Ctrl，
-         * 嗅错的代价是这个框在那台机器上发不出去，而多认一个键没有任何代价。
-         *
-         * `submitOnEnter` 这一格照旧管用——它是"这一刻能不能发"（补全菜单开着时
-         * 由外面关掉），与用哪个键发无关。
+         * `submitOnEnter` 仍只回答"这一刻能不能发"（补全菜单开着时由外面关掉），
+         * `sendShortcut` 才回答用哪个键发，两件事不能合成一个布尔值。
          */
         if (event.key !== 'Enter' || !options.current.submitOnEnter) {
           return false;
         }
-        if (!event.metaKey && !event.ctrlKey) {
-          // 光按回车（含 Shift+Enter）就是换行：交回 ProseMirror 走它的默认行为。
+        if (!submitsComposerOnEnter(options.current.sendShortcut, event)) {
           return false;
         }
         event.preventDefault();

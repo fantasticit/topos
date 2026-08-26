@@ -55,6 +55,7 @@ import { removableSkillOriginOf, removeSkill } from './asset-remove-rpc.js';
 import { describedList } from './asset-list.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
+import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
@@ -136,6 +137,7 @@ const METHODS: Record<string, MethodHandler> = {
    * 已经顶到有效行上限，而这一下没有任何只有宿主实例才知道的东西。
    */
   'desktop.remember-auto-compact': (host, params) => rememberAutoCompact(host, params),
+  'desktop.remember-composer-shortcut': (host, params) => rememberComposerShortcut(host, params),
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),

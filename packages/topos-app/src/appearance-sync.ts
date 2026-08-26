@@ -2,6 +2,8 @@ import type { AppAction, AppState } from './app-state.js';
 import type { HostBridge } from './host-bridge.js';
 import { nativeSkinOf, type SkinManifest } from './skin.js';
 
+let composerShortcutHydrationRequestId = 0;
+
 /**
  * **两条 RPC 同等对待：读不出来就抛。**
  *
@@ -18,7 +20,13 @@ export async function pullAppearance(
   bridge: HostBridge,
   dispatch: (action: AppAction) => void,
 ): Promise<{ listed: readonly string[] }> {
-  const settings = asSettings(await bridge.call('desktop.settings'));
+  composerShortcutHydrationRequestId += 1;
+  const requestId = composerShortcutHydrationRequestId;
+  dispatch({ type: 'begin-composer-send-shortcut-hydration', requestId });
+  const stored = await bridge.call('desktop.settings');
+  const composerSendShortcut = composerSendShortcutOf(stored);
+  dispatch({ type: 'hydrate-composer-send-shortcut', requestId, shortcut: composerSendShortcut });
+  const settings = asSettings(stored);
   const skins = asSkins(await bridge.call('desktop.skin.list'));
   dispatch({ type: 'hydrate-appearance', skins, appearance: settings });
   return { listed: skins.map((skin) => skin.id) };
@@ -104,6 +112,14 @@ function asSettings(value: unknown): {
     ...(typeof row.typeSize === 'number' ? { typeSize: row.typeSize } : {}),
     ...(typeof row.skinId === 'string' ? { skinId: row.skinId } : {}),
   };
+}
+
+function composerSendShortcutOf(value: unknown): AppState['composerSendShortcut'] | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+  const shortcut = (value as Record<string, unknown>).composerSendShortcut;
+  return shortcut === 'enter' || shortcut === 'modifier-enter' ? shortcut : undefined;
 }
 
 function asSkins(value: unknown): SkinManifest[] {

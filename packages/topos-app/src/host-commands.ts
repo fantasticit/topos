@@ -28,6 +28,7 @@ import { loadCapabilities } from './capability-commands.js';
 import { loadKernelPlugins, type KernelPluginRow } from './kernel-plugin-commands.js';
 import { loadPluginCommands } from './plugin-slash-commands.js';
 import { loadPluginSurfaces } from './plugin-surface.js';
+import type { ComposerSendShortcut } from './composer-shortcut.js';
 
 /**
  * 把已授信插件的前端资源拉进这一页。
@@ -333,6 +334,13 @@ export async function rememberName(
     userName: trimmed,
     ...(trimmed === '' ? { nameSkipped: true } : {}),
   });
+}
+
+export async function rememberComposerSendShortcut(
+  bridge: HostBridge,
+  shortcut: ComposerSendShortcut,
+): Promise<void> {
+  await bridge.call('desktop.remember-composer-shortcut', { shortcut });
 }
 
 /**

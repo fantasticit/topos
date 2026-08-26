@@ -37,6 +37,7 @@ import {
   createWorkspace,
   loadWorkspaceScope,
   interruptTurn,
+  rememberComposerSendShortcut,
   rememberName,
 } from './host-commands.js';
 import type { HostBridge } from './host-bridge.js';
@@ -57,6 +58,19 @@ import { useHostRuntime } from './use-host.js';
 import { useDiagnostics } from './use-observability.js';
 import { useMemory } from './use-memory.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
+import type { ComposerSendShortcut } from './composer-shortcut.js';
+
+function composerShortcutSaverOf(
+  bridge: HostBridge | undefined,
+  dispatch: (action: LiveAction) => void,
+): ((shortcut: ComposerSendShortcut) => void) | undefined {
+  if (bridge === undefined) {
+    return undefined;
+  }
+  return (shortcut) => {
+    void rememberComposerSendShortcut(bridge, shortcut).catch(reportTo(dispatch));
+  };
+}
 
 export interface AppProps {
   readonly assets?: readonly LaunchpadAsset[];
@@ -115,6 +129,7 @@ export function App(props: AppProps) {
     }
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
+  const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   /*
    * 外观存不下去时**说出来**。走已有的 `SubmitError` 出口，不新造一处提示。
@@ -459,6 +474,7 @@ export function App(props: AppProps) {
             void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
           }
         }}
+        onSaveComposerSendShortcut={composerShortcutSaver}
         onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
         {...(actions === undefined ? {} : { actions })}
         {...(diagnostics === undefined ? {} : { diagnostics })}

@@ -6,6 +6,7 @@ import type { HostActions } from './host-actions.js';
 import type { ListedModel } from './live-state.js';
 import type { DiagnosticsPort } from './use-observability.js';
 import type { MemoryPort } from './use-memory.js';
+import type { ComposerSendShortcut } from './composer-shortcut.js';
 
 /**
  * 设置弹窗要的那一整包入参。
@@ -27,6 +28,7 @@ export function settingsPanelPropsOf(
     readonly userName: string;
     readonly onSaveModel: (draft: Record<string, unknown>) => void;
     readonly onSaveName: (displayName: string) => void;
+    readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
     readonly memory?: MemoryPort | undefined;
@@ -46,6 +48,15 @@ export function settingsPanelPropsOf(
     onSaveModel: shell.onSaveModel,
     displayName: shell.userName,
     onSaveName: shell.onSaveName,
+    ...(shell.onSaveComposerSendShortcut === undefined
+      ? {}
+      : {
+          composerSendShortcut: state.composerSendShortcut,
+          onSaveComposerSendShortcut: (shortcut: ComposerSendShortcut) => {
+            dispatch({ type: 'composer-send-shortcut', shortcut });
+            shell.onSaveComposerSendShortcut?.(shortcut);
+          },
+        }),
     ...(shell.actions === undefined ? {} : {}),
     ...(port === undefined
       ? {}

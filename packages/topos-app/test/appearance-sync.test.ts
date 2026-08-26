@@ -5,6 +5,69 @@ import { initialState, reduceApp } from '@/app-state.js';
 import { createFakeHost } from './fake-host.js';
 
 describe('从宿主灌回外观', () => {
+  it('desktop.settings 里的发送快捷键会灌回输入框设置', async () => {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'desktop.settings') {
+        return { composerSendShortcut: 'enter' };
+      }
+      if (method === 'desktop.skin.list') {
+        return [];
+      }
+      return original(method, params);
+    };
+    let state = initialState();
+    await pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+
+    expect(state.composerSendShortcut).toBe('enter');
+  });
+
+  it('皮肤清单读取失败也不阻断已经读到的发送快捷键', async () => {
+    const host = createFakeHost();
+    host.call = async (method) => {
+      if (method === 'desktop.settings') {
+        return { composerSendShortcut: 'enter' };
+      }
+      throw new Error('主题清单暂时不可用');
+    };
+    let state = initialState();
+
+    await expect(
+      pullAppearance(host, (action) => {
+        state = reduceApp(state, action);
+      }),
+    ).rejects.toThrow('主题清单暂时不可用');
+
+    expect(state.composerSendShortcut).toBe('enter');
+  });
+
+  it('用户先切换时，晚到的启动配置不会覆盖当前选择', async () => {
+    const host = createFakeHost();
+    let resolveSettings: (value: unknown) => void = () => undefined;
+    const settings = new Promise<unknown>((resolve) => {
+      resolveSettings = resolve;
+    });
+    host.call = async (method) => {
+      if (method === 'desktop.settings') {
+        return settings;
+      }
+      return [];
+    };
+    let state = initialState();
+    const pulling = pullAppearance(host, (action) => {
+      state = reduceApp(state, action);
+    });
+    state = reduceApp(state, { type: 'composer-send-shortcut', shortcut: 'enter' });
+    resolveSettings({ composerSendShortcut: 'modifier-enter' });
+
+    await pulling;
+
+    expect(state.composerSendShortcut).toBe('enter');
+  });
+
   it('desktop.settings 里的皮肤标识会变成当前皮肤', async () => {
     const host = createFakeHost();
     const original = host.call.bind(host);

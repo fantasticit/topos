@@ -33,6 +33,7 @@ import {
 } from './slash.js';
 import type { ListedModel } from './live-state.js';
 import { cx } from './cx.js';
+import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import styles from './app-composer.module.css';
 
 /**
@@ -47,9 +48,13 @@ import styles from './app-composer.module.css';
  */
 function SendButton(props: {
   busy: boolean;
+  sendShortcut?: ComposerSendShortcut;
   onStop: () => void;
   onSend: () => void;
 }): ReactElement {
+  const sendShortcut = props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
+  const sendKeys = sendShortcut === 'enter' ? 'Enter' : 'Ctrl / ⌘ + Enter';
+  const keyShortcuts = sendShortcut === 'enter' ? 'Enter' : 'Control+Enter Meta+Enter';
   return (
     <Button
       type="primary"
@@ -59,12 +64,12 @@ function SendButton(props: {
       data-composer-send={props.busy ? 'stop' : 'send'}
       aria-busy={props.busy}
       aria-label={props.busy ? '停止' : '发送'}
+      aria-keyshortcuts={props.busy ? undefined : keyShortcuts}
       /*
-       * **把发送键写在按钮上。** 回车改成换行之后，不说的话用户会一直按回车、
-       * 一直换行，然后以为发不出去。两个修饰键都写出来（⌘ 与 Ctrl），与
-       * `ComposerEditor` 那边"两个都收、不嗅探平台"同一条理由。
+       * **把当前发送键写在按钮上。** 设置一切换，这里必须跟着换；否则按钮提示
+       * 与输入框的真实行为相反，用户会把一次正常换行误判成发送失效。
        */
-      title={props.busy ? '停止' : '发送（⌘/Ctrl + Enter）'}
+      title={props.busy ? '停止' : `发送（${sendKeys}）`}
       icon={props.busy ? <Loader size={16} className={styles.spin ?? ''} /> : <ArrowUp size={16} />}
       onClick={() => {
         if (props.busy) {
@@ -81,6 +86,7 @@ export function AppComposer(props: {
   workspaceId: string;
   sandboxMode: AppState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
+  composerSendShortcut?: ComposerSendShortcut;
   assets?: readonly LaunchpadAsset[];
   workspaces?: readonly { id: string; name: string }[];
   files?: readonly { id: string; name: string }[];
@@ -150,6 +156,7 @@ export function AppComposer(props: {
    */
   commands?: readonly SlashCommand[];
 }) {
+  const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
   const workspaces = props.workspaces ?? [];
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
@@ -431,6 +438,7 @@ export function AppComposer(props: {
                 }}
                 {...(props.onUpload === undefined ? {} : { onFiles: takePastedFiles })}
                 submitOnEnter={!listing && !atListing && !plusOpen}
+                sendShortcut={composerSendShortcut}
                 onKey={(event) =>
                   handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
                 }
@@ -488,6 +496,7 @@ export function AppComposer(props: {
                 />
                 <SendButton
                   busy={props.busy === true}
+                  sendShortcut={composerSendShortcut}
                   onStop={() => {
                     props.onStop?.();
                   }}
