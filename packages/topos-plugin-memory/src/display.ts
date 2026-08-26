@@ -28,9 +28,11 @@ import type { AgentEvent } from '@topos/core';
 
 import { MEMORY_NAMESPACE } from './types.js';
 import type { MemoryRecord, MemoryScope } from './types.js';
+import type { MemoryContextPayload } from './events.js';
 
 /** 事件名。线上类型是 `<MEMORY_NAMESPACE>.<它>`。 */
 export const MEMORY_INJECTED_DISPLAY_EVENT = 'injected';
+export const MEMORY_CONTEXT_DISPLAY_EVENT = 'context';
 
 /**
  * 那条卡在线上的事件类型。
@@ -39,6 +41,7 @@ export const MEMORY_INJECTED_DISPLAY_EVENT = 'injected';
  * 拼成核心事件类型时抛）只有真的经过它才生效。
  */
 export const MEMORY_INJECTED_DISPLAY_TYPE = displayTypeOf();
+export const MEMORY_CONTEXT_DISPLAY_TYPE = contextDisplayTypeOf();
 
 function displayTypeOf(): string {
   const probe = extensionDisplayEvent({
@@ -47,6 +50,14 @@ function displayTypeOf(): string {
     display: { title: '' },
   });
   return probe.unknownType;
+}
+
+function contextDisplayTypeOf(): string {
+  return extensionDisplayEvent({
+    pluginId: MEMORY_NAMESPACE,
+    name: MEMORY_CONTEXT_DISPLAY_EVENT,
+    display: { title: '' },
+  }).unknownType;
 }
 
 /**
@@ -63,6 +74,12 @@ const SCOPE_TAG: Readonly<Record<MemoryScope, string>> = {
   session: '会话级',
   run: '运行级',
 };
+
+const CONTEXT_SOURCE_LABEL = {
+  model: '模型写入',
+  user: '用户维护',
+  organizer: '候选审核通过',
+} as const;
 
 /** 卡上那份呈现描述。抽出来是为了让用例断言得到它，而不必先跑一次拦截器。 */
 export function memoryInjectionDisplayOf(records: readonly MemoryRecord[]): ExtensionDisplay {
@@ -112,5 +129,43 @@ export function memoryInjectionDisplayEvent(records: readonly MemoryRecord[]): A
     name: MEMORY_INJECTED_DISPLAY_EVENT,
     display: memoryInjectionDisplayOf(records),
     message: `往上下文里注入了 ${String(records.length)} 条记忆。`,
+  });
+}
+
+/** V2 快照卡：展示本轮选择证据、降级与预算裁切，正文取事件里已记录的精确文本。 */
+export function memoryContextDisplayEvent(payload: MemoryContextPayload): AgentEvent {
+  const degraded = payload.fallback.length > 0;
+  let state = '完整';
+  if (payload.budget.truncated) {
+    state = '已按预算截断';
+  } else if (degraded) {
+    state = '已降级';
+  }
+  return extensionDisplayEvent({
+    pluginId: MEMORY_NAMESPACE,
+    name: MEMORY_CONTEXT_DISPLAY_EVENT,
+    display: {
+      title: `本轮召回 ${payload.records.length} 条记忆`,
+      icon: 'database',
+      tone: degraded ? 'amber' : 'teal',
+      tag: '记忆',
+      summary: `使用 ${payload.budget.usedTokens}/${payload.budget.limitTokens} 个估算 token。`,
+      state,
+      blocks: [
+        { kind: 'text', text: payload.text, format: 'plain' },
+        {
+          kind: 'items',
+          items: payload.records.map((record) => ({
+            label: `${record.id}@${record.revision}`,
+            tag: SCOPE_TAG[record.scope],
+            state: `${CONTEXT_SOURCE_LABEL[record.source]} · ${record.reasons.join('、')}`,
+          })),
+        },
+        ...(payload.fallback.length === 0
+          ? []
+          : [{ kind: 'chips' as const, chips: payload.fallback }]),
+      ],
+    },
+    message: `本轮召回了 ${payload.records.length} 条记忆。`,
   });
 }

@@ -27,18 +27,36 @@ import {
 } from '@topos/core/extension';
 import type { Disposer, Tool, ToolExtension } from '@topos/core';
 
-import { MEMORY_INJECTED_EVENT, projectMemoryInjected } from './events.js';
+import {
+  MEMORY_CONTEXT_EVENT,
+  MEMORY_INJECTED_EVENT,
+  projectMemoryContext,
+  projectMemoryInjected,
+  type MemoryContextEvent,
+} from './events.js';
 import {
   MEMORY_INJECT_FAILED_CODE,
+  attachMemoryContext,
   attachMemoryInjection,
-  createMemoryStoreFor,
+  createMemoryRepositoryFor,
   memoryConfigOf,
   type MemoryConfig,
 } from './runtime.js';
+import { createMemoryRepositoryTools } from './repository-tools.js';
+import { attachMemoryOrganizer } from './organizer.js';
 import { createMemoryTools } from './tools.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export const MEMORY_PLUGIN_ID = '@topos/plugin-memory';
+
+function repositoryFor(run: RunInterceptorContext['run'], memory: MemoryConfig) {
+  return (
+    memory.repository ??
+    createMemoryRepositoryFor(run, {
+      ...(memory.coordinator === undefined ? {} : { coordinator: memory.coordinator }),
+    })
+  );
+}
 
 /**
  * 记忆的每步注入。挂在**请求前**拦截点上，与工作项视图同一处，主循环一行不改。
@@ -52,9 +70,27 @@ function attachMemoryInject({ run, config }: RunInterceptorContext): Disposer | 
   if (memory === undefined || memory.inject === false) {
     return undefined;
   }
+  if (memory.store === undefined || memory.repository !== undefined) {
+    return attachMemoryContext({
+      run,
+      repository: repositoryFor(run, memory),
+      ...(memory.budgetTokens === undefined ? {} : { budgetTokens: memory.budgetTokens }),
+      ...(memory.contextWindowTokens === undefined
+        ? {}
+        : { contextWindowTokens: memory.contextWindowTokens }),
+      ...(memory.embedding === undefined ? {} : { embedding: memory.embedding }),
+      ...(memory.embeddingCache === undefined ? {} : { embeddingCache: memory.embeddingCache }),
+      ...(memory.embeddingTimeoutMs === undefined
+        ? {}
+        : { embeddingTimeoutMs: memory.embeddingTimeoutMs }),
+      ...(memory.candidateIndex === undefined ? {} : { candidateIndex: memory.candidateIndex }),
+      onNotice: (notice) => config.events?.({ type: 'notice', level: 'warn', ...notice }),
+      ...(config.events === undefined ? {} : { emit: config.events }),
+    });
+  }
   return attachMemoryInjection({
     run,
-    store: memory.store ?? createMemoryStoreFor(run),
+    store: memory.store,
     ...(memory.injectLimit === undefined ? {} : { limit: memory.injectLimit }),
     onNotice: (notice) => {
       config.events?.({ type: 'notice', level: 'warn', ...notice });
@@ -68,8 +104,22 @@ function attachMemoryInject({ run, config }: RunInterceptorContext): Disposer | 
   });
 }
 
+function attachOrganizer({ run, config }: RunInterceptorContext): Disposer | undefined {
+  const memory = memoryConfigOf(config);
+  if (memory?.proposalScheduler === undefined) {
+    return undefined;
+  }
+  return attachMemoryOrganizer({
+    run,
+    repository: repositoryFor(run, memory),
+    scheduler: memory.proposalScheduler,
+    onNotice: (notice) => config.events?.({ type: 'notice', level: 'warn', ...notice }),
+  });
+}
+
 const disposers: Disposer[] = [
   registerModelVisibleEvent(MEMORY_INJECTED_EVENT, projectMemoryInjected),
+  registerModelVisibleEvent<MemoryContextEvent>(MEMORY_CONTEXT_EVENT, projectMemoryContext),
   registerRunInterceptor({
     id: 'memory-injection',
     /*
@@ -79,6 +129,11 @@ const disposers: Disposer[] = [
      */
     order: RUN_INTERCEPTOR_ORDERS['memory-injection'],
     attach: attachMemoryInject,
+  }),
+  registerRunInterceptor({
+    id: 'memory-organizer',
+    order: RUN_INTERCEPTOR_ORDERS['memory-organizer'],
+    attach: attachOrganizer,
   }),
 ];
 
@@ -101,8 +156,14 @@ export function uninstallMemory(): void {
  * 但不会有东西被主动塞进上下文——适合"记忆由用户维护、模型按需查"的部署。
  */
 export function memoryToolExtension(memory: MemoryConfig = {}): ToolExtension {
-  return ({ run }): readonly Tool[] =>
-    createMemoryTools({ store: memory.store ?? createMemoryStoreFor(run) });
+  return ({ run }): readonly Tool[] => {
+    if (memory.store !== undefined && memory.repository === undefined) {
+      return createMemoryTools({ store: memory.store });
+    }
+    return createMemoryRepositoryTools({
+      repository: repositoryFor(run, memory),
+    });
+  };
 }
 
 export { MEMORY_INJECT_FAILED_CODE };

@@ -171,6 +171,28 @@ describe('一条条目摊成界面要的形状', () => {
     expect(view.detail).not.toContain('extension');
   });
 
+  it('记忆快照回放带出召回范围、预算裁切与降级状态', () => {
+    const view = replayEntryViewOf({
+      kind: 'other',
+      seq: 12,
+      eventType: 'extension',
+      extType: 'topos.memory.context',
+      extensionPayload: {
+        records: [
+          { scope: 'workspace', source: 'model', reasons: ['lexical'] },
+          { scope: 'user', source: 'user', reasons: ['always'] },
+        ],
+        budget: { truncated: true },
+        fallback: ['embedding-timeout'],
+      },
+    });
+    expect(view.detail).toContain('2');
+    expect(view.detail).toContain('workspace');
+    expect(view.detail).toContain('model');
+    expect(view.detail).toContain('lexical');
+    expect(view.detail).toContain('embedding-timeout');
+  });
+
   /** 没有信封的那些（`session.started` 一类）一个字没变：仍然原样印事件类型。 */
   it('不是扩展的那些仍然原样印事件类型', () => {
     const view = replayEntryViewOf({ kind: 'other', seq: 12, eventType: 'session.forked' });

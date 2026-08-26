@@ -365,13 +365,16 @@ function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): Repl
        * `extension`（信封的名字），十个能力块落下的记录只带 `type` 就长成同一条，
        * 而其中一条的全部意义就是给人读（宿主的 `summon.selected`：
        * 「这段对话中途换过人吗」）。`extType` 是投影键，也是这一档唯一说得出
-       * 「谁落的哪一件事」的那一栏。载荷仍不带——core 一个字段都不认识它。
+       * 「谁落的哪一件事」的那一栏。载荷作为不透明对象随行，core 不解释；认识该
+       * `extType` 的客户端才能呈现，其他客户端仍按逃生舱处理。
        */
       return {
         ...base,
         kind: 'other',
         eventType: event.type,
-        ...(event.type === 'extension' ? { extType: event.extType } : {}),
+        ...(event.type === 'extension'
+          ? { extType: event.extType, extensionPayload: event.payload }
+          : {}),
       };
   }
 }

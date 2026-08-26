@@ -7,6 +7,7 @@
 import type { ModelBindingSlot } from '@topos/core';
 import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
+import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from '@topos/plugin-memory';
 
 /**
  * 可选能力的开关：**缺省全开**，显式关掉才关。
@@ -157,6 +158,7 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
     packageName: '@topos/plugin-memory',
     requires: Object.freeze([]),
     pinned: '桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。',
+    models: Object.freeze([MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT]),
   }),
   Object.freeze({
     id: 'context',
@@ -332,7 +334,10 @@ function modelStateOf(
     ...slot,
     profileId: bindings[slot.key] ?? null,
   }));
-  return { models, missing: models.some((one) => one.profileId === null) };
+  return {
+    models,
+    missing: models.some((one) => one.optional !== true && one.profileId === null),
+  };
 }
 
 /**

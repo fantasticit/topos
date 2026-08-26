@@ -1,0 +1,195 @@
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  AGENT_TURN_STOPPING,
+  beginRun,
+  createProcessContext,
+  openSessionContext,
+  openWorkspaceContext,
+  type TurnStoppingPayload,
+} from '@topos/core';
+
+import { memoryContextEvent } from '@/events';
+import { attachMemoryOrganizer, type MemoryOrganizerInput } from '@/organizer';
+import type { MemoryRecordV2, MemoryRepository } from '@/types';
+
+import { dropHome, makeHome } from './support/composition';
+
+const homes: string[] = [];
+
+afterEach(async () => {
+  await Promise.all(homes.splice(0).map((home) => dropHome(home)));
+});
+
+const CURRENT: MemoryRecordV2 = {
+  id: 'preference',
+  revision: 2,
+  scope: 'workspace',
+  recall: 'relevant',
+  text: '构建命令使用 pnpm',
+  tags: ['构建'],
+  source: 'user',
+  createdAt: 1,
+  updatedAt: 2,
+};
+
+const USER_CURRENT: MemoryRecordV2 = {
+  ...CURRENT,
+  revision: 1,
+  scope: 'user',
+  text: '用户级同标识内容',
+};
+
+async function fixture() {
+  const home = await makeHome('memory-organizer');
+  homes.push(home);
+  const process = createProcessContext({ home });
+  const workspace = await openWorkspaceContext(process, { userId: 'u1', workspaceId: 'w1' });
+  const session = openSessionContext(workspace, { sessionId: 's1' });
+  const run = beginRun(session, { runId: 'r1' });
+  const repository: MemoryRepository = {
+    create: async () => CURRENT,
+    history: async () => [],
+    list: async (scope) => (scope === 'workspace' ? [CURRENT] : []),
+    remove: async () => false,
+    update: async () => null,
+  };
+  return { process, session, run, repository };
+}
+
+describe('候选整理调度', () => {
+  it('只把本轮用户正文、最终助手正文、相关记忆和精确日志区间交给持久调度器', async () => {
+    const target = await fixture();
+    const scheduled: MemoryOrganizerInput[] = [];
+    const dispose = attachMemoryOrganizer({
+      run: target.run,
+      repository: target.repository,
+      scheduler: { schedule: async (input) => void scheduled.push(input) },
+    });
+    await target.session.log.append([
+      memoryContextEvent({
+        text: '记忆快照',
+        query: '怎么构建',
+        runId: 'r1',
+        turnId: 'r1:0',
+        records: [
+          {
+            id: CURRENT.id,
+            revision: CURRENT.revision,
+            scope: CURRENT.scope,
+            recall: CURRENT.recall,
+            source: CURRENT.source,
+            reasons: ['lexical'],
+          },
+        ],
+        budget: { limitTokens: 512, usedTokens: 4, truncated: false },
+        fallback: [],
+      }),
+      { type: 'user.message', text: '以后改用 pnpm build' },
+      {
+        type: 'assistant.message',
+        text: '已经确认构建方式。',
+        toolCalls: [{ callId: 'c1', name: 'Bash', input: { command: 'pnpm build' } }],
+      },
+      { type: 'tool.result', callId: 'c1', name: 'Bash', output: '大量原始输出' },
+      { type: 'assistant.message', text: '构建已通过。' },
+    ]);
+
+    const completed: TurnStoppingPayload = {
+      runId: 'r1',
+      sessionId: 's1',
+      turnIndex: 0,
+      steps: 2,
+      outcome: 'completed',
+    };
+    await target.process.registry.events.run(AGENT_TURN_STOPPING, completed, async () => undefined);
+
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]).toMatchObject({
+      userText: '以后改用 pnpm build',
+      assistantText: '构建已通过。',
+      relatedMemories: [CURRENT],
+      source: { sessionId: 's1', runId: 'r1', promptVersion: 'memory-organizer-v1' },
+    });
+    expect(JSON.stringify(scheduled[0])).not.toContain('大量原始输出');
+    expect(scheduled[0]?.source.fromSeq).toBeLessThan(scheduled[0]?.source.toSeq ?? 0);
+    dispose();
+  });
+
+  it('失败、空轮次和缺少最终助手正文时不创建工作项', async () => {
+    const target = await fixture();
+    const scheduled: MemoryOrganizerInput[] = [];
+    const dispose = attachMemoryOrganizer({
+      run: target.run,
+      repository: target.repository,
+      scheduler: { schedule: async (input) => void scheduled.push(input) },
+    });
+    await target.session.log.append([{ type: 'user.message', text: '记住这句话' }]);
+
+    const stopped: TurnStoppingPayload = {
+      runId: 'r1',
+      sessionId: 's1',
+      turnIndex: 0,
+      steps: 1,
+      outcome: 'stopped',
+    };
+    await target.process.registry.events.run(AGENT_TURN_STOPPING, stopped, async () => undefined);
+
+    expect(scheduled).toEqual([]);
+    dispose();
+  });
+
+  it('相关记忆按作用域与标识联合水合，不会丢失跨作用域同标识记录', async () => {
+    const target = await fixture();
+    const scheduled: MemoryOrganizerInput[] = [];
+    const repository: MemoryRepository = {
+      ...target.repository,
+      list: async (scope) => {
+        if (scope === 'user') {
+          return [USER_CURRENT];
+        }
+        if (scope === 'workspace') {
+          return [CURRENT];
+        }
+        return [];
+      },
+    };
+    const dispose = attachMemoryOrganizer({
+      run: target.run,
+      repository,
+      scheduler: { schedule: async (input) => void scheduled.push(input) },
+    });
+    await target.session.log.append([
+      memoryContextEvent({
+        text: '记忆快照',
+        query: '共同标识',
+        runId: 'r1',
+        turnId: 'r1:0',
+        records: [USER_CURRENT, CURRENT].map((record) => ({
+          id: record.id,
+          revision: record.revision,
+          scope: record.scope,
+          recall: record.recall,
+          source: record.source,
+          reasons: ['always'] as const,
+        })),
+        budget: { limitTokens: 512, usedTokens: 8, truncated: false },
+        fallback: [],
+      }),
+      { type: 'user.message', text: '整理这两条' },
+      { type: 'assistant.message', text: '已处理。', toolCalls: [] },
+    ]);
+
+    const completed: TurnStoppingPayload = {
+      runId: 'r1',
+      sessionId: 's1',
+      turnIndex: 0,
+      steps: 1,
+      outcome: 'completed',
+    };
+    await target.process.registry.events.run(AGENT_TURN_STOPPING, completed, async () => undefined);
+
+    expect(scheduled[0]?.relatedMemories).toEqual([USER_CURRENT, CURRENT]);
+    dispose();
+  });
+});

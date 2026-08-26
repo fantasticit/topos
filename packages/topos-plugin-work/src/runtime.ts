@@ -12,9 +12,10 @@
  *  - 工作项四件套、流程实例化、子代理账本、作业收尾、每步注入——**必须是同一个实例**。
  *    各造一份的话，两份 `previous` 基线互不知情，一方写完另一方下次 diff 会把早就存在
  *    的项报成一次刚发生的 `added`；派发那一层同理，裸的那一份**一帧都发不出去**。
- *  - 于是这里按 `RunContext` 记一份（`WeakMap`，运行没了就跟着回收）。**键是运行而不是
- *    会话**：登记册、沙箱策略、事件出口全是按运行的，跨运行复用等于把上一轮的事件出口
- *    接到这一轮的写入上。
+ *  - 于是这里按 `RunContext` 记一份包装存储（`WeakMap`，运行没了就跟着回收）。**键是运行
+ *    而不是会话**：登记册、沙箱策略、事件出口全是按运行的，跨运行复用等于把上一轮的事件
+ *    出口接到这一轮的写入上。底层写协调器则按进程与工作区目录共享，避免两份运行包装器同时
+ *    追加互斥终态而破坏事件流。
  *
  * **第一次调用时的配置说了算**：同一次运行只有一份 `AgentConfig`（`createAgent` 收的
  * 就是它），因此这不是一个会被踩到的歧义；写下来是因为 `WeakMap` 让它不再显而易见。
@@ -42,7 +43,11 @@ import { dispatchingWorkStore } from './dispatch.js';
 import type { WorkExecutorRegistry } from './executors.js';
 import { publishingWorkStore } from './publish.js';
 import { reclaimOrphanWork } from './reclaim.js';
-import { createWorkStore } from './store.js';
+import {
+  createWorkMutationCoordinator,
+  createWorkStore,
+  type WorkMutationCoordinator,
+} from './store.js';
 import { applyWorkOperation } from './tree.js';
 import { createWorkTools } from './tools.js';
 import type { WorkAssigneeContribution, WorkOperationGate } from './tools.js';
@@ -151,7 +156,28 @@ export function createWorkStoreFor(run: RunContext): WorkStore {
     },
     workspaceStore: store,
     applyOperation: applyWorkOperation,
+    coordinator: workCoordinatorFor(run),
   });
+}
+
+const workCoordinators = new WeakMap<object, Map<string, WorkMutationCoordinator>>();
+
+function workCoordinatorFor(run: RunContext): WorkMutationCoordinator {
+  const workspace = run.session.workspace;
+  let byRoot = workCoordinators.get(workspace.process);
+  if (byRoot === undefined) {
+    byRoot = new Map();
+    workCoordinators.set(workspace.process, byRoot);
+  }
+  const resolved = path.resolve(workspace.scope.paths.work);
+  const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+  const found = byRoot.get(key);
+  if (found !== undefined) {
+    return found;
+  }
+  const created = createWorkMutationCoordinator();
+  byRoot.set(key, created);
+  return created;
 }
 
 const stores = new WeakMap<RunContext, WorkStore>();

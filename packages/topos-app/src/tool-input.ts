@@ -156,6 +156,7 @@ const SUMMARIES: Readonly<
   work_waive: (input, lookup) => named(lookup, 'workTitle', textOf(input, 'id')),
   memory_write: (input) => textOf(input, 'title') ?? textOf(input, 'key'),
   memory_search: (input) => textOf(input, 'query'),
+  memory_update: (input) => textOf(input, 'id'),
   /*
    * 删掉的那条**只有标识可摆**——入参就一个 `id`，正文在盘上（而且马上就不在了）。
    * 摆标识不好看，但比空着强：一屏过程里连着几条「删掉记忆」而分不出删的是不同的东西，

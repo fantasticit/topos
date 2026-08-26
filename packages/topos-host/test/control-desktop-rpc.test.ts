@@ -59,6 +59,20 @@ describe('桌面状态经控制面写下去', () => {
     });
   });
 
+  it('发送快捷键与记忆候选整理开关共用桌面配置且互不覆盖', async () => {
+    await withHost(async (host, home) => {
+      await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });
+      await call(host, 'desktop.remember-memory-proposals', { enabled: true });
+
+      const config = readDesktopConfig(home);
+      expect([config.composerSendShortcut, config.memoryProposals]).toEqual(['enter', true]);
+      const loaded = await call(host, 'desktop.settings');
+      expect('result' in loaded ? loaded.result : null).toEqual(
+        expect.objectContaining({ composerSendShortcut: 'enter', memoryProposals: true }),
+      );
+    });
+  });
+
   it('不支持的发送快捷键会被拒绝，且不覆盖已保存的选择', async () => {
     await withHost(async (host, home) => {
       await call(host, 'desktop.remember-composer-shortcut', { shortcut: 'enter' });

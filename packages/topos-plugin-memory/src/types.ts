@@ -3,15 +3,14 @@
  *
  * 四级作用域，两种寿命：
  *
- *  - **用户级 / 工作区级**落 jsonl，长期存活，**只由显式写入产生**（模型调工具，或用户
- *    直接改文件）。**不做「每轮自动提取事实」**——那是成本黑洞：写进去的内容不可预测、
- *    不可审计，错了会污染此后所有会话，而且没有任何人会去核对它。
+ *  - **用户级 / 工作区级**由 V2 仓储落为单记录 JSON 文档与不可变修订，长期存活，
+ *    **只由显式写入或用户批准的候选产生**。V1 JSONL 仍可惰性读取，并在首次写入时迁移；
+ *    标记生效后它只作为备份，不再参与检索。
  *  - **会话级 / 运行级**只活在对应作用域的生命周期里，不落长期存储。它们的生存期就是
  *    那个作用域本身；落盘只会制造一批没人会去清理的垃圾。
  *
- * **零依赖是硬要求**：jsonl + 关键词/BM25。几百条规模下它打得过语义检索，且可解释、
- * 可用文本工具查看、可手工修改。外部记忆服务作为可选提供方接在同一接缝之后——
- * 不做默认依赖（其 TS 客户端默认导出是托管云版本，且需要嵌入模型，而当前端点不提供）。
+ * **零外部服务是硬要求**：本地 JSON + BM25 是完整基线；embedding 只是一项可选增强。
+ * 本地记录始终是唯一真相，词法索引、向量和融合排序都是可删除、可重建的派生结果。
  */
 import { MEMORY_SCOPES, type MemoryScope } from '@topos/core';
 
@@ -41,7 +40,112 @@ export type { MemoryScope };
 export const MEMORY_NAMESPACE = 'topos.memory';
 
 /** 长期落盘的两级。其余两级随作用域消亡。 */
-export const PERSISTENT_MEMORY_SCOPES: readonly MemoryScope[] = ['user', 'workspace'];
+export const PERSISTENT_MEMORY_SCOPES = [
+  'user',
+  'workspace',
+] as const satisfies readonly MemoryScope[];
+export type PersistentMemoryScope = (typeof PERSISTENT_MEMORY_SCOPES)[number];
+
+/** 生命周期与召回策略正交：同一作用域内既可常驻，也可按相关性召回。 */
+export const MEMORY_RECALL_POLICIES = ['always', 'relevant'] as const;
+export type MemoryRecallPolicy = (typeof MEMORY_RECALL_POLICIES)[number];
+
+export const MEMORY_SOURCES = ['model', 'user', 'organizer'] as const;
+export type MemorySource = (typeof MEMORY_SOURCES)[number];
+
+export interface MemoryProvenance {
+  readonly sessionId?: string | undefined;
+  readonly runId?: string | undefined;
+  readonly approvedAt?: number | undefined;
+}
+
+/** 新能力只能在自己的命名键下扩展记录；核心字段演进必须提升磁盘 schema。 */
+export type MemoryExtensions = Readonly<Record<string, unknown>>;
+
+/** V2 的活动记录。持久层中的每份活动文档只保存这一条记录。 */
+export interface MemoryRecordV2 {
+  readonly id: string;
+  readonly revision: number;
+  readonly scope: MemoryScope;
+  readonly recall: MemoryRecallPolicy;
+  readonly text: string;
+  readonly tags: readonly string[];
+  readonly source: MemorySource;
+  readonly createdAt: number;
+  readonly updatedAt: number;
+  readonly provenance?: MemoryProvenance | undefined;
+  readonly extensions?: MemoryExtensions | undefined;
+}
+
+export const MEMORY_REVISION_OPERATIONS = ['add', 'update', 'remove'] as const;
+export type MemoryRevisionOperation = (typeof MEMORY_REVISION_OPERATIONS)[number];
+
+/** 不可变修订；删除也留一份带操作类型的审计事实。 */
+export interface MemoryRevision {
+  readonly operation: MemoryRevisionOperation;
+  readonly record: MemoryRecordV2;
+  readonly at: number;
+}
+
+export interface MemoryCreateInput {
+  readonly id?: string | undefined;
+  readonly scope: MemoryScope;
+  readonly recall?: MemoryRecallPolicy | undefined;
+  readonly text: string;
+  readonly tags?: readonly string[] | undefined;
+  readonly source?: MemorySource | undefined;
+  readonly provenance?: MemoryProvenance | undefined;
+  readonly extensions?: MemoryExtensions | undefined;
+}
+
+export interface MemoryUpdateInput {
+  readonly expectedRevision: number;
+  readonly recall?: MemoryRecallPolicy | undefined;
+  readonly text?: string | undefined;
+  readonly tags?: readonly string[] | undefined;
+  readonly source?: MemorySource | undefined;
+  readonly provenance?: MemoryProvenance | undefined;
+  readonly extensions?: MemoryExtensions | undefined;
+}
+
+/** 删除修订的审计元数据；普通工具无需提供，候选审核用它实现崩溃后幂等恢复。 */
+export interface MemoryRemoveMetadata {
+  readonly provenance?: MemoryProvenance | undefined;
+  readonly extensions?: MemoryExtensions | undefined;
+}
+
+export interface MemoryRecordProblem {
+  readonly scope: MemoryScope;
+  readonly key: string;
+  readonly code: 'corrupt-record' | 'unsupported-version';
+  readonly message: string;
+}
+
+export interface MemoryRepositoryScan {
+  readonly records: readonly MemoryRecordV2[];
+  readonly problems: readonly MemoryRecordProblem[];
+}
+
+export interface MemoryRepository {
+  create(input: MemoryCreateInput): Promise<MemoryRecordV2>;
+  /** 按稳定标识读取活动头；候选索引用它避免为了水合少量命中而全表扫描。 */
+  readonly get?:
+    | ((scope: MemoryScope, id: string, workspaceId?: string) => Promise<MemoryRecordV2 | null>)
+    | undefined;
+  list(scope: MemoryScope, workspaceId?: string): Promise<readonly MemoryRecordV2[]>;
+  update(scope: MemoryScope, id: string, input: MemoryUpdateInput): Promise<MemoryRecordV2 | null>;
+  remove(
+    scope: MemoryScope,
+    id: string,
+    expectedRevision: number,
+    workspaceId?: string,
+    metadata?: MemoryRemoveMetadata,
+  ): Promise<boolean>;
+  history(scope: MemoryScope, id: string): Promise<readonly MemoryRevision[]>;
+  /** 支持隔离坏记录的实现应提供；普通 `list` 仍保持遇错即失败的兼容语义。 */
+  readonly scan?:
+    ((scope: MemoryScope, workspaceId?: string) => Promise<MemoryRepositoryScan>) | undefined;
+}
 
 /**
  * 一条记忆。
@@ -115,6 +219,12 @@ export const MEMORY_ERROR_CODES = [
   /** 落盘的记录坏了（非法 JSON、缺必填字段）。 */
   'corrupt-record',
   'invalid-input',
+  /** 更新或删除基于过期修订，调用方必须重新读取后再决定。 */
+  'revision-conflict',
+  /** 另一个进程持续持有同一长期作用域的写事务。 */
+  'write-conflict',
+  /** 数据由更高版本写入；旧端必须只读失败，不能把未来字段覆盖掉。 */
+  'unsupported-version',
 ] as const;
 export type MemoryErrorCode = (typeof MEMORY_ERROR_CODES)[number];
 

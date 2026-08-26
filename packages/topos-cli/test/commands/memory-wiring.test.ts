@@ -75,9 +75,15 @@ describe('记忆两件套在命令行宿主上真的装上了', () => {
 
     await runOnce(temp, model, '记住我叫小明', 'sess-mem-write');
 
-    const memoryFile = path.join(workspaceDir(temp.home), 'memory', 'memory.jsonl');
-    expect(fs.existsSync(memoryFile)).toBe(true);
-    expect(fs.readFileSync(memoryFile, 'utf8')).toContain('用户叫小明');
+    const memoryDir = path.join(workspaceDir(temp.home), 'memory');
+    const recordsDir = path.join(memoryDir, 'v2', 'records');
+    const recordFiles = fs.readdirSync(recordsDir);
+    expect(recordFiles).toHaveLength(1);
+    expect(fs.readFileSync(path.join(recordsDir, recordFiles[0] as string), 'utf8')).toContain(
+      '用户叫小明',
+    );
+    expect(fs.existsSync(path.join(memoryDir, 'v2', 'manifest.json'))).toBe(true);
+    expect(fs.existsSync(path.join(workspaceDir(temp.home), 'files', 'memory'))).toBe(false);
   });
 
   /**

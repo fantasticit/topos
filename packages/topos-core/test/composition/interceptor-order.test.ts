@@ -143,8 +143,8 @@ describe('拦截器按显式 order 展开', () => {
     /*
      * **core 自己一条都不装了。**
      *
-     * 表有七行，七行的实现今天分属五个插件包：`spill` / `context-compaction` /
-     * `context-pressure`（`@topos/plugin-context`）、`memory-injection`
+     * 表有八行，八行的实现今天分属五个插件包：`spill` / `context-compaction` /
+     * `context-pressure`（`@topos/plugin-context`）、`memory-injection` / `memory-organizer`
      * （`-memory`）、`work-injection`（`-work`）、`output-collector`（`-artifact`）、
      * `subagent-inbox`（`-subagent`，且它是一条**运行级**拦截器，由派生运行扩展在
      * 安装时交出来）。表留在 core 是因为**上面那两条相对次序是跨包约束**，
@@ -228,7 +228,7 @@ describe('撤销句柄', () => {
 // 形态：用 origin 区分"内置"与"插件贡献"，只有插件贡献的那一份受这道闸约束。
 
 describe('插件贡献的拦截器：order 区间闸', () => {
-  it('内置七条不受这道闸约束——不传 origin（缺省即核心）时，order 落在 10–60 也照常注册', () => {
+  it('内置八条不受这道闸约束——不传 origin（缺省即核心）时，order 落在 10–70 也照常注册', () => {
     const entry = {
       id: 'topos-test.builtin-like',
       order: RUN_INTERCEPTOR_ORDERS['context-compaction'],
@@ -239,7 +239,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
     off();
   });
 
-  it('内置七条不受这道闸约束——显式传 core 来源，order 落在 10–60 也照常注册', () => {
+  it('内置八条不受这道闸约束——显式传 core 来源，order 落在 10–70 也照常注册', () => {
     const entry = {
       id: 'topos-test.builtin-explicit-core',
       order: RUN_INTERCEPTOR_ORDERS['output-collector'],
@@ -261,7 +261,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
     off();
   });
 
-  it('插件贡献的拦截器越界（插进内置七条中间）被拒，错误信息含插件 id 与允许区间', () => {
+  it('插件贡献的拦截器越界（插进内置八条中间）被拒，错误信息含插件 id 与允许区间', () => {
     const entry = {
       id: 'topos-test.plugin-out-of-range-low',
       // 故意选 26：正好落在压缩（25）与工作项注入（30）之间，这正是设计里点名的事故现场。

@@ -14,7 +14,15 @@
 import { describe, expect, it } from 'vitest';
 
 import '@/index';
-import { MEMORY_INJECTED_EVENT, memoryInjectedEvent, projectMemoryInjected } from '@/events';
+import {
+  MEMORY_CONTEXT_EVENT,
+  MEMORY_CONTEXT_SLOT,
+  MEMORY_INJECTED_EVENT,
+  memoryContextEvent,
+  memoryInjectedEvent,
+  projectMemoryContext,
+  projectMemoryInjected,
+} from '@/events';
 import { memoryInjectionHeader, memoryLineOf } from '@/inject';
 import type { MemoryInjectedEvent } from '@core/session/types';
 import {
@@ -75,5 +83,60 @@ describe('记忆注入的投影规则', () => {
     } finally {
       off();
     }
+  });
+});
+
+describe('记忆上下文快照的投影规则', () => {
+  const context = memoryContextEvent({
+    text: '本轮记忆快照',
+    query: '本轮意图',
+    runId: 'run-1',
+    turnId: 'turn-1',
+    records: [
+      {
+        id: 'memory-1',
+        revision: 2,
+        scope: 'workspace',
+        recall: 'relevant',
+        source: 'model',
+        reasons: ['lexical'],
+      },
+    ],
+    budget: { limitTokens: 1024, usedTokens: 12, truncated: false },
+    fallback: [],
+  });
+
+  it('使用扩展事件信封记录精确正文与检索证据', () => {
+    expect(context.extType).toBe(MEMORY_CONTEXT_EVENT);
+    expect(context.payload.text).toBe('本轮记忆快照');
+    expect(context.payload.records[0]?.revision).toBe(2);
+  });
+
+  it('投影到固定命名槽且只搬运事件正文', () => {
+    expect(projectMemoryContext(context)).toEqual({
+      kind: 'slot',
+      slot: MEMORY_CONTEXT_SLOT,
+      role: 'user',
+      audience: { runId: 'run-1' },
+      content: [{ kind: 'text', text: '本轮记忆快照' }],
+    });
+    expect(fabricatedStrings(context, projectMemoryContext(context))).toEqual([]);
+  });
+
+  it('空快照清除命名槽，不制造空消息', () => {
+    const empty = memoryContextEvent({ ...context.payload, text: '', records: [] });
+
+    expect(projectMemoryContext(empty)).toEqual({
+      kind: 'slot',
+      slot: MEMORY_CONTEXT_SLOT,
+      role: 'user',
+      audience: { runId: 'run-1' },
+      content: [],
+    });
+  });
+
+  it('引本包即登记新旧两种投影，旧日志仍走原追加语义', () => {
+    expect(modelVisibleProjectorOf(MEMORY_CONTEXT_EVENT)).toBeTypeOf('function');
+    expect(projectMemoryInjected(SAMPLE).kind).toBe('message');
   });
 });

@@ -15,6 +15,7 @@ import path from 'node:path';
 import {
   imageDescriberFor,
   imageGeneratorFor,
+  boundModelProfile,
   isSandboxError,
   readSystemConfig,
   USER_SKILLS_DIRNAME,
@@ -36,6 +37,7 @@ import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
+import { MEMORY_EMBEDDING_MODEL_SLOT, createEmbeddingProvider } from '@topos/plugin-memory';
 import { createSkillInstallTool, workspaceSkillSource } from '@topos/plugin-skill';
 
 import { ENV_KEYS, capabilityEnabled } from './config.js';
@@ -63,9 +65,14 @@ const LIFECYCLE_ID = randomUUID();
  */
 async function imagePortsOf(workspace: WorkspaceContext, signal: AbortSignal): Promise<ImagePorts> {
   const { models } = await readSystemConfig(workspace.process.docs);
+  const embedding = boundModelProfile(models, MEMORY_EMBEDDING_MODEL_SLOT.key);
   return {
     describe: imageDescriberFor(models, IMAGE_UNDERSTANDING_MODEL_SLOT.key, { signal }),
     generate: imageGeneratorFor(models, IMAGE_GENERATION_MODEL_SLOT.key, { signal }),
+    embedding:
+      embedding === undefined
+        ? undefined
+        : createEmbeddingProvider(embedding.profile, embedding.apiKey, { signal }),
   };
 }
 

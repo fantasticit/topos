@@ -1,18 +1,38 @@
-import { Alert, Button, Input, Modal, Spin, Tag } from 'antd';
-import { Pencil, RefreshCw } from 'lucide-react';
+import { Alert, Button, Input, Modal, Popconfirm, Spin, Switch, Tag } from 'antd';
+import { History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { EditableMemoryRecord, MemorySnapshot } from './memory-commands.js';
+import type {
+  EditableMemoryRecord,
+  MemoryProposalView,
+  MemoryRevisionView,
+  MemorySnapshot,
+  PersistentMemoryScope,
+} from './memory-commands.js';
 import type { MemoryPort } from './use-memory.js';
 import styles from './memory-center.module.css';
 
-const EMPTY: MemorySnapshot = { user: [], workspace: null };
+const EMPTY: MemorySnapshot = {
+  user: [],
+  workspace: null,
+  proposals: [],
+  proposalFormationEnabled: false,
+};
+
+interface EditorState {
+  readonly scope: PersistentMemoryScope;
+  readonly record?: EditableMemoryRecord | undefined;
+}
 
 export function MemoryCenter(props: { readonly port: MemoryPort }) {
   const [snapshot, setSnapshot] = useState<MemorySnapshot>(EMPTY);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [editing, setEditing] = useState<EditableMemoryRecord | null>(null);
+  const [editing, setEditing] = useState<EditorState | null>(null);
+  const [history, setHistory] = useState<{
+    readonly record: EditableMemoryRecord;
+    readonly entries: readonly MemoryRevisionView[];
+  } | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -31,11 +51,22 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
   useEffect(() => {
     void load();
   }, [load]);
-  const save = async (draft: Parameters<MemoryPort['update']>[0]) => {
-    const updated = await props.port.update(draft);
-    setSnapshot((current) => replaceRecord(current, draft.id, updated));
-    return updated;
+
+  const replace = (updated: EditableMemoryRecord) => {
+    setSnapshot((current) => replaceRecord(current, updated.id, updated));
   };
+  const remove = async (record: EditableMemoryRecord) => {
+    await props.port.remove(record);
+    setSnapshot((current) => removeRecord(current, record));
+  };
+  const review = async (proposal: MemoryProposalView, decision: 'accept' | 'reject') => {
+    await props.port.review(proposal.id, decision);
+    await load();
+  };
+  const showHistory = async (record: EditableMemoryRecord) => {
+    setHistory({ record, entries: await props.port.history(record) });
+  };
+
   if (loading) {
     return <Spin data-memory-loading="true" />;
   }
@@ -53,27 +84,81 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
   return (
     <div className={styles.center} data-memory-center="true">
       <p className={styles.intro}>
-        这里显示会跨会话保留的记忆。模型只会显式写入，不会自动从每轮对话中提取；您保存的修改将在下次检索时生效。
+        正式记忆仅由您或模型的显式操作产生。后台整理只生成待审核候选，接受前不会改变正式记忆。
       </p>
-      <MemorySection scope="user" records={snapshot.user} onEdit={setEditing} />
-      <MemorySection scope="workspace" records={snapshot.workspace} onEdit={setEditing} />
+      <div className={styles.cardHead}>
+        <div>
+          <strong>生成待审核候选</strong>
+          <p className={styles.editorHint}>
+            成功轮次结束后在后台整理候选；必须审核后才会写入正式记忆。
+          </p>
+        </div>
+        <Switch
+          checked={snapshot.proposalFormationEnabled}
+          data-memory-proposal-formation
+          onChange={(enabled) => {
+            void props.port.setProposalFormation(enabled).then(() => {
+              setSnapshot((current) => ({ ...current, proposalFormationEnabled: enabled }));
+            });
+          }}
+        />
+      </div>
+      <ProposalSection proposals={snapshot.proposals} onReview={review} />
+      <MemorySection
+        scope="user"
+        records={snapshot.user}
+        onCreate={() => setEditing({ scope: 'user' })}
+        onEdit={(record) => setEditing({ scope: record.scope, record })}
+        onRemove={remove}
+        onHistory={showHistory}
+        onToggle={async (record, always) => {
+          replace(await props.port.update({ ...record, recall: always ? 'always' : 'relevant' }));
+        }}
+      />
+      <MemorySection
+        scope="workspace"
+        records={snapshot.workspace}
+        onCreate={() => setEditing({ scope: 'workspace' })}
+        onEdit={(record) => setEditing({ scope: record.scope, record })}
+        onRemove={remove}
+        onHistory={showHistory}
+        onToggle={async (record, always) => {
+          replace(await props.port.update({ ...record, recall: always ? 'always' : 'relevant' }));
+        }}
+      />
       {editing === null ? null : (
         <MemoryEditor
-          key={`${editing.scope}:${editing.id}`}
-          record={editing}
+          state={editing}
           onClose={() => setEditing(null)}
-          onSave={save}
-          onSaved={() => setEditing(null)}
+          onSave={async (draft) => {
+            const saved =
+              editing.record === undefined
+                ? await props.port.create(draft)
+                : await props.port.update({
+                    ...draft,
+                    id: editing.record.id,
+                    revision: editing.record.revision,
+                  });
+            setSnapshot((current) => upsertRecord(current, saved));
+            setEditing(null);
+          }}
         />
+      )}
+      {history === null ? null : (
+        <HistoryModal history={history} onClose={() => setHistory(null)} />
       )}
     </div>
   );
 }
 
 function MemorySection(props: {
-  readonly scope: 'user' | 'workspace';
+  readonly scope: PersistentMemoryScope;
   readonly records: readonly EditableMemoryRecord[] | null;
+  readonly onCreate: () => void;
   readonly onEdit: (record: EditableMemoryRecord) => void;
+  readonly onRemove: (record: EditableMemoryRecord) => Promise<void>;
+  readonly onHistory: (record: EditableMemoryRecord) => Promise<void>;
+  readonly onToggle: (record: EditableMemoryRecord, always: boolean) => Promise<void>;
 }) {
   const userScope = props.scope === 'user';
   return (
@@ -83,11 +168,22 @@ function MemorySection(props: {
           <h3>{userScope ? '用户记忆' : '当前工作区记忆'}</h3>
           <p>
             {userScope
-              ? '适用于您的全部工作区，适合长期偏好与稳定事实。'
+              ? '适用于全部工作区，适合长期偏好与稳定事实。'
               : '仅在当前工作区内可见，适合项目约定与持续背景。'}
           </p>
         </div>
-        <span className={styles.count}>{props.records?.length ?? 0}</span>
+        <div className={styles.actions}>
+          <span className={styles.count}>{props.records?.length ?? 0}</span>
+          <Button
+            size="small"
+            icon={<Plus size={14} />}
+            disabled={props.records === null}
+            data-memory-create={props.scope}
+            onClick={props.onCreate}
+          >
+            新建
+          </Button>
+        </div>
       </header>
       {props.records === null ? (
         <div className={styles.empty} data-memory-unavailable="workspace">
@@ -101,7 +197,7 @@ function MemorySection(props: {
       ) : null}
       <div className={styles.list}>
         {props.records?.map((record) => (
-          <MemoryCard key={record.id} record={record} onEdit={props.onEdit} />
+          <MemoryCard key={record.id} record={record} {...props} />
         ))}
       </div>
     </section>
@@ -111,32 +207,59 @@ function MemorySection(props: {
 function MemoryCard(props: {
   readonly record: EditableMemoryRecord;
   readonly onEdit: (record: EditableMemoryRecord) => void;
+  readonly onRemove: (record: EditableMemoryRecord) => Promise<void>;
+  readonly onHistory: (record: EditableMemoryRecord) => Promise<void>;
+  readonly onToggle: (record: EditableMemoryRecord, always: boolean) => Promise<void>;
 }) {
   const record = props.record;
   return (
     <article
       className={styles.card}
       data-memory-record={record.id}
-      data-memory-source={record.source ?? 'unknown'}
+      data-memory-source={record.source}
     >
       <div className={styles.cardHead}>
         <div className={styles.meta}>
           <span>{sourceLabelOf(record.source)}</span>
-          <span>{momentOf(record.at)}</span>
+          <span>修订 {record.revision}</span>
+          <span>{momentOf(record.updatedAt)}</span>
         </div>
-        <Button
-          type="text"
-          size="small"
-          aria-label="修改记忆"
-          data-memory-edit={record.id}
-          icon={<Pencil size={15} />}
-          onClick={() => props.onEdit(record)}
-        />
+        <div className={styles.actions}>
+          <span>始终带入</span>
+          <Switch
+            size="small"
+            checked={record.recall === 'always'}
+            data-memory-always={record.id}
+            onChange={(checked) => void props.onToggle(record, checked)}
+          />
+          <Button
+            type="text"
+            size="small"
+            aria-label="查看修订历史"
+            icon={<History size={15} />}
+            onClick={() => void props.onHistory(record)}
+          />
+          <Button
+            type="text"
+            size="small"
+            aria-label="修改记忆"
+            data-memory-edit={record.id}
+            icon={<Pencil size={15} />}
+            onClick={() => props.onEdit(record)}
+          />
+          <Popconfirm
+            title="删除这条记忆？"
+            description="删除会生成一份可审计修订，但该记录将不再参与召回。"
+            onConfirm={() => props.onRemove(record)}
+          >
+            <Button type="text" size="small" aria-label="删除记忆" icon={<Trash2 size={15} />} />
+          </Popconfirm>
+        </div>
       </div>
       <p className={styles.text} data-memory-text="true">
         {record.text}
       </p>
-      {record.tags === undefined || record.tags.length === 0 ? null : (
+      {record.tags.length === 0 ? null : (
         <div className={styles.tags} data-memory-tags="true">
           {record.tags.map((tag) => (
             <Tag key={tag}>{tag}</Tag>
@@ -149,32 +272,34 @@ function MemoryCard(props: {
 }
 
 function MemoryEditor(props: {
-  readonly record: EditableMemoryRecord;
+  readonly state: EditorState;
   readonly onClose: () => void;
-  readonly onSave: (draft: Parameters<MemoryPort['update']>[0]) => Promise<EditableMemoryRecord>;
-  readonly onSaved: () => void;
+  readonly onSave: (draft: {
+    scope: PersistentMemoryScope;
+    recall: 'always' | 'relevant';
+    text: string;
+    tags: readonly string[];
+  }) => Promise<void>;
 }) {
-  const [text, setText] = useState(props.record.text);
-  const [tags, setTags] = useState((props.record.tags ?? []).join(', '));
+  const record = props.state.record;
+  const [text, setText] = useState(record?.text ?? '');
+  const [tags, setTags] = useState((record?.tags ?? []).join(', '));
+  const [always, setAlways] = useState(record?.recall === 'always');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const parsedTags = tagsOf(tags);
-  const dirty = text.trim() !== props.record.text || tags !== (props.record.tags ?? []).join(', ');
   const save = async () => {
     setSaving(true);
     setError('');
     try {
       await props.onSave({
-        id: props.record.id,
-        scope: props.record.scope,
+        scope: props.state.scope,
+        recall: always ? 'always' : 'relevant',
         text: text.trim(),
-        tags: parsedTags,
+        tags: tagsOf(tags),
       });
-      props.onSaved();
     } catch (cause) {
       setError(
-        `记忆修改未保存：${cause instanceof Error ? cause.message : String(cause)} ` +
-          '请保留当前内容，确认后台服务可用后重试。',
+        `记忆未保存：${cause instanceof Error ? cause.message : String(cause)} 请刷新后重试。`,
       );
     } finally {
       setSaving(false);
@@ -185,27 +310,27 @@ function MemoryEditor(props: {
       open
       centered
       width={620}
-      title="修改记忆"
+      title={record === undefined ? '新建记忆' : '修改记忆'}
       onCancel={props.onClose}
       footer={
         <Button
           type="primary"
           loading={saving}
-          disabled={text.trim() === '' || !dirty}
-          data-memory-save="true"
+          disabled={text.trim() === ''}
+          data-memory-save
           onClick={() => void save()}
         >
-          保存修改
+          保存
         </Button>
       }
     >
-      <div className={styles.editor} data-memory-editor={props.record.id}>
+      <div className={styles.editor} data-memory-editor={record?.id ?? 'new'}>
         <label>
           <span>内容</span>
           <Input.TextArea
             rows={7}
             value={text}
-            data-memory-editor-text="true"
+            data-memory-editor-text
             onChange={(event) => setText(event.currentTarget.value)}
           />
         </label>
@@ -213,12 +338,18 @@ function MemoryEditor(props: {
           <span>标签</span>
           <Input
             value={tags}
-            data-memory-editor-tags="true"
+            data-memory-editor-tags
             placeholder="使用逗号分隔多个标签"
             onChange={(event) => setTags(event.currentTarget.value)}
           />
         </label>
-        <p className={styles.editorHint}>保存后，这条记录会标记为由您维护；适用范围保持不变。</p>
+        <label className={styles.inline}>
+          <span>每轮始终带入</span>
+          <Switch checked={always} onChange={setAlways} />
+        </label>
+        <p className={styles.editorHint}>
+          相关记忆仅在与本轮意图匹配时带入；稳定偏好和硬约束可设为始终带入。
+        </p>
         {error === '' ? null : (
           <Alert type="error" showIcon data-memory-save-error message={error} />
         )}
@@ -227,16 +358,102 @@ function MemoryEditor(props: {
   );
 }
 
+function ProposalSection(props: {
+  readonly proposals: readonly MemoryProposalView[];
+  readonly onReview: (proposal: MemoryProposalView, decision: 'accept' | 'reject') => Promise<void>;
+}) {
+  if (props.proposals.length === 0) {
+    return null;
+  }
+  return (
+    <section className={styles.section} data-memory-proposals>
+      <header>
+        <h3>待审核候选</h3>
+        <p>接受后才会写入正式记忆；目标已变化的候选会标记为过期。</p>
+      </header>
+      {props.proposals.map((proposal) => (
+        <article className={styles.card} key={proposal.id} data-memory-proposal={proposal.id}>
+          <p className={styles.text}>
+            {proposal.suggested?.text ?? `建议删除 ${proposal.target?.id ?? ''}`}
+          </p>
+          <p className={styles.editorHint}>{proposal.reason}</p>
+          <div className={styles.actions}>
+            <Button size="small" onClick={() => void props.onReview(proposal, 'reject')}>
+              拒绝
+            </Button>
+            <Button
+              type="primary"
+              size="small"
+              onClick={() => void props.onReview(proposal, 'accept')}
+            >
+              接受
+            </Button>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function HistoryModal(props: {
+  readonly history: {
+    readonly record: EditableMemoryRecord;
+    readonly entries: readonly MemoryRevisionView[];
+  };
+  readonly onClose: () => void;
+}) {
+  return (
+    <Modal open title="修订历史" footer={null} onCancel={props.onClose}>
+      <div className={styles.list} data-memory-history={props.history.record.id}>
+        {props.history.entries.map((entry) => (
+          <article className={styles.card} key={`${entry.operation}:${entry.record.revision}`}>
+            <div className={styles.meta}>
+              <span>{entry.operation}</span>
+              <span>修订 {entry.record.revision}</span>
+              <span>{momentOf(entry.at)}</span>
+            </div>
+            <p className={styles.text}>{entry.record.text}</p>
+          </article>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
 function replaceRecord(
   snapshot: MemorySnapshot,
-  previousId: string,
+  id: string,
   updated: EditableMemoryRecord,
 ): MemorySnapshot {
   const replace = (records: readonly EditableMemoryRecord[]) =>
-    records.map((record) => (record.id === previousId ? updated : record));
+    records.map((record) => (record.id === id ? updated : record));
   return updated.scope === 'user'
     ? { ...snapshot, user: replace(snapshot.user) }
     : { ...snapshot, workspace: snapshot.workspace === null ? null : replace(snapshot.workspace) };
+}
+
+function upsertRecord(snapshot: MemorySnapshot, record: EditableMemoryRecord): MemorySnapshot {
+  const exists = (record.scope === 'user' ? snapshot.user : (snapshot.workspace ?? [])).some(
+    (item) => item.id === record.id,
+  );
+  if (exists) {
+    return replaceRecord(snapshot, record.id, record);
+  }
+  return record.scope === 'user'
+    ? { ...snapshot, user: [...snapshot.user, record] }
+    : {
+        ...snapshot,
+        workspace: snapshot.workspace === null ? null : [...snapshot.workspace, record],
+      };
+}
+
+function removeRecord(snapshot: MemorySnapshot, record: EditableMemoryRecord): MemorySnapshot {
+  return record.scope === 'user'
+    ? { ...snapshot, user: snapshot.user.filter((item) => item.id !== record.id) }
+    : {
+        ...snapshot,
+        workspace: snapshot.workspace?.filter((item) => item.id !== record.id) ?? null,
+      };
 }
 
 function tagsOf(raw: string): readonly string[] {
@@ -245,7 +462,7 @@ function tagsOf(raw: string): readonly string[] {
       raw
         .split(/[,，、]/u)
         .map((tag) => tag.trim())
-        .filter((tag) => tag !== ''),
+        .filter(Boolean),
     ),
   ];
 }
@@ -254,11 +471,9 @@ function sourceLabelOf(source: EditableMemoryRecord['source']): string {
   if (source === 'model') {
     return '模型写入';
   }
-  return source === 'user' ? '用户维护' : '来源未标记';
+  return source === 'user' ? '用户维护' : '候选审核通过';
 }
 
-function momentOf(at: number | undefined): string {
-  return at === undefined
-    ? '未记录时间'
-    : new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(at);
+function momentOf(at: number): string {
+  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 }

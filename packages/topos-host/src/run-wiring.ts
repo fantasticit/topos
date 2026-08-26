@@ -24,6 +24,7 @@ import {
   expertsWithPlugins,
   imageDescriberFor,
   imageGeneratorFor,
+  boundModelProfile,
   resolveWithinWorkspace,
   type AgentConfig,
   type AgentDefinition,
@@ -53,7 +54,20 @@ import {
   blobReadToolExtension,
   type ContextConfig,
 } from '@topos/plugin-context';
-import { MEMORY_CONFIG_KEY, MEMORY_PROMPT_FLAG, memoryToolExtension } from '@topos/plugin-memory';
+import {
+  MEMORY_CONFIG_KEY,
+  MEMORY_EMBEDDING_MODEL_SLOT,
+  MEMORY_ORGANIZER_MODEL_SLOT,
+  MEMORY_ORGANIZER_PROMPT_FILE,
+  MEMORY_PROMPT_FLAG,
+  createEmbeddingProvider,
+  createMemoryOrganizer,
+  createOrganizerCompletion,
+  memoryToolExtension,
+  type EmbeddingProvider,
+  type MemoryConfig,
+  type MemoryOrganizer,
+} from '@topos/plugin-memory';
 import {
   SKILL_CONFIG_KEY,
   skillPromptFlags,
@@ -86,11 +100,14 @@ import {
   wikiToolExtension,
   type WikiConfig,
 } from '@topos/plugin-wiki';
+
+import { memoryFor } from './memory-persistence.js';
 import {
   APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
   WORK_PROMPT_FLAG,
   workAgentExtension,
+  workStoreFor,
   workToolExtension,
   type WorkConfig,
   type WorkExecutorRegistry,
@@ -127,6 +144,7 @@ import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
 import type { ModelProfile } from './types.js';
 import { workRuntimeFor, type WorkRuntimeInput } from './work-runtime.js';
 import type { WorkRuntime } from './work-executors.js';
+import { createMemoryProposalWorkRuntime, withMemoryProposalRecovery } from './memory-work.js';
 
 /**
  * 本宿主的缺省轮数预算。
@@ -312,6 +330,8 @@ interface WiringFacts {
   /** 生图那一次外发。判据与上面那格逐条同构，读的是**另一个绑定键**。 */
   readonly imageGeneration:
     ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  readonly memoryEmbedding: EmbeddingProvider | undefined;
+  readonly memoryOrganizer: MemoryOrganizer | undefined;
   /**
    * 桌面外观这一块装不装。
    *
@@ -444,7 +464,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * `...(await imagePortsOf(...))`。理由是知识库那一块要读其中一格：那两处若各问
    * 一遍，同一轮装配里会出现两份可能不一致的答案，而不一致没有任何一处会报错。
    */
-  const images = await imagePortsOf(input, enabled);
+  const models = await modelPortsOf(input, enabled);
   return {
     experts,
     expertDefinitions: expertDefinitionsOf(packages),
@@ -496,7 +516,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * **每一块还多一道能力块开关。** 两个开关的分工在能力块表上写着：这一道答
      * "许不许用"，模型指派那一格答"用哪个模型"。关掉即整块不装——外发造出来也没人接。
      */
-    ...images,
+    ...models,
     appTheme: enabled.has('app-theme'),
     /*
      * **知识库**。这一块关着即 `undefined`，整块不装（配置、工具、标志三样一起没）。
@@ -508,7 +528,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * `wiki_ingest` 在只拨了开关、没配模型的机器上说一句假话。
      */
     wiki: enabled.has('wiki')
-      ? { imageUnderstanding: images.imageUnderstanding !== undefined }
+      ? { imageUnderstanding: models.imageUnderstanding !== undefined }
       : undefined,
   };
 }
@@ -527,16 +547,20 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
  * 两道都过才有那件工具。它们在界面上分得开：前者答"许不许用"，后者答"用哪个模型"，
  * 后者没过时能力卡片上明写「还差哪一步」（`needsConfig`）。
  */
-async function imagePortsOf(
+async function modelPortsOf(
   input: WiringInput,
   enabled: ReadonlySet<string>,
 ): Promise<{
   readonly imageUnderstanding: ((input: ImageDescribeCall) => Promise<string>) | undefined;
   readonly imageGeneration:
     ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  readonly memoryEmbedding: EmbeddingProvider | undefined;
+  readonly memoryOrganizer: MemoryOrganizer | undefined;
 }> {
   const doc = await readModelDoc(input.host.process.docs);
   const transport = { ...(input.signal === undefined ? {} : { signal: input.signal }) };
+  const embedding = boundModelProfile(doc, MEMORY_EMBEDDING_MODEL_SLOT.key);
+  const organizer = boundModelProfile(doc, MEMORY_ORGANIZER_MODEL_SLOT.key);
   return {
     imageUnderstanding: enabled.has('image-understanding')
       ? imageDescriberFor(doc, IMAGE_UNDERSTANDING_MODEL_SLOT.key, transport)
@@ -544,6 +568,18 @@ async function imagePortsOf(
     imageGeneration: enabled.has('image-generation')
       ? imageGeneratorFor(doc, IMAGE_GENERATION_MODEL_SLOT.key, transport)
       : undefined,
+    memoryEmbedding:
+      embedding === undefined
+        ? undefined
+        : createEmbeddingProvider(embedding.profile, embedding.apiKey, transport),
+    memoryOrganizer:
+      organizer === undefined || readDesktopConfig(input.host.process.home).memoryProposals !== true
+        ? undefined
+        : createMemoryOrganizer({
+            instructions: await readFile(MEMORY_ORGANIZER_PROMPT_FILE, 'utf8'),
+            // 候选整理是持久后台工作，必须活过产生它的 RunContext 收尾。
+            complete: createOrganizerCompletion(organizer.profile, organizer.apiKey),
+          }),
   };
 }
 
@@ -623,7 +659,11 @@ function heroSourceOf(input: WiringInput): HeroSource {
 }
 
 /** 配置口袋：**每个能力块一个键**，键名一律由各包导出，这里不抄字面量。 */
-function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, unknown> {
+function extensionsOf(
+  input: WiringInput,
+  facts: WiringFacts,
+  memory: MemoryConfig,
+): Record<string, unknown> {
   const { host, workspace, sessionId } = input;
   /*
    * **团队要往工作项面加两样**（那一支执行者 + 那一道闸），而它们必须写在工作项那个
@@ -687,7 +727,7 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
      * **记忆没有开关**：桌面客户端的用户期待"上次说过的事这次还记得"，那是这个
      * 宿主的产品形态本身，不是一个可选项。
      */
-    [MEMORY_CONFIG_KEY]: {},
+    [MEMORY_CONFIG_KEY]: memory,
     /*
      * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
      * 桌面客户端的产出卡片、资料库面板与 `library.*` 那几条 RPC 全都建立在它上面，
@@ -800,7 +840,7 @@ export async function runWiringOf(
   input: WorkRuntimeInput & { readonly profile: ModelProfile; readonly ask: InputResponder },
 ): Promise<{ readonly workRuntime: WorkRuntime; readonly wiring: Partial<AgentConfig> }> {
   const workRuntime = workRuntimeFor(input);
-  const wiring = await pluginWiringOf({
+  const wiringInput: WiringInput = {
     host: input.host,
     workspace: input.workspace,
     profile: input.profile,
@@ -808,13 +848,61 @@ export async function runWiringOf(
     executors: workRuntime.registry,
     ask: input.ask,
     signal: input.run.signal,
+  };
+  const facts = await wiringFactsOf(wiringInput);
+  const proposalDir = `${input.workspace.scope.paths.memory}/v2/proposals`;
+  const persistence = memoryFor(input.run, input.host.process, proposalDir);
+  let activeConfig: AgentConfig | undefined;
+  const proposalRuntime = createMemoryProposalWorkRuntime({
+    store: () => (activeConfig === undefined ? undefined : workStoreFor(input.run, activeConfig)),
+    registry: workRuntime.registry,
+    organizer: facts.work ? facts.memoryOrganizer : undefined,
+    proposals: persistence.proposals,
+    lifecycleId: input.host.lifecycleId,
+    executions: input.host.memoryProposalExecutions,
+    coordinator: persistence.coordinator,
+    coordinationKey: proposalDir,
+    onProblem: (message) => {
+      input.host.emitFrame(
+        input.submit.sessionId,
+        input.journal.event({
+          type: 'notice',
+          level: 'warn',
+          code: 'MEMORY_ORGANIZER',
+          message,
+        }),
+      );
+    },
   });
-  return { workRuntime, wiring };
+  const memory: MemoryConfig = {
+    repository: persistence.repository,
+    ...(input.profile.contextWindow === undefined
+      ? {}
+      : { contextWindowTokens: input.profile.contextWindow }),
+    ...(facts.memoryEmbedding === undefined ? {} : { embedding: facts.memoryEmbedding }),
+    ...(proposalRuntime.organizerEnabled ? { proposalScheduler: proposalRuntime.scheduler } : {}),
+  };
+  const wiring = withMemoryProposalRecovery(
+    await pluginWiringOf(wiringInput, facts, memory),
+    proposalRuntime,
+  );
+  const coordinated: WorkRuntime = {
+    registry: workRuntime.registry,
+    ready(agent, config) {
+      activeConfig = config;
+      return workRuntime.ready(agent, config);
+    },
+  };
+  return { workRuntime: coordinated, wiring };
 }
 
-async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>> {
-  const facts = await wiringFactsOf(input);
-  const extensions = extensionsOf(input, facts);
+async function pluginWiringOf(
+  input: WiringInput,
+  suppliedFacts?: WiringFacts,
+  memory: MemoryConfig = {},
+): Promise<Partial<AgentConfig>> {
+  const facts = suppliedFacts ?? (await wiringFactsOf(input));
+  const extensions = extensionsOf(input, facts, memory);
   /*
    * **递进去的是两个数，不是两份名单。**
    *
@@ -867,7 +955,7 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
        * 而两处判定必然漂移。开关只在 `extensionsOf` 那一处兑现。
        */
       teamToolExtension(),
-      memoryToolExtension(),
+      memoryToolExtension(memory),
       /*
        * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
        * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。

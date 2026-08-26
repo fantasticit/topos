@@ -37,9 +37,12 @@ import type { SectionOrigin } from '@topos/core';
 import './register.js';
 import { MEMORY_PLUGIN_ID } from './register.js';
 
+export { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
+
 export {
   MEMORY_ERROR_CODES,
   MEMORY_NAMESPACE,
+  MEMORY_RECALL_POLICIES,
   MEMORY_SCOPES,
   MemoryError,
   PERSISTENT_MEMORY_SCOPES,
@@ -47,9 +50,16 @@ export {
   type MemoryHit,
   type MemoryQuery,
   type MemoryRecord,
+  type MemoryRecordV2,
+  type MemoryRemoveMetadata,
+  type MemoryRepository,
+  type MemoryRevision,
+  type MemoryRecallPolicy,
+  type MemorySource,
   type MemoryScope,
   type MemorySearchResult,
   type MemoryStore,
+  type PersistentMemoryScope,
 } from './types.js';
 
 export {
@@ -64,6 +74,74 @@ export {
 } from './store.js';
 
 export {
+  MEMORY_V2_MANIFEST,
+  createMemoryRepository,
+  type MemoryMutationCoordinator,
+  type MemoryRepositoryDocStore,
+  type MemoryRepositoryOptions,
+} from './repository.js';
+
+export {
+  MEMORY_V2_TOOL_NAMES,
+  createMemoryRepositoryTools,
+  type MemoryRepositoryToolsOptions,
+} from './repository-tools.js';
+
+export {
+  createEmbeddingVectorCache,
+  memoryContextBudget,
+  recallMemories,
+  reciprocalRankFusion,
+  type EmbeddingProvider,
+  type EmbeddingVectorCache,
+  type MemoryCandidateIndex,
+  type MemoryCandidateIndexResult,
+  type MemoryRecallCandidate,
+  type MemoryRecallResult,
+  type RecallMemoriesOptions,
+  type ReciprocalRank,
+  type MemoryRecordReference,
+} from './recall.js';
+
+export {
+  MEMORY_PROPOSAL_OPERATIONS,
+  MEMORY_PROPOSAL_STATUSES,
+  createMemoryProposalRepository,
+  type MemoryProposal,
+  type MemoryProposalInput,
+  type MemoryProposalOperation,
+  type MemoryProposalRepository,
+  type MemoryProposalRepositoryOptions,
+  type MemoryProposalSource,
+  type MemoryProposalStatus,
+  type MemoryProposalSuggestion,
+  type MemoryProposalTarget,
+} from './proposals.js';
+
+export {
+  MEMORY_ORGANIZER_PROMPT_VERSION,
+  MEMORY_PROPOSAL_ASSIGNEE_KIND,
+  attachMemoryOrganizer,
+  type AttachMemoryOrganizerOptions,
+  type MemoryOrganizer,
+  type MemoryOrganizerInput,
+  type MemoryProposalScheduler,
+} from './organizer.js';
+
+export {
+  createMemoryOrganizer,
+  MEMORY_ORGANIZER_ASSETS_DIR,
+  MEMORY_ORGANIZER_PROMPT_FILE,
+  type MemoryOrganizerModelOptions,
+} from './organizer-model.js';
+
+export {
+  createEmbeddingProvider,
+  createOrganizerCompletion,
+  type MemoryModelPortOptions,
+} from './model-ports.js';
+
+export {
   BM25_B,
   BM25_K1,
   DEFAULT_MEMORY_SEARCH_LIMIT,
@@ -71,7 +149,21 @@ export {
   tokenizeMemoryText,
 } from './search.js';
 
-export { MEMORY_INJECTED_EVENT, memoryInjectedEvent, projectMemoryInjected } from './events.js';
+export {
+  MEMORY_CONTEXT_EVENT,
+  MEMORY_CONTEXT_SLOT,
+  MEMORY_INJECTED_EVENT,
+  MEMORY_RECALL_REASONS,
+  memoryContextEvent,
+  memoryInjectedEvent,
+  projectMemoryContext,
+  projectMemoryInjected,
+  type MemoryContextBudget,
+  type MemoryContextEvent,
+  type MemoryContextPayload,
+  type MemoryContextRecordRef,
+  type MemoryRecallReason,
+} from './events.js';
 
 /**
  * 注入进上下文的那几条记忆在转录里的那条**扩展事件**（`topos-plugin-surface` D1 的 L0）。
@@ -82,8 +174,11 @@ export { MEMORY_INJECTED_EVENT, memoryInjectedEvent, projectMemoryInjected } fro
  * 答得出来。
  */
 export {
+  MEMORY_CONTEXT_DISPLAY_EVENT,
+  MEMORY_CONTEXT_DISPLAY_TYPE,
   MEMORY_INJECTED_DISPLAY_EVENT,
   MEMORY_INJECTED_DISPLAY_TYPE,
+  memoryContextDisplayEvent,
   memoryInjectionDisplayEvent,
   memoryInjectionDisplayOf,
 } from './display.js';
@@ -116,7 +211,10 @@ export {
   MEMORY_INJECT_FAILED_CODE,
   MEMORY_PROMPT_FLAG,
   attachMemoryInjection,
+  attachMemoryContext,
+  createMemoryRepositoryFor,
   createMemoryStoreFor,
+  type AttachMemoryContextOptions,
   memoryConfigOf,
   type MemoryConfig,
 } from './runtime.js';

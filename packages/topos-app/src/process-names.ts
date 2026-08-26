@@ -31,6 +31,7 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   expert_create: '新建专家',
   memory_write: '写入记忆',
   memory_search: '检索记忆',
+  memory_update: '更新记忆',
   memory_remove: '删除记忆',
   artifact_draft: '创建草稿',
   artifact_publish: '产物交付',

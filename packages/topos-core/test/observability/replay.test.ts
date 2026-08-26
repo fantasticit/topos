@@ -446,6 +446,7 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       seq: 2,
       eventType: 'extension',
       extType: 'summon.selected',
+      extensionPayload: { summoned: { kind: 'expert', id: 'ui-designer' } },
     });
   });
 

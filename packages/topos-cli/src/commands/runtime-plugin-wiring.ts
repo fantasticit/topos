@@ -35,7 +35,14 @@ import {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
   imageUnderstandingToolExtension,
 } from '@topos/plugin-image-understanding';
-import { MEMORY_CONFIG_KEY, MEMORY_PROMPT_FLAG, memoryToolExtension } from '@topos/plugin-memory';
+import {
+  MEMORY_CONFIG_KEY,
+  MEMORY_PROMPT_FLAG,
+  memoryToolExtension,
+  type EmbeddingProvider,
+  type MemoryConfig,
+} from '@topos/plugin-memory';
+import { createFileMemoryMutationCoordinator } from '@topos/plugin-memory/node';
 import {
   SKILL_CONFIG_KEY,
   skillPromptFlags,
@@ -81,6 +88,7 @@ import type { ExpertSuite } from './expert-team.js';
 export interface ImagePorts {
   readonly describe: ((input: ImageDescribeCall) => Promise<string>) | undefined;
   readonly generate: ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  readonly embedding?: EmbeddingProvider | undefined;
 }
 
 /**
@@ -166,6 +174,11 @@ export function pluginWiringOf(
    * 上下文管理却整块没装。
    */
   const contextWindow = contextWindowOf(env);
+  const memory: MemoryConfig = {
+    coordinator: createFileMemoryMutationCoordinator({ root: workspace.process.home }),
+    ...(contextWindow === undefined ? {} : { contextWindowTokens: contextWindow }),
+    ...(images.embedding === undefined ? {} : { embedding: images.embedding }),
+  };
   /*
    * **团队要往工作项面加两样**（那一支执行者 + 那一道闸），而它们必须写在工作项那个
    * 键里。两样一起给、由 `teamWorkContribution` 一处产出：只配了其中一样的部署会得到
@@ -215,7 +228,7 @@ export function pluginWiringOf(
         }
       : {}),
     ...(team === undefined ? {} : { [TEAM_CONFIG_KEY]: team }),
-    [MEMORY_CONFIG_KEY]: {},
+    [MEMORY_CONFIG_KEY]: memory,
     /*
      * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
      * 产出交付物是任务的正常组成部分，而资料库不需要任何外部通道
@@ -297,7 +310,7 @@ export function pluginWiringOf(
        * 不拨的后果**没有任何现象**：工具表里少三条，模型不报错，它会转头用 `Write`
        * 把「用户叫小明」写进 `files/notes/user-profile.md`，看上去还挺像回事。
        */
-      memoryToolExtension(),
+      memoryToolExtension(memory),
       /*
        * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
        * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。

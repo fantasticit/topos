@@ -48,6 +48,12 @@
   font-size: var(--fs-xs);
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -122,6 +128,12 @@
 
 .editor label > span {
   font-weight: 500;
+}
+
+.editor .inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .editorHint {

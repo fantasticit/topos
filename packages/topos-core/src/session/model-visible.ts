@@ -48,11 +48,12 @@ import type {
 /**
  * 一次投影的产物。**纯数据**：没有出身戳，也没有会话与序号——那三样由 `derive.ts` 补。
  *
- * 三支对应三种真实形态，不合并：
+ * 四支对应四种真实形态，不合并：
  *  - `system`：系统提示词，永远排在最前，后装配的顶替先前的；
  *  - `message`：追加一条消息，绝大多数事件走这一支；
  *  - `replace`：顶掉 `replacesThroughSeq` 及之前派生出的全部消息，并**站在它们的位置上**
  *    （压缩摘要唯一的形态，理由见 `derive.ts`）。
+ *  - `slot`：同一命名槽只保留最新一条，空内容清除该槽；用于可刷新上下文快照。
  */
 export type Projection =
   | { readonly kind: 'system'; readonly content: readonly ModelContentBlock[] }
@@ -66,6 +67,14 @@ export type Projection =
       readonly role: ModelRole;
       readonly replacesThroughSeq: number;
       readonly content: readonly ModelContentBlock[];
+    }
+  | {
+      readonly kind: 'slot';
+      readonly slot: string;
+      readonly role: ModelRole;
+      readonly content: readonly ModelContentBlock[];
+      /** 只向完全匹配的请求受众投影；无受众消费者看不到任何受限槽。 */
+      readonly audience?: Readonly<Record<string, string>>;
     };
 
 /**

@@ -12,20 +12,26 @@ afterEach(cleanup);
 
 const USER_MEMORY = {
   id: 'user-1',
+  revision: 1,
   scope: 'user',
+  recall: 'relevant',
   text: '回答保持简洁',
   tags: ['表达'],
   source: 'model',
-  at: 1,
+  createdAt: 1,
+  updatedAt: 1,
 } as const;
 
 const WORKSPACE_MEMORY = {
   id: 'workspace-1',
+  revision: 2,
   scope: 'workspace',
+  recall: 'always',
   text: '构建使用 pnpm',
   tags: ['构建'],
   source: 'user',
-  at: 2,
+  createdAt: 1,
+  updatedAt: 2,
 } as const;
 
 describe('设置里的记忆页', () => {
@@ -52,8 +58,11 @@ describe('设置里的记忆页', () => {
         if (method === 'memory.list') {
           return params?.scope === 'user' ? [USER_MEMORY] : [WORKSPACE_MEMORY];
         }
+        if (method === 'memory.proposals.list') {
+          return [];
+        }
         if (method === 'memory.update') {
-          return { ...USER_MEMORY, ...params, id: 'user-saved', source: 'user', at: 3 };
+          return { ...USER_MEMORY, ...params, revision: 2, source: 'user', updatedAt: 3 };
         }
         return inner(method, params);
       },
@@ -103,7 +112,9 @@ describe('设置里的记忆页', () => {
     await waitFor(() => {
       expect(calls.find((call) => call.method === 'memory.update')?.params).toMatchObject({
         id: 'user-1',
+        expectedRevision: 1,
         scope: 'user',
+        recall: 'relevant',
         workspaceId: 'ws1',
         text: '只在结论复杂时展开说明',
         tags: ['表达', '已核对'],
@@ -111,14 +122,12 @@ describe('设置里的记忆页', () => {
     });
     await waitFor(() => {
       expect(
-        document.querySelector('[data-memory-record="user-saved"] [data-memory-text]')?.textContent,
+        document.querySelector('[data-memory-record="user-1"] [data-memory-text]')?.textContent,
       ).toBe('只在结论复杂时展开说明');
     });
     expect(
-      document
-        .querySelector('[data-memory-record="user-saved"]')
-        ?.getAttribute('data-memory-source'),
+      document.querySelector('[data-memory-record="user-1"]')?.getAttribute('data-memory-source'),
     ).toBe('user');
-    expect(document.querySelector('[data-memory-record="user-1"]')).toBeNull();
+    expect(document.querySelectorAll('[data-memory-record="user-1"]')).toHaveLength(1);
   });
 });

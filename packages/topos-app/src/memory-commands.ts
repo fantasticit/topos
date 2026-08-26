@@ -1,26 +1,54 @@
 import type { HostBridge } from './host-bridge.js';
 
 export type PersistentMemoryScope = 'user' | 'workspace';
+export type MemoryRecall = 'always' | 'relevant';
 
 export interface EditableMemoryRecord {
   readonly id: string;
+  readonly revision: number;
   readonly scope: PersistentMemoryScope;
+  readonly recall: MemoryRecall;
   readonly text: string;
-  readonly tags?: readonly string[] | undefined;
-  readonly source?: 'model' | 'user' | undefined;
-  readonly at?: number | undefined;
+  readonly tags: readonly string[];
+  readonly source: 'model' | 'user' | 'organizer';
+  readonly createdAt: number;
+  readonly updatedAt: number;
+}
+
+export interface MemoryProposalView {
+  readonly id: string;
+  readonly operation: 'add' | 'update' | 'remove';
+  readonly reason: string;
+  readonly status: 'pending' | 'accepted' | 'rejected' | 'stale';
+  readonly suggested?: {
+    readonly scope?: PersistentMemoryScope | undefined;
+    readonly recall?: MemoryRecall | undefined;
+    readonly text?: string | undefined;
+    readonly tags?: readonly string[] | undefined;
+  };
+  readonly target?: {
+    readonly id: string;
+    readonly scope: PersistentMemoryScope;
+    readonly expectedRevision: number;
+  };
+}
+
+export interface MemoryRevisionView {
+  readonly operation: 'add' | 'update' | 'remove';
+  readonly record: EditableMemoryRecord;
+  readonly at: number;
 }
 
 export interface MemorySnapshot {
   readonly user: readonly EditableMemoryRecord[];
-  /** `null` 表示尚未打开工作区，不是“这个工作区没有记忆”。 */
   readonly workspace: readonly EditableMemoryRecord[] | null;
+  readonly proposals: readonly MemoryProposalView[];
+  readonly proposalFormationEnabled: boolean;
 }
 
 function malformedReply(): Error {
   return new Error(
-    '后台服务返回的记忆数据格式无法识别，本页无法呈现。' +
-      '这通常是应用与后台服务版本不一致所致：请重启应用；若仍未恢复，请更新到最新版本。',
+    '后台服务返回的记忆数据格式无法识别。本页无法呈现，请重启应用；若仍未恢复，请更新到最新版本。',
   );
 }
 
@@ -29,29 +57,21 @@ function recordOf(value: unknown): EditableMemoryRecord {
     throw malformedReply();
   }
   const body = value as Record<string, unknown>;
-  if (
-    typeof body.id !== 'string' ||
-    typeof body.text !== 'string' ||
-    (body.scope !== 'user' && body.scope !== 'workspace')
-  ) {
+  const valid =
+    typeof body.id === 'string' &&
+    Number.isInteger(body.revision) &&
+    (body.scope === 'user' || body.scope === 'workspace') &&
+    (body.recall === 'always' || body.recall === 'relevant') &&
+    typeof body.text === 'string' &&
+    Array.isArray(body.tags) &&
+    body.tags.every((tag) => typeof tag === 'string') &&
+    (body.source === 'model' || body.source === 'user' || body.source === 'organizer') &&
+    typeof body.createdAt === 'number' &&
+    typeof body.updatedAt === 'number';
+  if (!valid) {
     throw malformedReply();
   }
-  const tags = body.tags;
-  if (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string'))) {
-    throw malformedReply();
-  }
-  const source = body.source;
-  if (source !== undefined && source !== 'model' && source !== 'user') {
-    throw malformedReply();
-  }
-  return {
-    id: body.id,
-    scope: body.scope,
-    text: body.text,
-    ...(tags === undefined ? {} : { tags: tags as string[] }),
-    ...(source === undefined ? {} : { source }),
-    ...(typeof body.at === 'number' && Number.isFinite(body.at) ? { at: body.at } : {}),
-  };
+  return body as unknown as EditableMemoryRecord;
 }
 
 function recordsOf(value: unknown): readonly EditableMemoryRecord[] {
@@ -61,38 +81,127 @@ function recordsOf(value: unknown): readonly EditableMemoryRecord[] {
   return value.map(recordOf);
 }
 
+function proposalsOf(value: unknown): readonly MemoryProposalView[] {
+  if (!Array.isArray(value)) {
+    throw malformedReply();
+  }
+  return value.map((entry) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw malformedReply();
+    }
+    const proposal = entry as MemoryProposalView;
+    if (typeof proposal.id !== 'string' || typeof proposal.reason !== 'string') {
+      throw malformedReply();
+    }
+    return proposal;
+  });
+}
+
+function workspaceParam(workspaceId: string): { workspaceId?: string } {
+  return workspaceId === '' ? {} : { workspaceId };
+}
+
 export async function readMemorySnapshot(
   bridge: HostBridge,
   workspaceId: string,
 ): Promise<MemorySnapshot> {
   const user = bridge
-    .call('memory.list', {
-      scope: 'user',
-      ...(workspaceId === '' ? {} : { workspaceId }),
-    })
+    .call('memory.list', { scope: 'user', ...workspaceParam(workspaceId) })
     .then(recordsOf);
   const workspace =
     workspaceId === ''
       ? Promise.resolve(null)
       : bridge.call('memory.list', { scope: 'workspace', workspaceId }).then(recordsOf);
-  const [userRecords, workspaceRecords] = await Promise.all([user, workspace]);
-  return { user: userRecords, workspace: workspaceRecords };
+  const proposals =
+    workspaceId === ''
+      ? Promise.resolve([])
+      : bridge.call('memory.proposals.list', { workspaceId, status: 'pending' }).then(proposalsOf);
+  const settings = bridge.call('desktop.settings');
+  const [userRecords, workspaceRecords, proposalRecords, desktopSettings] = await Promise.all([
+    user,
+    workspace,
+    proposals,
+    settings,
+  ]);
+  return {
+    user: userRecords,
+    workspace: workspaceRecords,
+    proposals: proposalRecords,
+    proposalFormationEnabled:
+      typeof desktopSettings === 'object' &&
+      desktopSettings !== null &&
+      (desktopSettings as { memoryProposals?: unknown }).memoryProposals === true,
+  };
+}
+
+export async function createMemory(
+  bridge: HostBridge,
+  workspaceId: string,
+  draft: {
+    readonly scope: PersistentMemoryScope;
+    readonly recall: MemoryRecall;
+    readonly text: string;
+    readonly tags: readonly string[];
+  },
+): Promise<EditableMemoryRecord> {
+  return recordOf(await bridge.call('memory.create', { ...draft, ...workspaceParam(workspaceId) }));
 }
 
 export async function updateMemory(
   bridge: HostBridge,
   workspaceId: string,
-  draft: {
-    readonly id: string;
-    readonly scope: PersistentMemoryScope;
-    readonly text: string;
-    readonly tags: readonly string[];
-  },
+  draft: Pick<EditableMemoryRecord, 'id' | 'revision' | 'scope' | 'recall' | 'text' | 'tags'>,
 ): Promise<EditableMemoryRecord> {
+  const { revision, ...rest } = draft;
   return recordOf(
     await bridge.call('memory.update', {
-      ...draft,
-      ...(workspaceId === '' ? {} : { workspaceId }),
+      ...rest,
+      expectedRevision: revision,
+      ...workspaceParam(workspaceId),
     }),
   );
+}
+
+export async function removeMemory(
+  bridge: HostBridge,
+  workspaceId: string,
+  record: Pick<EditableMemoryRecord, 'id' | 'revision' | 'scope'>,
+): Promise<void> {
+  await bridge.call('memory.remove', {
+    id: record.id,
+    expectedRevision: record.revision,
+    scope: record.scope,
+    ...workspaceParam(workspaceId),
+  });
+}
+
+export async function readMemoryHistory(
+  bridge: HostBridge,
+  workspaceId: string,
+  record: Pick<EditableMemoryRecord, 'id' | 'scope'>,
+): Promise<readonly MemoryRevisionView[]> {
+  const value = await bridge.call('memory.history', {
+    ...record,
+    ...workspaceParam(workspaceId),
+  });
+  if (!Array.isArray(value)) {
+    throw malformedReply();
+  }
+  return value as readonly MemoryRevisionView[];
+}
+
+export async function reviewMemoryProposal(
+  bridge: HostBridge,
+  workspaceId: string,
+  id: string,
+  decision: 'accept' | 'reject',
+): Promise<void> {
+  await bridge.call(`memory.proposals.${decision}`, { id, workspaceId });
+}
+
+export async function setMemoryProposalFormation(
+  bridge: HostBridge,
+  enabled: boolean,
+): Promise<void> {
+  await bridge.call('desktop.remember-memory-proposals', { enabled });
 }

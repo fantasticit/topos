@@ -20,11 +20,32 @@ import {
   type RunContext,
   type SessionLog,
 } from '@topos/core';
+import { maskBoundaryOf } from '@topos/core/extension';
 
-import { memoryInjectionDisplayEvent } from './display.js';
+import { memoryContextDisplayEvent, memoryInjectionDisplayEvent } from './display.js';
+import {
+  MEMORY_CONTEXT_EVENT,
+  memoryContextEvent,
+  type MemoryContextEvent,
+  type MemoryContextPayload,
+} from './events.js';
 import { injectMemories } from './inject.js';
+import {
+  recallMemories,
+  type EmbeddingProvider,
+  type EmbeddingVectorCache,
+  type MemoryCandidateIndex,
+} from './recall.js';
+import { createMemoryRepository } from './repository.js';
+import type { MemoryMutationCoordinator } from './repository.js';
+import type { MemoryProposalScheduler } from './organizer.js';
 import { createMemoryStore, type FourScopeMemoryStore } from './store.js';
-import { MEMORY_NAMESPACE } from './types.js';
+import {
+  MEMORY_NAMESPACE,
+  type MemoryRecordV2,
+  type MemoryRepository,
+  type MemoryRevision,
+} from './types.js';
 
 /**
  * 记忆装配在 `AgentConfig.extensions` 里的键。
@@ -47,7 +68,22 @@ export const MEMORY_PROMPT_FLAG = 'memory';
 
 /** 记忆装配的开关。给一份即装上，`store` 留空则按标准落点自建。 */
 export interface MemoryConfig {
+  /** V2 权威仓储。不给则由插件按四层作用域标准落点装配。 */
+  readonly repository?: MemoryRepository | undefined;
+  /** 长期写入的宿主协调器；Node 组合根应提供跨进程实现。 */
+  readonly coordinator?: MemoryMutationCoordinator | undefined;
+  /** @deprecated 仅供旧调用方过渡；新装配使用 `repository`。 */
   readonly store?: FourScopeMemoryStore | undefined;
+  /** 显式预算覆盖；缺省按模型窗口的 5% 计算。 */
+  readonly budgetTokens?: number | undefined;
+  readonly contextWindowTokens?: number | undefined;
+  readonly embedding?: EmbeddingProvider | undefined;
+  readonly embeddingCache?: EmbeddingVectorCache | undefined;
+  readonly embeddingTimeoutMs?: number | undefined;
+  /** 可选派生索引；权威内容仍由 repository 水合并核验修订。 */
+  readonly candidateIndex?: MemoryCandidateIndex | undefined;
+  /** 候选整理默认关闭；只有组合根提供持久调度器时才启用。 */
+  readonly proposalScheduler?: MemoryProposalScheduler | undefined;
   /**
    * 注入时的条数上限。缺省交给 `searchMemory`——**这里不另设第二道**，
    * 两处上限会让"为什么少了一条"变成一个要翻两个文件才答得出的问题。
@@ -81,31 +117,242 @@ export interface MemoryConfig {
  * 于是两级长期记忆每一次读写都被拒。更狠的是连带：注入是四级一起 `list` 的，
  * 用户级一抛，整次注入被 catch 吞成一条 notice，**会话级与运行级也跟着一条都进不去**。
  */
-const storesBySession = new WeakMap<object, FourScopeMemoryStore>();
+const storesByProcess = new WeakMap<object, Map<string, FourScopeMemoryStore>>();
+const storesByRun = new WeakMap<object, FourScopeMemoryStore>();
+
+function sessionKeyOf(run: RunContext): string {
+  const { workspace, log } = run.session;
+  return JSON.stringify([workspace.scope.userId, workspace.scope.workspaceId, log.sessionId]);
+}
+
+function sessionMap<T>(cache: WeakMap<object, Map<string, T>>, run: RunContext): Map<string, T> {
+  const process = run.session.workspace.process;
+  const existing = cache.get(process);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const created = new Map<string, T>();
+  cache.set(process, created);
+  return created;
+}
+
+function scopedLegacyStore(
+  session: FourScopeMemoryStore,
+  run: FourScopeMemoryStore,
+): FourScopeMemoryStore {
+  const target = (scope: Parameters<FourScopeMemoryStore['list']>[0]): FourScopeMemoryStore =>
+    scope === 'run' ? run : session;
+  return {
+    write: (record) => target(record.scope).write(record),
+    list: (scope, workspaceId) => target(scope).list(scope, workspaceId),
+    update: (scope, id, record, workspaceId) =>
+      target(scope).update(scope, id, record, workspaceId),
+    remove: (scope, id, workspaceId) => target(scope).remove(scope, id, workspaceId),
+    forgetEphemeral: (scope) => target(scope).forgetEphemeral(scope),
+  } as FourScopeMemoryStore;
+}
 
 export function createMemoryStoreFor(run: RunContext): FourScopeMemoryStore {
   const session = run.session;
   const workspace = session.workspace;
   const runtime = workspace.process;
-  const cached = storesBySession.get(session);
-  const store =
-    cached ??
+  const sessions = sessionMap(storesByProcess, run);
+  const sessionKey = sessionKeyOf(run);
+  const cached = storesByRun.get(run);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const shared =
+    sessions.get(sessionKey) ??
     createMemoryStore({
       docs: runtime.docs,
       workspaceId: workspace.scope.workspaceId,
       userMemoryDir: runtime.layout.user(workspace.scope.userId).memoryDir,
       workspaceMemoryDir: workspace.scope.paths.memory,
     });
-  if (cached === undefined) {
-    storesBySession.set(session, store);
+  if (!sessions.has(sessionKey)) {
+    sessions.set(sessionKey, shared);
   }
-  // 重复取存储会重复挂监听，但 `forgetEphemeral` 是幂等的（清空一个已经空了的桶），
-  // 所以不去重。**一个如实的局限**：`run` 级的桶按会话共享，同一会话若真有两次运行
-  // 并发，先结束的那次会把另一次的运行级记忆一并清掉。当前调用方是串行的
-  // （子代理另起子会话，不共用这个桶），真要并发时该改的是把 `run` 级的桶下沉到运行层，
-  // 而不是在这里加一层引用计数——那只会把"清早了"换成"永远不清"。
-  run.signal.addEventListener('abort', () => store.forgetEphemeral('run'), { once: true });
+  const ownRun = createMemoryStore({
+    docs: runtime.docs,
+    workspaceId: workspace.scope.workspaceId,
+    userMemoryDir: runtime.layout.user(workspace.scope.userId).memoryDir,
+    workspaceMemoryDir: workspace.scope.paths.memory,
+  });
+  const store = scopedLegacyStore(shared, ownRun);
+  storesByRun.set(run, store);
   return store;
+}
+
+interface SessionMemoryState {
+  readonly records: MemoryRecordV2[];
+  readonly history: Map<string, MemoryRevision[]>;
+}
+
+const repositoryStateByProcess = new WeakMap<object, Map<string, SessionMemoryState>>();
+const repositoriesByRun = new WeakMap<object, MemoryRepository>();
+
+/** V2 仓储按运行缓存；会话桶向上复用，运行桶由每个 `RunContext` 独占。 */
+export function createMemoryRepositoryFor(
+  run: RunContext,
+  options: { readonly coordinator?: MemoryMutationCoordinator | undefined } = {},
+): MemoryRepository {
+  const cached = repositoriesByRun.get(run);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const session = run.session;
+  const workspace = session.workspace;
+  const runtime = workspace.process;
+  const sessions = sessionMap(repositoryStateByProcess, run);
+  const sessionKey = sessionKeyOf(run);
+  const state = sessions.get(sessionKey) ?? {
+    records: [],
+    history: new Map<string, MemoryRevision[]>(),
+  };
+  sessions.set(sessionKey, state);
+  const repository = createMemoryRepository({
+    docs: runtime.docs,
+    workspaceId: workspace.scope.workspaceId,
+    userMemoryDir: runtime.layout.user(workspace.scope.userId).memoryDir,
+    workspaceMemoryDir: workspace.scope.paths.memory,
+    sessionRecords: state.records,
+    sessionHistory: state.history,
+    runRecords: [],
+    runHistory: new Map(),
+    ...(options.coordinator === undefined ? {} : { coordinator: options.coordinator }),
+  });
+  repositoriesByRun.set(run, repository);
+  return repository;
+}
+
+function contextEventOf(value: unknown): MemoryContextEvent | undefined {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('type' in value) ||
+    value.type !== 'extension' ||
+    !('extType' in value) ||
+    value.extType !== MEMORY_CONTEXT_EVENT ||
+    !('payload' in value) ||
+    typeof value.payload !== 'object' ||
+    value.payload === null
+  ) {
+    return undefined;
+  }
+  return value as MemoryContextEvent;
+}
+
+async function latestContextPayload(
+  log: SessionLog,
+  runId: string,
+  turnId?: string,
+): Promise<MemoryContextPayload | undefined> {
+  const records = await log.records();
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const event = contextEventOf(records[index]?.value);
+    if (
+      event !== undefined &&
+      event.payload.runId === runId &&
+      (turnId === undefined || event.payload.turnId === turnId)
+    ) {
+      return event.payload;
+    }
+  }
+  return undefined;
+}
+
+async function contextIsVisible(log: SessionLog, payload: MemoryContextPayload): Promise<boolean> {
+  const records = await log.records();
+  const boundary = maskBoundaryOf(records);
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const record = records[index];
+    if (record === undefined || record.seq <= boundary) {
+      break;
+    }
+    const event = contextEventOf(record.value);
+    if (event !== undefined) {
+      if (event.payload.runId !== payload.runId) {
+        continue;
+      }
+      return event.payload.turnId === payload.turnId && event.payload.text === payload.text;
+    }
+  }
+  return false;
+}
+
+export interface AttachMemoryContextOptions {
+  readonly run: RunContext;
+  readonly repository: MemoryRepository;
+  readonly budgetTokens?: number | undefined;
+  readonly contextWindowTokens?: number | undefined;
+  readonly embedding?: EmbeddingProvider | undefined;
+  readonly embeddingCache?: EmbeddingVectorCache | undefined;
+  readonly embeddingTimeoutMs?: number | undefined;
+  readonly candidateIndex?: MemoryCandidateIndex | undefined;
+  readonly onNotice?: ((notice: { code: string; message: string }) => void) | undefined;
+  readonly emit?: AgentEventSink | undefined;
+}
+
+/** 每轮首步检索一次；工具步骤复用，压缩遮蔽后只重落同一份已记录快照。 */
+export function attachMemoryContext(options: AttachMemoryContextOptions): Disposer {
+  const { run } = options;
+  const log = run.session.log;
+  const bus = run.session.workspace.process.registry.events;
+  let current: MemoryContextPayload | undefined;
+  return bus.use(AGENT_PRE_STEP, async (payload, next) => {
+    if (payload.runId !== run.runId) {
+      return next();
+    }
+    const turnId = `${run.runId}:${payload.turnIndex}`;
+    const query = queryOf(payload.claim.inputs);
+    if (current?.turnId !== turnId) {
+      current = await latestContextPayload(log, run.runId, turnId);
+      if (current === undefined && query !== '') {
+        const result = await recallMemories({
+          repository: options.repository,
+          query,
+          runId: run.runId,
+          turnId,
+          ...(options.budgetTokens === undefined ? {} : { budgetTokens: options.budgetTokens }),
+          ...(options.contextWindowTokens === undefined
+            ? {}
+            : { contextWindowTokens: options.contextWindowTokens }),
+          ...(options.embedding === undefined ? {} : { embedding: options.embedding }),
+          ...(options.embeddingCache === undefined
+            ? {}
+            : { embeddingCache: options.embeddingCache }),
+          ...(options.embeddingTimeoutMs === undefined
+            ? {}
+            : { embeddingTimeoutMs: options.embeddingTimeoutMs }),
+          ...(options.candidateIndex === undefined
+            ? {}
+            : { candidateIndex: options.candidateIndex }),
+        });
+        current = result.payload;
+        await log.append([result.event]);
+        if (result.payload.records.length > 0) {
+          options.emit?.(memoryContextDisplayEvent(result.payload));
+        }
+        for (const fallback of result.payload.fallback) {
+          options.onNotice?.({
+            code: `${MEMORY_NAMESPACE}.${fallback}`,
+            message: `记忆召回已降级：${fallback}。`,
+          });
+        }
+      }
+    }
+    if (current === undefined) {
+      current = await latestContextPayload(log, run.runId);
+    }
+    if (current !== undefined && !(await contextIsVisible(log, current))) {
+      await log.append([memoryContextEvent(current)]);
+      if (current.records.length > 0) {
+        options.emit?.(memoryContextDisplayEvent(current));
+      }
+    }
+    return next();
+  });
 }
 
 /** 注入失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */

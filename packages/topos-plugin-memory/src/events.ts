@@ -15,11 +15,59 @@
  * 导出成常量是为了让注册点与用例引同一个值：抄错的后果不是报错，而是这种事件
  * 安静地不再进模型历史。
  */
-import type { MemoryInjectedEvent } from '@topos/core';
-import type { Projection } from '@topos/core/extension';
+import type { MemoryInjectedEvent, MemoryScope } from '@topos/core';
+import type { ExtensionEvent, Projection } from '@topos/core/extension';
+
+import { MEMORY_NAMESPACE, type MemorySource } from './types.js';
 
 /** 投影键 = 事件类型名。 */
 export const MEMORY_INJECTED_EVENT = 'memory.injected';
+
+/** V2 快照走扩展事件信封；旧事件字面量保持不动。 */
+export const MEMORY_CONTEXT_EVENT = `${MEMORY_NAMESPACE}.context`;
+/** 投影槽与插件配置命名空间同名，避免另造一份身份。 */
+export const MEMORY_CONTEXT_SLOT = MEMORY_NAMESPACE;
+
+export const MEMORY_RECALL_REASONS = [
+  'always',
+  'lexical',
+  'semantic',
+  'phrase',
+  'id',
+  'tag',
+] as const;
+export type MemoryRecallReason = (typeof MEMORY_RECALL_REASONS)[number];
+
+export interface MemoryContextRecordRef {
+  readonly id: string;
+  readonly revision: number;
+  readonly scope: MemoryScope;
+  readonly recall: 'always' | 'relevant';
+  readonly source: MemorySource;
+  readonly reasons: readonly MemoryRecallReason[];
+}
+
+export interface MemoryContextBudget {
+  readonly limitTokens: number;
+  readonly usedTokens: number;
+  readonly truncated: boolean;
+}
+
+export interface MemoryContextPayload extends Readonly<Record<string, unknown>> {
+  /** 进入模型请求的精确正文；空串表示清除快照。 */
+  readonly text: string;
+  readonly query: string;
+  readonly runId: string;
+  readonly turnId: string;
+  readonly records: readonly MemoryContextRecordRef[];
+  readonly budget: MemoryContextBudget;
+  readonly fallback: readonly string[];
+}
+
+export type MemoryContextEvent = Omit<ExtensionEvent, 'extType' | 'payload'> & {
+  readonly extType: typeof MEMORY_CONTEXT_EVENT;
+  readonly payload: MemoryContextPayload;
+};
 
 /** 造一条记忆注入事件。**唯一的构造入口**，省得别处各拼一遍。 */
 export function memoryInjectedEvent(
@@ -31,6 +79,16 @@ export function memoryInjectedEvent(
     scope: payload.scope,
     text: payload.text,
     ...(payload.source === undefined ? {} : { source: payload.source }),
+    ...(at === undefined ? {} : { at }),
+  };
+}
+
+/** 构造一条可审计的 V2 上下文快照事件。 */
+export function memoryContextEvent(payload: MemoryContextPayload, at?: number): MemoryContextEvent {
+  return {
+    type: 'extension',
+    extType: MEMORY_CONTEXT_EVENT,
+    payload,
     ...(at === undefined ? {} : { at }),
   };
 }
@@ -48,4 +106,15 @@ export function memoryInjectedEvent(
  */
 export function projectMemoryInjected(event: MemoryInjectedEvent): Projection {
   return { kind: 'message', role: 'user', content: [{ kind: 'text', text: event.text }] };
+}
+
+/** 新快照只搬运事件正文；空正文通过空内容清除本插件的命名槽。 */
+export function projectMemoryContext(event: MemoryContextEvent): Projection {
+  return {
+    kind: 'slot',
+    slot: MEMORY_CONTEXT_SLOT,
+    role: 'user',
+    audience: { runId: event.payload.runId },
+    content: event.payload.text.length === 0 ? [] : [{ kind: 'text', text: event.payload.text }],
+  };
 }

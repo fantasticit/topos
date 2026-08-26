@@ -132,6 +132,8 @@ export class ToposHost {
    * `session-pools.ts` 的文件头，那里有一张表。
    */
   private readonly pools = createSessionPools();
+  /** 跨运行共享，使新一轮能取消上一轮仍在执行的记忆候选整理。 */
+  readonly memoryProposalExecutions = this.pools.memoryProposals;
 
   /**
    * 用户往 `<home>/desktop/themes` 里手动放了新主题就当场播出去。
@@ -225,7 +227,7 @@ export class ToposHost {
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
-    this.pools.background.dropAll();
+    this.pools.close();
     this.skinWatch.close();
     for (const workspace of this.workspaces.values()) {
       workspace.dispose();

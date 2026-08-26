@@ -261,8 +261,26 @@ describe('铺出来的包树', () => {
       existsSync(path.join(core, 'prompts')),
       existsSync(path.join(skill, 'assets', 'skills')),
       existsSync(path.join(skill, 'prompts', '56-skills.md')),
-      existsSync(path.join(staged, 'node_modules', 'openai')),
+      existsSync(path.join(staged, 'node_modules', '@topos', 'core', 'node_modules', 'openai')),
     ]).toEqual([true, true, true, true, true, true, true]);
+  });
+
+  it('工作区包的外部运行时依赖按真实依赖树铺入 sidecar', () => {
+    const lock = path.join(
+      staged,
+      'node_modules',
+      '@topos',
+      'plugin-memory',
+      'node_modules',
+      'proper-lockfile',
+    );
+
+    expect([
+      existsSync(path.join(lock, 'package.json')),
+      existsSync(path.join(lock, 'node_modules', 'graceful-fs', 'package.json')),
+      existsSync(path.join(lock, 'node_modules', 'retry', 'package.json')),
+      existsSync(path.join(lock, 'node_modules', 'signal-exit', 'package.json')),
+    ]).toEqual([true, true, true, true]);
   });
 
   /**
@@ -480,7 +498,9 @@ describe('铺出来的包树', () => {
     // 照搬软链等于打了一个只在这台机器上成立的包：换台机器就是断链。
     expect([
       lstatSync(path.join(staged, 'node_modules', '@topos', 'core')).isSymbolicLink(),
-      lstatSync(path.join(staged, 'node_modules', 'openai')).isSymbolicLink(),
+      lstatSync(
+        path.join(staged, 'node_modules', '@topos', 'core', 'node_modules', 'openai'),
+      ).isSymbolicLink(),
     ]).toEqual([false, false]);
   });
 

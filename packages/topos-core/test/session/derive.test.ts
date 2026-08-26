@@ -32,6 +32,8 @@ import type { StoredRecord } from '@/store/types';
 const NOTE = 'topos-test.note';
 /** 一条"顶掉前缀"的摘要。形态与压缩摘要一样：`replace` + 一个遮蔽边界。 */
 const DIGEST = 'topos-test.digest';
+/** 一条可替换的上下文快照。 */
+const SLOT = 'topos-test.slot';
 
 function note(text: string): ExtensionEvent {
   return { type: 'extension', extType: NOTE, payload: { text } };
@@ -39,6 +41,14 @@ function note(text: string): ExtensionEvent {
 
 function digest(text: string, replacesThroughSeq: number): ExtensionEvent {
   return { type: 'extension', extType: DIGEST, payload: { text, replacesThroughSeq } };
+}
+
+function slot(text: string, slotName = 'test.context', runId?: string): ExtensionEvent {
+  return {
+    type: 'extension',
+    extType: SLOT,
+    payload: { slot: slotName, text, ...(runId === undefined ? {} : { runId }) },
+  };
 }
 
 let registered: Disposer[] = [];
@@ -56,6 +66,18 @@ beforeAll(() => {
       replacesThroughSeq: Number(event.payload.replacesThroughSeq),
       content: [{ kind: 'text', text: String(event.payload.text) }],
     })),
+    registerModelVisibleEvent<ExtensionEvent>(SLOT, (event) => {
+      const text = String(event.payload.text);
+      return {
+        kind: 'slot',
+        slot: String(event.payload.slot),
+        role: 'user',
+        ...(typeof event.payload.runId === 'string'
+          ? { audience: { runId: event.payload.runId } }
+          : {}),
+        content: text.length === 0 ? [] : [{ kind: 'text', text }],
+      };
+    }),
   ];
 });
 
@@ -252,6 +274,76 @@ describe('session/derive 模型历史投影', () => {
       { role: 'user', content: [{ kind: 'text', text: '此前聊过一轮。' }] },
       { role: 'user', content: [{ kind: 'text', text: '新问题' }] },
     ]);
+  });
+
+  it('同一命名槽的新投影替换旧投影，不影响真实对话与其他消息', () => {
+    const history = deriveMessages(
+      'sess-1',
+      recorded([
+        { type: 'user.message', text: '第一问' },
+        slot('旧快照'),
+        { type: 'assistant.message', text: '第一答' },
+        { type: 'user.message', text: '第二问' },
+        slot('新快照'),
+      ]),
+    );
+
+    expect(plain(history.messages)).toEqual([
+      { role: 'user', content: [{ kind: 'text', text: '第一问' }] },
+      { role: 'assistant', content: [{ kind: 'text', text: '第一答' }] },
+      { role: 'user', content: [{ kind: 'text', text: '第二问' }] },
+      { role: 'user', content: [{ kind: 'text', text: '新快照' }] },
+    ]);
+  });
+
+  it('有请求受众时只使用本运行的同名快照，无受众消费者看不到任何受限槽', () => {
+    const events = recorded([
+      slot('运行一快照', 'test.context', 'run-1'),
+      slot('运行二快照', 'test.context', 'run-2'),
+    ]);
+
+    expect(
+      plain(deriveMessages('sess-1', events, { audience: { runId: 'run-1' } }).messages),
+    ).toEqual([{ role: 'user', content: [{ kind: 'text', text: '运行一快照' }] }]);
+    expect(
+      plain(deriveMessages('sess-1', events, { audience: { runId: 'run-2' } }).messages),
+    ).toEqual([{ role: 'user', content: [{ kind: 'text', text: '运行二快照' }] }]);
+    expect(plain(deriveMessages('sess-1', events).messages)).toEqual([]);
+  });
+
+  it('空内容清除自己的命名槽，不留下空消息，也不清除其他槽', () => {
+    const history = deriveMessages(
+      'sess-1',
+      recorded([
+        slot('待清除', 'test.first'),
+        slot('应保留', 'test.second'),
+        slot('', 'test.first'),
+      ]),
+    );
+
+    expect(plain(history.messages)).toEqual([
+      { role: 'user', content: [{ kind: 'text', text: '应保留' }] },
+    ]);
+  });
+
+  it('压缩遮蔽旧槽后，同内容的新快照可以再次落入并保持确定性重放', () => {
+    const events = recorded([
+      { type: 'user.message', text: '旧问题' },
+      slot('记忆快照'),
+      { type: 'user.message', text: '新问题' },
+      digest('此前已有上下文。', 2),
+      slot('记忆快照'),
+    ]);
+
+    const first = deriveMessages('sess-1', events);
+    const replayed = deriveMessages('sess-1', events);
+
+    expect(plain(first.messages)).toEqual([
+      { role: 'user', content: [{ kind: 'text', text: '此前已有上下文。' }] },
+      { role: 'user', content: [{ kind: 'text', text: '新问题' }] },
+      { role: 'user', content: [{ kind: 'text', text: '记忆快照' }] },
+    ]);
+    expect(plain(replayed.messages)).toEqual(plain(first.messages));
   });
 
   it('用户输入的附件作为不透明定位符进入历史，不落文件路径', () => {

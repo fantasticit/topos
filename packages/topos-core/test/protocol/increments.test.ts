@@ -182,8 +182,10 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 「工作项视图带上依赖声明」——`WorkItemView.dependsOn`，推到 17
     // （test/protocol/work-depends.test.ts；`topos-team-activity` 一期）。它是**加字段**
     // 而不是加事件类型，因此上面那条"最后一次"没有被推翻。
+    // 「可替换的模型上下文快照」——投影新增命名 `slot` 形态，推到 18；记忆事件继续
+    // 走既有 `extension` 信封，旧端的降级仍是忽略不认识的扩展事件。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
-    expect(PROTOCOL_MINOR_VERSION).toBe(18);
+    expect(PROTOCOL_MINOR_VERSION).toBe(19);
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });

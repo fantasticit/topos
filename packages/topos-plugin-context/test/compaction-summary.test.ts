@@ -17,6 +17,7 @@ import '@/index';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { COMPACTION_SUMMARY_PREFIX, CONTEXT_TELEMETRY_KEYS, compactSession } from '@/compact';
+import { memoryContextEvent } from '@topos/plugin-memory';
 import { deriveMessages, type ModelHistory } from '@core/session/derive';
 import { createModelRequestAssembler } from '@core/session/request';
 import type {
@@ -78,6 +79,32 @@ function options(current: TempSession, overrides: Record<string, unknown> = {}) 
 }
 
 describe('遮蔽结果：替换而不是追加', () => {
+  it('全局摘要不读取任何运行私有的记忆槽', async () => {
+    session = await openTempSession();
+    await seedHistory(session.log);
+    await session.log.append([
+      memoryContextEvent({
+        text: '只能给运行 B 看见的记忆',
+        query: '私有查询',
+        runId: 'run-b',
+        turnId: 'turn-b',
+        records: [],
+        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
+        fallback: [],
+      }),
+    ]);
+    const llm = createFakeModelClient();
+
+    await compactSession(options(session, { llm, candidateSeq: await session.log.lastSeq() }));
+
+    const summaryInput = llm.calls[0]?.request.messages
+      .flatMap((message) => message.content)
+      .filter((block) => block.kind === 'text')
+      .map((block) => block.text)
+      .join('\n');
+    expect(summaryInput).not.toContain('只能给运行 B 看见的记忆');
+  });
+
   it('逐层压缩：新摘要顶掉旧摘要及其后的消息，历史里只剩新摘要', async () => {
     session = await openTempSession();
     await seedHistory(session.log);

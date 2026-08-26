@@ -78,8 +78,10 @@ export {
 export {
   DEFAULT_WORK_STREAM_ID,
   WORK_RECORD_TYPE,
+  createWorkMutationCoordinator,
   createWorkStore,
   type SessionStream,
+  type WorkMutationCoordinator,
   type WorkStoreOptions,
 } from './store.js';
 

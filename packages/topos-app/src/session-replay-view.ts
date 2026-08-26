@@ -291,10 +291,57 @@ function orphanDetail(entry: Extract<ReplayEntry, { kind: 'orphan-tool-result' }
  * 是一份由某个能力提供的记录，用户读到这一行时该知道去哪一块找它。
  */
 function otherDetail(entry: Extract<ReplayEntry, { kind: 'other' }>): string {
+  if (entry.extType === 'topos.memory.context') {
+    return memoryContextDetail(entry.extensionPayload);
+  }
   if (entry.extType !== undefined) {
     return `能力提供的记录 ${entry.extType}`;
   }
   return `未知记录类型 ${entry.eventType}`;
+}
+
+function memoryContextDetail(payload: Readonly<Record<string, unknown>> | undefined): string {
+  if (payload === undefined) {
+    return '记忆上下文快照（载荷不可用）';
+  }
+  const records = Array.isArray(payload.records) ? payload.records : [];
+  const budget =
+    typeof payload.budget === 'object' && payload.budget !== null
+      ? (payload.budget as Record<string, unknown>)
+      : {};
+  const fallback = Array.isArray(payload.fallback) ? payload.fallback : [];
+  const scopes = [
+    ...new Set(
+      records.flatMap((record) => {
+        const scope = (record as { scope?: unknown }).scope;
+        return typeof scope === 'string' ? [scope] : [];
+      }),
+    ),
+  ];
+  const sources = [
+    ...new Set(
+      records.flatMap((record) => {
+        const source = (record as { source?: unknown }).source;
+        return typeof source === 'string' ? [source] : [];
+      }),
+    ),
+  ];
+  const reasons = [
+    ...new Set(
+      records.flatMap((record) => {
+        const value = (record as { reasons?: unknown }).reasons;
+        return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
+      }),
+    ),
+  ];
+  return joined(
+    `本轮召回 ${counted(records.length)} 条`,
+    scopes.length === 0 ? '' : `范围 ${scopes.join('、')}`,
+    sources.length === 0 ? '' : `来源 ${sources.join('、')}`,
+    reasons.length === 0 ? '' : `命中 ${reasons.join('、')}`,
+    budget.truncated === true ? '已按预算截断' : '',
+    fallback.length === 0 ? '' : `降级 ${fallback.join('、')}`,
+  );
 }
 
 /**

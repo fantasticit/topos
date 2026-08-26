@@ -43,6 +43,7 @@ import {
   type MemoryRecord,
   type MemoryScope,
   type MemoryStore,
+  type PersistentMemoryScope,
 } from './types.js';
 
 /**
@@ -69,7 +70,7 @@ export const MEMORY_STORE_SCOPES: readonly MemoryStoreScope[] = [
  * 抄一份就有两份，而两份迟早会分叉。
  */
 function isPersistent(scope: MemoryStoreScope): boolean {
-  return PERSISTENT_MEMORY_SCOPES.includes(scope as MemoryScope);
+  return PERSISTENT_MEMORY_SCOPES.includes(scope as PersistentMemoryScope);
 }
 
 function isEphemeral(scope: MemoryStoreScope): boolean {

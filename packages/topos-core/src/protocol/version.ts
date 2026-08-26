@@ -288,8 +288,12 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *  - **18**：`InputRequest` 增补 `url`、`multiple` 与 `allowCustom`，`InputReply` 增补
  *    `choiceIds`，用于 MCP URL elicitation、多选表单，以及带“省略”等辅助动作的自由输入。
  *    全部是已知载荷上的可选字段，旧端忽略即可；新端收到旧载荷时继续按单选或自由文本处理。
+ *
+ *  - **19**：模型历史投影新增命名 `slot` 形态（`topos.memory.context`）。同名槽的
+ *    新快照替换旧快照，空内容清除该槽；事件仍走 16 已提供的 `extension` 信封。
+ *    旧端不认识记忆快照的 `extType` 时整条跳过，既有事件与解码规则均未改变。
  */
-export const PROTOCOL_MINOR_VERSION = 18;
+export const PROTOCOL_MINOR_VERSION = 19;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

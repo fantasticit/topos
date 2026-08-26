@@ -26,7 +26,9 @@ describe('记忆读取命令', () => {
       call: vi
         .fn<HostBridge['call']>()
         .mockReturnValueOnce(userReply)
-        .mockReturnValueOnce(workspaceReply),
+        .mockReturnValueOnce(workspaceReply)
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce({ memoryProposals: false }),
     } as unknown as HostBridge;
 
     const loading = readMemorySnapshot(bridge, 'ws-a');
@@ -35,6 +37,11 @@ describe('记忆读取命令', () => {
 
     expect(workspaceObserved).toBe(true);
     resolveUser?.([]);
-    await expect(loading).resolves.toEqual({ user: [], workspace: [] });
+    await expect(loading).resolves.toEqual({
+      user: [],
+      workspace: [],
+      proposals: [],
+      proposalFormationEnabled: false,
+    });
   });
 });

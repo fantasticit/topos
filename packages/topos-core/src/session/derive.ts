@@ -37,12 +37,16 @@ export interface ModelHistory {
 export interface DeriveOptions {
   /** 只投影到该序号为止，用于重放某一时刻的历史与会话派生。 */
   readonly upToSeq?: number;
+  /** 当前模型请求的受众属性；用于隔离同一会话内的并发快照。 */
+  readonly audience?: Readonly<Record<string, string>>;
 }
 
 /** 投影过程中的可变草稿。系统提示词单独放，因为它永远排在最前且会被后来者顶替。 */
 interface Draft {
   system: ModelMessage | undefined;
   messages: ModelMessage[];
+  /** 命名槽当前那条消息的日志序号；消息本身仍只存在 `messages` 一份。 */
+  slots: Map<string, number>;
 }
 
 interface ProjectionContext {
@@ -87,15 +91,50 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
     draft.system = build(ctx, key, 'system', projection.content);
     return;
   }
-  const message = build(ctx, key, projection.role, projection.content);
   if (projection.kind === 'replace') {
+    const message = build(ctx, key, projection.role, projection.content);
     const survivors = draft.messages.filter(
       (kept) => kept.origin.seq > projection.replacesThroughSeq,
     );
     draft.messages = [message, ...survivors];
+    for (const [slot, seq] of draft.slots) {
+      if (seq <= projection.replacesThroughSeq) {
+        draft.slots.delete(slot);
+      }
+    }
     return;
   }
+  if (projection.kind === 'slot') {
+    const previous = draft.slots.get(projection.slot);
+    if (previous !== undefined) {
+      draft.messages = draft.messages.filter((kept) => kept.origin.seq !== previous);
+      draft.slots.delete(projection.slot);
+    }
+    if (projection.content.length > 0) {
+      draft.messages.push(build(ctx, key, projection.role, projection.content));
+      draft.slots.set(projection.slot, ctx.seq);
+    }
+    return;
+  }
+  const message = build(ctx, key, projection.role, projection.content);
   draft.messages.push(message);
+}
+
+function matchesAudience(projection: Projection, options: DeriveOptions): boolean {
+  if (projection.kind !== 'slot' || projection.audience === undefined) {
+    return true;
+  }
+  if (options.audience === undefined) {
+    /*
+     * 带受众的槽是一份受限投影，不是“没传筛选器就选最新”的全局状态。
+     * 压缩、通用重放与其他无受众消费者若默认放行，会把并发运行的私有快照
+     * 写进全局派生数据。因此受限投影一律默认拒绝，只对显式匹配的受众开放。
+     */
+    return false;
+  }
+  return Object.entries(projection.audience).every(
+    ([key, value]) => options.audience?.[key] === value,
+  );
 }
 
 /**
@@ -110,7 +149,7 @@ export function deriveMessages(
   options: DeriveOptions = {},
 ): ModelHistory {
   const limit = options.upToSeq ?? Number.POSITIVE_INFINITY;
-  const draft: Draft = { system: undefined, messages: [] };
+  const draft: Draft = { system: undefined, messages: [], slots: new Map() };
   let throughSeq = 0;
 
   for (const record of records) {
@@ -131,7 +170,7 @@ export function deriveMessages(
      * **空消息**——那不是"跳过"，那是在模型历史里留下一条谁也解释不了的空白。
      */
     const projection = projector?.(record.value);
-    if (projection !== undefined) {
+    if (projection !== undefined && matchesAudience(projection, options)) {
       apply(projection, key, { sessionId, seq: record.seq }, draft);
     }
   }

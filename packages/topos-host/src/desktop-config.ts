@@ -78,6 +78,8 @@ export interface DesktopConfig {
    * `openspec/changes/topos-sandbox-consent/proposal.md` 的已知口子里。
    */
   readonly autoCompact?: boolean | undefined;
+  /** 后台只生成待审核候选；缺省关闭，只有显式 true 才启用。 */
+  readonly memoryProposals?: boolean | undefined;
 }
 
 /**
@@ -120,6 +122,7 @@ export function readDesktopConfig(home: string): DesktopConfig {
       appearance?: unknown;
       autoCompact?: unknown;
       composerSendShortcut?: unknown;
+      memoryProposals?: unknown;
     };
     const appearance = appearanceOf(parsed.appearance);
     return {
@@ -138,6 +141,9 @@ export function readDesktopConfig(home: string): DesktopConfig {
       ...(parsed.composerSendShortcut === 'enter' ||
       parsed.composerSendShortcut === 'modifier-enter'
         ? { composerSendShortcut: parsed.composerSendShortcut }
+        : {}),
+      ...(typeof parsed.memoryProposals === 'boolean'
+        ? { memoryProposals: parsed.memoryProposals }
         : {}),
     };
   } catch {
