@@ -22,8 +22,10 @@
  *    （用户文件里躺着一行标着 workspace 的记录，该信谁？）。不写，则用户把一行从一个
  *    文件拷到另一个文件就直接生效。
  *
- * 3. **没有 id 的一行按人手写的处理**：补一个由「文件名 + 行号」得出的标识，来源记为
- *    `user`。反过来要求用户自己发明一个不重复的 id，"可手工修改"就成了空话。
+ * 3. **没有 id 的一行按人手写的处理**：给它一枚不含正文的临时标识，来源记为 `user`。
+ *    标识是「文件名 + 行号 + 原文」的 SHA-256 摘要：跨重启稳定，但任一项变化都会失效，
+ *    过期编辑不会命中当前位置的另一条记录。首次更新时换成正式标识，旧正文不会借临时
+ *    标识留在盘上。反过来要求用户自己发明一个不重复的 id，"可手工修改"就成了空话。
  *
  * 4. **坏记录显式报错，不静默跳过**。静默跳过会让一次数据事故表现为"记忆莫名其妙
  *    少了几条"，而那没人能靠读日志发现。**空行除外**：这个文件的写者包括人，
@@ -223,6 +225,8 @@ interface StoredMemory {
   readonly record: BareRecord;
   readonly key: DocKey;
   readonly line: number;
+  /** 只有人手写入、尚无正式 id 的记录才有；成功更新后随旧正文一起丢弃。 */
+  readonly manualSignature?: string | undefined;
 }
 
 interface LoadedDoc {
@@ -232,9 +236,24 @@ interface LoadedDoc {
   readonly records: readonly StoredMemory[];
 }
 
-function baseName(key: DocKey): string {
-  const segments = key.split(/[\\/]/);
-  return segments[segments.length - 1] ?? key;
+interface ManualIdentity {
+  readonly id: string;
+  readonly signature: string;
+}
+
+type ManualIdentityOf = (key: DocKey, line: number, raw: string) => Promise<ManualIdentity>;
+
+function hexOf(bytes: Uint8Array): string {
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function manualIdentityFor(key: DocKey, line: number, raw: string): Promise<ManualIdentity> {
+  const signature = JSON.stringify([key, line, raw]);
+  const digest = await globalThis.crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(signature),
+  );
+  return { id: `manual-sha256-${hexOf(new Uint8Array(digest))}`, signature };
 }
 
 /**
@@ -243,7 +262,11 @@ function baseName(key: DocKey): string {
  * 空行跳过（人手编辑的产物），其余任何解不出来的行一律报 `corrupt-record`，
  * 且报错必须说得出**哪个文件第几行**——否则"记忆坏了"这句话没法处置。
  */
-function parseDoc(key: DocKey, text: string): StoredMemory[] {
+async function parseDoc(
+  key: DocKey,
+  text: string,
+  manualIdentityOf: ManualIdentityOf,
+): Promise<StoredMemory[]> {
   const out: StoredMemory[] = [];
   const lines = text.split('\n');
   for (let index = 0; index < lines.length; index += 1) {
@@ -265,15 +288,21 @@ function parseDoc(key: DocKey, text: string): StoredMemory[] {
     }
     const fields = value as Record<string, unknown>;
     const id = readId(fields.id, fail);
+    const manual = id === undefined ? await manualIdentityOf(key, line, raw) : undefined;
     const record = buildRecord({
-      // 没有 id 的一行必定是人手加的：给一个由位置得出的稳定标识，并把来源记成 user。
-      id: id ?? `${baseName(key)}#${line}`,
+      // 没有 id 的一行必定是人手加的：临时标识不含正文，但在协调表里精确绑定当前位置。
+      id: id ?? manual?.id ?? '',
       text: readText(fields.text, fail),
       tags: readTags(fields.tags, fail),
       source: readSource(fields.source, fail) ?? (id === undefined ? 'user' : undefined),
       at: readAt(fields.at, fail),
     });
-    out.push({ record, key, line });
+    out.push({
+      record,
+      key,
+      line,
+      ...(manual === undefined ? {} : { manualSignature: manual.signature }),
+    });
   }
   return out;
 }
@@ -314,7 +343,7 @@ async function loadDocs(docs: MemoryDocStore, dir: DocKey): Promise<LoadedDoc[]>
       // 枚举之后、读取之前被删掉：不是损坏，是"这里没有文档"。
       continue;
     }
-    const records = parseDoc(key, text);
+    const records = await parseDoc(key, text, manualIdentityFor);
     for (const item of records) {
       const previous = seen.get(item.record.id);
       if (previous !== undefined) {
@@ -370,18 +399,29 @@ async function updateInDocs(
   dir: DocKey,
   id: string,
   record: BareRecord,
-): Promise<boolean> {
-  for (const doc of await loadDocs(docs, dir)) {
+  newId: () => string,
+): Promise<BareRecord | null> {
+  const loaded = await loadDocs(docs, dir);
+  for (const doc of loaded) {
     const hit = doc.records.find((item) => item.record.id === id);
     if (hit === undefined) {
       continue;
     }
+    const replacement = hit.manualSignature === undefined ? record : { ...record, id: newId() };
+    if (
+      replacement.id !== id &&
+      loaded.some((one) =>
+        one.records.some((item) => item !== hit && item.record.id === replacement.id),
+      )
+    ) {
+      throw new MemoryError('invalid-input', `记忆更新被拒：标识 ${replacement.id} 已存在。`);
+    }
     const lines = doc.text.split('\n');
-    lines[hit.line - 1] = JSON.stringify(record);
+    lines[hit.line - 1] = JSON.stringify(replacement);
     await docs.write(doc.key, lines.join('\n'));
-    return true;
+    return replacement;
   }
-  return false;
+  return null;
 }
 
 function idFactory(now: () => number, supplied: (() => string) | undefined): () => string {
@@ -407,7 +447,9 @@ function updatedRecord(id: string, input: Omit<BareRecord, 'id'>, fail: Fail): B
   });
 }
 
-function serialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+type SerialQueue = <T>(task: () => Promise<T>) => Promise<T>;
+
+function serialQueue(): SerialQueue {
   let queue: Promise<unknown> = Promise.resolve();
   return <T>(task: () => Promise<T>): Promise<T> => {
     // 前一次失败不连坐：队列只排队，不传播失败。
@@ -418,6 +460,33 @@ function serialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
     );
     return next;
   };
+}
+
+/**
+ * 同一个存储接缝、同一个目录共享一条队列。
+ *
+ * 宿主会按每次 RPC / 每个 agent 分别创建 store；若队列挂在 store 实例上，这些实例仍会
+ * 同时读到同一份旧文档，再以整份文档回写，后写者就会吞掉先写者的修改。WeakMap 不延长
+ * 存储接缝的生命周期；目录再分一层，则用户级与不同工作区之间互不阻塞。
+ */
+const persistentQueues = new WeakMap<MemoryDocStore, Map<DocKey, SerialQueue>>();
+
+function queueFor(docs: MemoryDocStore, dir: DocKey): SerialQueue {
+  let byDir = persistentQueues.get(docs);
+  if (byDir === undefined) {
+    byDir = new Map();
+    persistentQueues.set(docs, byDir);
+  }
+  let queue = byDir.get(dir);
+  if (queue === undefined) {
+    queue = serialQueue();
+    byDir.set(dir, queue);
+  }
+  return queue;
+}
+
+function enqueueFor<T>(docs: MemoryDocStore, dir: DocKey, task: () => Promise<T>): Promise<T> {
+  return queueFor(docs, dir)(task);
 }
 
 export function createMemoryStore(options: MemoryStoreOptions): FourScopeMemoryStore {
@@ -433,10 +502,6 @@ export function createMemoryStore(options: MemoryStoreOptions): FourScopeMemoryS
   }
 
   const ephemeral: Record<EphemeralMemoryScope, BareRecord[]> = { session: [], run: [] };
-
-  // 串行化读改写：两次并发写入若各自读到同一份原文，后写的那次会把先写的顶掉。
-  // 跨进程互斥属于部署约束（design §8），不由本模块保证。
-  const enqueue = serialQueue();
 
   const bucketOf = (scope: MemoryStoreScope): BareRecord[] =>
     ephemeral[scope as EphemeralMemoryScope];
@@ -466,7 +531,7 @@ export function createMemoryStore(options: MemoryStoreOptions): FourScopeMemoryS
         return attach(scope, record);
       }
       // 排队：两次并发写入若各自读到同一份原文，后写的那次会把先写的顶掉。
-      return enqueue(async () => {
+      return enqueueFor(docs, dir, async () => {
         await appendUnique(docs, dir, fileName, record);
         return attach(scope, record);
       });
@@ -502,9 +567,10 @@ export function createMemoryStore(options: MemoryStoreOptions): FourScopeMemoryS
         bucket[at] = record;
         return attach(scope, record);
       }
-      return enqueue(async () =>
-        (await updateInDocs(docs, dir, id, record)) ? attach(scope, record) : null,
-      );
+      return enqueueFor(docs, dir, async () => {
+        const replacement = await updateInDocs(docs, dir, id, record, newId);
+        return replacement === null ? null : attach(scope, replacement);
+      });
     },
 
     async remove(scope: MemoryStoreScope, id: string, workspaceId?: string): Promise<boolean> {
@@ -518,7 +584,7 @@ export function createMemoryStore(options: MemoryStoreOptions): FourScopeMemoryS
         bucket.splice(at, 1);
         return true;
       }
-      return enqueue(() => removeFromDocs(docs, dir, id));
+      return enqueueFor(docs, dir, () => removeFromDocs(docs, dir, id));
     },
 
     forgetEphemeral(scope: EphemeralMemoryScope): void {

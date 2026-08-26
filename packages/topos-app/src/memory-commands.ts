@@ -65,15 +65,18 @@ export async function readMemorySnapshot(
   bridge: HostBridge,
   workspaceId: string,
 ): Promise<MemorySnapshot> {
-  const user = bridge.call('memory.list', {
-    scope: 'user',
-    ...(workspaceId === '' ? {} : { workspaceId }),
-  });
+  const user = bridge
+    .call('memory.list', {
+      scope: 'user',
+      ...(workspaceId === '' ? {} : { workspaceId }),
+    })
+    .then(recordsOf);
   const workspace =
     workspaceId === ''
       ? Promise.resolve(null)
       : bridge.call('memory.list', { scope: 'workspace', workspaceId }).then(recordsOf);
-  return { user: recordsOf(await user), workspace: await workspace };
+  const [userRecords, workspaceRecords] = await Promise.all([user, workspace]);
+  return { user: userRecords, workspace: workspaceRecords };
 }
 
 export async function updateMemory(

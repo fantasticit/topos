@@ -23,7 +23,12 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { DEFAULT_MEMORY_FILE, createMemoryStore, type FourScopeMemoryStore } from '@/store';
+import {
+  DEFAULT_MEMORY_FILE,
+  createMemoryStore,
+  type FourScopeMemoryStore,
+  type MemoryDocStore,
+} from '@/store';
 import { MemoryError, type MemoryErrorCode } from '@/types';
 import { createAgentHomeLayout, type AgentHomeLayout } from '@core/scope/home';
 import { createLocalDocStore } from '@core/store/local/doc-store';
@@ -43,7 +48,7 @@ let docs: DocStore;
 let storeA: FourScopeMemoryStore;
 let storeB: FourScopeMemoryStore;
 
-function openStore(workspaceId: string, over: DocStore = docs): FourScopeMemoryStore {
+function openStore(workspaceId: string, over: MemoryDocStore = docs): FourScopeMemoryStore {
   return createMemoryStore({
     docs: over,
     workspaceId,
@@ -253,6 +258,48 @@ describe('记忆接缝/内容是人能读、能改的文本', () => {
     expect((await readUserFile()).split('\n').filter((line) => line !== '')).toHaveLength(2);
   });
 
+  it('无标识记录在编辑期间发生行位移时拒绝更新，不覆盖当前位置的另一条记录', async () => {
+    const original = '{"text":"第一条"}\n{"text":"准备编辑的第二条"}\n';
+    await writeUserFile(original);
+    const target = (await storeA.list('user'))[1];
+    expect(target).toBeDefined();
+    const shifted = `{"text":"后来插入的新记录"}\n${original}`;
+    await writeUserFile(shifted);
+
+    const updated = await storeA.update('user', target?.id ?? '', {
+      text: '界面里的修改不应覆盖别的记录',
+      source: 'user',
+    });
+
+    expect(updated).toBeNull();
+    expect(await readUserFile()).toBe(shifted);
+  });
+
+  it('无标识记录首次更新后改用正式标识，旧正文不再留在文件里', async () => {
+    await writeUserFile('{"text":"secret-old-value"}\n');
+    const target = (await storeA.list('user'))[0];
+    expect(target).toBeDefined();
+
+    const updated = await storeA.update('user', target?.id ?? '', {
+      text: '已移除旧内容',
+      source: 'user',
+    });
+
+    expect(updated?.id).not.toBe(target?.id);
+    expect(await readUserFile()).not.toContain('secret-old-value');
+    expect(await storeA.list('user')).toEqual([updated]);
+  });
+
+  it('无标识记录在重新创建存储接缝后仍得到同一临时标识', async () => {
+    await writeUserFile('{"text":"手工写入且尚未保存"}\n');
+    const before = (await storeA.list('user'))[0];
+
+    const restarted = openStore(WS_A, createLocalDocStore({ root: home }));
+    const after = (await restarted.list('user'))[0];
+
+    expect(after?.id).toBe(before?.id);
+  });
+
   it('用户手工删掉一行，那条记忆就没了', async () => {
     await storeA.write({ scope: 'user', text: '留下的' });
     await storeA.write({ scope: 'user', text: '要删的' });
@@ -409,5 +456,33 @@ describe('记忆接缝/写入校验', () => {
       '五',
       '四',
     ]);
+  });
+
+  it('两个 store 实例并发更新不同记录时，两次修改都保留', async () => {
+    const key = `${layout.user(USER).memoryDir}/${DEFAULT_MEMORY_FILE}`;
+    const state = new Map([[key, '{"id":"left","text":"左-旧"}\n{"id":"right","text":"右-旧"}\n']]);
+    const interleavingDocs: MemoryDocStore = {
+      async list(prefix) {
+        return [...state.keys()].filter((candidate) => candidate.startsWith(`${prefix}/`));
+      },
+      read(target) {
+        const snapshot = state.get(target) ?? null;
+        return Promise.resolve().then(() => snapshot);
+      },
+      write(target, text) {
+        return Promise.resolve().then(() => {
+          state.set(target, text);
+        });
+      },
+    };
+    const first = openStore(WS_A, interleavingDocs);
+    const second = openStore(WS_A, interleavingDocs);
+
+    await Promise.all([
+      first.update('user', 'left', { text: '左-新' }),
+      second.update('user', 'right', { text: '右-新' }),
+    ]);
+
+    expect((await first.list('user')).map((record) => record.text)).toEqual(['左-新', '右-新']);
   });
 });

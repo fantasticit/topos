@@ -20,7 +20,7 @@
  * 用真的 `openSessionLog` + `createLocalEventStore` 跑在临时目录上，投影用真的
  * `deriveMessages`：自己拼一份历史的话，第 1 条（逐字相同）就成了自证。
  */
-import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +41,12 @@ import {
   renderMemoryInjection,
   type MemoryReadPort,
 } from '@/inject';
-import { createMemoryStore, type FourScopeMemoryStore } from '@/store';
+import {
+  DEFAULT_MEMORY_FILE,
+  createMemoryStore,
+  type FourScopeMemoryStore,
+  type MemoryDocStore,
+} from '@/store';
 import type { MemoryRecord, MemoryScope } from '@/types';
 import { openSessionLog, type SessionLog } from '@core/session/log';
 import { deriveMessages } from '@core/session/derive';
@@ -67,9 +72,9 @@ let storeA: FourScopeMemoryStore;
 let storeB: FourScopeMemoryStore;
 let log: SessionLog;
 
-function openStore(workspaceId: string): FourScopeMemoryStore {
+function openStore(workspaceId: string, over: MemoryDocStore = docs): FourScopeMemoryStore {
   return createMemoryStore({
-    docs,
+    docs: over,
     workspaceId,
     userMemoryDir: layout.user(USER).memoryDir,
     workspaceMemoryDir: layout.workspace(USER, workspaceId).memory,
@@ -201,6 +206,24 @@ describe('注入是幂等的，判据是内容指纹', () => {
     const again = await injectMemories({ log: reopened, memory: storeA, query: '构建', at: NOW });
 
     expect(again.injected).toEqual([]);
+    expect(await injectedEvents()).toHaveLength(1);
+  });
+
+  it('无标识的手工记录在宿主重启后标识不变，同一会话不会重复注入', async () => {
+    const memoryDir = layout.workspace(USER, WS_A).memory;
+    await mkdir(memoryDir, { recursive: true });
+    await writeFile(
+      path.join(memoryDir, DEFAULT_MEMORY_FILE),
+      '{"text":"构建命令是 pnpm build"}\n',
+      'utf8',
+    );
+    await injectMemories({ log, memory: storeA, query: '构建', at: NOW });
+
+    const restarted = openStore(WS_A, createLocalDocStore({ root: home }));
+    const again = await injectMemories({ log, memory: restarted, query: '构建', at: NOW });
+
+    expect(again.injected).toEqual([]);
+    expect(again.skipped).toBe('unchanged');
     expect(await injectedEvents()).toHaveLength(1);
   });
 

@@ -33,7 +33,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
   }, [load]);
   const save = async (draft: Parameters<MemoryPort['update']>[0]) => {
     const updated = await props.port.update(draft);
-    setSnapshot((current) => replaceRecord(current, updated));
+    setSnapshot((current) => replaceRecord(current, draft.id, updated));
     return updated;
   };
   if (loading) {
@@ -218,9 +218,7 @@ function MemoryEditor(props: {
             onChange={(event) => setTags(event.currentTarget.value)}
           />
         </label>
-        <p className={styles.editorHint}>
-          保存后，这条记录会标记为由您维护；标识与适用范围保持不变。
-        </p>
+        <p className={styles.editorHint}>保存后，这条记录会标记为由您维护；适用范围保持不变。</p>
         {error === '' ? null : (
           <Alert type="error" showIcon data-memory-save-error message={error} />
         )}
@@ -229,9 +227,13 @@ function MemoryEditor(props: {
   );
 }
 
-function replaceRecord(snapshot: MemorySnapshot, updated: EditableMemoryRecord): MemorySnapshot {
+function replaceRecord(
+  snapshot: MemorySnapshot,
+  previousId: string,
+  updated: EditableMemoryRecord,
+): MemorySnapshot {
   const replace = (records: readonly EditableMemoryRecord[]) =>
-    records.map((record) => (record.id === updated.id ? updated : record));
+    records.map((record) => (record.id === previousId ? updated : record));
   return updated.scope === 'user'
     ? { ...snapshot, user: replace(snapshot.user) }
     : { ...snapshot, workspace: snapshot.workspace === null ? null : replace(snapshot.workspace) };

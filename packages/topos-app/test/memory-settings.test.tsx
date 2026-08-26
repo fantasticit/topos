@@ -53,7 +53,7 @@ describe('设置里的记忆页', () => {
           return params?.scope === 'user' ? [USER_MEMORY] : [WORKSPACE_MEMORY];
         }
         if (method === 'memory.update') {
-          return { ...USER_MEMORY, ...params, source: 'user', at: 3 };
+          return { ...USER_MEMORY, ...params, id: 'user-saved', source: 'user', at: 3 };
         }
         return inner(method, params);
       },
@@ -111,11 +111,14 @@ describe('设置里的记忆页', () => {
     });
     await waitFor(() => {
       expect(
-        document.querySelector('[data-memory-record="user-1"] [data-memory-text]')?.textContent,
+        document.querySelector('[data-memory-record="user-saved"] [data-memory-text]')?.textContent,
       ).toBe('只在结论复杂时展开说明');
     });
     expect(
-      document.querySelector('[data-memory-record="user-1"]')?.getAttribute('data-memory-source'),
+      document
+        .querySelector('[data-memory-record="user-saved"]')
+        ?.getAttribute('data-memory-source'),
     ).toBe('user');
+    expect(document.querySelector('[data-memory-record="user-1"]')).toBeNull();
   });
 });
