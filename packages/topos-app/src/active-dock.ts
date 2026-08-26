@@ -64,7 +64,13 @@ type ActiveDockKind = 'task' | 'subagent' | 'member' | 'workflow';
 export interface DockDepends {
   /** 声明的前置总数。1 = 单前置连线，≥2 = 多前置汇合。 */
   readonly count: number;
-  /** 其中还没 `done` 的有几条。**解析不到的前置算未满足**（D1：fail closed）。 */
+  /**
+   * 此刻还欠着几条。**判据与运行时逐字同一套**（`satisfiedOnWire`）：`done` 或被豁免
+   * 才算满足，**解析不到的前置算未满足**（D1：fail closed）。
+   *
+   * 运行时说它卡着（`blocked.ref`）而本端手里那份树看不出欠谁时，这里仍是 1——
+   * 见 `dependsOf` 里那段「两帧之间」。因此它**不恒等于 `count` 减去已满足的条数**。
+   */
   readonly pending: number;
   /** 此刻在等的那一项的标题。 */
   readonly waitingFor?: string | undefined;
@@ -149,7 +155,7 @@ export interface DockItem {
    * `workflow` 那一档没有——它不是工作项。
    */
   readonly workId?: string | undefined;
-  /** 依赖那一格。前置全 `done` 时不写，见 `dependsOf`。 */
+  /** 依赖那一格。前置全部满足、运行时也不再说它卡着时不写，见 `dependsOf`。 */
   readonly depends?: DockDepends | undefined;
 }
 
@@ -245,13 +251,54 @@ function workIdOfRow(row: GuiRow): string | undefined {
  */
 const DEPENDENCY_BLOCK_KIND = 'awaiting-dependency';
 
+/**
+ * 被豁免的那条约束叫什么。**与 `DEPENDENCY_BLOCK_KIND` 是同一个字面量、两个键空间**
+ * （`WorkBlockedView.kind` 是受阻类别，`WorkWaiverView.constraint` 是可豁免约束），
+ * 因此各写各的：合成一个常量，哪天两张表里有一张改了名，另一处会静默跟着错。
+ */
+const DEPENDENCY_WAIVED_CONSTRAINT = 'awaiting-dependency';
+
 function dependencyRefOf(item: WorkItemView): string | undefined {
   return item.blocked?.kind === DEPENDENCY_BLOCK_KIND ? item.blocked.ref : undefined;
 }
 
 /**
- * 依赖那一格算不算得出来。**前置全 `done` 时回 `undefined`**：面板答的是「现在该做
- * 什么」，一条已经满足的依赖不改变任何下一步；「当初依赖过谁」是历史，归转录（D6）。
+ * 一个前置**算不算数了**。**判据与运行时逐字同一套**（`plugin-work/src/depends.ts` 的
+ * `satisfied`）：`done`，**或**这一项身上有一条针对 `awaiting-dependency` 的豁免。
+ *
+ * 只认 `done` 是一次真实的分叉：一条被豁免的前置，运行时那边已经把活派出去了
+ * （`readyOf` 判就绪），面板同时还在说「还在等」——**同一个仓库里两条同类判据给出两个
+ * 答案**，而用户没有第三处能问出哪个是真的。豁免存在的全部意义就是「这一条不再挡人」，
+ * 面板认不出它，等于把那次决定从界面上抹掉。
+ *
+ * 这一条算得出来，靠的是 `waivers` 已经上线（协议次版本 10）且豁免的约束名跟着上线——
+ * 协议头那句「连『解除的是哪一条』都没有，留痕就退化成一个感叹号」正是为这种读法留的。
+ *
+ * 解析不到的前置一律**判未满足**（fail closed，D1），与运行时同向。
+ */
+function satisfiedOnWire(dep: WorkItemView | undefined): boolean {
+  if (dep === undefined) {
+    return false;
+  }
+  return (
+    dep.status === 'done' ||
+    (dep.waivers ?? []).some((waiver) => waiver.constraint === DEPENDENCY_WAIVED_CONSTRAINT)
+  );
+}
+
+/**
+ * 依赖那一格算不算得出来。**前置全部满足、且运行时也不再说它卡着时回 `undefined`**：
+ * 面板答的是「现在该做什么」，一条已经满足的依赖不改变任何下一步；「当初依赖过谁」
+ * 是历史，归转录（D6）。
+ *
+ * **两个来源都要看，缺一个这一格就会整格闪掉**。声明与运行时事实是**两帧到达的两句话**
+ * （D2），中间必然有一段两者不一致的窗口：前置都已 `done`、而这一项的 `blocked` 还没来得及
+ * 解除的那两帧之间，只看声明会算出「一条都不欠」，于是整格消失、下一帧又冒出来——用户看到
+ * 的是依赖那一行在闪。因此欠着的条数取**两个来源里更大的那个**：运行时指名道姓说「此刻卡在
+ * 谁身上」，那就至少还欠一条，哪怕本端手里那份树还没看出是哪一条。
+ *
+ * 反过来放宽（`pending` 允许为 0 但仍出这一格）不行：那会让界面说出「需先完成 0 项前置
+ * 工作项」——一句没有信息量、且第一次看到的人读不懂的话。
  */
 function dependsOf(
   item: WorkItemView,
@@ -259,11 +306,11 @@ function dependsOf(
 ): DockDepends | undefined {
   const declared = item.dependsOn ?? [];
   const ref = dependencyRefOf(item);
+  const unmet = declared.filter((id) => !satisfiedOnWire(byId.get(id)));
   // 没有声明的老项退到 `blocked.ref`——零期已经把它投影到界面，那是它唯一说得出的一条边。
-  const unmet = declared.filter((id) => byId.get(id)?.status !== 'done');
-  const fallback = ref === undefined ? 0 : 1;
-  const count = declared.length > 0 ? declared.length : fallback;
-  const pending = declared.length > 0 ? unmet.length : fallback;
+  const byRef = ref === undefined ? 0 : 1;
+  const count = declared.length > 0 ? declared.length : byRef;
+  const pending = Math.max(unmet.length, byRef);
   if (pending === 0) {
     return undefined;
   }

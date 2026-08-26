@@ -7,7 +7,12 @@ import { insertRow, upsertNamed } from './transcript-rows.js';
 import { applyForeign } from './transcript-foreign.js';
 import { applyMember } from './transcript-member.js';
 import { applySubagent } from './transcript-subagent.js';
-import { applyWorkDelta, applyWorkFocus, workTitleOf } from './transcript-work.js';
+import {
+  applyWorkDelta,
+  applyWorkFocus,
+  withoutTaskRowOf,
+  workTitleOf,
+} from './transcript-work.js';
 import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
 import { toolInputFieldsOf } from './tool-input.js';
@@ -411,13 +416,19 @@ function applyEvent(
   if (event.type === 'artifact.published') {
     return applyArtifact(state, seq, seen, event, runId);
   }
+  /*
+   * 这两支之后都要撤掉先前替这一项站着的任务行——**「一件事一张卡」横跨两个投影**，
+   * 判据写在 `transcript-work.ts` 的 `withoutTaskRowOf` 上方。子代理的工作项标识就是
+   * 它自己的 `id`（`plugin-subagent/registry.ts` 的 `item.id = spec.id`），成员那一支
+   * 的在 `workItemId` 上。
+   */
   if (SUBAGENT_EVENTS.has(event.type)) {
-    return applySubagent(state, seq, seen, event, runId);
+    return withoutTaskRowOf(applySubagent(state, seq, seen, event, runId), event.id);
   }
   // **成员走自己的一支**：两者的帧形状像，但子代理是一次性的上下文防火墙，
   // 成员是团里的长期身份——并进上面那一支，界面就再也分不出这一行是哪一种。
   if (MEMBER_EVENTS.has(event.type)) {
-    return applyMember(state, seq, seen, event, runId);
+    return withoutTaskRowOf(applyMember(state, seq, seen, event, runId), event.workItemId);
   }
   return {
     lastSeq: seq,

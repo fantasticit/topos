@@ -332,6 +332,79 @@ describe('活动面板：依赖的呈现', () => {
     expect(byRowId(activeDockViewOf([], tree).items, 'task-t1')?.depends).toBeUndefined();
   });
 
+  /**
+   * **就绪判据必须与运行时同一套**（`plugin-work/src/depends.ts` 的 `satisfied`：
+   * `done` **或**被豁免）。
+   *
+   * 只认 `done` 的后果是**同一个仓库里两条同类判据给出两个答案**：一条被豁免的前置，
+   * 运行时那边 `readyOf` 判就绪、活已经派出去了，面板同时还在说「还在等」。用户没有
+   * 第三处能问出哪个是真的；而豁免存在的全部意义就是「这一条不再挡人」，认不出它等于
+   * 把那次决定从界面上抹掉。
+   *
+   * 这一条算得出来，靠的是 `waivers` 连同**被解除的是哪条约束**一起上线（协议次版本
+   * 10）——不是硬编，是协议本来就留了这个读法。
+   */
+  it('被豁免的前置不再挡人——判据与运行时逐字同一套，不是只认 done', () => {
+    const tree = [
+      itemOf({
+        id: 't1',
+        title: '收集资料',
+        status: 'failed',
+        waivers: [{ constraint: 'awaiting-dependency', reason: '资料方已确认不再提供' }],
+      }),
+      itemOf({ id: 't3', status: 'pending', dependsOn: ['t1'] }),
+    ];
+    expect(byRowId(activeDockViewOf([], tree).items, 'task-t3')?.depends).toBeUndefined();
+  });
+
+  /**
+   * 豁免**认的是约束名**，不是"这一项身上有过豁免"。一条跳过了必经约束的前置仍然挡人：
+   * 它被解除的是另一条规矩，与"还没做完"无关。
+   */
+  it('豁免的是别的约束时照旧挡人', () => {
+    const tree = [
+      itemOf({
+        id: 't1',
+        title: '收集资料',
+        status: 'failed',
+        waivers: [{ constraint: 'required', reason: '这一步这次不做' }],
+      }),
+      itemOf({ id: 't3', status: 'pending', dependsOn: ['t1'] }),
+    ];
+    expect(byRowId(activeDockViewOf([], tree).items, 'task-t3')?.depends).toEqual({
+      count: 1,
+      pending: 1,
+      waitingFor: '收集资料',
+    });
+  });
+
+  /**
+   * **声明与运行时事实是两帧到达的两句话**（D2），中间必然有一段两者不一致的窗口。
+   *
+   * 前置都已 `done`、而这一项的 `blocked` 还没解除的那两帧之间，只看声明会算出「一条都
+   * 不欠」——**整格消失**，下一帧再冒出来。用户看到的是依赖那一行在闪，而这一行本该是
+   * 稳定的。运行时指名道姓说「此刻卡在 t2」，那就至少还欠一条。
+   */
+  it('声明全 done 而运行时仍说它卡着：这一格不许整个消失', () => {
+    const tree = [
+      itemOf({ id: 't1', title: '收集资料', status: 'done' }),
+      itemOf({ id: 't2', title: '整理提纲', status: 'done' }),
+      itemOf({
+        id: 't3',
+        status: 'blocked',
+        dependsOn: ['t1', 't2'],
+        blocked: { kind: 'awaiting-dependency', ref: 't2' },
+      }),
+    ];
+    expect(byRowId(activeDockViewOf([], tree).items, 'task-t3')?.depends).toEqual({
+      // `count` 照声明算，形状仍是「多前置汇合」——这一格不该在两帧之间换个形状。
+      count: 2,
+      // **不是 0**：说「需先完成 0 项前置工作项」是一句读不懂的话。
+      pending: 1,
+      waitingFor: '整理提纲',
+    });
+  });
+
   it('有转录行的那一档同样画得出依赖——依赖只有树说得出，行里没有这份数据', () => {
     const tree = [
       itemOf({ id: 't1', title: '收集资料', status: 'pending' }),

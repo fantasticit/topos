@@ -160,13 +160,27 @@ const stores = new WeakMap<RunContext, WorkStore>();
  * 这次运行那**一份**工作项存储，已经包过盖章层、发布层与派发层。没配工作项面时是
  * `undefined`。
  *
- * 三层的顺序是**先盖章、再发帧、最后派活**：
+ * 从外往里是 `claiming → dispatching → publishing → 裸的那一份`。**三层里只有一处
+ * 顺序是硬的，另一处不是**——这段注释此前把两者都说成了裁决，那是假的：
  *
- *  - 盖章在**最外面**（`claim.ts`）。它改写的是这一批操作本身，改完才轮到另外两层——
- *    发出去的帧与派出去的活因此看到的是真正落盘的那一批。它在里面的话，落盘的记录上
- *    没有持有者，而重启之后那一项就再也判不出是不是孤儿。
- *  - 发帧（"让界面看得见"）与派活（"让它真的跑"）分两层、发在外派在内：写入落盘之后
- *    才轮到派活，而一次发帧失败不该连坐派活。
+ *  - **盖章（`claim.ts`）搁哪一层都一样。** 它是一层**纯粹的操作改写**：给
+ *    `update → in_progress` 那一条补上 `lifecycleId`，然后原样往下传。只要它在这条链
+ *    上的**任意**一环，改写都会一路传到裸的那一份，落盘的记录照样带着持有者；而另外
+ *    两层既不读这个字段、也不动操作数组（`publish.ts` 的增量取自 `result.items`，
+ *    `dispatch.ts` 的 `entryTargets` 只看 `kind` 与 `status`）。
+ *
+ *    **实测**：把它挪到最内层（`claimingWorkStore` 直接包裸的那一份），本包 442 条
+ *    用例**一条都不红**。所以这一处**没有用例守着，也写不出守得住它的用例**——
+ *    真没有可观测的差别。排成现在这样只有一条软理由：盖章是唯一会改写操作的一层，
+ *    放在最外面，下面每一层看到的就都是**将要落盘的那一批**，将来某一层想读
+ *    `operation.lifecycleId` 时不必先搞清自己站在改写的哪一侧。
+ *
+ *  - **派活包在发帧外面这一处是硬的**，而且此前那句「发在外派在内」把自己的代码说反了
+ *    （`dispatchingWorkStore({ store: published })`——发帧才是里面那层）。真正的性质是
+ *    **帧先出、活后起**：`dispatch.ts` 先 `await` 内层的 `apply`（发帧在那里面完成），
+ *    回来之后才调执行体。反过来包的话，一条 `member.started` 会跑在"这一项进了进行中"
+ *    那一帧**前面**，界面上就是"某个成员正在做一件还没开始的事"。
+ *    这一条现在由 `test/store-layer-order.test.ts` 钉着（把两层对调，它当场红）。
  */
 export function workStoreFor(run: RunContext, config: WorkHostConfig): WorkStore | undefined {
   const work = workConfigOf(config);

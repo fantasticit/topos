@@ -34,7 +34,7 @@ import {
   type WorkStore,
 } from '@topos/plugin-work';
 
-import { autoDispatchReady, awaitTerminal, dependencyBriefing } from '@/auto-dispatch';
+import { autoDispatchReady, awaitTerminal } from '@/auto-dispatch';
 import { createMemberRegistry, type MemberRegistry } from '@/member-registry';
 import { TEAM_AUTO_DISPATCH_FAILED_CODE, type MemberRegistryPool } from '@/runtime';
 import { MEMBER_ASSIGNEE_KIND, memberAssignee, memberParamsOf, type TeamConfig } from '@/types';
@@ -287,8 +287,20 @@ describe('本进程还在飞的成员不碰', () => {
   });
 });
 
-describe('派发正文指明去读哪个 topic', () => {
-  it('被派的成员拿到的说明里写着按哪个 topic 去黑板取，且团长交代的原话一个字没少', async () => {
+/**
+ * **自动派发只改状态，一个字都不往正文里添。**
+ *
+ * 这一节此前测的是相反的事：派发时把「用 `blackboard_read` 按 `topic=t1` 取结论」
+ * 那句话接进 `detail`。那条路是错的，而且是**面向用户的错**——`detail` 会经
+ * `member.started.task` 原样画到团队看板上（`TeamBoard.tsx` 的 `MarkdownBody`），
+ * 于是工具名与 `topic=` 这类内部键直接上屏（`rules/user-facing-copy.md` 禁令一）。
+ *
+ * 那句话本身没有取消，只是换了通道：它现在由成员执行体在起跑时拼进模型请求
+ * （`member.ts` 的 `dependencyBriefing` / `startTextOf`），**不进工作项**。
+ * 「模型真的收到了它、而看板上没有它」由 `test/member-briefing-split.test.ts` 钉。
+ */
+describe('自动派发不改写团长写下的正文', () => {
+  it('执行体接到的那一份，正文与团长写下的逐字相同', async () => {
     const bench = await makeBench();
     await bench.seed([
       forMember('t1', '撰稿'),
@@ -298,23 +310,17 @@ describe('派发正文指明去读哪个 topic', () => {
 
     await dispatch(bench);
 
-    // 判据落在**执行体真的接到的那一份**上：正文改在别处等于没改。
-    const detail = bench.handed[0]?.detail ?? '';
-    expect(detail).toContain('核到能发为止');
-    expect(detail).toContain('blackboard_read');
-    expect(detail).toContain('topic=t1');
+    // 判据落在**执行体真的接到的那一份**上，且是**相等**不是"包含"：
+    // "包含"对一个往后面接了一段机器指令的实现完全免疫，而那正是本次要根治的形态。
+    expect(bench.handed[0]?.detail).toBe('核到能发为止');
   });
 
-  it('多个前置时每一个的 topic 都点名，不只报第一个', async () => {
-    const briefing = dependencyBriefing(['t1', 't2']);
-
-    expect(briefing).toContain('topic=t1');
-    expect(briefing).toContain('topic=t2');
-  });
-
-  it('同一项被重开后再自动派一次，那句话不会多出第二遍', async () => {
+  it('反复派同一项也不会长出第二段——因为它压根不动正文', async () => {
     const bench = await makeBench();
-    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查', { dependsOn: ['t1'] })]);
+    await bench.seed([
+      forMember('t1', '撰稿'),
+      forMember('t2', '核查', { detail: '核到能发为止', dependsOn: ['t1'] }),
+    ]);
     await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
     await dispatch(bench);
     await bench.store.apply([{ kind: 'update', id: 't2', status: 'cancelled' }]);
@@ -322,8 +328,7 @@ describe('派发正文指明去读哪个 topic', () => {
 
     await dispatch(bench);
 
-    const detail = (await bench.itemOf('t2'))?.detail ?? '';
-    expect(detail.split('blackboard_read')).toHaveLength(2);
+    expect((await bench.itemOf('t2'))?.detail).toBe('核到能发为止');
   });
 });
 
@@ -506,7 +511,10 @@ describe('落点：动手那一刻，刚收场那一项在树上已经是终态'
     const wired = await makeWired();
     await wired.store.apply([
       { kind: 'create', item: forMember('t1', '撰稿') },
-      { kind: 'create', item: forMember('t2', '核查', { dependsOn: ['t1'] }) },
+      {
+        kind: 'create',
+        item: forMember('t2', '核查', { detail: '核到能发为止', dependsOn: ['t1'] }),
+      },
     ]);
     await wired.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
     const run = wired.start();
@@ -520,8 +528,8 @@ describe('落点：动手那一刻，刚收场那一项在树上已经是终态'
     expect(second.id).toBe('t2');
     // **前提本身**：动手那一刻它已经是终态，不是"事后终归会是"。
     expect(second.tree.find((item) => item.id === 't1')?.status).toBe('done');
-    // 顺带钉住第四道闸在接线之后仍然在：被派的成员知道去读哪个 topic。
-    expect(second.tree.find((item) => item.id === 't2')?.detail).toContain('topic=t1');
+    // 顺带钉住：接线之后这条路也不改团长写下的正文（它会原样上屏，见上一节）。
+    expect(second.tree.find((item) => item.id === 't2')?.detail).toBe('核到能发为止');
   }, 30_000);
 
   /**

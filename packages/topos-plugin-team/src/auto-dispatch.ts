@@ -24,14 +24,25 @@
  *     **不该由本模块假定它一定发生了**。
  *
  *  3. **读 → 挑 → 写在同一个临界区。** `store.ts` 的队列只串行化单次 `apply`，
- *     这段决策整个在锁外面，两个并发的派发点会各自挑中同一项。锁按**存储实例**索引
- *     （`workStoreFor` 按运行记一份，同一次运行里谁问都是它），因此同一棵树上的决策彼此
- *     互斥。**如实说边界**：跨运行 / 跨会话各有自己的存储实例，那一层由 `apply` 的原子性
- *     与闸门兜底——最坏是一次派发落空，不是两个成员抢到同一项。
+ *     这段决策整个在锁外面，两个并发的派发点会各自挑中同一项。锁按**存储实例**索引，
+ *     而存储实例由 `workStoreFor` **按 `RunContext` 记一份**——因此这把锁的互斥范围
+ *     是**同一次运行**，不是"同一棵树"。
  *
- *  4. **派发正文里指明去读哪个 topic。** 黑板是纯拉取的：没有这一句，被派的成员根本不
- *     知道前置的结论写在哪儿，而它除团章与这段任务说明之外查不到任何东西。
- *     （被拒的是"点对点的内容管道"，不是"唤醒"——这一句的成本是零。）
+ *     **别把它读大一档。** 一棵树可以同时被多次运行看着（团长这一轮、另一条会话里的
+ *     另一轮、重启之后的下一个实例），它们各自 `workStoreFor` 出来的是**不同的**存储
+ *     对象，`WeakMap` 里是不同的键，这把锁一次都不会让它们排队。跨运行那一层真正
+ *     挡住"同一项被起两次"的是 `plugin-work` 的 `dispatch.ts`：它只对**改之前不是
+ *     进行中**的项调执行体，于是后到的那次 `update` 写得进去、却派不出第二个进程。
+ *     本锁省下的是这之前的那半场——同一次运行里两个派发点各自挑中同一项，导致
+ *     **另一条本该被派的项这一轮丢掉**。
+ *
+ *  4. **前置的结论去哪儿取，由成员执行体在起跑时告诉它**（`member.ts` 的
+ *     `dependencyBriefing`），**不写进工作项正文**。黑板是纯拉取的，这一句不能省；
+ *     但它是一句给模型的机器指令（工具名 + `topic=` 键），而工作项正文会经
+ *     `member.started.task` 原样画到团队看板上给用户看
+ *     （`rules/user-facing-copy.md` 禁令一）。同一个字符串没有两个读者的余地，
+ *     所以两个读者各走各的通道：正文只留团长写下的话，机器指令只进模型请求。
+ *     顺带补上一个缺口——团长**手动**推进一条有前置的项时，从前一个字都没有。
  *
  * ## 一条本模块自己的裁决：**只推有 `dependsOn` 声明的项**
  *
@@ -57,7 +68,7 @@ const DEFAULT_TERMINAL_ATTEMPTS = 400;
 // ── 临界区 ────────────────────────────────────────────────────────────────
 
 /**
- * 按**存储实例**索引的互斥锁（文件头第 3 条）。
+ * 按**存储实例**索引的互斥锁——也就是**按运行**（文件头第 3 条）。
  *
  * `WeakMap` 而不是 `Map`：键是存储对象本身，运行结束之后那把锁跟着它一起被回收，
  * 不留一张只增不减的表。
@@ -125,37 +136,6 @@ export async function awaitTerminal(
     await tick();
   }
   return false;
-}
-
-// ── 派发正文 ──────────────────────────────────────────────────────────────
-
-/**
- * 「前置的结论在黑板上」这句话的**唯一措辞**。
- *
- * 单独立成常量是为了它能被**逐字**判重：同一项被重开之后再自动派一次，正文不该多长
- * 出一段一模一样的话（`detailWith`）。
- */
-export const DEPENDENCY_BRIEFING_MARK = '前置已完成，结论已在黑板上';
-
-/** 派发正文里那一句。**指明去读哪个 topic**，否则被派的成员不知道结论写在哪儿。 */
-export function dependencyBriefing(deps: readonly WorkId[]): string {
-  const topics = deps.map((id) => `topic=${id}`).join('、');
-  return (
-    `${DEPENDENCY_BRIEFING_MARK}：${deps.join('、')}。` +
-    `开始之前先用 blackboard_read 按 ${topics} 把结论取回来，再着手这一项。`
-  );
-}
-
-/**
- * 把那句话接到原有说明后面。**接不是换**：标题与 `detail` 是成员收到的全部指令，
- * 覆盖掉等于把团长交代的事整段抹了。
- */
-function detailWith(item: WorkItem, briefing: string): string {
-  const detail = item.detail ?? '';
-  if (detail.includes(briefing)) {
-    return detail;
-  }
-  return detail === '' ? briefing : `${detail}\n\n${briefing}`;
 }
 
 // ── 挑一项 ────────────────────────────────────────────────────────────────
@@ -235,13 +215,12 @@ export async function autoDispatchReady(options: AutoDispatchOptions): Promise<r
       }
       attempted.add(picked.item.id);
       claimed.add(picked.member);
+      /*
+       * **只改状态，一个字都不往正文里添**（文件头第 4 条）。团长写下的 `detail`
+       * 就是用户在团队看板上读到的那段话，自动派发往里塞机器指令等于替他改口。
+       */
       const result = await options.store.apply([
-        {
-          kind: 'update',
-          id: picked.item.id,
-          status: 'in_progress',
-          detail: detailWith(picked.item, dependencyBriefing(picked.item.dependsOn ?? [])),
-        },
+        { kind: 'update', id: picked.item.id, status: 'in_progress' },
       ]);
       if (result.ok) {
         dispatched.push(picked.item.id);

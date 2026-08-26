@@ -185,6 +185,42 @@ export interface TeamHostConfig {
 /** 自动派发没跑成时那条通知的码。 */
 export const TEAM_AUTO_DISPATCH_FAILED_CODE = 'topos.team.auto-dispatch-failed';
 
+/**
+ * 自动派发没跑成时**对用户说的那句话**，按 `rules/user-facing-copy.md` 的三段式。
+ *
+ * ## 上一版错在哪（三处，逐条对应）
+ *
+ * 上一版是「……请在**工作项列表**里手动把下一项**设为进行中**。原因：${error.message}」。
+ *
+ *  1. **界面上没有"工作项列表"**。那张卡在界面上叫「任务清单」
+ *     （`topos-app/src/session-replay-view.ts` 的 `REPLAY_ENTRY_LABELS`）。
+ *  2. **更糟的是"设为进行中"这个动作根本不存在**：`TaskListCard.tsx` 上一个按钮、
+ *     一个 `onClick` 都没有，那张卡是只读的。规则逐字点名了这一条——
+ *     「更糟的是指向一个不存在的动作」。
+ *  3. **`error.message` 是 JS 异常原文**，不是"用户能理解的原因"。
+ *
+ * ## 这一版第三段为什么是"在对话中提出"
+ *
+ * 用户此刻真做得到的动作只有一个：对话框还在，跟主理人说一句就行——推进工作项这件事
+ * 本来就是模型手里的能力，而界面上没有任何一处让用户自己推。**指得到、点得着**，
+ * 这是这条规则对第三段的全部要求。
+ *
+ * ## 异常原文为什么还留着，只是挪了位置并改了名分
+ *
+ * `NoticeEvent` 只有 `level / message / code` 三个字段（协议已冻结），**没有第二个
+ * 通道**装诊断信息。整句删掉的代价是：产线上这条通知一旦出现，没有任何一处说得出
+ * 它为什么出现。所以按本仓已有的那个样子办——`member.ts` 的 `terminalTextOf`
+ * 「终态说成中文，原始枚举进括号」——把它**放到可执行的下一步之后**、并明确标成
+ * 技术细节：它不再冒充"原因"那一段，用户读完前面三段已经知道该做什么了。
+ */
+export function autoDispatchFailedMessage(error: unknown): string {
+  return (
+    '一位成员完成工作后，系统在检查后续工作时出错，这一次没有自动开始新的工作项。' +
+    '您可以在对话中要求继续推进后续工作。' +
+    `（技术细节：${messageOf(error)}）`
+  );
+}
+
 /** 取本次运行的团队身份。**认不出即单人会话**。 */
 export function teamConfigOf(config: TeamHostConfig): TeamRuntimeConfig | undefined {
   return config.extensions?.[TEAM_CONFIG_KEY] as TeamRuntimeConfig | undefined;
@@ -378,9 +414,7 @@ function autoDispatchHook(
         type: 'notice',
         level: 'warn',
         code: TEAM_AUTO_DISPATCH_FAILED_CODE,
-        message:
-          '前置完成后自动开始下一项工作时出错，这一次没有推进；' +
-          `请在工作项列表里手动把下一项设为进行中。原因：${messageOf(error)}`,
+        message: autoDispatchFailedMessage(error),
       });
     }
   };

@@ -108,8 +108,8 @@ describe('受阻的项带着「在等谁」进投影', () => {
  *
  * 这里挂的是一个 `data-*` 锚点、不是一段正文——被等那一项的标识是**内部标识**，
  * 直接印在卡上就是把 `w1` 这种东西甩给用户看（`rules/user-facing-copy.md`）。
- * 它的消费者是活动面板那条依赖连线（三期，D5），形状与 `data-dock-target`
- * 一致：界面据它反查另一行，人读到的仍是那一行自己的标题。
+ * 它给用例与后续的依赖连线定位用；**屏幕上那句话由标签那一格拿它回查标题**
+ * （见下一节）。
  */
 describe('清单上说得出这一项在等哪一项', () => {
   it('受阻锚点带着被等那一项的标识', () => {
@@ -142,5 +142,113 @@ describe('清单上说得出这一项在等哪一项', () => {
     expect(document.querySelector('[data-task="task-w1"]')?.hasAttribute('data-blocked-ref')).toBe(
       false,
     );
+  });
+});
+
+/**
+ * **零期不许被三期架空：`blockedRef` 要有第四个读者。**
+ *
+ * 它此前只走到 `data-blocked-ref` 就断了——投影产出它、类型声明它、组件写下它，
+ * 没有任何一处读。而卡上那枚标签仍只说「等待依赖」：用户看着一条不动的项，唯一要
+ * 判断的"该去推哪一项"一个字都没说。（活动面板不是它的读者：那一侧走的是树上的
+ * `blocked.ref`。）
+ *
+ * 判据落在**数据流上，不落在措辞上**（`topos/no-presentation-assertion`）：标签那一格
+ * 里必须出现**被等那一项自己的标题**——那是这一帧喂进去的数据，不是产品文案；而那串
+ * 不透明标识一个字都不许露面（`rules/user-facing-copy.md`）。
+ */
+describe('受阻标签把「等谁」说成人读得懂的名字', () => {
+  function renderPair(ref: string | undefined): Element | null {
+    render(
+      <TaskListCard
+        rows={rowsOf([
+          {
+            id: 'wi-dep',
+            title: '收集资料',
+            status: 'in_progress',
+            scope: 'session',
+            assignee: 'self',
+          },
+          {
+            id: 'wi-blocked',
+            title: '撰写第二稿',
+            status: 'blocked',
+            scope: 'session',
+            assignee: 'self',
+            blocked: { kind: 'awaiting-dependency', ...(ref === undefined ? {} : { ref }) },
+          },
+        ])}
+      />,
+    );
+    return document.querySelector('[data-task="task-wi-blocked"] [data-blocked-label]');
+  }
+
+  it('等依赖时，标签上摆的是被等那一项的标题', () => {
+    const tag = renderPair('wi-dep');
+
+    expect(tag?.textContent?.includes('收集资料')).toBe(true);
+  });
+
+  it('那串不透明标识一个字都不上屏', () => {
+    const tag = renderPair('wi-dep');
+
+    expect(tag?.textContent?.includes('wi-dep')).toBe(false);
+  });
+
+  /**
+   * **回查落空就退回原来那句**：被等的那一项可能不在这份清单里（由成员卡代表、
+   * 或落在另一段）。少说一句好过摆一串给模型看的字符——更不许把标签整个弄没，
+   * 那样连"它停着"都说不出来了。
+   */
+  it('被等那一项不在这份清单里时，仍然有一枚受阻标签，且不露标识', () => {
+    render(
+      <TaskListCard
+        rows={rowsOf([
+          {
+            id: 'wi-blocked',
+            title: '撰写第二稿',
+            status: 'blocked',
+            scope: 'session',
+            assignee: 'self',
+            blocked: { kind: 'awaiting-dependency', ref: 'wi-elsewhere' },
+          },
+        ])}
+      />,
+    );
+    const tag = document.querySelector('[data-task="task-wi-blocked"] [data-blocked-label]');
+
+    expect(tag).not.toBeNull();
+    expect(tag?.textContent?.includes('wi-elsewhere')).toBe(false);
+  });
+
+  /**
+   * **另外几档的 `ref` 不是工作项标识**（那是一次请求 / 一次审批的标识）。拿它去
+   * 回查工作项，一旦撞上同名的项就会把一个不相干的标题贴上去——所以这一档压根不回查。
+   */
+  it('等回复那一档不拿请求标识去回查工作项标题', () => {
+    render(
+      <TaskListCard
+        rows={rowsOf([
+          {
+            id: 'req-9',
+            title: '收集资料',
+            status: 'in_progress',
+            scope: 'session',
+            assignee: 'self',
+          },
+          {
+            id: 'wi-ask',
+            title: '等你点头',
+            status: 'blocked',
+            scope: 'session',
+            assignee: 'user',
+            blocked: { kind: 'awaiting-user', ref: 'req-9' },
+          },
+        ])}
+      />,
+    );
+    const tag = document.querySelector('[data-task="task-wi-ask"] [data-blocked-label]');
+
+    expect(tag?.textContent?.includes('收集资料')).toBe(false);
   });
 });

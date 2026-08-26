@@ -258,3 +258,21 @@
   那一刻仍然拦着。
 - **自动派发的公平性未定义。** 多个成员同时空闲、多个项同时就绪时谁先拿到哪一个，本
   change 不规定。真出现争抢再定，别提前发明一套优先级。
+
+### 面板这一侧的口子（三期收尾时记）
+
+- **历史会话打开后，面板是空的——因为回放一帧 `work.delta` 都不发。**
+  `core/session/replay.ts` 产出的帧只有 `run.started` / `notice` / `tool.started` /
+  `tool.finished` / `message.delta` / `message.end` / `run.finished`；工作项相关的会话事件
+  撞上第 87 行那个逃生舱，被降成一条 `message` 等于事件名的 `notice`。
+  **这不是本 change 引入的**，但它把三期的立论削掉一半：「长运行与跨会话是面板存在的理由」
+  对**宿主重启之后的历史会话**不成立，而本仓有三处注释当它已经兑现。
+  真要补，是在回放里补一条从工作项事件重建 `work.delta` 的通路（协议增补不必，
+  `applyWorkDelta` 已经在协议里），属 `@topos/core` 的活，不在本 change 的 Scope 里。
+- **清单卡上「等待某一项」只说得出同一份清单里的名字。** `TaskListCard` 手里只有它自己
+  那一组行；被等的那一项若由成员卡代表、或落在转录的另一段，标签退回泛称「等待依赖」。
+  **这是有意的降级**（用例钉着），要让这一档也说出名字得把全量 `rows` 从 `AppTranscript.tsx`
+  传下去。**标识一个字都不上屏**——退回泛称也不退回 `w-xxxx`。
+- **一次没查清的偶发红。** `plugin-team/test/member-cold-start.test.ts` 的「盘上说得出是哪个
+  实例在跑它」红过一次（`expected undefined to be 'life-now'`），随后 15 次未复现，
+  **根因未定位**。按仓规该走 `systematic-debugging`，现在只是记着，不算已解决。

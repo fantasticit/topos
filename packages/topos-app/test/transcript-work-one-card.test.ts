@@ -98,6 +98,13 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
         type: 'work.delta',
         added: [{ ...memberItem('in_progress'), assignee: 'member' }],
       }),
+      event(2, {
+        type: 'member.started',
+        member: '阿岚',
+        workItemId: 'wi-9f3c21',
+        expert: 'researcher',
+        task: '把协议闸门核一遍',
+      }),
     ]);
 
     expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
@@ -110,6 +117,27 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
         added: [
           { id: 'sa1', title: '查端点定价', status: 'in_progress', assignee: 'topos.subagent' },
           { id: 'sa2', title: '复核数据来源', status: 'in_progress', assignee: 'subagent' },
+        ],
+      }),
+      event(2, { type: 'subagent.started', id: 'sa1', expert: 'researcher', task: '查端点定价' }),
+      event(3, { type: 'subagent.started', id: 'sa2', expert: 'auditor', task: '复核数据来源' }),
+    ]);
+
+    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+  });
+
+  /**
+   * **卡先到、工作项帧后到**：续传与基线对齐时这个次序天天发生。那一刻卡已经在屏幕上，
+   * 再按同一项建一条任务行就是当场多出一张卡——这一支由 `representedByOwnCard` 挡着，
+   * 与上面那条"卡后到再撤行"是同一条规矩的两个方向。
+   */
+  it('卡已经在了，后到的工作项帧不再另建任务行', () => {
+    const rows = feed([
+      event(1, { type: 'subagent.started', id: 'sa1', expert: 'researcher', task: '查端点定价' }),
+      event(2, {
+        type: 'work.delta',
+        added: [
+          { id: 'sa1', title: '查端点定价', status: 'in_progress', assignee: 'topos.subagent' },
         ],
       }),
     ]);
@@ -147,16 +175,96 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
    * **`changed` 那一支同样得判**：一项建出来时是 `self`，随后被指派给成员——
    * 只判 `added` 的话，那一行会一直留在屏幕上，与成员卡并排。
    */
-  it('由 self 改派给成员时，原来那一行要撤掉', () => {
+  it('成员卡已经在时，一项由 self 改派给成员，原来那一行要撤掉', () => {
     const rows = feed([
       event(1, {
+        type: 'member.started',
+        member: '阿岚',
+        workItemId: 'wi-9f3c21',
+        expert: 'researcher',
+        task: '把协议闸门核一遍',
+      }),
+      event(2, {
         type: 'work.delta',
         added: [{ id: 'wi-9f3c21', title: '把协议闸门核一遍', status: 'todo', assignee: 'self' }],
       }),
-      event(2, { type: 'work.delta', changed: [memberItem('in_progress')] }),
+      event(3, { type: 'work.delta', changed: [memberItem('in_progress')] }),
     ]);
 
     expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+  });
+});
+
+/**
+ * **另一半：那张卡还没到（或永远不会到）的时候，这一项仍然要在对话记录里。**
+ *
+ * `member.started` / `subagent.started` 是**执行真的起来了**才发的——一条卡在前置
+ * 依赖上的成员项等不到它，可能一整轮都等不到。此前"要不要另建任务行"只看 `assignee`，
+ * 于是这种项两头落空：任务行被撤、成员卡从不到场，它从对话记录里整个消失（实测：喂一帧
+ * `status: 'blocked'` 的成员项，`rows` 零行）。
+ *
+ * 顺带塌掉的还有活跃条目浮坞：面板给没有转录行的项拼 `task-<id>` 当锚点，点过去落到
+ * 降级链最后一档，屏幕上说「该条目不在当前对话记录中」——而它就在当前会话里。
+ */
+describe('自己的卡还没到时，这一项仍然由任务行代表', () => {
+  /** 卡在前置依赖上的成员项：树上有、`member.started` 永远不发。 */
+  function blockedMemberItem(): Record<string, unknown> {
+    return {
+      id: 'wi-blocked',
+      title: '写第二稿',
+      status: 'blocked',
+      scope: 'session',
+      assignee: 'topos.team.member',
+      dependsOn: ['wi-dep'],
+      blocked: { kind: 'awaiting-dependency', ref: 'wi-dep' },
+    };
+  }
+
+  it('卡在依赖上的成员项有一行，不是零行', () => {
+    const rows = feed([event(1, { type: 'work.delta', added: [blockedMemberItem()] })]);
+
+    expect(rows.map((row) => [row.kind, row.id])).toEqual([['task', 'task-wi-blocked']]);
+  });
+
+  it('那一行带着受阻的判据，用户看得出它为什么不动、在等谁', () => {
+    const rows = feed([event(1, { type: 'work.delta', added: [blockedMemberItem()] })]);
+
+    expect([rows[0]?.status, rows[0]?.blockedKind, rows[0]?.blockedRef]).toEqual([
+      'blocked',
+      'awaiting-dependency',
+      'wi-dep',
+    ]);
+  });
+
+  /**
+   * **判「有没有卡」时不许把它自己那条任务行算成卡**，否则第二帧就是自噬：第一帧建出
+   * 任务行，第二帧看见"已经有一行代表它了"，于是把那一行撤掉——一条受阻的项每收到一次
+   * 更新就闪一下，然后彻底消失。而 `changed` 对同一项反复到达是常态（状态、标题、
+   * 依赖任何一处变动都会重发）。
+   */
+  it('同一项再来一帧不会把已经建出来的那一行反噬掉', () => {
+    const rows = feed([
+      event(1, { type: 'work.delta', added: [blockedMemberItem()] }),
+      event(2, {
+        type: 'work.delta',
+        changed: [{ ...blockedMemberItem(), title: '撰写第二稿（改）' }],
+      }),
+    ]);
+
+    expect(rows.map((row) => [row.id, row.preview])).toEqual([
+      ['task-wi-blocked', '撰写第二稿（改）'],
+    ]);
+  });
+
+  it('子代理那一档同理——起手帧没来之前，它不许从记录里消失', () => {
+    const rows = feed([
+      event(1, {
+        type: 'work.delta',
+        added: [{ id: 'sa9', title: '查端点定价', status: 'todo', assignee: 'topos.subagent' }],
+      }),
+    ]);
+
+    expect(rows.map((row) => row.id)).toEqual(['task-sa9']);
   });
 });
 

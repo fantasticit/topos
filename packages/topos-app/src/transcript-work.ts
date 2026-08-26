@@ -59,8 +59,52 @@ const REPRESENTED_BY_OWN_CARD: ReadonlySet<string> = new Set([
   'subagent',
 ]);
 
-function representedByOwnCard(item: Record<string, unknown>): boolean {
-  return typeof item.assignee === 'string' && REPRESENTED_BY_OWN_CARD.has(item.assignee);
+/**
+ * 这一项**此刻**有没有自己的那张卡。
+ *
+ * **判据不能只看 `assignee`。** 那两支执行者的卡是被 `member.started` /
+ * `subagent.started` 建出来的，而这两帧要等前置就绪才发——一条卡在依赖上的成员项
+ * 永远等不到它。只看执行者的话，那一项的任务行被撤掉、成员卡又从不到场，它就从
+ * 对话记录里整个消失了（实测：一帧 `status: 'blocked'` 的成员项喂进来，`rows` 零行；
+ * 面板那一侧随即也点不动它，因为锚点指着一行不存在的 `task-<id>`）。
+ *
+ * 所以问的是**确实已经有一张它自己的卡**：有就让位，没有就先由任务行替它站着。
+ * 那张卡随后到达时，由 `withoutTaskRowOf` 把任务行撤掉（见那个函数），两头合起来
+ * 才是完整的「一件事一张卡」。
+ */
+function representedByOwnCard(rows: readonly GuiRow[], item: Record<string, unknown>): boolean {
+  if (typeof item.assignee !== 'string' || !REPRESENTED_BY_OWN_CARD.has(item.assignee)) {
+    return false;
+  }
+  const id = item.id;
+  return (
+    typeof id === 'string' && rows.some((row) => row.kind !== 'task' && representsWork(row, id))
+  );
+}
+
+/**
+ * **「一件事一张卡」的另一半：那张卡到场时，撤掉替它站着的任务行。**
+ *
+ * 成员 / 子代理的卡多半比工作项晚到（起手帧要等前置就绪），那一段时间里任务行是这一项
+ * 在屏幕上唯一的样子，正确得很。真正的重复发生在**卡随后到达**的那一帧：两行同时在，
+ * 状态来自不同的事件、更新时机不同步（树报 `in_progress`、成员报告报 `completed`），
+ * 于是一张写着「进行中」、另一张写着「已完成」——用户实测的那一幕。
+ *
+ * **挂在 `applyFrame` 的派发处**（`transcript-model.ts`）而不是成员 / 子代理各自那份
+ * 文件里：这条规矩横跨两个投影，写进其中任何一个都是让一方去删另一方的行。
+ *
+ * 认不出标识（缺席、空串、非字符串）就原样返回：那时没有可撤的目标，宁可多一张卡。
+ */
+export function withoutTaskRowOf(state: TranscriptState, workId: unknown): TranscriptState {
+  if (typeof workId !== 'string' || workId === '') {
+    return state;
+  }
+  return { ...state, rows: dropTaskRow(state.rows, workId) };
+}
+
+function dropTaskRow(rows: readonly GuiRow[], workId: string): GuiRow[] {
+  const id = `task-${workId}`;
+  return rows.filter((row) => row.kind !== 'task' || row.id !== id);
 }
 
 /**
@@ -71,11 +115,7 @@ function representedByOwnCard(item: Record<string, unknown>): boolean {
  * 挡不住它。
  */
 function withoutTaskRow(rows: readonly GuiRow[], item: Record<string, unknown>): GuiRow[] {
-  if (typeof item.id !== 'string') {
-    return [...rows];
-  }
-  const id = `task-${item.id}`;
-  return rows.filter((row) => row.kind !== 'task' || row.id !== id);
+  return typeof item.id === 'string' ? dropTaskRow(rows, item.id) : [...rows];
 }
 
 /** 一条增量落进行里。**`added` 与 `changed` 走同一条**：改派的答案不该分两处写。 */
@@ -84,7 +124,7 @@ function applyItem(
   item: Record<string, unknown>,
   ctx: { readonly seq: number; readonly runId?: string | undefined; readonly aligning: boolean },
 ): GuiRow[] {
-  if (representedByOwnCard(item)) {
+  if (representedByOwnCard(rows, item)) {
     return withoutTaskRow(rows, item);
   }
   const row = taskRowOf(item, ctx.seq);
