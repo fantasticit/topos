@@ -312,6 +312,7 @@ export async function sha256File(file) {
 }
 
 export async function buildRecipeFingerprint({
+  buildEnvironment = {},
   nodeExecutable,
   toolIdentities,
   recipe = WINDOWS_RELEASE_BUILD_RECIPE,
@@ -321,6 +322,8 @@ export async function buildRecipeFingerprint({
   hash.update(JSON.stringify(stableValue(recipe)));
   hash.update('\0');
   hash.update(JSON.stringify(stableValue(toolIdentities)));
+  hash.update('\0');
+  hash.update(JSON.stringify(stableValue(buildEnvironment)));
   hash.update('\0');
   hash.update(await sha256File(nodeExecutable));
   return hash.digest('hex');

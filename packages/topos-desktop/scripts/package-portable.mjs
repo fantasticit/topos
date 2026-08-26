@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import {
   publishReleaseCache,
   sharedPortableCachePaths,
+  sharedPortableCacheRoot,
   withDirectoryLock,
 } from './portable-cache.mjs';
 import {
@@ -117,15 +118,74 @@ async function validateBuildOutputs(paths) {
   ]);
 }
 
+const BUILD_ENVIRONMENT_KEYS = new Set([
+  'AR',
+  'CC',
+  'CFLAGS',
+  'CL',
+  'CXX',
+  'CXXFLAGS',
+  'INCLUDE',
+  'LDFLAGS',
+  'LIB',
+  'LINK',
+  'NODE_OPTIONS',
+  'RUSTC',
+  'RUSTC_WRAPPER',
+  'RUSTC_WORKSPACE_WRAPPER',
+  'RUSTDOCFLAGS',
+  'RUSTFLAGS',
+  'RUSTUP_TOOLCHAIN',
+  'SOURCE_DATE_EPOCH',
+  'TOPOS_TARGET_TRIPLE',
+  'VCINSTALLDIR',
+  'WINDOWSSDKDIR',
+]);
+const BUILD_ENVIRONMENT_PREFIXES = [
+  'AR_',
+  'CARGO_BUILD_',
+  'CARGO_ENCODED_',
+  'CARGO_HOME',
+  'CARGO_PROFILE_',
+  'CARGO_TARGET_',
+  'CC_',
+  'CFLAGS_',
+  'CXX_',
+  'CXXFLAGS_',
+  'RUSTUP_',
+  'TAURI_',
+  'VSCMD_',
+  'VCTOOLS',
+  'WINDOWSSDK',
+];
+const OVERRIDDEN_BUILD_ENVIRONMENT_KEYS = new Set(['CARGO_TARGET_DIR']);
+
+function releaseBuildEnvironment(environment = process.env) {
+  return Object.fromEntries(
+    Object.entries(environment)
+      .filter(([, value]) => value !== undefined)
+      .map(([name, value]) => [name.toUpperCase(), value])
+      .filter(
+        ([name]) =>
+          !OVERRIDDEN_BUILD_ENVIRONMENT_KEYS.has(name) &&
+          (BUILD_ENVIRONMENT_KEYS.has(name) ||
+            BUILD_ENVIRONMENT_PREFIXES.some((prefix) => name.startsWith(prefix))),
+      )
+      .sort(([left], [right]) => left.localeCompare(right)),
+  );
+}
+
 async function currentRecipeFingerprint() {
   const nodeExecutable = path.resolve(process.env.TOPOS_NODE_BINARY ?? process.execPath);
+  const rustcExecutable = process.env.RUSTC ?? 'rustc';
   return buildRecipeFingerprint({
+    buildEnvironment: releaseBuildEnvironment(),
     nodeExecutable,
     toolIdentities: {
-      cargo: run('cargo', ['--version'], { capture: true }).trim(),
+      cargo: run('cargo', ['--version', '--verbose'], { capture: true }).trim(),
       node: run(nodeExecutable, ['--version'], { capture: true }).trim(),
       pnpm: run('pnpm', ['--version'], { capture: true }).trim(),
-      rustc: run('rustc', ['--version', '--verbose'], { capture: true }).trim(),
+      rustc: run(rustcExecutable, ['--version', '--verbose'], { capture: true }).trim(),
       tauri: run('pnpm', ['exec', 'tauri', '--version'], { capture: true }).trim(),
     },
   });
@@ -180,30 +240,35 @@ async function releaseIsReusable(paths, sourceHash, recipeHash) {
   return true;
 }
 
-async function publishedRelease(sourcePaths, cache, sourceHash, recipeHash) {
-  const release = await publishReleaseCache(sourcePaths, cache.releaseRoot, {
-    recipeFingerprint: recipeHash,
-    sourceFingerprint: sourceHash,
-  });
+async function publishedRelease(sourcePaths, cache, sourceHash, recipeHash, verifySource) {
+  const release = await publishReleaseCache(
+    sourcePaths,
+    cache.releaseRoot,
+    {
+      recipeFingerprint: recipeHash,
+      sourceFingerprint: sourceHash,
+    },
+    verifySource,
+  );
   if (!(await releaseIsReusable(release, sourceHash, recipeHash))) {
     throw new Error('共享 Release 缓存发布后校验失败');
   }
   return release;
 }
 
-async function ensureRelease(paths, cache, sourceHash, recipeHash, rebuild) {
+async function ensureRelease(paths, cache, sourceHash, recipeHash, rebuild, verifySource) {
   if (!rebuild && (await releaseIsReusable(cache.release, sourceHash, recipeHash))) {
     process.stdout.write('[package-portable] 复用跨 worktree 共享 Release\n');
     return { build: 'reused', release: cache.release };
   }
   if (!rebuild && (await releaseIsReusable(paths, sourceHash, recipeHash))) {
     process.stdout.write('[package-portable] 将当前 worktree 的有效 Release 迁移到共享缓存\n');
-    const release = await publishedRelease(paths, cache, sourceHash, recipeHash);
+    const release = await publishedRelease(paths, cache, sourceHash, recipeHash, verifySource);
     return { build: 'reused', release };
   }
   const built = await rebuildRelease(paths, cache.cargoTarget);
   await validateBuildOutputs(built);
-  const release = await publishedRelease(built, cache, sourceHash, recipeHash);
+  const release = await publishedRelease(built, cache, sourceHash, recipeHash, verifySource);
   return { build: 'rebuilt', release };
 }
 
@@ -382,27 +447,42 @@ async function main() {
   }
   const paths = portablePaths(desktopRoot, version);
   await mkdir(paths.outputRoot, { recursive: true });
-  process.stdout.write('[package-portable] 计算源码指纹\n');
-  const [sourceHash, recipeHash] = await Promise.all([
-    sourceFingerprint(repoRoot),
-    currentRecipeFingerprint(),
-  ]);
-  const cache = sharedPortableCachePaths(gitCommonDirectory(), sourceHash, recipeHash);
-  process.stdout.write(`[package-portable] 共享缓存：${cache.root}\n`);
+  const commonDirectory = gitCommonDirectory();
+  const sharedCache = sharedPortableCacheRoot(commonDirectory);
+  process.stdout.write(`[package-portable] 共享缓存：${sharedCache.root}\n`);
   let build;
-  await withDirectoryLock(cache.lock, async () => {
-    const ensured = await ensureRelease(paths, cache, sourceHash, recipeHash, options.rebuild);
+  await withDirectoryLock(sharedCache.lock, async () => {
+    process.stdout.write('[package-portable] 计算源码指纹\n');
+    const [sourceHash, recipeHash] = await Promise.all([
+      sourceFingerprint(repoRoot),
+      currentRecipeFingerprint(),
+    ]);
+    const cache = sharedPortableCachePaths(commonDirectory, sourceHash, recipeHash);
+    const verifySource = async () => {
+      if ((await sourceFingerprint(repoRoot)) !== sourceHash) {
+        throw new Error('打包期间源码发生变化，请等待修改完成后重试');
+      }
+    };
+    const ensured = await ensureRelease(
+      paths,
+      cache,
+      sourceHash,
+      recipeHash,
+      options.rebuild,
+      verifySource,
+    );
     build = ensured.build;
+    await verifySource();
     process.stdout.write('[package-portable] 创建并校验 ZIP\n');
     await makeArchive(packagingPaths(paths, ensured.release), version);
+    const archiveInfo = await stat(paths.archive);
+    const archiveHash = await sha256File(paths.archive);
+    process.stdout.write(`PORTABLE_ARCHIVE=${paths.archive}\n`);
+    process.stdout.write(`PORTABLE_BYTES=${String(archiveInfo.size)}\n`);
+    process.stdout.write(`PORTABLE_SHA256=${archiveHash.toUpperCase()}\n`);
+    process.stdout.write(`PORTABLE_BUILD=${build.toUpperCase()}\n`);
+    process.stdout.write(`PORTABLE_DURATION_MS=${String(Date.now() - startedAt)}\n`);
   });
-  const archiveInfo = await stat(paths.archive);
-  const archiveHash = await sha256File(paths.archive);
-  process.stdout.write(`PORTABLE_ARCHIVE=${paths.archive}\n`);
-  process.stdout.write(`PORTABLE_BYTES=${String(archiveInfo.size)}\n`);
-  process.stdout.write(`PORTABLE_SHA256=${archiveHash.toUpperCase()}\n`);
-  process.stdout.write(`PORTABLE_BUILD=${build.toUpperCase()}\n`);
-  process.stdout.write(`PORTABLE_DURATION_MS=${String(Date.now() - startedAt)}\n`);
 }
 
 main().catch((error) => {

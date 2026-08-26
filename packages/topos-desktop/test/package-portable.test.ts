@@ -234,6 +234,7 @@ describe('Release 构建复用', () => {
     const nodeExecutable = path.join(directory, 'node.exe');
     await writeFile(nodeExecutable, 'node-v1\n');
     const input = {
+      buildEnvironment: { RUSTFLAGS: '-C target-cpu=x86-64-v2' },
       nodeExecutable,
       recipe: WINDOWS_RELEASE_BUILD_RECIPE,
       toolIdentities: { cargo: 'cargo-v1', rustc: 'rustc-v1', tauri: 'tauri-v1' },
@@ -256,6 +257,12 @@ describe('Release 构建复用', () => {
       await buildRecipeFingerprint({
         ...input,
         toolIdentities: { ...input.toolIdentities, rustc: 'rustc-v2' },
+      }),
+    ).not.toBe(initial);
+    expect(
+      await buildRecipeFingerprint({
+        ...input,
+        buildEnvironment: { RUSTFLAGS: '-C target-cpu=x86-64-v3' },
       }),
     ).not.toBe(initial);
   });
@@ -295,6 +302,7 @@ describe('跨 worktree 共享缓存', () => {
 
     expect(same).toEqual(first);
     expect(changed.cargoTarget).toBe(first.cargoTarget);
+    expect(changed.lock).toBe(first.lock);
     expect(changed.releaseRoot).not.toBe(first.releaseRoot);
     expect(first.root.startsWith(commonGitDirectory)).toBe(true);
   });
@@ -327,6 +335,38 @@ describe('跨 worktree 共享缓存', () => {
     expect(reusableBuild(stamp, 'source-a', await outputFingerprint(published), 'recipe-a')).toBe(
       true,
     );
+  });
+
+  test('发布前源码复核失败时不会写入共享 Release', async () => {
+    const directory = await temporaryDirectory();
+    const source = portablePaths(
+      path.join(directory, 'worktree', 'packages', 'topos-desktop'),
+      '1',
+    );
+    await Promise.all([
+      mkdir(path.dirname(source.mainExecutable), { recursive: true }),
+      mkdir(path.dirname(source.hostExecutable), { recursive: true }),
+      mkdir(path.join(source.sidecar, 'bin'), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(source.mainExecutable, 'main'),
+      writeFile(source.hostExecutable, 'host'),
+      writeFile(path.join(source.sidecar, 'bin', 'topos-host.mjs'), 'entry'),
+      writeFile(path.join(source.sidecar, 'sidecar.json'), '{"triple":"x86_64-pc-windows-msvc"}'),
+    ]);
+    const cache = sharedPortableCachePaths(path.join(directory, '.git'), 'source-a', 'recipe-a');
+
+    await expect(
+      publishReleaseCache(
+        source,
+        cache.releaseRoot,
+        { recipeFingerprint: 'recipe-a', sourceFingerprint: 'source-a' },
+        async () => {
+          throw new Error('打包期间源码发生变化');
+        },
+      ),
+    ).rejects.toThrow('打包期间源码发生变化');
+    await expect(stat(cache.releaseRoot)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   test('共享锁让两个 worktree 串行打包并在结束后释放', async () => {

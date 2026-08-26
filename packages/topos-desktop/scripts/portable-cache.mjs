@@ -23,6 +23,20 @@ function releaseCacheKey(sourceFingerprint, recipeFingerprint) {
 }
 
 export function sharedPortableCachePaths(gitCommonDirectory, sourceFingerprint, recipeFingerprint) {
+  const shared = sharedPortableCacheRoot(gitCommonDirectory);
+  const releaseRoot = path.join(
+    shared.root,
+    'releases',
+    releaseCacheKey(sourceFingerprint, recipeFingerprint),
+  );
+  return {
+    ...shared,
+    release: releaseInputPaths(releaseRoot),
+    releaseRoot,
+  };
+}
+
+export function sharedPortableCacheRoot(gitCommonDirectory) {
   const root = path.join(
     path.resolve(gitCommonDirectory),
     'topos-cache',
@@ -30,16 +44,9 @@ export function sharedPortableCachePaths(gitCommonDirectory, sourceFingerprint, 
     `v${String(PORTABLE_CACHE_VERSION)}`,
     WINDOWS_X64_TRIPLE,
   );
-  const releaseRoot = path.join(
-    root,
-    'releases',
-    releaseCacheKey(sourceFingerprint, recipeFingerprint),
-  );
   return {
     cargoTarget: path.join(root, 'cargo-target'),
     lock: path.join(root, 'package.lock'),
-    release: releaseInputPaths(releaseRoot),
-    releaseRoot,
     root,
   };
 }
@@ -171,6 +178,7 @@ export async function publishReleaseCache(
   sourcePaths,
   releaseRoot,
   { recipeFingerprint, sourceFingerprint },
+  verifySource = async () => undefined,
 ) {
   const releasesRoot = path.dirname(releaseRoot);
   await mkdir(releasesRoot, { recursive: true });
@@ -183,6 +191,7 @@ export async function publishReleaseCache(
       cloneTree(sourcePaths.sidecar, temporaryPaths.sidecar),
     ]);
     const outputHash = await outputFingerprint(temporaryPaths);
+    await verifySource();
     await mkdir(path.dirname(temporaryPaths.buildStamp), { recursive: true });
     await writeFile(
       temporaryPaths.buildStamp,
