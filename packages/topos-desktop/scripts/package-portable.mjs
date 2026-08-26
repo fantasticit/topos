@@ -7,31 +7,41 @@ import { fileURLToPath } from 'node:url';
 
 import {
   assertPeX64File,
+  buildRecipeFingerprint,
   KOFFI_RELATIVE_PATH,
   outputFingerprint,
+  PORTABLE_CACHE_VERSION,
   portablePaths,
   preparePortableStaging,
+  relativeFilePaths,
   reusableBuild,
   sha256File,
   sourceFingerprint,
   validatePortableTree,
+  WINDOWS_RELEASE_BUILD_RECIPE,
   WINDOWS_X64_TRIPLE,
 } from './portable-package.mjs';
 
 const desktopRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = path.resolve(desktopRoot, '..', '..');
 
-function run(command, args, { cwd = desktopRoot, capture = false } = {}) {
+function run(command, args, { cwd = desktopRoot, capture = false, discardOutput = false } = {}) {
   const useShell = process.platform === 'win32' && command === 'pnpm';
+  let stdio = 'inherit';
+  if (capture) {
+    stdio = 'pipe';
+  } else if (discardOutput) {
+    stdio = ['ignore', 'ignore', 'pipe'];
+  }
   const done = spawnSync(command, args, {
     cwd,
-    encoding: capture ? 'utf8' : undefined,
+    encoding: capture || discardOutput ? 'utf8' : undefined,
     env: process.env,
     shell: useShell,
-    stdio: capture ? 'pipe' : 'inherit',
+    stdio,
   });
   if (done.status !== 0) {
-    const detail = capture ? done.stderr.trim() : '';
+    const detail = capture || discardOutput ? done.stderr.trim() : '';
     throw new Error(
       `${command} ${args.join(' ')} 失败（退出码 ${String(done.status ?? 'null')}）${detail ? `：${detail}` : ''}`,
     );
@@ -93,10 +103,28 @@ async function validateBuildOutputs(paths) {
     );
   }
   await Promise.all([
-    assertPeX64File(paths.mainExecutable, { dll: false, subsystem: 'gui' }),
-    assertPeX64File(paths.hostExecutable, { dll: false, subsystem: 'console' }),
-    assertPeX64File(path.join(paths.tauriRoot, KOFFI_RELATIVE_PATH), { dll: true }),
+    assertPeX64File(paths.mainExecutable, { dll: false, subsystem: 'gui' }, '桌面主程序'),
+    assertPeX64File(paths.hostExecutable, { dll: false, subsystem: 'console' }, 'Node 宿主'),
+    assertPeX64File(
+      path.join(paths.tauriRoot, KOFFI_RELATIVE_PATH),
+      { dll: true },
+      'koffi 原生模块',
+    ),
   ]);
+}
+
+async function currentRecipeFingerprint() {
+  const nodeExecutable = path.resolve(process.env.TOPOS_NODE_BINARY ?? process.execPath);
+  return buildRecipeFingerprint({
+    nodeExecutable,
+    toolIdentities: {
+      cargo: run('cargo', ['--version'], { capture: true }).trim(),
+      node: run(nodeExecutable, ['--version'], { capture: true }).trim(),
+      pnpm: run('pnpm', ['--version'], { capture: true }).trim(),
+      rustc: run('rustc', ['--version', '--verbose'], { capture: true }).trim(),
+      tauri: run('pnpm', ['exec', 'tauri', '--version'], { capture: true }).trim(),
+    },
+  });
 }
 
 async function rebuildRelease(paths) {
@@ -105,7 +133,7 @@ async function rebuildRelease(paths) {
   const previousTriple = process.env.TOPOS_TARGET_TRIPLE;
   process.env.TOPOS_TARGET_TRIPLE = WINDOWS_X64_TRIPLE;
   try {
-    run('pnpm', ['exec', 'tauri', 'build', '--target', WINDOWS_X64_TRIPLE, '--no-bundle']);
+    run(WINDOWS_RELEASE_BUILD_RECIPE.command, WINDOWS_RELEASE_BUILD_RECIPE.args);
   } finally {
     if (previousTriple === undefined) {
       delete process.env.TOPOS_TARGET_TRIPLE;
@@ -115,11 +143,15 @@ async function rebuildRelease(paths) {
   }
 }
 
-async function ensureRelease(paths, sourceHash, rebuild) {
+async function ensureRelease(paths, sourceHash, recipeHash, rebuild) {
   const stamp = await readJson(paths.buildStamp);
   const hasOutputs = await buildOutputsExist(paths);
   const outputHash = hasOutputs ? await outputFingerprint(paths) : undefined;
-  if (!rebuild && outputHash !== undefined && reusableBuild(stamp, sourceHash, outputHash)) {
+  if (
+    !rebuild &&
+    outputHash !== undefined &&
+    reusableBuild(stamp, sourceHash, outputHash, recipeHash)
+  ) {
     process.stdout.write('[package-portable] 源码与产物指纹未变，复用现有 Release\n');
     await validateBuildOutputs(paths);
     return 'reused';
@@ -131,7 +163,9 @@ async function ensureRelease(paths, sourceHash, rebuild) {
     paths.buildStamp,
     `${JSON.stringify(
       {
+        cacheVersion: PORTABLE_CACHE_VERSION,
         outputFingerprint: madeHash,
+        recipeFingerprint: recipeHash,
         sourceFingerprint: sourceHash,
         triple: WINDOWS_X64_TRIPLE,
       },
@@ -154,34 +188,95 @@ function requiredArchiveEntries(folderName) {
   ];
 }
 
-function assertArchiveEntries(archive, folderName) {
+async function expectedArchiveEntries(paths) {
+  const root = paths.folderName.replaceAll('\\', '/');
+  const sidecarFiles = await relativeFilePaths(paths.sidecar);
+  return [
+    `${root}/象外.exe`,
+    `${root}/topos-host.exe`,
+    `${root}/使用说明.txt`,
+    ...sidecarFiles.map((relative) => `${root}/sidecar/${relative}`),
+  ].sort((left, right) => left.localeCompare(right));
+}
+
+async function assertArchiveEntries(archive, expectedEntries) {
   const entries = new Set(
     run('tar.exe', ['-tf', archive], { capture: true })
       .split(/\r?\n/u)
       .filter(Boolean)
-      .map((entry) => entry.replace(/\/$/u, '')),
+      .map((entry) => entry.replace(/^\.\//u, ''))
+      .filter((entry) => !entry.endsWith('/')),
   );
-  for (const required of requiredArchiveEntries(folderName)) {
-    if (!entries.has(required)) {
-      throw new Error(`ZIP 缺少条目：${required}`);
-    }
+  const expected = new Set(expectedEntries);
+  const missing = expectedEntries.filter((entry) => !entries.has(entry));
+  const extra = [...entries].filter((entry) => !expected.has(entry));
+  if (missing.length > 0 || extra.length > 0) {
+    throw new Error(
+      `ZIP 文件清单与打包输入不一致。缺少：${missing.join(', ') || '无'}；多出：${extra.join(', ') || '无'}。请执行 pnpm package:portable:rebuild。`,
+    );
   }
 }
 
-async function validateArchive(archive, paths) {
-  assertArchiveEntries(archive, paths.folderName);
+async function assertSameFile(expected, actual, label) {
+  const [expectedHash, actualHash] = await Promise.all([sha256File(expected), sha256File(actual)]);
+  if (expectedHash !== actualHash) {
+    throw new Error(`ZIP 中的${label}与打包输入不一致：${actual}`);
+  }
+}
+
+async function validateArchive(archive, paths, staged, expectedEntries) {
+  await assertArchiveEntries(archive, expectedEntries);
+  run('tar.exe', ['-xOf', archive], { discardOutput: true });
   const verifyRoot = await mkdtemp(path.join(paths.outputRoot, '.verify-'));
   try {
     run('tar.exe', ['-xf', archive, '-C', verifyRoot, ...requiredArchiveEntries(paths.folderName)]);
     const extracted = path.join(verifyRoot, paths.folderName);
     await validatePortableTree(extracted);
     await Promise.all([
-      assertPeX64File(path.join(extracted, '象外.exe'), { dll: false, subsystem: 'gui' }),
-      assertPeX64File(path.join(extracted, 'topos-host.exe'), {
-        dll: false,
-        subsystem: 'console',
-      }),
-      assertPeX64File(path.join(extracted, KOFFI_RELATIVE_PATH), { dll: true }),
+      assertPeX64File(
+        path.join(extracted, '象外.exe'),
+        { dll: false, subsystem: 'gui' },
+        'ZIP 中的桌面主程序',
+      ),
+      assertPeX64File(
+        path.join(extracted, 'topos-host.exe'),
+        {
+          dll: false,
+          subsystem: 'console',
+        },
+        'ZIP 中的 Node 宿主',
+      ),
+      assertPeX64File(
+        path.join(extracted, KOFFI_RELATIVE_PATH),
+        { dll: true },
+        'ZIP 中的 koffi 原生模块',
+      ),
+      assertSameFile(path.join(staged, '象外.exe'), path.join(extracted, '象外.exe'), '桌面主程序'),
+      assertSameFile(
+        path.join(staged, 'topos-host.exe'),
+        path.join(extracted, 'topos-host.exe'),
+        'Node 宿主',
+      ),
+      assertSameFile(
+        path.join(staged, '使用说明.txt'),
+        path.join(extracted, '使用说明.txt'),
+        '使用说明',
+      ),
+      assertSameFile(
+        path.join(paths.sidecar, 'bin', 'topos-host.mjs'),
+        path.join(extracted, 'sidecar', 'bin', 'topos-host.mjs'),
+        'sidecar 入口',
+      ),
+      assertSameFile(
+        path.join(paths.sidecar, 'sidecar.json'),
+        path.join(extracted, 'sidecar', 'sidecar.json'),
+        'sidecar 构建信息',
+      ),
+      assertSameFile(
+        path.join(paths.tauriRoot, KOFFI_RELATIVE_PATH),
+        path.join(extracted, KOFFI_RELATIVE_PATH),
+        'koffi 原生模块',
+      ),
     ]);
   } finally {
     await rm(verifyRoot, { recursive: true, force: true });
@@ -213,6 +308,7 @@ async function makeArchive(paths, version) {
   );
   let staged;
   try {
+    const archiveEntries = await expectedArchiveEntries(paths);
     staged = await preparePortableStaging({
       folderName: paths.folderName,
       hostExecutable: paths.hostExecutable,
@@ -223,7 +319,7 @@ async function makeArchive(paths, version) {
     });
     await validatePortableTree(staged);
     run('tar.exe', ['-a', '-c', '-f', temporaryArchive, '-L', '-C', stagingRoot, paths.folderName]);
-    await validateArchive(temporaryArchive, paths);
+    await validateArchive(temporaryArchive, paths, staged, archiveEntries);
     await publishArchive(temporaryArchive, paths.archive);
   } finally {
     if (staged !== undefined) {
@@ -246,8 +342,11 @@ async function main() {
   const paths = portablePaths(desktopRoot, version);
   await mkdir(paths.outputRoot, { recursive: true });
   process.stdout.write('[package-portable] 计算源码指纹\n');
-  const sourceHash = await sourceFingerprint(repoRoot);
-  const build = await ensureRelease(paths, sourceHash, options.rebuild);
+  const [sourceHash, recipeHash] = await Promise.all([
+    sourceFingerprint(repoRoot),
+    currentRecipeFingerprint(),
+  ]);
+  const build = await ensureRelease(paths, sourceHash, recipeHash, options.rebuild);
   process.stdout.write('[package-portable] 创建并校验 ZIP\n');
   await makeArchive(paths, version);
   const archiveInfo = await stat(paths.archive);

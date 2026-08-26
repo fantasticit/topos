@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,11 +8,16 @@ import { afterEach, describe, expect, test } from 'vitest';
 
 import {
   assertPeX64,
+  assertPeX64File,
+  buildRecipeFingerprint,
+  outputFingerprint,
   portablePaths,
   preparePortableStaging,
+  relativeFilePaths,
   reusableBuild,
   sourceFingerprint,
   validatePortableTree,
+  WINDOWS_RELEASE_BUILD_RECIPE,
 } from '../scripts/portable-package.mjs';
 
 const temporaryDirectories: string[] = [];
@@ -85,23 +90,66 @@ describe('Release 构建复用', () => {
   test('源码与构建产物指纹都一致才允许复用', () => {
     expect(
       reusableBuild(
-        { sourceFingerprint: 'source-a', outputFingerprint: 'output-a' },
+        {
+          cacheVersion: 2,
+          sourceFingerprint: 'source-a',
+          outputFingerprint: 'output-a',
+          recipeFingerprint: 'recipe-a',
+        },
         'source-a',
         'output-a',
+        'recipe-a',
       ),
     ).toBe(true);
     expect(
       reusableBuild(
-        { sourceFingerprint: 'source-a', outputFingerprint: 'output-a' },
+        {
+          cacheVersion: 2,
+          sourceFingerprint: 'source-a',
+          outputFingerprint: 'output-a',
+          recipeFingerprint: 'recipe-a',
+        },
         'source-b',
         'output-a',
+        'recipe-a',
       ),
     ).toBe(false);
     expect(
       reusableBuild(
-        { sourceFingerprint: 'source-a', outputFingerprint: 'output-a' },
+        {
+          cacheVersion: 2,
+          sourceFingerprint: 'source-a',
+          outputFingerprint: 'output-a',
+          recipeFingerprint: 'recipe-a',
+        },
         'source-a',
         'output-b',
+        'recipe-a',
+      ),
+    ).toBe(false);
+    expect(
+      reusableBuild(
+        {
+          cacheVersion: 2,
+          sourceFingerprint: 'source-a',
+          outputFingerprint: 'output-a',
+          recipeFingerprint: 'recipe-a',
+        },
+        'source-a',
+        'output-a',
+        'recipe-b',
+      ),
+    ).toBe(false);
+    expect(
+      reusableBuild(
+        {
+          sourceFingerprint: 'source-a',
+          outputFingerprint: 'output-a',
+          recipeFingerprint: 'recipe-a',
+        },
+        'source-a',
+        'output-a',
+        'recipe-a',
       ),
     ).toBe(false);
   });
@@ -156,6 +204,61 @@ describe('Release 构建复用', () => {
     );
     expect(await sourceFingerprint(directory)).not.toBe(initial);
   }, 15_000);
+
+  test('打包配方、工具链或实际 Node 二进制变化都会让缓存失效', async () => {
+    const directory = await temporaryDirectory();
+    const nodeExecutable = path.join(directory, 'node.exe');
+    await writeFile(nodeExecutable, 'node-v1\n');
+    const input = {
+      nodeExecutable,
+      recipe: WINDOWS_RELEASE_BUILD_RECIPE,
+      toolIdentities: { cargo: 'cargo-v1', rustc: 'rustc-v1', tauri: 'tauri-v1' },
+    };
+    const initial = await buildRecipeFingerprint(input);
+
+    await writeFile(nodeExecutable, 'node-v2\n');
+    expect(await buildRecipeFingerprint(input)).not.toBe(initial);
+    await writeFile(nodeExecutable, 'node-v1\n');
+    expect(
+      await buildRecipeFingerprint({
+        ...input,
+        recipe: {
+          ...WINDOWS_RELEASE_BUILD_RECIPE,
+          args: [...WINDOWS_RELEASE_BUILD_RECIPE.args, '--features', 'v2'],
+        },
+      }),
+    ).not.toBe(initial);
+    expect(
+      await buildRecipeFingerprint({
+        ...input,
+        toolIdentities: { ...input.toolIdentities, rustc: 'rustc-v2' },
+      }),
+    ).not.toBe(initial);
+  });
+
+  test('产物指纹覆盖完整 sidecar，而不是只看少数入口文件', async () => {
+    const directory = await temporaryDirectory();
+    const desktopRoot = path.join(directory, 'packages', 'topos-desktop');
+    const paths = portablePaths(desktopRoot, '1.2.3');
+    const arbitraryRuntimeFile = path.join(
+      paths.sidecar,
+      'node_modules',
+      '@topos',
+      'core',
+      'dist',
+      'index.js',
+    );
+    await mkdir(path.dirname(paths.mainExecutable), { recursive: true });
+    await mkdir(path.dirname(paths.hostExecutable), { recursive: true });
+    await mkdir(path.dirname(arbitraryRuntimeFile), { recursive: true });
+    await writeFile(paths.mainExecutable, 'main');
+    await writeFile(paths.hostExecutable, 'host');
+    await writeFile(arbitraryRuntimeFile, 'runtime-v1');
+    const initial = await outputFingerprint(paths);
+
+    await writeFile(arbitraryRuntimeFile, 'runtime-v2');
+    expect(await outputFingerprint(paths)).not.toBe(initial);
+  });
 });
 
 describe('Windows x64 二进制门禁', () => {
@@ -177,6 +280,16 @@ describe('Windows x64 二进制门禁', () => {
   test('拒绝伪装成 exe 的 ARM64 文件', () => {
     expect(() => assertPeX64(peBinary({ machine: 0xaa64 }), { subsystem: 'gui' })).toThrow(
       /x86-64/u,
+    );
+  });
+
+  test('PE 文件错误会指出角色、路径与重建命令', async () => {
+    const directory = await temporaryDirectory();
+    const file = path.join(directory, 'wrong.exe');
+    await writeFile(file, peBinary({ machine: 0xaa64 }));
+
+    await expect(assertPeX64File(file, { subsystem: 'gui' }, '桌面主程序')).rejects.toThrow(
+      new RegExp(`桌面主程序校验失败：.*wrong\\.exe.*x86-64.*package:portable:rebuild`, 'u'),
     );
   });
 });
@@ -259,5 +372,21 @@ describe('免安装目录组装', () => {
     );
 
     await expect(validatePortableTree(directory)).rejects.toThrow(/x86_64-pc-windows-msvc/u);
+  });
+
+  test('sidecar 内部的目录联接会在 tar.exe 跟随它之前被拒绝', async () => {
+    const directory = await temporaryDirectory();
+    const sidecar = path.join(directory, 'sidecar');
+    const outside = path.join(directory, 'outside');
+    await mkdir(sidecar, { recursive: true });
+    await mkdir(outside, { recursive: true });
+    await writeFile(path.join(outside, 'secret.txt'), 'outside');
+    await symlink(
+      outside,
+      path.join(sidecar, 'linked'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+
+    await expect(relativeFilePaths(sidecar)).rejects.toThrow(/符号链接或目录联接/u);
   });
 });

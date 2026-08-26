@@ -16,6 +16,12 @@ import {
 import path from 'node:path';
 
 export const WINDOWS_X64_TRIPLE = 'x86_64-pc-windows-msvc';
+export const PORTABLE_CACHE_VERSION = 2;
+export const WINDOWS_RELEASE_BUILD_RECIPE = Object.freeze({
+  command: 'pnpm',
+  args: Object.freeze(['exec', 'tauri', 'build', '--target', WINDOWS_X64_TRIPLE, '--no-bundle']),
+  targetTriple: WINDOWS_X64_TRIPLE,
+});
 export const KOFFI_RELATIVE_PATH = path.join(
   'sidecar',
   'node_modules',
@@ -79,9 +85,12 @@ export function portablePaths(desktopRoot, version) {
   };
 }
 
-export function reusableBuild(stamp, sourceFingerprint, outputFingerprint) {
+export function reusableBuild(stamp, sourceFingerprint, outputFingerprint, recipeFingerprint) {
   return (
-    stamp?.sourceFingerprint === sourceFingerprint && stamp?.outputFingerprint === outputFingerprint
+    stamp?.cacheVersion === PORTABLE_CACHE_VERSION &&
+    stamp?.sourceFingerprint === sourceFingerprint &&
+    stamp?.outputFingerprint === outputFingerprint &&
+    stamp?.recipeFingerprint === recipeFingerprint
   );
 }
 
@@ -119,9 +128,10 @@ export function assertPeX64(binary, expected = {}) {
   return { dll, subsystem };
 }
 
-export async function assertPeX64File(file, expected = {}) {
-  const handle = await open(file, 'r');
+export async function assertPeX64File(file, expected = {}, role = '二进制文件') {
+  let handle;
   try {
+    handle = await open(file, 'r');
     const dosHeader = Buffer.alloc(0x40);
     await handle.read(dosHeader, 0, dosHeader.length, 0);
     if (dosHeader.subarray(0, 2).toString('ascii') !== 'MZ') {
@@ -135,8 +145,14 @@ export async function assertPeX64File(file, expected = {}) {
     dosHeader.copy(binary);
     await handle.read(binary, 0x40, binary.length - 0x40, 0x40);
     return assertPeX64(binary, expected);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `${role}校验失败：${file}。原因：${reason}。处理方法：确认已安装 Windows x64 构建依赖，然后执行 pnpm package:portable:rebuild。`,
+      { cause: error },
+    );
   } finally {
-    await handle.close();
+    await handle?.close();
   }
 }
 
@@ -214,22 +230,52 @@ export async function validatePortableTree(root) {
   return stamp;
 }
 
+function rejectLinkedEntry(entry) {
+  throw new Error(
+    `打包输入包含不允许的符号链接或目录联接：${entry}。请移除该联接后重新执行 pnpm package:portable:rebuild。`,
+  );
+}
+
+async function listedDirectory(entry, excludedDirectories, files) {
+  const children = await readdir(entry, { withFileTypes: true });
+  await Promise.all(
+    children.map(async (child) => {
+      const childPath = path.join(entry, child.name);
+      if (child.isSymbolicLink()) {
+        rejectLinkedEntry(childPath);
+      }
+      if (child.isFile()) {
+        files.push(childPath);
+        return;
+      }
+      if (child.isDirectory() && !excludedDirectories.has(child.name)) {
+        await listedDirectory(childPath, excludedDirectories, files);
+      }
+    }),
+  );
+}
+
 async function listedFiles(entry, excludedDirectories, files) {
   const info = await lstat(entry);
   if (info.isSymbolicLink()) {
-    return;
+    rejectLinkedEntry(entry);
   }
   if (info.isFile()) {
     files.push(entry);
     return;
   }
-  if (!info.isDirectory() || excludedDirectories.has(path.basename(entry))) {
-    return;
+  if (info.isDirectory() && !excludedDirectories.has(path.basename(entry))) {
+    await listedDirectory(entry, excludedDirectories, files);
   }
-  const children = await readdir(entry);
-  for (const child of children.sort()) {
-    await listedFiles(path.join(entry, child), excludedDirectories, files);
-  }
+}
+
+export async function relativeFilePaths(root) {
+  const absoluteRoot = path.resolve(root);
+  const files = [];
+  await listedFiles(absoluteRoot, new Set(), files);
+  return files
+    .map((file) => path.relative(absoluteRoot, file).replaceAll('\\', '/'))
+    .sort((left, right) => left.localeCompare(right));
 }
 
 async function updateHashFromFile(hash, file) {
@@ -247,6 +293,21 @@ export async function sha256File(file) {
   return hash.digest('hex');
 }
 
+export async function buildRecipeFingerprint({
+  nodeExecutable,
+  toolIdentities,
+  recipe = WINDOWS_RELEASE_BUILD_RECIPE,
+}) {
+  const hash = createHash('sha256');
+  hash.update(`portable-cache-v${String(PORTABLE_CACHE_VERSION)}\0`);
+  hash.update(JSON.stringify(stableValue(recipe)));
+  hash.update('\0');
+  hash.update(JSON.stringify(stableValue(toolIdentities)));
+  hash.update('\0');
+  hash.update(await sha256File(nodeExecutable));
+  return hash.digest('hex');
+}
+
 export async function fingerprintPaths(entries, base, excludedDirectories = new Set()) {
   const files = [];
   for (const entry of entries) {
@@ -254,11 +315,20 @@ export async function fingerprintPaths(entries, base, excludedDirectories = new 
   }
   files.sort((left, right) => left.localeCompare(right));
   const hash = createHash('sha256');
-  for (const file of files) {
-    hash.update(path.relative(base, file).replaceAll('\\', '/'));
-    hash.update('\0');
-    await updateHashFromFile(hash, file);
-    hash.update('\0');
+  const batchSize = 64;
+  for (let offset = 0; offset < files.length; offset += batchSize) {
+    const batch = await Promise.all(
+      files.slice(offset, offset + batchSize).map(async (file) => ({
+        digest: await sha256File(file),
+        relative: path.relative(base, file).replaceAll('\\', '/'),
+      })),
+    );
+    for (const file of batch) {
+      hash.update(file.relative);
+      hash.update('\0');
+      hash.update(file.digest);
+      hash.update('\0');
+    }
   }
   return hash.digest('hex');
 }
@@ -354,14 +424,7 @@ export async function sourceFingerprint(repoRoot) {
 
 export async function outputFingerprint(paths) {
   return fingerprintPaths(
-    [
-      paths.mainExecutable,
-      paths.hostExecutable,
-      path.join(paths.sidecar, 'package.json'),
-      path.join(paths.sidecar, 'sidecar.json'),
-      path.join(paths.sidecar, 'bin', 'topos-host.mjs'),
-      path.join(paths.tauriRoot, KOFFI_RELATIVE_PATH),
-    ],
+    [paths.mainExecutable, paths.hostExecutable, paths.sidecar],
     paths.tauriRoot,
   );
 }
