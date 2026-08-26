@@ -224,13 +224,18 @@ export const TEAM_AUTO_DISPATCH_FAILED_CODE = 'topos.team.auto-dispatch-failed';
  */
 export const AUTO_DISPATCH_ACTION = '您可以在对话中要求继续推进后续工作。';
 
+/**
+ * **发生了什么。** 三段式的第一段——少了它，用户读到的是「您可以要求继续推进」而完全
+ * 不知道出了什么事。同样导出给用例钉住：它此前一个守护者都没有。
+ */
+export const AUTO_DISPATCH_WHAT_HAPPENED =
+  '一位成员完成工作后，系统在检查后续工作时出错，这一次没有自动开始新的工作项。';
+
 /** 技术细节那一段的抬头。**它必须排在可执行的一步之后**，否则异常原文会冒充"该做什么"。 */
 export const AUTO_DISPATCH_DETAIL_PREFIX = '（技术细节：';
 
 export function autoDispatchFailedMessage(error: unknown): string {
-  return `一位成员完成工作后，系统在检查后续工作时出错，这一次没有自动开始新的工作项。${
-    AUTO_DISPATCH_ACTION
-  }${AUTO_DISPATCH_DETAIL_PREFIX}${messageOf(error)}）`;
+  return `${AUTO_DISPATCH_WHAT_HAPPENED}${AUTO_DISPATCH_ACTION}${AUTO_DISPATCH_DETAIL_PREFIX}${messageOf(error)}）`;
 }
 
 /** 取本次运行的团队身份。**认不出即单人会话**。 */

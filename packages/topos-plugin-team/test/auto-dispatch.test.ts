@@ -38,6 +38,7 @@ import { autoDispatchReady, awaitTerminal } from '@/auto-dispatch';
 import { createMemberRegistry, type MemberRegistry } from '@/member-registry';
 import {
   AUTO_DISPATCH_ACTION,
+  AUTO_DISPATCH_WHAT_HAPPENED,
   AUTO_DISPATCH_DETAIL_PREFIX,
   autoDispatchFailedMessage,
   TEAM_AUTO_DISPATCH_FAILED_CODE,
@@ -597,10 +598,11 @@ describe('落点：动手那一刻，刚收场那一项在树上已经是终态'
  * 以及**整句里没有一个内部标识**。
  */
 describe('自动派发失败时对用户说的那句话', () => {
-  const message = autoDispatchFailedMessage(new Error('ENOENT: no such file or directory'));
+  const FAILURE = 'ENOENT: no such file or directory';
+  const message = autoDispatchFailedMessage(new Error(FAILURE));
 
   it('把诊断信息带上了——否则产线上这条通知出现时没人说得出为什么', () => {
-    expect(message).toContain('ENOENT: no such file or directory');
+    expect(message).toContain(FAILURE);
   });
 
   /**
@@ -616,23 +618,29 @@ describe('自动派发失败时对用户说的那句话', () => {
   });
 
   /**
-   * **说得出下一步，而且排在技术细节前面。**
+   * **三段都在，而且次序对。**
    *
-   * 三段式里可执行的那一段是这条消息存在的理由——用户此刻真做得到的只有一件事：
-   * 跟主理人说一句。括号里那段是补充说明，摆在它前面，读的人会以为异常原文就是要他
-   * 处理的东西。
+   * 三段式：出了什么事 → 你可以做什么 → （技术细节：异常原文）。判据把**四个位置**
+   * 一起钉住，缺一条就有一种改坏了却不红的写法——下面每一条都是实测能骗过更松版本的：
    *
-   * **两句断言缺一不可。** 只写顺序那一句是空转的：`indexOf` 找不到时返回 `-1`，
-   * 而 `-1` 小于任何正数——把可执行的一整段删掉，那条断言照样绿（实测过）。
-   * 存在性那一句才是守住"这一段在不在"的那一句。
+   *  - 不断言第一段存在：整段删掉，用户读到「您可以要求继续推进」却不知道出了什么事。
+   *  - 不断言可执行那一段存在：删掉它，剩下"出错了 + 异常原文"，没有下一步。
+   *  - 只钉 `（技术细节：` 这个**抬头**的位置：把**异常原文**原样搬到整句最前面，
+   *    抬头还在原处，用例照绿——而这条用例自称守的正是"异常原文不冒充该做什么"。
+   *  - `indexOf` 的返回值不判 `>= 0`：找不到时是 `-1`，而 `-1` 小于任何正数，
+   *    顺序断言恒真（上一版就栽在这里）。
    *
-   * 钉的是常量不是句子：措辞随时可以改得更好，而这条守的是结构。
+   * 钉的一律是常量与喂进去的数据，不是句子——措辞怎么润色都不会假红。
    */
-  it('可执行的那一步在，且排在技术细节前面', () => {
-    const action = message.indexOf(AUTO_DISPATCH_ACTION);
-    const detail = message.indexOf(AUTO_DISPATCH_DETAIL_PREFIX);
+  it('三段都在，且异常原文排在可执行的一步之后', () => {
+    const at = [
+      AUTO_DISPATCH_WHAT_HAPPENED,
+      AUTO_DISPATCH_ACTION,
+      AUTO_DISPATCH_DETAIL_PREFIX,
+      FAILURE,
+    ].map((part) => message.indexOf(part));
 
-    expect(action).toBeGreaterThanOrEqual(0);
-    expect(detail).toBeGreaterThan(action);
+    expect(at.filter((one) => one < 0)).toEqual([]);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 });
