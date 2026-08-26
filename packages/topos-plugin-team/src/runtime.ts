@@ -217,12 +217,20 @@ export const TEAM_AUTO_DISPATCH_FAILED_CODE = 'topos.team.auto-dispatch-failed';
  * 「终态说成中文，原始枚举进括号」——把它**放到可执行的下一步之后**、并明确标成
  * 技术细节：它不再冒充"原因"那一段，用户读完前面三段已经知道该做什么了。
  */
+/**
+ * **可执行的那一步。** 三段式里这一段是整条消息存在的理由——用户此刻真做得到的只有
+ * 这一件事。**导出是给用例用的**：钉住这个常量，删掉这一段当场就红，而措辞怎么润色
+ * 都不会假红（`SUPERSEDED_NOTE` 是同一个办法）。
+ */
+export const AUTO_DISPATCH_ACTION = '您可以在对话中要求继续推进后续工作。';
+
+/** 技术细节那一段的抬头。**它必须排在可执行的一步之后**，否则异常原文会冒充"该做什么"。 */
+export const AUTO_DISPATCH_DETAIL_PREFIX = '（技术细节：';
+
 export function autoDispatchFailedMessage(error: unknown): string {
-  return (
-    '一位成员完成工作后，系统在检查后续工作时出错，这一次没有自动开始新的工作项。' +
-    '您可以在对话中要求继续推进后续工作。' +
-    `（技术细节：${messageOf(error)}）`
-  );
+  return `一位成员完成工作后，系统在检查后续工作时出错，这一次没有自动开始新的工作项。${
+    AUTO_DISPATCH_ACTION
+  }${AUTO_DISPATCH_DETAIL_PREFIX}${messageOf(error)}）`;
 }
 
 /** 取本次运行的团队身份。**认不出即单人会话**。 */

@@ -85,6 +85,33 @@ describe('工作项标题回查', () => {
     expect(rows.find((row) => row.kind === 'member')?.preview).toBe(CONCLUSION);
   });
 
+  /**
+   * **报告先到、起手后到——`workTitle` 不跟着 `settled` 那道闸走的全部理由。**
+   *
+   * 断线续传的消费者真的会先看到报告（协议让三帧都带定位信息正是为了这件事）。
+   * 那一刻这一行已经是终态，`preview` 该留住结论——`settled` 那道闸管的就是它。
+   * 但标题**只有起手那一帧说得出**：跟着一起跳过，这一行就永远没有标题。
+   *
+   * 上面几条只喂正常次序，守不住这半条：把 `workTitle` 也塞进 `settled` 闸之后，
+   * 全包 1932 条一条都不红（复审实测）。这一条是它唯一的守护者。
+   */
+  it('续传先看到报告、后看到起手时，标题仍然记得下来', () => {
+    const rows = feed([MEMBER_REPORT, MEMBER_STARTED]);
+
+    expect(workTitleOf(rows, 'wi-9f3c21')).toBe(TITLE);
+  });
+
+  /**
+   * **同一个次序的另一头**：结论没有被迟到的起手帧打回"领了什么活"。少了这一条，
+   * 把 `preview` 的 `settled` 闸拆掉也能让上一条绿——而那正是这个文件里另一条用例
+   * 花大段注释守着的东西（卡片永远转圈、结论一辈子不上屏）。
+   */
+  it('迟到的起手帧不会把已经到手的结论顶掉', () => {
+    const rows = feed([MEMBER_REPORT, MEMBER_STARTED]);
+
+    expect(rows.find((row) => row.kind === 'member')?.preview).toBe(CONCLUSION);
+  });
+
   it('子代理报告之后同样给标题', () => {
     const rows = feed([
       event(1, { type: 'subagent.started', id: 'sa1', expert: 'researcher', task: TITLE }),

@@ -37,6 +37,8 @@ import {
 import { autoDispatchReady, awaitTerminal } from '@/auto-dispatch';
 import { createMemberRegistry, type MemberRegistry } from '@/member-registry';
 import {
+  AUTO_DISPATCH_ACTION,
+  AUTO_DISPATCH_DETAIL_PREFIX,
   autoDispatchFailedMessage,
   TEAM_AUTO_DISPATCH_FAILED_CODE,
   type MemberRegistryPool,
@@ -614,11 +616,23 @@ describe('自动派发失败时对用户说的那句话', () => {
   });
 
   /**
-   * **说得出下一步。** 三段式里可执行的那一段是这条消息存在的理由——用户此刻真做得到的
-   * 只有一件事：跟主理人说一句。判据落在"它比诊断信息先出现"这个结构上：括号里那段是
-   * 补充说明，把它摆在可执行的一步之前，读的人会以为异常原文就是要他处理的东西。
+   * **说得出下一步，而且排在技术细节前面。**
+   *
+   * 三段式里可执行的那一段是这条消息存在的理由——用户此刻真做得到的只有一件事：
+   * 跟主理人说一句。括号里那段是补充说明，摆在它前面，读的人会以为异常原文就是要他
+   * 处理的东西。
+   *
+   * **两句断言缺一不可。** 只写顺序那一句是空转的：`indexOf` 找不到时返回 `-1`，
+   * 而 `-1` 小于任何正数——把可执行的一整段删掉，那条断言照样绿（实测过）。
+   * 存在性那一句才是守住"这一段在不在"的那一句。
+   *
+   * 钉的是常量不是句子：措辞随时可以改得更好，而这条守的是结构。
    */
-  it('可执行的那一步排在技术细节前面', () => {
-    expect(message.indexOf('您可以')).toBeLessThan(message.indexOf('技术细节'));
+  it('可执行的那一步在，且排在技术细节前面', () => {
+    const action = message.indexOf(AUTO_DISPATCH_ACTION);
+    const detail = message.indexOf(AUTO_DISPATCH_DETAIL_PREFIX);
+
+    expect(action).toBeGreaterThanOrEqual(0);
+    expect(detail).toBeGreaterThan(action);
   });
 });
