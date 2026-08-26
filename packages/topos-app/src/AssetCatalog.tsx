@@ -8,6 +8,7 @@ import { filterListedAssets } from './asset-catalog.js';
 import type { ListedAsset } from './live-state.js';
 import { cx } from './cx.js';
 import styles from './app-panes.module.css';
+import { RemoveControl } from './RemoveControl.js';
 
 export function CatalogTools(props: {
   tab: string;
@@ -94,6 +95,7 @@ export function ExpertGrid(props: {
 export function SkillCatalog(props: {
   items: readonly ListedAsset[];
   onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
+  onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
 }) {
   /*
    * **这里此前有一条「精选」**：把带描述的前四条又摆一遍，配一个「换一批」。撤掉的
@@ -103,12 +105,21 @@ export function SkillCatalog(props: {
    * 名字就恒真了）。要再做「精选」的话，它得先回答"凭什么这几条值得占两倍面积"，
    * 而按"有没有写描述"排显然不是那个答案。
    */
-  return <AssetGrid kind="skill" items={props.items} variant="skill" {...openProp(props.onOpen)} />;
+  return (
+    <AssetGrid
+      kind="skill"
+      items={props.items}
+      variant="skill"
+      {...openProp(props.onOpen)}
+      {...removeProp(props.onRemove)}
+    />
+  );
 }
 
 export function WorkflowGrid(props: {
   items: readonly ListedAsset[];
   onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
+  onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
 }) {
   return (
     <AssetGrid kind="workflow" items={props.items} variant="plain" {...openProp(props.onOpen)} />
@@ -137,6 +148,7 @@ function AssetGrid(props: {
   items: readonly ListedAsset[];
   variant: 'expert' | 'skill' | 'plain';
   onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
+  onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
 }) {
   if (props.items.length === 0) {
     return <Empty data-testid="asset-empty" data-asset-empty={props.kind} />;
@@ -150,6 +162,7 @@ function AssetGrid(props: {
           item={item}
           variant={props.variant}
           {...openProp(props.onOpen)}
+          {...removeProp(props.onRemove)}
         />
       ))}
     </div>
@@ -161,6 +174,7 @@ function AssetCard(props: {
   item: ListedAsset;
   variant: 'expert' | 'skill' | 'plain';
   onOpen?: ((kind: AssetKind, name: string) => void) | undefined;
+  onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
 }) {
   const { item } = props;
   return (
@@ -172,6 +186,19 @@ function AssetCard(props: {
       {...(item.description === undefined ? {} : { 'data-asset-description': item.description })}
       {...clickProp(props.onOpen, props.kind, item.name)}
     >
+      {item.removable === true && props.onRemove !== undefined ? (
+        <RemoveControl
+          id={item.name}
+          label={`技能 ${item.name}`}
+          scope="asset"
+          message={
+            item.origin === 'workspace'
+              ? '删除后将移除当前工作区中的这份技能。若存在同名的用户级或内置版本，删除后会重新显示该版本。'
+              : '删除后将从本机移除这份用户技能。若存在同名的内置版本，删除后会重新显示内置版本。'
+          }
+          onConfirm={() => props.onRemove?.(props.kind, item.name) ?? Promise.resolve(false)}
+        />
+      ) : null}
       {props.variant === 'expert' ? (
         /*
          * 专家的脸：**图标 + 自己那一档颜色**，不再是一个灰圈里的首字母。
@@ -209,6 +236,12 @@ function openProp(onOpen: ((kind: AssetKind, name: string) => void) | undefined)
   onOpen?: (kind: AssetKind, name: string) => void;
 } {
   return onOpen === undefined ? {} : { onOpen };
+}
+
+function removeProp(
+  onRemove: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined,
+): { onRemove?: (kind: AssetKind, name: string) => Promise<boolean | void> } {
+  return onRemove === undefined ? {} : { onRemove };
 }
 
 function clickProp(

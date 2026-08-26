@@ -48,6 +48,16 @@ export async function writeAsset(
     .catch(() => false);
 }
 
+/** 删除一份宿主已标记为可删除的资产。失败必须由上层说出口。 */
+export async function removeAsset(
+  bridge: HostBridge,
+  kind: AssetKind,
+  name: string,
+  workspaceId: string,
+): Promise<void> {
+  await bridge.call(`${kind}.remove`, { name, ...scopeOf(workspaceId) });
+}
+
 /** 没有工作区标识时不带这个字段——那表示"用宿主选中的那个"，带个空串会被当成点名了一个不存在的空间。 */
 function scopeOf(workspaceId: string): { workspaceId?: string } {
   return workspaceId === '' ? {} : { workspaceId };

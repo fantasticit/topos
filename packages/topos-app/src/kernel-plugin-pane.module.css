@@ -188,6 +188,7 @@
 
 /* 清单坏掉的那一档：红边，没有批准入口（那份声明本身就是坏的）。 */
 .brokenCard {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -195,6 +196,12 @@
   border: 1px solid hsl(var(--tone-rose) / 0.45);
   border-radius: var(--radius-control);
   background: hsl(var(--tone-rose) / 0.08);
+}
+
+.removedList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .reason {

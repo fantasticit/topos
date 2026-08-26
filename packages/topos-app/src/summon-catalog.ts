@@ -58,6 +58,8 @@ export interface SummonCard {
   /** 自带技能，带命名空间。**召唤之后它们才进技能目录**。 */
   readonly skills: readonly string[];
   readonly source: 'package' | 'team-md';
+  readonly removable?: true | undefined;
+  readonly providerId?: string | undefined;
   readonly displayName?: string | undefined;
   readonly profession?: string | undefined;
   readonly displayDescription?: string | undefined;
@@ -203,6 +205,8 @@ function cardOf(raw: unknown, kind: SummonKind): SummonCard | undefined {
     members,
     skills: listOf(item.skills),
     source: item.source === 'team-md' ? 'team-md' : 'package',
+    ...(item.removable === true ? { removable: true as const } : {}),
+    ...(textOf(item.providerId) === undefined ? {} : { providerId: textOf(item.providerId) }),
     ...(textOf(item.description) === undefined ? {} : { description: textOf(item.description) }),
     ...(textOf(item.displayName) === undefined ? {} : { displayName: textOf(item.displayName) }),
     ...(textOf(item.profession) === undefined ? {} : { profession: textOf(item.profession) }),

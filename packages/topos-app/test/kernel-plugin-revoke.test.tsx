@@ -23,7 +23,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { KernelPluginPane } from '@/KernelPluginPane.js';
 import type { KernelPluginRow } from '@/kernel-plugin-commands.js';
-import { revokeKernelPlugin } from '@/kernel-plugin-commands.js';
+import { removeKernelPlugin, revokeKernelPlugin } from '@/kernel-plugin-commands.js';
 import type { HostBridge } from '@/host-bridge.js';
 
 afterEach(() => {
@@ -51,6 +51,42 @@ const BASE: KernelPluginRow = {
 
 const LOADED: KernelPluginRow = { ...BASE, state: 'trusted', loaded: true };
 const APPROVED: KernelPluginRow = { ...BASE, state: 'trusted', loaded: false };
+
+describe('删除插件包', () => {
+  it('未批准的插件也能删除，经过二次确认后只交插件标识', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onRemove = vi.fn(async () => ({
+      wasLoaded: false,
+      restartRequired: false,
+    }));
+    render(<KernelPluginPane plugins={[BASE]} onRemove={onRemove} />);
+
+    await user.click(document.querySelector('[data-kernel-remove="acme"]') as HTMLElement);
+    expect(onRemove).not.toHaveBeenCalled();
+    await user.click(document.querySelector('[data-kernel-remove-confirm="acme"]') as HTMLElement);
+
+    expect(onRemove).toHaveBeenCalledWith('acme');
+  });
+
+  it('清单损坏的卡片也有删除入口', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onRemove = vi.fn(async () => ({ wasLoaded: false, restartRequired: false }));
+    render(
+      <KernelPluginPane
+        plugins={[]}
+        rejected={[{ id: 'broken', root: '/plugins/broken', error: '清单损坏' }]}
+        onRemove={onRemove}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-kernel-remove="broken"]') as HTMLElement);
+    await user.click(
+      document.querySelector('[data-kernel-remove-confirm="broken"]') as HTMLElement,
+    );
+
+    expect(onRemove).toHaveBeenCalledWith('broken');
+  });
+});
 
 function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
   readonly calls: Array<{ method: string; params?: Record<string, unknown> }>;
@@ -239,6 +275,17 @@ describe('停用之后，宿主说的那句话摆在卡片上', () => {
 });
 
 describe('回送：撤销走的是它自己那条方法', () => {
+  it('删除走 plugin.kernel.remove，并保留宿主的重启结论', async () => {
+    const bridge = fakeBridge({
+      'plugin.kernel.remove': { id: 'acme', wasLoaded: true, restartRequired: true },
+    });
+
+    const outcome = await removeKernelPlugin(bridge, 'acme');
+
+    expect(bridge.calls).toEqual([{ method: 'plugin.kernel.remove', params: { id: 'acme' } }]);
+    expect(outcome).toEqual({ wasLoaded: true, restartRequired: true });
+  });
+
   it('带的是插件标识，**不带摘要**——撤的是这个包，不是某一份内容', async () => {
     const bridge = fakeBridge({ 'plugin.kernel.revoke': { id: 'acme', restartRequired: true } });
 

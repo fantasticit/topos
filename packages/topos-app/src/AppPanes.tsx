@@ -9,7 +9,7 @@ import type { CapabilityRow, ListedModel } from './live-state.js';
 import { TeamCatalog } from './TeamCatalog.js';
 import { CapabilityPane } from './CapabilityPane.js';
 import { KernelPluginPane } from './KernelPluginPane.js';
-import type { KernelPluginRevocation } from './kernel-plugin-commands.js';
+import type { KernelPluginRemoval, KernelPluginRevocation } from './kernel-plugin-commands.js';
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
 import type { RejectedSlashCommand } from './plugin-slash-commands.js';
 import { PLUGIN_DEV_SKILL } from './plugin-dev.js';
@@ -76,6 +76,7 @@ export function ConnectorsPane(props: {
    * 的全部权限，一个是撤销），措辞、确认文案与失败时该说的话都不一样。
    */
   onRevokeKernelPlugin?: ((id: string) => Promise<KernelPluginRevocation | undefined>) | undefined;
+  onRemoveKernelPlugin?: ((id: string) => Promise<KernelPluginRemoval | undefined>) | undefined;
   /**
    * 这个工作区里**登记了哪些团队**。它是一份静态目录，与黑板无关——黑板是会话级的
    * 运行时产物，长在对话流里（`TeamBoard.tsx`）。两者此前混在这一档里，而 `teams`
@@ -87,6 +88,8 @@ export function ConnectorsPane(props: {
    */
   onReadAsset?: ((kind: AssetKind, name: string) => Promise<string | undefined>) | undefined;
   onWriteAsset?: ((kind: AssetKind, name: string, body: string) => void) | undefined;
+  /** 删除可写来源中的资产。内置资产不会带删除标记，因此不会出现入口。 */
+  onRemoveAsset?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
   /**
    * 取一份团章。**与 `onReadAsset` 分开**：团队不是可编辑资产（宿主没有
    * `team.write`），走同一条路就得给它配一个"保存到当前工作区"的按钮——
@@ -145,6 +148,8 @@ export function ConnectorsPane(props: {
    * 一件新的事"。**不给即目录页里那条召唤通栏不摆**（详情仍看得），不退回另一条。
    */
   onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  /** 删除第三方专家/专家团，或当前工作区创建的专家团。 */
+  onRemoveSummon?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
   /** 从工作流路由进来时停在技能档——流程与专家两个页签都已撤（专家不再由用户手工挑）。 */
   defaultTab?: 'skills' | 'plugins';
 }) {
@@ -163,6 +168,30 @@ export function ConnectorsPane(props: {
   const listed = catalogItemsOf(props.experts ?? [], props.skills ?? [], [], query);
   useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
   const expertTab = summonTabKeyOf(props.summon);
+  const refreshPluginCatalogs = (): void => {
+    props.summon?.onOpen?.();
+    props.dormantSkills?.onOpen?.();
+  };
+  const removeSummon =
+    props.onRemoveSummon === undefined
+      ? undefined
+      : async (ref: SummonRef): Promise<boolean | void> => {
+          const removed = await props.onRemoveSummon?.(ref);
+          if (removed === true) {
+            refreshPluginCatalogs();
+          }
+          return removed;
+        };
+  const removeKernelPlugin =
+    props.onRemoveKernelPlugin === undefined
+      ? undefined
+      : async (id: string): Promise<KernelPluginRemoval | undefined> => {
+          const removed = await props.onRemoveKernelPlugin?.(id);
+          if (removed !== undefined) {
+            refreshPluginCatalogs();
+          }
+          return removed;
+        };
   return (
     <section data-view="plugins" style={{ marginTop: -12 }}>
       <Tabs
@@ -206,7 +235,11 @@ export function ConnectorsPane(props: {
                         },
                       })}
                 />
-                <SkillCatalog items={listed.skills} {...onOpen} />
+                <SkillCatalog
+                  items={listed.skills}
+                  {...onOpen}
+                  {...(props.onRemoveAsset === undefined ? {} : { onRemove: props.onRemoveAsset })}
+                />
               </>
             ),
           },
@@ -239,6 +272,7 @@ export function ConnectorsPane(props: {
                   {...(props.onRevokeKernelPlugin === undefined
                     ? {}
                     : { onRevoke: props.onRevokeKernelPlugin })}
+                  {...(removeKernelPlugin === undefined ? {} : { onRemove: removeKernelPlugin })}
                 />
                 <CapabilityPane
                   capabilities={props.capabilities ?? []}
@@ -264,7 +298,7 @@ export function ConnectorsPane(props: {
            * 抽成一个函数是因为两档只差三个字，写两遍必然有一处漏改（`+` 号那一档
            * 上一轮就是这么散掉的）。
            */
-          ...summonTabs(props.summon, query, props.onSummonTask),
+          ...summonTabs(props.summon, query, props.onSummonTask, removeSummon),
           ...(teams.length > 0
             ? [
                 {
@@ -392,6 +426,7 @@ function summonTabs(
   summon: SummonPort | undefined,
   query: string,
   onSummonTask: ((ref: SummonRef, prompt: string) => void) | undefined,
+  onRemoveSummon: ((ref: SummonRef) => Promise<boolean | void>) | undefined,
 ) {
   if (summon === undefined) {
     return [];
@@ -410,6 +445,7 @@ function summonTabs(
           cards={bucket.cards}
           query={query}
           {...(onSummonTask === undefined ? {} : { onSummon: onSummonTask })}
+          {...(onRemoveSummon === undefined ? {} : { onRemove: onRemoveSummon })}
         />
       ),
     }));

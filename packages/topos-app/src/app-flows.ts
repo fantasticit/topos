@@ -380,6 +380,9 @@ export function connectorHandlers(actions: HostActions | undefined) {
      * 还要拿宿主对这一次停用的结论（`restartRequired`）去决定卡片上说哪句话。
      */
     onRevokeKernelPlugin: actions.revokeKernelPlugin,
+    onRemoveKernelPlugin: actions.removeKernelPlugin,
+    onRemoveAsset: actions.removeAsset,
+    onRemoveSummon: actions.removeSummon,
     onSetCapabilityEnabled: (id: string, enabled: boolean) => {
       void actions.setCapabilityEnabled(id, enabled);
     },

@@ -72,6 +72,7 @@ import {
   reloadKernelPlugins,
   revokeKernelPluginContributions,
 } from './kernel-plugins.js';
+import { removeManagedDirectory } from './asset-remove-rpc.js';
 
 /**
  * 用户刚在插件页上点过、**还没被兑现**的那一次许可：id → 他批的那份摘要。
@@ -176,6 +177,51 @@ export interface KernelPluginRevocation {
   readonly wasLoaded: boolean;
   /** 还需要重启才能彻底清除吗。 */
   readonly restartRequired: boolean;
+}
+
+export interface KernelPluginRemoval extends KernelPluginRevocation {
+  readonly removed: true;
+}
+
+/** 撤掉运行时贡献与授信，并从受管插件目录物理移除整个包。 */
+export async function removeKernelPlugin(
+  host: ToposHost,
+  id: string,
+): Promise<KernelPluginRemoval> {
+  const survey = await surveyKernelPlugins({ layout: host.process.layout });
+  const discovered = survey.entries.find((one) => one.id === id);
+  const rejected = survey.rejected.find((one) => one.id === id);
+  const root = discovered?.root ?? rejected?.root;
+  if (root === undefined) {
+    throw new HostError(
+      'PLUGIN_NOT_FOUND',
+      `插件 ${id} 不在插件目录中，因此无法删除。它可能已经被移除。请返回插件列表确认当前状态。`,
+    );
+  }
+
+  stagedOf(host).delete(id);
+  let operationError: unknown;
+  const dropped = await revokeKernelPluginContributions(host, id, async () => {
+    try {
+      await revokeKernelPluginTrust({ layout: host.process.layout, pluginId: id });
+    } catch (error) {
+      operationError = error;
+    }
+    try {
+      await removeManagedDirectory(host.process.layout.pluginsDir, root);
+    } catch (error) {
+      operationError ??= error;
+    }
+  });
+  if (operationError !== undefined) {
+    throw operationError;
+  }
+  return {
+    id,
+    removed: true,
+    wasLoaded: dropped.wasLoaded,
+    restartRequired: dropped.wasLoaded || dropped.hadPromptDirs,
+  };
 }
 
 /**

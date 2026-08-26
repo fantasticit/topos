@@ -1,5 +1,4 @@
 import {
-  describeAsset,
   WORKFLOW_FILE_NAME,
   type ApprovalDecision,
   type InputOutcome,
@@ -43,10 +42,17 @@ import { AUTOMATION_METHODS, handleAutomation } from './automation-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { profileFromParams } from './model-doc.js';
 import { runInspect, sessionReplay, statsOverview } from './observability-rpc.js';
-import { approveKernelPlugin, listKernelPlugins, revokeKernelPlugin } from './kernel-trust.js';
+import {
+  approveKernelPlugin,
+  listKernelPlugins,
+  removeKernelPlugin,
+  revokeKernelPlugin,
+} from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { saveUploadFor } from './uploads.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
+import { removableSkillOriginOf, removeSkill } from './asset-remove-rpc.js';
+import { describedList } from './asset-list.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
@@ -174,6 +180,7 @@ const METHODS: Record<string, MethodHandler> = {
       'skill.list',
       'skill.read',
       'skill.write',
+      'skill.remove',
       'expert.list',
       'expert.read',
       'expert.write',
@@ -218,6 +225,7 @@ const METHODS: Record<string, MethodHandler> = {
    * 要求摘要一致的话，一个刚被改过内容的包反而撤不掉，而那正是最该撤的情形。
    */
   'plugin.kernel.revoke': (host, params) => revokeKernelPlugin(host, requiredString(params, 'id')),
+  'plugin.kernel.remove': (host, params) => removeKernelPlugin(host, requiredString(params, 'id')),
   /*
    * **插件贡献的斜杠命令**：生效的那张表，加上每一条没生效的理由。
    *
@@ -545,7 +553,10 @@ async function handleAsset(
    */
   if (action === 'list') {
     if (kind === 'skill') {
-      return describedList(workspaceSkillSource(workspace));
+      return describedList(workspaceSkillSource(workspace), async (name) => {
+        const origin = await removableSkillOriginOf(host, workspace, name);
+        return origin === undefined ? {} : { origin, removable: true as const };
+      });
     }
     if (kind === 'workflow') {
       /*
@@ -570,6 +581,12 @@ async function handleAsset(
     return listExpertsForUi(workspace.experts);
   }
   const name = requiredString(params, 'name');
+  if (action === 'remove') {
+    if (kind !== 'skill') {
+      throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
+    }
+    return removeSkill(host, workspace, name);
+  }
   if (action === 'read') {
     const body = await loadAsset(workspace, kind, name);
     if (body === null) {
@@ -595,40 +612,6 @@ async function handleAsset(
     await writeWorkflow(host.process.docs, paths, name, body);
   }
   return { name };
-}
-
-/** 清单里的一条：名字 + 一句话适用时机。 */
-interface ListedAsset {
-  readonly name: string;
-  readonly description?: string;
-}
-
-/**
- * 列成 `{ 名字, 描述? }`——**界面要看得见描述，不是只有模型看得见**。
- *
- * 模型那一侧早就有清单（`skillCatalogOf` 把「名字 —— 适用时机」填进系统提示词），
- * 而界面上只有一排 `research`、`reviewing` 这样的标识符：用户看不出每个是干什么的。
- *
- * 两条约束：
- *
- *  1. **某一份读不出来时仍然列出它的名字**（描述缺省）。一份坏掉的技能不该让整份
- *     清单塌掉——那正是"清单突然变短"这类没有任何现象的故障。
- *  2. 抠不出描述**不等于不存在**：工作区里可能躺着用户手写的、没有 frontmatter 的
- *     技能，把它剔掉等于让它彻底消失。
- */
-async function describedList(source: {
-  list(): Promise<readonly string[]>;
-  load(name: string): Promise<string | null>;
-}): Promise<ListedAsset[]> {
-  const names = await source.list();
-  // 串行读会让一个装了几十份技能的工作区在每次开面板时卡住——它们之间没有依赖。
-  return Promise.all(
-    names.map(async (name) => {
-      const body = await source.load(name).catch(() => null);
-      const description = body === null ? undefined : describeAsset(body);
-      return description === undefined ? { name } : { name, description };
-    }),
-  );
 }
 
 /**
