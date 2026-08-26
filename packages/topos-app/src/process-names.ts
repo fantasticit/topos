@@ -60,8 +60,24 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   wiki_status: '查看知识库',
 };
 
+/**
+ * 一次运行里发现的 MCP 工具没有静态中文名，但它的暴露名稳定携带服务器标识与
+ * 远端工具名。保留这两个可检索标识，同时去掉只对协议有意义的双下划线前缀。
+ */
+export function mcpToolLabelOf(name: string): string | undefined {
+  const prefix = 'mcp__';
+  if (!name.startsWith(prefix)) {
+    return undefined;
+  }
+  const separator = name.indexOf('__', prefix.length);
+  if (separator === prefix.length || separator < 0 || separator + 2 === name.length) {
+    return undefined;
+  }
+  return `MCP · ${name.slice(prefix.length, separator)} · ${name.slice(separator + 2)}`;
+}
+
 export function toolLabelOf(name: string): string {
-  return TOOL_LABELS[name] ?? name;
+  return TOOL_LABELS[name] ?? mcpToolLabelOf(name) ?? name;
 }
 
 // Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）：

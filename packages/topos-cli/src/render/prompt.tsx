@@ -114,23 +114,35 @@ function InputBody({
         <Text color={PROMPT_BADGE.color}>{badgeSymbol(PROMPT_BADGE, ascii)} </Text>
         <Text>{body.question}</Text>
       </Text>
+      {body.url === undefined ? null : <Text>{`  ${body.url}`}</Text>}
       {body.choices.map((choice, index) => (
         <Text key={choice.id} dimColor>
-          {'  '}[{index + 1}] {choice.label}
+          {'  '}[{body.allowCustom ? `:${index + 1}` : index + 1}] {choice.label}
         </Text>
       ))}
-      {body.choices.length > 0 ? null : (
+      {body.choices.length > 0 && !body.allowCustom && !body.multiple ? null : (
         <Text>
           {'  '}&gt; {draft}
         </Text>
       )}
       <Text dimColor>
         {'  '}
-        {body.choices.length > 0 ? '按序号选择' : '回车提交'}，Esc 取消
+        {inputHintOf(body)}
+        ，Esc 取消
         {body.multiline ? '；多行内容请粘贴' : ''}
       </Text>
     </Box>
   );
+}
+
+function inputHintOf(body: InputPromptView): string {
+  if (body.multiple) {
+    return '输入序号并以逗号分隔，回车提交';
+  }
+  if (body.allowCustom) {
+    return '输入内容并回车，或输入 :序号选择';
+  }
+  return body.choices.length > 0 ? '按序号选择' : '回车提交';
 }
 
 /** 纯呈现的面板。状态从外面给，测试可以直接构造一个草稿态。 */
@@ -231,10 +243,51 @@ export function applyPromptKey(
     return answer === undefined ? {} : { answer };
   }
   if (prompt.body.choices.length > 0) {
+    if (prompt.body.multiple) {
+      if (key.return && input.length <= 1) {
+        const answer = multipleChoiceAnswer(prompt.body, draft);
+        return answer === undefined ? {} : { answer };
+      }
+      return freeTextKey(prompt.body, draft, input, key);
+    }
+    if (prompt.body.allowCustom) {
+      const answer = key.return ? customChoiceAnswer(prompt.body, draft) : undefined;
+      return answer === undefined ? freeTextKey(prompt.body, draft, input, key) : { answer };
+    }
     const answer = choiceAnswer(prompt.body, input);
     return answer === undefined ? {} : { answer };
   }
   return freeTextKey(prompt.body, draft, input, key);
+}
+
+function multipleChoiceAnswer(body: InputPromptView, draft: string): PromptAnswer | undefined {
+  const rawIndexes = draft
+    .split(/[,，\s]+/u)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (rawIndexes.length === 0) {
+    return undefined;
+  }
+  const indexes = rawIndexes.map((item) => Number(item) - 1);
+  if (indexes.some((index) => !Number.isInteger(index) || body.choices[index] === undefined)) {
+    return undefined;
+  }
+  const choices = [...new Set(indexes)].map((index) => body.choices[index]!);
+  return {
+    kind: 'input',
+    outcome: 'answered',
+    value: choices.map((choice) => choice.label).join('、'),
+    choiceId: undefined,
+    choiceIds: choices.map((choice) => choice.id),
+  };
+}
+
+function customChoiceAnswer(body: InputPromptView, draft: string): PromptAnswer | undefined {
+  const matched = /^:(\d+)$/u.exec(draft);
+  if (matched === null) {
+    return undefined;
+  }
+  return choiceAnswer(body, matched[1] ?? '');
 }
 
 /**

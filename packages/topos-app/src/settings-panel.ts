@@ -7,6 +7,7 @@ import type { ListedModel } from './live-state.js';
 import type { DiagnosticsPort } from './use-observability.js';
 import type { MemoryPort } from './use-memory.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
+import type { McpPort } from './use-mcp.js';
 
 /**
  * 设置弹窗要的那一整包入参。
@@ -32,6 +33,7 @@ export function settingsPanelPropsOf(
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
     readonly memory?: MemoryPort | undefined;
+    readonly mcp?: McpPort | undefined;
   },
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
@@ -76,5 +78,6 @@ export function settingsPanelPropsOf(
           onRevealAutomationExport: port.revealAutomationExport,
         }),
     ...(shell.memory === undefined ? {} : { memory: shell.memory }),
+    ...(shell.mcp === undefined ? {} : { mcp: shell.mcp }),
   };
 }

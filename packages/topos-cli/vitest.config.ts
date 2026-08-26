@@ -65,6 +65,7 @@ export default defineConfig({
         '../topos-plugin-image-generation/src/index.ts',
       ),
       '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
+      '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },

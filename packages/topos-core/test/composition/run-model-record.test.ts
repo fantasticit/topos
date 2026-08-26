@@ -34,9 +34,28 @@ async function eventsOf(one: AgentFixture): Promise<readonly { type: string }[]>
 }
 
 describe('会话日志里的模型记录', () => {
+  it('首个模型请求前记录最终工具表，定义与实际请求逐项一致', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const agent = fixture.agent({ modelName: '工具审计模型', bashTool: false });
+
+    await agent.start({ input: [{ type: 'user.message', text: '列出能力' }] });
+
+    const events = await eventsOf(fixture);
+    const recorded = events.find((one) => one.type === 'run.tools') as
+      { runId?: string; tools?: readonly unknown[] } | undefined;
+    expect(recorded?.runId).toBe(fixture.run.runId);
+    expect(recorded?.tools).toEqual(
+      fixture.transport.requests[0]?.tools?.map(({ name, description, schema }) => ({
+        name,
+        description,
+        inputSchema: schema,
+      })),
+    );
+  });
+
   it('跑完一次运行，日志里有这次用的模型名', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const agent = fixture.agent({ modelName: '甲模型' });
+    const agent = fixture.agent({ modelName: '甲模型', bashTool: false });
 
     await agent.start({ input: [{ type: 'user.message', text: '干点活' }] });
     const events = await eventsOf(fixture);
@@ -50,7 +69,7 @@ describe('会话日志里的模型记录', () => {
 
   it('与真正发给模型的那个名字一致——记一个和请求不同的名字比不记更糟', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const agent = fixture.agent({ modelName: '乙模型' });
+    const agent = fixture.agent({ modelName: '乙模型', bashTool: false });
 
     await agent.start({ input: [{ type: 'user.message', text: '干点活' }] });
 
@@ -62,7 +81,7 @@ describe('会话日志里的模型记录', () => {
 
   it('**不进模型历史**——模型不需要知道自己叫什么', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const agent = fixture.agent({ modelName: '丙模型' });
+    const agent = fixture.agent({ modelName: '丙模型', bashTool: false });
 
     await agent.start({ input: [{ type: 'user.message', text: '干点活' }] });
 

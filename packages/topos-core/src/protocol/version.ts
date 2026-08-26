@@ -284,8 +284,12 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    **从来不是拒帧的依据**（解码器对 `constraint` 不做任何校验，见
  *    `test/protocol/work-waiver.test.ts`），因此老端收到它照样解得开，最坏的观感是
  *    那一行显示不出这是哪一条豁免。
+ *
+ *  - **18**：`InputRequest` 增补 `url`、`multiple` 与 `allowCustom`，`InputReply` 增补
+ *    `choiceIds`，用于 MCP URL elicitation、多选表单，以及带“省略”等辅助动作的自由输入。
+ *    全部是已知载荷上的可选字段，旧端忽略即可；新端收到旧载荷时继续按单选或自由文本处理。
  */
-export const PROTOCOL_MINOR_VERSION = 17;
+export const PROTOCOL_MINOR_VERSION = 18;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

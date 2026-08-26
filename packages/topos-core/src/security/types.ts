@@ -201,6 +201,7 @@ export interface AskResult {
   readonly cause: AskCause;
   readonly value: string | undefined;
   readonly choiceId: string | undefined;
+  readonly choiceIds?: readonly string[] | undefined;
 }
 
 export type InputResponder = (
@@ -210,6 +211,7 @@ export type InputResponder = (
   readonly outcome: 'answered' | 'cancelled' | 'unavailable';
   readonly value?: string;
   readonly choiceId?: string;
+  readonly choiceIds?: readonly string[];
 }>;
 
 export type { ApprovalDecision, BoundaryViolation, InputChoice, InputRequest, PermissionRequest };

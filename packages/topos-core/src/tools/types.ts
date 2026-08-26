@@ -95,9 +95,21 @@ export const TOOL_ERROR_CODES = [
   'timeout',
   'command-failed',
   'search-failed',
+  /** 外部工具已执行，但服务器明确返回失败。 */
+  'external-tool-failed',
+  /** 外部工具在本次调用期间断线或不可达。 */
+  'external-tool-unavailable',
 ] as const;
 
 export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];
+
+/** 工具产生并写入 BlobStore 的媒体或二进制附件。 */
+export interface ToolAttachmentRef {
+  readonly locator: BlobLocator;
+  readonly mediaType: string;
+  readonly bytes?: number | undefined;
+  readonly name?: string | undefined;
+}
 
 /**
  * 一次工具调用的结果。
@@ -132,10 +144,14 @@ export interface ToolResult {
    * 模型无法可靠判断命令是否失败（design D5）。被信号杀死时为 `null`。
    */
   readonly exitCode?: number | null | undefined;
+  /** 附件只以定位符进入日志；第一版不直接注入模型的多模态消息。 */
+  readonly attachments?: readonly ToolAttachmentRef[] | undefined;
 }
 
 /** 工具参数模式。形状按 JSON Schema 的子集，供模型客户端直接转成端点的工具声明。 */
 export interface ToolInputSchema {
+  /** 允许完整 JSON Schema 2020-12 关键字，例如 `$defs`、`allOf` 与 `unevaluatedProperties`。 */
+  readonly [keyword: string]: unknown;
   readonly type: 'object';
   readonly properties: Readonly<Record<string, unknown>>;
   readonly required?: readonly string[] | undefined;

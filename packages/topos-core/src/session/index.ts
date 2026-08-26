@@ -37,6 +37,8 @@ export type {
   SessionId,
   SessionNoticeEvent,
   RunModelEvent,
+  RunToolDefinition,
+  RunToolsEvent,
   SessionStartedEvent,
   SystemPromptEvent,
   TextBlock,

@@ -125,8 +125,14 @@ export interface InputChoiceView {
 export interface InputPromptView {
   readonly kind: 'input';
   readonly question: string;
+  /** 需要用户在外部完成操作的地址；终端只展示，不自动打开。 */
+  readonly url?: string | undefined;
   /** 空数组即自由输入题。 */
   readonly choices: readonly InputChoiceView[];
+  /** 有选项时仍接受自由值。 */
+  readonly allowCustom: boolean;
+  /** 允许一次提交多个选项。 */
+  readonly multiple: boolean;
   readonly multiline: boolean;
   readonly defaultValue: string | undefined;
 }
@@ -147,6 +153,7 @@ export type PromptAnswer =
       readonly outcome: 'answered' | 'cancelled';
       readonly value: string | undefined;
       readonly choiceId: string | undefined;
+      readonly choiceIds?: readonly string[] | undefined;
     };
 
 /** 运行收尾时的数字摘要。渲染层只管排版，不解释这些数字的来历。 */

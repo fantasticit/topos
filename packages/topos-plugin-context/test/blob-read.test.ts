@@ -202,6 +202,27 @@ describe('blob_read 的白名单来自会话日志投影', () => {
     // 总长退回按实际内容算，而不是含糊其辞或干脆不说。
     expect(noteLineOf(result, ref.locator)).toContain(String(ref.bytes));
   });
+
+  it('tool.result 附件的定位符也进入本会话回读白名单', async () => {
+    fixture = await makeLoopFixture([]);
+    const ref = await fixture.toolContext.blobs.put(encoder.encode('MCP 二进制结果'));
+    await fixture.log.append([
+      {
+        type: 'tool.result',
+        callId: 'mcp-1',
+        name: 'mcp__remote__download',
+        output: '已生成附件',
+        attachments: [
+          { locator: ref.locator, mediaType: 'application/octet-stream', bytes: ref.bytes },
+        ],
+      },
+    ]);
+
+    const result = await readRange(fixture, { locator: ref.locator });
+
+    expect(result.ok).toBe(true);
+    expect(bodyOf(result)).toBe('MCP 二进制结果');
+  });
 });
 
 describe('blob_read 拒绝本会话没产生过的定位符', () => {

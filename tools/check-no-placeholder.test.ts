@@ -2,8 +2,8 @@
  * 禁占位内容那道闸的**覆盖面**：扫描根不许漏掉任何一个包。
  *
  * 这条用例守的是一笔真账。默认扫描根从前是一张手抄的名单（core / cli / host / app /
- * desktop 五个包），而仓里有十九个包——`@topos/plugin-wiki` 与另外十二个新包一个都不在
- * 名单上。它的失效形态**完全无声**：
+ * desktop 五个包），而仓库后来增长到二十个包——包括 `@topos/plugin-mcp` 在内的新增包
+ * 大多不在名单上。它的失效形态**完全无声**：
  *
  *  - 那些包的 `.eslintrc.cjs` 确实开着 `topos/no-placeholder-domain`，看上去有人守；
  *  - 但 `rules/coding-standards.md` 说的是**双重落地**，脚本那一半的职责恰恰是

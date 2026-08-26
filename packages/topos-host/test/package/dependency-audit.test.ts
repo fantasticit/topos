@@ -107,6 +107,7 @@ const RUNTIME_ALLOWLIST = [
   '@topos/plugin-skill',
   '@topos/plugin-context',
   '@topos/plugin-memory',
+  '@topos/plugin-mcp',
   '@topos/plugin-subagent',
   '@topos/plugin-team',
   '@topos/plugin-image-understanding',

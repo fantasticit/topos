@@ -106,7 +106,10 @@ function inputBodyOf(request: InputRequest): PromptBody {
   return {
     kind: 'input',
     question: request.prompt,
+    ...(request.url === undefined ? {} : { url: request.url }),
     choices: (request.choices ?? []).map((choice) => ({ id: choice.id, label: choice.label })),
+    allowCustom: request.allowCustom ?? false,
+    multiple: request.multiple ?? false,
     multiline: request.multiline ?? false,
     defaultValue: request.defaultValue,
   };
@@ -175,6 +178,7 @@ function inputReplyOf(answer: Extract<PromptAnswer, { kind: 'input' }>): ReplyPa
     outcome: 'answered',
     ...(answer.value === undefined ? {} : { value: answer.value }),
     ...(answer.choiceId === undefined ? {} : { choiceId: answer.choiceId }),
+    ...(answer.choiceIds === undefined ? {} : { choiceIds: answer.choiceIds }),
   };
 }
 

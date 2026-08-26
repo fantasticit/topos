@@ -1,0 +1,115 @@
+export const MCP_CONFIG_KEY = 'topos.mcp';
+export const MCP_CONFIG_VERSION = 1;
+
+export type McpToolApproval = 'ask' | 'trusted';
+
+export interface McpEnvironmentSecret {
+  readonly source: 'env';
+  readonly name: string;
+}
+
+export interface McpLiteralSecret {
+  readonly source: 'literal';
+  readonly value: string;
+}
+
+export type McpSecretValue = McpEnvironmentSecret | McpLiteralSecret;
+
+export interface McpServerCommon {
+  readonly id: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly toolApproval: McpToolApproval;
+  readonly connectTimeoutMs?: number | undefined;
+  readonly callTimeoutMs?: number | undefined;
+}
+
+export interface McpStdioServerConfig extends McpServerCommon {
+  readonly transport: 'stdio';
+  readonly command: string;
+  readonly args?: readonly string[] | undefined;
+  readonly cwd?: string | undefined;
+  readonly env?: Readonly<Record<string, McpSecretValue>> | undefined;
+}
+
+export interface McpHttpServerConfig extends McpServerCommon {
+  readonly transport: 'streamable-http';
+  readonly url: string;
+  readonly bearer?: McpSecretValue | undefined;
+  readonly headers?: Readonly<Record<string, McpSecretValue>> | undefined;
+  readonly allowInsecureHttp?: boolean | undefined;
+}
+
+export type McpServerConfig = McpStdioServerConfig | McpHttpServerConfig;
+
+export interface McpConfigDoc {
+  readonly version: 1;
+  readonly servers: readonly McpServerConfig[];
+}
+
+export type SecretPatch =
+  | { readonly operation: 'preserve' }
+  | { readonly operation: 'delete' }
+  | { readonly operation: 'replace'; readonly value: McpSecretValue };
+
+interface McpServerDraftCommon {
+  readonly id: string;
+  readonly name: string;
+  readonly toolApproval: McpToolApproval;
+  readonly connectTimeoutMs?: number | undefined;
+  readonly callTimeoutMs?: number | undefined;
+}
+
+export interface McpStdioServerDraft extends McpServerDraftCommon {
+  readonly transport: 'stdio';
+  readonly command: string;
+  readonly args?: readonly string[] | undefined;
+  readonly cwd?: string | undefined;
+  readonly env?: Readonly<Record<string, SecretPatch>> | undefined;
+}
+
+export interface McpHttpServerDraft extends McpServerDraftCommon {
+  readonly transport: 'streamable-http';
+  /** 更新时省略表示保留已存 URL；新增或切换传输时仍必须提供。 */
+  readonly url?: string | undefined;
+  readonly bearer?: SecretPatch | undefined;
+  readonly headers?: Readonly<Record<string, SecretPatch>> | undefined;
+  readonly allowInsecureHttp?: boolean | undefined;
+}
+
+export type McpServerDraft = McpStdioServerDraft | McpHttpServerDraft;
+
+export interface McpSecretSummary {
+  readonly configured: true;
+  readonly source: 'environment' | 'stored';
+  readonly name?: string | undefined;
+}
+
+export interface McpConfiguredSummary {
+  readonly configured: true;
+}
+
+export interface McpSequenceSummary extends McpConfiguredSummary {
+  readonly count: number;
+}
+
+export interface McpRedactedStdioServer extends Omit<McpStdioServerConfig, 'args' | 'env'> {
+  readonly args?: McpSequenceSummary | undefined;
+  readonly env?: Readonly<Record<string, McpSecretSummary>> | undefined;
+}
+
+export interface McpRedactedHttpServer extends Omit<
+  McpHttpServerConfig,
+  'bearer' | 'headers' | 'url'
+> {
+  readonly url: McpConfiguredSummary;
+  readonly bearer?: McpSecretSummary | undefined;
+  readonly headers?: Readonly<Record<string, McpSecretSummary>> | undefined;
+}
+
+export type McpRedactedServer = McpRedactedStdioServer | McpRedactedHttpServer;
+
+export interface McpRedactedConfigDoc {
+  readonly version: 1;
+  readonly servers: readonly McpRedactedServer[];
+}

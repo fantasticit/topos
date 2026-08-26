@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createToolSuite, type ToolExtensionContext } from '@/composition/index';
+import { createAgent, createToolSuite, type ToolExtensionContext } from '@/composition/index';
 import type { Tool, ToolResult } from '@/tools/types';
 
 import { makeAgentFixture, type AgentFixture } from '../integration/support/agent-fixture';
@@ -35,6 +35,7 @@ const BASE = {
   modelName: 'm',
   deploymentMode: 'workspace-write',
   requiredEnforcement: 'full',
+  tools: [],
 } as const;
 
 const NOOP: Tool = {
@@ -103,6 +104,77 @@ describe('工具贡献的装配', () => {
 
     expect(capture.seen).toHaveLength(1);
     expect(capture.seen[0]?.config.extensions).toEqual({ 'x.y': { on: true } });
+  });
+
+  it('宿主工具与能力贡献出现最终重名时拒绝装配，不允许后置工具静默覆盖', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+
+    expect(() =>
+      createToolSuite(fixture!.run, {
+        ...BASE,
+        extraTools: [NOOP],
+        toolExtensions: [capturing([{ ...NOOP }]).contribute],
+      }),
+    ).toThrow(/DUPLICATE_TOOL_NAME.*ext_noop/u);
+  });
+
+  it('后一条贡献在装配时看见此前最终工具名，可在返回前隔离冲突组', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    let known: readonly string[] = [];
+
+    const suite = createToolSuite(fixture.run, {
+      ...BASE,
+      extraTools: [{ ...NOOP, name: 'host_tool' }],
+      toolExtensions: [
+        () => [NOOP],
+        (context) => {
+          known = context.knownToolNames();
+          return [];
+        },
+      ],
+    });
+
+    expect(known).toEqual(['host_tool', 'ext_noop']);
+    expect(suite.tools.map((tool) => tool.name)).toEqual(['host_tool', 'ext_noop']);
+  });
+
+  it('后置边界工厂拿到该 agent 白名单裁剪后的最终工具对象', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    let seen: readonly Tool[] = [];
+
+    const agent = createAgent(fixture.run, {
+      ...BASE,
+      tools: [NOOP, { ...NOOP, name: 'hidden' }],
+      expert: { toolNames: ['ext_noop'] },
+      boundaryForTools: (tools) => {
+        seen = tools;
+        return () => undefined;
+      },
+    });
+
+    expect(seen).toEqual(agent.tools);
+    expect(seen.map((tool) => tool.name)).toEqual(['ext_noop']);
+  });
+
+  it('最终化器在 agentExtensions 追加工具后运行并决定模型实际拿到的工具对象', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const late = { ...NOOP, description: '派生运行扩展后置贡献的同名宿主工具' };
+    let seen: readonly Tool[] = [];
+
+    const agent = createAgent(fixture.run, {
+      ...BASE,
+      toolExtensions: [() => [NOOP]],
+      agentExtensions: [() => ({ tools: [late] })],
+      toolFinalizers: [
+        (tools) => {
+          seen = tools;
+          return tools.filter((tool) => tool === late);
+        },
+      ],
+    });
+
+    expect(seen).toEqual([NOOP, late]);
+    expect(agent.tools).toEqual([late]);
   });
 });
 

@@ -17,6 +17,8 @@ import { ComposerSettings } from './ComposerSettings.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import type { MemoryPort } from './use-memory.js';
 import type { AutomationExportView } from './automation-view.js';
+import type { McpPort } from './use-mcp.js';
+import { McpCenter } from './McpCenter.js';
 import type { DoctorReport, StatsOverview } from './observability-commands.js';
 import type { RunRecord } from './run-ledger.js';
 import { NATIVE_SKIN, type SkinManifest } from './skin.js';
@@ -24,7 +26,7 @@ import nav from './nav-item.module.css';
 import styles from './app-settings.module.css';
 
 type SettingsPane =
-  'appearance' | 'shortcuts' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
+  'appearance' | 'shortcuts' | 'model' | 'mcp' | 'user' | 'profile' | 'diagnostics' | 'memory';
 
 /**
  * 诊断页那几格**可给可不给**的口子。
@@ -57,6 +59,7 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   appearance: '外观',
   shortcuts: '快捷键',
   model: '模型',
+  mcp: 'MCP 服务器',
   user: '称呼',
   profile: '资料',
   diagnostics: '诊断',
@@ -78,6 +81,30 @@ function ShortcutPane(props: {
     return null;
   }
   return <ComposerSettings shortcut={props.shortcut} onChange={props.onSave} />;
+}
+
+function availablePanes(props: {
+  readonly mcp?: McpPort | undefined;
+  readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  readonly onSaveName?: ((displayName: string) => void) | undefined;
+  readonly onLoadStats?: (() => Promise<StatsOverview>) | undefined;
+  readonly onCheckDoctor?: (() => Promise<DoctorReport>) | undefined;
+  readonly onInspectRun?:
+    ((query: { sessionId: string; runId: string }) => Promise<RunDetail>) | undefined;
+  readonly memory?: MemoryPort | undefined;
+}): readonly SettingsPane[] {
+  return [
+    'appearance',
+    ...shortcutPaneOf(props.onSaveComposerSendShortcut),
+    'model',
+    ...(props.mcp === undefined ? [] : (['mcp'] as const)),
+    ...(props.onSaveName === undefined ? [] : (['user'] as const)),
+    ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
+    ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
+      ? []
+      : (['diagnostics'] as const)),
+    ...(props.memory === undefined ? [] : (['memory'] as const)),
+  ];
 }
 
 export function AppSettings(props: {
@@ -122,6 +149,8 @@ export function AppSettings(props: {
   onRevealAutomationExport?: (() => Promise<void>) | undefined;
   /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
   memory?: MemoryPort | undefined;
+  /** 用户级 MCP 配置。没连上宿主时不给，避免摆一个无法保存的表单。 */
+  mcp?: McpPort | undefined;
 }) {
   const models = props.models ?? [];
   const [pane, setPane] = useState<SettingsPane>('appearance');
@@ -129,17 +158,7 @@ export function AppSettings(props: {
    * **摆得出来的那几格**。少了这张表，导航按钮与右侧内容各判各的可用性，
    * 而判歪的那一次形态是：按钮在、点进去一片空白。
    */
-  const panes: readonly SettingsPane[] = [
-    'appearance',
-    ...shortcutPaneOf(props.onSaveComposerSendShortcut),
-    'model',
-    ...(props.onSaveName === undefined ? [] : (['user'] as const)),
-    ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
-    ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
-      ? []
-      : (['diagnostics'] as const)),
-    ...(props.memory === undefined ? [] : (['memory'] as const)),
-  ];
+  const panes = availablePanes(props);
   return (
     <Modal
       open
@@ -210,6 +229,7 @@ export function AppSettings(props: {
               shortcut={props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT}
               onSave={props.onSaveComposerSendShortcut}
             />
+            {pane === 'mcp' && props.mcp !== undefined ? <McpCenter port={props.mcp} /> : null}
             {pane === 'user' && props.onSaveName !== undefined ? (
               <UserCenter
                 {...(props.displayName === undefined ? {} : { displayName: props.displayName })}

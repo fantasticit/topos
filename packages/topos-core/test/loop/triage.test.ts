@@ -36,6 +36,8 @@ describe('loop/failure 三类分流表', () => {
     expect(TOOL_FAILURE_CLASSIFICATION['sandbox-runner-failure']).toBe('never-ran');
     expect(TOOL_FAILURE_CLASSIFICATION['launch-failed']).toBe('never-ran');
     expect(TOOL_FAILURE_CLASSIFICATION['command-failed']).toBe('ran-and-failed');
+    expect(TOOL_FAILURE_CLASSIFICATION['external-tool-failed']).toBe('ran-and-failed');
+    expect(TOOL_FAILURE_CLASSIFICATION['external-tool-unavailable']).toBe('ran-and-failed');
     expect(TOOL_FAILURE_CLASSIFICATION['no-match']).toBe('invalid-call');
   });
 

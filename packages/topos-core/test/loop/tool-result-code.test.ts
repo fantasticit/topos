@@ -21,7 +21,7 @@ import type { ConfinedArgv, SandboxSeam } from '@/exec/sandbox';
 import { runAgentLoop } from '@/loop/run';
 import { createNodeProcessRunner } from '@/node/process-runner';
 import { createBashTool } from '@/tools/bash';
-import type { ToolContext } from '@/tools/types';
+import type { Tool, ToolContext } from '@/tools/types';
 import type { SessionEvent, ToolResultEvent } from '@/session/types';
 
 import { makeLoopFixture, textStep, toolStep, userInput, type LoopFixture } from './support';
@@ -59,6 +59,40 @@ function withMissingRoot(context: ToolContext, root: string): ToolContext {
 }
 
 describe('工具结果里的结构化错误码', () => {
+  it('工具产生的媒体附件定位符完整写入会话事件', async () => {
+    fixture = await makeLoopFixture([
+      toolStep([{ callId: 'c1', name: 'MediaProbe', input: {} }]),
+      textStep('已收到'),
+    ]);
+    const locator = 'a'.repeat(64);
+    const tool: Tool = {
+      name: 'MediaProbe',
+      description: '产生一份媒体结果',
+      inputSchema: { type: 'object', properties: {} },
+      execute: () =>
+        Promise.resolve({
+          ok: true,
+          output: '图片已保存',
+          attachments: [{ locator, mediaType: 'image/png', bytes: 3 }],
+        }),
+    };
+
+    await runAgentLoop({
+      runId: 'run-media-result',
+      log: fixture.log,
+      model: fixture.model,
+      modelName: 'test-model',
+      tools: [tool],
+      toolContext: fixture.toolContext,
+      events: fixture.sink,
+      input: userInput('生成媒体'),
+    });
+
+    expect(resultsOf(await fixture.records())[0]?.attachments).toEqual([
+      { locator, mediaType: 'image/png', bytes: 3 },
+    ]);
+  });
+
   it('沙箱根不在盘上：子进程起不来，日志里的分类是 launch-failed 而不只是一句人话', async () => {
     fixture = await makeLoopFixture([
       toolStep([{ callId: 'c1', name: 'Bash', input: { command: 'echo ok' } }]),
@@ -93,22 +127,22 @@ describe('工具结果里的结构化错误码', () => {
 
   it('成功的工具结果不写这个字段——缺席就是"没有分类"，不是某个默认值', async () => {
     fixture = await makeLoopFixture([
-      toolStep([{ callId: 'c1', name: 'Bash', input: { command: 'echo ok' } }]),
+      toolStep([{ callId: 'c1', name: 'SuccessProbe', input: {} }]),
       textStep('好了'),
     ]);
+    const tool: Tool = {
+      name: 'SuccessProbe',
+      description: '返回一份成功结果',
+      inputSchema: { type: 'object', properties: {} },
+      execute: () => Promise.resolve({ ok: true, output: 'ok' }),
+    };
 
     await runAgentLoop({
       runId: 'run-launch-ok',
       log: fixture.log,
       model: fixture.model,
       modelName: 'test-model',
-      tools: [
-        createBashTool({
-          requiredEnforcement: 'full',
-          runner: createNodeProcessRunner(),
-          sandbox: passthrough,
-        }),
-      ],
+      tools: [tool],
       toolContext: fixture.toolContext,
       events: fixture.sink,
       input: userInput('跑条命令'),

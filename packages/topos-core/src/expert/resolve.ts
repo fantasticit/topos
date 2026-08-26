@@ -106,6 +106,29 @@ function registeredNameOf(declared: string, known: ReadonlySet<string>): string 
   return COMMAND_TOOL_NAMES.find((name) => known.has(name));
 }
 
+function prefixOf(declared: string): string | undefined {
+  const firstStar = declared.indexOf('*');
+  return firstStar > 0 && firstStar === declared.length - 1 ? declared.slice(0, -1) : undefined;
+}
+
+function registeredNamesOf(declared: string, known: ReadonlySet<string>): readonly string[] {
+  const prefix = prefixOf(declared);
+  if (prefix !== undefined) {
+    return [...known]
+      .filter((name) => name.startsWith(prefix))
+      .sort((left, right) => left.localeCompare(right));
+  }
+  const exact = registeredNameOf(declared, known);
+  return exact === undefined ? [] : [exact];
+}
+
+function expandToolNames(
+  declared: readonly string[],
+  known: ReadonlySet<string>,
+): readonly string[] {
+  return [...new Set(declared.flatMap((tool) => registeredNamesOf(tool, known)))];
+}
+
 /**
  * 把一份已解析的配置变成事实。
  *
@@ -120,7 +143,9 @@ export function resolveExpertConfig(
 ): ResolvedExpert {
   const known = new Set(knownToolNames);
   // 命令工具那一支即便没对上也不算未知——它要么换个拼法，要么本机整体没有。
-  const unknown = config.tools.filter((tool) => !known.has(tool) && !isCommandTool(tool));
+  const unknown = config.tools.filter(
+    (tool) => registeredNamesOf(tool, known).length === 0 && !isCommandTool(tool),
+  );
   if (unknown.length > 0) {
     // 不静默丢掉：一个被改名的工具会让专家悄悄少一半能力，而配置看起来完好无损。
     throw new ExpertError(
@@ -143,13 +168,9 @@ export function resolveExpertConfig(
     // 可选那一栏**排在硬要求之后**：顺序是呈现给模型的顺序，而"没有它也能干活"
     // 的东西排在后面与它的分量一致。同一次映射、同一次去重，因此两栏走的是
     // 逐字相同的一条路——差别只在上面那道未知检查放不放行。
-    toolNames: Object.freeze([
-      ...new Set(
-        [...config.tools, ...(config.optionalTools ?? [])]
-          .map((tool) => registeredNameOf(tool, known))
-          .filter((name): name is string => name !== undefined),
-      ),
-    ]),
+    toolNames: Object.freeze(
+      expandToolNames([...config.tools, ...(config.optionalTools ?? [])], known),
+    ),
   });
 }
 

@@ -15,8 +15,17 @@ import { mkdir } from 'node:fs/promises';
 import { beginRun, createAgent } from '@topos/core';
 import type { InputResponder, PermissionResponder } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
+import {
+  EMPTY_MCP_CONFIG,
+  mcpBoundaryGuard,
+  mcpToolIntegration,
+  openMcpRuntime,
+  readMcpConfig,
+  type McpRuntime,
+} from '@topos/plugin-mcp';
 
 import { capabilitiesOf } from './runtime-capabilities.js';
+import { capabilityEnabled, ENV_KEYS } from './config.js';
 import {
   DEFAULT_TURN_BUDGET,
   type AgentRunOptions,
@@ -57,6 +66,7 @@ export function respondersOf(channel: RunChannel): {
         outcome: payload.outcome,
         ...(payload.value === undefined ? {} : { value: payload.value }),
         ...(payload.choiceId === undefined ? {} : { choiceId: payload.choiceId }),
+        ...(payload.choiceIds === undefined ? {} : { choiceIds: payload.choiceIds }),
       };
     },
   };
@@ -86,10 +96,36 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     });
     options.observeRun?.('opened', run);
     const responders = respondersOf(channel);
+    let mcp: McpRuntime | undefined;
     try {
       const capabilities = await capabilitiesOf(run, options, responders.ask, channel.emit);
+      mcp = await openCliMcpRuntime(
+        run,
+        options,
+        responders.ask,
+        (capabilities.extraTools ?? []).map((tool) => tool.name),
+      );
+      const runMcp = mcp;
+      for (const diagnostic of mcp.diagnostics) {
+        channel.emit({
+          type: 'notice',
+          level: 'warn',
+          code: 'MCP_SERVER_UNAVAILABLE',
+          message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
+        });
+      }
+      const mcpIntegration = mcpToolIntegration(mcp, (diagnostic) => {
+        channel.emit({
+          type: 'notice',
+          level: 'warn',
+          code: 'MCP_SERVER_UNAVAILABLE',
+          message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
+        });
+      });
       const agent = createAgent(run, {
         ...capabilities,
+        toolExtensions: [...(capabilities.toolExtensions ?? []), mcpIntegration.toolExtension],
+        toolFinalizers: [...(capabilities.toolFinalizers ?? []), mcpIntegration.toolFinalizer],
         modelName: options.modelName,
         events: channel.emit,
         deploymentMode: options.sandboxMode,
@@ -113,7 +149,7 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         // 有效，那是部署方要自己拍板的事）。它现在住在 `@topos/plugin-memory`，
         // 因此那一拨发生在 `pluginWiringOf` 里——三个键必须一处产出，见那边的注释。
         maxTurns: options.maxTurns ?? DEFAULT_TURN_BUDGET,
-        ...(options.boundary === undefined ? {} : { boundary: options.boundary }),
+        boundaryForTools: (tools) => mcpBoundaryGuard(runMcp, tools, options.boundary),
         ...(options.now === undefined ? {} : { now: options.now }),
       });
       const result = await agent.start({
@@ -126,10 +162,31 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       };
     } finally {
       // 谁开的谁关。**写在 finally 里**：异常路径才是最容易漏掉释放的那条。
+      await mcp?.close();
       run.dispose();
       options.observeRun?.('released', run);
     }
   };
+}
+
+async function openCliMcpRuntime(
+  run: Parameters<typeof capabilitiesOf>[0],
+  options: TurnRunOptions,
+  ask: InputResponder,
+  reservedToolNames: readonly string[],
+): Promise<McpRuntime> {
+  const env = options.env ?? {};
+  const enabled = capabilityEnabled(env, ENV_KEYS.mcp);
+  const config = enabled
+    ? await readMcpConfig(run.session.workspace.process.docs)
+    : EMPTY_MCP_CONFIG;
+  return openMcpRuntime(config, {
+    workspaceRoot: run.session.workspace.scope.root,
+    environment: env,
+    input: ask,
+    signal: run.signal,
+    reservedToolNames,
+  });
 }
 
 /**

@@ -266,6 +266,26 @@ describe('铺出来的包树', () => {
   });
 
   /**
+   * MCP 客户端不是单文件：stdio、协议校验与认证辅助模块都引用它声明的运行时依赖。
+   * 只铺 `@topos/plugin-mcp` 会让宿主在用户机器上加载入口时直接退出，而开发机上的
+   * pnpm 工作区会替它把这个洞遮住。这里从临时 sidecar 树直接 import 官方客户端，
+   * 让 Node 自己验证整条依赖闭包是否真的可解析。
+   */
+  it('MCP 官方客户端及其运行时依赖完整铺进 sidecar', async () => {
+    const entry = path.join(
+      staged,
+      'node_modules',
+      '@modelcontextprotocol',
+      'client',
+      'dist',
+      'index.mjs',
+    );
+
+    expect(existsSync(entry)).toBe(true);
+    await expect(import(pathToFileURL(entry).href)).resolves.toBeTypeOf('object');
+  });
+
+  /**
    * **Windows 受限令牌启动器必须在包里**（`topos-windows-runnable` D-W6）。
    *
    * 少了它，Windows 上第一次调命令工具就是 `SANDBOX_UNAVAILABLE` → `never-ran`
@@ -389,15 +409,15 @@ describe('铺出来的包树', () => {
    * 「清单里有那个名字」≠「包里有那个东西」≠「那个东西跑得起来」，而这一整轮事故
    * 的病根就是这三件事被当成了一件。所以它**真的把铺出来的那棵树里的后台服务拉起来**，
    * 真的等它写下 `daemon.json`，真的拿那份一次性引导凭据兑一次 `/bootstrap`，
-   * 最后真的用 `SIGTERM` 停掉它、看它有没有把记录带走。
+   * 最后经平台支持的正常关停通道停掉它、看它有没有把记录带走。
    *
    * 一次成功的启动等于把整张 ESM 静态图连同 `@topos/*` 那十几个包一起验了一遍
    * （少铺任何一个都是 `ERR_MODULE_NOT_FOUND`），而后面三步各自钉住一件事：
    *
    *  - **写记录** —— 壳的发现机制唯一的输入。它不出现，壳就是轮询 30 秒超时；
    *  - **兑凭据** —— 那份凭据是一次性的，兑完盘上就没了。这一步同时验了"它烧掉了"；
-   *  - **`SIGTERM` 之后记录消失** —— `topos daemon stop` 与壳的「重新启动后台服务」
-   *    走的都是这条路（宿主入口没有 `stop` 子命令）。它不成立，那两条路就都是假的。
+   *  - **正常关停后记录消失** —— POSIX 使用 `SIGTERM`，Windows 使用宿主已有的
+   *    stdin `shutdown` 行；Windows 的 `child.kill('SIGTERM')` 会强制终止，无法验证正常收场。
    *
    * **环境必须洗干净**：vitest 给 worker 注了 `NODE_PATH`（指向 pnpm 那个隐藏的提升
    * 目录），不摘掉的话，包里缺的依赖会从仓库里解析到，这一条就白设了——koffi 那次
@@ -410,7 +430,7 @@ describe('铺出来的包树', () => {
     const child = spawn(process.execPath, [entry, '--home', home], {
       cwd: tmpdir(),
       env: { ...buildLikeEnv(), TOPOS_HOME: home },
-      stdio: ['ignore', 'ignore', 'pipe'],
+      stdio: ['pipe', 'ignore', 'pipe'],
     });
     const noise: string[] = [];
     child.stderr.setEncoding('utf8');
@@ -441,8 +461,13 @@ describe('铺出来的包树', () => {
       );
       expect(burned.bootstrap).toBeUndefined();
 
-      // `SIGTERM` 走的是宿主完整的收场，收场把记录带走——`stop` 那条路全靠它。
-      child.kill('SIGTERM');
+      // Windows 无法捕获 `child.kill('SIGTERM')`；用宿主与壳共用的跨平台关停行。
+      if (process.platform === 'win32') {
+        child.stdin.write('shutdown\n');
+        child.stdin.end();
+      } else {
+        child.kill('SIGTERM');
+      }
 
       expect(await pollUntil(() => !existsSync(record))).toBe(true);
     } finally {

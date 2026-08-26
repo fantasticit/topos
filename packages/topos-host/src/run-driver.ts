@@ -18,6 +18,16 @@ import {
 import type { Tool } from '@topos/core';
 import { createSkillInstallTool } from '@topos/plugin-skill';
 import {
+  EMPTY_MCP_CONFIG,
+  mcpBoundaryGuard,
+  mcpToolIntegration,
+  openMcpRuntime,
+  readMcpConfig,
+  type McpConfigDoc,
+  type McpRuntime,
+  type McpRuntimeDiagnostic,
+} from '@topos/plugin-mcp';
+import {
   buildAgentProcessEnv,
   defaultWritableRootsFor,
   resolveAgentShell,
@@ -31,6 +41,8 @@ import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
 
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
+import { readDisabledCapabilities } from './capability-state.js';
+import { capabilityEnabledSet } from './host-capabilities.js';
 
 import {
   capabilityEnabled,
@@ -189,6 +201,59 @@ function extraToolsOf(
         }),
       ]
     : [];
+}
+
+async function readHostMcpConfig(host: ToposHost): Promise<McpConfigDoc> {
+  const enabledCapabilities = capabilityEnabledSet({
+    env: host.env,
+    disabled: await readDisabledCapabilities(host.process.docs),
+  });
+  return enabledCapabilities.has('mcp') ? readMcpConfig(host.process.docs) : EMPTY_MCP_CONFIG;
+}
+
+async function openHostMcpRuntime(
+  config: McpConfigDoc,
+  environment: Readonly<Record<string, string | undefined>>,
+  workspaceRoot: string,
+  ask: InputResponder,
+  signal: AbortSignal,
+  reservedToolNames: readonly string[],
+): Promise<McpRuntime> {
+  return openMcpRuntime(config, {
+    workspaceRoot,
+    environment,
+    input: ask,
+    signal,
+    reservedToolNames,
+  });
+}
+
+function emitMcpDiagnostic(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+  diagnostic: McpRuntimeDiagnostic,
+): void {
+  host.emitFrame(
+    sessionId,
+    journal.event({
+      type: 'notice',
+      level: 'warn',
+      code: 'MCP_SERVER_UNAVAILABLE',
+      message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
+    }),
+  );
+}
+
+function emitMcpDiagnostics(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+  runtime: McpRuntime,
+): void {
+  for (const diagnostic of runtime.diagnostics) {
+    emitMcpDiagnostic(host, sessionId, journal, diagnostic);
+  }
 }
 
 /**
@@ -362,150 +427,19 @@ function transportFor(
   );
 }
 
-/**
- * 装起这一轮并把它交给 agent。**预算那一格由调用方（{@link defaultDriver}）管**：
- * 这里从头到尾可能在任何一个 `await` 上抛（工作区没了、装配失败、沙箱起不来），
- * 而"抛了要把格子还回去"是一条只该写一遍的规矩。
- */
-const startRun: RunDriver = async (host, submit) => {
-  const parts = await host.requireModel(submit.modelProfileId);
-  const session = host.sessions.require(submit.sessionId);
-  const runId = randomUUID();
-  host.journalOf(submit.sessionId, runId);
-  host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
-  host.emitStatus(submit.sessionId, 'running');
-  const workspace = await host.workspaceOf(session.workspaceId);
-  const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });
-  const run = beginRun(sessionCtx, { runId });
-  /*
-   * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
-   * 在中止信号上完全同形，而界面对中止是静默的——后两种在屏幕上就成了"莫名结束"。
-   */
-  host.sessions.bindAbort(submit.sessionId, (reason) => {
-    run.abort(reason);
-  });
-  const transport = transportFor(host, parts);
-  const journal = host.journalOf(submit.sessionId, runId);
-  /*
-   * 提问通道**先拿出来**：`skill_install` 也要用它。
-   *
-   * 那个工具每一次都得用户当场点头（装一份技能等于让模型改自己此后的行为指引），
-   * 因此没有应答通道就不该注册它——装上等于给模型一条「问了必然没人答」的路。
-   * 这里两处用的必须是同一个：另造一份，弹窗会走一条界面不认识的通道。
-   */
-  const ask: InputResponder = async (request) => {
-    const id = randomUUID();
-    const frame = journal.request(id, request);
-    host.emitFrame(submit.sessionId, frame);
-    host.emitStatus(submit.sessionId, 'needs-input');
-    return host.requests.parkInput(submit.sessionId, id, request);
-  };
-  const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
-  emitRemedy(host, submit.sessionId, journal, exec.notice);
-  if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
-    emitRunUnconfined(host, submit.sessionId, journal);
-  }
-  const { workRuntime, wiring } = await runWiringOf({
-    host,
-    run,
-    workspace,
-    exec,
-    submit,
-    journal,
-    profile: parts.profile,
-    /*
-     * **外观那几件工具要的就是这一个 `ask`**（换主题、改排版每一次都得用户当场点头）。
-     * 另造一份的话，弹窗会走一条界面不认识的通道——与技能安装同一条规矩，
-     * 所以这里递的是上面那个，不是新建的。
-     */
-    ask,
-  });
-  const agentConfig: AgentConfig = {
-    /*
-     * **六个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
-     * 四个键**一处产出**。
-     *
-     * 一处产出这件事是纪律不是审美：这份配置靠若干次 `...` 展开拼起来，同一个键写两处，
-     * 后写的把前一处整个盖掉，而**没有任何一处会报错**。本文件为 `extraTools` 栽过一次
-     * （两个互斥分支各写一个，一类工具悄悄消失）。
-     *
-     * 执行体注册表从这里进去（`WorkConfig.executors`）：派给成员或后台作业的项靠它才真的
-     * 跑起来，也靠它在被级联收尾时真的被掐掉。
-     */
-    ...wiring,
-    /*
-     * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
-     * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
-     * `PATH` 里没有 git / npx），`<ws>/skills/` 又在可写边界之外。它一路撞
-     * `npx: command not found`、`/.nvm/...`、npm 缓存无权限，十四次调用之后把技能
-     * 装进了 `~/.claude/skills`，**而不是工作区**——于是 `Skill` 永远加载不到它。
-     * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
-     *
-     * 与命令行同一份实现、同一个开关名（`@topos/plugin-skill`）：同一台机器上
-     * 两个宿主对同一句话的理解必须一致。
-     */
-    /*
-     * 两类额外工具合成一份：技能安装与桌面外观，各由一个开关控制。
-     *
-     * **必须合并**：两处各写一个 `extraTools` 的话，后写的会把前一个整个盖掉——
-     * 而那种覆盖没有任何地方会报错，只是某一类工具在模型的表里悄悄消失。
-     *
-     * **图像那两块不从这里进**：它们是那两个插件包的工具贡献，走 `wiring` 那条
-     * （`toolExtensions`），因此拿得到这次装配真正在用的那份运行上下文。
-     */
-    ...(extraToolsOf(host, ask, run).length === 0
-      ? {}
-      : { extraTools: extraToolsOf(host, ask, run) }),
-    /*
-     * **RPM 闸**：档案里填了额度才装（见 `rateLimitConfigOf`）。
-     *
-     * 挂在这一层而不是传输层：并发的子代理与团队成员各有自己的 `ModelClient`，
-     * 但它们的 `AgentConfig` 是从这一份展开下去的——同一个实例顺着那条链共用一份额度，
-     * 各造一份就是 N × 额度，症状与压根没限流一模一样。
-     */
-    ...rateLimitConfigOf(parts.profile, parts.apiKey),
-    maxTurns: DEFAULT_TURN_BUDGET,
-    modelName: parts.profile.model,
-    // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
-    modelProfileId: parts.profile.id,
-    transport,
-    deploymentMode: submit.sandboxMode as SandboxMode,
-    shell: exec.shell,
-    shellDialect: exec.shellDialect,
-    bashTool: exec.bashTool,
-    env: exec.env,
-    /*
-     * **长驻进程按会话取，不按运行造**（与上面 `members` 同一条理由，也是同一个 bug 的
-     * 两种形态）。这一行就是「起个开发服务器」能活过本轮的全部落地：这里写成
-     * `createBackgroundProcesses()` 的话，每轮一份新的空表，模型下一轮既读不到输出
-     * 也杀不掉它，而进程还在机器上跑着。
-     */
-    background: host.background.of(submit.sessionId),
-    requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
-    // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
-    ...runtimeAccessOf(host, workspace.scope.root, submit),
-    permission: permissionResponder(host, submit.sessionId, journal),
-    ask,
-    events: emitEvents(host, submit.sessionId, journal),
-  };
-  // 回填：成员执行体要这份配置，收尾器要**包过发布层的**那份工作项存储。
-  const agent = workRuntime.ready(createAgent(run, agentConfig), agentConfig);
-  /**
-   * **炸了要说出来，且不许连累进程。**
-   *
-   * 这个 promise 此前是裸 `void` 的：`finally` 不吃 rejection，于是模型端点断了、
-   * 工具抛了、预算炸了，都会变成一个无人处理的 rejection，而 Node 22 对此的默认
-   * 反应是退出进程——**整个客户端连同其余所有会话一起死**。
-   *
-   * 吃掉还不够：只把状态设回 `idle` 的话，一次失败和一次顺利跑完在界面上长得
-   * 一模一样，用户等来的是什么都没说的沉默结束。所以错误既发成一条帧（进转录），
-   * 也带进状态的 `reason`（进会话行）。
-   */
+/** 已完成装配后的异步模型循环；所有正常与失败收尾只从这里发生。 */
+function startPreparedAgent(
+  host: ToposHost,
+  submit: RunSubmit,
+  agent: ReturnType<typeof createAgent>,
+  journal: ReturnType<ToposHost['journalOf']>,
+  mcp: McpRuntime,
+  run: ReturnType<typeof beginRun>,
+  sessionCtx: ReturnType<typeof openSessionContext>,
+): void {
   let failure: string | undefined;
   void agent
-    .start({
-      input: [{ type: 'user.message', text: submit.text }],
-    })
+    .start({ input: [{ type: 'user.message', text: submit.text }] })
     .catch((error: unknown) => {
       failure = error instanceof Error ? error.message : String(error);
       // 趁 journal 还在发：`finally` 里就把它扔了，那之后编不出帧。
@@ -517,32 +451,205 @@ const startRun: RunDriver = async (host, submit) => {
         }),
       );
     })
-    .finally(() => {
-      host.runBudget.release();
+    .finally(async () => {
+      try {
+        await mcp.close();
+      } catch {
+        host.emitFrame(
+          submit.sessionId,
+          journal.event({
+            type: 'notice',
+            level: 'warn',
+            code: 'MCP_CLOSE_FAILED',
+            message: 'MCP 连接关闭失败；本轮其余资源已继续清理。',
+          }),
+        );
+      } finally {
+        host.runBudget.release();
+        host.requests.dropSession(submit.sessionId);
+        host.dropJournal(submit.sessionId);
+        run.dispose();
+        sessionCtx.dispose();
+        host.emitStatus(submit.sessionId, 'idle', failure);
+        const queued = host.sessions.dequeue(submit.sessionId);
+        if (queued !== undefined) {
+          /*
+           * 档位与档案取排队那一句自己带的，不得沿用上一轮的 submit。
+           * 用户在两句之间切换模型或权限时，队列里的值才是这句话自己的选择。
+           */
+          void host.submit(
+            submit.sessionId,
+            queued.text,
+            queued.sandboxMode,
+            queued.modelProfileId,
+            queued.preapproval,
+          );
+        }
+      }
+    });
+}
+
+/**
+ * 装起这一轮并把它交给 agent。**预算那一格由调用方（{@link defaultDriver}）管**：
+ * 这里从头到尾可能在任何一个 `await` 上抛（工作区没了、装配失败、沙箱起不来），
+ * 而"抛了要把格子还回去"是一条只该写一遍的规矩。
+ */
+const startRun: RunDriver = async (host, submit) => {
+  const parts = await host.requireModel(submit.modelProfileId);
+  const session = host.sessions.require(submit.sessionId);
+  const workspace = await host.workspaceOf(session.workspaceId);
+  const mcpConfig = await readHostMcpConfig(host);
+  const runId = randomUUID();
+  host.journalOf(submit.sessionId, runId);
+  host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
+  host.emitStatus(submit.sessionId, 'running');
+  const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });
+  const run = beginRun(sessionCtx, { runId });
+  let mcp: McpRuntime | undefined;
+  try {
+    /*
+     * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
+     * 在中止信号上完全同形，而界面对中止是静默的——后两种在屏幕上就成了"莫名结束"。
+     */
+    host.sessions.bindAbort(submit.sessionId, (reason) => {
+      run.abort(reason);
+    });
+    const transport = transportFor(host, parts);
+    const journal = host.journalOf(submit.sessionId, runId);
+    /*
+     * 提问通道**先拿出来**：`skill_install` 也要用它。
+     *
+     * 那个工具每一次都得用户当场点头（装一份技能等于让模型改自己此后的行为指引），
+     * 因此没有应答通道就不该注册它——装上等于给模型一条「问了必然没人答」的路。
+     * 这里两处用的必须是同一个：另造一份，弹窗会走一条界面不认识的通道。
+     */
+    const ask: InputResponder = async (request) => {
+      const id = randomUUID();
+      const frame = journal.request(id, request);
+      host.emitFrame(submit.sessionId, frame);
+      host.emitStatus(submit.sessionId, 'needs-input');
+      return host.requests.parkInput(submit.sessionId, id, request);
+    };
+    const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
+    emitRemedy(host, submit.sessionId, journal, exec.notice);
+    if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
+      emitRunUnconfined(host, submit.sessionId, journal);
+    }
+    const { workRuntime, wiring } = await runWiringOf({
+      host,
+      run,
+      workspace,
+      exec,
+      submit,
+      journal,
+      profile: parts.profile,
+      /*
+       * **外观那几件工具要的就是这一个 `ask`**（换主题、改排版每一次都得用户当场点头）。
+       * 另造一份的话，弹窗会走一条界面不认识的通道——与技能安装同一条规矩，
+       * 所以这里递的是上面那个，不是新建的。
+       */
+      ask,
+    });
+    const hostTools = extraToolsOf(host, ask, run);
+    mcp = await openHostMcpRuntime(
+      mcpConfig,
+      host.env,
+      workspace.scope.root,
+      ask,
+      run.signal,
+      hostTools.map((tool) => tool.name),
+    );
+    const runMcp = mcp;
+    emitMcpDiagnostics(host, submit.sessionId, journal, runMcp);
+    const mcpIntegration = mcpToolIntegration(runMcp, (diagnostic) =>
+      emitMcpDiagnostic(host, submit.sessionId, journal, diagnostic),
+    );
+    const runtimeAccess = runtimeAccessOf(host, workspace.scope.root, submit);
+    const agentConfig: AgentConfig = {
+      /*
+       * **六个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
+       * 四个键**一处产出**。
+       *
+       * 一处产出这件事是纪律不是审美：这份配置靠若干次 `...` 展开拼起来，同一个键写两处，
+       * 后写的把前一处整个盖掉，而**没有任何一处会报错**。本文件为 `extraTools` 栽过一次
+       * （两个互斥分支各写一个，一类工具悄悄消失）。
+       *
+       * 执行体注册表从这里进去（`WorkConfig.executors`）：派给成员或后台作业的项靠它才真的
+       * 跑起来，也靠它在被级联收尾时真的被掐掉。
+       */
+      ...wiring,
+      toolExtensions: [...(wiring.toolExtensions ?? []), mcpIntegration.toolExtension],
+      toolFinalizers: [...(wiring.toolFinalizers ?? []), mcpIntegration.toolFinalizer],
+      /*
+       * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
+       * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
+       * `PATH` 里没有 git / npx），`<ws>/skills/` 又在可写边界之外。它一路撞
+       * `npx: command not found`、`/.nvm/...`、npm 缓存无权限，十四次调用之后把技能
+       * 装进了 `~/.claude/skills`，**而不是工作区**——于是 `Skill` 永远加载不到它。
+       * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
+       *
+       * 与命令行同一份实现、同一个开关名（`@topos/plugin-skill`）：同一台机器上
+       * 两个宿主对同一句话的理解必须一致。
+       */
+      /*
+       * 两类额外工具合成一份：技能安装与桌面外观，各由一个开关控制。
+       *
+       * **必须合并**：两处各写一个 `extraTools` 的话，后写的会把前一个整个盖掉——
+       * 而那种覆盖没有任何地方会报错，只是某一类工具在模型的表里悄悄消失。
+       *
+       * **图像那两块不从这里进**：它们是那两个插件包的工具贡献，走 `wiring` 那条
+       * （`toolExtensions`），因此拿得到这次装配真正在用的那份运行上下文。
+       */
+      ...(hostTools.length === 0 ? {} : { extraTools: hostTools }),
+      /*
+       * **RPM 闸**：档案里填了额度才装（见 `rateLimitConfigOf`）。
+       *
+       * 挂在这一层而不是传输层：并发的子代理与团队成员各有自己的 `ModelClient`，
+       * 但它们的 `AgentConfig` 是从这一份展开下去的——同一个实例顺着那条链共用一份额度，
+       * 各造一份就是 N × 额度，症状与压根没限流一模一样。
+       */
+      ...rateLimitConfigOf(parts.profile, parts.apiKey),
+      maxTurns: DEFAULT_TURN_BUDGET,
+      modelName: parts.profile.model,
+      // 落进会话日志：重放时"当时用的是哪个档案"要答得出来。
+      modelProfileId: parts.profile.id,
+      transport,
+      deploymentMode: submit.sandboxMode as SandboxMode,
+      shell: exec.shell,
+      shellDialect: exec.shellDialect,
+      bashTool: exec.bashTool,
+      env: exec.env,
+      /*
+       * **长驻进程按会话取，不按运行造**（与上面 `members` 同一条理由，也是同一个 bug 的
+       * 两种形态）。这一行就是「起个开发服务器」能活过本轮的全部落地：这里写成
+       * `createBackgroundProcesses()` 的话，每轮一份新的空表，模型下一轮既读不到输出
+       * 也杀不掉它，而进程还在机器上跑着。
+       */
+      background: host.background.of(submit.sessionId),
+      requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
+      // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
+      ...runtimeAccess,
+      boundaryForTools: (tools) => mcpBoundaryGuard(runMcp, tools, runtimeAccess.boundary),
+      permission: permissionResponder(host, submit.sessionId, journal),
+      ask,
+      events: emitEvents(host, submit.sessionId, journal),
+    };
+    // 回填：成员执行体要这份配置，收尾器要**包过发布层的**那份工作项存储。
+    const agent = workRuntime.ready(createAgent(run, agentConfig), agentConfig);
+    startPreparedAgent(host, submit, agent, journal, runMcp, run, sessionCtx);
+  } catch (error) {
+    try {
+      await mcp?.close();
+    } catch {
+      // 关闭失败不得替换真正的装配错误；下面仍会释放本轮所有本地资源。
+    } finally {
       host.requests.dropSession(submit.sessionId);
       host.dropJournal(submit.sessionId);
       run.dispose();
       sessionCtx.dispose();
-      host.emitStatus(submit.sessionId, 'idle', failure);
-      const queued = host.sessions.dequeue(submit.sessionId);
-      if (queued !== undefined) {
-        /*
-         * **档位与档案取排队那一句自己带的**，不是这一轮的。
-         *
-         * 它们从前照抄 `submit.*`——同一条会话里连发两句时那份照抄恰好等价，
-         * 但**用户在两句之间换了模型或换了权限档时就是错的**：第二句会按上一句的
-         * 档案与档位跑，而界面上那个下拉显示的是他刚选的那个。队列里存的就是
-         * 这一句自己那份（`QueuedInput`），照它走一次都不会错。
-         */
-        void host.submit(
-          submit.sessionId,
-          queued.text,
-          queued.sandboxMode,
-          queued.modelProfileId,
-          queued.preapproval,
-        );
-      }
-    });
+    }
+    throw error;
+  }
 };
 
 /**

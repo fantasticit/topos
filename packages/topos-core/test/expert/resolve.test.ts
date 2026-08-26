@@ -85,6 +85,33 @@ async function rejected(run: Promise<unknown>): Promise<ExpertError> {
 }
 
 describe('专家决定工具面', () => {
+  it('尾部星号按前缀稳定展开，并在声明位置去重', async () => {
+    const resolved = await resolveExpert({
+      knownToolNames: ['Read', 'mcp__github__zebra', 'mcp__github__alpha', 'mcp__calendar__list'],
+      name: 'researcher',
+      source: memorySource({
+        researcher: expert({
+          tools: ['Read', 'mcp__github__*', 'mcp__github__alpha'],
+        }),
+      }),
+    });
+
+    expect(resolved.toolNames).toEqual(['Read', 'mcp__github__alpha', 'mcp__github__zebra']);
+  });
+
+  it('裸星号不是前缀模式，不能绕过专家工具白名单', async () => {
+    const error = await rejected(
+      resolveExpert({
+        knownToolNames: ['Read', 'Write', 'mcp__github__list'],
+        name: 'researcher',
+        source: memorySource({ researcher: expert({ tools: ['*'] }) }),
+      }),
+    );
+
+    expect(error.code).toBe('expert-unknown-capability');
+    expect(error.message).toContain('*');
+  });
+
   it('不含写入类工具的专家，实例化出的工具表里一个写入工具都没有', async () => {
     const resolved = await resolveResearcher();
 

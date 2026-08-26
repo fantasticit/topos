@@ -14,7 +14,7 @@
  *     清单的三种动作，Windows 的 `PowerShell` 与 `Bash` 是同一件事——它们必须同色，
  *     否则色调就成了噪音而不是索引。
  */
-import { PROCESS_KIND_LABELS, toolLabelOf } from './process-names.js';
+import { PROCESS_KIND_LABELS, mcpToolLabelOf, toolLabelOf } from './process-names.js';
 
 /** 色调档位。**与 `tokens.css` 的 `--tone-*` 一一对应**，多一档少一档都要两边一起改。 */
 export const AGENT_TONES = [
@@ -63,6 +63,7 @@ export const AGENT_ICON_KEYS = [
   'messages-square',
   'workflow',
   'message-question',
+  'plug',
   'wrench',
   'brain',
   'bug',
@@ -283,7 +284,12 @@ export function toolIdentityOf(name: string | undefined): AgentIdentity {
   }
   const known = TOOL_IDENTITY[name];
   const label = toolLabelOf(name);
-  return known === undefined ? { label, tone: 'slate', icon: 'wrench' } : { label, ...known };
+  if (known !== undefined) {
+    return { label, ...known };
+  }
+  return mcpToolLabelOf(name) === undefined
+    ? { label, tone: 'slate', icon: 'wrench' }
+    : { label, tone: 'indigo', icon: 'plug' };
 }
 
 /**

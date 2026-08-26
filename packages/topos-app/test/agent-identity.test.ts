@@ -167,10 +167,18 @@ describe('工具身份', () => {
   });
 
   it('认不出的工具走中性色调与扳手图标，名字不变', () => {
-    const unknown = toolIdentityOf('mcp__github__create_issue');
+    const unknown = toolIdentityOf('zoink_frobnicate');
     expect(unknown.tone).toBe('slate');
-    expect(unknown.label).toBe('mcp__github__create_issue');
+    expect(unknown.label).toBe('zoink_frobnicate');
     expect(toolIdentityOf(undefined).tone).toBe('slate');
+  });
+
+  it('运行时发现的 MCP 工具有可辨识的外部连接身份', () => {
+    expect(toolIdentityOf('mcp__github__create_issue')).toEqual({
+      label: 'MCP · github · create_issue',
+      tone: 'indigo',
+      icon: 'plug',
+    });
   });
 });
 

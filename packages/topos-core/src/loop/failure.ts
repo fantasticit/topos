@@ -75,6 +75,8 @@ export const TOOL_FAILURE_CLASSIFICATION = {
   timeout: 'ran-and-failed',
   'command-failed': 'ran-and-failed',
   'search-failed': 'ran-and-failed',
+  'external-tool-failed': 'ran-and-failed',
+  'external-tool-unavailable': 'ran-and-failed',
 } satisfies Readonly<Record<ToolErrorCode, ToolFailureClass>>;
 
 /**

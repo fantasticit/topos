@@ -31,7 +31,14 @@ const PACKAGES_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
  */
 function scanRoots(): readonly { readonly label: string; readonly dir: string }[] {
   const plugins = readdirSync(PACKAGES_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name.startsWith('topos-plugin-'))
+    .filter(
+      (entry) =>
+        entry.isDirectory() &&
+        entry.name.startsWith('topos-plugin-') &&
+        // MCP 工具名来自每次运行开始时的远端发现，不存在可供源码审计枚举的静态清单。
+        // 动态命名契约由本文件下方的专门用例覆盖，不能用一份伪造的本地工具表代替。
+        entry.name !== 'topos-plugin-mcp',
+    )
     .map((entry) => ({ label: entry.name, dir: path.join(PACKAGES_DIR, entry.name, 'src') }));
   return [
     { label: 'core/tools', dir: path.join(PACKAGES_DIR, 'topos-core', 'src', 'tools') },
@@ -154,8 +161,13 @@ describe('内置工具的中文名', () => {
     expect(fallback).toEqual([]);
   });
 
-  it('用户自己装的工具仍然原样显示——那条后路不能被这次收紧堵死', () => {
-    expect(toolLabelOf('mcp__github__create_issue')).toBe('mcp__github__create_issue');
-    expect(toolIdentityOf('mcp__github__create_issue').icon).toBe('wrench');
+  it('运行时发现的 MCP 工具显示服务器与远端工具名，并使用外部连接身份', () => {
+    expect(toolLabelOf('mcp__github__create_issue')).toBe('MCP · github · create_issue');
+    expect(toolIdentityOf('mcp__github__create_issue').icon).toBe('plug');
+  });
+
+  it('其他未知工具仍然原样显示——那条后路不能被这次收紧堵死', () => {
+    expect(toolLabelOf('zoink_frobnicate')).toBe('zoink_frobnicate');
+    expect(toolIdentityOf('zoink_frobnicate').icon).toBe('wrench');
   });
 });

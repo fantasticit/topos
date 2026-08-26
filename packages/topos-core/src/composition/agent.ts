@@ -43,7 +43,7 @@ import type { RunContext } from './run.js';
 import { createToolSuite, type ToolSuite, type ToolSuiteConfig } from './tools.js';
 import { instantiateExpertTools, personaOverrideOf } from '../expert/index.js';
 import type { AgentDefinition } from '../expert/index.js';
-import { CONTEXT_TOOL_NAMES } from '../tools/index.js';
+import { CONTEXT_TOOL_NAMES, type Tool } from '../tools/index.js';
 
 import { assembleAgentPrompt } from './prompt-sections.js';
 import { promptFlagsOf } from './prompt-flags.js';
@@ -75,6 +75,18 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly cache?: CacheAssemblerOptions | false | undefined;
   /** 边界判定器。**不给即没有任何调用需要审批**（design D7）。 */
   readonly boundary?: BoundaryGuard | undefined;
+  /**
+   * 按本次 agent 白名单裁剪后的最终工具对象构造边界判定器。
+   *
+   * 外部工具运行时不能只按名称认领审批策略：同名宿主工具可能在冲突隔离后继续存在。
+   * 因此工厂在最终工具表确定后求值，并让贡献方用对象身份建立这一次 agent 的审批视图。
+   */
+  readonly boundaryForTools?: ((tools: readonly Tool[]) => BoundaryGuard) | undefined;
+  /**
+   * 所有工具槽（含 `agentExtensions`）合并后、专家白名单裁剪前依次执行的最终化器。
+   * 返回值是下一条最终化器的输入；全部完成后 core 统一拒绝残留的重复名称。
+   */
+  readonly toolFinalizers?: readonly ToolFinalizer[] | undefined;
   /** 权限应答通道。**不给即结局为「不可用」**，而不是「拒绝」。 */
   readonly permission?: PermissionResponder | undefined;
   readonly approvalTimeoutMs?: number | undefined;
@@ -151,6 +163,8 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly agentExtensions?: readonly AgentExtension[] | undefined;
 }
 
+export type ToolFinalizer = (tools: readonly Tool[]) => readonly Tool[];
+
 export interface AgentRunOptions {
   /** 本次运行的起始输入。与 `claim` 二选一或并用。 */
   readonly input?: readonly ModelVisibleEvent[] | undefined;
@@ -168,10 +182,15 @@ export interface Agent {
   start(options?: AgentRunOptions): Promise<LoopRunResult>;
 }
 
-function approvalGateOf(run: RunContext, config: AgentConfig): ApprovalGate {
+function approvalGateOf(
+  run: RunContext,
+  config: AgentConfig,
+  tools: readonly Tool[],
+): ApprovalGate {
+  const boundary = config.boundaryForTools?.(tools) ?? config.boundary;
   return createApprovalGate({
     signal: run.signal,
-    ...(config.boundary === undefined ? {} : { guard: config.boundary }),
+    ...(boundary === undefined ? {} : { guard: boundary }),
     ...(config.permission === undefined ? {} : { permission: config.permission }),
     ...(config.approvalTimeoutMs === undefined ? {} : { timeoutMs: config.approvalTimeoutMs }),
     /*
@@ -291,6 +310,20 @@ async function recordRunModel(run: RunContext, config: AgentConfig): Promise<voi
   ]);
 }
 
+async function recordRunTools(run: RunContext, suite: ToolSuite): Promise<void> {
+  await run.session.log.append([
+    {
+      type: 'run.tools',
+      runId: run.runId,
+      tools: suite.tools.map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+      })),
+    },
+  ]);
+}
+
 export function createAgent(run: RunContext, config: AgentConfig): Agent {
   assertActive(run, `装配运行 ${run.runId} 的 agent`);
   const suite = createToolSuite(run, config);
@@ -305,7 +338,6 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    */
   const installed = installAgentExtensions({ run, config, suite }, config.agentExtensions ?? []);
   const model = modelClientOf(run, config);
-  const gate = approvalGateOf(run, config);
   /**
    * **循环拿的必须是合并过的那一份。**
    *
@@ -330,7 +362,12 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
    * 实现（顺序取自专家的声明，不取工具池），此前全仓零调用者——第二份实现正是
    * 这次漏裁的由来。
    */
-  const loopSuite: ToolSuite = expertScoped(assembled, config.expert?.toolNames);
+  const finalized: ToolSuite = Object.freeze({
+    ...assembled,
+    tools: finalizeAgentTools(assembled.tools, config.toolFinalizers ?? []),
+  });
+  const loopSuite: ToolSuite = expertScoped(finalized, config.expert?.toolNames);
+  const gate = approvalGateOf(run, config, loopSuite.tools);
 
   return Object.freeze({
     tools: loopSuite.tools,
@@ -345,6 +382,7 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
       await recordLocation(run);
       await recordPrompt(run, config, suite.policy.mode);
       await recordRunModel(run, config);
+      await recordRunTools(run, loopSuite);
       // **起跑前的那一刀**（今天只有一条：收掉上一个实例留下的孤儿作业）。
       // 位置与从前逐字一致：记完这次用的模型之后、挂拦截器之前。
       await installed.prepare();
@@ -386,6 +424,21 @@ export function createAgent(run: RunContext, config: AgentConfig): Agent {
       }
     },
   });
+}
+
+function finalizeAgentTools(
+  tools: readonly Tool[],
+  finalizers: readonly ToolFinalizer[],
+): readonly Tool[] {
+  const finalized = finalizers.reduce<readonly Tool[]>((current, finish) => finish(current), tools);
+  const seen = new Set<string>();
+  for (const tool of finalized) {
+    if (seen.has(tool.name)) {
+      throw new Error(`DUPLICATE_TOOL_NAME：最终工具表中重复注册 ${tool.name}`);
+    }
+    seen.add(tool.name);
+  }
+  return Object.freeze([...finalized]);
 }
 
 /**

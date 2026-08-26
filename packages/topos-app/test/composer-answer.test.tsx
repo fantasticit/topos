@@ -57,6 +57,19 @@ const manyChoices: PendingRequest = {
   },
 };
 
+const multiplePending: PendingRequest = {
+  id: 'qm',
+  request: {
+    type: 'input',
+    prompt: '选择多项',
+    multiple: true,
+    choices: [
+      { id: 'e', label: '东' },
+      { id: 'w', label: '西' },
+    ],
+  },
+};
+
 describe('composer 应答面', () => {
   it('审批回车不提交，允许一次才发 session.answer', async () => {
     const user = userEvent.setup();
@@ -115,6 +128,44 @@ describe('composer 应答面', () => {
     expect(document.querySelector('[data-answer-text]')).not.toBeNull();
     await user.click(document.querySelector('[data-answer-choice="e"]')!);
     expect(calls).toEqual([{ type: 'input', outcome: 'answered', choiceId: 'e', value: '东' }]);
+  });
+
+  it('多选逐项切换，提交时带全部 choiceIds', async () => {
+    const user = userEvent.setup();
+    const calls: unknown[] = [];
+    render(
+      <ComposerAnswer pending={multiplePending} onAnswer={(payload) => calls.push(payload)} />,
+    );
+    await user.click(document.querySelector('[data-answer-choice="e"]')!);
+    await user.click(document.querySelector('[data-answer-choice="w"]')!);
+    expect(document.querySelector('[data-answer-choice="e"]')?.getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await user.click(document.querySelector('[data-answer-submit]')!);
+    expect(calls).toEqual([
+      { type: 'input', outcome: 'answered', choiceIds: ['e', 'w'], value: '东、西' },
+    ]);
+  });
+
+  it('URL 提问不自动打开，点击链接才交给安全外链能力', async () => {
+    const user = userEvent.setup();
+    const opened: unknown[] = [];
+    Object.assign(window, {
+      __TAURI_INTERNALS__: { invoke: async (...args: unknown[]) => opened.push(args) },
+    });
+    render(
+      <ComposerAnswer
+        pending={{
+          id: 'qu',
+          request: { type: 'input', prompt: '完成登录', url: 'https://127.0.0.1/authorize' },
+        }}
+        onAnswer={() => undefined}
+      />,
+    );
+    expect(opened).toEqual([]);
+    await user.click(document.querySelector('[data-answer-url-link]')!);
+    expect(opened).toHaveLength(1);
+    delete (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
   });
 
   it('多行提问回车不调用 onAnswer', async () => {
