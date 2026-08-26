@@ -146,6 +146,50 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
   });
 
   /**
+   * **裸值那一半只有这个方向守得住，上面两条守不住。**
+   *
+   * 「工作项帧先到、卡后到」那个次序里，任务行是被 `withoutTaskRowOf` 撤掉的，
+   * 而那个函数**只看工作项标识、压根不读 `assignee`**——于是把 `REPRESENTED_BY_OWN_CARD`
+   * 里的裸值 `member` / `subagent` 两个键删掉，上面那两条名字里写着「裸值」「两套键」的
+   * 用例照样全绿（实测：全包 1901 条一条不红）。名字还在，守的东西已经没了。
+   *
+   * **卡先到**这个方向不一样：那一刻还没有任何任务行可撤，`withoutTaskRowOf` 是空转，
+   * 能不能挡住重复只剩 `representedByOwnCard` 这一条路，而它认不认这一项**只取决于
+   * 那张键表**。所以裸值那条不变量的唯一守护者，是下面这两条。
+   *
+   * 两个键各来一条而不是合成一条：合起来只需删一个键就红，剩下那个键仍然是零守护。
+   */
+  it('裸值 `member`：卡先到时，后到的工作项帧不另建任务行', () => {
+    const rows = feed([
+      event(1, {
+        type: 'member.started',
+        member: '阿岚',
+        workItemId: 'wi-9f3c21',
+        expert: 'researcher',
+        task: '把协议闸门核一遍',
+      }),
+      event(2, {
+        type: 'work.delta',
+        added: [{ ...memberItem('in_progress'), assignee: 'member' }],
+      }),
+    ]);
+
+    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+  });
+
+  it('裸值 `subagent`：卡先到时，后到的工作项帧不另建任务行', () => {
+    const rows = feed([
+      event(1, { type: 'subagent.started', id: 'sa2', expert: 'auditor', task: '复核数据来源' }),
+      event(2, {
+        type: 'work.delta',
+        added: [{ id: 'sa2', title: '复核数据来源', status: 'in_progress', assignee: 'subagent' }],
+      }),
+    ]);
+
+    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+  });
+
+  /**
    * **误伤检查**：这三档没有第二张卡代表它们，砍掉就是让它们从转录里整个消失。
    * 缺席 `assignee` 的老项同样照旧——认不出的一律留着（fail open 在这里才是对的：
    * 少一张卡是丢信息，多一张卡只是重复）。

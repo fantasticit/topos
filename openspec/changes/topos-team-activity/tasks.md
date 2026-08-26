@@ -276,3 +276,21 @@
 - **一次没查清的偶发红。** `plugin-team/test/member-cold-start.test.ts` 的「盘上说得出是哪个
   实例在跑它」红过一次（`expected undefined to be 'life-now'`），随后 15 次未复现，
   **根因未定位**。按仓规该走 `systematic-debugging`，现在只是记着，不算已解决。
+
+### 复审补记（第二轮独立复审抓出来的）
+
+- **同一件东西在两个界面上叫两个名字。** 转录里那张卡叫「任务列表」
+  （`process-names.ts` 的 `TASK_LIST_LABEL`），会话回放条目那一格叫「任务清单」
+  （`session-replay-view.ts` 的 `REPLAY_ENTRY_LABELS`）。`rules/user-facing-copy.md`
+  的术语表要求一件东西只有一个名字。**本 change 没有统一它**——两处都不是本轮改动的
+  范围，且改名要连着回放那一侧的用例一起动。
+- **`c7da4b6` 与本轮之间落盘的老工作项，`detail` 里还带着机器指令。** 那一版的
+  `detailWith` 把「按 `topic=…` 去黑板取」写进过工作项正文，而 `taskOf` 是
+  `title + detail`——那些已落盘的项**下次起跑时照样会把这段话画到团队看板上**。
+  没有写迁移。如实说：两个提交同日、未发版，实际受影响的窗口极窄，可能是零；
+  但「窗口很窄」不等于「没有」。
+- **`workTitleOf` 那条已修，不再是口子。** 它此前在成员报告之后返回的是结论正文而不是
+  标题（回查取到 `"结论：三条，其一……"`），由工具卡摘要与受阻标签原样上屏。现在标题在
+  起手那一帧另存为 `GuiRow.workTitle`，后续任何一帧都不覆盖；用例见
+  `topos-app/test/work-title-lookup.test.ts`。**因此「把全量 `rows` 传下去」那一步现在
+  是安全的**——上面那条口子里写的顾虑已经不成立。

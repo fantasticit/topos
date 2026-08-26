@@ -169,7 +169,7 @@ const stores = new WeakMap<RunContext, WorkStore>();
  *    两层既不读这个字段、也不动操作数组（`publish.ts` 的增量取自 `result.items`，
  *    `dispatch.ts` 的 `entryTargets` 只看 `kind` 与 `status`）。
  *
- *    **实测**：把它挪到最内层（`claimingWorkStore` 直接包裸的那一份），本包 442 条
+ *    **实测**：把它挪到最内层（`claimingWorkStore` 直接包裸的那一份），本包
  *    用例**一条都不红**。所以这一处**没有用例守着，也写不出守得住它的用例**——
  *    真没有可观测的差别。排成现在这样只有一条软理由：盖章是唯一会改写操作的一层，
  *    放在最外面，下面每一层看到的就都是**将要落盘的那一批**，将来某一层想读

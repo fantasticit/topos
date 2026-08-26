@@ -571,9 +571,20 @@ describe('前置结论去哪儿取：只进模型请求，不进看板', () => {
       .join('\n');
   }
 
+  /**
+   * 上屏的那一份。**取不到就抛，不回退成空串。**
+   *
+   * 回退成空串的代价实测过：`toContain('')` 与 `''.not.toContain(…)` 双双恒真，于是
+   * 「压根不发 `member.started`」这个变异体在本组四条用例下**全绿**——探针把自己
+   * 要守的东西吞掉了。抛出去才能让这一组在事件缺席时如实红。
+   */
   function startedTaskOf(emitted: readonly AgentEvent[]): string {
     const started = emitted.find((event) => event.type === 'member.started');
-    return (started as { task?: string } | undefined)?.task ?? '';
+    const task = (started as { task?: string } | undefined)?.task;
+    if (task === undefined || task === '') {
+      throw new Error('这一次运行没有发出 member.started，或者它带的 task 是空的');
+    }
+    return task;
   }
 
   it('模型收到的那一份里带着它', async () => {

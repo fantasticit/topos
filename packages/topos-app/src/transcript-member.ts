@@ -71,6 +71,7 @@ export function applyMember(
         // 收尾之后才定稿：还在跑的那张卡得继续转着。
         frozen: next.status !== undefined && next.status !== 'running',
         preview: next.preview,
+        ...(next.workTitle === undefined ? {} : { workTitle: next.workTitle }),
         // 成员名与专家**两个都留**：成员名说的是"团里的哪个位置"，专家说的是
         // "这个位置上用的是谁的本事"。只留专家，两个同专家的成员会画成同一行。
         name: member,
@@ -89,6 +90,8 @@ export function applyMember(
 
 interface MemberFields {
   readonly preview: string;
+  /** 领的是什么活。**起手那一帧记下，后续任何一帧都不覆盖**（见 `GuiRow.workTitle`）。 */
+  readonly workTitle?: string | undefined;
   readonly expert?: string | undefined;
   readonly status?: string | undefined;
   readonly locator?: string | undefined;
@@ -104,6 +107,7 @@ interface MemberFields {
 function mergedFields(existing: GuiRow | undefined, event: Record<string, unknown>): MemberFields {
   const base: MemberFields = {
     preview: existing?.preview ?? '',
+    workTitle: existing?.workTitle,
     expert: existing?.expert,
     status: existing?.status,
     locator: existing?.locator,
@@ -127,6 +131,13 @@ function mergedFields(existing: GuiRow | undefined, event: Record<string, unknow
     return {
       ...base,
       preview: settled ? base.preview : (stringOf(event.task) ?? base.preview),
+      /*
+       * **标题另存一份，且不受 `settled` 那道闸管**（见 `GuiRow.workTitle`）。
+       * 上一行的 `preview` 收场之后要让位给结论，而回查标题的人此刻仍然需要
+       * "它领的是什么活"。续传先报告后起手那个次序里，这一帧是标题唯一的来源，
+       * 跟着 `settled` 一起跳过就等于永远拿不到它。
+       */
+      workTitle: stringOf(event.task) ?? base.workTitle,
       expert: stringOf(event.expert) ?? base.expert,
       status: base.status ?? 'running',
     };

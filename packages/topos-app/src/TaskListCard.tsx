@@ -61,12 +61,28 @@ function TaskListIcon(props: { running: boolean }) {
  * 措辞都不会漂移。见那份文件里这个函数上方的说明。
  */
 
-/** 受阻卡在什么上。同样不透明，同样认不出就原样显示。 */
+/**
+ * 受阻卡在什么上。
+ *
+ * **四档要配齐**：`awaiting-quota` 从前不在表上，而它是 `BLOCK_REASON_KINDS` 里的正式
+ * 一档（`plugin-work` 的 `tools.ts` 还在提示词里教模型怎么写它）——漏掉的后果是屏幕上
+ * 出现字面量 `awaiting-quota`。
+ */
 const BLOCKED_LABELS: Readonly<Record<string, string>> = {
   'awaiting-user': '待回复',
   'awaiting-approval': '等待审批',
   'awaiting-dependency': '等待依赖',
+  'awaiting-quota': '等待资源配额',
 };
+
+/**
+ * 认不出那一档时说的话。
+ *
+ * **不能退回 `kind` 本身**：协议明写这是个不透明分类（`protocol/work.ts`），运行时新增
+ * 一档，原始键就直接上屏——正是 `rules/user-facing-copy.md` 禁令一。少说一句具体的，
+ * 好过甩一个用户读不懂的英文枚举。
+ */
+const BLOCKED_FALLBACK = '等待中';
 
 /**
  * 受阻标签上那句话。
@@ -80,8 +96,9 @@ const BLOCKED_LABELS: Readonly<Record<string, string>> = {
  * 与工具卡摘要同一个函数，两处不会各写一套而对不上。措辞与活跃条目浮坞那一格
  * （`ActiveDock.tsx` 的 `dependsTextOf`）同一副引号。
  *
- * **只有等依赖这一档回查**：另外几档的 `ref` 指的是一次请求 / 一次审批，压根不是树上
- * 的工作项，拿去回查会把一个不相干的标题贴上去。
+ * **只有等依赖这一档回查**：另外三档的 `ref` 分别是一次请求、一次审批与一个资源名
+ * （`plugin-work` 的 `BlockReason`），压根不是树上的工作项，拿去回查会把一个不相干的
+ * 标题贴上去。
  *
  * **查不到就退回原来那句**：被等的那一项可能不在这份清单里（由成员卡代表、或落在
  * 另一段）。少说一句好过摆一串给模型看的字符。
@@ -91,7 +108,7 @@ function blockedLabelOf(rows: readonly GuiRow[], row: GuiRow): string | undefine
   if (kind === undefined) {
     return undefined;
   }
-  const fallback = BLOCKED_LABELS[kind] ?? kind;
+  const fallback = BLOCKED_LABELS[kind] ?? BLOCKED_FALLBACK;
   if (kind !== 'awaiting-dependency' || row.blockedRef === undefined) {
     return fallback;
   }

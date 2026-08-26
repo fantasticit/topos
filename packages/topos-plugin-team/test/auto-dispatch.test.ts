@@ -36,7 +36,11 @@ import {
 
 import { autoDispatchReady, awaitTerminal } from '@/auto-dispatch';
 import { createMemberRegistry, type MemberRegistry } from '@/member-registry';
-import { TEAM_AUTO_DISPATCH_FAILED_CODE, type MemberRegistryPool } from '@/runtime';
+import {
+  autoDispatchFailedMessage,
+  TEAM_AUTO_DISPATCH_FAILED_CODE,
+  type MemberRegistryPool,
+} from '@/runtime';
 import { MEMBER_ASSIGNEE_KIND, memberAssignee, memberParamsOf, type TeamConfig } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
@@ -297,7 +301,8 @@ describe('本进程还在飞的成员不碰', () => {
  *
  * 那句话本身没有取消，只是换了通道：它现在由成员执行体在起跑时拼进模型请求
  * （`member.ts` 的 `dependencyBriefing` / `startTextOf`），**不进工作项**。
- * 「模型真的收到了它、而看板上没有它」由 `test/member-briefing-split.test.ts` 钉。
+ * 「模型真的收到了它、而看板上没有它」由 `test/member.test.ts` 的
+ * 「前置结论去哪儿取：只进模型请求，不进看板」那一组钉。
  */
 describe('自动派发不改写团长写下的正文', () => {
   it('执行体接到的那一份，正文与团长写下的逐字相同', async () => {
@@ -573,4 +578,47 @@ describe('落点：动手那一刻，刚收场那一项在树上已经是终态'
     );
     expect(said).toHaveLength(1);
   }, 30_000);
+});
+
+/**
+ * **这条通知是这一轮唯一改动的面向用户错误消息，而它此前一个字都没人守。**
+ *
+ * 上一条用例只断言 `code` 与"发了一条"，正文完全不看——把它改回上一版那句
+ * 「请在工作项列表里手动把下一项设为进行中」不会红任何东西，而那句话恰恰有三处错：
+ * 界面上没有叫那个名字的东西、"设为进行中"这个动作根本不存在（那张卡是只读的）、
+ * 拿 JS 异常原文冒充"原因"。
+ *
+ * ## 判据是结构，不是句子
+ *
+ * `rules/user-facing-copy.md` 结尾写得很清楚：要守的是**结构**。所以这里不钉措辞
+ * （钉了的话每一次润色都是一次假红），只钉两件改一个字就塌的事：诊断信息真的带上了，
+ * 以及**整句里没有一个内部标识**。
+ */
+describe('自动派发失败时对用户说的那句话', () => {
+  const message = autoDispatchFailedMessage(new Error('ENOENT: no such file or directory'));
+
+  it('把诊断信息带上了——否则产线上这条通知出现时没人说得出为什么', () => {
+    expect(message).toContain('ENOENT: no such file or directory');
+  });
+
+  /**
+   * **内部标识一个都不许上屏**（`rules/user-facing-copy.md` 禁令一）。这几个词是本仓
+   * 内部的键名与状态枚举，用户从来没在任何界面上见过它们。
+   */
+  it('没有把内部标识当名词抛给用户', () => {
+    const leaked = ['work', 'team', 'subagent', 'in_progress', 'pending', 'blocked'].filter((one) =>
+      message.includes(one),
+    );
+
+    expect(leaked).toEqual([]);
+  });
+
+  /**
+   * **说得出下一步。** 三段式里可执行的那一段是这条消息存在的理由——用户此刻真做得到的
+   * 只有一件事：跟主理人说一句。判据落在"它比诊断信息先出现"这个结构上：括号里那段是
+   * 补充说明，把它摆在可执行的一步之前，读的人会以为异常原文就是要他处理的东西。
+   */
+  it('可执行的那一步排在技术细节前面', () => {
+    expect(message.indexOf('您可以')).toBeLessThan(message.indexOf('技术细节'));
+  });
 });

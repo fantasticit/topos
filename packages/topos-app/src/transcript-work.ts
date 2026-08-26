@@ -217,9 +217,15 @@ function representsWork(row: GuiRow, workId: string): boolean {
  * （`rules/user-facing-copy.md`：不许把内部标识当名词抛给用户）。
  *
  * 查不到仍然返回 `undefined`：那是"这一刻还没建出那一行"，由调用方决定怎么降级。
+ *
+ * **`workTitle` 优先于 `preview`，不是可有可无的择优。** 成员 / 子代理卡的 `preview`
+ * 收到报告之后就换成结论了，那时读它拿到的是整段结论而不是标题——实测取到
+ * `"结论：三条，其一……其二……其三……"`，而这个函数的两个消费者（工具卡摘要、清单卡的
+ * 受阻标签）会把它原样印到屏幕上。任务行没有 `workTitle`，落回 `preview` 正是它的标题。
  */
 export function workTitleOf(rows: readonly GuiRow[], workId: string): string | undefined {
-  return rows.find((row) => representsWork(row, workId))?.preview;
+  const row = rows.find((one) => representsWork(one, workId));
+  return row?.workTitle ?? row?.preview;
 }
 
 function taskRowOf(item: Record<string, unknown>, seq: number): GuiRow | undefined {

@@ -336,8 +336,8 @@ describe('改派之后，旧成员那条收尾写不进树', () => {
     const posted = await blackboard.read({});
     /*
      * **判据是"主题不是 w1"**，不是"一条都没有"：那条结论是真的做出来的，扔掉它等于
-     * 用一次静默的丢失换一次静默的污染。它换了主题，于是自动派发教后继去读的
-     * `topic=w1`（`auto-dispatch.ts` 的 `dependencyBriefing`）取不到它。
+     * 用一次静默的丢失换一次静默的污染。它换了主题，于是成员执行体在起跑时教后继去读的
+     * `topic=w1`（`member.ts` 的 `dependencyBriefing`）取不到它。
      */
     expect(posted.length).toBe(1);
     expect(posted[0]?.by).toBe('撰稿');

@@ -192,8 +192,12 @@ export const TEAM_AUTO_DISPATCH_FAILED_CODE = 'topos.team.auto-dispatch-failed';
  *
  * 上一版是「……请在**工作项列表**里手动把下一项**设为进行中**。原因：${error.message}」。
  *
- *  1. **界面上没有"工作项列表"**。那张卡在界面上叫「任务清单」
- *     （`topos-app/src/session-replay-view.ts` 的 `REPLAY_ENTRY_LABELS`）。
+ *  1. **界面上没有"工作项列表"**。那张卡自己的标题是「任务列表」
+ *     （`topos-app/src/process-names.ts` 的 `TASK_LIST_LABEL`，由 `TaskListCard.tsx` 用作卡头）。
+ *     **顺带记一笔查出来的事**：会话回放那一侧把同一件东西叫「任务清单」
+ *     （`session-replay-view.ts` 的 `REPLAY_ENTRY_LABELS`）——同一个东西两个名字，
+ *     本身就违反 `rules/user-facing-copy.md` 的术语表。这一版索性不点名那张卡，
+ *     绕开了它；但那处不一致还在，记在 `topos-team-activity/tasks.md` 的口子里。
  *  2. **更糟的是"设为进行中"这个动作根本不存在**：`TaskListCard.tsx` 上一个按钮、
  *     一个 `onClick` 都没有，那张卡是只读的。规则逐字点名了这一条——
  *     「更糟的是指向一个不存在的动作」。

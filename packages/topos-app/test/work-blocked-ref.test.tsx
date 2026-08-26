@@ -222,6 +222,76 @@ describe('受阻标签把「等谁」说成人读得懂的名字', () => {
   });
 
   /**
+   * **`awaiting-quota` 是正式的第四档，标签表却漏了它。**
+   *
+   * 漏掉的后果不是"少一句话"，是屏幕上直接出现字面量 `awaiting-quota` ——兜底那一行
+   * 从前写的是 `?? kind`。这一档由 `plugin-work` 的 `tools.ts` 在提示词里教给模型，
+   * 线上真的会来。
+   */
+  it('等配额那一档有自己的说法，不是退回那句通用的兜底', () => {
+    render(
+      <TaskListCard
+        rows={rowsOf([
+          {
+            id: 'wi-quota',
+            title: '批量转写',
+            status: 'blocked',
+            scope: 'session',
+            assignee: 'self',
+            blocked: { kind: 'awaiting-quota', ref: 'tokens' },
+          },
+          {
+            id: 'wi-unknown',
+            title: '等一件新东西',
+            status: 'blocked',
+            scope: 'session',
+            assignee: 'self',
+            blocked: { kind: 'awaiting-something-new', ref: 'x' },
+          },
+        ])}
+      />,
+    );
+    const quota = document.querySelector('[data-task="task-wi-quota"] [data-blocked-label]');
+    const unknown = document.querySelector('[data-task="task-wi-unknown"] [data-blocked-label]');
+
+    /*
+     * **判据是"两者不同"，不是"等于某句话"。**
+     *
+     * 断言字面量会让每一次润色变成假红（本仓禁止断言文案）；而断言"不含
+     * `awaiting-quota`、且非空"太松——把这一格从标签表里删掉，它退化成通用兜底
+     * 之后那两句照样过。真正要守的是**这一档在表上有自己的位置**，
+     * 而它与"认不出的那一档"说的不是同一句话，正是这件事的可观测形态。
+     */
+    expect(quota?.textContent?.trim()).not.toBe(unknown?.textContent?.trim());
+    expect(quota?.textContent?.includes('awaiting-quota')).toBe(false);
+  });
+
+  /**
+   * **认不出的档位同样不许把原始键甩上屏。** 协议明写 `kind` 是不透明分类，运行时
+   * 随时可以多一档；那一刻界面该少说一句，而不是把一个用户读不懂的英文键印出来。
+   */
+  it('遇到没见过的档位时，屏幕上仍然没有原始键', () => {
+    render(
+      <TaskListCard
+        rows={rowsOf([
+          {
+            id: 'wi-new',
+            title: '等一件新东西',
+            status: 'blocked',
+            scope: 'session',
+            assignee: 'self',
+            blocked: { kind: 'awaiting-something-new', ref: 'x' },
+          },
+        ])}
+      />,
+    );
+    const tag = document.querySelector('[data-task="task-wi-new"] [data-blocked-label]');
+
+    expect(tag?.textContent?.includes('awaiting-something-new')).toBe(false);
+    expect(tag?.textContent?.trim()).not.toBe('');
+  });
+
+  /**
    * **另外几档的 `ref` 不是工作项标识**（那是一次请求 / 一次审批的标识）。拿它去
    * 回查工作项，一旦撞上同名的项就会把一个不相干的标题贴上去——所以这一档压根不回查。
    */

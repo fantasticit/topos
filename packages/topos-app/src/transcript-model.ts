@@ -49,6 +49,19 @@ export interface GuiRow {
   readonly callId?: string | undefined;
   readonly frozen: boolean;
   readonly preview?: string | undefined;
+  /**
+   * 这一行代表的工作项**领的是什么活**——一句不随进展改写的标题。
+   *
+   * **为什么不能复用 `preview`。** 成员 / 子代理卡上的 `preview` 是双职的：起手时是任务，
+   * 收到报告之后换成结论——那是卡片正确的行为（用户此刻要看的是"它得出了什么"）。
+   * 但 `workTitleOf` 要的是标题，拿 `preview` 去回查，一条已报告的成员项会把整段结论
+   * 当标题交出去（实测取到的是 `"结论：三条，其一……其二……其三……"`），随后被印在
+   * 工具卡摘要与受阻标签上。
+   *
+   * 所以起手那一帧把任务另存一份在这里，**后续任何一帧都不覆盖它**。只有那两支执行者
+   * 的行需要它：任务行的 `preview` 本来就是标题，回查时落回去即可。
+   */
+  readonly workTitle?: string | undefined;
   readonly text?: string | undefined;
   readonly seq: number;
   readonly role?: GuiRowRole | undefined;
