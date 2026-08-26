@@ -96,6 +96,15 @@ export interface MemoryStore {
   write(record: Omit<MemoryRecord, 'id'> & { readonly id?: string }): Promise<MemoryRecord>;
   /** 读某个作用域的全部记录。检索是纯函数，吃的就是它的产物。 */
   list(scope: MemoryScope): Promise<readonly MemoryRecord[]>;
+  /**
+   * 原位更新一条。标识与作用域不由编辑者改动，避免一次修订变成“删旧建新”。
+   * 返回 `null` 表示目标已经不存在；调用方据此向用户说明冲突，而不是冒充保存成功。
+   */
+  update(
+    scope: MemoryScope,
+    id: string,
+    record: Omit<MemoryRecord, 'id' | 'scope'>,
+  ): Promise<MemoryRecord | null>;
   /** 删一条。用户手工编辑文件是另一条等价路径——两者不该有一条是特权的。 */
   remove(scope: MemoryScope, id: string): Promise<boolean>;
 }

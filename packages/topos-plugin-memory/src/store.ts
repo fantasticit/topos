@@ -133,6 +133,12 @@ export interface FourScopeMemoryStore extends MemoryStore {
     scope: S,
     workspaceId?: string,
   ): Promise<readonly ScopedMemoryRecord<S>[]>;
+  update<S extends MemoryStoreScope>(
+    scope: S,
+    id: string,
+    record: Omit<ScopedMemoryRecord<S>, 'id' | 'scope'>,
+    workspaceId?: string,
+  ): Promise<ScopedMemoryRecord<S> | null>;
   remove(scope: MemoryStoreScope, id: string, workspaceId?: string): Promise<boolean>;
   /** 作用域结束时清掉它的记忆。由持有该作用域的一方调用（生命周期挂在作用域上）。 */
   forgetEphemeral(scope: EphemeralMemoryScope): void;
@@ -358,20 +364,68 @@ async function removeFromDocs(docs: MemoryDocStore, dir: DocKey, id: string): Pr
   return false;
 }
 
+/** 原位替换，且只改命中的那一行；用户在同一文件里的其余排版逐字节保留。 */
+async function updateInDocs(
+  docs: MemoryDocStore,
+  dir: DocKey,
+  id: string,
+  record: BareRecord,
+): Promise<boolean> {
+  for (const doc of await loadDocs(docs, dir)) {
+    const hit = doc.records.find((item) => item.record.id === id);
+    if (hit === undefined) {
+      continue;
+    }
+    const lines = doc.text.split('\n');
+    lines[hit.line - 1] = JSON.stringify(record);
+    await docs.write(doc.key, lines.join('\n'));
+    return true;
+  }
+  return false;
+}
+
+function idFactory(now: () => number, supplied: (() => string) | undefined): () => string {
+  if (supplied !== undefined) {
+    return supplied;
+  }
+  // 标识只需要唯一，不需要不可预测——记忆标识不是凭证。
+  const salt = Math.random().toString(36).slice(2, 8);
+  let counter = 0;
+  return () => {
+    counter += 1;
+    return `mem-${now().toString(36)}-${salt}-${counter.toString(36)}`;
+  };
+}
+
+function updatedRecord(id: string, input: Omit<BareRecord, 'id'>, fail: Fail): BareRecord {
+  return buildRecord({
+    id: readId(id, fail) ?? id,
+    text: readText(input.text, fail),
+    tags: readTags(input.tags, fail),
+    source: readSource(input.source, fail),
+    at: readAt(input.at, fail),
+  });
+}
+
+function serialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+  let queue: Promise<unknown> = Promise.resolve();
+  return <T>(task: () => Promise<T>): Promise<T> => {
+    // 前一次失败不连坐：队列只排队，不传播失败。
+    const next = queue.then(task, task);
+    queue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  };
+}
+
 export function createMemoryStore(options: MemoryStoreOptions): FourScopeMemoryStore {
   const { docs } = options;
   const fileName = options.fileName ?? DEFAULT_MEMORY_FILE;
   const now = options.now ?? ((): number => Date.now());
-  // 标识不依赖 `node:crypto`（本模块零依赖）：时刻 + 实例盐 + 计数器足以唯一。
-  // 它只需要唯一，不需要不可预测——记忆标识不是凭证。
-  const salt = Math.random().toString(36).slice(2, 8);
-  let counter = 0;
-  const newId =
-    options.newId ??
-    ((): string => {
-      counter += 1;
-      return `mem-${now().toString(36)}-${salt}-${counter.toString(36)}`;
-    });
+  // 不依赖 `node:crypto`（本模块零依赖）：时刻 + 实例盐 + 计数器足以唯一。
+  const newId = idFactory(now, options.newId);
   const home = options.workspaceId;
   if (typeof home !== 'string' || home.trim() === '') {
     // 空的工作区标识会让"限定到别的工作区"这条判定形同虚设。
@@ -382,16 +436,7 @@ export function createMemoryStore(options: MemoryStoreOptions): FourScopeMemoryS
 
   // 串行化读改写：两次并发写入若各自读到同一份原文，后写的那次会把先写的顶掉。
   // 跨进程互斥属于部署约束（design §8），不由本模块保证。
-  let queue: Promise<unknown> = Promise.resolve();
-  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
-    // 前一次失败不连坐：队列只排队，不传播失败。
-    const next = queue.then(task, task);
-    queue = next.then(
-      () => undefined,
-      () => undefined,
-    );
-    return next;
-  };
+  const enqueue = serialQueue();
 
   const bucketOf = (scope: MemoryStoreScope): BareRecord[] =>
     ephemeral[scope as EphemeralMemoryScope];
@@ -437,6 +482,29 @@ export function createMemoryStore(options: MemoryStoreOptions): FourScopeMemoryS
       }
       const loaded = await loadDocs(docs, dir);
       return loaded.flatMap((doc) => doc.records.map((item) => attach(scope, item.record)));
+    },
+
+    async update<S extends MemoryStoreScope>(
+      scope: S,
+      id: string,
+      input: Omit<ScopedMemoryRecord<S>, 'id' | 'scope'>,
+      workspaceId?: string,
+    ): Promise<ScopedMemoryRecord<S> | null> {
+      const dir = resolveDir(options, scope, workspaceId);
+      const fail: Fail = (reason) => new MemoryError('invalid-input', `记忆更新被拒：${reason}。`);
+      const record = updatedRecord(id, input, fail);
+      if (dir === undefined) {
+        const bucket = bucketOf(scope);
+        const at = bucket.findIndex((current) => current.id === id);
+        if (at < 0) {
+          return null;
+        }
+        bucket[at] = record;
+        return attach(scope, record);
+      }
+      return enqueue(async () =>
+        (await updateInDocs(docs, dir, id, record)) ? attach(scope, record) : null,
+      );
     },
 
     async remove(scope: MemoryStoreScope, id: string, workspaceId?: string): Promise<boolean> {

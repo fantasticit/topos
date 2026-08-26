@@ -52,6 +52,7 @@ import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js'
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
+import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
@@ -252,6 +253,8 @@ const METHODS: Record<string, MethodHandler> = {
    * 说出来，理由与形状写在 `automation-rpc.ts` 与 `automation/wiring.ts` 的文件头。
    */
   ...bindMethods(AUTOMATION_METHODS, handleAutomation),
+  // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
+  ...bindMethods(MEMORY_METHODS, handleMemory),
   /*
    * 可观测性四件套（`topos-observability` §8）。
    *

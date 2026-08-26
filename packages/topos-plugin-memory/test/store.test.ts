@@ -224,6 +224,35 @@ describe('记忆接缝/内容是人能读、能改的文本', () => {
     expect((await storeA.list('user')).map((record) => record.text)).toEqual(['改对了的内容']);
   });
 
+  it('用户从管理界面修改一条时原位更新，标识与相邻记录保持不变', async () => {
+    const edited = await storeA.write({
+      scope: 'user',
+      text: '旧内容',
+      tags: ['旧标签'],
+      source: 'model',
+      at: NOW - 1,
+    });
+    const kept = await storeA.write({ scope: 'user', text: '相邻记录' });
+
+    const updated = await storeA.update('user', edited.id, {
+      text: '用户修订后的完整内容',
+      tags: ['偏好', '已核对'],
+      source: 'user',
+      at: NOW,
+    });
+
+    expect(updated).toEqual({
+      id: edited.id,
+      scope: 'user',
+      text: '用户修订后的完整内容',
+      tags: ['偏好', '已核对'],
+      source: 'user',
+      at: NOW,
+    });
+    expect(await storeA.list('user')).toEqual([updated, kept]);
+    expect((await readUserFile()).split('\n').filter((line) => line !== '')).toHaveLength(2);
+  });
+
   it('用户手工删掉一行，那条记忆就没了', async () => {
     await storeA.write({ scope: 'user', text: '留下的' });
     await storeA.write({ scope: 'user', text: '要删的' });

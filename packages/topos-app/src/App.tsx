@@ -53,6 +53,7 @@ import { buildPayload } from './slash.js';
 import { emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { useHostRuntime } from './use-host.js';
 import { useDiagnostics } from './use-observability.js';
+import { useMemory } from './use-memory.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
 
 export interface AppProps {
@@ -237,6 +238,8 @@ export function App(props: AppProps) {
    * 需要自检的时候（见 `use-observability.ts`）。
    */
   const diagnostics = useDiagnostics(bridge, workspaceId, live.runs);
+  // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
+  const memory = useMemory(bridge, workspaceId);
   /*
    * 「定时任务」那一屏。**只在用户真的打开它时才去问宿主**：`automation.list` 在任务
    * 文档被手工改坏时会抛错，而那时用户可能正在对话页——一个与他此刻做的事毫无关系的
@@ -445,6 +448,7 @@ export function App(props: AppProps) {
         onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
         {...(actions === undefined ? {} : { actions })}
         {...(diagnostics === undefined ? {} : { diagnostics })}
+        {...(memory === undefined ? {} : { memory })}
       />
     </ConfigProvider>
   );
