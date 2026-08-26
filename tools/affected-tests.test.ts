@@ -201,6 +201,87 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
+  test('仅因跨包源码扫描被带入的包只运行对应审计，不误跑整包平台用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/App.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/core'],
+      tests: [
+        'test/session/model-visible.test.ts',
+        'test/package/command-tool-vocabulary.test.ts',
+        'test/package/windows-hide.test.ts',
+      ],
+    });
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/doctor'],
+      tests: ['test/package/single-sandbox-probe.test.ts'],
+    });
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:coverage', packages: ['@topos/core'] }),
+    );
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:coverage', packages: ['@topos/doctor'] }),
+    );
+  });
+
+  test('源码审计计划转换成包内的精确 Vitest 文件参数', () => {
+    expect(
+      pnpmArgsForPlan({
+        script: 'test:audit',
+        packages: ['@topos/doctor'],
+        tests: ['test/package/single-sandbox-probe.test.ts'],
+      }),
+    ).toEqual([
+      '--filter',
+      '@topos/doctor',
+      'exec',
+      'vitest',
+      'run',
+      'test/package/single-sandbox-probe.test.ts',
+    ]);
+  });
+
+  test('界面包也只为宿主源码变化运行自己的跨包审计', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-host/src/session-table.ts'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/app'],
+      tests: [
+        'test/tool-labels.test.ts',
+        'test/plugin-display-vocabulary.test.ts',
+        'test/kernel-plugin-registers-parity.test.ts',
+        'test/user-stop-reason-single-source.test.ts',
+        'test/vite-plugin-host.test.ts',
+      ],
+    });
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
+    );
+  });
+
+  test('运行时反向依赖与源码审计重叠时仍优先运行完整测试', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-core/src/session/types.ts'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(
+      plans.some((plan) => plan.script === 'test:coverage' && plan.packages.includes('@topos/app')),
+    ).toBe(true);
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:audit', packages: ['@topos/app'] }),
+    );
+  });
+
   test('产线包变化会运行通过开发依赖导入它的跨包集成测试', () => {
     const actual = repositoryWorkspaces();
 

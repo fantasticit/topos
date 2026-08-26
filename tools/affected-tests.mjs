@@ -20,6 +20,27 @@ const IMPLICIT_RUNTIME_DEPENDENCIES = new Map([
   // 桌面测试会先打包界面与 host；这条构建依赖目前没有写进 package.json。
   ['topos-desktop', ['@topos/app', '@topos/host']],
 ]);
+const SOURCE_AUDIT_TESTS = new Map([
+  [
+    '@topos/app',
+    [
+      'test/tool-labels.test.ts',
+      'test/plugin-display-vocabulary.test.ts',
+      'test/kernel-plugin-registers-parity.test.ts',
+      'test/user-stop-reason-single-source.test.ts',
+      'test/vite-plugin-host.test.ts',
+    ],
+  ],
+  [
+    '@topos/core',
+    [
+      'test/session/model-visible.test.ts',
+      'test/package/command-tool-vocabulary.test.ts',
+      'test/package/windows-hide.test.ts',
+    ],
+  ],
+  ['@topos/doctor', ['test/package/single-sandbox-probe.test.ts']],
+]);
 
 const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
@@ -118,8 +139,8 @@ function sourceAuditDependentsOf(files, workspaces) {
   );
 }
 
-/** 根据精确文件清单计算应运行用例的工作区；产线改动会扩散到运行时反向依赖。 */
-export function affectedWorkspaceNames(files, workspaces) {
+/** 计算需要跑整包回归的工作区；跨包源码扫描另行走定向审计。 */
+function fullTestWorkspaceNames(files, workspaces) {
   const paths = files.map(normalized);
   if (paths.some(requiresFullSuite)) {
     return sorted(workspaces.map(({ name }) => name));
@@ -145,8 +166,15 @@ export function affectedWorkspaceNames(files, workspaces) {
   }
   const runtimeAffected = reverseDependentsOf(production, workspaces);
   const testAffected = testDependentsOf(runtimeAffected, workspaces);
+  return sorted(new Set([...direct, ...runtimeAffected, ...testAffected]));
+}
+
+/** 根据精确文件清单计算应运行用例的工作区；产线改动会扩散到运行时反向依赖。 */
+export function affectedWorkspaceNames(files, workspaces) {
+  const paths = files.map(normalized);
+  const fullTestAffected = fullTestWorkspaceNames(paths, workspaces);
   const sourceAuditAffected = sourceAuditDependentsOf(paths, workspaces);
-  return sorted(new Set([...direct, ...runtimeAffected, ...testAffected, ...sourceAuditAffected]));
+  return sorted(new Set([...fullTestAffected, ...sourceAuditAffected]));
 }
 
 /** 把有覆盖率棘轮的包与仅有普通测试的工具包分开。 */
@@ -197,7 +225,14 @@ function isPortablePackagingScope(files, workspaces, portableManifestOnly) {
 }
 
 export function testPlansForChanges(files, names, workspaces, portableManifestOnly) {
-  const selected = new Set(names);
+  const fullTestAffected = new Set(fullTestWorkspaceNames(files, workspaces));
+  const sourceAuditAffected = sourceAuditDependentsOf(files, workspaces);
+  const auditOnly = names.filter(
+    (name) =>
+      sourceAuditAffected.has(name) && !fullTestAffected.has(name) && SOURCE_AUDIT_TESTS.has(name),
+  );
+  const auditOnlySet = new Set(auditOnly);
+  const selected = new Set(names.filter((name) => !auditOnlySet.has(name)));
   const portable =
     selected.has('topos-desktop') &&
     isPortablePackagingScope(files, workspaces, portableManifestOnly);
@@ -207,6 +242,11 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
   return [
     ...testPlansFor([...selected], workspaces),
     ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
+    ...auditOnly.map((name) => ({
+      script: 'test:audit',
+      packages: [name],
+      tests: [...SOURCE_AUDIT_TESTS.get(name)],
+    })),
   ];
 }
 
@@ -389,6 +429,13 @@ function validatePushContext(updates, repoRoot) {
 }
 
 export function pnpmArgsForPlan(plan) {
+  if (plan.script === 'test:audit') {
+    const [name] = plan.packages;
+    if (!name || plan.packages.length !== 1 || !plan.tests?.length) {
+      throw new Error('源码审计计划必须且只能指定一个包，并列出至少一份用例。');
+    }
+    return ['--filter', name, 'exec', 'vitest', 'run', ...plan.tests];
+  }
   const filters = plan.packages.flatMap((name) => ['--filter', name]);
   return ['--recursive', ...filters, 'run', plan.script];
 }
