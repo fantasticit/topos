@@ -212,6 +212,57 @@ describe('停用：账本与列表', () => {
   });
 });
 
+describe('删除插件包', () => {
+  it('卸下当前贡献、撤销授信并删除受管目录', async () => {
+    const box: { host?: ToposHost } = {};
+    await withHost(
+      async (host, home) => {
+        box.host = host;
+        const [row] = (await listKernel(host)).plugins;
+        await call(host, 'plugin.kernel.approve', { id: 'acme', digest: row?.digest });
+
+        const removed = await call(host, 'plugin.kernel.remove', { id: 'acme' });
+
+        expect(removed).toMatchObject({
+          result: { id: 'acme', removed: true, wasLoaded: true, restartRequired: true },
+        });
+        expect(existsSync(path.join(home, 'plugins', 'acme'))).toBe(false);
+        expect((await listKernel(host)).plugins).toEqual([]);
+        const ledger = JSON.parse(
+          readFileSync(path.join(home, 'users', 'plugin-trust.json'), 'utf8'),
+        ) as { records: { id: string }[] };
+        expect(ledger.records).toEqual([]);
+      },
+      {
+        seed: (home) => void plantPlugin(home, 'acme', 'acme_search'),
+        ...deskOptions(box),
+        onPluginNotice: () => undefined,
+      },
+    );
+  });
+
+  it('清单已经损坏的插件仍然删得掉', async () => {
+    await withHost(
+      async (host, home) => {
+        const before = await listKernel(host);
+        expect(before.plugins).toEqual([]);
+
+        const removed = await call(host, 'plugin.kernel.remove', { id: 'broken' });
+
+        expect(removed).toMatchObject({ result: { id: 'broken', removed: true } });
+        expect(existsSync(path.join(home, 'plugins', 'broken'))).toBe(false);
+      },
+      {
+        seed: (home) => {
+          const root = path.join(home, 'plugins', 'broken');
+          mkdirSync(root, { recursive: true });
+          writeFileSync(path.join(root, 'package.json'), '{这不是 JSON');
+        },
+      },
+    );
+  });
+});
+
 /**
  * **两条竞态，各自一条用例。**
  *

@@ -135,6 +135,21 @@ export interface KernelPluginRevocation {
   readonly restartRequired: boolean;
 }
 
+/** 删除整个插件包的结局。 */
+export type KernelPluginRemoval = KernelPluginRevocation;
+
+export async function removeKernelPlugin(
+  bridge: HostBridge,
+  id: string,
+): Promise<KernelPluginRemoval> {
+  const raw = await bridge.call('plugin.kernel.remove', { id });
+  const body = (typeof raw === 'object' && raw !== null ? raw : {}) as {
+    wasLoaded?: unknown;
+    restartRequired?: unknown;
+  };
+  return { wasLoaded: body.wasLoaded === true, restartRequired: body.restartRequired === true };
+}
+
 /**
  * 把一次点头**收回去**。
  *

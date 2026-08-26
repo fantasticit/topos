@@ -123,6 +123,8 @@ export interface LibraryRow {
 export interface ListedAsset {
   readonly name: string;
   readonly description?: string | undefined;
+  readonly origin?: 'user' | 'workspace' | undefined;
+  readonly removable?: true | undefined;
   /**
    * 给人看的称呼（内置专家那批是**人名**，如「寇豆码」）与职业。
    *

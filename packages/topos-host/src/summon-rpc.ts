@@ -26,18 +26,22 @@
  * 打不开的卡。两批方法并存，旧的那批语义一个字没变。
  */
 import type { WorkspaceContext } from '@topos/core';
+import path from 'node:path';
 
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
 import { readSessionSummon, SUMMON_KINDS, type SummonKind } from './session-team.js';
 import { applySummon, assertSummonCapable, assertSummonable, listSummonable } from './summon.js';
+import { removeManagedDirectory } from './asset-remove-rpc.js';
+import { removeKernelPlugin } from './kernel-trust.js';
 
 export const SUMMON_METHODS = [
   'summon.list',
   'summon.current',
   'summon.select',
   'summon.clear',
+  'summon.remove',
 ] as const;
 
 export async function handleSummon(
@@ -54,6 +58,9 @@ export async function handleSummon(
   if (method === 'summon.current') {
     return currentSummon(host, workspace, params);
   }
+  if (method === 'summon.remove') {
+    return removeSummon(host, workspace, params);
+  }
   if (method === 'summon.clear') {
     await applySummon(workspace, requiredString(params, 'sessionId'), undefined);
     /*
@@ -64,6 +71,36 @@ export async function handleSummon(
     return { summoned: null };
   }
   return selectSummon(host, workspace, params);
+}
+
+async function removeSummon(
+  host: ToposHost,
+  workspace: WorkspaceContext,
+  params: Record<string, unknown>,
+): Promise<{ id: string; kind: SummonKind; removed: true; restartRequired: boolean }> {
+  const kind = kindOf(params);
+  const id = requiredString(params, 'id');
+  const catalog = await listSummonable(host, workspace);
+  const bucket = kind === 'expert' ? catalog.experts : catalog.teams;
+  const listing = bucket.find((one) => one.id === id);
+  if (listing === undefined || listing.removable !== true) {
+    throw new HostError(
+      'SUMMON_NOT_REMOVABLE',
+      `无法删除${kind === 'expert' ? '专家' : '专家团'} ${id}。它可能已被移除，或属于随应用提供的内置资产。请返回目录刷新后，只删除自行安装或创建的内容。`,
+    );
+  }
+  if (listing.source === 'package') {
+    if (listing.providerId === undefined) {
+      throw new HostError('CONTRACT', `${id} 没有可用于卸载的插件提供方。`);
+    }
+    const result = await removeKernelPlugin(host, listing.providerId);
+    return { id, kind, removed: true, restartRequired: result.restartRequired };
+  }
+  await removeManagedDirectory(
+    workspace.scope.paths.teams,
+    path.join(workspace.scope.paths.teams, listing.id),
+  );
+  return { id, kind, removed: true, restartRequired: false };
 }
 
 /**

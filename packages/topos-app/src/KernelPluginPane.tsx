@@ -9,6 +9,13 @@ import type {
   KernelPluginRow,
   KernelPluginRegisters,
 } from './kernel-plugin-commands.js';
+import type { KernelPluginRemoval } from './kernel-plugin-commands.js';
+import {
+  BrokenKernelPluginCard,
+  KernelRemovalOutcomes,
+  KernelRemoveButton,
+  KernelRemoveConfirm,
+} from './KernelPluginRemove.js';
 import type { RejectedSlashCommand } from './plugin-slash-commands.js';
 import styles from './kernel-plugin-pane.module.css';
 import { BRAND_NAME } from './brand.js';
@@ -58,7 +65,7 @@ import { BRAND_NAME } from './brand.js';
  * 这张卡上那两个带后果的动作。**各自两步**，而同一时刻只有一个处在第二步——
  * 两块警示同时摊开会让用户读不出自己正在确认哪一件。
  */
-type KernelAction = 'approve' | 'revoke';
+type KernelAction = 'approve' | 'remove' | 'revoke';
 
 /**
  * 那条停用结果**是不是已经过期了**。
@@ -98,6 +105,7 @@ export function KernelPluginPane(props: {
    * 会让用户以为一个与运行时同权限的包已经停用了。
    */
   onRevoke?: ((id: string) => Promise<KernelPluginRevocation | undefined>) | undefined;
+  onRemove?: ((id: string) => Promise<KernelPluginRemoval | undefined>) | undefined;
 }) {
   const [pending, setPending] = useState<{ id: string; action: KernelAction } | undefined>(
     undefined,
@@ -111,6 +119,7 @@ export function KernelPluginPane(props: {
    * 本仓已经为「有实现、有用例、有导出，全仓零调用者」吃过一次亏。
    */
   const [revoked, setRevoked] = useState<Readonly<Record<string, KernelPluginRevocation>>>({});
+  const [removed, setRemoved] = useState<Readonly<Record<string, KernelPluginRemoval>>>({});
   const rejected = props.rejected ?? [];
   const commandRejections = props.commandRejections ?? [];
   /*
@@ -121,7 +130,12 @@ export function KernelPluginPane(props: {
    * **被拒的命令也算"有对象"**：它出现就说明这台机器上装着插件，而那几行恰恰是
    * 用户唯一能拿到的解释——漏进这个判断的后果是整组连同解释一起消失。
    */
-  if (props.plugins.length === 0 && rejected.length === 0 && commandRejections.length === 0) {
+  if (
+    props.plugins.length === 0 &&
+    rejected.length === 0 &&
+    commandRejections.length === 0 &&
+    Object.keys(removed).length === 0
+  ) {
     return null;
   }
   return (
@@ -135,6 +149,10 @@ export function KernelPluginPane(props: {
           与运行时同进程、同权限，不受沙箱约束；唯一的控制点是这一次人工批准
         </span>
       </header>
+      <KernelRemovalOutcomes
+        outcomes={removed}
+        present={new Set([...props.plugins.map((one) => one.id), ...rejected.map((one) => one.id)])}
+      />
       <div className={styles.grid}>
         {props.plugins.map((plugin) => (
           <KernelCard
@@ -152,6 +170,17 @@ export function KernelPluginPane(props: {
                     }
                   },
                 })}
+            {...(props.onRemove === undefined
+              ? {}
+              : {
+                  onRemove: async (id: string) => {
+                    const outcome = await props.onRemove?.(id);
+                    if (outcome !== undefined) {
+                      setRemoved((seen) => ({ ...seen, [id]: outcome }));
+                    }
+                    return outcome;
+                  },
+                })}
             {...(staleRevocation(plugin, revoked[plugin.id])
               ? {}
               : { revoked: revoked[plugin.id] as KernelPluginRevocation })}
@@ -164,15 +193,21 @@ export function KernelPluginPane(props: {
           />
         ))}
         {rejected.map((one) => (
-          <div key={one.id} className={styles.brokenCard} data-kernel-broken={one.id}>
-            <span className={styles.name}>{one.id}</span>
-            <span className={styles.path}>{one.root}</span>
-            {/*
-             * **坏清单只给不出批准入口，但一定要露面**：那份声明本身就是坏的，
-             * 点下去等于批一份谁也没看过的东西；而看不见就修不动。
-             */}
-            <span className={styles.reason}>{one.error}</span>
-          </div>
+          <BrokenKernelPluginCard
+            key={one.id}
+            rejection={one}
+            {...(props.onRemove === undefined
+              ? {}
+              : {
+                  onRemove: async (id: string) => {
+                    const outcome = await props.onRemove?.(id);
+                    if (outcome !== undefined) {
+                      setRemoved((seen) => ({ ...seen, [id]: outcome }));
+                    }
+                    return outcome;
+                  },
+                })}
+          />
         ))}
         {commandRejections.map((one, index) => (
           <div
@@ -286,6 +321,7 @@ function KernelCard(props: {
   confirming: KernelAction | undefined;
   onApprove?: ((id: string, digest: string) => void) | undefined;
   onRevoke?: ((id: string) => void) | undefined;
+  onRemove?: ((id: string) => Promise<KernelPluginRemoval | undefined>) | undefined;
   /** 刚刚停用过的话，宿主对这一次说了什么。没停用过就没有。 */
   revoked?: KernelPluginRevocation | undefined;
   onAsk: (action: KernelAction) => void;
@@ -450,9 +486,13 @@ function KernelActions(props: {
   confirming: KernelAction | undefined;
   onApprove?: ((id: string, digest: string) => void) | undefined;
   onRevoke?: ((id: string) => void) | undefined;
+  onRemove?: ((id: string) => Promise<KernelPluginRemoval | undefined>) | undefined;
   onAsk: (action: KernelAction) => void;
   onCancel: () => void;
 }) {
+  if (props.confirming === 'remove') {
+    return <KernelRemoveConfirm {...props} />;
+  }
   if (props.confirming === 'revoke') {
     return <RevokeConfirm {...props} />;
   }
@@ -463,6 +503,13 @@ function KernelActions(props: {
     <div className={styles.actions}>
       <ApproveButton {...props} />
       <RevokeButton {...props} />
+      <KernelRemoveButton
+        id={props.plugin.id}
+        enabled={props.onRemove !== undefined}
+        onAsk={() => {
+          props.onAsk('remove');
+        }}
+      />
     </div>
   );
 }

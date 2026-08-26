@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { AgentIcon } from './AgentIcon.js';
 import { toneOfName } from './agent-identity.js';
+import { BRAND_NAME } from './brand.js';
 import { SummonDetail } from './SummonDetail.js';
 import {
   UNCATEGORIZED,
@@ -17,6 +18,7 @@ import {
 } from './summon-catalog.js';
 import { cx } from './cx.js';
 import styles from './summon.module.css';
+import { RemoveControl } from './RemoveControl.js';
 
 /** 「全部」那一档。**它不是一个分类**，因此不能与真分类共用一个键空间。 */
 const ALL = '';
@@ -47,6 +49,7 @@ export function SummonCatalogPane(props: {
    * 与「试试这样问我」都不摆**——两处点下去是同一件事。
    */
   onSummon?: ((ref: SummonRef, prompt: string) => void) | undefined;
+  onRemove?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
 }) {
   const [category, setCategory] = useState<string>(ALL);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -86,6 +89,7 @@ export function SummonCatalogPane(props: {
               onOpen={() => {
                 setOpenId(card.id);
               }}
+              {...(props.onRemove === undefined ? {} : { onRemove: props.onRemove })}
             />
           ))}
         </div>
@@ -145,7 +149,11 @@ function CategoryChip(props: {
  * **小字缺席时那一行整个不摆**——空串就不画。空不空由 `summonLinesOf` 一处判定，
  * 包括「小字与大字逐字相同」那一种：那一种此前会在卡上印出两行同样的字。
  */
-function SummonCardTile(props: { card: SummonCard; onOpen: () => void }) {
+function SummonCardTile(props: {
+  card: SummonCard;
+  onOpen: () => void;
+  onRemove?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
+}) {
   const { card } = props;
   const tone = toneOfName(card.id);
   const lines = summonLinesOf(card);
@@ -179,6 +187,21 @@ function SummonCardTile(props: { card: SummonCard; onOpen: () => void }) {
         props.onOpen();
       }}
     >
+      {card.removable === true && props.onRemove !== undefined ? (
+        <RemoveControl
+          id={card.id}
+          label={`${card.kind === 'expert' ? '专家' : '专家团'} ${card.id}`}
+          scope="summon"
+          message={
+            card.source === 'package'
+              ? `删除后将卸载提供该内容的整个插件；同一插件提供的工具、命令、其他专家与专家团也会一并移除。已经载入的代码需要重新启动 ${BRAND_NAME} 才能彻底清除。`
+              : '删除后将从当前工作区移除这个专家团及其团章。此操作不会删除历史会话记录。'
+          }
+          onConfirm={() =>
+            props.onRemove?.({ kind: card.kind, id: card.id }) ?? Promise.resolve(false)
+          }
+        />
+      ) : null}
       <span className={styles.cardAvatar} data-tone={tone} aria-hidden>
         <AgentIcon icon={card.kind === 'team' ? 'users-round' : 'bot'} size={18} />
       </span>

@@ -149,6 +149,8 @@ describe('清单带描述', () => {
       expect(entryOf(listed, '带描述的')).toEqual({
         name: '带描述的',
         description: '把一个模糊问题查清楚',
+        origin: 'workspace',
+        removable: true,
       });
     } finally {
       host.dispose();
@@ -180,7 +182,11 @@ describe('清单带描述', () => {
 
       const listed = await rpc(host, 'skill.list');
 
-      expect(entryOf(listed, '手写的')).toEqual({ name: '手写的' });
+      expect(entryOf(listed, '手写的')).toEqual({
+        name: '手写的',
+        origin: 'workspace',
+        removable: true,
+      });
     } finally {
       host.dispose();
     }

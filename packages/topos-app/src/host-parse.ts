@@ -202,6 +202,8 @@ export function asAssets(value: unknown): ListedAsset[] {
       description?: unknown;
       displayName?: unknown;
       profession?: unknown;
+      origin?: unknown;
+      removable?: unknown;
     };
     if (typeof item.name !== 'string') {
       return [];
@@ -221,6 +223,9 @@ export function asAssets(value: unknown): ListedAsset[] {
          */
         ...textField('displayName', item.displayName),
         ...textField('profession', item.profession),
+        ...(item.removable === true && (item.origin === 'user' || item.origin === 'workspace')
+          ? { removable: true as const, origin: item.origin }
+          : {}),
       },
     ];
   });

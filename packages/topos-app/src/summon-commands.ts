@@ -97,6 +97,19 @@ export async function clearSummon(bridge: HostBridge, scope: SessionScope): Prom
   await bridge.call('summon.clear', scopeParams(scope));
 }
 
+/** 删除目录中的第三方专家/专家团，或当前工作区创建的专家团。 */
+export async function removeSummon(
+  bridge: HostBridge,
+  workspaceId: string,
+  ref: SummonRef,
+): Promise<void> {
+  await bridge.call('summon.remove', {
+    kind: ref.kind,
+    id: ref.id,
+    ...(workspaceId === '' ? {} : { workspaceId }),
+  });
+}
+
 /**
  * 会话是在第一次发送时才建出来的，而「这次带谁」是在那之前选的。会话一出现就把它
  * 落下去——**不落的话，用户选了而运行时一切照旧，且没有任何一处报错。**

@@ -12,6 +12,7 @@
  */
 import type { WorkspaceContext } from '@topos/core';
 import { openSessionLog } from '@topos/core';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -76,6 +77,28 @@ async function withSession(
 }
 
 describe('控制面：召唤', () => {
+  it('summon.remove 删除工作区专家团并立即从目录清单消失', async () => {
+    await withSession(async (host, workspace) => {
+      const removed = resultOf(
+        await call(host, 'summon.remove', {
+          workspaceId: 'w1',
+          kind: 'team',
+          id: 'review',
+        }),
+      );
+      const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));
+
+      expect(removed).toEqual({
+        id: 'review',
+        kind: 'team',
+        removed: true,
+        restartRequired: false,
+      });
+      expect(existsSync(path.join(workspace.scope.paths.teams, 'review'))).toBe(false);
+      expect((listed.teams as { id: string }[]).map((one) => one.id)).not.toContain('review');
+    });
+  });
+
   it('列得出专家与专家团两批，随仓预制的专家在里面', async () => {
     await withSession(async (host) => {
       const listed = resultOf(await call(host, 'summon.list', { workspaceId: 'w1' }));

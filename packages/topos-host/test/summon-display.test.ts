@@ -17,7 +17,7 @@
  *  4. **团队的名单带得出人名与职业**。此前那一栏是 `string[]`（agent 标识），
  *     摆在详情弹窗里就是一列 `requirement-analyst` 这样的英文标识。
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -108,6 +108,42 @@ function entryOf(rows: readonly SummonListing[], id: string): SummonListing {
 }
 
 describe('summon.list 摆得出目录卡要的那几栏', () => {
+  it('第三方专家标明可删除及其提供方，随应用提供的专家不标记', async () => {
+    const listed = await catalogOf(plantPlainExpert);
+    const thirdParty = entryOf(listed.experts, PLAIN_ID);
+    const builtin = entryOf(listed.experts, 'ui-designer');
+
+    expect(thirdParty).toMatchObject({ removable: true, providerId: PLAIN_ID });
+    expect(builtin).not.toHaveProperty('removable', true);
+  });
+
+  it('summon.remove 删除第三方专家时卸载其整个提供方插件', async () => {
+    await withHost(
+      async (host, home) => {
+        await openWorkspace(host);
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'summon.list',
+          params: { workspaceId: 'w1' },
+        });
+
+        const removed = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'summon.remove',
+          params: { workspaceId: 'w1', kind: 'expert', id: PLAIN_ID },
+        });
+
+        expect(removed).toMatchObject({
+          result: { id: PLAIN_ID, kind: 'expert', removed: true, restartRequired: true },
+        });
+        expect(existsSync(path.join(home, 'plugins', PLAIN_ID))).toBe(false);
+      },
+      { seed: plantPlainExpert, pluginTrust: vi.fn(async (): Promise<boolean> => true) },
+    );
+  });
+
   it('写全了展示面的包，七栏逐栏取得到，且模型面与用户面是分开的两栏', async () => {
     const listed = await catalogOf();
     const entry = entryOf(listed.experts, 'ui-designer');

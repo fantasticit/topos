@@ -1,4 +1,4 @@
-import { readAsset, writeAsset, type AssetKind } from './asset-commands.js';
+import { readAsset, removeAsset, writeAsset, type AssetKind } from './asset-commands.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   archiveSession,
@@ -22,12 +22,16 @@ import {
 import {
   approveKernelPlugin,
   loadKernelPlugins,
+  removeKernelPlugin as deleteKernelPluginPackage,
   revokeKernelPlugin,
+  type KernelPluginRemoval,
   type KernelPluginRevocation,
 } from './kernel-plugin-commands.js';
 import { loadPluginCommands } from './plugin-slash-commands.js';
 import type { LiveAction } from './live-state.js';
 import type { UiSession } from './app-state.js';
+import { removeSummon as deleteSummon } from './summon-commands.js';
+import type { SummonRef } from './summon-catalog.js';
 
 /**
  * 界面能对宿主做的那些事，**都已经绑好当前工作区**。
@@ -68,6 +72,8 @@ export interface HostActions {
    * 要求摘要一致的话，刚被改过内容的包反而撤不掉，而那正是最该撤的情形）。
    */
   revokeKernelPlugin(id: string): Promise<KernelPluginRevocation | undefined>;
+  /** 删除插件包本身，并刷新所有由插件贡献的目录。 */
+  removeKernelPlugin(id: string): Promise<KernelPluginRemoval | undefined>;
   /** 拨一个能力块。**下次运行生效**，本轮的装配不会中途变。 */
   setCapabilityEnabled(id: string, enabled: boolean): Promise<void>;
   /**
@@ -79,6 +85,8 @@ export interface HostActions {
    */
   setCapabilityModel(id: string, key: string, profileId: string | null): Promise<void>;
   readAsset(kind: AssetKind, name: string): Promise<string | undefined>;
+  removeAsset(kind: AssetKind, name: string): Promise<boolean>;
+  removeSummon(ref: SummonRef): Promise<boolean>;
   /**
    * 取一份团章。**与 `readAsset` 分开**：团队不是可编辑资产（宿主没有 `team.write`），
    * 混进 `AssetKind` 就得给它配一个必然失败的保存按钮。
@@ -107,10 +115,13 @@ export function createHostActions(
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     approveKernelPlugin: (id, digest) => trustKernelPlugin(bridge, id, digest, dispatch),
     revokeKernelPlugin: (id) => untrustKernelPlugin(bridge, id, dispatch),
+    removeKernelPlugin: (id) => removeKernelPackage(bridge, id, workspaceId, dispatch),
     setCapabilityEnabled: (id, enabled) => toggleCapability(bridge, id, enabled, dispatch),
     setCapabilityModel: (id, key, profileId) =>
       assignCapabilityModel(bridge, id, key, profileId, dispatch),
     readAsset: (kind, name) => readAsset(bridge, kind, name, workspaceId),
+    removeAsset: (kind, name) => deleteAsset(bridge, kind, name, workspaceId, dispatch),
+    removeSummon: (ref) => deleteSummonEntry(bridge, ref, workspaceId, dispatch),
     readTeam: (name) => readTeamCharter(bridge, name, workspaceId),
     writeAsset: (kind, name, body) => saveAsset(bridge, kind, name, body, workspaceId, dispatch),
     installSkill: (request) => runInstall(bridge, request, workspaceId, dispatch),
@@ -300,6 +311,73 @@ async function untrustKernelPlugin(
     pluginCommands: await loadPluginCommands(bridge),
   });
   return outcome;
+}
+
+async function removeKernelPackage(
+  bridge: HostBridge,
+  id: string,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<KernelPluginRemoval | undefined> {
+  let outcome: KernelPluginRemoval;
+  try {
+    outcome = await deleteKernelPluginPackage(bridge, id);
+  } catch (error) {
+    // 删除失败仍可能已经撤销授权、摘掉运行时贡献；重新取事实，不能把旧状态留在卡片上。
+    await refreshAfterRemoval(bridge, workspaceId, dispatch).catch(() => undefined);
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+  await refreshAfterRemoval(bridge, workspaceId, dispatch);
+  return outcome;
+}
+
+async function deleteAsset(
+  bridge: HostBridge,
+  kind: AssetKind,
+  name: string,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<boolean> {
+  try {
+    await removeAsset(bridge, kind, name, workspaceId);
+    dispatch({ type: 'hydrate', ...(await loadWorkspaceAssets(bridge, workspaceId)) });
+    return true;
+  } catch (error) {
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    return false;
+  }
+}
+
+async function deleteSummonEntry(
+  bridge: HostBridge,
+  ref: SummonRef,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<boolean> {
+  try {
+    await deleteSummon(bridge, workspaceId, ref);
+    await refreshAfterRemoval(bridge, workspaceId, dispatch);
+    return true;
+  } catch (error) {
+    // 专家包删除与插件删除共用一条链，失败时同样可能已完成安全侧的撤销。
+    await refreshAfterRemoval(bridge, workspaceId, dispatch).catch(() => undefined);
+    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    return false;
+  }
+}
+
+async function refreshAfterRemoval(
+  bridge: HostBridge,
+  workspaceId: string,
+  dispatch: (action: LiveAction) => void,
+): Promise<void> {
+  const [kernelPlugins, pluginCommands, assets] = await Promise.all([
+    loadKernelPlugins(bridge),
+    loadPluginCommands(bridge),
+    loadWorkspaceAssets(bridge, workspaceId),
+  ]);
+  dispatch({ type: 'hydrate', kernelPlugins, pluginCommands, ...assets });
 }
 
 /**

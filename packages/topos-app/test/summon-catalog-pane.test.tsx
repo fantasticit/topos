@@ -120,6 +120,31 @@ describe('卡片', () => {
     return { user, view };
   }
 
+  it('第三方专家经过二次确认才删除，内置专家没有删除入口', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onRemoveSummon = vi.fn(async () => true);
+    const removable = { ...DESIGNER, removable: true as const, providerId: 'designer-plugin' };
+    const builtin = { ...DESIGNER, id: 'builtin-designer' };
+    const view = render(
+      <ConnectorsPane
+        skills={[]}
+        teams={[]}
+        summon={portOf({ experts: [removable, builtin] })}
+        onRemoveSummon={onRemoveSummon}
+      />,
+    );
+    await user.click(view.getByText('专家'));
+
+    expect(document.querySelector('[data-summon-remove="builtin-designer"]')).toBeNull();
+    await user.click(document.querySelector('[data-summon-remove="ui-designer"]') as HTMLElement);
+    expect(onRemoveSummon).not.toHaveBeenCalled();
+    await user.click(
+      document.querySelector('[data-summon-remove-confirm="ui-designer"]') as HTMLElement,
+    );
+
+    expect(onRemoveSummon).toHaveBeenCalledWith({ kind: 'expert', id: 'ui-designer' });
+  });
+
   /**
    * 用户的原话：「界面上应该展示 `displayName`、`displayDescription` 中的 zh，没有
    * 这个字段再降级展示：`name`、`description`」。所以**大字是 `displayName`**，

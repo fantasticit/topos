@@ -33,6 +33,7 @@
 import { skillNameOf, type LoadedExpertPackage, type WorkspaceContext } from '@topos/core';
 import { namespacedSkillName } from '@topos/plugin-skill';
 import { teamDisplayOf, teamFromExpertPackage, type TeamConfig } from '@topos/plugin-team';
+import { createNodeTeamSource } from '@topos/plugin-team/node';
 
 import { capabilityEnabledSet } from './host-capabilities.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -42,6 +43,7 @@ import { kernelExpertPackagesOf } from './kernel-plugins.js';
 import { writeSessionSummon, type SummonKind, type SummonRef } from './session-team.js';
 import { recordSummon } from './summon-log.js';
 import { teamSourceOf } from './team-source.js';
+import { isManagedDirectory } from './asset-remove-rpc.js';
 
 /**
  * 名单上的一行（含主理人）。
@@ -118,6 +120,10 @@ export interface SummonListing {
    * 界面说不出这个差别的话，用户会问"为什么这个团没有黑板"。
    */
   readonly source: 'package' | 'team-md';
+  /** 只有用户工作区资产与第三方插件资产可删除。 */
+  readonly removable?: true;
+  /** 包资产删除的是整个提供方插件；它可能与专家包 id 不同。 */
+  readonly providerId?: string;
 }
 
 export interface SummonCatalog {
@@ -219,8 +225,9 @@ function packageTeamOf(pkg: LoadedExpertPackage): TeamConfig | null {
   return teamFromExpertPackage(roster);
 }
 
-function listingOf(pkg: LoadedExpertPackage): SummonListing {
+function listingOf(host: ToposHost, pkg: LoadedExpertPackage): SummonListing {
   const { manifest, roster } = pkg;
+  const removable = isManagedDirectory(host.process.layout.pluginsDir, pkg.root);
   return {
     kind: kindOf(manifest),
     id: manifest.id,
@@ -243,6 +250,7 @@ function listingOf(pkg: LoadedExpertPackage): SummonListing {
     members: membersOf(packageTeamOf(pkg)),
     skills: manifest.skillDirs.map((dir) => namespacedSkillName(manifest.id, skillNameOf(dir))),
     source: 'package',
+    ...(removable ? { removable: true as const, providerId: pkg.pluginId } : {}),
   };
 }
 
@@ -254,6 +262,8 @@ function listingOf(pkg: LoadedExpertPackage): SummonListing {
  */
 async function teamMdListings(workspace: WorkspaceContext): Promise<readonly SummonListing[]> {
   const teams = teamSourceOf(workspace);
+  const workspaceTeams = createNodeTeamSource({ dir: workspace.scope.paths.teams });
+  const removable = new Set(await workspaceTeams.list());
   const names = await teams.list();
   return Promise.all(
     names.map(async (name): Promise<SummonListing> => {
@@ -282,6 +292,7 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
         members: membersOf(config),
         skills: [],
         source: 'team-md',
+        ...(removable.has(name) ? { removable: true as const } : {}),
       };
     }),
   );
@@ -296,7 +307,9 @@ async function teamMdListings(workspace: WorkspaceContext): Promise<readonly Sum
  */
 export async function summonableExperts(host: ToposHost): Promise<readonly SummonListing[]> {
   const packages = await kernelExpertPackagesOf(host);
-  return Object.freeze(packages.map(listingOf).filter((one) => one.kind === 'expert'));
+  return Object.freeze(
+    packages.map((one) => listingOf(host, one)).filter((one) => one.kind === 'expert'),
+  );
 }
 
 /** 召唤得动的**专家团**：包里的那种在前，`TEAM.md` 那种在后。 */
@@ -305,7 +318,9 @@ export async function summonableTeams(
   workspace: WorkspaceContext,
 ): Promise<readonly SummonListing[]> {
   const packages = await kernelExpertPackagesOf(host);
-  const packageTeams = packages.map(listingOf).filter((one) => one.kind === 'team');
+  const packageTeams = packages
+    .map((one) => listingOf(host, one))
+    .filter((one) => one.kind === 'team');
   /*
    * **同一个 id 只出现一次，包那一份赢。**
    *

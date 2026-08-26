@@ -141,6 +141,97 @@ describe('几组能力接到了宿主上', () => {
     expect(host.calls.find((one) => one.method === 'skill.read')?.params?.name).toBe('research');
   });
 
+  it('确认删除用户技能会问一句 skill.remove，并带当前工作区', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const host = stub(createFakeHost(), {
+      'skill.list': [{ name: 'mapping', origin: 'user', removable: true }],
+      'skill.remove': { name: 'mapping', origin: 'user', removed: true },
+    });
+    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    await waitUntil(() => document.querySelector('[data-asset-remove="mapping"]') !== null);
+
+    await user.click(document.querySelector('[data-asset-remove="mapping"]')!);
+    await user.click(document.querySelector('[data-asset-remove-confirm="mapping"]')!);
+    await waitUntil(() => host.calls.some((one) => one.method === 'skill.remove'));
+
+    expect(host.calls.find((one) => one.method === 'skill.remove')?.params).toMatchObject({
+      name: 'mapping',
+      workspaceId: 'main',
+    });
+  });
+
+  it('确认删除第三方专家会问一句 summon.remove，并带专家类型', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const host = stub(createFakeHost(), {
+      'summon.list': {
+        experts: [
+          {
+            id: 'designer',
+            kind: 'expert',
+            lead: 'designer',
+            members: [],
+            skills: [],
+            source: 'package',
+            removable: true,
+            providerId: 'designer-plugin',
+          },
+        ],
+        teams: [],
+      },
+      'summon.remove': { id: 'designer', kind: 'expert', removed: true },
+    });
+    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    await waitUntil(() => document.querySelector('[data-tab="summon-experts"]') !== null);
+    await user.click(document.querySelector('[data-tab="summon-experts"]')!);
+    await waitUntil(() => document.querySelector('[data-summon-remove="designer"]') !== null);
+
+    await user.click(document.querySelector('[data-summon-remove="designer"]')!);
+    await user.click(document.querySelector('[data-summon-remove-confirm="designer"]')!);
+    await waitUntil(() => host.calls.some((one) => one.method === 'summon.remove'));
+
+    expect(host.calls.find((one) => one.method === 'summon.remove')?.params).toMatchObject({
+      id: 'designer',
+      kind: 'expert',
+      workspaceId: 'main',
+    });
+  });
+
+  it('确认删除插件会问一句 plugin.kernel.remove', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const host = stub(createFakeHost(), {
+      'plugin.kernel.list': {
+        plugins: [
+          {
+            id: 'acme',
+            root: '/plugins/acme',
+            digest: `sha256:${'a'.repeat(64)}`,
+            registers: {},
+            state: 'unknown',
+            loaded: false,
+          },
+        ],
+        rejected: [],
+      },
+      'plugin.kernel.remove': {
+        id: 'acme',
+        removed: true,
+        wasLoaded: false,
+        restartRequired: false,
+      },
+    });
+    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    await user.click(screen.getByRole('tab', { name: '插件' }));
+    await waitUntil(() => document.querySelector('[data-kernel-remove="acme"]') !== null);
+
+    await user.click(document.querySelector('[data-kernel-remove="acme"]')!);
+    await user.click(document.querySelector('[data-kernel-remove-confirm="acme"]')!);
+    await waitUntil(() => host.calls.some((one) => one.method === 'plugin.kernel.remove'));
+
+    expect(host.calls.find((one) => one.method === 'plugin.kernel.remove')?.params).toEqual({
+      id: 'acme',
+    });
+  });
+
   it('编辑器里保存会问一句 skill.write，带着改后的正文', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {
