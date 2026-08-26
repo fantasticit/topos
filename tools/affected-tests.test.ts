@@ -1,0 +1,496 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, test } from 'vitest';
+import {
+  affectedWorkspaceNames,
+  changedFilesForPush,
+  loadWorkspacePackages,
+  parsePushUpdates,
+  pnpmArgsForPlan,
+  pushContextProblem,
+  runAffectedTestsForPush,
+  testPlansFor,
+  type WorkspacePackage,
+} from './affected-tests.mjs';
+
+function runGit(directory: string, ...args: string[]): string {
+  return execFileSync('git', args, { cwd: directory, encoding: 'utf8' }).trim();
+}
+
+const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+let cachedWorkspaces: WorkspacePackage[] | undefined;
+
+function repositoryWorkspaces(): WorkspacePackage[] {
+  cachedWorkspaces ??= loadWorkspacePackages(repoRoot);
+  return cachedWorkspaces;
+}
+
+function fakePnpmEnvironment(binDirectory: string, workspaces: unknown): NodeJS.ProcessEnv {
+  mkdirSync(binDirectory, { recursive: true });
+  const implementation = path.join(binDirectory, 'fake-pnpm.mjs');
+  const record = path.join(binDirectory, 'calls.jsonl');
+  writeFileSync(
+    implementation,
+    [
+      "import { appendFileSync } from 'node:fs';",
+      'const args = process.argv.slice(2);',
+      "if (args[0] === 'list') {",
+      "  process.stdout.write(process.env.TOPOS_FAKE_WORKSPACES ?? '[]');",
+      '} else {',
+      '  appendFileSync(process.env.TOPOS_FAKE_RECORD, `${JSON.stringify(args)}\\n`);',
+      "  process.exit(Number(process.env.TOPOS_FAKE_RUN_EXIT ?? '0'));",
+      '}',
+      '',
+    ].join('\n'),
+  );
+  if (process.platform === 'win32') {
+    writeFileSync(
+      path.join(binDirectory, 'pnpm.cmd'),
+      `@echo off\r\n"${process.execPath}" "%~dp0fake-pnpm.mjs" %*\r\n`,
+    );
+  } else {
+    const executable = path.join(binDirectory, 'pnpm');
+    writeFileSync(executable, `#!/usr/bin/env node\n${readFileSync(implementation, 'utf8')}`);
+    chmodSync(executable, 0o755);
+  }
+  return {
+    ...process.env,
+    PATH: `${binDirectory}${path.delimiter}${process.env.PATH ?? ''}`,
+    TOPOS_FAKE_RECORD: record,
+    TOPOS_FAKE_WORKSPACES: JSON.stringify(workspaces),
+  };
+}
+
+const workspaces: WorkspacePackage[] = [
+  {
+    name: '@topos/core',
+    directory: 'packages/topos-core',
+    runtimeDependencies: [],
+    testDependencies: [],
+    scripts: ['test', 'test:coverage'],
+  },
+  {
+    name: '@topos/plugin-work',
+    directory: 'packages/topos-plugin-work',
+    runtimeDependencies: ['@topos/core'],
+    testDependencies: [],
+    scripts: ['test', 'test:coverage'],
+  },
+  {
+    name: '@topos/host',
+    directory: 'packages/topos-host',
+    runtimeDependencies: ['@topos/core', '@topos/plugin-work'],
+    testDependencies: [],
+    scripts: ['test', 'test:coverage'],
+  },
+  {
+    name: '@topos/app',
+    directory: 'packages/topos-app',
+    runtimeDependencies: ['@topos/core'],
+    testDependencies: [],
+    scripts: ['test', 'test:coverage'],
+  },
+  {
+    name: '@topos/tools',
+    directory: 'tools',
+    runtimeDependencies: [],
+    testDependencies: [],
+    scripts: ['test'],
+  },
+  {
+    name: 'eslint-plugin-topos',
+    directory: 'tools/eslint-plugin-topos',
+    runtimeDependencies: [],
+    testDependencies: [],
+    scripts: ['test'],
+  },
+];
+
+describe('推送涉及的测试范围', () => {
+  test('产线改动包含所属包及其运行时反向依赖', () => {
+    expect(affectedWorkspaceNames(['packages/topos-plugin-work/src/tree.ts'], workspaces)).toEqual([
+      '@topos/host',
+      '@topos/plugin-work',
+    ]);
+  });
+
+  test('仅测试代码变化时不扩散到反向依赖', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-core/test/work/tree.test.ts'], workspaces),
+    ).toEqual(['@topos/core']);
+  });
+
+  test('最长目录优先，工具插件不会误归到 tools 根包', () => {
+    expect(affectedWorkspaceNames(['tools/eslint-plugin-topos/index.cjs'], workspaces)).toEqual([
+      'eslint-plugin-topos',
+    ]);
+  });
+
+  test('全局依赖清单变化时覆盖所有工作区', () => {
+    expect(affectedWorkspaceNames(['pnpm-lock.yaml'], workspaces)).toEqual([
+      '@topos/app',
+      '@topos/core',
+      '@topos/host',
+      '@topos/plugin-work',
+      '@topos/tools',
+      'eslint-plugin-topos',
+    ]);
+  });
+
+  test('任意目录下的工作区清单变化时覆盖所有工作区', () => {
+    expect(affectedWorkspaceNames(['apps/new-app/package.json'], workspaces)).toEqual([
+      '@topos/app',
+      '@topos/core',
+      '@topos/host',
+      '@topos/plugin-work',
+      '@topos/tools',
+      'eslint-plugin-topos',
+    ]);
+  });
+
+  test('已知工作区清单变化只覆盖该包及其反向依赖', () => {
+    expect(affectedWorkspaceNames(['tools/package.json'], workspaces)).toEqual(['@topos/tools']);
+    expect(affectedWorkspaceNames(['packages/topos-plugin-work/package.json'], workspaces)).toEqual(
+      ['@topos/host', '@topos/plugin-work'],
+    );
+  });
+
+  test('仓库文档变化不运行用例', () => {
+    expect(affectedWorkspaceNames(['README.md', 'rules/git-workflow.md'], workspaces)).toEqual([]);
+  });
+
+  test('包内说明文档变化不运行用例', () => {
+    expect(affectedWorkspaceNames(['packages/topos-core/README.md'], workspaces)).toEqual([]);
+  });
+
+  test('无法归属的工作区路径按包删除或重命名处理并保守全量', () => {
+    expect(
+      affectedWorkspaceNames(
+        ['packages/removed/package.json', 'packages/removed/src/index.ts'],
+        workspaces,
+      ),
+    ).toEqual([
+      '@topos/app',
+      '@topos/core',
+      '@topos/host',
+      '@topos/plugin-work',
+      '@topos/tools',
+      'eslint-plugin-topos',
+    ]);
+  });
+
+  test('覆盖率与普通测试按脚本能力分开执行', () => {
+    expect(testPlansFor(['@topos/core', '@topos/tools'], workspaces)).toEqual([
+      { script: 'test:coverage', packages: ['@topos/core'] },
+      { script: 'test', packages: ['@topos/tools'] },
+    ]);
+  });
+
+  test('测试计划转换成 pnpm 的精确包过滤参数', () => {
+    expect(pnpmArgsForPlan({ script: 'test:coverage', packages: ['@topos/core'] })).toEqual([
+      '--recursive',
+      '--filter',
+      '@topos/core',
+      'run',
+      'test:coverage',
+    ]);
+  });
+
+  test('产线包变化会运行通过开发依赖导入它的跨包集成测试', () => {
+    const actual = repositoryWorkspaces();
+
+    expect(affectedWorkspaceNames(['packages/topos-plugin-memory/src/store.ts'], actual)).toContain(
+      '@topos/plugin-context',
+    );
+  });
+
+  test('仅提供 lint 规则的开发依赖不会扩散运行时测试', () => {
+    const actual = repositoryWorkspaces();
+
+    expect(affectedWorkspaceNames(['tools/eslint-plugin-topos/index.cjs'], actual)).toEqual([
+      'eslint-plugin-topos',
+    ]);
+  });
+
+  test('插件源码变化会运行直接读盘扫描插件源码的跨包审计测试', () => {
+    const actual = repositoryWorkspaces();
+    const affected = affectedWorkspaceNames(['packages/topos-plugin-skill/src/tool.ts'], actual);
+
+    expect(affected).toEqual(
+      expect.arrayContaining(['@topos/app', '@topos/core', '@topos/doctor']),
+    );
+  });
+
+  test('界面源码变化会运行桌面打包测试', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-app/src/App.tsx'], repositoryWorkspaces()),
+    ).toContain('topos-desktop');
+  });
+
+  test('host 源码变化会运行直接读取 host 源码的界面审计测试', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-host/src/session-table.ts'], repositoryWorkspaces()),
+    ).toContain('@topos/app');
+  });
+
+  test('CLI 源码变化会运行直接读取 CLI 源码的界面审计测试', () => {
+    expect(
+      affectedWorkspaceNames(
+        ['packages/topos-cli/src/commands/plugin-trust.ts'],
+        repositoryWorkspaces(),
+      ),
+    ).toContain('@topos/app');
+  });
+
+  test('无 scope 的桌面源码变化仍会运行按 packages 源码树扫描的审计测试', () => {
+    const affected = affectedWorkspaceNames(
+      ['packages/topos-desktop/src/invoke-allowlist.ts'],
+      repositoryWorkspaces(),
+    );
+
+    expect(affected).toEqual(expect.arrayContaining(['@topos/core', '@topos/doctor']));
+  });
+
+  test('工作区枚举服从 pnpm-workspace.yaml 而不是硬编码目录', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'topos-workspaces-'));
+    try {
+      mkdirSync(path.join(directory, 'apps/new-app'), { recursive: true });
+      writeFileSync(
+        path.join(directory, 'package.json'),
+        `${JSON.stringify({ name: 'root', private: true })}\n`,
+      );
+      writeFileSync(path.join(directory, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n");
+      writeFileSync(
+        path.join(directory, 'apps/new-app/package.json'),
+        `${JSON.stringify({ name: 'new-app', scripts: { test: 'vitest run' } })}\n`,
+      );
+
+      expect(loadWorkspacePackages(directory).map(({ directory: at }) => at)).toEqual([
+        'apps/new-app',
+      ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('pre-push 输入', () => {
+  test('Husky 生产入口把远端参数与 stdin 交给受影响测试脚本', () => {
+    const commands = readFileSync(path.join(repoRoot, '.husky/pre-push'), 'utf8')
+      .split(/\r?\n/u)
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'));
+
+    expect(commands).toEqual(['node tools/affected-tests.mjs "$@"']);
+  });
+
+  test('脚本入口接入完整选择流程', () => {
+    const output = execFileSync(
+      process.execPath,
+      [path.join(repoRoot, 'tools/affected-tests.mjs'), 'origin'],
+      { cwd: repoRoot, input: '', encoding: 'utf8' },
+    );
+
+    expect(output).toContain('跳过测试');
+  });
+
+  test('解析更新并忽略删除远端分支', () => {
+    const zero = '0'.repeat(40);
+    const input = [
+      `refs/heads/feat/a aaa refs/heads/feat/a bbb`,
+      `refs/heads/old ${zero} refs/heads/old ccc`,
+    ].join('\n');
+
+    expect(parsePushUpdates(input)).toEqual([
+      {
+        localRef: 'refs/heads/feat/a',
+        localSha: 'aaa',
+        remoteRef: 'refs/heads/feat/a',
+        remoteSha: 'bbb',
+      },
+    ]);
+  });
+
+  test('拒绝测试对象不是当前 HEAD 的推送', () => {
+    expect(pushContextProblem(['other'], 'head', '')).toContain('当前 HEAD');
+  });
+
+  test('拒绝在脏工作树上测试待推提交', () => {
+    expect(pushContextProblem(['head'], 'head', ' M packages/topos-core/src/index.ts')).toContain(
+      '未提交改动',
+    );
+  });
+
+  test('允许多个 ref 指向同一个干净 HEAD', () => {
+    expect(pushContextProblem(['head', 'head'], 'head', '')).toBeNull();
+  });
+
+  test('按远端与本地提交的端点精确读取推送文件', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'topos-affected-tests-'));
+    const binDirectory = mkdtempSync(path.join(tmpdir(), 'topos-fake-pnpm-'));
+    try {
+      runGit(directory, 'init', '--quiet', '--initial-branch=main');
+      runGit(directory, 'config', 'user.name', 'Topos Test');
+      runGit(directory, 'config', 'user.email', 'tester@localhost');
+      runGit(directory, 'config', 'core.autocrlf', 'false');
+      mkdirSync(path.join(directory, 'packages/topos-core/src'), { recursive: true });
+      writeFileSync(
+        path.join(directory, 'package.json'),
+        `${JSON.stringify({ name: 'root', private: true })}\n`,
+      );
+      writeFileSync(path.join(directory, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+      writeFileSync(
+        path.join(directory, 'packages/topos-core/package.json'),
+        `${JSON.stringify({
+          name: '@topos/core',
+          scripts: { test: 'vitest run', 'test:coverage': 'vitest run --coverage' },
+        })}\n`,
+      );
+      writeFileSync(path.join(directory, 'packages/topos-core/src/old.ts'), 'export {};\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '初始提交');
+      const before = runGit(directory, 'rev-parse', 'HEAD');
+
+      writeFileSync(path.join(directory, 'packages/topos-core/src/new.ts'), 'export {};\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '修改核心');
+      const after = runGit(directory, 'rev-parse', 'HEAD');
+
+      expect(
+        changedFilesForPush(
+          [
+            {
+              localRef: 'refs/heads/main',
+              localSha: after,
+              remoteRef: 'refs/heads/main',
+              remoteSha: before,
+            },
+          ],
+          directory,
+          'origin',
+        ),
+      ).toEqual(['packages/topos-core/src/new.ts']);
+
+      expect(() =>
+        changedFilesForPush(
+          [
+            {
+              localRef: 'refs/heads/main',
+              localSha: after,
+              remoteRef: 'refs/heads/main',
+              remoteSha: 'f'.repeat(40),
+            },
+          ],
+          directory,
+          'origin',
+        ),
+      ).toThrow('git fetch origin');
+
+      const input = `refs/heads/main ${after} refs/heads/main ${before}\n`;
+      const fakeEnvironment = fakePnpmEnvironment(binDirectory, [
+        { name: 'root', path: directory, private: true },
+        {
+          name: '@topos/core',
+          path: path.join(directory, 'packages/topos-core'),
+          private: false,
+        },
+      ]);
+      const entry = path.join(repoRoot, 'tools/affected-tests.mjs');
+      const invoked = spawnSync(process.execPath, [entry, 'origin'], {
+        cwd: directory,
+        input,
+        encoding: 'utf8',
+        env: fakeEnvironment,
+      });
+      expect(invoked.status).toBe(0);
+      expect(
+        readFileSync(fakeEnvironment.TOPOS_FAKE_RECORD as string, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => JSON.parse(line)),
+      ).toEqual([['--recursive', '--filter', '@topos/core', 'run', 'test:coverage']]);
+
+      const failed = spawnSync(process.execPath, [entry, 'origin'], {
+        cwd: directory,
+        input,
+        encoding: 'utf8',
+        env: { ...fakeEnvironment, TOPOS_FAKE_RUN_EXIT: '7' },
+      });
+      expect(failed.status).toBe(7);
+
+      const executed: unknown[] = [];
+      const result = runAffectedTestsForPush(
+        input,
+        directory,
+        'origin',
+        (plan) => executed.push(plan),
+        () => undefined,
+      );
+      expect(result.plans).toEqual([{ script: 'test:coverage', packages: ['@topos/core'] }]);
+      expect(executed).toEqual(result.plans);
+
+      try {
+        expect(() =>
+          runAffectedTestsForPush(
+            input,
+            directory,
+            'origin',
+            () =>
+              writeFileSync(
+                path.join(directory, 'packages/topos-core/src/new.ts'),
+                'export const changedDuringTest = true;\n',
+              ),
+            () => undefined,
+          ),
+        ).toThrow('未提交改动');
+      } finally {
+        writeFileSync(path.join(directory, 'packages/topos-core/src/new.ts'), 'export {};\n');
+      }
+
+      const nonHead = `refs/heads/main ${before} refs/heads/main ${'0'.repeat(40)}\n`;
+      expect(() =>
+        runAffectedTestsForPush(
+          nonHead,
+          directory,
+          'origin',
+          () => undefined,
+          () => undefined,
+        ),
+      ).toThrow('当前 HEAD');
+
+      runGit(directory, 'update-ref', 'refs/remotes/origin/main', before);
+      runGit(directory, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+      expect(
+        changedFilesForPush(
+          [
+            {
+              localRef: 'refs/heads/feat/core',
+              localSha: after,
+              remoteRef: 'refs/heads/feat/core',
+              remoteSha: '0'.repeat(40),
+            },
+          ],
+          directory,
+          'origin',
+        ),
+      ).toEqual(['packages/topos-core/src/new.ts']);
+
+      writeFileSync(path.join(directory, 'dirty.txt'), '未提交\n');
+      expect(() =>
+        runAffectedTestsForPush(
+          input,
+          directory,
+          'origin',
+          () => undefined,
+          () => undefined,
+        ),
+      ).toThrow('未提交改动');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+      rmSync(binDirectory, { recursive: true, force: true });
+    }
+  });
+});

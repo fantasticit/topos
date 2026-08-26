@@ -1,0 +1,363 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ZERO_OID = /^0+$/;
+const FULL_SUITE_FILES = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']);
+const NON_TEST_WORKSPACE_DEV_DEPENDENCIES = new Set(['eslint-plugin-topos']);
+const IMPLICIT_RUNTIME_DEPENDENCIES = new Map([
+  // 桌面测试会先打包界面与 host；这条构建依赖目前没有写进 package.json。
+  ['topos-desktop', ['@topos/app', '@topos/host']],
+]);
+
+const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
+const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
+
+/** 解析 Git pre-push 通过 stdin 传入的 ref 更新。 */
+export function parsePushUpdates(input) {
+  return input
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [localRef, localSha, remoteRef, remoteSha] = line.split(/\s+/u);
+      if (!localRef || !localSha || !remoteRef || !remoteSha) {
+        throw new Error(`无法解析 pre-push 输入：${line}`);
+      }
+      return { localRef, localSha, remoteRef, remoteSha };
+    })
+    .filter(({ localSha }) => !ZERO_OID.test(localSha));
+}
+
+/** 当前工作树必须与所有待推 ref 指向同一提交，否则测试结果不能证明待推内容。 */
+export function pushContextProblem(localCommits, headSha, worktreeStatus) {
+  if (localCommits.some((sha) => sha !== headSha)) {
+    return '待推送 ref 未全部指向当前 HEAD；请检出对应提交后分别推送。';
+  }
+  if (worktreeStatus.trim()) {
+    return '工作树包含未提交改动；请提交或暂存到别处后再推送。';
+  }
+  return null;
+}
+
+function ownerOf(file, workspaces) {
+  const target = normalized(file);
+  return [...workspaces]
+    .sort((left, right) => right.directory.length - left.directory.length)
+    .find(({ directory }) => target === directory || target.startsWith(`${directory}/`));
+}
+
+function isTestFile(file, workspace) {
+  const relative = normalized(file).slice(workspace.directory.length + 1);
+  return relative.startsWith('test/');
+}
+
+function isDocumentationFile(file, workspace) {
+  const relative = normalized(file).slice(workspace.directory.length + 1);
+  return relative === 'README.md';
+}
+
+function requiresFullSuite(file) {
+  return FULL_SUITE_FILES.has(file);
+}
+
+function reverseDependentsOf(seedNames, workspaces) {
+  const affected = new Set(seedNames);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const workspace of workspaces) {
+      const dependsOnAffected = workspace.runtimeDependencies.some((name) => affected.has(name));
+      if (!affected.has(workspace.name) && dependsOnAffected) {
+        affected.add(workspace.name);
+        added = true;
+      }
+    }
+  }
+  return affected;
+}
+
+function testDependentsOf(runtimeAffected, workspaces) {
+  return new Set(
+    workspaces
+      .filter(({ testDependencies }) => testDependencies.some((name) => runtimeAffected.has(name)))
+      .map(({ name }) => name),
+  );
+}
+
+/** 根据精确文件清单计算应运行用例的工作区；产线改动会扩散到运行时反向依赖。 */
+export function affectedWorkspaceNames(files, workspaces) {
+  const paths = files.map(normalized);
+  if (paths.some(requiresFullSuite)) {
+    return sorted(workspaces.map(({ name }) => name));
+  }
+
+  const direct = new Set();
+  const production = new Set();
+  for (const file of paths) {
+    const owner = ownerOf(file, workspaces);
+    if (!owner) {
+      if (file.endsWith('/package.json')) {
+        return sorted(workspaces.map(({ name }) => name));
+      }
+      continue;
+    }
+    if (isDocumentationFile(file, owner)) {
+      continue;
+    }
+    direct.add(owner.name);
+    if (!isTestFile(file, owner)) {
+      production.add(owner.name);
+    }
+  }
+  const runtimeAffected = reverseDependentsOf(production, workspaces);
+  const testAffected = testDependentsOf(runtimeAffected, workspaces);
+  return sorted(new Set([...direct, ...runtimeAffected, ...testAffected]));
+}
+
+/** 把有覆盖率棘轮的包与仅有普通测试的工具包分开。 */
+export function testPlansFor(names, workspaces) {
+  const selected = new Set(names);
+  const coverage = workspaces.filter(
+    ({ name, scripts }) => selected.has(name) && scripts.includes('test:coverage'),
+  );
+  const plain = workspaces.filter(
+    ({ name, scripts }) =>
+      selected.has(name) && !scripts.includes('test:coverage') && scripts.includes('test'),
+  );
+  return [
+    ...(coverage.length > 0
+      ? [{ script: 'test:coverage', packages: sorted(coverage.map(({ name }) => name)) }]
+      : []),
+    ...(plain.length > 0
+      ? [{ script: 'test', packages: sorted(plain.map(({ name }) => name)) }]
+      : []),
+  ];
+}
+
+function pnpmResult(repoRoot, args, stdio = 'pipe') {
+  return spawnSync('pnpm', args, {
+    cwd: repoRoot,
+    encoding: stdio === 'pipe' ? 'utf8' : undefined,
+    stdio,
+    shell: process.platform === 'win32',
+  });
+}
+
+function workspaceDirectories(repoRoot) {
+  const result = pnpmResult(repoRoot, ['list', '--recursive', '--depth', '-1', '--json']);
+  if (result.status !== 0) {
+    throw new Error(result.stderr.trim() || 'pnpm 无法枚举工作区');
+  }
+  const root = path.resolve(repoRoot);
+  return JSON.parse(result.stdout)
+    .map(({ path: directory }) => path.resolve(directory))
+    .filter((directory) => directory !== root);
+}
+
+/**
+ * 仓库里直接读其他包源码的审计测试；这些不是发布依赖，不能塞进 package.json。
+ * 对应 app 的 tool-labels / plugin-display-vocabulary / kernel-plugin-registers-parity /
+ * user-stop-reason-single-source / vite-plugin-host，core 的 model-visible，
+ * command-tool-vocabulary / windows-hide，以及 doctor 的 single-sandbox-probe。
+ */
+function sourceAuditDependencies(consumer, workspaceNames, packageSourceNames) {
+  const internal = [...workspaceNames];
+  if (consumer === '@topos/app') {
+    return internal.filter(
+      (name) =>
+        name === '@topos/core' ||
+        name === '@topos/cli' ||
+        name === '@topos/host' ||
+        name.startsWith('@topos/plugin-'),
+    );
+  }
+  if (consumer === '@topos/core') {
+    return [...packageSourceNames].filter((name) => name !== '@topos/core');
+  }
+  if (consumer === '@topos/doctor') {
+    return [...packageSourceNames].filter(
+      (name) => name !== '@topos/core' && name !== '@topos/doctor',
+    );
+  }
+  return [];
+}
+
+/** 通过 pnpm 的真实 workspace 枚举装载包名、脚本与依赖图。 */
+export function loadWorkspacePackages(repoRoot) {
+  const loaded = workspaceDirectories(repoRoot).map((directory) => ({
+    directory,
+    manifest: JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')),
+  }));
+  const workspaceNames = new Set(loaded.map(({ manifest }) => manifest.name));
+  const packageSourceNames = new Set(
+    loaded
+      .filter(
+        ({ directory }) =>
+          normalized(path.relative(repoRoot, directory)).startsWith('packages/') &&
+          existsSync(path.join(directory, 'src')),
+      )
+      .map(({ manifest }) => manifest.name),
+  );
+  return loaded.map(({ directory, manifest }) => {
+    const declared = {
+      ...manifest.dependencies,
+      ...manifest.optionalDependencies,
+      ...manifest.peerDependencies,
+    };
+    const implicit = IMPLICIT_RUNTIME_DEPENDENCIES.get(manifest.name) ?? [];
+    const declaredTestDependencies = Object.keys(manifest.devDependencies ?? {}).filter(
+      (name) => workspaceNames.has(name) && !NON_TEST_WORKSPACE_DEV_DEPENDENCIES.has(name),
+    );
+    return {
+      name: manifest.name,
+      directory: normalized(path.relative(repoRoot, directory)),
+      runtimeDependencies: sorted(new Set([...Object.keys(declared), ...implicit])),
+      testDependencies: sorted(
+        new Set([
+          ...declaredTestDependencies,
+          ...sourceAuditDependencies(manifest.name, workspaceNames, packageSourceNames),
+        ]),
+      ),
+      scripts: Object.keys(manifest.scripts ?? {}),
+    };
+  });
+}
+
+function git(repoRoot, args, allowFailure = false) {
+  const result = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+  if (result.status !== 0 && !allowFailure) {
+    throw new Error(result.stderr.trim() || `git ${args.join(' ')} 执行失败`);
+  }
+  return result.status === 0 ? result.stdout : null;
+}
+
+function nulSeparated(output) {
+  return output.split('\0').filter(Boolean).map(normalized);
+}
+
+function baseForNewBranch(repoRoot, remoteName, localSha) {
+  const remoteHead = git(
+    repoRoot,
+    ['symbolic-ref', '--quiet', `refs/remotes/${remoteName}/HEAD`],
+    true,
+  )?.trim();
+  const candidates = [
+    remoteHead,
+    `refs/remotes/${remoteName}/main`,
+    `refs/remotes/${remoteName}/master`,
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    const base = git(repoRoot, ['merge-base', localSha, candidate], true)?.trim();
+    if (base) {
+      return base;
+    }
+  }
+  return null;
+}
+
+/** 精确读取本次 push 的提交差异；新分支以远端默认分支的 merge-base 为基线。 */
+export function changedFilesForPush(updates, repoRoot, remoteName) {
+  const files = new Set();
+  for (const update of updates) {
+    let output;
+    if (ZERO_OID.test(update.remoteSha)) {
+      const base = baseForNewBranch(repoRoot, remoteName, update.localSha);
+      output = base
+        ? git(repoRoot, ['diff', '--name-only', '-z', base, update.localSha, '--'])
+        : git(repoRoot, ['ls-tree', '-r', '--name-only', '-z', update.localSha]);
+    } else {
+      const remoteKnown = git(repoRoot, ['cat-file', '-e', `${update.remoteSha}^{commit}`], true);
+      if (remoteKnown === null) {
+        throw new Error(`远端基线不在本地对象库；请先执行 git fetch ${remoteName} 后重试。`);
+      }
+      output = git(repoRoot, [
+        'diff',
+        '--name-only',
+        '-z',
+        update.remoteSha,
+        update.localSha,
+        '--',
+      ]);
+    }
+    for (const file of nulSeparated(output)) {
+      files.add(file);
+    }
+  }
+  return sorted(files);
+}
+
+function validatePushContext(updates, repoRoot) {
+  if (updates.length === 0) {
+    return;
+  }
+  const headSha = git(repoRoot, ['rev-parse', 'HEAD']).trim();
+  const localCommits = updates.map(({ localSha }) =>
+    git(repoRoot, ['rev-parse', `${localSha}^{commit}`]).trim(),
+  );
+  const worktreeStatus = git(repoRoot, ['status', '--porcelain', '--untracked-files=all']);
+  const problem = pushContextProblem(localCommits, headSha, worktreeStatus);
+  if (problem) {
+    throw new Error(problem);
+  }
+}
+
+export function pnpmArgsForPlan(plan) {
+  const filters = plan.packages.flatMap((name) => ['--filter', name]);
+  return ['--recursive', ...filters, 'run', plan.script];
+}
+
+function runPlan(plan, repoRoot) {
+  const result = pnpmResult(repoRoot, pnpmArgsForPlan(plan), 'inherit');
+  if (result.status !== 0) {
+    const exitCode = result.status ?? 1;
+    const error = new Error(`${plan.script} 测试失败（退出码 ${String(exitCode)}）`);
+    error.exitCode = exitCode;
+    throw error;
+  }
+}
+
+/** 完整执行一次 pre-push 选择与测试流程；依赖注入只用于验证真实接线。 */
+export function runAffectedTestsForPush(
+  input,
+  repoRoot,
+  remoteName,
+  executePlan = runPlan,
+  write = (message) => process.stdout.write(message),
+) {
+  const updates = parsePushUpdates(input);
+  validatePushContext(updates, repoRoot);
+  const files = changedFilesForPush(updates, repoRoot, remoteName);
+  const workspaces = loadWorkspacePackages(repoRoot);
+  const affected = affectedWorkspaceNames(files, workspaces);
+  const plans = testPlansFor(affected, workspaces);
+  if (plans.length === 0) {
+    validatePushContext(updates, repoRoot);
+    write('本次推送未涉及工作区用例，跳过测试。\n');
+    return { files, affected, plans };
+  }
+  write(`本次推送涉及的测试包：${affected.join('、')}\n`);
+  for (const plan of plans) {
+    executePlan(plan, repoRoot);
+    validatePushContext(updates, repoRoot);
+  }
+  return { files, affected, plans };
+}
+
+const launched =
+  process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (launched) {
+  try {
+    const repoRoot = git(process.cwd(), ['rev-parse', '--show-toplevel']).trim();
+    const remoteName = process.argv[2] ?? 'origin';
+    runAffectedTestsForPush(readFileSync(0, 'utf8'), repoRoot, remoteName);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`无法确定受影响的测试范围：${message}\n`);
+    const exitCode =
+      error && typeof error === 'object' && Number.isInteger(error.exitCode) ? error.exitCode : 1;
+    process.exit(exitCode);
+  }
+}
