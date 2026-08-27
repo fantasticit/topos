@@ -18,6 +18,7 @@
  * `listen.ts` / 组合根上的动作。这里交的是接缝与判据。
  */
 export {
+  daemonHeartbeatPath,
   parseHeartbeat,
   serializeHeartbeat,
   supervisionFromArgv,

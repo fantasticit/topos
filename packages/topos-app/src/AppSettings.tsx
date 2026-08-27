@@ -16,6 +16,7 @@ import { MemoryCenter } from './MemoryCenter.js';
 import { ComposerSettings } from './ComposerSettings.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import type { MemoryPort } from './use-memory.js';
+import type { AutomationExportView } from './automation-view.js';
 import type { DoctorReport, StatsOverview } from './observability-commands.js';
 import type { RunRecord } from './run-ledger.js';
 import { NATIVE_SKIN, type SkinManifest } from './skin.js';
@@ -24,6 +25,32 @@ import styles from './app-settings.module.css';
 
 type SettingsPane =
   'appearance' | 'shortcuts' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
+
+/**
+ * 诊断页那几格**可给可不给**的口子。
+ *
+ * 抽出来是行数与复杂度逼出来的（`AppSettings` 顶着圈复杂度上限），但它本来也该有
+ * 个名字：这三条共用同一条规矩——**不给就不摆那一段**，而不是摆一个点了没反应的东西。
+ */
+function optionalDiagnostics(props: {
+  readonly onReplaySession?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
+  readonly onExportAutomation?: (() => Promise<AutomationExportView>) | undefined;
+  readonly onRevealAutomationExport?: (() => Promise<void>) | undefined;
+}): {
+  onReplay?: (query: { sessionId: string }) => Promise<SessionReplay>;
+  onExportAutomation?: () => Promise<AutomationExportView>;
+  onRevealAutomationExport?: () => Promise<void>;
+} {
+  return {
+    ...(props.onReplaySession === undefined ? {} : { onReplay: props.onReplaySession }),
+    ...(props.onExportAutomation === undefined
+      ? {}
+      : { onExportAutomation: props.onExportAutomation }),
+    ...(props.onRevealAutomationExport === undefined
+      ? {}
+      : { onRevealAutomationExport: props.onRevealAutomationExport }),
+  };
+}
 
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
@@ -89,6 +116,10 @@ export function AppSettings(props: {
   onReplaySession?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
   /** 回放那一段挑得出来的会话，按宿主给的顺序。 */
   replaySessions?: readonly ReplaySessionRef[] | undefined;
+  /** 导出定时任务的诊断信息。**不给就不摆诊断页那第五段**，与上一条同规矩。 */
+  onExportAutomation?: (() => Promise<AutomationExportView>) | undefined;
+  /** 打开那份文件所在的位置。不给即只摆路径，不摆那颗钮。 */
+  onRevealAutomationExport?: (() => Promise<void>) | undefined;
   /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
   memory?: MemoryPort | undefined;
 }) {
@@ -196,9 +227,7 @@ export function AppSettings(props: {
                 onInspect={props.onInspectRun}
                 failedRuns={props.failedRuns ?? []}
                 sessions={props.replaySessions ?? []}
-                {...(props.onReplaySession === undefined
-                  ? {}
-                  : { onReplay: props.onReplaySession })}
+                {...optionalDiagnostics(props)}
               />
             ) : null}
             {pane === 'memory' && props.memory !== undefined ? (

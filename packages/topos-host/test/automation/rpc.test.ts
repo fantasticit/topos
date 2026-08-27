@@ -98,9 +98,22 @@ async function fixture(): Promise<Fixture> {
     defaultTimeZone: HOST_TZ,
   });
   const taskDir = path.join(process_.home, ...automationTaskDirSegments(USER));
+  /*
+   * **导出那一对装一个替身**：桌面宿主上它是装着的（`handleAutomation` 里接的），
+   * 而这一层的用例判的是"每一条方法都答得上话"——缺省不装那一档另有一条用例守着。
+   */
+  const diagnostics = {
+    export: async () => ({
+      path: path.join(dir, 'diagnostics', 'automation-x.json'),
+      taskCount: 0,
+      runCount: 0,
+    }),
+    reveal: async () => ({ path: path.join(dir, 'diagnostics') }),
+  };
   const withProbe = (probe: AutomationSchedulerProbe | undefined): AutomationRpcContext => ({
     store,
     now: () => clock,
+    diagnostics,
     ...(probe === undefined ? {} : { scheduler: probe }),
   });
   return {
@@ -186,7 +199,7 @@ describe('automation.* 的五条方法', () => {
     expect(await codeOf(() => runAutomation(f.ctx, 'automation.nope', {}))).toBe('UNKNOWN_METHOD');
   });
 
-  it('五条方法都在册，且注册表与实现对得上', async () => {
+  it('在册的每一条都对得上实现，没有一条落在 UNKNOWN_METHOD 上', async () => {
     const f = await fixture();
 
     for (const method of AUTOMATION_METHODS) {

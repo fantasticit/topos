@@ -929,3 +929,60 @@ describe('幂等键：这个任务、这个窗口，跑过没有', () => {
     expect(await f.store.listRuns('daily-report')).toHaveLength(1);
   });
 });
+
+/**
+ * **「最后保存时刻」取的必须是最后写入那一格，不是首次写入那一格。**
+ *
+ * 这一条是**在开发机上唯一测得动**的形态：本地实现里两个值几乎总是一起走（原子写
+ * 每次都换一份新 inode，创建时刻因此约等于修改时刻），所以拿真盘去测，取错字段
+ * 一样绿。喂一份**两个值不同**的 `stat` 才分得开。
+ *
+ * 它守的不是一个抽象洁癖。取 `createdAt` 在 Windows 上会拿到**任务第一次被创建**的
+ * 时刻——NTFS 的文件系统隧道专为"写临时文件再改名替换"这种保存模式设计，会把原文件
+ * 的创建时刻贴回同名新文件。而这份导出就是为了回答「那次编辑到底落盘没有」，
+ * 报一个旧时刻等于坐实了本来要证伪的那个假设。
+ */
+describe('原样导出：最后保存时刻', () => {
+  it('取的是最后写入那一格，不是首次写入那一格', async () => {
+    const f = await fixture();
+    await f.store.writeTask(DAILY);
+    const CREATED = 1_700_000_000_000;
+    const MODIFIED = 1_700_000_999_000;
+    const store = createAutomationStore({
+      docs: {
+        ...f.ctx.docs,
+        stat: async () => ({ bytes: 1, createdAt: CREATED, modifiedAt: MODIFIED }),
+      },
+      runs: f.ctx.storage.createEventStore<AutomationRunRecord>(
+        path.join(f.ctx.home, ...automationRunsDirSegments(USER)),
+      ),
+      userId: USER,
+      now: () => T0,
+      defaultTimeZone: HOST_TZ,
+    });
+
+    const [row] = await store.scanRawTasks();
+
+    expect(row?.savedAtEpochMs).toBe(MODIFIED);
+  });
+
+  /** 答不出来就那一格缺席——**不拿 0 顶上**，也不编一个时刻。 */
+  it('存储后端答不出写入时刻时，那一格整个缺席', async () => {
+    const f = await fixture();
+    await f.store.writeTask(DAILY);
+    const store = createAutomationStore({
+      docs: { ...f.ctx.docs, stat: async () => undefined },
+      runs: f.ctx.storage.createEventStore<AutomationRunRecord>(
+        path.join(f.ctx.home, ...automationRunsDirSegments(USER)),
+      ),
+      userId: USER,
+      now: () => T0,
+      defaultTimeZone: HOST_TZ,
+    });
+
+    const [row] = await store.scanRawTasks();
+
+    expect(row).toBeDefined();
+    expect('savedAtEpochMs' in (row ?? {})).toBe(false);
+  });
+});

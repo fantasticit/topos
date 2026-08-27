@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 
+import { exportAutomationDiagnostics, revealAutomationDiagnostics } from './automation-commands.js';
+import type { AutomationExportView } from './automation-view.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   readDoctorReport,
@@ -41,6 +43,16 @@ export interface DiagnosticsPort {
   readonly replaySession: (query: { readonly sessionId: string }) => Promise<SessionReplay>;
   /** 这个客户端见过的、没能好好收场的运行，最近的在前。 */
   readonly failedRuns: readonly RunRecord[];
+  /**
+   * 把定时任务此刻在盘上的样子导成一份文件。
+   *
+   * **不带工作区**，与上面几条不同：定时任务是**用户级**的（`users/<uid>/automation/`），
+   * 每条任务自带它自己的工作区。按当前打开的那个去筛，导出来的包会缺掉别处那些
+   * ——而"到点没跑"的那条恰恰可能就在别处。
+   */
+  readonly exportAutomation: () => Promise<AutomationExportView>;
+  /** 打开那份文件所在的位置。落点由宿主说，界面一个路径都不传。 */
+  readonly revealAutomationExport: () => Promise<void>;
 }
 
 export function useDiagnostics(
@@ -71,6 +83,8 @@ export function useDiagnostics(
       // 同一条理由：`session.replay` 也得知道去哪个工作区找那条会话。
       replaySession: (query: { readonly sessionId: string }) =>
         readSessionReplay(bridge, { ...query, workspaceId }),
+      exportAutomation: () => exportAutomationDiagnostics(bridge),
+      revealAutomationExport: () => revealAutomationDiagnostics(bridge),
     };
   }, [bridge, workspaceId]);
   return calls === undefined ? undefined : { ...calls, failedRuns: failedRunsOf(runs) };

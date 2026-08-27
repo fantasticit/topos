@@ -55,6 +55,11 @@
  * 将来后台服务在了而表仍空 → 那才是"还没到第一次触发"。这个区别**用得着的时候
  * 自然是准的**，不需要现在猜。
  */
+import {
+  createAutomationDiagnostics,
+  type AutomationDiagnosticsPort,
+  type AutomationExportReceipt,
+} from './automation/export.js';
 import { evaluateSchedule, type ScheduleDecision } from './automation/schedule.js';
 import type { AutomationStore } from './automation/store.js';
 import type { AutomationRunRecord, AutomationTask } from './automation/types.js';
@@ -83,6 +88,15 @@ export const AUTOMATION_METHODS = [
   'automation.save',
   'automation.delete',
   'automation.runs',
+  /*
+   * **导出诊断信息那两条。**
+   *
+   * 它们与上面五条的分工：那五条是「用这些任务」，这两条是「把这些任务此刻的样子
+   * 原样交出去，好让人排障」。落点与揭示都归宿主（`automation/export.ts`），
+   * 界面一个路径都不碰——与 `workspace.upload` / `library.reveal` 同一条裁决。
+   */
+  'automation.export',
+  'automation.reveal-export',
 ] as const;
 
 /**
@@ -106,6 +120,18 @@ export interface AutomationRpcContext {
   readonly now: () => number;
   /** 后台服务探针。**缺席是今天的正常形态**（见 `automation/wiring.ts`）。 */
   readonly scheduler?: AutomationSchedulerProbe | undefined;
+  /**
+   * 导出诊断信息那一对。**必填**。
+   *
+   * 曾经把它写成可选的，理由是"命令行那个组合根不接"——**那句话是假的**：
+   * `handleAutomation` 是这套方法生产上唯一的入口，它无条件装配这一对；而命令行
+   * 那个包根本不依赖本包，`automation.*` 整套只存在于这里，它连这条路的门都摸不到。
+   * 于是那条"没提供方"的降级分支生产上一次都到不了，是一段有实现、有用例、
+   * 零调用者的死代码（`orphanJobsOf` 那一类）。
+   *
+   * 收成必填之后，"没有提供方"这件事在类型上就不成立了，也就不需要一句说辞去描述它。
+   */
+  readonly diagnostics: AutomationDiagnosticsPort;
 }
 
 interface WithScheduler {
@@ -120,7 +146,9 @@ export type AutomationResultBody =
   | { readonly tasks: readonly AutomationTaskRow[] }
   | { readonly task: AutomationTaskRow }
   | { readonly taskId: string; readonly deleted: boolean }
-  | { readonly taskId: string; readonly runs: readonly AutomationRunRecord[] };
+  | { readonly taskId: string; readonly runs: readonly AutomationRunRecord[] }
+  | AutomationExportReceipt
+  | { readonly path: string };
 
 /** 线上那一整条。`scheduler` 是**每一条都有**的那一格。 */
 export type AutomationResult = WithScheduler & AutomationResultBody;
@@ -224,6 +252,8 @@ const HANDLERS: Record<
     const taskId = requiredString(params, 'taskId');
     return { taskId, runs: await ctx.store.listRuns(taskId) };
   },
+  'automation.export': async (ctx) => ctx.diagnostics.export(),
+  'automation.reveal-export': async (ctx) => ctx.diagnostics.reveal(),
 };
 
 /**
@@ -255,6 +285,15 @@ export function handleAutomation(
     {
       store: automationStoreFor(host),
       now: Date.now,
+      /*
+       * **这一对在这里统一装**：宿主手上有数据根、有用户、有探针，而这三样正是那份包
+       * 要写的东西。控制面自己仍然一个字节的文件系统都不认识。
+       *
+       * 每次调用现造一个是**刻意的**：它是一个无状态闭包（只捉住宿主与落点目录），
+       * 造多少个都不影响正确性。这与 `automationStoreFor` 那个 `WeakMap` 缓存不同
+       * ——那边非缓存不可，因为 `claimRun` 的进程内串行队列只能有一条。
+       */
+      diagnostics: createAutomationDiagnostics(host),
       ...(probe === undefined ? {} : { scheduler: probe }),
     },
     method,

@@ -72,6 +72,8 @@ export function settingsPanelPropsOf(
            * 会报错。顺序原样传：它是标识字典序，不是时间顺序，这件事由界面说出来。
            */
           replaySessions: state.sessions,
+          onExportAutomation: port.exportAutomation,
+          onRevealAutomationExport: port.revealAutomationExport,
         }),
     ...(shell.memory === undefined ? {} : { memory: shell.memory }),
   };
