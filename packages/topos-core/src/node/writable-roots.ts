@@ -3,7 +3,13 @@
  *
  * 各写一份的下场不报错，只是命令行与桌面在同一台机器上对"能写哪儿"给出不同答案，
  * 而那种分叉只在用户抱怨"命令行里装得上依赖、客户端里装不上"时才现形。
+ *
+ * 本模块同时管**派生运行（团队成员 / 子代理）能写哪儿**（{@link ensureDerivedWritableRoots}）
+ * ——它和上面那条是同一类知识、同样两个宿主共用，因此住在同一个文件里。
  */
+import { mkdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+
 export interface DefaultWritableRootsInput {
   readonly platform: NodeJS.Platform | string;
   /** 用户主目录。**已解析的绝对路径**（`ProcessContext.homedir`）。 */
@@ -36,4 +42,70 @@ export interface DefaultWritableRootsInput {
  */
 export function defaultWritableRootsFor(input: DefaultWritableRootsInput): readonly string[] {
   return input.platform === 'win32' ? [] : [input.homedir];
+}
+
+export interface DerivedWritableRootsInput extends DefaultWritableRootsInput {
+  /** 工作区根的绝对路径（`SandboxPolicy.workspaceRoot`）。 */
+  readonly workspaceRoot: string;
+  /**
+   * 派生运行要能写进去的那几个**工作区内**目录名，相对工作区根。
+   *
+   * 今天是交付与草稿两个（`@topos/plugin-artifact` 的 `outputDirnameOf` /
+   * `draftsDirnameOf`）。**名字由调用方给、不在这里写死**：core 不认识产物那一块的
+   * 部署约定，而宿主哪天配了别的 `outputDir`，写死的那份会让派出去的运行拿着一件必然
+   * 回 `path-outside-workspace` 的交付工具，同时把一个谁也不用的目录开成可写根。
+   */
+  readonly landingDirnames: readonly string[];
+}
+
+/**
+ * **派生运行（团队成员 / 子代理）的额外可写根**，绝对路径，且目录已经建好。
+ *
+ * 两部分，缺一不可：
+ *
+ *  1. **工作区里那几个落点**——只读的派生运行也要交得出产出。`read-only` 那一档的
+ *     缺省可写集合是空表，除了显式列名的额外根它一个地方都写不了；而"只读"的本意是
+ *     **不许改别人的东西**，不是**不许产出**。
+ *  2. **这台机器上的缺省**（{@link defaultWritableRootsFor}，非 Windows 上是 `$HOME`）。
+ *     少了它，一个 `workspace-write` 的成员或子代理跑构建会当场 `EPERM`——`npm install`
+ *     要写 `~/.npm`、pip 要写 `~/.cache`，正是上面那段记着的故障。
+ *
+ * **不靠继承拿第 2 部分。** 派生运行的配置把 `extraWritableRoots` 整个换掉、不继承父
+ * 运行那一份（那一份是为"用户直接在对话的那个 agent"开的，还可能被宿主放宽过）。
+ * 这里显式重算，于是"派生运行能写哪儿"永远只有这一个答案。
+ *
+ * ## 为什么在这里、而不是各宿主写一遍
+ *
+ * 两个组合根都要它。各写一份的分叉形态与本文件开头那条一字不差：同一台机器上
+ * "命令行里交得出产出、客户端里交不出"，而两边的代码都看不出哪儿错了。
+ *
+ * ## 为什么必须先把目录建出来
+ *
+ * 这几个目录本来是**首次写入时才被建出来的**。而 `resolveSandboxPolicy` 对不存在的
+ * 尾段保留词法形式、不报错，于是问题一路顺到后端：`exec/backends/bwrap.ts` 对每个可写
+ * 根无条件 `--bind <root> <root>`、**不做存在性过滤**，而 bwrap 对不存在的 source 直接
+ * `die()` ——载荷根本没被 exec，走 `never-ran` 终止整轮。也就是说：Linux 宿主上一个
+ * **全新工作区**里第一次派成员或子代理，它的每一条命令都起不来。Landlock 那条同样只按
+ * 包含关系过滤。macOS 的 seatbelt 对不存在的 `(subpath …)` 无所谓，所以这条在本机跑
+ * 不出来——这也是它值得单独一份用例的理由。
+ *
+ * ## 工作区根不在盘上时一个都不建
+ *
+ * `recursive: true` 会把根一路建回来，而"根不在盘上"是一件该如实报出来的事——用户在
+ * 文件管理器里把工作空间的文件夹挪走了，他的文件并不会因为我们重建了一个空目录而回来。
+ * 悄悄建回去只会让这一轮看着正常地跑起来，然后在别处以一种说不清的方式失败。那种情况
+ * 下整轮会被既有的那条路终止，可写根里有什么已经无关紧要，因此**路径照给、目录不建**。
+ */
+export async function ensureDerivedWritableRoots(
+  input: DerivedWritableRootsInput,
+): Promise<readonly string[]> {
+  const landing = input.landingDirnames.map((name) => path.join(input.workspaceRoot, name));
+  const rootPresent = await stat(input.workspaceRoot).then(
+    () => true,
+    () => false,
+  );
+  if (rootPresent) {
+    await Promise.all(landing.map(async (root) => mkdir(root, { recursive: true })));
+  }
+  return [...landing, ...defaultWritableRootsFor(input)];
 }

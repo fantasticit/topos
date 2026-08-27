@@ -191,7 +191,7 @@ export interface MemberStarterOptions {
    * **不给就一个根都不开**（fail-closed）：缺省给交付目录的实现，会在任何一个忘了接线的
    * 宿主上悄悄放开一个可写根。
    *
-   * ## 这一格带来的两个口子，如实记着
+   * ## 这一格带来的三个口子，如实记着
    *
    *  1. **它同时是 `Bash` 的可写根**（`AgentConfig.extraWritableRoots` 那段写着「`Bash`
    *     里的 `rm` 走的是 `extraWritableRoots`」）。于是一个只读成员的 `rm -rf` 够得着
@@ -202,8 +202,18 @@ export interface MemberStarterOptions {
    *     先 realpath）。有人把它摆成指向同步盘或共享目录的软链时，只读成员的 `Bash` 对
    *     那片地方有完整的写与删。这条在本次改动之前不存在——`workspace-write` 下穿软链
    *     出去的写本来就不在可写集合里。
+   *  3. **组合根交下来的那一份里还有整个 `$HOME`**（非 Windows；见 `@topos/core/deploy`
+   *     的 `ensureDerivedWritableRoots` 第 2 部分）。它不是为交付开的，是为
+   *     "`workspace-write` 的成员跑得动 `npm install`"开的——但可写根不分模式，
+   *     于是**一个只读成员的 `Bash` 同样够得着主目录**（`.topos` 那几个落点由
+   *     `createToolSuite` 无条件挖成禁区，仍然拦得住）。
    *
-   * 两条都取决于"谁在用、怎么摆目录"，不是每台机器都会踩到；但它们是这次放宽真实的代价，
+   *     这条**不是这次引入的**：从前成员顺着 `...base` 拿到的是团长那一份，同样含
+   *     `$HOME`，而且可能被宿主放宽得更宽。这次把继承换成显式重算，口子收窄了一些，
+   *     **但没有堵掉**。真要堵，得让额外根按模式分档（只读的只给落点），而本仓今天
+   *     没有那个机制——那是另一次改动。
+   *
+   * 三条都取决于"谁在用、怎么摆目录"，不是每台机器都会踩到；但它们是这次放宽真实的代价，
    * 不该只活在评审记录里。
    */
   readonly extraWritableRoots?: readonly string[] | undefined;

@@ -17,7 +17,7 @@
  */
 import path from 'node:path';
 
-import { normalizeLexically } from '../scope/paths.js';
+import { containsPath, normalizeLexically } from '../scope/paths.js';
 import type { SessionId } from '../session/types.js';
 
 import { reportSandboxSelection, type SandboxTelemetrySink } from './telemetry.js';
@@ -373,11 +373,35 @@ export function writableRootsFor(
  *
  * 收掉的只有额外可写根这一项：禁区（`deniedWritableRoots`）是收紧的一侧，
  * 会话归因是遥测事实，两者都没有理由在这一档消失。
+ *
+ * ## 「工作区之内」的那些不收，判据是包含关系不是名字
+ *
+ * 收窄要守的是上面那条链，而那条链**整条都在工作区之外**（`~/Documents` 与工作区是
+ * `$HOME` 下的两个兄弟）。一个落在 `workspaceRoot` 里的额外根对它没有任何贡献，
+ * 收掉它换不来安全。
+ *
+ * 而收掉它有代价，且是必然发生的那一种：交付与草稿两个落点是工作区里的子目录，
+ * **只读**的派生运行（团队成员 / 子代理）能交得出产出全靠把它们显式列名——`read-only`
+ * 那一档的 `byMode` 是空表，除此之外它一个可写根都没有。全收的结果是一次
+ * `approvedMode: 'read-only'` 的定时任务派出去的成员**可写根总数为 0，而它手里握着两件
+ * 交付工具**——调用了必然失败，且模型换任何写法都改不了。
+ *
+ * 这一条在 `workspace-write` 档下是恒等的（工作区本来就在可写集合里），真正起作用的
+ * 只有 `read-only` 那一档。
  */
 export function narrowPolicyForAutomation(policy: SandboxExecutionPolicy): SandboxExecutionPolicy {
+  /*
+   * 两端都已经过 `resolveSandboxPolicy` 的 `resolveRoot`（realpath + 词法规范化），
+   * 因此这里比的是解析后的形态——软链指到工作区外的"看着像在里面"的根，在那一步
+   * 就已经变成了它真正指向的地方，`containsPath` 于是判得对。
+   */
+  const inside = (policy.extraWritableRoots ?? []).filter((root) =>
+    containsPath(policy.workspaceRoot, root),
+  );
   return {
     mode: policy.mode,
     workspaceRoot: policy.workspaceRoot,
+    ...(inside.length === 0 ? {} : { extraWritableRoots: inside }),
     ...(policy.deniedWritableRoots === undefined
       ? {}
       : { deniedWritableRoots: policy.deniedWritableRoots }),

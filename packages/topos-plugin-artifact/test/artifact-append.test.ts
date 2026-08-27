@@ -395,3 +395,97 @@ describe('不带 append 的老写法一个字都没变', () => {
     expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/a.txt`)).toBe('新');
   });
 });
+
+/**
+ * **入参被端点填坏的那几种，一次都不许咽下去。**
+ *
+ * 分段这整件事要治的病就是"端点把入参填坏"，在这里把填坏的值当成一个有意义的缺省，
+ * 等于换个地方再犯一次同样的错。`contents` 那一格已经这么守了（非字符串当场拒），
+ * 另外两格此前没有：
+ *
+ *  - **`append` 只认 `true`**，于是 `append: 'true'`（弱端点最常见的填法之一）被读成
+ *    "不追加" → 整份覆盖 → **已经写下的那几段静默消失**，而这一段被当成完整的交付物
+ *    发进资料库、`ok: true`。这是本仓最怕的那种失败：它看起来是完整的。
+ *  - **`path` 非字符串**被 `stringField` 咽成 `undefined` → 落到"这份写完了"那条路 →
+ *    报一句「本次运行没有用 append 往 … 里写过东西」，与实情毫无关系。
+ *
+ * `false` 与不写仍然是同一件事（上一节那条守着），收紧的只有**非布尔**。
+ */
+describe('填坏的入参当场拒，不静默换一种语义执行', () => {
+  it('append 是字符串 true 时拒绝，且已经写下的那几段一个字节都没动', async () => {
+    harness = makeHarness('append-not-boolean');
+    await harness.publish.execute(
+      { name: 'prd.md', contents: '第一段\n', append: true },
+      harness.ctx,
+    );
+
+    const result = await harness.publish.execute(
+      { name: 'prd.md', contents: '第二段\n', append: 'true' },
+      harness.ctx,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+    // 没被覆盖成"第二段"——那才是这条真正守的东西。
+    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/prd.md`)).toBe('第一段\n');
+    expect(await harness.library.search({ includeHistory: true, includeCleaned: true })).toEqual(
+      [],
+    );
+  });
+
+  it('append 是数字时同样拒——判据是"不是布尔"，不是"不认识这个字符串"', async () => {
+    harness = makeHarness('append-number');
+
+    const result = await harness.publish.execute(
+      { name: 'a.txt', contents: 'x', append: 1 },
+      harness.ctx,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+  });
+
+  it('草稿那件工具同一条判据——两者共用同一段落盘实现', async () => {
+    harness = makeHarness('draft-append-not-boolean');
+    await harness.draft.execute({ name: 'note.md', contents: '甲\n', append: true }, harness.ctx);
+
+    const result = await harness.draft.execute(
+      { name: 'note.md', contents: '乙\n', append: 'yes' },
+      harness.ctx,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(harness.base.disk(`${DEFAULT_DRAFTS_DIRNAME}/note.md`)).toBe('甲\n');
+  });
+
+  it('path 不是字符串时，说的是 path 填坏了，不是「你还没写过内容」', async () => {
+    harness = makeHarness('path-not-string');
+
+    const result = await harness.publish.execute({ name: 'a.txt', path: null }, harness.ctx);
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(result.output).toContain('path');
+  });
+});
+
+/**
+ * **落点先判，来源后读。**
+ *
+ * `path` 那条路此前先把源文件整个读进内存、再去解析落点，于是一次名字非法的调用要先
+ * 付一次可能很大的读。而两件事的因果是反的：落点不合法时，来源是什么根本不重要。
+ *
+ * 判据落在**报出来的是哪一种错**：名字与来源同时不合法时，模型该被告知的是名字那条
+ * ——它是这次调用里唯一改得动的东西。
+ */
+describe('path 那条路先判落点', () => {
+  it('名字非法且源文件也不存在时，报的是名字那条', async () => {
+    harness = makeHarness('path-name-first');
+
+    const result = await harness.publish.execute(
+      { name: '../escape.md', path: 'nowhere/missing.md' },
+      harness.ctx,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+    // 名字那条拒绝里必然有这个词；"读不到源文件"那条没有。
+    expect(result.output).toContain('name');
+  });
+});

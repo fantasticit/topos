@@ -108,6 +108,13 @@ export interface ChildSessionStarterOptions {
    *
    * **由组合根给**：绝对路径要工作区根才算得出来，而目录名是产物那一块的部署约定——
    * 两样都不是本包认识的东西。**不给就一个根都不开。**
+   *
+   * **这一份比"交付落点"宽，那笔账记在成员那一侧**（`MemberStarterOptions`
+   * `.extraWritableRoots` 的「三个口子」小节，逐条对子代理同样成立）：组合根交下来的
+   * 里面还有整个 `$HOME`（非 Windows，见 `@topos/core/deploy` 的
+   * `ensureDerivedWritableRoots`），而可写根不分模式——一个只读的子代理，它的 `Bash`
+   * 同样够得着主目录。那不是这次引入的（从前顺着 `...base` 拿到的是父代理那一份），
+   * 但也没有被这次堵掉。
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
 }

@@ -496,17 +496,37 @@ function createTool(options: WorkToolsOptions): Tool {
 }
 
 /**
- * `work_update` 里**不属于那两条独立路径**（改作用域、重开）的其余格子。
+ * 一条独立路径（改作用域 / 重开）之外的**其余格子**。
  *
  * 派生自入参表本身，不手抄一份：`UPDATE_SCHEMA` 加一格而这里漏掉的话，那一格会在
- * `scope` 或 `reopen` 同时出现时被静默丢掉——而那正是这张表要防的事。
+ * 那两条路上被静默丢掉——而那正是这张表要防的事。
  *
- * **两条路都用它。** 此前只有 `scope` 那条用，于是这段说明里那句"加一格漏一格的风险
- * 不存在"对 `reopen` 那条一句都不成立——一处说过头的注释，独立评审当场指了出来。
+ * ## 排除集必须**按路径各算一份**，不能共用一张
+ *
+ * 共用一张的话，那张表只能把 `scope` 与 `reopen` **都**排掉（两条路各要豁免自己
+ * 那一格），于是 `reopen` 那条路看不见 `scope`：一次 `{ reopen: true, scope:
+ * 'workspace' }` 只重开、作用域一个字没改，回话还说「已重新打开」——**同一个病最后
+ * 一个活着的入口**，而它恰是"重开一项并顺手提成跨会话"这种最自然的写法。
+ *
+ * 反方向（`{ scope, reopen }`）撞不上：`reopen` 排在前面，先被它那条拦下。
+ *
+ * ## `scope` 那条路为什么连 `reopen` 一起豁免
+ *
+ * 走到那条路时 `reopen === true` 已经被上面拦掉了，因此还留着的 `reopen` 只可能是
+ * `false` 或别的假值——**一个什么都不改变的值**。为它报一句"你还给了 reopen"是纯粹的
+ * 误报：调用方读完不知道该删掉什么才对。
+ *
+ * @param own 这条路上**不算"其余"**的那几格。
  */
-const OTHER_UPDATE_FIELDS: readonly string[] = Object.keys(UPDATE_SCHEMA.properties).filter(
-  (key) => key !== 'scope' && key !== 'id' && key !== 'reopen',
-);
+function otherUpdateFields(own: readonly string[]): readonly string[] {
+  const mine = new Set([...own, 'id']);
+  return Object.keys(UPDATE_SCHEMA.properties).filter((key) => !mine.has(key));
+}
+
+/** 一次调用里，除了本路径自己那几格之外还给了哪些。**给了就得说出来，不许静默丢掉。** */
+function alsoGivenIn(input: unknown, own: readonly string[]): readonly string[] {
+  return otherUpdateFields(own).filter((key) => fieldOf(input, key) !== undefined);
+}
 
 function updateTool(options: WorkToolsOptions): Tool {
   return {
@@ -530,7 +550,7 @@ function updateTool(options: WorkToolsOptions): Tool {
          * 而重开之后那一项回到待办，随后的状态跳变要按新起点重新过闸），
          * 但**那个理由必须说出口**，不能靠静默丢掉一半入参来实现。
          */
-        const alsoGiven = OTHER_UPDATE_FIELDS.filter((key) => fieldOf(input, key) !== undefined);
+        const alsoGiven = alsoGivenIn(input, ['reopen']);
         if (alsoGiven.length > 0) {
           return toolFailure(
             'invalid-input',
@@ -558,7 +578,7 @@ function updateTool(options: WorkToolsOptions): Tool {
          * 入参表把这几格并排列着，模型没有理由知道它们互斥；静默丢掉一半是这条路上最难
          * 发现的失败形态。
          */
-        const alsoGiven = OTHER_UPDATE_FIELDS.filter((key) => fieldOf(input, key) !== undefined);
+        const alsoGiven = alsoGivenIn(input, ['scope', 'reopen']);
         if (alsoGiven.length > 0) {
           return toolFailure(
             'invalid-input',
@@ -595,15 +615,22 @@ function updateTool(options: WorkToolsOptions): Tool {
        * `changed` 一直带着这个事实，此前工具面把它丢了，一律回「已更新」。最容易撞上的
        * 形态是端点把 `parentId: null` 原样传下来（`tool-input.ts` 那段列了三种端点行为）：
        * `stringField` 读不出字符串 → 当成"这次不动层级" → 树上零变化 → 模型据此以为挪成了。
+       *
+       * **那句关于 `parentId` 的出路只在真的给了这一格时说**。无条件拼上去的话，一次
+       * 把标题改成同样内容的空操作也会读到"要挪回根层请把 parentId 给一个空字符串"
+       * ——一句与这次调用毫无关系的指路，而模型据它去做一件它本来没打算做的事。
+       * 判据用 `fieldOf` 而不是解析后的值：**恰恰是被端点填坏（`null`）的那一次要读到它**，
+       * 而那一次解析出来是 `undefined`。
        */
-      return result.changed.length === 0
-        ? {
-            ok: true,
-            output:
-              `#${id} 没有变化：这次给的值与它当前的状态一致，或者要改的那几格都没给。` +
-              '要挪回根层请把 parentId 给一个空字符串。',
-          }
-        : { ok: true, output: `已更新 #${id}` };
+      if (result.changed.length > 0) {
+        return { ok: true, output: `已更新 #${id}` };
+      }
+      const rootHint =
+        fieldOf(input, 'parentId') === undefined ? '' : '要挪回根层请把 parentId 给一个空字符串。';
+      return {
+        ok: true,
+        output: `#${id} 没有变化：这次给的值与它当前的状态一致，或者要改的那几格都没给。${rootHint}`,
+      };
     },
   };
 }

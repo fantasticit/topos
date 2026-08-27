@@ -17,8 +17,7 @@
  * 一眼看得全。
  */
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, stat } from 'node:fs/promises';
-import path from 'node:path';
+import { readFile, stat } from 'node:fs/promises';
 
 import {
   expertDefinitionsOf,
@@ -43,7 +42,7 @@ import {
   type AppThemeConfig,
   type HeroSource,
 } from '@topos/plugin-app-theme';
-import { defaultWritableRootsFor } from '@topos/core/deploy';
+import { ensureDerivedWritableRoots } from '@topos/core/deploy';
 import {
   ARTIFACT_CONFIG_KEY,
   artifactPromptFlags,
@@ -471,11 +470,15 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
    * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
    * 里引用不到自己的字段，而 `teamRuntimeOf` 就在那个字面量里。
+   *
+   * **两块都没装就不算**：这个函数会建目录，而一次既不派成员也不派子代理的运行凭空
+   * 多出 `out/` 与 `drafts/` 两个空目录，是一件对着工作区说不清的事。空表在这里安全——
+   * 下面两个消费者各自都键在同一个 `enabled` 上，取不到它。
    */
-  const derivedWritableRoots = await ensureDerivedWritableRoots(
-    input.host.process.homedir,
-    input.workspace.scope.root,
-  );
+  const derivesRuns = enabled.has('team') || enabled.has('subagent');
+  const derivedWritableRoots = derivesRuns
+    ? await derivedWritableRootsOf(input.host.process.homedir, input.workspace.scope.root)
+    : [];
   return {
     experts,
     derivedWritableRoots,
@@ -1108,63 +1111,38 @@ async function teamRuntimeOf(
 /**
  * **这次交给派生运行（成员 / 子代理）的全部额外可写根。**
  *
- * 两部分，缺一不可：
+ * 本函数只做一件事：**把这台宿主的事实（主目录、平台、交付目录叫什么）交给共用的那份
+ * 实现**（`@topos/core/deploy` 的 `ensureDerivedWritableRoots`，两部分的完整推导写在
+ * 那里）。算法在 core 而不在这儿，是因为命令行那个组合根要的是同一个答案——各写一遍
+ * 的分叉形态是"命令行里交得出产出、客户端里交不出"，而两边的代码都看不出哪儿错了。
  *
- *  1. **交付与草稿两个落点**——只读的那些也要交得出产出（整段理由在
- *     `MemberStarterOptions.extraWritableRoots` 上）。
- *  2. **这台机器上父运行本来就开着的那些**（非 Windows 上是 `$HOME`）。少了它，
- *     一个 `workspace-write` 的成员或子代理跑构建会当场 `EPERM`——`npm install` 要写
- *     `~/.npm`、pip 要写 `~/.cache`，那正是 `run-driver.ts` 上记着的那个故障
- *     （用户原话「沙箱的机制导致正常的任务都无法执行」）。内置的 `engineer` /
- *     `writer` / `product-director` 三个专家都是 `workspace-write`，撞得上。
+ * ## 这一份**只有派生运行拿得到**，而它比只读宽
  *
- * **不靠继承拿第 2 部分**：`...base` 会把团长/父代理那一份原样带下去，而那一份是为
- * "用户直接在对话的那个 agent"开的（它还可能被宿主放宽过）。这里显式重新算一遍，
- * 于是"派生运行能写哪儿"永远只有这一个答案。
+ * 算出来的那一份里含**这台机器的缺省可写根**，非 Windows 上就是整个 `$HOME`；而
+ * `extraWritableRoots` 同时是 `Bash` 的可写根——也就是说一个**只读**的成员，它的 `rm`
+ * 够得着主目录（`.topos` 那几个落点由 `createToolSuite` 无条件挖成禁区，仍然拦得住）。
+ * 这不是这次放宽引入的（从前成员顺着 `...base` 拿到的是同一个 `$HOME`，而且是团长
+ * 那一份、可能更宽），但**它也没有被这次改动堵掉**，只是从"继承"换成了"显式重算"。
  *
- * 目录名走 `outputDirnameOf` / `draftsDirnameOf`，**不是写死的缺省常量**：宿主哪天给
- * `[ARTIFACT_CONFIG_KEY]` 配一个别的 `outputDir`，写死的那份会让派出去的那些拿着
- * 一件必然回 `path-outside-workspace` 的交付工具，同时把一个谁也不用的目录开成可写根。
+ * 收掉它的代价是"只读的成员连 `npm install` 都跑不了"（`defaultWritableRootsFor` 上
+ * 记着那个故障）；收掉它的收益要靠一条本仓还没有的机制（按模式分档给不同的额外根）。
+ * **这条账留在这里，不让它只活在评审记录里。**
+ *
+ * ## 不给的时候一个都不算
+ *
+ * 只在真的要派人出去时调（团队或子代理装上了）：它有副作用（建目录），而一次既没有
+ * 团队也没有子代理的运行凭空多出两个空目录，是一件解释不了的事。
  */
-async function ensureDerivedWritableRoots(
+async function derivedWritableRootsOf(
   homedir: string,
   workspaceRoot: string,
 ): Promise<readonly string[]> {
-  const landing = [
-    path.join(workspaceRoot, outputDirnameOf(HOST_ARTIFACT_CONFIG)),
-    path.join(workspaceRoot, draftsDirnameOf(HOST_ARTIFACT_CONFIG)),
-  ];
-  /*
-   * **必须先把它们建出来。**
-   *
-   * 这两个目录本来是**首次交付时才被建出来的**（`landArtifactFile` 落盘那一刻）。而
-   * `resolveSandboxPolicy` 对不存在的尾段保留词法形式、不报错，于是问题一路顺到后端：
-   * `exec/backends/bwrap.ts` 对每个可写根无条件 `--bind <root> <root>`，**不做存在性
-   * 过滤**，而 bwrap 对不存在的 source 直接 `die()` ——载荷根本没被 exec，走
-   * `never-ran` 终止整轮。也就是说：Linux 宿主上一个**全新工作区**里第一次派成员或
-   * 子代理，它的每一条命令都起不来。Landlock 那条同样只按包含关系过滤。
-   *
-   * macOS 的 seatbelt 对不存在的 `(subpath …)` 无所谓，所以这条在本机跑不出来——
-   * 这也是它值得写下来的理由。
-   *
-   * 本仓此前每一个 `extraWritableRoots` 的产出方给的都是**保证存在**的路径
-   * （`homedir`；主题目录在 `desktop-skin-watch.ts` 有 `mkdirSync`）。这里跟上同一条纪律。
-   *
-   * ## 工作区根不在盘上时**一个都不建**
-   *
-   * `recursive: true` 会把根一路建回来，而"根不在盘上"是一件该如实报出来的事——用户在
-   * 文件管理器里把工作空间的文件夹挪走了，他的文件并不会因为我们重建了一个空目录而回来。
-   * 悄悄建回去只会让这一轮看着正常地跑起来，然后在别处以一种说不清的方式失败
-   * （`run-remedy.test.ts` 那条「转录里给的是"工作目录"那一段」守的正是这个）。
-   *
-   * 那种情况下整轮会被既有的那条路终止，可写根里有什么已经无关紧要。
-   */
-  const rootPresent = await stat(workspaceRoot).then(
-    () => true,
-    () => false,
-  );
-  if (rootPresent) {
-    await Promise.all(landing.map(async (root) => mkdir(root, { recursive: true })));
-  }
-  return [...landing, ...defaultWritableRootsFor({ platform: process.platform, homedir })];
+  return ensureDerivedWritableRoots({
+    workspaceRoot,
+    homedir,
+    platform: process.platform,
+    // 目录名从产物那一块自己来，**不抄一份缺省常量**：宿主哪天配了别的 `outputDir`，
+    // 抄的那份会与工具真正落盘的地方对不上。
+    landingDirnames: [outputDirnameOf(HOST_ARTIFACT_CONFIG), draftsDirnameOf(HOST_ARTIFACT_CONFIG)],
+  });
 }

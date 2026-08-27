@@ -306,7 +306,19 @@ describe('工作区目录', () => {
     runtime.dispose();
 
     expect(fs.existsSync(filesRoot)).toBe(true);
-    expect(fs.readdirSync(filesRoot)).toEqual([]);
+    /*
+     * **交付与草稿两个落点也在起跑前就建好了**，与沙箱根同一条理由的第二例：
+     * 它们进派生运行的 `extraWritableRoots`，而 Linux 的 bwrap 后端对每个可写根无条件
+     * `--bind <root> <root>`、不做存在性过滤，对不存在的 source 直接 `die()` ——载荷
+     * 根本没被 exec。整段推导在 `@topos/core/deploy` 的 `ensureDerivedWritableRoots` 上。
+     *
+     * 这一条此前断的是"空的"。改成逐名列出而不是放宽成"随便有什么"：**这次运行仍然
+     * 一个字节都没写**，多出来的只该是这两个空目录，多一个都是有人在往用户的工作区里
+     * 塞东西。
+     */
+    expect(fs.readdirSync(filesRoot).sort()).toEqual(['drafts', 'out']);
+    expect(fs.readdirSync(path.join(filesRoot, 'out'))).toEqual([]);
+    expect(fs.readdirSync(path.join(filesRoot, 'drafts'))).toEqual([]);
   });
 
   it('运行会把工作区建出来，沙箱根落在 `<wsid>/files` 之下', async () => {

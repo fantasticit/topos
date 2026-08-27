@@ -243,12 +243,6 @@ function approvalMessage(entry: WorkItem): string {
 }
 
 /**
- * 进入进行中这一刻要过的**四道**闸门，两条路径（建项 / 更新）共用一份。
- *
- * `entry` 传的是**进入之前**的那一份：受阻原因、当前状态都按旧值判，因为"它是不是刚从
- * 一条已登记的审批上被放行"只有旧值答得出来。
- */
-/**
  * **直接置为完成**这一刻要过的闸门。与 {@link entryProblem} 对称：那一个管"进入进行中"，
  * 这一个管"跳过中间直接收尾"。
  *
@@ -275,6 +269,16 @@ export function settleProblem(index: Index, entry: WorkItem): WorkApplyResult | 
   return unmetDependencyProblem(index, entry);
 }
 
+/**
+ * 进入进行中这一刻要过的**四道**闸门，两条路径（建项 / 更新）共用一份。
+ *
+ * `entry` 传的是**进入之前**的那一份：受阻原因、当前状态都按旧值判，因为"它是不是刚从
+ * 一条已登记的审批上被放行"只有旧值答得出来。
+ *
+ * **层级那一半要的却是新值**：`tree.ts` 的 `applyUpdate` 传下来的是
+ * `{ ...current, parentId: 下一个 }`——同层名额与必经判的都得是它**将要进入**的那一层。
+ * 两份事实各有各的对，合成一份必然有一边是错的（`relocate.ts` 那段写着完整的推导）。
+ */
 export function entryProblem(index: Index, entry: WorkItem): WorkApplyResult | undefined {
   const busy = busySibling(index, entry.parentId);
   if (busy !== undefined) {

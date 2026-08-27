@@ -30,8 +30,16 @@ export {
  * **缺省可写集合**：与上面两条同一类知识（这台机器上，模型的命令能碰哪儿），
  * 且同样必须两个宿主共用一份——各写一份的分叉形态是"命令行里装得上依赖、
  * 客户端里装不上"，而两边的代码都看不出哪儿错了。
+ *
+ * `ensureDerivedWritableRoots` 是同一件事的第二问：**派出去的那些（团队成员 / 子代理）
+ * 能写哪儿**。它同样两个宿主共用，分叉形态是"命令行里交得出产出、客户端里交不出"。
  */
-export { defaultWritableRootsFor, type DefaultWritableRootsInput } from './writable-roots.js';
+export {
+  defaultWritableRootsFor,
+  ensureDerivedWritableRoots,
+  type DefaultWritableRootsInput,
+  type DerivedWritableRootsInput,
+} from './writable-roots.js';
 export {
   commandCapabilityOf,
   type CommandBlocker,

@@ -196,6 +196,41 @@ async function appendBase(
   return context.fs.readBytes(target);
 }
 
+/**
+ * `append` 那一格：`false` = 覆盖，`true` = 接在后面，**`null` = 这次填坏了**。
+ *
+ * ## 为什么非布尔必须拒，而不是当成"不接"
+ *
+ * 「`'false'`、`0`、`null` 一律当成不接」这条读法在别处成立（`@topos/plugin-work` 的
+ * `parallelChildren` 就是这么读的），**在这里不成立**，因为这一格的两种取值代价不对称：
+ *
+ * - 把"要接"误读成"不接" → 整份覆盖 → **已经写下的那几段静默消失**，而这一段被当成
+ *   完整的交付物发进资料库、`ok: true`。看起来是完整的，实际只有最后一段。
+ * - 把"不接"误读成"要接" → 内容重复一遍，模型下一眼就看得见。
+ *
+ * 而 `append: 'true'` 恰恰是弱端点最常见的填法之一——**分段这整件事要治的病就是
+ * "端点把入参填坏"**，在这里把填坏的值咽下去等于换个地方再犯一次同样的错。
+ * `contents` 那一格早就是这么守的（非字符串当场拒），这一格跟上。
+ *
+ * `false` 与不写仍然是同一件事：那不是"填坏"，那是一个明确的"不接"。
+ */
+function appendFlagOf(input: unknown): boolean | null {
+  const raw = fieldOf(input, 'append');
+  if (raw === undefined || typeof raw === 'boolean') {
+    return raw ?? false;
+  }
+  return null;
+}
+
+function appendNotBooleanFailure(): ToolResult {
+  return toolFailure(
+    'invalid-input',
+    'append 只能是 true 或 false（不带引号的布尔值）。收到的不是布尔，' +
+      '本次没有落盘、也没有交付任何东西——之前已经写下的那几段原样留着。' +
+      '要接着往下写就给 true，要整份覆盖就给 false 或者干脆不给这一格。',
+  );
+}
+
 function concatBytes(head: Uint8Array, tail: Uint8Array): Uint8Array {
   const joined = new Uint8Array(head.byteLength + tail.byteLength);
   joined.set(head, 0);
@@ -208,9 +243,7 @@ function concatBytes(head: Uint8Array, tail: Uint8Array): Uint8Array {
  *
  * **先校验再落盘**：一次名字非法的调用不该在盘上留下半个文件，也不该建出目录来。
  *
- * **`append` 只认 `true`**，与 `@topos/plugin-work` 的 `parallelChildren` 同一条判据：
- * 这个键在契约上是"要不要接在后面"，把 `'false'`、`0`、`null` 一律当成"不接"是唯一
- * 不会让人吃惊的读法。
+ * **`append` 只认布尔**，见 {@link appendFlagOf}。
  */
 export async function landArtifactFile(
   context: ToolContext,
@@ -225,12 +258,16 @@ export async function landArtifactFile(
       result: toolFailure('invalid-input', 'contents 必须是字符串（这份东西的完整内容）。'),
     };
   }
+  const flag = appendFlagOf(input);
+  if (flag === null) {
+    return { kind: 'rejected', result: appendNotBooleanFailure() };
+  }
   const resolved = resolveArtifactTarget(context, dir, input);
   if (resolved.kind === 'rejected') {
     return { kind: 'rejected', result: resolved.result };
   }
   const target = resolved.target;
-  const appended = fieldOf(input, 'append') === true;
+  const appended = flag;
   // **开头由这一刻决定，不看盘。** 见 `AppendLedger`：问盘只能答"有没有文件"，
   // 答不了"这是不是本次运行的一次新分段写入"。
   const fresh = appended && !ledger.opened(target.name);
@@ -326,29 +363,24 @@ async function contentFromPath(
 }
 
 /**
- * 把一个**已经落盘的文件**交付出去：读它的内容，写进交付目录里那个由 `name` 决定的落点。
+ * 把一个**已经落盘的文件**交付出去：读它的内容，写进 `target` 那个由 `name` 决定的落点。
  *
- * **仍然要走 `resolveArtifactTarget`**：来源在哪儿与落点在哪儿是两件事，落点这一半的规矩
- * （名字不是路径、两道闸）一个字都没变。
+ * **落点由调用方解析好交进来**，本函数不再自己算一遍：来源在哪儿与落点在哪儿是两件事，
+ * 而它们的因果是单向的——落点不合法时，来源是什么根本不重要（调用点那段写着为什么
+ * 顺序不能反）。落点这一半的规矩（名字不是路径、两道闸）一个字都没变，只是判在上一层。
  *
  * 源与目标是同一个文件时（`Bash` 直接生成到交付目录里，最常见的形态），这是一次幂等的
  * 回写——**内容是先读进内存再写的**，不会把它清空。
  */
 async function landSourceFile(
   context: ToolContext,
-  dir: string,
-  input: unknown,
+  target: ArtifactTarget,
   source: string,
 ): Promise<LandingOutcome> {
   const taken = await contentFromPath(context, source);
   if ('result' in taken) {
     return { kind: 'rejected', result: taken.result };
   }
-  const resolved = resolveArtifactTarget(context, dir, input);
-  if (resolved.kind === 'rejected') {
-    return { kind: 'rejected', result: resolved.result };
-  }
-  const target = resolved.target;
   try {
     await context.fs.writeBytes(target.path, taken.content);
   } catch (error) {
@@ -362,6 +394,84 @@ async function landSourceFile(
     kind: 'landed',
     file: { ...target, content: taken.content, written: taken.content.byteLength, appended: false },
   };
+}
+
+/**
+ * **这一次的内容从哪儿来**：`contents`（在模型手上）/ `path`（已经是盘上一个文件）/
+ * 都不给（分段写完了，收尾）。三条互斥。
+ *
+ * 单独一个函数，是因为它做的事只有一件——**把一份不可信的 `unknown` 读成"这次要走哪
+ * 条路"**，而落盘、读回、进库都不在它的视野里。合在调用点的后果不只是行数：形状校验
+ * 与执行顺序混在一起时，"哪一条先判"这件事就没人看得清了，而这里每一条的顺序都有理由。
+ *
+ * ## 三格都验形状，一格都不许咽下去
+ *
+ * `contents` / `append` / `path` 被端点填坏时的表现各不相同，但后果同一类——
+ * **一次调用被静默换成另一种语义执行**：
+ *
+ *  - `contents` 非字符串 → 读成"这份写完了"，交付出去的是盘上那份上一轮的东西；
+ *  - `append` 非布尔 → 读成"整份覆盖"，把已经写下的那几段丢掉（整段推导在
+ *    {@link appendFlagOf} 上）；
+ *  - `path` 非字符串 → 同样掉进"这份写完了"，报一句与实情毫无关系的指路。
+ *
+ * 而"端点把入参填坏"正是分段这整件事要治的病本身。在这里把它咽下去，等于换个地方
+ * 再犯一次同样的错。
+ *
+ * ## 撞了就说出来，不静默挑一条
+ *
+ * 同时给两条来源不是"更明确"，是两个互相矛盾的指令。静默挑一条执行的后果是模型以为
+ * 交付的是这个、实际交付的是那个，而没有任何一处会报错。
+ */
+function sourceChoiceOf(
+  input: unknown,
+):
+  | { readonly contents: string | undefined; readonly source: string | undefined }
+  | { readonly result: ToolResult } {
+  const raw = fieldOf(input, 'contents');
+  if (raw !== undefined && typeof raw !== 'string') {
+    return {
+      result: toolFailure(
+        'invalid-input',
+        'contents 必须是字符串。收到的不是字符串，本次调用没有落盘、也没有交付任何东西——' +
+          '这不会被当成「这份已经写完了」，请把内容按字符串重新给一次。',
+      ),
+    };
+  }
+  const flag = appendFlagOf(input);
+  if (flag === null) {
+    return { result: appendNotBooleanFailure() };
+  }
+  const rawSource = fieldOf(input, 'path');
+  if (rawSource !== undefined && typeof rawSource !== 'string') {
+    return {
+      result: toolFailure(
+        'invalid-input',
+        'path 必须是字符串（那个已经存在的工作区文件的路径）。收到的不是字符串，' +
+          '本次没有落盘、也没有交付任何东西——这不会被当成「这份已经写完了」。' +
+          '内容在你手上的话，改用 contents 直接给。',
+      ),
+    };
+  }
+  if (rawSource !== undefined && raw !== undefined) {
+    return {
+      result: toolFailure(
+        'invalid-input',
+        'contents 与 path 只能给一个：内容在你手上就用 contents，已经在盘上就用 path。' +
+          '两个都给了，没法知道该以哪一份为准，本次没有落盘、也没有交付任何东西。',
+      ),
+    };
+  }
+  if (rawSource !== undefined && flag) {
+    return {
+      result: toolFailure(
+        'invalid-input',
+        'path 与 append 不能一起给：append 是把这一段接在同名那份后面，而 path 说的是' +
+          '整份内容已经在那个文件里。要分段写就用 contents 一段一段给；' +
+          '要交付一个现成的文件就只给 path。',
+      ),
+    };
+  }
+  return { contents: raw, source: rawSource };
 }
 
 /**
@@ -392,47 +502,23 @@ export async function landOrReadArtifactFile(
   input: unknown,
   ledger: AppendLedger,
 ): Promise<LandingOutcome> {
-  const raw = fieldOf(input, 'contents');
-  if (raw !== undefined && typeof raw !== 'string') {
-    return {
-      kind: 'rejected',
-      result: toolFailure(
-        'invalid-input',
-        'contents 必须是字符串。收到的不是字符串，本次调用没有落盘、也没有交付任何东西——' +
-          '这不会被当成「这份已经写完了」，请把内容按字符串重新给一次。',
-      ),
-    };
+  const picked = sourceChoiceOf(input);
+  if ('result' in picked) {
+    return { kind: 'rejected', result: picked.result };
   }
-  /*
-   * **三条来源互斥，撞了就说出来。**
-   *
-   * `contents`（内容在这儿）/ `path`（内容在那个文件里）/ 都不给（分段写完了，收尾）。
-   * 同时给两条不是"更明确"，是两个互相矛盾的指令——静默挑一条执行的后果是模型以为交付
-   * 的是这个、实际交付的是那个，而没有任何一处会报错。
-   */
-  const source = stringField(input, 'path');
-  if (source !== undefined && raw !== undefined) {
-    return {
-      kind: 'rejected',
-      result: toolFailure(
-        'invalid-input',
-        'contents 与 path 只能给一个：内容在你手上就用 contents，已经在盘上就用 path。' +
-          '两个都给了，没法知道该以哪一份为准，本次没有落盘、也没有交付任何东西。',
-      ),
-    };
-  }
-  if (source !== undefined && fieldOf(input, 'append') === true) {
-    return {
-      kind: 'rejected',
-      result: toolFailure(
-        'invalid-input',
-        'path 与 append 不能一起给：append 是把这一段接在同名那份后面，而 path 说的是' +
-          '整份内容已经在那个文件里。要分段写就用 contents 一段一段给；' +
-          '要交付一个现成的文件就只给 path。',
-      ),
-    };
-  }
+  const { contents: raw, source } = picked;
   if (source !== undefined) {
+    /*
+     * **落点先判，来源后读。**
+     *
+     * 两件事的因果是这个方向：落点不合法时，来源是什么根本不重要。反过来排的话，一次
+     * 名字非法的调用要先把源文件整个读进内存，然后报一句与它无关的错——而模型这次唯一
+     * 改得动的正是名字。
+     */
+    const target = resolveArtifactTarget(context, dir, input);
+    if (target.kind === 'rejected') {
+      return { kind: 'rejected', result: target.result };
+    }
     /*
      * **正在分段写的名字，不许被 `path` 一把盖掉。**
      *
@@ -441,8 +527,7 @@ export async function landOrReadArtifactFile(
      * 那是 `AppendLedger` 当初要杀的误用换了个门进来——上一次是拼接，这次是丢弃，
      * 同样没有一处会报错。
      */
-    const target = resolveArtifactTarget(context, dir, input);
-    if (target.kind === 'target' && ledger.opened(target.target.name)) {
+    if (ledger.opened(target.target.name)) {
       return {
         kind: 'rejected',
         result: toolFailure(
@@ -453,7 +538,7 @@ export async function landOrReadArtifactFile(
         ),
       };
     }
-    return landSourceFile(context, dir, input, source);
+    return landSourceFile(context, target.target, source);
   }
   if (raw !== undefined) {
     return landArtifactFile(context, dir, input, ledger);

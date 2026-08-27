@@ -116,6 +116,81 @@ describe('自动化运行的可写集合只有工作区 + 临时区', () => {
   });
 });
 
+/**
+ * **收窄把"工作区之外"收掉，不该把"工作区之内"一起收掉。**
+ *
+ * 这一节守的是一条真会复发的路：`@topos/plugin-artifact` 的交付与草稿目录是工作区里的
+ * 两个子目录，而**只读**的派生运行（团队成员 / 子代理）能交得出产出，靠的正是把它们
+ * 作为 `extraWritableRoots` 显式列名——`read-only` 那一档的 `byMode` 是空表，除此之外
+ * 它一个可写根都没有。
+ *
+ * 收窄此前逐字段重建策略、`extraWritableRoots` 一项不留，于是一次 `approvedMode:
+ * 'read-only'` 的定时任务派出去的成员：可写根总数为 0，而它手里握着两件交付工具。
+ * **那是一件调用了必然失败的工具**，回话说的是"不在本次运行的可写范围内"，
+ * 而模型无论换什么写法都改不了它。
+ *
+ * 放行判据是**包含关系**，不是名字：收窄要守的那条攻击链（`~/Documents` → `rm -rf`）
+ * 整条都在工作区之外，一个落在工作区里的根对它没有任何贡献。而 `workspace-write` 档下
+ * 工作区本来就在可写集合里，这一条在那一档是恒等的。
+ */
+describe('收窄只收掉工作区之外的额外可写根', () => {
+  it('只读的自动化运行里，工作区内的交付落点仍然可写——否则交付工具必然失败', () => {
+    const landing = path.join(workspace, 'out');
+    fs.mkdirSync(landing, { recursive: true });
+
+    const resolved = resolveSandboxPolicy({
+      workspaceRoot: workspace,
+      resolver,
+      deploymentMode: 'read-only',
+      extraWritableRoots: [landing],
+      preapproval: parseAutomationPreapproval({
+        approvedMode: 'read-only',
+        allowedViolations: [],
+      }),
+    });
+    const roots = writableRootsFor(assertConfinedPolicy(resolved.policy), { tempDirs: [temp] });
+
+    expect(resolved.policy.mode).toBe('read-only');
+    expect(roots).toEqual([landing]);
+  });
+
+  it('同一次调用里，工作区之外的那个照样被收掉——两者互不影响', () => {
+    const landing = path.join(workspace, 'out');
+    fs.mkdirSync(landing, { recursive: true });
+
+    const roots = rootsOf([landing, home], true);
+
+    expect(roots).toContain(landing);
+    expect(roots).not.toContain(home);
+  });
+
+  it('工作区之外的根被收光时，字段整个消失，而不是留一个空数组', () => {
+    const resolved = resolveSandboxPolicy({
+      workspaceRoot: workspace,
+      resolver,
+      deploymentMode: 'workspace-write',
+      extraWritableRoots: [home],
+      preapproval: PREAPPROVAL,
+    });
+
+    expect('extraWritableRoots' in resolved.policy).toBe(false);
+  });
+
+  /**
+   * 攻击链那一环要原样守住：本节放宽的只有"落在工作区里"这一种，而
+   * `~/Documents` 与工作区**没有包含关系**——它是 `$HOME` 下的兄弟目录。
+   */
+  it('攻击链第四环仍然断着：工作区之外的目录一个都进不来', () => {
+    const documents = path.join(home, 'Documents');
+    const landing = path.join(workspace, 'out');
+    fs.mkdirSync(landing, { recursive: true });
+
+    const roots = rootsOf([landing, home, documents], true);
+
+    expect(roots.some((root) => isWithinRoot(documents, root))).toBe(false);
+  });
+});
+
 describe('预批准是第四种模式来源，不冒充「用户本次显式批准」', () => {
   it('闭集里多出 preapproval 一项，且既有三项一个不少', () => {
     expect([...SANDBOX_MODE_SOURCES]).toEqual(['approval', 'preapproval', 'session', 'deployment']);

@@ -634,6 +634,36 @@ describe('这条路对模型是通的', () => {
   });
 
   /**
+   * **同一个病的最后一个入口：`{ reopen, scope }`。**
+   *
+   * 上面那条治法用的是一张"其余格子"的表，而那张表把 `scope` 与 `reopen` 都排除在外
+   * ——两条路各自要豁免自己那一格。共用一张表的结果是 `reopen` 那条路**看不见
+   * `scope`**：一次 `{ id, reopen: true, scope: 'workspace' }` 只重开，作用域一个字
+   * 没改，回话还说「已重新打开」。
+   *
+   * 反过来那半边（`{ scope, reopen }`）撞不上，因为 `reopen` 排在前面、先被它那条
+   * 拦下。所以活着的只有这一个方向——而它恰是"重开一项并顺手提成跨会话"这种最自然的
+   * 写法。
+   */
+  it('同时给 reopen 与 scope：明确拒绝，不静默丢掉作用域', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+    await tools.update.execute({ id: 'a', status: 'done' }, NO_CONTEXT);
+
+    const result = await tools.update.execute(
+      { id: 'a', reopen: true, scope: 'workspace' },
+      NO_CONTEXT,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('scope');
+    // 两件事都没做——不许做了一半。
+    const item = (await tools.items()).find((one) => one.id === 'a');
+    expect(item?.status).toBe('done');
+    expect(item?.scope).toBe('session');
+  });
+
+  /**
    * **什么都没变的时候要说"什么都没变"。**
    *
    * `tool-input.ts` 那段注释自己讲了「JSON 里往字符串字段传 `null`，有的端点原样给、
@@ -651,6 +681,42 @@ describe('这条路对模型是通的', () => {
 
     expect(result.ok).toBe(true);
     expect(result.output).toMatch(/没有变化|未发生变化|什么都没变/);
+    // 这一次确实是在动层级，那条出路该说。
+    expect(result.output).toContain('parentId');
+  });
+
+  /**
+   * **那条出路只在真的动层级时说。**
+   *
+   * 它是为一种具体的失败准备的：端点把 `parentId: null` 原样传下来，`stringField`
+   * 读不出字符串 → 当成"这次不动层级" → 零变化。而一次**根本没碰层级**的空操作
+   * （把标题改成同样的内容）读到"要挪回根层请把 parentId 给一个空字符串"，
+   * 是一句与这次调用毫无关系的指路——模型会照着它去做一件本来没打算做的事。
+   */
+  it('没碰层级的空操作，不去提一句与它无关的 parentId', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+
+    // 标题改成同样的内容：合法，但什么都没变，且与层级无关。
+    const result = await tools.update.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+
+    expect(result.ok).toBe(true);
+    expect(result.output).toMatch(/没有变化|未发生变化|什么都没变/);
+    expect(result.output).not.toContain('parentId');
+  });
+
+  /**
+   * **被端点填坏的那一次必须读到它**：`parentId: null` 解析出来是 `undefined`
+   * （"这次不动层级"），因此判据只能是"这一格给没给"，不是"解析出了什么"。
+   */
+  it('端点把 parentId 填成 null 时，那条出路照样说得出来', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+
+    const result = await tools.update.execute({ id: 'a', parentId: null }, NO_CONTEXT);
+
+    expect(result.ok).toBe(true);
+    expect(result.output).toContain('parentId');
   });
 
   it('拒绝的理由原样回给模型——它得知道换哪条路', async () => {

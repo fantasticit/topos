@@ -4,9 +4,13 @@
  * 两个宿主必须读同一个答案：各写一份的分叉形态是"命令行里装得上依赖、客户端里
  * 装不上"，而两边的代码都看不出哪儿错了。
  */
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-import { defaultWritableRootsFor } from '@/node/writable-roots.js';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { defaultWritableRootsFor, ensureDerivedWritableRoots } from '@/node/writable-roots.js';
 
 const HOME = '/Users/someone';
 
@@ -28,5 +32,114 @@ describe('缺省可写集合', () => {
     expect(defaultWritableRootsFor({ platform: 'win32', homedir: 'C:\\Users\\someone' })).toEqual(
       [],
     );
+  });
+});
+
+/**
+ * **派生运行（团队成员 / 子代理）能写哪儿。**
+ *
+ * 两个组合根共用这一份，理由与上面那条一字不差；分叉形态换成了"命令行里交得出产出、
+ * 客户端里交不出"。
+ *
+ * 用真实文件系统：本节要验的正是"目录到底在不在盘上"这一侧——那是 Linux 的 bwrap
+ * 后端会不会 `die()` 的唯一判据，mock 掉 `fs` 等于把被测的那件事抹掉。
+ */
+describe('派生运行的额外可写根', () => {
+  let base = '';
+  let workspace = '';
+
+  beforeEach(() => {
+    base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'topos-derived-')));
+    workspace = path.join(base, 'files');
+    fs.mkdirSync(workspace, { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  it('落点在前、这台机器的缺省在后——两部分缺一不可', async () => {
+    const roots = await ensureDerivedWritableRoots({
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'darwin',
+      landingDirnames: ['out', 'drafts'],
+    });
+
+    expect(roots).toEqual([path.join(workspace, 'out'), path.join(workspace, 'drafts'), base]);
+  });
+
+  /**
+   * **这一条守的是 Linux 上那个"全新工作区里派出去的每条命令都起不来"的洞**：
+   * bwrap 对不存在的 `--bind` source 直接 `die()`，而 macOS 的 seatbelt 不在乎
+   * ——也就是说这条回归在本机跑不出来，只能靠断言。
+   */
+  it('目录真的被建出来了——可写根不许指向一个不存在的地方', async () => {
+    const roots = await ensureDerivedWritableRoots({
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'linux',
+      landingDirnames: ['out', 'drafts'],
+    });
+
+    for (const root of roots.slice(0, 2)) {
+      expect(fs.statSync(root).isDirectory()).toBe(true);
+    }
+  });
+
+  it('目录名由调用方给——宿主配了别的名字，落点跟着走', async () => {
+    const roots = await ensureDerivedWritableRoots({
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'linux',
+      landingDirnames: ['deliverables'],
+    });
+
+    expect(roots[0]).toBe(path.join(workspace, 'deliverables'));
+    expect(fs.existsSync(path.join(workspace, 'deliverables'))).toBe(true);
+    expect(fs.existsSync(path.join(workspace, 'out'))).toBe(false);
+  });
+
+  /**
+   * 工作区根被用户挪走时**一个目录都不建**：`recursive: true` 会把根一路建回来，
+   * 而那只会让这一轮看着正常地跑起来，然后在别处以说不清的方式失败。
+   */
+  it('工作区根不在盘上时不把它重建出来——路径照给，目录不建', async () => {
+    const missing = path.join(base, 'moved-away');
+
+    const roots = await ensureDerivedWritableRoots({
+      workspaceRoot: missing,
+      homedir: base,
+      platform: 'linux',
+      landingDirnames: ['out'],
+    });
+
+    expect(roots[0]).toBe(path.join(missing, 'out'));
+    expect(fs.existsSync(missing)).toBe(false);
+  });
+
+  it('Windows 上只有落点，主目录那条照旧进不来', async () => {
+    const roots = await ensureDerivedWritableRoots({
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'win32',
+      landingDirnames: ['out', 'drafts'],
+    });
+
+    expect(roots).toEqual([path.join(workspace, 'out'), path.join(workspace, 'drafts')]);
+  });
+
+  it('目录已经在了不报错——每一轮运行都会调它一次', async () => {
+    const input = {
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'linux',
+      landingDirnames: ['out'],
+    } as const;
+    await ensureDerivedWritableRoots(input);
+
+    const roots = await ensureDerivedWritableRoots(input);
+
+    expect(fs.existsSync(roots[0] as string)).toBe(true);
   });
 });
