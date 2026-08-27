@@ -5,6 +5,13 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import {
+  isTestFile,
+  longCoverageScopeProblem as findLongCoverageScopeProblem,
+  normalized,
+  ownerOf,
+  targetedTestsForFile,
+} from './affected-test-scope.mjs';
+import {
   baseForUpdate,
   changedFilesForPush,
   git,
@@ -52,32 +59,6 @@ const SOURCE_AUDIT_TESTS = new Map([
   ['@topos/doctor', ['test/package/single-sandbox-probe.test.ts']],
   ['topos-desktop', ['test/brand-name.test.ts', 'test/page-credentials.test.ts']],
 ]);
-const TARGETED_TESTS_BY_FILE = new Map([
-  ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
-  ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
-  ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
-  ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
-  ['packages/topos-app/src/KernelPluginRemove.tsx', ['test/kernel-plugin-revoke.test.tsx']],
-  [
-    'packages/topos-app/src/RemoveControl.tsx',
-    [
-      'test/asset-remove.test.tsx',
-      'test/kernel-plugin-revoke.test.tsx',
-      'test/summon-catalog-pane.test.tsx',
-    ],
-  ],
-  ['packages/topos-app/src/kernel-plugin-pane.module.css', ['test/kernel-plugin-revoke.test.tsx']],
-  [
-    'packages/topos-app/src/remove-control.module.css',
-    [
-      'test/asset-remove.test.tsx',
-      'test/kernel-plugin-revoke.test.tsx',
-      'test/summon-catalog-pane.test.tsx',
-    ],
-  ],
-]);
-
-const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
 
 export {
@@ -86,30 +67,6 @@ export {
   pushContextProblem,
   withoutGitRepositoryEnvironment,
 };
-
-function ownerOf(file, workspaces) {
-  const target = normalized(file);
-  return [...workspaces]
-    .sort((left, right) => right.directory.length - left.directory.length)
-    .find(({ directory }) => target === directory || target.startsWith(`${directory}/`));
-}
-
-function isTestFile(file, workspace) {
-  const relative = normalized(file).slice(workspace.directory.length + 1);
-  return relative.startsWith('test/') || /\.(?:test|spec)\.tsx?$/u.test(relative);
-}
-
-function targetedTestsForFile(file, workspace) {
-  const target = normalized(file);
-  const configured = TARGETED_TESTS_BY_FILE.get(target);
-  if (configured && workspace.absoluteDirectory && isTestFile(target, workspace)) {
-    const relative = target.slice(workspace.directory.length + 1);
-    if (!existsSync(path.join(workspace.absoluteDirectory, relative))) {
-      return [];
-    }
-  }
-  return configured ?? [];
-}
 
 function isDocumentationFile(file, workspace) {
   const relative = normalized(file).slice(workspace.directory.length + 1);
@@ -220,6 +177,10 @@ function fullTestWorkspaceNames(files, workspaces) {
   }
   const testAffected = testDependentsOf(runtimeAffected, workspaces);
   return sorted(new Set([...direct, ...runtimeAffected, ...testAffected]));
+}
+
+export function longCoverageScopeProblem(files, workspaces) {
+  return findLongCoverageScopeProblem(files, workspaces, fullTestWorkspaceNames);
 }
 
 function targetedWorkspaceNames(files, workspaces) {
@@ -515,7 +476,15 @@ export function runAffectedTestsForPush(
     write('本次推送未涉及工作区门禁，跳过测试与构建。\n');
     return { files, affected, plans };
   }
+  const scopeProblem = longCoverageScopeProblem(files, workspaces);
+  if (scopeProblem) {
+    throw new Error(scopeProblem);
+  }
   write(`本次推送涉及的门禁包：${affected.join('、')}\n`);
+  write('本次推送执行计划：\n');
+  for (const plan of plans) {
+    write(`- pnpm ${pnpmArgsForPlan(plan).join(' ')}\n`);
+  }
   for (const plan of plans) {
     executePlan(plan, repoRoot);
     validatePushContext(updates, repoRoot);
