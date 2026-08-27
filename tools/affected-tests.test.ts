@@ -463,6 +463,26 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
+  test.each([
+    '.agents/skills/systematic-debugging/SKILL.md',
+    '.claude/skills/systematic-debugging/SKILL.md',
+    '.cursor/skills/systematic-debugging/SKILL.md',
+    '.cursor/rules/systematic-debugging.mdc',
+  ])('项目 skill 路径 %s 变化时只运行组织契约用例', (file) => {
+    const actual = repositoryWorkspaces();
+    const files = [file];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(affected).toEqual(['@topos/tools']);
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      {
+        script: 'test:files',
+        packages: ['@topos/tools'],
+        tests: ['project-skills.test.ts'],
+      },
+    ]);
+  });
+
   test('专项文件与未登记配置同时变化时回退到所属包全量', () => {
     const actual = repositoryWorkspaces();
     const files = [

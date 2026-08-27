@@ -5,7 +5,7 @@ description: 要打桌面端安装包时使用——macOS 的 dmg、Windows 的�
 
 # 桌面端打包
 
-`@topos/desktop` 的三种产物怎么打、打完怎么验。**本文件是唯一来源**，三端（Claude / Codex / Cursor）共用。
+`topos-desktop` 的三种产物怎么打、打完怎么验。**本目录是唯一来源**，Claude、Codex 与 Cursor 共用。
 
 ## 先跑门禁，别跳
 

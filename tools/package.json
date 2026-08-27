@@ -5,7 +5,9 @@
   "description": "Topos 的开发门禁脚本（编辑后校验、分支与推送守卫），非运行时代码",
   "type": "module",
   "scripts": {
-    "test": "vitest run guard-git-branch.test.ts guard-push-review.test.ts verify-hook.test.ts lint-scope.test.ts check-no-placeholder.test.ts affected-tests.test.ts",
+    "skills:check": "node project-skills.mjs --check",
+    "skills:sync": "node project-skills.mjs --write",
+    "test": "vitest run guard-git-branch.test.ts guard-push-review.test.ts verify-hook.test.ts lint-scope.test.ts check-no-placeholder.test.ts affected-tests.test.ts project-skills.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0"
   },

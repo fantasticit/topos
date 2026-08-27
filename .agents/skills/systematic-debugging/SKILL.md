@@ -5,7 +5,7 @@ description: 遇到任何 bug、测试失败或非预期行为时，在提出修
 
 # Systematic Debugging（系统化调试）
 
-> 改编自 obra/superpowers 的 `systematic-debugging` 技能（MIT 许可）。本文件是 NSlide 三端（Claude / Kiro / Cursor）共用的调试方法论唯一来源。
+> 改编自 obra/superpowers 的 `systematic-debugging` 技能（MIT 许可）。本目录是 Claude、Codex 与 Cursor 共用的调试方法论唯一来源。
 
 ## 核心原则
 

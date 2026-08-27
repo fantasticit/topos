@@ -5,9 +5,9 @@ import { isSkillAsset } from './tools/lint-scope.mjs';
 /**
  * lint-staged 配置。
  *
- * 技能的多端镜像目录（`.agents/skills/` 等）里存在指向 `.claude/skills/` 真实文件的
- * **符号链接** `*.md`。prettier 对「显式传入的符号链接」会直接报错，且 `.prettierignore`
- * 对显式路径无效——因此文本任务先剔除符号链接，再交给 prettier。
+ * 项目级 skill 正文只在 `.agents/skills/`。仓库仍可能包含其它符号链接；prettier 对
+ * 「显式传入的符号链接」会直接报错，且 `.prettierignore` 对显式路径无效——因此文本
+ * 任务先剔除符号链接，再交给 prettier。
  */
 const dropSymlinks = (files) =>
   files.filter((f) => {

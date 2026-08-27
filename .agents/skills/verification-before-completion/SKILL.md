@@ -5,7 +5,7 @@ description: 在声称工作"完成 / 已修复 / 通过"，或提交、创建 P
 
 # Verification Before Completion（完成前先验证）
 
-> 改编自 obra/superpowers 的 `verification-before-completion` 技能（MIT 许可）。三端共用。
+> 改编自 obra/superpowers 的 `verification-before-completion` 技能（MIT 许可）。本目录是 Claude、Codex 与 Cursor 共用的唯一来源。
 
 ## 核心原则
 
