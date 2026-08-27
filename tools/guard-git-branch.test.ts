@@ -140,6 +140,49 @@ describe('Git 受保护分支门禁', () => {
     expect(shouldBlock('cd && git commit -m x', 'main')).toBeTruthy();
   });
 
+  /*
+   * ## 「不该在猜」这条纪律，要执行到底
+   *
+   * 独立评审在 main 上实跑出来的回归：把前导 `cd` 注入成 `-C` 之后，`cd ~`、`cd $HOME`、
+   * `cd "$(pwd)"`、`cd ..`、`cd /不存在的目录` **五种全部从拦截变成了放行**。
+   *
+   * 机理是两条各自无害的判断叠在一起：`tokenizeShell` 不做变量展开也不做 `~` 展开，
+   * 于是注入下去的是字面量；而 `shouldBlock` 里「`globalArgs` 非空就问目标仓库」这条，
+   * 在 `branchForGitArgs` 解析失败返回 `null` 时会落到 `null !== 'main'` ——**放行**。
+   * 这条路以前只有调用方显式写 `-C` 才够得到，注入之后每一个 `cd` 都够得到。
+   *
+   * 最坏的形态是 `cd "$PWD" && git commit -m x`：shell 老实 cd 回当前仓库、提交到 main，
+   * 而门禁看到的是字面量 `$PWD`、解析失败、放行。**它不长得像绕过**，比 `--no-verify`
+   * 隐蔽得多。
+   *
+   * 两道修法缺一不可，下面两组用例各守一道。
+   */
+  test.each([
+    ['cd ~ && git commit -m x', '波浪号没展开'],
+    ['cd $HOME && git commit -m x', '变量没展开'],
+    ['cd "$(pwd)" && git commit -m x', '命令替换没求值'],
+    ['cd .. && git commit -m x', '相对路径，相对于谁不确定'],
+    ['cd packages && git commit -m x', '相对路径，同上'],
+  ])('猜不出去了哪儿就不猜：%s（%s）', (command) => {
+    // 解析得出的路径才注入。这几种一律不注入，于是判据落回当前分支。
+    expect(parseGitSubcommands(command)[0]?.globalArgs).toEqual([]);
+    expect(shouldBlock(command, 'main')).toBeTruthy();
+  });
+
+  /**
+   * **解析不出目标仓库时落回当前分支，不许落到"那就不是 main"。**
+   *
+   * 这是上面那条回归真正的放大器：注入把一条冷门路径变成了每次都走的路径。落回当前分支
+   * 等于恢复到"压根不认 `cd`"的行为——**不比改动前松**，而这正是一道安全门禁在拿不准时
+   * 该有的方向。
+   */
+  test('目标仓库的分支解析不出来时，落回当前分支', () => {
+    const unresolvable = () => null;
+
+    expect(shouldBlock('git -C /gone commit -m x', 'main', unresolvable)).toBeTruthy();
+    expect(shouldBlock('git -C /gone commit -m x', 'fix/foo', unresolvable)).toBeNull();
+  });
+
   test('跳过并保留 Git 全局选项', () => {
     expect(parseGitSubcommands('git -C "/repo path" commit -m x')).toEqual([
       { sub: 'commit', args: ['-m', 'x'], globalArgs: ['-C', '/repo path'] },

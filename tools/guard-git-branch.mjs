@@ -71,18 +71,39 @@ export function tokenizeShell(command) {
 }
 
 /**
- * 一段命令如果是 `cd <路径>`，给出那个路径；否则给 `null`。
+ * 一段命令如果是 `cd <路径>` **且那个路径这段静态分析真的确定得下来**，给出它；
+ * 否则给 `null`。
  *
- * **不带参数的 `cd`（回 home）与 `cd -`（回上一个目录）一律当作"不知道"**：它们指向
- * 哪儿不是这段静态分析答得出的，而猜错的方向可能是放行——这道门禁不该在猜。返回
- * `null` 就落回"当前分支"那条既有判据。
+ * ## 「不该在猜」这条纪律要执行到底
+ *
+ * 只把不带参数的 `cd`（回 home）与 `cd -`（回上一个目录）排除掉是**不够的**。独立评审
+ * 在 main 上实跑出来的回归：`cd ~`、`cd $HOME`、`cd "$(pwd)"`、`cd ..`、`cd 相对路径`
+ * 五种全部从拦截变成了放行——因为 {@link tokenizeShell} 不做变量展开也不做 `~` 展开，
+ * 注入下去的是一个字面量，而目标仓库解析失败在 {@link shouldBlock} 那一侧曾经等于放行。
+ *
+ * 最坏的形态是 `cd "$PWD" && git commit -m x`：shell 老实 cd 回当前仓库、提交到 main，
+ * 而门禁看到的是字面量 `$PWD`。**它不长得像绕过。**
+ *
+ * 因此判据收紧成：**只认能静态确定的绝对路径**。
+ *
+ *  - 含 `$`（变量、命令替换）——展开之后是什么只有 shell 知道；
+ *  - 以 `~` 开头——展开取决于运行它的用户；
+ *  - 相对路径（含 `..`）——相对于**那个 Bash 会话的 cwd**，而这个钩子进程的 cwd 是项目根，
+ *    两者不是一回事。`cd packages && git commit` 从前"判对了"纯属这两个 cwd 恰好重合。
+ *
+ * 排除掉的一律返回 `null`，落回"当前分支"那条既有判据——**那等于恢复到压根不认 `cd`
+ * 的行为，不比这条特性落地之前松**。
  */
 function cdTarget(tokens) {
   if (tokens[0] !== 'cd') {
     return null;
   }
   const target = tokens[1];
-  if (target === undefined || target === '-' || target.startsWith('-')) {
+  if (target === undefined || target.startsWith('-')) {
+    return null;
+  }
+  // 绝对路径且不含任何要靠 shell 才能求值的东西，才算"确定得下来"。
+  if (!target.startsWith('/') || target.includes('$') || target.split('/').includes('..')) {
     return null;
   }
   return target;
@@ -173,7 +194,19 @@ export function parseGitSubcommands(command) {
  */
 export function shouldBlock(command, currentBranch, branchForGitArgs = () => null) {
   for (const { sub, args, globalArgs } of parseGitSubcommands(command)) {
-    const commandBranch = globalArgs.length > 0 ? branchForGitArgs(globalArgs) : currentBranch;
+    /*
+     * **解析不出目标仓库时落回当前分支，不许落到"那就不是 main"。**
+     *
+     * `branchForGitArgs` 失败返回 `null`，而 `null !== PROTECTED_BRANCH` 会一路放行。
+     * 这条路以前只有调用方显式写 `-C` 才够得到，冷门到没人注意；把前导 `cd` 注入成 `-C`
+     * 之后，**每一个带 `cd` 的命令都走这条路**——独立评审实测把五种日常写法从拦截变成了
+     * 放行（见 `cdTarget` 上那段）。
+     *
+     * 落回当前分支等于恢复到"压根不认那个参数"的行为：拿不准时不放松，这是一道安全门禁
+     * 该有的方向。
+     */
+    const resolved = globalArgs.length > 0 ? branchForGitArgs(globalArgs) : currentBranch;
+    const commandBranch = resolved ?? currentBranch;
     if (sub === 'commit' && !args.includes('--dry-run')) {
       if (commandBranch === PROTECTED_BRANCH) {
         return `禁止在受保护分支 ${PROTECTED_BRANCH} 上直接 commit。请先切到 feature 分支（feat/* | fix/* | refactor/*）。`;
