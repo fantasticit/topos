@@ -297,4 +297,37 @@ describe('候选整理调度', () => {
     ]);
     dispose();
   });
+
+  it('持久调度器失败时只发结构化告警，不让失败越过轮次边界', async () => {
+    const target = await fixture();
+    const notices: string[] = [];
+    const dispose = attachMemoryOrganizer({
+      run: target.run,
+      repository: target.repository,
+      scheduler: {
+        schedule: async () => {
+          throw new Error('队列不可用');
+        },
+      },
+      onNotice: (notice) => void notices.push(notice.code),
+    });
+    await captureTurnStart(target, '请记住这项决定');
+    await target.session.log.append([
+      { type: 'user.message', text: '请记住这项决定' },
+      { type: 'assistant.message', text: '已经记录候选。', toolCalls: [] },
+    ]);
+
+    const completed: TurnStoppingPayload = {
+      runId: 'r1',
+      sessionId: 's1',
+      turnIndex: 0,
+      steps: 1,
+      outcome: 'completed',
+    };
+    await target.process.registry.events.run(AGENT_TURN_STOPPING, completed, async () => undefined);
+
+    expect(notices).toEqual(['topos.memory.organizer-schedule-failed']);
+    expect(await target.repository.list('workspace')).toEqual([CURRENT]);
+    dispose();
+  });
 });

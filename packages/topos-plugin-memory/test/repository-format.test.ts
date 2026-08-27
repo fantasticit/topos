@@ -44,6 +44,16 @@ class Docs {
   }
 }
 
+class VanishingDocs extends Docs {
+  override async read(key: DocKey): Promise<string | null> {
+    return key.endsWith('/vanished.json') ? null : super.read(key);
+  }
+
+  override async list(prefix = ''): Promise<readonly DocKey[]> {
+    return [...(await super.list(prefix)), `${prefix}/notes.txt`, `${prefix}/vanished.json`];
+  }
+}
+
 const KEY = 'memory/records/id-6d656d6f72792d31.json';
 const RECORD: MemoryRecord = {
   id: 'memory-1',
@@ -170,5 +180,40 @@ describe('规范活动头与历史', () => {
     docs.values.set('memory/manifest.json', manifestDocument(manifest));
 
     expect(await manifestOf(docs, 'memory')).toEqual(manifest);
+  });
+
+  it('扫描跳过非记录文件与读取期间消失的文档', async () => {
+    const docs = new VanishingDocs();
+    docs.values.set(recordKey('memory', RECORD.id), recordDocument(RECORD));
+
+    const scan = await scanMemoryRecords(docs, 'memory', 'workspace');
+
+    expect(scan).toEqual({ records: [RECORD], problems: [] });
+  });
+
+  it('扫描隔离作用域错位和重复活动头，不让旁路副本参与检索', async () => {
+    const docs = new Docs();
+    docs.values.set(recordKey('memory', RECORD.id), recordDocument(RECORD));
+    docs.values.set('memory/records/copied.json', recordDocument(RECORD));
+    const wrongScope = { ...RECORD, id: 'wrong-scope', scope: 'user' as const };
+    docs.values.set(recordKey('memory', wrongScope.id), recordDocument(wrongScope));
+
+    const scan = await scanMemoryRecords(docs, 'memory', 'workspace');
+
+    expect(scan.records).toEqual([RECORD]);
+    expect(scan.problems).toHaveLength(2);
+    expect(scan.problems.every((problem) => problem.code === 'corrupt-record')).toBe(true);
+  });
+
+  it('历史修订的标识、作用域或版本与路径不一致时拒绝读取', async () => {
+    const docs = new Docs();
+    docs.values.set(
+      historyKey('memory', RECORD.id, 2),
+      revisionDocument({ operation: 'update', record: RECORD, at: 11 }),
+    );
+
+    await expect(
+      readCanonicalHistory(docs, 'memory', 'workspace', RECORD.id),
+    ).rejects.toMatchObject({ code: 'corrupt-record' });
   });
 });

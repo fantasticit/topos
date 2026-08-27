@@ -132,6 +132,61 @@ describe('MemoryRepository 修订语义', () => {
       'workspaces/workspace-1/memory',
     ]);
   });
+
+  it('拒绝无效输入与重复标识，并明确返回不存在的更新和删除', async () => {
+    const docs = new MemoryDocs();
+    const repository = createMemoryRepository(options(docs));
+    const invalidInputs = [
+      { scope: 'session' as const, text: ' ' },
+      { id: ' ', scope: 'session' as const, text: '内容' },
+      { scope: 'session' as const, text: '内容', tags: [''] },
+      { scope: 'session' as const, text: '内容', extensions: { invalid: true } },
+    ];
+
+    for (const input of invalidInputs) {
+      await expect(repository.create(input)).rejects.toMatchObject({ code: 'invalid-input' });
+    }
+
+    await repository.create({ id: 'duplicate-session', scope: 'session', text: '内容' });
+    await expect(
+      repository.create({ id: 'duplicate-session', scope: 'session', text: '重复' }),
+    ).rejects.toMatchObject({ code: 'invalid-input' });
+    await repository.create({ id: 'duplicate-workspace', scope: 'workspace', text: '内容' });
+    await expect(
+      repository.create({ id: 'duplicate-workspace', scope: 'workspace', text: '重复' }),
+    ).rejects.toMatchObject({ code: 'invalid-input' });
+
+    await expect(
+      repository.update('workspace', 'missing', { expectedRevision: 1, text: '内容' }),
+    ).resolves.toBeNull();
+    await expect(repository.remove('workspace', 'missing', 1)).resolves.toBe(false);
+    await expect(repository.history('run', 'missing')).resolves.toEqual([]);
+  });
+
+  it('缺省标识可生成且临时作用域完整保留更新与删除审计链', async () => {
+    const repository = createMemoryRepository({
+      ...options(new MemoryDocs()),
+      newId: undefined,
+    });
+    const created = await repository.create({ scope: 'run', text: '临时内容' });
+    const updated = await repository.update('run', created.id, {
+      expectedRevision: 1,
+      text: '更新内容',
+    });
+    const removed = await repository.remove('run', created.id, updated?.revision ?? 0, undefined, {
+      provenance: { runId: 'run-1' },
+      extensions: { 'audit.reason': 'completed' },
+    });
+
+    expect(created.id).toMatch(/^mem-/u);
+    expect(removed).toBe(true);
+    expect(await repository.get?.('run', created.id)).toBeNull();
+    expect((await repository.history('run', created.id)).map((entry) => entry.operation)).toEqual([
+      'add',
+      'update',
+      'remove',
+    ]);
+  });
 });
 
 describe('唯一权威存储格式', () => {
