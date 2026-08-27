@@ -1,6 +1,71 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
+/**
+ * 随包分发的资产目录：内置提示词节的正文、内置技能与预制专家的整棵资产树。
+ *
+ * **它们不进本仓的加载链**——没有一行被 `import()`，改它们不会改变任何下游包里
+ * 本仓代码的行为，因此不走运行时反向依赖那条扩散（那条按 `import` 关系画）。
+ * 注意这**不等于说它们是纯数据**：`packages/topos-experts/assets/` 下有两百多个
+ * 可执行源文件，由**模型**经 `Bash` 跑起来（那笔明知的代价摊在 `topos-experts`
+ * 的 `src/index.ts` 上）。真正咬着资产内容的是 `ASSET_AUDIT_TESTS` 那几份用例，
+ * 它们隔着包边界读盘或逐字比对正文，靠下面那张表单独带出来。
+ *
+ * 这两个目录之外的 Markdown 一律按说明文档处理。
+ */
+const RUNTIME_ASSET_DIRECTORIES = ['prompts/', 'assets/'];
+/**
+ * 隔着包边界读别人**源码**的审计用例，按消费方登记。资产那条走下面的
+ * `ASSET_AUDIT_TESTS`，两张表在 `auditTestsByConsumer` 里合并成同一份定向清单。
+ */
+export const SOURCE_AUDIT_TESTS = new Map([
+  [
+    '@topos/app',
+    [
+      'test/tool-labels.test.ts',
+      'test/plugin-display-vocabulary.test.ts',
+      'test/kernel-plugin-registers-parity.test.ts',
+      'test/user-stop-reason-single-source.test.ts',
+      'test/vite-plugin-host.test.ts',
+    ],
+  ],
+  [
+    '@topos/core',
+    [
+      'test/session/model-visible.test.ts',
+      'test/package/command-tool-vocabulary.test.ts',
+      'test/package/windows-hide.test.ts',
+    ],
+  ],
+  ['@topos/doctor', ['test/package/single-sandbox-probe.test.ts']],
+  ['topos-desktop', ['test/brand-name.test.ts', 'test/page-credentials.test.ts']],
+]);
+/**
+ * 隔着包边界读别人资产的那几条真实消费关系，按**资产目录前缀**登记。
+ *
+ * 资产不扩散到运行时反向依赖，但这几条必须留着：它们全都**不报错**，漏跑的现象是
+ * 消费方那份用例红在 `main` 上——而本仓没有 CI 门禁，pre-push 是唯一那道闸。
+ */
+const ASSET_AUDIT_TESTS = new Map([
+  [
+    // 界面那张镜像表逐字比对 `profession` 与整份名单，命令行的 `expert` 系列点名 researcher。
+    'packages/topos-core/assets/experts/',
+    [
+      ['@topos/app', ['test/agent-identity.test.ts']],
+      ['@topos/cli', ['test/commands/asset.test.ts']],
+    ],
+  ],
+  [
+    // 内置技能的目录名就是 `skill list` 里的那一行。
+    'packages/topos-plugin-skill/assets/skills/',
+    [['@topos/cli', ['test/commands/skill.test.ts']]],
+  ],
+  [
+    // 预制专家的正文要走完六段才到模型，宿主那条用例咬着正文里的一句。
+    'packages/topos-experts/assets/',
+    [['@topos/host', ['test/prebuilt-expert-persona.test.ts']]],
+  ],
+]);
 const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);
 const INTENTIONAL_FULL_COVERAGE_FILES = new Set(['packages/topos-app/vitest.config.ts']);
@@ -67,9 +132,43 @@ export function targetedTestsForFile(file, workspace) {
   return [];
 }
 
-function isDocumentationFile(file, workspace) {
+/** 本次改到的资产，被别的包哪几份用例读着：消费方 → 该跑的定向用例。 */
+export function assetAuditTestsOf(files) {
+  const byConsumer = new Map();
+  for (const file of files.map(normalized)) {
+    for (const [prefix, consumers] of ASSET_AUDIT_TESTS) {
+      if (!file.startsWith(prefix)) {
+        continue;
+      }
+      for (const [consumer, tests] of consumers) {
+        const selected = byConsumer.get(consumer) ?? new Set();
+        for (const test of tests) {
+          selected.add(test);
+        }
+        byConsumer.set(consumer, selected);
+      }
+    }
+  }
+  return new Map([...byConsumer].map(([consumer, tests]) => [consumer, [...tests]]));
+}
+
+/** 包内的随包资产：改动只跑所属包与上面那张表带出的定向用例，不扩散到运行时反向依赖。 */
+export function isRuntimeAssetFile(file, workspace) {
   const relative = normalized(file).slice(workspace.directory.length + 1);
-  return relative === 'README.md';
+  return RUNTIME_ASSET_DIRECTORIES.some((directory) => relative.startsWith(directory));
+}
+
+/**
+ * 纯说明文档：不触发任何用例。
+ * 判据是「谁都不读它」——资产目录里的正文有用例守着，测试目录里的 Markdown 是夹具，
+ * 两者都不算文档。
+ */
+export function isDocumentationFile(file, workspace) {
+  const relative = normalized(file).slice(workspace.directory.length + 1);
+  if (!relative.endsWith('.md')) {
+    return false;
+  }
+  return !isTestFile(file, workspace) && !isRuntimeAssetFile(file, workspace);
 }
 
 function isWorkspaceManifest(file, workspace) {

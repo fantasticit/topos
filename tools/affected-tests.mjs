@@ -5,10 +5,14 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import {
+  assetAuditTestsOf,
+  isDocumentationFile,
+  isRuntimeAssetFile,
   isTestFile,
   longCoverageScopeProblem as findLongCoverageScopeProblem,
   normalized,
   ownerOf,
+  SOURCE_AUDIT_TESTS,
   targetedTestsForFile,
 } from './affected-test-scope.mjs';
 import {
@@ -37,28 +41,6 @@ const IMPLICIT_RUNTIME_DEPENDENCIES = new Map([
   ['topos-desktop', ['@topos/host']],
 ]);
 const PRODUCTION_BUILD_PACKAGES = new Set(['@topos/app']);
-const SOURCE_AUDIT_TESTS = new Map([
-  [
-    '@topos/app',
-    [
-      'test/tool-labels.test.ts',
-      'test/plugin-display-vocabulary.test.ts',
-      'test/kernel-plugin-registers-parity.test.ts',
-      'test/user-stop-reason-single-source.test.ts',
-      'test/vite-plugin-host.test.ts',
-    ],
-  ],
-  [
-    '@topos/core',
-    [
-      'test/session/model-visible.test.ts',
-      'test/package/command-tool-vocabulary.test.ts',
-      'test/package/windows-hide.test.ts',
-    ],
-  ],
-  ['@topos/doctor', ['test/package/single-sandbox-probe.test.ts']],
-  ['topos-desktop', ['test/brand-name.test.ts', 'test/page-credentials.test.ts']],
-]);
 const sorted = (values) => [...values].sort((left, right) => left.localeCompare(right));
 
 export {
@@ -68,13 +50,16 @@ export {
   withoutGitRepositoryEnvironment,
 };
 
-function isDocumentationFile(file, workspace) {
-  const relative = normalized(file).slice(workspace.directory.length + 1);
-  return relative === 'README.md';
-}
-
 function requiresFullSuite(file) {
   return FULL_SUITE_FILES.has(file);
+}
+
+/** 依赖图本身变了：无从推断影响面，所有工作区一律完整回归。 */
+function requiresEveryWorkspace(paths, workspaces) {
+  return paths.some(
+    (file) =>
+      requiresFullSuite(file) || (file.endsWith('/package.json') && !ownerOf(file, workspaces)),
+  );
 }
 
 function reverseDependentsOf(seedNames, workspaces) {
@@ -141,7 +126,7 @@ function sourceAuditDependentsOf(files, workspaces) {
 /** 计算需要跑整包回归的工作区；跨包源码扫描另行走定向审计。 */
 function fullTestWorkspaceNames(files, workspaces) {
   const paths = files.map(normalized);
-  if (paths.some(requiresFullSuite)) {
+  if (requiresEveryWorkspace(paths, workspaces)) {
     return sorted(workspaces.map(({ name }) => name));
   }
 
@@ -150,13 +135,7 @@ function fullTestWorkspaceNames(files, workspaces) {
   const targeted = new Set();
   for (const file of paths) {
     const owner = ownerOf(file, workspaces);
-    if (!owner) {
-      if (file.endsWith('/package.json')) {
-        return sorted(workspaces.map(({ name }) => name));
-      }
-      continue;
-    }
-    if (isDocumentationFile(file, owner)) {
+    if (!owner || isDocumentationFile(file, owner)) {
       continue;
     }
     if (targetedTestsForFile(file, owner).length > 0) {
@@ -164,7 +143,7 @@ function fullTestWorkspaceNames(files, workspaces) {
     } else {
       direct.add(owner.name);
     }
-    if (!isTestFile(file, owner)) {
+    if (!isTestFile(file, owner) && !isRuntimeAssetFile(file, owner)) {
       production.add(owner.name);
     }
   }
@@ -200,18 +179,68 @@ export function affectedWorkspaceNames(files, workspaces) {
   const fullTestAffected = fullTestWorkspaceNames(paths, workspaces);
   const targetedAffected = targetedWorkspaceNames(paths, workspaces);
   const sourceAuditAffected = sourceAuditDependentsOf(paths, workspaces);
-  return sorted(new Set([...fullTestAffected, ...targetedAffected, ...sourceAuditAffected]));
+  const assetAuditAffected = assetAuditTestsOf(paths).keys();
+  return sorted(
+    new Set([
+      ...fullTestAffected,
+      ...targetedAffected,
+      ...sourceAuditAffected,
+      ...assetAuditAffected,
+    ]),
+  );
 }
 
-/** 把有覆盖率棘轮的包与仅有普通测试的工具包分开。 */
-export function testPlansFor(names, workspaces) {
+/** 只因跨包读盘被带进来的包：源码审计与资产审计两张表合成一份定向清单。 */
+function auditTestsByConsumer(files, workspaces, names, fullTestAffected) {
+  const sourceAuditAffected = sourceAuditDependentsOf(files, workspaces);
+  const assetTests = assetAuditTestsOf(files);
+  const merged = new Map();
+  for (const name of names) {
+    const tests = new Set([
+      ...(sourceAuditAffected.has(name) ? (SOURCE_AUDIT_TESTS.get(name) ?? []) : []),
+      ...(assetTests.get(name) ?? []),
+    ]);
+    if (tests.size > 0 && !fullTestAffected.has(name)) {
+      merged.set(name, [...tests]);
+    }
+  }
+  return merged;
+}
+
+/**
+ * 覆盖率棘轮守的是各包自己源码的覆盖率数字，改 core 不会降低 cli 的那个数字。
+ * 所以只有**本次直接被改到**的包跑 `test:coverage`；只因反向依赖被带进来的包跑 `test`
+ * 就够了——要证伪的是"下游行为坏了"，不是"下游覆盖率掉了"。
+ */
+function coverageWorkspaceNames(files, workspaces) {
+  const paths = files.map(normalized);
+  if (requiresEveryWorkspace(paths, workspaces)) {
+    return workspaces.map(({ name }) => name);
+  }
+  const changed = new Set();
+  for (const file of paths) {
+    const owner = ownerOf(file, workspaces);
+    if (owner && !isDocumentationFile(file, owner)) {
+      changed.add(owner.name);
+    }
+  }
+  return [...changed];
+}
+
+/** 把跑覆盖率棘轮的包与只跑普通测试的包分开。 */
+export function testPlansFor(names, workspaces, coverageNames) {
   const selected = new Set(names);
+  const ratchet = new Set(coverageNames);
+  const runsCoverage = ({ name, scripts }) =>
+    scripts.includes('test:coverage') && (ratchet.has(name) || !scripts.includes('test'));
   const coverage = workspaces.filter(
-    ({ name, scripts }) => selected.has(name) && scripts.includes('test:coverage'),
+    (workspace) => selected.has(workspace.name) && runsCoverage(workspace),
   );
   const plain = workspaces.filter(
-    ({ name, scripts }) =>
-      selected.has(name) && !scripts.includes('test:coverage') && scripts.includes('test'),
+    (workspace) =>
+      selected.has(workspace.name) &&
+      !runsCoverage(workspace) &&
+      workspace.scripts.includes('test'),
   );
   return [
     ...(coverage.length > 0
@@ -293,12 +322,8 @@ function isPortablePackagingScope(files, workspaces, portableManifestOnly) {
 
 export function testPlansForChanges(files, names, workspaces, portableManifestOnly) {
   const fullTestAffected = new Set(fullTestWorkspaceNames(files, workspaces));
-  const sourceAuditAffected = sourceAuditDependentsOf(files, workspaces);
-  const auditOnly = names.filter(
-    (name) =>
-      sourceAuditAffected.has(name) && !fullTestAffected.has(name) && SOURCE_AUDIT_TESTS.has(name),
-  );
-  const auditOnlySet = new Set(auditOnly);
+  const auditTests = auditTestsByConsumer(files, workspaces, names, fullTestAffected);
+  const auditOnlySet = new Set(auditTests.keys());
   const targetedOnly = targetedWorkspaceNames(files, workspaces);
   const selected = new Set(
     names.filter(
@@ -313,14 +338,10 @@ export function testPlansForChanges(files, names, workspaces, portableManifestOn
   }
   return [
     ...productionBuildPlansForChanges(files, workspaces),
-    ...testPlansFor([...selected], workspaces),
+    ...testPlansFor([...selected], workspaces, coverageWorkspaceNames(files, workspaces)),
     ...(portable ? [{ script: 'test:portable', packages: ['topos-desktop'] }] : []),
     ...targetedTestPlansForChanges(files, workspaces, fullTestAffected),
-    ...auditOnly.map((name) => ({
-      script: 'test:audit',
-      packages: [name],
-      tests: [...SOURCE_AUDIT_TESTS.get(name)],
-    })),
+    ...[...auditTests].map(([name, tests]) => ({ script: 'test:audit', packages: [name], tests })),
   ];
 }
 
