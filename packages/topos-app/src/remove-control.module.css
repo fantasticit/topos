@@ -35,30 +35,40 @@
   }
 }
 
-/* 二合一设备的主指针可能是鼠标，但触屏仍没有 hover；检测到任意粗指针就保持入口可达。 */
-@media (any-pointer: coarse) {
+/* 纯触屏设备没有 hover，保留常显入口；带触屏的桌面设备仍按主鼠标的 hover 行为处理。 */
+@media (hover: none) and (pointer: coarse) {
   .trigger:global(.ant-btn) {
     opacity: 1;
     pointer-events: auto;
+    width: 44px;
+    height: 44px;
   }
+}
+
+:global(:root[data-input-pointer='coarse']) .trigger:global(.ant-btn) {
+  opacity: 1;
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
 }
 
 .confirm {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(300px, 70vw);
-  padding: 12px;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-control);
-  background: hsl(var(--card));
-  box-shadow: var(--shadow-lg);
+  width: min(300px, calc(100vw - 32px));
 }
 
 .message {
   font-size: var(--fs-xs);
   line-height: 1.55;
   color: hsl(var(--foreground) / 0.78);
+}
+
+.error {
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: hsl(var(--tone-rose));
 }
 
 .actions {

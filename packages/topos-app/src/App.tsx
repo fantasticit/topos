@@ -59,6 +59,7 @@ import { useDiagnostics } from './use-observability.js';
 import { useMemory } from './use-memory.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
+import { usePointerModality } from './use-pointer-modality.js';
 
 function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
@@ -97,6 +98,7 @@ function workTreeOf(trees: WorkTrees, sessionId: string | null): readonly WorkIt
 
 export function App(props: AppProps) {
   useWindowChrome();
+  usePointerModality();
   const [state, dispatch] = useReducer(reduceApp, props.initial ?? initialState());
   const [live, dispatchLive] = useReducer(reduceLive, emptyLive());
   const currentRef = useRef(state.currentSessionId);

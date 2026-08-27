@@ -17,7 +17,7 @@
  *     （宿主那边同一条裁决：要求摘要一致的话，刚被改过内容的包反而撤不掉，
  *     而那正是最该撤的情形）。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -85,6 +85,63 @@ describe('删除插件包', () => {
     );
 
     expect(onRemove).toHaveBeenCalledWith('broken');
+  });
+
+  it('删除执行期间保留确认状态，宿主完成后才收起', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    let complete: ((value: { wasLoaded: boolean; restartRequired: boolean }) => void) | undefined;
+    const pending = new Promise<{ wasLoaded: boolean; restartRequired: boolean }>((resolve) => {
+      complete = resolve;
+    });
+    render(<KernelPluginPane plugins={[BASE]} onRemove={() => pending} />);
+
+    await user.click(document.querySelector('[data-kernel-remove="acme"]') as HTMLElement);
+    await user.click(document.querySelector('[data-kernel-remove-confirm="acme"]') as HTMLElement);
+
+    expect(document.querySelector('[data-kernel-remove-card="acme"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-kernel-remove-card="acme"]')?.getAttribute('aria-busy'),
+    ).toBe('true');
+
+    complete?.({ wasLoaded: false, restartRequired: false });
+    await waitFor(() => {
+      expect(document.querySelector('[data-kernel-remove-card="acme"]')).toBeNull();
+    });
+  });
+
+  it('宿主未完成删除时保留确认，并提供可重试的错误反馈', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<KernelPluginPane plugins={[BASE]} onRemove={async () => undefined} />);
+
+    await user.click(document.querySelector('[data-kernel-remove="acme"]') as HTMLElement);
+    await user.click(document.querySelector('[data-kernel-remove-confirm="acme"]') as HTMLElement);
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-kernel-remove-error="acme"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-kernel-remove-card="acme"]')).not.toBeNull();
+  });
+
+  it('键盘打开删除确认后聚焦取消，按 Escape 返回删除入口', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(
+      <KernelPluginPane
+        plugins={[BASE]}
+        onRemove={async () => ({ wasLoaded: false, restartRequired: false })}
+      />,
+    );
+
+    const trigger = document.querySelector('[data-kernel-remove="acme"]') as HTMLElement;
+    trigger.focus();
+    await user.keyboard('{Enter}');
+
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-kernel-remove-cancel="acme"]'),
+    );
+    await user.keyboard('{Escape}');
+
+    expect(document.querySelector('[data-kernel-remove-card="acme"]')).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector('[data-kernel-remove="acme"]'));
   });
 });
 
