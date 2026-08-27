@@ -9,6 +9,19 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+
+  /*
+   * **一张卡最高能有多高。**
+   *
+   * 成员结论与黑板留言是同一份文字的两次落地，因此上限只有一个数，写在这里由两处引用
+   * ——各写一个字面量的那天，同一块板上两种卡会在不同高度截断，而那看起来像 bug 不像
+   * 设计。取 `vh` 而不是 `px`：这张卡住在对话流里，它该占屏幕的多少与窗口有多高有关，
+   * 与内容有多长无关。
+   *
+   * 42vh 的来历：一屏之内要放得下**两张**并排的成员卡加上它们上下的间距，且剩得下
+   * 半屏给对话本身——黑板是佐证，不是主角。
+   */
+  --board-card-max-height: 42vh;
 }
 
 /* 一组留言：抬头写"谁写的"，下面是他的结论。 */
@@ -31,7 +44,17 @@
   gap: 12px;
 }
 
+/*
+ * 留言卡：**立成列，且有高度上限**。
+ *
+ * 两条缺一不可。它此前连 flex 都不是，于是 `.content` 那条 `min-height: 0` 对它一点
+ * 意义都没有——`min-height: auto` 这个缺省只对 flex / grid 子项成立，普通块级子元素
+ * 压根不受它管。只加 `max-height` 而不立成列，正文照样把卡撑破。
+ */
 .entry {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--board-card-max-height);
   padding: 12px;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
@@ -44,9 +67,16 @@
   border-color: hsl(var(--tone) / 0.45);
 }
 
-/* 落款那一行：脸、名字、话题各自一块，不再是一串挤在一起的灰字。 */
+/*
+ * 落款那一行：脸、名字、话题各自一块，不再是一串挤在一起的灰字。
+ *
+ * **永不收缩。** 卡片有了高度上限之后，flex 会去找可以压扁的子项——而这一行正是
+ * 这张卡上最该一眼读到的东西（谁 / 用谁的本事 / 什么状态）。该让位的是下面那块正文，
+ * 它自己会滚；这一行让了位就等于把卡片的抬头滚出了屏幕。
+ */
 .meta {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
   margin: 0;
@@ -123,8 +153,16 @@
  * 结论共用一种字的话，一张跑砸的卡和一张干完的卡在视觉上没有分界，而这一句恰恰是整张
  * 卡上唯一必须被读到的内容。一块底加一条竖线把它拎出来；`pre-wrap` 是因为原因可能带
  * 换行（异常消息、叫停者写的几句话）。
+ *
+ * **不收缩，但它自己也有上限。** `flex-shrink: 0`：卡片有了高度上限之后 flex 会去找
+ * 可以压扁的子项，而这一句不许被下面那块正文挤没。而 `max-height`：原因是开集，一条
+ * 未捕获异常的堆栈能有几十行——一句"必须被读到"的话如果自己就占满整张卡，读到的也
+ * 只是堆栈的开头。两条一起才是"看得见且看得完"。
  */
 .reason {
+  flex-shrink: 0;
+  max-height: 8em;
+  overflow-y: auto;
   margin: 8px 0 0;
   padding: 6px 9px;
   border-left: 2px solid hsl(var(--foreground) / 0.2);
@@ -148,7 +186,19 @@
   background: hsl(var(--tone-rose) / 0.08);
 }
 
+/*
+ * 正文：**会变长的就是它，所以滚动条长在它身上**。
+ *
+ * 给整张卡加 `overflow-y` 也能不溢出，但那样 `.meta` 那一行会跟着滚走——一张要滚回
+ * 顶部才看得出是谁写的卡，和顶出屏幕没有区别。
+ *
+ * `min-height: 0` 不是装饰：flex 子项的缺省 `min-height: auto` 会让它拒绝收缩到内容
+ * 高度以下，于是 `.expert` / `.entry` 上那两条 `max-height` 一点约束力都没有，而屏幕上
+ * 毫无破绽——两处上限看起来都写着，卡照样撑破。
+ */
 .content {
+  min-height: 0;
+  overflow-y: auto;
   margin: 8px 0 0;
   font-size: var(--fs-sm);
   line-height: 1.6;
@@ -187,11 +237,21 @@
  * （`.flow`）落地之前"谁还在干活"的唯一记号；彩带来了之后它成了同一句话的第二个
  * 说法，而且**两条同时看得见**：彩带画在边框内沿（理由见 `.flow rect`），那条 2px
  * 画在外面——左侧于是叠出 4px 的两条带子，其余三边只有 3px，色相还不一样。
+ *
+ * ## 高度上限
+ *
+ * 用户实测：一份 PRD 级别的结论把这张卡撑到几屏高。卡片自己**不滚**——滚的是里面那块
+ * `.content`。理由见那一段：抬头与收场原因是这张卡上必须始终可见的两样，让整张卡滚
+ * 等于把它们也滚出去。
+ *
+ * 名册是 grid，行高由这一行里最高的那张卡决定，所以这条上限同时也是**整块板**的上限
+ * ——不必再给 `.roster` 或 `.board` 各写一条。
  */
 .expert {
   position: relative;
   display: flex;
   flex-direction: column;
+  max-height: var(--board-card-max-height);
   gap: 4px;
   padding: 10px 12px;
   border: 1px solid hsl(var(--border));
