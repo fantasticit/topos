@@ -28,6 +28,7 @@ import {
   createAppendLedger,
   landOrReadArtifactFile,
   landingSchemaProperties,
+  sourcePathSchemaProperty,
 } from './artifact-write.js';
 
 import { messageOf } from '@topos/core/tool-guard';
@@ -39,6 +40,7 @@ export const ARTIFACT_PUBLISH_TOOL_NAME = 'artifact_publish';
 const SCHEMA: ToolInputSchema = {
   properties: {
     ...landingSchemaProperties('交付物'),
+    ...sourcePathSchemaProperty(),
     description: { description: '这份交付物是什么，供人在资料库里辨认。', type: 'string' },
     labels: {
       description: '标签，供后续检索收窄范围。',
@@ -129,12 +131,15 @@ export function createArtifactPublishTool(options: ArtifactPublishToolOptions): 
   const appends = createAppendLedger();
   return {
     description:
-      '交付一份成果：给名字与内容，工具把它写进工作区的交付目录，同时存进工作区资料库。' +
-      '你不需要知道那个目录在哪——落点由运行时决定，回话会告诉你它最终在哪儿。' +
+      '交付一份成果：给名字，再告诉它内容从哪儿来，工具把内容写进工作区的交付目录、' +
+      '同时存进工作区资料库。你不需要知道那个目录在哪——落点由运行时决定，' +
+      '回话会告诉你它最终在哪儿。' +
+      '内容有三种来法：在你手上就用 contents；**已经是盘上一个文件就用 path**' +
+      '（命令跑出来的图表、上一步写下的稿子，不必读出来再发一遍）；' +
+      '一次说不完就分段——同一个 name 连着调用几次、每次带 append，' +
+      '最后再调用一次只给 name、不给 contents，那一次才交付出去。' +
       '产物是快照：发布之后原文件再改再删都不影响它，后续会话也能检索并取回。' +
-      '中间过程的东西请用 artifact_draft，别发到这里来。' +
-      '内容一次说不完就分段：同一个 name 连着调用几次、每次带 append，' +
-      '最后再调用一次只给 name、不给 contents，那一次才交付出去。',
+      '中间过程的东西请用 artifact_draft，别发到这里来。',
     inputSchema: SCHEMA,
     name: ARTIFACT_PUBLISH_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {

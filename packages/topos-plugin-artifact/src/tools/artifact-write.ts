@@ -30,7 +30,7 @@
  */
 import { ArtifactError, assertArtifactName } from '../artifact/types.js';
 
-import { guardWritePath, messageOf } from '@topos/core/tool-guard';
+import { guardConfinedReadPath, guardWritePath, messageOf } from '@topos/core/tool-guard';
 import type { ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
 import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
 
@@ -264,6 +264,97 @@ export async function landArtifactFile(
 }
 
 /**
+ * `artifact_publish` 那一格「内容从哪儿来」的入参说明。
+ *
+ * **单独在这里而不进 `landingSchemaProperties`**：草稿那件工具不要它。草稿的用途是
+ * 「模型自己写工作面」，"从一个已有文件建一份草稿"没有真实场景，多一格只会让模型多一个
+ * 要判断的东西。
+ */
+export function sourcePathSchemaProperty(): ToolInputSchema['properties'] {
+  return {
+    path: {
+      description:
+        '这份交付物的内容取自一个**已经存在**的工作区文件时，填它的路径' +
+        '（跑命令生成出来的图表、上一步写下的稿子、用户传上来的那一份）。' +
+        '与 contents 二选一：内容在你手上就用 contents，内容已经在盘上就用 path，' +
+        '不必先把文件读出来再发一遍。' +
+        '它只决定内容从哪儿来，交付物叫什么仍然由 name 定、落在哪儿仍由运行时定。',
+      type: 'string',
+    },
+  };
+}
+
+/**
+ * 从一个已经落盘的文件取内容。
+ *
+ * **读那一侧同样要过闸**（`guardConfinedReadPath`，与 `@topos/plugin-image-understanding`
+ * 读图那条路同一个函数）：只守写那一侧的话，`path` 就成了一条把工作区之外的文件读进
+ * 资料库的路——而资料库会被检索、被取回、被展示给用户。
+ */
+async function contentFromPath(
+  context: ToolContext,
+  requested: string,
+): Promise<{ readonly content: Uint8Array } | { readonly result: ToolResult }> {
+  const guarded = guardConfinedReadPath(context, requested);
+  if (guarded.kind === 'rejected') {
+    return { result: guarded.result };
+  }
+  if (!(await context.fs.exists(guarded.path))) {
+    return {
+      result: toolFailure(
+        'read-failed',
+        `path 指向的 ${requested} 不存在，没有内容可以交付。` +
+          '先确认那个文件真的写出来了，或者改用 contents 直接把内容给上。',
+      ),
+    };
+  }
+  try {
+    return { content: await context.fs.readBytes(guarded.path) };
+  } catch (error) {
+    return { result: toolFailure('read-failed', `读取 ${requested} 失败：${messageOf(error)}`) };
+  }
+}
+
+/**
+ * 把一个**已经落盘的文件**交付出去：读它的内容，写进交付目录里那个由 `name` 决定的落点。
+ *
+ * **仍然要走 `resolveArtifactTarget`**：来源在哪儿与落点在哪儿是两件事，落点这一半的规矩
+ * （名字不是路径、两道闸）一个字都没变。
+ *
+ * 源与目标是同一个文件时（`Bash` 直接生成到交付目录里，最常见的形态），这是一次幂等的
+ * 回写——**内容是先读进内存再写的**，不会把它清空。
+ */
+async function landSourceFile(
+  context: ToolContext,
+  dir: string,
+  input: unknown,
+  source: string,
+): Promise<LandingOutcome> {
+  const taken = await contentFromPath(context, source);
+  if ('result' in taken) {
+    return { kind: 'rejected', result: taken.result };
+  }
+  const resolved = resolveArtifactTarget(context, dir, input);
+  if (resolved.kind === 'rejected') {
+    return { kind: 'rejected', result: resolved.result };
+  }
+  const target = resolved.target;
+  try {
+    await context.fs.writeBytes(target.path, taken.content);
+  } catch (error) {
+    return {
+      kind: 'rejected',
+      result: toolFailure('write-failed', `写入失败：${messageOf(error)}`),
+    };
+  }
+  context.ledger.markRead(target.path);
+  return {
+    kind: 'landed',
+    file: { ...target, content: taken.content, written: taken.content.byteLength, appended: false },
+  };
+}
+
+/**
  * **给了内容就写，只给名字就读回**——`artifact_publish` 那两条路合成的一个入口。
  *
  * 只给名字的意思是「这份东西已经写完了（多半是分几段 `append` 写的），交付它」。
@@ -301,6 +392,38 @@ export async function landOrReadArtifactFile(
           '这不会被当成「这份已经写完了」，请把内容按字符串重新给一次。',
       ),
     };
+  }
+  /*
+   * **三条来源互斥，撞了就说出来。**
+   *
+   * `contents`（内容在这儿）/ `path`（内容在那个文件里）/ 都不给（分段写完了，收尾）。
+   * 同时给两条不是"更明确"，是两个互相矛盾的指令——静默挑一条执行的后果是模型以为交付
+   * 的是这个、实际交付的是那个，而没有任何一处会报错。
+   */
+  const source = stringField(input, 'path');
+  if (source !== undefined && raw !== undefined) {
+    return {
+      kind: 'rejected',
+      result: toolFailure(
+        'invalid-input',
+        'contents 与 path 只能给一个：内容在你手上就用 contents，已经在盘上就用 path。' +
+          '两个都给了，没法知道该以哪一份为准，本次没有落盘、也没有交付任何东西。',
+      ),
+    };
+  }
+  if (source !== undefined && fieldOf(input, 'append') === true) {
+    return {
+      kind: 'rejected',
+      result: toolFailure(
+        'invalid-input',
+        'path 与 append 不能一起给：append 是把这一段接在同名那份后面，而 path 说的是' +
+          '整份内容已经在那个文件里。要分段写就用 contents 一段一段给；' +
+          '要交付一个现成的文件就只给 path。',
+      ),
+    };
+  }
+  if (source !== undefined) {
+    return landSourceFile(context, dir, input, source);
   }
   if (raw !== undefined) {
     return landArtifactFile(context, dir, input, ledger);
