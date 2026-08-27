@@ -168,6 +168,21 @@ export interface AutomationStore {
   claimRun(input: AutomationRunInput): Promise<AutomationRunRecord | null>;
   listRuns(taskId: string): Promise<readonly AutomationRunRecord[]>;
   /**
+   * 这个任务留下过**几条**运行记录。
+   *
+   * **不是 `listRuns().length`**：那要把每条记录读上来再解析一遍，而调用方（导出
+   * 诊断信息前那张让用户挑的清单）只要一个数。一条每五分钟跑一次、跑了一年的任务是
+   * 十万条记录——为了在清单上显示「十万次」把它们解析一遍，是在用户表达任何兴趣
+   * 之前先付掉全部代价。走 `EventStore.lastSeq`：序号由存储层连续分配，最大序号就是
+   * 条数，空流是 0。
+   *
+   * **它不解析记录，因此一条坏记录不会让它抛。** 这与 `listRuns` 的 fail-closed 不
+   * 冲突：这个方法回答的是"有几条"，不是"它们是什么"。清单上那个数偏乐观（坏的也
+   * 数进去了）远好过整张清单因为一条坏记录打不开，而真要去读它们的是导出那一步，
+   * 那里本来就会把读不出来的如实写进包里。
+   */
+  countRuns(taskId: string): Promise<number>;
+  /**
    * 这个任务的这个窗口**跑过没有**。
    *
    * 语义是"已被处置过"而非"成功过"：`skipped` 同样占位，否则"错过的窗口跳过、
@@ -340,7 +355,10 @@ function createTaskFacet(
 }
 
 /** 运行记录那一面（`EventStore`），连同幂等键的查与认领。 */
-type RunFacet = Pick<AutomationStore, 'appendRun' | 'claimRun' | 'listRuns' | 'hasRun'>;
+type RunFacet = Pick<
+  AutomationStore,
+  'appendRun' | 'claimRun' | 'listRuns' | 'countRuns' | 'hasRun'
+>;
 
 function createRunFacet(
   runs: EventStore<AutomationRunRecord>,
@@ -418,6 +436,11 @@ function createRunFacet(
         out.push(record);
       }
       return out;
+    },
+
+    countRuns(taskId: string): Promise<number> {
+      // 标识仍然过一遍校验：拼错的标识该当场说清楚，不该悄悄回一个 0。
+      return runs.lastSeq(assertId(taskId, invalidTask(String(taskId))));
     },
 
     hasRun(taskId: string, windowKey: string): Promise<boolean> {

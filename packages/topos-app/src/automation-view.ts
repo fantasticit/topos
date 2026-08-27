@@ -109,19 +109,6 @@ export interface AutomationRunView {
   readonly detail?: string | undefined;
 }
 
-/**
- * 一次导出诊断信息的回执。
- *
- * `path` 是**宿主给的落点**，界面原样显示、不自己拼；两个计数摆在旁边，让用户
- * （以及收到这份文件的人）一眼看出这份包里到底有没有东西——一份"0 条任务"的包
- * 与一份导错了位置的包，现象上完全一样。
- */
-export interface AutomationExportView {
-  readonly path: string;
-  readonly taskCount: number;
-  readonly runCount: number;
-}
-
 export interface AutomationSnapshot {
   readonly service: AutomationService;
   readonly tasks: readonly AutomationTaskView[];

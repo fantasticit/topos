@@ -45,6 +45,54 @@ export function automationSessionIdOf(taskId: string, windowStartEpochMs: number
   return `${AUTOMATION_SESSION_PREFIX}-${taskId}-${windowStartEpochMs}`;
 }
 
+/** 一条会话是**哪条定时任务的哪一次触发**。 */
+export interface AutomationSessionRef {
+  readonly taskId: string;
+  readonly windowStartEpochMs: number;
+}
+
+/**
+ * 上面那个的**反解**：一条会话标识是不是某次触发开出来的，是的话它是哪一次。
+ *
+ * ## 谁要它，为什么必须摆在这里
+ *
+ * 导出诊断信息要拿它做两件事：给清单里的会话标上"由哪条定时任务触发"，以及在用户
+ * 勾中一条定时任务时把它每一次运行的会话一并带走。两件都得认得出这个格式，而格式
+ * **只在这个文件里定义一次**——抄一份到别处的下场是改格式那天两端悄悄不认，
+ * 症状只是"导出的包里少了会话"，没有任何东西会报错。
+ *
+ * ## 为什么从右边切一刀，而不是从左边数第二段
+ *
+ * `taskId` 里允许有 `-`（`task-doc.ts` 的 `assertId` 放行字母数字与 `. _ -`），
+ * 从左边切会把 `daily-report` 切成 `daily`。而末段是这个模块自己拼上去的纯数字，
+ * 从右边那一刀永远切得准：真正的歧义要求 `taskId` 自己以 `-<纯数字>` 结尾**且**
+ * 剩下那截仍是合法标识——`auto-my-1-100` 只能读成 (`my-1`, 100)，因为另一种读法
+ * 会让窗口起点变成 `1-100`，那不是数字。
+ *
+ * ## 认不出来即 `undefined`
+ *
+ * 用户完全可以手工开一条就叫 `auto-x-1` 的会话（`SESSION_ID` 放行）。把它当成一次
+ * 触发的后果是清单上凭空多出一行「由定时任务 x 触发」，指向一条根本不存在的任务。
+ * 因此这个函数只回答"格式对得上吗"，**对不对得上一条真任务由调用方去核**。
+ */
+export function automationRefOfSessionId(sessionId: string): AutomationSessionRef | undefined {
+  const head = `${AUTOMATION_SESSION_PREFIX}-`;
+  if (!sessionId.startsWith(head)) {
+    return undefined;
+  }
+  const rest = sessionId.slice(head.length);
+  const cut = rest.lastIndexOf('-');
+  // 切不出两截即中间那段任务标识是空的，不是一次触发。
+  if (cut <= 0) {
+    return undefined;
+  }
+  const tail = rest.slice(cut + 1);
+  if (!/^\d+$/.test(tail)) {
+    return undefined;
+  }
+  return { taskId: rest.slice(0, cut), windowStartEpochMs: Number(tail) };
+}
+
 /**
  * 没绑工作区时抛的那一条。
  *

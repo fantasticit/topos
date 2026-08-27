@@ -7,7 +7,8 @@
  *
  * 代价就是这个文件：**读日志、遍历工作区是宿主的活**。
  */
-import { listSessionIds, listWorkspaceIds, openSessionLog } from '@topos/core';
+import { listSessionEntries, listWorkspaceIds, openSessionLog } from '@topos/core';
+import type { SessionEntry } from '@topos/core';
 /*
  * 两种派生会话的**标识格式与它的反向判定**，各自从拥有它的那个包引。
  *
@@ -21,6 +22,21 @@ import { isMemberSessionId, memberSessionIdOf } from '@topos/plugin-team';
 import type { ChildSessionLog, SessionRecords } from '@topos/core/observability';
 
 import type { ToposHost } from './host.js';
+
+/**
+ * 一个工作区里盘上留下的全部会话（含子代理与成员那些派生的），**每条带着它是什么
+ * 时候开的**。
+ *
+ * 与 {@link WorkspaceSessions} 的分工是"多带一位"：那一份只有标识，够统计遍历用；
+ * 这一份多带 `createdAt`，因为**要摆给用户挑的清单必须排得出顺序**——会话标识是随机
+ * uuid，字典序与时间毫无关系，用户照着第一条去找"刚才那次"会找到半年前的那一条。
+ */
+export interface WorkspaceSessionEntries {
+  readonly workspaceId: string;
+  readonly entries: readonly SessionEntry[];
+  /** 语义与 {@link WorkspaceSessions.unreadable} 一字不差。 */
+  readonly unreadable: boolean;
+}
 
 /** 一个工作区里盘上留下的全部会话（含子代理与成员那些派生的）。 */
 export interface WorkspaceSessions {
@@ -61,22 +77,86 @@ export function isDerivedSessionId(sessionId: string): boolean {
  * 把「读不到」和「里面是空的」当成同一件事，而它拿到的永远是偏小的那个数字。
  */
 export async function listAllSessions(host: ToposHost): Promise<readonly WorkspaceSessions[]> {
+  return (await listAllSessionEntries(host)).map((group) => ({
+    workspaceId: group.workspaceId,
+    sessionIds: group.entries.map((entry) => entry.sessionId),
+    unreadable: group.unreadable,
+  }));
+}
+
+/**
+ * 同上，但**每条会话带着它是什么时候开的**。
+ *
+ * `listAllSessions` 现在是它的一层薄壳，不是另一条遍历：两份各自 `try/catch` 的话，
+ * "工作区打不开算不算一条"这个判断就有两个版本，而它们漂开时症状只是某个数字偏小。
+ *
+ * `listSessionEntries` 比 `listSessionIds` 多的那一次 `stat` 是本来就要付的——
+ * 后者的实现就是前者再 `map` 一次（`composition/workspace.ts`）。
+ */
+export async function listAllSessionEntries(
+  host: ToposHost,
+): Promise<readonly WorkspaceSessionEntries[]> {
   const workspaceIds = await listWorkspaceIds(host.process, host.userId);
-  const groups: WorkspaceSessions[] = [];
+  const groups: WorkspaceSessionEntries[] = [];
   for (const workspaceId of workspaceIds) {
     try {
       const workspace = await host.workspaceOf(workspaceId);
       groups.push({
         workspaceId,
-        sessionIds: await listSessionIds(workspace),
+        entries: await listSessionEntries(workspace),
         unreadable: false,
       });
     } catch {
-      groups.push({ workspaceId, sessionIds: [], unreadable: true });
+      groups.push({ workspaceId, entries: [], unreadable: true });
     }
   }
   return groups;
 }
+
+/**
+ * 这条会话里**第一句用户说的话**，取不到即 `undefined`。
+ *
+ * ## 为什么它值得单独一个函数
+ *
+ * 会话标识是随机 uuid，`HostSession` 上没有标题这个字段。要摆一张让用户挑的清单，
+ * 唯一认得出"哪条是哪条"的东西就是第一句话。
+ *
+ * ## 为什么不走 `records()`
+ *
+ * `records()` 会把整份日志读上来。一台跑了半年的机器上那是几十份日志、几百 MB，
+ * 而这里只要**第一句**——`SessionLog.read()` 交的是 `AsyncIterable`，找到就 `break`，
+ * 代价与日志长度无关。`ReplayCenter` 当初拒绝的是"为凑标题把每条都回放一遍"，
+ * 提前收手让这件事重新变得便宜。
+ *
+ * ## 为什么截断
+ *
+ * 用户可以粘一整篇文档进去当第一句。整句原样送出去，一张几十行的清单能把一次
+ * RPC 撑到几 MB——而清单上那一行本来就只显示得下一小截。截到 {@link TITLE_LIMIT}
+ * 个字符，**不补省略号**：那是显示层的事，多一个字符会让"这句话本身以点结尾"和
+ * "被我们截过"分不开。
+ */
+export async function firstUserTextOf(
+  host: ToposHost,
+  workspaceId: string,
+  sessionId: string,
+): Promise<string | undefined> {
+  try {
+    const workspace = await host.workspaceOf(workspaceId);
+    for await (const stored of openSessionLog({ store: workspace.events, sessionId }).read()) {
+      const event = stored.value;
+      if (event.type === 'user.message' && event.text !== '') {
+        return event.text.slice(0, TITLE_LIMIT);
+      }
+    }
+  } catch {
+    // 读不出来就没有标题。**这一格缺席不该让整张清单塌掉**——用户仍然按标识挑得动。
+    return undefined;
+  }
+  return undefined;
+}
+
+/** 清单上那一截摘要最多留多少个字符。理由见 {@link firstUserTextOf}。 */
+const TITLE_LIMIT = 200;
 
 /**
  * 读一份会话日志，**读不出来就抛**。

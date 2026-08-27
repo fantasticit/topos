@@ -16,7 +16,11 @@ import { MemoryCenter } from './MemoryCenter.js';
 import { ComposerSettings } from './ComposerSettings.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import type { MemoryPort } from './use-memory.js';
-import type { AutomationExportView } from './automation-view.js';
+import type {
+  DiagnosticsExportView,
+  DiagnosticsSelectionView,
+  DiagnosticsTargetsView,
+} from './diagnostics-view.js';
 import type { McpPort } from './use-mcp.js';
 import { McpCenter } from './McpCenter.js';
 import type { DoctorReport, StatsOverview } from './observability-commands.js';
@@ -36,21 +40,33 @@ type SettingsPane =
  */
 function optionalDiagnostics(props: {
   readonly onReplaySession?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
-  readonly onExportAutomation?: (() => Promise<AutomationExportView>) | undefined;
-  readonly onRevealAutomationExport?: (() => Promise<void>) | undefined;
+  readonly onLoadDiagnosticsTargets?: (() => Promise<DiagnosticsTargetsView>) | undefined;
+  readonly onExportDiagnostics?:
+    ((selection: DiagnosticsSelectionView) => Promise<DiagnosticsExportView>) | undefined;
+  readonly onRevealDiagnosticsExport?: (() => Promise<void>) | undefined;
 }): {
   onReplay?: (query: { sessionId: string }) => Promise<SessionReplay>;
-  onExportAutomation?: () => Promise<AutomationExportView>;
-  onRevealAutomationExport?: () => Promise<void>;
+  onLoadDiagnosticsTargets?: () => Promise<DiagnosticsTargetsView>;
+  onExportDiagnostics?: (selection: DiagnosticsSelectionView) => Promise<DiagnosticsExportView>;
+  onRevealDiagnosticsExport?: () => Promise<void>;
 } {
+  /*
+   * **导出那一段要两个口子齐了才摆**：只有导出而列不出清单的话，用户点开的是一个
+   * 永远转圈的弹窗——比没有那颗钮糟得多。
+   */
+  const exportable =
+    props.onLoadDiagnosticsTargets !== undefined && props.onExportDiagnostics !== undefined;
   return {
     ...(props.onReplaySession === undefined ? {} : { onReplay: props.onReplaySession }),
-    ...(props.onExportAutomation === undefined
+    ...(exportable
+      ? {
+          onLoadDiagnosticsTargets: props.onLoadDiagnosticsTargets,
+          onExportDiagnostics: props.onExportDiagnostics,
+        }
+      : {}),
+    ...(props.onRevealDiagnosticsExport === undefined
       ? {}
-      : { onExportAutomation: props.onExportAutomation }),
-    ...(props.onRevealAutomationExport === undefined
-      ? {}
-      : { onRevealAutomationExport: props.onRevealAutomationExport }),
+      : { onRevealDiagnosticsExport: props.onRevealDiagnosticsExport }),
   };
 }
 
@@ -143,10 +159,13 @@ export function AppSettings(props: {
   onReplaySession?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
   /** 回放那一段挑得出来的会话，按宿主给的顺序。 */
   replaySessions?: readonly ReplaySessionRef[] | undefined;
-  /** 导出定时任务的诊断信息。**不给就不摆诊断页那第五段**，与上一条同规矩。 */
-  onExportAutomation?: (() => Promise<AutomationExportView>) | undefined;
+  /** 列出可导出的定时任务与对话。**与下一条要齐了才摆第五段**。 */
+  onLoadDiagnosticsTargets?: (() => Promise<DiagnosticsTargetsView>) | undefined;
+  /** 导出挑中的那些。**不给就不摆诊断页那第五段**，与回放那一条同规矩。 */
+  onExportDiagnostics?:
+    ((selection: DiagnosticsSelectionView) => Promise<DiagnosticsExportView>) | undefined;
   /** 打开那份文件所在的位置。不给即只摆路径，不摆那颗钮。 */
-  onRevealAutomationExport?: (() => Promise<void>) | undefined;
+  onRevealDiagnosticsExport?: (() => Promise<void>) | undefined;
   /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
   memory?: MemoryPort | undefined;
   /** 用户级 MCP 配置。没连上宿主时不给，避免摆一个无法保存的表单。 */
