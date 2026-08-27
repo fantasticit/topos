@@ -23,12 +23,12 @@ import nav from './nav-item.module.css';
 import styles from './app-settings.module.css';
 
 type SettingsPane =
-  'appearance' | 'composer' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
+  'appearance' | 'shortcuts' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
 
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   appearance: '外观',
-  composer: '输入',
+  shortcuts: '快捷键',
   model: '模型',
   user: '称呼',
   profile: '资料',
@@ -36,18 +36,18 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   memory: '记忆',
 };
 
-function composerPaneOf(
+function shortcutPaneOf(
   onSave: ((shortcut: ComposerSendShortcut) => void) | undefined,
 ): readonly SettingsPane[] {
-  return onSave === undefined ? [] : ['composer'];
+  return onSave === undefined ? [] : ['shortcuts'];
 }
 
-function ComposerPane(props: {
+function ShortcutPane(props: {
   pane: SettingsPane;
   shortcut: ComposerSendShortcut;
   onSave?: ((shortcut: ComposerSendShortcut) => void) | undefined;
 }) {
-  if (props.pane !== 'composer' || props.onSave === undefined) {
+  if (props.pane !== 'shortcuts' || props.onSave === undefined) {
     return null;
   }
   return <ComposerSettings shortcut={props.shortcut} onChange={props.onSave} />;
@@ -100,7 +100,7 @@ export function AppSettings(props: {
    */
   const panes: readonly SettingsPane[] = [
     'appearance',
-    ...composerPaneOf(props.onSaveComposerSendShortcut),
+    ...shortcutPaneOf(props.onSaveComposerSendShortcut),
     'model',
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
@@ -174,7 +174,7 @@ export function AppSettings(props: {
                 {...(props.onSaveModel === undefined ? {} : { onSaveModel: props.onSaveModel })}
               />
             ) : null}
-            <ComposerPane
+            <ShortcutPane
               pane={pane}
               shortcut={props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT}
               onSave={props.onSaveComposerSendShortcut}
