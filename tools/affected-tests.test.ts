@@ -12,6 +12,7 @@ import {
   parsePushUpdates,
   pnpmArgsForPlan,
   pushContextProblem,
+  withoutGitRepositoryEnvironment,
   runAffectedTestsForPush,
   testPlansFor,
   testPlansForChanges,
@@ -19,7 +20,11 @@ import {
 } from './affected-tests.mjs';
 
 function runGit(directory: string, ...args: string[]): string {
-  return execFileSync('git', args, { cwd: directory, encoding: 'utf8' }).trim();
+  return execFileSync('git', args, {
+    cwd: directory,
+    encoding: 'utf8',
+    env: withoutGitRepositoryEnvironment(process.env),
+  }).trim();
 }
 
 const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -201,6 +206,272 @@ describe('推送涉及的测试范围', () => {
     ]);
   });
 
+  test('删除控件变化只运行三份删除行为用例，不跑界面整包覆盖率', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'packages/topos-app/src/KernelPluginRemove.tsx',
+      'packages/topos-app/src/kernel-plugin-pane.module.css',
+      'packages/topos-app/src/remove-control.module.css',
+    ];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/app'],
+      tests: [
+        'test/asset-remove.test.tsx',
+        'test/kernel-plugin-revoke.test.tsx',
+        'test/summon-catalog-pane.test.tsx',
+      ],
+    });
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
+      ]),
+    );
+  });
+
+  test('未登记的测试文件保留所属包测试脚本契约', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-desktop/test/sidecar-bundle.test.ts'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      { script: 'test:coverage', packages: ['topos-desktop'] },
+    ]);
+  });
+
+  test('删除未登记的测试文件时回退所属包脚本，不执行不存在的路径', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/test/removed.test.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      { script: 'test:coverage', packages: ['@topos/app'] },
+    ]);
+  });
+
+  test('删除显式登记的测试文件时也回退所属包脚本', () => {
+    const missingRoot = mkdtempSync(path.join(tmpdir(), 'topos-missing-targeted-test-'));
+    try {
+      const actual = repositoryWorkspaces().map((workspace) =>
+        workspace.name === '@topos/tools'
+          ? { ...workspace, absoluteDirectory: missingRoot }
+          : workspace,
+      );
+      const files = ['tools/affected-tests.test.ts'];
+      const affected = affectedWorkspaceNames(files, actual);
+
+      expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+        { script: 'test', packages: ['@topos/tools'] },
+      ]);
+    } finally {
+      rmSync(missingRoot, { recursive: true, force: true });
+    }
+  });
+
+  test('包根目录的测试文件也不会扩散到运行时反向依赖', () => {
+    const withToolsConsumer = workspaces.map((workspace) =>
+      workspace.name === '@topos/host'
+        ? { ...workspace, runtimeDependencies: [...workspace.runtimeDependencies, '@topos/tools'] }
+        : workspace,
+    );
+
+    expect(affectedWorkspaceNames(['tools/affected-tests.test.ts'], withToolsConsumer)).toEqual([
+      '@topos/tools',
+    ]);
+  });
+
+  test('受影响测试选择器只运行自己的行为用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'tools/affected-push-git.mjs',
+      'tools/affected-tests.d.mts',
+      'tools/affected-tests.mjs',
+      'tools/affected-tests.test.ts',
+    ];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      {
+        script: 'test:files',
+        packages: ['@topos/tools'],
+        tests: ['affected-tests.test.ts'],
+      },
+    ]);
+  });
+
+  test('专项文件与未登记配置同时变化时回退到所属包全量', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'packages/topos-app/src/KernelPluginRemove.tsx',
+      'packages/topos-app/vitest.config.ts',
+    ];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({ script: 'test:coverage', packages: ['@topos/app'] });
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:files', packages: ['@topos/app'] }),
+      ]),
+    );
+  });
+
+  test('精确测试计划转换成包内 Vitest 文件参数', () => {
+    expect(
+      pnpmArgsForPlan({
+        script: 'test:files',
+        packages: ['@topos/app'],
+        tests: ['test/kernel-plugin-revoke.test.tsx'],
+      }),
+    ).toEqual([
+      '--filter',
+      '@topos/app',
+      'exec',
+      'vitest',
+      'run',
+      'test/kernel-plugin-revoke.test.tsx',
+    ]);
+  });
+
+  test('仅因跨包源码扫描被带入的包只运行对应审计，不误跑整包平台用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/App.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/core'],
+      tests: [
+        'test/session/model-visible.test.ts',
+        'test/package/command-tool-vocabulary.test.ts',
+        'test/package/windows-hide.test.ts',
+      ],
+    });
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/doctor'],
+      tests: ['test/package/single-sandbox-probe.test.ts'],
+    });
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:coverage', packages: ['@topos/core'] }),
+    );
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:coverage', packages: ['@topos/doctor'] }),
+    );
+  });
+
+  test('源码审计计划转换成包内的精确 Vitest 文件参数', () => {
+    expect(
+      pnpmArgsForPlan({
+        script: 'test:audit',
+        packages: ['@topos/doctor'],
+        tests: ['test/package/single-sandbox-probe.test.ts'],
+      }),
+    ).toEqual([
+      '--filter',
+      '@topos/doctor',
+      'exec',
+      'vitest',
+      'run',
+      'test/package/single-sandbox-probe.test.ts',
+    ]);
+  });
+
+  test('生产构建计划转换成应用包自己的 build 命令', () => {
+    expect(pnpmArgsForPlan({ script: 'build', packages: ['@topos/app'] })).toEqual([
+      '--recursive',
+      '--filter',
+      '@topos/app',
+      'run',
+      'build',
+    ]);
+  });
+
+  test('界面产线源码变化会运行应用自身的生产构建', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/App.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(testPlansForChanges(files, affected, actual, true)).toContainEqual({
+      script: 'build',
+      packages: ['@topos/app'],
+    });
+  });
+
+  test.each([
+    'packages/topos-app/src/brand.ts',
+    'packages/topos-app/src/host-endpoint.ts',
+    'packages/topos-app/vite-plugin-host.ts',
+  ])('界面源码变化会运行桌面的两份跨包契约审计：%s', (file) => {
+    const actual = repositoryWorkspaces();
+    const affected = affectedWorkspaceNames([file], actual);
+
+    expect(testPlansForChanges([file], affected, actual, true)).toContainEqual({
+      script: 'test:audit',
+      packages: ['topos-desktop'],
+      tests: ['test/brand-name.test.ts', 'test/page-credentials.test.ts'],
+    });
+  });
+
+  test('界面包也只为宿主源码变化运行自己的跨包审计', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-host/src/session-table.ts'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/app'],
+      tests: [
+        'test/tool-labels.test.ts',
+        'test/plugin-display-vocabulary.test.ts',
+        'test/kernel-plugin-registers-parity.test.ts',
+        'test/user-stop-reason-single-source.test.ts',
+        'test/vite-plugin-host.test.ts',
+      ],
+    });
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
+    );
+  });
+
+  test('运行时反向依赖与源码审计重叠时仍优先运行完整测试', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-core/src/session/types.ts'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(
+      plans.some((plan) => plan.script === 'test:coverage' && plan.packages.includes('@topos/app')),
+    ).toBe(true);
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:audit', packages: ['@topos/app'] }),
+    );
+  });
+
+  test('专项包同时是其他产线包的反向依赖时仍运行完整测试', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'packages/topos-core/src/session/types.ts',
+      'packages/topos-app/src/KernelPluginRemove.tsx',
+    ];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(
+      plans.some((plan) => plan.script === 'test:coverage' && plan.packages.includes('@topos/app')),
+    ).toBe(true);
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:files', packages: ['@topos/app'] }),
+      ]),
+    );
+  });
+
   test('产线包变化会运行通过开发依赖导入它的跨包集成测试', () => {
     const actual = repositoryWorkspaces();
 
@@ -226,9 +497,22 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  test('界面源码变化会运行桌面打包测试', () => {
+  test('界面源码变化不会扩散到桌面原生与 sidecar 完整回归', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/src/App.tsx'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:coverage', packages: ['topos-desktop'] }),
+      ]),
+    );
+  });
+
+  test('host 源码变化仍会运行桌面 sidecar 打包测试', () => {
     expect(
-      affectedWorkspaceNames(['packages/topos-app/src/App.tsx'], repositoryWorkspaces()),
+      affectedWorkspaceNames(['packages/topos-host/src/session-table.ts'], repositoryWorkspaces()),
     ).toContain('topos-desktop');
   });
 
@@ -311,7 +595,7 @@ describe('推送涉及的测试范围', () => {
     ).toEqual([{ script: 'test:coverage', packages: ['topos-desktop'] }]);
   });
 
-  test('免安装脚本与界面源码同时变化时保留桌面完整回归', () => {
+  test('免安装脚本与界面源码同时变化时仍只运行桌面免安装专项', () => {
     const actual = repositoryWorkspaces();
     const files = [
       'packages/topos-desktop/scripts/portable-package.mjs',
@@ -320,12 +604,12 @@ describe('推送涉及的测试范围', () => {
     const affected = affectedWorkspaceNames(files, actual);
     const plans = testPlansForChanges(files, affected, actual, true);
 
-    expect(
-      plans.some(
-        (plan) => plan.script === 'test:coverage' && plan.packages.includes('topos-desktop'),
-      ),
-    ).toBe(true);
-    expect(plans).not.toContainEqual({ script: 'test:portable', packages: ['topos-desktop'] });
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:coverage', packages: ['topos-desktop'] }),
+      ]),
+    );
+    expect(plans).toContainEqual({ script: 'test:portable', packages: ['topos-desktop'] });
   });
 
   test('桌面清单只有免安装入口变化时才属于定向范围', () => {
@@ -381,6 +665,61 @@ describe('推送涉及的测试范围', () => {
 });
 
 describe('pre-push 输入', () => {
+  test('在临时仓库运行 Git 时不继承当前 hook 的仓库指针', () => {
+    const decoy = mkdtempSync(path.join(tmpdir(), 'topos-git-env-decoy-'));
+    const target = mkdtempSync(path.join(tmpdir(), 'topos-git-env-target-'));
+    const names = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'] as const;
+    const previous = new Map(names.map((name) => [name, process.env[name]]));
+    try {
+      process.env.GIT_DIR = path.join(decoy, '.git');
+      process.env.GIT_WORK_TREE = decoy;
+      process.env.GIT_INDEX_FILE = path.join(decoy, '.git', 'index');
+      runGit(decoy, 'init', '--quiet', '--initial-branch=main');
+
+      runGit(target, 'init', '--quiet', '--initial-branch=main');
+      runGit(target, 'config', 'user.name', 'Topos Test');
+      runGit(target, 'config', 'user.email', 'tester@localhost');
+      runGit(target, 'config', 'core.autocrlf', 'false');
+      writeFileSync(path.join(target, 'old.ts'), 'export {};\n');
+      runGit(target, 'add', '.');
+      runGit(target, 'commit', '--quiet', '-m', '初始提交');
+      const before = runGit(target, 'rev-parse', 'HEAD');
+      writeFileSync(path.join(target, 'new.ts'), 'export {};\n');
+      runGit(target, 'add', '.');
+      runGit(target, 'commit', '--quiet', '-m', '新增文件');
+      const after = runGit(target, 'rev-parse', 'HEAD');
+
+      expect(path.resolve(runGit(target, 'rev-parse', '--show-toplevel'))).toBe(
+        path.resolve(target),
+      );
+      expect(
+        changedFilesForPush(
+          [
+            {
+              localRef: 'refs/heads/main',
+              localSha: after,
+              remoteRef: 'refs/heads/main',
+              remoteSha: before,
+            },
+          ],
+          target,
+          'origin',
+        ),
+      ).toEqual(['new.ts']);
+    } finally {
+      for (const name of names) {
+        const value = previous.get(name);
+        if (value === undefined) {
+          delete process.env[name];
+        } else {
+          process.env[name] = value;
+        }
+      }
+      rmSync(decoy, { recursive: true, force: true });
+      rmSync(target, { recursive: true, force: true });
+    }
+  });
+
   test('Husky 生产入口把远端参数与 stdin 交给受影响测试脚本', () => {
     const commands = readFileSync(path.join(repoRoot, '.husky/pre-push'), 'utf8')
       .split(/\r?\n/u)

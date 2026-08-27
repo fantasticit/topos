@@ -14,7 +14,13 @@ export function KernelRemoveButton(props: { id: string; enabled: boolean; onAsk:
     return null;
   }
   return (
-    <Button size="small" danger data-kernel-remove={props.id} onClick={props.onAsk}>
+    <Button
+      size="small"
+      danger
+      className={styles.removeAction ?? ''}
+      data-kernel-remove={props.id}
+      onClick={props.onAsk}
+    >
       删除
     </Button>
   );

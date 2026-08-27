@@ -15,6 +15,13 @@ export default defineConfig({
     setupFiles: ['./test/setup.ts'],
     include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
     /*
+     * Windows 会把可用逻辑处理器数直接当 worker 上限；几百份 jsdom 文件并行争抢 CPU
+     * 后反而把单条用户事件用例拖过超时线。四个 worker 是本机全量 1942 条用例的稳定
+     * 配置，也给桌面包并行门禁留出构建资源。
+     */
+    maxWorkers: 4,
+    minWorkers: 4,
+    /*
      * **默认的 5 秒对这一档来说太紧了。**
      *
      * 这个包的用例大多渲染整个 `App` 并驱动真实的用户事件（`userEvent.type` 是逐字

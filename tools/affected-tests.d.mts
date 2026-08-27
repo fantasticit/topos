@@ -1,6 +1,7 @@
 export interface WorkspacePackage {
   readonly name: string;
   readonly directory: string;
+  readonly absoluteDirectory?: string;
   readonly runtimeDependencies: readonly string[];
   readonly testDependencies: readonly string[];
   readonly sourceAuditDependencies?: readonly string[];
@@ -15,8 +16,10 @@ export interface PushUpdate {
 }
 
 export interface TestPlan {
-  readonly script: 'test' | 'test:coverage' | 'test:portable';
+  readonly script:
+    'build' | 'test' | 'test:coverage' | 'test:portable' | 'test:audit' | 'test:files';
   readonly packages: string[];
+  readonly tests?: string[];
 }
 
 export interface AffectedTestRun {
@@ -26,6 +29,9 @@ export interface AffectedTestRun {
 }
 
 export function parsePushUpdates(input: string): PushUpdate[];
+export function withoutGitRepositoryEnvironment(
+  environment: Readonly<Record<string, string | undefined>>,
+): Record<string, string | undefined>;
 export function pushContextProblem(
   localCommits: readonly string[],
   headSha: string,
