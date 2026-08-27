@@ -28,6 +28,18 @@
  * **两条断言必须同时成立**，这份用例的价值全在这个"同时"上：交付目录进得去，
  * 而模式仍然是 `read-only`。少断后一条，一次"顺手把成员改成 workspace-write"的改动
  * 照样全绿。
+ *
+ * ## 这一格装的不只是交付目录
+ *
+ * 独立评审指出的回归：此前成员靠 `...base` 继承团长那一份额外可写根，而**那一份是整个
+ * `$HOME`**（`run-driver.ts` 上写着理由：`npm install` 要写 `~/.npm`、pip 要写
+ * `~/.cache`，一个都写不了的话「正常的任务都无法执行」）。把它整个换成交付目录，
+ * `workspace-write` 的成员（内置的 `engineer` / `writer` / `product-director` 三个专家
+ * 就是）当场丢掉那一格，回到那个已经记录在案的故障里。
+ *
+ * 所以这一格的语义是**「这次交给这个派生运行的全部额外可写根」**，由组合根决定装什么
+ * ——它既知道交付目录在哪，也知道这台机器上还该开哪些。**不靠继承**：继承会把团长那份
+ * 一起带下来，而那是为"用户直接在对话的那个 agent"开的。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -63,7 +75,7 @@ const BASE = {
   team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM },
 } as unknown as AgentConfig;
 
-/** 交付与草稿两个落点，由组合根算成绝对路径交下来。 */
+/** 组合根交下来的那一份：交付与草稿两个落点，加上这台机器上该开的其余根。 */
 function deliverableRoots(root: string): readonly string[] {
   return [`${root}/out`, `${root}/drafts`];
 }
@@ -74,7 +86,7 @@ describe('成员的交付落点', () => {
     const roots = deliverableRoots(fixture.workspaceRoot);
 
     const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {
-      deliverableRoots: roots,
+      extraWritableRoots: roots,
     } as never);
     const suite = createToolSuite(fixture.run, config);
 
@@ -113,12 +125,37 @@ describe('成员的交付落点', () => {
       TEAM.members[0] as never,
       READ_ONLY_EXPERT,
       {
-        deliverableRoots: roots,
+        extraWritableRoots: roots,
       } as never,
     );
     const suite = createToolSuite(fixture.run, config);
 
     expect(suite.policy.extraWritableRoots ?? []).toEqual(expect.arrayContaining([...roots]));
     expect((suite.policy.extraWritableRoots ?? []).join('|')).not.toContain('leader-only');
+  });
+
+  /**
+   * **组合根交什么，成员就拿到什么——这一格不只装交付目录。**
+   *
+   * 独立评审抓到的回归：此前成员靠 `...base` 继承团长那一份，而那一份是整个 `$HOME`
+   * （`npm install` 要写 `~/.npm`、pip 要写 `~/.cache`）。改成"整个换掉"之后，
+   * 一个 `workspace-write` 的成员跑构建会当场 `EPERM`——回到 `run-driver.ts` 上记着的
+   * 那个「正常的任务都无法执行」。
+   *
+   * 这条断言钉住的是**这一格照单全收**：组合根把缓存目录一并交下来时，它必须原样到达
+   * 策略里。一个只挑出"看起来像交付目录"的实现会让这条红。
+   */
+  it('组合根交下来的其余可写根一并生效，不只是交付目录', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    // 组合根在真机上交的是 `$HOME`；这里用工作区内一个替身，避免用例依赖真实家目录。
+    const cacheRoot = `${fixture.workspaceRoot}/pretend-home`;
+    const roots = [...deliverableRoots(fixture.workspaceRoot), cacheRoot];
+
+    const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {
+      extraWritableRoots: roots,
+    } as never);
+    const suite = createToolSuite(fixture.run, config);
+
+    expect(suite.policy.extraWritableRoots ?? []).toEqual(expect.arrayContaining([...roots]));
   });
 });

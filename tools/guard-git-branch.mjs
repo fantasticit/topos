@@ -96,7 +96,8 @@ export function tokenizeShell(command) {
  */
 function cdTarget(tokens) {
   if (tokens[0] !== 'cd') {
-    return null;
+    // **这一段压根不是 cd**：位置没变，调用方该沿用它已经知道的那个。
+    return undefined;
   }
   const target = tokens[1];
   if (target === undefined || target.startsWith('-')) {
@@ -122,6 +123,26 @@ function cdTarget(tokens) {
  * 对非空的 `globalArgs` 去问目标仓库的分支。**显式写出来的 `-C` 优先**：那是调用方明说
  * 的操作对象，而 `cd` 只是它之前待过的地方。
  *
+ * ## 这条静态分析盖不住的，如实列在这里
+ *
+ * 四条，都由独立评审实跑确认。**前两条是保守方向**（落回当前分支，不比不认 `cd` 更松），
+ * 后两条是**存量的放行方向**，不是这次引入的：
+ *
+ *  1. **Windows 路径整个不认**：`cd C:\Users\x\main` 被 {@link tokenizeShell} 当成转义
+ *     吃掉反斜杠、`cd "C:/Users/x/main"` 不以 `/` 开头，两者都当"算不出来"。代价是
+ *     Windows 上这条特性是死的——而它要堵的那个洞（从 feature worktree 里
+ *     `cd <主仓库> && git commit` 被放行）**在 Windows 上仍然开着**。补一条
+ *     `^[A-Za-z]:[\\/]` 就能覆盖，但要先修 `tokenizeShell` 对反斜杠的处理。
+ *  2. **子 shell 与 `env -C` 不认**：`(cd /repo && git commit)` 里那个 `cd` 前面粘着
+ *     `(`，`env -C /repo git commit` 的 `-C` 不在 `git` 后面。两者都落回当前分支。
+ *  3. **一段里只认第一个 `git`**：`git status & git commit -m x` 与
+ *     `git status | git commit -m x` 里，第二个 `git commit` 完全不进判定——单个 `&`
+ *     与 `|` 不是 {@link tokenizeShell} 认的分隔符。**这条在 main 上是放行的。**
+ *  4. 判定只看命令文本，`alias`、函数、脚本里的 `git` 一概看不见。
+ *
+ * 这道门禁挡的是**手滑与顺手**，不是一个决心绕过的调用方——后者要靠人审与服务端保护。
+ * 写下来是因为"以为它挡得住"比"知道它挡不住"更危险。
+ *
  * @param {string} command
  * @returns {Array<{ sub: string, args: string[], globalArgs: string[] }>}
  */
@@ -144,8 +165,17 @@ export function parseGitSubcommands(command) {
   // 仍然在原来的目录里跑，追溯上去会把它按错误的仓库判。
   let cwd = null;
   for (const tokens of segments) {
+    /*
+     * **三态，不是两态。** `undefined` = 这段不是 `cd`（位置没变）；`null` = 是一次
+     * **算不出来**的 `cd`（位置变了，但变到哪儿这段静态分析答不出）；字符串 = 算得出来。
+     *
+     * 把后两者合成一个 `null`、并在那时"保留上一次的 cwd"，就是独立评审实跑出来的第二轮
+     * 绕过：`cd /feature && cd .. && git commit` 会被按 `/feature` 的分支判，而 shell
+     * 老老实实走到了上一级。**一次不知道去了哪儿的移动，必须把已知位置作废**——沿用一个
+     * 已经过期的答案，比一开始就不知道更危险。
+     */
     const moved = cdTarget(tokens);
-    if (moved !== null) {
+    if (moved !== undefined) {
       cwd = moved;
     }
     const gitIndex = tokens.indexOf('git');

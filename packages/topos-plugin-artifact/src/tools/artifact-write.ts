@@ -148,6 +148,16 @@ export function resolveArtifactTarget(
  *
  * **作用域是一次装配**：工具由 `createArtifact*Tool` 每次运行各造一份，因此"本次运行"
  * 这个范围是天然的，没有谁需要去清空它。
+ *
+ * ## 那个范围的粒度，如实记着
+ *
+ * 「一次运行」是**一次用户提交**，不是整条会话。模型分三段写到一半、这一轮的预算用完，
+ * 下一轮用户说"继续"时这张表是空的——那一轮的第一段 `append` 会被判成"新的开头"，
+ * 把上一轮那三段**覆盖掉**。
+ *
+ * 它不是完全静默（回话里报的累计字节会突然变小），但也没有任何一处说"你上一轮写的那些
+ * 没了"。这是这个设计的取舍代价：换来的是"盘上有没有那个文件"这个答不对的问题被彻底
+ * 绕开。要治的话得把这张表挂到会话作用域上，那是另一次改动。
  */
 export interface AppendLedger {
   /** 这个名字在本次运行里已经开过头了吗。 */
@@ -423,6 +433,26 @@ export async function landOrReadArtifactFile(
     };
   }
   if (source !== undefined) {
+    /*
+     * **正在分段写的名字，不许被 `path` 一把盖掉。**
+     *
+     * `landSourceFile` 是覆盖写，而这条路此前排在任何 ledger 判断之前：一个已经用
+     * `append` 写了几段的名字，一次 `path` 调用会把那几段静默丢掉并报 `ok: true`。
+     * 那是 `AppendLedger` 当初要杀的误用换了个门进来——上一次是拼接，这次是丢弃，
+     * 同样没有一处会报错。
+     */
+    const target = resolveArtifactTarget(context, dir, input);
+    if (target.kind === 'target' && ledger.opened(target.target.name)) {
+      return {
+        kind: 'rejected',
+        result: toolFailure(
+          'invalid-input',
+          `${target.target.name} 正在分段写（本次运行已经用 append 往里写过），` +
+            'path 是整份覆盖，会把已经写下的那几段丢掉。' +
+            '要接着写就继续用 contents 带 append；要改用那个文件的内容，请换一个 name。',
+        ),
+      };
+    }
     return landSourceFile(context, dir, input, source);
   }
   if (raw !== undefined) {

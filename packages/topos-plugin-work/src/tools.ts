@@ -496,11 +496,13 @@ function createTool(options: WorkToolsOptions): Tool {
 }
 
 /**
- * `work_update` 里**不属于"改作用域"那条路**的其余格子。
+ * `work_update` 里**不属于那两条独立路径**（改作用域、重开）的其余格子。
  *
  * 派生自入参表本身，不手抄一份：`UPDATE_SCHEMA` 加一格而这里漏掉的话，那一格会在
- * `scope` 同时出现时被静默丢掉——而那正是这张表要防的事。`reopen` 也在排除之列，
- * 它同样是一条提前 `return` 的独立路径。
+ * `scope` 或 `reopen` 同时出现时被静默丢掉——而那正是这张表要防的事。
+ *
+ * **两条路都用它。** 此前只有 `scope` 那条用，于是这段说明里那句"加一格漏一格的风险
+ * 不存在"对 `reopen` 那条一句都不成立——一处说过头的注释，独立评审当场指了出来。
  */
 const OTHER_UPDATE_FIELDS: readonly string[] = Object.keys(UPDATE_SCHEMA.properties).filter(
   (key) => key !== 'scope' && key !== 'id' && key !== 'reopen',
@@ -517,6 +519,25 @@ function updateTool(options: WorkToolsOptions): Tool {
         return toolFailure('invalid-input', 'id 必须是非空字符串。');
       }
       if (fieldOf(input, 'reopen') === true) {
+        /*
+         * **与 `scope` 那条路同一个病，同一个治法。**
+         *
+         * 这个分支也提前 `return`，于是 `{ reopen: true, status: 'in_progress' }`
+         * ——「重开并接着干」，模型最自然的写法——只重开、`status` 一个字不理，
+         * 回话还说「已重新打开」。`{ reopen, parentId }` 同理。
+         *
+         * 重开与其余改动分两次提交是有理由的（终态出去的唯一通路是 `reopen`，
+         * 而重开之后那一项回到待办，随后的状态跳变要按新起点重新过闸），
+         * 但**那个理由必须说出口**，不能靠静默丢掉一半入参来实现。
+         */
+        const alsoGiven = OTHER_UPDATE_FIELDS.filter((key) => fieldOf(input, key) !== undefined);
+        if (alsoGiven.length > 0) {
+          return toolFailure(
+            'invalid-input',
+            `重开要单独提交：这次同时给了 ${alsoGiven.join(' / ')}，而它们不会随这次调用生效。` +
+              '请先只带 reopen 调一次把它放回待办，再把其余改动作为第二次调用提交。',
+          );
+        }
         const denied = await gate(options, { kind: 'reopen', id });
         if (denied !== undefined) {
           return denied;

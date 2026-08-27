@@ -190,8 +190,23 @@ export interface MemberStarterOptions {
    *
    * **不给就一个根都不开**（fail-closed）：缺省给交付目录的实现，会在任何一个忘了接线的
    * 宿主上悄悄放开一个可写根。
+   *
+   * ## 这一格带来的两个口子，如实记着
+   *
+   *  1. **它同时是 `Bash` 的可写根**（`AgentConfig.extraWritableRoots` 那段写着「`Bash`
+   *     里的 `rm` 走的是 `extraWritableRoots`」）。于是一个只读成员的 `rm -rf` 够得着
+   *     交付目录，而那是**整个工作区、跨会话共享**的——它删得掉团长、别的成员与历史
+   *     会话的产出。已发布的那些在内容寻址的资料库里有快照、捞得回来；**用户自己放进
+   *     交付目录的文件与整个草稿目录捞不回来**。
+   *  2. **交付目录是软链时，realpath 之后开的是它指向的那个地方**（`resolveSandboxPolicy`
+   *     先 realpath）。有人把它摆成指向同步盘或共享目录的软链时，只读成员的 `Bash` 对
+   *     那片地方有完整的写与删。这条在本次改动之前不存在——`workspace-write` 下穿软链
+   *     出去的写本来就不在可写集合里。
+   *
+   * 两条都取决于"谁在用、怎么摆目录"，不是每台机器都会踩到；但它们是这次放宽真实的代价，
+   * 不该只活在评审记录里。
    */
-  readonly deliverableRoots?: readonly string[] | undefined;
+  readonly extraWritableRoots?: readonly string[] | undefined;
 }
 
 /**
@@ -318,12 +333,12 @@ export function memberAgentConfig(
      *
      * 与上面 `runtimeWritableRoots` 同源的一条：`...base` 会把团长的那一份原样带下来，
      * 而它是为**用户直接在对话的那个 agent** 开的，与成员无关。成员拿到的只能是这次
-     * 显式交给它的那些——交付与草稿两个落点（见 `deliverableRoots`）。
+     * 显式交给它的那些——交付与草稿两个落点（见 `extraWritableRoots`）。
      *
      * 没给就是 `undefined` 而不是空表：`resolveSandboxPolicy` 对空表与不声明的处置不同
      * （"空数组读起来像「声明过、只是空的」"），而这里要说的确实是"这一次没有额外的根"。
      */
-    extraWritableRoots: options.deliverableRoots,
+    extraWritableRoots: options.extraWritableRoots,
     /*
      * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
      *

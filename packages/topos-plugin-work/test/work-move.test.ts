@@ -608,6 +608,32 @@ describe('这条路对模型是通的', () => {
   });
 
   /**
+   * **`reopen` 与 `scope` 是同一个病的两个入口。**
+   *
+   * 它也在所有其它判断之前提前 `return`，于是
+   * `{ id, reopen: true, status: 'in_progress' }`——「重开并接着干」，模型最自然的写法
+   * ——只重开，`status` 一个字不理，回话说「已重新打开」。`{ reopen, parentId }` 同理。
+   *
+   * 独立评审指出：`OTHER_UPDATE_FIELDS` 上那句「加一格漏一格的风险不存在」此前只对
+   * `scope` 那条路成立，对这一条一句都不成立——那是一处**说过头**的注释。
+   */
+  it('同时给 reopen 与别的格子：明确拒绝，不静默只做重开', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+    await tools.update.execute({ id: 'a', status: 'done' }, NO_CONTEXT);
+
+    const result = await tools.update.execute(
+      { id: 'a', reopen: true, status: 'in_progress' },
+      NO_CONTEXT,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('status');
+    // 两件事都没做——不许做了一半。
+    expect((await tools.items()).find((one) => one.id === 'a')?.status).toBe('done');
+  });
+
+  /**
    * **什么都没变的时候要说"什么都没变"。**
    *
    * `tool-input.ts` 那段注释自己讲了「JSON 里往字符串字段传 `null`，有的端点原样给、

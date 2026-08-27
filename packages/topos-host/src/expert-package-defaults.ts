@@ -34,7 +34,7 @@
  * 长产出必然在半路断掉。那个方向的失败同样**看不见**：用户看到的是"这个模型不行"。
  *
  * **它们与沙箱那道闸是两件事**：有工具不等于写得进去。只读成员能真的落盘，靠的是
- * 组合根把交付目录作为 `extraWritableRoots` 交下去（`MemberStarterOptions.deliverableRoots`）。
+ * 组合根把交付目录作为 `extraWritableRoots` 交下去（`MemberStarterOptions.extraWritableRoots`）。
  * 两样缺一样，交付就只是一件调用了必然失败的工具——而那正是这里最不该造出来的东西。
  *
  * 放在 `optionalTools`（「装了就给」那一栏）而不是硬要求：产物那一块是插件

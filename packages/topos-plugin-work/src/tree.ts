@@ -243,6 +243,11 @@ function nextReason(
  *
  * 挪到末尾是唯一说得通的位置：**它是刚加入这一层的，本来就该排在既有的那些后面。**
  * 不换层的更新一律原地替换——那时位置本来就没有理由变。
+ *
+ * **这条只落在本函数这一条提交路上。** 进入终态那一路（有活后代时）走的是
+ * `commitTerminal` → `cascadeCancel`，不经过这里，于是「挪层 + 置为完成、且有未了结子项」
+ * 这一种组合下，那一项在新层里保留旧位置。影响小（它已经是终态、不再被必经判据问到），
+ * 但这条不变量目前是**一个半实现**——独立评审指出的，写下来免得下一个人以为它是全的。
  */
 function commit(items: readonly WorkItem[], previous: WorkItem, next: WorkItem): WorkApplyResult {
   if (isSame(previous, next)) {

@@ -176,6 +176,36 @@ describe('三条来源互斥，撞了就说出来', () => {
    * 两者要么冲突、要么让人以为能"把一个文件追加进来"——后者是一个我们没有、也不打算
    * 提供的语义。说清楚比默默挑一个强。
    */
+  /**
+   * **正在分段写的名字，不许被 `path` 一把盖掉。**
+   *
+   * 独立评审指出的第四种组合：`path` 那条路在任何 ledger 判断之前就分流走了，而它是
+   * 覆盖写。于是
+   *
+   * ```
+   * {name:'r.md', contents:'第一段', append:true} ×3   → 盘上三段
+   * {name:'r.md', path:'scratch/x.md'}                → 三段被静默覆盖
+   * ```
+   *
+   * 三段内容无声消失，`ok: true`，没有任何一处说「你正在分段写这个名字」。这正是
+   * `AppendLedger` 当初要杀的那种误用换了个门进来——上一次是拼接，这次是丢弃，
+   * 同样不响。
+   */
+  it('这个名字正在分段写：path 被拒，已经写下的那几段一个字不动', async () => {
+    harness = makeHarness('path-over-appending');
+    seedFile(harness.base, 'scratch/other.md', '另一份东西');
+    await harness.publish.execute({ name: 'r.md', contents: '第一段', append: true }, harness.ctx);
+    await harness.publish.execute({ name: 'r.md', contents: '第二段', append: true }, harness.ctx);
+
+    const result = await harness.publish.execute(
+      { name: 'r.md', path: 'scratch/other.md' },
+      harness.ctx,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/r.md`)).toBe('第一段第二段');
+  });
+
   it('append 与 path 同时给：拒绝', async () => {
     harness = makeHarness('append-and-path');
     seedFile(harness.base, 'scratch/a.txt', '文件里的');
@@ -243,10 +273,13 @@ describe('这条路对模型看得见', () => {
     harness = makeHarness('schema');
     const properties = harness.publish.inputSchema.properties;
 
-    const said = JSON.stringify(properties.path ?? {});
-    // 它是"已经存在的文件"，不是落点——落点仍由运行时决定。
-    expect(said).toContain('已经');
-    // 与 contents 的关系要在模型正在填的那一格里说清（本仓那条既有裁决）。
-    expect(said).toContain('contents');
+    /*
+     * **断的是契约，不是措辞。** 此前这里还有一句 `toContain('已经')`——那是在守文案，
+     * 改一次说法就红，且它守不住任何行为（`rules/user-facing-copy.md` 明令不许拿断言
+     * 去钉文案）。留下的两条都是契约的一部分：这一格收的是字符串，以及那句说明里点了
+     * `contents` 的名（"与哪一格二选一"必须写在模型正在填的这一格里，本仓那条既有裁决）。
+     */
+    expect((properties.path as { type?: string }).type).toBe('string');
+    expect(JSON.stringify(properties.path ?? {})).toContain('contents');
   });
 });

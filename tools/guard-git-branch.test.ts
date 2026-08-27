@@ -130,6 +130,48 @@ describe('Git 受保护分支门禁', () => {
    * 分析答得出的，**那就当作不知道**——落回当前分支这条既有判据，而不是拿一个瞎猜的
    * 路径去问分支。猜错的方向可能是放行，而这道门禁不该在猜。
    */
+  /*
+   * ## 一次算不出来的移动，要把已知位置**作废**
+   *
+   * 独立评审实跑出来的第二轮绕过：`cdTarget` 把「这不是 cd」与「这是一个我算不出来的
+   * cd」合成了同一个返回值 `null`，而 `parseGitSubcommands` 对 `null` 的处置是**保留
+   * 上一次的 cwd**。于是：
+   *
+   *   cd /feature && cd ..     && git commit   → 注入 -C /feature → 放行
+   *   cd /feature && cd $HOME  && git commit   → 同上
+   *   cd /feature && cd ~      && git commit   → 同上
+   *
+   * shell 老老实实走到第二个目录（主仓库，在 main 上）提交，而门禁看到的是第一个目录
+   * 的分支。这是上一轮那个 bug 的**同一个机理换了个入口**，而且更自然——
+   * `cd <worktree> && cd .. && git commit` 是人手上真会敲的东西。
+   *
+   * 正确处置：算不出来的 `cd` 把已知位置清掉，判据落回当前分支。**"不知道在哪"必须
+   * 覆盖掉"刚才在哪"**，而不是沿用一个已经过期的答案。
+   */
+  test.each([
+    ['cd /feature && cd .. && git commit -m x', '相对路径'],
+    ['cd /feature && cd $HOME && git commit -m x', '变量'],
+    ['cd /feature && cd ~ && git commit -m x', '波浪号'],
+    ['cd /feature && cd "$(pwd)" && git commit -m x', '命令替换'],
+    ['cd /feature && cd relative && git commit -m x', '相对路径'],
+  ])('先 cd 到算得出来的、再 cd 到算不出来的：不许沿用前一个（%s）', (command) => {
+    const branchForGitArgs = (globalArgs: string[]) =>
+      globalArgs.join('|') === '-C|/feature' ? 'fix/foo' : 'main';
+
+    // 已知位置被作废，因此不注入任何 -C，判据落回当前分支（main）→ 拦。
+    expect(parseGitSubcommands(command)[0]?.globalArgs).toEqual([]);
+    expect(shouldBlock(command, 'main', branchForGitArgs)).toBeTruthy();
+  });
+
+  test('连着两个算得出来的 cd：以最后那个为准', () => {
+    const branchForGitArgs = (globalArgs: string[]) =>
+      globalArgs.join('|') === '-C|/repo' ? 'main' : 'fix/foo';
+
+    expect(
+      shouldBlock('cd /feature && cd /repo && git commit -m x', 'fix/foo', branchForGitArgs),
+    ).toBeTruthy();
+  });
+
   test('cd 不带参数或 cd - 时不装作知道去了哪儿', () => {
     expect(parseGitSubcommands('cd && git commit -m x')).toEqual([
       { sub: 'commit', args: ['-m', 'x'], globalArgs: [] },

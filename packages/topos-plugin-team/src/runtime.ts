@@ -167,10 +167,10 @@ export interface TeamRuntimeConfig {
    * 而它的**绝对路径**要工作区根才算得出来——两样都不是本包认识的东西。
    *
    * 完整的来龙去脉（为什么只读的成员也必须交得出产出、为什么不把它改成
-   * `workspace-write`）写在 `MemberStarterOptions.deliverableRoots` 上。
+   * `workspace-write`）写在 `MemberStarterOptions.extraWritableRoots` 上。
    * **不给就一个根都不开。**
    */
-  readonly deliverableRoots?: readonly string[] | undefined;
+  readonly extraWritableRoots?: readonly string[] | undefined;
 }
 
 /** 「能不能召集和组建」那份配置。 */
