@@ -1,16 +1,8 @@
 /**
- * 输入卡：**Enter 换行，Cmd/Ctrl+Enter 发送**；思考中发送钮是中止，不是再扔一句。
- *
- * ## 这是一次显式的语义翻转
- *
- * 从前是反的（Enter 发送、Shift+Enter 换行）。改的理由是这个框里写的不是聊天短句，
- * 是任务描述——多行是常态，而"想换行却把话发出去了"没有撤回。发送因此要一个
- * **带修饰键**的动作：手不会顺手按到，肌肉记忆也与"提交"这件事对得上。
- *
- * 两个平台各认各的键：macOS 是 ⌘，其余是 Ctrl。**两个都收**，不去嗅探平台——
- * 嗅错的代价是这个框在那台机器上发不出去，而多认一个键没有任何代价。
+ * 输入卡：**Enter 与 Cmd/Ctrl+Enter 可切换发送，另一种自动换行**；思考中发送钮是
+ * 中止，不是再扔一句。Shift+Enter 在两种配置下都保持换行。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -20,6 +12,65 @@ import { initialState } from '@/app-state.js';
 afterEach(cleanup);
 
 describe('输入卡按键与发送钮', () => {
+  it('选择 Enter 发送后，普通 Enter 提交消息', async () => {
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    render(
+      <App
+        initial={{ ...initialState(), composerSendShortcut: 'enter' }}
+        onSend={(payload) => sent.push(payload.text)}
+      />,
+    );
+    await typeComposer(user, '直接发送');
+    await user.keyboard('{Enter}');
+
+    expect(sent).toEqual(['直接发送']);
+  });
+
+  it('选择 Enter 发送后，Ctrl+Enter 自动改为换行', async () => {
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    render(
+      <App
+        initial={{ ...initialState(), composerSendShortcut: 'enter' }}
+        onSend={(payload) => sent.push(payload.text)}
+      />,
+    );
+    await typeComposer(user, '第一行');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(sent).toEqual([]);
+    await user.keyboard('第二行');
+    await user.keyboard('{Enter}');
+
+    expect(sent.some((text) => text.includes('第一行\n第二行'))).toBe(true);
+  });
+
+  it('选择 Enter 发送后，输入法确认候选词不会提交消息', async () => {
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    render(
+      <App
+        initial={{ ...initialState(), composerSendShortcut: 'enter' }}
+        onSend={(payload) => sent.push(payload.text)}
+      />,
+    );
+    await typeComposer(user, '候选词');
+    fireEvent.keyDown(document.querySelector('[data-composer-input]') as Element, {
+      key: 'Enter',
+      code: 'Enter',
+      keyCode: 13,
+      isComposing: true,
+    });
+    fireEvent.keyDown(document.querySelector('[data-composer-input]') as Element, {
+      key: 'Enter',
+      code: 'Enter',
+      keyCode: 229,
+      isComposing: false,
+    });
+
+    expect(sent).toEqual([]);
+  });
+
   it('Enter 只换行，Cmd+Enter 才发送', async () => {
     const user = userEvent.setup();
     const sent: string[] = [];
@@ -53,7 +104,12 @@ describe('输入卡按键与发送钮', () => {
   it('Shift+Enter 仍然只换行', async () => {
     const user = userEvent.setup();
     const sent: string[] = [];
-    render(<App onSend={(payload) => sent.push(payload.text)} />);
+    render(
+      <App
+        initial={{ ...initialState(), composerSendShortcut: 'enter' }}
+        onSend={(payload) => sent.push(payload.text)}
+      />,
+    );
     await typeComposer(user, 'hi');
     await user.keyboard('{Shift>}{Enter}{/Shift}');
 

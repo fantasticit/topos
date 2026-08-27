@@ -128,6 +128,90 @@ describe('外观状态', () => {
   });
 });
 
+describe('发送快捷键状态', () => {
+  it('切换发送方式只更新快捷键设置', () => {
+    const current = { ...initialState(), route: 'library' as const };
+    const next = reduceApp(current, {
+      type: 'composer-send-shortcut',
+      shortcut: 'enter',
+    });
+
+    expect(next).toEqual({
+      ...current,
+      composerSendShortcut: 'enter',
+      composerSendShortcutRevision: 1,
+    });
+  });
+
+  it('用户已经切换后，晚到的启动配置不再覆盖当前选择', () => {
+    const startup = reduceApp(
+      reduceApp(initialState(), {
+        type: 'begin-composer-send-shortcut-hydration',
+        requestId: 1,
+      }),
+      {
+        type: 'hydrate-composer-send-shortcut',
+        requestId: 1,
+        shortcut: 'enter',
+      },
+    );
+    expect(startup.composerSendShortcut).toBe('enter');
+
+    const started = reduceApp(initialState(), {
+      type: 'begin-composer-send-shortcut-hydration',
+      requestId: 1,
+    });
+    const selected = reduceApp(started, {
+      type: 'composer-send-shortcut',
+      shortcut: 'enter',
+    });
+    const ignored = reduceApp(selected, {
+      type: 'hydrate-composer-send-shortcut',
+      requestId: 1,
+      shortcut: 'modifier-enter',
+    });
+    expect(ignored.composerSendShortcut).toBe('enter');
+
+    const refreshed = reduceApp(
+      reduceApp(ignored, {
+        type: 'begin-composer-send-shortcut-hydration',
+        requestId: 2,
+      }),
+      {
+        type: 'hydrate-composer-send-shortcut',
+        requestId: 2,
+        shortcut: 'modifier-enter',
+      },
+    );
+
+    expect(refreshed.composerSendShortcut).toBe('modifier-enter');
+  });
+
+  it('较早请求的结果不能覆盖更新一轮读取的结果', () => {
+    const first = reduceApp(initialState(), {
+      type: 'begin-composer-send-shortcut-hydration',
+      requestId: 1,
+    });
+    const second = reduceApp(first, {
+      type: 'begin-composer-send-shortcut-hydration',
+      requestId: 2,
+    });
+    const stale = reduceApp(second, {
+      type: 'hydrate-composer-send-shortcut',
+      requestId: 1,
+      shortcut: 'enter',
+    });
+    const current = reduceApp(stale, {
+      type: 'hydrate-composer-send-shortcut',
+      requestId: 2,
+      shortcut: 'enter',
+    });
+
+    expect(stale.composerSendShortcut).toBe('modifier-enter');
+    expect(current.composerSendShortcut).toBe('enter');
+  });
+});
+
 describe('技能清单', () => {
   it('列出全部技能，不按工作区裁，也不含专家', () => {
     expect(listedSkills(assets).map((item) => item.id)).toEqual(['alpha', 'beta']);

@@ -30,6 +30,8 @@ export interface DesktopAppearance {
   readonly skinId?: string | undefined;
 }
 
+export type DesktopComposerSendShortcut = 'enter' | 'modifier-enter';
+
 export interface DesktopConfig {
   /** 用户目录名。缺省即内置默认。 */
   readonly user?: string | undefined;
@@ -56,6 +58,8 @@ export interface DesktopConfig {
   /** 上次选中的工作区。**app 自己的状态**，不读命令行的 `cli/selection.json`。 */
   readonly workspaceId?: string | undefined;
   readonly appearance?: DesktopAppearance | undefined;
+  /** 输入框使用哪一种按键方式发送消息。缺省由客户端保持兼容行为。 */
+  readonly composerSendShortcut?: DesktopComposerSendShortcut | undefined;
   /**
    * **要不要在逼近上下文上限时自动压缩历史。缺省开**（见 `autoCompactEnabled`）。
    *
@@ -115,6 +119,7 @@ export function readDesktopConfig(home: string): DesktopConfig {
       workspaceId?: unknown;
       appearance?: unknown;
       autoCompact?: unknown;
+      composerSendShortcut?: unknown;
     };
     const appearance = appearanceOf(parsed.appearance);
     return {
@@ -130,6 +135,10 @@ export function readDesktopConfig(home: string): DesktopConfig {
       ...(appearance === undefined ? {} : { appearance }),
       // 只认布尔：`"no"` 那样的手改值当作没设过，方向是"照压"而不是"永远不压"。
       ...(typeof parsed.autoCompact === 'boolean' ? { autoCompact: parsed.autoCompact } : {}),
+      ...(parsed.composerSendShortcut === 'enter' ||
+      parsed.composerSendShortcut === 'modifier-enter'
+        ? { composerSendShortcut: parsed.composerSendShortcut }
+        : {}),
     };
   } catch {
     return {};

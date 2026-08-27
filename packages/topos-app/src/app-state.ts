@@ -2,6 +2,7 @@ import { DEFAULT_APPEARANCE, type Appearance } from './appearance.js';
 import type { SandboxChoice } from './slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from './skin.js';
 import type { MainRoute } from './nav.js';
+import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import {
   withoutRequest,
   type PendingRequest,
@@ -43,6 +44,11 @@ export interface AppState {
   readonly sandboxMode: SandboxChoice;
   readonly workspaceId: string;
   readonly sidebarCollapsed: boolean;
+  readonly composerSendShortcut: ComposerSendShortcut;
+  /** 用户每次主动切换都递增；只用于裁决并发的配置读取，不写入宿主。 */
+  readonly composerSendShortcutRevision?: number;
+  readonly composerSendShortcutHydration?:
+    { readonly requestId: number; readonly revision: number } | undefined;
   /**
    * 等着被插进输入框的那一份技能标识。**空串即没有。**
    *
@@ -92,6 +98,7 @@ export function initialState(): AppState {
     sandboxMode: 'danger-full-access',
     workspaceId: '',
     sidebarCollapsed: false,
+    composerSendShortcut: DEFAULT_COMPOSER_SEND_SHORTCUT,
     pendingSkill: '',
     pendingPrompt: '',
   };
@@ -130,6 +137,19 @@ export type AppAction =
   | { readonly type: 'begin'; readonly sessionId: string; readonly workspaceId: string }
   | { readonly type: 'answer'; readonly requestId: string }
   | { readonly type: 'sidebar'; readonly collapsed: boolean }
+  | {
+      readonly type: 'composer-send-shortcut';
+      readonly shortcut: ComposerSendShortcut;
+    }
+  | {
+      readonly type: 'begin-composer-send-shortcut-hydration';
+      readonly requestId: number;
+    }
+  | {
+      readonly type: 'hydrate-composer-send-shortcut';
+      readonly requestId: number;
+      readonly shortcut: ComposerSendShortcut | undefined;
+    }
   /**
    * 把一份技能选进输入框。**空串是「消费掉了」**，由输入框自己发回来。
    *
@@ -146,6 +166,10 @@ export type AppAction =
   | { readonly type: 'compose-prompt'; readonly text: string };
 
 export function reduceApp(state: AppState, action: AppAction): AppState {
+  const composerShortcut = reduceComposerSendShortcut(state, action);
+  if (composerShortcut !== undefined) {
+    return composerShortcut;
+  }
   if (action.type === 'open-settings') {
     return { ...state, overlay: 'settings' };
   }
@@ -202,6 +226,13 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
   if (action.type === 'sidebar') {
     return { ...state, sidebarCollapsed: action.collapsed };
   }
+  return answerRequest(state, action);
+}
+
+function answerRequest(state: AppState, action: AppAction): AppState {
+  if (action.type !== 'answer') {
+    return state;
+  }
   return {
     ...state,
     sessions: state.sessions.map((session) =>
@@ -213,6 +244,35 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
         : session,
     ),
   };
+}
+
+function reduceComposerSendShortcut(state: AppState, action: AppAction): AppState | undefined {
+  const revision = state.composerSendShortcutRevision ?? 0;
+  if (action.type === 'composer-send-shortcut') {
+    return {
+      ...state,
+      composerSendShortcut: action.shortcut,
+      composerSendShortcutRevision: revision + 1,
+    };
+  }
+  if (action.type === 'begin-composer-send-shortcut-hydration') {
+    return {
+      ...state,
+      composerSendShortcutHydration: { requestId: action.requestId, revision },
+    };
+  }
+  if (action.type !== 'hydrate-composer-send-shortcut') {
+    return undefined;
+  }
+  const pending = state.composerSendShortcutHydration;
+  if (pending === undefined || pending.requestId !== action.requestId) {
+    return state;
+  }
+  const consumed = { ...state, composerSendShortcutHydration: undefined };
+  if (pending.revision !== revision || action.shortcut === undefined) {
+    return consumed;
+  }
+  return { ...consumed, composerSendShortcut: action.shortcut };
 }
 
 /** 把一份技能选进输入框。**空串是「消费掉了」**，此时一个字都不许动路由。 */

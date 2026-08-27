@@ -13,6 +13,8 @@ import { ThemeCenter } from './ThemeCenter.js';
 import { ProfileCenter } from './ProfileCenter.js';
 import { DiagnosticsCenter } from './DiagnosticsCenter.js';
 import { MemoryCenter } from './MemoryCenter.js';
+import { ComposerSettings } from './ComposerSettings.js';
+import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import type { MemoryPort } from './use-memory.js';
 import type { DoctorReport, StatsOverview } from './observability-commands.js';
 import type { RunRecord } from './run-ledger.js';
@@ -20,17 +22,36 @@ import { NATIVE_SKIN, type SkinManifest } from './skin.js';
 import nav from './nav-item.module.css';
 import styles from './app-settings.module.css';
 
-type SettingsPane = 'appearance' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
+type SettingsPane =
+  'appearance' | 'composer' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
 
 /** 每一格的标题。**一处定义**：导航按钮与右侧表头各写一遍必然漂移。 */
 const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   appearance: '外观',
+  composer: '输入',
   model: '模型',
   user: '称呼',
   profile: '资料',
   diagnostics: '诊断',
   memory: '记忆',
 };
+
+function composerPaneOf(
+  onSave: ((shortcut: ComposerSendShortcut) => void) | undefined,
+): readonly SettingsPane[] {
+  return onSave === undefined ? [] : ['composer'];
+}
+
+function ComposerPane(props: {
+  pane: SettingsPane;
+  shortcut: ComposerSendShortcut;
+  onSave?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+}) {
+  if (props.pane !== 'composer' || props.onSave === undefined) {
+    return null;
+  }
+  return <ComposerSettings shortcut={props.shortcut} onChange={props.onSave} />;
+}
 
 export function AppSettings(props: {
   scheme: AppState['scheme'];
@@ -39,6 +60,8 @@ export function AppSettings(props: {
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
+  composerSendShortcut?: ComposerSendShortcut;
+  onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   models?: readonly ListedModel[];
   /** 这一刻在用的那个模型档案。**不给即不标**——猜一个"当前"比不标更糟。 */
   currentModelId?: string | null | undefined;
@@ -77,6 +100,7 @@ export function AppSettings(props: {
    */
   const panes: readonly SettingsPane[] = [
     'appearance',
+    ...composerPaneOf(props.onSaveComposerSendShortcut),
     'model',
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
@@ -150,6 +174,11 @@ export function AppSettings(props: {
                 {...(props.onSaveModel === undefined ? {} : { onSaveModel: props.onSaveModel })}
               />
             ) : null}
+            <ComposerPane
+              pane={pane}
+              shortcut={props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT}
+              onSave={props.onSaveComposerSendShortcut}
+            />
             {pane === 'user' && props.onSaveName !== undefined ? (
               <UserCenter
                 {...(props.displayName === undefined ? {} : { displayName: props.displayName })}
