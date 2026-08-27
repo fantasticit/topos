@@ -30,6 +30,7 @@
  *     漏跑不会有任何地方报错，而盘上会留下一个终态项带着一群活后代的状态。
  */
 import { dependentScopeProblem, dependsProblem, widerThan } from './depends.js';
+import { parentProblem, relocationProblem } from './relocate.js';
 import {
   APPROVAL_REQUIRED_CODE,
   REQUIRED_PENDING_CODE,
@@ -176,22 +177,6 @@ function itemProblem(entry: WorkItem): string | undefined {
  */
 export { APPROVAL_REQUIRED_CODE, REQUIRED_PENDING_CODE, entryProblem };
 
-// ── 环 ────────────────────────────────────────────────────────────────────
-
-/** 从某一项沿 `parentId` 上溯，重复访问即成环。集合自身带环时也在这里被拦下，不会死循环。 */
-function hasCycle(index: Index, startId: WorkId): boolean {
-  const seen = new Set<WorkId>([startId]);
-  let cursor = index.get(startId)?.parentId;
-  while (cursor !== undefined) {
-    if (seen.has(cursor)) {
-      return true;
-    }
-    seen.add(cursor);
-    cursor = index.get(cursor)?.parentId;
-  }
-  return false;
-}
-
 // ── 状态机 ────────────────────────────────────────────────────────────────
 
 /**
@@ -273,34 +258,9 @@ function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem):
   if (index.has(entry.id)) {
     return reject('duplicate-id', `工作项 ${entry.id} 已存在`);
   }
-  if (entry.parentId !== undefined) {
-    // 自挂自身先按成环报：报"父项不存在"会把调用方引去建一个叫同一个名字的父项，
-    // 而那个父项就是它自己。
-    if (entry.parentId === entry.id) {
-      return reject('cycle', `工作项 ${entry.id} 不能挂在自己下面`);
-    }
-    const parent = index.get(entry.parentId);
-    if (parent === undefined) {
-      return reject('parent-missing', `父项 ${entry.parentId} 不存在`);
-    }
-    if (widerThan(entry.scope, parent.scope)) {
-      return reject(
-        'scope-mismatch',
-        `子项 ${entry.id} 的作用域 ${entry.scope} 比父项 ${parent.id} 的 ${parent.scope} 更宽`,
-      );
-    }
-    // 「终态项不得有非终态后代」的第二个入口。写成不变量而不是一条级联规则，
-    // 三个入口才守得住同一件事——只堵"父项进终态"那一个口子的话，绕过去只需要换个顺序：
-    // 先把父项 done，再在它下面建一个待办。
-    const terminalParent = parentTerminalProblem(parent, entry, '创建子项');
-    if (terminalParent !== undefined) {
-      return terminalParent;
-    }
-    const next = new Map(index);
-    next.set(entry.id, entry);
-    if (hasCycle(next, entry.id)) {
-      return reject('cycle', `把 ${entry.id} 挂在 ${entry.parentId} 下会形成环`);
-    }
+  const parented = parentProblem(index, entry, '创建子项');
+  if (parented !== undefined) {
+    return parented;
   }
   // 依赖是**第二张图**，上面那一整段一行都盖不到它：`hasCycle` 沿的是 `parentId`，
   // 而 `widerThan` 上面比的是父项。三条形状（成环 / 跨作用域方向 / 悬空）在 `depends.ts`。
@@ -322,6 +282,18 @@ function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem):
 /** 更新操作里那几个"给了才改"的字段。给 `undefined` 表示不动，不是"改成空"。 */
 function patchOf(op: Extract<WorkOperation, { kind: 'update' }>): Partial<WorkItem> {
   const draft: Record<string, unknown> = {};
+  /*
+   * **`parentId` 是三态的**（见 `types.ts` 上那段）：不给 = 不动，`null` = 挪回根层，
+   * 给标识 = 挪到它下面。这里把 `null` 落成 `undefined` 才是"没有父项"在 `WorkItem`
+   * 上的表示——而键**必须写进 draft**：随后的 `{ ...current, ...draft }` 靠键在不在
+   * 决定盖不盖，键不在的话清空就成了空操作。
+   */
+  if (op.parentId !== undefined) {
+    draft.parentId = op.parentId === null ? undefined : op.parentId;
+  }
+  if (op.parallelChildren !== undefined) {
+    draft.parallelChildren = op.parallelChildren;
+  }
   if (op.title !== undefined) {
     draft.title = op.title;
   }
@@ -375,6 +347,10 @@ function applyUpdate(
   const outcome = nextReason(current, status, op.blockReason);
   if ('problem' in outcome) {
     return reject('invalid-input', outcome.problem);
+  }
+  const relocated = relocationProblem(index, current, op);
+  if (relocated !== undefined) {
+    return relocated;
   }
   // 已经在进行中的项不与自己相撞，也不被反复要求审批：这一步不是一次"进入"。
   if (status === 'in_progress' && current.status !== 'in_progress') {

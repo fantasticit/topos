@@ -356,6 +356,25 @@ export type WorkOperation =
       readonly status?: WorkStatus | undefined;
       readonly title?: string | undefined;
       readonly detail?: string | undefined;
+      /**
+       * 挪到哪个父项下面。**`undefined` = 这次不动它，`null` = 挪回根层**——
+       * 与下面 `blockReason` 同一套三态约定。混为一谈的话，一次改标题的更新会顺手把
+       * 这一项甩回根层，而没有任何一处会报错。
+       *
+       * 没有这个字段的后果实测过：根层恒为串行（`gates.ts` 第 1 条），而
+       * `parallelChildren` 只能挂在父项上，于是"让几个根层的项并行"这件事的**唯一**
+       * 出路就是把它们挪到同一个父项下面。那条出路此前不存在，用户被迫走
+       * 取消 → 同标识重建 → 撞 `duplicate-id` → 换标识 → 层级还是不对 这一路。
+       * 一条规则只留下一条出路时，那条出路必须存在。
+       */
+      readonly parentId?: WorkId | null | undefined;
+      /**
+       * 放开 / 收起**这一项的子项**能不能同时进行。
+       *
+       * 与建项时同一个含义（标在父项上，不是标在要并行的那些项上），差别只是可以事后
+       * 改：树往往是先搭出来、跑起来之后才发现某一层该放开。
+       */
+      readonly parallelChildren?: boolean | undefined;
       readonly blockReason?: BlockReason | null | undefined;
       readonly assignee?: WorkAssignee | undefined;
       readonly outputLocator?: BlobLocator | undefined;

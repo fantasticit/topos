@@ -15,18 +15,17 @@
  * 这件事本来就落在它头上；由工具生成反而多一步"你刚建的那项叫什么"的往返。
  */
 import type {
-  BlockReason,
   WaivableConstraint,
   WorkApplyResult,
   WorkOperation,
   WorkAssignee,
-  WorkId,
   WorkItem,
   WorkScope,
   WorkStatus,
   WorkStore,
 } from './types.js';
 import { WAIVABLE_CONSTRAINTS, WORK_SCOPES, WORK_STATUSES } from './types.js';
+import { dependsOnOf, enumField, updatePatchOf } from './tool-input.js';
 
 import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
@@ -214,6 +213,21 @@ const UPDATE_SCHEMA: ToolInputSchema = {
     },
     detail: { description: '补充说明。', type: 'string' },
     id: { description: '要改的工作项标识。', type: 'string' },
+    parallelChildren: {
+      description:
+        '本项**的子项**可以同时进行。标在父项上，不是标在要并行的那些项上。' +
+        '根层没有父项，因此根层的项恒为串行——要让几项并行，先建一个父项、' +
+        '把它们用 parentId 挪进去，再在父项上标这一格。' +
+        '关掉它的时候，那一层不能还有两项以上在进行中。',
+      type: 'boolean',
+    },
+    parentId: {
+      description:
+        '把这一项挪到哪个父项下面。给空字符串表示挪回根层；不给这一格表示这次不动层级。' +
+        '挪动要过的闸门与建项时同一批：不能成环、父项要存在、作用域不能比父项宽、' +
+        '不能挪进一个已经终结的父项。',
+      type: 'string',
+    },
     reopen: { description: '把一个已终结的项重新打开（回到待办）。', type: 'boolean' },
     scope: { description: '改作用域：session 或 workspace。标识与历史不变。', type: 'string' },
     status: {
@@ -276,69 +290,6 @@ const QUERY_SCHEMA: ToolInputSchema = {
   },
   type: 'object',
 };
-
-function enumField<T extends string>(
-  input: unknown,
-  key: string,
-  allowed: readonly T[],
-): T | undefined | null {
-  const raw = stringField(input, key);
-  if (raw === undefined) {
-    return undefined;
-  }
-  return (allowed as readonly string[]).includes(raw) ? (raw as T) : null;
-}
-
-/**
- * 受阻原因的入参形态是 `kind:标识`。
- *
- * 扁成一个字符串而不是嵌套对象：工具入参的模式只声明到字段这一层，嵌套对象在多数端点上
- * 会被模型填成各种形状。**但落进存储的仍然是结构化数据**——扁平的只是这一次传参，
- * 自动恢复要用的那个标识一个字都没丢。
- */
-function parseBlockReason(raw: string): BlockReason | undefined {
-  const separator = raw.indexOf(':');
-  const kind = separator === -1 ? raw : raw.slice(0, separator);
-  const ref = separator === -1 ? '' : raw.slice(separator + 1).trim();
-  if (ref === '') {
-    return undefined;
-  }
-  switch (kind) {
-    case 'awaiting-user':
-      return { kind, requestId: ref };
-    case 'awaiting-dependency':
-      return { kind, workId: ref };
-    case 'awaiting-approval':
-      return { kind, approvalId: ref };
-    case 'awaiting-quota':
-      return { kind, resource: ref };
-    default:
-      return undefined;
-  }
-}
-
-/**
- * 前置标识表。`undefined` = 没有声明，`null` = 这次入参写坏了。
- *
- * **写坏了就当场拒，绝不做静默过滤**：把非字符串或空串悄悄剔掉，得到的是一条
- * 模型以为在等、实际谁都不等的项——它会被立刻派出去做一件输入还不存在的活，
- * 而从工具到存储没有任何一处会报错。空表与不写是同一件事（`depends.ts` 对空表也是
- * 一条都不判），因此不落一个空数组上去。
- */
-function dependsOnOf(input: unknown): readonly WorkId[] | undefined | null {
-  const raw = fieldOf(input, 'dependsOn');
-  if (raw === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(raw)) {
-    return null;
-  }
-  const ids = raw.filter((one): one is string => typeof one === 'string' && one.trim() !== '');
-  if (ids.length !== raw.length) {
-    return null;
-  }
-  return ids.length === 0 ? undefined : ids;
-}
 
 /** 解析结果：成功即执行者信封，失败即一段**模型据此就能改对**的正文。 */
 type AssigneeOutcome =
@@ -573,30 +524,11 @@ function updateTool(options: WorkToolsOptions): Tool {
           : rejection(rescoped);
       }
 
-      const status = enumField<WorkStatus>(input, 'status', WORK_STATUSES);
-      if (status === null) {
-        return toolFailure('invalid-input', `status 只能是 ${WORK_STATUSES.join(' / ')}。`);
+      const drafted = updatePatchOf(id, input);
+      if (drafted.kind === 'rejected') {
+        return drafted.result;
       }
-      const rawReason = stringField(input, 'blockReason');
-      const blockReason = rawReason === undefined ? undefined : parseBlockReason(rawReason);
-      if (rawReason !== undefined && blockReason === undefined) {
-        return toolFailure(
-          'invalid-input',
-          'blockReason 形如 awaiting-user:<标识>，冒号后面那个标识不能为空——' +
-            '自动恢复要靠它把"条件满足了"和"该恢复哪一项"对上号。',
-        );
-      }
-      const title = stringField(input, 'title');
-      const detail = stringField(input, 'detail');
-
-      const patch: WorkOperation = {
-        kind: 'update',
-        id,
-        ...(status === undefined ? {} : { status }),
-        ...(title === undefined ? {} : { title }),
-        ...(detail === undefined ? {} : { detail }),
-        ...(blockReason === undefined ? {} : { blockReason }),
-      };
+      const patch = drafted.patch;
       const denied = await gate(options, patch);
       if (denied !== undefined) {
         return denied;

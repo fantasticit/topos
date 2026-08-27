@@ -62,16 +62,74 @@ function busySibling(index: Index, parentId: WorkId | undefined): WorkItem | und
   if (parallelAllowed(index, parentId)) {
     return undefined;
   }
+  return runningIn(index, parentId)[0];
+}
+
+/**
+ * 某一层此刻正在跑的那些项。**它不问这一层放没放开并行**——三个调用方要的答案不同：
+ * 进入那一刻问的是"有没有人占着位置"（放开了就没人占），而关掉并行那一刻问的是
+ * "关掉之后会不会当场矛盾"，那时并行还开着，一个带并行判定的取法恒答"没人"。
+ */
+function runningIn(index: Index, parentId: WorkId | undefined): readonly WorkItem[] {
+  const running: WorkItem[] = [];
   for (const entry of index.values()) {
     if (entry.parentId === parentId && entry.status === 'in_progress') {
-      return entry;
+      running.push(entry);
     }
   }
-  return undefined;
+  return running;
 }
 
 function busyMessage(busy: WorkItem): string {
   return `同层已有进行中的工作项 ${busy.id}（${busy.title}），且该层未标记可并行；先把 ${busy.id} 推进到终态或受阻，或在父项上标记 parallelChildren`;
+}
+
+/**
+ * **挪进一层**这一刻的同层名额。
+ *
+ * 与 {@link entryProblem} 分开而不是复用它：那一个问的是"这一项此刻能不能开工"，
+ * 四道闸门里有三道（必经、依赖、审批）判的是**时序与授权**，与它挂在哪一层无关——
+ * 一次移动不该因为前置还没做完而被拒，那两件事不相干。这里只问一件事：落地之后
+ * 那一层会不会有两个在跑的项。
+ *
+ * **不判的话，移动就是一条绕过 `layer-busy` 的暗道**：把一个正在跑的项挪进一个已经
+ * 有人在跑的层，落地即违反"同层单一进行中"，而从工具到存储没有任何一处会报错。
+ *
+ * `moving` 自己排除在候选之外：挪到它已经在的那一层是一次空操作，不该被自己挡下。
+ */
+export function relocateProblem(
+  index: Index,
+  moving: WorkItem,
+  parentId: WorkId | undefined,
+): WorkApplyResult | undefined {
+  if (moving.status !== 'in_progress' || parallelAllowed(index, parentId)) {
+    return undefined;
+  }
+  const busy = runningIn(index, parentId).find((entry) => entry.id !== moving.id);
+  return busy === undefined ? undefined : reject('layer-busy', busyMessage(busy));
+}
+
+/**
+ * **关掉一层的并行**这一刻要过的闸。
+ *
+ * 那一层已经有两项以上在跑时拒绝：落地之后它当场就与"同层只能有一项进行中"矛盾。
+ * 这**不是**本文件第 3 条（"闸门只在进入那一刻判"）能豁免的——那一条说的是别去追认
+ * 既有状态，不是允许一次新的更新去制造矛盾。
+ *
+ * 出路要说得出口，且要指名道姓：只说一句"关不了"的话，调用方不知道该去推进谁。
+ */
+export function closeParallelProblem(index: Index, parent: WorkItem): WorkApplyResult | undefined {
+  const running = runningIn(index, parent.id);
+  if (running.length < 2) {
+    return undefined;
+  }
+  const named = running.map((entry) => entry.id).join('、');
+  return reject(
+    'layer-busy',
+    `${parent.id}（${parent.title}）下面此刻有 ${running.length} 项在进行中（${named}），` +
+      '关掉并行会让这一层当场违反「同层只能有一项进行中」；' +
+      '先把其中多余的推进到终态或受阻，只剩一项时再关。',
+  );
 }
 
 // ── 流程标记的强制 ────────────────────────────────────────────────────────
