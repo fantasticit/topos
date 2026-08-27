@@ -317,7 +317,6 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
       }
     }
   }
-  await copy(openaiDir(), path.join('node_modules', 'openai'));
   await stagePackageTree({
     name: '@modelcontextprotocol/client',
     from: path.join(repoRoot, 'packages', 'topos-plugin-mcp', 'dist', 'index.js'),
