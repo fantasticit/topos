@@ -32,11 +32,24 @@ import { ArtifactError, assertArtifactName } from '../artifact/types.js';
 
 import { guardWritePath, messageOf } from '@topos/core/tool-guard';
 import type { ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
-import { stringField, toolFailure } from '@topos/core/extension';
+import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
 
-/** 两个工具共用的那两个入参。**没有 path**——落点不是模型的事。 */
+/**
+ * 两个工具共用的那几个入参。**没有 path**——落点不是模型的事。
+ *
+ * `append` 是「一次说不完」的出路。实测形态：一份 48KB 的交付物，模型必须在一次响应里
+ * 把它整个吐进 `contents`，撞上单次输出上限就是截断，截断的 JSON 解析不了，这次调用
+ * 整个作废——而且重试必然再次失败，因为那个限制在模型那一侧，不在这里。分段之后每一段
+ * 都在上限之内，落点与名字一个字都不用变，路径仍然不在模型手里。
+ */
 export function landingSchemaProperties(what: string): ToolInputSchema['properties'] {
   return {
+    append: {
+      description:
+        `把这一段接在同名的那份${what}后面，而不是覆盖它（缺省覆盖）。` +
+        '内容一次说不完就分几段写，每段都带上它。',
+      type: 'boolean',
+    },
     contents: { description: `${what}的完整内容。`, type: 'string' },
     name: {
       description:
@@ -47,37 +60,58 @@ export function landingSchemaProperties(what: string): ToolInputSchema['properti
   };
 }
 
-export interface LandedFile {
-  /** 落盘后的绝对路径。 */
+/**
+ * 名字解析出来的落点。
+ *
+ * **与「写字节」分成两步**，因为有一条路只要落点不要写：`artifact_publish` 收尾时
+ * （只给名字、不给内容）要读回盘上那份完整的内容进库。合成一步的话，那条路就只能靠
+ * 再写一遍已经在盘上的东西来拿到路径——一次没有任何理由的覆盖，而且它会把并发写进来
+ * 的内容盖掉。
+ */
+export interface ArtifactTarget {
+  /** 绝对路径。 */
   readonly path: string;
   /** 相对工作区根的落点，形如 `out/report.md`。**回话里给的是它**，不是绝对路径。 */
   readonly at: string;
   /** 规范化后的名称（`\` 已换成 `/`）。产物记录里存的就是它。 */
   readonly name: string;
+}
+
+export interface LandedFile extends ArtifactTarget {
+  /**
+   * **落盘之后这个文件的完整内容**，不是这一次写进去的那一段。
+   *
+   * 摘要与入库都认它：追加的场景下"这一次写了什么"根本不是这份产物的身份，拿段内容去
+   * 算摘要会得到一个与盘上那份对不上的指纹，而资料库是内容寻址的。
+   */
   readonly content: Uint8Array;
+  /** 这一次实际写进去的字节数。追加时是这一段的长度，覆盖时与 `content` 等长。 */
+  readonly written: number;
+  /** 这一次是追加还是覆盖。调用方据它决定进不进资料库。 */
+  readonly appended: boolean;
 }
 
 export type LandingOutcome =
   | { readonly kind: 'landed'; readonly file: LandedFile }
   | { readonly kind: 'rejected'; readonly result: ToolResult };
 
+export type TargetOutcome =
+  | { readonly kind: 'target'; readonly target: ArtifactTarget }
+  | { readonly kind: 'rejected'; readonly result: ToolResult };
+
 /**
- * 把一份内容落进工作区里的某个约定目录。
+ * 名字 → 落点，**两道闸一道都不少**。
  *
- * **先校验再落盘**：一次名字非法的调用不该在盘上留下半个文件，也不该建出目录来。
+ * `assertArtifactName` 管**词法**（不能是绝对路径、不能含 `..` 与空段），
+ * `guardWritePath` 管**文件系统语义**（realpath 之后仍落在本次运行的可写根内）。
+ * 追加与收尾两条路都经这里——绕过去自己拼一次路径的实现，在那两条路上读到的、写到的
+ * 都可能是工作区之外的文件，而只测覆盖写的用例照样全绿。
  */
-export async function landArtifactFile(
+export function resolveArtifactTarget(
   context: ToolContext,
   dir: string,
   input: unknown,
-): Promise<LandingOutcome> {
-  const contents = stringField(input, 'contents');
-  if (contents === undefined) {
-    return {
-      kind: 'rejected',
-      result: toolFailure('invalid-input', 'contents 必须是字符串（这份东西的完整内容）。'),
-    };
-  }
+): TargetOutcome {
   let name: string;
   try {
     name = assertArtifactName(stringField(input, 'name'));
@@ -96,9 +130,62 @@ export async function landArtifactFile(
   if (guarded.kind === 'rejected') {
     return { kind: 'rejected', result: guarded.result };
   }
-  const content = new TextEncoder().encode(contents);
+  return { kind: 'target', target: { path: guarded.path, at, name } };
+}
+
+/**
+ * 追加时盘上已有的那一份。
+ *
+ * **读不出来就当没有**：`append` 的第一段落在一个还不存在的文件上是正常形态（要求模型
+ * 先来一次"不带 append 的空写"再追加的话，那就是一条它必须记住的仪式，而这次改动要治
+ * 的病正是"模型记不住约定"）。文件存在但读不动是另一回事，那会在随后的写入里如实报错。
+ */
+async function existingBytes(context: ToolContext, target: string): Promise<Uint8Array> {
+  if (!(await context.fs.exists(target))) {
+    return new Uint8Array(0);
+  }
+  return context.fs.readBytes(target);
+}
+
+function concatBytes(head: Uint8Array, tail: Uint8Array): Uint8Array {
+  const joined = new Uint8Array(head.byteLength + tail.byteLength);
+  joined.set(head, 0);
+  joined.set(tail, head.byteLength);
+  return joined;
+}
+
+/**
+ * 把一份内容落进工作区里的某个约定目录。
+ *
+ * **先校验再落盘**：一次名字非法的调用不该在盘上留下半个文件，也不该建出目录来。
+ *
+ * **`append` 只认 `true`**，与 `@topos/plugin-work` 的 `parallelChildren` 同一条判据：
+ * 这个键在契约上是"要不要接在后面"，把 `'false'`、`0`、`null` 一律当成"不接"是唯一
+ * 不会让人吃惊的读法。
+ */
+export async function landArtifactFile(
+  context: ToolContext,
+  dir: string,
+  input: unknown,
+): Promise<LandingOutcome> {
+  const contents = stringField(input, 'contents');
+  if (contents === undefined) {
+    return {
+      kind: 'rejected',
+      result: toolFailure('invalid-input', 'contents 必须是字符串（这份东西的完整内容）。'),
+    };
+  }
+  const resolved = resolveArtifactTarget(context, dir, input);
+  if (resolved.kind === 'rejected') {
+    return { kind: 'rejected', result: resolved.result };
+  }
+  const target = resolved.target;
+  const appended = fieldOf(input, 'append') === true;
+  const chunk = new TextEncoder().encode(contents);
+  let content: Uint8Array;
   try {
-    await context.fs.writeBytes(guarded.path, content);
+    content = appended ? concatBytes(await existingBytes(context, target.path), chunk) : chunk;
+    await context.fs.writeBytes(target.path, content);
   } catch (error) {
     return {
       kind: 'rejected',
@@ -106,6 +193,55 @@ export async function landArtifactFile(
     };
   }
   // 刚写出去的文件当然是"已经知道内容"的：登记它，后续 `Edit` / `Write` 覆盖不必再读一遍。
-  context.ledger.markRead(guarded.path);
-  return { kind: 'landed', file: { path: guarded.path, at, name, content } };
+  context.ledger.markRead(target.path);
+  return {
+    kind: 'landed',
+    file: { ...target, content, written: chunk.byteLength, appended },
+  };
+}
+
+/**
+ * **给了内容就写，只给名字就读回**——`artifact_publish` 那两条路合成的一个入口。
+ *
+ * 只给名字的意思是「这份东西已经写完了（多半是分几段 `append` 写的），交付它」。
+ * 那一路一个字节都不写：盘上那份就是定稿，再覆盖一遍既没有理由，也会把这中间别的
+ * 工具写进去的内容盖掉。
+ *
+ * **名字底下什么都没有时要说清是哪一种错**：模型的出路完全不同——一个是"名字写错了"，
+ * 一个是"还没写内容"。一句泛化的失败只会让它换个写法再试一遍。
+ */
+export async function landOrReadArtifactFile(
+  context: ToolContext,
+  dir: string,
+  input: unknown,
+): Promise<LandingOutcome> {
+  if (stringField(input, 'contents') !== undefined) {
+    return landArtifactFile(context, dir, input);
+  }
+  const resolved = resolveArtifactTarget(context, dir, input);
+  if (resolved.kind === 'rejected') {
+    return { kind: 'rejected', result: resolved.result };
+  }
+  const target = resolved.target;
+  if (!(await context.fs.exists(target.path))) {
+    return {
+      kind: 'rejected',
+      result: toolFailure(
+        'invalid-input',
+        `${target.name} 底下还没有任何内容，没有东西可以交付。` +
+          '要发布一份新的东西就把 contents 一并给上；' +
+          '要交付一份分段写好的东西，请先确认每一段都用同一个 name 写进去了。',
+      ),
+    };
+  }
+  let content: Uint8Array;
+  try {
+    content = await context.fs.readBytes(target.path);
+  } catch (error) {
+    return {
+      kind: 'rejected',
+      result: toolFailure('read-failed', `读取失败：${messageOf(error)}`),
+    };
+  }
+  return { kind: 'landed', file: { ...target, content, written: 0, appended: false } };
 }

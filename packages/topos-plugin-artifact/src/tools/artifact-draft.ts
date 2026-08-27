@@ -40,7 +40,8 @@ export function createArtifactDraftTool(options: ArtifactDraftToolOptions): Tool
     description:
       '写一份中间过程的东西：草稿、脚本、日志、抓下来的原始数据。落在哪儿由运行时决定，' +
       '你只需要给名字与内容；回话会告诉你它的路径，接着用别的工具读它、跑它。' +
-      '它不是交付物，不进资料库，用户也不会在成果里看到它——最终成果请用 artifact_publish。',
+      '它不是交付物，不进资料库，用户也不会在成果里看到它——最终成果请用 artifact_publish。' +
+      '内容一次说不完就分段：同一个 name 连着调用几次、每次带 append，它们会接成一份。',
     inputSchema: SCHEMA,
     name: ARTIFACT_DRAFT_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
