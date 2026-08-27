@@ -164,7 +164,7 @@ jobs:
           # 对不上时：干净树（CI 每次都是）当场报 `resource path 'binaries/topos-host-…'
           # doesn't exist`，构建失败。本机不一定——`binaries/` 从不自清，留着上一个
           # triple 的产物时构建会成功，装进包里的是另一个平台的 Node。完整说明见
-          # `.claude/skills/desktop-packaging/SKILL.md`。
+          # `.agents/skills/desktop-packaging/SKILL.md`。
           TOPOS_TARGET_TRIPLE: ${{ matrix.triple }}
         run: pnpm exec tauri build --target ${{ matrix.triple }}
 

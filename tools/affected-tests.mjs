@@ -12,6 +12,7 @@ import {
   longCoverageScopeProblem as findLongCoverageScopeProblem,
   normalized,
   ownerOf,
+  repositoryTargetedTestsForFile,
   SOURCE_AUDIT_TESTS,
   targetedTestsForFile,
 } from './affected-test-scope.mjs';
@@ -168,6 +169,8 @@ function targetedWorkspaceNames(files, workspaces) {
     const owner = ownerOf(file, workspaces);
     if (owner && targetedTestsForFile(file, owner).length > 0) {
       affected.add(owner.name);
+    } else if (repositoryTargetedTestsForFile(file).length > 0) {
+      affected.add('@topos/tools');
     }
   }
   return affected;
@@ -273,18 +276,19 @@ function targetedTestPlansForChanges(files, workspaces, fullTestAffected) {
   const testsByWorkspace = new Map();
   for (const file of files.map(normalized)) {
     const owner = ownerOf(file, workspaces);
-    if (!owner || fullTestAffected.has(owner.name)) {
+    const workspaceName = owner?.name ?? '@topos/tools';
+    if (fullTestAffected.has(workspaceName)) {
       continue;
     }
-    const tests = targetedTestsForFile(file, owner);
+    const tests = owner ? targetedTestsForFile(file, owner) : repositoryTargetedTestsForFile(file);
     if (tests.length === 0) {
       continue;
     }
-    const selected = testsByWorkspace.get(owner.name) ?? new Set();
+    const selected = testsByWorkspace.get(workspaceName) ?? new Set();
     for (const test of tests) {
       selected.add(test);
     }
-    testsByWorkspace.set(owner.name, selected);
+    testsByWorkspace.set(workspaceName, selected);
   }
   return sorted(testsByWorkspace.keys()).map((name) => ({
     script: 'test:files',

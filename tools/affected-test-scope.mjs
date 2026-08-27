@@ -69,12 +69,21 @@ const ASSET_AUDIT_TESTS = new Map([
 const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);
 const INTENTIONAL_FULL_COVERAGE_FILES = new Set(['packages/topos-app/vitest.config.ts']);
+const PROJECT_SKILL_PREFIXES = [
+  '.agents/skills/',
+  '.claude/skills/',
+  '.cursor/skills/',
+  '.cursor/rules/',
+];
 const TARGETED_TESTS_BY_FILE = new Map([
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
   ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
+  ['tools/project-skills.d.mts', ['project-skills.test.ts']],
+  ['tools/project-skills.mjs', ['project-skills.test.ts']],
+  ['tools/project-skills.test.ts', ['project-skills.test.ts']],
   ['packages/topos-app/src/KernelPluginRemove.tsx', ['test/kernel-plugin-revoke.test.tsx']],
   [
     'packages/topos-app/src/RemoveControl.tsx',
@@ -96,6 +105,13 @@ const TARGETED_TESTS_BY_FILE = new Map([
 ]);
 
 export const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
+
+export function repositoryTargetedTestsForFile(file) {
+  const target = normalized(file);
+  return PROJECT_SKILL_PREFIXES.some((prefix) => target.startsWith(prefix))
+    ? ['project-skills.test.ts']
+    : [];
+}
 
 export function ownerOf(file, workspaces) {
   const target = normalized(file);
