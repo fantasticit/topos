@@ -245,6 +245,8 @@ describe('哪些事件值得占一行', () => {
             kind: 'input',
             question: '选哪个',
             choices: [],
+            allowCustom: false,
+            multiple: false,
             multiline: false,
             defaultValue: undefined,
           },

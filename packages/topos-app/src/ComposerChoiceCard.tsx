@@ -28,23 +28,39 @@ export function ComposerChoiceCard(props: {
   pendingId: string;
   prompt: string;
   choices: readonly Choice[];
+  multiple?: boolean;
   onAction: (action: AnswerAction) => void;
 }) {
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState('');
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setActive(0);
     setDraft('');
+    setSelected(new Set());
     root.current?.focus();
   }, [props.pendingId]);
   const pages = Math.max(1, Math.ceil(props.choices.length / PAGE_SIZE));
   const page = Math.min(Math.floor(active / PAGE_SIZE), pages - 1);
   const shown = props.choices.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
   const pick = (choice: Choice) => {
+    if (props.multiple === true) {
+      setSelected((current) => toggled(current, choice.id));
+      return;
+    }
     props.onAction({ kind: 'choice', choiceId: choice.id, value: choice.label });
   };
   const submit = () => {
+    if (props.multiple === true) {
+      const chosen = props.choices.filter((choice) => selected.has(choice.id));
+      props.onAction({
+        kind: 'choices',
+        choiceIds: chosen.map((choice) => choice.id),
+        value: chosen.map((choice) => choice.label).join('、'),
+      });
+      return;
+    }
     const text = draft.trim();
     if (text !== '') {
       props.onAction({ kind: 'text', value: text });
@@ -148,6 +164,7 @@ export function ComposerChoiceCard(props: {
                 data-answer-choice={choice.id}
                 data-answer-index={String(index + 1)}
                 {...(index === active ? { 'data-answer-active': 'true' } : {})}
+                aria-pressed={props.multiple === true ? selected.has(choice.id) : undefined}
                 onMouseEnter={() => {
                   setActive(index);
                 }}
@@ -162,22 +179,24 @@ export function ComposerChoiceCard(props: {
             </li>
           );
         })}
-        <li>
-          <div className={styles.other}>
-            <Pencil size={14} className={styles.otherIcon ?? ''} />
-            <Input.TextArea
-              variant="borderless"
-              className={styles.otherField ?? ''}
-              data-answer-text=""
-              rows={1}
-              placeholder="其他补充…"
-              value={draft}
-              onChange={(event) => {
-                setDraft(event.target.value);
-              }}
-            />
-          </div>
-        </li>
+        {props.multiple === true ? null : (
+          <li>
+            <div className={styles.other}>
+              <Pencil size={14} className={styles.otherIcon ?? ''} />
+              <Input.TextArea
+                variant="borderless"
+                className={styles.otherField ?? ''}
+                data-answer-text=""
+                rows={1}
+                placeholder="其他补充…"
+                value={draft}
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                }}
+              />
+            </div>
+          </li>
+        )}
       </ul>
       <div className={styles.cardFoot}>
         <Button
@@ -192,4 +211,14 @@ export function ComposerChoiceCard(props: {
       </div>
     </div>
   );
+}
+
+function toggled(current: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(current);
+  if (next.has(id)) {
+    next.delete(id);
+  } else {
+    next.add(id);
+  }
+  return next;
 }

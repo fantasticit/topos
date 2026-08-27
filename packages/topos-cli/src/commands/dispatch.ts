@@ -28,6 +28,7 @@ import type { CliIo } from '../cli.js';
 import type { EnvTable } from './config.js';
 import type { EndpointProbe } from './doctor.js';
 import type { MountTui } from './tui.js';
+import { mcpCommand } from './mcp.js';
 
 export const USAGE = `topos ${CLI_VERSION}
 
@@ -82,6 +83,18 @@ export const USAGE = `topos ${CLI_VERSION}
     -o <目录>                   落点，缺省当前目录
   topos library [--search <q>]  资料库浏览。**含已过期清理的墓碑**——「东西去哪了」要答得上来
     --all                       跨**所有**工作空间列举（缺省只看当前那个）
+  topos mcp list                列出用户级 MCP 服务器（秘密只显示来源，不显示值）
+  topos mcp add|update <id>     新增或更新服务器；新增与连接配置变更后均保持停用
+    --command <程序> [--arg <值>] [--cwd <绝对路径>]
+    --url <URL> [--allow-insecure-http]
+    --env NAME=ENV_NAME         stdio 环境变量引用，可重复
+    --header NAME=ENV_NAME      HTTP 请求头的环境变量引用，可重复
+    --bearer-env ENV_NAME       Bearer 的环境变量引用
+    --secret bearer|env:NAME|header:NAME
+                                秘密值不进入 argv：终端内遮罩读取，非交互时逐行读标准输入
+  topos mcp remove|enable|disable|trust|untrust|test <id>
+  topos mcp import <文件|-> [--replace]
+                                导入常见 mcpServers JSON；- 表示标准输入
   topos --version / --help
 
 退出码：
@@ -101,7 +114,7 @@ export const USAGE = `topos ${CLI_VERSION}
                                 简写 cache = 缓存读写两项。**缺省不补零**：
                                 不声明就报错，免得"端点不支持缓存"与
                                 "这次没命中缓存"混成同一个 0。
-  TOPOS_WORK / TOPOS_SUBAGENT / TOPOS_WORKFLOW / TOPOS_SKILL_INSTALL
+  TOPOS_WORK / TOPOS_SUBAGENT / TOPOS_WORKFLOW / TOPOS_SKILL_INSTALL / TOPOS_MCP
                                 可选能力开关，**缺省全开**，设 0 关掉。
                                 关掉工作项会连带关掉流程（流程要落成工作项子树）。
   TOPOS_TEAM=<团队名>           点名才带队；工作区里读不出这个团队即报错，
@@ -146,6 +159,8 @@ export interface DispatchDeps {
    * 「`daemon status` 看的是另一棵数据根」——`ws` 曾经就是这样。
    */
   readonly daemon?: Omit<DaemonDeps, 'io' | 'env' | 'homedir'>;
+  readonly readStdin?: (() => Promise<string>) | undefined;
+  readonly readSecret?: ((label: string) => Promise<string>) | undefined;
 }
 
 /**
@@ -285,6 +300,20 @@ function dispatchDaemon(command: ParsedCommand, deps: DispatchDeps): Promise<num
   });
 }
 
+function dispatchMcp(command: ParsedCommand, deps: DispatchDeps): Promise<number> | undefined {
+  if (command.kind !== 'mcp') {
+    return undefined;
+  }
+  return mcpCommand(command, {
+    io: deps.io,
+    env: deps.env,
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+    ...(deps.isTty === undefined ? {} : { isTty: deps.isTty }),
+    ...(deps.readStdin === undefined ? {} : { readStdin: deps.readStdin }),
+    ...(deps.readSecret === undefined ? {} : { readSecret: deps.readSecret }),
+  });
+}
+
 export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Promise<number> {
   const standalone = dispatchStandalone(command, deps);
   if (standalone !== undefined) {
@@ -297,6 +326,10 @@ export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Prom
   const daemon = dispatchDaemon(command, deps);
   if (daemon !== undefined) {
     return daemon;
+  }
+  const mcp = dispatchMcp(command, deps);
+  if (mcp !== undefined) {
+    return mcp;
   }
   if (command.kind === 'run') {
     return runRun(command, deps);

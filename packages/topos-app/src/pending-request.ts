@@ -12,6 +12,7 @@ export type RequestAnswer =
       readonly outcome: 'answered' | 'cancelled' | 'unavailable';
       readonly value?: string;
       readonly choiceId?: string;
+      readonly choiceIds?: readonly string[];
     };
 
 export type RequestOutcomeStatus = 'answered' | 'rejected' | 'cancelled' | 'unavailable';
@@ -30,6 +31,7 @@ export interface RequestOutcome {
   readonly value?: string | undefined;
   /** 选的是哪一项。只有选择题有。 */
   readonly choiceId?: string | undefined;
+  readonly choiceIds?: readonly string[] | undefined;
 }
 
 /**
@@ -59,6 +61,7 @@ export function answeredPartsOf(answer: RequestAnswer): {
   readonly status: RequestOutcomeStatus;
   readonly value?: string;
   readonly choiceId?: string;
+  readonly choiceIds?: readonly string[];
 } {
   const status = requestOutcomeStatusOf(answer);
   if (answer.type !== 'input') {
@@ -68,6 +71,7 @@ export function answeredPartsOf(answer: RequestAnswer): {
     status,
     ...(answer.value === undefined ? {} : { value: answer.value }),
     ...(answer.choiceId === undefined ? {} : { choiceId: answer.choiceId }),
+    ...(answer.choiceIds === undefined ? {} : { choiceIds: answer.choiceIds }),
   };
 }
 
@@ -77,6 +81,7 @@ export type AnswerAction =
   | { readonly kind: 'cancel' }
   | { readonly kind: 'unavailable' }
   | { readonly kind: 'choice'; readonly choiceId: string; readonly value: string }
+  | { readonly kind: 'choices'; readonly choiceIds: readonly string[]; readonly value: string }
   | { readonly kind: 'text'; readonly value: string };
 
 export function requestStatusOf(
@@ -154,6 +159,14 @@ function inputAnswerOf(action: AnswerAction): RequestAnswer | undefined {
       type: 'input',
       outcome: 'answered',
       choiceId: action.choiceId,
+      value: action.value,
+    };
+  }
+  if (action.kind === 'choices') {
+    return {
+      type: 'input',
+      outcome: 'answered',
+      choiceIds: action.choiceIds,
       value: action.value,
     };
   }

@@ -17,6 +17,7 @@ import { dirname, resolve, extname } from 'node:path';
 import { isSkillAsset } from './lint-scope.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const eslintCli = resolve(repoRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
 
 function gitChangedFiles() {
   const out = spawnSync('git', ['status', '--porcelain'], { cwd: repoRoot, encoding: 'utf8' });
@@ -59,7 +60,7 @@ function main() {
 
   if (lintTargets.length > 0) {
     process.stderr.write(`verify-files: ESLint 校验 ${lintTargets.length} 个文件…\n`);
-    if (run('npx', ['eslint', '--max-warnings=0', ...lintTargets]) !== 0) {
+    if (run(process.execPath, [eslintCli, '--max-warnings=0', ...lintTargets]) !== 0) {
       failed = 1;
     }
   }

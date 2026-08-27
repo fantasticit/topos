@@ -159,7 +159,7 @@ export { beginRun } from './run.js';
 export type { ToolExtension, ToolExtensionContext, ToolSuite, ToolSuiteConfig } from './tools.js';
 export { createToolSuite } from './tools.js';
 
-export type { Agent, AgentConfig, AgentRunOptions } from './agent.js';
+export type { Agent, AgentConfig, AgentRunOptions, ToolFinalizer } from './agent.js';
 export { createAgent } from './agent.js';
 
 /**

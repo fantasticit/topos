@@ -25,6 +25,7 @@ import {
 } from '@/view/requests.js';
 import { PROMPT_OUTCOMES } from '@/render/types.js';
 import type { PromptBody } from '@/render/types.js';
+import { applyPromptKey } from '@/render/prompt.js';
 
 const HEAD = { v: 1, vMinor: 3, runId: 'r1', seq: 1, ts: 1_700_000_000_000 } as const;
 
@@ -49,6 +50,8 @@ const INPUT: PromptBody = {
   kind: 'input',
   question: '选一个',
   choices: [{ id: 'left', label: '左' }],
+  allowCustom: false,
+  multiple: false,
   multiline: false,
   defaultValue: undefined,
 };
@@ -126,6 +129,46 @@ describe('边界事实的结构化投影', () => {
 });
 
 describe('请求受理', () => {
+  it('多选请求从协议投影到按键作答，再生成带 choiceIds 的回复', () => {
+    const admission = admitRequest(
+      frame({
+        type: 'input',
+        prompt: '选择标签',
+        multiple: true,
+        choices: [
+          { id: 'a', label: '甲' },
+          { id: 'b', label: '乙' },
+        ],
+      }),
+    );
+    expect(admission.verdict).toBe('prompt');
+    if (admission.verdict !== 'prompt') {
+      return;
+    }
+    const body = admission.prompt.body;
+    expect(body.kind).toBe('input');
+    const typed = applyPromptKey(admission.prompt, '', '1,2', {
+      escape: false,
+      return: false,
+      backspace: false,
+      delete: false,
+    });
+    const submitted = applyPromptKey(admission.prompt, typed.draft ?? '', '', {
+      escape: false,
+      return: true,
+      backspace: false,
+      delete: false,
+    });
+
+    expect(submitted.answer).toBeDefined();
+    expect(replyPayloadOf(body, submitted.answer!)).toEqual({
+      type: 'input',
+      outcome: 'answered',
+      value: '甲、乙',
+      choiceIds: ['a', 'b'],
+    });
+  });
+
   it('权限请求变成一道审批题，id 原样带着——应答帧靠它回指', () => {
     const admission = admitRequest(
       frame({
@@ -142,7 +185,14 @@ describe('请求受理', () => {
 
   it('提问请求带上选项与默认值，没给选项就是自由输入题', () => {
     const withChoices = admitRequest(
-      frame({ type: 'input', prompt: '选', choices: [{ id: 'a', label: '甲' }], multiline: true }),
+      frame({
+        type: 'input',
+        prompt: '选',
+        choices: [{ id: 'a', label: '甲' }],
+        allowCustom: true,
+        multiple: true,
+        multiline: true,
+      }),
     );
     const free = admitRequest(frame({ type: 'input', prompt: '写点什么', defaultValue: '缺省' }));
 
@@ -150,6 +200,8 @@ describe('请求受理', () => {
       kind: 'input',
       question: '选',
       choices: [{ id: 'a', label: '甲' }],
+      allowCustom: true,
+      multiple: true,
       multiline: true,
       defaultValue: undefined,
     });
@@ -157,8 +209,21 @@ describe('请求受理', () => {
       kind: 'input',
       question: '写点什么',
       choices: [],
+      allowCustom: false,
+      multiple: false,
       multiline: false,
       defaultValue: '缺省',
+    });
+  });
+
+  it('URL 提问保留待访问地址，命令行不会把授权入口丢掉', () => {
+    const admission = admitRequest(
+      frame({ type: 'input', prompt: '完成授权后确认', url: 'https://localhost/authorize' }),
+    );
+
+    expect(admission.verdict === 'prompt' ? admission.prompt.body : undefined).toMatchObject({
+      kind: 'input',
+      url: 'https://localhost/authorize',
     });
   });
 
@@ -214,6 +279,20 @@ describe('答案 → 应答载荷', () => {
     expect(
       replyPayloadOf(INPUT, { kind: 'input', outcome: 'cancelled', value: '左', choiceId: 'left' }),
     ).toEqual({ type: 'input', outcome: 'cancelled' });
+    expect(
+      replyPayloadOf(INPUT, {
+        kind: 'input',
+        outcome: 'answered',
+        value: '左、右',
+        choiceId: undefined,
+        choiceIds: ['left', 'right'],
+      }),
+    ).toEqual({
+      type: 'input',
+      outcome: 'answered',
+      value: '左、右',
+      choiceIds: ['left', 'right'],
+    });
   });
 });
 

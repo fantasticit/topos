@@ -56,7 +56,7 @@ const STOPPED: StepResult = { owesTools: false, halted: true };
  * `undefined` 会在 JSON 序列化时被悄悄吃掉，重放回来的事件形状与写进去的不一致。
  */
 function resultEventOf(outcome: ToolCallOutcome): SessionEvent {
-  const { code, locator, bytes } = outcome.result;
+  const { code, locator, bytes, attachments } = outcome.result;
   return {
     type: 'tool.result',
     callId: outcome.callId,
@@ -66,6 +66,7 @@ function resultEventOf(outcome: ToolCallOutcome): SessionEvent {
     ...(code === undefined ? {} : { code }),
     ...(locator === undefined ? {} : { locator }),
     ...(bytes === undefined ? {} : { bytes }),
+    ...(attachments === undefined ? {} : { attachments }),
   };
 }
 

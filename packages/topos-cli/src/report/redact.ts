@@ -244,6 +244,10 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
   'session.started': eventMap({ sessionId: 'scalar' }),
   // 模型名与档案 id 都是标识，不含正文：直出即可。
   'run.model': eventMap({ runId: 'scalar', model: 'scalar', profileId: 'scalar' }),
+  'run.tools': eventMap({
+    runId: 'scalar',
+    tools: { list: { name: 'scalar', description: 'text', inputSchema: 'payload' } },
+  }),
   'session.forked': eventMap({
     parentSessionId: 'scalar',
     parentSeq: 'scalar',
@@ -270,6 +274,9 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     output: 'text',
     isError: 'scalar',
     code: 'scalar',
+    attachments: {
+      list: { locator: 'scalar', mediaType: 'scalar', bytes: 'scalar', name: 'text' },
+    },
   }),
   'memory.injected': eventMap({ scope: 'scalar', text: 'text', source: 'scalar' }),
   'work.injected': eventMap({ text: 'text', workIds: 'scalar-list' }),

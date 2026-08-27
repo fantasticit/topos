@@ -38,6 +38,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { stagePackageTree } from './stage-package-tree.mjs';
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const desktopRoot = path.resolve(here, '..');
 export const repoRoot = path.resolve(desktopRoot, '..', '..');
@@ -254,6 +256,7 @@ export const SIDECAR_PACKAGES = Object.freeze([
   Object.freeze({ name: '@topos/plugin-app-theme', dir: 'topos-plugin-app-theme' }),
   Object.freeze({ name: '@topos/plugin-artifact', dir: 'topos-plugin-artifact' }),
   Object.freeze({ name: '@topos/plugin-context', dir: 'topos-plugin-context' }),
+  Object.freeze({ name: '@topos/plugin-mcp', dir: 'topos-plugin-mcp' }),
   Object.freeze({ name: '@topos/plugin-memory', dir: 'topos-plugin-memory' }),
   Object.freeze({ name: '@topos/plugin-skill', dir: 'topos-plugin-skill' }),
   Object.freeze({ name: '@topos/plugin-subagent', dir: 'topos-plugin-subagent' }),
@@ -336,6 +339,11 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
     }
   }
   await copy(openaiDir(), path.join('node_modules', 'openai'));
+  await stagePackageTree({
+    name: '@modelcontextprotocol/client',
+    from: path.join(repoRoot, 'packages', 'topos-plugin-mcp', 'dist', 'index.js'),
+    copy,
+  });
   await stageWindowsLauncher(copy, triple);
   return target;
 }

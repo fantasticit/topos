@@ -19,7 +19,7 @@ import type { BlobLocator } from '../store/types.js';
  * **只取类型**。`tools/` 与本模块此前互相值引过（`memory-tools.ts` 值引 `MEMORY_SCOPES`，
  * 那条边随记忆外置一起没了）；type-only 在编译后整条擦除，运行时不会再长出环。
  */
-import type { ToolErrorCode } from '../tools/types.js';
+import type { ToolAttachmentRef, ToolErrorCode } from '../tools/types.js';
 
 /*
  * **值 import，刻意如此**。注册表与 core 自带的七条投影规则在同一个模块里，
@@ -123,6 +123,8 @@ export interface ToolResultEvent extends SessionEventBase {
   readonly locator?: BlobLocator;
   /** 溢出时完整内容的字节数（UTF-8）。 */
   readonly bytes?: number;
+  /** 工具结果产生的全部媒体或二进制定位符。 */
+  readonly attachments?: readonly ToolAttachmentRef[];
 }
 
 /**
@@ -263,6 +265,19 @@ export interface RunModelEvent extends SessionEventBase {
   readonly model: string;
   /** 档案 id（`config.json` 里那条）。缺省表示这次不是从档案来的（环境变量直配）。 */
   readonly profileId?: string;
+}
+
+export interface RunToolDefinition {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: import('../tools/types.js').ToolInputSchema;
+}
+
+/** 首个模型请求前冻结的最终工具表；记账用，不投影进模型历史。 */
+export interface RunToolsEvent extends SessionEventBase {
+  readonly type: 'run.tools';
+  readonly runId: string;
+  readonly tools: readonly RunToolDefinition[];
 }
 
 /**
@@ -419,6 +434,7 @@ export interface ExtensionEvent extends SessionEventBase {
 export type BookkeepingEvent =
   | SessionStartedEvent
   | RunModelEvent
+  | RunToolsEvent
   | RunSettledEvent
   | SessionForkedEvent
   | SessionNoticeEvent

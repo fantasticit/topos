@@ -59,12 +59,18 @@ export interface SystemConfig {
   readonly version: number;
   readonly models: ModelProfileDoc;
   readonly workspaces: readonly WorkspaceEntry[];
+  /**
+   * 一方插件各自拥有的用户级配置口袋。core 只校验它是对象并原样保留，
+   * 不读取其中任何命名空间的结构。
+   */
+  readonly extensions?: Readonly<Record<string, unknown>>;
 }
 
 export const EMPTY_SYSTEM_CONFIG: SystemConfig = Object.freeze({
   version: SYSTEM_CONFIG_VERSION,
   models: EMPTY_MODEL_DOC,
   workspaces: Object.freeze([]),
+  extensions: Object.freeze({}),
 });
 
 /**
@@ -85,6 +91,7 @@ export async function readSystemConfig(docs: DocStore): Promise<SystemConfig> {
       version: typeof parsed.version === 'number' ? parsed.version : SYSTEM_CONFIG_VERSION,
       models: modelsOf(parsed.models),
       workspaces: entriesOf(parsed.workspaces),
+      ...(parsed.extensions === undefined ? {} : { extensions: extensionsOf(parsed.extensions) }),
     };
   } catch {
     await quarantine(docs, raw);
@@ -208,6 +215,12 @@ function modelsOf(
  */
 function entriesOf(raw: unknown): readonly WorkspaceEntry[] {
   return Array.isArray(raw) ? raw.filter(isRecordWithId<WorkspaceEntry>) : [];
+}
+
+function extensionsOf(raw: unknown): Readonly<Record<string, unknown>> {
+  return typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : {};
 }
 
 function isRecordWithId<T>(value: unknown): value is T {

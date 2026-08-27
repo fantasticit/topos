@@ -352,13 +352,23 @@ function builtinTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[]
  * 拿不到自己那份配置就返回空表（`preview.seam` 那条样板）。核心因此不再认识
  * "工作项"、"团队"这些词，而"没有落点就不装"这条纪律一个字都没丢。
  */
-function extensionTools(
+function appendExtensionTools(
   run: RunContext,
   config: ToolSuiteConfig,
-  knownToolNames: () => readonly string[],
+  initial: readonly Tool[],
 ): readonly Tool[] {
-  const context: ToolExtensionContext = { run, config, knownToolNames };
-  return (config.toolExtensions ?? []).flatMap((contribute) => contribute(context));
+  let assembled = initial;
+  const context: ToolExtensionContext = {
+    run,
+    config,
+    knownToolNames: () => assembled.map((tool) => tool.name),
+  };
+  for (const contribute of config.toolExtensions ?? []) {
+    const next = [...assembled, ...contribute(context)];
+    assertUniqueToolNames(next);
+    assembled = next;
+  }
+  return assembled;
 }
 
 /**
@@ -448,20 +458,30 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
    * （只能收窄，不能凭空长出能力）。它只在模型真的调用时才问，那时下面这个变量早已
    * 填好——现算一份交给它，得到的只会是一张空表。
    */
-  let assembled: readonly Tool[] = [];
+  const baseTools = [
+    ...(config.tools ?? builtinTools(run, config)),
+    ...ask,
+    ...(config.extraTools ?? []),
+  ];
+  assertUniqueToolNames(baseTools);
+  // **逐条排在最后**：后一项在贡献时能看见内置、宿主工具和此前贡献，因而可以在
+  // 返回前隔离整组冲突工具；贡献保留的 thunk 在执行时仍读取最终全集。
+  const assembled = Object.freeze(appendExtensionTools(run, config, baseTools));
   const suite = Object.freeze({
-    tools: Object.freeze([
-      ...(config.tools ?? builtinTools(run, config)),
-      ...ask,
-      ...(config.extraTools ?? []),
-      // **排在最后**：能力块的工具要能看见（并且不覆盖）宿主自己追加的那些，
-      // 而 `knownToolNames` 读的是这张表装完之后的全集，两者顺序无关。
-      ...extensionTools(run, config, () => assembled.map((tool) => tool.name)),
-    ]),
+    tools: assembled,
     context,
     policy,
     modeSource,
   });
-  assembled = suite.tools;
   return suite;
+}
+
+function assertUniqueToolNames(tools: readonly Tool[]): void {
+  const seen = new Set<string>();
+  for (const tool of tools) {
+    if (seen.has(tool.name)) {
+      throw new Error(`DUPLICATE_TOOL_NAME：最终工具表中重复注册 ${tool.name}`);
+    }
+    seen.add(tool.name);
+  }
 }

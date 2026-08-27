@@ -75,15 +75,25 @@ export interface RecordedSpill {
 export function recordedSpillsOf(events: readonly SessionEvent[]): readonly RecordedSpill[] {
   const spills: RecordedSpill[] = [];
   for (const event of events) {
-    if (event.type !== 'tool.result' || event.locator === undefined) {
+    if (event.type !== 'tool.result') {
       continue;
     }
-    spills.push({
-      bytes: event.bytes,
-      callId: event.callId,
-      locator: event.locator,
-      name: event.name,
-    });
+    if (event.locator !== undefined) {
+      spills.push({
+        bytes: event.bytes,
+        callId: event.callId,
+        locator: event.locator,
+        name: event.name,
+      });
+    }
+    for (const attachment of event.attachments ?? []) {
+      spills.push({
+        bytes: attachment.bytes,
+        callId: event.callId,
+        locator: attachment.locator,
+        name: event.name,
+      });
+    }
   }
   return spills;
 }

@@ -13,6 +13,8 @@
 export const TRANSPORTS = ['inproc', 'stdio'] as const;
 export type TransportKind = (typeof TRANSPORTS)[number];
 
+import { parseMcpArgs, type McpArgs } from './mcp-args.js';
+
 /**
  * 后台服务的四个动作。**闭集住在解析层**，与 `TRANSPORTS` 同一个理由：
  * 命令面认得的取值就是这一份，命令实现再抄一份，两边迟早漂移。
@@ -98,6 +100,7 @@ export type ParsedCommand =
   | { readonly kind: 'daemon'; readonly action: DaemonAction }
   | { readonly kind: 'ws'; readonly action: 'list' }
   | { readonly kind: 'ws'; readonly action: 'use' | 'new'; readonly workspaceId: string }
+  | McpArgs
   /** 参数错误：**未发起任何模型调用**，退出码 2。 */
   | { readonly kind: 'usage-error'; readonly message: string };
 
@@ -493,6 +496,10 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
   if (first === 'skill') {
     return parseSkill(rest);
   }
+  return parseStructuredCommand(first, rest);
+}
+
+function parseStructuredCommand(first: string, rest: readonly string[]): ParsedCommand {
   if (first === 'expert' || first === 'workflow') {
     return parseAsset(first, rest);
   }
@@ -507,6 +514,9 @@ export function parseArgs(argv: readonly string[]): ParsedCommand {
   }
   if (first === 'library') {
     return parseLibrary(rest);
+  }
+  if (first === 'mcp') {
+    return parseMcpArgs(rest);
   }
   return usageError(`未知命令：${first}`);
 }

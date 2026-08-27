@@ -10,6 +10,7 @@ import {
   type RequestAnswer,
 } from './pending-request.js';
 import styles from './composer-answer.module.css';
+import { desktopOpenerOf, openExternalLink } from './open-link.js';
 
 export function ComposerAnswer(props: {
   pending: PendingRequest;
@@ -113,12 +114,16 @@ function InputAnswer(props: {
     setDraft('');
   }, [props.pendingId]);
   const choices = props.request.choices ?? [];
+  if (props.request.url !== undefined) {
+    return <UrlAnswer request={props.request} onAction={props.onAction} />;
+  }
   if (choices.length > 0) {
     return (
       <ComposerChoiceCard
         pendingId={props.pendingId}
         prompt={props.request.prompt}
         choices={choices}
+        multiple={props.request.multiple === true}
         onAction={props.onAction}
       />
     );
@@ -166,4 +171,51 @@ function InputAnswer(props: {
       </div>
     </>
   );
+}
+
+function UrlAnswer(props: { request: InputRequest; onAction: (action: AnswerAction) => void }) {
+  const href = safeUrl(props.request.url ?? '');
+  return (
+    <div className={styles.card} data-answer-url="true">
+      <p className={styles.prompt}>{props.request.prompt}</p>
+      {href === undefined ? null : (
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-answer-url-link="true"
+          onClick={(event) => {
+            if (desktopOpenerOf(window) === undefined) {
+              return;
+            }
+            event.preventDefault();
+            void openExternalLink(window, href);
+          }}
+        >
+          {href}
+        </a>
+      )}
+      <div className={styles.actions}>
+        <Button
+          type="primary"
+          data-answer-url-complete="true"
+          onClick={() => props.onAction({ kind: 'text', value: '' })}
+        >
+          已完成
+        </Button>
+        <Button data-answer-url-cancel="true" onClick={() => props.onAction({ kind: 'cancel' })}>
+          取消
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function safeUrl(raw: string): string | undefined {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
 }

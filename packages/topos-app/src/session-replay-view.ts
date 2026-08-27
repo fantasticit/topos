@@ -115,6 +115,8 @@ export const TOOL_ERROR_LABELS: Readonly<Record<ToolErrorCode, string>> = {
   timeout: '超时',
   'command-failed': '命令以非零退出',
   'search-failed': '检索失败',
+  'external-tool-failed': '外部工具执行失败',
+  'external-tool-unavailable': '外部工具当前不可用',
 };
 
 /** 一个工具错误码该怎么说。认不出时**不把码拼进句子**，那个值只进 `data-*` 与 `title`。 */

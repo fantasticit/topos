@@ -20,6 +20,7 @@ export type {
   ToolContext,
   ToolErrorCode,
   ToolInputSchema,
+  ToolAttachmentRef,
   ToolResult,
 } from './types.js';
 export { TOOL_ERROR_CODES, ToolConfigError } from './types.js';

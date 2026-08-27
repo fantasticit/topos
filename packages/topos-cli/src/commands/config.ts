@@ -40,12 +40,13 @@ export const ENV_KEYS = {
   contextWindow: 'TOPOS_MODEL_CONTEXT_WINDOW',
   usageScope: 'TOPOS_MODEL_USAGE_SCOPE',
   /*
-   * 以下四个是**布尔开关**（走 `capabilityEnabled`：`0`/`false`/`off`/空串算关，其余算开）。
+   * 以下五个是**布尔开关**（走 `capabilityEnabled`：`0`/`false`/`off`/空串算关，其余算开）。
    */
   work: 'TOPOS_WORK',
   subagent: 'TOPOS_SUBAGENT',
   workflow: 'TOPOS_WORKFLOW',
   skillInstall: 'TOPOS_SKILL_INSTALL',
+  mcp: 'TOPOS_MCP',
   /**
    * **`TOPOS_TEAM` 不是开关，是团队名**——`runtime.ts` 拿它当会话没选过团队时的初始值。
    *

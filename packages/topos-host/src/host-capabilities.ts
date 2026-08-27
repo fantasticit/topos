@@ -81,7 +81,7 @@ function isOff(raw: string): boolean {
   return normalized === '0' || normalized === 'false' || normalized === 'off' || normalized === '';
 }
 
-// ── 十二个能力块 ──────────────────────────────────────────────────────────
+// ── 十三个能力块 ──────────────────────────────────────────────────────────
 
 /**
  * 一个能力块。**与运行时装进来的内核级插件是两种东西**，别混着看：
@@ -177,6 +177,11 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
     packageName: '@topos/plugin-skill',
     requires: Object.freeze([]),
     pinned: '「插件 → 技能」、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。',
+  }),
+  Object.freeze({
+    id: 'mcp',
+    packageName: '@topos/plugin-mcp',
+    requires: Object.freeze([]),
   }),
   /*
    * **桌面外观。**

@@ -64,6 +64,8 @@ function choicePrompt(): PromptView {
         { id: 'left', label: '左' },
         { id: 'right', label: '右' },
       ],
+      allowCustom: false,
+      multiple: false,
       multiline: false,
       defaultValue: undefined,
     },
@@ -77,6 +79,8 @@ function freeTextPrompt(defaultValue?: string): PromptView {
       kind: 'input',
       question: '写点什么',
       choices: [],
+      allowCustom: false,
+      multiple: false,
       multiline: true,
       defaultValue,
     },
@@ -123,6 +127,53 @@ describe('审批：三个键，没有默认键', () => {
 });
 
 describe('提问：选择题按序号', () => {
+  it('多选题用逗号分隔序号，回车一次提交全部 choiceIds', () => {
+    const prompt: PromptView = {
+      id: 'multiple',
+      body: {
+        kind: 'input',
+        question: '选择标签',
+        choices: [
+          { id: 'a', label: '甲' },
+          { id: 'b', label: '乙' },
+        ],
+        allowCustom: false,
+        multiple: true,
+        multiline: false,
+        defaultValue: undefined,
+      },
+    };
+
+    expect(applyPromptKey(prompt, '', '1,2', NO_KEY).draft).toBe('1,2');
+    expect(applyPromptKey(prompt, '1,2', '', { ...NO_KEY, return: true }).answer).toEqual({
+      kind: 'input',
+      outcome: 'answered',
+      value: '甲、乙',
+      choiceId: undefined,
+      choiceIds: ['a', 'b'],
+    });
+  });
+
+  it('多选题尚未选择时，回车不会提交空答案', () => {
+    const prompt: PromptView = {
+      id: 'multiple-empty',
+      body: {
+        kind: 'input',
+        question: '选择标签',
+        choices: [
+          { id: 'a', label: '甲' },
+          { id: 'b', label: '乙' },
+        ],
+        allowCustom: false,
+        multiple: true,
+        multiline: false,
+        defaultValue: undefined,
+      },
+    };
+
+    expect(applyPromptKey(prompt, '', '', { ...NO_KEY, return: true })).toEqual({});
+  });
+
   it('序号选中对应的选项，答复带上它的 id', () => {
     expect(applyPromptKey(choicePrompt(), '', '2', NO_KEY).answer).toEqual({
       kind: 'input',
@@ -151,6 +202,38 @@ describe('提问：选择题按序号', () => {
 });
 
 describe('提问：自由输入', () => {
+  it('带辅助选项的自由输入仍可提交普通值，也能显式选择省略', () => {
+    const prompt: PromptView = {
+      id: 'mixed',
+      body: {
+        kind: 'input',
+        question: '可选备注',
+        choices: [
+          { id: 'empty', label: '提交空字符串' },
+          { id: 'omit', label: '不提供此项' },
+        ],
+        allowCustom: true,
+        multiple: false,
+        multiline: false,
+        defaultValue: undefined,
+      },
+    };
+
+    expect(applyPromptKey(prompt, '', '正常内容', NO_KEY).draft).toBe('正常内容');
+    expect(applyPromptKey(prompt, '正常内容', '', { ...NO_KEY, return: true }).answer).toEqual({
+      kind: 'input',
+      outcome: 'answered',
+      value: '正常内容',
+      choiceId: undefined,
+    });
+    expect(applyPromptKey(prompt, ':2', '', { ...NO_KEY, return: true }).answer).toEqual({
+      kind: 'input',
+      outcome: 'answered',
+      value: '不提供此项',
+      choiceId: 'omit',
+    });
+  });
+
   it('敲字进草稿，回车提交草稿', () => {
     const typed = applyPromptKey(freeTextPrompt(), '你', '好', NO_KEY);
     const submitted = applyPromptKey(freeTextPrompt(), '你好', '', { ...NO_KEY, return: true });
@@ -303,6 +386,27 @@ describe('接上按键的面板（真渲染）', () => {
 });
 
 describe('呈现', () => {
+  it('URL 提问把待访问地址呈现在终端中', () => {
+    const prompt = {
+      id: 'url-input',
+      body: {
+        kind: 'input',
+        question: '完成授权后确认',
+        choices: [],
+        allowCustom: false,
+        multiple: false,
+        multiline: false,
+        defaultValue: undefined,
+        url: 'https://localhost/authorize',
+      },
+    } as unknown as PromptView;
+    const instance = render(<PromptPanel prompt={prompt} draft="" ascii />);
+    const frame = instance.lastFrame() ?? '';
+    instance.unmount();
+
+    expect(frame).toContain('https://localhost/authorize');
+  });
+
   it('审批面板把三个键位都画出来——没画出来的键等于不存在', () => {
     const instance = render(<PromptPanel prompt={APPROVAL} draft="" ascii />);
     const frame = instance.lastFrame() ?? '';

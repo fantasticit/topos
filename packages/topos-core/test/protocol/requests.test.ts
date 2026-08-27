@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { decodeServerFrame, encodeFrame } from '@/protocol/codec';
-import type { ServerFrame } from '@/protocol/frames';
+import { decodeClientFrame, decodeServerFrame, encodeFrame } from '@/protocol/codec';
+import type { ClientFrame, ServerFrame } from '@/protocol/frames';
 import {
   AGENT_REQUEST_TYPES,
   APPROVAL_DECISIONS,
@@ -258,5 +258,43 @@ describe('protocol/requests 拒绝的来源（design D13）', () => {
     };
 
     expect(isKernelEnforced(egress)).toBe(true);
+  });
+});
+
+describe('MCP elicitation 的次版本字段', () => {
+  it('URL、多选选项与多选答案经编解码完整保留', () => {
+    const request: ServerFrame = {
+      v: PROTOCOL_VERSION,
+      vMinor: PROTOCOL_MINOR_VERSION,
+      runId: 'run-mcp',
+      seq: 1,
+      ts: 1,
+      kind: 'request',
+      id: 'input-1',
+      request: {
+        type: 'input',
+        prompt: '选择标签',
+        url: 'https://127.0.0.1/authorize',
+        multiple: true,
+        allowCustom: true,
+        choices: [
+          { id: 'a', label: 'A' },
+          { id: 'b', label: 'B' },
+        ],
+      },
+    };
+    const reply: ClientFrame = {
+      v: PROTOCOL_VERSION,
+      vMinor: PROTOCOL_MINOR_VERSION,
+      runId: 'run-mcp',
+      seq: 1,
+      ts: 2,
+      kind: 'reply',
+      id: 'input-1',
+      payload: { type: 'input', outcome: 'answered', choiceIds: ['a', 'b'] },
+    };
+
+    expect(decodeServerFrame(encodeFrame(request))).toEqual({ ok: true, frame: request });
+    expect(decodeClientFrame(encodeFrame(reply))).toEqual({ ok: true, frame: reply });
   });
 });

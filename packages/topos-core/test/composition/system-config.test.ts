@@ -108,6 +108,35 @@ describe('系统配置的落点', () => {
       runtime.dispose();
     }
   });
+
+  it('完整保留扩展配置口袋——core 不解释插件命名空间', async () => {
+    const { process: runtime } = await openFresh();
+    try {
+      await runtime.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 1,
+          models: { currentId: null, bindings: {}, profiles: [], secrets: {} },
+          workspaces: [],
+          extensions: {
+            'topos.mcp': {
+              version: 1,
+              servers: [{ id: 'local-tools', enabled: false }],
+            },
+          },
+        }),
+      );
+
+      expect((await readSystemConfig(runtime.docs)).extensions).toEqual({
+        'topos.mcp': {
+          version: 1,
+          servers: [{ id: 'local-tools', enabled: false }],
+        },
+      });
+    } finally {
+      runtime.dispose();
+    }
+  });
 });
 
 describe('工作空间登记', () => {

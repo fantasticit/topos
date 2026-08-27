@@ -383,6 +383,8 @@ export type LiveAction =
       readonly value?: string;
       /** 选的是哪一项。只有选择题有。 */
       readonly choiceId?: string;
+      /** 多选时选中的全部项。 */
+      readonly choiceIds?: readonly string[];
     }
   | {
       readonly type: 'local-user';
@@ -607,13 +609,18 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
  */
 function outcomeEntryOf(action: Extract<LiveAction, { type: 'answered' }>): RequestOutcomeEntry {
   const status = action.status ?? 'answered';
-  if (action.value === undefined && action.choiceId === undefined) {
+  if (
+    action.value === undefined &&
+    action.choiceId === undefined &&
+    action.choiceIds === undefined
+  ) {
     return status;
   }
   return {
     status,
     ...(action.value === undefined ? {} : { value: action.value }),
     ...(action.choiceId === undefined ? {} : { choiceId: action.choiceId }),
+    ...(action.choiceIds === undefined ? {} : { choiceIds: action.choiceIds }),
   };
 }
 

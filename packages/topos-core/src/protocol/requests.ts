@@ -147,8 +147,14 @@ export interface InputRequest {
   readonly prompt: string;
   /** 给定选项时界面可渲染成选择题；为空则是自由文本。 */
   readonly choices?: readonly InputChoice[];
+  /** 选项是辅助动作，用户仍可提交不在选项中的自由值。 */
+  readonly allowCustom?: boolean;
+  /** 多选模式；缺省为单选。 */
+  readonly multiple?: boolean;
   readonly multiline?: boolean;
   readonly defaultValue?: string;
+  /** 需要用户在外部页面完成操作时展示的链接；客户端不得自动打开。 */
+  readonly url?: string;
 }
 
 /** 协议本版已定义的全部请求。 */
@@ -221,6 +227,8 @@ export interface InputReply {
   /** 仅 `outcome === 'answered'` 时有意义。 */
   readonly value?: string;
   readonly choiceId?: string;
+  /** 多选回答；声明顺序由客户端保留。 */
+  readonly choiceIds?: readonly string[];
 }
 
 export type ReplyPayload = PermissionReply | InputReply;

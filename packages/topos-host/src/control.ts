@@ -60,6 +60,7 @@ import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
 import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
+import { handleMcp, MCP_METHODS } from './mcp-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
 
@@ -265,6 +266,8 @@ const METHODS: Record<string, MethodHandler> = {
   ...bindMethods(AUTOMATION_METHODS, handleAutomation),
   // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
   ...bindMethods(MEMORY_METHODS, handleMemory),
+  // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
+  ...bindMethods(MCP_METHODS, handleMcp),
   /*
    * 可观测性四件套（`topos-observability` §8）。
    *
@@ -458,14 +461,30 @@ async function answerFrom(
   }
   const value = optionalString(params, 'value');
   const choiceId = optionalString(params, 'choiceId');
+  const choiceIds = optionalStringArray(params, 'choiceIds');
   return {
     ok: host.answerRequest(sessionId, id, {
       type: 'input',
       outcome: inputOutcomeOf(params),
       ...(value === undefined ? {} : { value }),
       ...(choiceId === undefined ? {} : { choiceId }),
+      ...(choiceIds === undefined ? {} : { choiceIds }),
     }),
   };
+}
+
+function optionalStringArray(
+  params: Record<string, unknown>,
+  key: string,
+): readonly string[] | undefined {
+  const value = params[key];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
+    throw new HostError('INVALID_PARAMS', `${key} 必须是字符串数组。`, { rpcCode: -32602 });
+  }
+  return value;
 }
 
 function validateAnswerFields(params: Record<string, unknown>): void {

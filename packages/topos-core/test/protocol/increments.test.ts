@@ -183,7 +183,7 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // （test/protocol/work-depends.test.ts；`topos-team-activity` 一期）。它是**加字段**
     // 而不是加事件类型，因此上面那条"最后一次"没有被推翻。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
-    expect(PROTOCOL_MINOR_VERSION).toBe(17);
+    expect(PROTOCOL_MINOR_VERSION).toBe(18);
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });
