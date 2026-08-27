@@ -15,6 +15,7 @@ import { applyEnvelope, emptyLive, parseClientEnvelope, reduceLive } from '@/liv
 const hydrated = (): ReturnType<typeof emptyLive> =>
   reduceLive(emptyLive(), {
     type: 'hydrate',
+    openedWorkspaceId: 'w',
     sessions: [{ sessionId: 'a', workspaceId: 'w', phase: 'idle', pendingRequests: [] }],
   });
 
@@ -74,6 +75,32 @@ describe('会话新增', () => {
       workspaceId: 'w',
       createdAt: 7,
     });
+  });
+
+  /**
+   * **别处的会话不进这一屏。**
+   *
+   * 这条信封是广播的，而任务列表这一侧从来不按工作区过滤——它一直靠宿主
+   * `session.list` 按工作区收口（那条收口当初修的正是「同一条会话出现在每一个工作区
+   * 的任务列表里，点进去是上一个工作区的对话正文」）。定时任务最容易撞上：任务是
+   * 用户级的、每条自带自己的工作区，到点触发时宿主不会去改"此刻打开的是哪一个"。
+   */
+  it('别的工作区触发的那条不进当前列表', () => {
+    const state = applyEnvelope(hydrated(), {
+      type: 'session',
+      session: { sessionId: 'auto-elsewhere', workspaceId: 'another-workspace', phase: 'idle' },
+    });
+
+    expect(state.sessions.map((one) => one.sessionId)).toEqual(['a']);
+  });
+
+  it('还没打开任何工作区时不挡——那时列表本来就是宿主给什么显示什么', () => {
+    const state = applyEnvelope(emptyLive(), {
+      type: 'session',
+      session: { sessionId: 'auto-1', workspaceId: 'w', phase: 'idle' },
+    });
+
+    expect(state.sessions.map((one) => one.sessionId)).toEqual(['auto-1']);
   });
 
   it('缺了工作区的那条整条不要——画出来也是一行点不开的任务', () => {

@@ -7,13 +7,10 @@ import {
   listSessionIds,
   listWorkspaceIds,
   openWorkspaceContext,
-  TOOLS_PRE_EXECUTE,
   type AutomationPreapproval,
   type ModelTransport,
   type ProcessContext,
   type SessionEntry,
-  type ToolPreDecision,
-  type ToolPreExecutePayload,
   type WorkspaceContext,
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
@@ -52,16 +49,18 @@ import {
   type BackgroundPool,
   type MemberRegistryPool,
 } from './session-pools.js';
-import {
-  createRunBudget,
-  createSubprocessBudget,
-  PROCESS_TOOLS,
-  quotaToolResult,
-} from './budget.js';
+import { createRunBudget, createSubprocessBudget } from './budget.js';
 import { failWorkspace, HostError } from './errors.js';
 import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
-import { cancelQueuedInput, enqueueIfBusy, pumpQueuedSessions } from './run-queue.js';
+import {
+  cancelQueuedInput,
+  enqueueIfBusy,
+  pumpQueuedSessions,
+  requeueIfFull,
+  resumeQueuedAfterFailure,
+} from './run-queue.js';
+import { wireToolGates } from './tool-gate.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
@@ -76,12 +75,13 @@ import {
   type HostSession,
   type ModelProfile,
   type RunDriver,
+  type QueuedInput,
   type SandboxOption,
   type SessionPhase,
 } from './types.js';
 import { isDerivedSessionId } from './session-logs.js';
 import { ensureSandboxRoot, restoreSandboxRoot } from './sandbox-root.js';
-import { decideWriteLock, pathOfInput, createWriteLockMap } from './write-lock.js';
+import { createWriteLockMap } from './write-lock.js';
 
 /*
  * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
@@ -171,6 +171,12 @@ export class ToposHost {
    * **留在盘上的锁，才说明上一次不是正常退出。**
    */
   private readonly heldLocks: HeldLocks;
+  /**
+   * 退订「腾出一格」那条通知。**收场时要调**：在飞的运行会在 `dispose()` 之后才
+   * 收尾并还格子，而那一下会去泵队列——在一个已经拆掉的宿主上起一轮新的运行。
+   * 今天的结局是一条被兜住的失败，不致命，但"正在收场却去开新活"本身就不对。
+   */
+  private readonly stopPumping: () => void;
 
   constructor(options: HostOptions) {
     this.userId = options.userId ?? DEFAULT_USER_ID;
@@ -198,10 +204,10 @@ export class ToposHost {
      * 排队的会话永远没人来跑它（用户看到的是「一直排队中」）。预算是宿主一份的账，
      * 放行的判断也就只能落在宿主这一层。
      */
-    this.runBudget.onRelease(() => {
+    this.stopPumping = this.runBudget.onRelease(() => {
       pumpQueuedSessions(this);
     });
-    this.wireGates();
+    wireToolGates(this);
   }
 
   onEnvelope(listener: FrameListener): () => void {
@@ -216,6 +222,8 @@ export class ToposHost {
   }
 
   dispose(): void {
+    // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
+    this.stopPumping();
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.background.dropAll();
     this.skinWatch.close();
@@ -815,76 +823,74 @@ export class ToposHost {
     /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
     preapproval?: AutomationPreapproval,
   ): Promise<HostSession> {
+    return this.dispatchInput(sessionId, { text, sandboxMode, modelProfileId, preapproval }, false);
+  }
+
+  /**
+   * **把队里那一句放行**。只有队列泵调它（`run-queue.ts`）。
+   *
+   * 与 `submit` 的唯一区别是**不再过排队那道闸**：这一句正是从队列里认领出来的，
+   * 再判一次"该不该排队"必然得到"该"——它自己就是那个 backlog，于是这条会话
+   * 一句话都跑不动。这也是这个入口存在的全部理由。
+   */
+  async resumeQueued(sessionId: string, input: QueuedInput): Promise<HostSession> {
+    return this.dispatchInput(sessionId, input, true);
+  }
+
+  /**
+   * 一句话到底是跑起来还是进队列。
+   *
+   * `fromQueue` 分开的是**判据**，不是路径：来自队列的那一句已经排过队了，此刻只需
+   * 确认预算还容得下它（前面那几个 `await` 期间可能又被占满）——容不下就原样放回
+   * **队首**，顺序不能乱。
+   */
+  private async dispatchInput(
+    sessionId: string,
+    input: QueuedInput,
+    fromQueue: boolean,
+  ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
-    await this.requireModel(modelProfileId);
+    await this.requireModel(input.modelProfileId);
     await this.adoptIfOnDisk(sessionId);
     const session = this.sessions.require(sessionId);
-    // **还轮不到它跑就压进队里**，连同这一次的档位与档案（判据与理由见 `run-queue.ts`）。
-    const input = { text, sandboxMode, modelProfileId, preapproval };
-    if (enqueueIfBusy(this, sessionId, session.phase, input)) {
+    if (
+      fromQueue
+        ? requeueIfFull(this, sessionId, input)
+        : enqueueIfBusy(this, sessionId, session.phase, input)
+    ) {
       return this.sessions.get(sessionId) as HostSession;
     }
     /*
      * **这一轮真的要跑了，把用户说的这一句记进帧表**（记而不发，理由见 `session-frames.ts`）。
      *
-     * 位置卡在这里而不是方法开头：上面两条早返回把文本压进了队列，那一句要等**下一次**
-     * `submit` 才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
+     * 位置卡在这里而不是方法开头：上面那条早返回把文本压进了队列，那一句要等**下一次**
+     * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    recordUserTurn(this.sessions, sessionId, text);
-    await this.driver(this, {
-      sessionId,
-      text,
-      sandboxMode,
-      ...(modelProfileId === undefined ? {} : { modelProfileId }),
-      ...(preapproval === undefined ? {} : { preapproval }),
-    });
+    recordUserTurn(this.sessions, sessionId, input.text);
+    try {
+      await this.driver(this, {
+        sessionId,
+        text: input.text,
+        sandboxMode: input.sandboxMode,
+        ...(input.modelProfileId === undefined ? {} : { modelProfileId: input.modelProfileId }),
+        ...(input.preapproval === undefined ? {} : { preapproval: input.preapproval }),
+      });
+    } catch (error: unknown) {
+      /*
+       * **这一轮没起来，队里压着的那句不许跟着沉掉。**
+       *
+       * 善后落在这一层而不是 driver 里：这里是每一个 driver 的调用点，规矩因此
+       * 只写一遍。写进 `defaultDriver` 的话，换一个实现就要重做一次，而漏掉的现象
+       * 是"发出去的第二句石沉大海"——没有任何一处会报错。
+       */
+      resumeQueuedAfterFailure(this, sessionId);
+      throw error;
+    }
     return this.sessions.get(sessionId) as HostSession;
   }
 
   answerRequest(sessionId: string, id: string, payload: RequestAnswer): boolean {
     return this.requests.answer(sessionId, id, payload);
   }
-
-  private wireGates(): void {
-    this.process.registry.events.use(TOOLS_PRE_EXECUTE, (payload, next) =>
-      this.gateTool(payload, next),
-    );
-  }
-
-  private async gateTool(
-    payload: ToolPreExecutePayload,
-    next: () => Promise<ToolPreDecision>,
-  ): Promise<ToolPreDecision> {
-    const sessionId = sessionIdOfRun(this, payload.runId);
-    if (PROCESS_TOOLS.has(payload.call.name) && this.subprocessBudget.full) {
-      const substitute: ToolPreDecision = { kind: 'substitute', result: quotaToolResult() };
-      return substitute;
-    }
-    const rawPath = pathOfInput(payload.input);
-    let realpath: string | undefined;
-    if (rawPath !== undefined && sessionId !== undefined) {
-      try {
-        realpath = this.process.pathResolver.realpath(rawPath);
-      } catch {
-        realpath = rawPath;
-      }
-    }
-    if (sessionId !== undefined) {
-      const decision = decideWriteLock({
-        toolName: payload.call.name,
-        sessionId,
-        realpath,
-        locks: this.writeLocks,
-      });
-      if (decision.kind !== 'proceed') {
-        return decision;
-      }
-    }
-    return next();
-  }
-}
-
-function sessionIdOfRun(host: ToposHost, runId: string): string | undefined {
-  return host.sessions.list().find((session) => session.run?.runId === runId)?.sessionId;
 }

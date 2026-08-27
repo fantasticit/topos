@@ -462,8 +462,12 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
  * 「多了一条会话」那一档，**逐字段重建**（与本函数其余各档同一条规矩）。
  *
  * 标识与工作区**两样都得有**：少任何一样，界面画出来的会是一行既点不开、也说不出
- * 属于哪个工作区的任务。相位不认识时退回 `idle` 而不是整条丢掉——那一格随后由它
- * 自己那条 `status` 说，而"这条会话存在"这件事不该因为一个没见过的相位名就没了。
+ * 属于哪个工作区的任务。**相位不是字符串时**退回 `idle`（与 `host-parse.ts:62` 同一
+ * 写法，两处要一起改）——它随后由这条会话自己那条 `status` 说，而"这条会话存在"
+ * 不该因为相位那一格有毛病就整条没了。
+ *
+ * 这里**不校验相位是不是认得的那五档**：宿主是唯一生产方，多一档的那天两边一起发版；
+ * 而在这里挡一次，只会让一条真实存在的会话在界面上消失。
  */
 function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
   if (typeof raw !== 'object' || raw === null) {
@@ -646,12 +650,30 @@ function isEndedPhase(phase: SessionPhase): boolean {
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
   if (envelope.type === 'session') {
     /*
+     * **别的工作区的会话不进这份列表。**
+     *
+     * 这条信封是广播的（要显示的正是没人打开过的那条），而任务列表这一侧**从来
+     * 不按工作区过滤**——它一直靠宿主 `session.list` 按工作区收口。少了这道守卫，
+     * 那条收口当初修的病会原样回来：同一屏任务列表里混进属于别处的会话，点进去
+     * 是另一个工作区的对话正文。
+     *
+     * 定时任务恰恰最容易撞上：任务是**用户级**的，每条自带自己的工作区，到点触发时
+     * 宿主不会去改"此刻打开的是哪个工作区"。
+     *
+     * 还没打开任何工作区时（`null`）不挡：那时列表本来就是宿主给什么显示什么。
+     */
+    if (
+      state.openedWorkspaceId !== null &&
+      envelope.session.workspaceId !== state.openedWorkspaceId
+    ) {
+      return state;
+    }
+    /*
      * **已经在列表里的那条一个字都不动。**
      *
-     * 断线重连时宿主会把它知道的会话再说一遍，而界面手里那份可能已经攒了标题、
-     * 未决的提问与整段转录。拿信封里这份裸的会话替换掉，用户正开着的任务会突然
-     * 掉标题、答到一半的卡片凭空消失——而这条信封要说的只是"有这么一条会话"，
-     * 它从来不声称自己比界面手里那份新。
+     * 界面手里那份可能已经攒了标题、未决的提问与整段转录，而这条信封给的是一份裸的
+     * 会话——它只声称"有这么一条会话"，从不声称自己更新。会撞上的是次序：这条广播
+     * 与一次 `session.list` 应答谁先到没有任何东西保证，重连、切工作区都会重列一遍。
      */
     if (state.sessions.some((one) => one.sessionId === envelope.session.sessionId)) {
       return state;

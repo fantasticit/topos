@@ -564,6 +564,13 @@ export const defaultDriver: RunDriver = async (host, submit) => {
     // 这一格被吃掉时永远等不到的东西。
     host.runBudget.release();
     reportUnstarted(host, submit.sessionId, error);
+    /*
+     * **队里压着的那句由 `dispatchInput` 善后，不在这里做。**
+     *
+     * 那一层是 `await this.driver(...)` 的调用点，因此对**每一个** driver 都成立；
+     * 写在这里的话，换一个 driver（用例里的替身、将来别的实现）就得把同一条规矩
+     * 重做一遍——而漏掉的现象是"发出去的第二句石沉大海"，没有任何一处会报错。
+     */
     throw error;
   }
 };

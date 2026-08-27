@@ -60,8 +60,15 @@ export class RunBudget {
     for (const listener of [...this.released]) {
       try {
         listener();
-      } catch {
-        // 放行下一条这件事**不是**还格子的前提：吞掉它，剩下的订阅照常收到通知。
+      } catch (error: unknown) {
+        /*
+         * 放行下一条**不是**还格子的前提：吞掉它，剩下的订阅照常收到通知。
+         *
+         * **但不许无声无息。** 这一下失败的后果是"这一格白还了、谁也没被放行"，
+         * 而那正是「一直排队中」的形状——不留痕的话，它与"本来就没人在排队"
+         * 在任何地方都分不开。`stderr` 是这个进程唯一的痕迹。
+         */
+        process.stderr.write(`[topos-host] 放行排队的会话时出错：${String(error)}\n`);
       }
     }
   }
