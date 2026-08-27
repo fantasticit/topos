@@ -614,6 +614,13 @@ function TimeZoneField(props: {
  * **成功与失败各占一档，且互斥**：一次失败之后屏幕上不许还留着上一次的"已保存"。
  * 两段都是活区（`role="status"` / `role="alert"`），读屏用户不必回头去找。
  */
+/**
+ * 保存钮点不了时那一句。**指的是"上方"而不是某一格**：挡着保存的可能不止一处，
+ * 而每一处旁边本来就画着它自己那条反馈——这里要做的是把人的视线送回去，不是
+ * 在这里把那些话再说一遍（两处说法迟早会分叉）。
+ */
+const SAVE_BLOCKED = '上方仍有需要修正的内容，因此暂时无法保存。请按各字段旁的提示修改后重试。';
+
 function EditorFooter(props: {
   blocked: boolean;
   saved: boolean;
@@ -638,6 +645,13 @@ function EditorFooter(props: {
         type="primary"
         data-automation-save="true"
         disabled={props.blocked}
+        /*
+         * **点不了的时候要说得出为什么。** 这一页其余每一颗置灰的钮都带着这句话
+         * （新建、编辑、删除、刷新、启用开关），唯独最要紧的这一颗没有：用户改完一格
+         * 去按保存，钮是灰的、屏幕上没有一句话，他只会以为自己已经存过了——而那正是
+         * 「改了之后不生效」这类报障里最难查的一种。
+         */
+        title={props.blocked ? SAVE_BLOCKED : '保存这条定时任务的配置'}
         onClick={props.onSave}
       >
         保存

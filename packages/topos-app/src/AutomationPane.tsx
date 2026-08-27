@@ -182,7 +182,8 @@ function AutomationEditorScreen(props: {
   const { editing, context } = props;
   return (
     <div data-automation-editor-screen={editing.existing ? 'edit' : 'new'}>
-      <div>
+      {/* 间距归这一格，不归按钮：`<Button>` 自带的外边距是 0，摞在表单上面就贴住了。 */}
+      <div className={styles.editorBack}>
         <Button
           type="text"
           size="small"

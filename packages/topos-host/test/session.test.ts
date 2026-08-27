@@ -92,10 +92,21 @@ describe('多会话并行与信封', () => {
         const first = host.submit('s1', 'one', 'read-only');
         await waitUntil(() => held.started.length === 1);
         const second = await host.submit('s1', 'two', 'read-only');
+        /*
+         * 队列里存的是**整份提交**（`QueuedInput`），不再只是那句话：放行它的可能是
+         * 宿主（预算腾出来时），而那一侧手上没有"上一轮"可以照抄档位与档案。
+         */
         expect([held.started, second.phase, host.sessions.require('s1').inputQueue]).toEqual([
           ['s1'],
           'running',
-          ['two'],
+          [
+            {
+              text: 'two',
+              sandboxMode: 'read-only',
+              modelProfileId: undefined,
+              preapproval: undefined,
+            },
+          ],
         ]);
         held.finish('s1');
         await first;

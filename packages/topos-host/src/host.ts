@@ -29,7 +29,7 @@ import { dropPromptCaches, rememberUserName } from './user-prompt.js';
  * 由 `kernelPluginPromptDeferralsOf` 说出去，不假装它生效了。
  */
 import { workspacePromptDirs } from './kernel-plugins.js';
-import { deliverEnvelope } from './envelope.js';
+import { deliverEnvelope, statusEnvelope } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
 import { searchAllLibraries } from './library-rpc.js';
 import { replayHistoryInto } from './history-replay.js';
@@ -61,6 +61,7 @@ import {
 import { failWorkspace, HostError } from './errors.js';
 import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
 import { defaultDriver } from './run-driver.js';
+import { cancelQueuedInput, enqueueIfBusy, pumpQueuedSessions } from './run-queue.js';
 import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
@@ -189,6 +190,17 @@ export class ToposHost {
     this.pluginTrust = options.pluginTrust;
     this.onPluginNotice = options.onPluginNotice;
     this.heldLocks = new HeldLocks(this.process.docs, this.pid, this.lifecycleId);
+    /*
+     * **腾出一格就去看还有谁在排队。**
+     *
+     * 挂在预算上而不是挂在 run driver 的收尾里，是因为"谁腾出来的"与"该轮到谁"是
+     * 两件事：收尾那一处只看得见自己那条会话的队列，于是一条被**别人**占满预算而
+     * 排队的会话永远没人来跑它（用户看到的是「一直排队中」）。预算是宿主一份的账，
+     * 放行的判断也就只能落在宿主这一层。
+     */
+    this.runBudget.onRelease(() => {
+      pumpQueuedSessions(this);
+    });
     this.wireGates();
   }
 
@@ -227,10 +239,18 @@ export class ToposHost {
    */
   emitStatus(sessionId: string, phase: SessionPhase, reason?: string): void {
     this.sessions.setPhase(sessionId, phase);
-    const envelope: AgentEnvelope =
-      reason === undefined
-        ? { type: 'status', sessionId, phase }
-        : { type: 'status', sessionId, phase, reason };
+    // 那个三元本来就有一份在 `envelope.ts`（`statusEnvelope`）——这里再写一遍，
+    // 就是同一个信封形状的第二个真相源。
+    this.broadcast(statusEnvelope(sessionId, phase, reason));
+  }
+
+  /**
+   * 发给**所有连着的客户端**，不看它们订阅了哪条会话。
+   *
+   * 与 `emitFrame` 的区别是范围：帧属于某一条会话、要按序号去重、只发给 `attach`
+   * 过它的人；这里这几种（相位、会话新增、客户端配置变更）谁都收得到。
+   */
+  private broadcast(envelope: AgentEnvelope): void {
     for (const listener of this.listeners) {
       deliverEnvelope(listener, envelope);
     }
@@ -244,9 +264,7 @@ export class ToposHost {
    * 转录里会多出一条谁也读不懂的记录，而没订阅那条会话的窗口照样收不到。
    */
   emitDesktop(change: 'appearance'): void {
-    for (const listener of this.listeners) {
-      deliverEnvelope(listener, { type: 'desktop', change });
-    }
+    this.broadcast({ type: 'desktop', change });
   }
 
   emitFrame(sessionId: string, frame: ServerFrame): void {
@@ -594,6 +612,15 @@ export class ToposHost {
      * 它的时刻只可能来自这里。没有它，新建的任务在列表里排到哪儿全看运气。
      */
     const session = this.sessions.create(id, workspace, Date.now());
+    /*
+     * **先说"多了一条"，再说它的相位。**
+     *
+     * 反过来的话那条 `status` 到达时客户端手里还没有这条会话，它会被原样丢掉
+     * （客户端只更新自己已经知道的那些）。而这一条本身也不能省：会话不只由用户
+     * 在界面上新建，定时任务到点时是后台服务自己开一条——少了这句话，那条任务
+     * 在列表里根本不出现，要重启客户端才看得见（见 `AgentEnvelope` 的 `session` 档）。
+     */
+    this.broadcast({ type: 'session', session });
     this.emitStatus(id, 'idle');
     return session;
   }
@@ -734,6 +761,14 @@ export class ToposHost {
   }
 
   interruptSession(sessionId: string): { ok: true } {
+    /*
+     * **还没轮到的那些话也要撤下来。**
+     *
+     * 一条卡在「排队中」的会话没有 `abort` 可掐——那个回调是运行真跑起来时才绑的。
+     * 只掐运行的话，用户按下停止之后这条会话既跑不起来也停不掉：队列里那句话还在，
+     * 预算一腾出来它又自己冒出来跑一遍。实测现象是「一直排队中，取消不掉」。
+     */
+    cancelQueuedInput(this, sessionId);
     // **这一种才是"用户知道自己停了什么"**，界面据此保持静默；其余几种都要说出口。
     this.sessions.interrupt(sessionId, USER_STOP_REASON);
     /*
@@ -784,13 +819,9 @@ export class ToposHost {
     await this.requireModel(modelProfileId);
     await this.adoptIfOnDisk(sessionId);
     const session = this.sessions.require(sessionId);
-    if (session.phase === 'running') {
-      this.sessions.enqueue(sessionId, text);
-      return this.sessions.get(sessionId) as HostSession;
-    }
-    if (this.runBudget.full) {
-      this.sessions.enqueue(sessionId, text);
-      this.emitStatus(sessionId, 'queued');
+    // **还轮不到它跑就压进队里**，连同这一次的档位与档案（判据与理由见 `run-queue.ts`）。
+    const input = { text, sandboxMode, modelProfileId, preapproval };
+    if (enqueueIfBusy(this, sessionId, session.phase, input)) {
       return this.sessions.get(sessionId) as HostSession;
     }
     /*

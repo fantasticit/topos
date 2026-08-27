@@ -70,16 +70,31 @@ describe('边界与预算', () => {
     ).toBeUndefined();
   });
 
-  it('子进程预算与 wait 队列', async () => {
+  /**
+   * 这一条从前测的是 `RunBudget.wait()`——一个**零生产调用者**的方法。它一直绿着，
+   * 而"预算腾出来之后该轮到谁"这件事在产线上根本没人做：被预算挡住的会话永远停在
+   * 「排队中」。那对 `waiters` / `wait()` 现在换成了 `onRelease`，唯一的订阅方是宿主
+   * （`run-queue.ts`），判据也跟着换成**每腾出一格通知一次、退订之后不再通知**。
+   */
+  it('子进程预算，以及「腾出一格」通知得到订阅方', () => {
     const sub = createSubprocessBudget(1);
     expect([sub.tryEnter(), sub.full, sub.tryEnter()]).toEqual([true, true, false]);
     sub.leave();
     expect(sub.full).toBe(false);
-    const runs = createRunBudget(1);
-    expect(runs.acquire()).toBe(true);
-    const waiter = runs.wait();
+
+    const runs = createRunBudget(2);
+    const beats: number[] = [];
+    const stop = runs.onRelease(() => beats.push(runs.active));
+    expect([runs.acquire(), runs.acquire()]).toEqual([true, true]);
     runs.release();
-    await waiter;
+    runs.release();
+    stop();
+    runs.acquire();
+    runs.release();
+
+    // 两次释放各通知一次，且通知时读到的已经是**还完之后**的占用数；
+    // 退订之后那一次一个字都不该再来。
+    expect(beats).toEqual([1, 0]);
   });
 });
 

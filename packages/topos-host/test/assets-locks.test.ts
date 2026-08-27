@@ -134,11 +134,13 @@ describe('写锁与预算闸门', () => {
         await host.createSession('s2', 'w1');
         host.runBudget.acquire();
         const queued = await host.submit('s2', 'keep-me', 'read-only');
-        expect([queued.phase, host.sessions.require('s2').inputQueue, started]).toEqual([
-          'queued',
-          ['keep-me'],
-          [],
-        ]);
+        // 队列里存的是**整份提交**（`QueuedInput`）：那一句本身，连同这一次的档位
+        // 与档案——放行它的是宿主，而那一侧没有"上一轮"可以照抄。
+        expect([
+          queued.phase,
+          host.sessions.require('s2').inputQueue.map((one) => [one.text, one.sandboxMode]),
+          started,
+        ]).toEqual(['queued', [['keep-me', 'read-only']], []]);
       },
       {
         maxConcurrentRuns: 1,

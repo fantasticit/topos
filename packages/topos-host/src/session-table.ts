@@ -1,4 +1,6 @@
-import type { HostSession, SessionPhase } from './types.js';
+import type { HostSession, QueuedInput, SessionPhase } from './types.js';
+
+export type { QueuedInput } from './types.js';
 
 export interface SessionRecord {
   readonly sessionId: string;
@@ -13,7 +15,7 @@ export interface SessionRecord {
   readonly createdAt?: number;
   phase: SessionPhase;
   run?: HostSession['run'];
-  readonly inputQueue: string[];
+  readonly inputQueue: QueuedInput[];
   abort?: ((reason: string) => void) | undefined;
   lastSeq: number;
   /** 已发出的序号，**按运行分桶**：序号由 `ServerJournal` 按运行计数，桶也得按运行。 */
@@ -140,12 +142,31 @@ export class SessionTable {
     return record.frames.filter((frame) => seqOf(frame) > fromSeq);
   }
 
-  enqueue(sessionId: string, text: string): void {
-    this.require(sessionId).inputQueue.push(text);
+  enqueue(sessionId: string, input: QueuedInput): void {
+    this.require(sessionId).inputQueue.push(input);
   }
 
-  dequeue(sessionId: string): string | undefined {
+  dequeue(sessionId: string): QueuedInput | undefined {
     return this.require(sessionId).inputQueue.shift();
+  }
+
+  /**
+   * 把这条会话**还没轮到的那些话全部丢掉**，回答"丢掉了没有"。
+   *
+   * 用户按停止时要用它：一条卡在 `queued` 上的会话没有 `abort` 可掐（那个回调是
+   * run driver 真跑起来才绑的），只清相位而留着队列的话，下一次预算腾出来时那句话
+   * 会自己冒出来跑一遍——用户明明停掉了它。
+   *
+   * **不认识的会话当成"没有可丢的"**，不抛：停止是用户随手按的一下，为一条已经
+   * 归档掉的会话报一次错，界面上是一句他无从下手的失败。
+   */
+  clearQueue(sessionId: string): boolean {
+    const record = this.sessions.get(sessionId);
+    if (record === undefined || record.inputQueue.length === 0) {
+      return false;
+    }
+    record.inputQueue.length = 0;
+    return true;
   }
 
   bindAbort(sessionId: string, abort: (reason: string) => void): void {

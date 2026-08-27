@@ -362,12 +362,14 @@ function transportFor(
   );
 }
 
-/** 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。 */
-
-export const defaultDriver: RunDriver = async (host, submit) => {
+/**
+ * 装起这一轮并把它交给 agent。**预算那一格由调用方（{@link defaultDriver}）管**：
+ * 这里从头到尾可能在任何一个 `await` 上抛（工作区没了、装配失败、沙箱起不来），
+ * 而"抛了要把格子还回去"是一条只该写一遍的规矩。
+ */
+const startRun: RunDriver = async (host, submit) => {
   const parts = await host.requireModel(submit.modelProfileId);
   const session = host.sessions.require(submit.sessionId);
-  host.runBudget.acquire();
   const runId = randomUUID();
   host.journalOf(submit.sessionId, runId);
   host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
@@ -525,23 +527,61 @@ export const defaultDriver: RunDriver = async (host, submit) => {
       const queued = host.sessions.dequeue(submit.sessionId);
       if (queued !== undefined) {
         /*
-         * **排队那句要沿用同一个模型档案。**
+         * **档位与档案取排队那一句自己带的**，不是这一轮的。
          *
-         * 不带的话它会退回全局默认：用户在这个会话里选了乙、连发两句，第二句
-         * 悄悄用了甲——界面上那个下拉还显示着乙，而账单与结果都来自另一个模型。
-         */
-        /*
-         * **预先批准也要沿用同一份。** 不带的话，一条自动化会话里排队的第二句会
-         * 落回交互式那条路——模式来源冒充成 `approval`，可写集合退回整个 `$HOME`，
-         * 而这一切发生在一次**没有任何人在场**的运行里。
+         * 它们从前照抄 `submit.*`——同一条会话里连发两句时那份照抄恰好等价，
+         * 但**用户在两句之间换了模型或换了权限档时就是错的**：第二句会按上一句的
+         * 档案与档位跑，而界面上那个下拉显示的是他刚选的那个。队列里存的就是
+         * 这一句自己那份（`QueuedInput`），照它走一次都不会错。
          */
         void host.submit(
           submit.sessionId,
-          queued,
-          submit.sandboxMode,
-          submit.modelProfileId,
-          submit.preapproval,
+          queued.text,
+          queued.sandboxMode,
+          queued.modelProfileId,
+          queued.preapproval,
         );
       }
     });
 };
+
+/**
+ * 真模型循环。覆盖率不计：需要活的传输，测试用注入的 driver。
+ *
+ * **这一层只做一件事：让预算那一格与"这一轮到底起来没有"对上。**
+ *
+ * `acquire()` 在装配之前，而还格子的那一处（`agent.start()` 的 `finally`）在装配
+ * **之后**——中间隔着工作区打开、能力块装配、沙箱探测好几个 `await`。任何一处抛出，
+ * 那一格就被永久吃掉：攒够并发上限之后每一条提交都排队，而再也没有运行会结束来释放。
+ * 那是一次只能靠重启客户端解开的死锁，且屏幕上没有任何一处说得出为什么。
+ */
+export const defaultDriver: RunDriver = async (host, submit) => {
+  host.runBudget.acquire();
+  try {
+    await startRun(host, submit);
+  } catch (error: unknown) {
+    // **先还格子**：还回去会顺带放行一条排队的会话（`run-queue.ts`），而那正是
+    // 这一格被吃掉时永远等不到的东西。
+    host.runBudget.release();
+    reportUnstarted(host, submit.sessionId, error);
+    throw error;
+  }
+};
+
+/**
+ * 这一轮没能起来：把相位落回去，并**把原因带上**。
+ *
+ * 不落相位的话，会话停在 `running` 上，而没有任何东西会再碰它——界面上那条任务
+ * 永远转着圈。原因原样带上，是因为这一层不认识失败的成因（模型档案没了、工作区被
+ * 移走了、沙箱起不来都会走到这里），自己概括一句只会把唯一说得清的那句话丢掉。
+ *
+ * **它自己不许再抛**：调用方紧接着要把原来那条错抛出去，这里再抛一次就把真正的
+ * 病因换成了一条"会话不存在"。会话确实可能刚好在这一刻被归档掉。
+ */
+function reportUnstarted(host: ToposHost, sessionId: string, error: unknown): void {
+  try {
+    host.emitStatus(sessionId, 'idle', error instanceof Error ? error.message : String(error));
+  } catch {
+    // 会话已经不在表里了（归档、收场）：相位无处可落，而那不是这条失败的病因。
+  }
+}

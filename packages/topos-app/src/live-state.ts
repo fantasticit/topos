@@ -44,6 +44,23 @@ export type AgentEnvelope =
        */
       readonly pending?: readonly PendingRequest[];
     }
+  /**
+   * **后台服务那边多了一条会话。**
+   *
+   * 会话不只由用户在这个界面上新建：定时任务到点触发时是后台服务自己开一条。
+   * 少了这一档，那条任务在列表里根本不出现——`status` 那一条只更新**界面已经知道的**
+   * 会话，认不出的一律丢掉，而这条新会话正是认不出的那种。用户看到的是「定时任务
+   * 触发了，任务列表里什么都没有，重启客户端才出现」。
+   */
+  | {
+      readonly type: 'session';
+      readonly session: {
+        readonly sessionId: string;
+        readonly workspaceId: string;
+        readonly phase: SessionPhase;
+        readonly createdAt?: number;
+      };
+    }
   | {
       readonly type: 'frame';
       readonly sessionId: string;
@@ -432,10 +449,41 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
       ...(body.replay === true ? { replay: true } : {}),
     };
   }
+  if (body.type === 'session') {
+    return sessionEnvelopeOf(body.session);
+  }
   if (body.type === 'desktop' && body.change === 'appearance') {
     return { type: 'desktop', change: 'appearance' };
   }
   return undefined;
+}
+
+/**
+ * 「多了一条会话」那一档，**逐字段重建**（与本函数其余各档同一条规矩）。
+ *
+ * 标识与工作区**两样都得有**：少任何一样，界面画出来的会是一行既点不开、也说不出
+ * 属于哪个工作区的任务。相位不认识时退回 `idle` 而不是整条丢掉——那一格随后由它
+ * 自己那条 `status` 说，而"这条会话存在"这件事不该因为一个没见过的相位名就没了。
+ */
+function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const one = raw as Record<string, unknown>;
+  if (typeof one.sessionId !== 'string' || typeof one.workspaceId !== 'string') {
+    return undefined;
+  }
+  return {
+    type: 'session',
+    session: {
+      sessionId: one.sessionId,
+      workspaceId: one.workspaceId,
+      phase: typeof one.phase === 'string' ? (one.phase as SessionPhase) : 'idle',
+      // **不是数字就当没有**，不拿 0 顶上：0 会把这条任务钉死在时间轴的开头，
+      // 于是一条刚触发的定时任务排到列表最下面（与 `host-parse.ts` 同一条）。
+      ...(typeof one.createdAt === 'number' ? { createdAt: one.createdAt } : {}),
+    },
+  };
 }
 
 export function emptyLive(): LiveState {
@@ -596,6 +644,24 @@ function isEndedPhase(phase: SessionPhase): boolean {
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
+  if (envelope.type === 'session') {
+    /*
+     * **已经在列表里的那条一个字都不动。**
+     *
+     * 断线重连时宿主会把它知道的会话再说一遍，而界面手里那份可能已经攒了标题、
+     * 未决的提问与整段转录。拿信封里这份裸的会话替换掉，用户正开着的任务会突然
+     * 掉标题、答到一半的卡片凭空消失——而这条信封要说的只是"有这么一条会话"，
+     * 它从来不声称自己比界面手里那份新。
+     */
+    if (state.sessions.some((one) => one.sessionId === envelope.session.sessionId)) {
+      return state;
+    }
+    return upsertSession(state, {
+      ...envelope.session,
+      // 相位随后由它自己那条 `status` 说；标题要等第一句话进转录才有。
+      pendingRequests: [],
+    });
+  }
   if (envelope.type === 'status') {
     const ended = isEndedPhase(envelope.phase);
     return {

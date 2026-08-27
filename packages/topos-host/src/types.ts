@@ -55,9 +55,47 @@ export interface HostSession {
   readonly createdAt?: number;
 }
 
+/**
+ * 一句**还没轮到它跑**的提交。
+ *
+ * ## 为什么队列里存的不只是那句话
+ *
+ * 排队的成因有两种，出队的路也因此有两条：这条会话自己正跑着（下一轮接着跑），
+ * 或者并发预算被别的会话占满了（预算腾出来时由宿主放行）。后一条路上**没有"上一轮"
+ * 可以照抄**——放行它的是宿主，而宿主手里只有这份队列。
+ *
+ * 少了这几格的后果是排队那句会退回全局默认档案与交互式的权限档：用户在这个会话里
+ * 选了乙模型、连发两句，第二句悄悄用了甲；一条自动化会话里排队的第二句会冒充成
+ * 有人在场的运行，可写集合退回整个主目录——而这一切发生在**没有任何人在场**的时候，
+ * 沿途一个字都不会说。
+ */
+export interface QueuedInput {
+  readonly text: string;
+  readonly sandboxMode: SandboxOption;
+  readonly modelProfileId?: string | undefined;
+  /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不带**。 */
+  readonly preapproval?: AutomationPreapproval | undefined;
+}
+
 export type AgentEnvelope =
   | { readonly type: 'attach'; readonly sessionId: string; readonly fromSeq?: number }
   | { readonly type: 'detach'; readonly sessionId: string }
+  /**
+   * **多了一条会话。**
+   *
+   * 会话不只由用户在界面上新建：定时任务到点触发时是后台服务自己开一条
+   * （`automation/dispatch.ts`）。在这一档之前，协议里没有任何一句话说得出这件事——
+   * `createSession` 只发一条 `status`，而客户端拿它去更新**它已经知道的**那些会话，
+   * 认不出的一律丢掉。用户看到的是：定时任务触发了，任务列表里什么都没有，
+   * **重启客户端才出现**（重启会重新 `session.list` 一次）。
+   *
+   * **它不是 `frame`**：帧只发给 `attach` 过这条会话的监听器，而这里要说的恰恰是
+   * 一条**没有任何人打开过**的会话——按帧那套规矩发，它永远到不了任何客户端。
+   *
+   * **它也不替代那条 `status`**：这一条说"有这么一条会话、它长这样"，相位随后由
+   * `status` 说，两者的发出顺序因此是固定的（先 `session` 后 `status`）。
+   */
+  | { readonly type: 'session'; readonly session: HostSession }
   | {
       readonly type: 'frame';
       readonly sessionId: string;
