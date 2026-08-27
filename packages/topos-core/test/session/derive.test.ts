@@ -20,7 +20,7 @@ import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { deriveMessages, type ModelHistory } from '@/session/derive';
+import { deriveMessages, maskBoundaryOf, type ModelHistory } from '@/session/derive';
 import { openSessionLog } from '@/session/log';
 import { registerModelVisibleEvent } from '@/session/model-visible';
 import type { ExtensionEvent, ModelMessage, SessionEvent } from '@/session/types';
@@ -39,8 +39,12 @@ function note(text: string): ExtensionEvent {
   return { type: 'extension', extType: NOTE, payload: { text } };
 }
 
-function digest(text: string, replacesThroughSeq: number): ExtensionEvent {
-  return { type: 'extension', extType: DIGEST, payload: { text, replacesThroughSeq } };
+function digest(text: string, replacesThroughSeq: number, runId?: string): ExtensionEvent {
+  return {
+    type: 'extension',
+    extType: DIGEST,
+    payload: { text, replacesThroughSeq, ...(runId === undefined ? {} : { runId }) },
+  };
 }
 
 function slot(text: string, slotName = 'test.context', runId?: string): ExtensionEvent {
@@ -64,6 +68,9 @@ beforeAll(() => {
       kind: 'replace',
       role: 'user',
       replacesThroughSeq: Number(event.payload.replacesThroughSeq),
+      ...(typeof event.payload.runId === 'string'
+        ? { audience: { runId: event.payload.runId } }
+        : {}),
       content: [{ kind: 'text', text: String(event.payload.text) }],
     })),
     registerModelVisibleEvent<ExtensionEvent>(SLOT, (event) => {
@@ -309,6 +316,28 @@ describe('session/derive 模型历史投影', () => {
       plain(deriveMessages('sess-1', events, { audience: { runId: 'run-2' } }).messages),
     ).toEqual([{ role: 'user', content: [{ kind: 'text', text: '运行二快照' }] }]);
     expect(plain(deriveMessages('sess-1', events).messages)).toEqual([]);
+  });
+
+  it('受限替换只遮蔽匹配受众的历史与槽位，遮蔽边界也按同一受众计算', () => {
+    const events = recorded([
+      { type: 'user.message', text: '共享旧问题' },
+      slot('运行一私有快照', 'test.context', 'run-1'),
+      { type: 'assistant.message', text: '共享旧回答' },
+      digest('运行一摘要', 3, 'run-1'),
+    ]);
+
+    expect(
+      plain(deriveMessages('sess-1', events, { audience: { runId: 'run-1' } }).messages),
+    ).toEqual([{ role: 'user', content: [{ kind: 'text', text: '运行一摘要' }] }]);
+    expect(
+      plain(deriveMessages('sess-1', events, { audience: { runId: 'run-2' } }).messages),
+    ).toEqual([
+      { role: 'user', content: [{ kind: 'text', text: '共享旧问题' }] },
+      { role: 'assistant', content: [{ kind: 'text', text: '共享旧回答' }] },
+    ]);
+    expect(maskBoundaryOf(events, { runId: 'run-1' })).toBe(3);
+    expect(maskBoundaryOf(events, { runId: 'run-2' })).toBe(0);
+    expect(maskBoundaryOf(events)).toBe(0);
   });
 
   it('空内容清除自己的命名槽，不留下空消息，也不清除其他槽', () => {

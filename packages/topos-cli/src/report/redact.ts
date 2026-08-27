@@ -338,13 +338,18 @@ export const SESSION_EVENT_RULES: Readonly<Record<SessionEventType, FieldMap>> =
     workItemId: 'scalar',
     status: 'scalar',
   }),
-  'compaction.summary': eventMap({ summary: 'text', replacesThroughSeq: 'scalar' }),
+  'compaction.summary': eventMap({
+    summary: 'text',
+    replacesThroughSeq: 'scalar',
+    audience: 'payload',
+  }),
   'compaction.started': eventMap({
     compactionId: 'scalar',
     lifecycleId: 'scalar',
     candidateSeq: 'scalar',
     throughSeq: 'scalar',
     instruction: 'text',
+    audience: 'payload',
   }),
   'compaction.finished': eventMap({
     compactionId: 'scalar',

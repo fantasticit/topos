@@ -1,4 +1,10 @@
-import { AGENT_TURN_STOPPING, type Disposer, type RunContext } from '@topos/core';
+import {
+  AGENT_PRE_STEP,
+  AGENT_TURN_STOPPING,
+  combineDisposers,
+  type Disposer,
+  type RunContext,
+} from '@topos/core';
 
 import { MEMORY_CONTEXT_EVENT, type MemoryContextEvent } from './events.js';
 import { memoryIdentityOf } from './identity.js';
@@ -54,7 +60,11 @@ function eventOf(value: unknown): MemoryContextEvent | undefined {
     : undefined;
 }
 
-async function evidenceOf(options: AttachMemoryOrganizerOptions, turnId: string) {
+async function evidenceOf(
+  options: AttachMemoryOrganizerOptions,
+  turnId: string,
+  boundary: number | undefined,
+) {
   const records = await options.run.session.log.records();
   let contextIndex = -1;
   for (let index = records.length - 1; index >= 0; index -= 1) {
@@ -63,8 +73,10 @@ async function evidenceOf(options: AttachMemoryOrganizerOptions, turnId: string)
       break;
     }
   }
-  const start = contextIndex < 0 ? 0 : contextIndex + 1;
-  const slice = records.slice(start);
+  if (boundary === undefined) {
+    return undefined;
+  }
+  const slice = records.filter((record) => record.seq > boundary);
   const users = slice.filter((record) => record.value.type === 'user.message');
   const assistants = slice.filter(
     (record) => record.value.type === 'assistant.message' && (record.value.text ?? '') !== '',
@@ -101,17 +113,27 @@ async function relatedMemories(
 /** 成功轮次只负责排入可恢复工作项；本拦截器从不直接调用整理模型。 */
 export function attachMemoryOrganizer(options: AttachMemoryOrganizerOptions): Disposer {
   const events = options.run.session.workspace.process.registry.events;
-  return events.use(AGENT_TURN_STOPPING, async (payload, next) => {
-    if (
-      payload.runId !== options.run.runId ||
-      payload.outcome !== 'completed' ||
-      payload.steps === 0
-    ) {
+  const boundaries = new Map<string, number>();
+  const capture = events.use(AGENT_PRE_STEP, async (payload, next) => {
+    if (payload.runId === options.run.runId && payload.stepIndex === 0) {
+      const turnId = `${payload.runId}:${payload.turnIndex}`;
+      if (!boundaries.has(turnId)) {
+        boundaries.set(turnId, await options.run.session.log.lastSeq());
+      }
+    }
+    return next();
+  });
+  const schedule = events.use(AGENT_TURN_STOPPING, async (payload, next) => {
+    if (payload.runId !== options.run.runId) {
+      return next();
+    }
+    const turnId = `${payload.runId}:${payload.turnIndex}`;
+    if (payload.outcome !== 'completed' || payload.steps === 0) {
+      boundaries.delete(turnId);
       return next();
     }
     try {
-      const turnId = `${payload.runId}:${payload.turnIndex}`;
-      const evidence = await evidenceOf(options, turnId);
+      const evidence = await evidenceOf(options, turnId, boundaries.get(turnId));
       if (evidence !== undefined) {
         await options.scheduler.schedule({
           userText: evidence.userText,
@@ -134,6 +156,8 @@ export function attachMemoryOrganizer(options: AttachMemoryOrganizerOptions): Di
         }。本轮正式记忆没有改变。`,
       });
     }
+    boundaries.delete(turnId);
     return next();
   });
+  return combineDisposers(capture, schedule);
 }

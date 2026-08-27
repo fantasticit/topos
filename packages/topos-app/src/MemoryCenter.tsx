@@ -2,6 +2,7 @@ import { Alert, Button, Input, Modal, Popconfirm, Spin, Switch, Tag } from 'antd
 import { History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { memoryProposalSummaryOf } from './memory-commands.js';
 import type {
   EditableMemoryRecord,
   MemoryProposalView,
@@ -371,26 +372,39 @@ function ProposalSection(props: {
         <h3>待审核候选</h3>
         <p>接受后才会写入正式记忆；目标已变化的候选会标记为过期。</p>
       </header>
-      {props.proposals.map((proposal) => (
-        <article className={styles.card} key={proposal.id} data-memory-proposal={proposal.id}>
-          <p className={styles.text}>
-            {proposal.suggested?.text ?? `建议删除 ${proposal.target?.id ?? ''}`}
-          </p>
-          <p className={styles.editorHint}>{proposal.reason}</p>
-          <div className={styles.actions}>
-            <Button size="small" onClick={() => void props.onReview(proposal, 'reject')}>
-              拒绝
-            </Button>
-            <Button
-              type="primary"
-              size="small"
-              onClick={() => void props.onReview(proposal, 'accept')}
-            >
-              接受
-            </Button>
-          </div>
-        </article>
-      ))}
+      {props.proposals.map((proposal) => {
+        const summary = memoryProposalSummaryOf(proposal);
+        const operation = {
+          add: '新增记忆',
+          update: '更新记忆',
+          remove: '删除记忆',
+        }[summary.operation];
+        const detail = summary.text ?? summary.targetId;
+        const tags = summary.tags.length === 0 ? '' : `标签：${summary.tags.join('、')}`;
+        return (
+          <article
+            className={styles.card}
+            key={proposal.id}
+            data-memory-proposal={proposal.id}
+            data-memory-proposal-operation={summary.operation}
+          >
+            <p className={styles.text}>{[operation, detail, tags].filter(Boolean).join(' · ')}</p>
+            <p className={styles.editorHint}>{proposal.reason}</p>
+            <div className={styles.actions}>
+              <Button size="small" onClick={() => void props.onReview(proposal, 'reject')}>
+                拒绝
+              </Button>
+              <Button
+                type="primary"
+                size="small"
+                onClick={() => void props.onReview(proposal, 'accept')}
+              >
+                接受
+              </Button>
+            </div>
+          </article>
+        );
+      })}
     </section>
   );
 }

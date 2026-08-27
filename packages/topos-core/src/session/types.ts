@@ -173,6 +173,8 @@ export interface CompactionSummaryEvent extends SessionEventBase {
   readonly type: 'compaction.summary';
   readonly summary: string;
   readonly replacesThroughSeq: number;
+  /** 新日志可限制摘要及其遮蔽只对匹配受众生效；缺省保持旧日志的全局语义。 */
+  readonly audience?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -371,6 +373,8 @@ export interface CompactionStartedEvent extends SessionEventBase {
   /** 实际遮蔽到的日志序号（已按工具调用与结果的配对推移）。 */
   readonly throughSeq: number;
   readonly instruction: string;
+  /** 生成调用使用的受众；与 instruction 一起保证调用输入可以从日志精确重建。 */
+  readonly audience?: Readonly<Record<string, string>>;
 }
 
 /**

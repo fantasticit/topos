@@ -82,6 +82,7 @@ export {
 } from './repository.js';
 
 export {
+  MEMORY_TOOL_PROPOSAL_VERSION,
   MEMORY_V2_TOOL_NAMES,
   createMemoryRepositoryTools,
   type MemoryRepositoryToolsOptions,
@@ -134,12 +135,6 @@ export {
   MEMORY_ORGANIZER_PROMPT_FILE,
   type MemoryOrganizerModelOptions,
 } from './organizer-model.js';
-
-export {
-  createEmbeddingProvider,
-  createOrganizerCompletion,
-  type MemoryModelPortOptions,
-} from './model-ports.js';
 
 export {
   BM25_B,

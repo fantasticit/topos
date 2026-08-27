@@ -67,13 +67,15 @@ export type Projection =
       readonly role: ModelRole;
       readonly replacesThroughSeq: number;
       readonly content: readonly ModelContentBlock[];
+      /** 只遮蔽完全匹配的请求受众；旧事件不带该字段，继续保持全局替换语义。 */
+      readonly audience?: Readonly<Record<string, string>>;
     }
   | {
       readonly kind: 'slot';
       readonly slot: string;
       readonly role: ModelRole;
       readonly content: readonly ModelContentBlock[];
-      /** 只向完全匹配的请求受众投影；无受众消费者看不到任何受限槽。 */
+      /** 只向完全匹配的请求受众投影；无受众消费者看不到任何受限投影。 */
       readonly audience?: Readonly<Record<string, string>>;
     };
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DocKey, DocStore } from '@topos/core';
 
+import { createMemoryProposalRepository } from '@/proposals';
 import { createMemoryRepository } from '@/repository';
 import { createMemoryRepositoryTools } from '@/repository-tools';
 import { MemoryError, type MemoryRepository } from '@/types';
@@ -25,15 +26,35 @@ class Docs implements Pick<DocStore, 'read' | 'write' | 'delete' | 'list'> {
 
 function tools() {
   let id = 0;
+  const docs = new Docs();
   const repository = createMemoryRepository({
-    docs: new Docs(),
+    docs,
     workspaceId: 'workspace-1',
     userMemoryDir: 'users/user-1/memory',
     workspaceMemoryDir: 'workspaces/workspace-1/memory',
     now: () => 100 + id,
     newId: () => `memory-${(id += 1)}`,
   });
-  return { repository, tools: createMemoryRepositoryTools({ repository }) };
+  const proposals = createMemoryProposalRepository({
+    docs,
+    repository,
+    dir: 'workspaces/workspace-1/memory/v2/proposals',
+  });
+  return {
+    proposals,
+    repository,
+    tools: createMemoryRepositoryTools({
+      repository,
+      proposals,
+      proposalSource: async () => ({
+        sessionId: 'session-1',
+        runId: 'run-1',
+        fromSeq: 10,
+        toSeq: 12,
+        promptVersion: 'memory-tool-v1',
+      }),
+    }),
+  };
 }
 
 describe('V2 记忆工具面', () => {
@@ -125,7 +146,7 @@ describe('V2 记忆工具面', () => {
     });
   });
 
-  it('模型不能直接更新或删除用户维护的记录', async () => {
+  it('模型对用户维护记录的更新与删除会进入候选箱，不会直接改正式记忆', async () => {
     const target = tools();
     await target.repository.create({
       id: 'user-memory',
@@ -137,13 +158,33 @@ describe('V2 记忆工具面', () => {
     const remove = target.tools.find((tool) => tool.name === 'memory_remove');
 
     const updated = await update?.execute(
-      { id: 'user-memory', expectedRevision: 1, text: '模型改写' },
+      {
+        id: 'user-memory',
+        expectedRevision: 1,
+        text: '模型改写',
+        reason: '用户在本轮给出了更正',
+      },
       {} as never,
     );
-    const removed = await remove?.execute({ id: 'user-memory', expectedRevision: 1 }, {} as never);
+    const removed = await remove?.execute(
+      { id: 'user-memory', expectedRevision: 1, reason: '用户要求忘记这条记录' },
+      {} as never,
+    );
 
-    expect(updated).toMatchObject({ ok: false, code: 'invalid-input' });
-    expect(removed).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(updated).toMatchObject({ ok: true });
+    expect(removed).toMatchObject({ ok: true });
+    const proposals = new Map(
+      (await target.proposals.list()).map((proposal) => [proposal.operation, proposal]),
+    );
+    expect(proposals.get('update')).toMatchObject({
+      target: { id: 'user-memory', scope: 'workspace', expectedRevision: 1 },
+      suggested: { text: '模型改写' },
+      status: 'pending',
+    });
+    expect(proposals.get('remove')).toMatchObject({
+      target: { id: 'user-memory', scope: 'workspace', expectedRevision: 1 },
+      status: 'pending',
+    });
     expect((await target.repository.list('workspace'))[0]?.text).toBe('用户原话');
   });
 

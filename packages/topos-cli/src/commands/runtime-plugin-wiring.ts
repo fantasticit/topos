@@ -84,8 +84,8 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
 import type { ExpertSuite } from './expert-team.js';
 
-/** 图像那两块各自的外发。哪一块没被指派模型档案，哪一块就是 `undefined`、整块不装。 */
-export interface ImagePorts {
+/** 三个可选模型端口；每一项都只在对应能力已绑定模型档案时存在。 */
+export interface CapabilityModelPorts {
   readonly describe: ((input: ImageDescribeCall) => Promise<string>) | undefined;
   readonly generate: ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
   readonly embedding?: EmbeddingProvider | undefined;
@@ -144,17 +144,17 @@ export function pluginWiringOf(
    */
   pluginTools: readonly ToolExtension[],
   /**
-   * 图像那两块各自的外发。**由调用方从共用的那份模型档案算好递进来**
+   * 图像与记忆检索各自的模型端口。**由调用方从共用的那份模型档案算好递进来**
    * （`readSystemConfig` 是异步的，而本函数是同步的），哪一块没被指派模型档案，
    * 哪一块就是 `undefined`、整块不装。
    *
-   * **两块分开递**，不是一个带两个可选方法的端口：它们是两次不同的指派、两份不同的
-   * 账单，而且识图只读、生图会写盘。
+   * 三项分开递：它们是三次不同的指派与账单，而且识图只读、生图会写盘、向量化只增强
+   * 召回质量。没有向量端口时记忆仍保持本地词法基线。
    *
-   * 端点与密钥**不进那两个包的任何一处**：它们闭在这两次外发里，由 core 造。
-   * 两个插件包一个字节都不出网，各自有机检守着这条。
+   * 端点与密钥**不进能力包的任何一处**：它们闭在这三次外发里，由 core 造；各插件
+   * 一个字节都不出网，并由包内审计守住边界。
    */
-  images: ImagePorts,
+  modelPorts: CapabilityModelPorts,
   /**
    * 这个进程装起来的内核插件各自的**提示词标志**（`bootCliKernelPlugins` 算好递进来）。
    *
@@ -177,7 +177,7 @@ export function pluginWiringOf(
   const memory: MemoryConfig = {
     coordinator: createFileMemoryMutationCoordinator({ root: workspace.process.home }),
     ...(contextWindow === undefined ? {} : { contextWindowTokens: contextWindow }),
-    ...(images.embedding === undefined ? {} : { embedding: images.embedding }),
+    ...(modelPorts.embedding === undefined ? {} : { embedding: modelPorts.embedding }),
   };
   /*
    * **团队要往工作项面加两样**（那一支执行者 + 那一道闸），而它们必须写在工作项那个
@@ -206,7 +206,7 @@ export function pluginWiringOf(
    * 判据就是这一格（指派过模型档案才有）。知识库要如实回答「这张图读得了吗」，
    * 而不是「那一块的开关拨到了哪」。
    */
-  const wiki: WikiConfig = { imageUnderstanding: images.describe !== undefined };
+  const wiki: WikiConfig = { imageUnderstanding: modelPorts.describe !== undefined };
   const extensions = {
     ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...(subagent
@@ -254,12 +254,12 @@ export function pluginWiringOf(
      * 都能让 `image_describe` 消失的地方，而命令行里没有任何一处说得出这次是哪一个在
      * 起作用。要临时关掉，取消那一块的指派即可。
      */
-    ...(images.describe === undefined
+    ...(modelPorts.describe === undefined
       ? {}
-      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: images.describe } } }),
-    ...(images.generate === undefined
+      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: modelPorts.describe } } }),
+    ...(modelPorts.generate === undefined
       ? {}
-      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: images.generate } } }),
+      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: modelPorts.generate } } }),
     /*
      * **上下文管理：配了窗口就装，没配就整块不装。**
      *

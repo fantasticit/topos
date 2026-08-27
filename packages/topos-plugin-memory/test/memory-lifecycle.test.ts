@@ -53,6 +53,8 @@ import {
 import {
   MEMORY_CONFIG_KEY,
   MEMORY_CONTEXT_EVENT,
+  createMemoryProposalRepository,
+  createMemoryRepositoryFor,
   memoryToolExtension,
   type MemoryContextEvent,
 } from '@/index';
@@ -189,6 +191,49 @@ async function projectedOf(target: AgentFixture): Promise<string> {
 }
 
 describe('集成：写入 → 检索 → 注入 一条链', () => {
+  it('用户维护的长期记忆通过现有更新工具进入候选箱，正式记录保持不变', async () => {
+    fixture = await makeAgentFixture();
+    const agent = fixture.agent(agentConfig());
+    const repository = createMemoryRepositoryFor(fixture.run);
+    await repository.create({
+      id: 'user-owned',
+      scope: 'workspace',
+      text: '用户维护的原文',
+      source: 'user',
+    });
+    const evidence = await fixture.session.log.append([
+      { type: 'user.message', text: '请把这条记忆改成新的内容' },
+      { type: 'assistant.message', text: '我会提交更正候选。', toolCalls: [] },
+    ]);
+    const update = agent.tools.find((tool) => tool.name === 'memory_update');
+
+    const result = await update?.execute(
+      {
+        id: 'user-owned',
+        expectedRevision: 1,
+        text: '新的内容',
+        reason: '用户在当前轮次明确要求更正',
+      },
+      agent.toolContext,
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect((await repository.list('workspace'))[0]?.text).toBe('用户维护的原文');
+    const proposals = createMemoryProposalRepository({
+      docs: fixture.run.session.workspace.process.docs,
+      repository,
+      dir: `${fixture.run.session.workspace.scope.paths.memory}/v2/proposals`,
+    });
+    expect(await proposals.list()).toMatchObject([
+      {
+        operation: 'update',
+        target: { id: 'user-owned', expectedRevision: 1 },
+        suggested: { text: '新的内容' },
+        source: { fromSeq: evidence.from, toSeq: evidence.to },
+      },
+    ]);
+  });
+
   it('经 memory_write 写下的工作区级记忆，逐字出现在投影出来的模型历史里', async () => {
     fixture = await makeAgentFixture();
     const transport = recordingTransport();

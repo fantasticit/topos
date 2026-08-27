@@ -461,7 +461,12 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         attachments: [{ locator: { kind: 'blob', id: 'b1' } as never }],
       },
       subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
-      { type: 'compaction.summary', summary: '摘要', replacesThroughSeq: 2 },
+      {
+        type: 'compaction.summary',
+        summary: '摘要',
+        replacesThroughSeq: 2,
+        audience: { runId: 'run-a' },
+      },
       runSettled({ runId: 'r1' }),
     );
 
@@ -478,7 +483,13 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         status: 'failed',
         expert: 'research',
       },
-      { kind: 'compaction-summary', seq: 6, text: '摘要', replacesThroughSeq: 2 },
+      {
+        kind: 'compaction-summary',
+        seq: 6,
+        text: '摘要',
+        replacesThroughSeq: 2,
+        audience: { runId: 'run-a' },
+      },
     ]);
   });
 });

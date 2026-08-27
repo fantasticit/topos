@@ -42,7 +42,8 @@ import {
   memoryConfigOf,
   type MemoryConfig,
 } from './runtime.js';
-import { createMemoryRepositoryTools } from './repository-tools.js';
+import { MEMORY_TOOL_PROPOSAL_VERSION, createMemoryRepositoryTools } from './repository-tools.js';
+import { createMemoryProposalRepository, type MemoryProposalSource } from './proposals.js';
 import { attachMemoryOrganizer } from './organizer.js';
 import { createMemoryTools } from './tools.js';
 
@@ -160,9 +161,41 @@ export function memoryToolExtension(memory: MemoryConfig = {}): ToolExtension {
     if (memory.store !== undefined && memory.repository === undefined) {
       return createMemoryTools({ store: memory.store });
     }
-    return createMemoryRepositoryTools({
-      repository: repositoryFor(run, memory),
+    const repository = repositoryFor(run, memory);
+    const proposals = createMemoryProposalRepository({
+      docs: run.session.workspace.process.docs,
+      repository,
+      dir: `${run.session.workspace.scope.paths.memory}/v2/proposals`,
+      ...(memory.coordinator === undefined ? {} : { coordinator: memory.coordinator }),
     });
+    return createMemoryRepositoryTools({
+      repository,
+      proposals,
+      proposalSource: () => proposalSourceOf(run),
+    });
+  };
+}
+
+async function proposalSourceOf(run: RunInterceptorContext['run']): Promise<MemoryProposalSource> {
+  const records = await run.session.log.records();
+  let fromSeq: number | undefined;
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const record = records[index];
+    if (record?.value.type === 'user.message') {
+      fromSeq = record.seq;
+      break;
+    }
+  }
+  const toSeq = records.at(-1)?.seq;
+  if (fromSeq === undefined || toSeq === undefined || toSeq < fromSeq) {
+    throw new Error('当前轮次缺少可审计的用户消息区间，不能创建记忆候选。');
+  }
+  return {
+    sessionId: run.session.log.sessionId,
+    runId: run.runId,
+    fromSeq,
+    toSeq,
+    promptVersion: MEMORY_TOOL_PROPOSAL_VERSION,
   };
 }
 

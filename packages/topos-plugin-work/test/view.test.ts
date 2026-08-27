@@ -5,10 +5,11 @@
  * 事件里的文本与重放出来的文本是否逐字相同、树没变时会不会重复注入。
  * 渲染措辞随时可以改，改了这些用例不该红——红的必须是行为退化。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { deriveMessages } from '@core/session/derive';
-import type { SessionEvent } from '@core/session/types';
+import { registerModelVisibleEvent } from '@core/session/model-visible';
+import type { ExtensionEvent, SessionEvent } from '@core/session/types';
 import type { StoredRecord } from '@core/store/types';
 import {
   buildWorkView,
@@ -25,6 +26,31 @@ import {
 import '@/index';
 
 import type { WorkItem } from '@/types';
+
+const MASK_EVENT = 'topos-test.work-mask';
+let unregisterMask: (() => void) | undefined;
+
+function mask(replacesThroughSeq: number, runId?: string): ExtensionEvent {
+  return {
+    type: 'extension',
+    extType: MASK_EVENT,
+    payload: { replacesThroughSeq, ...(runId === undefined ? {} : { runId }) },
+  };
+}
+
+beforeAll(() => {
+  unregisterMask = registerModelVisibleEvent<ExtensionEvent>(MASK_EVENT, (event) => ({
+    kind: 'replace',
+    role: 'user',
+    replacesThroughSeq: Number(event.payload.replacesThroughSeq),
+    ...(typeof event.payload.runId === 'string'
+      ? { audience: { runId: event.payload.runId } }
+      : {}),
+    content: [{ kind: 'text', text: MASK_EVENT }],
+  }));
+});
+
+afterAll(() => unregisterMask?.());
 
 function item(id: string, patch: Partial<WorkItem> = {}): WorkItem {
   return {
@@ -435,9 +461,7 @@ describe('work/view 幂等', () => {
   it('上一条注入被压缩顶掉后，同一棵树也要重新注入', async () => {
     const log = memoryLog();
     await injectWorkView({ log, items: fixture(), focusId: 'f' });
-    await log.append([
-      { type: 'compaction.summary', summary: '前情摘要', replacesThroughSeq: log.stored.length },
-    ]);
+    await log.append([mask(log.stored.length)]);
 
     const result = await injectWorkView({ log, items: fixture(), focusId: 'f' });
 
@@ -448,12 +472,35 @@ describe('work/view 幂等', () => {
   it('lastVisibleWorkInjection 只认压缩边界之后那条注入', () => {
     const records: StoredRecord<SessionEvent>[] = [
       { seq: 1, value: { type: 'work.injected', text: '旧的' } },
-      { seq: 2, value: { type: 'compaction.summary', summary: 's', replacesThroughSeq: 1 } },
+      { seq: 2, value: mask(1) },
       { seq: 3, value: { type: 'work.injected', text: '新的' } },
     ];
 
     expect(lastVisibleWorkInjection(records)).toBe('新的');
     expect(lastVisibleWorkInjection(records.slice(0, 2))).toBeUndefined();
+  });
+
+  it('其他运行的受限遮蔽不影响本运行的幂等指纹', async () => {
+    const log = memoryLog();
+    await injectWorkView({
+      log,
+      items: fixture(),
+      focusId: 'f',
+      audience: { runId: 'run-b' },
+    });
+    await log.append([mask(log.stored.length, 'run-a')]);
+
+    const result = await injectWorkView({
+      log,
+      items: fixture(),
+      focusId: 'f',
+      audience: { runId: 'run-b' },
+    });
+
+    expect(result).toMatchObject({ injected: false, skipped: 'unchanged' });
+    expect(injectedEvents(log)).toHaveLength(1);
+    expect(lastVisibleWorkInjection(log.stored, { runId: 'run-a' })).toBeUndefined();
+    expect(lastVisibleWorkInjection(log.stored, { runId: 'run-b' })).toBe(result.view.text);
   });
 });
 

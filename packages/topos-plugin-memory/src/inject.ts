@@ -144,8 +144,9 @@ export function renderMemoryInjection(
  */
 export function visibleMemoryLines(
   records: readonly StoredRecord<SessionEvent>[],
+  audience?: Readonly<Record<string, string>>,
 ): ReadonlyMap<MemoryScope, ReadonlySet<string>> {
-  const boundary = maskBoundaryOf(records);
+  const boundary = maskBoundaryOf(records, audience);
   const byScope = new Map<MemoryScope, Set<string>>();
   for (const record of records) {
     const event = record.value;
@@ -168,6 +169,8 @@ export interface InjectMemoriesOptions {
   readonly query: string;
   /** 扫哪些作用域。缺省四级全扫：模型不该被要求先猜"这件事当初记在哪一级"。 */
   readonly scopes?: readonly MemoryScope[] | undefined;
+  /** 当前请求受众；用于忽略其他运行的受限压缩边界。 */
+  readonly audience?: Readonly<Record<string, string>> | undefined;
   readonly tags?: readonly string[] | undefined;
   /** 条数上限。**跨作用域合起来算**，交给 `searchMemory`；本模块不另设一道。 */
   readonly limit?: number | undefined;
@@ -241,7 +244,7 @@ export async function injectMemories(
     return { injected: [], records: [], hits, skipped: 'empty' };
   }
 
-  const visible = visibleMemoryLines(await options.log.records());
+  const visible = visibleMemoryLines(await options.log.records(), options.audience);
   const events: MemoryInjectedEvent[] = [];
   const injectedRecords: MemoryRecord[] = [];
   for (const [scope, records] of groupByScope(hits, scopes)) {

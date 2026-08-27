@@ -295,7 +295,11 @@ function attachWorkInjection({ run, config }: RunInterceptorContext): Disposer |
       return next();
     }
     try {
-      const { view } = await injectWorkView({ log, items: await store.load() });
+      const { view } = await injectWorkView({
+        log,
+        items: await store.load(),
+        audience: { runId: run.runId },
+      });
       /*
        * `work.focus` 的**唯一生产者**（次版本 8 引入，此前全仓零生产者，界面上那个
        * 焦点标记从来没亮过）。

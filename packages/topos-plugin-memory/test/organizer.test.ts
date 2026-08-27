@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  AGENT_PRE_STEP,
   AGENT_TURN_STOPPING,
   beginRun,
   createProcessContext,
@@ -57,6 +58,24 @@ async function fixture() {
   return { process, session, run, repository };
 }
 
+async function captureTurnStart(
+  target: Awaited<ReturnType<typeof fixture>>,
+  userText = '本轮用户正文',
+) {
+  await target.process.registry.events.run(
+    AGENT_PRE_STEP,
+    {
+      runId: 'r1',
+      sessionId: 's1',
+      turnIndex: 0,
+      stepIndex: 0,
+      claim: { inputs: [{ type: 'user.message', text: userText }] },
+      owesTools: false,
+    },
+    async () => ({ kind: 'proceed' as const, claim: { inputs: [] } }),
+  );
+}
+
 describe('候选整理调度', () => {
   it('只把本轮用户正文、最终助手正文、相关记忆和精确日志区间交给持久调度器', async () => {
     const target = await fixture();
@@ -66,6 +85,7 @@ describe('候选整理调度', () => {
       repository: target.repository,
       scheduler: { schedule: async (input) => void scheduled.push(input) },
     });
+    await captureTurnStart(target, '以后改用 pnpm build');
     await target.session.log.append([
       memoryContextEvent({
         text: '记忆快照',
@@ -159,6 +179,7 @@ describe('候选整理调度', () => {
       repository,
       scheduler: { schedule: async (input) => void scheduled.push(input) },
     });
+    await captureTurnStart(target, '整理这两条');
     await target.session.log.append([
       memoryContextEvent({
         text: '记忆快照',
@@ -190,6 +211,90 @@ describe('候选整理调度', () => {
     await target.process.registry.events.run(AGENT_TURN_STOPPING, completed, async () => undefined);
 
     expect(scheduled[0]?.relatedMemories).toEqual([USER_CURRENT, CURRENT]);
+    dispose();
+  });
+
+  it('没有本轮记忆快照时仍只读取本轮证据，不会回退到会话开头', async () => {
+    const target = await fixture();
+    const scheduled: MemoryOrganizerInput[] = [];
+    const dispose = attachMemoryOrganizer({
+      run: target.run,
+      repository: target.repository,
+      scheduler: { schedule: async (input) => void scheduled.push(input) },
+    });
+    await target.session.log.append([
+      { type: 'user.message', text: '上一轮用户正文' },
+      { type: 'assistant.message', text: '上一轮助手正文', toolCalls: [] },
+    ]);
+    await captureTurnStart(target);
+    await target.session.log.append([
+      { type: 'user.message', text: '本轮用户正文' },
+      { type: 'assistant.message', text: '本轮助手正文', toolCalls: [] },
+    ]);
+
+    const completed: TurnStoppingPayload = {
+      runId: 'r1',
+      sessionId: 's1',
+      turnIndex: 0,
+      steps: 1,
+      outcome: 'completed',
+    };
+    await target.process.registry.events.run(AGENT_TURN_STOPPING, completed, async () => undefined);
+
+    expect(scheduled).toMatchObject([
+      { userText: '本轮用户正文', assistantText: '本轮助手正文', relatedMemories: [] },
+    ]);
+    dispose();
+  });
+
+  it('同轮重落快照时仍以首步边界读取用户证据，并用最后快照水合相关记忆', async () => {
+    const target = await fixture();
+    const scheduled: MemoryOrganizerInput[] = [];
+    const dispose = attachMemoryOrganizer({
+      run: target.run,
+      repository: target.repository,
+      scheduler: { schedule: async (input) => void scheduled.push(input) },
+    });
+    await captureTurnStart(target, '压缩后继续处理');
+    await target.session.log.append([
+      { type: 'user.message', text: '压缩后继续处理' },
+      memoryContextEvent({
+        text: '压缩后重落的记忆快照',
+        query: '继续处理',
+        runId: 'r1',
+        turnId: 'r1:0',
+        records: [
+          {
+            id: CURRENT.id,
+            revision: CURRENT.revision,
+            scope: CURRENT.scope,
+            recall: CURRENT.recall,
+            source: CURRENT.source,
+            reasons: ['lexical'],
+          },
+        ],
+        budget: { limitTokens: 512, usedTokens: 8, truncated: false },
+        fallback: [],
+      }),
+      { type: 'assistant.message', text: '已继续处理。', toolCalls: [] },
+    ]);
+
+    const completed: TurnStoppingPayload = {
+      runId: 'r1',
+      sessionId: 's1',
+      turnIndex: 0,
+      steps: 2,
+      outcome: 'completed',
+    };
+    await target.process.registry.events.run(AGENT_TURN_STOPPING, completed, async () => undefined);
+
+    expect(scheduled).toMatchObject([
+      {
+        userText: '压缩后继续处理',
+        assistantText: '已继续处理。',
+        relatedMemories: [CURRENT],
+      },
+    ]);
     dispose();
   });
 });

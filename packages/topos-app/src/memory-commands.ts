@@ -33,6 +33,35 @@ export interface MemoryProposalView {
   };
 }
 
+export interface MemoryProposalSummary {
+  readonly operation: MemoryProposalView['operation'];
+  readonly targetId: string;
+  readonly text?: string | undefined;
+  readonly tags: readonly string[];
+}
+
+/** 候选的操作由结构化字段决定；正文缺席不等于删除。 */
+export function memoryProposalSummaryOf(proposal: MemoryProposalView): MemoryProposalSummary {
+  switch (proposal.operation) {
+    case 'add':
+      return {
+        operation: 'add',
+        targetId: '',
+        ...(proposal.suggested?.text === undefined ? {} : { text: proposal.suggested.text }),
+        tags: proposal.suggested?.tags ?? [],
+      };
+    case 'update':
+      return {
+        operation: 'update',
+        targetId: proposal.target?.id ?? '',
+        ...(proposal.suggested?.text === undefined ? {} : { text: proposal.suggested.text }),
+        tags: proposal.suggested?.tags ?? [],
+      };
+    case 'remove':
+      return { operation: 'remove', targetId: proposal.target?.id ?? '', tags: [] };
+  }
+}
+
 export interface MemoryRevisionView {
   readonly operation: 'add' | 'update' | 'remove';
   readonly record: EditableMemoryRecord;

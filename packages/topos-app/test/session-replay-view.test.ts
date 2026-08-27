@@ -187,10 +187,13 @@ describe('一条条目摊成界面要的形状', () => {
       },
     });
     expect(view.detail).toContain('2');
-    expect(view.detail).toContain('workspace');
-    expect(view.detail).toContain('model');
-    expect(view.detail).toContain('lexical');
-    expect(view.detail).toContain('embedding-timeout');
+    expect(view.detail).not.toMatch(
+      /\b(?:workspace|user|model|lexical|always|embedding-timeout)\b/u,
+    );
+    expect(view.detail).toContain('工作区');
+    expect(view.detail).toContain('模型');
+    expect(view.detail).toContain('词面相关');
+    expect(view.detail).toContain('语义检索超时');
   });
 
   /** 没有信封的那些（`session.started` 一类）一个字没变：仍然原样印事件类型。 */

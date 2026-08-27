@@ -264,7 +264,7 @@ async function latestContextPayload(
 
 async function contextIsVisible(log: SessionLog, payload: MemoryContextPayload): Promise<boolean> {
   const records = await log.records();
-  const boundary = maskBoundaryOf(records);
+  const boundary = maskBoundaryOf(records, { runId: payload.runId });
   for (let index = records.length - 1; index >= 0; index -= 1) {
     const record = records[index];
     if (record === undefined || record.seq <= boundary) {
@@ -403,6 +403,7 @@ export function attachMemoryInjection(options: {
           log,
           memory: store,
           query,
+          audience: { runId: run.runId },
           ...(options.limit === undefined ? {} : { limit: options.limit }),
         });
         /*

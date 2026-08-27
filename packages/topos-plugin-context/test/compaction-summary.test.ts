@@ -57,8 +57,15 @@ function textOf(history: ModelHistory): string[] {
   );
 }
 
-async function historyOf(current: TempSession): Promise<ModelHistory> {
-  return deriveMessages(current.log.sessionId, await recordsOf(current.log));
+async function historyOf(
+  current: TempSession,
+  audience?: Readonly<Record<string, string>>,
+): Promise<ModelHistory> {
+  return deriveMessages(
+    current.log.sessionId,
+    await recordsOf(current.log),
+    audience === undefined ? {} : { audience },
+  );
 }
 
 async function summaryEvents(current: TempSession): Promise<CompactionSummaryEvent[]> {
@@ -103,6 +110,59 @@ describe('遮蔽结果：替换而不是追加', () => {
       .map((block) => block.text)
       .join('\n');
     expect(summaryInput).not.toContain('只能给运行 B 看见的记忆');
+  });
+
+  it('指定运行受众时，摘要输入只包含该运行可见的记忆槽', async () => {
+    session = await openTempSession();
+    await seedHistory(session.log);
+    await session.log.append([
+      memoryContextEvent({
+        text: '只能给运行 A 看见的记忆',
+        query: '运行 A',
+        runId: 'run-a',
+        turnId: 'turn-a',
+        records: [],
+        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
+        fallback: [],
+      }),
+      memoryContextEvent({
+        text: '只能给运行 B 看见的记忆',
+        query: '运行 B',
+        runId: 'run-b',
+        turnId: 'turn-b',
+        records: [],
+        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
+        fallback: [],
+      }),
+    ]);
+    const llm = createFakeModelClient({ texts: ['摘要复述：只能给运行 A 看见的记忆'] });
+
+    await compactSession(
+      options(session, {
+        llm,
+        audience: { runId: 'run-a' },
+        candidateSeq: await session.log.lastSeq(),
+      }),
+    );
+
+    const summaryInput = llm.calls[0]?.request.messages
+      .flatMap((message) => message.content)
+      .filter((block) => block.kind === 'text')
+      .map((block) => block.text)
+      .join('\n');
+    expect(summaryInput).toContain('只能给运行 A 看见的记忆');
+    expect(summaryInput).not.toContain('只能给运行 B 看见的记忆');
+    expect(textOf(await historyOf(session, { runId: 'run-a' }))).toContain(
+      `${COMPACTION_SUMMARY_PREFIX}摘要复述：只能给运行 A 看见的记忆`,
+    );
+    expect(textOf(await historyOf(session, { runId: 'run-b' })).join('\n')).not.toContain(
+      '只能给运行 A 看见的记忆',
+    );
+    expect((await summaryEvents(session))[0]?.audience).toEqual({ runId: 'run-a' });
+    const started = (await recordsOf(session.log))
+      .map((record) => record.value)
+      .find((event): event is CompactionStartedEvent => event.type === 'compaction.started');
+    expect(started?.audience).toEqual({ runId: 'run-a' });
   });
 
   it('逐层压缩：新摘要顶掉旧摘要及其后的消息，历史里只剩新摘要', async () => {

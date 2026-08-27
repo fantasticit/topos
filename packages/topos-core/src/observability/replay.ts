@@ -308,6 +308,7 @@ function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): Repl
         kind: 'compaction-summary',
         text: event.summary,
         replacesThroughSeq: event.replacesThroughSeq,
+        ...(event.audience === undefined ? {} : { audience: event.audience }),
       };
     /*
      * 锁的两半各占一条。**它们不属于逃生舱**：两者都在协议 v1 里、字段齐全，而
@@ -322,6 +323,7 @@ function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): Repl
         compactionId: event.compactionId,
         throughSeq: event.throughSeq,
         candidateSeq: event.candidateSeq,
+        ...(event.audience === undefined ? {} : { audience: event.audience }),
       };
     case 'compaction.finished':
       return {

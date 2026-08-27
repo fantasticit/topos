@@ -2,10 +2,12 @@ import type { Tool, ToolErrorCode, ToolInputSchema, ToolResult } from '@topos/co
 import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
 
 import { memoryIdentityOf } from './identity.js';
+import type { MemoryProposalRepository, MemoryProposalSource } from './proposals.js';
 import { searchMemory } from './search.js';
 import {
   MEMORY_RECALL_POLICIES,
   MEMORY_SCOPES,
+  PERSISTENT_MEMORY_SCOPES,
   MemoryError,
   type MemoryRecallPolicy,
   type MemoryRecord,
@@ -20,9 +22,12 @@ export const MEMORY_V2_TOOL_NAMES = [
   'memory_update',
   'memory_remove',
 ] as const;
+export const MEMORY_TOOL_PROPOSAL_VERSION = 'memory-tool-v1';
 
 export interface MemoryRepositoryToolsOptions {
   readonly repository: MemoryRepository;
+  readonly proposals?: MemoryProposalRepository | undefined;
+  readonly proposalSource?: (() => Promise<MemoryProposalSource>) | undefined;
 }
 
 const SCOPE_LIST = MEMORY_SCOPES.join(' / ');
@@ -57,6 +62,7 @@ const UPDATE_SCHEMA: ToolInputSchema = {
     text: { type: 'string', description: '新的完整正文。' },
     recall: { type: 'string', description: `新的召回策略：${RECALL_LIST}。` },
     tags: { type: 'string', description: '新的标签，使用逗号分隔。' },
+    reason: { type: 'string', description: '修改用户维护记录时，说明建议更正的依据。' },
   },
   required: ['id', 'expectedRevision'],
 };
@@ -66,6 +72,7 @@ const REMOVE_SCHEMA: ToolInputSchema = {
   properties: {
     id: { type: 'string', description: '记忆标识。' },
     expectedRevision: { type: 'number', description: '上次读取到的修订号。' },
+    reason: { type: 'string', description: '删除用户维护记录时，说明建议删除的依据。' },
   },
   required: ['id', 'expectedRevision'],
 };
@@ -238,11 +245,54 @@ function searchTool(options: MemoryRepositoryToolsOptions): Tool {
   };
 }
 
-function userOwned(record: MemoryRecordV2): ToolResult {
-  return toolFailure(
-    'invalid-input',
-    `不能直接修改 [${record.id}@${record.revision}]：这条记录由用户维护。请提交候选更正供用户审核。`,
-  );
+async function proposeUserOwned(
+  options: MemoryRepositoryToolsOptions,
+  record: MemoryRecordV2,
+  expectedRevision: number,
+  operation: 'update' | 'remove',
+  input: unknown,
+): Promise<ToolResult> {
+  if (record.revision !== expectedRevision) {
+    return toolFailure(
+      'invalid-input',
+      `记忆 [${record.id}] 当前修订为 ${String(record.revision)}，不是请求中的 ${String(expectedRevision)}。请重新检索后再提交候选。`,
+    );
+  }
+  if (!PERSISTENT_MEMORY_SCOPES.includes(record.scope as 'user' | 'workspace')) {
+    return toolFailure('invalid-input', '会话级或运行级的用户记录不能生成长期记忆候选。');
+  }
+  const reason = stringField(input, 'reason');
+  if (reason === undefined || reason.trim() === '') {
+    return toolFailure('invalid-input', '用户维护的记录不能直接改动；请在 reason 中说明候选依据。');
+  }
+  if (options.proposals === undefined || options.proposalSource === undefined) {
+    return toolFailure('write-failed', '当前宿主没有装配记忆候选箱，正式记忆未改变。');
+  }
+  const proposal = await options.proposals.create({
+    operation,
+    target: {
+      id: record.id,
+      scope: record.scope as 'user' | 'workspace',
+      expectedRevision,
+    },
+    ...(operation === 'remove'
+      ? {}
+      : {
+          suggested: {
+            ...(stringField(input, 'text') === undefined
+              ? {}
+              : { text: stringField(input, 'text') }),
+            ...(recallOf(input) === undefined ? {} : { recall: recallOf(input) ?? undefined }),
+            ...(fieldOf(input, 'tags') === undefined ? {} : { tags: tagsOf(input) ?? [] }),
+          },
+        }),
+    reason,
+    source: await options.proposalSource(),
+  });
+  return {
+    ok: true,
+    output: `已提交待审核候选 [${proposal.id}]；正式记忆 [${record.id}@${record.revision}] 未改变。`,
+  };
 }
 
 function updateTool(options: MemoryRepositoryToolsOptions): Tool {
@@ -267,7 +317,7 @@ function updateTool(options: MemoryRepositoryToolsOptions): Tool {
           return toolFailure('invalid-input', `没有标识为 ${id} 的活动记忆。`);
         }
         if (current.source !== 'model') {
-          return userOwned(current);
+          return await proposeUserOwned(options, current, expectedRevision, 'update', input);
         }
         const updated = await options.repository.update(current.scope, id, {
           expectedRevision,
@@ -305,7 +355,7 @@ function removeTool(options: MemoryRepositoryToolsOptions): Tool {
           return toolFailure('invalid-input', `没有标识为 ${id} 的活动记忆。`);
         }
         if (current.source !== 'model') {
-          return userOwned(current);
+          return await proposeUserOwned(options, current, expectedRevision, 'remove', input);
         }
         const removed = await options.repository.remove(current.scope, id, expectedRevision);
         return removed

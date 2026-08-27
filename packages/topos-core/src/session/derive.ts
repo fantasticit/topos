@@ -121,14 +121,14 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
 }
 
 function matchesAudience(projection: Projection, options: DeriveOptions): boolean {
-  if (projection.kind !== 'slot' || projection.audience === undefined) {
+  if (!('audience' in projection) || projection.audience === undefined) {
     return true;
   }
   if (options.audience === undefined) {
     /*
-     * 带受众的槽是一份受限投影，不是“没传筛选器就选最新”的全局状态。
-     * 压缩、通用重放与其他无受众消费者若默认放行，会把并发运行的私有快照
-     * 写进全局派生数据。因此受限投影一律默认拒绝，只对显式匹配的受众开放。
+     * 带受众的槽或替换是一份受限投影，不是“没传筛选器就选最新”的全局状态。
+     * 通用重放与其他无受众消费者若默认放行，会把并发运行的私有快照或摘要
+     * 暴露给其他运行。因此受限投影一律默认拒绝，只对显式匹配的受众开放。
      */
     return false;
   }
@@ -195,18 +195,21 @@ export function deriveMessages(
  * 而 `replace` 是 core 自己的投影形态（见 `apply`），不是任何能力块的。所以这个问题
  * 归 core 回答：谁遮蔽的、叫什么名字，问的人不需要知道。
  *
- * **`work/view.ts` 还没改过来**：它仍然按 `compaction.summary` 这个类型名判断，
- * 而那个类型作为冻结词汇表留在 core，所以今天仍然是对的。工作项那一块外置时
- * 应当一并改到这里——那时它就成了跨包的硬编码。
+ * 工作项视图与记忆快照都复用本函数；它们既不认识压缩事件名，也不会把其他受众的
+ * 受限替换误判为自己的遮蔽边界。
  *
  * **纯函数**，与 `deriveMessages` 同一条纪律：只吃已落盘的记录，投影器本身也必须是纯的。
  */
-export function maskBoundaryOf(records: readonly StoredRecord<SessionEvent>[]): number {
+export function maskBoundaryOf(
+  records: readonly StoredRecord<SessionEvent>[],
+  audience?: Readonly<Record<string, string>>,
+): number {
   let boundary = 0;
   for (const record of records) {
     const projector = modelVisibleProjectorOf(projectionKeyOf(record.value));
     const projection = projector?.(record.value);
-    if (projection?.kind === 'replace') {
+    const options = audience === undefined ? {} : { audience };
+    if (projection?.kind === 'replace' && matchesAudience(projection, options)) {
       boundary = Math.max(boundary, projection.replacesThroughSeq);
     }
   }

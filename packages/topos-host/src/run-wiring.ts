@@ -22,9 +22,10 @@ import { readFile, stat } from 'node:fs/promises';
 import {
   expertDefinitionsOf,
   expertsWithPlugins,
+  embeddingProviderFor,
   imageDescriberFor,
   imageGeneratorFor,
-  boundModelProfile,
+  promptCompletionFor,
   resolveWithinWorkspace,
   type AgentConfig,
   type AgentDefinition,
@@ -60,9 +61,7 @@ import {
   MEMORY_ORGANIZER_MODEL_SLOT,
   MEMORY_ORGANIZER_PROMPT_FILE,
   MEMORY_PROMPT_FLAG,
-  createEmbeddingProvider,
   createMemoryOrganizer,
-  createOrganizerCompletion,
   memoryToolExtension,
   type EmbeddingProvider,
   type MemoryConfig,
@@ -534,18 +533,19 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
 }
 
 /**
- * 图像那两块各自的外发。**读一次模型档案，答两个独立的问题。**
+ * 四个可选模型端口。**读一次模型档案，答四个独立的问题。**
  *
  * 抽成一个函数而不是在 `factsOf` 里写两行，是因为**那份文档只该读一次**：读两次的话，
- * 两块能力可能落在同一轮装配里的两份不同快照上——而那种不一致没有任何一处会报错。
+ * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
- * 每一块要过两道判定，缺一不可：
+ * 图像两块要过两道判定，缺一不可：
  *
  *  1. **能力块开着吗**（用户在「插件」页拨的那一下）；
  *  2. **指派过模型档案吗**（同一张卡片上那个下拉）。
  *
  * 两道都过才有那件工具。它们在界面上分得开：前者答"许不许用"，后者答"用哪个模型"，
- * 后者没过时能力卡片上明写「还差哪一步」（`needsConfig`）。
+ * 后者没过时能力卡片上明写「还差哪一步」（`needsConfig`）。记忆向量化只看可选绑定，
+ * 缺席时退回本地词法检索；候选整理还必须同时打开桌面候选开关，且后台工作项能力可用。
  */
 async function modelPortsOf(
   input: WiringInput,
@@ -559,8 +559,7 @@ async function modelPortsOf(
 }> {
   const doc = await readModelDoc(input.host.process.docs);
   const transport = { ...(input.signal === undefined ? {} : { signal: input.signal }) };
-  const embedding = boundModelProfile(doc, MEMORY_EMBEDDING_MODEL_SLOT.key);
-  const organizer = boundModelProfile(doc, MEMORY_ORGANIZER_MODEL_SLOT.key);
+  const complete = promptCompletionFor(doc, MEMORY_ORGANIZER_MODEL_SLOT.key);
   return {
     imageUnderstanding: enabled.has('image-understanding')
       ? imageDescriberFor(doc, IMAGE_UNDERSTANDING_MODEL_SLOT.key, transport)
@@ -568,17 +567,14 @@ async function modelPortsOf(
     imageGeneration: enabled.has('image-generation')
       ? imageGeneratorFor(doc, IMAGE_GENERATION_MODEL_SLOT.key, transport)
       : undefined,
-    memoryEmbedding:
-      embedding === undefined
-        ? undefined
-        : createEmbeddingProvider(embedding.profile, embedding.apiKey, transport),
+    memoryEmbedding: embeddingProviderFor(doc, MEMORY_EMBEDDING_MODEL_SLOT.key, transport),
     memoryOrganizer:
-      organizer === undefined || readDesktopConfig(input.host.process.home).memoryProposals !== true
+      complete === undefined || readDesktopConfig(input.host.process.home).memoryProposals !== true
         ? undefined
         : createMemoryOrganizer({
             instructions: await readFile(MEMORY_ORGANIZER_PROMPT_FILE, 'utf8'),
             // 候选整理是持久后台工作，必须活过产生它的 RunContext 收尾。
-            complete: createOrganizerCompletion(organizer.profile, organizer.apiKey),
+            complete,
           }),
   };
 }
@@ -876,6 +872,7 @@ export async function runWiringOf(
   });
   const memory: MemoryConfig = {
     repository: persistence.repository,
+    coordinator: persistence.coordinator,
     ...(input.profile.contextWindow === undefined
       ? {}
       : { contextWindowTokens: input.profile.contextWindow }),

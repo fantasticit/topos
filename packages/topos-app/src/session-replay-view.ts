@@ -39,6 +39,8 @@ import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
  * 挖出来的好处还在于它**永远跟着回放条目的定义走**，不会各自漂移。
  */
 type MemoryScope = Extract<ReplayEntry, { kind: 'memory' }>['scope'];
+type MemorySource = 'model' | 'user' | 'organizer';
+type MemoryRecallReason = 'always' | 'lexical' | 'semantic' | 'phrase' | 'id' | 'tag';
 type SubagentStatus = Extract<ReplayEntry, { kind: 'subagent-report' }>['status'];
 type NoticeLevel = Extract<ReplayEntry, { kind: 'notice' }>['level'];
 type ToolOutcome = NonNullable<ReplayToolCall['outcome']>;
@@ -65,6 +67,55 @@ export const MEMORY_SCOPE_LABELS: Readonly<Record<MemoryScope, string>> = {
   workspace: '工作区',
   user: '用户',
 };
+
+const MEMORY_SOURCE_LABELS: Readonly<Record<MemorySource, string>> = {
+  model: '模型写入',
+  user: '用户维护',
+  organizer: '候选审核',
+};
+
+const MEMORY_REASON_LABELS: Readonly<Record<MemoryRecallReason, string>> = {
+  always: '始终带入',
+  lexical: '词面相关',
+  semantic: '语义相关',
+  phrase: '精确短语',
+  id: '标识匹配',
+  tag: '标签匹配',
+};
+
+function memoryScopeLabelOf(value: string): string {
+  return MEMORY_SCOPE_LABELS[value as MemoryScope] ?? '未知范围';
+}
+
+function memorySourceLabelOf(value: string): string {
+  return MEMORY_SOURCE_LABELS[value as MemorySource] ?? '未知来源';
+}
+
+function memoryReasonLabelOf(value: string): string {
+  return MEMORY_REASON_LABELS[value as MemoryRecallReason] ?? '其他匹配';
+}
+
+function memoryFallbackLabelOf(value: string): string {
+  if (value === 'embedding-timeout') {
+    return '语义检索超时';
+  }
+  if (value === 'embedding-failed') {
+    return '语义检索失败';
+  }
+  if (value.startsWith('record-unavailable:')) {
+    return '部分记忆记录不可用';
+  }
+  if (value.startsWith('scope-unavailable:')) {
+    return '部分记忆范围不可用';
+  }
+  if (value.startsWith('candidate-index-stale:')) {
+    return '候选索引数据已过期';
+  }
+  if (value.startsWith('candidate-index-')) {
+    return '候选索引不可用';
+  }
+  return '其他召回能力已降级';
+}
 
 export const SUBAGENT_STATUS_LABELS: Readonly<Record<SubagentStatus, string>> = {
   completed: '已交付',
@@ -334,13 +385,20 @@ function memoryContextDetail(payload: Readonly<Record<string, unknown>> | undefi
       }),
     ),
   ];
+  const fallbackLabels = [
+    ...new Set(
+      fallback
+        .filter((value): value is string => typeof value === 'string')
+        .map(memoryFallbackLabelOf),
+    ),
+  ];
   return joined(
     `本轮召回 ${counted(records.length)} 条`,
-    scopes.length === 0 ? '' : `范围 ${scopes.join('、')}`,
-    sources.length === 0 ? '' : `来源 ${sources.join('、')}`,
-    reasons.length === 0 ? '' : `命中 ${reasons.join('、')}`,
+    scopes.length === 0 ? '' : `范围 ${[...new Set(scopes.map(memoryScopeLabelOf))].join('、')}`,
+    sources.length === 0 ? '' : `来源 ${[...new Set(sources.map(memorySourceLabelOf))].join('、')}`,
+    reasons.length === 0 ? '' : `命中 ${[...new Set(reasons.map(memoryReasonLabelOf))].join('、')}`,
     budget.truncated === true ? '已按预算截断' : '',
-    fallback.length === 0 ? '' : `降级 ${fallback.join('、')}`,
+    fallbackLabels.length === 0 ? '' : `降级 ${fallbackLabels.join('、')}`,
   );
 }
 
