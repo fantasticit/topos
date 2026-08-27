@@ -1,6 +1,6 @@
 import { Button } from 'antd';
 import { ShieldAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type {
   KernelPluginRegisterItem,
@@ -490,8 +490,24 @@ function KernelActions(props: {
   onAsk: (action: KernelAction) => void;
   onCancel: () => void;
 }) {
+  const removeTriggerRef = useRef<HTMLAnchorElement | HTMLButtonElement>(null);
+  const restoreRemoveFocusRef = useRef(false);
+  useEffect(() => {
+    if (props.confirming === undefined && restoreRemoveFocusRef.current) {
+      restoreRemoveFocusRef.current = false;
+      removeTriggerRef.current?.focus();
+    }
+  }, [props.confirming]);
   if (props.confirming === 'remove') {
-    return <KernelRemoveConfirm {...props} />;
+    return (
+      <KernelRemoveConfirm
+        {...props}
+        onCancel={() => {
+          restoreRemoveFocusRef.current = true;
+          props.onCancel();
+        }}
+      />
+    );
   }
   if (props.confirming === 'revoke') {
     return <RevokeConfirm {...props} />;
@@ -506,6 +522,7 @@ function KernelActions(props: {
       <KernelRemoveButton
         id={props.plugin.id}
         enabled={props.onRemove !== undefined}
+        buttonRef={removeTriggerRef}
         onAsk={() => {
           props.onAsk('remove');
         }}

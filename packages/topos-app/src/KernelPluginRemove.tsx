@@ -1,4 +1,5 @@
 import { Button } from 'antd';
+import { useEffect, useRef, useState, type Ref } from 'react';
 
 import type {
   KernelPluginRejection,
@@ -8,8 +9,15 @@ import type {
 import { BRAND_NAME } from './brand.js';
 import { RemoveControl } from './RemoveControl.js';
 import styles from './kernel-plugin-pane.module.css';
+import { usePointerModality } from './use-pointer-modality.js';
 
-export function KernelRemoveButton(props: { id: string; enabled: boolean; onAsk: () => void }) {
+export function KernelRemoveButton(props: {
+  id: string;
+  enabled: boolean;
+  buttonRef?: Ref<HTMLAnchorElement | HTMLButtonElement> | undefined;
+  onAsk: () => void;
+}) {
+  usePointerModality();
   if (!props.enabled) {
     return null;
   }
@@ -17,6 +25,7 @@ export function KernelRemoveButton(props: { id: string; enabled: boolean; onAsk:
     <Button
       size="small"
       danger
+      ref={props.buttonRef}
       className={styles.removeAction ?? ''}
       data-kernel-remove={props.id}
       onClick={props.onAsk}
@@ -32,8 +41,27 @@ export function KernelRemoveConfirm(props: {
   onCancel: () => void;
 }) {
   const remove = props.onRemove;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    cancelRef.current?.focus();
+  }, []);
   return (
-    <div className={styles.warn} data-kernel-remove-card={props.plugin.id}>
+    <div
+      className={styles.warn}
+      role="alertdialog"
+      aria-label={`删除插件 ${props.plugin.id}`}
+      data-kernel-remove-card={props.plugin.id}
+      aria-busy={busy}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Escape' && !busy) {
+          event.preventDefault();
+          props.onCancel();
+        }
+      }}
+    >
       <span className={styles.warnLine}>
         删除后将撤销该插件的授权并移除整个插件目录；它提供的工具、专家、专家团、命令与提示词也会一并移除。
         历史会话中由该插件解释的扩展事件可能不再进入重放结果。
@@ -44,17 +72,50 @@ export function KernelRemoveConfirm(props: {
           ，以彻底清除其影响。
         </span>
       ) : null}
+      {failed ? (
+        <span
+          className={styles.removeError}
+          role="alert"
+          data-kernel-remove-error={props.plugin.id}
+        >
+          插件删除未完成。后台服务返回失败结果，请查看当前错误提示，处理后重试。
+        </span>
+      ) : null}
       <div className={styles.warnActions}>
-        <Button size="small" data-kernel-remove-cancel={props.plugin.id} onClick={props.onCancel}>
+        <Button
+          size="small"
+          disabled={busy}
+          ref={cancelRef}
+          data-kernel-remove-cancel={props.plugin.id}
+          onClick={props.onCancel}
+        >
           取消
         </Button>
         <Button
           size="small"
           danger
+          loading={busy}
           data-kernel-remove-confirm={props.plugin.id}
           onClick={() => {
-            props.onCancel();
-            void remove?.(props.plugin.id);
+            if (remove === undefined) {
+              return;
+            }
+            setFailed(false);
+            setBusy(true);
+            void remove(props.plugin.id).then(
+              (outcome) => {
+                if (outcome !== undefined) {
+                  props.onCancel();
+                } else {
+                  setBusy(false);
+                  setFailed(true);
+                }
+              },
+              () => {
+                setBusy(false);
+                setFailed(true);
+              },
+            );
           }}
         >
           确认删除

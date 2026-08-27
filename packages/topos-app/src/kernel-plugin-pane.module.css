@@ -174,12 +174,19 @@
   }
 }
 
-/* 二合一设备需要同时保留触屏入口，不能只按主指针的 hover 能力裁决。 */
-@media (any-pointer: coarse) {
+/* 纯触屏设备没有 hover，保留常显入口；带触屏的桌面设备仍按主鼠标的 hover 行为处理。 */
+@media (hover: none) and (pointer: coarse) {
   .removeAction:global(.ant-btn) {
     opacity: 1;
     pointer-events: auto;
+    min-height: 44px;
   }
+}
+
+:global(:root[data-input-pointer='coarse']) .removeAction:global(.ant-btn) {
+  opacity: 1;
+  pointer-events: auto;
+  min-height: 44px;
 }
 
 /*
@@ -199,6 +206,10 @@
 
 .warnLine {
   color: hsl(var(--foreground) / 0.8);
+}
+
+.removeError {
+  color: hsl(var(--tone-rose));
 }
 
 .warnActions {

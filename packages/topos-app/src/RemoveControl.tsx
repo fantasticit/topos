@@ -1,8 +1,9 @@
-import { Button } from 'antd';
+import { Button, Popover } from 'antd';
 import { Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import styles from './remove-control.module.css';
+import { usePointerModality } from './use-pointer-modality.js';
 
 type RemoveScope = 'asset' | 'kernel' | 'summon';
 
@@ -13,9 +14,90 @@ export function RemoveControl(props: {
   scope: RemoveScope;
   onConfirm: () => Promise<boolean | void>;
 }) {
+  usePointerModality();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const restoreFocusRef = useRef(false);
   const attributes = removalAttributes(props.scope, props.id);
+  useEffect(() => {
+    if (confirming) {
+      cancelRef.current?.focus();
+      return;
+    }
+    if (restoreFocusRef.current) {
+      restoreFocusRef.current = false;
+      triggerRef.current?.focus();
+    }
+  }, [confirming]);
+  const closeConfirmation = (restoreFocus = true): void => {
+    restoreFocusRef.current = restoreFocus;
+    setFailed(false);
+    setConfirming(false);
+  };
+  const confirmation = (
+    <div
+      className={styles.confirm}
+      role="alertdialog"
+      aria-label={`删除${props.label}`}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === 'Escape' && !busy) {
+          event.preventDefault();
+          closeConfirmation();
+        }
+      }}
+    >
+      <span className={styles.message}>{props.message}</span>
+      {failed ? (
+        <span className={styles.error} role="alert" {...attributes.error}>
+          删除未完成。后台服务返回失败结果，请查看当前错误提示，处理后重试。
+        </span>
+      ) : null}
+      <span className={styles.actions}>
+        <Button
+          size="small"
+          disabled={busy}
+          autoFocus
+          ref={cancelRef}
+          {...attributes.cancel}
+          onClick={() => {
+            closeConfirmation();
+          }}
+        >
+          取消
+        </Button>
+        <Button
+          size="small"
+          danger
+          loading={busy}
+          {...attributes.confirm}
+          onClick={() => {
+            setFailed(false);
+            setBusy(true);
+            void props.onConfirm().then(
+              (removed) => {
+                setBusy(false);
+                if (removed !== false) {
+                  closeConfirmation();
+                } else {
+                  setFailed(true);
+                }
+              },
+              () => {
+                setBusy(false);
+                setFailed(true);
+              },
+            );
+          }}
+        >
+          确认删除
+        </Button>
+      </span>
+    </div>
+  );
   return (
     <div
       className={styles.root}
@@ -26,58 +108,42 @@ export function RemoveControl(props: {
         event.stopPropagation();
       }}
     >
-      {confirming ? (
-        <div className={styles.confirm} role="alertdialog" aria-label={`删除${props.label}`}>
-          <span className={styles.message}>{props.message}</span>
-          <span className={styles.actions}>
-            <Button
-              size="small"
-              disabled={busy}
-              {...attributes.cancel}
-              onClick={() => {
-                setConfirming(false);
-              }}
-            >
-              取消
-            </Button>
-            <Button
-              size="small"
-              danger
-              loading={busy}
-              {...attributes.confirm}
-              onClick={() => {
-                setBusy(true);
-                void props.onConfirm().then(
-                  (removed) => {
-                    setBusy(false);
-                    if (removed !== false) {
-                      setConfirming(false);
-                    }
-                  },
-                  () => {
-                    setBusy(false);
-                  },
-                );
-              }}
-            >
-              确认删除
-            </Button>
-          </span>
-        </div>
-      ) : (
+      <Popover
+        placement="bottomRight"
+        autoAdjustOverflow
+        content={confirmation}
+        destroyOnHidden
+        open={confirming}
+        trigger="click"
+        onOpenChange={(open) => {
+          if (busy) {
+            return;
+          }
+          if (open) {
+            setFailed(false);
+            setConfirming(true);
+          } else {
+            closeConfirmation(false);
+          }
+        }}
+      >
         <Button
           type="text"
           size="small"
           danger
+          ref={triggerRef}
           className={styles.trigger ?? ''}
           aria-label={`删除${props.label}`}
+          aria-expanded={confirming}
+          aria-haspopup="dialog"
           icon={<Trash2 size={15} />}
           {...attributes.trigger}
           onClick={() => {
+            setFailed(false);
             setConfirming(true);
           }}
         />
-      )}
+      </Popover>
     </div>
   );
 }
@@ -89,6 +155,7 @@ function removalAttributes(
   trigger: Record<string, string>;
   confirm: Record<string, string>;
   cancel: Record<string, string>;
+  error: Record<string, string>;
 } {
   let prefix = 'data-kernel-remove';
   if (scope === 'asset') {
@@ -100,5 +167,6 @@ function removalAttributes(
     trigger: { [prefix]: id },
     confirm: { [`${prefix}-confirm`]: id },
     cancel: { [`${prefix}-cancel`]: id },
+    error: { [`${prefix}-error`]: id },
   };
 }
