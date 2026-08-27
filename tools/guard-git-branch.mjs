@@ -71,7 +71,36 @@ export function tokenizeShell(command) {
 }
 
 /**
+ * 一段命令如果是 `cd <路径>`，给出那个路径；否则给 `null`。
+ *
+ * **不带参数的 `cd`（回 home）与 `cd -`（回上一个目录）一律当作"不知道"**：它们指向
+ * 哪儿不是这段静态分析答得出的，而猜错的方向可能是放行——这道门禁不该在猜。返回
+ * `null` 就落回"当前分支"那条既有判据。
+ */
+function cdTarget(tokens) {
+  if (tokens[0] !== 'cd') {
+    return null;
+  }
+  const target = tokens[1];
+  if (target === undefined || target === '-' || target.startsWith('-')) {
+    return null;
+  }
+  return target;
+}
+
+/**
  * 把可能的复合命令拆成各 Git 子命令，并保留 `-C` 等全局参数。
+ *
+ * **前导的 `cd` 会被当成隐含的 `-C`。** 本仓强制每项工作独占 worktree
+ * （rules/git-workflow.md），于是 `cd <worktree> && git commit` 是那个工作流下最自然的
+ * 写法；而钩子进程的 cwd 恒为项目根，不认这个 `cd` 的话，判定读到的永远是主仓库的分支。
+ * 两个方向都会错，其中一个是真的洞：从一棵 feature worktree 里 `cd <主仓库> && git commit`
+ * 会被读成"在 feature 分支上提交"而放行，**而拦住它正是这道门禁存在的唯一理由**。
+ *
+ * 注入发生在这一层，判定那一层（{@link shouldBlock}）因此一个字都不用改——它本来就会
+ * 对非空的 `globalArgs` 去问目标仓库的分支。**显式写出来的 `-C` 优先**：那是调用方明说
+ * 的操作对象，而 `cd` 只是它之前待过的地方。
+ *
  * @param {string} command
  * @returns {Array<{ sub: string, args: string[], globalArgs: string[] }>}
  */
@@ -90,7 +119,14 @@ export function parseGitSubcommands(command) {
   }
   segments.push(segment);
 
+  // 「此刻在哪个目录」随命令顺序推进，**只对它后面的段生效**：`cd` 之前那条 git
+  // 仍然在原来的目录里跑，追溯上去会把它按错误的仓库判。
+  let cwd = null;
   for (const tokens of segments) {
+    const moved = cdTarget(tokens);
+    if (moved !== null) {
+      cwd = moved;
+    }
     const gitIndex = tokens.indexOf('git');
     if (gitIndex === -1) {
       continue;
@@ -116,7 +152,13 @@ export function parseGitSubcommands(command) {
       break;
     }
     if (i < tokens.length) {
-      result.push({ sub: tokens[i], args: tokens.slice(i + 1), globalArgs });
+      // 显式 `-C` 优先：那是调用方明说的操作对象，`cd` 只是它之前待过的地方。
+      const implied = cwd !== null && !globalArgs.includes('-C') ? ['-C', cwd] : [];
+      result.push({
+        sub: tokens[i],
+        args: tokens.slice(i + 1),
+        globalArgs: [...implied, ...globalArgs],
+      });
     }
   }
   return result;
