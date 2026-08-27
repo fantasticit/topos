@@ -9,7 +9,7 @@ import { createFakeHost } from './fake-host.js';
 
 afterEach(cleanup);
 
-describe('设置里的发送快捷键', () => {
+describe('设置里的快捷键页', () => {
   it('选择 Enter 发送会交出新的快捷键设置', () => {
     const onSave = vi.fn();
     render(
@@ -20,7 +20,7 @@ describe('设置里的发送快捷键', () => {
         dispatch={() => undefined}
       />,
     );
-    fireEvent.click(document.querySelector('[data-settings-pane="composer"]') as Element);
+    fireEvent.click(document.querySelector('[data-settings-pane="shortcuts"]') as Element);
     fireEvent.click(document.querySelector('input[value="enter"]') as Element);
 
     expect(onSave).toHaveBeenCalledWith('enter');
@@ -43,7 +43,7 @@ describe('设置里的发送快捷键', () => {
         })}
       />,
     );
-    fireEvent.click(document.querySelector('[data-settings-pane="composer"]') as Element);
+    fireEvent.click(document.querySelector('[data-settings-pane="shortcuts"]') as Element);
     fireEvent.click(document.querySelector('input[value="enter"]') as Element);
 
     expect(dispatch).toHaveBeenCalledWith({
@@ -57,9 +57,9 @@ describe('设置里的发送快捷键', () => {
     const host = createFakeHost();
     render(<App bridge={host} initial={{ ...initialState(), overlay: 'settings' }} />);
     await waitFor(() => {
-      expect(document.querySelector('[data-settings-pane="composer"]')).not.toBeNull();
+      expect(document.querySelector('[data-settings-pane="shortcuts"]')).not.toBeNull();
     });
-    fireEvent.click(document.querySelector('[data-settings-pane="composer"]') as Element);
+    fireEvent.click(document.querySelector('[data-settings-pane="shortcuts"]') as Element);
     fireEvent.click(document.querySelector('input[value="enter"]') as Element);
 
     await waitFor(() => {
