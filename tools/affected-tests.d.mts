@@ -44,6 +44,7 @@ export function affectedWorkspaceNames(
 export function testPlansFor(
   names: readonly string[],
   workspaces: readonly WorkspacePackage[],
+  coverageNames: readonly string[],
 ): TestPlan[];
 export function onlyPortableManifestScriptsChanged(before: string, after: string): boolean;
 export function longCoverageScopeProblem(

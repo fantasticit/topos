@@ -174,6 +174,139 @@ describe('推送涉及的测试范围', () => {
     expect(affectedWorkspaceNames(['packages/topos-core/README.md'], workspaces)).toEqual([]);
   });
 
+  test('包内任意位置的说明文档变化都不运行用例', () => {
+    expect(
+      affectedWorkspaceNames(
+        ['packages/topos-core/docs/design.md', 'packages/topos-host/CHANGELOG.md'],
+        workspaces,
+      ),
+    ).toEqual([]);
+  });
+
+  test('内置提示词正文变化只运行所属包，不扩散到运行时反向依赖', () => {
+    expect(
+      affectedWorkspaceNames(['packages/topos-core/prompts/00-identity.md'], workspaces),
+    ).toEqual(['@topos/core']);
+  });
+
+  test('内置资产正文变化只运行所属包与读它的那条跨包审计', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-experts/assets/content-creator/skills/humanizer/SKILL.md'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(affected).toEqual(['@topos/experts', '@topos/host']);
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      { script: 'test:coverage', packages: ['@topos/experts'] },
+      {
+        script: 'test:audit',
+        packages: ['@topos/host'],
+        tests: ['test/prebuilt-expert-persona.test.ts'],
+      },
+    ]);
+  });
+
+  test('内置专家资产变化会运行界面与命令行读它的那两份审计', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-core/assets/experts/researcher.json'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/app'],
+      tests: ['test/agent-identity.test.ts'],
+    });
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/cli'],
+      tests: ['test/commands/asset.test.ts'],
+    });
+    expect(plans).not.toContainEqual(
+      expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
+    );
+  });
+
+  test('内置技能资产变化会运行命令行的技能清单审计', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-plugin-skill/assets/skills/research/SKILL.md'];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({
+      script: 'test:audit',
+      packages: ['@topos/cli'],
+      tests: ['test/commands/skill.test.ts'],
+    });
+    expect(plans).toContainEqual({
+      script: 'test:coverage',
+      packages: ['@topos/plugin-skill'],
+    });
+  });
+
+  test('内置提示词正文没有跨包读者，不带出任何审计', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-core/prompts/00-identity.md'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      { script: 'test:coverage', packages: ['@topos/core'] },
+    ]);
+  });
+
+  test('包被删除或改名时所有包都跑覆盖率棘轮', () => {
+    const files = ['packages/removed/package.json'];
+    const affected = affectedWorkspaceNames(files, workspaces);
+
+    expect(testPlansForChanges(files, affected, workspaces, true)).toEqual([
+      {
+        script: 'test:coverage',
+        packages: ['@topos/app', '@topos/core', '@topos/host', '@topos/plugin-work'],
+      },
+      { script: 'test', packages: ['@topos/tools', 'eslint-plugin-topos'] },
+    ]);
+  });
+
+  test('测试夹具里的 Markdown 仍按测试文件处理', () => {
+    expect(
+      affectedWorkspaceNames(
+        ['packages/topos-core/test/node/fixtures/kernel-plugin-smoke/prompts/smoke-usage.md'],
+        workspaces,
+      ),
+    ).toEqual(['@topos/core']);
+  });
+
+  test('文档与产线源码同时变化时仍按产线改动扩散', () => {
+    expect(
+      affectedWorkspaceNames(
+        ['packages/topos-core/prompts/00-identity.md', 'packages/topos-plugin-work/src/tree.ts'],
+        workspaces,
+      ),
+    ).toEqual(['@topos/core', '@topos/host', '@topos/plugin-work']);
+  });
+
+  test('只因反向依赖被带入的包运行普通测试，直接改动的包保留覆盖率棘轮', () => {
+    const files = ['packages/topos-core/src/index.ts'];
+    const affected = affectedWorkspaceNames(files, workspaces);
+
+    expect(testPlansForChanges(files, affected, workspaces, true)).toEqual([
+      { script: 'test:coverage', packages: ['@topos/core'] },
+      { script: 'test', packages: ['@topos/app', '@topos/host', '@topos/plugin-work'] },
+    ]);
+  });
+
+  test('全局依赖清单变化时所有包都跑覆盖率棘轮', () => {
+    const files = ['pnpm-lock.yaml'];
+    const affected = affectedWorkspaceNames(files, workspaces);
+
+    expect(testPlansForChanges(files, affected, workspaces, true)).toEqual([
+      {
+        script: 'test:coverage',
+        packages: ['@topos/app', '@topos/core', '@topos/host', '@topos/plugin-work'],
+      },
+      { script: 'test', packages: ['@topos/tools', 'eslint-plugin-topos'] },
+    ]);
+  });
+
   test('无法归属的工作区路径按包删除或重命名处理并保守全量', () => {
     expect(
       affectedWorkspaceNames(
@@ -191,7 +324,9 @@ describe('推送涉及的测试范围', () => {
   });
 
   test('覆盖率与普通测试按脚本能力分开执行', () => {
-    expect(testPlansFor(['@topos/core', '@topos/tools'], workspaces)).toEqual([
+    expect(
+      testPlansFor(['@topos/core', '@topos/tools'], workspaces, ['@topos/core', '@topos/tools']),
+    ).toEqual([
       { script: 'test:coverage', packages: ['@topos/core'] },
       { script: 'test', packages: ['@topos/tools'] },
     ]);
@@ -487,7 +622,7 @@ describe('推送涉及的测试范围', () => {
     const plans = testPlansForChanges(files, affected, actual, true);
 
     expect(
-      plans.some((plan) => plan.script === 'test:coverage' && plan.packages.includes('@topos/app')),
+      plans.some((plan) => plan.script === 'test' && plan.packages.includes('@topos/app')),
     ).toBe(true);
     expect(plans).not.toContainEqual(
       expect.objectContaining({ script: 'test:audit', packages: ['@topos/app'] }),
