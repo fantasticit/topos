@@ -28,11 +28,11 @@
  *
  * ### 三、附加事实读不到就缺席，绝不让整份导出失败
  *
- * 环境自检要跑一遍探测、心跳要读一次盘，两者都可能出岔子。它们是**佐证**，不是主体：
+ * 环境自检要跑一遍探测，而它可能出岔子（`readHealth` 那一半自己已经把读盘与解析的
+ * 失败吞成了一档判定，包在 `tolerate` 里只是形状一致，不是因为它会抛）。佐证不是主体：
  * 为一个附加字段让整包导不出来，等于把主体那几样（任务原文、运行记录）一起弄丢。
  * 因此它们各自兜住，读不到就在包里如实写一句"这一格没取到"。
  */
-import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -98,7 +98,25 @@ export interface AutomationBundle {
   /** 心跳记录的原样判定。没有后台服务时是"读不到"那一档。 */
   readonly heartbeat: unknown;
   readonly tasks: readonly ExportedTask[];
-  readonly runs: readonly { readonly taskId: string; readonly records: readonly unknown[] }[];
+  readonly runs: readonly ExportedRuns[];
+}
+
+/**
+ * 一条任务的运行记录。
+ *
+ * **读不出来时 `records` 是空的，说明落在 `note` 上**——曾经把那句说明塞进 `records`
+ * 数组里，于是读包的人（以及将来那个解析器）看到的是"这条任务有 1 条运行记录"，
+ * 得逐条翻找有没有 `note` 才发现它根本不是记录。
+ *
+ * 那个形状还打破了 `bundleOf` 亲口立的规矩：回执上的计数不把那条说明算进去，
+ * 而文件里的数组却有一个元素——正是"屏幕上的数字与文件里的条数对不上"，
+ * 而排障的人拿的就是这两样互相印证。
+ */
+export interface ExportedRuns {
+  readonly taskId: string;
+  readonly records: readonly unknown[];
+  /** 这条任务的记录为什么没取到。取到了就缺席。 */
+  readonly note?: string;
 }
 
 /**
@@ -132,27 +150,38 @@ function stampOf(epochMs: number): string {
 }
 
 /**
- * 挑一个**还没被占的**文件名。
+ * 把这份包写下去，**绝不覆盖任何已有的文件**，回它最终落在哪。
  *
- * 时刻戳精确到秒，而连点两下导出就落在同一秒里——不去重的话第二次会把第一次覆盖掉。
- * 那不只是丢一个文件：用户发给你的那一份与他机器上此刻那一份成了不同的东西，
- * 而两边叫同一个名字，排障时没有比这更坏的。
+ * ## 为什么是 `wx` 而不是"先查存在再写"
  *
- * 序号从 2 起（第一份不带后缀），撞满 99 次就带上毫秒收场——那种情形只可能是
- * 脚本在打转，而一个永不返回的循环比一个难看的文件名糟得多。
+ * `wx` 让"不覆盖"成为**结构性**保证：文件已存在时内核直接拒绝，不存在竞态。先
+ * `existsSync` 再 `writeFile` 是一次赌博——两次导出同时在跑（同一个 sidecar 里两条
+ * RPC）会各自挑中同一个空名字，后写的把先写的截断掉。
+ *
+ * 而这条规矩要紧的理由不是"少一个文件"：用户发出来的那一份与他机器上此刻那一份
+ * 成了不同的东西，**两边却叫同一个名字**。排障时没有比这更坏的。
+ *
+ * ## 名字怎么排
+ *
+ * 时刻戳精确到秒，连点两下就落在同一秒里，于是撞了就往后加序号。**没有上限**——
+ * 曾经设过 99 次的上限并退回 `-${at % 1000}`，而那个兜底是**构造上必然撞车**的：
+ * 走到那一步的前提是 `-2` 到 `-99` 全被占着，而 `at % 1000` 有近一成的概率正落在
+ * 这个区间里，于是它保证挑中一个已存在的名字。循环不需要上限：目录里的文件数是有限的。
  */
-function freshTarget(dir: string, at: number): string {
+async function writeFresh(dir: string, at: number, text: string): Promise<string> {
   const base = path.join(dir, `automation-${stampOf(at)}`);
-  if (!existsSync(`${base}.json`)) {
-    return `${base}.json`;
-  }
-  for (let nth = 2; nth < 100; nth += 1) {
-    const candidate = `${base}-${String(nth)}.json`;
-    if (!existsSync(candidate)) {
-      return candidate;
+  for (let nth = 1; ; nth += 1) {
+    const target = nth === 1 ? `${base}.json` : `${base}-${String(nth)}.json`;
+    try {
+      await writeFile(target, text, { encoding: 'utf8', flag: 'wx' });
+      return target;
+    } catch (error: unknown) {
+      // 只有"这个名字已经被占"才换下一个；别的失败（没权限、盘满）照旧抛出去。
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+        throw error;
+      }
     }
   }
-  return `${base}-${String(at % 1000)}.json`;
 }
 
 /**
@@ -173,19 +202,24 @@ async function tolerate<T>(what: string, take: () => Promise<T>): Promise<T | { 
 async function runsOf(
   store: Pick<AutomationStore, 'listRuns'>,
   tasks: readonly AutomationRawTask[],
-): Promise<{
-  readonly rows: readonly { taskId: string; records: readonly unknown[] }[];
-  readonly total: number;
-}> {
-  const rows: { taskId: string; records: readonly unknown[] }[] = [];
+): Promise<{ readonly rows: readonly ExportedRuns[]; readonly total: number }> {
+  const rows: ExportedRuns[] = [];
   let total = 0;
   for (const task of tasks) {
     const records = await tolerate(`任务「${task.taskId}」的运行记录`, () =>
       store.listRuns(task.taskId),
     );
-    const list = Array.isArray(records) ? records : [records];
-    total += Array.isArray(records) ? records.length : 0;
-    rows.push({ taskId: task.taskId, records: list });
+    /*
+     * 收窄用 `'note' in`，不用 `Array.isArray`：后者对 `readonly T[]` 不收窄 else
+     * 那一支（TS 的已知形状），于是那一支里仍然是个联合类型。
+     */
+    if ('note' in records) {
+      // **说明落在自己那一格上，不混进记录里**（理由写在 `ExportedRuns` 上）。
+      rows.push({ taskId: task.taskId, records: [], note: records.note });
+      continue;
+    }
+    total += records.length;
+    rows.push({ taskId: task.taskId, records });
   }
   return { rows, total };
 }
@@ -230,12 +264,18 @@ async function bundleOf(
   return { bundle, runCount: runs.total };
 }
 
-/** 揭示不了时抛的那一条。三段式，且第三段给的是**用户自己够得着**的下一步。 */
+/**
+ * 揭示不了时抛的那一条。三段式，且第三段给的是**用户自己够得着**的下一步。
+ *
+ * 措辞是「导出后会存放在」而不是「已经导出到」：这条方法**独立可调**，而它上面那句
+ * 注释自己承认过目录可能还没建过（一次都没导过）。界面上那颗钮只在导出成功之后才摆，
+ * 但这一层不该靠调用方的时序去决定自己说的话是不是真的。
+ */
 function revealUnsupported(platform: string, target: string): HostError {
   return new HostError(
     'REVEAL_UNSUPPORTED',
     `当前系统（${platform}）没有可用的文件管理器调用方式，无法为您打开该位置。` +
-      `诊断信息已经导出到：${target}。` +
+      `定时任务的诊断信息导出后会存放在：${target}。` +
       '请手动前往该文件夹取走这份文件。',
   );
 }
@@ -262,9 +302,8 @@ export function createAutomationDiagnostics(
       const at = now();
       const { bundle, runCount } = await bundleOf(host, at);
       await mkdir(dir, { recursive: true });
-      const target = freshTarget(dir, at);
       // **两个空格缩进**：这份文件是给人读的，而排障的人多半是在文本编辑器里翻它。
-      await writeFile(target, `${JSON.stringify(bundle, null, 2)}\n`, 'utf8');
+      const target = await writeFresh(dir, at, `${JSON.stringify(bundle, null, 2)}\n`);
       return { path: target, taskCount: bundle.tasks.length, runCount };
     },
     reveal: async () => {

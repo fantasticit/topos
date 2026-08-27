@@ -193,24 +193,6 @@ describe('automation.* 的五条方法', () => {
     );
   });
 
-  /**
-   * **没装导出那一对时，说得出为什么没有。**
-   *
-   * 命令行那个组合根就走这一档：那个进程里根本没有「设置 → 诊断」这一页。缺省不接、
-   * 不接的结果是一句说得清的降级——与 `preview.seam` 同一个路子，而不是一个含糊的失败。
-   */
-  it('缺省不接导出那一对时，报的是一句指得出下一步的话', async () => {
-    const f = await fixture();
-    const bare: AutomationRpcContext = { store: f.ctx.store, now: f.ctx.now };
-
-    expect(await codeOf(() => runAutomation(bare, 'automation.export', {}))).toBe(
-      'AUTOMATION_DIAGNOSTICS_UNAVAILABLE',
-    );
-    expect(await codeOf(() => runAutomation(bare, 'automation.reveal-export', {}))).toBe(
-      'AUTOMATION_DIAGNOSTICS_UNAVAILABLE',
-    );
-  });
-
   it('未知的 automation.* 方法当场拒，不落到某一条上', async () => {
     const f = await fixture();
 

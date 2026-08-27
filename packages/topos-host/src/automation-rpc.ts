@@ -121,11 +121,17 @@ export interface AutomationRpcContext {
   /** 后台服务探针。**缺席是今天的正常形态**（见 `automation/wiring.ts`）。 */
   readonly scheduler?: AutomationSchedulerProbe | undefined;
   /**
-   * 导出诊断信息那一对。**缺省一个都不接**，与 `preview.seam` 同一个路子：
-   * 不接的结果是一句说得清的降级，而不是一个含糊的失败。命令行那个组合根今天就不接
-   * ——那个进程里没有「设置 → 诊断」这一页。
+   * 导出诊断信息那一对。**必填**。
+   *
+   * 曾经把它写成可选的，理由是"命令行那个组合根不接"——**那句话是假的**：
+   * `handleAutomation` 是这套方法生产上唯一的入口，它无条件装配这一对；而命令行
+   * 那个包根本不依赖本包，`automation.*` 整套只存在于这里，它连这条路的门都摸不到。
+   * 于是那条"没提供方"的降级分支生产上一次都到不了，是一段有实现、有用例、
+   * 零调用者的死代码（`orphanJobsOf` 那一类）。
+   *
+   * 收成必填之后，"没有提供方"这件事在类型上就不成立了，也就不需要一句说辞去描述它。
    */
-  readonly diagnostics?: AutomationDiagnosticsPort | undefined;
+  readonly diagnostics: AutomationDiagnosticsPort;
 }
 
 interface WithScheduler {
@@ -246,27 +252,9 @@ const HANDLERS: Record<
     const taskId = requiredString(params, 'taskId');
     return { taskId, runs: await ctx.store.listRuns(taskId) };
   },
-  'automation.export': async (ctx) => diagnosticsOf(ctx).export(),
-  'automation.reveal-export': async (ctx) => diagnosticsOf(ctx).reveal(),
+  'automation.export': async (ctx) => ctx.diagnostics.export(),
+  'automation.reveal-export': async (ctx) => ctx.diagnostics.reveal(),
 };
-
-/**
- * 导出那一对的提供方，**没有就说清楚为什么没有**。
- *
- * 这一档今天只有命令行会走到（桌面宿主装着它）。措辞里不指任何界面位置：那个进程里
- * 根本没有「设置 → 诊断」这一页，指过去等于指向一个不存在的东西。
- */
-function diagnosticsOf(ctx: AutomationRpcContext): AutomationDiagnosticsPort {
-  if (ctx.diagnostics === undefined) {
-    throw new HostError(
-      'AUTOMATION_DIAGNOSTICS_UNAVAILABLE',
-      '当前运行环境不提供定时任务的诊断信息导出。' +
-        '该功能由桌面客户端提供，请在桌面客户端的「设置 → 诊断」中导出。',
-      { rpcCode: -32601 },
-    );
-  }
-  return ctx.diagnostics;
-}
 
 /**
  * 跑一条 `automation.*`。**回执一律带上 `scheduler`**（理由见文件头第三节）。
@@ -297,8 +285,14 @@ export function handleAutomation(
     {
       store: automationStoreFor(host),
       now: Date.now,
-      // **桌面与命令行都从这里装**：宿主手上有数据根、有用户、有探针，而这三样
-      // 正是那份包要写的东西。控制面自己仍然一个字节的文件系统都不认识。
+      /*
+       * **这一对在这里统一装**：宿主手上有数据根、有用户、有探针，而这三样正是那份包
+       * 要写的东西。控制面自己仍然一个字节的文件系统都不认识。
+       *
+       * 每次调用现造一个是**刻意的**：它是一个无状态闭包（只捉住宿主与落点目录），
+       * 造多少个都不影响正确性。这与 `automationStoreFor` 那个 `WeakMap` 缓存不同
+       * ——那边非缓存不可，因为 `claimRun` 的进程内串行队列只能有一条。
+       */
       diagnostics: createAutomationDiagnostics(host),
       ...(probe === undefined ? {} : { scheduler: probe }),
     },

@@ -34,6 +34,9 @@ import styles from './diagnostics-center.module.css';
  * 一次失败之后屏幕上不许还留着上一次的落点：那串路径指向的是一份**旧**文件，
  * 而用户会把它当成刚导的那一份发出来。
  */
+/** 那句「含提示词正文」的说明。按钮用 `aria-describedby` 指着它，读屏才念得到。 */
+const NOTICE_ID = 'automation-export-notice';
+
 export function AutomationExportSection(props: {
   readonly onExport: () => Promise<AutomationExportView>;
   /** 打开落点所在的文件夹。**不给即不摆那颗钮**，与这一页其余"没有能力就别摆按钮"同规矩。 */
@@ -46,6 +49,19 @@ export function AutomationExportSection(props: {
   const run = (): void => {
     setBusy(true);
     setError('');
+    /*
+     * **上一次的落点在这一刻就撤掉，不等结果。这一行担着两件事。**
+     *
+     * 一是屏幕上不许同时出现"按钮在转圈"与一串指向**旧文件**的路径——用户刚点过
+     * 导出，正是最容易马上去复制那串路径的时刻，他会把旧的那份发出来。
+     *
+     * 二是它让下面那一段**整个卸载再重建**，于是 `ExportResult` 里那条「打开所在位置
+     * 失败」的红字不会跨过一次成功的导出活下来（那是组件内 state，同一位置复用实例时
+     * 不会自己清掉）。曾经为第二件事另加过一个 `key={done.path}`，而变异检验证明它
+     * 杀不死——有这一行在，`done` 永远不会从一个落点直接变成另一个落点。一道没有用例
+     * 守得住的防御留着只会让人以为它在起作用。
+     */
+    setDone(null);
     void props.onExport().then(
       (next) => {
         setDone(next);
@@ -62,22 +78,28 @@ export function AutomationExportSection(props: {
 
   return (
     <section className={cx(styles.section)} data-automation-export-section="">
-      <div className={cx(styles.sectionHead)}>
-        <h3 className={cx(styles.heading)}>定时任务诊断信息</h3>
+      <h3 className={cx(styles.heading)}>定时任务诊断信息</h3>
+      {/*
+       * **这句说明排在按钮之前**，不是排版偏好：它告诉用户这份文件里有任务的提示词
+       * 正文，而他要把它发给别人——发之前有权知道自己在发什么。摆在按钮后面时，
+       * 视觉用户一眼能看到，但键盘与读屏用户 Tab 到「导出」并按下时还没听到这句话。
+       */}
+      <p className={cx(styles.hint)} id={NOTICE_ID}>
+        导出这台设备上全部定时任务的配置原文、运行记录与运行环境信息，用于排查定时任务未按预期执行的问题。
+        文件中包含各任务的提示词内容，请在确认可以共享后再发送给他人。
+      </p>
+      <div>
         <Button
           size="small"
           icon={<Download size={13} />}
           loading={busy}
+          aria-describedby={NOTICE_ID}
           data-automation-export=""
           onClick={run}
         >
           导出
         </Button>
       </div>
-      <p className={cx(styles.hint)}>
-        导出这台设备上全部定时任务的配置原文、运行记录与运行环境信息，用于排查定时任务未按预期执行的问题。
-        文件中包含各任务的提示词内容，请在确认可以共享后再发送给他人。
-      </p>
       {error === '' ? null : (
         // 诊断页存在的理由就是产出一段能贴进 bug 报告的文字，得让人抄得走。
         <p

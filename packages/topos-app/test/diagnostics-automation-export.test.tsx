@@ -181,6 +181,102 @@ describe('设置 → 诊断：导出定时任务诊断信息', () => {
   });
 
   /**
+   * **重导的那一刻，旧落点就该撤掉——不等结果。**
+   *
+   * 留着它的话，屏幕上会同时出现"正在导出"与一串指向**旧文件**的路径，而用户刚点过
+   * 导出，正是最容易马上去复制那串路径的时刻。他会把旧的那份发出来。
+   */
+  it('第二次导出还没回来时，屏幕上不许还摆着上一次的落点', async () => {
+    let release: (() => void) | undefined;
+    let nth = 0;
+    const host = createFakeHost();
+    const inner = host.call.bind(host);
+    const bridge = {
+      ...host,
+      async call(method: string, params?: Record<string, unknown>) {
+        if (method === 'automation.export') {
+          nth += 1;
+          if (nth === 1) {
+            return { path: EXPORTED_PATH, taskCount: 1, runCount: 1 };
+          }
+          // 第二次**挂住不返回**：这一条要看的正是"还没有结果"的那一屏。
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+          return {
+            path: '/data-root/diagnostics/automation-later.json',
+            taskCount: 1,
+            runCount: 1,
+          };
+        }
+        return method in READY ? READY[method] : inner(method, params);
+      },
+    } as unknown as HostBridge;
+    render(<App initial={{ ...initialState(), overlay: 'settings' }} bridge={bridge} />);
+    await openDiagnostics();
+
+    await clickExport();
+    await waitFor(() => {
+      expect(document.querySelector('[data-automation-export-path]')).not.toBeNull();
+    });
+    await clickExport();
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-automation-export-path]')).toBeNull();
+    });
+    release?.();
+  });
+
+  /**
+   * **「打开所在位置」失败那句，不许跨过一次成功的导出活下来。**
+   *
+   * 它是 `ExportResult` 的组件内状态，而 React 会在同一位置复用同一个实例——于是
+   * 上一次揭示的红字会挂在新导出的那串路径下面，读起来像是新那份也打不开。
+   */
+  it('揭示失败之后重导一次，那条红字跟着上一份一起走', async () => {
+    let nth = 0;
+    const host = createFakeHost();
+    const inner = host.call.bind(host);
+    const bridge = {
+      ...host,
+      async call(method: string, params?: Record<string, unknown>) {
+        if (method === 'automation.export') {
+          nth += 1;
+          return { path: `${EXPORTED_PATH}-${String(nth)}`, taskCount: 1, runCount: 1 };
+        }
+        if (method === 'automation.reveal-export') {
+          throw new Error('这台机器上打不开文件管理器');
+        }
+        return method in READY ? READY[method] : inner(method, params);
+      },
+    } as unknown as HostBridge;
+    render(<App initial={{ ...initialState(), overlay: 'settings' }} bridge={bridge} />);
+    await openDiagnostics();
+
+    await clickExport();
+    const reveal = await waitFor(() => {
+      const found = document.querySelector('[data-automation-export-reveal]');
+      if (found === null) {
+        throw new Error('导出之后没有「打开所在位置」');
+      }
+      return found as HTMLElement;
+    });
+    await userEvent.click(reveal);
+    await waitFor(() => {
+      expect(document.querySelector('[data-automation-reveal-error]')).not.toBeNull();
+    });
+
+    await clickExport();
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-automation-export-path]')?.textContent ?? '').toContain(
+        `${EXPORTED_PATH}-2`,
+      );
+    });
+    expect(document.querySelector('[data-automation-reveal-error]')).toBeNull();
+  });
+
+  /**
    * **导不出来要看得见。**
    *
    * 这一段与整页其余部分互斥不了——它旁边那几项自检仍然是真的。把一次导出失败画成

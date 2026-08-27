@@ -67,9 +67,14 @@ export async function exportAutomationDiagnostics(
   const raw = recordOf(await bridge.call(AUTOMATION_EXPORT, {}));
   const target = stringOf(raw.path);
   if (target === '') {
+    /*
+     * 第三段**不许指回用户此刻正站着的这一页**：这条消息只在「设置 → 诊断」里显示得
+     * 出来，让他"去设置 → 诊断"等于原地打转（`rules/user-facing-copy.md`：写下一步
+     * 之前先去界面上把那个动作点一遍）。
+     */
     throw new Error(
       '诊断信息已导出，但后台服务没有回报它的存放位置，因此无法为您指出这份文件在哪。' +
-        '请重试一次；若仍然如此，请在「设置 → 诊断」中查看运行环境检查结果。',
+        '请重试一次；若仍然如此，请退出并重新打开应用后再试。',
     );
   }
   return {

@@ -188,7 +188,22 @@ async function savedAtOf(
 ): Promise<{ savedAtEpochMs?: number }> {
   try {
     const info = await docs.stat?.(key);
-    return info === undefined ? {} : { savedAtEpochMs: info.createdAt };
+    /*
+     * **取 `modifiedAt`，不是 `createdAt`。**
+     *
+     * 要的语义逐字写在那个字段上（「最后一次写入时刻」），而 `createdAt` 是「首次
+     * 写入时刻」。曾经取过后者，靠的是一条绕路的推理——"任务文档是原子写，每次保存
+     * 都换一份新的 inode，于是创建时刻约等于最后保存时刻"。那条推理在 APFS/ext4 上
+     * 碰巧成立，**在 Windows 上会断**：NTFS 的文件系统隧道（KB 172190，缺省 15 秒
+     * 窗口）专门为"写临时文件再改名替换"这种保存模式设计，会把原文件的创建时刻重新
+     * 贴到同名新文件上——而 `writeFileAtomic` 干的正是这件事，`rename` 与旧 inode
+     * 消失是同一瞬间，永远落在那个窗口里。
+     *
+     * 后果不是少一格数据，是**在唯一的要害上给出一个自信的错值**：用户建完任务又
+     * 编辑过，这里却报第一次创建的时刻，排障的人据此判定"那次编辑没落盘"——恰好坐实
+     * 了他本来要证伪的假设。而这份功能就是为 Windows 上那个现象造的。
+     */
+    return info === undefined ? {} : { savedAtEpochMs: info.modifiedAt };
   } catch {
     return {};
   }
