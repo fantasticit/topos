@@ -46,28 +46,12 @@ async function listSourceFiles(dir: string): Promise<string[]> {
 const VOCABULARY_HOME = ['session/types.ts', 'session/derive.ts'];
 
 describe('本 change 未实现的五件事', () => {
-  /**
-   * **这条门禁绕了一圈，回到了它最初的形态，而且这一次是永久的。**
-   *
-   * P1 时它守的是「日志里给记忆注入留了位，但还没有任何地方生产它」；P8 记忆落地，
-   * 它收窄成「生产者只有一个」（`memory/inject.ts`）；本轮记忆整块搬去
-   * `@topos/plugin-memory`，于是 **core 里的生产者又回到零个**——不是因为还没做，
-   * 是因为它此后**不该**在这里做。
-   *
-   * 留下的纪律一字未变：那段包裹文本（「你此前记下的事实……」）必须随事件一起落盘，
-   * 投影只做搬运。多一份写法就多一次悄悄的分叉，而分叉的现象是投影重建出来的文本
-   * 与当时发出去的那份差几个字——没有任何一处会报错。
-   *
-   * **词汇留在 core**（`MemoryInjectedEvent` 冻进 v1、写进了历史会话日志），
-   * 所以断言的锚点从"注册快照"换成"类型面"：`session/types.ts` 里那个字面量还在，
-   * 而 `MODEL_VISIBLE_EVENT_TYPES`（core 注册完自己那七条之后的快照）里没有它。
-   */
-  it('记忆注入在 core 里一个生产者都没有——词汇留下，写它的代码搬走了', async () => {
+  /** 记忆现在只通过插件扩展事件进入模型历史；旧记录不再属于模型可见输入。 */
+  it('记忆直接替换后，旧注入事件不再是模型可见事件且没有生产者', async () => {
     const reserved = ['memory.injected'];
-    // 词汇确实留着：类型面里那个字面量一字未动（留位是 P1 的决定，v1 冻结的）。
     const vocabulary = await readFile(path.join(srcRoot, 'session', 'types.ts'), 'utf8');
-    expect(reserved.every((type) => vocabulary.includes(`readonly type: '${type}';`))).toBe(true);
-    // 而 core 的注册快照里没有它——投影规则跟着实现走了。两句话合起来才是裁决二。
+    const modelVisibleUnion = /export type ModelVisibleEvent =([\s\S]*?);/.exec(vocabulary)?.[1];
+    expect(modelVisibleUnion).not.toContain('MemoryInjectedEvent');
     expect(reserved.some((type) => MODEL_VISIBLE_EVENT_TYPES.includes(type as never))).toBe(false);
 
     const producers: string[] = [];

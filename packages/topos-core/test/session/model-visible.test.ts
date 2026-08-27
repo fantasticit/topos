@@ -201,9 +201,8 @@ interface ScanResult {
  *
  * ## 为什么问源码而不问运行时注册表
  *
- * core 单独跑用例时，进程里只有 core 自己那七条——`memory.injected` 与
- * `compaction.summary` 的投影器分别住在 `@topos/plugin-memory` 与
- * `@topos/plugin-context`，而 core **引不到它们**（那是一条反向依赖）。
+ * core 单独跑用例时，进程里只有 core 自己的投影规则；`compaction.summary` 等
+ * 能力事件的投影器住在对应插件，而 core **引不到它们**（那是一条反向依赖）。
  * 问运行时的话，这条跳闸对"类型面留在 core、实现搬去插件"这件正常状态永远是红的，
  * 于是唯一的活路是把断言放宽——而放宽之后它就什么都不守了。
  *
@@ -213,10 +212,8 @@ interface ScanResult {
  *
  * ## 它守不住什么，如实写在这里
  *
- * 它证明的是"实现存在于本仓某处"，**不是**"这次运行装了它"。一个没装
- * `@topos/plugin-memory` 的进程去重放一份含 `memory.injected` 的旧日志，
- * 那几条模型可见内容会被**静默跳过**（`derive.ts` 对没有投影器的事件就是跳过）。
- * 那是本次外置的既有代价，不由这条跳闸负责——它由组合根的装配清单负责。
+ * 它证明的是仓内封闭事件都有投影实现，**不是**“这次运行装了它”；扩展事件的
+ * 投影契约由插件自己的用例负责。
  */
 async function runScan(): Promise<ScanResult> {
   const packages = (await readdir(packagesRoot, { withFileTypes: true }))
@@ -284,8 +281,8 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
     const scanned = await scanRegistrations();
 
     // 两侧的扫描都必须真的认出东西：任一侧塌成空，下面那条就是空头支票。
-    expect(declared.length).toBeGreaterThanOrEqual(9);
-    expect(scanned.keys.size).toBeGreaterThanOrEqual(9);
+    expect(declared.length).toBeGreaterThanOrEqual(8);
+    expect(scanned.keys.size).toBeGreaterThanOrEqual(8);
     /*
      * **贡献者必须不止一个包。** 这条防的是扫描静默退化：包目录改名、`src` 布局
      * 变动、正则不再匹配插件那种"常量名"写法——任何一种都会让扫描悄悄缩回
@@ -301,18 +298,18 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
     const scanned = await scanRegistrations();
 
     /*
-     * core 那七条是**字面量**注册，两个插件是 `registerModelVisibleEvent(常量, …)`。
+     * core 自带规则是**字面量**注册，插件是 `registerModelVisibleEvent(常量, …)`。
      * 只认字面量的正则会让上面那条跳闸对插件永远视而不见——它不会红，它会漏。
      * 这两个键正是只有解析了常量才拿得到的。
      */
-    expect([...scanned.keys]).toContain('memory.injected');
     expect([...scanned.keys]).toContain('compaction.summary');
+    expect([...scanned.keys]).toContain('work.injected');
   });
 
   it('反过来：这个进程的注册表里恰好就是 core 自带的那四条', () => {
     /*
-     * **四条，不是九条。** 另外五种（`memory.injected` / `compaction.summary` /
-     * `work.injected` / `subagent.report` / `member.wakeup`）的**类型**仍然留在 core
+     * **四条，不是八条。** 另外四种（`compaction.summary` / `work.injected` /
+     * `subagent.report` / `member.wakeup`）的**类型**仍然留在 core
      * （它们已经冻进 v1、已经写进历史会话日志，搬走等于改线上契约），但**投影规则
      * 跟着实现搬走了**。于是"core 的类型面有几支"与"core 这个进程里注册了几条"
      * 从此是两个不同的数——上面那条跨包跳闸负责把两者接起来。
@@ -331,11 +328,11 @@ describe('跳闸：模型可见事件的类型面与注册表不许脱节', () =
 /**
  * **core 自己注册的**那四种事件的样本。字符串刻意写成一眼认得出来源的形状。
  *
- * 另外五种（`memory.injected` / `compaction.summary` / `work.injected` /
- * `subagent.report` / `member.wakeup`）**不在这里**：它们的投影器分别住在
- * `@topos/plugin-memory` / `-context` / `-work` / `-subagent` / `-team`，core 这个
+ * 另外四种（`compaction.summary` / `work.injected` / `subagent.report` /
+ * `member.wakeup`）**不在这里**：它们的投影器分别住在
+ * `@topos/plugin-context` / `-work` / `-subagent` / `-team`，core 这个
  * 进程里根本取不到，留着只会让下面那条契约用例报"没有注册投影器"。D3 这条纪律在
- * 那五个键上由**插件自己**守——`fabricatedStrings` 正是为此从
+ * 那四个键及记忆的新扩展键上由**插件自己**守——`fabricatedStrings` 正是为此从
  * `@topos/core/extension` 转出去的（五个包的 `test/events.test.ts` 各有一条）。
  *
  * 少写一个样本 = 少检一条投影规则，因此紧跟着有一条用例把这张表与

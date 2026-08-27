@@ -157,9 +157,8 @@ describe('session/types 模型可见事件的登记', () => {
    * **这份清单是「core 这个进程注册了哪几条投影规则」的快照，不是类型面的全集。**
    *
    * `MODEL_VISIBLE_EVENT_TYPES` 现在取自 `CORE_MODEL_VISIBLE_KEYS`——core 注册完
-   * 自己那七条之后立刻定下的那一份。`memory.injected` 与 `compaction.summary` 的
-   * **类型**仍在 `ModelVisibleEvent` 联合里（冻进 v1、写进了历史会话日志，搬走
-   * 等于改线上契约），但**投影规则跟着实现搬去了插件**，所以它们不在这七条里。
+   * 自己的规则之后立刻定下的那一份。`compaction.summary` 等封闭事件的投影规则
+   * 跟着实现搬去了插件；旧 `memory.injected` 则已降为只读记账事件，所以都不在快照里。
    *
    * 「联合里每一支全仓都有人实现」这条跨包不变量由
    * `test/session/model-visible.test.ts` 那条静态扫描守着，不在这里重复一遍。
