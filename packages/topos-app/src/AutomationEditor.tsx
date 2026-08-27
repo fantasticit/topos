@@ -614,6 +614,13 @@ function TimeZoneField(props: {
  * **成功与失败各占一档，且互斥**：一次失败之后屏幕上不许还留着上一次的"已保存"。
  * 两段都是活区（`role="status"` / `role="alert"`），读屏用户不必回头去找。
  */
+/**
+ * 保存钮点不了时那一句。**指的是"上方"而不是某一格**：挡着保存的可能不止一处，
+ * 而每一处旁边本来就画着它自己那条反馈——这里要做的是把人的视线送回去，不是
+ * 在这里把那些话再说一遍（两处说法迟早会分叉）。
+ */
+const SAVE_BLOCKED = '上方仍有需要修正的内容，因此暂时无法保存。请按各字段旁的提示修改后重试。';
+
 function EditorFooter(props: {
   blocked: boolean;
   saved: boolean;
@@ -627,7 +634,7 @@ function EditorFooter(props: {
         <p className={cx(styles.notice)} data-automation-run-notice="true">
           保存会记录这条任务的配置。它是否按计划执行取决于后台服务此刻的状态，请在本页顶部查看。
         </p>
-        <SaveReceipt saved={props.saved} error={props.error} />
+        <SaveReceipt saved={props.saved} error={props.error} blocked={props.blocked} />
       </div>
       {props.onCancel === undefined ? null : (
         <Button type="text" data-automation-cancel="true" onClick={props.onCancel}>
@@ -638,6 +645,13 @@ function EditorFooter(props: {
         type="primary"
         data-automation-save="true"
         disabled={props.blocked}
+        /*
+         * **点不了的时候要说得出为什么。** 这一页其余每一颗置灰的钮都带着这句话
+         * （新建、编辑、删除、刷新、启用开关），唯独最要紧的这一颗没有：用户改完一格
+         * 去按保存，钮是灰的、屏幕上没有一句话，他只会以为自己已经存过了——而那正是
+         * 「改了之后不生效」这类报障里最难查的一种。
+         */
+        title={props.blocked ? SAVE_BLOCKED : '保存这条定时任务的配置'}
         onClick={props.onSave}
       >
         保存
@@ -647,19 +661,34 @@ function EditorFooter(props: {
 }
 
 /**
- * 上一次保存的结果。**失败压过成功**：两者同时为真时该说的是失败那一条，
- * 而"已保存"留在屏幕上会让用户以为那次失败无关紧要。
+ * 上一次保存的结果，**以及这一刻为什么按不下去**。
+ *
+ * **失败压过成功**：两者同时为真时该说的是失败那一条，而"已保存"留在屏幕上会让
+ * 用户以为那次失败无关紧要。
  *
  * 失败那一句**原样来自宿主**（它已经是三段式），这里只补一句用户此刻做得到的动作
  * ——他的草稿还在表里，改一格就能重试。
+ *
+ * ## 「点不了」为什么写在这里，而不是钮上的 `title`
+ *
+ * 禁用的按钮**拿不到焦点**，`title` 只在鼠标悬停时出现——键盘与读屏用户永远读不到
+ * 那句话。而这一页其余反馈用的全是 `role="status"` / `role="alert"` 的活区，
+ * 说明这套东西本来就是照顾读屏的。既然要说出口，就得说在所有人都听得见的地方。
  */
-function SaveReceipt(props: { saved: boolean; error: string }) {
+function SaveReceipt(props: { saved: boolean; error: string; blocked?: boolean }) {
   if (props.error !== '') {
     return (
       <p className={cx(styles.saveFailed)} data-automation-save-error="true" role="alert">
         {props.error}
         <br />
         您填写的内容仍保留在本页，请按上述说明修改后重新保存。
+      </p>
+    );
+  }
+  if (props.blocked === true) {
+    return (
+      <p className={cx(styles.issue)} data-automation-save-blocked="true" role="status">
+        {SAVE_BLOCKED}
       </p>
     );
   }

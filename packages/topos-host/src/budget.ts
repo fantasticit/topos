@@ -6,7 +6,19 @@ export function createRunBudget(limit: number): RunBudget {
 
 export class RunBudget {
   private running = 0;
-  readonly waiters: Array<() => void> = [];
+  /**
+   * 「腾出一格了」的订阅方。
+   *
+   * 这里从前是一组 `waiters` 加一个 `wait()`：**零消费者**，也就是说"预算腾出来之后
+   * 该轮到谁"这条路从写下来那天起就没接线。现象是一条被预算挡住的会话永远停在
+   * 「排队中」——唯一的出队点在 run driver 的收尾里，而它只看自己那条会话的队列，
+   * 别人腾出来的格子它看不见。
+   *
+   * 换成订阅而不是补上 `wait()` 的调用者，是因为要的语义不是"等一格"（一次性的、
+   * 谁先 await 谁拿到），而是"每腾出一格就通知一次"：宿主据此去看**此刻**还有谁在排队，
+   * 那份判断只有它做得了。
+   */
+  private readonly released = new Set<() => void>();
 
   constructor(readonly limit: number) {}
 
@@ -26,16 +38,39 @@ export class RunBudget {
     return true;
   }
 
-  release(): void {
-    this.running = Math.max(0, this.running - 1);
-    const next = this.waiters.shift();
-    next?.();
+  /**
+   * 每腾出一格叫一次。返回退订句柄，**只退自己那一个**（与 `registry.services` 同规矩）。
+   */
+  onRelease(listener: () => void): () => void {
+    this.released.add(listener);
+    return () => {
+      this.released.delete(listener);
+    };
   }
 
-  wait(): Promise<void> {
-    return new Promise((resolve) => {
-      this.waiters.push(resolve);
-    });
+  /**
+   * 还一格。
+   *
+   * **订阅方各自兜住自己**：这里是 run driver 的收尾路径，一条订阅抛出去会变成
+   * 一个无人处理的 rejection，而 Node 22 对它的反应是把整个服务干掉——为了放行
+   * 一条排队的会话而杀死进程，恰好是这套东西存在的反面。
+   */
+  release(): void {
+    this.running = Math.max(0, this.running - 1);
+    for (const listener of [...this.released]) {
+      try {
+        listener();
+      } catch (error: unknown) {
+        /*
+         * 放行下一条**不是**还格子的前提：吞掉它，剩下的订阅照常收到通知。
+         *
+         * **但不许无声无息。** 这一下失败的后果是"这一格白还了、谁也没被放行"，
+         * 而那正是「一直排队中」的形状——不留痕的话，它与"本来就没人在排队"
+         * 在任何地方都分不开。`stderr` 是这个进程唯一的痕迹。
+         */
+        process.stderr.write(`[topos-host] 放行排队的会话时出错：${String(error)}\n`);
+      }
+    }
   }
 }
 

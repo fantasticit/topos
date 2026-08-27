@@ -1,4 +1,6 @@
-import type { HostSession, SessionPhase } from './types.js';
+import type { HostSession, QueuedInput, SessionPhase } from './types.js';
+
+export type { QueuedInput } from './types.js';
 
 export interface SessionRecord {
   readonly sessionId: string;
@@ -13,13 +15,36 @@ export interface SessionRecord {
   readonly createdAt?: number;
   phase: SessionPhase;
   run?: HostSession['run'];
-  readonly inputQueue: string[];
+  readonly inputQueue: QueuedInput[];
+  /**
+   * 队里那句话**已经交出去、还没走到 driver**。
+   *
+   * ## 为什么光看相位不够
+   *
+   * 放行一条排队的会话是「出队 + 交给 `submit`」，而 `submit` 要跨好几个 `await`
+   * （解析模型档案、接管盘上的会话）才走到 driver，相位也是到那时才落成 `running`。
+   * 在这段窗口里，这条会话的相位仍是 `queued`、预算也还没被占——于是：
+   *
+   *  - 下一次「腾出一格」的通知会把**同一条会话再放行一次**（缺省上限是 4，
+   *    两条运行同拍收场是常态）；
+   *  - 用户此刻新发的一句会被判成"可以直接跑"，抢在更早那句前面执行。
+   *
+   * 这一位就是那段窗口的名字：**`queued` 加上它，才等于"还轮不到它、也没有在飞的
+   * 派发"**。它是纯内存状态，不进任何信封——界面看到的相位一个字都没变。
+   */
+  dispatching?: boolean;
   abort?: ((reason: string) => void) | undefined;
   lastSeq: number;
   /** 已发出的序号，**按运行分桶**：序号由 `ServerJournal` 按运行计数，桶也得按运行。 */
   emittedSeqs: Map<string, Set<number>>;
   frames: unknown[];
 }
+
+/** {@link SessionTable.claimQueued} 那三档。判别式，理由见那个方法。 */
+export type QueuedClaim =
+  | { readonly kind: 'input'; readonly input: QueuedInput }
+  | { readonly kind: 'dispatching' }
+  | { readonly kind: 'empty' };
 
 export function createSessionTable(): SessionTable {
   return new SessionTable();
@@ -140,12 +165,107 @@ export class SessionTable {
     return record.frames.filter((frame) => seqOf(frame) > fromSeq);
   }
 
-  enqueue(sessionId: string, text: string): void {
-    this.require(sessionId).inputQueue.push(text);
+  enqueue(sessionId: string, input: QueuedInput): void {
+    this.require(sessionId).inputQueue.push(input);
   }
 
-  dequeue(sessionId: string): string | undefined {
+  dequeue(sessionId: string): QueuedInput | undefined {
     return this.require(sessionId).inputQueue.shift();
+  }
+
+  /**
+   * 取走队首那一句，**并把这条会话标记成"派发中"**。
+   *
+   * 三档而不是一个可空值：调用方对这三种情形的反应完全不同（见 `run-queue.ts` 的
+   * `pumpQueuedSessions`）——
+   *
+   *  - `input`——拿到了，去跑它；
+   *  - `dispatching`——**已经有一条在飞了，别再派**（少了这一档就是同一条会话被
+   *    放行两次，而两轮并发跑在同一条会话上，会话日志、上下文与写锁全都假定不会
+   *    发生这件事）；
+   *  - `empty`——相位说它在排队，队里却什么都没有，把相位落回去。
+   *
+   * **出队与置位在同一次同步调用里完成**，中间没有 `await`：这正是它必须是一个
+   * 方法、而不是"先问一句再取一次"的理由。
+   */
+  claimQueued(sessionId: string): QueuedClaim {
+    const record = this.sessions.get(sessionId);
+    if (record === undefined) {
+      return { kind: 'empty' };
+    }
+    if (record.dispatching === true) {
+      return { kind: 'dispatching' };
+    }
+    const input = record.inputQueue.shift();
+    if (input === undefined) {
+      return { kind: 'empty' };
+    }
+    record.dispatching = true;
+    return { kind: 'input', input };
+  }
+
+  /**
+   * 那一句又跑不成了（放行途中预算被别人占满）：**原样放回队首**。
+   *
+   * 队尾是错的：它本来排在最前面，塞到后面等于把用户的两句话调个个儿，而没有任何
+   * 一处会说。
+   */
+  requeueFront(sessionId: string, input: QueuedInput): void {
+    this.sessions.get(sessionId)?.inputQueue.unshift(input);
+  }
+
+  /** 那一句已经走到 driver（或者没走成）：把「派发中」摘掉。 */
+  releaseDispatch(sessionId: string): void {
+    const record = this.sessions.get(sessionId);
+    if (record !== undefined) {
+      delete record.dispatching;
+    }
+  }
+
+  /**
+   * 这条会话**还有话没跑**吗：队里压着的，或者已经交出去、还没落地的那一句。
+   *
+   * `submit` 用它决定新来的一句该不该直接跑。只看相位是不够的，理由与
+   * {@link SessionRecord.dispatching} 上写的是同一条：那段窗口里相位还是 `queued`，
+   * 而"直接跑"会让两句乱序执行。
+   */
+  hasBacklog(sessionId: string): boolean {
+    const record = this.sessions.get(sessionId);
+    return record !== undefined && (record.inputQueue.length > 0 || record.dispatching === true);
+  }
+
+  /**
+   * 把这条会话**还没轮到的那些话全部丢掉**，回答"丢掉了没有"。
+   *
+   * 用户按停止时要用它：一条卡在 `queued` 上的会话没有 `abort` 可掐（那个回调是
+   * run driver 真跑起来才绑的），只清相位而留着队列的话，下一次预算腾出来时那句话
+   * 会自己冒出来跑一遍——用户明明停掉了它。
+   *
+   * **不认识的会话当成"没有可丢的"**，不抛：停止是用户随手按的一下，为一条已经
+   * 归档掉的会话报一次错，界面上是一句他无从下手的失败。
+   */
+  clearQueue(sessionId: string): boolean {
+    const record = this.sessions.get(sessionId);
+    if (record === undefined) {
+      return false;
+    }
+    /*
+     * **「派发中」也算"有东西可撤"**，尽管那一句已经取不回来了。
+     *
+     * 取不回来是因为它已经交给 `submit`，而那是一条在飞的调用链。**这里如实记一笔
+     * 已知的窗口**：用户恰好在这几毫秒里按下停止时，那一句仍会跑起来——随后
+     * `bindAbort` 才装上，`interruptSession` 里那次 `interrupt` 早就过去了。
+     *
+     * 修好的那一半是：相位会落回去、队里其余的全部撤掉。修之前是**永远撤不掉**
+     * （队列原样留着，预算一腾出来它又自己冒出来跑一遍）。
+     */
+    const pending = record.inputQueue.length > 0 || record.dispatching === true;
+    if (!pending) {
+      return false;
+    }
+    record.inputQueue.length = 0;
+    delete record.dispatching;
+    return true;
   }
 
   bindAbort(sessionId: string, abort: (reason: string) => void): void {

@@ -44,6 +44,23 @@ export type AgentEnvelope =
        */
       readonly pending?: readonly PendingRequest[];
     }
+  /**
+   * **后台服务那边多了一条会话。**
+   *
+   * 会话不只由用户在这个界面上新建：定时任务到点触发时是后台服务自己开一条。
+   * 少了这一档，那条任务在列表里根本不出现——`status` 那一条只更新**界面已经知道的**
+   * 会话，认不出的一律丢掉，而这条新会话正是认不出的那种。用户看到的是「定时任务
+   * 触发了，任务列表里什么都没有，重启客户端才出现」。
+   */
+  | {
+      readonly type: 'session';
+      readonly session: {
+        readonly sessionId: string;
+        readonly workspaceId: string;
+        readonly phase: SessionPhase;
+        readonly createdAt?: number;
+      };
+    }
   | {
       readonly type: 'frame';
       readonly sessionId: string;
@@ -432,10 +449,45 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
       ...(body.replay === true ? { replay: true } : {}),
     };
   }
+  if (body.type === 'session') {
+    return sessionEnvelopeOf(body.session);
+  }
   if (body.type === 'desktop' && body.change === 'appearance') {
     return { type: 'desktop', change: 'appearance' };
   }
   return undefined;
+}
+
+/**
+ * 「多了一条会话」那一档，**逐字段重建**（与本函数其余各档同一条规矩）。
+ *
+ * 标识与工作区**两样都得有**：少任何一样，界面画出来的会是一行既点不开、也说不出
+ * 属于哪个工作区的任务。**相位不是字符串时**退回 `idle`（与 `host-parse.ts:62` 同一
+ * 写法，两处要一起改）——它随后由这条会话自己那条 `status` 说，而"这条会话存在"
+ * 不该因为相位那一格有毛病就整条没了。
+ *
+ * 这里**不校验相位是不是认得的那五档**：宿主是唯一生产方，多一档的那天两边一起发版；
+ * 而在这里挡一次，只会让一条真实存在的会话在界面上消失。
+ */
+function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const one = raw as Record<string, unknown>;
+  if (typeof one.sessionId !== 'string' || typeof one.workspaceId !== 'string') {
+    return undefined;
+  }
+  return {
+    type: 'session',
+    session: {
+      sessionId: one.sessionId,
+      workspaceId: one.workspaceId,
+      phase: typeof one.phase === 'string' ? (one.phase as SessionPhase) : 'idle',
+      // **不是数字就当没有**，不拿 0 顶上：0 会把这条任务钉死在时间轴的开头，
+      // 于是一条刚触发的定时任务排到列表最下面（与 `host-parse.ts` 同一条）。
+      ...(typeof one.createdAt === 'number' ? { createdAt: one.createdAt } : {}),
+    },
+  };
 }
 
 export function emptyLive(): LiveState {
@@ -596,6 +648,42 @@ function isEndedPhase(phase: SessionPhase): boolean {
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
+  if (envelope.type === 'session') {
+    /*
+     * **别的工作区的会话不进这份列表。**
+     *
+     * 这条信封是广播的（要显示的正是没人打开过的那条），而任务列表这一侧**从来
+     * 不按工作区过滤**——它一直靠宿主 `session.list` 按工作区收口。少了这道守卫，
+     * 那条收口当初修的病会原样回来：同一屏任务列表里混进属于别处的会话，点进去
+     * 是另一个工作区的对话正文。
+     *
+     * 定时任务恰恰最容易撞上：任务是**用户级**的，每条自带自己的工作区，到点触发时
+     * 宿主不会去改"此刻打开的是哪个工作区"。
+     *
+     * 还没打开任何工作区时（`null`）不挡：那时列表本来就是宿主给什么显示什么。
+     */
+    if (
+      state.openedWorkspaceId !== null &&
+      envelope.session.workspaceId !== state.openedWorkspaceId
+    ) {
+      return state;
+    }
+    /*
+     * **已经在列表里的那条一个字都不动。**
+     *
+     * 界面手里那份可能已经攒了标题、未决的提问与整段转录，而这条信封给的是一份裸的
+     * 会话——它只声称"有这么一条会话"，从不声称自己更新。会撞上的是次序：这条广播
+     * 与一次 `session.list` 应答谁先到没有任何东西保证，重连、切工作区都会重列一遍。
+     */
+    if (state.sessions.some((one) => one.sessionId === envelope.session.sessionId)) {
+      return state;
+    }
+    return upsertSession(state, {
+      ...envelope.session,
+      // 相位随后由它自己那条 `status` 说；标题要等第一句话进转录才有。
+      pendingRequests: [],
+    });
+  }
   if (envelope.type === 'status') {
     const ended = isEndedPhase(envelope.phase);
     return {
