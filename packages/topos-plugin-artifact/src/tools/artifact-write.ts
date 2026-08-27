@@ -134,14 +134,53 @@ export function resolveArtifactTarget(
 }
 
 /**
- * 追加时盘上已有的那一份。
+ * **本次运行里，哪些名字已经开过头。**
  *
- * **读不出来就当没有**：`append` 的第一段落在一个还不存在的文件上是正常形态（要求模型
- * 先来一次"不带 append 的空写"再追加的话，那就是一条它必须记住的仪式，而这次改动要治
- * 的病正是"模型记不住约定"）。文件存在但读不动是另一回事，那会在随后的写入里如实报错。
+ * 这张表承载的是"这是一次新的分段写入的开头"这个信号。没有它，工具只能去问盘上有没有
+ * 那个文件——而那个问题答不了它真正想问的事，于是长出两个静默的误用形态（独立评审实测）：
+ *
+ *  1. 一份上一轮已完整发布的 `report.md`，这一轮改用几段 `append` 重写 → 盘上变成
+ *     「旧全文 + 新全文」，随后被整坨交付出去；
+ *  2. 收尾（只给名字）落在一份上一轮的文件上 → 把上一轮的产出当成这一次的交付出去，
+ *     还带着这一次的描述与标签，`ok: true`，**没有任何一处会报错**。
+ *
+ * 第一段 `append` 就是那个信号，**模型本来就必须做这一步**——不新增任何仪式。
+ *
+ * **作用域是一次装配**：工具由 `createArtifact*Tool` 每次运行各造一份，因此"本次运行"
+ * 这个范围是天然的，没有谁需要去清空它。
  */
-async function existingBytes(context: ToolContext, target: string): Promise<Uint8Array> {
-  if (!(await context.fs.exists(target))) {
+export interface AppendLedger {
+  /** 这个名字在本次运行里已经开过头了吗。 */
+  opened(name: string): boolean;
+  /** 记下"这个名字从此刻起正在分段写"。 */
+  open(name: string): void;
+}
+
+export function createAppendLedger(): AppendLedger {
+  const names = new Set<string>();
+  return {
+    opened: (name) => names.has(name),
+    open: (name) => {
+      names.add(name);
+    },
+  };
+}
+
+/**
+ * 追加时该接在什么后面。
+ *
+ * **本次运行还没开过头，就接在空的后面**——也就是覆盖。理由见 {@link AppendLedger}：
+ * 那时盘上那份是上一轮的东西，把新内容接到它后面从来不是任何人要的结果。
+ *
+ * 开过头之后文件却不在，也当空的：那是本次运行自己刚写的东西被外面删了，重新写出来
+ * 比报错有用。
+ */
+async function appendBase(
+  context: ToolContext,
+  target: string,
+  fresh: boolean,
+): Promise<Uint8Array> {
+  if (fresh || !(await context.fs.exists(target))) {
     return new Uint8Array(0);
   }
   return context.fs.readBytes(target);
@@ -167,6 +206,7 @@ export async function landArtifactFile(
   context: ToolContext,
   dir: string,
   input: unknown,
+  ledger: AppendLedger,
 ): Promise<LandingOutcome> {
   const contents = stringField(input, 'contents');
   if (contents === undefined) {
@@ -181,10 +221,29 @@ export async function landArtifactFile(
   }
   const target = resolved.target;
   const appended = fieldOf(input, 'append') === true;
+  // **开头由这一刻决定，不看盘。** 见 `AppendLedger`：问盘只能答"有没有文件"，
+  // 答不了"这是不是本次运行的一次新分段写入"。
+  const fresh = appended && !ledger.opened(target.name);
   const chunk = new TextEncoder().encode(contents);
+  /*
+   * **读与写分开报。** 合在一个 `try` 里的时候，读失败会被报成
+   * 「写入失败：EISDIR…」——错误码与那句话都指着错误的方向，而模型据它决定下一步。
+   * 这条路真的到得了：`fs.exists` 对目录返回真，于是同名目录会让读当场抛。
+   */
   let content: Uint8Array;
   try {
-    content = appended ? concatBytes(await existingBytes(context, target.path), chunk) : chunk;
+    content = appended ? concatBytes(await appendBase(context, target.path, fresh), chunk) : chunk;
+  } catch (error) {
+    return {
+      kind: 'rejected',
+      result: toolFailure(
+        'read-failed',
+        `要接着往下写，得先读回已经写下的那部分，而这一步失败了：${messageOf(error)}。` +
+          '盘上那份没有被改动。',
+      ),
+    };
+  }
+  try {
     await context.fs.writeBytes(target.path, content);
   } catch (error) {
     return {
@@ -194,6 +253,10 @@ export async function landArtifactFile(
   }
   // 刚写出去的文件当然是"已经知道内容"的：登记它，后续 `Edit` / `Write` 覆盖不必再读一遍。
   context.ledger.markRead(target.path);
+  // **写成功之后才记**：写失败的那一次没有开成头，下一次仍该从头来。
+  if (appended) {
+    ledger.open(target.name);
+  }
   return {
     kind: 'landed',
     file: { ...target, content, written: chunk.byteLength, appended },
@@ -209,20 +272,55 @@ export async function landArtifactFile(
  *
  * **名字底下什么都没有时要说清是哪一种错**：模型的出路完全不同——一个是"名字写错了"，
  * 一个是"还没写内容"。一句泛化的失败只会让它换个写法再试一遍。
+ *
+ * ## 「没给内容」与「这份写完了」必须分得开
+ *
+ * 光看 `contents` 在不在是不够的，两条路都会误判（独立评审实测）：
+ *
+ *  - **入参被填坏**：`contents` 是数字 / 数组 / `null` 时 `stringField` 返回 `undefined`，
+ *    于是一次"我给了内容"的调用被读成"这份写完了"。而"入参被端点填坏"正是分段这整件事
+ *    要治的病本身，在这里把它咽下去等于换个地方再犯一次。
+ *  - **盘上躺着上一轮的东西**：本次运行根本没对这个名字分段写过，收尾却读回上一轮那份
+ *    交付出去——带着这一次的描述与标签。那是替模型断言一件它没做过的事。
+ *
+ * 所以收尾这条路要求 `ledger` 里确实开过头，而"开头"就是第一段 `append`。
  */
 export async function landOrReadArtifactFile(
   context: ToolContext,
   dir: string,
   input: unknown,
+  ledger: AppendLedger,
 ): Promise<LandingOutcome> {
-  if (stringField(input, 'contents') !== undefined) {
-    return landArtifactFile(context, dir, input);
+  const raw = fieldOf(input, 'contents');
+  if (raw !== undefined && typeof raw !== 'string') {
+    return {
+      kind: 'rejected',
+      result: toolFailure(
+        'invalid-input',
+        'contents 必须是字符串。收到的不是字符串，本次调用没有落盘、也没有交付任何东西——' +
+          '这不会被当成「这份已经写完了」，请把内容按字符串重新给一次。',
+      ),
+    };
+  }
+  if (raw !== undefined) {
+    return landArtifactFile(context, dir, input, ledger);
   }
   const resolved = resolveArtifactTarget(context, dir, input);
   if (resolved.kind === 'rejected') {
     return { kind: 'rejected', result: resolved.result };
   }
   const target = resolved.target;
+  if (!ledger.opened(target.name)) {
+    return {
+      kind: 'rejected',
+      result: toolFailure(
+        'invalid-input',
+        `本次运行没有用 append 往 ${target.name} 里写过东西，没有"已经写完"这回事。` +
+          '要发布一份新的东西，把 contents 一并给上；' +
+          '要分段写，先用同一个 name 带 append 把每一段写进去，最后再不带 contents 调用一次。',
+      ),
+    };
+  }
   if (!(await context.fs.exists(target.path))) {
     return {
       kind: 'rejected',
@@ -243,5 +341,8 @@ export async function landOrReadArtifactFile(
       result: toolFailure('read-failed', `读取失败：${messageOf(error)}`),
     };
   }
+  // 与落盘那条路同一条纪律（`landArtifactFile` 末尾）：刚读过的内容当然算"已经知道"，
+  // 后续 `Edit` / `Write` 不必再读一遍。
+  context.ledger.markRead(target.path);
   return { kind: 'landed', file: { ...target, content, written: 0, appended: false } };
 }

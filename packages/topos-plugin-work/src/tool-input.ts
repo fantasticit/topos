@@ -98,7 +98,10 @@ function parentIdOf(input: unknown): WorkId | null | undefined {
   if (raw === undefined) {
     return undefined;
   }
-  return raw.trim() === '' ? null : raw;
+  // **判空与取值用同一份**：只在判空时 `trim` 的话，`parentId: " phase "` 会一路走到
+  // 树那一层再报 `parent-missing`——一条模型看不出哪里错了的拒绝。
+  const trimmed = raw.trim();
+  return trimmed === '' ? null : trimmed;
 }
 
 export type PatchOutcome =

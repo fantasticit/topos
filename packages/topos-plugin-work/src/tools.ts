@@ -453,6 +453,10 @@ function createTool(options: WorkToolsOptions): Tool {
        * **只认 `true`**：`parallelChildren` 在契约上是"这一层放开了没有"，而
        * `false` 与不写在判定里是同一件事（`work/gates.ts` 认的是 `=== true`）。
        * 把 `false` 也落盘只会让树上多一个看着像决定、实际什么都不改的字段。
+       *
+       * **这一条只管建项。** 更新那条路（`tool-input.ts` 的 `updatePatchOf`）**会**落
+       * `false`，而且必须落：那里的 `false` 要覆盖掉一个既有的 `true`，不落等于"这次
+       * 不改"。新项没有"既有的值"可覆盖，两条路因此语义不同、写法也不同。
        */
       const parallelChildren = fieldOf(input, 'parallelChildren') === true;
       const dependsOn = dependsOnOf(input);
@@ -491,6 +495,17 @@ function createTool(options: WorkToolsOptions): Tool {
   };
 }
 
+/**
+ * `work_update` 里**不属于"改作用域"那条路**的其余格子。
+ *
+ * 派生自入参表本身，不手抄一份：`UPDATE_SCHEMA` 加一格而这里漏掉的话，那一格会在
+ * `scope` 同时出现时被静默丢掉——而那正是这张表要防的事。`reopen` 也在排除之列，
+ * 它同样是一条提前 `return` 的独立路径。
+ */
+const OTHER_UPDATE_FIELDS: readonly string[] = Object.keys(UPDATE_SCHEMA.properties).filter(
+  (key) => key !== 'scope' && key !== 'id' && key !== 'reopen',
+);
+
 function updateTool(options: WorkToolsOptions): Tool {
   return {
     description: '更新一个工作项：改状态、改标题、置为受阻或解除、改作用域、重新打开。',
@@ -514,6 +529,22 @@ function updateTool(options: WorkToolsOptions): Tool {
         return toolFailure('invalid-input', `scope 只能是 ${WORK_SCOPES.join(' 或 ')}。`);
       }
       if (scope !== undefined) {
+        /*
+         * **改作用域是一条独立的路，撞上别的格子要说出来。**
+         *
+         * 这个分支提前 `return`，于是 `{ scope, parentId }` 此前只做了 rescope、层级一个字
+         * 没动，而回话是「作用域已改为 …」——**没有任何一处说"你给的 parentId 我没理"**。
+         * 入参表把这几格并排列着，模型没有理由知道它们互斥；静默丢掉一半是这条路上最难
+         * 发现的失败形态。
+         */
+        const alsoGiven = OTHER_UPDATE_FIELDS.filter((key) => fieldOf(input, key) !== undefined);
+        if (alsoGiven.length > 0) {
+          return toolFailure(
+            'invalid-input',
+            `改作用域要单独提交：这次同时给了 ${alsoGiven.join(' / ')}，而它们不会随这次调用生效。` +
+              '请先只带 scope 调一次，再把其余改动作为第二次调用提交。',
+          );
+        }
         const denied = await gate(options, { kind: 'rescope', id, scope });
         if (denied !== undefined) {
           return denied;
@@ -534,7 +565,24 @@ function updateTool(options: WorkToolsOptions): Tool {
         return denied;
       }
       const result = await options.store.apply([patch]);
-      return result.ok ? { ok: true, output: `已更新 #${id}` } : rejection(result);
+      if (!result.ok) {
+        return rejection(result);
+      }
+      /*
+       * **什么都没变的时候要说"什么都没变"。**
+       *
+       * `changed` 一直带着这个事实，此前工具面把它丢了，一律回「已更新」。最容易撞上的
+       * 形态是端点把 `parentId: null` 原样传下来（`tool-input.ts` 那段列了三种端点行为）：
+       * `stringField` 读不出字符串 → 当成"这次不动层级" → 树上零变化 → 模型据此以为挪成了。
+       */
+      return result.changed.length === 0
+        ? {
+            ok: true,
+            output:
+              `#${id} 没有变化：这次给的值与它当前的状态一致，或者要改的那几格都没给。` +
+              '要挪回根层请把 parentId 给一个空字符串。',
+          }
+        : { ok: true, output: `已更新 #${id}` };
     },
   };
 }

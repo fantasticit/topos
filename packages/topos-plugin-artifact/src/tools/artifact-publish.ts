@@ -24,7 +24,11 @@ import type { ArtifactEntry } from '../library/records.js';
 import { isArtifactError } from '../artifact/types.js';
 import { digestOf } from '../artifact/digest.js';
 
-import { landOrReadArtifactFile, landingSchemaProperties } from './artifact-write.js';
+import {
+  createAppendLedger,
+  landOrReadArtifactFile,
+  landingSchemaProperties,
+} from './artifact-write.js';
 
 import { messageOf } from '@topos/core/tool-guard';
 import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
@@ -118,6 +122,11 @@ export interface ArtifactPublishToolOptions {
 }
 
 export function createArtifactPublishTool(options: ArtifactPublishToolOptions): Tool {
+  /*
+   * **一次装配一张**：作用域天然就是"本次运行"，不需要谁去清空它。见 `AppendLedger`。
+   * 与草稿那件工具**各记各的**——两者落在不同目录，同名不是同一份东西。
+   */
+  const appends = createAppendLedger();
   return {
     description:
       '交付一份成果：给名字与内容，工具把它写进工作区的交付目录，同时存进工作区资料库。' +
@@ -136,7 +145,7 @@ export function createArtifactPublishTool(options: ArtifactPublishToolOptions): 
        * 而用户找东西是去目录里找的。这个顺序下最坏的情况是落了盘没进库，而那一种有
        * 兜底网：轮次末的收录器会扫到它（只是丢掉描述与标签），且本次调用如实报了失败。
        */
-      const landed = await landOrReadArtifactFile(context, options.dir, input);
+      const landed = await landOrReadArtifactFile(context, options.dir, input, appends);
       if (landed.kind === 'rejected') {
         return landed.result;
       }

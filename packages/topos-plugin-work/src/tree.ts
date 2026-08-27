@@ -231,15 +231,30 @@ function nextReason(
 
 // ── 操作 ──────────────────────────────────────────────────────────────────
 
-/** 落一次改动。内容没变就如实报"没变"，不谎报一次变更去骗下游做同步。 */
+/**
+ * 落一次改动。内容没变就如实报"没变"，不谎报一次变更去骗下游做同步。
+ *
+ * ## 换了层就排到末尾
+ *
+ * 「必经」判的是**同层中排在它前面的兄弟**，而"前面"就是数组顺序（`gates.ts` 的
+ * `requiredBlocker`：树序即落盘顺序，流程模板的步骤顺序原样落成这个顺序）。原地替换
+ * 会保留旧位置，于是一个**建得早**的项挪进新层之后插在那一层的必经项前面——同一层里
+ * 两个项对同一条必经约束给出相反答案，差别只是谁先被创建（独立评审的探针跑出来的）。
+ *
+ * 挪到末尾是唯一说得通的位置：**它是刚加入这一层的，本来就该排在既有的那些后面。**
+ * 不换层的更新一律原地替换——那时位置本来就没有理由变。
+ */
 function commit(items: readonly WorkItem[], previous: WorkItem, next: WorkItem): WorkApplyResult {
   if (isSame(previous, next)) {
     return accept([...items], []);
   }
-  return accept(
-    items.map((entry) => (entry.id === next.id ? next : entry)),
-    [next.id],
-  );
+  if (previous.parentId === next.parentId) {
+    return accept(
+      items.map((entry) => (entry.id === next.id ? next : entry)),
+      [next.id],
+    );
+  }
+  return accept([...items.filter((entry) => entry.id !== next.id), next], [next.id]);
 }
 
 /** 建项这一刻要过的闸门。新项还没有后代，因此终态那一侧无事可判。 */

@@ -373,6 +373,51 @@ describe('挪层与改状态在同一次调用里', () => {
   });
 });
 
+/**
+ * **挪进来的项排在这一层的末尾。**
+ *
+ * 「必经」判的是**同层中排在它前面的兄弟**，而"前面"就是数组顺序（`gates.ts` 的
+ * `requiredBlocker`：树序即落盘顺序）。`commit` 原地替换、位置不变，于是一个**建得早**
+ * 的项挪进新层之后会插在那一层的必经项**前面**——独立评审的探针：
+ *
+ * ```
+ * [early, phase, req(required), x]   ← req 与 x 都在 phase 下
+ * early 挪进 phase 后置 in_progress  ⇒ ok              ← 必经形同虚设
+ * x 置 in_progress                   ⇒ required-pending
+ * ```
+ *
+ * 同一层里两个项对同一条必经约束给出相反答案，差别只是谁先被创建。挪到末尾是唯一
+ * 说得通的位置：**它是刚加入这一层的，本来就该排在既有的那些后面。**
+ */
+describe('挪进来的项排在那一层的末尾', () => {
+  it('建得早的项挪进新层后，仍受该层必经项约束', () => {
+    const items = [
+      item('early'),
+      item('phase'),
+      item('req', { parentId: 'phase', required: true }),
+    ];
+
+    const moved = expectOk(
+      applyWorkOperation(items, { kind: 'update', id: 'early', parentId: 'phase' }),
+    );
+
+    expectReject(
+      applyWorkOperation(moved.items, { kind: 'update', id: 'early', status: 'in_progress' }),
+      'required-pending',
+    );
+  });
+
+  it('不改层级的更新不动位置——只有挪层才重排', () => {
+    const items = [item('a'), item('b'), item('c')];
+
+    const updated = expectOk(
+      applyWorkOperation(items, { kind: 'update', id: 'a', title: '改个名' }),
+    );
+
+    expect(updated.items.map((one) => one.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
 describe('事后给一层放开并行', () => {
   it('父项上标 parallelChildren，子项就能同时进行', () => {
     const items = [
@@ -536,6 +581,50 @@ describe('这条路对模型是通的', () => {
 
     expect(result.ok).toBe(true);
     expect(parentOf(await tools.items(), 'a')).toBeUndefined();
+  });
+
+  /**
+   * **改作用域与挪层是两条互斥的路，撞上了要说出来。**
+   *
+   * `updateTool` 的 `scope` 分支提前 `return`，于是 `{ scope, parentId }` 只做了 rescope，
+   * 层级一个字没动——而回话是「作用域已改为 workspace」，**没有任何一处说"你给的
+   * parentId 我没理"**。入参表把这几格并排列着，模型没有理由知道它们互斥。
+   */
+  it('同时给 scope 与 parentId：明确拒绝，不静默丢掉一个', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'phase', title: '阶段' }, NO_CONTEXT);
+    await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+
+    const result = await tools.update.execute(
+      { id: 'a', scope: 'workspace', parentId: 'phase' },
+      NO_CONTEXT,
+    );
+
+    expect(result.ok).toBe(false);
+    expect(result.output).toContain('parentId');
+    // 两件事都没做——不许做了一半。
+    expect(parentOf(await tools.items(), 'a')).toBeUndefined();
+    expect((await tools.items()).find((one) => one.id === 'a')?.scope).toBe('session');
+  });
+
+  /**
+   * **什么都没变的时候要说"什么都没变"。**
+   *
+   * `tool-input.ts` 那段注释自己讲了「JSON 里往字符串字段传 `null`，有的端点原样给、
+   * 有的变成 `"null"`、有的丢掉这一格」——原样给的那种就是这条：`stringField` 返回
+   * `undefined` → 当成"这次不动层级" → 树上零变化 → 回一句「已更新」，而模型据此
+   * 认为挪成了。`WorkApplyResult.changed` 一直带着这个事实，只是工具面把它丢了。
+   */
+  it('一次什么都没改的更新，回话如实说没变', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'phase', title: '阶段' }, NO_CONTEXT);
+    await tools.create.execute({ id: 'a', title: '一项', parentId: 'phase' }, NO_CONTEXT);
+
+    // 挪到它已经在的那一层：合法，但什么都没变。
+    const result = await tools.update.execute({ id: 'a', parentId: 'phase' }, NO_CONTEXT);
+
+    expect(result.ok).toBe(true);
+    expect(result.output).toMatch(/没有变化|未发生变化|什么都没变/);
   });
 
   it('拒绝的理由原样回给模型——它得知道换哪条路', async () => {

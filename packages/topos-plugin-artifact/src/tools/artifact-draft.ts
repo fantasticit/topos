@@ -18,7 +18,7 @@
  * **自己刚写的**工作面，反复覆写是常态，逼它先读一遍只是多一次往返。
  * 用户的东西在 `uploads/`，那一侧照旧走 `Write` 的闸。
  */
-import { landArtifactFile, landingSchemaProperties } from './artifact-write.js';
+import { createAppendLedger, landArtifactFile, landingSchemaProperties } from './artifact-write.js';
 
 import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
 
@@ -36,6 +36,8 @@ export interface ArtifactDraftToolOptions {
 }
 
 export function createArtifactDraftTool(options: ArtifactDraftToolOptions): Tool {
+  // 与发布那件工具**各记各的**：两者落在不同目录，同名不是同一份东西。见 `AppendLedger`。
+  const appends = createAppendLedger();
   return {
     description:
       '写一份中间过程的东西：草稿、脚本、日志、抓下来的原始数据。落在哪儿由运行时决定，' +
@@ -45,7 +47,7 @@ export function createArtifactDraftTool(options: ArtifactDraftToolOptions): Tool
     inputSchema: SCHEMA,
     name: ARTIFACT_DRAFT_TOOL_NAME,
     async execute(input: unknown, context: ToolContext): Promise<ToolResult> {
-      const landed = await landArtifactFile(context, options.dir, input);
+      const landed = await landArtifactFile(context, options.dir, input, appends);
       if (landed.kind === 'rejected') {
         return landed.result;
       }

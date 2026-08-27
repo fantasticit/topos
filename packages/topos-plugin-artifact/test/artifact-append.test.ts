@@ -140,20 +140,34 @@ describe('分段写：append 把一段接在同名那份后面', () => {
     );
 
     expect(result.output).toContain('prd.md');
-    // 不断措辞，断的是"这句话里有没有把收尾动作说出来"——只给名字、不给内容。
-    expect(result.output).toMatch(/不给|不带|省略|不再给/);
+    /*
+     * **断的是那两个机制词，不是句子。**
+     *
+     * 此前这里是 `/不给|不带|省略|不再给/`——那是在守措辞，而 `rules/user-facing-copy.md`
+     * 明令不许拿断言去钉文案。收尾这条路对模型只有两件事要交代：还用哪个键（`append`
+     * 继续写），以及**不要**给哪个键（`contents`）。两个键名都是契约的一部分，改名了这条
+     * 用例该红；而句子怎么写不该由它管。
+     */
+    expect(result.output).toContain('append');
+    expect(result.output).toContain('contents');
   });
 
   it('累计字节数要报出来——模型据它判断还该不该继续切段', async () => {
     harness = makeHarness('append-reports-total');
 
-    await harness.publish.execute({ name: 'a.txt', contents: 'abc', append: true }, harness.ctx);
+    await harness.publish.execute({ name: 'a.txt', contents: '一二三', append: true }, harness.ctx);
     const second = await harness.publish.execute(
-      { name: 'a.txt', contents: 'de', append: true },
+      { name: 'a.txt', contents: '四五', append: true },
       harness.ctx,
     );
 
-    expect(second.output).toContain('5');
+    /*
+     * 两个数都要在，而且**不能相等**——只断一个的话，"把累计报成段长"与"把段长报成累计"
+     * 这两个变异各有一个躲得过去。取中文是为了让两个数天然不同（UTF-8 下 3 字 = 9 字节、
+     * 2 字 = 6 字节，累计 15），一个含 5 的字符串再也蒙不到。
+     */
+    expect(second.output).toContain('6');
+    expect(second.output).toContain('15');
   });
 });
 
@@ -205,6 +219,96 @@ describe('收尾：只给名字，把已经写完的那份交付出去', () => {
     expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
     expect(result.output).toContain('never-written.md');
     expect(await harness.library.search()).toEqual([]);
+  });
+});
+
+/**
+ * **"没给内容"与"这份写完了"必须分得开。**
+ *
+ * 独立评审指出的两个静默误用形态，同一个根：整套设计里原本没有"这是一次新的分段写入的
+ * 开头"这个信号，于是工具只能问盘上有没有那个文件——而那个问题答不了它想问的事。
+ *
+ *  1. **漏填 `contents` 静默交付上一版**：`prd.md` 上一轮已完整发布过，这一轮模型想发
+ *     新版却漏了 `contents` → 收尾路读回旧文件，带着新的描述与标签进库，`ok: true`。
+ *     用户在资料库里拿到一条"新交付物"，内容是上一版，**没有任何一处会报错**。
+ *  2. **`append` 接在上一版后面**：第 N 轮发布了 `report.md`，第 N+1 轮模型改用三段
+ *     `append` 重写它 → 盘上是「旧全文 + 新全文」，收尾把这一坨交付出去。
+ *
+ * 修法是让工具自己记住**本次运行里哪些名字已经开过头**。第一段 `append` 就是那个信号，
+ * 而模型本来就必须做这一步——不新增任何仪式。
+ */
+describe('分段写有明确的开头，不靠"盘上有没有这个文件"猜', () => {
+  it('对一份已发布过的东西重新分段写：从头覆盖，不接在旧版后面', async () => {
+    harness = makeHarness('append-over-published');
+    await harness.publish.execute({ name: 'report.md', contents: '第一版全文' }, harness.ctx);
+
+    await harness.publish.execute(
+      { name: 'report.md', contents: '新版上半', append: true },
+      harness.ctx,
+    );
+    await harness.publish.execute(
+      { name: 'report.md', contents: '新版下半', append: true },
+      harness.ctx,
+    );
+
+    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/report.md`)).toBe('新版上半新版下半');
+  });
+
+  /**
+   * **本次运行没有对这个名字分段写过，就没有"写完了"这回事。** 盘上那份是上一轮的，
+   * 把它当成这次的产出交付出去，是在替模型断言一件它没做过的事。
+   */
+  it('名字底下躺着上一轮的文件，但本次没分段写过：收尾被拒', async () => {
+    harness = makeHarness('finalize-stale');
+    await harness.publish.execute({ name: 'prd.md', contents: '上一轮的内容' }, harness.ctx);
+    const before = await harness.library.search();
+
+    const result = await harness.publish.execute(
+      { name: 'prd.md', description: '这一轮的新版' },
+      harness.ctx,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+    // 库里没有多出一条"内容是上一版"的新条目。
+    expect(await harness.library.search()).toHaveLength(before.length);
+  });
+
+  /**
+   * **另一个掉进收尾路的入口**：`contents` 被端点填成了数字 / 数组 / `null`。
+   * `stringField` 对这些一律返回 `undefined`，于是一次"我给了内容"的调用会被读成
+   * "这份写完了"——而"入参被端点填坏"正是这次改动要治的病本身。
+   */
+  it('contents 不是字符串：当场报错，不当成"写完了"', async () => {
+    harness = makeHarness('contents-not-string');
+    await harness.publish.execute({ name: 'a.txt', contents: '旧的' }, harness.ctx);
+
+    const result = await harness.publish.execute({ name: 'a.txt', contents: 123 }, harness.ctx);
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(result.output).toContain('contents');
+  });
+
+  it('同一次运行里分段写完再收尾：照常交付', async () => {
+    harness = makeHarness('finalize-after-append');
+
+    await harness.publish.execute({ name: 'ok.md', contents: '上半', append: true }, harness.ctx);
+    await harness.publish.execute({ name: 'ok.md', contents: '下半', append: true }, harness.ctx);
+    const result = await harness.publish.execute({ name: 'ok.md' }, harness.ctx);
+
+    expect(result.ok).toBe(true);
+    const [entry] = await harness.library.search();
+    expect(new TextDecoder().decode(await harness.library.fetch(entry?.artifact.id ?? ''))).toBe(
+      '上半下半',
+    );
+  });
+
+  it('草稿那一路同样不接在上一轮后面', async () => {
+    harness = makeHarness('draft-append-fresh');
+    await harness.draft.execute({ name: 'log.txt', contents: '上一轮' }, harness.ctx);
+
+    await harness.draft.execute({ name: 'log.txt', contents: '这一轮', append: true }, harness.ctx);
+
+    expect(harness.base.disk(`${DEFAULT_DRAFTS_DIRNAME}/log.txt`)).toBe('这一轮');
   });
 });
 
