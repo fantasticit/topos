@@ -46,6 +46,10 @@ export function testPlansFor(
   workspaces: readonly WorkspacePackage[],
 ): TestPlan[];
 export function onlyPortableManifestScriptsChanged(before: string, after: string): boolean;
+export function longCoverageScopeProblem(
+  files: readonly string[],
+  workspaces: readonly WorkspacePackage[],
+): string | null;
 export function testPlansForChanges(
   files: readonly string[],
   names: readonly string[],

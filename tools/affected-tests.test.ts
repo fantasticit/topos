@@ -8,6 +8,7 @@ import {
   affectedWorkspaceNames,
   changedFilesForPush,
   loadWorkspacePackages,
+  longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
   parsePushUpdates,
   pnpmArgsForPlan,
@@ -232,7 +233,7 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  test('未登记的测试文件保留所属包测试脚本契约', () => {
+  test('带包级前置契约的桌面测试仍走所属包脚本', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-desktop/test/sidecar-bundle.test.ts'];
     const affected = affectedWorkspaceNames(files, actual);
@@ -240,6 +241,31 @@ describe('推送涉及的测试范围', () => {
     expect(testPlansForChanges(files, affected, actual, true)).toEqual([
       { script: 'test:coverage', packages: ['topos-desktop'] },
     ]);
+  });
+
+  test('界面包现存的行为用例只运行自身', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/test/brand-name.test.ts'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      {
+        script: 'test:files',
+        packages: ['@topos/app'],
+        tests: ['test/brand-name.test.ts'],
+      },
+    ]);
+  });
+
+  test('共享测试辅助文件不冒充可执行用例', () => {
+    const actual = repositoryWorkspaces();
+    const files = ['packages/topos-app/test/setup.ts'];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(testPlansForChanges(files, affected, actual, true)).toEqual([
+      { script: 'test:coverage', packages: ['@topos/app'] },
+    ]);
+    expect(longCoverageScopeProblem(files, actual)).toBeNull();
   });
 
   test('删除未登记的测试文件时回退所属包脚本，不执行不存在的路径', () => {
@@ -317,6 +343,21 @@ describe('推送涉及的测试范围', () => {
         expect.objectContaining({ script: 'test:files', packages: ['@topos/app'] }),
       ]),
     );
+  });
+
+  test('未分类的界面文件会在长门禁启动前给出具体范围错误', () => {
+    const actual = repositoryWorkspaces();
+
+    expect(
+      longCoverageScopeProblem(
+        ['packages/topos-app/src/App.tsx', 'packages/topos-app/src/RemoveControl.tsx'],
+        actual,
+      ),
+    ).toContain('packages/topos-app/src/App.tsx');
+  });
+
+  test('全局依赖变化本来就要求完整回归，不误报范围遗漏', () => {
+    expect(longCoverageScopeProblem(['pnpm-lock.yaml'], repositoryWorkspaces())).toBeNull();
   });
 
   test('精确测试计划转换成包内 Vitest 文件参数', () => {
@@ -864,15 +905,19 @@ describe('pre-push 输入', () => {
       expect(failed.status).toBe(7);
 
       const executed: unknown[] = [];
+      const messages: string[] = [];
       const result = runAffectedTestsForPush(
         input,
         directory,
         'origin',
         (plan) => executed.push(plan),
-        () => undefined,
+        (message) => messages.push(message),
       );
       expect(result.plans).toEqual([{ script: 'test:coverage', packages: ['@topos/core'] }]);
       expect(executed).toEqual(result.plans);
+      expect(messages.join('')).toContain(
+        'pnpm --recursive --filter @topos/core run test:coverage',
+      );
 
       try {
         expect(() =>
@@ -933,6 +978,73 @@ describe('pre-push 输入', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
       rmSync(binDirectory, { recursive: true, force: true });
+    }
+  });
+
+  test('未分类界面源码在任何构建或测试启动前阻断', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'topos-unclassified-app-'));
+    try {
+      runGit(directory, 'init', '--quiet', '--initial-branch=main');
+      runGit(directory, 'config', 'user.name', 'Topos Test');
+      runGit(directory, 'config', 'user.email', 'tester@localhost');
+      runGit(directory, 'config', 'core.autocrlf', 'false');
+      mkdirSync(path.join(directory, 'packages/topos-app/src'), { recursive: true });
+      mkdirSync(path.join(directory, 'packages/topos-app/test'), { recursive: true });
+      writeFileSync(
+        path.join(directory, 'package.json'),
+        `${JSON.stringify({ name: 'root', private: true })}\n`,
+      );
+      writeFileSync(path.join(directory, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+      writeFileSync(
+        path.join(directory, 'packages/topos-app/package.json'),
+        `${JSON.stringify({
+          name: '@topos/app',
+          scripts: { build: 'vite build', 'test:coverage': 'vitest run --coverage' },
+        })}\n`,
+      );
+      const source = path.join(directory, 'packages/topos-app/src/NewPane.tsx');
+      const setup = path.join(directory, 'packages/topos-app/test/setup.ts');
+      writeFileSync(source, 'export const value = 1;\n');
+      writeFileSync(setup, 'export const setupValue = 1;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '初始提交');
+      const before = runGit(directory, 'rev-parse', 'HEAD');
+
+      writeFileSync(source, 'export const value = 2;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '修改界面');
+      const after = runGit(directory, 'rev-parse', 'HEAD');
+      const input = `refs/heads/main ${after} refs/heads/main ${before}\n`;
+      const executed: unknown[] = [];
+
+      expect(() =>
+        runAffectedTestsForPush(
+          input,
+          directory,
+          'origin',
+          (plan) => executed.push(plan),
+          () => undefined,
+        ),
+      ).toThrow('packages/topos-app/src/NewPane.tsx');
+      expect(executed).toEqual([]);
+
+      writeFileSync(setup, 'export const setupValue = 2;\n');
+      runGit(directory, 'add', '.');
+      runGit(directory, 'commit', '--quiet', '-m', '修改共享测试准备');
+      const setupAfter = runGit(directory, 'rev-parse', 'HEAD');
+      const setupInput = `refs/heads/main ${setupAfter} refs/heads/main ${after}\n`;
+      const setupExecuted: unknown[] = [];
+      const setupResult = runAffectedTestsForPush(
+        setupInput,
+        directory,
+        'origin',
+        (plan) => setupExecuted.push(plan),
+        () => undefined,
+      );
+      expect(setupResult.plans).toEqual([{ script: 'test:coverage', packages: ['@topos/app'] }]);
+      expect(setupExecuted).toEqual(setupResult.plans);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
     }
   });
 });
