@@ -6,12 +6,7 @@ import {
 } from './events.js';
 import { searchMemory, tokenizeMemoryText } from './search.js';
 import { memoryIdentityOf } from './identity.js';
-import {
-  type MemoryRecord,
-  type MemoryRecordV2,
-  type MemoryRepository,
-  type MemoryScope,
-} from './types.js';
+import { type MemoryRecord, type MemoryRepository, type MemoryScope } from './types.js';
 
 export interface EmbeddingProvider {
   readonly id: string;
@@ -57,7 +52,7 @@ export interface ReciprocalRank {
 }
 
 export interface MemoryRecallCandidate {
-  readonly record: MemoryRecordV2;
+  readonly record: MemoryRecord;
   readonly reasons: readonly MemoryRecallReason[];
   readonly score: number;
 }
@@ -134,22 +129,11 @@ export function reciprocalRankFusion(rankings: readonly (readonly string[])[]): 
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
 }
 
-function lexicalRecord(record: MemoryRecordV2): MemoryRecord {
-  return {
-    id: record.id,
-    scope: record.scope,
-    text: record.text,
-    tags: record.tags,
-    source: record.source === 'organizer' ? undefined : record.source,
-    at: record.updatedAt,
-  };
-}
-
 function normalized(text: string): string {
   return text.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
 }
 
-function exactReasons(record: MemoryRecordV2, query: string): MemoryRecallReason[] {
+function exactReasons(record: MemoryRecord, query: string): MemoryRecallReason[] {
   const compact = normalized(query);
   const reasons: MemoryRecallReason[] = [];
   if (compact.includes(normalized(record.id))) {
@@ -186,7 +170,7 @@ function cosine(left: readonly number[], right: readonly number[]): number {
 
 const defaultEmbeddingCache = createEmbeddingVectorCache();
 
-function embeddingKey(provider: EmbeddingProvider, record: MemoryRecordV2): string {
+function embeddingKey(provider: EmbeddingProvider, record: MemoryRecord): string {
   return `${provider.id}\u0000${record.text}`;
 }
 
@@ -194,7 +178,7 @@ async function embeddingRanking(
   provider: EmbeddingProvider,
   cache: EmbeddingVectorCache,
   query: string,
-  records: readonly MemoryRecordV2[],
+  records: readonly MemoryRecord[],
   timeoutMs: number,
 ): Promise<readonly string[]> {
   const controller = new AbortController();
@@ -235,8 +219,8 @@ async function embeddingRanking(
 
 async function snapshotOf(
   repository: MemoryRepository,
-): Promise<{ records: MemoryRecordV2[]; fallback: string[]; lexicalRanking?: readonly string[] }> {
-  const records: MemoryRecordV2[] = [];
+): Promise<{ records: MemoryRecord[]; fallback: string[]; lexicalRanking?: readonly string[] }> {
+  const records: MemoryRecord[] = [];
   const fallback: string[] = [];
   for (const scope of RENDER_SCOPE_ORDER) {
     try {
@@ -262,7 +246,7 @@ async function indexedSnapshot(
   repository: MemoryRepository,
   index: MemoryCandidateIndex,
   query: string,
-): Promise<{ records: MemoryRecordV2[]; fallback: string[]; lexicalRanking?: readonly string[] }> {
+): Promise<{ records: MemoryRecord[]; fallback: string[]; lexicalRanking?: readonly string[] }> {
   if (repository.get === undefined) {
     const snapshot = await snapshotOf(repository);
     snapshot.fallback.push(`candidate-index-unavailable:${index.id}`);
@@ -271,7 +255,7 @@ async function indexedSnapshot(
   try {
     const result = await index.candidates({ query, scopes: RENDER_SCOPE_ORDER });
     const refs = [...result.always, ...result.lexical];
-    const hydrated = new Map<string, MemoryRecordV2>();
+    const hydrated = new Map<string, MemoryRecord>();
     const fallback: string[] = [];
     for (const ref of refs) {
       const identity = memoryIdentityOf(ref);
@@ -387,7 +371,7 @@ export async function recallMemories(options: RecallMemoriesOptions): Promise<Me
       ? await snapshotOf(options.repository)
       : await indexedSnapshot(options.repository, options.candidateIndex, options.query);
   const relevant = snapshot.records.filter((record) => record.recall === 'relevant');
-  const lexicalHits = searchMemory(relevant.map(lexicalRecord), {
+  const lexicalHits = searchMemory(relevant, {
     text: options.query,
     limit: relevant.length,
   }).hits;

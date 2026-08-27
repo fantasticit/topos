@@ -846,7 +846,7 @@ export async function runWiringOf(
     signal: input.run.signal,
   };
   const facts = await wiringFactsOf(wiringInput);
-  const proposalDir = `${input.workspace.scope.paths.memory}/v2/proposals`;
+  const proposalDir = `${input.workspace.scope.paths.memory}/proposals`;
   const persistence = memoryFor(input.run, input.host.process, proposalDir);
   let activeConfig: AgentConfig | undefined;
   const proposalRuntime = createMemoryProposalWorkRuntime({

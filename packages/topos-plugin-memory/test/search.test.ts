@@ -22,15 +22,25 @@ import { DEFAULT_MEMORY_SEARCH_LIMIT, searchMemory, tokenizeMemoryText } from '@
 import type { MemoryRecord, MemoryScope, MemorySearchResult } from '@/types';
 
 function rec(id: string, text: string): MemoryRecord {
-  return { id, scope: 'workspace', text };
+  return {
+    id,
+    revision: 1,
+    scope: 'workspace',
+    recall: 'relevant',
+    text,
+    tags: [],
+    source: 'model',
+    createdAt: 1,
+    updatedAt: 1,
+  };
 }
 
 function tagged(id: string, text: string, tags: readonly string[]): MemoryRecord {
-  return { id, scope: 'workspace', text, tags };
+  return { ...rec(id, text), tags };
 }
 
 function scoped(id: string, text: string, scope: MemoryScope): MemoryRecord {
-  return { id, scope, text };
+  return { ...rec(id, text), scope };
 }
 
 function ids(result: MemorySearchResult): readonly string[] {
@@ -89,20 +99,12 @@ describe('2.1 相关的排前面，不相关的不返回', () => {
 
   it('并列时先新后旧、再按 id，保证顺序可预测', () => {
     // id 顺序与时间顺序**刻意相反**：若并列裁决只看 id，这条会得到 ['a', 'z']。
-    const older: MemoryRecord = { id: 'a', scope: 'workspace', text: '同样的一句话', at: 1 };
-    const newer: MemoryRecord = { id: 'z', scope: 'workspace', text: '同样的一句话', at: 2 };
+    const older: MemoryRecord = { ...rec('a', '同样的一句话'), updatedAt: 1 };
+    const newer: MemoryRecord = { ...rec('z', '同样的一句话'), updatedAt: 2 };
 
     expect(ids(searchMemory([older, newer], { text: '同样' }))).toEqual(['z', 'a']);
     expect(
-      ids(
-        searchMemory(
-          [
-            { id: 'z', scope: 'workspace', text: '同样的一句话' },
-            { id: 'y', scope: 'workspace', text: '同样的一句话' },
-          ],
-          { text: '同样' },
-        ),
-      ),
+      ids(searchMemory([rec('z', '同样的一句话'), rec('y', '同样的一句话')], { text: '同样' })),
     ).toEqual(['y', 'z']);
   });
 });
@@ -228,7 +230,7 @@ describe('2.5 空查询 / 空库返回空集而不是报错', () => {
 
   it('空查询不因为带了标签过滤就变成"列出全部"', () => {
     // 没有查询词就没有相关性可言；把任意记录塞进提示词比什么都不返回更糟。
-    // 想列全部是 store.list 的活儿。
+    // 想列全部是 repository.list 的职责。
     const result = searchMemory([tagged('a', '连接池大小按并发上限设定', ['ops'])], {
       text: '',
       tags: ['ops'],

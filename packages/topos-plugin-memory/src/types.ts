@@ -3,9 +3,8 @@
  *
  * 四级作用域，两种寿命：
  *
- *  - **用户级 / 工作区级**由 V2 仓储落为单记录 JSON 文档与不可变修订，长期存活，
- *    **只由显式写入或用户批准的候选产生**。V1 JSONL 仍可惰性读取，并在首次写入时迁移；
- *    标记生效后它只作为备份，不再参与检索。
+ *  - **用户级 / 工作区级**由权威仓储落为单记录 JSON 文档与不可变修订，长期存活，
+ *    **只由显式写入或用户批准的候选产生**。旧的 JSONL 不再读取，也不会参与检索。
  *  - **会话级 / 运行级**只活在对应作用域的生命周期里，不落长期存储。它们的生存期就是
  *    那个作用域本身；落盘只会制造一批没人会去清理的垃圾。
  *
@@ -15,9 +14,8 @@
 import { MEMORY_SCOPES, type MemoryScope } from '@topos/core';
 
 /*
- * **作用域表留在 core**：它是 `MemoryInjectedEvent.scope` 的取值表，而那条事件已经
- * 冻进 v1、已经写进历史会话日志。搬走词汇表等于改一次线上契约（协调裁决二）。
- * 本包转出它，是为了让消费者只引一个包就够——引的仍是同一份常量，不是副本。
+ * **作用域表留在 core**：它同时约束会话协议与插件记录。本包只转出同一份常量，
+ * 让消费者无需维护第二张可能漂移的作用域表。
  */
 export { MEMORY_SCOPES };
 export type { MemoryScope };
@@ -62,8 +60,8 @@ export interface MemoryProvenance {
 /** 新能力只能在自己的命名键下扩展记录；核心字段演进必须提升磁盘 schema。 */
 export type MemoryExtensions = Readonly<Record<string, unknown>>;
 
-/** V2 的活动记录。持久层中的每份活动文档只保存这一条记录。 */
-export interface MemoryRecordV2 {
+/** 唯一的活动记录模型。持久层中的每份活动文档只保存这一条记录。 */
+export interface MemoryRecord {
   readonly id: string;
   readonly revision: number;
   readonly scope: MemoryScope;
@@ -83,7 +81,7 @@ export type MemoryRevisionOperation = (typeof MEMORY_REVISION_OPERATIONS)[number
 /** 不可变修订；删除也留一份带操作类型的审计事实。 */
 export interface MemoryRevision {
   readonly operation: MemoryRevisionOperation;
-  readonly record: MemoryRecordV2;
+  readonly record: MemoryRecord;
   readonly at: number;
 }
 
@@ -122,18 +120,18 @@ export interface MemoryRecordProblem {
 }
 
 export interface MemoryRepositoryScan {
-  readonly records: readonly MemoryRecordV2[];
+  readonly records: readonly MemoryRecord[];
   readonly problems: readonly MemoryRecordProblem[];
 }
 
 export interface MemoryRepository {
-  create(input: MemoryCreateInput): Promise<MemoryRecordV2>;
+  create(input: MemoryCreateInput): Promise<MemoryRecord>;
   /** 按稳定标识读取活动头；候选索引用它避免为了水合少量命中而全表扫描。 */
   readonly get?:
-    | ((scope: MemoryScope, id: string, workspaceId?: string) => Promise<MemoryRecordV2 | null>)
+    | ((scope: MemoryScope, id: string, workspaceId?: string) => Promise<MemoryRecord | null>)
     | undefined;
-  list(scope: MemoryScope, workspaceId?: string): Promise<readonly MemoryRecordV2[]>;
-  update(scope: MemoryScope, id: string, input: MemoryUpdateInput): Promise<MemoryRecordV2 | null>;
+  list(scope: MemoryScope, workspaceId?: string): Promise<readonly MemoryRecord[]>;
+  update(scope: MemoryScope, id: string, input: MemoryUpdateInput): Promise<MemoryRecord | null>;
   remove(
     scope: MemoryScope,
     id: string,
@@ -142,26 +140,9 @@ export interface MemoryRepository {
     metadata?: MemoryRemoveMetadata,
   ): Promise<boolean>;
   history(scope: MemoryScope, id: string): Promise<readonly MemoryRevision[]>;
-  /** 支持隔离坏记录的实现应提供；普通 `list` 仍保持遇错即失败的兼容语义。 */
+  /** 支持隔离坏记录的实现应提供；普通 `list` 遇到坏记录时明确失败。 */
   readonly scan?:
     ((scope: MemoryScope, workspaceId?: string) => Promise<MemoryRepositoryScan>) | undefined;
-}
-
-/**
- * 一条记忆。
- *
- * **形状刻意扁平**：它要能被用户用文本编辑器直接看懂、直接改（spec 的验收点）。
- * 嵌套结构一旦进来，"可手工修改"就退化成"可手工修改但很容易改坏"。
- */
-export interface MemoryRecord {
-  readonly id: string;
-  readonly scope: MemoryScope;
-  /** 正文。人写给自己看的那种一句话。 */
-  readonly text: string;
-  readonly tags?: readonly string[] | undefined;
-  /** 谁写的：模型显式写入，还是用户手工编辑。 */
-  readonly source?: 'model' | 'user' | undefined;
-  readonly at?: number | undefined;
 }
 
 /** 检索命中。**带解释**：不可解释的检索没法排障，也没法让用户知道该改哪一条。 */
@@ -188,29 +169,6 @@ export interface MemoryQuery {
 export interface MemorySearchResult {
   readonly hits: readonly MemoryHit[];
   readonly truncated: boolean;
-}
-
-/**
- * 记忆接缝。
- *
- * **跨工作区读取必须被拒绝**（spec）：工作区是记忆的命名空间边界，
- * 而"读到别人工作区的记忆"在配置枚举上等同于越权读。
- */
-export interface MemoryStore {
-  write(record: Omit<MemoryRecord, 'id'> & { readonly id?: string }): Promise<MemoryRecord>;
-  /** 读某个作用域的全部记录。检索是纯函数，吃的就是它的产物。 */
-  list(scope: MemoryScope): Promise<readonly MemoryRecord[]>;
-  /**
-   * 原位更新一条。标识与作用域不由编辑者改动，避免一次修订变成“删旧建新”。
-   * 返回 `null` 表示目标已经不存在；调用方据此向用户说明冲突，而不是冒充保存成功。
-   */
-  update(
-    scope: MemoryScope,
-    id: string,
-    record: Omit<MemoryRecord, 'id' | 'scope'>,
-  ): Promise<MemoryRecord | null>;
-  /** 删一条。用户手工编辑文件是另一条等价路径——两者不该有一条是特权的。 */
-  remove(scope: MemoryScope, id: string): Promise<boolean>;
 }
 
 export const MEMORY_ERROR_CODES = [

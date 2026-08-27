@@ -127,7 +127,7 @@ describe('记忆经控制面管理', () => {
     });
   });
 
-  it('旧 update 调用仍可用，新调用的过期修订会返回结构化冲突', async () => {
+  it('update 必须携带修订号，过期修订会返回结构化冲突', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const created = resultOf(
@@ -139,17 +139,41 @@ describe('记忆经控制面管理', () => {
         }),
       ) as { id: string };
 
-      const compatible = await dispatchControl(host, {
+      const missingRevision = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
         method: 'memory.update',
         params: { scope: 'user', workspaceId: 'w1', id: created.id, text: '偏好结构化输出' },
       });
-      expect(resultOf(compatible)).toMatchObject({ revision: 2 });
+      expect(missingRevision).toEqual({
+        jsonrpc: '2.0',
+        id: 2,
+        error: expect.objectContaining({ data: expect.anything() }),
+      });
+      expect('error' in missingRevision ? missingRevision.error.data : null).toMatchObject({
+        code: 'INVALID_PARAMS',
+      });
+
+      expect(
+        resultOf(
+          await dispatchControl(host, {
+            jsonrpc: '2.0',
+            id: 3,
+            method: 'memory.update',
+            params: {
+              scope: 'user',
+              workspaceId: 'w1',
+              id: created.id,
+              expectedRevision: 1,
+              text: '偏好结构化输出',
+            },
+          }),
+        ),
+      ).toMatchObject({ revision: 2 });
 
       const conflict = await dispatchControl(host, {
         jsonrpc: '2.0',
-        id: 3,
+        id: 4,
         method: 'memory.update',
         params: {
           scope: 'user',
@@ -161,7 +185,7 @@ describe('记忆经控制面管理', () => {
       });
       expect(conflict).toEqual({
         jsonrpc: '2.0',
-        id: 3,
+        id: 4,
         error: expect.objectContaining({ data: expect.anything() }),
       });
       expect('error' in conflict ? conflict.error.data : null).toMatchObject({
@@ -183,7 +207,7 @@ describe('记忆经控制面管理', () => {
       const proposals = createMemoryProposalRepository({
         docs: host.process.docs,
         repository,
-        dir: `${workspace.scope.paths.memory}/v2/proposals`,
+        dir: `${workspace.scope.paths.memory}/proposals`,
         newId: () => 'proposal-1',
       });
       await proposals.create({
@@ -195,7 +219,7 @@ describe('记忆经控制面管理', () => {
           runId: 'r1',
           fromSeq: 2,
           toSeq: 5,
-          promptVersion: 'memory-organizer-v1',
+          promptVersion: 'memory-organizer/1',
         },
       });
 

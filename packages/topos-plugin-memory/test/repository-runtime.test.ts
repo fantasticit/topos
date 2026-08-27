@@ -7,7 +7,7 @@ import {
   openWorkspaceContext,
 } from '@topos/core';
 
-import { createMemoryRepositoryFor, createMemoryStoreFor } from '@/runtime';
+import { createMemoryRepositoryFor } from '@/runtime';
 
 import { dropHome, makeHome } from './support/composition';
 
@@ -32,7 +32,7 @@ async function fixture() {
 }
 
 describe('运行级记忆隔离', () => {
-  it('V2 仓储在同一会话内共享会话记忆，但每个 RunContext 独占运行记忆', async () => {
+  it('同一会话内共享会话记忆，但每个 RunContext 独占运行记忆', async () => {
     const { first, second } = await fixture();
     const firstRepository = createMemoryRepositoryFor(first);
     const secondRepository = createMemoryRepositoryFor(second);
@@ -66,21 +66,5 @@ describe('运行级记忆隔离', () => {
       '跨提交保留的会话事实',
     ]);
     expect(await nextRepository.list('run')).toEqual([]);
-  });
-
-  it('兼容存储同样不再把两个并发运行放进同一只运行级桶', async () => {
-    const { first, second } = await fixture();
-    const firstStore = createMemoryStoreFor(first);
-    const secondStore = createMemoryStoreFor(second);
-
-    await firstStore.write({ scope: 'session', text: '共享会话事实' });
-    await firstStore.write({ scope: 'run', text: '只属于运行一' });
-    await secondStore.write({ scope: 'run', text: '只属于运行二' });
-
-    expect((await secondStore.list('session')).map((record) => record.text)).toEqual([
-      '共享会话事实',
-    ]);
-    expect((await firstStore.list('run')).map((record) => record.text)).toEqual(['只属于运行一']);
-    expect((await secondStore.list('run')).map((record) => record.text)).toEqual(['只属于运行二']);
   });
 });

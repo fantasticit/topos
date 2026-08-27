@@ -48,7 +48,7 @@ function fixture(
   const proposals = createMemoryProposalRepository({
     docs,
     repository,
-    dir: 'workspaces/workspace-1/memory/v2/proposals',
+    dir: 'workspaces/workspace-1/memory/proposals',
     now: () => 200 + sequence,
     newId: () => proposalIds.shift() ?? `proposal-${(sequence += 1)}`,
     ...(coordinator === undefined ? {} : { coordinator }),
@@ -61,7 +61,7 @@ const source = {
   runId: 'run-1',
   fromSeq: 10,
   toSeq: 12,
-  promptVersion: 'memory-organizer-v1',
+  promptVersion: 'memory-organizer/1',
 } as const;
 
 describe('记忆候选箱', () => {
@@ -146,15 +146,15 @@ describe('记忆候选箱', () => {
     await target.proposals.reject(proposal.id);
 
     expect(keys).toEqual([
-      'workspaces/workspace-1/memory/v2/proposals',
-      'workspaces/workspace-1/memory/v2/proposals',
+      'workspaces/workspace-1/memory/proposals',
+      'workspaces/workspace-1/memory/proposals',
     ]);
   });
 
   it('候选文档来自更高 schema 时明确要求升级，不能由旧端继续审核', async () => {
     const target = fixture();
     target.docs.values.set(
-      'workspaces/workspace-1/memory/v2/proposals/id-667574757265.json',
+      'workspaces/workspace-1/memory/proposals/id-667574757265.json',
       JSON.stringify({
         schemaVersion: 99,
         id: 'future',
@@ -177,7 +177,7 @@ describe('记忆候选箱', () => {
     const target = fixture();
     const id = 'ephemeral';
     target.docs.values.set(
-      `workspaces/workspace-1/memory/v2/proposals/${memoryStorageKey(id)}.json`,
+      `workspaces/workspace-1/memory/proposals/${memoryStorageKey(id)}.json`,
       JSON.stringify({
         schemaVersion: 1,
         id,
@@ -244,7 +244,7 @@ describe('记忆候选箱', () => {
 
   it('落盘候选逐项拒绝非法 JSON、非对象、无效 schema 与缺失字段', async () => {
     const target = fixture();
-    const key = 'workspaces/workspace-1/memory/v2/proposals/id-626164.json';
+    const key = 'workspaces/workspace-1/memory/proposals/id-626164.json';
     for (const raw of [
       '{',
       '[]',
@@ -271,7 +271,7 @@ describe('记忆候选箱', () => {
       source,
     });
     await target.proposals.reject(second.id);
-    target.docs.values.set('workspaces/workspace-1/memory/v2/proposals/readme.txt', '忽略');
+    target.docs.values.set('workspaces/workspace-1/memory/proposals/readme.txt', '忽略');
     const originalRead = target.docs.read.bind(target.docs);
     target.docs.read = async (key) =>
       key.includes(memoryStorageKey(first.id)) ? null : originalRead(key);
@@ -463,7 +463,7 @@ describe('记忆候选审核', () => {
     const proposals = createMemoryProposalRepository({
       docs: target.docs,
       repository,
-      dir: 'workspaces/workspace-1/memory/v2/proposals',
+      dir: 'workspaces/workspace-1/memory/proposals',
     });
 
     await expect(proposals.accept(proposal.id)).resolves.toMatchObject({ status: 'stale' });
@@ -493,7 +493,7 @@ describe('记忆候选审核', () => {
       const proposals = createMemoryProposalRepository({
         docs: target.docs,
         repository,
-        dir: 'workspaces/workspace-1/memory/v2/proposals',
+        dir: 'workspaces/workspace-1/memory/proposals',
       });
 
       await expect(proposals.accept(proposal.id)).resolves.toMatchObject({ status: 'stale' });
@@ -550,7 +550,7 @@ describe('记忆候选审核', () => {
     const proposals = createMemoryProposalRepository({
       docs: target.docs,
       repository: withoutGet,
-      dir: 'workspaces/workspace-1/memory/v2/fallback-proposals',
+      dir: 'workspaces/workspace-1/memory/fallback-proposals',
       now: () => 300,
       newId: () => 'fallback',
     });

@@ -12,7 +12,7 @@ import {
 
 import { memoryContextEvent } from '@/events';
 import { attachMemoryOrganizer, type MemoryOrganizerInput } from '@/organizer';
-import type { MemoryRecordV2, MemoryRepository } from '@/types';
+import type { MemoryRecord, MemoryRepository } from '@/types';
 
 import { dropHome, makeHome } from './support/composition';
 
@@ -22,7 +22,7 @@ afterEach(async () => {
   await Promise.all(homes.splice(0).map((home) => dropHome(home)));
 });
 
-const CURRENT: MemoryRecordV2 = {
+const CURRENT: MemoryRecord = {
   id: 'preference',
   revision: 2,
   scope: 'workspace',
@@ -34,7 +34,7 @@ const CURRENT: MemoryRecordV2 = {
   updatedAt: 2,
 };
 
-const USER_CURRENT: MemoryRecordV2 = {
+const USER_CURRENT: MemoryRecord = {
   ...CURRENT,
   revision: 1,
   scope: 'user',
@@ -129,7 +129,7 @@ describe('候选整理调度', () => {
       userText: '以后改用 pnpm build',
       assistantText: '构建已通过。',
       relatedMemories: [CURRENT],
-      source: { sessionId: 's1', runId: 'r1', promptVersion: 'memory-organizer-v1' },
+      source: { sessionId: 's1', runId: 'r1', promptVersion: 'memory-organizer/1' },
     });
     expect(JSON.stringify(scheduled[0])).not.toContain('大量原始输出');
     expect(scheduled[0]?.source.fromSeq).toBeLessThan(scheduled[0]?.source.toSeq ?? 0);

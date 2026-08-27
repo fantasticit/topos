@@ -1,6 +1,5 @@
 import type { DocKey, DocStore } from '@topos/core';
 
-import { createMemoryStore } from './store.js';
 import {
   MEMORY_RECORD_SCHEMA_VERSION,
   MEMORY_STORAGE_FORMAT_VERSION,
@@ -8,30 +7,23 @@ import {
   manifestDocument,
   parseRecordDocument,
   recordDocument,
-  revisionDocument,
   type MemoryManifest,
 } from './repository-format.js';
 import {
-  MEMORY_V2_MANIFEST,
-  clearUncommittedV2,
-  digestOf,
-  historyKey,
+  HISTORY_DIR,
+  MEMORY_MANIFEST,
+  RECORDS_DIR,
   manifestKey,
   manifestOf,
   readCanonicalHistory,
-  readLegacyV2Revisions,
-  readV2Records,
   recordKey,
-  removeRecordAliases,
-  removeRevisionAliases,
-  scanV2Records,
+  scanMemoryRecords,
   writeRevision,
 } from './repository-documents.js';
 import {
   MemoryError,
   type MemoryCreateInput,
   type MemoryRecord,
-  type MemoryRecordV2,
   type MemoryRemoveMetadata,
   type MemoryRepository,
   type MemoryRepositoryScan,
@@ -40,7 +32,7 @@ import {
   type MemoryUpdateInput,
 } from './types.js';
 
-export { MEMORY_V2_MANIFEST };
+export { MEMORY_MANIFEST };
 
 export type MemoryRepositoryDocStore = Pick<DocStore, 'read' | 'write' | 'delete' | 'list'>;
 
@@ -58,30 +50,15 @@ export interface MemoryRepositoryOptions {
   readonly newId?: (() => string) | undefined;
   readonly coordinator?: MemoryMutationCoordinator | undefined;
   /** 同一会话的不同运行共享这一只桶。 */
-  readonly sessionRecords?: MemoryRecordV2[] | undefined;
+  readonly sessionRecords?: MemoryRecord[] | undefined;
   /** 每个 RunContext 必须得到独立的一只桶。 */
-  readonly runRecords?: MemoryRecordV2[] | undefined;
+  readonly runRecords?: MemoryRecord[] | undefined;
   readonly sessionHistory?: Map<string, MemoryRevision[]> | undefined;
   readonly runHistory?: Map<string, MemoryRevision[]> | undefined;
 }
 
 function invalid(reason: string): MemoryError {
   return new MemoryError('invalid-input', `记忆写入被拒：${reason}。`);
-}
-
-function normalizeLegacy(record: MemoryRecord): MemoryRecordV2 {
-  const at = record.at ?? 0;
-  return {
-    id: record.id,
-    revision: 1,
-    scope: record.scope,
-    recall: 'relevant',
-    text: record.text,
-    tags: [...(record.tags ?? [])],
-    source: record.source === 'model' ? 'model' : 'user',
-    createdAt: at,
-    updatedAt: at,
-  };
 }
 
 type SerialQueue = <T>(task: () => Promise<T>) => Promise<T>;
@@ -166,7 +143,7 @@ function validateInput(input: MemoryCreateInput): void {
   }
 }
 
-function buildRecord(input: MemoryCreateInput, id: string, at: number): MemoryRecordV2 {
+function buildRecord(input: MemoryCreateInput, id: string, at: number): MemoryRecord {
   return {
     id,
     revision: 1,
@@ -182,7 +159,7 @@ function buildRecord(input: MemoryCreateInput, id: string, at: number): MemoryRe
   };
 }
 
-function nextRecord(current: MemoryRecordV2, input: MemoryUpdateInput, at: number): MemoryRecordV2 {
+function nextRecord(current: MemoryRecord, input: MemoryUpdateInput, at: number): MemoryRecord {
   return {
     ...current,
     revision: current.revision + 1,
@@ -196,11 +173,11 @@ function nextRecord(current: MemoryRecordV2, input: MemoryUpdateInput, at: numbe
   };
 }
 
-function assertRevision(current: MemoryRecordV2, expected: number): void {
+function assertRevision(current: MemoryRecord, expected: number): void {
   if (current.revision !== expected) {
     throw new MemoryError(
       'revision-conflict',
-      `记忆 ${current.id} 当前修订为 ${current.revision}，请求基于修订 ${expected}；请重新读取。`,
+      `记忆 ${current.id} 当前修订为 ${String(current.revision)}，请求基于修订 ${String(expected)}；请重新读取。`,
     );
   }
 }
@@ -208,14 +185,12 @@ function assertRevision(current: MemoryRecordV2, expected: number): void {
 class LocalMemoryRepository implements MemoryRepository {
   private readonly now: () => number;
   private readonly newId: () => string;
-  private readonly legacy: ReturnType<typeof createMemoryStore>;
-  private readonly ephemeral: Record<'session' | 'run', MemoryRecordV2[]>;
+  private readonly ephemeral: Record<'session' | 'run', MemoryRecord[]>;
   private readonly histories: Record<'session' | 'run', Map<string, MemoryRevision[]>>;
 
   constructor(private readonly options: MemoryRepositoryOptions) {
     this.now = options.now ?? (() => Date.now());
     this.newId = idFactory(this.now, options.newId);
-    this.legacy = createMemoryStore({ ...options, docs: options.docs });
     this.ephemeral = {
       session: options.sessionRecords ?? [],
       run: options.runRecords ?? [],
@@ -226,98 +201,50 @@ class LocalMemoryRepository implements MemoryRepository {
     };
   }
 
-  private async ensureV2(scope: MemoryScope, dir: DocKey): Promise<void> {
-    const existing = await manifestOf(this.options.docs, dir);
-    if (
-      existing !== null &&
-      existing.minReaderVersion === MEMORY_STORAGE_READER_VERSION &&
-      existing.recordSchemaVersion === MEMORY_RECORD_SCHEMA_VERSION
-    ) {
+  private async ensureStore(dir: DocKey): Promise<void> {
+    if ((await manifestOf(this.options.docs, dir)) !== null) {
       return;
     }
-    if (existing !== null) {
-      await this.upgradeV2(scope, dir);
-      return;
-    }
-    const records = (await this.legacy.list(scope)).map(normalizeLegacy);
-    await clearUncommittedV2(this.options.docs, dir);
-    for (const record of records) {
-      await writeRevision(this.options.docs, dir, 'add', record);
-      await this.options.docs.write(recordKey(dir, record.id), recordDocument(record));
-    }
-    const materialized = await readV2Records(this.options.docs, dir, scope);
-    const expectedDigest = await digestOf(records);
-    if (
-      materialized.length !== records.length ||
-      (await digestOf(materialized)) !== expectedDigest
-    ) {
-      throw new MemoryError('corrupt-record', `记忆 V1 迁移校验失败：${dir}。`);
+    const orphaned = [
+      ...(await this.options.docs.list(`${dir}/${RECORDS_DIR}`)),
+      ...(await this.options.docs.list(`${dir}/${HISTORY_DIR}`)),
+    ];
+    if (orphaned.length > 0) {
+      throw new MemoryError(
+        'corrupt-record',
+        `记忆目录 ${dir} 缺少清单但包含结构化记录；系统不会猜测这些记录是否已提交。`,
+      );
     }
     const manifest: MemoryManifest = {
       formatVersion: MEMORY_STORAGE_FORMAT_VERSION,
       minReaderVersion: MEMORY_STORAGE_READER_VERSION,
       recordSchemaVersion: MEMORY_RECORD_SCHEMA_VERSION,
-      generation: `v1-${expectedDigest.slice(0, 16)}`,
-      migratedAt: this.now(),
-      migration: { source: 'v1-jsonl', count: records.length, digest: expectedDigest },
+      createdAt: this.now(),
     };
     await this.options.docs.write(manifestKey(dir), manifestDocument(manifest));
   }
 
-  private async upgradeV2(scope: MemoryScope, dir: DocKey): Promise<void> {
-    const records = await readV2Records(this.options.docs, dir, scope, {
-      allowNonCanonical: true,
-      tolerateCanonicalDuplicates: true,
-    });
-    for (const record of records) {
-      const target = recordKey(dir, record.id);
-      await this.options.docs.write(target, recordDocument(record));
-      await removeRecordAliases(this.options.docs, dir, record);
-    }
-    for (const revision of await readLegacyV2Revisions(this.options.docs, dir, scope)) {
-      const target = historyKey(dir, revision.record.id, revision.record.revision);
-      await this.options.docs.write(target, revisionDocument(revision));
-      await removeRevisionAliases(this.options.docs, dir, revision);
-    }
-    const digest = await digestOf(records);
-    const manifest: MemoryManifest = {
-      formatVersion: MEMORY_STORAGE_FORMAT_VERSION,
-      minReaderVersion: MEMORY_STORAGE_READER_VERSION,
-      recordSchemaVersion: MEMORY_RECORD_SCHEMA_VERSION,
-      generation: `v2-${digest.slice(0, 16)}`,
-      migratedAt: this.now(),
-      migration: { source: 'legacy-v2', count: records.length, digest },
-    };
-    await this.options.docs.write(manifestKey(dir), manifestDocument(manifest));
-  }
-
-  async get(scope: MemoryScope, id: string, workspaceId?: string): Promise<MemoryRecordV2 | null> {
+  async get(scope: MemoryScope, id: string, workspaceId?: string): Promise<MemoryRecord | null> {
     const dir = resolveDir(this.options, scope, workspaceId);
     if (dir === undefined) {
       return this.ephemeral[scope as 'session' | 'run'].find((record) => record.id === id) ?? null;
     }
-    const manifest = await manifestOf(this.options.docs, dir);
-    if (manifest === null) {
-      const legacy = (await this.legacy.list(scope, workspaceId)).find(
-        (record) => record.id === id,
-      );
-      return legacy === undefined ? null : normalizeLegacy(legacy);
-    }
-    const raw = await this.options.docs.read(recordKey(dir, id));
-    if (raw !== null) {
-      const record = parseRecordDocument(raw, recordKey(dir, id));
-      return record.scope === scope && record.id === id ? record : null;
-    }
-    if (manifest.generation !== 'legacy-v2') {
+    if ((await manifestOf(this.options.docs, dir)) === null) {
       return null;
     }
-    const scan = await scanV2Records(this.options.docs, dir, scope, {
-      allowNonCanonical: true,
-    });
-    return scan.records.find((record) => record.id === id) ?? null;
+    const key = recordKey(dir, id);
+    const raw = await this.options.docs.read(key);
+    if (raw === null) {
+      return null;
+    }
+    const record = parseRecordDocument(raw, key);
+    if (record.scope !== scope || record.id !== id) {
+      throw new MemoryError('corrupt-record', `记忆文档 ${key} 的标识或作用域与路径不一致。`);
+    }
+    return record;
   }
 
-  async list(scope: MemoryScope, workspaceId?: string): Promise<MemoryRecordV2[]> {
+  async list(scope: MemoryScope, workspaceId?: string): Promise<MemoryRecord[]> {
     const scan = await this.scan(scope, workspaceId);
     const first = scan.problems[0];
     if (first !== undefined) {
@@ -334,19 +261,13 @@ class LocalMemoryRepository implements MemoryRepository {
         problems: [],
       };
     }
-    const manifest = await manifestOf(this.options.docs, dir);
-    if (manifest !== null) {
-      return scanV2Records(this.options.docs, dir, scope, {
-        allowNonCanonical: manifest.generation === 'legacy-v2',
-      });
+    if ((await manifestOf(this.options.docs, dir)) === null) {
+      return { records: [], problems: [] };
     }
-    return {
-      records: (await this.legacy.list(scope, workspaceId)).map(normalizeLegacy),
-      problems: [],
-    };
+    return scanMemoryRecords(this.options.docs, dir, scope);
   }
 
-  async create(input: MemoryCreateInput): Promise<MemoryRecordV2> {
+  async create(input: MemoryCreateInput): Promise<MemoryRecord> {
     validateInput(input);
     const at = this.now();
     const record = buildRecord(input, input.id ?? this.newId(), at);
@@ -366,7 +287,7 @@ class LocalMemoryRepository implements MemoryRepository {
       });
     }
     return runMutation(this.options, dir, async () => {
-      await this.ensureV2(input.scope, dir);
+      await this.ensureStore(dir);
       if ((await this.options.docs.read(recordKey(dir, record.id))) !== null) {
         throw invalid(`标识 ${record.id} 已存在`);
       }
@@ -380,15 +301,14 @@ class LocalMemoryRepository implements MemoryRepository {
     scope: MemoryScope,
     id: string,
     input: MemoryUpdateInput,
-  ): Promise<MemoryRecordV2 | null> {
+  ): Promise<MemoryRecord | null> {
     const dir = resolveDir(this.options, scope);
-    const apply = (): Promise<MemoryRecordV2 | null> => this.applyUpdate(scope, id, input, dir);
+    const apply = (): Promise<MemoryRecord | null> => this.applyUpdate(scope, id, input, dir);
     if (dir === undefined) {
-      const transient = scope as 'session' | 'run';
-      return queueFor(this.ephemeral[transient], transient)(apply);
+      return queueFor(this.ephemeral[scope as 'session' | 'run'], scope)(apply);
     }
     return runMutation(this.options, dir, async () => {
-      await this.ensureV2(scope, dir);
+      await this.ensureStore(dir);
       return apply();
     });
   }
@@ -398,9 +318,9 @@ class LocalMemoryRepository implements MemoryRepository {
     id: string,
     input: MemoryUpdateInput,
     dir: DocKey | undefined,
-  ): Promise<MemoryRecordV2 | null> {
-    const current = (await this.list(scope)).find((record) => record.id === id);
-    if (current === undefined) {
+  ): Promise<MemoryRecord | null> {
+    const current = await this.get(scope, id);
+    if (current === null) {
       return null;
     }
     assertRevision(current, input.expectedRevision);
@@ -431,11 +351,10 @@ class LocalMemoryRepository implements MemoryRepository {
     const apply = (): Promise<boolean> =>
       this.applyRemove(scope, id, expectedRevision, workspaceId, dir, metadata);
     if (dir === undefined) {
-      const transient = scope as 'session' | 'run';
-      return queueFor(this.ephemeral[transient], transient)(apply);
+      return queueFor(this.ephemeral[scope as 'session' | 'run'], scope)(apply);
     }
     return runMutation(this.options, dir, async () => {
-      await this.ensureV2(scope, dir);
+      await this.ensureStore(dir);
       return apply();
     });
   }
@@ -448,12 +367,12 @@ class LocalMemoryRepository implements MemoryRepository {
     dir: DocKey | undefined,
     metadata: MemoryRemoveMetadata | undefined,
   ): Promise<boolean> {
-    const current = (await this.list(scope, workspaceId)).find((record) => record.id === id);
-    if (current === undefined) {
+    const current = await this.get(scope, id, workspaceId);
+    if (current === null) {
       return false;
     }
     assertRevision(current, expectedRevision);
-    const removed = {
+    const removed: MemoryRecord = {
       ...current,
       revision: current.revision + 1,
       updatedAt: this.now(),
@@ -478,23 +397,12 @@ class LocalMemoryRepository implements MemoryRepository {
     if (dir === undefined) {
       return [...(this.histories[scope as 'session' | 'run'].get(id) ?? [])];
     }
-    const manifest = await manifestOf(this.options.docs, dir);
-    if (manifest === null) {
-      const current = (await this.legacy.list(scope)).find((record) => record.id === id);
-      if (current === undefined) {
-        return [];
-      }
-      const record = normalizeLegacy(current);
-      return [{ operation: 'add', record, at: record.updatedAt }];
+    if ((await manifestOf(this.options.docs, dir)) === null) {
+      return [];
     }
-    const revisions =
-      manifest.generation === 'legacy-v2'
-        ? (await readLegacyV2Revisions(this.options.docs, dir, scope)).filter(
-            (revision) => revision.record.id === id,
-          )
-        : [...(await readCanonicalHistory(this.options.docs, dir, scope, id))];
+    const revisions = [...(await readCanonicalHistory(this.options.docs, dir, scope, id))];
     revisions.sort((a, b) => a.record.revision - b.record.revision);
-    const active = (await this.list(scope)).find((record) => record.id === id);
+    const active = await this.get(scope, id);
     const last = revisions.at(-1);
     const committedRevision =
       active?.revision ?? (last?.operation === 'remove' ? last.record.revision : 0);

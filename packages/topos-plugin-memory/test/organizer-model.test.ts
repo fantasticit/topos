@@ -12,7 +12,7 @@ const INPUT: MemoryOrganizerInput = {
     runId: 'r1',
     fromSeq: 4,
     toSeq: 7,
-    promptVersion: 'memory-organizer-v1',
+    promptVersion: 'memory-organizer/1',
   },
 };
 

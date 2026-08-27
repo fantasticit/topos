@@ -222,7 +222,7 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
     const proposals = createMemoryProposalRepository({
       docs: fixture.run.session.workspace.process.docs,
       repository,
-      dir: `${fixture.run.session.workspace.scope.paths.memory}/v2/proposals`,
+      dir: `${fixture.run.session.workspace.scope.paths.memory}/proposals`,
     });
     expect(await proposals.list()).toMatchObject([
       {

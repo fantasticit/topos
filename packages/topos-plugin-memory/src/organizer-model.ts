@@ -23,7 +23,7 @@ export const MEMORY_ORGANIZER_ASSETS_DIR = path.resolve(
 );
 export const MEMORY_ORGANIZER_PROMPT_FILE = path.join(
   MEMORY_ORGANIZER_ASSETS_DIR,
-  'memory-organizer-v1.md',
+  'memory-organizer.md',
 );
 
 function promptOf(instructions: string, input: MemoryOrganizerInput): string {

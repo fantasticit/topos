@@ -7,14 +7,14 @@ import {
   reciprocalRankFusion,
   type EmbeddingProvider,
 } from '@/recall';
-import type { MemoryRecordV2, MemoryRepository } from '@/types';
+import type { MemoryRecord, MemoryRepository } from '@/types';
 
 function record(
   id: string,
-  scope: MemoryRecordV2['scope'],
+  scope: MemoryRecord['scope'],
   text: string,
-  options: Partial<MemoryRecordV2> = {},
-): MemoryRecordV2 {
+  options: Partial<MemoryRecord> = {},
+): MemoryRecord {
   return {
     id,
     revision: 1,
@@ -29,7 +29,7 @@ function record(
   };
 }
 
-function repository(records: readonly MemoryRecordV2[]): MemoryRepository {
+function repository(records: readonly MemoryRecord[]): MemoryRepository {
   return {
     create: async () => {
       throw new Error('unused');

@@ -9,15 +9,15 @@ import {
 import { MEMORY_CONTEXT_EVENT, type MemoryContextEvent } from './events.js';
 import { memoryIdentityOf } from './identity.js';
 import type { MemoryProposalInput, MemoryProposalSource } from './proposals.js';
-import type { MemoryRecordV2, MemoryRepository } from './types.js';
+import type { MemoryRecord, MemoryRepository } from './types.js';
 
-export const MEMORY_ORGANIZER_PROMPT_VERSION = 'memory-organizer-v1';
+export const MEMORY_ORGANIZER_PROMPT_VERSION = 'memory-organizer/1';
 export const MEMORY_PROPOSAL_ASSIGNEE_KIND = 'topos.memory.proposal';
 
 export interface MemoryOrganizerInput {
   readonly userText: string;
   readonly assistantText: string;
-  readonly relatedMemories: readonly MemoryRecordV2[];
+  readonly relatedMemories: readonly MemoryRecord[];
   readonly source: MemoryProposalSource;
 }
 
@@ -98,7 +98,7 @@ async function evidenceOf(
 async function relatedMemories(
   repository: MemoryRepository,
   context: MemoryContextEvent | undefined,
-): Promise<readonly MemoryRecordV2[]> {
+): Promise<readonly MemoryRecord[]> {
   if (context === undefined) {
     return [];
   }

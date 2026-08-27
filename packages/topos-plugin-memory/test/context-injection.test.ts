@@ -13,7 +13,7 @@ import { registerModelVisibleEvent, type ExtensionEvent } from '@topos/core/exte
 
 import { MEMORY_CONTEXT_EVENT } from '@/events';
 import { attachMemoryContext } from '@/runtime';
-import type { MemoryRecordV2, MemoryRepository } from '@/types';
+import type { MemoryRecord, MemoryRepository } from '@/types';
 
 import { dropHome, makeHome } from './support/composition';
 
@@ -36,7 +36,7 @@ afterEach(async () => {
   await Promise.all(homes.splice(0).map((home) => dropHome(home)));
 });
 
-const MEMORY: MemoryRecordV2 = {
+const MEMORY: MemoryRecord = {
   id: 'deploy',
   revision: 1,
   scope: 'workspace',

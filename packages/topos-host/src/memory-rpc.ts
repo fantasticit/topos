@@ -11,7 +11,6 @@ import {
   type MemoryRecallPolicy,
   type MemoryProposalStatus,
   type MemoryRecord,
-  type MemoryRecordV2,
   type MemoryRepository,
   type MemoryScope,
   type PersistentMemoryScope,
@@ -124,20 +123,9 @@ async function proposalRepository(host: ToposHost, workspaceId: string | undefin
   return createMemoryProposalRepository({
     docs: host.process.docs,
     repository: await repositoryFor(host, target),
-    dir: `${workspace.scope.paths.memory}/v2/proposals`,
+    dir: `${workspace.scope.paths.memory}/proposals`,
     coordinator: createFileMemoryMutationCoordinator({ root: host.process.home }),
   });
-}
-
-function searchable(record: MemoryRecordV2): MemoryRecord {
-  return {
-    id: record.id,
-    scope: record.scope,
-    text: record.text,
-    tags: record.tags,
-    source: record.source === 'organizer' ? undefined : record.source,
-    at: record.updatedAt,
-  };
 }
 
 function asHostError(error: unknown): never {
@@ -164,7 +152,7 @@ async function updateMemory(
   repository: MemoryRepository,
   scope: MemoryScope,
   params: Record<string, unknown>,
-): Promise<MemoryRecordV2> {
+): Promise<MemoryRecord> {
   const id = requiredString(params, 'id');
   const current = (await repository.list(scope)).find((record) => record.id === id);
   if (current === undefined) {
@@ -173,9 +161,12 @@ async function updateMemory(
     });
   }
   const recall = recallOf(params);
+  const expectedRevision = positiveInteger(params, 'expectedRevision');
+  if (expectedRevision === undefined) {
+    throw new HostError('INVALID_PARAMS', 'expectedRevision 是必填项。', { rpcCode: -32602 });
+  }
   const updated = await repository.update(scope, id, {
-    // 旧客户端没有此字段时仍可保存；新客户端必须回传它以获得冲突保护。
-    expectedRevision: positiveInteger(params, 'expectedRevision') ?? current.revision,
+    expectedRevision,
     ...(params.text === undefined ? {} : { text: requiredString(params, 'text') }),
     ...(recall === undefined ? {} : { recall }),
     ...(params.tags === undefined ? {} : { tags: tagsOf(params.tags) ?? [] }),
@@ -226,11 +217,10 @@ export async function handleMemory(
     if (method === 'memory.search') {
       const query = requiredString(params, 'query');
       const records = await repository.list(scope, workspaceId);
-      const byId = new Map(records.map((record) => [record.id, record]));
-      return searchMemory(records.map(searchable), {
+      return searchMemory(records, {
         text: query,
         limit: positiveInteger(params, 'limit'),
-      }).hits.map((hit) => byId.get(hit.record.id));
+      }).hits.map((hit) => hit.record);
     }
     const id = requiredString(params, 'id');
     if (method === 'memory.remove') {

@@ -7,25 +7,20 @@ import {
   MemoryError,
   type MemoryExtensions,
   type MemoryProvenance,
-  type MemoryRecordV2,
+  type MemoryRecord,
   type MemoryRevision,
 } from './types.js';
 
-export const MEMORY_STORAGE_FORMAT_VERSION = 2;
-export const MEMORY_STORAGE_READER_VERSION = 2;
-export const MEMORY_RECORD_SCHEMA_VERSION = 2;
+/** 当前权威存储格式。版本用于将来拒绝误写，不代表并行实现。 */
+export const MEMORY_STORAGE_FORMAT_VERSION = 1;
+export const MEMORY_STORAGE_READER_VERSION = 1;
+export const MEMORY_RECORD_SCHEMA_VERSION = 1;
 
 export interface MemoryManifest {
   readonly formatVersion: number;
   readonly minReaderVersion: number;
   readonly recordSchemaVersion: number;
-  readonly generation: string;
-  readonly migratedAt: number;
-  readonly migration?: {
-    readonly source: 'v1-jsonl' | 'legacy-v2';
-    readonly count: number;
-    readonly digest: string;
-  };
+  readonly createdAt: number;
 }
 
 function corrupt(key: DocKey, reason: string, cause?: unknown): MemoryError {
@@ -84,38 +79,21 @@ function objectOf(value: unknown, field: string, key: DocKey): Readonly<Record<s
   return value as Readonly<Record<string, unknown>>;
 }
 
-function schemaVersionOf(value: Record<string, unknown>, key: DocKey): number {
-  const version = value.schemaVersion ?? 1;
+function assertSchemaVersion(value: Record<string, unknown>, key: DocKey): void {
+  const version = value.schemaVersion;
   if (!Number.isInteger(version) || (version as number) < 1) {
-    throw corrupt(key, '包含无效的 schemaVersion');
+    throw corrupt(key, '缺少有效的 schemaVersion');
   }
   if ((version as number) > MEMORY_RECORD_SCHEMA_VERSION) {
     throw unsupported(key, `要求记录读取版本 ${String(version)}`);
   }
-  return version as number;
-}
-
-const RECORD_MIGRATIONS: Readonly<
-  Record<number, (value: Record<string, unknown>) => Record<string, unknown>>
-> = {
-  1: (value) => ({ ...value, schemaVersion: 2, extensions: value.extensions ?? {} }),
-};
-
-function currentRecordObject(value: Record<string, unknown>, key: DocKey): Record<string, unknown> {
-  let current = value;
-  let version = schemaVersionOf(current, key);
-  while (version < MEMORY_RECORD_SCHEMA_VERSION) {
-    const migrate = RECORD_MIGRATIONS[version];
-    if (migrate === undefined) {
-      throw unsupported(key, `没有从记录版本 ${version} 开始的迁移路径`);
-    }
-    current = migrate(current);
-    version = schemaVersionOf(current, key);
+  if (version !== MEMORY_RECORD_SCHEMA_VERSION) {
+    throw unsupported(key, `使用记录格式 ${String(version)}`);
   }
-  return current;
 }
 
-function recordOf(value: Record<string, unknown>, key: DocKey): MemoryRecordV2 {
+function recordOf(value: Record<string, unknown>, key: DocKey): MemoryRecord {
+  assertSchemaVersion(value, key);
   const revision = requiredNumber(value.revision, 'revision', key);
   if (!Number.isInteger(revision) || revision < 1) {
     throw corrupt(key, '包含无效的 revision');
@@ -143,73 +121,60 @@ function recordOf(value: Record<string, unknown>, key: DocKey): MemoryRecordV2 {
   };
 }
 
-export function parseRecordDocument(raw: string, key: DocKey): MemoryRecordV2 {
-  return recordOf(currentRecordObject(readObject(raw, key), key), key);
+export function parseRecordDocument(raw: string, key: DocKey): MemoryRecord {
+  return recordOf(readObject(raw, key), key);
 }
 
 export function parseRevisionDocument(raw: string, key: DocKey): MemoryRevision {
-  const value = currentRecordObject(readObject(raw, key), key);
+  const value = readObject(raw, key);
+  assertSchemaVersion(value, key);
   const nested = objectOf(value.record, 'record', key);
   return {
     operation: enumOf(value.operation, ['add', 'update', 'remove'], 'operation', key),
-    record: recordOf(
-      {
-        ...nested,
-        schemaVersion: MEMORY_RECORD_SCHEMA_VERSION,
-        extensions: nested.extensions ?? {},
-      },
-      key,
-    ),
+    record: recordOf(nested as Record<string, unknown>, key),
     at: requiredNumber(value.at, 'at', key),
   };
 }
 
-export function recordDocument(record: MemoryRecordV2): string {
-  return json({
+function recordObject(record: MemoryRecord): Record<string, unknown> {
+  return {
     schemaVersion: MEMORY_RECORD_SCHEMA_VERSION,
     ...record,
     extensions: record.extensions ?? {},
-  });
+  };
+}
+
+export function recordDocument(record: MemoryRecord): string {
+  return json(recordObject(record));
 }
 
 export function revisionDocument(revision: MemoryRevision): string {
-  return json({ schemaVersion: MEMORY_RECORD_SCHEMA_VERSION, ...revision });
+  return json({
+    schemaVersion: MEMORY_RECORD_SCHEMA_VERSION,
+    ...revision,
+    record: recordObject(revision.record),
+  });
 }
 
 export function parseManifest(raw: string, key: DocKey): MemoryManifest {
   const value = readObject(raw, key);
-  if (value.version === 2 && value.formatVersion === undefined) {
-    return {
-      formatVersion: 2,
-      minReaderVersion: 1,
-      recordSchemaVersion: 1,
-      generation: 'legacy-v2',
-      migratedAt: typeof value.migratedAt === 'number' ? value.migratedAt : 0,
-    };
-  }
   const formatVersion = requiredNumber(value.formatVersion, 'formatVersion', key);
   const minReaderVersion = requiredNumber(value.minReaderVersion, 'minReaderVersion', key);
   const recordSchemaVersion = requiredNumber(value.recordSchemaVersion, 'recordSchemaVersion', key);
   if (minReaderVersion > MEMORY_STORAGE_READER_VERSION) {
-    throw unsupported(key, `要求读取版本 ${minReaderVersion}`);
+    throw unsupported(key, `要求读取版本 ${String(minReaderVersion)}`);
   }
   if (formatVersion !== MEMORY_STORAGE_FORMAT_VERSION) {
-    throw unsupported(key, `使用存储格式 ${formatVersion}`);
+    throw unsupported(key, `使用存储格式 ${String(formatVersion)}`);
   }
   if (recordSchemaVersion > MEMORY_RECORD_SCHEMA_VERSION) {
-    throw unsupported(key, `要求记录版本 ${recordSchemaVersion}`);
+    throw unsupported(key, `要求记录版本 ${String(recordSchemaVersion)}`);
   }
-  const migration =
-    value.migration === undefined
-      ? undefined
-      : (objectOf(value.migration, 'migration', key) as MemoryManifest['migration']);
   return {
     formatVersion,
     minReaderVersion,
     recordSchemaVersion,
-    generation: requiredString(value.generation, 'generation', key),
-    migratedAt: typeof value.migratedAt === 'number' ? value.migratedAt : 0,
-    ...(migration === undefined ? {} : { migration }),
+    createdAt: requiredNumber(value.createdAt, 'createdAt', key),
   };
 }
 

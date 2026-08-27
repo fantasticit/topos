@@ -38,7 +38,7 @@ function tools() {
   const proposals = createMemoryProposalRepository({
     docs,
     repository,
-    dir: 'workspaces/workspace-1/memory/v2/proposals',
+    dir: 'workspaces/workspace-1/memory/proposals',
   });
   return {
     proposals,
@@ -51,13 +51,13 @@ function tools() {
         runId: 'run-1',
         fromSeq: 10,
         toSeq: 12,
-        promptVersion: 'memory-tool-v1',
+        promptVersion: 'memory-tool/1',
       }),
     }),
   };
 }
 
-describe('V2 记忆工具面', () => {
+describe('记忆工具面', () => {
   it('检索结果按作用域与标识联合水合，跨作用域同标识不会串成同一条记录', async () => {
     const target = tools();
     await target.repository.create({

@@ -11,18 +11,17 @@ import {
   MemoryError,
   type MemoryRecallPolicy,
   type MemoryRecord,
-  type MemoryRecordV2,
   type MemoryRepository,
   type MemoryScope,
 } from './types.js';
 
-export const MEMORY_V2_TOOL_NAMES = [
+export const MEMORY_TOOL_NAMES = [
   'memory_write',
   'memory_search',
   'memory_update',
   'memory_remove',
 ] as const;
-export const MEMORY_TOOL_PROPOSAL_VERSION = 'memory-tool-v1';
+export const MEMORY_TOOL_PROPOSAL_VERSION = 'memory-tool/1';
 
 export interface MemoryRepositoryToolsOptions {
   readonly repository: MemoryRepository;
@@ -133,8 +132,8 @@ function revisionOf(input: unknown): number | undefined {
 async function findById(
   repository: MemoryRepository,
   id: string,
-): Promise<MemoryRecordV2 | undefined> {
-  const matches: MemoryRecordV2[] = [];
+): Promise<MemoryRecord | undefined> {
+  const matches: MemoryRecord[] = [];
   for (const scope of MEMORY_SCOPES) {
     const record = (await repository.list(scope)).find((item) => item.id === id);
     if (record !== undefined) {
@@ -148,17 +147,6 @@ async function findById(
     );
   }
   return matches[0];
-}
-
-function searchable(record: MemoryRecordV2): MemoryRecord {
-  return {
-    id: record.id,
-    scope: record.scope,
-    text: record.text,
-    tags: record.tags,
-    source: record.source === 'organizer' ? undefined : record.source,
-    at: record.updatedAt,
-  };
 }
 
 function writeTool(options: MemoryRepositoryToolsOptions): Tool {
@@ -222,7 +210,7 @@ function searchTool(options: MemoryRepositoryToolsOptions): Tool {
           await Promise.all(scopes.map((one) => options.repository.list(one)))
         ).flat();
         const byId = new Map(records.map((record) => [memoryIdentityOf(record), record]));
-        const result = searchMemory(records.map(searchable), {
+        const result = searchMemory(records, {
           text,
           limit: rawLimit as number | undefined,
         });
@@ -233,7 +221,7 @@ function searchTool(options: MemoryRepositoryToolsOptions): Tool {
           ok: true,
           output: result.hits
             .map((hit) => {
-              const record = byId.get(memoryIdentityOf(hit.record)) as MemoryRecordV2;
+              const record = byId.get(memoryIdentityOf(hit.record)) as MemoryRecord;
               return `- [${record.id}@${record.revision}] (${record.scope}/${record.recall}) ${record.text}`;
             })
             .join('\n'),
@@ -247,7 +235,7 @@ function searchTool(options: MemoryRepositoryToolsOptions): Tool {
 
 async function proposeUserOwned(
   options: MemoryRepositoryToolsOptions,
-  record: MemoryRecordV2,
+  record: MemoryRecord,
   expectedRevision: number,
   operation: 'update' | 'remove',
   input: unknown,
