@@ -47,13 +47,13 @@ export async function mcpCommand(command: McpArgs, deps: McpCommandDeps): Promis
       return EXIT_CODES.OK;
     }
     if (command.action === 'add' || command.action === 'update') {
-      return saveServer(runtime.docs, command, deps);
+      return await saveServer(runtime.docs, command, deps);
     }
     if (command.action === 'import') {
-      return importServers(runtime.docs, command, deps);
+      return await importServers(runtime.docs, command, deps);
     }
     if (command.action === 'test') {
-      return testServer(runtime, command.id, deps);
+      return await testServer(runtime, command.id, deps);
     }
     if (!('id' in command)) {
       throw new Error('MCP 命令未接线。');
@@ -63,7 +63,7 @@ export async function mcpCommand(command: McpArgs, deps: McpCommandDeps): Promis
     return EXIT_CODES.OK;
   } catch (error) {
     deps.io.err(error instanceof Error ? error.message : String(error));
-    return EXIT_CODES.USAGE;
+    return error instanceof McpUsageError ? EXIT_CODES.USAGE : EXIT_CODES.ERROR;
   } finally {
     runtime.dispose();
   }
@@ -77,7 +77,7 @@ async function saveServer(
   const current = await readMcpConfig(docs);
   const existing = current.servers.find((server) => server.id === command.server.id);
   if ((command.action === 'add') === (existing !== undefined)) {
-    throw new Error(
+    throw new McpUsageError(
       command.action === 'add'
         ? `服务器 ${command.server.id} 已存在；请使用 mcp update。`
         : `服务器 ${command.server.id} 不存在；请使用 mcp add。`,
@@ -117,8 +117,8 @@ async function updateSimple(
   command: Extract<McpArgs, { id: string }>,
 ): Promise<void> {
   await updateMcpConfig(docs, (config) => {
+    assertServer(config, command.id);
     if (command.action === 'remove') {
-      assertServer(config, command.id);
       return removeMcpServer(config, command.id);
     }
     if (command.action === 'enable' || command.action === 'disable') {
@@ -291,14 +291,14 @@ async function literalSecrets(
   }
   const lines = (await (deps.readStdin ?? readAllStdin)()).split(/\r?\n/);
   if (lines.length < slots.length) {
-    throw new Error('标准输入提供的秘密行数少于 --secret 数量。');
+    throw new McpUsageError('标准输入提供的秘密行数少于 --secret 数量。');
   }
   return Object.fromEntries(slots.map((slot, index) => [slot, lines[index] ?? '']));
 }
 
 function assertSecretSlot(slot: string): void {
   if (slot !== 'bearer' && !/^(env|header):[^:]+$/.test(slot)) {
-    throw new Error('--secret 只接受 bearer、env:NAME 或 header:NAME。');
+    throw new McpUsageError('--secret 只接受 bearer、env:NAME 或 header:NAME。');
   }
 }
 
@@ -312,7 +312,7 @@ function assertSecretOperations(spec: McpServerArgs): void {
   ]);
   const conflicts = spec.deleteSecretSlots.filter((slot) => replacements.has(slot));
   if (conflicts.length > 0) {
-    throw new Error(`同一秘密字段不能同时替换和删除：${conflicts.join('、')}。`);
+    throw new McpUsageError(`同一秘密字段不能同时替换和删除：${conflicts.join('、')}。`);
   }
 }
 
@@ -322,8 +322,10 @@ function assertServer(config: McpConfigDoc, id: string): McpServerConfig {
 }
 
 function fail(message: string): never {
-  throw new Error(message);
+  throw new McpUsageError(message);
 }
+
+class McpUsageError extends Error {}
 
 async function readAllStdin(): Promise<string> {
   let text = '';

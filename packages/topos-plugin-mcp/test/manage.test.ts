@@ -114,6 +114,23 @@ describe('MCP 服务器更新', () => {
     expect(next.servers[0]).toMatchObject({ enabled: false, toolApproval: 'trusted' });
   });
 
+  it('编辑服务器时保留原列表位置，删除不存在的服务器明确失败', () => {
+    const current = {
+      version: 1 as const,
+      servers: [httpServer('first', false), httpServer('target', false), httpServer('last', false)],
+    };
+
+    const next = upsertMcpServer(current, {
+      id: 'target',
+      name: '更新后的名称',
+      toolApproval: 'ask',
+      transport: 'streamable-http',
+    });
+
+    expect(next.servers.map((server) => server.id)).toEqual(['first', 'target', 'last']);
+    expect(() => removeMcpServer(current, 'missing')).toThrow();
+  });
+
   it('同一文档存储上的并发更新按序读取最新配置，不丢失先完成的安全状态', async () => {
     const docs = memoryDocs();
     await updateMcpConfig(docs, () => ({

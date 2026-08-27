@@ -13,7 +13,9 @@ import {
 } from '@topos/plugin-mcp';
 
 import { HostError } from './errors.js';
+import { capabilityEnabledSet } from './host-capabilities.js';
 import type { ToposHost } from './host.js';
+import { readDisabledCapabilities } from './capability-state.js';
 
 export const MCP_METHODS = Object.freeze([
   'mcp.list',
@@ -40,7 +42,13 @@ export async function handleMcp(
     );
   }
   if (method === 'mcp.remove') {
-    return mutate(host, (current) => removeMcpServer(current, idOf(params)));
+    const id = idOf(params);
+    return mutate(host, (current) => {
+      if (!current.servers.some((server) => server.id === id)) {
+        throw notFound(id);
+      }
+      return removeMcpServer(current, id);
+    });
   }
   if (method === 'mcp.set-enabled') {
     return mutate(host, (current) =>
@@ -51,9 +59,23 @@ export async function handleMcp(
     return importServers(host, params);
   }
   if (method === 'mcp.test') {
+    await assertMcpEnabled(host);
     return testServer(host, idOf(params));
   }
   throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
+}
+
+async function assertMcpEnabled(host: ToposHost): Promise<void> {
+  const enabled = capabilityEnabledSet({
+    env: host.env,
+    disabled: await readDisabledCapabilities(host.process.docs),
+  });
+  if (!enabled.has('mcp')) {
+    throw new HostError(
+      'CAPABILITY_DISABLED',
+      'MCP 能力当前已停用，无法测试连接。请先在「插件」页启用 MCP，再重新测试。',
+    );
+  }
 }
 
 async function mutate(

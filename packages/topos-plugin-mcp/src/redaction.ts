@@ -39,7 +39,7 @@ function redactValue(raw: unknown, redact: (value: string) => string): unknown {
   }
   return Object.fromEntries(
     Object.entries(raw as Record<string, unknown>).map(([key, value]) => [
-      redact(key),
+      key,
       redactValue(value, redact),
     ]),
   );
@@ -51,7 +51,7 @@ function secretValuesOf(
 ): string[] {
   if (server.transport === 'stdio') {
     return [
-      ...(server.args ?? []),
+      ...argumentSecretValues(server.args ?? []),
       ...Object.values(server.env ?? {}).flatMap((value) => resolvedSecret(value, environment)),
     ];
   }
@@ -62,18 +62,51 @@ function secretValuesOf(
   return [...urlSecretValues(server.url), ...credentials];
 }
 
+const SECRET_NAME = /(?:api[-_]?key|auth|credential|password|passwd|secret|token)/i;
+const MIN_INFERRED_SECRET_LENGTH = 8;
+
+/**
+ * `args` 本身不是秘密类型，不能把端口、文件名等每个值都拿去做全局替换。
+ * 这里只识别明确的凭据选项；控制面仍整段隐藏 args，因此不会把原值列出来。
+ */
+function argumentSecretValues(args: readonly string[]): string[] {
+  const secrets: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const current = args[index] ?? '';
+    const separator = current.indexOf('=');
+    if (separator > 0 && isSecretOption(current.slice(0, separator))) {
+      secrets.push(...inferredSecret(current.slice(separator + 1)));
+      continue;
+    }
+    if (isSecretOption(current)) {
+      secrets.push(...inferredSecret(args[index + 1] ?? ''));
+      index += 1;
+    }
+  }
+  return secrets;
+}
+
+function isSecretOption(value: string): boolean {
+  return value.startsWith('-') && SECRET_NAME.test(value);
+}
+
 function urlSecretValues(raw: string): string[] {
   try {
     const url = new URL(raw);
     return [
-      raw,
-      ...(url.username === '' ? [] : [decodeURIComponent(url.username)]),
-      ...(url.password === '' ? [] : [decodeURIComponent(url.password)]),
-      ...[...url.searchParams.values()],
+      ...inferredSecret(decodeURIComponent(url.username)),
+      ...inferredSecret(decodeURIComponent(url.password)),
+      ...[...url.searchParams.entries()].flatMap(([name, value]) =>
+        SECRET_NAME.test(name) ? inferredSecret(value) : [],
+      ),
     ];
   } catch {
-    return [raw];
+    return [];
   }
+}
+
+function inferredSecret(value: string): string[] {
+  return value.length >= MIN_INFERRED_SECRET_LENGTH ? [value] : [];
 }
 
 function resolvedSecret(

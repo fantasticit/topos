@@ -55,4 +55,35 @@ describe('MCP 秘密脱敏', () => {
     expect(createMcpRedactor(stdio, {}).text('stdio-secret')).toBe('[已遮罩]');
     expect(createMcpRedactor(http, {}).text('http-secret')).toBe('[已遮罩]');
   });
+
+  it('普通参数和查询值不污染工具输出，结构化内容的键保持原样', () => {
+    const stdio = {
+      id: 'local',
+      name: '本地服务',
+      enabled: false,
+      toolApproval: 'ask',
+      transport: 'stdio',
+      command: 'node',
+      args: ['server.mjs', '--port', '8080'],
+      env: { TOKEN: { source: 'literal', value: 'schema-secret' } },
+    } as const;
+    const http = {
+      id: 'remote',
+      name: '远端服务',
+      enabled: false,
+      toolApproval: 'ask',
+      transport: 'streamable-http',
+      url: 'https://127.0.0.1:8443/mcp?v=1&region=us',
+    } as const;
+
+    expect(createMcpRedactor(stdio, {}).text('port 8080 is ready')).toBe('port 8080 is ready');
+    expect(createMcpRedactor(http, {}).text('Found 1 issue in us-east-1; status 200')).toBe(
+      'Found 1 issue in us-east-1; status 200',
+    );
+    expect(
+      createMcpRedactor(stdio, {}).value({
+        properties: { 'schema-secret': { description: 'schema-secret' } },
+      }),
+    ).toEqual({ properties: { 'schema-secret': { description: '[已遮罩]' } } });
+  });
 });

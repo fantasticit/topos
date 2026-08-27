@@ -12,6 +12,11 @@ import {
 import { exposedToolName } from './tool-name.js';
 import type { McpConfigDoc, McpServerConfig, McpToolApproval } from './types.js';
 
+/** MCP 边界专用：完整保留对象根 JSON Schema 2020-12，不放宽内置工具的封闭类型。 */
+interface ExternalToolInputSchema extends ToolInputSchema {
+  readonly [keyword: string]: unknown;
+}
+
 export interface McpRuntimeDiagnostic {
   readonly serverId: string;
   readonly phase: 'connect' | 'discover' | 'collision';
@@ -283,7 +288,7 @@ function toolOf(
   };
 }
 
-function schemaOf(raw: unknown): ToolInputSchema {
+function schemaOf(raw: unknown): ExternalToolInputSchema {
   const schema = recordOf(raw);
   if (schema?.type !== 'object') {
     throw new Error('MCP 工具 inputSchema 的根必须是 object。');

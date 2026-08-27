@@ -1,10 +1,11 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runCli, type CliIo } from '@/cli.js';
+import { mcpCommand } from '@/commands/mcp.js';
 import { openProcess } from '@/commands/runtime.js';
 import { readMcpConfig } from '@topos/plugin-mcp';
 
@@ -101,5 +102,36 @@ describe('topos mcp', () => {
     } finally {
       runtime.dispose();
     }
+  });
+
+  it('导入文件读取或 JSON 解析失败按运行错误退出，不伪报为参数错误', async () => {
+    const target = await fixture();
+    const missing = path.join(target.homedir, 'missing.json');
+    const readFailure = await mcpCommand(
+      { kind: 'mcp', action: 'import', source: missing, replace: false },
+      {
+        io: target.io,
+        env: {},
+        homedir: target.homedir,
+      },
+    );
+    const invalid = path.join(target.homedir, 'invalid.json');
+    await writeFile(invalid, '{');
+    const parseFailure = await mcpCommand(
+      { kind: 'mcp', action: 'import', source: invalid, replace: false },
+      {
+        io: target.io,
+        env: {},
+        homedir: target.homedir,
+      },
+    );
+    const usageFailure = await mcpCommand(
+      { kind: 'mcp', action: 'remove', id: 'missing' },
+      { io: target.io, env: {}, homedir: target.homedir },
+    );
+
+    expect(readFailure).toBe(1);
+    expect(parseFailure).toBe(1);
+    expect(usageFailure).toBe(2);
   });
 });

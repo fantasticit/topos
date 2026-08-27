@@ -29,11 +29,17 @@ export function upsertMcpServer(config: McpConfigDoc, draft: McpServerDraft): Mc
         ? false
         : enabledAfterApprovalChange(existing, candidate.toolApproval),
   };
-  const servers = [...config.servers.filter((item) => item.id !== draft.id), server];
+  const servers =
+    existing === undefined
+      ? [...config.servers, server]
+      : config.servers.map((item) => (item.id === draft.id ? server : item));
   return validate({ version: 1, servers });
 }
 
 export function removeMcpServer(config: McpConfigDoc, id: string): McpConfigDoc {
+  if (!config.servers.some((server) => server.id === id)) {
+    throw new Error(`没有 id 为 ${id} 的 MCP 服务器。`);
+  }
   return { version: 1, servers: config.servers.filter((server) => server.id !== id) };
 }
 

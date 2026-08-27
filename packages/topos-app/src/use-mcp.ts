@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import type { HostBridge } from './host-bridge.js';
+import type { CapabilityRow } from './live-state.js';
 import {
   importMcp,
   loadMcp,
@@ -27,10 +28,14 @@ export interface McpPort {
   }>;
 }
 
-export function useMcp(bridge: HostBridge | undefined): McpPort | undefined {
+export function useMcp(
+  bridge: HostBridge | undefined,
+  capabilities: readonly CapabilityRow[],
+): McpPort | undefined {
+  const enabled = capabilities.some((capability) => capability.id === 'mcp' && capability.enabled);
   return useMemo(
     () =>
-      bridge === undefined
+      bridge === undefined || !enabled
         ? undefined
         : {
             load: () => loadMcp(bridge),
@@ -40,6 +45,6 @@ export function useMcp(bridge: HostBridge | undefined): McpPort | undefined {
             test: (id) => testMcp(bridge, id),
             import: (document, replace) => importMcp(bridge, document, replace),
           },
-    [bridge],
+    [bridge, enabled],
   );
 }

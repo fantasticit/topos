@@ -144,14 +144,15 @@ function checkedHttpUrl(raw: string, allowInsecure: boolean): URL {
   return url;
 }
 
-function boundedMcpFetch(origin: string, credentialed: boolean): typeof fetch {
+export function boundedMcpFetch(origin: string, credentialed: boolean): typeof fetch {
   return async (input, init) => {
     if (!credentialed) {
       return boundedMcpResponse(await fetch(input, init));
     }
+    const replayable = await replayableRequestInit(init);
     let next = requestUrl(input);
     for (let redirects = 0; redirects <= 5; redirects += 1) {
-      const response = await fetch(next, { ...init, redirect: 'manual' });
+      const response = await fetch(next, { ...replayable, redirect: 'manual' });
       const location = response.headers.get('location');
       if (response.status < 300 || response.status >= 400 || location === null) {
         return boundedMcpResponse(response);
@@ -165,6 +166,16 @@ function boundedMcpFetch(origin: string, credentialed: boolean): typeof fetch {
     }
     throw new Error('MCP HTTP 重定向次数超过上限。');
   };
+}
+
+async function replayableRequestInit(
+  init: RequestInit | undefined,
+): Promise<RequestInit | undefined> {
+  if (!(init?.body instanceof ReadableStream)) {
+    return init;
+  }
+  const buffered = await boundedMcpResponse(new Response(init.body)).arrayBuffer();
+  return { ...init, body: new Uint8Array(buffered) };
 }
 
 export function boundedMcpResponse(response: Response): Response {

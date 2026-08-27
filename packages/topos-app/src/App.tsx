@@ -271,7 +271,7 @@ export function App(props: AppProps) {
   const diagnostics = useDiagnostics(bridge, workspaceId, live.runs);
   // 长期记忆与诊断一样由设置页按需读取；用户级在没选工作区时仍然可见。
   const memory = useMemory(bridge, workspaceId);
-  const mcp = useMcp(bridge);
+  const mcp = useMcp(bridge, live.capabilities);
   /*
    * 「定时任务」那一屏。**只在用户真的打开它时才去问宿主**：`automation.list` 在任务
    * 文档被手工改坏时会抛错，而那时用户可能正在对话页——一个与他此刻做的事毫无关系的

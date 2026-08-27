@@ -148,10 +148,8 @@ export interface ToolResult {
   readonly attachments?: readonly ToolAttachmentRef[] | undefined;
 }
 
-/** 工具参数模式。形状按 JSON Schema 的子集，供模型客户端直接转成端点的工具声明。 */
+/** 内置工具参数模式。保持封闭，避免 `requred` 一类拼写错误静默通过类型检查。 */
 export interface ToolInputSchema {
-  /** 允许完整 JSON Schema 2020-12 关键字，例如 `$defs`、`allOf` 与 `unevaluatedProperties`。 */
-  readonly [keyword: string]: unknown;
   readonly type: 'object';
   readonly properties: Readonly<Record<string, unknown>>;
   readonly required?: readonly string[] | undefined;

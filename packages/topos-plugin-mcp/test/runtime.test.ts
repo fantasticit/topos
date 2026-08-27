@@ -67,8 +67,8 @@ describe('MCP 运行时', () => {
     );
 
     expect(runtime.tools.map((tool) => tool.name)).toEqual(['mcp__good__lookup']);
-    expect(runtime.tools[0]?.inputSchema.$defs).toEqual({
-      filter: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+    expect(runtime.tools[0]?.inputSchema).toMatchObject({
+      $defs: { filter: { anyOf: [{ type: 'string' }, { type: 'number' }] } },
     });
     expect(runtime.diagnostics.map((item) => item.serverId)).toEqual(['bad']);
     expect(runtime.diagnostics[0]?.message).toContain('[已遮罩]');

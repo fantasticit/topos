@@ -6,10 +6,11 @@ import {
 } from 'node:http';
 
 import { Server as McpServer, createMcpHandler } from '@modelcontextprotocol/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   MAX_MCP_TRANSPORT_RESPONSE_BYTES,
+  boundedMcpFetch,
   boundedMcpResponse,
   createSdkMcpClient,
 } from '@/sdk-client.js';
@@ -18,6 +19,7 @@ import type { McpHttpServerConfig } from '@/types.js';
 const closers: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await Promise.all(closers.splice(0).map((close) => close()));
 });
 
@@ -95,6 +97,33 @@ describe('官方 SDK Streamable HTTP 客户端', () => {
       ),
     );
     await expect(oversized.arrayBuffer()).rejects.toThrow('响应超过大小限制');
+  });
+
+  it('带凭据的同源重定向可重放流式请求体', async () => {
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+        bodies.push(await new Response(init?.body).text());
+        return bodies.length === 1
+          ? new Response(null, { status: 307, headers: { location: '/next' } })
+          : new Response('ok');
+      }),
+    );
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('payload'));
+        controller.close();
+      },
+    });
+
+    const response = await boundedMcpFetch('https://localhost', true)('https://localhost/start', {
+      method: 'POST',
+      body,
+    });
+
+    expect(await response.text()).toBe('ok');
+    expect(bodies).toEqual(['payload', 'payload']);
   });
 });
 

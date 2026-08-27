@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
+import { writeDisabledCapabilities } from '@/capability-state.js';
 import { readMcpConfig } from '@topos/plugin-mcp';
 
 import { withHost } from './support.js';
@@ -101,6 +102,22 @@ describe('MCP 控制面', () => {
       const cliList = await runCliProcess(home, ['mcp', 'list']);
       expect(cliList.stderr).toBe('');
       expect(cliList.stdout).toContain('"enabled": true');
+    });
+  });
+
+  it('能力块停用时拒绝连接测试，删除不存在的服务器返回明确错误', async () => {
+    await withHost(async (host) => {
+      await writeDisabledCapabilities(host.process.docs, new Set(['mcp']));
+
+      const tested = await rpc(host, 'mcp.test', { id: 'missing' });
+      expect('error' in tested ? tested.error.data : undefined).toEqual({
+        code: 'CAPABILITY_DISABLED',
+      });
+
+      const removed = await rpc(host, 'mcp.remove', { id: 'missing' });
+      expect('error' in removed ? removed.error.data : undefined).toEqual({
+        code: 'MCP_SERVER_NOT_FOUND',
+      });
     });
   });
 });
