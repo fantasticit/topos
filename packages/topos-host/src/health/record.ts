@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 /**
  * 心跳记录：**后台服务写在盘上的那一份自述**，以及它的编解码。
  *
@@ -128,4 +130,17 @@ export function parseHeartbeat(text: string): HeartbeatRecord | undefined {
     beatIntervalMs: candidate['beatIntervalMs'],
     scheduleIntervalMs: candidate['scheduleIntervalMs'],
   };
+}
+
+/**
+ * 心跳文件的落点。与端点记录（`daemon.json`）并列在数据根的根上，因为**读它的人不是
+ * 本进程**：`topos daemon status` 与桌面端的探针都得在只知道数据根的前提下找到它。
+ *
+ * **已知欠账**：它不在 `CRITICAL_DIRS` / `CRITICAL_FILES` 上，也就是说模型改得动它
+ * （与 `capabilities/disabled.json`、`locks/sessions/*.json` 同一个既有口子）。
+ * 改掉它换不到权限，但换得到一句假的状态——"后台服务运行正常"。堵它要动
+ * `@topos/core` 的那两份清单，不在本块范围里。
+ */
+export function daemonHeartbeatPath(home: string): string {
+  return path.join(home, 'daemon-health.json');
 }

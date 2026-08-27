@@ -55,6 +55,11 @@
  * 将来后台服务在了而表仍空 → 那才是"还没到第一次触发"。这个区别**用得着的时候
  * 自然是准的**，不需要现在猜。
  */
+import {
+  createAutomationDiagnostics,
+  type AutomationDiagnosticsPort,
+  type AutomationExportReceipt,
+} from './automation/export.js';
 import { evaluateSchedule, type ScheduleDecision } from './automation/schedule.js';
 import type { AutomationStore } from './automation/store.js';
 import type { AutomationRunRecord, AutomationTask } from './automation/types.js';
@@ -83,6 +88,15 @@ export const AUTOMATION_METHODS = [
   'automation.save',
   'automation.delete',
   'automation.runs',
+  /*
+   * **导出诊断信息那两条。**
+   *
+   * 它们与上面五条的分工：那五条是「用这些任务」，这两条是「把这些任务此刻的样子
+   * 原样交出去，好让人排障」。落点与揭示都归宿主（`automation/export.ts`），
+   * 界面一个路径都不碰——与 `workspace.upload` / `library.reveal` 同一条裁决。
+   */
+  'automation.export',
+  'automation.reveal-export',
 ] as const;
 
 /**
@@ -106,6 +120,12 @@ export interface AutomationRpcContext {
   readonly now: () => number;
   /** 后台服务探针。**缺席是今天的正常形态**（见 `automation/wiring.ts`）。 */
   readonly scheduler?: AutomationSchedulerProbe | undefined;
+  /**
+   * 导出诊断信息那一对。**缺省一个都不接**，与 `preview.seam` 同一个路子：
+   * 不接的结果是一句说得清的降级，而不是一个含糊的失败。命令行那个组合根今天就不接
+   * ——那个进程里没有「设置 → 诊断」这一页。
+   */
+  readonly diagnostics?: AutomationDiagnosticsPort | undefined;
 }
 
 interface WithScheduler {
@@ -120,7 +140,9 @@ export type AutomationResultBody =
   | { readonly tasks: readonly AutomationTaskRow[] }
   | { readonly task: AutomationTaskRow }
   | { readonly taskId: string; readonly deleted: boolean }
-  | { readonly taskId: string; readonly runs: readonly AutomationRunRecord[] };
+  | { readonly taskId: string; readonly runs: readonly AutomationRunRecord[] }
+  | AutomationExportReceipt
+  | { readonly path: string };
 
 /** 线上那一整条。`scheduler` 是**每一条都有**的那一格。 */
 export type AutomationResult = WithScheduler & AutomationResultBody;
@@ -224,7 +246,27 @@ const HANDLERS: Record<
     const taskId = requiredString(params, 'taskId');
     return { taskId, runs: await ctx.store.listRuns(taskId) };
   },
+  'automation.export': async (ctx) => diagnosticsOf(ctx).export(),
+  'automation.reveal-export': async (ctx) => diagnosticsOf(ctx).reveal(),
 };
+
+/**
+ * 导出那一对的提供方，**没有就说清楚为什么没有**。
+ *
+ * 这一档今天只有命令行会走到（桌面宿主装着它）。措辞里不指任何界面位置：那个进程里
+ * 根本没有「设置 → 诊断」这一页，指过去等于指向一个不存在的东西。
+ */
+function diagnosticsOf(ctx: AutomationRpcContext): AutomationDiagnosticsPort {
+  if (ctx.diagnostics === undefined) {
+    throw new HostError(
+      'AUTOMATION_DIAGNOSTICS_UNAVAILABLE',
+      '当前运行环境不提供定时任务的诊断信息导出。' +
+        '该功能由桌面客户端提供，请在桌面客户端的「设置 → 诊断」中导出。',
+      { rpcCode: -32601 },
+    );
+  }
+  return ctx.diagnostics;
+}
 
 /**
  * 跑一条 `automation.*`。**回执一律带上 `scheduler`**（理由见文件头第三节）。
@@ -255,6 +297,9 @@ export function handleAutomation(
     {
       store: automationStoreFor(host),
       now: Date.now,
+      // **桌面与命令行都从这里装**：宿主手上有数据根、有用户、有探针，而这三样
+      // 正是那份包要写的东西。控制面自己仍然一个字节的文件系统都不认识。
+      diagnostics: createAutomationDiagnostics(host),
       ...(probe === undefined ? {} : { scheduler: probe }),
     },
     method,

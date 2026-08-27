@@ -5,6 +5,8 @@ import { CircleCheck, CircleHelp, CircleX, RefreshCw } from 'lucide-react';
 import { VERDICT_LABELS, doctorVerdict, sandboxBelowRequirement } from '@topos/doctor';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 
+import { AutomationExportSection } from './AutomationExportSection.js';
+import type { AutomationExportView } from './automation-view.js';
 import { failureGroupsOf } from './failure-groups.js';
 import { FailureGroupList } from './FailureGroupList.js';
 import type { DoctorReport } from './observability-commands.js';
@@ -18,7 +20,7 @@ import styles from './diagnostics-center.module.css';
 /**
  * 设置里的**诊断**那一格（`topos-observability` §10）。
  *
- * 四段，各回答一个不同的问题：
+ * 五段，各回答一个不同的问题：
  *
  *  1. **这台机器现在行不行**——三项探测（`doctor.check`）。探测只此一份，住在
  *     `@topos/doctor/node`；这里只把结果摆出来，一个字的判断都不重算。
@@ -26,6 +28,9 @@ import styles from './diagnostics-center.module.css';
  *     判定与措辞都来自 `@topos/doctor`，**只有按平台分叉的那段沙箱说明**由宿主
  *     带过来（webview 里拿不到平台）。
  *  3. **那一次到底干了什么**——点进去 `run.inspect`。
+ *  5. **定时任务为什么没按预期跑**——把它们此刻在盘上的样子导成一份文件，让用户
+ *     发得出来（`AutomationExportSection`）。与前四段的区别是**它不在屏幕上作判断**：
+ *     那份包是给人读的，而读它的人不在这台机器前。
  *  4. **这条对话从头到尾干了什么**——挑一条会话，`session.replay` 把它摊成每一次运行
  *     （`ReplayCenter`）。与第 3 段的区别是**主分组**：那一段按 `runId` 取一次，
  *     这一段把整条对话铺开——用户挑的是"哪次对话"，不是一个他从没见过的运行标识。
@@ -54,6 +59,10 @@ export function DiagnosticsCenter(props: {
   sessions?: readonly ReplaySessionRef[] | undefined;
   /** 把一条会话摊成它的每一次运行。**不给就不摆第四段**。 */
   onReplay?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
+  /** 导出定时任务的诊断信息。**不给就不摆第五段**，与上一条同规矩。 */
+  onExportAutomation?: (() => Promise<AutomationExportView>) | undefined;
+  /** 打开那份文件所在的位置。不给即只摆路径，不摆那颗钮。 */
+  onRevealAutomationExport?: (() => Promise<void>) | undefined;
 }) {
   const { onCheck, onInspect } = props;
   /*
@@ -230,6 +239,21 @@ export function DiagnosticsCenter(props: {
             sandboxRemedy={sandboxRemedy}
           />
         </section>
+      )}
+      {/*
+       * 第五段：**把定时任务此刻在盘上的样子导出去**。
+       *
+       * 它与上面四段的分工不同——那四段都在这台机器上作判断并把结论画出来，而这一段
+       * 产出的是一份**给别处的人读**的文件。定时任务的故障往往出在"盘上那份文档到底
+       * 是哪一版"，而那件事截图截不出来。
+       */}
+      {props.onExportAutomation === undefined ? null : (
+        <AutomationExportSection
+          onExport={props.onExportAutomation}
+          {...(props.onRevealAutomationExport === undefined
+            ? {}
+            : { onReveal: props.onRevealAutomationExport })}
+        />
       )}
     </div>
   );

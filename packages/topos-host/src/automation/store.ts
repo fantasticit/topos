@@ -63,10 +63,15 @@ export {
 
 export interface AutomationStoreOptions {
   /**
-   * 任务定义的落点。**只要四件事**：读、写、删、按前缀枚举。
+   * 任务定义的落点。**只要五件事**：读、写、删、按前缀枚举，外加一个**可选的** `stat`。
    * 不收整个 `DocStore` 是因为多出来的每一个方法都会变成将来换实现时的额外负担。
+   *
+   * `stat` 在 `DocStore` 上本来就是可选的（本地盘一次 `stat` 就有答案，别的后端未必
+   * 答得出写入时刻），只有导出诊断信息用得着它：**任务文档是原子写**，每次保存都换一份
+   * 新的 inode，于是那个时刻就等于"最后一次保存是什么时候"——而那正是「我改的那一下
+   * 到底存进去没有」这类报障唯一说得清的证据。答不出就那一格缺席，不编一个出来。
    */
-  readonly docs: Pick<DocStore, 'read' | 'write' | 'delete' | 'list'>;
+  readonly docs: Pick<DocStore, 'read' | 'write' | 'delete' | 'list' | 'stat'>;
   /**
    * 运行记录的落点。**由组合根造好传进来**——本模块不具体化任何接缝
    * （根是 `<home>/users/<uid>/automation/runs`，见 `automationRunsDirSegments`）。
@@ -113,9 +118,38 @@ export interface AutomationTaskScan {
   readonly failures: readonly AutomationTaskFailure[];
 }
 
+/**
+ * 一份任务文档**原样的样子**：盘上那串字节，加上它最后一次被写下的时刻。
+ *
+ * 与 {@link AutomationTaskScan} 的分工是「事实 vs 结论」：那一份交的是解析出来的
+ * 任务对象（调度要拿它去判），这一份交的是**没有经过任何解释的原文**——导出诊断信息
+ * 时要的正是它，因为「解析层有没有改写过什么」这个问题，解析后的对象天然答不了。
+ *
+ * `parseError` 与 `raw` **不互斥**：一份读得回字节、解析不了的文档两样都有，
+ * 而它恰恰是排障时最要紧的那一种。
+ */
+export interface AutomationRawTask {
+  readonly taskId: string;
+  /** 它在盘上的位置（`DocKey`）。 */
+  readonly key: DocKey;
+  /** 原文。读不回来（枚举之后被删了）时缺席。 */
+  readonly raw?: string;
+  /** 解析不了时那条错的措辞。解析得了就缺席。 */
+  readonly parseError?: string;
+  /** 最后一次写下它的时刻。存储后端答不出来时缺席，**不拿 0 顶上**。 */
+  readonly savedAtEpochMs?: number;
+}
+
 export interface AutomationStore {
   /** 逐条读一遍，坏的那些单独交出来（见 {@link AutomationTaskScan}）。 */
   scanTasks(): Promise<AutomationTaskScan>;
+  /**
+   * 逐条读**原样的字节**（见 {@link AutomationRawTask}）。
+   *
+   * **一条都不因为解析失败而丢**：这个方法的调用方是导出诊断信息那一条路，
+   * 而坏掉的那份文档正是它最想带走的东西。
+   */
+  scanRawTasks(): Promise<readonly AutomationRawTask[]>;
   /** 全部任务。**有一份读不回来就整份失败**，与 `scanTasks` 的分工见那边。 */
   listTasks(): Promise<readonly AutomationTask[]>;
   /** 不存在返回 `null`——「没有」是正常状态，不是异常（与 `DocStore.read` 同构）。 */
@@ -142,10 +176,49 @@ export interface AutomationStore {
   hasRun(taskId: string, windowKey: string): Promise<boolean>;
 }
 
+/**
+ * 这份文档最后一次被写下的时刻，答不出就是一个**空对象**（那一格因此整个缺席）。
+ *
+ * `stat` 是 `DocStore` 上的可选能力；它自己抛（权限、IO）时也走缺席那一档——
+ * 导出诊断信息不该因为一个附加字段读不到而整份失败。
+ */
+async function savedAtOf(
+  docs: AutomationStoreOptions['docs'],
+  key: DocKey,
+): Promise<{ savedAtEpochMs?: number }> {
+  try {
+    const info = await docs.stat?.(key);
+    return info === undefined ? {} : { savedAtEpochMs: info.createdAt };
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * 这份原文解析得了吗；解析得了就是一个**空对象**。
+ *
+ * 措辞原样取自那条错——它带着文件位置与"请修正该文件后重试"，而那是读这份包的人
+ * 唯一照得着修的东西。
+ */
+function parseErrorOf(
+  key: DocKey,
+  taskId: string,
+  raw: string,
+  defaultTimeZone: string,
+): { parseError?: string } {
+  try {
+    assertId(taskId, corruptTask(key, taskId));
+    parseTask(key, taskId, raw, defaultTimeZone);
+    return {};
+  } catch (error: unknown) {
+    return { parseError: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 /** 任务定义那一面（`DocStore`）。 */
 type TaskFacet = Pick<
   AutomationStore,
-  'scanTasks' | 'listTasks' | 'readTask' | 'writeTask' | 'deleteTask'
+  'scanTasks' | 'scanRawTasks' | 'listTasks' | 'readTask' | 'writeTask' | 'deleteTask'
 >;
 
 function createTaskFacet(
@@ -182,8 +255,39 @@ function createTaskFacet(
     return { tasks, failures };
   };
 
+  /**
+   * 逐条读原样的字节。**与 `scanTasks` 共用同一条枚举规矩**（不叫 `.json` 的邻居
+   * 不是任务），但**任何一条都不因为解析失败而丢**——它的调用方要的正是坏掉的那一份。
+   *
+   * `stat` 是可选能力：答不出、或者读它出岔子，那一格就缺席。为一个说不出的时刻
+   * 编一个值，会让"这份文档到底什么时候被改的"这个问题得到一个自信的错误答案。
+   */
+  const scanRawTasks = async (): Promise<readonly AutomationRawTask[]> => {
+    const rows: AutomationRawTask[] = [];
+    for (const key of await docs.list(prefix)) {
+      if (!key.endsWith(AUTOMATION_TASK_SUFFIX)) {
+        continue;
+      }
+      const taskId = taskIdOf(key);
+      const raw = await docs.read(key);
+      if (raw === null) {
+        // 枚举之后、读取之前被删掉：这是"这里没有文档"，不是损坏，也就没什么可带走的。
+        continue;
+      }
+      rows.push({
+        taskId,
+        key,
+        raw,
+        ...(await savedAtOf(docs, key)),
+        ...parseErrorOf(key, taskId, raw, defaultTimeZone),
+      });
+    }
+    return rows;
+  };
+
   return {
     scanTasks,
+    scanRawTasks,
 
     async listTasks(): Promise<readonly AutomationTask[]> {
       const scan = await scanTasks();
