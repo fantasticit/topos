@@ -320,10 +320,20 @@ function memberExecutor(
         );
         return;
       }
+      /*
+       * **只读的成员也要交得出产出。** 交付与草稿两个落点由装配点算成绝对路径交下来，
+       * 成员据此拿到 `extraWritableRoots`；理由整段写在
+       * `MemberStarterOptions.deliverableRoots` 上。
+       *
+       * 不给就一个根都不开——那时成员手里那两件交付工具是**调用了必然失败**的工具，
+       * 而那正是这条接线最不该造出来的东西。
+       */
+      const deliverableRoots = teamConfigOf(config)?.deliverableRoots;
       const started = await createMemberStarter(input.run, config, {
         members: input.members,
         inheritedTools,
         experts,
+        ...(deliverableRoots === undefined ? {} : { deliverableRoots }),
       })(item, { emit: input.emit });
       void started.done.then(async (settled) => {
         /*

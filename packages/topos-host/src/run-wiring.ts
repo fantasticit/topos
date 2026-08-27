@@ -18,6 +18,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
+import path from 'node:path';
 
 import {
   expertDefinitionsOf,
@@ -44,6 +45,8 @@ import {
 } from '@topos/plugin-app-theme';
 import {
   ARTIFACT_CONFIG_KEY,
+  DEFAULT_DRAFTS_DIRNAME,
+  DEFAULT_OUTPUT_DIRNAME,
   artifactPromptFlags,
   artifactToolExtension,
 } from '@topos/plugin-artifact';
@@ -657,6 +660,12 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
             // 而父代理拿回的会是一份没做完却看着像结论的东西。
             maxTurns: DEFAULT_TURN_BUDGET,
+            /*
+             * **只读的子代理也要交得出产出**，与团队成员那一侧同一条裁决
+             * （整段理由在 `ChildSessionStarterOptions.deliverableRoots` 上）。
+             * 目录名与下面 `teamRuntimeOf` 那一份**同源**，理由见那里。
+             */
+            deliverableRoots: deliverableRootsOf(input.workspace.scope.root),
           },
         }
       : {}),
@@ -1049,5 +1058,28 @@ async function teamRuntimeOf(
     experts,
     // 在飞成员名册的**池子**：成员的中止信号由它给，不由本次运行给。
     members: host.members,
+    /*
+     * **只读的成员也要交得出产出**（整段理由在 `MemberStarterOptions.deliverableRoots` 上）。
+     * 与子代理那一侧共用 {@link deliverableRootsOf}——各写一遍的那天，两种派生运行会
+     * 拿到不同的落点，而不一致没有任何一处会报错。
+     */
+    deliverableRoots: deliverableRootsOf(input.workspace.scope.root),
   };
+}
+
+/**
+ * 只读的成员 / 子代理**也写得进去**的那两个落点，绝对路径。
+ *
+ * 算得出它的只有组合根：目录名是产物那一块的部署约定，工作区根是会话的事实，而两种
+ * 派生运行的配置那一侧（纯函数）两样都拿不到。
+ *
+ * **与 `[ARTIFACT_CONFIG_KEY]: {}` 是同一个约定的两半**——空配置即取插件自己的缺省
+ * 目录名，所以这里用的也是那两个缺省常量。哪天要改交付目录，两处必须一起改；
+ * 只改一处的后果是派出去的那些手里的交付工具指着一个它们写不进去的落点。
+ */
+function deliverableRootsOf(workspaceRoot: string): readonly string[] {
+  return [
+    path.join(workspaceRoot, DEFAULT_OUTPUT_DIRNAME),
+    path.join(workspaceRoot, DEFAULT_DRAFTS_DIRNAME),
+  ];
 }

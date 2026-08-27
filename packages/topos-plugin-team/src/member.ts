@@ -160,6 +160,38 @@ export interface MemberStarterOptions {
    * 而它的现象是**那条项停在进行中**，界面上什么都不说。
    */
   readonly experts: ExpertSource;
+  /**
+   * **成员即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   *
+   * ## 为什么必须有这个口子
+   *
+   * 实测事故：一队人做调研，两位成员的产出被截断、工作项落 `failed`。根因不只是模型的
+   * 输出上限——**成员手里根本没有产出的通道**。它的工具面是只读那一套加黑板读写，
+   * 而 `writable` 缺省为假、沙箱是 `read-only`。于是一份长报告只有一条路能回来：
+   * 塞进模型的输出（写黑板、或由 `lastAssistantText` 取最后一段），而两处都受单次输出
+   * 上限管，长产出必然在半路断掉。
+   *
+   * ## 为什么不是把成员改成可写
+   *
+   * `expert-package-defaults.ts` 那条裁决不该动：默认给写入的失败**看不见**——多改掉的
+   * 文件不会有任何提示，而那份配置来自一个第三方包。而「只读」的本意是**不许改别人的
+   * 东西**，不是**不许产出**。交付与它正交：落点由运行时决定（模型碰不到路径）、名字过
+   * 两道闸、内容进的是内容寻址的资料库。
+   *
+   * 因此走 `extraWritableRoots`——`exec/sandbox.ts` 的 `writableRootsFor` 明写「两种模式
+   * 都再加上策略**显式列名**的额外可写根」，`read-only` 也不例外。这正是那个机制存在的
+   * 理由，不是给沙箱开后门。
+   *
+   * ## 为什么由组合根给
+   *
+   * 交付目录叫什么是 `@topos/plugin-artifact` 的部署约定，而它的**绝对路径**要工作区根
+   * 才算得出来——两样都不是本包认识的东西（`memberAgentConfig` 是纯函数，拿不到会话）。
+   * 知道这两件事的只有组合根。
+   *
+   * **不给就一个根都不开**（fail-closed）：缺省给交付目录的实现，会在任何一个忘了接线的
+   * 宿主上悄悄放开一个可写根。
+   */
+  readonly deliverableRoots?: readonly string[] | undefined;
 }
 
 /**
@@ -281,6 +313,17 @@ export function memberAgentConfig(
      * 一律不继承**（子代理那边是同一个洞，`childAgentConfig` 一并堵了）。
      */
     runtimeWritableRoots: undefined,
+    /*
+     * **额外可写根整个换掉，不继承团长那一份。**
+     *
+     * 与上面 `runtimeWritableRoots` 同源的一条：`...base` 会把团长的那一份原样带下来，
+     * 而它是为**用户直接在对话的那个 agent** 开的，与成员无关。成员拿到的只能是这次
+     * 显式交给它的那些——交付与草稿两个落点（见 `deliverableRoots`）。
+     *
+     * 没给就是 `undefined` 而不是空表：`resolveSandboxPolicy` 对空表与不声明的处置不同
+     * （"空数组读起来像「声明过、只是空的」"），而这里要说的确实是"这一次没有额外的根"。
+     */
+    extraWritableRoots: options.deliverableRoots,
     /*
      * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
      *

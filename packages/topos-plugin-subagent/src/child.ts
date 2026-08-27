@@ -94,6 +94,22 @@ export interface ChildSessionStarterOptions {
    * （`expertDefinitionsOf`）。
    */
   readonly definitions?: ReadonlyMap<ExpertName, AgentDefinition> | undefined;
+  /**
+   * **子代理即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   *
+   * 与团队成员那一侧同一条裁决（`@topos/plugin-team` 的
+   * `MemberStarterOptions.deliverableRoots` 上写着整段理由）：专家缺省 `read-only` 是对的、
+   * 不该动；但「只读」的本意是**不许改别人的东西**，不是**不许产出**。一个交不出产出的
+   * 子代理，长报告只有一条路能回来——塞进模型的输出，而那受单次输出上限管，长产出必然
+   * 在半路断掉。
+   *
+   * 走 `extraWritableRoots`：`writableRootsFor` 明写「两种模式都再加上策略**显式列名**的
+   * 额外可写根」，`read-only` 也不例外。
+   *
+   * **由组合根给**：绝对路径要工作区根才算得出来，而目录名是产物那一块的部署约定——
+   * 两样都不是本包认识的东西。**不给就一个根都不开。**
+   */
+  readonly deliverableRoots?: readonly string[] | undefined;
 }
 
 /**
@@ -241,6 +257,14 @@ export function childAgentConfig(
      * 对话的那个 agent"，派生出去的运行一律不继承**（成员那边是同一个洞，一并堵了）。
      */
     runtimeWritableRoots: undefined,
+    /*
+     * **额外可写根整个换掉，不继承父代理那一份。**
+     *
+     * 与上面那条同源：`...base` 会把父代理的那一份原样带下来，而它是为**用户直接在对话
+     * 的那个 agent** 开的。子代理拿到的只能是这次显式交给它的那些——交付与草稿两个落点
+     * （见 `deliverableRoots`）。
+     */
+    extraWritableRoots: options.deliverableRoots,
     /*
      * **在飞成员名册不必在这里清。**
      *

@@ -160,6 +160,17 @@ export interface TeamRuntimeConfig {
    * 还要等这次派出去的成员都落终态。不给即整块不装，行为与从前一字不差。
    */
   readonly members?: MemberRegistryPool | undefined;
+  /**
+   * **成员即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   *
+   * 由装配点给，理由与 `experts` 那一条同源：交付目录叫什么是产物那一块的部署约定，
+   * 而它的**绝对路径**要工作区根才算得出来——两样都不是本包认识的东西。
+   *
+   * 完整的来龙去脉（为什么只读的成员也必须交得出产出、为什么不把它改成
+   * `workspace-write`）写在 `MemberStarterOptions.deliverableRoots` 上。
+   * **不给就一个根都不开。**
+   */
+  readonly deliverableRoots?: readonly string[] | undefined;
 }
 
 /** 「能不能召集和组建」那份配置。 */

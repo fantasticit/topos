@@ -184,6 +184,45 @@ describe('随仓预制的专家团（新格式：清单 + agents/*.md，没有 T
     expect(systemTextOf(outcome.requests[0] as TransportRequest)).toContain(CHARTER_LINE);
   });
 
+  /**
+   * **成员手里得有产出的通道。**
+   *
+   * 实测事故：一队人做调研，两位成员的产出被截断、工作项落 `failed`。根因是成员的工具面
+   * 只有只读那一套加黑板读写——一份长报告只有一条路能回来，就是塞进模型的输出，
+   * 而那受单次输出上限管，长产出必然在半路断掉。
+   *
+   * 这条守的是那次修复的**整条接线**，它跨三个包，断在任何一处的现象都一样
+   * （成员说"我没有这个工具"，或者调用了却写不进去）：
+   *
+   *  1. `EXPERT_PACKAGE_DEFAULTS.optionalTools` 里有交付工具；
+   *  2. `resolveExpertConfig` 把可选那一栏并进 `toolNames`；
+   *  3. `memberAgentConfig` 的白名单裁剪没把它裁掉。
+   *
+   * **认成员那一轮靠"工具表里没有 `team_start`"**：管理面三件套对成员是禁的
+   * （`memberAgentConfig` 的 `banned`），而团长有。按请求序号数第几次是脆的——
+   * 团长的轮数一改这条就废了。
+   */
+  it('成员手里有交付工具，而写工作区的那两件仍然没有', async () => {
+    const outcome = await runWithTeam();
+
+    const memberRequest = outcome.requests.find((request) => {
+      const names = (request.tools ?? []).map((tool) => tool.name);
+      return names.length > 0 && !names.includes('team_start');
+    });
+
+    expect(memberRequest).toBeDefined();
+    const memberTools = (memberRequest?.tools ?? []).map((tool) => tool.name);
+    // 对照：这确实是一份**被裁过**的工具面，不是团长那份全套。
+    expect(memberTools).toContain('blackboard_write');
+    expect(memberTools).toContain('artifact_publish');
+    /*
+     * **反向的那一条同样要断**：这次放开的是"交得出产出"，不是"能改工作区里已有的
+     * 东西"。少了它，一次"顺手把成员的工具面换成全套"的改动照样全绿。
+     */
+    expect(memberTools).not.toContain('Write');
+    expect(memberTools).not.toContain('Edit');
+  });
+
   it('清单点名的成员真的派得出去，那条工作项走到了终态', async () => {
     const outcome = await runWithTeam();
 
