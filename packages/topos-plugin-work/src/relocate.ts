@@ -97,6 +97,23 @@ export function parentProblem(
 }
 
 /**
+ * 这次更新之后，这一项挂在谁下面。
+ *
+ * 三态在这里落地：`undefined` = 不动层级（沿用旧值），`null` = 挪回根层，标识 = 挪过去。
+ * **导出**是因为 `tree.ts` 那一侧的闸门也要拿它去问"新层里现在有谁"——各算一遍的话，
+ * 两处对"挪到哪儿"给出不同答案，而那正是本模块要消灭的那种缝。
+ */
+export function nextParentIdOf(
+  current: WorkItem,
+  op: Extract<WorkOperation, { kind: 'update' }>,
+): WorkId | undefined {
+  if (op.parentId === undefined) {
+    return current.parentId;
+  }
+  return op.parentId === null ? undefined : op.parentId;
+}
+
+/**
  * 一次更新里**改层级**那一半要过的闸。两件事，各自独立：
  *
  *  - **挪到别处**（`op.parentId` 给了值）：结构合法性走 {@link parentProblem}——与建项
@@ -105,11 +122,24 @@ export function parentProblem(
  *  - **关掉这一层的并行**（`parallelChildren` 从真改成假）：那一层此刻有两项以上在跑
  *    的话，落地即矛盾。**只在真的关掉时判**：从假到假、或压根没给这个键，都不是一次
  *    收紧决定，判了只会让一次改标题的更新被莫名其妙地拒掉。
+ *
+ * ## `nextStatus` 为什么必须传进来
+ *
+ * 独立评审实测出来的洞：这里此前拿的是 `{ ...current, parentId }`——**状态是旧的**。
+ * 于是一次 `{ parentId, status: 'in_progress' }` 的组合调用里，`relocateProblem` 看到
+ * `pending` 当场放行；而随后 `tree.ts` 那一侧的 `entryProblem` 拿的又是**旧 `parentId`**，
+ * 判的是它正要离开的那一层。两道闸各看半个事实，落地就是同层两个 `in_progress`
+ * ——**而这恰恰是 `relocateProblem` 存在的唯一理由**。
+ *
+ * 这道闸判的是「落地之后这一层会不会有两个在跑」，所以要的是**新**状态。它与
+ * `entryProblem` 要的那一份**不同**（那边的审批必须按旧值判），两份事实各有各的对，
+ * 合成一份就必然有一边是错的。
  */
 export function relocationProblem(
   index: Index,
   current: WorkItem,
   op: Extract<WorkOperation, { kind: 'update' }>,
+  nextStatus: WorkItem['status'],
 ): WorkApplyResult | undefined {
   if (op.parallelChildren === false && current.parallelChildren === true) {
     const closing = closeParallelProblem(index, current);
@@ -122,7 +152,7 @@ export function relocationProblem(
   if (op.parentId === undefined) {
     return undefined;
   }
-  const parentId = op.parentId === null ? undefined : op.parentId;
-  const moved: WorkItem = { ...current, parentId };
+  const parentId = nextParentIdOf(current, op);
+  const moved: WorkItem = { ...current, parentId, status: nextStatus };
   return parentProblem(index, moved, '移动到此') ?? relocateProblem(index, moved, parentId);
 }

@@ -246,6 +246,133 @@ describe('挪进去这一刻，同层名额照判', () => {
   });
 });
 
+/**
+ * **一次调用同时改层级与状态**——独立评审实测出来的三个洞，全在这里。
+ *
+ * 根因是一份**半旧半新的事实**：`relocationProblem` 拿的 `moved` 只换了 `parentId`、
+ * 状态用旧值；而随后的 `entryProblem` / `settleProblem` 拿的是 `current`，它的
+ * `parentId` 又是旧的。两道闸各看半个事实，中间那条缝正好够一次组合调用穿过去。
+ *
+ * **这恰恰是 `relocateProblem` 存在的唯一理由**（`gates.ts` 那段注释逐字写着「不判的话，
+ * 移动就是一条绕过 `layer-busy` 的暗道」），而它被一次组合调用从旁边走掉了。
+ *
+ * 而且这不是一个刁钻的写法：新提示词教模型「已经建在别处的用 `parentId` 挪过去」，
+ * 紧接着就是把它推进到进行中——**两步合成一次调用是模型最自然的写法**。
+ */
+describe('挪层与改状态在同一次调用里', () => {
+  it('挪进一个有人在跑的层、同时自己也要跑：layer-busy', () => {
+    const items = [
+      item('phase'),
+      item('busy', { parentId: 'phase', status: 'in_progress' }),
+      item('mine'),
+    ];
+
+    const message = expectReject(
+      applyWorkOperation(items, {
+        kind: 'update',
+        id: 'mine',
+        parentId: 'phase',
+        status: 'in_progress',
+      }),
+      'layer-busy',
+    );
+    expect(message).toContain('busy');
+  });
+
+  /**
+   * 同一条缝的另一个出口：`settleProblem` 也吃 `current`，于是必经判的是**旧层**的兄弟。
+   * 挪进一个有必经前置的层、同时把自己记成完成——那是在断言一件假话。
+   */
+  it('挪进一个有必经前置的层、同时置为完成：被必经挡住', () => {
+    const items = [item('phase'), item('req', { parentId: 'phase', required: true }), item('m')];
+
+    const result = applyWorkOperation(items, {
+      kind: 'update',
+      id: 'm',
+      parentId: 'phase',
+      status: 'done',
+    });
+
+    expect(result.ok).toBe(false);
+  });
+
+  /**
+   * **反方向：不许误拦。** 旧层忙、新层空时这次移动完全合法，而按旧 `parentId` 判会拒，
+   * 且拒绝理由指名的是它**正要离开的那一层**的兄弟——一条模型没法据以改道的话。
+   */
+  it('从一个忙着的层挪进空层并开跑：放行', () => {
+    const items = [
+      item('old-phase'),
+      item('new-phase'),
+      item('sib', { parentId: 'old-phase', status: 'in_progress' }),
+      item('mine', { parentId: 'old-phase' }),
+    ];
+
+    const moved = expectOk(
+      applyWorkOperation(items, {
+        kind: 'update',
+        id: 'mine',
+        parentId: 'new-phase',
+        status: 'in_progress',
+      }),
+    );
+
+    expect(parentOf(moved.items, 'mine')).toBe('new-phase');
+    expect(moved.items.find((one) => one.id === 'mine')?.status).toBe('in_progress');
+  });
+
+  /**
+   * **同层名额那道闸要看的是「落地之后」，这条用例是它唯一的区分点。**
+   *
+   * 变异检验逼出来的：把 `relocationProblem` 的状态退回旧值，上面那几条一条都不红——
+   * 因为"进入进行中"那条路已经被 `entryProblem` 守着了。真正只有它守得住的是**反过来
+   * 的那一半**：一个正在跑的项，一边挪进忙着的层、一边让出名额。
+   *
+   * 落地之后它是 `blocked`，不占任何名额，这次移动完全合法。按旧状态判会误拒，而拒绝
+   * 理由会指着一个与它无关的兄弟——模型据此改不了道。
+   *
+   * 受阻让出名额这条本身是 `gates.ts` 第 2 条：「受阻的全部意义就是它让开了位置」。
+   */
+  it('正在跑的项挪进忙层、同时让出名额：放行', () => {
+    const items = [
+      item('phase'),
+      item('busy', { parentId: 'phase', status: 'in_progress' }),
+      item('mine', { status: 'in_progress' }),
+    ];
+
+    const moved = expectOk(
+      applyWorkOperation(items, {
+        kind: 'update',
+        id: 'mine',
+        parentId: 'phase',
+        status: 'blocked',
+        blockReason: { kind: 'awaiting-user', requestId: 'req-1' },
+      }),
+    );
+
+    expect(parentOf(moved.items, 'mine')).toBe('phase');
+    expect(moved.items.find((one) => one.id === 'mine')?.status).toBe('blocked');
+  });
+
+  /**
+   * 审批那一格**必须按旧值判**（`gates.ts` 的 `entryProblem`：「它是不是刚从一条已登记的
+   * 审批上被放行，只有旧值答得出」）。所以喂给闸门的不是一份"全新"的事实，而是
+   * **新层级 + 旧状态**——这条用例钉住"顺手把状态也换成新的"那种改法不会悄悄放行。
+   */
+  it('需审批的项挪层并开跑，审批仍按旧值判：仍要求先登记', () => {
+    const items = [item('phase'), item('m', { needsApproval: true })];
+
+    const result = applyWorkOperation(items, {
+      kind: 'update',
+      id: 'm',
+      parentId: 'phase',
+      status: 'in_progress',
+    });
+
+    expect(result.ok).toBe(false);
+  });
+});
+
 describe('事后给一层放开并行', () => {
   it('父项上标 parallelChildren，子项就能同时进行', () => {
     const items = [

@@ -30,7 +30,7 @@
  *     漏跑不会有任何地方报错，而盘上会留下一个终态项带着一群活后代的状态。
  */
 import { dependentScopeProblem, dependsProblem, widerThan } from './depends.js';
-import { parentProblem, relocationProblem } from './relocate.js';
+import { nextParentIdOf, parentProblem, relocationProblem } from './relocate.js';
 import {
   APPROVAL_REQUIRED_CODE,
   REQUIRED_PENDING_CODE,
@@ -348,13 +348,27 @@ function applyUpdate(
   if ('problem' in outcome) {
     return reject('invalid-input', outcome.problem);
   }
-  const relocated = relocationProblem(index, current, op);
+  const relocated = relocationProblem(index, current, op, status);
   if (relocated !== undefined) {
     return relocated;
   }
+  /*
+   * **下面两道闸吃的是「新层级 + 旧状态」那一份**，不是 `current`，也不是全新的那一份。
+   *
+   * 独立评审实测出来的洞：它们此前吃 `current`，而 `current.parentId` 是**旧的**。于是
+   * 一次 `{ parentId, status }` 的组合调用里，同层名额与必经判的都是它**正要离开的那一层**
+   * ——两个方向都错：挪进一个有人在跑的层会放行（落地即同层两个 `in_progress`），
+   * 而从一个忙着的层挪进空层反被拒，理由还指名一个与新层无关的兄弟。
+   *
+   * 状态**仍取旧值**，这一条不能顺手改：`entryProblem` 的审批那一格问的是"它是不是刚从
+   * 一条已登记的审批上被放行"，只有旧状态答得出（`gates.ts` 那段写着）。
+   * 与上面 `relocationProblem` 要的那一份刚好相反——那道闸判的是落地之后的样子，
+   * 所以要新状态。**两份事实各有各的对，合成一份必然有一边是错的。**
+   */
+  const atNextLayer: WorkItem = { ...current, parentId: nextParentIdOf(current, op) };
   // 已经在进行中的项不与自己相撞，也不被反复要求审批：这一步不是一次"进入"。
   if (status === 'in_progress' && current.status !== 'in_progress') {
-    const problem = entryProblem(index, current);
+    const problem = entryProblem(index, atNextLayer);
     if (problem !== undefined) {
       return problem;
     }
@@ -364,7 +378,7 @@ function applyUpdate(
   // 给一个 legacy 的 `done` 项改个标题都会被后代挡下——而那次更新救不回任何东西。
   const entering = isTerminal(status) && !isTerminal(current.status);
   if (entering && status === 'done') {
-    const problem = settleProblem(index, current);
+    const problem = settleProblem(index, atNextLayer);
     if (problem !== undefined) {
       return problem;
     }
