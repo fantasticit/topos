@@ -1,5 +1,5 @@
 /**
- * 设置 → 诊断里的**导出任务诊断信息**。
+ * 设置 → 诊断里的**导出诊断信息**。
  *
  * 它是为一类查不动的报障造的：现象出在另一台机器上，而判断"那次编辑到底落盘没有"
  * "这次到底跑了什么"需要的是盘上那些原始字节——用户截图截不出来，口述也说不清。
@@ -8,7 +8,10 @@
  * 导出去，用户没有任何办法只发出问题的那一条。现在点「导出」先弹清单，勾完才导，
  * 而包里多了每一次运行的完整过程。
  *
- * **一条断言文案都没有**——措辞随时会改，而这几条守的是行为。
+ * **绝大多数断言不碰文案**——措辞随时会改，而它们守的是行为。只有「清单上那几行说的
+ * 话」那一组例外，且是**刻意的**：那一组守的就是措辞的判据本身（摆名称不摆标识、
+ * 说"条"不说"次"、说"未能读取"不说"尚无"），三者都是"说错了不会有任何东西报错"的
+ * 那一类。断的是**那个区别**，不是整句怎么写。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -502,6 +505,12 @@ describe('设置 → 诊断：清单上那几行说的话', () => {
       '[data-diagnostics-picker-task="weekly-digest"]',
       '清单上没有另一条定时任务',
     );
+    /*
+     * **正反两面都要断。** 只写 `not.toContain('尚无运行记录')` 的话，把那一格改成
+     * 什么都不显示（返回空串）它照样绿——而"没取到"这件事就从屏幕上消失了，
+     * 与"一条都没有"重新变成同一个样子。
+     */
+    expect(unknown.textContent ?? '').toContain('未能读取');
     expect(unknown.textContent ?? '').not.toContain('尚无运行记录');
     expect(empty.textContent ?? '').toContain('尚无运行记录');
   });
@@ -545,5 +554,35 @@ describe('设置 → 诊断：筛选状态下的全选', () => {
     const sent = exportCalls(calls)[0]?.params as { taskIds: string[] };
     // 两条都在：被筛掉的那条**没有**因为一次全选而丢掉。
     expect([...sent.taskIds].sort()).toEqual(['daily-report', 'weekly-digest']);
+  });
+});
+
+/**
+ * **名称查的是未筛选的全量表。**
+ *
+ * 查 `shown.tasks` 的话，用户在筛选框里打字把那条任务筛掉之后，对话那一行的名称会
+ * 凭空消失——而那一行本身还在屏幕上。这个区别在不筛选时完全看不出来，所以要专门造
+ * "任务被筛掉、对话还在"这个状态。
+ */
+describe('设置 → 诊断：筛掉任务之后，对话那一行的名称还在', () => {
+  it('筛选把定时任务那一组清空，对话行仍然摆得出任务名称', async () => {
+    renderApp(READY);
+    await openDiagnostics();
+    await openPicker();
+
+    // 「汇总」只命中那条对话的首句，命不中任何一条任务的名称。
+    await userEvent.type(
+      await need('input[data-diagnostics-picker-filter]', '清单上没有筛选框'),
+      '汇总昨天',
+    );
+    await waitFor(() => {
+      expect(document.querySelector('[data-diagnostics-picker-task="daily-report"]')).toBeNull();
+    });
+
+    const row = await need(
+      '[data-diagnostics-picker-session="auto-daily-report-1780000000000"]',
+      '筛选之后那条对话不见了',
+    );
+    expect(row.textContent ?? '').toContain('每日晨报');
   });
 });

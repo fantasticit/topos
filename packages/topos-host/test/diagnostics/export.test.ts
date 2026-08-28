@@ -1,5 +1,5 @@
 /**
- * **任务诊断信息的导出**：把用户挑中的那几条，此刻在盘上的样子原样交出去。
+ * **诊断信息的导出**：把用户挑中的那几条，此刻在盘上的样子原样交出去。
  *
  * ## 它要回答的问题
  *
@@ -84,6 +84,7 @@ interface Bundle {
   };
   readonly environment: Record<string, unknown>;
   readonly scheduler: { readonly state: string };
+  readonly unreadableWorkspaces: readonly string[];
   readonly tasks: readonly ExportedTask[];
   readonly runs: readonly {
     readonly taskId: string;
@@ -556,6 +557,89 @@ describe('包里给会话标来处，与清单同一条判据', () => {
       expect(
         bundle.sessions.find((one) => one.sessionId === 'auto-nobody-123')?.automationTaskId,
       ).toBeUndefined();
+    });
+  });
+});
+
+/**
+ * **"没读到"那三档，每一档说的话都不一样——而说错了没有任何东西会报错。**
+ *
+ * 这一组守的正是措辞的**判据**，不是措辞本身：断言落在"某句话在不在"上，因为
+ * 三档之间唯一的区别就是它们各自敢断言什么。
+ */
+describe('没读到的三档各说各的话', () => {
+  it('有运行记录背书时，才说得出「留下了运行记录」', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      const store = automationStoreFor(host);
+      await store.writeTask(TASK);
+      // 只留记录、不铺日志。
+      await store.appendRun({
+        task: TASK,
+        windowKey: idempotencyKeyOf(TASK.taskId, T0),
+        status: 'claimed',
+      });
+
+      const { bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+
+      const gone = bundle.sessions.find(
+        (one) => one.sessionId === automationSessionIdOf(TASK.taskId, T0),
+      );
+      expect(gone?.note ?? '').toContain('运行记录');
+    });
+  });
+
+  /**
+   * **直接勾一条会话时，这一趟根本没读过它的运行记录。**
+   *
+   * 它的标识形状像一次触发、那条任务也真的在——但这两样都不能背书"留下了运行记录"。
+   * 说出来就是一句没有任何东西支撑的断言，而它正好长得像一条结论。
+   */
+  it('直接勾中的那条会话没了时，不假称它留下过运行记录', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      await automationStoreFor(host).writeTask(TASK);
+
+      const { bundle } = await exportBundle(host, {
+        // 形状像一次触发、任务也真在，但盘上没有这条会话，也没读过任何运行记录。
+        sessionIds: [automationSessionIdOf(TASK.taskId, T0)],
+      });
+
+      const gone = bundle.sessions[0];
+      expect(gone?.note ?? '').not.toBe('');
+      expect(gone?.note ?? '').not.toContain('运行记录');
+    });
+  });
+
+  /**
+   * **工作区打不开是第三种，不能并进"它没了"。**
+   *
+   * 日志很可能好端端躺在盘上，只是这一趟问不上。说成"已被删除"会让排障的人放弃
+   * 一条还救得回来的线索。
+   */
+  it('所在工作区打不开时，说的是打不开，不是没了', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      const store = automationStoreFor(host);
+      // 任务指向一个从来没建起来、清单坏掉的工作区。
+      const stranded: AutomationTask = { ...TASK, workspaceId: 'broken' };
+      await store.writeTask(stranded);
+      const manifest = host.process.layout.workspace(host.userId, 'broken').manifest;
+      await mkdir(path.dirname(manifest), { recursive: true });
+      await writeFile(manifest, '{ 这不是 JSON');
+      await store.appendRun({
+        task: stranded,
+        windowKey: idempotencyKeyOf(stranded.taskId, T0),
+        status: 'claimed',
+      });
+
+      const { bundle } = await exportBundle(host, { taskIds: [stranded.taskId] });
+
+      const note = bundle.sessions[0]?.note ?? '';
+      expect(note).toContain('打不开');
+      expect(note).not.toContain('已被删除');
+      // 那个工作区本身也要在包里点名，两处对得上。
+      expect(bundle.unreadableWorkspaces).toContain('broken');
     });
   });
 });

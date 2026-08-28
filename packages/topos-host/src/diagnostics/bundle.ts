@@ -221,6 +221,8 @@ function sessionRefOfRun(record: AutomationRunRecord): SessionRef | undefined {
     // 快照里那个工作区只是**推测**；盘上找得到时以盘上为准（`collectSessions`）。
     workspaceId: record.task.workspaceId ?? '',
     automationTaskId: record.taskId,
+    // **有一条真实记录背书**，包里才说得出「这次触发留下了运行记录」。
+    viaRunRecord: true,
   };
 }
 
@@ -258,7 +260,14 @@ export async function bundleOf(
   const knownTaskIds = new Set(rawTasks.map((row) => row.taskId));
   const sessions = await collectSessions(
     host,
-    sessionRefsOf(all, selection, runs.rows, index, knownTaskIds),
+    sessionRefsOf(
+      all,
+      selection,
+      runs.rows,
+      index,
+      knownTaskIds,
+      pickedTasks.map((row) => row.taskId),
+    ),
     index,
   );
   return {
@@ -335,6 +344,7 @@ function sessionRefsOf(
   runs: readonly ExportedRuns[],
   index: SessionLookup,
   knownTaskIds: ReadonlySet<string>,
+  pickedTaskIds: readonly string[],
 ): readonly SessionRef[] {
   const fromRuns = runs.flatMap((row) =>
     row.records.map(sessionRefOfRun).filter((ref): ref is SessionRef => ref !== undefined),
@@ -345,7 +355,15 @@ function sessionRefsOf(
   const picked = (selection.sessionIds ?? []).map((sessionId) =>
     refOf(sessionId, index, knownTaskIds),
   );
-  const wanted = new Set(runs.map((row) => row.taskId));
+  /*
+   * **挂在"要导哪些任务"上，不挂在"读运行记录"那一步的输出上。**
+   *
+   * 今天两者等价（`runsOf` 读失败时仍然 push 一整行，taskId 还在）。但把它挂在
+   * `runs` 上，等于让"要收哪些会话"依赖读运行记录成不成功——而这一路存在的全部
+   * 理由正是"读不成功时也要收得到会话"。哪天 `runsOf` 改成失败即跳过整行，
+   * 这个 bug 会原样长回来。
+   */
+  const wanted = new Set(pickedTaskIds);
   const fromDisk = everySession(index, knownTaskIds).filter(
     (ref) => ref.automationTaskId !== undefined && wanted.has(ref.automationTaskId),
   );

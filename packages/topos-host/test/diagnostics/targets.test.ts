@@ -150,7 +150,16 @@ describe('diagnostics.targets 的对话那一组', () => {
       const targets = await collectDiagnosticsTargets(host);
 
       expect(targets.sessions.find((one) => one.sessionId === 's-long')?.title).toBe('开头这一句');
-      // 系统提示词 + 那一句，读到就停。整份是 202 条。
+      /*
+       * **上界与下界都要。**
+       *
+       * 只写上界的话，这条用例会静默退化成什么都没测：计数器靠 `workspaceOf` 返回的
+       * 是与取摘要那一步同一个缓存实例才生效，哪天缓存策略变了、或取数换了条路，
+       * `readRecords` 恒为 0，而 `0 <= 4` 照样绿——**探针脱落与实现变好在断言上
+       * 长得一模一样**。
+       */
+      expect(readRecords).toBeGreaterThan(0);
+      // 开头那条留痕 + 那一句，读到就停。整份是 202 条。
       expect(readRecords).toBeLessThanOrEqual(4);
     });
   });
@@ -339,6 +348,32 @@ describe('清单上那个运行记录数', () => {
       expect(row?.runCount).toBeUndefined();
       // 数不出来不影响它被勾中、被导出——那才是这条任务此刻最需要的。
       expect(row?.name).toBe(TASK.name);
+    });
+  });
+});
+
+describe('摘要那一道 typeof 防御', () => {
+  /**
+   * **盘上一条 `text` 不是字符串的 `user.message`。**
+   *
+   * 解码不校验载荷（手改过、或半行截断后拼回来的都会长成这样）。少了那道 `typeof`，
+   * `.slice` 会抛 `TypeError`，被外面那个 catch 吞成"这条没有标题"——一个与"整份
+   * 日志读不出来"完全同形、却指向另一回事的结局。挡住之后它只是"这一条不算标题"，
+   * 接着往下找。
+   */
+  it('它不算标题，而且不吃掉后面那句真的用户消息', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      await writeSession(host, 'w1', 's-bad-text', [
+        { type: 'user.message', text: null },
+        { type: 'user.message', text: '这一句才是标题' },
+      ] as unknown as readonly SessionEvent[]);
+
+      const targets = await collectDiagnosticsTargets(host);
+
+      expect(targets.sessions.find((one) => one.sessionId === 's-bad-text')?.title).toBe(
+        '这一句才是标题',
+      );
     });
   });
 });

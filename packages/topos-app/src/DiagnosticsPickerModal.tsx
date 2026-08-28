@@ -107,7 +107,15 @@ export function DiagnosticsPickerModal(props: {
         {error === '' ? null : (
           // 诊断页存在的理由就是产出一段能贴进报障里的文字，得让人抄得走。
           <p className={styles.error} data-diagnostics-picker-error="" data-selectable role="alert">
+            {/*
+             * **两句之间要有一个真的分隔。** JSX 把源码里的换行加缩进整个吃掉，直接
+             * 换行写会渲染成「…Failed to fetch请关闭本窗口后重试」——宿主抛的
+             * `HostError` 以句号结尾时看不出来，桥接层的原生 `Error` 就露馅了。
+             * 用 `<br/>` 而不是补一个空格：那半句是**下一步该做什么**，本来就该另起一行，
+             * 而"中文之间夹半角空格还是全角空格"是个怎么选都别扭的问题。
+             */}
             无法读取可导出的内容：{error}
+            <br />
             请关闭本窗口后重试；若仍然如此，请退出并重新打开应用。
           </p>
         )}
@@ -296,7 +304,9 @@ function TaskRow(props: {
           {task.unreadable === '' ? null : (
             // 读不出来的那份**恰恰最该导出**，所以这句话要显眼，不是把它藏起来。
             <span className={styles.rowFault} data-selectable>
-              这份配置无法读取：{task.unreadable} 它仍然可以勾选导出——这份文件正是排查它所需要的。
+              这份配置无法读取：{task.unreadable}
+              {'　'}
+              它仍然可以勾选导出——这份文件正是排查它所需要的。
             </span>
           )}
         </span>
@@ -370,7 +380,7 @@ function nameOf(tasks: readonly DiagnosticsTaskTargetView[], automationTaskId: s
  */
 function runCountTextOf(runCount: number | undefined): string {
   if (runCount === undefined) {
-    return '运行记录数量未能读取，导出时仍会尽力带上每次运行的完整过程';
+    return '运行记录数量未能读取，导出时仍会包含每次运行的完整过程';
   }
   return runCount === 0 ? '尚无运行记录' : `${String(runCount)} 条运行记录，连同每次运行的完整过程`;
 }
@@ -386,7 +396,8 @@ function toggled(current: readonly string[], id: string): readonly string[] {
  */
 function emptyTextOf(total: number, needle: string, what: string): string {
   if (total === 0) {
-    return `尚未创建任何${what}。`;
+    // 定时任务是"创建"出来的，对话不是——同一个动词套两处，有一处必然别扭。
+    return `${what}：暂无可导出的内容。`;
   }
   return `没有${what}与「${needle}」匹配。`;
 }
