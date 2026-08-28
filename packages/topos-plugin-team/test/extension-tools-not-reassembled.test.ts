@@ -1,24 +1,31 @@
 /**
- * **成员那条路同样不许把 `toolExtensions` 再跑一遍。**
+ * **成员的工具表由这次运行自己装，白名单只在出口裁一次。**
  *
- * ## 为什么它必须自己有一份用例
+ * ## 它守的是什么
  *
- * `member.ts` 与 `child.ts` 是**两段各写各的代码**，只是形状相同。子代理那份用例
- * （`@topos/plugin-subagent` 的同名文件）一个字都管不到这里——实测过：只修
- * `child.ts` 时，宿主里走成员那条路的七条集成用例仍然全红。
+ * `memberAgentConfig` 曾经把**团长装配好的工具对象**按白名单裁一遍塞进 `config.tools`。
+ * 那一刀带来三样东西，这一份用例盯的是第一样，另两样各有自己的用例：
+ *
+ *  1. **重复注册**（本文件）：`createToolSuite` 会在 `config.tools` 之上再拼 `ask` /
+ *     `extraTools`、再跑一遍 `toolExtensions`，于是"由这三个槽进来且在白名单里"的
+ *     工具装两次，`assertUniqueToolNames` 当场抛。成员那条路上黑板两件套
+ *     （`teamToolExtension` 贡献、又是 `MEMBER_ALWAYS_TOOL_NAMES` 里的常在工具）
+ *     **永远**满足这两条，因此成员派发是无条件失败的。
+ *  2. 静默丢掉白名单够不着的 `blob_read`；
+ *  3. 工具实例绑在团长那次运行上（黑板署名因此署成团队名，见 `member-blackboard-identity`）。
  *
  * ## 现象比子代理那条更难查
  *
  * 子代理失败时会回报一句「专家执行时出错：DUPLICATE_TOOL_NAME……」，成员那条
- * **根本不回来**——那次装配抛在起步阶段，结论永远不上黑板，工作项停在进行中，
- * 一直等到墙钟上限才被掐掉。屏幕上看到的是"它卡住了"，而不是"它失败了"。
+ * **根本不回来**——装配抛在起步阶段，结论永远不上黑板，工作项停在进行中，一直等到
+ * 墙钟上限才被掐掉。屏幕上看到的是"它卡住了"，而不是"它失败了"。
  *
  * ## 判据落在装配出来的那张表上
  *
- * `memberAgentConfig` 自己交出的那份是对的（裁过白名单、只有一个 `Skill`）。
- * 会炸的是下一步：把那份配置装成一个真 agent 的时候。
+ * 断 `memberAgentConfig` 的返回值是不够的——它现在压根不再交工具表。真正会炸的是
+ * 下一步：把那份配置装成一个真 agent 的时候。
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { memberAgentConfig } from '@/member';
 import type { TeamConfig } from '@/types';
@@ -30,7 +37,6 @@ import { wiring } from './support/wiring';
 import type { AgentConfig } from '@core/composition/agent';
 import type { ResolvedExpert } from '@core/expert/types';
 import type { Tool } from '@core/tools/types';
-import { afterEach } from 'vitest';
 
 let fixture: AgentFixture | undefined;
 
@@ -75,9 +81,10 @@ const EXPERT: ResolvedExpert = {
 /**
  * 一份**经 `toolExtensions` 装着那个工具**的团长配置。
  *
- * 走扩展而不是 `extraTools`，是因为**只有扩展会被重跑**——`extraTools` 摆进
- * `baseTools` 之后就不再参与贡献，用它写这条用例会恒绿。产线里 `Skill` 正是经
- * 扩展进来的（`@topos/plugin-skill` 的 `skillToolExtension`）。
+ * 走扩展而不是 `extraTools`：产线里 `Skill` 正是这么进来的
+ * （`@topos/plugin-skill` 的 `skillToolExtension`）。`extraTools` 那一半由
+ * `member.test.ts` 的 `runMember('审阅', [], [FAKE_SKILL])` 守着——它把 `Skill` 经
+ * `extraTools` 塞进团长配置，走的是同一条 `assertUniqueToolNames(baseTools)`。
  */
 function baseOf(home: string): AgentConfig {
   const wired = wiring({
@@ -98,41 +105,54 @@ function baseOf(home: string): AgentConfig {
 describe('成员装配里的扩展贡献', () => {
   it('团长自己装一次，正常', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const base = baseOf(fixture.home);
 
-    const names = fixture.agent(base as never).tools.map((one) => one.name);
+    const names = fixture.agent(baseOf(fixture.home) as never).tools.map((one) => one.name);
 
-    // 先证明夹具真的把它装进来了：装不进来的话下面那条断言什么都不守。
+    // 先证明夹具真的把它装进来了：装不进来的话下面两条断言什么都不守。
     expect(names.filter((name) => name === CONTRIBUTED)).toHaveLength(1);
   });
 
   it('成员装得起来，且那个工具只有一个', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const base = baseOf(fixture.home);
-    const leader = fixture.agent(base as never);
 
-    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT, {
-      inheritedTools: leader.tools,
-    } as never);
+    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT);
     const names = fixture.agent(config as never).tools.map((one) => one.name);
 
     expect(names.filter((name) => name === CONTRIBUTED)).toHaveLength(1);
   });
 
   /**
-   * **能力没有因此少掉。** 把 `tools` 清空也能让上一条绿，而那会让成员拿不到技能——
-   * 现象从"卡住"变成"跑完了但不会用技能"，更难查。
+   * **能力没有因此少掉。** 让成员的工具表变空同样能让上一条绿，而那会让它拿不到技能
+   * ——现象从"卡住"变成"跑完了但不会用技能"，更难查。
    */
   it('那个工具确实还在成员手里，不是被一起裁没了', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const base = baseOf(fixture.home);
-    const leader = fixture.agent(base as never);
 
-    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT, {
-      inheritedTools: leader.tools,
-    } as never);
+    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT);
     const names = fixture.agent(config as never).tools.map((one) => one.name);
 
     expect(names).toContain(CONTRIBUTED);
+  });
+
+  /**
+   * **白名单仍然管用**——出口那一刀是唯一的一刀，得证明它真的在裁。
+   *
+   * 少了这一条，"把预置去掉"这个改动就没有任何东西守着它没有**放宽**权限：一个
+   * 只把白名单当摆设的实现照样能让上面三条全绿。
+   */
+  it('白名单外的工具，成员一个都拿不到', async () => {
+    fixture = await makeAgentFixture({ attempts: [textStep('好')] });
+    const base = baseOf(fixture.home);
+    const leaderNames = fixture.agent(base as never).tools.map((one) => one.name);
+
+    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT);
+    const names = fixture.agent(config as never).tools.map((one) => one.name);
+
+    // 对照：团长确实端着这些，挡的不是本来就不存在的东西。
+    expect(leaderNames).toContain('Write');
+    expect(names).not.toContain('Write');
+    expect(names).not.toContain('Bash');
   });
 });

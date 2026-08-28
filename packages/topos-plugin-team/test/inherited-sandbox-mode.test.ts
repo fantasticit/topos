@@ -75,12 +75,7 @@ describe('继承下来的沙箱模式：专家/成员的声明必须是最终判
   it('缺省（不可写）成员在全权限团长运行里，解析出来的策略仍是只读', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
 
-    const config = memberAgentConfig(
-      FULL_ACCESS_BASE,
-      TEAM.members[0] as never,
-      READ_ONLY_EXPERT,
-      {} as never,
-    );
+    const config = memberAgentConfig(FULL_ACCESS_BASE, TEAM.members[0] as never, READ_ONLY_EXPERT);
     const suite = createToolSuite(fixture.run, config);
 
     expect(suite.policy.mode).toBe('read-only');

@@ -461,3 +461,57 @@ function recordingToolContext(writes: Uint8Array[]): ToolContext {
     },
   } as unknown as ToolContext;
 }
+
+/**
+ * **工具贡献每次装配都给一次，派生运行也不例外。**
+ *
+ * 这里曾经有一个只贡献一次的闩，注释写的是「派生运行继承父运行已经裁好的工具对象；
+ * 再次贡献会绕过派生白名单并制造重复名称」。那句话描述的是**当时**派生运行的形状
+ * ——子代理与团队成员会把父运行装好的工具预置进自己的配置。那个形状已经撤掉
+ * （见 `openspec/changes/topos-derived-run-tool-assembly`），派生运行现在自己装。
+ *
+ * 闩因此必须跟着撤：留着它，**派生运行手里一个 MCP 工具都没有**，而这条路上没有
+ * 任何东西会报错——模型只会如实回答"我没有那个能力"。
+ */
+describe('派生运行也拿得到远程工具', () => {
+  it('同一个 integration 连着贡献三次，每次都给出那个工具', async () => {
+    const runtime = await openMcpRuntime(
+      {
+        version: 1,
+        servers: [
+          {
+            id: 'shared',
+            name: '共享服务',
+            enabled: true,
+            toolApproval: 'trusted',
+            transport: 'stdio',
+            command: 'server',
+          },
+        ],
+      },
+      {
+        workspaceRoot: 'D:\\workspace',
+        clientFactory: async () => ({
+          instructions: undefined,
+          protocolVersion: '2026-07-28',
+          listTools: async () => [
+            { name: 'lookup', inputSchema: { type: 'object', properties: {} } },
+          ],
+          callTool: async () => ({ content: [] }),
+          close: async () => undefined,
+        }),
+      },
+    );
+    const integration = mcpToolIntegration(runtime);
+
+    // 主运行一次、两个派生运行各一次。
+    const rounds = [0, 1, 2].map(() =>
+      integration.toolExtension({ knownToolNames: () => [] } as never),
+    );
+
+    for (const tools of rounds) {
+      expect(tools.map((one) => one.name)).toEqual(['mcp__shared__lookup']);
+    }
+    await runtime.close();
+  });
+});

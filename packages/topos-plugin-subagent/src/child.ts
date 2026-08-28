@@ -208,9 +208,6 @@ export function childAgentConfig(
      * 都没有就给**空表**而不是 `undefined`——`undefined` 在下游等于"用缺省全套"，
      * 那正是这个缺口原来的形状（实测只读的 researcher 拿到全套 17 个工具）。
      */
-    tools: (options.inheritedTools ?? base.tools ?? []).filter((tool) =>
-      expert.toolNames.includes(tool.name),
-    ),
     modelName: options.modelOf?.(expert) ?? base.modelName,
     /*
      * **把白名单本身传下去**，不只是拿它裁一次工具：白名单只裁了下面那一个槽
@@ -259,7 +256,6 @@ export function childAgentConfig(
      * 白名单裁一次，与跑不跑扩展无关。`extensions` 口袋里删键那些照旧要删——它还管
      * 提示词节与装配标志，是另一回事。
      */
-    toolExtensions: undefined,
     /*
      * **`extraTools` 同理，而且它自己就够撞。**
      *
@@ -268,7 +264,6 @@ export function childAgentConfig(
      * `extraTools` 交下来的工具（桌面端的交付面就是这么进来的）只要落在专家白名单里，
      * 这次派发就起不来。
      */
-    extraTools: undefined,
     /*
      * **在飞成员名册不必在这里清。**
      *

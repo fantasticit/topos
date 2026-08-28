@@ -185,7 +185,6 @@ export function memberAgentConfig(
   base: AgentConfig,
   member: TeamMember,
   expert: ResolvedExpert,
-  options: MemberStarterOptions,
 ): AgentConfig {
   /*
    * **子代理那三个名字从白名单里剔掉**，与下面删掉子代理配置键是同一条禁令的两半。
@@ -261,9 +260,6 @@ export function memberAgentConfig(
      * 交下来的那份是**空表**而不是 `undefined`：后者在下游等于"用缺省全套"，
      * 那正是这个缺口原来的形状。
      */
-    tools: (options.inheritedTools ?? base.tools ?? []).filter((tool) =>
-      allowed.includes(tool.name),
-    ),
     /*
      * **派生运行不重跑工具扩展。**
      *
@@ -282,7 +278,6 @@ export function memberAgentConfig(
      * 白名单裁一次，与跑不跑扩展无关。`extensions` 口袋里删键那些照旧要删——它还管
      * 提示词节与装配标志，是另一回事。
      */
-    toolExtensions: undefined,
     /*
      * **`extraTools` 同理，而且它自己就够撞。**
      *
@@ -291,7 +286,6 @@ export function memberAgentConfig(
      * `extraTools` 交下来的工具（桌面端的交付面就是这么进来的）只要落在专家白名单里，
      * 这次派发就起不来。
      */
-    extraTools: undefined,
     /*
      * **把白名单本身也交下去**，不只用它裁一次：装配是分槽拼的，
      * `createToolSuite` 之后还会追加别的槽，只裁 `tools` 就只裁了第一个槽
@@ -457,7 +451,7 @@ export function createMemberStarter(
       runId: `${parent.runId}-member-${item.id}`,
       signal: ticket.signal,
     });
-    const config = memberAgentConfig(base, member, expert, starterOptions);
+    const config = memberAgentConfig(base, member, expert);
     const agent = createAgent(run, config);
 
     options.emit(
