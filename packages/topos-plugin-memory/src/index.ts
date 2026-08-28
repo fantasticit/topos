@@ -79,6 +79,15 @@ export {
 } from './recall.js';
 
 export {
+  DEFAULT_MEMORY_EMBEDDING_CACHE_SCOPES,
+  createMemoryEmbeddingCachePool,
+  memoryEmbeddingConfigFor,
+  type MemoryEmbeddingCacheConfig,
+  type MemoryEmbeddingCachePool,
+  type MemoryEmbeddingCachePoolOptions,
+} from './embedding-cache-pool.js';
+
+export {
   MEMORY_PROPOSAL_OPERATIONS,
   MEMORY_PROPOSAL_STATUSES,
   createMemoryProposalRepository,

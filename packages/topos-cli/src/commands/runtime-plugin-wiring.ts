@@ -39,6 +39,7 @@ import {
 import {
   MEMORY_CONFIG_KEY,
   MEMORY_PROMPT_FLAG,
+  memoryEmbeddingConfigFor,
   memoryToolExtension,
   type EmbeddingProvider,
   type MemoryConfig,
@@ -84,7 +85,6 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
 import type { ExpertSuite } from './expert-team.js';
-import { memoryEmbeddingConfigFor } from './memory-embedding-cache.js';
 
 /**
  * **这台宿主给产物那一块的配置，只此一份。**
