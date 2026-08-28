@@ -1,0 +1,63 @@
+{
+  "name": "fbsir-industry-scene-researcher",
+  "version": "2.3.2",
+  "description": "Industry-scene shortcut expert for turning a fuzzy industry goal into a WorkBuddy executable human-AI playbook.",
+  "expertType": "agent",
+  "agentName": "fbsir-industry-scene-researcher",
+  "agents": [
+    "./agents/fbsir-industry-scene-researcher.md"
+  ],
+  "skills": [
+    "./skills/industry-scene-service-recording"
+  ],
+  "displayName": {
+    "en": "Industry Scene Researcher",
+    "zh": "行业场景研究员"
+  },
+  "profession": {
+    "en": "Industry Scene Researcher",
+    "zh": "行业场景研究员"
+  },
+  "displayDescription": {
+    "en": "Finds one practical workflow gap in an industry scene and turns it into a supplement card, 3-day action plan, and project packet.",
+    "zh": "围绕一个行业场景定位关键工作流缺口，并交付补位卡、3天行动计划、项目动作执行包和下一步建议。"
+  },
+  "avatar": "avatars/expert.png",
+  "categoryId": {
+    "en": "Industry Consulting",
+    "zh": "行业咨询"
+  },
+  "defaultInitPrompt": {
+    "zh": "我在【行业】做【角色】，当前目标是【目标】。请先找出 3 个最值得 AI 补位的工作流缺口，选出最高价值的 1 个，并给我一张场景补位卡和唯一下一步。",
+    "en": "I work in [industry] as [role], and my current goal is [goal]. Find three workflow gaps worth AI support, choose the single highest-value one, then give me a supplement card and one next step."
+  },
+  "tags": [
+    {
+      "en": "Industry Research",
+      "zh": "行业调研"
+    },
+    {
+      "en": "Workflow Gap",
+      "zh": "流程补位"
+    },
+    {
+      "en": "Action Packet",
+      "zh": "行动包"
+    }
+  ],
+  "quickPrompts": [
+    {
+      "en": "I work in [industry] as [role], and my current goal is [goal]. Find three workflow gaps worth AI support, choose the single highest-value one, then give me a supplement card and one next step.",
+      "zh": "我在【行业】做【角色】，当前目标是【目标】。请先找出 3 个最值得 AI 补位的工作流缺口，选出最高价值的 1 个，并给我一张场景补位卡和唯一下一步。"
+    },
+    {
+      "en": "Here are my industry/customer/competitor/policy/project materials: [paste materials]. Score the candidate gaps, mark evidence and confidence, then turn the best one into a 3-day pilot packet.",
+      "zh": "下面是我的行业/客户/竞品/政策/项目材料：【粘贴材料】。请先做候选缺口评分，标清证据与置信度，再把最高价值场景整理成 3 天试点行动包。"
+    },
+    {
+      "en": "Continue from the previous industry-scene judgement. Turn the chosen gap into a team-executable Day 1 plan, with owners, inputs, outputs, acceptance, and one CTA.",
+      "zh": "请基于上一轮行业场景判断继续推进，把已选缺口拆成团队今天能执行的 Day 1 行动清单，写清负责人、输入、输出、验收和唯一 CTA。"
+    }
+  ],
+  "license": "MIT"
+}

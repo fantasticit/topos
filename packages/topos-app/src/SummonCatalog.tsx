@@ -1,7 +1,7 @@
 import { Button, Card, Empty } from 'antd';
 import { useState } from 'react';
 
-import { AgentIcon } from './AgentIcon.js';
+import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
 import { BRAND_NAME } from './brand.js';
 import { SummonDetail } from './SummonDetail.js';
@@ -15,6 +15,7 @@ import {
   summonTagsOf,
   type SummonCard,
   type SummonRef,
+  cardAvatarOf,
 } from './summon-catalog.js';
 import { cx } from './cx.js';
 import styles from './summon.module.css';
@@ -203,7 +204,11 @@ function SummonCardTile(props: {
         />
       ) : null}
       <span className={styles.cardAvatar} data-tone={tone} aria-hidden>
-        <AgentIcon icon={card.kind === 'team' ? 'users-round' : 'bot'} size={18} />
+        <AgentAvatar
+          {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
+          icon={card.kind === 'team' ? 'users-round' : 'bot'}
+          size={18}
+        />
       </span>
       <span className={styles.cardProfession} data-summon-title="true">
         {lines.title}

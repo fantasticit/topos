@@ -1,11 +1,17 @@
 import { Button } from 'antd';
 import { useState } from 'react';
 
-import { AgentIcon } from './AgentIcon.js';
+import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
 import { SummonPicker } from './SummonPicker.js';
 import type { SummonPort } from './use-summon.js';
-import { sameSummon, summonLinesOf, type SummonCard, type SummonRef } from './summon-catalog.js';
+import {
+  cardAvatarOf,
+  sameSummon,
+  summonLinesOf,
+  type SummonCard,
+  type SummonRef,
+} from './summon-catalog.js';
 import { cx } from './cx.js';
 import { useDismiss } from './use-dismiss.js';
 import styles from './summon.module.css';
@@ -77,7 +83,13 @@ export function SummonChip(props: { summon: SummonPort }) {
             setOpen(!open);
           }}
         >
-          <AgentIcon icon={summoned.kind === 'team' ? 'users-round' : 'bot'} size={13} />
+          <AgentAvatar
+            {...(card === undefined || cardAvatarOf(card) === undefined
+              ? {}
+              : { avatar: cardAvatarOf(card) })}
+            icon={summoned.kind === 'team' ? 'users-round' : 'bot'}
+            size={13}
+          />
           <span className={styles.chipLabel}>{labelOf(card, summoned)}</span>
         </Button>
         {open ? (

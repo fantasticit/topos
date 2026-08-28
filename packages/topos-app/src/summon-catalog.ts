@@ -24,6 +24,8 @@
  * 而**兜底档只在真有无分类的卡时才出现**。
  */
 
+import type { AvatarRef } from './avatar-source.js';
+
 export type SummonKind = 'expert' | 'team';
 
 /** 召唤谁。**`kind` 与 `id` 一起才是一个引用**——两栏里可以有同名的东西。 */
@@ -38,6 +40,13 @@ export interface SummonPerson {
   readonly displayName?: string | undefined;
   readonly profession?: string | undefined;
   readonly lead: boolean;
+  /**
+   * 这一位的头像引用。**两栏一起才是一个引用**：路径相对包根，包 id 是那张卡的 id。
+   *
+   * 只在这里合成一次，不让每个渲染点各拼一遍——拼漏 `id` 的那一处会去别的包里取图，
+   * 而两个包里同名的 `avatars/expert.png` 真的存在（`avatars/expert.png` 是约定名）。
+   */
+  readonly avatar?: AvatarRef | undefined;
 }
 
 /** 名单上一行的原始形状。`role` 是宿主给的主理人判定，**有它就以它为准**。 */
@@ -45,6 +54,8 @@ interface RawPerson {
   readonly displayName?: string;
   readonly profession?: string;
   readonly role?: 'leader' | 'member';
+  /** 这一位的头像，**相对包根**。取字节走 `summon.avatar`，见 `avatar-source.ts`。 */
+  readonly avatar?: string;
 }
 
 export interface SummonCard {
@@ -66,7 +77,14 @@ export interface SummonCard {
   readonly tags?: readonly string[] | undefined;
   readonly quickPrompts?: readonly string[] | undefined;
   readonly category?: string | undefined;
-  /** agent 名 → 那一位的人名与职业。**清单没提的那位没有这一行**，不是一行空值。 */
+  /**
+   * 这个包的头像，**相对包根**（宿主 `SummonListing.avatar`）。
+   *
+   * 出的是路径不是字节：那 41 张图共 10 MB，随清单发就是每开一次选择器推十几兆。
+   * 字节按需单取，见 `avatar-source.ts`。**缺席即没有**，界面退到兜底图标。
+   */
+  readonly avatar?: string | undefined;
+  /** agent 名 → 那一位的人名、职业与头像。**清单没提的那位没有这一行**，不是一行空值。 */
   readonly people?: Readonly<Record<string, RawPerson>>;
 }
 
@@ -154,13 +172,20 @@ function personOf(raw: Record<string, unknown>): RawPerson | undefined {
     textOf(raw.displayName) ?? (textOf(raw.id) === undefined ? undefined : textOf(raw.name));
   const profession = textOf(raw.profession);
   const role = raw.role === 'leader' || raw.role === 'member' ? raw.role : undefined;
-  if (displayName === undefined && profession === undefined && role === undefined) {
+  const avatar = textOf(raw.avatar);
+  if (
+    displayName === undefined &&
+    profession === undefined &&
+    role === undefined &&
+    avatar === undefined
+  ) {
     return undefined;
   }
   return {
     ...(displayName === undefined ? {} : { displayName }),
     ...(profession === undefined ? {} : { profession }),
     ...(role === undefined ? {} : { role }),
+    ...(avatar === undefined ? {} : { avatar }),
   };
 }
 
@@ -218,6 +243,7 @@ function cardOf(raw: unknown, kind: SummonKind): SummonCard | undefined {
       ? {}
       : { quickPrompts: optionalListOf(item.quickPrompts) }),
     ...(textOf(item.category) === undefined ? {} : { category: textOf(item.category) }),
+    ...(textOf(item.avatar) === undefined ? {} : { avatar: textOf(item.avatar) }),
     ...(table === undefined ? {} : { people: table }),
   };
 }
@@ -345,6 +371,7 @@ export function rosterOf(card: SummonCard): readonly SummonPerson[] {
       lead: person?.role === undefined ? id === lead : person.role === 'leader',
       ...(person?.displayName === undefined ? {} : { displayName: person.displayName }),
       ...(person?.profession === undefined ? {} : { profession: person.profession }),
+      ...(person?.avatar === undefined ? {} : { avatar: { id: card.id, path: person.avatar } }),
     };
   });
 }
@@ -378,4 +405,43 @@ export function sameSummon(left: SummonRef | null, right: SummonRef | null): boo
     return left === right;
   }
   return left.kind === right.kind && left.id === right.id;
+}
+
+/**
+ * 这张卡自己的头像引用。**没声明就是没有**，界面据此退到兜底图标。
+ *
+ * 与 `rosterOf` 那一份同一条纪律：`{ 包 id, 相对路径 }` 只在这一层合成，渲染点不拼。
+ */
+export function cardAvatarOf(card: SummonCard): AvatarRef | undefined {
+  return card.avatar === undefined ? undefined : { id: card.id, path: card.avatar };
+}
+
+/**
+ * agent 名 → 那一位的头像引用，**横跨整份目录**。
+ *
+ * 运行期那三处（转录里的子代理行、团队成员行、活动面板）手里只有一个专家名——
+ * 它来自事件（`GuiRow.expert`），既没有包 id 也没有路径。这张表是那三处唯一的落点。
+ *
+ * **专家名在整份目录里当作全局唯一**，这与运行时的事实一致：`expertDefinitionsOf`
+ * 把所有包的 agent 并进同一个命名空间，`subagent_start` 的 `expert` 认的就是那个名字。
+ * 撞名时先出现的赢——与那一侧的行为对齐，而不是在这里另发明一条规则。
+ */
+export function avatarsByAgentOf(catalog: SummonCatalog): ReadonlyMap<string, AvatarRef> {
+  const table = new Map<string, AvatarRef>();
+  for (const card of [...catalog.experts, ...catalog.teams]) {
+    for (const person of rosterOf(card)) {
+      if (person.avatar !== undefined && !table.has(person.id)) {
+        table.set(person.id, person.avatar);
+      }
+    }
+    /*
+     * 单专家包的名册是空的（一位专家没有成员），它的头像挂在包级那一栏上，
+     * 而它被派出去时用的名字就是 `lead`。少了这一行，随仓那 18 个单专家一个都没有脸。
+     */
+    const own = cardAvatarOf(card);
+    if (own !== undefined && card.lead !== '' && !table.has(card.lead)) {
+      table.set(card.lead, own);
+    }
+  }
+  return table;
 }

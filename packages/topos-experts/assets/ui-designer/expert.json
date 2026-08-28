@@ -22,7 +22,10 @@
     "en": "Expert in design systems and component libraries, pursuing pixel-perfect accessible user interfaces",
     "zh": "精通设计系统和组件库，追求像素级完美，打造无障碍用户界面"
   },
-  "categoryId": { "en": "Product & Design", "zh": "产品与设计" },
+  "categoryId": {
+    "en": "Product & Design",
+    "zh": "产品与设计"
+  },
   "defaultInitPrompt": {
     "zh": "我们需要设计一个全新的用户界面,要求既美观又易用,请UI设计师帮我创建符合用户习惯的界面设计方案。",
     "en": "We need to design a brand new user interface that is both beautiful and easy to use. Please, UI Designer, help me create an interface design that aligns with user habits."
@@ -54,5 +57,6 @@
       "zh": "评审现有UI设计并提出优化方案",
       "en": "Review existing UI design and propose optimizations"
     }
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

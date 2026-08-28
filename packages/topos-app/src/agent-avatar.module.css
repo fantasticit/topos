@@ -1,0 +1,21 @@
+/*
+ * 一位 agent 的脸。**两条路（图片 / 兜底图标）占同一块地方**：尺寸由组件按 `size`
+ * 写在行内（那是一个运行时数值，不是主题的事），这里只管形状与裁切。
+ *
+ * 一个颜色字面量都没有——底色走 tokens.css 的通道（`rules/frontend-theming.md`）。
+ */
+
+.face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.image {
+  flex: none;
+  border-radius: var(--radius-pill);
+  object-fit: cover;
+  /* 头像多是浅底的插画，压在深色卡片上要有一层自己的底，否则边缘糊进背景。 */
+  background: var(--hover-bg);
+}

@@ -17,7 +17,10 @@
     "en": "Transforms complex technical concepts into clear and accurate documentation, making technical knowledge shareable",
     "zh": "将复杂技术概念转化为清晰准确的文档，让技术知识可传播"
   },
-  "categoryId": { "en": "Project & Quality", "zh": "项目与质量" },
+  "categoryId": {
+    "en": "Project & Quality",
+    "zh": "项目与质量"
+  },
   "defaultInitPrompt": {
     "zh": "我们的技术文档不够完善,影响开发效率和知识传递,请技术文档工程师帮我们建立系统的文档体系。",
     "en": "Our technical documentation is inadequate, affecting development efficiency and knowledge transfer. Please, Technical Documentation Engineer, help us establish a systematic documentation system."
@@ -55,5 +58,6 @@
     "./skills/market-researcher",
     "./skills/minimax-docx",
     "./skills/multi-search-engine"
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

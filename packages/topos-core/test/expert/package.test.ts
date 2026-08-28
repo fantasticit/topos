@@ -202,7 +202,7 @@ describe('专家包清单的闭集', () => {
     );
   });
 
-  it('目录卡要摆的那六栏全产出，头像与 defaultInitPrompt 仍然不产出', () => {
+  it('目录卡要摆的那七栏全产出，defaultInitPrompt 仍然不产出', () => {
     /*
      * **产出面放宽过两次，两次的理由都要写下来。**
      *
@@ -216,9 +216,14 @@ describe('专家包清单的闭集', () => {
      * 事**，而它们今天没有任何一处代码读得到——一份清单里躺着「像素君 / UI设计师 /
      * 试试这样问我」，而卡片上一个字都摆不出来。
      *
-     * **仍然不产出的两个**：`avatar` 指向一个没进仓的 png（`packages/topos-experts/
-     * assets` 下零个图片文件），产出它就是产出一条取不到的路径；`defaultInitPrompt`
-     * 在实物里逐字等于 `quickPrompts[0]`，收下它就是同一句话的第二个真相源。
+     * 第三次（本轮）：**`avatar` 也产出了**。它此前不产出的理由是「指向一个没进仓的
+     * png（`packages/topos-experts/assets` 下零个图片文件）」——**那句话已经是假的**，
+     * 盘上有 41 张。而"取不到"正是因为没有任何一处代码读得到这一栏，理由与现象互为
+     * 因果。产出的是**相对包根的那条路径**（越界当场抛，见 `package-avatar.test.ts`），
+     * 不是字节：本层收的是一份文本，不认识文件系统。
+     *
+     * **仍然不产出的那一个**：`defaultInitPrompt` 在实物里逐字等于 `quickPrompts[0]`，
+     * 收下它就是同一句话的第二个真相源。
      */
     const manifest = parseExpertPackage(
       SOURCE,
@@ -236,6 +241,7 @@ describe('专家包清单的闭集', () => {
 
     expect(Object.keys(manifest).sort()).toEqual([
       'agentsDir',
+      'avatar',
       'category',
       'description',
       'displayDescription',
@@ -253,7 +259,7 @@ describe('专家包清单的闭集', () => {
     ]);
     expect(manifest.profession).toBe('UI设计师');
     expect(manifest.quickPrompts).toEqual(['帮我设计']);
-    expect(manifest).not.toHaveProperty('avatar');
+    expect(manifest.avatar).toBe('avatars/expert.png');
     expect(manifest).not.toHaveProperty('defaultInitPrompt');
   });
 
@@ -280,6 +286,9 @@ describe('专家包清单的闭集', () => {
      * 这是 `TEAM.md` 的 `[人名: 析客] [职业: 需求分析师]` 在新形态里的落点。
      * **不产出 `role`**：谁是主理人、谁是成员由三处点名回答，`members[].role`
      * 在这里再答一遍就是第二个真相源。
+     *
+     * `avatar` 与包级那一栏同一轮放宽（理由在上面那条用例里），因此这里的形状是
+     * 三栏而不是两栏。
      */
     const manifest = parseExpertPackage(
       SOURCE,
@@ -305,6 +314,7 @@ describe('专家包清单的闭集', () => {
     expect(manifest.people.get('product-director')).toEqual({
       displayName: '方向明',
       profession: '产品舵手',
+      avatar: 'avatars/team-lead.png',
     });
     expect(manifest.people.get('requirement-analyst')).toEqual({
       displayName: '析客',

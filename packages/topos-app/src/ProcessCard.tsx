@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button } from 'antd';
 
-import { AgentIcon } from './AgentIcon.js';
+import { AgentAvatar } from './AgentAvatar.js';
 import {
   expertIdentityOf,
   firstNonEmpty,
@@ -102,7 +102,17 @@ export function ProcessCard(props: {
  * 派出去的专家各有各的颜色。此前四类事共用两个灰图标，一屏过程得逐条读字才分得清。
  */
 function processIcon(row: GuiRow): ReactNode {
-  return <AgentIcon icon={processIdentityOf(row).icon} />;
+  /*
+   * **派出去的那两类画脸，其余画图标。** 子代理行与团队成员行手里有 `expert`
+   * （事件带来的专家名），按它去查那张表；查不到就是这一位没有头像，退回身份图标
+   * ——与「这个包没有声明 avatar」走同一条降级，屏幕上不会多出一个破图。
+   */
+  return (
+    <AgentAvatar
+      {...(row.expert === undefined ? {} : { agent: row.expert })}
+      icon={processIdentityOf(row).icon}
+    />
+  );
 }
 
 /**

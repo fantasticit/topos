@@ -17,7 +17,10 @@
     "en": "Expert in modern web technologies and mainstream frameworks, building responsive high-performance web applications with pixel-perfect precision",
     "zh": "精通现代Web技术和主流框架，以像素级精度构建响应式高性能Web应用"
   },
-  "categoryId": { "en": "Engineering", "zh": "工程" },
+  "categoryId": {
+    "en": "Engineering",
+    "zh": "工程"
+  },
   "defaultInitPrompt": {
     "zh": "我们的前端界面需要开发,要求响应式设计和良好的用户交互体验,请前端开发工程师帮我们实现前端功能。",
     "en": "Our frontend interface needs development with requirements for responsive design and good user interaction experience. Please, Frontend Developer, help us implement frontend features."
@@ -56,5 +59,6 @@
     "./skills/fullstack-dev",
     "./skills/github",
     "./skills/impeccable"
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

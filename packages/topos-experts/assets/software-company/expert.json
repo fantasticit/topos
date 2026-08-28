@@ -28,7 +28,6 @@
         "en": "Delivery Director",
         "zh": "交付总监"
       },
-      "avatar": "avatars/software-team-lead.png",
       "role": "lead"
     },
     {
@@ -41,7 +40,6 @@
         "en": "Product Manager",
         "zh": "产品经理"
       },
-      "avatar": "avatars/software-product-manager.png",
       "role": "member"
     },
     {
@@ -54,7 +52,6 @@
         "en": "Software Architect",
         "zh": "架构师"
       },
-      "avatar": "avatars/software-architect.png",
       "role": "member"
     },
     {
@@ -67,7 +64,6 @@
         "en": "Software Engineer",
         "zh": "工程师"
       },
-      "avatar": "avatars/software-engineer.png",
       "role": "member"
     },
     {
@@ -80,7 +76,6 @@
         "en": "QA Engineer",
         "zh": "QA工程师"
       },
-      "avatar": "avatars/software-qa-engineer.png",
       "role": "member"
     }
   ],

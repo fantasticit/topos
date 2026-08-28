@@ -1,7 +1,7 @@
 import { Button, Modal } from 'antd';
 import { Sparkles } from 'lucide-react';
 
-import { AgentIcon } from './AgentIcon.js';
+import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
 import {
   memberLinesOf,
@@ -12,6 +12,7 @@ import {
   type SummonCard,
   type SummonPerson,
   type SummonRef,
+  cardAvatarOf,
 } from './summon-catalog.js';
 import styles from './summon.module.css';
 
@@ -65,7 +66,11 @@ export function SummonDetail(props: {
       <div className={styles.detail} data-summon-detail={card.id} data-summon-kind={card.kind}>
         <div className={styles.detailHead}>
           <span className={styles.detailAvatar} data-tone={tone} aria-hidden>
-            <AgentIcon icon={card.kind === 'team' ? 'users-round' : 'bot'} size={22} />
+            <AgentAvatar
+              {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
+              icon={card.kind === 'team' ? 'users-round' : 'bot'}
+              size={22}
+            />
           </span>
           <span className={styles.copy}>
             <span className={styles.cardProfession} data-summon-title="true">
@@ -171,7 +176,11 @@ function MemberRow(props: { member: SummonPerson }) {
       {...(member.lead ? { 'data-summon-lead': 'true' } : {})}
     >
       <span className={styles.avatar} data-tone={tone} aria-hidden>
-        <AgentIcon icon="bot" size={14} />
+        <AgentAvatar
+          {...(member.avatar === undefined ? {} : { avatar: member.avatar })}
+          icon="bot"
+          size={14}
+        />
       </span>
       <span className={styles.memberCopy}>
         <span className={styles.memberName}>{lines.title}</span>
