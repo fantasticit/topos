@@ -97,7 +97,7 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
      * ## 这句话此前是"一个文件都不会被动"，而那已经不成立了
      *
      * 只读的运行仍然可能有**交付落点**：组合根把工作区里的成果与草稿两个目录作为额外
-     * 可写根交给**派生运行**（协作成员 / 派生的助手，见 `@topos/core/deploy` 的
+     * 可写根交给**派生运行**（团队成员 / 子代理，见 `@topos/core/deploy` 的
      * `ensureDerivedWritableRoots`），而 `narrowPolicyForAutomation` 只收掉工作区**之外**
      * 的那些——工作区里的这两个留着。
      *
@@ -120,6 +120,12 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
      * 可写根（`run-wiring.ts` 上记着"只读的成员，它的 `rm` 够得着……"）。所以能承诺的
      * 是**那两个目录之外**的已有文件不会被动——那才是用户真正在意的那一半（他的项目文件）。
      *
+     * **正文里必须把两个都排除掉，不能只排成果目录。** 落点是
+     * `[outputDirnameOf(...), draftsDirnameOf(...)]` 两个；草稿目录同样进 `extraWritableRoots`、
+     * 同样够得着 `Bash` 的 `rm`（`member.ts` 那段更是明写"整个草稿目录捞不回来"）。
+     * 只排一个的失败场景很具体：用户把自己的写作项目选成工作区、根下正好有 `drafts/`，
+     * 而界面刚向他保证过那里的文件不会被动。
+     *
      * ## 用词按术语表，且不许漏掉一条路
      *
      * 「团队成员」与「子代理」是这个产品既有的说法（`active-dock.ts` 的
@@ -128,7 +134,7 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
      * 只说"交给团队成员"会让人以为必须先建一支团队。
      */
     detail:
-      '任务运行时不能修改或删除工作区里已有的文件（成果目录除外），也不能写入工作区以外的任何位置，这类操作会被拒绝。' +
+      '任务运行时不能修改或删除工作区里已有的文件（成果目录与草稿目录除外），也不能写入工作区以外的任何位置，这类操作会被拒绝。' +
       '它可以读取文件与查询信息；若它把工作交给团队成员或子代理，他们产出的成果会存入工作区的成果目录，同名的旧成果会被覆盖。' +
       `若这条任务需要自己新建或改动文件，请改选「${AUTOMATION_APPROVED_MODE_LABELS['workspace-write']}」。`,
   },

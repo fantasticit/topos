@@ -161,29 +161,35 @@ describe('派生运行的额外可写根', () => {
    * 客户端没拿到系统授权（`EPERM`，`stat` 过得去、`mkdir` 过不去）。
    *
    * 这里用"父目录不可写"造出 `EACCES`，它与上面那两种走的是同一条分支。
-   * **root 身份下这条造不出来**（谁都拦不住 root 写），那时跳过。
+   *
+   * **两种环境下造不出来，用 `skipIf` 明着跳过**（与 `test/store/doc-store.test.ts`
+   * 那条同一个写法、同一个理由）：Windows 上 POSIX 权限位没有对应语义，`chmod` 对目录
+   * 只映射只读属性、建子项时根本不看它；root 身份下谁都拦不住写。
+   *
+   * **裸 `return` 不行**：那样这条用例在被跳过的环境里报告为绿，而它唯一该守的正是
+   * 那类环境之外的失败——一次假信心比没有用例更糟。
    */
-  it('落点因权限建不出来时也只是丢掉那个根，不抛', async () => {
-    if (process.getuid?.() === 0) {
-      return;
-    }
-    const locked = path.join(base, 'locked');
-    fs.mkdirSync(locked, { recursive: true });
-    fs.chmodSync(locked, 0o500);
-    try {
-      const roots = await ensureDerivedWritableRoots({
-        workspaceRoot: locked,
-        homedir: base,
-        platform: 'linux',
-        landingDirnames: ['out', 'drafts'],
-      });
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    '落点因权限建不出来时也只是丢掉那个根，不抛',
+    async () => {
+      const locked = path.join(base, 'locked');
+      fs.mkdirSync(locked, { recursive: true });
+      fs.chmodSync(locked, 0o500);
+      try {
+        const roots = await ensureDerivedWritableRoots({
+          workspaceRoot: locked,
+          homedir: base,
+          platform: 'linux',
+          landingDirnames: ['out', 'drafts'],
+        });
 
-      // 两个落点都建不出来 → 都不在表里；这台机器的缺省根照常给。
-      expect(roots).toEqual([base]);
-    } finally {
-      fs.chmodSync(locked, 0o700);
-    }
-  });
+        // 两个落点都建不出来 → 都不在表里；这台机器的缺省根照常给。
+        expect(roots).toEqual([base]);
+      } finally {
+        fs.chmodSync(locked, 0o700);
+      }
+    },
+  );
 
   it('目录已经在了不报错——每一轮运行都会调它一次', async () => {
     const input = {
