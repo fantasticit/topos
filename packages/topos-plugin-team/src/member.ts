@@ -265,6 +265,34 @@ export function memberAgentConfig(
       allowed.includes(tool.name),
     ),
     /*
+     * **派生运行不重跑工具扩展。**
+     *
+     * 上面那份 `tools` 来自 `inheritedTools`，而安装点交下来的正是
+     * `createToolSuite` 的**输出**（`runtime.ts` 的 `inheritedTools: suite.tools`）
+     * ——内置 + ask + extra + **扩展已经贡献过的那些**。`...base` 把
+     * `toolExtensions` 原样带下去的话，`createToolSuite` 会在这份表之上**再跑一遍**
+     * （`composition/tools.ts` 的 `appendExtensionTools` 无条件执行），于是任何
+     * 「由扩展贡献 **且** 在专家白名单里」的工具装两次，`finalizeAgentTools` 当场抛
+     * `DUPLICATE_TOOL_NAME`，这次派发整个失败。
+     *
+     * `Skill` 从 `DEFAULT_TOOL_NAMES` 搬进 `@topos/plugin-skill` 之后就是第一个同时
+     * 满足这两条的（多数专家的 md 没有 `tools` 字段，走默认白名单，而它在里面）。
+     *
+     * **这不改变任何访问权**：扩展贡献的工具本来就经 `inheritedTools` 进得来、再由
+     * 白名单裁一次，与跑不跑扩展无关。`extensions` 口袋里删键那些照旧要删——它还管
+     * 提示词节与装配标志，是另一回事。
+     */
+    toolExtensions: undefined,
+    /*
+     * **`extraTools` 同理，而且它自己就够撞。**
+     *
+     * `createToolSuite` 拼的是 `[...(config.tools ?? builtin), ...ask, ...config.extraTools]`
+     * ——`config.tools` 里已经有的东西，`extraTools` 会原样再摆一遍。宿主经
+     * `extraTools` 交下来的工具（桌面端的交付面就是这么进来的）只要落在专家白名单里，
+     * 这次派发就起不来。
+     */
+    extraTools: undefined,
+    /*
      * **把白名单本身也交下去**，不只用它裁一次：装配是分槽拼的，
      * `createToolSuite` 之后还会追加别的槽，只裁 `tools` 就只裁了第一个槽
      * （`agent.ts` 的 `expertScoped` 那段注释写了长的）。
