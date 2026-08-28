@@ -6,6 +6,7 @@ import {
   redactMcpConfig,
   removeMcpServer,
   setMcpServerEnabled,
+  stableJson,
   updateMcpConfig,
   upsertMcpServer,
   type McpConfigDoc,
@@ -23,6 +24,7 @@ export const MCP_METHODS = Object.freeze([
   'mcp.remove',
   'mcp.set-enabled',
   'mcp.test',
+  'mcp.activate',
   'mcp.import',
 ]);
 
@@ -51,9 +53,16 @@ export async function handleMcp(
     });
   }
   if (method === 'mcp.set-enabled') {
-    return mutate(host, (current) =>
-      setMcpServerEnabled(current, idOf(params), booleanOf(params.enabled, 'enabled')),
-    );
+    const id = idOf(params);
+    const enabled = booleanOf(params.enabled, 'enabled');
+    if (enabled) {
+      throw new HostError(
+        'MCP_TEST_REQUIRED',
+        '启用 MCP 服务前必须验证当前连接配置。请使用“测试并启用”完成连接验证。',
+        { rpcCode: -32602 },
+      );
+    }
+    return mutate(host, (current) => setMcpServerEnabled(current, id, false));
   }
   if (method === 'mcp.import') {
     return importServers(host, params);
@@ -61,6 +70,10 @@ export async function handleMcp(
   if (method === 'mcp.test') {
     await assertMcpEnabled(host);
     return testServer(host, idOf(params));
+  }
+  if (method === 'mcp.activate') {
+    await assertMcpEnabled(host);
+    return activateServer(host, idOf(params));
   }
   throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
 }
@@ -98,11 +111,31 @@ async function importServers(host: ToposHost, params: Record<string, unknown>): 
 }
 
 async function testServer(host: ToposHost, id: string): Promise<unknown> {
+  return testConfiguredServer(host, await configuredServer(host, id));
+}
+
+async function activateServer(host: ToposHost, id: string): Promise<unknown> {
+  const testedServer = await configuredServer(host, id);
+  const test = await testConfiguredServer(host, testedServer);
+  if (!test.ok) {
+    return { test, config: redactMcpConfig(await readMcpConfig(host.process.docs)) };
+  }
+  const config = await updateMcpConfig(host.process.docs, (current) =>
+    enableTestedMcpServer(current, testedServer),
+  );
+  return { test, config: redactMcpConfig(config) };
+}
+
+async function configuredServer(host: ToposHost, id: string): Promise<McpServerConfig> {
   const config = await readMcpConfig(host.process.docs);
   const server = config.servers.find((item) => item.id === id);
   if (server === undefined) {
     throw notFound(id);
   }
+  return server;
+}
+
+async function testConfiguredServer(host: ToposHost, server: McpServerConfig) {
   const workspace = await selectedWorkspace(host);
   const runtime = await openMcpRuntime(
     { version: 1, servers: [{ ...server, enabled: true } as McpServerConfig] },
@@ -122,6 +155,23 @@ async function testServer(host: ToposHost, id: string): Promise<unknown> {
   } finally {
     await runtime.close();
   }
+}
+
+export function enableTestedMcpServer(
+  current: McpConfigDoc,
+  testedServer: McpServerConfig,
+): McpConfigDoc {
+  const server = current.servers.find((item) => item.id === testedServer.id);
+  if (server === undefined) {
+    throw notFound(testedServer.id);
+  }
+  if (stableJson(server) !== stableJson(testedServer)) {
+    throw new HostError(
+      'MCP_CONFIG_CHANGED',
+      '连接测试期间服务配置已发生变化。为避免启用未经验证的配置，本次启用已取消；请重新测试。',
+    );
+  }
+  return setMcpServerEnabled(current, testedServer.id, true);
 }
 
 async function selectedWorkspace(host: ToposHost) {

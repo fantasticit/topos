@@ -21,8 +21,6 @@ import type {
   DiagnosticsSelectionView,
   DiagnosticsTargetsView,
 } from './diagnostics-view.js';
-import type { McpPort } from './use-mcp.js';
-import { McpCenter } from './McpCenter.js';
 import type { DoctorReport, StatsOverview } from './observability-commands.js';
 import type { RunRecord } from './run-ledger.js';
 import { NATIVE_SKIN, type SkinManifest } from './skin.js';
@@ -30,7 +28,7 @@ import nav from './nav-item.module.css';
 import styles from './app-settings.module.css';
 
 type SettingsPane =
-  'appearance' | 'shortcuts' | 'model' | 'mcp' | 'user' | 'profile' | 'diagnostics' | 'memory';
+  'appearance' | 'shortcuts' | 'model' | 'user' | 'profile' | 'diagnostics' | 'memory';
 
 /**
  * 诊断页那几格**可给可不给**的口子。
@@ -75,7 +73,6 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   appearance: '外观',
   shortcuts: '快捷键',
   model: '模型',
-  mcp: 'MCP 服务器',
   user: '称呼',
   profile: '资料',
   diagnostics: '诊断',
@@ -100,7 +97,6 @@ function ShortcutPane(props: {
 }
 
 function availablePanes(props: {
-  readonly mcp?: McpPort | undefined;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   readonly onSaveName?: ((displayName: string) => void) | undefined;
   readonly onLoadStats?: (() => Promise<StatsOverview>) | undefined;
@@ -113,7 +109,6 @@ function availablePanes(props: {
     'appearance',
     ...shortcutPaneOf(props.onSaveComposerSendShortcut),
     'model',
-    ...(props.mcp === undefined ? [] : (['mcp'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
     ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
@@ -168,8 +163,6 @@ export function AppSettings(props: {
   onRevealDiagnosticsExport?: (() => Promise<void>) | undefined;
   /** 长期记忆的读取与编辑口子。不给即不摆一个无法读取内容的空页。 */
   memory?: MemoryPort | undefined;
-  /** 用户级 MCP 配置。没连上宿主时不给，避免摆一个无法保存的表单。 */
-  mcp?: McpPort | undefined;
 }) {
   const models = props.models ?? [];
   const [pane, setPane] = useState<SettingsPane>('appearance');
@@ -248,7 +241,6 @@ export function AppSettings(props: {
               shortcut={props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT}
               onSave={props.onSaveComposerSendShortcut}
             />
-            {pane === 'mcp' && props.mcp !== undefined ? <McpCenter port={props.mcp} /> : null}
             {pane === 'user' && props.onSaveName !== undefined ? (
               <UserCenter
                 {...(props.displayName === undefined ? {} : { displayName: props.displayName })}

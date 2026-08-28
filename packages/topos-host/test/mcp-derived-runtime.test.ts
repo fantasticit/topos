@@ -164,6 +164,10 @@ describe('MCP 派生运行共享', () => {
       modelName: 'test-model',
       deploymentMode: 'workspace-write',
       requiredEnforcement: 'full',
+      shell:
+        process.platform === 'win32'
+          ? ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command']
+          : ['/bin/sh', '-c'],
       toolExtensions: [integration.toolExtension],
     } as unknown as AgentConfig;
 

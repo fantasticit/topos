@@ -32,20 +32,20 @@ export function validateSecretDrafts(drafts: readonly McpSecretDraft[]): string 
   for (const draft of drafts) {
     const name = draft.name.trim();
     if (name === '') {
-      return '请输入秘密字段名称。';
+      return '请输入凭据字段名称。';
     }
     if (names.has(name)) {
-      return `秘密字段名称「${name}」重复。`;
+      return `凭据字段名称「${name}」重复。`;
     }
     names.add(name);
     if (draft.operation !== 'replace') {
       continue;
     }
     if (draft.value === '') {
-      return `请输入秘密字段「${name}」的替换值。`;
+      return `请输入凭据字段「${name}」的替换值。`;
     }
     if (draft.source === 'env' && !/^[A-Za-z_][A-Za-z0-9_]*$/u.test(draft.value.trim())) {
-      return `秘密字段「${name}」的环境变量名无效。`;
+      return `凭据字段「${name}」的环境变量名无效。`;
     }
   }
   return undefined;
@@ -108,7 +108,7 @@ export function McpSecretEditor(props: {
     >
       <div className={styles.secretEditorHead}>
         <div>
-          <span id="mcp-secret-editor-heading">秘密字段</span>
+          <span id="mcp-secret-editor-heading">凭据字段</span>
           <p>已有值保持遮罩；可逐项保留、替换或删除。</p>
         </div>
         <Button data-mcp-add-secret icon={<Plus size={14} />} onClick={add}>
@@ -128,14 +128,14 @@ export function McpSecretEditor(props: {
           ) : (
             <Input
               data-mcp-new-secret-name
-              aria-label="新秘密字段名称"
+              aria-label="新凭据字段名称"
               value={draft.name}
               onChange={(event) => update(draft.id, { name: event.target.value })}
             />
           )}
           {draft.existing ? (
             <Select
-              aria-label={`秘密字段「${draft.name}」的更新方式`}
+              aria-label={`凭据字段「${draft.name}」的更新方式`}
               value={draft.operation}
               options={[
                 { value: 'preserve', label: '保留' },
@@ -146,7 +146,7 @@ export function McpSecretEditor(props: {
             />
           ) : (
             <Button
-              aria-label={`移除新秘密字段${draft.name === '' ? '' : `「${draft.name}」`}`}
+              aria-label={`移除新凭据字段${draft.name === '' ? '' : `「${draft.name}」`}`}
               icon={<Trash2 size={14} />}
               onClick={() => props.onChange(props.drafts.filter((item) => item.id !== draft.id))}
             />
@@ -184,7 +184,7 @@ function SecretReplacement(props: {
 }) {
   const inputProps = {
     'data-mcp-new-secret-value': props.draft.existing ? undefined : true,
-    'aria-label': `秘密字段「${props.draft.name || '新字段'}」的替换值`,
+    'aria-label': `凭据字段「${props.draft.name || '新字段'}」的替换值`,
     value: props.draft.value,
     onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
       props.onChange({ value: event.target.value }),
@@ -192,7 +192,7 @@ function SecretReplacement(props: {
   return (
     <div className={styles.secretReplacement}>
       <Select
-        aria-label={`秘密字段「${props.draft.name || '新字段'}」的值来源`}
+        aria-label={`凭据字段「${props.draft.name || '新字段'}」的值来源`}
         value={props.draft.source}
         options={[
           { value: 'literal', label: '受限存储' },

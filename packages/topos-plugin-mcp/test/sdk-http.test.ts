@@ -62,6 +62,40 @@ describe('官方 SDK Streamable HTTP 客户端', () => {
     }
   });
 
+  it('服务把版本探测误报为 500 时回退到兼容协议初始化', async () => {
+    let probeCount = 0;
+    const endpoint = await startServer(
+      () => {
+        const server = new McpServer(
+          { name: 'topos-legacy-http-test', version: '1.0.0' },
+          {
+            capabilities: { tools: {} },
+            supportedProtocolVersions: ['2025-06-18'],
+          },
+        );
+        server.setRequestHandler('tools/list', async () => ({ tools: [tool('legacy-search')] }));
+        return server;
+      },
+      (body) => {
+        const request = JSON.parse(body.toString('utf8')) as { readonly method?: string };
+        if (request.method !== 'server/discover') {
+          return undefined;
+        }
+        probeCount += 1;
+        return new Response('unsupported probe', { status: 500 });
+      },
+    );
+
+    const client = await createSdkMcpClient(config(endpoint), { workspaceRoot: process.cwd() });
+    try {
+      expect(client.protocolVersion).toBe('2025-06-18');
+      expect((await client.listTools()).map((item) => item.name)).toEqual(['legacy-search']);
+      expect(probeCount).toBe(1);
+    } finally {
+      await client.close();
+    }
+  });
+
   it('拒绝非本机明文 HTTP、非 HTTP 协议和带凭据的跨源重定向', async () => {
     await expect(
       createSdkMcpClient(config('http://192.0.2.1/mcp'), { workspaceRoot: process.cwd() }),
@@ -152,7 +186,10 @@ function config(url: string): McpHttpServerConfig {
   };
 }
 
-async function startServer(factory: (headers: Headers) => McpServer): Promise<string> {
+async function startServer(
+  factory: (headers: Headers) => McpServer,
+  intercept?: ((body: Buffer) => Response | undefined) | undefined,
+): Promise<string> {
   const handler = createMcpHandler(
     ({ requestInfo }) => factory(requestInfo?.headers ?? new Headers()),
     { responseMode: 'json' },
@@ -160,13 +197,16 @@ async function startServer(factory: (headers: Headers) => McpServer): Promise<st
   const server = createServer(async (request, response) => {
     try {
       const body = await readBody(request);
-      const webResponse = await handler.fetch(
-        new Request(`http://${request.headers.host}${request.url ?? '/'}`, {
-          method: request.method ?? 'POST',
-          headers: headersOf(request.headers),
-          ...(body.byteLength === 0 ? {} : { body }),
-        }),
-      );
+      const intercepted = intercept?.(body);
+      const webResponse =
+        intercepted ??
+        (await handler.fetch(
+          new Request(`http://${request.headers.host}${request.url ?? '/'}`, {
+            method: request.method ?? 'POST',
+            headers: headersOf(request.headers),
+            ...(body.byteLength === 0 ? {} : { body }),
+          }),
+        ));
       response.writeHead(webResponse.status, Object.fromEntries(webResponse.headers.entries()));
       response.end(Buffer.from(await webResponse.arrayBuffer()));
     } catch (error) {
