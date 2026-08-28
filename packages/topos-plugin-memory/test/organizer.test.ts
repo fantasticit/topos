@@ -94,6 +94,7 @@ describe('候选整理调度', () => {
         turnId: 'r1:0',
         records: [
           {
+            text: CURRENT.text,
             id: CURRENT.id,
             revision: CURRENT.revision,
             scope: CURRENT.scope,
@@ -187,6 +188,7 @@ describe('候选整理调度', () => {
         runId: 'r1',
         turnId: 'r1:0',
         records: [USER_CURRENT, CURRENT].map((record) => ({
+          text: record.text,
           id: record.id,
           revision: record.revision,
           scope: record.scope,
@@ -265,6 +267,7 @@ describe('候选整理调度', () => {
         turnId: 'r1:0',
         records: [
           {
+            text: CURRENT.text,
             id: CURRENT.id,
             revision: CURRENT.revision,
             scope: CURRENT.scope,

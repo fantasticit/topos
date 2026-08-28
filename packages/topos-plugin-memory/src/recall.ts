@@ -436,6 +436,7 @@ export async function recallMemories(options: RecallMemoriesOptions): Promise<Me
     runId: options.runId,
     turnId: options.turnId,
     records: selected.map(({ record, reasons }) => ({
+      text: record.text,
       id: record.id,
       revision: record.revision,
       scope: record.scope,

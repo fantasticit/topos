@@ -39,8 +39,6 @@ import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
  * 挖出来的好处还在于它**永远跟着回放条目的定义走**，不会各自漂移。
  */
 type MemoryScope = Extract<ReplayEntry, { kind: 'memory' }>['scope'];
-type MemorySource = 'model' | 'user' | 'organizer';
-type MemoryRecallReason = 'always' | 'lexical' | 'semantic' | 'phrase' | 'id' | 'tag';
 type SubagentStatus = Extract<ReplayEntry, { kind: 'subagent-report' }>['status'];
 type NoticeLevel = Extract<ReplayEntry, { kind: 'notice' }>['level'];
 type ToolOutcome = NonNullable<ReplayToolCall['outcome']>;
@@ -67,55 +65,6 @@ export const MEMORY_SCOPE_LABELS: Readonly<Record<MemoryScope, string>> = {
   workspace: '工作区',
   user: '用户',
 };
-
-const MEMORY_SOURCE_LABELS: Readonly<Record<MemorySource, string>> = {
-  model: '模型写入',
-  user: '用户维护',
-  organizer: '候选审核',
-};
-
-const MEMORY_REASON_LABELS: Readonly<Record<MemoryRecallReason, string>> = {
-  always: '始终带入',
-  lexical: '词面相关',
-  semantic: '语义相关',
-  phrase: '精确短语',
-  id: '标识匹配',
-  tag: '标签匹配',
-};
-
-function memoryScopeLabelOf(value: string): string {
-  return MEMORY_SCOPE_LABELS[value as MemoryScope] ?? '未知范围';
-}
-
-function memorySourceLabelOf(value: string): string {
-  return MEMORY_SOURCE_LABELS[value as MemorySource] ?? '未知来源';
-}
-
-function memoryReasonLabelOf(value: string): string {
-  return MEMORY_REASON_LABELS[value as MemoryRecallReason] ?? '其他匹配';
-}
-
-function memoryFallbackLabelOf(value: string): string {
-  if (value === 'embedding-timeout') {
-    return '语义检索超时';
-  }
-  if (value === 'embedding-failed') {
-    return '语义检索失败';
-  }
-  if (value.startsWith('record-unavailable:')) {
-    return '部分记忆记录不可用';
-  }
-  if (value.startsWith('scope-unavailable:')) {
-    return '部分记忆范围不可用';
-  }
-  if (value.startsWith('candidate-index-stale:')) {
-    return '候选索引数据已过期';
-  }
-  if (value.startsWith('candidate-index-')) {
-    return '候选索引不可用';
-  }
-  return '其他召回能力已降级';
-}
 
 export const SUBAGENT_STATUS_LABELS: Readonly<Record<SubagentStatus, string>> = {
   completed: '已交付',
@@ -353,53 +302,34 @@ function otherDetail(entry: Extract<ReplayEntry, { kind: 'other' }>): string {
 
 function memoryContextDetail(payload: Readonly<Record<string, unknown>> | undefined): string {
   if (payload === undefined) {
-    return '记忆上下文快照（载荷不可用）';
+    return '本轮记忆记录暂不可用';
   }
   const records = Array.isArray(payload.records) ? payload.records : [];
   const budget =
     typeof payload.budget === 'object' && payload.budget !== null
       ? (payload.budget as Record<string, unknown>)
       : {};
-  const fallback = Array.isArray(payload.fallback) ? payload.fallback : [];
-  const scopes = [
-    ...new Set(
-      records.flatMap((record) => {
-        const scope = (record as { scope?: unknown }).scope;
-        return typeof scope === 'string' ? [scope] : [];
-      }),
-    ),
-  ];
-  const sources = [
-    ...new Set(
-      records.flatMap((record) => {
-        const source = (record as { source?: unknown }).source;
-        return typeof source === 'string' ? [source] : [];
-      }),
-    ),
-  ];
-  const reasons = [
-    ...new Set(
-      records.flatMap((record) => {
-        const value = (record as { reasons?: unknown }).reasons;
-        return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [];
-      }),
-    ),
-  ];
-  const fallbackLabels = [
-    ...new Set(
-      fallback
-        .filter((value): value is string => typeof value === 'string')
-        .map(memoryFallbackLabelOf),
-    ),
-  ];
-  return joined(
-    `本轮召回 ${counted(records.length)} 条`,
-    scopes.length === 0 ? '' : `范围 ${[...new Set(scopes.map(memoryScopeLabelOf))].join('、')}`,
-    sources.length === 0 ? '' : `来源 ${[...new Set(sources.map(memorySourceLabelOf))].join('、')}`,
-    reasons.length === 0 ? '' : `命中 ${[...new Set(reasons.map(memoryReasonLabelOf))].join('、')}`,
-    budget.truncated === true ? '已按预算截断' : '',
-    fallbackLabels.length === 0 ? '' : `降级 ${fallbackLabels.join('、')}`,
-  );
+  const fallback = Array.isArray(payload.fallback) && payload.fallback.length > 0;
+  if (budget.truncated === true) {
+    return `部分记忆未载入，本轮参考了 ${counted(records.length)} 条记忆`;
+  }
+  if (fallback) {
+    return `记忆检索已降级，本轮参考了 ${counted(records.length)} 条记忆`;
+  }
+  return `本轮参考了 ${counted(records.length)} 条记忆`;
+}
+
+function memoryContextTextsOf(entry: ReplayEntry): readonly string[] | undefined {
+  if (entry.kind !== 'other' || entry.extType !== 'topos.memory.context') {
+    return undefined;
+  }
+  const records = Array.isArray(entry.extensionPayload?.records)
+    ? entry.extensionPayload.records
+    : [];
+  return records.flatMap((record) => {
+    const text = (record as { text?: unknown }).text;
+    return typeof text === 'string' && text.trim() !== '' ? [text.trim()] : [];
+  });
 }
 
 /**
@@ -412,7 +342,10 @@ export function replayEntryViewOf(entry: ReplayEntry): ReplayEntryView {
   return {
     seq: entry.seq,
     kind: entry.kind,
-    label: REPLAY_ENTRY_LABELS[entry.kind],
+    label:
+      entry.kind === 'other' && entry.extType === 'topos.memory.context'
+        ? '记忆'
+        : REPLAY_ENTRY_LABELS[entry.kind],
     detail: detailOf(entry),
     toolCalls: entry.kind === 'assistant' ? entry.toolCalls : [],
     ...(entry.at === undefined ? {} : { at: entry.at }),
@@ -571,7 +504,15 @@ type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
  * 某一档加回上限时，界面上"共 N 字"那句话不用重写。
  */
 export function replayEntryBodyOf(entry: ReplayEntry): ReplayBodyView | undefined {
-  if (!replayEntryHasBody(entry)) {
+  const memoryTexts = memoryContextTextsOf(entry);
+  if (memoryTexts !== undefined) {
+    if (memoryTexts.length === 0) {
+      return undefined;
+    }
+    const text = memoryTexts.join('\n\n');
+    return { text, chars: text.length, truncated: false };
+  }
+  if (!isBodyEntry(entry) || entry.text === '') {
     return undefined;
   }
   return { text: entry.text, chars: entry.text.length, truncated: false };
@@ -581,8 +522,16 @@ export function replayEntryBodyOf(entry: ReplayEntry): ReplayBodyView | undefine
  * 这一条点不点得开。**与取正文分开**：渲染每一行时都要问一次这个，而取正文会切一份
  * 上万字的串出来——那一份只在用户真的点开时才该产生。
  */
-export function replayEntryHasBody(entry: ReplayEntry): entry is BodyEntry {
-  return (BODY_KINDS as readonly string[]).includes(entry.kind) && (entry as BodyEntry).text !== '';
+function isBodyEntry(entry: ReplayEntry): entry is BodyEntry {
+  return (BODY_KINDS as readonly string[]).includes(entry.kind);
+}
+
+export function replayEntryHasBody(entry: ReplayEntry): boolean {
+  const memoryTexts = memoryContextTextsOf(entry);
+  if (memoryTexts !== undefined) {
+    return memoryTexts.length > 0;
+  }
+  return isBodyEntry(entry) && entry.text !== '';
 }
 
 /**

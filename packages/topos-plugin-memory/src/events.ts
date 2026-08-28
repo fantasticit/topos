@@ -19,6 +19,7 @@ export const MEMORY_RECALL_REASONS = [
 export type MemoryRecallReason = (typeof MEMORY_RECALL_REASONS)[number];
 
 export interface MemoryContextRecordRef {
+  readonly text: string;
   readonly id: string;
   readonly revision: number;
   readonly scope: MemoryScope;

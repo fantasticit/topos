@@ -1,5 +1,5 @@
 import { extensionDisplayEvent } from '@topos/core/extension';
-import type { AgentEvent, MemoryScope } from '@topos/core';
+import type { AgentEvent } from '@topos/core';
 
 import type { MemoryContextPayload } from './events.js';
 import { MEMORY_NAMESPACE } from './types.js';
@@ -12,53 +12,53 @@ export const MEMORY_CONTEXT_DISPLAY_TYPE = extensionDisplayEvent({
   display: { title: '' },
 }).unknownType;
 
-const SCOPE_TAG: Readonly<Record<MemoryScope, string>> = {
-  user: '用户级',
-  workspace: '工作区级',
-  session: '会话级',
-  run: '运行级',
-};
-
-const CONTEXT_SOURCE_LABEL = {
-  model: '模型写入',
-  user: '用户维护',
-  organizer: '候选审核通过',
-} as const;
-
-/** 展示本轮选择证据、降级与预算裁切，正文取事件里已记录的精确文本。 */
-export function memoryContextDisplayEvent(payload: MemoryContextPayload): AgentEvent {
-  const degraded = payload.fallback.length > 0;
-  let state = '完整';
+function userVisibleContent(payload: MemoryContextPayload): {
+  readonly title: string;
+  readonly text: string;
+  readonly tone: 'amber' | 'teal';
+} {
   if (payload.budget.truncated) {
-    state = '已按预算截断';
-  } else if (degraded) {
-    state = '已降级';
+    return {
+      title: '部分记忆未载入',
+      text: '受上下文容量限制，本轮仅载入了部分记忆。',
+      tone: 'amber',
+    };
   }
+  if (payload.fallback.length > 0) {
+    return {
+      title: '记忆检索已降级',
+      text: '部分记忆暂时无法检索，本轮已使用可用信息继续。',
+      tone: 'amber',
+    };
+  }
+  return {
+    title: `本轮参考了 ${String(payload.records.length)} 条记忆`,
+    text: payload.records
+      .map((record) => record.text.trim())
+      .filter(Boolean)
+      .join('\n\n'),
+    tone: 'teal',
+  };
+}
+
+/** 正常空快照只负责清除模型上下文；异常空结果仍需让用户知道发生了什么。 */
+export function memoryContextShouldDisplay(payload: MemoryContextPayload): boolean {
+  return payload.records.length > 0 || payload.budget.truncated || payload.fallback.length > 0;
+}
+
+/** 会话里只展示已采用的记忆正文；完整召回证据留在会话事件中供诊断读取。 */
+export function memoryContextDisplayEvent(payload: MemoryContextPayload): AgentEvent {
+  const content = userVisibleContent(payload);
   return extensionDisplayEvent({
     pluginId: MEMORY_NAMESPACE,
     name: MEMORY_CONTEXT_DISPLAY_EVENT,
     display: {
-      title: `本轮召回 ${String(payload.records.length)} 条记忆`,
+      title: content.title,
       icon: 'database',
-      tone: degraded ? 'amber' : 'teal',
-      tag: '记忆',
-      summary: `使用 ${String(payload.budget.usedTokens)}/${String(payload.budget.limitTokens)} 个估算 token。`,
-      state,
-      blocks: [
-        { kind: 'text', text: payload.text, format: 'plain' },
-        {
-          kind: 'items',
-          items: payload.records.map((record) => ({
-            label: `${record.id}@${String(record.revision)}`,
-            tag: SCOPE_TAG[record.scope],
-            state: `${CONTEXT_SOURCE_LABEL[record.source]} · ${record.reasons.join('、')}`,
-          })),
-        },
-        ...(payload.fallback.length === 0
-          ? []
-          : [{ kind: 'chips' as const, chips: payload.fallback }]),
-      ],
+      tone: content.tone,
+      initiallyExpanded: false,
+      blocks: content.text === '' ? [] : [{ kind: 'text', text: content.text, format: 'prose' }],
     },
-    message: `本轮召回了 ${String(payload.records.length)} 条记忆。`,
+    message: `本轮参考了 ${String(payload.records.length)} 条记忆。`,
   });
 }

@@ -22,7 +22,7 @@ import {
 } from '@topos/core';
 import { maskBoundaryOf } from '@topos/core/extension';
 
-import { memoryContextDisplayEvent } from './display.js';
+import { memoryContextDisplayEvent, memoryContextShouldDisplay } from './display.js';
 import {
   MEMORY_CONTEXT_EVENT,
   memoryContextEvent,
@@ -268,7 +268,7 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
         });
         current = result.payload;
         await log.append([result.event]);
-        if (result.payload.records.length > 0) {
+        if (memoryContextShouldDisplay(result.payload)) {
           options.emit?.(memoryContextDisplayEvent(result.payload));
         }
         for (const fallback of result.payload.fallback) {
@@ -284,7 +284,7 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
     }
     if (current !== undefined && !(await contextIsVisible(log, current))) {
       await log.append([memoryContextEvent(current)]);
-      if (current.records.length > 0) {
+      if (memoryContextShouldDisplay(current)) {
         options.emit?.(memoryContextDisplayEvent(current));
       }
     }

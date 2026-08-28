@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { PRESENTATION_FIELD } from '@topos/core/extension';
 
-import { MEMORY_CONTEXT_DISPLAY_TYPE, memoryContextDisplayEvent } from '@/display';
+import {
+  MEMORY_CONTEXT_DISPLAY_TYPE,
+  memoryContextDisplayEvent,
+  memoryContextShouldDisplay,
+} from '@/display';
 
 function displayOf(event: ReturnType<typeof memoryContextDisplayEvent>): Record<string, unknown> {
   return event.type === '$unknown'
@@ -11,36 +15,8 @@ function displayOf(event: ReturnType<typeof memoryContextDisplayEvent>): Record<
 }
 
 describe('记忆上下文现场卡片', () => {
-  it('展示精确正文、作用域、命中理由、预算裁切和降级', () => {
-    const event = memoryContextDisplayEvent({
-      text: '模型实际读取的完整记忆正文',
-      query: '本轮问题',
-      runId: 'r1',
-      turnId: 'r1:0',
-      records: [
-        {
-          id: 'm1',
-          revision: 3,
-          scope: 'workspace',
-          recall: 'relevant',
-          source: 'model',
-          reasons: ['lexical', 'semantic'],
-        },
-      ],
-      budget: { limitTokens: 512, usedTokens: 120, truncated: true },
-      fallback: ['embedding-timeout'],
-    });
-
-    expect(event).toMatchObject({ type: '$unknown', unknownType: MEMORY_CONTEXT_DISPLAY_TYPE });
-    const display = displayOf(event);
-    expect(JSON.stringify(display)).toContain('模型实际读取的完整记忆正文');
-    expect(JSON.stringify(display)).toContain('m1@3');
-    expect(JSON.stringify(display)).toContain('embedding-timeout');
-    expect(display.state).toBe('已按预算截断');
-  });
-
-  it('区分完整召回与未截断的降级召回', () => {
-    const payload = {
+  it('正常空快照不显示，但空结果中的裁切或降级仍然可见', () => {
+    const empty = {
       text: '',
       query: '本轮问题',
       runId: 'r1',
@@ -50,12 +26,89 @@ describe('记忆上下文现场卡片', () => {
       fallback: [],
     } as const;
 
-    const complete = displayOf(memoryContextDisplayEvent(payload));
-    const degraded = displayOf(
-      memoryContextDisplayEvent({ ...payload, fallback: ['embedding-timeout'] }),
+    expect(memoryContextShouldDisplay(empty)).toBe(false);
+    expect(memoryContextShouldDisplay({ ...empty, fallback: ['scope-unavailable:user'] })).toBe(
+      true,
     );
+    expect(
+      memoryContextShouldDisplay({
+        ...empty,
+        budget: { ...empty.budget, truncated: true },
+      }),
+    ).toBe(true);
+  });
 
-    expect(complete).toMatchObject({ state: '完整', tone: 'teal' });
-    expect(degraded).toMatchObject({ state: '已降级', tone: 'amber' });
+  it('正常召回默认收起，展开内容只交出实际采用的记忆正文', () => {
+    const memoryText = '用户希望后续回答直接给出结论。';
+    const event = memoryContextDisplayEvent({
+      text: `<topos-memory-context>\n- [m1@3] (workspace/relevant) ${memoryText}\n</topos-memory-context>`,
+      query: '本轮问题',
+      runId: 'r1',
+      turnId: 'r1:0',
+      records: [
+        {
+          text: memoryText,
+          id: 'm1',
+          revision: 3,
+          scope: 'workspace',
+          recall: 'relevant',
+          source: 'model',
+          reasons: ['lexical', 'semantic'],
+        },
+      ],
+      budget: { limitTokens: 512, usedTokens: 120, truncated: false },
+      fallback: [],
+    });
+
+    expect(event).toMatchObject({ type: '$unknown', unknownType: MEMORY_CONTEXT_DISPLAY_TYPE });
+    const display = displayOf(event);
+    expect(display).toMatchObject({
+      initiallyExpanded: false,
+      blocks: [{ kind: 'text', format: 'prose', text: memoryText }],
+    });
+    expect(display).not.toHaveProperty('tag');
+    expect(display).not.toHaveProperty('summary');
+    expect(display).not.toHaveProperty('state');
+    const visible = JSON.stringify(display);
+    expect(visible).not.toContain('<topos-memory-context>');
+    expect(visible).not.toContain('m1@3');
+    expect(visible).not.toContain('workspace');
+    expect(visible).not.toContain('embedding-timeout');
+    expect(visible).not.toContain('512');
+  });
+
+  it('裁切或降级时只交出可理解的影响说明，不透出内部错误码', () => {
+    const memoryText = '一条已经载入的记忆';
+    const payload = {
+      text: `<topos-memory-context>\n- [m1@3] (workspace/relevant) ${memoryText}\n</topos-memory-context>`,
+      query: '本轮问题',
+      runId: 'r1',
+      turnId: 'r1:0',
+      records: [
+        {
+          text: memoryText,
+          id: 'm1',
+          revision: 3,
+          scope: 'workspace',
+          recall: 'relevant',
+          source: 'model',
+          reasons: ['semantic'],
+        },
+      ],
+      budget: { limitTokens: 512, usedTokens: 120, truncated: true },
+      fallback: ['embedding-timeout'],
+    } as const;
+
+    const display = displayOf(memoryContextDisplayEvent(payload));
+    const block = (display.blocks as readonly Record<string, unknown>[] | undefined)?.[0];
+
+    expect(display).toMatchObject({ initiallyExpanded: false, tone: 'amber' });
+    expect(block).toMatchObject({ kind: 'text', format: 'prose' });
+    expect(block?.text).not.toBe(memoryText);
+    const visible = JSON.stringify(display);
+    expect(visible).not.toContain('<topos-memory-context>');
+    expect(visible).not.toContain('m1@3');
+    expect(visible).not.toContain('embedding-timeout');
+    expect(visible).not.toContain('512');
   });
 });

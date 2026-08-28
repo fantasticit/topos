@@ -22,6 +22,7 @@ describe('记忆上下文快照的投影规则', () => {
     turnId: 'turn-1',
     records: [
       {
+        text: '本轮记忆正文',
         id: 'memory-1',
         revision: 2,
         scope: 'workspace',

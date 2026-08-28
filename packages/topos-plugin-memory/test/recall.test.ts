@@ -78,6 +78,10 @@ describe('记忆召回候选', () => {
     expect(result.selected[1]?.reasons).toContain('lexical');
     expect(result.payload.text).toContain('回答一律使用中文');
     expect(result.payload.text).toContain('部署脚本必须先执行数据库迁移');
+    expect(result.payload.records.map((item) => item.text)).toEqual([
+      '回答一律使用中文',
+      '部署脚本必须先执行数据库迁移',
+    ]);
   });
 
   it('精确短语、稳定标识与标签都成为结构化命中理由', async () => {

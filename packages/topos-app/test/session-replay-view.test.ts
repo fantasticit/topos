@@ -21,6 +21,8 @@ import {
   TOOL_ERROR_LABELS,
   TOOL_OUTCOME_LABELS,
   TOOL_PENDING_LABEL,
+  replayEntryBodyOf,
+  replayEntryHasBody,
   toolOutcomeLabelOf,
   replayEntryViewOf,
   replaySessionTitleOf,
@@ -171,29 +173,47 @@ describe('一条条目摊成界面要的形状', () => {
     expect(view.detail).not.toContain('extension');
   });
 
-  it('记忆快照回放带出召回范围、预算裁切与降级状态', () => {
-    const view = replayEntryViewOf({
+  it('记忆快照回放沿用渐进披露，只把记忆正文放进可展开内容', () => {
+    const first = '第一条实际采用的记忆';
+    const second = '第二条实际采用的记忆';
+    const entry: ReplayEntry = {
       kind: 'other',
       seq: 12,
       eventType: 'extension',
       extType: 'topos.memory.context',
       extensionPayload: {
         records: [
-          { scope: 'workspace', source: 'model', reasons: ['lexical'] },
-          { scope: 'user', source: 'user', reasons: ['always'] },
+          {
+            text: first,
+            id: 'm1',
+            revision: 1,
+            scope: 'workspace',
+            source: 'model',
+            reasons: ['lexical'],
+          },
+          {
+            text: second,
+            id: 'm2',
+            revision: 2,
+            scope: 'user',
+            source: 'user',
+            reasons: ['always'],
+          },
         ],
         budget: { truncated: true },
         fallback: ['embedding-timeout'],
       },
-    });
+    };
+    const view = replayEntryViewOf(entry);
+    const body = replayEntryBodyOf(entry);
+
+    expect(view.label).not.toBe(REPLAY_ENTRY_LABELS.other);
     expect(view.detail).toContain('2');
     expect(view.detail).not.toMatch(
-      /\b(?:workspace|user|model|lexical|always|embedding-timeout)\b/u,
+      /\b(?:m1|m2|workspace|user|model|lexical|always|embedding-timeout)\b/u,
     );
-    expect(view.detail).toContain('工作区');
-    expect(view.detail).toContain('模型');
-    expect(view.detail).toContain('词面相关');
-    expect(view.detail).toContain('语义检索超时');
+    expect(replayEntryHasBody(entry)).toBe(true);
+    expect(body?.text).toBe(`${first}\n\n${second}`);
   });
 
   /** 没有信封的那些（`session.started` 一类）一个字没变：仍然原样印事件类型。 */

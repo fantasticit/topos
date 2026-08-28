@@ -291,7 +291,11 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *
  *  - **19**：模型历史投影新增命名 `slot` 形态（`topos.memory.context`）。同名槽的
  *    新快照替换旧快照，空内容清除该槽；事件仍走 16 已提供的 `extension` 信封。
- *    旧端不认识记忆快照的 `extType` 时整条跳过，既有事件与解码规则均未改变。
+ *    同一次记忆交互补齐了扩展呈现的两个可选提示：`initiallyExpanded` 允许生产者要求
+ *    正文初始收起，`prose` 文本格式用于普通可选正文，不套 Markdown 或终端外观。
+ *    记忆快照的记录引用同时携带当轮采用的正文，界面无需解析模型注入包裹即可回放。
+ *    这些都是已知载荷上的增量字段或取值；旧端不认识记忆快照的 `extType` 时整条跳过，
+ *    既有事件与解码规则均未改变。
  */
 export const PROTOCOL_MINOR_VERSION = 19;
 

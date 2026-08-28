@@ -74,7 +74,11 @@ export interface DisplayItem {
  * 要同轮加上对应分支——只在这里加一支，线上会多出一种没人画得出来的块。
  */
 export type DisplayBlock =
-  | { readonly kind: 'text'; readonly text: string; readonly format?: 'markdown' | 'plain' }
+  | {
+      readonly kind: 'text';
+      readonly text: string;
+      readonly format?: 'markdown' | 'plain' | 'prose';
+    }
   | { readonly kind: 'fields'; readonly fields: readonly DisplayField[] }
   | { readonly kind: 'chips'; readonly chips: readonly (string | DisplayChip)[] }
   | { readonly kind: 'items'; readonly items: readonly DisplayItem[] };
@@ -93,6 +97,8 @@ export interface ExtensionDisplay {
   readonly title: string;
   readonly icon?: string | undefined;
   readonly tone?: string | undefined;
+  /** 正文存在时的初始展开状态；缺省时由消费端沿用自身策略。 */
+  readonly initiallyExpanded?: boolean | undefined;
   /** 抬头上那枚标签：「这是哪一类事」。 */
   readonly tag?: string | undefined;
   /** 跟在标题后面的一行小字：「对什么下手」。 */

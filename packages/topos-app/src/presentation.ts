@@ -14,7 +14,7 @@
  *
  * | 卡 | 抬头 | 正文 | 键值表 | 小标签 | 条目列表 |
  * |---|---|---|---|---|---|
- * | `ProcessCard` | 图标+色调+标题+摘要+标签+状态 | markdown / 纯文本 | — | — | — |
+ * | `ProcessCard` | 图标+色调+标题+摘要+标签+状态 | markdown / 普通正文 / 纯文本 | — | — | — |
  * | `TaskListCard` | 图标+标题+"3/7" | — | — | 归属 / 受阻 | 每项：标记+标题+标签+状态 |
  * | `TeamBoard` | — | 留言正文 | — | — | 名册：图标+名字+专家+状态 |
  * | `ArtifactRow` | 图标+名字+大小 | — | — | — | — |
@@ -89,7 +89,11 @@ export interface PresentationItem {
  * 需要三层结构。
  */
 export type PresentationBlock =
-  | { readonly kind: 'text'; readonly text: string; readonly format: 'markdown' | 'plain' }
+  | {
+      readonly kind: 'text';
+      readonly text: string;
+      readonly format: 'markdown' | 'plain' | 'prose';
+    }
   | { readonly kind: 'fields'; readonly fields: readonly PresentationField[] }
   | { readonly kind: 'chips'; readonly chips: readonly PresentationChip[] }
   | { readonly kind: 'items'; readonly items: readonly PresentationItem[] };
@@ -99,6 +103,7 @@ export interface Presentation {
   readonly title: string;
   readonly icon: AgentIconKey;
   readonly tone: AgentTone;
+  readonly initiallyExpanded?: boolean | undefined;
   /** 「这是哪一类事」，抬头上那枚标签。 */
   readonly tag?: string | undefined;
   /** 「对什么下手」，跟在标题后面的一行小字。 */
@@ -216,8 +221,11 @@ function blockOf(raw: unknown): PresentationBlock | undefined {
   return undefined;
 }
 
-function formatOf(value: unknown): 'markdown' | 'plain' {
-  return value === 'markdown' ? 'markdown' : 'plain';
+function formatOf(value: unknown): 'markdown' | 'plain' | 'prose' {
+  if (value === 'markdown' || value === 'prose') {
+    return value;
+  }
+  return 'plain';
 }
 
 /**
@@ -234,10 +242,13 @@ export function presentationOf(value: unknown): Presentation | undefined {
   const tag = lineOf(record.tag);
   const summary = lineOf(record.summary);
   const state = lineOf(record.state);
+  const initiallyExpanded =
+    typeof record.initiallyExpanded === 'boolean' ? record.initiallyExpanded : undefined;
   return {
     title,
     icon: iconKeyOf(record.icon),
     tone: toneOf(record.tone),
+    ...(initiallyExpanded === undefined ? {} : { initiallyExpanded }),
     ...(tag === undefined ? {} : { tag }),
     ...(summary === undefined ? {} : { summary }),
     ...(state === undefined ? {} : { state }),
