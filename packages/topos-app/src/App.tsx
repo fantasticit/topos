@@ -1,5 +1,5 @@
 import { ConfigProvider } from 'antd';
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import { AppShell } from './AppShell.js';
 import { useTeamPicker } from './use-team-picker.js';
@@ -40,6 +40,8 @@ import {
   rememberComposerSendShortcut,
   rememberName,
 } from './host-commands.js';
+import { AgentAvatarProvider } from './AgentAvatar.js';
+import { avatarsByAgentOf } from './summon-catalog.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   emptyLive,
@@ -226,6 +228,17 @@ export function App(props: AppProps) {
     sessionId: state.currentSessionId,
     onError: reportTo(dispatchLive),
   });
+  /*
+   * **运行期那三处的头像表，从召唤目录派生**（转录里的子代理行、团队成员行、
+   * 活动面板的行——它们手里只有一个专家名）。
+   *
+   * 与目录页吃的是同一份 `summon`，不另取一次：另取的结果是两份目录各自刷新，
+   * 而漂移的现象是"目录页上这位有脸，跑起来没有"。
+   */
+  const agentAvatars = useMemo(
+    () => avatarsByAgentOf({ experts: summon.experts, teams: summon.teams }),
+    [summon.experts, summon.teams],
+  );
   const teamPicker = useTeamPicker({
     bridge,
     workspaceId: state.workspaceId,
@@ -328,163 +341,171 @@ export function App(props: AppProps) {
       theme={antdTheme(state.scheme, state.typeSize, wallpaper, surface)}
       button={{ autoInsertSpace: false }}
     >
-      <NativeWindowControls />
-      {onboarding.length === 0 ? null : (
-        <Onboarding
-          displayName={live.userName}
-          nameSkipped={live.nameSkipped}
+      {/*
+       * **头像的加载器包在这里，只此一处。** 它是这棵树里唯一走 context 的东西，
+       * 理由整段写在 `AgentAvatar.tsx` 上：头像出现的地方全是叶子（目录卡、转录行、
+       * 活动面板的行、输入框下那枚芯片），而喂着它们的四五层容器与"取一张图"毫无关系。
+       * 不接（用例、还没连上宿主的那一刻）即一律画兜底图标，与"这个包没有头像"同一条降级。
+       */}
+      <AgentAvatarProvider bridge={bridge} avatars={agentAvatars}>
+        <NativeWindowControls />
+        {onboarding.length === 0 ? null : (
+          <Onboarding
+            displayName={live.userName}
+            nameSkipped={live.nameSkipped}
+            workspaces={workspaces}
+            models={models}
+            onSaveName={(displayName) => {
+              if (bridge !== undefined) {
+                void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
+              }
+            }}
+            onSkipName={() => {
+              if (bridge !== undefined) {
+                // 空串就是那句「不用称呼我」：宿主把它连同标记一起记下（`user-prompt.ts`）。
+                void rememberName(bridge, '', dispatchLive).catch(reportTo(dispatchLive));
+              }
+            }}
+            /*
+             * **引导页上失败尤其不能吞。**
+             *
+             * 这一步是不能跳过的一堵墙（`skippableOf`）。重名、目录不可写、盘满都是真会
+             * 发生的；吞掉之后用户看到的是"点了没反应"，而他没有第二条路可走。同一个
+             * `createWorkspace` 在下面的 `onCreateWorkspace` 上一直带着 `.catch`，这里漏了。
+             */
+            onCreateWorkspace={(workspaceId, root) => {
+              if (bridge !== undefined) {
+                void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(
+                  reportTo(dispatchLive),
+                );
+              }
+            }}
+            onSaveModel={(draft) => {
+              if (bridge !== undefined) {
+                void saveModel(bridge, draft, dispatchLive);
+              }
+            }}
+          />
+        )}
+        <AppShell
+          state={{ ...state, sessions }}
+          dispatch={dispatch}
+          assets={assets}
+          userName={live.userName}
+          transcript={transcript ?? emptyTranscript()}
+          workTree={workTree}
+          liveConnected={live.connected}
           workspaces={workspaces}
           models={models}
+          currentModelId={currentModelId}
+          onSelectModel={(profileId) => {
+            dispatchLive({ type: 'hydrate', currentModelId: profileId });
+            if (bridge !== undefined) {
+              void bridge.call('model.select', { profileId }).catch(reportTo(dispatchLive));
+            }
+          }}
+          library={library}
+          skills={live.skills}
+          experts={live.experts}
+          capabilities={live.capabilities}
+          kernelPlugins={live.kernelPlugins}
+          pluginCommands={live.pluginCommands}
+          automation={automation}
+          teams={live.teams}
+          board={live.board}
+          teamPicker={teamPicker}
+          summon={summon}
+          dormantSkills={dormantSkills}
+          {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
+          lastError={live.lastError}
+          submitError={submitErrorOf({
+            live,
+            bridge,
+            sessionId: state.currentSessionId,
+            sandboxMode: state.sandboxMode,
+            dispatchLive,
+          })}
+          current={current}
+          composerPlacement={composerPlacement}
+          onCreateWorkspace={(workspaceId, root) => {
+            if (bridge === undefined) {
+              // 「工作区」是这件东西唯一的名字（`rules/user-facing-copy.md` 裁决二）。
+              dispatchLive({ type: 'error', message: offlineMessageOf('无法新建工作区') });
+              return;
+            }
+            dispatch({ type: 'workspace', workspaceId });
+            void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(
+              reportTo(dispatchLive),
+            );
+          }}
+          onSelectWorkspace={(workspaceId) => {
+            dispatch({ type: 'workspace', workspaceId });
+            if (bridge !== undefined) {
+              void loadWorkspaceScope(bridge, workspaceId, dispatchLive).catch(
+                reportTo(dispatchLive),
+              );
+            }
+          }}
+          onNew={() => {
+            void createLiveSession(
+              bridge,
+              state.workspaceId,
+              live.workspaces,
+              dispatch,
+              dispatchLive,
+            );
+          }}
+          onSend={async (payload) => {
+            props.onSend?.(payload);
+            await sendLive(bridge, state, live.workspaces, payload, dispatch, dispatchLive);
+          }}
+          onStop={() => {
+            if (bridge === undefined || state.currentSessionId === null) {
+              return;
+            }
+            void interruptTurn(bridge, state.currentSessionId);
+          }}
+          onAnswer={(payload) => {
+            const sessionId = state.currentSessionId;
+            const requestId = headRequest(current?.pendingRequests ?? [])?.id;
+            if (bridge === undefined || sessionId === null || requestId === undefined) {
+              return;
+            }
+            void bridge
+              .call('session.answer', { sessionId, requestId, ...payload })
+              .then((result) => {
+                if (!answerOk(result)) {
+                  return;
+                }
+                dispatch({ type: 'answer', requestId });
+                dispatchLive({
+                  type: 'answered',
+                  sessionId,
+                  requestId,
+                  ...answeredPartsOf(payload),
+                });
+              })
+              .catch(reportTo(dispatchLive));
+          }}
+          onSaveModel={(draft) => {
+            if (bridge === undefined) {
+              return;
+            }
+            void saveModel(bridge, draft, dispatchLive);
+          }}
           onSaveName={(displayName) => {
             if (bridge !== undefined) {
               void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
             }
           }}
-          onSkipName={() => {
-            if (bridge !== undefined) {
-              // 空串就是那句「不用称呼我」：宿主把它连同标记一起记下（`user-prompt.ts`）。
-              void rememberName(bridge, '', dispatchLive).catch(reportTo(dispatchLive));
-            }
-          }}
-          /*
-           * **引导页上失败尤其不能吞。**
-           *
-           * 这一步是不能跳过的一堵墙（`skippableOf`）。重名、目录不可写、盘满都是真会
-           * 发生的；吞掉之后用户看到的是"点了没反应"，而他没有第二条路可走。同一个
-           * `createWorkspace` 在下面的 `onCreateWorkspace` 上一直带着 `.catch`，这里漏了。
-           */
-          onCreateWorkspace={(workspaceId, root) => {
-            if (bridge !== undefined) {
-              void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(
-                reportTo(dispatchLive),
-              );
-            }
-          }}
-          onSaveModel={(draft) => {
-            if (bridge !== undefined) {
-              void saveModel(bridge, draft, dispatchLive);
-            }
-          }}
+          onSaveComposerSendShortcut={composerShortcutSaver}
+          onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
+          {...(actions === undefined ? {} : { actions })}
+          mcp={mcp}
+          {...(diagnostics === undefined ? {} : { diagnostics })}
+          {...(memory === undefined ? {} : { memory })}
         />
-      )}
-      <AppShell
-        state={{ ...state, sessions }}
-        dispatch={dispatch}
-        assets={assets}
-        userName={live.userName}
-        transcript={transcript ?? emptyTranscript()}
-        workTree={workTree}
-        liveConnected={live.connected}
-        workspaces={workspaces}
-        models={models}
-        currentModelId={currentModelId}
-        onSelectModel={(profileId) => {
-          dispatchLive({ type: 'hydrate', currentModelId: profileId });
-          if (bridge !== undefined) {
-            void bridge.call('model.select', { profileId }).catch(reportTo(dispatchLive));
-          }
-        }}
-        library={library}
-        skills={live.skills}
-        experts={live.experts}
-        capabilities={live.capabilities}
-        kernelPlugins={live.kernelPlugins}
-        pluginCommands={live.pluginCommands}
-        automation={automation}
-        teams={live.teams}
-        board={live.board}
-        teamPicker={teamPicker}
-        summon={summon}
-        dormantSkills={dormantSkills}
-        {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
-        lastError={live.lastError}
-        submitError={submitErrorOf({
-          live,
-          bridge,
-          sessionId: state.currentSessionId,
-          sandboxMode: state.sandboxMode,
-          dispatchLive,
-        })}
-        current={current}
-        composerPlacement={composerPlacement}
-        onCreateWorkspace={(workspaceId, root) => {
-          if (bridge === undefined) {
-            // 「工作区」是这件东西唯一的名字（`rules/user-facing-copy.md` 裁决二）。
-            dispatchLive({ type: 'error', message: offlineMessageOf('无法新建工作区') });
-            return;
-          }
-          dispatch({ type: 'workspace', workspaceId });
-          void createWorkspace(bridge, workspaceId, dispatchLive, root).catch(
-            reportTo(dispatchLive),
-          );
-        }}
-        onSelectWorkspace={(workspaceId) => {
-          dispatch({ type: 'workspace', workspaceId });
-          if (bridge !== undefined) {
-            void loadWorkspaceScope(bridge, workspaceId, dispatchLive).catch(
-              reportTo(dispatchLive),
-            );
-          }
-        }}
-        onNew={() => {
-          void createLiveSession(
-            bridge,
-            state.workspaceId,
-            live.workspaces,
-            dispatch,
-            dispatchLive,
-          );
-        }}
-        onSend={async (payload) => {
-          props.onSend?.(payload);
-          await sendLive(bridge, state, live.workspaces, payload, dispatch, dispatchLive);
-        }}
-        onStop={() => {
-          if (bridge === undefined || state.currentSessionId === null) {
-            return;
-          }
-          void interruptTurn(bridge, state.currentSessionId);
-        }}
-        onAnswer={(payload) => {
-          const sessionId = state.currentSessionId;
-          const requestId = headRequest(current?.pendingRequests ?? [])?.id;
-          if (bridge === undefined || sessionId === null || requestId === undefined) {
-            return;
-          }
-          void bridge
-            .call('session.answer', { sessionId, requestId, ...payload })
-            .then((result) => {
-              if (!answerOk(result)) {
-                return;
-              }
-              dispatch({ type: 'answer', requestId });
-              dispatchLive({
-                type: 'answered',
-                sessionId,
-                requestId,
-                ...answeredPartsOf(payload),
-              });
-            })
-            .catch(reportTo(dispatchLive));
-        }}
-        onSaveModel={(draft) => {
-          if (bridge === undefined) {
-            return;
-          }
-          void saveModel(bridge, draft, dispatchLive);
-        }}
-        onSaveName={(displayName) => {
-          if (bridge !== undefined) {
-            void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
-          }
-        }}
-        onSaveComposerSendShortcut={composerShortcutSaver}
-        onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
-        {...(actions === undefined ? {} : { actions })}
-        mcp={mcp}
-        {...(diagnostics === undefined ? {} : { diagnostics })}
-        {...(memory === undefined ? {} : { memory })}
-      />
+      </AgentAvatarProvider>
     </ConfigProvider>
   );
 }

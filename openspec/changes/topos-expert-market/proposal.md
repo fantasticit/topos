@@ -136,6 +136,61 @@ third/team/product-strategy-team/
 整包**至今未进版本库**（`git status` 里是一个 `??`），因此无从 diff 出那 2,687 字节是
 什么时候、被什么改掉的。往后以本表最后一行为准。
 
+### 再导入一轮：15 → 23 个包（用户裁决）
+
+`third/` 下又出现了 10 个目录。**导入 8 个**，两个不收、一个空：
+
+| 包 id                             | 类型  | 名册           | 头像            |
+| --------------------------------- | ----- | -------------- | --------------- |
+| `a-share-analysis`                | team  | 主理人 + 7 位  | 团队 1 + 成员 8 |
+| `trading-agent`                   | team  | 主理人 + 12 位 | **一张都没有**  |
+| `data-analytics-reporter`         | agent | 1              | 1               |
+| `design-md-architect`             | agent | 1              | 1               |
+| `equity-research`                 | agent | 1              | 1               |
+| `fbsir-industry-scene-researcher` | agent | 1              | 1               |
+| `modern-webapp`                   | agent | 1              | 1               |
+| `resume-assistant`                | agent | 1              | 1               |
+
+**不收的两个，理由各不相同**：`ai-data-copilot` 是一个**空目录**（0 个文件），没有
+可导入的东西；`private-equity` 一栏展示面都没有（无 `displayName` / `profession` /
+`tags` / `quickPrompts` / 头像，只有一个非标准的 `description_zh`），进了目录页就是一张
+只写着包 id 与一句英文的卡。
+
+`trading-agent` **收下但去掉了它那 14 条 avatar 声明**：清单里写着
+`avatars/team.png` 与 12 位成员各一张，而 `avatars/` 目录压根不存在。留着声明的后果
+是界面按它去取、取不到、退回兜底图标——与"没声明"同形，于是那 14 条错误声明永远
+没人发现。`software-company`（上一轮就在的）有同一个毛病，一并去掉了 5 条。
+
+**闭集外的键在导入时剥掉，不动闭集**（用户裁决）。被剥掉的：
+`fbsir-industry-scene-researcher` 的 `plugin` / `runtimeContract` / `distributionSurface`
+/ `starterSet` / `entryMatrix` / `capabilityFamilies` / `sceneTemplates` / `workflowLanes`
+/ `projectMechanism` / `qualityGateLayers` / `guardrails` / `workspaceWritePolicy` 共 12 个，
+`modern-webapp` 的 `rules`，`resume-assistant` 的 `plugin`。其中 `plugin` 是解析器**点名
+必须抛**的那三个之一——扩闭集收下它，就等于让一份 json 看起来声明得了插件而实际
+一条都不生效。
+
+跟着剥掉声明一起删的：`modern-webapp/rules/` 与 `trading-agent/rules/`（`rules` 那个键
+已经不在了，目录留着就是一段没有任何一处会去读、却写着别家家目录的正文），以及
+`fbsir` 的 `scene-pack.json` / `marketplace-entry.json` / `ship-manifest.json` / `examples/`
+（前三个是分发方自己的第二份清单，与 `.codebuddy-plugin/` 同一条理由）。
+
+**归一化的四类**，与既有那 15 个包逐条同规矩：agent frontmatter 收进六键闭集
+（去掉 `displayName` / `profession` / `skills`——它们在清单里已经有唯一真相源）、
+把 `description: >-` 折叠标量折成一行（本仓的 frontmatter 解析器只认 `键: 值`）、
+删掉 `design-md-architect` 里 6 个没有同族许可证的字体（`IBMPlexSerif` / `InstrumentSerif`
+两族，与上一轮那 24 个同一条裁决）、以及别家产品名与家目录逐处替换
+（`~/.codebuddy/skills/<名>` → `${SKILL_ROOT}`、`.cursorrules` → `.impeccable.md`——
+后者与既有 `frontend-developer/skills/impeccable` 的处置逐字相同）。
+
+**`author` / `homepage` 一并去掉**，与上一轮那两处同一条：署名记在本节，那里说得比
+一个 `author` 栏更清楚。本轮涉及 `a-share-analysis` / `equity-research` /
+`fbsir-industry-scene-researcher` / `modern-webapp` / `resume-assistant` / `trading-agent`
+六个包的 `author.name`（`CodeBuddy` / `CodeBuddy Teams`）与 `modern-webapp` 的
+`homepage.url`（指向分发方的市场页）。
+
+导入后实测：**23 个包、2222 个文件、56,575,161 字节**；派得出去的 agent 名 **52 个**；
+声明且盘上真有的头像 **19 张包级 + 21 张成员级**。
+
 ### 照抄了什么
 
 **除下面排除项之外的每一个文件，逐字节。** 按类型：660 `.tpl` / 311 `.md` /

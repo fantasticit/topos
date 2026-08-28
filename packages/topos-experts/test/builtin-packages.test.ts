@@ -1,7 +1,7 @@
 /**
  * **随仓预制的那批专家包，真的读得出来。**
  *
- * 这个包里 15 个目录全是**照抄进来的正文**（`third/` 的 workbuddy 专家市场），而它们
+ * 这个包里 23 个目录全是**照抄进来的正文**（`third/` 的 workbuddy 专家市场），而它们
  * 要过的是本仓两个闭集解析器：`parseExpertPackage`（清单二十三键）与
  * `parseAgentDefinition`（frontmatter 六键、正文不许为空）。任何一份对不上，
  * `collectExpertPackages` 会把它放进 `rejected` 里——**那条路不抛异常**，
@@ -104,11 +104,11 @@ const FOREIGN_MARKS: readonly { readonly why: string; readonly pattern: RegExp }
 ];
 
 describe('随仓预制的专家包', () => {
-  it('十五个包全部读得出来，一个都没被拒', async () => {
+  it('二十三个包全部读得出来，一个都没被拒', async () => {
     const found = await builtinExpertPackages(DEFAULTS);
 
     expect(found.rejected).toEqual([]);
-    expect(found.packages).toHaveLength(15);
+    expect(found.packages).toHaveLength(23);
   });
 
   it('目录名就是包 id：自带技能的命名空间与撞名时的归属都认它', async () => {
@@ -131,20 +131,22 @@ describe('随仓预制的专家包', () => {
       }
     }
 
-    expect(names.size).toBe(27);
+    expect(names.size).toBe(52);
     for (const name of names) {
       expect(definitions.get(name)?.body.length ?? 0).toBeGreaterThan(0);
     }
   });
 
-  it('三个专家团的主理人不派出去，但它的正文仍在包里读得到', async () => {
+  it('五个专家团的主理人不派出去，但它的正文仍在包里读得到', async () => {
     const found = await builtinExpertPackages(DEFAULTS);
     const teams = found.packages.filter((one) => one.manifest.kind === 'team');
 
     expect(teams.map((one) => one.manifest.id).sort()).toEqual([
+      'a-share-analysis',
       'gpt-researcher-team',
       'product-strategy-team',
       'software-company',
+      'trading-agent',
     ]);
     for (const team of teams) {
       expect(team.roster.persona.body.length).toBeGreaterThan(0);

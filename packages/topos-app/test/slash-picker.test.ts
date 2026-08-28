@@ -4,7 +4,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { LaunchpadAsset } from '@/app-state.js';
-import { slashNeedle, slashPicks, stepActive, revealDelta } from '@/slash-picker.js';
+import {
+  slashAtLineStart,
+  slashNeedle,
+  slashPicks,
+  stepActive,
+  revealDelta,
+} from '@/slash-picker.js';
 import type { SummonCard } from '@/summon-catalog.js';
 
 const skills: readonly LaunchpadAsset[] = [
@@ -16,11 +22,52 @@ const experts: readonly LaunchpadAsset[] = [
 ];
 
 describe('斜杠针', () => {
-  it('只有以 / 开头、中间没有空白的草稿才算在挑', () => {
+  it('针是词首那个 / 后面的一段，一见空白就收', () => {
     expect(slashNeedle('hello')).toBeUndefined();
     expect(slashNeedle('/')).toBe('');
     expect(slashNeedle('/re')).toBe('re');
     expect(slashNeedle('/research more')).toBeUndefined();
+  });
+
+  /**
+   * **正文后面敲 `/` 同样要唤得起清单。**
+   *
+   * 实测的坏形态：输入框里已经有字（"adsds "），再敲 `/`，清单一动不动——判据是
+   * `draft.startsWith('/')`，于是 `/` 只在整条草稿的开头才算数。而**同一个输入框里的
+   * `@` 从来就支持词中触发**（`(?:^|\s)@$`），两个触发字符在同一格里行为不一样，
+   * 用户只会以为技能与专家这条路坏了。
+   */
+  it('正文后面的 / 照样起针', () => {
+    expect(slashNeedle('adsds /')).toBe('');
+    expect(slashNeedle('adsds /re')).toBe('re');
+    expect(slashNeedle('第一行\n/re')).toBe('re');
+  });
+
+  /**
+   * **词中间的斜杠不算**：路径与网址里全是它，`a/b` 与 `http://x` 每敲一下都弹一次
+   * 清单的话，这一格就没法用了。判据是 `/` 前面必须是行首或空白——与 `@` 那一档同一条。
+   */
+  it('贴着字的斜杠不起针：路径与网址不许弹清单', () => {
+    expect(slashNeedle('src/main')).toBeUndefined();
+    expect(slashNeedle('http://127.0.0.1')).toBeUndefined();
+  });
+});
+
+/**
+ * **命令只有在整条消息开头那一次才拦得下来。**
+ *
+ * `resolveSlash` 先 `trim()` 再要求整行以 `/` 开头，因此 `adsds /deploy` 是一句普通
+ * 消息，会原样发给模型。清单里仍然列出命令的话，用户选中它 → `setText('/deploy ')`
+ * 把整条草稿换掉——他前面写的字没了，而屏幕上没有一处说明为什么。
+ */
+describe('这一次的 / 在不在行首', () => {
+  it('整条草稿就是一个 /xxx 时才算行首', () => {
+    expect(slashAtLineStart('/')).toBe(true);
+    expect(slashAtLineStart('/deploy')).toBe(true);
+    expect(slashAtLineStart('adsds /deploy')).toBe(false);
+    // 已经在写参数了：这时命令由提交那一下认，不再由清单认。
+    expect(slashAtLineStart('/deploy prod')).toBe(false);
+    expect(slashAtLineStart('hello')).toBe(false);
   });
 });
 

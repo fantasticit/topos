@@ -32,6 +32,7 @@ import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
 import { readSessionSummon, SUMMON_KINDS, type SummonKind } from './session-team.js';
+import { readSummonAvatar } from './summon-avatar.js';
 import { applySummon, assertSummonCapable, assertSummonable, listSummonable } from './summon.js';
 import { removeManagedDirectory } from './asset-remove-rpc.js';
 import { removeKernelPlugin } from './kernel-trust.js';
@@ -42,6 +43,7 @@ export const SUMMON_METHODS = [
   'summon.select',
   'summon.clear',
   'summon.remove',
+  'summon.avatar',
 ] as const;
 
 export async function handleSummon(
@@ -60,6 +62,13 @@ export async function handleSummon(
   }
   if (method === 'summon.remove') {
     return removeSummon(host, workspace, params);
+  }
+  if (method === 'summon.avatar') {
+    /*
+     * **按需单取，不随 `summon.list` 一起发**（整段理由在 `summon-avatar.ts` 的
+     * 文件头上）：那 41 张头像 base64 之后约 13 MB，而清单每开一次选择器就调一遍。
+     */
+    return readSummonAvatar(host, requiredString(params, 'id'), requiredString(params, 'path'));
   }
   if (method === 'summon.clear') {
     await applySummon(workspace, requiredString(params, 'sessionId'), undefined);

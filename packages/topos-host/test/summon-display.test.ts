@@ -210,12 +210,14 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
       displayName: '方向明',
       profession: '产品舵手',
       role: 'leader',
+      avatar: 'avatars/team-lead.png',
     });
     expect(entry.members).toContainEqual({
       id: 'requirement-analyst',
       displayName: '析客',
       profession: '需求分析师',
       role: 'member',
+      avatar: 'avatars/requirement-analyst.png',
     });
     // 主理人在名单里，而 `lead` 那一栏仍然指得到他——星标不必靠位置猜。
     expect(entry.lead).toBe('product-director');
@@ -229,7 +231,7 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
 });
 
 /**
- * **13 份清单里的分类名是手写的中文串，写歪一个就多一个页签。**
+ * **23 份清单里的分类名是手写的中文串，写歪一个就多一个页签。**
  *
  * 源里 `categoryId` 是那份清单里唯一没做 `{en, zh}` 的一栏，于是中文名是我们补的，
  * 不是读来的。补法是每份各写各的——**没有一处集中的表**（刻意如此：一张显示名表
@@ -248,7 +250,17 @@ describe('随仓预制那批的分类名不许各写各的', () => {
     );
 
     expect([...categories].sort()).toEqual(
-      ['产品与设计', '内容与创意', '工具', '工程', '数据与 AI', '项目与质量'].sort(),
+      [
+        '产品与设计',
+        '内容与创意',
+        '工具',
+        '工程',
+        '数据与 AI',
+        '行业咨询',
+        '运营与人力',
+        '金融与投资',
+        '项目与质量',
+      ].sort(),
     );
   });
 
@@ -256,12 +268,13 @@ describe('随仓预制那批的分类名不许各写各的', () => {
     const listed = await catalogOf();
     const engineering = listed.experts.filter((one) => one.category === '工程');
 
-    // 源里 `02-Engineering` 有五个包，一个都不许在补中文名时掉队。
+    // 源里 `02-Engineering` 有六个包，一个都不许在补中文名时掉队。
     expect(engineering.map((one) => one.id).sort()).toEqual(
       [
         'backend-architect',
         'dev-ops-automation-engineer',
         'frontend-developer',
+        'modern-webapp',
         'senior-developer',
         'workspace-builder',
       ].sort(),

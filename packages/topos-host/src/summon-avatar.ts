@@ -1,0 +1,94 @@
+/**
+ * **按需取一张头像的字节。**
+ *
+ * ## 为什么头像不随 `summon.list` 一起发
+ *
+ * 那条方法在目录页、`/` 清单、`+` 菜单每次露面时都会被调。实测随仓那 23 个包共
+ * 41 张头像、**10 MB**，base64 之后约 13 MB——随清单发就是每开一次选择器推十几兆
+ * 过 WebSocket，而那一刻绝大多数卡片根本没进视口。
+ *
+ * 所以清单只回答「有没有、叫什么」（`SummonListing.avatar` 是一条相对包根的路径），
+ * 字节由这一条按需单取，界面自己缓存。
+ *
+ * ## 三道闸，缺一条就是一个任意读文件
+ *
+ * 这条方法收的是**界面递回来的**包 id 与路径，而界面上那两个值来自模型可写的工作区
+ * （第三方包可以自己声明 `avatar`）。因此：
+ *
+ *  1. **包 id 只能是这台机器上真的装着的那些**——从加载好的包里按 id 找根，
+ *     而不是拿 id 去拼路径。拼路径的写法，一个 `../../` 的 id 就出去了。
+ *  2. **相对路径逐段过 `isSafePathSegment`**（与清单解析器同一份实现，不另写一套
+ *     「哪些写法算越界」的判定——两套必然漂移，漂松的方向是拿包外的文件冒充）。
+ *  3. **realpath 之后仍要在包根之内**：一条指向包外的软链，前两道都拦不住它。
+ *
+ * ## 认得的类型是白名单
+ *
+ * 回的是 `data:` URL 要用的那个 media type。**按后缀白名单**而不是"猜"或"透传"：
+ * 一个 `.html` 头像会被 webview 当页面渲染，而它的内容来自第三方包。
+ */
+import { readFile, realpath } from 'node:fs/promises';
+import path from 'node:path';
+
+import { isSafePathSegment } from '@topos/core';
+
+import { HostError } from './errors.js';
+import type { ToposHost } from './host.js';
+import { kernelExpertPackagesOf } from './kernel-plugins.js';
+
+/** 认得的图片类型。**白名单**，理由见文件头最后一节。 */
+const MEDIA_TYPES: ReadonlyMap<string, string> = new Map([
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.webp', 'image/webp'],
+  ['.gif', 'image/gif'],
+  ['.svg', 'image/svg+xml'],
+]);
+
+export interface AvatarBytes {
+  readonly mediaType: string;
+  /** base64。控制面是 JSON-RPC，塞不下裸字节（与 `workspace.upload` 同一条约定）。 */
+  readonly bytes: string;
+}
+
+/**
+ * 取一张头像。**取不到就抛**，不回空。
+ *
+ * 静默回空的现象是"这个专家没有头像"，与真的没声明头像一模一样——而后者是常态，
+ * 于是一次接线错误会永久伪装成一个正常形态。
+ */
+export async function readSummonAvatar(
+  host: ToposHost,
+  id: string,
+  relative: string,
+): Promise<AvatarBytes> {
+  const packages = await kernelExpertPackagesOf(host);
+  const found = packages.find((one) => one.manifest.id === id);
+  if (found === undefined) {
+    throw new HostError('SUMMON_NOT_FOUND', `没有装着名为 ${id} 的专家包。`);
+  }
+  const segments = relative.split('/').filter((one) => one !== '' && one !== '.');
+  if (segments.length === 0 || segments.some((one) => !isSafePathSegment(one))) {
+    throw new HostError('INVALID_PARAMS', 'path 必须是包根之下的相对路径。', { rpcCode: -32602 });
+  }
+  const mediaType = MEDIA_TYPES.get(
+    path.extname(segments[segments.length - 1] ?? '').toLowerCase(),
+  );
+  if (mediaType === undefined) {
+    throw new HostError(
+      'INVALID_PARAMS',
+      `不支持的头像类型；只认 ${[...MEDIA_TYPES.keys()].join(' / ')}。`,
+      { rpcCode: -32602 },
+    );
+  }
+  const target = path.join(found.root, ...segments);
+  const root = await realpath(found.root);
+  const resolved = await realpath(target).catch(() => {
+    throw new HostError('SUMMON_NOT_FOUND', `${id} 里没有 ${relative} 这张头像。`);
+  });
+  if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
+    // 软链穿出去：前两道闸都拦不住它，而它读到的是包外的任意文件。
+    throw new HostError('INVALID_PARAMS', 'path 指向了包根之外。', { rpcCode: -32602 });
+  }
+  return { mediaType, bytes: (await readFile(resolved)).toString('base64') };
+}

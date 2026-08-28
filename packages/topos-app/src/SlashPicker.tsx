@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Button } from 'antd';
 
-import { AgentIcon } from './AgentIcon.js';
+import { AgentAvatar } from './AgentAvatar.js';
 import { expertIdentityOf, toneOfName, type AgentIdentity } from './agent-identity.js';
 import { revealInView, type SlashPick, type SlashPickKind } from './slash-picker.js';
 import { cx } from './cx.js';
@@ -132,7 +132,21 @@ function SlashRow(props: {
       {...(props.active ? { 'data-slash-active': 'true' } : {})}
       icon={
         <span className={styles.icon} data-tone={identity.tone} aria-hidden="true">
-          <AgentIcon icon={identity.icon} size={14} />
+          {/*
+           * **有脸就画脸。** 两条来路各管一档，合不到一起：召唤那两档手里有整张卡、
+           * 直接给引用；专家配置卡（`kind: 'expert'`）住在工作区的 `experts/*.json`
+           * 里、不属于任何包，只能按名去查那张全局表。
+           *
+           * **按名查只对 `expert` 那一档开**：技能名与专家名是两个命名空间，
+           * 对所有档开的话，一个与专家撞名的技能会在自己那一行上画出那位专家的脸。
+           */}
+          <AgentAvatar
+            {...(props.item.avatar === undefined ? {} : { avatar: props.item.avatar })}
+            {...(props.item.kind === 'expert' ? { agent: props.item.id } : {})}
+            icon={identity.icon}
+            size={14}
+            fill
+          />
         </span>
       }
       onMouseEnter={() => {

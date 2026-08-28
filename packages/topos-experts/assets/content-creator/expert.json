@@ -17,7 +17,10 @@
     "en": "Skilled at creating engaging multi-platform content, delivering brand stories to target audiences",
     "zh": "擅长创作引人入胜的多平台内容，让品牌故事触达目标受众"
   },
-  "categoryId": { "en": "Content & Creative", "zh": "内容与创意" },
+  "categoryId": {
+    "en": "Content & Creative",
+    "zh": "内容与创意"
+  },
   "defaultInitPrompt": {
     "zh": "我们需要持续创作优质内容来吸引目标用户,但缺乏系统的内容规划,请内容创作专家帮我们制定内容策略。",
     "en": "We need to consistently create high-quality content to attract our target audience, but we lack systematic content planning. Please, Content Creator, help us develop a content strategy."
@@ -56,5 +59,6 @@
     "./skills/minimax-docx",
     "./skills/novel-writer",
     "./skills/novel-writing"
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

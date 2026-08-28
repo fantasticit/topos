@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Bot, Puzzle } from 'lucide-react';
 
 import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
+import { MentionTextArea } from './MentionTextArea.js';
 import { AutomationSchedule } from './AutomationSchedule.js';
 import { ComposerModel } from './ComposerModel.js';
 import { SkillPicker } from './SkillPicker.js';
@@ -146,13 +147,17 @@ export function AutomationEditor(props: {
         hint="每次执行时都会把这段内容交给模型，与您在对话框里输入它是同一件事。"
         issue={issueOf('prompt')}
       >
-        <Input.TextArea
-          data-automation-prompt="true"
-          aria-label="提示词"
-          autoSize={{ minRows: 4, maxRows: 12 }}
-          value={value.prompt}
-          onChange={(event) => {
-            patch({ prompt: event.currentTarget.value });
+        {/*
+         * **这一格不是 `Input.TextArea`，理由在 `MentionTextArea` 上写全了。**
+         * 一句话：技能是以 `@skill{id}` 这串文法写进这段正文的，而纯文本框画不出芯片
+         * ——用户在「技能」菜单里选一个，看到的是一串源码。
+         */}
+        <MentionTextArea
+          hook="data-automation-prompt"
+          label="提示词"
+          text={value.prompt}
+          onChange={(next) => {
+            patch({ prompt: next });
           }}
         />
       </AutomationField>

@@ -14,6 +14,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  avatarsByAgentOf,
   UNCATEGORIZED,
   asSummonCatalog,
   cardsInCategory,
@@ -296,5 +297,54 @@ describe('搜索', () => {
     expect(summonMatches(card, '原型')).toBe(true);
     expect(summonMatches(card, 'ui-')).toBe(true);
     expect(summonMatches(card, '数据库')).toBe(false);
+  });
+});
+
+/**
+ * **运行期那三处按 agent 名查头像，表由这里派生。**
+ *
+ * 转录里的子代理行、团队成员行、活动面板的行手里只有一个专家名（事件带来的），
+ * 既没有包 id 也没有相对路径。这张表是那三处唯一的落点，两条性质各守一半：
+ *
+ *  1. **团队成员按名单上的名字进表**；
+ *  2. **单专家包也要进表**——它的名册是空的（一位专家没有成员），头像挂在包级那一栏、
+ *     而它被派出去时用的名字是 `lead`。少了这一条，随仓那 18 个单专家一个都没有脸，
+ *     而团队那一半照绿。
+ */
+describe('agent 名 → 头像', () => {
+  it('团队成员与单专家都进得了表，且带着自己那个包的 id', () => {
+    const catalog = asSummonCatalog({
+      experts: [{ id: 'ui-designer', lead: 'ui-designer', avatar: 'avatars/expert.png' }],
+      teams: [
+        {
+          kind: 'team',
+          id: 'research',
+          lead: 'chief',
+          avatar: 'avatars/team.png',
+          members: [
+            { id: 'chief', role: 'leader', avatar: 'avatars/chief.png' },
+            { id: 'writer', role: 'member', avatar: 'avatars/writer.png' },
+            { id: 'nameless', role: 'member' },
+          ],
+        },
+      ],
+    });
+
+    const table = avatarsByAgentOf(catalog);
+
+    expect(table.get('ui-designer')).toEqual({ id: 'ui-designer', path: 'avatars/expert.png' });
+    expect(table.get('chief')).toEqual({ id: 'research', path: 'avatars/chief.png' });
+    expect(table.get('writer')).toEqual({ id: 'research', path: 'avatars/writer.png' });
+    // 没声明头像的那一位**不进表**——界面据此退到兜底图标。
+    expect(table.has('nameless')).toBe(false);
+  });
+
+  it('没有任何头像时是一张空表，不是一堆猜出来的路径', () => {
+    const catalog = asSummonCatalog({
+      experts: [{ id: 'plain', lead: 'plain' }],
+      teams: [],
+    });
+
+    expect(avatarsByAgentOf(catalog).size).toBe(0);
   });
 });

@@ -2,7 +2,7 @@ import { Button } from 'antd';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import { AgentIcon } from './AgentIcon.js';
+import { AgentAvatar } from './AgentAvatar.js';
 import { activeDockViewOf, type DockDepends, type DockItem } from './active-dock.js';
 import {
   assigneeToneOf,
@@ -308,7 +308,18 @@ function DockCardHead(props: {
   return (
     <>
       <span className={styles.rowAvatar ?? ''} data-dock-row-avatar="" aria-hidden="true">
-        <AgentIcon icon={identity.icon} size={15} />
+        {/*
+         * **有头像就画那位的脸，没有就退回身份图标。** 名字来自 `item.expert`
+         * （事件里那个专家名），表由 `AgentAvatarProvider` 给——那两处此前都刻意
+         * 不上屏，理由是"面板不显示这两个字段"；显示的仍然不是那个字符串，
+         * 是它对应的那张脸。
+         */}
+        <AgentAvatar
+          {...(item.expert === undefined ? {} : { agent: item.expert })}
+          icon={identity.icon}
+          size={15}
+          fill
+        />
       </span>
       <span className={styles.rowText ?? ''}>
         <span className={styles.rowTitle ?? ''} data-dock-row-title="" title={item.title}>

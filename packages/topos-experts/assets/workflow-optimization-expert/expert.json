@@ -17,7 +17,10 @@
     "en": "Finding bottlenecks, fixing processes, automating everything, maximizing team efficiency",
     "zh": "找到瓶颈修复流程自动化一切，让团队效率最大化"
   },
-  "categoryId": { "en": "Project & Quality", "zh": "项目与质量" },
+  "categoryId": {
+    "en": "Project & Quality",
+    "zh": "项目与质量"
+  },
   "defaultInitPrompt": {
     "zh": "我们的QA工作流程效率不高,需要优化流程提升质量,请工作流优化专家帮我们设计高效的QA流程。",
     "en": "Our QA workflow efficiency is not high, and we need to optimize processes to improve quality. Please, Workflow Optimization Expert, help us design an efficient QA workflow."
@@ -53,5 +56,6 @@
   "skills": [
     "./skills/agent-team-orchestration",
     "./skills/minimax-docx"
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

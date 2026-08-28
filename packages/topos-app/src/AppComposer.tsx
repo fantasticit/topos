@@ -20,6 +20,7 @@ import { SlashPicker } from './SlashPicker.js';
 import {
   handleSlashKey,
   slashEffectOf,
+  slashAtLineStart,
   slashNeedle,
   slashPicks,
   type SlashPick,
@@ -314,8 +315,16 @@ export function AppComposer(props: {
     } else {
       props.summon?.onSummon?.({ kind: effect.kind, id: item.id });
     }
-    editorRef.current?.clear();
-    setDraft('');
+    /*
+     * **只吃掉那根针，不清空草稿。**
+     *
+     * 这里从前是 `clear()`：在 `/` 只认得整条草稿开头的年代，草稿本来就只有那根针，
+     * 清空与吃针恰好等价。`/` 一旦能在正文后面起针，那一行就变成**删掉用户已经写好
+     * 的正文**——他选了一位专家，屏幕上那段话没了，而没有一处说得出为什么。
+     */
+    const editor = editorRef.current;
+    editor?.dropTrigger();
+    setDraft(editor?.serialized() ?? '');
   };
   if (props.placement === 'hidden') {
     return null;
@@ -339,7 +348,18 @@ export function AppComposer(props: {
     needle === undefined
       ? []
       : slashPicks({
-          commands,
+          /*
+           * **命令只在行首那一次列出来。**
+           *
+           * 它是在提交那一下被拦的，而 `resolveSlash` 要求整行以 `/` 开头——
+           * `adsds /deploy` 是一句普通消息，会原样发给模型。列出来的话，用户选中它
+           * 走 `setText('/<名字> ')`，**把整条草稿换掉**：前面写的字没了，而屏幕上
+           * 没有一处说明为什么。
+           *
+           * 裁的是**这一次列什么**，不是 `commands` 本身——提交路径仍然吃同一份产物
+           * （见上面那条「清单与提交路径吃同一份」的理由）。
+           */
+          commands: slashAtLineStart(draft) ? commands : [],
           skills,
           experts,
           // **选不动就不列**：`onPickTeam` 缺席时那几行点下去什么都不会发生。
