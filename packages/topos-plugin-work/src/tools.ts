@@ -663,14 +663,23 @@ function updateTool(options: WorkToolsOptions): Tool {
        * **那句关于 `parentId` 的出路只在真的给了这一格时说**。无条件拼上去的话，一次
        * 把标题改成同样内容的空操作也会读到"要挪回根层请把 parentId 给一个空字符串"
        * ——一句与这次调用毫无关系的指路，而模型据它去做一件它本来没打算做的事。
-       * 判据用 `fieldOf` 而不是解析后的值：**恰恰是被端点填坏（`null`）的那一次要读到它**，
-       * 而那一次解析出来是 `undefined`。
+       *
+       * **`null` 不算"给了"**，与本文件的 `alsoGivenIn` / `reopenFlagOf` 同一条判据。
+       * 判成"给了"的话，在一个把每格都补成 `null` 的端点上，**每一次空操作更新**都会拼上
+       * 这句指路——正是上一段说要避免的那种。
+       *
+       * （这里曾写着"恰恰是被端点填坏（`null`）的那一次要读到它"。那句站不住：`null`
+       * 表达的是"这一格我没填"，而"挪回根层"在契约上是**空串**——`parentId: null`
+       * 从来不是一次真实的挪动意图。）
        */
       if (result.changed.length > 0) {
         return { ok: true, output: `已更新 #${id}` };
       }
+      const askedParent = fieldOf(input, 'parentId');
       const rootHint =
-        fieldOf(input, 'parentId') === undefined ? '' : '要挪回根层请把 parentId 给一个空字符串。';
+        askedParent === undefined || askedParent === null
+          ? ''
+          : '要挪回根层请把 parentId 给一个空字符串。';
       return {
         ok: true,
         output: `#${id} 没有变化：这次给的值与它当前的状态一致，或者要改的那几格都没给。${rootHint}`,

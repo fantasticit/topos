@@ -527,13 +527,17 @@ function sourceChoiceOf(
  *
  * 光看 `contents` 在不在是不够的，两条路都会误判（独立评审实测）：
  *
- *  - **入参被填坏**：`contents` 是数字 / 数组 / `null` 时 `stringField` 返回 `undefined`，
- *    于是一次"我给了内容"的调用被读成"这份写完了"。而"入参被端点填坏"正是分段这整件事
- *    要治的病本身，在这里把它咽下去等于换个地方再犯一次。
+ *  - **入参被填坏**：`contents` 是**数字 / 数组**时 `stringField` 返回 `undefined`，
+ *    于是一次"我给了内容"的调用被读成"这份写完了"。那种形状当场拒（`sourceChoiceOf`）。
  *  - **盘上躺着上一轮的东西**：本次运行根本没对这个名字分段写过，收尾却读回上一轮那份
  *    交付出去——带着这一次的描述与标签。那是替模型断言一件它没做过的事。
  *
  * 所以收尾这条路要求 `ledger` 里确实开过头，而"开头"就是第一段 `append`。
+ *
+ * **`null` 不在"填坏"那一栏里**——它与不给同义，因此 `{ name, contents: null }` **就是**
+ * 一次收尾调用，被上面那条 `ledger` 判据接住。整段推导在 {@link appendFlagOf} 上：
+ * `null` 是端点塞进去的、模型删不掉，判成硬错就是造出一件调用了必然失败的工具。
+ * （这段说明此前把 `null` 与数字、数组并列，那与实现是反的。）
  */
 export async function landOrReadArtifactFile(
   context: ToolContext,

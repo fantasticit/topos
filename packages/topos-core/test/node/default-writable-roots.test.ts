@@ -152,6 +152,39 @@ describe('派生运行的额外可写根', () => {
     expect(fs.readFileSync(path.join(workspace, 'out'), 'utf8')).toBe('build artifact');
   });
 
+  /**
+   * **建不出来的原因不止"被文件占着"，而一个都不许抛。**
+   *
+   * 调用链上一路没有 `catch`，一直抛到 `run-driver.ts` 的 `reportUnstarted`，最后以一句
+   * 裸 errno 摆到用户屏幕上——而那一轮本来跑得动（它可能压根没打算交付任何东西）。
+   * 真实形态：工作区在只读挂载卷上（`EROFS`）、macOS 上工作区落在 `~/Documents` 而
+   * 客户端没拿到系统授权（`EPERM`，`stat` 过得去、`mkdir` 过不去）。
+   *
+   * 这里用"父目录不可写"造出 `EACCES`，它与上面那两种走的是同一条分支。
+   * **root 身份下这条造不出来**（谁都拦不住 root 写），那时跳过。
+   */
+  it('落点因权限建不出来时也只是丢掉那个根，不抛', async () => {
+    if (process.getuid?.() === 0) {
+      return;
+    }
+    const locked = path.join(base, 'locked');
+    fs.mkdirSync(locked, { recursive: true });
+    fs.chmodSync(locked, 0o500);
+    try {
+      const roots = await ensureDerivedWritableRoots({
+        workspaceRoot: locked,
+        homedir: base,
+        platform: 'linux',
+        landingDirnames: ['out', 'drafts'],
+      });
+
+      // 两个落点都建不出来 → 都不在表里；这台机器的缺省根照常给。
+      expect(roots).toEqual([base]);
+    } finally {
+      fs.chmodSync(locked, 0o700);
+    }
+  });
+
   it('目录已经在了不报错——每一轮运行都会调它一次', async () => {
     const input = {
       workspaceRoot: workspace,

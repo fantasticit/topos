@@ -776,17 +776,21 @@ describe('这条路对模型是通的', () => {
   });
 
   /**
-   * **被端点填坏的那一次必须读到它**：`parentId: null` 解析出来是 `undefined`
-   * （"这次不动层级"），因此判据只能是"这一格给没给"，不是"解析出了什么"。
+   * **`null` 不算"给了"**，与 `alsoGivenIn` / `reopenFlagOf` 同一条判据。
+   *
+   * 判成"给了"的话，在一个把每格都补成 `null` 的端点上，**每一次空操作更新**都会读到
+   * 「要挪回根层请把 parentId 给一个空字符串」——一句与这次调用毫无关系的指路，
+   * 正是这条出路本身要避免的那种。而"挪回根层"在契约上是**空串**，`parentId: null`
+   * 从来不是一次真实的挪动意图。
    */
-  it('端点把 parentId 填成 null 时，那条出路照样说得出来', async () => {
+  it('端点把 parentId 填成 null 时不算动过层级，不去提那条出路', async () => {
     const tools = await makeTools();
     await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
 
     const result = await tools.update.execute({ id: 'a', parentId: null }, NO_CONTEXT);
 
     expect(result.ok).toBe(true);
-    expect(result.output).toContain('parentId');
+    expect(result.output).not.toContain('parentId');
   });
 
   it('拒绝的理由原样回给模型——它得知道换哪条路', async () => {

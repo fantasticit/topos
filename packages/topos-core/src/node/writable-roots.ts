@@ -117,43 +117,47 @@ export async function ensureDerivedWritableRoots(
 }
 
 /**
- * **落点被一个同名普通文件占着**——这一种降级，别的照抛。
+ * 把一个落点建出来，**建不成就说建不成，一次都不抛**。
  *
- * `mkdir(recursive: true)` 对已存在的**目录**静默返回，对路径上有**普通文件**的情形抛
- * `EEXIST`（落点自己是文件）或 `ENOTDIR`（父段是文件）。而这个函数每一轮运行都跑一次，
- * 工作区又常常就是用户自己的项目目录——那里有一个 `gcc -o out` 留下的、名叫 `out` 的
- * 可执行文件是再普通不过的事。
+ * ## 为什么必须建
  *
- * 抛出去的后果不成比例：`capabilitiesOf` / `wiringFactsOf` 那一层没有 `catch`，
- * 于是**这个工作区从此每一次运行都在装配阶段炸掉、一条命令都跑不起来**，而报出来的
- * `EEXIST: file already exists, mkdir '…/out'` 与用户刚做的事毫无关系。丢掉这个根之后
- * 这一轮其余的事照常，用户那个文件一个字节都没动。
+ * `mkdir(recursive: true)` 对已存在的目录静默返回，对路径上有普通文件的情形抛 `EEXIST`
+ * （落点自己是文件）或 `ENOTDIR`（父段是文件）。而这个函数每一轮运行都跑一次，工作区
+ * 又常常就是用户自己的项目目录——那里有一个 `gcc -o out` 留下的、名叫 `out` 的可执行
+ * 文件是再普通不过的事。
  *
- * ## 为什么不一律吞掉
+ * ## 为什么一个错都不许抛出去
  *
- * `EACCES`（工作区挂成只读、属主不对）、`ENOSPC`（盘满）这些是**该报出来的装配故障**：
- * 它们说的是"这个工作区根本用不了"，而不是"这一个落点被占了"。一律吞掉的话，一次
- * 权限配错会表现成"交付工具时灵时不灵"，没有任何一处说得出为什么。
+ * 这个函数的调用链上**一路没有 `catch`**：`ensureDerivedWritableRoots` →
+ * `wiringFactsOf` → `runWiringOf` → `startRun`，一直抛到 `run-driver.ts` 的
+ * `reportUnstarted`，最后以 `emitStatus(…, 'idle', error.message)` 摆到用户屏幕上。
+ * 用户读到的是 `EROFS: read-only file system, mkdir '/Volumes/ro/ws/out'` 这样一句**裸
+ * errno**（`rules/user-facing-copy.md` 的三段式一段都没有），而**这一轮本来跑得动**——
+ * 它可能压根没打算交付任何东西。
+ *
+ * 抛得出来的远不止"被文件占着"那两种：只读挂载卷是 `EROFS`，macOS 上工作区落在
+ * `~/Documents` 而客户端没拿到系统授权是 `EPERM`，盘满是 `ENOSPC`，还有 `ELOOP` /
+ * `ENAMETOOLONG`。**逐个枚举"哪些该抛"是一条走不通的路**——枚举漏一个，代价就是
+ * 一整类环境下这个产品起跑即死。
+ *
+ * 正确的降级只有一种：**把这个根从表里丢掉，这一轮其余的事照常**。用户那个文件一个
+ * 字节都没动，而真要交付时才会撞上一句失败——那时至少运行还活着。
  *
  * ## 降级之后模型收到的话不理想，如实记着
  *
  * 丢掉 `out` 之后，只读的运行里 `artifact_publish` 撞的是 `guardWritePath`，回话是
  * 「路径 … 不在本次运行的可写范围内（沙箱模式 read-only）」——**它把原因指向沙箱档位，
- * 而真正的原因是工作区里有个叫 `out` 的文件**；`workspace-write` 下则是一句裸的
- * `ENOTDIR`。两种都不算说得清。要治得让那道闸认识"这个名字撞上了一个已存在的文件"，
- * 那是另一次改动；这里先保证**整轮不被打死**，那是两害相权轻的那一头。
+ * 而真正的原因是那个落点建不出来**；`workspace-write` 下则是一句裸的 `ENOTDIR`。
+ * 两种都不算说得清。要治得让那道闸认识"这个落点没能建出来"，那是另一次改动；
+ * 这里先保证**整轮不被打死**，那是两害相权轻的那一头。
+ *
+ * （这一段曾被收窄成"只对 `EEXIST` / `ENOTDIR` 降级、其余照抛"，理由是"权限配错该报
+ * 出来"。那个理由本身成立，但它选错了报出来的**位置**：装配阶段抛，等于用一次起跑即死
+ * 去换一句诊断，而那句诊断还是裸 errno。）
  */
-const OCCUPIED_CODES = new Set(['EEXIST', 'ENOTDIR']);
-
 async function madeDir(root: string): Promise<boolean> {
   return mkdir(root, { recursive: true }).then(
     () => true,
-    (error: unknown) => {
-      const code = (error as { readonly code?: unknown } | null)?.code;
-      if (typeof code === 'string' && OCCUPIED_CODES.has(code)) {
-        return false;
-      }
-      throw error;
-    },
+    () => false,
   );
 }
