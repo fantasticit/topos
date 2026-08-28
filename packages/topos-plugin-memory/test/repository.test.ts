@@ -9,6 +9,7 @@ import {
 } from '@/repository';
 import { historyKey, recordKey } from '@/repository-documents';
 import { recordDocument, revisionDocument } from '@/repository-format';
+import { MAX_MEMORY_ID_BYTES } from '@/storage-key';
 import type { MemoryRecord, MemoryRevision } from '@/types';
 
 class MemoryDocs implements Pick<DocStore, 'read' | 'write' | 'delete' | 'list'> {
@@ -320,7 +321,40 @@ describe('唯一权威存储格式', () => {
 
     expect(scan?.records).toEqual([healthy]);
     expect(scan?.problems).toMatchObject([{ code: 'corrupt-record' }]);
-    await expect(repository.list('workspace')).rejects.toMatchObject({ code: 'corrupt-record' });
+    await expect(repository.list('workspace')).resolves.toEqual([healthy]);
+  });
+
+  it('自定义标识按 UTF-8 字节数设上限，在进入文件系统前给出稳定错误', async () => {
+    const repository = createMemoryRepository(options(new MemoryDocs()));
+
+    await expect(
+      repository.create({
+        id: 'a'.repeat(MAX_MEMORY_ID_BYTES + 1),
+        scope: 'workspace',
+        text: '过长标识',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid-input' });
+    await expect(
+      repository.create({ id: '记'.repeat(33), scope: 'session', text: '多字节过长标识' }),
+    ).rejects.toMatchObject({ code: 'invalid-input' });
+    const generated = createMemoryRepository({
+      ...options(new MemoryDocs()),
+      newId: () => 'g'.repeat(MAX_MEMORY_ID_BYTES + 1),
+    });
+    await expect(
+      generated.create({ scope: 'run', text: '生成器也必须受限' }),
+    ).rejects.toMatchObject({ code: 'invalid-input' });
+  });
+
+  it('未选择工作区时不需要编造工作区目录，用户记忆仍可用且工作区访问明确拒绝', async () => {
+    const repository = createMemoryRepository({
+      docs: new MemoryDocs(),
+      userMemoryDir: 'users/user-1/memory',
+    });
+    await repository.create({ id: 'user-only', scope: 'user', text: '用户记忆' });
+
+    await expect(repository.list('user')).resolves.toMatchObject([{ id: 'user-only' }]);
+    await expect(repository.list('workspace')).rejects.toMatchObject({ code: 'scope-forbidden' });
   });
 
   it('不存在清单时旁路写入的活动文档不会被采纳或在首次写入后复活', async () => {

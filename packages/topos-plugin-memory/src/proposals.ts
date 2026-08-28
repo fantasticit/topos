@@ -12,6 +12,7 @@ import type { MemoryMutationCoordinator } from './repository.js';
 import {
   MEMORY_PROPOSAL_OPERATIONS,
   MEMORY_PROPOSAL_STATUSES,
+  assertProposalId,
   invalidProposal as invalid,
   parseProposal,
   validateProposalInput as validate,
@@ -208,6 +209,7 @@ class LocalMemoryProposalRepository implements MemoryProposalRepository {
     signal?.throwIfAborted();
     validate(input);
     const id = input.id ?? this.newId();
+    assertProposalId(id);
     const existing = await this.get(id);
     if (existing !== null) {
       if (sameInput(existing, input)) {

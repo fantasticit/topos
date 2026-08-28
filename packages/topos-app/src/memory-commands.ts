@@ -82,10 +82,19 @@ export interface MemoryHistoryView {
 
 export interface MemorySnapshot {
   readonly user: readonly EditableMemoryRecord[];
+  /** `null` 表示尚未打开工作区，不表示已打开的工作区里没有记忆。 */
   readonly workspace: readonly EditableMemoryRecord[] | null;
+  readonly recordProblems: readonly MemoryRecordProblemView[];
   readonly proposals: readonly MemoryProposalView[];
   readonly proposalProblems: readonly MemoryProposalProblemView[];
   readonly proposalFormationEnabled: boolean;
+}
+
+export interface MemoryRecordProblemView {
+  readonly scope: 'user' | 'workspace' | 'session' | 'run';
+  readonly key: string;
+  readonly code: 'corrupt-record' | 'unsupported-version';
+  readonly message: string;
 }
 
 export interface MemoryProposalProblemView {
@@ -127,6 +136,37 @@ function recordsOf(value: unknown): readonly EditableMemoryRecord[] {
     throw malformedReply();
   }
   return value.map(recordOf);
+}
+
+function recordProblemOf(value: unknown): MemoryRecordProblemView {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw malformedReply();
+  }
+  const problem = value as MemoryRecordProblemView;
+  const validScope = ['user', 'workspace', 'session', 'run'].includes(problem.scope);
+  if (
+    !validScope ||
+    typeof problem.key !== 'string' ||
+    typeof problem.message !== 'string' ||
+    (problem.code !== 'corrupt-record' && problem.code !== 'unsupported-version')
+  ) {
+    throw malformedReply();
+  }
+  return problem;
+}
+
+function recordScanOf(value: unknown): {
+  readonly records: readonly EditableMemoryRecord[];
+  readonly problems: readonly MemoryRecordProblemView[];
+} {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw malformedReply();
+  }
+  const scan = value as { readonly records?: unknown; readonly problems?: unknown };
+  if (!Array.isArray(scan.records) || !Array.isArray(scan.problems)) {
+    throw malformedReply();
+  }
+  return { records: recordsOf(scan.records), problems: scan.problems.map(recordProblemOf) };
 }
 
 function proposalsOf(value: unknown): {
@@ -176,26 +216,33 @@ export async function readMemorySnapshot(
   workspaceId: string,
 ): Promise<MemorySnapshot> {
   const user = bridge
-    .call('memory.list', { scope: 'user', ...workspaceParam(workspaceId) })
-    .then(recordsOf);
+    .call('memory.list', {
+      scope: 'user',
+      includeProblems: true,
+      ...workspaceParam(workspaceId),
+    })
+    .then(recordScanOf);
   const workspace =
     workspaceId === ''
       ? Promise.resolve(null)
-      : bridge.call('memory.list', { scope: 'workspace', workspaceId }).then(recordsOf);
+      : bridge
+          .call('memory.list', { scope: 'workspace', workspaceId, includeProblems: true })
+          .then(recordScanOf);
   const proposals =
     workspaceId === ''
       ? Promise.resolve({ proposals: [], problems: [] })
       : bridge.call('memory.proposals.list', { workspaceId, status: 'pending' }).then(proposalsOf);
   const settings = bridge.call('desktop.settings');
-  const [userRecords, workspaceRecords, proposalRecords, desktopSettings] = await Promise.all([
+  const [userScan, workspaceScan, proposalRecords, desktopSettings] = await Promise.all([
     user,
     workspace,
     proposals,
     settings,
   ]);
   return {
-    user: userRecords,
-    workspace: workspaceRecords,
+    user: userScan.records,
+    workspace: workspaceScan?.records ?? null,
+    recordProblems: [...userScan.problems, ...(workspaceScan?.problems ?? [])],
     proposals: proposalRecords.proposals,
     proposalProblems: proposalRecords.problems,
     proposalFormationEnabled:

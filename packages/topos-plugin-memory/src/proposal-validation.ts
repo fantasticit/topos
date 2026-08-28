@@ -1,6 +1,7 @@
 import type { DocKey } from '@topos/core';
 
 import type { MemoryProposal, MemoryProposalInput, MemoryProposalSource } from './proposals.js';
+import { MAX_MEMORY_ID_BYTES, assertMemoryId } from './storage-key.js';
 import {
   MEMORY_RECALL_POLICIES,
   MEMORY_SCOPES,
@@ -10,6 +11,12 @@ import {
 
 export const MEMORY_PROPOSAL_OPERATIONS = ['add', 'update', 'remove'] as const;
 export const MEMORY_PROPOSAL_STATUSES = ['pending', 'accepted', 'rejected', 'stale'] as const;
+const ACCEPTED_RECORD_PREFIX_BYTES = new TextEncoder().encode('proposal-').length;
+export const MAX_MEMORY_PROPOSAL_ID_BYTES = MAX_MEMORY_ID_BYTES - ACCEPTED_RECORD_PREFIX_BYTES;
+
+export function assertProposalId(id: string): void {
+  assertMemoryId(id, ACCEPTED_RECORD_PREFIX_BYTES);
+}
 
 export function invalidProposal(message: string): MemoryError {
   return new MemoryError('invalid-input', message);
@@ -140,6 +147,9 @@ function validateSuggestion(input: MemoryProposalInput): void {
 export function validateProposalInput(input: MemoryProposalInput): void {
   if (input.id !== undefined && input.id.trim() === '') {
     throw invalidProposal('候选标识不能为空。');
+  }
+  if (input.id !== undefined) {
+    assertProposalId(input.id);
   }
   if (typeof input.reason !== 'string' || input.reason.trim() === '') {
     throw invalidProposal('候选理由不能为空。');

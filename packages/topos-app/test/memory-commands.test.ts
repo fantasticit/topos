@@ -31,12 +31,12 @@ describe('记忆读取命令', () => {
     const workspaceChain = {
       then(onFulfilled?: (value: unknown) => unknown, onRejected?: (reason: unknown) => unknown) {
         workspaceObserved = true;
-        return Promise.resolve([]).then(onFulfilled, onRejected);
+        return Promise.resolve({ records: [], problems: [] }).then(onFulfilled, onRejected);
       },
     } as Promise<unknown>;
     const workspaceReply = {
       then(onFulfilled?: (value: unknown) => unknown) {
-        onFulfilled?.([]);
+        onFulfilled?.({ records: [], problems: [] });
         return workspaceChain;
       },
     } as Promise<unknown>;
@@ -54,10 +54,11 @@ describe('记忆读取命令', () => {
     await Promise.resolve();
 
     expect(workspaceObserved).toBe(true);
-    resolveUser?.([]);
+    resolveUser?.({ records: [], problems: [] });
     await expect(loading).resolves.toEqual({
       user: [],
       workspace: [],
+      recordProblems: [],
       proposals: [],
       proposalProblems: [],
       proposalFormationEnabled: false,
@@ -68,7 +69,7 @@ describe('记忆读取命令', () => {
     const bridge = {
       call: vi.fn<HostBridge['call']>(async (method) => {
         if (method === 'memory.list') {
-          return [];
+          return { records: [], problems: [] };
         }
         if (method === 'memory.proposals.list') {
           return {
@@ -83,6 +84,46 @@ describe('记忆读取命令', () => {
     await expect(readMemorySnapshot(bridge, 'ws-a')).resolves.toMatchObject({
       proposals: [{ id: 'healthy' }],
       proposalProblems: [{ key: 'bad.json', code: 'corrupt-record' }],
+    });
+  });
+
+  it('坏记忆文档与健康记录同时进入快照，不让记忆中心整体失败', async () => {
+    const healthy = {
+      id: 'healthy',
+      revision: 1,
+      scope: 'user',
+      recall: 'relevant',
+      text: '健康记录',
+      tags: [],
+      source: 'user',
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const bridge = {
+      call: vi.fn<HostBridge['call']>(async (method) => {
+        if (method === 'memory.list') {
+          return {
+            records: [healthy],
+            problems: [
+              {
+                scope: 'user',
+                key: 'records/id-626164.json',
+                code: 'corrupt-record',
+                message: '记录损坏',
+              },
+            ],
+          };
+        }
+        if (method === 'memory.proposals.list') {
+          return { proposals: [], problems: [] };
+        }
+        return { memoryProposals: false };
+      }),
+    } as unknown as HostBridge;
+
+    await expect(readMemorySnapshot(bridge, '')).resolves.toMatchObject({
+      user: [{ id: 'healthy' }],
+      recordProblems: [{ key: 'records/id-626164.json', code: 'corrupt-record' }],
     });
   });
 

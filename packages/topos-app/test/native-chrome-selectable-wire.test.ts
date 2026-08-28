@@ -83,8 +83,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'RequestCard.tsx': 2,
   /** 工具/子代理详情三档：失败原因、纯文本输出、markdown 正文。 */
   'ProcessCard.tsx': 3,
-  /** 演示文稿的正文块，markdown 与纯文本两档都算——都是模型写出来的内容。 */
-  'PresentationCard.tsx': 2,
+  /** 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容。 */
+  'PresentationCard.tsx': 3,
   /** 团队黑板三处：成员失败原因、主理人结论、留言，各自独立的容器。 */
   'TeamBoard.tsx': 3,
   /** 制品库的文本预览面板——这张面板存在的唯一理由就是把内容读出来、抄出去。 */

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DocKey, DocStore } from '@topos/core';
 
+import { MAX_MEMORY_PROPOSAL_ID_BYTES } from '@/proposal-validation';
 import { createMemoryProposalRepository } from '@/proposals';
 import { createMemoryRepository } from '@/repository';
 import { memoryStorageKey } from '@/storage-key';
@@ -105,6 +106,32 @@ describe('记忆候选箱', () => {
         suggested: { scope: 'workspace', text: '同标识的不同内容' },
       }),
     ).rejects.toMatchObject({ code: 'invalid-input' });
+  });
+
+  it('候选标识为接受后的记录前缀预留文件名空间，过长时在写盘前拒绝', async () => {
+    const target = fixture();
+
+    await expect(
+      target.proposals.create({
+        id: 'p'.repeat(MAX_MEMORY_PROPOSAL_ID_BYTES + 1),
+        operation: 'add',
+        suggested: { scope: 'workspace', text: '不应写入' },
+        reason: '标识长度检查',
+        source,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid-input' });
+    expect(target.docs.values.size).toBe(0);
+
+    const generated = fixture(['p'.repeat(MAX_MEMORY_PROPOSAL_ID_BYTES + 1)]);
+    await expect(
+      generated.proposals.create({
+        operation: 'add',
+        suggested: { scope: 'workspace', text: '不应写入' },
+        reason: '生成标识长度检查',
+        source,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid-input' });
+    expect(generated.docs.values.size).toBe(0);
   });
 
   it('持久候选拒绝 session/run 作用域，避免审核后写入临时桶并随请求消失', async () => {

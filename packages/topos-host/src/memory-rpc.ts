@@ -110,9 +110,9 @@ async function repositoryFor(
   const coordinator = createFileMemoryMutationCoordinator({ root: host.process.home });
   return createMemoryRepository({
     docs: host.process.docs,
-    workspaceId: target ?? host.userId,
     userMemoryDir,
-    workspaceMemoryDir: workspace?.scope.paths.memory ?? `${userMemoryDir}/unselected-workspace`,
+    ...(target === undefined ? {} : { workspaceId: target }),
+    ...(workspace === undefined ? {} : { workspaceMemoryDir: workspace.scope.paths.memory }),
     coordinator,
   });
 }
@@ -154,7 +154,10 @@ async function updateMemory(
   params: Record<string, unknown>,
 ): Promise<MemoryRecord> {
   const id = requiredString(params, 'id');
-  const current = (await repository.list(scope)).find((record) => record.id === id);
+  const current =
+    repository.get === undefined
+      ? (await repository.list(scope)).find((record) => record.id === id)
+      : await repository.get(scope, id);
   if (current === undefined) {
     throw new HostError('MEMORY_NOT_FOUND', '这条记忆已不存在。请刷新列表后重新选择。', {
       rpcCode: -32602,
@@ -180,6 +183,12 @@ async function updateMemory(
   return updated;
 }
 
+async function scanMemory(repository: MemoryRepository, scope: MemoryScope, workspaceId?: string) {
+  return repository.scan === undefined
+    ? { records: await repository.list(scope, workspaceId), problems: [] }
+    : repository.scan(scope, workspaceId);
+}
+
 export async function handleMemory(
   host: ToposHost,
   method: string,
@@ -200,7 +209,8 @@ export async function handleMemory(
     const scope = persistentScopeOf(params);
     const repository = await repositoryFor(host, workspaceId, scope === 'workspace');
     if (method === 'memory.list') {
-      return await repository.list(scope, workspaceId);
+      const scan = await scanMemory(repository, scope, workspaceId);
+      return params.includeProblems === true ? scan : scan.records;
     }
     if (method === 'memory.create') {
       return await repository.create({
@@ -216,11 +226,12 @@ export async function handleMemory(
     }
     if (method === 'memory.search') {
       const query = requiredString(params, 'query');
-      const records = await repository.list(scope, workspaceId);
-      return searchMemory(records, {
+      const scan = await scanMemory(repository, scope, workspaceId);
+      const records = searchMemory(scan.records, {
         text: query,
         limit: positiveInteger(params, 'limit'),
       }).hits.map((hit) => hit.record);
+      return params.includeProblems === true ? { records, problems: scan.problems } : records;
     }
     const id = requiredString(params, 'id');
     if (method === 'memory.remove') {

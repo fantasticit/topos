@@ -55,6 +55,9 @@ export {
   type MemoryRepositoryOptions,
 } from './repository.js';
 
+export { MAX_MEMORY_ID_BYTES } from './storage-key.js';
+export { MAX_MEMORY_PROPOSAL_ID_BYTES } from './proposal-validation.js';
+
 export {
   MEMORY_TOOL_PROPOSAL_VERSION,
   MEMORY_TOOL_NAMES,

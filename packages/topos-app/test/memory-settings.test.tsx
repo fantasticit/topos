@@ -56,7 +56,20 @@ describe('设置里的记忆页', () => {
           return { displayName: '用户', workspaceId: 'ws1' };
         }
         if (method === 'memory.list') {
-          return params?.scope === 'user' ? [USER_MEMORY] : [WORKSPACE_MEMORY];
+          return {
+            records: params?.scope === 'user' ? [USER_MEMORY] : [WORKSPACE_MEMORY],
+            problems:
+              params?.scope === 'user'
+                ? [
+                    {
+                      scope: 'user',
+                      key: 'records/id-626164.json',
+                      code: 'corrupt-record',
+                      message: '记录损坏',
+                    },
+                  ]
+                : [],
+          };
         }
         if (method === 'memory.proposals.list') {
           return { proposals: [], problems: [] };
@@ -104,6 +117,7 @@ describe('设置里的记忆页', () => {
         ),
       ).toEqual(['user-1', 'workspace-1']);
     });
+    expect(document.querySelector('[data-memory-record-problems="1"]')).not.toBeNull();
     expect(
       document.querySelector('[data-memory-record="user-1"] [data-memory-text]')?.textContent,
     ).toBe(USER_MEMORY.text);

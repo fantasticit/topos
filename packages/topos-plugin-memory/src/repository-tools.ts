@@ -11,6 +11,7 @@ import {
   MemoryError,
   type MemoryRecallPolicy,
   type MemoryRecord,
+  type MemoryRecordProblem,
   type MemoryRepository,
   type MemoryScope,
 } from './types.js';
@@ -151,6 +152,35 @@ async function findById(
   return matches[0];
 }
 
+async function searchableRecords(
+  repository: MemoryRepository,
+  scopes: readonly MemoryScope[],
+): Promise<{
+  readonly records: readonly MemoryRecord[];
+  readonly problems: readonly MemoryRecordProblem[];
+}> {
+  const scans = await Promise.all(
+    scopes.map(async (scope) =>
+      repository.scan === undefined
+        ? { records: await repository.list(scope), problems: [] }
+        : repository.scan(scope),
+    ),
+  );
+  return {
+    records: scans.flatMap((scan) => scan.records),
+    problems: scans.flatMap((scan) => scan.problems),
+  };
+}
+
+function problemNotice(problems: readonly MemoryRecordProblem[]): string {
+  if (problems.length === 0) {
+    return '';
+  }
+  return `\n\n部分记忆无法读取，其余结果仍可使用：\n${problems
+    .map((problem) => `- ${problem.key}：${problem.message}`)
+    .join('\n')}`;
+}
+
 function writeTool(options: MemoryRepositoryToolsOptions): Tool {
   return {
     name: 'memory_write',
@@ -208,25 +238,23 @@ function searchTool(options: MemoryRepositoryToolsOptions): Tool {
       }
       try {
         const scopes = scope === undefined ? MEMORY_SCOPES : [scope];
-        const records = (
-          await Promise.all(scopes.map((one) => options.repository.list(one)))
-        ).flat();
+        const { records, problems } = await searchableRecords(options.repository, scopes);
         const byId = new Map(records.map((record) => [memoryIdentityOf(record), record]));
         const result = searchMemory(records, {
           text,
           limit: rawLimit as number | undefined,
         });
         if (result.hits.length === 0) {
-          return { ok: true, output: '没有匹配的记忆。' };
+          return { ok: true, output: `没有匹配的记忆。${problemNotice(problems)}` };
         }
         return {
           ok: true,
-          output: result.hits
+          output: `${result.hits
             .map((hit) => {
               const record = byId.get(memoryIdentityOf(hit.record)) as MemoryRecord;
               return `- [${record.id}@${record.revision}] (${record.scope}/${record.recall}) ${record.text}`;
             })
-            .join('\n'),
+            .join('\n')}${problemNotice(problems)}`,
         };
       } catch (error) {
         return failure(error, 'read-failed');

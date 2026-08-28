@@ -41,6 +41,7 @@ function tools() {
     dir: 'workspaces/workspace-1/memory/proposals',
   });
   return {
+    docs,
     proposals,
     repository,
     tools: createMemoryRepositoryTools({
@@ -79,6 +80,24 @@ describe('记忆工具面', () => {
     expect(result).toMatchObject({ ok: true });
     expect(result?.output).toContain('(user/relevant) 共同关键词 用户内容');
     expect(result?.output).toContain('(workspace/relevant) 共同关键词 工作区内容');
+  });
+
+  it('检索隔离坏记录，返回健康命中并把损坏文档标识留在结果中', async () => {
+    const target = tools();
+    await target.repository.create({
+      id: 'healthy',
+      scope: 'workspace',
+      text: '健康关键词',
+      source: 'model',
+    });
+    target.docs.values.set('workspaces/workspace-1/memory/records/id-626164.json', '{');
+    const search = target.tools.find((tool) => tool.name === 'memory_search');
+
+    const result = await search?.execute({ text: '健康关键词' }, {} as never);
+
+    expect(result).toMatchObject({ ok: true });
+    expect(result?.output).toContain('健康关键词');
+    expect(result?.output).toContain('id-626164.json');
   });
 
   it('同一标识存在于多个作用域时拒绝猜测更新目标', async () => {

@@ -199,6 +199,18 @@ describe('一条条目摊成界面要的形状', () => {
     expect(body?.text).toBe(`${first}\n\n${second}`);
   });
 
+  it('旧版记忆注入在产品回放中明确标为仅供历史核对', () => {
+    const view = replayEntryViewOf({
+      kind: 'memory',
+      seq: 8,
+      scope: 'user',
+      source: 'model',
+      text: '旧版记忆正文',
+    });
+
+    expect(view.contextEffect).toBe('historical-only');
+  });
+
   /** 没有信封的那些（`session.started` 一类）一个字没变：仍然原样印事件类型。 */
   it('不是扩展的那些仍然原样印事件类型', () => {
     const view = replayEntryViewOf({ kind: 'other', seq: 12, eventType: 'session.forked' });

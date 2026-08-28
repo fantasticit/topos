@@ -24,7 +24,7 @@ export type { MemoryScope };
  * **本包在两个命名空间里共用的那一个标识。**
  *
  * 它同时是：装配配置口袋里的键（`MEMORY_CONFIG_KEY`），以及扩展事件线上类型的前缀
- * （`topos.memory.injected`）。**必须是同一个字符串**——那本来就是「这一块能力」的
+ * （例如 `topos.memory.context`）。**必须是同一个字符串**——那本来就是「这一块能力」的
  * 名字，两个名字会让「这条事件是谁发的」与「这份配置是谁的」在两张表里各答一次，
  * 而两次迟早不一样，且不一样的那天没有任何一处会红。
  *
@@ -148,7 +148,7 @@ export interface MemoryRepository {
   /** 修订历史逐项隔离坏文档；控制面应优先使用它呈现健康修订与问题。 */
   readonly historyScan?:
     ((scope: MemoryScope, id: string) => Promise<MemoryHistoryScan>) | undefined;
-  /** 支持隔离坏记录的实现应提供；普通 `list` 遇到坏记录时明确失败。 */
+  /** 支持隔离坏记录的实现应提供；`list` 只返回健康记录，控制面应优先用本接口呈现问题。 */
   readonly scan?:
     ((scope: MemoryScope, workspaceId?: string) => Promise<MemoryRepositoryScan>) | undefined;
 }

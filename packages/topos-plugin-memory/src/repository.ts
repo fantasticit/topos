@@ -21,6 +21,7 @@ import {
   scanCanonicalHistory,
   writeRevision,
 } from './repository-documents.js';
+import { assertMemoryId } from './storage-key.js';
 import {
   MemoryError,
   type MemoryCreateInput,
@@ -45,9 +46,9 @@ export interface MemoryMutationCoordinator {
 
 export interface MemoryRepositoryOptions {
   readonly docs: MemoryRepositoryDocStore;
-  readonly workspaceId: string;
+  readonly workspaceId?: string | undefined;
   readonly userMemoryDir: DocKey;
-  readonly workspaceMemoryDir: DocKey;
+  readonly workspaceMemoryDir?: DocKey | undefined;
   readonly now?: (() => number) | undefined;
   readonly newId?: (() => string) | undefined;
   readonly coordinator?: MemoryMutationCoordinator | undefined;
@@ -109,6 +110,12 @@ function resolveDir(
   if (scope === 'user') {
     return options.userMemoryDir;
   }
+  if (scope === 'workspace' && options.workspaceMemoryDir === undefined) {
+    throw new MemoryError(
+      'scope-forbidden',
+      '当前没有打开工作区，无法访问工作区记忆。请先选择一个工作区后重试。',
+    );
+  }
   if (workspaceId !== undefined && workspaceId !== options.workspaceId) {
     throw new MemoryError(
       'scope-forbidden',
@@ -133,6 +140,9 @@ function validateInput(input: MemoryCreateInput): void {
   }
   if (input.id !== undefined && input.id.trim() === '') {
     throw invalid('id 必须是非空字符串');
+  }
+  if (input.id !== undefined) {
+    assertMemoryId(input.id);
   }
   if (input.tags?.some((tag) => tag.trim() === '')) {
     throw invalid('tags 只能包含非空字符串');
@@ -248,10 +258,6 @@ class LocalMemoryRepository implements MemoryRepository {
 
   async list(scope: MemoryScope, workspaceId?: string): Promise<MemoryRecord[]> {
     const scan = await this.scan(scope, workspaceId);
-    const first = scan.problems[0];
-    if (first !== undefined) {
-      throw new MemoryError(first.code, first.message);
-    }
     return [...scan.records];
   }
 
@@ -272,7 +278,9 @@ class LocalMemoryRepository implements MemoryRepository {
   async create(input: MemoryCreateInput): Promise<MemoryRecord> {
     validateInput(input);
     const at = this.now();
-    const record = buildRecord(input, input.id ?? this.newId(), at);
+    const id = input.id ?? this.newId();
+    assertMemoryId(id);
+    const record = buildRecord(input, id, at);
     const dir = resolveDir(this.options, input.scope);
     if (dir === undefined) {
       const transient = input.scope as 'session' | 'run';

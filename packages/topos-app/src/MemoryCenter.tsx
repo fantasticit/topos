@@ -10,12 +10,15 @@ import type {
   MemorySnapshot,
   PersistentMemoryScope,
 } from './memory-commands.js';
+import { memoryMomentOf, memorySourceLabelOf, memoryTagsOf } from './memory-center-view.js';
 import type { MemoryPort } from './use-memory.js';
+import { MemoryProblemsAlert } from './MemoryProblemsAlert.js';
 import styles from './memory-center.module.css';
 
 const EMPTY: MemorySnapshot = {
   user: [],
   workspace: null,
+  recordProblems: [],
   proposals: [],
   proposalProblems: [],
   proposalFormationEnabled: false,
@@ -110,6 +113,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
         problems={snapshot.proposalProblems}
         onReview={review}
       />
+      <MemoryProblemsAlert problems={snapshot.recordProblems} />
       <MemorySection
         scope="user"
         records={snapshot.user}
@@ -226,9 +230,9 @@ function MemoryCard(props: {
     >
       <div className={styles.cardHead}>
         <div className={styles.meta}>
-          <span>{sourceLabelOf(record.source)}</span>
+          <span>{memorySourceLabelOf(record.source)}</span>
           <span>修订 {record.revision}</span>
-          <span>{momentOf(record.updatedAt)}</span>
+          <span>{memoryMomentOf(record.updatedAt)}</span>
         </div>
         <div className={styles.actions}>
           <span>始终带入</span>
@@ -301,7 +305,7 @@ function MemoryEditor(props: {
         scope: props.state.scope,
         recall: always ? 'always' : 'relevant',
         text: text.trim(),
-        tags: tagsOf(tags),
+        tags: memoryTagsOf(tags),
       });
     } catch (cause) {
       setError(
@@ -448,7 +452,7 @@ function HistoryModal(props: {
             <div className={styles.meta}>
               <span>{entry.operation}</span>
               <span>修订 {entry.record.revision}</span>
-              <span>{momentOf(entry.at)}</span>
+              <span>{memoryMomentOf(entry.at)}</span>
             </div>
             <p className={styles.text}>{entry.record.text}</p>
           </article>
@@ -492,26 +496,4 @@ function removeRecord(snapshot: MemorySnapshot, record: EditableMemoryRecord): M
         ...snapshot,
         workspace: snapshot.workspace?.filter((item) => item.id !== record.id) ?? null,
       };
-}
-
-function tagsOf(raw: string): readonly string[] {
-  return [
-    ...new Set(
-      raw
-        .split(/[,，、]/u)
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
-
-function sourceLabelOf(source: EditableMemoryRecord['source']): string {
-  if (source === 'model') {
-    return '模型写入';
-  }
-  return source === 'user' ? '用户维护' : '候选审核通过';
-}
-
-function momentOf(at: number): string {
-  return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' }).format(at);
 }

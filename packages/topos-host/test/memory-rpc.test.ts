@@ -30,10 +30,10 @@ describe('记忆经控制面管理', () => {
           jsonrpc: '2.0',
           id: 2,
           method: 'memory.list',
-          params: { scope: 'user' },
+          params: { scope: 'user', includeProblems: true },
         }),
       );
-      expect(userRecords).toEqual([]);
+      expect(userRecords).toEqual({ records: [], problems: [] });
     });
   });
 
@@ -67,10 +67,10 @@ describe('记忆经控制面管理', () => {
           jsonrpc: '2.0',
           id: 2,
           method: 'memory.list',
-          params: { scope: 'workspace', workspaceId: 'w1' },
+          params: { scope: 'workspace', workspaceId: 'w1', includeProblems: true },
         }),
       );
-      expect(listed).toEqual([created]);
+      expect(listed).toEqual({ records: [created], problems: [] });
 
       const updated = resultOf(
         await dispatchControl(host, {
@@ -95,10 +95,15 @@ describe('记忆经控制面管理', () => {
           jsonrpc: '2.0',
           id: 4,
           method: 'memory.search',
-          params: { scope: 'workspace', workspaceId: 'w1', query: 'pnpm build' },
+          params: {
+            scope: 'workspace',
+            workspaceId: 'w1',
+            query: 'pnpm build',
+            includeProblems: true,
+          },
         }),
       );
-      expect(searched).toEqual([updated]);
+      expect(searched).toEqual({ records: [updated], problems: [] });
 
       const history = resultOf(
         await dispatchControl(host, {
@@ -125,6 +130,69 @@ describe('记忆经控制面管理', () => {
         }),
       );
       expect(removed).toEqual({ removed: true });
+    });
+  });
+
+  it('控制面隔离坏记录，列表、检索和健康记录编辑继续工作并返回问题明细', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const workspace = await host.workspaceOf('w1');
+      const repository = createMemoryRepository({
+        docs: host.process.docs,
+        workspaceId: 'w1',
+        userMemoryDir: host.process.layout.user(host.userId).memoryDir,
+        workspaceMemoryDir: workspace.scope.paths.memory,
+      });
+      const healthy = await repository.create({
+        id: 'healthy',
+        scope: 'workspace',
+        text: '健康关键词',
+        source: 'user',
+      });
+      await host.process.docs.write(`${workspace.scope.paths.memory}/records/id-626164.json`, '{');
+
+      const listed = resultOf(
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'memory.list',
+          params: { scope: 'workspace', workspaceId: 'w1', includeProblems: true },
+        }),
+      ) as { readonly records: readonly { id: string }[]; readonly problems: readonly unknown[] };
+      expect(listed.records).toMatchObject([{ id: 'healthy' }]);
+      expect(listed.problems).toHaveLength(1);
+
+      const searched = resultOf(
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'memory.search',
+          params: {
+            scope: 'workspace',
+            workspaceId: 'w1',
+            query: '健康关键词',
+            includeProblems: true,
+          },
+        }),
+      ) as { readonly records: readonly { id: string }[]; readonly problems: readonly unknown[] };
+      expect(searched.records).toMatchObject([{ id: 'healthy' }]);
+      expect(searched.problems).toHaveLength(1);
+
+      const updated = resultOf(
+        await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 3,
+          method: 'memory.update',
+          params: {
+            scope: 'workspace',
+            workspaceId: 'w1',
+            id: healthy.id,
+            expectedRevision: healthy.revision,
+            text: '健康记录仍可编辑',
+          },
+        }),
+      );
+      expect(updated).toMatchObject({ id: 'healthy', revision: 2 });
     });
   });
 

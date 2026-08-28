@@ -47,7 +47,7 @@ type ToolErrorCode = NonNullable<ReplayToolCall['code']>;
 /** 回放里那十档条目的中文说法。**全量、无兜底**——core 加一档，这里编译当场红。 */
 export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
   'system-prompt': '系统提示词',
-  memory: '记忆注入',
+  memory: '旧版记忆记录',
   work: '任务清单',
   user: '用户',
   assistant: '助手',
@@ -142,6 +142,8 @@ export interface ReplayEntryView {
   readonly detail: string;
   /** 挂在这条助手消息下面的工具调用。别的档一律是空数组。 */
   readonly toolCalls: readonly ReplayToolCall[];
+  /** 旧 `memory.injected` 只保留审计展示，不再影响新请求的模型上下文。 */
+  readonly contextEffect?: 'historical-only' | undefined;
   readonly at?: number;
 }
 
@@ -197,7 +199,11 @@ function systemPromptDetail(entry: Extract<ReplayEntry, { kind: 'system-prompt' 
 }
 
 function memoryDetail(entry: Extract<ReplayEntry, { kind: 'memory' }>): string {
-  return joined(MEMORY_SCOPE_LABELS[entry.scope], clamp(entry.text));
+  return joined(
+    '仅供历史核对，不会用于新的回复',
+    MEMORY_SCOPE_LABELS[entry.scope],
+    clamp(entry.text),
+  );
 }
 
 function workDetail(entry: Extract<ReplayEntry, { kind: 'work' }>): string {
@@ -343,6 +349,7 @@ export function replayEntryViewOf(entry: ReplayEntry): ReplayEntryView {
         : REPLAY_ENTRY_LABELS[entry.kind],
     detail: detailOf(entry),
     toolCalls: entry.kind === 'assistant' ? entry.toolCalls : [],
+    ...(entry.kind === 'memory' ? { contextEffect: 'historical-only' as const } : {}),
     ...(entry.at === undefined ? {} : { at: entry.at }),
   };
 }
@@ -482,6 +489,10 @@ export interface ReplayBodyView {
 const BODY_KINDS = ['system-prompt', 'compaction-summary', 'memory', 'subagent-report'] as const;
 
 type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
+type MemoryContextEntry = Extract<ReplayEntry, { kind: 'other' }> & {
+  readonly extType: 'topos.memory.context';
+};
+type BodyCapableEntry = BodyEntry | MemoryContextEntry;
 
 /**
  * 一条条目展开之后摆什么。**没有正文时整个缺席**——给一个空折叠区只是碍事。
@@ -521,7 +532,7 @@ function isBodyEntry(entry: ReplayEntry): entry is BodyEntry {
   return (BODY_KINDS as readonly string[]).includes(entry.kind);
 }
 
-export function replayEntryHasBody(entry: ReplayEntry): boolean {
+export function replayEntryHasBody(entry: ReplayEntry): entry is BodyCapableEntry {
   const memoryTexts = memoryContextTextsOf(entry);
   if (memoryTexts !== undefined) {
     return memoryTexts.length > 0;
