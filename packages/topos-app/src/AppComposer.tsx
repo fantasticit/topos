@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { Button } from 'antd';
-import { ArrowUp, Loader } from 'lucide-react';
+/* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
+import { useEffect, useRef, useState } from 'react';
 
 import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
 import { listedExperts, listedSkills } from './app-state.js';
@@ -17,12 +16,15 @@ import type { TeamPicker } from './use-team-picker.js';
 import { uploadAsMention, type UploadFile } from './attachments.js';
 import type { PendingRequest, RequestAnswer } from './pending-request.js';
 import { SlashPicker } from './SlashPicker.js';
+import { FilePicker } from './FilePicker.js';
+import { fileNeedle, matchingFiles, type ComposerFile } from './file-picker.js';
 import {
   handleSlashKey,
   slashEffectOf,
   slashAtLineStart,
   slashNeedle,
   slashPicks,
+  stepActive,
   type SlashPick,
 } from './slash-picker.js';
 import {
@@ -35,6 +37,7 @@ import {
 import type { ListedModel } from './live-state.js';
 import { cx } from './cx.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
+import { ComposerSendButton as SendButton } from './ComposerSendButton.js';
 import styles from './app-composer.module.css';
 
 /**
@@ -47,42 +50,6 @@ import styles from './app-composer.module.css';
  * `aria-busy` 不是装饰：忙态此前只写在 `data-composer-send` 与一个转圈的 class 上，
  * 前者是我们自己的钩子、后者是表现层，读屏软件两个都读不出来。
  */
-function SendButton(props: {
-  busy: boolean;
-  sendShortcut?: ComposerSendShortcut;
-  onStop: () => void;
-  onSend: () => void;
-}): ReactElement {
-  const sendShortcut = props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
-  const sendKeys = sendShortcut === 'enter' ? 'Enter' : 'Ctrl / ⌘ + Enter';
-  const keyShortcuts = sendShortcut === 'enter' ? 'Enter' : 'Control+Enter Meta+Enter';
-  return (
-    <Button
-      type="primary"
-      htmlType="button"
-      shape="circle"
-      className={styles.send ?? ''}
-      data-composer-send={props.busy ? 'stop' : 'send'}
-      aria-busy={props.busy}
-      aria-label={props.busy ? '停止' : '发送'}
-      aria-keyshortcuts={props.busy ? undefined : keyShortcuts}
-      /*
-       * **把当前发送键写在按钮上。** 设置一切换，这里必须跟着换；否则按钮提示
-       * 与输入框的真实行为相反，用户会把一次正常换行误判成发送失效。
-       */
-      title={props.busy ? '停止' : `发送（${sendKeys}）`}
-      icon={props.busy ? <Loader size={16} className={styles.spin ?? ''} /> : <ArrowUp size={16} />}
-      onClick={() => {
-        if (props.busy) {
-          props.onStop();
-          return;
-        }
-        props.onSend();
-      }}
-    />
-  );
-}
-
 export function AppComposer(props: {
   workspaceId: string;
   sandboxMode: AppState['sandboxMode'];
@@ -164,11 +131,17 @@ export function AppComposer(props: {
   const [draft, setDraft] = useState('');
   const [plusOpen, setPlusOpen] = useState(false);
   const [slashActive, setSlashActive] = useState(0);
+  const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(draft);
   const listing = needle !== undefined;
+  const atNeedle = fileNeedle(draft);
+  const atListing = atNeedle !== undefined;
   useEffect(() => {
     setSlashActive(0);
   }, [needle]);
+  useEffect(() => {
+    setFileActive(0);
+  }, [atNeedle]);
   /*
    * 清单要露面之前先把团队那一份取回来。
    *
@@ -332,7 +305,7 @@ export function AppComposer(props: {
   if (props.pending !== undefined) {
     return answering({ ...props, placement: props.placement }, workspaces, props.pending);
   }
-  const atListing = draft === '@' || /(?:^|\s)@$/.test(draft);
+  const files = matchingFiles(props.files ?? [], atNeedle ?? '');
   const skills = listedSkills(props.assets ?? []);
   const experts = listedExperts(props.assets ?? []);
   /*
@@ -368,6 +341,29 @@ export function AppComposer(props: {
           summonTeams: props.summon?.teams ?? [],
           needle,
         });
+  const pickFile = (file: ComposerFile) => {
+    placeMention({ kind: 'file', id: file.id, label: file.name });
+  };
+  const handleFileKey = (event: KeyboardEvent): boolean => {
+    if (!atListing) {
+      return false;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setFileActive(stepActive(fileActive, files.length, event.key === 'ArrowDown' ? 1 : -1));
+      return true;
+    }
+    if (event.key !== 'Enter' || event.shiftKey) {
+      return false;
+    }
+    const file = files[fileActive];
+    if (file === undefined) {
+      return false;
+    }
+    event.preventDefault();
+    pickFile(file);
+    return true;
+  };
   return (
     <div
       className={cx(
@@ -424,21 +420,13 @@ export function AppComposer(props: {
         <div data-glass-layer="content">
           <div className={styles.body}>
             {atListing ? (
-              <div className={styles.menu} data-at-menu="true">
-                {(props.files ?? []).map((file) => (
-                  <Button
-                    key={file.id}
-                    type="text"
-                    htmlType="button"
-                    data-file-id={file.id}
-                    onClick={() => {
-                      placeMention({ kind: 'file', id: file.id, label: file.name });
-                    }}
-                  >
-                    {file.name}
-                  </Button>
-                ))}
-              </div>
+              <FilePicker
+                files={files}
+                active={fileActive}
+                canUpload={props.onUpload !== undefined}
+                onHover={setFileActive}
+                onPick={pickFile}
+              />
             ) : null}
             {listing ? (
               <SlashPicker
@@ -460,6 +448,7 @@ export function AppComposer(props: {
                 submitOnEnter={!listing && !atListing && !plusOpen}
                 sendShortcut={composerSendShortcut}
                 onKey={(event) =>
+                  handleFileKey(event) ||
                   handleSlashKey(event, listing, picks, slashActive, setSlashActive, pickSlash)
                 }
                 onSubmit={() => {

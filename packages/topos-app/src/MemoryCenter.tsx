@@ -1,6 +1,7 @@
+/* eslint-disable max-lines -- 记忆编辑、提案与历史记录共享同一快照事务。 */
 import { Alert, Button, Input, Modal, Popconfirm, Spin, Switch, Tag } from 'antd';
-import { History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { ChevronDown, ChevronUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { memoryProposalSummaryOf } from './memory-commands.js';
 import type {
@@ -19,6 +20,8 @@ import {
 import type { MemoryPort } from './use-memory.js';
 import { MemoryProblemsAlert } from './MemoryProblemsAlert.js';
 import styles from './memory-center.module.css';
+import { EmptyState } from './EmptyState.js';
+import { toneOfName } from './agent-identity.js';
 
 const EMPTY: MemorySnapshot = {
   user: [],
@@ -180,7 +183,7 @@ function MemorySection(props: {
     <section className={styles.section} data-memory-scope={props.scope}>
       <header className={styles.sectionHead}>
         <div>
-          <h3>{userScope ? '用户记忆' : '当前工作区记忆'}</h3>
+          <h3>{userScope ? '全局记忆' : '当前工作区记忆'}</h3>
           <p>
             {userScope
               ? '适用于全部工作区，适合长期偏好与稳定事实。'
@@ -201,13 +204,21 @@ function MemorySection(props: {
         </div>
       </header>
       {props.records === null ? (
-        <div className={styles.empty} data-memory-unavailable="workspace">
-          尚未打开工作区，因此无法读取工作区记忆。请先从左侧选择一个工作区。
+        <div data-memory-unavailable="workspace">
+          <EmptyState
+            compact
+            title="尚未打开工作区"
+            description="请先从左侧选择一个工作区，再查看该工作区的长期记忆。"
+          />
         </div>
       ) : null}
       {props.records?.length === 0 ? (
-        <div className={styles.empty} data-memory-empty={props.scope}>
-          目前没有这一范围的长期记忆。
+        <div data-memory-empty={props.scope}>
+          <EmptyState
+            compact
+            title="还没有长期记忆"
+            description="新建一条记忆，或在任务完成后审核模型整理的记忆候选。"
+          />
         </div>
       ) : null}
       <div className={styles.list}>
@@ -227,6 +238,24 @@ function MemoryCard(props: {
   readonly onToggle: (record: EditableMemoryRecord, always: boolean) => Promise<void>;
 }) {
   const record = props.record;
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const text = textRef.current;
+    if (text === null) {
+      return;
+    }
+    const measure = () => {
+      if (!expanded) {
+        setOverflowing(text.scrollHeight > text.clientHeight + 1);
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, [expanded, record.text]);
   return (
     <article
       className={styles.card}
@@ -235,8 +264,7 @@ function MemoryCard(props: {
     >
       <div className={styles.cardHead}>
         <div className={styles.meta}>
-          <span>{memorySourceLabelOf(record.source)}</span>
-          <span>修订 {record.revision}</span>
+          <Tag className={styles.sourceTag ?? ''}>{memorySourceLabelOf(record.source)}</Tag>
           <span>{memoryMomentOf(record.updatedAt)}</span>
         </div>
         <div className={styles.actions}>
@@ -271,17 +299,45 @@ function MemoryCard(props: {
           </Popconfirm>
         </div>
       </div>
-      <p className={styles.text} data-memory-text="true">
+      <p
+        ref={textRef}
+        className={`${styles.text ?? ''} ${expanded ? (styles.textExpanded ?? '') : (styles.textCollapsed ?? '')}`}
+        data-memory-text="true"
+        data-expanded={String(expanded)}
+      >
         {record.text}
       </p>
+      {overflowing ? (
+        <Button
+          type="text"
+          size="small"
+          className={styles.expand ?? ''}
+          data-memory-expand={record.id}
+          aria-expanded={expanded}
+          icon={expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          onClick={() => setExpanded((current) => !current)}
+        >
+          {expanded ? '收起内容' : '展开全部'}
+        </Button>
+      ) : null}
       {record.tags.length === 0 ? null : (
         <div className={styles.tags} data-memory-tags="true">
           {record.tags.map((tag) => (
-            <Tag key={tag}>{tag}</Tag>
+            <Tag
+              key={tag}
+              variant="filled"
+              className={styles.tag ?? ''}
+              data-tone={toneOfName(tag)}
+            >
+              {tag}
+            </Tag>
           ))}
         </div>
       )}
-      <code className={styles.id}>{record.id}</code>
+      <footer className={styles.audit}>
+        <span>修订 {record.revision}</span>
+        <code className={styles.id}>{record.id}</code>
+      </footer>
     </article>
   );
 }

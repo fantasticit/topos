@@ -19,7 +19,7 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   width: min(560px, 100%);
   padding: 32px;
   border: 1px solid hsl(var(--border));
@@ -48,7 +48,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  min-height: var(--card-tag-height);
+  padding: 3px var(--card-tag-padding);
   border-radius: var(--radius-pill);
   background: hsl(var(--foreground) / 0.05);
   font-size: var(--fs-xs);

@@ -1,10 +1,11 @@
-import { Card, Empty, Modal } from 'antd';
+import { Card, Modal } from 'antd';
 import { UsersRound } from 'lucide-react';
 import { useState } from 'react';
 
 import { toneOfName } from './agent-identity.js';
 import { SkillMarkdownPreview } from './AssetPreview.js';
 import { cx } from './cx.js';
+import { EmptyState } from './EmptyState.js';
 import styles from './app-panes.module.css';
 
 /**
@@ -42,7 +43,14 @@ export function TeamCatalog(props: {
     });
   };
   if (props.teams.length === 0) {
-    return <Empty data-testid="asset-empty" data-asset-empty="team" />;
+    return (
+      <div data-testid="asset-empty" data-asset-empty="team">
+        <EmptyState
+          title="还没有团队"
+          description="当前工作区尚未登记团队。添加团队定义后，可在这里查看成员与协作约定。"
+        />
+      </div>
+    );
   }
   return (
     <div className={styles.grid} data-team-catalog={String(props.teams.length)}>

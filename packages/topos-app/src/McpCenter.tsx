@@ -7,6 +7,7 @@ import type { McpServerRow, McpTestResult } from './mcp-commands.js';
 import { messageOf, secretSummary } from './mcp-view-helpers.js';
 import type { McpPort } from './use-mcp.js';
 import styles from './mcp-center.module.css';
+import { EmptyState } from './EmptyState.js';
 
 export function McpCenter(props: { readonly port: McpPort }) {
   const [servers, setServers] = useState<readonly McpServerRow[]>([]);
@@ -90,8 +91,11 @@ export function McpCenter(props: { readonly port: McpPort }) {
         </Space>
       </header>
       {servers.length === 0 ? (
-        <div className={styles.empty} data-mcp-empty="true">
-          尚未配置 MCP 服务器。添加后先测试连接，再明确启用。
+        <div data-mcp-empty="true">
+          <EmptyState
+            title="尚未配置 MCP 服务器"
+            description="添加服务器后，请先测试连接，再根据需要明确启用。"
+          />
         </div>
       ) : (
         <div className={styles.list}>

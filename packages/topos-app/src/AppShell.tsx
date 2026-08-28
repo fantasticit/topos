@@ -1,13 +1,20 @@
 import { Layout } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ActiveDock } from './ActiveDock.js';
 import { AppSettings } from './AppSettings.js';
 import { AppSidebar } from './AppSidebar.js';
 import { AppWorkbar } from './AppWorkbar.js';
 import { ConnectorsPane, Launchpad } from './AppPanes.js';
-import { LibraryPane } from './AppLibrary.js';
+import {
+  ExplainOverlay,
+  LibraryPane,
+  openLibraryRow,
+  PreviewOverlay,
+  type RetrievedPayload,
+} from './AppLibrary.js';
 import { TranscriptPane } from './AppTranscript.js';
+import { WorkspacePane } from './WorkspacePane.js';
 import { AutomationRoute } from './AutomationPane.js';
 import { ComposerDock } from './ComposerDock.js';
 import { ScrollToLatest } from './ScrollToLatest.js';
@@ -20,6 +27,7 @@ import {
   workbarThreadOf,
 } from './app-flows.js';
 import type { AutomationEditorContext } from './AutomationPane.js';
+import type { AppState } from './app-state.js';
 import type { ShellProps } from './app-shell-props.js';
 import { listedSkills } from './app-state.js';
 import { MAIN_ROUTES } from './nav.js';
@@ -27,6 +35,9 @@ import { settingsPanelPropsOf } from './settings-panel.js';
 import type { AutomationPort } from './use-automation.js';
 import { cx } from './cx.js';
 import styles from './app-shell.module.css';
+import { shortcutMatches } from './app-shortcuts.js';
+import type { ArtifactExplanation } from './library-explain.js';
+import type { LibraryRow } from './live-state.js';
 
 /**
  * 定时任务编辑页要的那几样东西，**全部来自骨架已经拿在手里的 props**。
@@ -77,9 +88,59 @@ function automationEditorContextOf(props: ShellProps): AutomationEditorContext {
  * 加法（`ShellProps` 一个字段都没动），且这一格是可选的——不给就退回"说不上来"，
  * 与没接上宿主时看到的是同一屏。
  */
+// eslint-disable-next-line complexity -- 应用壳集中编排互斥路由与可选宿主能力。
 export function AppShell(props: ShellProps & { readonly automation?: AutomationPort | undefined }) {
   const { state, dispatch } = props;
+  const { onNew } = props;
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
+  const [transcriptPreview, setTranscriptPreview] = useState<{
+    readonly sessionId: string | null;
+    readonly item: RetrievedPayload & { id: string; name: string };
+  } | null>(null);
+  const [transcriptExplanation, setTranscriptExplanation] = useState<{
+    readonly sessionId: string | null;
+    readonly value: ArtifactExplanation;
+  } | null>(null);
+  const visiblePreview = visibleTranscriptPreview(
+    transcriptPreview,
+    state.currentSessionId,
+    state.route,
+  );
+  const activeExplanation = sessionValue(transcriptExplanation, state.currentSessionId);
+  const openTranscriptArtifact = (id: string) => {
+    const sessionId = state.currentSessionId;
+    const item = libraryItemOf(id, props.library);
+    void openLibraryRow(
+      item,
+      {
+        onRetrieve: props.onRetrieve,
+        ...(props.actions === undefined ? {} : { onExplain: props.actions.explainArtifact }),
+      },
+      (value) => setTranscriptPreview(value === null ? null : { sessionId, item: value }),
+      (value) => setTranscriptExplanation(value === null ? null : { sessionId, value }),
+    );
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing) {
+        return;
+      }
+      if (shortcutMatches(state.appShortcuts.toggleSidebar, event)) {
+        event.preventDefault();
+        dispatch({ type: 'sidebar', collapsed: !state.sidebarCollapsed });
+        return;
+      }
+      if (shortcutMatches(state.appShortcuts.newTask, event)) {
+        event.preventDefault();
+        onNew();
+        dispatch({ type: 'route', route: 'launchpad' });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [dispatch, onNew, state.appShortcuts, state.sidebarCollapsed]);
   const composer = (
     <ComposerDock
       state={state}
@@ -124,8 +185,8 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
     >
       <Layout hasSider className={styles.frame}>
         <Layout.Sider
-          width={272}
-          collapsedWidth={72}
+          width={252}
+          collapsedWidth={68}
           collapsed={state.sidebarCollapsed}
           trigger={null}
         >
@@ -157,92 +218,136 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                 {composer}
               </div>
             ) : (
-              <>
-                <div className={styles.stage} data-scroll-stage="true">
-                  <div className={styles.body} data-scroll-pane="true" ref={setPane}>
-                    {error}
+              <div
+                className={styles.workArea}
+                data-transcript-preview-open={String(visiblePreview !== null)}
+              >
+                <div className={styles.conversationColumn}>
+                  <div className={styles.stage} data-scroll-stage="true">
+                    <div
+                      className={cx(
+                        styles.body,
+                        state.route === 'transcript' ? styles.bodyTranscript : undefined,
+                      )}
+                      {...(state.route === 'transcript' ? {} : { 'data-scroll-pane': 'true' })}
+                      ref={state.route === 'transcript' ? undefined : setPane}
+                    >
+                      {error}
+                      {state.route === 'transcript' ? (
+                        <TranscriptPane
+                          key={props.current?.sessionId ?? 'empty-transcript'}
+                          transcript={props.transcript}
+                          session={props.current}
+                          library={props.library}
+                          board={props.board}
+                          scrollPaneRef={setPane}
+                          onOpenLibrary={() => {
+                            dispatch({ type: 'route', route: 'library' });
+                          }}
+                          onOpenFile={openTranscriptArtifact}
+                        />
+                      ) : null}
+                      {state.route === 'library' ? (
+                        <LibraryPane
+                          items={props.library}
+                          onRetrieve={props.onRetrieve}
+                          {...libraryHandlers(props.actions)}
+                        />
+                      ) : null}
+                      {state.route === 'workspaces' ? (
+                        <WorkspacePane
+                          workspaces={props.workspaces}
+                          sessions={state.sessions}
+                          currentId={state.workspaceId}
+                          onSelect={(workspaceId) => {
+                            props.onSelectWorkspace(workspaceId);
+                            dispatch({ type: 'workspace', workspaceId });
+                            dispatch({ type: 'route', route: 'workspaces' });
+                          }}
+                          onCreate={props.onCreateWorkspace}
+                          {...(props.actions === undefined
+                            ? {}
+                            : {
+                                onReveal: (workspaceId: string) => {
+                                  void props.actions?.revealWorkspace(workspaceId);
+                                },
+                              })}
+                          onStart={() => {
+                            props.onNew();
+                            dispatch({ type: 'route', route: 'launchpad' });
+                          }}
+                        />
+                      ) : null}
+                      {/*
+                       * 编辑页那一半要的东西（工作区、模型、技能、专家，以及"去配模型"
+                       * 与"去管理技能"两个出口）**在这里装**：它们全是骨架早就拿在手里
+                       * 的 props，而 `useAutomation` 那一侧只认识宿主。
+                       */}
+                      <AutomationRoute
+                        route={state.route}
+                        automation={props.automation}
+                        editor={automationEditorContextOf(props)}
+                      />
+                      {state.route === 'connectors' || state.route === 'workflows' ? (
+                        <ConnectorsPane
+                          skills={props.skills}
+                          experts={props.experts}
+                          capabilities={props.capabilities}
+                          /*
+                           * **模型档案摆到这一页上来**：能力卡片上那个「这一块用哪个
+                           * 模型」的下拉要它。那条指派从前在「设置 → 模型」的档案卡上，
+                           * 于是用户要在两个页面之间来回找同一件事。
+                           */
+                          models={props.models}
+                          kernelPlugins={props.kernelPlugins}
+                          /*
+                           * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
+                           * 没出现，他会来这一页找答案——把答案放在他不会去的地方
+                           * 等于没放。
+                           */
+                          commandRejections={props.pluginCommands.rejected}
+                          teams={props.teams}
+                          {...(props.summon === undefined ? {} : { summon: props.summon })}
+                          {...(props.dormantSkills === undefined
+                            ? {}
+                            : { dormantSkills: props.dormantSkills })}
+                          {...(props.onSummonTask === undefined
+                            ? {}
+                            : { onSummonTask: props.onSummonTask })}
+                          /*
+                           * 「开发插件」。**交给已有的技能选择那条路**：动作只是把
+                           * 那份技能选进输入框，剩下的由 AI 照着技能正文做——包括
+                           * 最后那一步安装，它仍然要走加载前的授信确认，不绕。
+                           */
+                          onDevelopPlugin={(skill) => {
+                            props.dispatch({ type: 'compose-skill', skill });
+                          }}
+                          {...connectorHandlers(props.actions)}
+                        />
+                      ) : null}
+                    </div>
                     {state.route === 'transcript' ? (
-                      <TranscriptPane
-                        transcript={props.transcript}
-                        session={props.current}
-                        library={props.library}
-                        board={props.board}
-                        onOpenLibrary={() => {
-                          dispatch({ type: 'route', route: 'library' });
-                        }}
-                        onRetrieve={props.onRetrieve}
-                        {...(props.actions === undefined
-                          ? {}
-                          : { onExplain: props.actions.explainArtifact })}
-                      />
-                    ) : null}
-                    {state.route === 'library' ? (
-                      <LibraryPane
-                        items={props.library}
-                        onRetrieve={props.onRetrieve}
-                        {...libraryHandlers(props.actions)}
-                      />
-                    ) : null}
-                    {/*
-                     * 编辑页那一半要的东西（工作区、模型、技能、专家，以及"去配模型"
-                     * 与"去管理技能"两个出口）**在这里装**：它们全是骨架早就拿在手里
-                     * 的 props，而 `useAutomation` 那一侧只认识宿主。
-                     */}
-                    <AutomationRoute
-                      route={state.route}
-                      automation={props.automation}
-                      editor={automationEditorContextOf(props)}
-                    />
-                    {state.route === 'connectors' || state.route === 'workflows' ? (
-                      <ConnectorsPane
-                        skills={props.skills}
-                        experts={props.experts}
-                        capabilities={props.capabilities}
-                        /*
-                         * **模型档案摆到这一页上来**：能力卡片上那个「这一块用哪个
-                         * 模型」的下拉要它。那条指派从前在「设置 → 模型」的档案卡上，
-                         * 于是用户要在两个页面之间来回找同一件事。
-                         */
-                        models={props.models}
-                        kernelPlugins={props.kernelPlugins}
-                        /*
-                         * **没生效的那些命令摆在插件页上。** 用户装了插件、命令
-                         * 没出现，他会来这一页找答案——把答案放在他不会去的地方
-                         * 等于没放。
-                         */
-                        commandRejections={props.pluginCommands.rejected}
-                        teams={props.teams}
-                        {...(props.summon === undefined ? {} : { summon: props.summon })}
-                        {...(props.dormantSkills === undefined
-                          ? {}
-                          : { dormantSkills: props.dormantSkills })}
-                        {...(props.onSummonTask === undefined
-                          ? {}
-                          : { onSummonTask: props.onSummonTask })}
-                        /*
-                         * 「开发插件」。**交给已有的技能选择那条路**：动作只是把
-                         * 那份技能选进输入框，剩下的由 AI 照着技能正文做——包括
-                         * 最后那一步安装，它仍然要走加载前的授信确认，不绕。
-                         */
-                        onDevelopPlugin={(skill) => {
-                          props.dispatch({ type: 'compose-skill', skill });
-                        }}
-                        {...connectorHandlers(props.actions)}
-                      />
+                      <>
+                        <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
+                        <ActiveDock
+                          rows={props.transcript.rows}
+                          {...(props.workTree === undefined ? {} : { tree: props.workTree })}
+                        />
+                      </>
                     ) : null}
                   </div>
-                  {state.route === 'transcript' ? (
-                    <>
-                      <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
-                      <ActiveDock
-                        rows={props.transcript.rows}
-                        {...(props.workTree === undefined ? {} : { tree: props.workTree })}
-                      />
-                    </>
-                  ) : null}
+                  {composer}
                 </div>
-                {composer}
-              </>
+                {visiblePreview === null ? null : (
+                  <div className={styles.previewColumn}>
+                    <PreviewOverlay
+                      item={visiblePreview}
+                      metadata={props.library.find((item) => item.id === visiblePreview.id)}
+                      onClose={() => setTranscriptPreview(null)}
+                    />
+                  </div>
+                )}
+              </div>
             )}
           </main>
         </Layout>
@@ -250,7 +355,49 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
       {state.overlay === 'settings' ? (
         <AppSettings {...settingsPanelPropsOf(state, dispatch, props)} />
       ) : null}
+      {activeExplanation === null ? null : (
+        <ExplainOverlay
+          explained={activeExplanation}
+          onClose={() => setTranscriptExplanation(null)}
+        />
+      )}
       <span data-main-routes={MAIN_ROUTES.join(',')} hidden />
     </div>
   );
+}
+
+function libraryItemOf(id: string, library: readonly LibraryRow[]): LibraryRow {
+  return (
+    library.find((item) => item.id === id) ?? {
+      id,
+      name: id,
+      kind: 'other',
+      status: 'available',
+      bytes: 0,
+      createdAt: 0,
+      mediaType: 'application/octet-stream',
+      sessionId: '',
+    }
+  );
+}
+
+function visibleTranscriptPreview(
+  preview: {
+    readonly sessionId: string | null;
+    readonly item: RetrievedPayload & { id: string; name: string };
+  } | null,
+  sessionId: string | null,
+  route: AppState['route'],
+) {
+  return route === 'transcript' ? sessionValue(preview, sessionId) : null;
+}
+
+function sessionValue<T>(
+  entry: { readonly sessionId: string | null; readonly item?: T; readonly value?: T } | null,
+  sessionId: string | null,
+): T | null {
+  if (entry === null || entry.sessionId !== sessionId) {
+    return null;
+  }
+  return entry.item ?? entry.value ?? null;
 }

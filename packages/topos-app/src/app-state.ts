@@ -3,6 +3,7 @@ import type { SandboxChoice } from './slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from './skin.js';
 import type { MainRoute } from './nav.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
+import { loadAppShortcuts, type AppShortcuts } from './app-shortcuts.js';
 import {
   withoutRequest,
   type PendingRequest,
@@ -44,6 +45,7 @@ export interface AppState {
   readonly sandboxMode: SandboxChoice;
   readonly workspaceId: string;
   readonly sidebarCollapsed: boolean;
+  readonly appShortcuts: AppShortcuts;
   readonly composerSendShortcut: ComposerSendShortcut;
   /** 用户每次主动切换都递增；只用于裁决并发的配置读取，不写入宿主。 */
   readonly composerSendShortcutRevision?: number;
@@ -98,6 +100,7 @@ export function initialState(): AppState {
     sandboxMode: 'danger-full-access',
     workspaceId: '',
     sidebarCollapsed: false,
+    appShortcuts: loadAppShortcuts(),
     composerSendShortcut: DEFAULT_COMPOSER_SEND_SHORTCUT,
     pendingSkill: '',
     pendingPrompt: '',
@@ -137,6 +140,7 @@ export type AppAction =
   | { readonly type: 'begin'; readonly sessionId: string; readonly workspaceId: string }
   | { readonly type: 'answer'; readonly requestId: string }
   | { readonly type: 'sidebar'; readonly collapsed: boolean }
+  | { readonly type: 'app-shortcuts'; readonly shortcuts: AppShortcuts }
   | {
       readonly type: 'composer-send-shortcut';
       readonly shortcut: ComposerSendShortcut;
@@ -225,6 +229,9 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
   }
   if (action.type === 'sidebar') {
     return { ...state, sidebarCollapsed: action.collapsed };
+  }
+  if (action.type === 'app-shortcuts') {
+    return { ...state, appShortcuts: action.shortcuts };
   }
   return answerRequest(state, action);
 }

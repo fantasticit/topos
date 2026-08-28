@@ -1,4 +1,4 @@
-import { Button, Card, Empty } from 'antd';
+import { Button, Card } from 'antd';
 import { useState } from 'react';
 
 import { AgentAvatar } from './AgentAvatar.js';
@@ -20,6 +20,7 @@ import {
 import { cx } from './cx.js';
 import styles from './summon.module.css';
 import { RemoveControl } from './RemoveControl.js';
+import { EmptyState } from './EmptyState.js';
 
 /** 「全部」那一档。**它不是一个分类**，因此不能与真分类共用一个键空间。 */
 const ALL = '';
@@ -80,7 +81,16 @@ export function SummonCatalogPane(props: {
         </div>
       ) : null}
       {visible.length === 0 ? (
-        <Empty data-summon-empty="true" />
+        <div data-summon-empty="true">
+          <EmptyState
+            title={props.query.trim() === '' ? '还没有可用的专家' : '没有匹配的专家'}
+            description={
+              props.query.trim() === ''
+                ? '安装专家包后，可在这里查看专家与专家团的能力说明。'
+                : '请调整搜索词，或切换到其他分类后重试。'
+            }
+          />
+        </div>
       ) : (
         <div className={styles.grid}>
           {visible.map((card) => (

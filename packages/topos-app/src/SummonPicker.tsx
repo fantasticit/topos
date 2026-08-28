@@ -1,4 +1,4 @@
-import { Button, Empty, Input } from 'antd';
+import { Button, Input } from 'antd';
 import { Search, X } from 'lucide-react';
 
 import { AgentAvatar } from './AgentAvatar.js';
@@ -14,6 +14,7 @@ import {
 } from './summon-catalog.js';
 import { cx } from './cx.js';
 import styles from './summon.module.css';
+import { EmptyState } from './EmptyState.js';
 
 /**
  * **召唤一位专家 / 专家团**的紧凑选择器：`+` 号里那两档与输入框下方那枚芯片的弹层
@@ -78,8 +79,16 @@ export function SummonPicker(props: {
        * 让用户自己看得出"这一格现在没有东西"，不额外解释为什么。
        */}
       {visible.length === 0 ? (
-        <div className={styles.empty} data-summon-empty="true">
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={null} />
+        <div data-summon-empty="true">
+          <EmptyState
+            compact
+            title={props.query.trim() === '' ? '当前没有可选择项' : '没有匹配项'}
+            description={
+              props.query.trim() === ''
+                ? '可选择的专家或专家团会显示在这里。'
+                : '请调整搜索词后重试。'
+            }
+          />
         </div>
       ) : (
         <div className={styles.list}>

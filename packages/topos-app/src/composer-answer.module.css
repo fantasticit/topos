@@ -22,12 +22,12 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--card-section-gap);
   width: 100%;
   max-height: 50vh;
-  padding: 12px 14px;
+  padding: var(--card-padding);
   border: 1px solid hsl(var(--border));
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   background: hsl(var(--card));
   color: hsl(var(--foreground));
 }
@@ -87,7 +87,7 @@
 
 .pagerStep:hover:not(:disabled),
 .close:hover {
-  background: hsl(var(--muted));
+  background: var(--hover-bg);
 }
 
 .pagerStep:global(.ant-btn),
@@ -152,7 +152,7 @@
 
 /* 当前那一行整行浅底，右端露出去向。 */
 .optionActive {
-  background: hsl(var(--muted));
+  background: var(--active-bg);
 }
 
 .optionActive .optionGo {

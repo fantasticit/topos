@@ -21,7 +21,7 @@
  */
 .groupHead {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -29,7 +29,17 @@
 .groupIcon {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: var(--icon-glyph-md);
+  height: var(--icon-glyph-md);
+  line-height: 0;
   color: hsl(var(--foreground) / 0.55);
+}
+
+.groupIcon :global(svg) {
+  display: block;
+  width: var(--icon-glyph-sm);
+  height: var(--icon-glyph-sm);
 }
 
 .groupTitle {
@@ -45,21 +55,40 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: stretch;
   gap: 16px;
+}
+
+/*
+ * 同一排仍然等高，但高度由内容最多撑到这一档；再长的配置在卡内滚动。
+ * 这样短卡不会参差，长卡也不会把整排拖成一屏高。
+ */
+.grid > :global(.ant-card[data-connector-kind='capability']) {
+  height: 100%;
+  max-height: min(520px, calc(100vh - 260px));
+  overflow: hidden;
+}
+
+.grid > :global(.ant-card[data-connector-kind='capability'] .ant-card-body) {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .card {
   display: flex;
+  min-height: 100%;
   flex-direction: column;
-  gap: 10px;
-  height: 100%;
+  gap: var(--card-section-gap);
 }
 
 .head {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: var(--card-section-gap);
 }
 
 .icon {
@@ -67,8 +96,8 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--icon-card-box);
+  height: var(--icon-card-box);
   border-radius: var(--radius-control);
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
@@ -83,7 +112,7 @@
 }
 
 .name {
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: hsl(var(--foreground));
   overflow-wrap: anywhere;
@@ -102,7 +131,10 @@
 .badge {
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
   border-radius: var(--radius-pill);
   background: hsl(var(--tone) / 0.14);
   font-size: var(--fs-2xs);
@@ -115,7 +147,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   font-size: var(--fs-xs);
   line-height: 1.6;
@@ -136,7 +168,8 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: auto;
-  padding-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid hsl(var(--border));
   min-height: 24px;
 }
 

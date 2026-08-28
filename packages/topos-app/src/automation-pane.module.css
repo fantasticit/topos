@@ -11,6 +11,7 @@
 
 .pane {
   display: flex;
+  min-height: 100%;
   flex-direction: column;
   gap: 12px;
 }
@@ -49,9 +50,46 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
   gap: 16px;
   margin-top: 12px;
+}
+
+.listToolbar {
+  display: flex;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.listFilters {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(220px, 360px) 140px;
+  gap: 10px;
+}
+
+.filteredEmpty {
+  display: grid;
+  min-height: 240px;
+  place-items: center;
+  border: 1px dashed hsl(var(--border));
+  border-radius: var(--radius-panel);
+  color: hsl(var(--foreground) / 0.52);
+}
+
+@media (max-width: 840px) {
+  .listToolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .listFilters {
+    grid-template-columns: minmax(0, 1fr) 140px;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /*
@@ -70,10 +108,27 @@
   height: 100%;
 }
 
+.card:global(.ant-card) {
+  border-color: hsl(var(--border));
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.card :global(.ant-card-body) {
+  padding: var(--card-padding);
+}
+
+.card:global(.ant-card):hover {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-md);
+}
+
 .cardHead {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  min-width: 0;
   margin-bottom: 10px;
 }
 
@@ -98,10 +153,15 @@
 }
 
 .cardName {
-  font-size: var(--fs-md);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--fs-sm);
   font-weight: 600;
+  line-height: 1.4;
   color: hsl(var(--foreground));
-  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* 标识走等宽：那是用户拿去改文件名、去搜的那个词，不是一句话。 */
@@ -113,7 +173,10 @@
 .badge {
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
   border-radius: var(--radius-pill);
   background: hsl(var(--tone) / 0.14);
   font-size: var(--fs-2xs);
@@ -129,16 +192,108 @@
  * 取 14px：比行内那 6px 的间隙大出一档，让"信息"与"动作"在视觉上分成两块。
  */
 .facts {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
   margin: 0 0 14px;
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.cardActions > :first-child {
+  margin-right: auto;
+}
+
+.drawerBody {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.drawerHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.drawerTitle {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.drawerTitle strong {
+  overflow-wrap: anywhere;
+}
+
+.drawerTitle span {
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-xs);
+}
+
+.drawerFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--muted) / 0.5);
+}
+
+.drawerActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.drawerRuns {
+  min-height: 0;
+  padding-top: 4px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.drawerSectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 4px 8px;
+  font-size: var(--fs-sm);
+}
+
+.drawerSectionHead span,
+.drawerEmpty {
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-xs);
+}
+
+.drawerEmpty {
+  margin: 0;
+  padding: 28px 4px;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .facts {
+    grid-template-columns: 1fr;
+  }
 }
 
 .fact {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  min-width: 0;
   font-size: var(--fs-xs);
   line-height: 1.6;
 }
@@ -147,13 +302,17 @@
   flex-shrink: 0;
   width: 4.5em;
   color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-2xs);
 }
 
 .factValue {
+  flex: 1;
   margin: 0;
   min-width: 0;
+  overflow: hidden;
   color: hsl(var(--foreground) / 0.85);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*

@@ -249,6 +249,25 @@ describe('活动面板：抬头与无障碍名', () => {
     const collapse = document.querySelector('[data-active-dock-collapse]');
     expect((collapse?.getAttribute('aria-label') ?? '').length).toBeGreaterThan(0);
   });
+
+  it('宽窗口也始终显示收起按钮，收起后可从徽章恢复面板', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: 1440,
+    });
+    render(<ActiveDock rows={fourKinds} />);
+
+    const collapse = document.querySelector('[data-active-dock-collapse]');
+    expect(collapse).not.toBeNull();
+    fireEvent.click(collapse as HTMLElement);
+    expect(document.querySelector('[data-active-dock]')).toBeNull();
+
+    const badge = document.querySelector('[data-active-dock-badge]');
+    expect(badge).not.toBeNull();
+    fireEvent.click(badge as HTMLElement);
+    expect(document.querySelector('[data-active-dock]')).not.toBeNull();
+  });
 });
 
 describe('活动面板：状态徽章的色调按状态走', () => {

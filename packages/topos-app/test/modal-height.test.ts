@@ -1,0 +1,47 @@
+/**
+ * 对话框的内容可以很长，但关闭入口和动作区必须始终留在视口内。
+ *
+ * jsdom 不计算真实布局，因此这里守公共 Ant Modal 骨架上的结构约束；实际尺寸另由
+ * Chrome 验证。规则放在全局入口，才能同时覆盖专家团、设置、编辑器和确认弹窗。
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src');
+const CSS = readFileSync(path.join(srcDir, 'tokens.css'), 'utf8');
+
+function blockOf(selector: string): string {
+  const at = CSS.indexOf(selector);
+  if (at === -1) {
+    return '';
+  }
+  const from = CSS.indexOf('{', at);
+  return CSS.slice(from + 1, CSS.indexOf('}', from)).replace(/\s+/g, ' ');
+}
+
+describe('公共对话框的视口边界', () => {
+  it('弹窗高度受视口约束', () => {
+    const modal = blockOf(':where(.ant-modal)');
+    expect(modal).toMatch(/max-height:\s*calc\(100dvh\s*-\s*48px\)/);
+  });
+
+  it('容器形成不会溢出的纵向布局', () => {
+    const container = blockOf(':where(.ant-modal-container)');
+    expect(container).toMatch(/display:\s*flex/);
+    expect(container).toMatch(/flex-direction:\s*column/);
+    expect(container).toMatch(/max-height:\s*inherit/);
+    expect(container).toMatch(/overflow:\s*hidden/);
+  });
+
+  it('只有内容区滚动，标题与动作区不收缩', () => {
+    const body = blockOf(':where(.ant-modal-body)');
+    expect(body).toMatch(/min-height:\s*0/);
+    expect(body).toMatch(/overflow-y:\s*auto/);
+
+    const chrome = blockOf(':where(.ant-modal-header)');
+    expect(chrome).toMatch(/flex:\s*none/);
+    expect(CSS).toContain(':where(.ant-modal-footer)');
+  });
+});

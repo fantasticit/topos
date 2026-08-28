@@ -1,10 +1,55 @@
+.transcriptLayout {
+  position: relative;
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+}
+
+.transcriptLayout[data-preview-open='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
+}
+
+.conversationPane {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-page-block) var(--space-page-inline) 24px;
+}
+
 .list {
   position: relative;
+  width: 100%;
   max-width: 880px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 28px;
+}
+
+.transcriptPreview {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.transcriptPreview > aside {
+  height: 100%;
+  border-block: 0;
+  border-right: 0;
+  border-radius: 0;
+}
+
+@media (max-width: 1040px) {
+  .transcriptLayout[data-preview-open='true'] {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
+  }
 }
 
 /*
@@ -60,6 +105,8 @@
 }
 
 .assistant {
+  --assistant-content-inset: var(--conversation-content-inset, 38px);
+
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -69,6 +116,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  padding-left: var(--assistant-content-inset);
 }
 
 /*
@@ -83,8 +131,16 @@
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  background: hsl(var(--tone-blue) / 0.14);
-  color: hsl(var(--tone-blue));
+  overflow: hidden;
+  border: 1px solid hsl(var(--foreground) / 0.12);
+  background: hsl(var(--card));
+}
+
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .meta {
@@ -140,8 +196,11 @@
  * 它们回答的是同一类问题（这件事发生在什么时候、花了多久），不该一个比一个重。
  */
 .duration {
-  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
   font-size: var(--fs-2xs);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   color: hsl(var(--foreground) / 0.45);
 }
@@ -167,7 +226,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 0 0 0 38px;
+  padding: 0 0 0 var(--assistant-content-inset);
 }
 
 /*
@@ -195,8 +254,19 @@
 
 .actions {
   display: flex;
+  align-items: center;
   gap: 4px;
   padding: 2px 4px 0 38px;
+}
+
+.actions :global(.ant-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
 }
 
 .approval {
@@ -231,28 +301,54 @@
   background: hsl(var(--muted));
 }
 
-.artifact {
+.artifactShelf {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  max-width: 520px;
-  padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 12px;
-  background: hsl(var(--muted));
-  color: inherit;
-  cursor: pointer;
+  gap: 4px 18px;
+  padding: 2px 0;
+}
+
+/*
+ * 每轮回答的固定收尾区。事件发生处仍保留产物行，这里额外汇总一次，让交付结果不被
+ * 后续文字与活动淹没；数据只取当前 AssistantTurn，不能从整段会话的资料库反推。
+ */
+.turnArtifacts {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+.turnArtifactsLabel {
+  color: hsl(var(--foreground) / 0.5);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.artifact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding: 2px 4px;
+  color: hsl(var(--foreground) / 0.68);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
   text-align: left;
 }
 
 .artifact:hover {
-  border-color: hsl(var(--foreground) / 0.16);
+  color: hsl(var(--foreground));
+  background: transparent;
 }
 
-/* 产物是"这一轮留下了什么"，图标给一档冷色把它和过程流分开。 */
-.artifact :global(svg) {
-  color: hsl(var(--tone-cyan));
+.artifact:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .artifactName {
@@ -264,9 +360,22 @@
   font-weight: 500;
 }
 
-.artifactSize {
-  font-size: var(--fs-xs);
-  color: hsl(var(--foreground) / 0.55);
+/* 与工具调用、活动组共用同一枚 22px 对齐画布，文件栏仍不另造强调色。 */
+.artifactIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-inline-box);
+  height: var(--icon-inline-box);
+  line-height: 0;
+  color: hsl(var(--foreground) / 0.52);
+}
+
+.artifactIcon :global(svg) {
+  display: block;
+  width: var(--icon-glyph-sm);
+  height: var(--icon-glyph-sm);
 }
 
 .artifactAll {
@@ -332,7 +441,7 @@
  * 工具行往左突出一截；`align-items: baseline` 又让那个三角图标按基线对齐——SVG 没有
  * 文字基线，浏览器拿它的底边当基线，看起来就是浮在字的上方。
  *
- * 图标另包一层与过程行同宽（14px）的盒子：对齐的是**图标框**，不是那个三角的墨迹。
+ * 图标另包一层与过程行同宽的画布：对齐的是**图标框**，不是那个三角的墨迹。
  */
 .noticeLine {
   display: flex;
@@ -353,17 +462,17 @@
 .noticeIcon {
   display: inline-flex;
   flex-shrink: 0;
-  /*
-   * 与**首行文字**居中对齐。行高（1.5 × `--fs-xs`）比这枚 14px 的图标高一点，
-   * 补上差值的一半。写成 `calc` 而不是一个像素数：字号是 token，硬编码的话
-   * 换一次排版尺寸这里就悄悄错位。
-   */
-  margin-top: calc((var(--fs-xs) * 1.5 - 14px) / 2);
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: var(--icon-inline-box);
+  height: var(--icon-inline-box);
   line-height: 0;
+}
+
+.noticeIcon :global(svg) {
+  display: block;
+  width: var(--icon-glyph-sm);
+  height: var(--icon-glyph-sm);
 }
 
 /*

@@ -14,6 +14,8 @@ import { ProfileCenter } from './ProfileCenter.js';
 import { DiagnosticsCenter } from './DiagnosticsCenter.js';
 import { MemoryCenter } from './MemoryCenter.js';
 import { ComposerSettings } from './ComposerSettings.js';
+import { AppShortcutSettings } from './AppShortcutSettings.js';
+import { DEFAULT_APP_SHORTCUTS, type AppShortcuts } from './app-shortcuts.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import type { MemoryPort } from './use-memory.js';
 import type {
@@ -77,26 +79,40 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   model: '模型',
   mcp: 'MCP 服务器',
   user: '称呼',
-  profile: '资料',
+  profile: '使用概览',
   diagnostics: '诊断',
   memory: '记忆',
 };
 
-function shortcutPaneOf(
-  onSave: ((shortcut: ComposerSendShortcut) => void) | undefined,
-): readonly SettingsPane[] {
-  return onSave === undefined ? [] : ['shortcuts'];
-}
+const PANE_DESCRIPTIONS: Readonly<Record<SettingsPane, string>> = {
+  appearance: '主题、字体与界面密度',
+  shortcuts: '全局操作与输入方式',
+  model: '模型档案与默认模型',
+  mcp: '外部工具与数据连接',
+  user: '本地个性化称呼',
+  profile: '本机任务与用量统计',
+  diagnostics: '环境、运行与故障检查',
+  memory: '长期记忆与工作偏好',
+};
 
 function ShortcutPane(props: {
   pane: SettingsPane;
+  appShortcuts: AppShortcuts;
+  onSaveAppShortcuts: (shortcuts: AppShortcuts) => void;
   shortcut: ComposerSendShortcut;
   onSave?: ((shortcut: ComposerSendShortcut) => void) | undefined;
 }) {
-  if (props.pane !== 'shortcuts' || props.onSave === undefined) {
+  if (props.pane !== 'shortcuts') {
     return null;
   }
-  return <ComposerSettings shortcut={props.shortcut} onChange={props.onSave} />;
+  return (
+    <div className={styles.shortcutStack}>
+      <AppShortcutSettings shortcuts={props.appShortcuts} onChange={props.onSaveAppShortcuts} />
+      {props.onSave === undefined ? null : (
+        <ComposerSettings shortcut={props.shortcut} onChange={props.onSave} />
+      )}
+    </div>
+  );
 }
 
 function availablePanes(props: {
@@ -111,7 +127,7 @@ function availablePanes(props: {
 }): readonly SettingsPane[] {
   return [
     'appearance',
-    ...shortcutPaneOf(props.onSaveComposerSendShortcut),
+    'shortcuts',
     'model',
     ...(props.mcp === undefined ? [] : (['mcp'] as const)),
     ...(props.onSaveName === undefined ? [] : (['user'] as const)),
@@ -130,6 +146,8 @@ export function AppSettings(props: {
   skin?: SkinManifest;
   skins?: readonly SkinManifest[];
   dispatch: (action: AppAction) => void;
+  appShortcuts?: AppShortcuts;
+  onSaveAppShortcuts?: ((shortcuts: AppShortcuts) => void) | undefined;
   composerSendShortcut?: ComposerSendShortcut;
   onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   models?: readonly ListedModel[];
@@ -190,6 +208,7 @@ export function AppSettings(props: {
     >
       <div data-overlay="settings" className={styles.overlay}>
         <aside className={styles.nav}>
+          <div className={styles.navHead}>设置</div>
           {panes.map((item) => (
             <Button
               key={item}
@@ -202,7 +221,10 @@ export function AppSettings(props: {
                 setPane(item);
               }}
             >
-              {PANE_TITLES[item]}
+              <span className={styles.navItem}>
+                <strong>{PANE_TITLES[item]}</strong>
+                <small>{PANE_DESCRIPTIONS[item]}</small>
+              </span>
             </Button>
           ))}
         </aside>
@@ -212,7 +234,10 @@ export function AppSettings(props: {
            * 里，于是内容一长，用户往下滚就再也够不着那枚关闭按钮了。
            */}
           <header className={styles.header} data-settings-header="true">
-            <strong>{PANE_TITLES[pane]}</strong>
+            <div className={styles.headerCopy}>
+              <strong>{PANE_TITLES[pane]}</strong>
+              <span>{PANE_DESCRIPTIONS[pane]}</span>
+            </div>
             <Button
               type="text"
               aria-label="关闭设置"
@@ -245,6 +270,8 @@ export function AppSettings(props: {
             ) : null}
             <ShortcutPane
               pane={pane}
+              appShortcuts={props.appShortcuts ?? DEFAULT_APP_SHORTCUTS}
+              onSaveAppShortcuts={props.onSaveAppShortcuts ?? (() => undefined)}
               shortcut={props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT}
               onSave={props.onSaveComposerSendShortcut}
             />

@@ -70,14 +70,14 @@ describe('折起来的侧栏', () => {
    * **排在导航那两项之后**：资料库 / 插件是常驻的去处，这一枚是折栏才出现的补位。
    * 插在最前会把两个常驻项每次都往下推一格，而它们的位置本该是稳定的。
    */
-  it('排在资料库与插件之后，不是抢在最前', () => {
+  it('排在一级工作入口之后，不是抢在最前', () => {
     const view = renderSidebar(true);
     const order = [...view.container.querySelectorAll('[data-nav], [data-collapsed-tasks]')]
       .map((node) => node.getAttribute('data-nav') ?? 'tasks')
       // 「新建任务」那颗不在这一组里，它自己一格。
       .filter((one) => one !== 'new');
 
-    expect(order).toEqual(['library', 'catalog', 'tasks']);
+    expect(order).toEqual(['workspaces', 'library', 'catalog', 'tasks']);
   });
 
   it('鼠标停上去，任务列在浮层里', async () => {

@@ -1,9 +1,10 @@
-export const PRIMARY_NAV = ['library', 'catalog'] as const;
+export const PRIMARY_NAV = ['workspaces', 'library', 'catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 export const MAIN_ROUTES = [
   'launchpad',
   'transcript',
+  'workspaces',
   'library',
   'connectors',
   'workflows',
@@ -31,6 +32,9 @@ export function isForbiddenNav(value: string): boolean {
 }
 
 export function routeForNav(id: PrimaryNavId): MainRoute {
+  if (id === 'workspaces') {
+    return 'workspaces';
+  }
   if (id === 'catalog') {
     return 'connectors';
   }

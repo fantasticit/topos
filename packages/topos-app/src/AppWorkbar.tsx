@@ -8,6 +8,7 @@ import styles from './app-workbar.module.css';
 /** 工作栏只呈现对当前工作有用的上下文。 */
 const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   launchpad: '新建任务',
+  workspaces: '工作区',
   library: '资料库',
   connectors: '插件',
   workflows: '工作流',
@@ -38,6 +39,7 @@ export function AppWorkbar(props: {
     <header
       data-testid="workbar"
       data-workbar="immersive"
+      data-workbar-layout={hasRouteTitle ? 'pane' : 'conversation'}
       data-connected={String(props.connected)}
       data-window-controls-layout={windowControlsLayout}
       data-tauri-drag-region

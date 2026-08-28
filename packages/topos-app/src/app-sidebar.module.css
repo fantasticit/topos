@@ -4,7 +4,7 @@
  * 标题栏铺进内容之后，三颗灯落在窗口左上角 x ∈ [20, 72] —— 那正是侧栏，而侧栏第一
  * 个元素就是折栏按钮。不让这一块，macOS 上第一眼看到的就是三颗灯压着一枚按钮。
  * `--titlebar-inset` 只有在 macOS 的壳里才不是 0（见 `window-chrome.ts`），
- * 所以 Windows / Linux / 浏览器上这里原样还是 12px。
+ * 所以 Windows / Linux / 浏览器上仍保留 20px 的品牌呼吸区。
  */
 .sider {
   display: flex;
@@ -17,7 +17,7 @@
    * ——那几样是导航，滚走等于用户要先滚回去才能换个地方。
    */
   overflow: hidden;
-  padding: calc(12px + var(--titlebar-inset, 0px)) 10px 10px;
+  padding: calc(20px + var(--titlebar-inset, 0px)) 10px 10px;
 }
 
 /*
@@ -47,7 +47,7 @@
 .sider[data-collapsed='true'] {
   align-items: center;
   gap: 8px;
-  padding: calc(12px + var(--titlebar-inset, 0px)) 0 10px;
+  padding: calc(20px + var(--titlebar-inset, 0px)) 0 10px;
 }
 
 .brandHeader {
@@ -137,6 +137,93 @@
   padding: 8px 12px 4px;
 }
 
+.sectionTitle > span:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.sectionToggle {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sectionToggle:focus-visible {
+  border-radius: var(--radius-chip);
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.sectionToggle svg {
+  flex: none;
+  transition: transform var(--motion);
+}
+
+.sectionChevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+.taskSectionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.taskFilters {
+  display: flex;
+  width: 148px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.taskFilters :global(.ant-btn) {
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
+}
+
+.taskFilters :global(.ant-btn[data-active='true']) {
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--foreground));
+  font-weight: 500;
+}
+
+.taskFilters :global(.ant-btn[data-tone] .ant-btn-icon) {
+  color: hsl(var(--tone));
+}
+
+.filterLabel {
+  min-width: 0;
+  flex: 1;
+}
+
+.filterCheck {
+  flex: none;
+  color: hsl(var(--tone));
+}
+
+.sectionAction:global(.ant-btn)[data-filter-active='true'] {
+  background: hsl(var(--tone-blue) / 0.14);
+  color: hsl(var(--tone-blue));
+  box-shadow: inset 0 0 0 1px hsl(var(--tone-blue) / 0.24);
+}
+
+.searchEmpty {
+  padding: 14px 12px;
+  color: hsl(var(--foreground) / 0.48);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  text-align: center;
+}
+
 /*
  * 一行**带次级动作**的条目：正文占满，动作钮压在右端、悬停才现身。
  *
@@ -179,9 +266,19 @@
 }
 
 .hoverRow:hover .rowAction,
+.hoverRow:focus-within .rowAction,
 .rowAction:focus-visible {
   opacity: 1;
   pointer-events: auto;
+}
+
+/*
+ * 默认让时间占到行的最右端；只有用户准备操作这一行时，右端才交给归档按钮。
+ * 不为透明按钮永久留空，否则整列时间会无缘无故向左缩一格。
+ */
+.hoverRow[data-has-row-action='true']:hover .rowTime,
+.hoverRow[data-has-row-action='true']:focus-within .rowTime {
+  opacity: 0;
 }
 
 .row {
@@ -200,7 +297,7 @@
   color: hsl(var(--foreground));
   border-radius: var(--radius-control);
   padding-block: 0;
-  padding-inline: 10px 28px;
+  padding-inline: 10px;
   font: inherit;
   font-size: var(--fs-sm);
   text-align: left;
@@ -249,6 +346,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.rowTime {
+  flex: none;
+  color: hsl(var(--foreground) / 0.42);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: opacity var(--motion);
 }
 
 /*

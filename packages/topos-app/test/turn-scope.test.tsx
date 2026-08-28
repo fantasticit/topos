@@ -75,6 +75,23 @@ describe('产物跟着轮次走', () => {
 
     expect(document.querySelectorAll('[data-artifact-card="a1"]')).toHaveLength(1);
   });
+
+  it('同一轮的产物收进一条紧凑文件栏，不再各占一张卡', () => {
+    const state = fold([
+      frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
+      frame(2, { type: 'artifact.published', artifact: ARTIFACT }),
+      frame(3, {
+        type: 'artifact.published',
+        artifact: { ...ARTIFACT, id: 'a2', name: 'research.pdf', digest: 'sha256-2' },
+      }),
+    ]);
+
+    render(<TranscriptPane transcript={state} session={undefined} />);
+
+    const shelf = turnAt(0)?.querySelector('[data-artifact-shelf]');
+    expect(shelf).not.toBeNull();
+    expect(shelf?.querySelectorAll('[data-artifact-card]')).toHaveLength(2);
+  });
 });
 
 describe('任务清单跟着轮次走', () => {

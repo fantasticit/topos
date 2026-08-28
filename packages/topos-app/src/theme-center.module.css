@@ -67,6 +67,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 /*
@@ -85,11 +86,17 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
   color: hsl(var(--foreground));
   text-align: left;
   cursor: pointer;
+  transition: border-color var(--motion);
+}
+
+.nativeCard:hover,
+.pick:hover {
+  border-color: var(--card-hover-border);
 }
 
 .nativeCard[data-active='true'] {
@@ -166,7 +173,7 @@
 }
 
 .pick:hover {
-  background: hsl(var(--muted));
+  background: hsl(var(--card));
 }
 
 .pick:focus-visible {
@@ -175,7 +182,7 @@
 }
 
 .pick[data-active='true'] {
-  border-color: hsl(var(--foreground) / 0.55);
+  border-color: hsl(var(--tone-blue) / 0.65);
 }
 
 .preview {
@@ -292,20 +299,20 @@
 }
 
 .sizeCard {
-  padding: 12px 14px 4px;
+  padding: var(--card-padding-compact) var(--card-padding) 6px;
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
 }
 
 .sizeTitle {
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
 .sizeRule {
   height: 1px;
-  margin: 12px -14px 18px;
+  margin: 12px calc(var(--card-padding) * -1) 18px;
   background: hsl(var(--border));
 }
 

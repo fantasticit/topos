@@ -8,6 +8,7 @@ import type { DiagnosticsPort } from './use-observability.js';
 import type { MemoryPort } from './use-memory.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import type { McpPort } from './use-mcp.js';
+import { saveAppShortcuts, type AppShortcuts } from './app-shortcuts.js';
 
 /**
  * 设置弹窗要的那一整包入参。
@@ -44,6 +45,11 @@ export function settingsPanelPropsOf(
     skin: state.skin,
     skins: state.skins,
     dispatch,
+    appShortcuts: state.appShortcuts,
+    onSaveAppShortcuts: (shortcuts: AppShortcuts) => {
+      dispatch({ type: 'app-shortcuts', shortcuts });
+      saveAppShortcuts(shortcuts);
+    },
     models: shell.models,
     currentModelId: shell.currentModelId,
     lastError: shell.lastError,

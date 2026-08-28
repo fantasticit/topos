@@ -10,7 +10,39 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  max-width: 760px;
+  max-width: 900px;
+}
+
+.sectionCard {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: var(--space-panel);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+}
+
+.sectionHead {
+  padding-bottom: 14px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.sectionHead h2,
+.sectionHead p {
+  margin: 0;
+}
+
+.sectionHead h2 {
+  font-size: var(--fs-md);
+  font-weight: 650;
+}
+
+.sectionHead p {
+  margin-top: 5px;
+  color: hsl(var(--foreground) / 0.54);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
 }
 
 .section {
@@ -102,7 +134,7 @@
 
 .modeCurrent {
   border-color: hsl(var(--accent) / 0.4);
-  background: hsl(var(--muted));
+  background: var(--active-bg);
 }
 
 .modeDetail {
@@ -188,7 +220,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  padding-top: 8px;
+  padding: 18px 0 4px;
   border-top: 1px solid hsl(var(--border));
 }
 

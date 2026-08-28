@@ -89,7 +89,7 @@
 
 .row {
   display: flex;
-  padding: 7px 6px;
+  padding: var(--card-content-gap);
   border-radius: var(--radius-chip);
 }
 

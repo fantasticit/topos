@@ -6,7 +6,6 @@ afterEach(() => {
   delete window.__TOPOS_PICK_FOLDER;
   delete window.__TAURI__;
   delete window.__TAURI_INTERNALS__;
-  delete window.showDirectoryPicker;
 });
 
 describe('选本地文件夹', () => {
@@ -42,8 +41,7 @@ describe('选本地文件夹', () => {
     await expect(pickFolderPath(window)).resolves.toBe('/tmp/via-internals');
   });
 
-  it('浏览器里没有 Tauri 时走目录选择器，不静默空返回', async () => {
-    window.showDirectoryPicker = async () => ({ name: 'proj' }) as FileSystemDirectoryHandle;
-    await expect(pickFolderPath(window)).resolves.toBe('proj');
+  it('没有桌面壳时不把浏览器目录 basename 冒充绝对路径', async () => {
+    await expect(pickFolderPath(window)).resolves.toBeUndefined();
   });
 });

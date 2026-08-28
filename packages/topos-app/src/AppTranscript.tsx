@@ -1,8 +1,10 @@
+/* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
-import { Bot, Copy, FileText, TriangleAlert } from 'lucide-react';
+import { Copy, FileText, TriangleAlert } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import type { UiSession } from './app-state.js';
+import { ActivityGroup } from './ActivityGroup.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { noticeToneOf } from './agent-identity.js';
 // 时刻与耗时的说法**全应用只有一份**——理由见 `moment-text.ts`。
@@ -18,6 +20,7 @@ import {
 } from './AppLibrary.js';
 import { PresentationCard } from './PresentationCard.js';
 import { ProcessCard } from './ProcessCard.js';
+import { isDoneStatus } from './process-names.js';
 import { RequestCard } from './RequestCard.js';
 import { TaskListCard } from './TaskListCard.js';
 import { TeamBoard } from './TeamBoard.js';
@@ -42,6 +45,7 @@ import {
 } from './transcript-model.js';
 import styles from './app-transcript.module.css';
 import { BRAND_NAME } from './brand.js';
+import brandMark from './assets/xiangwai-white-background-mark.png';
 
 /**
  * 一屏最多渲染多少行。
@@ -88,6 +92,7 @@ export function TranscriptPane(props: {
   onOpenFile?: (id: string) => void;
   onRetrieve?: (id: string) => Promise<RetrievedPayload | undefined>;
   onExplain?: (id: string) => Promise<ArtifactExplanation | undefined>;
+  scrollPaneRef?: ((node: HTMLDivElement | null) => void) | undefined;
   /**
    * 这条会话所属团队的黑板。**运行时产物，属于对话流**——它此前只长在连接器页那排
    * 静态目录里，于是派完一队人，转录里一个字都没有（见 `TeamBoard.tsx`）。
@@ -120,32 +125,49 @@ export function TranscriptPane(props: {
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
   return (
-    <section data-view="transcript" className={styles.list}>
-      {blocks.map((block, index) => {
-        if (block.kind === 'user') {
-          return (
-            <UserTurn
-              key={block.row.id}
-              row={block.row}
-              today={today}
-              {...(onOpenFile === undefined ? {} : { onOpenFile })}
-            />
-          );
-        }
-        return (
-          <AssistantTurn
-            key={block.rows[0]?.id ?? 'assistant'}
-            rows={block.rows}
-            phase={index === blocks.length - 1 ? phase : SETTLED}
-            pendingIds={pendingIds}
-            outcomes={outcomes}
-            board={props.board ?? emptyBoard()}
-            onOpenLibrary={props.onOpenLibrary}
+    <section
+      data-view="transcript"
+      data-preview-open={String(preview !== null)}
+      className={styles.transcriptLayout}
+    >
+      <div className={styles.conversationPane} data-scroll-pane="true" ref={props.scrollPaneRef}>
+        <div className={styles.list}>
+          {blocks.map((block, index) => {
+            if (block.kind === 'user') {
+              return (
+                <UserTurn
+                  key={block.row.id}
+                  row={block.row}
+                  today={today}
+                  {...(onOpenFile === undefined ? {} : { onOpenFile })}
+                />
+              );
+            }
+            return (
+              <AssistantTurn
+                key={block.rows[0]?.id ?? 'assistant'}
+                rows={block.rows}
+                phase={index === blocks.length - 1 ? phase : SETTLED}
+                pendingIds={pendingIds}
+                outcomes={outcomes}
+                board={props.board ?? emptyBoard()}
+                onOpenLibrary={props.onOpenLibrary}
+                {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
+              />
+            );
+          })}
+          <SessionArtifacts count={artifacts.length} onOpenLibrary={props.onOpenLibrary} />
+        </div>
+      </div>
+      {preview === null ? null : (
+        <div className={styles.transcriptPreview}>
+          <PreviewOverlay
+            item={preview}
+            metadata={props.library?.find((item) => item.id === preview.id)}
+            onClose={() => setPreview(null)}
           />
-        );
-      })}
-      <SessionArtifacts count={artifacts.length} onOpenLibrary={props.onOpenLibrary} />
-      {preview === null ? null : <PreviewOverlay item={preview} onClose={() => setPreview(null)} />}
+        </div>
+      )}
       {explained === null ? null : (
         <ExplainOverlay
           explained={explained}
@@ -225,16 +247,18 @@ function AssistantTurn(props: {
   outcomes: UiSession['requestOutcomes'];
   board: TeamBoardData;
   onOpenLibrary?: (() => void) | undefined;
+  onOpenArtifact?: ((id: string) => void) | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
   const durationMs = props.rows.find((row) => row.durationMs !== undefined)?.durationMs;
+  const artifacts = props.rows.filter((row) => row.kind === 'artifact');
   return (
     <article className={styles.assistant} data-role="assistant">
       <header className={styles.head} data-assistant-head="true">
         <span className={styles.avatar} data-assistant-avatar="true">
-          <Bot size={16} />
+          <img src={brandMark} alt="" draggable={false} />
         </span>
         <div className={styles.meta}>
           <span className={styles.name} data-assistant-name="true">
@@ -253,6 +277,7 @@ function AssistantTurn(props: {
           outcomes: props.outcomes ?? {},
           board: props.board,
           ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
+          ...(props.onOpenArtifact === undefined ? {} : { onOpenArtifact: props.onOpenArtifact }),
         })}
         {/*
          * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
@@ -262,23 +287,40 @@ function AssistantTurn(props: {
          * 没有就不摆：历史回放的收场帧带的是投影现编的 0（`session/replay.ts`），
          * 投影那一层已经把它拦下了。
          */}
-        {durationMs === undefined ? null : (
-          <span className={styles.duration} data-assistant-duration={String(durationMs)}>
-            {durationTextOf(durationMs)}
-          </span>
+        {artifacts.length === 0 ? null : (
+          <section
+            className={styles.turnArtifacts}
+            data-turn-artifacts="true"
+            data-turn-artifact-count={String(artifacts.length)}
+            aria-label="本轮交付"
+          >
+            <span className={styles.turnArtifactsLabel}>本轮交付</span>
+            <ArtifactShelf
+              rows={artifacts}
+              onOpenLibrary={props.onOpenLibrary}
+              onOpenArtifact={props.onOpenArtifact}
+            />
+          </section>
         )}
       </div>
-      {copyId === undefined ? null : (
+      {copyId === undefined && durationMs === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">
-          <Button
-            type="text"
-            data-copy-row={copyId}
-            aria-label="复制"
-            icon={<Copy size={14} />}
-            onClick={() => {
-              void navigator.clipboard?.writeText(text);
-            }}
-          />
+          {durationMs === undefined ? null : (
+            <span className={styles.duration} data-assistant-duration={String(durationMs)}>
+              {durationTextOf(durationMs)}
+            </span>
+          )}
+          {copyId === undefined ? null : (
+            <Button
+              type="text"
+              data-copy-row={copyId}
+              aria-label="复制"
+              icon={<Copy size={14} />}
+              onClick={() => {
+                void navigator.clipboard?.writeText(text);
+              }}
+            />
+          )}
         </div>
       )}
     </article>
@@ -300,6 +342,7 @@ function assistantSurface(
     outcomes: NonNullable<UiSession['requestOutcomes']>;
     board: TeamBoardData;
     onOpenLibrary?: (() => void) | undefined;
+    onOpenArtifact?: ((id: string) => void) | undefined;
   },
 ): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
@@ -315,19 +358,52 @@ function assistantSurface(
   const requests = kept.filter((row) => row.kind === 'request');
   const nodes: ReactNode[] = [];
   const shown = kept.filter((row) => !nested.has(row.id) && !isDurationOnly(row));
+  let activities: GuiRow[] = [];
+  const flushActivities = (): void => {
+    if (activities.length === 0) {
+      return;
+    }
+    if (activities.length === 1) {
+      const [activity] = activities;
+      if (activity) {
+        nodes.push(
+          <ProcessCard key={activity.id} row={activity} onOpenLibrary={view.onOpenLibrary} />,
+        );
+      }
+      activities = [];
+      return;
+    }
+    nodes.push(
+      <ActivityGroup
+        key={`activity-group-${activities[0]?.id ?? 'unknown'}`}
+        rows={activities}
+        onOpenLibrary={view.onOpenLibrary}
+      />,
+    );
+    activities = [];
+  };
   for (const entry of groupMembers(mergeNotices(groupTasks(shown)))) {
     if (Array.isArray(entry)) {
+      flushActivities();
       nodes.push(groupNode(entry as readonly GuiRow[], view.board));
       continue;
     }
     const row = entry as GuiRow;
+    const pinned = requests.filter(
+      (request) => nested.has(request.id) && request.callId === row.callId,
+    );
+    if (row.kind === 'artifact') {
+      continue;
+    }
+    if (groupableActivity(row, pinned.length)) {
+      activities.push(row);
+      continue;
+    }
+    flushActivities();
     if (row.kind === 'request') {
       nodes.push(<RequestCard key={row.id} row={projectRequestRow(row, ctx)} />);
       continue;
     }
-    const pinned = requests.filter(
-      (request) => nested.has(request.id) && request.callId === row.callId,
-    );
     nodes.push(
       <AssistantBodyRow key={row.id} row={row} onOpenLibrary={view.onOpenLibrary}>
         {pinned.map((request) => (
@@ -336,7 +412,20 @@ function assistantSurface(
       </AssistantBodyRow>,
     );
   }
+  flushActivities();
   return nodes;
+}
+
+const ACTIVITY_BREAK_STATUSES = new Set(['blocked', 'failed', 'interrupted', 'cancelled']);
+
+/** 只有普通、连续、已经结束且无需用户操作的过程能进入活动片段。 */
+function groupableActivity(row: GuiRow, pinnedRequestCount: number): boolean {
+  return (
+    (row.kind === 'think' || row.kind === 'tool') &&
+    pinnedRequestCount === 0 &&
+    (row.frozen || isDoneStatus(row.status)) &&
+    !ACTIVITY_BREAK_STATUSES.has(row.status ?? '')
+  );
 }
 
 /** 成段的行画成哪一张卡：一份任务清单，还是一次派活的黑板。 */
@@ -407,21 +496,51 @@ function AssistantBodyRow(props: {
  * 文件永远显示在最新一轮。协议里 `artifact.published` 一直都在（命令行早就消费了），
  * 只有这一端没接。
  */
-function ArtifactRow(props: { row: GuiRow; onOpenLibrary?: (() => void) | undefined }) {
+function ArtifactShelf(props: {
+  rows: readonly GuiRow[];
+  onOpenLibrary?: (() => void) | undefined;
+  onOpenArtifact?: ((id: string) => void) | undefined;
+}) {
+  return (
+    <div className={styles.artifactShelf} data-artifact-shelf="true" aria-label="本轮产物">
+      {props.rows.map((row) => (
+        <ArtifactRow
+          key={row.id}
+          row={row}
+          onOpenLibrary={props.onOpenLibrary}
+          onOpenArtifact={props.onOpenArtifact}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ArtifactRow(props: {
+  row: GuiRow;
+  onOpenLibrary?: (() => void) | undefined;
+  onOpenArtifact?: ((id: string) => void) | undefined;
+}) {
   const bytes = props.row.bytes;
+  const artifactId = props.row.id.replace(/^artifact-/, '');
   return (
     <Button
       type="text"
       className={styles.artifact ?? ''}
-      data-artifact-card={props.row.id.replace(/^artifact-/, '')}
+      data-artifact-card={artifactId}
       data-row="artifact"
-      onClick={props.onOpenLibrary}
+      title={bytes === undefined ? props.row.name : `${props.row.name} · ${formatBytes(bytes)}`}
+      onClick={() => {
+        if (props.onOpenArtifact !== undefined) {
+          props.onOpenArtifact(artifactId);
+          return;
+        }
+        props.onOpenLibrary?.();
+      }}
     >
-      <FileText size={16} />
+      <span className={styles.artifactIcon} aria-hidden="true">
+        <FileText />
+      </span>
       <span className={styles.artifactName}>{props.row.name}</span>
-      {bytes === undefined ? null : (
-        <span className={styles.artifactSize}>{formatBytes(bytes)}</span>
-      )}
     </Button>
   );
 }

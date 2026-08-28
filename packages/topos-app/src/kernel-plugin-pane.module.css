@@ -20,7 +20,7 @@
 
 .groupHead {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
@@ -28,7 +28,17 @@
 .groupIcon {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: var(--icon-glyph-md);
+  height: var(--icon-glyph-md);
+  line-height: 0;
   color: hsl(var(--tone-amber));
+}
+
+.groupIcon :global(svg) {
+  display: block;
+  width: var(--icon-glyph-sm);
+  height: var(--icon-glyph-sm);
 }
 
 .groupTitle {
@@ -44,8 +54,9 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 16px;
+  align-items: start;
 }
 
 /*
@@ -55,10 +66,10 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: var(--card-section-gap);
+  padding: var(--card-padding);
   border: 1px solid hsl(var(--tone-amber) / 0.4);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
   background: hsl(var(--tone-amber) / 0.06);
 }
 
@@ -81,7 +92,10 @@
 .badge {
   flex-shrink: 0;
   white-space: nowrap;
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
   border-radius: var(--radius-pill);
   background: hsl(var(--tone) / 0.14);
   font-size: var(--fs-2xs);
@@ -159,6 +173,8 @@
   justify-content: flex-end;
   gap: 8px;
   margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid hsl(var(--tone-amber) / 0.2);
 }
 
 @media (hover: hover) and (pointer: fine) {

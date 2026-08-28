@@ -82,8 +82,42 @@
   --radius-modal: 16px;
   --radius-pill: 999px;
 
-  --hover-bg: hsl(var(--foreground) / 0.05);
-  --active-bg: hsl(var(--foreground) / 0.09);
+  /* 页面、面板、卡片三档空间角色；高频工作面只从这三档组合。 */
+  --space-page-inline: clamp(24px, 3vw, 40px);
+  --space-page-block: clamp(24px, 3vw, 32px);
+  --space-panel: 24px;
+  --space-card: 16px;
+
+  /*
+   * 卡片内部语法。页面可以决定卡片装什么，但同一角色的留白、层级与标签尺寸不再各写一套。
+   * `compact` 给活动流与目录卡；普通卡承载配置、事实或可编辑内容。
+   */
+  --card-padding: 16px;
+  --card-padding-compact: 12px;
+  --card-section-gap: 12px;
+  --card-content-gap: 8px;
+  --card-tag-height: 22px;
+  --card-tag-padding: 8px;
+
+  /*
+   * 图标分成“墨迹尺寸”和“对齐画布”两层。同一行允许不同图形拥有不同轮廓，
+   * 但必须落在同一画布中，否则文字起点、行高和左侧时间线都会随图标类型跳动。
+   */
+  --icon-glyph-sm: 14px;
+  --icon-glyph-md: 16px;
+  --icon-glyph-lg: 20px;
+  --icon-inline-box: 22px;
+  --icon-card-box: 32px;
+
+  /* hover 只提示可交互，选中态必须在静止时仍能一眼识别。 */
+  --hover-bg: hsl(var(--foreground) / 0.04);
+  --active-bg: hsl(var(--foreground) / 0.11);
+
+  /*
+   * 目录卡片统一用外轮廓表达 hover，不改卡片底色。整卡变灰会同时压低标题、描述、
+   * 标签和头像的对比度，也会和“已选中”争夺同一种视觉语言。
+   */
+  --card-hover-border: hsl(var(--tone-blue) / 0.6);
 
   /* 焦点环走品牌蓝：灰环在灰底上等于没有，而键盘用户全靠它定位。 */
   --focus-ring: 2px solid hsl(var(--tone-blue) / 0.6);
@@ -142,23 +176,25 @@
   --leading-message: 1.55;
 
   /*
-   * **字号档位表**。倍数按默认档 15px 折算，所以默认档下每一档的像素值与改动前一致。
+   * **字号档位表**。倍数按默认档 15px 折算为明确的语义阶梯：
+   * 12 / 13 / 14 / 15 / 16 / 17 / 20 / 24 / 28 / 36。
    *
    * 建成一张表而不是各处现算 `calc()`：档位数量有限（十档），而"这两处该不该同号"
    * 是设计问题，散在二十个文件里就没人答得了。此前真实存在的形态是 11 与 11.5、
    * 12 与 12.5 并存——**同一类文字两个字号，肉眼分不出，只会让行高对不齐**。
-   * 这次一并归档：11.5 归 11、12.5 归 12。
+   * 元信息不低于 12px，正文角色从 15–16px 起；页面标题最高收在 36px，避免小字密集、
+   * 大标题又突然跳到 40px 的两头失衡。
    */
-  --fs-2xs: 0.7333rem;
-  --fs-xs: 0.8rem;
-  --fs-sm: 0.8667rem;
-  --fs-md: 0.9333rem;
-  --fs-base: 1rem;
-  --fs-lg: 1.0667rem;
-  --fs-xl: 1.2rem;
-  --fs-2xl: 1.4667rem;
+  --fs-2xs: 0.8rem;
+  --fs-xs: 0.8667rem;
+  --fs-sm: 0.9333rem;
+  --fs-md: 1rem;
+  --fs-base: 1.0667rem;
+  --fs-lg: 1.1333rem;
+  --fs-xl: 1.3333rem;
+  --fs-2xl: 1.6rem;
   --fs-3xl: 1.8667rem;
-  --fs-4xl: 2.6667rem;
+  --fs-4xl: 2.4rem;
   /*
    * 用户壁纸上的**遮罩**。它存在的全部理由是「那张图不可控」——用户可以设一张
    * 高对比的照片，而正文要压在它上面。
@@ -169,6 +205,51 @@
    * 不要推给玻璃面去加厚。
    */
   --bg-mask: 0 0% 100% / 0.46;
+}
+
+/*
+ * 所有对话框共享同一条视口边界。
+ *
+ * Ant 默认让 `.ant-modal-body` 随内容无限增高，外层 wrap 再负责整页滚动。长专家团、
+ * 诊断导出清单和编辑器因此会把弹窗顶部推出视口，关闭入口也随之丢失。约束必须落在
+ * 公共 Modal 骨架上，而不是逐个业务弹窗猜一份高度：容器只占视口内的安全区域，
+ * 标准标题与页脚不收缩，真正的内容区独立滚动。
+ */
+:where(.ant-modal) {
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+}
+
+:where(.ant-modal-container) {
+  display: flex;
+  max-height: inherit;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+:where(.ant-modal-header),
+:where(.ant-modal-footer) {
+  flex: none;
+}
+
+:where(.ant-modal-body) {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* Ant 按钮里的 SVG 不参与文字基线计算，避免不同图形把按钮内容顶高或压低。 */
+:where(.ant-btn-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+:where(.ant-btn-icon > svg) {
+  display: block;
+  flex: none;
 }
 
 :root[data-scheme='dark'] {
@@ -194,10 +275,11 @@
   --bg-mask: 0 0% 0% / 0.52;
   /*
    * 暗色下投影要更狠、hover 底要更亮：黑底上的黑影看不见，而 5% 的白底在 8% 亮度的
-   * 背景上几乎无感。这两组不是"同一套值换个通道"，必须各调一遍。
+   * 背景上几乎无感。这两组不是"同一套值换个通道"，必须各调一遍；选中态再提高一档，
+   * 保证它在没有鼠标悬停时仍然清楚。
    */
   --hover-bg: hsl(0 0% 100% / 0.06);
-  --active-bg: hsl(0 0% 100% / 0.1);
+  --active-bg: hsl(0 0% 100% / 0.14);
   /* 「这天没有活动」那一档：黑底上 7% 的黑等于没有，与 hover 底同一条理由。 */
   --heat-0: hsl(0 0% 100% / 0.08);
   /* 暗色的琥珀本身是亮的（38 92% 62%），18% 会偏黄偏亮，压到 14% 才是"暖色的深底"。 */

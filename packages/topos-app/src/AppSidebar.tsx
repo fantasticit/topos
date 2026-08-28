@@ -1,12 +1,15 @@
 import {
   AlertCircle,
-  Archive,
   CalendarClock,
+  Check,
+  ChevronDown,
+  CircleCheck,
   Clock,
-  FolderOpen,
+  Folder,
   LayoutGrid,
   Library,
   ListTodo,
+  ListFilter,
   Loader,
   MessageCircleQuestion,
   PanelLeft,
@@ -18,7 +21,6 @@ import { useState, type ComponentType } from 'react';
 import { Button, Input, Popover } from 'antd';
 
 import type { AppAction, AppState, UiSession } from './app-state.js';
-import { CreateWorkspaceModal } from './CreateWorkspaceModal.js';
 import type { ListedWorkspace } from './live-state.js';
 import {
   PRIMARY_NAV,
@@ -29,17 +31,20 @@ import {
 } from './nav.js';
 import { byRecency } from './session-order.js';
 import { APP_VERSION } from './version.js';
-import { MentionText } from './MentionText.js';
+import { SidebarSessionRow } from './SidebarSessionRow.js';
 import nav from './nav-item.module.css';
 import styles from './app-sidebar.module.css';
 import { BrandLockup } from './BrandLockup.js';
+import { shortcutAriaKeys, shortcutLabel } from './app-shortcuts.js';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
+  workspaces: Folder,
   library: Library,
   catalog: LayoutGrid,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
+  workspaces: '工作区',
   library: '资料库',
   catalog: '插件',
 };
@@ -69,12 +74,18 @@ export function AppSidebar(props: {
 }) {
   const { state, dispatch } = props;
   const [showAllSessions, setShowAllSessions] = useState(false);
+  const [tasksCollapsed, setTasksCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
+  const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
   const collapsed = state.sidebarCollapsed;
+  const sidebarShortcut = shortcutLabel(state.appShortcuts.toggleSidebar);
+  const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
   const needle = query.trim().toLowerCase();
   const matched = state.sessions.filter((session) => {
+    if (phaseFilter !== 'all' && session.phase !== phaseFilter) {
+      return false;
+    }
     if (needle === '') {
       return true;
     }
@@ -94,10 +105,6 @@ export function AppSidebar(props: {
    */
   const newestFirst = byRecency(matched);
   const sessions = showAllSessions ? newestFirst : newestFirst.slice(0, SESSION_LIST_LIMIT);
-  const spaces =
-    props.workspaces.length === 0 && state.workspaceId !== ''
-      ? [{ id: state.workspaceId, name: state.workspaceId }]
-      : props.workspaces;
   return (
     <>
       <>
@@ -113,7 +120,9 @@ export function AppSidebar(props: {
               <Button
                 type="text"
                 data-collapse-sidebar="true"
-                aria-label="折叠侧栏"
+                aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
+                aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.toggleSidebar)}
+                title={`${collapsed ? '展开' : '收起'}侧边栏${sidebarShortcut === '' ? '' : `（${sidebarShortcut}）`}`}
                 icon={<PanelLeft size={16} />}
                 onClick={() => {
                   dispatch({ type: 'sidebar', collapsed: !collapsed });
@@ -124,6 +133,7 @@ export function AppSidebar(props: {
                   type="text"
                   data-session-search-toggle="true"
                   aria-label="搜索会话"
+                  aria-expanded={searchOpen}
                   icon={<Search size={16} />}
                   onClick={() => {
                     setSearchOpen((open) => !open);
@@ -134,12 +144,22 @@ export function AppSidebar(props: {
           </div>
           {collapsed || !searchOpen ? null : (
             <Input
+              autoFocus
               allowClear
+              prefix={<Search size={14} />}
+              placeholder="搜索任务"
+              aria-label="搜索任务"
               data-session-search="true"
               value={query}
               onChange={(event) => {
                 setQuery(event.currentTarget.value);
                 setShowAllSessions(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  setSearchOpen(false);
+                  setQuery('');
+                }
               }}
             />
           )}
@@ -153,7 +173,8 @@ export function AppSidebar(props: {
               data-new-task="true"
               data-icon="lucide"
               aria-label="新建任务"
-              title="新建任务"
+              aria-keyshortcuts={shortcutAriaKeys(state.appShortcuts.newTask)}
+              title={`新建任务${newTaskShortcut === '' ? '' : `（${newTaskShortcut}）`}`}
               icon={<Plus size={16} />}
               onClick={() => {
                 props.onNew?.();
@@ -214,7 +235,7 @@ export function AppSidebar(props: {
                       <div className={styles.sectionTitle}>还没有任务</div>
                     ) : (
                       sessions.map((session) => (
-                        <SessionRow
+                        <SidebarSessionRow
                           key={session.sessionId}
                           session={session}
                           current={session.sessionId === state.currentSessionId}
@@ -254,83 +275,105 @@ export function AppSidebar(props: {
             {collapsed ? null : (
               <>
                 <section className={styles.section}>
-                  <div className={styles.sectionTitle}>任务 ({matched.length})</div>
-                  {sessions.map((session) => (
-                    <SessionRow
-                      key={session.sessionId}
-                      session={session}
-                      current={session.sessionId === state.currentSessionId}
-                      onClick={() => {
-                        dispatch({ type: 'select-session', sessionId: session.sessionId });
-                      }}
-                      onArchive={props.onArchiveSession}
-                    />
-                  ))}
-                  {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
+                  <div className={styles.sectionTitle}>
                     <Button
                       type="text"
                       htmlType="button"
-                      block
-                      className={styles.row ?? ''}
-                      data-session-more="true"
-                      onClick={() => {
-                        setShowAllSessions(true);
-                      }}
+                      className={styles.sectionToggle ?? ''}
+                      data-task-section-toggle="true"
+                      aria-expanded={!tasksCollapsed}
+                      onClick={() => setTasksCollapsed((current) => !current)}
                     >
-                      查看更多
+                      <span>
+                        任务 ({matched.length}
+                        {phaseFilter === 'all' ? '' : `/${String(state.sessions.length)}`})
+                      </span>
+                      <ChevronDown
+                        size={14}
+                        className={tasksCollapsed ? styles.sectionChevronCollapsed : undefined}
+                      />
                     </Button>
-                  ) : null}
-                </section>
-                <section className={styles.section}>
-                  <div className={styles.sectionTitle}>
-                    工作区 ({spaces.length})
-                    {props.onCreateWorkspace === undefined ? null : (
+                    <Popover
+                      placement="bottomLeft"
+                      trigger="click"
+                      content={
+                        <div className={styles.taskFilters} data-task-filters="true">
+                          {SESSION_FILTERS.map((filter) => {
+                            const Icon = filter.Icon;
+                            const active = phaseFilter === filter.value;
+                            return (
+                              <Button
+                                key={filter.value}
+                                type="text"
+                                size="small"
+                                block
+                                icon={<Icon size={14} />}
+                                data-task-filter={filter.value}
+                                data-active={String(active)}
+                                data-tone={filter.tone}
+                                aria-pressed={active}
+                                onClick={() => {
+                                  setPhaseFilter(filter.value);
+                                  setShowAllSessions(false);
+                                }}
+                              >
+                                <span className={styles.filterLabel}>{filter.label}</span>
+                                {active ? <Check className={styles.filterCheck} size={14} /> : null}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                      }
+                    >
                       <Button
                         type="text"
-                        htmlType="button"
-                        data-create-workspace="true"
-                        aria-label="新建工作区"
-                        title="新建工作区"
+                        size="small"
                         className={styles.sectionAction ?? ''}
-                        icon={<Plus size={13} />}
-                        onClick={() => {
-                          setCreating(true);
-                        }}
+                        aria-label="筛选任务状态"
+                        title="筛选任务状态"
+                        data-session-filter-toggle="true"
+                        data-filter-active={String(phaseFilter !== 'all')}
+                        icon={<ListFilter size={14} />}
                       />
-                    )}
+                    </Popover>
                   </div>
-                  {spaces.map((workspace) => (
-                    <div key={workspace.id} className={styles.hoverRow}>
-                      <Button
-                        type="text"
-                        htmlType="button"
-                        block
-                        className={styles.row ?? ''}
-                        data-space={workspace.id}
-                        data-current={String(workspace.id === state.workspaceId)}
-                        onClick={() => {
-                          props.onSelectWorkspace?.(workspace.id);
-                          dispatch({ type: 'workspace', workspaceId: workspace.id });
-                        }}
-                      >
-                        {workspace.name}
-                      </Button>
-                      <RevealWorkspaceButton
-                        workspaceId={workspace.id}
-                        onReveal={props.onRevealWorkspace}
-                      />
+                  {tasksCollapsed ? null : (
+                    <div className={styles.taskSectionBody}>
+                      {needle !== '' && sessions.length === 0 ? (
+                        <div className={styles.searchEmpty}>没有找到匹配的任务</div>
+                      ) : null}
+                      {sessions.map((session) => (
+                        <SidebarSessionRow
+                          key={session.sessionId}
+                          session={session}
+                          current={session.sessionId === state.currentSessionId}
+                          onClick={() => {
+                            dispatch({ type: 'select-session', sessionId: session.sessionId });
+                          }}
+                          onArchive={props.onArchiveSession}
+                        />
+                      ))}
+                      {matched.length > SESSION_LIST_LIMIT && !showAllSessions ? (
+                        <Button
+                          type="text"
+                          htmlType="button"
+                          block
+                          className={styles.row ?? ''}
+                          data-session-more="true"
+                          onClick={() => {
+                            setShowAllSessions(true);
+                          }}
+                        >
+                          查看更多
+                        </Button>
+                      ) : null}
                     </div>
-                  ))}
+                  )}
                 </section>
               </>
             )}
           </div>
           <div className={styles.footer}>
-            {collapsed ? null : (
-              <span data-local-user="true" className={styles.user}>
-                本地
-              </span>
-            )}
             <Button
               type="text"
               data-open-settings="true"
@@ -346,17 +389,6 @@ export function AppSidebar(props: {
           </div>
         </nav>
       </>
-      {props.onCreateWorkspace === undefined ? null : (
-        <CreateWorkspaceModal
-          open={creating}
-          onClose={() => {
-            setCreating(false);
-          }}
-          onConfirm={(workspaceId) => {
-            props.onCreateWorkspace?.(workspaceId);
-          }}
-        />
-      )}
     </>
   );
 }
@@ -439,6 +471,20 @@ const STATUS_META: Record<
   running: { Icon: Loader, label: '进行中' },
 };
 
+const SESSION_FILTERS: readonly {
+  value: 'all' | UiSession['phase'];
+  label: string;
+  Icon: ComponentType<{ size?: number }>;
+  tone: 'slate' | 'blue' | 'amber' | 'rose' | 'green';
+}[] = [
+  { value: 'all', label: '全部状态', Icon: ListFilter, tone: 'slate' },
+  { value: 'running', label: '进行中', Icon: Loader, tone: 'blue' },
+  { value: 'queued', label: '排队中', Icon: Clock, tone: 'blue' },
+  { value: 'needs-input', label: '待确认', Icon: MessageCircleQuestion, tone: 'amber' },
+  { value: 'error', label: '失败', Icon: AlertCircle, tone: 'rose' },
+  { value: 'idle', label: '可继续', Icon: CircleCheck, tone: 'green' },
+];
+
 export function SessionStatus(props: { session: UiSession }) {
   const phase = props.session.phase;
   if (phase === 'idle') {
@@ -467,84 +513,9 @@ export function SessionStatus(props: { session: UiSession }) {
  * 按钮是工作区行的**兄弟而不是子元素**：按钮套按钮在 HTML 里非法，且点它会连带
  * 触发切换工作区——用户想看一眼那个目录，结果被切了过去。同理这里要 `stopPropagation`。
  */
-function RevealWorkspaceButton(props: {
-  workspaceId: string;
-  onReveal?: ((workspaceId: string) => void) | undefined;
-}) {
-  if (props.onReveal === undefined) {
-    return null;
-  }
-  const onReveal = props.onReveal;
-  return (
-    <Button
-      type="text"
-      htmlType="button"
-      className={styles.rowAction ?? ''}
-      data-reveal-workspace={props.workspaceId}
-      aria-label="打开工作区文件夹"
-      title="在文件管理器中打开"
-      icon={<FolderOpen size={13} />}
-      onClick={(event) => {
-        event.stopPropagation();
-        onReveal(props.workspaceId);
-      }}
-    />
-  );
-}
-
 /**
  * 一行任务 + 它的归档入口。
  *
  * 归档钮是**任务行的兄弟而不是子元素**：按钮套按钮在 HTML 里非法，且点归档
  * 会连带触发选中那条会话——用户想收起一条跑完的任务，结果被切了过去。
  */
-function SessionRow(props: {
-  session: UiSession;
-  current: boolean;
-  onClick: () => void;
-  onArchive?: ((sessionId: string) => void) | undefined;
-}) {
-  return (
-    <div className={styles.hoverRow}>
-      <SessionButton session={props.session} current={props.current} onClick={props.onClick} />
-      {props.onArchive === undefined ? null : (
-        <Button
-          type="text"
-          htmlType="button"
-          className={styles.rowAction ?? ''}
-          data-archive-session={props.session.sessionId}
-          aria-label="归档任务"
-          title="归档任务"
-          icon={<Archive size={13} />}
-          onClick={(event) => {
-            event.stopPropagation();
-            props.onArchive?.(props.session.sessionId);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function SessionButton(props: { session: UiSession; current: boolean; onClick: () => void }) {
-  return (
-    <Button
-      type="text"
-      htmlType="button"
-      block
-      className={styles.row ?? ''}
-      data-session={props.session.sessionId}
-      data-phase={props.session.phase}
-      data-needs-input={String(props.session.phase === 'needs-input')}
-      data-current={String(props.current)}
-      data-session-title={props.session.preview ?? props.session.sessionId}
-      onClick={props.onClick}
-    >
-      <span className={styles.rowLabel}>
-        {/* 理由同顶栏：`@skill{...}` 画成芯片，原始串留在 `data-session-title` 上。 */}
-        <MentionText text={props.session.preview ?? props.session.sessionId} />
-      </span>
-      <SessionStatus session={props.session} />
-    </Button>
-  );
-}

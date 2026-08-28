@@ -98,6 +98,48 @@
   background: hsl(var(--card));
 }
 
+.workArea {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.workArea[data-transcript-preview-open='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
+}
+
+.conversationColumn {
+  --conversation-content-inset: 38px;
+
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.previewColumn {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-left: 1px solid hsl(var(--border));
+}
+
+.previewColumn > aside {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+@media (max-width: 1040px) {
+  .workArea[data-transcript-preview-open='true'] {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
+  }
+}
+
 .dock {
   flex-shrink: 0;
   width: 100%;
@@ -122,7 +164,7 @@
 }
 
 .dockBottom {
-  padding: 8px 40px 20px;
+  padding: 8px var(--space-page-inline) 20px;
 }
 
 .stage {
@@ -137,7 +179,12 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 32px 40px 24px;
+  padding: var(--space-page-block) var(--space-page-inline) 24px;
+}
+
+.bodyTranscript {
+  padding: 0;
+  overflow: hidden;
 }
 
 .bodyCentered {
@@ -145,7 +192,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 28px;
+  gap: 26px;
 }
 
 /* 发不出去的那句话，摆在输入框上方——用户刚动作完，眼睛就在这儿。 */

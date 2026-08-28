@@ -1,4 +1,4 @@
-import { Flex, Tag, Typography } from 'antd';
+import { Flex, Tag, Tooltip, Typography } from 'antd';
 import { Check, CircleAlert, Loader, TriangleAlert } from 'lucide-react';
 
 import { processState } from './ProcessCard.js';
@@ -133,6 +133,7 @@ function TaskMark(props: { status: string | undefined; done: boolean }) {
 
 function TaskItem(props: { row: GuiRow; rows: readonly GuiRow[] }) {
   const row = props.row;
+  const title = row.preview ?? row.text ?? row.id;
   const done = isDoneStatus(row.status);
   const assigneeLabel = assigneeLabelOf(row.assignee);
   const assignee = assigneeLabel === undefined ? undefined : row.assignee;
@@ -168,9 +169,11 @@ function TaskItem(props: { row: GuiRow; rows: readonly GuiRow[] }) {
       <span className={styles.taskMark} aria-hidden="true">
         <TaskMark status={row.status} done={done} />
       </span>
-      <Typography.Text className={styles.taskTitle ?? ''} ellipsis={false}>
-        <MentionText text={row.preview ?? row.text ?? row.id} />
-      </Typography.Text>
+      <Tooltip title={title} placement="topLeft" mouseEnterDelay={0.45}>
+        <Typography.Text className={styles.taskTitle ?? ''} aria-label={title}>
+          <MentionText text={title} />
+        </Typography.Text>
+      </Tooltip>
       {assignee === undefined ? null : (
         <Tag variant="filled" className={styles.taskTag ?? ''} data-tone={assigneeToneOf(assignee)}>
           {assigneeLabel}
