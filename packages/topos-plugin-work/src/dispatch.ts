@@ -43,6 +43,16 @@ function entryTargets(operations: readonly WorkOperation[]): readonly WorkId[] {
     .map((operation) => operation.id);
 }
 
+/** 显式把一条正在运行的项置为取消，也必须通知启动它的执行体。 */
+function cancellationTargets(operations: readonly WorkOperation[]): readonly WorkId[] {
+  return operations
+    .filter(
+      (operation): operation is Extract<WorkOperation, { kind: 'update' }> =>
+        operation.kind === 'update' && operation.status === 'cancelled',
+    )
+    .map((operation) => operation.id);
+}
+
 /**
  * 真的**进入**了进行中的那些项。
  *
@@ -68,20 +78,26 @@ export function dispatchingWorkStore(options: DispatchingStoreOptions): WorkStor
     },
     async apply(operations): Promise<WorkApplyResult> {
       const targets = entryTargets(operations);
+      const cancellations = cancellationTargets(operations);
+      const observed = [...new Set([...targets, ...cancellations])];
       const before =
-        targets.length === 0
+        observed.length === 0
           ? new Map<WorkId, WorkItem['status']>()
-          : new Map((await options.store.load()).map((item) => [item.id, item.status]));
+          : new Map(
+              (await options.store.load())
+                .filter((item) => observed.includes(item.id))
+                .map((item) => [item.id, item.status]),
+            );
 
       const result = await options.store.apply(operations);
       if (!result.ok) {
         return result;
       }
       /*
-       * **先掐、后派**：同一批里既有被级联收尾的项、又有刚进进行中的项时，被收走的那些
-       * 该立刻停下，而新起的那些不该被前者的失败挡住。反过来排的话，一个刚起的进程会
-       * 排在一串 `cancel` 后面等着。
+       * **先掐、后派**：显式取消或级联收尾的项都先停下，再启动刚进入进行中的项。
+       * 反过来排的话，一个刚起的进程会排在一串 `cancel` 后面等着。
        */
+      await cancelExplicit(options, result, before, cancellations);
       await cancelCascaded(options, result);
       if (targets.length === 0) {
         return result;
@@ -99,6 +115,27 @@ export function dispatchingWorkStore(options: DispatchingStoreOptions): WorkStor
   };
 }
 
+async function cancelExplicit(
+  options: DispatchingStoreOptions,
+  result: Extract<WorkApplyResult, { ok: true }>,
+  before: ReadonlyMap<WorkId, WorkItem['status']>,
+  targets: readonly WorkId[],
+): Promise<void> {
+  if (targets.length === 0) {
+    return;
+  }
+  const wanted = new Set(targets);
+  for (const item of result.items) {
+    if (
+      wanted.has(item.id) &&
+      before.get(item.id) === 'in_progress' &&
+      item.status === 'cancelled'
+    ) {
+      await options.registry.cancel(item, item.terminalReason ?? '工作项已取消');
+    }
+  }
+}
+
 /**
  * 被**级联收尾**的那些项，把它们在跑的东西真的掐掉。
  *
@@ -111,9 +148,8 @@ export function dispatchingWorkStore(options: DispatchingStoreOptions): WorkStor
  *
  *  1. **落盘成功之后才掐。** 反过来的话，一次被拒的操作会留下一堆已经被杀的进程，
  *     而树上什么都没变——那是最难排查的一种不一致。
- *  2. **只认 `cascaded`，不认 `changed`。** 后者包含调用方自己那次显式改动；用户手动把
- *     一个作业项标成 `cancelled` 时，那是 `work_update` 那条路自己的事，本层看不见
- *     调用者的意图，不该越俎代庖。
+ *  2. **本函数只认 `cascaded`，不认 `changed`。** 显式取消由上面的 `cancelExplicit`
+ *     根据原操作与变更前状态处理；两类集合不能混用，否则普通改标题也会误杀执行体。
  *  3. **掐不掉不让写入失败。** 写入已经成功了，此刻抛错只会让调用方以为整批没生效，
  *     从而重试一次已经落盘的操作。失败经注册表的 `onCancelFailed` 如实报出去。
  */

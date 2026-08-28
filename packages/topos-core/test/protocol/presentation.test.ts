@@ -22,6 +22,7 @@ const DISPLAY = {
   title: '已生成 out/cat.png',
   icon: 'image',
   tone: 'violet',
+  initiallyExpanded: false,
   tag: '生图',
   summary: '一只坐在窗台上的橘猫',
   state: '已写入',
@@ -33,6 +34,7 @@ const DISPLAY = {
         { key: '格式', value: 'image/png' },
       ],
     },
+    { kind: 'text' as const, text: '面向用户的普通正文', format: 'prose' as const },
   ],
 };
 

@@ -124,10 +124,11 @@ export const RUN_INTERCEPTOR_ORDERS = Object.freeze({
   'memory-injection': 40,
   'subagent-inbox': 50,
   'context-pressure': 60,
+  'memory-organizer': 70,
 });
 
 /**
- * 一条拦截器从哪来：**内置**（随 core 一起发的那七条，实现分住在各插件包里，
+ * 一条拦截器从哪来：**内置**（随 core 一起发的那八条，实现分住在各插件包里，
  * 但它们的座次由上面 `RUN_INTERCEPTOR_ORDERS` 那张公示表给），还是**插件贡献**
  * （第三方通过 `addRunInterceptor` 注册面递进来的）。与 `prompt/section.ts` 的
  * `SectionOrigin` 同一形态——那道闸已经在提示词节这一侧跑了很久。
@@ -145,7 +146,7 @@ export interface InterceptorOrderRange {
 
 /**
  * 插件贡献的拦截器允许区间（design `topos-plugin-open-surface` 第六节）：
- * 严格高于内置七条里最大的 order（`context-pressure`，60），**不设上界**——
+ * 严格高于内置八条里最大的 order（`memory-organizer`，70），**不设上界**——
  * 拦截器不像提示词节要给"收尾节"留位，插件想插在多后面都不会撞到内置的座次。
  */
 export const PLUGIN_INTERCEPTOR_ORDER_RANGE: InterceptorOrderRange = Object.freeze({
@@ -156,7 +157,7 @@ export const PLUGIN_INTERCEPTOR_ORDER_RANGE: InterceptorOrderRange = Object.free
 /**
  * 越界即拒绝，并把插件 id、越界的 order、允许区间一并写进错误信息——只说"不行"
  * 帮不到插件作者。**内置拦截器不受这道闸约束**：它们的座次由 `RUN_INTERCEPTOR_ORDERS`
- * 那张公示表给，范围 10–60，本来就低于插件区间的下界。
+ * 那张公示表给，范围 10–70，本来就低于插件区间的下界。
  */
 function assertInterceptorOrderAllowed(entry: RunInterceptor, origin: RunInterceptorOrigin): void {
   if (origin.kind === 'core') {
@@ -168,7 +169,7 @@ function assertInterceptorOrderAllowed(entry: RunInterceptor, origin: RunInterce
   }
   throw new TypeError(
     `插件 ${origin.plugin} 贡献的拦截器 ${entry.id} 声明 order=${entry.order}，超出允许区间 [${min}, ${max}]；` +
-      `插件拦截器必须让出 order < ${min} 给内置七条（10–60），拦截器改写每一条进模型的消息，越到内置座次中间没有任何一处会报错`,
+      `插件拦截器必须让出 order < ${min} 给内置八条（10–70），拦截器改写每一条进模型的消息，越到内置座次中间没有任何一处会报错`,
     { cause: { id: entry.id, plugin: origin.plugin, order: entry.order, allowed: { min, max } } },
   );
 }
@@ -178,7 +179,7 @@ const interceptors = new Map<string, RunInterceptor>();
 /**
  * 登记一条拦截器。返回幂等的撤销句柄。
  *
- * `origin` 缺省即**内置**——仓内那七条（以及测试里模拟它们的样本）今天都是这么调的，
+ * `origin` 缺省即**内置**——仓内那八条（以及测试里模拟它们的样本）今天都是这么调的，
  * 换成插件贡献必须显式传 `{ kind: 'plugin', plugin: <id> }`，此时 order 越出
  * `PLUGIN_INTERCEPTOR_ORDER_RANGE` 当场拒绝。
  */

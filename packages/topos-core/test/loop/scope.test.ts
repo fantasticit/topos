@@ -35,7 +35,7 @@ import * as entry from '@/index';
 import * as security from '@/security';
 import type { InputResponder } from '@/security/types';
 import { MODEL_VISIBLE_EVENT_TYPES } from '@/session/types';
-import type { ModelMessage, ModelVisibleEventType, SessionEvent } from '@/session/types';
+import type { ModelMessage, SessionEvent, SessionEventType } from '@/session/types';
 
 import { messagesOf } from '../model/support';
 import {
@@ -48,13 +48,12 @@ import {
 } from './support';
 
 /**
- * 本阶段**没有产生机制**的模型可见事件。
+ * 旧记忆机制留下的只读事件类型。
  *
  * 逐阶段摘除，**每摘一条都要有落地的生产者**：`compaction.summary` 于 P4、
  * `work.injected` 于 P5（`work/view.ts`）。剩下这一条**在 core 里仍然没有任何
- * 地方生产它**——而且此后也不会有了：记忆整块搬去了 `@topos/plugin-memory`，
- * 生产者与投影规则都在那边。这条门禁因此从"本阶段还没做"变成了一条**长期**约束：
- * 循环层与审批层永远不该认识它。
+ * 地方生产它**——而且此后也不会有了**。当前记忆只使用扩展快照事件；旧类型仅供
+ * 观察层读取，不得再进入模型历史，循环层与审批层也永远不该认识它。
  */
 const UNSTAGED_EVENT_TYPES = ['memory.injected'] as const;
 
@@ -70,7 +69,6 @@ const UNSTAGED_EVENT_TYPES = ['memory.injected'] as const;
  * 显式的设计决定，而不是某次搬家里多写的一行。
  */
 const MOVED_TO_PLUGINS = [
-  'memory.injected',
   'compaction.summary',
   'work.injected',
   'subagent.report',
@@ -322,25 +320,17 @@ describe('本 change 的实现边界（tasks 7.4）', () => {
   /**
    * **这条门禁被外置改了一次锚点，没被放松。**
    *
-   * 从前它问的是运行时快照 `MODEL_VISIBLE_EVENT_TYPES`：`memory.injected` 在里面，
-   * 于是"类型面先行、没有产生机制"这句话有地方落。外置之后那份快照只剩 core 自己
-   * 注册的七条，记忆与压缩都不在——照旧断言的话它会红，而红的原因恰恰是**这次改造
-   * 成功了**。
-   *
-   * 于是锚点换成**类型面本身**：`_typeCheck` 那行编译期守卫已经钉住
-   * `'memory.injected'` 仍是一个合法的 `ModelVisibleEventType`（写错一个字母当场
-   * 编译失败），这里再补上运行时那一半——它**不在** core 的注册快照里。
-   * 两句话合起来正是裁决二的形态：**词汇表留下，生产者与投影规则搬走**。
+   * 当前快照只认新的插件扩展事件；旧 `memory.injected` 即使仍能作为日志记录读取，
+   * 也不再是模型可见事件。其余四种封闭事件的投影实现则已搬到对应插件。
    *
    * 放宽了吗？没有。下面那条源码扫描（循环层与审批层里这个名字一次都不许出现）
    * 一字未动，而它才是这组用例真正的牙齿。
    */
-  it('前提对齐：类型面留在 core，而 core 的注册快照里没有它们', () => {
-    // 搬走的那两种：类型还在（编译期由 `_typeCheck` 守），注册快照里一条都没有。
+  it('前提对齐：旧记忆事件不可见，插件事件不由 core 注册', () => {
     expect(MODEL_VISIBLE_EVENT_TYPES.filter((type) => MOVED_NAMES.includes(type))).toEqual([]);
-    // `memory.injected` 属于搬走的那一批——这行把两份名单绑在一起，
-    // 免得将来有人只改其中一份，让"没有产生机制"变成一句没有对象的话。
-    expect(MOVED_NAMES).toEqual(expect.arrayContaining([...UNSTAGED_EVENT_TYPES]));
+    expect(
+      UNSTAGED_EVENT_TYPES.some((type) => MODEL_VISIBLE_EVENT_TYPES.includes(type as never)),
+    ).toBe(false);
     // 注册快照的全集也是既成事实，本 change 一个都没加。
     expect([...MODEL_VISIBLE_EVENT_TYPES].sort()).toEqual(
       [...STAGED_MODEL_VISIBLE, ...LANDED_LATER].sort(),
@@ -547,6 +537,6 @@ function trimmedOrFail(messages: readonly ModelMessage[]): readonly ModelMessage
   return trimmed;
 }
 
-/** 类型侧的守卫：`UNSTAGED_EVENT_TYPES` 必须是真实存在的事件类型名，写错一个字母立即编译失败。 */
-const _typeCheck: readonly ModelVisibleEventType[] = UNSTAGED_EVENT_TYPES;
+/** 类型侧的守卫：旧类型仍只是可观察的会话记录，写错一个字母立即编译失败。 */
+const _typeCheck: readonly SessionEventType[] = UNSTAGED_EVENT_TYPES;
 void _typeCheck;

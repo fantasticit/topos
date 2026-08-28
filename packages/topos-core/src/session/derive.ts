@@ -37,12 +37,16 @@ export interface ModelHistory {
 export interface DeriveOptions {
   /** 只投影到该序号为止，用于重放某一时刻的历史与会话派生。 */
   readonly upToSeq?: number;
+  /** 当前模型请求的受众属性；用于隔离同一会话内的并发快照。 */
+  readonly audience?: Readonly<Record<string, string>>;
 }
 
 /** 投影过程中的可变草稿。系统提示词单独放，因为它永远排在最前且会被后来者顶替。 */
 interface Draft {
   system: ModelMessage | undefined;
   messages: ModelMessage[];
+  /** 命名槽当前那条消息的日志序号；消息本身仍只存在 `messages` 一份。 */
+  slots: Map<string, number>;
 }
 
 interface ProjectionContext {
@@ -87,15 +91,50 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
     draft.system = build(ctx, key, 'system', projection.content);
     return;
   }
-  const message = build(ctx, key, projection.role, projection.content);
   if (projection.kind === 'replace') {
+    const message = build(ctx, key, projection.role, projection.content);
     const survivors = draft.messages.filter(
       (kept) => kept.origin.seq > projection.replacesThroughSeq,
     );
     draft.messages = [message, ...survivors];
+    for (const [slot, seq] of draft.slots) {
+      if (seq <= projection.replacesThroughSeq) {
+        draft.slots.delete(slot);
+      }
+    }
     return;
   }
+  if (projection.kind === 'slot') {
+    const previous = draft.slots.get(projection.slot);
+    if (previous !== undefined) {
+      draft.messages = draft.messages.filter((kept) => kept.origin.seq !== previous);
+      draft.slots.delete(projection.slot);
+    }
+    if (projection.content.length > 0) {
+      draft.messages.push(build(ctx, key, projection.role, projection.content));
+      draft.slots.set(projection.slot, ctx.seq);
+    }
+    return;
+  }
+  const message = build(ctx, key, projection.role, projection.content);
   draft.messages.push(message);
+}
+
+function matchesAudience(projection: Projection, options: DeriveOptions): boolean {
+  if (!('audience' in projection) || projection.audience === undefined) {
+    return true;
+  }
+  if (options.audience === undefined) {
+    /*
+     * 带受众的槽或替换是一份受限投影，不是“没传筛选器就选最新”的全局状态。
+     * 通用重放与其他无受众消费者若默认放行，会把并发运行的私有快照或摘要
+     * 暴露给其他运行。因此受限投影一律默认拒绝，只对显式匹配的受众开放。
+     */
+    return false;
+  }
+  return Object.entries(projection.audience).every(
+    ([key, value]) => options.audience?.[key] === value,
+  );
 }
 
 /**
@@ -110,7 +149,7 @@ export function deriveMessages(
   options: DeriveOptions = {},
 ): ModelHistory {
   const limit = options.upToSeq ?? Number.POSITIVE_INFINITY;
-  const draft: Draft = { system: undefined, messages: [] };
+  const draft: Draft = { system: undefined, messages: [], slots: new Map() };
   let throughSeq = 0;
 
   for (const record of records) {
@@ -131,7 +170,7 @@ export function deriveMessages(
      * **空消息**——那不是"跳过"，那是在模型历史里留下一条谁也解释不了的空白。
      */
     const projection = projector?.(record.value);
-    if (projection !== undefined) {
+    if (projection !== undefined && matchesAudience(projection, options)) {
       apply(projection, key, { sessionId, seq: record.seq }, draft);
     }
   }
@@ -156,18 +195,21 @@ export function deriveMessages(
  * 而 `replace` 是 core 自己的投影形态（见 `apply`），不是任何能力块的。所以这个问题
  * 归 core 回答：谁遮蔽的、叫什么名字，问的人不需要知道。
  *
- * **`work/view.ts` 还没改过来**：它仍然按 `compaction.summary` 这个类型名判断，
- * 而那个类型作为冻结词汇表留在 core，所以今天仍然是对的。工作项那一块外置时
- * 应当一并改到这里——那时它就成了跨包的硬编码。
+ * 工作项视图与记忆快照都复用本函数；它们既不认识压缩事件名，也不会把其他受众的
+ * 受限替换误判为自己的遮蔽边界。
  *
  * **纯函数**，与 `deriveMessages` 同一条纪律：只吃已落盘的记录，投影器本身也必须是纯的。
  */
-export function maskBoundaryOf(records: readonly StoredRecord<SessionEvent>[]): number {
+export function maskBoundaryOf(
+  records: readonly StoredRecord<SessionEvent>[],
+  audience?: Readonly<Record<string, string>>,
+): number {
   let boundary = 0;
   for (const record of records) {
     const projector = modelVisibleProjectorOf(projectionKeyOf(record.value));
     const projection = projector?.(record.value);
-    if (projection?.kind === 'replace') {
+    const options = audience === undefined ? {} : { audience };
+    if (projection?.kind === 'replace' && matchesAudience(projection, options)) {
       boundary = Math.max(boundary, projection.replacesThroughSeq);
     }
   }

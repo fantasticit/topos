@@ -23,11 +23,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import '@/index';
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
-import { MEMORY_CONFIG_KEY, memoryToolExtension } from '@topos/plugin-memory';
+import {
+  MEMORY_CONFIG_KEY,
+  MEMORY_CONTEXT_EVENT,
+  memoryToolExtension,
+  type MemoryContextEvent,
+} from '@topos/plugin-memory';
 import {
   deriveMessages,
   type Agent,
-  type MemoryInjectedEvent,
   type ModelStreamChunk,
   type ModelTransport,
   type SessionEvent,
@@ -45,6 +49,13 @@ afterEach(async () => {
 });
 
 const USAGE = { inputTokens: 10, outputTokens: 4, cacheReadTokens: 0, cacheWriteTokens: 0 };
+const WINDOWS_TEST_SHELL = [
+  'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+  '-NoLogo',
+  '-NoProfile',
+  '-NonInteractive',
+  '-Command',
+] as const;
 
 /** 一个只会说一句话的端点，同时把每次请求的正文留下来。 */
 function recordingTransport(): ModelTransport & { readonly texts: string[] } {
@@ -82,8 +93,11 @@ async function writeMemory(agent: Agent, text: string): Promise<void> {
   expect(result?.ok).toBe(true);
 }
 
-function injectedOf(events: readonly SessionEvent[]): readonly MemoryInjectedEvent[] {
-  return events.filter((event): event is MemoryInjectedEvent => event.type === 'memory.injected');
+function contextsOf(events: readonly SessionEvent[]): readonly MemoryContextEvent[] {
+  return events.filter(
+    (event): event is MemoryContextEvent =>
+      event.type === 'extension' && event.extType === MEMORY_CONTEXT_EVENT,
+  );
 }
 
 describe('跨包集成：记忆跨压缩存活', () => {
@@ -96,6 +110,7 @@ describe('跨包集成：记忆跨压缩存活', () => {
     const agent = fixture.agent({
       transport,
       systemPrompt: false,
+      ...(process.platform === 'win32' ? { shell: WINDOWS_TEST_SHELL } : {}),
       extensions: {
         [MEMORY_CONFIG_KEY]: {},
         [CONTEXT_CONFIG_KEY]: {
@@ -115,11 +130,17 @@ describe('跨包集成：记忆跨压缩存活', () => {
     const events = await fixture.records();
     expect(events.map((event) => event.type)).toContain('compaction.summary');
     // **重新**注入：被摘要顶掉之后模型确实看不见了，此时不重发等于记忆凭空消失。
-    expect(injectedOf(events).filter((one) => one.text.includes(WORKSPACE_TEXT))).toHaveLength(2);
+    expect(
+      contextsOf(events).filter((one) => one.payload.text.includes(WORKSPACE_TEXT)),
+    ).toHaveLength(2);
     // 而且重发的那条落在压缩边界之后——否则它根本投影不出来。
     const records = await fixture.session.log.records();
-    const projected = deriveMessages(fixture.session.sessionId, records)
-      .messages.filter((message) => message.origin.sourceType === 'memory.injected')
+    const lastContext = contextsOf(events).at(-1);
+    expect(lastContext).toBeDefined();
+    const projected = deriveMessages(fixture.session.sessionId, records, {
+      audience: { runId: lastContext?.payload.runId ?? '' },
+    })
+      .messages.filter((message) => message.origin.sourceType === MEMORY_CONTEXT_EVENT)
       .flatMap((message) => message.content)
       .map((block) => (block.kind === 'text' ? block.text : ''))
       .join('\n');

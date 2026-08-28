@@ -1,7 +1,7 @@
 {
   "name": "@topos/plugin-memory",
   "version": "0.0.1",
-  "description": "Topos 记忆插件：四级作用域的存储、检索与每步注入（含记忆三件套工具与它那一节提示词）",
+  "description": "Topos 记忆插件：四级作用域、结构化修订、可审计召回与上下文快照",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -10,11 +10,16 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
-    "prompts"
+    "prompts",
+    "assets"
   ],
   "engines": {
     "node": ">=22"
@@ -33,10 +38,12 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "proper-lockfile": "4.1.2"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
+    "@types/proper-lockfile": "4.1.4",
     "@typescript-eslint/eslint-plugin": "^8.8.0",
     "@typescript-eslint/parser": "^8.8.0",
     "@vitest/coverage-v8": "^2.1.2",

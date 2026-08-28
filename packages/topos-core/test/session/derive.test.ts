@@ -4,7 +4,7 @@
  * ## 为什么这里的样本换成了扩展事件
  *
  * `replace` 这一支在 core 里**一个生产者都没有**——唯一发它的是压缩摘要，而那条
- * 投影规则随 `@topos/plugin-context` 搬走了；`memory.injected` 同理。可 `replace`
+ * 投影规则随 `@topos/plugin-context` 搬走了。旧 `memory.injected` 已不再模型可见；可 `replace`
  * 的**语义**（摘要站在被它顶掉的那段前缀的位置上，而不是按序号追加到末尾）是
  * `derive.ts` 自己的东西，不是任何能力块的，因此必须在 core 里被测到。
  *
@@ -20,7 +20,7 @@ import path from 'node:path';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { deriveMessages, type ModelHistory } from '@/session/derive';
+import { deriveMessages, maskBoundaryOf, type ModelHistory } from '@/session/derive';
 import { openSessionLog } from '@/session/log';
 import { registerModelVisibleEvent } from '@/session/model-visible';
 import type { ExtensionEvent, ModelMessage, SessionEvent } from '@/session/types';
@@ -32,13 +32,27 @@ import type { StoredRecord } from '@/store/types';
 const NOTE = 'topos-test.note';
 /** 一条"顶掉前缀"的摘要。形态与压缩摘要一样：`replace` + 一个遮蔽边界。 */
 const DIGEST = 'topos-test.digest';
+/** 一条可替换的上下文快照。 */
+const SLOT = 'topos-test.slot';
 
 function note(text: string): ExtensionEvent {
   return { type: 'extension', extType: NOTE, payload: { text } };
 }
 
-function digest(text: string, replacesThroughSeq: number): ExtensionEvent {
-  return { type: 'extension', extType: DIGEST, payload: { text, replacesThroughSeq } };
+function digest(text: string, replacesThroughSeq: number, runId?: string): ExtensionEvent {
+  return {
+    type: 'extension',
+    extType: DIGEST,
+    payload: { text, replacesThroughSeq, ...(runId === undefined ? {} : { runId }) },
+  };
+}
+
+function slot(text: string, slotName = 'test.context', runId?: string): ExtensionEvent {
+  return {
+    type: 'extension',
+    extType: SLOT,
+    payload: { slot: slotName, text, ...(runId === undefined ? {} : { runId }) },
+  };
 }
 
 let registered: Disposer[] = [];
@@ -54,8 +68,23 @@ beforeAll(() => {
       kind: 'replace',
       role: 'user',
       replacesThroughSeq: Number(event.payload.replacesThroughSeq),
+      ...(typeof event.payload.runId === 'string'
+        ? { audience: { runId: event.payload.runId } }
+        : {}),
       content: [{ kind: 'text', text: String(event.payload.text) }],
     })),
+    registerModelVisibleEvent<ExtensionEvent>(SLOT, (event) => {
+      const text = String(event.payload.text);
+      return {
+        kind: 'slot',
+        slot: String(event.payload.slot),
+        role: 'user',
+        ...(typeof event.payload.runId === 'string'
+          ? { audience: { runId: event.payload.runId } }
+          : {}),
+        content: text.length === 0 ? [] : [{ kind: 'text', text }],
+      };
+    }),
   ];
 });
 
@@ -252,6 +281,98 @@ describe('session/derive 模型历史投影', () => {
       { role: 'user', content: [{ kind: 'text', text: '此前聊过一轮。' }] },
       { role: 'user', content: [{ kind: 'text', text: '新问题' }] },
     ]);
+  });
+
+  it('同一命名槽的新投影替换旧投影，不影响真实对话与其他消息', () => {
+    const history = deriveMessages(
+      'sess-1',
+      recorded([
+        { type: 'user.message', text: '第一问' },
+        slot('旧快照'),
+        { type: 'assistant.message', text: '第一答' },
+        { type: 'user.message', text: '第二问' },
+        slot('新快照'),
+      ]),
+    );
+
+    expect(plain(history.messages)).toEqual([
+      { role: 'user', content: [{ kind: 'text', text: '第一问' }] },
+      { role: 'assistant', content: [{ kind: 'text', text: '第一答' }] },
+      { role: 'user', content: [{ kind: 'text', text: '第二问' }] },
+      { role: 'user', content: [{ kind: 'text', text: '新快照' }] },
+    ]);
+  });
+
+  it('有请求受众时只使用本运行的同名快照，无受众消费者看不到任何受限槽', () => {
+    const events = recorded([
+      slot('运行一快照', 'test.context', 'run-1'),
+      slot('运行二快照', 'test.context', 'run-2'),
+    ]);
+
+    expect(
+      plain(deriveMessages('sess-1', events, { audience: { runId: 'run-1' } }).messages),
+    ).toEqual([{ role: 'user', content: [{ kind: 'text', text: '运行一快照' }] }]);
+    expect(
+      plain(deriveMessages('sess-1', events, { audience: { runId: 'run-2' } }).messages),
+    ).toEqual([{ role: 'user', content: [{ kind: 'text', text: '运行二快照' }] }]);
+    expect(plain(deriveMessages('sess-1', events).messages)).toEqual([]);
+  });
+
+  it('受限替换只遮蔽匹配受众的历史与槽位，遮蔽边界也按同一受众计算', () => {
+    const events = recorded([
+      { type: 'user.message', text: '共享旧问题' },
+      slot('运行一私有快照', 'test.context', 'run-1'),
+      { type: 'assistant.message', text: '共享旧回答' },
+      digest('运行一摘要', 3, 'run-1'),
+    ]);
+
+    expect(
+      plain(deriveMessages('sess-1', events, { audience: { runId: 'run-1' } }).messages),
+    ).toEqual([{ role: 'user', content: [{ kind: 'text', text: '运行一摘要' }] }]);
+    expect(
+      plain(deriveMessages('sess-1', events, { audience: { runId: 'run-2' } }).messages),
+    ).toEqual([
+      { role: 'user', content: [{ kind: 'text', text: '共享旧问题' }] },
+      { role: 'assistant', content: [{ kind: 'text', text: '共享旧回答' }] },
+    ]);
+    expect(maskBoundaryOf(events, { runId: 'run-1' })).toBe(3);
+    expect(maskBoundaryOf(events, { runId: 'run-2' })).toBe(0);
+    expect(maskBoundaryOf(events)).toBe(0);
+  });
+
+  it('空内容清除自己的命名槽，不留下空消息，也不清除其他槽', () => {
+    const history = deriveMessages(
+      'sess-1',
+      recorded([
+        slot('待清除', 'test.first'),
+        slot('应保留', 'test.second'),
+        slot('', 'test.first'),
+      ]),
+    );
+
+    expect(plain(history.messages)).toEqual([
+      { role: 'user', content: [{ kind: 'text', text: '应保留' }] },
+    ]);
+  });
+
+  it('压缩遮蔽旧槽后，同内容的新快照可以再次落入并保持确定性重放', () => {
+    const events = recorded([
+      { type: 'user.message', text: '旧问题' },
+      slot('记忆快照'),
+      { type: 'user.message', text: '新问题' },
+      digest('此前已有上下文。', 2),
+      slot('记忆快照'),
+    ]);
+
+    const first = deriveMessages('sess-1', events);
+    const replayed = deriveMessages('sess-1', events);
+
+    expect(plain(first.messages)).toEqual([
+      { role: 'user', content: [{ kind: 'text', text: '此前已有上下文。' }] },
+      { role: 'user', content: [{ kind: 'text', text: '新问题' }] },
+      { role: 'user', content: [{ kind: 'text', text: '记忆快照' }] },
+    ]);
+    expect(plain(replayed.messages)).toEqual(plain(first.messages));
   });
 
   it('用户输入的附件作为不透明定位符进入历史，不落文件路径', () => {

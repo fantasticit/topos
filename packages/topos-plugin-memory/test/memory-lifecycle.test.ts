@@ -40,7 +40,6 @@ import {
   openWorkspaceContext,
   type Agent,
   type AgentConfig,
-  type MemoryInjectedEvent,
   type MemoryScope,
   type ModelStreamChunk,
   type ModelTransport,
@@ -51,7 +50,14 @@ import {
   type TransportRequest,
 } from '@topos/core';
 
-import { MEMORY_CONFIG_KEY, memoryToolExtension } from '@/index';
+import {
+  MEMORY_CONFIG_KEY,
+  MEMORY_CONTEXT_EVENT,
+  createMemoryProposalRepository,
+  createMemoryRepositoryFor,
+  memoryToolExtension,
+  type MemoryContextEvent,
+} from '@/index';
 
 import { makeAgentFixture, userInput, type AgentFixture } from './support/agent';
 
@@ -69,6 +75,13 @@ afterEach(async () => {
 });
 
 const USAGE = { inputTokens: 10, outputTokens: 4, cacheReadTokens: 0, cacheWriteTokens: 0 };
+const WINDOWS_TEST_SHELL = [
+  'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+  '-NoLogo',
+  '-NoProfile',
+  '-NonInteractive',
+  '-Command',
+] as const;
 
 /**
  * 一个只会说一句话的端点，同时把每次请求的正文留下来。
@@ -121,6 +134,7 @@ function agentConfig(overrides: Partial<AgentConfig> = {}): AgentConfig {
     retry: { baseDelayMs: 0, sleep: async (): Promise<void> => {} },
     transport: recordingTransport(),
     systemPrompt: false,
+    ...(process.platform === 'win32' ? { shell: WINDOWS_TEST_SHELL } : {}),
     extensions: { [MEMORY_CONFIG_KEY]: {} },
     toolExtensions: [memoryToolExtension()],
     ...overrides,
@@ -135,13 +149,18 @@ async function writeMemory(agent: Agent, input: Record<string, unknown>): Promis
   expect(result?.ok).toBe(true);
 }
 
-function injectedOf(
+function contextsOf(
   events: readonly SessionEvent[],
   scope?: MemoryScope,
-): readonly MemoryInjectedEvent[] {
+): readonly MemoryContextEvent[] {
   return events.filter(
-    (event): event is MemoryInjectedEvent =>
-      event.type === 'memory.injected' && (scope === undefined || event.scope === scope),
+    (event): event is MemoryContextEvent =>
+      event.type === 'extension' &&
+      event.extType === MEMORY_CONTEXT_EVENT &&
+      (scope === undefined ||
+        (event.payload as MemoryContextEvent['payload']).records.some(
+          (record) => record.scope === scope,
+        )),
   );
 }
 
@@ -153,9 +172,10 @@ function injectedOf(
 function projectedMemoryText(
   sessionId: SessionId,
   records: readonly StoredRecord<SessionEvent>[],
+  runId: string,
 ): string {
-  return deriveMessages(sessionId, records)
-    .messages.filter((message) => message.origin.sourceType === 'memory.injected')
+  return deriveMessages(sessionId, records, { audience: { runId } })
+    .messages.filter((message) => message.origin.sourceType === MEMORY_CONTEXT_EVENT)
     .flatMap((message) => message.content)
     .map((block) => (block.kind === 'text' ? block.text : ''))
     .join('\n');
@@ -163,10 +183,57 @@ function projectedMemoryText(
 
 /** 夹具那一份会话的记忆投影。 */
 async function projectedOf(target: AgentFixture): Promise<string> {
-  return projectedMemoryText(target.session.sessionId, await target.session.log.records());
+  return projectedMemoryText(
+    target.session.sessionId,
+    await target.session.log.records(),
+    target.run.runId,
+  );
 }
 
 describe('集成：写入 → 检索 → 注入 一条链', () => {
+  it('用户维护的长期记忆通过现有更新工具进入候选箱，正式记录保持不变', async () => {
+    fixture = await makeAgentFixture();
+    const agent = fixture.agent(agentConfig());
+    const repository = createMemoryRepositoryFor(fixture.run);
+    await repository.create({
+      id: 'user-owned',
+      scope: 'workspace',
+      text: '用户维护的原文',
+      source: 'user',
+    });
+    const evidence = await fixture.session.log.append([
+      { type: 'user.message', text: '请把这条记忆改成新的内容' },
+      { type: 'assistant.message', text: '我会提交更正候选。', toolCalls: [] },
+    ]);
+    const update = agent.tools.find((tool) => tool.name === 'memory_update');
+
+    const result = await update?.execute(
+      {
+        id: 'user-owned',
+        expectedRevision: 1,
+        text: '新的内容',
+        reason: '用户在当前轮次明确要求更正',
+      },
+      agent.toolContext,
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect((await repository.list('workspace'))[0]?.text).toBe('用户维护的原文');
+    const proposals = createMemoryProposalRepository({
+      docs: fixture.run.session.workspace.process.docs,
+      repository,
+      dir: `${fixture.run.session.workspace.scope.paths.memory}/proposals`,
+    });
+    expect(await proposals.list()).toMatchObject([
+      {
+        operation: 'update',
+        target: { id: 'user-owned', expectedRevision: 1 },
+        suggested: { text: '新的内容' },
+        source: { fromSeq: evidence.from, toSeq: evidence.to },
+      },
+    ]);
+  });
+
   it('经 memory_write 写下的工作区级记忆，逐字出现在投影出来的模型历史里', async () => {
     fixture = await makeAgentFixture();
     const transport = recordingTransport();
@@ -176,9 +243,11 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
     await writeMemory(agent, { text: WORKSPACE_TEXT });
     await agent.start({ input: userInput(QUERY) });
 
-    const injected = injectedOf(await fixture.records());
+    const injected = contextsOf(await fixture.records());
     // 作用域是结构化字段，据它分流不必解析正文。
-    expect(injected.map((event) => event.scope)).toContain('workspace');
+    expect(
+      injected.flatMap((event) => event.payload.records.map((record) => record.scope)),
+    ).toContain('workspace');
     // 判据是**投影出来的文本**：store 说它有，与模型看得见，是两件事。
     expect(await projectedOf(fixture)).toContain(WORKSPACE_TEXT);
     // 投影与真的发出去的那份必须一致——对不上就说明还有第二条拼装历史的路。
@@ -204,13 +273,17 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
     // 标识从模型看得到的地方取：检索结果，而不是 store 的返回值。
     const searchTool = agent.tools.find((one) => one.name === 'memory_search');
     const found = await searchTool?.execute({ text: '部署脚本' }, agent.toolContext);
-    const id = /\[([^\]]+)\]/u.exec(found?.output ?? '')?.[1] ?? '<未找到>';
-    const removed = await removeTool?.execute({ id }, agent.toolContext);
+    const match = /\[([^@\]]+)@(\d+)\]/u.exec(found?.output ?? '');
+    const id = match?.[1] ?? '<未找到>';
+    const expectedRevision = Number(match?.[2] ?? 0);
+    const removed = await removeTool?.execute({ id, expectedRevision }, agent.toolContext);
     expect(removed?.ok).toBe(true);
 
     await agent.start({ input: userInput(QUERY) });
 
-    expect(injectedOf(await fixture.records())).toHaveLength(0);
+    const contexts = contextsOf(await fixture.records());
+    expect(contexts).toHaveLength(1);
+    expect(contexts[0]?.payload.text).toBe('');
     expect(transport.texts.join('\n')).not.toContain(WORKSPACE_TEXT);
   });
 
@@ -221,12 +294,12 @@ describe('集成：写入 → 检索 → 注入 一条链', () => {
     await agent.start({ input: userInput(QUERY) });
 
     expect(agent.tools.map((tool) => tool.name)).not.toContain('memory_write');
-    expect(injectedOf(await fixture.records())).toHaveLength(0);
+    expect(contextsOf(await fixture.records())).toHaveLength(0);
   });
 });
 
-describe('集成：幂等的判据是日志，不是进程内状态', () => {
-  it('同一份记忆连着两步：第二步一个事件都不写', async () => {
+describe('集成：每轮上下文快照以日志为唯一真相', () => {
+  it('同一运行对象重复启动不会把同一轮误判成两个轮次', async () => {
     fixture = await makeAgentFixture();
     const agent = fixture.agent(agentConfig());
     await writeMemory(agent, { text: WORKSPACE_TEXT });
@@ -234,10 +307,11 @@ describe('集成：幂等的判据是日志，不是进程内状态', () => {
     await agent.start({ input: userInput(QUERY) });
     await agent.start({ input: userInput(QUERY) });
 
-    expect(injectedOf(await fixture.records())).toHaveLength(1);
+    expect(contextsOf(await fixture.records())).toHaveLength(1);
+    expect(await projectedOf(fixture)).toContain(WORKSPACE_TEXT);
   });
 
-  it('换一份全新的存储与日志对象重来，结论不变——判据来自共享的那条日志', async () => {
+  it('重新打开同一会话后会写新轮快照，旧快照由同名槽替换', async () => {
     fixture = await makeAgentFixture();
     const first = fixture.agent(agentConfig());
     await writeMemory(first, { text: WORKSPACE_TEXT });
@@ -253,8 +327,10 @@ describe('集成：幂等的判据是日志，不是进程内状态', () => {
     extra.push(run.dispose, reopened.dispose);
     await createAgent(run, agentConfig()).start({ input: userInput(QUERY) });
 
-    // 仍然只有一条：幂等不是靠"这个进程注入过没有"记着的。
-    expect(injectedOf(await fixture.records())).toHaveLength(1);
+    expect(contextsOf(await fixture.records())).toHaveLength(2);
+    expect(
+      projectedMemoryText(reopened.sessionId, await reopened.log.records(), run.runId),
+    ).toContain(WORKSPACE_TEXT);
   });
 });
 
@@ -277,7 +353,7 @@ describe('集成：会话级记忆是一份真相', () => {
     await writeMemory(agent, { text: SESSION_TEXT, scope: 'session' });
     await agent.start({ input: userInput(QUERY) });
 
-    expect(injectedOf(await fixture.records(), 'session')).toHaveLength(1);
+    expect(contextsOf(await fixture.records(), 'session')).toHaveLength(1);
     expect(await projectedOf(fixture)).toContain(SESSION_TEXT);
     expect(transport.texts.join('\n')).toContain(SESSION_TEXT);
   });
@@ -297,17 +373,17 @@ describe('集成：跨工作区不串', () => {
     await createAgent(run, agentConfig({ transport })).start({ input: userInput(QUERY) });
 
     const events = (await run.session.log.records()).map((record) => record.value);
-    const injected = injectedOf(events)
-      .map((event) => event.text)
+    const injected = contextsOf(events)
+      .map((event) => event.payload.text)
       .join('\n');
     // 对照组：用户级不以工作区为命名空间，照常进来。
     expect(injected).toContain(USER_TEXT);
     // 正题：工作区是记忆的命名空间边界，隔壁那条一个字都不该出现。
     expect(injected).not.toContain(OTHER_WORKSPACE_TEXT);
     expect(transport.texts.join('\n')).not.toContain(OTHER_WORKSPACE_TEXT);
-    expect(projectedMemoryText(run.session.sessionId, await run.session.log.records())).toContain(
-      USER_TEXT,
-    );
+    expect(
+      projectedMemoryText(run.session.sessionId, await run.session.log.records(), run.runId),
+    ).toContain(USER_TEXT);
   });
 });
 

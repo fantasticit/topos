@@ -106,6 +106,13 @@ export interface CompactSessionOptions {
   readonly lifecycleId: string;
   /** 候选遮蔽序号。实际遮蔽到哪由配对规则决定（见 `boundary.ts`）。 */
   readonly candidateSeq: number;
+  /**
+   * 生成摘要时读取受限槽位所使用的当前运行受众。
+   *
+   * 它只决定本次摘要调用能读取什么，不决定摘要自身的寿命：摘要替换的是会话历史，
+   * 因此落盘的 `compaction.summary` 必须对该会话的后续运行持续可见。
+   */
+  readonly audience?: Readonly<Record<string, string>> | undefined;
   readonly instruction?: string | undefined;
   readonly summaryPrefix?: string | undefined;
   readonly maxOutputTokens?: number | undefined;
@@ -173,7 +180,7 @@ function rejectionOf(lock: OpenCompaction): CompactionResult {
  * 把它当成一条不落盘的记录交给投影函数，而不是在这里手搓一个消息对象。
  */
 function promptMessages(
-  sessionId: string,
+  options: CompactSessionOptions,
   records: readonly StoredRecord<SessionEvent>[],
   throughSeq: number,
   instruction: string,
@@ -183,7 +190,27 @@ function promptMessages(
     ...masked,
     { seq: INSTRUCTION_SEQ, value: { type: 'user.message', text: instruction } },
   ];
-  return deriveMessages(sessionId, withInstruction).messages;
+  return deriveMessages(
+    options.log.sessionId,
+    withInstruction,
+    options.audience === undefined ? {} : { audience: options.audience },
+  ).messages;
+}
+
+function projectedHistory(
+  sessionId: string,
+  records: readonly StoredRecord<SessionEvent>[],
+  audience: Readonly<Record<string, string>> | undefined,
+): ModelHistory {
+  return deriveMessages(sessionId, records, audience === undefined ? {} : { audience });
+}
+
+function compactionSummaryEvent(summary: string, replacesThroughSeq: number): SessionEvent {
+  return {
+    type: 'compaction.summary',
+    summary,
+    replacesThroughSeq,
+  };
 }
 
 function report(
@@ -263,7 +290,7 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
 
   const throughSeq = resolveMaskBoundary(records, options.candidateSeq);
   const instruction = options.instruction ?? DEFAULT_COMPACTION_INSTRUCTION;
-  const messages = promptMessages(log.sessionId, records, throughSeq, instruction);
+  const messages = promptMessages(options, records, throughSeq, instruction);
   // 指令那条不算数；系统提示词也不算——它不在被遮蔽的消息序列里（`derive.ts` 单独存放）。
   const maskedCount = messages.filter(
     (message) => message.role !== 'system' && message.origin.seq !== INSTRUCTION_SEQ,
@@ -278,7 +305,7 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
 
   const compactionId = (options.newCompactionId ?? defaultCompactionId)();
   const estimate = options.estimateTokens ?? approximateTokens;
-  const tokensBefore = estimate(deriveMessages(log.sessionId, records));
+  const tokensBefore = estimate(projectedHistory(log.sessionId, records, options.audience));
 
   await log.append([
     {
@@ -288,6 +315,7 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
       candidateSeq: options.candidateSeq,
       throughSeq,
       instruction,
+      ...(options.audience === undefined ? {} : { audience: options.audience }),
     },
   ]);
 
@@ -330,9 +358,7 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
   }
 
   const summary = `${options.summaryPrefix ?? COMPACTION_SUMMARY_PREFIX}${text}`;
-  const written = await log.append([
-    { type: 'compaction.summary', summary, replacesThroughSeq: throughSeq },
-  ]);
+  const written = await log.append([compactionSummaryEvent(summary, throughSeq)]);
   // 结束标记**最后**写：崩在这一行之前，留下的是"有摘要、无结束标记"的未闭合锁，
   // 而不是一条声称压缩已完成的记录。
   await log.append([
@@ -344,7 +370,9 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
     },
   ]);
 
-  const tokensAfter = estimate(deriveMessages(log.sessionId, await log.records()));
+  const tokensAfter = estimate(
+    projectedHistory(log.sessionId, await log.records(), options.audience),
+  );
   report(options.telemetry, {
     'topos.context.tokens_before': tokensBefore,
     'topos.context.tokens_after': tokensAfter,

@@ -20,11 +20,30 @@ import {
   type RunContext,
   type SessionLog,
 } from '@topos/core';
+import { maskBoundaryOf } from '@topos/core/extension';
 
-import { memoryInjectionDisplayEvent } from './display.js';
-import { injectMemories } from './inject.js';
-import { createMemoryStore, type FourScopeMemoryStore } from './store.js';
-import { MEMORY_NAMESPACE } from './types.js';
+import { memoryContextDisplayEvent, memoryContextShouldDisplay } from './display.js';
+import {
+  MEMORY_CONTEXT_EVENT,
+  memoryContextEvent,
+  type MemoryContextEvent,
+  type MemoryContextPayload,
+} from './events.js';
+import {
+  createEmbeddingVectorCache,
+  recallMemories,
+  type EmbeddingProvider,
+  type EmbeddingVectorCache,
+} from './recall.js';
+import { createMemoryRepository } from './repository.js';
+import type { MemoryMutationCoordinator } from './repository.js';
+import type { MemoryProposalScheduler } from './organizer.js';
+import {
+  MEMORY_NAMESPACE,
+  type MemoryRecord,
+  type MemoryRepository,
+  type MemoryRevision,
+} from './types.js';
 
 /**
  * 记忆装配在 `AgentConfig.extensions` 里的键。
@@ -45,31 +64,35 @@ export const MEMORY_CONFIG_KEY = MEMORY_NAMESPACE;
  */
 export const MEMORY_PROMPT_FLAG = 'memory';
 
-/** 记忆装配的开关。给一份即装上，`store` 留空则按标准落点自建。 */
+/** 记忆装配的开关。给一份即装上，仓储留空则按标准落点自建。 */
 export interface MemoryConfig {
-  readonly store?: FourScopeMemoryStore | undefined;
-  /**
-   * 注入时的条数上限。缺省交给 `searchMemory`——**这里不另设第二道**，
-   * 两处上限会让"为什么少了一条"变成一个要翻两个文件才答得出的问题。
-   */
-  readonly injectLimit?: number | undefined;
-  /** 关掉每步注入，只留工具面。写得进读得出、但不主动往上下文里塞。 */
+  /** 权威仓储。不给则由插件按四层作用域标准落点装配。 */
+  readonly repository?: MemoryRepository | undefined;
+  /** 长期写入的宿主协调器；Node 组合根应提供跨进程实现。 */
+  readonly coordinator?: MemoryMutationCoordinator | undefined;
+  /** 显式预算覆盖；缺省按模型窗口的 5% 计算。 */
+  readonly budgetTokens?: number | undefined;
+  readonly contextWindowTokens?: number | undefined;
+  readonly embedding?: EmbeddingProvider | undefined;
+  readonly embeddingCache?: EmbeddingVectorCache | undefined;
+  readonly embeddingTimeoutMs?: number | undefined;
+  /** 候选整理默认关闭；只有组合根提供持久调度器时才启用。 */
+  readonly proposalScheduler?: MemoryProposalScheduler | undefined;
+  /** 关闭自动召回，只留工具面。写得进读得出，但不主动形成上下文快照。 */
   readonly inject?: boolean | undefined;
 }
 
 /**
- * 一份会话共用的四级记忆存储。**按会话缓存，不是每次调用新建一份。**
+ * 一份会话共用的仓储状态。**会话桶按会话缓存，运行桶按运行独占。**
  *
- * 用户级与工作区级落文件，建几份都指向同一批字节；但 `session` / `run` 两级
- * **活在实例的闭包里**。工具面与每步注入各自建一份的话，模型刚写下的会话级记忆
- * 会落在工具面那份里，而下一步注入读的是另一份——**同一个作用域两份真相**，
- * 现象是"写成功了但它想不起来"，且没有任何东西会报错。
+ * 用户级与工作区级落文件，建几份都指向同一批字节；`session` / `run` 两级活在
+ * 仓储状态中。工具面与召回器必须取得同一仓储，否则模型刚写下的会话级记忆无法在
+ * 下一步召回。
  *
  * 缓存键是**会话**而不是运行：会话级记忆的生存期按定义就是那个会话，
  * 按运行缓存等于每次运行都把它清空一次，那一级就名存实亡。
  *
- * 于是 `run` 级的消亡要单独安排：挂在运行的中止信号上（`dispose()` 一定会中止它）。
- * 不这么做的话，运行级记忆会活到会话结束，与会话级再无区别。
+ * 运行级桶挂在 `RunContext` 的弱引用缓存上，不进入会话共享状态。
  *
  * `workspaceId` 取工作区标识而非路径：它是跨工作区读取判定的唯一依据，而路径
  * 会因为挂载点不同而变。
@@ -78,105 +101,182 @@ export interface MemoryConfig {
  * `DocKey` 相对根解析，根外的绝对键会被相对化成 `../..` 开头的形式，随后被段校验
  * 拦下（`store/local/doc-store.ts` 的 `splitKey`）。而 `workspace.scope.root` 是
  * `<ws>/files` 那个沙箱根，`<ws>/memory` 与 `<home>/users/<uid>/memory` **都在它之外**——
- * 于是两级长期记忆每一次读写都被拒。更狠的是连带：注入是四级一起 `list` 的，
- * 用户级一抛，整次注入被 catch 吞成一条 notice，**会话级与运行级也跟着一条都进不去**。
+ * 因此两级长期记忆必须使用进程级文档存储。
  */
-const storesBySession = new WeakMap<object, FourScopeMemoryStore>();
+function sessionKeyOf(run: RunContext): string {
+  const { workspace, log } = run.session;
+  return JSON.stringify([workspace.scope.userId, workspace.scope.workspaceId, log.sessionId]);
+}
 
-export function createMemoryStoreFor(run: RunContext): FourScopeMemoryStore {
+function sessionMap<T>(cache: WeakMap<object, Map<string, T>>, run: RunContext): Map<string, T> {
+  const process = run.session.workspace.process;
+  const existing = cache.get(process);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const created = new Map<string, T>();
+  cache.set(process, created);
+  return created;
+}
+
+interface SessionMemoryState {
+  readonly records: MemoryRecord[];
+  readonly history: Map<string, MemoryRevision[]>;
+}
+
+const repositoryStateByProcess = new WeakMap<object, Map<string, SessionMemoryState>>();
+const repositoriesByRun = new WeakMap<object, MemoryRepository>();
+
+/** 仓储按运行缓存；会话桶向上复用，运行桶由每个 `RunContext` 独占。 */
+export function createMemoryRepositoryFor(
+  run: RunContext,
+  options: { readonly coordinator?: MemoryMutationCoordinator | undefined } = {},
+): MemoryRepository {
+  const cached = repositoriesByRun.get(run);
+  if (cached !== undefined) {
+    return cached;
+  }
   const session = run.session;
   const workspace = session.workspace;
   const runtime = workspace.process;
-  const cached = storesBySession.get(session);
-  const store =
-    cached ??
-    createMemoryStore({
-      docs: runtime.docs,
-      workspaceId: workspace.scope.workspaceId,
-      userMemoryDir: runtime.layout.user(workspace.scope.userId).memoryDir,
-      workspaceMemoryDir: workspace.scope.paths.memory,
-    });
-  if (cached === undefined) {
-    storesBySession.set(session, store);
-  }
-  // 重复取存储会重复挂监听，但 `forgetEphemeral` 是幂等的（清空一个已经空了的桶），
-  // 所以不去重。**一个如实的局限**：`run` 级的桶按会话共享，同一会话若真有两次运行
-  // 并发，先结束的那次会把另一次的运行级记忆一并清掉。当前调用方是串行的
-  // （子代理另起子会话，不共用这个桶），真要并发时该改的是把 `run` 级的桶下沉到运行层，
-  // 而不是在这里加一层引用计数——那只会把"清早了"换成"永远不清"。
-  run.signal.addEventListener('abort', () => store.forgetEphemeral('run'), { once: true });
-  return store;
+  const sessions = sessionMap(repositoryStateByProcess, run);
+  const sessionKey = sessionKeyOf(run);
+  const state = sessions.get(sessionKey) ?? {
+    records: [],
+    history: new Map<string, MemoryRevision[]>(),
+  };
+  sessions.set(sessionKey, state);
+  const repository = createMemoryRepository({
+    docs: runtime.docs,
+    workspaceId: workspace.scope.workspaceId,
+    userMemoryDir: runtime.layout.user(workspace.scope.userId).memoryDir,
+    workspaceMemoryDir: workspace.scope.paths.memory,
+    sessionRecords: state.records,
+    sessionHistory: state.history,
+    runRecords: [],
+    runHistory: new Map(),
+    ...(options.coordinator === undefined ? {} : { coordinator: options.coordinator }),
+  });
+  repositoriesByRun.set(run, repository);
+  return repository;
 }
 
-/** 注入失败的留痕码。结构化，消费者据它分流，不必匹配文案。 */
-export const MEMORY_INJECT_FAILED_CODE = 'topos.memory.inject-failed';
+function contextEventOf(value: unknown): MemoryContextEvent | undefined {
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    !('type' in value) ||
+    value.type !== 'extension' ||
+    !('extType' in value) ||
+    value.extType !== MEMORY_CONTEXT_EVENT ||
+    !('payload' in value) ||
+    typeof value.payload !== 'object' ||
+    value.payload === null
+  ) {
+    return undefined;
+  }
+  return value as MemoryContextEvent;
+}
+
+interface ContextCursor {
+  observedSeq: number;
+  maskedThroughSeq: number;
+  latest?: { readonly seq: number; readonly payload: MemoryContextPayload } | undefined;
+}
 
 /**
- * 每步注入检索到的记忆。挂在**请求前**拦截点上，与工作项视图同一处，主循环一行不改。
+ * 只读取上一步之后新增的日志记录。
  *
- * 三处取舍：
- *
- *  1. **查询取最近一条用户消息**。记忆是拿来回答"用户这次问的事，我以前知道什么"的；
- *     拿模型自己上一步的话当查询，检索到的会是它刚说过的东西的同义词。
- *     一条用户消息都还没有时不检索——空查询得到空集，注入零条。
- *  2. **每步都调，靠幂等兜住**。`injectMemories` 的判据是"这一行是否已经在上下文里
- *     可见"，读的是日志不是进程内状态，因此一轮之内重复调用不会重复写；而压缩把它
- *     顶掉之后会**重新**注入，这正是要的——那时模型确实看不见了。
- *  3. **注入失败不终止轮次**。少看一眼记忆最坏是重复一次已经做过的判断，把轮次打死
- *     则是凭空多出来的损失。失败经通知事件如实说出来。
+ * 记忆拦截器只需要两项状态：当前运行最近一次快照，以及它有没有被后来的替换投影遮蔽。
+ * 两者都可以单调增量维护；每步从序号 1 重放整条会话只是在重复 JSON 解析。
  */
-export function attachMemoryInjection(options: {
+async function advanceContext(
+  log: SessionLog,
+  runId: string,
+  cursor: ContextCursor,
+): Promise<void> {
+  const appended = [];
+  for await (const record of log.read(cursor.observedSeq)) {
+    cursor.observedSeq = record.seq;
+    appended.push(record);
+    const event = contextEventOf(record.value);
+    if (event?.payload.runId === runId) {
+      cursor.latest = { seq: record.seq, payload: event.payload };
+    }
+  }
+  if (appended.length > 0) {
+    cursor.maskedThroughSeq = Math.max(
+      cursor.maskedThroughSeq,
+      maskBoundaryOf(appended, { runId }),
+    );
+  }
+}
+
+export interface AttachMemoryContextOptions {
   readonly run: RunContext;
-  readonly store: FourScopeMemoryStore;
-  readonly limit?: number | undefined;
+  readonly repository: MemoryRepository;
+  readonly budgetTokens?: number | undefined;
+  readonly contextWindowTokens?: number | undefined;
+  readonly embedding?: EmbeddingProvider | undefined;
+  readonly embeddingCache?: EmbeddingVectorCache | undefined;
+  readonly embeddingTimeoutMs?: number | undefined;
   readonly onNotice?: ((notice: { code: string; message: string }) => void) | undefined;
-  /**
-   * 宿主可见事件的出口。**由组合根给，本模块不造。**
-   *
-   * 不给即注入照做、卡不发（命令行今天就不给）。那是**明确的降级**，不是错误——
-   * 但它的代价说得出口：那台机器上，模型每一步多读到的记忆用户仍然看不见。
-   */
   readonly emit?: AgentEventSink | undefined;
-}): Disposer {
-  const { run, store } = options;
+}
+
+/** 每轮首步检索一次；工具步骤复用，压缩遮蔽后只重落同一份已记录快照。 */
+export function attachMemoryContext(options: AttachMemoryContextOptions): Disposer {
+  const { run } = options;
   const log = run.session.log;
   const bus = run.session.workspace.process.registry.events;
+  const cursor: ContextCursor = { observedSeq: 0, maskedThroughSeq: 0 };
+  // 组合根可递入按用户与工作区持有的长生命周期缓存；独立装配则退回本次运行私有缓存。
+  const embeddingCache =
+    options.embedding === undefined
+      ? undefined
+      : (options.embeddingCache ?? createEmbeddingVectorCache());
   return bus.use(AGENT_PRE_STEP, async (payload, next) => {
-    // **只管自己那次运行。** 拦截器注册在**进程级**总线上，同进程若有第二次运行
-    // 并发跑着，它的每一步都会触发这里，于是记忆被写进本运行的日志——一次
-    // 完全无关的会话把内容灌进了另一个会话。判据用 `runId` 而不是 `sessionId`：
-    // 同一会话的第二次运行有它自己的一份拦截器，不该由这一份代劳。
     if (payload.runId !== run.runId) {
       return next();
     }
-    try {
-      const query = queryOf(payload.claim.inputs) || (await latestUserText(log));
-      if (query !== '') {
-        const result = await injectMemories({
-          log,
-          memory: store,
-          query,
-          ...(options.limit === undefined ? {} : { limit: options.limit }),
-        });
-        /*
-         * **真的注了才发。** 判据是这一步落进日志的那几条，不是"检索到了几条"
-         * （`hits` 含已经在上下文里可见的那些）——屏幕上多一张「注入了 0 条」的卡
-         * 是纯噪音，而幂等本来就让绝大多数步骤落在零上。
-         *
-         * 位置在 `injectMemories` **之后**，不许上移：注入失败时走的是下面那条
-         * `catch`，那一步模型什么都没多读到，卡也就不该有。
-         */
-        if (result.records.length > 0) {
-          options.emit?.(memoryInjectionDisplayEvent(result.records));
-        }
-      }
-    } catch (error) {
-      options.onNotice?.({
-        code: MEMORY_INJECT_FAILED_CODE,
-        message: `注入记忆失败，本步不带记忆继续：${
-          error instanceof Error ? error.message : String(error)
-        }`,
+    await advanceContext(log, run.runId, cursor);
+    const turnId = `${run.runId}:${payload.turnIndex}`;
+    const query = queryOf(payload.claim.inputs);
+    if (cursor.latest?.payload.turnId !== turnId && query !== '') {
+      const result = await recallMemories({
+        repository: options.repository,
+        query,
+        runId: run.runId,
+        turnId,
+        ...(options.budgetTokens === undefined ? {} : { budgetTokens: options.budgetTokens }),
+        ...(options.contextWindowTokens === undefined
+          ? {}
+          : { contextWindowTokens: options.contextWindowTokens }),
+        ...(options.embedding === undefined ? {} : { embedding: options.embedding }),
+        ...(embeddingCache === undefined ? {} : { embeddingCache }),
+        ...(options.embeddingTimeoutMs === undefined
+          ? {}
+          : { embeddingTimeoutMs: options.embeddingTimeoutMs }),
       });
+      const appended = await log.append([result.event]);
+      cursor.latest = { seq: appended.to, payload: result.payload };
+      if (memoryContextShouldDisplay(result.payload)) {
+        options.emit?.(memoryContextDisplayEvent(result.payload));
+      }
+      for (const fallback of result.payload.fallback) {
+        options.onNotice?.({
+          code: `${MEMORY_NAMESPACE}.${fallback}`,
+          message: `记忆召回已降级：${fallback}。`,
+        });
+      }
+    }
+    const current = cursor.latest;
+    if (current !== undefined && current.seq <= cursor.maskedThroughSeq) {
+      const appended = await log.append([memoryContextEvent(current.payload)]);
+      cursor.latest = { seq: appended.to, payload: current.payload };
+      if (memoryContextShouldDisplay(current.payload)) {
+        options.emit?.(memoryContextDisplayEvent(current.payload));
+      }
     }
     return next();
   });
@@ -198,24 +298,6 @@ function queryOf(inputs: readonly ModelVisibleEvent[]): string {
     )
     .map((one) => one.text)
     .join('\n');
-}
-
-/**
- * 日志里最近一条用户消息的正文——**兜底**，认领里一条都没有时才走。
- *
- * 两种情形要它：恢复一个中断的会话，以及这一步根本没有新的用户输入（模型欠着
- * 工具结果、要接着往下跑）。那时日志里却明明白白记着用户上次说了什么，
- * 此时不该退化成不检索。
- */
-async function latestUserText(log: SessionLog): Promise<string> {
-  const records = await log.records();
-  for (let index = records.length - 1; index >= 0; index -= 1) {
-    const value = records[index]?.value;
-    if (value?.type === 'user.message') {
-      return value.text;
-    }
-  }
-  return '';
 }
 
 /**

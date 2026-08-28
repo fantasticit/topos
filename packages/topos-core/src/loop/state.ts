@@ -75,6 +75,7 @@ export function createRunState(options: LoopRunOptions): RunState {
     options,
     assembler: createModelRequestAssembler({
       log: options.log,
+      audience: { runId: options.runId },
       ...(options.invariant === undefined ? {} : { invariant: options.invariant }),
     }),
     claim: options.claim ?? oneShotClaim(options.input ?? []),

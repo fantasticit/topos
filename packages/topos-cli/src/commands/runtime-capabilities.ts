@@ -2,7 +2,7 @@
  * **这一次运行到底能做什么**——把「这台机器 / 这个工作区此刻的事实」变成 `AgentConfig`。
  *
  * 与 `runtime-plugin-wiring.ts` 的分工是一条硬线：**本文件负责探测与读取**
- * （壳在哪、沙箱包不包得动、有哪些专家、有几份技能、图像那两块被指派了没有），
+ * （壳在哪、沙箱包不包得动、有哪些专家、有几份技能、三个可选模型端口有没有绑定），
  * 拼装留给那边。因此本文件里有 `await`、有 `process.platform`、有文件系统的间接读取，
  * 而那边一个都没有。
  *
@@ -13,6 +13,8 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import {
+  createOpenAITransport,
+  embeddingProviderFor,
   imageDescriberFor,
   imageGeneratorFor,
   isSandboxError,
@@ -22,8 +24,10 @@ import {
 import type {
   AgentConfig,
   AgentEventSink,
+  AuxiliaryModelTransportFactory,
   InputResponder,
   RunContext,
+  UsageField,
   WorkspaceContext,
 } from '@topos/core';
 import {
@@ -39,12 +43,17 @@ import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
+import { MEMORY_EMBEDDING_MODEL_SLOT } from '@topos/plugin-memory';
 import { createSkillInstallTool, workspaceSkillSource } from '@topos/plugin-skill';
 
 import { ENV_KEYS, capabilityEnabled, type EnvTable } from './config.js';
 import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
 import { DEFAULT_TURN_BUDGET, type TurnRunOptions } from './runtime-options.js';
-import { CLI_ARTIFACT_CONFIG, pluginWiringOf, type ImagePorts } from './runtime-plugin-wiring.js';
+import {
+  CLI_ARTIFACT_CONFIG,
+  pluginWiringOf,
+  type CapabilityModelPorts,
+} from './runtime-plugin-wiring.js';
 
 /**
  * 本进程的运行时实例标识。
@@ -56,19 +65,31 @@ import { CLI_ARTIFACT_CONFIG, pluginWiringOf, type ImagePorts } from './runtime-
 const LIFECYCLE_ID = randomUUID();
 
 /**
- * 图像那两块各自的外发。**读一次模型档案，答两个独立的问题。**
+ * 三个可选模型端口。**读一次模型档案，答三个独立的问题。**
  *
- * 抽成一个函数而不是在调用点写两行，是因为**那份文档只该读一次**：读两次的话，
- * 两块能力可能落在同一轮装配里的两份不同快照上——而那种不一致没有任何一处会报错。
+ * 抽成一个函数而不是在调用点写三行，是因为**那份文档只该读一次**：读多次的话，
+ * 三块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
  * 本宿主**没有能力块开关**（与桌面端不同，那边还多一道），因此这里唯一的判据就是
  * 「用户指派过模型档案没有」。
  */
-async function imagePortsOf(workspace: WorkspaceContext, signal: AbortSignal): Promise<ImagePorts> {
+async function modelPortsOf(
+  workspace: WorkspaceContext,
+  signal: AbortSignal,
+): Promise<CapabilityModelPorts> {
   const { models } = await readSystemConfig(workspace.process.docs);
+  const transportFor: AuxiliaryModelTransportFactory = (profile, apiKey) =>
+    createOpenAITransport({
+      baseUrl: profile.baseUrl,
+      apiKey,
+      fillUsage: profile.fillUsage as readonly UsageField[],
+    });
   return {
     describe: imageDescriberFor(models, IMAGE_UNDERSTANDING_MODEL_SLOT.key, { signal }),
     generate: imageGeneratorFor(models, IMAGE_GENERATION_MODEL_SLOT.key, { signal }),
+    embedding: embeddingProviderFor(models, MEMORY_EMBEDDING_MODEL_SLOT.key, transportFor, {
+      signal,
+    }),
   };
 }
 
@@ -180,8 +201,8 @@ export async function capabilitiesOf(
       (await workspaceSkillSource(workspace).list()).length,
       options.pluginTools ?? [],
       /*
-       * **两次外发都从共用的那份模型档案来**（`<home>/config.json` 的 `models.bindings`
-       * 里，两个各自的键）。
+       * **三次外发都从共用的那份模型档案来**（`<home>/config.json` 的 `models.bindings`
+       * 里，三个各自的键）。
        *
        * 与桌面端读的是同一个文件——模型档案那边开篇就写着「三端共读同一份」，
        * 各存一份的下场是同一台机器上要配两遍，而配出来的东西结构还不一样。
@@ -192,10 +213,10 @@ export async function capabilitiesOf(
        * 且是明确的降级：命令行今天对扩展事件是静默丢弃的，所以画完那张卡没人看，
        * 工具返回的落点照样印在转录里。
        *
-       * 端点与密钥闭在这两次外发里，两个插件包一个字节都不出网。**中止信号也闭在
+       * 端点与密钥闭在这三次外发里，三个插件包一个字节都不出网。**中止信号也闭在
        * 里面**：工具面拿不到它，不给就等于 Ctrl-C 之后那次外发还在跑。
        */
-      await imagePortsOf(workspace, run.signal),
+      await modelPortsOf(workspace, run.signal),
       /*
        * **插件的提示词标志**。它与那批插件的提示词目录同进同出，而目录已经在
        * `openWorkspace` 那一刻拼进 `promptDirs` 了——漏了这一行的现象不是"少一节

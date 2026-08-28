@@ -85,6 +85,8 @@ export interface AutoCompactionOptions {
   readonly model: string;
   /** 运行时实例标识，用于判定未闭合锁是"进行中"还是"孤儿"。 */
   readonly lifecycleId: string;
+  /** 与主模型请求相同的受众，用于计入当前运行可见的受限槽位。 */
+  readonly audience?: Readonly<Record<string, string>> | undefined;
   /** 上下文上限（token）。**只能由调用方给**，理由见 `pressure.ts`。 */
   readonly limitTokens: number;
   /** 触发比例，取值 (0, 1]。缺省 `DEFAULT_AUTO_COMPACT_THRESHOLD`。 */
@@ -263,7 +265,11 @@ export function attachAutoCompaction(options: AutoCompactionOptions): Disposer {
   return options.bus.use(AGENT_PRE_STEP, async (payload, next) => {
     try {
       const records = await options.log.records();
-      const history = deriveMessages(options.log.sessionId, records);
+      const history = deriveMessages(
+        options.log.sessionId,
+        records,
+        options.audience === undefined ? {} : { audience: options.audience },
+      );
       if (estimate(history.messages) < trigger) {
         return next();
       }
@@ -312,6 +318,7 @@ export function attachAutoCompaction(options: AutoCompactionOptions): Disposer {
         model: options.model,
         lifecycleId: options.lifecycleId,
         candidateSeq,
+        ...(options.audience === undefined ? {} : { audience: options.audience }),
         estimateTokens: (derived) => estimate(derived.messages),
         ...(options.telemetry === undefined ? {} : { telemetry: options.telemetry }),
         ...(options.signal === undefined ? {} : { signal: options.signal }),

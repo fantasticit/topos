@@ -33,11 +33,10 @@ export function PresentationCard(props: { view: Presentation }) {
   return (
     <ProcessShell
       /*
-       * **有块就展开。** 这类卡不带"正在跑 / 已完成"的语义（那是 agent 自己的过程才有
-       * 的东西），拿不到判据时收起来，用户看到的又是一行标题——那正好回到了这条路要
-       * 修的那个毛病：装了插件，屏幕上什么都没有。
+       * 缺省仍让有正文的插件直接展示；需要渐进披露的生产者可以显式要求初始收起。
+       * 展开控制继续由 `ProcessShell` 提供统一的按钮语义、键盘操作与焦点样式。
        */
-      defaultOpen={view.blocks.length > 0}
+      defaultOpen={view.initiallyExpanded ?? view.blocks.length > 0}
       expandable={view.blocks.length > 0}
       title={view.title}
       icon={<AgentIcon icon={view.icon} />}
@@ -103,7 +102,7 @@ function Block(props: { block: PresentationBlock }) {
  * 时，它和模型说的话在视觉上没有分界。markdown 那一档走 app 自己那份渲染器
  * （不开原始 HTML），与模型正文同一条路，不新增一个渲染入口。
  */
-function TextBlock(props: { text: string; format: 'markdown' | 'plain' }) {
+function TextBlock(props: { text: string; format: 'markdown' | 'plain' | 'prose' }) {
   if (props.format === 'markdown') {
     return (
       // 桌面壳整页禁选，这里是模型写出来的正文，得让用户抄得走。
@@ -115,6 +114,18 @@ function TextBlock(props: { text: string; format: 'markdown' | 'plain' }) {
         data-selectable
       >
         <MarkdownBody text={props.text} live={false} />
+      </div>
+    );
+  }
+  if (props.format === 'prose') {
+    return (
+      <div
+        className={processStyles.detailBody}
+        data-presentation-block="text"
+        data-process-detail="prose"
+        data-selectable
+      >
+        {props.text}
       </div>
     );
   }

@@ -160,6 +160,7 @@ describe('MCP 派生运行共享', () => {
      */
     const integration = mcpToolIntegration(runtime);
     const base = {
+      bashTool: false,
       modelName: 'test-model',
       deploymentMode: 'workspace-write',
       requiredEnforcement: 'full',

@@ -38,6 +38,7 @@ export function projectCompactionSummary(event: CompactionSummaryEvent): Project
     kind: 'replace',
     role: 'user',
     replacesThroughSeq: event.replacesThroughSeq,
+    ...(event.audience === undefined ? {} : { audience: event.audience }),
     content: [{ kind: 'text', text: event.summary }],
   };
 }

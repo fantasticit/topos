@@ -51,6 +51,8 @@ export interface ModelBindingSlot {
   /** 绑定表里的键。**由声明它的那一方拥有**，惯例是取该包的运行时命名空间。 */
   readonly key: string;
   readonly label: string;
+  /** 可选槽未绑定时能力仍正常启用，仅关闭对应增强。 */
+  readonly optional?: boolean | undefined;
   /** 这个模型会被拿去做什么。缺省即不多说一句。 */
   readonly hint?: string | undefined;
 }

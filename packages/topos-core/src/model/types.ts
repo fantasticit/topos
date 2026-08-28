@@ -382,6 +382,19 @@ export interface TransportContext {
   readonly attempt: number;
 }
 
+/** 不进入会话循环的单轮文本请求；仍必须经过同一份模型传输接缝。 */
+export interface AuxiliaryPromptRequest {
+  readonly model: string;
+  readonly prompt: string;
+  readonly temperature?: number | undefined;
+}
+
+/** 向量化请求；端点与凭据仍由具体 `ModelTransport` 持有。 */
+export interface EmbeddingTransportRequest {
+  readonly model: string;
+  readonly input: readonly string[];
+}
+
 /**
  * 端点的**原始**响应：每一项都可缺。缺什么由 `result.ts` 判定并报错，
  * 而不是在类型上假装它们一定在——那会把校验的必要性从代码里抹掉。
@@ -432,6 +445,16 @@ export interface ModelTransport {
     request: TransportRequest,
     context: TransportContext,
   ) => Promise<ModelCallResponse>;
+  /** 可选辅助能力：同一传输实现上的单轮文本补全。 */
+  readonly completePrompt?: (
+    request: AuxiliaryPromptRequest,
+    context: TransportContext,
+  ) => Promise<string>;
+  /** 可选辅助能力：同一传输实现上的向量化。 */
+  readonly embed?: (
+    request: EmbeddingTransportRequest,
+    context: TransportContext,
+  ) => Promise<readonly (readonly number[])[]>;
 }
 
 /** 宿主可见事件的出口。用协议层已有的事件词汇，不另造一套。 */

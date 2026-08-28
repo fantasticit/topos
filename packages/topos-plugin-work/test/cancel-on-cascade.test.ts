@@ -129,8 +129,7 @@ describe('级联收尾把在跑的东西掐掉', () => {
   /**
    * **只认 `cascaded`，不认 `changed`。**
    *
-   * 用户手动把一个作业项标成 `cancelled` 时，掐进程是 `work_update` 那条路自己的事；
-   * 本层看不见调用者的意图。把 `changed` 当判据的话，这条会红。
+   * 尚未启动的项被取消时没有执行体可掐；把全部 `changed` 当判据的话，这条会红。
    */
   it('调用方自己显式改的那一条不算级联，不由本层去掐', async () => {
     const { store, cancelled } = await makeStore();
@@ -144,6 +143,25 @@ describe('级联收尾把在跑的东西掐掉', () => {
     await store.apply([{ kind: 'update', id: 'j1', status: 'cancelled' }]);
 
     expect(cancelled).toEqual([]);
+  });
+
+  it('已经在运行的项被显式取消时，正常更新路径会通知它自己的执行体', async () => {
+    const { store, cancelled } = await makeStore();
+    await store.apply([
+      {
+        kind: 'create',
+        item: itemOf('running', {
+          assignee: { kind: 'extension', extKind: EXT_KIND, params: {} },
+        }),
+      },
+    ]);
+    await store.apply([{ kind: 'update', id: 'running', status: 'in_progress' }]);
+
+    await store.apply([
+      { kind: 'update', id: 'running', status: 'cancelled', terminalReason: '用户取消' },
+    ]);
+
+    expect(cancelled).toEqual([['running', '用户取消']]);
   });
 
   /**

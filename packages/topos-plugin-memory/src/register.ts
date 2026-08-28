@@ -1,5 +1,5 @@
 /**
- * 记忆插件**往运行时里挂东西的那一处**：投影规则 + 每步注入拦截器。
+ * 记忆插件**往运行时里挂东西的那一处**：快照投影规则 + 每轮召回拦截器。
  *
  * ## 为什么是 import 副作用，而不是一个 `install()`
  *
@@ -21,27 +21,39 @@
  */
 import {
   RUN_INTERCEPTOR_ORDERS,
+  registerExtensionReplayPayload,
   registerModelVisibleEvent,
   registerRunInterceptor,
   type RunInterceptorContext,
 } from '@topos/core/extension';
 import type { Disposer, Tool, ToolExtension } from '@topos/core';
 
-import { MEMORY_INJECTED_EVENT, projectMemoryInjected } from './events.js';
+import { memoryContextReplayPayload } from './display.js';
+import { MEMORY_CONTEXT_EVENT, projectMemoryContext, type MemoryContextEvent } from './events.js';
 import {
-  MEMORY_INJECT_FAILED_CODE,
-  attachMemoryInjection,
-  createMemoryStoreFor,
+  attachMemoryContext,
+  createMemoryRepositoryFor,
   memoryConfigOf,
   type MemoryConfig,
 } from './runtime.js';
-import { createMemoryTools } from './tools.js';
+import { MEMORY_TOOL_PROPOSAL_VERSION, createMemoryRepositoryTools } from './repository-tools.js';
+import { createMemoryProposalRepository, type MemoryProposalSource } from './proposals.js';
+import { attachMemoryOrganizer } from './organizer.js';
 
 /** 本包的 id。提示词目录的来源标识与它一致，`order` 越界时错误信息里印的就是它。 */
 export const MEMORY_PLUGIN_ID = '@topos/plugin-memory';
 
+function repositoryFor(run: RunInterceptorContext['run'], memory: MemoryConfig) {
+  return (
+    memory.repository ??
+    createMemoryRepositoryFor(run, {
+      ...(memory.coordinator === undefined ? {} : { coordinator: memory.coordinator }),
+    })
+  );
+}
+
 /**
- * 记忆的每步注入。挂在**请求前**拦截点上，与工作项视图同一处，主循环一行不改。
+ * 记忆的每轮召回。挂在**请求前**拦截点上，与工作项视图同一处，主循环一行不改。
  *
  * **`inject: false` 只关注入、不关工具面**：那时模型仍写得进查得到，只是不会有
  * 东西被主动塞进上下文。两件事分开，是因为"别自动往上下文里塞"与"别用记忆"
@@ -52,24 +64,41 @@ function attachMemoryInject({ run, config }: RunInterceptorContext): Disposer | 
   if (memory === undefined || memory.inject === false) {
     return undefined;
   }
-  return attachMemoryInjection({
+  return attachMemoryContext({
     run,
-    store: memory.store ?? createMemoryStoreFor(run),
-    ...(memory.injectLimit === undefined ? {} : { limit: memory.injectLimit }),
-    onNotice: (notice) => {
-      config.events?.({ type: 'notice', level: 'warn', ...notice });
-    },
-    /*
-     * **同一个出口，两种事件**：失败走 `notice`，注成了走那张卡（`display.ts`）。
-     * 出口只有 `config.events` 这一份——组合根没给即两样都没有，而那是命令行今天
-     * 的常态：注入照做，只是没人看。
-     */
+    repository: repositoryFor(run, memory),
+    ...(memory.budgetTokens === undefined ? {} : { budgetTokens: memory.budgetTokens }),
+    ...(memory.contextWindowTokens === undefined
+      ? {}
+      : { contextWindowTokens: memory.contextWindowTokens }),
+    ...(memory.embedding === undefined ? {} : { embedding: memory.embedding }),
+    ...(memory.embeddingCache === undefined ? {} : { embeddingCache: memory.embeddingCache }),
+    ...(memory.embeddingTimeoutMs === undefined
+      ? {}
+      : { embeddingTimeoutMs: memory.embeddingTimeoutMs }),
+    onNotice: (notice) => config.events?.({ type: 'notice', level: 'warn', ...notice }),
     ...(config.events === undefined ? {} : { emit: config.events }),
   });
 }
 
+function attachOrganizer({ run, config }: RunInterceptorContext): Disposer | undefined {
+  const memory = memoryConfigOf(config);
+  if (memory?.proposalScheduler === undefined) {
+    return undefined;
+  }
+  return attachMemoryOrganizer({
+    run,
+    repository: repositoryFor(run, memory),
+    scheduler: memory.proposalScheduler,
+    onNotice: (notice) => config.events?.({ type: 'notice', level: 'warn', ...notice }),
+  });
+}
+
 const disposers: Disposer[] = [
-  registerModelVisibleEvent(MEMORY_INJECTED_EVENT, projectMemoryInjected),
+  registerModelVisibleEvent<MemoryContextEvent>(MEMORY_CONTEXT_EVENT, projectMemoryContext),
+  registerExtensionReplayPayload(MEMORY_CONTEXT_EVENT, (event) =>
+    memoryContextReplayPayload((event as MemoryContextEvent).payload),
+  ),
   registerRunInterceptor({
     id: 'memory-injection',
     /*
@@ -79,6 +108,11 @@ const disposers: Disposer[] = [
      */
     order: RUN_INTERCEPTOR_ORDERS['memory-injection'],
     attach: attachMemoryInject,
+  }),
+  registerRunInterceptor({
+    id: 'memory-organizer',
+    order: RUN_INTERCEPTOR_ORDERS['memory-organizer'],
+    attach: attachOrganizer,
   }),
 ];
 
@@ -90,10 +124,11 @@ export function uninstallMemory(): void {
 }
 
 /**
- * 记忆三件套（写 / 查 / 删）的工具贡献。
+ * 记忆工具（写 / 查 / 更新 / 删）的贡献。
  *
- * **走 `toolExtensions` 而不是 `extraTools`**：它要与每步注入**共用同一份存储**
- * （`createMemoryStoreFor` 按会话缓存），而那份存储只有拿到 `RunContext` 才建得出来。
+ * **走 `toolExtensions` 而不是 `extraTools`**：它要与自动召回**共用同一份仓储**
+ * （`createMemoryRepositoryFor` 按会话与运行分桶），而那份仓储只有拿到 `RunContext`
+ * 才建得出来。
  * 入参给一份配置而不是去读 `extensions`：工具贡献是组合根**当场造的闭包**，
  * 配置直接闭进去比绕一圈口袋更直接（拦截器没有这条路，见 `ToolSuiteConfig.extensions`）。
  *
@@ -101,8 +136,41 @@ export function uninstallMemory(): void {
  * 但不会有东西被主动塞进上下文——适合"记忆由用户维护、模型按需查"的部署。
  */
 export function memoryToolExtension(memory: MemoryConfig = {}): ToolExtension {
-  return ({ run }): readonly Tool[] =>
-    createMemoryTools({ store: memory.store ?? createMemoryStoreFor(run) });
+  return ({ run }): readonly Tool[] => {
+    const repository = repositoryFor(run, memory);
+    const proposals = createMemoryProposalRepository({
+      docs: run.session.workspace.process.docs,
+      repository,
+      dir: `${run.session.workspace.scope.paths.memory}/proposals`,
+      ...(memory.coordinator === undefined ? {} : { coordinator: memory.coordinator }),
+    });
+    return createMemoryRepositoryTools({
+      repository,
+      proposals,
+      proposalSource: () => proposalSourceOf(run),
+    });
+  };
 }
 
-export { MEMORY_INJECT_FAILED_CODE };
+async function proposalSourceOf(run: RunInterceptorContext['run']): Promise<MemoryProposalSource> {
+  const records = await run.session.log.records();
+  let fromSeq: number | undefined;
+  for (let index = records.length - 1; index >= 0; index -= 1) {
+    const record = records[index];
+    if (record?.value.type === 'user.message') {
+      fromSeq = record.seq;
+      break;
+    }
+  }
+  const toSeq = records.at(-1)?.seq;
+  if (fromSeq === undefined || toSeq === undefined || toSeq < fromSeq) {
+    throw new Error('当前轮次缺少可审计的用户消息区间，不能创建记忆候选。');
+  }
+  return {
+    sessionId: run.session.log.sessionId,
+    runId: run.runId,
+    fromSeq,
+    toSeq,
+    promptVersion: MEMORY_TOOL_PROPOSAL_VERSION,
+  };
+}

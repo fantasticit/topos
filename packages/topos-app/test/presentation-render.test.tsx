@@ -1,4 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AgentIcon } from '@/AgentIcon.js';
@@ -89,6 +90,29 @@ describe('通用渲染器', () => {
       <PresentationCard view={viewOf({ title: '扫描', tone: 'chartreuse' })} />,
     );
     expect(container.querySelector('[data-row="view"]')?.getAttribute('data-tone')).toBe('slate');
+  });
+
+  it('调用方可让有正文的记录默认收起，用户操作后再显示普通正文', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <PresentationCard
+        view={viewOf({
+          title: '上下文记录',
+          initiallyExpanded: false,
+          blocks: [{ kind: 'text', text: '供用户阅读的正文', format: 'prose' }],
+        })}
+      />,
+    );
+    const toggle = container.querySelector<HTMLButtonElement>('[data-process-toggle]');
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(container.querySelectorAll('[data-presentation-block]')).toHaveLength(0);
+    if (toggle === null) {
+      throw new Error('有正文的记录必须提供折叠按钮');
+    }
+    await user.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(container.querySelectorAll('[data-process-detail="prose"]')).toHaveLength(1);
   });
 });
 

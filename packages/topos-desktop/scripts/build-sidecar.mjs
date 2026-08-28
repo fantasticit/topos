@@ -23,7 +23,7 @@
  *   package.json  bin/  dist/          <- @topos/host 原样
  *   node_modules/@topos/core/          <- 含 prompts/ 与 assets/，层级不动
  *   node_modules/@topos/doctor/        <- 环境自检（裸包名 + /node 两个子路径）
- *   node_modules/openai/               <- core 的唯一硬依赖（peer 全可选）
+ *   node_modules/@topos/core/node_modules/openai/ <- 跟随真实消费包的外部硬依赖
  * ```
  *
  * ## Node 二进制就是那个 externalBin
@@ -39,6 +39,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { stagePackageTree } from './stage-package-tree.mjs';
+import { stageExternalRuntimeDependencies } from './stage-runtime-dependencies.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const desktopRoot = path.resolve(here, '..');
@@ -83,30 +84,8 @@ async function exists(target) {
 }
 
 /**
- * `openai` 的**真实**落点。
- *
- * 不能照着 `packages/topos-core/node_modules/openai` 直接拷：pnpm 那里是一条
- * 指向虚拟仓库的符号链接，连同它的 `.pnpm/` 路径一起拷过去，装到别的机器上
- * 就是一条断链。从 core 的位置解析，拿到的是可以整棵复制的真目录。
- */
-export function openaiDir() {
-  const fromCore = createRequire(
-    pathToFileURL(path.join(repoRoot, 'packages', 'topos-core', 'dist', 'index.js')),
-  );
-  /*
-   * 解析入口再回溯到包根。**不能直接 resolve `openai/package.json`**：
-   * 它不在这个包的 `exports` 里，Node 会以 `ERR_PACKAGE_PATH_NOT_EXPORTED` 拒绝。
-   */
-  const entry = fromCore.resolve('openai');
-  const root = entry.split(`${path.sep}openai${path.sep}`)[0];
-  if (root === undefined || root === entry) {
-    throw new Error(`从 ${entry} 回溯不出 openai 的包根`);
-  }
-  return path.join(root, 'openai');
-}
-
-/**
- * 从**指定位置**解析一个包的真实包根，理由与 {@link openaiDir} 一字不差。
+ * 从**指定位置**解析一个可选包的真实包根。硬依赖由
+ * `stage-runtime-dependencies.mjs` 统一递归铺设；这里仅处理目标平台相关的可选原生链。
  * 解析不到返回 `undefined`——可选依赖装不上是允许的形态。
  *
  * **`from` 必须是真正依赖它的那个包**，不能一律从 core 出发。pnpm 的布局是严格的：
@@ -338,12 +317,12 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
       }
     }
   }
-  await copy(openaiDir(), path.join('node_modules', 'openai'));
   await stagePackageTree({
     name: '@modelcontextprotocol/client',
     from: path.join(repoRoot, 'packages', 'topos-plugin-mcp', 'dist', 'index.js'),
     copy,
   });
+  await stageExternalRuntimeDependencies({ copy, repoRoot, packages: SIDECAR_PACKAGES });
   await stageWindowsLauncher(copy, triple);
   return target;
 }

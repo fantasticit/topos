@@ -124,9 +124,9 @@ describe('两个开关在界面上分得开', () => {
     expect(state.models?.length).toBe(1);
   });
 
-  /** 别的块没有这两个字段——它们是为「要一个模型」的块准备的，不是给每一行加噪音。 */
-  it('别的块既不带模型槽也不带那句话', () => {
-    const state = stateOf({ env: {}, disabled: new Set() }, 'memory');
+  /** 不需要模型的块没有这两个字段——它们不是给每一行增加的信息。 */
+  it('不需要模型的块既不带模型槽也不带那句话', () => {
+    const state = stateOf({ env: {}, disabled: new Set() }, 'artifact');
 
     expect(state.needsConfig).toBeUndefined();
     expect(state.models).toBeUndefined();

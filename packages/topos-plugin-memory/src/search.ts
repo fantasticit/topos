@@ -6,7 +6,7 @@
  * 他能不能看懂"为什么是它"。一个只吐分数的黑箱把这条路堵死。
  *
  * 整个模块是**纯函数**：吃一份记录快照与一个查询，吐排序结果。不碰盘、不碰时钟、
- * 不改入参。存储（jsonl 读写）是 `store.ts` 的事，两者刻意不互相认识。
+ * 不改入参。权威存储由 `MemoryRepository` 负责，两者刻意不互相认识。
  *
  * ## 三个设计选择与它们的代价
  *
@@ -133,7 +133,7 @@ function passesFilters(record: MemoryRecord, query: MemoryQuery): boolean {
   }
   // **与**关系：要求标签就是在要求收窄。任缺其一即淘汰——若改成"任一命中"，
   // 多标签查询会比单标签返回更多，与调用方的意图正好相反。
-  const own = new Set((record.tags ?? []).map(normalizeTag));
+  const own = new Set(record.tags.map(normalizeTag));
   return query.tags.every((tag) => own.has(normalizeTag(tag)));
 }
 
@@ -154,7 +154,7 @@ interface IndexedDoc {
 function indexRecord(record: MemoryRecord): IndexedDoc {
   const terms = [
     ...tokenizeMemoryText(record.text),
-    ...(record.tags ?? []).flatMap((tag) => tokenizeMemoryText(tag)),
+    ...record.tags.flatMap((tag) => tokenizeMemoryText(tag)),
   ];
   const frequencies = new Map<string, number>();
   for (const term of terms) {
@@ -193,7 +193,7 @@ function compareHits(a: MemoryHit, b: MemoryHit): number {
   if (a.score !== b.score) {
     return b.score - a.score;
   }
-  const at = (b.record.at ?? 0) - (a.record.at ?? 0);
+  const at = b.record.updatedAt - a.record.updatedAt;
   if (at !== 0) {
     return at;
   }
@@ -226,12 +226,12 @@ function scoreDoc(
 }
 
 /**
- * 检索记忆。纯函数：`records` 是调用方给的快照（通常来自 `MemoryStore.list`），
+ * 检索记忆。纯函数：`records` 是调用方给的权威仓储快照，
  * 本函数不读盘、不缓存、不改入参。
  *
  * 空查询与空库都返回空集而非抛错——"还没有记忆"是正常状态。空查询也**不会**
  * 退化成"按标签列出全部"：没有查询词就没有相关性可言，把任意记录注进提示词
- * 比什么都不返回更糟；要列全部是 `MemoryStore.list` 的职责。
+ * 比什么都不返回更糟；要列全部是 `MemoryRepository.list` 的职责。
  */
 export function searchMemory(
   records: readonly MemoryRecord[],

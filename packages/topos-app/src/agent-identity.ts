@@ -214,8 +214,9 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   expert_create: { tone: 'teal', icon: 'bot' },
   memory_write: { tone: 'teal', icon: 'database' },
   memory_search: { tone: 'teal', icon: 'database' },
+  memory_update: { tone: 'teal', icon: 'square-pen' },
   /*
-   * 与另外两件同一档色（都是记忆那一摊），但**图标换成 `eraser`**：它是三件里唯一
+   * 与另外三件同一档色（都是记忆那一摊），但**图标换成 `eraser`**：它是四件里唯一
    * 会让盘上少一行的，而且删掉的东西没有第二份。同形同色会让它在一屏过程里混进
    * 「又记了一条」的队列——那正是最不该看漏的一条。
    */

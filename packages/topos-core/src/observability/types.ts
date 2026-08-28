@@ -431,6 +431,7 @@ export type ReplayEntry =
       readonly kind: 'compaction-summary';
       readonly text: string;
       readonly replacesThroughSeq: number;
+      readonly audience?: Readonly<Record<string, string>>;
     })
   | (ReplayEntryBase & {
       readonly kind: 'compaction-lock';
@@ -445,6 +446,7 @@ export type ReplayEntry =
        * ——那件事本身要看得见，否则"为什么少压了两条"在事后是答不出来的。
        */
       readonly candidateSeq?: number;
+      readonly audience?: Readonly<Record<string, string>>;
       /** `finished`：完成 / 失败 / 孤儿锁被回收。 */
       readonly outcome?: 'completed' | 'failed' | 'abandoned';
       /** `finished` 且非 `completed` 时的原因原文。 */
@@ -486,6 +488,8 @@ export type ReplayEntry =
        * 摊开来只会把一份别人的私有结构原样印在这一页上。
        */
       readonly extType?: string;
+      /** 扩展显式登记的最小化展示载荷；未登记时缺席，绝不默认复制私有事件正文。 */
+      readonly extensionPayload?: Readonly<Record<string, unknown>> | undefined;
     });
 
 /**

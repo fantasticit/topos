@@ -1,26 +1,12 @@
 /**
- * `@topos/plugin-memory` —— 分级记忆：**四级作用域，零依赖**。
- *
- * 它此前是 `@topos/core` 的 `src/memory/` + `src/tools/memory-tools.ts` +
- * `src/composition/memory.ts` + `prompts/25-memory.md`，一共五处。外置之后 core 那边
- * 留下的只有**词汇表**：`MemoryInjectedEvent` 与 `MEMORY_SCOPES` 已经冻进 v1、
- * 已经写进历史会话日志，搬走它们等于改一次线上契约（协调裁决二）。
- * **一条实现、一条投影规则、一个装配标志都没留下**——`prompt-flags.ts` 里那一行、
- * `composition/tools.ts` 里那段装配、`composition/interceptors.ts` 里那个 `attach`，
- * 全都跟着走了。
- *
- * ## 两个模块各守一件事
- *
- * `store.ts` 管"存得进读得出、边界拦得住"（走 `DocStore`——只有可变的具名小文档才能
- * 让用户拿文本编辑器直接改，而那是 spec 的验收点），`search.ts` 是**纯函数**的
- * BM25/关键词检索（可解释：每条命中说得出为什么命中）。
+ * `@topos/plugin-memory` —— 四级作用域、结构化修订、可审计上下文快照。
  *
  * **长期记忆只由显式写入产生**：不做「每轮自动提取事实」——那是成本黑洞，
  * 写进去的内容不可预测、不可审计，错了会污染此后所有会话。
  *
  * ## 引它就等于装上了
  *
- * 投影规则与每步注入拦截器在 `register.ts` 里**以 import 副作用注册**（理由写在那边）。
+ * 投影规则与每轮召回拦截器在 `register.ts` 里**以 import 副作用注册**（理由写在那边）。
  * 组合根还要做三件事，缺一件的后果都不报错：
  *
  *  1. `extensions: { [MEMORY_CONFIG_KEY]: {} }` —— 不给即整块不装；
@@ -37,31 +23,94 @@ import type { SectionOrigin } from '@topos/core';
 import './register.js';
 import { MEMORY_PLUGIN_ID } from './register.js';
 
+export { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
+
 export {
   MEMORY_ERROR_CODES,
   MEMORY_NAMESPACE,
+  MEMORY_RECALL_POLICIES,
   MEMORY_SCOPES,
   MemoryError,
   PERSISTENT_MEMORY_SCOPES,
   type MemoryErrorCode,
   type MemoryHit,
+  type MemoryHistoryScan,
   type MemoryQuery,
   type MemoryRecord,
+  type MemoryRemoveMetadata,
+  type MemoryRepository,
+  type MemoryRevision,
+  type MemoryRecallPolicy,
+  type MemorySource,
   type MemoryScope,
   type MemorySearchResult,
-  type MemoryStore,
+  type PersistentMemoryScope,
 } from './types.js';
 
 export {
-  DEFAULT_MEMORY_FILE,
-  MEMORY_STORE_SCOPES,
-  createMemoryStore,
-  type EphemeralMemoryScope,
-  type FourScopeMemoryStore,
-  type MemoryDocStore,
-  type MemoryStoreOptions,
-  type ScopedMemoryRecord,
-} from './store.js';
+  MEMORY_MANIFEST,
+  createMemoryRepository,
+  type MemoryMutationCoordinator,
+  type MemoryRepositoryDocStore,
+  type MemoryRepositoryOptions,
+} from './repository.js';
+
+export { MAX_MEMORY_ID_BYTES } from './storage-key.js';
+export { MAX_MEMORY_PROPOSAL_ID_BYTES } from './proposal-validation.js';
+
+export {
+  MEMORY_TOOL_PROPOSAL_VERSION,
+  MEMORY_TOOL_NAMES,
+  createMemoryRepositoryTools,
+  type MemoryRepositoryToolsOptions,
+} from './repository-tools.js';
+
+export {
+  createEmbeddingVectorCache,
+  memoryContextBudget,
+  recallMemories,
+  reciprocalRankFusion,
+  type EmbeddingProvider,
+  type EmbeddingVectorCache,
+  type MemoryRecallCandidate,
+  type MemoryRecallResult,
+  type RecallMemoriesOptions,
+  type ReciprocalRank,
+} from './recall.js';
+
+export {
+  MEMORY_PROPOSAL_OPERATIONS,
+  MEMORY_PROPOSAL_STATUSES,
+  createMemoryProposalRepository,
+  type MemoryProposal,
+  type MemoryProposalInput,
+  type MemoryProposalOperation,
+  type MemoryProposalRepository,
+  type MemoryProposalRepositoryOptions,
+  type MemoryProposalProblem,
+  type MemoryProposalScan,
+  type MemoryProposalSource,
+  type MemoryProposalStatus,
+  type MemoryProposalSuggestion,
+  type MemoryProposalTarget,
+} from './proposals.js';
+
+export {
+  MEMORY_ORGANIZER_PROMPT_VERSION,
+  MEMORY_PROPOSAL_ASSIGNEE_KIND,
+  attachMemoryOrganizer,
+  type AttachMemoryOrganizerOptions,
+  type MemoryOrganizer,
+  type MemoryOrganizerInput,
+  type MemoryProposalScheduler,
+} from './organizer.js';
+
+export {
+  createMemoryOrganizer,
+  MEMORY_ORGANIZER_ASSETS_DIR,
+  MEMORY_ORGANIZER_PROMPT_FILE,
+  type MemoryOrganizerModelOptions,
+} from './organizer-model.js';
 
 export {
   BM25_B,
@@ -71,52 +120,32 @@ export {
   tokenizeMemoryText,
 } from './search.js';
 
-export { MEMORY_INJECTED_EVENT, memoryInjectedEvent, projectMemoryInjected } from './events.js';
-
-/**
- * 注入进上下文的那几条记忆在转录里的那条**扩展事件**（`topos-plugin-surface` D1 的 L0）。
- *
- * 与上面那条 `memory.injected` 是同一件事的两侧：那条是**会话事件**（持久事实、进
- * 模型历史、有投影规则），这条是**agent 事件**（跑完就散、只给人看）。转出线上类型
- * 是为了让宿主与用例断言得到它——「模型这一步多读到了什么」此前只有诊断面里的回放
- * 答得出来。
- */
 export {
-  MEMORY_INJECTED_DISPLAY_EVENT,
-  MEMORY_INJECTED_DISPLAY_TYPE,
-  memoryInjectionDisplayEvent,
-  memoryInjectionDisplayOf,
+  MEMORY_CONTEXT_EVENT,
+  MEMORY_CONTEXT_SLOT,
+  MEMORY_RECALL_REASONS,
+  memoryContextEvent,
+  projectMemoryContext,
+  type MemoryContextBudget,
+  type MemoryContextEvent,
+  type MemoryContextPayload,
+  type MemoryContextRecordRef,
+  type MemoryRecallReason,
+} from './events.js';
+
+export {
+  MEMORY_CONTEXT_DISPLAY_EVENT,
+  MEMORY_CONTEXT_DISPLAY_TYPE,
+  memoryContextDisplayEvent,
+  memoryContextReplayPayload,
 } from './display.js';
 
 export {
-  MEMORY_INJECTION_SCOPES,
-  injectMemories,
-  memoryInjectionHeader,
-  memoryLineOf,
-  renderMemoryInjection,
-  visibleMemoryLines,
-  type InjectMemoriesOptions,
-  type MemoryInjectionPort,
-  type MemoryInjectionResult,
-  type MemoryInjectionSkipReason,
-  type MemoryReadPort,
-} from './inject.js';
-
-export {
-  MEMORY_SEARCH_MORE_NOTE,
-  MEMORY_TOOL_NAMES,
-  createMemoryTools,
-  type MemoryToolName,
-  type MemoryToolStore,
-  type MemoryToolsOptions,
-} from './tools.js';
-
-export {
   MEMORY_CONFIG_KEY,
-  MEMORY_INJECT_FAILED_CODE,
   MEMORY_PROMPT_FLAG,
-  attachMemoryInjection,
-  createMemoryStoreFor,
+  attachMemoryContext,
+  createMemoryRepositoryFor,
+  type AttachMemoryContextOptions,
   memoryConfigOf,
   type MemoryConfig,
 } from './runtime.js';

@@ -92,13 +92,13 @@ export {
   type ModelProfileDoc,
 } from './model-profiles.js';
 /**
- * **两次外发**（拿绑定查出来的那份凭据真的发一次）。
+ * **四次外发**（拿绑定查出来的那份凭据真的发一次）。
  *
  * 与它上面那份词汇表放在一起，理由是同一条：模型档案「三端共读同一份」，而两个组合根
  * 都要拿这份凭据把图发出去 / 取回来。写成两份的下场是同一件事两份实现然后漂移，
  * 且漂移只在某个端点的具体回包上现形。能力本身（工具、装不装的判据）住在
- * `@topos/plugin-image-understanding` 与 `@topos/plugin-image-generation`，
- * 那两个包一个字节都不出网——core 交出去的就是它们要的那样东西。
+ * `@topos/plugin-image-understanding`、`@topos/plugin-image-generation` 与使用辅助模型的
+ * 能力包都只接收端口，一个字节都不出网——core 交出去的就是它们要的那样东西。
  */
 export {
   createImageDescriber,
@@ -113,6 +113,15 @@ export {
   type ImageGenerateCall,
   type ImageGenTransport,
 } from './image-gen-port.js';
+export {
+  createEmbeddingProvider,
+  createPromptCompletion,
+  embeddingProviderFor,
+  promptCompletionFor,
+  type AuxiliaryModelTransportFactory,
+  type AuxiliaryModelPortOptions,
+  type EmbeddingCallPort,
+} from './auxiliary-model-port.js';
 export {
   EMPTY_SYSTEM_CONFIG,
   LEGACY_MODEL_BINDINGS,

@@ -25,6 +25,7 @@ const SAMPLE: CompactionSummaryEvent = {
   type: 'compaction.summary',
   summary: `${COMPACTION_SUMMARY_PREFIX}前面聊了构建与超时。`,
   replacesThroughSeq: 12,
+  audience: { runId: 'run-a' },
 };
 
 describe('压缩摘要的投影规则', () => {
@@ -61,6 +62,9 @@ describe('压缩摘要的投影规则', () => {
 
     expect(projection.kind).toBe('replace');
     expect(projection.kind === 'replace' ? projection.replacesThroughSeq : -1).toBe(12);
+    expect(projection.kind === 'replace' ? projection.audience : undefined).toEqual({
+      runId: 'run-a',
+    });
   });
 
   it('纯函数：同一个事件投两次逐字相同', () => {

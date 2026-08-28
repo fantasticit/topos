@@ -205,6 +205,7 @@ describe('会话事件的登记表', () => {
         candidateSeq: 10,
         throughSeq: 12,
         instruction: `用 ${FAKE_CREDENTIAL} 总结`,
+        audience: { runId: 'run-a' },
       },
       redactor,
     );
@@ -220,6 +221,7 @@ describe('会话事件的登记表', () => {
     );
 
     expect(started.value?.event['instruction']).not.toContain(FAKE_CREDENTIAL);
+    expect(String(started.value?.event['audience'])).toContain('run-a');
     expect(finished.value?.event).toMatchObject({
       type: 'compaction.finished',
       compactionId: 'cmp-1',

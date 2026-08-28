@@ -25,6 +25,7 @@
  */
 import type { SessionEvent, WorkInjectedEvent } from '@topos/core';
 import type { StoredRecord } from '@topos/core';
+import { maskBoundaryOf } from '@topos/core/extension';
 
 import type { BlockReason, WorkAssignee, WorkId, WorkItem, WorkStatus, WorkView } from './types.js';
 
@@ -372,13 +373,9 @@ export interface WorkInjectionPort {
  */
 export function lastVisibleWorkInjection(
   records: readonly StoredRecord<SessionEvent>[],
+  audience?: Readonly<Record<string, string>>,
 ): string | undefined {
-  let boundary = 0;
-  for (const record of records) {
-    if (record.value.type === 'compaction.summary') {
-      boundary = Math.max(boundary, record.value.replacesThroughSeq);
-    }
-  }
+  const boundary = maskBoundaryOf(records, audience);
   let last: string | undefined;
   for (const record of records) {
     if (record.value.type === 'work.injected' && record.seq > boundary) {
@@ -392,6 +389,8 @@ export interface InjectWorkViewOptions {
   readonly log: WorkInjectionPort;
   readonly items: readonly WorkItem[];
   readonly focusId?: WorkId | undefined;
+  /** 当前请求受众；用于忽略其他运行的受限压缩边界。 */
+  readonly audience?: Readonly<Record<string, string>> | undefined;
   /** 事件时间戳。由调用方给——本模块不读时钟，纯函数性质才守得住。 */
   readonly at?: number | undefined;
 }
@@ -423,7 +422,7 @@ export async function injectWorkView(options: InjectWorkViewOptions): Promise<Wo
     return { injected: false, view, skipped: 'empty' };
   }
 
-  const previous = lastVisibleWorkInjection(await options.log.records());
+  const previous = lastVisibleWorkInjection(await options.log.records(), options.audience);
   if (previous === view.text) {
     return { injected: false, view, skipped: 'unchanged' };
   }

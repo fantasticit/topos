@@ -1,9 +1,9 @@
 /**
- * 挂在**会话**这一层的两个池子：在飞成员名册与长驻进程注册表。
+ * 由宿主持有的长生命周期执行资源：在飞成员名册、长驻进程与记忆候选整理控制器。
  *
  * ## 为什么它们住在同一个文件里
  *
- * 不是为了省一个文件。**这两样是同一条骨架规矩的两个实例**（「生命周期挂在作用域上，
+ * 不是为了省一个文件。前两样是同一条骨架规矩的两个实例（「生命周期挂在作用域上，
  * 引用只许向上」），而它们之间那条**不对称**是一个必须写在一处、否则必然被写错的
  * 设计决定：
  *
@@ -15,7 +15,7 @@
  * 成员执行的是**这次任务**的一部分，「这件事别干了」当然连它一起停；长驻进程的全部
  * 意义就是**活过这一轮**，按停时一并收走，用户每按一次停就顺手关掉自己的开发服务器，
  * 而屏幕上没有任何一处说得出为什么。两个池子分居两处时，下一个人补收场路径只会照着
- * 邻居抄一遍。
+ * 邻居抄一遍。记忆候选控制器挂在宿主而不是运行上，则是为了让下一轮能取消上一轮留下的整理。
  *
  * ## 长驻进程的**按会话**索引的池子
  *
@@ -43,6 +43,11 @@
 import { createBackgroundProcesses, type BackgroundProcesses } from '@topos/core';
 import { createMemberRegistryPool, type MemberRegistryPool } from '@topos/plugin-team';
 
+import {
+  createMemoryProposalExecutionPool,
+  type MemoryProposalExecutionPool,
+} from './memory-work.js';
+
 export type { MemberRegistryPool };
 
 export interface BackgroundPool {
@@ -57,6 +62,8 @@ export interface BackgroundPool {
 export interface SessionPools {
   readonly members: MemberRegistryPool;
   readonly background: BackgroundPool;
+  readonly memoryProposals: MemoryProposalExecutionPool;
+  close(): void;
 }
 
 /**
@@ -69,6 +76,8 @@ export function dropSessionPools(pools: SessionPools, sessionId: string, reason:
 }
 
 export function createSessionPools(): SessionPools {
+  const background = createBackgroundPool();
+  const memoryProposals = createMemoryProposalExecutionPool();
   return Object.freeze({
     members: createMemberRegistryPool({
       /*
@@ -85,7 +94,12 @@ export function createSessionPools(): SessionPools {
         );
       },
     }),
-    background: createBackgroundPool(),
+    background,
+    memoryProposals,
+    close: () => {
+      background.dropAll();
+      memoryProposals.cancelAll(new Error('宿主已停止。'));
+    },
   });
 }
 

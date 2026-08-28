@@ -36,7 +36,14 @@ import {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
   imageUnderstandingToolExtension,
 } from '@topos/plugin-image-understanding';
-import { MEMORY_CONFIG_KEY, MEMORY_PROMPT_FLAG, memoryToolExtension } from '@topos/plugin-memory';
+import {
+  MEMORY_CONFIG_KEY,
+  MEMORY_PROMPT_FLAG,
+  memoryToolExtension,
+  type EmbeddingProvider,
+  type MemoryConfig,
+} from '@topos/plugin-memory';
+import { createFileMemoryMutationCoordinator } from '@topos/plugin-memory/node';
 import {
   SKILL_CONFIG_KEY,
   skillPromptFlags,
@@ -77,6 +84,7 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
 import type { ExpertSuite } from './expert-team.js';
+import { memoryEmbeddingConfigFor } from './memory-embedding-cache.js';
 
 /**
  * **这台宿主给产物那一块的配置，只此一份。**
@@ -90,10 +98,23 @@ import type { ExpertSuite } from './expert-team.js';
  */
 export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
 
-/** 图像那两块各自的外发。哪一块没被指派模型档案，哪一块就是 `undefined`、整块不装。 */
-export interface ImagePorts {
+/** 三个可选模型端口；每一项都只在对应能力已绑定模型档案时存在。 */
+export interface CapabilityModelPorts {
   readonly describe: ((input: ImageDescribeCall) => Promise<string>) | undefined;
   readonly generate: ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  readonly embedding?: EmbeddingProvider | undefined;
+}
+
+function memoryConfigOf(
+  workspace: WorkspaceContext,
+  contextWindow: number | undefined,
+  embedding: EmbeddingProvider | undefined,
+): MemoryConfig {
+  return {
+    coordinator: createFileMemoryMutationCoordinator({ root: workspace.process.home }),
+    ...(contextWindow === undefined ? {} : { contextWindowTokens: contextWindow }),
+    ...memoryEmbeddingConfigFor(workspace, embedding),
+  };
 }
 
 /**
@@ -149,17 +170,17 @@ export function pluginWiringOf(
    */
   pluginTools: readonly ToolExtension[],
   /**
-   * 图像那两块各自的外发。**由调用方从共用的那份模型档案算好递进来**
+   * 图像与记忆检索各自的模型端口。**由调用方从共用的那份模型档案算好递进来**
    * （`readSystemConfig` 是异步的，而本函数是同步的），哪一块没被指派模型档案，
    * 哪一块就是 `undefined`、整块不装。
    *
-   * **两块分开递**，不是一个带两个可选方法的端口：它们是两次不同的指派、两份不同的
-   * 账单，而且识图只读、生图会写盘。
+   * 三项分开递：它们是三次不同的指派与账单，而且识图只读、生图会写盘、向量化只增强
+   * 召回质量。没有向量端口时记忆仍保持本地词法基线。
    *
-   * 端点与密钥**不进那两个包的任何一处**：它们闭在这两次外发里，由 core 造。
-   * 两个插件包一个字节都不出网，各自有机检守着这条。
+   * 端点与密钥**不进能力包的任何一处**：它们闭在这三次外发里，由 core 造；各插件
+   * 一个字节都不出网，并由包内审计守住边界。
    */
-  images: ImagePorts,
+  modelPorts: CapabilityModelPorts,
   /**
    * 这个进程装起来的内核插件各自的**提示词标志**（`bootCliKernelPlugins` 算好递进来）。
    *
@@ -192,6 +213,7 @@ export function pluginWiringOf(
    * 上下文管理却整块没装。
    */
   const contextWindow = contextWindowOf(env);
+  const memory = memoryConfigOf(workspace, contextWindow, modelPorts.embedding);
   /*
    * **团队要往工作项面加两样**（那一支执行者 + 那一道闸），而它们必须写在工作项那个
    * 键里。两样一起给、由 `teamWorkContribution` 一处产出：只配了其中一样的部署会得到
@@ -219,7 +241,7 @@ export function pluginWiringOf(
    * 判据就是这一格（指派过模型档案才有）。知识库要如实回答「这张图读得了吗」，
    * 而不是「那一块的开关拨到了哪」。
    */
-  const wiki: WikiConfig = { imageUnderstanding: images.describe !== undefined };
+  const wiki: WikiConfig = { imageUnderstanding: modelPorts.describe !== undefined };
   const extensions = {
     ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...(subagent
@@ -262,7 +284,7 @@ export function pluginWiringOf(
     ...(team === undefined
       ? {}
       : { [TEAM_CONFIG_KEY]: { ...team, extraWritableRoots: derivedWritableRoots } }),
-    [MEMORY_CONFIG_KEY]: {},
+    [MEMORY_CONFIG_KEY]: memory,
     /*
      * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
      * 产出交付物是任务的正常组成部分，而资料库不需要任何外部通道
@@ -288,12 +310,12 @@ export function pluginWiringOf(
      * 都能让 `image_describe` 消失的地方，而命令行里没有任何一处说得出这次是哪一个在
      * 起作用。要临时关掉，取消那一块的指派即可。
      */
-    ...(images.describe === undefined
+    ...(modelPorts.describe === undefined
       ? {}
-      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: images.describe } } }),
-    ...(images.generate === undefined
+      : { [IMAGE_UNDERSTANDING_CONFIG_KEY]: { port: { describe: modelPorts.describe } } }),
+    ...(modelPorts.generate === undefined
       ? {}
-      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: images.generate } } }),
+      : { [IMAGE_GENERATION_CONFIG_KEY]: { port: { generate: modelPorts.generate } } }),
     /*
      * **上下文管理：配了窗口就装，没配就整块不装。**
      *
@@ -344,7 +366,7 @@ export function pluginWiringOf(
        * 不拨的后果**没有任何现象**：工具表里少三条，模型不报错，它会转头用 `Write`
        * 把「用户叫小明」写进 `files/notes/user-profile.md`，看上去还挺像回事。
        */
-      memoryToolExtension(),
+      memoryToolExtension(memory),
       /*
        * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
        * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。

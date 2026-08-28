@@ -48,11 +48,12 @@ import type {
 /**
  * 一次投影的产物。**纯数据**：没有出身戳，也没有会话与序号——那三样由 `derive.ts` 补。
  *
- * 三支对应三种真实形态，不合并：
+ * 四支对应四种真实形态，不合并：
  *  - `system`：系统提示词，永远排在最前，后装配的顶替先前的；
  *  - `message`：追加一条消息，绝大多数事件走这一支；
  *  - `replace`：顶掉 `replacesThroughSeq` 及之前派生出的全部消息，并**站在它们的位置上**
  *    （压缩摘要唯一的形态，理由见 `derive.ts`）。
+ *  - `slot`：同一命名槽只保留最新一条，空内容清除该槽；用于可刷新上下文快照。
  */
 export type Projection =
   | { readonly kind: 'system'; readonly content: readonly ModelContentBlock[] }
@@ -66,6 +67,16 @@ export type Projection =
       readonly role: ModelRole;
       readonly replacesThroughSeq: number;
       readonly content: readonly ModelContentBlock[];
+      /** 只遮蔽完全匹配的请求受众；旧事件不带该字段，继续保持全局替换语义。 */
+      readonly audience?: Readonly<Record<string, string>>;
+    }
+  | {
+      readonly kind: 'slot';
+      readonly slot: string;
+      readonly role: ModelRole;
+      readonly content: readonly ModelContentBlock[];
+      /** 只向完全匹配的请求受众投影；无受众消费者看不到任何受限投影。 */
+      readonly audience?: Readonly<Record<string, string>>;
     };
 
 /**
@@ -254,9 +265,10 @@ export function guardModelVisibleProjector<E = SessionEvent>(
 /*
  * ── core 自带的四条投影规则 ───────────────────────────────────────────────
  *
- * 另外五种（`memory.injected` / `compaction.summary` / `work.injected` /
- * `subagent.report` / `member.wakeup`）的**类型**仍在 `types.ts`（已冻进 v1、
+ * 另外四种（`compaction.summary` / `work.injected` / `subagent.report` /
+ * `member.wakeup`）的**类型**仍在 `types.ts`（已冻进 v1、
  * 已写进历史会话日志，搬走等于改线上契约），但**投影规则跟着实现搬去了各自的插件包**。
+ * 旧 `memory.injected` 已降为仅供观察层读取的记账事件，不再属于模型可见联合。
  */
 
 function text(value: string): ModelContentBlock {

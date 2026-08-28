@@ -22,8 +22,10 @@ import { readFile, stat } from 'node:fs/promises';
 import {
   expertDefinitionsOf,
   expertsWithPlugins,
+  embeddingProviderFor,
   imageDescriberFor,
   imageGeneratorFor,
+  promptCompletionFor,
   resolveWithinWorkspace,
   type AgentConfig,
   type AgentDefinition,
@@ -42,22 +44,28 @@ import {
   type AppThemeConfig,
   type HeroSource,
 } from '@topos/plugin-app-theme';
-import { ensureDerivedWritableRoots } from '@topos/core/deploy';
 import {
   ARTIFACT_CONFIG_KEY,
   artifactPromptFlags,
   artifactToolExtension,
-  draftsDirnameOf,
-  outputDirnameOf,
-  type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
 import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
   blobReadToolExtension,
-  type ContextConfig,
 } from '@topos/plugin-context';
-import { MEMORY_CONFIG_KEY, MEMORY_PROMPT_FLAG, memoryToolExtension } from '@topos/plugin-memory';
+import {
+  MEMORY_CONFIG_KEY,
+  MEMORY_EMBEDDING_MODEL_SLOT,
+  MEMORY_ORGANIZER_MODEL_SLOT,
+  MEMORY_ORGANIZER_PROMPT_FILE,
+  MEMORY_PROMPT_FLAG,
+  createMemoryOrganizer,
+  memoryToolExtension,
+  type EmbeddingProvider,
+  type MemoryConfig,
+  type MemoryOrganizer,
+} from '@topos/plugin-memory';
 import {
   SKILL_CONFIG_KEY,
   skillPromptFlags,
@@ -90,11 +98,15 @@ import {
   wikiToolExtension,
   type WikiConfig,
 } from '@topos/plugin-wiki';
+
+import { memoryFor } from './memory-persistence.js';
+import { memoryEmbeddingConfigFor } from './memory-embedding-cache.js';
 import {
   APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
   WORK_PROMPT_FLAG,
   workAgentExtension,
+  workStoreFor,
   workToolExtension,
   type WorkConfig,
   type WorkExecutorRegistry,
@@ -113,8 +125,11 @@ import {
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
+import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
-import { autoCompactEnabled, readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
+import { contextConfigOf } from './context-config.js';
+import { derivedWritableRootsOf, HOST_ARTIFACT_CONFIG } from './derived-writable-roots.js';
+import { readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
 import {
   kernelExpertPackagesOf,
@@ -131,6 +146,7 @@ import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
 import type { ModelProfile } from './types.js';
 import { workRuntimeFor, type WorkRuntimeInput } from './work-runtime.js';
 import type { WorkRuntime } from './work-executors.js';
+import { createMemoryProposalWorkRuntime, withMemoryProposalRecovery } from './memory-work.js';
 
 /**
  * 本宿主的缺省轮数预算。
@@ -145,115 +161,8 @@ import type { WorkRuntime } from './work-executors.js';
  */
 export const DEFAULT_TURN_BUDGET = 3000;
 
-/**
- * **这台宿主给产物那一块的配置，只此一份。**
- *
- * 空配置即取插件自己的缺省（`out/` / `drafts/`、缺省保留策略）——宿主不替它决定。
- * 提成常量是因为它有**两个读者**：`[ARTIFACT_CONFIG_KEY]` 那一格，以及
- * {@link ensureDerivedWritableRoots}（要按同一份配置算出派生运行能写哪儿）。各写一个字面量
- * 的那天，两处会对"交付目录叫什么"给出不同答案，而不一致没有任何一处会报错。
- */
-const HOST_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
-
-/**
- * 窗口不知道时的**保守假定值**（token）。
- *
- * ## 为什么必须有这么一个数
- *
- * 从前没填窗口就整块不装。规矩本身没错（见下），但它推出来的默认是错的：**绝大多数
- * 用户只填端点、密钥、模型名**——界面上那一格是空的，命令行那边压根没有它。于是
- * 绝大多数装机上这一整块从来没跑过：没有压缩、没有提醒、没有任何信号，长会话一路
- * 撞到端点拒收为止。用户实测报的「core 里面的 context 没有被接入」，根子就是这一条。
- * 「开箱即用」在这里的含义很具体：不配任何东西也得说得出一句"快满了"。
- *
- * ## 为什么从 128K 抬到 1M
- *
- * **这一栏原来的论证是「猜低比猜高安全」，那条判据在今天不成立了**，理由不是它算错，
- * 是它默认的那个世界变了：当时 128K 取的是「托管兼容端点的下界」，而现在主流一档
- * 已经是 200K–1M（本仓自己的开发就跑在 1M 上）。
- *
- * 一个 128K 的假定值放在一台 1M 的模型上，**提醒会在真实用量走到 13% 时就响**。
- * 而"提醒来得早"的代价并不像原来写的那样只是"早一点"——**一条在 13% 就响、且每次
- * 都响的提醒，会把用户训练成无视它**，那比没有提醒更彻底地毁掉这块功能：真正快满的
- * 那一次，他也不会看。
- *
- * ## 猜高的代价，如实写在这里
- *
- * 端点真的只有 128K（DeepSeek、Qwen 一档）或几千（Ollama 的 `num_ctx` 缺省）时，
- * **这条提醒会来得太晚或根本不来**——退回这块功能存在之前的状态：一路撞到端点拒收。
- * 这是一次明知的取舍，不是疏漏。
- *
- * 它之所以可接受，是因为**这个数永远不驱动压缩**（见下面 `mode` 那一行：`assumed`
- * 一档恒 `notify`）。猜高只会少一条警告，不会让任何人的真实对话被照着一个假数折叠。
- * 两种错的方向在这一点上不对称，而不对称的那一侧决定了该往哪边猜。
- *
- * **正解始终是把窗口填进模型档案**（设置 → 模型 → 上下文窗口），填了就走
- * `limitSource: 'configured'`，这个数一次都不会被用到。
- */
-export const ASSUMED_CONTEXT_WINDOW = 1_000_000;
-
-/**
- * 上下文管理装不装、怎么装。**现在总是装**，分岔在上限是谁给的。
- *
- * ## 上限只有一个可靠来源，但"没有可靠来源"不等于"什么都不做"
- *
- * 不内置「模型名 → 上限」表这条裁决没有变，它守的东西是真的：那种表换模型时会静默
- * 过期，而过期的上限比没有上限更危险——照着一个早就不对的数去压缩，压掉的是真内容。
- * 兼容端点也不告知窗口大小。
- *
- * 变的是从这条裁决推出来的默认。**危险的从来不是"猜"，是"把猜的当事实用"**，
- * 而那件事有两个面，这里逐个堵：
- *
- *  1. **猜出来的数只驱动提醒，绝不驱动压缩**（`mode: 'notify'`，且这一档压过
- *     用户在设置里那个开关）。提醒读错上限的代价是一条早来或晚来的警告；压缩读错
- *     上限的代价是用户的真实对话被不可逆地折叠。两者不对称到不需要犹豫。
- *  2. **那个数自己说得出自己是猜的**（`limitSource: 'assumed'`）。插件据它在提醒
- *     旁边补一条留痕（`topos.context.limit-assumed`）。一个不带出处的具体数字比
- *     没有数字更坏：它自带可信度，而用户会拿它做减法算余量。
- *
- * ## 非正整数按"没填"处理，而不是照单全收
- *
- * `config.json` 是用户手改得到的（还与命令行共用同一份）。插件那边对非正整数是
- * **装配期 `RangeError`**：不挡在这里，一个手滑的 `0` 会让此后每一次运行都以一条
- * 与上下文毫不相干的异常终止，而界面上只看到"运行失败"。
- *
- * ## 知道上限时 `mode` 的缺省是 `auto`：**上限知道了就压**
- *
- * 这一档从前藏在环境变量 `TOPOS_CONTEXT_AUTO_COMPACT` 后面，而且**不拨即关**。
- * 桌面客户端的用户不会去设环境变量，于是它等于永远关着：压力一直在检测、检测到了
- * 却什么都不做，撞上限就是撞上限——功能看着有，其实没有。
- *
- * 当初把它默认关掉的顾虑是真的（压缩**改写模型看到的历史**），但那条顾虑的解法不是
- * "藏在一个谁都不会配的变量后面"。它由两件事扛：压缩发生时转录里有一条
- * `topos.context.compacted` 说得出来，以及桌面配置里那一格随时关得掉
- * （`desktop.remember-auto-compact`）。
- */
-export function contextConfigOf(
-  host: ToposHost,
-  profile: ModelProfile,
-): Readonly<Record<string, ContextConfig>> {
-  const declared = profile.contextWindow;
-  const known = declared !== undefined && Number.isInteger(declared) && declared > 0;
-  return {
-    [CONTEXT_CONFIG_KEY]: {
-      limitTokens: known ? (declared as number) : ASSUMED_CONTEXT_WINDOW,
-      limitSource: known ? 'configured' : 'assumed',
-      /*
-       * **`known &&` 这一段是那条裁决本身，不是短路省一次读盘**：猜出来的上限
-       * 一律 `notify`，用户那个开关只在上限真的知道时才说得上话。写成只判后者，
-       * 现象是用户的对话被一个猜出来的数折叠，而转录里那条 `compacted` 说得出
-       * "压了"、说不出"照着一个假数压的"。
-       *
-       * 读盘那一句**每次装配读一次**，与能力块那份用户偏好同一条纪律：本轮的策略
-       * 在 `createAgent` 那一刻定死，用户中途关掉它影响的是下一轮。
-       */
-      mode: known && autoCompactEnabled(readDesktopConfig(host.process.home)) ? 'auto' : 'notify',
-      // 压缩锁据它分辨"另一个实例正在压"与"上一个实例死了没收场"，因此必须是
-      // 一个进程/一次运行时实例一个。宿主已经有这么一份，工作项与子代理用的也是它。
-      lifecycleId: host.lifecycleId,
-    },
-  };
-}
+/** 兼容既有导出；完整裁决随实现放在 `context-config.ts`。 */
+export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
 
 /**
  * 本次运行装哪些可选能力。**与命令行是同一套判断**，逐条同义。
@@ -326,6 +235,8 @@ interface WiringFacts {
   /** 生图那一次外发。判据与上面那格逐条同构，读的是**另一个绑定键**。 */
   readonly imageGeneration:
     ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  readonly memoryEmbedding: EmbeddingProvider | undefined;
+  readonly memoryOrganizer: MemoryOrganizer | undefined;
   /**
    * 桌面外观这一块装不装。
    *
@@ -465,7 +376,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * `...(await imagePortsOf(...))`。理由是知识库那一块要读其中一格：那两处若各问
    * 一遍，同一轮装配里会出现两份可能不一致的答案，而不一致没有任何一处会报错。
    */
-  const images = await imagePortsOf(input, enabled);
+  const models = await modelPortsOf(input, enabled);
   /*
    * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
    * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
@@ -547,7 +458,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * **每一块还多一道能力块开关。** 两个开关的分工在能力块表上写着：这一道答
      * "许不许用"，模型指派那一格答"用哪个模型"。关掉即整块不装——外发造出来也没人接。
      */
-    ...images,
+    ...models,
     appTheme: enabled.has('app-theme'),
     /*
      * **知识库**。这一块关着即 `undefined`，整块不装（配置、工具、标志三样一起没）。
@@ -559,35 +470,41 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * `wiki_ingest` 在只拨了开关、没配模型的机器上说一句假话。
      */
     wiki: enabled.has('wiki')
-      ? { imageUnderstanding: images.imageUnderstanding !== undefined }
+      ? { imageUnderstanding: models.imageUnderstanding !== undefined }
       : undefined,
   };
 }
 
 /**
- * 图像那两块各自的外发。**读一次模型档案，答两个独立的问题。**
+ * 四个可选模型端口。**读一次模型档案，答四个独立的问题。**
  *
  * 抽成一个函数而不是在 `factsOf` 里写两行，是因为**那份文档只该读一次**：读两次的话，
- * 两块能力可能落在同一轮装配里的两份不同快照上——而那种不一致没有任何一处会报错。
+ * 四块能力可能落在同一轮装配里的不同快照上——而那种不一致没有任何一处会报错。
  *
- * 每一块要过两道判定，缺一不可：
+ * 图像两块要过两道判定，缺一不可：
  *
  *  1. **能力块开着吗**（用户在「插件」页拨的那一下）；
  *  2. **指派过模型档案吗**（同一张卡片上那个下拉）。
  *
  * 两道都过才有那件工具。它们在界面上分得开：前者答"许不许用"，后者答"用哪个模型"，
- * 后者没过时能力卡片上明写「还差哪一步」（`needsConfig`）。
+ * 后者没过时能力卡片上明写「还差哪一步」（`needsConfig`）。记忆向量化只看可选绑定，
+ * 缺席时退回本地词法检索；候选整理还必须同时打开桌面候选开关，且后台工作项能力可用。
  */
-async function imagePortsOf(
+async function modelPortsOf(
   input: WiringInput,
   enabled: ReadonlySet<string>,
 ): Promise<{
   readonly imageUnderstanding: ((input: ImageDescribeCall) => Promise<string>) | undefined;
   readonly imageGeneration:
     ((input: ImageGenerateCall) => Promise<GeneratedImageBytes>) | undefined;
+  readonly memoryEmbedding: EmbeddingProvider | undefined;
+  readonly memoryOrganizer: MemoryOrganizer | undefined;
 }> {
   const doc = await readModelDoc(input.host.process.docs);
   const transport = { ...(input.signal === undefined ? {} : { signal: input.signal }) };
+  const complete = enabled.has('memory')
+    ? promptCompletionFor(doc, MEMORY_ORGANIZER_MODEL_SLOT.key, auxiliaryModelTransport)
+    : undefined;
   return {
     imageUnderstanding: enabled.has('image-understanding')
       ? imageDescriberFor(doc, IMAGE_UNDERSTANDING_MODEL_SLOT.key, transport)
@@ -595,6 +512,22 @@ async function imagePortsOf(
     imageGeneration: enabled.has('image-generation')
       ? imageGeneratorFor(doc, IMAGE_GENERATION_MODEL_SLOT.key, transport)
       : undefined,
+    memoryEmbedding: enabled.has('memory')
+      ? embeddingProviderFor(
+          doc,
+          MEMORY_EMBEDDING_MODEL_SLOT.key,
+          auxiliaryModelTransport,
+          transport,
+        )
+      : undefined,
+    memoryOrganizer:
+      complete === undefined || readDesktopConfig(input.host.process.home).memoryProposals !== true
+        ? undefined
+        : createMemoryOrganizer({
+            instructions: await readFile(MEMORY_ORGANIZER_PROMPT_FILE, 'utf8'),
+            // 候选整理是持久后台工作，必须活过产生它的 RunContext 收尾。
+            complete,
+          }),
   };
 }
 
@@ -674,7 +607,11 @@ function heroSourceOf(input: WiringInput): HeroSource {
 }
 
 /** 配置口袋：**每个能力块一个键**，键名一律由各包导出，这里不抄字面量。 */
-function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, unknown> {
+function extensionsOf(
+  input: WiringInput,
+  facts: WiringFacts,
+  memory: MemoryConfig,
+): Record<string, unknown> {
   const { host, workspace, sessionId } = input;
   /*
    * **团队要往工作项面加两样**（那一支执行者 + 那一道闸），而它们必须写在工作项那个
@@ -744,7 +681,7 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
      * **记忆没有开关**：桌面客户端的用户期待"上次说过的事这次还记得"，那是这个
      * 宿主的产品形态本身，不是一个可选项。
      */
-    [MEMORY_CONFIG_KEY]: {},
+    [MEMORY_CONFIG_KEY]: memory,
     /*
      * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
      * 桌面客户端的产出卡片、资料库面板与 `library.*` 那几条 RPC 全都建立在它上面，
@@ -862,7 +799,7 @@ export async function runWiringOf(
   input: WorkRuntimeInput & { readonly profile: ModelProfile; readonly ask: InputResponder },
 ): Promise<{ readonly workRuntime: WorkRuntime; readonly wiring: Partial<AgentConfig> }> {
   const workRuntime = workRuntimeFor(input);
-  const wiring = await pluginWiringOf({
+  const wiringInput: WiringInput = {
     host: input.host,
     workspace: input.workspace,
     profile: input.profile,
@@ -870,13 +807,62 @@ export async function runWiringOf(
     executors: workRuntime.registry,
     ask: input.ask,
     signal: input.run.signal,
+  };
+  const facts = await wiringFactsOf(wiringInput);
+  const proposalDir = `${input.workspace.scope.paths.memory}/proposals`;
+  const persistence = memoryFor(input.run, input.host.process, proposalDir);
+  let activeConfig: AgentConfig | undefined;
+  const proposalRuntime = createMemoryProposalWorkRuntime({
+    store: () => (activeConfig === undefined ? undefined : workStoreFor(input.run, activeConfig)),
+    registry: workRuntime.registry,
+    organizer: facts.work ? facts.memoryOrganizer : undefined,
+    proposals: persistence.proposals,
+    lifecycleId: input.host.lifecycleId,
+    executions: input.host.memoryProposalExecutions,
+    coordinator: persistence.coordinator,
+    coordinationKey: proposalDir,
+    onProblem: (message) => {
+      input.host.emitFrame(
+        input.submit.sessionId,
+        input.journal.event({
+          type: 'notice',
+          level: 'warn',
+          code: 'MEMORY_ORGANIZER',
+          message,
+        }),
+      );
+    },
   });
-  return { workRuntime, wiring };
+  const memory: MemoryConfig = {
+    repository: persistence.repository,
+    coordinator: persistence.coordinator,
+    ...(input.profile.contextWindow === undefined
+      ? {}
+      : { contextWindowTokens: input.profile.contextWindow }),
+    ...memoryEmbeddingConfigFor(input.workspace, facts.memoryEmbedding),
+    ...(proposalRuntime.organizerEnabled ? { proposalScheduler: proposalRuntime.scheduler } : {}),
+  };
+  const wiring = withMemoryProposalRecovery(
+    await pluginWiringOf(wiringInput, facts, memory),
+    proposalRuntime,
+  );
+  const coordinated: WorkRuntime = {
+    registry: workRuntime.registry,
+    ready(agent, config) {
+      activeConfig = config;
+      return workRuntime.ready(agent, config);
+    },
+  };
+  return { workRuntime: coordinated, wiring };
 }
 
-async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>> {
-  const facts = await wiringFactsOf(input);
-  const extensions = extensionsOf(input, facts);
+async function pluginWiringOf(
+  input: WiringInput,
+  suppliedFacts?: WiringFacts,
+  memory: MemoryConfig = {},
+): Promise<Partial<AgentConfig>> {
+  const facts = suppliedFacts ?? (await wiringFactsOf(input));
+  const extensions = extensionsOf(input, facts, memory);
   /*
    * **递进去的是两个数，不是两份名单。**
    *
@@ -929,7 +915,7 @@ async function pluginWiringOf(input: WiringInput): Promise<Partial<AgentConfig>>
        * 而两处判定必然漂移。开关只在 `extensionsOf` 那一处兑现。
        */
       teamToolExtension(),
-      memoryToolExtension(),
+      memoryToolExtension(memory),
       /*
        * 产物四件套。**必须与上面那个配置键同进同出**：只给键不给贡献，得到的是
        * 一段"教它用 `artifact_publish`"却没有那个工具的提示词，而且**不响**。
@@ -1120,43 +1106,4 @@ async function teamRuntimeOf(
      */
     extraWritableRoots: derivedWritableRoots,
   };
-}
-
-/**
- * **这次交给派生运行（成员 / 子代理）的全部额外可写根。**
- *
- * 本函数只做一件事：**把这台宿主的事实（主目录、平台、交付目录叫什么）交给共用的那份
- * 实现**（`@topos/core/deploy` 的 `ensureDerivedWritableRoots`，两部分的完整推导写在
- * 那里）。算法在 core 而不在这儿，是因为命令行那个组合根要的是同一个答案——各写一遍
- * 的分叉形态是"命令行里交得出产出、客户端里交不出"，而两边的代码都看不出哪儿错了。
- *
- * ## 这一份**只有派生运行拿得到**，而它比只读宽
- *
- * 算出来的那一份里含**这台机器的缺省可写根**，非 Windows 上就是整个 `$HOME`；而
- * `extraWritableRoots` 同时是 `Bash` 的可写根——也就是说一个**只读**的成员，它的 `rm`
- * 够得着主目录（`.topos` 那几个落点由 `createToolSuite` 无条件挖成禁区，仍然拦得住）。
- * 这不是这次放宽引入的（从前成员顺着 `...base` 拿到的是同一个 `$HOME`，而且是团长
- * 那一份、可能更宽），但**它也没有被这次改动堵掉**，只是从"继承"换成了"显式重算"。
- *
- * 收掉它的代价是"只读的成员连 `npm install` 都跑不了"（`defaultWritableRootsFor` 上
- * 记着那个故障）；收掉它的收益要靠一条本仓还没有的机制（按模式分档给不同的额外根）。
- * **这条账留在这里，不让它只活在评审记录里。**
- *
- * ## 不给的时候一个都不算
- *
- * 只在真的要派人出去时调（团队或子代理装上了）：它有副作用（建目录），而一次既没有
- * 团队也没有子代理的运行凭空多出两个空目录，是一件解释不了的事。
- */
-async function derivedWritableRootsOf(
-  homedir: string,
-  workspaceRoot: string,
-): Promise<readonly string[]> {
-  return ensureDerivedWritableRoots({
-    workspaceRoot,
-    homedir,
-    platform: process.platform,
-    // 目录名从产物那一块自己来，**不抄一份缺省常量**：宿主哪天配了别的 `outputDir`，
-    // 抄的那份会与工具真正落盘的地方对不上。
-    landingDirnames: [outputDirnameOf(HOST_ARTIFACT_CONFIG), draftsDirnameOf(HOST_ARTIFACT_CONFIG)],
-  });
 }

@@ -119,7 +119,28 @@ export interface WorkStoreOptions {
   readonly workspaceStore: EventStore<unknown>;
   readonly workspaceStream?: StreamId | undefined;
   readonly applyOperation: ApplyWorkOperation;
+  /** 共享同一工作区流的多个存储实例必须经过同一个写协调器。 */
+  readonly coordinator?: WorkMutationCoordinator | undefined;
   readonly now?: (() => number) | undefined;
+}
+
+export interface WorkMutationCoordinator {
+  runExclusive<T>(task: () => Promise<T>): Promise<T>;
+}
+
+/** 进程内写协调器；组合根按权威工作区流共享它。 */
+export function createWorkMutationCoordinator(): WorkMutationCoordinator {
+  let queue: Promise<unknown> = Promise.resolve();
+  return {
+    runExclusive<T>(task: () => Promise<T>): Promise<T> {
+      const pending = queue.then(task);
+      queue = pending.then(
+        () => undefined,
+        () => undefined,
+      );
+      return pending;
+    },
+  };
 }
 
 interface Positioned {
@@ -330,9 +351,8 @@ export function createWorkStore(options: WorkStoreOptions): WorkStore {
   const { session, workspaceStore, applyOperation } = options;
   const workspaceStream = options.workspaceStream ?? DEFAULT_WORK_STREAM_ID;
   const now = options.now ?? (() => Date.now());
-  // 串行化：并发 apply 若各自读到同一份状态，就会写出彼此不认账的记录，
-  // 而那种记录在下一次 load 时会以"重放被拒"的形态炸开。
-  let queue: Promise<unknown> = Promise.resolve();
+  // 缺省仍保护单实例；组合根传入共享协调器后，还保护指向同一流的多实例。
+  const coordinator = options.coordinator ?? createWorkMutationCoordinator();
 
   const readState = async (): Promise<FoldedState> => {
     const [fromSession, fromWorkspace] = await Promise.all([
@@ -405,13 +425,7 @@ export function createWorkStore(options: WorkStoreOptions): WorkStore {
     },
 
     async apply(operations: readonly WorkOperation[]): Promise<WorkApplyResult> {
-      const task = queue.then(() => applyBatch(operations));
-      // 队列只排队，不传播失败：一次写失败不该让后续 apply 全部连坐。
-      queue = task.then(
-        () => undefined,
-        () => undefined,
-      );
-      return task;
+      return coordinator.runExclusive(() => applyBatch(operations));
     },
   };
 }

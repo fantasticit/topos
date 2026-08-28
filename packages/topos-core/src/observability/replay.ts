@@ -23,7 +23,7 @@
  * `run.inspect` 的活（design D4），它有宿主替它把子日志读上来。
  */
 import type { RunStatus, Usage } from '../protocol/events.js';
-import type { SessionEvent } from '../session/types.js';
+import type { ExtensionEvent, SessionEvent } from '../session/types.js';
 import type { StoredRecord } from '../store/types.js';
 
 import {
@@ -43,6 +43,11 @@ import type {
   SessionRecords,
   TokenTotals,
 } from './types.js';
+
+/** 扩展按自己的边界最小化重放载荷；不给时观察层只展示 `extType`。 */
+export type ExtensionReplayPayloadProjector = (
+  event: ExtensionEvent,
+) => Readonly<Record<string, unknown>> | undefined;
 
 /** 一块：从上一块结束之后到这次运行收场为止。`segment` 是严格按 D3 划的那一段。 */
 interface Block {
@@ -248,7 +253,10 @@ function baseOf(record: StoredRecord<SessionEvent>) {
  * `assistant.message` 的工具调用由调用方回填（配对判据在 `scanSegment` 里，只此一份），
  * 已配对的 `tool.result` 由调用方跳过——落到这里的 `tool.result` 都是配不上的那些。
  */
-function entryOf(record: StoredRecord<SessionEvent>): ReplayEntry {
+function entryOf(
+  record: StoredRecord<SessionEvent>,
+  extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+): ReplayEntry {
   const event = record.value;
   const base = baseOf(record);
   switch (event.type) {
@@ -290,7 +298,7 @@ function entryOf(record: StoredRecord<SessionEvent>): ReplayEntry {
         toolCalls: [],
       };
     default:
-      return tailEntryOf(event, base);
+      return tailEntryOf(event, base, extensionPayloadProjector);
   }
 }
 
@@ -300,7 +308,11 @@ function entryOf(record: StoredRecord<SessionEvent>): ReplayEntry {
  * **拆开纯粹是为了圈复杂度上限**（一个 switch 就是一堆分支点），不是因为这两组
  * 在语义上有什么分别。加新档时随便放哪一半，只要那一半没顶到上限。
  */
-function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): ReplayEntry {
+function tailEntryOf(
+  event: SessionEvent,
+  base: ReturnType<typeof baseOf>,
+  extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+): ReplayEntry {
   switch (event.type) {
     case 'compaction.summary':
       return {
@@ -308,6 +320,7 @@ function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): Repl
         kind: 'compaction-summary',
         text: event.summary,
         replacesThroughSeq: event.replacesThroughSeq,
+        ...(event.audience === undefined ? {} : { audience: event.audience }),
       };
     /*
      * 锁的两半各占一条。**它们不属于逃生舱**：两者都在协议 v1 里、字段齐全，而
@@ -322,6 +335,7 @@ function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): Repl
         compactionId: event.compactionId,
         throughSeq: event.throughSeq,
         candidateSeq: event.candidateSeq,
+        ...(event.audience === undefined ? {} : { audience: event.audience }),
       };
     case 'compaction.finished':
       return {
@@ -359,20 +373,29 @@ function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): Repl
         ...(event.code === undefined ? {} : { code: event.code }),
         outputChars: event.output.length,
       };
-    default:
+    default: {
       /*
        * 逃生舱。**扩展事件多带一栏 `extType`**：`type` 对那一支恒等于字符串
        * `extension`（信封的名字），十个能力块落下的记录只带 `type` 就长成同一条，
        * 而其中一条的全部意义就是给人读（宿主的 `summon.selected`：
        * 「这段对话中途换过人吗」）。`extType` 是投影键，也是这一档唯一说得出
-       * 「谁落的哪一件事」的那一栏。载荷仍不带——core 一个字段都不认识它。
+       * 「谁落的哪一件事」的那一栏。私有载荷不默认随行；扩展只有显式登记一份
+       * 最小化展示投影后，客户端才能收到那份展示载荷。
        */
+      const extensionPayload =
+        event.type === 'extension' ? extensionPayloadProjector?.(event) : undefined;
       return {
         ...base,
         kind: 'other',
         eventType: event.type,
-        ...(event.type === 'extension' ? { extType: event.extType } : {}),
+        ...(event.type === 'extension'
+          ? {
+              extType: event.extType,
+              ...(extensionPayload === undefined ? {} : { extensionPayload }),
+            }
+          : {}),
       };
+    }
   }
 }
 
@@ -404,7 +427,11 @@ function pairingOf(records: SessionRecords, block: Block): Pairing {
   return { byCallSeq, pairedResultSeqs };
 }
 
-function entriesOf(records: SessionRecords, block: Block): readonly ReplayEntry[] {
+function entriesOf(
+  records: SessionRecords,
+  block: Block,
+  extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+): readonly ReplayEntry[] {
   const { byCallSeq, pairedResultSeqs } = pairingOf(records, block);
   const entries: ReplayEntry[] = [];
   for (let index = block.from; index <= block.to; index += 1) {
@@ -415,7 +442,7 @@ function entriesOf(records: SessionRecords, block: Block): readonly ReplayEntry[
     if (record.value.type === 'tool.result' && pairedResultSeqs.has(record.seq)) {
       continue;
     }
-    const entry = entryOf(record);
+    const entry = entryOf(record, extensionPayloadProjector);
     entries.push(
       entry.kind === 'assistant' ? { ...entry, toolCalls: byCallSeq.get(record.seq) ?? [] } : entry,
     );
@@ -423,7 +450,11 @@ function entriesOf(records: SessionRecords, block: Block): readonly ReplayEntry[
   return entries;
 }
 
-function runOf(records: SessionRecords, block: Block): SessionReplayRun {
+function runOf(
+  records: SessionRecords,
+  block: Block,
+  extensionPayloadProjector: ExtensionReplayPayloadProjector | undefined,
+): SessionReplayRun {
   const settled = tailOf(records, block);
   const counted = scanSegment(records, countedRangeOf(block));
   return {
@@ -432,7 +463,7 @@ function runOf(records: SessionRecords, block: Block): SessionReplayRun {
     turns: counted.turns,
     ...settledFieldsOf(settled),
     ...spanOf(records, block),
-    entries: entriesOf(records, block),
+    entries: entriesOf(records, block, extensionPayloadProjector),
     warnings: warningsOf(records, block),
   };
 }
@@ -443,9 +474,12 @@ function runOf(records: SessionRecords, block: Block): SessionReplayRun {
  * 空日志折出**零块**：一份什么都没有的日志与「有一次运行但没记账」是两回事，
  * 造一个空块出来等于让界面显示一次并不存在的运行。
  */
-export function foldSessionReplay(records: SessionRecords): SessionReplay {
+export function foldSessionReplay(
+  records: SessionRecords,
+  extensionPayloadProjector?: ExtensionReplayPayloadProjector,
+): SessionReplay {
   return {
     events: records.length,
-    runs: blocksOf(records).map((block) => runOf(records, block)),
+    runs: blocksOf(records).map((block) => runOf(records, block, extensionPayloadProjector)),
   };
 }

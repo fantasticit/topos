@@ -17,6 +17,7 @@ import '@/index';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { COMPACTION_SUMMARY_PREFIX, CONTEXT_TELEMETRY_KEYS, compactSession } from '@/compact';
+import { memoryContextEvent } from '@topos/plugin-memory';
 import { deriveMessages, type ModelHistory } from '@core/session/derive';
 import { createModelRequestAssembler } from '@core/session/request';
 import type {
@@ -56,8 +57,15 @@ function textOf(history: ModelHistory): string[] {
   );
 }
 
-async function historyOf(current: TempSession): Promise<ModelHistory> {
-  return deriveMessages(current.log.sessionId, await recordsOf(current.log));
+async function historyOf(
+  current: TempSession,
+  audience?: Readonly<Record<string, string>>,
+): Promise<ModelHistory> {
+  return deriveMessages(
+    current.log.sessionId,
+    await recordsOf(current.log),
+    audience === undefined ? {} : { audience },
+  );
 }
 
 async function summaryEvents(current: TempSession): Promise<CompactionSummaryEvent[]> {
@@ -78,6 +86,86 @@ function options(current: TempSession, overrides: Record<string, unknown> = {}) 
 }
 
 describe('遮蔽结果：替换而不是追加', () => {
+  it('全局摘要不读取任何运行私有的记忆槽', async () => {
+    session = await openTempSession();
+    await seedHistory(session.log);
+    await session.log.append([
+      memoryContextEvent({
+        text: '只能给运行 B 看见的记忆',
+        query: '私有查询',
+        runId: 'run-b',
+        turnId: 'turn-b',
+        records: [],
+        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
+        fallback: [],
+      }),
+    ]);
+    const llm = createFakeModelClient();
+
+    await compactSession(options(session, { llm, candidateSeq: await session.log.lastSeq() }));
+
+    const summaryInput = llm.calls[0]?.request.messages
+      .flatMap((message) => message.content)
+      .filter((block) => block.kind === 'text')
+      .map((block) => block.text)
+      .join('\n');
+    expect(summaryInput).not.toContain('只能给运行 B 看见的记忆');
+  });
+
+  it('摘要输入读取当前运行的私有槽，但落盘摘要在后续运行仍然替换会话历史', async () => {
+    session = await openTempSession();
+    await seedHistory(session.log);
+    await session.log.append([
+      memoryContextEvent({
+        text: '只能给运行 A 看见的记忆',
+        query: '运行 A',
+        runId: 'run-a',
+        turnId: 'turn-a',
+        records: [],
+        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
+        fallback: [],
+      }),
+      memoryContextEvent({
+        text: '只能给运行 B 看见的记忆',
+        query: '运行 B',
+        runId: 'run-b',
+        turnId: 'turn-b',
+        records: [],
+        budget: { limitTokens: 512, usedTokens: 12, truncated: false },
+        fallback: [],
+      }),
+    ]);
+    const llm = createFakeModelClient({ texts: ['摘要复述：只能给运行 A 看见的记忆'] });
+
+    await compactSession(
+      options(session, {
+        llm,
+        audience: { runId: 'run-a' },
+        candidateSeq: await session.log.lastSeq(),
+      }),
+    );
+
+    const summaryInput = llm.calls[0]?.request.messages
+      .flatMap((message) => message.content)
+      .filter((block) => block.kind === 'text')
+      .map((block) => block.text)
+      .join('\n');
+    expect(summaryInput).toContain('只能给运行 A 看见的记忆');
+    expect(summaryInput).not.toContain('只能给运行 B 看见的记忆');
+    await session.log.append([{ type: 'user.message', text: '下一次运行的新消息' }]);
+    for (const runId of ['run-a', 'run-b']) {
+      const texts = textOf(await historyOf(session, { runId }));
+      expect(texts).toContain(`${COMPACTION_SUMMARY_PREFIX}摘要复述：只能给运行 A 看见的记忆`);
+      expect(texts).toContain('下一次运行的新消息');
+      expect(texts).not.toContain('第一句');
+    }
+    expect((await summaryEvents(session))[0]?.audience).toBeUndefined();
+    const started = (await recordsOf(session.log))
+      .map((record) => record.value)
+      .find((event): event is CompactionStartedEvent => event.type === 'compaction.started');
+    expect(started?.audience).toEqual({ runId: 'run-a' });
+  });
+
   it('逐层压缩：新摘要顶掉旧摘要及其后的消息，历史里只剩新摘要', async () => {
     session = await openTempSession();
     await seedHistory(session.log);

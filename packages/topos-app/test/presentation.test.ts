@@ -101,6 +101,18 @@ describe('呈现描述的块', () => {
     expect(block?.kind === 'text' ? block.format : undefined).toBe('plain');
   });
 
+  it('保留调用方声明的初始折叠状态与普通正文格式', () => {
+    const view = presentationOf({
+      title: '上下文记录',
+      initiallyExpanded: false,
+      blocks: [{ kind: 'text', text: '一段供用户阅读的正文', format: 'prose' }],
+    });
+    const block = view?.blocks[0];
+
+    expect(view?.initiallyExpanded).toBe(false);
+    expect(block?.kind === 'text' ? block.format : undefined).toBe('prose');
+  });
+
   /**
    * **一切都有上限。** 插件可以发一万条，而 webview 会当场卡死。
    * 超出的截掉、不报错——与 `tool-input.ts` 对入参的处置同一条规矩。

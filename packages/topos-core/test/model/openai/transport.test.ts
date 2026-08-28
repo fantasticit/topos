@@ -162,6 +162,40 @@ describe('流式：一条完整的调用', () => {
 });
 
 describe('非流式：降级路径同样可用', () => {
+  it('辅助文本与向量能力经过同一传输实例、同一端点配置与鉴权', async () => {
+    const fetchImpl = fakeFetch([
+      { json: { object: 'list', data: [{ object: 'embedding', index: 0, embedding: [0.1] }] } },
+      {
+        json: {
+          id: 'chatcmpl-aux',
+          choices: [
+            { index: 0, message: { role: 'assistant', content: '[]' }, finish_reason: 'stop' },
+          ],
+          usage: wireUsage({ prompt: 3, completion: 1, cached: 0, cacheWrite: 0 }),
+        },
+      },
+    ]);
+    const transport = transportOf(fetchImpl);
+
+    await expect(
+      transport.embed?.({ model: 'embedding-model', input: ['甲'] }, { attempt: 1 }),
+    ).resolves.toEqual([[0.1]]);
+    await expect(
+      transport.completePrompt?.(
+        { model: 'organizer-model', prompt: '整理', temperature: 0 },
+        { attempt: 1 },
+      ),
+    ).resolves.toBe('[]');
+    expect(fetchImpl.urls).toEqual([
+      'http://127.0.0.1:1/v1/embeddings',
+      'http://127.0.0.1:1/v1/chat/completions',
+    ]);
+    expect(fetchImpl.headers.map((headers) => headers.authorization)).toEqual([
+      `Bearer ${FAKE_KEY}`,
+      `Bearer ${FAKE_KEY}`,
+    ]);
+  });
+
   it('整体响应映射成结果，用量与终止原因都在', async () => {
     const fetchImpl = fakeFetch([
       {

@@ -137,17 +137,15 @@ export interface ToolResultEvent extends SessionEventBase {
  * 寿命分两档：`user` / `workspace` 落盘长期存活且**只由显式写入产生**；
  * `session` / `run` 只活在对应作用域的生命周期里——它们的生存期就是那个作用域本身。
  *
- * **它留在 core，而记忆的实现搬去了 `@topos/plugin-memory`**：这个联合是
- * `MemoryInjectedEvent.scope` 的取值表，而那条事件已经冻进 v1、已经写进历史会话日志，
- * 改名或搬走都是一次线上契约变更。词汇表留下，生产者与投影规则搬走。
+ * **它留在 core 只为描述已经写入日志的旧记录**。当前记忆实现拥有自己的记录模型，
+ * 不再生产 `memory.injected`，也不再把它投影进模型历史。
  */
 export const MEMORY_SCOPES = ['run', 'session', 'workspace', 'user'] as const;
 export type MemoryScope = (typeof MEMORY_SCOPES)[number];
 
 /**
- * 记忆注入。注入什么就记什么——记忆是日志的投影，不是日志之外的旁路。
- *
- * **发它的代码与投影它的规则都在 `@topos/plugin-memory`**：core 只留类型。
+ * 旧记忆注入记录。当前记忆机制已由 `topos.memory.context` 扩展事件直接替换；
+ * 这条旧记录仅供观察层读取，不属于模型可见输入，也没有生产者或投影器。
  */
 export interface MemoryInjectedEvent extends SessionEventBase {
   readonly type: 'memory.injected';
@@ -173,6 +171,8 @@ export interface CompactionSummaryEvent extends SessionEventBase {
   readonly type: 'compaction.summary';
   readonly summary: string;
   readonly replacesThroughSeq: number;
+  /** 新日志可限制摘要及其遮蔽只对匹配受众生效；缺省保持旧日志的全局语义。 */
+  readonly audience?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -235,7 +235,6 @@ export type ModelVisibleEvent =
   | UserMessageEvent
   | AssistantMessageEvent
   | ToolResultEvent
-  | MemoryInjectedEvent
   | WorkInjectedEvent
   | CompactionSummaryEvent
   | SubagentReportEvent
@@ -371,6 +370,8 @@ export interface CompactionStartedEvent extends SessionEventBase {
   /** 实际遮蔽到的日志序号（已按工具调用与结果的配对推移）。 */
   readonly throughSeq: number;
   readonly instruction: string;
+  /** 生成调用使用的受众；与 instruction 一起保证调用输入可以从日志精确重建。 */
+  readonly audience?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -438,6 +439,7 @@ export type BookkeepingEvent =
   | RunSettledEvent
   | SessionForkedEvent
   | SessionNoticeEvent
+  | MemoryInjectedEvent
   | CompactionStartedEvent
   | CompactionFinishedEvent;
 

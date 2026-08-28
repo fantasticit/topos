@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  extensionReplayPayloadOf,
+  registerExtensionReplayPayload,
+} from '@/extension/replay-payload';
 import { inspectRun } from '@/observability/inspect';
-import { foldSessionReplay } from '@/observability/replay';
+import { foldSessionReplay, type ExtensionReplayPayloadProjector } from '@/observability/replay';
 import type { ReplayEntry, SessionReplayRun } from '@/observability/types';
 import type { SessionEvent } from '@/session/types';
 import type { StoredRecord } from '@/store/types';
@@ -34,8 +38,12 @@ function entryAt(run: SessionReplayRun, index: number): ReplayEntry {
   return entry;
 }
 
-function runAt(records: readonly StoredRecord<SessionEvent>[], index: number): SessionReplayRun {
-  const one = foldSessionReplay(records).runs[index];
+function runAt(
+  records: readonly StoredRecord<SessionEvent>[],
+  index: number,
+  extensionPayload?: ExtensionReplayPayloadProjector,
+): SessionReplayRun {
+  const one = foldSessionReplay(records, extensionPayload).runs[index];
   if (one === undefined) {
     throw new Error(`第 ${index} 块不存在`);
   }
@@ -449,6 +457,34 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
     });
   });
 
+  it('扩展只有显式登记最小化投影后，重放面才携带展示载荷', () => {
+    const dispose = registerExtensionReplayPayload('private.event', (event) => ({
+      count: Array.isArray(event.payload.items) ? event.payload.items.length : 0,
+    }));
+    try {
+      const records = log(
+        runModel('r1', 'gpt-5'),
+        {
+          type: 'extension',
+          extType: 'private.event',
+          payload: { secret: '不得透传', items: ['a', 'b'] },
+        },
+        runSettled({ runId: 'r1' }),
+      );
+
+      expect(entryAt(runAt(records, 0), 0)).not.toHaveProperty('extensionPayload');
+      expect(entryAt(runAt(records, 0, extensionReplayPayloadOf), 0)).toMatchObject({
+        extType: 'private.event',
+        extensionPayload: { count: 2 },
+      });
+      expect(JSON.stringify(entryAt(runAt(records, 0, extensionReplayPayloadOf), 0))).not.toContain(
+        '不得透传',
+      );
+    } finally {
+      dispose();
+    }
+  });
+
   it('各类消息的正文与要点都带得出来', () => {
     const records = log(
       runModel('r1', 'gpt-5'),
@@ -460,7 +496,12 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         attachments: [{ locator: { kind: 'blob', id: 'b1' } as never }],
       },
       subagentReport({ subagentId: 'a1', expert: 'research', status: 'failed' }),
-      { type: 'compaction.summary', summary: '摘要', replacesThroughSeq: 2 },
+      {
+        type: 'compaction.summary',
+        summary: '摘要',
+        replacesThroughSeq: 2,
+        audience: { runId: 'run-a' },
+      },
       runSettled({ runId: 'r1' }),
     );
 
@@ -477,7 +518,13 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         status: 'failed',
         expert: 'research',
       },
-      { kind: 'compaction-summary', seq: 6, text: '摘要', replacesThroughSeq: 2 },
+      {
+        kind: 'compaction-summary',
+        seq: 6,
+        text: '摘要',
+        replacesThroughSeq: 2,
+        audience: { runId: 'run-a' },
+      },
     ]);
   });
 });

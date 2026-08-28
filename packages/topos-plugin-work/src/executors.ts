@@ -179,7 +179,7 @@ export type StalledWorkDispatch = Extract<
  */
 export interface WorkExecutor {
   start(item: WorkItem): void | Promise<void>;
-  /** 这一项被级联收尾了，把它在跑的东西掐掉。`reason` 原样来自树上的终结原因。 */
+  /** 这一项被显式取消或级联收尾时，把它在跑的东西掐掉。 */
   cancel?(item: WorkItem, reason: string): void | Promise<void>;
 }
 
@@ -209,8 +209,8 @@ export interface WorkExecutorRegistry {
   /** 派发一次。**由调用方在"这一项进入 `in_progress`"时调**（第 4 条）。 */
   dispatch(item: WorkItem): Promise<WorkDispatchOutcome>;
   /**
-   * 掐掉一次。**由调用方在"这一项被级联收尾"时调**——与 `dispatch` 对称，时机同样
-   * 留给调用方（第 4 条）。
+   * 掐掉一次。**由调用方在运行中项目被显式取消或级联收尾时调**——与 `dispatch`
+   * 对称，时机同样留给调用方（第 4 条）。
    *
    * **掐不掉不抛**：调用方多半正在一批被级联的项上循环，抛出去会让剩下的项一个都掐不掉。
    * 失败经 `onStalled` 之外的 `onCancelFailed` 报出去——那是另一件事（一条没掐掉的进程

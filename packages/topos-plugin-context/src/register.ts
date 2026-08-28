@@ -98,6 +98,7 @@ function attachContextCompaction({
     ...(cache === undefined ? {} : { onHistoryRewritten: () => cache.rebase() }),
     model: context.summaryModel ?? config.modelName,
     lifecycleId: context.lifecycleId,
+    audience: { runId: run.runId },
     limitTokens: context.limitTokens,
     emit: config.events ?? ((): void => undefined),
     ...(context.threshold === undefined ? {} : { threshold: context.threshold }),

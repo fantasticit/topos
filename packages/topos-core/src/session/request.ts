@@ -21,6 +21,8 @@ export interface ModelRequestAssemblerOptions {
   readonly log: SessionLog;
   /** 不变量的模式与出口。缺省 `strict`。 */
   readonly invariant?: InvariantOptions;
+  /** 每次装配都应用的请求受众，单次选项可继续补充或覆盖。 */
+  readonly audience?: Readonly<Record<string, string>>;
 }
 
 /** 装配选项当前与投影选项一致（只有截止位置）；分开命名是为了将来加模型侧参数不改签名。 */
@@ -38,8 +40,14 @@ export function createModelRequestAssembler(
 ): ModelRequestAssembler {
   const { log } = options;
 
-  const project = async (deriveOptions: AssembleOptions): Promise<ModelHistory> =>
-    deriveMessages(log.sessionId, await log.records(deriveOptions), deriveOptions);
+  const project = async (deriveOptions: AssembleOptions): Promise<ModelHistory> => {
+    const audience =
+      options.audience === undefined && deriveOptions.audience === undefined
+        ? undefined
+        : { ...options.audience, ...deriveOptions.audience };
+    const effective = audience === undefined ? deriveOptions : { ...deriveOptions, audience };
+    return deriveMessages(log.sessionId, await log.records(effective), effective);
+  };
 
   return {
     history: async (assembleOptions: AssembleOptions = {}) => project(assembleOptions),

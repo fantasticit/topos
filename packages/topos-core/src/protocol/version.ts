@@ -288,8 +288,22 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *  - **18**：`InputRequest` 增补 `url`、`multiple` 与 `allowCustom`，`InputReply` 增补
  *    `choiceIds`，用于 MCP URL elicitation、多选表单，以及带“省略”等辅助动作的自由输入。
  *    全部是已知载荷上的可选字段，旧端忽略即可；新端收到旧载荷时继续按单选或自由文本处理。
+ *
+ *  - **19**：模型历史投影新增命名 `slot` 形态（`topos.memory.context`）。同名槽的
+ *    新快照替换旧快照，空内容清除该槽；事件仍走 16 已提供的 `extension` 信封。
+ *    同一次记忆交互补齐了扩展呈现的两个可选提示：`initiallyExpanded` 允许生产者要求
+ *    正文初始收起，`prose` 文本格式用于普通可选正文，不套 Markdown 或终端外观。
+ *    记忆快照的记录引用同时携带当轮采用的正文，界面无需解析模型注入包裹即可回放。
+ *    这些都是已知载荷上的增量字段或取值；旧端不认识记忆快照的 `extType` 时整条跳过，
+ *    帧协议的既有事件与解码规则均未改变。
+ *
+ *    **另有一项不由帧协议版本保护的本地日志语义变更**：旧 `memory.injected` 不再投影进
+ *    模型历史。本次记忆功能按产品裁决直接替换旧实现，不提供旧会话逐字重建兼容；因此
+ *    升级前日志重放出的模型历史可能少于当时真实请求。这个破坏性取舍必须在记忆 change
+ *    中显式披露，不能用“次版本增补”掩盖；它没有改变线上帧的解析规则，故不借此改动
+ *    `PROTOCOL_MAJOR_VERSION`。
  */
-export const PROTOCOL_MINOR_VERSION = 18;
+export const PROTOCOL_MINOR_VERSION = 19;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

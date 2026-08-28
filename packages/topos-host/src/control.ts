@@ -124,6 +124,7 @@ const METHODS: Record<string, MethodHandler> = {
    */
   'desktop.remember-auto-compact': (host, params) => rememberAutoCompact(host, params),
   'desktop.remember-composer-shortcut': (host, params) => rememberComposerShortcut(host, params),
+  'desktop.remember-memory-proposals': (host, params) => rememberMemoryProposals(host, params),
   'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
   'desktop.skin.list': (host) => host.listSkins(),
   'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
@@ -402,6 +403,15 @@ function rememberAutoCompact(
   const enabled = requiredBoolean(params, 'enabled');
   writeDesktopConfig(host.process.home, { autoCompact: enabled });
   return { autoCompact: enabled };
+}
+
+function rememberMemoryProposals(
+  host: ToposHost,
+  params: Record<string, unknown>,
+): { readonly memoryProposals: boolean } {
+  const enabled = requiredBoolean(params, 'enabled');
+  writeDesktopConfig(host.process.home, { memoryProposals: enabled });
+  return { memoryProposals: enabled };
 }
 
 function interruptFrom(host: ToposHost, params: Record<string, unknown>): { ok: true } {

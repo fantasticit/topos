@@ -41,6 +41,8 @@
  * ——它既知道交付目录在哪，也知道这台机器上还该开哪些。**不靠继承**：继承会把团长那份
  * 一起带下来，而那是为"用户直接在对话的那个 agent"开的。
  */
+import path from 'node:path';
+
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createToolSuite } from '@core/composition/tools';
@@ -72,6 +74,7 @@ const READ_ONLY_EXPERT = {
 } as never;
 
 const BASE = {
+  bashTool: false,
   team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM },
   /*
    * **它没有缺省值**（`tools/guard.ts` 的 `assertEnforcementRequirement`：接受降级还是
@@ -84,7 +87,7 @@ const BASE = {
 
 /** 组合根交下来的那一份：交付与草稿两个落点，加上这台机器上该开的其余根。 */
 function deliverableRoots(root: string): readonly string[] {
-  return [`${root}/out`, `${root}/drafts`];
+  return [path.join(root, 'out'), path.join(root, 'drafts')];
 }
 
 describe('成员的交付落点', () => {
@@ -125,7 +128,10 @@ describe('成员的交付落点', () => {
   it('团长的额外可写根不继承，成员只拿到交给它的那些', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     const roots = deliverableRoots(fixture.workspaceRoot);
-    const leader = { ...BASE, extraWritableRoots: [`${fixture.workspaceRoot}/leader-only`] };
+    const leader = {
+      ...BASE,
+      extraWritableRoots: [path.join(fixture.workspaceRoot, 'leader-only')],
+    };
 
     const config = memberAgentConfig(
       leader as AgentConfig,
@@ -155,7 +161,7 @@ describe('成员的交付落点', () => {
   it('组合根交下来的其余可写根一并生效，不只是交付目录', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
     // 组合根在真机上交的是 `$HOME`；这里用工作区内一个替身，避免用例依赖真实家目录。
-    const cacheRoot = `${fixture.workspaceRoot}/pretend-home`;
+    const cacheRoot = path.join(fixture.workspaceRoot, 'pretend-home');
     const roots = [...deliverableRoots(fixture.workspaceRoot), cacheRoot];
 
     const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {

@@ -210,6 +210,16 @@
   line-height: 1.55;
 }
 
+/* 普通说明正文不是终端输出：保留换行，但使用阅读排版与弱表面承载。 */
+.detailBody[data-process-detail='prose'] {
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--foreground) / 0.08);
+  border-radius: 8px;
+  background: hsl(var(--muted) / 0.45);
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+
 /*
  * **收场原因**：非正常收尾时那一句给人读的话。它不是输出，是事故说明——与详情共用
  * 一种灰的话，一张失败的卡和一张跑完的卡在视觉上没有分界，而这一句恰恰是整张卡上
