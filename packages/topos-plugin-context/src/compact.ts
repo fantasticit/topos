@@ -106,7 +106,12 @@ export interface CompactSessionOptions {
   readonly lifecycleId: string;
   /** 候选遮蔽序号。实际遮蔽到哪由配对规则决定（见 `boundary.ts`）。 */
   readonly candidateSeq: number;
-  /** 受限槽位的当前运行受众；缺省表示只压缩全局可见历史。 */
+  /**
+   * 生成摘要时读取受限槽位所使用的当前运行受众。
+   *
+   * 它只决定本次摘要调用能读取什么，不决定摘要自身的寿命：摘要替换的是会话历史，
+   * 因此落盘的 `compaction.summary` 必须对该会话的后续运行持续可见。
+   */
   readonly audience?: Readonly<Record<string, string>> | undefined;
   readonly instruction?: string | undefined;
   readonly summaryPrefix?: string | undefined;
@@ -200,16 +205,11 @@ function projectedHistory(
   return deriveMessages(sessionId, records, audience === undefined ? {} : { audience });
 }
 
-function compactionSummaryEvent(
-  summary: string,
-  replacesThroughSeq: number,
-  audience: Readonly<Record<string, string>> | undefined,
-): SessionEvent {
+function compactionSummaryEvent(summary: string, replacesThroughSeq: number): SessionEvent {
   return {
     type: 'compaction.summary',
     summary,
     replacesThroughSeq,
-    ...(audience === undefined ? {} : { audience }),
   };
 }
 
@@ -358,7 +358,7 @@ export async function compactSession(options: CompactSessionOptions): Promise<Co
   }
 
   const summary = `${options.summaryPrefix ?? COMPACTION_SUMMARY_PREFIX}${text}`;
-  const written = await log.append([compactionSummaryEvent(summary, throughSeq, options.audience)]);
+  const written = await log.append([compactionSummaryEvent(summary, throughSeq)]);
   // 结束标记**最后**写：崩在这一行之前，留下的是"有摘要、无结束标记"的未闭合锁，
   // 而不是一条声称压缩已完成的记录。
   await log.append([

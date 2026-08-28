@@ -250,10 +250,48 @@ describe('记忆候选箱', () => {
       '[]',
       '{"schemaVersion":0}',
       JSON.stringify({ schemaVersion: 1, id: 'bad', operation: 'add', status: 'pending' }),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'bad',
+        operation: 'add',
+        suggested: { scope: 'workspace', text: '内容' },
+        reason: '理由',
+        status: 'pending',
+        createdAt: 1,
+        updatedAt: 1,
+      }),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'bad',
+        operation: 'add',
+        suggested: { scope: 'workspace', text: '内容' },
+        reason: '理由',
+        source,
+        status: 'pending',
+        createdAt: Number.NaN,
+        updatedAt: 1,
+      }),
     ]) {
       target.docs.values.set(key, raw);
       await expect(target.proposals.get('bad')).rejects.toMatchObject({ code: 'corrupt-record' });
     }
+  });
+
+  it('列表逐项隔离坏候选，健康候选仍可审核并返回问题明细', async () => {
+    const target = fixture(['healthy']);
+    await target.proposals.create({
+      operation: 'add',
+      suggested: { scope: 'workspace', text: '健康候选' },
+      reason: '理由',
+      source,
+    });
+    target.docs.values.set('workspaces/workspace-1/memory/proposals/id-626164.json', '{');
+
+    await expect(target.proposals.list('pending')).resolves.toMatchObject([{ id: 'healthy' }]);
+    await expect(target.proposals.scan('pending')).resolves.toMatchObject({
+      proposals: [{ id: 'healthy' }],
+      problems: [{ code: 'corrupt-record' }],
+    });
   });
 
   it('列表按状态过滤，忽略非 JSON 文件和并发消失的文档', async () => {

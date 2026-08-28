@@ -138,6 +138,13 @@ export {
 /** 扩展事件的线上类型（D4）。承载它的是既有的 `$unknown` 逃生舱，协议不抬次版本。 */
 export { extensionEventType, isExtensionEventType } from '../protocol/events.js';
 
+/** 扩展事件的重放展示载荷必须由扩展显式最小化，观察层不默认透传私有正文。 */
+export type { ExtensionReplayPayloadProjector } from '../observability/extension-replay.js';
+export {
+  extensionReplayPayloadOf,
+  registerExtensionReplayPayload,
+} from '../observability/extension-replay.js';
+
 /**
  * **插件自己决定它在转录里长什么样**（`topos-plugin-surface` D1 的 L0 层）。
  *

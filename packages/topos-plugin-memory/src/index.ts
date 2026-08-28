@@ -34,6 +34,7 @@ export {
   PERSISTENT_MEMORY_SCOPES,
   type MemoryErrorCode,
   type MemoryHit,
+  type MemoryHistoryScan,
   type MemoryQuery,
   type MemoryRecord,
   type MemoryRemoveMetadata,
@@ -68,13 +69,10 @@ export {
   reciprocalRankFusion,
   type EmbeddingProvider,
   type EmbeddingVectorCache,
-  type MemoryCandidateIndex,
-  type MemoryCandidateIndexResult,
   type MemoryRecallCandidate,
   type MemoryRecallResult,
   type RecallMemoriesOptions,
   type ReciprocalRank,
-  type MemoryRecordReference,
 } from './recall.js';
 
 export {
@@ -86,6 +84,8 @@ export {
   type MemoryProposalOperation,
   type MemoryProposalRepository,
   type MemoryProposalRepositoryOptions,
+  type MemoryProposalProblem,
+  type MemoryProposalScan,
   type MemoryProposalSource,
   type MemoryProposalStatus,
   type MemoryProposalSuggestion,
@@ -134,6 +134,7 @@ export {
   MEMORY_CONTEXT_DISPLAY_EVENT,
   MEMORY_CONTEXT_DISPLAY_TYPE,
   memoryContextDisplayEvent,
+  memoryContextReplayPayload,
 } from './display.js';
 
 export {

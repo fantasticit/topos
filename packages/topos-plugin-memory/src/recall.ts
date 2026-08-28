@@ -64,28 +64,6 @@ export interface MemoryRecallResult {
   readonly candidates: readonly MemoryRecallCandidate[];
 }
 
-export interface MemoryRecordReference {
-  readonly scope: MemoryScope;
-  readonly id: string;
-  readonly revision: number;
-}
-
-export interface MemoryCandidateIndexResult {
-  /** 索引必须返回所有可见的 always 活动头。 */
-  readonly always: readonly MemoryRecordReference[];
-  /** 已按词法相关性排序的 relevant 活动头。 */
-  readonly lexical: readonly MemoryRecordReference[];
-}
-
-/** 可删除、可重建的候选索引；返回的引用仍须回到权威仓储校验和水合。 */
-export interface MemoryCandidateIndex {
-  readonly id: string;
-  candidates(input: {
-    readonly query: string;
-    readonly scopes: readonly MemoryScope[];
-  }): Promise<MemoryCandidateIndexResult>;
-}
-
 export interface RecallMemoriesOptions {
   readonly repository: MemoryRepository;
   readonly query: string;
@@ -95,7 +73,6 @@ export interface RecallMemoriesOptions {
   readonly budgetTokens?: number | undefined;
   readonly embedding?: EmbeddingProvider | undefined;
   readonly embeddingCache?: EmbeddingVectorCache | undefined;
-  readonly candidateIndex?: MemoryCandidateIndex | undefined;
   readonly embeddingTimeoutMs?: number | undefined;
   readonly at?: number | undefined;
 }
@@ -133,18 +110,36 @@ function normalized(text: string): string {
   return text.normalize('NFKC').toLowerCase().replace(/\s+/gu, '');
 }
 
+function phraseFragments(text: string): readonly string[] {
+  const fragments: string[] = [];
+  const runs = text
+    .normalize('NFKC')
+    .toLowerCase()
+    .match(/[\p{Letter}\p{Number}\p{Mark}]+/gu);
+  for (const run of runs ?? []) {
+    const characters = Array.from(run);
+    if (characters.length < 4) {
+      continue;
+    }
+    for (let index = 0; index + 4 <= characters.length; index += 1) {
+      fragments.push(characters.slice(index, index + 4).join(''));
+    }
+  }
+  return fragments;
+}
+
 function exactReasons(record: MemoryRecord, query: string): MemoryRecallReason[] {
   const compact = normalized(query);
+  const queryTerms = new Set(tokenizeMemoryText(query).map(normalized));
   const reasons: MemoryRecallReason[] = [];
-  if (compact.includes(normalized(record.id))) {
+  const id = normalized(record.id);
+  if (Array.from(id).length >= 4 && compact.includes(id)) {
     reasons.push('id');
   }
-  if (record.tags.some((tag) => compact.includes(normalized(tag)))) {
+  if (record.tags.some((tag) => queryTerms.has(normalized(tag)))) {
     reasons.push('tag');
   }
-  const phrase = tokenizeMemoryText(record.text).some(
-    (token) => token.length > 1 && compact.includes(normalized(token)),
-  );
+  const phrase = phraseFragments(record.text).some((fragment) => compact.includes(fragment));
   if (phrase) {
     reasons.push('phrase');
   }
@@ -167,8 +162,6 @@ function cosine(left: readonly number[], right: readonly number[]): number {
   }
   return leftNorm === 0 || rightNorm === 0 ? 0 : dot / Math.sqrt(leftNorm * rightNorm);
 }
-
-const defaultEmbeddingCache = createEmbeddingVectorCache();
 
 function embeddingKey(provider: EmbeddingProvider, record: MemoryRecord): string {
   return `${provider.id}\u0000${record.text}`;
@@ -219,7 +212,7 @@ async function embeddingRanking(
 
 async function snapshotOf(
   repository: MemoryRepository,
-): Promise<{ records: MemoryRecord[]; fallback: string[]; lexicalRanking?: readonly string[] }> {
+): Promise<{ records: MemoryRecord[]; fallback: string[] }> {
   const records: MemoryRecord[] = [];
   const fallback: string[] = [];
   for (const scope of RENDER_SCOPE_ORDER) {
@@ -240,51 +233,6 @@ async function snapshotOf(
     }
   }
   return { records, fallback };
-}
-
-async function indexedSnapshot(
-  repository: MemoryRepository,
-  index: MemoryCandidateIndex,
-  query: string,
-): Promise<{ records: MemoryRecord[]; fallback: string[]; lexicalRanking?: readonly string[] }> {
-  if (repository.get === undefined) {
-    const snapshot = await snapshotOf(repository);
-    snapshot.fallback.push(`candidate-index-unavailable:${index.id}`);
-    return snapshot;
-  }
-  try {
-    const result = await index.candidates({ query, scopes: RENDER_SCOPE_ORDER });
-    const refs = [...result.always, ...result.lexical];
-    const hydrated = new Map<string, MemoryRecord>();
-    const fallback: string[] = [];
-    for (const ref of refs) {
-      const identity = memoryIdentityOf(ref);
-      if (hydrated.has(identity)) {
-        continue;
-      }
-      try {
-        const record = await repository.get(ref.scope, ref.id);
-        if (record === null || record.revision !== ref.revision) {
-          fallback.push(`candidate-index-stale:${ref.scope}:${ref.id}@${ref.revision}`);
-          continue;
-        }
-        hydrated.set(identity, record);
-      } catch {
-        fallback.push(`record-unavailable:${ref.scope}:${ref.id}:read-failed`);
-      }
-    }
-    return {
-      records: [...hydrated.values()],
-      fallback,
-      lexicalRanking: result.lexical
-        .map(memoryIdentityOf)
-        .filter((identity) => hydrated.get(identity)?.recall === 'relevant'),
-    };
-  } catch {
-    const snapshot = await snapshotOf(repository);
-    snapshot.fallback.unshift(`candidate-index-failed:${index.id}`);
-    return snapshot;
-  }
 }
 
 function candidateOrder(a: MemoryRecallCandidate, b: MemoryRecallCandidate): number {
@@ -366,10 +314,7 @@ function render(selected: readonly MemoryRecallCandidate[]): string {
 }
 
 export async function recallMemories(options: RecallMemoriesOptions): Promise<MemoryRecallResult> {
-  const snapshot =
-    options.candidateIndex === undefined
-      ? await snapshotOf(options.repository)
-      : await indexedSnapshot(options.repository, options.candidateIndex, options.query);
+  const snapshot = await snapshotOf(options.repository);
   const relevant = snapshot.records.filter((record) => record.recall === 'relevant');
   const lexicalHits = searchMemory(relevant, {
     text: options.query,
@@ -378,7 +323,7 @@ export async function recallMemories(options: RecallMemoriesOptions): Promise<Me
   const exact = relevant.filter((record) => exactReasons(record, options.query).length > 0);
   const lexicalRanking = [
     ...new Set([
-      ...(snapshot.lexicalRanking ?? lexicalHits.map((hit) => memoryIdentityOf(hit.record))),
+      ...lexicalHits.map((hit) => memoryIdentityOf(hit.record)),
       ...exact.map(memoryIdentityOf),
     ]),
   ];
@@ -387,7 +332,7 @@ export async function recallMemories(options: RecallMemoriesOptions): Promise<Me
     try {
       semanticRanking = await embeddingRanking(
         options.embedding,
-        options.embeddingCache ?? defaultEmbeddingCache,
+        options.embeddingCache ?? createEmbeddingVectorCache(),
         options.query,
         relevant,
         options.embeddingTimeoutMs ?? 3000,

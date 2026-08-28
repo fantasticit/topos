@@ -46,6 +46,17 @@ export function memoryContextShouldDisplay(payload: MemoryContextPayload): boole
   return payload.records.length > 0 || payload.budget.truncated || payload.fallback.length > 0;
 }
 
+/** 历史回放只拿呈现必需字段；查询、标识、修订、来源与预算数值仍只留在审计日志。 */
+export function memoryContextReplayPayload(
+  payload: MemoryContextPayload,
+): Readonly<Record<string, unknown>> {
+  return {
+    records: payload.records.map((record) => ({ text: record.text })),
+    truncated: payload.budget.truncated,
+    degraded: payload.fallback.length > 0,
+  };
+}
+
 /** 会话里只展示已采用的记忆正文；完整召回证据留在会话事件中供诊断读取。 */
 export function memoryContextDisplayEvent(payload: MemoryContextPayload): AgentEvent {
   const content = userVisibleContent(payload);

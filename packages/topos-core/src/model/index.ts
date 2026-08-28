@@ -9,12 +9,14 @@
  * 有真正的包外消费者；在那之前把它转出去只会把一组还会改的签名变成公开契约。
  */
 export type {
+  AuxiliaryPromptRequest,
   Adaptation,
   AssembledCache,
   CacheSegmentKind,
   CacheSegment,
   CacheViolation,
   CacheViolationKind,
+  EmbeddingTransportRequest,
   FailureCategory,
   ModelCallRequest,
   ModelCallResponse,

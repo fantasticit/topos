@@ -488,7 +488,7 @@ export type ReplayEntry =
        * 摊开来只会把一份别人的私有结构原样印在这一页上。
        */
       readonly extType?: string;
-      /** 扩展自己的载荷。观察层不解释，客户端只在认识该 extType 时读取。 */
+      /** 扩展显式登记的最小化展示载荷；未登记时缺席，绝不默认复制私有事件正文。 */
       readonly extensionPayload?: Readonly<Record<string, unknown>> | undefined;
     });
 

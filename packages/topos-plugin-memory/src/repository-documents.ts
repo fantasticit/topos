@@ -12,6 +12,7 @@ import {
   MemoryError,
   type MemoryRecord,
   type MemoryRecordProblem,
+  type MemoryHistoryScan,
   type MemoryRepositoryScan,
   type MemoryRevision,
   type MemoryRevisionOperation,
@@ -200,6 +201,16 @@ export async function readCanonicalHistory(
   scope: MemoryScope,
   id: string,
 ): Promise<readonly MemoryRevision[]> {
+  return (await scanCanonicalHistory(docs, dir, scope, id)).revisions;
+}
+
+/** 历史与活动记录使用同一条逐项隔离纪律：一份坏修订不能堵住整条审计链。 */
+export async function scanCanonicalHistory(
+  docs: MemoryDocumentStore,
+  dir: DocKey,
+  scope: MemoryScope,
+  id: string,
+): Promise<MemoryHistoryScan> {
   const numbers = new Set<number>();
   for (const key of await docs.list(historyDir(dir, id))) {
     const match = /^(\d+)\.json$/u.exec(keySegments(key).at(-1) ?? '');
@@ -208,17 +219,37 @@ export async function readCanonicalHistory(
     }
   }
   const revisions: MemoryRevision[] = [];
+  const problems: MemoryRecordProblem[] = [];
   for (const revisionNumber of [...numbers].sort((a, b) => a - b)) {
     const key = historyKey(dir, id, revisionNumber);
     const raw = await docs.read(key);
     if (raw === null) {
       continue;
     }
-    const revision = parseRevisionDocument(raw, key);
-    assertRevisionIdentity(revision, scope, id, revisionNumber, key);
-    revisions.push(revision);
+    try {
+      const revision = parseRevisionDocument(raw, key);
+      assertRevisionIdentity(revision, scope, id, revisionNumber, key);
+      revisions.push(revision);
+    } catch (error) {
+      problems.push(problemOf(scope, key, error));
+    }
   }
-  return revisions;
+  return { revisions, problems };
+}
+
+/** 删除活动头之后的修订键；这些文件只可能来自“先写历史、后写活动头”之间的中断。 */
+export async function removeHistoryAfter(
+  docs: MemoryDocumentStore,
+  dir: DocKey,
+  id: string,
+  committedRevision: number,
+): Promise<void> {
+  for (const key of await docs.list(historyDir(dir, id))) {
+    const match = /^(\d+)\.json$/u.exec(keySegments(key).at(-1) ?? '');
+    if (match !== null && Number(match[1]) > committedRevision) {
+      await docs.delete(key);
+    }
+  }
 }
 
 export async function manifestOf(

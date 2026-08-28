@@ -65,18 +65,17 @@ async function evidenceOf(
   turnId: string,
   boundary: number | undefined,
 ) {
-  const records = await options.run.session.log.records();
-  let contextIndex = -1;
-  for (let index = records.length - 1; index >= 0; index -= 1) {
-    if (eventOf(records[index]?.value)?.payload.turnId === turnId) {
-      contextIndex = index;
-      break;
-    }
-  }
   if (boundary === undefined) {
     return undefined;
   }
-  const slice = records.filter((record) => record.seq > boundary);
+  const slice = [];
+  for await (const record of options.run.session.log.read(boundary)) {
+    slice.push(record);
+  }
+  const context = [...slice]
+    .reverse()
+    .map((record) => eventOf(record.value))
+    .find((event) => event?.payload.turnId === turnId);
   const users = slice.filter((record) => record.value.type === 'user.message');
   const assistants = slice.filter(
     (record) => record.value.type === 'assistant.message' && (record.value.text ?? '') !== '',
@@ -91,7 +90,7 @@ async function evidenceOf(
     assistantText: (last.value as { text?: string }).text as string,
     fromSeq: first.seq,
     toSeq: last.seq,
-    ...(contextIndex < 0 ? {} : { context: eventOf(records[contextIndex]?.value) }),
+    ...(context === undefined ? {} : { context }),
   } satisfies TurnEvidence;
 }
 
@@ -102,12 +101,23 @@ async function relatedMemories(
   if (context === undefined) {
     return [];
   }
-  const wanted = new Map(
-    context.payload.records.map((record) => [memoryIdentityOf(record), record.revision]),
+  if (repository.get === undefined) {
+    const wanted = new Map(
+      context.payload.records.map((record) => [memoryIdentityOf(record), record.revision]),
+    );
+    const scopes = [...new Set(context.payload.records.map((record) => record.scope))];
+    const records = (await Promise.all(scopes.map((scope) => repository.list(scope)))).flat();
+    return records.filter((record) => wanted.get(memoryIdentityOf(record)) === record.revision);
+  }
+  const hydrated = await Promise.all(
+    context.payload.records.map((reference) => repository.get?.(reference.scope, reference.id)),
   );
-  const scopes = [...new Set(context.payload.records.map((record) => record.scope))];
-  const records = (await Promise.all(scopes.map((scope) => repository.list(scope)))).flat();
-  return records.filter((record) => wanted.get(memoryIdentityOf(record)) === record.revision);
+  return hydrated.filter(
+    (record, index): record is MemoryRecord =>
+      record !== undefined &&
+      record !== null &&
+      record.revision === context.payload.records[index]?.revision,
+  );
 }
 
 /** 成功轮次只负责排入可恢复工作项；本拦截器从不直接调用整理模型。 */

@@ -124,6 +124,7 @@ import {
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
+import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { contextConfigOf } from './context-config.js';
 import { derivedWritableRootsOf, HOST_ARTIFACT_CONFIG } from './derived-writable-roots.js';
@@ -570,7 +571,9 @@ async function modelPortsOf(
 }> {
   const doc = await readModelDoc(input.host.process.docs);
   const transport = { ...(input.signal === undefined ? {} : { signal: input.signal }) };
-  const complete = promptCompletionFor(doc, MEMORY_ORGANIZER_MODEL_SLOT.key);
+  const complete = enabled.has('memory')
+    ? promptCompletionFor(doc, MEMORY_ORGANIZER_MODEL_SLOT.key, auxiliaryModelTransport)
+    : undefined;
   return {
     imageUnderstanding: enabled.has('image-understanding')
       ? imageDescriberFor(doc, IMAGE_UNDERSTANDING_MODEL_SLOT.key, transport)
@@ -578,7 +581,14 @@ async function modelPortsOf(
     imageGeneration: enabled.has('image-generation')
       ? imageGeneratorFor(doc, IMAGE_GENERATION_MODEL_SLOT.key, transport)
       : undefined,
-    memoryEmbedding: embeddingProviderFor(doc, MEMORY_EMBEDDING_MODEL_SLOT.key, transport),
+    memoryEmbedding: enabled.has('memory')
+      ? embeddingProviderFor(
+          doc,
+          MEMORY_EMBEDDING_MODEL_SLOT.key,
+          auxiliaryModelTransport,
+          transport,
+        )
+      : undefined,
     memoryOrganizer:
       complete === undefined || readDesktopConfig(input.host.process.home).memoryProposals !== true
         ? undefined

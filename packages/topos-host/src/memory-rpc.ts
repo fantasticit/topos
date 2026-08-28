@@ -190,7 +190,7 @@ export async function handleMemory(
     if (method.startsWith('memory.proposals.')) {
       const proposals = await proposalRepository(host, workspaceId);
       if (method === 'memory.proposals.list') {
-        return await proposals.list(proposalStatusOf(params));
+        return await proposals.scan(proposalStatusOf(params));
       }
       const id = requiredString(params, 'id');
       return method === 'memory.proposals.accept'
@@ -231,7 +231,9 @@ export async function handleMemory(
       return { removed: await repository.remove(scope, id, revision, workspaceId) };
     }
     if (method === 'memory.history') {
-      return await repository.history(scope, id);
+      return repository.historyScan === undefined
+        ? { revisions: await repository.history(scope, id), problems: [] }
+        : await repository.historyScan(scope, id);
     }
     throw new HostError('METHOD_NOT_FOUND', `不支持的记忆方法：${method}。`, { rpcCode: -32601 });
   } catch (error) {

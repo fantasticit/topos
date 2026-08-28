@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { HostBridge } from '@/host-bridge.js';
-import { memoryProposalSummaryOf, readMemorySnapshot } from '@/memory-commands.js';
+import {
+  memoryProposalSummaryOf,
+  readMemoryHistory,
+  readMemorySnapshot,
+} from '@/memory-commands.js';
 
 describe('记忆读取命令', () => {
   it('标签单独更新仍按更新候选呈现，不会退化成删除候选', () => {
@@ -41,7 +45,7 @@ describe('记忆读取命令', () => {
         .fn<HostBridge['call']>()
         .mockReturnValueOnce(userReply)
         .mockReturnValueOnce(workspaceReply)
-        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce({ proposals: [], problems: [] })
         .mockResolvedValueOnce({ memoryProposals: false }),
     } as unknown as HostBridge;
 
@@ -55,7 +59,69 @@ describe('记忆读取命令', () => {
       user: [],
       workspace: [],
       proposals: [],
+      proposalProblems: [],
       proposalFormationEnabled: false,
+    });
+  });
+
+  it('候选坏文档问题与健康候选同时进入快照，不让整个审核列表失败', async () => {
+    const bridge = {
+      call: vi.fn<HostBridge['call']>(async (method) => {
+        if (method === 'memory.list') {
+          return [];
+        }
+        if (method === 'memory.proposals.list') {
+          return {
+            proposals: [{ id: 'healthy', operation: 'add', reason: '理由', status: 'pending' }],
+            problems: [{ key: 'bad.json', code: 'corrupt-record', message: '候选损坏' }],
+          };
+        }
+        return { memoryProposals: false };
+      }),
+    } as unknown as HostBridge;
+
+    await expect(readMemorySnapshot(bridge, 'ws-a')).resolves.toMatchObject({
+      proposals: [{ id: 'healthy' }],
+      proposalProblems: [{ key: 'bad.json', code: 'corrupt-record' }],
+    });
+  });
+
+  it('修订历史保留健康修订并返回坏文档问题', async () => {
+    const bridge = {
+      call: vi.fn<HostBridge['call']>(async () => ({
+        revisions: [
+          {
+            operation: 'add',
+            record: {
+              id: 'memory-1',
+              revision: 1,
+              scope: 'workspace',
+              recall: 'relevant',
+              text: '健康修订',
+              tags: [],
+              source: 'user',
+              createdAt: 1,
+              updatedAt: 1,
+            },
+            at: 1,
+          },
+        ],
+        problems: [
+          {
+            scope: 'workspace',
+            key: '2.json',
+            code: 'corrupt-record',
+            message: '修订损坏',
+          },
+        ],
+      })),
+    } as unknown as HostBridge;
+
+    await expect(
+      readMemoryHistory(bridge, 'ws-a', { id: 'memory-1', scope: 'workspace' }),
+    ).resolves.toMatchObject({
+      revisions: [{ operation: 'add' }],
+      problems: [{ key: '2.json', code: 'corrupt-record' }],
     });
   });
 });

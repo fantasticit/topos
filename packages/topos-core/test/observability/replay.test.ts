@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { inspectRun } from '@/observability/inspect';
 import { foldSessionReplay } from '@/observability/replay';
 import type { ReplayEntry, SessionReplayRun } from '@/observability/types';
+import { registerExtensionReplayPayload } from '@/observability/extension-replay';
 import type { SessionEvent } from '@/session/types';
 import type { StoredRecord } from '@/store/types';
 
@@ -446,8 +447,32 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
       seq: 2,
       eventType: 'extension',
       extType: 'summon.selected',
-      extensionPayload: { summoned: { kind: 'expert', id: 'ui-designer' } },
     });
+  });
+
+  it('扩展只有显式登记最小化投影后，重放面才携带展示载荷', () => {
+    const dispose = registerExtensionReplayPayload('private.event', (event) => ({
+      count: Array.isArray(event.payload.items) ? event.payload.items.length : 0,
+    }));
+    try {
+      const records = log(
+        runModel('r1', 'gpt-5'),
+        {
+          type: 'extension',
+          extType: 'private.event',
+          payload: { secret: '不得透传', items: ['a', 'b'] },
+        },
+        runSettled({ runId: 'r1' }),
+      );
+
+      expect(entryAt(runAt(records, 0), 0)).toMatchObject({
+        extType: 'private.event',
+        extensionPayload: { count: 2 },
+      });
+      expect(JSON.stringify(entryAt(runAt(records, 0), 0))).not.toContain('不得透传');
+    } finally {
+      dispose();
+    }
   });
 
   it('各类消息的正文与要点都带得出来', () => {

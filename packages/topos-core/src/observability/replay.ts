@@ -43,6 +43,7 @@ import type {
   SessionRecords,
   TokenTotals,
 } from './types.js';
+import { extensionReplayPayloadOf } from './extension-replay.js';
 
 /** 一块：从上一块结束之后到这次运行收场为止。`segment` 是严格按 D3 划的那一段。 */
 interface Block {
@@ -361,23 +362,29 @@ function tailEntryOf(event: SessionEvent, base: ReturnType<typeof baseOf>): Repl
         ...(event.code === undefined ? {} : { code: event.code }),
         outputChars: event.output.length,
       };
-    default:
+    default: {
       /*
        * 逃生舱。**扩展事件多带一栏 `extType`**：`type` 对那一支恒等于字符串
        * `extension`（信封的名字），十个能力块落下的记录只带 `type` 就长成同一条，
        * 而其中一条的全部意义就是给人读（宿主的 `summon.selected`：
        * 「这段对话中途换过人吗」）。`extType` 是投影键，也是这一档唯一说得出
-       * 「谁落的哪一件事」的那一栏。载荷作为不透明对象随行，core 不解释；认识该
-       * `extType` 的客户端才能呈现，其他客户端仍按逃生舱处理。
+       * 「谁落的哪一件事」的那一栏。私有载荷不默认随行；扩展只有显式登记一份
+       * 最小化展示投影后，客户端才能收到那份展示载荷。
        */
+      const extensionPayload =
+        event.type === 'extension' ? extensionReplayPayloadOf(event) : undefined;
       return {
         ...base,
         kind: 'other',
         eventType: event.type,
         ...(event.type === 'extension'
-          ? { extType: event.extType, extensionPayload: event.payload }
+          ? {
+              extType: event.extType,
+              ...(extensionPayload === undefined ? {} : { extensionPayload }),
+            }
           : {}),
       };
+    }
   }
 }
 

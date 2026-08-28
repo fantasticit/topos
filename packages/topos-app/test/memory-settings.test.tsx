@@ -59,10 +59,23 @@ describe('设置里的记忆页', () => {
           return params?.scope === 'user' ? [USER_MEMORY] : [WORKSPACE_MEMORY];
         }
         if (method === 'memory.proposals.list') {
-          return [];
+          return { proposals: [], problems: [] };
         }
         if (method === 'memory.update') {
           return { ...USER_MEMORY, ...params, revision: 2, source: 'user', updatedAt: 3 };
+        }
+        if (method === 'memory.history') {
+          return {
+            revisions: [{ operation: 'add', record: USER_MEMORY, at: 1 }],
+            problems: [
+              {
+                scope: 'user',
+                key: '2.json',
+                code: 'corrupt-record',
+                message: '修订损坏',
+              },
+            ],
+          };
         }
         return inner(method, params);
       },
@@ -129,5 +142,12 @@ describe('设置里的记忆页', () => {
       document.querySelector('[data-memory-record="user-1"]')?.getAttribute('data-memory-source'),
     ).toBe('user');
     expect(document.querySelectorAll('[data-memory-record="user-1"]')).toHaveLength(1);
+
+    await user.click(
+      document.querySelector('[data-memory-record="user-1"] [aria-label="查看修订历史"]')!,
+    );
+    await waitFor(() => {
+      expect(document.querySelector('[data-memory-history-problems="1"]')).not.toBeNull();
+    });
   });
 });

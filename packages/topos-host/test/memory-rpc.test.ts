@@ -107,8 +107,9 @@ describe('记忆经控制面管理', () => {
           method: 'memory.history',
           params: { scope: 'workspace', workspaceId: 'w1', id: created.id },
         }),
-      ) as readonly unknown[];
-      expect(history).toHaveLength(2);
+      ) as { readonly revisions: readonly unknown[]; readonly problems: readonly unknown[] };
+      expect(history.revisions).toHaveLength(2);
+      expect(history.problems).toEqual([]);
 
       const removed = resultOf(
         await dispatchControl(host, {
@@ -231,8 +232,9 @@ describe('记忆经控制面管理', () => {
           method: 'memory.proposals.list',
           params: { workspaceId: 'w1', status: 'pending' },
         }),
-      ) as readonly { id: string }[];
-      expect(listed.map((proposal) => proposal.id)).toEqual(['proposal-1']);
+      ) as { readonly proposals: readonly { id: string }[]; readonly problems: readonly unknown[] };
+      expect(listed.proposals.map((proposal) => proposal.id)).toEqual(['proposal-1']);
+      expect(listed.problems).toEqual([]);
 
       await dispatchControl(host, {
         jsonrpc: '2.0',

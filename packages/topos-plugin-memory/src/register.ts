@@ -21,12 +21,14 @@
  */
 import {
   RUN_INTERCEPTOR_ORDERS,
+  registerExtensionReplayPayload,
   registerModelVisibleEvent,
   registerRunInterceptor,
   type RunInterceptorContext,
 } from '@topos/core/extension';
 import type { Disposer, Tool, ToolExtension } from '@topos/core';
 
+import { memoryContextReplayPayload } from './display.js';
 import { MEMORY_CONTEXT_EVENT, projectMemoryContext, type MemoryContextEvent } from './events.js';
 import {
   attachMemoryContext,
@@ -74,7 +76,6 @@ function attachMemoryInject({ run, config }: RunInterceptorContext): Disposer | 
     ...(memory.embeddingTimeoutMs === undefined
       ? {}
       : { embeddingTimeoutMs: memory.embeddingTimeoutMs }),
-    ...(memory.candidateIndex === undefined ? {} : { candidateIndex: memory.candidateIndex }),
     onNotice: (notice) => config.events?.({ type: 'notice', level: 'warn', ...notice }),
     ...(config.events === undefined ? {} : { emit: config.events }),
   });
@@ -95,6 +96,9 @@ function attachOrganizer({ run, config }: RunInterceptorContext): Disposer | und
 
 const disposers: Disposer[] = [
   registerModelVisibleEvent<MemoryContextEvent>(MEMORY_CONTEXT_EVENT, projectMemoryContext),
+  registerExtensionReplayPayload(MEMORY_CONTEXT_EVENT, (event) =>
+    memoryContextReplayPayload((event as MemoryContextEvent).payload),
+  ),
   registerRunInterceptor({
     id: 'memory-injection',
     /*

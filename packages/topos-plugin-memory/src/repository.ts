@@ -15,14 +15,16 @@ import {
   RECORDS_DIR,
   manifestKey,
   manifestOf,
-  readCanonicalHistory,
+  removeHistoryAfter,
   recordKey,
   scanMemoryRecords,
+  scanCanonicalHistory,
   writeRevision,
 } from './repository-documents.js';
 import {
   MemoryError,
   type MemoryCreateInput,
+  type MemoryHistoryScan,
   type MemoryRecord,
   type MemoryRemoveMetadata,
   type MemoryRepository,
@@ -291,6 +293,14 @@ class LocalMemoryRepository implements MemoryRepository {
       if ((await this.options.docs.read(recordKey(dir, record.id))) !== null) {
         throw invalid(`标识 ${record.id} 已存在`);
       }
+      const prior = await scanCanonicalHistory(this.options.docs, dir, input.scope, record.id);
+      if (prior.problems.length > 0) {
+        throw new MemoryError(prior.problems[0]!.code, prior.problems[0]!.message);
+      }
+      if (prior.revisions.at(-1)?.operation === 'remove') {
+        throw invalid(`标识 ${record.id} 已使用过，不能覆盖既有审计链`);
+      }
+      await removeHistoryAfter(this.options.docs, dir, record.id, 0);
       await writeRevision(this.options.docs, dir, 'add', record);
       await this.options.docs.write(recordKey(dir, record.id), recordDocument(record));
       return record;
@@ -334,6 +344,7 @@ class LocalMemoryRepository implements MemoryRepository {
         .get(id)
         ?.push({ operation: 'update', record: updated, at: updated.updatedAt });
     } else {
+      await removeHistoryAfter(this.options.docs, dir, id, current.revision);
       await writeRevision(this.options.docs, dir, 'update', updated);
       await this.options.docs.write(recordKey(dir, id), recordDocument(updated));
     }
@@ -388,25 +399,37 @@ class LocalMemoryRepository implements MemoryRepository {
         ?.push({ operation: 'remove', record: removed, at: removed.updatedAt });
       return true;
     }
+    await removeHistoryAfter(this.options.docs, dir, id, current.revision);
     await writeRevision(this.options.docs, dir, 'remove', removed);
     return this.options.docs.delete(recordKey(dir, id));
   }
 
   async history(scope: MemoryScope, id: string): Promise<readonly MemoryRevision[]> {
+    return (await this.historyScan(scope, id)).revisions;
+  }
+
+  async historyScan(scope: MemoryScope, id: string): Promise<MemoryHistoryScan> {
     const dir = resolveDir(this.options, scope);
     if (dir === undefined) {
-      return [...(this.histories[scope as 'session' | 'run'].get(id) ?? [])];
+      return {
+        revisions: [...(this.histories[scope as 'session' | 'run'].get(id) ?? [])],
+        problems: [],
+      };
     }
     if ((await manifestOf(this.options.docs, dir)) === null) {
-      return [];
+      return { revisions: [], problems: [] };
     }
-    const revisions = [...(await readCanonicalHistory(this.options.docs, dir, scope, id))];
+    const scan = await scanCanonicalHistory(this.options.docs, dir, scope, id);
+    const revisions = [...scan.revisions];
     revisions.sort((a, b) => a.record.revision - b.record.revision);
     const active = await this.get(scope, id);
     const last = revisions.at(-1);
     const committedRevision =
       active?.revision ?? (last?.operation === 'remove' ? last.record.revision : 0);
-    return revisions.filter((revision) => revision.record.revision <= committedRevision);
+    return {
+      revisions: revisions.filter((revision) => revision.record.revision <= committedRevision),
+      problems: scan.problems,
+    };
   }
 }
 

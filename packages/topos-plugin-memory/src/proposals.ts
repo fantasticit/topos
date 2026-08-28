@@ -1,9 +1,6 @@
 import type { DocKey, DocStore } from '@topos/core';
 
 import {
-  MEMORY_RECALL_POLICIES,
-  MEMORY_SCOPES,
-  PERSISTENT_MEMORY_SCOPES,
   MemoryError,
   type MemoryExtensions,
   type MemoryRecallPolicy,
@@ -12,10 +9,16 @@ import {
 } from './types.js';
 import { memoryStorageKey } from './storage-key.js';
 import type { MemoryMutationCoordinator } from './repository.js';
+import {
+  MEMORY_PROPOSAL_OPERATIONS,
+  MEMORY_PROPOSAL_STATUSES,
+  invalidProposal as invalid,
+  parseProposal,
+  validateProposalInput as validate,
+} from './proposal-validation.js';
 
-export const MEMORY_PROPOSAL_OPERATIONS = ['add', 'update', 'remove'] as const;
+export { MEMORY_PROPOSAL_OPERATIONS, MEMORY_PROPOSAL_STATUSES } from './proposal-validation.js';
 export type MemoryProposalOperation = (typeof MEMORY_PROPOSAL_OPERATIONS)[number];
-export const MEMORY_PROPOSAL_STATUSES = ['pending', 'accepted', 'rejected', 'stale'] as const;
 export type MemoryProposalStatus = (typeof MEMORY_PROPOSAL_STATUSES)[number];
 export const MEMORY_PROPOSAL_EXTENSION = 'topos.memory.proposal';
 
@@ -65,8 +68,20 @@ export interface MemoryProposalRepository {
   create(input: MemoryProposalInput, signal?: AbortSignal): Promise<MemoryProposal>;
   get(id: string): Promise<MemoryProposal | null>;
   list(status?: MemoryProposalStatus): Promise<readonly MemoryProposal[]>;
+  scan(status?: MemoryProposalStatus): Promise<MemoryProposalScan>;
   accept(id: string): Promise<MemoryProposal | null>;
   reject(id: string): Promise<MemoryProposal | null>;
+}
+
+export interface MemoryProposalProblem {
+  readonly key: string;
+  readonly code: 'corrupt-record' | 'unsupported-version';
+  readonly message: string;
+}
+
+export interface MemoryProposalScan {
+  readonly proposals: readonly MemoryProposal[];
+  readonly problems: readonly MemoryProposalProblem[];
 }
 
 export interface MemoryProposalRepositoryOptions {
@@ -78,92 +93,8 @@ export interface MemoryProposalRepositoryOptions {
   readonly coordinator?: MemoryMutationCoordinator | undefined;
 }
 
-function invalid(message: string): MemoryError {
-  return new MemoryError('invalid-input', message);
-}
-
 function proposalKey(dir: DocKey, id: string): DocKey {
   return `${dir}/${memoryStorageKey(id)}.json`;
-}
-
-function parseProposal(raw: string, key: DocKey): MemoryProposal {
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch (cause) {
-    throw new MemoryError('corrupt-record', `记忆候选 ${key} 不是合法 JSON。`, { cause });
-  }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new MemoryError('corrupt-record', `记忆候选 ${key} 不是 JSON 对象。`);
-  }
-  const stored = value as Record<string, unknown>;
-  const schemaVersion = stored.schemaVersion ?? 1;
-  if (!Number.isInteger(schemaVersion) || (schemaVersion as number) < 1) {
-    throw new MemoryError('corrupt-record', `记忆候选 ${key} 的 schemaVersion 无效。`);
-  }
-  if ((schemaVersion as number) > 1) {
-    throw new MemoryError(
-      'unsupported-version',
-      `记忆候选 ${key} 要求读取版本 ${String(schemaVersion)}；请升级 Topos。`,
-    );
-  }
-  const proposalDocument = { ...stored };
-  delete proposalDocument.schemaVersion;
-  const proposal = proposalDocument as unknown as MemoryProposal;
-  if (
-    typeof proposal.id !== 'string' ||
-    !MEMORY_PROPOSAL_OPERATIONS.includes(proposal.operation) ||
-    !MEMORY_PROPOSAL_STATUSES.includes(proposal.status) ||
-    typeof proposal.reason !== 'string'
-  ) {
-    throw new MemoryError('corrupt-record', `记忆候选 ${key} 缺少必需字段。`);
-  }
-  try {
-    validate(proposal);
-  } catch (cause) {
-    throw new MemoryError('corrupt-record', `记忆候选 ${key} 包含不可审核的内容。`, {
-      cause,
-    });
-  }
-  return proposal;
-}
-
-function validate(input: MemoryProposalInput): void {
-  if (input.id !== undefined && input.id.trim() === '') {
-    throw invalid('候选标识不能为空。');
-  }
-  if (input.reason.trim() === '') {
-    throw invalid('候选理由不能为空。');
-  }
-  if (input.operation === 'add') {
-    if (
-      input.suggested?.scope === undefined ||
-      input.suggested.text === undefined ||
-      input.suggested.text.trim() === ''
-    ) {
-      throw invalid('新增候选必须包含作用域与非空正文。');
-    }
-  } else if (input.target === undefined) {
-    throw invalid('更新或删除候选必须包含目标标识与预期修订。');
-  }
-  if (input.suggested?.scope !== undefined && !MEMORY_SCOPES.includes(input.suggested.scope)) {
-    throw invalid('候选作用域无效。');
-  }
-  if (
-    input.suggested?.scope !== undefined &&
-    !PERSISTENT_MEMORY_SCOPES.includes(input.suggested.scope)
-  ) {
-    throw invalid('持久候选的作用域只能是 user 或 workspace。');
-  }
-  if (input.target !== undefined && !PERSISTENT_MEMORY_SCOPES.includes(input.target.scope)) {
-    throw invalid('持久候选的目标作用域只能是 user 或 workspace。');
-  }
-  if (
-    input.suggested?.recall !== undefined &&
-    !MEMORY_RECALL_POLICIES.includes(input.suggested.recall)
-  ) {
-    throw invalid('候选召回策略无效。');
-  }
 }
 
 function sameInput(proposal: MemoryProposal, input: MemoryProposalInput): boolean {
@@ -299,20 +230,40 @@ class LocalMemoryProposalRepository implements MemoryProposalRepository {
   }
 
   async list(status?: MemoryProposalStatus): Promise<readonly MemoryProposal[]> {
+    return (await this.scan(status)).proposals;
+  }
+
+  async scan(status?: MemoryProposalStatus): Promise<MemoryProposalScan> {
     const proposals: MemoryProposal[] = [];
+    const problems: MemoryProposalProblem[] = [];
     for (const key of await this.options.docs.list(this.options.dir)) {
       if (!key.endsWith('.json')) {
         continue;
       }
       const raw = await this.options.docs.read(key);
       if (raw !== null) {
-        const proposal = parseProposal(raw, key);
-        if (status === undefined || proposal.status === status) {
-          proposals.push(proposal);
+        try {
+          const proposal = parseProposal(raw, key);
+          if (status === undefined || proposal.status === status) {
+            proposals.push(proposal);
+          }
+        } catch (error) {
+          const failure =
+            error instanceof MemoryError
+              ? error
+              : new MemoryError('corrupt-record', `记忆候选 ${key} 读取失败。`, {
+                  cause: error,
+                });
+          problems.push({
+            key,
+            code: failure.code === 'unsupported-version' ? failure.code : 'corrupt-record',
+            message: failure.message,
+          });
         }
       }
     }
-    return proposals.sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+    proposals.sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+    return { proposals, problems };
   }
 
   async accept(id: string): Promise<MemoryProposal | null> {

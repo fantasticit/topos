@@ -19,6 +19,7 @@ import {
   readMemoryRecords,
   recordKey,
   scanMemoryRecords,
+  scanCanonicalHistory,
   writeRevision,
 } from '@/repository-documents';
 import type { MemoryRecord } from '@/types';
@@ -205,15 +206,22 @@ describe('规范活动头与历史', () => {
     expect(scan.problems.every((problem) => problem.code === 'corrupt-record')).toBe(true);
   });
 
-  it('历史修订的标识、作用域或版本与路径不一致时拒绝读取', async () => {
+  it('历史修订逐项隔离损坏文档，健康修订仍可读取', async () => {
     const docs = new Docs();
+    await writeRevision(docs, 'memory', 'add', RECORD);
     docs.values.set(
       historyKey('memory', RECORD.id, 2),
       revisionDocument({ operation: 'update', record: RECORD, at: 11 }),
     );
 
+    await expect(readCanonicalHistory(docs, 'memory', 'workspace', RECORD.id)).resolves.toEqual([
+      { operation: 'add', record: RECORD, at: 10 },
+    ]);
     await expect(
-      readCanonicalHistory(docs, 'memory', 'workspace', RECORD.id),
-    ).rejects.toMatchObject({ code: 'corrupt-record' });
+      scanCanonicalHistory(docs, 'memory', 'workspace', RECORD.id),
+    ).resolves.toMatchObject({
+      revisions: [{ operation: 'add' }],
+      problems: [{ code: 'corrupt-record' }],
+    });
   });
 });

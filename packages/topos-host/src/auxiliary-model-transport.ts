@@ -1,0 +1,13 @@
+import {
+  createOpenAITransport,
+  type AuxiliaryModelTransportFactory,
+  type UsageField,
+} from '@topos/core';
+
+/** 桌面组合根为辅助模型调用具体化同一条 OpenAI 兼容传输。 */
+export const auxiliaryModelTransport: AuxiliaryModelTransportFactory = (profile, apiKey) =>
+  createOpenAITransport({
+    baseUrl: profile.baseUrl,
+    apiKey,
+    fillUsage: profile.fillUsage as readonly UsageField[],
+  });

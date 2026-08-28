@@ -30,10 +30,10 @@ import {
   type MemoryContextPayload,
 } from './events.js';
 import {
+  createEmbeddingVectorCache,
   recallMemories,
   type EmbeddingProvider,
   type EmbeddingVectorCache,
-  type MemoryCandidateIndex,
 } from './recall.js';
 import { createMemoryRepository } from './repository.js';
 import type { MemoryMutationCoordinator } from './repository.js';
@@ -76,8 +76,6 @@ export interface MemoryConfig {
   readonly embedding?: EmbeddingProvider | undefined;
   readonly embeddingCache?: EmbeddingVectorCache | undefined;
   readonly embeddingTimeoutMs?: number | undefined;
-  /** 可选派生索引；权威内容仍由 repository 水合并核验修订。 */
-  readonly candidateIndex?: MemoryCandidateIndex | undefined;
   /** 候选整理默认关闭；只有组合根提供持久调度器时才启用。 */
   readonly proposalScheduler?: MemoryProposalScheduler | undefined;
   /** 关闭自动召回，只留工具面。写得进读得出，但不主动形成上下文快照。 */
@@ -180,42 +178,38 @@ function contextEventOf(value: unknown): MemoryContextEvent | undefined {
   return value as MemoryContextEvent;
 }
 
-async function latestContextPayload(
-  log: SessionLog,
-  runId: string,
-  turnId?: string,
-): Promise<MemoryContextPayload | undefined> {
-  const records = await log.records();
-  for (let index = records.length - 1; index >= 0; index -= 1) {
-    const event = contextEventOf(records[index]?.value);
-    if (
-      event !== undefined &&
-      event.payload.runId === runId &&
-      (turnId === undefined || event.payload.turnId === turnId)
-    ) {
-      return event.payload;
-    }
-  }
-  return undefined;
+interface ContextCursor {
+  observedSeq: number;
+  maskedThroughSeq: number;
+  latest?: { readonly seq: number; readonly payload: MemoryContextPayload } | undefined;
 }
 
-async function contextIsVisible(log: SessionLog, payload: MemoryContextPayload): Promise<boolean> {
-  const records = await log.records();
-  const boundary = maskBoundaryOf(records, { runId: payload.runId });
-  for (let index = records.length - 1; index >= 0; index -= 1) {
-    const record = records[index];
-    if (record === undefined || record.seq <= boundary) {
-      break;
-    }
+/**
+ * 只读取上一步之后新增的日志记录。
+ *
+ * 记忆拦截器只需要两项状态：当前运行最近一次快照，以及它有没有被后来的替换投影遮蔽。
+ * 两者都可以单调增量维护；每步从序号 1 重放整条会话只是在重复 JSON 解析。
+ */
+async function advanceContext(
+  log: SessionLog,
+  runId: string,
+  cursor: ContextCursor,
+): Promise<void> {
+  const appended = [];
+  for await (const record of log.read(cursor.observedSeq)) {
+    cursor.observedSeq = record.seq;
+    appended.push(record);
     const event = contextEventOf(record.value);
-    if (event !== undefined) {
-      if (event.payload.runId !== payload.runId) {
-        continue;
-      }
-      return event.payload.turnId === payload.turnId && event.payload.text === payload.text;
+    if (event?.payload.runId === runId) {
+      cursor.latest = { seq: record.seq, payload: event.payload };
     }
   }
-  return false;
+  if (appended.length > 0) {
+    cursor.maskedThroughSeq = Math.max(
+      cursor.maskedThroughSeq,
+      maskBoundaryOf(appended, { runId }),
+    );
+  }
 }
 
 export interface AttachMemoryContextOptions {
@@ -226,7 +220,6 @@ export interface AttachMemoryContextOptions {
   readonly embedding?: EmbeddingProvider | undefined;
   readonly embeddingCache?: EmbeddingVectorCache | undefined;
   readonly embeddingTimeoutMs?: number | undefined;
-  readonly candidateIndex?: MemoryCandidateIndex | undefined;
   readonly onNotice?: ((notice: { code: string; message: string }) => void) | undefined;
   readonly emit?: AgentEventSink | undefined;
 }
@@ -236,56 +229,53 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
   const { run } = options;
   const log = run.session.log;
   const bus = run.session.workspace.process.registry.events;
-  let current: MemoryContextPayload | undefined;
+  const cursor: ContextCursor = { observedSeq: 0, maskedThroughSeq: 0 };
+  // 派生向量只在这一份能力装配内复用；不得跨工作区、用户或宿主进程共享。
+  const embeddingCache =
+    options.embedding === undefined
+      ? undefined
+      : (options.embeddingCache ?? createEmbeddingVectorCache());
   return bus.use(AGENT_PRE_STEP, async (payload, next) => {
     if (payload.runId !== run.runId) {
       return next();
     }
+    await advanceContext(log, run.runId, cursor);
     const turnId = `${run.runId}:${payload.turnIndex}`;
     const query = queryOf(payload.claim.inputs);
-    if (current?.turnId !== turnId) {
-      current = await latestContextPayload(log, run.runId, turnId);
-      if (current === undefined && query !== '') {
-        const result = await recallMemories({
-          repository: options.repository,
-          query,
-          runId: run.runId,
-          turnId,
-          ...(options.budgetTokens === undefined ? {} : { budgetTokens: options.budgetTokens }),
-          ...(options.contextWindowTokens === undefined
-            ? {}
-            : { contextWindowTokens: options.contextWindowTokens }),
-          ...(options.embedding === undefined ? {} : { embedding: options.embedding }),
-          ...(options.embeddingCache === undefined
-            ? {}
-            : { embeddingCache: options.embeddingCache }),
-          ...(options.embeddingTimeoutMs === undefined
-            ? {}
-            : { embeddingTimeoutMs: options.embeddingTimeoutMs }),
-          ...(options.candidateIndex === undefined
-            ? {}
-            : { candidateIndex: options.candidateIndex }),
+    if (cursor.latest?.payload.turnId !== turnId && query !== '') {
+      const result = await recallMemories({
+        repository: options.repository,
+        query,
+        runId: run.runId,
+        turnId,
+        ...(options.budgetTokens === undefined ? {} : { budgetTokens: options.budgetTokens }),
+        ...(options.contextWindowTokens === undefined
+          ? {}
+          : { contextWindowTokens: options.contextWindowTokens }),
+        ...(options.embedding === undefined ? {} : { embedding: options.embedding }),
+        ...(embeddingCache === undefined ? {} : { embeddingCache }),
+        ...(options.embeddingTimeoutMs === undefined
+          ? {}
+          : { embeddingTimeoutMs: options.embeddingTimeoutMs }),
+      });
+      const appended = await log.append([result.event]);
+      cursor.latest = { seq: appended.to, payload: result.payload };
+      if (memoryContextShouldDisplay(result.payload)) {
+        options.emit?.(memoryContextDisplayEvent(result.payload));
+      }
+      for (const fallback of result.payload.fallback) {
+        options.onNotice?.({
+          code: `${MEMORY_NAMESPACE}.${fallback}`,
+          message: `记忆召回已降级：${fallback}。`,
         });
-        current = result.payload;
-        await log.append([result.event]);
-        if (memoryContextShouldDisplay(result.payload)) {
-          options.emit?.(memoryContextDisplayEvent(result.payload));
-        }
-        for (const fallback of result.payload.fallback) {
-          options.onNotice?.({
-            code: `${MEMORY_NAMESPACE}.${fallback}`,
-            message: `记忆召回已降级：${fallback}。`,
-          });
-        }
       }
     }
-    if (current === undefined) {
-      current = await latestContextPayload(log, run.runId);
-    }
-    if (current !== undefined && !(await contextIsVisible(log, current))) {
-      await log.append([memoryContextEvent(current)]);
-      if (memoryContextShouldDisplay(current)) {
-        options.emit?.(memoryContextDisplayEvent(current));
+    const current = cursor.latest;
+    if (current !== undefined && current.seq <= cursor.maskedThroughSeq) {
+      const appended = await log.append([memoryContextEvent(current.payload)]);
+      cursor.latest = { seq: appended.to, payload: current.payload };
+      if (memoryContextShouldDisplay(current.payload)) {
+        options.emit?.(memoryContextDisplayEvent(current.payload));
       }
     }
     return next();

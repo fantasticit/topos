@@ -68,11 +68,30 @@ export interface MemoryRevisionView {
   readonly at: number;
 }
 
+export interface MemoryHistoryProblemView {
+  readonly scope: 'user' | 'workspace' | 'session' | 'run';
+  readonly key: string;
+  readonly code: 'corrupt-record' | 'unsupported-version';
+  readonly message: string;
+}
+
+export interface MemoryHistoryView {
+  readonly revisions: readonly MemoryRevisionView[];
+  readonly problems: readonly MemoryHistoryProblemView[];
+}
+
 export interface MemorySnapshot {
   readonly user: readonly EditableMemoryRecord[];
   readonly workspace: readonly EditableMemoryRecord[] | null;
   readonly proposals: readonly MemoryProposalView[];
+  readonly proposalProblems: readonly MemoryProposalProblemView[];
   readonly proposalFormationEnabled: boolean;
+}
+
+export interface MemoryProposalProblemView {
+  readonly key: string;
+  readonly code: 'corrupt-record' | 'unsupported-version';
+  readonly message: string;
 }
 
 function malformedReply(): Error {
@@ -110,11 +129,18 @@ function recordsOf(value: unknown): readonly EditableMemoryRecord[] {
   return value.map(recordOf);
 }
 
-function proposalsOf(value: unknown): readonly MemoryProposalView[] {
-  if (!Array.isArray(value)) {
+function proposalsOf(value: unknown): {
+  readonly proposals: readonly MemoryProposalView[];
+  readonly problems: readonly MemoryProposalProblemView[];
+} {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw malformedReply();
   }
-  return value.map((entry) => {
+  const body = value as { readonly proposals?: unknown; readonly problems?: unknown };
+  if (!Array.isArray(body.proposals) || !Array.isArray(body.problems)) {
+    throw malformedReply();
+  }
+  const proposals = body.proposals.map((entry) => {
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
       throw malformedReply();
     }
@@ -124,6 +150,21 @@ function proposalsOf(value: unknown): readonly MemoryProposalView[] {
     }
     return proposal;
   });
+  const problems = body.problems.map((entry) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw malformedReply();
+    }
+    const problem = entry as MemoryProposalProblemView;
+    if (
+      typeof problem.key !== 'string' ||
+      typeof problem.message !== 'string' ||
+      (problem.code !== 'corrupt-record' && problem.code !== 'unsupported-version')
+    ) {
+      throw malformedReply();
+    }
+    return problem;
+  });
+  return { proposals, problems };
 }
 
 function workspaceParam(workspaceId: string): { workspaceId?: string } {
@@ -143,7 +184,7 @@ export async function readMemorySnapshot(
       : bridge.call('memory.list', { scope: 'workspace', workspaceId }).then(recordsOf);
   const proposals =
     workspaceId === ''
-      ? Promise.resolve([])
+      ? Promise.resolve({ proposals: [], problems: [] })
       : bridge.call('memory.proposals.list', { workspaceId, status: 'pending' }).then(proposalsOf);
   const settings = bridge.call('desktop.settings');
   const [userRecords, workspaceRecords, proposalRecords, desktopSettings] = await Promise.all([
@@ -155,7 +196,8 @@ export async function readMemorySnapshot(
   return {
     user: userRecords,
     workspace: workspaceRecords,
-    proposals: proposalRecords,
+    proposals: proposalRecords.proposals,
+    proposalProblems: proposalRecords.problems,
     proposalFormationEnabled:
       typeof desktopSettings === 'object' &&
       desktopSettings !== null &&
@@ -208,15 +250,34 @@ export async function readMemoryHistory(
   bridge: HostBridge,
   workspaceId: string,
   record: Pick<EditableMemoryRecord, 'id' | 'scope'>,
-): Promise<readonly MemoryRevisionView[]> {
+): Promise<MemoryHistoryView> {
   const value = await bridge.call('memory.history', {
     ...record,
     ...workspaceParam(workspaceId),
   });
-  if (!Array.isArray(value)) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw malformedReply();
   }
-  return value as readonly MemoryRevisionView[];
+  const body = value as { readonly revisions?: unknown; readonly problems?: unknown };
+  if (!Array.isArray(body.revisions) || !Array.isArray(body.problems)) {
+    throw malformedReply();
+  }
+  const problems = body.problems.map((entry) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw malformedReply();
+    }
+    const problem = entry as MemoryHistoryProblemView;
+    if (
+      !['user', 'workspace', 'session', 'run'].includes(problem.scope) ||
+      typeof problem.key !== 'string' ||
+      typeof problem.message !== 'string' ||
+      (problem.code !== 'corrupt-record' && problem.code !== 'unsupported-version')
+    ) {
+      throw malformedReply();
+    }
+    return problem;
+  });
+  return { revisions: body.revisions as readonly MemoryRevisionView[], problems };
 }
 
 export async function reviewMemoryProposal(

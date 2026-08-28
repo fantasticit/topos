@@ -182,26 +182,9 @@ describe('一条条目摊成界面要的形状', () => {
       eventType: 'extension',
       extType: 'topos.memory.context',
       extensionPayload: {
-        records: [
-          {
-            text: first,
-            id: 'm1',
-            revision: 1,
-            scope: 'workspace',
-            source: 'model',
-            reasons: ['lexical'],
-          },
-          {
-            text: second,
-            id: 'm2',
-            revision: 2,
-            scope: 'user',
-            source: 'user',
-            reasons: ['always'],
-          },
-        ],
-        budget: { truncated: true },
-        fallback: ['embedding-timeout'],
+        records: [{ text: first }, { text: second }],
+        truncated: true,
+        degraded: true,
       },
     };
     const view = replayEntryViewOf(entry);

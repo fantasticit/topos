@@ -48,6 +48,12 @@ async function fixture() {
   const workspace = await openWorkspaceContext(process, { userId: 'u1', workspaceId: 'w1' });
   const session = openSessionContext(workspace, { sessionId: 's1' });
   const run = beginRun(session, { runId: 'r1' });
+  let fullLogReads = 0;
+  const records = session.log.records.bind(session.log);
+  session.log.records = async (options) => {
+    fullLogReads += 1;
+    return records(options);
+  };
   const repository: MemoryRepository = {
     create: async () => CURRENT,
     history: async () => [],
@@ -55,7 +61,7 @@ async function fixture() {
     remove: async () => false,
     update: async () => null,
   };
-  return { process, session, run, repository };
+  return { process, session, run, repository, fullLogReads: () => fullLogReads };
 }
 
 async function captureTurnStart(
@@ -134,6 +140,7 @@ describe('候选整理调度', () => {
     });
     expect(JSON.stringify(scheduled[0])).not.toContain('大量原始输出');
     expect(scheduled[0]?.source.fromSeq).toBeLessThan(scheduled[0]?.source.toSeq ?? 0);
+    expect(target.fullLogReads()).toBe(0);
     dispose();
   });
 
@@ -165,15 +172,16 @@ describe('候选整理调度', () => {
     const scheduled: MemoryOrganizerInput[] = [];
     const repository: MemoryRepository = {
       ...target.repository,
-      list: async (scope) => {
-        if (scope === 'user') {
-          return [USER_CURRENT];
+      get: async (scope, id) => {
+        if (scope === 'user' && id === USER_CURRENT.id) {
+          return USER_CURRENT;
         }
-        if (scope === 'workspace') {
-          return [CURRENT];
+        if (scope === 'workspace' && id === CURRENT.id) {
+          return CURRENT;
         }
-        return [];
+        return null;
       },
+      list: async () => Promise.reject(new Error('相关记忆不应全表扫描')),
     };
     const dispose = attachMemoryOrganizer({
       run: target.run,

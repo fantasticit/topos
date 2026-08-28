@@ -100,6 +100,18 @@ describe('记忆召回候选', () => {
     );
   });
 
+  it('两个字符的常见片段不会被提升为精确短语命中', async () => {
+    const result = await recallMemories({
+      repository: repository([record('unrelated', 'workspace', '每天发布工作摘要')]),
+      query: '请发布新版本',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 1024,
+    });
+
+    expect(result.selected[0]?.reasons).not.toContain('phrase');
+  });
+
   it('配置 embedding 后可召回没有共同词元的语义改写', async () => {
     const embedding: EmbeddingProvider = {
       id: 'fake-embedding',
@@ -245,60 +257,6 @@ describe('记忆召回候选', () => {
     expect(result.payload.fallback).toEqual([
       'record-unavailable:workspace:id-62726f6b656e.json:corrupt-record',
     ]);
-  });
-
-  it('配置候选索引后只按引用读取活动记录，不扫描完整仓储', async () => {
-    const indexed = record('indexed', 'workspace', '部署脚本先迁移数据库');
-    const base = repository([]);
-    const indexedRepository: MemoryRepository = {
-      ...base,
-      list: async () => {
-        throw new Error('不应全量扫描');
-      },
-      get: async (scope, id) => (scope === indexed.scope && id === indexed.id ? indexed : null),
-    };
-
-    const result = await recallMemories({
-      repository: indexedRepository,
-      candidateIndex: {
-        id: 'fake-index',
-        candidates: async () => ({
-          always: [],
-          lexical: [{ scope: 'workspace', id: 'indexed', revision: 1 }],
-        }),
-      },
-      query: '部署脚本',
-      runId: 'run-1',
-      turnId: 'turn-1',
-      budgetTokens: 1024,
-    });
-
-    expect(result.selected.map((item) => item.record.id)).toEqual(['indexed']);
-    expect(result.payload.fallback).toEqual([]);
-  });
-
-  it('候选索引的过期修订只产生诊断，不把旧引用当作权威内容注入', async () => {
-    const current = record('indexed', 'workspace', '已经更正的内容', { revision: 2 });
-    const result = await recallMemories({
-      repository: {
-        ...repository([]),
-        get: async () => current,
-      },
-      candidateIndex: {
-        id: 'stale-index',
-        candidates: async () => ({
-          always: [],
-          lexical: [{ scope: 'workspace', id: 'indexed', revision: 1 }],
-        }),
-      },
-      query: '旧内容',
-      runId: 'run-1',
-      turnId: 'turn-1',
-      budgetTokens: 1024,
-    });
-
-    expect(result.selected).toEqual([]);
-    expect(result.payload.fallback).toEqual(['candidate-index-stale:workspace:indexed@1']);
   });
 });
 

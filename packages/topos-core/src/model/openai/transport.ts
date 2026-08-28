@@ -18,6 +18,8 @@ import OpenAI from 'openai';
 import type { ToolCallRecord } from '../../session/types.js';
 import {
   ModelError,
+  type AuxiliaryPromptRequest,
+  type EmbeddingTransportRequest,
   type ModelCallResponse,
   type ModelStopReason,
   type ModelStreamChunk,
@@ -184,6 +186,54 @@ function toolCallsOf(raw: unknown): readonly ToolCallRecord[] {
   });
 }
 
+async function embedWithClient(
+  client: OpenAI,
+  request: EmbeddingTransportRequest,
+  context: TransportContext,
+  fail: (error: unknown) => unknown,
+): Promise<readonly (readonly number[])[]> {
+  try {
+    const response = await client.embeddings.create(
+      { model: request.model, input: [...request.input], encoding_format: 'float' },
+      requestOptionsOf(context),
+    );
+    return [...response.data]
+      .sort((left, right) => left.index - right.index)
+      .map((entry) => [...entry.embedding]);
+  } catch (error: unknown) {
+    throw fail(error);
+  }
+}
+
+async function completePromptWithClient(
+  client: OpenAI,
+  request: AuxiliaryPromptRequest,
+  context: TransportContext,
+  options: OpenAITransportOptions,
+  gates: TransportGates,
+  fail: (error: unknown) => unknown,
+): Promise<string> {
+  let completion;
+  try {
+    completion = await client.chat.completions.create(
+      {
+        model: request.model,
+        messages: [{ role: 'user', content: request.prompt }],
+        temperature: request.temperature ?? 0,
+        stream: false,
+      },
+      requestOptionsOf(context),
+    );
+  } catch (error: unknown) {
+    throw fail(error);
+  }
+  const content = responseOf(completion as unknown as Record<string, unknown>, options, gates).text;
+  if (typeof content !== 'string' || content.trim() === '') {
+    throw new ModelError('MODEL_RESPONSE_INVALID', '文本补全端点没有返回正文。');
+  }
+  return content;
+}
+
 export function createOpenAITransport(options: OpenAITransportOptions): ModelTransport {
   requireConfig(options);
   // 闸门挂在**传输层实例**上：「这个端点不回传缓存写入量」是关于端点的一句话，
@@ -211,6 +261,20 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
 
   return {
     id: options.id ?? 'openai',
+
+    async embed(
+      request: EmbeddingTransportRequest,
+      context: TransportContext,
+    ): Promise<readonly (readonly number[])[]> {
+      return embedWithClient(client, request, context, fail);
+    },
+
+    async completePrompt(
+      request: AuxiliaryPromptRequest,
+      context: TransportContext,
+    ): Promise<string> {
+      return completePromptWithClient(client, request, context, options, gates, fail);
+    },
 
     async *stream(
       request: TransportRequest,

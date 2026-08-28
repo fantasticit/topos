@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { memoryProposalSummaryOf } from './memory-commands.js';
 import type {
   EditableMemoryRecord,
+  MemoryHistoryView,
   MemoryProposalView,
-  MemoryRevisionView,
   MemorySnapshot,
   PersistentMemoryScope,
 } from './memory-commands.js';
@@ -17,6 +17,7 @@ const EMPTY: MemorySnapshot = {
   user: [],
   workspace: null,
   proposals: [],
+  proposalProblems: [],
   proposalFormationEnabled: false,
 };
 
@@ -32,7 +33,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
   const [editing, setEditing] = useState<EditorState | null>(null);
   const [history, setHistory] = useState<{
     readonly record: EditableMemoryRecord;
-    readonly entries: readonly MemoryRevisionView[];
+    readonly result: MemoryHistoryView;
   } | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,7 +66,7 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
     await load();
   };
   const showHistory = async (record: EditableMemoryRecord) => {
-    setHistory({ record, entries: await props.port.history(record) });
+    setHistory({ record, result: await props.port.history(record) });
   };
 
   if (loading) {
@@ -104,7 +105,11 @@ export function MemoryCenter(props: { readonly port: MemoryPort }) {
           }}
         />
       </div>
-      <ProposalSection proposals={snapshot.proposals} onReview={review} />
+      <ProposalSection
+        proposals={snapshot.proposals}
+        problems={snapshot.proposalProblems}
+        onReview={review}
+      />
       <MemorySection
         scope="user"
         records={snapshot.user}
@@ -361,9 +366,10 @@ function MemoryEditor(props: {
 
 function ProposalSection(props: {
   readonly proposals: readonly MemoryProposalView[];
+  readonly problems: MemorySnapshot['proposalProblems'];
   readonly onReview: (proposal: MemoryProposalView, decision: 'accept' | 'reject') => Promise<void>;
 }) {
-  if (props.proposals.length === 0) {
+  if (props.proposals.length === 0 && props.problems.length === 0) {
     return null;
   }
   return (
@@ -372,6 +378,15 @@ function ProposalSection(props: {
         <h3>待审核候选</h3>
         <p>接受后才会写入正式记忆；目标已变化的候选会标记为过期。</p>
       </header>
+      {props.problems.length === 0 ? null : (
+        <Alert
+          type="warning"
+          showIcon
+          data-memory-proposal-problems={props.problems.length}
+          message="部分待审核候选无法读取"
+          description="其余候选仍可正常审核。请更新应用后重试；若问题持续，请检查记忆存储中的候选文档。"
+        />
+      )}
       {props.proposals.map((proposal) => {
         const summary = memoryProposalSummaryOf(proposal);
         const operation = {
@@ -412,14 +427,23 @@ function ProposalSection(props: {
 function HistoryModal(props: {
   readonly history: {
     readonly record: EditableMemoryRecord;
-    readonly entries: readonly MemoryRevisionView[];
+    readonly result: MemoryHistoryView;
   };
   readonly onClose: () => void;
 }) {
   return (
     <Modal open title="修订历史" footer={null} onCancel={props.onClose}>
+      {props.history.result.problems.length === 0 ? null : (
+        <Alert
+          type="warning"
+          showIcon
+          data-memory-history-problems={props.history.result.problems.length}
+          message="部分修订无法读取"
+          description="其余修订仍可正常查看。请更新应用后重试；若问题持续，请检查记忆存储。"
+        />
+      )}
       <div className={styles.list} data-memory-history={props.history.record.id}>
-        {props.history.entries.map((entry) => (
+        {props.history.result.revisions.map((entry) => (
           <article className={styles.card} key={`${entry.operation}:${entry.record.revision}`}>
             <div className={styles.meta}>
               <span>{entry.operation}</span>

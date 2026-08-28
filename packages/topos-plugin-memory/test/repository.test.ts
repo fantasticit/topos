@@ -8,7 +8,7 @@ import {
   type MemoryRepositoryOptions,
 } from '@/repository';
 import { historyKey, recordKey } from '@/repository-documents';
-import { recordDocument } from '@/repository-format';
+import { recordDocument, revisionDocument } from '@/repository-format';
 import type { MemoryRecord, MemoryRevision } from '@/types';
 
 class MemoryDocs implements Pick<DocStore, 'read' | 'write' | 'delete' | 'list'> {
@@ -88,6 +88,59 @@ describe('MemoryRepository 修订语义', () => {
       code: 'revision-conflict',
     });
     expect((await repository.list('workspace'))[0]?.text).toBe('当前内容');
+  });
+
+  it('下一次写事务回收活动头之后的孤儿修订，再写入唯一的新修订', async () => {
+    const docs = new MemoryDocs();
+    const repository = createMemoryRepository(options(docs));
+    const created = await repository.create({
+      id: 'stable-id',
+      scope: 'workspace',
+      text: '初始内容',
+    });
+    const dir = 'workspaces/workspace-1/memory';
+    docs.values.set(
+      historyKey(dir, created.id, 2),
+      revisionDocument({
+        operation: 'update',
+        record: { ...created, revision: 2, text: '中断写入', updatedAt: 102 },
+        at: 102,
+      }),
+    );
+    docs.values.set(historyKey(dir, created.id, 9), '{');
+
+    await repository.update('workspace', created.id, {
+      expectedRevision: 1,
+      text: '正式更新',
+    });
+
+    expect(docs.values.has(historyKey(dir, created.id, 9))).toBe(false);
+    expect(
+      (await repository.history('workspace', created.id)).map((entry) => entry.record.text),
+    ).toEqual(['初始内容', '正式更新']);
+  });
+
+  it('审计读取只返回活动头已经提交的修订，忽略中断留下的更高版本', async () => {
+    const docs = new MemoryDocs();
+    const repository = createMemoryRepository(options(docs));
+    const created = await repository.create({
+      id: 'stable-id',
+      scope: 'workspace',
+      text: '已提交内容',
+    });
+    const dir = 'workspaces/workspace-1/memory';
+    docs.values.set(
+      historyKey(dir, created.id, 2),
+      revisionDocument({
+        operation: 'update',
+        record: { ...created, revision: 2, text: '未提交内容', updatedAt: 102 },
+        at: 102,
+      }),
+    );
+
+    expect(
+      (await repository.history('workspace', created.id)).map((entry) => entry.record.text),
+    ).toEqual(['已提交内容']);
   });
 
   it('共享会话桶的并发更新只允许一个写者提交', async () => {

@@ -56,6 +56,12 @@ async function fixture() {
   const session = openSessionContext(workspace, { sessionId: 'session-1' });
   const run = beginRun(session, { runId: 'run-1' });
   let reads = 0;
+  let fullLogReads = 0;
+  const records = session.log.records.bind(session.log);
+  session.log.records = async (options) => {
+    fullLogReads += 1;
+    return records(options);
+  };
   const repository: MemoryRepository = {
     create: async () => {
       throw new Error('unused');
@@ -68,7 +74,14 @@ async function fixture() {
     remove: async () => false,
     update: async () => null,
   };
-  return { process, session, run, repository, reads: () => reads };
+  return {
+    process,
+    session,
+    run,
+    repository,
+    reads: () => reads,
+    fullLogReads: () => fullLogReads,
+  };
 }
 
 async function fireStep(
@@ -108,6 +121,7 @@ describe('每轮记忆上下文快照', () => {
     await fireStep(target.process, 0, 1);
 
     expect(target.reads()).toBe(4);
+    expect(target.fullLogReads()).toBe(0);
     expect(
       contextEvents((await target.session.log.records()).map((record) => record.value)),
     ).toHaveLength(1);
@@ -182,6 +196,39 @@ describe('每轮记忆上下文快照', () => {
     );
     expect(events.map((event) => event.payload.runId)).toEqual(['run-1', 'run-2']);
     expect(target.reads()).toBe(8);
+    disposeFirst();
+    disposeSecond();
+  });
+
+  it('向量缓存归当前能力装配所有，不跨工作区复用记录向量', async () => {
+    const first = await fixture();
+    const second = await fixture();
+    const calls: string[][] = [];
+    const embedding = {
+      id: 'shared-provider-id',
+      embed: async (texts: readonly string[]) => {
+        calls.push([...texts]);
+        return texts.map(() => [1]);
+      },
+    };
+    const disposeFirst = attachMemoryContext({
+      run: first.run,
+      repository: first.repository,
+      embedding,
+    });
+    const disposeSecond = attachMemoryContext({
+      run: second.run,
+      repository: second.repository,
+      embedding,
+    });
+
+    await fireStep(first.process, 0, 0, '部署脚本');
+    await fireStep(second.process, 0, 0, '部署脚本');
+
+    expect(calls).toEqual([
+      ['部署脚本', MEMORY.text],
+      ['部署脚本', MEMORY.text],
+    ]);
     disposeFirst();
     disposeSecond();
   });

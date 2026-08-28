@@ -133,13 +133,15 @@ async function findById(
   repository: MemoryRepository,
   id: string,
 ): Promise<MemoryRecord | undefined> {
-  const matches: MemoryRecord[] = [];
-  for (const scope of MEMORY_SCOPES) {
-    const record = (await repository.list(scope)).find((item) => item.id === id);
-    if (record !== undefined) {
-      matches.push(record);
-    }
-  }
+  const matches = (
+    repository.get === undefined
+      ? await Promise.all(
+          MEMORY_SCOPES.map(async (scope) =>
+            (await repository.list(scope)).find((item) => item.id === id),
+          ),
+        )
+      : await Promise.all(MEMORY_SCOPES.map((scope) => repository.get?.(scope, id)))
+  ).filter((record): record is MemoryRecord => record !== undefined && record !== null);
   if (matches.length > 1) {
     throw new MemoryError(
       'invalid-input',

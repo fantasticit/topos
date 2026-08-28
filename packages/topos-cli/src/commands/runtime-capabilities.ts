@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import {
+  createOpenAITransport,
   embeddingProviderFor,
   imageDescriberFor,
   imageGeneratorFor,
@@ -23,8 +24,10 @@ import {
 import type {
   AgentConfig,
   AgentEventSink,
+  AuxiliaryModelTransportFactory,
   InputResponder,
   RunContext,
+  UsageField,
   WorkspaceContext,
 } from '@topos/core';
 import {
@@ -75,10 +78,18 @@ async function modelPortsOf(
   signal: AbortSignal,
 ): Promise<CapabilityModelPorts> {
   const { models } = await readSystemConfig(workspace.process.docs);
+  const transportFor: AuxiliaryModelTransportFactory = (profile, apiKey) =>
+    createOpenAITransport({
+      baseUrl: profile.baseUrl,
+      apiKey,
+      fillUsage: profile.fillUsage as readonly UsageField[],
+    });
   return {
     describe: imageDescriberFor(models, IMAGE_UNDERSTANDING_MODEL_SLOT.key, { signal }),
     generate: imageGeneratorFor(models, IMAGE_GENERATION_MODEL_SLOT.key, { signal }),
-    embedding: embeddingProviderFor(models, MEMORY_EMBEDDING_MODEL_SLOT.key, { signal }),
+    embedding: embeddingProviderFor(models, MEMORY_EMBEDDING_MODEL_SLOT.key, transportFor, {
+      signal,
+    }),
   };
 }
 

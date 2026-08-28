@@ -107,6 +107,38 @@ describe('记忆工具面', () => {
     expect((await target.repository.list('workspace'))[0]?.text).toBe('工作区级');
   });
 
+  it('按标识更新通过四个作用域的点读定位，不扫描任何作用域的完整列表', async () => {
+    const target = tools();
+    await target.repository.create({
+      id: 'point-read',
+      scope: 'workspace',
+      text: '旧内容',
+      source: 'model',
+    });
+    const scopes: string[] = [];
+    const repository: MemoryRepository = {
+      create: target.repository.create.bind(target.repository),
+      get: async (scope, id) => {
+        scopes.push(scope);
+        return target.repository.get?.(scope, id) ?? null;
+      },
+      list: async () => {
+        throw new Error('不应全表扫描');
+      },
+      update: target.repository.update.bind(target.repository),
+      remove: target.repository.remove.bind(target.repository),
+      history: target.repository.history.bind(target.repository),
+    };
+    const update = createMemoryRepositoryTools({ repository }).find(
+      (tool) => tool.name === 'memory_update',
+    );
+
+    await expect(
+      update?.execute({ id: 'point-read', expectedRevision: 1, text: '新内容' }, {} as never),
+    ).resolves.toMatchObject({ ok: true });
+    expect(scopes.sort()).toEqual(['run', 'session', 'user', 'workspace']);
+  });
+
   it('装配写、查、改、删四件套，写入缺省为 workspace/relevant', async () => {
     const target = tools();
 

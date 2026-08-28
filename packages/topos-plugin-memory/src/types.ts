@@ -124,9 +124,14 @@ export interface MemoryRepositoryScan {
   readonly problems: readonly MemoryRecordProblem[];
 }
 
+export interface MemoryHistoryScan {
+  readonly revisions: readonly MemoryRevision[];
+  readonly problems: readonly MemoryRecordProblem[];
+}
+
 export interface MemoryRepository {
   create(input: MemoryCreateInput): Promise<MemoryRecord>;
-  /** 按稳定标识读取活动头；候选索引用它避免为了水合少量命中而全表扫描。 */
+  /** 按稳定标识读取活动头；更新、删除与候选审核不得退化成全表扫描。 */
   readonly get?:
     | ((scope: MemoryScope, id: string, workspaceId?: string) => Promise<MemoryRecord | null>)
     | undefined;
@@ -140,6 +145,9 @@ export interface MemoryRepository {
     metadata?: MemoryRemoveMetadata,
   ): Promise<boolean>;
   history(scope: MemoryScope, id: string): Promise<readonly MemoryRevision[]>;
+  /** 修订历史逐项隔离坏文档；控制面应优先使用它呈现健康修订与问题。 */
+  readonly historyScan?:
+    ((scope: MemoryScope, id: string) => Promise<MemoryHistoryScan>) | undefined;
   /** 支持隔离坏记录的实现应提供；普通 `list` 遇到坏记录时明确失败。 */
   readonly scan?:
     ((scope: MemoryScope, workspaceId?: string) => Promise<MemoryRepositoryScan>) | undefined;

@@ -11,7 +11,7 @@ import {
   updateMemory,
   type EditableMemoryRecord,
   type MemoryRecall,
-  type MemoryRevisionView,
+  type MemoryHistoryView,
   type MemorySnapshot,
   type PersistentMemoryScope,
 } from './memory-commands.js';
@@ -32,7 +32,7 @@ export interface MemoryPort {
   ) => Promise<void>;
   readonly history: (
     record: Pick<EditableMemoryRecord, 'id' | 'scope'>,
-  ) => Promise<readonly MemoryRevisionView[]>;
+  ) => Promise<MemoryHistoryView>;
   readonly review: (id: string, decision: 'accept' | 'reject') => Promise<void>;
   readonly setProposalFormation: (enabled: boolean) => Promise<void>;
 }

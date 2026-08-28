@@ -118,6 +118,7 @@ export {
   createPromptCompletion,
   embeddingProviderFor,
   promptCompletionFor,
+  type AuxiliaryModelTransportFactory,
   type AuxiliaryModelPortOptions,
   type EmbeddingCallPort,
 } from './auxiliary-model-port.js';

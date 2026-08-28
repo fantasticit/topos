@@ -112,7 +112,7 @@ describe('遮蔽结果：替换而不是追加', () => {
     expect(summaryInput).not.toContain('只能给运行 B 看见的记忆');
   });
 
-  it('指定运行受众时，摘要输入只包含该运行可见的记忆槽', async () => {
+  it('摘要输入读取当前运行的私有槽，但落盘摘要在后续运行仍然替换会话历史', async () => {
     session = await openTempSession();
     await seedHistory(session.log);
     await session.log.append([
@@ -152,13 +152,14 @@ describe('遮蔽结果：替换而不是追加', () => {
       .join('\n');
     expect(summaryInput).toContain('只能给运行 A 看见的记忆');
     expect(summaryInput).not.toContain('只能给运行 B 看见的记忆');
-    expect(textOf(await historyOf(session, { runId: 'run-a' }))).toContain(
-      `${COMPACTION_SUMMARY_PREFIX}摘要复述：只能给运行 A 看见的记忆`,
-    );
-    expect(textOf(await historyOf(session, { runId: 'run-b' })).join('\n')).not.toContain(
-      '只能给运行 A 看见的记忆',
-    );
-    expect((await summaryEvents(session))[0]?.audience).toEqual({ runId: 'run-a' });
+    await session.log.append([{ type: 'user.message', text: '下一次运行的新消息' }]);
+    for (const runId of ['run-a', 'run-b']) {
+      const texts = textOf(await historyOf(session, { runId }));
+      expect(texts).toContain(`${COMPACTION_SUMMARY_PREFIX}摘要复述：只能给运行 A 看见的记忆`);
+      expect(texts).toContain('下一次运行的新消息');
+      expect(texts).not.toContain('第一句');
+    }
+    expect((await summaryEvents(session))[0]?.audience).toBeUndefined();
     const started = (await recordsOf(session.log))
       .map((record) => record.value)
       .find((event): event is CompactionStartedEvent => event.type === 'compaction.started');

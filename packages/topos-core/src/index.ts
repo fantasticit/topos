@@ -367,9 +367,11 @@ export {
 export type {
   Adaptation,
   AssembledCache,
+  AuxiliaryPromptRequest,
   CacheSegment,
   CacheSegmentKind,
   ContextOverflowPhrase,
+  EmbeddingTransportRequest,
   OpenAITransportOptions,
   FailureCategory,
   ModelCallRequest,
