@@ -277,7 +277,7 @@ describe('成员装不上子代理工具面', () => {
     const leader = leaderConfig({ subagent: SUBAGENT });
     const { expert } = await expertOf(fixture);
 
-    const derived = memberAgentConfig(leader as never, TEAM.members[0] as never, expert);
+    const derived = memberAgentConfig(leader as never, TEAM.members[0] as never, expert, {});
     const names = createAgent(fixture.run, derived).tools.map((tool) => tool.name);
 
     for (const name of SUBAGENT_TOOL_NAMES) {
@@ -307,7 +307,7 @@ describe('成员装不上子代理工具面', () => {
     const leader = leaderConfig({ subagent: SUBAGENT });
     const { expert } = await expertOf(fixture);
 
-    const derived = memberAgentConfig(leader as never, TEAM.members[0] as never, expert);
+    const derived = memberAgentConfig(leader as never, TEAM.members[0] as never, expert, {});
 
     // 防空头支票：团长那一份**确实配了**子代理，禁令要挡的正是它。
     expect(Object.keys((leader as { extensions: object }).extensions)).toContain(

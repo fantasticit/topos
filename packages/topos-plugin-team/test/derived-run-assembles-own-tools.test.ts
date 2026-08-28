@@ -120,7 +120,7 @@ describe('成员装配里的扩展贡献', () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const base = baseOf(fixture.home);
 
-    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT);
+    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT, {});
     const names = fixture.agent(config as never).tools.map((one) => one.name);
 
     expect(names.filter((name) => name === CONTRIBUTED)).toHaveLength(1);
@@ -134,7 +134,7 @@ describe('成员装配里的扩展贡献', () => {
     fixture = await makeAgentFixture({ attempts: [textStep('好')] });
     const base = baseOf(fixture.home);
 
-    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT);
+    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT, {});
     const names = fixture.agent(config as never).tools.map((one) => one.name);
 
     expect(names).toContain(CONTRIBUTED);
@@ -151,7 +151,7 @@ describe('成员装配里的扩展贡献', () => {
     const base = baseOf(fixture.home);
     const leaderNames = fixture.agent(base as never).tools.map((one) => one.name);
 
-    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT);
+    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT, {});
     const names = fixture.agent(config as never).tools.map((one) => one.name);
 
     // 对照：团长确实端着这些，挡的不是本来就不存在的东西。

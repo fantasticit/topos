@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -358,14 +358,35 @@ function pnpmResult(repoRoot, args, stdio = 'pipe') {
   });
 }
 
+/**
+ * 把一个路径化成**解开符号链接之后**的那一个。
+ *
+ * `pnpm list --json` 报回来的是 realpath，而 `repoRoot` 是调用方给的字面路径。两边不
+ * 走同一次规范化时，`directory !== root` 与 `path.relative(repoRoot, directory)` 全都
+ * 算错——macOS 的 `/var` 是 `/private/var` 的软链，`os.tmpdir()` 底下建的仓库因此
+ * 逐条踩中：根包滤不掉、包目录变成一串 `../../..`，最终「这次推送涉及哪些包」恒为空，
+ * 门禁静默放行。生产路径今天不会踩到（钩子传的是 `git rev-parse --show-toplevel`，
+ * 那已经是 realpath），但两边各自规范化本身就是错的。
+ *
+ * **解不开就抛，不退回 `path.resolve`。** 退回等于把这里正要修的那个故障原样重演一遍：
+ * 一侧是 realpath、另一侧不是，`ownerOf` 又归不了属，门禁又静默放行——而 `EACCES` /
+ * `ELOOP` 这类错误恰恰是最该喊出来的。曾经写过「路径不存在时让后面真正读它的那一步去
+ * 报错」，实测证伪：`repoRoot` 不存在时后面那一步给的是
+ * `Cannot read properties of undefined`（`pnpmResult` 的 cwd 起不来，`result.stderr`
+ * 是 undefined），而 `realpathSync` 自己抛的是一句点名了路径的 `ENOENT`。
+ */
+function canonical(target) {
+  return realpathSync(path.resolve(target));
+}
+
 function workspaceDirectories(repoRoot) {
   const result = pnpmResult(repoRoot, ['list', '--recursive', '--depth', '-1', '--json']);
   if (result.status !== 0) {
     throw new Error(result.stderr.trim() || 'pnpm 无法枚举工作区');
   }
-  const root = path.resolve(repoRoot);
+  const root = canonical(repoRoot);
   return JSON.parse(result.stdout)
-    .map(({ path: directory }) => path.resolve(directory))
+    .map(({ path: directory }) => canonical(directory))
     .filter((directory) => directory !== root);
 }
 
@@ -403,6 +424,8 @@ function sourceAuditDependencies(consumer, workspaceNames, packageSourceNames) {
 
 /** 通过 pnpm 的真实 workspace 枚举装载包名、脚本与依赖图。 */
 export function loadWorkspacePackages(repoRoot) {
+  // 与 `workspaceDirectories` 同一次规范化（见 `canonical`）：下面两处相对路径都以它为基准。
+  const root = canonical(repoRoot);
   const loaded = workspaceDirectories(repoRoot).map((directory) => ({
     directory,
     manifest: JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8')),
@@ -412,7 +435,7 @@ export function loadWorkspacePackages(repoRoot) {
     loaded
       .filter(
         ({ directory }) =>
-          normalized(path.relative(repoRoot, directory)).startsWith('packages/') &&
+          normalized(path.relative(root, directory)).startsWith('packages/') &&
           existsSync(path.join(directory, 'src')),
       )
       .map(({ manifest }) => manifest.name),
@@ -429,7 +452,7 @@ export function loadWorkspacePackages(repoRoot) {
     );
     return {
       name: manifest.name,
-      directory: normalized(path.relative(repoRoot, directory)),
+      directory: normalized(path.relative(root, directory)),
       absoluteDirectory: directory,
       runtimeDependencies: sorted(new Set([...Object.keys(declared), ...implicit])),
       sourceAuditDependencies: sorted(

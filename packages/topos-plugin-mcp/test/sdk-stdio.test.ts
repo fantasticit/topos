@@ -35,8 +35,26 @@ function config(env: McpStdioServerConfig['env'] = {}): McpStdioServerConfig {
     command: process.execPath,
     args: [fixture],
     env,
-    connectTimeoutMs: 5_000,
-    callTimeoutMs: 2_000,
+    /*
+     * **这两个数字是"别永远挂着"的兜底，不是被断言的性质。**
+     *
+     * 它们从前是 5 秒 / 2 秒。全仓并行跑测试时（`pnpm -r --parallel run test` 会同时
+     * 起二十个 vitest，外加 `topos-desktop` 那条 `prepare-bundle.mjs` 的整仓构建），
+     * 起一个 node 子进程再走完一个 JSON-RPC 往返就要好几秒——实测这两条用例在整仓
+     * 并行下以 `SdkError: Request timed out` 变红，单独跑 1.5 秒全绿。**那是机器负载
+     * 的读数，不是被测行为的读数**。
+     *
+     * 放宽不丢任何区分力：没有一条用例断"正常调用必须在 2 秒内回来"；超时机制本身由
+     * 下面「调用超时由 SDK 中止」那条用显式的 20 毫秒守着，而那条用的 `slow` 只睡
+     * 200 毫秒（`fixtures/stdio-server.mjs`），与这里的数字无关。
+     *
+     * **为什么是 10 秒而不是更大**：实测在整仓并行下整条用例约 6.5 秒，10 秒有足够余量；
+     * 再往上只会让"真挂死"那一档更难看——`vitest.config.ts` 的 `testTimeout` 是 30 秒，
+     * 而第一条用例串着 connect + listTools + callTool 三次往返，每次都顶满就会先撞上
+     * 那 30 秒，红出来的是一句通用的 test timed out，不如 `SdkError` 具体。
+     */
+    connectTimeoutMs: 10_000,
+    callTimeoutMs: 10_000,
   };
 }
 
