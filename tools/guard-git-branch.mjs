@@ -71,7 +71,78 @@ export function tokenizeShell(command) {
 }
 
 /**
+ * 一段命令如果是 `cd <路径>` **且那个路径这段静态分析真的确定得下来**，给出它；
+ * 否则给 `null`。
+ *
+ * ## 「不该在猜」这条纪律要执行到底
+ *
+ * 只把不带参数的 `cd`（回 home）与 `cd -`（回上一个目录）排除掉是**不够的**。独立评审
+ * 在 main 上实跑出来的回归：`cd ~`、`cd $HOME`、`cd "$(pwd)"`、`cd ..`、`cd 相对路径`
+ * 五种全部从拦截变成了放行——因为 {@link tokenizeShell} 不做变量展开也不做 `~` 展开，
+ * 注入下去的是一个字面量，而目标仓库解析失败在 {@link shouldBlock} 那一侧曾经等于放行。
+ *
+ * 最坏的形态是 `cd "$PWD" && git commit -m x`：shell 老实 cd 回当前仓库、提交到 main，
+ * 而门禁看到的是字面量 `$PWD`。**它不长得像绕过。**
+ *
+ * 因此判据收紧成：**只认能静态确定的绝对路径**。
+ *
+ *  - 含 `$`（变量、命令替换）——展开之后是什么只有 shell 知道；
+ *  - 以 `~` 开头——展开取决于运行它的用户；
+ *  - 相对路径（含 `..`）——相对于**那个 Bash 会话的 cwd**，而这个钩子进程的 cwd 是项目根，
+ *    两者不是一回事。`cd packages && git commit` 从前"判对了"纯属这两个 cwd 恰好重合。
+ *
+ * 排除掉的一律返回 `null`，落回"当前分支"那条既有判据——**那等于恢复到压根不认 `cd`
+ * 的行为，不比这条特性落地之前松**。
+ */
+function cdTarget(tokens) {
+  if (tokens[0] !== 'cd') {
+    // **这一段压根不是 cd**：位置没变，调用方该沿用它已经知道的那个。
+    return undefined;
+  }
+  const target = tokens[1];
+  if (target === undefined || target.startsWith('-')) {
+    return null;
+  }
+  // 绝对路径且不含任何要靠 shell 才能求值的东西，才算"确定得下来"。
+  if (!target.startsWith('/') || target.includes('$') || target.split('/').includes('..')) {
+    return null;
+  }
+  return target;
+}
+
+/**
  * 把可能的复合命令拆成各 Git 子命令，并保留 `-C` 等全局参数。
+ *
+ * **前导的 `cd` 会被当成隐含的 `-C`。** 本仓强制每项工作独占 worktree
+ * （rules/git-workflow.md），于是 `cd <worktree> && git commit` 是那个工作流下最自然的
+ * 写法；而钩子进程的 cwd 恒为项目根，不认这个 `cd` 的话，判定读到的永远是主仓库的分支。
+ * 两个方向都会错，其中一个是真的洞：从一棵 feature worktree 里 `cd <主仓库> && git commit`
+ * 会被读成"在 feature 分支上提交"而放行，**而拦住它正是这道门禁存在的唯一理由**。
+ *
+ * 注入发生在这一层，判定那一层（{@link shouldBlock}）因此一个字都不用改——它本来就会
+ * 对非空的 `globalArgs` 去问目标仓库的分支。**显式写出来的 `-C` 优先**：那是调用方明说
+ * 的操作对象，而 `cd` 只是它之前待过的地方。
+ *
+ * ## 这条静态分析盖不住的，如实列在这里
+ *
+ * 四条，都由独立评审实跑确认。**前两条是保守方向**（落回当前分支，不比不认 `cd` 更松），
+ * 后两条是**存量的放行方向**，不是这次引入的：
+ *
+ *  1. **Windows 路径整个不认**：`cd C:\Users\x\main` 被 {@link tokenizeShell} 当成转义
+ *     吃掉反斜杠、`cd "C:/Users/x/main"` 不以 `/` 开头，两者都当"算不出来"。代价是
+ *     Windows 上这条特性是死的——而它要堵的那个洞（从 feature worktree 里
+ *     `cd <主仓库> && git commit` 被放行）**在 Windows 上仍然开着**。补一条
+ *     `^[A-Za-z]:[\\/]` 就能覆盖，但要先修 `tokenizeShell` 对反斜杠的处理。
+ *  2. **子 shell 与 `env -C` 不认**：`(cd /repo && git commit)` 里那个 `cd` 前面粘着
+ *     `(`，`env -C /repo git commit` 的 `-C` 不在 `git` 后面。两者都落回当前分支。
+ *  3. **一段里只认第一个 `git`**：`git status & git commit -m x` 与
+ *     `git status | git commit -m x` 里，第二个 `git commit` 完全不进判定——单个 `&`
+ *     与 `|` 不是 {@link tokenizeShell} 认的分隔符。**这条在 main 上是放行的。**
+ *  4. 判定只看命令文本，`alias`、函数、脚本里的 `git` 一概看不见。
+ *
+ * 这道门禁挡的是**手滑与顺手**，不是一个决心绕过的调用方——后者要靠人审与服务端保护。
+ * 写下来是因为"以为它挡得住"比"知道它挡不住"更危险。
+ *
  * @param {string} command
  * @returns {Array<{ sub: string, args: string[], globalArgs: string[] }>}
  */
@@ -90,7 +161,23 @@ export function parseGitSubcommands(command) {
   }
   segments.push(segment);
 
+  // 「此刻在哪个目录」随命令顺序推进，**只对它后面的段生效**：`cd` 之前那条 git
+  // 仍然在原来的目录里跑，追溯上去会把它按错误的仓库判。
+  let cwd = null;
   for (const tokens of segments) {
+    /*
+     * **三态，不是两态。** `undefined` = 这段不是 `cd`（位置没变）；`null` = 是一次
+     * **算不出来**的 `cd`（位置变了，但变到哪儿这段静态分析答不出）；字符串 = 算得出来。
+     *
+     * 把后两者合成一个 `null`、并在那时"保留上一次的 cwd"，就是独立评审实跑出来的第二轮
+     * 绕过：`cd /feature && cd .. && git commit` 会被按 `/feature` 的分支判，而 shell
+     * 老老实实走到了上一级。**一次不知道去了哪儿的移动，必须把已知位置作废**——沿用一个
+     * 已经过期的答案，比一开始就不知道更危险。
+     */
+    const moved = cdTarget(tokens);
+    if (moved !== undefined) {
+      cwd = moved;
+    }
     const gitIndex = tokens.indexOf('git');
     if (gitIndex === -1) {
       continue;
@@ -116,7 +203,13 @@ export function parseGitSubcommands(command) {
       break;
     }
     if (i < tokens.length) {
-      result.push({ sub: tokens[i], args: tokens.slice(i + 1), globalArgs });
+      // 显式 `-C` 优先：那是调用方明说的操作对象，`cd` 只是它之前待过的地方。
+      const implied = cwd !== null && !globalArgs.includes('-C') ? ['-C', cwd] : [];
+      result.push({
+        sub: tokens[i],
+        args: tokens.slice(i + 1),
+        globalArgs: [...implied, ...globalArgs],
+      });
     }
   }
   return result;
@@ -131,7 +224,19 @@ export function parseGitSubcommands(command) {
  */
 export function shouldBlock(command, currentBranch, branchForGitArgs = () => null) {
   for (const { sub, args, globalArgs } of parseGitSubcommands(command)) {
-    const commandBranch = globalArgs.length > 0 ? branchForGitArgs(globalArgs) : currentBranch;
+    /*
+     * **解析不出目标仓库时落回当前分支，不许落到"那就不是 main"。**
+     *
+     * `branchForGitArgs` 失败返回 `null`，而 `null !== PROTECTED_BRANCH` 会一路放行。
+     * 这条路以前只有调用方显式写 `-C` 才够得到，冷门到没人注意；把前导 `cd` 注入成 `-C`
+     * 之后，**每一个带 `cd` 的命令都走这条路**——独立评审实测把五种日常写法从拦截变成了
+     * 放行（见 `cdTarget` 上那段）。
+     *
+     * 落回当前分支等于恢复到"压根不认那个参数"的行为：拿不准时不放松，这是一道安全门禁
+     * 该有的方向。
+     */
+    const resolved = globalArgs.length > 0 ? branchForGitArgs(globalArgs) : currentBranch;
+    const commandBranch = resolved ?? currentBranch;
     if (sub === 'commit' && !args.includes('--dry-run')) {
       if (commandBranch === PROTECTED_BRANCH) {
         return `禁止在受保护分支 ${PROTECTED_BRANCH} 上直接 commit。请先切到 feature 分支（feat/* | fix/* | refactor/*）。`;

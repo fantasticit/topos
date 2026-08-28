@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   PREAPPROVAL_REMEDY,
+  automationRefOfSessionId,
   automationSessionIdOf,
   createAutomationDispatch,
 } from '@/automation/dispatch.js';
@@ -268,5 +269,40 @@ describe('交付', () => {
         },
       },
     );
+  });
+});
+
+/**
+ * **会话标识的反解**：从 `auto-<taskId>-<窗口起点>` 认出它是哪条任务的哪一次。
+ *
+ * 导出诊断信息那条路要拿它做两件事：把清单里的一条会话标上"由哪条定时任务触发"，
+ * 以及在用户勾中一条定时任务时，把它每一次运行的会话一并带走。
+ *
+ * **判据是与正向那一个的往返**，不是它认不认得几个手写的样例：两个函数摆在同一个
+ * 文件里，格式一旦改动必须同时断在两侧，而只钉死几个字面量的用例在那时照样绿。
+ */
+describe('会话标识的反解', () => {
+  it('与正向那一个往返得回来——任务标识里带减号也不例外', () => {
+    for (const taskId of ['daily', 'daily-report', 'a-1', 'x.y_z-2', '9']) {
+      const start = T0 + taskId.length;
+      expect(automationRefOfSessionId(automationSessionIdOf(taskId, start))).toEqual({
+        taskId,
+        windowStartEpochMs: start,
+      });
+    }
+  });
+
+  it('手工开的会话认不出来，返回 undefined 而不是编一条任务出来', () => {
+    for (const notAuto of [
+      '9f1c2d3e',
+      'auto',
+      'auto-daily',
+      // 尾巴不是数字：这条会话恰好叫这个名字，不是一次触发。
+      'auto-daily-abc',
+      // 前缀只是碰巧以 auto 开头的一个词。
+      'automatic-daily-1',
+    ]) {
+      expect(automationRefOfSessionId(notAuto)).toBeUndefined();
+    }
   });
 });

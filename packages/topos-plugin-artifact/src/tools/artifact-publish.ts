@@ -24,7 +24,12 @@ import type { ArtifactEntry } from '../library/records.js';
 import { isArtifactError } from '../artifact/types.js';
 import { digestOf } from '../artifact/digest.js';
 
-import { landArtifactFile, landingSchemaProperties } from './artifact-write.js';
+import {
+  createAppendLedger,
+  landOrReadArtifactFile,
+  landingSchemaProperties,
+  sourcePathSchemaProperty,
+} from './artifact-write.js';
 
 import { messageOf } from '@topos/core/tool-guard';
 import type { Tool, ToolContext, ToolInputSchema, ToolResult } from '@topos/core';
@@ -35,6 +40,7 @@ export const ARTIFACT_PUBLISH_TOOL_NAME = 'artifact_publish';
 const SCHEMA: ToolInputSchema = {
   properties: {
     ...landingSchemaProperties('交付物'),
+    ...sourcePathSchemaProperty(),
     description: { description: '这份交付物是什么，供人在资料库里辨认。', type: 'string' },
     labels: {
       description: '标签，供后续检索收窄范围。',
@@ -46,7 +52,12 @@ const SCHEMA: ToolInputSchema = {
       type: 'string',
     },
   },
-  required: ['name', 'contents'],
+  /*
+   * **`contents` 不在必填里**，因为不给它是一个有意义的动作：「这份东西已经写完了，
+   * 交付它」。分段写完最后一段之后走的就是这条路——它读回盘上那份完整的内容进资料库。
+   * 把 `contents` 留在必填里的话，收尾就只能靠再发一遍全文，而那正是分段要避开的事。
+   */
+  required: ['name'],
   type: 'object',
 };
 
@@ -87,6 +98,22 @@ function sameNameHead(entries: readonly ArtifactEntry[], name: string): Artifact
   return entries.find((entry) => !entry.superseded && entry.artifact.name === name);
 }
 
+/**
+ * 追加了一段之后回给模型的那句话。
+ *
+ * 三件事一件都不能少：**落在哪儿**（它可能要拿别的工具去读）、**累计多少字节**
+ * （它据此判断还该不该继续切段），以及**怎么收尾**。少了最后一句，模型写完最后一段
+ * 就停在那儿了——盘上躺着一份完整的文件，资料库里什么都没有，而用户是去资料库里
+ * 找交付物的。这一句是那条路上唯一的路标。
+ */
+function appendedText(at: string, written: number, total: number): string {
+  return (
+    `已追加 ${written} 字节到 ${at}，当前累计 ${total} 字节。这一段还没有进资料库——` +
+    '分段写的东西要整份写完才算数。还有内容就继续用同一个 name 带 append 往下写；' +
+    '写完了就再调用一次本工具，同样的 name、这一次不给 contents，它会把盘上这一份完整地交付出去。'
+  );
+}
+
 export interface ArtifactPublishToolOptions {
   readonly library: ArtifactLibrary;
   /** 本次运行的溯源。**由装配点注入**：工具不认识会话，也不该认识。 */
@@ -97,10 +124,20 @@ export interface ArtifactPublishToolOptions {
 }
 
 export function createArtifactPublishTool(options: ArtifactPublishToolOptions): Tool {
+  /*
+   * **一次装配一张**：作用域天然就是"本次运行"，不需要谁去清空它。见 `AppendLedger`。
+   * 与草稿那件工具**各记各的**——两者落在不同目录，同名不是同一份东西。
+   */
+  const appends = createAppendLedger();
   return {
     description:
-      '交付一份成果：给名字与内容，工具把它写进工作区的交付目录，同时存进工作区资料库。' +
-      '你不需要知道那个目录在哪——落点由运行时决定，回话会告诉你它最终在哪儿。' +
+      '交付一份成果：给名字，再告诉它内容从哪儿来，工具把内容写进工作区的交付目录、' +
+      '同时存进工作区资料库。你不需要知道那个目录在哪——落点由运行时决定，' +
+      '回话会告诉你它最终在哪儿。' +
+      '内容有三种来法：在你手上就用 contents；**已经是盘上一个文件就用 path**' +
+      '（命令跑出来的图表、上一步写下的稿子，不必读出来再发一遍）；' +
+      '一次说不完就分段——同一个 name 连着调用几次、每次带 append，' +
+      '最后再调用一次只给 name、不给 contents，那一次才交付出去。' +
       '产物是快照：发布之后原文件再改再删都不影响它，后续会话也能检索并取回。' +
       '中间过程的东西请用 artifact_draft，别发到这里来。',
     inputSchema: SCHEMA,
@@ -113,11 +150,14 @@ export function createArtifactPublishTool(options: ArtifactPublishToolOptions): 
        * 而用户找东西是去目录里找的。这个顺序下最坏的情况是落了盘没进库，而那一种有
        * 兜底网：轮次末的收录器会扫到它（只是丢掉描述与标签），且本次调用如实报了失败。
        */
-      const landed = await landArtifactFile(context, options.dir, input);
+      const landed = await landOrReadArtifactFile(context, options.dir, input, appends);
       if (landed.kind === 'rejected') {
         return landed.result;
       }
       const { at, name, content } = landed.file;
+      if (landed.file.appended) {
+        return { ok: true, output: appendedText(at, landed.file.written, content.byteLength) };
+      }
       const description = stringField(input, 'description');
       const supersedes = stringField(input, 'supersedes');
       const labels = labelsOf(input);

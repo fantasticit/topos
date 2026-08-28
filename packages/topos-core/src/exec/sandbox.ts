@@ -17,7 +17,7 @@
  */
 import path from 'node:path';
 
-import { normalizeLexically } from '../scope/paths.js';
+import { containsPath, normalizeLexically } from '../scope/paths.js';
 import type { SessionId } from '../session/types.js';
 
 import { reportSandboxSelection, type SandboxTelemetrySink } from './telemetry.js';
@@ -373,11 +373,59 @@ export function writableRootsFor(
  *
  * 收掉的只有额外可写根这一项：禁区（`deniedWritableRoots`）是收紧的一侧，
  * 会话归因是遥测事实，两者都没有理由在这一档消失。
+ *
+ * ## 「工作区之内」的那些不收，判据是包含关系不是名字
+ *
+ * 收窄要守的是上面那条链，而那条链**整条都在工作区之外**（`~/Documents` 与工作区是
+ * `$HOME` 下的两个兄弟）。一个落在 `workspaceRoot` 里的额外根对它没有任何贡献，
+ * 收掉它换不来安全。
+ *
+ * 而收掉它有代价，且是必然发生的那一种：交付与草稿两个落点是工作区里的子目录，
+ * **只读**的派生运行（团队成员 / 子代理）能交得出产出全靠把它们显式列名——`read-only`
+ * 那一档的 `byMode` 是空表，除此之外它一个可写根都没有。全收的结果是一次
+ * `approvedMode: 'read-only'` 的定时任务派出去的成员**可写根总数为 0，而它手里握着两件
+ * 交付工具**——调用了必然失败，且模型换任何写法都改不了。
+ *
+ * 这一条在 `workspace-write` 档下是恒等的（工作区本来就在可写集合里），真正起作用的
+ * 只有 `read-only` 那一档。
  */
 export function narrowPolicyForAutomation(policy: SandboxExecutionPolicy): SandboxExecutionPolicy {
+  /*
+   * 两端都已经过 `resolveSandboxPolicy` 的 `resolveRoot`（realpath + 词法规范化），
+   * 因此这里比的是解析后的形态——软链指到工作区外的"看着像在里面"的根，在那一步
+   * 就已经变成了它真正指向的地方，`containsPath` 于是判得对。
+   *
+   * **必须是严格在里面，工作区根自己不算。** `containsPath(x, x)` 为真，而一个等于
+   * 工作区根的额外根表达的是"整个工作区可写"——那恰恰是 `read-only` 这一档说它不给的
+   * 东西。落点（`<ws>/out`）严格在里面，不受这一条影响。
+   *
+   * ## 这条路怎么走得到，如实写清楚（默认装机走不到）
+   *
+   * 撞上它需要 `extraWritableRoots` 里出现一个**等于工作区根**的值，而今天唯一那么宽的
+   * 产出方是 `defaultWritableRootsFor` 给的 `[$HOME]`——也就是要 `workspaceRoot === $HOME`。
+   *
+   * **默认布局下这一步会被另一道闸挡住**：`createWorkspaceScope` 的
+   * `assertKeepsLogsOutside` 拒绝任何圈住数据根的工作区根，而数据根默认是 `~/.topos`，
+   * 于是 `root = $HOME` 当场抛 `WorkspaceBoundaryError`。那道闸是为别的目的写的，
+   * 这里只是**顺带**挡住了。
+   *
+   * 把数据根挪出主目录（`TOPOS_HOME` / `--home` / 引导文件里的落点，都是产品自己提供的
+   * 正常配置路径）之后，`root = $HOME` 就建得出来了——那时一条界面上写着"只读"的无人
+   * 值守任务会拿到整个 `$HOME` 的写权限，design §3.1 那条攻击链第四环原样复活。
+   *
+   * 也就是说：**缺陷是真的，但它今天靠一道为别的事写的闸间接挡着**。指望那道闸继续挡是
+   * 错的——它随时可能因为别的理由放宽，而放宽的人没有理由知道这里在借它的力。
+   */
+  const inside = (policy.extraWritableRoots ?? []).filter(
+    // 两半都走 `containsPath`：右半判"在不在里面"，左半判"是不是根自己"。相等这一半
+    // 若写成裸 `!==`，就是在这个模块里另起一套路径比较，而本函数是公开导出的
+    // ——调用方给的形态不归它管，规范化只能由同一个判定负责。
+    (root) => !containsPath(root, policy.workspaceRoot) && containsPath(policy.workspaceRoot, root),
+  );
   return {
     mode: policy.mode,
     workspaceRoot: policy.workspaceRoot,
+    ...(inside.length === 0 ? {} : { extraWritableRoots: inside }),
     ...(policy.deniedWritableRoots === undefined
       ? {}
       : { deniedWritableRoots: policy.deniedWritableRoots }),

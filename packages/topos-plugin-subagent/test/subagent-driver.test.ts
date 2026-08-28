@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { WORK_CONFIG_KEY } from '@topos/plugin-work';
 
+import { createAgent } from '@core/composition/agent';
 import { childAgentConfig, childSessionIdOf, createChildSessionStarter } from '@/child';
 import type { ResolvedExpert } from '@core/expert/types';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
@@ -120,12 +121,20 @@ describe('子代理驱动：专家决定边界', () => {
       execute: async () => ({ ok: true, output: '' }),
     });
 
-    const child = childAgentConfig(
-      { ...baseConfig(chattyTransport()), tools: [tool('Read'), tool('Write'), tool('Bash')] },
-      READ_ONLY_EXPERT,
-    );
+    /*
+     * **断装配出来的那张表，不断 `childAgentConfig` 的传参。**
+     *
+     * 白名单只在**出口**裁一次（`composition/agent.ts` 的 `expertScoped`）——
+     * 派生配置本身不再预置工具表，理由写在 `child.ts` 那一大段里。断传参的话，
+     * 这条用例守的是一个已经不存在的中间槽。
+     */
+    const base = {
+      ...baseConfig(chattyTransport()),
+      tools: [tool('Read'), tool('Write'), tool('Bash')],
+    };
+    const child = childAgentConfig(base, READ_ONLY_EXPERT);
 
-    expect(child.tools?.map((one) => one.name)).toEqual(['Read']);
+    expect(createAgent(fixture.run, child).tools.map((one) => one.name)).toEqual(['Read']);
   });
 
   it('子代理不带工作项面：再起子代理要经账本的深度检查，而账本在上一层', async () => {

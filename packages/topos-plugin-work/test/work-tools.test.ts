@@ -532,6 +532,23 @@ describe('work_create：前置声明', () => {
     expect((await tools.store.load()).find((one) => one.id === 'w1')?.dependsOn).toBeUndefined();
   });
 
+  /**
+   * **`null` 是"没填"，不是"填坏"**——与 `tools.ts` 的 `reopenFlagOf` / `alsoGivenIn`、
+   * `@topos/plugin-artifact` 的 `appendFlagOf` 同一条判据：端点会把没填的字段补成
+   * `null`（见 `tool-input.ts` 里列的三种端点行为），而**模型删不掉它**。
+   *
+   * 判成写坏的话，在那类端点上**每一次没声明前置的建项都会被拒**，而模型照着说明填了、
+   * 也看不出该改哪儿——一件调用了必然失败的工具。
+   */
+  it('dependsOn 是 null 就是没声明，照常建得出来', async () => {
+    const tools = await makeTools();
+
+    const result = await tools.create.execute({ id: 'w1', title: '照旧', dependsOn: null }, CTX);
+
+    expect(result.ok).toBe(true);
+    expect((await tools.store.load()).find((one) => one.id === 'w1')?.dependsOn).toBeUndefined();
+  });
+
   it('入参形状不对时当场拒，不静默丢掉一个前置', async () => {
     const tools = await makeTools();
     await tools.create.execute({ id: 't1', title: '取数' }, CTX);

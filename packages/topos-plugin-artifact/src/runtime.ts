@@ -179,6 +179,19 @@ export function outputDirnameOf(artifacts: ArtifactRuntimeConfig): string {
 }
 
 /**
+ * 草稿目录名。
+ *
+ * 与 {@link outputDirnameOf} 成对**导出**，而不是让调用方各写一次
+ * `artifacts.draftsDir ?? DEFAULT_DRAFTS_DIRNAME`：组合根要算「派生运行能写哪儿」时得
+ * 知道这两个名字，而抄一份缺省常量过去的后果是——宿主哪天配了别的目录名，那边算出来的
+ * 落点与工具真正落盘的地方对不上，于是交付工具一律回 `path-outside-workspace`，
+ * 同时一个谁也不用的目录被开成可写根。**这两个名字只能有一处答案。**
+ */
+export function draftsDirnameOf(artifacts: ArtifactRuntimeConfig): string {
+  return typeof artifacts.draftsDir === 'string' ? artifacts.draftsDir : DEFAULT_DRAFTS_DIRNAME;
+}
+
+/**
  * 产物四件套的工具贡献。溯源与**落点**都在装配点填好：工具不认识会话与运行，
  * 也不认识部署的目录约定——让它自己去某处取，等于给它一条绕过上下文的路。
  *
@@ -195,7 +208,7 @@ export function artifactToolExtension(): ToolExtension {
     const library = announcedArtifacts(run, config);
     const origin = { sessionId: run.session.sessionId, runId: run.runId };
     return [
-      createArtifactDraftTool({ dir: artifacts.draftsDir ?? DEFAULT_DRAFTS_DIRNAME }),
+      createArtifactDraftTool({ dir: draftsDirnameOf(artifacts) }),
       createArtifactPublishTool({
         library,
         origin,

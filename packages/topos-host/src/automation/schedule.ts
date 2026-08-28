@@ -163,6 +163,9 @@ export interface ScheduleDecision {
 // 幂等键
 // ---------------------------------------------------------------------------
 
+/** 键的第一段。**只写一次**：反解认的就是它，两处各写一份迟早会对不上。 */
+const KEY_PREFIX = 'sched.v1:';
+
 /**
  * 语义四：给定"这个任务、这个窗口"算出一个**稳定的键**，让调用方拿它去问
  * `EventStore`「这个窗口跑过没有」。
@@ -179,7 +182,44 @@ export interface ScheduleDecision {
  * 否则 `a:1` + 窗口 `42` 会和 `a` + 窗口 `1042` 撞在一起。
  */
 export function idempotencyKeyOf(taskId: string, windowStartEpochMs: number): string {
-  return `sched.v1:${encodeURIComponent(taskId)}:${windowStartEpochMs}`;
+  return `${KEY_PREFIX}${encodeURIComponent(taskId)}:${windowStartEpochMs}`;
+}
+
+/**
+ * 从一个幂等键反解回**窗口起点**，认不出来即 `undefined`。
+ *
+ * ## 谁要它
+ *
+ * 导出诊断信息那条路。一条运行记录里存的是键（`AutomationRunRecord.windowKey`），
+ * 而那次触发开出来的会话叫 `auto-<taskId>-<窗口起点>`（`dispatch.ts`）——要把一条
+ * 运行记录接回它那次会话，只能从键里把起点取回来。
+ *
+ * ## 为什么不拿 0 顶上
+ *
+ * 认不出来时返回 `undefined`，调用方据此跳过这一条。返回 0 的话，下游会拿它拼出
+ * 一条 `auto-<taskId>-0` 去读盘——那条会话不存在，于是包里多一条"读不出来"的说明，
+ * 指向一个从来没有过的东西。**一句凭空的坏消息比缺席难查得多。**
+ *
+ * ## 为什么从右边切一刀，不按段数拆
+ *
+ * 末段是纯数字、由 `idempotencyKeyOf` 自己拼上去的，从右边那一刀永远切得准；
+ * 而按段数去判会把「将来键里多一段」变成一次静默的认不出来。
+ */
+export function windowStartOfKey(key: string): number | undefined {
+  if (!key.startsWith(KEY_PREFIX)) {
+    return undefined;
+  }
+  const cut = key.lastIndexOf(':');
+  // 只剩前缀那一个冒号，即整段窗口起点都不在。
+  if (cut < KEY_PREFIX.length) {
+    return undefined;
+  }
+  const tail = key.slice(cut + 1);
+  // `Number('')` 是 0、`Number(' 7 ')` 是 7——两个都得挡掉，否则"认不出来"会变成一个数。
+  if (!/^\d+$/.test(tail)) {
+    return undefined;
+  }
+  return Number(tail);
 }
 
 const windowAt = (taskId: string, startEpochMs: number): ScheduleWindow => ({

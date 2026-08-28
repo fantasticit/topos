@@ -53,7 +53,6 @@ import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
   blobReadToolExtension,
-  type ContextConfig,
 } from '@topos/plugin-context';
 import {
   MEMORY_CONFIG_KEY,
@@ -126,7 +125,9 @@ import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workf
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
 import { readDisabledCapabilities } from './capability-state.js';
-import { autoCompactEnabled, readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
+import { contextConfigOf } from './context-config.js';
+import { derivedWritableRootsOf, HOST_ARTIFACT_CONFIG } from './derived-writable-roots.js';
+import { readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
 import {
   kernelExpertPackagesOf,
@@ -193,7 +194,7 @@ export const DEFAULT_TURN_BUDGET = 3000;
  * **正解始终是把窗口填进模型档案**（设置 → 模型 → 上下文窗口），填了就走
  * `limitSource: 'configured'`，这个数一次都不会被用到。
  */
-export const ASSUMED_CONTEXT_WINDOW = 1_000_000;
+export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
 
 /**
  * 上下文管理装不装、怎么装。**现在总是装**，分岔在上限是谁给的。
@@ -231,33 +232,6 @@ export const ASSUMED_CONTEXT_WINDOW = 1_000_000;
  * `topos.context.compacted` 说得出来，以及桌面配置里那一格随时关得掉
  * （`desktop.remember-auto-compact`）。
  */
-export function contextConfigOf(
-  host: ToposHost,
-  profile: ModelProfile,
-): Readonly<Record<string, ContextConfig>> {
-  const declared = profile.contextWindow;
-  const known = declared !== undefined && Number.isInteger(declared) && declared > 0;
-  return {
-    [CONTEXT_CONFIG_KEY]: {
-      limitTokens: known ? (declared as number) : ASSUMED_CONTEXT_WINDOW,
-      limitSource: known ? 'configured' : 'assumed',
-      /*
-       * **`known &&` 这一段是那条裁决本身，不是短路省一次读盘**：猜出来的上限
-       * 一律 `notify`，用户那个开关只在上限真的知道时才说得上话。写成只判后者，
-       * 现象是用户的对话被一个猜出来的数折叠，而转录里那条 `compacted` 说得出
-       * "压了"、说不出"照着一个假数压的"。
-       *
-       * 读盘那一句**每次装配读一次**，与能力块那份用户偏好同一条纪律：本轮的策略
-       * 在 `createAgent` 那一刻定死，用户中途关掉它影响的是下一轮。
-       */
-      mode: known && autoCompactEnabled(readDesktopConfig(host.process.home)) ? 'auto' : 'notify',
-      // 压缩锁据它分辨"另一个实例正在压"与"上一个实例死了没收场"，因此必须是
-      // 一个进程/一次运行时实例一个。宿主已经有这么一份，工作项与子代理用的也是它。
-      lifecycleId: host.lifecycleId,
-    },
-  };
-}
-
 /**
  * 本次运行装哪些可选能力。**与命令行是同一套判断**，逐条同义。
  *
@@ -362,6 +336,13 @@ interface WiringFacts {
    */
   readonly experts: ExpertSource;
   /**
+   * **这次交给派生运行（团队成员 / 子代理）的全部额外可写根**，绝对路径，且目录已经建好。
+   *
+   * 装配时算一次、两处共用（见 {@link ensureDerivedWritableRoots}）：各算各的那天，
+   * 成员与子代理会拿到不同的落点，而不一致没有任何一处会报错。
+   */
+  readonly derivedWritableRoots: readonly string[] | undefined;
+  /**
    * 这一次装配面对的那批**技能**：常规三层，加上**被召唤的那一位**自带的那些
    * （`topos-expert-market` 第 5 步）。
    *
@@ -464,8 +445,36 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 一遍，同一轮装配里会出现两份可能不一致的答案，而不一致没有任何一处会报错。
    */
   const models = await modelPortsOf(input, enabled);
+  /*
+   * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
+   * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
+   * 里引用不到自己的字段，而 `teamRuntimeOf` 就在那个字面量里。
+   *
+   * **没人要派出去就不算**：这个函数会建目录，而一次既不派成员也不派子代理的运行凭空
+   * 多出 `out/` 与 `drafts/` 两个空目录，是一件对着用户的工作区说不清的事。
+   *
+   * **判据贴着两个消费者，而不是按能力开关判**：子代理那格键在 `enabled.has('subagent')`
+   * 上，团队那格要求「这次召唤的就是一支团队」（`teamRuntimeOf` 第一行）。按
+   * `enabled.has('team')` 判的话，"团队这块开着、这次根本没召唤团队"的运行仍然会白建
+   * 两个目录，而那正是这一条要避免的事。
+   *
+   * **它仍然不是逐字相等**，如实记着：团队那格真正的门槛还多两道（能力块装着、且团章
+   * 真的读得出来）。第一道由上面的 `assertSummonCapable` 提前抛掉、够不到；第二道漏下来
+   * 的后果只是"召唤了一支读不出团章的团"时白建两个空目录。够不着的那道与只多两个空
+   * 目录的那道，都不值得把这一行写成三段判断。
+   *
+   * **不给就是 `undefined` 而不是空表**，理由只有一条：**与命令行那侧同一个形状**。
+   * 不是因为下游分得开——`resolveSandboxPolicy` 对入参 `undefined` 与 `[]` 产出的策略
+   * 对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是它的**输出**，
+   * 不是入参）。同一件事在两个组合根上写成两种形状，才是下一次分叉的入口。
+   */
+  const derivesRuns = enabled.has('subagent') || summon.ref?.kind === 'team';
+  const derivedWritableRoots = derivesRuns
+    ? await derivedWritableRootsOf(input.host.process.homedir, input.workspace.scope.root)
+    : undefined;
   return {
     experts,
+    derivedWritableRoots,
     expertDefinitions: expertDefinitionsOf(packages),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
     /*
@@ -495,7 +504,9 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * **召唤了一位专家时这里必然是 `undefined`**，而那不是一次判断：那个会话字段
      * 只有一个位置（`session-team.ts`），`teamRefOf` 拿不到团队引用就没有团队。
      */
-    team: enabled.has('team') ? await teamRuntimeOf(input, summon, experts) : undefined,
+    team: enabled.has('team')
+      ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
+      : undefined,
     teamAdmin: enabled.has('team'),
     /*
      * 两块图像能力的凭据与端点来自**用户在「插件」页上为各自指派的那个模型档案**
@@ -693,6 +704,12 @@ function extensionsOf(
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
             // 而父代理拿回的会是一份没做完却看着像结论的东西。
             maxTurns: DEFAULT_TURN_BUDGET,
+            /*
+             * **只读的子代理也要交得出产出**，与团队成员那一侧同一条裁决
+             * （整段理由在 `ChildSessionStarterOptions.extraWritableRoots` 上）。
+             * 目录名与下面 `teamRuntimeOf` 那一份**同源**，理由见那里。
+             */
+            extraWritableRoots: facts.derivedWritableRoots,
           },
         }
       : {}),
@@ -729,8 +746,13 @@ function extensionsOf(
      * 桌面客户端的产出卡片、资料库面板与 `library.*` 那几条 RPC 全都建立在它上面，
      * 关掉它等于把这个宿主的一半界面变成空的。空配置即取插件自己的缺省（`out/`、
      * 缺省保留策略）——宿主不替它决定。
+     *
+     * **交的是那个共享常量而不是一个就地写的 `{}`**：`ensureDerivedWritableRoots` 要按同一份
+     * 配置算出"派生运行能写哪儿"。各写一个字面量的那天，宿主给这里配了别的 `outputDir`，
+     * 而那边仍按缺省算——派出去的成员拿着一件必然回 `path-outside-workspace` 的交付工具，
+     * 同时一个谁也不用的目录被开成可写根。
      */
-    [ARTIFACT_CONFIG_KEY]: {},
+    [ARTIFACT_CONFIG_KEY]: HOST_ARTIFACT_CONFIG,
     /*
      * **技能无条件装上**，与它从前在 `DEFAULT_TOOL_NAMES` 里当第一项逐字同义。
      * 桌面客户端的「安装技能」界面、`skill.*` 那几条 RPC 与模型手里的 `Skill`
@@ -1092,6 +1114,8 @@ async function teamRuntimeOf(
    * 否则一个成员写着插件带来的专家名时会被判成"没有这个专家"，而它明明在。
    */
   experts: ExpertSource,
+  /** 这次交给成员的全部额外可写根，由装配点算好（见 `ensureDerivedWritableRoots`）。 */
+  derivedWritableRoots: readonly string[] | undefined,
 ): Promise<TeamRuntimeConfig | undefined> {
   if (summon.ref?.kind !== 'team') {
     return undefined;
@@ -1134,5 +1158,11 @@ async function teamRuntimeOf(
     experts,
     // 在飞成员名册的**池子**：成员的中止信号由它给，不由本次运行给。
     members: host.members,
+    /*
+     * **只读的成员也要交得出产出**（整段理由在 `MemberStarterOptions.extraWritableRoots` 上）。
+     * 与子代理那一侧共用 `facts.derivedWritableRoots`——**同一次装配算一次**，各算各的
+     * 那天两种派生运行会拿到不同的落点，而不一致没有任何一处会报错。
+     */
+    extraWritableRoots: derivedWritableRoots,
   };
 }

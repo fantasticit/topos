@@ -27,7 +27,6 @@ export function mcpToolIntegration(
   onDiagnostic: (diagnostic: McpRuntimeDiagnostic) => void = () => undefined,
 ): McpToolIntegration {
   const reported = new Set<string>();
-  let contributed = false;
   let rootFinalized = false;
   const report = (diagnostics: readonly McpRuntimeDiagnostic[]): void => {
     for (const diagnostic of diagnostics) {
@@ -39,11 +38,21 @@ export function mcpToolIntegration(
     }
   };
   const toolExtension: ToolExtension = ({ knownToolNames }) => {
-    // 派生运行继承父运行已经裁好的工具对象；再次贡献会绕过派生白名单并制造重复名称。
-    if (contributed) {
-      return [];
-    }
-    contributed = true;
+    /*
+     * **每次运行都贡献一次，派生运行也不例外。**
+     *
+     * 这里曾经有一个 `contributed` 闩，一次装配之后就再也不贡献，注释写的是「派生运行
+     * 继承父运行已经裁好的工具对象；再次贡献会绕过派生白名单并制造重复名称」。那句话
+     * 描述的是**当时**派生运行的形状——`childAgentConfig` / `memberAgentConfig` 会把
+     * 父运行装好的工具按白名单裁一遍预置进 `config.tools`，于是扩展再跑一遍就重复。
+     *
+     * 那个形状本身是错的（它同时还静默丢掉 `blob_read`、把父运行的身份烘焙进派生运行
+     * 的工具），已经改成"派生运行自己装、白名单只在出口裁一次"。闩因此必须撤掉：
+     * 留着它，派生运行手里一个 MCP 工具都没有——而这条路上没有任何东西会报错。
+     *
+     * 重复注册不再需要这里防：每个槽本来就只贡献一次，真的重名由
+     * `assertUniqueToolNames` 当场拦下。诊断那一侧靠 `reported` 去重，不靠这个闩。
+     */
     const selection = runtime.selectTools(knownToolNames());
     runtime.isolateServers(selection.isolatedServerIds, selection.diagnostics);
     report(selection.diagnostics);

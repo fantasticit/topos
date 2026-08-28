@@ -160,6 +160,63 @@ export interface MemberStarterOptions {
    * 而它的现象是**那条项停在进行中**，界面上什么都不说。
    */
   readonly experts: ExpertSource;
+  /**
+   * **成员即使只读也写得进去的那几个落点**（交付目录与草稿目录），绝对路径。
+   *
+   * ## 为什么必须有这个口子
+   *
+   * 实测事故：一队人做调研，两位成员的产出被截断、工作项落 `failed`。根因不只是模型的
+   * 输出上限——**成员手里根本没有产出的通道**。它的工具面是只读那一套加黑板读写，
+   * 而 `writable` 缺省为假、沙箱是 `read-only`。于是一份长报告只有一条路能回来：
+   * 塞进模型的输出（写黑板、或由 `lastAssistantText` 取最后一段），而两处都受单次输出
+   * 上限管，长产出必然在半路断掉。
+   *
+   * ## 为什么不是把成员改成可写
+   *
+   * `expert-package-defaults.ts` 那条裁决不该动：默认给写入的失败**看不见**——多改掉的
+   * 文件不会有任何提示，而那份配置来自一个第三方包。而「只读」的本意是**不许改别人的
+   * 东西**，不是**不许产出**。交付与它正交：落点由运行时决定（模型碰不到路径）、名字过
+   * 两道闸、内容进的是内容寻址的资料库。
+   *
+   * 因此走 `extraWritableRoots`——`exec/sandbox.ts` 的 `writableRootsFor` 明写「两种模式
+   * 都再加上策略**显式列名**的额外可写根」，`read-only` 也不例外。这正是那个机制存在的
+   * 理由，不是给沙箱开后门。
+   *
+   * ## 为什么由组合根给
+   *
+   * 交付目录叫什么是 `@topos/plugin-artifact` 的部署约定，而它的**绝对路径**要工作区根
+   * 才算得出来——两样都不是本包认识的东西（`memberAgentConfig` 是纯函数，拿不到会话）。
+   * 知道这两件事的只有组合根。
+   *
+   * **不给就一个根都不开**（fail-closed）：缺省给交付目录的实现，会在任何一个忘了接线的
+   * 宿主上悄悄放开一个可写根。
+   *
+   * ## 这一格带来的三个口子，如实记着
+   *
+   *  1. **它同时是 `Bash` 的可写根**（`AgentConfig.extraWritableRoots` 那段写着「`Bash`
+   *     里的 `rm` 走的是 `extraWritableRoots`」）。于是一个只读成员的 `rm -rf` 够得着
+   *     交付目录，而那是**整个工作区、跨会话共享**的——它删得掉团长、别的成员与历史
+   *     会话的产出。已发布的那些在内容寻址的资料库里有快照、捞得回来；**用户自己放进
+   *     交付目录的文件与整个草稿目录捞不回来**。
+   *  2. **交付目录是软链时，realpath 之后开的是它指向的那个地方**（`resolveSandboxPolicy`
+   *     先 realpath）。有人把它摆成指向同步盘或共享目录的软链时，只读成员的 `Bash` 对
+   *     那片地方有完整的写与删。这条在本次改动之前不存在——`workspace-write` 下穿软链
+   *     出去的写本来就不在可写集合里。
+   *  3. **组合根交下来的那一份里还有整个 `$HOME`**（非 Windows；见 `@topos/core/deploy`
+   *     的 `ensureDerivedWritableRoots` 第 2 部分）。它不是为交付开的，是为
+   *     "`workspace-write` 的成员跑得动 `npm install`"开的——但可写根不分模式，
+   *     于是**一个只读成员的 `Bash` 同样够得着主目录**（`.topos` 那几个落点由
+   *     `createToolSuite` 无条件挖成禁区，仍然拦得住）。
+   *
+   *     这条**不是这次引入的**：从前成员顺着 `...base` 拿到的是团长那一份，同样含
+   *     `$HOME`，而且可能被宿主放宽得更宽。这次把继承换成显式重算，口子收窄了一些，
+   *     **但没有堵掉**。真要堵，得让额外根按模式分档（只读的只给落点），而本仓今天
+   *     没有那个机制——那是另一次改动。
+   *
+   * 三条都取决于"谁在用、怎么摆目录"，不是每台机器都会踩到；但它们是这次放宽真实的代价，
+   * 不该只活在评审记录里。
+   */
+  readonly extraWritableRoots?: readonly string[] | undefined;
 }
 
 /**
@@ -185,7 +242,7 @@ export function memberAgentConfig(
   base: AgentConfig,
   member: TeamMember,
   expert: ResolvedExpert,
-  options: MemberStarterOptions,
+  options: Pick<MemberStarterOptions, 'extraWritableRoots'> = {},
 ): AgentConfig {
   /*
    * **子代理那三个名字从白名单里剔掉**，与下面删掉子代理配置键是同一条禁令的两半。
@@ -246,28 +303,20 @@ export function memberAgentConfig(
     approvedMode: undefined,
     sessionMode: undefined,
     /*
-     * **工具面按专家的白名单裁**，与子代理那条路（`childAgentConfig`）同构。
+     * **白名单只交名字，工具表不预置**，与子代理那条路（`childAgentConfig`）同构、
+     * 理由一字不差（那边写了长的）：预置一刀会重复注册、会静默丢掉白名单够不着的
+     * `blob_read`、还会把团长那次运行的身份烘焙进成员的工具——**黑板署名**是最直接的
+     * 那一处（`tools.ts` 的 `by = actor.member ?? actor.team`），端团长那一把的话，
+     * 成员写的每一条都署成团队名。裁剪由 `createAgent` 在出口做一次。
      *
-     * 此前这里既不设 `tools` 也不设 `expert`，于是 `agent.ts` 的 `expertScoped`
-     * 直接原样返回——实测：`{ expert: 'reviewer' }`（白名单只有
-     * `Skill/Read/Glob/Grep`）、`writable` 缺省为假的成员，拿到的是全套 17 个工具，
-     * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。团章里那个「（可写）」标记
-     * 因此在骗模型：不标的那些照样写得动盘。
+     * 此前这里既不设 `tools` 也不设 `expert`，于是 `expertScoped` 直接原样返回
+     * ——实测：`{ expert: 'reviewer' }`、`writable` 缺省为假的成员拿到全套 17 个工具，
+     * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。**`expert` 这一位因此是要害**：
+     * 少了它就等于"全都给"。
      *
      * **两道闸方向不同、都要有**：身份闸门（`agent.ts` 的 `memberOf`、
      * `tools.ts` 的 `teamAdminTools`）挡的是"成员不该有的权力"，白名单挡的是
      * "这个专家不该有的能力"。合成一条的话，第一个既只读又需要 `Bash` 的专家就无处安放。
-     *
-     * 交下来的那份是**空表**而不是 `undefined`：后者在下游等于"用缺省全套"，
-     * 那正是这个缺口原来的形状。
-     */
-    tools: (options.inheritedTools ?? base.tools ?? []).filter((tool) =>
-      allowed.includes(tool.name),
-    ),
-    /*
-     * **把白名单本身也交下去**，不只用它裁一次：装配是分槽拼的，
-     * `createToolSuite` 之后还会追加别的槽，只裁 `tools` 就只裁了第一个槽
-     * （`agent.ts` 的 `expertScoped` 那段注释写了长的）。
      */
     expert: { toolNames: allowed },
     /*
@@ -281,6 +330,21 @@ export function memberAgentConfig(
      * 一律不继承**（子代理那边是同一个洞，`childAgentConfig` 一并堵了）。
      */
     runtimeWritableRoots: undefined,
+    /*
+     * **额外可写根整个换掉，不继承团长那一份。**
+     *
+     * 与上面 `runtimeWritableRoots` 同源的一条：`...base` 会把团长的那一份原样带下来，
+     * 而它是为**用户直接在对话的那个 agent** 开的，与成员无关。成员拿到的只能是这次
+     * 显式交给它的那些——交付与草稿两个落点（见 `extraWritableRoots`）。
+     *
+     * 没给就是 `undefined`，原样透传调用方那一格——本函数不替它把"没给"翻译成空表。
+     *
+     * （此处曾写着"`resolveSandboxPolicy` 对空表与不声明的处置不同"，那是假的：
+     * `policy.ts` 对入参 `undefined` 与 `[]` 产出的策略对象逐字节相同，那句"空表与不声明
+     * 不是一回事"说的是它的**输出**。这一格该是 `undefined`，理由是它就是调用方给的
+     * 那个值，不是下游分得开。）
+     */
+    extraWritableRoots: options.extraWritableRoots,
     /*
      * **身份换成这个成员，并且把子代理面整个撤掉**。两件事都在这一处，理由不同：
      *

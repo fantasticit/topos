@@ -5,6 +5,7 @@ import {
   evaluateSchedule,
   idempotencyKeyOf,
   resolveLocalDateTime,
+  windowStartOfKey,
   type ScheduleCursor,
   type ScheduleTrigger,
   type ScheduledTask,
@@ -409,6 +410,29 @@ describe('语义四：幂等键', () => {
     expect(key.split(':')).toHaveLength(3);
     expect(/\s/.test(key)).toBe(false);
     expect(idempotencyKeyOf('a:b', 7)).not.toBe(idempotencyKeyOf('a', 7));
+  });
+
+  /**
+   * **反解**：从一条运行记录的 `windowKey` 认回它是哪个窗口。
+   *
+   * 导出诊断信息要靠它把一条运行记录接回那次触发开出来的会话——会话标识是
+   * `auto-<taskId>-<窗口起点>`，而运行记录里存的只有键。
+   *
+   * 判据是与 `idempotencyKeyOf` 的**往返**：两个函数在同一个文件里，格式一改必须
+   * 两侧同时断，而只钉死几个字面量的用例在那时照样绿。
+   */
+  it('从键反解得回窗口起点，任务标识里带分隔符也不例外', () => {
+    for (const taskId of ['task-1', 'a:b\n c', 'a', '中文']) {
+      const start = at('2026-06-01T16:00:00Z');
+      expect(windowStartOfKey(idempotencyKeyOf(taskId, start))).toBe(start);
+    }
+  });
+
+  it('认不出来的键返回 undefined，不拿 0 顶上', () => {
+    // 0 会被下游当成一个真的窗口起点，拼出一条根本不存在的会话标识去读盘。
+    for (const bad of ['', 'sched.v1:a', 'sched.v2:a:1', 'sched.v1:a:not-a-number', 'a:b:1']) {
+      expect(windowStartOfKey(bad)).toBeUndefined();
+    }
   });
 
   it('错过的窗口也带键：留痕与"跑过没有"问的是同一个键空间', () => {

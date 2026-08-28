@@ -74,6 +74,15 @@ export default defineConfig({
       '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
       '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
       '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
+      /*
+       * **`@topos/plugin-mcp` 此前漏在这张表外**，于是本包的用例读的是它的 `dist`
+       * ——正是本文件开头那段注释点名的那个病：「漏登记这一条不会报错，它会落回
+       * `node_modules` 里那份 `dist`，而那份可以是旧的」。
+       *
+       * 实测形态：改了 `plugin-mcp/src` 里一处判定、本包用例照绿，而变异检验因此
+       * 得出一个假的结论（"这条用例杀不死它"）。
+       */
+      '@topos/plugin-mcp': path.resolve(__dirname, '../topos-plugin-mcp/src/index.ts'),
       '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
       '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
