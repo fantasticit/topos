@@ -1,28 +1,26 @@
 /**
- * **派生运行不许把 `toolExtensions` 再跑一遍。**
+ * **派生运行自己装工具，白名单只在出口裁一次。**
  *
- * ## 这条规矩本来就在设计里，只是从没写下来
+ * ## 它守的是什么
  *
- * `runtime.ts` 的安装点交下去的是 `inheritedTools: suite.tools`——也就是
- * `createToolSuite` 的**输出**：内置 + ask + extra + **扩展贡献的那些**。
- * 而 `childAgentConfig` 把它填进 `config.tools`，`createToolSuite` 又无条件在
- * `config.tools` 之上再跑一遍扩展（`composition/tools.ts` 的 `appendExtensionTools`）。
- *
- * 于是任何**由扩展贡献、且在专家白名单里**的工具会被装两次，`finalizeAgentTools`
- * 当场抛 `DUPLICATE_TOOL_NAME`。
- *
- * ## 它不是理论问题，产品里派不出去专家
+ * `childAgentConfig` 曾经把父运行装配好的工具对象按白名单裁一遍预置进 `config.tools`。
+ * 而 `createToolSuite` 会在 `config.tools` 之上**再拼一次** `ask` / `extraTools`、
+ * 再跑一遍 `toolExtensions`——于是"由这三个槽进来且在白名单里"的工具装两次，
+ * `assertUniqueToolNames` 当场抛，这次派发整个失败。
  *
  * `Skill` 从 `DEFAULT_TOOL_NAMES` 搬进 `@topos/plugin-skill` 的 `toolExtensions` 之后
- * 就成了第一个同时满足这两条的工具（多数专家的 md 里没有 `tools` 字段，走默认白名单，
- * 而 `Skill` 在里面）。现象分两种，都不好查：子代理那条路回报一句"专家执行时出错"，
- * 成员那条路**根本不回来**，等到墙钟上限才被掐掉。
+ * 就是第一个同时满足这两条的（多数专家的 md 没有 `tools` 字段，走默认白名单，
+ * 而它在里面）。
  *
- * ## 为什么判据落在"装配出来的那张表"上
+ * ## 两半分开测
  *
- * `childAgentConfig` 自己交出的那份是对的（它裁过白名单、里面只有一个 `Skill`）。
- * 断在它身上的用例现在就是绿的，什么都不守。真正会炸的是**下一步**——
- * `createAgent` 把那份配置装成一个真 agent 的时候。
+ * 一组把工具装在 `toolExtensions` 上、另一组装在 `extraTools` 上。**合起来测就分不出
+ * 是哪一半在起作用**——而它们各自都能独立撞车。
+ *
+ * ## 判据落在装配出来的那张表上
+ *
+ * 断 `childAgentConfig` 的返回值不够：它现在压根不再交工具表。真正会炸的是下一步，
+ * 把那份配置装成一个真 agent 的时候。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -100,17 +98,10 @@ describe('派生运行里的扩展贡献', () => {
     expect(names.filter((name) => name === CONTRIBUTED)).toHaveLength(1);
   });
 
-  /**
-   * **这一条现在是红的。**
-   *
-   * 子代理的 `config.tools` 来自父代理**装配完成**的表（已含 `Skill`），而
-   * `toolExtensions` 经 `...base` 原样继承下去又贡献一次 → `DUPLICATE_TOOL_NAME`。
-   */
   it('子代理装得起来，且那个工具只有一个', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
 
-    const child = childAgentConfig(ASSEMBLED_BASE, EXPERT, { inheritedTools: parent.tools });
+    const child = childAgentConfig(ASSEMBLED_BASE, EXPERT);
     const names = createAgent(fixture.run, child).tools.map((one) => one.name);
 
     expect(names.filter((name) => name === CONTRIBUTED)).toHaveLength(1);
@@ -124,9 +115,8 @@ describe('派生运行里的扩展贡献', () => {
    */
   it('那个工具确实还在专家手里，不是被一起裁没了', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
 
-    const child = childAgentConfig(ASSEMBLED_BASE, EXPERT, { inheritedTools: parent.tools });
+    const child = childAgentConfig(ASSEMBLED_BASE, EXPERT);
     const names = createAgent(fixture.run, child).tools.map((one) => one.name);
 
     expect(names).toContain(CONTRIBUTED);
@@ -174,9 +164,8 @@ describe('派生运行里的宿主附加工具', () => {
 
   it('子代理装得起来，且那个工具只有一个', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, EXTRA_BASE);
 
-    const child = childAgentConfig(EXTRA_BASE, WRITER, { inheritedTools: parent.tools });
+    const child = childAgentConfig(EXTRA_BASE, WRITER);
     const names = createAgent(fixture.run, child).tools.map((one) => one.name);
 
     expect(names.filter((name) => name === HOST_TOOL)).toHaveLength(1);
@@ -184,9 +173,8 @@ describe('派生运行里的宿主附加工具', () => {
 
   it('那个工具确实还在专家手里，不是被一起裁没了', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, EXTRA_BASE);
 
-    const child = childAgentConfig(EXTRA_BASE, WRITER, { inheritedTools: parent.tools });
+    const child = childAgentConfig(EXTRA_BASE, WRITER);
     const names = createAgent(fixture.run, child).tools.map((one) => one.name);
 
     expect(names).toContain(HOST_TOOL);

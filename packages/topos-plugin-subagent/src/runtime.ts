@@ -38,11 +38,14 @@ export const SUBAGENT_PROMPT_FLAG = 'subagent';
  * 本次运行的子代理面配置。**不给这个键即整块不装**——多一个执行世界就多一份沙箱策略、
  * 多一套成本，那是部署方要显式选择的东西。
  *
- * 与 `SubagentSuiteConfig` 的差别只有两条，而两条都是"这一次装配才知道的东西"：
- * `inheritedTools` 与 `workStore` 由安装点当场填（前者是本次真的装着的工具表，
- * 后者是本次运行那一份存储），配置里给不出也不该给。
+ * 与 `SubagentSuiteConfig` 的差别只有一条，而它是"这一次装配才知道的东西"：
+ * `workStore` 由安装点当场填（本次运行那一份存储），配置里给不出也不该给。
+ *
+ * 曾经还有一个 `inheritedTools`——把父运行装好的工具表交下去，好让派生配置按白名单
+ * 裁一遍。那一刀已经撤掉（`child.ts` 那段写了长的），字段随之取消：留着一个没有
+ * 消费者的入参，下一个人会以为填了它就起作用。
  */
-export type SubagentConfig = Omit<SubagentSuiteConfig, 'inheritedTools' | 'workStore'>;
+export type SubagentConfig = Omit<SubagentSuiteConfig, 'workStore'>;
 
 /** 本包从 `AgentConfig` 上只读这一样。 */
 export interface SubagentHostConfig {
@@ -104,7 +107,7 @@ export function subagentAgentExtension(): AgentExtension {
     const subagents = createSubagentSuite(
       run,
       config,
-      { ...own, inheritedTools: suite.tools },
+      own,
       suite.tools.map((tool) => tool.name),
     );
     return {

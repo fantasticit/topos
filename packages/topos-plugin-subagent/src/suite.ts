@@ -61,13 +61,6 @@ export interface SubagentSuiteConfig {
   readonly modelOf?: ChildSessionStarterOptions['modelOf'] | undefined;
   readonly maxTurns?: number | undefined;
   /**
-   * 父代理**实际装着的**那批工具。专家白名单拿它当裁剪源。
-   *
-   * 与 `knownToolNames` 是两件事：那一份用来校验"白名单里点名的工具存不存在"
-   * （只需要名字），这一份是真的要交给子代理的那些对象。
-   */
-  readonly inheritedTools?: readonly Tool[] | undefined;
-  /**
    * 工作项存储。**不给就问 `@topos/plugin-work` 要本次运行那一份**。
    *
    * 它此前是"调用方给的那一份 `ToolSuite.workStore`，不给就现造一个并自己包上发布层"。
@@ -202,7 +195,6 @@ export function createSubagentSuite(
 ): SubagentSuite {
   const inbox = createReportInbox();
   const resolve = expertResolver(config, knownToolNames);
-  const inherited = config.inheritedTools ?? [];
   /*
    * **不把父代理的事件出口交给子代理。**
    *
@@ -220,14 +212,6 @@ export function createSubagentSuite(
   const starter = createChildSessionStarter(run, base, {
     ...(config.modelOf === undefined ? {} : { modelOf: config.modelOf }),
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
-    /*
-     * **把父代理实际装着的那批工具交下去**，专家白名单才有东西可裁。
-     *
-     * `base.tools` 只在"宿主自己换过整张工具表"时才有值，而两个宿主都不传；
-     * 不交这一份，`childAgentConfig` 里的白名单就是空转——实测只读的 `researcher`
-     * 拿到了全套 17 个工具，含 `subagent_start` 与 `Write`。
-     */
-    inheritedTools: inherited,
     /*
      * **专家包的正文递到底**：少这一行，`childAgentConfig` 那个按名取的查表永远
      * 取到 `undefined`，而现象是「派出去的专家用的仍是宿主的人格」——零报错。

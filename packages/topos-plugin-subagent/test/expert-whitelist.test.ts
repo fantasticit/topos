@@ -150,9 +150,8 @@ describe('专家白名单交得下去', () => {
 describe('专家白名单管住最终工具表', () => {
   it('只读专家的子代理里只有它点名的那些', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
 
-    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY, { inheritedTools: parent.tools });
+    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY);
     const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
 
     /*
@@ -166,9 +165,8 @@ describe('专家白名单管住最终工具表', () => {
 
   it('尤其挡住这两类：写产物与再派一层', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
 
-    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY, { inheritedTools: parent.tools });
+    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY);
     const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
 
     expect(names).not.toContain('artifact_publish');
@@ -187,10 +185,9 @@ describe('专家白名单管住最终工具表', () => {
 
   it('专家点名了什么就给什么——白名单说了算，两个方向都算', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
     const withGrep = { ...READ_ONLY, toolNames: ['Read', 'Grep'] } as ResolvedExpert;
 
-    const child = childAgentConfig(ASSEMBLED_BASE, withGrep, { inheritedTools: parent.tools });
+    const child = childAgentConfig(ASSEMBLED_BASE, withGrep);
     const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
 
     // 同上：`blob_read` 住在 `@topos/plugin-context`，core 单独装配时不存在。

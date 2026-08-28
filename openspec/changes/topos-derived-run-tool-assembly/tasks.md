@@ -33,23 +33,66 @@
       三次调用都记在它头上、关一次就全关
 - [x] 2.8 变异检验：把预置那一刀加回去 / 把 MCP 那个闩加回去，各只红对应那几条
 
-## 3. 验证
+## 3. 复审（第二轮）后的修正
 
-- [x] 3.1 全仓 typecheck、lint、`verify-files` 干净
-- [x] 3.2 `@topos/host` 160/160（原来 8 红）、`plugin-team` 26/26（原来 26 红）、
-      `plugin-subagent` 27/27、`plugin-mcp` 12/12、core 247/247、app 278/278
+- [x] 3.1 `mcp-derived-runtime.test.ts` 曾被我改成"同一个对象调三次"——**恒真，什么都
+      不测**。改成从主运行 / 子代理 / 成员**各自装配出来的表**里取工具再调，走真
+      `createAgent`；那条"是不是同一个对象"的断言删掉（MCP 运行时对同一个远程工具发
+      的本来就是同一个实例，断它等于没断）
+- [x] 3.2 **`@topos/plugin-mcp` 漏在 `topos-host` 的 vitest 别名表外**，于是本包用例
+      读的是它的 `dist`——正是那份配置开头点名的病。补上之后变异检验才有意义
+      （加回 MCP 那个闩，`mcp-derived-runtime` 当场红；补之前它是绿的）
+- [x] 3.3 删掉两个源文件里**指向被证伪 v1** 的四段注释（「派生运行不重跑工具扩展」
+      「`extraTools` 同理」「优先用 `inheritedTools`」「交下来的那份是空表」）。留着它们，
+      下一个人会照着把 v1 装回去
+- [x] 3.4 `ChildSessionStarterOptions.inheritedTools` / `SubagentSuiteConfig.inheritedTools`
+      已零消费者，整条链收掉（含 `suite.ts` 的传递与 `runtime.ts` 的 `Omit`）
+- [x] 3.5 `agent-extension-wiring.test.ts` 那条的注释整段作废（它引的变异体已不存在），
+      改写成它现在真正守的东西：子代理那次运行的**模型请求**里带着它该有的工具
+- [x] 3.6 两份新用例改名 `derived-run-assembles-own-tools.test.ts`——原名
+      `extension-tools-not-reassembled` 断言的是裁决的反面（扩展现在就是要重跑一遍）；
+      文件头一并改写，并删掉一条绿着的用例上的「这一条现在是红的」
+
+## 4. 验证
+
+- [x] 4.1 全仓 typecheck、lint、`verify-files` 干净
+- [x] 4.2 **文件数 / 用例数**：`@topos/host` 160 文件 1132 条（原来 8 条红）、
+      `plugin-team` 26 文件 301 条（原来 26 条红）、`plugin-subagent` 27 文件 145 条、
+      `plugin-mcp` 12 文件 53 条、`topos-cli` 98 文件 1037 条、core 247 文件、
+      app 278 文件。仅剩 `tools` 2 条（macOS `/private/var` 符号链接）在
+      `origin/main` 上同样红
 
 ## 已知口子
 
 - **规矩没有结构性保证。** 今天只有两个派生运行的装配处（`child.ts` / `member.ts`），
   第三个出现时没有任何东西会提醒它"别预置工具表"。做成结构性的（由 core 转出一个
   派生配置构造器）要先统一那两处不同的形状，不在本次范围里。
-- **子代理仍然可能再派子代理。** `childAgentConfig` 只删工作项键，而
-  `subagentAgentExtension` 只看子代理键——于是白名单里写了 `subagent_start` 的专家，
-  在派生运行里会真的装出子代理面。这**不是本次引入的**（`expertScoped` 出口那一刀
-  只按白名单裁，白名单里有就放行），但本次把"池子里碰巧没有"这个偶然的挡板也去掉了，
-  于是它从"两道偶然"变成"一道明确的白名单"。成员那条路由 `banned` 显式剔名字挡住，
-  子代理那条路今天没有对应的一刀——值得单开一条。
+- **子代理仍然可能再派子代理，而且深度闸拦不住。** `childAgentConfig` 只删工作项键，
+  `subagentAgentExtension` 只看子代理键——白名单里写了 `subagent_start` 的专家在派生
+  运行里会真的装出子代理面。
+
+  **这与本次改动完全无关**：`composition/agent.ts` 的 `installAgentExtensions` 收的是
+  **合并前**的 `suite`，而 `subagent/runtime.ts` 交下去的 `inheritedTools` 正是这个
+  `suite.tools`——也就是说 `subagent_start` **从来就没进过**派生配置的 `tools`，
+  改动前一个白名单里写着它的专家同样派得出孙子代理。（先前这条口子里写过"本次把
+  '池子里碰巧没有'这个偶然挡板去掉了"，那句话是错的，已删：从来只有一道白名单。）
+
+  更重的一半是**深度闸失效**：`childAgentConfig` 删了工作项键，于是下一层
+  `createSubagentSuite` 落到 `publishedWorkStore(run, base)` ——一份**全新的空账本**；
+  `registry.ts` 的 `chainDepth` 从空账本上算，每层起的都是根子代理，算出来的深度
+  恒为 1，`DEFAULT_MAX_SUBAGENT_DEPTH = 2` 永不触发。**递归无上限。** 两半都早于
+  本次改动，成员那条路由 `banned` 显式剔名字挡住，子代理这条今天没有对应的一刀
+  ——值得单开一条。
+
+- **`blob_read` 回来了，但没有用例守着。** 三条根因里唯一无人守的一条。读代码可以
+  确认它绑对了自己的会话（`plugin-context/src/register.ts` 的
+  `createSessionRecordedLocators(run.session.log)`，而 `toolExtensions` 与 spill 键
+  经 `...base` 原样带下去），但那是推理不是守卫——要一条把 `@topos/plugin-context`
+  接进派生运行的夹具。
+- **`team-wiring.test.ts` 那对用例的区分力归零了。** 它的文档把「`banned` 剔名字」
+  那一刀的价值系在"`tools:` 会把团长造好的对象原样端过来"上，而那条路没了：现在
+  拆掉两道闸中的任何一道，第一条仍然绿。留着 `banned` 当纵深防御没问题，但那段
+  文档给它的理由已经作废，得改写。
 - **`runtimeWritableRoots: undefined` 在派生配置上仍是半个幻觉。** `Write` / `Edit`
   在**构造期**就把可写根烘焙进工具（`core/tools/fs-write.ts`）。本次改动之后派生运行
   自己造工具，那个字段因此重新生效；但 `packages/topos-plugin-subagent/test/runtime-write-inherit.test.ts`

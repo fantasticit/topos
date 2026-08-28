@@ -245,51 +245,20 @@ export function memberAgentConfig(
     approvedMode: undefined,
     sessionMode: undefined,
     /*
-     * **工具面按专家的白名单裁**，与子代理那条路（`childAgentConfig`）同构。
+     * **白名单只交名字，工具表不预置**，与子代理那条路（`childAgentConfig`）同构、
+     * 理由一字不差（那边写了长的）：预置一刀会重复注册、会静默丢掉白名单够不着的
+     * `blob_read`、还会把团长那次运行的身份烘焙进成员的工具——**黑板署名**是最直接的
+     * 那一处（`tools.ts` 的 `by = actor.member ?? actor.team`），端团长那一把的话，
+     * 成员写的每一条都署成团队名。裁剪由 `createAgent` 在出口做一次。
      *
-     * 此前这里既不设 `tools` 也不设 `expert`，于是 `agent.ts` 的 `expertScoped`
-     * 直接原样返回——实测：`{ expert: 'reviewer' }`（白名单只有
-     * `Skill/Read/Glob/Grep`）、`writable` 缺省为假的成员，拿到的是全套 17 个工具，
-     * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。团章里那个「（可写）」标记
-     * 因此在骗模型：不标的那些照样写得动盘。
+     * 此前这里既不设 `tools` 也不设 `expert`，于是 `expertScoped` 直接原样返回
+     * ——实测：`{ expert: 'reviewer' }`、`writable` 缺省为假的成员拿到全套 17 个工具，
+     * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。**`expert` 这一位因此是要害**：
+     * 少了它就等于"全都给"。
      *
      * **两道闸方向不同、都要有**：身份闸门（`agent.ts` 的 `memberOf`、
      * `tools.ts` 的 `teamAdminTools`）挡的是"成员不该有的权力"，白名单挡的是
      * "这个专家不该有的能力"。合成一条的话，第一个既只读又需要 `Bash` 的专家就无处安放。
-     *
-     * 交下来的那份是**空表**而不是 `undefined`：后者在下游等于"用缺省全套"，
-     * 那正是这个缺口原来的形状。
-     */
-    /*
-     * **派生运行不重跑工具扩展。**
-     *
-     * 上面那份 `tools` 来自 `inheritedTools`，而安装点交下来的正是
-     * `createToolSuite` 的**输出**（`runtime.ts` 的 `inheritedTools: suite.tools`）
-     * ——内置 + ask + extra + **扩展已经贡献过的那些**。`...base` 把
-     * `toolExtensions` 原样带下去的话，`createToolSuite` 会在这份表之上**再跑一遍**
-     * （`composition/tools.ts` 的 `appendExtensionTools` 无条件执行），于是任何
-     * 「由扩展贡献 **且** 在专家白名单里」的工具装两次，`finalizeAgentTools` 当场抛
-     * `DUPLICATE_TOOL_NAME`，这次派发整个失败。
-     *
-     * `Skill` 从 `DEFAULT_TOOL_NAMES` 搬进 `@topos/plugin-skill` 之后就是第一个同时
-     * 满足这两条的（多数专家的 md 没有 `tools` 字段，走默认白名单，而它在里面）。
-     *
-     * **这不改变任何访问权**：扩展贡献的工具本来就经 `inheritedTools` 进得来、再由
-     * 白名单裁一次，与跑不跑扩展无关。`extensions` 口袋里删键那些照旧要删——它还管
-     * 提示词节与装配标志，是另一回事。
-     */
-    /*
-     * **`extraTools` 同理，而且它自己就够撞。**
-     *
-     * `createToolSuite` 拼的是 `[...(config.tools ?? builtin), ...ask, ...config.extraTools]`
-     * ——`config.tools` 里已经有的东西，`extraTools` 会原样再摆一遍。宿主经
-     * `extraTools` 交下来的工具（桌面端的交付面就是这么进来的）只要落在专家白名单里，
-     * 这次派发就起不来。
-     */
-    /*
-     * **把白名单本身也交下去**，不只用它裁一次：装配是分槽拼的，
-     * `createToolSuite` 之后还会追加别的槽，只裁 `tools` 就只裁了第一个槽
-     * （`agent.ts` 的 `expertScoped` 那段注释写了长的）。
      */
     expert: { toolNames: allowed },
     /*
