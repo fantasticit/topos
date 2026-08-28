@@ -57,7 +57,11 @@ function taskTargetOf(raw: Record<string, unknown>): DiagnosticsTaskTargetView {
     // 名字读不出来时退回标识：那是这份配置唯一还说得出的东西，总好过一行空白。
     name: stringOf(raw.name) === '' ? stringOf(raw.taskId) : stringOf(raw.name),
     enabled: raw.enabled === true,
-    runCount: countOf(raw.runCount),
+    // **缺席原样传下去**：`countOf` 会把它压成 0，而 0 在界面上是「尚无运行记录」
+    // ——一句肯定的假话。这一格的三档（有几条 / 一条没有 / 没取到）必须都过得来。
+    ...(typeof raw.runCount === 'number' && Number.isFinite(raw.runCount)
+      ? { runCount: raw.runCount }
+      : {}),
     unreadable: stringOf(raw.unreadable),
   };
 }

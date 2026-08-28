@@ -144,7 +144,13 @@ export async function firstUserTextOf(
     const workspace = await host.workspaceOf(workspaceId);
     for await (const stored of openSessionLog({ store: workspace.events, sessionId }).read()) {
       const event = stored.value;
-      if (event.type === 'user.message' && event.text !== '') {
+      /*
+       * **`typeof` 这一道不是多余的。** 解码不校验载荷，盘上一条 `text` 不是字符串的
+       * `user.message`（手改过、或半行截断后拼回来的）会让 `.slice` 抛 `TypeError`
+       * ——而它会被下面那个 `catch` 吞成"这条没有标题"，一个与"整份日志读不出来"
+       * 完全同形、却指向另一回事的结局。挡在这里，它只是"这一条不算标题"，接着往下找。
+       */
+      if (event.type === 'user.message' && typeof event.text === 'string' && event.text !== '') {
         return event.text.slice(0, TITLE_LIMIT);
       }
     }

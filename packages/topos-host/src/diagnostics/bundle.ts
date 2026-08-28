@@ -118,6 +118,16 @@ export interface ExportedSelection {
   readonly all: boolean;
   readonly taskIds: readonly string[];
   readonly sessionIds: readonly string[];
+  /**
+   * 勾中了、但**导出这一刻盘上已经没有**的那些任务标识。
+   *
+   * 用户挑完清单、弹窗还开着的时候从「定时任务」页删掉其中一条，再点导出——那条
+   * 任务不进 `tasks`、不进 `runs`、它的会话也不进 `sessions`。少了这一格，
+   * **没有任何一处说得出少了它**：读包的人得自己拿 `taskIds` 与 `tasks[]` 对差集
+   * 才发现。`diagnostics-rpc.ts` 的文件头亲口立过这条纪律（"用户勾了五条、包里只有
+   * 四条，而没有任何一处说得出少的是哪一条"），这里把它落到实处。
+   */
+  readonly missingTaskIds: readonly string[];
 }
 
 /**
@@ -245,9 +255,10 @@ export async function bundleOf(
     pickedTasks.map((row) => row.taskId),
   );
   const index = await indexSessions(host);
+  const knownTaskIds = new Set(rawTasks.map((row) => row.taskId));
   const sessions = await collectSessions(
     host,
-    sessionRefsOf(all, selection, runs.rows, index),
+    sessionRefsOf(all, selection, runs.rows, index, knownTaskIds),
     index,
   );
   return {
@@ -259,6 +270,8 @@ export async function bundleOf(
         all,
         taskIds: [...(selection.taskIds ?? [])],
         sessionIds: [...(selection.sessionIds ?? [])],
+        // 勾了、但导出这一刻盘上已经没有的那些（理由见 `ExportedSelection`）。
+        missingTaskIds: (selection.taskIds ?? []).filter((taskId) => !knownTaskIds.has(taskId)),
       },
       environment: {
         platform: process.platform,
@@ -283,8 +296,20 @@ export async function bundleOf(
       sessions,
     },
     runCount: runs.total,
-    sessionCount: sessions.length,
+    /*
+     * **只数真读到了内容的那些**，与 `runCount` 同一条口径（`ExportedRuns` 上写着
+     * 那条规矩：落 `note` 的不算进计数）。
+     *
+     * 数 `sessions.length` 的话，回执上「已导出 …、3 段对话」里可能有 2 段其实是
+     * 两句"没读到"的说明——而收到文件的人要打开之后才发现。
+     */
+    sessionCount: sessions.filter((one) => one.note === undefined).length,
   };
+}
+
+/** 找会话时用得着的那一小片索引。收窄成这个形状，用例造替身不必铺一整个工作区。 */
+interface SessionLookup {
+  readonly homeOf: ReadonlyMap<string, string>;
 }
 
 /**
@@ -292,21 +317,39 @@ export async function bundleOf(
  *
  * 全导时**照盘上那份索引来**，而不是"全部任务的全部运行"：手工开的对话不属于任何
  * 一条任务，漏掉它们就等于把这份包退回上一版的射程。
+ *
+ * ## 选中的任务：运行记录与盘上索引**两条路都走，取并集**
+ *
+ * 只走运行记录的话，`listRuns` 抛错那一档（记录分片损坏）会让这条任务的**全部会话
+ * 现场一条都不进包**——而 `ExportedRuns.note` 只说"运行记录未能取到"，一个字都没说
+ * "因此它的对话也没带"。这次改动的全部理由恰恰在那一档上安静失效，而那正是最需要
+ * 它的一档。
+ *
+ * 盘上其实救得回来：`auto-<taskId>-*` 那些会话就在索引里，`automationRefOfSessionId`
+ * 认得出它们属于谁。反过来只走索引也不行——一次触发留了记录却没留下对话时，索引里
+ * 根本没有那条会话，而"它不在"正是要写进包里的结论。
  */
 function sessionRefsOf(
   all: boolean,
   selection: DiagnosticsSelection,
   runs: readonly ExportedRuns[],
-  index: { readonly homeOf: ReadonlyMap<string, string> },
+  index: SessionLookup,
+  knownTaskIds: ReadonlySet<string>,
 ): readonly SessionRef[] {
   const fromRuns = runs.flatMap((row) =>
     row.records.map(sessionRefOfRun).filter((ref): ref is SessionRef => ref !== undefined),
   );
   if (all) {
-    return dedupe([...everySession(index), ...fromRuns]);
+    return dedupe([...everySession(index, knownTaskIds), ...fromRuns]);
   }
-  const picked = (selection.sessionIds ?? []).map((sessionId) => refOf(sessionId, index));
-  return dedupe([...picked, ...fromRuns]);
+  const picked = (selection.sessionIds ?? []).map((sessionId) =>
+    refOf(sessionId, index, knownTaskIds),
+  );
+  const wanted = new Set(runs.map((row) => row.taskId));
+  const fromDisk = everySession(index, knownTaskIds).filter(
+    (ref) => ref.automationTaskId !== undefined && wanted.has(ref.automationTaskId),
+  );
+  return dedupe([...picked, ...fromRuns, ...fromDisk]);
 }
 
 /**
@@ -315,22 +358,28 @@ function sessionRefsOf(
  * **派生日志滤掉**：它们跟着父会话一起走（`collectSessions` 的 `children`）。
  * 各占一行的话，同一份内容会在包里出现两次，而读包的人会以为那是两次不同的运行。
  */
-function everySession(index: {
-  readonly homeOf: ReadonlyMap<string, string>;
-}): readonly SessionRef[] {
+function everySession(index: SessionLookup, knownTaskIds: ReadonlySet<string>): SessionRef[] {
   return [...index.homeOf.keys()]
     .filter((sessionId) => !isDerivedSessionId(sessionId))
-    .map((sessionId) => refOf(sessionId, index));
+    .map((sessionId) => refOf(sessionId, index, knownTaskIds));
 }
 
+/**
+ * **来处只标"格式对得上**且**盘上真有那条任务"的**，与清单（`targets.ts`）同一条判据。
+ *
+ * `automationRefOfSessionId` 自己交代过它只回答"格式对得上吗"。少了这一核，一条手工
+ * 开的、碰巧叫 `auto-x-1` 的会话会在包里带着 `automationTaskId: "x"` 指向一条不存在
+ * 的任务——而同一条会话在清单上是不带来处的。**同一件事在同一次操作里给两个答案**。
+ */
 function refOf(
   sessionId: string,
-  index: { readonly homeOf: ReadonlyMap<string, string> },
+  index: SessionLookup,
+  knownTaskIds: ReadonlySet<string>,
 ): SessionRef {
   const taskId = automationRefOfSessionId(sessionId)?.taskId;
   return {
     sessionId,
     workspaceId: index.homeOf.get(sessionId) ?? '',
-    ...(taskId === undefined ? {} : { automationTaskId: taskId }),
+    ...(taskId !== undefined && knownTaskIds.has(taskId) ? { automationTaskId: taskId } : {}),
   };
 }

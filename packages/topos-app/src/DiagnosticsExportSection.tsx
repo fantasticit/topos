@@ -12,8 +12,11 @@ import {
 import { cx } from './cx.js';
 import styles from './diagnostics-center.module.css';
 
+/** 那句「这份包里有什么」的说明。按钮用 `aria-describedby` 指着它，读屏才念得到。 */
+const NOTICE_ID = 'diagnostics-export-notice';
+
 /**
- * 诊断页里的**导出任务诊断信息**那一段。
+ * 诊断页里的**导出诊断信息**那一段。
  *
  * ## 它为什么存在
  *
@@ -47,9 +50,6 @@ import styles from './diagnostics-center.module.css';
  * 一次失败之后屏幕上不许还留着上一次的落点：那串路径指向的是一份**旧**文件，
  * 而用户会把它当成刚导的那一份发出来。
  */
-/** 那句「这份包里有什么」的说明。按钮用 `aria-describedby` 指着它，读屏才念得到。 */
-const NOTICE_ID = 'diagnostics-export-notice';
-
 export function DiagnosticsExportSection(props: {
   /** 拉可挑的清单。 */
   readonly onLoadTargets: () => Promise<DiagnosticsTargetsView>;
@@ -95,7 +95,12 @@ export function DiagnosticsExportSection(props: {
 
   return (
     <section className={cx(styles.section)} data-diagnostics-export-section="">
-      <h3 className={cx(styles.heading)}>任务诊断信息</h3>
+      {/*
+       * **不叫「任务诊断信息」。** 侧栏里那批对话在产品里就叫「任务」，而这一段旁边
+       * 就是「定时任务」——一个词指两样东西是错的（`DiagnosticsPickerModal` 的文件头
+       * 立的就是这条）。而且它比事实还窄：这里导的是定时任务**与**对话两组。
+       */}
+      <h3 className={cx(styles.heading)}>诊断信息导出</h3>
       {/*
        * **这句说明排在按钮之前**，不是排版偏好：它告诉用户接下来要挑什么、挑完的
        * 文件里会有什么。摆在按钮后面时，视觉用户一眼能看到，但键盘与读屏用户 Tab 到

@@ -24,9 +24,15 @@ import { describe, expect, it } from 'vitest';
 
 import { automationSessionIdOf } from '@/automation/dispatch.js';
 import { idempotencyKeyOf } from '@/automation/schedule.js';
-import { automationTaskDirSegments, automationTaskKey } from '@/automation/store.js';
+import {
+  automationRunsDirSegments,
+  automationTaskDirSegments,
+  automationTaskKey,
+} from '@/automation/store.js';
 import type { AutomationTask } from '@/automation/store.js';
 import { automationStoreFor, provideAutomationScheduler } from '@/automation/wiring.js';
+import { DIAGNOSTICS_BUNDLE_KIND, DIAGNOSTICS_BUNDLE_VERSION } from '@/diagnostics/bundle.js';
+import { DIAGNOSTICS_DIRNAME } from '@/diagnostics/export.js';
 import { handleDiagnostics } from '@/diagnostics-rpc.js';
 import type { ToposHost } from '@/host.js';
 
@@ -74,11 +80,16 @@ interface Bundle {
     readonly all: boolean;
     readonly taskIds: readonly string[];
     readonly sessionIds: readonly string[];
+    readonly missingTaskIds: readonly string[];
   };
   readonly environment: Record<string, unknown>;
   readonly scheduler: { readonly state: string };
   readonly tasks: readonly ExportedTask[];
-  readonly runs: readonly { readonly taskId: string; readonly records: readonly unknown[] }[];
+  readonly runs: readonly {
+    readonly taskId: string;
+    readonly records: readonly unknown[];
+    readonly note?: string;
+  }[];
   readonly sessions: readonly ExportedSession[];
 }
 
@@ -147,10 +158,14 @@ describe('导出的落点与形状', () => {
     await withHost(async (host) => {
       const { receipt, bundle } = await exportBundle(host);
 
-      expect(receipt.path).toContain(path.join(host.process.home, 'diagnostics'));
+      /*
+       * **引常量，不抄字面量。** 抄一份的话，"改了 `kind`/`version` 却没改用例"
+       * 这件事不会有任何东西发现——而那三个常量存在的全部理由就是"只写一次"。
+       */
+      expect(receipt.path).toContain(path.join(host.process.home, DIAGNOSTICS_DIRNAME));
       expect(receipt.path.endsWith('.json')).toBe(true);
-      expect(bundle.kind).toBe('topos.diagnostics');
-      expect(bundle.version).toBe(2);
+      expect(bundle.kind).toBe(DIAGNOSTICS_BUNDLE_KIND);
+      expect(bundle.version).toBe(DIAGNOSTICS_BUNDLE_VERSION);
     });
   });
 
@@ -309,7 +324,12 @@ describe('导出的内容：运行现场那一半', () => {
       expect(bundle.sessions.map((one) => one.sessionId)).toEqual([
         automationSessionIdOf(TASK.taskId, T0),
       ]);
-      expect(bundle.selection).toEqual({ all: false, taskIds: [TASK.taskId], sessionIds: [] });
+      expect(bundle.selection).toEqual({
+        all: false,
+        taskIds: [TASK.taskId],
+        sessionIds: [],
+        missingTaskIds: [],
+      });
     });
   });
 
@@ -409,6 +429,133 @@ describe('全导时的派生日志', () => {
       expect(
         bundle.sessions.find((one) => one.sessionId === 'parent')?.children.map((c) => c.sessionId),
       ).toEqual(['parent--sub-a1']);
+    });
+  });
+});
+
+/**
+ * 把一条任务的**运行记录流弄成中段损坏**：第一行是垃圾，第二行是一条正常记录。
+ *
+ * 这是真实的损坏形态（断电 / 盘满 / 进程被杀），也是 `EventStore` 唯一**不**容忍的
+ * 那一种——末行撕裂会被就地截断修好，中段坏掉必须原样报错（`event-store.ts` 的
+ * 「往前的每一片都早已写完，它们里面的任何损坏都不可能是最后一次写入被打断」）。
+ *
+ * **必须在这条流被碰过之前铺**：`loadStream` 的结果缓存在 store 上，先写后坏的话
+ * 读到的是内存里那份好的，用例测的就成了别的东西。
+ */
+async function corruptRuns(host: ToposHost, taskId: string): Promise<void> {
+  const dir = path.join(host.process.home, ...automationRunsDirSegments(host.userId), taskId);
+  await mkdir(dir, { recursive: true });
+  const good = JSON.stringify({
+    seq: 2,
+    value: {
+      taskId,
+      windowKey: idempotencyKeyOf(taskId, T0),
+      at: T0,
+      status: 'claimed',
+      task: TASK,
+    },
+  });
+  await writeFile(path.join(dir, 'events-00000.jsonl'), `{ 这不是 JSON\n${good}\n`, 'utf8');
+}
+
+describe('运行记录读不出来的那一档', () => {
+  /**
+   * **这一档正是最该被导出的那一条任务。**
+   *
+   * 只从运行记录推会话的话，`listRuns` 一抛，这条任务的全部现场一条都不进包——而
+   * `runs[].note` 只说"运行记录未能取到"，一个字都没说"因此它的对话也没带"。
+   * 这次改动的全部理由会在这里安静失效。盘上那些 `auto-<taskId>-*` 会话其实还在。
+   */
+  it('运行记录整条读不出来时，会话仍从盘上捞得回来', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      await automationStoreFor(host).writeTask(TASK);
+      const sessionId = automationSessionIdOf(TASK.taskId, T0);
+      await writeSession(host, 'w1', sessionId, said('这次跑了什么'));
+      await corruptRuns(host, TASK.taskId);
+
+      const { bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+
+      // 先证明这一档真的到了：运行记录那一格落的是说明，不是记录。
+      expect(bundle.runs.find((one) => one.taskId === TASK.taskId)?.note ?? '').not.toBe('');
+      // 而现场没丢。
+      const kept = bundle.sessions.find((one) => one.sessionId === sessionId);
+      expect(kept?.records).toHaveLength(3);
+      expect(kept?.note).toBeUndefined();
+    });
+  });
+});
+
+describe('勾中的东西在导出这一刻已经没了', () => {
+  /**
+   * **少一条必须有一处说得出。**
+   *
+   * 用户挑完清单、弹窗还开着的时候把那条任务删了，再点导出：它不进 `tasks`、
+   * 不进 `runs`、会话也不进。少了这一格，读包的人得自己拿 `taskIds` 与 `tasks[]`
+   * 对差集才发现——而 `diagnostics-rpc.ts` 的文件头亲口立过"没有任何一处说得出少的是
+   * 哪一条"这条纪律。
+   */
+  it('勾中的任务盘上已不存在时，包里点名说出少了哪一条', async () => {
+    await withHost(async (host) => {
+      await automationStoreFor(host).writeTask(TASK);
+
+      const { bundle } = await exportBundle(host, {
+        taskIds: [TASK.taskId, 'deleted-while-picking'],
+      });
+
+      expect(bundle.selection.missingTaskIds).toEqual(['deleted-while-picking']);
+      expect(bundle.tasks.map((one) => one.taskId)).toEqual([TASK.taskId]);
+    });
+  });
+});
+
+describe('计数与包里的内容同源', () => {
+  /**
+   * **没读到的那些不算进"已导出 N 段对话"。**
+   *
+   * 与 `runCount` 同一条口径（落 `note` 的不算）。数 `sessions.length` 的话，
+   * 回执上那个数里可能有几段其实是两句"没读到"的说明，而收到文件的人要打开之后
+   * 才发现。
+   */
+  it('sessionCount 只数真读到内容的那些', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      const store = automationStoreFor(host);
+      await store.writeTask(TASK);
+      await seedRun(host, TASK, T0, said('这次还在'));
+      // 只留运行记录、不铺日志：这一条会落 note。
+      await store.appendRun({
+        task: TASK,
+        windowKey: idempotencyKeyOf(TASK.taskId, T0 + 1_000),
+        status: 'claimed',
+      });
+
+      const { receipt, bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+
+      expect(bundle.sessions).toHaveLength(2);
+      expect(receipt.sessionCount).toBe(1);
+    });
+  });
+});
+
+describe('包里给会话标来处，与清单同一条判据', () => {
+  /**
+   * **格式对得上不等于真有那条任务。**
+   *
+   * 手工开一条就叫 `auto-x-1` 的会话：清单上它**不带**来处（`targets.ts` 核过了），
+   * 包里若照标不误，同一件事在同一次操作里就有了两个答案。
+   */
+  it('名字碰巧像一次触发、但没有那条任务时，包里也不标来处', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host, 'w1');
+      await writeSession(host, 'w1', 'auto-nobody-123', said('我只是名字长这样'));
+
+      const { bundle } = await exportBundle(host);
+
+      expect(
+        bundle.sessions.find((one) => one.sessionId === 'auto-nobody-123')?.automationTaskId,
+      ).toBeUndefined();
     });
   });
 });

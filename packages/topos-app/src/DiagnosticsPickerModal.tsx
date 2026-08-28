@@ -32,7 +32,7 @@ import styles from './diagnostics-picker.module.css';
  *
  * ## 勾一条定时任务 = 连它每一次运行一起带走
  *
- * 那是这次改动的全部理由，所以它必须**写在屏幕上**（每行那句「n 次运行」旁边）——
+ * 那是这次改动的全部理由，所以它必须**写在屏幕上**（每行那句「n 条运行记录」旁边）——
  * 否则用户会以为自己只导了一份配置，然后在包里找不到"这次到底跑了什么"。
  *
  * ## 一条都没勾时「导出」是禁用的
@@ -108,6 +108,7 @@ export function DiagnosticsPickerModal(props: {
           // 诊断页存在的理由就是产出一段能贴进报障里的文字，得让人抄得走。
           <p className={styles.error} data-diagnostics-picker-error="" data-selectable role="alert">
             无法读取可导出的内容：{error}
+            请关闭本窗口后重试；若仍然如此，请退出并重新打开应用。
           </p>
         )}
         {/*
@@ -174,6 +175,7 @@ export function DiagnosticsPickerModal(props: {
                     key={session.sessionId}
                     session={session}
                     today={today}
+                    taskName={nameOf(targets.tasks, session.automationTaskId)}
                     checked={sessionIds.includes(session.sessionId)}
                     onToggle={() => {
                       setSessionIds(toggled(sessionIds, session.sessionId));
@@ -280,19 +282,21 @@ function TaskRow(props: {
           <span className={styles.rowMeta}>
             <span>{task.enabled ? '已启用' : '已停用'}</span>
             {/*
-             * **「连同每次运行的详细过程」这半句必须在屏幕上。** 它是这次改动的全部
+             * **说「条运行记录」，不说「次运行」。**
+             *
+             * 一次成功的触发在盘上留两条以上（派发前一条 `claimed`、落地后一条
+             * `succeeded`；错过的窗口每个再加一条 `skipped`）。说成"2 次运行"时，
+             * 用户勾中它、导出、打开包，里面只有 1 段对话——一句会被当场戳穿的假话。
+             *
+             * **「连同每次运行的完整过程」这半句必须在屏幕上**：它是这次改动的全部
              * 理由；不写的话，用户以为自己只导了一份配置。
              */}
-            <span>
-              {task.runCount === 0
-                ? '尚无运行记录'
-                : `${String(task.runCount)} 次运行，连同每次运行的详细过程`}
-            </span>
+            <span>{runCountTextOf(task.runCount)}</span>
           </span>
           {task.unreadable === '' ? null : (
             // 读不出来的那份**恰恰最该导出**，所以这句话要显眼，不是把它藏起来。
             <span className={styles.rowFault} data-selectable>
-              这份配置无法读取：{task.unreadable}
+              这份配置无法读取：{task.unreadable} 它仍然可以勾选导出——这份文件正是排查它所需要的。
             </span>
           )}
         </span>
@@ -304,6 +308,8 @@ function TaskRow(props: {
 function SessionRow(props: {
   readonly session: DiagnosticsSessionTargetView;
   readonly today: number;
+  /** 触发它的那条定时任务**叫什么**。不是那条任务时是空串。 */
+  readonly taskName: string;
   readonly checked: boolean;
   readonly onToggle: () => void;
 }) {
@@ -326,14 +332,47 @@ function SessionRow(props: {
               <span>{timeTextOf(session.createdAt, props.today)}</span>
             )}
             <span>{session.workspaceId}</span>
-            {session.automationTaskId === '' ? null : (
-              <span>由定时任务「{session.automationTaskId}」触发</span>
-            )}
+            {/*
+             * **摆名称，不摆标识。** `automationTaskId` 是 `task-20260823T033000-4f2a`
+             * 这种机器生成的串（`automation-commands.ts` 逐字写着"它不是给用户读的
+             * 名字"）。原样摆出来，用户拿着它去「定时任务」里找，看到的是「每日晨报」，
+             * 对不上号。
+             *
+             * 名称一定拿得到：宿主只对**真有那条任务**的会话才标来处（`targets.ts`），
+             * 所以这一格空串意味着"它不是触发出来的"，而不是"名字没查到"。
+             */}
+            {props.taskName === '' ? null : <span>由定时任务「{props.taskName}」触发</span>}
           </span>
         </span>
       </Checkbox>
     </div>
   );
+}
+
+/**
+ * 触发这条对话的定时任务**叫什么**。查不到（或它不是触发出来的）时是空串。
+ *
+ * 宿主只对真有那条任务的会话才标来处，所以查不到在今天走不到；真走到时宁可**什么都
+ * 不说**，也不把机器生成的标识摆给用户看。
+ */
+function nameOf(tasks: readonly DiagnosticsTaskTargetView[], automationTaskId: string): string {
+  if (automationTaskId === '') {
+    return '';
+  }
+  return tasks.find((one) => one.taskId === automationTaskId)?.name ?? '';
+}
+
+/**
+ * 那一行「N 条运行记录」。
+ *
+ * 三档，而且**"没取到"与"一条都没有"必须分得开**：后者是事实，前者是这台机器上的
+ * 一次读取失败，而它偏偏最常发生在最该被导出的那条任务上。
+ */
+function runCountTextOf(runCount: number | undefined): string {
+  if (runCount === undefined) {
+    return '运行记录数量未能读取，导出时仍会尽力带上每次运行的完整过程';
+  }
+  return runCount === 0 ? '尚无运行记录' : `${String(runCount)} 条运行记录，连同每次运行的完整过程`;
 }
 
 /** 勾上或取消。**保序**：清单的顺序是宿主排的，勾选不该把它打乱。 */
@@ -347,7 +386,7 @@ function toggled(current: readonly string[], id: string): readonly string[] {
  */
 function emptyTextOf(total: number, needle: string, what: string): string {
   if (total === 0) {
-    return `这台设备上还没有${what}。`;
+    return `尚未创建任何${what}。`;
   }
   return `没有${what}与「${needle}」匹配。`;
 }

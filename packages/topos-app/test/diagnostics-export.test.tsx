@@ -429,3 +429,121 @@ describe('设置 → 诊断：旧落点不许赖在屏幕上', () => {
     expect(document.querySelector('[data-diagnostics-reveal-error]')).toBeNull();
   });
 });
+
+describe('设置 → 诊断：清单上那几行说的话', () => {
+  /**
+   * **触发它的那条任务要摆名称，不能摆标识。**
+   *
+   * `automationTaskId` 是 `task-20260823T033000-4f2a` 这种机器生成的串
+   * （`automation-commands.ts` 逐字写着"它不是给用户读的名字"）。原样摆出来，
+   * 用户拿着它去「定时任务」里找，看到的是「每日晨报」，对不上号。
+   */
+  it('由定时任务触发的那一行，摆的是任务名称而不是它的标识', async () => {
+    renderApp(READY);
+    await openDiagnostics();
+    await openPicker();
+
+    const row = await need(
+      '[data-diagnostics-picker-session="auto-daily-report-1780000000000"]',
+      '清单上没有那条由触发开出来的对话',
+    );
+    const text = row.textContent ?? '';
+    expect(text).toContain('每日晨报');
+    // 标识一个字都不该出现在这一行上。
+    expect(text).not.toContain('daily-report');
+  });
+
+  /**
+   * **说「条运行记录」，不说「次运行」。**
+   *
+   * 一次成功的触发在盘上留两条记录，说成"2 次运行"时用户导出来只看到 1 段对话。
+   * 判据落在**那个词**上而不是整句文案：措辞会改，"记录 vs 次数"这个区别不会。
+   */
+  it('运行记录那一格说的是「条」，不是「次运行」', async () => {
+    renderApp(READY);
+    await openDiagnostics();
+    await openPicker();
+
+    const row = await need(
+      '[data-diagnostics-picker-task="daily-report"]',
+      '清单上没有那条定时任务',
+    );
+    const text = row.textContent ?? '';
+    expect(text).toContain('7 条运行记录');
+    expect(text).not.toContain('7 次运行');
+  });
+
+  /**
+   * **数不出来时说"未能读取"，不说"尚无"。**
+   *
+   * 0 与缺席必须分得开：运行记录读不出来的那条任务恰恰最该被导出，而一句「尚无运行
+   * 记录」会让用户判断它没什么可带的、跳过它。
+   */
+  it('宿主没给运行记录数时，那一格说的是没读到，而不是没有', async () => {
+    renderApp({
+      ...READY,
+      'diagnostics.targets': {
+        ...TARGETS,
+        // 第一条整个不带 runCount（宿主数不出来那一档），第二条带 0（真的一条没有）。
+        tasks: [
+          { taskId: 'daily-report', name: '每日晨报', enabled: true },
+          { taskId: 'weekly-digest', name: '每周汇总', enabled: false, runCount: 0 },
+        ],
+      },
+    });
+    await openDiagnostics();
+    await openPicker();
+
+    const unknown = await need(
+      '[data-diagnostics-picker-task="daily-report"]',
+      '清单上没有那条定时任务',
+    );
+    const empty = await need(
+      '[data-diagnostics-picker-task="weekly-digest"]',
+      '清单上没有另一条定时任务',
+    );
+    expect(unknown.textContent ?? '').not.toContain('尚无运行记录');
+    expect(empty.textContent ?? '').toContain('尚无运行记录');
+  });
+});
+
+describe('设置 → 诊断：筛选状态下的全选', () => {
+  /**
+   * **全选只加减屏幕上摆着的那些，不动被筛掉的。**
+   *
+   * 代码里为这件事专门写了 `rest = picked.filter(id => !ids.includes(id))`，而此前
+   * 一条用例都没碰过它——一道没有用例守得住的防御留着只会让人以为它在起作用
+   * （`rules/tdd-workflow.md`）。
+   *
+   * 序列就是那段注释点名的那个：先勾一条 → 打字筛出**别的** → 点全选。
+   */
+  it('先勾一条、再筛出别的、再点全选：先前那一条不会被悄悄取消', async () => {
+    const calls: Call[] = [];
+    renderApp(READY, calls);
+    await openDiagnostics();
+    await openPicker();
+
+    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    // 筛到只剩另一条。
+    await userEvent.type(
+      await need('input[data-diagnostics-picker-filter]', '清单上没有筛选框'),
+      '每周',
+    );
+    await waitFor(() => {
+      expect(document.querySelector('[data-diagnostics-picker-task="daily-report"]')).toBeNull();
+    });
+    const group = await need(
+      '[data-diagnostics-picker-group="定时任务"] [data-diagnostics-picker-all] input',
+      '定时任务那一组没有全选',
+    );
+    await userEvent.click(group);
+    await confirm();
+
+    await waitFor(() => {
+      expect(exportCalls(calls)).toHaveLength(1);
+    });
+    const sent = exportCalls(calls)[0]?.params as { taskIds: string[] };
+    // 两条都在：被筛掉的那条**没有**因为一次全选而丢掉。
+    expect([...sent.taskIds].sort()).toEqual(['daily-report', 'weekly-digest']);
+  });
+});

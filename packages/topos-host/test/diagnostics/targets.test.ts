@@ -17,7 +17,11 @@ import type { SessionEvent } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import { automationSessionIdOf } from '@/automation/dispatch.js';
-import { automationTaskDirSegments, type AutomationTask } from '@/automation/store.js';
+import {
+  automationRunsDirSegments,
+  automationTaskDirSegments,
+  type AutomationTask,
+} from '@/automation/store.js';
 import { automationStoreFor } from '@/automation/wiring.js';
 import { collectDiagnosticsTargets } from '@/diagnostics/targets.js';
 import type { ToposHost } from '@/host.js';
@@ -273,6 +277,68 @@ describe('diagnostics.targets 的顺序', () => {
       const targets = await collectDiagnosticsTargets(host);
 
       expect(targets.sessions.map((one) => one.sessionId)).toEqual(['c-new', 'a-old', 'b-older']);
+    });
+  });
+});
+
+/**
+ * 把运行记录流弄成**中段损坏**（第一行垃圾、第二行正常）——`EventStore` 唯一不容忍的
+ * 那一种。必须在这条流被碰过之前铺：`loadStream` 的结果缓存在 store 上。
+ */
+async function corruptRuns(host: ToposHost, taskId: string): Promise<void> {
+  const dir = path.join(host.process.home, ...automationRunsDirSegments(host.userId), taskId);
+  await mkdir(dir, { recursive: true });
+  const good = JSON.stringify({
+    seq: 2,
+    value: { taskId, windowKey: 'sched.v1:x:1', at: T0, status: 'claimed', task: TASK },
+  });
+  await writeFile(path.join(dir, 'events-00000.jsonl'), `{ 这不是 JSON\n${good}\n`, 'utf8');
+}
+
+describe('清单上那个运行记录数', () => {
+  /**
+   * **它是"几条记录"，不是"跑过几次"——这条用例把那个语义钉死。**
+   *
+   * 一次成功的触发在盘上留**两条**：派发前 `claimRun` 一条 `claimed`，落地后
+   * `appendRun` 一条 `succeeded`（`automation/outcome.ts` 亲口写着"同一个窗口上先后
+   * 两条正是它该有的样子"）。此前界面把这个数说成「2 次运行」，而它只跑过一次、
+   * 包里也只有一段对话——一句会被用户当场戳穿的假话。
+   *
+   * 只塞一条记录的用例在两种语义下都成立，钉不住任何东西，所以这里塞的是**真实的
+   * 那一对**。
+   */
+  it('一次成功的触发留下两条记录，这个数就是 2', async () => {
+    await withHost(async (host) => {
+      const store = automationStoreFor(host);
+      await store.writeTask(TASK);
+      const windowKey = `sched.v1:${TASK.taskId}:${String(T0)}`;
+      await store.claimRun({ task: TASK, windowKey, status: 'claimed' });
+      await store.appendRun({ task: TASK, windowKey, status: 'succeeded' });
+
+      const targets = await collectDiagnosticsTargets(host);
+
+      expect(targets.tasks.find((one) => one.taskId === TASK.taskId)?.runCount).toBe(2);
+    });
+  });
+
+  /**
+   * **数不出来时那一格缺席，不退回 0。**
+   *
+   * 0 在界面上被渲染成「尚无运行记录」——一句肯定的假话。而 `lastSeq` 真会抛的那条路
+   * 是运行记录**中段**损坏，也就是说：**最该被导出的那条任务**会显示成"没什么可带的"，
+   * 用户据此不勾它。
+   */
+  it('运行记录数不出来时那一格缺席，而任务本身照样列得出来', async () => {
+    await withHost(async (host) => {
+      await automationStoreFor(host).writeTask(TASK);
+      await corruptRuns(host, TASK.taskId);
+
+      const targets = await collectDiagnosticsTargets(host);
+
+      const row = targets.tasks.find((one) => one.taskId === TASK.taskId);
+      expect(row?.runCount).toBeUndefined();
+      // 数不出来不影响它被勾中、被导出——那才是这条任务此刻最需要的。
+      expect(row?.name).toBe(TASK.name);
     });
   });
 });

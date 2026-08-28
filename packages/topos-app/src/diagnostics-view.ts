@@ -10,7 +10,13 @@ export interface DiagnosticsTaskTargetView {
   readonly taskId: string;
   readonly name: string;
   readonly enabled: boolean;
-  readonly runCount: number;
+  /**
+   * 留下过**几条运行记录**（不是"跑过几次"——一次触发在盘上留两条以上）。
+   *
+   * **宿主数不出来时缺席**，界面据此说"未能读取"而不是"尚无"：后者是一句肯定的
+   * 假话，而运行记录读不出来的那条任务恰恰最该被导出。
+   */
+  readonly runCount?: number | undefined;
   /** 这份配置为什么读不出来。读得出来就是空串。 */
   readonly unreadable: string;
 }

@@ -106,7 +106,7 @@ function revealUnsupported(platform: string, target: string): HostError {
   return new HostError(
     'REVEAL_UNSUPPORTED',
     `当前系统（${platform}）没有可用的文件管理器调用方式，无法为您打开该位置。` +
-      `任务诊断信息导出后会存放在：${target}。` +
+      `诊断信息导出后会存放在：${target}。` +
       '请手动前往该文件夹取走这份文件。',
   );
 }

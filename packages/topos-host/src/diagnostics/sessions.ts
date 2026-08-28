@@ -87,17 +87,43 @@ function noteOf(error: unknown): string {
 }
 
 /**
- * **"盘上没有这条会话"与"读它出错了"是两件事，包里必须分得开。**
+ * **"没读到"有三种，包里必须分得开。**
  *
- * 前者是排障里一条实打实的结论：这次触发留下了运行记录，却没有留下任何对话——
- * 后台服务当时可能根本没走到开会话那一步。后者是这台机器上的一次读取失败。
+ * 一、**盘上根本没有这条会话**。对一次触发来说这是一条实打实的结论：留下了运行记录，
+ * 却没有留下任何对话——后台服务当时可能根本没走到开会话那一步。少了这个判断，
+ * 它会与"这次运行什么都没干"长成同一个样子：`EventStore` 对一条不存在的流回的是
+ * **空数组**而不是错误。
  *
- * 少了这个判断，两者会长成同一个样子：`EventStore` 对一条不存在的流回的是**空数组**，
- * 不是错误，于是"从来没有过"会被写成一条内容为空、没有任何说明的会话记录——
- * 而那正好也是"这次运行什么都没干"的样子。
+ * 二、**它所在的工作区这一趟打不开**（卷没挂上、目录被改名、清单坏了）。日志很可能
+ * 好端端躺在盘上，只是这次问不上。并进第一种的话，会在一条**手工开**的对话上摆出
+ * 「这次触发留下了运行记录」——一句两处都错的话。
+ *
+ * 三、**读它的时候出错了**（`noteOf`）。那是这台机器上的一次真实失败，带着它自己那条错。
+ *
+ * 第一种的措辞还要**看它是不是一次触发**：手工开的对话说"这次触发……"同样是编的。
  */
-function missingNote(sessionId: string): string {
-  return `盘上找不到对话「${sessionId}」的日志：这次触发留下了运行记录，却没有留下对话内容。`;
+function missingNote(ref: SessionRef, unreadableCount: number): string {
+  const head = `盘上找不到对话「${ref.sessionId}」的日志`;
+  const body =
+    ref.automationTaskId === undefined
+      ? `${head}。它可能已被删除。`
+      : `${head}：这次触发留下了运行记录，却没有留下对话内容。`;
+  /*
+   * **不确定就说不确定。** 显式勾中的一条会话没进索引时，我们连它原本住在哪个工作区
+   * 都不知道（`refOf` 给的是空串）——"它没了"与"它在某个这趟打不开的工作区里"在这
+   * 一层分不出来。硬说成前者，就会在一份日志还好端端躺在盘上时给出一句自信的错。
+   */
+  return unreadableCount === 0
+    ? body
+    : `${body}（本次有 ${String(unreadableCount)} 个工作区未能打开，它也可能在其中之一。）`;
+}
+
+/** 第二种（见 {@link missingNote}）：**问都没问上**，不等于它不存在。 */
+function unreachableNote(ref: SessionRef): string {
+  return (
+    `对话「${ref.sessionId}」所在的工作区「${ref.workspaceId}」这一趟打不开，` +
+    '因此没有取到它的日志。这不等于它不存在——那份日志可能仍在盘上。'
+  );
 }
 
 /**
@@ -109,11 +135,19 @@ export async function collectSessions(
   refs: readonly SessionRef[],
   index: SessionIndex,
 ): Promise<readonly ExportedSession[]> {
+  const unreachable = new Set(index.unreadableWorkspaces);
   const out: ExportedSession[] = [];
   for (const ref of refs) {
     const home = index.homeOf.get(ref.sessionId);
     if (home === undefined) {
-      out.push({ ...ref, records: [], children: [], note: missingNote(ref.sessionId) });
+      /*
+       * `ref.workspaceId` 对得上一个打不开的工作区时，那是**真信息**（它来自运行记录里
+       * 的任务快照，说得出这次触发本该在哪跑）；对不上时只能走"不确定"那一档。
+       */
+      const note = unreachable.has(ref.workspaceId)
+        ? unreachableNote(ref)
+        : missingNote(ref, unreachable.size);
+      out.push({ ...ref, records: [], children: [], note });
       continue;
     }
     const candidates = index.siblingsOf.get(home) ?? [];

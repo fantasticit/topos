@@ -45,8 +45,20 @@ export interface DiagnosticsTaskTarget {
   /** 用户给它起的名字。解析不了时退回标识——那是这份文档唯一还说得出的东西。 */
   readonly name: string;
   readonly enabled: boolean;
-  /** 留下过几条运行记录。**走 `countRuns`**，不为一个数把记录全解析一遍。 */
-  readonly runCount: number;
+  /**
+   * 留下过**几条运行记录**。走 `countRuns`，不为一个数把记录全解析一遍。
+   *
+   * **它不是"跑过几次"**：一次成功的触发在盘上留两条以上——派发前 `claimRun` 一条
+   * `claimed`，落地后 `appendRun` 一条 `succeeded`/`failed`（`automation/outcome.ts`
+   * 亲口写着"同一个窗口上先后两条正是它该有的样子"），错过的窗口每个再加一条
+   * `skipped`。字段名与措辞都必须说"记录"，说成"次数"就是一句会被用户当场戳穿的假话
+   * （跑成功一次显示成 2 次，而包里只有 1 段对话）。
+   *
+   * **数不出来时缺席，不拿 0 顶上。** 0 在界面上不是"偏小"，是"没有"——而
+   * `lastSeq` 真会抛的那条路是运行记录分片**中段**损坏，也就是**最该被导出的那条
+   * 任务**会显示成「尚无运行记录」，用户据此判断它没什么可带的而不勾它。
+   */
+  readonly runCount?: number;
   /** 这份文档为什么读不出来。读得出来就缺席。 */
   readonly unreadable?: string;
 }
@@ -81,11 +93,17 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * 每条任务几次运行。**一条数不出来不拖垮其余**——那种情形下这一格取 0 而不是让
- * 整张清单打不开，代价只是清单上那个数偏小，而任务本身仍然勾得中、导得出。
+ * 这条任务留下过几条运行记录，**数不出来即缺席**（`{}`，那一格因此整个不在）。
+ *
+ * 一条数不出来不拖垮其余——但也**绝不退回 0**：0 会被界面渲染成「尚无运行记录」，
+ * 那是一句肯定的假话，而不是"没取到"。理由完整写在 {@link DiagnosticsTaskTarget.runCount}。
  */
-async function runCountOf(store: AutomationStore, taskId: string): Promise<number> {
-  return await store.countRuns(taskId).catch(() => 0);
+async function runCountOf(store: AutomationStore, taskId: string): Promise<{ runCount?: number }> {
+  try {
+    return { runCount: await store.countRuns(taskId) };
+  } catch {
+    return {};
+  }
 }
 
 async function taskTargetsOf(store: AutomationStore): Promise<readonly DiagnosticsTaskTarget[]> {
@@ -96,7 +114,7 @@ async function taskTargetsOf(store: AutomationStore): Promise<readonly Diagnosti
       taskId: task.taskId,
       name: task.name,
       enabled: task.enabled,
-      runCount: await runCountOf(store, task.taskId),
+      ...(await runCountOf(store, task.taskId)),
     });
   }
   for (const failure of scan.failures) {
@@ -106,7 +124,7 @@ async function taskTargetsOf(store: AutomationStore): Promise<readonly Diagnosti
       name: failure.taskId,
       // **不假装它是启用的**：这份文档读不出来，"它会不会跑"同样读不出来。
       enabled: false,
-      runCount: await runCountOf(store, failure.taskId),
+      ...(await runCountOf(store, failure.taskId)),
       unreadable: messageOf(failure.error),
     });
   }
