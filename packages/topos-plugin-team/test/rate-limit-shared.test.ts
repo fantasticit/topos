@@ -156,6 +156,6 @@ describe('限流闸的接线', () => {
     const member: TeamMember = { name: '核查', expert: 'scout' };
 
     expect(childAgentConfig(base, EXPERT).rateLimiter).toBe(limiter);
-    expect(memberAgentConfig(base, member, EXPERT, {} as never).rateLimiter).toBe(limiter);
+    expect(memberAgentConfig(base, member, EXPERT).rateLimiter).toBe(limiter);
   });
 });

@@ -251,11 +251,17 @@ describe('提问的多选与自由输入（tasks 4.4）', () => {
       },
     );
 
+    /*
+     * `multiple` 与 `allowCustom` 是**归一之后**的两位（`view/requests.ts` 把缺席
+     * 压成 `false`）。整份相等而不是逐字段挑：多长一位而没人发现，正是这条用例要防的。
+     */
     expect(seen[0]?.body).toEqual({
       kind: 'input',
       question: '选一个',
       choices: [{ id: 'a', label: '甲' }],
       multiline: false,
+      multiple: false,
+      allowCustom: false,
       defaultValue: undefined,
     });
   });

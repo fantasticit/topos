@@ -1,9 +1,112 @@
-import { describe, expect, it } from 'vitest';
+/**
+ * **主运行与派生运行共用同一个 MCP 客户端会话。**
+ *
+ * ## 判据换过一次，这里写清为什么
+ *
+ * 它曾经断的是「派生配置里那个工具**就是**主运行那个对象」——那是当时实现的副产物：
+ * `childAgentConfig` 会把父运行装好的工具对象预置进 `config.tools`。那个形状已经撤掉
+ * （见 `openspec/changes/topos-derived-run-tool-assembly`），派生运行现在自己装，
+ * 于是对象同一性不再成立——**而它本来也不是这条用例要证的东西**。
+ *
+ * 真正要证的是名字里那句话：无论谁调，落到的是**同一个客户端会话**。因此这一份
+ * 从组合根装起（真的 `createAgent`、真的 `mcpToolIntegration`），三次调用分别从
+ * **主运行、子代理、团队成员各自装配出来的工具表**里取工具发出，再看连接数与调用数。
+ *
+ * ## 为什么必须走 `createAgent`，不能只调 `toolExtension`
+ *
+ * 这一份的价值全在"派生装配那条路真的把 MCP 工具装进去了"。只调三次
+ * `integration.toolExtension` 的话，测的是那个扩展本身（`@topos/plugin-mcp` 自己的
+ * `runtime.test.ts` 已经守着它），而 `childAgentConfig` / `memberAgentConfig` /
+ * `expertScoped` 整条链一个字都没碰——那条链上的任何变异都不会让它红。
+ */
+import fs from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
-import type { BlobLocator, ToolContext } from '@topos/core';
-import { openMcpRuntime, type McpClientFactory } from '@topos/plugin-mcp';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  beginRun,
+  createAgent,
+  createProcessContext,
+  openSessionContext,
+  openWorkspaceContext,
+  type AgentConfig,
+  type ConfinedArgv,
+  type ModelTransport,
+  type ProcessRunResult,
+  type BlobLocator,
+  type SandboxSeam,
+  type Tool,
+  type ToolContext,
+} from '@topos/core';
+import { mcpToolIntegration, openMcpRuntime, type McpClientFactory } from '@topos/plugin-mcp';
 import { childAgentConfig } from '@topos/plugin-subagent';
 import { memberAgentConfig } from '@topos/plugin-team';
+
+const disposers: (() => void)[] = [];
+const homes: string[] = [];
+
+afterEach(async () => {
+  while (disposers.length > 0) {
+    disposers.pop()?.();
+  }
+  await Promise.all(homes.splice(0).map((home) => rm(home, { recursive: true, force: true })));
+});
+
+const FAKE_SANDBOX: SandboxSeam = {
+  confine(argv: readonly string[]): ConfinedArgv {
+    return {
+      backend: 'fake',
+      argv: ['fake-confine', ...argv],
+      enforcement: 'full',
+      denialSignatures: ['Operation not permitted'],
+      runnerFailureRules: [],
+    };
+  },
+};
+
+const FAKE_RUNNER = {
+  run: (): Promise<ProcessRunResult> =>
+    Promise.resolve({
+      exitCode: 0,
+      stdout: '',
+      stderr: '',
+      timedOut: false,
+      outputTruncated: false,
+    }),
+};
+
+const NEVER_ASKED: ModelTransport = {
+  id: 'never-asked',
+  // eslint-disable-next-line require-yield
+  async *stream() {
+    throw new Error('这条用例只装配、不跑模型');
+  },
+};
+
+async function runContext() {
+  const home = fs.mkdtempSync(path.join(tmpdir(), 'topos-mcp-derived-'));
+  homes.push(home);
+  const process_ = createProcessContext({
+    home,
+    sandbox: FAKE_SANDBOX,
+    runner: FAKE_RUNNER,
+    searchRunner: FAKE_RUNNER,
+    transport: NEVER_ASKED,
+  });
+  const workspace = await openWorkspaceContext(process_, { userId: 'u1', workspaceId: 'w1' });
+  const session = openSessionContext(workspace, { sessionId: 's1' });
+  const run = beginRun(session, { runId: 'r1' });
+  fs.mkdirSync(workspace.scope.root, { recursive: true });
+  disposers.push(() => {
+    run.dispose();
+    workspace.dispose();
+    process_.dispose();
+  });
+  return run;
+}
 
 describe('MCP 派生运行共享', () => {
   it('主运行、显式白名单子代理与团队成员调用同一个客户端会话', async () => {
@@ -51,23 +154,49 @@ describe('MCP 派生运行共享', () => {
       tier: 'fast',
       toolNames: [toolName],
     };
-    const base = { modelName: 'test-model', extraTools: runtime.tools };
-    const child = childAgentConfig(base as never, expert as never, {
-      inheritedTools: runtime.tools,
-    });
+    /*
+     * 走 `toolExtensions` 而不是 `extraTools`——产线两个组合根接的都是这一个
+     * （`run-driver.ts` / `runtime-run-body.ts` 的 `mcpIntegration.toolExtension`）。
+     */
+    const integration = mcpToolIntegration(runtime);
+    const base = {
+      modelName: 'test-model',
+      deploymentMode: 'workspace-write',
+      requiredEnforcement: 'full',
+      toolExtensions: [integration.toolExtension],
+    } as unknown as AgentConfig;
+
+    const run = await runContext();
+    const child = childAgentConfig(base, expert as never);
     const member = memberAgentConfig(
-      base as never,
+      base,
       { name: '核查', expert: expert.name } as never,
       expert as never,
-      { inheritedTools: runtime.tools } as never,
     );
 
-    expect(child.tools?.[0]).toBe(runtime.tools[0]);
-    expect(member.tools?.[0]).toBe(runtime.tools[0]);
+    const remoteOf = (config: AgentConfig): Tool => {
+      const found = createAgent(run, config).tools.find((one) => one.name === toolName);
+      if (found === undefined) {
+        throw new Error('这次装配里没有那个远程工具，用例什么都没测到');
+      }
+      return found;
+    };
+    const fromMain = remoteOf(base);
+    const fromChild = remoteOf(child);
+    const fromMember = remoteOf(member);
+
+    /*
+     * **判据是"取得到"，不是"是不是同一个对象"。**
+     *
+     * `remoteOf` 走的是 `createAgent` → `expertScoped` 整条链，取不到就当场抛——
+     * 派生装配那条路上任何一处把 MCP 工具弄丢，这条用例就红。
+     *
+     * 而对象同一性在这里**恒真且无意义**：MCP 运行时对同一个远程工具发的本来就是
+     * 同一个实例（会话共享的本意），与派生配置怎么装无关。断它等于什么都没断。
+     */
+    // 三次调用落到**同一个**客户端会话：连接只开一次、调用都记在它头上、关一次全关。
     await Promise.all(
-      [runtime.tools[0], child.tools?.[0], member.tools?.[0]].map((tool) =>
-        tool?.execute({}, toolContext()),
-      ),
+      [fromMain, fromChild, fromMember].map((tool) => tool.execute({}, toolContext())),
     );
     expect(connections).toBe(1);
     expect(calls).toBe(3);
@@ -76,6 +205,7 @@ describe('MCP 派生运行共享', () => {
   });
 });
 
+/** 一份只够把工具调起来的上下文：这几个远程工具一个字节的 blob 都不碰。 */
 function toolContext(): ToolContext {
   return {
     blobs: {

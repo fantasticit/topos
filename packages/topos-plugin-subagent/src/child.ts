@@ -29,7 +29,6 @@ import {
   type ExpertName,
   type ResolvedExpert,
   type RunContext,
-  type Tool,
 } from '@topos/core';
 
 import { lastAssistantText } from '@topos/core/extension';
@@ -72,15 +71,6 @@ export interface ChildSessionStarterOptions {
   readonly events?: AgentEventSink | undefined;
   /** 每个子代理的轮数预算。**默认比父代理紧**：跑飞的子代理最贵。 */
   readonly maxTurns?: number | undefined;
-  /**
-   * 父代理**实际装着的**那批工具，用来给专家白名单当裁剪源。
-   *
-   * 必须由调用方交出来：`base.tools` 只在"宿主自己替换了整张工具表"时才有值，
-   * 而两个宿主都不传（它们用缺省工具面）。于是此前那句
-   * `base.tools?.filter(...)` 里的 `?.` 直接短路——**白名单一条都没裁**。
-   * 实测：只读的 `researcher` 拿到了全套 17 个工具，含 `subagent_start` 与 `Write`。
-   */
-  readonly inheritedTools?: readonly Tool[] | undefined;
   /**
    * **专家自己的那份正文**，按专家名索引（来自专家包的 `agents/<name>.md`）。
    *
@@ -218,27 +208,26 @@ export function childAgentConfig(
      */
     approvedMode: undefined,
     sessionMode: undefined,
-    /*
-     * 白名单而不是黑名单：新增一个工具时，黑名单制的专家会悄悄获得它。
-     *
-     * **优先用 `inheritedTools`**：那是装配层交来的、父代理**实际装着**的那批
-     * 工具（`createAgent` 总是传，且严格更全——含 ask/work/memory/team）。
-     * 曾经这里是 `base.tools ?? inheritedTools`，顺序反了：宿主换过整张表时裁的是
-     * 原始那份、否则裁的是完整那份，同一个专家的白名单在两种部署下得到不同的
-     * 工具集。`base.tools` 留作回落，那是**独立使用 starter**（不经 `createAgent`）
-     * 时唯一的来源。
-     *
-     * 都没有就给**空表**而不是 `undefined`——`undefined` 在下游等于"用缺省全套"，
-     * 那正是这个缺口原来的形状（实测只读的 researcher 拿到全套 17 个工具）。
-     */
-    tools: (options.inheritedTools ?? base.tools ?? []).filter((tool) =>
-      expert.toolNames.includes(tool.name),
-    ),
     modelName: options.modelOf?.(expert) ?? base.modelName,
     /*
-     * **把白名单本身传下去**，不只是拿它裁一次工具：白名单只裁了下面那一个槽
-     * （`createAgent` 之后还会追加子代理面，绕过它），给了这个字段才由
-     * `createAgent` 在出口上再裁一次。
+     * **白名单只交名字，工具表不预置。**
+     *
+     * 曾经这里还有一行 `tools: inheritedTools.filter(白名单)`——把父运行装配好的
+     * 工具对象裁一遍塞进 `config.tools`。那一刀带来三样东西，三样都是坏的：
+     *
+     *  1. **重复注册。** `createToolSuite` 会在 `config.tools` 之上再拼 `ask` /
+     *     `extraTools`、再跑一遍 `toolExtensions`，于是"由这三个槽进来且在白名单里"的
+     *     工具装两次，`assertUniqueToolNames` 当场抛——这次派发整个失败。
+     *  2. **静默丢能力。** `blob_read` 是白名单**够不着**的（专家没有办法安全地声明它，
+     *     理由见 `composition/agent.ts` 的 `expertScoped`）；预置那一刀把它裁掉之后，
+     *     出口那条点名豁免只能从池子里挑，而池子里没有。
+     *  3. **实例绑错运行。** 父运行造的工具烘焙着父运行的身份与作用域——黑板署名、
+     *     `blob_read` 认哪条会话的定位符、产物溯源盖谁的戳，全跟着父运行走。
+     *
+     * 现在只把白名单**本身**交下去，由 `createAgent` 在**出口**裁一次
+     * （`expertScoped`）。那正是它上方那段注释要求的形态：「白名单在出口上过一遍，
+     * 不在任何一个中间槽上」。裁决与实验记在
+     * `openspec/changes/topos-derived-run-tool-assembly`。
      */
     expert: {
       toolNames: expert.toolNames,

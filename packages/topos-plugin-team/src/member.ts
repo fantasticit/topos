@@ -242,7 +242,6 @@ export function memberAgentConfig(
   base: AgentConfig,
   member: TeamMember,
   expert: ResolvedExpert,
-  options: MemberStarterOptions,
 ): AgentConfig {
   /*
    * **子代理那三个名字从白名单里剔掉**，与下面删掉子代理配置键是同一条禁令的两半。
@@ -303,28 +302,20 @@ export function memberAgentConfig(
     approvedMode: undefined,
     sessionMode: undefined,
     /*
-     * **工具面按专家的白名单裁**，与子代理那条路（`childAgentConfig`）同构。
+     * **白名单只交名字，工具表不预置**，与子代理那条路（`childAgentConfig`）同构、
+     * 理由一字不差（那边写了长的）：预置一刀会重复注册、会静默丢掉白名单够不着的
+     * `blob_read`、还会把团长那次运行的身份烘焙进成员的工具——**黑板署名**是最直接的
+     * 那一处（`tools.ts` 的 `by = actor.member ?? actor.team`），端团长那一把的话，
+     * 成员写的每一条都署成团队名。裁剪由 `createAgent` 在出口做一次。
      *
-     * 此前这里既不设 `tools` 也不设 `expert`，于是 `agent.ts` 的 `expertScoped`
-     * 直接原样返回——实测：`{ expert: 'reviewer' }`（白名单只有
-     * `Skill/Read/Glob/Grep`）、`writable` 缺省为假的成员，拿到的是全套 17 个工具，
-     * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。团章里那个「（可写）」标记
-     * 因此在骗模型：不标的那些照样写得动盘。
+     * 此前这里既不设 `tools` 也不设 `expert`，于是 `expertScoped` 直接原样返回
+     * ——实测：`{ expert: 'reviewer' }`、`writable` 缺省为假的成员拿到全套 17 个工具，
+     * 含 `Write` / `Edit` / `Bash` / `artifact_publish`。**`expert` 这一位因此是要害**：
+     * 少了它就等于"全都给"。
      *
      * **两道闸方向不同、都要有**：身份闸门（`agent.ts` 的 `memberOf`、
      * `tools.ts` 的 `teamAdminTools`）挡的是"成员不该有的权力"，白名单挡的是
      * "这个专家不该有的能力"。合成一条的话，第一个既只读又需要 `Bash` 的专家就无处安放。
-     *
-     * 交下来的那份是**空表**而不是 `undefined`：后者在下游等于"用缺省全套"，
-     * 那正是这个缺口原来的形状。
-     */
-    tools: (options.inheritedTools ?? base.tools ?? []).filter((tool) =>
-      allowed.includes(tool.name),
-    ),
-    /*
-     * **把白名单本身也交下去**，不只用它裁一次：装配是分槽拼的，
-     * `createToolSuite` 之后还会追加别的槽，只裁 `tools` 就只裁了第一个槽
-     * （`agent.ts` 的 `expertScoped` 那段注释写了长的）。
      */
     expert: { toolNames: allowed },
     /*
@@ -501,7 +492,7 @@ export function createMemberStarter(
       runId: `${parent.runId}-member-${item.id}`,
       signal: ticket.signal,
     });
-    const config = memberAgentConfig(base, member, expert, starterOptions);
+    const config = memberAgentConfig(base, member, expert);
     const agent = createAgent(run, config);
 
     options.emit(

@@ -86,47 +86,51 @@ const READ_ONLY: ResolvedExpert = {
   toolNames: ['Read'],
 };
 
-describe('专家白名单', () => {
-  it('调用方给了工具表就按它裁', () => {
+/**
+ * **白名单本身被原样交下去，出口那一刀靠的就是它。**
+ *
+ * 这一组此前断的是 `childAgentConfig` 预置的那份工具表。那个中间槽已经没有了
+ * （理由写在 `child.ts` 那一大段里：预置一刀会重复注册、会静默丢掉白名单够不着的
+ * `blob_read`、还会把父运行的工具实例整批端过来），白名单现在只在 `createAgent`
+ * 的出口裁一次。
+ *
+ * 于是这一层能断、且值得断的只剩一件事：**这份配置有没有把白名单带下去**。
+ * 少了它，出口那一刀就没有裁剪依据——`expertScoped` 对 `undefined` 是原样返回，
+ * 也就是"全都给"。裁得对不对由下面那一组（装配出来的最终表）断。
+ */
+describe('专家白名单交得下去', () => {
+  it('白名单原样落在派生配置上', () => {
+    const child = childAgentConfig({ ...BASE }, SCOUT);
+
+    expect(child.expert?.toolNames).toEqual(SCOUT.toolNames);
+  });
+
+  /**
+   * **不预置工具表**，让每个槽在派生运行里各贡献一次。
+   *
+   * `undefined` 在这里**不是**"用缺省全套"——`expert.toolNames` 还在，出口那一刀
+   * 照裁。预置一份反而是错的：那份表里的工具对象绑着父运行的身份与作用域。
+   */
+  it('不再按白名单预置工具表：原样透传，裁剪留给出口', () => {
     const child = childAgentConfig(
       { ...BASE, tools: [tool('Read'), tool('Write'), tool('subagent_start')] },
       SCOUT,
     );
 
-    expect(child.tools?.map((one) => one.name)).toEqual(['Read']);
+    /*
+     * 宿主换过整张表时，那份表原样传下去——**这里不裁**。裁在这里的话，
+     * 交下去的是父运行造好的工具对象，而它们绑着父运行的身份与作用域。
+     * 白名单只有 `SCOUT.toolNames = ['Read','Glob']`，最终表里只会剩 `Read`，
+     * 那一步由下面那一组断。
+     */
+    expect(child.tools?.map((one) => one.name)).toEqual(['Read', 'Write', 'subagent_start']);
   });
 
-  /**
-   * **这一条是真正的缺口。** 宿主不传 `tools`，此前 `?.` 短路，白名单形同虚设。
-   *
-   * 缺省工具面得由调用方在这一刻交出来——`createSubagentSuite` 手里本来就有
-   * `knownToolNames`，而装配那一层拿得到装好的 `suite.tools`。
-   */
-  it('调用方没给工具表时，白名单照样生效', () => {
-    const child = childAgentConfig({ ...BASE }, SCOUT, {
-      inheritedTools: [tool('Read'), tool('Write'), tool('subagent_start')],
-    });
-
-    expect(child.tools?.map((one) => one.name)).toEqual(['Read']);
-  });
-
-  it('白名单里点了名却压根不存在的工具，不许凭空造一个', () => {
-    const child = childAgentConfig(
-      { ...BASE },
-      { ...SCOUT, toolNames: ['Read', '不存在的'] },
-      {
-        inheritedTools: [tool('Read')],
-      },
-    );
-
-    expect(child.tools?.map((one) => one.name)).toEqual(['Read']);
-  });
-
-  it('两处都没有工具可裁时留一张空表，而不是"全都给"', () => {
+  it('宿主没换过整张表时，派生配置也不自己造一份', () => {
     const child = childAgentConfig({ ...BASE }, SCOUT);
 
-    // `undefined` 在下游等于"用缺省全套"——那正是这个缺口的形状。
-    expect(child.tools).toEqual([]);
+    // `undefined` 在这里**不是**"全都给"：`expert.toolNames` 还在，出口那一刀照裁。
+    expect(child.tools).toBeUndefined();
   });
 });
 
@@ -146,9 +150,8 @@ describe('专家白名单', () => {
 describe('专家白名单管住最终工具表', () => {
   it('只读专家的子代理里只有它点名的那些', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
 
-    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY, { inheritedTools: parent.tools });
+    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY);
     const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
 
     /*
@@ -162,9 +165,8 @@ describe('专家白名单管住最终工具表', () => {
 
   it('尤其挡住这两类：写产物与再派一层', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
 
-    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY, { inheritedTools: parent.tools });
+    const child = childAgentConfig(ASSEMBLED_BASE, READ_ONLY);
     const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
 
     expect(names).not.toContain('artifact_publish');
@@ -183,10 +185,9 @@ describe('专家白名单管住最终工具表', () => {
 
   it('专家点名了什么就给什么——白名单说了算，两个方向都算', async () => {
     const fixture = await makeAgentFixture({ attempts: [textStep('好')] });
-    const parent = createAgent(fixture.run, ASSEMBLED_BASE);
     const withGrep = { ...READ_ONLY, toolNames: ['Read', 'Grep'] } as ResolvedExpert;
 
-    const child = childAgentConfig(ASSEMBLED_BASE, withGrep, { inheritedTools: parent.tools });
+    const child = childAgentConfig(ASSEMBLED_BASE, withGrep);
     const names = createAgent(fixture.run, child).tools.map((tool) => tool.name);
 
     // 同上：`blob_read` 住在 `@topos/plugin-context`，core 单独装配时不存在。
