@@ -41,7 +41,6 @@ import {
   type AutomationSnapshot,
   type AutomationTaskView,
   type AutomationTrigger,
-  type AutomationExportView,
 } from './automation-view.js';
 
 export const AUTOMATION_LIST = 'automation.list';
@@ -49,46 +48,6 @@ export const AUTOMATION_RUNS = 'automation.runs';
 export const AUTOMATION_READ = 'automation.read';
 export const AUTOMATION_SAVE = 'automation.save';
 export const AUTOMATION_DELETE = 'automation.delete';
-export const AUTOMATION_EXPORT = 'automation.export';
-export const AUTOMATION_REVEAL_EXPORT = 'automation.reveal-export';
-
-/**
- * 导出一份诊断信息，回**它落在哪**。
- *
- * 落点由宿主定，界面一个路径都不传（与 `workspace.upload` 同一条裁决）。回执里那串
- * 路径原样摆给用户看——他下一步要做的正是去那个位置把文件取出来。
- *
- * **路径读不出来就当这次没成**：一句"已导出"配一个空白的位置，等于让用户自己去猜
- * 文件在哪，而那比报一次失败糟得多。
- */
-export async function exportAutomationDiagnostics(
-  bridge: HostBridge,
-): Promise<AutomationExportView> {
-  const raw = recordOf(await bridge.call(AUTOMATION_EXPORT, {}));
-  const target = stringOf(raw.path);
-  if (target === '') {
-    /*
-     * 第三段**不许指回用户此刻正站着的这一页**：这条消息只在「设置 → 诊断」里显示得
-     * 出来，让他"去设置 → 诊断"等于原地打转（`rules/user-facing-copy.md`：写下一步
-     * 之前先去界面上把那个动作点一遍）。
-     */
-    throw new Error(
-      '诊断信息已导出，但后台服务没有回报它的存放位置，因此无法为您指出这份文件在哪。' +
-        '请重试一次；若仍然如此，请退出并重新打开应用后再试。',
-    );
-  }
-  return {
-    path: target,
-    taskCount: typeof raw.taskCount === 'number' ? raw.taskCount : 0,
-    runCount: typeof raw.runCount === 'number' ? raw.runCount : 0,
-  };
-}
-
-/** 打开诊断信息所在的位置。**回执不看**：能不能打开由宿主说，失败会抛。 */
-export async function revealAutomationDiagnostics(bridge: HostBridge): Promise<void> {
-  await bridge.call(AUTOMATION_REVEAL_EXPORT, {});
-}
-
 /** 一屏最多摆这么多条运行记录。再多用户也看不过来，而 DOM 是要付钱的。 */
 const RUN_LIMIT = 200;
 

@@ -105,7 +105,12 @@ const EXPECTED: Readonly<Record<string, number>> = {
    * 落点那一条尤其要紧：用户下一步要做的正是照着它去找那份文件，而"打开所在位置"
    * 那颗钮在远程协助、纯键盘、以及文件管理器起不来的机器上都用不了。
    */
-  'AutomationExportSection.tsx': 3,
+  'DiagnosticsExportSection.tsx': 3,
+  /**
+   * 挑选清单上三处**宿主原样转发的话**：清单读不出来那句、打不开的工作区名单、
+   * 以及某份定时任务配置读不出来那句。三处都是排障的起点，得抄得进报障里。
+   */
+  'DiagnosticsPickerModal.tsx': 3,
   /** 拒收原因、来源路径、安装失败、安装成功四处——都是宿主原样转发的话或真路径。 */
   'SkillInstaller.tsx': 4,
   /** 失败分组卡的错误码——这张卡的主语，用户第一件事就是拿它去搜。 */

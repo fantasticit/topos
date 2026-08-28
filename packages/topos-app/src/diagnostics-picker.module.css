@@ -1,0 +1,194 @@
+/*
+ * 导出前那张**挑选清单**。
+ *
+ * 版式上只有一条硬要求：**列表自己滚，弹窗的头尾不动**。一台用了半年的机器上这里
+ * 是几十上百行，让整个弹窗跟着长的话，「导出」那颗钮会被挤到屏幕外——而它正是
+ * 用户打开这个弹窗要按的那一个。
+ *
+ * 颜色一律走 token（`rules/frontend-theming.md`），一个字面量都没有。
+ */
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* 弹窗整体不超过视口的八成：再高就顶到屏幕边，footer 反而看不见。 */
+  max-height: 80vh;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+/*
+ * **这一句是提醒，不是装饰**：包里装着所选任务与对话的完整正文，用户要把它发出去。
+ * 用 amber 而不是 danger——它不是错误，是一件他有权在按下之前知道的事。
+ */
+.notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-card);
+  background: hsl(var(--tone-amber) / 0.1);
+  color: hsl(var(--tone-amber));
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 6px;
+  /* --border 在亮色下几乎看不见，分隔线从前景色派生（与诊断页同一条）。 */
+  border-bottom: 1px solid hsl(var(--foreground) / 0.1);
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  padding: 7px 6px;
+  border-radius: var(--radius-chip);
+}
+
+.row:hover {
+  background: var(--hover-bg);
+}
+
+/*
+ * 勾选框那层 label **罩住整行**：整行可点，而不是只有那个 12px 的方块可点。
+ *
+ * 后一条选择器指的是 antd 摆正文的那个 span（组件里不引它的类名，只按位置取）：
+ * 不撑开的话，长标题会把勾选框挤走，而 `min-width: 0` 是让省略号真的生效的前提。
+ */
+.rowCheck {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.rowCheck > span:last-child {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+
+.rowBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* 一行标题只占一行：几十行的清单里，换行的那几条会把节奏全打乱。 */
+.rowTitle {
+  font-size: var(--fs-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 没有标题时退回标识：它是等宽的一串，与真的标题读起来必须分得开。 */
+.rowTitle[data-untitled='true'] {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.rowMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--fs-2xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.44);
+}
+
+/* 读不出来的那份配置：它恰恰最该被导出，所以要显眼而不是被隐去。 */
+.rowFault {
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+  color: hsl(var(--danger));
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  margin: 0;
+  padding: 8px 6px;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.44);
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--danger) / 0.4);
+  border-radius: var(--radius-card);
+  background: hsl(var(--danger) / 0.08);
+  color: hsl(var(--danger));
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.tally {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.56);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
