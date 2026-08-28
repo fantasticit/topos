@@ -1,4 +1,14 @@
-import type { EditableMemoryRecord } from './memory-commands.js';
+import type { EditableMemoryRecord, MemoryRevisionView } from './memory-commands.js';
+
+export const MEMORY_OPERATION_LABELS = Object.freeze({
+  add: '新增记忆',
+  update: '更新记忆',
+  remove: '删除记忆',
+}) satisfies Readonly<Record<MemoryRevisionView['operation'], string>>;
+
+export function memoryOperationLabelOf(operation: MemoryRevisionView['operation']): string {
+  return MEMORY_OPERATION_LABELS[operation];
+}
 
 export function memoryTagsOf(raw: string): readonly string[] {
   return [

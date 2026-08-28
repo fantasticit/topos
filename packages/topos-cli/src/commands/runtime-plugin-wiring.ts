@@ -84,6 +84,7 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
 import type { ExpertSuite } from './expert-team.js';
+import { memoryEmbeddingConfigFor } from './memory-embedding-cache.js';
 
 /**
  * **这台宿主给产物那一块的配置，只此一份。**
@@ -112,7 +113,7 @@ function memoryConfigOf(
   return {
     coordinator: createFileMemoryMutationCoordinator({ root: workspace.process.home }),
     ...(contextWindow === undefined ? {} : { contextWindowTokens: contextWindow }),
-    ...(embedding === undefined ? {} : { embedding }),
+    ...memoryEmbeddingConfigFor(workspace, embedding),
   };
 }
 

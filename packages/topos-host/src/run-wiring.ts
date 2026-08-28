@@ -100,6 +100,7 @@ import {
 } from '@topos/plugin-wiki';
 
 import { memoryFor } from './memory-persistence.js';
+import { memoryEmbeddingConfigFor } from './memory-embedding-cache.js';
 import {
   APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
@@ -838,7 +839,7 @@ export async function runWiringOf(
     ...(input.profile.contextWindow === undefined
       ? {}
       : { contextWindowTokens: input.profile.contextWindow }),
-    ...(facts.memoryEmbedding === undefined ? {} : { embedding: facts.memoryEmbedding }),
+    ...memoryEmbeddingConfigFor(input.workspace, facts.memoryEmbedding),
     ...(proposalRuntime.organizerEnabled ? { proposalScheduler: proposalRuntime.scheduler } : {}),
   };
   const wiring = withMemoryProposalRecovery(

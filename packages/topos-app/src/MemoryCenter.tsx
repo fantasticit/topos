@@ -10,7 +10,12 @@ import type {
   MemorySnapshot,
   PersistentMemoryScope,
 } from './memory-commands.js';
-import { memoryMomentOf, memorySourceLabelOf, memoryTagsOf } from './memory-center-view.js';
+import {
+  memoryMomentOf,
+  memoryOperationLabelOf,
+  memorySourceLabelOf,
+  memoryTagsOf,
+} from './memory-center-view.js';
 import type { MemoryPort } from './use-memory.js';
 import { MemoryProblemsAlert } from './MemoryProblemsAlert.js';
 import styles from './memory-center.module.css';
@@ -393,11 +398,7 @@ function ProposalSection(props: {
       )}
       {props.proposals.map((proposal) => {
         const summary = memoryProposalSummaryOf(proposal);
-        const operation = {
-          add: '新增记忆',
-          update: '更新记忆',
-          remove: '删除记忆',
-        }[summary.operation];
+        const operation = memoryOperationLabelOf(summary.operation);
         const detail = summary.text ?? summary.targetId;
         const tags = summary.tags.length === 0 ? '' : `标签：${summary.tags.join('、')}`;
         return (
@@ -450,7 +451,9 @@ function HistoryModal(props: {
         {props.history.result.revisions.map((entry) => (
           <article className={styles.card} key={`${entry.operation}:${entry.record.revision}`}>
             <div className={styles.meta}>
-              <span>{entry.operation}</span>
+              <span data-memory-history-operation={entry.operation}>
+                {memoryOperationLabelOf(entry.operation)}
+              </span>
               <span>修订 {entry.record.revision}</span>
               <span>{memoryMomentOf(entry.at)}</span>
             </div>

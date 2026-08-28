@@ -6,6 +6,7 @@
  * 读日志、遍历工作区，然后把结果按控制面的形状交出去。
  */
 import { listSessionIds } from '@topos/core';
+import { extensionReplayPayloadOf } from '@topos/core/extension';
 import {
   emptyStats,
   foldSessionReplay,
@@ -163,7 +164,7 @@ export async function sessionReplay(
   return {
     sessionId: input.sessionId,
     workspaceId,
-    replay: foldSessionReplay(records),
+    replay: foldSessionReplay(records, extensionReplayPayloadOf),
   };
 }
 

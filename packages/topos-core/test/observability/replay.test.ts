@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  extensionReplayPayloadOf,
+  registerExtensionReplayPayload,
+} from '@/extension/replay-payload';
 import { inspectRun } from '@/observability/inspect';
-import { foldSessionReplay } from '@/observability/replay';
+import { foldSessionReplay, type ExtensionReplayPayloadProjector } from '@/observability/replay';
 import type { ReplayEntry, SessionReplayRun } from '@/observability/types';
-import { registerExtensionReplayPayload } from '@/observability/extension-replay';
 import type { SessionEvent } from '@/session/types';
 import type { StoredRecord } from '@/store/types';
 
@@ -35,8 +38,12 @@ function entryAt(run: SessionReplayRun, index: number): ReplayEntry {
   return entry;
 }
 
-function runAt(records: readonly StoredRecord<SessionEvent>[], index: number): SessionReplayRun {
-  const one = foldSessionReplay(records).runs[index];
+function runAt(
+  records: readonly StoredRecord<SessionEvent>[],
+  index: number,
+  extensionPayload?: ExtensionReplayPayloadProjector,
+): SessionReplayRun {
+  const one = foldSessionReplay(records, extensionPayload).runs[index];
   if (one === undefined) {
     throw new Error(`第 ${index} 块不存在`);
   }
@@ -465,11 +472,14 @@ describe('foldSessionReplay · 分块是一个划分，没有任何一条被静�
         runSettled({ runId: 'r1' }),
       );
 
-      expect(entryAt(runAt(records, 0), 0)).toMatchObject({
+      expect(entryAt(runAt(records, 0), 0)).not.toHaveProperty('extensionPayload');
+      expect(entryAt(runAt(records, 0, extensionReplayPayloadOf), 0)).toMatchObject({
         extType: 'private.event',
         extensionPayload: { count: 2 },
       });
-      expect(JSON.stringify(entryAt(runAt(records, 0), 0))).not.toContain('不得透传');
+      expect(JSON.stringify(entryAt(runAt(records, 0, extensionReplayPayloadOf), 0))).not.toContain(
+        '不得透传',
+      );
     } finally {
       dispose();
     }

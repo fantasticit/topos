@@ -1,10 +1,7 @@
 /** 扩展事件进入观察重放面之前的显式最小化注册表。 */
 import { createDisposer, type Disposer } from '../registry/disposer.js';
 import type { ExtensionEvent } from '../session/types.js';
-
-export type ExtensionReplayPayloadProjector = (
-  event: ExtensionEvent,
-) => Readonly<Record<string, unknown>> | undefined;
+import type { ExtensionReplayPayloadProjector } from '../observability/replay.js';
 
 const projectors = new Map<string, ExtensionReplayPayloadProjector>();
 
@@ -27,8 +24,11 @@ export function registerExtensionReplayPayload(
   });
 }
 
+/** 组合根把这一份解析器显式递给观察折叠器；观察层本身不持有全局注册状态。 */
 export function extensionReplayPayloadOf(
   event: ExtensionEvent,
 ): Readonly<Record<string, unknown>> | undefined {
   return projectors.get(event.extType)?.(event);
 }
+
+export type { ExtensionReplayPayloadProjector } from '../observability/replay.js';

@@ -230,7 +230,7 @@ export function attachMemoryContext(options: AttachMemoryContextOptions): Dispos
   const log = run.session.log;
   const bus = run.session.workspace.process.registry.events;
   const cursor: ContextCursor = { observedSeq: 0, maskedThroughSeq: 0 };
-  // 派生向量只在这一份能力装配内复用；不得跨工作区、用户或宿主进程共享。
+  // 组合根可递入按用户与工作区持有的长生命周期缓存；独立装配则退回本次运行私有缓存。
   const embeddingCache =
     options.embedding === undefined
       ? undefined
