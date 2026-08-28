@@ -144,4 +144,26 @@ describe('专家名单不进提示词，只留一句指针', () => {
     expect(assembled.text).toContain('没有报数');
     expect(assembled.text).toContain('subagent_experts');
   });
+
+  /**
+   * **那个数是登记数，不是上限。**
+   *
+   * 「可派的专家：27 位。」一个句号收尾，读起来就是一份闭集：清单里挑不出人时，
+   * 模型要么硬挑一个最像的，要么干脆自己扛——而组建专家那条路（管理面的
+   * `expert_create`）明明可能就在它手上。现象是「它从来不自己组队」，且零报错。
+   *
+   * **这一节只说"手上有那个工具的话"，不点工具名**：那两个工具属于团队管理面
+   * （标志 `teamAdmin`），而命令行那个组合根压根不装它。在这一节里点名，等于在
+   * 命令行的每一轮请求里教模型去调一个不存在的工具——那笔老账本仓记着。
+   * 创建的规范因此归 `64-team-admin.md`，那里才是它真的存在的地方。
+   */
+  it('那个数说明白是登记数而不是上限，且挑不出人时有下一步', async () => {
+    const assembled = await assembleWith({ [SUBAGENT_PROMPT_FLAG]: true }, 27);
+
+    expect(assembled.text).toContain('不是上限');
+    expect(assembled.text).toContain('组建专家');
+    // 管理面那两个工具名一个都不许在这一节里出现——命令行没有它们。
+    expect(assembled.text).not.toContain('expert_create');
+    expect(assembled.text).not.toContain('team_create');
+  });
 });

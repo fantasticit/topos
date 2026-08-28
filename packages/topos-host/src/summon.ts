@@ -30,7 +30,12 @@
  * 合并它们不是这一刀该做的事（那要么让 `TEAM.md` 的成员指得到包里的正文，要么让包
  * 也带团章），但**分不清哪一半用户是看得出来的**：清单里那一条 `source` 就是为此。
  */
-import { skillNameOf, type LoadedExpertPackage, type WorkspaceContext } from '@topos/core';
+import {
+  skillNameOf,
+  type ExpertPackageManifest,
+  type LoadedExpertPackage,
+  type WorkspaceContext,
+} from '@topos/core';
 import { namespacedSkillName } from '@topos/plugin-skill';
 import { teamDisplayOf, teamFromExpertPackage, type TeamConfig } from '@topos/plugin-team';
 import { createNodeTeamSource } from '@topos/plugin-team/node';
@@ -59,6 +64,13 @@ export interface SummonMemberListing {
   /** 职业。缺省回退到 `id`。 */
   readonly profession: string;
   readonly role: 'leader' | 'member';
+  /**
+   * 这一位的头像，**相对包根**（`avatars/<agent 名>.png`）。取字节走 `summon.avatar`。
+   *
+   * 与包级那一栏同一条纪律，理由写在 `SummonListing.avatar` 上：**这里出的是路径不是
+   * 字节**。缺席即没有，界面退到兜底图标。`TEAM.md` 那一路恒缺席——它没有包根。
+   */
+  readonly avatar?: string;
 }
 
 /** 一条可召唤项。**界面拿它画卡片**，因此每一栏都得是今天真取得到的东西。 */
@@ -120,6 +132,23 @@ export interface SummonListing {
    * 界面说不出这个差别的话，用户会问"为什么这个团没有黑板"。
    */
   readonly source: 'package' | 'team-md';
+  /**
+   * 这个包的头像，**相对包根**（`avatars/expert.png` / `avatars/team.png`）。
+   *
+   * ## 为什么是路径，不是字节
+   *
+   * 这一栏进的是 `summon.list`——目录页、`/` 清单、`+` 菜单每次露面都调它。实测盘上
+   * 41 张头像共 **10 MB**，base64 之后约 13 MB；随清单一起发就是每开一次选择器
+   * 推十几兆过 WebSocket，而绝大多数卡片当时根本没进视口。
+   *
+   * 所以这一栏只回答「有没有、叫什么」，字节由 `summon.avatar` **按需单取**，
+   * 界面自己缓存。缺席即没有——**不许在任何一层猜一条约定路径**：猜出来的
+   * `avatars/expert.png` 在没有那个文件的包上是一张永远加载不出来的图，
+   * 而「没写头像」与「写了但文件丢了」从此分不开。
+   *
+   * `TEAM.md` 那一路恒缺席：它没有包根，也就没有可以相对的东西。
+   */
+  readonly avatar?: string;
   /** 只有用户工作区资产与第三方插件资产可删除。 */
   readonly removable?: true;
   /** 包资产删除的是整个提供方插件；它可能与专家包 id 不同。 */
@@ -194,19 +223,31 @@ function displayOf(source: DisplaySource): SummonDisplay {
  * （`plugin-team/display.ts`），而 `from-package.ts` 的 `memberOf` 已经为同一条理由
  * 刻意不填回退。递 `null` 进来即空表——单专家包没有成员，读不出来的 `TEAM.md` 也没有。
  */
-function membersOf(config: TeamConfig | null): readonly SummonMemberListing[] {
+function membersOf(
+  config: TeamConfig | null,
+  people?: ExpertPackageManifest['people'],
+): readonly SummonMemberListing[] {
   if (config === null) {
     return Object.freeze([]);
   }
   return Object.freeze(
-    teamDisplayOf(config).members.map((row) =>
-      Object.freeze({
+    teamDisplayOf(config).members.map((row) => {
+      /*
+       * **头像从清单的 `people` 取，不从 `TeamConfig` 走。**
+       *
+       * `TeamConfig` 是**模型面**的东西（团章、成员表、谁可写），一张给人看的图
+       * 没有理由进那份配置——塞进去之后，「这个团派得动谁」这份唯一真相里会多出一栏
+       * 谁都不该读的东西，而 `TEAM.md` 那一路根本表达不出它。
+       */
+      const avatar = people?.get(row.name)?.avatar;
+      return Object.freeze({
         id: row.name,
         displayName: row.displayName,
         profession: row.profession,
         role: row.role,
-      }),
-    ),
+        ...(avatar === undefined ? {} : { avatar }),
+      });
+    }),
   );
 }
 
@@ -247,9 +288,10 @@ function listingOf(host: ToposHost, pkg: LoadedExpertPackage): SummonListing {
       quickPrompts: manifest.quickPrompts,
       category: manifest.category,
     }),
-    members: membersOf(packageTeamOf(pkg)),
+    members: membersOf(packageTeamOf(pkg), manifest.people),
     skills: manifest.skillDirs.map((dir) => namespacedSkillName(manifest.id, skillNameOf(dir))),
     source: 'package',
+    ...(manifest.avatar === undefined ? {} : { avatar: manifest.avatar }),
     ...(removable ? { removable: true as const, providerId: pkg.pluginId } : {}),
   };
 }

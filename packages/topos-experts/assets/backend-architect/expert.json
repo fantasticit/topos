@@ -17,7 +17,10 @@
     "en": "Deep expertise in distributed systems and high-concurrency architecture, excelling at transforming complex business into elegant technical solutions",
     "zh": "深耕分布式系统和高并发架构，擅长将复杂业务转化为优雅技术方案"
   },
-  "categoryId": { "en": "Engineering", "zh": "工程" },
+  "categoryId": {
+    "en": "Engineering",
+    "zh": "工程"
+  },
   "defaultInitPrompt": {
     "zh": "我们的后端系统架构需要重构,需要更好的扩展性和稳定性,请后端架构师帮我们设计可靠的后端架构方案。",
     "en": "Our backend system architecture needs refactoring for better scalability and stability. Please, Backend Architect, help us design a reliable backend architecture solution."
@@ -53,5 +56,6 @@
   "skills": [
     "./skills/frontend-dev",
     "./skills/fullstack-dev"
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

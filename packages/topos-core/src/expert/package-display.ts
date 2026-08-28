@@ -22,10 +22,20 @@
  *
  * | 键 | 不产出的理由 |
  * | --- | --- |
- * | `avatar` | 头像一张都没进仓（实测：`packages/topos-experts/assets` 下零个图片文件）。产出它就是产出一条取不到的路径，而把它变成 URL 的那条文件服务（D3）整条推后 |
  * | `defaultInitPrompt` | 实物里它**逐字等于 `quickPrompts[0]`**。收下它就是同一句话的第二个真相源，而两份不一致时没有任何一处会报错 |
  * | `members[].role` | 谁是主理人由 `teamInfo` 三处点名回答。在这里再答一遍就是第二个真相源，而两份说法不一致时没有任何一处会报错 |
- * | `members[].avatar` | 同 `avatar` |
+ *
+ * ## `avatar` 是第三次放宽，因为原来那条理由的前提已经不成立
+ *
+ * 这里曾写着「头像一张都没进仓（实测：`packages/topos-experts/assets` 下零个图片
+ * 文件）。产出它就是产出一条取不到的路径」。**那句话今天是假的**：盘上有 41 张头像
+ * （`avatars/expert.png` / `avatars/team.png` / `avatars/<成员名>.png`），而
+ * 「取不到」正是因为没有任何一处代码读得到这一栏——理由与现象互为因果，谁都不动它。
+ *
+ * 产出的是**相对包根的那条路径**，不是字节、也不是 URL。这一层不认识文件系统
+ * （`parseExpertPackage` 收的是一份文本），把它变成可显示的东西是宿主那一跳的事。
+ * 路径过 `normalizeRelativePath`：一条 `../../../etc/passwd` 在这里就得死，
+ * 而不是等到宿主按它去读盘——两套「哪些写法算越界」的判定必然漂移。
  *
  * ## 双语对象走 `localized.ts` 那一条降级，不在这里另写
  *
@@ -33,15 +43,18 @@
  * 降级次序（zh → en → 声明顺序第一个非空）是一条裁决，它只该有一处实现。
  */
 import { localizedListOf, localizedTextOf } from './localized.js';
+import { normalizeRelativePath } from './package-paths.js';
 import { ExpertError } from './types.js';
 
 /**
- * 清单里某一位在界面上叫什么。**两栏都可选**——回退链（人名回退到职业、职业回退到
+ * 清单里某一位在界面上叫什么。**三栏都可选**——回退链（人名回退到职业、职业回退到
  * 成员名）在消费方那一份（`@topos/plugin-team` 的 `display.ts`），这里只报事实。
  */
 export interface ExpertPackagePerson {
   readonly displayName?: string | undefined;
   readonly profession?: string | undefined;
+  /** 这一位的头像，**相对包根**。没写就缺席，界面据此退到兜底图标。 */
+  readonly avatar?: string | undefined;
 }
 
 /** 包级那六栏 + 每一位那两栏。全可选，`people` 缺席即空表。 */
@@ -60,7 +73,16 @@ export interface ExpertPackageDisplay {
   readonly tags?: readonly string[] | undefined;
   /** 「试试这样问我」：点一下就发的开场白，与 `ExpertConfig.quickPrompts` 同一栏。 */
   readonly quickPrompts?: readonly string[] | undefined;
-  /** agent 名 → 那一位的人名与职业。**清单没提的那位没有这一行**，不是一行空值。 */
+  /**
+   * 这个包在目录卡上的头像，**相对包根**（`avatars/expert.png` / `avatars/team.png`）。
+   *
+   * 出的是路径不是字节：本层收的是一份文本，不认识文件系统。缺席即没有，
+   * 界面退到兜底图标——**不许在这里编一条约定路径**：一个"猜"出来的
+   * `avatars/expert.png` 在没有那个文件的包上会变成一张永远加载不出来的图，
+   * 而"没写头像"与"写了但文件丢了"从此分不开。
+   */
+  readonly avatar?: string | undefined;
+  /** agent 名 → 那一位的人名、职业与头像。**清单没提的那位没有这一行**，不是一行空值。 */
   readonly people: ReadonlyMap<string, ExpertPackagePerson>;
 }
 
@@ -104,13 +126,32 @@ function personOf(
   }
   const displayName = localizedTextOf(raw.name, `${label} 的 name`);
   const profession = localizedTextOf(raw.profession, `${label} 的 profession`);
+  const avatar = avatarOf(raw.avatar, `${label} 的 avatar`, source);
   return [
     id,
     Object.freeze({
       ...(displayName === undefined ? {} : { displayName }),
       ...(profession === undefined ? {} : { profession }),
+      ...(avatar === undefined ? {} : { avatar }),
     }),
   ];
+}
+
+/**
+ * 一条头像路径 → 归一化的相对路径。**缺席即没有，写了就必须落在包根之内。**
+ *
+ * 不是字符串（实物里没有 `{en, zh}` 形态的头像，也不该有：一张图不分语言）就抛。
+ * 静默丢掉的话，一个把 `avatar` 写成对象的包会「没有头像」，而作者看着自己写的那一行
+ * 找不出原因。
+ */
+function avatarOf(value: unknown, what: string, source: string): string | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== 'string') {
+    throw invalid(`专家包清单 ${source} 的${what}必须是一条相对包根的路径字符串`);
+  }
+  return normalizeRelativePath(value, what, source);
 }
 
 /**
@@ -156,8 +197,10 @@ export function expertPackageDisplayOf(
   const category = categoryOf(raw, source);
   const tags = localizedListOf(raw.tags, `专家包清单 ${source} 的 tags`);
   const quickPrompts = localizedListOf(raw.quickPrompts, `专家包清单 ${source} 的 quickPrompts`);
+  const avatar = avatarOf(raw.avatar, ' avatar ', source);
   return Object.freeze({
     people: peopleOf(raw, source),
+    ...(avatar === undefined ? {} : { avatar }),
     ...(displayName === undefined ? {} : { displayName }),
     ...(profession === undefined ? {} : { profession }),
     ...(displayDescription === undefined ? {} : { displayDescription }),

@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import Placeholder from '@tiptap/extension-placeholder';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 
 import type { Mention } from './mention.js';
@@ -14,7 +14,21 @@ import {
 import styles from './composer-editor.module.css';
 
 export interface ComposerEditorHandle {
+  /**
+   * 插一枚芯片，**并且把光标前那根触发针（`/xxx` 或 `@`）一起吃掉**。
+   *
+   * 吃针这件事必须在这里做，不能交给调用方：调用方手里只有 `draft` 那串**序列化后**
+   * 的文本，而针的长度要按文档位置算——正文里已经有芯片时，两套坐标对不上。
+   */
   insertMention(mention: Mention): void;
+  /**
+   * 只把触发针吃掉，不插任何东西。
+   *
+   * 给**不产生芯片的那几档**用（召唤专家 / 专家团、换团队）：它们做的是一次状态变更，
+   * 屏幕上不留引用，但那根 `/xxx` 得消失。此前它们走的是 `clear()` ——整段草稿一起没
+   * ——那在 `/` 只能出现在开头的年代恰好等价，而现在它会**删掉用户已经写好的正文**。
+   */
+  dropTrigger(): void;
   /**
    * 把整段正文换成这一句**裸文本**（召唤带进来的开场白）。
    *
@@ -154,29 +168,26 @@ export function ComposerEditor(props: {
       }
       return {
         insertMention(mention: Mention) {
-          const text = editor.getText();
-          const node = { type: 'mention' as const, attrs: mention };
-          if (/^\/\S*$/.test(text)) {
-            editor.commands.setContent({
-              type: 'doc',
-              content: [{ type: 'paragraph', content: [node] }],
-            });
+          const eaten = triggerLength(editor);
+          const at = editor.state.selection.from;
+          editor
+            .chain()
+            .focus()
+            .deleteRange({ from: at - eaten, to: at })
+            .insertContent({ type: 'mention', attrs: mention })
+            .run();
+        },
+        dropTrigger() {
+          const eaten = triggerLength(editor);
+          if (eaten === 0) {
             return;
           }
-          if (text.endsWith('@')) {
-            const kept = text.slice(0, -1);
-            editor.commands.setContent({
-              type: 'doc',
-              content: [
-                {
-                  type: 'paragraph',
-                  content: kept === '' ? [node] : [{ type: 'text', text: kept }, node],
-                },
-              ],
-            });
-            return;
-          }
-          editor.chain().focus().insertContent(node).run();
+          const at = editor.state.selection.from;
+          editor
+            .chain()
+            .focus()
+            .deleteRange({ from: at - eaten, to: at })
+            .run();
         },
         setText(text: string) {
           /*
@@ -223,6 +234,25 @@ export function ComposerEditor(props: {
       <EditorContent editor={editor} className={styles.host ?? ''} />
     </>
   );
+}
+
+/**
+ * 光标前那根**触发针**（`/xxx` 或 `@`）有多长；没有就是 0。
+ *
+ * ## 为什么按文档位置算，而不是对 `getText()` 做字符串裁剪
+ *
+ * `getText()` 把 mention 节点序列化成 `@skill{research}`——十六个字符，而它在文档里
+ * 只占**一个位置**（`atom` 的行内节点）。拿字符串的下标去删文档里的一段，正文里
+ * 一有芯片两套坐标就错开。`textBetween` 那个 `'￼'` 就是为了把每个叶子节点算作
+ * 一个字符，好让下面这个正则的匹配长度直接当位置差用。
+ *
+ * 只在**光标所在那个文本块内**回看（`$from.start()`），不跨段落：针不可能跨行，
+ * 而跨过去只会让上一段结尾的一个 `/` 被误当成针。
+ */
+function triggerLength(editor: Editor): number {
+  const { selection, doc } = editor.state;
+  const before = doc.textBetween(selection.$from.start(), selection.from, '\n', '￼');
+  return /(?:^|\s)([/@]\S*)$/u.exec(before)?.[1]?.length ?? 0;
 }
 
 /**

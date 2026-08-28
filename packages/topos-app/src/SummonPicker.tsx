@@ -1,7 +1,7 @@
 import { Button, Empty, Input } from 'antd';
 import { Search, X } from 'lucide-react';
 
-import { AgentIcon } from './AgentIcon.js';
+import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
 import {
   sameSummon,
@@ -10,6 +10,7 @@ import {
   summonMatches,
   type SummonCard,
   type SummonRef,
+  cardAvatarOf,
 } from './summon-catalog.js';
 import { cx } from './cx.js';
 import styles from './summon.module.css';
@@ -161,7 +162,12 @@ function SummonRow(props: {
       }}
     >
       <span className={styles.avatar} data-tone={tone} aria-hidden>
-        <AgentIcon icon={card.kind === 'team' ? 'users-round' : 'bot'} size={15} />
+        <AgentAvatar
+          {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
+          icon={card.kind === 'team' ? 'users-round' : 'bot'}
+          size={15}
+          fill
+        />
       </span>
       <span className={styles.copy}>
         <span className={styles.name}>{summonLinesOf(card).title}</span>

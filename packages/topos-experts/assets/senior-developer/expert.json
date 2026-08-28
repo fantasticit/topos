@@ -17,7 +17,10 @@
     "en": "Over 10 years of full-stack experience, proficient in multiple languages and frameworks, delivers production-ready code with rigorous quality control",
     "zh": "10年以上全栈经验，精通多种语言和框架，以严谨的工程纪律交付可运行的高质量代码"
   },
-  "categoryId": { "en": "Engineering", "zh": "工程" },
+  "categoryId": {
+    "en": "Engineering",
+    "zh": "工程"
+  },
   "defaultInitPrompt": {
     "zh": "帮我开发一个功能，我会描述需求，请你先给出实现计划再动手写代码。",
     "en": "Help me develop a feature. I'll describe the requirements, please give me an implementation plan before writing code."
@@ -54,5 +57,6 @@
     "./skills/browser-use",
     "./skills/frontend-dev",
     "./skills/fullstack-dev"
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

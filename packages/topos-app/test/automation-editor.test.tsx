@@ -197,12 +197,21 @@ describe('校验是即时的：存储层拒的每一条，这里都当场说', (
     expect(issueFields()).toEqual(['name']);
   });
 
-  it('提示词清空当场报出来', () => {
+  /**
+   * 提示词那一格不是文本框（`MentionTextArea`：技能以 `@skill{id}` 写进正文，纯文本框
+   * 画不出芯片），因此清空它走的是全选再删，不是 `fireEvent.change`。
+   */
+  it('提示词清空当场报出来', async () => {
+    const user = userEvent.setup();
     mount({});
+    expect(issueFields()).toEqual([]);
 
-    type('[data-automation-prompt]', '');
+    await user.click(pick('[data-automation-prompt]'));
+    await user.keyboard('{Control>}a{/Control}{Backspace}');
 
-    expect(issueFields()).toEqual(['prompt']);
+    await waitFor(() => {
+      expect(issueFields()).toEqual(['prompt']);
+    });
   });
 
   it('时刻越界当场报出来', () => {

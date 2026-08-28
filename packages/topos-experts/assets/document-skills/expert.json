@@ -22,7 +22,10 @@
     "zh": "文档处理套件：Excel 电子表格、Word 文档、PowerPoint 演示文稿和 PDF 文件的创建、编辑与转换",
     "en": "Document processing suite: Excel spreadsheet, Word document, PowerPoint presentation, and PDF file creation, editing, and conversion"
   },
-  "categoryId": { "en": "Project & Quality", "zh": "项目与质量" },
+  "categoryId": {
+    "en": "Project & Quality",
+    "zh": "项目与质量"
+  },
   "defaultInitPrompt": {
     "zh": "帮我处理这份Excel文件并生成PDF报告",
     "en": "Help me process this Excel file and generate a PDF report"
@@ -60,5 +63,6 @@
     "./skills/docx",
     "./skills/pptx",
     "./skills/pdf"
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

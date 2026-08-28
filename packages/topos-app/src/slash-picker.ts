@@ -27,9 +27,11 @@
  * 入口两种解释」，是**两种语义各自绑在各自的 id 空间上**。
  */
 import type { LaunchpadAsset } from './app-state.js';
+import type { AvatarRef } from './avatar-source.js';
 import { personLabelOf } from './asset-label.js';
 import type { SlashCommand } from './slash.js';
 import {
+  cardAvatarOf,
   summonBlurbOf,
   summonMatches,
   type SummonCard,
@@ -82,6 +84,16 @@ export interface SlashPick {
   readonly id: string;
   readonly title: string;
   readonly summary: string;
+  /**
+   * 这一行那位的头像引用。**只有召唤那两档给得出来**——它们手里有整张卡，
+   * 而卡上就带着 `{ 包 id, 相对路径 }` 那两栏。
+   *
+   * 其余四档缺席：技能与命令没有脸；专家配置卡（`kind: 'expert'`）住在工作区的
+   * `experts/*.json` 里、不属于任何包，它那一支由渲染点按 agent 名去查那张全局表
+   * （见 `SlashPicker.tsx`）——**按名查这件事不能对所有档开**，技能名与专家名是两个
+   * 命名空间，撞名时会把一位专家的脸画到一行技能上。
+   */
+  readonly avatar?: AvatarRef | undefined;
 }
 
 export interface SlashPickSource {
@@ -125,16 +137,38 @@ const BUILTIN_NOTE = '内置';
 /**
  * 正在挑斜杠项时返回 `/` 后面的针；否则 `undefined`。
  *
- * 一旦出现空白，用户已经在写参数或正文，清单该收。
+ * ## 判据是"词首的 `/` 一直连到草稿末尾"
+ *
+ * 三半各挡一种坏形态：
+ *
+ *  - **`/` 前面必须是行首或空白**。不要这一条的话，路径与网址（`src/main`、
+ *    `http://127.0.0.1`）每敲一下都弹一次清单，这一格就没法用了。
+ *  - **针里不许有空白**。出现空白说明用户已经在写参数或正文，清单该收——
+ *    选中一项时末尾补的那个空格（`AppComposer` 的命令分支）正是靠这条把清单关掉的。
+ *  - **针要一直到草稿末尾**。光标在正文中间时，后面还有字，这次 `/` 不是在挑东西。
+ *
+ * 它此前是 `draft.startsWith('/')` 加"全文不许有空白"——于是 **`/` 只在整条草稿的
+ * 开头才算数**：输入框里已经有字再敲 `/`，清单一动不动。而**同一个输入框里的 `@`
+ * 从来就支持词中触发**（`AppComposer` 的 `(?:^|\s)@$`），两个触发字符在同一格里
+ * 行为不一样，用户只会以为技能与专家这条路坏了。
  */
 export function slashNeedle(draft: string): string | undefined {
-  if (!draft.startsWith('/')) {
-    return undefined;
-  }
-  if (/\s/u.test(draft)) {
-    return undefined;
-  }
-  return draft.slice(1);
+  return /(?:^|\s)\/(\S*)$/u.exec(draft)?.[1];
+}
+
+/**
+ * 这一次的 `/` 在不在整条消息的开头。**只有这时命令那一档才该列出来。**
+ *
+ * 命令是在提交那一下被拦的，而 `resolveSlash` 先 `trim()` 再要求整行以 `/` 开头
+ * ——`adsds /deploy` 是一句普通消息，会原样发给模型。清单里仍然列出命令的话，
+ * 用户选中它会走 `setText('/<名字> ')`，**把整条草稿换掉**：他前面写的字没了，
+ * 而屏幕上没有一处说明为什么。
+ *
+ * 判据与旧的 `slashNeedle` 一字不差（以 `/` 开头且全文无空白），因为那正是
+ * "整条草稿就是这一个针"的定义。
+ */
+export function slashAtLineStart(draft: string): boolean {
+  return draft.startsWith('/') && !/\s/u.test(draft);
 }
 
 /**
@@ -236,6 +270,7 @@ function summonPicks(
         fallback: card.id,
       }),
       summary: summonBlurbOf(card),
+      ...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) }),
     }));
 }
 

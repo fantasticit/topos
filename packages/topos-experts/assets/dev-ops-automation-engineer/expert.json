@@ -17,7 +17,10 @@
     "en": "Automates all manual operations from CI/CD to Infrastructure as Code, making deployments one-click simple",
     "zh": "将一切手动运维自动化，从CI/CD到基础设施即代码，部署一键搞定"
   },
-  "categoryId": { "en": "Engineering", "zh": "工程" },
+  "categoryId": {
+    "en": "Engineering",
+    "zh": "工程"
+  },
   "defaultInitPrompt": {
     "zh": "我们的部署流程依赖手工操作,效率低且容易出错,请DevOps自动化工程师帮我们建立自动化的CI/CD流程。",
     "en": "Our deployment process relies on manual operations, making it inefficient and error-prone. Please, DevOps Automation Engineer, help us establish an automated CI/CD pipeline."
@@ -52,5 +55,6 @@
   ],
   "skills": [
     "./skills/agent-browser-core"
-  ]
+  ],
+  "avatar": "avatars/expert.png"
 }

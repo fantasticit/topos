@@ -40,7 +40,10 @@
     "en": "7 specialist roles collaborate across 5 phases (initial scouting → outline planning → per-chapter deep research with review-revise loop → report assembly → final publishing) to produce professional research reports with multi-source hyperlink citations. Supports full / fast / single-chapter modes. Ideal for industry research, competitive analysis, technology reviews, and academic literature reviews.",
     "zh": "7 位专业角色分 5 阶段协作完成深度研究：初始调研 → 规划大纲 → 逐章深度研究（审稿修订循环）→ 撰写报告框架 → 发布输出。支持完整 / 快速 / 单章三种模式。适用于行业研究、竞品分析、技术综述、学术文献综述等场景，产出带多源超链接引用的专业研究报告。"
   },
-  "categoryId": { "en": "Data & AI", "zh": "数据与 AI" },
+  "categoryId": {
+    "en": "Data & AI",
+    "zh": "数据与 AI"
+  },
   "defaultInitPrompt": {
     "en": "Help me conduct deep research on the development trends of AI Agents in enterprise applications",
     "zh": "帮我深度调研下AI Agent在企业级应用中的发展趋势"
@@ -165,5 +168,6 @@
       "avatar": "avatars/report-publisher.png",
       "role": "member"
     }
-  ]
+  ],
+  "avatar": "avatars/team.png"
 }

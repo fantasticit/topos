@@ -44,6 +44,7 @@ import { isSafePathSegment } from '../scope/paths.js';
 
 import { localizedTextOf } from './localized.js';
 import { expertPackageDisplayOf, type ExpertPackageDisplay } from './package-display.js';
+import { normalizeRelativePath } from './package-paths.js';
 import { ExpertError } from './types.js';
 
 /** 专家包清单的固定文件名，落在**包根**（不是 `<ws>/experts/<name>.json`，那是另一种东西）。 */
@@ -170,24 +171,6 @@ function assertAgentName(name: unknown, what: string, source: string): string {
     );
   }
   return name;
-}
-
-/**
- * 一条相对包根的路径 → 规范化的相对路径。**越出包根一律抛**。
- *
- * `./skills/xlsx` → `skills/xlsx`；`./agents/` → `agents`；`../x` → 抛。
- * 逐段过 `isSafePathSegment`：那一份实现同时拦掉 `''` / `.` / `..` / 反斜杠 /
- * 首尾空白，而两套"哪些写法算越界"的判定必然漂移，漂松的方向是拿包外的文件冒充。
- */
-function normalizeRelativePath(value: string, what: string, source: string): string {
-  const segments = value.split('/').filter((segment) => segment !== '' && segment !== '.');
-  if (segments.length === 0 || segments.some((segment) => !isSafePathSegment(segment))) {
-    throw invalid(
-      `专家包清单 ${source} 的 ${what} 不是包根下的相对路径：${JSON.stringify(value)}；` +
-        '不得越出包根、不得含 .. 段',
-    );
-  }
-  return segments.join('/');
 }
 
 /**
