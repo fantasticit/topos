@@ -3,7 +3,7 @@
   align-items: center;
   max-width: 100%;
   border-radius: 999px;
-  background: hsl(var(--muted));
+  background: var(--mention-bg);
   color: hsl(var(--foreground));
   padding: 1px 8px;
   font-size: var(--fs-sm);
