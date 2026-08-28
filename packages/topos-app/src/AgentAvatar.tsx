@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AgentIcon } from './AgentIcon.js';
 import { cachedAvatar, loadAvatar, type AvatarRef } from './avatar-source.js';
 import type { AgentIconKey } from './agent-identity.js';
+import { cx } from './cx.js';
 import type { HostBridge } from './host-bridge.js';
 import styles from './agent-avatar.module.css';
 
@@ -98,8 +99,8 @@ export function useAvatarUrl(ref: AvatarRef | undefined): string | undefined {
 }
 
 /**
- * 一张头像或一枚兜底图标。**两条路占同一块地方、同一个尺寸**——否则一屏里有头像的
- * 和没头像的两行会错开，而那看起来像是排版坏了。
+ * 一张头像或一枚兜底图标。**两条路占同一块地方**——否则一屏里有头像的和没头像的
+ * 两行会错开，而那看起来像是排版坏了。
  *
  * `alt` 走空串加 `aria-hidden`：这张脸旁边永远跟着那一位的名字（卡片、行、芯片三处
  * 都是），读屏再念一遍图片说明就是把同一个名字念两遍。
@@ -114,6 +115,21 @@ export function AgentAvatar(props: {
   agent?: string | undefined;
   /** 没有头像时画哪一枚。**必填**：兜底不是可选项。 */
   icon: AgentIconKey;
+  /**
+   * **占满外面那个身份章，而不是在它里面画一个小方块。**
+   *
+   * 六个渲染点里有五个把这枚脸放进一个**已经定好尺寸**的容器（`.cardAvatar` 40px、
+   * `.detailAvatar` 48px、名单与 `/` 清单那两个 24–28px、活动挂件 24px），那些容器
+   * 自带淡色底与圆角——它们本来是给一枚**图标**准备的衬底。一张头像照 `size` 画进去，
+   * 屏幕上就是一张 18px 的小图浮在一块 40px 的淡紫方块中间。
+   *
+   * 开着这一格时图片走 `100%` 并 `border-radius: inherit`：**形状随容器**，
+   * 那块衬底被整个盖住。兜底图标那一支不受影响——它本来就该是"衬底里的一枚图标"。
+   *
+   * 不开（`SummonChip` 与转录卡那两处，图片直接落在按钮／行里，外面没有定好尺寸的盒）
+   * 时仍按 `size` 见方画。
+   */
+  fill?: boolean;
   size?: number;
 }) {
   const byAgent = useAgentAvatar(props.agent);
@@ -121,15 +137,19 @@ export function AgentAvatar(props: {
   const size = props.size ?? 18;
   if (url === undefined) {
     return (
-      <span className={styles.face} style={{ width: size, height: size }} data-agent-avatar="icon">
+      <span
+        className={styles.face}
+        {...(props.fill === true ? {} : { style: { width: size, height: size } })}
+        data-agent-avatar="icon"
+      >
         <AgentIcon icon={props.icon} size={size} />
       </span>
     );
   }
   return (
     <img
-      className={styles.image ?? ''}
-      style={{ width: size, height: size }}
+      className={cx(styles.image, props.fill === true && styles.imageFill)}
+      {...(props.fill === true ? {} : { style: { width: size, height: size } })}
       src={url}
       alt=""
       aria-hidden="true"

@@ -27,9 +27,11 @@
  * 入口两种解释」，是**两种语义各自绑在各自的 id 空间上**。
  */
 import type { LaunchpadAsset } from './app-state.js';
+import type { AvatarRef } from './avatar-source.js';
 import { personLabelOf } from './asset-label.js';
 import type { SlashCommand } from './slash.js';
 import {
+  cardAvatarOf,
   summonBlurbOf,
   summonMatches,
   type SummonCard,
@@ -82,6 +84,16 @@ export interface SlashPick {
   readonly id: string;
   readonly title: string;
   readonly summary: string;
+  /**
+   * 这一行那位的头像引用。**只有召唤那两档给得出来**——它们手里有整张卡，
+   * 而卡上就带着 `{ 包 id, 相对路径 }` 那两栏。
+   *
+   * 其余四档缺席：技能与命令没有脸；专家配置卡（`kind: 'expert'`）住在工作区的
+   * `experts/*.json` 里、不属于任何包，它那一支由渲染点按 agent 名去查那张全局表
+   * （见 `SlashPicker.tsx`）——**按名查这件事不能对所有档开**，技能名与专家名是两个
+   * 命名空间，撞名时会把一位专家的脸画到一行技能上。
+   */
+  readonly avatar?: AvatarRef | undefined;
 }
 
 export interface SlashPickSource {
@@ -258,6 +270,7 @@ function summonPicks(
         fallback: card.id,
       }),
       summary: summonBlurbOf(card),
+      ...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) }),
     }));
 }
 

@@ -318,6 +318,7 @@ function DockCardHead(props: {
           {...(item.expert === undefined ? {} : { agent: item.expert })}
           icon={identity.icon}
           size={15}
+          fill
         />
       </span>
       <span className={styles.rowText ?? ''}>

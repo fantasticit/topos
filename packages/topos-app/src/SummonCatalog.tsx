@@ -208,6 +208,7 @@ function SummonCardTile(props: {
           {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
           icon={card.kind === 'team' ? 'users-round' : 'bot'}
           size={18}
+          fill
         />
       </span>
       <span className={styles.cardProfession} data-summon-title="true">

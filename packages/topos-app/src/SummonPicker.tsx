@@ -166,6 +166,7 @@ function SummonRow(props: {
           {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
           icon={card.kind === 'team' ? 'users-round' : 'bot'}
           size={15}
+          fill
         />
       </span>
       <span className={styles.copy}>

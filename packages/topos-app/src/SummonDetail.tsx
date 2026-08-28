@@ -70,6 +70,7 @@ export function SummonDetail(props: {
               {...(cardAvatarOf(card) === undefined ? {} : { avatar: cardAvatarOf(card) })}
               icon={card.kind === 'team' ? 'users-round' : 'bot'}
               size={22}
+              fill
             />
           </span>
           <span className={styles.copy}>
@@ -180,6 +181,7 @@ function MemberRow(props: { member: SummonPerson }) {
           {...(member.avatar === undefined ? {} : { avatar: member.avatar })}
           icon="bot"
           size={14}
+          fill
         />
       </span>
       <span className={styles.memberCopy}>

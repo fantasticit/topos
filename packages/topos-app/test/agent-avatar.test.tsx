@@ -14,6 +14,9 @@
  * 判据落在 `data-agent-avatar` 这枚**符号键**上（`image` / `icon` 两档），不落在
  * 样式或文案上——那正是 `topos/no-presentation-assertion` 要拦的东西。
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -107,6 +110,87 @@ describe('AgentAvatar', () => {
       expect(document.querySelectorAll('[data-agent-avatar="image"]')).toHaveLength(3);
     });
     expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * **头像要占满外面那个身份章，不是在它中间画一个小方块。**
+   *
+   * 六个渲染点里有五个把这枚脸放进一个已经定好尺寸的容器（目录卡 40px、详情 48px、
+   * 名单与 `/` 清单 24–28px、活动挂件 24px），那些容器自带淡色底与圆角——本来是给
+   * 一枚**图标**准备的衬底。一张头像照 `size` 画进去，屏幕上就是一张 18px 的小图浮在
+   * 一块 40px 的淡紫方块中间（实测截图就是这个样子）。
+   *
+   * 判据落在「有没有那个行内的固定尺寸」上：`fill` 开着时不许再写死像素，
+   * 否则 CSS 里那句 `width: 100%` 会被行内样式盖掉——而那正是这条 bug 的形态。
+   */
+  it('fill 开着时不写死像素，交给容器定尺寸', async () => {
+    const { bridge } = bridgeOf({ mediaType: 'image/png', bytes: PIXEL });
+    render(
+      <AgentAvatarProvider bridge={bridge}>
+        <AgentAvatar
+          avatar={{ id: 'ui-designer', path: 'avatars/expert.png' }}
+          icon="bot"
+          size={18}
+          fill
+        />
+      </AgentAvatarProvider>,
+    );
+
+    await waitFor(() => {
+      expect(face()?.getAttribute('data-agent-avatar')).toBe('image');
+    });
+    expect(face()?.style.width).toBe('');
+    expect(face()?.style.height).toBe('');
+  });
+
+  /**
+   * **撤掉行内尺寸之后，得真有一条规则把它撑满。**
+   *
+   * 这一条是被自己踩出来的：上面那条断言只看「有没有行内尺寸」，于是一次**只删了
+   * 行内尺寸、样式表里那条 `.imageFill` 压根没落地**的改动照样全绿——而屏幕上那张图
+   * 会塌回它的固有尺寸。CSS Module 在用例里不解析，`styles.imageFill` 是
+   * `undefined`，`cx` 顺手把它丢掉，DOM 上一点痕迹都没有。
+   *
+   * 所以判据落在**样式文件本身**（`dock-height.test.ts` 有同样的先例）：那条规则要在，
+   * 而且要把两个方向都撑满、圆角随容器。断的是「撑满」这条性质，不是某个色值或间距
+   * ——后者才是 `topos/no-presentation-assertion` 要拦的东西。
+   */
+  it('样式表里真有那条把图撑满的规则', () => {
+    const css = readFileSync(
+      path.join(import.meta.dirname, '..', 'src', 'agent-avatar.module.css'),
+      'utf8',
+    ).replace(/\/\*[\s\S]*?\*\//g, '');
+    const at = css.indexOf('.imageFill');
+    expect(at).toBeGreaterThan(-1);
+    const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+
+    expect(body).toMatch(/width:\s*100%/);
+    expect(body).toMatch(/height:\s*100%/);
+    // 形状随容器：否则就是一枚圆头像嵌在一块圆角方块里，两层形状。
+    expect(body).toMatch(/border-radius:\s*inherit/);
+  });
+
+  /**
+   * **不开 fill 的那两处仍按 size 见方画**（`SummonChip` 与转录卡，图片直接落在按钮
+   * 或行里，外面没有定好尺寸的盒）。少了这一条，一个"把 fill 变成恒真"的实现照样绿，
+   * 而那两处的图会塌成 0×0。
+   */
+  it('不开 fill 时仍按 size 见方画', async () => {
+    const { bridge } = bridgeOf({ mediaType: 'image/png', bytes: PIXEL });
+    render(
+      <AgentAvatarProvider bridge={bridge}>
+        <AgentAvatar
+          avatar={{ id: 'ui-designer', path: 'avatars/expert.png' }}
+          icon="bot"
+          size={13}
+        />
+      </AgentAvatarProvider>,
+    );
+
+    await waitFor(() => {
+      expect(face()?.getAttribute('data-agent-avatar')).toBe('image');
+    });
+    expect(face()?.style.width).toBe('13px');
   });
 
   /**
