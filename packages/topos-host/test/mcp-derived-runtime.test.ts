@@ -172,6 +172,7 @@ describe('MCP 派生运行共享', () => {
       base,
       { name: '核查', expert: expert.name } as never,
       expert as never,
+      {},
     );
 
     const remoteOf = (config: AgentConfig): Tool => {

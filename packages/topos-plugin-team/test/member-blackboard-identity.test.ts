@@ -23,9 +23,10 @@
  *
  * 把预置那一刀加回去、但**不**把团长的工具交下来时，这两条仍然是绿的——那时成员的
  * 工具表是空的，扩展照样会在成员这次运行里补出一对署名正确的黑板工具。要让旧形状
- * 真的复活，得连 `memberAgentConfig` 的第四个参数一起加回来，而那是一次签名变更，
- * 藏不住。第三条断的是**实例本身不是同一个对象**，那一条对"端了父运行的工具过来"
- * 这件事是直接的。
+ * 真的复活，得先把 `inheritedTools` 加回 `memberAgentConfig` 第四个参数的类型——今天
+ * 它是 `Pick<MemberStarterOptions, 'extraWritableRoots'>`，只收得下交付落点那一格，
+ * 收不下工具表，而唯一那个生产调用点交下去的也只有那一格。第三条断的是**实例本身不是
+ * 同一个对象**，那一条对"端了父运行的工具过来"这件事是直接的。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -123,7 +124,7 @@ describe('黑板署名', () => {
     const { posted, port } = board();
     const base = baseOf(port);
 
-    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT);
+    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT, {});
     await writeOnce(config, (one) => fixture!.agent(one as never) as never);
 
     expect(posted.map((one) => one.by)).toEqual([MEMBER_NAME]);
@@ -143,7 +144,7 @@ describe('黑板署名', () => {
       .agent(base as never)
       .tools.find((one) => one.name === 'blackboard_write');
 
-    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT);
+    const config = memberAgentConfig(base, TEAM.members[0] as never, EXPERT, {});
     const memberTool = fixture
       .agent(config as never)
       .tools.find((one) => one.name === 'blackboard_write');
