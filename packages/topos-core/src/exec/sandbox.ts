@@ -394,9 +394,16 @@ export function narrowPolicyForAutomation(policy: SandboxExecutionPolicy): Sandb
    * 两端都已经过 `resolveSandboxPolicy` 的 `resolveRoot`（realpath + 词法规范化），
    * 因此这里比的是解析后的形态——软链指到工作区外的"看着像在里面"的根，在那一步
    * 就已经变成了它真正指向的地方，`containsPath` 于是判得对。
+   *
+   * **必须是严格在里面，工作区根自己不算。** `containsPath(x, x)` 为真，而一个等于
+   * 工作区根的额外根表达的是"整个工作区可写"——那恰恰是 `read-only` 这一档说它不给的
+   * 东西。这条不是假想：`defaultWritableRootsFor` 给的是 `[$HOME]`，而工作区根是用户
+   * 选的任意目录，**他把主目录本身选成工作区，两者就相等了**；那时一条界面上写着
+   * "只读"的无人值守任务会拿到整个 `$HOME` 的写权限，design §3.1 那条攻击链第四环
+   * 原样复活。落点（`<ws>/out`）严格在里面，不受这一条影响。
    */
-  const inside = (policy.extraWritableRoots ?? []).filter((root) =>
-    containsPath(policy.workspaceRoot, root),
+  const inside = (policy.extraWritableRoots ?? []).filter(
+    (root) => root !== policy.workspaceRoot && containsPath(policy.workspaceRoot, root),
   );
   return {
     mode: policy.mode,

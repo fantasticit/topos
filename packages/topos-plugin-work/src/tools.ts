@@ -496,6 +496,25 @@ function createTool(options: WorkToolsOptions): Tool {
 }
 
 /**
+ * `reopen` 那一格：`false` / 没给 = 不重开，`true` = 重开，**`null` = 这次填坏了**。
+ *
+ * 与 `@topos/plugin-artifact` 的 `appendFlagOf` 同一条判据、同一个理由：这一格的两种
+ * 取值代价不对称。把"要重开"误读成"不重开"，那次调用会**静默走完普通更新那条路**
+ * ——而终态项出去的唯一通路就是重开，于是模型收到的是一句与它的意图无关的拒绝
+ * （或者更糟：作用域那条路照做了、重开没做，回话只字不提）。
+ *
+ * `null` 与不给同义（端点把没填的字段填成 `null`，见 `tool-input.ts` 那段）；
+ * 真正拦的是 `'true'` / `1` / `'yes'` 这种**看着像真的填坏值**。
+ */
+function reopenFlagOf(input: unknown): boolean | null {
+  const raw = fieldOf(input, 'reopen');
+  if (raw === undefined || raw === null) {
+    return false;
+  }
+  return typeof raw === 'boolean' ? raw : null;
+}
+
+/**
  * 一条独立路径（改作用域 / 重开）之外的**其余格子**。
  *
  * 派生自入参表本身，不手抄一份：`UPDATE_SCHEMA` 加一格而这里漏掉的话，那一格会在
@@ -522,33 +541,27 @@ function createTool(options: WorkToolsOptions): Tool {
  *
  * @param own 这条路上**不算"其余"**的那几格。
  */
-/**
- * `reopen` 那一格：`false` / 没给 = 不重开，`true` = 重开，**`null` = 这次填坏了**。
- *
- * 与 `@topos/plugin-artifact` 的 `appendFlagOf` 同一条判据、同一个理由：这一格的两种
- * 取值代价不对称。把"要重开"误读成"不重开"，那次调用会**静默走完普通更新那条路**
- * ——而终态项出去的唯一通路就是重开，于是模型收到的是一句与它的意图无关的拒绝
- * （或者更糟：作用域那条路照做了、重开没做，回话只字不提）。
- *
- * `null` 与不给同义（端点把没填的字段填成 `null`，见 `tool-input.ts` 那段）；
- * 真正拦的是 `'true'` / `1` / `'yes'` 这种**看着像真的填坏值**。
- */
-function reopenFlagOf(input: unknown): boolean | null {
-  const raw = fieldOf(input, 'reopen');
-  if (raw === undefined || raw === null) {
-    return false;
-  }
-  return typeof raw === 'boolean' ? raw : null;
-}
-
 function otherUpdateFields(own: readonly string[]): readonly string[] {
   const mine = new Set([...own, 'id']);
   return Object.keys(UPDATE_SCHEMA.properties).filter((key) => !mine.has(key));
 }
 
-/** 一次调用里，除了本路径自己那几格之外还给了哪些。**给了就得说出来，不许静默丢掉。** */
+/**
+ * 一次调用里，除了本路径自己那几格之外还给了哪些。**给了就得说出来，不许静默丢掉。**
+ *
+ * **`null` 不算"给了"**，与 `reopenFlagOf` 同一条判据、同一个理由：端点会把没填的字段
+ * 补成 `null`（`tool-input.ts` 那段列了三种端点行为），而模型删不掉它。
+ *
+ * 不这么判的话，这道闸会把**重开这件事整个堵死**：模型调 `{ id, reopen: true }`，
+ * 一个补 `null` 的端点实际发出去的是那一格加上其余七格 `null`，于是这里报
+ * 「重开要单独提交：这次同时给了 title / status / detail / scope / parentId / …」
+ * ——模型删不掉那七格，**终态项从此没有任何出路**，而重开是它唯一的出路。
+ */
 function alsoGivenIn(input: unknown, own: readonly string[]): readonly string[] {
-  return otherUpdateFields(own).filter((key) => fieldOf(input, key) !== undefined);
+  return otherUpdateFields(own).filter((key) => {
+    const value = fieldOf(input, key);
+    return value !== undefined && value !== null;
+  });
 }
 
 function updateTool(options: WorkToolsOptions): Tool {

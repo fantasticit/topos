@@ -345,8 +345,12 @@ export function memberAgentConfig(
      * 而它是为**用户直接在对话的那个 agent** 开的，与成员无关。成员拿到的只能是这次
      * 显式交给它的那些——交付与草稿两个落点（见 `extraWritableRoots`）。
      *
-     * 没给就是 `undefined` 而不是空表：`resolveSandboxPolicy` 对空表与不声明的处置不同
-     * （"空数组读起来像「声明过、只是空的」"），而这里要说的确实是"这一次没有额外的根"。
+     * 没给就是 `undefined`，原样透传调用方那一格——本函数不替它把"没给"翻译成空表。
+     *
+     * （此处曾写着"`resolveSandboxPolicy` 对空表与不声明的处置不同"，那是假的：
+     * `policy.ts` 对入参 `undefined` 与 `[]` 产出的策略对象逐字节相同，那句"空表与不声明
+     * 不是一回事"说的是它的**输出**。这一格该是 `undefined`，理由是它就是调用方给的
+     * 那个值，不是下游分得开。）
      */
     extraWritableRoots: options.extraWritableRoots,
     /*

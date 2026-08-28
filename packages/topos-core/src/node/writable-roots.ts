@@ -117,22 +117,43 @@ export async function ensureDerivedWritableRoots(
 }
 
 /**
- * 把一个落点建出来，**建不成就说建不成，不抛**。
+ * **落点被一个同名普通文件占着**——这一种降级，别的照抛。
  *
- * `mkdir(recursive: true)` 对已存在的**目录**静默返回，对已存在的**普通文件**抛
- * `EEXIST`。而这个函数每一轮运行都跑一次，工作区又常常就是用户自己的项目目录——
- * 那里有一个 `gcc -o out` 留下的、名叫 `out` 的可执行文件是再普通不过的事。
+ * `mkdir(recursive: true)` 对已存在的**目录**静默返回，对路径上有**普通文件**的情形抛
+ * `EEXIST`（落点自己是文件）或 `ENOTDIR`（父段是文件）。而这个函数每一轮运行都跑一次，
+ * 工作区又常常就是用户自己的项目目录——那里有一个 `gcc -o out` 留下的、名叫 `out` 的
+ * 可执行文件是再普通不过的事。
  *
  * 抛出去的后果不成比例：`capabilitiesOf` / `wiringFactsOf` 那一层没有 `catch`，
  * 于是**这个工作区从此每一次运行都在装配阶段炸掉、一条命令都跑不起来**，而报出来的
- * `EEXIST: file already exists, mkdir '…/out'` 与用户刚做的事毫无关系。
+ * `EEXIST: file already exists, mkdir '…/out'` 与用户刚做的事毫无关系。丢掉这个根之后
+ * 这一轮其余的事照常，用户那个文件一个字节都没动。
  *
- * 正确的降级是把这个根从表里丢掉：模型手里那件交付工具随后会给出一句**说得清、
- * 且它改得动**的话（名字撞上了一个已存在的文件），而这一轮其余的事照常。
+ * ## 为什么不一律吞掉
+ *
+ * `EACCES`（工作区挂成只读、属主不对）、`ENOSPC`（盘满）这些是**该报出来的装配故障**：
+ * 它们说的是"这个工作区根本用不了"，而不是"这一个落点被占了"。一律吞掉的话，一次
+ * 权限配错会表现成"交付工具时灵时不灵"，没有任何一处说得出为什么。
+ *
+ * ## 降级之后模型收到的话不理想，如实记着
+ *
+ * 丢掉 `out` 之后，只读的运行里 `artifact_publish` 撞的是 `guardWritePath`，回话是
+ * 「路径 … 不在本次运行的可写范围内（沙箱模式 read-only）」——**它把原因指向沙箱档位，
+ * 而真正的原因是工作区里有个叫 `out` 的文件**；`workspace-write` 下则是一句裸的
+ * `ENOTDIR`。两种都不算说得清。要治得让那道闸认识"这个名字撞上了一个已存在的文件"，
+ * 那是另一次改动；这里先保证**整轮不被打死**，那是两害相权轻的那一头。
  */
+const OCCUPIED_CODES = new Set(['EEXIST', 'ENOTDIR']);
+
 async function madeDir(root: string): Promise<boolean> {
   return mkdir(root, { recursive: true }).then(
     () => true,
-    () => false,
+    (error: unknown) => {
+      const code = (error as { readonly code?: unknown } | null)?.code;
+      if (typeof code === 'string' && OCCUPIED_CODES.has(code)) {
+        return false;
+      }
+      throw error;
+    },
   );
 }

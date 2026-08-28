@@ -209,6 +209,38 @@ describe('收窄只收掉工作区之外的额外可写根', () => {
     expect(roots.some((root) => isWithinRoot(outside, root))).toBe(false);
   });
 
+  /**
+   * **"在工作区里"必须是严格在里面，工作区根自己不算。**
+   *
+   * `containsPath(x, x)` 为真，于是一个**等于工作区根**的额外可写根会被当成"在里面"
+   * 而留下来。那不是一个假想的调用方：`defaultWritableRootsFor` 给的就是 `[$HOME]`，
+   * 而工作区根是用户选的任意目录——**他把主目录本身选成工作区，两者就相等了**。
+   *
+   * 那时的净效果是：一条**只读**的无人值守任务，`byMode` 是空表、按说一个地方都写不了，
+   * 却因为这一条拿到了整个 `$HOME` 的写权限——design §3.1 那条攻击链
+   * （提示注入 → `rm -rf ~/Documents`）第四环原样复活，而界面上这条任务写着"只读"。
+   *
+   * 一个等于工作区根的额外根表达的是"整个工作区可写"，那正是 `read-only` 这一档说它
+   * 不给的东西。落点（`<ws>/out`）是严格在里面的，不受这一条影响。
+   */
+  it('额外根正好等于工作区根时收掉——只读那一档不许被它整个放开', () => {
+    const asWorkspace = home;
+    const resolved = resolveSandboxPolicy({
+      workspaceRoot: asWorkspace,
+      resolver,
+      deploymentMode: 'read-only',
+      extraWritableRoots: [asWorkspace, path.join(asWorkspace, 'out')],
+      preapproval: parseAutomationPreapproval({
+        approvedMode: 'read-only',
+        allowedViolations: [],
+      }),
+    });
+    const roots = writableRootsFor(assertConfinedPolicy(resolved.policy), { tempDirs: [temp] });
+
+    expect(roots).toEqual([path.join(asWorkspace, 'out')]);
+    expect(roots).not.toContain(asWorkspace);
+  });
+
   it('攻击链第四环仍然断着：工作区之外的目录一个都进不来', () => {
     const documents = path.join(home, 'Documents');
     const landing = path.join(workspace, 'out');

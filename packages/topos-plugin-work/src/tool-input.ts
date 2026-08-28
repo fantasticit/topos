@@ -66,10 +66,16 @@ export function parseBlockReason(raw: string): BlockReason | undefined {
  * 模型以为在等、实际谁都不等的项——它会被立刻派出去做一件输入还不存在的活，
  * 而从工具到存储没有任何一处会报错。空表与不写是同一件事（`depends.ts` 对空表也是
  * 一条都不判），因此不落一个空数组上去。
+ *
+ * **`null` 不算"写坏了"，它与不给同义**——与 `tools.ts` 的 `reopenFlagOf`、
+ * `@topos/plugin-artifact` 的 `appendFlagOf` 同一条判据：端点会把没填的字段补成 `null`
+ * （见下面 `parentIdOf` 那段列的三种端点行为），而**模型删不掉它**。判成写坏的话，
+ * 一个补 `null` 的端点会让每一次没声明前置的建项都被拒，而模型照着说明填了、
+ * 也看不出该改哪儿——一件调用了必然失败的工具。
  */
 export function dependsOnOf(input: unknown): readonly WorkId[] | undefined | null {
   const raw = fieldOf(input, 'dependsOn');
-  if (raw === undefined) {
+  if (raw === undefined || raw === null) {
     return undefined;
   }
   if (!Array.isArray(raw)) {

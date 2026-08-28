@@ -439,7 +439,24 @@ function sourceChoiceOf(
 ):
   | { readonly contents: string | undefined; readonly source: string | undefined }
   | { readonly result: ToolResult } {
-  const raw = fieldOf(input, 'contents');
+  /*
+   * **`null` 与不给同义，这一格也一样。**
+   *
+   * 这条判据此前只落在 `append` 与 `path` 两格上，`contents` 仍然把 `null` 判成填坏
+   * ——而三格是同一类入参、同一种端点行为，两处判断不能同时对。
+   *
+   * 不一致的代价是具体的：一个把 schema 里所有属性都补成 `null` 的端点，模型分段写完
+   * 之后那次**收尾调用**（按契约只给 `name`）实际发出去的是
+   * `{ name, contents: null, append: null, path: null }`。另两格现在都放行了，`contents`
+   * 这一格当场拒——而**内容在盘上、根本不在模型手里**，它换任何写法都过不去。
+   * 分段这条路在那类端点上就此永久不通，正是这次改动要救的病。
+   *
+   * 当初把 `null` 判成填坏是怕"我给了内容"被静默读成"这份写完了"。那个担心今天由
+   * `AppendLedger` 兜着：没开过头的收尾会被拒，报的是「本次运行没有用 append 往 X 里
+   * 写过东西」——一句说得清、模型也改得动的话。
+   */
+  const rawContents = fieldOf(input, 'contents');
+  const raw = rawContents === null ? undefined : rawContents;
   if (raw !== undefined && typeof raw !== 'string') {
     return {
       result: toolFailure(

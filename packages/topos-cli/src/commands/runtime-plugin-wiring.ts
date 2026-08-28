@@ -177,8 +177,10 @@ export function pluginWiringOf(
    * 先存在，否则 Linux 的 bwrap 后端对不存在的 `--bind` source 直接 `die()`），
    * 而本函数是同步的、只做拼装。
    *
-   * **不给就是一个根都不开**（`undefined`，不是空表）：`resolveSandboxPolicy` 对
-   * 空数组与不声明的处置不同（"空数组读起来像「声明过、只是空的」"）。
+   * **不给就是一个根都不开**，形状取 `undefined` 而不是空表——理由是与桌面宿主保持
+   * 同一个形状，**不是**因为下游分得开：`resolveSandboxPolicy` 对入参 `undefined` 与
+   * `[]` 产出的策略对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是
+   * 它的**输出**，不是入参）。
    */
   derivedWritableRoots: readonly string[] | undefined,
 ): Partial<AgentConfig> {

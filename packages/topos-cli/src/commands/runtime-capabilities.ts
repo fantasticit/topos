@@ -283,8 +283,11 @@ export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
  * 于是"派生运行能写哪儿"只有这一个答案。
  *
  * **两块都没装就返回 `undefined`**：这个函数会建目录，一次既不派子代理也没有团队的
- * 运行凭空多出两个空目录是解释不了的事；而 `undefined` 与空表在
- * `resolveSandboxPolicy` 那边不是一回事（空表读起来像"声明过、只是空的"）。
+ * 运行凭空多出两个空目录是解释不了的事。
+ *
+ * 给 `undefined` 而不是空表，理由只有一条：**与桌面宿主同一个形状**。不是因为下游
+ * 分得开——`resolveSandboxPolicy` 对入参 `undefined` 与 `[]` 产出的策略对象逐字节相同
+ * （`policy.ts` 里那句"空表与不声明不是一回事"说的是它的**输出**，不是入参）。
  */
 async function derivedWritableRootsOf(
   workspace: WorkspaceContext,

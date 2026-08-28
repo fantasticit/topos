@@ -701,6 +701,39 @@ describe('这条路对模型是通的', () => {
   });
 
   /**
+   * **把 schema 里每一格都补成 `null` 的端点，一样得能用。**
+   *
+   * 这不是假想：`tool-input.ts` 那段自己写着「往一个字段传 `null`，有的端点原样给」。
+   * 逐格分别判"`null` 算不算给了"是不够的——**这道排除闸才是最硬的那一道**：模型调
+   * `{ id, reopen: true }`，端点实际发出去的是那一格加上其余七格 `null`，若把它们都算成
+   * "给了"，回话就是「重开要单独提交：这次同时给了 title / status / detail / …」。
+   * 模型删不掉那七格，而重开是终态项**唯一**的出路——那一项从此再也动不了。
+   */
+  it('端点把其余每一格都补成 null 时，重开照样走得通', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+    await tools.update.execute({ id: 'a', status: 'done' }, NO_CONTEXT);
+
+    const result = await tools.update.execute(
+      {
+        id: 'a',
+        reopen: true,
+        title: null,
+        status: null,
+        detail: null,
+        scope: null,
+        parentId: null,
+        parallelChildren: null,
+        blockReason: null,
+      },
+      NO_CONTEXT,
+    );
+
+    expect(result.ok).toBe(true);
+    expect((await tools.items()).find((one) => one.id === 'a')?.status).toBe('pending');
+  });
+
+  /**
    * **什么都没变的时候要说"什么都没变"。**
    *
    * `tool-input.ts` 那段注释自己讲了「JSON 里往字符串字段传 `null`，有的端点原样给、

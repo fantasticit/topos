@@ -485,6 +485,37 @@ describe('填坏的入参当场拒，不静默换一种语义执行', () => {
     expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/a.txt`)).toBe('正文');
   });
 
+  /**
+   * **把 schema 里每一格都补成 `null` 的端点，收尾那一次必须走得通。**
+   *
+   * 按契约收尾只给 `name`，而这类端点实际发出去的是 `{ name, contents: null,
+   * append: null, path: null }`。三格里任何一格把 `null` 判成"填坏"，这次调用就必然
+   * 失败——而**内容在盘上、根本不在模型手里**，它换任何写法都过不去，分段这条路在
+   * 那类端点上就此永久不通。三格必须同一条判据，这一条守的正是那个整体。
+   */
+  it('端点把三格都补成 null 时，收尾照样交付得出去', async () => {
+    harness = makeHarness('all-null-finalize');
+    await harness.publish.execute(
+      { name: 'prd.md', contents: '前半\n', append: true },
+      harness.ctx,
+    );
+    await harness.publish.execute(
+      { name: 'prd.md', contents: '后半\n', append: true },
+      harness.ctx,
+    );
+
+    const result = await harness.publish.execute(
+      { name: 'prd.md', contents: null, append: null, path: null },
+      harness.ctx,
+    );
+
+    expect(result.ok).toBe(true);
+    const [entry] = await harness.library.search();
+    expect(new TextDecoder().decode(await harness.library.fetch(entry?.artifact.id ?? ''))).toBe(
+      '前半\n后半\n',
+    );
+  });
+
   it('path 是 null 且内容在 contents 里时照常落盘——这是完全合法的一次调用', async () => {
     harness = makeHarness('path-null');
 
