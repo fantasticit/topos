@@ -75,8 +75,14 @@ const READ_ONLY_EXPERT = {
 
 const BASE = {
   bashTool: false,
-  requiredEnforcement: 'full',
   team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM },
+  /*
+   * **它没有缺省值**（`tools/guard.ts` 的 `assertEnforcementRequirement`：接受降级还是
+   * 要求绝对边界是部署方的决定，库不替它选）。团长那份配置里一定有，成员顺着 `...base`
+   * 拿到；这份替身里少了它，`createToolSuite` 会在造 `Bash` 那一步当场抛
+   * `ToolConfigError`，而那与本文件要断的可写根一点关系都没有。
+   */
+  requiredEnforcement: 'full',
 } as unknown as AgentConfig;
 
 /** 组合根交下来的那一份：交付与草稿两个落点，加上这台机器上该开的其余根。 */
@@ -91,7 +97,7 @@ describe('成员的交付落点', () => {
 
     const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {
       extraWritableRoots: roots,
-    } as never);
+    });
     const suite = createToolSuite(fixture.run, config);
 
     // 能产出。
@@ -107,7 +113,7 @@ describe('成员的交付落点', () => {
   it('组合根没给交付落点时，一个额外可写根都没有', async () => {
     fixture = await makeAgentFixture({ attempts: [] });
 
-    const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {} as never);
+    const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {});
     const suite = createToolSuite(fixture.run, config);
 
     expect(suite.policy.extraWritableRoots ?? []).toEqual([]);
@@ -133,7 +139,7 @@ describe('成员的交付落点', () => {
       READ_ONLY_EXPERT,
       {
         extraWritableRoots: roots,
-      } as never,
+      },
     );
     const suite = createToolSuite(fixture.run, config);
 
@@ -160,7 +166,7 @@ describe('成员的交付落点', () => {
 
     const config = memberAgentConfig(BASE, TEAM.members[0] as never, READ_ONLY_EXPERT, {
       extraWritableRoots: roots,
-    } as never);
+    });
     const suite = createToolSuite(fixture.run, config);
 
     expect(suite.policy.extraWritableRoots ?? []).toEqual(expect.arrayContaining([...roots]));

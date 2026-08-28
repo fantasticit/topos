@@ -30,6 +30,7 @@
  * ——读 `dist/` 就意味着改坏 `src/` 而用例照绿（本仓刚在"别名指到 dist"上栽过）。
  */
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -60,6 +61,25 @@ interface ProbeResult {
 
 let probe: ProbeResult;
 
+/**
+ * 反向对照那一半**读的是 `@topos/core` 的构建产物**（裸包名要经本包的 `node_modules`
+ * 解析，落到 `dist/index.js`），因此它有一个前置：那个包得先构建过（README 的
+ * `pnpm -r build`）。
+ *
+ * 不写这一句时，未构建的结果是「`coreValueImportBlockedBy` 里没有那个哨兵词」——
+ * 收到的是一句 `Cannot find module …/dist/index.js`，而断言只说"应该包含
+ * WEBVIEW_HAS_NO_NODE_BUILTIN"。那种红指不出该做什么，实际发生过：整仓并行跑测试时
+ * `topos-desktop` 那条 `prepare-bundle.mjs` 正在构建 core，这条用例先跑了一步。
+ */
+function assertCoreBuilt(distEntry: string): void {
+  if (!existsSync(distEntry)) {
+    throw new Error(
+      `这条用例要读 @topos/core 的构建产物，但 ${distEntry} 不存在。` +
+        '先执行 `pnpm -r build`（README「快速开始」那一节），再跑本用例。',
+    );
+  }
+}
+
 beforeAll(() => {
   const run = spawnSync(
     process.execPath,
@@ -87,6 +107,7 @@ describe('裸包名在取不到 node: 内置模块的环境里', () => {
   });
 
   it('那道墙拦得住传递依赖：值导入 @topos/core 会被它自己的 node:fs 拖炸', () => {
+    assertCoreBuilt(path.join(packageRoot, 'node_modules/@topos/core/dist/index.js'));
     expect(probe.coreValueImportBlockedBy).toContain(probe.sentinels.builtin);
   });
 

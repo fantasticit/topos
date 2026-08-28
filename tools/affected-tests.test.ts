@@ -1,5 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -862,8 +870,14 @@ describe('推送涉及的测试范围', () => {
 
 describe('pre-push 输入', () => {
   test('在临时仓库运行 Git 时不继承当前 hook 的仓库指针', () => {
-    const decoy = mkdtempSync(path.join(tmpdir(), 'topos-git-env-decoy-'));
-    const target = mkdtempSync(path.join(tmpdir(), 'topos-git-env-target-'));
+    /*
+     * **realpath 之后再用**：macOS 上 `os.tmpdir()` 给的是 `/var/folders/...`，而它是
+     * `/private/var/folders/...` 的软链；Git 的 `rev-parse --show-toplevel` 报的是解开
+     * 之后那一个。不在这里解开，下面那条断言比的就是同一个目录的两种写法，红的原因与
+     * 它要守的性质（不继承 hook 的仓库指针）毫无关系。
+     */
+    const decoy = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-git-env-decoy-')));
+    const target = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-git-env-target-')));
     const names = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'] as const;
     const previous = new Map(names.map((name) => [name, process.env[name]]));
     try {

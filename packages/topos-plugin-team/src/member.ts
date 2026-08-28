@@ -237,12 +237,21 @@ const MEMBER_ALWAYS_TOOL_NAMES: readonly string[] = TEAM_TOOL_NAMES;
  *
  * 抽成纯函数是为了它能被真的断言到——留在闭包里，"只读成员在可写的团长运行里仍然只读"
  * 这条性质就只能靠"我传了什么"来间接推断，而那种断言永远不会红。
+ *
+ * 第四个参数**只收 `extraWritableRoots` 这一格**，不收整份 `MemberStarterOptions`。
+ * 它曾经是整份，而里面的 `inheritedTools` 正是「派生运行端着团长那批工具对象」那个
+ * 旧形状的入口；那一刀删掉之后，这里收窄成 `Pick`，于是旧形状要复活就得先改签名，
+ * 藏不住（`test/member-blackboard-identity.test.ts` 的区分力就建在这句上）。
+ *
+ * **收窄只挡住"读"，挡住"传"靠的是唯一那个生产调用点显式取一格**（`createMemberStarter`
+ * 里那一处，理由写在那儿）。两件事都要有：只收窄类型的话，实参仍然是整份，
+ * 那批工具对象已经在函数里了，加回 `Pick` 的联合只需要改一个词。
  */
 export function memberAgentConfig(
   base: AgentConfig,
   member: TeamMember,
   expert: ResolvedExpert,
-  options: Pick<MemberStarterOptions, 'extraWritableRoots'> = {},
+  options: Pick<MemberStarterOptions, 'extraWritableRoots'>,
 ): AgentConfig {
   /*
    * **子代理那三个名字从白名单里剔掉**，与下面删掉子代理配置键是同一条禁令的两半。
@@ -493,7 +502,17 @@ export function createMemberStarter(
       runId: `${parent.runId}-member-${item.id}`,
       signal: ticket.signal,
     });
-    const config = memberAgentConfig(base, member, expert, starterOptions);
+    /*
+     * **只把那一格交下去，不交整份 `starterOptions`。**
+     *
+     * 整份也能通过类型（`Pick` 的形状是它的子集），但那样一来「旧形状要复活得先改签名」
+     * 就只剩半句真：`inheritedTools` 已经顺着实参流进函数里了，只是类型上看不见，
+     * 把它加回 `Pick` 的联合只需要改一个词、零个调用点。显式取一格之后，那批工具对象
+     * **根本没进过这个函数**，要拿到它得先改这里——那才是真的藏不住。
+     */
+    const config = memberAgentConfig(base, member, expert, {
+      extraWritableRoots: starterOptions.extraWritableRoots,
+    });
     const agent = createAgent(run, config);
 
     options.emit(
