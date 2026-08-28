@@ -42,10 +42,14 @@ import {
   type AppThemeConfig,
   type HeroSource,
 } from '@topos/plugin-app-theme';
+import { ensureDerivedWritableRoots } from '@topos/core/deploy';
 import {
   ARTIFACT_CONFIG_KEY,
   artifactPromptFlags,
   artifactToolExtension,
+  draftsDirnameOf,
+  outputDirnameOf,
+  type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
 import {
   CONTEXT_CONFIG_KEY,
@@ -140,6 +144,16 @@ import type { WorkRuntime } from './work-executors.js';
  * 告诉他"是被预算掐断的"。真正的刹车是失败预算与用户按下的中止。
  */
 export const DEFAULT_TURN_BUDGET = 3000;
+
+/**
+ * **这台宿主给产物那一块的配置，只此一份。**
+ *
+ * 空配置即取插件自己的缺省（`out/` / `drafts/`、缺省保留策略）——宿主不替它决定。
+ * 提成常量是因为它有**两个读者**：`[ARTIFACT_CONFIG_KEY]` 那一格，以及
+ * {@link ensureDerivedWritableRoots}（要按同一份配置算出派生运行能写哪儿）。各写一个字面量
+ * 的那天，两处会对"交付目录叫什么"给出不同答案，而不一致没有任何一处会报错。
+ */
+const HOST_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
 
 /**
  * 窗口不知道时的**保守假定值**（token）。
@@ -343,6 +357,13 @@ interface WiringFacts {
    */
   readonly experts: ExpertSource;
   /**
+   * **这次交给派生运行（团队成员 / 子代理）的全部额外可写根**，绝对路径，且目录已经建好。
+   *
+   * 装配时算一次、两处共用（见 {@link ensureDerivedWritableRoots}）：各算各的那天，
+   * 成员与子代理会拿到不同的落点，而不一致没有任何一处会报错。
+   */
+  readonly derivedWritableRoots: readonly string[] | undefined;
+  /**
    * 这一次装配面对的那批**技能**：常规三层，加上**被召唤的那一位**自带的那些
    * （`topos-expert-market` 第 5 步）。
    *
@@ -445,8 +466,36 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 一遍，同一轮装配里会出现两份可能不一致的答案，而不一致没有任何一处会报错。
    */
   const images = await imagePortsOf(input, enabled);
+  /*
+   * **同一次装配算一次**，子代理与团队成员共用这一份：各算各的那天，两种派生运行会拿到
+   * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
+   * 里引用不到自己的字段，而 `teamRuntimeOf` 就在那个字面量里。
+   *
+   * **没人要派出去就不算**：这个函数会建目录，而一次既不派成员也不派子代理的运行凭空
+   * 多出 `out/` 与 `drafts/` 两个空目录，是一件对着用户的工作区说不清的事。
+   *
+   * **判据贴着两个消费者，而不是按能力开关判**：子代理那格键在 `enabled.has('subagent')`
+   * 上，团队那格要求「这次召唤的就是一支团队」（`teamRuntimeOf` 第一行）。按
+   * `enabled.has('team')` 判的话，"团队这块开着、这次根本没召唤团队"的运行仍然会白建
+   * 两个目录，而那正是这一条要避免的事。
+   *
+   * **它仍然不是逐字相等**，如实记着：团队那格真正的门槛还多两道（能力块装着、且团章
+   * 真的读得出来）。第一道由上面的 `assertSummonCapable` 提前抛掉、够不到；第二道漏下来
+   * 的后果只是"召唤了一支读不出团章的团"时白建两个空目录。够不着的那道与只多两个空
+   * 目录的那道，都不值得把这一行写成三段判断。
+   *
+   * **不给就是 `undefined` 而不是空表**，理由只有一条：**与命令行那侧同一个形状**。
+   * 不是因为下游分得开——`resolveSandboxPolicy` 对入参 `undefined` 与 `[]` 产出的策略
+   * 对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是它的**输出**，
+   * 不是入参）。同一件事在两个组合根上写成两种形状，才是下一次分叉的入口。
+   */
+  const derivesRuns = enabled.has('subagent') || summon.ref?.kind === 'team';
+  const derivedWritableRoots = derivesRuns
+    ? await derivedWritableRootsOf(input.host.process.homedir, input.workspace.scope.root)
+    : undefined;
   return {
     experts,
+    derivedWritableRoots,
     expertDefinitions: expertDefinitionsOf(packages),
     ...(summon.persona === undefined ? {} : { persona: summon.persona }),
     /*
@@ -476,7 +525,9 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
      * **召唤了一位专家时这里必然是 `undefined`**，而那不是一次判断：那个会话字段
      * 只有一个位置（`session-team.ts`），`teamRefOf` 拿不到团队引用就没有团队。
      */
-    team: enabled.has('team') ? await teamRuntimeOf(input, summon, experts) : undefined,
+    team: enabled.has('team')
+      ? await teamRuntimeOf(input, summon, experts, derivedWritableRoots)
+      : undefined,
     teamAdmin: enabled.has('team'),
     /*
      * 两块图像能力的凭据与端点来自**用户在「插件」页上为各自指派的那个模型档案**
@@ -657,6 +708,12 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
             // 而父代理拿回的会是一份没做完却看着像结论的东西。
             maxTurns: DEFAULT_TURN_BUDGET,
+            /*
+             * **只读的子代理也要交得出产出**，与团队成员那一侧同一条裁决
+             * （整段理由在 `ChildSessionStarterOptions.extraWritableRoots` 上）。
+             * 目录名与下面 `teamRuntimeOf` 那一份**同源**，理由见那里。
+             */
+            extraWritableRoots: facts.derivedWritableRoots,
           },
         }
       : {}),
@@ -693,8 +750,13 @@ function extensionsOf(input: WiringInput, facts: WiringFacts): Record<string, un
      * 桌面客户端的产出卡片、资料库面板与 `library.*` 那几条 RPC 全都建立在它上面，
      * 关掉它等于把这个宿主的一半界面变成空的。空配置即取插件自己的缺省（`out/`、
      * 缺省保留策略）——宿主不替它决定。
+     *
+     * **交的是那个共享常量而不是一个就地写的 `{}`**：`ensureDerivedWritableRoots` 要按同一份
+     * 配置算出"派生运行能写哪儿"。各写一个字面量的那天，宿主给这里配了别的 `outputDir`，
+     * 而那边仍按缺省算——派出去的成员拿着一件必然回 `path-outside-workspace` 的交付工具，
+     * 同时一个谁也不用的目录被开成可写根。
      */
-    [ARTIFACT_CONFIG_KEY]: {},
+    [ARTIFACT_CONFIG_KEY]: HOST_ARTIFACT_CONFIG,
     /*
      * **技能无条件装上**，与它从前在 `DEFAULT_TOOL_NAMES` 里当第一项逐字同义。
      * 桌面客户端的「安装技能」界面、`skill.*` 那几条 RPC 与模型手里的 `Skill`
@@ -1007,6 +1069,8 @@ async function teamRuntimeOf(
    * 否则一个成员写着插件带来的专家名时会被判成"没有这个专家"，而它明明在。
    */
   experts: ExpertSource,
+  /** 这次交给成员的全部额外可写根，由装配点算好（见 `ensureDerivedWritableRoots`）。 */
+  derivedWritableRoots: readonly string[] | undefined,
 ): Promise<TeamRuntimeConfig | undefined> {
   if (summon.ref?.kind !== 'team') {
     return undefined;
@@ -1049,5 +1113,50 @@ async function teamRuntimeOf(
     experts,
     // 在飞成员名册的**池子**：成员的中止信号由它给，不由本次运行给。
     members: host.members,
+    /*
+     * **只读的成员也要交得出产出**（整段理由在 `MemberStarterOptions.extraWritableRoots` 上）。
+     * 与子代理那一侧共用 `facts.derivedWritableRoots`——**同一次装配算一次**，各算各的
+     * 那天两种派生运行会拿到不同的落点，而不一致没有任何一处会报错。
+     */
+    extraWritableRoots: derivedWritableRoots,
   };
+}
+
+/**
+ * **这次交给派生运行（成员 / 子代理）的全部额外可写根。**
+ *
+ * 本函数只做一件事：**把这台宿主的事实（主目录、平台、交付目录叫什么）交给共用的那份
+ * 实现**（`@topos/core/deploy` 的 `ensureDerivedWritableRoots`，两部分的完整推导写在
+ * 那里）。算法在 core 而不在这儿，是因为命令行那个组合根要的是同一个答案——各写一遍
+ * 的分叉形态是"命令行里交得出产出、客户端里交不出"，而两边的代码都看不出哪儿错了。
+ *
+ * ## 这一份**只有派生运行拿得到**，而它比只读宽
+ *
+ * 算出来的那一份里含**这台机器的缺省可写根**，非 Windows 上就是整个 `$HOME`；而
+ * `extraWritableRoots` 同时是 `Bash` 的可写根——也就是说一个**只读**的成员，它的 `rm`
+ * 够得着主目录（`.topos` 那几个落点由 `createToolSuite` 无条件挖成禁区，仍然拦得住）。
+ * 这不是这次放宽引入的（从前成员顺着 `...base` 拿到的是同一个 `$HOME`，而且是团长
+ * 那一份、可能更宽），但**它也没有被这次改动堵掉**，只是从"继承"换成了"显式重算"。
+ *
+ * 收掉它的代价是"只读的成员连 `npm install` 都跑不了"（`defaultWritableRootsFor` 上
+ * 记着那个故障）；收掉它的收益要靠一条本仓还没有的机制（按模式分档给不同的额外根）。
+ * **这条账留在这里，不让它只活在评审记录里。**
+ *
+ * ## 不给的时候一个都不算
+ *
+ * 只在真的要派人出去时调（团队或子代理装上了）：它有副作用（建目录），而一次既没有
+ * 团队也没有子代理的运行凭空多出两个空目录，是一件解释不了的事。
+ */
+async function derivedWritableRootsOf(
+  homedir: string,
+  workspaceRoot: string,
+): Promise<readonly string[]> {
+  return ensureDerivedWritableRoots({
+    workspaceRoot,
+    homedir,
+    platform: process.platform,
+    // 目录名从产物那一块自己来，**不抄一份缺省常量**：宿主哪天配了别的 `outputDir`，
+    // 抄的那份会与工具真正落盘的地方对不上。
+    landingDirnames: [outputDirnameOf(HOST_ARTIFACT_CONFIG), draftsDirnameOf(HOST_ARTIFACT_CONFIG)],
+  });
 }

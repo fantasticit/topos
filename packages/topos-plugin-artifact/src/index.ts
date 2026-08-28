@@ -149,6 +149,7 @@ export {
   artifactPromptDir,
   artifactPromptFlags,
   artifactToolExtension,
+  draftsDirnameOf,
   outputDirnameOf,
   type ArtifactHostConfig,
   type ArtifactRuntimeConfig,

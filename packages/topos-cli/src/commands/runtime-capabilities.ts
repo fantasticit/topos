@@ -29,19 +29,22 @@ import type {
 import {
   buildAgentProcessEnv,
   commandCapabilityOf,
+  ensureDerivedWritableRoots,
   resolveAgentShell,
   type CommandBlocker,
 } from '@topos/core/deploy';
+import { draftsDirnameOf, outputDirnameOf } from '@topos/plugin-artifact';
+import type { TeamRuntimeConfig } from '@topos/plugin-team';
 import { WINDOWS_CONFINE_ENV } from '@topos/core/protocol';
 
 import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 import { createSkillInstallTool, workspaceSkillSource } from '@topos/plugin-skill';
 
-import { ENV_KEYS, capabilityEnabled } from './config.js';
+import { ENV_KEYS, capabilityEnabled, type EnvTable } from './config.js';
 import { expertSuiteOf, teamSuiteOf } from './expert-team.js';
 import { DEFAULT_TURN_BUDGET, type TurnRunOptions } from './runtime-options.js';
-import { pluginWiringOf, type ImagePorts } from './runtime-plugin-wiring.js';
+import { CLI_ARTIFACT_CONFIG, pluginWiringOf, type ImagePorts } from './runtime-plugin-wiring.js';
 
 /**
  * 本进程的运行时实例标识。
@@ -199,6 +202,14 @@ export async function capabilitiesOf(
        * 提示词"，是 `UNKNOWN_FLAG` 把整份系统提示词打死。
        */
       options.pluginPromptFlags ?? {},
+      /*
+       * **派生运行（子代理 / 团队成员）的额外可写根。**
+       *
+       * 在这里算而不在 `pluginWiringOf` 里：那个函数是同步的纯拼装，而算这一份要
+       * 读盘（两个落点必须先建出来，否则 Linux 的 bwrap 后端对不存在的 `--bind`
+       * source 直接 `die()`，那一轮的每条命令都起不来）。
+       */
+      await derivedWritableRootsOf(workspace, env, team),
     ),
     /*
      * **壳由宿主解析**（`topos-windows-runnable` D-W1）。
@@ -255,6 +266,46 @@ function sandboxUsableFor(run: RunContext, options: TurnRunOptions): boolean {
  * 一切照旧。
  */
 export const COMMAND_STILL_AVAILABLE = '读写文件与检索不受影响。';
+
+/**
+ * **这次交给派生运行（子代理 / 团队成员）的全部额外可写根**，绝对路径，且目录已建好。
+ *
+ * 两部分，缺一不可，**与桌面宿主的 `ensureDerivedWritableRoots` 逐条同构**：
+ *
+ *  1. **交付与草稿两个落点**——只读的那些也要交得出产出。算法在
+ *     `@topos/plugin-artifact` 的 `ensureArtifactLandingRoots`，两个组合根共用一份。
+ *  2. **这台机器上父运行本来就开着的那些**（非 Windows 上是 `$HOME`）。少了它，一个
+ *     `workspace-write` 的子代理跑 `npm install` 会当场 `EPERM`（`~/.npm` 写不了），
+ *     正是 `defaultWritableRootsFor` 上记着的那个故障。
+ *
+ * **不靠继承拿第 2 部分**：`childAgentConfig` 把 `extraWritableRoots` 整个换掉、
+ * 不继承父代理那一份（那一份是为"用户直接在对话的那个 agent"开的）。这里显式重算，
+ * 于是"派生运行能写哪儿"只有这一个答案。
+ *
+ * **两块都没装就返回 `undefined`**：这个函数会建目录，一次既不派子代理也没有团队的
+ * 运行凭空多出两个空目录是解释不了的事。
+ *
+ * 给 `undefined` 而不是空表，理由只有一条：**与桌面宿主同一个形状**。不是因为下游
+ * 分得开——`resolveSandboxPolicy` 对入参 `undefined` 与 `[]` 产出的策略对象逐字节相同
+ * （`policy.ts` 里那句"空表与不声明不是一回事"说的是它的**输出**，不是入参）。
+ */
+async function derivedWritableRootsOf(
+  workspace: WorkspaceContext,
+  env: EnvTable,
+  team: TeamRuntimeConfig | undefined,
+): Promise<readonly string[] | undefined> {
+  if (!capabilityEnabled(env, ENV_KEYS.subagent) && team === undefined) {
+    return undefined;
+  }
+  return ensureDerivedWritableRoots({
+    workspaceRoot: workspace.scope.root,
+    homedir: workspace.process.homedir,
+    platform: process.platform,
+    // 目录名从产物那一块自己来，**不抄一份缺省常量**：宿主哪天配了别的 `outputDir`，
+    // 抄的那份会与工具真正落盘的地方对不上。桌面宿主那边是同一份写法。
+    landingDirnames: [outputDirnameOf(CLI_ARTIFACT_CONFIG), draftsDirnameOf(CLI_ARTIFACT_CONFIG)],
+  });
+}
 
 /**
  * 命令能力不可用时，命令行这一侧该说的话。**与桌面那句不同**，见调用点。

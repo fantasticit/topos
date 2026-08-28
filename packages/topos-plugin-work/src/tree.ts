@@ -30,6 +30,7 @@
  *     漏跑不会有任何地方报错，而盘上会留下一个终态项带着一群活后代的状态。
  */
 import { dependentScopeProblem, dependsProblem, widerThan } from './depends.js';
+import { nextParentIdOf, parentProblem, relocationProblem } from './relocate.js';
 import {
   APPROVAL_REQUIRED_CODE,
   REQUIRED_PENDING_CODE,
@@ -176,22 +177,6 @@ function itemProblem(entry: WorkItem): string | undefined {
  */
 export { APPROVAL_REQUIRED_CODE, REQUIRED_PENDING_CODE, entryProblem };
 
-// ── 环 ────────────────────────────────────────────────────────────────────
-
-/** 从某一项沿 `parentId` 上溯，重复访问即成环。集合自身带环时也在这里被拦下，不会死循环。 */
-function hasCycle(index: Index, startId: WorkId): boolean {
-  const seen = new Set<WorkId>([startId]);
-  let cursor = index.get(startId)?.parentId;
-  while (cursor !== undefined) {
-    if (seen.has(cursor)) {
-      return true;
-    }
-    seen.add(cursor);
-    cursor = index.get(cursor)?.parentId;
-  }
-  return false;
-}
-
 // ── 状态机 ────────────────────────────────────────────────────────────────
 
 /**
@@ -246,15 +231,35 @@ function nextReason(
 
 // ── 操作 ──────────────────────────────────────────────────────────────────
 
-/** 落一次改动。内容没变就如实报"没变"，不谎报一次变更去骗下游做同步。 */
+/**
+ * 落一次改动。内容没变就如实报"没变"，不谎报一次变更去骗下游做同步。
+ *
+ * ## 换了层就排到末尾
+ *
+ * 「必经」判的是**同层中排在它前面的兄弟**，而"前面"就是数组顺序（`gates.ts` 的
+ * `requiredBlocker`：树序即落盘顺序，流程模板的步骤顺序原样落成这个顺序）。原地替换
+ * 会保留旧位置，于是一个**建得早**的项挪进新层之后插在那一层的必经项前面——同一层里
+ * 两个项对同一条必经约束给出相反答案，差别只是谁先被创建（独立评审的探针跑出来的）。
+ *
+ * 挪到末尾是唯一说得通的位置：**它是刚加入这一层的，本来就该排在既有的那些后面。**
+ * 不换层的更新一律原地替换——那时位置本来就没有理由变。
+ *
+ * **这条只落在本函数这一条提交路上。** 进入终态那一路（有活后代时）走的是
+ * `commitTerminal` → `cascadeCancel`，不经过这里，于是「挪层 + 置为完成、且有未了结子项」
+ * 这一种组合下，那一项在新层里保留旧位置。影响小（它已经是终态、不再被必经判据问到），
+ * 但这条不变量目前是**一个半实现**——独立评审指出的，写下来免得下一个人以为它是全的。
+ */
 function commit(items: readonly WorkItem[], previous: WorkItem, next: WorkItem): WorkApplyResult {
   if (isSame(previous, next)) {
     return accept([...items], []);
   }
-  return accept(
-    items.map((entry) => (entry.id === next.id ? next : entry)),
-    [next.id],
-  );
+  if (previous.parentId === next.parentId) {
+    return accept(
+      items.map((entry) => (entry.id === next.id ? next : entry)),
+      [next.id],
+    );
+  }
+  return accept([...items.filter((entry) => entry.id !== next.id), next], [next.id]);
 }
 
 /** 建项这一刻要过的闸门。新项还没有后代，因此终态那一侧无事可判。 */
@@ -273,34 +278,9 @@ function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem):
   if (index.has(entry.id)) {
     return reject('duplicate-id', `工作项 ${entry.id} 已存在`);
   }
-  if (entry.parentId !== undefined) {
-    // 自挂自身先按成环报：报"父项不存在"会把调用方引去建一个叫同一个名字的父项，
-    // 而那个父项就是它自己。
-    if (entry.parentId === entry.id) {
-      return reject('cycle', `工作项 ${entry.id} 不能挂在自己下面`);
-    }
-    const parent = index.get(entry.parentId);
-    if (parent === undefined) {
-      return reject('parent-missing', `父项 ${entry.parentId} 不存在`);
-    }
-    if (widerThan(entry.scope, parent.scope)) {
-      return reject(
-        'scope-mismatch',
-        `子项 ${entry.id} 的作用域 ${entry.scope} 比父项 ${parent.id} 的 ${parent.scope} 更宽`,
-      );
-    }
-    // 「终态项不得有非终态后代」的第二个入口。写成不变量而不是一条级联规则，
-    // 三个入口才守得住同一件事——只堵"父项进终态"那一个口子的话，绕过去只需要换个顺序：
-    // 先把父项 done，再在它下面建一个待办。
-    const terminalParent = parentTerminalProblem(parent, entry, '创建子项');
-    if (terminalParent !== undefined) {
-      return terminalParent;
-    }
-    const next = new Map(index);
-    next.set(entry.id, entry);
-    if (hasCycle(next, entry.id)) {
-      return reject('cycle', `把 ${entry.id} 挂在 ${entry.parentId} 下会形成环`);
-    }
+  const parented = parentProblem(index, entry, '创建子项');
+  if (parented !== undefined) {
+    return parented;
   }
   // 依赖是**第二张图**，上面那一整段一行都盖不到它：`hasCycle` 沿的是 `parentId`，
   // 而 `widerThan` 上面比的是父项。三条形状（成环 / 跨作用域方向 / 悬空）在 `depends.ts`。
@@ -322,6 +302,18 @@ function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem):
 /** 更新操作里那几个"给了才改"的字段。给 `undefined` 表示不动，不是"改成空"。 */
 function patchOf(op: Extract<WorkOperation, { kind: 'update' }>): Partial<WorkItem> {
   const draft: Record<string, unknown> = {};
+  /*
+   * **`parentId` 是三态的**（见 `types.ts` 上那段）：不给 = 不动，`null` = 挪回根层，
+   * 给标识 = 挪到它下面。这里把 `null` 落成 `undefined` 才是"没有父项"在 `WorkItem`
+   * 上的表示——而键**必须写进 draft**：随后的 `{ ...current, ...draft }` 靠键在不在
+   * 决定盖不盖，键不在的话清空就成了空操作。
+   */
+  if (op.parentId !== undefined) {
+    draft.parentId = op.parentId === null ? undefined : op.parentId;
+  }
+  if (op.parallelChildren !== undefined) {
+    draft.parallelChildren = op.parallelChildren;
+  }
   if (op.title !== undefined) {
     draft.title = op.title;
   }
@@ -376,9 +368,27 @@ function applyUpdate(
   if ('problem' in outcome) {
     return reject('invalid-input', outcome.problem);
   }
+  const relocated = relocationProblem(index, current, op, status);
+  if (relocated !== undefined) {
+    return relocated;
+  }
+  /*
+   * **下面两道闸吃的是「新层级 + 旧状态」那一份**，不是 `current`，也不是全新的那一份。
+   *
+   * 独立评审实测出来的洞：它们此前吃 `current`，而 `current.parentId` 是**旧的**。于是
+   * 一次 `{ parentId, status }` 的组合调用里，同层名额与必经判的都是它**正要离开的那一层**
+   * ——两个方向都错：挪进一个有人在跑的层会放行（落地即同层两个 `in_progress`），
+   * 而从一个忙着的层挪进空层反被拒，理由还指名一个与新层无关的兄弟。
+   *
+   * 状态**仍取旧值**，这一条不能顺手改：`entryProblem` 的审批那一格问的是"它是不是刚从
+   * 一条已登记的审批上被放行"，只有旧状态答得出（`gates.ts` 那段写着）。
+   * 与上面 `relocationProblem` 要的那一份刚好相反——那道闸判的是落地之后的样子，
+   * 所以要新状态。**两份事实各有各的对，合成一份必然有一边是错的。**
+   */
+  const atNextLayer: WorkItem = { ...current, parentId: nextParentIdOf(current, op) };
   // 已经在进行中的项不与自己相撞，也不被反复要求审批：这一步不是一次"进入"。
   if (status === 'in_progress' && current.status !== 'in_progress') {
-    const problem = entryProblem(index, current);
+    const problem = entryProblem(index, atNextLayer);
     if (problem !== undefined) {
       return problem;
     }
@@ -388,7 +398,7 @@ function applyUpdate(
   // 给一个 legacy 的 `done` 项改个标题都会被后代挡下——而那次更新救不回任何东西。
   const entering = isTerminal(status) && !isTerminal(current.status);
   if (entering && status === 'done') {
-    const problem = settleProblem(index, current);
+    const problem = settleProblem(index, atNextLayer);
     if (problem !== undefined) {
       return problem;
     }

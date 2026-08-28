@@ -21,6 +21,7 @@ import {
   ARTIFACT_CONFIG_KEY,
   artifactPromptFlags,
   artifactToolExtension,
+  type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
 import {
   CONTEXT_CONFIG_KEY,
@@ -76,6 +77,18 @@ import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
 import type { ExpertSuite } from './expert-team.js';
+
+/**
+ * **这台宿主给产物那一块的配置，只此一份。**
+ *
+ * 空配置即取插件自己的缺省（`out/` / `drafts/`、缺省保留策略）——宿主不替它决定。
+ * 提成常量是因为它有**两个读者**：下面 `[ARTIFACT_CONFIG_KEY]` 那一格，以及
+ * `runtime-capabilities.ts` 里算"派生运行能写哪儿"的那一步（要按同一份配置算落点）。
+ * 各写一个字面量的那天，两处会对"交付目录叫什么"给出不同答案，而不一致没有任何一处
+ * 会报错——派出去的子代理拿着一件必然回 `path-outside-workspace` 的交付工具，
+ * 同时一个谁也不用的目录被开成可写根。桌面宿主那边是同一个常量、同一个理由。
+ */
+export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
 
 /** 图像那两块各自的外发。哪一块没被指派模型档案，哪一块就是 `undefined`、整块不装。 */
 export interface ImagePorts {
@@ -157,6 +170,19 @@ export function pluginWiringOf(
    * 余地；这里只负责并进去。
    */
   pluginPromptFlags: Readonly<Record<string, boolean>>,
+  /**
+   * **派生运行（子代理 / 团队成员）的额外可写根**，绝对路径，且目录已经建好。
+   *
+   * 由调用方算好递进来，理由与上面几栏一字不差：算它要读盘（交付与草稿两个目录必须
+   * 先存在，否则 Linux 的 bwrap 后端对不存在的 `--bind` source 直接 `die()`），
+   * 而本函数是同步的、只做拼装。
+   *
+   * **不给就是一个根都不开**，形状取 `undefined` 而不是空表——理由是与桌面宿主保持
+   * 同一个形状，**不是**因为下游分得开：`resolveSandboxPolicy` 对入参 `undefined` 与
+   * `[]` 产出的策略对象逐字节相同（`policy.ts` 里那句"空表与不声明不是一回事"说的是
+   * 它的**输出**，不是入参）。
+   */
+  derivedWritableRoots: readonly string[] | undefined,
 ): Partial<AgentConfig> {
   const workflow = capabilityEnabled(env, ENV_KEYS.workflow);
   const subagent = capabilityEnabled(env, ENV_KEYS.subagent);
@@ -211,10 +237,31 @@ export function pluginWiringOf(
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
             // 而父代理拿回的会是一份没做完却看着像结论的东西。
             maxTurns,
+            /*
+             * **派生运行的额外可写根，由调用方算好递进来。**
+             *
+             * `childAgentConfig` 把这一格**整个换掉、不继承父代理那一份**，于是漏了
+             * 这一行的后果有两个方向，两个都不响：一个 `workspace-write` 的子代理
+             * 跑 `npm install` 会当场 `EPERM`（`~/.npm` 不在它的可写根里了，正是
+             * `defaultWritableRootsFor` 上记着的那个故障），而一个只读的子代理
+             * 手里那两件交付工具调用了必然失败。
+             *
+             * **与桌面宿主同一份算法**（`ensureArtifactLandingRoots` + 同一个
+             * `defaultWritableRootsFor`）：两个组合根在这件事上分家的现象是
+             * "命令行里交得出、客户端里交不出"，而两边的代码都看不出哪儿错了。
+             */
+            extraWritableRoots: derivedWritableRoots,
           },
         }
       : {}),
-    ...(team === undefined ? {} : { [TEAM_CONFIG_KEY]: team }),
+    /*
+     * 成员那一侧同一份（理由见上面子代理那一格）。这个宿主今天没有工作项执行体、
+     * 因而不真的起成员，但配置该是对的那一份——等哪天接上执行体，缺的那一格
+     * 不会有任何一处提醒。
+     */
+    ...(team === undefined
+      ? {}
+      : { [TEAM_CONFIG_KEY]: { ...team, extraWritableRoots: derivedWritableRoots } }),
     [MEMORY_CONFIG_KEY]: {},
     /*
      * **交付面无条件装上**，与从前那个"缺省为真"的 `artifactTools` 逐字同义：
@@ -222,7 +269,7 @@ export function pluginWiringOf(
      * （不像 `ask_user` 要应答通道）。这里给的是一份空配置——约定输出目录、
      * 保留策略都取插件自己的缺省，宿主不替它决定。
      */
-    [ARTIFACT_CONFIG_KEY]: {},
+    [ARTIFACT_CONFIG_KEY]: CLI_ARTIFACT_CONFIG,
     /*
      * **技能无条件装上**，与它从前在 `DEFAULT_TOOL_NAMES` 里当第一项逐字同义
      * （"顺序即呈现顺序：技能在前，它决定怎么干"）。这里给的是一份空配置——

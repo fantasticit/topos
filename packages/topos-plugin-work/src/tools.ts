@@ -15,18 +15,17 @@
  * 这件事本来就落在它头上；由工具生成反而多一步"你刚建的那项叫什么"的往返。
  */
 import type {
-  BlockReason,
   WaivableConstraint,
   WorkApplyResult,
   WorkOperation,
   WorkAssignee,
-  WorkId,
   WorkItem,
   WorkScope,
   WorkStatus,
   WorkStore,
 } from './types.js';
 import { WAIVABLE_CONSTRAINTS, WORK_SCOPES, WORK_STATUSES } from './types.js';
+import { dependsOnOf, enumField, updatePatchOf } from './tool-input.js';
 
 import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import { fieldOf, stringField, toolFailure } from '@topos/core/extension';
@@ -214,6 +213,21 @@ const UPDATE_SCHEMA: ToolInputSchema = {
     },
     detail: { description: '补充说明。', type: 'string' },
     id: { description: '要改的工作项标识。', type: 'string' },
+    parallelChildren: {
+      description:
+        '本项**的子项**可以同时进行。标在父项上，不是标在要并行的那些项上。' +
+        '根层没有父项，因此根层的项恒为串行——要让几项并行，先建一个父项、' +
+        '把它们用 parentId 挪进去，再在父项上标这一格。' +
+        '关掉它的时候，那一层不能还有两项以上在进行中。',
+      type: 'boolean',
+    },
+    parentId: {
+      description:
+        '把这一项挪到哪个父项下面。给空字符串表示挪回根层；不给这一格表示这次不动层级。' +
+        '挪动要过的闸门与建项时同一批：不能成环、父项要存在、作用域不能比父项宽、' +
+        '不能挪进一个已经终结的父项。',
+      type: 'string',
+    },
     reopen: { description: '把一个已终结的项重新打开（回到待办）。', type: 'boolean' },
     scope: { description: '改作用域：session 或 workspace。标识与历史不变。', type: 'string' },
     status: {
@@ -276,69 +290,6 @@ const QUERY_SCHEMA: ToolInputSchema = {
   },
   type: 'object',
 };
-
-function enumField<T extends string>(
-  input: unknown,
-  key: string,
-  allowed: readonly T[],
-): T | undefined | null {
-  const raw = stringField(input, key);
-  if (raw === undefined) {
-    return undefined;
-  }
-  return (allowed as readonly string[]).includes(raw) ? (raw as T) : null;
-}
-
-/**
- * 受阻原因的入参形态是 `kind:标识`。
- *
- * 扁成一个字符串而不是嵌套对象：工具入参的模式只声明到字段这一层，嵌套对象在多数端点上
- * 会被模型填成各种形状。**但落进存储的仍然是结构化数据**——扁平的只是这一次传参，
- * 自动恢复要用的那个标识一个字都没丢。
- */
-function parseBlockReason(raw: string): BlockReason | undefined {
-  const separator = raw.indexOf(':');
-  const kind = separator === -1 ? raw : raw.slice(0, separator);
-  const ref = separator === -1 ? '' : raw.slice(separator + 1).trim();
-  if (ref === '') {
-    return undefined;
-  }
-  switch (kind) {
-    case 'awaiting-user':
-      return { kind, requestId: ref };
-    case 'awaiting-dependency':
-      return { kind, workId: ref };
-    case 'awaiting-approval':
-      return { kind, approvalId: ref };
-    case 'awaiting-quota':
-      return { kind, resource: ref };
-    default:
-      return undefined;
-  }
-}
-
-/**
- * 前置标识表。`undefined` = 没有声明，`null` = 这次入参写坏了。
- *
- * **写坏了就当场拒，绝不做静默过滤**：把非字符串或空串悄悄剔掉，得到的是一条
- * 模型以为在等、实际谁都不等的项——它会被立刻派出去做一件输入还不存在的活，
- * 而从工具到存储没有任何一处会报错。空表与不写是同一件事（`depends.ts` 对空表也是
- * 一条都不判），因此不落一个空数组上去。
- */
-function dependsOnOf(input: unknown): readonly WorkId[] | undefined | null {
-  const raw = fieldOf(input, 'dependsOn');
-  if (raw === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(raw)) {
-    return null;
-  }
-  const ids = raw.filter((one): one is string => typeof one === 'string' && one.trim() !== '');
-  if (ids.length !== raw.length) {
-    return null;
-  }
-  return ids.length === 0 ? undefined : ids;
-}
 
 /** 解析结果：成功即执行者信封，失败即一段**模型据此就能改对**的正文。 */
 type AssigneeOutcome =
@@ -502,6 +453,10 @@ function createTool(options: WorkToolsOptions): Tool {
        * **只认 `true`**：`parallelChildren` 在契约上是"这一层放开了没有"，而
        * `false` 与不写在判定里是同一件事（`work/gates.ts` 认的是 `=== true`）。
        * 把 `false` 也落盘只会让树上多一个看着像决定、实际什么都不改的字段。
+       *
+       * **这一条只管建项。** 更新那条路（`tool-input.ts` 的 `updatePatchOf`）**会**落
+       * `false`，而且必须落：那里的 `false` 要覆盖掉一个既有的 `true`，不落等于"这次
+       * 不改"。新项没有"既有的值"可覆盖，两条路因此语义不同、写法也不同。
        */
       const parallelChildren = fieldOf(input, 'parallelChildren') === true;
       const dependsOn = dependsOnOf(input);
@@ -540,6 +495,75 @@ function createTool(options: WorkToolsOptions): Tool {
   };
 }
 
+/**
+ * `reopen` 那一格：`false` / 没给 = 不重开，`true` = 重开，**`null` = 这次填坏了**。
+ *
+ * 与 `@topos/plugin-artifact` 的 `appendFlagOf` 同一条判据、同一个理由：这一格的两种
+ * 取值代价不对称。把"要重开"误读成"不重开"，那次调用会**静默走完普通更新那条路**
+ * ——而终态项出去的唯一通路就是重开，于是模型收到的是一句与它的意图无关的拒绝
+ * （或者更糟：作用域那条路照做了、重开没做，回话只字不提）。
+ *
+ * `null` 与不给同义（端点把没填的字段填成 `null`，见 `tool-input.ts` 那段）；
+ * 真正拦的是 `'true'` / `1` / `'yes'` 这种**看着像真的填坏值**。
+ */
+function reopenFlagOf(input: unknown): boolean | null {
+  const raw = fieldOf(input, 'reopen');
+  if (raw === undefined || raw === null) {
+    return false;
+  }
+  return typeof raw === 'boolean' ? raw : null;
+}
+
+/**
+ * 一条独立路径（改作用域 / 重开）之外的**其余格子**。
+ *
+ * 派生自入参表本身，不手抄一份：`UPDATE_SCHEMA` 加一格而这里漏掉的话，那一格会在
+ * 那两条路上被静默丢掉——而那正是这张表要防的事。
+ *
+ * ## 排除集必须**按路径各算一份**，不能共用一张
+ *
+ * 共用一张的话，那张表只能把 `scope` 与 `reopen` **都**排掉（两条路各要豁免自己
+ * 那一格），于是 `reopen` 那条路看不见 `scope`：一次 `{ reopen: true, scope:
+ * 'workspace' }` 只重开、作用域一个字没改，回话还说「已重新打开」——**同一个病最后
+ * 一个活着的入口**，而它恰是"重开一项并顺手提成跨会话"这种最自然的写法。
+ *
+ * 反方向（`{ scope, reopen }`）撞不上：`reopen` 排在前面，先被它那条拦下。
+ *
+ * ## `scope` 那条路为什么连 `reopen` 一起豁免
+ *
+ * 走到那条路时 `reopen` 只可能是 `false` 或没给——**一个什么都不改变的值**。为它报一句
+ * "你还给了 reopen"是纯粹的误报：调用方读完不知道该删掉什么才对。
+ *
+ * **这句话成立的前提是上面那道非布尔当场拒**（`reopenFlagOf`）。少了它，`reopen: 'true'`
+ * 这种弱端点最常见的填法会穿过 `=== true` 那道门、落到这条路上、再被这里豁免掉——
+ * 作用域改了、项没重开、回话只字不提。这段说明此前正是这么说过头的：写着"只可能是假值"，
+ * 而一个真值字符串明明穿得过去。
+ *
+ * @param own 这条路上**不算"其余"**的那几格。
+ */
+function otherUpdateFields(own: readonly string[]): readonly string[] {
+  const mine = new Set([...own, 'id']);
+  return Object.keys(UPDATE_SCHEMA.properties).filter((key) => !mine.has(key));
+}
+
+/**
+ * 一次调用里，除了本路径自己那几格之外还给了哪些。**给了就得说出来，不许静默丢掉。**
+ *
+ * **`null` 不算"给了"**，与 `reopenFlagOf` 同一条判据、同一个理由：端点会把没填的字段
+ * 补成 `null`（`tool-input.ts` 那段列了三种端点行为），而模型删不掉它。
+ *
+ * 不这么判的话，这道闸会把**重开这件事整个堵死**：模型调 `{ id, reopen: true }`，
+ * 一个补 `null` 的端点实际发出去的是那一格加上其余七格 `null`，于是这里报
+ * 「重开要单独提交：这次同时给了 title / status / detail / scope / parentId / …」
+ * ——模型删不掉那七格，**终态项从此没有任何出路**，而重开是它唯一的出路。
+ */
+function alsoGivenIn(input: unknown, own: readonly string[]): readonly string[] {
+  return otherUpdateFields(own).filter((key) => {
+    const value = fieldOf(input, key);
+    return value !== undefined && value !== null;
+  });
+}
+
 function updateTool(options: WorkToolsOptions): Tool {
   return {
     description: '更新一个工作项：改状态、改标题、置为受阻或解除、改作用域、重新打开。',
@@ -550,7 +574,34 @@ function updateTool(options: WorkToolsOptions): Tool {
       if (id === undefined || id === '') {
         return toolFailure('invalid-input', 'id 必须是非空字符串。');
       }
-      if (fieldOf(input, 'reopen') === true) {
+      const reopen = reopenFlagOf(input);
+      if (reopen === null) {
+        return toolFailure(
+          'invalid-input',
+          'reopen 只能是 true 或 false（不带引号的布尔值）。收到的不是布尔，本次什么都没改——' +
+            '要把一个已终结的项放回待办就给 true，不想重开就干脆不给这一格。',
+        );
+      }
+      if (reopen) {
+        /*
+         * **与 `scope` 那条路同一个病，同一个治法。**
+         *
+         * 这个分支也提前 `return`，于是 `{ reopen: true, status: 'in_progress' }`
+         * ——「重开并接着干」，模型最自然的写法——只重开、`status` 一个字不理，
+         * 回话还说「已重新打开」。`{ reopen, parentId }` 同理。
+         *
+         * 重开与其余改动分两次提交是有理由的（终态出去的唯一通路是 `reopen`，
+         * 而重开之后那一项回到待办，随后的状态跳变要按新起点重新过闸），
+         * 但**那个理由必须说出口**，不能靠静默丢掉一半入参来实现。
+         */
+        const alsoGiven = alsoGivenIn(input, ['reopen']);
+        if (alsoGiven.length > 0) {
+          return toolFailure(
+            'invalid-input',
+            `重开要单独提交：这次同时给了 ${alsoGiven.join(' / ')}，而它们不会随这次调用生效。` +
+              '请先只带 reopen 调一次把它放回待办，再把其余改动作为第二次调用提交。',
+          );
+        }
         const denied = await gate(options, { kind: 'reopen', id });
         if (denied !== undefined) {
           return denied;
@@ -563,6 +614,22 @@ function updateTool(options: WorkToolsOptions): Tool {
         return toolFailure('invalid-input', `scope 只能是 ${WORK_SCOPES.join(' 或 ')}。`);
       }
       if (scope !== undefined) {
+        /*
+         * **改作用域是一条独立的路，撞上别的格子要说出来。**
+         *
+         * 这个分支提前 `return`，于是 `{ scope, parentId }` 此前只做了 rescope、层级一个字
+         * 没动，而回话是「作用域已改为 …」——**没有任何一处说"你给的 parentId 我没理"**。
+         * 入参表把这几格并排列着，模型没有理由知道它们互斥；静默丢掉一半是这条路上最难
+         * 发现的失败形态。
+         */
+        const alsoGiven = alsoGivenIn(input, ['scope', 'reopen']);
+        if (alsoGiven.length > 0) {
+          return toolFailure(
+            'invalid-input',
+            `改作用域要单独提交：这次同时给了 ${alsoGiven.join(' / ')}，而它们不会随这次调用生效。` +
+              '请先只带 scope 调一次，再把其余改动作为第二次调用提交。',
+          );
+        }
         const denied = await gate(options, { kind: 'rescope', id, scope });
         if (denied !== undefined) {
           return denied;
@@ -573,36 +640,50 @@ function updateTool(options: WorkToolsOptions): Tool {
           : rejection(rescoped);
       }
 
-      const status = enumField<WorkStatus>(input, 'status', WORK_STATUSES);
-      if (status === null) {
-        return toolFailure('invalid-input', `status 只能是 ${WORK_STATUSES.join(' / ')}。`);
+      const drafted = updatePatchOf(id, input);
+      if (drafted.kind === 'rejected') {
+        return drafted.result;
       }
-      const rawReason = stringField(input, 'blockReason');
-      const blockReason = rawReason === undefined ? undefined : parseBlockReason(rawReason);
-      if (rawReason !== undefined && blockReason === undefined) {
-        return toolFailure(
-          'invalid-input',
-          'blockReason 形如 awaiting-user:<标识>，冒号后面那个标识不能为空——' +
-            '自动恢复要靠它把"条件满足了"和"该恢复哪一项"对上号。',
-        );
-      }
-      const title = stringField(input, 'title');
-      const detail = stringField(input, 'detail');
-
-      const patch: WorkOperation = {
-        kind: 'update',
-        id,
-        ...(status === undefined ? {} : { status }),
-        ...(title === undefined ? {} : { title }),
-        ...(detail === undefined ? {} : { detail }),
-        ...(blockReason === undefined ? {} : { blockReason }),
-      };
+      const patch = drafted.patch;
       const denied = await gate(options, patch);
       if (denied !== undefined) {
         return denied;
       }
       const result = await options.store.apply([patch]);
-      return result.ok ? { ok: true, output: `已更新 #${id}` } : rejection(result);
+      if (!result.ok) {
+        return rejection(result);
+      }
+      /*
+       * **什么都没变的时候要说"什么都没变"。**
+       *
+       * `changed` 一直带着这个事实，此前工具面把它丢了，一律回「已更新」。最容易撞上的
+       * 形态是端点把 `parentId: null` 原样传下来（`tool-input.ts` 那段列了三种端点行为）：
+       * `stringField` 读不出字符串 → 当成"这次不动层级" → 树上零变化 → 模型据此以为挪成了。
+       *
+       * **那句关于 `parentId` 的出路只在真的给了这一格时说**。无条件拼上去的话，一次
+       * 把标题改成同样内容的空操作也会读到"要挪回根层请把 parentId 给一个空字符串"
+       * ——一句与这次调用毫无关系的指路，而模型据它去做一件它本来没打算做的事。
+       *
+       * **`null` 不算"给了"**，与本文件的 `alsoGivenIn` / `reopenFlagOf` 同一条判据。
+       * 判成"给了"的话，在一个把每格都补成 `null` 的端点上，**每一次空操作更新**都会拼上
+       * 这句指路——正是上一段说要避免的那种。
+       *
+       * （这里曾写着"恰恰是被端点填坏（`null`）的那一次要读到它"。那句站不住：`null`
+       * 表达的是"这一格我没填"，而"挪回根层"在契约上是**空串**——`parentId: null`
+       * 从来不是一次真实的挪动意图。）
+       */
+      if (result.changed.length > 0) {
+        return { ok: true, output: `已更新 #${id}` };
+      }
+      const askedParent = fieldOf(input, 'parentId');
+      const rootHint =
+        askedParent === undefined || askedParent === null
+          ? ''
+          : '要挪回根层请把 parentId 给一个空字符串。';
+      return {
+        ok: true,
+        output: `#${id} 没有变化：这次给的值与它当前的状态一致，或者要改的那几格都没给。${rootHint}`,
+      };
     },
   };
 }
