@@ -180,6 +180,35 @@ describe('收窄只收掉工作区之外的额外可写根', () => {
    * 攻击链那一环要原样守住：本节放宽的只有"落在工作区里"这一种，而
    * `~/Documents` 与工作区**没有包含关系**——它是 `$HOME` 下的兄弟目录。
    */
+  /**
+   * **这次放行唯一真正危险的那种输入**：一个名字在工作区里、实际指向工作区之外的软链。
+   *
+   * 形态是具体的：上一轮 `workspace-write` 的运行（或用户自己）把 `<ws>/out` 换成指向
+   * `~/Documents` 的软链，下一轮只读的定时任务若按字面判，整个 `~/Documents` 就进了
+   * 可写集合——攻击链第四环原样复活，而且这一次是从工作区**里面**开的门。
+   *
+   * ## 它杀得死什么、杀不死什么，如实记着
+   *
+   * **杀得死**：把收窄挪到 `resolveSandboxPolicy` 解析额外根**之前**。那时这一格还是
+   * 字面量 `<ws>/linked-out`，判在工作区里、放行，本条当场红。
+   *
+   * **杀不死**：把 `containsPath` 换成对字符串做裸前缀比较（实测过，本文件全绿）。
+   * 因为解析在上游已经做完了，进到收窄这一层的两端都已经是 realpath 之后的形态。
+   * 「解析这一步本身做没做对」由 `test/exec/policy.test.ts` 的
+   * 「先 realpath 再词法规范化」那一节守着，不在本节重复一遍。
+   */
+  it('名字在工作区里、实际指向工作区外的软链，照样被收掉', () => {
+    const outside = path.join(home, 'Documents');
+    const link = path.join(workspace, 'linked-out');
+    fs.symlinkSync(outside, link, 'dir');
+
+    const roots = rootsOf([link], true);
+
+    expect(roots).not.toContain(link);
+    expect(roots).not.toContain(outside);
+    expect(roots.some((root) => isWithinRoot(outside, root))).toBe(false);
+  });
+
   it('攻击链第四环仍然断着：工作区之外的目录一个都进不来', () => {
     const documents = path.join(home, 'Documents');
     const landing = path.join(workspace, 'out');

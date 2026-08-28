@@ -362,7 +362,7 @@ interface WiringFacts {
    * 装配时算一次、两处共用（见 {@link ensureDerivedWritableRoots}）：各算各的那天，
    * 成员与子代理会拿到不同的落点，而不一致没有任何一处会报错。
    */
-  readonly derivedWritableRoots: readonly string[];
+  readonly derivedWritableRoots: readonly string[] | undefined;
   /**
    * 这一次装配面对的那批**技能**：常规三层，加上**被召唤的那一位**自带的那些
    * （`topos-expert-market` 第 5 步）。
@@ -471,14 +471,22 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
    * 不同的落点，而不一致没有任何一处会报错。也因此它要在 `return` 之前算好——对象字面量
    * 里引用不到自己的字段，而 `teamRuntimeOf` 就在那个字面量里。
    *
-   * **两块都没装就不算**：这个函数会建目录，而一次既不派成员也不派子代理的运行凭空
-   * 多出 `out/` 与 `drafts/` 两个空目录，是一件对着工作区说不清的事。空表在这里安全——
-   * 下面两个消费者各自都键在同一个 `enabled` 上，取不到它。
+   * **没人要派出去就不算**：这个函数会建目录，而一次既不派成员也不派子代理的运行凭空
+   * 多出 `out/` 与 `drafts/` 两个空目录，是一件对着用户的工作区说不清的事。
+   *
+   * **判据与两个消费者逐字对齐**：子代理那格键在 `enabled.has('subagent')` 上，团队那格
+   * 键在「这次召唤的是不是一支团队」上（`teamRuntimeOf` 第一行就是这个判断）——**不是**
+   * 键在 `enabled.has('team')` 上。按能力开关判的话，"团队这块开着但这次根本没召唤团队"
+   * 的运行仍然会白建两个目录，而那正是这一条要避免的事。
+   *
+   * **不给就是 `undefined` 而不是空表**，与命令行那侧同一个形状：`resolveSandboxPolicy`
+   * 对两者的处置不同（空数组读起来像「声明过、只是空的」）。今天两个消费者在这一档下
+   * 都不装、取不到它，但同一件事在两个组合根上写成两种形状，就是下一次分叉的入口。
    */
-  const derivesRuns = enabled.has('team') || enabled.has('subagent');
+  const derivesRuns = enabled.has('subagent') || summon.ref?.kind === 'team';
   const derivedWritableRoots = derivesRuns
     ? await derivedWritableRootsOf(input.host.process.homedir, input.workspace.scope.root)
-    : [];
+    : undefined;
   return {
     experts,
     derivedWritableRoots,
@@ -1056,7 +1064,7 @@ async function teamRuntimeOf(
    */
   experts: ExpertSource,
   /** 这次交给成员的全部额外可写根，由装配点算好（见 `ensureDerivedWritableRoots`）。 */
-  derivedWritableRoots: readonly string[],
+  derivedWritableRoots: readonly string[] | undefined,
 ): Promise<TeamRuntimeConfig | undefined> {
   if (summon.ref?.kind !== 'team') {
     return undefined;

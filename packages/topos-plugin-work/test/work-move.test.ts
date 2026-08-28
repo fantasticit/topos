@@ -664,6 +664,43 @@ describe('这条路对模型是通的', () => {
   });
 
   /**
+   * **`reopen` 也只认布尔**，与 `artifact` 那边的 `append` 同一条判据、同一个理由：
+   * 这一格的两种取值代价不对称。
+   *
+   * `reopen: 'true'`（弱端点最常见的填法之一）此前穿得过 `=== true` 那道门，落到
+   * 「改作用域」那条路上、再被那张排除表豁免掉——**作用域改了、项没重开、回话只字
+   * 不提**。而终态项出去的唯一通路就是重开。
+   */
+  it('reopen 填成字符串时当场拒，不静默走成一次别的操作', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+    await tools.update.execute({ id: 'a', status: 'done' }, NO_CONTEXT);
+
+    const result = await tools.update.execute(
+      { id: 'a', reopen: 'true', scope: 'workspace' },
+      NO_CONTEXT,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
+    expect(result.output).toContain('reopen');
+    // 两件事都没做——作用域尤其不许被顺手改掉。
+    const item = (await tools.items()).find((one) => one.id === 'a');
+    expect(item?.status).toBe('done');
+    expect(item?.scope).toBe('session');
+  });
+
+  /** `null` 是"没填"不是"填坏"：照旧走普通更新那条路。 */
+  it('reopen 是 null 就是没给，普通更新照常走', async () => {
+    const tools = await makeTools();
+    await tools.create.execute({ id: 'a', title: '一项' }, NO_CONTEXT);
+
+    const result = await tools.update.execute({ id: 'a', title: '改了', reopen: null }, NO_CONTEXT);
+
+    expect(result.ok).toBe(true);
+    expect((await tools.items()).find((one) => one.id === 'a')?.title).toBe('改了');
+  });
+
+  /**
    * **什么都没变的时候要说"什么都没变"。**
    *
    * `tool-input.ts` 那段注释自己讲了「JSON 里往字符串字段传 `null`，有的端点原样给、

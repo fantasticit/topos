@@ -129,6 +129,29 @@ describe('派生运行的额外可写根', () => {
     expect(roots).toEqual([path.join(workspace, 'out'), path.join(workspace, 'drafts')]);
   });
 
+  /**
+   * **落点被一个同名普通文件占着时，丢掉那个根，不要打死整轮。**
+   *
+   * `mkdir(recursive: true)` 对已存在的目录静默返回，对已存在的**文件**抛 `EEXIST`。
+   * 而工作区常常就是用户自己的项目目录，那里有一个 `gcc -o out` 留下的、名叫 `out`
+   * 的可执行文件再普通不过。抛出去的话装配那一层没有 `catch`，这个工作区从此每一次
+   * 运行都在起跑前炸掉，报的还是一句与用户刚做的事毫无关系的 `EEXIST`。
+   */
+  it('落点被同名文件占着：丢掉那个根，其余照常，不抛', async () => {
+    fs.writeFileSync(path.join(workspace, 'out'), 'build artifact');
+
+    const roots = await ensureDerivedWritableRoots({
+      workspaceRoot: workspace,
+      homedir: base,
+      platform: 'linux',
+      landingDirnames: ['out', 'drafts'],
+    });
+
+    expect(roots).toEqual([path.join(workspace, 'drafts'), base]);
+    // 用户那个文件一个字节都没动。
+    expect(fs.readFileSync(path.join(workspace, 'out'), 'utf8')).toBe('build artifact');
+  });
+
   it('目录已经在了不报错——每一轮运行都会调它一次', async () => {
     const input = {
       workspaceRoot: workspace,

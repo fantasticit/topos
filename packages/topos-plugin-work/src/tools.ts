@@ -512,12 +512,35 @@ function createTool(options: WorkToolsOptions): Tool {
  *
  * ## `scope` 那条路为什么连 `reopen` 一起豁免
  *
- * 走到那条路时 `reopen === true` 已经被上面拦掉了，因此还留着的 `reopen` 只可能是
- * `false` 或别的假值——**一个什么都不改变的值**。为它报一句"你还给了 reopen"是纯粹的
- * 误报：调用方读完不知道该删掉什么才对。
+ * 走到那条路时 `reopen` 只可能是 `false` 或没给——**一个什么都不改变的值**。为它报一句
+ * "你还给了 reopen"是纯粹的误报：调用方读完不知道该删掉什么才对。
+ *
+ * **这句话成立的前提是上面那道非布尔当场拒**（`reopenFlagOf`）。少了它，`reopen: 'true'`
+ * 这种弱端点最常见的填法会穿过 `=== true` 那道门、落到这条路上、再被这里豁免掉——
+ * 作用域改了、项没重开、回话只字不提。这段说明此前正是这么说过头的：写着"只可能是假值"，
+ * 而一个真值字符串明明穿得过去。
  *
  * @param own 这条路上**不算"其余"**的那几格。
  */
+/**
+ * `reopen` 那一格：`false` / 没给 = 不重开，`true` = 重开，**`null` = 这次填坏了**。
+ *
+ * 与 `@topos/plugin-artifact` 的 `appendFlagOf` 同一条判据、同一个理由：这一格的两种
+ * 取值代价不对称。把"要重开"误读成"不重开"，那次调用会**静默走完普通更新那条路**
+ * ——而终态项出去的唯一通路就是重开，于是模型收到的是一句与它的意图无关的拒绝
+ * （或者更糟：作用域那条路照做了、重开没做，回话只字不提）。
+ *
+ * `null` 与不给同义（端点把没填的字段填成 `null`，见 `tool-input.ts` 那段）；
+ * 真正拦的是 `'true'` / `1` / `'yes'` 这种**看着像真的填坏值**。
+ */
+function reopenFlagOf(input: unknown): boolean | null {
+  const raw = fieldOf(input, 'reopen');
+  if (raw === undefined || raw === null) {
+    return false;
+  }
+  return typeof raw === 'boolean' ? raw : null;
+}
+
 function otherUpdateFields(own: readonly string[]): readonly string[] {
   const mine = new Set([...own, 'id']);
   return Object.keys(UPDATE_SCHEMA.properties).filter((key) => !mine.has(key));
@@ -538,7 +561,15 @@ function updateTool(options: WorkToolsOptions): Tool {
       if (id === undefined || id === '') {
         return toolFailure('invalid-input', 'id 必须是非空字符串。');
       }
-      if (fieldOf(input, 'reopen') === true) {
+      const reopen = reopenFlagOf(input);
+      if (reopen === null) {
+        return toolFailure(
+          'invalid-input',
+          'reopen 只能是 true 或 false（不带引号的布尔值）。收到的不是布尔，本次什么都没改——' +
+            '要把一个已终结的项放回待办就给 true，不想重开就干脆不给这一格。',
+        );
+      }
+      if (reopen) {
         /*
          * **与 `scope` 那条路同一个病，同一个治法。**
          *

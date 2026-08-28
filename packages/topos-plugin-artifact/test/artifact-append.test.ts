@@ -456,13 +456,45 @@ describe('填坏的入参当场拒，不静默换一种语义执行', () => {
     expect(harness.base.disk(`${DEFAULT_DRAFTS_DIRNAME}/note.md`)).toBe('甲\n');
   });
 
-  it('path 不是字符串时，说的是 path 填坏了，不是「你还没写过内容」', async () => {
+  it('path 填坏成数字时，说的是 path 填坏了，不是「你还没写过内容」', async () => {
     harness = makeHarness('path-not-string');
 
-    const result = await harness.publish.execute({ name: 'a.txt', path: null }, harness.ctx);
+    const result = await harness.publish.execute({ name: 'a.txt', path: 123 }, harness.ctx);
 
     expect(result).toMatchObject({ ok: false, code: 'invalid-input' });
     expect(result.output).toContain('path');
+  });
+
+  /**
+   * **`null` 是"没填"，不是"填坏"——这两件事必须分开。**
+   *
+   * 本仓自己写下的端点事实（`@topos/plugin-work` 的 `tool-input.ts`）：往一个字段传
+   * `null`，有的端点原样给、有的变成 `"null"`、有的丢掉这一格。把原样给的那种判成
+   * 硬错，就是造出一件**调用了必然失败、而模型删不掉那一格**的工具——正是这次改动
+   * 要救的病本身。
+   */
+  it('append 是 null 就是"没给"，照旧覆盖写，不拒', async () => {
+    harness = makeHarness('append-null');
+
+    const result = await harness.publish.execute(
+      { name: 'a.txt', contents: '正文', append: null },
+      harness.ctx,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/a.txt`)).toBe('正文');
+  });
+
+  it('path 是 null 且内容在 contents 里时照常落盘——这是完全合法的一次调用', async () => {
+    harness = makeHarness('path-null');
+
+    const result = await harness.publish.execute(
+      { name: 'a.txt', contents: '正文', path: null },
+      harness.ctx,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(harness.base.disk(`${DEFAULT_OUTPUT_DIRNAME}/a.txt`)).toBe('正文');
   });
 });
 

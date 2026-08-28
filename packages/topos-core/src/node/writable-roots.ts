@@ -104,8 +104,35 @@ export async function ensureDerivedWritableRoots(
     () => true,
     () => false,
   );
-  if (rootPresent) {
-    await Promise.all(landing.map(async (root) => mkdir(root, { recursive: true })));
+  if (!rootPresent) {
+    return [...landing, ...defaultWritableRootsFor(input)];
   }
-  return [...landing, ...defaultWritableRootsFor(input)];
+  const made = await Promise.all(
+    landing.map(async (root) => ((await madeDir(root)) ? root : null)),
+  );
+  return [
+    ...made.filter((root): root is string => root !== null),
+    ...defaultWritableRootsFor(input),
+  ];
+}
+
+/**
+ * 把一个落点建出来，**建不成就说建不成，不抛**。
+ *
+ * `mkdir(recursive: true)` 对已存在的**目录**静默返回，对已存在的**普通文件**抛
+ * `EEXIST`。而这个函数每一轮运行都跑一次，工作区又常常就是用户自己的项目目录——
+ * 那里有一个 `gcc -o out` 留下的、名叫 `out` 的可执行文件是再普通不过的事。
+ *
+ * 抛出去的后果不成比例：`capabilitiesOf` / `wiringFactsOf` 那一层没有 `catch`，
+ * 于是**这个工作区从此每一次运行都在装配阶段炸掉、一条命令都跑不起来**，而报出来的
+ * `EEXIST: file already exists, mkdir '…/out'` 与用户刚做的事毫无关系。
+ *
+ * 正确的降级是把这个根从表里丢掉：模型手里那件交付工具随后会给出一句**说得清、
+ * 且它改得动**的话（名字撞上了一个已存在的文件），而这一轮其余的事照常。
+ */
+async function madeDir(root: string): Promise<boolean> {
+  return mkdir(root, { recursive: true }).then(
+    () => true,
+    () => false,
+  );
 }

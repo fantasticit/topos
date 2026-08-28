@@ -212,14 +212,26 @@ async function appendBase(
  * "端点把入参填坏"**，在这里把填坏的值咽下去等于换个地方再犯一次同样的错。
  * `contents` 那一格早就是这么守的（非字符串当场拒），这一格跟上。
  *
- * `false` 与不写仍然是同一件事：那不是"填坏"，那是一个明确的"不接"。
+ * ## `null` 是"没填"，不是"填坏"
+ *
+ * **它必须与不给这一格同义**，否则这条严格化本身就成了它要治的那个病。理由是本仓
+ * 自己写下的端点事实（`@topos/plugin-work` 的 `tool-input.ts` 那段）：「JSON 里往一个
+ * 字段传 `null` 在各家端点上会被填成各种形状——有的原样给、有的变成 `"null"` 这个词、
+ * 有的干脆丢掉这一格」。**同一个提交里 `work_update` 的空操作提示正是按"端点会把 `null`
+ * 原样传下来"设计的**，这里不能反过来把同一个 `null` 判成硬错误。
+ *
+ * 更要紧的是代价：`null` 是上层塞进去的，模型删不掉它——把它判成错就是造出一件
+ * **调用了必然失败、且模型换任何写法都改不了**的工具，而那正是这次改动要救的病本身。
+ *
+ * 于是判据是：`undefined` / `null` / `false` 都是"不接"；`true` 是"接"；
+ * **其余一切**（`'true'` / `1` / `'yes'` / 数组）才是填坏。
  */
 function appendFlagOf(input: unknown): boolean | null {
   const raw = fieldOf(input, 'append');
-  if (raw === undefined || typeof raw === 'boolean') {
-    return raw ?? false;
+  if (raw === undefined || raw === null) {
+    return false;
   }
-  return null;
+  return typeof raw === 'boolean' ? raw : null;
 }
 
 function appendNotBooleanFailure(): ToolResult {
@@ -441,8 +453,17 @@ function sourceChoiceOf(
   if (flag === null) {
     return { result: appendNotBooleanFailure() };
   }
+  /*
+   * **`null` 与不给这一格同义**，理由与 {@link appendFlagOf} 上那一整段一字不差：
+   * `null` 是"没填"不是"填坏"，而且它是上层塞进去的、模型删不掉。判成硬错的话，
+   * 一次 `{ name, contents, path: null }`——内容明明在 `contents` 里、完全合法——
+   * 会从"落盘成功"变成"必然拒绝"，而模型看不出该改哪儿。
+   *
+   * 真正要拦的是**填坏**：数字、数组、对象。那几种落到下面会被 `stringField` 咽成
+   * `undefined`，于是一次"我指了个文件"的调用被读成"这份写完了"。
+   */
   const rawSource = fieldOf(input, 'path');
-  if (rawSource !== undefined && typeof rawSource !== 'string') {
+  if (rawSource !== undefined && rawSource !== null && typeof rawSource !== 'string') {
     return {
       result: toolFailure(
         'invalid-input',
@@ -452,7 +473,8 @@ function sourceChoiceOf(
       ),
     };
   }
-  if (rawSource !== undefined && raw !== undefined) {
+  const source = rawSource === null ? undefined : rawSource;
+  if (source !== undefined && raw !== undefined) {
     return {
       result: toolFailure(
         'invalid-input',
@@ -461,7 +483,7 @@ function sourceChoiceOf(
       ),
     };
   }
-  if (rawSource !== undefined && flag) {
+  if (source !== undefined && flag) {
     return {
       result: toolFailure(
         'invalid-input',
@@ -471,7 +493,7 @@ function sourceChoiceOf(
       ),
     };
   }
-  return { contents: raw, source: rawSource };
+  return { contents: raw, source };
 }
 
 /**
