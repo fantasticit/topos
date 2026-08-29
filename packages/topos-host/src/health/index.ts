@@ -22,6 +22,7 @@ export {
   parseHeartbeat,
   serializeHeartbeat,
   supervisionFromArgv,
+  type HeartbeatLifecycle,
   type HeartbeatRecord,
   type SupervisionKind,
 } from './record.js';

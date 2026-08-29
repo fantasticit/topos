@@ -248,6 +248,34 @@
   margin: 0 0 14px;
 }
 
+/*
+ * 「应用未运行期间错过了几次」。
+ *
+ * 走琥珀，与顶上「后台服务不在」那一格同一条通道（`--tone` 由元素上的 `data-tone`
+ * 给，映射表在 `tokens.css`，亮暗两套都在那里）：它不是一次失败——没有任何一步出错，
+ * 是一件**已经发生、且不会被补上**的事，而用户对它的预期正好相反。
+ *
+ * 不与 `.fact` 共用：那几行是单行省略号的两列表，而这一句必须完整读得完。
+ */
+.missed,
+.missedFlush {
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.1);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+}
+
+.missed {
+  margin: 0 0 12px;
+}
+
+/* 抽屉那一份：那一层是 flex + gap，自己再出一份下边距就是双倍。 */
+.missedFlush {
+  margin: 0;
+}
+
 .cardActions {
   display: flex;
   align-items: center;

@@ -35,6 +35,38 @@ import path from 'node:path';
  */
 export type SupervisionKind = 'platform' | 'on-demand' | 'unknown';
 
+/**
+ * 写下这份记录的那一刻，进程处在哪一头。
+ *
+ * - `running`——还在跑。每一拍写的都是它。
+ * - `closed`——**已经正常收场**。这一份是收场那一刻写下的终局记录，之后不会再有人写。
+ *
+ * ## 为什么要有这一格：删文件把一个功能删没了
+ *
+ * 从前正常收场把心跳文件删掉，靠"文件在不在"区分"没在跑"与"异常退出"。而后台服务
+ * 改成跟着应用生死之后，**关窗就是正常收场**——于是「应用未运行期间错过了几次」那一格
+ * 的起点（`beatEpochMs`，由 `automation/wiring.ts` 的 `lastAliveIn()` 取）在最主要的
+ * 场景上一次都取不到：文件没了，那一格整个缺席，且沿途一声不响。
+ *
+ * 留下记录、把区分挪到这一格上，两件事同时成立，且第二件反而更硬：`exited` 从前是
+ * **推断**（"文件还在，那大概是没收场"），现在是**事实**（这个进程最后写下的话是
+ * "我在运行"，而它已经不在了）。
+ *
+ * ## 否掉的两个形状
+ *
+ * - **`closedEpochMs?: number`（可选，有值即已收场）**——它把"最后一次活着"劈成两格：
+ *   收场时刻在新格子里，`beatEpochMs` 停在更早的那一拍。而读方只有一个
+ *   （`lastAliveIn()` 取 `beatEpochMs`），且**那个文件不许改**；两格并存的结局是两个
+ *   读者各取一格、各说一个时刻。这里改成：收场那一份把 `beatEpochMs` 写成收场那一刻，
+ *   一格到底。
+ * - **删文件、把终局记录另存一份**——同理，`lastAliveIn()` 读的是这个路径，另存一份
+ *   它一个字也看不见。
+ *
+ * 命名上不叫 `state`：`verdict.ts` 的 `HealthState` 也有一个 `running`，两者不同义
+ * （那边的 `running` 是"在跑且健康"，这边只是"还没收场"），同名会让人以为读得出对方。
+ */
+export type HeartbeatLifecycle = 'running' | 'closed';
+
 /** 心跳记录。字段全必填——半份心跳比没有心跳更坏（解析那一侧照这条办）。 */
 export interface HeartbeatRecord {
   /** 记录版本。对不上就整份作废，不做兼容猜测。 */
@@ -58,6 +90,14 @@ export interface HeartbeatRecord {
   readonly beatIntervalMs: number;
   /** 调度主循环的推进间隔（毫秒）。 */
   readonly scheduleIntervalMs: number;
+  /**
+   * 这一份是"还在跑"还是"已收场"。**判 `absent` 与 `exited` 的唯一依据。**
+   *
+   * 必填（旧格式的读法见 {@link parseHeartbeat}）：可选的话，写方漏写一次的后果是一份
+   * 正常收场的记录被读成异常退出——正是这一格要根治的那个 bug 换个方式复发，而且照样
+   * 一声不响。
+   */
+  readonly lifecycle: HeartbeatLifecycle;
 }
 
 const HEARTBEAT_VERSION = 1;
@@ -90,6 +130,29 @@ function readSupervision(value: unknown): SupervisionKind | undefined {
 }
 
 /**
+ * 读终局标记。**没有这一格的旧记录读成 `running`——这不是补全，是旧写方的契约。**
+ *
+ * 旧版正常收场会把心跳文件删掉。所以一份不带这一格的记录还躺在盘上，只可能是它
+ * **没收场就没了**——"在运行"正是它最后的状态，与它当初写下来的完全一致。这也是
+ * 本文件"记录版本对不上就整份作废、不做兼容猜测"那条规矩不必在这里抬版本号的理由：
+ * 这一格不是格式变了，是旧格式把同一件事写在文件的**存在**上，而这份读法把它翻译过来。
+ *
+ * **没抬版本号的第二个理由：抬了会让降级的用户更糟。** 版本抬到 2 之后，旧壳读新记录
+ * 得到 `unreadable`（"状态无法确认"，落在 `unhealthy`）；不抬则得到 `exited`
+ * （"已停止运行"，落在 `stopped`）。后者虽然措辞偏了一档，仍然比"不知道"更接近真相，
+ * 也不会把一台好好关掉应用的机器报成需要排障。
+ *
+ * **认得出的取值之外一律作废**（照抄 `readSupervision` 的路子）：一个写着
+ * `lifecycle: "suspended"` 的记录是一份本读法看不懂的记录，把它当"在运行"就是猜。
+ */
+function readLifecycle(value: unknown): HeartbeatLifecycle | undefined {
+  if (value === undefined) {
+    return 'running';
+  }
+  return value === 'running' || value === 'closed' ? value : undefined;
+}
+
+/**
  * 把一份心跳读回来。**读不回来一律 `undefined`**。
  *
  * 不做任何字段补全：缺一个字段就整份作废。补全出来的那一份会让判定基于一个从没被
@@ -107,6 +170,7 @@ export function parseHeartbeat(text: string): HeartbeatRecord | undefined {
   }
   const candidate = raw as Record<string, unknown>;
   const supervision = readSupervision(candidate['supervision']);
+  const lifecycle = readLifecycle(candidate['lifecycle']);
   const scheduled = candidate['lastScheduledEpochMs'];
   if (
     candidate['version'] !== HEARTBEAT_VERSION ||
@@ -116,6 +180,7 @@ export function parseHeartbeat(text: string): HeartbeatRecord | undefined {
     !isFiniteNumber(candidate['beatIntervalMs']) ||
     !isFiniteNumber(candidate['scheduleIntervalMs']) ||
     supervision === undefined ||
+    lifecycle === undefined ||
     !(scheduled === null || isFiniteNumber(scheduled))
   ) {
     return undefined;
@@ -129,6 +194,7 @@ export function parseHeartbeat(text: string): HeartbeatRecord | undefined {
     supervision,
     beatIntervalMs: candidate['beatIntervalMs'],
     scheduleIntervalMs: candidate['scheduleIntervalMs'],
+    lifecycle,
   };
 }
 

@@ -211,7 +211,15 @@ describe('健康探针接上了「定时任务」那一侧', () => {
 });
 
 describe('收场', () => {
-  it('心跳、端点记录、会话锁一样不留', async () => {
+  /**
+   * 端点记录与会话锁一样不留，**心跳留一份终局记录**。
+   *
+   * 这三份的去留不是同一件事：前两份留着就是一句会被人照着做的假话（一份可兑的引导
+   * 凭据、一把有主的锁），而心跳文件带走的不止一档判定——「应用未运行期间错过了几次」
+   * 那一格的起点（`beatEpochMs`）就在里面。收场因此改成写一份 `lifecycle: 'closed'`：
+   * 起点还在，而"没在跑"与"异常退出"改由那一格分开（`health/verdict.ts`）。
+   */
+  it('端点记录与会话锁一样不留；心跳留下的是一份写着已收场的终局记录', async () => {
     const { daemon, home } = await start();
     await daemon.host.createWorkspace('w1', 'w1');
     daemon.host.selectWorkspace('w1');
@@ -221,7 +229,13 @@ describe('收场', () => {
 
     expect(await readLock(daemon.host.process.docs, 's1')).toBeNull();
     expect((await readDaemonEndpoint(home)).state).toBe('missing');
-    await expect(readFile(daemonHeartbeatPath(home), 'utf8')).rejects.toThrow();
+    const closed = parseHeartbeat(await readFile(daemonHeartbeatPath(home), 'utf8'));
+    expect(closed?.lifecycle).toBe('closed');
+    expect(closed?.beatEpochMs).toBeGreaterThan(0);
+    // 而这一份读出来是"没在跑"，不是"异常退出"。
+    expect(readHealth({ path: daemonHeartbeatPath(home), nowEpochMs: Date.now() }).reason).toBe(
+      'absent',
+    );
   });
 
   /**

@@ -45,7 +45,7 @@ function manualTimer() {
 function harness(overrides: { supervision?: 'platform' | 'on-demand' } = {}) {
   const timer = manualTimer();
   const writes: string[] = [];
-  const removed: string[] = [];
+  const swept: string[] = [];
   const errors: unknown[] = [];
   const clock = { ms: 0 };
   const beat = startHeartbeat({
@@ -59,13 +59,19 @@ function harness(overrides: { supervision?: 'platform' | 'on-demand' } = {}) {
     write: (_path, text) => {
       writes.push(text);
     },
-    remove: (path) => {
-      removed.push(path);
+    sweepLegacyStaging: (path) => {
+      swept.push(path);
     },
     onError: (error) => {
       errors.push(error);
     },
   });
+  /**
+   * 盘上那一份的读法。**逐字照 `automation/wiring.ts` 的 `lastAliveIn()`**：
+   * 读文本 → `parseHeartbeat` → 取字段。断言走这条路而不是 `beat.snapshot()`，
+   * 是因为"错过了几次"那一格拿到的就是这条路的产物，快照里有而文件里没有的东西
+   * 对它一点用都没有。
+   */
   const last = (): HeartbeatRecord => {
     const text = writes[writes.length - 1];
     const parsed = text === undefined ? undefined : parseHeartbeat(text);
@@ -74,7 +80,7 @@ function harness(overrides: { supervision?: 'platform' | 'on-demand' } = {}) {
     }
     return parsed;
   };
-  return { timer, writes, removed, errors, clock, beat, last };
+  return { timer, writes, swept, errors, clock, beat, last };
 }
 
 describe('心跳', () => {
@@ -161,21 +167,83 @@ describe('心跳', () => {
     expect(recovered.reason).toBe('healthy');
   });
 
-  it('正常收场会把心跳文件删掉，好让下一次读判成「没在跑」而不是「异常退出」', () => {
+  /**
+   * **本组用例的存在理由。**
+   *
+   * 正常收场从前把心跳文件删掉，而这一轮把"关掉应用"变成了正常收场的默认路径。于是
+   * 「应用未运行期间错过了几次」那一格的起点（`beatEpochMs`）在最主要的场景上一次都
+   * 取不到——`automation/wiring.ts` 的 `lastAliveIn()` 读不到文件就是 `undefined`，
+   * 那一格整个缺席，且沿途一声不响。
+   */
+  it('正常收场留下一份终局记录，「上一次活着是什么时候」仍读得回来', () => {
     const h = harness();
+    h.clock.ms = 9_000;
+    h.timer.fire();
+
+    h.clock.ms = 11_000;
     h.beat.stop();
-    expect(h.removed).toStrictEqual([PATH]);
+
+    // 终局那一刻就是"最后一次活着"，比最后一拍（9 秒）更近，也更真。
+    expect(h.last().beatEpochMs).toBe(11_000);
+    expect(h.last().lifecycle).toBe('closed');
     expect(h.timer.armed()).toBe(0);
     const before = h.writes.length;
     h.timer.fire();
     expect(h.writes).toHaveLength(before);
   });
 
-  it('停两次只删一次、也不会再写', () => {
+  it('终局记录判成「没在跑」，不是「异常退出」', () => {
+    const h = harness();
+    h.clock.ms = 11_000;
+    h.beat.stop();
+
+    const verdict = evaluateHealth({
+      reading: { kind: 'present', record: h.last() },
+      nowEpochMs: 10 ** 9,
+      isProcessAlive: () => false,
+    });
+    expect(verdict.state).toBe('stopped');
+    expect(verdict.reason).toBe('absent');
+  });
+
+  it('停两次只写一份终局记录，也只扫一次残留', () => {
     const h = harness();
     h.beat.stop();
+    const after = h.writes.length;
     h.beat.stop();
-    expect(h.removed).toStrictEqual([PATH]);
+    expect(h.writes).toHaveLength(after);
+    expect(h.swept).toStrictEqual([PATH]);
+  });
+
+  it('终局记录写不下去同样不许把调用方打死', () => {
+    const timer = manualTimer();
+    const errors: unknown[] = [];
+    const writes: string[] = [];
+    const beat = startHeartbeat({
+      path: PATH,
+      pid: 7,
+      supervision: 'platform',
+      now: () => 0,
+      beatIntervalMs: BEAT_MS,
+      scheduleIntervalMs: TICK_MS,
+      schedule: timer.seam,
+      write: (_path, text) => {
+        // 第一拍写得进去，收场那一份写不进去（盘在这中间满了）。
+        if (writes.length > 0) {
+          throw new Error('磁盘满了');
+        }
+        writes.push(text);
+      },
+      sweepLegacyStaging: () => {},
+      onError: (error) => {
+        errors.push(error);
+      },
+    });
+
+    expect(() => {
+      beat.stop();
+    }).not.toThrow();
+    expect(errors).toHaveLength(1);
   });
 
   it('写不出去不许把调用方打死，但要留下线索', () => {
@@ -192,7 +260,7 @@ describe('心跳', () => {
       write: () => {
         throw new Error('磁盘满了');
       },
-      remove: () => {},
+      sweepLegacyStaging: () => {},
       onError: (error) => {
         errors.push(error);
       },
@@ -236,13 +304,66 @@ describe('心跳文件的编解码', () => {
       supervision: 'platform',
       beatIntervalMs: BEAT_MS,
       scheduleIntervalMs: TICK_MS,
+      lifecycle: 'running',
     };
     expect(parseHeartbeat(JSON.stringify(full))?.pid).toBe(4242);
     for (const key of Object.keys(full)) {
+      if (key === 'lifecycle') {
+        // 唯一的例外，理由见下一条用例。
+        continue;
+      }
       const partial: Record<string, unknown> = { ...full };
       delete partial[key];
       expect(parseHeartbeat(JSON.stringify(partial))).toBeUndefined();
     }
+  });
+
+  /**
+   * **旧格式仍读得回来，且读成「在运行」——这不是猜，是旧写方的契约。**
+   *
+   * 旧版正常收场会把心跳文件删掉。因此一份没有 `lifecycle` 的记录还留在盘上，只可能
+   * 是它**没收场就没了**——"在运行"正是它当时的状态，不是补出来的默认值。
+   *
+   * 作废那条路（抬版本号）的代价是反的：升级之后第一次读，一份记着"上一次活着"的
+   * 旧记录会被判成 `unreadable`（"状态无法确认"），既丢掉那个时刻，又把一次本该说
+   * "它异常退出了"的判定降成一句含糊话。
+   */
+  it('旧格式没有终局标记，读成「在运行」——那正是它当时的状态', () => {
+    const legacy = {
+      version: 1,
+      pid: 4242,
+      startedEpochMs: 0,
+      beatEpochMs: 1_700_000_000_000,
+      lastScheduledEpochMs: null,
+      supervision: 'platform',
+      beatIntervalMs: BEAT_MS,
+      scheduleIntervalMs: TICK_MS,
+    };
+    const parsed = parseHeartbeat(JSON.stringify(legacy));
+    expect(parsed?.lifecycle).toBe('running');
+    expect(parsed?.beatEpochMs).toBe(1_700_000_000_000);
+    expect(
+      evaluateHealth({
+        reading: { kind: 'present', record: parsed as HeartbeatRecord },
+        nowEpochMs: 1_700_000_000_001,
+        isProcessAlive: () => false,
+      }).reason,
+    ).toBe('exited');
+  });
+
+  it('终局标记认不出的取值整份作废，不当成「在运行」', () => {
+    const weird = {
+      version: 1,
+      pid: 4242,
+      startedEpochMs: 0,
+      beatEpochMs: 1,
+      lastScheduledEpochMs: null,
+      supervision: 'platform',
+      beatIntervalMs: BEAT_MS,
+      scheduleIntervalMs: TICK_MS,
+      lifecycle: 'suspended',
+    };
+    expect(parseHeartbeat(JSON.stringify(weird))).toBeUndefined();
   });
 });
 
@@ -277,12 +398,13 @@ describe('缺省落盘：中间文件带 uuid，不是固定名', () => {
     expect(shape.test(heartbeatStagingPath(target))).toBe(true);
   });
 
-  it('真的落盘，收场之后目录里一个残留都不剩', () => {
+  it('真的落盘；收场之后留下的正好是那一份终局记录，没有任何残留', () => {
+    const clock = { ms: 1_000 };
     const beat = startHeartbeat({
       path: target,
       pid: 4242,
       supervision: 'platform',
-      now: () => 0,
+      now: () => clock.ms,
       beatIntervalMs: BEAT_MS,
       scheduleIntervalMs: TICK_MS,
       schedule: () => () => undefined,
@@ -291,7 +413,12 @@ describe('缺省落盘：中间文件带 uuid，不是固定名', () => {
     expect(parseHeartbeat(readFileSync(target, 'utf8'))?.pid).toBe(4242);
     expect(readdirSync(dir)).toEqual(['daemon-health.json']);
 
+    clock.ms = 2_000;
     beat.stop();
-    expect(readdirSync(dir)).toEqual([]);
+    // 中间文件一个不剩，心跳记录还在——而且是收场那一刻写下的那一份。
+    expect(readdirSync(dir)).toEqual(['daemon-health.json']);
+    const closed = parseHeartbeat(readFileSync(target, 'utf8'));
+    expect(closed?.lifecycle).toBe('closed');
+    expect(closed?.beatEpochMs).toBe(2_000);
   });
 });

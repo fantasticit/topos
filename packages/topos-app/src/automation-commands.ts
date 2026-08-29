@@ -33,6 +33,7 @@ import {
   emptyAutomation,
   type AutomationApprovedMode,
   type AutomationCadence,
+  type AutomationMissedRuns,
   type AutomationNextRun,
   type AutomationRunStatus,
   type AutomationRunView,
@@ -135,6 +136,30 @@ function asNextRun(value: unknown): AutomationNextRun {
   return { state: 'unknown' };
 }
 
+/**
+ * 「应用未运行期间错过了几次」那一格。**认不出就整格不给**（`undefined`）。
+ *
+ * 这一格与本文件其余"认不出就猜一个"的地方**极性相反**，而那不是不一致：其余那些
+ * 猜错了用户看得见（一个时刻画在屏幕上，他对得上号）；这一格猜出来的是一句
+ * **他没有任何办法核实的好消息**——"一次都没错过"。因此宿主少给一格、给了个读不出
+ * 的形状，一律退回"这一格答不出来"，而不是退回 0。
+ *
+ * `truncated` 缺席时按 `false` 收：它是"还有更早的没数进去"这个**额外**的坏消息，
+ * 少了它只是少说一句，而把缺席当成 `true` 会凭空给每一条都戴上"至少"。
+ */
+function asMissedRuns(value: unknown): AutomationMissedRuns | undefined {
+  const raw = recordOf(value);
+  if (typeof raw.sinceEpochMs !== 'number' || typeof raw.count !== 'number' || raw.count < 0) {
+    return undefined;
+  }
+  return {
+    sinceEpochMs: raw.sinceEpochMs,
+    count: raw.count,
+    truncated: raw.truncated === true,
+    ...(typeof raw.latestEpochMs === 'number' ? { latestEpochMs: raw.latestEpochMs } : {}),
+  };
+}
+
 export function asAutomationTasks(value: unknown): readonly AutomationTaskView[] {
   const rows = Array.isArray(value) ? value : [];
   const listed: AutomationTaskView[] = [];
@@ -156,6 +181,8 @@ function asTaskRow(row: unknown): AutomationTaskView | undefined {
     return undefined;
   }
   const workspaceId = stringOf(task.workspaceId);
+  // **这一格挂在行上，不挂在任务文档上**：它是宿主推导出来的，不是盘上那份 JSON 的一部分。
+  const missedRuns = asMissedRuns(raw.missedRuns);
   return {
     taskId,
     name: stringOf(task.name) === '' ? taskId : stringOf(task.name),
@@ -169,6 +196,7 @@ function asTaskRow(row: unknown): AutomationTaskView | undefined {
       ? (task.approvedMode as AutomationApprovedMode)
       : 'read-only',
     ...(workspaceId === '' ? {} : { workspaceId }),
+    ...(missedRuns === undefined ? {} : { missedRuns }),
   };
 }
 

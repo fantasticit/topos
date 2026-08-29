@@ -24,9 +24,11 @@ export type HealthState = 'stopped' | 'running' | 'unhealthy';
 /**
  * 判成这一档的**机器可读**理由。
  *
- * - `absent`——没有心跳文件。正常收场会把它删掉，所以这一档的意思是"它没在跑"。
- * - `exited`——心跳文件还在，但那个 pid 不在了。**它是没收场就没的**，也就是说
- *   没有任何东西把它拉起来——`supervision` 决定这句话的下一步。
+ * - `absent`——**没在跑**。两条路进来：没有心跳文件，或者心跳记录自己写着已收场
+ *   （`lifecycle: 'closed'`）。后者是关掉应用之后的常态。
+ * - `exited`——记录最后写着"我在运行"（`lifecycle: 'running'`），而那个 pid 不在了。
+ *   **它是没收场就没的**，也就是说没有任何东西把它拉起来——`supervision` 决定这句话
+ *   的下一步。
  * - `unreadable`——文件在、内容读不回来。**不许当成"没在跑"**：真相是不知道。
  * - `beat-stale`——进程在，但连心跳都停了（事件循环被同步代码占死、进程被 STOP）。
  * - `schedule-stale`——**卡死但活着**：心跳照拍，调度不再推进。本块的现场。
@@ -55,7 +57,12 @@ export const MISSED_BEATS_BEFORE_STALE = 3;
 /** 调度连着几轮不推进才算卡住。理由同上，且调度一轮本来就可能被一次长运行占住。 */
 export const MISSED_TICKS_BEFORE_STALE = 3;
 
-/** 一次心跳读数。**"文件不在"与"读不回来"是两件事**，合成一件就丢掉了后一件的全部信息。 */
+/**
+ * 一次心跳读数。**"文件不在"与"读不回来"是两件事**，合成一件就丢掉了后一件的全部信息。
+ *
+ * `present` 里那份记录**已经不再等于"它在跑"**：正常收场留下的终局记录也走这一档，
+ * 由 `lifecycle` 分开（理由见 `record.ts` 的 `HeartbeatLifecycle`）。
+ */
 export type HeartbeatReading =
   | { readonly kind: 'absent' }
   | { readonly kind: 'unreadable' }
@@ -182,6 +189,20 @@ export function evaluateHealth(input: HealthInput): HealthVerdict {
   }
   const record = reading.record;
   const { supervision } = record;
+  /*
+   * **终局标记排在 pid 探测前面**，两条理由：
+   *
+   *  1. 那才是判据。收场之后进程当然不在了，可它是**正常**不在的——把这一句留给 pid
+   *     探测去说，说出来的就是 `exited`（"没收场就没的"），一句假话，且指向排障。
+   *  2. 进程号会被系统绕回去分配给别人。真撞上的时候，"pid 活着"是一句关于陌生进程的
+   *     事实；让它先说话，一台早就关掉应用的机器会被报成"运行正常"——无人值守场景里
+   *     最贵的那种错。
+   *
+   * `supervision` 照样带出去：这份记录是读得懂的，"不知道"那一档留给读不出心跳的时候。
+   */
+  if (record.lifecycle === 'closed') {
+    return verdict('absent', supervision, record);
+  }
   if (!isProcessAlive(record.pid)) {
     return verdict('exited', supervision, record);
   }

@@ -32,11 +32,15 @@
  * 两条都不是理论：前者是 POSIX 的规定动作，后者是本包 `listen.ts` 里那条 socket
  * `'error'` 注释描述过的同一个形态换了个流。
  */
+import { execFileSync } from 'node:child_process';
+import { closeSync, constants, mkdtempSync, openSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
-import { outliveParent } from '@/parent-watchdog.js';
+import { exitWhenParentPipeCloses, fdHasPeer, outliveParent } from '@/parent-watchdog.js';
 
 /** 等一个条件成立。**不许"睡 N 毫秒然后直接断言"**（`rules/coding-standards.md`）。 */
 async function waitFor(label: string, ready: () => boolean): Promise<void> {
@@ -136,6 +140,165 @@ describe('壳没了，后台服务必须活下来', () => {
     } finally {
       restore();
     }
+  });
+});
+
+/**
+ * **另一个方向的那根管子：stdin 的 EOF。**
+ *
+ * `outliveParent` 挡的是 stdout / stderr 上的 EPIPE——"写出去没人收"。这里认的是
+ * stdin 上的 EOF——"没人再写进来"。两个方向、两根管子，不冲突：前者仍然要，
+ * `topos daemon start` 起的那份仍然得活过起它的那个 shell。
+ *
+ * 这一支替掉的是 `--parent-pid` 加轮询那一套：EOF 是内核送来的事实，不是推断，
+ * 也不必依赖 `isProcessAlive`——那一位自陈的局限（pid 被系统回收）恰好落在
+ * "机器重启之后"这个最需要判准的场景上。
+ */
+describe('壳被强杀时，stdin 的 EOF 是第二重保险', () => {
+  it('另一头有人而写端关了，就收场', async () => {
+    const stdin = new PassThrough();
+    let closed = 0;
+    const revoke = exitWhenParentPipeCloses(() => (closed += 1), {
+      input: stdin,
+      hasPeer: () => true,
+      onNotice: () => undefined,
+    });
+    try {
+      stdin.end();
+      await waitFor('EOF 触发收场', () => closed > 0);
+
+      expect(closed).toBe(1);
+    } finally {
+      revoke();
+    }
+  });
+
+  /**
+   * **本轮最容易写错的一行。**
+   *
+   * `topos daemon start` 那一路上 stdin 的另一头没有人（终端里是 TTY，开机自启那一路
+   * 是 `/dev/null`），而**这两种读到的都是立即 EOF**。少了这个条件，那条路上的后台
+   * 服务会在起来的那一刻当场自杀，且没有任何一处说得出为什么。
+   */
+  it('另一头没人就一个监听器都不装——EOF 不算数', async () => {
+    const stdin = new PassThrough();
+    let closed = 0;
+    const before = stdin.listenerCount('end');
+    const revoke = exitWhenParentPipeCloses(() => (closed += 1), {
+      input: stdin,
+      hasPeer: () => false,
+      onNotice: () => undefined,
+    });
+    try {
+      expect(stdin.listenerCount('end')).toBe(before);
+
+      stdin.end();
+      stdin.resume();
+      await new Promise((resolve) => {
+        stdin.on('end', resolve);
+      });
+
+      expect(closed).toBe(0);
+    } finally {
+      revoke();
+    }
+  });
+
+  it('撤销之后 EOF 不再触发——不许留一个永久劫持', async () => {
+    const stdin = new PassThrough();
+    let closed = 0;
+    const revoke = exitWhenParentPipeCloses(() => (closed += 1), {
+      input: stdin,
+      hasPeer: () => true,
+      onNotice: () => undefined,
+    });
+    revoke();
+    stdin.end();
+    stdin.resume();
+    await new Promise((resolve) => {
+      stdin.on('end', resolve);
+    });
+
+    expect(closed).toBe(0);
+  });
+
+  it('只收场一次：EOF 之后管子上再出别的动静也不重复', async () => {
+    const stdin = new PassThrough();
+    let closed = 0;
+    const revoke = exitWhenParentPipeCloses(() => (closed += 1), {
+      input: stdin,
+      hasPeer: () => true,
+      onNotice: () => undefined,
+    });
+    try {
+      stdin.end();
+      await waitFor('EOF 触发收场', () => closed > 0);
+      stdin.emit('close');
+      stdin.emit('error', epipe());
+
+      expect(closed).toBe(1);
+    } finally {
+      revoke();
+    }
+  });
+});
+
+/**
+ * **"另一头是不是握在某个进程手里"这一问落在 `fstat` 上。**
+ *
+ * 各种形态的判定结果就是这条判据存在的全部理由：壳拉起来的那一路是管道
+ * （Rust 的 `Stdio::piped()`），`topos daemon start` 那一路不是（终端 TTY 或
+ * `/dev/null`，两者都是字符设备）。`fstat` 是内核给的答案，而"父进程还在不在"是推断。
+ *
+ * **套接字那一档在这里造不出来，它由真进程那条用例守着**
+ * （`daemon-stdin-shutdown.test.ts` 的"写端关闭之后同样走完整收场"）：Node 在 POSIX
+ * 上给子进程开的"管子"是 `socketpair(2)` 而不是 `pipe(2)`，于是所有 Node 起进程的
+ * 用例里 fd 0 都是 `S_IFSOCK`。只认 `isFIFO` 的那一版在那条用例上当场红——
+ * 而它在产线（Rust 那一路）是对的，属于最坏的那种分叉。
+ */
+describe('另一头是不是握在某个进程手里', () => {
+  const posix = process.platform !== 'win32';
+
+  it.runIf(posix)('真管道判是', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'topos-fifo-'));
+    const fifo = path.join(dir, 'p');
+    // Node 造不出一个具名管道，而这一问要的正是一个真的：`mkfifo` 与
+    // `Stdio::piped()` 在 `fstat` 眼里是同一种东西（`S_IFIFO`）。
+    execFileSync('mkfifo', [fifo]);
+    // 读端单开会阻塞到有人写；`O_RDWR` 自己当写端，于是不必再起一个进程。
+    const fd = openSync(fifo, constants.O_RDWR);
+    try {
+      expect(fdHasPeer(fd)).toBe(true);
+    } finally {
+      closeSync(fd);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.runIf(posix)('`/dev/null` 判否——那正是 `topos daemon start` 那一路上的形态', () => {
+    const fd = openSync('/dev/null', constants.O_RDONLY);
+    try {
+      expect(fdHasPeer(fd)).toBe(false);
+    } finally {
+      closeSync(fd);
+    }
+  });
+
+  it('普通文件判否', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'topos-fifo-'));
+    const file = path.join(dir, 'f');
+    const fd = openSync(file, 'w+');
+    try {
+      expect(fdHasPeer(fd)).toBe(false);
+    } finally {
+      closeSync(fd);
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  /** 问不出来就当不是：**不许猜**。猜错的那一侧是"当场自杀"。 */
+  it('问不出来就当不是', () => {
+    expect(fdHasPeer(-1)).toBe(false);
   });
 });
 

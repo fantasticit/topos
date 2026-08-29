@@ -22,6 +22,7 @@ const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
   supervision: 'platform',
   beatIntervalMs: BEAT_MS,
   scheduleIntervalMs: TICK_MS,
+  lifecycle: 'running',
   ...overrides,
 });
 
@@ -42,11 +43,39 @@ describe('健康判据', () => {
     expect(verdict.lastScheduledEpochMs).toBeNull();
   });
 
-  it('心跳还在但进程没了 = 没在跑，且带出 pid 供排障', () => {
-    const verdict = judge(present({ beatEpochMs: 900 }), 1_000, false);
+  /**
+   * **`exited` 的判据是记录自己说的那句「我在运行」，不是"文件还在"。**
+   *
+   * 从前正常收场会把文件删掉，于是"文件还在 + pid 没了"被**推断**成异常退出。收场
+   * 改成留一份终局记录之后，这一档立在一条正面事实上：写下这份记录的进程最后说的
+   * 是"我在运行"，而它现在不在了。
+   */
+  it('记录说着「我在运行」而进程没了 = 异常退出，且带出 pid 供排障', () => {
+    const verdict = judge(present({ beatEpochMs: 900, lifecycle: 'running' }), 1_000, false);
     expect(verdict.state).toBe('stopped');
     expect(verdict.reason).toBe('exited');
     expect(verdict.pid).toBe(PID);
+  });
+
+  it('记录写着已收场 = 没在跑，与异常退出分得开', () => {
+    const closed = judge(present({ beatEpochMs: 900, lifecycle: 'closed' }), 1_000, false);
+    const crashed = judge(present({ beatEpochMs: 900, lifecycle: 'running' }), 1_000, false);
+    expect(closed.state).toBe('stopped');
+    expect(closed.reason).toBe('absent');
+    expect(crashed.reason).toBe('exited');
+  });
+
+  /**
+   * **终局标记排在 pid 探测前面。**
+   *
+   * 收场之后那个进程号会被系统绕回去分配给别人；那时"pid 活着"是一句关于陌生进程的
+   * 事实，与本服务无关。让它决定档位，就会把一台早就关掉应用的机器报成"运行正常"
+   * ——无人值守场景里最贵的那种错。
+   */
+  it('已收场的记录撞上进程号复用，仍然是「没在跑」', () => {
+    const verdict = judge(present({ beatEpochMs: 900, lifecycle: 'closed' }), 10 ** 9, true);
+    expect(verdict.state).toBe('stopped');
+    expect(verdict.reason).toBe('absent');
   });
 
   it('心跳读不懂 = 不健康，**不是**没在跑', () => {
@@ -181,6 +210,34 @@ describe('说给用户的那一句', () => {
     expect(managed.reason).toBe('exited');
     expect(onDemand.reason).toBe('exited');
     expect(managed.detail).not.toBe(onDemand.detail);
+  });
+
+  /**
+   * **正常收场与异常退出的下一步不一样，所以说的话也必须不一样。**
+   *
+   * 一个说"它没在跑，重新打开应用即可"，一个说"它是自己没的，而且没有任何东西会
+   * 恢复它"。断言落在"两档、两句"上，不落在文案字面（`topos/no-presentation-assertion`）。
+   */
+  it('正常收场与异常退出是两档，说的也不是同一句', () => {
+    const closed = judge({ kind: 'present', record: record({ lifecycle: 'closed' }) }, 1, false);
+    const crashed = judge({ kind: 'present', record: record({ lifecycle: 'running' }) }, 1, false);
+    expect(closed.reason).toBe('absent');
+    expect(crashed.reason).toBe('exited');
+    expect(closed.detail).not.toBe(crashed.detail);
+  });
+
+  it('同一档只有一句话：终局记录与文件不在说的是同一句', () => {
+    const closed = judge({ kind: 'present', record: record({ lifecycle: 'closed' }) }, 1, false);
+    expect(closed.detail).toBe(judge({ kind: 'absent' }, 1).detail);
+  });
+
+  it('终局记录读得出监管方式，就不许再答「不知道」', () => {
+    const verdict = judge(
+      { kind: 'present', record: record({ lifecycle: 'closed', supervision: 'on-demand' }) },
+      1,
+      false,
+    );
+    expect(verdict.supervision).toBe('on-demand');
   });
 
   it('读不出心跳时监管方式是「不知道」，不许猜成已有平台托管', () => {
