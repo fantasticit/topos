@@ -275,7 +275,8 @@ const METHODS: Record<string, MethodHandler> = {
    * 每一条的回执都带着「后台服务在不在」，而那个答案是**推导出来的**：桌面宿主
    * （`main.ts`）装了探针、调度主循环真的在推进，于是它答"在"；命令行那一路没有
    * 后台服务这回事，于是它答 `unavailable`——**存得进去、但不会跑**。这句话由那一格
-   * 说出来，理由与形状写在 `automation-rpc.ts` 与 `automation/wiring.ts` 的文件头。
+   * 说出来，理由与形状写在 `automation-rpc.ts` 与 `@topos/plugin-automation` 的
+   * `node/wiring.ts` 文件头。
    */
   ...bindMethods(AUTOMATION_METHODS, handleAutomation),
   // 诊断信息导出三条：挑、导、揭示。此前叫 `automation.export`，改名的理由与形状

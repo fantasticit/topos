@@ -20,7 +20,10 @@ import {
   type HeartbeatRecord,
 } from '@topos/core/health';
 
-import { resolveSchedulerStatus, type AutomationSchedulerStatus } from '@/automation/wiring';
+import {
+  resolveSchedulerStatus,
+  type AutomationSchedulerStatus,
+} from '@topos/plugin-automation/node';
 import { automationSchedulerProbeFrom, readHealth } from '@/health/probe';
 
 const BEAT_MS = 5_000;

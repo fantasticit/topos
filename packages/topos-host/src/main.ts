@@ -3,13 +3,16 @@ import path, { resolve } from 'node:path';
 import { readBootstrap, type BootstrapDeps } from '@topos/core';
 import { readDesktopConfig } from './desktop-config.js';
 
-import { startScheduleLoop, type ScheduleTimerSeam } from '@topos/plugin-automation/node';
+import {
+  captureAutomationDowntime,
+  startScheduleLoop,
+  type ScheduleTimerSeam,
+} from '@topos/plugin-automation/node';
 
 import { createAutomationDispatch } from './automation/dispatch.js';
 import { startRunOutcomeWatcher } from './automation/outcome.js';
 import {
   automationStoreFor,
-  captureAutomationDowntime,
   provideAutomationDowntime,
   provideAutomationScheduler,
 } from './automation/wiring.js';
@@ -574,7 +577,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
     heartbeat.stop();
   });
   /*
-   * 探针：把健康判据接到「定时任务」那一侧。**`automation/wiring.ts` 一个字节都不用改**
+   * 探针：把健康判据接到「定时任务」那一侧。**接缝那一侧一个字节都不用改**
    * ——那一层照 `preview.seam` 的样板写成了"缺省一个都不接、不接的结果是明确的降级"，
    * 于是接上它就是这里一行。
    */

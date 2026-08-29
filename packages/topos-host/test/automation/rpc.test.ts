@@ -31,12 +31,12 @@ import {
 import { createAutomationStore } from '@topos/plugin-automation/node';
 import {
   captureAutomationDowntime,
-  hostAutomationTimeZone,
-  provideAutomationDowntime,
-  provideAutomationScheduler,
+  automationTimeZone,
   type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
-} from '@/automation/wiring.js';
+} from '@topos/plugin-automation/node';
+
+import { provideAutomationDowntime, provideAutomationScheduler } from '@/automation/wiring.js';
 import { dispatchControl } from '@/control.js';
 import { isHostError } from '@/errors.js';
 import { daemonHeartbeatPath, serializeHeartbeat } from '@/health/record.js';
@@ -525,9 +525,7 @@ describe('错过的窗口：只落在 automation.list 上，且只在说得出�
 
 describe('装配：宿主定时区，控制面接得上', () => {
   it('宿主定的缺省时区是一个 Intl 认得的名字', () => {
-    expect(() =>
-      Intl.DateTimeFormat('en-US', { timeZone: hostAutomationTimeZone() }),
-    ).not.toThrow();
+    expect(() => Intl.DateTimeFormat('en-US', { timeZone: automationTimeZone() })).not.toThrow();
   });
 
   it('走真宿主的控制面：五条方法接上了，且如实说没有后台服务', async () => {

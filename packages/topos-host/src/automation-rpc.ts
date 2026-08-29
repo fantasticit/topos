@@ -38,7 +38,7 @@
  * 今天没有任何东西会到点执行这些任务（daemon 尚未落地）。**存得进去、但不会跑**——
  * 这句话必须能被界面说出来，否则本层就是在造谎言。因此它不是一条单独的方法，而是
  * **五条方法的公共字段**：少任何一条，界面就有一条路径能画出一屏"任务已保存"而不说
- * 它不会跑。那一档怎么来的写在 `automation/wiring.ts` 的文件头。
+ * 它不会跑。那一档怎么来的写在 `@topos/plugin-automation` 的 `node/wiring.ts` 文件头。
  *
  * ## 四、「应用没开着的时候错过了几次」——推导，不记录
  *
@@ -79,17 +79,19 @@ import {
   type AutomationTask,
   type ScheduleDecision,
 } from '@topos/plugin-automation';
-import type { AutomationStore } from '@topos/plugin-automation/node';
-
 import {
-  automationDowntimeFor,
-  automationSchedulerProbeFor,
-  automationStoreFor,
   resolveSchedulerStatus,
   type AutomationDowntime,
   type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
   type AutomationSchedulerStatus,
+  type AutomationStore,
+} from '@topos/plugin-automation/node';
+
+import {
+  automationDowntimeFor,
+  automationSchedulerProbeFor,
+  automationStoreFor,
 } from './automation/wiring.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -138,7 +140,7 @@ export interface AutomationRpcContext {
   readonly store: AutomationStore;
   /** 墙钟。**入参不是环境**，否则用例只能靠睡觉去验"下一次什么时候"。 */
   readonly now: () => number;
-  /** 后台服务探针。**缺席是今天的正常形态**（见 `automation/wiring.ts`）。 */
+  /** 后台服务探针。**缺席是正常形态**（见 `@topos/plugin-automation` 的 `wiring.ts`）。 */
   readonly scheduler?: AutomationSchedulerProbe | undefined;
   /**
    * 「应用最后一次运行到什么时候」。**缺席即不推导错过次数**，不是零次。

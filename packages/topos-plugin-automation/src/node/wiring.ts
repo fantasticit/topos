@@ -1,0 +1,250 @@
+/**
+ * 定时任务在**组合根那一侧**要用的几样东西：一份 store 怎么造、后台服务此刻的处境
+ * 怎么问、系统时区从哪读、以及"应用最后一次运行到什么时候"。
+ *
+ * 它从 `@topos/host` 的 `automation/wiring.ts` 拆过来（`design.md` §2 那条"接缝定义
+ * vs 装配"）。留在宿主的是**装配本身**：两个探针的 `WeakMap`（键是 `ToposHost`，那是
+ * 宿主自己的类型）与 `main.ts` 里的接线。搬过来的是**两个组合根都要的那一半**——
+ * 命令行也要造 store、也要答"后台服务在不在"、也要读系统时区。
+ *
+ * ## 一、缺省时区由组合根定，且只在这一处读
+ *
+ * `AutomationStoreOptions.defaultTimeZone` 是必填的，理由写在那个字段上：存储层在
+ * 自己内部读一次 `Intl.DateTimeFormat().resolvedOptions().timeZone`，会让**同一份文档
+ * 在两台机器上解析成两条不同的任务**，而分歧不以任何形式现形。
+ *
+ * 于是那个决定落在这里——`automationTimeZone()` 是全仓唯一读系统时区的地方，别处要
+ * 这个值就调它，不要再读一次。取到的值会**参与落盘**（`store.ts` 的 `readTimeZone`
+ * 补上之后写回文档），所以"没写时区"这件含糊事只有一次机会存在：第一次保存之后，
+ * 那份文档换台机器读到的仍是同一个时区。
+ *
+ * 取不到时退到 `UTC` 而不是抛错：一台连时区都报不出的机器上，让整个「定时任务」页
+ * 打不开，比让它按一个明写在文档里的 UTC 跑要糟。
+ *
+ * ## 二、「后台服务在不在」是一个**接缝**，不是一个常量
+ *
+ * 做法照抄本仓唯一一个把「能力外置」做对了的样板（`preview.seam`）：**定义在这里、
+ * 提供方由组合根装、缺省一个都不接、不接的结果是一档明确的降级而不是错误**。
+ *
+ * 桌面宿主装得上（`main.ts` 的 `provideAutomationScheduler(host,
+ * automationSchedulerProbeFrom(...))`，调度主循环真的在推进）；命令行那一路今天走的
+ * 仍是 `unavailable`，**而那是对的**：那个进程里确实没有后台服务。
+ *
+ * **不走 `registry.services`**：那张表的键是 core 的十个能力接缝，唯一真相在
+ * `composition/seams.ts`，为一个能力块自己的东西往里塞第十一个键会让那份清单开始
+ * 说谎。这里要的东西比接缝小得多。
+ */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import type { ProcessContext } from '@topos/core';
+import { daemonHeartbeatPath, parseHeartbeat } from '@topos/core/health';
+
+import { automationRunsDirSegments, type AutomationRunRecord } from '../types.js';
+
+import { createAutomationStore, type AutomationStore } from './store.js';
+
+/**
+ * 后台服务这一刻的处境。
+ *
+ * 四档，**`unavailable` 与 `stopped` 必须分得开**（`status` 要区分"没在跑"与"在跑但
+ * 不健康"，而"这个进程压根没有这东西"是它们之外的第三种）：
+ *
+ * - `unavailable`——**本进程**没装探针。命令行那一路走的就是这一档。
+ * - `stopped`——有，但此刻没在运行。
+ * - `running`——在运行，且自认健康。
+ * - `unhealthy`——在，但答不上来或自认不健康。**探针出任何岔子都落在这一档**，
+ *   不许落回 `running`：无人值守的场景里，"我以为它在跑"是最贵的那种错。
+ *
+ * 前三档与 `@topos/core/health` 的 `HealthState` **同名同义**，第四档
+ * （`unavailable`）是本能力块专有的——core 不认识"定时任务"这个词，也不该认识，
+ * 所以翻档这一层住在这里而不是那里。
+ */
+export type AutomationSchedulerState = 'unavailable' | 'stopped' | 'running' | 'unhealthy';
+
+export interface AutomationSchedulerStatus {
+  readonly state: AutomationSchedulerState;
+  /**
+   * 这一档的理由，**一句可以直接摆给用户看的话**。
+   *
+   * 与 `CapabilityState.pinned` 同一个路子：状态自己带着理由，界面不必为每一档
+   * 各写一份说辞，也就不会出现两处说法不一致。
+   */
+  readonly detail: string;
+}
+
+/** 问一次后台服务。**由组合根提供**；没有提供方是正常形态，不是缺失。 */
+export type AutomationSchedulerProbe = () =>
+  AutomationSchedulerStatus | Promise<AutomationSchedulerStatus>;
+
+/**
+ * 没有提供方时的那一档。
+ *
+ * ## 这一档的语义是「**本进程**没装探针」，不是「本机没在跑」
+ *
+ * 触发条件是 `resolveSchedulerStatus` 里 `probe === undefined`，而探针只在装了它的
+ * 那个组合根里有。桌面宿主装了，命令行没装——**所以走到这一档的实际上只有命令行
+ * 那一路，而那是对的：那个进程里确实没有后台服务。**
+ *
+ * 于是措辞**不许替另一个进程回答**。写成"本机后台服务未运行、请启动它"的话，一个
+ * 正开着桌面应用的用户会在命令行里读到一句关于自己机器的假话——那与它要修的那句
+ * 错误同类，只是方向相反。
+ *
+ * ## 三段式里的"下一步"指向一条真的执行得了的命令
+ *
+ * 按 `rules/user-facing-copy.md`：发生了什么 / 为什么 / 接下来做什么。末段给
+ * `topos daemon status` 而不是 `topos daemon start`——**此刻还不知道它在不在跑**，
+ * 叫人去启动一个可能已经在跑的东西，是在让他执行一个可能毫无意义的动作。
+ */
+const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
+  state: 'unavailable',
+  detail:
+    '本进程不执行定时任务，它们由本机的后台服务执行；' +
+    '后台服务随桌面应用启动，也随它退出而停止。' +
+    '请使用 topos daemon status 查看它此刻是否在运行。',
+};
+
+/**
+ * 探针答不上来时的那一档。三段式：发生了什么 / 为什么 / 下一步。
+ *
+ * **这一句只有这一份，宿主的 `health/probe.ts` 读的就是这个常量。** 从前那边另抄了
+ * 一份，前半句逐字相同、后半句已经分叉（这边写「请重启应用」，那边写「请退出并重新
+ * 打开应用」），而 `probe.ts` 自己的注释说这两处是"同一件事的两层保险"——同一件事在
+ * 屏幕上有两种说法，用户读到哪一种取决于是哪一层先答不上来，没有任何一处说得出
+ * 为什么。抄两份的东西不会被改两份（与 `errors.ts` 的 `failWorkspace` 同一条裁决）。
+ *
+ * 统一取「请退出并重新打开应用」：本轮其余各处（健康判定那几档、
+ * `bootstrap-credential.ts` 的 `FAILURE_MESSAGES`）用的都是这一句，而"重启应用"
+ * 与"重启计算机"在中文里差着一个字，读的人分不清要重开哪一个。
+ */
+export const SCHEDULER_SILENT: AutomationSchedulerStatus = {
+  state: 'unhealthy',
+  detail:
+    '无法获取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。' +
+    '请退出并重新打开应用后重试；若状态仍无法获取，请在「设置 → 诊断」中查看运行环境检查结果。',
+};
+
+/** 把探针（或它的缺席）翻成一档状态。**任何岔子都不会翻成 `running`。** */
+export async function resolveSchedulerStatus(
+  probe: AutomationSchedulerProbe | undefined,
+): Promise<AutomationSchedulerStatus> {
+  if (probe === undefined) {
+    return SCHEDULER_ABSENT;
+  }
+  try {
+    return await probe();
+  } catch {
+    return SCHEDULER_SILENT;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 「应用最后一次运行到什么时候」
+// ---------------------------------------------------------------------------
+
+/**
+ * 空白区间的起点：**应用最后一次运行到的那个时刻**。
+ *
+ * 它是 `../missed.ts` 推导"错过了几次"的唯一输入，来源是心跳记录的 `beatEpochMs`
+ * （`@topos/core/health`）——那份文件是后台服务写的，它一死文件就停在最后一拍上。
+ */
+export interface AutomationDowntime {
+  readonly lastAliveEpochMs: number;
+}
+
+/**
+ * 取一次这个读数。**由组合根提供；没有提供方是正常形态，不是缺失。**
+ *
+ * 形状与 `AutomationSchedulerProbe` 一致，理由也一致（`preview.seam` 的样板）：
+ * 定义在这里、提供方由组合根装、缺省一个都不接、不接的结果是**那一格整个缺席**
+ * 而不是一个 0。0 的意思是"一次都没错过"，那是一句凭空的好消息。
+ */
+export type AutomationDowntimeProbe = () => AutomationDowntime | undefined;
+
+/**
+ * 从盘上那份心跳里把「最后一次活着」取出来，**并在这一刻就冻住**。
+ *
+ * ## 为什么是"捕获"而不是"每次去读"
+ *
+ * 后台服务起来之后**第一件事就是拍一拍**（`startHeartbeat` 里那句"起来就先写一拍"）。
+ * 也就是说，等到 `automation.list` 被调的时候，盘上那份心跳记的已经是**本次运行**的
+ * 时刻了——"上一次运行到哪"这个问题那时再也答不出来，而现读现算得到的会是一个恒等于
+ * "刚刚"的起点，于是错过次数恒为 0：一句每次都说得出口、每次都是假的好消息。
+ *
+ * 所以这个函数要在**起心跳之前**被调一次，把上一次运行留下的那个时刻拿在手里。
+ * 读不到、或者读不回来，都是 `undefined`——**"不知道"不许被翻成"零次"**。
+ */
+export function captureAutomationDowntime(home: string): AutomationDowntimeProbe {
+  const captured = lastAliveIn(home);
+  return () => captured;
+}
+
+function lastAliveIn(home: string): AutomationDowntime | undefined {
+  let text: string;
+  try {
+    text = readFileSync(daemonHeartbeatPath(home), 'utf8');
+  } catch {
+    /*
+     * 文件不在与读不动（权限、IO）在这里是同一档：两种情形下「应用最后一次运行到
+     * 什么时候」都没有答案。**这两件事的区别归健康判定管**（它必须分开，因为一个说
+     * "没在跑"、一个说"不知道"，下一步不一样）；本函数的下游只有一个分支——有起点
+     * 就推导，没有就那一格缺席。
+     *
+     * **"文件不在"现在是罕见形态，不是常态。** 从前正常收场会把它删掉，于是每关一次
+     * 应用都会走到这里；现在收场留下一份 `lifecycle: 'closed'` 的终局记录，走到这里
+     * 的只剩"第一次运行"与"数据根被清过"。
+     */
+    return undefined;
+  }
+  const record = parseHeartbeat(text);
+  return record === undefined ? undefined : { lastAliveEpochMs: record.beatEpochMs };
+}
+
+/** **全仓唯一读系统时区的地方**（理由见文件头第一节）。 */
+export function automationTimeZone(): string {
+  const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return typeof resolved === 'string' && resolved !== '' ? resolved : 'UTC';
+}
+
+/**
+ * 一个「数据根 + 用户」一份 store。
+ *
+ * ## 缓存不是为了省那点开销
+ *
+ * 是为了让 `claimRun` 的进程内串行队列**只有一条**：每次调用现造一个的话，两次并发
+ * 认领会各自排在自己的空队列后面，而那条队列正是"同一个窗口只认领得到一次"今天唯一
+ * 的依据（`store.ts` 文件头第二条）。调度主循环与模型手里那几件工具因此必须拿到
+ * **同一个实例**，用例钉的是引用相等（`toBe`）。
+ *
+ * ## 键为什么是两样东西
+ *
+ * 从前它是 `WeakMap<ToposHost, AutomationStore>`。搬到这里之后键不能再是宿主——
+ * 插件包够不着那个类型，而命令行那个组合根压根没有 `ToposHost`；工具那一侧手里
+ * 有的是 `run.session.workspace`，它上面挂着 `process` 与 `userId` 两样
+ * （`composition/workspace.ts`）。
+ *
+ * `ProcessContext` 自己**没有** `userId`，所以键必须是两者的组合：外层
+ * `WeakMap` 挂在数据根上（进程上下文被回收时整张表跟着走），内层 `Map` 按用户分。
+ * 反过来（`Map` 在外）会让一个 `ProcessContext` 在 dispose 之后仍被强引用住。
+ */
+const STORES = new WeakMap<ProcessContext, Map<string, AutomationStore>>();
+
+export function automationStoreFor(process: ProcessContext, userId: string): AutomationStore {
+  const perUser = STORES.get(process) ?? new Map<string, AutomationStore>();
+  STORES.set(process, perUser);
+  const cached = perUser.get(userId);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const store = createAutomationStore({
+    docs: process.docs,
+    runs: process.storage.createEventStore<AutomationRunRecord>(
+      path.join(process.home, ...automationRunsDirSegments(userId)),
+    ),
+    userId,
+    now: Date.now,
+    defaultTimeZone: automationTimeZone(),
+  });
+  perUser.set(userId, store);
+  return store;
+}

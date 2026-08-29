@@ -67,7 +67,7 @@ function harness(overrides: { supervision?: 'platform' | 'on-demand' } = {}) {
     },
   });
   /**
-   * 盘上那一份的读法。**逐字照 `automation/wiring.ts` 的 `lastAliveIn()`**：
+   * 盘上那一份的读法。**逐字照 `@topos/plugin-automation` 的 `lastAliveIn()`**：
    * 读文本 → `parseHeartbeat` → 取字段。断言走这条路而不是 `beat.snapshot()`，
    * 是因为"错过了几次"那一格拿到的就是这条路的产物，快照里有而文件里没有的东西
    * 对它一点用都没有。
@@ -172,7 +172,7 @@ describe('心跳', () => {
    *
    * 正常收场从前把心跳文件删掉，而这一轮把"关掉应用"变成了正常收场的默认路径。于是
    * 「应用未运行期间错过了几次」那一格的起点（`beatEpochMs`）在最主要的场景上一次都
-   * 取不到——`automation/wiring.ts` 的 `lastAliveIn()` 读不到文件就是 `undefined`，
+   * 取不到——`@topos/plugin-automation` 的 `lastAliveIn()` 读不到文件就是 `undefined`，
    * 那一格整个缺席，且沿途一声不响。
    */
   it('正常收场留下一份终局记录，「上一次活着是什么时候」仍读得回来', () => {

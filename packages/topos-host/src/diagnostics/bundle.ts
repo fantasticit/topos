@@ -30,15 +30,15 @@
  * 互相印证的。
  */
 import { windowStartOfKey, type AutomationRunRecord } from '@topos/plugin-automation';
-import type { AutomationRawTask, AutomationStore } from '@topos/plugin-automation/node';
+import {
+  automationTimeZone,
+  resolveSchedulerStatus,
+  type AutomationRawTask,
+  type AutomationStore,
+} from '@topos/plugin-automation/node';
 
 import { automationRefOfSessionId, automationSessionIdOf } from '../automation/dispatch.js';
-import {
-  automationSchedulerProbeFor,
-  automationStoreFor,
-  hostAutomationTimeZone,
-  resolveSchedulerStatus,
-} from '../automation/wiring.js';
+import { automationSchedulerProbeFor, automationStoreFor } from '../automation/wiring.js';
 import { doctorCheck } from '../doctor-check.js';
 import { daemonHeartbeatPath, readHealth } from '../health/index.js';
 import type { ToposHost } from '../host.js';
@@ -283,7 +283,7 @@ export async function bundleOf(
         platform: process.platform,
         nodeVersion: process.version,
         // **宿主自己那个读数**（全仓唯一读系统时区的地方），不在这里另读一次。
-        hostTimeZone: hostAutomationTimeZone(),
+        hostTimeZone: automationTimeZone(),
         nowEpochMs: at,
         home: host.process.home,
         userId: host.userId,

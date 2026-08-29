@@ -41,7 +41,7 @@ import {
   SCHEDULER_SILENT,
   type AutomationSchedulerProbe,
   type AutomationSchedulerStatus,
-} from '../automation/wiring.js';
+} from '@topos/plugin-automation/node';
 
 import { isProcessAlive } from '../process-alive.js';
 

@@ -17,6 +17,18 @@ export {
   type AutomationTaskScan,
 } from './store.js';
 export {
+  SCHEDULER_SILENT,
+  automationStoreFor,
+  automationTimeZone,
+  captureAutomationDowntime,
+  resolveSchedulerStatus,
+  type AutomationDowntime,
+  type AutomationDowntimeProbe,
+  type AutomationSchedulerProbe,
+  type AutomationSchedulerState,
+  type AutomationSchedulerStatus,
+} from './wiring.js';
+export {
   DEFAULT_QUIESCE_TIMEOUT_MS,
   startScheduleLoop,
   type ScheduleDispatch,

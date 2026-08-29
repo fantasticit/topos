@@ -7,7 +7,7 @@
  * 都得过：命令行说一句与实际无关的话，或者长出第二份读法。
  *
  * 这个文件**只剩再导出**，不许在这里补任何一行判定或字段。留着它是因为宿主内部有
- * 一串按路径引它的地方（`automation/wiring.ts` 的 `lastAliveIn()`、`health/heartbeat.ts`
+ * 一串按路径引它的地方（`@topos/plugin-automation` 的 `lastAliveIn()`、`health/heartbeat.ts`
  * 的写方、诊断包），**改 import 路径与本轮的目的无关**，而每改一处就多一次把
  * `lastAliveIn()` 弄坏的机会——那是「应用未运行期间错过了几次」唯一的起点。
  *
