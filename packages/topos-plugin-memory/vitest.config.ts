@@ -52,6 +52,7 @@ export default defineConfig({
          * 自己那两个桶是同一条理由。
          */
         'src/index.ts',
+        'src/node/index.ts',
       ],
       // 棘轮下限：设在当前基线下方留少量冗余。只允许上调。
       thresholds: { statements: 95, branches: 90, functions: 95, lines: 95 },

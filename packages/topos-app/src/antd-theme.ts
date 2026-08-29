@@ -4,7 +4,7 @@ import { surfaceOf, type ColorScheme, type Surface } from './theme.js';
 
 export function antdTheme(
   scheme: ColorScheme,
-  typeSize = 15,
+  typeSize = 14,
   wallpaper = false,
   surface: Surface = surfaceOf(scheme),
 ): ThemeConfig {

@@ -588,12 +588,7 @@ describe('转录呈现', () => {
     });
   });
 
-  /*
-   * 逐件产物**跟着轮次走**（`artifact.published` 落成转录里的行，见 turn-scope 用例）。
-   * 资料库这条路只剩一个**会话级**入口：历史会话是从日志重放出来的，而日志里没有那个
-   * 事件，那时唯一能证明"这个会话产出过东西"的仍是资料库。
-   */
-  it('历史回放在会话末尾铺出本会话产物，不只给一个计数入口', () => {
+  it('对话末尾不再追加会话级产物汇总', () => {
     render(
       <App
         initial={{
@@ -613,45 +608,7 @@ describe('转录呈现', () => {
         ]}
       />,
     );
-    expect(document.querySelectorAll('[data-artifact-card="f1"]')).toHaveLength(1);
-    expect(document.querySelector('[data-artifact-all]')?.getAttribute('data-artifact-count')).toBe(
-      '1',
-    );
-  });
-
-  it('同一次会话里同一内容只算一份产物', () => {
-    render(
-      <App
-        initial={{
-          ...initialState(),
-          route: 'transcript',
-          currentSessionId: 'a',
-          sessions: [session({ sessionId: 'a' })],
-        }}
-        transcript={{
-          lastSeq: 1,
-          seen: new Set<string>(),
-          rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text: 'done' }],
-        }}
-        library={[
-          libraryItem({
-            id: 'f1',
-            name: '华为公司整体概览调研报告.md',
-            bytes: 9100,
-            sessionId: 'a',
-          }),
-          libraryItem({
-            id: 'f2',
-            name: '华为公司整体概览调研报告',
-            bytes: 9100,
-            sessionId: 'a',
-          }),
-        ]}
-      />,
-    );
-    expect(document.querySelector('[data-artifact-all]')?.getAttribute('data-artifact-count')).toBe(
-      '1',
-    );
+    expect(document.querySelector('[data-artifact-all]')).toBeNull();
   });
 
   it('过程行有则进正文，没有就不占位', () => {

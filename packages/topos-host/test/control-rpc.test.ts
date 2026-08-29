@@ -86,8 +86,11 @@ describe('控制面资产与资料库 RPC', () => {
       });
       expect([
         'result' in search && Array.isArray(search.result) && search.result.length > 0,
+        'result' in search &&
+          Array.isArray(search.result) &&
+          search.result.some((row: { runId?: string }) => row.runId === 'r1'),
         'result' in retrieve && !JSON.stringify(retrieve.result).includes('http'),
-      ]).toEqual([true, true]);
+      ]).toEqual([true, true, true]);
     });
   });
 

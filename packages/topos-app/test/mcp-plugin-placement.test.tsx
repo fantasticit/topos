@@ -29,7 +29,9 @@ describe('MCP 管理入口', () => {
   it('作为插件页的独立页签挂载', async () => {
     render(<ConnectorsPane defaultTab="mcp" mcp={port} />);
 
-    expect(document.querySelector('[data-tab="mcp"]')).not.toBeNull();
+    const mcpTab = document.querySelector('[data-tab="mcp"]');
+    expect(mcpTab).not.toBeNull();
+    expect(mcpTab?.querySelector('svg')).not.toBeNull();
     await waitFor(() => expect(document.querySelector('[data-mcp-center="true"]')).not.toBeNull());
   });
 

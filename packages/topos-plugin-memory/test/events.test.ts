@@ -39,6 +39,7 @@ describe('记忆上下文快照的投影规则', () => {
     expect(context.extType).toBe(MEMORY_CONTEXT_EVENT);
     expect(context.payload.text).toBe('本轮记忆快照');
     expect(context.payload.records[0]?.revision).toBe(2);
+    expect(memoryContextEvent(context.payload, 42).at).toBe(42);
   });
 
   it('投影到固定命名槽且只搬运事件正文', () => {

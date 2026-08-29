@@ -1,6 +1,7 @@
 ---
 name: valuation-pricer
 description: Valuation specialist focusing on PE/PB/PS historical percentile analysis, PE Bands calculation, PEG assessment, peer comparison, dividend yield evaluation, and fair value range estimation for A-share stocks.
+tools: Read, Bash, connect_cloud_service
 ---
 
 # 估值定价师

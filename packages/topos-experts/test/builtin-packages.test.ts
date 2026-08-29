@@ -17,7 +17,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
-import { expertDefinitionsOf, type ExpertPackageDefaults } from '@topos/core';
+import {
+  expertDefinitionsOf,
+  parseExpertConfig,
+  resolveExpertConfig,
+  type ExpertPackageDefaults,
+} from '@topos/core';
 
 import { describe, expect, it } from 'vitest';
 
@@ -151,6 +156,27 @@ describe('随仓预制的专家包', () => {
     for (const team of teams) {
       expect(team.roster.persona.body.length).toBeGreaterThan(0);
       expect(expertDefinitionsOf([team]).has(team.manifest.lead)).toBe(false);
+    }
+  });
+
+  it('A股研究团队声明的金融连接工具在宿主已注册时进入每位成员的运行工具表', async () => {
+    const found = await builtinExpertPackages(DEFAULTS);
+    const source = found.expertSources.find((one) => one.pluginId === 'a-share-analysis');
+
+    expect(source).toBeDefined();
+    for (const name of (await source?.source.list()) ?? []) {
+      const text = await source?.source.load(name);
+      const config = parseExpertConfig(text as string, name);
+      const resolved = resolveExpertConfig(config, [
+        'Read',
+        'Glob',
+        'Grep',
+        'Bash',
+        'Skill',
+        'connect_cloud_service',
+      ]);
+
+      expect(resolved.toolNames).toContain('connect_cloud_service');
     }
   });
 

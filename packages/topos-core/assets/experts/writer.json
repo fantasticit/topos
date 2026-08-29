@@ -11,7 +11,7 @@
     "这段内容改写给管理层看，长度砍一半"
   ],
   "category": "内容与文档",
-  "tools": ["Read", "Write", "Edit", "Glob", "Grep"],
+  "tools": ["Read", "Write", "Edit", "Glob", "Grep", "Bash"],
   "optionalTools": ["Skill"],
   "tier": "balanced",
   "mode": "workspace-write"

@@ -1,5 +1,6 @@
 import { Button, Card, Input, Select } from 'antd';
 import { Puzzle, Search, Wrench } from 'lucide-react';
+import type { KeyboardEvent } from 'react';
 
 import { AgentIcon } from './AgentIcon.js';
 import { expertIdentityOf, toneOfName } from './agent-identity.js';
@@ -277,7 +278,12 @@ function clickProp(
   onOpen: ((kind: AssetKind, name: string) => void) | undefined,
   kind: AssetKind,
   name: string,
-): { onClick?: () => void } {
+): {
+  onClick?: () => void;
+  onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
+  role?: 'button';
+  tabIndex?: 0;
+} {
   if (onOpen === undefined) {
     return {};
   }
@@ -285,5 +291,14 @@ function clickProp(
     onClick: () => {
       onOpen(kind, name);
     },
+    onKeyDown: (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+      }
+      event.preventDefault();
+      onOpen(kind, name);
+    },
+    role: 'button',
+    tabIndex: 0,
   };
 }

@@ -312,3 +312,53 @@
     min-width: 220px;
   }
 }
+
+@media (max-width: 560px) {
+  .pluginTabs :global(.ant-tabs-nav) {
+    flex-wrap: wrap;
+  }
+
+  .pluginTabs :global(.ant-tabs-nav-wrap) {
+    width: 100%;
+    flex: 1 0 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .pluginTabs :global(.ant-tabs-nav-list) {
+    transform: none !important;
+  }
+
+  .pluginTabs :global(.ant-tabs-nav-operations) {
+    display: none;
+  }
+
+  .pluginTabs :global(.ant-tabs-extra-content) {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .tools {
+    width: 100%;
+  }
+
+  .toolsSearch {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+
+  .originFilter {
+    width: 104px;
+  }
+
+  .grid,
+  .expertGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card[data-connector-kind='skill'] {
+    min-height: 148px;
+    max-height: none;
+  }
+}

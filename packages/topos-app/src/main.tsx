@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import 'antd/dist/reset.css';
 import './tokens.css';
-// 玻璃**参数**全在 tokens.css；这一份只说「哪一面吃哪一档」，必须排在它后面。
+// 液态玻璃的材质参数与表面映射独立成层，且只在对应原生主题开启时生效。
+import './liquid-glass.css';
 import './native-chrome.css';
 import './markdown.css';
 

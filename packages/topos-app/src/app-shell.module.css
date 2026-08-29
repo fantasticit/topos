@@ -48,6 +48,11 @@
   margin: 10px 10px 10px 0;
   border-radius: var(--radius-panel);
   overflow: hidden;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-surface);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
 }
 
 :global(html[data-glass='on']) .dockBottom {
@@ -85,8 +90,30 @@
 }
 
 .frame {
+  position: relative;
   height: 100%;
   overflow: hidden;
+}
+
+.compactScrim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-overlay);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: hsl(var(--background) / 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+}
+
+.compactScrim:hover,
+.compactScrim:focus-visible {
+  background: hsl(var(--background) / 0.56) !important;
 }
 
 .main {
@@ -113,6 +140,11 @@
 
 .conversationColumn {
   --conversation-content-inset: 38px;
+  /* 输入框正文相对外框还有 `.body` 14px + 编辑器 4px，两条基线必须分开。 */
+  --conversation-field-text-inset: 18px;
+  --conversation-text-inset: calc(
+    var(--conversation-content-inset) + var(--conversation-field-text-inset)
+  );
 
   display: flex;
   min-width: 0;
@@ -137,6 +169,41 @@
 @media (max-width: 1040px) {
   .workArea[data-transcript-preview-open='true'] {
     grid-template-columns: minmax(0, 1fr) minmax(320px, 0.85fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .frame {
+    padding-left: 68px;
+  }
+
+  .responsiveSider {
+    position: absolute !important;
+    inset: 0 auto 0 0;
+    z-index: calc(var(--z-overlay) + 1);
+  }
+
+  :global(html[data-glass='on']) .root :global(.ant-layout-sider).responsiveSider {
+    margin: 6px;
+  }
+
+  :global(html[data-glass='on']) .main {
+    margin: 6px 6px 6px 0;
+  }
+
+  .workArea[data-transcript-preview-open='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .previewColumn {
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-overlay);
+    border-left: 0;
+  }
+
+  .dockBottom {
+    padding: 8px var(--space-page-inline) 12px;
   }
 }
 

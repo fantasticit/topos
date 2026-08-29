@@ -1,4 +1,4 @@
-import { AgentIcon } from './AgentIcon.js';
+import { AgentAvatar } from './AgentAvatar.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { expertIdentityOf, memberIdentityOf } from './agent-identity.js';
 import { PROCESS_KIND_LABELS, processState } from './process-names.js';
@@ -35,13 +35,15 @@ function rosterName(name: string): string {
  * 「忙活半天没成，界面上没有任何一句话」。
  */
 /**
- * 名字旁边那一格「用的是谁的本事」。**与名字同词时不摆**。
+ * 名字旁边那一格「用的是谁的本事」。只要事件给了专家，就必须摆出来。
  *
  * 两格各自回答一个问题（团里的哪个位置 / 这个位置上用的是谁的本事），所以缺省两个
- * 都要。但团队配置里成员名常常就是专家标识——那时它回答不了第二个问题，只是把
- * 第一个答案再念一遍。
+ * 都要。展示名完全相同时省掉第二份文字，但专家字段仍用于头像与身份解析。
  */
 function roleAsideOf(member: TeamMemberRow): string | undefined {
+  if (member.expert.trim() === '') {
+    return undefined;
+  }
   const role = expertIdentityOf(member.expert).label;
   return role === rosterName(member.member) ? undefined : role;
 }
@@ -97,20 +99,25 @@ function MemberCard(props: { member: TeamMemberRow }) {
       ) : null}
       <p className={styles.meta} data-member-meta="">
         <span className={styles.expertFace} aria-hidden="true">
-          <AgentIcon icon={memberIdentityOf(member.member, member.expert).icon} size={15} />
+          <AgentAvatar
+            agent={member.expert}
+            icon={memberIdentityOf(member.member, member.expert).icon}
+            size={15}
+            fill
+          />
         </span>
         {/*
-         * 名字是成员自己的；专家是"用的是谁的本事"，两个都要——**除非它们是同一个词**。
-         *
-         * 团队配置里成员名常常就是专家标识（`data-analyst` 既是位置也是本事），
-         * 那时并排摆两遍读起来像两件事，还白占掉一张窄卡里最宝贵的横向空间
-         * （实测把状态徽章挤成了竖排）。`ProcessCard.tsx` 对「类别标签 vs 标题」
-         * 早写过同一条规矩，这里是它漏掉的另一对。
+         * 名字是成员自己的；专家是"用的是谁的本事"。两者相同时只显示一次，头像
+         * 仍按专家身份解析，既保留身份信息，也避免在窄卡抬头里重复占位。
          */}
         <span className={styles.expertName} data-roster-name="">
           {rosterName(member.member)}
         </span>
-        {role === undefined ? null : <span className={styles.expertRole}>{role}</span>}
+        {role === undefined ? null : (
+          <span className={styles.expertRole} data-roster-expert="">
+            {role}
+          </span>
+        )}
         <span className={styles.topicTag}>{processState(member.status)}</span>
       </p>
       {/*
@@ -169,35 +176,39 @@ function EntryGroup(props: {
     <section className={styles.topicGroup} data-board-topic={props.topic}>
       <p className={styles.topicHead}>{topicLabelOf(props.topic, props.members)}</p>
       {props.entries.map((entry) => (
-        <article
-          key={entry.seq}
-          data-entry-seq={String(entry.seq)}
-          data-entry-at={String(entry.at)}
-          data-entry-by={entry.by}
-          data-tone={signerIdentityOf(entry.by, props.members).tone}
-          className={styles.entry}
-        >
-          <p className={styles.meta}>
-            {/*
-             * 落款也是一位可辨识的人：**同名同色**，一栏结论账里谁写的一眼看得出。
-             * 认人靠的是名册（`signerIdentityOf`），不是专家表——`by` 是成员名，
-             * 查专家表会让同一位在名册与落款上长成两个人。
-             */}
-            <span className={styles.expertFace} aria-hidden="true">
-              <AgentIcon icon={signerIdentityOf(entry.by, props.members).icon} size={15} />
-            </span>
-            <span className={styles.expertName}>
-              {signerIdentityOf(entry.by, props.members).label}
-            </span>
-          </p>
-          {/* 留言与成员结论同源，同样是 markdown；写下的留言不会再变，`live` 恒假。 */}
-          {/* 桌面壳整页禁选，黑板上的留言正是这块板存在的意义，得让用户抄得走。 */}
-          <div className={styles.content} data-selectable>
-            <MarkdownBody text={entry.content} live={false} />
-          </div>
-        </article>
+        <EntryCard key={entry.seq} entry={entry} members={props.members} />
       ))}
     </section>
+  );
+}
+
+function EntryCard(props: { entry: BoardEntry; members: readonly TeamMemberRow[] }) {
+  const { entry, members } = props;
+  const signer = signerIdentityOf(entry.by, members);
+  const expert = members.find((member) => member.member === entry.by)?.expert;
+  return (
+    <article
+      data-entry-seq={String(entry.seq)}
+      data-entry-at={String(entry.at)}
+      data-entry-by={entry.by}
+      data-tone={signer.tone}
+      className={styles.entry}
+    >
+      <p className={styles.meta}>
+        <span className={styles.expertFace} aria-hidden="true">
+          <AgentAvatar
+            {...(expert === undefined ? {} : { agent: expert })}
+            icon={signer.icon}
+            size={15}
+            fill
+          />
+        </span>
+        <span className={styles.expertName}>{signer.label}</span>
+      </p>
+      <div className={styles.content} data-selectable>
+        <MarkdownBody text={entry.content} live={false} />
+      </div>
+    </article>
   );
 }
 

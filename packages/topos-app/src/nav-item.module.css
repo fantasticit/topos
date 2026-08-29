@@ -59,3 +59,20 @@
   height: 40px;
   padding: 0;
 }
+
+/*
+ * 液态玻璃已经由整块侧栏承担，导航项不再逐行套玻璃，否则会形成重复的边框网格。
+ * 交互反馈改由文字明度与字重承担，盒模型始终不变。
+ */
+:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn),
+:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn):hover,
+:global(html[data-native-style='liquid-glass']) .item:global(.ant-btn):active,
+:global(html[data-native-style='liquid-glass']) .item[data-active='true'] {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+:global(html[data-native-style='liquid-glass']) .item:hover {
+  color: hsl(var(--foreground) / 0.76);
+}

@@ -1,9 +1,7 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding-bottom: 22px;
-  border-bottom: 1px solid hsl(var(--border));
+  gap: 14px;
 }
 
 .heading {
@@ -13,8 +11,9 @@
 }
 
 .heading strong {
-  font-size: var(--fs-md);
-  font-weight: 600;
+  color: hsl(var(--foreground) / 0.62);
+  font-size: var(--fs-sm);
+  font-weight: 550;
 }
 
 .heading span {
@@ -23,31 +22,95 @@
   line-height: 1.6;
 }
 
-.section :global(.ant-form-item:last-child) {
-  margin-bottom: 0;
+.card {
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 16px;
+  background: hsl(var(--card) / 0.58);
+}
+
+.row {
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(240px, 0.9fr);
+  align-items: center;
+  gap: 20px;
+  padding: 10px 16px;
+}
+
+.row + .row {
+  border-top: 1px solid hsl(var(--border));
+}
+
+.label {
+  color: hsl(var(--foreground));
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.control {
+  position: relative;
+  min-width: 0;
 }
 
 .recorder:global(.ant-btn) {
-  height: 48px;
+  width: 100%;
+  height: 40px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding-inline: 14px;
+  justify-content: flex-start;
+  padding-inline: 14px 40px;
   color: hsl(var(--foreground));
   text-align: left;
+  border-radius: 12px;
 }
 
 .recorder span {
   font-size: var(--fs-sm);
-  font-weight: 550;
-}
-
-.recorder small {
-  color: hsl(var(--foreground) / 0.48);
-  font-size: var(--fs-2xs);
+  font-weight: 500;
 }
 
 .recorder[data-recording='true'] {
   border-color: hsl(var(--primary));
   background: hsl(var(--primary) / 0.05);
+}
+
+.recorder[data-recording='false'] span:only-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.clear:global(.ant-btn) {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 28px;
+  height: 28px;
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.error {
+  display: block;
+  margin-top: 6px;
+  color: hsl(var(--destructive));
+  font-size: var(--fs-2xs);
+  line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+  .row {
+    min-height: 0;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .recorder:global(.ant-btn) {
+    height: 40px;
+  }
+
+  .clear:global(.ant-btn) {
+    top: 6px;
+  }
 }

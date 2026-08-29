@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Tag, Typography } from 'antd';
+import { Tag, Typography } from 'antd';
 import { ChevronDown } from 'lucide-react';
 
 import { cx } from './cx.js';
@@ -116,23 +116,29 @@ export function ProcessShell(props: {
   return (
     <div className={styles.card} data-process-open={String(open)} {...props.attrs}>
       {expandable ? (
-        <Button
-          type="text"
-          size="small"
+        <div
+          role="button"
+          tabIndex={0}
           className={styles.head ?? ''}
           data-process-toggle=""
           aria-expanded={open}
-          icon={icon}
           onClick={() => {
             setPicked(!open);
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              setPicked(!open);
+            }
+          }}
         >
+          {icon}
           {title}
           {summary}
           {tag}
           {state}
           {chevron}
-        </Button>
+        </div>
       ) : (
         // 不可展开时也不该长成一个按钮：那是在邀请一次不会发生的交互。
         <div className={styles.head} data-process-static="">

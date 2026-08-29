@@ -13,7 +13,7 @@
  * frontmatter（`键: 值`，闭集，未知键当场报错）+ 正文。三条与兄弟模块逐字相同的
  * 纪律：格式是词法的不是自然语言的；未知键不得被静默忽略；这里不填缺省。
  *
- * ## 闭集里放了六个键，产出只有三个——这是本文件唯一需要论证的裁决
+ * ## 工具声明是需求，不是授权
  *
  * 闭集取的是实测分布（`third/` 下 49 份，44 份有 frontmatter）：
  * `description` 44 / `name` 43 / `maxTurns` 21 / `color` 21 / `vibe` 7 / `emoji` 7。
@@ -23,6 +23,7 @@
  * | --- | --- | --- | --- |
  * | `name` | ✅ | ✅ | 它是谁。三处点名（`agentName` / `leadAgent` / `memberAgents`）认的就是它 |
  * | `description` | ✅ | ✅ | 它干什么。**模型面**，与 `ExpertConfig.description` 同一栏 |
+ * | `tools` | ✅ | ✅ | 它需要什么；最终只能命中宿主本轮已经注册的工具 |
  * | `maxTurns` | ✅ | ❌ | **轮次预算是部署级决定**，见下 |
  * | `color` / `emoji` / `vibe` | ✅ | ❌ | **展示面的真相源是 `ExpertConfig` 那七栏**，见下 |
  *
@@ -40,9 +41,9 @@
  * 集中 token（`rules/frontend-theming.md`），收下它等于给自己开一个例外。
  * **代价同样如实说**：作者写了 `emoji: 🎨`，界面上不会有那个图标，且没有一处报错。
  *
- * **闭集之外一律抛**，其中两个键值得点名：别家生态的 agent 文件里出现过 `tools:`
- * 与 `mode:`。它们**必须**抛而不是"认得但不消费"——让一份 md 看起来声明得了
- * 工具面与沙箱模式而实际一条都不生效，是所有静默里最贵的一种。
+ * `tools` 只进入 `optionalTools`：包能表达依赖，但不能凭空注册工具，也不能绕过宿主的
+ * 能力开关、MCP 配置与沙箱。未安装的声明会被忽略，已注册的才进入派生运行。
+ * `mode:` 仍拒收；沙箱模式是部署决定，不能由市场资产放宽。
  */
 import { isSafePathSegment } from '../scope/paths.js';
 import { PERSONA_SECTION_ID } from '../prompt/override.js';
@@ -61,6 +62,7 @@ export const AGENT_FRONTMATTER_KEYS = [
   'color',
   'emoji',
   'vibe',
+  'tools',
 ] as const;
 
 /**
@@ -75,6 +77,8 @@ export interface AgentDefinition {
   readonly name: string;
   /** 模型面的一句话。与 `ExpertConfig.description` 同一栏，不是给用户看的那句。 */
   readonly description: string;
+  /** 包作者声明的工具需求；是否可用由宿主本轮注册表裁决。 */
+  readonly tools: readonly string[];
   /** 正文原文（首尾空白已去）。**这就是这个 agent 的系统提示词。** */
   readonly body: string;
 }
@@ -137,6 +141,26 @@ function requiredField(fields: ReadonlyMap<string, string>, key: string, source:
   return value;
 }
 
+function toolsOf(fields: ReadonlyMap<string, string>, source: string): readonly string[] {
+  const raw = fields.get('tools');
+  if (raw === undefined) {
+    return Object.freeze([]);
+  }
+  const unwrapped = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw;
+  const tools = unwrapped
+    .split(',')
+    .map((one) => one.trim().replace(/^(['"])(.*)\1$/, '$2'))
+    .filter((one) => one !== '');
+  if (tools.length === 0) {
+    throw invalid(`agent 定义 ${source} 的 tools 已声明却没有任何工具名`);
+  }
+  const duplicate = tools.find((tool, index) => tools.indexOf(tool) !== index);
+  if (duplicate !== undefined) {
+    throw invalid(`agent 定义 ${source} 的 tools 重复声明了 ${duplicate}`);
+  }
+  return Object.freeze(tools);
+}
+
 /**
  * 解析一份 agent 定义。
  *
@@ -164,6 +188,7 @@ export function parseAgentDefinition(source: string, text: string): AgentDefinit
     );
   }
   const description = requiredField(fields, 'description', source);
+  const tools = toolsOf(fields, source);
 
   const body = text.slice(matched[0].length).trim();
   if (body === '') {
@@ -171,7 +196,7 @@ export function parseAgentDefinition(source: string, text: string): AgentDefinit
     throw invalid(`agent 定义 ${source} 的正文是空的；正文就是它的系统提示词，不能缺`);
   }
 
-  return Object.freeze({ source, name, description, body });
+  return Object.freeze({ source, name, description, tools, body });
 }
 
 /**

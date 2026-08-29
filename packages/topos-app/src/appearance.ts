@@ -2,6 +2,7 @@ import {
   extractPalette,
   NATIVE_SKIN,
   nativeStyleKey,
+  skinColorsForScheme,
   skinToChannels,
   userSkinOf,
   type PixelBuffer,
@@ -18,14 +19,14 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = {
   font: 'ui-sans-serif, system-ui, sans-serif',
-  typeSize: 15,
+  typeSize: 14,
   skin: NATIVE_SKIN,
 };
 
 const SIZE_MIN = 10;
 const SIZE_MAX = 32;
 
-export const TYPE_SIZE_STEPS = [12, 15, 16, 17, 18, 20, 22] as const;
+export const TYPE_SIZE_STEPS = [12, 14, 15, 16, 17, 18, 20, 22] as const;
 
 export function clampTypeSize(value: number): number {
   if (Number.isNaN(value)) {
@@ -49,6 +50,11 @@ export function applyAppearance(
   root.dataset.font = appearance.font;
   root.dataset.size = String(appearance.typeSize);
   root.dataset.skin = appearance.skin.id;
+  if (nativeStyleKey(appearance.skin) === 'liquid-glass') {
+    root.dataset.glass = 'on';
+  } else {
+    delete root.dataset.glass;
+  }
   /*
    * **字体、字号、圆角、语义色调走同一处**（`theme-tokens.ts`）。
    *
@@ -66,7 +72,7 @@ export function applyAppearance(
     root.style.removeProperty('background-image');
     if (appearance.skin.origin === 'native' && appearance.skin.id !== NATIVE_SKIN.id) {
       root.dataset.nativeStyle = nativeStyleKey(appearance.skin);
-      writeChannels(root, appearance.skin.colors, scheme);
+      writeChannels(root, skinColorsForScheme(appearance.skin, scheme), scheme);
       return;
     }
     delete root.dataset.nativeStyle;
@@ -89,7 +95,7 @@ export function applyAppearance(
    * （WebKit，没有）；而换一张小图两边都好，所以它只挑大图。
    */
   root.style.setProperty('background-image', `url(${JSON.stringify(hero)})`);
-  writeChannels(root, appearance.skin.colors, scheme);
+  writeChannels(root, skinColorsForScheme(appearance.skin, scheme), scheme);
 }
 
 function writeChannels(

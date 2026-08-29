@@ -5,22 +5,23 @@
 }
 
 .head {
+  appearance: none;
   display: inline-flex;
   align-self: flex-start;
   align-items: center;
   gap: 8px;
   height: auto;
-  padding: 3px 4px;
+  padding: 3px 0;
+  background: transparent;
   color: hsl(var(--subtle));
+  cursor: pointer;
+  font: inherit;
   text-align: left;
 }
 
-.head:global(.ant-btn),
-.head:global(.ant-btn):hover,
-.head:global(.ant-btn):active,
-.head:global(.ant-btn):focus-visible {
-  gap: 8px;
-  color: hsl(var(--subtle));
+.head:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 
 .mark {
