@@ -56,6 +56,14 @@ export default defineConfig({
         '../topos-plugin-workflow/src/node/index.ts',
       ),
       '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
+      '@topos/plugin-automation/node': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/index.ts',
+      ),
+      '@topos/plugin-automation': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/index.ts',
+      ),
       '@topos/plugin-memory/node': path.resolve(
         __dirname,
         '../topos-plugin-memory/src/node/index.ts',

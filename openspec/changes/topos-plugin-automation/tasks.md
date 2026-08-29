@@ -60,16 +60,24 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
 
 ## 1. 新包骨架
 
-- [ ] 1.1 `packages/topos-plugin-automation/`：两入口 `package.json`、`tsconfig*`、
+- [x] 1.1 `packages/topos-plugin-automation/`：两入口 `package.json`、`tsconfig*`、
       `vitest.config.ts`、`.eslintrc`
-- [ ] 1.2 **`.eslintrc` 里落 `no-restricted-imports`**：`.` 入口对 `@topos/core`
-      只许 `import type`、禁 `node:` import（design §3 的护栏，**十行，不许推迟**）
-- [ ] 1.3 `pnpm-workspace` + 依赖，`pnpm install` 通过
-- [ ] 1.4 **三张 vitest 别名表**（host / cli / app）登记新包，注意 `/node` 子入口
-      必须排在裸包名之前
-- [ ] 1.5 **`packages/topos-desktop/scripts/build-sidecar.mjs` 的 `SIDECAR_PACKAGES`**
-      登记新包——host 加上依赖的那一秒 `sidecar-bundle.test.ts` 就红
-- [ ] 1.6 `pnpm build` 通过
+- [x] 1.2 护栏落地，**三条不是一条**：`src/**` 禁 `node:`（`src/node/**` 放行）、
+      `@topos/core` 根入口只许 `import type`、需要值时引 `@topos/core/protocol`。
+      **写法上要注意**：`allowTypeImports` 只有 `@typescript-eslint/no-restricted-imports`
+      认得，写在基础规则上 ESLint 直接判配置非法（实测 `should NOT have additional
+    properties`），所以是两条规则并列
+- [x] 1.2b **护栏加了第二道**：`test/package/browser-safe-entry.test.ts` 静态扫描
+      `src/`（排除 `src/node/`）。理由与 core 的 `protocol/no-node-dependency.test.ts`
+      一字不差——**`.eslintrc` 本身可以被改掉，改掉之后没有任何东西会红**。
+      变异检验：`node:fs` 红、值导入 core 红、`import type` 放行
+- [x] 1.3 `pnpm install` 通过（`pnpm-workspace.yaml` 用的是 `packages/*`，新包自动收录，
+      不用改）
+- [x] 1.4 别名表登记 **host 与 cli 两张**，`/node` 子入口排在裸包名前面。
+      **app 那张不在本节**：它今天一个 `@topos/plugin-*` 都不引，等 §9 引真类型时再加
+- [x] 1.5 `build-sidecar.mjs` 的 `SIDECAR_PACKAGES` 登记新包（`sidecar-bundle.test.ts`
+      36 条绿）
+- [x] 1.6 `pnpm build` / `typecheck` / `lint` 通过
 
 ## 2. 搬家
 
@@ -123,6 +131,10 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
 
 ## 5. 工具面
 
+- [ ] 5.0 **删掉 `app/test/tool-labels.test.ts` 里给本包开的临时豁免**。§1 立包时
+      `src/` 只有两个入口桶、扫不出工具，那条"每棵树都真的交出了工具名"的用例当场红，
+      于是加了一行显式豁免并写明移除条件。**工具一落地就删**——留着它这个包从此
+      逃过那条用例，而那正是它存在的理由（扫空一棵树，下面每条断言在那一整块上空转）
 - [ ] 5.1 按 design §5.1 那张对照表实现四件工具——**十二格逐格对**
 - [ ] 5.2 `trigger` 三选一变体，**cron 写不进来**
 - [ ] 5.3 **`workspaceId` 必填**，不给时当场失败并列出可选工作区

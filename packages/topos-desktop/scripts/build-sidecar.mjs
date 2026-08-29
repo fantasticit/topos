@@ -234,6 +234,7 @@ export const SIDECAR_PACKAGES = Object.freeze([
   Object.freeze({ name: '@topos/experts', dir: 'topos-experts' }),
   Object.freeze({ name: '@topos/plugin-app-theme', dir: 'topos-plugin-app-theme' }),
   Object.freeze({ name: '@topos/plugin-artifact', dir: 'topos-plugin-artifact' }),
+  Object.freeze({ name: '@topos/plugin-automation', dir: 'topos-plugin-automation' }),
   Object.freeze({ name: '@topos/plugin-context', dir: 'topos-plugin-context' }),
   Object.freeze({ name: '@topos/plugin-mcp', dir: 'topos-plugin-mcp' }),
   Object.freeze({ name: '@topos/plugin-memory', dir: 'topos-plugin-memory' }),
