@@ -382,6 +382,7 @@
   display: grid;
   gap: 6px;
   margin-top: 24px;
+  margin-inline-start: var(--conversation-content-inset, 38px);
   padding-top: 14px;
   border-top: 1px solid hsl(var(--border));
 }
