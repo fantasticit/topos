@@ -41,7 +41,11 @@ import {
   artifactPromptFlags,
   artifactToolExtension,
 } from '@topos/plugin-artifact';
-import { AUTOMATION_PROMPT_FLAG } from '@topos/plugin-automation/node';
+import {
+  AUTOMATION_PROMPT_FLAG,
+  automationToolExtension,
+  resolveSchedulerStatus,
+} from '@topos/plugin-automation/node';
 import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
@@ -116,6 +120,7 @@ import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
+import { automationSchedulerProbeFor } from './automation/wiring.js';
 import { appThemeConfig } from './app-theme-config.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -236,13 +241,15 @@ interface WiringFacts {
   /**
    * 定时任务这一块装不装。
    *
-   * **今天它只有一个消费者——那一节提示词**（`promptFlagsOf`）。四件工具还没落地
-   * （tasks §5），落地时判据必须仍是这一格，不许另写一个 `enabled.has('automation')`：
-   * 两处判定迟早对同一次拨动给出不同答案，而分歧的现象是"提示词说你建得了定时任务、
-   * 工具表里没有"，模型会照着说明去调一个不存在的工具。
+   * **两个消费者，判据只此一格**：那一节提示词（`promptFlagsOf`）与四件工具
+   * （`toolExtensions` 里那一支）。不许另写一个 `enabled.has('automation')`——两处判定
+   * 迟早对同一次拨动给出不同答案，而分歧的现象是"提示词说你建得了定时任务、工具表里
+   * 没有"，模型会照着说明去调一个不存在的工具。`automation-tools-wire.test.ts` 钉着
+   * 这两样同进同出。
    *
-   * 它是个布尔而不是一份配置，因为这一块不需要宿主往插件那侧带任何事实——调度器
-   * 状态由探针答（`main.ts` 装的那个），存储由 `automationStoreFor` 造。
+   * 它是个布尔而不是一份配置，因为这一块不需要宿主往插件那侧带任何**事实**——调度器
+   * 状态由探针答（`main.ts` 装的那个，工具那一支递的是一个现问的闭包），
+   * 存储由 `automationStoreFor` 造。
    */
   readonly automation: boolean;
   /**
@@ -884,6 +891,23 @@ async function pluginWiringOf(
        * `facts.wiki` 那个对象——与上面那个键同一个引用，不可能分岔。
        */
       ...(facts.wiki === undefined ? [] : [wikiToolExtension(facts.wiki)]),
+      /*
+       * 定时任务四件。**与上面那格标志同进同出**（`facts.automation` 只此一处判定）：
+       * 少工具，模型读着一段教它建定时任务的说明却一件都调不了；少标志，
+       * `assemblePrompt` 对 `when: automation` 抛 `UNKNOWN_FLAG`，整份提示词装不出来。
+       *
+       * **探针递的是一个每次现问的函数**，不是当场取到的那一个：探针在后台服务起来的
+       * 那一刻才装上（`main.ts` 的 `provideAutomationScheduler`），而工具贡献在每一轮
+       * 装配时求值。当场取的话，一个先开会话、后起服务的进程里那一格会一直停在
+       * "本进程没装探针"上——一句每次都说得出口、而且是假的坏消息。
+       */
+      ...(facts.automation
+        ? [
+            automationToolExtension({
+              scheduler: () => resolveSchedulerStatus(automationSchedulerProbeFor(input.host)),
+            }),
+          ]
+        : []),
       /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
