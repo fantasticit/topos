@@ -65,17 +65,18 @@ export type ApprovalCause = (typeof APPROVAL_CAUSES)[number];
  * **一份任务的预先批准**：无人值守时，这条任务可以自行放行到什么程度。
  *
  * 它是三种寿命里的第三种（design §3.5）：部署默认管一次运行、会话同意管一次调用或
- * 一条会话，而它由用户在创建任务时定，**跨会话常驻**，只能在「定时任务」里改。
+ * 一条会话，而它随任务定义走、**跨会话常驻**——它的寿命与修改路径由调用方决定，
+ * core 不认识那条路径长什么样。
  *
  * 两半合在一个值对象里，因为**单独任何一半都有洞**：只收窄可写集合挡不住工作区内的
  * `rm -rf`，只按类别放行挡不住逐个文件覆写。拆成两个配置项就等于允许只配一半。
  *
- * **只能由 `parseAutomationPreapproval` 造出来**（`security/approval.ts`）。那道闸是
+ * **只能由 `parseUnattendedPreapproval` 造出来**（`security/approval.ts`）。那道闸是
  * fail-closed 的：`danger-full-access` 与未知值一律拒。理由很具体——`isUnrestricted`
  * 下调用方走**显式分支直接启动原命令行、根本不进接缝**，`assertConfinedPolicy` 沿途
  * 一次都不会响；而这份配置来自一份可以被手改的 JSON，类型系统在那里一点忙帮不上。
  */
-export interface AutomationPreapproval {
+export interface UnattendedPreapproval {
   /** 这条任务跑在哪一档。**类型层就排除了 `danger-full-access`**。 */
   readonly approvedMode: ConfinedSandboxMode;
   /**
@@ -161,7 +162,7 @@ export interface ApprovalGate {
    * 事后唯一能据以判断"这次为什么执行了"的东西。它挂在闸门上只是因为闸门本来就是
    * 从组合根一路传到管线的那个对象，多一条平行的传递路径只会多一处忘了传的机会。
    */
-  readonly preapproval: AutomationPreapproval | undefined;
+  readonly preapproval: UnattendedPreapproval | undefined;
 }
 
 // ── 提问侧 ────────────────────────────────────────────────────────────────

@@ -6,7 +6,7 @@ import {
   listSessionIds,
   listWorkspaceIds,
   openWorkspaceContext,
-  type AutomationPreapproval,
+  type UnattendedPreapproval,
   type ModelTransport,
   type ProcessContext,
   type SessionEntry,
@@ -862,7 +862,7 @@ export class ToposHost {
     sandboxMode: SandboxOption,
     modelProfileId?: string,
     /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
-    preapproval?: AutomationPreapproval,
+    preapproval?: UnattendedPreapproval,
   ): Promise<HostSession> {
     /*
      * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，

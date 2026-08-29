@@ -78,7 +78,7 @@ export const AUTOMATION_APPROVED_MODE_FIELD = '执行权限';
  *
  * **可写那一档的说明刻意与别处对 `workspace-write` 的描述不同。** 桌面交互档下
  * 它放行的是整个主目录（`node/writable-roots.ts` 非 Windows 返回 `[homedir]`），
- * 而自动化运行**已经被收窄**成"工作区 + 临时区"（core 的 `narrowPolicyForAutomation`）。
+ * 而自动化运行**已经被收窄**成"工作区 + 临时区"（core 的 `narrowPolicyForUnattended`）。
  * 照抄那一份会把一句已经不成立的话摆到用户眼前，而这一格恰恰是用户唯一一次
  * 判断"让它在无人看管时能做到哪一步"的机会。
  */
@@ -98,7 +98,7 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
      *
      * 只读的运行仍然可能有**交付落点**：组合根把工作区里的成果与草稿两个目录作为额外
      * 可写根交给**派生运行**（团队成员 / 子代理，见 `@topos/core/deploy` 的
-     * `ensureDerivedWritableRoots`），而 `narrowPolicyForAutomation` 只收掉工作区**之外**
+     * `ensureDerivedWritableRoots`），而 `narrowPolicyForUnattended` 只收掉工作区**之外**
      * 的那些——工作区里的这两个留着。
      *
      * ## 但它**只对派生运行成立**，这句话不能反过来说过头

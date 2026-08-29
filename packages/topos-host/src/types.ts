@@ -1,4 +1,4 @@
-import type { AgentRequest, AutomationPreapproval } from '@topos/core';
+import type { AgentRequest, UnattendedPreapproval } from '@topos/core';
 
 // 类型引用，运行期擦除——`host.ts` 反过来引本文件不会形成真的循环。
 import type { ToposHost } from './host.js';
@@ -86,7 +86,7 @@ export interface QueuedInput {
   readonly sandboxMode: SandboxOption;
   readonly modelProfileId?: string | undefined;
   /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不带**。 */
-  readonly preapproval?: AutomationPreapproval | undefined;
+  readonly preapproval?: UnattendedPreapproval | undefined;
 }
 
 /**
@@ -220,11 +220,11 @@ export interface RunSubmit {
    * 用户手动提交）一律不给——那些路上有人可问，预批准既无必要也不该存在。
    *
    * 给了它就意味着两件事同时发生：模式来源记成 `preapproval` 而不是冒充"用户当场
-   * 点了头"，以及可写集合按 `narrowPolicyForAutomation` 收窄——**宿主那份"整个
+   * 点了头"，以及可写集合按 `narrowPolicyForUnattended` 收窄——**宿主那份"整个
    * `$HOME`"（`defaultWritableRootsFor`）进不来**。少了这一格，无人值守的定时任务
    * 就跑在整个主目录可写的策略下，而界面已经反过来向用户承诺了收窄。
    */
-  readonly preapproval?: AutomationPreapproval | undefined;
+  readonly preapproval?: UnattendedPreapproval | undefined;
 }
 
 export type RunDriver = (host: ToposHost, submit: RunSubmit) => Promise<void>;

@@ -33,8 +33,8 @@ export { ASK_TOOL_NAME, DEFAULT_ASK_TIMEOUT_MS, createAskTools, createAskUserToo
 /*
  * **无人值守时的预先批准。**
  *
- * 转出的是"解析 + 处置"两件，不是一个开关：`parseAutomationPreapproval` 是**唯一**
- * 造得出 `AutomationPreapproval` 的地方（fail-closed，拒 `danger-full-access`、拒未知
+ * 转出的是"解析 + 处置"两件，不是一个开关：`parseUnattendedPreapproval` 是**唯一**
+ * 造得出 `UnattendedPreapproval` 的地方（fail-closed，拒 `danger-full-access`、拒未知
  * 值、拒未知 violation 类别），`applyPreapproval` 是拿到闸门结局之后那一步。
  *
  * 两件都必须在公开面上：组合根要用前者解析任务文档，管线要用后者处置结局，
@@ -46,6 +46,6 @@ export {
   PreapprovalError,
   applyPreapproval,
   isPreapprovalError,
-  parseAutomationPreapproval,
+  parseUnattendedPreapproval,
 } from './approval.js';
-export type { AutomationPreapproval } from './types.js';
+export type { UnattendedPreapproval } from './types.js';

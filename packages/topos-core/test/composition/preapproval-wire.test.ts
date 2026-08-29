@@ -24,7 +24,7 @@ import {
   openWorkspaceContext,
 } from '@/composition/index';
 import { createToolSuite } from '@/composition/tools';
-import { parseAutomationPreapproval } from '@/security/index';
+import { parseUnattendedPreapproval } from '@/security/index';
 
 import { dropHome, makeHome } from './support';
 
@@ -44,7 +44,7 @@ async function fixture(label: string) {
 }
 
 /** 一份合法的预批准。**只能由解析层造**——那道闸拒 `danger-full-access` 与未知类别。 */
-const PREAPPROVAL = parseAutomationPreapproval({
+const PREAPPROVAL = parseUnattendedPreapproval({
   approvedMode: 'workspace-write',
   allowedViolations: ['path.outside'],
 });

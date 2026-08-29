@@ -599,7 +599,7 @@ export type {
   AskCause,
   AskOutcome,
   AskResult,
-  AutomationPreapproval,
+  UnattendedPreapproval,
   BoundaryGuard,
   InputResponder,
   PermissionAnswer,
@@ -615,12 +615,12 @@ export {
   /*
    * **预先批准的解析层必须转出，否则 `ToolSuiteConfig.preapproval` 是一格填不进去的配置。**
    *
-   * 它是**唯一**造得出 `AutomationPreapproval` 的地方（fail-closed：拒
+   * 它是**唯一**造得出 `UnattendedPreapproval` 的地方（fail-closed：拒
    * `danger-full-access`、拒未知类别、拒 `delete.bulk`）。不转出的后果实测过——宿主
    * 那一侧压根构造不出这个值，于是收窄从不触发、`modeSource` 永远记成 `approval`，
    * 而 core 这边"接通了"的用例自己构造入参，一条都不会红。
    */
-  parseAutomationPreapproval,
+  parseUnattendedPreapproval,
 } from './security/index.js';
 
 /*

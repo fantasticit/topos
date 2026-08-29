@@ -25,13 +25,13 @@ import {
   applyPreapproval,
   createApprovalGate,
   isPreapprovalError,
-  parseAutomationPreapproval,
+  parseUnattendedPreapproval,
 } from '@/security/approval';
 import type { Countdown, TimeoutSeam } from '@/security/deadline';
 import {
   APPROVAL_CAUSES,
   type ApprovalOutcome,
-  type AutomationPreapproval,
+  type UnattendedPreapproval,
 } from '@/security/types';
 
 const NEVER: TimeoutSeam = (): Countdown => ({
@@ -59,7 +59,7 @@ const BULK_DELETE: BoundaryViolation = {
 
 const SUBJECT = { callId: 'call-1', toolName: 'Write', input: { path: 'x' } };
 
-const PREAPPROVAL = parseAutomationPreapproval({
+const PREAPPROVAL = parseUnattendedPreapproval({
   approvedMode: 'workspace-write',
   allowedViolations: ['path.outside', 'network.egress'],
 });
@@ -76,7 +76,7 @@ function catchError(run: () => unknown): unknown {
 /** 跑一次审批，再把预批准策略叠上去——**这两步刻意是分开的**（判据 3）。 */
 async function settle(
   options: Parameters<typeof createApprovalGate>[0],
-  preapproval: AutomationPreapproval | undefined = PREAPPROVAL,
+  preapproval: UnattendedPreapproval | undefined = PREAPPROVAL,
   violation: BoundaryViolation = PATH_OUTSIDE,
 ): Promise<{ gate: ApprovalOutcome; settled: ApprovalOutcome }> {
   const gate = createApprovalGate({ guard: () => violation, timer: NEVER, ...options });
@@ -86,7 +86,7 @@ async function settle(
 
 describe('预批准的解析层：fail-closed，未知值也拒', () => {
   it('合法的一份原样解析出来，并且是冻结的——解析之后没有人再改得动它', () => {
-    const parsed = parseAutomationPreapproval({
+    const parsed = parseUnattendedPreapproval({
       approvedMode: 'read-only',
       allowedViolations: ['host.tool'],
     });
@@ -99,24 +99,24 @@ describe('预批准的解析层：fail-closed，未知值也拒', () => {
 
   it('`danger-full-access` 当场拒——它下面调用方走显式分支，沿途一个断言都不会响', () => {
     expect(() =>
-      parseAutomationPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] }),
+      parseUnattendedPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] }),
     ).toThrow();
   });
 
   it('未知的模式值也拒，而不是当作没配——TypeScript 对一份手改的 JSON 帮不上忙', () => {
     expect(() =>
-      parseAutomationPreapproval({ approvedMode: 'workspace_write', allowedViolations: [] }),
+      parseUnattendedPreapproval({ approvedMode: 'workspace_write', allowedViolations: [] }),
     ).toThrow();
-    expect(() => parseAutomationPreapproval({ approvedMode: 42, allowedViolations: [] })).toThrow();
+    expect(() => parseUnattendedPreapproval({ approvedMode: 42, allowedViolations: [] })).toThrow();
   });
 
   it('缺了模式这一项就拒，不给缺省——库替部署方选一档等于把安全等级藏进依赖里', () => {
-    expect(() => parseAutomationPreapproval({ allowedViolations: [] })).toThrow();
+    expect(() => parseUnattendedPreapproval({ allowedViolations: [] })).toThrow();
   });
 
   it('文档里写着 `delete.bulk` 就整份拒，而不是悄悄把它筛掉', () => {
     expect(() =>
-      parseAutomationPreapproval({
+      parseUnattendedPreapproval({
         approvedMode: 'workspace-write',
         allowedViolations: ['path.outside', 'delete.bulk'],
       }),
@@ -125,22 +125,22 @@ describe('预批准的解析层：fail-closed，未知值也拒', () => {
 
   it('未知的边界类别也拒——枚举之外的字符串在别处只会被静默忽略', () => {
     expect(() =>
-      parseAutomationPreapproval({ approvedMode: 'read-only', allowedViolations: ['rm.rf'] }),
+      parseUnattendedPreapproval({ approvedMode: 'read-only', allowedViolations: ['rm.rf'] }),
     ).toThrow();
   });
 
   it('形状不对（不是对象、类别不是数组）一律拒', () => {
-    expect(() => parseAutomationPreapproval('workspace-write')).toThrow();
-    expect(() => parseAutomationPreapproval(null)).toThrow();
+    expect(() => parseUnattendedPreapproval('workspace-write')).toThrow();
+    expect(() => parseUnattendedPreapproval(null)).toThrow();
     expect(() =>
-      parseAutomationPreapproval({ approvedMode: 'read-only', allowedViolations: 'path.outside' }),
+      parseUnattendedPreapproval({ approvedMode: 'read-only', allowedViolations: 'path.outside' }),
     ).toThrow();
   });
 
   it('抛的是可判别的解析错误，宿主据它把这份任务标成配置有误而不是当成运行故障', () => {
     let caught: unknown;
     try {
-      parseAutomationPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] });
+      parseUnattendedPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] });
     } catch (error: unknown) {
       caught = error;
     }
@@ -151,12 +151,12 @@ describe('预批准的解析层：fail-closed，未知值也拒', () => {
 
   it('错误码分得清是哪一项配坏了——「档位不对」与「类别不对」要指向界面上不同的两栏', () => {
     const badMode = catchError(() =>
-      parseAutomationPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] }),
+      parseUnattendedPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] }),
     );
     const badKind = catchError(() =>
-      parseAutomationPreapproval({ approvedMode: 'read-only', allowedViolations: ['delete.bulk'] }),
+      parseUnattendedPreapproval({ approvedMode: 'read-only', allowedViolations: ['delete.bulk'] }),
     );
-    const badShape = catchError(() => parseAutomationPreapproval(null));
+    const badShape = catchError(() => parseUnattendedPreapproval(null));
 
     expect(isPreapprovalError(badMode, 'INVALID_PREAPPROVED_MODE')).toBe(true);
     expect(isPreapprovalError(badMode, 'INVALID_ALLOWED_VIOLATION')).toBe(false);
@@ -166,7 +166,7 @@ describe('预批准的解析层：fail-closed，未知值也拒', () => {
 
   it('一个类别都不放行是合法的一份：它只表达「按这一档跑，且什么都不预先放行」', () => {
     expect(
-      parseAutomationPreapproval({ approvedMode: 'read-only', allowedViolations: [] })
+      parseUnattendedPreapproval({ approvedMode: 'read-only', allowedViolations: [] })
         .allowedViolations,
     ).toEqual([]);
   });
@@ -281,7 +281,7 @@ describe('预批准按 violation 类别生效，`delete.bulk` 一律不放行', 
     const forged = Object.freeze({
       approvedMode: 'workspace-write',
       allowedViolations: Object.freeze(['path.outside', 'delete.bulk']),
-    }) as AutomationPreapproval;
+    }) as UnattendedPreapproval;
 
     const { settled } = await settle({}, forged, BULK_DELETE);
 
@@ -293,7 +293,7 @@ describe('预批准按 violation 类别生效，`delete.bulk` 一律不放行', 
     const forged = Object.freeze({
       approvedMode: 'workspace-write',
       allowedViolations: Object.freeze(['path.outside', 'delete.bulk']),
-    }) as AutomationPreapproval;
+    }) as UnattendedPreapproval;
 
     const { settled } = await settle({}, forged, PATH_OUTSIDE);
 
@@ -408,7 +408,7 @@ describe('措辞的两条结构性约束', () => {
     const preapproval = Object.freeze({
       approvedMode: 'workspace-write',
       allowedViolations: Object.freeze([kind]),
-    }) as AutomationPreapproval;
+    }) as UnattendedPreapproval;
     const { settled } = await settle({}, preapproval, SAMPLES[kind]);
     expect(settled.cause).toBe('preapproved');
     return settled.reason;
@@ -443,13 +443,13 @@ describe('措辞的两条结构性约束', () => {
     const HOST_PLACES = ['定时任务', '新建任务', '资料库', '插件', '设置', '工作区'];
     const messages = [
       catchError(() =>
-        parseAutomationPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] }),
+        parseUnattendedPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] }),
       ),
       catchError(() =>
-        parseAutomationPreapproval({ approvedMode: 'read-only', allowedViolations: ['rm.rf'] }),
+        parseUnattendedPreapproval({ approvedMode: 'read-only', allowedViolations: ['rm.rf'] }),
       ),
       catchError(() =>
-        parseAutomationPreapproval({
+        parseUnattendedPreapproval({
           approvedMode: 'read-only',
           allowedViolations: ['delete.bulk'],
         }),

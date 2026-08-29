@@ -28,7 +28,7 @@
  * 于是这里**不写映射函数**：写一个只会给"哪一档对哪一档"这件已经由类型答完的事
  * 再开一个出错的机会，而那种错是静默的。
  */
-import { parseAutomationPreapproval, type AutomationPreapproval } from '@topos/core';
+import { parseUnattendedPreapproval, type UnattendedPreapproval } from '@topos/core';
 
 import { HostError } from '../errors.js';
 import type { ToposHost } from '../host.js';
@@ -114,7 +114,7 @@ function missingWorkspace(task: AutomationTask): HostError {
 /**
  * 这条任务的**预先批准**。
  *
- * ## 为什么必须走 `parseAutomationPreapproval`，不许自己拼一个对象
+ * ## 为什么必须走 `parseUnattendedPreapproval`，不许自己拼一个对象
  *
  * 那道闸是 fail-closed 的，且它挡的三样在这里都是活的：拒 `danger-full-access`
  * （无人值守时没有人能当场点头，而那一档**不经沙箱接缝**，沿途一个断言都不会响）、
@@ -130,9 +130,9 @@ function missingWorkspace(task: AutomationTask): HostError {
  *
  * 哪天任务文档真的长出这一格，它从这里读，判定仍在同一道闸上。
  */
-function preapprovalOf(task: AutomationTask): AutomationPreapproval {
+function preapprovalOf(task: AutomationTask): UnattendedPreapproval {
   try {
-    return parseAutomationPreapproval({
+    return parseUnattendedPreapproval({
       approvedMode: task.approvedMode,
       allowedViolations: [],
     });

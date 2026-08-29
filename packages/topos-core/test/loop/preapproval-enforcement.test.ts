@@ -16,9 +16,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { dispatchToolCalls } from '@/loop/pipeline';
 import type { BoundaryViolation } from '@/protocol/requests';
-import { createApprovalGate, parseAutomationPreapproval } from '@/security/approval';
+import { createApprovalGate, parseUnattendedPreapproval } from '@/security/approval';
 import type { Countdown, TimeoutSeam } from '@/security/deadline';
-import type { AutomationPreapproval, PermissionResponder } from '@/security/types';
+import type { UnattendedPreapproval, PermissionResponder } from '@/security/types';
 
 import { fakeTool, makeLoopFixture, type LoopFixture } from './support';
 
@@ -52,20 +52,20 @@ const BULK_DELETE: BoundaryViolation = {
   paths: ['/home/u/Documents'],
 };
 
-const PREAPPROVAL = parseAutomationPreapproval({
+const PREAPPROVAL = parseUnattendedPreapproval({
   approvedMode: 'workspace-write',
   allowedViolations: ['path.outside'],
 });
 
 /** 硬造一份含 `delete.bulk` 的预批准：解析层拒得掉的东西，生效层也必须拒得掉。 */
-const FORGED: AutomationPreapproval = Object.freeze({
+const FORGED: UnattendedPreapproval = Object.freeze({
   approvedMode: 'workspace-write',
   allowedViolations: Object.freeze(['path.outside', 'delete.bulk']),
-}) as AutomationPreapproval;
+}) as UnattendedPreapproval;
 
 interface RunInput {
   readonly violation: BoundaryViolation;
-  readonly preapproval?: AutomationPreapproval | undefined;
+  readonly preapproval?: UnattendedPreapproval | undefined;
   readonly timer?: TimeoutSeam | undefined;
   readonly permission?: PermissionResponder | undefined;
 }

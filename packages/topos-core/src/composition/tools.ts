@@ -23,7 +23,7 @@ import { resolveSandboxPolicy } from '../exec/index.js';
 import { homeEscapePaths, runtimeCriticalPaths, runtimeReadableRoots } from '../scope/index.js';
 import {
   createAskTools,
-  type AutomationPreapproval,
+  type UnattendedPreapproval,
   type InputResponder,
 } from '../security/index.js';
 import {
@@ -122,16 +122,16 @@ export interface ToolSuiteConfig {
   /** 用户**本次显式批准**的模式，优先级最高。 */
   readonly approvedMode?: SandboxMode | undefined;
   /**
-   * **无人值守时的预先批准**（自动化任务在创建时定下的那一份）。
+   * **无人值守时的预先批准**（调用方在任务定义里定下的那一份）。
    *
-   * 只能由 `parseAutomationPreapproval` 造出来——那道闸 fail-closed，拒
+   * 只能由 `parseUnattendedPreapproval` 造出来——那道闸 fail-closed，拒
    * `danger-full-access`、拒未知值、拒未知 violation 类别。**给了它就意味着
    * 这一场没有人可问时仍会有动作发生**，因此它同时触发可写集合的收窄
    * （`resolveSandboxPolicy` 里那条分支），而不是只放宽一处。
    *
    * 缺省即"这一场没有预先批准"，与今天（无人可问就停住）一字不差。
    */
-  readonly preapproval?: AutomationPreapproval | undefined;
+  readonly preapproval?: UnattendedPreapproval | undefined;
   /** 模式之外逐条列名的额外可写根（如受限子代理的状态目录）。 */
   readonly extraWritableRoots?: readonly string[] | undefined;
   /**

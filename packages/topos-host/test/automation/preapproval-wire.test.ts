@@ -3,7 +3,7 @@
  *
  * ## 这份用例补的是一个实测存在过的空洞
  *
- * `parseAutomationPreapproval` 是唯一造得出 `AutomationPreapproval` 的地方，而在这次
+ * `parseUnattendedPreapproval` 是唯一造得出 `UnattendedPreapproval` 的地方，而在这次
  * 改动之前它**零产线调用者**：`ToolSuiteConfig.preapproval` 加好了、
  * `resolveSandboxPolicy` 的收窄分支写好了、`applyPreapproval` 也实现了，core 那侧还有
  * 一份用例守着它们——**那份用例自己构造入参**，于是宿主这一侧从来没有人构造过这个值。
