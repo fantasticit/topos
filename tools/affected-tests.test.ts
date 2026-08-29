@@ -73,7 +73,7 @@ function fakePnpmEnvironment(binDirectory: string, workspaces: unknown): NodeJS.
     chmodSync(executable, 0o755);
   }
   return {
-    ...process.env,
+    ...withoutGitRepositoryEnvironment(process.env),
     PATH: `${binDirectory}${path.delimiter}${process.env.PATH ?? ''}`,
     TOPOS_FAKE_RECORD: record,
     TOPOS_FAKE_WORKSPACES: JSON.stringify(workspaces),
@@ -940,12 +940,17 @@ describe('pre-push 输入', () => {
      */
     const decoy = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-git-env-decoy-')));
     const target = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-git-env-target-')));
+    const binDirectory = mkdtempSync(path.join(tmpdir(), 'topos-git-env-bin-'));
     const names = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'] as const;
     const previous = new Map(names.map((name) => [name, process.env[name]]));
     try {
       process.env.GIT_DIR = path.join(decoy, '.git');
       process.env.GIT_WORK_TREE = decoy;
       process.env.GIT_INDEX_FILE = path.join(decoy, '.git', 'index');
+      const childEnvironment = fakePnpmEnvironment(binDirectory, []);
+      for (const name of names) {
+        expect(childEnvironment[name]).toBeUndefined();
+      }
       runGit(decoy, 'init', '--quiet', '--initial-branch=main');
 
       runGit(target, 'init', '--quiet', '--initial-branch=main');
@@ -989,6 +994,7 @@ describe('pre-push 输入', () => {
       }
       rmSync(decoy, { recursive: true, force: true });
       rmSync(target, { recursive: true, force: true });
+      rmSync(binDirectory, { recursive: true, force: true });
     }
   });
 
