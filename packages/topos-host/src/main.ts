@@ -6,7 +6,12 @@ import { readDesktopConfig } from './desktop-config.js';
 import { createAutomationDispatch } from './automation/dispatch.js';
 import { startScheduleLoop, type ScheduleTimerSeam } from './automation/loop.js';
 import { startRunOutcomeWatcher } from './automation/outcome.js';
-import { automationStoreFor, provideAutomationScheduler } from './automation/wiring.js';
+import {
+  automationStoreFor,
+  captureAutomationDowntime,
+  provideAutomationDowntime,
+  provideAutomationScheduler,
+} from './automation/wiring.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';
 import { removeDaemonEndpoint } from './daemon-endpoint.js';
@@ -507,6 +512,21 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * "被抢先兑走"一模一样——把整条一次性凭据裁决买到的那次真警报，变成每次启动都响的假警报。
    */
   stderr.write(daemonReadyLine(listening));
+  /*
+   * 「上一次运行到哪」**必须在本次心跳盖掉那份文件之前问**，所以这一行排在
+   * `startHeartbeat` 前面，不是随手放的。
+   *
+   * `startHeartbeat` 起来就先写一拍（见下），而 `automation.list` 发生在那之后很久。
+   * 把读盘推迟到那时候，读到的永远是"刚刚"——错过次数恒为 0，一次都报不出来，
+   * 且**沿途不会有任何一处报错**。`captureAutomationDowntime` 在被调的这一刻就把
+   * 读数冻住，正是为了这个。
+   *
+   * **今天它只答得出非正常退出那一路。** 正常收场会把心跳文件删掉
+   * （`health/heartbeat.ts` 的 `stop()`，`verdict.ts` 靠"文件在不在"区分 `absent`
+   * 与 `exited`），而本轮改动恰恰把正常收场变成了关窗的默认路径。那一半要让
+   * `beatEpochMs` 在收场后活下来才补得上，记在 change 的「已知口子」里。
+   */
+  unwind.push(provideAutomationDowntime(host, captureAutomationDowntime(target.home)));
   /*
    * 心跳起在**取到单实例锁之后**（清单上写的就是这个）。
    *
