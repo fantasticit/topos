@@ -99,6 +99,11 @@ export function TranscriptPane(props: {
    */
   board?: TeamBoardData;
   /**
+   * 历史日志 `run.settled.usage.wallMs` 按运行顺序折出的真实墙钟。
+   * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
+   */
+  historicalDurations?: readonly (number | undefined)[];
+  /**
    * 「今天」是哪一天，用来决定时刻要不要带上日期。**读一次钉住**，别每次重渲都读——
    * 与诊断页的失败清单同一条（`FailureGroupList`）。传进来是为了测得出跨天那一档。
    */
@@ -124,6 +129,7 @@ export function TranscriptPane(props: {
   const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
+  let assistantIndex = 0;
   return (
     <section
       data-view="transcript"
@@ -143,6 +149,8 @@ export function TranscriptPane(props: {
                 />
               );
             }
+            const historicalDurationMs = props.historicalDurations?.[assistantIndex];
+            assistantIndex += 1;
             return (
               <AssistantTurn
                 key={block.rows[0]?.id ?? 'assistant'}
@@ -151,6 +159,7 @@ export function TranscriptPane(props: {
                 pendingIds={pendingIds}
                 outcomes={outcomes}
                 board={props.board ?? emptyBoard()}
+                {...(historicalDurationMs === undefined ? {} : { historicalDurationMs })}
                 onOpenLibrary={props.onOpenLibrary}
                 {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
               />
@@ -271,11 +280,14 @@ function AssistantTurn(props: {
   board: TeamBoardData;
   onOpenLibrary?: (() => void) | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
+  historicalDurationMs?: number | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
-  const durationMs = props.rows.find((row) => row.durationMs !== undefined)?.durationMs;
+  const durationMs =
+    props.rows.find((row) => row.durationMs !== undefined)?.durationMs ??
+    props.historicalDurationMs;
   const artifacts = props.rows.filter((row) => row.kind === 'artifact');
   return (
     <article className={styles.assistant} data-role="assistant">

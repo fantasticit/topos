@@ -76,8 +76,18 @@ function userRow(at: number | undefined, text = '帮我写报告'): TranscriptSt
   return state;
 }
 
-function paint(state: TranscriptState): void {
-  render(<TranscriptPane transcript={state} session={undefined} today={TODAY} />);
+function paint(
+  state: TranscriptState,
+  historicalDurations?: readonly (number | undefined)[],
+): void {
+  render(
+    <TranscriptPane
+      transcript={state}
+      session={undefined}
+      today={TODAY}
+      {...(historicalDurations === undefined ? {} : { historicalDurations })}
+    />,
+  );
 }
 
 describe('用户那一句的时刻', () => {
@@ -197,6 +207,19 @@ describe('助手那一段的耗时', () => {
 
     paint(state);
     expect(document.querySelector('[data-assistant-duration]')).toBeNull();
+  });
+
+  it('历史记账里的真实墙钟补回对应助手轮次', () => {
+    const state = fold(
+      [frame(1, { type: 'message.delta', channel: 'answer', text: '昨天答过了' }, 'replay-s1')],
+      true,
+    );
+
+    paint(state, [48_009]);
+
+    const shown = document.querySelector('[data-assistant-duration]');
+    expect(shown?.getAttribute('data-assistant-duration')).toBe('48009');
+    expect(shown?.textContent).toBe(durationTextOf(48_009));
   });
 });
 

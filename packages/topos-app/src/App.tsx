@@ -63,6 +63,7 @@ import { useMcp } from './use-mcp.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import { usePointerModality } from './use-pointer-modality.js';
+import { useHistoryDurations } from './use-history-durations.js';
 
 function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
@@ -187,6 +188,11 @@ export function App(props: AppProps) {
    */
   useSessionNotifications(sessions);
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
+  const historicalDurations = useHistoryDurations(
+    bridge,
+    state.currentSessionId,
+    state.workspaceId,
+  );
   const transcript =
     state.currentSessionId !== null && live.transcripts[state.currentSessionId] !== undefined
       ? live.transcripts[state.currentSessionId]
@@ -393,6 +399,7 @@ export function App(props: AppProps) {
           assets={assets}
           userName={live.userName}
           transcript={transcript ?? emptyTranscript()}
+          historicalDurations={historicalDurations}
           workTree={workTree}
           liveConnected={live.connected}
           workspaces={workspaces}

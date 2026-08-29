@@ -237,6 +237,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                         <TranscriptPane
                           key={props.current?.sessionId ?? 'empty-transcript'}
                           transcript={props.transcript}
+                          {...(props.historicalDurations === undefined
+                            ? {}
+                            : { historicalDurations: props.historicalDurations })}
                           session={props.current}
                           library={props.library}
                           board={props.board}
