@@ -57,6 +57,23 @@ const run = promisify(execFile);
 /** `git clone` 的超时。卡在一次取不动的克隆上比失败更难受——没有任何输出。 */
 const CLONE_TIMEOUT_MS = 120_000;
 
+const GIT_REPOSITORY_ENVIRONMENT = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+] as const;
+
+/** clone 必须自己发现目标仓库，不能继承调用方（尤其是 Git hook）的仓库位置。 */
+function gitCloneEnvironment(): NodeJS.ProcessEnv {
+  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+  for (const name of GIT_REPOSITORY_ENVIRONMENT) {
+    delete env[name];
+  }
+  return env;
+}
+
 async function isDirectory(target: string): Promise<boolean> {
   try {
     return (await stat(target)).isDirectory();
@@ -145,7 +162,7 @@ async function fetchSource(source: string): Promise<FetchedSource> {
   try {
     await run('git', ['clone', '--depth', '1', '--quiet', source, temp], {
       timeout: CLONE_TIMEOUT_MS,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      env: gitCloneEnvironment(),
       /*
        * **`execFile` 的 `windowsHide` 缺省是 `false`**（Node v22 的 `execFile` 里写着
        * `windowsHide: !!options.windowsHide`），不显式给就等于没给。
