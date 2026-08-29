@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 
 import { AutomationEditor } from './AutomationEditor.js';
+import { AutomationFact, AutomationMissedNote } from './AutomationFacts.js';
 import { AUTOMATION_APPROVED_MODE_FIELD } from './automation-draft.js';
 import {
   approvedModeLabelOf,
@@ -466,6 +467,12 @@ function AutomationTaskCard(props: {
         </span>
         <AutomationTaskToggle task={task} port={props.port} />
       </header>
+      {/*
+       * **摆在事实那几行之前。** 它是这张卡片上唯一一条"已经发生、且不会被补上"的
+       * 消息，而下面那几行说的是这条任务长什么样——把坏消息压在六行常态之后，
+       * 等于让用户自己去发现它。
+       */}
+      <AutomationMissedNote task={task} />
       <dl className={styles.facts}>
         <AutomationFact label="运行时间" value={triggerTextOf(task.trigger, task.timeZone)} />
         <AutomationFact label="下一次" value={nextRunTextOf(task.nextRun, task.timeZone)} />
@@ -491,7 +498,13 @@ function AutomationTaskCard(props: {
         />
       </dl>
       <div className={styles.cardActions}>
-        <Button type="text" size="small" icon={<History size={14} />} onClick={props.onOpenDetails}>
+        <Button
+          type="text"
+          size="small"
+          data-automation-details={task.taskId}
+          icon={<History size={14} />}
+          onClick={props.onOpenDetails}
+        >
           详情与记录
         </Button>
         <AutomationTaskActions taskId={task.taskId} port={props.port} />
@@ -530,6 +543,8 @@ function AutomationTaskDrawer(props: {
             </span>
             <AutomationTaskToggle task={props.task} port={props.port} />
           </header>
+          {/* 详情不该比卡片知道得少：同一块，同一份判据，只是间距归容器出。 */}
+          <AutomationMissedNote task={props.task} flush />
           <dl className={styles.drawerFacts}>
             <AutomationFact
               label="下一次"
@@ -708,17 +723,6 @@ function AutomationTaskActions(props: { readonly taskId: string; readonly port: 
         删除
       </Button>
     </Space>
-  );
-}
-
-function AutomationFact(props: { readonly label: string; readonly value: string }) {
-  return (
-    <div className={styles.fact}>
-      <dt className={styles.factLabel}>{props.label}</dt>
-      <Tooltip title={props.value} placement="topLeft" mouseEnterDelay={0.45}>
-        <dd className={styles.factValue}>{props.value}</dd>
-      </Tooltip>
-    </div>
   );
 }
 

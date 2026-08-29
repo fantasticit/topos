@@ -51,6 +51,35 @@
   gap: 12px;
 }
 
+/*
+ * 「执行时机」那一段。走琥珀，与「定时任务」那一屏顶上「后台服务不在」那一格同一条
+ * 通道（`--tone` 由元素上的 `data-tone` 给，亮暗两套的映射在 `tokens.css`）：它说的
+ * 不是一次失败，是一件会改变用户预期的事——他以为存进去就一定会跑。
+ */
+.lifecycle {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid hsl(var(--tone) / 0.35);
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.07);
+}
+
+.lifecycleTitle {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.9);
+}
+
+.lifecycleText {
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.65;
+  color: hsl(var(--foreground) / 0.72);
+}
+
 .field {
   display: flex;
   flex-direction: column;

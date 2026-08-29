@@ -80,6 +80,37 @@ export type AutomationNextRun =
  */
 export type AutomationApprovedMode = 'read-only' | 'workspace-write';
 
+/**
+ * **应用未运行期间错过的触发。**
+ *
+ * 后台服务跟着桌面应用生死，因此总有一段时间没有任何东西在执行定时任务。这一格是
+ * 宿主对那段空白的推导（`automation/missed.ts`，只读不写），与本文件其余类型同一套
+ * 待遇：**刻意的镜像**，界面依赖不到宿主包。
+ *
+ * **整格缺席与 `count: 0` 是两回事**，而这一条是这一格上最容易写错、也最贵的一处：
+ * 缺席的意思是"这一格答不出来"（宿主说不出空白区间的起点），`0` 的意思是"一次都没
+ * 错过"。把前者画成后者，是给用户一句凭空的好消息，而他没有任何办法发现它是假的。
+ */
+export interface AutomationMissedRuns {
+  /** 空白区间的起点：应用最后一次运行到的时刻。 */
+  readonly sinceEpochMs: number;
+  /** 差集之后还剩几次。**已经排除了那段里其实跑成了的窗口。** */
+  readonly count: number;
+  /**
+   * 这些窗口里**最近那个本该触发的时刻**；一次都没错过时缺席。
+   *
+   * **缺席时不许拿 0 顶上**：0 是 1970 年，摆到屏幕上是一句自信的假话。
+   */
+  readonly latestEpochMs?: number | undefined;
+  /**
+   * 宿主那侧的枚举被截断了——**更早的窗口同样错过了，只是没数进去**。
+   *
+   * 界面据它把"错过 N 次"说成"至少 N 次"。少了这一格，一次长停机会得到一个看着
+   * 精确、其实封顶的数字，而屏幕上没有任何一处说得出它是封顶的。
+   */
+  readonly truncated: boolean;
+}
+
 export interface AutomationTaskView {
   readonly taskId: string;
   readonly name: string;
@@ -90,6 +121,11 @@ export interface AutomationTaskView {
   readonly approvedMode: AutomationApprovedMode;
   /** 绑到哪个工作区。**不给即没绑**，那不是缺陷，是任务自己的形态。 */
   readonly workspaceId?: string | undefined;
+  /**
+   * 应用未运行期间错过了几次。**不给即这一格答不出来**（老宿主不回它、或它读不到
+   * 心跳），那时屏幕上什么都不摆——不是摆一个 0。
+   */
+  readonly missedRuns?: AutomationMissedRuns | undefined;
 }
 
 export type AutomationRunStatus = 'claimed' | 'succeeded' | 'failed' | 'skipped';
@@ -277,6 +313,55 @@ export function triggerTextOf(trigger: AutomationTrigger, timeZone: string): str
     return `${localStampOf(trigger.atEpochMs, timeZone)}，仅一次`;
   }
   return `${cadenceTextOf(trigger.cadence)} ${pad2(trigger.at.hour)}:${pad2(trigger.at.minute)}`;
+}
+
+/**
+ * 「应用未运行期间错过了几次」这一格**该不该摆、摆成什么样**。
+ *
+ * 交出来的是**结构**而不只是一句话：`bound` 那一格让"确数"与"下界"在屏幕上（以及
+ * 在用例里）分得开，而两者合成一种说法的那一刻，一次长停机得到的是一个封顶的数字，
+ * 却没有任何一处说得出它是封顶的。
+ */
+export interface AutomationMissedNotice {
+  /** `exact` = 就这么多；`at-least` = 至少这么多（宿主那侧的枚举被截断了）。 */
+  readonly bound: 'exact' | 'at-least';
+  readonly count: number;
+  /** 最近那一次本该触发的时刻，**说不出来即 `null`**——不拿 0 顶上。 */
+  readonly latestStamp: string | null;
+  /** 摆到屏幕上的那句话。 */
+  readonly text: string;
+}
+
+/**
+ * **摆不出这一格时交回 `null`**，而 `null` 的含义只有一个：这一块整个不画。
+ *
+ * 两种情形都落在这里，且它们在屏幕上必须是同一种呈现（什么都没有）：
+ *
+ * - **整格缺席**——宿主答不出来（说不出空白区间的起点）。凭空画一句"错过 0 次"
+ *   是一句我们没有依据的好消息。
+ * - **`count: 0`**——真的一次都没错过。"错过 0 次"是噪音，不是信息。
+ *
+ * 它们在**数据**上仍然分得开（一个是 `undefined`，一个是 `0`），只是都不值得占一行字。
+ */
+export function missedRunsNoticeOf(
+  missed: AutomationMissedRuns | undefined,
+  timeZone: string,
+): AutomationMissedNotice | null {
+  if (missed === undefined || missed.count <= 0) {
+    return null;
+  }
+  const bound = missed.truncated ? 'at-least' : 'exact';
+  const latestStamp =
+    missed.latestEpochMs === undefined ? null : localStampOf(missed.latestEpochMs, timeZone);
+  const counted =
+    bound === 'at-least' ? `至少错过 ${missed.count} 次执行` : `错过 ${missed.count} 次执行`;
+  const when = latestStamp === null ? '' : `，最近一次计划于 ${latestStamp}`;
+  return {
+    bound,
+    count: missed.count,
+    latestStamp,
+    text: `应用未运行期间${counted}${when}，这些不会补执行。`,
+  };
 }
 
 /** 下一次什么时候。四档各是一句话，**"停用"与"不会再有"不许合成一句**。 */

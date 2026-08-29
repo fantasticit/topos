@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Bot, Puzzle } from 'lucide-react';
 
 import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
+import { AutomationLifecycleNotice } from './AutomationLifecycleNotice.js';
 import { MentionTextArea } from './MentionTextArea.js';
 import { AutomationSchedule } from './AutomationSchedule.js';
 import { AutomationSection } from './AutomationSection.js';
@@ -175,6 +176,11 @@ export function AutomationEditor(props: {
         title="执行计划"
         description="设置触发方式、生效范围、时区与错过计划时刻后的处理方式。"
       >
+        {/*
+         * **摆在触发方式之前。** 用户在这一段下面填的每一格都以"到点就会执行"为前提，
+         * 而那个前提有边界；边界写在他做完决定之后，就只是一句免责声明。
+         */}
+        <AutomationLifecycleNotice />
         <AutomationSchedule value={value} issueOf={issueOf} onPatch={patch} />
         <EffectiveRangeField value={value} issueOf={issueOf} patch={patch} />
         <TimeZoneField
