@@ -620,6 +620,20 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   const loop = startScheduleLoop({
     store: automation,
     now,
+    /*
+     * **出示单实例锁才起得来循环**（`topos-plugin-automation` design §6.1）。
+     *
+     * 这一格是必填的，而且要的是句柄本身而不是一个布尔——「只在宿主组合根装循环」
+     * 是一句**约定**，装配文件少想一步就破，而破了之后本仓没有 CI 门禁挡着；
+     * 「只有持有锁的那个进程才起得来」是构造，破不了。
+     *
+     * 为什么这条要紧：`claimRun` 的"同一个窗口只认领得到一次"靠的是**进程内**串行
+     * 队列（`store.ts` 文件头第二条）。两个进程同时跑循环时同一个窗口会被认领两次、
+     * 任务跑两遍，**而沿途没有任何一处会报错**。
+     *
+     * `lock` 就是上面 `holdSingleInstance` 拿到的那一把，同一个 `wireDaemon` 作用域里。
+     */
+    lock,
     dispatch: createAutomationDispatch(host, outcomes),
     tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
     ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
