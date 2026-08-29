@@ -15,16 +15,35 @@
  * 于是：**只有心跳定时器写文件**。`markScheduled()` 只在内存里推进一个时刻，等下一拍
  * 顺带落盘。代价是最多差一拍——一拍的精度对"连着三轮没推进"这条判据毫无影响。
  *
- * ## 正常收场要把文件删掉
+ * ## 正常收场留下一份终局记录，**不删文件**
  *
- * 留着的话，下一次读判成 `exited`（"没收场就没了，而且没有任何东西把它拉起来"），
- * 那是一句假话，且它指向的下一步是排障。删掉之后 `absent` 与 `exited` 才真的分得开。
+ * 从前是删掉：留着的话下一次读判成 `exited`（"没收场就没的"），那是一句假话。删掉之后
+ * `absent` 与 `exited` 靠"文件在不在"分得开——**代价是那个文件带走的不止一档判定**。
+ *
+ * 后台服务改成跟着应用生死之后，"关掉应用"就是正常收场的默认路径。于是每关一次窗，
+ * 「应用未运行期间错过了几次」那一格的起点（`beatEpochMs`，`automation/wiring.ts` 的
+ * `lastAliveIn()` 取它）就被删一次：下次打开读不到起点，那一格整个缺席，一次都报不出来，
+ * 且沿途不报错。一个已经落地的功能在最主要的场景上是死的。
+ *
+ * 所以收场改成**写最后一份**：`lifecycle: 'closed'`，`beatEpochMs` 记收场那一刻。
+ * 两件事同时成立——起点还在，两档仍然分得开，而且判据从"文件在不在"变成了记录自己
+ * 写着的那句话（`exited` 从推断变成事实）。形状的取舍与否掉的备选写在
+ * `record.ts` 的 `HeartbeatLifecycle` 上。
+ *
+ * **它不会盖掉下一次运行的心跳**：下一次启动"起来就先写一拍"，那一拍把终局记录换成
+ * 新的运行记录。反过来说，"上一次运行到哪"必须在起心跳**之前**读走——`main.ts` 里
+ * `captureAutomationDowntime` 排在 `startHeartbeat` 前面那一行，就是这条时序。
  */
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { serializeHeartbeat, type HeartbeatRecord, type SupervisionKind } from './record.js';
+import {
+  serializeHeartbeat,
+  type HeartbeatLifecycle,
+  type HeartbeatRecord,
+  type SupervisionKind,
+} from './record.js';
 
 /**
  * 定时器接缝：按 `intervalMs` 反复调 `fn`，返回停表函数。
@@ -50,7 +69,18 @@ export interface HeartbeatOptions {
   readonly scheduleIntervalMs: number;
   readonly schedule?: HeartbeatTimerSeam | undefined;
   readonly write?: ((path: string, text: string) => void) | undefined;
-  readonly remove?: ((path: string) => void) | undefined;
+  /**
+   * 收场时清扫**旧构建**留下的那个固定名中间文件（`<心跳文件>.tmp`）。
+   *
+   * 心跳记录本身不再删（文件头第二节），但这一份残留仍然得有人带走：它只有旧构建
+   * 写得出来，而 `stale-temp.ts` 的清扫按 `<目标>.<uuid>.tmp` 精确匹配（它必须精确，
+   * 否则用户自己的 `notes.tmp` 会被顺手删掉），认不出它。收场是这台机器上那一份残留
+   * 唯一会被清掉的时机。
+   *
+   * 参数收的是**心跳文件的路径**，`.tmp` 由实现自己接——调用点因此读得出"扫的是它的
+   * 残留"，而不是一个已经拼好、看不出出处的字符串。
+   */
+  readonly sweepLegacyStaging?: ((path: string) => void) | undefined;
   /**
    * 落盘出岔子时的出口。
    *
@@ -68,7 +98,12 @@ export interface HeartbeatController {
   markScheduled(): void;
   /** 此刻会写出去的那一份。 */
   snapshot(): HeartbeatRecord;
-  /** 停表并删掉心跳文件。可以重复调用。 */
+  /**
+   * 停表，并把最后一份记录写成**终局记录**（`lifecycle: 'closed'`）。可以重复调用。
+   *
+   * **不删心跳文件**——删掉的话，「应用未运行期间错过了几次」那一格就没有起点了
+   * （理由见文件头第二节）。
+   */
   stop(): void;
 }
 
@@ -128,24 +163,25 @@ function writeAtomically(target: string, text: string): void {
   }
 }
 
-function removeQuietly(target: string): void {
-  rmSync(target, { force: true });
-  /*
-   * **这一行不是死代码**：固定名那种中间文件只有旧构建才写得出来，而
-   * `stale-temp.ts` 的清扫按 uuid 形态精确匹配，认不出它。收场时顺手带走，
-   * 是这台机器上那一份残留唯一会被清掉的时机。
-   */
+/*
+ * **这不是死代码**：固定名那种中间文件只有旧构建才写得出来，而 `stale-temp.ts` 的
+ * 清扫按 uuid 形态精确匹配，认不出它。收场时顺手带走，是这台机器上那一份残留唯一
+ * 会被清掉的时机。
+ *
+ * **它不碰 `target` 本身**——那一份现在是终局记录，删掉就等于把"上一次活着"删掉。
+ */
+function sweepLegacyStagingQuietly(target: string): void {
   rmSync(`${target}.tmp`, { force: true });
 }
 
 export function startHeartbeat(options: HeartbeatOptions): HeartbeatController {
   const beatIntervalMs = options.beatIntervalMs ?? DEFAULT_BEAT_INTERVAL_MS;
   const write = options.write ?? writeAtomically;
-  const remove = options.remove ?? removeQuietly;
+  const sweepLegacyStaging = options.sweepLegacyStaging ?? sweepLegacyStagingQuietly;
   const startedEpochMs = options.now();
   const state = { lastScheduledEpochMs: null as number | null, stopped: false };
 
-  const snapshot = (): HeartbeatRecord => ({
+  const recordAt = (lifecycle: HeartbeatLifecycle): HeartbeatRecord => ({
     version: 1,
     pid: options.pid,
     startedEpochMs,
@@ -154,17 +190,24 @@ export function startHeartbeat(options: HeartbeatOptions): HeartbeatController {
     supervision: options.supervision,
     beatIntervalMs,
     scheduleIntervalMs: options.scheduleIntervalMs,
+    lifecycle,
   });
+
+  const snapshot = (): HeartbeatRecord => recordAt('running');
+
+  const put = (record: HeartbeatRecord): void => {
+    try {
+      write(options.path, serializeHeartbeat(record));
+    } catch (error: unknown) {
+      options.onError?.(error);
+    }
+  };
 
   const beat = (): void => {
     if (state.stopped) {
       return;
     }
-    try {
-      write(options.path, serializeHeartbeat(snapshot()));
-    } catch (error: unknown) {
-      options.onError?.(error);
-    }
+    put(snapshot());
   };
 
   // **起来就先写一拍**：不写的话，第一个间隔之内读方看到的是"没有心跳文件"，
@@ -185,10 +228,19 @@ export function startHeartbeat(options: HeartbeatOptions): HeartbeatController {
       if (state.stopped) {
         return;
       }
+      /*
+       * **先停表再写终局记录。** 反过来的话，停表之前挤进来的一拍会把刚写下的
+       * `closed` 覆盖成 `running`——盘上留下的就是一份"它是没收场就没的"的假证词，
+       * 而下一次读会照着它报异常退出。
+       *
+       * `state.stopped` 也在这之前置上：它同时挡住定时器之外的调用者（`beat()` 是
+       * 公开方法）。
+       */
       state.stopped = true;
       stopTimer();
+      put(recordAt('closed'));
       try {
-        remove(options.path);
+        sweepLegacyStaging(options.path);
       } catch (error: unknown) {
         options.onError?.(error);
       }

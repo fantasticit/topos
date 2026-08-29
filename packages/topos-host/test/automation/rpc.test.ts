@@ -542,6 +542,9 @@ describe('装配：宿主定时区，控制面接得上', () => {
         supervision: 'on-demand',
         beatIntervalMs: 5_000,
         scheduleIntervalMs: 30_000,
+        // 上一次运行**没有正常收场**留下的那一份。正常收场留下的是 `closed`，
+        // 起点同样取 `beatEpochMs`——这一格对本组用例不构成区别。
+        lifecycle: 'running',
       }),
       'utf8',
     );

@@ -17,6 +17,7 @@ const record = (overrides: Partial<HeartbeatRecord> = {}): HeartbeatRecord => ({
   supervision: 'platform',
   beatIntervalMs: BEAT_MS,
   scheduleIntervalMs: TICK_MS,
+  lifecycle: 'running',
   ...overrides,
 });
 
