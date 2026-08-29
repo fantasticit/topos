@@ -129,7 +129,12 @@ properties`），所以是两条规则并列
 - [x] 4.2 `run-wiring.ts` 装配跟上 —— **落在 §7 那一次提交里，如实记**：本节做完时
       工具（§5）还没落地，`factsOf` 里一格 `automation: enabled.has('automation')`
       唯一的消费者是提示词标志，而标志是 §7 的事。单独先加一格没有消费者的事实，
-      正是本仓点名过的那种"有实现、有导出、零调用者"
+      正是本仓点名过的那种"有实现、有导出、零调用者"。
+      **落地时撞上一件 design / tasks 都没预料到的事**：`run-wiring.ts` 当时正好卡在
+      `max-lines` 的 500 行有效行上限上，加四行（import + facts 一格 + factsOf 一格 +
+      标志一行）直接 504。于是把**桌面外观那一块的装配配置**（`appThemeConfig` +
+      `heroSourceOf`，只服务一个能力块、不产出那四个键中的任何一个）切进
+      `app-theme-config.ts`
 - [x] 4.3 **两份手抄的"十三块"用例**：`host/test/capability-blocks.test.ts`、
       `app/test/capability-labels.test.ts` 的 `toHaveLength(13)`。
       **还有第三份，两处都没写到**：`host/test/capability-rpc.test.ts` 里
@@ -180,10 +185,22 @@ properties`），所以是两条规则并列
 
 ## 7. 提示词节
 
-- [ ] 7.1 `prompts/58-automation.md`，**frontmatter 三格写全**：`id: automation` /
+- [x] 7.1 `prompts/58-automation.md`，**frontmatter 三格写全**：`id: automation` /
       `order: 58` / `when: automation`（前缀不参与定序，`order` 才算数）
-- [ ] 7.2 正文四件（design §9）
-- [ ] 7.3 `promptDir()` 导出 + 两个组合根各并入一次
+- [x] 7.2 正文四件（design §9），外加一件 §9 没列而漏了同样不响的：
+      **`enabled` 不显式给就是停用**——模型会回一句"已建好，每天九点会跑"，
+      而用户要等到第二天早上才发现那是假的
+- [x] 7.3 `promptDir()` 导出 + 两个组合根各并入一次。
+      **落点是 `src/node/prompts.ts` 不是 `src/`**：算目录要 `node:path` / `node:url`，
+      而 `.` 那一半禁 `node:`（本包三条护栏之一）。
+      **`origin` 由本包自己拼**（照 `memoryPromptDir()`）：漏了就按核心来源算，
+      区间从 [50, 89] 松成 [0, 99]，插件的节能插到安全约束节之前且一处不报。
+      变异检验：拿掉 `origin` → 插件包红 1、宿主 `prompt-dirs.test.ts` 红 1。
+      **命令行那一侧的标志今天恒假，而那不是占位**：那一支还没装工具与存储（§8），
+      置真得到的正是"提示词说你有、工具表里却没有"。
+      **顺带补上命令行那份缺失的护栏**：`CLI_PLUGIN_PROMPT_DIRS` 提成具名常量 +
+      `cli/test/commands/prompt-dirs.test.ts`——桌面宿主那份用例早就有，
+      命令行这边一份都没有，于是那道 `origin` 闸在这个宿主上**一个字都不会说**
 
 ## 8. 命令行
 

@@ -18,6 +18,12 @@ export {
 } from './store.js';
 export { automationHealthDetail, automationSchedulerStatusOf } from './health.js';
 export {
+  AUTOMATION_PROMPTS_DIR,
+  AUTOMATION_PROMPT_FLAG,
+  AUTOMATION_PROMPT_ORDER,
+  automationPromptDir,
+} from './prompts.js';
+export {
   SCHEDULER_SILENT,
   automationStoreFor,
   automationTimeZone,

@@ -20,7 +20,9 @@
       "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
       "@topos/core/health": ["../topos-core/src/health/index.ts"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
-      "@topos/core": ["../topos-core/src/index.ts"]
+      "@topos/core": ["../topos-core/src/index.ts"],
+      // 仅供用例（`test/prompts.test.ts`），理由与 vitest 那份别名上的长注释同一条。
+      "@core/*": ["../topos-core/src/*"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

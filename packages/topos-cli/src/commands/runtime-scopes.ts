@@ -27,6 +27,7 @@ import type {
 } from '@topos/core';
 
 import { artifactPromptDir } from '@topos/plugin-artifact';
+import { automationPromptDir } from '@topos/plugin-automation/node';
 import { contextPromptDir } from '@topos/plugin-context';
 import { memoryPromptDir } from '@topos/plugin-memory';
 import { skillPromptDir } from '@topos/plugin-skill';
@@ -113,6 +114,56 @@ export interface WorkspaceOptions {
   readonly pluginPromptDirs?: readonly PromptDirectory[] | undefined;
 }
 
+/**
+ * **这个宿主无条件装上的那几个插件提示词目录。**
+ *
+ * 无条件加，**开关只在标志那一侧**（`pluginWiringOf` 里的 `promptContext.flags`）：
+ * 目录加了而标志没声明，`assemblePrompt` 会对 `when: …` 抛 `UNKNOWN_FLAG`，
+ * 整份系统提示词当场装不出来。两者因此必须同进同出——而"同进"最省事的写法就是
+ * 目录永远在、标志按能力开关取值。
+ *
+ * **一律用各包导出的 `xPromptDir()`，不要自己拼 `{ dir }`**：那个函数带着
+ * `origin: { kind: 'plugin' }`，而缺了它就按核心来源算，区间从 [50, 89] 松成
+ * [0, 99]——插件的节于是能插到安全约束节之前，且没有任何一处报错。
+ *
+ * **提成一个具名常量而不是留在下面那个对象字面量里，是为了让这条规矩验得了**
+ * （`test/commands/prompt-dirs.test.ts`）。桌面宿主那侧的 `HOST_PROMPT_DIRS` 早就
+ * 是这个形态、也早就有那条用例；命令行这边此前没有，于是那道闸在这个宿主上
+ * **一个字都不会说**。
+ */
+export const CLI_PLUGIN_PROMPT_DIRS: readonly PromptDirectory[] = [
+  workPromptDir(),
+  workflowPromptDir(),
+  subagentPromptDir(),
+  teamPromptDir(),
+  memoryPromptDir(),
+  contextPromptDir(),
+  artifactPromptDir(),
+  skillPromptDir(),
+  /*
+   * 知识库那一节。**目录无条件加，开关只在标志那一侧**（`pluginWiringOf` 的
+   * `wikiPromptFlags`）——与上面每一项同一条规矩，两个方向的失败形态见上面那段。
+   */
+  wikiPromptDir(),
+  /*
+   * 定时任务那一节。**目录无条件加，开关只在标志那一侧**（`pluginWiringOf` 的
+   * `AUTOMATION_PROMPT_FLAG`）。
+   *
+   * **这个宿主今天把那个标志置假，而那不是占位。** 命令行这一支还没装定时任务的
+   * 工具与存储（tasks §8），于是模型手里一件相关工具都没有——那时渲染出这一节
+   * 得到的正是本文件反复警告的那个组合："提示词说你建得了定时任务，工具表里没有"。
+   * 目录仍然无条件加，是因为标志与目录必须同进同出，而"同进"最省事的写法就是
+   * 目录永远在。
+   */
+  automationPromptDir(),
+  /*
+   * **图像那两块刻意不在这张表上，那不是漏了。** 两个包一节提示词都不贡献：
+   * 它们从前那两节逐句都是 `image_describe` / `image_generate` 自己描述的同义
+   * 复述，而系统提示词与工具描述每一轮都发，写两遍就付两遍钱。判据与守它的用例
+   * 在两个包各自的 `test/no-prompt-section.test.ts`（**两份，各守各的**）。
+   */
+];
+
 export function openWorkspace(
   runtime: ProcessContext,
   options: WorkspaceOptions,
@@ -121,38 +172,8 @@ export function openWorkspace(
     userId: options.userId,
     workspaceId: options.workspaceId,
     createIfMissing: options.createIfMissing,
-    /*
-     * **三个插件各自那一节提示词跟着自己的包走**，核心的 `prompts/` 里已经没有它们了。
-     *
-     * 无条件加，**开关只在标志那一侧**（`capabilitiesOf` 里的 `promptContext.flags`）：
-     * 目录加了而标志没声明，`assemblePrompt` 会对 `when: …` 抛 `UNKNOWN_FLAG`，
-     * 整份系统提示词当场装不出来。两者因此必须同进同出——而"同进"最省事的写法就是
-     * 目录永远在、标志按能力开关取值。
-     *
-     * **一律用各包导出的 `xPromptDir()`，不要自己拼 `{ dir }`**：那个函数带着
-     * `origin: { kind: 'plugin' }`，而缺了它就按核心来源算，区间从 [50, 89] 松成
-     * [0, 99]——插件的节于是能插到安全约束节之前，且没有任何一处报错。
-     */
     promptDirs: [
-      workPromptDir(),
-      workflowPromptDir(),
-      subagentPromptDir(),
-      teamPromptDir(),
-      memoryPromptDir(),
-      contextPromptDir(),
-      artifactPromptDir(),
-      skillPromptDir(),
-      /*
-       * 知识库那一节。**目录无条件加，开关只在标志那一侧**（`pluginWiringOf` 的
-       * `wikiPromptFlags`）——与上面每一项同一条规矩，两个方向的失败形态见上面那段。
-       */
-      wikiPromptDir(),
-      /*
-       * **图像那两块刻意不在这张表上，那不是漏了。** 两个包一节提示词都不贡献：
-       * 它们从前那两节逐句都是 `image_describe` / `image_generate` 自己描述的同义
-       * 复述，而系统提示词与工具描述每一轮都发，写两遍就付两遍钱。判据与守它的用例
-       * 在两个包各自的 `test/no-prompt-section.test.ts`（**两份，各守各的**）。
-       */
+      ...CLI_PLUGIN_PROMPT_DIRS,
       /*
        * **三方内核插件那一批排在最后**，与工具那一侧同一条理由：它们与 core 同权限，
        * 但排序是一句关于"谁先占住这个位置"的话。真撞上核心的节 id 时装配当场抛
@@ -160,6 +181,9 @@ export function openWorkspace(
        *
        * **它们的 `when` 引用的标志由 `pluginWiringOf` 声明**，两者同进同出：
        * 这里加了目录而那边漏了标志，`UNKNOWN_FLAG` 会把整份系统提示词打死。
+       *
+       * 它们**不在 `CLI_PLUGIN_PROMPT_DIRS` 里**：那份常量是"本宿主编译期就定死的
+       * 那几个"，而这一批是运行时发现的，来源已在注册面那一层改写过。
        */
       ...(options.pluginPromptDirs ?? []),
     ],

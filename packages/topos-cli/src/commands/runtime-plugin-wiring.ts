@@ -23,6 +23,7 @@ import {
   artifactToolExtension,
   type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
+import { AUTOMATION_PROMPT_FLAG } from '@topos/plugin-automation/node';
 import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
@@ -460,6 +461,20 @@ export function pluginWiringOf(
          * 而一个字都不报。
          */
         ...wikiPromptFlags({ extensions }),
+        /*
+         * 定时任务那一节。**恒假，而且这不是占位。**
+         *
+         * 这个宿主还没装那一块（tasks §8 才加：工具、存储、探针、`topos automation`
+         * 子命令）。目录在 `runtime-scopes.ts` 里是无条件加的——标志与目录必须同进同出，
+         * 未声明的标志会让 `assemblePrompt` 抛 `UNKNOWN_FLAG` 打死整份提示词。
+         *
+         * 置真是**不能选的那一档**：那一节从头到尾在讲 `automation_create` 那四件工具，
+         * 而这个宿主一件都没装。得到的正是本文件纪律第 3 条点名的组合——"提示词说你有、
+         * 工具表里却没有"，模型会照着说明去调一个不存在的工具。
+         *
+         * §8 落地时这一行改成与工具那一侧**逐字同义**的判据，不是随手改成 `true`。
+         */
+        [AUTOMATION_PROMPT_FLAG]: false,
         /*
          * **恒假**：这一节讲的是"运行时会替你压缩历史"，而本包给的一律是
          * `mode: 'notify'`——一条压缩策略都不装，说这句话就是骗模型。

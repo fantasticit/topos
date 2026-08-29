@@ -45,7 +45,7 @@ async function flagsUsedIn(dir: string): Promise<readonly string[]> {
 }
 
 describe('宿主装上的提示词目录覆盖它声明的每一个标志', () => {
-  it('八块能力那几节都在装配面里——少一节不会报错，只会让模型没被告知', async () => {
+  it('那几块能力的节都在装配面里——少一节不会报错，只会让模型没被告知', async () => {
     const dirs = [BUILTIN_PROMPTS_DIR, ...HOST_PROMPT_DIRS.map((one) => one.dir)];
     const flags = new Set((await Promise.all(dirs.map(flagsUsedIn))).flat());
 
@@ -69,6 +69,13 @@ describe('宿主装上的提示词目录覆盖它声明的每一个标志', () =
        * `test/skill-wire.test.ts` 守着，这里守的是目录与标志。
        */
       'skills',
+      /*
+       * 定时任务随 `@topos/plugin-automation` 外置。它的失败形态与别的块同形，
+       * 但代价更高一格：这一节是模型**唯一**会被告知"你建得了定时任务"的地方——
+       * 那四件工具的名字看得出它们干什么，看不出"到点时没有人在场"这条约束，
+       * 而模型的天然写法（"提醒我检查 CI"）在那个前提下每一次都是空转。
+       */
+      'automation',
       /*
        * **视觉与外观不在这份名单上，那不是漏了。** 那两个包一节提示词都不贡献，
        * 因此也没有标志——判据在各自的 `test/no-prompt-section.test.ts`。

@@ -17,7 +17,7 @@
  * 一眼看得全。
  */
 import { randomUUID } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 
 import {
   expertDefinitionsOf,
@@ -26,7 +26,6 @@ import {
   imageDescriberFor,
   imageGeneratorFor,
   promptCompletionFor,
-  resolveWithinWorkspace,
   type AgentConfig,
   type AgentDefinition,
   type ExpertSource,
@@ -36,18 +35,13 @@ import {
   type InputResponder,
   type LoadedExpertPackage,
 } from '@topos/core';
-import {
-  APP_THEME_CONFIG_KEY,
-  MAX_HERO_BYTES,
-  appThemeToolExtension,
-  type AppThemeConfig,
-  type HeroSource,
-} from '@topos/plugin-app-theme';
+import { APP_THEME_CONFIG_KEY, appThemeToolExtension } from '@topos/plugin-app-theme';
 import {
   ARTIFACT_CONFIG_KEY,
   artifactPromptFlags,
   artifactToolExtension,
 } from '@topos/plugin-artifact';
+import { AUTOMATION_PROMPT_FLAG } from '@topos/plugin-automation/node';
 import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
@@ -117,17 +111,17 @@ import {
   IMAGE_UNDERSTANDING_CONFIG_KEY,
   IMAGE_UNDERSTANDING_MODEL_SLOT,
   imageUnderstandingToolExtension,
-  mediaTypeOf,
 } from '@topos/plugin-image-understanding';
 import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
+import { appThemeConfig } from './app-theme-config.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { contextConfigOf } from './context-config.js';
 import { derivedWritableRootsOf, HOST_ARTIFACT_CONFIG } from './derived-writable-roots.js';
-import { readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
+import { readDesktopConfig } from './desktop-config.js';
 import { readModelDoc } from './model-doc.js';
 import {
   kernelExpertPackagesOf,
@@ -239,6 +233,18 @@ interface WiringFacts {
    * 而用户以为内容已经被读过了。
    */
   readonly wiki: WikiConfig | undefined;
+  /**
+   * 定时任务这一块装不装。
+   *
+   * **今天它只有一个消费者——那一节提示词**（`promptFlagsOf`）。四件工具还没落地
+   * （tasks §5），落地时判据必须仍是这一格，不许另写一个 `enabled.has('automation')`：
+   * 两处判定迟早对同一次拨动给出不同答案，而分歧的现象是"提示词说你建得了定时任务、
+   * 工具表里没有"，模型会照着说明去调一个不存在的工具。
+   *
+   * 它是个布尔而不是一份配置，因为这一块不需要宿主往插件那侧带任何事实——调度器
+   * 状态由探针答（`main.ts` 装的那个），存储由 `automationStoreFor` 造。
+   */
+  readonly automation: boolean;
   /**
    * 这一次装配面对的那批专家：**工作区 > 用户级 > 包自带 > 内核插件**。
    *
@@ -455,6 +461,7 @@ async function wiringFactsOf(input: WiringInput): Promise<WiringFacts> {
     wiki: enabled.has('wiki')
       ? { imageUnderstanding: models.imageUnderstanding !== undefined }
       : undefined,
+    automation: enabled.has('automation'),
   };
 }
 
@@ -511,81 +518,6 @@ async function modelPortsOf(
             // 候选整理是持久后台工作，必须活过产生它的 RunContext 收尾。
             complete,
           }),
-  };
-}
-
-/**
- * 主题那一块要的四样：数据根、应答通道、外观偏好的读写、广播。
- *
- * **外观偏好走端口而不是让插件自己读 `config.json`**：那份文件里还躺着用户名、
- * 上次选中的工作区、要不要自动压缩——主题插件一个都不该认识。端口这一侧的 `write`
- * 是**合并**的（`writeDesktopConfig` 自己就是），于是一次换肤不会把用户调过的字号
- * 悄悄抹回缺省，而那正是「主题与排版正交」唯一会被破坏的方式。
- */
-function appThemeConfig(input: WiringInput): AppThemeConfig {
-  const { host } = input;
-  return {
-    home: host.process.home,
-    ask: input.ask,
-    signal: input.signal,
-    appearance: {
-      read: () => readDesktopConfig(host.process.home).appearance ?? {},
-      write: (patch) => {
-        writeDesktopConfig(host.process.home, { appearance: patch });
-      },
-    },
-    /**
-     * 外观真的变了。**界面当场跟着变的唯一出口**——不发这一下，用户得重启客户端
-     * 才看得见模型改了什么，而在那之前屏幕上没有任何东西说「改成功了」。
-     *
-     * 这一行同时是那两条「主题为什么不能做成插件」的理由里第二条的坟墓：
-     * 插件发不了进程内广播这件事，在能力块与 core 同进程之后就只是**组合根递一个
-     * 回调**而已。
-     */
-    onApplied: () => {
-      host.emitDesktop('appearance');
-    },
-    hero: heroSourceOf(input),
-  };
-}
-
-/**
- * 把模型给的那条壁纸引用变成字节。
- *
- * **边界判定走 `resolveWithinWorkspace`——全仓唯一那一处**（先 realpath 再词法规范化，
- * 软链越不了狱）。在这里另写一句 `path.resolve` + `startsWith` 就是那条被反复消灭的
- * 形态：视觉那个包从子进程搬进来时干掉的正是它自己那一份。
- *
- * 媒体类型**以内容为准**（`mediaTypeOf` 按魔数认），不以扩展名为准：一个叫 `.png`
- * 而其实是 WebP 的文件，写进主题目录之后前端拼出来的 data URL 会声明错的类型，
- * 而现象是「壁纸就是不显示」。
- */
-function heroSourceOf(input: WiringInput): HeroSource {
-  const root = input.workspace.scope.root;
-  const resolver = input.host.process.pathResolver;
-  return async (ref: string) => {
-    // 越界这件事**要抛**：插件那一侧会把它翻成一句说得清的拒绝，
-    // 而回 `undefined` 得到的是「读不到那张图」——与「你不许读那儿」不是一回事。
-    const at = resolveWithinWorkspace(root, ref, resolver);
-    /*
-     * **先看大小再读**：这张图要整份进内存、再 base64、再经一次 JSON-RPC 应答。
-     * 直接 `readFile` 一个几百 MB 的文件，症状是 sidecar 吃满内存然后被系统杀掉，
-     * 而界面上只看到「连接断了」。
-     */
-    const info = await stat(at);
-    if (info.size > MAX_HERO_BYTES) {
-      throw new Error(
-        `${ref} 有 ${String(info.size)} 字节，超过壁纸上限 ${String(MAX_HERO_BYTES)}：换一张小的。`,
-      );
-    }
-    let bytes: Buffer;
-    try {
-      bytes = await readFile(at);
-    } catch {
-      return undefined;
-    }
-    const mediaType = mediaTypeOf(bytes);
-    return mediaType === undefined ? undefined : { bytes, mediaType };
   };
 }
 
@@ -750,6 +682,14 @@ function promptFlagsOf(
      * 于是**标志恒假**：目录在、工具在、那一节永远不渲染，而一个字都不报。
      */
     ...wikiPromptFlags({ extensions }),
+    /*
+     * 定时任务那一节。**无条件声明，值可以是假**——目录在 `HOST_PROMPT_DIRS` 里是
+     * 无条件加的，而 `when` 引用一个未声明的标志是**抛错**不是当假。
+     *
+     * 判据取的是能力块开关那一格事实，而不是另算一次：这一节讲的正是"这一块能力
+     * 存在，以及它的四件工具"，而工具（tasks §5）落地时判据必须仍是同一格。
+     */
+    [AUTOMATION_PROMPT_FLAG]: facts.automation,
     /*
      * **视觉与外观没有标志，因为它们没有提示词节。** 两个包只注册工具，
      * 「有什么可用」由模型自己从工具表里发现（见 `prompts.ts` 那张表末尾的说明）。

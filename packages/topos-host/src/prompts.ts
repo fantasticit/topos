@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CORE_ORIGIN } from '@topos/core';
 import { artifactPromptDir } from '@topos/plugin-artifact';
+import { automationPromptDir } from '@topos/plugin-automation/node';
 import { contextPromptDir } from '@topos/plugin-context';
 import { memoryPromptDir } from '@topos/plugin-memory';
 import { skillPromptDir } from '@topos/plugin-skill';
@@ -73,6 +74,14 @@ export const HOST_PROMPT_DIRS = [
    * `wikiPromptFlags`）——与上面每一项同一条规矩，两个方向的失败形态见本常量的头注。
    */
   wikiPromptDir(),
+  /*
+   * 定时任务那一节。**目录无条件加，开关只在标志那一侧**（`run-wiring.ts` 的
+   * `AUTOMATION_PROMPT_FLAG`）——与上面每一项同一条规矩。
+   *
+   * 它从 `@topos/plugin-automation/node` 引而不是裸包名：那个包切两个入口，`.` 那一半
+   * 是浏览器安全的（`@topos/app` 要引），而算一个磁盘目录要 `node:path`。
+   */
+  automationPromptDir(),
   /*
    * **视觉与外观刻意不在这张表上，那不是漏了。**
    *
