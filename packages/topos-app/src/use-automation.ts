@@ -62,7 +62,8 @@ const AUTOMATION_ROUTE: MainRoute = 'automation';
  * 缺省是真的那四条。
  *
  * `timeZone` 也在这里，理由是它是**新建那一刻读一次的缺省**（与宿主
- * `hostAutomationTimeZone()` 同一个读数、同一个 `UTC` 兜底），此后跟着任务文档走。
+ * `@topos/plugin-automation` 的 `automationTimeZone()` 同一个读数、同一个 `UTC` 兜底），
+ * 此后跟着任务文档走。
  * 界面上不许另猜一个：猜出来的那个与宿主补的那个不一样时，两处都不会报错。
  */
 export interface AutomationOps {

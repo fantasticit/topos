@@ -481,7 +481,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
          *
          * 一个人可以有跑在两个时区上的两条任务（北京时间九点的晨报、纽约时间九点的
          * 对账），拿一个全局时区去判会把其中一条判到错误的时刻，且沿途没有任何一处
-         * 会说。`hostAutomationTimeZone()` 的值已经在 `store.ts` 落进这一格了。
+         * 会说。`automationTimeZone()` 的值已经在 `store.ts` 落进这一格了。
          */
         const decision = evaluateSchedule(task, cursor, {
           epochMs: options.now(),
