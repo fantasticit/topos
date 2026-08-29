@@ -42,8 +42,11 @@ export const SKILL_CONFIG_KEY = 'topos.skill';
 /** 技能那一节提示词的装配标志名（`56-skills.md` 的 `when`）。 */
 export const SKILL_PROMPT_FLAG = 'skills';
 
-/** 技能规模那个模板变量的名字（`56-skills.md` 里插值到的就是它）。 */
+/** 技能名称索引那个模板变量的名字（`56-skills.md` 里插值到的就是它）。 */
 export const SKILL_ROSTER_VAR = 'skillRoster';
+
+/** 常驻提示只承担发现，不让安装规模把每轮系统提示无限撑大。 */
+const SKILL_PROMPT_NAME_LIMIT = 24;
 
 export interface SkillRuntimeConfig {
   /**
@@ -156,26 +159,40 @@ export function skillPromptFlags(config: SkillHostConfig): Readonly<Record<strin
 }
 
 /**
- * 技能**规模**那个模板变量的唯一产出处，走 `promptContext.vars` 递进去。
+ * 技能**名称索引**那个模板变量的唯一产出处，走 `promptContext.vars` 递进去。
  *
- * ## 为什么是一个数，而不是那份清单
+ * ## 为什么只放名称，不放完整清单
  *
- * 这里从前递的是 `skillCatalogOf(...)` 的整份输出——名字连描述逐条列出，实测包自带
- * 那批吐 **2,287 字符**，整份进系统提示词，也就是**每一轮请求都发**。判据是：
- * **提示词里只留「不知道就会做错事」的策略，「有什么可用」一律改成按需检索。**
- * 清单改由 `Skill`（不给 `name`）按需取。
+ * 完整清单包含名字与描述，实测包自带那批吐 **2,287 字符**，每一轮请求都发太贵；
+ * 但只报数量又让模型在看不到任何候选的前提下自行决定查询，实际经常完全不查。
+ * 名称索引是两者之间的最小发现面：足以让明确引用与明显匹配直接按名加载，描述与正文
+ * 仍由 `Skill` 按需取得。
  *
- * ## 为什么还要报数
+ * ## 为什么最多 24 个
  *
- * 撤掉清单唯一真正的代价是"模型压根不去查"。一句不带数量、不带入口的指针等于没有。
- * 那一节留下的话因此必须同时说得出**有多少份**与**用哪个工具查**，各有一条用例钉着。
+ * 用户可以持续安装技能，系统提示是每轮成本，不能随目录无限增长。超出的数量如实写出，
+ * 模型仍可不给 `name` 查询完整清单。被召唤专家的命名空间技能只在当前任务出现，优先
+ * 放进索引；这只改变提示里的发现顺序，不改变完整清单与正文加载的来源优先级。
  *
  * **兜底留在这里**：`renderTemplate` 对缺变量是抛错，而调用 `assembleAgentPrompt`
- * 的路径不止组合根一条。兜底说的是**状态本身**，不是编一个数字——「本次装配没有报数」
- * 与「有 0 份技能」是两件事，而后者会让模型直接放弃去查。
+ * 的路径不止组合根一条。兜底说的是**状态本身**，不是伪装成空清单——「本次装配没有
+ * 提供技能名称」与「当前没有已登记的技能」是两件事。
  */
-export function skillPromptVars(skillCount?: number): Readonly<Record<string, string>> {
+export function skillPromptVars(skillNames?: readonly string[]): Readonly<Record<string, string>> {
+  if (skillNames === undefined) {
+    return { [SKILL_ROSTER_VAR]: '本次装配没有提供技能名称' };
+  }
+  if (skillNames.length === 0) {
+    return { [SKILL_ROSTER_VAR]: '当前没有已登记的技能' };
+  }
+
+  const namespaced = skillNames.filter((name) => name.includes('/'));
+  const regular = skillNames.filter((name) => !name.includes('/'));
+  const visible = [...namespaced, ...regular]
+    .slice(0, SKILL_PROMPT_NAME_LIMIT)
+    .map((name) => JSON.stringify(name));
+  const omitted = skillNames.length - visible.length;
   return {
-    [SKILL_ROSTER_VAR]: skillCount === undefined ? '本次装配没有报数' : `${String(skillCount)} 份`,
+    [SKILL_ROSTER_VAR]: `${visible.join('、')}${omitted > 0 ? `；另有 ${String(omitted)} 份未列出` : ''}`,
   };
 }

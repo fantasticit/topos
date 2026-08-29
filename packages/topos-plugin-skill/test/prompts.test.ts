@@ -11,8 +11,8 @@
  *  3. **`when` 里的标志名必须与包导出的常量一致**。不一致的后果不是"这一节不出现"，
  *     是整份系统提示词**装不出来**（`UNKNOWN_FLAG`）。
  *
- * 多出来的第四条是技能独有的：这一节**插值到一个变量**（`{{skillCatalog}}`）。
- * 标志漏了整节消失（响的），变量漏了这一节照常渲染、清单被掏空（**不响**）——
+ * 多出来的第四条是技能独有的：这一节**插值到一个变量**（`{{skillRoster}}`）。
+ * 标志漏了整节消失（响的），变量漏了这一节照常渲染、名称被掏空（**不响**）——
  * 模型于是"知道有技能这回事，但一个名字都看不到"。因此变量名也要与包导出的常量绑死。
  */
 import { readFile } from 'node:fs/promises';
@@ -92,7 +92,7 @@ describe('技能提示词节', () => {
     // 少了它，关闭那一路测的就变成"抛不抛错"而不是"这一节在不在"。
     const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
     const sections = [always, await section()];
-    const vars = skillPromptVars(3);
+    const vars = skillPromptVars(['diagnosis', 'research', 'reviewing']);
 
     const closed = assemblePrompt(sections, { flags: { [SKILL_PROMPT_FLAG]: false }, vars });
     const opened = assemblePrompt(sections, { flags: { [SKILL_PROMPT_FLAG]: true }, vars });
@@ -105,43 +105,65 @@ describe('技能提示词节', () => {
 });
 
 /**
- * **技能清单从系统提示词里撤掉，换成一句指针。**
+ * **技能描述与正文不进系统提示词，只留一份有上限的名称索引。**
  *
  * 这一组以前是反过来的（"递进去的清单要逐字出现在装配结果里"）。改判的理由是体积：
  * 那份清单实测 2,287 字符，整份进 `{{skillCatalog}}`，也就是**每一轮请求都发**。
  *
- * 撤掉之后唯一真正的代价是「模型可能压根不去查」。这一组把那句指针的两个必要条件
- * 钉死：**说得出有多少份**、**说得出用哪个工具查**。缺任一个，指针等于没有。
+ * 只报数量仍要求模型先凭空意识到要查目录，现实里它经常直接继续执行。这一组把发现
+ * 契约钉死：**看得见候选名称**、**明确引用时直接加载**、**无法判断时才查完整清单**。
  */
-describe('技能清单不进提示词，只留一句指针', () => {
+describe('技能提示只放名称索引与按需加载策略', () => {
   const always = { id: 'always', order: 1, render: () => '恒在', source: 'test://always' };
 
-  async function assembleWith(count?: number) {
+  async function assembleWith(names?: readonly string[]) {
     return assemblePrompt([always, await section()], {
       flags: { [SKILL_PROMPT_FLAG]: true },
-      vars: skillPromptVars(count),
+      vars: skillPromptVars(names),
     });
   }
 
-  it('指针说得出有多少份，也说得出用哪个工具去查', async () => {
-    const assembled = await assembleWith(16);
+  it('名称索引暴露候选名称与工具入口，但不夹带描述行', async () => {
+    const assembled = await assembleWith(['diagnosis', 'research']);
 
-    expect(assembled.text).toContain('16');
+    expect(assembled.text).toContain('diagnosis');
+    expect(assembled.text).toContain('research');
     expect(assembled.text).toContain(SKILL_TOOL_NAME);
     expect(assembled.text).toContain('name');
-  });
-
-  /** 递进去的是一个数，不是一份清单——那一节里不该出现任何 `- 名字 —— 描述` 的行。 */
-  it('清单那种逐条行不在装配结果里', async () => {
-    const assembled = await assembleWith(16);
-
     expect(assembled.text).not.toContain(' —— ');
   });
 
-  it('组合根没报数时那一格说的是状态本身，不是一个编出来的数字', async () => {
+  it('用户用 @skill{name} 明确要求本次任务采用技能时直接按名加载', async () => {
+    const assembled = await assembleWith(['diagnosis', 'research']);
+
+    expect(assembled.text).toContain('@skill{name}');
+    expect(assembled.text).toContain('明确要求');
+    expect(assembled.text).toContain('直接');
+    expect(assembled.text).toContain('不要先查清单');
+  });
+
+  it('同形字符串只是语法、引文、日志、示例或待处理材料时不加载', async () => {
+    const assembled = await assembleWith(['diagnosis', 'research']);
+
+    expect(assembled.text).toContain('语法说明');
+    expect(assembled.text).toContain('引文');
+    expect(assembled.text).toContain('日志');
+    expect(assembled.text).toContain('示例代码');
+    expect(assembled.text).toContain('按普通文本处理');
+    expect(assembled.text).toContain('不要加载');
+  });
+
+  it('只有无法从名称判断时才不给 name 查询完整清单', async () => {
+    const assembled = await assembleWith(['diagnosis', 'research']);
+
+    expect(assembled.text).toContain('无法判断');
+    expect(assembled.text).toContain('不给 `name`');
+  });
+
+  it('组合根没给名称时那一格说的是状态本身，不伪装成空清单', async () => {
     const assembled = await assembleWith();
 
-    expect(assembled.text).toContain('没有报数');
+    expect(assembled.text).toContain('没有提供技能名称');
     expect(assembled.text).toContain(SKILL_TOOL_NAME);
   });
 });
