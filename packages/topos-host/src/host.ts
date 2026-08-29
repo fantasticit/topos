@@ -55,10 +55,10 @@ import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from
 import { defaultDriver } from './run-driver.js';
 import {
   cancelQueuedInput,
+  drainAfterRun,
   enqueueIfBusy,
   pumpQueuedSessions,
   requeueIfFull,
-  resumeQueuedAfterFailure,
 } from './run-queue.js';
 import { wireToolGates } from './tool-gate.js';
 import { HeldLocks } from './held-locks.js';
@@ -886,7 +886,7 @@ export class ToposHost {
        * 只写一遍。写进 `defaultDriver` 的话，换一个实现就要重做一次，而漏掉的现象
        * 是"发出去的第二句石沉大海"——没有任何一处会报错。
        */
-      resumeQueuedAfterFailure(this, sessionId);
+      drainAfterRun(this, sessionId);
       throw error;
     }
     return this.sessions.get(sessionId) as HostSession;

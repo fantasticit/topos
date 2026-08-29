@@ -8,7 +8,8 @@
  * ## 这里修的是什么
  *
  * `ToposHost.submit` 撞上预算满时把这一句压进队列、相位记 `queued`。在这份文件之前，
- * **唯一的出队点**在 run driver 的收尾里，而它取的是 `dequeue(自己那条会话)`：
+ * **唯一的出队点**在 run driver 的收尾里，而它取的是 `dequeue(自己那条会话)`
+ * （那个方法此后已退役，理由见 `session-table.ts` 原地留的那段说明）：
  * 于是一条被**别人**占满预算而排队的会话永远没人来跑它。用户看到的是「任务列表里
  * 一条任务一直显示排队中」，而且**停不掉**——`SessionTable.interrupt` 只调 `abort`，
  * 那个回调是运行真跑起来时才绑的，排队的这条根本没有。两条路都不通，只能重启客户端。
@@ -47,12 +48,39 @@ export interface RunQueueHost {
 }
 
 /**
+ * **这条会话此刻挂着一轮没结束的运行吗。**
+ *
+ * `needs-input` 与 `running` 同档，而它是最容易漏掉的那一档：它的意思是
+ * **「还在跑，但在等你」**——`parkInput` / `parkPermission` 把运行挂在宿主这儿，
+ * 预算没还、收尾没跑、`abort` 还绑着。而**全仓没有一处把它设回 `running`**（只有
+ * 收尾那句 `idle` 会再动它），所以一次运行只要弹过一次审批卡，此后整轮里它的相位
+ * 就一直停在这一档。
+ *
+ * 判据此前只认字面量 `running`，于是审批答完之后用户发的每一句都被判成「可以直接
+ * 跑」，一路走到 driver——**同一条会话上并发两轮**，而会话日志、上下文与写锁全都
+ * 假定不会发生这件事（`claimQueued` 的「派发中」那一整套防的正是它，这条路从旁边
+ * 绕了过去）。
+ *
+ * `queued` 不进这一档：它要么队里压着东西、要么正派发中，两种都由 `hasBacklog`
+ * 认得出来；而「相位是 `queued` 队列却空了」是一种已知的收尾残留（见
+ * {@link pumpQueuedSessions} 的 `empty` 一档），那时确实没有运行挂着，新来的一句
+ * 直接跑才是对的。
+ *
+ * 界面那一侧有一个**同名但刻意不同**的判据（`topos-app` 的 `run-phase.ts`）：那份多一档
+ * `queued`，因为它答的是「圆钮该不该显示成停止」；这一份答的是「有没有一轮挂在宿主
+ * 这儿」。看见名字一样就把两边「对齐」，会把上面那段理由抹掉。
+ */
+function runInFlight(phase: SessionPhase): boolean {
+  return phase === 'running' || phase === 'needs-input';
+}
+
+/**
  * 这一句现在跑不了吗？跑不了就压进队里，并回答"压进去了没有"。
  *
  * **两种排队，两条出队的路**，判据都在这一处：
  *
- *  - **这条会话自己正跑着**——相位不动（它已经是 `running`，说"排队中"反而更糊涂），
- *    下一轮由它自己的收尾接着跑。
+ *  - **这条会话自己正跑着**——相位不动（它已经是 `running` 或 `needs-input`，说
+ *    "排队中"反而更糊涂），下一轮由它自己的收尾接着跑。
  *  - **它前面还有话没跑**——队里压着的，或者已经交出去、还没落到 driver 的那一句
  *    （`hasBacklog`）。少了这一条判据就是**插队**：放行已经发生、运行还没落成
  *    `running` 的那段窗口里，相位仍是 `queued` 且预算未满，于是新发的这一句会被
@@ -68,7 +96,7 @@ export function enqueueIfBusy(
   phase: SessionPhase,
   input: QueuedInput,
 ): boolean {
-  const running = phase === 'running';
+  const running = runInFlight(phase);
   const backlog = host.sessions.hasBacklog(sessionId);
   if (!running && !backlog && !host.runBudget.full) {
     return false;
@@ -105,8 +133,17 @@ export function requeueIfFull(host: RunQueueHost, sessionId: string, input: Queu
  * ## 一次只放一条
  *
  * 一格对一条。放第二条的话，它要等到自己 `acquire()` 才真的占住格子，而那一步在
- * driver 内部、隔着几个 `await`——同一拍里连放两条，两条都会看到"还没满"，
- * 并发上限当场失效。释放一格、放行一条，两者因此是一对一的。
+ * driver 内部、隔着几个 `await`——同一拍里连放两条，两条都会看到"还没满"。
+ * 释放一格、放行一条，两者因此是一对一的。
+ *
+ * **但「一对一」只是本函数自己的纪律，不是并发上限的最终保证**：调用点共三处
+ * （预算的 `onRelease`、{@link dispatchClaimed} 落地后的补泵、{@link drainAfterRun}），
+ * 而**新的是最后那一个从此也挂在正常收场上**——于是它与同一次收尾里的 `release()`
+ * 落在同一拍，一次收场可能引出两轮泵。
+ * 真正兜住上限的是 {@link requeueIfFull}——放行与真正 `acquire()`
+ * 之间隔着 `requireModel` / `adoptIfOnDisk` 两个 `await`，而从它查预算到
+ * `defaultDriver` 第一句 `acquire()` 之间**没有让步点**，于是后到的那一条必然看到
+ * "满了"并被原样放回队首。这条不变量此前没有写在任何地方，只靠这段同步性默契撑着。
  *
  * ## 只认 `queued`，不碰 `running`
  *
@@ -197,20 +234,43 @@ export function cancelQueuedInput(host: RunQueueHost, sessionId: string): boolea
 }
 
 /**
- * **这一轮没能起来，而队里还压着话**：把那些话交回给泵。
+ * **这一轮不再继续了，而队里还压着话**：把那些话交回给泵。
  *
- * 少了这一步它们会**搁浅**——两个出队点这时都够不着：driver 的收尾属于一次根本没
- * 起来的运行，不会执行；而泵只认 `queued`，这条会话刚被落成 `idle`。
+ * 两个调用点，同一件事：一轮**正常收场**（run driver 的 `finally`），和一轮
+ * **根本没起来**（`dispatchInput` 里 driver 抛了）。
+ *
+ * ## 收尾那一处为什么不能自己 `dequeue` 了交给 `submit`
+ *
+ * 它从前就是那么写的，而那是错的：`submit` 要过排队闸，队里只要**还剩第二项**，
+ * 刚出队这一句就满足 `hasBacklog`，被 `push` 回**队尾**、相位落 `queued`——
+ * 用户的两句话就此调了个个儿。而且此刻没有人再来泵：唯一的常规触发
+ * `runBudget.release()` 在收尾里排在出队**之前**，那一刻相位还是 `running`，
+ * {@link pumpQueuedSessions} 直接跳过这条会话。屏幕上是「一直排队中」，
+ * 而只压着一句时队列取空、`hasBacklog` 为假，一切正常——这正是它藏了这么久的原因。
+ *
+ * 顺带的第二笔**是为了将来，不是已经掉了字段**：那条路把整份 `QueuedInput` 拆成
+ * 位置参数再喂回 `submit`，今天四个字段一个不少，但往 `QueuedInput` 上加一个新字段
+ * 时它会**静默**漏掉。走泵是整份认领（`claimQueued`），不存在这种漏法。
+ *
+ * ## 为什么是「交给泵」而不是「直接跑」
+ *
+ * 预算此刻的状况只有泵说得清（这一轮的那一格刚还，别的会话可能正等着），
+ * "该轮到谁"本来就是它的判断；而 `claimQueued` 的「派发中」去重也只长在那条路上。
+ *
+ * 相位先落回 `queued`：泵只认这一档。少了这一步那些话会**搁浅**——两个出队点这时
+ * 都够不着（收尾属于一次已经结束的运行，不会再执行；泵不认 `idle`）。
+ *
+ * **这带来一处用户看得见的变化**：连发的两句之间会多播一次 `queued`，相位序列从
+ * `running → idle → running` 变成 `running → idle → queued → running`，界面上是
+ * 两句之间闪一下「排队中」。它是诚实的——那一刻这句话确实在等派发——**不要**把它
+ * 当成多余的噪音删掉：删了泵就不认领，缺陷当场复活（`queued-drain.test.ts` 会红）。
  *
  * 真实形态：用户发第一句，装配阶段（打开工作区、装能力块、探沙箱）耗时可观，他在
  * 这期间又发了第二句（相位是 `running`，于是入队），随后装配抛错。第二句就此留在
  * 队里没人管，而它会在这条会话**下一轮成功运行收场时**突然冒出来跑一遍——用户那时
  * 早就忘了自己说过那句话。
- *
- * 相位落回 `queued` 而不是直接跑：预算此刻的状况只有泵说得清（这一轮的那一格刚还，
- * 别的会话可能正等着），而"该轮到谁"本来就是它的判断。
  */
-export function resumeQueuedAfterFailure(host: RunQueueHost, sessionId: string): void {
+export function drainAfterRun(host: RunQueueHost, sessionId: string): void {
   if (!host.sessions.hasBacklog(sessionId)) {
     return;
   }
