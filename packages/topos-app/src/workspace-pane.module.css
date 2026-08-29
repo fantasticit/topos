@@ -67,7 +67,12 @@
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 10px;
-  border: 0;
+  /*
+   * hover 不许改变盒子尺寸。Ant Button 在 hover 时会把边框样式补回来；
+   * 默认态用 `border: 0` 会让内容区瞬间少 2px，文字和图标因此一起抖动。
+   * 预留同宽透明边框，hover 只换颜色。
+   */
+  border: 1px solid transparent;
   border-radius: var(--radius-control);
   padding: 0 10px;
   background: transparent;
@@ -97,8 +102,10 @@
   font-weight: 400;
 }
 
-.workspace:hover {
+.workspace:global(.ant-btn):hover {
+  border-color: var(--card-hover-border);
   background: var(--hover-bg);
+  color: hsl(var(--foreground));
 }
 
 .workspace:focus-visible {
