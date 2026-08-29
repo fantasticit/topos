@@ -31,7 +31,24 @@ import styles from './automation-editor.module.css';
  * 文本在编译时会被合并成一行，行与行之间补一个空格——那条规则是为西文写的，中文里
  * 得到的是一句中间凭空多出一个空格的话，而源码上一个字都看不出不对。
  */
-const LIFECYCLE_SCOPE =
+/**
+ * **这一段与 `automation_create` 的回执是同一份说法**，逐字相同。
+ *
+ * 真相源是 `@topos/plugin-automation` 的 `AUTOMATION_LIFECYCLE_SCOPE`：模型建完一条
+ * 任务之后要把这四条契约转告用户，而用户在这一屏上读到的必须是同一句话——两处各写
+ * 一份的话，同一件事在屏幕上有两种说法，而用户读到哪一种取决于他是从表单进来的还是
+ * 让模型代建的。本仓为此栽过一次（`SCHEDULER_SILENT` 曾被抄成两份，后半句分叉成
+ * "请重启应用"与"请退出并重新打开应用"）。
+ *
+ * **今天它还是一份字面量，不是一次 import**，如实记：界面这一侧对
+ * `@topos/plugin-automation` 的依赖要动四处白名单（`package.json`、
+ * `dependency-audit.test.ts` 的 `ALLOW` 表与说明符白名单、`vitest.alias.ts`），那是
+ * `topos-plugin-automation` tasks §9.1。在那之前，两份的逐字一致由
+ * `test/automation-lifecycle-copy.test.ts` 直接读那个包的源码比对——形态照
+ * `tool-labels.test.ts`（同样跨包读源码做静态审计，不引入任何运行时依赖）。
+ * §9.1 落地之后，这里应当换成对那个常量的 import，那条用例随之退役。
+ */
+export const LIFECYCLE_SCOPE =
   '定时任务由随应用启动的后台服务执行。关闭窗口后应用仍在运行，任务照常执行；' +
   '退出应用，或计算机关机、休眠期间，任务不会执行，恢复后也不会补执行' +
   '（仍在宽限窗内的那一次除外）。退出应用时正在执行的任务可能被中断。';

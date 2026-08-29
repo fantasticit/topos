@@ -37,17 +37,7 @@ function scanRoots(): readonly { readonly label: string; readonly dir: string }[
         entry.name.startsWith('topos-plugin-') &&
         // MCP 工具名来自每次运行开始时的远端发现，不存在可供源码审计枚举的静态清单。
         // 动态命名契约由本文件下方的专门用例覆盖，不能用一份伪造的本地工具表代替。
-        entry.name !== 'topos-plugin-mcp' &&
-        /*
-         * **临时豁免，移除条件写在这里。** `@topos/plugin-automation` 的包骨架已经
-         * 立起来（`topos-plugin-automation` tasks §1），但它的四件工具要到 §5 才落地，
-         * 在那之前 `src/` 下只有两个入口桶，扫出来必然是空的。
-         *
-         * 与上面 MCP 那条**不是同一类**：MCP 是永久的（工具名来自远端），这一条是
-         * 临时的。**§5 一落地就把这一行删掉**——留着它会让这个包从此逃过本用例，
-         * 而那正是本用例存在的理由（扫空一棵树，下面每条断言在那一整块上空转）。
-         */
-        entry.name !== 'topos-plugin-automation',
+        entry.name !== 'topos-plugin-mcp',
     )
     .map((entry) => ({ label: entry.name, dir: path.join(PACKAGES_DIR, entry.name, 'src') }));
   return [

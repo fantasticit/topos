@@ -59,6 +59,12 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   wiki_ingest: '收录资料',
   wiki_organize: '整理知识库',
   wiki_status: '查看知识库',
+  // 定时任务四件（`@topos/plugin-automation`）。缺这几条不报错，只是转录里冒出一行
+  // `automation_create`——而那正是这张表存在的理由。
+  automation_create: '新建定时任务',
+  automation_list: '查看定时任务',
+  automation_update: '修改定时任务',
+  automation_delete: '删除定时任务',
 };
 
 /**
