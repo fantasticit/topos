@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { MarkdownBody } from './MarkdownBody.js';
 import { requestToneOf } from './agent-identity.js';
+import { toolLabelOf } from './process-names.js';
 import type { GuiRow } from './transcript-model.js';
 import styles from './request-card.module.css';
 
@@ -40,7 +41,12 @@ export function RequestCard(props: { row: GuiRow }) {
       {...(status === undefined ? {} : { 'data-request-status': status })}
       {...(choices.length === 0 ? {} : { 'data-request-choices': choices.join(',') })}
     >
-      <RequestHead type={type} status={status} pending={pending} />
+      <RequestHead
+        type={type}
+        status={status}
+        pending={pending}
+        approvalScope={props.row.approvalScope}
+      />
       <RequestBody row={props.row} />
     </Card>
   );
@@ -53,14 +59,21 @@ export function RequestCard(props: { row: GuiRow }) {
  * 自己拼出"这是在问我要不要放行"。而未决与已答两种状态在屏幕上唯一的差别是底下
  * 有没有一行小字，扫一眼分不出哪张还等着他。
  */
-function RequestHead(props: { type: string; status: string | undefined; pending: boolean }) {
+function RequestHead(props: {
+  type: string;
+  status: string | undefined;
+  pending: boolean;
+  approvalScope: 'workspace' | undefined;
+}) {
   const pending = props.pending;
   return (
     <div className={styles.head} data-request-head={pending ? 'pending' : 'settled'}>
       <span className={styles.headIcon} aria-hidden="true">
         <RequestIcon type={props.type} status={props.status} />
       </span>
-      <span className={styles.headTitle}>{headTitle(props.type, pending)}</span>
+      <span className={styles.headTitle}>
+        {headTitle(props.type, pending, props.status, props.approvalScope)}
+      </span>
       {pending ? <span className={styles.headHint}>在下方输入区作答</span> : null}
     </div>
   );
@@ -80,9 +93,29 @@ function RequestIcon(props: { type: string; status: string | undefined }): React
   );
 }
 
-function headTitle(type: string, pending: boolean): string {
+function headTitle(
+  type: string,
+  pending: boolean,
+  status: string | undefined,
+  approvalScope: 'workspace' | undefined,
+): string {
   if (type === 'permission') {
-    return pending ? '待批准' : '权限请求';
+    if (pending) {
+      return '待批准';
+    }
+    if (status === 'answered') {
+      return approvalScope === 'workspace' ? '已在此工作区允许' : '已允许';
+    }
+    if (status === 'rejected') {
+      return '已拒绝';
+    }
+    if (status === 'cancelled') {
+      return '已取消';
+    }
+    if (status === 'unavailable') {
+      return '无法应答';
+    }
+    return '权限请求';
   }
   if (type === 'input') {
     return pending ? '待回答' : '提问';
@@ -115,11 +148,18 @@ function RequestBody(props: { row: GuiRow }) {
       </div>
     );
   }
+  if (row.violationKind === 'host.tool' && row.violationScope === 'mcp') {
+    return <McpPermissionBody row={row} />;
+  }
   return (
     <div className={styles.body}>
       <Space size={8} wrap>
         {row.toolName === undefined ? null : <Tag variant="filled">{row.toolName}</Tag>}
-        {row.violationKind === undefined ? null : <Tag variant="filled">{row.violationKind}</Tag>}
+        {row.violationKind === undefined ? null : (
+          <Tag variant="filled" data-request-violation={row.violationKind}>
+            {row.violationKind}
+          </Tag>
+        )}
         {row.enforcedBy === undefined ? null : (
           <Tag variant="filled" data-request-enforced={row.enforcedBy}>
             {row.enforcedBy === 'kernel' ? '内核拦截' : '策略拦截'}
@@ -131,12 +171,39 @@ function RequestBody(props: { row: GuiRow }) {
   );
 }
 
+function McpPermissionBody(props: { row: GuiRow }) {
+  const row = props.row;
+  return (
+    <div className={styles.body} data-request-tool="mcp">
+      {row.toolName === undefined ? null : (
+        <span className={styles.toolName}>{toolLabelOf(row.toolName)}</span>
+      )}
+      {row.accessAddress === undefined ? null : (
+        <div className={styles.addressRow}>
+          <span className={styles.addressLabel}>访问地址</span>
+          <span
+            className={styles.addressValue}
+            data-request-address={row.accessAddress}
+            data-selectable
+          >
+            {row.accessAddress}
+          </span>
+        </div>
+      )}
+      <RequestAnswerLine row={row} />
+    </div>
+  );
+}
+
 /**
  * 结论那一行。未决时什么都不画——那一刻还没有结论，画个占位只是骗人。
  */
 function RequestAnswerLine(props: { row: GuiRow }) {
   const row = props.row;
   if (row.status === undefined || row.status === 'pending') {
+    return null;
+  }
+  if (row.requestType === 'permission') {
     return null;
   }
   if (row.answerValue !== undefined) {

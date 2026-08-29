@@ -157,6 +157,16 @@ describe('应答落点', () => {
     });
   });
 
+  it('工作区授权作为结构化审批落点保留', () => {
+    expect(
+      answeredPartsOf({
+        type: 'permission',
+        decision: 'allowed-once',
+        approvalScope: 'workspace',
+      }),
+    ).toEqual({ status: 'answered', approvalScope: 'workspace' });
+  });
+
   it('裸状态串归一成对象，缺的键就是缺', () => {
     expect(requestOutcomeOf('cancelled')).toEqual({ status: 'cancelled' });
     expect(requestOutcomeOf(undefined)).toBeUndefined();

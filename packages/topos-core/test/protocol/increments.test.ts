@@ -182,10 +182,13 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 「工作项视图带上依赖声明」——`WorkItemView.dependsOn`，推到 17
     // （test/protocol/work-depends.test.ts；`topos-team-activity` 一期）。它是**加字段**
     // 而不是加事件类型，因此上面那条"最后一次"没有被推翻。
-    // 「可替换的模型上下文快照」——投影新增命名 `slot` 形态，推到 18；记忆事件继续
+    // 「MCP elicitation」——输入请求增加 URL、多选与自由输入提示，推到 18。
+    // 「可替换的模型上下文快照」——投影新增命名 `slot` 形态，推到 19；记忆事件继续
     // 走既有 `extension` 信封，旧端的降级仍是忽略不认识的扩展事件。
+    // 「MCP 工作区持续授权」——边界增加脱敏地址、审批回复增加授权范围，推到 20；
+    // 两者都是可选字段，旧端忽略后仍安全降级为单次授权。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
-    expect(PROTOCOL_MINOR_VERSION).toBe(19);
+    expect(PROTOCOL_MINOR_VERSION).toBe(20);
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });

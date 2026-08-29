@@ -33,6 +33,19 @@ const kernelPending: PendingRequest = {
   },
 };
 
+const mcpPending: PendingRequest = {
+  id: 'ap-mcp',
+  request: {
+    type: 'permission',
+    violation: {
+      kind: 'host.tool',
+      tool: 'mcp__remote__search',
+      scope: 'mcp',
+      address: 'https://127.0.0.1:9443/mcp',
+    },
+  },
+};
+
 const choicePending: PendingRequest = {
   id: 'q1',
   request: {
@@ -98,6 +111,22 @@ describe('composer 应答面', () => {
     render(<ComposerAnswer pending={kernelPending} onAnswer={() => undefined} />);
     expect(document.querySelector('[data-answer-allow]')).toBeNull();
     expect(document.querySelector('[data-answer-reject]')).not.toBeNull();
+  });
+
+  it('MCP 审批可选择当前工作区持续允许，普通审批不显示该动作', async () => {
+    const user = userEvent.setup();
+    const calls: unknown[] = [];
+    const { rerender } = render(
+      <ComposerAnswer pending={mcpPending} onAnswer={(payload) => calls.push(payload)} />,
+    );
+
+    await user.click(document.querySelector('[data-answer-allow-workspace]')!);
+    expect(calls).toEqual([
+      { type: 'permission', decision: 'allowed-once', approvalScope: 'workspace' },
+    ]);
+
+    rerender(<ComposerAnswer pending={head} onAnswer={() => undefined} />);
+    expect(document.querySelector('[data-answer-allow-workspace]')).toBeNull();
   });
 
   it('未知请求没有审批键，无法应答提交 unavailable', async () => {

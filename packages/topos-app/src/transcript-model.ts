@@ -100,11 +100,14 @@ export interface GuiRow {
   readonly expert?: string | undefined;
   readonly requestType?: 'permission' | 'input' | 'unknown' | undefined;
   readonly violationKind?: string | undefined;
+  readonly violationScope?: string | undefined;
+  readonly accessAddress?: string | undefined;
   readonly enforcedBy?: 'policy' | 'kernel' | undefined;
   readonly toolName?: string | undefined;
   readonly choiceIds?: readonly string[] | undefined;
   /** 用户答出来的那句话。**只有答完的请求行才有**，未决的行没有结论可写。 */
   readonly answerValue?: string | undefined;
+  readonly approvalScope?: 'workspace' | undefined;
   /**
    * 详情该不该当 markdown 解析。
    *
@@ -329,6 +332,12 @@ function requestRowOf(frame: RequestFrame): GuiRow {
       ...(request.callId === undefined ? {} : { callId: request.callId }),
       ...(request.toolName === undefined ? {} : { toolName: request.toolName }),
       violationKind: request.violation.kind,
+      ...(request.violation.kind !== 'host.tool' || request.violation.scope === undefined
+        ? {}
+        : { violationScope: request.violation.scope }),
+      ...(request.violation.kind !== 'host.tool' || request.violation.address === undefined
+        ? {}
+        : { accessAddress: request.violation.address }),
       ...(request.violation.enforcedBy === undefined
         ? {}
         : { enforcedBy: request.violation.enforcedBy }),
@@ -792,12 +801,14 @@ export function projectRequestRow(
     return { ...row, frozen: false, status: 'pending' };
   }
   // 答案值随状态一起投进行里：卡片要显示"用户选了什么"，而它只拿得到这一行。
-  const answer = requestOutcomeOf(ctx.outcomes[row.id])?.value;
+  const outcome = requestOutcomeOf(ctx.outcomes[row.id]);
+  const answer = outcome?.value;
   return {
     ...row,
     frozen: true,
     ...(status === undefined ? {} : { status }),
     ...(answer === undefined ? {} : { answerValue: answer }),
+    ...(outcome?.approvalScope === undefined ? {} : { approvalScope: outcome.approvalScope }),
   };
 }
 

@@ -103,6 +103,17 @@ describe('边界事实的结构化投影', () => {
     ).toBe('read');
   });
 
+  it('MCP 审批优先呈现脱敏访问地址', () => {
+    expect(
+      boundaryViewOf({
+        kind: 'host.tool',
+        tool: 'mcp__remote__search',
+        scope: 'mcp',
+        address: 'https://127.0.0.1:9443/mcp',
+      }).detail,
+    ).toBe('https://127.0.0.1:9443/mcp');
+  });
+
   it('认不出的边界类别降级成 other，而不是丢掉整次审批', () => {
     const unknown = { kind: 'something.new', enforcedBy: 'kernel' } as unknown as BoundaryViolation;
 

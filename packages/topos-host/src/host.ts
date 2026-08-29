@@ -82,6 +82,10 @@ import {
 import { isDerivedSessionId } from './session-logs.js';
 import { ensureSandboxRoot, restoreSandboxRoot } from './sandbox-root.js';
 import { createWriteLockMap } from './write-lock.js';
+import {
+  createMcpWorkspaceApprovalPool,
+  type McpWorkspaceApprovalPool,
+} from './mcp-workspace-approval.js';
 
 /*
  * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
@@ -134,6 +138,7 @@ export class ToposHost {
   private readonly pools = createSessionPools();
   /** 跨运行共享，使新一轮能取消上一轮仍在执行的记忆候选整理。 */
   readonly memoryProposalExecutions = this.pools.memoryProposals;
+  readonly mcpWorkspaceApprovals: McpWorkspaceApprovalPool;
 
   /**
    * 用户往 `<home>/desktop/themes` 里手动放了新主题就当场播出去。
@@ -187,6 +192,7 @@ export class ToposHost {
       ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
       ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     });
+    this.mcpWorkspaceApprovals = createMcpWorkspaceApprovalPool(this.process.docs);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(
       options.maxSubprocesses ?? DEFAULT_MAX_SUBPROCESSES,
