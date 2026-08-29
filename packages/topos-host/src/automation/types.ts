@@ -206,9 +206,13 @@ export interface AutomationTask extends ScheduledTask {
   /**
    * 召唤的专家或团队。**可选，缺省语义是"不召唤，用默认 agent"**。
    *
-   * 类型直接复用 `session-team.ts` 的 `SummonRef`，不是照抄一份同形状的新类型：
-   * 会话内召唤与这里"谁能被召唤"必须永远是同一个答案，两份声明迟早会漂开，
-   * 而漂开的那一刻不会有任何编译错误提醒——除非它们本来就是同一个类型。
+   * 类型是 `@topos/core/protocol` 的 `SummonRef`，不是照抄一份同形状的新类型：
+   * 会话内召唤、界面上的召唤目录与这里"谁能被召唤"必须永远是同一个答案，多份声明
+   * 迟早会漂开，而漂开的那一刻不会有任何编译错误提醒——除非它们本来就是同一个类型。
+   *
+   * **这条裁决此前只是句愿望**：声明住在 `session-team.ts`，界面引不动宿主，于是
+   * 那边自己抄了一份，全仓一共三份。上移 core 之后三处共用同一个声明，它才第一次
+   * 真正兑现。本文件仍经 `session-team.ts` 转出——那是个中转站，不是第二份声明。
    */
   readonly summon?: SummonRef | undefined;
   readonly approvedMode: AutomationApprovedMode;

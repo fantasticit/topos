@@ -17,15 +17,17 @@
  * 加的那一条是**落盘格式的向后兼容**：这个文件在用户盘上已经有了，旧格式读不回来
  * 的现象是「升级之后我选的团队没了」，而它同样不报错。
  */
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+import { SUMMON_KINDS as CORE_SUMMON_KINDS } from '@topos/core';
 import type { WorkspaceContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
-import { readSessionSummon, writeSessionSummon } from '@/session-team.js';
+import { SUMMON_KINDS, readSessionSummon, writeSessionSummon } from '@/session-team.js';
 
 const dirs: string[] = [];
 
@@ -204,5 +206,34 @@ describe('会话级的「这一段带着谁」', () => {
 
       expect(await readSessionSummon(workspace, 's1', host.env)).toBeUndefined();
     });
+  });
+});
+
+/**
+ * **声明只有一份，这里只是个中转站。**
+ *
+ * 这一节是变异检验补出来的：把本模块的再导出换成"照抄一份同形状的声明"，上面那
+ * 十三条一条都不红——`SummonRef` 是类型（运行期被擦掉），`SUMMON_KINDS` 结构相等，
+ * 两者都不构成任何一条既有断言的区分点。而 `automation/types.ts` 那条裁决要守的
+ * 恰恰就是"同一个声明"，它此前没有任何东西守着。
+ *
+ * 两条各钉一半，因为两半的失效方式不同：
+ *
+ *  - 闭集是**值**，用同一性（`toBe`）钉得住——照抄一份就是另一个数组对象；
+ *  - `SummonRef` 是**类型**，结构类型下抄一份仍然处处可换，编译器永远不会红。
+ *    它唯一守得住的层面是源码：本文件里不许有第二份声明。
+ */
+describe('召唤引用的声明只有一份', () => {
+  it('闭集就是 core 那一个数组，不是照抄的同形状副本', () => {
+    expect(SUMMON_KINDS).toBe(CORE_SUMMON_KINDS);
+  });
+
+  it('源码里没有第二份 SummonRef / SummonKind 声明', async () => {
+    const source = await readFile(
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/session-team.ts'),
+      'utf8',
+    );
+
+    expect(/\b(?:interface|type)\s+Summon(?:Ref|Kind)\b/.test(source)).toBe(false);
   });
 });

@@ -11,6 +11,10 @@
  *  3. **成员名单里主理人要标出来**，且那份标记只有一个真相源（三处点名的 `lead`），
  *     不是清单里再答一遍。
  */
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -346,5 +350,30 @@ describe('agent 名 → 头像', () => {
     });
 
     expect(avatarsByAgentOf(catalog).size).toBe(0);
+  });
+});
+
+/**
+ * **召唤引用的声明只有一份，界面这一处只是转出。**
+ *
+ * 这一节是变异检验补出来的：把 `src/summon-catalog.ts` 里那两行转出换回"照抄一份
+ * 同形状的声明"，本包 105 条召唤相关的用例与 `tsc --noEmit` **一条都不红**——结构类型
+ * 下抄一份仍然处处可换，编译器永远不会提醒。而它一旦漂开，「宿主认得动的 kind」与
+ * 「界面召唤得动的 kind」就成了两个答案，中间没有任何一处会报错。
+ *
+ * 因此判据落在**源码**这一层，那是这条性质唯一有区分力的层：本文件里不许有第二份
+ * 声明，且那两个名字必须来自 `@topos/core/protocol`（裸包名带着 `node:*`，界面拒收）。
+ */
+describe('召唤引用的声明只有一份', () => {
+  it('界面不自己声明 SummonRef / SummonKind，从协议层转出', async () => {
+    const source = await readFile(
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/summon-catalog.ts'),
+      'utf8',
+    );
+
+    expect(/\b(?:interface|type)\s+Summon(?:Ref|Kind)\b/.test(source)).toBe(false);
+    expect(
+      /import type \{[^}]*\bSummonRef\b[^}]*\} from '@topos\/core\/protocol'/.test(source),
+    ).toBe(true);
   });
 });

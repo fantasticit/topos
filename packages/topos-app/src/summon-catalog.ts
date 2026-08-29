@@ -24,15 +24,18 @@
  * 而**兜底档只在真有无分类的卡时才出现**。
  */
 
+import type { SummonKind, SummonRef } from '@topos/core/protocol';
+
 import type { AvatarRef } from './avatar-source.js';
 
-export type SummonKind = 'expert' | 'team';
-
-/** 召唤谁。**`kind` 与 `id` 一起才是一个引用**——两栏里可以有同名的东西。 */
-export interface SummonRef {
-  readonly kind: SummonKind;
-  readonly id: string;
-}
+/**
+ * 召唤引用**从 core 转出**，界面不再自己声明一份。
+ *
+ * 它此前是这个仓里的第三份同形状副本（宿主一份、自动化任务一份、这里一份），而
+ * 「会话内召唤」与「界面上召唤得动谁」必须永远是同一个答案。引的是
+ * `@topos/core/protocol` 而不是裸包名：后者带着 `node:*`，界面的 `src/` 拒收它。
+ */
+export type { SummonKind, SummonRef };
 
 /** 名单上的一位。`lead` 是主理人标记，**它只有一个真相源**：清单三处点名的那位。 */
 export interface SummonPerson {

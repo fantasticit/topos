@@ -16,12 +16,10 @@
  * 「召唤」（`topos-expert-market` D4，第 8 步）要落在同一个字段上，于是它变成
  * `{ kind: 'expert' | 'team', id } | null`。
  *
- * **为什么互斥而不是共存**（D4 的裁决，照抄）：团队装的是团章那一节 + 黑板 +
- * 编排权闸门，且团章写着「成员不许派子代理」；而被召唤的专家不是成员、倾向能派。
- * 共存的第一个问题就是「被召唤的专家算不算团队成员」，两条裁决直接对撞。
- * 落在同一个字段上之后，「选一个自动清另一个」不是一条要靠人记得写的规则，
- * **而是这个字段只有一个位置**——两个字段的写法里，「同时带着团队和专家」是一个
- * 表达得出来的状态，迟早有人造出它。
+ * **那个判别联合本身已经不住在这里了**：`SummonKind` / `SUMMON_KINDS` / `SummonRef`
+ * 现在是 `@topos/core/protocol` 的 `summon.ts`，本模块只是把它原样转出。互斥而非共存
+ * 那条裁决、以及 `id` 为什么取包 id 的理由，都跟着搬了过去——去那里读，别在这里
+ * 再写一份。
  *
  * ## 三种状态，不是两种
  *
@@ -45,24 +43,18 @@
  */
 import path from 'node:path';
 
-import type { WorkspaceContext } from '@topos/core';
-
-/** 召唤得动的两种东西。**闭集**：认不得的取值一律按"不带"处理，不猜。 */
-export const SUMMON_KINDS = ['expert', 'team'] as const;
-export type SummonKind = (typeof SUMMON_KINDS)[number];
+import { SUMMON_KINDS } from '@topos/core';
+import type { SummonKind, SummonRef, WorkspaceContext } from '@topos/core';
 
 /**
- * 「这一段带着谁」。
+ * 召唤引用**原样转出**，不在这里重新声明一份。
  *
- * `id` 对专家/专家团包是**包 id**（＝目录名＝清单里的 `name`，也是自带技能的命名
- * 空间前缀），对 `TEAM.md` 那一路是团队名。取包 id 而不是主 agent 名不是随手定的：
- * `skillsFollowingSummon` 按命名空间过滤，而命名空间就是包 id（`expert-package-skills.ts`）
- * ——取别的会让「自带技能跟着主人走」这条恒空转，而它恒空转时不报错。
+ * 转出而不是让 20 多个既有引用点各自改 import，是为了把改动面收在中转站上；
+ * 而**转出的必须是同一个声明**——照抄一份同形状的类型，两处漂开的那一刻不会有任何
+ * 编译错误提醒（`automation/types.ts` 里那条裁决说的就是这件事）。
  */
-export interface SummonRef {
-  readonly kind: SummonKind;
-  readonly id: string;
-}
+export { SUMMON_KINDS };
+export type { SummonKind, SummonRef };
 
 /** 现行文档形态。`null` = 显式选了"不带"。 */
 interface SessionSummonDoc {
