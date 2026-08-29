@@ -23,10 +23,7 @@
 import type { DocKey, DocStore, EventStore } from '@topos/core';
 
 import {
-  AUTOMATION_TASK_SUFFIX,
   assertId,
-  automationTaskKey,
-  automationTasksPrefix,
   corruptTask,
   documentOf,
   invalidTask,
@@ -37,10 +34,15 @@ import {
   readTimeZone,
   taskFrom,
   taskIdOf,
+} from '../task-doc.js';
+import {
+  AUTOMATION_TASK_SUFFIX,
+  automationTaskKey,
+  automationTasksPrefix,
   type AutomationRunInput,
   type AutomationRunRecord,
   type AutomationTask,
-} from '@topos/plugin-automation';
+} from '../types.js';
 
 export type {
   AutomationApprovedMode,
@@ -51,13 +53,13 @@ export type {
   AutomationTask,
   AutomationTrigger,
   SummonRef,
-} from '@topos/plugin-automation';
+} from '../types.js';
 export {
   automationRunsDirSegments,
   automationTaskDirSegments,
   automationTaskKey,
   automationTasksPrefix,
-} from '@topos/plugin-automation';
+} from '../types.js';
 
 export interface AutomationStoreOptions {
   /**

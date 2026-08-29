@@ -22,14 +22,15 @@ import { openSessionLog } from '@topos/core';
 import type { SessionEvent } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
-import { automationSessionIdOf } from '@/automation/dispatch.js';
-import { idempotencyKeyOf } from '@topos/plugin-automation';
 import {
   automationRunsDirSegments,
   automationTaskDirSegments,
   automationTaskKey,
-} from '@/automation/store.js';
-import type { AutomationTask } from '@/automation/store.js';
+  idempotencyKeyOf,
+  type AutomationTask,
+} from '@topos/plugin-automation';
+
+import { automationSessionIdOf } from '@/automation/dispatch.js';
 import { automationStoreFor, provideAutomationScheduler } from '@/automation/wiring.js';
 import { DIAGNOSTICS_BUNDLE_KIND, DIAGNOSTICS_BUNDLE_VERSION } from '@/diagnostics/bundle.js';
 import { DIAGNOSTICS_DIRNAME } from '@/diagnostics/export.js';

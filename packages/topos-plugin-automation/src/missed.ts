@@ -34,13 +34,18 @@
  * 取"最后一次活着"）并把它的 `missed` 过一遍差集。另写一份日期计算的下场是两份判据
  * 迟早漂开，而漂开的那一刻不会有任何一处报错。
  */
-import {
-  evaluateSchedule,
-  type AutomationTask,
-  type ScheduleWindow,
-} from '@topos/plugin-automation';
-
-import type { AutomationStore } from './store.js';
+import { evaluateSchedule, type ScheduleWindow } from './schedule.js';
+import type { AutomationTask } from './types.js';
+/*
+ * **只有类型，因此本文件仍是浏览器安全的。** `./node/store.js` 住在 Node 那一半
+ * （它要 `DocStore` / `EventStore`），而这里要的只是它上面那两个只读方法的形状
+ * ——`import type` 编译后整条擦除，`.` 入口不会因此拖进任何 Node 的东西。
+ *
+ * 另抄一份两个方法的接口也行，代价是同一个契约有了两处声明；引同一份则漂移由
+ * 编译器管。两道护栏（`.eslintrc.cjs` 与 `browser-safe-entry.test.ts`）都只拦
+ * 值导入，这一条它们放行，而那正是它们该有的判据。
+ */
+import type { AutomationStore } from './node/store.js';
 
 /**
  * 推导的结果。**`count` 已经取过差集**，不是枚举出来的原始条数。

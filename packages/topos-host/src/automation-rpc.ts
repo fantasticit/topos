@@ -1,8 +1,8 @@
 /**
  * 自动化任务的控制面：`automation.*` 五条。
  *
- * 存储层（`automation/store.ts`）与调度层（`@topos/plugin-automation` 的 `schedule.ts`）
- * 都已经落地，但**一个
+ * 存储层与调度层（`@topos/plugin-automation` 的 `store.ts` 与 `schedule.ts`）都已经
+ * 落地，但**一个
  * 消费者都没有**。这一层是它们与界面之间那条线，且只做三件两边都刻意不做的事：
  *
  * ## 一、替界面算出「下一次什么时候」
@@ -47,7 +47,8 @@
  *
  * 它**只落在 `automation.list` 上**，且**一个字节都不往 `EventStore` 里写**——停机
  * 期间没有任何进程能写记录，重启后补写等于在只追加的审计流里追认一段自己没经历过的
- * 历史。推导本身住在 `automation/missed.ts`，起点由 `downtime` 这条接缝供上。
+ * 历史。推导本身住在 `@topos/plugin-automation` 的 `missed.ts`，起点由 `downtime`
+ * 这条接缝供上。
  *
  * **`automation.save` / `automation.read` 不带这一格**：那两条的入参里没有任何东西
  * 证明这条任务在空白区间里就已经在册，而给一条刚建好的任务报一个错过次数，是凭空
@@ -71,14 +72,15 @@
  */
 import {
   AutomationError,
+  deriveMissedRuns,
   evaluateSchedule,
+  type AutomationMissedRuns,
   type AutomationRunRecord,
   type AutomationTask,
   type ScheduleDecision,
 } from '@topos/plugin-automation';
+import type { AutomationStore } from '@topos/plugin-automation/node';
 
-import { deriveMissedRuns, type AutomationMissedRuns } from './automation/missed.js';
-import type { AutomationStore } from './automation/store.js';
 import {
   automationDowntimeFor,
   automationSchedulerProbeFor,

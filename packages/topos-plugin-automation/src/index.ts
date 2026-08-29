@@ -64,6 +64,7 @@ export {
   type WallClockSeam,
   type Weekday,
 } from './schedule.js';
+export { deriveMissedRuns, type AutomationMissedRuns, type MissedRunsInput } from './missed.js';
 export {
   assertId,
   corruptRun,

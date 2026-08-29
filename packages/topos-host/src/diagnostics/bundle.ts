@@ -30,9 +30,9 @@
  * 互相印证的。
  */
 import { windowStartOfKey, type AutomationRunRecord } from '@topos/plugin-automation';
+import type { AutomationRawTask, AutomationStore } from '@topos/plugin-automation/node';
 
 import { automationRefOfSessionId, automationSessionIdOf } from '../automation/dispatch.js';
-import type { AutomationRawTask, AutomationStore } from '../automation/store.js';
 import {
   automationSchedulerProbeFor,
   automationStoreFor,

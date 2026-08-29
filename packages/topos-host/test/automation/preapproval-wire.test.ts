@@ -37,7 +37,7 @@ import type {
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 
 import { createAutomationDispatch } from '@/automation/dispatch.js';
-import { startScheduleLoop } from '@/automation/loop.js';
+import { startScheduleLoop } from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
 import { automationStoreFor } from '@/automation/wiring.js';
 import type { ToposHost } from '@/host.js';

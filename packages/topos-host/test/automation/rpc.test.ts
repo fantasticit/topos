@@ -24,13 +24,11 @@ import {
 import {
   automationRunsDirSegments,
   automationTaskDirSegments,
-  createAutomationStore,
-} from '@/automation/store.js';
-import {
   isAutomationError,
   type AutomationRunRecord,
   type AutomationTask,
 } from '@topos/plugin-automation';
+import { createAutomationStore } from '@topos/plugin-automation/node';
 import {
   captureAutomationDowntime,
   hostAutomationTimeZone,

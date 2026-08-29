@@ -30,7 +30,8 @@
  *
  * **那一天已经到了，而本文件一行都没改**——这正是这个形状买到的东西：
  * `main.ts` 的 `provideAutomationScheduler(host, automationSchedulerProbeFrom(...))`
- * 装上探针，调度主循环（`automation/loop.ts`）真的在推进。`unavailable` 今天仍然
+ * 装上探针，调度主循环（`@topos/plugin-automation` 的 `loop.ts`）真的在推进。
+ * `unavailable` 今天仍然
  * 是**推导出来的**（没有提供方），只不过桌面宿主上不再走到它——命令行那一路仍然走，
  * 而那是对的：那个进程里确实没有后台服务。
  *
@@ -47,7 +48,7 @@ import { automationRunsDirSegments, type AutomationRunRecord } from '@topos/plug
 import { daemonHeartbeatPath, parseHeartbeat } from '../health/record.js';
 import type { ToposHost } from '../host.js';
 
-import { createAutomationStore, type AutomationStore } from './store.js';
+import { createAutomationStore, type AutomationStore } from '@topos/plugin-automation/node';
 
 /**
  * 后台服务这一刻的处境。
@@ -176,7 +177,7 @@ export async function resolveSchedulerStatus(
 /**
  * 空白区间的起点：**应用最后一次运行到的那个时刻**。
  *
- * 它是 `automation/missed.ts` 推导"错过了几次"的唯一输入，来源是心跳记录的
+ * 它是 `@topos/plugin-automation` 的 `missed.ts` 推导"错过了几次"的唯一输入，来源是心跳记录的
  * `beatEpochMs`（`health/record.ts`）——那份文件是后台服务写的，它一死文件就停在
  * 最后一拍上。
  */

@@ -8,4 +8,20 @@
  * 与 `../index.ts` 的分界见 `design.md` §3：那一半是形状与判定，这一半是与环境打交道
  * 的部分。分界由 `.eslintrc.cjs` 的三条 `no-restricted-imports` 守着，不是靠自觉。
  */
-export {};
+export {
+  createAutomationStore,
+  type AutomationRawTask,
+  type AutomationStore,
+  type AutomationStoreOptions,
+  type AutomationTaskFailure,
+  type AutomationTaskScan,
+} from './store.js';
+export {
+  DEFAULT_QUIESCE_TIMEOUT_MS,
+  startScheduleLoop,
+  type ScheduleDispatch,
+  type ScheduleLoopController,
+  type ScheduleLoopOptions,
+  type ScheduleLoopStore,
+  type ScheduleTimerSeam,
+} from './loop.js';

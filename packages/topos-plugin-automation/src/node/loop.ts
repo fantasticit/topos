@@ -85,13 +85,11 @@
  */
 import {
   evaluateSchedule,
-  type AutomationRunInput,
-  type AutomationRunRecord,
-  type AutomationTask,
   type ScheduleCursor,
   type ScheduleDecision,
   type ScheduleWindow,
-} from '@topos/plugin-automation';
+} from '../schedule.js';
+import type { AutomationRunInput, AutomationRunRecord, AutomationTask } from '../types.js';
 
 import type { AutomationTaskFailure, AutomationTaskScan } from './store.js';
 

@@ -18,18 +18,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   DEFAULT_AUTOMATION_GRACE_SECONDS,
+  automationRunsDirSegments,
+  automationTaskDirSegments,
   evaluateSchedule,
   isAutomationError,
   type AutomationRunRecord,
   type AutomationTask,
-} from '@topos/plugin-automation';
-
-import {
-  automationRunsDirSegments,
-  automationTaskDirSegments,
-  createAutomationStore,
-  type AutomationStore,
-} from '@/automation/store.js';
+} from '@/index.js';
+import { createAutomationStore, type AutomationStore } from '@/node/store.js';
 
 const USER = 'local';
 /** 注入的墙钟起点。**不许 `new Date()`**：时刻是入参，不是环境。 */

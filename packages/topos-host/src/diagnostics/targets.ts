@@ -34,7 +34,7 @@
  * 清单上会出现一行「由定时任务 X 触发」，而他去「定时任务」里找不到 X。
  */
 import { automationRefOfSessionId } from '../automation/dispatch.js';
-import type { AutomationStore } from '../automation/store.js';
+import type { AutomationStore } from '@topos/plugin-automation/node';
 import { automationStoreFor } from '../automation/wiring.js';
 import type { ToposHost } from '../host.js';
 import { firstUserTextOf, isDerivedSessionId, listAllSessionEntries } from '../session-logs.js';

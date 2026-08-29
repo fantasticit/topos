@@ -3,8 +3,9 @@ import path, { resolve } from 'node:path';
 import { readBootstrap, type BootstrapDeps } from '@topos/core';
 import { readDesktopConfig } from './desktop-config.js';
 
+import { startScheduleLoop, type ScheduleTimerSeam } from '@topos/plugin-automation/node';
+
 import { createAutomationDispatch } from './automation/dispatch.js';
-import { startScheduleLoop, type ScheduleTimerSeam } from './automation/loop.js';
 import { startRunOutcomeWatcher } from './automation/outcome.js';
 import {
   automationStoreFor,
