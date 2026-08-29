@@ -379,12 +379,11 @@
 }
 
 .artifactAll {
-  background: transparent;
-  color: hsl(var(--foreground) / 0.55);
-  cursor: pointer;
-  padding: 0;
-  text-align: left;
-  font-size: var(--fs-sm);
+  display: grid;
+  gap: 6px;
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid hsl(var(--border));
 }
 
 /*

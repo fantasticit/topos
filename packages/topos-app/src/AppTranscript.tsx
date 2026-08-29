@@ -156,7 +156,11 @@ export function TranscriptPane(props: {
               />
             );
           })}
-          <SessionArtifacts count={artifacts.length} onOpenLibrary={props.onOpenLibrary} />
+          <SessionArtifacts
+            artifacts={artifacts}
+            onOpenLibrary={props.onOpenLibrary}
+            {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
+          />
         </div>
       </div>
       {preview === null ? null : (
@@ -181,28 +185,47 @@ export function TranscriptPane(props: {
 }
 
 /**
- * 会话级的产物入口。**不铺开、不挂在任何一轮上**。
+ * 会话级的产物清单。**铺在整段对话的末尾，不冒充某一轮的产物**。
  *
  * 转录里逐件产物已经由 `artifact.published` 落成行了（跟着轮次走）。但历史会话是从
  * 日志重放出来的，而日志里没有这个事件（它是 agent 事件，不是会话事件）——那种情况下
- * 唯一能证明"这个会话产出过东西"的仍是资料库。所以留一个入口，且明说它是整段会话的，
- * 不是这一轮的。
+ * 唯一能证明"这个会话产出过东西"的仍是资料库。只给一个计数入口会把最重要的交付结果藏掉，
+ * 因此在会话末尾逐件列出；它们仍然明确属于整段会话，不会被塞进最新一轮助手消息。
  */
-function SessionArtifacts(props: { count: number; onOpenLibrary?: (() => void) | undefined }) {
-  if (props.count === 0) {
+function SessionArtifacts(props: {
+  artifacts: readonly LibraryRow[];
+  onOpenLibrary?: (() => void) | undefined;
+  onOpenArtifact?: ((id: string) => void) | undefined;
+}) {
+  if (props.artifacts.length === 0) {
     return null;
   }
   return (
-    <Button
-      type="text"
+    <section
       className={styles.artifactAll ?? ''}
       data-artifact-all="true"
-      data-artifact-count={String(props.count)}
-      onClick={props.onOpenLibrary}
+      data-artifact-count={String(props.artifacts.length)}
+      aria-label="对话产物"
     >
-      {`这个会话共 ${String(props.count)} 份产物`}
-    </Button>
+      <span className={styles.turnArtifactsLabel}>对话产物</span>
+      <ArtifactShelf
+        rows={props.artifacts.map(artifactRowOfLibraryItem)}
+        onOpenLibrary={props.onOpenLibrary}
+        onOpenArtifact={props.onOpenArtifact}
+      />
+    </section>
   );
+}
+
+function artifactRowOfLibraryItem(item: LibraryRow): GuiRow {
+  return {
+    id: `artifact-${item.id}`,
+    kind: 'artifact',
+    seq: 0,
+    frozen: true,
+    name: item.name,
+    bytes: item.bytes,
+  };
 }
 
 function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string) => void }) {

@@ -593,7 +593,7 @@ describe('转录呈现', () => {
    * 资料库这条路只剩一个**会话级**入口：历史会话是从日志重放出来的，而日志里没有那个
    * 事件，那时唯一能证明"这个会话产出过东西"的仍是资料库。
    */
-  it('资料库里的本会话产物只给一个会话级入口，不铺在最新那一轮', () => {
+  it('历史回放在会话末尾铺出本会话产物，不只给一个计数入口', () => {
     render(
       <App
         initial={{
@@ -613,7 +613,7 @@ describe('转录呈现', () => {
         ]}
       />,
     );
-    expect(document.querySelectorAll('[data-artifact-card]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-artifact-card="f1"]')).toHaveLength(1);
     expect(document.querySelector('[data-artifact-all]')?.getAttribute('data-artifact-count')).toBe(
       '1',
     );
