@@ -1,4 +1,3 @@
-import { Button } from 'antd';
 import { CheckCircle2, ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 
@@ -24,25 +23,29 @@ export function ActivityGroup(props: {
       data-activity-count={String(count)}
       data-activity-state="completed"
     >
-      <Button
-        type="text"
-        size="small"
+      <div
+        role="button"
+        tabIndex={0}
         className={styles.head ?? ''}
         aria-expanded={open}
         data-activity-toggle=""
-        icon={
-          <span className={styles.mark} aria-hidden="true">
-            <CheckCircle2 />
-          </span>
-        }
         onClick={() => {
           setPicked(!open);
         }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            setPicked(!open);
+          }
+        }}
       >
+        <span className={styles.mark} aria-hidden="true">
+          <CheckCircle2 />
+        </span>
         <span className={styles.title}>已完成</span>
         <span className={styles.count}>{`${String(count)} 项活动`}</span>
         <ChevronDown className={cx(styles.chevron, open ? styles.chevronOpen : undefined)} />
-      </Button>
+      </div>
       {open ? (
         <div className={styles.content} data-activity-content="">
           {props.rows.map((row) => (

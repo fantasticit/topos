@@ -447,7 +447,31 @@ function entriesOf(
       entry.kind === 'assistant' ? { ...entry, toolCalls: byCallSeq.get(record.seq) ?? [] } : entry,
     );
   }
+  const inheritedPrompt = inheritedPromptOf(records, block, entries);
+  if (inheritedPrompt !== undefined) {
+    entries.unshift(inheritedPrompt);
+  }
   return entries;
+}
+
+function inheritedPromptOf(
+  records: SessionRecords,
+  block: Block,
+  entries: readonly ReplayEntry[],
+): Extract<ReplayEntry, { kind: 'system-prompt' }> | undefined {
+  const startIndex = block.segment?.startIndex ?? block.from;
+  for (let index = startIndex; index >= 0; index -= 1) {
+    const record = records[index];
+    if (record?.value.type !== 'system.prompt') {
+      continue;
+    }
+    if (entries.some((entry) => entry.kind === 'system-prompt' && entry.seq === record.seq)) {
+      return undefined;
+    }
+    const entry = entryOf(record, undefined);
+    return entry.kind === 'system-prompt' ? { ...entry, inherited: true } : undefined;
+  }
+  return undefined;
 }
 
 function runOf(

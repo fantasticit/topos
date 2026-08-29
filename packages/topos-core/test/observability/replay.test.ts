@@ -139,6 +139,27 @@ describe('foldSessionReplay · 主分组是运行', () => {
     expect(replay.runs).toHaveLength(2);
   });
 
+  it('提示词指纹未变而没有重复落盘时，后续每次运行仍展示当时生效的提示词', () => {
+    const records = log(
+      { type: 'system.prompt', text: '同一份系统提示词' },
+      runModel('r1', 'gpt-5'),
+      userMessage('第一轮'),
+      runSettled({ runId: 'r1' }),
+      runModel('r2', 'gpt-5'),
+      userMessage('第二轮'),
+      runSettled({ runId: 'r2' }),
+    );
+
+    const replay = foldSessionReplay(records);
+    const prompts = replay.runs.map((run) =>
+      run.entries.filter((entry) => entry.kind === 'system-prompt'),
+    );
+
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).toHaveLength(1);
+    expect(prompts[1]).toEqual([{ ...prompts[0]?.[0], inherited: true }]);
+  });
+
   it('轮次留痕只计进「几步」，不占条目；条目里也没有运行边界那两条', () => {
     const first = runAt(twoRunLog(), 0);
 
@@ -299,6 +320,20 @@ describe('foldSessionReplay · 没有记账的那些形态', () => {
     const replay = foldSessionReplay(records);
     expect(replay.runs.map((one) => one.runId)).toEqual(['r1', undefined]);
     expect(kindsOf(replay.runs[1] as SessionReplayRun)).toEqual(['system-prompt']);
+  });
+
+  it('末尾未归属运行的诊断块也展示当时生效的最近提示词', () => {
+    const records = log(
+      { type: 'system.prompt', text: '当前生效的系统提示词' },
+      runModel('r1', 'gpt-5'),
+      runSettled({ runId: 'r1' }),
+      { type: 'extension', extType: 'summon.selected', payload: {} },
+    );
+
+    const tail = runAt(records, 1);
+    expect(tail.entries.filter((entry) => entry.kind === 'system-prompt')).toEqual([
+      { kind: 'system-prompt', seq: 1, text: '当前生效的系统提示词', inherited: true },
+    ]);
   });
 });
 

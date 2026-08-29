@@ -38,7 +38,20 @@ import type { ListedModel } from './live-state.js';
 import { cx } from './cx.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import { ComposerSendButton as SendButton } from './ComposerSendButton.js';
+import { ComposerShortcutPicker } from './ComposerShortcutPicker.js';
+import { ContextUsagePopover } from './ContextUsagePopover.js';
+import type { ContextUsage } from './context-usage.js';
 import styles from './app-composer.module.css';
+
+function OptionalShortcutPicker(props: {
+  readonly shortcut: ComposerSendShortcut;
+  readonly onChange: ((shortcut: ComposerSendShortcut) => void) | undefined;
+}) {
+  if (props.onChange === undefined) {
+    return null;
+  }
+  return <ComposerShortcutPicker shortcut={props.shortcut} onChange={props.onChange} />;
+}
 
 /**
  * 输入框右下角那个圆钮：**在跑就是停止钮，不在跑才是发送钮**。
@@ -55,6 +68,8 @@ export function AppComposer(props: {
   sandboxMode: AppState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
   composerSendShortcut?: ComposerSendShortcut;
+  onComposerSendShortcutChange?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
   assets?: readonly LaunchpadAsset[];
   workspaces?: readonly { id: string; name: string }[];
   files?: readonly { id: string; name: string }[];
@@ -493,6 +508,7 @@ export function AppComposer(props: {
                 {props.summon === undefined ? null : <SummonChip summon={props.summon} />}
               </div>
               <div className={styles.toolbarRight}>
+                <ContextUsagePopover load={props.onLoadContextUsage} />
                 <ComposerModel
                   models={props.models ?? []}
                   currentModelId={props.currentModelId ?? null}
@@ -512,6 +528,10 @@ export function AppComposer(props: {
                   onSend={() => {
                     formRef.current?.requestSubmit();
                   }}
+                />
+                <OptionalShortcutPicker
+                  shortcut={composerSendShortcut}
+                  onChange={props.onComposerSendShortcutChange}
                 />
               </div>
             </div>

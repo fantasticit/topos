@@ -245,11 +245,8 @@ describe('foldStats：从一份会话日志重建数字', () => {
     expect(stats.calendar['2026-03-05']).toBeUndefined();
   });
 
-  /**
-   * **缓存读写不算进去**：那两笔的计价与"这天干了多少活"不是一回事，混进来会让
-   * 一天反复命中缓存的会话看起来烧得很多。要看它们，`TokenStats` 那几栏还在。
-   */
-  it('缓存读写不进按天的 token', () => {
+  /** 热力图与总量卡片必须使用同一口径：四项都是模型实际处理的 token。 */
+  it('按天的 token 包含输入、输出与缓存读写', () => {
     const stats = foldStats(
       log(
         runSettled({
@@ -265,7 +262,7 @@ describe('foldStats：从一份会话日志重建数字', () => {
       ),
     );
 
-    expect(stats.tokenCalendar['2026-03-02']).toBe(15);
+    expect(stats.tokenCalendar['2026-03-02']).toBe(995);
     expect(stats.tokens.cacheReadTokens).toBe(900);
   });
 

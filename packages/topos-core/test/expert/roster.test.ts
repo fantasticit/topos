@@ -32,8 +32,17 @@ const DEFAULTS: ExpertPackageDefaults = {
   optionalTools: ['Skill'],
 };
 
-function agentFile(name: string, body: string): string {
-  return ['---', `name: ${name}`, `description: ${name} 的一句话`, '---', '', body, ''].join('\n');
+function agentFile(name: string, body: string, tools?: string): string {
+  return [
+    '---',
+    `name: ${name}`,
+    `description: ${name} 的一句话`,
+    ...(tools === undefined ? [] : [`tools: ${tools}`]),
+    '---',
+    '',
+    body,
+    '',
+  ].join('\n');
 }
 
 /** 实物形态：`agents` 是一个目录字符串，且目录里躺着一份没被点名的草稿。 */
@@ -84,6 +93,26 @@ describe('装成可用的执行者', () => {
     expect(config.description).toBe('requirement-analyst 的一句话');
     expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
     expect(config.optionalTools).toEqual(['Skill']);
+  });
+
+  it('agent 声明的宿主工具与 MCP 工具进入可选白名单，未安装时不阻断专家包', async () => {
+    const manifest = parseExpertPackage(SOURCE, TEAM_MANIFEST);
+    const files = {
+      ...FILES,
+      'agents/requirement-analyst.md': agentFile(
+        'requirement-analyst',
+        '你查询金融数据。',
+        'Read, connect_cloud_service, mcp__finance__quote',
+      ),
+    };
+    const source = expertPackageSource(loadExpertRoster(manifest, readerOf(files)), DEFAULTS);
+    const config = parseExpertConfig(
+      (await source.load('requirement-analyst')) as string,
+      'requirement-analyst',
+    );
+
+    expect(config.tools).toEqual(['Read', 'Glob', 'Grep']);
+    expect(config.optionalTools).toEqual(['Skill', 'connect_cloud_service', 'mcp__finance__quote']);
   });
 
   it('主 agent 不在成员名单里：它是被召唤的那一位，不是被派出去的那一位', async () => {

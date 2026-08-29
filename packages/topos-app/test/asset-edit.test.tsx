@@ -118,6 +118,23 @@ describe('连接器页上的资产编辑', () => {
     expect(read.mock.calls).toEqual([['skill', 'research']]);
   });
 
+  it('可打开的技能卡片具备按钮语义，并可用键盘打开', async () => {
+    const user = userEvent.setup();
+    const read = vi.fn(async () => '# 原正文');
+    render(
+      <ConnectorsPane skills={[{ name: 'research' }]} onReadAsset={read} onWriteAsset={vi.fn()} />,
+    );
+
+    const card = document.querySelector(
+      '[data-connector-kind="skill"][data-asset-id="research"]',
+    ) as HTMLElement;
+    expect([card.getAttribute('role'), card.tabIndex]).toEqual(['button', 0]);
+
+    card.focus();
+    await user.keyboard('{Enter}');
+    expect(read.mock.calls).toEqual([['skill', 'research']]);
+  });
+
   it('读回来的正文默认渲染 markdown，切到源码才进编辑框', async () => {
     const user = userEvent.setup();
     render(

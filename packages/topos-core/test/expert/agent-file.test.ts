@@ -31,6 +31,7 @@ const FULL = [
   'color: purple',
   'emoji: 🎨',
   'vibe: 让界面好看、一致、可访问。',
+  'tools: Read, Bash, connect_cloud_service',
   '---',
   '',
   '# UI Designer',
@@ -81,7 +82,13 @@ describe('agent 定义的解析', () => {
     // 而那三个问题今天已经由 `ExpertConfig` 的展示面字段回答过一次。
     const definition = parseAgentDefinition(SOURCE, FULL);
 
-    expect(Object.keys(definition).sort()).toEqual(['body', 'description', 'name', 'source']);
+    expect(Object.keys(definition).sort()).toEqual([
+      'body',
+      'description',
+      'name',
+      'source',
+      'tools',
+    ]);
   });
 
   it('maxTurns 认得但不产出——轮次预算是部署级决定，不是一份数据文件说了算的', () => {
@@ -90,6 +97,17 @@ describe('agent 定义的解析', () => {
     const definition = parseAgentDefinition(SOURCE, FULL);
 
     expect('maxTurns' in definition).toBe(false);
+  });
+
+  it('读取 agent 声明的工具，并兼容逗号列表与 YAML 行内数组', () => {
+    const comma = parseAgentDefinition(SOURCE, FULL);
+    const array = parseAgentDefinition(
+      '/a/b/minimal.md',
+      '---\nname: minimal\ndescription: d\ntools: [Read, mcp__finance__quote]\n---\n正文。\n',
+    );
+
+    expect(comma.tools).toEqual(['Read', 'Bash', 'connect_cloud_service']);
+    expect(array.tools).toEqual(['Read', 'mcp__finance__quote']);
   });
 
   it('六个键一个都不写、只写 name 与 description 也读得出来', () => {
@@ -173,18 +191,18 @@ describe('闭集之外的键当场抛', () => {
     }
   });
 
-  it('别家生态的 tools / mode 一律拒收——工具面与沙箱模式的真相源是专家配置', () => {
+  it('mode 等部署级字段仍一律拒收', () => {
     // 这两个键在别家的 agent 文件里真的出现过。收下它们（哪怕只是认得而不消费）
     // 就等于让一份 md 看起来声明得了工具面与沙箱模式，而实际上一条都不生效——
     // 这是所有静默里最贵的一种。
-    for (const key of ['tools', 'mode', 'temperature', 'displayName', 'profession']) {
+    for (const key of ['mode', 'temperature', 'displayName', 'profession']) {
       const text = `---\nname: x\ndescription: d\n${key}: v\n---\n正文。\n`;
 
       expect(caught(() => parseAgentDefinition('/a/x.md', text)).code).toBe('expert-invalid');
     }
   });
 
-  it('闭集今天只有这六个键——加一个必须是一次显式改动', () => {
+  it('闭集今天只有这七个键——加一个必须是一次显式改动', () => {
     expect([...AGENT_FRONTMATTER_KEYS]).toEqual([
       'name',
       'description',
@@ -192,6 +210,7 @@ describe('闭集之外的键当场抛', () => {
       'color',
       'emoji',
       'vibe',
+      'tools',
     ]);
   });
 });

@@ -1,5 +1,5 @@
 import { Button, Tabs } from 'antd';
-import { Blocks, Bot, Puzzle, UsersRound } from 'lucide-react';
+import { Blocks, Bot, Puzzle, ServerCog, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { AssetKind } from './asset-commands.js';
@@ -331,7 +331,12 @@ export function ConnectorsPane(props: {
             : [
                 {
                   key: 'mcp',
-                  label: <span data-tab="mcp">MCP 服务</span>,
+                  label: (
+                    <span className={styles.tabLabel} data-tab="mcp">
+                      <ServerCog size={14} />
+                      MCP 服务
+                    </span>
+                  ),
                   children: <McpCenter port={props.mcp} />,
                 },
               ]),

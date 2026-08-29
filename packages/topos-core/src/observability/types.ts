@@ -126,7 +126,7 @@ export interface SessionStats {
    */
   readonly calendar: CountMap;
   /**
-   * 日键 → 那天烧掉多少 token（进 + 出，不含缓存读写）。
+   * 日键 → 那天处理的总 token（输入 + 输出 + 缓存读 + 缓存写）。
    *
    * **与 `calendar` 是两个问题，不是同一条时间轴的两个来源**：那条问"哪天开过工"
    * （只认轮次留痕，D0 说的就是它），这条问"哪天烧得多"。界面上的用量热力图要的
@@ -134,8 +134,8 @@ export interface SessionStats {
    *
    * 单一来源仍然成立：只由 `run.settled` 填，别的事件哪怕带了 `at` 也不进。
    *
-   * **不含缓存读写**：那两笔的计价与"这天干了多少活"不是一回事，混进来会让一天
-   * 反复命中缓存的会话看起来像烧了很多。要看它们各自有 `TokenStats` 那几栏。
+   * 与 `TokenStats` 总量使用同一口径，确保热力图与同页总量能够直接对账；四项明细仍由
+   * `TokenStats` 分栏提供。
    */
   readonly tokenCalendar: CountMap;
   /**
@@ -403,6 +403,8 @@ export type ReplayEntry =
       readonly text: string;
       readonly sections?: readonly string[];
       readonly promptHash?: string;
+      /** 本轮没有重复落盘，沿用此前已经记录、且本轮仍实际生效的提示词。 */
+      readonly inherited?: boolean;
     })
   | (ReplayEntryBase & {
       readonly kind: 'memory';
@@ -504,6 +506,8 @@ export type ReplayEntry =
  * 的 `start()` 里 `recordLocation` / `recordPrompt` 排在 `recordRunModel` **前面**，
  * 于是 `session.started` 与 `system.prompt` 落在 `run.model` 之前——按段严格切的话，
  * **每一次运行前面都会挂一块「没有运行标记」的碎片**，而那两条事实上就是这次运行写的。
+ * 系统提示词是唯一允许跨块重复引用的条目：相同指纹不会逐轮重复落盘，但诊断页必须
+ * 让每次运行都展示当时实际生效的那一份。重复引用带 `inherited: true`，原日志序号不改。
  *
  * **数字不受这道缝影响**：`turns` 只数段内的轮次留痕，因此它与 `inspectRun` 给出的
  * 是同一个值（用例钉着这一条）。缝里真出现轮次留痕时，它会以一条 `notice` 条目的形式

@@ -11,7 +11,7 @@
     "帮我挑出文中把推断写成事实的句子"
   ],
   "category": "研究与分析",
-  "tools": ["Read", "Glob", "Grep"],
+  "tools": ["Read", "Glob", "Grep", "Bash"],
   "optionalTools": ["Skill"],
   "tier": "deep",
   "mode": "read-only"

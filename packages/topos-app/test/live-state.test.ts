@@ -42,6 +42,46 @@ function inputFrame(id: string): ServerFrame {
 }
 
 describe('直播状态', () => {
+  it('实时发布的每件产物都会进入会话产物清单，后续发布不会停在旧列表', () => {
+    let state = upsertSession(emptyLive(), {
+      sessionId: 's1',
+      workspaceId: 'w',
+      phase: 'running',
+      pendingRequests: [],
+    });
+    const published = (seq: number, id: string, name: string): ServerFrame =>
+      eventFrame(seq, 'artifact.published', {
+        artifact: {
+          id,
+          name,
+          kind: 'document',
+          mediaType: 'text/markdown',
+          bytes: seq * 10,
+          digest: `sha256-${id}`,
+          createdAt: seq,
+          labels: [],
+          origin: { runId: 'r1' },
+          locator: `artifact://${id}`,
+        },
+      });
+
+    state = applyEnvelope(state, {
+      type: 'frame',
+      sessionId: 's1',
+      frame: published(1, 'a1', '一.md'),
+    });
+    state = applyEnvelope(state, {
+      type: 'frame',
+      sessionId: 's1',
+      frame: published(2, 'a2', '二.md'),
+    });
+
+    expect(state.library.map((item) => [item.id, item.name, item.sessionId])).toEqual([
+      ['a1', '一.md', 's1'],
+      ['a2', '二.md', 's1'],
+    ]);
+  });
+
   it('status 只改对应会话相位，不改另一会话', () => {
     let state = reduceLive(emptyLive(), {
       type: 'hydrate',

@@ -1,6 +1,7 @@
 ---
 name: a-share-advisor
 description: A-share research team orchestrator with 6 preset workflows. When users ask about A-share stocks, markets, portfolios, sectors, or macro analysis, create an agent team (TeamCreate) to orchestrate the 7 specialist sub-agents — do not answer alone.
+tools: Read, Bash, connect_cloud_service
 ---
 
 # A股研究团队 - 主理人

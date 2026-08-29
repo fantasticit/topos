@@ -15,6 +15,7 @@ import {
 } from './transcript-model.js';
 import { emptyWorkTrees, foldWorkFrame, type WorkTrees } from './work-tree.js';
 import { appendRun, emptyLedger, type RunLedger } from './run-ledger.js';
+import { publishedLibraryRowOf, withPublishedArtifact } from './library-live.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
 
 // 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
@@ -122,6 +123,8 @@ export interface LibraryRow {
   readonly createdAt: number;
   readonly mediaType: string;
   readonly sessionId: string;
+  /** 产生这件产物的运行。历史回放据此把文件放回对应的助手轮次。 */
+  readonly runId?: string | undefined;
   /**
    * 内容摘要。**用来折叠同一份字节的重复行**（`library-dedupe.ts`）——那两条的
    * 名字恰恰不同，按名字什么都抓不到。老宿主不回传它，因此是可缺省的。
@@ -749,6 +752,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
    * 不告诉投影层这一点，昨天那段对话下面会写着「0 毫秒」，而屏幕上毫无破绽。
    */
   const nextTranscript = applyFrameWith(current, frame, { replay: envelope.replay === true });
+  const published = publishedLibraryRowOf(frame, envelope.sessionId);
   /*
    * **回放的请求帧不进未决队列。**
    *
@@ -766,6 +770,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
   return {
     ...state,
     transcripts: { ...state.transcripts, [envelope.sessionId]: nextTranscript },
+    library: withPublishedArtifact(state.library, published),
     /*
      * **树在这里折**，与转录同一帧、同一处。分两处收帧的话两份记录迟早对不上，
      * 而对不上的形态是面板说"三项在跑"、转录里一项都没有（或者反过来）。

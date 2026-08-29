@@ -5,6 +5,7 @@ import { PRESENTATION_FIELD } from '@topos/core/extension';
 import {
   MEMORY_CONTEXT_DISPLAY_TYPE,
   memoryContextDisplayEvent,
+  memoryContextReplayPayload,
   memoryContextShouldDisplay,
 } from '@/display';
 
@@ -110,5 +111,46 @@ describe('记忆上下文现场卡片', () => {
     expect(visible).not.toContain('m1@3');
     expect(visible).not.toContain('embedding-timeout');
     expect(visible).not.toContain('512');
+  });
+
+  it('仅检索降级时展示降级说明，回放载荷只保留呈现必需字段', () => {
+    const payload = {
+      text: '',
+      query: '本轮问题',
+      runId: 'r1',
+      turnId: 'r1:0',
+      records: [],
+      budget: { limitTokens: 512, usedTokens: 0, truncated: false },
+      fallback: ['scope-unavailable:user'],
+    } as const;
+
+    const display = displayOf(memoryContextDisplayEvent(payload));
+    expect(display).toMatchObject({
+      title: '记忆检索已降级',
+      tone: 'amber',
+      blocks: [{ kind: 'text', format: 'prose' }],
+    });
+    expect(memoryContextReplayPayload(payload)).toEqual({
+      records: [],
+      truncated: false,
+      degraded: true,
+    });
+  });
+
+  it('空快照的呈现事件不制造空白文本块', () => {
+    const payload = {
+      text: '',
+      query: '本轮问题',
+      runId: 'r1',
+      turnId: 'r1:0',
+      records: [],
+      budget: { limitTokens: 512, usedTokens: 0, truncated: false },
+      fallback: [],
+    } as const;
+
+    expect(displayOf(memoryContextDisplayEvent(payload))).toMatchObject({
+      tone: 'teal',
+      blocks: [],
+    });
   });
 });

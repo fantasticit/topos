@@ -33,6 +33,7 @@ const ROW = {
   createdAt: 1,
   mediaType: 'text/markdown',
   sessionId: 's1',
+  runId: 'r1',
   workspaceId: 'w1',
 };
 
@@ -67,6 +68,7 @@ describe('跨工作空间的资料库', () => {
     const rows = await loadAllArtifacts(bridge);
 
     expect(rows.map((one) => one.workspaceId)).toEqual(['w1', 'w2']);
+    expect(rows.map((one) => one.runId)).toEqual(['r1', 'r1']);
   });
 
   it('缺字段的行整条丢掉，不是拿默认值顶上——一条坏数据不该冒充一件产物', async () => {

@@ -34,7 +34,7 @@ afterEach(() => {
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 /** 全部设置页都摆出来才谈得上“切换时会不会抖”。 */
-const PANES = ['appearance', 'shortcuts', 'model', 'user', 'profile', 'diagnostics'] as const;
+const PANES = ['user', 'appearance', 'shortcuts', 'model', 'profile', 'diagnostics'] as const;
 
 function openSettings() {
   return render(
@@ -62,6 +62,33 @@ function switchTo(pane: string): void {
 }
 
 describe('设置弹窗：头部钉住，内容自己滚', () => {
+  it('左侧目录只保留一级标题，并把诊断放在最后', () => {
+    render(
+      <AppSettings
+        scheme={initialState().scheme}
+        dispatch={() => undefined}
+        models={[]}
+        onSaveName={() => undefined}
+        onLoadStats={async () => ({}) as never}
+        onCheckDoctor={async () => ({}) as never}
+        onInspectRun={async () => ({}) as never}
+        memory={{} as never}
+      />,
+    );
+    const items = [...document.querySelectorAll('[data-settings-pane]')];
+
+    expect(items.map((one) => one.getAttribute('data-settings-pane'))).toEqual([
+      'user',
+      'appearance',
+      'shortcuts',
+      'model',
+      'profile',
+      'memory',
+      'diagnostics',
+    ]);
+    expect(items.every((one) => one.querySelector('small') === null)).toBe(true);
+  });
+
   it('全部设置页都摆得出来——不然“切换时抖不抖”这个问题不成立', () => {
     openSettings();
 

@@ -41,6 +41,7 @@ import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js
 import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
+import { contextUsage } from './context-usage-rpc.js';
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
@@ -264,6 +265,11 @@ const METHODS: Record<string, MethodHandler> = {
     sessionReplay(host, {
       sessionId: requiredString(params, 'sessionId'),
       workspaceId: optionalString(params, 'workspaceId'),
+    }),
+  'session.context-usage': (host, params) =>
+    contextUsage(host, {
+      sessionId: requiredString(params, 'sessionId'),
+      workspaceId: requiredString(params, 'workspaceId'),
     }),
   ...bindMethods(
     ['team.list', 'team.current', 'team.select', 'team.read', 'team.blackboard.read'],

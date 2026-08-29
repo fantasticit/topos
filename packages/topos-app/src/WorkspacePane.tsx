@@ -37,7 +37,7 @@ export function WorkspacePane(props: {
           <strong>{props.workspaces.length} 个本地工作区</strong>
           <p>连接本地目录，集中管理任务与文件访问范围。</p>
         </div>
-        <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreating(true)}>
+        <Button icon={<Plus size={16} />} onClick={() => setCreating(true)}>
           添加工作区
         </Button>
       </header>

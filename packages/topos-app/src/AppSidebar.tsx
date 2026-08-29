@@ -71,10 +71,12 @@ export function AppSidebar(props: {
    * 放着什么时，那两件事都得做得到。
    */
   readonly onRevealWorkspace?: (workspaceId: string) => void;
+  readonly onToggleCollapsed?: () => void;
 }) {
   const { state, dispatch } = props;
   const [showAllSessions, setShowAllSessions] = useState(false);
   const [tasksCollapsed, setTasksCollapsed] = useState(false);
+  const [collapsedTasksOpen, setCollapsedTasksOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [phaseFilter, setPhaseFilter] = useState<'all' | UiSession['phase']>('all');
@@ -125,6 +127,10 @@ export function AppSidebar(props: {
                 title={`${collapsed ? '展开' : '收起'}侧边栏${sidebarShortcut === '' ? '' : `（${sidebarShortcut}）`}`}
                 icon={<PanelLeft size={16} />}
                 onClick={() => {
+                  if (props.onToggleCollapsed !== undefined) {
+                    props.onToggleCollapsed();
+                    return;
+                  }
                   dispatch({ type: 'sidebar', collapsed: !collapsed });
                 }}
               />
@@ -228,7 +234,10 @@ export function AppSidebar(props: {
             {collapsed ? (
               <Popover
                 placement="right"
-                trigger="hover"
+                trigger={['hover', 'click']}
+                destroyOnHidden
+                open={collapsedTasksOpen}
+                onOpenChange={setCollapsedTasksOpen}
                 content={
                   <div className={styles.collapsedTasks} data-collapsed-task-list="true">
                     {sessions.length === 0 ? (
@@ -241,6 +250,9 @@ export function AppSidebar(props: {
                           current={session.sessionId === state.currentSessionId}
                           onClick={() => {
                             dispatch({ type: 'select-session', sessionId: session.sessionId });
+                            // Popover 的 click trigger 会在同一轮冒泡结束时再次切换 open。
+                            // 延后一拍关闭，确保选中任务后的最终状态一定是收起。
+                            queueMicrotask(() => setCollapsedTasksOpen(false));
                           }}
                           onArchive={props.onArchiveSession}
                         />

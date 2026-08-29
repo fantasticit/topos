@@ -92,6 +92,57 @@ describe('产物跟着轮次走', () => {
     expect(shelf).not.toBeNull();
     expect(shelf?.querySelectorAll('[data-artifact-card]')).toHaveLength(2);
   });
+
+  it('历史回放按资料库里的运行归属把产物放回对应轮次', () => {
+    const state = fold([
+      frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
+      frame(2, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '继续' }),
+      frame(3, { type: 'message.delta', channel: 'answer', text: '第二轮完成' }),
+    ]);
+    const library = [
+      {
+        id: 'a1',
+        name: 'first.md',
+        kind: 'document',
+        status: 'available',
+        bytes: 10,
+        createdAt: 1,
+        mediaType: 'text/markdown',
+        sessionId: 's1',
+        runId: 'original-r1',
+      },
+      {
+        id: 'a2',
+        name: 'second.md',
+        kind: 'document',
+        status: 'available',
+        bytes: 20,
+        createdAt: 2,
+        mediaType: 'text/markdown',
+        sessionId: 's1',
+        runId: 'original-r2',
+      },
+    ];
+
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={library}
+        historicalRunIds={['original-r1', 'original-r2']}
+      />,
+    );
+
+    expect(turnAt(0)?.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
+    expect(turnAt(0)?.querySelector('[data-artifact-card="a2"]')).toBeNull();
+    expect(turnAt(1)?.querySelector('[data-artifact-card="a2"]')).not.toBeNull();
+  });
 });
 
 describe('任务清单跟着轮次走', () => {

@@ -8,13 +8,12 @@
  * 不读**。这不是省几次 IO：一份"先把 `agents/` 全读进来再过滤"的实现，会在作者往
  * 目录里放了一份写坏的草稿时让整个包起不来，而那份草稿他从来没声明过。
  *
- * ## 工具面由部署给，清单里没有、也不该有这一栏
+ * ## 工具授权由部署给，agent 文件只能声明需求
  *
- * `ExpertConfig.tools` 是**白名单**，而这份清单可以来自插件、来自专家市场。能在数据
- * 里写下自己的工具面，等于白名单不存在——与 `agent-file.ts` 拒收 `tools:` /
- * `ExpertConfig.mode` 拒收 `danger-full-access` 是同一条。因此 `ExpertPackageDefaults`
- * 是**必填参数**而不是一个有缺省的可选项：做成可选、缺省给一份"安全的"工具面，
- * 就等于 core 替每一次部署做了这个决定，而没有任何一处说得出它是在哪儿做的。
+ * `ExpertPackageDefaults.tools` 是部署授予的硬白名单；agent 的 `tools` 只是可选需求，
+ * 最终仍要命中本轮已经注册的工具。这样市场包能说出它依赖哪个 MCP 工具，却不能凭
+ * 一份数据文件注册新工具、开启 MCP 服务器或放宽沙箱。`ExpertPackageDefaults` 因此仍是
+ * 必填参数：部署必须显式给出基础能力，包声明只在其上补充已存在的可选能力。
  *
  * **代价如实说**：同一个包在两台机器上，成员的工具面可以不一样。这个方向的失败
  * 看得见（「它说没有这个工具」），反过来那个方向看不见。
@@ -58,7 +57,7 @@ export interface ExpertPackageRoster {
 /**
  * 部署级的那份缺省：这个包带来的成员**在这台机器上**能用什么。
  *
- * 一栏都不来自清单，理由见文件头。`tools` 必填且不许为空——一个一个工具都没有的
+ * `tools` 不来自清单；agent 声明只会并入 `optionalTools`。`tools` 必填且不许为空——一个工具都没有的
  * 成员不是"更安全"，是派出去也干不了活，而那只会以一次跑不动的子代理收场
  * （`serializeExpertConfig` 已经为同一条理由拦过一次）。
  */
@@ -112,13 +111,17 @@ export function loadExpertRoster(
   });
 }
 
-/** 一位成员 → 一份专家配置。描述取自定义（**模型面**），工具面取自部署缺省。 */
+/** 一位成员 → 一份专家配置。基础工具取部署缺省，agent 声明并入可选需求。 */
 function configOf(definition: AgentDefinition, defaults: ExpertPackageDefaults): ExpertConfig {
+  const required = new Set(defaults.tools);
+  const optionalTools = [
+    ...new Set([...(defaults.optionalTools ?? []), ...definition.tools]),
+  ].filter((tool) => !required.has(tool));
   return {
     name: definition.name,
     description: definition.description,
     tools: defaults.tools,
-    ...(defaults.optionalTools === undefined ? {} : { optionalTools: defaults.optionalTools }),
+    ...(optionalTools.length === 0 ? {} : { optionalTools: Object.freeze(optionalTools) }),
     ...(defaults.tier === undefined ? {} : { tier: defaults.tier }),
     ...(defaults.mode === undefined ? {} : { mode: defaults.mode }),
   };

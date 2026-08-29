@@ -89,7 +89,7 @@ describe('主题没给这几组', () => {
       expect(html.style.getPropertyValue(property)).toBe('');
     }
     // 字号是**用户那一档**，不是主题给的：摘掉主题不该把它一起摘掉。
-    expect(html.style.getPropertyValue('--type-size')).toBe('15px');
+    expect(html.style.getPropertyValue('--type-size')).toBe('14px');
   });
 
   it('从一套带排版的主题换回内置样式，上一套写下的每一个 token 都被撤掉', () => {
@@ -102,7 +102,7 @@ describe('主题没给这几组', () => {
       expect(html.style.getPropertyValue(property)).toBe('');
     }
     // 倍率也一起撤：换回内置样式之后字号回到用户那一档，而不是停在 1.2 倍上。
-    expect(html.style.getPropertyValue('--type-size')).toBe('15px');
+    expect(html.style.getPropertyValue('--type-size')).toBe('14px');
   });
 
   it('主题包整块摘掉（清单里连字段都没有）时字号仍是用户那一档，不是崩', () => {

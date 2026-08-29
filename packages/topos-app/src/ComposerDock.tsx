@@ -24,6 +24,8 @@ import type { RequestAnswer } from './pending-request.js';
 import type { SlashCommand } from './slash.js';
 import type { TeamPicker } from './use-team-picker.js';
 import type { SummonPort } from './use-summon.js';
+import type { ComposerSendShortcut } from './composer-shortcut.js';
+import type { ContextUsage } from './context-usage.js';
 import styles from './app-shell.module.css';
 
 export interface ComposerDockProps {
@@ -52,6 +54,8 @@ export interface ComposerDockProps {
   readonly onSelectWorkspace: (workspaceId: string) => void;
   readonly onCreateWorkspace: (workspaceId: string, root?: string) => void;
   readonly onSelectModel: (profileId: string) => void;
+  readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  readonly onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
 }
 
 export function ComposerDock(props: ComposerDockProps): ReactElement | null {
@@ -81,6 +85,13 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
         pendingPrompt={state.pendingPrompt}
         composerSendShortcut={state.composerSendShortcut}
+        onComposerSendShortcutChange={(shortcut) => {
+          props.dispatch({ type: 'composer-send-shortcut', shortcut });
+          props.onSaveComposerSendShortcut?.(shortcut);
+        }}
+        {...(props.onLoadContextUsage === undefined
+          ? {}
+          : { onLoadContextUsage: props.onLoadContextUsage })}
         {...(props.assets === undefined ? {} : { assets: props.assets })}
         files={sessionFilesOf(props.library, state.currentSessionId)}
         workspaces={props.workspaces}

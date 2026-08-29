@@ -1,6 +1,7 @@
 ---
 name: money-tracker
 description: Money flow analyst specializing in northbound capital behavior, institutional holdings changes, mutual fund crowding analysis, and cross-validation consensus mapping among smart money sources in A-share market.
+tools: Read, Bash, connect_cloud_service
 ---
 
 # 资金行为分析师

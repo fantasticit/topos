@@ -17,7 +17,7 @@
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSidebar } from '@/AppSidebar.js';
 import { initialState, type UiSession } from '@/app-state.js';
@@ -89,6 +89,34 @@ describe('折起来的侧栏', () => {
     await waitFor(() => {
       const shown = [...document.querySelectorAll('[data-session]')];
       expect(shown.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('点击任务入口也能打开，选择会话后浮层立即关闭', async () => {
+    const user = userEvent.setup();
+    const dispatch = vi.fn();
+    const view = render(
+      <AppSidebar
+        state={{
+          ...initialState(),
+          workspaceId: 'ws',
+          sidebarCollapsed: true,
+          sessions: sessions(3),
+        }}
+        dispatch={dispatch}
+        workspaces={[{ id: 'ws', name: '测试' }]}
+      />,
+    );
+
+    await user.click(view.container.querySelector('[data-collapsed-tasks]') as Element);
+    await waitFor(() => {
+      expect(document.querySelector('[data-collapsed-task-list]')).not.toBeNull();
+    });
+
+    await user.click(document.querySelector('[data-session="s0"]') as Element);
+    expect(dispatch).toHaveBeenCalledWith({ type: 'select-session', sessionId: 's0' });
+    await waitFor(() => {
+      expect(document.querySelector('[data-collapsed-task-list]')).toBeNull();
     });
   });
 });

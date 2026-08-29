@@ -241,10 +241,14 @@ function absorbSettled(
      * **按天记 token**：热力图问的是"哪天烧得多"，而 `calendar` 问的是"哪天开过工"
      * ——一天十轮小问答与一天一次长任务，轮次一样、token 差两个数量级。
      *
-     * 只算进 + 出，不含缓存读写：那两笔与"这天干了多少活"不是一回事，混进来会让
-     * 一天反复命中缓存的会话看起来烧得很多。
+     * 与总量卡片保持同一口径：输入、输出、缓存读、缓存写都是模型实际处理的 token。
+     * 若日账排除缓存，缓存命中率高的模型会让热力图显著小于同页总量，用户无法对账。
      */
-    bump(acc.tokenCalendar, dayKeyOf(event.at, offset), usage.inputTokens + usage.outputTokens);
+    bump(
+      acc.tokenCalendar,
+      dayKeyOf(event.at, offset),
+      usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
+    );
   }
   bump(acc.runStatuses, event.status);
   if (event.errorCode !== undefined) {

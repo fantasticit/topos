@@ -11,7 +11,7 @@
     "这份需求里哪几条其实没说清成功长什么样？"
   ],
   "category": "产品与设计",
-  "tools": ["Read", "Write", "Edit", "Glob", "Grep"],
+  "tools": ["Read", "Write", "Edit", "Glob", "Grep", "Bash"],
   "optionalTools": ["Skill"],
   "tier": "deep",
   "mode": "workspace-write"

@@ -92,6 +92,56 @@
   }
 }
 
+@media (max-width: 560px) {
+  .tabs :global(.ant-tabs-nav) {
+    flex-wrap: wrap;
+  }
+
+  .tabs :global(.ant-tabs-nav-wrap) {
+    width: 100%;
+    flex: 1 0 100%;
+    overflow: visible;
+  }
+
+  .tabs :global(.ant-tabs-nav-list) {
+    transform: none !important;
+  }
+
+  .tabs :global(.ant-tabs-nav-operations) {
+    display: none;
+  }
+
+  .tabs :global(.ant-tabs-extra-content) {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .tabs :global(.ant-tabs-extra-content > .ant-space) {
+    display: flex;
+    width: 100%;
+  }
+
+  .tabs :global(.ant-tabs-extra-content > .ant-space > .ant-space-item:first-child) {
+    flex: 1;
+  }
+
+  .tabs :global(.ant-tabs-extra-content .ant-btn) {
+    min-height: 36px;
+  }
+
+  .tabs :global(.ant-tabs-extra-content .ant-space-item:first-child .ant-btn) {
+    width: 100%;
+  }
+
+  .listFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /*
  * 编辑页顶上那颗「返回定时任务列表」。
  *
@@ -286,6 +336,41 @@
 @media (max-width: 720px) {
   .facts {
     grid-template-columns: 1fr;
+  }
+
+  .drawerHead {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+  }
+
+  .drawerHead > :global(.ant-switch) {
+    grid-column: 3;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .drawerFacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .run {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px 8px;
+    padding-block: 10px;
+  }
+
+  .runName {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .runDetail {
+    grid-column: 1 / -1;
+    line-height: 1.55;
   }
 }
 

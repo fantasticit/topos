@@ -13,10 +13,9 @@ import { ThemeCenter } from './ThemeCenter.js';
 import { ProfileCenter } from './ProfileCenter.js';
 import { DiagnosticsCenter } from './DiagnosticsCenter.js';
 import { MemoryCenter } from './MemoryCenter.js';
-import { ComposerSettings } from './ComposerSettings.js';
 import { AppShortcutSettings } from './AppShortcutSettings.js';
 import { DEFAULT_APP_SHORTCUTS, type AppShortcuts } from './app-shortcuts.js';
-import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
+import type { ComposerSendShortcut } from './composer-shortcut.js';
 import type { MemoryPort } from './use-memory.js';
 import type {
   DiagnosticsExportView,
@@ -75,7 +74,7 @@ const PANE_TITLES: Readonly<Record<SettingsPane, string>> = {
   appearance: '外观',
   shortcuts: '快捷键',
   model: '模型',
-  user: '称呼',
+  user: '资料',
   profile: '使用概览',
   diagnostics: '诊断',
   memory: '记忆',
@@ -95,20 +94,11 @@ function ShortcutPane(props: {
   pane: SettingsPane;
   appShortcuts: AppShortcuts;
   onSaveAppShortcuts: (shortcuts: AppShortcuts) => void;
-  shortcut: ComposerSendShortcut;
-  onSave?: ((shortcut: ComposerSendShortcut) => void) | undefined;
 }) {
   if (props.pane !== 'shortcuts') {
     return null;
   }
-  return (
-    <div className={styles.shortcutStack}>
-      <AppShortcutSettings shortcuts={props.appShortcuts} onChange={props.onSaveAppShortcuts} />
-      {props.onSave === undefined ? null : (
-        <ComposerSettings shortcut={props.shortcut} onChange={props.onSave} />
-      )}
-    </div>
-  );
+  return <AppShortcutSettings shortcuts={props.appShortcuts} onChange={props.onSaveAppShortcuts} />;
 }
 
 function availablePanes(props: {
@@ -121,15 +111,15 @@ function availablePanes(props: {
   readonly memory?: MemoryPort | undefined;
 }): readonly SettingsPane[] {
   return [
+    ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     'appearance',
     'shortcuts',
     'model',
-    ...(props.onSaveName === undefined ? [] : (['user'] as const)),
     ...(props.onLoadStats === undefined ? [] : (['profile'] as const)),
+    ...(props.memory === undefined ? [] : (['memory'] as const)),
     ...(props.onCheckDoctor === undefined || props.onInspectRun === undefined
       ? []
       : (['diagnostics'] as const)),
-    ...(props.memory === undefined ? [] : (['memory'] as const)),
   ];
 }
 
@@ -215,7 +205,6 @@ export function AppSettings(props: {
             >
               <span className={styles.navItem}>
                 <strong>{PANE_TITLES[item]}</strong>
-                <small>{PANE_DESCRIPTIONS[item]}</small>
               </span>
             </Button>
           ))}
@@ -264,8 +253,6 @@ export function AppSettings(props: {
               pane={pane}
               appShortcuts={props.appShortcuts ?? DEFAULT_APP_SHORTCUTS}
               onSaveAppShortcuts={props.onSaveAppShortcuts ?? (() => undefined)}
-              shortcut={props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT}
-              onSave={props.onSaveComposerSendShortcut}
             />
             {pane === 'user' && props.onSaveName !== undefined ? (
               <UserCenter

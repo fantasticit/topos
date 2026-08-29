@@ -1,0 +1,181 @@
+/*
+ * 液态玻璃内置主题。
+ *
+ * `tokens.css` 管语义色与通用尺度；这份只定义玻璃这种材料如何落到现有界面的各类表面。
+ * 所有规则都受 `data-native-style` 约束，切换主题时不会污染其他风格。
+ */
+
+:root[data-native-style='liquid-glass'] {
+  --glass-canvas: 268 38% 8%;
+  --glass-aurora: 285 76% 58%;
+  --glass-orbit: 228 88% 64%;
+  --glass-tint: 275 28% 16%;
+  --glass-surface: hsl(var(--glass-tint) / 0.56);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.38);
+  --glass-surface-strong: hsl(270 30% 10% / 0.76);
+  --glass-edge: hsl(286 100% 94% / 0.16);
+  --glass-edge-strong: hsl(var(--glass-aurora) / 0.48);
+  --glass-highlight: hsl(0 0% 100% / 0.08);
+  --glass-blur: blur(24px) saturate(142%);
+  --glass-blur-strong: blur(32px) saturate(155%);
+  --glass-shadow: 0 24px 70px hsl(270 60% 2% / 0.42), inset 0 1px 0 var(--glass-highlight);
+
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-panel: 20px;
+  --radius-modal: 22px;
+  --hover-bg: hsl(0 0% 100% / 0.08);
+  --active-bg: hsl(var(--glass-aurora) / 0.18);
+  --card-hover-border: hsl(var(--glass-aurora) / 0.62);
+  --focus-ring: 2px solid hsl(var(--glass-aurora) / 0.7);
+  --shadow-sm: 0 4px 14px hsl(270 60% 2% / 0.22);
+  --shadow-md: 0 14px 36px hsl(270 60% 2% / 0.3), inset 0 1px 0 var(--glass-highlight);
+  --shadow-lg: var(--glass-shadow);
+
+  background-color: hsl(var(--glass-canvas));
+  background-image:
+    radial-gradient(circle at 72% 16%, hsl(var(--glass-aurora) / 0.24), transparent 34%),
+    radial-gradient(circle at 14% 84%, hsl(var(--glass-orbit) / 0.2), transparent 38%),
+    linear-gradient(145deg, hsl(258 44% 11%), hsl(var(--glass-canvas)) 58%, hsl(286 42% 10%));
+}
+
+:root[data-native-style='liquid-glass'][data-scheme='light'] {
+  --glass-canvas: 266 45% 91%;
+  --glass-tint: 276 42% 95%;
+  --glass-surface: hsl(var(--glass-tint) / 0.58);
+  --glass-surface-soft: hsl(var(--glass-tint) / 0.4);
+  --glass-surface-strong: hsl(276 54% 98% / 0.78);
+  --glass-edge: hsl(270 68% 38% / 0.16);
+  --glass-highlight: hsl(0 0% 100% / 0.6);
+  --glass-shadow: 0 24px 70px hsl(267 48% 32% / 0.16), inset 0 1px 0 var(--glass-highlight);
+}
+
+html[data-native-style='liquid-glass'],
+html[data-native-style='liquid-glass'] body,
+html[data-native-style='liquid-glass'] #root {
+  background-color: transparent;
+}
+
+html[data-native-style='liquid-glass'] body {
+  position: relative;
+}
+
+html[data-native-style='liquid-glass'] body::before,
+html[data-native-style='liquid-glass'] body::after {
+  position: fixed;
+  z-index: 0;
+  width: min(42vw, 620px);
+  aspect-ratio: 1;
+  border-radius: var(--radius-pill);
+  content: '';
+  pointer-events: none;
+  filter: blur(90px);
+  opacity: 0.38;
+}
+
+html[data-native-style='liquid-glass'] body::before {
+  top: -20%;
+  right: -8%;
+  background: hsl(var(--glass-aurora) / 0.55);
+}
+
+html[data-native-style='liquid-glass'] body::after {
+  bottom: -28%;
+  left: 8%;
+  background: hsl(var(--glass-orbit) / 0.4);
+}
+
+html[data-native-style='liquid-glass'] #root {
+  position: relative;
+  z-index: 1;
+}
+
+/* 一级工作面：左右两列必须是同一种材料，只用透明度区分导航与内容。 */
+html[data-native-style='liquid-glass'] :where(.ant-layout-sider, main) {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-surface);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+}
+
+/* 二级承载面：卡片、输入和浮层共享边缘高光，不各自发明一种“玻璃”。 */
+html[data-native-style='liquid-glass']
+  :where(
+    .ant-card,
+    .ant-modal-content,
+    .ant-drawer-content,
+    .ant-popover-inner,
+    .ant-dropdown-menu,
+    .ant-select-dropdown,
+    .ant-picker-dropdown .ant-picker-panel-container
+  ) {
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-surface-strong);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+}
+
+html[data-native-style='liquid-glass']
+  :where(
+    .ant-input,
+    .ant-input-affix-wrapper,
+    .ant-select-selector,
+    .ant-picker,
+    .ant-segmented,
+    .ant-collapse,
+    .ant-table,
+    .ant-list-bordered
+  ) {
+  border-color: var(--glass-edge);
+  background: var(--glass-surface-soft);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+}
+
+html[data-native-style='liquid-glass'] :where(.ant-btn-default, .ant-btn-text) {
+  border-color: var(--glass-edge);
+  background: hsl(0 0% 100% / 0.035);
+}
+
+html[data-native-style='liquid-glass'] :where(.ant-btn-primary) {
+  border-color: hsl(0 0% 100% / 0.14);
+  background: linear-gradient(
+    135deg,
+    hsl(var(--glass-aurora) / 0.92),
+    hsl(var(--glass-orbit) / 0.86)
+  );
+  box-shadow:
+    0 8px 24px hsl(var(--glass-aurora) / 0.24),
+    inset 0 1px 0 hsl(0 0% 100% / 0.26);
+}
+
+html[data-native-style='liquid-glass']
+  :where(.ant-btn-primary:hover, .ant-btn-primary:focus-visible) {
+  background: linear-gradient(135deg, hsl(var(--glass-aurora)), hsl(var(--glass-orbit) / 0.96));
+}
+
+/* 遮罩本身保留环境色，避免弹层弹出时整套材质突然变成中性黑。 */
+html[data-native-style='liquid-glass'] :where(.ant-modal-mask, .ant-drawer-mask) {
+  background: hsl(var(--glass-canvas) / 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+@media (max-width: 760px) {
+  :root[data-native-style='liquid-glass'] {
+    --glass-blur: blur(16px) saturate(130%);
+    --glass-blur-strong: blur(20px) saturate(138%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-native-style='liquid-glass'] {
+    --glass-surface: hsl(var(--glass-tint) / 0.94);
+    --glass-surface-soft: hsl(var(--glass-tint) / 0.9);
+    --glass-surface-strong: hsl(var(--glass-tint) / 0.98);
+    --glass-blur: none;
+    --glass-blur-strong: none;
+  }
+}
