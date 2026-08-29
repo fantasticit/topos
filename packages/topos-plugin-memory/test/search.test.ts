@@ -133,6 +133,7 @@ describe('2.2 结果可解释：说得出为什么命中', () => {
   it('分词规则本身对用户可见，"为什么没命中"才有得查', () => {
     // 分词器是导出的：用户拿不准某条记忆为何搜不到时，能直接把两边的词打出来比对。
     expect(tokenizeMemoryText('分布式锁')).toEqual(['分布', '布式', '式锁']);
+    expect(tokenizeMemoryText('データ')).toEqual(['デー', 'ータ']);
     expect(tokenizeMemoryText('Use Redis-lock v2')).toEqual(['use', 'redis', 'lock', 'v2']);
     expect(tokenizeMemoryText('锁')).toEqual(['锁']);
     // 中文输入法产出的全角字符与半角是同一个词，否则用户会得到"明明写了却搜不到"。

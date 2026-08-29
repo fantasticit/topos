@@ -136,6 +136,7 @@ export {
   memoryContextEvent,
   projectMemoryContext,
   type MemoryContextBudget,
+  type MemoryContextRetrieval,
   type MemoryContextEvent,
   type MemoryContextPayload,
   type MemoryContextRecordRef,
