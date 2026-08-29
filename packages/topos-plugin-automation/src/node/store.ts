@@ -24,6 +24,7 @@ import type { DocKey, DocStore, EventStore } from '@topos/core';
 
 import {
   assertId,
+  assertUserId,
   corruptTask,
   documentOf,
   invalidTask,
@@ -450,7 +451,7 @@ function createRunFacet(
 }
 
 export function createAutomationStore(options: AutomationStoreOptions): AutomationStore {
-  const userId = assertId(options.userId, invalidTask(String(options.userId)));
+  const userId = assertUserId(options.userId, invalidTask(String(options.userId)));
   /*
    * 注入的缺省时区也要验：它拼错的话，每一份没写时区的文档都会在读取时抛错，
    * 而错会指向那些文档——真正坏掉的却是组合根传进来的这一个值。在这里验一次，

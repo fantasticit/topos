@@ -446,6 +446,61 @@ export function taskIdOf(key: DocKey): string {
   return name.slice(0, name.length - AUTOMATION_TASK_SUFFIX.length);
 }
 
+/**
+ * **用户名那一格用这把尺子，不用 {@link assertId} 那把。**
+ *
+ * `assertId` 量的是**任务标识**——它既当文件名又当事件流 id，还要拼进会话标识
+ * （`auto-<taskId>-<窗口起点>`），所以取两边的交集、只放 ASCII 字母数字与 `. _ -`。
+ *
+ * **`userId` 不是那种东西**：它从头到尾只当**一段路径**用（`automationTaskKey` /
+ * `automationTasksPrefix` 与运行记录那个目录），从来不当流 id。拿流 id 的尺子去量它
+ * 是量错了对象，而代价很具体——`topos init` 的用户名一格收中文，撞上时那一抛发生在
+ * **装配期**：命令行那一路 `topos run` 被整个打死，桌面宿主更重（`main.ts` 起后台
+ * 服务时就造这份 store，等于这类用户一个后台服务都起不来）。而错误说的是「定时任务
+ * 「小明」保存失败：任务标识 "小明" 不可用」——**指向一个用户根本没建过的任务**。
+ *
+ * **放开的只有字符集，不是安全性。** 下面每一条都能把写入引到用户名那一段之外，
+ * 或者引到一个不存在的地方，仍然当场拒绝：
+ *
+ *  - 空串与纯空白——`docs` 的键会塌掉一段；
+ *  - 前后带空白——同一个人会得到两个不同的目录，而肉眼分不出；
+ *  - `.` 与 `..`——路径穿越；
+ *  - `/` 与 `\`——凭空多出一层，且两个平台上的含义还不一样；
+ *  - 控制字符（含换行、制表）——写得进文件名，却没有任何一处显示得出来。
+ */
+/*
+ * 路径分隔符与空格走正则；**控制字符另判**。
+ *
+ * 把它们写进正则会撞 ESLint 的 no-control-regex，而那条规则是对的——绝大多数时候
+ * 正则里出现控制字符是笔误。这里是少数的例外（真的要挡它们），于是把这一档挪出
+ * 正则，而不是关掉一条挡笔误的规则。
+ */
+const UNSAFE_USER_ID = /[/\\ ]/;
+
+const hasControlChar = (value: string): boolean =>
+  [...value].some((ch) => {
+    const code = ch.codePointAt(0) ?? 0;
+    return code < 0x20 || code === 0x7f;
+  });
+
+export function assertUserId(id: unknown, fail: Fail): string {
+  if (
+    typeof id !== 'string' ||
+    id.length === 0 ||
+    id.trim() !== id ||
+    id === '.' ||
+    id === '..' ||
+    UNSAFE_USER_ID.test(id) ||
+    hasControlChar(id)
+  ) {
+    throw fail(
+      `用户名 ${JSON.stringify(id)} 不可用——它要当作一段目录名，` +
+        '因此不能为空、不能带首尾空白，也不能包含 / \\ 或控制字符',
+    );
+  }
+  return id;
+}
+
 export function assertId(id: unknown, fail: Fail): string {
   if (!isSafeAutomationId(id)) {
     throw fail(
