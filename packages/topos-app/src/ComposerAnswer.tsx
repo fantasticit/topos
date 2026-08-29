@@ -68,6 +68,7 @@ function PermissionAnswer(props: {
   onAction: (action: AnswerAction) => void;
 }) {
   const allow = answerPayloadOf(props.pending, { kind: 'allow' });
+  const allowWorkspace = answerPayloadOf(props.pending, { kind: 'allow-workspace' });
   return (
     <div className={styles.actions}>
       {allow === undefined ? null : (
@@ -80,6 +81,17 @@ function PermissionAnswer(props: {
           }}
         >
           允许一次
+        </Button>
+      )}
+      {allowWorkspace === undefined ? null : (
+        <Button
+          htmlType="button"
+          data-answer-allow-workspace
+          onClick={() => {
+            props.onAction({ kind: 'allow-workspace' });
+          }}
+        >
+          此工作区始终允许
         </Button>
       )}
       <Button

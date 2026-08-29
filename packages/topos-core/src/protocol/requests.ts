@@ -82,6 +82,8 @@ export interface HostToolViolation extends ViolationSourceFields {
   readonly kind: 'host.tool';
   readonly tool: string;
   readonly scope?: string;
+  /** 可向用户展示的脱敏访问地址；不得包含凭据、查询参数或片段。 */
+  readonly address?: string;
 }
 
 /** 触及预算上限，需要用户决定是否放行。 */
@@ -215,6 +217,8 @@ export interface PermissionReply {
   readonly type: 'permission';
   readonly decision: ApprovalDecision;
   readonly reason?: string;
+  /** 缺省只放行当前调用；工作区授权由宿主持久化并负责失效。 */
+  readonly approvalScope?: 'workspace';
 }
 
 /** 提问的结局与审批同构：答了 / 取消 / 无通道。 */

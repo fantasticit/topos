@@ -71,7 +71,7 @@ function subjectOf(violation: BoundaryViolation): { subject: string; detail: str
         detail: String(violation.count),
       };
     case 'host.tool':
-      return { subject: violation.tool, detail: violation.scope };
+      return { subject: violation.tool, detail: violation.address ?? violation.scope };
     case 'quota':
       return {
         subject: violation.resource,

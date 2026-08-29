@@ -21,6 +21,7 @@ import {
   mcpToolIntegration,
   openMcpRuntime,
   readMcpConfig,
+  readMcpWorkspaceApprovalIds,
   type McpRuntime,
 } from '@topos/plugin-mcp';
 
@@ -97,14 +98,17 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     options.observeRun?.('opened', run);
     const responders = respondersOf(channel);
     let mcp: McpRuntime | undefined;
+    let workspaceAllowedMcpServers: ReadonlySet<string> = new Set();
     try {
       const capabilities = await capabilitiesOf(run, options, responders.ask, channel.emit);
-      mcp = await openCliMcpRuntime(
+      const openedMcp = await openCliMcpRuntime(
         run,
         options,
         responders.ask,
         (capabilities.extraTools ?? []).map((tool) => tool.name),
       );
+      mcp = openedMcp.runtime;
+      workspaceAllowedMcpServers = openedMcp.workspaceAllowedServerIds;
       const runMcp = mcp;
       for (const diagnostic of mcp.diagnostics) {
         channel.emit({
@@ -149,7 +153,8 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         // 有效，那是部署方要自己拍板的事）。它现在住在 `@topos/plugin-memory`，
         // 因此那一拨发生在 `pluginWiringOf` 里——三个键必须一处产出，见那边的注释。
         maxTurns: options.maxTurns ?? DEFAULT_TURN_BUDGET,
-        boundaryForTools: (tools) => mcpBoundaryGuard(runMcp, tools, options.boundary),
+        boundaryForTools: (tools) =>
+          mcpBoundaryGuard(runMcp, tools, options.boundary, workspaceAllowedMcpServers),
         ...(options.now === undefined ? {} : { now: options.now }),
       });
       const result = await agent.start({
@@ -174,19 +179,29 @@ async function openCliMcpRuntime(
   options: TurnRunOptions,
   ask: InputResponder,
   reservedToolNames: readonly string[],
-): Promise<McpRuntime> {
+): Promise<{
+  readonly runtime: McpRuntime;
+  readonly workspaceAllowedServerIds: ReadonlySet<string>;
+}> {
   const env = options.env ?? {};
   const enabled = capabilityEnabled(env, ENV_KEYS.mcp);
   const config = enabled
     ? await readMcpConfig(run.session.workspace.process.docs)
     : EMPTY_MCP_CONFIG;
-  return openMcpRuntime(config, {
-    workspaceRoot: run.session.workspace.scope.root,
+  const workspace = run.session.workspace;
+  const workspaceAllowedServerIds = await readMcpWorkspaceApprovalIds(
+    workspace.process.docs,
+    workspace.scope.dir,
+    config,
+  );
+  const runtime = await openMcpRuntime(config, {
+    workspaceRoot: workspace.scope.root,
     environment: env,
     input: ask,
     signal: run.signal,
     reservedToolNames,
   });
+  return { runtime, workspaceAllowedServerIds };
 }
 
 /**

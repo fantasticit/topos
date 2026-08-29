@@ -74,6 +74,8 @@ describe('MCP 运行时', () => {
     expect(runtime.diagnostics[0]?.message).toContain('[已遮罩]');
     expect(JSON.stringify(runtime.diagnostics)).not.toContain('secret-token');
     expect(runtime.servers[0]).toMatchObject({ id: 'good', instructions: '只在详情展示' });
+    expect(runtime.serverIdForTool(runtime.tools[0]!)).toBe('good');
+    expect(runtime.accessAddressForTool(runtime.tools[0]!)).toBe('本地进程 · good');
 
     const result = await runtime.tools[0]?.execute({}, toolContext());
     expect(result).toMatchObject({ ok: true, output: '命中' });
@@ -166,6 +168,8 @@ describe('MCP 运行时', () => {
     expect(runtime.tools.map((tool) => tool.name)).toEqual(['mcp__safe__search']);
     expect(runtime.servers.map((server) => server.id)).toEqual(['safe']);
     expect(runtime.approvalForTool(isolated)).toBeUndefined();
+    expect(runtime.serverIdForTool(isolated)).toBeUndefined();
+    expect(runtime.accessAddressForTool(isolated)).toBeUndefined();
     expect(closes.get('remote')).toBe(1);
     expect(closes.get('safe')).toBeUndefined();
 

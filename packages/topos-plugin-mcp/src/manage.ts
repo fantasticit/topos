@@ -2,7 +2,11 @@ import type { DocStore, SystemConfig } from '@topos/core';
 import { readSystemConfig, writeSystemConfig } from '@topos/core';
 
 import { mcpConfigOf } from './config.js';
-import { stableJson } from './result.js';
+import { queueMcpDocUpdate } from './doc-update.js';
+import {
+  invalidateMcpWorkspaceApprovals,
+  mcpServerConnectionDigest,
+} from './workspace-approval.js';
 import {
   MCP_CONFIG_KEY,
   type McpConfigDoc,
@@ -21,7 +25,8 @@ export function upsertMcpServer(config: McpConfigDoc, draft: McpServerDraft): Mc
   const existing = config.servers.find((server) => server.id === draft.id);
   const candidate = materializeServer(draft, existing);
   const changed =
-    existing !== undefined && connectionFingerprint(existing) !== connectionFingerprint(candidate);
+    existing !== undefined &&
+    mcpServerConnectionDigest(existing) !== mcpServerConnectionDigest(candidate);
   const server = {
     ...candidate,
     enabled:
@@ -94,39 +99,35 @@ export async function updateMcpConfig(
   docs: DocStore,
   update: (current: McpConfigDoc) => McpConfigDoc,
 ): Promise<McpConfigDoc> {
-  return queueFor(docs)(async () => {
+  return queueMcpDocUpdate(docs, async () => {
     const system = await readSystemConfig(docs);
-    const next = update(mcpConfigOf(system.extensions ?? {}));
+    const current = mcpConfigOf(system.extensions ?? {});
+    const next = update(current);
+    await invalidateMcpWorkspaceApprovals(docs, changedConnectionIds(current, next));
     await writeSystemConfig(docs, withMcpConfig(system, next));
     return next;
   });
 }
 
-type ConfigQueue = <T>(task: () => Promise<T>) => Promise<T>;
-
-/*
- * Host 会并发派发控制消息；队列若挂在某次 RPC 上，两次调用仍会各自读到旧配置。
- * 同一 DocStore 实例共享队列，既保留不同用户存储之间的并发，也让失败不连坐后续更新。
- * 跨进程写入继续遵守 DocStore 已声明的单写者部署约束。
- */
-const configQueues = new WeakMap<DocStore, ConfigQueue>();
-
-function queueFor(docs: DocStore): ConfigQueue {
-  const existing = configQueues.get(docs);
-  if (existing !== undefined) {
-    return existing;
+function changedConnectionIds(current: McpConfigDoc, next: McpConfigDoc): Set<string> {
+  const before = new Map(current.servers.map((server) => [server.id, server]));
+  const after = new Map(next.servers.map((server) => [server.id, server]));
+  const changed = new Set<string>();
+  for (const [id, server] of after) {
+    const previous = before.get(id);
+    if (
+      previous === undefined ||
+      mcpServerConnectionDigest(previous) !== mcpServerConnectionDigest(server)
+    ) {
+      changed.add(id);
+    }
   }
-  let tail: Promise<unknown> = Promise.resolve();
-  const queue: ConfigQueue = <T>(task: () => Promise<T>): Promise<T> => {
-    const next = tail.then(task, task);
-    tail = next.then(
-      () => undefined,
-      () => undefined,
-    );
-    return next;
-  };
-  configQueues.set(docs, queue);
-  return queue;
+  for (const id of before.keys()) {
+    if (!after.has(id)) {
+      changed.add(id);
+    }
+  }
+  return changed;
 }
 
 function withMcpConfig(system: SystemConfig, mcp: McpConfigDoc): SystemConfig {
@@ -222,16 +223,6 @@ function patchSecretMap(
     }
   }
   return Object.keys(next).length === 0 ? undefined : next;
-}
-
-function connectionFingerprint(server: McpServerConfig): string {
-  return stableJson(
-    Object.fromEntries(
-      Object.entries(server).filter(
-        ([key]) => key !== 'enabled' && key !== 'name' && key !== 'toolApproval',
-      ),
-    ),
-  );
 }
 
 function enabledAfterApprovalChange(server: McpServerConfig, approval: McpToolApproval): boolean {

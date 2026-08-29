@@ -65,6 +65,40 @@
   line-height: 1.5;
 }
 
+.toolName {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.addressRow {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  flex: 1 1 100%;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.addressLabel {
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.addressValue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: hsl(var(--foreground) / 0.78);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 560px) {
+  .addressRow {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
 .prompt {
   flex: 1 1 100%;
   margin-bottom: 0;

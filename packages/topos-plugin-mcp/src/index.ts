@@ -56,3 +56,9 @@ export {
 export { createMcpElicitationHandler } from './elicitation.js';
 export { mcpBoundaryGuard } from './boundary.js';
 export { mcpServerDraftOf } from './draft.js';
+export {
+  allowMcpServerInWorkspace,
+  mcpServerAccessAddress,
+  mcpServerConnectionDigest,
+  readMcpWorkspaceApprovalIds,
+} from './workspace-approval.js';

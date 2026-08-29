@@ -15,7 +15,11 @@ export interface PendingRequest {
 }
 
 export type RequestAnswer =
-  | { readonly type: 'permission'; readonly decision: ApprovalDecision }
+  | {
+      readonly type: 'permission';
+      readonly decision: ApprovalDecision;
+      readonly approvalScope?: 'workspace';
+    }
   | {
       readonly type: 'input';
       readonly outcome: InputOutcome;
@@ -127,7 +131,12 @@ function payloadMatches(request: AgentRequest, payload: RequestAnswer): boolean 
 
 function resolvedOf(id: string, payload: RequestAnswer): unknown {
   if (payload.type === 'permission') {
-    return { type: 'permission', decision: payload.decision, approvalId: id };
+    return {
+      type: 'permission',
+      decision: payload.decision,
+      approvalId: id,
+      ...(payload.approvalScope === undefined ? {} : { approvalScope: payload.approvalScope }),
+    };
   }
   return {
     outcome: payload.outcome,

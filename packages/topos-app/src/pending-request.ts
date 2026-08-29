@@ -6,7 +6,11 @@ export interface PendingRequest {
 }
 
 export type RequestAnswer =
-  | { readonly type: 'permission'; readonly decision: 'allowed-once' | 'rejected' | 'cancelled' }
+  | {
+      readonly type: 'permission';
+      readonly decision: 'allowed-once' | 'rejected' | 'cancelled';
+      readonly approvalScope?: 'workspace';
+    }
   | {
       readonly type: 'input';
       readonly outcome: 'answered' | 'cancelled' | 'unavailable';
@@ -32,6 +36,7 @@ export interface RequestOutcome {
   /** 选的是哪一项。只有选择题有。 */
   readonly choiceId?: string | undefined;
   readonly choiceIds?: readonly string[] | undefined;
+  readonly approvalScope?: 'workspace' | undefined;
 }
 
 /**
@@ -62,10 +67,14 @@ export function answeredPartsOf(answer: RequestAnswer): {
   readonly value?: string;
   readonly choiceId?: string;
   readonly choiceIds?: readonly string[];
+  readonly approvalScope?: 'workspace';
 } {
   const status = requestOutcomeStatusOf(answer);
-  if (answer.type !== 'input') {
-    return { status };
+  if (answer.type === 'permission') {
+    return {
+      status,
+      ...(answer.approvalScope === undefined ? {} : { approvalScope: answer.approvalScope }),
+    };
   }
   return {
     status,
@@ -77,6 +86,7 @@ export function answeredPartsOf(answer: RequestAnswer): {
 
 export type AnswerAction =
   | { readonly kind: 'allow' }
+  | { readonly kind: 'allow-workspace' }
   | { readonly kind: 'reject' }
   | { readonly kind: 'cancel' }
   | { readonly kind: 'unavailable' }
@@ -124,6 +134,12 @@ export function answerPayloadOf(
     }
     return { type: 'permission', decision: 'allowed-once' };
   }
+  if (action.kind === 'allow-workspace') {
+    if (!isWorkspaceMcpApproval(pending.request)) {
+      return undefined;
+    }
+    return { type: 'permission', decision: 'allowed-once', approvalScope: 'workspace' };
+  }
   if (requestType === 'unknown') {
     if (action.kind === 'unavailable') {
       return { type: 'input', outcome: 'unavailable' };
@@ -134,6 +150,15 @@ export function answerPayloadOf(
     return permissionDecisionOf(action);
   }
   return inputAnswerOf(action);
+}
+
+function isWorkspaceMcpApproval(request: AgentRequest): boolean {
+  return (
+    request.type === 'permission' &&
+    request.violation.kind === 'host.tool' &&
+    request.violation.scope === 'mcp' &&
+    request.violation.enforcedBy !== 'kernel'
+  );
 }
 
 function requestTypeOf(request: AgentRequest): 'permission' | 'input' | 'unknown' {

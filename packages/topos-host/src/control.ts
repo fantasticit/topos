@@ -435,8 +435,28 @@ async function answerFrom(
     return { ok: false };
   }
   if (pending.request.type === 'permission') {
+    const decision = decisionOf(params);
+    const approvalScope = approvalScopeOf(params);
+    if (approvalScope === 'workspace') {
+      if (decision !== 'allowed-once' || !isMcpPermission(pending.request)) {
+        throw new HostError('INVALID_PARAMS', '工作区持续授权仅适用于 MCP 工具放行。', {
+          rpcCode: -32602,
+        });
+      }
+      const toolName = pending.request.violation.tool;
+      if (!(await host.mcpWorkspaceApprovals.allowTool(sessionId, toolName))) {
+        throw new HostError(
+          'MCP_APPROVAL_UNAVAILABLE',
+          '无法保存此工作区的 MCP 授权；请重新发起工具调用后再试。',
+        );
+      }
+    }
     return {
-      ok: host.answerRequest(sessionId, id, { type: 'permission', decision: decisionOf(params) }),
+      ok: host.answerRequest(sessionId, id, {
+        type: 'permission',
+        decision,
+        ...(approvalScope === undefined ? {} : { approvalScope }),
+      }),
     };
   }
   const outcome = optionalString(params, 'outcome');
@@ -477,6 +497,23 @@ function validateAnswerFields(params: Record<string, unknown>): void {
     return;
   }
   decisionOf(params);
+  approvalScopeOf(params);
+}
+
+function approvalScopeOf(params: Record<string, unknown>): 'workspace' | undefined {
+  const value = optionalString(params, 'approvalScope');
+  if (value !== undefined && value !== 'workspace') {
+    throw new HostError('INVALID_PARAMS', 'approvalScope 非法。', { rpcCode: -32602 });
+  }
+  return value;
+}
+
+function isMcpPermission(request: {
+  readonly violation: { readonly kind: string; readonly scope?: string };
+}): request is {
+  readonly violation: { readonly kind: 'host.tool'; readonly scope: 'mcp'; readonly tool: string };
+} {
+  return request.violation.kind === 'host.tool' && request.violation.scope === 'mcp';
 }
 
 function snapshotSeq(host: ToposHost): Map<string, number> {
