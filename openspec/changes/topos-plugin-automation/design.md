@@ -10,10 +10,26 @@
 | 谁                                     | 两个组合根都要吗                    | 去哪                    |
 | -------------------------------------- | ----------------------------------- | ----------------------- |
 | `types` / `schedule` / `task-doc`      | 要（CLI 校验，host 执行）           | 插件包 `.`              |
+| `missed`                               | 要（CLI 的 `list` 也要报错过次数）  | 插件包 `.`              |
 | `store` / `loop`                       | store 要；loop 只有 host 要         | 插件包 `./node`（见下） |
 | `health/{record,verdict,probe}`        | 要（host 装探针，CLI 要答"跑没跑"） | **`@topos/core`**       |
 | `dispatch` / `outcome`                 | 只有 host 要                        | 留 host                 |
 | `automation-rpc` / `wiring` 的装配部分 | 只有 host 要                        | 留 host                 |
+
+> **本表在 `topos-daemon-lifecycle` 落地后校准过一次。** 那一轮往 `automation/` 里加了
+> `missed.ts`（推导"应用未运行期间错过了几次"），并把 `wiring.ts` 从 178 行涨到 284
+> 行——多出来的是 `AutomationDowntime` 那一组（读数类型、`provideAutomationDowntime`
+> 的 `WeakMap`、`captureAutomationDowntime`）。
+>
+> **`missed.ts` 进 `.` 入口**：它只收任务、两个时刻和一个只读的 store 切面
+> （`Pick<AutomationStore, 'hasRun' | 'countRuns'>`），不认识宿主也不认识心跳文件，
+> 且 `topos automation list` 同样要报这个数——按本节判据，两个组合根都要。
+>
+> **`wiring.ts` 那一组照旧按"接缝定义 vs 装配"拆**：`AutomationDowntime` 类型与
+> `captureAutomationDowntime`（读心跳、冻住读数）跟着走，`provideAutomationDowntime`
+> 的 `WeakMap` 与 `main.ts` 的接线留 host。`captureAutomationDowntime` 依赖
+> `daemonHeartbeatPath`，所以它落在 `./node`，且**必须排在 health 下沉之后做**
+> ——否则插件包会引一个还住在 host 里的东西。
 
 `loop.ts` 只有 host 要，但它跟着 `store` 进插件包：它是**任务定义的消费者**，与
 `schedule.ts` 的判定语义焊在一起（`evaluateSchedule` 的 `due` / `missed` 三档都是

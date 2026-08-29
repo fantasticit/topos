@@ -54,13 +54,17 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
 
 ## 2. 搬家
 
-- [ ] 2.1 `types` / `schedule` / `task-doc` 进 `.` 入口
+- [ ] 2.1 `types` / `schedule` / `task-doc` / **`missed`** 进 `.` 入口
+      （`missed.ts` 是 `topos-daemon-lifecycle` 那轮新增的，见 design §1 的校准说明）
 - [ ] 2.2 `store` / `loop` 进 `./node` 入口
 - [ ] 2.3 `AutomationError`（照 `MemoryError`）+ `automation-rpc.ts` 的
       `asHostError()` 翻译层（照 `memory-rpc.ts:131`）
 - [ ] 2.4 接缝类型（dispatch / outcome）随 `loop` 进插件包，**实现留在 host**
-- [ ] 2.5 `wiring.ts` 拆分：`AutomationSchedulerStatus` 四档 + 两个常量 +
-      `resolveSchedulerStatus` + 时区读取进插件包；store 装配与探针 WeakMap 留 host
+- [ ] 2.5 `wiring.ts` 拆分（**它已从 178 行涨到 284 行**，多出的是 downtime 那一组）：
+      `AutomationSchedulerStatus` 四档 + 两个常量 + `resolveSchedulerStatus` + 时区读取 + `AutomationDowntime` 类型 + `captureAutomationDowntime` 进插件包；
+      store 装配、两个探针 `WeakMap` 与 `main.ts` 的接线留 host。
+      **`captureAutomationDowntime` 依赖 `daemonHeartbeatPath`，所以这一条必须排在
+      §0B（health 下沉 core）之后**，否则插件包会引一个还住在 host 里的东西
 - [ ] 2.6 host 侧改 import：`dispatch` / `outcome` / `wiring` / `automation-rpc` /
       `main.ts` / **`diagnostics/bundle.ts`** / **`diagnostics/targets.ts`**
 - [ ] 2.7 跟着改的用例：`diagnostics/{export,targets}.test.ts`、
@@ -101,6 +105,10 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
 - [ ] 5.5 `summon` / `modelProfileId` 给模型（不给的话模型建的任务弱于表单）
 - [ ] 5.6 `taskId` 重名**直接失败**，不静默覆盖
 - [ ] 5.7 回执携带调度器状态（走 0B 的真判定）
+- [ ] 5.8 **回执携带语义契约**——`topos-daemon-lifecycle` 的 tasks 5.3 明写"等
+      `automation_create` 落地时接上"，那笔账在这里还。四条：关窗仍在跑 / 彻底退出
+      不执行 / 关机休眠不执行且不补跑 / 已启动的可能被中断。措辞与编辑页那段
+      （`AutomationLifecycleNotice.tsx`）**取同一份**，别写第二套说法
 - [ ] 5.8 工具层校验上下界与 `task-doc.ts` **是同一组数**——用例「模型存得进去的一定
       跑得起来」
 - [ ] 5.9 `approvedMode` 那一格旁边加一句：谁写下它不再受限，上限仍由解析层守
