@@ -1,0 +1,190 @@
+/**
+ * 模型给的那份入参 → 一条 `AutomationTask`。
+ *
+ * ## 一条纪律：**本文件不写第二套校验**
+ *
+ * 除了「三个触发变体怎么翻成落盘形态」之外，每一格的合法值域都原样交给
+ * `../../task-doc.ts` 的 `taskFrom` 去判。理由写在那个文件的头上，这里只重复结论：
+ * 工具层松一格，就会出现"保存成功、然后每个 tick 都在离用户最远那一层抛错"的任务。
+ * 各写一套的话，两套的上下界迟早差一个数，而差的那一天没有任何一处会报错。
+ *
+ * ## 触发形态是唯一一处形状不同，两处都刻意
+ *
+ * - `interval` 的**相位锚点由本文件算**：它必须落在周期的整数倍网格上（窗口是
+ *   `anchor + k × 周期`，锚点跟着保存时刻走的话，一次改名重存就把整条时间线平移，
+ *   已经跑过的窗口全部变成"没跑过"的新窗口——而幂等键正是键在窗口起点上的）。
+ *   取**严格晚于此刻**的那一格：当前那一格在过去，落在缺省宽限窗里会让一条刚建好的
+ *   任务立刻被判为到点。**保存不是运行。**
+ * - `once` 收的是**本地日 + 本地时刻**：模型手上没有"此刻是几号"这个事实的可靠来源，
+ *   让它自己算 epoch 毫秒等于请它猜。换算规则（回拨取第一次、前拨顺移）只有
+ *   `resolveLocalDateTime` 一份。
+ */
+import { resolveLocalDateTime } from '../../schedule.js';
+import {
+  assertId,
+  readLocalDate,
+  readTimeOfDay,
+  readTimeZone,
+  taskFrom,
+  type Fail,
+} from '../../task-doc.js';
+import { AUTOMATION_TRIGGER_KINDS, type AutomationTask } from '../../types.js';
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 3_600_000;
+
+/** 任务正文那十一格（`taskId` 不在里面——文件名就是标识）。 */
+const BODY_FIELDS = [
+  'name',
+  'enabled',
+  'workspaceId',
+  'prompt',
+  'modelProfileId',
+  'summon',
+  'approvedMode',
+  'timeZone',
+  'graceSeconds',
+  'effectiveRange',
+] as const;
+
+function fieldOf(input: unknown, name: string): unknown {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return undefined;
+  }
+  return (input as Record<string, unknown>)[name];
+}
+
+/**
+ * 一条已有任务的正文字段。**`automation_update` 的"没给的一格不动"就靠它**。
+ *
+ * 取的是已经落盘的那一份，因此 `trigger` 已是落盘形态（`anchorEpochMs` /
+ * `atEpochMs` 都在里面）——它**不许**再走一遍下面那个翻译，那会把相位锚点重算一遍，
+ * 于是一次"只改个名字"的更新把整条时间线平移。所以 `trigger` 不在这张表里。
+ */
+function previousFieldsOf(task: AutomationTask): Readonly<Record<string, unknown>> {
+  return {
+    name: task.name,
+    enabled: task.enabled,
+    workspaceId: task.workspaceId,
+    prompt: task.prompt,
+    modelProfileId: task.modelProfileId,
+    summon: task.summon,
+    approvedMode: task.approvedMode,
+    timeZone: task.timeZone,
+    graceSeconds: task.graceSeconds,
+    effectiveRange: task.effectiveRange,
+  };
+}
+
+/**
+ * 间隔那一档的周期。**这不是值域校验，是"这两格能不能拿来做算术"**。
+ *
+ * 上界（`every ≤ 100000`）刻意不在这里判：判了就是本文件的第二套校验，而那正是文件头
+ * 那条纪律要防的事。算得出周期就算锚点，算不出就把锚点留在此刻，让解析层用它自己的
+ * 措辞去说 `every` / `unit` 哪里不对——**一格的毛病不该由另一格报出来**。
+ */
+function periodMsOf(every: unknown, unit: unknown): number | undefined {
+  if (typeof every !== 'number' || !Number.isInteger(every) || every < 1) {
+    return undefined;
+  }
+  if (unit !== 'minutes' && unit !== 'hours') {
+    return undefined;
+  }
+  return every * (unit === 'hours' ? HOUR_MS : MINUTE_MS);
+}
+
+function anchorEpochMsOf(record: Readonly<Record<string, unknown>>, nowEpochMs: number): number {
+  const period = periodMsOf(record.every, record.unit);
+  return period === undefined ? nowEpochMs : (Math.floor(nowEpochMs / period) + 1) * period;
+}
+
+/**
+ * 模型写的那个 `trigger` → 落盘形态。
+ *
+ * **cron 死在这一句上**：`kind` 不在闭集里就当场拒，并把三种形态说清楚。schema 那一层
+ * 已经让它写不出来，这一层是给"模型硬塞一个 schema 之外的形状"留的第二道——两道都要，
+ * 因为 schema 是给采样看的，不是一道执行得了的闸。
+ */
+function triggerDocOf(
+  value: unknown,
+  timeZone: string,
+  nowEpochMs: number,
+  fail: Fail,
+): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw fail(
+      '「触发方式」必须是一个对象：calendar（按日历重复）/ interval（按间隔重复）/ once（只跑一次）三选一',
+    );
+  }
+  const record = value as Record<string, unknown>;
+  const kind = AUTOMATION_TRIGGER_KINDS.find((one) => one === record.kind);
+  if (kind === undefined) {
+    throw fail(
+      `「触发方式」只能是 ${AUTOMATION_TRIGGER_KINDS.join(' / ')} 之一，` +
+        `收到的是 ${JSON.stringify(record.kind)}。` +
+        '本工具不接受 cron 表达式：各家 cron 方言互不兼容，同一串表达式在不同实现下含义可以不同，' +
+        '而分歧不会报错，只会在某一天以错误的时刻运行；夏令时与固定间隔的相位起点在 cron 里也表达不出来。' +
+        '请改用这三种形态描述',
+    );
+  }
+  if (kind === 'calendar') {
+    // 原样交给解析层：`cadence` 与 `at` 的值域只有它那一份。
+    return { ...record, kind };
+  }
+  if (kind === 'interval') {
+    return {
+      kind,
+      every: record.every,
+      unit: record.unit,
+      anchorEpochMs: anchorEpochMsOf(record, nowEpochMs),
+    };
+  }
+  const date = readLocalDate(record.date, '执行日期', fail);
+  const at = readTimeOfDay(record.at, fail);
+  return { kind, atEpochMs: resolveLocalDateTime(date, at, timeZone).epochMs };
+}
+
+export interface ToolTaskInput {
+  /** 文件名就是标识；它不进正文。 */
+  readonly taskId: unknown;
+  /** 模型交上来的那个对象，**永远当 `unknown` 看**。 */
+  readonly input: unknown;
+  /** 改一条已有任务时的那一份；新建时不给。 */
+  readonly previous?: AutomationTask | undefined;
+  readonly nowEpochMs: number;
+  readonly defaultTimeZone: string;
+  readonly fail: Fail;
+}
+
+/**
+ * 建或改一条任务。**新建与更新走同一条路**——两条路各拼一份字段的话，
+ * "更新时没给的那一格"与"新建时的缺省"迟早给出两套答案。
+ *
+ * 显式给 `null` 的语义是**清空这一格**（取消召唤、取消点名的模型档案）；不给这一格
+ * 才是"保持原样"。JSON 里没有 `undefined`，所以这两件事只能靠 `null` 分开。
+ */
+export function taskFromToolInput(options: ToolTaskInput): AutomationTask {
+  const { fail, input, nowEpochMs } = options;
+  const previous = options.previous === undefined ? undefined : previousFieldsOf(options.previous);
+  const pick = (key: string): unknown => {
+    const raw = fieldOf(input, key);
+    if (raw === undefined) {
+      return previous?.[key];
+    }
+    return raw === null ? undefined : raw;
+  };
+  const timeZone = readTimeZone(pick('timeZone'), options.defaultTimeZone, fail);
+  const rawTrigger = fieldOf(input, 'trigger');
+  const fields: Record<string, unknown> = { timeZone };
+  for (const key of BODY_FIELDS) {
+    fields[key] = key === 'timeZone' ? timeZone : pick(key);
+  }
+  fields.trigger =
+    rawTrigger === undefined || rawTrigger === null
+      ? options.previous?.trigger
+      : triggerDocOf(rawTrigger, timeZone, nowEpochMs, fail);
+  return taskFrom(assertId(options.taskId, fail), fields, {
+    fail,
+    defaultTimeZone: options.defaultTimeZone,
+  });
+}

@@ -18,6 +18,13 @@ export {
 } from './store.js';
 export { automationHealthDetail, automationSchedulerStatusOf } from './health.js';
 export {
+  AUTOMATION_TOOL_NAMES,
+  automationToolExtension,
+  createAutomationTools,
+  type AutomationToolExtensionOptions,
+  type AutomationToolsOptions,
+} from './tools/index.js';
+export {
   AUTOMATION_PROMPTS_DIR,
   AUTOMATION_PROMPT_FLAG,
   AUTOMATION_PROMPT_ORDER,

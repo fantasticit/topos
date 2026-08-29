@@ -1,0 +1,623 @@
+/**
+ * 模型手里的四件工具。
+ *
+ * **判据是「模型存得进去的一定跑得起来」**（tasks 5.9）：本文件里每一条建得成的任务，
+ * 都要能原样喂给 `evaluateSchedule` 而不抛——那两层的上下界若漂开一格，得到的就是
+ * 一条"保存成功、然后每个 tick 都在离用户最远那一层抛错"的任务。
+ *
+ * 用例一律走**真的读写**（真临时目录 + 组合根造出来的真 `DocStore` / `EventStore`），
+ * 与 `store.test.ts` 同一条理由：这一层要守的正是"盘上那份东西长什么样"。
+ */
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import type { Tool, ToolContext, ToolResult } from '@topos/core';
+import { createProcessContext, type ProcessContext } from '@topos/core';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  AUTOMATION_LIFECYCLE_SCOPE,
+  DEFAULT_AUTOMATION_GRACE_SECONDS,
+  MAX_AUTOMATION_GRACE_SECONDS,
+  automationRunsDirSegments,
+  automationTaskDirSegments,
+  evaluateSchedule,
+  type AutomationRunRecord,
+  type AutomationTask,
+} from '@/index.js';
+import { createAutomationStore, type AutomationStore } from '@/node/store.js';
+import { AUTOMATION_TOOL_NAMES, createAutomationTools } from '@/node/tools/index.js';
+import { AUTOMATION_CREATE_SCHEMA } from '@/node/tools/schema.js';
+import type { AutomationSchedulerStatus } from '@/node/wiring.js';
+
+const USER = 'local';
+/** 注入的墙钟。**不许 `new Date()`**：时刻是入参，不是环境。 */
+const T0 = Date.UTC(2026, 8, 1, 0, 0, 0);
+/** 组合根注入的缺省时区。用例里钉死，免得同一份用例在两台机器上是两个含义。 */
+const HOST_TZ = 'UTC';
+
+/**
+ * 四件工具**一个字段都不碰 `ToolContext`**：它们的入口是注入的 store 与探针，
+ * 不是工作区文件系统。这里给一个空壳，哪天有人开始读它，读到的是 `undefined`
+ * 并当场炸掉——而不是静默拿到一个错值。
+ */
+const NO_TOOL_CONTEXT = {} as ToolContext;
+
+const RUNNING: AutomationSchedulerStatus = {
+  state: 'running',
+  detail: '后台服务运行正常，定时任务将按计划执行。',
+};
+
+/** 探针答不上来的那一档。**用例断言的是这句话有没有被原样带进回执**，不是它的措辞。 */
+const SILENT: AutomationSchedulerStatus = {
+  state: 'unhealthy',
+  detail: '这一档的说法由探针给，回执只负责原样转达。',
+};
+
+interface Fixture {
+  readonly ctx: ProcessContext;
+  readonly store: AutomationStore;
+  call(name: string, input: Record<string, unknown>): Promise<ToolResult>;
+  /** 换一份探针读数再造一套工具（回执那两条用）。 */
+  callWith(
+    status: AutomationSchedulerStatus,
+    name: string,
+    input: Record<string, unknown>,
+  ): Promise<ToolResult>;
+  tools(): readonly Tool[];
+  /** 手工往任务目录里放一份文件——模拟的就是用户拿编辑器写的那一下。 */
+  seed(name: string, contents: string): Promise<void>;
+}
+
+const opened: Array<{ ctx: ProcessContext; dir: string }> = [];
+
+afterEach(async () => {
+  while (opened.length > 0) {
+    const entry = opened.pop();
+    if (entry === undefined) {
+      continue;
+    }
+    entry.ctx.dispose();
+    await rm(entry.dir, { recursive: true, force: true });
+  }
+});
+
+async function fixture(): Promise<Fixture> {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'topos-automation-tools-'));
+  const ctx = createProcessContext({ home: dir, homedir: dir });
+  opened.push({ ctx, dir });
+  const store = createAutomationStore({
+    docs: ctx.docs,
+    runs: ctx.storage.createEventStore<AutomationRunRecord>(
+      path.join(ctx.home, ...automationRunsDirSegments(USER)),
+    ),
+    userId: USER,
+    now: () => T0,
+    defaultTimeZone: HOST_TZ,
+  });
+  const taskDir = path.join(ctx.home, ...automationTaskDirSegments(USER));
+  const toolsWith = (status: AutomationSchedulerStatus): readonly Tool[] =>
+    createAutomationTools({
+      store,
+      workspaceId: 'ws-1',
+      knownWorkspaces: async () => ['ws-1', 'ws-2'],
+      scheduler: () => status,
+      now: () => T0,
+      defaultTimeZone: HOST_TZ,
+    });
+  const callWith = async (
+    status: AutomationSchedulerStatus,
+    name: string,
+    input: Record<string, unknown>,
+  ): Promise<ToolResult> => {
+    const tool = toolsWith(status).find((one) => one.name === name);
+    if (tool === undefined) {
+      throw new Error(`没有这件工具：${name}`);
+    }
+    return tool.execute(input, NO_TOOL_CONTEXT);
+  };
+  return {
+    ctx,
+    store,
+    tools: () => toolsWith(RUNNING),
+    call: (name, input) => callWith(RUNNING, name, input),
+    callWith,
+    seed: async (name, contents) => {
+      await mkdir(taskDir, { recursive: true });
+      await writeFile(path.join(taskDir, name), contents, 'utf8');
+    },
+  };
+}
+
+/** 一条建得成的最小任务。**十二格里的必填五格**。 */
+const MINIMAL = {
+  taskId: 'daily-digest',
+  name: '每日晨报',
+  prompt: '读一遍昨天的提交，把要点写进知识库。',
+  workspaceId: 'ws-1',
+  trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 9, minute: 0 } },
+} as const;
+
+/** 存得进去的一定跑得起来：把落盘那份原样喂给调度层。 */
+function schedulable(task: AutomationTask): boolean {
+  evaluateSchedule(task, { lastEvaluatedEpochMs: null }, { epochMs: T0, timeZone: task.timeZone });
+  return true;
+}
+
+/**
+ * schema 里 `trigger` 那一格给出了哪几个变体。
+ *
+ * **写在用例这一侧、且从真正交给模型的那份 schema 上现读**：另抄一份常量的话，
+ * 把 schema 改成"接受任意字符串"这个变异不会让任何一条断言变红。
+ */
+function triggerVariantKindsOf(schema: { readonly properties: Readonly<Record<string, unknown>> }) {
+  const trigger = schema.properties.trigger;
+  if (typeof trigger !== 'object' || trigger === null) {
+    return [];
+  }
+  const variants = (trigger as { readonly oneOf?: unknown }).oneOf;
+  if (!Array.isArray(variants)) {
+    return [];
+  }
+  return variants.map((variant: unknown) => {
+    const properties = (variant as { readonly properties?: unknown }).properties;
+    if (typeof properties !== 'object' || properties === null) {
+      return undefined;
+    }
+    const kind = (properties as { readonly kind?: unknown }).kind;
+    if (typeof kind !== 'object' || kind === null) {
+      return undefined;
+    }
+    return (kind as { readonly const?: unknown }).const;
+  });
+}
+
+describe('定时任务的四件工具', () => {
+  it('四件都在，名字与顺序就是那张表', async () => {
+    const fx = await fixture();
+
+    expect(fx.tools().map((tool) => tool.name)).toEqual([...AUTOMATION_TOOL_NAMES]);
+  });
+
+  it('十二格逐格落盘：给全了，读回来的每一格都是给进去的那一格', async () => {
+    const fx = await fixture();
+
+    const result = await fx.call('automation_create', {
+      ...MINIMAL,
+      timeZone: 'Asia/Shanghai',
+      approvedMode: 'workspace-write',
+      enabled: true,
+      graceSeconds: 600,
+      summon: { kind: 'team', id: 'growth' },
+      modelProfileId: 'profile-a',
+      effectiveRange: { fromDate: '2026-09-01', untilDate: '2026-12-31' },
+    });
+    const stored = await fx.store.readTask('daily-digest');
+
+    expect({ ok: result.ok, stored }).toEqual({
+      ok: true,
+      stored: {
+        taskId: 'daily-digest',
+        name: '每日晨报',
+        enabled: true,
+        workspaceId: 'ws-1',
+        prompt: MINIMAL.prompt,
+        modelProfileId: 'profile-a',
+        summon: { kind: 'team', id: 'growth' },
+        approvedMode: 'workspace-write',
+        timeZone: 'Asia/Shanghai',
+        graceSeconds: 600,
+        effectiveRange: { fromDate: '2026-09-01', untilDate: '2026-12-31' },
+        trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 9, minute: 0 } },
+      },
+    });
+  });
+
+  describe('cron 在 schema 那一层就写不出来', () => {
+    it('trigger 只有三个变体，且它们的 kind 是闭集', () => {
+      expect(triggerVariantKindsOf(AUTOMATION_CREATE_SCHEMA)).toEqual([
+        'calendar',
+        'interval',
+        'once',
+      ]);
+    });
+
+    it('真写了一条 cron 表达式：当场失败，盘上一条任务都没有', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_create', {
+        ...MINIMAL,
+        trigger: { kind: 'cron', expression: '0 9 * * *' },
+      });
+
+      expect({ ok: result.ok, code: result.code, tasks: await fx.store.listTasks() }).toEqual({
+        ok: false,
+        code: 'invalid-input',
+        tasks: [],
+      });
+    });
+  });
+
+  describe('workspaceId 必填', () => {
+    it('不给就建不出来，且把可选的工作区列出来', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_create', {
+        ...MINIMAL,
+        workspaceId: undefined,
+      });
+
+      expect({
+        ok: result.ok,
+        code: result.code,
+        names: ['ws-1', 'ws-2'].every((id) => result.output.includes(id)),
+        tasks: await fx.store.listTasks(),
+      }).toEqual({ ok: false, code: 'invalid-input', names: true, tasks: [] });
+    });
+
+    it('列不出可选工作区时照样拒绝，不因为列不出来就放行', async () => {
+      const fx = await fixture();
+      const tool = createAutomationTools({
+        store: fx.store,
+        knownWorkspaces: () => Promise.reject(new Error('读不出登记')),
+        scheduler: () => RUNNING,
+        now: () => T0,
+        defaultTimeZone: HOST_TZ,
+      }).find((one) => one.name === 'automation_create');
+
+      const result = await tool?.execute({ ...MINIMAL, workspaceId: undefined }, NO_TOOL_CONTEXT);
+
+      expect({ ok: result?.ok, tasks: await fx.store.listTasks() }).toEqual({
+        ok: false,
+        tasks: [],
+      });
+    });
+  });
+
+  describe('缺省取窄的那一档', () => {
+    it('不给 approvedMode 就是只读', async () => {
+      const fx = await fixture();
+
+      await fx.call('automation_create', MINIMAL);
+
+      expect((await fx.store.readTask('daily-digest'))?.approvedMode).toBe('read-only');
+    });
+
+    it('要可写入工作区必须显式写出来', async () => {
+      const fx = await fixture();
+
+      await fx.call('automation_create', { ...MINIMAL, approvedMode: 'workspace-write' });
+
+      expect((await fx.store.readTask('daily-digest'))?.approvedMode).toBe('workspace-write');
+    });
+
+    it('完全访问那一档在解析层就被拒，schema 里也没有它', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_create', {
+        ...MINIMAL,
+        approvedMode: 'danger-full-access',
+      });
+      const modes = (
+        AUTOMATION_CREATE_SCHEMA.properties.approvedMode as { readonly enum?: readonly string[] }
+      ).enum;
+
+      expect({ ok: result.ok, modes, tasks: await fx.store.listTasks() }).toEqual({
+        ok: false,
+        modes: ['read-only', 'workspace-write'],
+        tasks: [],
+      });
+    });
+
+    it('不给 enabled 就是停用，而且回执里说得出这一条', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_create', MINIMAL);
+
+      expect({
+        enabled: (await fx.store.readTask('daily-digest'))?.enabled,
+        saysDisabled: result.output.includes('automation_update'),
+      }).toEqual({ enabled: false, saysDisabled: true });
+    });
+
+    it('不给 graceSeconds / timeZone 就补缺省，且补上的那一份落了盘', async () => {
+      const fx = await fixture();
+
+      await fx.call('automation_create', MINIMAL);
+      const stored = await fx.store.readTask('daily-digest');
+
+      expect({ grace: stored?.graceSeconds, tz: stored?.timeZone }).toEqual({
+        grace: DEFAULT_AUTOMATION_GRACE_SECONDS,
+        tz: HOST_TZ,
+      });
+    });
+  });
+
+  describe('上下界与 task-doc 是同一组数——存得进去的一定跑得起来', () => {
+    it('宽限窗取到上界仍然存得进，且调度层收得下', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_create', {
+        ...MINIMAL,
+        graceSeconds: MAX_AUTOMATION_GRACE_SECONDS,
+      });
+      const stored = await fx.store.readTask('daily-digest');
+
+      expect({ ok: result.ok, runs: stored !== null && schedulable(stored) }).toEqual({
+        ok: true,
+        runs: true,
+      });
+    });
+
+    it('宽限窗越上界一秒就存不进——工具层不比落盘层松一格', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_create', {
+        ...MINIMAL,
+        graceSeconds: MAX_AUTOMATION_GRACE_SECONDS + 1,
+      });
+
+      expect({ ok: result.ok, tasks: await fx.store.listTasks() }).toEqual({
+        ok: false,
+        tasks: [],
+      });
+    });
+
+    it('三种触发形态建出来的任务，调度层一律收得下', async () => {
+      const fx = await fixture();
+
+      await fx.call('automation_create', { ...MINIMAL, taskId: 'a' });
+      await fx.call('automation_create', {
+        ...MINIMAL,
+        taskId: 'b',
+        trigger: { kind: 'interval', every: 30, unit: 'minutes' },
+      });
+      await fx.call('automation_create', {
+        ...MINIMAL,
+        taskId: 'c',
+        trigger: { kind: 'once', date: '2026-09-02', at: { hour: 9, minute: 30 } },
+      });
+      const tasks = await fx.store.listTasks();
+
+      expect({ count: tasks.length, runs: tasks.every(schedulable) }).toEqual({
+        count: 3,
+        runs: true,
+      });
+    });
+
+    it('间隔那一档的相位锚点由工具算：落在周期网格上，且严格晚于此刻', async () => {
+      const fx = await fixture();
+
+      await fx.call('automation_create', {
+        ...MINIMAL,
+        trigger: { kind: 'interval', every: 30, unit: 'minutes' },
+      });
+      const trigger = (await fx.store.readTask('daily-digest'))?.trigger;
+      const anchor = trigger?.kind === 'interval' ? trigger.anchorEpochMs : Number.NaN;
+
+      expect({ onGrid: anchor % 1_800_000 === 0, ahead: anchor > T0 }).toEqual({
+        onGrid: true,
+        ahead: true,
+      });
+    });
+
+    it('单次那一档按任务自己的时区解析成绝对时刻', async () => {
+      const fx = await fixture();
+
+      await fx.call('automation_create', {
+        ...MINIMAL,
+        timeZone: 'Asia/Shanghai',
+        trigger: { kind: 'once', date: '2026-09-02', at: { hour: 9, minute: 30 } },
+      });
+      const trigger = (await fx.store.readTask('daily-digest'))?.trigger;
+
+      expect(trigger).toEqual({ kind: 'once', atEpochMs: Date.UTC(2026, 8, 2, 1, 30) });
+    });
+  });
+
+  describe('taskId 重名即失败，不静默覆盖', () => {
+    it('第二次建同一个标识：失败，且盘上那条仍是第一条', async () => {
+      const fx = await fixture();
+
+      await fx.call('automation_create', MINIMAL);
+      const again = await fx.call('automation_create', { ...MINIMAL, name: '换了个名字' });
+
+      expect({
+        ok: again.ok,
+        code: again.code,
+        name: (await fx.store.readTask('daily-digest'))?.name,
+      }).toEqual({ ok: false, code: 'invalid-input', name: '每日晨报' });
+    });
+
+    it('标识本身不合法时当场拒，不落一份读不回来的文档', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_create', { ...MINIMAL, taskId: '../逃出去' });
+
+      expect({ ok: result.ok, tasks: await fx.store.listTasks() }).toEqual({
+        ok: false,
+        tasks: [],
+      });
+    });
+  });
+
+  describe('回执要带两样', () => {
+    it('带调度器状态：探针说什么，回执原样转达什么', async () => {
+      const fx = await fixture();
+
+      const result = await fx.callWith(SILENT, 'automation_create', MINIMAL);
+
+      expect(result.output.includes(SILENT.detail)).toBe(true);
+    });
+
+    it('带语义契约，且与编辑页那段取同一个常量', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_create', MINIMAL);
+
+      expect(result.output.includes(AUTOMATION_LIFECYCLE_SCOPE)).toBe(true);
+    });
+
+    it('探针自己炸了也不翻成一句乐观的话', async () => {
+      const fx = await fixture();
+      const tool = createAutomationTools({
+        store: fx.store,
+        workspaceId: 'ws-1',
+        scheduler: () => {
+          throw new Error('探针炸了');
+        },
+        now: () => T0,
+        defaultTimeZone: HOST_TZ,
+      }).find((one) => one.name === 'automation_create');
+
+      const result = await tool?.execute(MINIMAL, NO_TOOL_CONTEXT);
+
+      expect({ ok: result?.ok, optimistic: result?.output.includes(RUNNING.detail) }).toEqual({
+        ok: true,
+        optimistic: false,
+      });
+    });
+  });
+
+  describe('automation_list', () => {
+    it('列出已有的任务，并带上调度器状态', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', { ...MINIMAL, taskId: 'a', name: '甲' });
+      await fx.call('automation_create', { ...MINIMAL, taskId: 'b', name: '乙' });
+
+      const result = await fx.callWith(SILENT, 'automation_list', {});
+
+      expect({
+        ok: result.ok,
+        ids: ['a', 'b'].every((id) => result.output.includes(id)),
+        scheduler: result.output.includes(SILENT.detail),
+      }).toEqual({ ok: true, ids: true, scheduler: true });
+    });
+
+    it('一条都没有时也是成功，不是失败', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_list', {});
+
+      expect(result.ok).toBe(true);
+    });
+
+    it('读不回来的那一份如实报出来，不让它从清单上消失', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', MINIMAL);
+      await fx.seed('broken.json', '{ 这不是 JSON');
+
+      const result = await fx.call('automation_list', {});
+
+      expect({
+        ok: result.ok,
+        broken: result.output.includes('broken'),
+        good: result.output.includes('daily-digest'),
+      }).toEqual({ ok: true, broken: true, good: true });
+    });
+  });
+
+  describe('automation_update', () => {
+    it('只改给出的那几格，没给的一格不动', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', { ...MINIMAL, graceSeconds: 600 });
+
+      const result = await fx.call('automation_update', {
+        taskId: 'daily-digest',
+        enabled: true,
+        prompt: '换一段提示词。',
+      });
+      const stored = await fx.store.readTask('daily-digest');
+
+      expect({
+        ok: result.ok,
+        enabled: stored?.enabled,
+        prompt: stored?.prompt,
+        grace: stored?.graceSeconds,
+        name: stored?.name,
+      }).toEqual({
+        ok: true,
+        enabled: true,
+        prompt: '换一段提示词。',
+        grace: 600,
+        name: '每日晨报',
+      });
+    });
+
+    it('停用也走它', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', { ...MINIMAL, enabled: true });
+
+      await fx.call('automation_update', { taskId: 'daily-digest', enabled: false });
+
+      expect((await fx.store.readTask('daily-digest'))?.enabled).toBe(false);
+    });
+
+    it('换触发形态时整格替换，且新的那一格照样过同一套校验', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', MINIMAL);
+
+      const bad = await fx.call('automation_update', {
+        taskId: 'daily-digest',
+        trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 26, minute: 0 } },
+      });
+      const good = await fx.call('automation_update', {
+        taskId: 'daily-digest',
+        trigger: { kind: 'interval', every: 2, unit: 'hours' },
+      });
+
+      expect({
+        bad: bad.ok,
+        good: good.ok,
+        kind: (await fx.store.readTask('daily-digest'))?.trigger.kind,
+      }).toEqual({ bad: false, good: true, kind: 'interval' });
+    });
+
+    it('没有这条任务时失败，且把已有的标识列出来', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', MINIMAL);
+
+      const result = await fx.call('automation_update', { taskId: 'unknown-task', enabled: true });
+
+      expect({ ok: result.ok, lists: result.output.includes('daily-digest') }).toEqual({
+        ok: false,
+        lists: true,
+      });
+    });
+
+    it('把 summon 显式置空即取消召唤', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', { ...MINIMAL, summon: { kind: 'team', id: 'growth' } });
+
+      await fx.call('automation_update', { taskId: 'daily-digest', summon: null });
+
+      expect((await fx.store.readTask('daily-digest'))?.summon).toBeUndefined();
+    });
+  });
+
+  describe('automation_delete', () => {
+    it('删得掉，删完盘上就没有了', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', MINIMAL);
+
+      const result = await fx.call('automation_delete', { taskId: 'daily-digest' });
+
+      expect({ ok: result.ok, tasks: await fx.store.listTasks() }).toEqual({
+        ok: true,
+        tasks: [],
+      });
+    });
+
+    it('本来就没有这条时如实报失败，不假装删过', async () => {
+      const fx = await fixture();
+
+      const result = await fx.call('automation_delete', { taskId: 'unknown-task' });
+
+      expect({ ok: result.ok, code: result.code }).toEqual({
+        ok: false,
+        code: 'invalid-input',
+      });
+    });
+  });
+});

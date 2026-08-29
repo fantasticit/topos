@@ -1,0 +1,391 @@
+/**
+ * **模型手里的四件工具**：`automation_create` / `automation_list` /
+ * `automation_update` / `automation_delete`。
+ *
+ * ## 这一节要解决的问题
+ *
+ * 模型此前**建不了定时任务，不是"不知道怎么建"，是够不着**：全仓提示词零处提到它，
+ * 唯一的入口是桌面端那张表单。于是用户说"每天早上给我昨天的进展汇总"，模型只能在
+ * 回答里答应下来——而这次会话结束之后它不再存在，没有任何东西会记得那个约定。
+ *
+ * ## 三条裁决，各自对着一个具体的坏结果
+ *
+ * 1. **`workspaceId` 必填**（`design.md` §5.4）。它在任务文档里是可选的，落盘层不拦；
+ *    拦它的是执行层。不必填的话，模型建得出一条"存得进去、每个 tick 都在离用户最远
+ *    那一层抛错"的任务——那正是本设计自称要守的失败模式的字面复现，而且那句错误的
+ *    第三段指向桌面界面，命令行用户永远打不开。
+ * 2. **`taskId` 重名即失败**（§5.6）。文件名就是标识；覆盖掉的是用户可能还在用的一条
+ *    任务，而没有任何一处会说。
+ * 3. **算不出下一次触发就不落盘**。写入排在 `evaluateSchedule` 之后，于是"模型存得
+ *    进去的一定跑得起来"在这条路上是**结构性成立**的，不靠两处上下界碰巧一致。
+ *
+ * ## 存储从哪来：`automationStoreFor`，不自己造
+ *
+ * 那个函数按「数据根 + 用户」缓存，而缓存不是为了省开销——`claimRun` 的进程内串行队列
+ * 必须只有一条（`../store.ts` 文件头第二条）。工具这一侧另造一个 store，就把"同一个
+ * 窗口只认领得到一次"破了。
+ */
+import type { Tool, ToolErrorCode, ToolExtension, ToolResult } from '@topos/core';
+import { readSystemConfig } from '@topos/core';
+import { stringField, toolFailure } from '@topos/core/extension';
+
+import { AutomationError, isAutomationError } from '../../errors.js';
+import { evaluateSchedule } from '../../schedule.js';
+import { assertId, type Fail } from '../../task-doc.js';
+import type { AutomationTask } from '../../types.js';
+import { automationStoreFor, automationTimeZone, resolveSchedulerStatus } from '../wiring.js';
+import type { AutomationSchedulerProbe } from '../wiring.js';
+import type { AutomationStore, AutomationTaskFailure } from '../store.js';
+
+import { taskFromToolInput } from './input.js';
+import { schedulerLinesOf, taskLinesOf, taskReceiptOf } from './receipt.js';
+import {
+  AUTOMATION_CREATE_SCHEMA,
+  AUTOMATION_DELETE_SCHEMA,
+  AUTOMATION_LIST_SCHEMA,
+  AUTOMATION_UPDATE_SCHEMA,
+} from './schema.js';
+
+/**
+ * 四件工具的名字与**顺序**。装配点、提示词节与用例都按这张表说话；
+ * 散在各处的字面量必然分叉，而分叉的现象是提示词教模型去调一个不存在的工具。
+ */
+export const AUTOMATION_TOOL_NAMES = [
+  'automation_create',
+  'automation_list',
+  'automation_update',
+  'automation_delete',
+] as const;
+
+export interface AutomationToolsOptions {
+  /** 任务的落点。**由组合根造好传进来**（`automationStoreFor`），本模块不具体化接缝。 */
+  readonly store: AutomationStore;
+  /** 本次运行所在的工作区。它排在候选清单的第一位。 */
+  readonly workspaceId?: string | undefined;
+  /** 这台机器上登记过的工作区。缺席即候选清单只剩本次这一个。 */
+  readonly knownWorkspaces?: (() => Promise<readonly string[]>) | undefined;
+  /** 问一次后台服务。**缺席是正常形态**，那时 `resolveSchedulerStatus` 给出明确的降级。 */
+  readonly scheduler?: AutomationSchedulerProbe | undefined;
+  /** 墙钟。注入是为了让相位锚点与"下一次什么时候跑"可测。 */
+  readonly now?: (() => number) | undefined;
+  /** 文档没写 `timeZone` 时补哪一个。缺省即本机时区（`automationTimeZone`）。 */
+  readonly defaultTimeZone?: string | undefined;
+}
+
+/** 本包那三档错 → 一次工具失败。**闭集在这里兑现，判不准就不写码。** */
+const AUTOMATION_ERROR_TO_TOOL: Readonly<Record<string, ToolErrorCode>> = {
+  AUTOMATION_TASK_CORRUPT: 'read-failed',
+  AUTOMATION_TASK_INVALID: 'invalid-input',
+  AUTOMATION_RUN_CORRUPT: 'read-failed',
+};
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * 任何一次失败翻成一条工具结果。**不抛**：抛出去只会被循环裹成一句泛化的「工具失败」，
+ * 把模型唯一能据以纠错的信息扔掉。
+ *
+ * 非 `AutomationError` 的那一档走 `fallback`：调用点知道自己刚才在干什么
+ * （读盘 / 写盘 / 拿一份参数去算窗口），而这里不知道。
+ */
+function failureOf(error: unknown, fallback: ToolErrorCode): ToolResult {
+  if (isAutomationError(error)) {
+    return toolFailure(AUTOMATION_ERROR_TO_TOOL[error.code] ?? fallback, error.message);
+  }
+  return toolFailure(fallback, `定时任务操作失败：${messageOf(error)}`);
+}
+
+/** 建 / 改各自的那条错。**消息里带上标识**，模型才知道是哪一条出的问题。 */
+function failFor(action: string, taskId: string): Fail {
+  return (reason) =>
+    new AutomationError(
+      'AUTOMATION_TASK_INVALID',
+      `${action}定时任务「${taskId}」失败：${reason}。请修正参数后重试。`,
+    );
+}
+
+/**
+ * 下一次触发的绝对时刻；此后不会再有时是 `null`。
+ *
+ * **它在落盘之前被调一次**，那是本文件第三条裁决的落点：算不出来就抛，于是什么都
+ * 没写进盘里，而模型收到的是一条说得出哪一格不对的失败。
+ */
+function nextEpochMsOf(task: AutomationTask, nowEpochMs: number): number | null {
+  const decision = evaluateSchedule(
+    task,
+    { lastEvaluatedEpochMs: null },
+    { epochMs: nowEpochMs, timeZone: task.timeZone },
+  );
+  return decision.next?.startEpochMs ?? null;
+}
+
+/**
+ * 可选的工作区。
+ *
+ * **列不出来不许把闸放掉**：读登记失败只让候选那半句缺席，`workspaceId` 仍然必填。
+ * 反过来（列不出就放行）会让一台配置读不动的机器上建出一批必然失败的任务。
+ */
+async function workspaceChoicesOf(options: AutomationToolsOptions): Promise<readonly string[]> {
+  const listed = await (options.knownWorkspaces?.() ?? Promise.resolve([])).catch(() => []);
+  const current = options.workspaceId === undefined ? [] : [options.workspaceId];
+  return [...new Set([...current, ...listed])];
+}
+
+const MISSING_WORKSPACE_WHY =
+  '必须给出 workspaceId：没有工作区的定时任务存得进去，但每次到点都会在执行那一层失败，' +
+  '而那一层离用户最远，他只会看到一条什么都没发生的任务。';
+
+function missingWorkspaceTextOf(choices: readonly string[]): string {
+  const next =
+    choices.length === 0
+      ? '这台机器上还没有登记任何工作区，请先请用户建立或指定一个，再重试。'
+      : `可选的工作区：${choices.join('、')}。不确定用哪一个就先问用户，不要随便挑一个。`;
+  return `${MISSING_WORKSPACE_WHY}${next}`;
+}
+
+function duplicateTextOf(taskId: string): string {
+  return (
+    `已经有一条标识为「${taskId}」的定时任务，本次没有创建任何东西——重名不会覆盖。` +
+    '覆盖掉的可能是用户还在用的那一条，而没有任何一处会说。' +
+    '请换一个标识重试；如果要改的正是那一条，请改用 automation_update。'
+  );
+}
+
+function notFoundTextOf(taskId: string, existing: readonly string[]): string {
+  const known =
+    existing.length === 0
+      ? '当前一条定时任务都没有，请先用 automation_create 建一条。'
+      : `已有的是：${existing.join('、')}。`;
+  return `没有标识为「${taskId}」的定时任务。${known}`;
+}
+
+/** 读不回来的那几份如实报出来——从清单上消失才是最坏的那种。 */
+function failureLinesOf(failures: readonly AutomationTaskFailure[]): readonly string[] {
+  if (failures.length === 0) {
+    return [];
+  }
+  return [
+    `另有 ${failures.length} 份任务文档读不回来（它们不会被执行）：`,
+    ...failures.map((one) => `- ${one.taskId}（${one.key}）：${messageOf(one.error)}`),
+  ];
+}
+
+interface ToolDeps extends AutomationToolsOptions {
+  readonly now: () => number;
+  readonly defaultTimeZone: string;
+}
+
+function createTool(deps: ToolDeps): Tool {
+  return {
+    name: 'automation_create',
+    description:
+      '新建一条定时任务：到点时由本机的后台服务发起一次无人值守的运行，' +
+      '用 prompt 那一格作为全部指令。' +
+      '触发时间只有 calendar / interval / once 三种形态，没有 cron 表达式那一格。' +
+      'workspaceId 必填；enabled 不显式给就是停用，一次都不会执行。' +
+      '回执里带着后台服务此刻的状态与执行时机的边界，建完请把它们转告用户。',
+    inputSchema: AUTOMATION_CREATE_SCHEMA,
+    async execute(input: unknown): Promise<ToolResult> {
+      const raw = stringField(input, 'taskId');
+      const fail = failFor('创建', String(raw));
+      try {
+        const taskId = assertId(raw, fail);
+        const workspaceId = stringField(input, 'workspaceId');
+        if (workspaceId === undefined || workspaceId.trim() === '') {
+          return toolFailure(
+            'invalid-input',
+            missingWorkspaceTextOf(await workspaceChoicesOf(deps)),
+          );
+        }
+        if ((await deps.store.readTask(taskId)) !== null) {
+          return toolFailure('invalid-input', duplicateTextOf(taskId));
+        }
+        const nowEpochMs = deps.now();
+        const task = taskFromToolInput({
+          taskId,
+          input,
+          nowEpochMs,
+          defaultTimeZone: deps.defaultTimeZone,
+          fail,
+        });
+        const nextEpochMs = nextEpochMsOf(task, nowEpochMs);
+        const saved = await deps.store.writeTask(task);
+        return {
+          ok: true,
+          output: taskReceiptOf({
+            headline: `已创建定时任务「${saved.name}」（标识 ${saved.taskId}）。`,
+            task: saved,
+            nextEpochMs,
+            scheduler: await resolveSchedulerStatus(deps.scheduler),
+            lifecycle: true,
+          }),
+        };
+      } catch (error) {
+        return failureOf(error, 'invalid-input');
+      }
+    },
+  };
+}
+
+function listTool(deps: ToolDeps): Tool {
+  return {
+    name: 'automation_list',
+    description:
+      '列出当前用户的全部定时任务：标识、名称、是否已启用、触发形态与下一次触发的时刻，' +
+      '外加后台服务此刻的状态。读不回来的任务文档也会如实列出来。',
+    inputSchema: AUTOMATION_LIST_SCHEMA,
+    async execute(): Promise<ToolResult> {
+      try {
+        const scan = await deps.store.scanTasks();
+        const nowEpochMs = deps.now();
+        return {
+          ok: true,
+          output: [
+            scan.tasks.length === 0
+              ? '当前没有任何定时任务。'
+              : `共 ${scan.tasks.length} 条定时任务：`,
+            ...scan.tasks.flatMap((task) => taskLinesOf(task, nextEpochMsOf(task, nowEpochMs))),
+            ...failureLinesOf(scan.failures),
+            ...schedulerLinesOf(await resolveSchedulerStatus(deps.scheduler)),
+          ].join('\n'),
+        };
+      } catch (error) {
+        return failureOf(error, 'read-failed');
+      }
+    },
+  };
+}
+
+function updateTool(deps: ToolDeps): Tool {
+  return {
+    name: 'automation_update',
+    description:
+      '改一条已有定时任务的某几格：没给的那一格保持原样，给了 null 的那一格被清空。' +
+      '启用与停用也走它（enabled）。换触发形态时整格替换，新的那一格照样过同一套校验。',
+    inputSchema: AUTOMATION_UPDATE_SCHEMA,
+    async execute(input: unknown): Promise<ToolResult> {
+      const raw = stringField(input, 'taskId');
+      const fail = failFor('修改', String(raw));
+      try {
+        const taskId = assertId(raw, fail);
+        const previous = await deps.store.readTask(taskId);
+        if (previous === null) {
+          const existing = await deps.store.scanTasks();
+          return toolFailure(
+            'invalid-input',
+            notFoundTextOf(
+              taskId,
+              existing.tasks.map((one) => one.taskId),
+            ),
+          );
+        }
+        const nowEpochMs = deps.now();
+        const task = taskFromToolInput({
+          taskId,
+          input,
+          previous,
+          nowEpochMs,
+          defaultTimeZone: deps.defaultTimeZone,
+          fail,
+        });
+        const nextEpochMs = nextEpochMsOf(task, nowEpochMs);
+        const saved = await deps.store.writeTask(task);
+        return {
+          ok: true,
+          output: taskReceiptOf({
+            headline: `已修改定时任务「${saved.name}」（标识 ${saved.taskId}）。`,
+            task: saved,
+            nextEpochMs,
+            scheduler: await resolveSchedulerStatus(deps.scheduler),
+            /*
+             * **只有这次把它改成启用才复述那四条契约**：一次只改提示词的更新每次都
+             * 复述一遍执行时机是噪音，而噪音会让真正要紧的那几行沉下去。
+             */
+            lifecycle: saved.enabled && !previous.enabled,
+          }),
+        };
+      } catch (error) {
+        return failureOf(error, 'invalid-input');
+      }
+    },
+  };
+}
+
+function deleteTool(deps: ToolDeps): Tool {
+  return {
+    name: 'automation_delete',
+    description:
+      '删掉一条定时任务。删掉之后不可恢复，它的运行记录也不再有对应的任务定义。' +
+      '只是想让它暂时不执行的话，用 automation_update 把 enabled 设为 false。',
+    inputSchema: AUTOMATION_DELETE_SCHEMA,
+    async execute(input: unknown): Promise<ToolResult> {
+      const raw = stringField(input, 'taskId');
+      const fail = failFor('删除', String(raw));
+      try {
+        const taskId = assertId(raw, fail);
+        if (!(await deps.store.deleteTask(taskId))) {
+          /*
+           * **不假装删过**：本来就没有这一条时回一句"已删除"，模型会把它当成一次成功，
+           * 而用户真正要删的那条（多半只是标识写错了）还在盘上按时运行。
+           */
+          const existing = await deps.store.scanTasks();
+          return toolFailure(
+            'invalid-input',
+            notFoundTextOf(
+              taskId,
+              existing.tasks.map((one) => one.taskId),
+            ),
+          );
+        }
+        return { ok: true, output: `已删除定时任务「${taskId}」，它此后不会再被执行。` };
+      } catch (error) {
+        return failureOf(error, 'invalid-input');
+      }
+    },
+  };
+}
+
+/** 四件工具。**顺序与 {@link AUTOMATION_TOOL_NAMES} 一致。** */
+export function createAutomationTools(options: AutomationToolsOptions): readonly Tool[] {
+  const deps: ToolDeps = {
+    ...options,
+    now: options.now ?? Date.now,
+    defaultTimeZone: options.defaultTimeZone ?? automationTimeZone(),
+  };
+  return [createTool(deps), listTool(deps), updateTool(deps), deleteTool(deps)];
+}
+
+export interface AutomationToolExtensionOptions {
+  /**
+   * 问一次后台服务。**由组合根装**（桌面宿主挂在 `ToposHost` 上，命令行是另一回事）。
+   *
+   * 递一个每次现问的函数、而不是当场取一个探针：探针是在后台服务起来的那一刻才装上的，
+   * 而工具贡献在每一轮装配时求值。当场取的话，一个先开会话、后起服务的进程里，
+   * 这一格会一直停在"本进程没装探针"上。
+   */
+  readonly scheduler?: AutomationSchedulerProbe | undefined;
+}
+
+/**
+ * 工具贡献。**两个组合根各装一次**。
+ *
+ * store 从 `automationStoreFor(process, userId)` 取——与调度主循环、与 RPC 那一侧
+ * 是同一个实例（理由见文件头）。
+ */
+export function automationToolExtension(
+  options: AutomationToolExtensionOptions = {},
+): ToolExtension {
+  return ({ run }): readonly Tool[] => {
+    const workspace = run.session.workspace;
+    return createAutomationTools({
+      ...options,
+      store: automationStoreFor(workspace.process, workspace.userId),
+      workspaceId: workspace.workspaceId,
+      knownWorkspaces: async () =>
+        (await readSystemConfig(workspace.process.docs)).workspaces
+          .filter((entry) => entry.owner === undefined || entry.owner === workspace.userId)
+          .map((entry) => entry.id),
+    });
+  };
+}

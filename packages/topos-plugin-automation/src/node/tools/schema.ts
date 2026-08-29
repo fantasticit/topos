@@ -1,0 +1,225 @@
+/**
+ * 四件工具交给模型的**参数形状**。
+ *
+ * ## 一条判据贯穿本文件：**写不出来 > 写出来再报错**
+ *
+ * 后者要靠模型读懂一条错误、改对、再试一次；前者在采样那一层就把那个词排除掉了。
+ * 于是 `trigger` 摆的是三个**变体**而不是一个自由对象（`design.md` §5.2），
+ * `approvedMode` 摆的是两档枚举而不是一个字符串。
+ *
+ * ## 值域一律从 `../../types.js` 现取，不抄字面量
+ *
+ * 抄下来的那份与解析层漂开时**不报错**：模型照 schema 写出一个解析层不认的值，
+ * 得到的是一条建不出来的任务，而 schema 上明明写着它合法。
+ */
+import type { ToolInputSchema } from '@topos/core';
+import { SUMMON_KINDS } from '@topos/core/protocol';
+
+import {
+  AUTOMATION_APPROVED_MODES,
+  AUTOMATION_CALENDAR_UNITS,
+  AUTOMATION_INTERVAL_UNITS,
+  DEFAULT_AUTOMATION_GRACE_SECONDS,
+  MAX_AUTOMATION_GRACE_SECONDS,
+} from '../../types.js';
+
+/** 本地日 `YYYY-MM-DD`。**同时给 pattern 与 description**：只给描述模型会写别的格式。 */
+const LOCAL_DATE_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
+
+const TIME_OF_DAY = {
+  type: 'object',
+  description: '本地时刻（24 小时制），按这条任务的 timeZone 解释。',
+  properties: {
+    hour: { type: 'integer', minimum: 0, maximum: 23 },
+    minute: { type: 'integer', minimum: 0, maximum: 59 },
+  },
+  required: ['hour', 'minute'],
+};
+
+const CADENCE = {
+  type: 'object',
+  description:
+    '重复的周期。daily 不需要别的字段；weekly 要 weekday（0 是周日，6 是周六）；' +
+    'monthly 要 dayOfMonth（1 到 31，遇到没有那一天的月份自动跳过）。',
+  properties: {
+    unit: { type: 'string', enum: [...AUTOMATION_CALENDAR_UNITS] },
+    weekday: { type: 'integer', minimum: 0, maximum: 6 },
+    dayOfMonth: { type: 'integer', minimum: 1, maximum: 31 },
+  },
+  required: ['unit'],
+};
+
+/**
+ * 三个触发变体。**这里没有 cron 那一格，模型也就写不出来。**
+ *
+ * 两条理由原样出自 `../../types.ts` 的文件头，复核成立：各家 cron 方言互不兼容，
+ * 而**分歧不会报错**（同一串 `0 9 * * *` 在两个实现下是两个含义，只会在某一天以
+ * 错误的时刻运行）；夏令时怎么算、固定间隔的相位从哪一刻起算，cron 表达不出来，
+ * 而 `../../schedule.ts` 已经把这两件事想清楚了。
+ *
+ * 两处形状与落盘不同，**都是刻意的**：
+ *
+ *  - `interval` 不收 `anchorEpochMs`。相位锚点必须落在周期的整数倍网格上（否则一次
+ *    改名重存就把整条时间线平移，跑过的窗口全部变成没跑过的新窗口），由工具算。
+ *  - `once` 收的是本地日 + 本地时刻，不是 `atEpochMs`。模型手上没有"此刻是几号"这个
+ *    事实的可靠来源，让它去算 epoch 毫秒等于请它猜；而这一步的换算规则（回拨取第一次、
+ *    前拨顺移）本来就只有 `resolveLocalDateTime` 一份。
+ */
+export const AUTOMATION_TRIGGER_VARIANTS: readonly Record<string, unknown>[] = [
+  {
+    type: 'object',
+    description: '按本地日历重复：每天 / 每周某一天 / 每月某一日的某个时刻。',
+    properties: {
+      kind: { type: 'string', const: 'calendar' },
+      cadence: CADENCE,
+      at: TIME_OF_DAY,
+    },
+    required: ['kind', 'cadence', 'at'],
+  },
+  {
+    type: 'object',
+    description: '按固定间隔重复。相位锚点由系统定在周期网格上，因此不需要（也不能）指定起算时刻。',
+    properties: {
+      kind: { type: 'string', const: 'interval' },
+      every: { type: 'integer', minimum: 1, maximum: 100000 },
+      unit: { type: 'string', enum: [...AUTOMATION_INTERVAL_UNITS] },
+    },
+    required: ['kind', 'every', 'unit'],
+  },
+  {
+    type: 'object',
+    description: '在某个时刻只运行一次。跑过之后这条任务会自动停用。',
+    properties: {
+      kind: { type: 'string', const: 'once' },
+      date: { type: 'string', pattern: LOCAL_DATE_PATTERN, description: '本地日期 YYYY-MM-DD。' },
+      at: TIME_OF_DAY,
+    },
+    required: ['kind', 'date', 'at'],
+  },
+];
+
+const TRIGGER = {
+  description:
+    '触发时间，三选一。没有 cron 表达式那一格：各家 cron 方言互不兼容且分歧不会报错，' +
+    '夏令时与相位锚点在 cron 里也表达不出来。',
+  oneOf: AUTOMATION_TRIGGER_VARIANTS,
+};
+
+const EFFECTIVE_RANGE = {
+  type: 'object',
+  description: '生效区间，闭区间，两端都是本地日 YYYY-MM-DD。不给即长期有效。',
+  properties: {
+    fromDate: { type: ['string', 'null'], pattern: LOCAL_DATE_PATTERN },
+    untilDate: { type: ['string', 'null'], pattern: LOCAL_DATE_PATTERN },
+  },
+};
+
+const SUMMON = {
+  type: 'object',
+  description: '到点时召唤哪位专家或哪支团队。不给即用默认 agent。',
+  properties: {
+    kind: { type: 'string', enum: [...SUMMON_KINDS] },
+    id: { type: 'string' },
+  },
+  required: ['kind', 'id'],
+};
+
+/**
+ * 执行权限那一格。
+ *
+ * **缺省取最窄的一档**（`read-only`）：两档都给模型是产品决定（不给的话它建出来的
+ * 任务能力弱于表单），但"没想清楚"与"想清楚了"必须在盘上分得开。
+ *
+ * **谁写下它，谁就不再受限了——上限仍由解析层守**（tasks 5.10）：这一格的值一旦落盘，
+ * 到点那次运行拿到的就是它，没有人会在那时再确认一遍。真正堵死上界的是任务文档的
+ * 解析层（`../../task-doc.ts` 的 `readApprovedMode`）：`danger-full-access` 在那里就被
+ * 拒掉，因此**它压根不在下面这个枚举里，也不是漏了**——那一档不经沙箱接缝，而无人
+ * 值守时没有人能当场点头。往这个枚举里加一档，解析层照样拒；把解析层放宽，才是真的
+ * 拆掉了那道闸。
+ */
+const APPROVED_MODE = {
+  type: 'string',
+  enum: [...AUTOMATION_APPROVED_MODES],
+  description:
+    '到点那次运行的执行权限。不给按只读算。要写文件必须显式选 workspace-write，' +
+    '并在创建之前把这件事告诉用户——无人值守的写入没有人能当场过目。',
+};
+
+/** 建与改共用的那一批可选格。**两处各写一份必然漂移**，写一次两边引。 */
+const OPTIONAL_FIELDS: Readonly<Record<string, unknown>> = {
+  timeZone: {
+    type: 'string',
+    description: 'IANA 时区名（如 Asia/Shanghai）。不给用本机时区，并写进任务文件。',
+  },
+  approvedMode: APPROVED_MODE,
+  enabled: {
+    type: 'boolean',
+    description: '是否启用。不给按停用算——停用的任务一次都不会执行，创建后必须把这一点告诉用户。',
+  },
+  graceSeconds: {
+    type: 'integer',
+    minimum: 0,
+    maximum: MAX_AUTOMATION_GRACE_SECONDS,
+    description:
+      `允许迟到多少秒仍算"到点"。不给按 ${DEFAULT_AUTOMATION_GRACE_SECONDS} 秒算。` +
+      '超出这个范围的那一次不会补跑，只留一条已跳过的记录。',
+  },
+  summon: SUMMON,
+  modelProfileId: {
+    type: 'string',
+    description: '点名用哪个模型档案。不给即用这台机器上的默认档案。',
+  },
+  effectiveRange: EFFECTIVE_RANGE,
+};
+
+const TASK_ID = {
+  type: 'string',
+  description:
+    '这条任务的标识，同时也是它的文件名。用可读的短标识（例如 daily-digest），' +
+    '只允许字母、数字与 . _ -，必须以字母或数字开头。',
+};
+
+export const AUTOMATION_CREATE_SCHEMA: ToolInputSchema = {
+  type: 'object',
+  properties: {
+    taskId: TASK_ID,
+    name: { type: 'string', description: '给人看的任务名称。' },
+    prompt: {
+      type: 'string',
+      description:
+        '到点时这次运行收到的全部指令。那一刻没有人在场：不要写"提醒我…"、不要提问、' +
+        '不要依赖当前这段对话的上下文。要写成一条自足的指令，交代清楚读哪里、做什么判断、' +
+        '把结果留在哪里（写进知识库、生成产物、追加到某个文件）。',
+    },
+    workspaceId: {
+      type: 'string',
+      description:
+        '这条任务在哪个工作区里执行。**必填**：没有工作区的任务存得进去、每次到点都会失败。' +
+        '不确定用哪一个就先问用户。',
+    },
+    trigger: TRIGGER,
+    ...OPTIONAL_FIELDS,
+  },
+  required: ['taskId', 'name', 'prompt', 'workspaceId', 'trigger'],
+};
+
+export const AUTOMATION_LIST_SCHEMA: ToolInputSchema = { type: 'object', properties: {} };
+
+export const AUTOMATION_UPDATE_SCHEMA: ToolInputSchema = {
+  type: 'object',
+  properties: {
+    taskId: { ...TASK_ID, description: '要修改哪一条。这一格不能改——换标识请新建再删除。' },
+    name: { type: 'string' },
+    prompt: { type: 'string', description: '同 automation_create 的 prompt，整格替换。' },
+    workspaceId: { type: 'string' },
+    trigger: TRIGGER,
+    ...OPTIONAL_FIELDS,
+  },
+  required: ['taskId'],
+};
+
+export const AUTOMATION_DELETE_SCHEMA: ToolInputSchema = {
+  type: 'object',
+  properties: { taskId: { ...TASK_ID, description: '要删掉哪一条。删掉之后不可恢复。' } },
+  required: ['taskId'],
+};

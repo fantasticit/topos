@@ -253,13 +253,17 @@ const daysInMonth = (year: number, month: number): number =>
   new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 /**
- * 生效区间的一端：本地日 `YYYY-MM-DD`，且**那一天真的存在**（`2026-02-30` 拒）。
+ * 一个本地日 `YYYY-MM-DD`，且**那一天真的存在**（`2026-02-30` 拒）。
+ *
+ * **导出是给工具层的 `once` 那一档用的**（`node/tools/input.ts`），理由与
+ * {@link readTimeOfDay} 一字不差：日期的判据只有这一份。
+ *
  *
  * 形态校验在这里重写了一遍而不是复用 `schedule.ts` 的 `parseLocalDate`：那一份抛的是裸
  * `Error`，而本层欠用户的是一条带错误码、带文件位置、说得出下一步的消息。两份的**判据**
  * 必须一致，靠的是「存得进去的一定跑得起来」那条用例，不是靠共用一个函数。
  */
-function readLocalDate(value: unknown, label: string, fail: Fail): LocalDate {
+export function readLocalDate(value: unknown, label: string, fail: Fail): LocalDate {
   const text = readText(value, label, fail);
   const [year, month, day] = text.split('-').map(Number);
   const shaped =
@@ -320,7 +324,12 @@ function readCadence(value: unknown, fail: Fail): CalendarCadence {
   return { unit };
 }
 
-function readTimeOfDay(value: unknown, fail: Fail): LocalTimeOfDay {
+/**
+ * 本地时刻。**导出是给工具层的 `once` 那一档用的**（`node/tools/input.ts`）：那一档在
+ * 界面与模型面上收的是"哪一天的几点几分"，而这两格的值域必须与 `calendar` 的 `at`
+ * 逐字同一份——各写一份的话，同一个 `hour: 26` 在两条路上一条拒一条收。
+ */
+export function readTimeOfDay(value: unknown, fail: Fail): LocalTimeOfDay {
   if (!isRecord(value)) {
     throw fail('「触发时刻」缺失，或者它不是一个对象');
   }

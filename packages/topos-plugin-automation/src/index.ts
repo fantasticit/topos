@@ -41,6 +41,7 @@ export {
   type AutomationTrigger,
   type SummonRef,
 } from './types.js';
+export { AUTOMATION_LIFECYCLE_SCOPE } from './lifecycle-notice.js';
 export {
   MAX_MISSED_WINDOWS,
   evaluateSchedule,
@@ -74,8 +75,10 @@ export {
   invalidTask,
   parseRun,
   parseTask,
+  readLocalDate,
   readStatus,
   readText,
+  readTimeOfDay,
   readTimeZone,
   taskFrom,
   taskIdOf,
