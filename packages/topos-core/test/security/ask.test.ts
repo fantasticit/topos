@@ -225,6 +225,23 @@ describe('security/ask 提问路径的降级方向与权限相反', () => {
     });
   });
 
+  it('模型按段落提交问题，运行时用真实换行交给宿主', async () => {
+    const seen: InputRequest[] = [];
+    const tool = ask(async (request) => {
+      seen.push(request);
+      return { outcome: 'answered', value: 'x' };
+    });
+
+    expect(tool.inputSchema.properties.prompt).toMatchObject({
+      type: 'array',
+      items: { type: 'string' },
+      minItems: 1,
+    });
+    await tool.execute({ prompt: ['第一段', '第二段'] }, NO_CONTEXT);
+
+    expect(seen[0]?.prompt).toBe('第一段\n\n第二段');
+  });
+
   it('用户交上来的是空白时当成没答，而不是当成"用户说随便"', async () => {
     const whitespace = await ask(async () => ({ outcome: 'answered', value: '   ' })).execute(
       { prompt: '删哪个？' },

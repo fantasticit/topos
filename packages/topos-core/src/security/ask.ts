@@ -51,7 +51,12 @@ export interface AskToolOptions {
 const SCHEMA: ToolInputSchema = {
   type: 'object',
   properties: {
-    prompt: { type: 'string', description: '要问用户的问题，一句话讲清楚。' },
+    prompt: {
+      type: 'array',
+      description: '要问用户的问题，按自然段分项；单段问题也只放一项，不要手写转义换行。',
+      items: { type: 'string' },
+      minItems: 1,
+    },
     choices: {
       type: 'array',
       description: '给定选项时界面可渲染成选择题；留空则是自由文本。',
@@ -83,9 +88,24 @@ function parseChoices(value: unknown): readonly InputChoice[] | undefined {
   return choices.length === 0 ? undefined : choices;
 }
 
+function promptOf(input: unknown): string | undefined {
+  const value = (input as Record<string, unknown> | null)?.prompt;
+  if (typeof value === 'string') {
+    return value.trim() === '' ? undefined : value;
+  }
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    value.some((paragraph) => typeof paragraph !== 'string' || paragraph.trim() === '')
+  ) {
+    return undefined;
+  }
+  return value.join('\n\n');
+}
+
 function buildRequest(input: unknown): InputRequest | undefined {
-  const prompt = stringField(input, 'prompt');
-  if (prompt === undefined || prompt.trim() === '') {
+  const prompt = promptOf(input);
+  if (prompt === undefined) {
     return undefined;
   }
   const choices = parseChoices((input as Record<string, unknown> | null)?.choices);
@@ -228,7 +248,7 @@ export function createAskUserTool(options: AskToolOptions & { ask: InputResponde
     async execute(input: unknown): Promise<ToolResult> {
       const request = buildRequest(input);
       if (request === undefined) {
-        return { ok: false, code: 'invalid-input', output: 'prompt 必须是非空字符串。' };
+        return { ok: false, code: 'invalid-input', output: 'prompt 必须至少包含一段非空文字。' };
       }
       const result = await requestAnswer(options.ask, request, options);
       return { ok: true, output: renderOutcome(result, request) };

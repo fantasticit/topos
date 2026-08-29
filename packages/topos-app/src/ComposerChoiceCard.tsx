@@ -3,6 +3,8 @@ import { Button, Input } from 'antd';
 import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Pencil, X } from 'lucide-react';
 
 import { MarkdownBody } from './MarkdownBody.js';
+import { answerEnterIntent, insertAnswerLineBreak } from './composer-answer-key.js';
+import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import type { AnswerAction } from './pending-request.js';
 import { cx } from './cx.js';
 import styles from './composer-answer.module.css';
@@ -29,8 +31,10 @@ export function ComposerChoiceCard(props: {
   prompt: string;
   choices: readonly Choice[];
   multiple?: boolean;
+  sendShortcut?: ComposerSendShortcut;
   onAction: (action: AnswerAction) => void;
 }) {
+  const sendShortcut = props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
   const [active, setActive] = useState(0);
   const [draft, setDraft] = useState('');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -78,10 +82,23 @@ export function ComposerChoiceCard(props: {
       className={styles.card}
       data-answer-card={props.pendingId}
       onKeyDown={(event) => {
-        const typing = event.target instanceof HTMLTextAreaElement;
+        const field = event.target instanceof HTMLTextAreaElement ? event.target : undefined;
         if (event.key === 'Escape') {
           event.preventDefault();
           props.onAction({ kind: 'cancel' });
+          return;
+        }
+        if (field !== undefined) {
+          const intent = answerEnterIntent(sendShortcut, event.nativeEvent);
+          if (intent === 'native') {
+            return;
+          }
+          event.preventDefault();
+          if (intent === 'line-break') {
+            setDraft(insertAnswerLineBreak(field));
+            return;
+          }
+          submit();
           return;
         }
         if (event.key === 'Enter' && !event.shiftKey) {
@@ -89,7 +106,7 @@ export function ComposerChoiceCard(props: {
           submit();
           return;
         }
-        if (typing || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
           return;
         }
         event.preventDefault();
