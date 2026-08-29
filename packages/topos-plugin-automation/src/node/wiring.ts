@@ -99,8 +99,7 @@ export type AutomationSchedulerProbe = () =>
 const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
   state: 'unavailable',
   detail:
-    '本进程不执行定时任务，它们由本机的后台服务执行；' +
-    '后台服务随桌面应用启动，也随它退出而停止。' +
+    '本进程不执行定时任务，它们由本机的后台服务执行。' +
     '请使用 topos daemon status 查看它此刻是否在运行。',
 };
 

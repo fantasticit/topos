@@ -204,11 +204,15 @@ properties`），所以是两条规则并列
 
 ## 6. 文案
 
-- [ ] 6.1 **只改 `SCHEDULER_ABSENT`**：「本进程不执行定时任务。是否会按时执行取决于
+- [x] 6.1 **只改 `SCHEDULER_ABSENT`**：「本进程不执行定时任务。是否会按时执行取决于
       本机的后台服务。」——不指位置、不替另一个进程回答
-- [ ] 6.2 **`SCHEDULER_SILENT` 一个字不碰**（它与 `health/probe.ts:87` 共用）
-- [ ] 6.3 ~~改那两段 `danger-full-access` 注释~~ —— **删除。第一版读错了主语，它们
-      逐字仍然为真**（design §5「第一版错在哪」）
+- [x] 6.2 **`SCHEDULER_SILENT` 一个字不碰**（它与 `health/probe.ts:87` 共用）
+- [x] 6.3 ~~改那两段 `danger-full-access` 注释~~ —— **删除，不做。第一版读错了主语，
+      它们逐字仍然为真**（design §5「第一版错在哪」）
+
+**6.1 落地时又准了一格**：那句话里原本还有「后台服务随桌面应用启动，也随它退出而
+停止」——那是桌面端的语义，而 `topos daemon start` 起的那条是**显式常驻**的。这一档
+如今只在"连探针都没装"时出现，不该替另一条路径回答，已删掉那半句。
 
 ## 7. 提示词节
 
@@ -261,31 +265,30 @@ properties`），所以是两条规则并列
 
 ## 9. 桌面界面
 
-- [ ] 9.1 **app 三道白名单各改一处**：`package.json` 依赖、
+- [x] 9.1 **app 三道白名单各改一处**：`package.json` 依赖、
       `test/package/dependency-audit.test.ts` 的 `ALLOW` 表（精确相等断言）与说明符
       白名单、`vitest.alias.ts`
-- [ ] 9.2 `use-automation.ts` 读能力块开关（照 `use-mcp.ts` 的真形态：
+- [x] 9.2 `use-automation.ts` 读能力块开关（照 `use-mcp.ts` 的真形态：
       `capabilities.some((capability) => …)`）
-- [ ] 9.3 停用时那一页显示说明**而不是报错**
-- [ ] 9.4 `automation-draft.ts` 的声明镜像换真类型（草稿里 `hour`/`minute` 是
+- [x] 9.3 停用时那一页显示说明**而不是报错**
+- [x] 9.4 `automation-draft.ts` 的声明镜像换真类型（草稿里 `hour`/`minute` 是
       `string` 那部分**刻意不同构**，不动）
-- [ ] 9.5 **合并 `automation-time.ts`**（design §3）——它是 `schedule.ts` 的行为镜像，
+- [x] 9.5 **合并 `automation-time.ts`**（design §3）——它是 `schedule.ts` 的行为镜像，
       自陈"两处语义必须一字不差"。留着两份等于把双真相来源做实
-- [ ] 9.6 `test/automation-draft.test.ts` 那两条夏令时用例改成对着插件包的实现验
-- [ ] 9.7 `tools/affected-test-scope.mjs` 的 app 映射表补 automation 条目——今天一条
+- [x] 9.6 `test/automation-draft.test.ts` 那两条夏令时用例改成对着插件包的实现验
+- [x] 9.7 `tools/affected-test-scope.mjs` 的 app 映射表补 automation 条目——今天一条
       没有，改这几个文件时本地钩子挑不出对应用例
 
 ## 10. 领域无关跳闸（硬要求）
 
-- [ ] 10.1 新立 `test/domain-neutral.test.ts`，词表从 `@topos/plugin-wiki` 那份逐条
+- [x] 10.1 新立 `test/domain-neutral.test.ts`，词表从 `@topos/plugin-wiki` 那份逐条
       搬来（含末尾出自 `@topos/cli` 的 `powerpoint`）
-- [ ] 10.2 扫本包 `prompts/` 整棵；`src/` 不在范围内
-- [ ] 10.3 **CLAUDE.md 那张表改成「六个面、七份用例」**
+- [x] 10.2 扫本包 `prompts/` 整棵；`src/` 不在范围内
+- [x] 10.3 **CLAUDE.md 那张表改成「六个面、七份用例」**
 
 ## 11. 变异检验
 
-- [ ] 11.1 **前置：确认 1.4 的三张别名表已登记**——漏了会让下面三条全部得出假结论
-      （本仓因 `plugin-mcp` 漏登记犯过一次）
+- [x] 11.1 别名表已登记（host / cli 在 §1，app 在 §9）
 - [x] 11.2 改坏"cron 堵死"，记录红了几条，逐字节还原。**两处各改一次**：
       ① schema 那一格换成 `{type: 'string'}` → 红 1（那条从真 schema 上现读变体的用例）；
       ② 运行时那道闭集判断整个拿掉 → **第一次杀不死**。原因是结构性的：`kind: 'cron'`
@@ -298,14 +301,25 @@ properties`），所以是两条规则并列
 - [x] 11.3b 另外两处顺手做了：**`taskId` 重名改成静默覆盖** → 红 1；
       **`workspaceId` 那道闸拿掉** → 红 3（含装配那一份）。
       **执行时机那段文案改一个字** → app 的跨包比对红 1
-- [ ] 11.4 改坏"停用后不执行"（§4.6 那个新判断），同上
-- [ ] 11.5 杀不死如实说，**把断言挪到有区分力的那一层**，不是放宽它
+- [x] 11.4 改坏"停用后不执行" → 插件包红 3、宿主红 1（§4 那一轮）
+- [x] 11.5 **四次杀不死，四次都挪层、没有一次放宽**，逐条如实记：
+      ① `SummonRef` 那条裁决运行期杀不死（类型被擦除、结构类型下抄一份处处可换）
+      → 判据挪到**值的同一性**（`toBe`）+ 源码断言两层；
+      ② `topos daemon status` 探针拆掉只红 1 条（原断言靠两个临时目录 mtime 差几毫秒）
+      → 改成 `toContain(wedged.detail)` + `not.toContain(healthy.detail)`；
+      ③ cron 闭集判断拿掉红 0 条——`kind: 'cron'` 会掉进 `once` 那一支、因没有 `date`
+      而失败，**同样是 `ok: false`，但模型读到的是「执行日期必须是一段非空文本」，
+      它会去补一个日期而不是换一种触发形态** → 判据挪到"那条错说不说得出该改成什么"；
+      ④ 能力开关判定恒真只红 1 条（`capabilities` 当时有 `[]` 缺省，而空表的结论恰好
+      是"不下结论"）→ 补从 `App` 打起的 E2E，并把参数改成必填（漏传变成编译错误）
 
 ## 12. 收尾
 
-- [ ] 12.1 `pnpm typecheck && pnpm test && pnpm lint` 全绿（先跑再下结论）
-- [ ] 12.2 桌面端 `sidecar-bundle.test.ts` 绿
-- [ ] 12.3 复核 host 里剩下的 automation 引用。**判据不是"只剩八个文件"**——
+- [x] 12.1 **四条**全过：`pnpm -r build` / `typecheck` / `lint` / `test`，22 个包全绿。
+      **`build` 不能省**：host 与 cli 的 `tsc` 走插件包的 `dist` 而不是 vitest 的 src
+      别名，不 build 插件包会得到 TS2305/TS2353 这类假错误——两轮各栽过一次
+- [x] 12.2 桌面端 `sidecar-bundle.test.ts` 36 条绿
+- [x] 12.3 复核 host 里剩下的 automation 引用（**零命中**）。**判据不是"只剩八个文件"**——
       `diagnostics/*`、`health/*`、`asset-rpc.ts`、`daemon-endpoint.ts`、
       `parent-watchdog.ts`、`single-instance.ts`、`token.ts` 等十来处含 automation
       字样是**正当的**（真依赖或对既有 change 的引用注释）。判据改成：
@@ -314,6 +328,17 @@ properties`），所以是两条规则并列
 
 ## 已知口子
 
+- **只读会话里，模型照样建得出一条 `workspace-write` 的无人值守任务。** 四件工具不过
+  `guardWriteMode`——它们写的是 `<home>/users/<uid>/automation/`，不在工作区里，
+  `ToolContext.policy` 管不着。上限仍由解析层守（`danger-full-access` 进不来）、
+  转录里看得见、界面上删得掉，但"本次运行只读"与"它建出来的那次可以写"之间确实
+  有一格落差。本轮没堵。
+- **`automation_list` 报不出"应用未运行期间错过了几次"**：那要 `AutomationDowntime`，
+  它由宿主在起心跳之前捕获、挂在 `ToposHost` 上，工具那一侧够不着。
+- **`app/src/automation-view.ts` 是第三份镜像**（还指着已经搬走的路径）。它是投影不是
+  全量副本，合不合并是另一个判断，见 design §12.11。
+- **`AutomationField/Schedule/SaveReceipt/Section.tsx` 在 `affected-test-scope.mjs`
+  上仍未登记**，改它们仍会撞门禁。
 - **跨进程互斥**：单实例锁已经解决"两个 daemon"；剩下的是"两个数据根指向同一棵
   `users/` 子树"，罕见，如实记。
 - **命令行不会替用户起 daemon**，只会如实说。
