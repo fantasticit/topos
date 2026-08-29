@@ -39,6 +39,7 @@ import { commandCapabilityOf } from './command-capability.js';
 import { themesRoot } from '@topos/plugin-app-theme';
 import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
+import { drainAfterRun } from './run-queue.js';
 
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -471,20 +472,14 @@ function startPreparedAgent(
         run.dispose();
         sessionCtx.dispose();
         host.emitStatus(submit.sessionId, 'idle', failure);
-        const queued = host.sessions.dequeue(submit.sessionId);
-        if (queued !== undefined) {
-          /*
-           * 档位与档案取排队那一句自己带的，不得沿用上一轮的 submit。
-           * 用户在两句之间切换模型或权限时，队列里的值才是这句话自己的选择。
-           */
-          void host.submit(
-            submit.sessionId,
-            queued.text,
-            queued.sandboxMode,
-            queued.modelProfileId,
-            queued.preapproval,
-          );
-        }
+        /*
+         * **队里还压着话就交给泵**，不在这里自己 `dequeue` 了喂回 `submit`。
+         *
+         * 从前那条路会让用户的两句话调个个儿并就此停住（理由与实测形态写在
+         * `drainAfterRun` 上）。档位与档案仍取排队那一句自己带的——泵走的是整份
+         * `QueuedInput` 认领，将来给它加字段时也不会像位置参数那样静默漏掉。
+         */
+        drainAfterRun(host, submit.sessionId);
       }
     });
 }
