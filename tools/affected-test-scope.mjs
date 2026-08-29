@@ -106,6 +106,63 @@ const TARGETED_TESTS_BY_FILE = new Map([
     'packages/topos-app/src/AppShell.tsx',
     ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
   ],
+  /*
+   * 定时任务那一屏。**此前一条都没登记**，于是改这几个文件时本地钩子挑不出用例，
+   * 只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
+   */
+  [
+    'packages/topos-app/src/automation-view.ts',
+    [
+      'test/automation-view.test.ts',
+      'test/automation-pane.test.tsx',
+      'test/automation-missed-runs.test.tsx',
+      'test/automation-card-identity.test.tsx',
+      'test/automation-stale-load.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/automation-commands.ts',
+    [
+      'test/automation-edit.test.ts',
+      'test/automation-edit-wire.test.tsx',
+      'test/automation-missed-runs.test.tsx',
+      'test/automation-card-identity.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/AutomationPane.tsx',
+    [
+      'test/automation-pane.test.tsx',
+      'test/automation-missed-runs.test.tsx',
+      'test/automation-card-identity.test.tsx',
+    ],
+  ],
+  /*
+   * 从 `AutomationPane` 拆出来的那一块。**真正挑得出它的只有 `card-identity` 那一份**
+   * ——变异检验实测：把这个组件整个改成 `return null`，`automation-pane` 与
+   * `automation-missed-runs` 两份**照样全绿**，只有 `card-identity` 红了两条。
+   * 登记一组挑不出问题的用例，等于让这道门禁在这个文件上形同虚设。
+   */
+  [
+    'packages/topos-app/src/AutomationFacts.tsx',
+    ['test/automation-card-identity.test.tsx', 'test/automation-pane.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/AutomationEditor.tsx',
+    [
+      'test/automation-editor.test.tsx',
+      'test/automation-editor-assets.test.tsx',
+      'test/automation-menu-shape.test.tsx',
+      'test/automation-missed-runs.test.tsx',
+    ],
+  ],
+  /* 从 `AutomationEditor` 拆出来的那一块（`max-lines` 顶到了），同理。 */
+  [
+    'packages/topos-app/src/AutomationLifecycleNotice.tsx',
+    ['test/automation-missed-runs.test.tsx', 'test/automation-editor.test.tsx'],
+  ],
+  ['packages/topos-app/src/automation-pane.module.css', ['test/automation-pane.test.tsx']],
+  ['packages/topos-app/src/automation-editor.module.css', ['test/automation-editor.test.tsx']],
   ['packages/topos-app/src/mcp-center.module.css', ['test/mcp-settings.test.tsx']],
   ['packages/topos-app/src/mcp-commands.ts', ['test/mcp-commands.test.ts']],
   ['packages/topos-app/src/mcp-editor-validation.ts', ['test/mcp-editor-validation.test.ts']],
