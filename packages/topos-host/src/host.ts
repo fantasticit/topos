@@ -299,7 +299,27 @@ export class ToposHost {
     if (!this.sessions.rememberFrame(sessionId, frame.seq, frame, frame.runId)) {
       return;
     }
-    const envelope: AgentEnvelope = { type: 'frame', sessionId, frame };
+    this.deliverScoped(sessionId, { type: 'frame', sessionId, frame });
+  }
+
+  /**
+   * **这条会话此刻排着什么**，全量快照发给订着它的那些客户端。
+   *
+   * 走 {@link deliverScoped} 而不是 `broadcast`：队列项装的是用户原文（见 `types.ts`
+   * 那一档的说明）。
+   */
+  emitQueue(sessionId: string): void {
+    const items = this.sessions.queueOf(sessionId).map(({ id, text, at }) => ({ id, text, at }));
+    this.deliverScoped(sessionId, { type: 'queue', sessionId, items });
+  }
+
+  /**
+   * 只发给 **`attach` 过这条会话的**监听器。
+   *
+   * 与 `broadcast` 泾渭分明：那一条发给所有连着的客户端、不看订阅，只适合相位、
+   * 会话新增、客户端配置这类谁都该知道的事。带内容的一律走这里。
+   */
+  private deliverScoped(sessionId: string, envelope: AgentEnvelope): void {
     for (const listener of this.listeners) {
       if (this.attached.get(listener)?.has(sessionId) === true) {
         deliverEnvelope(listener, envelope);
@@ -342,6 +362,18 @@ export class ToposHost {
         sessionId,
         phase: session.phase,
         pending: this.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
+      });
+      /*
+       * **队列也补一条**，理由与上面那条 `pending` 一字不差：刚连上来的客户端手里
+       * 没有任何队列，而队列的变更是广播出去的——它没赶上的那些，只有这里补得回来。
+       *
+       * 队列为空时发的是**空表**而不是不发：客户端据「空表 / 缺席」的区别决定要不要
+       * 把本地那份清干净（同 `types.ts` 那一档）。
+       */
+      deliverEnvelope(listener, {
+        type: 'queue',
+        sessionId,
+        items: this.sessions.queueOf(sessionId).map(({ id, text, at }) => ({ id, text, at })),
       });
     }
   }
@@ -831,7 +863,15 @@ export class ToposHost {
     /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
     preapproval?: AutomationPreapproval,
   ): Promise<HostSession> {
-    return this.dispatchInput(sessionId, { text, sandboxMode, modelProfileId, preapproval }, false);
+    /*
+     * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，
+     * 不许重造）。这是全仓唯一构造 `QueuedInput` 的地方——automation 与控制面都走 `submit`。
+     */
+    return this.dispatchInput(
+      sessionId,
+      { id: randomUUID(), at: Date.now(), text, sandboxMode, modelProfileId, preapproval },
+      false,
+    );
   }
 
   /**

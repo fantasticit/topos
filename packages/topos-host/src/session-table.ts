@@ -169,6 +169,19 @@ export class SessionTable {
     this.require(sessionId).inputQueue.push(input);
   }
 
+  /**
+   * 这条会话此刻排着的那些话，**只读快照**。
+   *
+   * 不认识的会话返回空表、不抛：会话列表里带着盘上的历史会话，客户端会对每一条
+   * `attach`，而它们本来就没有内存队列（与 `framesAfter` 同一条理由）。
+   *
+   * 调用方**不得改它**——改序与删除一律走本表自己的方法，否则「派发中」那半个保证
+   * （出队与置位在同一次同步调用里完成）会被从旁边绕过去。
+   */
+  queueOf(sessionId: string): readonly QueuedInput[] {
+    return this.sessions.get(sessionId)?.inputQueue ?? [];
+  }
+
   /*
    * **这里从前有一个 `dequeue`。它没了。**
    *

@@ -40,6 +40,14 @@ export interface RunQueueHost {
   >;
   emitStatus(sessionId: string, phase: SessionPhase, reason?: string): void;
   /**
+   * 队列变了，把全量快照发给订着这条会话的客户端。
+   *
+   * **每一处动了队列的地方都要叫它一次**，包括看起来没人关心的那些（放行失败回填
+   * 队首、用户按停止清空）：界面那一份是照快照整体替换的，漏一次它就停在旧样子，
+   * 而没有任何一处会报错——这与 `emitStatus` 漏播的形态一模一样。
+   */
+  emitQueue(sessionId: string): void;
+  /**
    * 放行队里那一句。**不是 `submit`**：那一条会再判一次"该不该排队"，而这一句正是
    * 从队列里认领出来的——它自己就是那个 backlog，于是判据必然答"该排"，这条会话
    * 一句话都跑不动。理由与实现见 `ToposHost.resumeQueued`。
@@ -102,6 +110,7 @@ export function enqueueIfBusy(
     return false;
   }
   host.sessions.enqueue(sessionId, input);
+  host.emitQueue(sessionId);
   // 正跑着的那条相位不动；其余的落 `queued`，**已经是了就不重复播一遍**。
   if (!running && phase !== 'queued') {
     host.emitStatus(sessionId, 'queued');
@@ -124,6 +133,8 @@ export function requeueIfFull(host: RunQueueHost, sessionId: string, input: Queu
     return false;
   }
   host.sessions.requeueFront(sessionId, input);
+  // **最容易漏的一处**：项从队列里消失过一瞬又回来了，界面那份得跟着回去。
+  host.emitQueue(sessionId);
   return true;
 }
 
@@ -179,6 +190,8 @@ export function pumpQueuedSessions(host: RunQueueHost): void {
       host.emitStatus(session.sessionId, 'idle');
       continue;
     }
+    // 认领即出队：界面上那一项该消失了（它随后会以用户气泡的形式出现在对话流里）。
+    host.emitQueue(session.sessionId);
     dispatchClaimed(host, session.sessionId, claim.input);
     return;
   }
@@ -227,6 +240,7 @@ export function cancelQueuedInput(host: RunQueueHost, sessionId: string): boolea
   if (!cleared) {
     return false;
   }
+  host.emitQueue(sessionId);
   if (host.sessions.get(sessionId)?.phase === 'queued') {
     host.emitStatus(sessionId, 'idle');
   }
