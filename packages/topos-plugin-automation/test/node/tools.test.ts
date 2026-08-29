@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   AUTOMATION_LIFECYCLE_SCOPE,
+  AUTOMATION_TRIGGER_KINDS,
   DEFAULT_AUTOMATION_GRACE_SECONDS,
   MAX_AUTOMATION_GRACE_SECONDS,
   automationRunsDirSegments,
@@ -223,7 +224,16 @@ describe('定时任务的四件工具', () => {
       ]);
     });
 
-    it('真写了一条 cron 表达式：当场失败，盘上一条任务都没有', async () => {
+    /**
+     * **断言不止"失败了"，还要断"失败时说得出该改成什么"。**
+     *
+     * 变异检验实测：把闭集那道判断整个拿掉，这条仍然绿——因为一个 `kind: 'cron'`
+     * 的对象会一路掉到 `once` 那一支，然后因为没有 `date` 而失败。**同样是 `ok:
+     * false`，但模型读到的是「执行日期必须是一段非空文本」**，它会去补一个日期，
+     * 而不是换一种触发形态。于是判据挪到有区分力的这一层：那条错必须把三种形态
+     * 摆出来。
+     */
+    it('真写了一条 cron 表达式：当场失败、盘上一条都没有，且错误里摆出那三种形态', async () => {
       const fx = await fixture();
 
       const result = await fx.call('automation_create', {
@@ -231,11 +241,12 @@ describe('定时任务的四件工具', () => {
         trigger: { kind: 'cron', expression: '0 9 * * *' },
       });
 
-      expect({ ok: result.ok, code: result.code, tasks: await fx.store.listTasks() }).toEqual({
-        ok: false,
-        code: 'invalid-input',
-        tasks: [],
-      });
+      expect({
+        ok: result.ok,
+        code: result.code,
+        unnamed: AUTOMATION_TRIGGER_KINDS.filter((kind) => !result.output.includes(kind)),
+        tasks: await fx.store.listTasks(),
+      }).toEqual({ ok: false, code: 'invalid-input', unnamed: [], tasks: [] });
     });
   });
 
