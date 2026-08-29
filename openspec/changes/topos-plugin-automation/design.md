@@ -7,13 +7,13 @@
 
 **判据是「两个组合根需不需要同一份真相」。**
 
-| 谁                                     | 两个组合根都要吗           | 去哪              |
-| -------------------------------------- | -------------------------- | ----------------- |
-| `types` / `schedule` / `task-doc`      | 要（CLI 校验，host 执行）  | 插件包 `.`        |
-| `store` / `loop`                       | store 要；loop 只有 host 要 | 插件包 `./node`（见下） |
-| `health/{record,verdict,probe}`        | 要（host 装探针，CLI 要答"跑没跑"） | **`@topos/core`** |
-| `dispatch` / `outcome`                 | 只有 host 要               | 留 host           |
-| `automation-rpc` / `wiring` 的装配部分 | 只有 host 要               | 留 host           |
+| 谁                                     | 两个组合根都要吗                    | 去哪                    |
+| -------------------------------------- | ----------------------------------- | ----------------------- |
+| `types` / `schedule` / `task-doc`      | 要（CLI 校验，host 执行）           | 插件包 `.`              |
+| `store` / `loop`                       | store 要；loop 只有 host 要         | 插件包 `./node`（见下） |
+| `health/{record,verdict,probe}`        | 要（host 装探针，CLI 要答"跑没跑"） | **`@topos/core`**       |
+| `dispatch` / `outcome`                 | 只有 host 要                        | 留 host                 |
+| `automation-rpc` / `wiring` 的装配部分 | 只有 host 要                        | 留 host                 |
 
 `loop.ts` 只有 host 要，但它跟着 `store` 进插件包：它是**任务定义的消费者**，与
 `schedule.ts` 的判定语义焊在一起（`evaluateSchedule` 的 `due` / `missed` 三档都是
@@ -41,10 +41,24 @@ import 三样（`AgentEnvelope` 类型 + 两个 automation 类型），订阅那
 > 两份声明迟早会漂开，而漂开的那一刻不会有任何编译错误提醒。
 
 所以搬家**必然要回答这条裁决**。上移 core 是唯一同时满足两边的解：「这一段带着一个
-专家还是一个团队」是运行时词汇不是宿主业务，core 已经有 `expert/types.ts`。
+专家还是一个团队」是运行时词汇不是宿主业务。
+
+**落点是 `packages/topos-core/src/protocol/summon.ts`**，不是 `expert/types.ts`。
+理由是 app 那一侧：它的说明符白名单只有四项（`@topos/core/protocol` /
+`@topos/core/observability` / `@topos/core/plugin-commands` / `@topos/doctor`），
+**不含 `@topos/core` 裸包名**，且那条用例的注释逐字写着「**不许把 `@topos/core/plugin`
+或根入口加进来**」。放进 protocol，app 引得动且**一道白名单都不用改**；放别处则要么
+动白名单、要么 app 那份副本换不掉。
+
+`SummonRef` 也够格进 protocol：它是一个 `interface` 加一个 `as const` 闭集，零运行时
+依赖，符合那个入口"只有类型与纯函数"的自我约束。
 
 **附带收益**：`app/src/summon-catalog.ts:29-35` 今天已经是**第三份**手写副本，那条
 "两份声明迟早漂开"的裁决今天就已经半破。上移之后三处一起收敛，它第一次真正兑现。
+
+**改动面比看上去小得多**：全仓 27 个文件引用 `SummonRef`，但两侧各有一个中转站
+——host 的 `session-team.ts`、app 的 `summon-catalog.ts`。只改这两处，其余 25 个文件
+一个字节不动。
 
 ### `HostError` 照 memory 的先例
 
@@ -64,10 +78,20 @@ error.code : '非宿主错误：…'` 的分岔会失效，跟着搬时断言要
 
 ### 护栏（这一条是机检，不是约定）
 
-**`.` 入口对 `@topos/core` 只许 `import type`，且本目录禁 `node:` import。**
+**三条，在新包的 `.eslintrc` 里落成 `no-restricted-imports`：**
 
-在新包的 `.eslintrc` 里落成 `no-restricted-imports`，十行的事。**别推到下一轮**
-——它是防这个切法日后无声退化的唯一东西。
+1. 引 `@topos/core` **根入口**时只许 `import type`。`types.ts` 要的 `DocKey` 是
+   `export type DocKey = string`（`store/types.ts:144`），类型擦除后零残留。
+2. 需要**值**时只许引 `@topos/core/protocol`。`task-doc.ts` 要的 `SUMMON_KINDS` 是
+   `as const` 数组、是个值，`import type` 引不了它；而 protocol 入口自陈「零运行时
+   依赖……只有类型与纯函数，不 import 任何 `node:` 内置，浏览器可以直接引入」，
+   且**已有 ESLint 与静态扫描双重强制**守着。
+3. 本目录禁 `node:` import。
+
+**别推到下一轮**——它是防这个切法日后无声退化的唯一东西。
+
+> 本节初稿只写了第 1 条，而那一条会把 `task-doc.ts` 挡死：`SUMMON_KINDS` 是值不是
+> 类型。护栏比它要挡的东西还窄，就是一条挡不住也放不过的规矩。
 
 ### 第一版错在哪
 
@@ -161,20 +185,20 @@ app 那侧有**两份**镜像，不是一份：
 **这张表是本轮"新增行为"的主体，不能留白**——tasks 里"上下界与 `task-doc.ts` 是
 同一组数"那条验收，没有这张表无从验起。
 
-| 字段              | 给模型 | 缺省 / 约束                                              |
-| ----------------- | ------ | -------------------------------------------------------- |
-| `name`            | ✅ 必填 | —                                                        |
-| `prompt`          | ✅ 必填 | 提示词节教它怎么写（§5.3）                                |
-| `trigger`         | ✅ 必填 | 三选一变体，**cron 写不进来**（§5.2）                     |
-| `workspaceId`     | ✅ **必填** | 见 §5.4——可选会让模型建出"存得进、跑必炸"的任务       |
-| `timeZone`        | ⭕ 可选 | 缺省补本进程系统时区                                      |
-| `approvedMode`    | ⭕ 可选 | **缺省 `read-only`**；`danger-full-access` 解析层就拒     |
-| `enabled`         | ⭕ 可选 | 缺省 `false`（fail-closed，`types.ts` 既有规矩）           |
-| `graceSeconds`    | ⭕ 可选 | 缺省 `DEFAULT_AUTOMATION_GRACE_SECONDS`，上界同 `task-doc` |
-| `summon`          | ⭕ 可选 | 缺省不召唤；值域 = `SUMMON_KINDS`                         |
-| `modelProfileId`  | ⭕ 可选 | 缺省用装配的默认档案                                      |
-| `effectiveRange`  | ⭕ 可选 | 缺省无限期                                                |
-| `taskId`          | ✅ 必填 | 模型给可读标识；**重名即失败，不静默覆盖**                |
+| 字段             | 给模型      | 缺省 / 约束                                                |
+| ---------------- | ----------- | ---------------------------------------------------------- |
+| `name`           | ✅ 必填     | —                                                          |
+| `prompt`         | ✅ 必填     | 提示词节教它怎么写（§5.3）                                 |
+| `trigger`        | ✅ 必填     | 三选一变体，**cron 写不进来**（§5.2）                      |
+| `workspaceId`    | ✅ **必填** | 见 §5.4——可选会让模型建出"存得进、跑必炸"的任务            |
+| `timeZone`       | ⭕ 可选     | 缺省补本进程系统时区                                       |
+| `approvedMode`   | ⭕ 可选     | **缺省 `read-only`**；`danger-full-access` 解析层就拒      |
+| `enabled`        | ⭕ 可选     | 缺省 `false`（fail-closed，`types.ts` 既有规矩）           |
+| `graceSeconds`   | ⭕ 可选     | 缺省 `DEFAULT_AUTOMATION_GRACE_SECONDS`，上界同 `task-doc` |
+| `summon`         | ⭕ 可选     | 缺省不召唤；值域 = `SUMMON_KINDS`                          |
+| `modelProfileId` | ⭕ 可选     | 缺省用装配的默认档案                                       |
+| `effectiveRange` | ⭕ 可选     | 缺省无限期                                                 |
+| `taskId`         | ✅ 必填     | 模型给可读标识；**重名即失败，不静默覆盖**                 |
 
 `summon` 与 `modelProfileId` 必须给模型：不给的话模型建的任务能力弱于表单
 （召唤不了专家团），且 `automation_update` 改不到那两格。
@@ -231,16 +255,16 @@ schema 里直接摆 `calendar` / `interval` / `once` 三个变体，让模型**�
 
 ## 六、两个组合根的装配
 
-|                             | host        | cli               |
-| --------------------------- | ----------- | ----------------- |
-| 工具 + 提示词节             | ✅          | ✅                |
-| `store`                     | ✅          | ✅（建/改/查要它）|
-| **起** `startScheduleLoop`  | ✅ 仅此     | ❌                |
-| 健康探针                    | ✅          | ✅（§4）          |
-| `dispatch` / `outcome` 实现 | ✅          | ❌                |
-| `automation.*` RPC          | ✅          | ❌                |
-| 图形界面                    | ✅          | ❌                |
-| `topos automation` 子命令   | ❌          | ✅                |
+|                             | host    | cli                |
+| --------------------------- | ------- | ------------------ |
+| 工具 + 提示词节             | ✅      | ✅                 |
+| `store`                     | ✅      | ✅（建/改/查要它） |
+| **起** `startScheduleLoop`  | ✅ 仅此 | ❌                 |
+| 健康探针                    | ✅      | ✅（§4）           |
+| `dispatch` / `outcome` 实现 | ✅      | ❌                 |
+| `automation.*` RPC          | ✅      | ❌                 |
+| 图形界面                    | ✅      | ❌                 |
+| `topos automation` 子命令   | ❌      | ✅                 |
 
 ### 6.1 约束键在「持有单实例锁」，不是「只在 host 装」
 
@@ -289,7 +313,7 @@ Object.freeze({
 
 ```ts
 if (block.pinned !== undefined) {
-  return true;   // 用户偏好 disabled 集合根本不看
+  return true; // 用户偏好 disabled 集合根本不看
 }
 ```
 
@@ -440,20 +464,21 @@ team-admin 64 / subagent 66 / team 68），70 context，90 语言。定时任务
 
 `test/automation/` 八份：
 
-| 文件                     | 测什么                    | 去哪                       |
-| ------------------------ | ------------------------- | -------------------------- |
-| `schedule.test.ts`       | 纯 `schedule.ts`          | 跟着走，**真的一字不改**   |
-| `store.test.ts`          | store + schedule + types  | 跟着走，但 `isHostError` 那两处要改成 `AutomationError`（§2） |
-| `loop.test.ts`           | `loop.ts` 的语义          | **跨两边，见下**           |
-| `dispatch.test.ts`       | `dispatch.ts`             | 留 host                    |
-| `outcome.test.ts`        | `outcome.ts`              | 留 host                    |
-| `loop-wire.test.ts`      | `startDaemon()` 真起了循环 | 留 host                    |
-| `rpc.test.ts`            | `automation-rpc.ts`       | 留 host                    |
-| `preapproval-wire.test.ts` | 真产线路径              | 留 host                    |
+| 文件                       | 测什么                     | 去哪                                                          |
+| -------------------------- | -------------------------- | ------------------------------------------------------------- |
+| `schedule.test.ts`         | 纯 `schedule.ts`           | 跟着走，**真的一字不改**                                      |
+| `store.test.ts`            | store + schedule + types   | 跟着走，但 `isHostError` 那两处要改成 `AutomationError`（§2） |
+| `loop.test.ts`             | `loop.ts` 的语义           | **跨两边，见下**                                              |
+| `dispatch.test.ts`         | `dispatch.ts`              | 留 host                                                       |
+| `outcome.test.ts`          | `outcome.ts`               | 留 host                                                       |
+| `loop-wire.test.ts`        | `startDaemon()` 真起了循环 | 留 host                                                       |
+| `rpc.test.ts`              | `automation-rpc.ts`        | 留 host                                                       |
+| `preapproval-wire.test.ts` | 真产线路径                 | 留 host                                                       |
 
 **`loop.test.ts` 是会出事的地方**：它测搬走的 `loop.ts`，但驱动方式是真 `ToposHost`
-+ host 的 `withHost` fixture + 20 多处 `await withHost(...)`，且文件头自陈为什么必须
-用真 store（"幂等那条规矩的实现在 `claimRun` 里，假件会把它一起假掉"）。
+
+- host 的 `withHost` fixture + 20 多处 `await withHost(...)`，且文件头自陈为什么必须
+  用真 store（"幂等那条规矩的实现在 `claimRun` 里，假件会把它一起假掉"）。
 
 **裁：拆成两份。** 语义那一半（用注入的 store 与 timer 接缝）进插件包；wire 那一半
 （真宿主、真产线）留 host。理由：不拆的话二选一都得付出真代价——搬走要插件用例
