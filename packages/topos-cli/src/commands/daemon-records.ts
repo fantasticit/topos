@@ -5,7 +5,8 @@
  *
  * 一台机器上只有一个后台服务，就是 `@topos/host` 那个（`bin/topos-host.mjs` →
  * `startDaemon()`）。它起来时写 `<home>/daemon.json`（连哪儿、谁写的），每隔一拍写
- * `<home>/daemon-health.json`（还转不转得动），正常收场时把两份都带走。
+ * `<home>/daemon-health.json`（还转不转得动）。正常收场带走前一份，后一份留下一条
+ * `lifecycle: 'closed'` 的终局记录（见 {@link readLastHeartbeatAt}）。
  * `topos daemon status / stop` 是**它的客户端**，这两份记录是它们唯一的信息来源。
  *
  * ## 为什么不引 `@topos/host` 来复用它的读法
@@ -110,7 +111,14 @@ export async function readDaemonProcess(
  * 心跳"这个事实就在 mtime 上，一个字段名都不必知道——而字段名一旦抄过来，本包就
  * 跟着那份格式一起漂移，且漂移的那天没有一处会报错。
  *
- * 文件不在就是 `null`：**正常收场会把它删掉**，所以"不在"的意思是"它没在跑"。
+ * 文件不在就是 `null`。**从前"不在"等于"它没在跑"，现在不是了**：正常收场不再删
+ * 那份文件，而是留下一份 `lifecycle: 'closed'` 的终局记录（`health/heartbeat.ts`），
+ * 于是"不在"只剩"第一次运行"与"数据根被清过"两种。
+ *
+ * **这一行的语义因此更准了，而它一个字都不用改**：mtime 仍然是"最近一次写"，只不过
+ * 正常收场之后那一次写就是收场本身。`status` 从此在关掉应用之后答得出"最近一次心跳"
+ * 而不是"未知"——**是否在运行那一行不受影响**，它来自 `daemon.json` 与进程探测，
+ * 与本函数无关。
  */
 export async function readLastHeartbeatAt(paths: DaemonRecordPaths): Promise<number | null> {
   try {

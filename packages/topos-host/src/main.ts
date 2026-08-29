@@ -521,10 +521,11 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * 且**沿途不会有任何一处报错**。`captureAutomationDowntime` 在被调的这一刻就把
    * 读数冻住，正是为了这个。
    *
-   * **今天它只答得出非正常退出那一路。** 正常收场会把心跳文件删掉
-   * （`health/heartbeat.ts` 的 `stop()`，`verdict.ts` 靠"文件在不在"区分 `absent`
-   * 与 `exited`），而本轮改动恰恰把正常收场变成了关窗的默认路径。那一半要让
-   * `beatEpochMs` 在收场后活下来才补得上，记在 change 的「已知口子」里。
+   * **正常退出与异常退出这两路它都答得出。** 从前答不出前者：正常收场会把心跳文件
+   * 删掉，而本轮恰恰把正常收场变成了关窗的默认路径——用户每关一次应用，起点就没了。
+   * 现在 `stop()` 留下一份 `lifecycle: 'closed'` 的终局记录，`beatEpochMs` 就是收场
+   * 那一刻（`health/record.ts`），比最后一拍更近；`absent` 与 `exited` 改由那一格
+   * 区分，不再靠"文件在不在"推断。
    */
   unwind.push(provideAutomationDowntime(host, captureAutomationDowntime(target.home)));
   /*
