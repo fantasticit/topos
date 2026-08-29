@@ -231,14 +231,33 @@ properties`），所以是两条规则并列
 
 ## 8. 命令行
 
-- [ ] 8.1 `runtime-plugin-wiring.ts` 加一支（工具 + 提示词 + store + 探针）
-- [ ] 8.2 **`startScheduleLoop` 入口要一个单实例锁句柄**——把约束从"约定"改成"破不了"
-      （design §6.1）
-- [ ] 8.3 用例：不持锁的进程起不了循环
-- [ ] 8.4 `commands/automation.ts`：`list` / `show` / `rm` / `enable` / `disable`
-- [ ] 8.5 `args.ts` 动作闭集 + `EXIT_CODES` + `remedyText` 三段式
-- [ ] 8.6 `list` 显示调度器状态（真判定）
-- [ ] 8.7 `--help` 写明**没有 `add`**
+- [x] 8.1 `runtime-plugin-wiring.ts` 加一支（工具 + 提示词 + store + 探针）。
+      **标志不是"改成 `true`"，是从工具贡献推导出来的**（`automationWiringOf` 一处产出
+      `{ tools, promptFlag: tools.length > 0 }`）：同一个表达式写两遍是同义，但不是
+      不可分岔——下一个人给工具那一侧加条件时，标志那一行不会有任何一处提醒他。
+      探针走 `automation-scheduler.ts`（`readDaemonHealth` → `automationSchedulerStatusOf`），
+      **递的是每次现问的闭包**，因此本文件"不读盘"那条纪律没有破。
+      **落地时发现一个 design 没预料到的坑，见「已知口子」倒数第二条**
+- [x] 8.2 **`startScheduleLoop` 入口要一个单实例锁句柄**——把约束从"约定"改成"破不了"
+      （design §6.1）。落成 `ScheduleLoopOptions.lock`（必填）+ 入口那一行
+      `assertHolding`：类型那层挡"把抢不到的结果递进来"（`ok: true` 是字面量），
+      运行期那层挡 `as` 出来的赝品（还要 `release` 是个函数）。
+      **`@topos/host` 那一侧的调用点还没接**——见下面「已知口子」最后一条
+- [x] 8.3 用例：不持锁的进程起不了循环（`test/node/loop.test.ts` 末尾四条：
+      一把都没有 / 递抢不到的那个结果 / 只有一句"我有锁"的赝品 / 持锁的照常起得来）
+- [x] 8.4 `commands/automation.ts`：`list` / `show` / `rm` / `enable` / `disable`。
+      渲染切在 `automation-format.ts`（照 `artifact.ts` / `artifact-format.ts` 的先例）。
+      **不复用工具回执那份 `taskLinesOf`**：那份自陈"给模型转述用，不是给界面渲染用"，
+      里面有"请把上面这一句原样转告用户"这类只对模型成立的话，而且没从插件包转出来
+- [x] 8.5 `args.ts` 动作闭集（`AUTOMATION_ACTIONS`）+ `EXIT_CODES` + `remedyText` 三段式。
+      `add` / `new` / `create` **单独回答**，不并进"认不出这个动作"那一档——那句话字面
+      没错，但用户读完仍然不知道下一步，而这正是他最可能敲的那一个
+- [x] 8.6 `list` 显示调度器状态（真判定，走 §0B 那份）。用例咬的是"与
+      `automationSchedulerStatusFor` 现算出来的一致"，且**在跑与没跑不是同一句**——
+      后者防的是"接一个恒定值上去"这种改法
+- [x] 8.7 `--help` 写明**没有 `add`**，并给出真的执行得了的替代
+      （`topos run "每天九点…"`）。那句指路只有一份（`AUTOMATION_CREATE_HINT`），
+      `--help` 与那条参数错读同一个常量
 
 ## 9. 桌面界面
 
@@ -310,6 +329,24 @@ properties`），所以是两条规则并列
   在「定时任务」里删得掉——但"本次运行只读"与"它建出来的那次运行可以写"之间确实有一
   格落差。要堵的话落点是工具层加一道 `guardWriteMode`，代价是只读会话里连建一条只读
   任务都不行；本轮没堵，如实记。
+- **`createAutomationStore` 拿任务标识那把尺子量 `userId`，而用户名是收中文的**
+  （§8.1 落地时发现，design 没预料到，**且它不是本轮引入的**）。那个式子
+  （`isSafeAutomationId`，`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`）的注释说自己是"文件名与
+  事件流 id 的交集"，而 `userId` 只当**路径段**用（`automationTaskKey` 与运行记录的
+  目录），从来不当流 id——拿流 id 那把尺子去量它本来就过严。撞上时那一声抛发生在
+  **装配期**：命令行这边它把 `topos run` 整个打死（`init.test.ts` 那条端到端用例就是
+  这么红的），而错误说的是"定时任务「小明」保存失败"，指向一个用户根本没建过的任务；
+  **桌面宿主那一路更重**——`main.ts` 起后台服务时就造这份 store，抛出去等于这类用户
+  一个后台服务都起不来。本轮在命令行这一侧**只止血**：存不下就整块不装（工具与提示词
+  一起缺席，`automationWiringOf`），`topos automation` 给一条指向 `topos init` 的三段式。
+  真正的修法在插件那一侧（`store.ts` 给 `userId` 换一把只管路径段安全的尺子），
+  本轮不在授权范围内，未做。
+- **`startScheduleLoop` 的锁句柄在 `@topos/host` 那一侧还没接上**：`main.ts:609` 那次
+  调用要补一个 `lock,`（`lock` 已经在 `wireDaemon` 的解构里，就在同一个函数体内），
+  host 的 `test/automation/loop.test.ts` 与 `preapproval-wire.test.ts` 两处
+  `startScheduleLoop({…})` 也各要一个持锁句柄。**在补上之前 `@topos/host` 的
+  typecheck / build 是红的**（唯一一条：`Property 'lock' is missing`），
+  `@topos/cli` 与 `@topos/plugin-automation` 两个包本身全绿。
 - **`automation_list` 不报"应用未运行期间错过了几次"**：那要 `AutomationDowntime`
   读数，而它是宿主在起心跳之前捕获、挂在 `ToposHost` 上的（`provideAutomationDowntime`），
   工具那一侧够不着。界面上那一格照旧由 `automation.*` RPC 给。

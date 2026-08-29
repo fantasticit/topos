@@ -10,6 +10,7 @@ import { CLI_VERSION } from '../version.js';
 
 import type { ParsedCommand } from './args.js';
 import { artifactCommand, libraryCommand } from './artifact.js';
+import { automationCommand } from './automation.js';
 import { expertCommand, workflowCommand } from './asset.js';
 import { createInProcessConnector } from './connect.js';
 import { daemonCommand } from './daemon.js';
@@ -72,6 +73,17 @@ export const USAGE = `topos ${CLI_VERSION}
   topos daemon status           在跑吗、进程号、端口、最近一次心跳。
   topos daemon stop             停这一次，**不动**开机自启注册
   topos daemon uninstall        停掉**且**撤销开机自启注册
+  topos automation list         列出本用户的定时任务：执行时间、下一次执行、是否已启用，
+                                外加后台服务此刻的运行情况——**没有它，"下一次执行
+                                09:00"就是一句假话**
+  topos automation show <标识>  某一条的全部信息，含它到点要执行的指令与最近几次执行
+  topos automation rm <标识>    删除一条（不可恢复；只是想暂停请用 disable）
+  topos automation enable|disable <标识>
+                                启用 / 停用一条。停用的任务一次都不会执行
+                                **没有 automation add**：新建一条要填执行时间、时区、
+                                执行权限、工作区与指令，那是一张表单而不是几个参数。
+                                请在会话中直接向模型提出，例如：
+                                topos run "每天九点把昨天的进展汇总发给我"
   topos ws list|use <id>|new <id>
   topos artifact list           列出本工作区的产物（交付物，不是工作区里的所有文件）
     --run <id>                  只看某次运行产出的
@@ -300,6 +312,29 @@ function dispatchDaemon(command: ParsedCommand, deps: DispatchDeps): Promise<num
   });
 }
 
+/**
+ * 定时任务那一组。**又切一刀**，理由与上面两个函数一字不差：`dispatchStandalone`
+ * 的圈复杂度贴着上限。
+ *
+ * **两个出入口与主目录由本层统一给**（与 `daemon` 那一支同一条）：各命令各取一份的
+ * 下场是「`topos automation list` 看的是另一棵数据根」，而它会诚实地说"当前没有
+ * 定时任务"——一句没有任何一处说得出为什么的假话。
+ */
+function dispatchAutomation(
+  command: ParsedCommand,
+  deps: DispatchDeps,
+): Promise<number> | undefined {
+  if (command.kind !== 'automation') {
+    return undefined;
+  }
+  return automationCommand(command.action === 'list' ? { action: 'list' } : command, {
+    io: deps.io,
+    env: deps.env,
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+  });
+}
+
 function dispatchMcp(command: ParsedCommand, deps: DispatchDeps): Promise<number> | undefined {
   if (command.kind !== 'mcp') {
     return undefined;
@@ -326,6 +361,10 @@ export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Prom
   const daemon = dispatchDaemon(command, deps);
   if (daemon !== undefined) {
     return daemon;
+  }
+  const automation = dispatchAutomation(command, deps);
+  if (automation !== undefined) {
+    return automation;
   }
   const mcp = dispatchMcp(command, deps);
   if (mcp !== undefined) {

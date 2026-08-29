@@ -25,6 +25,20 @@ import { parseMcpArgs, type McpArgs } from './mcp-args.js';
 export const DAEMON_ACTIONS = ['start', 'status', 'stop', 'uninstall'] as const;
 export type DaemonAction = (typeof DAEMON_ACTIONS)[number];
 
+/**
+ * 定时任务的五个动作。**闭集同样住在解析层**，理由与 `DAEMON_ACTIONS` 一字不差。
+ *
+ * **没有 `add`，那是一条裁决不是遗漏**（`proposal.md` 的「明确不做」）：建一条任务要
+ * 填触发形态、时区、执行权限、工作区与提示词——那是一张表单，塞进命令行参数会变成
+ * 十几个 flag，而那正是 `automation_create` 那四件工具存在的理由。命令行上要新建，
+ * 就跟模型说一句话。这条裁决在两处兑现：这张表里没有它，以及 `parseAutomation` 对
+ * 真敲了 `add` 的人**点名回答该怎么建**。
+ */
+export const AUTOMATION_ACTIONS = ['list', 'show', 'rm', 'enable', 'disable'] as const;
+export type AutomationAction = (typeof AUTOMATION_ACTIONS)[number];
+/** 要一个标识的那四个。`list` 是唯一不要的。 */
+export type AutomationTargetAction = Exclude<AutomationAction, 'list'>;
+
 export interface RunArgs {
   readonly kind: 'run';
   /** 直接给在命令行上的任务。与 `promptFile` 二选一。 */
@@ -98,6 +112,12 @@ export type ParsedCommand =
       readonly all: boolean;
     }
   | { readonly kind: 'daemon'; readonly action: DaemonAction }
+  | { readonly kind: 'automation'; readonly action: 'list' }
+  | {
+      readonly kind: 'automation';
+      readonly action: AutomationTargetAction;
+      readonly taskId: string;
+    }
   | { readonly kind: 'ws'; readonly action: 'list' }
   | { readonly kind: 'ws'; readonly action: 'use' | 'new'; readonly workspaceId: string }
   | McpArgs
@@ -266,6 +286,46 @@ function parseDaemon(argv: readonly string[]): ParsedCommand {
   return argv.length > 1
     ? usageError(`未知参数：${String(argv[1])}`)
     : { kind: 'daemon', action: action as DaemonAction };
+}
+
+/**
+ * 新建那条路的说明。**只有这一份**——`parseAutomation` 与 `USAGE` 读的是同一个常量。
+ *
+ * 两处各写一遍的下场很具体：`--help` 里说"跟模型说一句话"，而真敲了 `add` 的人收到
+ * 的是另一句措辞、甚至另一条命令，没有任何一处说得出哪一句才算数。
+ */
+export const AUTOMATION_CREATE_HINT =
+  '新建定时任务请在会话中直接向模型提出，例如：topos run "每天九点把昨天的进展汇总发给我"';
+
+/**
+ * `automation list | show|rm|enable|disable <标识>`。
+ *
+ * **`add` 单独回答**，不并进"认不出这个动作"那一档：那一句在字面上没错，但用户读完
+ * 仍然不知道下一步，而这条命令恰恰是他此刻最可能敲的那一个。
+ */
+function parseAutomation(argv: readonly string[]): ParsedCommand {
+  const action = argv[0];
+  if (action === 'add' || action === 'new' || action === 'create') {
+    return usageError(`automation 没有 ${action} 子命令。${AUTOMATION_CREATE_HINT}`);
+  }
+  if (action === undefined || !(AUTOMATION_ACTIONS as readonly string[]).includes(action)) {
+    return usageError(
+      `automation 只有 ${AUTOMATION_ACTIONS.join(' / ')} 五个子命令，收到：${action ?? '（空）'}`,
+    );
+  }
+  if (action === 'list') {
+    return argv.length > 1
+      ? usageError(`未知参数：${String(argv[1])}`)
+      : { kind: 'automation', action: 'list' };
+  }
+  const taskId = argv[1];
+  if (taskId === undefined || taskId.startsWith('-')) {
+    // 缺标识**不退化成"对全部执行"**：`rm` 那一路上，猜错的代价是把用户全部任务删光。
+    return usageError(`automation ${action} 需要一个定时任务标识`);
+  }
+  return argv.length > 2
+    ? usageError(`未知参数：${String(argv[2])}`)
+    : { kind: 'automation', action: action as AutomationTargetAction, taskId };
 }
 
 function parseWs(argv: readonly string[]): ParsedCommand {
@@ -505,6 +565,9 @@ function parseStructuredCommand(first: string, rest: readonly string[]): ParsedC
   }
   if (first === 'daemon') {
     return parseDaemon(rest);
+  }
+  if (first === 'automation') {
+    return parseAutomation(rest);
   }
   if (first === 'ws') {
     return parseWs(rest);

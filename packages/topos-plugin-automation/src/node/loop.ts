@@ -105,6 +105,17 @@
  *  - **问不出来（抛错）时按开着算**，并把那条错报出去。极性照
  *    `readDisabledCapabilities` 那条既有裁决——"读不出来即当作没关过"，那份偏好不是
  *    安全边界。反过来会让一次读盘失误安静地关掉一整块功能，而界面上仍写着"已启用"。
+ *
+ * ### 七、**起循环要出示单实例锁**（`design.md` §6.1）
+ *
+ * "只有一个进程跑这个循环"从前是一句**约定**——写在装配表上的一行"起循环：host 仅此"。
+ * 一个组合根少想一步就破，而本仓没有 CI 门禁，只有本地钩子拦得住。破了之后没有任何
+ * 一处会报错：`claimRun` 的"同一个窗口只认领得到一次"靠的是**进程内**串行队列
+ * （`store.ts` 文件头第二条），两个进程同时跑循环时同一个窗口被认领两次、任务跑两遍，
+ * 沿途一处都不响。
+ *
+ * 于是约束的键换成「**只有持有单实例锁的那个进程才起循环**」，落成 {@link
+ * ScheduleLoopOptions.lock} 这个必填参数：拿不出锁就起不了循环，破不了。
  */
 import {
   evaluateSchedule,
@@ -160,7 +171,44 @@ export type ScheduleDispatch = (task: AutomationTask, window: ScheduleWindow) =>
  */
 export type ScheduleTimerSeam = (fn: () => void, intervalMs: number) => () => void;
 
+/**
+ * **这个进程手里那把单实例锁。**
+ *
+ * ## 形状为什么只有这两格
+ *
+ * 锁的实现住在组合根那一侧（桌面宿主的 `single-instance.ts`：一个绑在回环上的端口，
+ * 由内核记账）。本包引不动它，也不该引——依赖方向是宿主依赖插件。于是这里只声明
+ * **出示得了什么**，让那边那份 `SingleInstanceHeld` 结构上正好对得上：
+ *
+ * - `ok: true`——**抢锁的结果是一个判别联合**，抢不到那一支的这一格是 `false`。
+ *   写成字面量 `true` 而不是 `boolean`，是为了让"把抢不到的那个结果直接递进来"
+ *   在编译期就不成立。
+ * - `release()`——**本模块一次都不调它**。它在这里是**真伪的判据**：一个随手拼出来
+ *   的 `{ ok: true }` 与一把真锁的差别就在于它还锁不还锁得掉，而这一格逼着调用方
+ *   递的是那个真句柄本身，不是一句"我有锁"的声明。
+ *
+ * ## 它挡得住什么、挡不住什么
+ *
+ * 挡得住的是**装配漏想一步**：一个组合根想起循环，就必须先把锁拿到手里，而拿锁那
+ * 一步本身是排他的。挡不住的是一个铁了心要绕过去的调用方（TypeScript 是结构类型，
+ * 任何人都造得出一个形状对得上的赝品）——那不是这道闸的目标。它要挡的是**无意的
+ * 破坏**，而那正是本仓唯一真正发生过的那种。
+ */
+export interface ScheduleLoopLock {
+  /** 锁**真的在手里**。抢不到时那个结果的这一格是 `false`，因此递不进来。 */
+  readonly ok: true;
+  /** 还锁。**本模块不调用它**，理由见上面第二条。 */
+  release(): Promise<void>;
+}
+
 export interface ScheduleLoopOptions {
+  /**
+   * **这个进程持有的单实例锁。必填。**（文件头第七条、`design.md` §6.1）
+   *
+   * 不是为了让循环去用它，是为了让**拿不出锁的进程起不了循环**。命令行那个组合根
+   * 因此接不上这个循环：它不取锁，也就出示不了句柄——而那正是要挡的那件事。
+   */
+  readonly lock: ScheduleLoopLock;
   readonly store: ScheduleLoopStore;
   /** 墙钟。**注入**，本模块一个字节的当前时间都不自己取。 */
   readonly now: () => number;
@@ -495,7 +543,33 @@ async function blockEnabled(
   }
 }
 
+/**
+ * 出示的那把锁真的在手里吗。**不在就当场抛，不是安静地不起**。
+ *
+ * 抛的是一条给装配者看的话（它的落点是后台服务的 stderr 与排障日志，读者不是用户）：
+ * 安静地返回一个不转的控制器，得到的是一台"定时任务一条都不跑，而界面上每一条都写着
+ * 下次运行时间"的机器——那正是这一整块能力最坏的失败方式。
+ *
+ * 判据是运行期的，不只是类型：类型那一层挡的是"把抢不到的结果递进来"，这一层挡的是
+ * `as` 出来的、以及从 JS 那一侧递进来的。两层都要。
+ */
+function assertHolding(lock: ScheduleLoopLock): void {
+  const held = lock as Partial<ScheduleLoopLock> | undefined;
+  if (held?.ok !== true || typeof held.release !== 'function') {
+    throw new Error(
+      '定时任务调度循环未启动：起循环要出示本进程持有的单实例锁，而这次没有拿到它。' +
+        '两个进程同时跑这个循环会让同一个触发窗口被认领两次、任务执行两遍，' +
+        '而沿途没有任何一处会报错。请在取到单实例锁之后再起循环。',
+    );
+  }
+}
+
 export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopController {
+  /*
+   * **排在一切之前**：抛在这一行之后的话，定时器已经排上了，一个"起失败了"的循环
+   * 仍然每拍都在跑。
+   */
+  assertHolding(options.lock);
   const schedule = options.schedule ?? defaultSchedule;
   /** 每条任务判到哪了。**内存里，一个进程一份**（文件头第五条）。 */
   const cursors = new Map<string, ScheduleCursor>();

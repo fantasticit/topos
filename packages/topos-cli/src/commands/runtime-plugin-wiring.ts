@@ -23,7 +23,8 @@ import {
   artifactToolExtension,
   type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
-import { AUTOMATION_PROMPT_FLAG } from '@topos/plugin-automation/node';
+import { isSafeAutomationId } from '@topos/plugin-automation';
+import { AUTOMATION_PROMPT_FLAG, automationToolExtension } from '@topos/plugin-automation/node';
 import {
   CONTEXT_CONFIG_KEY,
   CONTEXT_PROMPT_FLAG,
@@ -84,6 +85,7 @@ import {
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
+import { automationSchedulerProbeFor } from './automation-scheduler.js';
 import { ENV_KEYS, capabilityEnabled, contextWindowOf, type EnvTable } from './config.js';
 import type { ExpertSuite } from './expert-team.js';
 
@@ -98,6 +100,139 @@ import type { ExpertSuite } from './expert-team.js';
  * 同时一个谁也不用的目录被开成可写根。桌面宿主那边是同一个常量、同一个理由。
  */
 export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
+
+/**
+ * 定时任务这一块往这次运行里挂的两样：**工具贡献，与那一节提示词的标志**。
+ *
+ * ## 两样由一个函数产出，标志**从工具贡献推导**
+ *
+ * `runtime-plugin-wiring.ts` 纪律第 3 条要的是"标志条件与工具那一侧逐字同义"。同一个
+ * 表达式写两遍是**同义**，但不是**不可分岔**：下一个人给工具那一侧加一个条件，标志
+ * 那一行不会有任何一处提醒他。于是这里把关系倒过来——标志的值就是"这次到底贡献出了
+ * 工具没有"，两者由构造保证一致，不靠两处各写一遍恰好相同。
+ *
+ * §7 落地时这一格是**恒假**，那不是占位：那时命令行这一支还没有工具与存储，置真得到
+ * 的正是纪律第 3 条点名的组合——提示词整整一节在教模型用 `automation_create`，而工具
+ * 表里一件都没有，模型会照着说明去调一个不存在的工具。本轮把工具装上了，这一格才跟着
+ * 变真；**变真的原因是工具装上了，不是有人把 `false` 改成了 `true`**。
+ *
+ * ## 本宿主不给第二个开关，但有一格**存不存得下**的前提
+ *
+ * 与知识库 / 记忆 / 交付面 / 技能同一条（见下面 `wiki` 那一段）：桌面端在「插件」页上
+ * 关得掉这一块，而命令行没有任何界面碰得到它。再加一个只能靠环境变量拨的开关，得到的
+ * 是一台机器上两个都能让这四件工具消失的地方，而这边没有一处说得出这次是哪一个在起
+ * 作用。**于是这里没有开关**。
+ *
+ * 唯一的前提是**这个用户标识存得下定时任务**。`createAutomationStore` 拿
+ * `isSafeAutomationId` 校验 `userId`（那个式子是"文件名与事件流 id 的交集"，
+ * 只收 ASCII 字母数字与 `. _ -`），而 `topos init` 的用户名一格是收中文的——它自己
+ * 那条用例填的就是「小明」。两者对不上的后果**不是这一块不可用，是整次运行起不来**：
+ * 工具贡献在装配期求值，那一声抛把 `topos run` 整个打死，而错误里说的是"定时任务
+ * 「小明」保存失败"，指向一个用户根本没建过的任务。
+ *
+ * 这一格因此是**降级而不是崩**：存不下就整块不装（工具没有、那一节也不渲染，两者
+ * 由下面那行推导保证同进同出），其余照跑。**这只是止血**——真正的修法在插件那一侧：
+ * `userId` 是路径段，不是事件流 id，拿流 id 那把尺子去量它本来就过严。如实记在
+ * `openspec/changes/topos-plugin-automation/tasks.md` 的「已知口子」里，**并且桌面
+ * 宿主那一路更严重**（`main.ts` 起后台服务时就造这份 store，抛出去等于这类用户
+ * 一个后台服务都起不来）。
+ *
+ * ## 探针递的是一个每次现问的闭包
+ *
+ * 理由与桌面宿主那一侧一字不差（`run-wiring.ts`）：后台服务可能在会话开着的过程中
+ * 起来或退出，而工具贡献在装配那一刻求值。当场取一份读数的话，一个中途启动了后台
+ * 服务的用户会一直读到"未在运行"。**这里因此没有任何读盘发生**，与本文件"只做拼装"
+ * 那条一致——闭包在工具被调用时才去读那份心跳。
+ */
+function automationWiringOf(workspace: WorkspaceContext): {
+  readonly tools: readonly ToolExtension[];
+  readonly promptFlag: boolean;
+} {
+  const tools: readonly ToolExtension[] = isSafeAutomationId(workspace.userId)
+    ? [automationToolExtension({ scheduler: automationSchedulerProbeFor(workspace.process.home) })]
+    : [];
+  return { tools, promptFlag: tools.length > 0 };
+}
+
+interface PromptFlagInput {
+  /** 这个进程装起来的内核插件各自的标志。**排在最前面**，理由见下面。 */
+  readonly pluginPromptFlags: Readonly<Record<string, boolean>>;
+  /** 这次装配的配置口袋。半数标志问的就是"里面有没有这一块的键"。 */
+  readonly extensions: Readonly<Record<string, unknown>>;
+  readonly work: boolean;
+  readonly workflow: boolean;
+  /** 定时任务那一节。**由工具贡献推导出来**（`automationWiringOf`），不是一个开关。 */
+  readonly automation: boolean;
+}
+
+/**
+ * 这一轮系统提示词的**全部标志，一处产出**。
+ *
+ * 单独一个函数而不是留在 `pluginWiringOf` 的返回字面量里：那个函数已经贴着行数上限，
+ * 而这一块本来就是一件独立的事——**桌面宿主那侧也是这个形状**（`run-wiring.ts` 的
+ * `promptFlagsOf`），两个组合根在同一件事上长得一样，读的人少一次对照。
+ *
+ * **每一格都要有值，哪怕是假。** 目录在 `openWorkspace` 那一刻是无条件加的，而 `when`
+ * 引用一个未声明的标志是**抛错**不是当假——漏一格，`assemblePrompt` 抛 `UNKNOWN_FLAG`，
+ * 整份系统提示词当场装不出来、整次运行起不来。
+ */
+function promptFlagsOf(input: PromptFlagInput): Readonly<Record<string, boolean>> {
+  const { extensions } = input;
+  return {
+    /*
+     * **三方内核插件那一批排在最前面。** `plugin.` 前缀与下面这些名字不相交，
+     * 顺序写下来的意思是"三方的压不掉自家的"；真撞上时 core 那一侧还有
+     * `assertNoShadowedFlags` 兜着。
+     */
+    ...input.pluginPromptFlags,
+    [WORKFLOW_PROMPT_FLAG]: input.work && input.workflow,
+    [MEMORY_PROMPT_FLAG]: true,
+    [WORK_PROMPT_FLAG]: input.work,
+    /*
+     * 审批那一节跟着工作项走（它讲的是"需要审批的工作项怎么登记"），而它还要求
+     * 这次部署真的有应答通道——命令行的 `ask` 是无条件装的。与 core 里那条
+     * `work && (permission || ask)` 逐字同义。
+     */
+    [APPROVAL_PROMPT_FLAG]: input.work,
+    ...subagentPromptFlags({ extensions }),
+    ...teamPromptFlags({ extensions }),
+    ...artifactPromptFlags({ extensions }),
+    ...skillPromptFlags({ extensions }),
+    /*
+     * 知识库那一组。**无条件并进来**（本包这一块本来就无条件装）。
+     *
+     * **读的是 `extensions`，与上面几行一字不差**：那个函数问的是"配置口袋里有没有
+     * 这一块的键"。把 `wiki` 那个对象直接递进去，它只会看到 `undefined` 的
+     * `extensions`，于是**标志恒假**——目录在、工具在、那一节永远不渲染，
+     * 而一个字都不报。
+     */
+    ...wikiPromptFlags({ extensions }),
+    /*
+     * 定时任务那一节。**判据就是那批工具装没装**，不是一个写死的 `true`
+     * （`automationWiringOf` 的返回值，两样由构造保证同进同出）。
+     *
+     * 目录在 `runtime-scopes.ts` 里是无条件加的——标志与目录必须同进同出，
+     * 未声明的标志会让 `assemblePrompt` 抛 `UNKNOWN_FLAG` 打死整份提示词。
+     *
+     * §7 落地时这一格恒假，而那不是占位：那时这个宿主一件相关工具都没装，置真
+     * 得到的正是本文件纪律第 3 条点名的组合——"提示词说你有、工具表里却没有"。
+     * 本轮工具装上了，这一格才跟着变真。
+     */
+    [AUTOMATION_PROMPT_FLAG]: input.automation,
+    /*
+     * **恒假**：这一节讲的是"运行时会替你压缩历史"，而本包给的一律是
+     * `mode: 'notify'`——一条压缩策略都不装，说这句话就是骗模型。
+     * 装上上下文配置之后它仍然恒假，理由从"配置缺席"换成了"那一档不压缩"，
+     * 而两者对这一节是同一个答案。
+     *
+     * 如实记一笔已知欠账：同一节里还有一段讲的是溢出回读（"按定位符回读"），
+     * 而溢出**是装着的**。两件事共用一个标志，于是命令行上模型手里有 `blob_read`
+     * 却没被告知过它。这是搬家**之前就有**的形态（那时 `compaction` 的判据同样是
+     * `context?.mode === 'auto'`，而本包从不设 `context`），本次一字未改。
+     */
+    [CONTEXT_PROMPT_FLAG]: false,
+  };
+}
 
 /** 三个可选模型端口；每一项都只在对应能力已绑定模型档案时存在。 */
 export interface CapabilityModelPorts {
@@ -243,6 +378,10 @@ export function pluginWiringOf(
    * 而不是「那一块的开关拨到了哪」。
    */
   const wiki: WikiConfig = { imageUnderstanding: modelPorts.describe !== undefined };
+  /*
+   * 定时任务那一块：**工具与标志一处产出**，理由与失败形态见 `automationWiringOf`。
+   */
+  const automation = automationWiringOf(workspace);
   const extensions = {
     ...(work ? { [WORK_CONFIG_KEY]: workConfig } : {}),
     ...(subagent
@@ -403,6 +542,11 @@ export function pluginWiringOf(
        */
       wikiToolExtension(wiki),
       /*
+       * 定时任务四件。**与下面那格标志同进同出，且那一格就是从这一行推出来的**
+       * （`automationWiringOf`）——两样各写一遍的失败形态写在那个函数上。
+       */
+      ...automation.tools,
+      /*
        * **内核级插件排在最后**：它们与 core 同权限，但排序是一句关于"谁先占住这个
        * 名字"的话——把三方贡献排在内置之前，一个装了插件的机器上 `Bash` 可以被
        * 悄悄换掉，而工具表里看不出任何异样。
@@ -432,62 +576,13 @@ export function pluginWiringOf(
      */
     extensions,
     promptContext: {
-      flags: {
-        /*
-         * **三方内核插件那一批排在最前面。** `plugin.` 前缀与下面这些名字不相交，
-         * 顺序写下来的意思是"三方的压不掉自家的"；真撞上时 core 那一侧还有
-         * `assertNoShadowedFlags` 兜着。
-         */
-        ...pluginPromptFlags,
-        [WORKFLOW_PROMPT_FLAG]: work && workflow,
-        [MEMORY_PROMPT_FLAG]: true,
-        [WORK_PROMPT_FLAG]: work,
-        /*
-         * 审批那一节跟着工作项走（它讲的是"需要审批的工作项怎么登记"），而它还要求
-         * 这次部署真的有应答通道——命令行的 `ask` 是无条件装的。与 core 里那条
-         * `work && (permission || ask)` 逐字同义。
-         */
-        [APPROVAL_PROMPT_FLAG]: work,
-        ...subagentPromptFlags({ extensions }),
-        ...teamPromptFlags({ extensions }),
-        ...artifactPromptFlags({ extensions }),
-        ...skillPromptFlags({ extensions }),
-        /*
-         * 知识库那一组。**无条件并进来**（本包这一块本来就无条件装）。
-         *
-         * **读的是 `extensions`，与上面几行一字不差**：那个函数问的是"配置口袋里有没有
-         * 这一块的键"。把 `wiki` 那个对象直接递进去，它只会看到 `undefined` 的
-         * `extensions`，于是**标志恒假**——目录在、工具在、那一节永远不渲染，
-         * 而一个字都不报。
-         */
-        ...wikiPromptFlags({ extensions }),
-        /*
-         * 定时任务那一节。**恒假，而且这不是占位。**
-         *
-         * 这个宿主还没装那一块（tasks §8 才加：工具、存储、探针、`topos automation`
-         * 子命令）。目录在 `runtime-scopes.ts` 里是无条件加的——标志与目录必须同进同出，
-         * 未声明的标志会让 `assemblePrompt` 抛 `UNKNOWN_FLAG` 打死整份提示词。
-         *
-         * 置真是**不能选的那一档**：那一节从头到尾在讲 `automation_create` 那四件工具，
-         * 而这个宿主一件都没装。得到的正是本文件纪律第 3 条点名的组合——"提示词说你有、
-         * 工具表里却没有"，模型会照着说明去调一个不存在的工具。
-         *
-         * §8 落地时这一行改成与工具那一侧**逐字同义**的判据，不是随手改成 `true`。
-         */
-        [AUTOMATION_PROMPT_FLAG]: false,
-        /*
-         * **恒假**：这一节讲的是"运行时会替你压缩历史"，而本包给的一律是
-         * `mode: 'notify'`——一条压缩策略都不装，说这句话就是骗模型。
-         * 装上上下文配置之后它仍然恒假，理由从"配置缺席"换成了"那一档不压缩"，
-         * 而两者对这一节是同一个答案。
-         *
-         * 如实记一笔已知欠账：同一节里还有一段讲的是溢出回读（"按定位符回读"），
-         * 而溢出**是装着的**。两件事共用一个标志，于是命令行上模型手里有 `blob_read`
-         * 却没被告知过它。这是搬家**之前就有**的形态（那时 `compaction` 的判据同样是
-         * `context?.mode === 'auto'`，而本包从不设 `context`），本次一字未改。
-         */
-        [CONTEXT_PROMPT_FLAG]: false,
-      },
+      flags: promptFlagsOf({
+        pluginPromptFlags,
+        extensions,
+        work,
+        workflow,
+        automation: automation.promptFlag,
+      }),
       /**
        * 团章三样 + 专家清单 + 技能清单。**核心闭集里已经没有它们了**，
        * 重名闸保证不会被兜底值压掉。

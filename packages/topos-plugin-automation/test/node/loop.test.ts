@@ -34,7 +34,23 @@ import {
   type ScheduleWindow,
 } from '@/index.js';
 import { createAutomationStore, type AutomationStore } from '@/node/store.js';
-import { startScheduleLoop, type ScheduleLoopController } from '@/node/loop.js';
+import {
+  startScheduleLoop,
+  type ScheduleLoopController,
+  type ScheduleLoopLock,
+} from '@/node/loop.js';
+
+/**
+ * 一把**真形状**的单实例锁句柄。
+ *
+ * 产线上它是 `@topos/host` 的 `acquireSingleInstance()` 抢到时返回的那个对象；这里
+ * 只取它结构上的那两格——本包引不动那个类型，方向反了（`loop.ts` 的 `ScheduleLoopLock`
+ * 上写着这一条）。`release` 在这些用例里一次都不会被调到，与产线一致。
+ */
+const HELD: ScheduleLoopLock = {
+  ok: true,
+  release: () => Promise.resolve(),
+};
 
 const USER = 'local';
 /** 组合根注入的缺省时区。用例里**钉死**，免得同一份用例在两台机器上是两个含义。 */
@@ -146,6 +162,7 @@ function rigOn(
   const rounds = { count: 0 };
   const errors: unknown[] = [];
   const loop = startScheduleLoop({
+    lock: HELD,
     store,
     now: () => clock,
     dispatch: async (_task, window) => {
@@ -911,6 +928,119 @@ describe('能力块停用：当拍就不再交付', () => {
       const store = home.store;
       await store.writeTask(taskOf());
       const rig = rigOn(store);
+
+      await rig.loop.tick();
+
+      expect(rig.dispatched.map((one) => one.startEpochMs)).toEqual([T0]);
+    });
+  });
+});
+
+/**
+ * **起循环要出示单实例锁**（`design.md` §6.1、`loop.ts` 文件头第七条）。
+ *
+ * 这一组守的不是调度语义，是**装配纪律**：从前"只有后台服务那个组合根起循环"是一句
+ * 写在表格里的约定，一个装配文件少想一步就破。破了之后的现象是**没有现象**——
+ * `claimRun` 的幂等靠进程内串行队列，两个进程各排各的队，同一个窗口被认领两次、
+ * 任务执行两遍，沿途一处都不报错。
+ *
+ * 因此判据落在"**拿不出锁的进程一拍都跑不起来**"上，而不是落在某个进程的名字上。
+ */
+describe('不持锁的进程起不了循环', () => {
+  /** 一份到点就该触发的任务，用来证明"没起来"是真的没起来。 */
+  async function dueTask(store: AutomationStore): Promise<void> {
+    await store.writeTask(taskOf());
+  }
+
+  it('一把都拿不出来时当场抛，且定时器一次都没排上', async () => {
+    await withHome(async (home) => {
+      await dueTask(home.store);
+      const scheduled: number[] = [];
+
+      expect(() =>
+        startScheduleLoop({
+          store: home.store,
+          now: () => T0,
+          dispatch: () => Promise.resolve(),
+          tickIntervalMs: 30_000,
+          schedule: (_fn: () => void, intervalMs: number) => {
+            scheduled.push(intervalMs);
+            return () => undefined;
+          },
+          onRoundComplete: () => undefined,
+          // 命令行那个组合根不取锁，于是它出示得出来的就是"什么都没有"。
+        } as unknown as Parameters<typeof startScheduleLoop>[0]),
+      ).toThrow();
+
+      // 抛在排表之前：一个"起失败了"却仍然每拍都在跑的循环是最坏的那一档。
+      expect(scheduled).toEqual([]);
+      expect(await home.store.listRuns('daily')).toEqual([]);
+    });
+  });
+
+  /**
+   * **抢不到锁的那个结果递进来同样起不了。**
+   *
+   * 这一条与上一条不是同一件事：上面那个是"压根没想到要拿锁"，这个是"拿了、没抢到、
+   * 却接着往下走"。后者正是 `acquireSingleInstance()` 的返回值形状允许的那种误用
+   * （它是判别联合，`ok: false` 那一支上还挂着持有者信息，读起来很像一个可用的句柄）。
+   */
+  it('抢锁失败的那个结果递进来也起不了，一次触发都不会交出去', async () => {
+    await withHome(async (home) => {
+      await dueTask(home.store);
+      const dispatched: unknown[] = [];
+
+      expect(() =>
+        startScheduleLoop({
+          lock: { ok: false, port: 15_308, home: '/tmp/other-home' },
+          store: home.store,
+          now: () => T0,
+          dispatch: (task: unknown) => {
+            dispatched.push(task);
+            return Promise.resolve();
+          },
+          tickIntervalMs: 30_000,
+          schedule: () => () => undefined,
+          onRoundComplete: () => undefined,
+        } as unknown as Parameters<typeof startScheduleLoop>[0]),
+      ).toThrow();
+
+      expect(dispatched).toEqual([]);
+      expect(await home.store.listRuns('daily')).toEqual([]);
+    });
+  });
+
+  /**
+   * **`release` 是真伪的判据，不是装饰。**
+   *
+   * 一个随手拼出来的 `{ ok: true }` 与一把真锁的差别就在于它还锁不还锁得掉。少了这一
+   * 格判定，绕过这道闸只需要在装配里多写四个字符，而那恰恰是"少想一步"最容易写出的
+   * 形状。
+   */
+  it('只有一句“我有锁”而还不掉的赝品同样起不了', async () => {
+    await withHome(async (home) => {
+      await dueTask(home.store);
+
+      expect(() =>
+        startScheduleLoop({
+          lock: { ok: true },
+          store: home.store,
+          now: () => T0,
+          dispatch: () => Promise.resolve(),
+          tickIntervalMs: 30_000,
+          schedule: () => () => undefined,
+          onRoundComplete: () => undefined,
+        } as unknown as Parameters<typeof startScheduleLoop>[0]),
+      ).toThrow();
+
+      expect(await home.store.listRuns('daily')).toEqual([]);
+    });
+  });
+
+  it('持锁的那个进程照常起得来，也照常触发', async () => {
+    await withHome(async (home) => {
+      await dueTask(home.store);
+      const rig = rigOn(home.store);
 
       await rig.loop.tick();
 
