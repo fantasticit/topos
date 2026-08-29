@@ -233,7 +233,13 @@ export function App(props: AppProps) {
     onError: reportTo(dispatchLive),
   });
   // 当前会话排着的那些话。没连上后台服务、或还没有当前会话时是 `undefined`（那一档不摆）。
-  const queue = useSessionQueue(bridge, state.currentSessionId, live.queues);
+  const queue = useSessionQueue(
+    bridge,
+    state.currentSessionId,
+    live.queues,
+    // 宿主拒绝（那一项刚被放行 / 带着预先批准）与异常都从这里说出去，不静默。
+    reportTo(dispatchLive),
+  );
   /*
    * **运行期那三处的头像表，从召唤目录派生**（转录里的子代理行、团队成员行、
    * 活动面板的行——它们手里只有一个专家名）。

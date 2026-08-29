@@ -187,14 +187,10 @@ export async function sendLive(
       sessionId,
       text: payload.text,
       /*
-       * **提交那一瞬的本机时钟。**
-       *
-       * 这不是"拿此刻顶替一个缺失的时刻"——用户此刻就坐在这里按下了发送，这一刻
-       * 就是本机唯一说得出、也确实为真的那个事实。禁止的是另一件事：给**帧**盖上
-       * 此刻（重连补发旧帧时，几天前的消息会集体挪到今天）。这条动作只在真的提交时
-       * 走一次，重放走的是完全另一条路（`applyFrameWith`），那条路一个时刻都不编。
+       * **这里从前带一个 `at`**（提交那一瞬的本机时钟）。用户气泡不再由这条动作画进
+       * 转录之后它无处可落，已随字段一并删掉——理由与去向见 `live-state.ts` 上那一档
+       * 的说明。
        */
-      at: Date.now(),
       ...(payload.modelProfileId === undefined ? {} : { modelProfileId: payload.modelProfileId }),
     });
     dispatch({ type: 'route', route: 'transcript' });

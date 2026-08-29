@@ -366,3 +366,43 @@ export function drainingDriver(): DrainingDriver {
     },
   };
 }
+
+/** 一条队列快照信封（宿主 `QueuedItem` 在用例这一侧的副本）。 */
+export interface QueueSnapshotEnvelope {
+  readonly type: 'queue';
+  readonly sessionId: string;
+  readonly items: readonly { readonly id: string; readonly text: string; readonly at: number }[];
+}
+
+/**
+ * 订上这条会话，收下它此后每一条队列快照。
+ *
+ * **队列的断言要落在这里，不落在 `sessions.queueOf(...)`。** 内存表改对了而快照没发
+ * 出去，界面就停在旧样子且不报错——那正是 `run-queue.ts` 上「每一处动了队列的地方都
+ * 要叫一次 `emitQueue`」那段注释在防的东西，而打在内存表上的断言一条都咬不住它
+ * （实测：同时删掉五处 `emitQueue`，全量 1215 条一条不红）。
+ */
+export function queueSink(host: ToposHost, sessionId: string): QueueSnapshotEnvelope[] {
+  const seen: QueueSnapshotEnvelope[] = [];
+  const listener = (envelope: unknown): void => {
+    if (
+      typeof envelope === 'object' &&
+      envelope !== null &&
+      (envelope as { type?: unknown }).type === 'queue'
+    ) {
+      seen.push(envelope as QueueSnapshotEnvelope);
+    }
+  };
+  host.onEnvelope(listener as never);
+  host.attach(listener as never, sessionId, 0);
+  return seen;
+}
+
+/** 最后一条快照里的文本，按队列顺序。**一条快照都没收到就抛**——那本身就是缺陷。 */
+export function queuedTextsOf(sink: readonly QueueSnapshotEnvelope[]): readonly string[] {
+  const last = sink[sink.length - 1];
+  if (last === undefined) {
+    throw new Error('一条队列快照都没收到');
+  }
+  return last.items.map((item) => item.text);
+}

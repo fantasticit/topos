@@ -20,7 +20,15 @@ import { describe, expect, it } from 'vitest';
 import type { ToposHost } from '@/host.js';
 import { promoteQueued, removeQueued, reorderQueue, updateQueued } from '@/run-queue.js';
 
-import { drainingDriver, openWorkspace, provisionModel, withHost } from './support.js';
+import {
+  drainingDriver,
+  openWorkspace,
+  provisionModel,
+  queuedTextsOf,
+  queueSink,
+  withHost,
+  type QueueSnapshotEnvelope,
+} from './support.js';
 
 async function waitFor(label: string, ready: () => boolean): Promise<void> {
   const started = Date.now();
@@ -34,9 +42,15 @@ async function waitFor(label: string, ready: () => boolean): Promise<void> {
   }
 }
 
-/** 队里那些话，按顺序。 */
-function textsOf(host: ToposHost, sessionId: string): readonly string[] {
-  return host.sessions.queueOf(sessionId).map((item) => item.text);
+/**
+ * 队里那些话，按顺序。**取自客户端收到的最后一条快照**，不取宿主内存表。
+ *
+ * 断在内存表上是这一份最初的写法，而它咬不住任何一处漏播：改序 / 撤项 / 改文本全都是
+ * 先动表再 `emitQueue`，删掉后者内存表照样对——实测同时删掉五处 `emitQueue`，全量
+ * 1215 条一条不红。而界面那一份是照快照整体替换的，漏一次它就停在旧样子且不报错。
+ */
+function textsOf(sink: readonly QueueSnapshotEnvelope[]): readonly string[] {
+  return queuedTextsOf(sink);
 }
 
 /** 队里第 n 项的身份。 */
@@ -50,7 +64,11 @@ function idAt(host: ToposHost, sessionId: string, index: number): string {
 
 /** 一条跑着一句、队里压着三句的会话。 */
 async function withQueued(
-  run: (host: ToposHost, held: ReturnType<typeof drainingDriver>) => Promise<void>,
+  run: (
+    host: ToposHost,
+    held: ReturnType<typeof drainingDriver>,
+    sink: QueueSnapshotEnvelope[],
+  ) => Promise<void>,
 ): Promise<void> {
   const held = drainingDriver();
   await withHost(
@@ -58,12 +76,14 @@ async function withQueued(
       await provisionModel(host);
       await openWorkspace(host);
       await host.createSession('s1', 'w1');
+      // 断言取自这里收到的快照，不取内存表（理由见 `textsOf`）。
+      const sink = queueSink(host, 's1');
       void host.submit('s1', '正在跑', 'read-only');
       await waitFor('第一句跑起来', () => held.started.length === 1);
       await host.submit('s1', '甲', 'read-only');
       await host.submit('s1', '乙', 'read-only');
       await host.submit('s1', '丙', 'read-only');
-      await run(host, held);
+      await run(host, held, sink);
     },
     { driver: held.driver },
   );
@@ -71,20 +91,20 @@ async function withQueued(
 
 describe('改序', () => {
   it('按给定的身份顺序重排', async () => {
-    await withQueued(async (host, held) => {
+    await withQueued(async (host, held, sink) => {
       const [jia, yi, bing] = [idAt(host, 's1', 0), idAt(host, 's1', 1), idAt(host, 's1', 2)];
       reorderQueue(host, 's1', [bing, jia, yi]);
-      expect(textsOf(host, 's1')).toEqual(['丙', '甲', '乙']);
+      expect(textsOf(sink)).toEqual(['丙', '甲', '乙']);
       held.finish('s1');
     });
   });
 
   it('认不出的身份忽略掉，一项真实的都不许丢', async () => {
-    await withQueued(async (host, held) => {
+    await withQueued(async (host, held, sink) => {
       const bing = idAt(host, 's1', 2);
       // 只提到一项，外加一个不存在的：其余按原相对次序缀在后面。
       reorderQueue(host, 's1', [bing, '这个 id 不存在']);
-      expect(textsOf(host, 's1')).toEqual(['丙', '甲', '乙']);
+      expect(textsOf(sink)).toEqual(['丙', '甲', '乙']);
       held.finish('s1');
     });
   });
@@ -92,9 +112,9 @@ describe('改序', () => {
 
 describe('撤掉一项', () => {
   it('只撤那一项', async () => {
-    await withQueued(async (host, held) => {
+    await withQueued(async (host, held, sink) => {
       removeQueued(host, 's1', idAt(host, 's1', 1));
-      expect(textsOf(host, 's1')).toEqual(['甲', '丙']);
+      expect(textsOf(sink)).toEqual(['甲', '丙']);
       held.finish('s1');
     });
   });
@@ -107,6 +127,7 @@ describe('撤掉一项', () => {
         await openWorkspace(host);
         await host.createSession('s1', 'w1');
         await host.createSession('s2', 'w1');
+        const sink = queueSink(host, 's2');
 
         // 用满预算把 s2 整条会话压成 `queued`（它自己一轮都没跑）。
         void host.submit('s1', '占着格子', 'read-only');
@@ -115,7 +136,7 @@ describe('撤掉一项', () => {
         await waitFor('s2 排上队', () => host.sessions.get('s2')?.phase === 'queued');
 
         removeQueued(host, 's2', idAt(host, 's2', 0));
-        expect(textsOf(host, 's2')).toEqual([]);
+        expect(textsOf(sink)).toEqual([]);
         expect(host.sessions.get('s2')?.phase).toBe('idle');
 
         held.finish('s1');
@@ -127,9 +148,9 @@ describe('撤掉一项', () => {
 
 describe('改文本', () => {
   it('改的是那一项，位置不动', async () => {
-    await withQueued(async (host, held) => {
+    await withQueued(async (host, held, sink) => {
       updateQueued(host, 's1', idAt(host, 's1', 1), '乙改过了');
-      expect(textsOf(host, 's1')).toEqual(['甲', '乙改过了', '丙']);
+      expect(textsOf(sink)).toEqual(['甲', '乙改过了', '丙']);
       held.finish('s1');
     });
   });
@@ -141,6 +162,7 @@ describe('改文本', () => {
         await provisionModel(host);
         await openWorkspace(host);
         await host.createSession('s1', 'w1');
+        const sink = queueSink(host, 's1');
         void host.submit('s1', '正在跑', 'read-only');
         await waitFor('第一句跑起来', () => held.started.length === 1);
         // 定时任务那条路带着 `preapproval`；预算满时它原样落进同一个队列。
@@ -152,7 +174,7 @@ describe('改文本', () => {
         const outcome = updateQueued(host, 's1', idAt(host, 's1', 0), '换成别的话');
         expect(outcome.ok).toBe(false);
         // 拒绝不是静默：文本一个字都没变。
-        expect(textsOf(host, 's1')).toEqual(['定时任务那一句']);
+        expect(textsOf(sink)).toEqual(['定时任务那一句']);
 
         held.finish('s1');
       },
@@ -163,7 +185,7 @@ describe('改文本', () => {
 
 describe('立即执行', () => {
   it('掐掉当前这一轮，被点的那一项接着跑，其余排队项一项不少', async () => {
-    await withQueued(async (host, held) => {
+    await withQueued(async (host, held, sink) => {
       const bing = idAt(host, 's1', 2);
       promoteQueued(host, 's1', bing);
 
@@ -171,7 +193,7 @@ describe('立即执行', () => {
       await waitFor('丙接着跑', () => held.started.includes('丙'));
       expect(held.started).toEqual(['正在跑', '丙']);
       // **其余两项一项都不许少**：这正是不能复用 `interruptSession` 的理由。
-      expect(textsOf(host, 's1')).toEqual(['甲', '乙']);
+      expect(textsOf(sink)).toEqual(['甲', '乙']);
 
       held.finish('s1');
     });
@@ -185,6 +207,7 @@ describe('立即执行', () => {
         await openWorkspace(host);
         await host.createSession('s1', 'w1');
         await host.createSession('s2', 'w1');
+        const sink = queueSink(host, 's2');
 
         void host.submit('s1', '占着格子', 'read-only');
         await waitFor('s1 跑起来', () => held.started.length === 1);
@@ -195,7 +218,7 @@ describe('立即执行', () => {
 
         const outcome = promoteQueued(host, 's2', idAt(host, 's2', 1));
         expect(outcome).toEqual({ ok: true, aborted: false });
-        expect(textsOf(host, 's2')).toEqual(['s2 乙', 's2 甲']);
+        expect(textsOf(sink)).toEqual(['s2 乙', 's2 甲']);
 
         held.finish('s1');
       },
@@ -204,8 +227,31 @@ describe('立即执行', () => {
   });
 });
 
+describe('根本没有这个身份', () => {
+  /**
+   * **与「刚被放行」必须分得开。** 两者在队列里都表现为"找不到"，但对用户是完全不同的
+   * 两句话：一个是"晚了一步"，一个是"你点的东西不存在"。判据塌成一种的话，界面就只能
+   * 说一句含糊的失败。
+   */
+  it('回执说的是找不到，不是已经交出去了', async () => {
+    await withQueued(async (host, held) => {
+      expect(removeQueued(host, 's1', '压根没有这个 id')).toEqual({
+        ok: false,
+        reason: 'not-found',
+      });
+      expect(promoteQueued(host, 's1', '压根没有这个 id')).toEqual({
+        ok: false,
+        reason: 'not-found',
+      });
+
+      held.finish('s1');
+    });
+  });
+});
+
 describe('撞上已经交出去的那一项', () => {
   it('三条变更都回执说实话，不静默当作成功', async () => {
+    // 这一条断的是**回执**，不是快照：那三次调用一个字都不该动队列。
     await withQueued(async (host, held) => {
       const jia = idAt(host, 's1', 0);
       // 泵把队首认领走（模拟"已经在飞"），此刻它已经不在队列里了。

@@ -916,7 +916,8 @@ export class ToposHost {
       return this.sessions.get(sessionId) as HostSession;
     }
     /*
-     * **这一轮真的要跑了，把用户说的这一句记进帧表**（记而不发，理由见 `session-frames.ts`）。
+     * **这一轮真的要跑了，把用户说的这一句记进帧表并发出去**（`emitFrame` 一次做完两件
+     * 事；从前是「记而不发」，改动的原委见 `session-frames.ts` 的规矩一）。
      *
      * 位置卡在这里而不是方法开头：上面那条早返回把文本压进了队列，那一句要等**下一次**
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到

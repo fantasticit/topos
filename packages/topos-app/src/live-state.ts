@@ -419,15 +419,12 @@ export type LiveAction =
       readonly type: 'local-user';
       readonly sessionId: string;
       readonly text: string;
-      /**
-       * 用户按下发送的那一刻（Unix 毫秒）。
-       *
-       * **由发起方给，不在 reducer 里读钟**：reducer 是纯函数（跨天那一档只有喂得进
-       * 时刻才测得出），而且这个值必须是"提交那一瞬"而不是"这次 reduce 那一瞬"。
-       *
-       * 缺席就是缺席——界面那时不摆时刻，不拿此刻顶上。
+      /*
+       * **这里从前有一个 `at`**：提交那一瞬的本机时钟，随本地乐观行进转录、画在用户
+       * 气泡下面。那一行撤掉之后它没有了落点（用户气泡现在由宿主的帧折出来，而协议
+       * 没有合法字段能带这个时刻——见 `topos-session-queue` 的已知口子），留着就是一个
+       * 谁也不读的字段。
        */
-      readonly at?: number | undefined;
       /** 本次点名的模型档案。接管之后的重发要用同一个。 */
       readonly modelProfileId?: string | undefined;
     };

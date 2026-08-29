@@ -7,44 +7,88 @@
  * **没连上后台服务、或者还没有当前会话时返回 `undefined`**，那一档 `ComposerQueue`
  * 整个不渲染——摆一根点了没反应的条比不摆更糟。
  */
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 
 import type { ComposerQueueProps } from './ComposerQueue.js';
 import type { HostBridge } from './host-bridge.js';
-import { promoteQueued, removeQueued, reorderQueue, updateQueued } from './host-commands.js';
+import {
+  promoteQueued,
+  removeQueued,
+  reorderQueue,
+  updateQueued,
+  type QueueReceipt,
+} from './host-commands.js';
 import { queuedItemsOf, type QueueSnapshots } from './session-queue.js';
 
 /** 排队条要的全部东西。形状与 `ComposerQueue` 的入参一致，好让它一行接上去。 */
 export type SessionQueuePort = ComposerQueueProps;
 
+/**
+ * 宿主拒绝时那一句。**三段齐**（发生了什么 / 为什么 / 下一步），
+ * 见 `rules/user-facing-copy.md`。
+ *
+ * 少了它就是 `design.md` D7 要防的那个形态：用户点了「修改内容」、敲下回车，编辑框
+ * 收起、文本一个字没变，而屏幕上没有任何一处说得出为什么。
+ */
+const REFUSALS: Readonly<Record<string, string>> = {
+  'already-dispatched':
+    '这一项刚刚开始执行，已经改不动了。它会照原样跑完；如果不想要这次结果，请在它跑起来之后按停止。',
+  preapproved:
+    '这一项来自定时任务，带着预先批准的执行权限，内容不能在这里改写。需要调整请到「自动化」页修改那条任务。',
+  'not-found': '这一项已经不在队列里了，可能刚被执行或撤下。列表会在后台服务下一次推送时自动更新。',
+};
+
+/** 「立即执行」时当前那一轮还没起来——不是失败，但也不能假装掐掉了什么。 */
+const PROMOTED_WITHOUT_ABORT =
+  '当前这一轮尚未开始，已把这一项排到队首，它会在这一轮结束后立即执行。';
+
 export function useSessionQueue(
   bridge: HostBridge | undefined,
   sessionId: string | null,
   queues: QueueSnapshots,
+  /** 拒绝与失败都从这里说出去。**不给即静默**，而静默正是这一层最该避免的。 */
+  onNotice: (message: string) => void,
 ): SessionQueuePort | undefined {
+  const noticeRef = useRef(onNotice);
+  noticeRef.current = onNotice;
   return useMemo(() => {
     if (bridge === undefined || sessionId === null) {
       return undefined;
     }
     const items = queuedItemsOf({ queues }, sessionId);
     /*
-     * **四条都是发出去就不管**：屏幕上那一份以随后广播回来的队列快照为准，而不是
-     * 以"我点过什么"为准。宿主是唯一真相源，本地乐观改一遍只会在它拒绝时（那一项
-     * 刚被放行、或者带着预先批准）留下一个与事实不符的列表。
+     * **列表本身不乐观改**：屏幕上那一份以随后广播回来的快照为准，而不是以"我点过
+     * 什么"为准——宿主是唯一真相源，本地先改一遍只会在它拒绝时留下一个与事实不符
+     * 的列表。但**回执必须收**：拒绝要说出口，异常要报出来。
      */
+    const settle = (task: Promise<QueueReceipt>): void => {
+      void task
+        .then((receipt) => {
+          if (!receipt.ok) {
+            noticeRef.current(REFUSALS[receipt.reason ?? ''] ?? '这一项没能改动，请稍后重试。');
+            return;
+          }
+          if (receipt.aborted === false) {
+            noticeRef.current(PROMOTED_WITHOUT_ABORT);
+          }
+        })
+        .catch((error: unknown) => {
+          noticeRef.current(error instanceof Error ? error.message : String(error));
+        });
+    };
     return {
       items,
       onPromote: (id) => {
-        void promoteQueued(bridge, sessionId, id);
+        settle(promoteQueued(bridge, sessionId, id));
       },
       onRemove: (id) => {
-        void removeQueued(bridge, sessionId, id);
+        settle(removeQueued(bridge, sessionId, id));
       },
       onUpdate: (id, text) => {
-        void updateQueued(bridge, sessionId, id, text);
+        settle(updateQueued(bridge, sessionId, id, text));
       },
       onReorder: (ids) => {
-        void reorderQueue(bridge, sessionId, ids);
+        settle(reorderQueue(bridge, sessionId, ids));
       },
     };
   }, [bridge, sessionId, queues]);

@@ -34,7 +34,6 @@ const submitted = () =>
     type: 'local-user',
     sessionId: 's1',
     text: '把这一段改写一下',
-    at: 1234,
   });
 
 describe('提交那一下', () => {
@@ -57,7 +56,6 @@ describe('提交那一下', () => {
       type: 'local-user',
       sessionId: 's1',
       text: '把这一段改写一下',
-      at: 1234,
     });
 
     expect(next.sessions.find((one) => one.sessionId === 's1')?.preview).toBe('把这一段改写一下');
