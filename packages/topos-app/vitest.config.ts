@@ -48,7 +48,7 @@ export default defineConfig({
         'src/main.tsx',
         'src/index.ts',
       ],
-      // 棘轮：本轮界面重设计后的全量基线是 91.40 / 86.45 / 87.07，门槛保留必要冗余。
+      // 棘轮：本轮界面重设计后的全量基线是 91.42 / 86.49 / 87.06，门槛保留必要冗余。
       // 只允许上调，不允许为了让新代码过关而下调。
       thresholds: { statements: 90, branches: 82, functions: 84, lines: 90 },
     },

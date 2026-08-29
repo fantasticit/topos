@@ -147,6 +147,7 @@
   min-width: 0;
   flex: 1;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
   padding: 0;
   background: transparent;
@@ -154,6 +155,19 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+/* Ant Button 默认居中内容；段标题必须跟下方任务行共用左边线。 */
+.sectionToggle:global(.ant-btn) {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.sectionToggle:global(.ant-btn):hover {
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  box-shadow: none;
 }
 
 .sectionToggle:focus-visible {
