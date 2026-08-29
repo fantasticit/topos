@@ -644,3 +644,49 @@ host 红 2、app 红 1。
 
 **这一条排在 §2 搬家里做**（tasks 2.8），不单独走一个中间态——现在挪回 host、
 §2 再挪进插件包，是白搬一趟。
+
+### 12.9 §7.5 与 §4.1 落地的裁决冲突——**取后者**
+
+§7.5 写「照 `use-mcp.ts`，不启用就返回 `undefined`」；而 §4 落地时写进
+`host-capabilities.ts` 的注释是「**关掉之后界面一点都不空：那一页照常列得出已建的
+任务，只是不再有新的触发被交付**」。两句话给的是两种界面。
+
+**取后者**，两条理由：它更晚、更具体到这一页；而且 §7.5 那种形态会把「没连上宿主」
+与「已停用」糅成一档——`useMcp` 不必分是因为它关着时整块管理端口缺席，而定时任务
+这一页关着时**照样有内容要画**。
+
+**判定因此比 `use-mcp` 多问一句「表上有没有这一行」**：
+`capabilities.some(id === 'automation' && enabled)` 够判"开着"、**不够判"关着"**
+——空表有两种来路（还没连上宿主、老宿主不回 `capability.list`），两种都不是"用户
+关掉了它"，而那句话用户去插件页一看就能证伪。`useAutomation` 的 `capabilities`
+参数因此**刻意不给缺省**：给 `[]` 缺省的话调用点漏传不报错，而漏传的现象恰好是
+"永远不下结论"。
+
+### 12.10 合并镜像暴露出一处真 bug
+
+`app/src/automation-commands.ts` 的 `asTaskFields`——**那条要写回文档的路**——用的是
+列表那一层宽松的 `asCadence`，任何 `number` 都被当成一周里的那一天。一份手工改坏、
+写着 `weekday: 9` 的文档，**用户打开再保存就被静默写成周日**，而那个文件自己的注释
+写着「这一层比列表那一层严得多，而且必须严」。
+
+换成插件包的真类型之后 `Weekday` 是闭集，**编译器当场把它报出来**。这是 §3 那句
+「类型漂移编译器管得了，行为漂移管不了」最直接的实证：这份镜像存在期间，那道本该
+严的闸一直是松的，而没有任何一处会说。
+
+### 12.11 还剩三份欠账，都不在本轮范围里但要记下
+
+1. **`app/src/automation-view.ts` 是第三份镜像**（`AutomationTrigger` / `AutomationCadence`
+   / `AutomationApprovedMode` / `AutomationMissedRuns`），文件头自陈「刻意的镜像」，
+   还指着 `packages/topos-host/src/automation/` 那个**已经搬走的路径**。它比另外两份
+   好办——那是"只镜像界面真的要画的那几栏"的**投影**，不是全量副本，合不合并是另一
+   个判断。
+2. **`app/test/package/core-from-src.test.ts` 的 `SRC_OF` / `SUBPATHS_OF` 没跟上**。
+   那两张表正是"别名真的指到 src"的机检，而 `SUBPATHS_OF` 的注释甚至点名警告过
+   `/node` 排在后面会被吃掉。同一条判据暂时写成了 `test/automation-plugin-entry.test.ts`，
+   等那两张表下次动时并进去、该文件随之删掉。
+3. **`AutomationField.tsx` / `AutomationSchedule.tsx` / `AutomationSaveReceipt.tsx` /
+   `AutomationSection.tsx` 在 `affected-test-scope.mjs` 上仍未登记**，改它们仍会撞门禁。
+
+另有一条**既有欠账，不是本轮引入的**：`App.tsx` 单独改会被门禁挡下——把它放进
+`INTENTIONAL_FULL_COVERAGE_FILES` 会让 `tools/affected-tests.test.ts` 红，因为那份
+用例把它当作"未分类界面文件"的样板逐字钉着。
