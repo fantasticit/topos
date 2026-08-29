@@ -39,6 +39,7 @@ import { commandCapabilityOf } from './command-capability.js';
 import { themesRoot } from '@topos/plugin-app-theme';
 import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
+import { drainAfterRun } from './run-queue.js';
 
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -467,26 +468,51 @@ function startPreparedAgent(
       } finally {
         host.runBudget.release();
         host.requests.dropSession(submit.sessionId);
+        host.mcpWorkspaceApprovals.end(submit.sessionId);
         host.dropJournal(submit.sessionId);
         run.dispose();
         sessionCtx.dispose();
         host.emitStatus(submit.sessionId, 'idle', failure);
-        const queued = host.sessions.dequeue(submit.sessionId);
-        if (queued !== undefined) {
-          /*
-           * 档位与档案取排队那一句自己带的，不得沿用上一轮的 submit。
-           * 用户在两句之间切换模型或权限时，队列里的值才是这句话自己的选择。
-           */
-          void host.submit(
-            submit.sessionId,
-            queued.text,
-            queued.sandboxMode,
-            queued.modelProfileId,
-            queued.preapproval,
-          );
-        }
+        /*
+         * **队里还压着话就交给泵**，不在这里自己 `dequeue` 了喂回 `submit`。
+         *
+         * 从前那条路会让用户的两句话调个个儿并就此停住（理由与实测形态写在
+         * `drainAfterRun` 上）。档位与档案仍取排队那一句自己带的——泵走的是整份
+         * `QueuedInput` 认领，将来给它加字段时也不会像位置参数那样静默漏掉。
+         */
+        drainAfterRun(host, submit.sessionId);
       }
     });
+}
+
+async function prepareRunMcp(input: {
+  readonly host: ToposHost;
+  readonly submit: RunSubmit;
+  readonly workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>;
+  readonly journal: ReturnType<ToposHost['journalOf']>;
+  readonly config: McpConfigDoc;
+  readonly runtime: McpRuntime;
+}) {
+  emitMcpDiagnostics(input.host, input.submit.sessionId, input.journal, input.runtime);
+  const workspaceAllowedServerIds = await input.host.mcpWorkspaceApprovals.begin(
+    input.submit.sessionId,
+    input.workspace.scope.dir,
+    input.config,
+    input.runtime,
+  );
+  const integration = mcpToolIntegration(input.runtime, (diagnostic) =>
+    emitMcpDiagnostic(input.host, input.submit.sessionId, input.journal, diagnostic),
+  );
+  return { integration, workspaceAllowedServerIds };
+}
+
+function mcpBoundaryOf(
+  runtime: McpRuntime,
+  fallback: Parameters<typeof mcpBoundaryGuard>[2],
+  prepared: Awaited<ReturnType<typeof prepareRunMcp>>,
+) {
+  return (tools: readonly Tool[]) =>
+    mcpBoundaryGuard(runtime, tools, fallback, prepared.workspaceAllowedServerIds);
 }
 
 /**
@@ -560,10 +586,14 @@ const startRun: RunDriver = async (host, submit) => {
       hostTools.map((tool) => tool.name),
     );
     const runMcp = mcp;
-    emitMcpDiagnostics(host, submit.sessionId, journal, runMcp);
-    const mcpIntegration = mcpToolIntegration(runMcp, (diagnostic) =>
-      emitMcpDiagnostic(host, submit.sessionId, journal, diagnostic),
-    );
+    const preparedMcp = await prepareRunMcp({
+      host,
+      submit,
+      workspace,
+      journal,
+      config: mcpConfig,
+      runtime: runMcp,
+    });
     const runtimeAccess = runtimeAccessOf(host, workspace.scope.root, submit);
     const agentConfig: AgentConfig = {
       /*
@@ -578,8 +608,8 @@ const startRun: RunDriver = async (host, submit) => {
        * 跑起来，也靠它在被级联收尾时真的被掐掉。
        */
       ...wiring,
-      toolExtensions: [...(wiring.toolExtensions ?? []), mcpIntegration.toolExtension],
-      toolFinalizers: [...(wiring.toolFinalizers ?? []), mcpIntegration.toolFinalizer],
+      toolExtensions: [...(wiring.toolExtensions ?? []), preparedMcp.integration.toolExtension],
+      toolFinalizers: [...(wiring.toolFinalizers ?? []), preparedMcp.integration.toolFinalizer],
       /*
        * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
        * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
@@ -629,7 +659,7 @@ const startRun: RunDriver = async (host, submit) => {
       requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
-      boundaryForTools: (tools) => mcpBoundaryGuard(runMcp, tools, runtimeAccess.boundary),
+      boundaryForTools: mcpBoundaryOf(runMcp, runtimeAccess.boundary, preparedMcp),
       permission: permissionResponder(host, submit.sessionId, journal),
       ask,
       events: emitEvents(host, submit.sessionId, journal),
@@ -644,6 +674,7 @@ const startRun: RunDriver = async (host, submit) => {
       // 关闭失败不得替换真正的装配错误；下面仍会释放本轮所有本地资源。
     } finally {
       host.requests.dropSession(submit.sessionId);
+      host.mcpWorkspaceApprovals.end(submit.sessionId);
       host.dropJournal(submit.sessionId);
       run.dispose();
       sessionCtx.dispose();

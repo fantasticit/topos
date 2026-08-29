@@ -21,6 +21,7 @@ import type { SummonPort } from './use-summon.js';
 import type { SummonRef } from './summon-catalog.js';
 import type { AppState, AppAction, LaunchpadAsset } from './app-state.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
+import type { ContextUsage } from './context-usage.js';
 import type {
   ListedAsset,
   LibraryRow,
@@ -38,6 +39,8 @@ export interface ShellProps {
   transcript: TranscriptState;
   /** 有可见输出的历史运行墙钟，按完整转录的助手轮次对齐；缺席时不编造数值。 */
   historicalDurations?: readonly (number | undefined)[] | undefined;
+  /** 与历史助手轮次对齐的原运行标识，用于恢复每轮产物归属。 */
+  historicalRunIds?: readonly (string | undefined)[] | undefined;
   /**
    * 当前会话那棵**工作项树的完整投影**（`LiveState.workTrees[sessionId]`）。
    *
@@ -127,6 +130,8 @@ export interface ShellProps {
   onSaveName: (displayName: string) => void;
   /** 保存输入框的发送快捷键。不给即设置里不摆一个无法持久化的选项。 */
   onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
+  /** 点击输入框的用量入口时，按当前会话即时读取模型上下文明细。 */
+  onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
   onSelectModel: (profileId: string) => void;
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
 }

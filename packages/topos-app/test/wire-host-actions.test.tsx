@@ -63,6 +63,59 @@ const CLEANED_ROW = {
 };
 
 describe('几组能力接到了宿主上', () => {
+  it('对话产物侧边预览可以在文件管理器中打开所在位置', async () => {
+    const user = userEvent.setup();
+    const artifact = {
+      id: 'report',
+      name: '工作汇报.md',
+      kind: 'document',
+      status: 'available',
+      bytes: 12,
+      createdAt: 1,
+      mediaType: 'text/markdown',
+      sessionId: 's1',
+      runId: 'run-1',
+    };
+    const host = stub(createFakeHost(), {
+      'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
+      'library.search-all': [artifact],
+      'library.retrieve': { ...artifact, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
+    });
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'transcript', currentSessionId: 's1' }}
+        transcript={{
+          lastSeq: 1,
+          seen: new Set<string>(),
+          rows: [
+            {
+              id: 'done',
+              kind: 'text',
+              frozen: true,
+              seq: 1,
+              text: 'done',
+              runId: 'run-1',
+            },
+          ],
+        }}
+      />,
+    );
+    await waitUntil(() => document.querySelector('[data-artifact-card="report"]') !== null);
+
+    await user.click(document.querySelector('[data-artifact-card="report"]')!);
+    await waitUntil(() => document.querySelector('[data-preview-id="report"]') !== null);
+    await user.click(
+      document.querySelector('[data-preview-id="report"] [aria-label="打开文件位置"]')!,
+    );
+    await waitUntil(() => host.calls.some((one) => one.method === 'library.reveal'));
+
+    expect(host.calls.find((one) => one.method === 'library.reveal')?.params).toEqual({
+      id: 'report',
+      workspaceId: 'main',
+    });
+  });
+
   it('资料库切类型会再问一句 library.search-all，带着 kind', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {

@@ -144,6 +144,7 @@ export function asLibrary(value: unknown): LibraryRow[] {
       createdAt?: unknown;
       mediaType?: unknown;
       sessionId?: unknown;
+      runId?: unknown;
       workspaceId?: unknown;
       digest?: unknown;
       delivered?: unknown;
@@ -161,6 +162,7 @@ export function asLibrary(value: unknown): LibraryRow[] {
         createdAt: typeof item.createdAt === 'number' ? item.createdAt : 0,
         mediaType: typeof item.mediaType === 'string' ? item.mediaType : 'application/octet-stream',
         sessionId: typeof item.sessionId === 'string' ? item.sessionId : '',
+        ...(typeof item.runId === 'string' ? { runId: item.runId } : {}),
         // 出处只有跨空间那一档才有；单空间那档里所有行同源，带上它是噪声。
         ...(typeof item.workspaceId === 'string' ? { workspaceId: item.workspaceId } : {}),
         // 摘要用来折叠历史残渣（同一份字节两条记录），老宿主没有这个字段。

@@ -92,6 +92,165 @@ describe('产物跟着轮次走', () => {
     expect(shelf).not.toBeNull();
     expect(shelf?.querySelectorAll('[data-artifact-card]')).toHaveLength(2);
   });
+
+  it('历史回放按资料库里的运行归属把产物放回对应轮次', () => {
+    const state = fold([
+      frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
+      frame(2, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '继续' }),
+      frame(3, { type: 'message.delta', channel: 'answer', text: '第二轮完成' }),
+    ]);
+    const library = [
+      {
+        id: 'a1',
+        name: 'first.md',
+        kind: 'document',
+        status: 'available',
+        bytes: 10,
+        createdAt: 1,
+        mediaType: 'text/markdown',
+        sessionId: 's1',
+        runId: 'original-r1',
+      },
+      {
+        id: 'a2',
+        name: 'second.md',
+        kind: 'document',
+        status: 'available',
+        bytes: 20,
+        createdAt: 2,
+        mediaType: 'text/markdown',
+        sessionId: 's1',
+        runId: 'original-r2',
+      },
+    ];
+
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={library}
+        historicalRunIds={['original-r1', 'original-r2']}
+      />,
+    );
+
+    expect(turnAt(0)?.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
+    expect(turnAt(0)?.querySelector('[data-artifact-card="a2"]')).toBeNull();
+    expect(turnAt(1)?.querySelector('[data-artifact-card="a2"]')).not.toBeNull();
+  });
+
+  it('长对话截掉早期轮次后，窗口内产物仍按完整历史的运行归属定位', () => {
+    const currentRows = Array.from({ length: 400 }, (_, index) => ({
+      id: `current-${String(index)}`,
+      kind: 'text' as const,
+      frozen: true,
+      seq: index + 3,
+      text: `当前轮 ${String(index)}`,
+    }));
+    const state: TranscriptState = {
+      lastSeq: 402,
+      seen: new Set<string>(),
+      rows: [
+        { id: 'old', kind: 'text', frozen: true, seq: 1, text: '早期轮次' },
+        {
+          id: 'separator',
+          kind: 'text',
+          frozen: true,
+          seq: 2,
+          role: 'user',
+          text: '继续',
+        },
+        ...currentRows,
+      ],
+    };
+    const library = [
+      {
+        id: 'old-artifact',
+        name: 'old.md',
+        kind: 'document',
+        status: 'available',
+        bytes: 10,
+        createdAt: 1,
+        mediaType: 'text/markdown',
+        sessionId: 's1',
+        runId: 'original-r1',
+      },
+      {
+        id: 'current-artifact',
+        name: 'current.md',
+        kind: 'document',
+        status: 'available',
+        bytes: 20,
+        createdAt: 2,
+        mediaType: 'text/markdown',
+        sessionId: 's1',
+        runId: 'original-r2',
+      },
+    ];
+
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={library}
+        historicalRunIds={['original-r1', 'original-r2']}
+      />,
+    );
+
+    expect(document.querySelector('[data-artifact-card="current-artifact"]')).not.toBeNull();
+    expect(document.querySelector('[data-artifact-card="old-artifact"]')).toBeNull();
+  });
+
+  it('窗口从同一助手轮次中间截断时，该轮产物不会因块首行变化而消失', () => {
+    const rows = Array.from({ length: 401 }, (_, index) => ({
+      id: `same-turn-${String(index)}`,
+      kind: 'text' as const,
+      frozen: true,
+      seq: index + 1,
+      text: `同一轮 ${String(index)}`,
+    }));
+    const state: TranscriptState = { lastSeq: 401, seen: new Set<string>(), rows };
+
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={[
+          {
+            id: 'same-turn-artifact',
+            name: 'same-turn.md',
+            kind: 'document',
+            status: 'available',
+            bytes: 10,
+            createdAt: 1,
+            mediaType: 'text/markdown',
+            sessionId: 's1',
+            runId: 'original-r1',
+          },
+        ]}
+        historicalRunIds={['original-r1']}
+      />,
+    );
+
+    expect(document.querySelector('[data-artifact-card="same-turn-artifact"]')).not.toBeNull();
+  });
 });
 
 describe('任务清单跟着轮次走', () => {

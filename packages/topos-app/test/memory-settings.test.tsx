@@ -107,7 +107,7 @@ describe('设置里的记忆页', () => {
       [...document.querySelectorAll('[data-settings-pane]')]
         .map((node) => node.getAttribute('data-settings-pane'))
         .slice(-2),
-    ).toEqual(['diagnostics', 'memory']);
+    ).toEqual(['memory', 'diagnostics']);
     await user.click(pane);
 
     await waitFor(() => {

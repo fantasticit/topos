@@ -145,8 +145,22 @@ NOT 展示内部注入协议、记录标识、修订、作用域、召回策略�
 ### Requirement: 召回必须有本地基线与确定预算
 
 系统 SHALL 始终纳入 `always` 记录，并以 BM25、短语、标识和标签信号检索 `relevant` 记录。
-配置 embedding 时 SHALL 用 RRF 合并名次；失败或超时 SHALL 降级到本地基线。选择 SHALL 按
-完整记录受 token 预算约束，不得截断半条记录。
+有语义结果时 SHALL 用 RRF 合并可用名次；无语义结果时 SHALL 保留 BM25 分数。自动召回
+SHALL 在占用上下文前排除低置信词法候选并限制每路排名数量，但 MUST NOT 因此排除
+`always` 或精确命中。系统 SHALL 对 `always` 与 `relevant` 记忆同样计算精确证据。精确标识 SHALL 接受任意合法非空标识，
+要求完整标识符边界，并将连字号视为标识符延续；精确标签 SHALL 匹配连续完整词元序列；
+标识匹配 MUST NOT 修剪仓储中合法的首尾空白、改变大小写或执行 Unicode 规范化。汉字、平假名和片假名精确短语
+SHALL 要求查询与记忆两侧均有至少四个连续字符，并覆盖片假名长音符；共享检索分词器 SHALL 使用
+Unicode Script Extensions，使含长音符的片假名标签与正文保持连续词元；MUST NOT 跨空白拼接。
+拉丁文本的精确短语 MUST NOT 由单词内部子串产生。embedding 失败或超时 SHALL 降级到本地基线。选择 SHALL 先比较
+`always`、每一级精确信号和相关性，作用域只作同分裁决。最终快照 SHALL 按完整记录受 token 预算约束，
+不得截断半条记录，且事件 SHALL 记录过滤、排名上限与预算遗漏数。
+
+#### Scenario: 未配置 embedding 且通用词命中过多
+
+- **WHEN** 一条高相关用户记忆和多条只命中一个普通词元的工作区记忆同时命中
+- **THEN** 系统先选高相关记忆，不以作用域覆盖相关性
+- **AND** 低置信候选在占用上下文前被过滤并写入审计计数
 
 #### Scenario: embedding 超时
 

@@ -1,6 +1,7 @@
 ---
 name: market-reader
 description: Market reader specializing in A-share market review, main theme identification, sentiment cycle positioning, style rotation analysis, and sector strength ranking.
+tools: Read, Bash, connect_cloud_service
 ---
 
 # 市场解读师

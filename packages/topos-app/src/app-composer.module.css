@@ -45,8 +45,18 @@
 }
 
 :global(html[data-glass='on']) .form {
-  background: transparent;
-  border-color: hsl(var(--foreground) / 0.08);
+  background: var(--glass-surface-strong);
+  border-color: var(--glass-edge-strong);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-strong);
+  -webkit-backdrop-filter: var(--glass-blur-strong);
+}
+
+:global(html[data-native-style='liquid-glass']) .form:focus-within {
+  border-color: var(--glass-edge-strong);
+  box-shadow:
+    var(--glass-shadow),
+    0 0 0 3px hsl(var(--glass-aurora) / 0.14);
 }
 
 :global(html[data-native-style='bubble']) .form {
@@ -167,6 +177,10 @@
   border-radius: 17px 17px 12px 12px;
 }
 
+:global(html[data-native-style='liquid-glass']) .body {
+  background: transparent;
+}
+
 .field {
   width: 100%;
 }
@@ -194,6 +208,15 @@
 
 .toolbarRight {
   flex: 0 1 auto;
+}
+
+/* 与发送主按钮组成一组：方形热区避免按钮外形被纵向拉长。 */
+.toolbarRight :global([data-composer-shortcut='true']) {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  margin-left: -8px;
+  padding-inline: 0;
 }
 
 .toolbarRight > div {

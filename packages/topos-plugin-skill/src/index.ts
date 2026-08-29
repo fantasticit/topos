@@ -37,10 +37,10 @@
  *  2. `toolExtensions: [skillToolExtension()]`；
  *  3. `promptDirs` 加上 `skillPromptDir()`；
  *  4. `promptContext.flags` 并进 `skillPromptFlags(config)`，
- *     `promptContext.vars` 并进 `skillPromptVars(await skillCatalogOf(source))`。
+ *     `promptContext.vars` 并进 `skillPromptVars(await source.list())`。
  *
  * 第 2 与第 4 条**必须同进同出**；第 4 条里的变量漏了更坏——那一节照常渲染，
- * 只是清单被掏空，模型于是"知道有技能这回事，但一个名字都看不到"。
+ * 只是名称索引被掏空，模型于是"知道有技能这回事，但一个名字都看不到"。
  *
  * **本包不注册任何进程级的东西**，因此没有 `register.ts`：它不发模型可见事件、
  * 不挂拦截器、不登记工作项执行体。引它只是为了拿到上面那几个函数。

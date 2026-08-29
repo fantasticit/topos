@@ -26,7 +26,7 @@ import { useAutomation } from './use-automation.js';
 import { applyAppearance } from './appearance.js';
 import { antdTheme } from './antd-theme.js';
 import './antd-button.css';
-import { NATIVE_SKIN, surfaceFromSkin } from './skin.js';
+import { NATIVE_SKIN, skinColorsForScheme, surfaceFromSkin } from './skin.js';
 import { surfaceOf } from './theme.js';
 import { useAppearanceSync } from './use-appearance-sync.js';
 import { useWindowChrome } from './use-window-chrome.js';
@@ -41,6 +41,7 @@ import {
   rememberName,
 } from './host-commands.js';
 import { AgentAvatarProvider } from './AgentAvatar.js';
+import { contextUsageLoader } from './context-usage.js';
 import { avatarsByAgentOf } from './summon-catalog.js';
 import type { HostBridge } from './host-bridge.js';
 import {
@@ -63,7 +64,7 @@ import { useMcp } from './use-mcp.js';
 import { useTeamBoardRefresh } from './use-team-board.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import { usePointerModality } from './use-pointer-modality.js';
-import { useHistoryDurations } from './use-history-durations.js';
+import { useHistoryRuns } from './use-history-durations.js';
 
 function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
@@ -176,7 +177,7 @@ export function App(props: AppProps) {
   const surface =
     state.skin.origin === 'native' && state.skin.id === NATIVE_SKIN.id
       ? surfaceOf(state.scheme)
-      : surfaceFromSkin(state.skin.colors, state.scheme);
+      : surfaceFromSkin(skinColorsForScheme(state.skin, state.scheme), state.scheme);
   const sessions = titledSessions(
     live.connected ? live.sessions : state.sessions,
     live.transcripts,
@@ -188,11 +189,7 @@ export function App(props: AppProps) {
    */
   useSessionNotifications(sessions);
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
-  const historicalDurations = useHistoryDurations(
-    bridge,
-    state.currentSessionId,
-    state.workspaceId,
-  );
+  const historicalRuns = useHistoryRuns(bridge, state.currentSessionId, state.workspaceId);
   const transcript =
     state.currentSessionId !== null && live.transcripts[state.currentSessionId] !== undefined
       ? live.transcripts[state.currentSessionId]
@@ -399,7 +396,8 @@ export function App(props: AppProps) {
           assets={assets}
           userName={live.userName}
           transcript={transcript ?? emptyTranscript()}
-          historicalDurations={historicalDurations}
+          historicalDurations={historicalRuns.map((run) => run.durationMs)}
+          historicalRunIds={historicalRuns.map((run) => run.runId)}
           workTree={workTree}
           liveConnected={live.connected}
           workspaces={workspaces}
@@ -506,6 +504,7 @@ export function App(props: AppProps) {
             }
           }}
           onSaveComposerSendShortcut={composerShortcutSaver}
+          {...contextUsageLoader(bridge, state.workspaceId, state.currentSessionId)}
           onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
           {...(actions === undefined ? {} : { actions })}
           mcp={mcp}

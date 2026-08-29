@@ -81,6 +81,10 @@
   cursor: pointer;
 }
 
+.workspace + .workspace {
+  margin-top: 4px;
+}
+
 .workspaceCopy {
   display: flex;
   min-width: 0;
@@ -303,5 +307,27 @@
 
   .tasks {
     overflow: visible;
+  }
+}
+
+@media (max-width: 560px) {
+  .tasksHead {
+    display: none;
+  }
+
+  .task {
+    grid-template-columns: 17px minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    padding-block: 10px;
+  }
+
+  .taskState {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .taskTime {
+    grid-column: 2 / -1;
+    grid-row: 2;
   }
 }

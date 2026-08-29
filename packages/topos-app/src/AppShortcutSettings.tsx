@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { Button, Form } from 'antd';
+import { Button } from 'antd';
+import { X } from 'lucide-react';
 
 import {
   shortcutFromEvent,
@@ -11,6 +12,13 @@ import styles from './app-shortcut-settings.module.css';
 
 type ShortcutField = keyof AppShortcuts;
 
+function recorderLabel(recording: boolean, value: AppShortcutBinding): string {
+  if (recording) {
+    return '请按下快捷键…';
+  }
+  return value === 'none' ? '点击设置快捷键' : shortcutLabel(value);
+}
+
 export function AppShortcutSettings(props: {
   readonly shortcuts: AppShortcuts;
   readonly onChange: (shortcuts: AppShortcuts) => void;
@@ -18,10 +26,10 @@ export function AppShortcutSettings(props: {
   return (
     <section className={styles.section} data-app-shortcut-settings="true">
       <div className={styles.heading}>
-        <strong>全局操作</strong>
+        <strong>通用</strong>
         <span>选中一项后直接按下新的快捷键。Esc 取消，Backspace 或 Delete 清除。</span>
       </div>
-      <Form layout="vertical">
+      <div className={styles.card}>
         <ShortcutRecorder
           label="收起或展开侧边栏"
           field="toggleSidebar"
@@ -38,7 +46,7 @@ export function AppShortcutSettings(props: {
           onChange={props.onChange}
           shortcuts={props.shortcuts}
         />
-      </Form>
+      </div>
     </section>
   );
 }
@@ -84,27 +92,43 @@ function ShortcutRecorder(props: {
     setError('');
   };
   return (
-    <Form.Item
-      label={props.label}
-      help={error}
-      {...(error === '' ? {} : { validateStatus: 'error' as const })}
-    >
-      <Button
-        block
-        className={styles.recorder ?? ''}
-        data-recording={String(recording)}
-        aria-label={`${props.label}：${recording ? '正在录入快捷键' : shortcutLabel(props.value)}`}
-        onClick={() => {
-          setRecording(true);
-          setError('');
-        }}
-        onBlur={() => setRecording(false)}
-        onKeyDown={onKeyDown}
-      >
-        <span>{recording ? '请按下快捷键…' : shortcutLabel(props.value)}</span>
-        <small>{recording ? 'Esc 取消' : '点击后重新录入'}</small>
-      </Button>
-    </Form.Item>
+    <div className={styles.row} data-shortcut-row={props.field}>
+      <span className={styles.label}>{props.label}</span>
+      <div className={styles.control}>
+        <Button
+          className={styles.recorder ?? ''}
+          data-recording={String(recording)}
+          data-shortcut-field={props.field}
+          aria-label={`${props.label}：${recording ? '正在录入快捷键' : shortcutLabel(props.value)}`}
+          onClick={() => {
+            setRecording(true);
+            setError('');
+          }}
+          onBlur={() => setRecording(false)}
+          onKeyDown={onKeyDown}
+        >
+          <span>{recorderLabel(recording, props.value)}</span>
+        </Button>
+        {props.value === 'none' ? null : (
+          <Button
+            type="text"
+            className={styles.clear ?? ''}
+            aria-label={`清除${props.label}快捷键`}
+            icon={<X size={16} />}
+            onClick={() => {
+              updateBinding(props, 'none');
+              setRecording(false);
+              setError('');
+            }}
+          />
+        )}
+        {error === '' ? null : (
+          <span className={styles.error} role="alert">
+            {error}
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -13,12 +13,16 @@
  * 判据落在**发出去的请求**（问的是哪个团队、带不带 `sinceSeq`）与**灌回来的状态**上，
  * 不断言文案。
  */
-import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AgentAvatarProvider } from '@/AgentAvatar.js';
 import { App } from '@/App.js';
+import { TeamBoard } from '@/TeamBoard.js';
 import { initialState } from '@/app-state.js';
+import { resetAvatarCache } from '@/avatar-source.js';
 import { loadWorkspaceScope } from '@/host-commands.js';
+import type { HostBridge } from '@/host-bridge.js';
 import { emptyLive, reduceLive, type LiveAction } from '@/live-state.js';
 import type { TeamBoardData } from '@/team-board-data.js';
 import type { GuiRow, TranscriptState } from '@/transcript-model.js';
@@ -28,6 +32,41 @@ import { createFakeHost } from './fake-host.js';
 
 afterEach(() => {
   cleanup();
+  resetAvatarCache();
+});
+
+describe('黑板名册的专家身份', () => {
+  it('成员名称与专家标识相同时，仍展示专家头像与专家名称', async () => {
+    const call = vi.fn(async () => ({ mediaType: 'image/png', bytes: 'iVBORw0KGgo=' }));
+    const row: GuiRow = {
+      id: 'member::researcher::work-1',
+      kind: 'member',
+      seq: 1,
+      frozen: false,
+      name: 'researcher',
+      expert: 'researcher',
+      status: 'running',
+    };
+    render(
+      <AgentAvatarProvider
+        bridge={{ call } as unknown as HostBridge}
+        avatars={new Map([['researcher', { id: 'research-team', path: 'avatars/researcher.png' }]])}
+      >
+        <TeamBoard rows={[row]} board={{ topics: [], entries: [] }} />
+      </AgentAvatarProvider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        document
+          .querySelector('[data-member-name="researcher"] [data-agent-avatar]')
+          ?.getAttribute('data-agent-avatar'),
+      ).toBe('image');
+    });
+    expect(
+      document.querySelector('[data-member-name="researcher"] [data-roster-expert]'),
+    ).not.toBeNull();
+  });
 });
 
 function hydrateOf(host: ReturnType<typeof createFakeHost>) {

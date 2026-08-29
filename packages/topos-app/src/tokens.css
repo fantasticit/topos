@@ -162,7 +162,7 @@
    * 而 antd 那一侧（`antd-theme.ts` 把它交给了 `fontSize` token）反倒是对的。
    * 现象因此是"一部分控件变了、正文与标签纹丝不动"，比整个不动更像是坏了。
    */
-  --type-size: 15px;
+  --type-size: 14px;
 
   /*
    * **一句用户消息的行高**。输入框里打出来的那句话，和它此后在气泡里的样子，
@@ -176,8 +176,7 @@
   --leading-message: 1.55;
 
   /*
-   * **字号档位表**。倍数按默认档 15px 折算为明确的语义阶梯：
-   * 12 / 13 / 14 / 15 / 16 / 17 / 20 / 24 / 28 / 36。
+   * **字号档位表**。倍数相对根字号缩放；默认根字号为 14px，用户仍可在设置中调整。
    *
    * 建成一张表而不是各处现算 `calc()`：档位数量有限（十档），而"这两处该不该同号"
    * 是设计问题，散在二十个文件里就没人答得了。此前真实存在的形态是 11 与 11.5、
@@ -237,6 +236,44 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --space-page-inline: 16px;
+    --space-page-block: 20px;
+    --space-panel: 16px;
+    --space-card: 14px;
+  }
+
+  :where(.ant-modal) {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    margin: 12px auto;
+  }
+
+  .ant-drawer .ant-drawer-content-wrapper {
+    max-width: calc(100vw - 12px);
+  }
+
+  .ant-drawer .ant-drawer-body {
+    padding: 16px;
+  }
+
+  :where(.ant-dropdown, .ant-popover, .ant-select-dropdown) {
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (pointer: coarse) {
+  :where(.ant-btn, .ant-input-affix-wrapper, .ant-select-selector, .ant-picker) {
+    min-height: 44px;
+  }
+
+  :where(.ant-btn-icon-only) {
+    min-width: 44px;
+  }
 }
 
 /* Ant 按钮里的 SVG 不参与文字基线计算，避免不同图形把按钮内容顶高或压低。 */

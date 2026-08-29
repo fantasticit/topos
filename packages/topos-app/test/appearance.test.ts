@@ -21,14 +21,14 @@ const pictured = userSkinOf('data:image/png;base64,aa', {
 });
 
 describe('字号分档', () => {
-  it('七档均匀档位，默认是第二档，就近吸附', () => {
+  it('八档字号档位，默认是第二档，就近吸附', () => {
     expect([
       TYPE_SIZE_STEPS.length,
       TYPE_SIZE_STEPS[1],
       snapTypeSize(12),
       snapTypeSize(14),
       snapTypeSize(Number.NaN),
-    ]).toEqual([7, DEFAULT_APPEARANCE.typeSize, 12, 15, DEFAULT_APPEARANCE.typeSize]);
+    ]).toEqual([8, DEFAULT_APPEARANCE.typeSize, 12, 14, DEFAULT_APPEARANCE.typeSize]);
   });
 });
 
@@ -63,6 +63,19 @@ describe('外观应用到根节点', () => {
       'paper',
     ]);
     expect(root.style.getPropertyValue('--foreground')).not.toBe('');
+  });
+
+  it('液态玻璃会开启材质布局，切回其他风格时不残留', () => {
+    const liquidGlass = nativeSkinOf('native-liquid-glass');
+    const paper = nativeSkinOf('native-paper');
+    expect([liquidGlass, paper]).not.toContain(undefined);
+    const root = document.createElement('div');
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: liquidGlass! }, 'dark');
+    expect([root.dataset.nativeStyle, root.dataset.glass]).toEqual(['liquid-glass', 'on']);
+
+    applyAppearance(root, { ...DEFAULT_APPEARANCE, skin: paper! }, 'light');
+    expect([root.dataset.nativeStyle, root.dataset.glass]).toEqual(['paper', undefined]);
   });
 });
 

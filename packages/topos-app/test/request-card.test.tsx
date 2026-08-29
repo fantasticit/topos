@@ -94,6 +94,40 @@ describe('提问卡片答完之后', () => {
 });
 
 describe('转录请求卡片', () => {
+  it('MCP 审批展示外部工具身份和访问地址，不呈现内部边界标识', () => {
+    const frame: RequestFrame = {
+      ...permissionFrame('ap-mcp'),
+      request: {
+        type: 'permission',
+        toolName: 'mcp__remote__search',
+        violation: {
+          kind: 'host.tool',
+          tool: 'mcp__remote__search',
+          scope: 'mcp',
+          address: 'https://127.0.0.1:9443/mcp',
+        },
+      },
+    };
+    render(
+      <TranscriptPane
+        transcript={applyFrame(emptyTranscript(), frame)}
+        session={{
+          sessionId: 's',
+          workspaceId: 'w',
+          phase: 'needs-input',
+          pendingRequests: [{ id: 'ap-mcp', request: frame.request }],
+        }}
+      />,
+    );
+
+    const card = document.querySelector('[data-request="ap-mcp"]');
+    expect(card?.querySelector('[data-request-tool="mcp"]')).not.toBeNull();
+    expect(
+      card?.querySelector('[data-request-address="https://127.0.0.1:9443/mcp"]'),
+    ).not.toBeNull();
+    expect(card?.querySelector('[data-request-violation]')).toBeNull();
+  });
+
   it('未决 permission 在转录里只读，没有允许键', () => {
     render(
       <TranscriptPane

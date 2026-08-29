@@ -63,8 +63,9 @@ const EMPTY_RESULT: MemorySearchResult = Object.freeze({
   truncated: false,
 });
 
-/** 汉字与日文假名：这些文字之间不写空格，需要二元切分。韩文有空格，按词处理。 */
-const CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+/** 汉字与日文假名：脚本扩展同时覆盖片假名长音符，韩文仍按词处理。 */
+const CJK_RE =
+  /[\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]/u;
 /** 构成"词"的字符：字母、数字、组合符号。其余（标点、空白、符号）一律是分隔符。 */
 const WORD_RE = /[\p{Letter}\p{Number}\p{Mark}]/u;
 

@@ -864,22 +864,19 @@ async function pluginWiringOf(
   const facts = suppliedFacts ?? (await wiringFactsOf(input));
   const extensions = extensionsOf(input, facts, memory);
   /*
-   * **递进去的是两个数，不是两份名单。**
+   * **专家递数量，技能递有上限的名称索引。**
    *
    * 这里从前算的是 `expertCatalogOf` / `skillCatalogOf` 的整份输出，然后整份进系统
-   * 提示词——实测专家那份 7,762 字符、技能那份 2,287 字符，两份加起来占整份系统提示词
-   * 的六成以上，而它们**每一轮请求都发**。判据是：**提示词里只留「不知道就会做错事」
-   * 的策略，「有什么可用」一律改成按需检索。** 名单改由工具按需取
-   * （`subagent_experts`、以及不给 `name` 的 `Skill`）。
+   * 提示词——实测专家那份 7,762 字符、技能那份 2,287 字符，两份都每轮必发。专家仍只
+   * 报数量；技能只报数量会让模型完全不查，因此改为仅常驻名称，描述与正文仍按需取得。
    *
-   * 留下报数是因为撤名单唯一真正的代价是"模型压根不去查"：一句不带数量、不带入口的
-   * 指针等于没有。两个数都从**这次真正装上的那份来源**数——专家那份是工作区级的资产
-   * （插件不认识工作区），技能那份是三层叠加后与 `skillToolExtension()` 同一个对象。
+   * 两者都从**这次真正装上的来源**取得——专家那份是工作区级资产（插件不认识工作区），
+   * 技能那份是三层叠加后与 `skillToolExtension()` 同一个对象。
    *
    * 漏递它**不响**：那一节照常渲染，那一格被插件那句兜底话顶掉。
    */
   const expertCount = (await facts.experts.list()).length;
-  const skillCount = (await facts.skills.list()).length;
+  const skillNames = await facts.skills.list();
   /*
    * **三方插件那一批标志**。与上面那两问走同一个 `state.full` 承诺，因此这一行不多
    * 起一遍 `import()`、也不多问一次授信。
@@ -986,7 +983,7 @@ async function pluginWiringOf(
       vars: {
         ...subagentPromptVars(expertCount),
         ...teamPromptVarsOf({ extensions }),
-        ...skillPromptVars(skillCount),
+        ...skillPromptVars(skillNames),
       },
     },
   };

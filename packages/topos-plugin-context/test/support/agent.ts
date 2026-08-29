@@ -38,6 +38,14 @@ import {
 
 import { createFakeTransport, type FakeTransport, type ScriptedAttempt } from './model';
 
+const WINDOWS_TEST_SHELL = [
+  'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+  '-NoLogo',
+  '-NoProfile',
+  '-NonInteractive',
+  '-Command',
+] as const;
+
 /**
  * 只报告事实的假沙箱：包装成一条"什么都没做"的 argv。
  *
@@ -103,6 +111,7 @@ export async function makeAgentFixture(
         modelName: 'topos-test-model',
         deploymentMode: 'workspace-write',
         requiredEnforcement: 'full',
+        ...(process.platform === 'win32' ? { shell: WINDOWS_TEST_SHELL } : {}),
         // 退避基数归零 + 假睡眠：单测里绝不真的等，否则用例的成败取决于运气。
         retry: { baseDelayMs: 0, sleep: async () => {} },
         ...config,

@@ -256,7 +256,11 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 4px 0 38px;
+  /*
+   * 正文行内图标使用 22px 画布，动作按钮的命中框是 28px。动作行向左补两者
+   * 半径之差，复制图标的中心就与正文图标中心重合，同时保留完整点击热区。
+   */
+  padding: 2px 4px 0 calc(var(--assistant-content-inset) - (28px - var(--icon-inline-box)) / 2);
 }
 
 .actions :global(.ant-btn) {
@@ -309,33 +313,27 @@
   padding: 2px 0;
 }
 
-/*
- * 每轮回答的固定收尾区。事件发生处仍保留产物行，这里额外汇总一次，让交付结果不被
- * 后续文字与活动淹没；数据只取当前 AssistantTurn，不能从整段会话的资料库反推。
- */
+/* 产物是正文流的直接延续，不另造标题、分隔线或额外水平层级。 */
 .turnArtifacts {
-  display: grid;
-  gap: 6px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid hsl(var(--border));
-}
-
-.turnArtifactsLabel {
-  color: hsl(var(--foreground) / 0.5);
-  font-size: var(--fs-xs);
-  font-weight: 500;
+  margin: 0;
+  padding: 0;
 }
 
 .artifact {
+  appearance: none;
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   min-width: 0;
   max-width: 100%;
   height: auto;
-  padding: 2px 4px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
   color: hsl(var(--foreground) / 0.68);
+  cursor: pointer;
+  font: inherit;
   font-size: var(--fs-sm);
   line-height: 1.45;
   text-align: left;
@@ -376,15 +374,6 @@
   display: block;
   width: var(--icon-glyph-sm);
   height: var(--icon-glyph-sm);
-}
-
-.artifactAll {
-  display: grid;
-  gap: 6px;
-  margin-top: 24px;
-  margin-inline-start: var(--conversation-content-inset, 38px);
-  padding-top: 14px;
-  border-top: 1px solid hsl(var(--border));
 }
 
 /*

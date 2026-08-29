@@ -61,6 +61,7 @@ export function artifactRowOf(entry: ArtifactEntry, workspaceRoot?: string | und
     createdAt: entry.artifact.createdAt,
     mediaType: entry.artifact.mediaType,
     sessionId: entry.artifact.origin.sessionId,
+    runId: entry.artifact.origin.runId,
     /*
      * **摘要要上线**：界面靠它折叠「同一份字节两条记录」的历史残渣
      * （收录与显式发布各写了一条，名字还不同）。产生重复的那条路已经修了，

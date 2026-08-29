@@ -82,6 +82,32 @@ describe('转录 request 行', () => {
     ]).toEqual(['request', 'permission', 'c1', 'Write', 'path.outside', 'kernel']);
   });
 
+  it('MCP permission 结构化投影外部访问地址与作用域', () => {
+    const state = applyFrame(emptyTranscript(), {
+      v: 1,
+      runId: 'r',
+      seq: 1,
+      ts: 1,
+      kind: 'request',
+      id: 'ap-mcp',
+      request: {
+        type: 'permission',
+        toolName: 'mcp__remote__search',
+        violation: {
+          kind: 'host.tool',
+          tool: 'mcp__remote__search',
+          scope: 'mcp',
+          address: 'https://127.0.0.1:9443/mcp',
+        },
+      },
+    } as ServerFrame);
+
+    expect(state.rows[0]).toMatchObject({
+      violationScope: 'mcp',
+      accessAddress: 'https://127.0.0.1:9443/mcp',
+    });
+  });
+
   it('出队后同一 request 行不再 pending', () => {
     const row = requestRow('ap1', 'permission');
     expect(requestStatusOf(row, { pendingIds: ['ap1'], outcomes: {} })).toBe('pending');

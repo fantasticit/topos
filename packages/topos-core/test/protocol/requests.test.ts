@@ -133,6 +133,50 @@ describe('protocol/requests 审批四态', () => {
 });
 
 describe('protocol/requests 结构化边界信息', () => {
+  it('MCP 审批保留脱敏访问地址，工作区授权回复保留授权范围', () => {
+    const request: ServerFrame = {
+      v: PROTOCOL_VERSION,
+      vMinor: PROTOCOL_MINOR_VERSION,
+      runId: 'run-1',
+      seq: 1,
+      ts: 1,
+      kind: 'request',
+      id: 'req-1',
+      request: {
+        type: 'permission',
+        violation: {
+          kind: 'host.tool',
+          tool: 'mcp__remote__search',
+          scope: 'mcp',
+          address: 'https://127.0.0.1:9443/mcp',
+        },
+      },
+    };
+    const reply: ClientFrame = {
+      v: PROTOCOL_VERSION,
+      vMinor: PROTOCOL_MINOR_VERSION,
+      runId: 'run-1',
+      seq: 2,
+      ts: 2,
+      kind: 'reply',
+      id: 'req-1',
+      payload: {
+        type: 'permission',
+        decision: 'allowed-once',
+        approvalScope: 'workspace',
+      },
+    };
+
+    expect(decodeServerFrame(encodeFrame(request))).toMatchObject({
+      ok: true,
+      frame: { request: { violation: { address: 'https://127.0.0.1:9443/mcp' } } },
+    });
+    expect(decodeClientFrame(encodeFrame(reply))).toMatchObject({
+      ok: true,
+      frame: { payload: { approvalScope: 'workspace' } },
+    });
+  });
+
   it('边界类型是枚举，不是自由文本', () => {
     expect([...BOUNDARY_VIOLATION_KINDS]).toEqual([
       'path.outside',

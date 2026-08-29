@@ -20,7 +20,18 @@ describe('MCP 工具审批边界', () => {
       kind: 'host.tool',
       tool: subject.toolName,
       scope: 'mcp',
+      address: 'https://127.0.0.1:9443/mcp',
     });
+  });
+
+  it('工作区授权按服务器动态生效，不改变其他工作区或其他服务器', () => {
+    const tool = mcpTool();
+    const allowed = new Set<string>();
+    const guard = mcpBoundaryGuard(runtime(tool, 'ask'), [tool], undefined, allowed);
+
+    expect(guard(subject)?.kind).toBe('host.tool');
+    allowed.add('remote');
+    expect(guard(subject)).toBeUndefined();
   });
 
   it('只有服务器显式受信任时豁免 MCP 审批，其他宿主边界仍生效', () => {
@@ -52,6 +63,9 @@ function runtime(tool: Tool, approval: 'ask' | 'trusted'): McpRuntime {
     selectTools: () => ({ tools: [tool], diagnostics: [], isolatedServerIds: [] }),
     reconcileTools: (tools) => ({ tools, diagnostics: [], isolatedServerIds: [] }),
     approvalForTool: (candidate) => (candidate === tool ? approval : undefined),
+    serverIdForTool: (candidate) => (candidate === tool ? 'remote' : undefined),
+    accessAddressForTool: (candidate) =>
+      candidate === tool ? 'https://127.0.0.1:9443/mcp' : undefined,
     isolateServers: () => undefined,
     close: async () => undefined,
   };

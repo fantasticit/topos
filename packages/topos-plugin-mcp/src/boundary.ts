@@ -6,17 +6,29 @@ export function mcpBoundaryGuard(
   runtime: McpRuntime,
   tools: readonly Tool[],
   fallback?: BoundaryGuard,
+  workspaceAllowedServerIds: ReadonlySet<string> = new Set(),
 ): BoundaryGuard {
   const approvals = new Map(
     tools.flatMap((tool) => {
       const approval = runtime.approvalForTool(tool);
-      return approval === undefined ? [] : [[tool.name, approval] as const];
+      const serverId = runtime.serverIdForTool(tool);
+      if (approval === undefined || serverId === undefined) {
+        return [];
+      }
+      return [
+        [tool.name, { approval, serverId, address: runtime.accessAddressForTool(tool) }] as const,
+      ];
     }),
   );
   return (subject) => {
-    const approval = approvals.get(subject.toolName);
-    if (approval === 'ask') {
-      return { kind: 'host.tool', tool: subject.toolName, scope: 'mcp' };
+    const entry = approvals.get(subject.toolName);
+    if (entry?.approval === 'ask' && !workspaceAllowedServerIds.has(entry.serverId)) {
+      return {
+        kind: 'host.tool',
+        tool: subject.toolName,
+        scope: 'mcp',
+        ...(entry.address === undefined ? {} : { address: entry.address }),
+      };
     }
     return fallback?.(subject);
   };

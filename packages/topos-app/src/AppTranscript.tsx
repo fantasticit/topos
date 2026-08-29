@@ -103,6 +103,8 @@ export function TranscriptPane(props: {
    * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
    */
   historicalDurations?: readonly (number | undefined)[];
+  /** 与助手轮次对齐的原运行标识；历史产物据此回到产生它的那一轮。 */
+  historicalRunIds?: readonly (string | undefined)[];
   /**
    * 「今天」是哪一天，用来决定时刻要不要带上日期。**读一次钉住**，别每次重渲都读——
    * 与诊断页的失败清单同一条（`FailureGroupList`）。传进来是为了测得出跨天那一档。
@@ -124,11 +126,17 @@ export function TranscriptPane(props: {
    * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
    */
   const surface = surfaceRows(props.transcript.rows);
-  const durationByRowId = durationRowsOf(groupTurns(surface), props.historicalDurations ?? []);
+  const surfaceBlocks = groupTurns(surface);
+  const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
   const rows = windowRows(surface, TRANSCRIPT_WINDOW);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
   const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
+  const artifactRowsByBlock = artifactRowsByBlockOf(
+    surfaceBlocks,
+    props.historicalRunIds ?? [],
+    artifacts,
+  );
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
   return (
@@ -162,16 +170,12 @@ export function TranscriptPane(props: {
                 outcomes={outcomes}
                 board={props.board ?? emptyBoard()}
                 {...(historicalDurationMs === undefined ? {} : { historicalDurationMs })}
+                historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
                 onOpenLibrary={props.onOpenLibrary}
                 {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
               />
             );
           })}
-          <SessionArtifacts
-            artifacts={artifacts}
-            onOpenLibrary={props.onOpenLibrary}
-            {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
-          />
         </div>
       </div>
       {preview === null ? null : (
@@ -216,39 +220,7 @@ function durationRowsOf(
   return byRow;
 }
 
-/**
- * 会话级的产物清单。**铺在整段对话的末尾，不冒充某一轮的产物**。
- *
- * 转录里逐件产物已经由 `artifact.published` 落成行了（跟着轮次走）。但历史会话是从
- * 日志重放出来的，而日志里没有这个事件（它是 agent 事件，不是会话事件）——那种情况下
- * 唯一能证明"这个会话产出过东西"的仍是资料库。只给一个计数入口会把最重要的交付结果藏掉，
- * 因此在会话末尾逐件列出；它们仍然明确属于整段会话，不会被塞进最新一轮助手消息。
- */
-function SessionArtifacts(props: {
-  artifacts: readonly LibraryRow[];
-  onOpenLibrary?: (() => void) | undefined;
-  onOpenArtifact?: ((id: string) => void) | undefined;
-}) {
-  if (props.artifacts.length === 0) {
-    return null;
-  }
-  return (
-    <section
-      className={styles.artifactAll ?? ''}
-      data-artifact-all="true"
-      data-artifact-count={String(props.artifacts.length)}
-      aria-label="对话产物"
-    >
-      <span className={styles.turnArtifactsLabel}>对话产物</span>
-      <ArtifactShelf
-        rows={props.artifacts.map(artifactRowOfLibraryItem)}
-        onOpenLibrary={props.onOpenLibrary}
-        onOpenArtifact={props.onOpenArtifact}
-      />
-    </section>
-  );
-}
-
+/** 资料库条目转成转录产物行；历史回放据 `runId` 把它放回原助手轮次。 */
 function artifactRowOfLibraryItem(item: LibraryRow): GuiRow {
   return {
     id: `artifact-${item.id}`,
@@ -258,6 +230,33 @@ function artifactRowOfLibraryItem(item: LibraryRow): GuiRow {
     name: item.name,
     bytes: item.bytes,
   };
+}
+
+function artifactRowsByBlockOf(
+  blocks: ReturnType<typeof groupTurns>,
+  historicalRunIds: readonly (string | undefined)[],
+  artifacts: readonly LibraryRow[],
+): ReadonlyMap<string, readonly GuiRow[]> {
+  const byBlock = new Map<string, readonly GuiRow[]>();
+  let assistantIndex = 0;
+  for (const block of blocks) {
+    if (block.kind !== 'assistant') {
+      continue;
+    }
+    const runId = historicalRunIds[assistantIndex] ?? block.rows.find((row) => row.runId)?.runId;
+    assistantIndex += 1;
+    const blockId = block.rows[0]?.id;
+    if (blockId === undefined || runId === undefined) {
+      continue;
+    }
+    const rows = artifacts
+      .filter((artifact) => artifact.runId === runId)
+      .map(artifactRowOfLibraryItem);
+    for (const row of block.rows) {
+      byBlock.set(row.id, rows);
+    }
+  }
+  return byBlock;
 }
 
 function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string) => void }) {
@@ -304,6 +303,7 @@ function AssistantTurn(props: {
   onOpenLibrary?: (() => void) | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
   historicalDurationMs?: number | undefined;
+  historicalArtifacts?: readonly GuiRow[] | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
@@ -311,7 +311,12 @@ function AssistantTurn(props: {
   const durationMs =
     props.rows.find((row) => row.durationMs !== undefined)?.durationMs ??
     props.historicalDurationMs;
-  const artifacts = props.rows.filter((row) => row.kind === 'artifact');
+  const liveArtifacts = props.rows.filter((row) => row.kind === 'artifact');
+  const liveArtifactIds = new Set(liveArtifacts.map((row) => row.id));
+  const artifacts = [
+    ...liveArtifacts,
+    ...(props.historicalArtifacts ?? []).filter((row) => !liveArtifactIds.has(row.id)),
+  ];
   return (
     <article className={styles.assistant} data-role="assistant">
       <header className={styles.head} data-assistant-head="true">
@@ -350,9 +355,8 @@ function AssistantTurn(props: {
             className={styles.turnArtifacts}
             data-turn-artifacts="true"
             data-turn-artifact-count={String(artifacts.length)}
-            aria-label="本轮交付"
+            aria-label="本轮产物"
           >
-            <span className={styles.turnArtifactsLabel}>本轮交付</span>
             <ArtifactShelf
               rows={artifacts}
               onOpenLibrary={props.onOpenLibrary}
@@ -581,8 +585,9 @@ function ArtifactRow(props: {
   const bytes = props.row.bytes;
   const artifactId = props.row.id.replace(/^artifact-/, '');
   return (
-    <Button
-      type="text"
+    <div
+      role="button"
+      tabIndex={0}
       className={styles.artifact ?? ''}
       data-artifact-card={artifactId}
       data-row="artifact"
@@ -594,12 +599,23 @@ function ArtifactRow(props: {
         }
         props.onOpenLibrary?.();
       }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') {
+          return;
+        }
+        event.preventDefault();
+        if (props.onOpenArtifact !== undefined) {
+          props.onOpenArtifact(artifactId);
+          return;
+        }
+        props.onOpenLibrary?.();
+      }}
     >
       <span className={styles.artifactIcon} aria-hidden="true">
         <FileText />
       </span>
       <span className={styles.artifactName}>{props.row.name}</span>
-    </Button>
+    </div>
   );
 }
 

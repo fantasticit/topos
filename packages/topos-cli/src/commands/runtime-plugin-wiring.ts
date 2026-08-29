@@ -3,7 +3,7 @@
  *
  * 与 `runtime-plugins.ts` 是两回事：那边是外部包的授信与加载，这边是同仓插件的装配。
  * 与 `runtime-capabilities.ts` 也是两回事：那边算"这台机器这一次的事实"
- * （壳、沙箱、专家、技能数、图像外发），把结论递进来；这边只做**纯粹的拼装**，
+ * （壳、沙箱、专家、技能名称、图像外发），把结论递进来；这边只做**纯粹的拼装**，
  * 不读盘、不探测、不 await——这也是本文件里所有入参都是算好的值的原因。
  */
 import { randomUUID } from 'node:crypto';
@@ -156,14 +156,14 @@ export function pluginWiringOf(
    */
   experts: ExpertSuite,
   /**
-   * 这一次有多少份技能。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
+   * 这一次可发现的技能名称。**与专家那一栏同一条理由**（列表要 await，本函数是同步的）。
    *
-   * 递的是一个数不是那份清单：清单从前整份进系统提示词（实测 2,287 字符 / 每轮必发），
-   * 现在改由不给 `name` 的 `Skill` 按需取，那一节只留一句带数量与入口的指针。
+   * 只递名称，不递描述与正文：完整清单从前每轮必发 2,287 字符；后来只递数量又让模型
+   * 经常完全不查。名称索引负责发现，完整信息仍由不给 `name` 的 `Skill` 按需取。
    *
-   * 漏递它的现象是**不响**：那一节照常渲染，数被插件那句兜底话顶掉。
+   * 漏递它的现象是**不响**：那一节照常渲染，名称被插件那句兜底话顶掉。
    */
-  skillCount: number,
+  skillNames: readonly string[],
   /**
    * 内核级插件贡献的工具。**接在这一个函数里**，与七个能力块共用同一个键——
    * `toolExtensions` 只由本函数产出，写两处的话后写的把前一处整个盖掉且不报错。
@@ -480,7 +480,7 @@ export function pluginWiringOf(
       vars: {
         ...subagentPromptVars(experts.count),
         ...teamPromptVarsOf({ extensions }),
-        ...skillPromptVars(skillCount),
+        ...skillPromptVars(skillNames),
       },
     },
   };

@@ -9,7 +9,7 @@ import {
   Search,
   TriangleAlert,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { AutomationEditor } from './AutomationEditor.js';
 import { AutomationFact, AutomationMissedNote } from './AutomationFacts.js';
@@ -114,6 +114,7 @@ export function AutomationPane(props: {
       <AutomationServiceNotice service={port.service} />
       <AutomationActionFailure message={port.actionError ?? ''} />
       <Tabs
+        className={styles.tabs ?? ''}
         defaultActiveKey="automation-tasks"
         tabBarExtraContent={
           <Space size={8}>
@@ -501,8 +502,8 @@ function AutomationTaskCard(props: {
         <Button
           type="text"
           size="small"
-          data-automation-details={task.taskId}
           icon={<History size={14} />}
+          data-automation-details={task.taskId}
           onClick={props.onOpenDetails}
         >
           详情与记录
@@ -521,6 +522,18 @@ function AutomationTaskDrawer(props: {
   readonly onClose: () => void;
 }) {
   const [today] = useState(() => Date.now());
+  useEffect(() => {
+    if (props.task === undefined) {
+      return undefined;
+    }
+    const root = document.documentElement;
+    root.dataset.windowControlsOccluded = 'automation-details';
+    return () => {
+      if (root.dataset.windowControlsOccluded === 'automation-details') {
+        delete root.dataset.windowControlsOccluded;
+      }
+    };
+  }, [props.task]);
   return (
     <Drawer
       width={500}

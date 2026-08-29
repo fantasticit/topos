@@ -1,4 +1,4 @@
-import { Layout } from 'antd';
+import { Button, Layout } from 'antd';
 import { useEffect, useState } from 'react';
 
 import { ActiveDock } from './ActiveDock.js';
@@ -38,6 +38,7 @@ import styles from './app-shell.module.css';
 import { shortcutMatches } from './app-shortcuts.js';
 import type { ArtifactExplanation } from './library-explain.js';
 import type { LibraryRow } from './live-state.js';
+import { useCompactViewport } from './use-compact-viewport.js';
 
 /**
  * 定时任务编辑页要的那几样东西，**全部来自骨架已经拿在手里的 props**。
@@ -93,6 +94,8 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
   const { state, dispatch } = props;
   const { onNew } = props;
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
+  const compactViewport = useCompactViewport();
+  const [compactSidebarOpen, setCompactSidebarOpen] = useState(false);
   const [transcriptPreview, setTranscriptPreview] = useState<{
     readonly sessionId: string | null;
     readonly item: RetrievedPayload & { id: string; name: string };
@@ -107,6 +110,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
     state.route,
   );
   const activeExplanation = sessionValue(transcriptExplanation, state.currentSessionId);
+  const sidebarCollapsed = compactViewport ? !compactSidebarOpen : state.sidebarCollapsed;
+  const sidebarState =
+    sidebarCollapsed === state.sidebarCollapsed ? state : { ...state, sidebarCollapsed };
   const openTranscriptArtifact = (id: string) => {
     const sessionId = state.currentSessionId;
     const item = libraryItemOf(id, props.library);
@@ -127,11 +133,16 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
       }
       if (shortcutMatches(state.appShortcuts.toggleSidebar, event)) {
         event.preventDefault();
+        if (compactViewport) {
+          setCompactSidebarOpen((open) => !open);
+          return;
+        }
         dispatch({ type: 'sidebar', collapsed: !state.sidebarCollapsed });
         return;
       }
       if (shortcutMatches(state.appShortcuts.newTask, event)) {
         event.preventDefault();
+        setCompactSidebarOpen(false);
         onNew();
         dispatch({ type: 'route', route: 'launchpad' });
       }
@@ -140,7 +151,12 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [dispatch, onNew, state.appShortcuts, state.sidebarCollapsed]);
+  }, [compactViewport, dispatch, onNew, state.appShortcuts, state.sidebarCollapsed]);
+  useEffect(() => {
+    if (!compactViewport) {
+      setCompactSidebarOpen(false);
+    }
+  }, [compactViewport]);
   const composer = (
     <ComposerDock
       state={state}
@@ -158,6 +174,12 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
       onSelectWorkspace={props.onSelectWorkspace}
       onCreateWorkspace={props.onCreateWorkspace}
       onSelectModel={props.onSelectModel}
+      {...(props.onSaveComposerSendShortcut === undefined
+        ? {}
+        : { onSaveComposerSendShortcut: props.onSaveComposerSendShortcut })}
+      {...(props.onLoadContextUsage === undefined
+        ? {}
+        : { onLoadContextUsage: props.onLoadContextUsage })}
       {...workspaceRevealProps(props.actions)}
       {...(props.assets === undefined ? {} : { assets: props.assets })}
       {...(props.actions === undefined ? {} : { actions: props.actions })}
@@ -185,23 +207,42 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
     >
       <Layout hasSider className={styles.frame}>
         <Layout.Sider
+          className={styles.responsiveSider}
+          data-compact-viewport={String(compactViewport)}
+          data-compact-sidebar-open={String(compactSidebarOpen)}
           width={252}
           collapsedWidth={68}
-          collapsed={state.sidebarCollapsed}
+          collapsed={sidebarCollapsed}
           trigger={null}
         >
           <AppSidebar
-            state={state}
+            state={sidebarState}
             dispatch={dispatch}
             workspaces={props.workspaces}
             onNew={props.onNew}
             onSelectWorkspace={props.onSelectWorkspace}
             onCreateWorkspace={props.onCreateWorkspace}
+            onToggleCollapsed={() => {
+              if (compactViewport) {
+                setCompactSidebarOpen((open) => !open);
+                return;
+              }
+              dispatch({ type: 'sidebar', collapsed: !state.sidebarCollapsed });
+            }}
             {...sidebarHandlers(props.actions, (sessions) => {
               dispatch({ type: 'sessions', sessions });
             })}
           />
         </Layout.Sider>
+        {compactViewport && compactSidebarOpen ? (
+          <Button
+            type="text"
+            htmlType="button"
+            className={styles.compactScrim ?? ''}
+            aria-label="关闭侧边栏"
+            onClick={() => setCompactSidebarOpen(false)}
+          />
+        ) : null}
         <Layout>
           <main
             className={styles.main}
@@ -242,6 +283,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                           {...(props.historicalDurations === undefined
                             ? {}
                             : { historicalDurations: props.historicalDurations })}
+                          {...(props.historicalRunIds === undefined
+                            ? {}
+                            : { historicalRunIds: props.historicalRunIds })}
                           session={props.current}
                           library={props.library}
                           board={props.board}
@@ -349,6 +393,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                     <PreviewOverlay
                       item={visiblePreview}
                       metadata={props.library.find((item) => item.id === visiblePreview.id)}
+                      {...(props.actions === undefined
+                        ? {}
+                        : { onReveal: props.actions.revealArtifact })}
                       onClose={() => setTranscriptPreview(null)}
                     />
                   </div>

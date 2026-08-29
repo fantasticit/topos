@@ -11,7 +11,7 @@
     "按现在手里的材料汇编一份报告框架，缺口单独列出来"
   ],
   "category": "研究与分析",
-  "tools": ["Read", "Glob", "Grep"],
+  "tools": ["Read", "Glob", "Grep", "Bash"],
   "optionalTools": ["Skill"],
   "tier": "deep",
   "mode": "read-only"

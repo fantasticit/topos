@@ -9,8 +9,42 @@ import {
   updateMcpConfig,
   upsertMcpServer,
 } from '@/manage';
+import { allowMcpServerInWorkspace, readMcpWorkspaceApprovalIds } from '@/workspace-approval';
 
 describe('MCP 服务器更新', () => {
+  it('连接配置一经变更就永久撤销旧工作区授权，恢复旧地址也不复活', async () => {
+    const docs = memoryDocs();
+    const initial = { version: 1 as const, servers: [httpServer('remote', true)] };
+    await updateMcpConfig(docs, () => initial);
+    await allowMcpServerInWorkspace(docs, 'users/u/workspaces/a', initial.servers[0]!);
+
+    const changed = await updateMcpConfig(docs, (current) =>
+      upsertMcpServer(current, {
+        id: 'remote',
+        name: 'remote',
+        toolApproval: 'ask',
+        transport: 'streamable-http',
+        url: 'https://localhost/changed',
+      }),
+    );
+    const restored = await updateMcpConfig(docs, (current) =>
+      upsertMcpServer(current, {
+        id: 'remote',
+        name: 'remote',
+        toolApproval: 'ask',
+        transport: 'streamable-http',
+        url: 'https://localhost/remote',
+      }),
+    );
+
+    await expect(
+      readMcpWorkspaceApprovalIds(docs, 'users/u/workspaces/a', changed),
+    ).resolves.toEqual(new Set());
+    await expect(
+      readMcpWorkspaceApprovalIds(docs, 'users/u/workspaces/a', restored),
+    ).resolves.toEqual(new Set());
+  });
+
   it('控制面省略已遮罩的 URL 时保留原值，不把服务器误判为连接变更', () => {
     const current = {
       version: 1 as const,

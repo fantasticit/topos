@@ -169,9 +169,18 @@ export class SessionTable {
     this.require(sessionId).inputQueue.push(input);
   }
 
-  dequeue(sessionId: string): QueuedInput | undefined {
-    return this.require(sessionId).inputQueue.shift();
-  }
+  /*
+   * **这里从前有一个 `dequeue`。它没了。**
+   *
+   * 它只剩过一个调用点——run driver 的收尾——而那一处正是缺陷所在：出队之后又走
+   * 一次要过排队闸的 `submit`，于是队里还剩东西时刚出队那句被塞回队尾并就此停住
+   * （原委见 `run-queue.ts` 的 `drainAfterRun`）。收尾改走泵之后它零调用者，
+   * 而「有实现、有导出、全仓没人调」正是本仓点过名的那种欠账。
+   *
+   * 出队这件事现在只有一个正确形态：{@link claimQueued}——它在**同一次同步调用**里
+   * 出队并置「派发中」，中间没有 `await`。裸的 `shift` 拿不到那半个保证，留着它
+   * 就是留一条绕过去的路。
+   */
 
   /**
    * 取走队首那一句，**并把这条会话标记成"派发中"**。

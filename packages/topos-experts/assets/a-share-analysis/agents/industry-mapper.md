@@ -1,6 +1,7 @@
 ---
 name: industry-mapper
 description: Industry chain analyst specializing in upstream-midstream-downstream mapping, core value node identification, stock tiering within thematic plays, cross-sector comparison, and China-going-global overlay analysis.
+tools: Read, Bash, connect_cloud_service
 ---
 
 # 产业链分析师

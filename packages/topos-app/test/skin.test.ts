@@ -5,6 +5,7 @@ import {
   NATIVE_SKIN,
   NATIVE_STYLES,
   nativeSkinOf,
+  skinColorsForScheme,
   skinToChannels,
   surfaceFromSkin,
 } from '@/skin.js';
@@ -74,13 +75,18 @@ describe('原生皮肤', () => {
   });
 
   it('内置几套风格，都能按 id 找回，且都没有壁纸', () => {
-    // 气泡撤掉之后恰好四个（清晰 / 纸张 / 墨水 / 石墨）。钉死而不是给下界：
+    // 内置样式是明确的产品清单。钉死而不是给下界：
     // 再加一个内置样式是一次产品决定，该由改的人来更新这个数。
-    expect(NATIVE_STYLES.length).toBe(4);
+    expect(NATIVE_STYLES.length).toBe(5);
     expect(NATIVE_STYLES.every((style) => style.origin === 'native' && style.hero === null)).toBe(
       true,
     );
     expect(nativeSkinOf('native-paper')?.id).toBe('native-paper');
+    expect(nativeSkinOf('native-liquid-glass')?.name).toBe('液态玻璃');
+    expect(nativeSkinOf('native-liquid-glass')?.appearance).toBe('dark');
+    const liquid = nativeSkinOf('native-liquid-glass')!;
+    expect(skinColorsForScheme(liquid, 'light').text).toBe('#23172E');
+    expect(skinColorsForScheme(liquid, 'dark')).toBe(liquid.colors);
     expect(nativeSkinOf('missing')).toBeUndefined();
   });
 });

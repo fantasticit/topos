@@ -11,6 +11,7 @@ import {
 } from './sdk-client.js';
 import { exposedToolName } from './tool-name.js';
 import type { McpConfigDoc, McpServerConfig, McpToolApproval } from './types.js';
+import { mcpServerAccessAddress } from './workspace-approval.js';
 
 /** MCP 边界专用：完整保留对象根 JSON Schema 2020-12，不放宽内置工具的封闭类型。 */
 interface ExternalToolInputSchema extends ToolInputSchema {
@@ -38,6 +39,8 @@ export interface McpRuntime {
   selectTools(reservedToolNames: readonly string[]): McpToolSelection;
   reconcileTools(tools: readonly Tool[]): McpToolSelection;
   approvalForTool(tool: Tool): McpToolApproval | undefined;
+  serverIdForTool(tool: Tool): string | undefined;
+  accessAddressForTool(tool: Tool): string | undefined;
   isolateServers(serverIds: readonly string[], diagnostics?: readonly McpRuntimeDiagnostic[]): void;
   close(): Promise<void>;
 }
@@ -70,6 +73,12 @@ interface RegisteredServer {
   readonly tools: readonly Tool[];
 }
 
+interface ToolOwnership {
+  readonly approvals: WeakMap<Tool, McpToolApproval>;
+  readonly serverIds: WeakMap<Tool, string>;
+  readonly accessAddresses: WeakMap<Tool, string>;
+}
+
 export async function openMcpRuntime(
   config: McpConfigDoc,
   options: OpenMcpRuntimeOptions,
@@ -85,7 +94,7 @@ export async function openMcpRuntime(
   );
   const occupied = new Set(options.reservedToolNames ?? []);
   const registered: RegisteredServer[] = [];
-  const approvals = new WeakMap<Tool, McpToolApproval>();
+  const ownership = toolOwnership();
   for (const attempt of attempts) {
     if ('diagnostic' in attempt) {
       continue;
@@ -107,7 +116,7 @@ export async function openMcpRuntime(
     const tools = attempt.remoteTools.map((remote, index) => {
       const name = exposed[index] as string;
       const tool = toolOf(attempt, remote, name, options.signal);
-      approvals.set(tool, attempt.server.toolApproval);
+      rememberOwnership(ownership, tool, attempt.server);
       return tool;
     });
     registered.push({ connected: attempt, view: serverViewOf(attempt), tools });
@@ -141,7 +150,9 @@ export async function openMcpRuntime(
     },
     selectTools: (reservedToolNames: readonly string[]) => selectionOf(active(), reservedToolNames),
     reconcileTools: (tools: readonly Tool[]) => reconciliationOf(active(), tools),
-    approvalForTool: (tool: Tool) => approvals.get(tool),
+    approvalForTool: (tool: Tool) => ownership.approvals.get(tool),
+    serverIdForTool: (tool: Tool) => ownership.serverIds.get(tool),
+    accessAddressForTool: (tool: Tool) => ownership.accessAddresses.get(tool),
     isolateServers(
       serverIds: readonly string[],
       lateDiagnostics: readonly McpRuntimeDiagnostic[] = [],
@@ -153,7 +164,7 @@ export async function openMcpRuntime(
           continue;
         }
         isolated.add(id);
-        item.tools.forEach((tool) => approvals.delete(tool));
+        item.tools.forEach((tool) => forgetOwnership(ownership, tool));
         beginClose(item);
       }
     },
@@ -167,6 +178,26 @@ export async function openMcpRuntime(
       await closePromise;
     },
   });
+}
+
+function toolOwnership(): ToolOwnership {
+  return {
+    approvals: new WeakMap(),
+    serverIds: new WeakMap(),
+    accessAddresses: new WeakMap(),
+  };
+}
+
+function rememberOwnership(ownership: ToolOwnership, tool: Tool, server: McpServerConfig): void {
+  ownership.approvals.set(tool, server.toolApproval);
+  ownership.serverIds.set(tool, server.id);
+  ownership.accessAddresses.set(tool, mcpServerAccessAddress(server));
+}
+
+function forgetOwnership(ownership: ToolOwnership, tool: Tool): void {
+  ownership.approvals.delete(tool);
+  ownership.serverIds.delete(tool);
+  ownership.accessAddresses.delete(tool);
 }
 
 function reconciliationOf(

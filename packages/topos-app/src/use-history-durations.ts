@@ -15,22 +15,28 @@ function hasVisibleOutput(run: SessionReplayRun): boolean {
 }
 
 /**
- * 从会话记账中取回历史运行的真实墙钟。
+ * 从会话记账中取回历史运行的标识与真实墙钟。
  *
  * 转录回放只是把消息日志现投影成帧，它的收场帧把 `wallMs` 写成 0；
  * 真数字一直记在 `run.settled.usage.wallMs`，`session.replay` 已按运行折好。
- * 老日志没有运行记账时保留 `undefined`，界面不编造耗时。
+ * 运行标识用于把资料库中的产物重新归入原助手轮次；老日志没有运行记账时
+ * 保留 `undefined`，界面既不编造耗时，也不把无法确认归属的产物挂错轮次。
  */
-export function useHistoryDurations(
+export interface HistoricalRun {
+  readonly runId?: string | undefined;
+  readonly durationMs?: number | undefined;
+}
+
+export function useHistoryRuns(
   bridge: HostBridge | undefined,
   sessionId: string | null,
   workspaceId: string,
-): readonly (number | undefined)[] {
-  const [durations, setDurations] = useState<readonly (number | undefined)[]>([]);
+): readonly HistoricalRun[] {
+  const [runs, setRuns] = useState<readonly HistoricalRun[]>([]);
 
   useEffect(() => {
     let active = true;
-    setDurations([]);
+    setRuns([]);
     if (bridge === undefined || sessionId === null || sessionId === '') {
       return () => {
         active = false;
@@ -42,7 +48,12 @@ export function useHistoryDurations(
     })
       .then((replay) => {
         if (active) {
-          setDurations(replay.runs.filter(hasVisibleOutput).map((run) => run.durationMs));
+          setRuns(
+            replay.runs.filter(hasVisibleOutput).map((run) => ({
+              ...(run.runId === undefined ? {} : { runId: run.runId }),
+              ...(run.durationMs === undefined ? {} : { durationMs: run.durationMs }),
+            })),
+          );
         }
       })
       .catch(() => {
@@ -53,5 +64,5 @@ export function useHistoryDurations(
     };
   }, [bridge, sessionId, workspaceId]);
 
-  return durations;
+  return runs;
 }

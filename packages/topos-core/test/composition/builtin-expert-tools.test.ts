@@ -86,13 +86,9 @@ describe('内置专家与默认工具表', () => {
     }
   });
 
-  it('声明了命令工具的专家，在两种方言下都拿得到对应的那一个', () => {
+  it('每个内置专家在两种方言下都拿得到对应的命令工具', () => {
     for (const [file, text] of builtinExperts()) {
       const config = parseExpertConfig(text, path.basename(file, '.json'));
-      const wantsCommand = config.tools.some((name) => name === 'Bash' || name === 'PowerShell');
-      if (!wantsCommand) {
-        continue;
-      }
 
       for (const dialect of DIALECTS) {
         const resolved = resolveExpertConfig(config, [...defaultToolNamesFor(dialect)]);

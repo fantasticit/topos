@@ -57,7 +57,7 @@ describe('字号一律相对根字号', () => {
 describe('档位表', () => {
   it('默认档在表里，且它就是 1rem 的那一档', () => {
     expect(TYPE_SIZE_STEPS).toContain(DEFAULT_APPEARANCE.typeSize);
-    expect(DEFAULT_APPEARANCE.typeSize).toBe(15);
+    expect(DEFAULT_APPEARANCE.typeSize).toBe(14);
   });
 
   it('每一档都是正数，且单调递增——挑档的滑杆按顺序读它', () => {

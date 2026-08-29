@@ -1,7 +1,7 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
-import { useHistoryDurations } from '@/use-history-durations.js';
+import { useHistoryRuns } from '@/use-history-durations.js';
 
 import { createFakeHost } from './fake-host.js';
 
@@ -11,9 +11,13 @@ function Observer(props: {
   bridge: ReturnType<typeof createFakeHost> | undefined;
   sessionId: string | null;
 }) {
-  const values = useHistoryDurations(props.bridge, props.sessionId, 'w');
+  const values = useHistoryRuns(props.bridge, props.sessionId, 'w');
   return (
-    <output data-history-durations>{values.map((value) => value ?? 'unknown').join(',')}</output>
+    <output data-history-durations>
+      {values
+        .map((value) => `${value.runId ?? 'unknown'}:${value.durationMs ?? 'unknown'}`)
+        .join(',')}
+    </output>
   );
 }
 
@@ -68,7 +72,9 @@ it('从 session.replay 取回真实墙钟，并保留老运行的缺失位', asy
   render(<Observer bridge={bridge} sessionId="s1" />);
 
   await waitFor(() => {
-    expect(document.querySelector('[data-history-durations]')?.textContent).toBe('48009,unknown');
+    expect(document.querySelector('[data-history-durations]')?.textContent).toBe(
+      'r1:48009,legacy:unknown',
+    );
   });
   expect(bridge.calls).toContainEqual({
     method: 'session.replay',

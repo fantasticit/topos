@@ -50,10 +50,7 @@
 .navItem {
   display: flex;
   min-width: 0;
-  flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: 4px 0;
   text-align: left;
 }
 
@@ -62,19 +59,8 @@
   font-weight: 600;
 }
 
-.navItem small {
-  overflow: hidden;
-  max-width: 172px;
-  color: hsl(var(--foreground) / 0.46);
-  font-size: var(--fs-2xs);
-  font-weight: 400;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .nav > button {
-  height: auto;
-  min-height: 52px;
+  min-height: var(--control-height);
 }
 
 /*
@@ -161,8 +147,7 @@
     border-bottom: 1px solid hsl(var(--border));
   }
 
-  .navHead,
-  .navItem small {
+  .navHead {
     display: none;
   }
 
@@ -171,7 +156,8 @@
   }
 
   .nav > button {
-    width: auto;
+    width: auto !important;
+    min-width: max-content;
     flex: 0 0 auto;
   }
 

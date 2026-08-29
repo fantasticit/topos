@@ -297,12 +297,12 @@ describe('成员执行体', () => {
    *
    * 判据落在**整张表**上而不是"某几个不在"：后者在下一次多漏一个工具时照样绿。
    */
-  it('工具面按专家白名单裁：只读的审阅拿不到 Write / Edit / Bash / artifact_publish', async () => {
+  it('工具面按专家白名单裁：只读的审阅有命令工具，但拿不到写入与发布工具', async () => {
     const { started } = await runMember('审阅');
 
     const names = [...started.tools.map((tool) => tool.name)].sort();
     /*
-     * `reviewer.json` 的硬要求是 Read/Glob/Grep；黑板两件套是**点名的**豁免
+     * `reviewer.json` 的硬要求是 Read/Glob/Grep/Bash；黑板两件套是**点名的**豁免
      * （专家没有办法安全地声明它们，理由见 `member.ts`）。
      *
      * 上下文回读（`blob_read`）曾经也在这张表里，现在不在了：它随溢出一起搬去了
@@ -313,7 +313,9 @@ describe('成员执行体', () => {
      * 内置专家因此把它写进 `optionalTools`（"装了就给"）。本用例这次装配没有它，
      * 于是它被丢掉而**专家照常起得来**——反过来那一半由下一条守着。
      */
-    expect(names).toEqual(['Read', 'Glob', 'Grep', 'blackboard_write', 'blackboard_read'].sort());
+    expect(names).toEqual(
+      ['Read', 'Glob', 'Grep', 'Bash', 'blackboard_write', 'blackboard_read'].sort(),
+    );
   });
 
   /**
@@ -328,14 +330,14 @@ describe('成员执行体', () => {
     expect(started.tools.map((tool) => tool.name)).toContain('Skill');
   });
 
-  it('可写的撰稿拿得到 Write / Edit，但拿不到白名单外的 Bash', async () => {
+  it('可写的撰稿拿得到 Write / Edit 与命令工具，但拿不到白名单外的发布工具', async () => {
     const { started } = await runMember('撰稿');
 
     const names = started.tools.map((tool) => tool.name);
-    // `writer.json` 的硬要求是 Read/Write/Edit/Glob/Grep（`Skill` 在可选栏里）。
+    // `writer.json` 的硬要求是 Read/Write/Edit/Glob/Grep/Bash（`Skill` 在可选栏里）。
     expect(names).toContain('Write');
     expect(names).toContain('Edit');
-    expect(names).not.toContain('Bash');
+    expect(names).toContain('Bash');
     expect(names).not.toContain('artifact_publish');
   });
 
