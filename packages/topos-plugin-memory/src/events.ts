@@ -32,6 +32,21 @@ export interface MemoryContextBudget {
   readonly limitTokens: number;
   readonly usedTokens: number;
   readonly truncated: boolean;
+  /** 已通过候选准入、但因预算未进入快照的完整记录数。 */
+  readonly omittedRecords?: number;
+}
+
+export interface MemoryContextRetrieval {
+  readonly scannedRecords: number;
+  readonly alwaysRecords: number;
+  readonly lexicalHits: number;
+  readonly lexicalAccepted: number;
+  readonly semanticHits: number;
+  readonly semanticAccepted: number;
+  readonly exactHits: number;
+  readonly filteredLowConfidence: number;
+  readonly limitedRankEntries: number;
+  readonly candidateCount: number;
 }
 
 export interface MemoryContextPayload extends Readonly<Record<string, unknown>> {
@@ -42,6 +57,8 @@ export interface MemoryContextPayload extends Readonly<Record<string, unknown>> 
   readonly turnId: string;
   readonly records: readonly MemoryContextRecordRef[];
   readonly budget: MemoryContextBudget;
+  /** 新日志总是写入；可选用于重放没有该证据的历史事件。 */
+  readonly retrieval?: MemoryContextRetrieval;
   readonly fallback: readonly string[];
 }
 

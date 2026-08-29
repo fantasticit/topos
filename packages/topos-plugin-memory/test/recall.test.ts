@@ -7,6 +7,7 @@ import {
   reciprocalRankFusion,
   type EmbeddingProvider,
 } from '@/recall';
+import { searchMemory } from '@/search';
 import type { MemoryRecord, MemoryRepository } from '@/types';
 
 function record(
@@ -281,6 +282,273 @@ describe('融合与预算', () => {
     expect(memoryContextBudget(100_000)).toBe(2048);
   });
 
+  it('预算有限时先选更相关的记忆，作用域只裁决同分结果', async () => {
+    const weakWorkspaceRecords = Array.from({ length: 24 }, (_, index) =>
+      record(
+        `workspace-${String(index)}`,
+        'workspace',
+        `缓存连接配置项 ${String(index)} 由平台默认管理`,
+      ),
+    );
+    const result = await recallMemories({
+      repository: repository([
+        record('relevant-user', 'user', '缓存连接超时后重试两次并记录指标'),
+        ...weakWorkspaceRecords,
+      ]),
+      query: '缓存连接超时重试策略',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates[0]?.record.id).toBe('relevant-user');
+    expect(result.selected.map((item) => item.record.id)).toContain('relevant-user');
+  });
+
+  it('稳定标识精确命中优先于普通词法命中，且不冒充词法证据', async () => {
+    const result = await recallMemories({
+      repository: repository([
+        record('ADR-142', 'user', '发布流程需要人工批准'),
+        record('cache', 'workspace', '缓存策略由平台统一配置'),
+      ]),
+      query: '请按 ADR-142 处理缓存',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates[0]?.record.id).toBe('ADR-142');
+    expect(result.candidates[0]?.reasons).toContain('id');
+    expect(result.candidates[0]?.reasons).not.toContain('lexical');
+  });
+
+  it('always 记忆也保留精确命中证据，显式点名时先于作用域', async () => {
+    const result = await recallMemories({
+      repository: repository([
+        record('target-policy', 'user', '目标常驻约束', { recall: 'always' }),
+        record('workspace-default', 'workspace', '工作区常驻约束', { recall: 'always' }),
+      ]),
+      query: '请按 target-policy 执行',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 80,
+    });
+
+    expect(result.candidates[0]?.record.id).toBe('target-policy');
+    expect(result.candidates[0]?.reasons).toEqual(expect.arrayContaining(['always', 'id']));
+    expect(result.selected.map((item) => item.record.id)).toContain('target-policy');
+  });
+
+  it('稳定标识只在完整边界命中，不把 cache 误命中到 cached', async () => {
+    const result = await recallMemories({
+      repository: repository([
+        record('cache', 'user', '发布流程需要人工批准'),
+        record('cached-policy', 'workspace', 'cached responses expire after one hour'),
+      ]),
+      query: 'how cached responses expire',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates[0]?.record.id).toBe('cached-policy');
+    expect(result.candidates.find((item) => item.record.id === 'cache')).toBeUndefined();
+  });
+
+  it('多词英文标签和中文标签按连续词元序列生成精确命中证据', async () => {
+    const result = await recallMemories({
+      repository: repository([
+        record('release-en', 'workspace', '审批规则甲', { tags: ['release process'] }),
+        record('release-zh', 'workspace', '审批规则乙', { tags: ['发布流程'] }),
+      ]),
+      query: 'follow release process and 发布流程',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates.find((item) => item.record.id === 'release-en')?.reasons).toContain(
+      'tag',
+    );
+    expect(result.candidates.find((item) => item.record.id === 'release-zh')?.reasons).toContain(
+      'tag',
+    );
+  });
+
+  it('多个精确信号按标识、标签、短语逐级裁决，不只比较最强等级', async () => {
+    const result = await recallMemories({
+      repository: repository([
+        record('tag-and-phrase', 'workspace', 'blue green rollout', { tags: ['release'] }),
+        record(
+          'tag-only',
+          'workspace',
+          'release guide cache guide connection guide timeout guide retry guide policy',
+          { tags: ['release'] },
+        ),
+      ]),
+      query: 'release cache connection timeout retry policy blue green rollout',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates[0]?.record.id).toBe('tag-and-phrase');
+    expect(result.candidates[0]?.reasons).toEqual(expect.arrayContaining(['tag', 'phrase']));
+    expect(result.candidates[1]?.reasons).toContain('tag');
+    expect(result.candidates[1]?.reasons).not.toContain('phrase');
+    expect(result.candidates[1]?.score).toBeGreaterThan(result.candidates[0]?.score ?? 0);
+  });
+
+  it('无 embedding 时不让只命中一个普通词元的弱候选挤占上下文预算', async () => {
+    const weakWorkspaceRecords = Array.from({ length: 24 }, (_, index) =>
+      record(`weak-${String(index)}`, 'workspace', `缓存配置项 ${String(index)} 由平台默认管理`),
+    );
+    const result = await recallMemories({
+      repository: repository([
+        record('strong', 'user', '缓存连接超时后重试两次并记录指标'),
+        ...weakWorkspaceRecords,
+      ]),
+      query: '缓存连接超时重试策略',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates.map((item) => item.record.id)).toEqual(['strong']);
+    expect(result.payload.budget).toMatchObject({ truncated: false, omittedRecords: 0 });
+    expect(result.payload.retrieval).toMatchObject({
+      scannedRecords: 25,
+      lexicalHits: 25,
+      filteredLowConfidence: 24,
+      candidateCount: 1,
+    });
+  });
+
+  it('英文单词内部的四字符片段不能冒充精确短语绕过弱候选过滤', async () => {
+    const weakRecords = Array.from({ length: 24 }, (_, index) =>
+      record(`weak-en-${String(index)}`, 'workspace', `cache setting ${String(index)}`),
+    );
+    const result = await recallMemories({
+      repository: repository([
+        record('strong-en', 'user', 'cache connection timeout retries twice'),
+        ...weakRecords,
+      ]),
+      query: 'cache connection timeout retry policy',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates.map((item) => item.record.id)).toEqual(['strong-en']);
+    expect(result.payload.retrieval).toMatchObject({
+      lexicalAccepted: 1,
+      filteredLowConfidence: 24,
+      exactHits: 1,
+      candidateCount: 1,
+    });
+  });
+
+  it('只有词法检索时保留 BM25 原始分数，不用单路 RRF 压平差异', async () => {
+    const records = [
+      record('strong', 'workspace', '缓存连接超时后重试两次'),
+      record('weak', 'workspace', '缓存由平台配置'),
+    ];
+    const query = '缓存连接超时重试策略';
+    const lexicalScore = searchMemory(records, { text: query, limit: records.length }).hits[0]
+      ?.score;
+    const result = await recallMemories({
+      repository: repository(records),
+      query,
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates[0]?.score).toBeCloseTo(lexicalScore ?? 0, 8);
+  });
+
+  it('自动召回对同分词法候选设定确定上限，精确记录不受上限影响', async () => {
+    const records = Array.from({ length: 40 }, (_, index) =>
+      record(`cache-${String(index).padStart(2, '0')}`, 'workspace', `缓存配置项 ${String(index)}`),
+    );
+    records.push(record('ADR-142', 'user', '发布须经人工批准'));
+    const result = await recallMemories({
+      repository: repository(records),
+      query: '缓存 ADR-142',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      budgetTokens: 10_000,
+    });
+
+    expect(result.candidates).toHaveLength(33);
+    expect(result.candidates[0]?.record.id).toBe('ADR-142');
+    expect(result.payload.retrieval).toMatchObject({
+      lexicalHits: 40,
+      lexicalAccepted: 32,
+      limitedRankEntries: 8,
+      candidateCount: 33,
+    });
+  });
+
+  it('词法与语义结果同时存在时按 RRF 融合并保留各路证据', async () => {
+    const embedding: EmbeddingProvider = {
+      id: 'rrf-embedding',
+      embed: async (texts) =>
+        texts.map((text) =>
+          text === 'deploy timeout' || text.includes('semantic shared') ? [1, 0] : [0, 1],
+        ),
+    };
+    const result = await recallMemories({
+      repository: repository([
+        record('both', 'workspace', 'deploy operations timeout semantic shared'),
+        record('lexical-only', 'workspace', 'deploy handbook timeout'),
+        record('semantic-only', 'workspace', 'expense approval semantic shared'),
+      ]),
+      query: 'deploy timeout',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      embedding,
+      budgetTokens: 512,
+    });
+
+    expect(result.candidates[0]?.record.id).toBe('both');
+    expect(result.candidates.find((item) => item.record.id === 'both')?.reasons).toEqual(
+      expect.arrayContaining(['lexical', 'semantic']),
+    );
+    expect(result.candidates.find((item) => item.record.id === 'lexical-only')?.reasons).toEqual([
+      'lexical',
+    ]);
+    expect(result.candidates.find((item) => item.record.id === 'semantic-only')?.reasons).toEqual([
+      'semantic',
+    ]);
+  });
+
+  it('语义排名也限制为前 32 条，事件分别记录命中数和采用数', async () => {
+    const records = Array.from({ length: 40 }, (_, index) =>
+      record(
+        `semantic-${String(index).padStart(2, '0')}`,
+        'workspace',
+        `semantic memory ${String(index)}`,
+      ),
+    );
+    const result = await recallMemories({
+      repository: repository(records),
+      query: 'unrelated query',
+      runId: 'run-1',
+      turnId: 'turn-1',
+      embedding: { id: 'equal-embedding', embed: async (texts) => texts.map(() => [1]) },
+      budgetTokens: 10_000,
+    });
+
+    expect(result.candidates).toHaveLength(32);
+    expect(result.payload.retrieval).toMatchObject({
+      semanticHits: 40,
+      semanticAccepted: 32,
+      limitedRankEntries: 8,
+      candidateCount: 32,
+    });
+  });
+
   it('超预算按完整记录截断，事件明确标记而不截半条', async () => {
     const result = await recallMemories({
       repository: repository([
@@ -294,6 +562,7 @@ describe('融合与预算', () => {
     });
 
     expect(result.payload.budget.truncated).toBe(true);
+    expect(result.payload.budget.omittedRecords).toBe(2);
     expect(result.payload.text).toBe('');
     expect(result.payload.budget.usedTokens).toBe(0);
   });
