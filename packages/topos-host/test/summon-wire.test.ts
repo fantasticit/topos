@@ -100,8 +100,8 @@ function saysOneWord(): ModelTransport & { readonly requests: TransportRequest[]
 /**
  * 先不给 `name` 问一次技能清单，再说一句话收工。
  *
- * **技能清单已经不在系统提示词里了**（实测 2,287 字符、每轮必发），于是"自带技能
- * 跟没跟着主人走"这个判据的观察点也跟着挪：从系统消息挪到**第二次请求的历史**。
+ * 完整技能清单不在系统提示词里（实测 2,287 字符、每轮必发），但名称索引常驻。
+ * 因此这里同时观察第一轮的名称作用域，以及第二次请求里按需取得的描述。
  */
 function asksForSkills(): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
@@ -198,7 +198,7 @@ describe('召唤一个专家', () => {
    * **自带技能跟着主人走**（第 5 步）。本轮之前这条恒空转：`skillsFollowingSummon`
    * 拿到的是团队名，而命名空间是包 id，两个名字空间对不上，filter 永远为空。
    */
-  it('模型问一次技能清单，召唤了才拿得到它那几份；没召唤时一份都不进', async () => {
+  it('自带技能的名称与完整清单都跟着主人走，未召唤时一份都不进', async () => {
     const [summoned, plain] = await Promise.all([
       runAll({ kind: 'expert', id: PACKAGE }, asksForSkills()),
       runAll(undefined, asksForSkills()),
@@ -208,8 +208,14 @@ describe('召唤一个专家', () => {
 
     expect(fetched(summoned)).toContain(OWN_SKILL);
     expect(fetched(plain)).not.toContain(OWN_SKILL);
-    // 另一半：无论召没召唤，它都不在每轮必发的那段文本里。
-    expect(systemTextOf(summoned[0] as TransportRequest)).not.toContain(OWN_SKILL);
+    const summonedSystem = systemTextOf(summoned[0] as TransportRequest);
+    const plainSystem = systemTextOf(plain[0] as TransportRequest);
+    // 名称随主人进入索引，描述仍要模型按需取得。
+    expect(summonedSystem).toContain(OWN_SKILL);
+    expect(summonedSystem).not.toContain('Create distinctive, production-grade');
+    expect(fetched(summoned)).toContain('Create distinctive, production-grade');
+    // 未召唤时，名称索引与完整清单两条路都看不到它。
+    expect(plainSystem).not.toContain(OWN_SKILL);
   });
 
   /**

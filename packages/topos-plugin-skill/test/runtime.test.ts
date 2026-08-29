@@ -125,9 +125,12 @@ describe('这次运行按哪一份来源取技能', () => {
   });
 });
 
-describe('技能规模那个模板变量', () => {
-  it('给了数就报那个数', () => {
-    expect(skillPromptVars(16)[SKILL_ROSTER_VAR]).toContain('16');
+describe('技能名称那个模板变量', () => {
+  it('给了名称就逐个暴露，模型不必先猜到要查清单', () => {
+    const value = skillPromptVars(['diagnosis', 'research'])[SKILL_ROSTER_VAR] ?? '';
+
+    expect(value).toContain('diagnosis');
+    expect(value).toContain('research');
   });
 
   /**
@@ -135,16 +138,43 @@ describe('技能规模那个模板变量', () => {
    *
    * `renderTemplate` 对缺变量是抛错，而调用 `assembleAgentPrompt` 的路径不止组合根
    * 一条。兜底若报成 0，模型读到的是"这台机器上没有技能"，于是它连查都不会去查——
-   * 而清单从提示词里撤掉之后，"去不去查"正是这一块唯一还剩的风险。
+   * 而名称从提示词里漏掉之后，"知不知道有哪一份可直接加载"正是这一块唯一还剩的风险。
    */
-  it('没报数时兜底非空，且不是一个数字', () => {
+  it('没给名称时兜底非空，且不伪装成空清单', () => {
     const value = skillPromptVars()[SKILL_ROSTER_VAR] ?? '';
 
-    expect(value).toContain('没有报数');
+    expect(value).toContain('没有提供技能名称');
     expect(/\d/.test(value)).toBe(false);
   });
 
-  it('0 份是一个真实答案，不被兜底顶掉', () => {
-    expect(skillPromptVars(0)[SKILL_ROSTER_VAR]).toContain('0');
+  it('空数组是一个真实答案，不被未知状态顶掉', () => {
+    const value = skillPromptVars([])[SKILL_ROSTER_VAR] ?? '';
+
+    expect(value).toContain('当前没有已登记的技能');
+    expect(value).not.toContain('没有提供');
+  });
+
+  it('常驻提示只放前 24 个名称，其余的仍可通过完整清单发现', () => {
+    const names = Array.from({ length: 25 }, (_, index) => `skill-${String(index)}`);
+    const value = skillPromptVars(names)[SKILL_ROSTER_VAR] ?? '';
+
+    expect(value).toContain('skill-0');
+    expect(value).toContain('skill-23');
+    expect(value).not.toContain('skill-24');
+    expect(value).toContain('另有 1 份');
+  });
+
+  it('被召唤专家的命名空间技能优先占名称索引，不被普通技能截掉', () => {
+    const regular = Array.from({ length: 24 }, (_, index) => `skill-${String(index)}`);
+    const summoned = ['ui-designer/impeccable', 'ui-designer/frontend-dev'];
+    const value = skillPromptVars([...regular, ...summoned])[SKILL_ROSTER_VAR] ?? '';
+
+    expect(value).toContain('ui-designer/impeccable');
+    expect(value).toContain('ui-designer/frontend-dev');
+    expect(value).toContain('skill-0');
+    expect(value).toContain('skill-21');
+    expect(value).not.toContain('skill-22');
+    expect(value).not.toContain('skill-23');
+    expect(value).toContain('另有 2 份');
   });
 });

@@ -8,18 +8,17 @@
  *  - 标志声明了、目录没加 → 那一节压根不在装配面里。`test/prompt-dirs.test.ts` 守它。
  *  - 键给了、工具贡献没给 → 提示词教模型用 `Skill`，工具表里没有。**不响**。
  *  - 前三件都做了、**变量漏递** → 那一节照常渲染，`{{skillRoster}}` 被插件那句
- *    兜底话顶掉（"本次装配没有报数"）。**同样不响**，而且是最难发现的一种：
+ *    兜底话顶掉（"本次装配没有提供技能名称"）。**同样不响**，而且是最难发现的一种：
  *    提示词长度、节清单、工具表三样全都对。
  *
  * 判据落在**传输层收到的那些请求**上，断 `HOST_PROMPT_DIRS` 或断 `skillPromptVars`
  * 的返回值都不作数——那只能证明那个函数是对的。
  *
- * ## 观察点为什么从"系统提示词里有清单"挪到了"模型问得出清单"
+ * ## 观察点为什么是"名称常驻，描述按需"
  *
  * 那份清单实测 **2,287 字符**，整份进系统提示词、每一轮请求都发，而绝大多数轮次一份
- * 技能都不用。判据因此改成：**提示词里只留策略，「有什么可用」改成按需检索。**
- * 于是这里断两件事：那一节留下的指针带着**真实数量**（变量漏递即当场红），
- * 而模型不给 `name` 调一次 `Skill` 就**真的拿得到**那份清单。
+ * 技能都不用。完整清单曾被撤成数量，但模型会因此完全不查。现在提示词只常驻一份有上限
+ * 的**名称索引**（变量漏递即当场红），描述与正文仍由 `Skill` 按需取得。
  */
 import { describe, expect, it } from 'vitest';
 
@@ -88,19 +87,17 @@ function systemTextOf(requests: readonly TransportRequest[]): string {
 
 describe('技能装到了模型面前', () => {
   /**
-   * **清单不在提示词里，而那句指针带着真实数量。**
+   * **名称索引在提示词里，完整描述不在。**
    *
-   * 数量是"变量真的递到了"唯一还留在提示词里的证据：漏递的话这里是"本次装配没有报数"
-   * ——那正是这条用例从前守的那个不响的形态，换了个观察点，一个字没放宽。
+   * 名称是"变量真的递到了"的证据：漏递的话这里是"本次装配没有提供技能名称"。
    */
-  it('工具表里有 Skill；清单不在提示词里，留下的指针带着真实数量', async () => {
+  it('工具表里有 Skill；提示词里有名称索引，但没有完整描述', async () => {
     const requests = await requestsSeenByModel();
     const system = systemTextOf(requests);
 
     expect((requests[0]?.tools ?? []).map((tool) => tool.name)).toContain(SKILL_TOOL_NAME);
-    // 包自带的那批（`@topos/plugin-skill` 的 `assets/skills/`）在清单里，不在提示词里。
-    expect(system).not.toContain('reviewing');
-    expect(/[1-9]\d* 份/.test(system)).toBe(true);
+    expect(system).toContain('reviewing');
+    expect(system).not.toContain('模糊问题');
   });
 
   /**
@@ -112,8 +109,8 @@ describe('技能装到了模型面前', () => {
   it('模型不给 name 调一次 Skill，下一次请求的历史里就带着整份清单', async () => {
     const requests = await requestsSeenByModel();
 
-    expect(systemTextOf(requests)).not.toContain('reviewing');
-    expect(JSON.stringify(requests[1]?.messages ?? [])).toContain('reviewing');
+    expect(systemTextOf(requests)).not.toContain('模糊问题');
+    expect(JSON.stringify(requests[1]?.messages ?? [])).toContain('模糊问题');
   });
 
   /**

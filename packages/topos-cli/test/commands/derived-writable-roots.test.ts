@@ -87,7 +87,7 @@ async function wiringOf(
     'life-1',
     10,
     { source: { list: async () => [] }, count: 0, definitions: new Map() } as never,
-    0,
+    [],
     [],
     { describe: undefined, generate: undefined },
     {},

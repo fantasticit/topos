@@ -1,5 +1,5 @@
 /**
- * **接线：清单不在系统提示词里，而模型手上有一条把它拿到的路。**
+ * **接线：有上限的名称索引在系统提示词里，完整清单仍按需取得。**
  *
  * ## 这一条以前是反过来的，为什么改判
  *
@@ -8,15 +8,14 @@
  * 请求都发**，而绝大多数轮次一份技能都不用。专家那份更大（7,762 字符）。两份加起来
  * 占整份系统提示词的六成以上。
  *
- * 判据因此换成：**系统提示词里只留「不知道就会做错事」的策略，「有什么可用」一律改成
- * 按需检索。**
+ * 判据因此换成：**系统提示词里只留名称与策略，描述和正文按需检索。**
  *
  * ## 撤掉之后唯一真正的代价，以及这一条为什么必须走到模型那一层
  *
- * 代价是**模型可能压根不去查**。要压住它，只证明「`skillCatalogOf` 能返回清单」是不够的
- * ——那是函数对不对，不是模型够不够得着。这一条因此走完整条链：
+ * 只报数量的代价是**模型可能压根不去查**。要压住它，只证明「`skillCatalogOf` 能返回
+ * 清单」是不够的——那是函数对不对，不是模型够不够得着。这一条因此走完整条链：
  *
- *  1. 模型收到的那份系统提示词里**没有**清单（省下的字节是真的）；
+ *  1. 模型收到的系统提示词里有名称，但**没有描述与正文**（省下的大头仍是真的）；
  *  2. 模型发出的工具表里**有** `Skill`，且它的入参声明**不要求** `name`
  *     ——模型据 schema 就知道自己可以空着手问；
  *  3. 模型真的调了一次不带 `name` 的 `Skill`，**下一次请求的历史里**逐字带着那份清单。
@@ -63,26 +62,28 @@ async function runWithSkills(attempts: Parameters<typeof makeAgentFixture>[0]['a
   const extensions = { [SKILL_CONFIG_KEY]: {} };
   const source = skillSourceFor(one.workspace, { extensions });
   const agent = one.agent({
+    // 本用例不测命令工具；Windows 装配点未给 shell 时必须显式关闭，不能让 core 猜路径。
+    bashTool: false,
     extensions,
     toolExtensions: [skillToolExtension()],
     promptContext: {
       flags: { [SKILL_PROMPT_FLAG]: true },
-      vars: skillPromptVars((await (source as NonNullable<typeof source>).list()).length),
+      vars: skillPromptVars(await (source as NonNullable<typeof source>).list()),
     },
   });
   await agent.start({ input: [{ type: 'user.message', text: '干点活' }] });
   return one;
 }
 
-describe('技能清单不进系统提示词', () => {
-  it('清单一个字都不在模型收到的那份系统提示词里', async () => {
+describe('技能提示只常驻名称，不常驻描述与正文', () => {
+  it('模型收到候选名称，但收不到完整清单里的描述', async () => {
     fixture = await runWithSkills([textStep('好')]);
     const text = systemTextOf(fixture);
 
     // 包自带 `research/SKILL.md` 的 frontmatter 描述里的词。它在清单里，不在提示词里。
     expect(text).not.toContain('模糊问题');
-    // 名字本身同理：整份 `- 名字 —— 描述` 的清单都撤了。
-    expect(text).not.toContain('reviewing');
+    // 名称本身常驻，模型无需先猜到要查目录。
+    expect(text).toContain('reviewing');
   });
 
   it('技能正文也不进提示词——那会让按名加载这套机制失去意义', async () => {
@@ -92,17 +93,16 @@ describe('技能清单不进系统提示词', () => {
   });
 
   /**
-   * **留下的那句指针要说得出"有多少份"与"用哪个工具查"。**
+   * **留下的索引要说得出"有哪些候选"与"用哪个工具加载"。**
    *
-   * 一个不带数量、不带入口的指针等于没有：模型既不知道值不值得查，也不知道从哪查起。
+   * 一个不带名称、不带入口的指针等于没有：模型仍得先凭空意识到应该查目录。
    */
-  it('留下的指针带着数量与入口', async () => {
+  it('留下的索引带着候选名称与入口', async () => {
     fixture = await runWithSkills([textStep('好')]);
     const text = systemTextOf(fixture);
 
     expect(text).toContain(SKILL_TOOL_NAME);
-    // 包自带那批不是空的，因此那句话里一定有一个正整数。
-    expect(/[1-9]\d* 份/.test(text)).toBe(true);
+    expect(text).toContain('reviewing');
   });
 });
 
@@ -136,7 +136,8 @@ describe('模型手上有一条把清单拿到的路', () => {
     const first = systemTextOf(fixture, 0);
     const second = historyOf(fixture, 1);
 
-    // 第一轮：提示词里没有。
+    // 第一轮：名称在，但适用时机不在。
+    expect(first).toContain('research');
     expect(first).not.toContain('模糊问题');
     // 第二轮：模型自己问出来了，名字与适用时机都在它手上。
     expect(second).toContain('research');

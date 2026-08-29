@@ -193,12 +193,12 @@ export async function capabilitiesOf(
       options.maxTurns ?? DEFAULT_TURN_BUDGET,
       experts,
       /*
-       * 技能数取**三层叠加的那一份**——与 `skillToolExtension()` 这次真正装上的
+       * 技能名称取**三层叠加的那一份**——与 `skillToolExtension()` 这次真正装上的
        * 来源是同一个对象（插件按工作区记一份）。本包无条件装技能，因此这里不再
-       * 重复一遍那个判定；两边分家的现象是"报了 16 份、`Skill` 一份都取不到"，
+       * 重复一遍那个判定；两边分家的现象是"报出一批名称、`Skill` 一份都取不到"，
        * 而那不报错。
        */
-      (await workspaceSkillSource(workspace).list()).length,
+      await workspaceSkillSource(workspace).list(),
       options.pluginTools ?? [],
       /*
        * **三次外发都从共用的那份模型档案来**（`<home>/config.json` 的 `models.bindings`
