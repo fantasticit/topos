@@ -66,6 +66,32 @@ describe('在跑的时候手上有草稿', () => {
     expect([sent.length, stopped.length]).toEqual([1, 0]);
   });
 
+  /**
+   * **有草稿时仍然停得下来。**
+   *
+   * 圆钮此刻是发送钮，用户若想停掉正在跑的那一轮，只剩「先把自己写的字全删干净」这
+   * 一条路——`user-facing-copy.md` 的判据（读完知不知道下一步该做什么）在那里失效。
+   * `Esc` 因此是有草稿时的停止入口。
+   *
+   * **它还没有被宣告出去**：圆钮此刻画的是发送，把 `Escape` 挂进它的
+   * `aria-keyshortcuts` 会说成「发送的快捷键是 Esc」。这一格留在已知口子里。
+   */
+  it('Esc 停掉当前那一轮，草稿一个字都不动', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    const stopped: number[] = [];
+    renderBusyComposer(sent, stopped);
+
+    await user.click(document.querySelector('[data-composer] [contenteditable]')!);
+    await user.keyboard('再顺手改一处');
+    await user.keyboard('{Escape}');
+
+    // 停了，但没发；草稿还在（圆钮仍是发送钮）。
+    expect([stopped.length, sent.length, sendButton()?.getAttribute('data-composer-send')]).toEqual(
+      [1, 0, 'send'],
+    );
+  });
+
   it('发完就清空——那一句已经交出去了，留在框里会被再发一遍', async () => {
     const user = userEvent.setup();
     const sent: unknown[] = [];

@@ -78,6 +78,31 @@ function stopsRatherThanSends(busy: boolean | undefined, draft: string): boolean
   return busy === true && draft.trim() === '';
 }
 
+/**
+ * **有草稿时的停止入口。**
+ *
+ * 圆钮此刻是发送钮（见上），于是想停掉正在跑的那一轮就只剩「先把自己写的字全删干净」
+ * 这一条路——`user-facing-copy.md` 的判据（读完知不知道下一步该做什么）在那里失效。
+ * `Esc` 补上它，并写进圆钮的 `aria-keyshortcuts`：本仓在无障碍上的立场不允许一件事
+ * 只有一条鼠标路径。
+ *
+ * **已经被别人处理掉的那一下不算**（`defaultPrevented`）：斜杠菜单与文件菜单开着时
+ * `Esc` 是「关掉这个菜单」，那一下不该顺手把运行也停了。
+ *
+ * 摆在组件外是因为它是一句纯判断，进去只会占掉那份已经顶格的圈复杂度。
+ */
+function stopOnEscape(
+  event: { key: string; defaultPrevented: boolean; preventDefault: () => void },
+  busy: boolean,
+  onStop: (() => void) | undefined,
+): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || !busy) {
+    return;
+  }
+  event.preventDefault();
+  onStop?.();
+}
+
 export function AppComposer(props: {
   workspaceId: string;
   sandboxMode: AppState['sandboxMode'];
@@ -409,6 +434,10 @@ export function AppComposer(props: {
       <form
         ref={formRef}
         className={styles.form}
+        // 有草稿时圆钮是发送钮，`Esc` 是这时唯一的停止入口（见 `stopOnEscape`）。
+        onKeyDown={(event) => {
+          stopOnEscape(event, props.busy === true, props.onStop);
+        }}
         data-composer="true"
         data-glass-overflow="visible"
         onSubmit={(event) => {

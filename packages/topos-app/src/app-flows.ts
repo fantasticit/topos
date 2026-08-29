@@ -202,6 +202,18 @@ export async function sendLive(
       code: codeOf(error),
       ...(sessionId === null ? {} : { sessionId }),
     });
+    /*
+     * **把那句话放回输入框。**
+     *
+     * 提交不再往对话流里画（排队中的句子不该出现在那儿），而输入框在 `onSend` 之后就
+     * 清空了——于是这条路上那句话**哪儿都不在**：宿主既没发队列快照也没发用户轮次帧，
+     * 转录里没有那一行。会话锁被占那一档还有 `lastUserText` 撑着的接管重发，模型档案
+     * 被删、工作区被移走那几档没有。
+     *
+     * `keepRoute` 是必须的：这条动作缺省会落起始页（它原本唯一的来源是「召唤一位
+     * 专家」），而用户此刻正看着这条对话。
+     */
+    dispatch({ type: 'compose-prompt', text: payload.text, keepRoute: true });
   }
 }
 
