@@ -11,33 +11,52 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
 
 ### 0A. `SummonRef` 上移 `@topos/core`
 
-- [ ] 0A.1 `SummonKind` / `SUMMON_KINDS` / `SummonRef` 落户 core
-- [ ] 0A.2 `host/src/session-team.ts` 改为从 core 再导出（**不复制**）
-- [ ] 0A.3 `app/src/summon-catalog.ts:29-35` 那份手写副本换成 core 的真类型
-- [ ] 0A.4 `automation/types.ts:206-212` 那条"不许照抄一份同形状新类型"的裁决**改写**
-      成"住在 core，三处共用"——它这一轮第一次真正兑现，注释要说这件事
+- [x] 0A.1 `SummonKind` / `SUMMON_KINDS` / `SummonRef` 落户 `core/src/protocol/summon.ts`
+- [x] 0A.2 `host/src/session-team.ts` 改为从 core 再导出（**不复制**）
+- [x] 0A.3 `app/src/summon-catalog.ts` 那份手写副本换成 `@topos/core/protocol` 的真类型
+- [x] 0A.4 `automation/types.ts` 那条裁决改写成"住在 core，三处共用"
+- [x] 0A.5 **判据挪层**：这条裁决运行期杀不死（类型被擦除、结构类型下抄一份处处可换、
+      `SUMMON_KINDS` 结构相等 `toEqual` 也分不出）。守它的改成**值的同一性**
+      （`toBe`，不是 `toEqual`）+ **源码断言**（本文件无第二份声明），两个包各一份
+      （跨包扫描违反包边界）。见 design §12.6
 
 ### 0B. 健康判定下沉 `@topos/core`
 
-- [ ] 0B.1 `health/{record,verdict,probe}.ts` 落户 core（三个都不认识 `ToposHost`）
-- [ ] 0B.2 `cli/src/commands/daemon-records.ts` 改用 core 的判定，并**删掉它文件头那条
-      "已知欠账"**——那条欠账自己指的出路就是这一步
-- [ ] 0B.3 两个组合根各装一次探针
-- [ ] 0B.4 用例：命令行在 daemon 真跑着时，答的是"在跑"而不是 `unavailable`
+- [x] 0B.1 `health/{record,verdict,probe}.ts` 落户 core（三个都不认识 `ToposHost`）。
+      **落点分两处，因为 core 有一条结构性约束**：直接碰文件系统的代码只许出现在
+      `src/store/local/` 与 `src/node/`（`.eslintrc.cjs` 的 D4 + `persistence-boundary.test.ts`
+      两层落地）。于是 `record` / `verdict` 进 `src/health/`，读盘那一半进
+      `src/node/health-probe.ts`，`@topos/core/health` 这个子入口把两半一起转出。
+      `probe.ts` 里**翻成四档**那一层（`automationSchedulerProbeFrom`）没走——它引
+      `automation/wiring.ts` 的 `AutomationSchedulerStatus`，是「定时任务」专有的一层，
+      按 design §4.2 本来就该两个组合根各写一次
+- [x] 0B.2 `cli/src/commands/daemon-records.ts` 改用 core 的判定，并**删掉它文件头那条
+      "已知欠账"**——那条欠账自己指的出路就是这一步。
+      **它只被兑现了一半，如实记**：那条欠账写的是 `daemon.json`（端点记录）的字段名
+      有三个读者，而本轮下沉的是**心跳记录**。心跳那一半的重复真的没了（路径与格式
+      都走 `@topos/core/health`）；端点那一半仍在，改记在 `readDaemonProcess` 上，
+      理由是它牵着引导凭据的兑换语义与壳里那份 Rust 读法
+- [x] 0B.3 两个组合根各装一次探针（host `main.ts` 已有；cli 新增 `readDaemonHealth`，
+      接在 `topos daemon status` 的「运行情况」上）
+- [x] 0B.4 用例：命令行在 daemon 真跑着时，答的是"在跑"而不是 `unavailable`
+      （`daemon-command.test.ts` 的「调度器状态走 @topos/core 的真判定」两条 +
+      `daemon-records.test.ts` 的「后台服务此刻的处境」四条）
 
 ### 0C. core 中性化
 
-- [ ] 0C.1 三个标识符改名（design §8 那张表）
-- [ ] 0C.2 **完整**引用点跟改：core src 八处（含 `index.ts` 根入口转出与
-      `composition/tools.ts`）、core test **四份**、host src 四处、host test 两份、
-      app 注释三处
-- [ ] 0C.3 注释中性化，**但「执行权限」一个字不碰**（design §8.2）
-- [ ] 0C.4 `security/types.ts` 那句"只能在「定时任务」里改"改成"由调用方决定它的
-      寿命与修改路径"
-- [ ] 0C.5 `ExecPolicy.preapproval` 字段名**确认没改**
+- [x] 0C.1 三个标识符改名（design §8 那张表）
+- [x] 0C.2 完整引用点跟改：20 个文件，与 design §8 那张表逐条对上。
+      **§8 漏了一处**：`security/approval.ts` 的 `PreapprovalError` jsdoc——两次
+      「定时任务」加两条 `topos-host/src/automation/dispatch.ts` 的**跨包文件路径**
+      （core 在正文里写 host 的目录结构，本身就是反向依赖），已改成宿主侧符号名
+- [x] 0C.3 注释中性化，「执行权限」一个字没碰（`git diff | grep` 输出为空）
+- [x] 0C.4 `security/types.ts` 那句已改
+- [x] 0C.5 `ExecPolicy.preapproval` 字段名确认没改
 
-**0C 验收**：`rg '定时任务|automation' packages/topos-core/src` **只剩 `preapproval`
-这个词本身**（`scope/runtime-access.ts:105` 那句用户可见拒绝语除外，见 design §11）。
+**0C 验收**（判据本身写错过一次，修正见 design §12.4）：注释里指名道姓的领域词已清；
+`topos-automation design §3.3` 这类**变更单引用留着**——core 里引 openspec 变更单是
+既有惯例（同形态覆盖八个变更单），只抹掉 automation 那几条等于为了过一条 grep 砍掉
+可追溯性。
 
 ## 1. 新包骨架
 
@@ -69,6 +88,12 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
       `main.ts` / **`diagnostics/bundle.ts`** / **`diagnostics/targets.ts`**
 - [ ] 2.7 跟着改的用例：`diagnostics/{export,targets}.test.ts`、
       `daemon-lifecycle.test.ts`、`health/probe.test.ts`
+- [ ] 2.8 **把 core 的 health 里那七条领域文案挪进插件包**（design §12.7）。
+      `core/src/health/index.ts:25` 自己写着「core 只交判据——它不认识"定时任务"
+      这个词，也不该认识」，而隔壁 `verdict.ts` 把这个词硬编进了七条**用户可见**
+      文案。core 的 `HealthVerdict` 只留判据与事实（哪一档、哪几个时刻），
+      **翻成用户读得懂的那句话是本能力块的词汇**，两个组合根都从插件包引同一份。
+      跳闸用例扫不到 `src/`，所以这一条没有任何机检守着——漏了不会红
 
 ## 3. 用例分档（**不是"一字不改"**）
 
@@ -109,9 +134,9 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
       `automation_create` 落地时接上"，那笔账在这里还。四条：关窗仍在跑 / 彻底退出
       不执行 / 关机休眠不执行且不补跑 / 已启动的可能被中断。措辞与编辑页那段
       （`AutomationLifecycleNotice.tsx`）**取同一份**，别写第二套说法
-- [ ] 5.8 工具层校验上下界与 `task-doc.ts` **是同一组数**——用例「模型存得进去的一定
+- [ ] 5.9 工具层校验上下界与 `task-doc.ts` **是同一组数**——用例「模型存得进去的一定
       跑得起来」
-- [ ] 5.9 `approvedMode` 那一格旁边加一句：谁写下它不再受限，上限仍由解析层守
+- [ ] 5.10 `approvedMode` 那一格旁边加一句：谁写下它不再受限，上限仍由解析层守
 
 ## 6. 文案
 

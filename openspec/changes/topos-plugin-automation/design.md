@@ -541,3 +541,85 @@ windowStart)` 喂两边，断言反解得回来。
   欠账，本轮把命令行拉进来之后会被更多人撞上。
 - **`scope/runtime-access.ts:105` 那句用户可见拒绝语里的"自动化任务"**按 §8.2 那条
   线不动（它是用户可见的字）。core 因此仍有一处领域词，如实记。
+
+## 十二、实施期校准（§0A / §0B / §0C 三个前置落地之后）
+
+三个前置由三个并发 agent 实施，各自证伪了本份的一处描述。逐条记在这里，**别去改上文
+那几节的原文**——那些错误本身是有信息的，改掉之后下一个人只会看到结论。
+
+### 12.1 §4 对 `probe.ts` 的依赖描述是错的，且本节自相矛盾
+
+§4.2 写着「`probe.ts` 引 `node:fs` 与两个同级模块」。实际它还引
+`../automation/wiring.js`（`SCHEDULER_SILENT` 与两个类型）与 `../process-alive.js`
+——**四样，其中两样是 host 的**。所以 `probe.ts` **整体搬不动**，只有 `readHealth`
+那一半下沉得了。
+
+而 §4.2 后半段自己写对了（「翻成四档两个组合根各写一次」）。同一节里两段互相矛盾，
+实施时以后半段为准：**翻档那一层是定时任务专有的，不进 core。**
+
+### 12.2 core 有一条结构性约束，§4 没写
+
+**直接碰文件系统的代码只许出现在 `src/store/local/` 与 `src/node/`**
+（`.eslintrc.cjs` 的 D4 + `test/store/persistence-boundary.test.ts` 两层落地）。
+
+于是 health 的落点是**两处**不是一处：`record` / `verdict`（纯的，只用 `node:path`）
+进 `src/health/`，读盘那一半进 `src/node/health-probe.ts`，由 `@topos/core/health`
+这个子入口把两半一起转出。
+
+### 12.3 `readHealth` 的 `isProcessAlive` 改成必填——这是实施期的一条新裁决
+
+本仓有两条**方向相反、各自都对**的 pid 判据：`host/process-alive.ts` 把 `EPERM`
+当"活着"（防的是误杀活锁），`daemon-endpoint.ts` 把它当"陈旧"。core 挑一条当缺省
+就是替调用方选边；core 自带一份则是**全仓第四份同样的十行**，正是那几处注释点名要
+防的事。**两个组合根各把自己那条明写出来。**
+
+### 12.4 §8.1 那条验收判据写错了
+
+原文：「改完之后 `grep '定时任务|automation'` 只许命中 `preapproval` 这个词本身」。
+**`preapproval` 根本不含那两个词**，这条字面上不可能达成。
+
+正确的判据分两半：
+
+1. **注释里指名道姓的领域词要清掉**（"只能在「定时任务」里改"这种点名桌面页面的话）。
+2. **`topos-automation design §3.3` 这类变更单引用留着**——core 里引 openspec 变更单
+   是既有惯例，同形态引用覆盖八个变更单（`topos-observability` 7 处、`topos-artifacts`
+   3 处……）。只抹掉 automation 那几条，等于为了过一条 grep 砍掉可追溯性，且与
+   `loop/pipeline.ts:214` 里同样的引用自相矛盾。
+
+### 12.5 §2 里"app 白名单四项"的前提已过期
+
+实际 `test/package/core-from-src.test.ts` 的 `SRC_OF` 是**五项**，第五项就是裸包名
+`@topos/core`——但注释写明**它只给用例**，`src/` 那一侧仍由 ESLint 与
+`dependency-audit.test.ts` 各挡一遍。**结论不变**（`summon-catalog.ts` 在 `src/`，
+只能引 `/protocol`），前提要更新。
+
+### 12.6 `SummonRef` 那条裁决**运行期杀不死**，判据必须挪层
+
+变异检验实测：把两个中转站换回"照抄一份同形状的声明"，host 10/10、app 105 条**全绿**，
+`typecheck` 也过。原因是结构性的：`SummonRef` 是类型，运行期被擦掉；结构类型下抄一份
+仍然处处可换，编译器永远不红；`SUMMON_KINDS` 结构相等，`toEqual` 也分不出。
+
+守它的判据因此挪到两层：**值的同一性**（`expect(SUMMON_KINDS).toBe(coreSummonKinds)`，
+`toBe` 不是 `toEqual`）+ **源码断言**（本文件里不存在第二份 `interface|type
+Summon(Ref|Kind)`）。跨包扫描做不到（包边界），所以两个包各一份。补完重放同一个变异：
+host 红 2、app 红 1。
+
+### 12.7 **core 的 health 里躺着七条领域文案——这是本轮制造出来的**
+
+`core/src/health/index.ts:25` 自己写着：
+
+> core 只交判据——**它不认识"定时任务"这个词，也不该认识**。
+
+而隔壁 `verdict.ts` 有 **7 条**把这个词硬编进去的**用户可见文案**
+（`ON_DEMAND_CONSEQUENCE`、`HEALTHY_BASE`、`DETAILS` 那四档、`exitedDetail` 的开头）。
+同一个目录里的自相矛盾，且它们不是注释，是给用户看的话。
+
+**跳闸用例扫不到它**——那几份只扫内置提示词节与内置资产，不扫 `src/`。所以它不会红，
+只会让 core 在下一个人读它时自称领域无关而实际不是。
+
+**归宿：跟着「翻成四档」那一层走，最终进 `@topos/plugin-automation`。** core 的
+`HealthVerdict` 只交判据与事实（哪一档、哪几个时刻），把判据翻成用户读得懂的那句话
+是**定时任务这个能力块的词汇**，两个组合根都从插件包引同一份，不各写一份。
+
+**这一条排在 §2 搬家里做**（tasks 2.8），不单独走一个中间态——现在挪回 host、
+§2 再挪进插件包，是白搬一趟。
