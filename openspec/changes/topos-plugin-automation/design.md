@@ -1,291 +1,502 @@
 # 设计
 
-## 一、包边界：哪五个文件搬得动，哪三样搬不动
+> **本份经过三路只读评审后重写。** 第一版的错误逐条记在各节的「第一版错在哪」小注
+> 里——留着是因为它们都是**读了代码却读错**的那种错，下一个人容易重犯。
 
-搬得动的那五个，共同点是**它们今天已经不认识 `ToposHost`**：
+## 一、切分判据
 
-| 文件           | 行数 | 它收什么                            |
-| -------------- | ---- | ----------------------------------- |
-| `types.ts`     | 265  | 什么都不收，纯形状                  |
-| `schedule.ts`  | 693  | 一份任务 + 一个读数（`now`）        |
-| `task-doc.ts`  | 472  | 一份任意 JSON（自称"一个字节的存储都不认识"） |
-| `store.ts`     | 468  | `DocStore` + `EventStore` + 一个钟   |
-| `loop.ts`      | 551  | `ScheduleTimerSeam` + 一条 dispatch 接缝 |
+**判据是「两个组合根需不需要同一份真相」。**
 
-搬家对它们是零阻力的：换掉 import 路径，其余一个字节不动。**这也是判断搬家做没做
-对的唯一有说服力的证据**——现有 `test/automation/` 那批用例跟着走、内容一字不改，
-仍然全绿。改了断言的"通过"什么都证明不了。
+| 谁                                     | 两个组合根都要吗           | 去哪              |
+| -------------------------------------- | -------------------------- | ----------------- |
+| `types` / `schedule` / `task-doc`      | 要（CLI 校验，host 执行）  | 插件包 `.`        |
+| `store` / `loop`                       | store 要；loop 只有 host 要 | 插件包 `./node`（见下） |
+| `health/{record,verdict,probe}`        | 要（host 装探针，CLI 要答"跑没跑"） | **`@topos/core`** |
+| `dispatch` / `outcome`                 | 只有 host 要               | 留 host           |
+| `automation-rpc` / `wiring` 的装配部分 | 只有 host 要               | 留 host           |
 
-搬不动的三样，每样的理由都不是"懒得搬"：
+`loop.ts` 只有 host 要，但它跟着 `store` 进插件包：它是**任务定义的消费者**，与
+`schedule.ts` 的判定语义焊在一起（`evaluateSchedule` 的 `due` / `missed` 三档都是
+它在消费）。留在 host 等于把"定时任务是什么"劈成两半。CLI 装了它但不起它——见 §4。
 
-### `dispatch.ts`（248 行）——要 `host.submit` + `applySummon`
+### 第一版错在哪
 
-它文件头已经自称是「`loop.ts` 与 `ToposHost` 之间那条接缝的唯一实现」。**它已经是
-接缝实现了**，本轮只把接缝**类型**搬进插件包，实现留在 host。形状不用改。
+第一版的判据是「它今天认不认识 `ToposHost`」。**被 `outcome.ts` 证伪**：它全文件只
+import 三样（`AgentEnvelope` 类型 + 两个 automation 类型），订阅那一头早就是注入的
+接缝（`outcome.ts:143` 的 `EnvelopeSource`），`host.emitStatus` 只出现在**注释**里。
+按旧判据它和 `loop.ts` 处境完全一样，却被分到"搬不动"那一栏。
 
-### `outcome.ts`（205 行）——订阅 `host.emitStatus`
+旧判据还有一个说不出口的毛病：**它解释不了 RPC 为什么留在 host**。新判据解释得了
+——RPC 只有一个组合根要。
 
-那个两级状态机（先看到 `running` 才认 `idle`）读的是 `run-driver.ts` 收尾那一句
-`host.emitStatus(sessionId, 'idle', failure)`。同上：接缝在插件包，实现在 host。
+## 二、`SummonRef` 上移 `@topos/core`
 
-### `automation-rpc.ts` + `wiring.ts`——与 `memory-rpc.ts` 逐项同构
+`automation/types.ts:76-78` 引并**再转出** host 的 `SummonRef`，`task-doc.ts:18-19`
+引 `HostError` 与 `SUMMON_KINDS`。插件包不能依赖 `@topos/host`（方向反了），这条
+"换 import 路径"根本无路可换。
 
-memory 与 mcp 都把 RPC 薄壳与装配留在 host。不为 automation 破例，理由写在
-proposal 的「明确不做」里。
+而 `types.ts:206-212` 上躺着一条**明写禁止复制**的裁决：
 
-## 二、两个入口，以及它买到的那件东西
+> 类型直接复用 `session-team.ts` 的 `SummonRef`，不是照抄一份同形状的新类型：……
+> 两份声明迟早会漂开，而漂开的那一刻不会有任何编译错误提醒。
 
-照 `@topos/doctor` 的先例（CLAUDE.md：「切成 `.` 与 `./node` 两个入口，好让 webview
-里的 app 也引得动纯函数那一半」）：
+所以搬家**必然要回答这条裁决**。上移 core 是唯一同时满足两边的解：「这一段带着一个
+专家还是一个团队」是运行时词汇不是宿主业务，core 已经有 `expert/types.ts`。
 
-- **`.`** —— `types` / `schedule` / `task-doc`。纯函数，无 `node:` import。
-- **`./node`** —— `store` / `loop` / 两条接缝类型 / 工具与提示词注册。
+**附带收益**：`app/src/summon-catalog.ts:29-35` 今天已经是**第三份**手写副本，那条
+"两份声明迟早漂开"的裁决今天就已经半破。上移之后三处一起收敛，它第一次真正兑现。
 
-`.` 那一半让 app 引得动，收益是实打实的：`topos-app/src/automation-draft.ts` 今天
-顶着一份**手写的镜像声明**，文件头自认「这里是一份声明上的镜像，不是另一套模型」
-——因为 app 不许 `import @topos/host`（`.eslintrc.cjs` 明令）。搬进插件包之后，那份
-镜像换成真类型，**字段漂移由编译器管，不再靠人逐条对齐**。
+### `HostError` 照 memory 的先例
 
-> 实现时要验的一件事：`.` 入口传递依赖到的 `@topos/core` 那部分必须也是浏览器安全
-> 的。`@topos/plugin-memory` 的 `.` 入口同样 import core，先照它的边界走；真撞上
-> node-only 的东西，就把那一小块下沉到 `./node`，而不是放弃这个切法。
+插件包抛自带 `code` 的 `AutomationError`（照 `MemoryError`，
+`plugin-memory/src/types.ts:197`），`automation-rpc.ts` 加一层 `asHostError()` 翻译
+（照 `memory-rpc.ts:131`：`error instanceof MemoryError` → `new HostError(hostCode,
+message, { rpcCode: -32602 })`）。
 
-## 三、工具面（四件）
+**代价要说清**：`test/automation/store.test.ts:31,134` 那条 `isHostError(error) ?
+error.code : '非宿主错误：…'` 的分岔会失效，跟着搬时断言要改成 `AutomationError`。
+这直接推翻了第一版「内容一个字节不改」那条验收条款——见 §8.2。
+
+## 三、两个入口，与它的护栏
+
+- **`.`** —— `types` / `schedule` / `task-doc`。
+- **`./node`** —— `store` / `loop` / 接缝类型 / 工具与提示词注册 / 时区读取。
+
+### 护栏（这一条是机检，不是约定）
+
+**`.` 入口对 `@topos/core` 只许 `import type`，且本目录禁 `node:` import。**
+
+在新包的 `.eslintrc` 里落成 `no-restricted-imports`，十行的事。**别推到下一轮**
+——它是防这个切法日后无声退化的唯一东西。
+
+### 第一版错在哪
+
+第一版写「照 `@topos/plugin-memory` 的边界走」。**那是错的先例**：
+`plugin-memory/src/index.ts` 开头就是 `import path from 'node:path'` 与
+`import { fileURLToPath } from 'node:url'`，还有 import 副作用（`./register.js`）；
+`topos-app/package.json` 里根本没有它。它的两入口切的是"跨进程写协调实现"，与浏览器
+安全无关。
+
+**能类比的只有 `@topos/doctor`，而它成立是有硬条件的**：它对 `@topos/core` 的引用
+**全部是 `import type`**，编译后一行 import 都不剩。而 `@topos/core` 的 `.` 是明写的
+Node 运行时入口（它自己第一句就说"浏览器侧请引 `@topos/core/protocol`"），那棵树里
+`node:fs` / `node:path` 遍地。
+
+第一版的「已知口子」还写着「`.` 入口的浏览器安全性只由'app 能编译过'证明」——
+**这不成立**：app 是 Vite 打包的，externalize 之后要到运行时才炸。编译过证明不了。
+
+### 收益（比第一版说的多一份，也比第一版说的小一格）
+
+app 那侧有**两份**镜像，不是一份：
+
+- `automation-draft.ts` —— **声明**镜像（`AutomationTaskFields`）。自陈"这里是一份
+  声明上的镜像，不是另一套模型"。
+- `automation-time.ts` —— **实现**镜像。自陈「换算规则在这里重写了一遍，**两处的
+  语义必须一字不差**」（对应 `schedule.ts` 的 `resolveLocalDateTime`），两边各自
+  实现了同一组夏令时裁决。
+
+第二份更值钱：类型漂移编译器管得了，行为漂移管不了。
+
+但收益也被第一版高估了：草稿类型里 `hour` / `minute` 全是 `string` 是**刻意不同构**
+的（数字输入框会把越界值悄悄夹回边界），换真类型只换得掉一半。
+
+**必须一并裁**：这一轮合并 `automation-time.ts`，还是留着两份？留白等于把双真相来源
+做实——app 会同时引着真类型、又留着一份手写行为镜像，比今天更难看出哪份权威。
+**裁：合并。** 它自陈的那两条夏令时用例（`test/automation-draft.test.ts`）改成对着
+插件包的实现验。
+
+## 四、调度器状态：健康判定下沉 core
+
+### 4.1 问题
+
+`SCHEDULER_ABSENT` 的语义**不是**"这台机器上没在跑"，是"**本进程**没装探针"
+（`wiring.ts:136-139`：`probe === undefined` → `SCHEDULER_ABSENT`）。探针只在
+`main.ts` 装，命令行是独立进程、永远没有。
+
+于是第一版提议的新文案——「本机后台服务当前未运行，请执行 `topos daemon start`」
+——会对一个**正跑着 daemon** 的用户说这句话，给的是他已经执行过的指令。这与要修的
+那句假话同类，方向相反。
+
+### 4.2 解法
+
+`health/{record,verdict,probe}.ts` 三个文件**都不认识 `ToposHost`**（`record.ts` 只
+引 `node:path`；`verdict.ts` 只引自己的类型，是纯的；`probe.ts` 引 `node:fs` 与两个
+同级模块）。按 §1 的判据它们本来就该在共享层。
+
+**下沉 `@topos/core`**，两个组合根各装一次探针。这条有既有裁决背书——
+`cli/src/commands/daemon-records.ts` 文件头自己写着出路：
+
+> **已知欠账，如实记**：`daemon.json` 的字段名因此在本仓有第三个读者……真正的出路
+> 是把这份记录的格式挪到 `@topos/core`（三边都看得见的那一层）。
+
+**不做的话**，命令行要么说假话，要么长出 `verdict.ts` 的第二份判定——正是
+`topos-automation` design §2.5 点名的本仓招牌病（"两套互不知情、契约只有一侧"）。
+
+留在插件包的是**定时任务专有的那一层**：`AutomationSchedulerStatus` 四档、
+`SCHEDULER_ABSENT` / `SCHEDULER_SILENT` 两个常量、`resolveSchedulerStatus`。
+探针**实现**（读心跳 → 判健康 → 翻成四档）两个组合根各写一次，共用 core 的判定。
+
+### 4.3 `SCHEDULER_ABSENT` 的新措辞
+
+改成不指位置、也不替另一个进程回答：
+
+> 本进程不执行定时任务。是否会按时执行取决于本机的后台服务。
+
+命令行那一路装上探针之后走的是真判定，这一档只在"连探针都没装"时出现。
+
+**只改这一个常量。** `SCHEDULER_SILENT` 一个字不碰——它是 `wiring.ts` 与
+`health/probe.ts:87` 两层保险共用的那句（`const PROBE_FAILED = SCHEDULER_SILENT`，
+引的是变量不是字面量），改它要连 `verdict.ts` 那几档一起看。
+
+> 第一版的 tasks 5.2 把这两个常量搞混了：`SCHEDULER_ABSENT` 是 `wiring.ts` 的私有
+> `const`，`probe.ts` 引不到也没引。
+
+## 五、工具面（四件）
 
 `automation_create` / `automation_list` / `automation_update` / `automation_delete`，
 注册在 `./node` 入口，两个组合根各装一次。
 
-六条设计要点，每条对着一个具体的失败模式：
+### 5.1 参数 ↔ `AutomationTask` 字段对照表
 
-### 3.1 `trigger` 是三选一变体，schema 里堵死 cron
+**这张表是本轮"新增行为"的主体，不能留白**——tasks 里"上下界与 `task-doc.ts` 是
+同一组数"那条验收，没有这张表无从验起。
 
-模型的天然倾向是写 `"0 9 * * *"`。`types.ts` 上那段裁决已经把 cron 废掉了，两条
-理由：cron 是一整个解析问题（各家方言互不兼容，而分歧不会报错）；`schedule.ts` 想
-清楚的夏令时（回拨取第一次、前拨顺移）与相位锚点（`anchorEpochMs` 刻意不经本地
-时钟）在 cron 字符串里**表达不出来**。
+| 字段              | 给模型 | 缺省 / 约束                                              |
+| ----------------- | ------ | -------------------------------------------------------- |
+| `name`            | ✅ 必填 | —                                                        |
+| `prompt`          | ✅ 必填 | 提示词节教它怎么写（§5.3）                                |
+| `trigger`         | ✅ 必填 | 三选一变体，**cron 写不进来**（§5.2）                     |
+| `workspaceId`     | ✅ **必填** | 见 §5.4——可选会让模型建出"存得进、跑必炸"的任务       |
+| `timeZone`        | ⭕ 可选 | 缺省补本进程系统时区                                      |
+| `approvedMode`    | ⭕ 可选 | **缺省 `read-only`**；`danger-full-access` 解析层就拒     |
+| `enabled`         | ⭕ 可选 | 缺省 `false`（fail-closed，`types.ts` 既有规矩）           |
+| `graceSeconds`    | ⭕ 可选 | 缺省 `DEFAULT_AUTOMATION_GRACE_SECONDS`，上界同 `task-doc` |
+| `summon`          | ⭕ 可选 | 缺省不召唤；值域 = `SUMMON_KINDS`                         |
+| `modelProfileId`  | ⭕ 可选 | 缺省用装配的默认档案                                      |
+| `effectiveRange`  | ⭕ 可选 | 缺省无限期                                                |
+| `taskId`          | ✅ 必填 | 模型给可读标识；**重名即失败，不静默覆盖**                |
 
-于是 schema 里直接摆 `calendar` / `interval` / `once` 三个变体，让模型**写不出**
-cron 字符串。这与"写出来再报错"有实质区别：后者要靠模型读懂错误再重试，而
-schema 约束是在采样那一层就把它排除掉。
+`summon` 与 `modelProfileId` 必须给模型：不给的话模型建的任务能力弱于表单
+（召唤不了专家团），且 `automation_update` 改不到那两格。
 
-### 3.2 `approvedMode` 缺省 `read-only`
+### 5.2 `trigger` 三选一，schema 层堵死 cron
 
-两档都给模型（这是本轮的决定），但缺省取窄的那一档：模型要 `workspace-write` 必须
-显式写出来。这不削弱任何能力，只让"没想清楚"和"想清楚了"在盘上分得开。
+模型的天然倾向是写 `"0 9 * * *"`。`types.ts:42-53` 的两条理由（各家 cron 方言互不
+兼容而分歧不报错；`schedule.ts` 想清楚的 DST 与相位锚点在 cron 里表达不出来）评审
+复核成立。
 
-与 `types.ts` 既有的 fail-closed 规矩同源：一份没写完的文档不该自己在无人值守时
-以最宽的权限跑起来。
+schema 里直接摆 `calendar` / `interval` / `once` 三个变体，让模型**写不出**。这与
+"写出来再报错"有实质区别：后者要靠模型读懂错误再重试，前者在采样那一层就排除。
 
-### 3.3 回执必须携带调度器状态
+### 5.3 `prompt` 那一格要教模型怎么写
 
-`wiring.ts` 的 `SCHEDULER_ABSENT` 今天那句话是：
+提示词节的主要负担。模型会写成「提醒我检查 CI」——而任务到点时**没有人在场可以被
+提醒**。要明说：这一格是一次无人值守运行的完整指令，必须自己产出可留存的结果
+（写进知识库、生成产物），而不是对着空屋子说话。
 
-> 当前版本尚未提供后台服务，定时任务可以创建和保存，但不会自动执行。
+### 5.4 `workspaceId` 必填
 
-**这句话已经是假的。** 后台服务提供了（`main.ts` 装上探针、`loop.ts` 真的在推进），
-今天走到这一档的原因是**这个进程里没起**，或用户没跑 `topos daemon start`。措辞按
-三段式重写：
+它在 `types.ts:196` 是可选的，落盘层不拦；拦它的是执行层
+（`dispatch.ts` 的 `missingWorkspace`：「未指定工作区，因此本次触发无法执行……请在
+「定时任务」中打开该任务」）。
 
-> 任务已保存。本机后台服务当前未运行，因此它不会按时执行。请执行
-> `topos daemon start` 启动后台服务。
+模型建得出一条这样的任务，就是**本设计自称要守的那个失败模式的字面复现**：存得
+进去、每个 tick 都在离用户最远那一层抛错。而且那句话的第三段指向桌面界面——一个
+命令行用户永远打不开，`topos automation` 的五条动作里也没有 `edit`。
 
-工具回执带上这一档，模型必须把它转给用户。不带的话，一个命令行用户会以为它明早
-九点会跑——**无人值守的场景里，"我以为它在跑"是最贵的那种错**（`wiring.ts` 自己
-写过这句）。
+**所以工具层必填。** 不给时当场失败，并把可选的工作区列出来。
 
-### 3.4 `prompt` 那一格要教模型怎么写
+### 5.5 回执携带调度器状态
 
-这是提示词节的主要负担。模型写这一格时会写成「提醒我检查 CI」——而任务到点时
-**没有人在场可以被提醒**。提示词节要明说：这一格是一次无人值守运行的完整指令，
-它必须自己产出可留存的结果（写进知识库、生成一份产物），而不是对着空屋子说话。
+走 §4 那套。模型必须把这一档转告用户。
 
-### 3.5 `taskId` 由模型给，重名即失败
+### 5.6 `taskId` 重名即失败
 
-文件名就是标识（`types.ts` 的裁决：标识不写进正文，否则同一个事实有两个真相来源）。
-让模型给一个可读的 `daily-report` 比生成随机串好——用户日后要手改那份 JSON。
-`task-doc.ts` 的 `assertId` 已经划好字符集（字母数字与 `. _ -`）。重名时**直接失败
-要求换名，不静默覆盖**：覆盖掉的是用户可能还在用的一条任务，而没有任何一处会说。
+文件名就是标识（`types.ts` 的裁决）。可读的 `daily-report` 比随机串好——用户日后要
+手改那份 JSON。`task-doc.ts` 的 `assertId` 已划好字符集。重名**直接失败要求换名**：
+覆盖掉的是用户可能还在用的一条任务，而没有任何一处会说。
 
-### 3.6 `timeZone` 缺省补 `hostAutomationTimeZone()`
+### 第一版错在哪
 
-模型通常不知道用户时区，而这一格必填（`types.ts`：不落盘的后果是任务在错误的时刻
-跑，而界面、日志、文件三处都看不出哪里不对）。全仓唯一读系统时区的地方已经在
-`wiring.ts`，工具层调它。命令行与 daemon 在同一台机器上，这个缺省是准的。
+第一版有一节 §3.7 说 `types.ts` 与 `automation-draft.ts` 上「它只能是此刻这个人为
+某一次提交做的决定」两段注释"在模型能自建之后就是假话"，要改写。
 
-### 3.7 一并作废的两段注释
+**读错了主语。** 那两段的主语是 **`danger-full-access` 这一档**——那一档不经沙箱
+接缝、无人值守时没人能当场点头，所以在解析层就拒。模型能不能自建任务与它无关，
+改动之后它**逐字仍然为真**。
 
-`types.ts` 的 `AUTOMATION_APPROVED_MODES` 与 `app/src/automation-draft.ts` 上那两段
-「它只能是此刻这个人为某一次提交做的决定」，在模型能自建之后就是假话。改写成新
-裁决：**上限由 `parseUnattendedPreapproval` 的 fail-closed 守（`danger-full-access`
-进不来），谁写下它不再受限。**
+第一版自己写着「留着不改比改错更糟：一句与实现矛盾的注释会让下一个人按它做判断」
+——要制造的正是那种注释。**该加的是另一句、在别处**：`approvedMode` 那一格旁边写
+"谁写下它不再受限，上限仍由解析层守"。
 
-留着不改比改错更糟：一句与实现矛盾的注释会让下一个人按它做判断。
+## 六、两个组合根的装配
 
-## 四、两个组合根的装配差异
+|                             | host        | cli               |
+| --------------------------- | ----------- | ----------------- |
+| 工具 + 提示词节             | ✅          | ✅                |
+| `store`                     | ✅          | ✅（建/改/查要它）|
+| **起** `startScheduleLoop`  | ✅ 仅此     | ❌                |
+| 健康探针                    | ✅          | ✅（§4）          |
+| `dispatch` / `outcome` 实现 | ✅          | ❌                |
+| `automation.*` RPC          | ✅          | ❌                |
+| 图形界面                    | ✅          | ❌                |
+| `topos automation` 子命令   | ❌          | ✅                |
 
-装配差异是**宿主自己的决定**，不是缺陷（CLAUDE.md：命令行没有上下文管理与团队
-管理面，桌面端没有预览提供方）。
+### 6.1 约束键在「持有单实例锁」，不是「只在 host 装」
 
-|                              | host        | cli               |
-| ---------------------------- | ----------- | ----------------- |
-| 工具 + 提示词节              | ✅          | ✅                |
-| `store`                      | ✅          | ✅（建/改/查要它）|
-| `startScheduleLoop`          | ✅ **仅此** | ❌                |
-| `dispatch` / `outcome` 实现  | ✅          | ❌                |
-| `automation.*` RPC           | ✅          | ❌                |
-| 图形界面                     | ✅          | ❌                |
-| `topos automation` 子命令    | ❌          | ✅                |
+跨进程互斥**已经被解决过了**：`single-instance.ts` 文件头第一行写着它出自
+`topos-automation §1.2`，`main.ts:721` 的 `holdSingleInstance` 抢不到当场抛
+`DAEMON_ALREADY_RUNNING`。所以"桌面端 + `topos daemon start`"不会有两个 host，
+第二个起不来，给的是一次可预期的拒绝。
 
-### 4.1 为什么 `startScheduleLoop` 只能有一处
+**真正剩下的口子**是：命令行组合根若接了循环，它**不取那把锁**，绕过整套互斥。
 
-`store.ts` 文件头第二条：
+而「只在 host 组合根装」是一句**约定**，一个装配文件少想一步就破，破了之后
+CLAUDE.md 说的"没有 CI 门禁"意味着只有本地钩子拦得住。**正确的键是「只有持有单实例
+锁的那个进程才起循环」**——落成 `startScheduleLoop` 入口要一个锁句柄，破不了。
 
-> 跨进程互斥不由本模块保证。`claimRun` 的"同一个窗口只认领得到一次"靠的是进程内的
-> 串行队列……两个 daemon 同时活着的那个窗口里，这两条都会失效。
+> 第一版的 §9 把欠账写反了：说"两个 daemon 同时活着时 `claimRun` 仍会失效"，而那个
+> 场景已被现有裁决关掉；存在的那个口子（CLI 不取锁）没说。
 
-命令行那一路若也起循环，一个用户同时开着桌面端与一个 REPL 时，同一个窗口会被认领
-两次、任务跑两遍，而**沿途没有任何一处会报错**。绕开它的代价是零：命令行本来就不
-需要自己跑调度器（`topos daemon start` 拉起的就是 host）。
+### 6.2 跨进程可见性不是问题（已验证）
 
-这条约束要有用例守着——它是"接线时少想一步就会犯"的那种错。
+`store.ts:264-282` 的 `scanTasks` 每次枚举目录、逐条读盘、不缓存。命令行进程写下的
+任务，host daemon 下一拍就看得见。
 
-### 4.2 跨进程可见性不是问题（已验证）
+### 6.3 `topos automation`
 
-`store.ts` 的 `scanTasks` 每次枚举目录、逐条读盘，**不缓存**。命令行进程写下的任务，
-host daemon 下一拍就看得见。
+对齐 `topos daemon` 的现成形态（`args.ts` 动作闭集 + `EXIT_CODES` + `remedyText`
+三段式）。五条：`list` / `show` / `rm` / `enable` / `disable`。`list` 显示调度器
+状态（走 §4 的真判定）。
 
-### 4.3 `topos automation`
+**`add` 不做**，`--help` 要写明，否则用户会去找它。
 
-对齐 `topos daemon` 的现成形态：`args.ts` 的动作闭集 + `EXIT_CODES` + `remedyText`
-三段式。动作五条：`list` / `show` / `rm` / `enable` / `disable`。
+## 七、能力块登记与停用语义
 
-**`list` 必须显示调度器状态。** 一台没跑 `topos daemon start` 的机器上，那张列表
-若只显示"下次运行 09:00"就是一句假话——与 3.3 是同一条。
-
-## 五、core 中性化
-
-| 今天                            | 改成                             | 位置                    |
-| ------------------------------- | -------------------------------- | ----------------------- |
-| `AutomationPreapproval`         | `UnattendedPreapproval`          | `security/types.ts:78`  |
-| `parseAutomationPreapproval`    | `parseUnattendedPreapproval`     | `security/approval.ts`  |
-| `narrowPolicyForAutomation`     | `narrowPolicyForUnattended`      | `exec/sandbox.ts:392`   |
-
-`ExecPolicy.preapproval` **字段名不改**——`preapproval` 本身已经中性，改它是无谓的
-扰动。
-
-正当性不止是洁癖：**「无人值守」本来就比「定时任务」更准。** 任何没人在场的提交都
-需要这套东西，定时触发只是其中一种来路。今天的名字把一个通用运行时概念钉死在一个
-具体功能上，而那正是 core 不该认得的东西（CLAUDE.md：core 是协议、地基与运行时）。
-
-纯机械改名，编译器守全程。影响面：core `src` 六个文件、core
-`test/security/preapproval.test.ts`（文件名不必改，它叫 preapproval 不叫
-automation）、host `types.ts` / `host.ts` / `run-driver.ts` / `automation/dispatch.ts`、
-host `test/automation/` 两个文件。
-
-### 一条不许越过的线
-
-`task-doc.ts:172-181` 那条裁决：面向用户的那个词是**「执行权限」**（从前叫「预先
-批准」，因为同一个解析器上下两句用了两个名字、其中一个在表单上找不到而改掉的）。
-它在宿主拒绝语、`sandbox-labels.ts`、app 表单三处对齐，而**界面依赖不到宿主，只能
-靠两边说同一个词对齐**。
-
-本轮改名**只动标识符，一个用户可见的字都不碰**。那条裁决原话就是「`preapproval` /
-`AutomationPreapproval` 那些标识符不跟着改，它们不是用户读得到的东西」——它管的是
-文案不必跟着标识符走，不是禁止标识符改名；反过来这一次同样成立。
-
-## 六、能力块登记与界面降级
-
-第十四块，`requires: []`（不依赖 `work`——定时任务不进工作项树）：
+第十四块，**不给 `pinned`**：
 
 ```ts
 Object.freeze({
   id: 'automation',
   packageName: '@topos/plugin-automation',
   requires: Object.freeze([]),
-  pinned: '已创建的定时任务在停用期间不会执行，任务定义本身不会丢失。',
 });
 ```
 
-**为什么要 `pinned`**：与 `artifact` 那条同构（「停用后这两处将没有任何内容可显示」），
-但比它严重一格——关掉之后不只是界面变空，**已经建好的任务会停止执行**。用户有权在
-按下开关之前读到这句。措辞按 `rules/user-facing-copy.md`：说清后果，不吓唬，也不
-把"任务会丢"这个不为真的暗示留给用户去猜。
+### 7.1 为什么不给 `pinned`
 
-界面降级照 `use-mcp.ts` 的现成先例：
+`host-capabilities.ts` 的 `selfEnabledOf`：
 
 ```ts
-const enabled = nies.some((ny) => ny.id === 'automation' && ny.enabled);
+if (block.pinned !== undefined) {
+  return true;   // 用户偏好 disabled 集合根本不看
+}
 ```
 
-停用时那一页显示一句说明而**不是报错**。今天 `nav.ts` 的 `MAIN_ROUTES` 里
-`'automation'` 是无条件在的，这是新增行为，要有用例守。
+字段注释：「停不了的理由。**有值即界面不给开关**」。界面渲染成 `不可停用：{pinned}`。
 
-## 七、提示词节
+**`pinned` 的语义是"关不掉"，不是"警示语"。** 第一版给的那句会渲染成「不可停用：
+已创建的定时任务在停用期间不会执行……」——一句自相矛盾的用户可见文字，且与"能力块
+化、界面上关得掉"这个目标正好相反。
+
+走 `mcp` / `wiki` / `app-theme` 那一路：关得掉，界面降级。
+
+### 7.2 `requires: []`——结论对，理由要换
+
+不是因为"不进工作项树"。真正的理由：一条任务若召唤了团队而 `team` 被停用，
+`run-wiring.ts:373` 的 `assertSummonCapable` 会抛 `SUMMON_NEEDS_CAPABILITY`——
+**失败是响的、一次运行一条、用户读得懂**。
+
+写 `requires: ['team']` 的后果反而是灾难：`requires` 的语义是级联关闭，用户一关团队，
+**全部定时任务连同没召唤团队的那些一起停摆**。正是 `wiki` 那条注释警告的"比事实更
+严的图"。
+
+（既有欠账记一笔：那条错误消息的第三段指向桌面「插件」页，命令行用户看不到。本轮把
+命令行拉进来之后会被更多人撞上。）
+
+### 7.3 停用要真的生效：循环每一拍读一次开关
+
+`startScheduleLoop` 在 `main.ts` 启动时一次性起，**整条路径上没有任何能力开关判定**；
+而用户偏好（`capabilities/disabled.json`）是持久的。
+
+两个落点：
+
+1. **daemon 启动时读一次**——后果：用户在界面上关掉之后**任务照跑，直到重启后台
+   服务**。那正是 `host-capabilities.ts` 明文点名要避免的形态的镜像。
+2. **每一拍读一次**——多一次 IO/tick，语义准。
+
+**选 ②。** 它是"停用后已建任务不执行"这句话唯一诚实的实现。
+
+### 7.4 停用期间不会攒出补跑（反直觉，要写下来）
+
+`loop.ts` 的游标在内存里、一个进程一份；`evaluateSchedule` 的规矩是"没有历史就没有
+错过可言"，`decision.due` **最多一个窗口**（`schedule.ts:148`）。所以重新启用后每条
+任务最多跑一次，且只在恰好落进宽限窗时。**不会雪崩。**
+
+代价：停用期间**不留痕**（落盘游标当初被否掉的理由是"只会让一次长停机在重启时刷出
+一屏'已跳过'，那是噪音不是信息"）。于是那段空白没有解释，由能力页那句话承担。
+
+### 7.5 界面降级
+
+app 侧照 `use-mcp.ts`：`useMcp` 收 `capabilities: readonly CapabilityRow[]`，
+`capabilities.some((capability) => capability.id === 'mcp' && capability.enabled)`，
+不启用就返回 `undefined`。`use-automation.ts` 照此。
+
+**host 侧的 RPC 不加闸**：`mcp.*` 在 `control.ts` 也是无条件注册的，只在 app 侧关。
+给 automation 单开一种新形态，正是 proposal 拒绝的事。
+
+> 第一版这里引了一段变量名为 `nies` / `ny` 的代码样例，那是假的（真实是
+> `capabilities` / `capability`，`od -c` 验过原始字节）。**引代码要引到文件，不要
+> 引搜索输出。**
+
+## 八、core 中性化
+
+| 今天                         | 改成                         | 位置                   |
+| ---------------------------- | ---------------------------- | ---------------------- |
+| `AutomationPreapproval`      | `UnattendedPreapproval`      | `security/types.ts:78` |
+| `parseAutomationPreapproval` | `parseUnattendedPreapproval` | `security/approval.ts` |
+| `narrowPolicyForAutomation`  | `narrowPolicyForUnattended`  | `exec/sandbox.ts:392`  |
+
+`ExecPolicy.preapproval` **字段名不改**——本身已经中性。
+
+**完整影响面**（第一版漏了一半）：
+
+- core src：`security/{types,approval,index}.ts`、`exec/{sandbox,policy,index}.ts`、
+  **`index.ts`（根入口转出）**、**`composition/tools.ts`**
+- core test：`security/preapproval.test.ts`、**`composition/preapproval-wire.test.ts`**、
+  **`loop/preapproval-enforcement.test.ts`**、**`exec/automation-policy.test.ts`**
+- host src：`types.ts` / `host.ts` / `run-driver.ts` / `automation/dispatch.ts`
+- host test：`automation/{dispatch,preapproval-wire}.test.ts`
+- **app 注释引用**：`sandbox-labels.ts:17`、`automation-draft.ts:81,101`
+
+### 8.1 验收判据：注释才是领域无关真正的载体
+
+改完三个标识符，core 里仍然躺着这些：
+
+- `security/types.ts` 的 jsdoc：「……**只能在「定时任务」里改**」——core 在正文里
+  点名了一个**桌面界面的页面名**。
+- `exec/sandbox.ts:352` 起 40 行注释，通篇讲定时任务、提示注入、`~/Documents`。
+- `scope/runtime-access.ts:105` 的**用户可见拒绝语**：「……工作项与**自动化任务的
+  定义**……」，同文件注释还硬编了 `users/<uid>/automation/tasks/<id>.json`。
+
+而五份领域无关跳闸用例**一份都不扫 `src/` 注释**。所以这些不会红，只会在下一个人读
+core 时告诉他"这个地基知道自己长在哪个功能上"。
+
+**判据**：改完之后 `rg '定时任务|automation' packages/topos-core/src` **只许命中
+`preapproval` 这个词本身**。指向界面页面名的那句改成"由调用方决定它的寿命与修改
+路径"。
+
+`preapproval` 这个概念本身留着不算破例（"无人可问时的预授权"通用），**前提是注释不
+再点名那个功能**。
+
+### 8.2 一条不许越过的线
+
+`task-doc.ts:172-181` 那条裁决：面向用户的那个词是**「执行权限」**，在宿主拒绝语、
+`sandbox-labels.ts`、app 表单三处对齐，而三者之间只有 JSON-RPC。
+
+那条裁决的原话「`preapproval` / `AutomationPreapproval` 那些标识符不跟着改」，宾语是
+**上文那次用户可见文案的改名**——即"文案改了，标识符不必跟着改"。它没有对标识符本身
+立禁令。本轮反过来同样成立：**只动标识符，一个用户可见的字都不碰。**
+
+## 九、提示词节
 
 `packages/topos-plugin-automation/prompts/58-automation.md`。
 
-**为什么是 58**：既有排布分族——00–29 是地基（身份 / 循环 / 工具 / 错误 / 工作区），
-40–41 是安全与模式，**50 段是"任务与资产"族**（work 50 / approval 51 / memory 52 /
+**frontmatter 三格必须写全**：
+
+```yaml
+---
+id: automation
+order: 58
+when: automation
+---
+```
+
+> **第一版把排序机制说反了。** `builtin-sections.test.ts:72` 那条用例的名字就是
+> 「每一节都在 frontmatter 里显式声明 `order`，**文件名前缀不参与定序**」。真正定序
+> 的是 `order:`，插件区间是 `[50, 89]`；`when:` 是能力块门控。照第一版做只会得到一份
+> 不排序、也不受门控的节。
+
+**58 这个数是对的**：50 段是"任务与资产"族（work 50 / approval 51 / memory 52 /
 wiki 54 / skills 56），60 段是"多 agent 协同"族（workflow 60 / artifacts 62 /
-team-admin 64 / subagent 66 / team 68），70 是 context，90 是语言。定时任务属于前者
-不属于后者，取 50 段末尾的空位。排序由 `@topos/core` 那两份内置提示词节用例的排序
-断言守住。
+team-admin 64 / subagent 66 / team 68），70 context，90 语言。定时任务属前者。
 
-正文要交代四件，一件都不能少：
+正文四件，一件不少：能力存在与四件工具 / 三种触发形态与"别写 cron" / `prompt` 那格
+怎么写 / 建完转告调度器状态。
 
-1. **这个能力存在**，以及它的四件工具（今天模型对此一无所知，这是本轮第一个问题的
-   直接解）。
-2. **三种触发形态**，以及"不要写 cron"（schema 已经堵死，提示词说明为什么，免得
-   模型反复尝试）。
-3. **`prompt` 那一格怎么写**（§3.4）——无人值守、要留下可读的结果。
-4. **建完要把调度器状态转告用户**（§3.3）。
+## 十、测试面
 
-## 八、测试面
+### 10.1 新立领域无关跳闸用例（硬要求）
 
-### 8.1 新立一份领域无关跳闸用例（硬要求）
+`test/domain-neutral.test.ts`。CLAUDE.md 那张表从「五个面、六份用例」变成**六个面、
+七份用例**。
 
-`packages/topos-plugin-automation/test/domain-neutral.test.ts`。CLAUDE.md 那张表从
-「五个面、六份用例」变成**六个面、七份用例**，文档一并改。
+"进现有用例"物理上做不到——那几份各自硬绑本包目录常量，vitest 按包跑、import 走
+`@/` 别名，跨包读别人的目录常量本身违反包边界。词表从 `@topos/plugin-wiki` 那份逐条
+搬来（含末尾出自 `@topos/cli` 的 `powerpoint`）。扫本包 `prompts/` 整棵，`src/` 不在
+范围内。
 
-**"进现有用例"物理上做不到**——那几份各自硬绑在本包的目录常量上（core 的
-`BUILTIN_PROMPTS_DIR` / `BUILTIN_ASSETS_DIR`、`@topos/plugin-skill` 的
-`BUILTIN_SKILLS_DIR`、`@topos/plugin-wiki` 的 `wikiPromptDir()`、`@topos/cli` 的
-`srcRoot`），没有一份是跨包扫描的形态；vitest 按包跑、测试 import 走 `@/` 别名，
-跨包读别人的目录常量本身违反包边界。
+### 10.2 搬家的等价性：**分三档，不是"一字不改"**
 
-词表从 `@topos/plugin-wiki` 那份逐条搬来（它自己是从 core 的 `prompt-audits` 逐字
-搬的，含末尾那个出自 `@topos/cli` 的 `powerpoint`）。**不要往那张表上加自己想出来
-的词**：它是"这批代码来自哪个宿主业务"的历史记录，不是通用敏感词表。
+`test/automation/` 八份：
 
-扫的是本包的 `prompts/` 整棵。`src/` 不在范围内，与另外五个面一致。
+| 文件                     | 测什么                    | 去哪                       |
+| ------------------------ | ------------------------- | -------------------------- |
+| `schedule.test.ts`       | 纯 `schedule.ts`          | 跟着走，**真的一字不改**   |
+| `store.test.ts`          | store + schedule + types  | 跟着走，但 `isHostError` 那两处要改成 `AutomationError`（§2） |
+| `loop.test.ts`           | `loop.ts` 的语义          | **跨两边，见下**           |
+| `dispatch.test.ts`       | `dispatch.ts`             | 留 host                    |
+| `outcome.test.ts`        | `outcome.ts`              | 留 host                    |
+| `loop-wire.test.ts`      | `startDaemon()` 真起了循环 | 留 host                    |
+| `rpc.test.ts`            | `automation-rpc.ts`       | 留 host                    |
+| `preapproval-wire.test.ts` | 真产线路径              | 留 host                    |
 
-### 8.2 搬家的等价性
+**`loop.test.ts` 是会出事的地方**：它测搬走的 `loop.ts`，但驱动方式是真 `ToposHost`
++ host 的 `withHost` fixture + 20 多处 `await withHost(...)`，且文件头自陈为什么必须
+用真 store（"幂等那条规矩的实现在 `claimRun` 里，假件会把它一起假掉"）。
 
-现有 `test/automation/` 那批用例跟着文件走，**内容一个字节不改**。见 §1。
+**裁：拆成两份。** 语义那一半（用注入的 store 与 timer 接缝）进插件包；wire 那一半
+（真宿主、真产线）留 host。理由：不拆的话二选一都得付出真代价——搬走要插件用例
+import host（禁止），留下则插件包的 `loop.ts` 零覆盖。
 
-### 8.3 新增行为
+**`loop-wire.test.ts` 必须仍然绿**，它守的是 `markScheduled()` 那条接线（当初的事故
+是它全仓零生产调用者，后台服务 90 秒后永久报 `schedule-stale`）。搬家后接缝两端分属
+两个包，中间只剩 `main.ts` 一处产线接线，而 `main.ts` 在覆盖率尺子外。
 
-- 工具四件的参数校验，**重点是"cron 字符串进不来"**
-- `approvedMode` 缺省落在 `read-only`
-- 回执携带调度器状态，未起 daemon 时那句话在
-- 「存得进去的一定跑得起来」对**模型写的任务**同样成立——工具层校验的上下界必须与
-  `task-doc.ts` 是同一组数。松一格就会出现"保存成功、然后每个 tick 都在离用户最远
-  那一层抛错"的任务（`task-doc.ts` 文件头那条约束，本轮多一个入口，约束不变）
-- `startScheduleLoop` 不在命令行组合根上（§4.1）
-- 能力块停用时那一页不报错
+### 10.3 `task-doc.ts` 搬过去是裸的
 
-### 8.4 变异检验
+`test/automation/` 里**没有 `task-doc.test.ts`**，它 472 行只被 `store.test.ts` 间接
+覆盖。而它正是 §5.1 那张表"上下界同一组数"的对照基准。**搬家时补一份。**
 
-至少对"cron 堵死"与"缺省 read-only"两处各改坏一次，跑用例、记录红了几条、逐字节
-还原。这两处是本轮唯一真正新增的判断；杀不死说明断言在没有区分力的那一层，正确
-反应是**把断言挪下去，不是放宽它**。
+### 10.4 跨包格式契约
 
-## 九、已知口子（如实记）
+`idempotencyKeyOf`（`schedule.ts`，搬走）与 `automationSessionIdOf`（`dispatch.ts`，
+留守）取同一对坐标，搬家后分属两个包、两条版本线，而**今天没有任何用例跨包对着这两
+个格式**。诊断导出靠它认"这条会话是哪次触发开的"。补一条：同一 `(taskId,
+windowStart)` 喂两边，断言反解得回来。
 
-- **跨进程互斥仍然没有。** 本轮靠"只有一个进程跑调度循环"绕开，没有解决。两个
-  daemon 同时活着时 `claimRun` 仍会失效——那条欠账原样留在 `store.ts` 文件头。
-- **命令行上建的任务，要用户自己去起 daemon。** 工具回执会说这句话，但没有任何
-  东西会替他起。自动拉起 daemon 是另一件事（涉及开机自启与单实例），不在本轮。
-- **`SCHEDULER_ABSENT` 与 `SCHEDULER_SILENT` 两句文案本轮改一次**，而它们与
-  `health/probe.ts` 共用常量的那条约束（`wiring.ts` 文件头第二节）必须继续成立
-  ——改的时候只能改那一处常量。
+### 10.5 新增行为
+
+工具四件的参数校验（重点：cron 进不来、`workspaceId` 必填）；`approvedMode` 缺省
+`read-only`；回执携带调度器状态；「存得进去的一定跑得起来」对模型写的任务同样成立；
+只有持锁进程起循环（§6.1）；能力块停用后**当拍**不再交付（§7.3）；停用时那一页不
+报错。
+
+### 10.6 变异检验
+
+三处各改坏一次：cron 堵死、缺省 `read-only`、**停用后不执行**（§7.3 那个新判断）。
+跑用例、记录红了几条、逐字节还原。杀不死如实说，并把断言挪到有区分力的那一层。
+
+**前置**：三张 vitest 别名表（host / cli / app）必须先登记新包。本仓因为
+`plugin-mcp` 漏登记已经犯过一次，那段注释记着「改了 `plugin-mcp/src` 里一处判定、
+本包用例照绿，而**变异检验因此得出一个假的结论**」。
+
+## 十一、已知口子（如实记）
+
+- **命令行不会替用户起 daemon**，只会如实说本进程不执行、并给出真判定。
+- **停用期间没有运行记录**（§7.4），空白由能力页那句话承担。
+- **两个不同数据根指向同一棵 `users/` 子树**时，单实例锁管不着。罕见，如实记。
+- **`SUMMON_NEEDS_CAPABILITY` 的第三段指向桌面「插件」页**，命令行用户看不到。既有
+  欠账，本轮把命令行拉进来之后会被更多人撞上。
+- **`scope/runtime-access.ts:105` 那句用户可见拒绝语里的"自动化任务"**按 §8.2 那条
+  线不动（它是用户可见的字）。core 因此仍有一处领域词，如实记。
