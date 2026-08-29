@@ -14,9 +14,14 @@
  * 都在离用户最远的那一层抛错"的任务。这条约束由用例「存得进去的一定跑得起来」钉住。
  */
 import type { DocKey } from '@topos/core';
+/*
+ * **值只许从 `@topos/core/protocol` 引**（`.eslintrc.cjs` 的第三条护栏）：
+ * `SUMMON_KINDS` 是 `as const` 数组、是个值，`import type` 引不了它；而根入口
+ * `@topos/core` 是明写的 Node 运行时入口，值导入会把 `node:fs` 拖进 webview。
+ */
+import { SUMMON_KINDS } from '@topos/core/protocol';
 
-import { HostError } from '../errors.js';
-import { SUMMON_KINDS } from '../session-team.js';
+import { AutomationError } from './errors.js';
 
 import type { CalendarCadence, LocalDate, LocalTimeOfDay, Weekday } from './schedule.js';
 import {
@@ -38,12 +43,18 @@ import {
   type SummonRef,
 } from './types.js';
 
-/** 造一条错。三条路径（读盘 / 写入 / 读运行记录）只有码与外壳不同，校验规则是同一份。 */
-export type Fail = (reason: string, cause?: unknown) => HostError;
+/**
+ * 造一条错。三条路径（读盘 / 写入 / 读运行记录）只有码与外壳不同，校验规则是同一份。
+ *
+ * **抛的是 `AutomationError` 而不是宿主那个 `HostError`**：本包在依赖图上排在宿主
+ * 前面，引不动它（理由与形状见 `./errors.ts`）。宿主那一侧的 `rpcCode` 由
+ * `automation-rpc.ts` 的 `asHostError()` 补上，码本身逐字不变。
+ */
+export type Fail = (reason: string, cause?: unknown) => AutomationError;
 
 export function corruptTask(key: DocKey, id: string): Fail {
   return (reason, cause) =>
-    new HostError(
+    new AutomationError(
       'AUTOMATION_TASK_CORRUPT',
       `定时任务「${id}」的配置无法读取：${reason}。该文件可能在手工编辑时被改坏，` +
         `位置是 ${key}。请修正该文件后重试；若不再需要这条任务，请删除该文件。`,
@@ -53,16 +64,15 @@ export function corruptTask(key: DocKey, id: string): Fail {
 
 export function invalidTask(id: string): Fail {
   return (reason) =>
-    new HostError(
+    new AutomationError(
       'AUTOMATION_TASK_INVALID',
       `定时任务「${id}」保存失败：${reason}。请在「定时任务」中修改该任务后重新保存。`,
-      { rpcCode: -32602 },
     );
 }
 
 export function corruptRun(taskId: string, seq: number): Fail {
   return (reason) =>
-    new HostError(
+    new AutomationError(
       'AUTOMATION_RUN_CORRUPT',
       `定时任务「${taskId}」的运行记录无法读取（第 ${seq} 条）：${reason}。` +
         '运行记录是只追加的审计日志，出现这种情况通常意味着它被外部程序改写过。' +

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 import { startRunOutcomeWatcher } from '@/automation/outcome.js';
 import type { AutomationStore } from '@/automation/store.js';
-import type { AutomationTask } from '@/automation/types.js';
+import type { AutomationTask } from '@topos/plugin-automation';
 import { automationStoreFor } from '@/automation/wiring.js';
 import type { AgentEnvelope } from '@/types.js';
 

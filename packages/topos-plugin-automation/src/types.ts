@@ -71,11 +71,11 @@
  * 要让这条继承不被无声改掉，靠的是本目录用例里那条"落点在 `users/<uid>/` 之下"的断言。
  */
 import type { DocKey } from '@topos/core';
+import type { SummonRef } from '@topos/core/protocol';
 
 import type { EffectiveRange, ScheduleTrigger, ScheduledTask } from './schedule.js';
-import type { SummonRef } from '../session-team.js';
 
-export type { SummonRef } from '../session-team.js';
+export type { SummonRef } from '@topos/core/protocol';
 
 /**
  * 用户目录那一段。**与 `createAgentHomeLayout` 里的 `usersDir` 是同一个字面量**
@@ -210,9 +210,10 @@ export interface AutomationTask extends ScheduledTask {
    * 会话内召唤、界面上的召唤目录与这里"谁能被召唤"必须永远是同一个答案，多份声明
    * 迟早会漂开，而漂开的那一刻不会有任何编译错误提醒——除非它们本来就是同一个类型。
    *
-   * **这条裁决此前只是句愿望**：声明住在 `session-team.ts`，界面引不动宿主，于是
-   * 那边自己抄了一份，全仓一共三份。上移 core 之后三处共用同一个声明，它才第一次
-   * 真正兑现。本文件仍经 `session-team.ts` 转出——那是个中转站，不是第二份声明。
+   * **这条裁决此前只是句愿望**：声明住在宿主的 `session-team.ts`，界面引不动宿主，
+   * 于是那边自己抄了一份，全仓一共三份。上移 core 之后三处共用同一个声明，它才第一次
+   * 真正兑现——本文件直接引 `@topos/core/protocol` 那一份，宿主与界面各自经一个
+   * 中转站引同一份，全仓零副本。
    */
   readonly summon?: SummonRef | undefined;
   readonly approvedMode: AutomationApprovedMode;

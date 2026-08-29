@@ -34,9 +34,13 @@
  * 取"最后一次活着"）并把它的 `missed` 过一遍差集。另写一份日期计算的下场是两份判据
  * 迟早漂开，而漂开的那一刻不会有任何一处报错。
  */
-import { evaluateSchedule, type ScheduleWindow } from './schedule.js';
+import {
+  evaluateSchedule,
+  type AutomationTask,
+  type ScheduleWindow,
+} from '@topos/plugin-automation';
+
 import type { AutomationStore } from './store.js';
-import type { AutomationTask } from './types.js';
 
 /**
  * 推导的结果。**`count` 已经取过差集**，不是枚举出来的原始条数。

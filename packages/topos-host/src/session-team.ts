@@ -51,7 +51,7 @@ import type { SummonKind, SummonRef, WorkspaceContext } from '@topos/core';
  *
  * 转出而不是让 20 多个既有引用点各自改 import，是为了把改动面收在中转站上；
  * 而**转出的必须是同一个声明**——照抄一份同形状的类型，两处漂开的那一刻不会有任何
- * 编译错误提醒（`automation/types.ts` 里那条裁决说的就是这件事）。
+ * 编译错误提醒（`@topos/plugin-automation` 的 `types.ts` 里那条裁决说的就是这件事）。
  */
 export { SUMMON_KINDS };
 export type { SummonKind, SummonRef };

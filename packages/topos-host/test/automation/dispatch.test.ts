@@ -14,7 +14,7 @@ import {
   automationSessionIdOf,
   createAutomationDispatch,
 } from '@/automation/dispatch.js';
-import type { AutomationTask } from '@/automation/types.js';
+import type { AutomationTask } from '@topos/plugin-automation';
 import { isHostError } from '@/errors.js';
 import { readSessionSummon } from '@/session-team.js';
 

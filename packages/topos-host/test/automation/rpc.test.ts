@@ -26,7 +26,11 @@ import {
   automationTaskDirSegments,
   createAutomationStore,
 } from '@/automation/store.js';
-import type { AutomationRunRecord, AutomationTask } from '@/automation/types.js';
+import {
+  isAutomationError,
+  type AutomationRunRecord,
+  type AutomationTask,
+} from '@topos/plugin-automation';
 import {
   captureAutomationDowntime,
   hostAutomationTimeZone,
@@ -134,6 +138,16 @@ async function codeOf(run: () => Promise<unknown>): Promise<string> {
     return isHostError(error) ? error.code : `非宿主错误：${String(error)}`;
   }
   return '没有抛错';
+}
+
+/** 抛出来的那一个原样交出去。**没抛就是一条失败**，不是一个 `undefined`。 */
+async function caught(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('这一条本该抛错');
 }
 
 const asRecord = (value: unknown): Record<string, unknown> => value as Record<string, unknown>;
@@ -307,6 +321,42 @@ describe('校验：不再写一份，只把存储层抛的翻成一条说得清�
     expect(await codeOf(() => runAutomation(f.ctx, 'automation.list', {}))).toBe(
       'AUTOMATION_TASK_CORRUPT',
     );
+  });
+
+  /**
+   * **插件包那条错不许原样漏到线上。**
+   *
+   * 解析与存储层住在 `@topos/plugin-automation`，抛的是 `AutomationError`——它引不动
+   * 宿主的 `HostError`（方向反了）。而 `control.ts` 的 `failure()` 只认后者：漏过去
+   * 的那一条会退回缺省的 `-32000`，于是"请改表单里那一格"与"宿主出故障了"在线上
+   * 长得一模一样，而消息一个字都没变。
+   */
+  it('翻译层把它翻成宿主的错：类型换了，码一个字没换', async () => {
+    const f = await fixture();
+
+    const thrown = await caught(() =>
+      save(f.ctx, { ...DAILY, approvedMode: 'danger-full-access' }),
+    );
+
+    expect(isAutomationError(thrown)).toBe(false);
+    expect(isHostError(thrown) && thrown.code).toBe('AUTOMATION_TASK_INVALID');
+  });
+
+  /**
+   * **两档错的下一步不同，`rpcCode` 是唯一分得开它们的地方。**
+   *
+   * 「保存失败」要用户改表单（`-32602`，界面把错摆回那一格）；「文档改坏了」要用户
+   * 去改盘上那个文件，那不是这次调用的参数问题。翻译层若把所有码一律映成同一个数，
+   * 这两条路在界面上就并成了一条。
+   */
+  it('文档改坏了走的不是"参数错"那一档', async () => {
+    const f = await fixture();
+    await f.seed('broken.json', '{ 这不是 JSON');
+
+    const thrown = await caught(() => runAutomation(f.ctx, 'automation.list', {}));
+
+    expect(isHostError(thrown) && thrown.code).toBe('AUTOMATION_TASK_CORRUPT');
+    expect(isHostError(thrown) && thrown.rpcCode).toBe(-32000);
   });
 });
 

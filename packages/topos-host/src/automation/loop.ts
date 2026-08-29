@@ -85,12 +85,15 @@
  */
 import {
   evaluateSchedule,
+  type AutomationRunInput,
+  type AutomationRunRecord,
+  type AutomationTask,
   type ScheduleCursor,
   type ScheduleDecision,
   type ScheduleWindow,
-} from './schedule.js';
+} from '@topos/plugin-automation';
+
 import type { AutomationTaskFailure, AutomationTaskScan } from './store.js';
-import type { AutomationRunInput, AutomationRunRecord, AutomationTask } from './types.js';
 
 /**
  * 循环要用到的存储那两件事。**收窄到两个方法**，与 `AutomationStoreOptions.docs`

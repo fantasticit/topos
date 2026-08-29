@@ -23,7 +23,7 @@ import type { SessionEvent } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import { automationSessionIdOf } from '@/automation/dispatch.js';
-import { idempotencyKeyOf } from '@/automation/schedule.js';
+import { idempotencyKeyOf } from '@topos/plugin-automation';
 import {
   automationRunsDirSegments,
   automationTaskDirSegments,

@@ -11,8 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { startScheduleLoop, type ScheduleLoopController } from '@/automation/loop.js';
-import type { ScheduleWindow } from '@/automation/schedule.js';
-import type { AutomationTask } from '@/automation/types.js';
+import type { AutomationTask, ScheduleWindow } from '@topos/plugin-automation';
 import { automationStoreFor } from '@/automation/wiring.js';
 import { automationTaskKey, type AutomationStore } from '@/automation/store.js';
 import type { ToposHost } from '@/host.js';

@@ -1,7 +1,8 @@
 /**
  * 自动化任务的控制面：`automation.*` 五条。
  *
- * 存储层（`automation/store.ts`）与调度层（`automation/schedule.ts`）都已经落地，但**一个
+ * 存储层（`automation/store.ts`）与调度层（`@topos/plugin-automation` 的 `schedule.ts`）
+ * 都已经落地，但**一个
  * 消费者都没有**。这一层是它们与界面之间那条线，且只做三件两边都刻意不做的事：
  *
  * ## 一、替界面算出「下一次什么时候」
@@ -68,10 +69,16 @@
  * 将来后台服务在了而表仍空 → 那才是"还没到第一次触发"。这个区别**用得着的时候
  * 自然是准的**，不需要现在猜。
  */
+import {
+  AutomationError,
+  evaluateSchedule,
+  type AutomationRunRecord,
+  type AutomationTask,
+  type ScheduleDecision,
+} from '@topos/plugin-automation';
+
 import { deriveMissedRuns, type AutomationMissedRuns } from './automation/missed.js';
-import { evaluateSchedule, type ScheduleDecision } from './automation/schedule.js';
 import type { AutomationStore } from './automation/store.js';
-import type { AutomationRunRecord, AutomationTask } from './automation/types.js';
 import {
   automationDowntimeFor,
   automationSchedulerProbeFor,
@@ -299,6 +306,38 @@ const HANDLERS: Record<
 };
 
 /**
+ * 插件包那条错 → 宿主这条线上的错。**照 `memory-rpc.ts` 的 `asHostError()`。**
+ *
+ * 存储与解析层住在 `@topos/plugin-automation`，它抛的是自带 `code` 的
+ * `AutomationError`——插件包引不动 `HostError`（方向反了，见那边的文件头）。而
+ * `control.ts` 的 `failure()` 只认 `HostError`：不翻的话，一条本该是"参数不对、
+ * 请改表单"的失败会以 `-32000`（宿主故障）落到界面上，用户被指向一个完全不同的
+ * 下一步——而消息一个字都没变，没有任何一处说得出为什么。
+ *
+ * **码本身不改名**（插件那侧沿用的就是这三个字面量），这一层补的是两格：
+ * `HostError` 这个类型，以及 `rpcCode`。
+ */
+const RPC_CODE_OF: Readonly<Record<string, number>> = {
+  /*
+   * **只有这一档是 `-32602`。** 它的意思是"调用方递进来的那份存不进去"——界面据此
+   * 把错摆回表单那一格。另外两档（文档改坏了、运行记录被改写过）不是这次调用的参数
+   * 问题，用户要去改的是盘上那个文件，走缺省的 `-32000`。
+   */
+  AUTOMATION_TASK_INVALID: -32602,
+};
+
+function asHostError(error: unknown): never {
+  if (error instanceof AutomationError) {
+    const rpcCode = RPC_CODE_OF[error.code];
+    throw new HostError(error.code, error.message, {
+      cause: error,
+      ...(rpcCode === undefined ? {} : { rpcCode }),
+    });
+  }
+  throw error;
+}
+
+/**
  * 跑一条 `automation.*`。**回执一律带上 `scheduler`**（理由见文件头第三节）。
  *
  * 先问后台服务再干活：探针失败只会让那一格变成"未响应"，不该把整条方法拖垮。
@@ -313,7 +352,11 @@ export async function runAutomation(
     throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
   }
   const scheduler = await resolveSchedulerStatus(ctx.scheduler);
-  return { scheduler, ...(await run(ctx, params)) };
+  try {
+    return { scheduler, ...(await run(ctx, params)) };
+  } catch (error: unknown) {
+    return asHostError(error);
+  }
 }
 
 /** `control.ts` 的入口：从宿主装出上下文，再跑。 */

@@ -19,9 +19,9 @@ import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { deriveMissedRuns } from '@/automation/missed.js';
-import { MAX_MISSED_WINDOWS, idempotencyKeyOf } from '@/automation/schedule.js';
+import { MAX_MISSED_WINDOWS, idempotencyKeyOf } from '@topos/plugin-automation';
 import { automationRunsDirSegments, createAutomationStore } from '@/automation/store.js';
-import type { AutomationRunRecord, AutomationTask } from '@/automation/types.js';
+import type { AutomationRunRecord, AutomationTask } from '@topos/plugin-automation';
 
 const USER = 'local';
 const HOST_TZ = 'UTC';

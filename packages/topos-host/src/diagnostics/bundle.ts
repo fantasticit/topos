@@ -29,13 +29,10 @@
  * 两趟之间落下的一条新记录会让包里的运行数与会话数对不上——而排障的人正是拿这两样
  * 互相印证的。
  */
+import { windowStartOfKey, type AutomationRunRecord } from '@topos/plugin-automation';
+
 import { automationRefOfSessionId, automationSessionIdOf } from '../automation/dispatch.js';
-import { windowStartOfKey } from '../automation/schedule.js';
-import type {
-  AutomationRawTask,
-  AutomationRunRecord,
-  AutomationStore,
-} from '../automation/store.js';
+import type { AutomationRawTask, AutomationStore } from '../automation/store.js';
 import {
   automationSchedulerProbeFor,
   automationStoreFor,

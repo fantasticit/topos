@@ -34,9 +34,9 @@ import { HostError } from '../errors.js';
 import type { ToposHost } from '../host.js';
 import { applySummon, assertSummonable } from '../summon.js';
 
+import type { AutomationTask, ScheduleWindow } from '@topos/plugin-automation';
+
 import type { RunOutcomeWatcher } from './outcome.js';
-import type { ScheduleWindow } from './schedule.js';
-import type { AutomationTask } from './types.js';
 
 /** 会话标识那一段前缀。**与手工新建的会话分得开**，界面据它认得出这是自动触发的。 */
 const AUTOMATION_SESSION_PREFIX = 'auto';

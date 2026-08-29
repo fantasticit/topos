@@ -16,19 +16,20 @@ import path from 'node:path';
 import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { evaluateSchedule } from '@/automation/schedule.js';
+import {
+  DEFAULT_AUTOMATION_GRACE_SECONDS,
+  evaluateSchedule,
+  isAutomationError,
+  type AutomationRunRecord,
+  type AutomationTask,
+} from '@topos/plugin-automation';
+
 import {
   automationRunsDirSegments,
   automationTaskDirSegments,
   createAutomationStore,
   type AutomationStore,
 } from '@/automation/store.js';
-import {
-  DEFAULT_AUTOMATION_GRACE_SECONDS,
-  type AutomationRunRecord,
-  type AutomationTask,
-} from '@/automation/types.js';
-import { isHostError } from '@/errors.js';
 
 const USER = 'local';
 /** 注入的墙钟起点。**不许 `new Date()`**：时刻是入参，不是环境。 */
@@ -126,12 +127,18 @@ async function fixture(): Promise<Fixture> {
   };
 }
 
-/** 抛出来的到底是哪一类错。**断码不断文案。** */
+/**
+ * 抛出来的到底是哪一类错。**断码不断文案。**
+ *
+ * 认的是 `AutomationError` 而不是宿主的 `HostError`：解析层住在
+ * `@topos/plugin-automation`，它引不动宿主那个类（方向反了）。翻成 `HostError`
+ * 是宿主控制面那一层的事（`automation-rpc.ts` 的 `asHostError()`），由那边的用例守。
+ */
 async function codeOf(run: () => Promise<unknown>): Promise<string> {
   try {
     await run();
   } catch (error) {
-    return isHostError(error) ? error.code : `非宿主错误：${String(error)}`;
+    return isAutomationError(error) ? error.code : `不是定时任务的错：${String(error)}`;
   }
   return '没有抛错';
 }

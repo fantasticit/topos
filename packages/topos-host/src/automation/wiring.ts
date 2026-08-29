@@ -42,11 +42,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { automationRunsDirSegments, type AutomationRunRecord } from '@topos/plugin-automation';
+
 import { daemonHeartbeatPath, parseHeartbeat } from '../health/record.js';
 import type { ToposHost } from '../host.js';
 
 import { createAutomationStore, type AutomationStore } from './store.js';
-import { automationRunsDirSegments, type AutomationRunRecord } from './types.js';
 
 /**
  * 后台服务这一刻的处境。

@@ -52,7 +52,7 @@
  */
 import type { AgentEnvelope } from '../types.js';
 
-import type { AutomationRunInput, AutomationTask } from './types.js';
+import type { AutomationRunInput, AutomationTask } from '@topos/plugin-automation';
 
 /** 结局要往哪写。**收窄到一个方法**，与 `ScheduleLoopStore` 同一条规矩。 */
 export interface RunOutcomeStore {
