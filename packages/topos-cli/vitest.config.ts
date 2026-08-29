@@ -36,6 +36,14 @@ export default defineConfig({
         '../topos-core/src/plugin/commands.ts',
       ),
       '@topos/core/deploy': path.resolve(__dirname, '../topos-core/src/node/deploy.ts'),
+      /*
+       * 后台服务的健康判据。**本包自己引它**——`topos daemon status` 要答"跑没跑、
+       * 健不健康"，走的必须是桌面宿主那一侧同一份判定，否则命令行会长出第二份读法
+       * （`topos-plugin-automation` design §4）。
+       *
+       * 漏登记这一条不会报错，它会落回 `node_modules` 里那份可能过期的 `dist`。
+       */
+      '@topos/core/health': path.resolve(__dirname, '../topos-core/src/health/index.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
       // 同一条规矩、同一个陷阱：`@topos/doctor/node` 必须排在 `@topos/doctor` 前面。
       '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),

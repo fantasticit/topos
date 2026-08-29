@@ -24,11 +24,13 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { serializeHeartbeat, type HealthVerdict, type HeartbeatRecord } from '@topos/core/health';
+
 import { parseArgs } from '@/commands/args';
 import { DAEMON_ACTIONS, daemonCommand } from '@/commands/daemon';
 import { autostartRegistrarFor } from '@/commands/daemon-autostart';
 import { hostLaunchCommand } from '@/commands/daemon-host';
-import { daemonRecordPathsOf } from '@/commands/daemon-records';
+import { daemonRecordPathsOf, readDaemonHealth } from '@/commands/daemon-records';
 import { dispatch } from '@/commands/dispatch';
 import type { AutostartRegistrar, AutostartRevokeOutcome } from '@/commands/daemon-autostart';
 import type { DaemonDeps } from '@/commands/daemon';
@@ -174,6 +176,99 @@ describe('daemon status', () => {
     await daemonCommand('status', deps);
 
     expect(io.outLines.join('\n')).toContain('暂无');
+  });
+});
+
+/**
+ * **命令行这一路装着自己的健康探针，答的是真判定。**
+ *
+ * 探针是每个组合根各装一次的东西：桌面宿主在 `main.ts` 里装了一个，命令行是另一个
+ * 进程，不在这里装就只答得出"有没有一个活着的进程号"。而那与"定时任务到点会不会真的
+ * 执行"会分叉——进程活蹦乱跳、端口连得上，调度早就不推进了。
+ *
+ * 判据落在**这条命令的答复真的跟着盘上那份心跳走**，不落在它写了哪几个字
+ * （`rules/user-facing-copy.md` 末段）：拿同一份判定算出来的那句话去比，措辞该改的
+ * 时候这条用例仍然成立；探针被拆掉、或者这里另写了一份判定，它当场红。
+ */
+describe('daemon status：调度器状态走 @topos/core 的真判定', () => {
+  const NOW = 1_700_000_000_000;
+  const BEAT_MS = 5_000;
+  const TICK_MS = 30_000;
+
+  /** 写一份后台服务形状的心跳记录。字段由 `@topos/core/health` 的编码器给。 */
+  async function writeHeartbeat(
+    home: string,
+    overrides: Partial<HeartbeatRecord> = {},
+  ): Promise<void> {
+    await writeFile(
+      daemonRecordPathsOf(home).heartbeatFile,
+      serializeHeartbeat({
+        version: 1,
+        pid: LIVE_PID,
+        startedEpochMs: NOW - TICK_MS,
+        beatEpochMs: NOW,
+        lastScheduledEpochMs: NOW,
+        supervision: 'platform',
+        beatIntervalMs: BEAT_MS,
+        scheduleIntervalMs: TICK_MS,
+        lifecycle: 'running',
+        ...overrides,
+      }),
+    );
+  }
+
+  const statusOf = async (home: string): Promise<string> => {
+    const { deps, io } = harness(home, { now: () => NOW });
+    await daemonCommand('status', deps);
+    return io.outLines.join('\n');
+  };
+
+  it('后台服务真跑着时答的是「在跑」，不是一句与盘上那份记录无关的固定答复', async () => {
+    const home = await tempHome();
+    await writeEndpoint(home);
+    await writeHeartbeat(home);
+
+    const verdict = readDaemonHealth(daemonRecordPathsOf(home), {
+      nowEpochMs: NOW,
+      alive: (pid) => pid === LIVE_PID,
+    });
+
+    expect(verdict.state).toBe('running');
+    expect(await statusOf(home)).toContain(verdict.detail);
+  });
+
+  /**
+   * **「在跑」与「在跑但调度停了」必须是两句不同的话。**
+   *
+   * 并成一句的代价不是措辞不精确，是用户拿不到下一步：前者什么都不用做，后者要弄清
+   * 它为什么不动。而这一档恰恰是无人值守里最贵的那个形态——心跳照拍、端口照连，
+   * 一整夜的任务一条都没执行。
+   */
+  it('心跳照拍但调度不推进时，答的不是「在跑」，且与健康那一档说的不是同一句', async () => {
+    const [healthyHome, wedgedHome] = await Promise.all([tempHome(), tempHome()]);
+    await Promise.all([writeEndpoint(healthyHome), writeEndpoint(wedgedHome)]);
+    await writeHeartbeat(healthyHome);
+    // 心跳是这一拍写的，最后一次成功调度却停在很久以前 = 卡死但活着。
+    await writeHeartbeat(wedgedHome, {
+      lastScheduledEpochMs: NOW - TICK_MS * 10,
+      startedEpochMs: NOW - TICK_MS * 10,
+    });
+
+    const verdictIn = (home: string): HealthVerdict =>
+      readDaemonHealth(daemonRecordPathsOf(home), {
+        nowEpochMs: NOW,
+        alive: (pid) => pid === LIVE_PID,
+      });
+    const wedged = verdictIn(wedgedHome);
+    const said = await statusOf(wedgedHome);
+
+    expect([wedged.state, wedged.reason]).toStrictEqual(['unhealthy', 'schedule-stale']);
+    /*
+     * 两边各比一次。**只比"两次输出不一样"是不够的**：那一行「最近一次心跳」取的是
+     * 文件修改时间，两个临时目录本来就差着几毫秒，于是探针被整根拆掉时那条断言照样绿。
+     */
+    expect(said).toContain(wedged.detail);
+    expect(said).not.toContain(verdictIn(healthyHome).detail);
   });
 });
 

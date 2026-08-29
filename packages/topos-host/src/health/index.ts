@@ -16,16 +16,36 @@
  *
  * 本目录**一个接线都不做**：起心跳、接 stderr、装探针分别是 §2 在 `main.ts` /
  * `listen.ts` / 组合根上的动作。这里交的是接缝与判据。
+ *
+ * ## 判据那一半已经下沉 `@topos/core/health`
+ *
+ * 上面第 1 条（记录格式 + 三档判定）与第 3 条的读判部分**两个组合根都要**——命令行
+ * 的 `topos daemon status` 读的是同一份文件、要的是同一个结论。它们因此住在
+ * `@topos/core`，本目录经这里原样转出去（论证见 `topos-plugin-automation` design §4）。
+ *
+ * 留在本包的是**只有后台服务这个进程才有的那三件**：心跳的**写方**
+ * （`heartbeat.ts`）、stderr 的落点（`log.ts`），以及把三档翻成「定时任务」四档的
+ * 那一层（`probe.ts` 的 `automationSchedulerProbeFrom`，它多出来的 `unavailable`
+ * 是宿主自己的词汇，core 不认识）。
  */
 export {
   daemonHeartbeatPath,
   parseHeartbeat,
   serializeHeartbeat,
   supervisionFromArgv,
+  HEALTH_REASONS,
+  MISSED_BEATS_BEFORE_STALE,
+  MISSED_TICKS_BEFORE_STALE,
+  evaluateHealth,
   type HeartbeatLifecycle,
   type HeartbeatRecord,
   type SupervisionKind,
-} from './record.js';
+  type HealthInput,
+  type HealthReason,
+  type HealthState,
+  type HealthVerdict,
+  type HeartbeatReading,
+} from '@topos/core/health';
 export {
   DEFAULT_BEAT_INTERVAL_MS,
   startHeartbeat,
@@ -33,18 +53,7 @@ export {
   type HeartbeatOptions,
   type HeartbeatTimerSeam,
 } from './heartbeat.js';
-export {
-  HEALTH_REASONS,
-  MISSED_BEATS_BEFORE_STALE,
-  MISSED_TICKS_BEFORE_STALE,
-  evaluateHealth,
-  type HealthInput,
-  type HealthReason,
-  type HealthState,
-  type HealthVerdict,
-  type HeartbeatReading,
-} from './verdict.js';
-export { automationSchedulerProbeFrom, readHealth, type ReadHealthOptions } from './probe.js';
+export { automationSchedulerProbeFrom, readHealth, type HostReadHealthOptions } from './probe.js';
 /*
  * **`isProcessAlive` 从这里转出去的那一份，与 `src/index.ts` 转的是同一个实现。**
  *

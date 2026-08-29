@@ -15,9 +15,12 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { serializeHeartbeat, type HealthVerdict, type HeartbeatRecord } from '@topos/core/health';
+
 import {
   daemonRecordPathsOf,
   processAlive,
+  readDaemonHealth,
   readDaemonProcess,
   readLastHeartbeatAt,
 } from '@/commands/daemon-records';
@@ -111,9 +114,9 @@ describe('最近一次心跳', () => {
   /**
    * **判据取心跳文件的修改时间，不解析它的字段。**
    *
-   * 心跳记录的格式归 `@topos/host` 的 `health/record.ts`，而写方每一拍都整份原子
+   * 心跳记录的格式归 `@topos/core/health` 的 `record.ts`，而写方每一拍都整份原子
    * 替换一次——于是"最近一次心跳"这个事实在文件的 mtime 上，一个字段名都不必知道。
-   * 抄一份字段名过来，等于让本包跟着那份格式一起漂移，而漂移的那天没有一处会报错。
+   * 这一行因此在格式下沉前后一个字都没改。
    */
   it('心跳文件在，就取它的修改时间', async () => {
     const home = await tempHome();
@@ -129,6 +132,74 @@ describe('最近一次心跳', () => {
     const home = await tempHome();
 
     expect(await readLastHeartbeatAt(daemonRecordPathsOf(home))).toBeNull();
+  });
+});
+
+/**
+ * **命令行这一侧的健康探针。**
+ *
+ * 判据全在 `@topos/core/health`，与桌面宿主用的是同一份；这里装的只是本进程自己的
+ * 两样输入——墙钟与 pid 探测。因此这一组守的不是那三档判得对不对（那由 core 的用例
+ * 守），而是**这一路真的接上了那份判定**：同一份记录在两个宿主里得出同一个结论，
+ * 而不是命令行另有一套说法。
+ */
+describe('后台服务此刻的处境', () => {
+  const NOW = 1_700_000_000_000;
+  const TICK_MS = 30_000;
+  const PID = 4242;
+
+  const heartbeat = (overrides: Partial<HeartbeatRecord> = {}): string =>
+    serializeHeartbeat({
+      version: 1,
+      pid: PID,
+      startedEpochMs: NOW - TICK_MS,
+      beatEpochMs: NOW,
+      lastScheduledEpochMs: NOW,
+      supervision: 'platform',
+      beatIntervalMs: 5_000,
+      scheduleIntervalMs: TICK_MS,
+      lifecycle: 'running',
+      ...overrides,
+    });
+
+  const readFor = async (text: string | null): Promise<HealthVerdict> => {
+    const home = await tempHome();
+    const paths = daemonRecordPathsOf(home);
+    if (text !== null) {
+      await writeFile(paths.heartbeatFile, text);
+    }
+    return readDaemonHealth(paths, { nowEpochMs: NOW, alive: (pid) => pid === PID });
+  };
+
+  it('后台服务真跑着时答「在跑」——而不是「本进程没有这东西」', async () => {
+    const verdict = await readFor(heartbeat());
+
+    expect([verdict.state, verdict.reason, verdict.pid]).toStrictEqual(['running', 'healthy', PID]);
+  });
+
+  it('正常收场留下的终局记录判成「没在跑」，不是「异常退出」', async () => {
+    const verdict = await readFor(heartbeat({ lifecycle: 'closed' }));
+
+    expect([verdict.state, verdict.reason]).toStrictEqual(['stopped', 'absent']);
+  });
+
+  it('心跳照拍、调度不推进 = 在跑但不健康，两档不许并成一档', async () => {
+    const verdict = await readFor(
+      heartbeat({ lastScheduledEpochMs: NOW - TICK_MS * 10, startedEpochMs: NOW - TICK_MS * 10 }),
+    );
+
+    expect([verdict.state, verdict.reason]).toStrictEqual(['unhealthy', 'schedule-stale']);
+  });
+
+  /**
+   * **读不懂不许冒充「没在跑」。** 前者的意思是不知道，后者是一句关于这台机器的断言；
+   * 把前者说成后者，用户会去启动一个可能正跑着的东西。
+   */
+  it('读不回来的记录落在「不健康」，文件不在才是「没在跑」', async () => {
+    const [garbled, missing] = await Promise.all([readFor('这不是 JSON'), readFor(null)]);
+
+    expect([garbled.state, garbled.reason]).toStrictEqual(['unhealthy', 'unreadable']);
+    expect([missing.state, missing.reason]).toStrictEqual(['stopped', 'absent']);
   });
 });
 

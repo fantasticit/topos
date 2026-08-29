@@ -34,6 +34,10 @@
       "types": "./dist/node/deploy.d.ts",
       "import": "./dist/node/deploy.js"
     },
+    "./health": {
+      "types": "./dist/health/index.d.ts",
+      "import": "./dist/health/index.js"
+    },
     "./rate-limit": {
       "types": "./dist/model/rate-limit.d.ts",
       "import": "./dist/model/rate-limit.js"

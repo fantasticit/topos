@@ -1,6 +1,23 @@
 /**
- * 健康判据的**读方**：从盘上读一次心跳、探一次 pid，得出结论；再把结论接到
- * 「定时任务」那一侧的 `AutomationSchedulerProbe` 上。
+ * 健康判据在**桌面宿主这一侧**的两件事：给读方接上本包的 pid 判据，再把结论翻成
+ * 「定时任务」那一侧的 `AutomationSchedulerProbe`。
+ *
+ * ## 读判本身已经下沉 `@topos/core/health`
+ *
+ * 读一次盘、判一次（`readHealth`）与三档判定（`evaluateHealth`）两个组合根都要
+ * ——命令行的 `topos daemon status` 要答"跑没跑、健不健康"，走的是同一份。留在这里
+ * 的后果是命令行长出第二份读法，而那正是 `topos-automation` design §2.5 点名的
+ * 招牌病（"两套互不知情、契约只有一侧"）。论证见 `topos-plugin-automation` design §4。
+ *
+ * ## 留在这里的是**两个组合根各自不同**的那两件
+ *
+ *  1. **pid 判据**——core 的 `readHealth` 把它列成必填参数，刻意不自带缺省：本仓有
+ *     两条方向相反、各自都对的版本（`process-alive.ts` 把 `EPERM` 判成活着、
+ *     `daemon-endpoint.ts` 判成陈旧），core 挑一条就是替调用方选边。本包选的是前者，
+ *     在这里明写一次。
+ *  2. **翻成四档**——`AutomationSchedulerStatus` 比健康判定多一个 `unavailable`
+ *     （"本进程压根没有后台服务这东西"），那是「定时任务」专有的一层，core 不认识
+ *     这个词，也不该认识。
  *
  * ## 这条路为什么"不经主循环"
  *
@@ -14,7 +31,11 @@
  * `stopped` 的下一步是把它拉起来，`unhealthy` 的下一步是弄清它为什么不动。把后者
  * 报成前者，用户会照着一句错的指引反复重试——而单实例互斥会让每一次重试都失败。
  */
-import { readFileSync } from 'node:fs';
+import {
+  readHealth as readHealthWith,
+  type HealthVerdict,
+  type ReadHealthOptions,
+} from '@topos/core/health';
 
 import {
   SCHEDULER_SILENT,
@@ -24,54 +45,25 @@ import {
 
 import { isProcessAlive } from '../process-alive.js';
 
-import { parseHeartbeat } from './record.js';
-import { evaluateHealth, type HealthVerdict, type HeartbeatReading } from './verdict.js';
-
-export interface ReadHealthOptions {
-  readonly path: string;
-  /** 当下的墙钟。注入。 */
-  readonly nowEpochMs: number;
+/**
+ * 本包这一侧的入参：`isProcessAlive` 可省，省掉就是**本包那一份**。
+ *
+ * 收窄成可选而不是原样透传，是为了让 `main.ts` 与 `diagnostics/bundle.ts` 那两个
+ * 调用点保持"只给路径与墙钟"——它们不该、也不必在每一处重复声明本包用哪条 pid 判据。
+ */
+export type HostReadHealthOptions = Omit<ReadHealthOptions, 'isProcessAlive'> & {
   readonly isProcessAlive?: ((pid: number) => boolean) | undefined;
-  /** 读一份心跳文本；文件不在返回 `undefined`。注入，缺省读盘。 */
-  readonly read?: ((path: string) => string | undefined) | undefined;
-}
-
-function defaultRead(target: string): string | undefined {
-  try {
-    return readFileSync(target, 'utf8');
-  } catch (error: unknown) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return undefined;
-    }
-    throw error;
-  }
-}
+};
 
 /**
- * 读一次盘、判一次。**永不抛**。
+ * 读一次盘、判一次。**永不抛**（core 那一份的契约，这里只是把 pid 判据接上）。
  *
  * 读盘出岔子（权限、IO 错误）落在 `unreadable`，也就是 `unhealthy`——**不许落成
  * `absent`**：读不动一个存在的文件与那个文件不存在是两件事，后者的意思是"它没在跑"，
  * 而这句话在一台盘出问题的机器上是编出来的。
  */
-export function readHealth(options: ReadHealthOptions): HealthVerdict {
-  let reading: HeartbeatReading;
-  try {
-    const text = (options.read ?? defaultRead)(options.path);
-    if (text === undefined) {
-      reading = { kind: 'absent' };
-    } else {
-      const record = parseHeartbeat(text);
-      reading = record === undefined ? { kind: 'unreadable' } : { kind: 'present', record };
-    }
-  } catch {
-    reading = { kind: 'unreadable' };
-  }
-  return evaluateHealth({
-    reading,
-    nowEpochMs: options.nowEpochMs,
-    isProcessAlive: options.isProcessAlive ?? isProcessAlive,
-  });
+export function readHealth(options: HostReadHealthOptions): HealthVerdict {
+  return readHealthWith({ ...options, isProcessAlive: options.isProcessAlive ?? isProcessAlive });
 }
 
 /**

@@ -1,9 +1,27 @@
+/**
+ * 健康判据在**桌面宿主这一侧**留下的那两件事。
+ *
+ * 读判本身（`readHealth` 的四档映射、`evaluateHealth` 的三档）随
+ * `topos-plugin-automation` design §4 下沉到了 `@topos/core/health`，用例也跟着走
+ * （`topos-core/test/node/health-probe.test.ts`、`topos-core/test/health/*.test.ts`）。
+ *
+ * 这里守的是本包独有的两件：
+ *
+ *  1. **pid 判据接的是本包那一份**——core 把它列成必填参数、刻意不自带缺省，
+ *     本包在 `probe.ts` 里明写一次；
+ *  2. **翻成「定时任务」那一侧的四档**——多出来的 `unavailable` 是宿主自己的词汇。
+ */
 import { describe, expect, it } from 'vitest';
 
+import {
+  evaluateHealth,
+  serializeHeartbeat,
+  type HealthVerdict,
+  type HeartbeatRecord,
+} from '@topos/core/health';
+
 import { resolveSchedulerStatus, type AutomationSchedulerStatus } from '@/automation/wiring';
-import { serializeHeartbeat, type HeartbeatRecord } from '@/health/record';
 import { automationSchedulerProbeFrom, readHealth } from '@/health/probe';
-import { evaluateHealth, type HealthVerdict } from '@/health/verdict';
 
 const BEAT_MS = 5_000;
 const TICK_MS = 30_000;
@@ -27,69 +45,46 @@ const verdictOf = (
   alive = true,
 ): HealthVerdict => evaluateHealth({ reading, nowEpochMs, isProcessAlive: () => alive });
 
-describe('从盘上读一次健康状况', () => {
-  it('文件不在 = 没在跑', () => {
+/**
+ * **本包的读方省掉 pid 判据时用的是本包那一份**，不是 core 偷偷补的一个缺省。
+ *
+ * 判据落在 `EPERM` 那一支上——两条判据分岔的正是它：`process-alive.ts` 判**活着**
+ * （"这个 pid 上还有进程吗"），`daemon-endpoint.ts` 判**陈旧**（"写下这份记录的还是
+ * 它吗"）。接错一条不会有任何一处报错，只会让一台早就关掉应用的机器被报成"运行正常"，
+ * 或者反过来。`main.ts` 与 `diagnostics/bundle.ts` 两个调用点都只给路径与墙钟，
+ * 因此这条缺省是它们唯一的依据。
+ */
+describe('读方接的是本包那一份 pid 判据', () => {
+  const readFor = (pid: number): HealthVerdict =>
+    readHealth({
+      path: '/run/topos/heartbeat.json',
+      nowEpochMs: 1_000,
+      read: () => serializeHeartbeat(record({ pid })),
+    });
+
+  /**
+   * 判据落在**它真的去问了内核**上，不落在"没报错"：`0` 与 `-1` 是
+   * `process-alive.ts` 明写不许交给 `process.kill` 的两个值（前者打整个进程组、
+   * 后者打一切），一份写着 `pid: 0` 的记录只能是坏数据。缺省若被换成一个常量，
+   * 这三行里必有一行翻面。
+   */
+  it('不给 isProcessAlive 时真去探一次内核：自己的进程号算活着，坏进程号不算', () => {
+    expect([readFor(process.pid).reason, readFor(0).reason, readFor(-1).reason]).toStrictEqual([
+      'healthy',
+      'exited',
+      'exited',
+    ]);
+  });
+
+  it('给了就用给的那条，不被缺省盖掉', () => {
     const verdict = readHealth({
       path: '/run/topos/heartbeat.json',
       nowEpochMs: 1_000,
-      isProcessAlive: () => true,
-      read: () => undefined,
+      isProcessAlive: () => false,
+      read: () => serializeHeartbeat(record({ pid: process.pid })),
     });
-    expect(verdict.state).toBe('stopped');
-    expect(verdict.reason).toBe('absent');
-  });
 
-  it('文件在但读不懂 = 不健康', () => {
-    const verdict = readHealth({
-      path: '/run/topos/heartbeat.json',
-      nowEpochMs: 1_000,
-      isProcessAlive: () => true,
-      read: () => '这不是 JSON',
-    });
-    expect(verdict.state).toBe('unhealthy');
-    expect(verdict.reason).toBe('unreadable');
-  });
-
-  it('读盘本身抛错也只是「读不懂」，绝不冒充「没在跑」', () => {
-    const verdict = readHealth({
-      path: '/run/topos/heartbeat.json',
-      nowEpochMs: 1_000,
-      isProcessAlive: () => true,
-      read: () => {
-        throw new Error('EACCES');
-      },
-    });
-    expect(verdict.state).toBe('unhealthy');
-    expect(verdict.reason).toBe('unreadable');
-  });
-
-  it('文件在、进程在、心跳新 = 在跑', () => {
-    const verdict = readHealth({
-      path: '/run/topos/heartbeat.json',
-      nowEpochMs: 1_000,
-      isProcessAlive: (pid) => pid === 4242,
-      read: () => serializeHeartbeat(record()),
-    });
-    expect(verdict.state).toBe('running');
-    expect(verdict.pid).toBe(4242);
-  });
-
-  it('整条读判路径不经被判的那个进程：读文件 + 探 pid，两样都不用它答话', () => {
-    const asked: string[] = [];
-    const verdict = readHealth({
-      path: '/run/topos/heartbeat.json',
-      nowEpochMs: TICK_MS * 10,
-      isProcessAlive: (pid) => {
-        asked.push(`pid:${pid}`);
-        return true;
-      },
-      read: (path) => {
-        asked.push(`read:${path}`);
-        return serializeHeartbeat(record({ beatEpochMs: TICK_MS * 10 }));
-      },
-    });
-    expect(asked).toStrictEqual(['read:/run/topos/heartbeat.json', 'pid:4242']);
-    expect(verdict.reason).toBe('schedule-stale');
+    expect(verdict.reason).toBe('exited');
   });
 });
 
@@ -165,6 +160,10 @@ describe('接成「定时任务」那一侧的探针', () => {
  * `probe.ts` 从前自带一份 `isProcessAlive` 的复制（"全仓第三份同样的十行"），于是
  * `@/index.js` 与 `@/health/index.js` 各转出一个同名函数，**实现不是同一个**。
  * 调用方按 import 路径拿到不同的东西，而两份里哪天有一份改了判据，没有任何一处会报错。
+ *
+ * **下沉 core 之后这一条更要紧了，不是更松了**：core 那一份读方把 pid 判据列成必填，
+ * 于是"本包用哪一条"这件事在 `probe.ts` 里明写着——两个公开面若各转出一份，
+ * 明写的那一条就只对其中一个成立。
  */
 describe('存活探测只有一份实现', () => {
   it('两个公开面转出去的是同一个函数', async () => {

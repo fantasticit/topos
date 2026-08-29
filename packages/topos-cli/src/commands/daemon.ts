@@ -38,6 +38,7 @@
 import { spawn } from 'node:child_process';
 
 import { resolveAgentHome } from '@topos/core';
+import type { HealthVerdict } from '@topos/core/health';
 
 import { EXIT_CODES } from '../exit-codes.js';
 
@@ -47,6 +48,7 @@ import { hostEntryOf, hostLaunchCommand } from './daemon-host.js';
 import {
   daemonRecordPathsOf,
   processAlive,
+  readDaemonHealth,
   readDaemonProcess,
   readLastHeartbeatAt,
 } from './daemon-records.js';
@@ -105,6 +107,11 @@ export interface DaemonDeps {
   readonly launch?: ((entry: HostEntry, home: string) => Promise<HostLaunchOutcome>) | undefined;
   readonly stopTimeoutMs?: number | undefined;
   readonly pollMs?: number | undefined;
+  /**
+   * 墙钟。注入是为了让健康判定测得出"心跳陈旧"那几档——那几档的输入之一就是"现在
+   * 几点"，而固定墙钟 sleep 在本仓不算等待。
+   */
+  readonly now?: (() => number) | undefined;
 }
 
 function homeOf(deps: DaemonDeps): string {
@@ -137,6 +144,21 @@ async function runningDaemon(
   return (deps.alive ?? processAlive)(facts.pid) ? facts : null;
 }
 
+/**
+ * **这条命令的健康判定走的是与桌面宿主同一份判据**（`@topos/core/health`），
+ * 探针在本进程里装一次（`readDaemonHealth`），不是从别处继承来的。
+ *
+ * 不装它的话，这条命令只答得出"有没有一个活着的进程号"——而那与"定时任务到点会不会
+ * 真的执行"会分叉：进程活蹦乱跳、端口连得上，调度早就不推进了。用户读到"正在运行"，
+ * 而一整夜的任务一条都没跑。论证见 `topos-plugin-automation` design §4。
+ */
+function healthOf(deps: DaemonDeps, paths: DaemonRecordPaths): HealthVerdict {
+  return readDaemonHealth(paths, {
+    ...(deps.now === undefined ? {} : { nowEpochMs: deps.now() }),
+    ...(deps.alive === undefined ? {} : { alive: deps.alive }),
+  });
+}
+
 async function statusCommand(deps: DaemonDeps, paths: DaemonRecordPaths): Promise<number> {
   const running = await runningDaemon(paths, deps);
   const lines = [`状态：${running === null ? '未在运行' : '正在运行'}`];
@@ -144,6 +166,14 @@ async function statusCommand(deps: DaemonDeps, paths: DaemonRecordPaths): Promis
     lines.push(`进程号：${String(running.pid)}`, `端口：${String(running.port)}`);
   }
   lines.push(`最近一次心跳：${timeText(await readLastHeartbeatAt(paths))}`);
+  /*
+   * **"运行情况"与上面那行"状态"不是同一个问题，所以各占一行。**
+   *
+   * 上面那行来自连接记录与进程号，答的是"有没有一个可以连、可以停的后台服务"，
+   * 退出码也跟着它——这条命令的下游（`start` 的占位检查、脚本里的 `if`）认的就是它。
+   * 这一行来自心跳记录，答的是"定时任务到点会不会真的执行"。
+   */
+  lines.push(`运行情况：${healthOf(deps, paths).detail}`);
   if (running === null) {
     lines.push('请执行 topos daemon start 启动后台服务。');
   }
