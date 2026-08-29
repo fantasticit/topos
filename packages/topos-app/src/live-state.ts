@@ -1,5 +1,11 @@
 import type { UiSession } from './app-state.js';
 import {
+  applyQueueEnvelope,
+  queueEnvelopeOf,
+  type QueuedItem,
+  type QueueSnapshots,
+} from './session-queue.js';
+import {
   pendingRequestsOf,
   withoutRequest,
   type PendingRequest,
@@ -27,6 +33,17 @@ import { emptyAutomation, type AutomationSnapshot } from './automation-view.js';
 export type SessionPhase = UiSession['phase'];
 
 export type AgentEnvelope =
+  /**
+   * **这条会话此刻排着哪些还没执行的话**，全量快照（形状与理由见 `session-queue.ts`）。
+   *
+   * 与 `frame` 同一条投递作用域：宿主只发给 `attach` 过这条会话的连接——里面装的是
+   * 用户原文。空表与缺席的区别同下面那条 `pending`。
+   */
+  | {
+      readonly type: 'queue';
+      readonly sessionId: string;
+      readonly items: readonly QueuedItem[];
+    }
   | {
       readonly type: 'status';
       readonly sessionId: string;
@@ -241,6 +258,13 @@ export interface LiveState {
    */
   readonly bootstrapped: boolean;
   readonly sessions: readonly UiSession[];
+  /**
+   * 各会话排着的那些还没执行的话（`session-queue.ts`）。
+   *
+   * **单独一张表，不挂进 `UiSession`**：`hydrate` 会整条重建 `sessions`，而归档那条路
+   * 之后不 attach——挂在会话上的队列会消失且补不回来。
+   */
+  readonly queues: QueueSnapshots;
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
   /**
    * 每条会话那棵**工作项树的完整投影**（`work-tree.ts`）。与 `transcripts` 并列、
@@ -456,6 +480,9 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
       ...(body.replay === true ? { replay: true } : {}),
     };
   }
+  if (body.type === 'queue') {
+    return queueEnvelopeOf(body);
+  }
   if (body.type === 'session') {
     return sessionEnvelopeOf(body.session);
   }
@@ -500,6 +527,7 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
 export function emptyLive(): LiveState {
   return {
     sessions: [],
+    queues: {},
     transcripts: {},
     workTrees: emptyWorkTrees(),
     runs: emptyLedger(),
@@ -662,6 +690,9 @@ function isEndedPhase(phase: SessionPhase): boolean {
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
+  if (envelope.type === 'queue') {
+    return applyQueueEnvelope(state, envelope.sessionId, envelope.items);
+  }
   if (envelope.type === 'session') {
     /*
      * **别的工作区的会话不进这份列表。**
