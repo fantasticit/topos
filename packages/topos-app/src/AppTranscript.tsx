@@ -249,10 +249,12 @@ function artifactRowsByBlockOf(
     if (blockId === undefined || runId === undefined) {
       continue;
     }
-    byBlock.set(
-      blockId,
-      artifacts.filter((artifact) => artifact.runId === runId).map(artifactRowOfLibraryItem),
-    );
+    const rows = artifacts
+      .filter((artifact) => artifact.runId === runId)
+      .map(artifactRowOfLibraryItem);
+    for (const row of block.rows) {
+      byBlock.set(row.id, rows);
+    }
   }
   return byBlock;
 }

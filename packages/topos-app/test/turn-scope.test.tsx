@@ -211,6 +211,46 @@ describe('产物跟着轮次走', () => {
     expect(document.querySelector('[data-artifact-card="current-artifact"]')).not.toBeNull();
     expect(document.querySelector('[data-artifact-card="old-artifact"]')).toBeNull();
   });
+
+  it('窗口从同一助手轮次中间截断时，该轮产物不会因块首行变化而消失', () => {
+    const rows = Array.from({ length: 401 }, (_, index) => ({
+      id: `same-turn-${String(index)}`,
+      kind: 'text' as const,
+      frozen: true,
+      seq: index + 1,
+      text: `同一轮 ${String(index)}`,
+    }));
+    const state: TranscriptState = { lastSeq: 401, seen: new Set<string>(), rows };
+
+    render(
+      <TranscriptPane
+        transcript={state}
+        session={{
+          sessionId: 's1',
+          workspaceId: 'w1',
+          phase: 'idle',
+          pendingRequests: [],
+          requestOutcomes: {},
+        }}
+        library={[
+          {
+            id: 'same-turn-artifact',
+            name: 'same-turn.md',
+            kind: 'document',
+            status: 'available',
+            bytes: 10,
+            createdAt: 1,
+            mediaType: 'text/markdown',
+            sessionId: 's1',
+            runId: 'original-r1',
+          },
+        ]}
+        historicalRunIds={['original-r1']}
+      />,
+    );
+
+    expect(document.querySelector('[data-artifact-card="same-turn-artifact"]')).not.toBeNull();
+  });
 });
 
 describe('任务清单跟着轮次走', () => {

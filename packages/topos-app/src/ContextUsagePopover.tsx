@@ -1,6 +1,6 @@
 import { Button, Popover, Spin } from 'antd';
 import { X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ContextUsage, ContextUsagePartKind } from './context-usage.js';
 import styles from './context-usage-popover.module.css';
@@ -106,24 +106,35 @@ function UsageContent(props: { usage: ContextUsage; onClose: () => void }) {
 export function ContextUsagePopover(props: {
   readonly load: (() => Promise<ContextUsage>) | undefined;
 }) {
+  const load = props.load;
   const [open, setOpen] = useState(false);
   const [usage, setUsage] = useState<ContextUsage>();
   const [error, setError] = useState('');
-  const openPanel = (next: boolean) => {
-    setOpen(next);
-    if (!next) {
-      return;
-    }
-    if (props.load === undefined) {
-      return;
-    }
+  const requestRef = useRef(0);
+  useEffect(() => {
+    const request = ++requestRef.current;
+    setUsage(undefined);
     setError('');
-    void props
-      .load()
-      .then(setUsage)
-      .catch(() => setError('暂时无法读取上下文用量，请稍后重试。'));
-  };
-  if (props.load === undefined) {
+    if (!open || load === undefined) {
+      return;
+    }
+    void load().then(
+      (next) => {
+        if (requestRef.current === request) {
+          setUsage(next);
+        }
+      },
+      () => {
+        if (requestRef.current === request) {
+          setError('暂时无法读取上下文用量，请稍后重试。');
+        }
+      },
+    );
+    return () => {
+      requestRef.current += 1;
+    };
+  }, [load, open]);
+  if (load === undefined) {
     return null;
   }
   let content: ReactNode;
@@ -149,7 +160,7 @@ export function ContextUsagePopover(props: {
       trigger="click"
       placement="topRight"
       open={open}
-      onOpenChange={openPanel}
+      onOpenChange={setOpen}
       content={content}
     >
       <Button
