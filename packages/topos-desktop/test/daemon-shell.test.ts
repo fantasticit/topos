@@ -135,13 +135,14 @@ describe('只读那三档的失败文案两边逐字节相同', () => {
   });
 });
 
-describe('壳退出不许把后台服务带走', () => {
+describe('壳退出时怎么带走后台服务', () => {
   /**
-   * **两个收场回调里不许有任何终止进程的动作。**
+   * **两个收场回调里不许有任何直接终止进程的动作。**
    *
-   * 被拆掉的 `kill_sidecar` 就挂在这两处；把它加回来是"改回去之后没有任何东西会报错"
-   * 的头号候选。跨进程那条真用例（`壳退出之后后台服务还活着`）证明的是机制
-   * （摘出进程组、不留句柄），这一条守的是**接线**。
+   * 被拆掉的 `kill_sidecar` 就挂在这两处。壳现在**要**停掉自己拉起来的那个后台服务，
+   * 但停法是走 `shutdown` → 一行关停行 → 等它自己收场；把这两处改成一刀砍死是"改回去
+   * 之后现象看着一样、而会话锁与 `daemon.json` 全留在盘上"的头号候选。跨进程那条真
+   * 用例（`壳退出之后后台服务跟着走了`）证明的是机制，这一条守的是**接线**。
    */
   it('关窗与退出两条路都只调 shutdown，不调任何终止', () => {
     expect(lib).toContain('shutdown_from(window.app_handle())');
@@ -150,17 +151,30 @@ describe('壳退出不许把后台服务带走', () => {
   });
 
   /**
-   * **判据是"这个文件里一次都没出现过 kill"，不是"没出现 `.kill()`"。**
+   * **`kill` 在这个文件里只许出现在一个地方，而且只许是最后一手。**
    *
-   * 第一版写的是后者，而变异检验当场证明它没有区分力：把旧行为装回去的那次改动用的是
-   * `Command::new("kill")`，一条用例都没红。放宽的写法在这里恰好放过了唯一真正
-   * 危险的那种改法，所以判据换成了整词。
+   * 上一轮这里写的是"整份文件里一次都不出现 `kill`"，配的是那一轮"壳不停它"的决定。
+   * 现在壳要停它了，而一条"等不到就永远等下去"的关停路径会把用户的关窗动作挂死——
+   * 于是超时那一刀必须有。判据因此从"有没有"换成"**在哪儿、在什么之后**"：
    *
-   * 壳自己一句 `kill` 都不写：真正发信号那一步在 `daemon.rs` 的 `terminate` 里，
-   * 而它只由下面那条用例守着的那个按钮走到。
+   *  - 只有 `request_shutdown` 里有它（列名字，不数次数——同上一条的理由）；
+   *  - 它排在**等待超时的判定之后**。排到前面去就是"先砍再说"，那样宿主的收场一步
+   *    都走不到，而这正是本轮要修的那个故障的另一副面孔。
+   *
+   * 判据是整词 `kill` 而不是 `.kill()`：变异检验证明过后者没有区分力——把旧行为装回去
+   * 的那次改动用的是 `Command::new("kill")`，一条用例都没红。
    */
-  it('壳这个文件里一次都不出现终止进程的动作', () => {
-    expect(lib.toLowerCase()).not.toContain('kill');
+  it('唯一那一刀在关停行等超时之后，别处一处都没有', () => {
+    expect([...functionsCalling(lib, 'kill')].sort()).toEqual(['request_shutdown']);
+
+    const body = functionBody(lib, 'fn request_shutdown(');
+    const wrote = body.indexOf('write_all(b"shutdown');
+    const deadline = body.indexOf('>= deadline');
+    const killed = body.indexOf('.kill()');
+
+    expect(wrote).toBeGreaterThan(0);
+    expect(deadline).toBeGreaterThan(wrote);
+    expect(killed).toBeGreaterThan(deadline);
   });
 
   /**

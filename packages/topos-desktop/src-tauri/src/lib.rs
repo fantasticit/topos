@@ -7,8 +7,11 @@
 //! 读一行拿到端口与长期令牌 → 用 `supervise` 守着它、崩了就按退避表重启 → 把它的
 //! stderr 逐行转进 `sidecar.log` → 关窗时 `kill_sidecar` 把它带走。
 //!
-//! 那一整套的前提是**父子关系**，而这次要的恰恰相反：**壳退出之后后台服务必须活
-//! 下来**，否则"关掉应用之后定时任务继续跑"这件事整个不成立。于是三样东西各有去处：
+//! 那一整套里只有一样被判定为必须留下：**壳退出时要把自己拉起来的那个后台服务停掉**
+//! ——但停法换了。曾经有一轮它连这一样也没有（配的是"关掉应用之后定时任务继续跑"），
+//! 后果是没有任何普通用户够得着的动作能停掉后台服务，新版本发布后旧桌面端卸不掉；
+//! 产品决定已改成"应用不在跑就不执行定时任务"，理由与新的停法写在 {@link shutdown}
+//! 与 {@link request_shutdown} 上。于是那三样东西各有去处：
 //!
 //!  - `spawn_host` → 按需拉起宿主的入口脚本（见 {@link launch_daemon}），
 //!    端口与凭据改从盘上那份记录读（`daemon.rs`）；
@@ -63,14 +66,20 @@ struct Session {
 }
 
 /// 壳持有的后台服务状态。
-///
-/// **注意这里没有任何进程句柄。** 从前是 `child: Mutex<Option<Child>>`，壳握着它、
-/// 关窗时拿它去 kill。现在壳与后台服务之间没有父子关系，也**刻意不留下任何够得着
-/// 那个进程的东西**——"壳退出把后台服务带走"这件事因此不是"我们记得不要做"，
-/// 而是没有可以拿来做它的材料。
 #[derive(Default)]
 struct Daemon {
   session: Mutex<Option<Session>>,
+  /// **本进程拉起来的那个后台服务的句柄。只装自己拉起来的那一个。**
+  ///
+  /// 上一轮这里刻意是空的（"不留下任何够得着那个进程的东西"），配的是"关掉应用之后
+  /// 定时任务继续跑"那条产品决定。合起来的后果是**没有任何普通用户够得着的动作能停
+  /// 掉后台服务**：壳退出不带走它、关停行的对端被 `Stdio::null()` 掐掉、
+  /// `host.shutdown` 要的会话凭证早被旧壳兑走。新版本发布后旧桌面端因此卸不掉。
+  ///
+  /// 产品决定已改成"应用不在跑就不执行定时任务"，于是句柄装回来。**"只停自己拉起来
+  /// 的那个"这条判据由这一格天生满足**：没拉起过就没有句柄，也就没有可以拿来停它的
+  /// 材料（见 {@link shutdown}）。
+  child: Mutex<Option<std::process::Child>>,
   /// 已经有一轮连接在进行中。**只为挡住重入**：页面的重连循环会反复要票，
   /// 而每一轮连接都可能去拉起一个后台服务。
   connecting: AtomicBool,
@@ -438,14 +447,19 @@ const STOP_TIMEOUT_MS: u128 = 30_000;
  * design §6.3：**拒绝了开机自启的用户必须有答案。** 那种情形下没有任何平台机制会
  * 去起它，而"静默不跑"是无人值守最坏的失败。于是壳在连接时按需拉一次。
  *
- * ## 拉起来之后壳对它做什么：**什么都不做**
+ * ## 拉起来之后壳留住它
  *
- * `Child` 在函数返回时被丢弃，而 Rust 的 `Child::drop` **既不 kill 也不 wait**
- * ——这正是要的。它已经不在壳的进程组里（{@link detach}），也没有 `--parent-pid`，
- * 壳这边不留任何够得着它的东西。
+ * 成功那一支把 `Child` 交给 {@link adopt} 收进状态里——**它是壳日后唯一够得着这个
+ * 进程的东西**，关窗时的那一行 `shutdown` 从这个句柄的 stdin 上走（{@link shutdown}）。
+ * 它仍然不在壳的进程组里（{@link detach}）：一次组信号（`kill -TERM -<pgid>`、终端的
+ * Ctrl-C）不该把它带走，"停它"必须是一个说得出口的动作。
  *
- * 超时那一支同样**不 kill**：它可能只是起得慢。杀掉一个正在起来的后台服务，
- * 换来的是下一次连接看到一份刚写了一半的记录。
+ * 两条失败的支路都**不留句柄、也不 kill**：
+ *
+ *  - 它先退出了——已经没有进程可留；
+ *  - 等超时——它可能只是起得慢，杀掉一个正在起来的后台服务，换来的是下一次连接
+ *    看到一份刚写了一半的记录。**代价如实记**：这一支拉起来的那个此后壳够不着，
+ *    要停它只能靠命令行那一侧（`topos daemon stop`）。
  *
  * ## 成功的判据是端点记录，不是"spawn 回来了"
  *
@@ -458,15 +472,22 @@ fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<(), String> 
   detach(&mut command);
   hide_console(&mut command);
   /*
-   * **三根管子全接到 null。**
+   * **stdin 接管子，stdout / stderr 仍然接 null。**
    *
-   * 尤其是 stderr：接进来就得**在后台服务的整个寿命里**一直读它，否则管子写满
-   * 之后它会阻塞在一次写上；而壳一退出，管子的读端就关了，那一头的写会拿到
-   * `EPIPE`。也就是说，留着这条线等于给壳留了一条**新的、悄悄杀掉后台服务的路**
-   * ——正是这一整轮要拆的东西。它的 stderr 有自己的落点（`health/log.ts`）。
+   * stdin 是壳唯一够得着的那条关停通道（`main.ts` 的 `watchShutdownLine`：一行
+   * `shutdown`）。上一轮它也被接到 `null`，于是宿主那一侧守着一条**没有对端**的通道
+   * ——`main.ts` 里那句"stdin 是壳本来就握着的那根管子"整整一轮是假话，而关窗时
+   * 没有任何一条路停得掉后台服务。这一行就是把对端接回去。
+   *
+   * 另外两根维持 `null`，理由与上一轮一字不改。尤其是 stderr：接进来就得**在后台
+   * 服务的整个寿命里**一直读它，否则管子写满之后它会阻塞在一次写上；而壳一退出，
+   * 管子的读端就关了，那一头的写会拿到 `EPIPE`——那是一条**悄悄杀掉后台服务的路**，
+   * 与这里要的"说得出口的关停"正相反。它的 stderr 有自己的落点（`health/log.ts`）。
+   *
+   * stdin 没有这个问题：**壳只写不读，而且只写一行。**
    */
   let mut child = command
-    .stdin(Stdio::null())
+    .stdin(Stdio::piped())
     .stdout(Stdio::null())
     .stderr(Stdio::null())
     .spawn()
@@ -494,21 +515,85 @@ fn launch_daemon(app: &AppHandle, root: &std::path::Path) -> Result<(), String> 
 }
 
 /**
- * **接过刚拉起来的那个进程，然后放手。**
+ * **接过刚拉起来的那个进程，并且留住它。**
  *
- * 这个函数看起来什么都没做，而它就是这一整轮改造的那句话本身：**壳对它拉起来的
- * 后台服务不再持有任何东西。** 句柄在这里被丢弃，而 Rust 的 `Child::drop` 既不 kill
- * 也不 wait；壳这边不记 pid、不存 `Child`，于是"退出时把它带走"这件事在收场那一侧
- * 连材料都没有。
+ * 这一行就是这一整轮改造的那句话本身：**壳对它拉起来的那个后台服务负责到底。**
+ * 句柄进状态，关窗时 {@link shutdown} 拿它去发关停行。上一轮这里是 `drop(child)`
+ * ——而 Rust 的 `Child::drop` 既不 kill 也不 wait，于是"停掉它"这件事在收场那一侧
+ * 连材料都没有，用户手里也就没有任何够得着它的动作。
  *
- * 之所以给它一个名字而不是让 `child` 在作用域末尾自己掉出去：**这是唯一一个把
- * 那条旧行为装回来的地方**（把 `child` 或它的 pid 记进 {@link Daemon}），因此它必须
- * 是一处测得到的接线：它收 `&Daemon` 而不是 `AppHandle`，单测里就造得出来，
- * `壳退出之后后台服务还活着` 那条跨进程用例走的正是 `adopt` → `shutdown` 这一对。
+ * 它收 `&Daemon` 而不是 `AppHandle`，是为了**测得到**：单测里造得出 `Daemon`，
+ * `壳退出之后后台服务跟着走了` 那条跨进程用例走的正是 `adopt` → `shutdown` 这一对。
+ *
+ * ## 已经留着一个的时候
+ *
+ * 先把旧的那个停掉再换。按需拉起只发生在"记录缺失或陈旧"时（{@link connect_once}），
+ * 那时旧的那个多半已经退了——`request_shutdown` 对一个已退的进程是当场返回。而**换**
+ * 掉一个还活着的句柄意味着那个进程此后没人够得着，正是本轮要拆的形态。
  */
 fn adopt(state: &Daemon, child: std::process::Child) {
-  let _ = state;
-  drop(child);
+  let Ok(mut slot) = state.child.lock() else {
+    return;
+  };
+  let previous = slot.replace(child);
+  // 锁先还回去：下面那一步可能要等上几秒，不该把状态锁按在那儿。
+  drop(slot);
+  if let Some(mut one) = previous {
+    request_shutdown(&mut one);
+  }
+}
+
+/// 发出关停行之后最多等它多久。
+///
+/// 宿主的收场里最长的一步是**等在飞的定时任务落地**（`loop.quiesce()`，自带 5 秒
+/// 上限），后面几步是关监听、还会话锁、拆运行时、删记录——几次文件操作。八秒是给
+/// 慢机器留的余量。**到点就硬杀**：关窗必须有终点，一个停不掉的后台服务把用户的
+/// 关窗动作挂在那儿，正是这一轮要修的那个故障的另一副面孔。
+const SHUTDOWN_WAIT_MS: u64 = 8_000;
+/// 等它退出时每隔多久看一眼。**轮询，不是"睡够 N 毫秒就当它走了"。**
+const SHUTDOWN_TICK_MS: u64 = 20;
+
+/**
+ * **请这个后台服务收场：stdin 上一行 `shutdown`，然后等它自己退。**
+ *
+ * ## 为什么是一行字不是一刀
+ *
+ *  1. **走的是完整收场**（`main.ts` 的 `watchShutdownLine` → 停调度 → 关监听 →
+ *     还会话锁 → 停心跳 → 拆运行时 → 删 `daemon.json`）。硬杀得到的是"停止收连接"
+ *     之前就断电：锁不还、记录不删，下一次启动读到一份指向死进程的记录。
+ *  2. **三个平台同一件事。** Windows 上没有可捕获的 `SIGTERM`，`Child::kill()` 在那儿
+ *     是 `TerminateProcess`、在 Unix 上是 `SIGKILL`，两者都不可捕获（`daemon.rs` 的
+ *     {@link terminate} 明文记着这笔欠账）。stdin 上的一行字没有这个分叉。
+ *  3. **权限判据是天生的**：握着这根管子写端的只有拉起它的那一个。不需要凭据，
+ *     也不新增任何攻击面——而 `host.shutdown` 那条路要会话凭证，恰恰是壳最可能
+ *     没有的东西（引导凭据被先连上的客户端兑走）。
+ *
+ * 写完就把写端丢掉：那是**第二重保险**——壳被强制退出（活动监视器、系统 OOM）时
+ * 写端随进程消失，宿主在 stdin 上读到 EOF，同样收场（`parent-watchdog.ts` 的
+ * `exitWhenParentPipeCloses`）。
+ */
+fn request_shutdown(child: &mut std::process::Child) {
+  if let Some(mut pipe) = child.stdin.take() {
+    // 写不进去不是失败的理由：最常见的成因是它已经先退了，下面的等待会看到这件事。
+    let _ = pipe.write_all(b"shutdown\n");
+    let _ = pipe.flush();
+    drop(pipe);
+  }
+  let deadline = std::time::Instant::now() + std::time::Duration::from_millis(SHUTDOWN_WAIT_MS);
+  loop {
+    match child.try_wait() {
+      Ok(Some(_)) => return,
+      Ok(None) => {}
+      // 等不了它了（句柄坏了）：再硬杀也没有依据，而这条路上没有第二个人接手。
+      Err(_) => return,
+    }
+    if std::time::Instant::now() >= deadline {
+      let _ = child.kill();
+      let _ = child.wait();
+      return;
+    }
+    std::thread::sleep(std::time::Duration::from_millis(SHUTDOWN_TICK_MS));
+  }
 }
 
 /**
@@ -548,9 +633,11 @@ fn launch_failure_text(detail: &str) -> String {
  * ## 为什么不是"跑一条 stop 命令"
  *
  * 宿主的入口**没有 `stop` 子命令**——它的收场走 stdin 上的关停行、`SIGTERM` 与
- * `SIGINT`。关停行那条要求是它的父进程，而壳早已不是（这一整轮改造拆掉的就是那层
- * 父子关系）；控制面上的 `host.shutdown` 要会话凭证，而**走到这里的那一档恰恰是
- * `consumed`**——引导凭据被先连上的客户端兑走了，壳手里什么都没有。
+ * `SIGINT`。关停行那条要求握着那根管子的写端，而**走到这条路上的那个后台服务恰恰
+ * 不是壳拉起来的**：这一档的成因是端口上已经有一个在跑（另一个版本、或者用户自己
+ * 用命令行起的），壳手里没有它的句柄（{@link adopt} 只装自己拉起来的那一个）。
+ * 控制面上的 `host.shutdown` 要会话凭证，而**走到这里的那一档恰恰是 `consumed`**
+ * ——引导凭据被先连上的客户端兑走了，壳手里同样什么都没有。
  *
  * 剩下的依据只有 `daemon.json` 里那个进程号（{@link EndpointRead::pid}）。
  * 陈旧那一档拿不到它，那是对的：写记录的进程已经没了，本来也没有什么可停的。
@@ -935,21 +1022,26 @@ fn inject_port(app: &AppHandle, port: u16) {
 }
 
 /**
- * 壳收场。**对后台服务什么都不做——这是整轮改造的要点本身。**
+ * 壳收场：**丢掉会话凭证，并把自己拉起来的那个后台服务停掉。**
  *
- * ## 为什么不留一个"退出时顺手停掉它"的出口
+ * ## 为什么关窗就要停它
  *
- * 判据是**这个动作分不出用户的意图**。关窗口这一下同时是"我用完了"和"我不想要
- * 常驻服务了"，而两者的正确处置完全相反：后者要停，前者停了就等于把这一整轮买到的
- * 东西（关掉应用之后定时任务继续跑）当场退回去，**而且是静默地退**——用户看不到
- * 任何提示，只会在第二天发现任务一次都没跑过。design §6.3 把这种失败点了名。
+ * 上一轮这里对后台服务什么都不做，配的是"关掉应用之后定时任务继续跑"那条产品决定。
+ * 那条决定连同另外两处设计（宿主自认是根、关停行没有对端）合起来的后果是：**没有
+ * 任何普通用户够得着的动作能停掉后台服务**——新版本发布后旧桌面端卸不掉、清不干净，
+ * 旧进程占着可执行文件与单实例端口。产品决定已改成"应用不在跑就不执行定时任务"。
  *
- * 出口本来就有，而且是**说得出口、撤得回来**的那种：`topos daemon stop` 停这一次，
- * `topos daemon uninstall` 停掉并撤销开机自启注册。真要在界面上给一个开关，
- * 它属于「定时任务」那一页的设置（§8），是一个用户明确表达过一次的选择，
- * 不是关窗这个动作的副作用。
+ * ## 只停自己拉起来的那一个
  *
- * 于是这里只做一件事：把壳自己手里那把会话凭证丢掉。
+ * 判据是**谁起的它**，不是一个配置项——这比给用户一个开关好，它不要求用户理解这件事。
+ * 一个跑过 `topos daemon start` 的用户再打开桌面端时，壳发现端口已被占用、连上去用，
+ * **它没有拉起过任何东西、手里没有句柄**，于是关窗时什么都不带走：那个常驻服务是他
+ * 明确要的。这条判据不需要额外的代码，`state.child` 空着就是它。
+ *
+ * ## 幂等
+ *
+ * 两个 Tauri 回调各调一次（关窗与 `RunEvent::Exit`）。句柄是 `take()` 走的，
+ * 第二次进来手里已经空了——而 `Child::wait` 被调第二次会得到一个 `ECHILD`。
  *
  * 它收 `&Daemon` 而不是 `AppHandle`，是为了**测得到**：跨进程那条用例里，"壳的替身"
  * 走的就是 `adopt` → `shutdown` 这一对真代码。收 `AppHandle` 的话这条路在单测里
@@ -959,6 +1051,12 @@ fn shutdown(state: &Daemon) {
   if let Ok(mut slot) = state.session.lock() {
     *slot = None;
   };
+  let taken = state.child.lock().ok().and_then(|mut slot| slot.take());
+  let Some(mut child) = taken else {
+    // 没拉起过就没有句柄，也就没有可以拿来停它的材料。
+    return;
+  };
+  request_shutdown(&mut child);
 }
 
 /// 从 `AppHandle` 上取到状态再收场。两个 Tauri 回调各调一次。
@@ -1034,8 +1132,9 @@ pub fn run() {
          * macOS 默认不是这样：窗口销毁而进程留着，用户从 Dock 再点一次会**激活这个
          * 已经空掉的进程**而不是起一个新的，界面上就是一句「未连接」，且怎么点都不会好。
          *
-         * **注意这里没有 `kill_sidecar`**：从前这一行把 sidecar 一起带走，而现在
-         * 后台服务必须活下来。理由写在 {@link shutdown} 上。
+         * **这一行会把壳自己拉起来的那个后台服务一起停掉**，但停法不是从前的
+         * `kill_sidecar`（硬杀）：它发一行关停行，让对面走完整的收场。
+         * 理由与"只停自己拉起来的那一个"这条判据写在 {@link shutdown} 上。
          */
         shutdown_from(window.app_handle());
         window.app_handle().exit(0);
@@ -1228,10 +1327,28 @@ mod tests {
     }
   }
 
-  /// 一个活得比它的启动者久的进程：跨进程那条用例的替身。
+  /// 一个不理会任何人的长命进程：**用来扮演"不是壳拉起来的那一个"**。
   fn standin_daemon() -> Command {
     let mut command = Command::new("sh");
     command.arg("-c").arg("while :; do sleep 0.05; done");
+    command
+  }
+
+  /**
+   * 扮演后台服务：**在 stdin 上等一行，收到就把它写下来然后退出。**
+   *
+   * 这正是 `@topos/host` 那一侧 `watchShutdownLine` 的形状。写下收到的那一行是本轮的
+   * 要害：只断言"进程没了"分不出**关停行**与**一刀砍死**，而这两者的差别恰恰是
+   * 会话锁还不还、`daemon.json` 删不删。
+   *
+   * 没人写进来时 `read` 一直挂着——于是它同时也是个长命进程。
+   */
+  fn standin_daemon_awaiting_shutdown(mark: &std::path::Path) -> Command {
+    let mut command = Command::new("sh");
+    command
+      .arg("-c")
+      .arg(format!("read line; printf '%s' \"$line\" > \"${STANDIN_MARKFILE_ENV}\""))
+      .env(STANDIN_MARKFILE_ENV, mark);
     command
   }
 
@@ -1251,23 +1368,43 @@ mod tests {
 
   /// 壳的替身用的那个环境变量：它把拉起来那个进程的 pid 写进这个文件。
   const STANDIN_PIDFILE_ENV: &str = "TOPOS_TEST_STANDIN_PIDFILE";
+  /// 被拉起来那个进程收到关停行之后，把收到的那一行原样写进这个文件。
+  const STANDIN_MARKFILE_ENV: &str = "TOPOS_TEST_STANDIN_MARKFILE";
 
   /**
-   * **这条是整块改造的现场：壳退出之后，被它拉起来的那个进程还活着。**
+   * **这条是整块改造的现场：壳退出之后，被它拉起来的那个后台服务跟着走。**
+   *
+   * ## 结论为什么反了过来
+   *
+   * 上一轮这里断言的是"它还活着"——那条产品决定（关掉应用之后定时任务继续跑）逼出
+   * 三个咬合设计，合起来的后果是**没有任何普通用户够得着的动作能停掉它**：新版本
+   * 发布后旧桌面端卸不掉、清不干净，因为旧进程一直占着可执行文件与单实例端口。
+   * 产品决定已改成"应用不在跑就不执行定时任务"，于是这条用例说反话。
+   *
+   * ## 判据是两条，不是一条
+   *
+   *  1. 那个 pid 没了；
+   *  2. **它是收到关停行才走的**（`mark` 文件里躺着那一行）。
+   *
+   * 少了第二条，"壳退出时把它一刀砍死"照样绿——而那正是本轮明确不要的东西：硬杀
+   * 得到的是"停止收连接"之前就断电，会话锁不还、心跳不停、`daemon.json` 不删。
    *
    * 做法是真的起一个"壳的替身"进程——本测试二进制自己，跑下面那条 `#[ignore]` 的
-   * 用例。替身用**产线那两段代码**（`detach` + `Stdio::null()`）拉起一个长命进程，
-   * 把 pid 写出来，然后**自己退出**。这一侧等它退干净，再断言那个 pid 还在。
+   * 用例。替身用**产线那几段代码**（`detach` + `Stdio::piped()` 的 stdin）拉起一个
+   * 等在 stdin 上的进程，把 pid 写出来，然后走 `adopt` → `shutdown` 这一对真函数、
+   * **自己退出**。这一侧等它退干净，再看那个 pid 与那份留痕。
    *
    * 覆盖不到的那一半如实写在这里：Tauri 的关窗回调与 `RunEvent::Exit` 不在这条路上
    * （单测里造不出 `AppHandle`）。那两处由 `test/daemon-shell.test.ts` 扫源码守着，
-   * 而**源码断言的区分力有限**——它挡得住"把 kill 加回那两个回调"这种改法，挡不住
+   * 而**源码断言的区分力有限**——它挡得住"把那两个回调里的收场删掉"这种改法，挡不住
    * 一条绕开它的新路径。两条合起来才是这块的全部保护。
    */
   #[test]
-  fn 壳退出之后后台服务还活着() {
+  fn 壳退出之后后台服务跟着走了() {
     let pidfile = std::env::temp_dir().join(format!("topos-standin-{}", std::process::id()));
+    let markfile = std::env::temp_dir().join(format!("topos-standin-mark-{}", std::process::id()));
     let _ = std::fs::remove_file(&pidfile);
+    let _ = std::fs::remove_file(&markfile);
     let status = Command::new(std::env::current_exe().expect("拿不到测试二进制"))
       .args([
         "--exact",
@@ -1277,6 +1414,7 @@ mod tests {
         "1",
       ])
       .env(STANDIN_PIDFILE_ENV, &pidfile)
+      .env(STANDIN_MARKFILE_ENV, &markfile)
       .stdout(Stdio::null())
       .stderr(Stdio::null())
       .status()
@@ -1290,39 +1428,31 @@ mod tests {
       .expect("pid 不是个数");
     let _ = std::fs::remove_file(&pidfile);
 
-    /*
-     * **判据是"它在整段观察窗口里一直活着"，不是"看一眼还在"。**
-     * 被杀掉这件事是异步的：替身退出的那一瞬看一眼，很可能还没轮到它死。
-     */
-    let mut seen = 0;
-    let steady = poll_until(1_000, || {
-      if !process_alive(pid) {
-        return true; // 提前发现它死了，跳出去让下面那条断言报出来
-      }
-      seen += 1;
-      false
-    });
-
-    // 收尾：这个进程是我们起的，谁起的谁收。
+    // 替身退出之前已经等过它了，这里的轮询只是为了不把断言压在一个时序假设上。
+    let gone = poll_until(5_000, || !process_alive(pid));
+    let mark = std::fs::read_to_string(&markfile).unwrap_or_default();
+    // 收尾：万一它还在，谁起的谁收。
     let _ = Command::new("kill").arg(pid.to_string()).status();
+    let _ = std::fs::remove_file(&markfile);
 
-    assert!(!steady, "壳的替身退出之后，后台服务被带走了");
-    assert!(seen > 0, "一次都没观察到");
+    assert!(gone, "壳的替身退出了，它拉起来的后台服务还在");
+    assert_eq!(mark.trim(), "shutdown", "它不是收到关停行才走的——那就是被硬杀的");
   }
 
   /// 壳的替身。**只由上面那条用例以子进程方式调用**，所以标了 `#[ignore]`。
   #[test]
-  #[ignore = "由「壳退出之后后台服务还活着」以子进程方式调用"]
+  #[ignore = "由「壳退出之后后台服务跟着走了」以子进程方式调用"]
   fn 壳的替身把后台服务拉起来然后自己退出() {
     let Ok(pidfile) = std::env::var(STANDIN_PIDFILE_ENV) else {
       panic!("没有 {STANDIN_PIDFILE_ENV}：这条用例不该被直接跑");
     };
-    let mut command = standin_daemon();
-    // **产线那两段**：摘出壳的进程组，三根管子全接到 null。
+    let markfile = std::env::var(STANDIN_MARKFILE_ENV).expect("没有留痕文件");
+    let mut command = standin_daemon_awaiting_shutdown(std::path::Path::new(&markfile));
+    // **产线那几段**：摘出壳的进程组，stdin 接管子、另外两根接 null。
     detach(&mut command);
     hide_console(&mut command);
     let child = command
-      .stdin(Stdio::null())
+      .stdin(Stdio::piped())
       .stdout(Stdio::null())
       .stderr(Stdio::null())
       .spawn()
@@ -1330,15 +1460,57 @@ mod tests {
     std::fs::write(&pidfile, child.id().to_string()).expect("写不下 pid");
 
     /*
-     * **走产线那一对真函数**：`adopt`（壳接过它然后放手）→ `shutdown`（壳收场）。
+     * **走产线那一对真函数**：`adopt`（壳留住它）→ `shutdown`（壳收场）。
      *
      * 这两个函数收的都是 `&Daemon` 而不是 `AppHandle`，就是为了这一行能存在。
-     * 把"退出时把后台服务带走"装回去，唯一自然的落点是「`adopt` 里记下它、
-     * `shutdown` 里杀掉它」——而那样一改，这条用例的另一半当场就红。
+     * 把"退出时不带走它"改回去，唯一自然的落点是「`adopt` 里把句柄丢掉」——
+     * 而那样一改，上面那条用例当场就红。
      */
     let state = Daemon::default();
     adopt(&state, child);
     shutdown(&state);
+  }
+
+  /**
+   * **没 spawn 过就什么都不带走。**
+   *
+   * 真实场景：用户先跑了 `topos daemon start`（他明确要一个常驻服务），再打开桌面端。
+   * 壳发现端口已被占用、连上去用，**它没有拉起过任何东西、手里没有句柄**——那么关窗
+   * 这一下凭什么把人家的常驻服务带走。
+   *
+   * 于是生命周期的判据是**谁起的它**，不是一个配置项：没句柄就没有可以拿来停它的材料。
+   */
+  #[test]
+  fn 不是壳拉起来的那一个_关窗时一动不动() {
+    let mut outsider = standin_daemon()
+      .stdin(Stdio::null())
+      .stdout(Stdio::null())
+      .stderr(Stdio::null())
+      .spawn()
+      .expect("拉不起替身");
+    let pid = outsider.id();
+
+    // 一个从没 `adopt` 过的状态：这就是"壳连上去用，但没拉起过"的那一刻。
+    let state = Daemon::default();
+    let started = std::time::Instant::now();
+    shutdown(&state);
+    let spent = started.elapsed();
+
+    let mut seen = 0;
+    let died = poll_until(300, || {
+      if !process_alive(pid) {
+        return true;
+      }
+      seen += 1;
+      false
+    });
+    let _ = outsider.kill();
+    let _ = outsider.wait();
+
+    assert!(!died, "壳没拉起过它，却把它带走了");
+    assert!(seen > 0, "一次都没观察到");
+    // 手里没句柄时不许去等谁：等待只对自己拉起来的那个成立。
+    assert!(spent < std::time::Duration::from_millis(500), "空手收场却等了 {spent:?}");
   }
 
   /**
