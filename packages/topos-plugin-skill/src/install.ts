@@ -67,7 +67,7 @@ const GIT_REPOSITORY_ENVIRONMENT = [
 
 /** clone 必须自己发现目标仓库，不能继承调用方（尤其是 Git hook）的仓库位置。 */
 function gitCloneEnvironment(): NodeJS.ProcessEnv {
-  const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
   for (const name of GIT_REPOSITORY_ENVIRONMENT) {
     delete env[name];
   }
