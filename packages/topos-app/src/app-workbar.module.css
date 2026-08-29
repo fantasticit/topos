@@ -26,6 +26,15 @@
   grid-template-columns: minmax(0, 1fr) var(--window-controls-width);
 }
 
+/*
+ * 页面标题与正文共用同一条左边界。`.bar` 与 `.content` 从前各加一层水平内边距，
+ * 标题因此比工作区、资料库、插件和定时任务的正文统一向右缩进一截。
+ */
+.bar[data-workbar-layout='pane'] {
+  padding-block: calc(19px + var(--titlebar-inset, 0px)) 6px;
+  padding-inline: 0;
+}
+
 .windowControlsBalance {
   width: var(--window-controls-width);
   height: 100%;
@@ -42,7 +51,7 @@
 
 .content[data-workbar-content-layout='pane'] {
   grid-template-columns: minmax(0, 1fr);
-  padding-inline: 20px;
+  padding-inline: var(--space-page-inline);
 }
 
 .lead {

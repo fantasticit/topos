@@ -5,6 +5,8 @@ import { Bot, Puzzle } from 'lucide-react';
 import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
 import { MentionTextArea } from './MentionTextArea.js';
 import { AutomationSchedule } from './AutomationSchedule.js';
+import { AutomationSection } from './AutomationSection.js';
+import { AutomationSaveReceipt, SAVE_BLOCKED } from './AutomationSaveReceipt.js';
 import { ComposerModel } from './ComposerModel.js';
 import { SkillPicker } from './SkillPicker.js';
 import { SummonPicker } from './SummonPicker.js';
@@ -116,83 +118,93 @@ export function AutomationEditor(props: {
   };
   return (
     <div className={cx(styles.editor)} data-automation-editor="true">
-      <AutomationField label="名称" issue={issueOf('name')}>
-        <Input
-          data-automation-name="true"
-          aria-label="名称"
-          value={value.name}
-          onChange={(event) => {
-            patch({ name: event.currentTarget.value });
-          }}
-        />
-      </AutomationField>
-
-      <EnabledField value={value} patch={patch} />
-
-      <AutomationField label="工作区" optional hint="留空表示这条任务不绑定工作区。">
-        <Select
-          data-automation-workspace="true"
-          allowClear
-          placeholder="不绑定工作区"
-          value={value.workspaceId === '' ? undefined : value.workspaceId}
-          options={props.workspaces.map((one) => ({ value: one.id, label: one.name }))}
-          onChange={(next: string | undefined) => {
-            patch({ workspaceId: next ?? '' });
-          }}
-        />
-      </AutomationField>
-
-      <AutomationField
-        label="提示词"
-        hint="每次执行时都会把这段内容交给模型，与您在对话框里输入它是同一件事。"
-        issue={issueOf('prompt')}
+      <AutomationSection
+        title="任务内容"
+        description="定义要执行的工作，以及执行时可以使用的工作区、模型和插件。"
       >
-        {/*
-         * **这一格不是 `Input.TextArea`，理由在 `MentionTextArea` 上写全了。**
-         * 一句话：技能是以 `@skill{id}` 这串文法写进这段正文的，而纯文本框画不出芯片
-         * ——用户在「技能」菜单里选一个，看到的是一串源码。
-         */}
-        <MentionTextArea
-          hook="data-automation-prompt"
+        <AutomationField label="名称" issue={issueOf('name')}>
+          <Input
+            data-automation-name="true"
+            aria-label="名称"
+            value={value.name}
+            onChange={(event) => {
+              patch({ name: event.currentTarget.value });
+            }}
+          />
+        </AutomationField>
+
+        <EnabledField value={value} patch={patch} />
+
+        <AutomationField label="工作区" optional hint="留空表示这条任务不绑定工作区。">
+          <Select
+            data-automation-workspace="true"
+            allowClear
+            placeholder="不绑定工作区"
+            value={value.workspaceId === '' ? undefined : value.workspaceId}
+            options={props.workspaces.map((one) => ({ value: one.id, label: one.name }))}
+            onChange={(next: string | undefined) => {
+              patch({ workspaceId: next ?? '' });
+            }}
+          />
+        </AutomationField>
+
+        <AutomationField
           label="提示词"
-          text={value.prompt}
-          onChange={(next) => {
-            patch({ prompt: next });
-          }}
-        />
-      </AutomationField>
+          hint="每次执行时都会把这段内容交给模型，与您在对话框里输入它是同一件事。"
+          issue={issueOf('prompt')}
+        >
+          {/*
+           * **这一格不是 `Input.TextArea`，理由在 `MentionTextArea` 上写全了。**
+           * 一句话：技能是以 `@skill{id}` 这串文法写进这段正文的，而纯文本框画不出芯片
+           * ——用户在「技能」菜单里选一个，看到的是一串源码。
+           */}
+          <MentionTextArea
+            hook="data-automation-prompt"
+            label="提示词"
+            text={value.prompt}
+            onChange={(next) => {
+              patch({ prompt: next });
+            }}
+          />
+        </AutomationField>
 
-      <AssetRow {...props} patch={patch} />
-      <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
-      <AutomationSchedule value={value} issueOf={issueOf} onPatch={patch} />
-      <EffectiveRangeField value={value} issueOf={issueOf} patch={patch} />
-      <TimeZoneField
-        value={value}
-        zones={props.timeZones}
-        issue={issueOf('timeZone')}
-        patch={patch}
-      />
-
-      {/*
-       * **收窄的是输入框，不是这一整格。** `narrow` 从前挂在 `AutomationField` 上，
-       * 而那一格里装着标题、控件、说明与反馈四样东西——120px 的上限于是把底下那句
-       * 说明一起夹住了，实测在 1440×900 下折成五行，而它右边是四百多像素的空白。
-       */}
-      <AutomationField
-        label="宽限窗（秒）"
-        hint="后台服务在计划时刻之后的这段时间内启动，本次仍会执行；超出则记为已跳过，不会补执行。"
-        issue={issueOf('graceSeconds')}
+        <AssetRow {...props} patch={patch} />
+        <ApprovedModeField value={value} issue={issueOf('approvedMode')} patch={patch} />
+      </AutomationSection>
+      <AutomationSection
+        title="执行计划"
+        description="设置触发方式、生效范围、时区与错过计划时刻后的处理方式。"
       >
-        <Input
-          data-automation-grace="true"
-          aria-label="宽限窗（秒）"
-          className={cx(styles.narrow)}
-          value={value.graceSeconds}
-          onChange={(event) => {
-            patch({ graceSeconds: event.currentTarget.value });
-          }}
+        <AutomationSchedule value={value} issueOf={issueOf} onPatch={patch} />
+        <EffectiveRangeField value={value} issueOf={issueOf} patch={patch} />
+        <TimeZoneField
+          value={value}
+          zones={props.timeZones}
+          issue={issueOf('timeZone')}
+          patch={patch}
         />
-      </AutomationField>
+
+        {/*
+         * **收窄的是输入框，不是这一整格。** `narrow` 从前挂在 `AutomationField` 上，
+         * 而那一格里装着标题、控件、说明与反馈四样东西——120px 的上限于是把底下那句
+         * 说明一起夹住了，实测在 1440×900 下折成五行，而它右边是四百多像素的空白。
+         */}
+        <AutomationField
+          label="宽限窗（秒）"
+          hint="后台服务在计划时刻之后的这段时间内启动，本次仍会执行；超出则记为已跳过，不会补执行。"
+          issue={issueOf('graceSeconds')}
+        >
+          <Input
+            data-automation-grace="true"
+            aria-label="宽限窗（秒）"
+            className={cx(styles.narrow)}
+            value={value.graceSeconds}
+            onChange={(event) => {
+              patch({ graceSeconds: event.currentTarget.value });
+            }}
+          />
+        </AutomationField>
+      </AutomationSection>
 
       <EditorFooter
         blocked={issues.length > 0}
@@ -624,8 +636,6 @@ function TimeZoneField(props: {
  * 而每一处旁边本来就画着它自己那条反馈——这里要做的是把人的视线送回去，不是
  * 在这里把那些话再说一遍（两处说法迟早会分叉）。
  */
-const SAVE_BLOCKED = '上方仍有需要修正的内容，因此暂时无法保存。请按各字段旁的提示修改后重试。';
-
 function EditorFooter(props: {
   blocked: boolean;
   saved: boolean;
@@ -639,7 +649,7 @@ function EditorFooter(props: {
         <p className={cx(styles.notice)} data-automation-run-notice="true">
           保存会记录这条任务的配置。它是否按计划执行取决于后台服务此刻的状态，请在本页顶部查看。
         </p>
-        <SaveReceipt saved={props.saved} error={props.error} blocked={props.blocked} />
+        <AutomationSaveReceipt saved={props.saved} error={props.error} blocked={props.blocked} />
       </div>
       {props.onCancel === undefined ? null : (
         <Button type="text" data-automation-cancel="true" onClick={props.onCancel}>
@@ -662,47 +672,5 @@ function EditorFooter(props: {
         保存
       </Button>
     </div>
-  );
-}
-
-/**
- * 上一次保存的结果，**以及这一刻为什么按不下去**。
- *
- * **失败压过成功**：两者同时为真时该说的是失败那一条，而"已保存"留在屏幕上会让
- * 用户以为那次失败无关紧要。
- *
- * 失败那一句**原样来自宿主**（它已经是三段式），这里只补一句用户此刻做得到的动作
- * ——他的草稿还在表里，改一格就能重试。
- *
- * ## 「点不了」为什么写在这里，而不是钮上的 `title`
- *
- * 禁用的按钮**拿不到焦点**，`title` 只在鼠标悬停时出现——键盘与读屏用户永远读不到
- * 那句话。而这一页其余反馈用的全是 `role="status"` / `role="alert"` 的活区，
- * 说明这套东西本来就是照顾读屏的。既然要说出口，就得说在所有人都听得见的地方。
- */
-function SaveReceipt(props: { saved: boolean; error: string; blocked?: boolean }) {
-  if (props.error !== '') {
-    return (
-      <p className={cx(styles.saveFailed)} data-automation-save-error="true" role="alert">
-        {props.error}
-        <br />
-        您填写的内容仍保留在本页，请按上述说明修改后重新保存。
-      </p>
-    );
-  }
-  if (props.blocked === true) {
-    return (
-      <p className={cx(styles.issue)} data-automation-save-blocked="true" role="status">
-        {SAVE_BLOCKED}
-      </p>
-    );
-  }
-  if (!props.saved) {
-    return null;
-  }
-  return (
-    <p className={cx(styles.saved)} data-automation-saved="true" role="status">
-      配置已保存。您可以继续修改这条定时任务，或返回列表查看全部定时任务。
-    </p>
   );
 }

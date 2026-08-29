@@ -8,14 +8,6 @@ import type { ServerFrame } from '@topos/core/protocol';
 import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
 import 'antd/dist/reset.css';
 import '@/tokens.css';
-/*
- * **样式表清单必须与 `src/main.tsx` 一致，顺序也一样。**
- *
- * 这里原先漏了 `glass-surfaces.css`——于是"哪一面吃哪一档材料"整份规则在预览里不存在：
- * 顶栏、对话框、下拉面板、所有控件一律没有玻璃，`header[data-topbar]` 实测
- * `backdrop-filter: none`。照着这样的预览调材料，调的是一份真宿主里不存在的东西。
- */
-import '@/glass-surfaces.css';
 import '@/native-chrome.css';
 import '@/markdown.css';
 import '@/antd-button.css';
@@ -91,14 +83,26 @@ const ASSETS: readonly LaunchpadAsset[] = [
 ];
 
 const WORKSPACES: readonly ListedWorkspace[] = [
-  { workspaceId: WORKSPACE, root: '/Users/dev/topos' },
-  { workspaceId: 'ws-notes', root: '/Users/dev/notes' },
-] as never;
+  { id: WORKSPACE, name: 'Topos 研发' },
+  { id: 'ws-notes', name: '产品资料' },
+];
 
 const MODELS: readonly ListedModel[] = [
-  { profileId: 'sonnet', model: 'claude-sonnet-5', provider: 'anthropic' },
-  { profileId: 'opus', model: 'claude-opus-5', provider: 'anthropic' },
-] as never;
+  {
+    id: 'sonnet',
+    displayName: 'Claude Sonnet',
+    baseUrl: 'http://127.0.0.1:4000',
+    model: 'claude-sonnet-5',
+    apiKeySet: true,
+  },
+  {
+    id: 'opus',
+    displayName: 'Claude Opus',
+    baseUrl: 'http://127.0.0.1:4000',
+    model: 'claude-opus-5',
+    apiKeySet: true,
+  },
+];
 
 const LIBRARY: readonly LibraryRow[] = [
   {

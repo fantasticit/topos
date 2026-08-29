@@ -1,5 +1,14 @@
-import { Button, Card, Space, Switch, Tabs } from 'antd';
-import { ArrowLeft, CalendarClock, RefreshCw, TriangleAlert } from 'lucide-react';
+/* eslint-disable max-lines -- 列表、抽屉与运行记录共享同一自动化视图状态。 */
+import { Button, Card, Drawer, Input, Select, Space, Switch, Tabs, Tooltip } from 'antd';
+import {
+  ArrowLeft,
+  CalendarClock,
+  History,
+  Plus,
+  RefreshCw,
+  Search,
+  TriangleAlert,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { AutomationEditor } from './AutomationEditor.js';
@@ -106,22 +115,25 @@ export function AutomationPane(props: {
       <Tabs
         defaultActiveKey="automation-tasks"
         tabBarExtraContent={
-          <Button
-            size="small"
-            data-automation-refresh="true"
-            disabled={port.onRefresh === undefined}
-            title={
-              port.onRefresh === undefined
-                ? '尚未连接到后台服务，暂时无法重新读取。'
-                : '重新读取定时任务与运行记录'
-            }
-            icon={<RefreshCw size={13} />}
-            onClick={() => {
-              port.onRefresh?.();
-            }}
-          >
-            刷新
-          </Button>
+          <Space size={8}>
+            <NewAutomationButton {...(port.onNew === undefined ? {} : { onNew: port.onNew })} />
+            <Button
+              size="small"
+              data-automation-refresh="true"
+              disabled={port.onRefresh === undefined}
+              title={
+                port.onRefresh === undefined
+                  ? '尚未连接到后台服务，暂时无法重新读取。'
+                  : '重新读取定时任务与运行记录'
+              }
+              icon={<RefreshCw size={13} />}
+              onClick={() => {
+                port.onRefresh?.();
+              }}
+            >
+              刷新
+            </Button>
+          </Space>
         }
         items={[
           {
@@ -296,31 +308,69 @@ function AutomationTaskList(props: {
   readonly workspaces: readonly ListedWorkspace[];
 }) {
   const { port } = props;
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<'all' | 'enabled' | 'disabled'>('all');
+  const [detailTaskId, setDetailTaskId] = useState<string | null>(null);
+  const needle = query.trim().toLocaleLowerCase();
+  const visible = port.tasks.filter((task) => {
+    const matchesQuery = needle === '' || task.name.toLocaleLowerCase().includes(needle);
+    const matchesStatus = status === 'all' || (status === 'enabled' ? task.enabled : !task.enabled);
+    return matchesQuery && matchesStatus;
+  });
+  const detailTask = port.tasks.find((task) => task.taskId === detailTaskId);
   if (port.error !== '') {
     return <AutomationFailure error={port.error} />;
   }
   if (port.tasks.length === 0) {
-    return <AutomationEmptyTasks {...(port.onNew === undefined ? {} : { onNew: port.onNew })} />;
+    return <AutomationEmptyTasks />;
   }
   return (
     <>
-      {/*
-       * **列表上也要有新建入口。** 空态那颗随着第一条任务的出现就没了；只留空态
-       * 那一个的话，用户建完第一条之后再也找不到第二条的入口。
-       */}
-      <div>
-        <NewAutomationButton {...(port.onNew === undefined ? {} : { onNew: port.onNew })} />
-      </div>
-      <div className={styles.grid}>
-        {port.tasks.map((task) => (
-          <AutomationTaskCard
-            key={task.taskId}
-            task={task}
-            port={port}
-            workspaces={props.workspaces}
+      <div className={styles.listToolbar}>
+        <div className={styles.listFilters}>
+          <Input
+            allowClear
+            prefix={<Search size={14} />}
+            placeholder="搜索定时任务"
+            aria-label="搜索定时任务"
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
           />
-        ))}
+          <Select
+            aria-label="筛选启用状态"
+            value={status}
+            options={[
+              { value: 'all', label: '全部状态' },
+              { value: 'enabled', label: '已启用' },
+              { value: 'disabled', label: '已停用' },
+            ]}
+            onChange={setStatus}
+          />
+        </div>
       </div>
+      {visible.length === 0 ? (
+        <div className={styles.filteredEmpty}>没有符合当前条件的定时任务。</div>
+      ) : (
+        <div className={styles.grid} aria-label="定时任务列表">
+          {visible.map((task) => (
+            <AutomationTaskCard
+              key={task.taskId}
+              task={task}
+              port={port}
+              workspaces={props.workspaces}
+              recentRun={latestRunOf(port.runs, task.taskId)}
+              onOpenDetails={() => setDetailTaskId(task.taskId)}
+            />
+          ))}
+        </div>
+      )}
+      <AutomationTaskDrawer
+        task={detailTask}
+        runs={detailTask === undefined ? [] : runsOf(port.runs, detailTask.taskId)}
+        port={port}
+        workspaces={props.workspaces}
+        onClose={() => setDetailTaskId(null)}
+      />
     </>
   );
 }
@@ -333,6 +383,8 @@ function NewAutomationButton(props: { readonly onNew?: (() => void) | undefined 
   return (
     <Button
       type="primary"
+      size="small"
+      icon={<Plus size={14} />}
       data-automation-new="true"
       disabled={props.onNew === undefined}
       title={
@@ -354,16 +406,15 @@ function NewAutomationButton(props: { readonly onNew?: (() => void) | undefined 
  *
  * 不摆我们自己编的领域卡片——那是别家产品的做法，且每一张都是具体领域内容。
  */
-function AutomationEmptyTasks(props: { readonly onNew?: (() => void) | undefined }) {
+function AutomationEmptyTasks() {
   return (
     <div className={styles.empty} data-automation-empty="tasks">
       <span className={styles.emptyIcon} data-tone="slate" aria-hidden="true">
         <CalendarClock size={22} />
       </span>
       <p className={styles.emptyText}>
-        尚未创建任何定时任务。新建一条定时任务，指定它的运行时间与要执行的提示词。
+        尚未创建任何定时任务。点击右上角「新建定时任务」，指定运行时间与要执行的提示词。
       </p>
-      <NewAutomationButton {...(props.onNew === undefined ? {} : { onNew: props.onNew })} />
     </div>
   );
 }
@@ -386,6 +437,8 @@ function AutomationTaskCard(props: {
   readonly task: AutomationTaskView;
   readonly port: AutomationPort;
   readonly workspaces: readonly ListedWorkspace[];
+  readonly recentRun: AutomationRunView | undefined;
+  readonly onOpenDetails: () => void;
 }) {
   const { task } = props;
   return (
@@ -399,13 +452,15 @@ function AutomationTaskCard(props: {
         <span className={styles.cardIcon} data-tone="indigo" aria-hidden="true">
           <CalendarClock size={16} />
         </span>
-        {/*
-         * 任务标识挂在**悬停提示**上，不占正文。它是盘上那个文件名，排障时是唯一能
-         * 对上那份 JSON 的东西，因此不能扔；但用户读的是他自己填的名称。
-         */}
-        <span className={styles.cardTitle} title={`任务标识：${task.taskId}`}>
-          <span className={styles.cardName}>{task.name}</span>
-        </span>
+        <Tooltip title={task.name} placement="topLeft" mouseEnterDelay={0.35}>
+          <span
+            className={styles.cardTitle}
+            aria-label={task.name}
+            title={`任务标识：${task.taskId}`}
+          >
+            <span className={styles.cardName}>{task.name}</span>
+          </span>
+        </Tooltip>
         <span className={styles.badge} data-tone={task.enabled ? 'green' : 'slate'}>
           {task.enabled ? '已启用' : '已停用'}
         </span>
@@ -426,10 +481,108 @@ function AutomationTaskCard(props: {
           label={AUTOMATION_APPROVED_MODE_FIELD}
           value={approvedModeLabelOf(task.approvedMode)}
         />
+        <AutomationFact
+          label="最近运行"
+          value={
+            props.recentRun === undefined
+              ? '暂无记录'
+              : `${runStatusLabelOf(props.recentRun.status)} · ${timeTextOf(props.recentRun.at, Date.now())}`
+          }
+        />
       </dl>
-      <AutomationTaskActions taskId={task.taskId} port={props.port} />
+      <div className={styles.cardActions}>
+        <Button type="text" size="small" icon={<History size={14} />} onClick={props.onOpenDetails}>
+          详情与记录
+        </Button>
+        <AutomationTaskActions taskId={task.taskId} port={props.port} />
+      </div>
     </Card>
   );
+}
+
+function AutomationTaskDrawer(props: {
+  readonly task: AutomationTaskView | undefined;
+  readonly runs: readonly AutomationRunView[];
+  readonly port: AutomationPort;
+  readonly workspaces: readonly ListedWorkspace[];
+  readonly onClose: () => void;
+}) {
+  const [today] = useState(() => Date.now());
+  return (
+    <Drawer
+      width={500}
+      open={props.task !== undefined}
+      title="定时任务详情"
+      onClose={props.onClose}
+    >
+      {props.task === undefined ? null : (
+        <div className={styles.drawerBody}>
+          <header className={styles.drawerHead}>
+            <span className={styles.cardIcon} data-tone="indigo" aria-hidden="true">
+              <CalendarClock size={16} />
+            </span>
+            <div className={styles.drawerTitle}>
+              <strong>{props.task.name}</strong>
+              <span>{triggerTextOf(props.task.trigger, props.task.timeZone)}</span>
+            </div>
+            <span className={styles.badge} data-tone={props.task.enabled ? 'green' : 'slate'}>
+              {props.task.enabled ? '已启用' : '已停用'}
+            </span>
+            <AutomationTaskToggle task={props.task} port={props.port} />
+          </header>
+          <dl className={styles.drawerFacts}>
+            <AutomationFact
+              label="下一次"
+              value={nextRunTextOf(props.task.nextRun, props.task.timeZone)}
+            />
+            <AutomationFact
+              label="时区"
+              value={props.task.timeZone === '' ? '未指定' : props.task.timeZone}
+            />
+            <AutomationFact
+              label="工作区"
+              value={
+                props.task.workspaceId === undefined
+                  ? '未绑定'
+                  : workspaceNameOf(props.workspaces, props.task.workspaceId)
+              }
+            />
+            <AutomationFact
+              label={AUTOMATION_APPROVED_MODE_FIELD}
+              value={approvedModeLabelOf(props.task.approvedMode)}
+            />
+          </dl>
+          <div className={styles.drawerActions}>
+            <AutomationTaskActions taskId={props.task.taskId} port={props.port} />
+          </div>
+          <section className={styles.drawerRuns}>
+            <div className={styles.drawerSectionHead}>
+              <strong>运行记录</strong>
+              <span>{props.runs.length} 条</span>
+            </div>
+            {props.runs.length === 0 ? (
+              <p className={styles.drawerEmpty}>这条任务尚无运行记录。</p>
+            ) : (
+              props.runs.map((run) => (
+                <AutomationRunRow key={`${run.taskId}:${run.windowKey}`} run={run} today={today} />
+              ))
+            )}
+          </section>
+        </div>
+      )}
+    </Drawer>
+  );
+}
+
+function runsOf(runs: readonly AutomationRunView[], taskId: string): readonly AutomationRunView[] {
+  return runs.filter((run) => run.taskId === taskId).sort((left, right) => right.at - left.at);
+}
+
+function latestRunOf(
+  runs: readonly AutomationRunView[],
+  taskId: string,
+): AutomationRunView | undefined {
+  return runsOf(runs, taskId)[0];
 }
 
 /**
@@ -562,7 +715,9 @@ function AutomationFact(props: { readonly label: string; readonly value: string 
   return (
     <div className={styles.fact}>
       <dt className={styles.factLabel}>{props.label}</dt>
-      <dd className={styles.factValue}>{props.value}</dd>
+      <Tooltip title={props.value} placement="topLeft" mouseEnterDelay={0.45}>
+        <dd className={styles.factValue}>{props.value}</dd>
+      </Tooltip>
     </div>
   );
 }

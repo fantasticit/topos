@@ -36,6 +36,8 @@ export interface ShellProps {
   /** 用户希望被怎么称呼。起始页拿它打招呼；空串即还没填过。 */
   userName: string;
   transcript: TranscriptState;
+  /** 有可见输出的历史运行墙钟，按完整转录的助手轮次对齐；缺席时不编造数值。 */
+  historicalDurations?: readonly (number | undefined)[] | undefined;
   /**
    * 当前会话那棵**工作项树的完整投影**（`LiveState.workTrees[sessionId]`）。
    *

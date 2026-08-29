@@ -33,6 +33,23 @@ import type { TempHome } from '../fixtures/agent-home.js';
 
 const homes: TempHome[] = [];
 
+const GIT_REPOSITORY_ENVIRONMENT = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_INDEX_FILE',
+  'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES',
+] as const;
+
+/** pre-push 会向测试进程注入当前仓库位置；临时仓库的 git 命令不得继承它们。 */
+function isolatedGitEnvironment(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const name of GIT_REPOSITORY_ENVIRONMENT) {
+    delete env[name];
+  }
+  return env;
+}
+
 function home(): TempHome {
   const made = makeHome();
   homes.push(made);
@@ -207,14 +224,27 @@ describe('从 git 装', () => {
     const work = path.join(temp.home, 'repo-work');
     const bare = path.join(temp.home, 'repo.git');
     const source = skillDir(work, 'from-git');
-    execFileSync('git', ['init', '--bare', '--initial-branch=main', bare], { stdio: 'ignore' });
-    execFileSync('git', ['init', '--initial-branch=main'], { cwd: work, stdio: 'ignore' });
-    execFileSync('git', ['add', '-A'], { cwd: work, stdio: 'ignore' });
-    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'x'], {
-      cwd: work,
+    const gitEnvironment = isolatedGitEnvironment();
+    execFileSync('git', ['init', '--bare', '--initial-branch=main', bare], {
+      env: gitEnvironment,
       stdio: 'ignore',
     });
-    execFileSync('git', ['push', bare, 'HEAD:refs/heads/main'], { cwd: work, stdio: 'ignore' });
+    execFileSync('git', ['init', '--initial-branch=main'], {
+      cwd: work,
+      env: gitEnvironment,
+      stdio: 'ignore',
+    });
+    execFileSync('git', ['add', '-A'], { cwd: work, env: gitEnvironment, stdio: 'ignore' });
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'x'], {
+      cwd: work,
+      env: gitEnvironment,
+      stdio: 'ignore',
+    });
+    execFileSync('git', ['push', bare, 'HEAD:refs/heads/main'], {
+      cwd: work,
+      env: gitEnvironment,
+      stdio: 'ignore',
+    });
     expect(fs.existsSync(path.join(source, 'SKILL.md'))).toBe(true);
 
     const { code } = await skillCli(temp, ['skill', 'add', `file://${bare}`]);

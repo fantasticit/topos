@@ -3,8 +3,9 @@
  * `position: relative`（`app-shell.module.css`），这里只管自己浮在哪儿，
  * 不改对话区的宽度。
  *
- * 宽窗口下展开成 `.panel`，窄于断点（`ActiveDock.tsx` 的 `NARROW_BREAKPOINT_PX`）
- * 时折叠成 `.badge`——两者是二选一，不叠加。断点看视口不看容器，是已知口子
+ * 展开时是 `.panel`，收起后是 `.badge`——两者是二选一，不叠加。窄于断点
+ * （`ActiveDock.tsx` 的 `NARROW_BREAKPOINT_PX`）时默认折叠；宽窗口也允许用户主动收起。
+ * 断点看视口不看容器，是已知口子
  * （design.md「已知口子」）。
  *
  * ## 这一轮的视觉裁决：四类共用一套**卡片**语法，不是一行扁平文字
@@ -49,7 +50,7 @@
 }
 
 /*
- * 抬头：一行标题（窄窗口下右侧多一枚收起按钮），下面是全局进度。
+ * 抬头：一行标题与常驻收起按钮，下面是全局进度。
  *
  * **两行而不是一行**：284px 里塞不下「标题 + 进度条 + n/m + 收起按钮」，硬塞的结果是
  * 进度条被压成一小截，而它正是这一格唯一的信息。
@@ -99,15 +100,13 @@
 }
 
 /*
- * 进度用 `--tone-green`：与「任务列表」那张卡自己的色调同源
- * （`agent-identity.ts` 里 `work_create` 那一档），面板与卡片说的是同一件事。
+ * 总进度属于产品级状态，不属于某一类任务；使用品牌前景色，避免把绿色误读为品牌色。
  */
 .progressFill {
   display: block;
   height: 100%;
   border-radius: var(--radius-pill);
-  background: hsl(var(--tone-green));
-  transition: width 0.2s ease-out;
+  background: hsl(var(--foreground));
 }
 
 .progressText {
@@ -139,7 +138,7 @@
 }
 
 .collapseButton:hover {
-  background: hsl(var(--muted));
+  background: var(--hover-bg);
 }
 
 .list {
@@ -165,11 +164,14 @@
 .card {
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  transition: border-color var(--motion);
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
 }
 
 .card:hover {
-  border-color: hsl(var(--tone) / 0.45);
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
 }
 
 /*
@@ -179,10 +181,10 @@
 .rowButton {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   height: auto;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
   color: inherit;
   text-align: left;
@@ -230,6 +232,8 @@
   -webkit-line-clamp: 2;
   overflow: hidden;
   line-height: 1.35;
+  font-size: var(--fs-sm);
+  font-weight: 560;
   word-break: break-word;
 }
 
@@ -249,7 +253,10 @@
 
 .rowBadge {
   flex-shrink: 0;
-  padding: 1px 6px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
   border-radius: var(--radius-pill);
   font-size: var(--fs-2xs);
   background: hsl(var(--tone) / 0.14);
@@ -262,7 +269,10 @@
  */
 .rowStatus {
   flex-shrink: 0;
-  padding: 1px 7px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
   border-radius: var(--radius-pill);
   font-size: var(--fs-2xs);
   background: hsl(var(--tone) / 0.12);
@@ -368,7 +378,7 @@
 }
 
 .badge:hover {
-  background: hsl(var(--muted));
+  background: var(--hover-bg);
 }
 
 /*

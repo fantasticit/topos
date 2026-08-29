@@ -458,6 +458,7 @@ export function ActiveDock(props: { rows: readonly GuiRow[]; tree?: readonly Wor
   const items = view.items;
   const narrow = useIsNarrowViewport(NARROW_BREAKPOINT_PX);
   const [expanded, setExpanded] = useExpandedDockState(items);
+  const [wideCollapsed, setWideCollapsed] = useState(false);
   const [missingRowId, setMissingRowId] = useState<string | null>(null);
 
   if (items.length === 0) {
@@ -474,7 +475,7 @@ export function ActiveDock(props: { rows: readonly GuiRow[]; tree?: readonly Wor
     setMissingRowId(outcome === 'missing' ? rowId : null);
   };
 
-  if (narrow && !expanded) {
+  if (wideCollapsed || (narrow && !expanded)) {
     return (
       <Button
         type="default"
@@ -486,7 +487,10 @@ export function ActiveDock(props: { rows: readonly GuiRow[]; tree?: readonly Wor
          * 受同一条判据管（`rules/user-facing-copy.md`：读完知不知道下一步该做什么）。
          */
         aria-label={`展开${DOCK_PANEL_NAME}：${items.length} 项未完成`}
-        onClick={() => setExpanded(true)}
+        onClick={() => {
+          setWideCollapsed(false);
+          setExpanded(true);
+        }}
       >
         {items.length}
       </Button>
@@ -500,17 +504,21 @@ export function ActiveDock(props: { rows: readonly GuiRow[]; tree?: readonly Wor
           <span className={styles.panelTitle ?? ''} data-dock-heading="">
             {DOCK_HEADING}
           </span>
-          {narrow ? (
-            <Button
-              type="text"
-              shape="circle"
-              className={styles.collapseButton ?? ''}
-              data-active-dock-collapse=""
-              aria-label={`收起${DOCK_PANEL_NAME}`}
-              icon={<ChevronRight size={14} />}
-              onClick={() => setExpanded(false)}
-            />
-          ) : null}
+          <Button
+            type="text"
+            shape="circle"
+            className={styles.collapseButton ?? ''}
+            data-active-dock-collapse=""
+            aria-label={`收起${DOCK_PANEL_NAME}`}
+            icon={<ChevronRight size={14} />}
+            onClick={() => {
+              if (narrow) {
+                setExpanded(false);
+                return;
+              }
+              setWideCollapsed(true);
+            }}
+          />
         </div>
         {view.progress.total === 0 ? null : (
           <DockProgressBar done={view.progress.done} total={view.progress.total} />

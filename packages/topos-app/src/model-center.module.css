@@ -84,7 +84,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: var(--card-padding-compact) var(--card-padding);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   background: hsl(var(--card));
@@ -92,7 +92,7 @@
 }
 
 .item:hover {
-  border-color: hsl(var(--foreground) / 0.18);
+  border-color: var(--card-hover-border);
 }
 
 /* 正在用的那一档留一条色带：这一屏最该一眼答出的就是"现在用的是哪个"。 */
@@ -120,7 +120,10 @@
 /* 状态徽标：使用中、看图用它。它们是**事实**，不是按钮，别做成可点的样子。 */
 .badge {
   flex-shrink: 0;
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
   border-radius: var(--radius-pill);
   background: hsl(var(--tone) / 0.14);
   font-size: var(--fs-2xs);

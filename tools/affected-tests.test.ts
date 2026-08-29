@@ -73,7 +73,7 @@ function fakePnpmEnvironment(binDirectory: string, workspaces: unknown): NodeJS.
     chmodSync(executable, 0o755);
   }
   return {
-    ...process.env,
+    ...withoutGitRepositoryEnvironment(process.env),
     PATH: `${binDirectory}${path.delimiter}${process.env.PATH ?? ''}`,
     TOPOS_FAKE_RECORD: record,
     TOPOS_FAKE_WORKSPACES: JSON.stringify(workspaces),
@@ -564,6 +564,23 @@ describe('推送涉及的测试范围', () => {
     ).toContain('packages/topos-app/src/App.tsx');
   });
 
+  test('转录与任务侧栏属于高耦合界面文件，显式运行完整覆盖率', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'packages/topos-app/src/AppSidebar.tsx',
+      'packages/topos-app/src/app-sidebar.module.css',
+      'packages/topos-app/src/AppTranscript.tsx',
+      'packages/topos-app/src/app-transcript.module.css',
+    ];
+    const affected = affectedWorkspaceNames(files, actual);
+
+    expect(longCoverageScopeProblem(files, actual)).toBeNull();
+    expect(testPlansForChanges(files, affected, actual, true)).toContainEqual({
+      script: 'test:coverage',
+      packages: ['@topos/app'],
+    });
+  });
+
   test('全局依赖变化本来就要求完整回归，不误报范围遗漏', () => {
     expect(longCoverageScopeProblem(['pnpm-lock.yaml'], repositoryWorkspaces())).toBeNull();
   });
@@ -923,12 +940,17 @@ describe('pre-push 输入', () => {
      */
     const decoy = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-git-env-decoy-')));
     const target = realpathSync(mkdtempSync(path.join(tmpdir(), 'topos-git-env-target-')));
+    const binDirectory = mkdtempSync(path.join(tmpdir(), 'topos-git-env-bin-'));
     const names = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'] as const;
     const previous = new Map(names.map((name) => [name, process.env[name]]));
     try {
       process.env.GIT_DIR = path.join(decoy, '.git');
       process.env.GIT_WORK_TREE = decoy;
       process.env.GIT_INDEX_FILE = path.join(decoy, '.git', 'index');
+      const childEnvironment = fakePnpmEnvironment(binDirectory, []);
+      for (const name of names) {
+        expect(childEnvironment[name]).toBeUndefined();
+      }
       runGit(decoy, 'init', '--quiet', '--initial-branch=main');
 
       runGit(target, 'init', '--quiet', '--initial-branch=main');
@@ -972,6 +994,7 @@ describe('pre-push 输入', () => {
       }
       rmSync(decoy, { recursive: true, force: true });
       rmSync(target, { recursive: true, force: true });
+      rmSync(binDirectory, { recursive: true, force: true });
     }
   });
 

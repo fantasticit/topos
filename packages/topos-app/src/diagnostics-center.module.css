@@ -71,10 +71,15 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
+  padding: var(--card-padding-compact) var(--card-padding);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
   background: hsl(var(--card));
+  transition: border-color var(--motion);
+}
+
+.row:hover {
+  border-color: var(--card-hover-border);
 }
 
 /*
@@ -103,7 +108,7 @@
 }
 
 .rowTitle {
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -131,14 +136,13 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 16px;
-  border: 1px solid hsl(var(--border));
-  border-left: 3px solid hsl(var(--danger) / 0.55);
+  border: 1px solid hsl(var(--danger) / 0.28);
   border-radius: var(--radius-card);
   background: hsl(var(--card));
 }
 
 .group[data-cause='interrupted'] {
-  border-left-color: hsl(var(--tone-amber) / 0.55);
+  border-color: hsl(var(--tone-amber) / 0.3);
 }
 
 .groupHead {

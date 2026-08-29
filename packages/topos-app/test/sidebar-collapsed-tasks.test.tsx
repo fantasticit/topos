@@ -70,14 +70,14 @@ describe('折起来的侧栏', () => {
    * **排在导航那两项之后**：资料库 / 插件是常驻的去处，这一枚是折栏才出现的补位。
    * 插在最前会把两个常驻项每次都往下推一格，而它们的位置本该是稳定的。
    */
-  it('排在资料库与插件之后，不是抢在最前', () => {
+  it('排在一级工作入口之后，不是抢在最前', () => {
     const view = renderSidebar(true);
     const order = [...view.container.querySelectorAll('[data-nav], [data-collapsed-tasks]')]
       .map((node) => node.getAttribute('data-nav') ?? 'tasks')
       // 「新建任务」那颗不在这一组里，它自己一格。
       .filter((one) => one !== 'new');
 
-    expect(order).toEqual(['library', 'catalog', 'tasks']);
+    expect(order).toEqual(['workspaces', 'library', 'catalog', 'tasks']);
   });
 
   it('鼠标停上去，任务列在浮层里', async () => {
@@ -90,5 +90,26 @@ describe('折起来的侧栏', () => {
       const shown = [...document.querySelectorAll('[data-session]')];
       expect(shown.length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe('展开侧栏的任务清单', () => {
+  it('标题按钮可收起和重新展开任务', async () => {
+    const user = userEvent.setup();
+    const view = renderSidebar(false);
+    const toggle = view.container.querySelector('[data-task-section-toggle]') as HTMLElement;
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(view.container.querySelectorAll('[data-session]')).toHaveLength(3);
+
+    await user.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.querySelectorAll('[data-session]')).toHaveLength(0);
+
+    await user.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(view.container.querySelectorAll('[data-session]')).toHaveLength(3);
   });
 });

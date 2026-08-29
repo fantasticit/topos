@@ -166,12 +166,17 @@
   min-height: 26px;
   max-width: 260px;
   padding: 2px 10px;
+  border-color: transparent;
   border-radius: var(--radius-pill);
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
   font: inherit;
   font-size: var(--fs-xs);
   cursor: pointer;
+  transition:
+    border-color var(--motion),
+    background-color var(--motion),
+    color var(--motion);
 }
 
 .chip:global(.ant-btn),
@@ -185,8 +190,11 @@
   background: hsl(var(--tone) / 0.14);
 }
 
-.chip:global(.ant-btn):hover {
-  background: hsl(var(--tone) / 0.22);
+.chip:global(.ant-btn)[data-summon-chip='true']:hover,
+.chip:global(.ant-btn)[data-summon-chip='true']:active {
+  border-color: hsl(var(--tone) / 0.58);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
 }
 
 .chipLabel {
@@ -243,10 +251,19 @@
   position: relative;
   border-radius: var(--radius-panel);
   cursor: pointer;
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
 }
 
-.card:hover {
-  background: hsl(var(--muted));
+.card :global(.ant-card-body) {
+  padding: var(--card-padding);
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
 }
 
 .cardAvatar {
@@ -263,6 +280,7 @@
 
 .cardProfession {
   display: block;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: hsl(var(--foreground));
 }
@@ -294,7 +312,10 @@
 }
 
 .tag {
-  padding: 1px 8px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
   border-radius: var(--radius-pill);
   background: hsl(var(--tone) / 0.12);
   color: hsl(var(--tone));

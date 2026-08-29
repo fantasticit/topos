@@ -23,6 +23,105 @@
   color: hsl(var(--foreground) / 0.56);
 }
 
+.folderChoice {
+  display: flex;
+  width: 100%;
+  min-height: 76px;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid hsl(var(--foreground) / 0.16);
+  border-radius: var(--radius-panel);
+  padding: 12px;
+  background: hsl(var(--foreground) / 0.035);
+  color: hsl(var(--foreground));
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.folderChoice:hover {
+  border-color: hsl(var(--foreground) / 0.34);
+  background: hsl(var(--foreground) / 0.06);
+}
+
+.folderChoice:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.folderChoice:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.choiceIcon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: hsl(var(--foreground));
+  color: hsl(var(--background));
+}
+
+.choiceCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.choiceCopy strong {
+  font-size: var(--fs-sm);
+}
+
+.choiceCopy small,
+.choiceAction {
+  color: hsl(var(--foreground) / 0.54);
+  font-size: var(--fs-xs);
+}
+
+.choiceAction {
+  flex: 0 0 auto;
+  font-weight: 600;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: hsl(var(--foreground) / 0.42);
+  font-size: var(--fs-xs);
+}
+
+.divider::before,
+.divider::after {
+  height: 1px;
+  flex: 1;
+  background: hsl(var(--border));
+  content: '';
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field > span {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.field small {
+  color: hsl(var(--foreground) / 0.48);
+  font-size: var(--fs-xs);
+}
+
 .actions {
   display: flex;
   justify-content: flex-end;

@@ -84,25 +84,24 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid hsl(var(--border));
-  border-left: 3px solid hsl(var(--subtle) / 0.5);
+  border: 1px solid hsl(var(--subtle) / 0.32);
   border-radius: var(--radius-card);
   background: hsl(var(--card));
 }
 
 .run[data-status='ok'] {
-  border-left-color: hsl(var(--tone-green) / 0.55);
+  border-color: hsl(var(--tone-green) / 0.35);
 }
 
 .run[data-status='error'],
 .run[data-status='unknown_stop'] {
-  border-left-color: hsl(var(--danger) / 0.55);
+  border-color: hsl(var(--danger) / 0.36);
 }
 
 .run[data-status='interrupted'],
 .run[data-status='max_turns'],
 .run[data-status='truncated'] {
-  border-left-color: hsl(var(--tone-amber) / 0.55);
+  border-color: hsl(var(--tone-amber) / 0.36);
 }
 
 .runHead {

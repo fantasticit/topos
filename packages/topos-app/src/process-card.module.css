@@ -57,16 +57,16 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: var(--icon-inline-box);
+  height: var(--icon-inline-box);
   line-height: 0;
   color: inherit;
 }
 
 .icon :global(svg) {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: var(--icon-glyph-sm);
+  height: var(--icon-glyph-sm);
 }
 
 /*
@@ -86,8 +86,6 @@
  */
 .card[data-row='subagent'] .icon,
 .card[data-row='workflow'] .icon {
-  width: 22px;
-  height: 22px;
   border-radius: 7px;
   background: hsl(var(--tone) / 0.14);
 }
@@ -163,8 +161,8 @@
 .chevron {
   display: block;
   flex-shrink: 0;
-  width: 14px;
-  height: 14px;
+  width: var(--icon-glyph-sm);
+  height: var(--icon-glyph-sm);
   color: inherit;
   transition: transform var(--motion);
 }
@@ -182,7 +180,7 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  margin-left: 6px;
+  margin-left: calc(var(--icon-inline-box) / 2 - 1px);
   padding: 2px 0 2px 14px;
   border-left: 2px solid hsl(var(--tone, var(--foreground)) / 0.32);
 }
@@ -228,8 +226,8 @@
  */
 .detailBody[data-process-detail='reason'] {
   padding: 8px 10px;
-  border-left: 2px solid hsl(var(--foreground) / 0.2);
-  border-radius: 0 6px 6px 0;
+  border: 1px solid hsl(var(--foreground) / 0.12);
+  border-radius: 6px;
   background: hsl(var(--muted));
   white-space: pre-wrap;
 }
@@ -324,9 +322,14 @@
 }
 
 .taskTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  line-height: 1.45;
+  word-break: break-word;
 }
 
 .taskState {

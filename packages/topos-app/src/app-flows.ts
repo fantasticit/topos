@@ -1,4 +1,4 @@
-import type { AppAction, AppState } from './app-state.js';
+import type { AppAction, AppState, UiSession } from './app-state.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   retrievePayloadOf,
@@ -413,12 +413,19 @@ export function libraryHandlers(actions: HostActions | undefined) {
 }
 
 /** 侧栏那组回调，同上。 */
-export function sidebarHandlers(actions: HostActions | undefined) {
+export function sidebarHandlers(
+  actions: HostActions | undefined,
+  onSessions?: (sessions: readonly UiSession[]) => void,
+) {
   return actions === undefined
     ? {}
     : {
         onArchiveSession: (sessionId: string) => {
-          void actions.archiveSession(sessionId);
+          void actions.archiveSession(sessionId).then((sessions) => {
+            if (sessions !== undefined) {
+              onSessions?.(sessions);
+            }
+          });
         },
         onRevealWorkspace: (workspaceId: string) => {
           void actions.revealWorkspace(workspaceId);

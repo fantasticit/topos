@@ -12,6 +12,7 @@ import {
   providerOf,
 } from './model-providers.js';
 import styles from './model-center.module.css';
+import { EmptyState } from './EmptyState.js';
 
 export function ModelCenter(props: {
   models: readonly ListedModel[];
@@ -64,9 +65,12 @@ export function ModelCenter(props: {
       <section className={styles.section}>
         <h3 className={styles.heading}>已保存模型</h3>
         {props.models.length === 0 ? (
-          <div data-model-empty="true" className={styles.empty}>
-            <strong>还没有配置自定义模型</strong>
-            <p>添加后会写入本地配置，并出现在聊天模型下拉里。</p>
+          <div data-model-empty="true">
+            <EmptyState
+              compact
+              title="还没有配置自定义模型"
+              description="添加后会写入本地配置，并出现在聊天模型下拉列表中。"
+            />
           </div>
         ) : (
           <div className={styles.list}>

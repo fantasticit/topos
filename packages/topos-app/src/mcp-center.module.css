@@ -70,11 +70,16 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
+  gap: var(--card-section-gap);
+  padding: var(--card-padding);
   border: 1px solid hsl(var(--border));
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: hsl(var(--card));
+  transition: border-color var(--motion);
+}
+
+.card:hover {
+  border-color: var(--card-hover-border);
 }
 
 .facts,
@@ -119,7 +124,8 @@
 
 .cardHead h3 {
   margin: 0;
-  font-size: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }
 
 .cardHead code,

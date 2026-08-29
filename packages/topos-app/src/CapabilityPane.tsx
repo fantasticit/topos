@@ -57,7 +57,7 @@ export function CapabilityPane(props: {
           <Blocks size={14} />
         </span>
         <span className={styles.groupTitle} data-capability-group-title="true">
-          能力
+          内置插件
         </span>
         <span className={styles.groupHint}>
           随 {BRAND_NAME} 一同发布，缺省全部启用；更改在下一次运行时生效
@@ -275,7 +275,7 @@ function CapabilityActions(props: {
   const { block, onSetEnabled } = props;
   const fixed = block.pinned !== undefined || block.lockedBy !== undefined;
   if (onSetEnabled === undefined || fixed || block.blockedBy !== undefined) {
-    return <div className={styles.actions} />;
+    return null;
   }
   return (
     <div className={styles.actions}>

@@ -86,7 +86,7 @@
 [data-md] blockquote {
   margin: 0.9em 0;
   padding: 0 0 0 12px;
-  border-left: 3px solid hsl(var(--tone-blue) / 0.35);
+  border-left: 1px solid hsl(var(--tone-blue) / 0.35);
   color: hsl(var(--foreground) / 0.72);
 }
 

@@ -12,7 +12,11 @@
  */
 .card {
   max-width: 520px;
-  border-left: 3px solid hsl(var(--tone));
+  border-color: hsl(var(--tone) / 0.42);
+}
+
+.card :global(.ant-card-body) {
+  padding: var(--card-padding);
 }
 
 /*

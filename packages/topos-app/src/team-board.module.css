@@ -165,8 +165,8 @@
   overflow-y: auto;
   margin: 8px 0 0;
   padding: 6px 9px;
-  border-left: 2px solid hsl(var(--foreground) / 0.2);
-  border-radius: 0 6px 6px 0;
+  border: 1px solid hsl(var(--foreground) / 0.12);
+  border-radius: 6px;
   background: hsl(var(--foreground) / 0.05);
   font-size: var(--fs-xs);
   line-height: 1.55;

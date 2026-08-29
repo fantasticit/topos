@@ -92,6 +92,42 @@
   white-space: nowrap;
 }
 
+.pickerEmpty {
+  display: flex;
+  min-height: 132px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px;
+  text-align: center;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.12);
+  color: hsl(var(--tone));
+}
+
+.pickerEmpty strong {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.pickerEmpty > span:last-child {
+  max-width: 34em;
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+  color: hsl(var(--foreground) / 0.55);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .panel {
     box-shadow: none;

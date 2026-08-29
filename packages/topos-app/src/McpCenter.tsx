@@ -1,4 +1,4 @@
-import { Alert, Button, Empty, Space, Spin } from 'antd';
+import { Alert, Button, Space, Spin } from 'antd';
 import { Plus, RefreshCw, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -10,6 +10,7 @@ import type { McpServerRow, McpTestResult } from './mcp-commands.js';
 import { messageOf } from './mcp-view-helpers.js';
 import type { McpPort } from './use-mcp.js';
 import styles from './mcp-center.module.css';
+import { EmptyState } from './EmptyState.js';
 
 type McpView =
   | { readonly kind: 'list' }
@@ -256,11 +257,17 @@ function McpServerList(props: {
         </Space>
       </header>
       {props.servers.length === 0 ? (
-        <Empty className={styles.empty ?? ''} data-mcp-empty="true" description="尚未配置 MCP 服务">
-          <Button type="primary" onClick={props.onAdd}>
-            添加首个服务
-          </Button>
-        </Empty>
+        <div data-mcp-empty="true">
+          <EmptyState
+            title="尚未配置 MCP 服务"
+            description="添加服务器后，请先测试连接，再根据需要明确启用。"
+            action={
+              <Button type="primary" onClick={props.onAdd}>
+                添加首个服务
+              </Button>
+            }
+          />
+        </div>
       ) : (
         <div className={styles.list}>
           {props.servers.map((server) => (

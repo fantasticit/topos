@@ -1,5 +1,5 @@
-import { Button, Card, Empty, Input } from 'antd';
-import { Puzzle, Wrench } from 'lucide-react';
+import { Button, Card, Input, Select } from 'antd';
+import { Puzzle, Search, Wrench } from 'lucide-react';
 
 import { AgentIcon } from './AgentIcon.js';
 import { expertIdentityOf, toneOfName } from './agent-identity.js';
@@ -9,11 +9,14 @@ import type { ListedAsset } from './live-state.js';
 import { cx } from './cx.js';
 import styles from './app-panes.module.css';
 import { RemoveControl } from './RemoveControl.js';
+import { EmptyState } from './EmptyState.js';
 
 export function CatalogTools(props: {
   tab: string;
   query: string;
   onQuery: (value: string) => void;
+  origin: 'all' | 'builtin' | 'user' | 'workspace';
+  onOrigin: (value: 'all' | 'builtin' | 'user' | 'workspace') => void;
   installed: number;
   /**
    * 打开「上传压缩包装技能」的面板。
@@ -71,6 +74,9 @@ export function CatalogTools(props: {
         <div className={styles.toolsSearch}>
           <Input
             allowClear
+            prefix={<Search size={14} />}
+            placeholder={props.tab === 'skills' ? '搜索技能' : '搜索专家'}
+            aria-label={props.tab === 'skills' ? '搜索技能' : '搜索专家'}
             data-asset-search="true"
             value={props.query}
             onChange={(event) => {
@@ -78,6 +84,20 @@ export function CatalogTools(props: {
             }}
           />
         </div>
+      ) : null}
+      {props.tab === 'skills' ? (
+        <Select
+          className={styles.originFilter ?? ''}
+          aria-label="筛选技能来源"
+          value={props.origin}
+          options={[
+            { value: 'all', label: '全部来源' },
+            { value: 'builtin', label: '内置' },
+            { value: 'user', label: '用户级' },
+            { value: 'workspace', label: '工作区' },
+          ]}
+          onChange={props.onOrigin}
+        />
       ) : null}
     </div>
   );
@@ -151,7 +171,16 @@ function AssetGrid(props: {
   onRemove?: ((kind: AssetKind, name: string) => Promise<boolean | void>) | undefined;
 }) {
   if (props.items.length === 0) {
-    return <Empty data-testid="asset-empty" data-asset-empty={props.kind} />;
+    const labels: Record<AssetKind, string> = { skill: '技能', expert: '专家', workflow: '工作流' };
+    const label = labels[props.kind];
+    return (
+      <div data-testid="asset-empty" data-asset-empty={props.kind}>
+        <EmptyState
+          title={`没有符合条件的${label}`}
+          description="请调整搜索词或筛选条件；清除筛选后可查看当前工作区中的全部内容。"
+        />
+      </div>
+    );
   }
   return (
     <div className={props.variant === 'expert' ? styles.expertGrid : styles.grid}>

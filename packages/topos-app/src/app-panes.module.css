@@ -2,6 +2,55 @@
   text-align: center;
 }
 
+.pluginPage {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pluginIntro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.pluginIntro strong {
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.pluginIntro p {
+  margin: 4px 0 0;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+}
+
+.pluginCount {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground) / 0.58);
+  font-size: var(--fs-xs);
+}
+
+.pluginTabs {
+  min-height: 0;
+  flex: 1;
+}
+
+.pluginTabs :global(.ant-tabs-nav) {
+  margin-bottom: 14px;
+}
+
+.tabLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .title {
   margin: 0;
   font-size: var(--fs-4xl);
@@ -19,13 +68,15 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: stretch;
   gap: 16px;
 }
 
 .expertGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: start;
   gap: 16px;
 }
 
@@ -67,13 +118,61 @@
   width: 100%;
 }
 
-.card {
-  position: relative;
-  border-radius: 12px;
+.originFilter {
+  width: 120px;
+  flex-shrink: 0;
 }
 
-.card:hover {
-  background: hsl(var(--muted));
+.card {
+  position: relative;
+  border-radius: var(--radius-card);
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
+}
+
+.card :global(.ant-card-body) {
+  padding: var(--card-padding);
+}
+
+.card[data-connector-kind='skill'] :global(.ant-card-body),
+.card[data-connector-kind='expert'] :global(.ant-card-body) {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-auto-rows: min-content;
+  column-gap: var(--card-section-gap);
+  padding: var(--card-padding);
+}
+
+/*
+ * 技能卡片维持一排等高，并给两行说明留出稳定的阅读空间。
+ * 高度设上下界而不是随最长内容无限增长；说明仍由 `.assetSummary` 收束为两行。
+ */
+.card[data-connector-kind='skill'] {
+  min-height: 168px;
+  max-height: 188px;
+}
+
+.card[data-connector-kind='skill'] :global(.ant-card-body) {
+  height: 100%;
+  padding-block: 22px;
+}
+
+.card[data-connector-kind='team'] :global(.ant-card-body) {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--card-section-gap);
+}
+
+.card[data-connector-kind='capability'] :global(.ant-card-body) {
+  padding: var(--card-padding);
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
 }
 
 /*
@@ -86,7 +185,8 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  margin-bottom: 10px;
+  grid-row: 1 / span 3;
+  margin-bottom: 0;
   border-radius: 12px;
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
@@ -98,7 +198,8 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  margin-bottom: 8px;
+  grid-row: 1 / span 3;
+  margin: 0 6px;
   border-radius: 8px;
   background: hsl(var(--tone) / 0.14);
   color: hsl(var(--tone));
@@ -146,7 +247,9 @@
 
 .assetName {
   display: block;
-  font-weight: 560;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.45;
   color: hsl(var(--foreground));
 }
 
@@ -188,4 +291,24 @@
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: hsl(var(--foreground) / 0.6);
+}
+
+@media (max-width: 860px) {
+  .pluginIntro {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pluginCount {
+    align-self: flex-start;
+  }
+
+  .tools {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+
+  .toolsSearch {
+    min-width: 220px;
+  }
 }

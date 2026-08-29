@@ -33,8 +33,8 @@ afterEach(() => {
 
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
-/** 五格全摆出来才谈得上"切换时会不会抖"：少一格就少一次高度落差。 */
-const PANES = ['appearance', 'model', 'user', 'profile', 'diagnostics'] as const;
+/** 全部设置页都摆出来才谈得上“切换时会不会抖”。 */
+const PANES = ['appearance', 'shortcuts', 'model', 'user', 'profile', 'diagnostics'] as const;
 
 function openSettings() {
   return render(
@@ -62,7 +62,7 @@ function switchTo(pane: string): void {
 }
 
 describe('设置弹窗：头部钉住，内容自己滚', () => {
-  it('五格都摆得出来——不然"切换时抖不抖"这个问题不成立', () => {
+  it('全部设置页都摆得出来——不然“切换时抖不抖”这个问题不成立', () => {
     openSettings();
 
     expect(
@@ -100,7 +100,7 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
     }
   });
 
-  it('切遍五格，头部与关闭按钮始终是同一个节点——它是钉住的，不是每格重画一个', () => {
+  it('切遍全部设置页，头部与关闭按钮始终是同一个节点', () => {
     openSettings();
     switchTo('appearance');
     const first = frameParts();

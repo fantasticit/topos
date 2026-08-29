@@ -2,7 +2,7 @@
  * **从工作区那一行到得了它在盘上的文件夹。**
  *
  * 界面上到处都是工作区的名字，却没有任何入口能到达那个目录——而那正是用户放材料、
- * 取产物的地方。两处入口（侧栏的工作区列表、输入框上方的工作区菜单）各摆一枚。
+ * 取产物的地方。两处入口（工作区管理页、输入框上方的工作区菜单）各摆一枚。
  *
  * 三条判据，每一条都对应一种真实的写错法：
  *
@@ -20,9 +20,8 @@ import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { AppSidebar } from '@/AppSidebar.js';
 import { ComposerWorkspace } from '@/ComposerWorkspace.js';
-import { initialState, type AppAction } from '@/app-state.js';
+import { WorkspacePane } from '@/WorkspacePane.js';
 
 afterEach(cleanup);
 
@@ -35,70 +34,49 @@ function revealButton(workspaceId: string): HTMLElement | null {
   return document.querySelector(`[data-reveal-workspace="${workspaceId}"]`);
 }
 
-describe('侧栏的工作区行', () => {
-  it('点它打开的是这一行的工作区文件夹', async () => {
+function workspacePane(props: {
+  onSelect?: (workspaceId: string) => void;
+  onReveal?: (workspaceId: string) => void;
+}) {
+  return (
+    <WorkspacePane
+      workspaces={SPACES}
+      sessions={[]}
+      currentId="w"
+      onSelect={props.onSelect ?? (() => undefined)}
+      onCreate={() => undefined}
+      {...(props.onReveal === undefined ? {} : { onReveal: props.onReveal })}
+      onStart={() => undefined}
+    />
+  );
+}
+
+describe('工作区管理页', () => {
+  it('详情区打开的是当前选中的工作区文件夹', async () => {
     const user = userEvent.setup();
     const opened: string[] = [];
-    render(
-      <AppSidebar
-        state={{ ...initialState(), workspaceId: 'w' }}
-        dispatch={() => undefined}
-        workspaces={SPACES}
-        onRevealWorkspace={(workspaceId) => opened.push(workspaceId)}
-      />,
-    );
+    const view = render(workspacePane({ onReveal: (workspaceId) => opened.push(workspaceId) }));
 
-    await user.click(revealButton('other') as Element);
+    await user.click(view.container.querySelector('[data-workspace-row="w"]') as Element);
+    await user.click(view.getByRole('button', { name: '在文件管理器中打开' }));
 
-    expect(opened).toEqual(['other']);
-  });
-
-  it('点它不顺带切到那个工作区去', async () => {
-    const user = userEvent.setup();
-    const selected: string[] = [];
-    const actions: AppAction[] = [];
-    render(
-      <AppSidebar
-        state={{ ...initialState(), workspaceId: 'w' }}
-        dispatch={(action) => actions.push(action)}
-        workspaces={SPACES}
-        onSelectWorkspace={(workspaceId) => selected.push(workspaceId)}
-        onRevealWorkspace={() => undefined}
-      />,
-    );
-
-    await user.click(revealButton('other') as Element);
-
-    expect([selected, actions]).toEqual([[], []]);
+    expect(opened).toEqual(['w']);
   });
 
   it('没接这个能力时不画按钮——摆一个点了没反应的图标比没有更糟', () => {
-    render(
-      <AppSidebar
-        state={{ ...initialState(), workspaceId: 'w' }}
-        dispatch={() => undefined}
-        workspaces={SPACES}
-      />,
-    );
+    render(workspacePane({}));
 
-    expect(document.querySelector('[data-reveal-workspace]')).toBeNull();
+    expect(document.querySelector('[data-workspace-row="w"]')).not.toBeNull();
+    expect(document.querySelector('[data-workspace-reveal]')).toBeNull();
   });
 
   /** 主动作没被挤掉：那一行本来的意思仍然是"切到它上面去"。 */
   it('行本身照旧是切换工作区', async () => {
     const user = userEvent.setup();
     const selected: string[] = [];
-    render(
-      <AppSidebar
-        state={{ ...initialState(), workspaceId: 'w' }}
-        dispatch={() => undefined}
-        workspaces={SPACES}
-        onSelectWorkspace={(workspaceId) => selected.push(workspaceId)}
-        onRevealWorkspace={() => undefined}
-      />,
-    );
+    render(workspacePane({ onSelect: (workspaceId) => selected.push(workspaceId) }));
 
-    await user.click(document.querySelector('[data-space="other"]') as Element);
+    await user.click(document.querySelector('[data-workspace-row="other"]') as Element);
 
     expect(selected).toEqual(['other']);
   });

@@ -1,4 +1,5 @@
 import { Button, Tabs } from 'antd';
+import { Blocks, Bot, Puzzle, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { AssetKind } from './asset-commands.js';
@@ -33,12 +34,14 @@ export function Launchpad(props: { userName?: string | undefined }) {
   return (
     <section data-view="launchpad" data-empty-thread="false" className={styles.launchpad}>
       <h1 className={styles.title} data-launchpad-greeting={name === '' ? 'none' : name}>
-        {name === '' ? BRAND_NAME : `${name}，今天做点什么？`}
+        {name === '' ? '和 AI 一起推进工作' : `${name}，和 AI 一起推进工作`}
       </h1>
+      <p className={styles.hint}>{BRAND_NAME} 会结合工作区、文件与能力持续完成任务</p>
     </section>
   );
 }
 
+// eslint-disable-next-line complexity -- 插件页按能力来源渐进展示，可选端口均需独立降级。
 export function ConnectorsPane(props: {
   /** 技能与专家带描述：一排光秃秃的标识符看不出各是干什么的。 */
   skills?: readonly ListedAsset[];
@@ -159,6 +162,7 @@ export function ConnectorsPane(props: {
 }) {
   const [tab, setTab] = useState<string>(props.defaultTab ?? 'skills');
   const [query, setQuery] = useState('');
+  const [origin, setOrigin] = useState<'all' | 'builtin' | 'user' | 'workspace'>('all');
   const [installing, setInstalling] = useState(false);
   const [editing, setEditing] = useState<{ kind: AssetKind; name: string; body: string } | null>(
     null,
@@ -169,7 +173,16 @@ export function ConnectorsPane(props: {
   const editable = props.onReadAsset !== undefined;
   const onOpen = editable ? { onOpen: openAsset } : {};
   const teams = props.teams ?? [];
-  const listed = catalogItemsOf(props.experts ?? [], props.skills ?? [], [], query);
+  const skills = (props.skills ?? []).filter((skill) => {
+    if (origin === 'all') {
+      return true;
+    }
+    if (origin === 'builtin') {
+      return skill.origin === undefined;
+    }
+    return skill.origin === origin;
+  });
+  const listed = catalogItemsOf(props.experts ?? [], skills, [], query);
   useCatalogRefresh(props.summon?.onOpen, props.dormantSkills?.onOpen);
   const expertTab = summonTabKeyOf(props.summon);
   const refreshPluginCatalogs = (): void => {
@@ -197,8 +210,22 @@ export function ConnectorsPane(props: {
           return removed;
         };
   return (
-    <section data-view="plugins" style={{ marginTop: -12 }}>
+    <section data-view="plugins" className={styles.pluginPage}>
+      <header className={styles.pluginIntro}>
+        <div>
+          <strong>已安装的工作能力</strong>
+          <p>统一管理技能、专家、专家团与系统插件。状态和配置只影响后续任务。</p>
+        </div>
+        <span className={styles.pluginCount}>
+          {(props.skills?.length ?? 0) +
+            (props.summon?.experts.length ?? 0) +
+            (props.summon?.teams.length ?? 0) +
+            (props.capabilities?.length ?? 0)}{' '}
+          项
+        </span>
+      </header>
       <Tabs
+        className={styles.pluginTabs ?? ''}
         activeKey={tab}
         onChange={setTab}
         tabBarExtraContent={
@@ -206,6 +233,8 @@ export function ConnectorsPane(props: {
             tab={tab}
             query={query}
             onQuery={setQuery}
+            origin={origin}
+            onOrigin={setOrigin}
             installed={(props.skills ?? []).length}
             {...(props.onDevelopPlugin === undefined
               ? {}
@@ -226,7 +255,12 @@ export function ConnectorsPane(props: {
         items={[
           {
             key: 'skills',
-            label: <span data-tab="skills">技能</span>,
+            label: (
+              <span className={styles.tabLabel} data-tab="skills">
+                <Puzzle size={14} />
+                技能
+              </span>
+            ),
             children: (
               <>
                 <DormantSkillsNote
@@ -250,7 +284,8 @@ export function ConnectorsPane(props: {
           {
             key: 'plugins',
             label: (
-              <span data-tab="plugins" data-audit-before-enable="true">
+              <span className={styles.tabLabel} data-tab="plugins" data-audit-before-enable="true">
+                <Blocks size={14} />
                 插件
               </span>
             ),
@@ -316,7 +351,12 @@ export function ConnectorsPane(props: {
             ? [
                 {
                   key: 'teams',
-                  label: <span data-tab="teams">团队</span>,
+                  label: (
+                    <span className={styles.tabLabel} data-tab="teams">
+                      <UsersRound size={14} />
+                      团队
+                    </span>
+                  ),
                   children: (
                     <TeamCatalog
                       teams={teams}
@@ -444,24 +484,37 @@ function summonTabs(
   if (summon === undefined) {
     return [];
   }
-  const buckets: readonly { key: string; label: string; cards: readonly SummonCard[] }[] = [
-    { key: 'summon-experts', label: '专家', cards: summon.experts },
-    { key: 'summon-teams', label: '专家团', cards: summon.teams },
+  const buckets: readonly {
+    key: string;
+    label: string;
+    Icon: typeof Bot;
+    cards: readonly SummonCard[];
+  }[] = [
+    { key: 'summon-experts', label: '专家', Icon: Bot, cards: summon.experts },
+    { key: 'summon-teams', label: '专家团', Icon: UsersRound, cards: summon.teams },
   ];
   return buckets
     .filter((bucket) => bucket.cards.length > 0)
-    .map((bucket) => ({
-      key: bucket.key,
-      label: <span data-tab={bucket.key}>{bucket.label}</span>,
-      children: (
-        <SummonCatalogPane
-          cards={bucket.cards}
-          query={query}
-          {...(onSummonTask === undefined ? {} : { onSummon: onSummonTask })}
-          {...(onRemoveSummon === undefined ? {} : { onRemove: onRemoveSummon })}
-        />
-      ),
-    }));
+    .map((bucket) => {
+      const Icon = bucket.Icon;
+      return {
+        key: bucket.key,
+        label: (
+          <span className={styles.tabLabel} data-tab={bucket.key}>
+            <Icon size={14} />
+            {bucket.label}
+          </span>
+        ),
+        children: (
+          <SummonCatalogPane
+            cards={bucket.cards}
+            query={query}
+            {...(onSummonTask === undefined ? {} : { onSummon: onSummonTask })}
+            {...(onRemoveSummon === undefined ? {} : { onRemove: onRemoveSummon })}
+          />
+        ),
+      };
+    });
 }
 
 /**

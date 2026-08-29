@@ -1,0 +1,53 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.heading strong {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.heading span {
+  color: hsl(var(--foreground) / 0.52);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
+
+.section :global(.ant-form-item:last-child) {
+  margin-bottom: 0;
+}
+
+.recorder:global(.ant-btn) {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 14px;
+  color: hsl(var(--foreground));
+  text-align: left;
+}
+
+.recorder span {
+  font-size: var(--fs-sm);
+  font-weight: 550;
+}
+
+.recorder small {
+  color: hsl(var(--foreground) / 0.48);
+  font-size: var(--fs-2xs);
+}
+
+.recorder[data-recording='true'] {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.05);
+}

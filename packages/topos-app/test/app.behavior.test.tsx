@@ -99,15 +99,15 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-overlay="settings"]')).toBeNull();
   });
 
-  it('一级导航是闭集，不含 Craft/Plan/Ask，也不把任务/空间/助理做成一级', () => {
-    expect(PRIMARY_NAV).toEqual(['library', 'catalog']);
+  it('一级导航是个人工作平台的四个稳定去处', () => {
+    expect(PRIMARY_NAV).toEqual(['workspaces', 'library', 'catalog']);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
     render(<App />);
     expect(document.querySelector('[data-nav="tasks"]')).toBeNull();
     expect(document.querySelector('[data-nav="craft"]')).toBeNull();
-    expect(document.querySelector('[data-nav="project"]')).toBeNull();
+    expect(document.querySelector('[data-nav="workspaces"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="assistant"]')).toBeNull();
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
@@ -116,6 +116,15 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
     expect(document.querySelector('[data-nav="connectors"]')).toBeNull();
+  });
+
+  it('侧栏使用明确产品名称且不显示本地用户占位', () => {
+    render(<App />);
+    expect(document.querySelector('[data-nav="catalog"]')?.textContent).toContain('插件');
+    expect(document.querySelector('[data-nav-route="automation"]')?.textContent).toContain(
+      '定时任务',
+    );
+    expect(document.querySelector('[data-local-user]')).toBeNull();
   });
 
   it('斜杠列出全部技能和专家，不按工作区裁剪', async () => {
@@ -584,7 +593,7 @@ describe('转录呈现', () => {
    * 资料库这条路只剩一个**会话级**入口：历史会话是从日志重放出来的，而日志里没有那个
    * 事件，那时唯一能证明"这个会话产出过东西"的仍是资料库。
    */
-  it('资料库里的本会话产物只给一个会话级入口，不铺在最新那一轮', () => {
+  it('历史回放在会话末尾铺出本会话产物，不只给一个计数入口', () => {
     render(
       <App
         initial={{
@@ -604,7 +613,7 @@ describe('转录呈现', () => {
         ]}
       />,
     );
-    expect(document.querySelectorAll('[data-artifact-card]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-artifact-card="f1"]')).toHaveLength(1);
     expect(document.querySelector('[data-artifact-all]')?.getAttribute('data-artifact-count')).toBe(
       '1',
     );
@@ -685,6 +694,7 @@ describe('转录呈现', () => {
         }}
       />,
     );
+    fireEvent.click(document.querySelector('[data-activity-toggle]') as HTMLElement);
     expect(document.querySelector('[data-assistant-body] [data-row="think"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="tool"]')).not.toBeNull();
     expect(document.querySelector('[data-assistant-body] [data-row="task"]')).not.toBeNull();
@@ -930,7 +940,7 @@ describe('壳布局', () => {
     );
   });
 
-  it('空间段列出工作区，点行选用', async () => {
+  it('工作区页列出本地工作环境，点行选用', async () => {
     const user = userEvent.setup();
     render(
       <App
@@ -941,10 +951,15 @@ describe('壳布局', () => {
         ]}
       />,
     );
-    expect(document.querySelector('[data-space="w1"]')?.getAttribute('data-current')).toBe('true');
-    await user.click(document.querySelector('[data-space="w2"]')!);
-    expect(document.querySelector('[data-space="w2"]')?.getAttribute('data-current')).toBe('true');
-    expect(document.querySelector('[data-view="workspaces"]')).toBeNull();
+    await user.click(document.querySelector('[data-nav="workspaces"]')!);
+    expect(document.querySelector('[data-workspace-row="w1"]')?.getAttribute('data-current')).toBe(
+      'true',
+    );
+    await user.click(document.querySelector('[data-workspace-row="w2"]')!);
+    expect(document.querySelector('[data-workspace-row="w2"]')?.getAttribute('data-current')).toBe(
+      'true',
+    );
+    expect(document.querySelector('[data-view="workspaces"]')).not.toBeNull();
   });
 
   it('任务超过 8 条出现查看更多', async () => {
@@ -983,11 +998,11 @@ describe('壳布局', () => {
    * 折栏是图标轨：品牌字、用户字再留着会把 72px 挤爆，图标贴左边。
    * 入口还在，只是不再跟文字抢行。
    */
-  it('折栏后品牌与用户字撤掉，导航仍是可点的图标', async () => {
+  it('折栏后品牌字撤掉，导航仍是可点的图标', async () => {
     const user = userEvent.setup();
     render(<App />);
     expect(document.querySelector('[data-brand-lockup]')).not.toBeNull();
-    expect(document.querySelector('[data-local-user]')).not.toBeNull();
+    expect(document.querySelector('[data-local-user]')).toBeNull();
     await user.click(document.querySelector('[data-collapse-sidebar]')!);
     expect(document.querySelector('[data-sidebar]')?.getAttribute('data-collapsed')).toBe('true');
     expect(document.querySelector('[data-brand-lockup]')).toBeNull();
@@ -1254,7 +1269,9 @@ describe('主栏滚动与输入卡', () => {
     if (dock === null || pane === null) {
       throw new Error('layout missing');
     }
-    expect(pane.querySelector('[data-view="transcript"]')).not.toBeNull();
+    const transcript = document.querySelector('[data-view="transcript"]');
+    expect(transcript).not.toBeNull();
+    expect(transcript?.contains(pane)).toBe(true);
     expect(pane.querySelector('[data-composer="true"]')).toBeNull();
     expect(dock.contains(document.querySelector('[data-composer="true"]'))).toBe(true);
     expect(pane.compareDocumentPosition(dock) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

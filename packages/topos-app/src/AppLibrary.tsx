@@ -10,7 +10,7 @@ import {
   Typography,
   type TableColumnsType,
 } from 'antd';
-import { Filter, Folder, Search, X } from 'lucide-react';
+import { ExternalLink, FileSearch, Filter, Folder, Search, X } from 'lucide-react';
 
 import { humanBytes } from './human-bytes.js';
 import { foldLibraryTree, isDirectoryNode, type LibraryTreeNode } from './library-tree.js';
@@ -26,6 +26,16 @@ import {
 import styles from './app-library.module.css';
 
 const KINDS = ['document', 'image', 'archive', 'data', 'code', 'report', 'other'] as const;
+const KIND_LABELS: Readonly<Record<string, string>> = {
+  directory: '文件夹',
+  document: '文档',
+  image: '图片',
+  archive: '压缩包',
+  data: '数据',
+  code: '代码',
+  report: '报告',
+  other: '其他',
+};
 const EMPTY_LIBRARY: readonly LibraryRow[] = [];
 
 /**
@@ -42,7 +52,10 @@ const EMPTY_LIBRARY: readonly LibraryRow[] = [];
 export const LIBRARY_PAGE_SIZE = 50;
 const KIND_OPTIONS = [
   { value: 'all', label: <span data-kind-option="">全部类型</span> },
-  ...KINDS.map((kind) => ({ value: kind, label: <span data-kind-option={kind}>{kind}</span> })),
+  ...KINDS.map((kind) => ({
+    value: kind,
+    label: <span data-kind-option={kind}>{KIND_LABELS[kind]}</span>,
+  })),
 ];
 const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
   {
@@ -50,6 +63,7 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
     dataIndex: 'name',
     key: 'name',
     ellipsis: true,
+    width: 210,
     render: (value: string, item: LibraryRow) => (
       <span className={styles.name} data-library-row-name={value}>
         {/* 目录与文件一眼分得开：图标比"类型"那一列离名字近得多。 */}
@@ -65,22 +79,30 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
       </span>
     ),
   },
-  { title: '类型', dataIndex: 'kind', key: 'kind', width: 120 },
+  {
+    title: '类型',
+    dataIndex: 'kind',
+    key: 'kind',
+    width: 76,
+    render: (value: string) => KIND_LABELS[value] ?? value,
+  },
   {
     title: '工作区',
     dataIndex: 'workspaceId',
     key: 'workspaceId',
-    width: 120,
+    width: 72,
     render: (value: string | undefined) =>
       value === undefined ? null : (
-        <span data-testid="library-workspace" data-library-workspace={value} />
+        <span data-testid="library-workspace" data-library-workspace={value}>
+          {value}
+        </span>
       ),
   },
   {
     title: '时间',
     dataIndex: 'createdAt',
     key: 'createdAt',
-    width: 180,
+    width: 122,
     render: (value: number) => (
       <span data-library-time-format="short">{formatLibraryTime(value)}</span>
     ),
@@ -89,7 +111,7 @@ const LIBRARY_COLUMNS: TableColumnsType<LibraryRow> = [
     title: '大小',
     dataIndex: 'bytes',
     key: 'bytes',
-    width: 96,
+    width: 70,
     /*
      * **人读得懂的形态**：这一列存在的意义是"一眼看出哪份大"，而原始字节
      * （`192568`）要人在心里数位数——等于没有这一列。缺失与 0 分得开，见
@@ -115,7 +137,7 @@ function columnsWith(
     {
       title: '',
       key: 'reveal',
-      width: 96,
+      width: 76,
       render: (_value: unknown, item: LibraryRow) => (
         <Button
           type="link"
@@ -163,9 +185,9 @@ export function LibraryPane(props: {
   const items = props.items ?? EMPTY_LIBRARY;
   const [kind, setKind] = useState('');
   const [query, setQuery] = useState('');
-  const [preview, setPreview] = useState<(RetrievedPayload & { id: string; name: string }) | null>(
-    null,
-  );
+  const [preview, setPreview] = useState<
+    (RetrievedPayload & { id: string; name: string; row: LibraryRow }) | null
+  >(null);
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
   const visible = useMemo(() => filterLibrary(items, kind, query), [items, kind, query]);
   const onKindChange = props.onKindChange;
@@ -182,8 +204,8 @@ export function LibraryPane(props: {
   return (
     <section data-view="library" className={styles.page}>
       <header className={styles.toolbar}>
-        <Filter size={16} aria-hidden />
-        <div data-library-kind-filter="true">
+        <div className={styles.kindFilter} data-library-kind-filter="true">
+          <Filter size={15} aria-hidden />
           <Select
             value={kind === '' ? 'all' : kind}
             style={{ minWidth: 160 }}
@@ -204,54 +226,94 @@ export function LibraryPane(props: {
             prefix={<Search size={14} />}
             data-library-search="true"
             value={query}
+            placeholder="搜索文件名称"
+            aria-label="搜索资料库"
             onChange={(event) => {
               setQuery(event.currentTarget.value);
             }}
           />
         </div>
+        <span className={styles.resultCount}>{visible.length} 项</span>
       </header>
       <div
-        className={styles.table}
-        data-library-name="true"
-        data-library-kind="true"
-        data-library-time="true"
-        data-library-size="true"
+        className={styles.content}
+        data-library-content="true"
+        data-preview-open={String(preview !== null)}
       >
-        {/*
-         * **页码不由本组件持有。** 这里曾经夹过一句 `Math.min(page, 总页数)`，
-         * 防的是"翻到第七页再筛窄，于是停在一页空的上"。变异检验证明它**杀不死**：
-         * 把那句夹紧整个删掉，五条用例一条都不红——表格本身在数据变短时就会把越界的
-         * 页码收回来。一句永远不会红的防御比没有更糟，它让人以为那件事是这里在守。
-         * 守它的用例留着（那是真实的用户行为），实现退回不受控的那一档。
-         */}
-        {/*
-         * **按目录折起来。** 此前一行一个文件、名字是整条路径
-         * （`kanban/node_modules/xmlchars/xmlns/1.0/ed3.js`）——一次 `npm install`
-         * 之后整页翻不到头，用户自己产出的那几份埋在几千行依赖里。
-         *
-         * 折树是纯派生（`library-tree.ts`），展开了哪几个由表格自己记：目录节点的
-         * `id` 带 `dir:` 前缀，与文件 id 不会撞——撞了的话点开一个目录会连带展开
-         * 另一行。
-         *
-         * **分页数的是顶层节点**：一个目录连同底下几千个文件只占一行，这正是要的。
-         */}
-        <Table<LibraryTreeNode>
-          size="small"
-          pagination={{ pageSize: LIBRARY_PAGE_SIZE, showSizeChanger: false }}
-          rowKey="id"
-          columns={columnsWith(props.onReveal) as TableColumnsType<LibraryTreeNode>}
-          dataSource={[...foldLibraryTree(visible)]}
-          onRow={(item) =>
-            // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
-            isDirectoryNode(item)
-              ? {}
-              : libraryRowProps(item, () => {
-                  void openLibraryRow(item, props, setPreview, setExplained);
-                })
-          }
-        />
+        <div
+          className={styles.table}
+          data-library-name="true"
+          data-library-kind="true"
+          data-library-time="true"
+          data-library-size="true"
+        >
+          {/*
+           * **页码不由本组件持有。** 这里曾经夹过一句 `Math.min(page, 总页数)`，
+           * 防的是"翻到第七页再筛窄，于是停在一页空的上"。变异检验证明它**杀不死**：
+           * 把那句夹紧整个删掉，五条用例一条都不红——表格本身在数据变短时就会把越界的
+           * 页码收回来。一句永远不会红的防御比没有更糟，它让人以为那件事是这里在守。
+           * 守它的用例留着（那是真实的用户行为），实现退回不受控的那一档。
+           */}
+          {/*
+           * **按目录折起来。** 此前一行一个文件、名字是整条路径
+           * （`kanban/node_modules/xmlchars/xmlns/1.0/ed3.js`）——一次 `npm install`
+           * 之后整页翻不到头，用户自己产出的那几份埋在几千行依赖里。
+           *
+           * 折树是纯派生（`library-tree.ts`），展开了哪几个由表格自己记：目录节点的
+           * `id` 带 `dir:` 前缀，与文件 id 不会撞——撞了的话点开一个目录会连带展开
+           * 另一行。
+           *
+           * **分页数的是顶层节点**：一个目录连同底下几千个文件只占一行，这正是要的。
+           */}
+          <Table<LibraryTreeNode>
+            size="small"
+            locale={{
+              emptyText: (
+                <div className={styles.tableEmpty}>
+                  <FileSearch size={24} aria-hidden />
+                  <strong>
+                    {items.length === 0 ? '资料库中还没有文件' : '没有符合条件的文件'}
+                  </strong>
+                  <span>
+                    {items.length === 0
+                      ? '任务生成或保存的文件会集中显示在这里。'
+                      : '请调整类型或搜索条件。'}
+                  </span>
+                </div>
+              ),
+            }}
+            pagination={{ pageSize: LIBRARY_PAGE_SIZE, showSizeChanger: false }}
+            rowKey="id"
+            rowClassName={(item) =>
+              !isDirectoryNode(item) && item.id === preview?.id ? (styles.selectedRow ?? '') : ''
+            }
+            scroll={{ x: 626 }}
+            columns={columnsWith(props.onReveal) as TableColumnsType<LibraryTreeNode>}
+            dataSource={[...foldLibraryTree(visible)]}
+            onRow={(item) =>
+              // 目录行没有内容可预览：点它只该展开，不该弹一个空预览。
+              isDirectoryNode(item)
+                ? {}
+                : libraryRowProps(item, () => {
+                    void openLibraryRow(
+                      item,
+                      props,
+                      (value) => setPreview(value === null ? null : { ...value, row: item }),
+                      setExplained,
+                    );
+                  })
+            }
+          />
+        </div>
+        {preview === null ? null : (
+          <PreviewOverlay
+            item={preview}
+            metadata={preview.row}
+            onClose={() => setPreview(null)}
+            {...(props.onReveal === undefined ? {} : { onReveal: props.onReveal })}
+          />
+        )}
       </div>
-      {preview === null ? null : <PreviewOverlay item={preview} onClose={() => setPreview(null)} />}
       {explained === null ? null : (
         <ExplainOverlay
           explained={explained}
@@ -367,27 +429,56 @@ export function ExplainOverlay(props: { explained: ArtifactExplanation; onClose:
 
 export function PreviewOverlay(props: {
   item: RetrievedPayload & { id: string; name: string };
+  metadata?: LibraryRow | undefined;
+  onReveal?: ((id: string) => Promise<void>) | undefined;
   onClose: () => void;
 }) {
   const mode = previewModeOf(props.item.mediaType);
   return (
-    <Modal
-      open
-      centered
-      footer={null}
-      width={880}
-      closeIcon={
-        <span data-close-preview="true">
-          <X size={16} />
-        </span>
-      }
-      title={props.item.name}
-      onCancel={props.onClose}
+    <aside
+      className={styles.previewPane}
+      data-preview-overlay="true"
+      data-preview-mode={mode}
+      data-preview-id={props.item.id}
     >
-      <div data-preview-overlay="true" data-preview-mode={mode} data-preview-id={props.item.id}>
+      <header className={styles.previewHead}>
+        <div>
+          <strong>{props.item.name}</strong>
+          <span className={styles.previewMeta}>
+            <span>可用</span>
+            {props.metadata === undefined ? null : (
+              <>
+                <span>{KIND_LABELS[props.metadata.kind] ?? props.metadata.kind}</span>
+                <span>{humanBytes(String(props.metadata.bytes))}</span>
+                <span>{formatLibraryTime(props.metadata.createdAt)}</span>
+              </>
+            )}
+          </span>
+        </div>
+        <div className={styles.previewActions}>
+          {props.onReveal === undefined ? null : (
+            <Button
+              type="text"
+              size="small"
+              aria-label="打开文件位置"
+              title="在文件管理器中打开"
+              icon={<ExternalLink size={15} />}
+              onClick={() => void props.onReveal?.(props.item.id)}
+            />
+          )}
+          <Button
+            type="text"
+            aria-label="关闭预览"
+            data-close-preview="true"
+            icon={<X size={16} />}
+            onClick={props.onClose}
+          />
+        </div>
+      </header>
+      <div className={styles.previewBody}>
         <PreviewBody item={props.item} mode={mode} />
       </div>
-    </Modal>
+    </aside>
   );
 }
 
