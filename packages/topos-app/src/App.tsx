@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { AppShell } from './AppShell.js';
 import { useTeamPicker } from './use-team-picker.js';
 import { useSummon } from './use-summon.js';
+import { useSessionQueue } from './use-session-queue.js';
 import { useDormantSkills } from './use-dormant-skills.js';
 import { titledSessions } from './session-title.js';
 import { useHostActions } from './use-host-actions.js';
@@ -231,6 +232,8 @@ export function App(props: AppProps) {
     sessionId: state.currentSessionId,
     onError: reportTo(dispatchLive),
   });
+  // 当前会话排着的那些话。没连上后台服务、或还没有当前会话时是 `undefined`（那一档不摆）。
+  const queue = useSessionQueue(bridge, state.currentSessionId, live.queues);
   /*
    * **运行期那三处的头像表，从召唤目录派生**（转录里的子代理行、团队成员行、
    * 活动面板的行——它们手里只有一个专家名）。
@@ -420,6 +423,7 @@ export function App(props: AppProps) {
           board={live.board}
           teamPicker={teamPicker}
           summon={summon}
+          queue={queue}
           dormantSkills={dormantSkills}
           {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
           lastError={live.lastError}

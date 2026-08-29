@@ -95,6 +95,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'AppLibrary.tsx': 1,
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'SubmitError.tsx': 1,
+  /** 排队中那些话的正文：用户自己写的一整句，改之前多半要先抄出来。 */
+  'ComposerQueue.tsx': 1,
   /** 失败归因三段：发生了什么、谁掐的、下一步——逐个补在三个元素上，见文件内注释。 */
   'AdviceBlock.tsx': 3,
   /** 内核插件卡整卡：来源目录与内容摘要，批准前要照着这个路径去读代码。 */

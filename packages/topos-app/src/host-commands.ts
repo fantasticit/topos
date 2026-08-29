@@ -736,3 +736,43 @@ function installedNamesOf(reply: unknown): readonly string[] {
   }
   return installed.filter((one): one is string => typeof one === 'string');
 }
+
+/**
+ * 队列那四条。**改序传全量身份**，与宿主同一种表达——出队随时可能发生，
+ * 任何基于下标的说法在送达时都可能指错人。
+ *
+ * 三条变更的回执宿主会说明失败是哪一种（`already-dispatched` / `not-found` /
+ * `preapproved`），这一层先不解释它：队列快照随后会广播过来，屏幕上以那一份为准。
+ */
+export async function reorderQueue(
+  bridge: HostBridge,
+  sessionId: string,
+  ids: readonly string[],
+): Promise<void> {
+  await bridge.call('session.queue.reorder', { sessionId, ids });
+}
+
+export async function removeQueued(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+): Promise<void> {
+  await bridge.call('session.queue.remove', { sessionId, id });
+}
+
+export async function updateQueued(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+  text: string,
+): Promise<void> {
+  await bridge.call('session.queue.update', { sessionId, id, text });
+}
+
+export async function promoteQueued(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+): Promise<void> {
+  await bridge.call('session.queue.promote', { sessionId, id });
+}

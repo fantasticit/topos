@@ -1,0 +1,105 @@
+/*
+ * 排队条。颜色一律走 `tokens.css` 的分量变量，亮暗两档由那份文件统一覆盖——
+ * 这里一个颜色字面量都不写（`rules/frontend-theming.md` §5.1）。
+ */
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.toggle {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: hsl(var(--subtle));
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: hsl(var(--muted));
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* 展开后行数不限，条本身不许把输入框顶出屏幕。 */
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.row:hover {
+  background: hsl(var(--muted));
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: hsl(var(--foreground));
+  font-size: 0.8125rem;
+}
+
+.editor {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 6px;
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.action {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: hsl(var(--subtle));
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.action:hover:not(:disabled) {
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.action:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
