@@ -190,8 +190,8 @@ async function openServerTest(
     workspaceId: await resolveWorkspaceId(runtime, deps.env),
     createIfMissing: true,
   });
-  const server = assertServer(await readMcpConfig(runtime.docs), id);
   try {
+    const server = assertServer(await readMcpConfig(runtime.docs), id);
     const mcp = await openMcpRuntime(
       { version: 1, servers: [{ ...server, enabled: true }] },
       { workspaceRoot: workspace.scope.root, environment: deps.env },
