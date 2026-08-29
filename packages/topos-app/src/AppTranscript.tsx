@@ -126,13 +126,14 @@ export function TranscriptPane(props: {
    * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
    */
   const surface = surfaceRows(props.transcript.rows);
-  const durationByRowId = durationRowsOf(groupTurns(surface), props.historicalDurations ?? []);
+  const surfaceBlocks = groupTurns(surface);
+  const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
   const rows = windowRows(surface, TRANSCRIPT_WINDOW);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
   const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
   const artifactRowsByBlock = artifactRowsByBlockOf(
-    blocks,
+    surfaceBlocks,
     props.historicalRunIds ?? [],
     artifacts,
   );
