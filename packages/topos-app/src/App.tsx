@@ -312,7 +312,13 @@ export function App(props: AppProps) {
    * 文档被手工改坏时会抛错，而那时用户可能正在对话页——一个与他此刻做的事毫无关系的
    * 失败跳到脸上，是最糟的那种打扰。开场那一轮拉取因此也不含它。
    */
-  const automation = useAutomation(bridge, state.route, live.automation, dispatchLive);
+  const automation = useAutomation(
+    bridge,
+    state.route,
+    live.automation,
+    dispatchLive,
+    live.capabilities,
+  );
   const collaboration = useCollaboration(bridge, state.currentSessionId);
   const assets = live.connected
     ? assetsOf(live.skills, live.experts, workspaceId)

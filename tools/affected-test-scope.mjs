@@ -165,6 +165,72 @@ const TARGETED_TESTS_BY_FILE = new Map([
     'packages/topos-app/src/AutomationLifecycleNotice.tsx',
     ['test/automation-missed-runs.test.tsx', 'test/automation-editor.test.tsx'],
   ],
+  /*
+   * 编辑页的纯逻辑那一半（草稿形状、逐条校验、草稿 ↔ 载荷）。
+   *
+   * 变异检验实测（把 `intOf` 改成 `+ 1`，全包 305 份跑完）：`automation-draft` 红 8 条、
+   * `automation-editor` 红 4 条、`automation-edit-wire` 红 3 条，**其余 302 份全绿**。
+   * `automation-time-merge` 那一份对这个变异不红（它咬的是"落点来自插件包那个函数"，
+   * 与时分怎么解析无关），但它守的正是这个文件的 import 那一行——那一行改回自己算，
+   * 只有它会红，所以一并登记。
+   */
+  [
+    'packages/topos-app/src/automation-draft.ts',
+    [
+      'test/automation-draft.test.ts',
+      'test/automation-time-merge.test.ts',
+      'test/automation-editor.test.tsx',
+      'test/automation-edit-wire.test.tsx',
+    ],
+  ],
+  /*
+   * 编辑页的时间原语（日期控件那两个方向、绝对时刻 → 本地字段、间隔周期与相位锚点）。
+   *
+   * 变异检验实测，两轮：把 `localFieldsOf` 的取值 `+ 1` → 只有 `automation-draft` 红 2 条；
+   * 再把日期控件那一头、相位锚点、时区清单三处一起改坏 → `automation-date-input` 红 5、
+   * `automation-draft` 红 2、`automation-editor` 红 2、`automation-edit-wire` 红 1。
+   * 登记的是这四份的并集：**单挑任何一份都盖不住这个文件**。
+   */
+  [
+    'packages/topos-app/src/automation-time.ts',
+    [
+      'test/automation-draft.test.ts',
+      'test/automation-date-input.test.tsx',
+      'test/automation-editor.test.tsx',
+      'test/automation-edit-wire.test.tsx',
+    ],
+  ],
+  /*
+   * 这一屏与宿主之间那条线，外加能力块开关的判定。
+   *
+   * 变异检验实测，两轮：把能力开关判定改成恒"开着" → `automation-capability` 红 2 条
+   * （其中一条是从 `App` 打起的那一条，它守的是骨架把那张表递进来了）；把"只在这条
+   * 路由上取数"改成恒真、再把"已保存"那一格改成恒假 → `automation-edit-wire` 红 3、
+   * `automation-stale-load` 红 1、`automation-wire` 红 1。
+   */
+  [
+    'packages/topos-app/src/use-automation.ts',
+    [
+      'test/automation-capability.test.tsx',
+      'test/automation-wire.test.tsx',
+      'test/automation-stale-load.test.ts',
+      'test/automation-edit-wire.test.tsx',
+    ],
+  ],
+  /*
+   * 用例读别人 `src` 的那张别名表。**它不是配置的小事**：指错了 vite 会静默回落到
+   * `node_modules` 里的 `dist`，于是整个测试面建立在一份过期构建上（`topos-host`
+   * 那一侧记着现场：在 core 的 `src` 里改坏一处判定，消费方三百多条用例全绿）。
+   *
+   * 变异检验实测：把 `@topos/plugin-automation` 那一格指到一个不存在的文件，
+   * 16 份用例当场收集失败，而**唯一给出一条有意义断言的是
+   * `automation-plugin-entry`**（它判别名指向的文件真的在）。core 那几格由
+   * `core-from-src` 同形态守着，一并登记。
+   */
+  [
+    'packages/topos-app/vitest.alias.ts',
+    ['test/automation-plugin-entry.test.ts', 'test/package/core-from-src.test.ts'],
+  ],
   ['packages/topos-app/src/automation-pane.module.css', ['test/automation-pane.test.tsx']],
   ['packages/topos-app/src/automation-editor.module.css', ['test/automation-editor.test.tsx']],
   ['packages/topos-app/src/mcp-center.module.css', ['test/mcp-settings.test.tsx']],

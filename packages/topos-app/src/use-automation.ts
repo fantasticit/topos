@@ -40,22 +40,37 @@ import { localTimeZone } from './automation-time.js';
 import {
   emptyAutomation,
   type AutomationEditing,
-  type AutomationPort,
+  type AutomationPort as AutomationHostPort,
   type AutomationSnapshot,
 } from './automation-view.js';
 import type { HostBridge } from './host-bridge.js';
-import type { LiveAction } from './live-state.js';
+import type { CapabilityRow, LiveAction } from './live-state.js';
 import type { MainRoute } from './nav.js';
 import type { SummonRef } from './summon-catalog.js';
 
 /**
- * 这一屏能对宿主做的事。**跟着这个 hook 走**，因此从这里也导出一份——调用方要接的
- * 是"这个 hook 回什么"，不必再去认识底下那个数据模块。
+ * 这一屏能对宿主做的事，**加上一格只有这一层说得出的处境**。
+ *
+ * 它比 `automation-view.ts` 那一份宽一格：那份说的是"这一屏画得出什么"，而这一块被
+ * 停用与否是**能力块表**上的事实，跟宿主的 `automation.*` 一个字都不相干。调用方要接的
+ * 是"这个 hook 回什么"，因此这个名字从这里导出，不必再去认识底下那个数据模块。
  */
-export type { AutomationPort } from './automation-view.js';
+export interface AutomationPort extends AutomationHostPort {
+  /**
+   * 「定时任务」这一块**被用户停用了**。
+   *
+   * 缺席不等于"开着"，而是**这一层还不敢下结论**：能力块那张表是空的时候（还没连上
+   * 宿主、或宿主老得不回 `capability.list`）说不出这一块是开是关，而"已停用"是一句
+   * 用户去插件页一看就能证伪的话。只有那张表里真有这一行、且它是关的，这一格才为真。
+   */
+  readonly capabilityDisabled?: boolean;
+}
 
 /** 这一块只在这条路由上取数。**名字写在这里，不写在调用点上。** */
 const AUTOMATION_ROUTE: MainRoute = 'automation';
+
+/** 能力块表里这一块的标识。与 `host-capabilities.ts` 那一格、`LABELS` 那一行同一个键。 */
+const AUTOMATION_CAPABILITY = 'automation';
 
 /**
  * 新建 / 编辑 / 保存 / 删除四条线各自要调的那一个。**可替换**——用例注入替身，
@@ -292,6 +307,14 @@ export function useAutomation(
   route: MainRoute,
   snapshot: AutomationSnapshot,
   dispatch: (action: LiveAction) => void,
+  /**
+   * 能力块这一轮的处境。这一块关着时那一页要说得出为什么（见 {@link disabledOf}）。
+   *
+   * **必填，刻意不给缺省。** 给一个 `[]` 缺省的话，调用点漏传不会有任何编译错误，
+   * 而漏传的现象恰好是"永远不下结论"——屏幕上什么都不会变，用例也不会红。
+   * 本仓吃过这个亏（`orphanJobsOf` 有实现、有用例、有导出，全仓零调用者）。
+   */
+  capabilities: readonly CapabilityRow[],
   /** 取数那一层。**可替换**——用例注入替身，缺省是真的那两条 RPC。 */
   load: LoadAutomation = loadAutomation,
   /** 写那一半。同样可替换，缺省是真的那四条。 */
@@ -339,7 +362,36 @@ export function useAutomation(
   const editing = useAutomationEditing(bridge, ops, onRefresh);
 
   // **没连上宿主就不摆刷新钮**：点下去必然什么都不会发生。
-  return { ...snapshot, ...(bridge === undefined ? {} : { onRefresh }), ...editing };
+  return {
+    ...snapshot,
+    ...(bridge === undefined ? {} : { onRefresh }),
+    ...editing,
+    ...(disabledOf(capabilities) ? { capabilityDisabled: true } : {}),
+  };
+}
+
+/**
+ * 这一块是不是**被用户关掉了**。照 `use-mcp.ts` 的形态读那张表，但多问一句"表上有没有
+ * 这一行"。
+ *
+ * ```ts
+ * capabilities.some((capability) => capability.id === 'automation' && capability.enabled)
+ * ```
+ *
+ * 这一行本身够判"开着"，**不够判"关着"**：空表有两种来路（还没连上宿主、宿主老得不回
+ * `capability.list`），两种都不是"用户关掉了它"。把它们一并读成停用，界面会在开场那一帧
+ * 对一个什么都没做的用户宣布他停用了这一块——而他去插件页一看，那一格明明开着。
+ *
+ * MCP 那一侧不必分这两档：它关着时整块管理端口缺席，而"缺席"本来就同时覆盖"没连上"。
+ * 这一页不一样——它关着时**照样列得出已建的任务**（`host-capabilities.ts` 那一格明写
+ * 这一条），因此屏幕上要多出的是一句话，而一句话必须是真的。
+ */
+function disabledOf(capabilities: readonly CapabilityRow[]): boolean {
+  const enabled = capabilities.some(
+    (capability) => capability.id === AUTOMATION_CAPABILITY && capability.enabled,
+  );
+  const listed = capabilities.some((capability) => capability.id === AUTOMATION_CAPABILITY);
+  return listed && !enabled;
 }
 
 /**

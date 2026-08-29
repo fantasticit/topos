@@ -26,6 +26,8 @@
  * `scheduler.state` 认不出时给 `unknown` 而不是 `running`：宿主日后多一档，
  * 猜成"在跑"就是界面替宿主编了一句它没说过的话，而那句话恰好是本轮最不能编的那句。
  */
+import type { CalendarCadence, Weekday } from '@topos/plugin-automation';
+
 import type { AutomationTaskFields, AutomationTriggerFields } from './automation-draft.js';
 import type { SummonRef } from './summon-catalog.js';
 import type { HostBridge } from './host-bridge.js';
@@ -355,14 +357,35 @@ function asTriggerFields(value: unknown): AutomationTriggerFields | undefined {
     return undefined;
   }
   const at = recordOf(raw.at);
-  return typeof at.hour === 'number' && typeof at.minute === 'number'
-    ? {
-        kind: 'calendar',
-        cadence: asCadence(recordOf(raw.cadence)),
-        at: { hour: at.hour, minute: at.minute },
-      }
+  const cadence = asCadenceFields(recordOf(raw.cadence));
+  return cadence !== undefined && typeof at.hour === 'number' && typeof at.minute === 'number'
+    ? { kind: 'calendar', cadence, at: { hour: at.hour, minute: at.minute } }
     : undefined;
 }
+
+/**
+ * 节律那一格的**严格**版本，只给要写回文档的那条路用。
+ *
+ * 与列表那一层的 `asCadence` 是两个函数，而且必须是两个：那一层认不出就退回一个能画到
+ * 屏幕上的值（猜错了用户看得见），**这一层认不出就一个字都不交**。一周里的那一天在
+ * 任务文档上是 0…6 的闭集（`Weekday`），一份手工改坏的文档里写着 `9` 时，退回 0 等于
+ * 把"周日"这个用户从没选过的答案静默写回他的文件。
+ */
+function asCadenceFields(cadence: Record<string, unknown>): CalendarCadence | undefined {
+  if (cadence.unit === 'weekly') {
+    const weekday = WEEKDAYS.find((one) => one === cadence.weekday);
+    return weekday === undefined ? undefined : { unit: 'weekly', weekday };
+  }
+  if (cadence.unit === 'monthly') {
+    const day = cadence.dayOfMonth;
+    return typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 31
+      ? { unit: 'monthly', dayOfMonth: day }
+      : undefined;
+  }
+  return cadence.unit === 'daily' ? { unit: 'daily' } : undefined;
+}
+
+const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 
 function asEffectiveRange(value: unknown): AutomationTaskFields['effectiveRange'] {
   const raw = recordOf(value);
