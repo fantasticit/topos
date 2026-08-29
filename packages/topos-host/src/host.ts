@@ -364,17 +364,15 @@ export class ToposHost {
         pending: this.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
       });
       /*
-       * **队列也补一条**，理由与上面那条 `pending` 一字不差：刚连上来的客户端手里
-       * 没有任何队列，而队列的变更是广播出去的——它没赶上的那些，只有这里补得回来。
+       * **队列也补一条**，理由与上面那条 `pending` 一字不差：刚连上来的客户端手里没有
+       * 任何队列，而队列的变更是广播出去的——它没赶上的那些，只有这里补得回来。
+       * 队列为空时发的是**空表**而不是不发（同 `types.ts` 那一档）。
        *
-       * 队列为空时发的是**空表**而不是不发：客户端据「空表 / 缺席」的区别决定要不要
-       * 把本地那份清干净（同 `types.ts` 那一档）。
+       * 借 `emitQueue` 而不是就地拼一遍：此刻这个监听器已经在 `attached` 里，它收得到；
+       * 其余订着这条会话的人会**多收一份全量快照**，而全量快照是幂等的——重复发一次
+       * 不会错，换来的是这一份的构造只有一个落点。
        */
-      deliverEnvelope(listener, {
-        type: 'queue',
-        sessionId,
-        items: this.sessions.queueOf(sessionId).map(({ id, text, at }) => ({ id, text, at })),
-      });
+      this.emitQueue(sessionId);
     }
   }
 
