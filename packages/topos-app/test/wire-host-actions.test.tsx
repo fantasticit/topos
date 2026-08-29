@@ -120,6 +120,23 @@ describe('几组能力接到了宿主上', () => {
     );
   });
 
+  it('归档当前任务后回到起始页，但不主动创建任务', async () => {
+    const user = userEvent.setup();
+    const host = stub(createFakeHost(), {
+      'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
+    });
+    render(<App bridge={host} />);
+    await waitUntil(() => document.querySelector('[data-session="s1"]') !== null);
+    await user.click(document.querySelector('[data-session="s1"]')!);
+    await waitUntil(() => document.querySelector('[data-main="transcript"]') !== null);
+
+    await user.click(document.querySelector('[data-archive-session="s1"]')!);
+    await waitUntil(() => document.querySelector('[data-main="launchpad"]') !== null);
+
+    expect(host.calls.some((one) => one.method === 'session.create')).toBe(false);
+    expect(document.querySelector('[data-main]')?.getAttribute('data-session-id')).toBe('');
+  });
+
   it('点一份技能会问一句 skill.read', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {

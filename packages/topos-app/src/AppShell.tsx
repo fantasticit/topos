@@ -197,7 +197,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
             onNew={props.onNew}
             onSelectWorkspace={props.onSelectWorkspace}
             onCreateWorkspace={props.onCreateWorkspace}
-            {...sidebarHandlers(props.actions)}
+            {...sidebarHandlers(props.actions, (sessions) => {
+              dispatch({ type: 'sessions', sessions });
+            })}
           />
         </Layout.Sider>
         <Layout>
