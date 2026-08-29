@@ -10,8 +10,8 @@ import {
   type McpServerConfig,
   type McpStdioServerConfig,
 } from './types.js';
+import { isMcpServerId } from './server-id.js';
 
-const SERVER_ID = /^[a-z0-9](?:[a-z0-9_-]{0,30}[a-z0-9])?$/;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export class McpConfigError extends Error {
@@ -58,7 +58,7 @@ function serverOf(raw: unknown, index: number): McpServerConfig {
 
 function commonOf(value: Record<string, unknown>, label: string): McpServerCommon {
   const id = stringOf(value.id, `${label} id`);
-  if (!SERVER_ID.test(id)) {
+  if (!isMcpServerId(id)) {
     throw new McpConfigError(`${label} id 必须是 1 至 32 位小写 slug。`);
   }
   const enabled = booleanOf(value.enabled, `${label} enabled`);

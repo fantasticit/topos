@@ -10,6 +10,7 @@ import {
   removeMcpServer,
   setMcpServerApproval,
   setMcpServerEnabled,
+  stableJson,
   updateMcpConfig,
   upsertMcpServer,
   type McpConfigDoc,
@@ -54,6 +55,9 @@ export async function mcpCommand(command: McpArgs, deps: McpCommandDeps): Promis
     }
     if (command.action === 'test') {
       return await testServer(runtime, command.id, deps);
+    }
+    if (command.action === 'enable') {
+      return await activateServer(runtime, command.id, deps);
     }
     if (!('id' in command)) {
       throw new Error('MCP 命令未接线。');
@@ -121,8 +125,8 @@ async function updateSimple(
     if (command.action === 'remove') {
       return removeMcpServer(config, command.id);
     }
-    if (command.action === 'enable' || command.action === 'disable') {
-      return setMcpServerEnabled(config, command.id, command.action === 'enable');
+    if (command.action === 'disable') {
+      return setMcpServerEnabled(config, command.id, false);
     }
     const approval = command.action === 'trust' ? 'trusted' : 'ask';
     return setMcpServerApproval(config, command.id, approval);
@@ -134,23 +138,68 @@ async function testServer(
   id: string,
   deps: McpCommandDeps,
 ): Promise<number> {
+  const opened = await openServerTest(runtime, id, deps);
+  try {
+    deps.io.out(
+      JSON.stringify({ servers: opened.mcp.servers, diagnostics: opened.mcp.diagnostics }, null, 2),
+    );
+    return opened.mcp.servers.length === 1 ? EXIT_CODES.OK : EXIT_CODES.ERROR;
+  } finally {
+    await opened.mcp.close();
+    opened.workspace.dispose();
+  }
+}
+
+async function activateServer(
+  runtime: ReturnType<typeof openProcess>,
+  id: string,
+  deps: McpCommandDeps,
+): Promise<number> {
+  const opened = await openServerTest(runtime, id, deps);
+  try {
+    deps.io.out(
+      JSON.stringify({ servers: opened.mcp.servers, diagnostics: opened.mcp.diagnostics }, null, 2),
+    );
+    if (opened.mcp.servers.length !== 1) {
+      return EXIT_CODES.ERROR;
+    }
+    await updateMcpConfig(runtime.docs, (current) => {
+      const latest = assertServer(current, id);
+      if (stableJson(latest) !== stableJson(opened.server)) {
+        throw new Error(
+          '连接测试期间服务配置已发生变化。为避免启用未经验证的配置，本次启用已取消；请重新测试。',
+        );
+      }
+      return setMcpServerEnabled(current, id, true);
+    });
+    return EXIT_CODES.OK;
+  } finally {
+    await opened.mcp.close();
+    opened.workspace.dispose();
+  }
+}
+
+async function openServerTest(
+  runtime: ReturnType<typeof openProcess>,
+  id: string,
+  deps: McpCommandDeps,
+) {
   const settings = await resolveSettings(runtime, deps.env, { homedir: deps.homedir });
   const workspace = await openWorkspace(runtime, {
     userId: settings.userId,
     workspaceId: await resolveWorkspaceId(runtime, deps.env),
     createIfMissing: true,
   });
-  const server = assertServer(await readMcpConfig(runtime.docs), id);
-  const mcp = await openMcpRuntime(
-    { version: 1, servers: [{ ...server, enabled: true }] },
-    { workspaceRoot: workspace.scope.root, environment: deps.env },
-  );
   try {
-    deps.io.out(JSON.stringify({ servers: mcp.servers, diagnostics: mcp.diagnostics }, null, 2));
-    return mcp.servers.length === 1 ? EXIT_CODES.OK : EXIT_CODES.ERROR;
-  } finally {
-    await mcp.close();
+    const server = assertServer(await readMcpConfig(runtime.docs), id);
+    const mcp = await openMcpRuntime(
+      { version: 1, servers: [{ ...server, enabled: true }] },
+      { workspaceRoot: workspace.scope.root, environment: deps.env },
+    );
+    return { mcp, server, workspace };
+  } catch (error) {
     workspace.dispose();
+    throw error;
   }
 }
 

@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  secretDraftsOf,
-  secretPatchesOfDrafts,
-  validateSecretDrafts,
-} from '@/mcp-secret-editor.js';
+import { secretDraftsOf, secretPatchesOfDrafts } from '@/mcp-secret-editor.js';
 
-describe('MCP 秘密字段编辑', () => {
+describe('MCP 凭据字段编辑', () => {
   it('把保留、删除、环境变量替换和受限存储替换转换为三态补丁', () => {
     const drafts = secretDraftsOf({
       KEEP: { configured: true, source: 'stored' },
@@ -48,8 +44,8 @@ describe('MCP 秘密字段编辑', () => {
   });
 
   it('拒绝空名称、重复名称和无效环境变量名', () => {
-    expect(
-      validateSecretDrafts([
+    expect(() =>
+      secretPatchesOfDrafts([
         {
           id: 'new:0',
           name: '',
@@ -59,9 +55,9 @@ describe('MCP 秘密字段编辑', () => {
           existing: false,
         },
       ]),
-    ).toBe('请输入秘密字段名称。');
-    expect(
-      validateSecretDrafts([
+    ).toThrow();
+    expect(() =>
+      secretPatchesOfDrafts([
         {
           id: 'new:0',
           name: 'TOKEN',
@@ -79,6 +75,6 @@ describe('MCP 秘密字段编辑', () => {
           existing: false,
         },
       ]),
-    ).toBe('秘密字段名称「TOKEN」重复。');
+    ).toThrow();
   });
 });

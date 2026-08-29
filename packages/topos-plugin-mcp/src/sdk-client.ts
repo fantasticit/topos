@@ -1,5 +1,7 @@
 import {
   Client,
+  SdkErrorCode,
+  SdkHttpError,
   SUPPORTED_PROTOCOL_VERSIONS,
   StreamableHTTPClientTransport,
   type CallToolResult,
@@ -35,12 +37,27 @@ export type McpClientFactory = (
 export const MAX_MCP_TRANSPORT_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 export const createSdkMcpClient: McpClientFactory = async (server, options) => {
+  try {
+    return await connectSdkMcpClient(server, options, 'auto');
+  } catch (error) {
+    if (server.transport !== 'streamable-http' || !isLegacyProbeServerError(error)) {
+      throw error;
+    }
+    return connectSdkMcpClient(server, options, 'legacy');
+  }
+};
+
+async function connectSdkMcpClient(
+  server: McpServerConfig,
+  options: McpClientFactoryOptions,
+  negotiationMode: 'auto' | 'legacy',
+): Promise<McpClientSession> {
   const client = new Client(
     { name: 'topos', version: '0.0.1' },
     {
       capabilities: { elicitation: { form: {}, url: {} } },
       supportedProtocolVersions: ['2026-07-28', ...SUPPORTED_PROTOCOL_VERSIONS],
-      versionNegotiation: { mode: 'auto' },
+      versionNegotiation: { mode: negotiationMode },
       inputRequired: { autoFulfill: true, maxRounds: 10 },
     },
   );
@@ -71,7 +88,15 @@ export const createSdkMcpClient: McpClientFactory = async (server, options) => {
       ),
     close: () => client.close(),
   };
-};
+}
+
+function isLegacyProbeServerError(error: unknown): boolean {
+  return (
+    SdkHttpError.isInstance(error) &&
+    error.code === SdkErrorCode.EraNegotiationFailed &&
+    error.status >= 500
+  );
+}
 
 function transportOf(server: McpServerConfig, options: McpClientFactoryOptions): Transport {
   if (server.transport === 'stdio') {

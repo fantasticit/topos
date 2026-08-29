@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import { mcpConfigOf } from './config.js';
+import { mcpServerIdOfName } from './server-id.js';
 import {
   MCP_CONFIG_KEY,
   type McpConfigDoc,
@@ -100,7 +101,7 @@ function importHttp(name: string, value: Record<string, unknown>): McpServerConf
 
 function commonOf(name: string) {
   return {
-    id: idOf(name),
+    id: mcpServerIdOfName(name),
     name,
     enabled: false,
     toolApproval: 'ask' as const,
@@ -158,21 +159,10 @@ function duplicateErrors(imported: readonly McpServerConfig[]): readonly McpImpo
   return [...duplicates].map((id) => ({ id, message: '多个导入项归一为同一个服务器 id。' }));
 }
 
-function idOf(name: string): string {
-  const normalized = name
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  if (normalized === '') {
-    throw new Error('服务器名称无法生成稳定 id。');
-  }
-  return normalized.slice(0, 32).replace(/[-_]+$/g, '');
-}
-
 /** 错误路径本身不再做会抛出的归一化；原始键就是用户定位导入项所需的信息。 */
 function errorIdOf(name: string): string {
   try {
-    return idOf(name);
+    return mcpServerIdOfName(name);
   } catch {
     return name === '' ? '$item' : name;
   }

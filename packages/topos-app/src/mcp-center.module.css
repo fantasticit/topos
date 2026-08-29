@@ -1,13 +1,24 @@
 .center,
-.list,
 .form {
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 
+.center {
+  min-width: 0;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
 .toolbar,
-.cardHead {
+.cardHead,
+.pageHeader,
+.sectionHead {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
@@ -15,12 +26,45 @@
   gap: 16px;
 }
 
+.toolbar {
+  margin-bottom: 18px;
+}
+
+.toolbar h2,
+.pageHeader h2,
+.detailPanel h3,
+.formSection h3,
+.toolCard h3,
+.reviewHead h3 {
+  margin: 0;
+}
+
+.toolbar h2,
+.pageHeader h2 {
+  font-size: var(--fs-xl);
+}
+
 .toolbar p,
+.pageHeader p,
+.sectionHead p,
+.toolCard p,
+.reviewHead p,
 .endpoint,
 .meta {
   margin: 0;
   color: hsl(var(--foreground) / 0.62);
   line-height: 1.6;
+}
+
+.pageHeader > div > :global(.ant-btn) {
+  margin: 0 0 12px -12px;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 960px;
 }
 
 .card {
@@ -31,6 +75,41 @@
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
   background: hsl(var(--card));
+}
+
+.facts,
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.facts span {
+  padding-right: 8px;
+  border-right: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground) / 0.66);
+  font-size: var(--fs-xs);
+}
+
+.facts span:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.cardActions {
+  margin-top: auto;
+}
+
+.moreMenu {
+  display: flex;
+  min-width: 148px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.moreMenu :global(.ant-btn) {
+  justify-content: flex-start;
 }
 
 .cardHead h3,
@@ -59,6 +138,109 @@
   border-radius: 12px;
   color: hsl(var(--foreground) / 0.62);
   text-align: center;
+}
+
+.form {
+  max-width: 840px;
+}
+
+.formSection,
+.detailPanel,
+.toolCard {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 0 20px;
+}
+
+.advanced {
+  padding: 14px 18px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.advanced summary {
+  cursor: pointer;
+  font-weight: 560;
+}
+
+.advancedFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.form label small {
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+.toolGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.toolCard pre {
+  max-height: 320px;
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.toolCard summary {
+  cursor: pointer;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.reviewHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.reviewList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reviewList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--muted));
+}
+
+.reviewList span {
+  color: hsl(var(--foreground) / 0.58);
+  font-size: var(--fs-xs);
 }
 
 .form label {
@@ -137,12 +319,19 @@
 @media (max-width: 760px) {
   .toolbar,
   .cardHead,
+  .pageHeader,
+  .sectionHead,
   .secretEditorHead {
     flex-direction: column;
   }
 
   .secretRow,
-  .secretReplacement {
+  .secretReplacement,
+  .advancedFields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list {
     grid-template-columns: minmax(0, 1fr);
   }
 }

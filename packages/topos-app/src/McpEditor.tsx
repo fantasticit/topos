@@ -1,4 +1,5 @@
-import { Alert, Checkbox, Input, Modal, Select } from 'antd';
+import { Alert, Button, Checkbox, Input, Select, Space } from 'antd';
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { McpServerRow } from './mcp-commands.js';
@@ -30,6 +31,8 @@ export interface McpEditorState {
   readonly secrets: readonly McpSecretDraft[];
   readonly bearer: string;
   readonly clearBearer: boolean;
+  readonly connectTimeoutMs: string;
+  readonly callTimeoutMs: string;
 }
 
 export function McpEditor(props: {
@@ -62,51 +65,88 @@ export function McpEditor(props: {
       await props.onSave(draftOf(state));
     } catch (cause) {
       setError(messageOf(cause));
+    } finally {
       setSaving(false);
     }
   };
   return (
-    <Modal
-      open
-      width={720}
-      title={state.existing === undefined ? '添加 MCP 服务器' : '编辑 MCP 服务器'}
-      confirmLoading={saving}
-      closable={!saving}
-      mask={{ closable: !saving }}
-      cancelButtonProps={{ disabled: saving }}
-      okButtonProps={{ disabled: saving }}
-      okText="保存"
-      onCancel={() => {
-        if (!saving) {
-          props.onClose();
-        }
-      }}
-      onOk={() => void save()}
-    >
+    <section className={styles.page} data-mcp-editor="true">
+      <header className={styles.pageHeader}>
+        <div>
+          <Button
+            type="text"
+            icon={<ArrowLeft size={16} />}
+            aria-label="返回 MCP 服务列表"
+            disabled={saving}
+            data-mcp-editor-back="true"
+            onClick={props.onClose}
+          >
+            返回
+          </Button>
+          <h2>{state.existing === undefined ? '添加 MCP 服务' : `编辑 ${state.name}`}</h2>
+          <p>保存后服务保持停用；连接测试通过后再启用。</p>
+        </div>
+      </header>
       <div className={styles.form}>
-        {error === '' ? null : <Alert type="error" showIcon title={error} />}
+        {error === '' ? null : (
+          <Alert
+            type="error"
+            showIcon
+            title="服务配置未保存"
+            description={`${error} 请核对标出的连接与凭据字段后重试。`}
+          />
+        )}
         {Object.keys(fieldErrors).length === 0 ? null : (
           <div ref={summaryRef} tabIndex={-1} data-mcp-editor-error-summary>
             <Alert
               type="error"
               showIcon
-              title="服务器配置尚未保存。"
+              title="服务配置未保存"
               description="请修正标出的字段后重新保存。"
             />
           </div>
         )}
-        <CommonFields state={state} errors={fieldErrors} update={update} />
-        {state.transport === 'stdio' ? (
-          <StdioFields state={state} errors={fieldErrors} update={update} />
-        ) : (
-          <HttpFields state={state} errors={fieldErrors} update={update} />
-        )}
+        <section className={styles.formSection}>
+          <h3>基本信息</h3>
+          <BasicFields state={state} errors={fieldErrors} update={update} />
+        </section>
+        <section className={styles.formSection}>
+          <h3>连接与凭据</h3>
+          <ConnectionPolicyFields state={state} errors={fieldErrors} update={update} />
+          {state.transport === 'stdio' ? (
+            <StdioFields state={state} errors={fieldErrors} update={update} />
+          ) : (
+            <HttpFields state={state} errors={fieldErrors} update={update} />
+          )}
+        </section>
+        <details className={styles.advanced}>
+          <summary>高级选项</summary>
+          <div className={styles.advancedFields}>
+            <AdvancedFields state={state} errors={fieldErrors} update={update} />
+          </div>
+        </details>
+        <footer className={styles.formActions}>
+          <Space wrap>
+            <Button disabled={saving} data-mcp-editor-cancel="true" onClick={props.onClose}>
+              取消
+            </Button>
+            <Button
+              type="primary"
+              loading={saving}
+              disabled={saving}
+              data-mcp-editor-save="true"
+              onClick={() => void save()}
+            >
+              保存配置
+            </Button>
+          </Space>
+        </footer>
       </div>
-    </Modal>
+    </section>
   );
 }
 
-function CommonFields(props: EditorFieldsProps) {
+function BasicFields(props: EditorFieldsProps) {
   return (
     <>
       <Field label="服务器 ID" name="id" error={props.errors.id}>
@@ -118,15 +158,28 @@ function CommonFields(props: EditorFieldsProps) {
           aria-describedby={props.errors.id === undefined ? undefined : 'mcp-error-id'}
           onChange={(event) => props.update({ id: event.target.value })}
         />
+        {props.state.existing === undefined ? (
+          <small>保存后不可修改；可使用小写字母、数字、连字符和下划线。</small>
+        ) : (
+          <small>稳定 ID 用于工具命名，保存后不可修改。</small>
+        )}
       </Field>
       <Field label="显示名" name="name" error={props.errors.name}>
         <Input
+          data-mcp-field="name"
           value={props.state.name}
           aria-invalid={props.errors.name === undefined ? undefined : true}
           aria-describedby={props.errors.name === undefined ? undefined : 'mcp-error-name'}
           onChange={(event) => props.update({ name: event.target.value })}
         />
       </Field>
+    </>
+  );
+}
+
+function ConnectionPolicyFields(props: EditorFieldsProps) {
+  return (
+    <>
       <Field label="传输方式">
         <Select
           value={props.state.transport}
@@ -152,8 +205,8 @@ function CommonFields(props: EditorFieldsProps) {
           type="warning"
           showIcon
           data-mcp-trust-warning
-          title="此服务器的工具调用将免于逐次审批。"
-          description="仅在服务器、传输配置及其运营方均可信时使用；启用服务器前仍会要求再次确认。"
+          title="工具调用无需逐次确认"
+          description="仅对经过组织审核的服务器使用此策略。启用服务时仍需再次确认。"
         />
       ) : null}
     </>
@@ -171,18 +224,20 @@ function StdioFields(props: EditorFieldsProps) {
           onChange={(event) => props.update({ command: event.target.value })}
         />
       </Field>
-      <Field label="参数（每行一项；留空即保留已有值）">
+      <Field label="启动参数">
         <Input.TextArea
           value={props.state.args}
+          placeholder="每行一个参数；编辑既有服务时留空表示保留"
           onChange={(event) => props.update({ args: event.target.value })}
         />
       </Field>
-      <Field label="自定义工作目录（绝对路径）" name="cwd" error={props.errors.cwd}>
+      <Field label="工作目录" name="cwd" error={props.errors.cwd}>
         <Input
           value={props.state.cwd}
           aria-invalid={props.errors.cwd === undefined ? undefined : true}
           aria-describedby={props.errors.cwd === undefined ? undefined : 'mcp-error-cwd'}
           onChange={(event) => props.update({ cwd: event.target.value })}
+          placeholder="可选；必须使用绝对路径"
         />
       </Field>
       <McpSecretEditor
@@ -197,13 +252,14 @@ function StdioFields(props: EditorFieldsProps) {
 function HttpFields(props: EditorFieldsProps) {
   return (
     <>
-      <Field label="URL（留空即保留已有值）" name="url" error={props.errors.url}>
+      <Field label="服务地址" name="url" error={props.errors.url}>
         <Input
           data-mcp-field="url"
           value={props.state.url}
           aria-invalid={props.errors.url === undefined ? undefined : true}
           aria-describedby={props.errors.url === undefined ? undefined : 'mcp-error-url'}
           onChange={(event) => props.update({ url: event.target.value })}
+          placeholder={props.state.existing === undefined ? 'https://host/mcp' : '留空表示保留'}
         />
       </Field>
       <Checkbox
@@ -212,26 +268,60 @@ function HttpFields(props: EditorFieldsProps) {
       >
         允许非本机明文 HTTP
       </Checkbox>
-      <Field label="Bearer（留空即保留已有值）">
+      <Field label="Bearer 令牌">
         <Input.Password
           data-mcp-field="bearer"
           autoComplete="new-password"
           disabled={props.state.clearBearer}
           value={props.state.bearer}
           onChange={(event) => props.update({ bearer: event.target.value })}
+          placeholder="留空表示保留；可填写 ${ENV_NAME}"
         />
       </Field>
       <Checkbox
         checked={props.state.clearBearer}
         onChange={(event) => props.update({ clearBearer: event.target.checked, bearer: '' })}
       >
-        删除已有 Bearer
+        保存时删除现有 Bearer 令牌
       </Checkbox>
       <McpSecretEditor
         drafts={props.state.secrets}
         error={props.errors.secrets}
         onChange={(secrets) => props.update({ secrets })}
       />
+    </>
+  );
+}
+
+function AdvancedFields(props: EditorFieldsProps) {
+  return (
+    <>
+      <Field label="连接超时（毫秒）" name="connectTimeoutMs" error={props.errors.connectTimeoutMs}>
+        <Input
+          inputMode="numeric"
+          data-mcp-field="connect-timeout"
+          value={props.state.connectTimeoutMs}
+          aria-invalid={props.errors.connectTimeoutMs === undefined ? undefined : true}
+          aria-describedby={
+            props.errors.connectTimeoutMs === undefined ? undefined : 'mcp-error-connectTimeoutMs'
+          }
+          placeholder="使用系统默认值"
+          onChange={(event) => props.update({ connectTimeoutMs: event.target.value })}
+        />
+      </Field>
+      <Field label="工具调用超时（毫秒）" name="callTimeoutMs" error={props.errors.callTimeoutMs}>
+        <Input
+          inputMode="numeric"
+          data-mcp-field="call-timeout"
+          value={props.state.callTimeoutMs}
+          aria-invalid={props.errors.callTimeoutMs === undefined ? undefined : true}
+          aria-describedby={
+            props.errors.callTimeoutMs === undefined ? undefined : 'mcp-error-callTimeoutMs'
+          }
+          placeholder="使用系统默认值"
+          onChange={(event) => props.update({ callTimeoutMs: event.target.value })}
+        />
+      </Field>
     </>
   );
 }
@@ -262,7 +352,12 @@ function Field(props: {
 }
 
 function draftOf(state: McpEditorState): Record<string, unknown> {
-  const common = { id: state.id.trim(), name: state.name.trim(), toolApproval: state.toolApproval };
+  const common = {
+    id: state.id.trim(),
+    name: state.name.trim(),
+    toolApproval: state.toolApproval,
+    ...timeoutDraftOf(state),
+  };
   if (state.transport === 'stdio') {
     const env = secretPatchesOfDrafts(state.secrets);
     const args = linesOf(state.args);
@@ -291,6 +386,15 @@ function draftOf(state: McpEditorState): Record<string, unknown> {
   };
 }
 
+function timeoutDraftOf(state: McpEditorState): Record<string, number> {
+  return {
+    ...(state.connectTimeoutMs.trim() === ''
+      ? {}
+      : { connectTimeoutMs: Number(state.connectTimeoutMs) }),
+    ...(state.callTimeoutMs.trim() === '' ? {} : { callTimeoutMs: Number(state.callTimeoutMs) }),
+  };
+}
+
 export function emptyMcpEditor(): McpEditorState {
   return {
     id: '',
@@ -305,6 +409,8 @@ export function emptyMcpEditor(): McpEditorState {
     secrets: [],
     bearer: '',
     clearBearer: false,
+    connectTimeoutMs: '',
+    callTimeoutMs: '',
   };
 }
 
@@ -316,6 +422,8 @@ export function mcpEditorOf(server: McpServerRow): McpEditorState {
     name: server.name,
     transport: server.transport,
     toolApproval: server.toolApproval,
+    connectTimeoutMs: server.connectTimeoutMs === undefined ? '' : String(server.connectTimeoutMs),
+    callTimeoutMs: server.callTimeoutMs === undefined ? '' : String(server.callTimeoutMs),
     ...(server.transport === 'stdio'
       ? {
           command: server.command,

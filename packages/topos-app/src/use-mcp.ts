@@ -3,12 +3,14 @@ import { useMemo } from 'react';
 import type { HostBridge } from './host-bridge.js';
 import type { CapabilityRow } from './live-state.js';
 import {
+  activateMcp,
   importMcp,
   loadMcp,
   removeMcp,
   setMcpEnabled,
   testMcp,
   upsertMcp,
+  type McpActivationResult,
   type McpListing,
   type McpTestResult,
 } from './mcp-commands.js';
@@ -19,6 +21,7 @@ export interface McpPort {
   readonly remove: (id: string) => Promise<McpListing>;
   readonly setEnabled: (id: string, enabled: boolean) => Promise<McpListing>;
   readonly test: (id: string) => Promise<McpTestResult>;
+  readonly activate: (id: string) => Promise<McpActivationResult>;
   readonly import: (
     document: unknown,
     replace: boolean,
@@ -43,6 +46,7 @@ export function useMcp(
             remove: (id) => removeMcp(bridge, id),
             setEnabled: (id, enabled) => setMcpEnabled(bridge, id, enabled),
             test: (id) => testMcp(bridge, id),
+            activate: (id) => activateMcp(bridge, id),
             import: (document, replace) => importMcp(bridge, document, replace),
           },
     [bridge, enabled],

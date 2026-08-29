@@ -4,6 +4,7 @@ import type { DocKey, DocStore } from '@topos/core';
 import {
   readMcpConfig,
   removeMcpServer,
+  setMcpServerApproval,
   setMcpServerEnabled,
   updateMcpConfig,
   upsertMcpServer,
@@ -147,6 +148,99 @@ describe('MCP 服务器更新', () => {
       version: 1,
       servers: [httpServer('enable-me', true)],
     });
+  });
+
+  it('启停、审批策略和删除都只修改稳定 id 命中的服务器', () => {
+    const current = {
+      version: 1 as const,
+      servers: [httpServer('first', false), httpServer('target', false)],
+    };
+
+    const enabled = setMcpServerEnabled(current, 'target', true);
+    expect(enabled.servers).toMatchObject([
+      { id: 'first', enabled: false },
+      { id: 'target', enabled: true },
+    ]);
+
+    const trusted = setMcpServerApproval(enabled, 'target', 'trusted');
+    expect(trusted.servers[1]).toMatchObject({ enabled: false, toolApproval: 'trusted' });
+
+    const removed = removeMcpServer(trusted, 'target');
+    expect(removed.servers.map((server) => server.id)).toEqual(['first']);
+    expect(() => setMcpServerEnabled(current, 'missing', true)).toThrow(Error);
+    expect(() => setMcpServerApproval(current, 'missing', 'trusted')).toThrow(Error);
+  });
+
+  it('切换传输时重建连接字段，并逐项应用秘密的删除与替换', () => {
+    const current = {
+      version: 1 as const,
+      servers: [
+        {
+          ...httpServer('remote', true),
+          bearer: { source: 'literal' as const, value: 'old' },
+          headers: {
+            REMOVE: { source: 'literal' as const, value: 'remove' },
+            KEEP: { source: 'env' as const, name: 'KEEP_TOKEN' },
+          },
+        },
+      ],
+    };
+
+    const patched = upsertMcpServer(current, {
+      id: 'remote',
+      name: '远程',
+      toolApproval: 'ask',
+      transport: 'streamable-http',
+      bearer: { operation: 'delete' },
+      headers: {
+        REMOVE: { operation: 'delete' },
+        ADDED: {
+          operation: 'replace',
+          value: { source: 'literal', value: 'new' },
+        },
+      },
+      allowInsecureHttp: true,
+    });
+    expect(patched.servers[0]).toMatchObject({
+      enabled: false,
+      url: 'https://localhost/remote',
+      headers: {
+        KEEP: { source: 'env', name: 'KEEP_TOKEN' },
+        ADDED: { source: 'literal', value: 'new' },
+      },
+      allowInsecureHttp: true,
+    });
+    expect(patched.servers[0]).not.toHaveProperty('bearer');
+
+    const switched = upsertMcpServer(patched, {
+      id: 'remote',
+      name: '本机',
+      toolApproval: 'ask',
+      connectTimeoutMs: 1_000,
+      transport: 'stdio',
+      command: 'node',
+      args: ['server.mjs'],
+      cwd: process.cwd(),
+      env: {
+        TOKEN: { operation: 'replace', value: { source: 'env', name: 'MCP_TOKEN' } },
+      },
+    });
+    expect(switched.servers[0]).toMatchObject({
+      transport: 'stdio',
+      connectTimeoutMs: 1_000,
+      args: ['server.mjs'],
+      cwd: process.cwd(),
+      env: { TOKEN: { source: 'env', name: 'MCP_TOKEN' } },
+    });
+
+    expect(() =>
+      upsertMcpServer(switched, {
+        id: 'remote',
+        name: '远程',
+        toolApproval: 'ask',
+        transport: 'streamable-http',
+      } as Parameters<typeof upsertMcpServer>[1]),
+    ).toThrow(Error);
   });
 });
 

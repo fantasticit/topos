@@ -45,4 +45,88 @@ describe('mcp 参数解析', () => {
     expect(parseArgs(['mcp', 'import']).kind).toBe('usage-error');
     expect(parseArgs(['mcp', 'guess']).kind).toBe('usage-error');
   });
+
+  it('解析列表、导入替换和全部单服务器操作', () => {
+    expect(parseArgs(['mcp', 'list'])).toEqual({ kind: 'mcp', action: 'list' });
+    expect(parseArgs(['mcp', 'import', '-', '--replace'])).toEqual({
+      kind: 'mcp',
+      action: 'import',
+      source: '-',
+      replace: true,
+    });
+    for (const action of ['remove', 'enable', 'disable', 'trust', 'untrust', 'test'] as const) {
+      expect(parseArgs(['mcp', action, 'server_id'])).toEqual({
+        kind: 'mcp',
+        action,
+        id: 'server_id',
+      });
+    }
+  });
+
+  it('解析 HTTP 的凭据来源、安全开关和超时参数', () => {
+    expect(
+      parseArgs([
+        'mcp',
+        'add',
+        'remote_tools',
+        '--name',
+        '远端工具',
+        '--url',
+        'http://10.0.0.8/mcp',
+        '--header',
+        'Authorization=MCP_TOKEN',
+        '--bearer-env',
+        'MCP_BEARER',
+        '--secret',
+        'header:X-Private',
+        '--allow-insecure-http',
+        '--connect-timeout',
+        '5000',
+        '--call-timeout',
+        '30000',
+      ]),
+    ).toMatchObject({
+      kind: 'mcp',
+      action: 'add',
+      server: {
+        id: 'remote_tools',
+        name: '远端工具',
+        url: 'http://10.0.0.8/mcp',
+        headerRefs: { Authorization: 'MCP_TOKEN' },
+        bearerEnv: 'MCP_BEARER',
+        secretSlots: ['header:X-Private'],
+        allowInsecureHttp: true,
+        connectTimeoutMs: 5000,
+        callTimeoutMs: 30000,
+      },
+    });
+  });
+
+  it('更新允许沿用既有传输，并能显式撤销明文 HTTP 授权', () => {
+    expect(parseArgs(['mcp', 'update', 'remote', '--no-allow-insecure-http'])).toMatchObject({
+      kind: 'mcp',
+      action: 'update',
+      server: { id: 'remote', allowInsecureHttp: false },
+    });
+  });
+
+  it('拒绝多余位置参数、缺值、无效键值对、无效超时和未知选项', () => {
+    const invalid = [
+      ['mcp', 'list', 'extra'],
+      ['mcp', 'import', '--replace'],
+      ['mcp', 'import', 'config.json', '--unknown'],
+      ['mcp', 'remove'],
+      ['mcp', 'enable', 'server', 'extra'],
+      ['mcp', 'add', 'local', '--command'],
+      ['mcp', 'add', 'local', '--command', 'node', '--env', 'TOKEN='],
+      ['mcp', 'add', 'local', '--command', 'node', '--header', '=TOKEN'],
+      ['mcp', 'add', 'local', '--command', 'node', '--connect-timeout', '0'],
+      ['mcp', 'add', 'local', '--command', 'node', '--call-timeout', '1.5'],
+      ['mcp', 'add', 'local', '--command', 'node', '--unknown', 'value'],
+    ];
+
+    for (const argv of invalid) {
+      expect(parseArgs(argv).kind).toBe('usage-error');
+    }
+  });
 });

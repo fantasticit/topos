@@ -27,6 +27,7 @@ export {
 export const MCP_PLUGIN_ID = '@topos/plugin-mcp';
 
 export { exposedToolName } from './tool-name.js';
+export { MCP_SERVER_ID_PATTERN, isMcpServerId, mcpServerIdOfName } from './server-id.js';
 export { mcpToolResult, stableJson } from './result.js';
 export { mcpToolExtension, mcpToolIntegration, type McpToolIntegration } from './tool-extension.js';
 export { redactMcpConfig } from './redact.js';
