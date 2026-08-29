@@ -92,3 +92,24 @@ describe('折起来的侧栏', () => {
     });
   });
 });
+
+describe('展开侧栏的任务清单', () => {
+  it('标题按钮可收起和重新展开任务', async () => {
+    const user = userEvent.setup();
+    const view = renderSidebar(false);
+    const toggle = view.container.querySelector('[data-task-section-toggle]') as HTMLElement;
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(view.container.querySelectorAll('[data-session]')).toHaveLength(3);
+
+    await user.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.querySelectorAll('[data-session]')).toHaveLength(0);
+
+    await user.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(view.container.querySelectorAll('[data-session]')).toHaveLength(3);
+  });
+});

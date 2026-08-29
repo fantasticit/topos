@@ -163,7 +163,9 @@
   text-align: left;
 }
 
-.sectionToggle:global(.ant-btn):hover {
+/* variant 状态必须写进选择器，才能压过 antd 运行时注入的文本按钮 hover 规则。 */
+:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):hover).sectionToggle,
+:global(.ant-btn.ant-btn-variant-text:not(:disabled):not(.ant-btn-disabled):active).sectionToggle {
   border-color: transparent;
   background: transparent;
   color: inherit;

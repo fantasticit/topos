@@ -68,7 +68,13 @@ const ASSET_AUDIT_TESTS = new Map([
 ]);
 const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);
-const INTENTIONAL_FULL_COVERAGE_FILES = new Set(['packages/topos-app/vitest.config.ts']);
+const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
+  'packages/topos-app/vitest.config.ts',
+  'packages/topos-app/src/AppSidebar.tsx',
+  'packages/topos-app/src/app-sidebar.module.css',
+  'packages/topos-app/src/AppTranscript.tsx',
+  'packages/topos-app/src/app-transcript.module.css',
+]);
 const PROJECT_SKILL_PREFIXES = [
   '.agents/skills/',
   '.claude/skills/',
