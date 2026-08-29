@@ -61,6 +61,7 @@ import {
   MEMORY_ORGANIZER_PROMPT_FILE,
   MEMORY_PROMPT_FLAG,
   createMemoryOrganizer,
+  memoryEmbeddingConfigFor,
   memoryToolExtension,
   type EmbeddingProvider,
   type MemoryConfig,
@@ -100,7 +101,6 @@ import {
 } from '@topos/plugin-wiki';
 
 import { memoryFor } from './memory-persistence.js';
-import { memoryEmbeddingConfigFor } from './memory-embedding-cache.js';
 import {
   APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
