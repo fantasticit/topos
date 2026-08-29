@@ -25,7 +25,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TranscriptPane } from '@/AppTranscript.js';
 import { emptyLive, reduceLive, type LiveState } from '@/live-state.js';
 import type { TranscriptState } from '@/transcript-model.js';
-import type { ServerFrame } from '@topos/core/protocol';
+import { REPLAY_NOTICE_CODES, type ServerFrame } from '@topos/core/protocol';
 
 afterEach(cleanup);
 
@@ -35,7 +35,7 @@ function frame(runId: string, seq: number, event: Record<string, unknown>): Serv
   return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
-/** 走真实那条路：帧进 reducer，用户那一句由本机补一行（`appendLocalUser`）。 */
+/** 走真实那条路：帧进 reducer——用户那一句也是一帧（见下面的 `saidBy`）。 */
 function feed(state: LiveState, frames: readonly ServerFrame[]): LiveState {
   return frames.reduce(
     (acc, item) =>
@@ -47,8 +47,28 @@ function feed(state: LiveState, frames: readonly ServerFrame[]): LiveState {
   );
 }
 
+/**
+ * 用户说的那一句。
+ *
+ * **走帧，不走本地乐观动作**：提交那一下不再往对话流里画（`live-state.ts` 的
+ * `rememberUserPreview`），用户气泡的唯一来源是宿主发过来的这一帧。
+ *
+ * `runId` 每次都不同，与产线一致（`session-frames.ts` 的 `userTurnRunId`）：它若与某次
+ * 真实运行同名，那次运行真正的第 1 号帧会被当成重复直接丢掉。
+ */
+let userTurns = 0;
 function saidBy(state: LiveState, text: string): LiveState {
-  return reduceLive(state, { type: 'local-user', sessionId: SESSION, text });
+  userTurns += 1;
+  return feed(state, [
+    {
+      v: 1,
+      runId: `user-${String(userTurns)}`,
+      seq: 1,
+      ts: userTurns,
+      kind: 'event',
+      event: { type: 'notice', level: 'info', code: REPLAY_NOTICE_CODES.user, message: text },
+    } as unknown as ServerFrame,
+  ]);
 }
 
 function transcriptOf(state: LiveState): TranscriptState {
@@ -143,9 +163,9 @@ describe('上一轮的迟到帧', () => {
 });
 
 /**
- * 用户可以在上一轮还没说完时就发下一句：那一句当场入队（相位是 `running`），而本机
- * **立刻**给它落一行（`live-state.ts` 的 `appendLocalUser`）。此后上一轮的每一条增量
- * 都到得比那一行晚——文本该拼进哪一段，同样只能由帧自带的运行标识回答。
+ * 用户可以在上一轮还没说完时就发下一句：那一句当场入队（相位是 `running`），排队条上
+ * 立刻看得见；真轮到它执行时宿主发一帧过来，那一行才落进对话流。此后上一轮的每一条
+ * 增量都到得比那一行晚——文本该拼进哪一段，同样只能由帧自带的运行标识回答。
  */
 describe('用户抢在上一轮说完之前发了下一句', () => {
   it('上一轮剩下的话仍拼进它那一段，不碎成一行一行', () => {

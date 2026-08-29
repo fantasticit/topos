@@ -18,7 +18,7 @@ import { TranscriptPane } from '@/AppTranscript.js';
 import type { UiSession } from '@/app-state.js';
 import { emptyLive, reduceLive, type LiveState } from '@/live-state.js';
 import type { TranscriptState } from '@/transcript-model.js';
-import type { ServerFrame } from '@topos/core/protocol';
+import { REPLAY_NOTICE_CODES, type ServerFrame } from '@topos/core/protocol';
 
 afterEach(cleanup);
 
@@ -28,7 +28,7 @@ function frame(runId: string, seq: number, event: Record<string, unknown>): Serv
   return { v: 1, runId, seq, ts: seq, kind: 'event', event } as never;
 }
 
-/** 走真实那条路：帧进 reducer，用户那一句由本机补一行（`appendLocalUser`）。 */
+/** 走真实那条路：帧进 reducer——用户那一句也是一帧（见下面的 `saidBy`）。 */
 function feed(state: LiveState, frames: readonly ServerFrame[]): LiveState {
   return frames.reduce(
     (acc, item) =>
@@ -40,8 +40,21 @@ function feed(state: LiveState, frames: readonly ServerFrame[]): LiveState {
   );
 }
 
+/**
+ * 用户说的那一句。**走帧，不走本地乐观动作**——提交那一下不再往对话流里画
+ * （`live-state.ts` 的 `rememberUserPreview`），用户气泡的唯一来源是宿主这一帧。
+ */
+let userTurns = 0;
 function saidBy(state: LiveState, text: string): LiveState {
-  return reduceLive(state, { type: 'local-user', sessionId: SESSION, text });
+  userTurns += 1;
+  return feed(state, [
+    frame(`user-${String(userTurns)}`, 1, {
+      type: 'notice',
+      level: 'info',
+      code: REPLAY_NOTICE_CODES.user,
+      message: text,
+    }),
+  ]);
 }
 
 function transcriptOf(state: LiveState): TranscriptState {
@@ -87,8 +100,8 @@ describe('会话相位只属于正在进行的那一轮', () => {
   });
 
   it('用户追问后新一轮还一帧没到，上一轮也不许被当成在跑', () => {
-    // 提交那一刻本机立刻补一行用户消息，而新运行的第一帧要等模型回话——
-    // 这段空窗期正是用户实测看到"历史块全在思考中"的时候。
+    // 用户那一句已经落进对话流（宿主在开跑那一刻发的帧），而新运行的第一帧要等
+    // 模型回话——这段空窗期正是用户实测看到"历史块全在思考中"的时候。
     let live = answered(emptyLive(), 'r1', '第一轮答完了');
     live = saidBy(live, '再问一句');
 

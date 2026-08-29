@@ -63,6 +63,21 @@ function OptionalShortcutPicker(props: {
  * `aria-busy` 不是装饰：忙态此前只写在 `data-composer-send` 与一个转圈的 class 上，
  * 前者是我们自己的钩子、后者是表现层，读屏软件两个都读不出来。
  */
+/**
+ * **圆钮此刻是停止还是发送**：在跑 + 手上没草稿才是停止。
+ *
+ * 判据只许有一份：画成什么样与按下去干什么各判一次的话，迟早出现"画着发送、按下去
+ * 却中断"。摆在组件外是因为它是一句纯判断，进去只会占掉那份已经顶格的圈复杂度。
+ *
+ * `run-phase.ts` 当年把"忙态下圆钮 = 发送"判成缺陷，两条顾虑是：圆钮从转圈变回箭头
+ * 会让人以为任务做完了；按下去只会**静默**排进队列。手上有草稿时两条都不成立——
+ * 屏幕上有字，而排进去这件事现在有排队条说得出口。所以这是把那条裁决**收窄到它真正
+ * 管的那一档**（空输入框），不是推翻它：空着时圆钮仍然是停止钮，一字未改。
+ */
+function stopsRatherThanSends(busy: boolean | undefined, draft: string): boolean {
+  return busy === true && draft.trim() === '';
+}
+
 export function AppComposer(props: {
   workspaceId: string;
   sandboxMode: AppState['sandboxMode'];
@@ -144,6 +159,7 @@ export function AppComposer(props: {
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const [draft, setDraft] = useState('');
+  const stopsInsteadOfSends = stopsRatherThanSends(props.busy, draft);
   const [plusOpen, setPlusOpen] = useState(false);
   const [slashActive, setSlashActive] = useState(0);
   const [fileActive, setFileActive] = useState(0);
@@ -397,7 +413,15 @@ export function AppComposer(props: {
         data-glass-overflow="visible"
         onSubmit={(event) => {
           event.preventDefault();
-          if (props.busy === true) {
+          /*
+           * **在跑的时候，手上有草稿就发出去**（那一句进队列），空着才是中断。
+           *
+           * `run-phase.ts` 当年把"忙态下圆钮 = 发送"判成缺陷，两条顾虑是：圆钮从
+           * 转圈变回箭头会让人以为任务做完了；按下去只会**静默**排进队列。手上有
+           * 草稿时两条都不成立——屏幕上有字，而排进去这件事现在有排队条说得出口。
+           * 所以这是把那条裁决收窄到它真正管的那一档（空输入框），不是推翻它。
+           */
+          if (stopsInsteadOfSends) {
             props.onStop?.();
             return;
           }
@@ -524,7 +548,11 @@ export function AppComposer(props: {
                   }}
                 />
                 <SendButton
-                  busy={props.busy === true}
+                  /*
+                   * **有草稿就画成发送钮**，与上面 `onSubmit` 那条判据同一个。
+                   * 两处若各判一次，迟早出现"画着发送、按下去却中断"。
+                   */
+                  busy={stopsInsteadOfSends}
                   sendShortcut={composerSendShortcut}
                   onStop={() => {
                     props.onStop?.();

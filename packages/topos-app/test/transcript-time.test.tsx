@@ -27,7 +27,6 @@ import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import { TranscriptPane } from '@/AppTranscript.js';
 import { FailureGroupList } from '@/FailureGroupList.js';
 import type { FailureGroup } from '@/failure-groups.js';
-import { emptyLive, reduceLive } from '@/live-state.js';
 import { durationTextOf, timeTextOf } from '@/moment-text.js';
 import type { RunRecord } from '@/run-ledger.js';
 import { applyFrameWith, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
@@ -62,19 +61,11 @@ function fold(frames: readonly ServerFrame[], replay = false): TranscriptState {
   return frames.reduce((state, one) => applyFrameWith(state, one, { replay }), emptyTranscript());
 }
 
-function userRow(at: number | undefined, text = '帮我写报告'): TranscriptState {
-  const live = reduceLive(emptyLive(), {
-    type: 'local-user',
-    sessionId: 's1',
-    text,
-    ...(at === undefined ? {} : { at }),
-  });
-  const state = live.transcripts.s1;
-  if (state === undefined) {
-    throw new Error('本地那条用户消息没进转录');
-  }
-  return state;
-}
+/*
+ * **这里从前有一个 `userRow`**：拿 `local-user` 动作造一行带时刻的用户气泡。
+ * 那条路没了（提交不再往对话流里画，见上面 `用户那一句的时刻` 那一段的原委），
+ * 用户行现在一律由帧折出来——`fold([...])` 就是它。
+ */
 
 function paint(
   state: TranscriptState,
@@ -91,28 +82,31 @@ function paint(
 }
 
 describe('用户那一句的时刻', () => {
-  it('提交那一瞬记下的时刻，一路带到行上', () => {
-    const row = userRow(SENT_AT).rows.at(-1);
-
-    expect(row?.role).toBe('user');
-    expect(row?.at).toBe(SENT_AT);
-  });
-
-  it('气泡下面摆的是那个时刻，措辞与失败清单同一套', () => {
-    paint(userRow(SENT_AT));
-
-    const stamp = document.querySelector('[data-user-at]');
-    expect(stamp?.getAttribute('data-user-at')).toBe(String(SENT_AT));
-    expect(stamp?.textContent).toBe(timeTextOf(SENT_AT, TODAY));
-  });
-
   /**
-   * **没有就不摆**。历史会话里那句话确实没留下时刻，编一个出来等于把"此刻"
-   * 说成"当时"——而屏幕上看不出区别。
+   * **用户那一句不再带时刻，实时与回放都一样。**
+   *
+   * 从前它由提交那一瞬的本机时钟记下、随本地乐观行进转录。会话队列那一轮把那一行撤了
+   * （排队中的句子不该出现在对话流里，而客户端在提交那一刻判不出它会不会排队），
+   * 于是用户气泡的唯一来源变成宿主发来的帧——**而宿主没有合法通道把这个时刻带过来**：
+   * `NoticeEvent` 只有 `type` / `level` / `message` / `code` 四个字段，协议 v1 已冻结；
+   * 帧头的 `ts` 又不能顶替（下一条守着这件事）。
+   *
+   * 于是「没记下就不摆」那一档从边角情形变成了**常态**。要把时刻拿回来得给协议加一个
+   * 可选字段（次版本 +1），记在 `openspec/changes/topos-session-queue` 的已知口子里。
    */
-  it('没记下时刻就不摆这一格，不拿此刻顶上', () => {
-    paint(userRow(undefined));
+  it('实时那条用户帧也没有时刻，屏幕上就不摆这一格', () => {
+    const state = fold([
+      frame(
+        1,
+        { type: 'notice', level: 'info', code: REPLAY_NOTICE_CODES.user, message: '帮我写报告' },
+        'user-1',
+      ),
+    ]);
 
+    expect(state.rows.at(-1)?.role).toBe('user');
+    expect(state.rows.at(-1)?.at).toBeUndefined();
+
+    paint(state);
     expect(document.querySelector('[data-user-at]')).toBeNull();
   });
 
@@ -266,12 +260,16 @@ describe('助手那一段的耗时', () => {
 /**
  * **同一个应用里只许有一种时刻写法。**
  *
- * 诊断页的失败清单先立的规矩：当天只摆时分秒，隔天补日期。转录这一侧照抄一份的话，
- * 两处迟早分叉——而分叉的形态是同一台机器上同一个瞬间被写成两种样子，没有任何
- * 东西会报错。这条用例把它们钉在同一个函数上。
+ * 诊断页的失败清单先立的规矩：当天只摆时分秒，隔天补日期。谁再照抄一份，两处迟早
+ * 分叉——而分叉的形态是同一台机器上同一个瞬间被写成两种样子，没有任何东西会报错。
+ *
+ * **这条从前是两边对照的**：另一半是转录里用户气泡下面那个时刻。会话队列那一轮之后
+ * 用户那一句不再带时刻（上面那个 describe 写了原委），于是 `timeTextOf` 眼下只剩这
+ * 一个消费者，对照也就无从谈起。留着这一条是为了守住它自己别漂——将来时刻回到转录
+ * 里（协议加字段那条路），**把对照那一半补回来**。
  */
 describe('时刻只有一种写法', () => {
-  it('转录里的时刻与失败清单里的逐字相同', () => {
+  it('失败清单里的时刻走的是那个共用的格式化函数', () => {
     const run: RunRecord = {
       sessionId: 's1',
       runId: 'r9',
@@ -298,12 +296,7 @@ describe('时刻只有一种写法', () => {
       />,
     );
     const inDiagnostics = document.querySelector('[data-failed-run] [data-run-at]')?.textContent;
-    cleanup();
-
-    paint(userRow(SENT_AT));
-    const inTranscript = document.querySelector('[data-user-at]')?.textContent;
 
     expect(inDiagnostics).toBe(timeTextOf(SENT_AT, TODAY));
-    expect(inTranscript).toBe(inDiagnostics);
   });
 });

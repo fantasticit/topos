@@ -611,7 +611,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
   }
   if (action.type === 'local-user') {
     return {
-      ...appendLocalUser(state, action.sessionId, action.text, action.at),
+      ...rememberUserPreview(state, action.sessionId, action.text),
       lastUserText: action.text,
       lastUserModelProfileId: action.modelProfileId ?? '',
     };
@@ -820,43 +820,33 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
   };
 }
 
-function appendLocalUser(
-  state: LiveState,
-  sessionId: string,
-  text: string,
-  at: number | undefined,
-): LiveState {
-  const current = state.transcripts[sessionId] ?? emptyTranscript();
+/**
+ * 提交那一下：**只记住这一句，不往对话流里画**。
+ *
+ * ## 这里从前会加一行用户气泡
+ *
+ * 那一行是本地乐观的（标识 `local-<n>`），而真正的用户轮次由宿主发帧过来
+ * （`rowIdOf(runId,'replay-user',seq)`）——两套标识、两种形状、中间没有任何去重。
+ *
+ * 会话队列这一轮把它撤了：排队中的句子还没执行，不该出现在对话流里；而客户端在提交
+ * 那一刻**判不出**这一句会不会排队（宿主的回执要等整条 run 装配完，含拉起 MCP 子进程）。
+ * 两条路因此统一交给宿主说——排了就发队列快照，跑了就发用户轮次帧，两者都在
+ * `dispatchInput` 的头两个 `await` 之后就发得出来。用户气泡收敛到帧这一个来源。
+ *
+ * ## 留下的两样
+ *
+ * `preview` 是侧栏那行的兜底标题（`session-title.ts` 找不到用户行才退它）——撤掉的话，
+ * 一条刚发出去、还没轮到执行的会话在侧栏上会写着「新建任务」。
+ *
+ * `lastError` 清空照旧：用户重新发了一句，上一次的失败提示不该赖在屏幕上。
+ */
+function rememberUserPreview(state: LiveState, sessionId: string, text: string): LiveState {
   return {
     ...state,
     lastError: '',
     sessions: state.sessions.map((session) =>
       session.sessionId === sessionId ? { ...session, preview: text } : session,
     ),
-    transcripts: {
-      ...state.transcripts,
-      [sessionId]: {
-        ...current,
-        rows: [
-          ...current.rows,
-          {
-            id: `local-${current.rows.length}`,
-            kind: 'text',
-            frozen: true,
-            text,
-            preview: text,
-            seq: current.lastSeq,
-            role: 'user',
-            /*
-             * **这是唯一说得出这一刻的地方。** 协议里没有"用户消息"事件，会话日志里
-             * `user.message` 也不带 `at`——重启之后这条气泡由日志投影补回来，那时
-             * 时刻就真的没有了，界面据此不摆。这里能记下是因为**用户此刻就在**。
-             */
-            ...(at === undefined ? {} : { at }),
-          },
-        ],
-      },
-    },
   };
 }
 

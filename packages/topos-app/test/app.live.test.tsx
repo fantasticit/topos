@@ -42,7 +42,18 @@ describe('界面接线宿主', () => {
     ]).toEqual([true, true, 'hello']);
   });
 
-  it('发送后转录立刻出现用户回合，不必等 agent 帧', async () => {
+  /**
+   * **这条规格是被换掉的，不是被放宽的。**
+   *
+   * 从前它断言「发送后转录立刻出现用户回合，不必等 agent 帧」——那一行由客户端本地
+   * 乐观加。会话队列那一轮撤掉了它：排队中的句子不该出现在对话流里，而客户端在提交
+   * 那一刻**判不出**这一句会不会排队（宿主的回执要等整条 run 装配完，含拉起 MCP 子进程）。
+   *
+   * 两条路因此统一交给宿主说：排了就发队列快照进排队条，跑了就发用户轮次帧进对话流
+   * （`session-frames.ts` 的规矩一）。这里的假宿主两样都不发，所以屏幕上应当**什么都
+   * 没有**——而那一句确实已经交出去了。
+   */
+  it('发送后先把这一句交给宿主；用户气泡等宿主那一帧，不本地乐观画', async () => {
     const host = createFakeHost();
     render(<App bridge={host} />);
     await waitUntil(() => host.calls.some((item) => item.method === 'workspace.list'));
@@ -50,11 +61,10 @@ describe('界面接线宿主', () => {
     const input = document.querySelector('[name="text"]') as HTMLInputElement;
     input.value = 'hello';
     fireEvent.submit(form);
-    await waitUntil(
-      () => document.querySelector('[data-view="transcript"] [data-row="text"]') !== null,
-    );
-    expect(document.querySelector('[data-row="text"]')?.getAttribute('data-preview')).toBe('hello');
-    expect(document.querySelector('[data-row="text"]')?.getAttribute('data-role')).toBe('user');
+    await waitUntil(() => host.calls.some((item) => item.method === 'session.submit'));
+
+    expect(host.calls.find((item) => item.method === 'session.submit')?.params?.text).toBe('hello');
+    expect(document.querySelector('[data-row="text"][data-role="user"]')).toBeNull();
   });
 
   it('控制面 submit 失败时主栏露出宿主错误，不必打开设置', async () => {
