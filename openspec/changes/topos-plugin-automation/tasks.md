@@ -66,7 +66,7 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
       `@topos/core` 根入口只许 `import type`、需要值时引 `@topos/core/protocol`。
       **写法上要注意**：`allowTypeImports` 只有 `@typescript-eslint/no-restricted-imports`
       认得，写在基础规则上 ESLint 直接判配置非法（实测 `should NOT have additional
-    properties`），所以是两条规则并列
+  properties`），所以是两条规则并列
 - [x] 1.2b **护栏加了第二道**：`test/package/browser-safe-entry.test.ts` 静态扫描
       `src/`（排除 `src/node/`）。理由与 core 的 `protocol/no-node-dependency.test.ts`
       一字不差——**`.eslintrc` 本身可以被改掉，改掉之后没有任何东西会红**。
@@ -81,22 +81,26 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
 
 ## 2. 搬家
 
-- [ ] 2.1 `types` / `schedule` / `task-doc` / **`missed`** 进 `.` 入口
+- [x] 2.1 `types` / `schedule` / `task-doc` / **`missed`** 进 `.` 入口
       （`missed.ts` 是 `topos-daemon-lifecycle` 那轮新增的，见 design §1 的校准说明）
-- [ ] 2.2 `store` / `loop` 进 `./node` 入口
-- [ ] 2.3 `AutomationError`（照 `MemoryError`）+ `automation-rpc.ts` 的
+- [x] 2.2 `store` / `loop` 进 `./node` 入口
+- [x] 2.3 `AutomationError`（照 `MemoryError`）+ `automation-rpc.ts` 的
       `asHostError()` 翻译层（照 `memory-rpc.ts:131`）
-- [ ] 2.4 接缝类型（dispatch / outcome）随 `loop` 进插件包，**实现留在 host**
-- [ ] 2.5 `wiring.ts` 拆分（**它已从 178 行涨到 284 行**，多出的是 downtime 那一组）：
+- [x] 2.4 接缝类型（dispatch / outcome）随 `loop` 进插件包，**实现留在 host**
+      ——**落地形态与本条描述不同，如实记**：`loop.ts` 上那两个接缝本来就是它自己声明的
+      （`ScheduleDispatch` / `ScheduleLoopStore`），跟着 `loop.ts` 一起过去了；`dispatch.ts`
+      与 `outcome.ts` 里没有第二份接缝类型可搬，它们整份留在 host
+- [x] 2.5 `wiring.ts` 拆分（**它已从 178 行涨到 284 行**，多出的是 downtime 那一组）：
       `AutomationSchedulerStatus` 四档 + 两个常量 + `resolveSchedulerStatus` + 时区读取 + `AutomationDowntime` 类型 + `captureAutomationDowntime` 进插件包；
       store 装配、两个探针 `WeakMap` 与 `main.ts` 的接线留 host。
       **`captureAutomationDowntime` 依赖 `daemonHeartbeatPath`，所以这一条必须排在
       §0B（health 下沉 core）之后**，否则插件包会引一个还住在 host 里的东西
-- [ ] 2.6 host 侧改 import：`dispatch` / `outcome` / `wiring` / `automation-rpc` /
+- [x] 2.6 host 侧改 import：`dispatch` / `outcome` / `wiring` / `automation-rpc` /
       `main.ts` / **`diagnostics/bundle.ts`** / **`diagnostics/targets.ts`**
-- [ ] 2.7 跟着改的用例：`diagnostics/{export,targets}.test.ts`、
-      `daemon-lifecycle.test.ts`、`health/probe.test.ts`
-- [ ] 2.8 **把 core 的 health 里那七条领域文案挪进插件包**（design §12.7）。
+- [x] 2.7 跟着改的用例：`diagnostics/{export,targets}.test.ts`、
+      `daemon-lifecycle.test.ts`、`health/probe.test.ts`（另加 `health/heartbeat.test.ts`
+      与两处 `package/dependency-audit.test.ts` 的白名单）
+- [x] 2.8 **把 core 的 health 里那七条领域文案挪进插件包**（design §12.7）。
       `core/src/health/index.ts:25` 自己写着「core 只交判据——它不认识"定时任务"
       这个词，也不该认识」，而隔壁 `verdict.ts` 把这个词硬编进了七条**用户可见**
       文案。core 的 `HealthVerdict` 只留判据与事实（哪一档、哪几个时刻），
@@ -105,14 +109,16 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
 
 ## 3. 用例分档（**不是"一字不改"**）
 
-- [ ] 3.1 `schedule.test.ts` 跟着走，**真的一字不改**
-- [ ] 3.2 `store.test.ts` 跟着走，`isHostError` 那两处改成 `AutomationError`
-- [ ] 3.3 **`loop.test.ts` 拆两份**：语义那半（注入 store 与 timer 接缝）进插件包；
+- [x] 3.1 `schedule.test.ts` 跟着走，**除 import 说明符外一字未改**
+- [x] 3.2 `store.test.ts` 跟着走，`isHostError` 那两处改成 `AutomationError`
+- [x] 3.3 **`loop.test.ts` 拆两份**：语义那半（注入 store 与 timer 接缝）进插件包；
       wire 那半（真宿主）留 host
-- [ ] 3.4 五份留守：`dispatch` / `outcome` / `loop-wire` / `rpc` / `preapproval-wire`
-- [ ] 3.5 **补 `task-doc.test.ts`**——它 472 行今天没有独立用例，而它是 §5 那张
+- [x] 3.4 五份留守：`dispatch` / `outcome` / `loop-wire` / `rpc` / `preapproval-wire`
+      （`downtime-wire` 也留守——它测的是宿主那个 `WeakMap` 接线；`missed.test.ts`
+      跟着 `missed.ts` 走）
+- [x] 3.5 **补 `task-doc.test.ts`**——它 472 行今天没有独立用例，而它是 §5 那张
       参数表"上下界同一组数"的对照基准
-- [ ] 3.6 **补跨包格式契约用例**：`idempotencyKeyOf`（插件）与 `automationSessionIdOf`
+- [x] 3.6 **补跨包格式契约用例**：`idempotencyKeyOf`（插件）与 `automationSessionIdOf`
       （host）取同一对坐标，喂同一 `(taskId, windowStart)`，断言反解得回来
 
 **验收**：`loop-wire.test.ts` 仍然绿（它守 `markScheduled()` 那条接线）。

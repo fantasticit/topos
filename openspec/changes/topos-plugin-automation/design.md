@@ -604,6 +604,27 @@ windowStart)` 喂两边，断言反解得回来。
 Summon(Ref|Kind)`）。跨包扫描做不到（包边界），所以两个包各一份。补完重放同一个变异：
 host 红 2、app 红 1。
 
+### 12.8 §2 / §3 落地之后的四处校准
+
+1. **`automationStoreFor` 不留 host**（原计划留）。它的键从前是
+   `WeakMap<ToposHost, AutomationStore>`；§5 那四件工具走 `ToolExtension`，插件包够不着
+   `ToposHost`，命令行那个组合根压根没有它。而这个缓存不是省开销——`wiring.ts` 自己写着
+   它是为了让 `claimRun` 的**进程内串行队列只有一条**，工具那侧另造一个 store 就把"同一个
+   窗口只认领得到一次"破了。改成 `WeakMap<ProcessContext, Map<userId, AutomationStore>>`
+   （`ProcessContext` 上没有 `userId`，键必须是两者的组合），host 留一个薄封装。
+
+2. **翻成四档那一层也进插件包**（§4.2 写的是"两个组合根各写一次"）。那句话的前提是当时
+   没有第三个地方可放；§12.7 把文案挪进插件包之后有了。组合根手里剩下的仍是真正各不
+   相同的两件：pid 判据与探针怎么装。
+
+3. **`missed.ts` 对 `AutomationStore` 的引用跨了半个包**：它在 `.`，store 在 `./node`。
+   走 `import type`（编译后整条擦除，两道护栏都只拦值导入）。另一条路是在 `.` 里另抄一份
+   两个方法的接口，代价是同一个契约有两处声明。
+
+4. **§2.4 那条"接缝类型随 loop 进插件包"落地形态不同**：`loop.ts` 上那两个接缝本来就是
+   它自己声明的，跟着文件一起过去了；`dispatch.ts` / `outcome.ts` 里没有第二份接缝类型
+   可搬，两份整份留 host。
+
 ### 12.7 **core 的 health 里躺着七条领域文案——这是本轮制造出来的**
 
 `core/src/health/index.ts:25` 自己写着：
