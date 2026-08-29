@@ -16,6 +16,8 @@ import {
   provideAutomationDowntime,
   provideAutomationScheduler,
 } from './automation/wiring.js';
+import { readDisabledCapabilities } from './capability-state.js';
+import { capabilityEnabledSet } from './host-capabilities.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';
 import { removeDaemonEndpoint } from './daemon-endpoint.js';
@@ -621,6 +623,22 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
     dispatch: createAutomationDispatch(host, outcomes),
     tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
     ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
+    /*
+     * **「定时任务」这一块的开关，每一拍读一次**（`design.md` §7.3）。
+     *
+     * 这个循环在服务启动时起、此后一直转，而用户偏好（`capabilities/disabled.json`）
+     * 是持久的、随时可以在界面上拨。判定放在这一行之外（比如起循环之前算一次）的
+     * 后果很具体：用户关掉之后**任务照跑到下次重启后台服务为止**，而那一页写着
+     * "已停用"——"停用后已建任务不执行"就成了一句空话。
+     *
+     * 读的是与工具表、命令面同一处判定（`capabilityEnabledSet`），不是另写一个
+     * "automation 关没关"。两份判定迟早对同一次拨动给出不同答案，而分歧不报错。
+     */
+    enabled: async () =>
+      capabilityEnabledSet({
+        env: host.env,
+        disabled: await readDisabledCapabilities(host.process.docs),
+      }).has('automation'),
     onRoundComplete: () => {
       heartbeat.markScheduled();
     },

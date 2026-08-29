@@ -21,6 +21,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { automationStoreFor } from '@/automation/wiring.js';
+import { writeDisabledCapabilities } from '@/capability-state.js';
 import { daemonHeartbeatPath, startDaemon, type DaemonHandle } from '@/main.js';
 import { readHealth } from '@/health/index.js';
 
@@ -271,5 +272,69 @@ describe('收场等在飞的交付落地', () => {
      */
     expect(daemon.heartbeat.snapshot().lastScheduledEpochMs).not.toBeNull();
     expect(locksOnDisk(home)).toEqual([]);
+  });
+});
+
+/**
+ * **「定时任务」这一块被停用之后，循环当拍就不再交付**（`design.md` §7.3）。
+ *
+ * 语义那一半在 `@topos/plugin-automation` 的 `test/node/loop.test.ts`（接缝关着就
+ * 不交付、每一拍问一次、关着照样报数）。**这一份守的是 Wire**：`startDaemon()` 真的
+ * 把那条接缝接到了宿主的能力块判定上。
+ *
+ * 少了这一行的现象与本文件开头那次事故同类：判定有实现、有用例、有导出，而产线上
+ * 没有人调它——用户在界面上关掉「定时任务」，任务照跑，直到他重启后台服务为止，
+ * 而那一页上写着"已停用"。
+ *
+ * **停用发生在服务起来之后**，这是本条唯一的区分力所在：起循环那一刻读一次的实现
+ * 会在这里拿到"开着"，于是照常交付。
+ */
+describe('能力块停用之后，调度不再交付', () => {
+  /** 一条此刻就到点的任务。两条用例共用，免得两处各写一遍字段。 */
+  async function writeDueTask(daemon: DaemonHandle, taskId: string, clock: number): Promise<void> {
+    await daemon.host.createWorkspace('w1', 'w1');
+    await provisionModel(daemon.host);
+    await automationStoreFor(daemon.host).writeTask({
+      taskId,
+      name: '停用检查',
+      enabled: true,
+      workspaceId: 'w1',
+      prompt: '说一句话',
+      approvedMode: 'read-only',
+      timeZone: 'UTC',
+      graceSeconds: 300,
+      effectiveRange: { fromDate: null, untilDate: null },
+      trigger: { kind: 'interval', every: 5, unit: 'minutes', anchorEpochMs: clock },
+    });
+  }
+
+  it('服务起来之后才停用，下一拍一条运行记录都不写；重新启用后立刻恢复', async () => {
+    const clock = 1_700_000_000_000;
+    const { daemon, ticks } = await start({ now: () => clock });
+    const store = automationStoreFor(daemon.host);
+    await writeDueTask(daemon, 'gated', clock);
+
+    // 起来之后才关。起循环那一刻读一次的实现在这里已经拿到了"开着"。
+    await writeDisabledCapabilities(daemon.host.process.docs, new Set(['automation']));
+    for (const tick of [...ticks]) {
+      tick();
+    }
+    /*
+     * **屏障取"那一轮跑完了"**，不是睡一觉：关着的那一拍照常报数（那是插件那边
+     * 的裁决——被用户关掉不等于调度卡住），于是这一格从 `null` 变成非空就等于
+     * "这一拍真的走完了"。此刻运行记录仍然是空的，才说明它一条都没交出去。
+     */
+    await until(() => daemon.heartbeat.snapshot().lastScheduledEpochMs !== null);
+    expect(await store.listRuns('gated')).toEqual([]);
+
+    // **正判据**：同一条任务、同一个窗口，拨回来就交付得出来。缺了这一半，
+    // 上面那条在"这条任务本来就不会触发"时同样绿。
+    await writeDisabledCapabilities(daemon.host.process.docs, new Set());
+    for (const tick of [...ticks]) {
+      tick();
+    }
+    await until(async () => (await store.listRuns('gated')).length > 0, 20_000);
+
+    expect((await store.listRuns('gated'))[0]?.status).toBe('claimed');
   });
 });

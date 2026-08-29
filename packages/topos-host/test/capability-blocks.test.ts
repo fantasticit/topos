@@ -1,5 +1,5 @@
 /**
- * **十三个能力块的开关：唯一一份真相。**
+ * **十四个能力块的开关：唯一一份真相。**
  *
  * 它们与运行时装进来的内核级插件是两种东西——编译期链接、由组合根装配、缺省全开，
  * 而且拨掉了随时拨得回来。因此
@@ -35,10 +35,18 @@ function resolve(
 }
 
 describe('能力块清单', () => {
-  it('十三块一个不少，且每块都指得出自己是哪个包——界面上要能把它与内核插件分开', () => {
+  it('十四块一个不少，且每块都指得出自己是哪个包——界面上要能把它与内核插件分开', () => {
     expect(CAPABILITY_BLOCKS.map((one) => one.id).sort()).toEqual([
       'app-theme',
       'artifact',
+      /*
+       * 定时任务（`@topos/plugin-automation`）。**`requires` 是空的，而这不是省事**：
+       * 一条任务召唤了团队而团队被停用时，`run-wiring.ts` 的 `assertSummonCapable`
+       * 会抛 `SUMMON_NEEDS_CAPABILITY`——失败是响的、一次运行一条、用户读得懂。
+       * 写成 `requires: ['team']` 的后果反而是级联关闭：用户一关团队，**全部定时任务
+       * 连同没召唤团队的那些一起停摆**。
+       */
+      'automation',
       'context',
       'image-generation',
       'image-understanding',
@@ -98,7 +106,7 @@ describe('能力块清单', () => {
 });
 
 describe('能力块的开关解析', () => {
-  it('什么都没拨时十三块全开——升级不该让任何一块凭空消失', () => {
+  it('什么都没拨时十四块全开——升级不该让任何一块凭空消失', () => {
     expect([...capabilityEnabledSet({ env: {}, disabled: new Set() })].sort()).toEqual(
       CAPABILITY_BLOCKS.map((one) => one.id).sort(),
     );
@@ -160,5 +168,28 @@ describe('能力块的开关解析', () => {
     expect(
       CAPABILITY_BLOCKS.filter((one) => one.pinned !== undefined).map((one) => one.id),
     ).toEqual(['memory', 'context', 'artifact', 'skill']);
+  });
+
+  /**
+   * **定时任务这一块必须关得掉，而且关掉的是它自己一块。**
+   *
+   * 两条断言各挡一种写法：
+   *
+   *  1. 给它 `pinned`——`selfEnabledOf` 里 `pinned !== undefined` 直接 `return true`，
+   *     用户偏好那一份根本不看，界面上连开关都不画。那与「能力块化、界面上关得掉」
+   *     正好相反。
+   *  2. 给它 `requires: ['team']`——`requires` 的语义是**级联关闭**。用户关掉团队，
+   *     全部定时任务连同没召唤过团队的那些一起停摆，而界面上只会说一句"被团队带着
+   *     关了"。真正该响的那一处已经有人守着：一条任务召唤了被停用的团队时，
+   *     `assertSummonCapable` 抛 `SUMMON_NEEDS_CAPABILITY`——一次运行一条，用户读得懂。
+   */
+  it('定时任务关得掉，且不被别的块带着关', () => {
+    expect(stateOf(resolve(['automation']), 'automation').enabled).toBe(false);
+    expect(stateOf(resolve(['automation']), 'automation').pinned).toBeUndefined();
+
+    for (const id of ['team', 'work', 'subagent', 'workflow']) {
+      expect(stateOf(resolve([id]), 'automation').enabled).toBe(true);
+    }
+    expect(stateOf(resolve(['team']), 'automation').blockedBy).toBeUndefined();
   });
 });

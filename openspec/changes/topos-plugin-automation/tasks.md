@@ -66,7 +66,7 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
       `@topos/core` 根入口只许 `import type`、需要值时引 `@topos/core/protocol`。
       **写法上要注意**：`allowTypeImports` 只有 `@typescript-eslint/no-restricted-imports`
       认得，写在基础规则上 ESLint 直接判配置非法（实测 `should NOT have additional
-  properties`），所以是两条规则并列
+properties`），所以是两条规则并列
 - [x] 1.2b **护栏加了第二道**：`test/package/browser-safe-entry.test.ts` 静态扫描
       `src/`（排除 `src/node/`）。理由与 core 的 `protocol/no-node-dependency.test.ts`
       一字不差——**`.eslintrc` 本身可以被改掉，改掉之后没有任何东西会红**。
@@ -125,15 +125,29 @@ TDD 四段一律走完：Red → Green → Refactor → **Wire**。Wire 未完�
 
 ## 4. 能力块
 
-- [ ] 4.1 `host-capabilities.ts` 加第十四块，`requires: []`，**不给 `pinned`**
-- [ ] 4.2 `run-wiring.ts` 装配跟上
-- [ ] 4.3 **两份手抄的"十三块"用例**：`host/test/capability-blocks.test.ts`、
-      `app/test/capability-labels.test.ts` 的 `toHaveLength(13)`
-- [ ] 4.4 `app/src/capability-commands.ts` 的 `LABELS` 加一行 `automation: '定时任务'`
+- [x] 4.1 `host-capabilities.ts` 加第十四块，`requires: []`，**不给 `pinned`**
+- [x] 4.2 `run-wiring.ts` 装配跟上 —— **落在 §7 那一次提交里，如实记**：本节做完时
+      工具（§5）还没落地，`factsOf` 里一格 `automation: enabled.has('automation')`
+      唯一的消费者是提示词标志，而标志是 §7 的事。单独先加一格没有消费者的事实，
+      正是本仓点名过的那种"有实现、有导出、零调用者"
+- [x] 4.3 **两份手抄的"十三块"用例**：`host/test/capability-blocks.test.ts`、
+      `app/test/capability-labels.test.ts` 的 `toHaveLength(13)`。
+      **还有第三份，两处都没写到**：`host/test/capability-rpc.test.ts` 里
+      「十三块全列出来」那条清单 + 回执长度 `toBe(13)`
+- [x] 4.4 `app/src/capability-commands.ts` 的 `LABELS` 加一行 `automation: '定时任务'`
       ——否则界面原样显示英文标识
-- [ ] 4.5 `cli/test/commands/capability-wiring.test.ts` 同族一并看
-- [ ] 4.6 **循环每一拍读一次能力开关**（design §7.3），用例守"关掉之后当拍不再交付"
-- [ ] 4.7 **host 侧 RPC 不加闸**（照 mcp，只在 app 侧关）
+- [x] 4.5 `cli/test/commands/capability-wiring.test.ts` 同族一并看 —— **不用改**：
+      命令行那份扫的是 `capabilityEnabled(env, ENV_KEYS.*)` 的实参（五个布尔环境键），
+      而 automation 这一块**没有环境键**，两张表不相交
+- [x] 4.6 **循环每一拍读一次能力开关**（design §7.3），用例守"关掉之后当拍不再交付"。
+      落成 `ScheduleLoopOptions.enabled` 这条接缝（**函数不是布尔**：布尔在起循环那一刻
+      就取好了，正是要修的那个形态），host 在 `main.ts` 接上同一处判定
+      （`capabilityEnabledSet`，不另写一份）。三条附带裁决写在 `loop.ts` 文件头第六条：
+      关着的那一拍**照常报数**（否则 `3 × tick` 后误报 `schedule-stale`，而那句指引
+      对不上病因）、关着时**清游标**（否则关一周再打开会刷出一屏"已跳过"）、
+      开关自己抛错时**按开着算**（照 `readDisabledCapabilities` 那条既有裁决）
+- [x] 4.7 **host 侧 RPC 不加闸**（照 mcp，只在 app 侧关）——`control.ts` 里
+      `AUTOMATION_METHODS` 本来就是无条件注册的，本节确认之后一个字节没改
 
 ## 5. 工具面
 

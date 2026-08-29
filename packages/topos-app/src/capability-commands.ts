@@ -34,6 +34,7 @@ const LABELS: Readonly<Record<string, string>> = {
   'image-generation': '图像生成',
   wiki: '知识库',
   mcp: 'MCP',
+  automation: '定时任务',
 };
 
 export function capabilityBlockLabelOf(id: string): string {

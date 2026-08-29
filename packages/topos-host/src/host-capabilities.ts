@@ -82,7 +82,7 @@ function isOff(raw: string): boolean {
   return normalized === '0' || normalized === 'false' || normalized === 'off' || normalized === '';
 }
 
-// ── 十三个能力块 ──────────────────────────────────────────────────────────
+// ── 十四个能力块 ──────────────────────────────────────────────────────────
 
 /**
  * 一个能力块。**与运行时装进来的内核级插件是两种东西**，别混着看：
@@ -260,6 +260,36 @@ export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
   Object.freeze({
     id: 'wiki',
     packageName: '@topos/plugin-wiki',
+    requires: Object.freeze([]),
+  }),
+  /*
+   * **定时任务**（`@topos/plugin-automation`）：由用户预先定义、到点由后台服务
+   * 无人值守执行的那些运行。
+   *
+   * **`requires` 是空的，而这不是省事。** 看起来最像的那条依赖是团队——一条任务
+   * 可以召唤一个专家或一个专家团。但那条依赖已经有人守着，而且守得比这里好：
+   * 一条召唤了团队的任务在团队被停用时，`run-wiring.ts` 的 `assertSummonCapable`
+   * 抛 `SUMMON_NEEDS_CAPABILITY`——**失败是响的、一次运行一条、用户读得懂**。
+   * 写成 `requires: ['team']` 得到的是级联关闭：用户关掉团队，**全部定时任务连同
+   * 没召唤过团队的那些一起停摆**，而界面上只会说一句"被团队带着关了"。那正是本表
+   * 头注警告的"比事实更严的图"。
+   *
+   * **不 `pinned`。** `pinned` 的语义是"关不掉"（`selfEnabledOf` 里它一有值就
+   * `return true`，用户偏好那一份根本不看），字段注释写着"有值即界面不给开关"。
+   * 而这一块恰恰是"我不想让它在我不在场时替我跑东西"最典型的那一类——关得掉是它
+   * 的要求，不是它的缺陷。关掉之后界面一点都不空：那一页照常列得出已建的任务，
+   * 只是不再有新的触发被交付。
+   *
+   * **没有环境键**：与 `wiki` 同一条理由。桌面客户端的用户不会去设环境变量，
+   * 而界面上那一格已经关得掉了；多一处能让同一件事消失的地方，只会让"这次是哪一个
+   * 在起作用"变得答不出来。
+   *
+   * **也没有 `models`**：任务跑起来用的是那次运行自己的模型档案
+   * （`AutomationTask.modelProfileId`，缺省取装配的默认档案），不额外要一个。
+   */
+  Object.freeze({
+    id: 'automation',
+    packageName: '@topos/plugin-automation',
     requires: Object.freeze([]),
   }),
 ]);

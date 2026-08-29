@@ -136,7 +136,10 @@ interface Rig {
  */
 function rigOn(
   store: AutomationStore,
-  options: { readonly dispatch?: (window: ScheduleWindow) => Promise<unknown> } = {},
+  options: {
+    readonly dispatch?: (window: ScheduleWindow) => Promise<unknown>;
+    readonly enabled?: () => boolean | Promise<boolean>;
+  } = {},
 ): Rig {
   let clock = T0;
   const dispatched: ScheduleWindow[] = [];
@@ -151,6 +154,7 @@ function rigOn(
     },
     tickIntervalMs: 30_000,
     schedule: () => () => undefined,
+    ...(options.enabled === undefined ? {} : { enabled: options.enabled }),
     onRoundComplete: () => {
       rounds.count += 1;
     },
@@ -746,6 +750,171 @@ describe('quiesce：等在飞的落地，但不许无限等', () => {
       const rig = rigOn(home.store);
 
       await expect(rig.loop.quiesce()).resolves.toBeUndefined();
+    });
+  });
+});
+
+/**
+ * **这一块能力被用户停用时，循环当拍就不再交付。**
+ *
+ * 停用的落点是持久的用户偏好（桌面宿主的 `capabilities/disabled.json`），而这个循环
+ * 在后台服务启动时一次性起、此后一直转。判定放在启动那一刻的后果很具体：用户在
+ * 界面上关掉之后，**任务照跑，直到他重启后台服务为止**——而界面上写着"已停用"。
+ * 于是判定放在每一拍（`design.md` §7.3）。
+ *
+ * **接缝而不是配置值**：值在启动那一刻取一次就固化了，那正是这里要避免的形态。
+ */
+describe('能力块停用：当拍就不再交付', () => {
+  it('关着时一次都不交付，也不往运行记录里写任何一条', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const rig = rigOn(store, { enabled: () => false });
+
+      await rig.loop.tick();
+
+      expect(rig.dispatched).toEqual([]);
+      expect(await store.listRuns('daily')).toEqual([]);
+    });
+  });
+
+  /**
+   * **本条是"每一拍读一次"与"启动时读一次"的唯一分水岭。**
+   *
+   * 两种实现在第一拍上给出完全相同的结果；区别只在第二拍——启动时读一次的那种会
+   * 一直用着开头那个答案。所以判据必须落在**同一个循环里两拍之间翻转**上。
+   */
+  it('开关每一拍读一次：这一拍关着、下一拍开着，下一拍就交付得出来', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const state = { on: false, asked: 0 };
+      const rig = rigOn(store, {
+        enabled: () => {
+          state.asked += 1;
+          return state.on;
+        },
+      });
+
+      await rig.loop.tick();
+      expect(rig.dispatched).toEqual([]);
+
+      state.on = true;
+      await rig.loop.tick();
+
+      expect(rig.dispatched.map((one) => one.startEpochMs)).toEqual([T0]);
+      // 元断言：真的问了两次。只问一次的实现上面那条也可能因为别的原因绿。
+      expect(state.asked).toBe(2);
+    });
+  });
+
+  /**
+   * 反过来也要成立：**开着的时候关掉，下一拍立刻停**。
+   *
+   * 只测"关着→开着"的话，一个恒返回 `true` 的实现照样绿。
+   */
+  it('这一拍开着、下一拍关掉，下一拍就不再交付', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const state = { on: true };
+      const rig = rigOn(store, { enabled: () => state.on });
+
+      await rig.loop.tick();
+      expect(rig.dispatched.map((one) => one.startEpochMs)).toEqual([T0]);
+
+      state.on = false;
+      rig.setClock(T0 + 5 * MINUTE);
+      await rig.loop.tick();
+
+      // 下一个窗口已经到点了，而它一次都没被交出去。
+      expect(rig.dispatched.map((one) => one.startEpochMs)).toEqual([T0]);
+    });
+  });
+
+  /**
+   * **关着的那一拍照常报数。**
+   *
+   * 不报数的后果是 `3 × tick` 之后后台服务把自己判成 `schedule-stale`，而那一档的
+   * 指引是"请退出并重新打开应用"——它对不上病因（用户自己关掉了这一块），而且重开
+   * 一次改变不了一条持久的偏好。一个被用户关掉的能力块不是一个卡住的调度器，
+   * 与"装了零条任务的服务是健康的"是同一条。
+   */
+  it('关着的那一拍照常报数——被关掉不等于卡住', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const rig = rigOn(store, { enabled: () => false });
+
+      await rig.loop.tick();
+
+      expect(rig.rounds.count).toBe(1);
+      expect(rig.errors).toEqual([]);
+    });
+  });
+
+  /**
+   * **停用期间不攒补跑，也不刷出一屏「已跳过」**（`design.md` §7.4）。
+   *
+   * 游标在内存里、一个进程一份，而"没有历史就没有错过可言"是 `evaluateSchedule`
+   * 自己的规矩。停用那一段没有任何判定发生，因此重新启用时的正确起点是"从现在开始"
+   * ——留着旧游标的话，关掉一周再打开会在运行记录里刷出一批"已跳过"，而那是噪音
+   * 不是信息（落盘游标当初被否掉的理由一字不差）。
+   */
+  it('关掉一段时间再打开：只跑当下那一个，不补一屏已跳过', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const state = { on: true };
+      const rig = rigOn(store, { enabled: () => state.on });
+
+      await rig.loop.tick();
+      state.on = false;
+      // 关着的这一小时里横跨 12 个窗口。
+      rig.setClock(T0 + 60 * MINUTE);
+      await rig.loop.tick();
+
+      state.on = true;
+      await rig.loop.tick();
+
+      expect(rig.dispatched.map((one) => one.startEpochMs)).toEqual([T0, T0 + 60 * MINUTE]);
+      expect((await store.listRuns('daily')).filter((one) => one.status === 'skipped')).toEqual([]);
+    });
+  });
+
+  /**
+   * **问不出来时按开着算，并把那条错报出去。**
+   *
+   * 极性照 `readDisabledCapabilities` 那条既有裁决："读不出来即当作没关过"——这份
+   * 偏好不是安全边界（能力块与 core 同信任级）。反过来（问不出来就停）会让一次
+   * 读盘失误安静地关掉一整块功能，而用户界面上那一格仍写着"已启用"。
+   */
+  it('开关自己抛错时按开着算，并留下一条错', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const rig = rigOn(store, {
+        enabled: () => {
+          throw new Error('偏好读不回来');
+        },
+      });
+
+      await rig.loop.tick();
+
+      expect(rig.dispatched.map((one) => one.startEpochMs)).toEqual([T0]);
+      expect(rig.errors).toHaveLength(1);
+    });
+  });
+
+  it('不提供这个接缝即恒开——命令行那一路今天走的就是这一档', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const rig = rigOn(store);
+
+      await rig.loop.tick();
+
+      expect(rig.dispatched.map((one) => one.startEpochMs)).toEqual([T0]);
     });
   });
 });

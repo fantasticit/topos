@@ -82,6 +82,29 @@
  * 自己的规矩是"没有历史就没有错过可言"，于是停机期间的窗口一条都不会被报成错过——
  * 而这恰好是我们要的（那些窗口本来也不补跑，`MAX_MISSED_WINDOWS` 还会把清单截断）。
  * 落盘只会让一次长停机在重启时刷出一屏"已跳过"，那是噪音不是信息。
+ *
+ * ### 六、「这一块能力开着吗」**每一拍问一次**，不是起循环那一刻问一次
+ *
+ * 停用的落点是一份**持久的**用户偏好（桌面宿主的 `capabilities/disabled.json`），
+ * 而这个循环在后台服务启动时一次性起、此后一直转。起循环那一刻取一次的后果很具体：
+ * 用户在界面上把「定时任务」关掉之后，**任务照跑，直到他重启后台服务为止**——而
+ * 那一页上写着"已停用"。那正是 `host-capabilities.ts` 明文点名要避免的形态的镜像
+ * （`design.md` §7.3）。
+ *
+ * 代价是每拍多一次读盘，量级与这一拍本来就要做的目录枚举差着一个数量级。
+ *
+ * 三条附带的决定，各自都有一个不这么做就会出现的坏形态：
+ *
+ *  - **关着的那一拍照常报数。** 不报数的话，`3 × tick` 之后服务把自己判成
+ *    `schedule-stale`，而那一档的指引是"请退出并重新打开应用"——对不上病因（是用户
+ *    自己关的），而且重开一次改变不了一条持久的偏好。与第三条同源：一个被关掉的
+ *    能力块不是一个卡住的调度器。
+ *  - **关着的时候把游标清掉。** 留着的话，关掉一周再打开，第一拍会把这一周里的窗口
+ *    全判成"错过"并逐条留痕——一屏"已跳过"，正是第五条否掉落盘游标时说的那种噪音。
+ *    清掉之后重新启用等同于一次重启："没有历史就没有错过可言"。
+ *  - **问不出来（抛错）时按开着算**，并把那条错报出去。极性照
+ *    `readDisabledCapabilities` 那条既有裁决——"读不出来即当作没关过"，那份偏好不是
+ *    安全边界。反过来会让一次读盘失误安静地关掉一整块功能，而界面上仍写着"已启用"。
  */
 import {
   evaluateSchedule,
@@ -144,6 +167,17 @@ export interface ScheduleLoopOptions {
   readonly dispatch: ScheduleDispatch;
   readonly tickIntervalMs: number;
   readonly schedule?: ScheduleTimerSeam | undefined;
+  /**
+   * 「定时任务」这一块能力**此刻**开着吗。**每一拍问一次**（文件头第六条）。
+   *
+   * 由组合根提供，因为答案住在宿主那一侧（桌面宿主是 `capabilities/disabled.json`
+   * 加环境变量的那套优先级，本包够不着也不该够得着）。**不提供即恒开**——那是一个
+   * 没有能力块概念的宿主的正常形态，不是缺失（`preview.seam` 那条样板）。
+   *
+   * **是一个函数而不是一个布尔**：布尔在起循环那一刻就取好了，此后无论用户怎么拨
+   * 都不会再变——那正是这条接缝要修的东西。
+   */
+  readonly enabled?: (() => boolean | Promise<boolean>) | undefined;
   /**
    * **一轮成功跑完**。产线上接的是 `HeartbeatController.markScheduled`。
    *
@@ -439,6 +473,28 @@ function createBrokenReporter(
   };
 }
 
+/**
+ * 问一次「这一块能力此刻开着吗」。**不提供接缝即恒开**；**问不出来也按开着算**。
+ *
+ * 后半句的极性是抄来的，不是临时定的：`readDisabledCapabilities` 那条既有裁决写着
+ * "读不出来即当作没关过——这份文档不是安全边界"。反过来的话，一次读盘失误会安静地
+ * 关掉一整块功能，而界面上那一格仍写着"已启用"。
+ */
+async function blockEnabled(
+  options: ScheduleLoopOptions,
+  report: (error: unknown) => void,
+): Promise<boolean> {
+  if (options.enabled === undefined) {
+    return true;
+  }
+  try {
+    return await options.enabled();
+  } catch (error: unknown) {
+    report(error);
+    return true;
+  }
+}
+
 export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopController {
   const schedule = options.schedule ?? defaultSchedule;
   /** 每条任务判到哪了。**内存里，一个进程一份**（文件头第五条）。 */
@@ -461,6 +517,14 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
    * 调度确实没推进，报数会掩盖掉一次真的故障。
    */
   const runRound = async (): Promise<boolean> => {
+    if (!(await blockEnabled(options, report))) {
+      /*
+       * 用户把这一块关掉了。**当拍就不再交付**，而且照常报数——理由见文件头第六条。
+       * 游标一起清掉：重新启用等同于一次重启，"没有历史就没有错过可言"。
+       */
+      cursors.clear();
+      return true;
+    }
     let scan: AutomationTaskScan;
     try {
       scan = await options.store.scanTasks();
