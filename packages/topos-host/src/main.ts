@@ -33,7 +33,7 @@ import {
 import { ToposHost } from './host.js';
 import { confirmKernelPlugin } from './kernel-trust.js';
 import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
-import { outliveParent } from './parent-watchdog.js';
+import { exitWhenParentPipeCloses, outliveParent } from './parent-watchdog.js';
 import { sweepStaleTemporaries } from './stale-temp.js';
 import { mintToken } from './token.js';
 import { DEFAULT_USER_ID } from './types.js';
@@ -667,7 +667,18 @@ export async function startFromArgv(argv: readonly string[]): Promise<void> {
    * **`SIGHUP` 不在这张表上**：它现在归 `outliveParent()` 管，而那一位的处置是
    * "什么都不做"——起它的那个会话没了不是关停请求。
    */
+  let stopping = false;
   const stop = (why: string): void => {
+    /*
+     * **同一次退出会有两条路先后到达**：壳先发关停行，随即把写端丢掉（它已经不需要
+     * 那根管子了），于是 EOF 紧跟着来；被 `SIGTERM` 时同理。`daemon.stop()` 自己是
+     * 幂等的，但那一行留痕与 `process.exit` 不是——两行"本进程收场"在日志里读起来
+     * 像收了两次场，而排障时唯一的线索就是这几行。
+     */
+    if (stopping) {
+      return;
+    }
+    stopping = true;
     process.stderr.write(`[topos-host] ${why}，本进程收场。\n`);
     void daemon
       .stop()
@@ -679,15 +690,27 @@ export async function startFromArgv(argv: readonly string[]): Promise<void> {
       });
   };
   /*
-   * **一行 `shutdown` 那条通道留着，但它的主人换了。**
+   * **一行 `shutdown` 那条通道，对端终于接回来了。**
    *
-   * 从前它是壳唯一能用的关停方式（`Child::kill()` 在两个平台上都不可捕获，于是信号
-   * 处理器在打包应用里是死代码）。壳不再 spawn 之后这条路的对端多半没有了；留着是因为
-   * 按需拉起（§6.3）那条路上壳仍然是父进程，而 `topos daemon stop`（§1.4）也需要一条
-   * 两个平台一样的关停通道——Windows 上没有可捕获的 `SIGTERM`。
+   * 它是壳唯一能用的关停方式（`Child::kill()` 在两个平台上都不可捕获，于是信号处理器
+   * 在打包应用里是死代码）。有整整一轮壳把这根管子接到了 `Stdio::null()` 上，于是这里
+   * 守着的是一条**没有对端**的通道——加上壳退出时不带走后台服务，合起来的后果是没有
+   * 任何普通用户够得着的动作能停掉它。壳侧那三处已经改回来（`lib.rs` 的
+   * `launch_daemon` / `adopt` / `shutdown`）。
    */
   watchShutdownLine(process.stdin, () => {
     stop('收到关停请求');
+  });
+  /*
+   * **第二重保险：那根管子的写端关掉。**
+   *
+   * 壳被 `SIGKILL`（活动监视器里强制退出、系统 OOM、崩溃）时，它连那一行都发不出来，
+   * 而写端随进程消失是内核保证的。**只在 stdin 是管道时才认**——理由与判法写在
+   * `exitWhenParentPipeCloses` 上：`topos daemon start` 那一路读到的是立即 EOF，
+   * 不加这个条件它会在起来的那一刻当场自杀。
+   */
+  exitWhenParentPipeCloses(() => {
+    stop('起本进程的那一个已经不在了');
   });
   /*
    * **两个信号都接**。此前只接 `SIGTERM`，而开发期最常见的收场方式是 Ctrl-C，

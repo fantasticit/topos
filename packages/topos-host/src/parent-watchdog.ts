@@ -44,6 +44,8 @@
  * 那正是壳侧 `supervise` 被退役的理由。
  */
 
+import { fstatSync } from 'node:fs';
+
 /** 会 emit `'error'` 的输出流。只要这两个方法——用例给假的，进程给真的 stdio。 */
 export interface ErrorProneStream {
   on(event: 'error', listener: (error: unknown) => void): unknown;
@@ -158,6 +160,130 @@ export function outliveParent(
     process.off('SIGHUP', onHangUp);
     for (const one of attached) {
       one.stream.off('error', one.handler);
+    }
+  };
+}
+
+/** stdin 的文件描述符。 */
+const STDIN_FD = 0;
+
+/**
+ * **这个描述符的另一头是不是握在某个进程手里。**
+ *
+ * 判据落在 `fstat` 上，认两种：管道（`S_IFIFO`）与套接字（`S_IFSOCK`）。它们的共同点
+ * 正是这一支要的那件事——**对端是一个进程，他一走内核就送来 EOF**。而
+ * `topos daemon start` 那一路上 stdin 的两种真实形态（终端的 TTY、开机自启那一路的
+ * `/dev/null`）都是字符设备，重定向进来的文件是普通文件：这三种读到 EOF 只说明
+ * "没有更多内容了"，不说明任何人走了。
+ *
+ * ## 为什么不能只认管道
+ *
+ * **实测**（本轮踩到的坑，两边都真跑过）：
+ *
+ * | 谁拉起的                      | fd 0 的类型  |
+ * | ----------------------------- | ------------ |
+ * | Rust `Stdio::piped()`（产线）  | `S_IFIFO`    |
+ * | Node `stdio: 'pipe'`（用例）   | `S_IFSOCK`   |
+ * | Rust `Stdio::null()`          | `S_IFCHR`    |
+ *
+ * Node 在 POSIX 上给子进程开的"管子"是 `socketpair(2)`，不是 `pipe(2)`。只认 `isFIFO`
+ * 的话，产线是对的而所有 Node 起进程的用例都判成"不是"——**一条只有真机才走得到的
+ * 分叉**，最坏的那种。
+ *
+ * ## 为什么不问"父进程还在不在"
+ *
+ * 那是推断，而且要依赖 `isProcessAlive` 自陈的那条局限（pid 会被系统回收），它恰好
+ * 在机器重启之后最不准。`fstat` 与 EOF 都是内核给的事实。
+ *
+ * **问不出来就当不是。** 猜错的那一侧是"当场自杀"——一个后台服务在起来的那一刻
+ * 自己没了，且没有任何一处说得出为什么。
+ */
+export function fdHasPeer(fd: number): boolean {
+  try {
+    const stat = fstatSync(fd);
+    return stat.isFIFO() || stat.isSocket();
+  } catch {
+    return false;
+  }
+}
+
+/** 会 emit `'end'` 的输入流。只要这两个方法——用例给假的，进程给真的 stdin。 */
+export interface EndingStream {
+  on(event: string, listener: () => void): unknown;
+  off(event: string, listener: () => void): unknown;
+  resume?(): unknown;
+}
+
+export interface ParentPipeOptions {
+  /** 盯哪根管子。缺省 `process.stdin`。 */
+  readonly input?: EndingStream | undefined;
+  /** 它的另一头是不是握在某个进程手里。缺省问 {@link fdHasPeer}。注入只为用例。 */
+  readonly hasPeer?: (() => boolean) | undefined;
+  /** 留痕出口。缺省写 stderr。 */
+  readonly onNotice?: ((line: string) => void) | undefined;
+}
+
+/** 一根管子上"没人再写进来"的三种说法。任何一种都是同一件事。 */
+const CLOSED_EVENTS = ['end', 'close', 'error'] as const;
+
+/**
+ * **起我的那个进程把 stdin 的写端关了，本进程收场。**
+ *
+ * ## 这一支挡的是哪条死法
+ *
+ * 壳被 `SIGKILL`（用户在活动监视器里强制退出、系统 OOM、崩溃）时，它那条"发一行
+ * `shutdown` 再等你退"的关停路径一步都走不到。而写端随进程消失是内核保证的，
+ * 于是 stdin 上的 EOF 就是"起我的那个人已经不在了"这句话本身。
+ *
+ * **它与 {@link outliveParent} 不冲突。** 那一位挡的是 stdout / stderr 上的 EPIPE
+ * （写出去没人收），这里认的是 stdin 上的 EOF（没人再写进来）：两个方向、两根管子。
+ *
+ * ## 只在 stdin 的另一头有人时生效
+ *
+ * `topos daemon start` 那一路上 stdin 是终端或 `/dev/null`，**读到的是立即 EOF**
+ * ——不加这个条件，那条路上的后台服务会在起来的那一刻当场自杀。判法与理由见
+ * {@link fdHasPeer}。
+ *
+ * **残留的口子如实记**：`something | topos daemon start` 这种把管道接到命令行 stdin
+ * 上的用法，上游一退本进程就跟着收场。这一条不合意，但它与"壳拉起来的那一路"在
+ * `fstat` 眼里长得一模一样，本轮不区分。
+ */
+export function exitWhenParentPipeCloses(
+  onClosed: () => void,
+  options: ParentPipeOptions = {},
+): () => void {
+  const hasPeer = options.hasPeer ?? (() => fdHasPeer(STDIN_FD));
+  if (!hasPeer()) {
+    // 一个监听器都不装：不是这条路上的进程，这里就不该留下任何痕迹。
+    return () => undefined;
+  }
+  const notice =
+    options.onNotice ??
+    ((line: string) => {
+      process.stderr.write(`${line}\n`);
+    });
+  const input = options.input ?? (process.stdin as unknown as EndingStream);
+  let fired = false;
+  const onEnd = (): void => {
+    if (fired) {
+      return;
+    }
+    fired = true;
+    notice('[topos-host] stdin 的写端已关闭：起本进程的那一个已经不在了。');
+    onClosed();
+  };
+  for (const event of CLOSED_EVENTS) {
+    input.on(event, onEnd);
+  }
+  /*
+   * **要它流起来，`'end'` 才会来。** 一条没人读的可读流停在暂停态上，EOF 永远不 emit。
+   * 产线上 `watchShutdownLine` 已经挂了 `'data'`（那本身就会让它流起来），但这一支
+   * 不该把自己的正确性押在另一个函数的实现细节上。
+   */
+  input.resume?.();
+  return () => {
+    for (const event of CLOSED_EVENTS) {
+      input.off(event, onEnd);
     }
   };
 }
