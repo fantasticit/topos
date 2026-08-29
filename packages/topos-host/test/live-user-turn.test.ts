@@ -23,6 +23,13 @@
  * 断的是**帧流里有没有那一轮**（`REPLAY_NOTICE_CODES.user` 那条码 + 原文），不是
  * 界面画成什么样：客户端的用户气泡与侧栏标题都由这一条推出来（`transcript-model.ts`
  * 的 `appendUserTurn`、`session-title.ts`），所以这一条缺席就是那两个症状的全部来源。
+ *
+ * ## 后来变了一半
+ *
+ * 上面说的「用户那句话从来没进过**实时**帧流」在会话队列那一轮之后不再成立：它现在
+ * 记完就发（`session-frames.ts` 的规矩一，理由是排队的句子不再本地乐观画行，
+ * 不发就永远不出现）。**补进内存帧表这一半一个字没变**，本文件开头那个缺陷仍然由
+ * 它挡着；变的是下面第二、三条的判据——从"在线的人一条都收不到"翻成"恰好一条"。
  */
 import { openSessionLog } from '@topos/core';
 import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
@@ -116,14 +123,22 @@ describe('重新连上一条本进程里跑过的会话', () => {
   });
 
   /**
-   * **提交的那个客户端不许收到第二份。**
+   * **在线的客户端也收得到这一轮，恰好一条。**
    *
-   * 它此刻就在线上，且已经本地乐观加了一行用户气泡（`live-state.ts` 的 `local-user`）。
-   * 把这一轮广播出去的话，那一端会并排出现两条一模一样的气泡——客户端那侧没有任何
-   * 一处能把它们认成同一条（本地那行的标识是 `local-N`，帧那行是 `rowIdOf(...)`，
-   * 插入时不按标识合并）。
+   * ## 这条规格是被换掉的，不是被放宽的
+   *
+   * 从前这里断言 `[]`：那时提交的客户端已经本地乐观画过一行用户气泡，补一帧过去就是
+   * 两条一模一样的并排，而客户端那侧认不出它们是同一条（本地那行的标识是 `local-N`，
+   * 帧那行是 `rowIdOf(...)`，插入不按标识合并）。
+   *
+   * **会话队列那一轮移除了那个前提**（`openspec/changes/topos-session-queue` 的 D4）：
+   * 客户端提交时不再乐观画进对话流——排着的那一句进队列条，真正开跑的那一句等这一帧。
+   * 不发的话，一句排过队的话轮到它执行时在屏幕上**永远不会出现**。
+   *
+   * 判据因此从"一条都不许有"翻成"**恰好一条**"。「恰好」那一半仍然承载着原来的理由：
+   * 多一条就是并排两个气泡。
    */
-  it('提交时在线的那些客户端收不到这一轮——它们已经自己画过一行了', async () => {
+  it('提交时在线的那些客户端也收得到这一轮，恰好一条', async () => {
     await withHost(
       async (host) => {
         await openWorkspace(host);
@@ -139,7 +154,7 @@ describe('重新连上一条本进程里跑过的会话', () => {
         await host.submit('s2', PROMPT, 'read-only');
         stop();
 
-        expect(userTurnsOf(live)).toEqual([]);
+        expect(userTurnsOf(live)).toEqual([PROMPT]);
         expect(textOf(live)).toContain(ANSWER);
       },
       { driver: loggingDriver },
@@ -151,7 +166,10 @@ describe('重新连上一条本进程里跑过的会话', () => {
    *
    * 客户端换个工作区再换回来，会对同一条会话再 attach 一次（`host-commands.ts` 的
    * `loadWorkspaceScope`），而那条连接是同一个监听器。它已经逐帧收过这条会话的全部
-   * 广播，此时再补一遍等于把上面那条"不许广播给在线的人"从后门绕过去。
+   * 广播，此时再补一遍就是**同一句话的第二条气泡**。
+   *
+   * 这条规矩没有因为「记而且发」而失效，反而更要紧了：从前补发多出来的那一条是与
+   * 本地乐观行重复，现在是与刚广播出去的那一帧重复——两种都是并排两个一模一样的气泡。
    */
   it('同一个监听器再 attach 一次，不会再冒出一条用户气泡', async () => {
     await withHost(
@@ -170,7 +188,8 @@ describe('重新连上一条本进程里跑过的会话', () => {
         host.attach(listener as never, 's3', 0);
         stop();
 
-        expect(userTurnsOf(live)).toEqual([]);
+        // 提交时广播的那一条；第二次 attach **不许**再补一条。
+        expect(userTurnsOf(live)).toEqual([PROMPT]);
       },
       { driver: loggingDriver },
     );

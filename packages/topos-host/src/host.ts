@@ -65,7 +65,7 @@ import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
-import { attachFrames, recordUserTurn } from './session-frames.js';
+import { attachFrames, userTurnFrame } from './session-frames.js';
 import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
@@ -390,7 +390,7 @@ export class ToposHost {
    *
    * 这条前提**一度是假的**：用户说的那一句从来没进过帧流，于是凡是在本进程里跑过的
    * 会话，重新连上去拿到的都是一份缺了用户轮次的帧。修法是补上前提而不是放宽这道闸
-   * （`session-frames.ts` 的 `recordUserTurn`），因为放宽只治这一种缺失，下一个消费
+   * （`session-frames.ts` 的 `userTurnFrame`），因为放宽只治这一种缺失，下一个消费
    * 帧流的人会再踩一次同一个坑。
    *
    * **仍剩一个已知口子**：一条跨越宿主重启的会话，本进程只握着重启之后那几轮的帧，
@@ -922,7 +922,7 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    recordUserTurn(this.sessions, sessionId, input.text);
+    this.emitFrame(sessionId, userTurnFrame(input.text));
     try {
       await this.driver(this, {
         sessionId,
