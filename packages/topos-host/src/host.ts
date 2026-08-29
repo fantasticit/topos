@@ -818,20 +818,27 @@ export class ToposHost {
      */
     cancelQueuedInput(this, sessionId);
     // **这一种才是"用户知道自己停了什么"**，界面据此保持静默；其余几种都要说出口。
-    this.sessions.interrupt(sessionId, USER_STOP_REASON);
-    /*
-     * **连带掐成员。** 用户按停的语义是「这件事别干了」；摘掉父信号之后，不掐它们
-     * 就意味着"停了但还在烧钱、还在改文件"。它们的终态因此是 `interrupted` →
-     * 工作项 `cancelled`，口径与从前一致——区别是**这一次它是一个真的决定**，
-     * 而不是一次收场事故。
-     */
-    this.pools.members.cancel(sessionId, USER_STOP_REASON);
-    /*
-     * **长驻进程刻意不掐**（`session-pools.ts` 文件头那张表）：按停说的是「这一轮
-     * 别干了」，而后台进程的全部意义就是活过这一轮。一并收走的话，用户每按一次停
-     * 就顺手关掉自己的开发服务器。
-     */
+    this.abortCurrentRun(sessionId, USER_STOP_REASON);
     return { ok: true };
+  }
+
+  /**
+   * 掐掉当前那一轮，**一个字都不碰队列**。
+   *
+   * 与 {@link interruptSession} 的差别就是队列那一半，而那是**语义差别**：按停止说的
+   * 是「这件事别干了」，所以它还要把排着的话一起撤掉；插队说的是「先干这个」，
+   * 清了队列等于把用户其余排着的话一并删了。
+   *
+   * **连带掐成员。** 摘掉父信号之后不掐它们，就意味着"停了但还在烧钱、还在改文件"；
+   * 它们的终态因此是 `interrupted` → 工作项 `cancelled`。
+   *
+   * **长驻进程刻意不掐**（`session-pools.ts` 文件头那张表）：这里说的是「这一轮别干
+   * 了」，而后台进程的全部意义就是活过这一轮。一并收走的话，用户每按一次停就顺手
+   * 关掉自己的开发服务器。
+   */
+  abortCurrentRun(sessionId: string, reason: string): void {
+    this.sessions.interrupt(sessionId, reason);
+    this.pools.members.cancel(sessionId, reason);
   }
 
   /*

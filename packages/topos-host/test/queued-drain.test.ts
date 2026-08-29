@@ -45,10 +45,7 @@
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
-import type { RunDriver, ToposHost } from '@/host.js';
-import { drainAfterRun } from '@/run-queue.js';
-
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import { drainingDriver, openWorkspace, provisionModel, withHost } from './support.js';
 
 /** 等一个条件成立。**不许「睡 N 毫秒然后直接断言」**（`rules/coding-standards.md`）。 */
 async function waitFor(label: string, ready: () => boolean): Promise<void> {
@@ -111,73 +108,6 @@ function lastUserTextOf(request: TransportRequest): string {
     .flatMap((message) => message.content)
     .flatMap((block) => (block.kind === 'text' ? [block.text] : []));
   return texts[texts.length - 1] ?? '';
-}
-
-interface DrainingDriver {
-  driver: RunDriver;
-  /** 真的交给 driver 跑起来的那几句话，按先后。 */
-  started: string[];
-  finish: (sessionId: string) => void;
-  /** 让当前这一轮弹一次审批卡：相位落 `needs-input` 并停在那儿。 */
-  park: (sessionId: string) => void;
-  /** 同时挂着的运行数的历史最大值。 */
-  peak: () => number;
-}
-
-function drainingDriver(): DrainingDriver {
-  const started: string[] = [];
-  const finishers = new Map<string, () => void>();
-  const parkers = new Map<string, () => void>();
-  let live = 0;
-  let peak = 0;
-  return {
-    started,
-    peak: () => peak,
-    finish: (sessionId) => {
-      finishers.get(sessionId)?.();
-    },
-    park: (sessionId) => {
-      parkers.get(sessionId)?.();
-    },
-    driver: async (host: ToposHost, submit) => {
-      started.push(submit.text);
-      live += 1;
-      peak = Math.max(peak, live);
-      host.runBudget.acquire();
-      // 产线上这里隔着 `requireModel()` / `workspaceOf()` 两次真实 I/O 才落相位。
-      await Promise.resolve();
-      const runId = `run-${String(started.length)}`;
-      host.journalOf(submit.sessionId, runId);
-      host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
-      host.emitStatus(submit.sessionId, 'running');
-      parkers.set(submit.sessionId, () => {
-        // 审批卡与 `ask` 都只播这一下，此后没有任何一处把相位设回 `running`。
-        host.emitStatus(submit.sessionId, 'needs-input');
-      });
-      await new Promise<void>((resolve) => {
-        /*
-         * **每一轮的收尾只认自己那一次。**
-         *
-         * `finishers` 按 sessionId 存、开跑时覆盖，于是「这条会话的下一轮还没起来」
-         * 时调 `finish(它)`，拿到的是**上一轮**那个已经 resolve 过的闭包。少了这道
-         * 闸就会静默重放：`live` 减成负数、`release()` 把别人正占着的格子还掉，
-         * 后面所有关于并发的断言都建立在一组和现实脱钩的计数上。
-         */
-        let settled = false;
-        finishers.set(submit.sessionId, () => {
-          if (settled) {
-            return;
-          }
-          settled = true;
-          live -= 1;
-          host.runBudget.release();
-          host.emitStatus(submit.sessionId, 'idle');
-          drainAfterRun(host, submit.sessionId);
-          resolve();
-        });
-      });
-    },
-  };
 }
 
 describe('走真 driver 连发三句', () => {

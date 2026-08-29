@@ -29,10 +29,14 @@ export interface SessionRecord {
    *    两条运行同拍收场是常态）；
    *  - 用户此刻新发的一句会被判成"可以直接跑"，抢在更早那句前面执行。
    *
-   * 这一位就是那段窗口的名字：**`queued` 加上它，才等于"还轮不到它、也没有在飞的
+   * 这一格就是那段窗口的名字：**`queued` 加上它，才等于"还轮不到它、也没有在飞的
    * 派发"**。它是纯内存状态，不进任何信封——界面看到的相位一个字都没变。
+   *
+   * **记的是那一项的身份，不是一个布尔。** 用户此刻可能正要撤掉、改掉或插队那一项，
+   * 而它已经交出去了；只有记着身份，回执才说得出「你点的那一项刚被放行」，而不是
+   * 把它与「根本没有这个 id」混成同一句话。
    */
-  dispatching?: boolean;
+  dispatchingId?: string;
   abort?: ((reason: string) => void) | undefined;
   lastSeq: number;
   /** 已发出的序号，**按运行分桶**：序号由 `ServerJournal` 按运行计数，桶也得按运行。 */
@@ -182,6 +186,62 @@ export class SessionTable {
     return this.sessions.get(sessionId)?.inputQueue ?? [];
   }
 
+  /**
+   * 已经交出去、还没落到 driver 的那一项是谁；没有就是 `undefined`。
+   *
+   * 队列那三条变更用它把「你点的那一项刚被放行」与「根本没有这个 id」分开——两者在
+   * 队列里都表现为"找不到"，但对用户是完全不同的两句话。
+   */
+  dispatchingIdOf(sessionId: string): string | undefined {
+    return this.sessions.get(sessionId)?.dispatchingId;
+  }
+
+  /**
+   * 照给定的身份顺序重排队列，**认不出的身份忽略、没提到的按原相对次序缀在后面**。
+   *
+   * 传全量身份而不是「从 i 挪到 j」：出队随时可能发生（泵认领、放行失败回填），
+   * 用户按下"上移"时看到的那个下标，请求送达时可能已经指向别人了。
+   */
+  reorderQueue(sessionId: string, ids: readonly string[]): void {
+    const record = this.sessions.get(sessionId);
+    if (record === undefined) {
+      return;
+    }
+    const byId = new Map(record.inputQueue.map((item) => [item.id, item]));
+    const picked = ids.flatMap((id) => {
+      const item = byId.get(id);
+      if (item === undefined) {
+        return [];
+      }
+      byId.delete(id);
+      return [item];
+    });
+    record.inputQueue.splice(0, record.inputQueue.length, ...picked, ...byId.values());
+  }
+
+  /** 撤掉队里的那一项，回答"撤掉了没有"。 */
+  removeQueued(sessionId: string, id: string): boolean {
+    const queue = this.sessions.get(sessionId)?.inputQueue;
+    const at = queue?.findIndex((item) => item.id === id) ?? -1;
+    if (queue === undefined || at < 0) {
+      return false;
+    }
+    queue.splice(at, 1);
+    return true;
+  }
+
+  /** 就地改掉那一项的文本，**位置不动**；回答"改到了没有"。 */
+  updateQueued(sessionId: string, id: string, text: string): boolean {
+    const queue = this.sessions.get(sessionId)?.inputQueue;
+    const at = queue?.findIndex((item) => item.id === id) ?? -1;
+    const current = at < 0 ? undefined : queue?.[at];
+    if (queue === undefined || current === undefined) {
+      return false;
+    }
+    queue[at] = { ...current, text };
+    return true;
+  }
+
   /*
    * **这里从前有一个 `dequeue`。它没了。**
    *
@@ -215,14 +275,14 @@ export class SessionTable {
     if (record === undefined) {
       return { kind: 'empty' };
     }
-    if (record.dispatching === true) {
+    if (record.dispatchingId !== undefined) {
       return { kind: 'dispatching' };
     }
     const input = record.inputQueue.shift();
     if (input === undefined) {
       return { kind: 'empty' };
     }
-    record.dispatching = true;
+    record.dispatchingId = input.id;
     return { kind: 'input', input };
   }
 
@@ -240,7 +300,7 @@ export class SessionTable {
   releaseDispatch(sessionId: string): void {
     const record = this.sessions.get(sessionId);
     if (record !== undefined) {
-      delete record.dispatching;
+      delete record.dispatchingId;
     }
   }
 
@@ -248,12 +308,14 @@ export class SessionTable {
    * 这条会话**还有话没跑**吗：队里压着的，或者已经交出去、还没落地的那一句。
    *
    * `submit` 用它决定新来的一句该不该直接跑。只看相位是不够的，理由与
-   * {@link SessionRecord.dispatching} 上写的是同一条：那段窗口里相位还是 `queued`，
+   * {@link SessionRecord.dispatchingId} 上写的是同一条：那段窗口里相位还是 `queued`，
    * 而"直接跑"会让两句乱序执行。
    */
   hasBacklog(sessionId: string): boolean {
     const record = this.sessions.get(sessionId);
-    return record !== undefined && (record.inputQueue.length > 0 || record.dispatching === true);
+    return (
+      record !== undefined && (record.inputQueue.length > 0 || record.dispatchingId !== undefined)
+    );
   }
 
   /**
@@ -281,12 +343,12 @@ export class SessionTable {
      * 修好的那一半是：相位会落回去、队里其余的全部撤掉。修之前是**永远撤不掉**
      * （队列原样留着，预算一腾出来它又自己冒出来跑一遍）。
      */
-    const pending = record.inputQueue.length > 0 || record.dispatching === true;
+    const pending = record.inputQueue.length > 0 || record.dispatchingId !== undefined;
     if (!pending) {
       return false;
     }
     record.inputQueue.length = 0;
-    delete record.dispatching;
+    delete record.dispatchingId;
     return true;
   }
 
