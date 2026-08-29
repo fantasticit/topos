@@ -221,6 +221,46 @@ describe('助手那一段的耗时', () => {
     expect(shown?.getAttribute('data-assistant-duration')).toBe('48009');
     expect(shown?.textContent).toBe(durationTextOf(48_009));
   });
+
+  it('耗时序列已排除无正文运行，对齐可见助手轮次', () => {
+    const state = fold(
+      [frame(1, { type: 'message.delta', channel: 'answer', text: '第二次回答' }, 'r2')],
+      true,
+    );
+
+    paint(state, [48_009]);
+
+    expect(
+      document.querySelector('[data-assistant-duration]')?.getAttribute('data-assistant-duration'),
+    ).toBe('48009');
+  });
+
+  it('长历史截掉前部轮次后，仍取当前可见轮次的耗时', () => {
+    const rows = [
+      { id: 'old', kind: 'text' as const, seq: 1, frozen: true, text: '旧回答' },
+      {
+        id: 'user',
+        kind: 'text' as const,
+        seq: 2,
+        frozen: true,
+        text: '新问题',
+        role: 'user' as const,
+      },
+      ...Array.from({ length: 399 }, (_, index) => ({
+        id: `new-${index}`,
+        kind: 'notice' as const,
+        seq: index + 3,
+        frozen: true,
+        text: `新回答 ${index}`,
+      })),
+    ];
+
+    paint({ ...emptyTranscript(), rows }, [111, 222]);
+
+    expect(
+      document.querySelector('[data-assistant-duration]')?.getAttribute('data-assistant-duration'),
+    ).toBe('222');
+  });
 });
 
 /**

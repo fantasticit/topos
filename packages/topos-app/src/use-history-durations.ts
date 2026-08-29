@@ -2,6 +2,17 @@ import { useEffect, useState } from 'react';
 
 import type { HostBridge } from './host-bridge.js';
 import { readSessionReplay } from './observability-commands.js';
+import { isMutedNotice } from './notice-fields.js';
+import type { SessionReplayRun } from '@topos/core/observability';
+
+function hasVisibleOutput(run: SessionReplayRun): boolean {
+  return run.entries.some(
+    (entry) =>
+      (entry.kind === 'assistant' &&
+        ((entry.text ?? '').trim() !== '' || entry.toolCalls.length > 0)) ||
+      (entry.kind === 'notice' && !isMutedNotice(entry.code)),
+  );
+}
 
 /**
  * 从会话记账中取回历史运行的真实墙钟。
@@ -31,7 +42,7 @@ export function useHistoryDurations(
     })
       .then((replay) => {
         if (active) {
-          setDurations(replay.runs.map((run) => run.durationMs));
+          setDurations(replay.runs.filter(hasVisibleOutput).map((run) => run.durationMs));
         }
       })
       .catch(() => {

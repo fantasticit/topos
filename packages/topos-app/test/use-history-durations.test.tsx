@@ -27,8 +27,37 @@ it('从 session.replay 取回真实墙钟，并保留老运行的缺失位', asy
         replay: {
           events: 4,
           runs: [
-            { runId: 'r1', turns: 1, entries: [], durationMs: 48_009 },
-            { runId: 'legacy', turns: 1, entries: [] },
+            {
+              runId: 'empty-failure',
+              turns: 0,
+              entries: [{ kind: 'user', seq: 1, text: '失败请求', attachments: 0 }],
+              durationMs: 999,
+            },
+            {
+              runId: 'muted-only',
+              turns: 0,
+              entries: [
+                {
+                  kind: 'notice',
+                  seq: 2,
+                  level: 'info',
+                  message: '用量已补齐',
+                  code: 'MODEL_USAGE_FILLED',
+                },
+              ],
+              durationMs: 888,
+            },
+            {
+              runId: 'r1',
+              turns: 1,
+              entries: [{ kind: 'assistant', seq: 3, text: '回答', toolCalls: [] }],
+              durationMs: 48_009,
+            },
+            {
+              runId: 'legacy',
+              turns: 1,
+              entries: [{ kind: 'assistant', seq: 4, text: '旧回答', toolCalls: [] }],
+            },
           ],
         },
       };

@@ -123,13 +123,14 @@ export function TranscriptPane(props: {
    * 后果是超过五十行的对话里模型后面说的每个字都不显示（而 `ScrollToLatest`
    * 还在跟着 `lastSeq` 往下滚一片空白），被过滤掉的行还白占额度。
    */
-  const rows = windowRows(surfaceRows(props.transcript.rows), TRANSCRIPT_WINDOW);
+  const surface = surfaceRows(props.transcript.rows);
+  const durationByRowId = durationRowsOf(groupTurns(surface), props.historicalDurations ?? []);
+  const rows = windowRows(surface, TRANSCRIPT_WINDOW);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
   const artifacts = sessionArtifactsOf(props.library ?? [], props.session?.sessionId ?? null);
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
-  let assistantIndex = 0;
   return (
     <section
       data-view="transcript"
@@ -149,8 +150,9 @@ export function TranscriptPane(props: {
                 />
               );
             }
-            const historicalDurationMs = props.historicalDurations?.[assistantIndex];
-            assistantIndex += 1;
+            const historicalDurationMs = block.rows
+              .map((row) => durationByRowId.get(row.id))
+              .find((duration) => duration !== undefined);
             return (
               <AssistantTurn
                 key={block.rows[0]?.id ?? 'assistant'}
@@ -191,6 +193,27 @@ export function TranscriptPane(props: {
       )}
     </section>
   );
+}
+
+function durationRowsOf(
+  blocks: ReturnType<typeof groupTurns>,
+  durations: readonly (number | undefined)[],
+): ReadonlyMap<string, number> {
+  const byRow = new Map<string, number>();
+  let assistantIndex = 0;
+  for (const block of blocks) {
+    if (block.kind !== 'assistant') {
+      continue;
+    }
+    const duration = durations[assistantIndex];
+    assistantIndex += 1;
+    if (duration !== undefined) {
+      for (const row of block.rows) {
+        byRow.set(row.id, duration);
+      }
+    }
+  }
+  return byRow;
 }
 
 /**
