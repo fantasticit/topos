@@ -39,8 +39,10 @@
  * 这里要的东西比接缝小得多——一个宿主实例上挂一个探针，`WeakMap` 就够，且宿主被回收
  * 时它跟着走。
  */
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { daemonHeartbeatPath, parseHeartbeat } from '../health/record.js';
 import type { ToposHost } from '../host.js';
 
 import { createAutomationStore, type AutomationStore } from './store.js';
@@ -142,6 +144,84 @@ export async function resolveSchedulerStatus(
   } catch {
     return SCHEDULER_SILENT;
   }
+}
+
+// ---------------------------------------------------------------------------
+// 「应用最后一次运行到什么时候」
+// ---------------------------------------------------------------------------
+
+/**
+ * 空白区间的起点：**应用最后一次运行到的那个时刻**。
+ *
+ * 它是 `automation/missed.ts` 推导"错过了几次"的唯一输入，来源是心跳记录的
+ * `beatEpochMs`（`health/record.ts`）——那份文件是后台服务写的，它一死文件就停在
+ * 最后一拍上。
+ */
+export interface AutomationDowntime {
+  readonly lastAliveEpochMs: number;
+}
+
+/**
+ * 取一次这个读数。**由组合根提供；没有提供方是正常形态，不是缺失。**
+ *
+ * 形状与 `AutomationSchedulerProbe` 一致，理由也一致（`preview.seam` 的样板）：
+ * 定义在这里、提供方由组合根装、缺省一个都不接、不接的结果是**那一格整个缺席**
+ * 而不是一个 0。0 的意思是"一次都没错过"，那是一句凭空的好消息。
+ */
+export type AutomationDowntimeProbe = () => AutomationDowntime | undefined;
+
+const DOWNTIMES = new WeakMap<ToposHost, AutomationDowntimeProbe>();
+
+/** 装一个读数，返回撤销它的句柄。撤销时**只撤自己那一个**（与探针同一条规矩）。 */
+export function provideAutomationDowntime(
+  host: ToposHost,
+  probe: AutomationDowntimeProbe,
+): () => void {
+  DOWNTIMES.set(host, probe);
+  return () => {
+    if (DOWNTIMES.get(host) === probe) {
+      DOWNTIMES.delete(host);
+    }
+  };
+}
+
+export function automationDowntimeFor(host: ToposHost): AutomationDowntimeProbe | undefined {
+  return DOWNTIMES.get(host);
+}
+
+/**
+ * 从盘上那份心跳里把「最后一次活着」取出来，**并在这一刻就冻住**。
+ *
+ * ## 为什么是"捕获"而不是"每次去读"
+ *
+ * 后台服务起来之后**第一件事就是拍一拍**（`startHeartbeat` 里那句"起来就先写一拍"）。
+ * 也就是说，等到 `automation.list` 被调的时候，盘上那份心跳记的已经是**本次运行**的
+ * 时刻了——"上一次运行到哪"这个问题那时再也答不出来，而现读现算得到的会是一个恒等于
+ * "刚刚"的起点，于是错过次数恒为 0：一句每次都说得出口、每次都是假的好消息。
+ *
+ * 所以这个函数要在**起心跳之前**被调一次，把上一次运行留下的那个时刻拿在手里。
+ * 读不到、或者读不回来，都是 `undefined`——**"不知道"不许被翻成"零次"**。
+ */
+export function captureAutomationDowntime(home: string): AutomationDowntimeProbe {
+  const captured = lastAliveIn(home);
+  return () => captured;
+}
+
+function lastAliveIn(home: string): AutomationDowntime | undefined {
+  let text: string;
+  try {
+    text = readFileSync(daemonHeartbeatPath(home), 'utf8');
+  } catch {
+    /*
+     * 文件不在（正常收场会把它删掉）与读不动（权限、IO）在这里是同一档：两种情形下
+     * 「应用最后一次运行到什么时候」都没有答案。**这两件事的区别归 `health/probe.ts`
+     * 管**（它必须分开，因为一个说"没在跑"、一个说"不知道"，下一步不一样）；
+     * 本函数的下游只有一个分支——有起点就推导，没有就那一格缺席。
+     */
+    return undefined;
+  }
+  const record = parseHeartbeat(text);
+  return record === undefined ? undefined : { lastAliveEpochMs: record.beatEpochMs };
 }
 
 /** **全仓唯一读系统时区的地方**（理由见文件头第一节）。 */

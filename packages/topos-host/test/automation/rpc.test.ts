@@ -28,12 +28,16 @@ import {
 } from '@/automation/store.js';
 import type { AutomationRunRecord, AutomationTask } from '@/automation/types.js';
 import {
+  captureAutomationDowntime,
   hostAutomationTimeZone,
+  provideAutomationDowntime,
   provideAutomationScheduler,
+  type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
 } from '@/automation/wiring.js';
 import { dispatchControl } from '@/control.js';
 import { isHostError } from '@/errors.js';
+import { daemonHeartbeatPath, serializeHeartbeat } from '@/health/record.js';
 
 import { withHost } from '../support.js';
 
@@ -47,6 +51,9 @@ const SEP1_0900_SH = 1_788_224_400_000;
 const SEP1_0730_SH = 1_788_219_000_000;
 /** 2026-09-02 09:00 Asia/Shanghai：下一个窗口。 */
 const SEP2_0900_SH = 1_788_310_800_000;
+/** 2026-09-03 09:00 Asia/Shanghai。 */
+const SEP3_0900_SH = 1_788_397_200_000;
+const HOUR = 3_600_000;
 
 const DAILY: AutomationTask = {
   taskId: 'daily-report',
@@ -65,6 +72,8 @@ interface Fixture {
   readonly ctx: AutomationRpcContext;
   /** 换一个探针再造一份上下文：验"有后台服务时如实转述"用它。 */
   withProbe(probe: AutomationSchedulerProbe | undefined): AutomationRpcContext;
+  /** 装一条「应用最后一次运行到什么时候」的读数：验"错过了几次"用它。 */
+  withDowntime(probe: AutomationDowntimeProbe): AutomationRpcContext;
   /** 手工往任务目录里放一份文件——**模拟的就是用户拿编辑器写的那一下**。 */
   seed(name: string, contents: string): Promise<void>;
   setNow(at: number): void;
@@ -106,6 +115,7 @@ async function fixture(): Promise<Fixture> {
   return {
     ctx: withProbe(undefined),
     withProbe,
+    withDowntime: (downtime) => ({ store, now: () => clock, downtime }),
     seed: async (name, contents) => {
       await mkdir(taskDir, { recursive: true });
       await writeFile(path.join(taskDir, name), contents, 'utf8');
@@ -385,6 +395,86 @@ describe('运行记录：今天恒为空，且空得说得出原因', () => {
   });
 });
 
+/*
+ * design §6：应用不运行时定时任务不执行，错过的触发**不补跑**——那么"错过了几次"
+ * 这句话必须有人说得出来。它是**推导**出来的（空白区间 × 既有的调度判定，再与运行
+ * 记录取差集），一个字节都不往 `EventStore` 里写。
+ *
+ * 这一段守的是它在协议上的形状；推导本身的用例在 `missed.test.ts`。
+ */
+describe('错过的窗口：只落在 automation.list 上，且只在说得出起点时才说', () => {
+  const lastAliveAt =
+    (at: number): AutomationDowntimeProbe =>
+    () => ({ lastAliveEpochMs: at });
+
+  it('停机跨过三个窗口：列表上那一行报三次，最近一次是最后那个', async () => {
+    const f = await fixture();
+    await save(f.ctx, DAILY);
+    const ctx = f.withDowntime(lastAliveAt(SEP1_0730_SH));
+    f.setNow(SEP3_0900_SH + HOUR);
+
+    const [row] = rowsOf(await runAutomation(ctx, 'automation.list', {}));
+
+    expect(row?.missedRuns?.count).toBe(3);
+    expect(row?.missedRuns?.latestEpochMs).toBe(SEP3_0900_SH);
+    expect(row?.missedRuns?.sinceEpochMs).toBe(SEP1_0730_SH);
+  });
+
+  /*
+   * **"不知道"与"零次"不是一回事。** 没有起点就推不出区间，这时候在回执里写一个 0
+   * 是一句凭空的好消息——界面会据此画出"没有错过任何一次"，而真相是没人知道。
+   */
+  it('说不出起点时那一格整个缺席，不是零次', async () => {
+    const f = await fixture();
+    await save(f.ctx, DAILY);
+    f.setNow(SEP3_0900_SH + HOUR);
+
+    const [row] = rowsOf(await runAutomation(f.ctx, 'automation.list', {}));
+
+    expect(row === undefined ? 'no-row' : 'missedRuns' in row).toBe(false);
+  });
+
+  it('读数自己出岔子时同样缺席，绝不冒充"一次都没错过"', async () => {
+    const f = await fixture();
+    await save(f.ctx, DAILY);
+    const ctx = f.withDowntime(() => {
+      throw new Error('心跳读数炸了');
+    });
+    f.setNow(SEP3_0900_SH + HOUR);
+
+    const [row] = rowsOf(await runAutomation(ctx, 'automation.list', {}));
+
+    expect(row === undefined ? 'no-row' : 'missedRuns' in row).toBe(false);
+  });
+
+  /*
+   * 刚存下的这一条在空白区间里**还不存在**，给它算一个错过次数就是凭空扣一顶帽子。
+   * 同理 `automation.read`：那两条的入参里没有任何东西能证明这条任务当时在册。
+   */
+  it('automation.save 与 automation.read 都不带这一格', async () => {
+    const f = await fixture();
+    const ctx = f.withDowntime(lastAliveAt(SEP1_0730_SH));
+    f.setNow(SEP3_0900_SH + HOUR);
+
+    const saved = rowOf(await save(ctx, DAILY));
+    const read = rowOf(await runAutomation(ctx, 'automation.read', { taskId: DAILY.taskId }));
+
+    expect('missedRuns' in saved).toBe(false);
+    expect('missedRuns' in read).toBe(false);
+  });
+
+  it('停用的任务不报错过次数：它本来就不会跑', async () => {
+    const f = await fixture();
+    await save(f.ctx, { ...DAILY, enabled: false });
+    const ctx = f.withDowntime(lastAliveAt(SEP1_0730_SH));
+    f.setNow(SEP3_0900_SH + HOUR);
+
+    const [row] = rowsOf(await runAutomation(ctx, 'automation.list', {}));
+
+    expect(row === undefined ? 'no-row' : 'missedRuns' in row).toBe(false);
+  });
+});
+
 describe('装配：宿主定时区，控制面接得上', () => {
   it('宿主定的缺省时区是一个 Intl 认得的名字', () => {
     expect(() =>
@@ -429,6 +519,101 @@ describe('装配：宿主定时区，控制面接得上', () => {
 
       expect(schedulerOf(asRecord(stopped).result).state).toBe('stopped');
       expect(schedulerOf(asRecord(after).result).state).toBe('unavailable');
+    });
+  });
+
+  /*
+   * 「应用最后一次运行到什么时候」的答案在心跳文件里（`beatEpochMs`）。
+   *
+   * **读数在 `captureAutomationDowntime` 被调的那一刻就冻住**，不是等到
+   * `automation.list` 才去读盘——后台服务自己起来之后第一件事就是拍一拍
+   * （`startHeartbeat` 起来就先写一拍），到那时盘上那份已经是本次运行的了，
+   * 上一次运行到哪去了这个问题再也答不出来。
+   */
+  const seedHeartbeat = (home: string, beatEpochMs: number): Promise<void> =>
+    writeFile(
+      daemonHeartbeatPath(home),
+      serializeHeartbeat({
+        version: 1,
+        pid: process.pid,
+        startedEpochMs: beatEpochMs - HOUR,
+        beatEpochMs,
+        lastScheduledEpochMs: beatEpochMs - 1_000,
+        supervision: 'on-demand',
+        beatIntervalMs: 5_000,
+        scheduleIntervalMs: 30_000,
+      }),
+      'utf8',
+    );
+
+  it('心跳文件里的最后一拍就是空白区间的起点', async () => {
+    await withHost(async (host) => {
+      await seedHeartbeat(host.process.home, SEP1_0730_SH);
+
+      expect(captureAutomationDowntime(host.process.home)()).toEqual({
+        lastAliveEpochMs: SEP1_0730_SH,
+      });
+    });
+  });
+
+  /*
+   * **本次运行盖掉那份心跳之后，读数不许跟着变。** 后台服务起来就先拍一拍，现读现算
+   * 拿到的永远是"刚刚"，于是错过次数恒为 0——一句每次都说得出口、每次都是假的好消息。
+   */
+  it('捕获之后心跳被本次运行盖掉，读数仍是上一次那个时刻', async () => {
+    await withHost(async (host) => {
+      await seedHeartbeat(host.process.home, SEP1_0730_SH);
+      const probe = captureAutomationDowntime(host.process.home);
+      await seedHeartbeat(host.process.home, SEP3_0900_SH);
+
+      expect(probe()).toEqual({ lastAliveEpochMs: SEP1_0730_SH });
+    });
+  });
+
+  it('没有心跳文件时读数缺席——那时"最后一次活着"是真的不知道', async () => {
+    await withHost(async (host) => {
+      await Promise.resolve();
+
+      expect(captureAutomationDowntime(host.process.home)()).toBeUndefined();
+    });
+  });
+
+  it('装上读数之后，走真宿主的 automation.list 带出错过次数', async () => {
+    await withHost(async (host) => {
+      /*
+       * 这一条走的是产线那份上下文（`handleAutomation` 里的 `now: Date.now`），
+       * 因此时刻**相对真实墙钟**取，不用钉死的常量——钉死的那种会在日历翻过去之后
+       * 变成一条与被测的事情毫无关系的红。
+       */
+      const missedAt = Date.now() - 2 * HOUR;
+      await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'automation.save',
+        params: { task: { ...DAILY, trigger: { kind: 'once', atEpochMs: missedAt } } },
+      });
+      const revoke = provideAutomationDowntime(host, () => ({
+        lastAliveEpochMs: missedAt - HOUR,
+      }));
+      const listed = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'automation.list',
+        params: {},
+      });
+      revoke();
+      const after = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'automation.list',
+        params: {},
+      });
+
+      const [row] = rowsOf(asRecord(listed).result);
+      expect(row?.missedRuns?.count).toBe(1);
+      expect(row?.missedRuns?.latestEpochMs).toBe(missedAt);
+      const [gone] = rowsOf(asRecord(after).result);
+      expect(gone === undefined ? 'no-row' : 'missedRuns' in gone).toBe(false);
     });
   });
 

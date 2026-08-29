@@ -39,6 +39,19 @@
  * **五条方法的公共字段**：少任何一条，界面就有一条路径能画出一屏"任务已保存"而不说
  * 它不会跑。那一档怎么来的写在 `automation/wiring.ts` 的文件头。
  *
+ * ## 四、「应用没开着的时候错过了几次」——推导，不记录
+ *
+ * 后台服务跟着应用生死之后，"应用不在跑就没有调度器"是**正常形态**；于是"这段时间
+ * 里本该触发几次"这句话必须有人说得出来，否则用户看到的是一条什么都没发生的任务。
+ *
+ * 它**只落在 `automation.list` 上**，且**一个字节都不往 `EventStore` 里写**——停机
+ * 期间没有任何进程能写记录，重启后补写等于在只追加的审计流里追认一段自己没经历过的
+ * 历史。推导本身住在 `automation/missed.ts`，起点由 `downtime` 这条接缝供上。
+ *
+ * **`automation.save` / `automation.read` 不带这一格**：那两条的入参里没有任何东西
+ * 证明这条任务在空白区间里就已经在册，而给一条刚建好的任务报一个错过次数，是凭空
+ * 造一条坏消息。
+ *
  * ## 运行记录：不区分"从没跑过"与"跑过但记录被清了"
  *
  * **判断是：不区分，而且今天也答不出来。** 两条理由：
@@ -55,13 +68,17 @@
  * 将来后台服务在了而表仍空 → 那才是"还没到第一次触发"。这个区别**用得着的时候
  * 自然是准的**，不需要现在猜。
  */
+import { deriveMissedRuns, type AutomationMissedRuns } from './automation/missed.js';
 import { evaluateSchedule, type ScheduleDecision } from './automation/schedule.js';
 import type { AutomationStore } from './automation/store.js';
 import type { AutomationRunRecord, AutomationTask } from './automation/types.js';
 import {
+  automationDowntimeFor,
   automationSchedulerProbeFor,
   automationStoreFor,
   resolveSchedulerStatus,
+  type AutomationDowntime,
+  type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
   type AutomationSchedulerStatus,
 } from './automation/wiring.js';
@@ -98,6 +115,14 @@ export type AutomationNextRun =
 export interface AutomationTaskRow {
   readonly task: AutomationTask;
   readonly nextRun: AutomationNextRun;
+  /**
+   * 应用未运行期间错过的触发。**推导出来的，不落任何记录**（见文件头第四节）。
+   *
+   * **只出现在 `automation.list` 上，而且只在说得出空白区间起点时才出现。** 缺席的
+   * 意思是"这一格答不出来"，不是"一次都没错过"——把两者并成一个 0 会让界面画出一句
+   * 凭空的好消息。
+   */
+  readonly missedRuns?: AutomationMissedRuns;
 }
 
 export interface AutomationRpcContext {
@@ -106,6 +131,14 @@ export interface AutomationRpcContext {
   readonly now: () => number;
   /** 后台服务探针。**缺席是今天的正常形态**（见 `automation/wiring.ts`）。 */
   readonly scheduler?: AutomationSchedulerProbe | undefined;
+  /**
+   * 「应用最后一次运行到什么时候」。**缺席即不推导错过次数**，不是零次。
+   *
+   * 它与 `scheduler` 是两件事：那一格说的是"此刻有没有东西在跑"，这一格说的是
+   * "上一次停在哪"。同一个探针答不了两个问题——后者只有在**本次运行盖掉那份心跳
+   * 之前**取一次才答得出来（理由写在 `captureAutomationDowntime` 上）。
+   */
+  readonly downtime?: AutomationDowntimeProbe | undefined;
 }
 
 interface WithScheduler {
@@ -173,9 +206,48 @@ function notFound(id: string): HostError {
   );
 }
 
+/**
+ * 读一次「应用最后一次运行到什么时候」。**读数自己出岔子时缺席**，不拖垮整条方法。
+ *
+ * 与 `resolveSchedulerStatus` 那一处同一条规矩：探针炸了不许翻成一个乐观的答案。
+ * 那边最坏的乐观是 `running`，这边最坏的乐观是 0（"一次都没错过"）。
+ */
+function readDowntime(probe: AutomationDowntimeProbe | undefined): AutomationDowntime | undefined {
+  if (probe === undefined) {
+    return undefined;
+  }
+  try {
+    return probe();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 列表。**只有这一条带「错过了几次」**（理由见 `AutomationTaskRow.missedRuns`）。
+ *
+ * 逐条串行地取差集，不并发：差集问的是 `EventStore`，而那一层的读是流式的，
+ * 三十几个窗口同时扫同一条流只会把一次翻页变成三十几倍的 IO，换不到任何东西
+ * ——这一格是画在列表上的一行字，不是热路径。
+ */
 async function listRows(ctx: AutomationRpcContext): Promise<readonly AutomationTaskRow[]> {
   const now = ctx.now();
-  return (await ctx.store.listTasks()).map((task) => rowOf(task, now));
+  const downtime = readDowntime(ctx.downtime);
+  const rows: AutomationTaskRow[] = [];
+  for (const task of await ctx.store.listTasks()) {
+    const row = rowOf(task, now);
+    const missed =
+      downtime === undefined
+        ? undefined
+        : await deriveMissedRuns({
+            task,
+            lastAliveEpochMs: downtime.lastAliveEpochMs,
+            nowEpochMs: now,
+            runs: ctx.store,
+          });
+    rows.push(missed === undefined ? row : { ...row, missedRuns: missed });
+  }
+  return rows;
 }
 
 async function readRow(ctx: AutomationRpcContext, id: string): Promise<AutomationTaskRow> {
@@ -251,11 +323,13 @@ export function handleAutomation(
   params: Record<string, unknown>,
 ): Promise<AutomationResult> {
   const probe = automationSchedulerProbeFor(host);
+  const downtime = automationDowntimeFor(host);
   return runAutomation(
     {
       store: automationStoreFor(host),
       now: Date.now,
       ...(probe === undefined ? {} : { scheduler: probe }),
+      ...(downtime === undefined ? {} : { downtime }),
     },
     method,
     params,
