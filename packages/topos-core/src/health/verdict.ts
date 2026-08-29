@@ -68,16 +68,24 @@ export type HeartbeatReading =
   | { readonly kind: 'unreadable' }
   | { readonly kind: 'present'; readonly record: HeartbeatRecord };
 
+/**
+ * 一次判定的结果：**判据与事实，没有一句给用户看的话**。
+ *
+ * ## 那句话为什么不在这里
+ *
+ * 它曾经在（一个 `detail: string` 字段，连同七条硬编了"定时任务"这个词的文案）。
+ * 而本目录的 `index.ts` 自己写着「core 只交判据——**它不认识"定时任务"这个词，
+ * 也不该认识**」：同一个目录里，一句自称与七句反例。
+ *
+ * 判据是 `(reason, supervision)` 这一对，它对任何一个消费者都成立；**把它翻成用户
+ * 读得懂的那句话是某个能力块的词汇**——今天是 `@topos/plugin-automation`
+ * （`node/health.ts` 的 `automationHealthDetail`），两个组合根从那一份引，不各写一份。
+ *
+ * 少了 `detail` 之后这个类型仍然是完备的：`reason` 是闭集，翻译层按它穷举。
+ */
 export interface HealthVerdict {
   readonly state: HealthState;
   readonly reason: HealthReason;
-  /**
-   * 这一档的理由，**一句可以直接摆给用户看的话**。
-   *
-   * 与 `AutomationSchedulerStatus.detail` 同一个路子：状态自己带着说辞，界面不必为
-   * 每一档各写一份，也就不会出现两处说法不一致。
-   */
-  readonly detail: string;
   /** 谁负责重启它。读不出心跳时是 `unknown`——**不许猜成已有平台托管**。 */
   readonly supervision: SupervisionKind;
   /** 最后一次成功调度的墙钟；不知道或从未成功过为 `null`。 */
@@ -91,50 +99,6 @@ export interface HealthInput {
   readonly nowEpochMs: number;
   /** pid 存活探测。注入，理由同上；判据与 `session-lock.ts` 那份一致（`EPERM` 算活着）。 */
   readonly isProcessAlive: (pid: number) => boolean;
-}
-
-const DIAGNOSTICS = '若反复出现，请在「设置 → 诊断」中查看运行环境检查结果。';
-const REOPEN = '请重新打开应用以启动后台服务。';
-
-/**
- * 「关掉应用它就停了」这句后果，只在没接平台自启时说。
- *
- * §6.3：拒绝了自启的用户必须有答案。这一段是那个答案唯一的载体——不说的话，
- * 用户看到的是一个显示"运行正常"的服务，而它在下班关掉应用的那一刻就没了。
- */
-const ON_DEMAND_CONSEQUENCE = '该服务随应用一同启动，关闭应用后定时任务将不会执行。';
-
-const HEALTHY_BASE = '后台服务运行正常，定时任务将按计划执行。';
-
-const DETAILS: Readonly<Record<Exclude<HealthReason, 'exited' | 'healthy'>, string>> = {
-  absent: `后台服务当前未运行，定时任务不会按计划执行。${REOPEN}`,
-  unreadable: `无法读取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。${REOPEN}${DIAGNOSTICS}`,
-  'beat-stale': `后台服务的进程仍在，但已停止上报运行状态，定时任务可能不会按计划执行。请退出并重新打开应用以恢复后台服务。${DIAGNOSTICS}`,
-  'schedule-stale': `后台服务的进程仍在，但定时任务的调度已停止推进，已到时间的任务不会被执行。请退出并重新打开应用以恢复后台服务。${DIAGNOSTICS}`,
-};
-
-/**
- * 退出之后没被拉起来时说什么，取决于**谁本该拉它**。
- *
- * 这就是 §6.2 要的那个"看得见的降级"：平台机制没接上时，用户读到的不是一句含糊的
- * "服务已停止"，而是"没有任何东西会自动恢复它"。
- */
-function exitedDetail(supervision: SupervisionKind): string {
-  const opening = '后台服务已停止运行，定时任务不会按计划执行。';
-  if (supervision === 'platform') {
-    return `${opening}系统的自动重启未能将其恢复。${REOPEN}${DIAGNOSTICS}`;
-  }
-  return `${opening}该服务尚未设置为随登录自动启动，因此不会自行恢复。${REOPEN}`;
-}
-
-function detailOf(reason: HealthReason, supervision: SupervisionKind): string {
-  if (reason === 'exited') {
-    return exitedDetail(supervision);
-  }
-  if (reason === 'healthy') {
-    return supervision === 'on-demand' ? `${HEALTHY_BASE}${ON_DEMAND_CONSEQUENCE}` : HEALTHY_BASE;
-  }
-  return DETAILS[reason];
 }
 
 const STATE_OF: Readonly<Record<HealthReason, HealthState>> = {
@@ -154,7 +118,6 @@ function verdict(
   return {
     state: STATE_OF[reason],
     reason,
-    detail: detailOf(reason, supervision),
     supervision,
     lastScheduledEpochMs: record?.lastScheduledEpochMs ?? null,
     pid: record?.pid ?? null,

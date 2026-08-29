@@ -21,6 +21,7 @@ import {
 } from '@topos/core/health';
 
 import {
+  automationHealthDetail,
   resolveSchedulerStatus,
   type AutomationSchedulerStatus,
 } from '@topos/plugin-automation/node';
@@ -95,15 +96,28 @@ describe('接成「定时任务」那一侧的探针', () => {
   const probeFor = async (verdict: HealthVerdict): Promise<AutomationSchedulerStatus> =>
     automationSchedulerProbeFrom(() => verdict)();
 
-  it('三档一一对上，理由那句话原样带过去', async () => {
+  /**
+   * **说明取的是插件包那一份翻译，本包不另写一句。**
+   *
+   * 判据里已经没有句子了（`HealthVerdict` 只交 `reason` 与 `supervision`）——
+   * 那七条文案硬编着"定时任务"这个词，而 core 不认识它。翻译住在
+   * `@topos/plugin-automation`，两个组合根引同一份；这里断的就是"确实引的是那一份"。
+   */
+  it('三档一一对上，说明取的是插件包那一份翻译', async () => {
     const running = verdictOf({ kind: 'present', record: record() });
     const stopped = verdictOf({ kind: 'absent' });
     const unhealthy = verdictOf({ kind: 'unreadable' });
-    expect(await probeFor(running)).toStrictEqual({ state: 'running', detail: running.detail });
-    expect(await probeFor(stopped)).toStrictEqual({ state: 'stopped', detail: stopped.detail });
+    expect(await probeFor(running)).toStrictEqual({
+      state: 'running',
+      detail: automationHealthDetail(running),
+    });
+    expect(await probeFor(stopped)).toStrictEqual({
+      state: 'stopped',
+      detail: automationHealthDetail(stopped),
+    });
     expect(await probeFor(unhealthy)).toStrictEqual({
       state: 'unhealthy',
-      detail: unhealthy.detail,
+      detail: automationHealthDetail(unhealthy),
     });
   });
 

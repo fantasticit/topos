@@ -15,9 +15,12 @@
  *     两条方向相反、各自都对的版本（`process-alive.ts` 把 `EPERM` 判成活着、
  *     `daemon-endpoint.ts` 判成陈旧），core 挑一条就是替调用方选边。本包选的是前者，
  *     在这里明写一次。
- *  2. **翻成四档**——`AutomationSchedulerStatus` 比健康判定多一个 `unavailable`
- *     （"本进程压根没有后台服务这东西"），那是「定时任务」专有的一层，core 不认识
- *     这个词，也不该认识。
+ *  2. **探针怎么装**——挂在 `ToposHost` 上，那是这个组合根自己的类型。
+ *
+ * **翻成四档不在这两件里**：`AutomationSchedulerStatus` 比健康判定多一个
+ * `unavailable`（"本进程压根没有后台服务这东西"），那是「定时任务」专有的一层，
+ * core 不认识这个词、也不该认识——但它同样不该被两个组合根各写一份，于是它住在
+ * `@topos/plugin-automation/node`，两边引同一份（`automationSchedulerStatusOf`）。
  *
  * ## 这条路为什么"不经主循环"
  *
@@ -39,6 +42,7 @@ import {
 
 import {
   SCHEDULER_SILENT,
+  automationSchedulerStatusOf,
   type AutomationSchedulerProbe,
   type AutomationSchedulerStatus,
 } from '@topos/plugin-automation/node';
@@ -81,21 +85,24 @@ const PROBE_FAILED: AutomationSchedulerStatus = SCHEDULER_SILENT;
 /**
  * 把一条健康判据接成「定时任务」那一侧的探针。
  *
- * **只做映射，不做判断**：三档同名同义原样过去，`detail` 一字不改地带过去——两处
- * 各写一份说辞的结果是它们迟早不一致，而用户会同时看到两句。
+ * ## 这个函数留在宿主，而它调的那个翻译不在
  *
- * 这个函数不产出 `unavailable`：那一档的意思是"本进程压根没有后台服务这东西"，
- * 由**没有装探针**推导出来（`resolveSchedulerStatus`）。装上了探针还答 `unavailable`
- * 会让那句推导变成一句假话。
+ * 判据翻成四档与那句给用户看的话住在 `@topos/plugin-automation/node`
+ * （`automationSchedulerStatusOf`）：**两个组合根翻出来的必须是同一句**，各写一份
+ * 的下场本仓已经见过（`SCHEDULER_SILENT` 曾经被抄成两份，后半句分叉成两种说法）。
+ *
+ * 留在这里的是**这个组合根自己那一半**：`read` 从哪来（本包的 `readHealth`，带着
+ * 本包那条 pid 判据），以及它抛错时落哪一档。命令行那一路有自己的 `read`，
+ * 但翻译走同一份。
+ *
+ * `read()` 抛错落 `unhealthy` 而不是 `stopped`：真相是不知道。
  */
 export function automationSchedulerProbeFrom(read: () => HealthVerdict): AutomationSchedulerProbe {
   return () => {
-    let verdict: HealthVerdict;
     try {
-      verdict = read();
+      return automationSchedulerStatusOf(read());
     } catch {
       return PROBE_FAILED;
     }
-    return { state: verdict.state, detail: verdict.detail };
   };
 }

@@ -16,6 +16,7 @@ export {
   type AutomationTaskFailure,
   type AutomationTaskScan,
 } from './store.js';
+export { automationHealthDetail, automationSchedulerStatusOf } from './health.js';
 export {
   SCHEDULER_SILENT,
   automationStoreFor,

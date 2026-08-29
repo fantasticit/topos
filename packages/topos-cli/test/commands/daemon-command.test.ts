@@ -25,6 +25,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { serializeHeartbeat, type HealthVerdict, type HeartbeatRecord } from '@topos/core/health';
+import { automationHealthDetail } from '@topos/plugin-automation/node';
 
 import { parseArgs } from '@/commands/args';
 import { DAEMON_ACTIONS, daemonCommand } from '@/commands/daemon';
@@ -234,7 +235,7 @@ describe('daemon status：调度器状态走 @topos/core 的真判定', () => {
     });
 
     expect(verdict.state).toBe('running');
-    expect(await statusOf(home)).toContain(verdict.detail);
+    expect(await statusOf(home)).toContain(automationHealthDetail(verdict));
   });
 
   /**
@@ -267,8 +268,8 @@ describe('daemon status：调度器状态走 @topos/core 的真判定', () => {
      * 两边各比一次。**只比"两次输出不一样"是不够的**：那一行「最近一次心跳」取的是
      * 文件修改时间，两个临时目录本来就差着几毫秒，于是探针被整根拆掉时那条断言照样绿。
      */
-    expect(said).toContain(wedged.detail);
-    expect(said).not.toContain(verdictIn(healthyHome).detail);
+    expect(said).toContain(automationHealthDetail(wedged));
+    expect(said).not.toContain(automationHealthDetail(verdictIn(healthyHome)));
   });
 });
 

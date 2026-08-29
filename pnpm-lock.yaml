@@ -152,6 +152,9 @@ importers:
       '@topos/plugin-artifact':
         specifier: workspace:*
         version: link:../topos-plugin-artifact
+      '@topos/plugin-automation':
+        specifier: workspace:*
+        version: link:../topos-plugin-automation
       '@topos/plugin-context':
         specifier: workspace:*
         version: link:../topos-plugin-context

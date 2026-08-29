@@ -39,6 +39,7 @@ import { spawn } from 'node:child_process';
 
 import { resolveAgentHome } from '@topos/core';
 import type { HealthVerdict } from '@topos/core/health';
+import { automationHealthDetail } from '@topos/plugin-automation/node';
 
 import { EXIT_CODES } from '../exit-codes.js';
 
@@ -148,6 +149,10 @@ async function runningDaemon(
  * **这条命令的健康判定走的是与桌面宿主同一份判据**（`@topos/core/health`），
  * 探针在本进程里装一次（`readDaemonHealth`），不是从别处继承来的。
  *
+ * **翻成给用户看的那句话同样只有一份**（`@topos/plugin-automation` 的
+ * `automationHealthDetail`）：判据里没有句子，句子里有"定时任务"这个词，而 core 不
+ * 认识它。两处各写一份的下场本仓已经见过——同一件事在屏幕上有两种说法。
+ *
  * 不装它的话，这条命令只答得出"有没有一个活着的进程号"——而那与"定时任务到点会不会
  * 真的执行"会分叉：进程活蹦乱跳、端口连得上，调度早就不推进了。用户读到"正在运行"，
  * 而一整夜的任务一条都没跑。论证见 `topos-plugin-automation` design §4。
@@ -173,7 +178,7 @@ async function statusCommand(deps: DaemonDeps, paths: DaemonRecordPaths): Promis
    * 退出码也跟着它——这条命令的下游（`start` 的占位检查、脚本里的 `if`）认的就是它。
    * 这一行来自心跳记录，答的是"定时任务到点会不会真的执行"。
    */
-  lines.push(`运行情况：${healthOf(deps, paths).detail}`);
+  lines.push(`运行情况：${automationHealthDetail(healthOf(deps, paths))}`);
   if (running === null) {
     lines.push('请执行 topos daemon start 启动后台服务。');
   }
