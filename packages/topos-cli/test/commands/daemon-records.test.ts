@@ -1,13 +1,15 @@
 /**
  * 后台服务落在盘上那两份记录的**客户端读法**。
  *
- * 这一档守的不是"读得出来"，而是**它刻意比宿主那份窄**：它只回答"进程号是多少、
- * 端口是多少、最近一次心跳是什么时候"，一个判定都不下。判定的主人是
- * `@topos/host`（`daemon-endpoint.ts` 的五档、`health/verdict.ts` 的三档），
- * 理由写在被测文件的文件头上。
+ * 两份记录的处境**不一样，这里也就分两组守**：
  *
- * 因此这里的每一条都在钉那条界线：**读得到就是读得到，读不到就是没有**，
- * 不许出现第三套"这份记录还作不作数"的说法。
+ *  - **连接记录（`daemon.json`）刻意比宿主那份窄**：只回答"进程号是多少、端口是多少"，
+ *    一个判定都不下。严的那一份（`@topos/host` 的 `daemon-endpoint.ts` 五档）之所以严，
+ *    是因为它的下一步是把引导凭据发出去，而本包一个凭据都不读。于是这几条钉的是那条
+ *    界线：**读得到就是读得到，读不到就是没有**，不许出现第三套"这份记录还作不作数"。
+ *  - **心跳记录走的是共用判定**：格式与三档判定住在 `@topos/core/health`，命令行在
+ *    `readDaemonHealth` 里装一次探针（`topos-plugin-automation` design §4）。那几条
+ *    守的因此不是判得对不对（core 的用例守那件事），而是**这一路真的接上了它**。
  */
 import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -128,7 +130,8 @@ describe('最近一次心跳', () => {
     expect(await readLastHeartbeatAt(paths)).toBe(when.getTime());
   });
 
-  it('心跳文件不在就是"暂无"——正常收场会把它删掉', async () => {
+  // 正常收场不再删这份文件（它留下一条终局记录），所以"不在"只剩第一次运行与数据根被清过。
+  it('心跳文件不在就是"暂无"，不冒充一个时刻', async () => {
     const home = await tempHome();
 
     expect(await readLastHeartbeatAt(daemonRecordPathsOf(home))).toBeNull();
