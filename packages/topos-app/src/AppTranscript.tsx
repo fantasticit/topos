@@ -363,11 +363,6 @@ function AssistantTurn(props: {
       </div>
       {copyId === undefined && durationMs === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">
-          {durationMs === undefined ? null : (
-            <span className={styles.duration} data-assistant-duration={String(durationMs)}>
-              {durationTextOf(durationMs)}
-            </span>
-          )}
           {copyId === undefined ? null : (
             <Button
               type="text"
@@ -378,6 +373,11 @@ function AssistantTurn(props: {
                 void navigator.clipboard?.writeText(text);
               }}
             />
+          )}
+          {durationMs === undefined ? null : (
+            <span className={styles.duration} data-assistant-duration={String(durationMs)}>
+              {durationTextOf(durationMs)}
+            </span>
           )}
         </div>
       )}
