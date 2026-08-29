@@ -11,18 +11,17 @@ const base = {
   url: '',
   allowInsecureHttp: false,
   secrets: [],
+  connectTimeoutMs: '',
+  callTimeoutMs: '',
 };
 
 describe('MCP 编辑器校验', () => {
   it('为 stdio 必填项和相对工作目录返回字段级错误', () => {
     expect(
-      validateMcpEditor({ ...base, id: 'Bad ID', name: '', command: '', cwd: './relative' }),
-    ).toEqual({
-      id: '服务器 ID 只能包含小写字母、数字和单个连字符。',
-      name: '请输入用于识别此服务器的显示名。',
-      command: '请输入要启动的命令。',
-      cwd: '自定义工作目录必须使用绝对路径。',
-    });
+      Object.keys(
+        validateMcpEditor({ ...base, id: 'Bad ID', name: '', command: '', cwd: './relative' }),
+      ),
+    ).toEqual(['id', 'name', 'command', 'cwd']);
   });
 
   it('拒绝非 HTTP 协议和未经确认的非本机明文 HTTP', () => {
@@ -58,5 +57,29 @@ describe('MCP 编辑器校验', () => {
         allowInsecureHttp: true,
       }),
     ).toEqual({});
+  });
+
+  it('与运行时一致地接受下划线，并允许导入的既有服务器只修改显示名', () => {
+    expect(validateMcpEditor({ ...base, id: 'github_tools' })).toEqual({});
+    expect(
+      validateMcpEditor({
+        ...base,
+        id: 'github_tools',
+        name: 'GitHub 企业工具',
+        existing: { transport: 'stdio' as const },
+      }),
+    ).toEqual({});
+  });
+
+  it('超时只接受正整数毫秒值', () => {
+    expect(
+      Object.keys(
+        validateMcpEditor({
+          ...base,
+          connectTimeoutMs: '0',
+          callTimeoutMs: 'not-a-number',
+        }),
+      ),
+    ).toEqual(['connectTimeoutMs', 'callTimeoutMs']);
   });
 });

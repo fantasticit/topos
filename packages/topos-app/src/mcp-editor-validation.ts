@@ -1,6 +1,15 @@
 import { type McpSecretDraft, validateSecretDrafts } from './mcp-secret-editor.js';
 
-export type McpEditorField = 'id' | 'name' | 'command' | 'cwd' | 'url' | 'secrets' | 'trust';
+export type McpEditorField =
+  | 'id'
+  | 'name'
+  | 'command'
+  | 'cwd'
+  | 'url'
+  | 'secrets'
+  | 'trust'
+  | 'connectTimeoutMs'
+  | 'callTimeoutMs';
 export type McpEditorErrors = Readonly<Partial<Record<McpEditorField, string>>>;
 
 interface McpEditorValue {
@@ -13,6 +22,14 @@ interface McpEditorValue {
   readonly url: string;
   readonly allowInsecureHttp: boolean;
   readonly secrets: readonly McpSecretDraft[];
+  readonly connectTimeoutMs: string;
+  readonly callTimeoutMs: string;
+}
+
+export const MCP_SERVER_ID_PATTERN = /^[a-z0-9](?:[a-z0-9_-]{0,30}[a-z0-9])?$/u;
+
+export function isMcpServerId(value: string): boolean {
+  return MCP_SERVER_ID_PATTERN.test(value);
 }
 
 export function validateMcpEditor(value: McpEditorValue): McpEditorErrors {
@@ -20,8 +37,9 @@ export function validateMcpEditor(value: McpEditorValue): McpEditorErrors {
   const id = value.id.trim();
   if (id === '') {
     errors.id = '请输入服务器 ID。';
-  } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(id)) {
-    errors.id = '服务器 ID 只能包含小写字母、数字和单个连字符。';
+  } else if (!isMcpServerId(id)) {
+    errors.id =
+      '服务器 ID 须为 1–32 个字符，可使用小写字母、数字、连字符和下划线，首尾须为字母或数字。';
   }
   if (value.name.trim() === '') {
     errors.name = '请输入用于识别此服务器的显示名。';
@@ -35,7 +53,23 @@ export function validateMcpEditor(value: McpEditorValue): McpEditorErrors {
   if (secretError !== undefined) {
     errors.secrets = secretError;
   }
+  validateTimeout(value.connectTimeoutMs, 'connectTimeoutMs', errors);
+  validateTimeout(value.callTimeoutMs, 'callTimeoutMs', errors);
   return errors;
+}
+
+function validateTimeout(
+  raw: string,
+  field: 'connectTimeoutMs' | 'callTimeoutMs',
+  errors: Partial<Record<McpEditorField, string>>,
+): void {
+  if (raw.trim() === '') {
+    return;
+  }
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    errors[field] = '超时时间必须是正整数毫秒值。';
+  }
 }
 
 function validateStdio(

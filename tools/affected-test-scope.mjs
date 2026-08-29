@@ -90,6 +90,43 @@ const TARGETED_TESTS_BY_FILE = new Map([
   ['tools/project-skills.d.mts', ['project-skills.test.ts']],
   ['tools/project-skills.mjs', ['project-skills.test.ts']],
   ['tools/project-skills.test.ts', ['project-skills.test.ts']],
+  [
+    'packages/topos-app/src/AppPanes.tsx',
+    ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/AppSettings.tsx',
+    [
+      'test/mcp-plugin-placement.test.tsx',
+      'test/settings-frame.test.tsx',
+      'test/app.behavior.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/AppShell.tsx',
+    ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
+  ],
+  ['packages/topos-app/src/mcp-center.module.css', ['test/mcp-settings.test.tsx']],
+  ['packages/topos-app/src/mcp-commands.ts', ['test/mcp-commands.test.ts']],
+  ['packages/topos-app/src/mcp-editor-validation.ts', ['test/mcp-editor-validation.test.ts']],
+  ['packages/topos-app/src/mcp-secret-editor.tsx', ['test/mcp-secret-editor.test.ts']],
+  [
+    'packages/topos-app/src/McpCenter.tsx',
+    ['test/mcp-center.test.ts', 'test/mcp-settings.test.tsx'],
+  ],
+  ['packages/topos-app/src/McpEditor.tsx', ['test/mcp-settings.test.tsx']],
+  ['packages/topos-app/src/McpImporter.tsx', ['test/mcp-settings.test.tsx']],
+  ['packages/topos-app/src/McpServerCard.tsx', ['test/mcp-settings.test.tsx']],
+  ['packages/topos-app/src/McpServerDetail.tsx', ['test/mcp-settings.test.tsx']],
+  [
+    'packages/topos-app/src/settings-panel.ts',
+    [
+      'test/mcp-plugin-placement.test.tsx',
+      'test/settings-frame.test.tsx',
+      'test/app.behavior.test.tsx',
+    ],
+  ],
+  ['packages/topos-app/src/use-mcp.ts', ['test/use-mcp.test.tsx']],
   ['packages/topos-app/src/KernelPluginRemove.tsx', ['test/kernel-plugin-revoke.test.tsx']],
   [
     'packages/topos-app/src/RemoveControl.tsx',

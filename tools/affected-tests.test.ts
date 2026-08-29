@@ -376,6 +376,51 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
+  test('MCP 插件页变化只运行已登记的界面行为用例，不跑界面整包覆盖率', () => {
+    const actual = repositoryWorkspaces();
+    const files = [
+      'packages/topos-app/src/AppPanes.tsx',
+      'packages/topos-app/src/AppSettings.tsx',
+      'packages/topos-app/src/AppShell.tsx',
+      'packages/topos-app/src/mcp-center.module.css',
+      'packages/topos-app/src/mcp-commands.ts',
+      'packages/topos-app/src/mcp-editor-validation.ts',
+      'packages/topos-app/src/mcp-secret-editor.tsx',
+      'packages/topos-app/src/McpCenter.tsx',
+      'packages/topos-app/src/McpEditor.tsx',
+      'packages/topos-app/src/McpImporter.tsx',
+      'packages/topos-app/src/McpServerCard.tsx',
+      'packages/topos-app/src/McpServerDetail.tsx',
+      'packages/topos-app/src/settings-panel.ts',
+      'packages/topos-app/src/use-mcp.ts',
+    ];
+    const affected = affectedWorkspaceNames(files, actual);
+    const plans = testPlansForChanges(files, affected, actual, true);
+
+    expect(plans).toContainEqual({ script: 'build', packages: ['@topos/app'] });
+    expect(plans).toContainEqual({
+      script: 'test:files',
+      packages: ['@topos/app'],
+      tests: [
+        'test/app.behavior.test.tsx',
+        'test/mcp-center.test.ts',
+        'test/mcp-commands.test.ts',
+        'test/mcp-editor-validation.test.ts',
+        'test/mcp-plugin-placement.test.tsx',
+        'test/mcp-secret-editor.test.ts',
+        'test/mcp-settings.test.tsx',
+        'test/settings-frame.test.tsx',
+        'test/use-mcp.test.tsx',
+      ],
+    });
+    expect(longCoverageScopeProblem(files, actual)).toBeNull();
+    expect(plans).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ script: 'test:coverage', packages: ['@topos/app'] }),
+      ]),
+    );
+  });
+
   test('带包级前置契约的桌面测试仍走所属包脚本', () => {
     const actual = repositoryWorkspaces();
     const files = ['packages/topos-desktop/test/sidecar-bundle.test.ts'];

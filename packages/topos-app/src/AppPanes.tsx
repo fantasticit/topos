@@ -13,6 +13,8 @@ import { KernelPluginPane } from './KernelPluginPane.js';
 import type { KernelPluginRemoval, KernelPluginRevocation } from './kernel-plugin-commands.js';
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
 import type { RejectedSlashCommand } from './plugin-slash-commands.js';
+import { McpCenter } from './McpCenter.js';
+import type { McpPort } from './use-mcp.js';
 import { PLUGIN_DEV_SKILL } from './plugin-dev.js';
 import { SkillInstaller } from './SkillInstaller.js';
 import type { InstallSkill } from './skill-install.js';
@@ -111,6 +113,8 @@ export function ConnectorsPane(props: {
    * 这一层不知道输入框在哪，也不该知道。**不给即不摆按钮。**
    */
   onDevelopPlugin?: ((skill: string) => void) | undefined;
+  /** 用户级 MCP 服务。外部能力与技能、插件在同一管理入口并列呈现。 */
+  mcp?: McpPort | undefined;
   /**
    * **召唤目录**：这台机器上召唤得动的专家与专家团（D5 那两个页签）。
    *
@@ -154,7 +158,7 @@ export function ConnectorsPane(props: {
   /** 删除第三方专家/专家团，或当前工作区创建的专家团。 */
   onRemoveSummon?: ((ref: SummonRef) => Promise<boolean | void>) | undefined;
   /** 从工作流路由进来时停在技能档——流程与专家两个页签都已撤（专家不再由用户手工挑）。 */
-  defaultTab?: 'skills' | 'plugins';
+  defaultTab?: 'skills' | 'plugins' | 'mcp';
 }) {
   const [tab, setTab] = useState<string>(props.defaultTab ?? 'skills');
   const [query, setQuery] = useState('');
@@ -322,6 +326,15 @@ export function ConnectorsPane(props: {
               </>
             ),
           },
+          ...(props.mcp === undefined
+            ? []
+            : [
+                {
+                  key: 'mcp',
+                  label: <span data-tab="mcp">MCP 服务</span>,
+                  children: <McpCenter port={props.mcp} />,
+                },
+              ]),
           /*
            * **只看这个工作区登记了什么。** 这一档是目录，判据就是目录里有没有东西。
            * 此前它还认"有没有人在跑"，于是一个没登记任何团队的会话会撑出一档

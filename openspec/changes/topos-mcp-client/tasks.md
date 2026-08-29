@@ -4,8 +4,10 @@
 - [x] plugin-mcp：配置校验、脱敏、三态补丁、导入、命名、结果转换、连接池、elicitation
 - [x] host：能力装配、RPC、审批边界、运行生命周期
 - [x] CLI：能力装配与 `topos mcp` 命令组
-- [x] app：MCP 设置页、秘密输入、连接测试、工具列表、导入、URL elicitation
+- [x] app：MCP 插件管理页、凭据输入、连接测试、工具列表、导入、URL elicitation
 - [x] app 交互复核：信任风险、状态失效、错误焦点、防重入、结构化秘密、长列表与窄窗适配
+- [x] app 信息架构修订：MCP 迁入插件页独立页签，移除设置入口，主要流程改为页内分层导航
+- [x] app 可用性修复：统一下划线 ID 校验、保留显示名编辑、完整工具定义查看、测试成功后启用
 - [x] 测试：SDK 本地服务器、隔离/审批/共享连接/快照/Blob、Host RPC 与 CLI 同源配置
 - [x] 手工变异检验
 - [x] 根级 typecheck、lint、verify、check:no-placeholder
@@ -41,6 +43,10 @@
   串行队列后通过。
 - 审批策略升级：修复前已启用服务器从 ask 改为 trusted 后仍保持启用，
   `manage.test.ts` 与 CLI `mcp.test.ts` 各红 1 条；权限升级收敛到共享状态转换并强制停用后通过。
+- HTTP 探测回退：修复前兼容服务器把 `server/discover` 返回为 500 时，`sdk-http.test.ts` 新增
+  用例红 1 条；仅对 SDK 类型化的探测 5xx 建立新连接走旧协议后通过。
+- 桌面测试结果顺序：移除最后请求序列判断后，`mcp-center.test.ts` 收到 `new` 后又提交 `old`，
+  红 1 条；已逐字节恢复。
 
 ## 验证记录
 
@@ -69,3 +75,17 @@
   新增快捷键设置 6 个文件共 78 条定向用例通过；app typecheck、lint、受影响文件 Prettier、
   `pnpm verify`、`pnpm check:no-placeholder` 与 `git diff --check` 通过。遵照提交要求，未运行
   根级全量测试。
+- 2026-08-28 MCP 插件页重构：将完整交互 UX 初稿写入 `design.md`，MCP 从设置迁入插件页；修复
+  前端下划线 ID 规则、导入后显示名编辑、完整工具定义回读和“测试成功后启用”流程。app 受影响
+  范围 8 个文件共 45 条定向用例通过，app typecheck、受影响文件 lint 与 `git diff --check`
+  通过；MCP SDK 的配置、导入、命名、stdio、Streamable HTTP 与运行时 24 条定向用例通过，Host
+  的 RPC、派生运行与失败恢复 7 条定向用例通过。未运行根级全量测试。
+- 2026-08-28 提交前独立检视修订：将“测试并启用”收敛为 Host 单次原子操作，并以测试配置快照
+  做一致性校验；导入预览复用运行时稳定 ID 归一化、拒绝归一化重复项，返回修改时撤销旧替换授权；
+  详情与工具视图增加请求锁、局部错误恢复和过期测试结果隔离。app 8 个受影响文件 93 条、Host
+  3 个 MCP 文件 8 条、plugin-mcp 53 条定向用例通过，共 154 条；app 与 Host
+  typecheck、lint、生产构建、受影响文件 Prettier 和 `git diff --check` 通过。未运行根级全量测试。
+- 2026-08-28 兼容性与检视修订：真实 DashScope WebSearch 配置由探测 HTTP 500 恢复为协议
+  `2024-11-05`，发现 `bailian_web_search`；plugin-mcp 63 条、app 103 条、Host 14 条、CLI 19 条、
+  pre-push 选择器 72 条，共 271 条增量用例通过。四个受影响包 typecheck 与 lint 通过。撤回
+  `member.ts` 下游精确化与 CLI 单文件覆盖率门禁改动；未运行根级全量测试。

@@ -56,6 +56,18 @@ export interface McpTestResult {
     readonly phase: string;
     readonly message: string;
   }[];
+  readonly tools: readonly McpTestTool[];
+}
+
+export interface McpActivationResult {
+  readonly test: McpTestResult;
+  readonly config: McpListing;
+}
+
+export interface McpTestTool {
+  readonly name: string;
+  readonly description?: string | undefined;
+  readonly inputSchema: Readonly<Record<string, unknown>>;
 }
 
 export async function loadMcp(bridge: HostBridge): Promise<McpListing> {
@@ -85,6 +97,14 @@ export async function testMcp(bridge: HostBridge, id: string): Promise<McpTestRe
   return testResultOf(await bridge.call('mcp.test', { id }));
 }
 
+export async function activateMcp(bridge: HostBridge, id: string): Promise<McpActivationResult> {
+  const raw = recordOf(await bridge.call('mcp.activate', { id }));
+  return {
+    test: testResultOf(raw.test),
+    config: listingOf(raw.config),
+  };
+}
+
 export async function importMcp(
   bridge: HostBridge,
   document: unknown,
@@ -110,7 +130,7 @@ export async function importMcp(
 function listingOf(raw: unknown): McpListing {
   const value = recordOf(raw);
   if (value.version !== 1 || !Array.isArray(value.servers)) {
-    throw new Error('后台返回的 MCP 配置结构无效。请更新应用后重试。');
+    throw new Error('桌面服务返回的 MCP 配置无法识别。请更新应用并重新打开「插件 → MCP 服务」。');
   }
   return { version: 1, servers: value.servers.map(serverOf) };
 }
@@ -141,7 +161,7 @@ function serverOf(raw: unknown): McpServerRow {
         : {}),
     };
   }
-  throw new Error('后台返回了无法识别的 MCP 服务器。');
+  throw new Error('桌面服务返回了无法识别的 MCP 服务。请更新应用后重试。');
 }
 
 function commonOf(value: Record<string, unknown>): McpServerBase {
@@ -151,7 +171,7 @@ function commonOf(value: Record<string, unknown>): McpServerBase {
     typeof value.enabled !== 'boolean' ||
     (value.toolApproval !== 'ask' && value.toolApproval !== 'trusted')
   ) {
-    throw new Error('后台返回的 MCP 服务器字段不完整。');
+    throw new Error('桌面服务返回的 MCP 服务信息不完整。请刷新服务列表后重试。');
   }
   return {
     id: value.id,
@@ -203,15 +223,31 @@ function testResultOf(raw: unknown): McpTestResult {
   return {
     ok: value.ok === true,
     servers: Array.isArray(value.servers) ? (value.servers as McpTestResult['servers']) : [],
+    tools: Array.isArray(value.tools) ? value.tools.flatMap(testToolOf) : [],
     diagnostics: Array.isArray(value.diagnostics)
       ? (value.diagnostics as McpTestResult['diagnostics'])
       : [],
   };
 }
 
+function testToolOf(raw: unknown): readonly McpTestTool[] {
+  const value = optionalRecordOf(raw);
+  const inputSchema = optionalRecordOf(value?.inputSchema);
+  if (value === undefined || typeof value.name !== 'string' || inputSchema === undefined) {
+    return [];
+  }
+  return [
+    {
+      name: value.name,
+      inputSchema,
+      ...(typeof value.description === 'string' ? { description: value.description } : {}),
+    },
+  ];
+}
+
 function recordOf(raw: unknown): Record<string, unknown> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new Error('后台返回的数据不是对象。');
+    throw new Error('桌面服务返回的数据格式无效。请重新连接桌面服务后重试。');
   }
   return raw as Record<string, unknown>;
 }

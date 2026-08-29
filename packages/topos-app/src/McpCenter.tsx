@@ -1,28 +1,82 @@
-import { Alert, Button, Checkbox, Input, Modal, Space, Spin, Switch, Tag } from 'antd';
-import { Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { Alert, Button, Space, Spin } from 'antd';
+import { Plus, RefreshCw, Upload } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { McpEditor, type McpEditorState, emptyMcpEditor, mcpEditorOf } from './McpEditor.js';
+import { McpImporter } from './McpImporter.js';
+import { McpServerCard } from './McpServerCard.js';
+import { McpServerDetail, McpToolCatalog } from './McpServerDetail.js';
 import type { McpServerRow, McpTestResult } from './mcp-commands.js';
-import { messageOf, secretSummary } from './mcp-view-helpers.js';
+import { messageOf } from './mcp-view-helpers.js';
 import type { McpPort } from './use-mcp.js';
 import styles from './mcp-center.module.css';
 import { EmptyState } from './EmptyState.js';
+
+type McpView =
+  | { readonly kind: 'list' }
+  | { readonly kind: 'editor'; readonly state: McpEditorState }
+  | { readonly kind: 'import' }
+  | { readonly kind: 'detail'; readonly id: string }
+  | { readonly kind: 'tools'; readonly id: string };
+
+export class McpTestCoordinator {
+  private revision = 0;
+  private sequence = 0;
+  private readonly latestByServer = new Map<string, number>();
+
+  public invalidate(): void {
+    this.revision += 1;
+    this.latestByServer.clear();
+  }
+
+  public isCurrent(revision: number): boolean {
+    return this.revision === revision;
+  }
+
+  public currentRevision(): number {
+    return this.revision;
+  }
+
+  public async run<T>(
+    id: string,
+    action: () => Promise<T>,
+    apply: (result: T) => void,
+  ): Promise<T> {
+    const revision = this.revision;
+    const sequence = ++this.sequence;
+    this.latestByServer.set(id, sequence);
+    const result = await action();
+    if (this.revision === revision && this.latestByServer.get(id) === sequence) {
+      apply(result);
+    }
+    return result;
+  }
+}
 
 export function McpCenter(props: { readonly port: McpPort }) {
   const [servers, setServers] = useState<readonly McpServerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [editor, setEditor] = useState<McpEditorState | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [view, setView] = useState<McpView>({ kind: 'list' });
   const [tests, setTests] = useState<Readonly<Record<string, McpTestResult>>>({});
   const errorRef = useRef<HTMLDivElement>(null);
+  const loadRequestRef = useRef(0);
+  const testCoordinatorRef = useRef(new McpTestCoordinator());
   useEffect(() => {
     if (error !== '') {
       errorRef.current?.focus();
     }
   }, [error]);
+  const invalidateConfiguration = useCallback(() => {
+    loadRequestRef.current += 1;
+    testCoordinatorRef.current.invalidate();
+    setRefreshing(false);
+  }, []);
+  const invalidateServerTest = (id: string) => {
+    invalidateConfiguration();
+    setTests((current) => withoutKey(current, id));
+  };
   const load = useCallback(
     async (initial = false) => {
       if (initial) {
@@ -31,25 +85,51 @@ export function McpCenter(props: { readonly port: McpPort }) {
         setRefreshing(true);
       }
       setError('');
+      const request = ++loadRequestRef.current;
       try {
-        setServers((await props.port.load()).servers);
-        setTests({});
+        const next = await props.port.load();
+        if (loadRequestRef.current === request) {
+          testCoordinatorRef.current.invalidate();
+          setServers(next.servers);
+          setTests({});
+        }
       } catch (cause) {
-        setError(messageOf(cause));
+        if (loadRequestRef.current === request) {
+          setError(messageOf(cause));
+        }
       } finally {
-        if (initial) {
-          setLoading(false);
-        } else {
-          setRefreshing(false);
+        if (loadRequestRef.current === request) {
+          if (initial) {
+            setLoading(false);
+          } else {
+            setRefreshing(false);
+          }
         }
       }
     },
     [props.port],
   );
   useEffect(() => void load(true), [load]);
+  const test = (id: string): Promise<McpTestResult> =>
+    testCoordinatorRef.current.run(
+      id,
+      () => props.port.test(id),
+      (result) => setTests((current) => ({ ...current, [id]: result })),
+    );
+  const activate = async (id: string): Promise<McpTestResult> => {
+    const revision = testCoordinatorRef.current.currentRevision();
+    const result = await props.port.activate(id);
+    if (testCoordinatorRef.current.isCurrent(revision)) {
+      invalidateConfiguration();
+      setServers(result.config.servers);
+      setTests({ [id]: result.test });
+    }
+    return result.test;
+  };
   if (loading) {
     return <Spin data-mcp-loading="true" />;
   }
+  const selected = selectedServerOf(view, servers);
   return (
     <div className={styles.center} data-mcp-center="true">
       {error === '' ? null : (
@@ -57,92 +137,166 @@ export function McpCenter(props: { readonly port: McpPort }) {
           <Alert
             type="error"
             showIcon
-            title="MCP 服务器列表未更新。"
-            description={`${error} 请检查桌面服务状态后重试。`}
+            title="服务列表未更新"
+            description={`${error} 请确认桌面服务正在运行后重试。`}
           />
         </div>
       )}
+      {view.kind === 'list' ? (
+        <McpServerList
+          servers={servers}
+          tests={tests}
+          refreshing={refreshing}
+          onRefresh={() => void load()}
+          onAdd={() => setView({ kind: 'editor', state: emptyMcpEditor() })}
+          onImport={() => setView({ kind: 'import' })}
+          onView={(id) => setView({ kind: 'detail', id })}
+          onOpenTools={(id) => setView({ kind: 'tools', id })}
+          onEdit={(server) => setView({ kind: 'editor', state: mcpEditorOf(server) })}
+          onEnabled={async (id, enabled) => {
+            const next = await props.port.setEnabled(id, enabled);
+            invalidateServerTest(id);
+            setServers(next.servers);
+          }}
+          onActivate={activate}
+          onTest={test}
+          onRemove={async (id) => {
+            setServers((await props.port.remove(id)).servers);
+            invalidateServerTest(id);
+          }}
+        />
+      ) : null}
+      {view.kind === 'editor' ? (
+        <McpEditor
+          state={view.state}
+          onClose={() => setView({ kind: 'list' })}
+          onSave={async (draft) => {
+            setServers((await props.port.upsert(draft)).servers);
+            invalidateServerTest(String(draft.id ?? view.state.id));
+            setView({ kind: 'list' });
+          }}
+        />
+      ) : null}
+      {view.kind === 'import' ? (
+        <McpImporter
+          port={props.port}
+          existing={servers}
+          onClose={() => setView({ kind: 'list' })}
+          onImported={(next) => {
+            invalidateConfiguration();
+            setServers(next);
+            setTests({});
+            setView({ kind: 'list' });
+          }}
+        />
+      ) : null}
+      {view.kind === 'detail' && selected !== undefined ? (
+        <McpServerDetail
+          server={selected}
+          test={tests[selected.id]}
+          onBack={() => setView({ kind: 'list' })}
+          onEdit={() => setView({ kind: 'editor', state: mcpEditorOf(selected) })}
+          onTest={() => test(selected.id).then(() => undefined)}
+          onOpenTools={() => setView({ kind: 'tools', id: selected.id })}
+        />
+      ) : null}
+      {view.kind === 'tools' && selected !== undefined ? (
+        <McpToolCatalog
+          server={selected}
+          result={tests[selected.id]}
+          onBack={() => setView({ kind: 'detail', id: selected.id })}
+          onRetest={() => test(selected.id).then(() => undefined)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function McpServerList(props: {
+  readonly servers: readonly McpServerRow[];
+  readonly tests: Readonly<Record<string, McpTestResult>>;
+  readonly refreshing: boolean;
+  readonly onRefresh: () => void;
+  readonly onAdd: () => void;
+  readonly onImport: () => void;
+  readonly onView: (id: string) => void;
+  readonly onOpenTools: (id: string) => void;
+  readonly onEdit: (server: McpServerRow) => void;
+  readonly onEnabled: (id: string, enabled: boolean) => Promise<void>;
+  readonly onActivate: (id: string) => Promise<McpTestResult>;
+  readonly onTest: (id: string) => Promise<McpTestResult>;
+  readonly onRemove: (id: string) => Promise<void>;
+}) {
+  return (
+    <section data-mcp-list="true">
       <header className={styles.toolbar}>
-        <p>服务器配置保存在用户级设置中，桌面端与命令行共享；修改将在下一次运行生效。</p>
+        <div>
+          <h2>MCP 服务</h2>
+          <p>连接组织批准的本地或远程工具服务，并为每个服务独立管理授权。</p>
+        </div>
         <Space wrap>
           <Button
             data-mcp-refresh="true"
             icon={<RefreshCw size={14} />}
-            loading={refreshing}
-            onClick={() => void load()}
+            loading={props.refreshing}
+            onClick={props.onRefresh}
           >
             刷新
           </Button>
-          <Button
-            data-mcp-import="true"
-            icon={<Upload size={14} />}
-            onClick={() => setImporting(true)}
-          >
-            导入 JSON
+          <Button data-mcp-import="true" icon={<Upload size={14} />} onClick={props.onImport}>
+            导入配置
           </Button>
           <Button
             data-mcp-add="true"
             type="primary"
             icon={<Plus size={14} />}
-            onClick={() => setEditor(emptyMcpEditor())}
+            onClick={props.onAdd}
           >
-            添加服务器
+            添加服务
           </Button>
         </Space>
       </header>
-      {servers.length === 0 ? (
+      {props.servers.length === 0 ? (
         <div data-mcp-empty="true">
           <EmptyState
-            title="尚未配置 MCP 服务器"
+            title="尚未配置 MCP 服务"
             description="添加服务器后，请先测试连接，再根据需要明确启用。"
+            action={
+              <Button type="primary" onClick={props.onAdd}>
+                添加首个服务
+              </Button>
+            }
           />
         </div>
       ) : (
         <div className={styles.list}>
-          {servers.map((server) => (
-            <ServerCard
+          {props.servers.map((server) => (
+            <McpServerCard
               key={server.id}
               server={server}
-              test={tests[server.id]}
-              onEdit={() => setEditor(mcpEditorOf(server))}
-              onEnabled={async (enabled) => {
-                setServers((await props.port.setEnabled(server.id, enabled)).servers);
-              }}
-              onTest={async () => {
-                const result = await props.port.test(server.id);
-                setTests((current) => ({ ...current, [server.id]: result }));
-              }}
-              onRemove={async () => {
-                setServers((await props.port.remove(server.id)).servers);
-              }}
+              test={props.tests[server.id]}
+              onView={() => props.onView(server.id)}
+              onOpenTools={() => props.onOpenTools(server.id)}
+              onEdit={() => props.onEdit(server)}
+              onEnabled={(enabled) => props.onEnabled(server.id, enabled)}
+              onActivate={() => props.onActivate(server.id)}
+              onTest={() => props.onTest(server.id)}
+              onRemove={() => props.onRemove(server.id)}
             />
           ))}
         </div>
       )}
-      {editor === null ? null : (
-        <McpEditor
-          state={editor}
-          onClose={() => setEditor(null)}
-          onSave={async (draft) => {
-            setServers((await props.port.upsert(draft)).servers);
-            setTests((current) => withoutKey(current, editor.id));
-            setEditor(null);
-          }}
-        />
-      )}
-      {importing ? (
-        <McpImporter
-          port={props.port}
-          onClose={() => setImporting(false)}
-          onImported={(next) => {
-            setServers(next);
-            setTests({});
-            setImporting(false);
-          }}
-        />
-      ) : null}
-    </div>
+    </section>
   );
+}
+
+function selectedServerOf(
+  view: McpView,
+  servers: readonly McpServerRow[],
+): McpServerRow | undefined {
+  return view.kind === 'detail' || view.kind === 'tools'
+    ? servers.find((server) => server.id === view.id)
+    : undefined;
 }
 
 function withoutKey<T>(
@@ -150,262 +304,4 @@ function withoutKey<T>(
   key: string,
 ): Readonly<Record<string, T>> {
   return Object.fromEntries(Object.entries(source).filter(([name]) => name !== key));
-}
-
-function ServerCard(props: {
-  readonly server: McpServerRow;
-  readonly test?: McpTestResult | undefined;
-  readonly onEdit: () => void;
-  readonly onEnabled: (enabled: boolean) => Promise<void>;
-  readonly onTest: () => Promise<void>;
-  readonly onRemove: () => Promise<void>;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const errorRef = useRef<HTMLDivElement>(null);
-  const inFlightRef = useRef(false);
-  useEffect(() => {
-    if (error !== '') {
-      errorRef.current?.focus();
-    }
-  }, [error]);
-  const run = async (action: () => Promise<void>) => {
-    if (inFlightRef.current) {
-      return;
-    }
-    inFlightRef.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      await action();
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      inFlightRef.current = false;
-      setBusy(false);
-    }
-  };
-  const setEnabled = (enabled: boolean) => {
-    if (!enabled || props.server.toolApproval !== 'trusted') {
-      void run(() => props.onEnabled(enabled));
-      return;
-    }
-    Modal.confirm({
-      title: `启用受信任服务器「${props.server.name}」？`,
-      content: '启用后，该服务器提供的工具可以直接执行，不再逐次请求确认。',
-      okText: '确认启用',
-      okButtonProps: { 'data-mcp-trust-confirm': props.server.id },
-      onOk: () => run(() => props.onEnabled(true)),
-    });
-  };
-  const remove = () => {
-    Modal.confirm({
-      title: `删除「${props.server.name}」？`,
-      content: '这会移除服务器配置；已经写入的会话日志不受影响。',
-      okButtonProps: { danger: true },
-      onOk: () => run(props.onRemove),
-    });
-  };
-  const endpoint = props.server.transport === 'stdio' ? props.server.command : '连接地址已安全保存';
-  const headingId = `mcp-server-${props.server.id}`;
-  return (
-    <article
-      className={styles.card}
-      aria-labelledby={headingId}
-      data-mcp-server={props.server.id}
-      data-mcp-busy={busy ? 'true' : 'false'}
-    >
-      <div className={styles.cardHead}>
-        <div>
-          <h3 id={headingId}>{props.server.name}</h3>
-          <code>{props.server.id}</code>
-        </div>
-        <Space wrap>
-          <Tag>{props.server.transport === 'stdio' ? 'stdio' : 'Streamable HTTP'}</Tag>
-          <Switch
-            checked={props.server.enabled}
-            loading={busy}
-            aria-label={`${props.server.enabled ? '停用' : '启用'}服务器「${props.server.name}」`}
-            data-mcp-enable={props.server.id}
-            onChange={setEnabled}
-          />
-        </Space>
-      </div>
-      <p className={styles.endpoint}>{endpoint}</p>
-      <p className={styles.meta}>
-        工具审批：{props.server.toolApproval === 'trusted' ? '信任服务器' : '每次询问'}；秘密字段：
-        {secretSummary(props.server)}
-      </p>
-      {error === '' ? null : (
-        <div ref={errorRef} tabIndex={-1} data-mcp-card-error={props.server.id}>
-          <Alert
-            type="error"
-            showIcon
-            title="服务器状态未更新。"
-            description={`${error} 请检查服务器配置和连接后重试。`}
-          />
-        </div>
-      )}
-      {props.test === undefined ? null : <TestSummary result={props.test} />}
-      <Space wrap>
-        <Button
-          data-mcp-test={props.server.id}
-          aria-label={`测试服务器「${props.server.name}」的连接`}
-          loading={busy}
-          onClick={() => void run(props.onTest)}
-        >
-          测试连接
-        </Button>
-        <Button
-          data-mcp-edit={props.server.id}
-          aria-label={`编辑服务器「${props.server.name}」`}
-          disabled={busy}
-          icon={<Pencil size={14} />}
-          onClick={props.onEdit}
-        >
-          编辑
-        </Button>
-        <Button
-          data-mcp-remove={props.server.id}
-          aria-label={`删除服务器「${props.server.name}」`}
-          danger
-          disabled={busy}
-          icon={<Trash2 size={14} />}
-          onClick={remove}
-        >
-          删除
-        </Button>
-      </Space>
-    </article>
-  );
-}
-
-function TestSummary(props: { readonly result: McpTestResult }) {
-  const tools = props.result.servers.flatMap((server) => server.tools);
-  return (
-    <Alert
-      type={props.result.ok ? 'success' : 'warning'}
-      showIcon
-      data-mcp-test-result={props.result.ok ? 'ok' : 'failed'}
-      title={props.result.ok ? `连接成功，发现 ${tools.length} 个工具。` : '连接测试未通过。'}
-      description={
-        tools.length > 0 ? (
-          <ToolList tools={tools} />
-        ) : (
-          props.result.diagnostics.map((item) => item.message).join('\n')
-        )
-      }
-    />
-  );
-}
-
-function ToolList(props: { readonly tools: readonly string[] }) {
-  const visible = props.tools.slice(0, 5);
-  const overflow = props.tools.slice(5);
-  return (
-    <div className={styles.toolList}>
-      <ul>
-        {visible.map((tool) => (
-          <li key={tool} data-mcp-tool-preview>
-            <code>{tool}</code>
-          </li>
-        ))}
-      </ul>
-      {overflow.length === 0 ? null : (
-        <details data-mcp-tool-overflow>
-          <summary>查看其余 {overflow.length} 个工具</summary>
-          <ul>
-            {overflow.map((tool) => (
-              <li key={tool}>
-                <code>{tool}</code>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </div>
-  );
-}
-
-function McpImporter(props: {
-  readonly port: McpPort;
-  readonly onClose: () => void;
-  readonly onImported: (servers: readonly McpServerRow[]) => void;
-}) {
-  const [text, setText] = useState('');
-  const [replace, setReplace] = useState(false);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const inFlightRef = useRef(false);
-  const errorRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (error !== '') {
-      errorRef.current?.focus();
-    }
-  }, [error]);
-  const run = async () => {
-    if (inFlightRef.current) {
-      return;
-    }
-    inFlightRef.current = true;
-    setBusy(true);
-    setError('');
-    try {
-      const result = await props.port.import(JSON.parse(text) as unknown, replace);
-      if (result.errors.length > 0) {
-        setError(result.errors.map((item) => `${item.id}: ${item.message}`).join('\n'));
-        return;
-      }
-      props.onImported(result.config.servers);
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      inFlightRef.current = false;
-      setBusy(false);
-    }
-  };
-  return (
-    <Modal
-      open
-      title="导入 MCP 配置"
-      okText="导入"
-      confirmLoading={busy}
-      closable={!busy}
-      mask={{ closable: !busy }}
-      cancelButtonProps={{ disabled: busy }}
-      okButtonProps={{ 'data-mcp-import-submit': 'true', disabled: busy }}
-      onCancel={() => {
-        if (!busy) {
-          props.onClose();
-        }
-      }}
-      onOk={() => void run()}
-    >
-      <div className={styles.form}>
-        {error === '' ? null : (
-          <div ref={errorRef} tabIndex={-1} data-mcp-import-error>
-            <Alert
-              type="error"
-              showIcon
-              title="MCP 配置未导入。"
-              description={`${error} 请修正 JSON 或冲突项后重试。`}
-            />
-          </div>
-        )}
-        <label>
-          <span>MCP JSON 配置</span>
-          <Input.TextArea
-            data-mcp-import-source
-            rows={10}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder={'{\n  "mcpServers": {}\n}'}
-          />
-        </label>
-        <Checkbox checked={replace} onChange={(event) => setReplace(event.target.checked)}>
-          替换同 id 服务器；替换后仍保持停用
-        </Checkbox>
-      </div>
-    </Modal>
-  );
 }

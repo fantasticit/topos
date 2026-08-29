@@ -311,6 +311,7 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                            * 等于没放。
                            */
                           commandRejections={props.pluginCommands.rejected}
+                          {...(props.mcp === undefined ? {} : { mcp: props.mcp })}
                           teams={props.teams}
                           {...(props.summon === undefined ? {} : { summon: props.summon })}
                           {...(props.dormantSkills === undefined
