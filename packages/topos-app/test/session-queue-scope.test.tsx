@@ -89,4 +89,45 @@ describe('队列编辑跟随会话作用域', () => {
       params: { sessionId: 's1', id: 'q1' },
     });
   });
+
+  it('同一会话连续编辑两项时，释放迟到成功请求取得的旧锁', async () => {
+    const inner = createFakeHost();
+    const starts = new Map<string, (value: unknown) => void>();
+    const bridge: HostBridge = {
+      ...inner,
+      call(method, params) {
+        if (method === 'session.queue.edit.start') {
+          inner.calls.push({ method, params });
+          return new Promise((resolve) => {
+            starts.set(String(params?.id), resolve);
+          });
+        }
+        return inner.call(method, params);
+      },
+    };
+    const view = renderHook(() =>
+      useSessionQueue(
+        bridge,
+        's1',
+        queues,
+        () => undefined,
+        () => undefined,
+      ),
+    );
+
+    act(() => {
+      view.result.current?.onRecall(oldItem);
+      view.result.current?.onRecall(queues.s2[0] as { id: string; text: string; at: number });
+    });
+    await act(async () => {
+      starts.get('q1')?.({ ok: true });
+      starts.get('q2')?.({ ok: false, reason: 'another-item-editing' });
+      await Promise.resolve();
+    });
+
+    expect(inner.calls).toContainEqual({
+      method: 'session.queue.edit.cancel',
+      params: { sessionId: 's1', id: 'q1' },
+    });
+  });
 });

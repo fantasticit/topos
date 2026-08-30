@@ -33,12 +33,50 @@ interface QueueEdit {
   readonly item: QueuedItem;
 }
 
+function useLatest<T>(value: T): { current: T } {
+  const ref = useRef(value);
+  ref.current = value;
+  return ref;
+}
+
+function clearStarting(
+  token: number,
+  tokenRef: { readonly current: number },
+  keyRef: { current: string | undefined },
+): void {
+  if (token === tokenRef.current) {
+    keyRef.current = undefined;
+  }
+}
+
 function sameScope(
   current: { readonly bridge: HostBridge | undefined; readonly sessionId: string | null },
   bridge: HostBridge,
   sessionId: string,
 ): boolean {
   return current.bridge === bridge && current.sessionId === sessionId;
+}
+
+function useQueueEditCleanup(
+  bridge: HostBridge | undefined,
+  sessionId: string | null,
+  editingRef: { readonly current: QueueEdit | null },
+  startTokenRef: { current: number },
+  startingKeyRef: { current: string | undefined },
+  setEditing: (value: QueueEdit | null) => void,
+): void {
+  useEffect(
+    () => () => {
+      const editing = editingRef.current;
+      startTokenRef.current += 1;
+      startingKeyRef.current = undefined;
+      if (bridge !== undefined && editing?.sessionId === sessionId) {
+        void cancelQueuedEdit(bridge, sessionId, editing.item.id).catch(() => undefined);
+      }
+      setEditing(null);
+    },
+    [bridge, editingRef, sessionId, setEditing, startingKeyRef, startTokenRef],
+  );
 }
 
 /**
@@ -76,21 +114,10 @@ export function useSessionQueue(
   const scopeRef = useRef({ bridge, sessionId });
   scopeRef.current = { bridge, sessionId };
   const startTokenRef = useRef(0);
-  const noticeRef = useRef(onNotice);
-  noticeRef.current = onNotice;
-  const recallRef = useRef(onRecall);
-  recallRef.current = onRecall;
-  useEffect(
-    () => () => {
-      const item = editingRef.current;
-      startTokenRef.current += 1;
-      if (bridge !== undefined && item?.sessionId === sessionId) {
-        void cancelQueuedEdit(bridge, sessionId, item.item.id).catch(() => undefined);
-      }
-      setEditing(null);
-    },
-    [bridge, sessionId],
-  );
+  const startingKeyRef = useRef<string | undefined>(undefined);
+  const noticeRef = useLatest(onNotice);
+  const recallRef = useLatest(onRecall);
+  useQueueEditCleanup(bridge, sessionId, editingRef, startTokenRef, startingKeyRef, setEditing);
   return useMemo(() => {
     if (bridge === undefined || sessionId === null) {
       return undefined;
@@ -126,25 +153,33 @@ export function useSessionQueue(
         settle(removeQueued(bridge, sessionId, id));
       },
       onRecall: (item) => {
+        const key = `${sessionId}\0${item.id}`;
+        if (startingKeyRef.current === key) {
+          return;
+        }
+        startingKeyRef.current = key;
         const token = ++startTokenRef.current;
         void beginQueuedEdit(bridge, sessionId, item.id)
           .then((receipt) => {
             if (!accept(receipt)) {
+              clearStarting(token, startTokenRef, startingKeyRef);
               return;
             }
             if (
               token !== startTokenRef.current ||
               !sameScope(scopeRef.current, bridge, sessionId)
             ) {
-              if (!sameScope(scopeRef.current, bridge, sessionId)) {
-                void cancelQueuedEdit(bridge, sessionId, item.id).catch(() => undefined);
-              }
+              void cancelQueuedEdit(bridge, sessionId, item.id).catch(() => undefined);
               return;
             }
+            startingKeyRef.current = undefined;
             setEditing({ sessionId, item });
             recallRef.current(item.text);
           })
-          .catch(failed);
+          .catch((error: unknown) => {
+            clearStarting(token, startTokenRef, startingKeyRef);
+            failed(error);
+          });
       },
       onCommitEdit: (text) => {
         const active = editingRef.current;
@@ -169,5 +204,5 @@ export function useSessionQueue(
         settle(reorderQueue(bridge, sessionId, ids));
       },
     };
-  }, [bridge, sessionId, queues]);
+  }, [bridge, noticeRef, queues, recallRef, sessionId]);
 }
