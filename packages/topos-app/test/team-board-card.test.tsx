@@ -15,18 +15,35 @@
  * 判据落在结构与状态属性上（`data-team-board` / `data-member-status` /
  * `data-board-topic`），不断言文案、不断言颜色。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
+import { useMemo } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { expertIdentityOf, memberIdentityOf } from '@/agent-identity.js';
-import { TranscriptPane } from '@/AppTranscript.js';
+import { expertIdentityOf, memberIdentityOf } from '@topos/plugin-subagent/ui';
+import { TranscriptPane as GenericTranscriptPane } from '@/AppTranscript.js';
+import { uiMarkdown } from '@/ui-markdown.js';
 import { processState } from '@/process-names.js';
-import type { TeamBoardData } from '@/team-board-data.js';
+import type { TeamBoardData } from '@topos/plugin-team/ui';
 import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
 
 afterEach(() => {
   cleanup();
 });
+
+/** 保留领域断言，但黑板通过插件的真实控制端口读取，不注入宿主领域props。 */
+function TranscriptPane(
+  props: Parameters<typeof GenericTranscriptPane>[0] & { board?: TeamBoardData },
+) {
+  const { board, ...rest } = props;
+  const services = useMemo(
+    () => () => ({
+      control: { call: async () => board ?? { topics: [], entries: [] } },
+      markdown: uiMarkdown,
+    }),
+    [board],
+  );
+  return <GenericTranscriptPane {...rest} uiServices={services} />;
+}
 
 /** 工作项标识：**不透明，写给模型看的**。它一个字符都不该上屏。 */
 const LAN_WORK = 'wi-1391874d-6d2c';
@@ -166,13 +183,16 @@ describe('状态随成员收场变，跑砸的看得出是跑砸了', () => {
 });
 
 describe('留言按主题归组，摆的是这一组人的账', () => {
-  it('成员的结论归进它自己那一组，组名是成员名不是工作项标识', () => {
+  it('成员的结论归进它自己那一组，组名是成员名不是工作项标识', async () => {
     render(
       <TranscriptPane
         transcript={dispatched()}
         session={IDLE}
         board={boardOf([{ seq: 1, by: '阿岚', topic: LAN_WORK, content: '闸门对得上', at: 7 }])}
       />,
+    );
+    await waitFor(() =>
+      expect(document.querySelector(`[data-board-topic="${LAN_WORK}"]`)).not.toBeNull(),
     );
     const group = document.querySelector(`[data-board-topic="${LAN_WORK}"]`);
 
@@ -183,7 +203,7 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
     expect((group?.textContent ?? '').includes('阿岚')).toBe(true);
   });
 
-  it('不属于这一组任何人的留言不摆到这张卡上', () => {
+  it('不属于这一组任何人的留言不摆到这张卡上', async () => {
     render(
       <TranscriptPane
         transcript={dispatched()}
@@ -195,7 +215,9 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
       />,
     );
 
-    expect(document.querySelectorAll('[data-team-board] [data-entry-seq]')).toHaveLength(1);
+    await waitFor(() =>
+      expect(document.querySelectorAll('[data-team-board] [data-entry-seq]')).toHaveLength(1),
+    );
     expect(document.querySelector('[data-board-topic="wi-别人的活"]')).toBeNull();
   });
 
@@ -207,7 +229,7 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
    * 这种，英文团队里再常见不过）当场分裂成两个人：名册上写「reviewer」一种颜色，
    * 同一张卡下半截的落款写「审阅员」另一种颜色，而它们是同一位。
    */
-  it('留言的落款与名册上那一位同名同色——撞上内置专家名也不分裂成两个人', () => {
+  it('留言的落款与名册上那一位同名同色——撞上内置专家名也不分裂成两个人', async () => {
     const roster = feed(
       {
         type: 'member.started',
@@ -230,6 +252,9 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
         session={IDLE}
         board={boardOf([{ seq: 1, by: 'reviewer', topic: LAN_WORK, content: '对得上', at: 7 }])}
       />,
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-entry-by="reviewer"]')).not.toBeNull(),
     );
     const card = document.querySelector('[data-member-roster] [data-member-name="reviewer"]');
     const entry = document.querySelector('[data-entry-by="reviewer"]');
@@ -278,7 +303,7 @@ describe('接线：App 把黑板喂进转录', () => {
       if (method === 'summon.current') {
         return { summoned: { kind: 'team', id: 'review' } };
       }
-      if (method === 'team.blackboard.read') {
+      if (method === '@topos/plugin-team.board-read') {
         return {
           topics: [LAN_WORK],
           entries: [{ seq: 1, by: '阿岚', topic: LAN_WORK, content: '闸门对得上', at: 7 }],

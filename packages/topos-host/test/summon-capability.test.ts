@@ -68,7 +68,7 @@ async function summonUnder(env: Record<string, string>): Promise<RpcError> {
       reply = (await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'summon.select',
+        method: '@topos/plugin-team.select',
         params: { workspaceId: 'w1', sessionId: 's-cap', kind: 'team', id: TEAM },
       })) as RpcError;
     },
@@ -81,7 +81,7 @@ describe('协同所需的能力未启用时不许把专家团召唤下去', () =
   it('关着 work 时召唤当场拒，理由点得出是哪一块', async () => {
     const reply = await summonUnder({ TOPOS_WORK: '0' });
 
-    expect(reply.error?.data?.code).toBe('SUMMON_NEEDS_CAPABILITY');
+    expect(reply.error?.data?.code).toBe('ASSET_PROVIDER_DISABLED');
     /*
      * **断的是结构，不是措辞**（`rules/user-facing-copy.md`）：这句话里不许出现
      * 任何内部标识。断具体文案会把一次正常的措辞改进变成一片红，而这一条改写
@@ -118,7 +118,7 @@ describe('协同所需的能力未启用时不许把专家团召唤下去', () =
         const ok = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'summon.select',
+          method: '@topos/plugin-team.select',
           params: { workspaceId: 'w1', sessionId: 's-cap', kind: 'team', id: TEAM },
         });
         expect('error' in ok).toBe(false);
@@ -129,11 +129,25 @@ describe('协同所需的能力未启用时不许把专家团召唤下去', () =
          */
         await writeDisabledCapabilities(host.process.docs, new Set(['work']));
         failure = await host.submit('s-cap', '你好', 'workspace-write').catch((e: unknown) => e);
+        const cleared = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 2,
+          method: '@topos/plugin-team.clear',
+          params: { workspaceId: 'w1', sessionId: 's-cap' },
+        });
+        expect('result' in cleared).toBe(true);
+        const current = await dispatchControl(host, {
+          jsonrpc: '2.0',
+          id: 3,
+          method: '@topos/plugin-team.current',
+          params: { workspaceId: 'w1', sessionId: 's-cap' },
+        });
+        expect('result' in current && current.result).toEqual({ summoned: null });
       },
       { transport },
     );
 
-    expect((failure as { code?: string } | undefined)?.code).toBe('SUMMON_NEEDS_CAPABILITY');
+    expect((failure as { code?: string } | undefined)?.code).toBe('ASSET_PROVIDER_DISABLED');
     // **一条模型请求都没发出去**：跑完再道歉正是这条用例要消灭的形态。
     expect(transport.requests).toHaveLength(0);
   });

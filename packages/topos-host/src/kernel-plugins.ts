@@ -39,13 +39,15 @@
  * 「这次有一份三方代码拿到了 core 的全部权限」不该只在第一次点头时说一遍。
  */
 import {
+  activateKernelPluginDefinitions,
   bootKernelPlugins,
   collectExpertPackages,
   createKernelPluginRegistry,
-  pluginPromptFlag,
   promptDirectoriesMissedByOpenWorkspace,
   type KernelPluginExpertContribution,
+  type KernelPluginDefinition,
   type KernelPluginRegistrar,
+  type KernelPluginRegistry,
   type KernelPluginToolContribution,
   type KernelPluginOutcome,
   type LoadedExpertPackage,
@@ -54,11 +56,16 @@ import {
 } from '@topos/core';
 
 import { builtinExpertPackages } from '@topos/experts';
+import { BUILTIN_PLUGIN_MODULES } from '@topos/builtin-plugins';
 
 import { BRAND_NAME } from './brand.js';
-import { EXPERT_PACKAGE_DEFAULTS } from './expert-package-defaults.js';
+import { expertPackageDefaultsOf } from './expert-package-defaults.js';
 import { hostPromptDirs } from './user-prompt.js';
+import { pluginOwnerEnabled } from './plugin-capability-filter.js';
+import { pluginOwnersNeedingRestart } from './plugin-deferral.js';
+import { promptFlagsFor } from './kernel-prompt-flags.js';
 import type { ToposHost } from './host.js';
+import { hostPluginResourceOwners, releaseHostPluginContributions } from './plugin-scopes.js';
 
 /**
  * 一次斜杠命令贡献，记在贡献者名下。
@@ -124,54 +131,10 @@ function promptDeferredReason(pluginId: string): string {
   );
 }
 
-/**
- * 撞车时说给用户听的那一句。三段式：发生了什么、为什么、下一步。
- *
- * **下一步只指真实存在的动作**（停用其中一个包）：这一句会落到 sidecar 的留痕里，
- * 而那份留痕最终要能原样念给用户听。
- */
-function promptConflictReason(pluginIds: readonly string[], flag: string): string {
-  const said = pluginIds.map((id) => `「${id}」`).join('、');
-  return (
-    `插件${said}提供的提示词未启用：它们的标识规范化之后完全相同（${flag}），` +
-    '系统无法区分应当应用哪一份。请停用其中一个插件，另一个插件提供的提示词即可生效。'
-  );
-}
-
-/**
- * 这一轮装上的那些插件各自的提示词标志。**撞车的两边都算作假。**
- *
- * 撞车的处置是"声明为假"而不是"根本不声明"：`when` 引用未声明的标志是
- * **fail-closed** 的（`UNKNOWN_FLAG` 让整份系统提示词当场装不出来），而用户装的
- * 那两个插件本身完全正常——把一次罕见的命名撞车升级成"这台机器一轮都跑不起来"，
- * 代价与它要防的东西完全不成比例。
- *
- * 挑一个算作真同样不行：那等于让"谁生效"取决于目录枚举顺序，换台机器就变，
- * 且没有任何一处报错。
- */
-function promptFlagsOf(
-  loaded: Iterable<string>,
-  announce: (flag: string, pluginIds: readonly string[]) => void,
-): Record<string, boolean> {
-  const byFlag = new Map<string, string[]>();
-  for (const pluginId of loaded) {
-    const flag = pluginPromptFlag(pluginId);
-    byFlag.set(flag, [...(byFlag.get(flag) ?? []), pluginId]);
-  }
-  const flags: Record<string, boolean> = {};
-  for (const [flag, pluginIds] of byFlag) {
-    const clashed = pluginIds.length > 1;
-    flags[flag] = !clashed;
-    if (clashed) {
-      announce(flag, pluginIds);
-    }
-  }
-  return flags;
-}
-
 interface BootState {
   /** 本进程里**已经 import 并 activate 过**的那些。第二轮据它排除。 */
   readonly loaded: Set<string>;
+  readonly promptDefaults: Record<string, boolean>;
   /**
    * 每一轮装配的那份注册面。**停用一个包时要靠它把进程级表里的东西摘掉**
    * （模型可见事件投影与运行拦截器，`registrar.disposePlugin`）。
@@ -247,6 +210,11 @@ interface BootState {
   full?: Promise<void>;
   /** 随仓预制的那批收过了没有。**收第二遍会让每个名字在清单里出现两次。** */
   builtin?: boolean;
+  /** 已由随仓 catalog 激活的官方插件；与预制专家不是同一批资产。 */
+  readonly builtinPlugins: Set<string>;
+  /** 已授信但需要新进程作用域才可完整生效；不能被另一轮批准顺带复活。 */
+  readonly deferred: Set<string>;
+  builtinReady?: Promise<void>;
 }
 
 const states = new WeakMap<ToposHost, BootState>();
@@ -258,6 +226,7 @@ function stateOf(host: ToposHost): BootState {
   }
   const fresh: BootState = {
     loaded: new Set(),
+    promptDefaults: {},
     registrars: [],
     announcedClashes: new Set(),
     tools: [],
@@ -267,15 +236,166 @@ function stateOf(host: ToposHost): BootState {
     promptDirs: [],
     deferrals: [],
     openedPromptDirs: new Map(),
+    builtinPlugins: new Set(),
+    deferred: new Set(),
     tail: Promise.resolve(),
   };
   states.set(host, fresh);
   return fresh;
 }
 
+/** 所有发现波次共享同一个owner注册表，冲突不能借重新发现绕过。 */
+function registryOf(host: ToposHost, state: BootState): KernelPluginRegistrar {
+  const existing = state.registrars[0];
+  if (existing) {
+    return existing;
+  }
+  const say =
+    host.onPluginNotice ??
+    ((line: string) => {
+      process.stderr.write(`${line}\n`);
+    });
+  const registry = createKernelPluginRegistry({ onFabricated: fabricatedProjectionSink(say) });
+  state.registrars.push(registry);
+  return registry;
+}
+
+function appendNew<T>(target: T[], source: readonly T[]): void {
+  for (const item of source) {
+    if (!target.includes(item)) {
+      target.push(item);
+    }
+  }
+}
+
+/** host 只接收 catalog 定义，不 import 任一官方插件，也不复制插件协议。 */
+export async function registerBuiltinKernelPlugins(
+  host: ToposHost,
+  definitions: readonly KernelPluginDefinition<KernelPluginRegistry>[],
+): Promise<void> {
+  const state = stateOf(host);
+  const pending = definitions.filter((one) => !state.builtinPlugins.has(one.manifest.id));
+  if (pending.length === 0) {
+    return;
+  }
+  const registry = registryOf(host, state);
+  const active = new Set(
+    await activateKernelPluginDefinitions(registry, pending, {
+      provenance: 'builtin',
+      onFailure: ({ pluginId, error }) => {
+        const message = `[topos-host] PLUGIN_ACTIVATION_FAILED ${pluginId}: ${String(error)}`;
+        if (host.onPluginNotice) {
+          host.onPluginNotice(message);
+        } else {
+          process.stderr.write(`${message}\n`);
+        }
+      },
+    }),
+  );
+  for (const definition of pending) {
+    if (!active.has(definition.manifest.id)) {
+      continue;
+    }
+    state.builtinPlugins.add(definition.manifest.id);
+    state.loaded.add(definition.manifest.id);
+    for (const section of definition.manifest.registers.prompts) {
+      state.promptDefaults[section.when.replace(/^!/, '')] = false;
+    }
+  }
+  appendNew(state.tools, registry.toolExtensions);
+  appendNew(state.experts, registry.expertSources);
+  appendNew(state.commands, registry.commands);
+  appendNew(state.promptDirs, registry.promptDirectories);
+}
+
+/** 官方代码不走交互授信，因此可以且必须在工作区提示词首次载入前完成激活。 */
+export function ensureBuiltinKernelPlugins(host: ToposHost): Promise<void> {
+  const state = stateOf(host);
+  state.builtinReady ??= registerBuiltinKernelPlugins(host, BUILTIN_PLUGIN_MODULES);
+  return state.builtinReady;
+}
+
+export function kernelPluginPromptDefaultsOf(host: ToposHost): Readonly<Record<string, boolean>> {
+  return { ...stateOf(host).promptDefaults };
+}
+
+export function disposeHostKernelPlugins(host: ToposHost): void {
+  const state = states.get(host);
+  if (state === undefined) {
+    return;
+  }
+  for (const registrar of state.registrars) {
+    registrar.dispose();
+  }
+  states.delete(host);
+}
+
+/** 每轮运行消费统一贡献面；宿主只按 capability id 过滤，不认识插件领域。 */
+export async function kernelPluginRuntimeContextsOf(
+  host: ToposHost,
+  enabledCapabilities: ReadonlySet<string>,
+): Promise<KernelPluginRegistrar['runtimeContexts']> {
+  const state = stateOf(host);
+  state.full ??= enqueue(state, async () => {
+    await fullBoot(host, state);
+  });
+  await state.full;
+  const capabilities = state.registrars.flatMap((registrar) => registrar.capabilities);
+  return Object.freeze(
+    state.registrars.flatMap((registrar) =>
+      registrar.runtimeContexts.filter((owned) =>
+        capabilities
+          .filter((capability) => capability.pluginId === owned.pluginId)
+          .every((capability) => enabledCapabilities.has(capability.contribution.id)),
+      ),
+    ),
+  );
+}
+
+type RuntimeRegistrarView = Pick<
+  KernelPluginRegistrar,
+  'capabilities' | 'controlMethods' | 'processLifecycles' | 'diagnostics' | 'scopedServices'
+>;
+
+/** 控制面、process lifecycle 与诊断共用同一份只读聚合视图。 */
+export async function kernelPluginRuntimeRegistrarOf(
+  host: ToposHost,
+): Promise<RuntimeRegistrarView> {
+  const state = stateOf(host);
+  state.full ??= enqueue(state, async () => {
+    await fullBoot(host, state);
+  });
+  await state.full;
+  return Object.freeze({
+    get capabilities() {
+      return Object.freeze(state.registrars.flatMap((one) => one.capabilities));
+    },
+    get controlMethods() {
+      return Object.freeze(state.registrars.flatMap((one) => one.controlMethods));
+    },
+    get processLifecycles() {
+      return Object.freeze(state.registrars.flatMap((one) => one.processLifecycles));
+    },
+    get diagnostics() {
+      return Object.freeze(state.registrars.flatMap((one) => one.diagnostics));
+    },
+    get scopedServices() {
+      return Object.freeze(state.registrars.flatMap((one) => one.scopedServices));
+    },
+  });
+}
+
+export function kernelPluginCapabilitiesOf(host: ToposHost): KernelPluginRegistrar['capabilities'] {
+  return Object.freeze(stateOf(host).registrars.flatMap((one) => one.capabilities));
+}
+
 /** 本进程里已经装起来的那些。插件页据它说"已装上"，与"已批过"是两回事。 */
 export function loadedKernelPluginsOf(host: ToposHost): ReadonlySet<string> {
   return stateOf(host).loaded;
+}
+
+export function kernelPluginRestartRequired(host: ToposHost, owner: string): boolean {
+  return stateOf(host).deferred.has(owner);
 }
 
 /**
@@ -298,7 +418,7 @@ export function kernelPluginPromptFlagsOf(
   state.full ??= enqueue(state, async () => {
     await fullBoot(host, state);
   });
-  return state.full.then(() => promptFlagsFor(host, state));
+  return state.full.then(() => promptFlagsFor(host, state, kernelPluginCapabilitiesOf(host)));
 }
 
 /**
@@ -307,26 +427,6 @@ export function kernelPluginPromptFlagsOf(
  * 每次问都重算而不是缓存一份：第二轮批准的插件也要有自己的标志
  * （`reloadKernelPlugins`），而缓存一份的现象是"刚批准的那个插件的提示词永远不生效"。
  */
-function promptFlagsFor(host: ToposHost, state: BootState): Readonly<Record<string, boolean>> {
-  const say =
-    host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
-  return Object.freeze(
-    promptFlagsOf(state.loaded, (flag, pluginIds) => {
-      if (state.announcedClashes.has(flag)) {
-        return;
-      }
-      state.announcedClashes.add(flag);
-      for (const pluginId of pluginIds) {
-        // **每个撞车方各一条**：插件页要按包把话摆到对应那一张卡片上，
-        // 而一条合并留痕只挂得住其中一个包。
-        say(
-          `[topos-host] PLUGIN_PROMPT_CONFLICT ${pluginId}：${promptConflictReason(pluginIds, flag)}`,
-        );
-      }
-    }),
-  );
-}
-
 /**
  * 凭空拼出来的那几段，**摘一份**给留痕用。
  *
@@ -381,18 +481,11 @@ function enqueue<T>(state: BootState, job: () => Promise<T>): Promise<T> {
 async function bootOnce(
   host: ToposHost,
   state: BootState,
+  deferScopes = false,
 ): Promise<readonly KernelPluginOutcome[]> {
   const say =
     host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
-  /*
-   * **报警出口接上，否则这条降级永远无声**（见 `fabricatedProjectionSink`）。
-   */
-  const registry = createKernelPluginRegistry({ onFabricated: fabricatedProjectionSink(say) });
-  /*
-   * **这一轮的注册面攒起来**：停用一个包时要靠它把进程级表里的那两样摘掉。
-   * 记在装配之前，装到一半抛出去时已经注册进去的东西一样撤得掉。
-   */
-  state.registrars.push(registry);
+  const registry = registryOf(host, state);
   const result = await bootKernelPlugins({
     layout: host.process.layout,
     registry,
@@ -400,18 +493,34 @@ async function bootOnce(
     registryFor: (pluginId) => registry.forPlugin(pluginId),
     ...(host.pluginTrust === undefined ? {} : { confirm: host.pluginTrust }),
     // **本进程装过的不再走一遍**：ESM 模块表按 URL 缓存，重装的现象是集体失败。
-    alreadyLoaded: new Set(state.loaded),
+    alreadyLoaded: new Set([...state.loaded, ...state.deferred]),
     onNotice: (notice) => say(`[topos-host] ${notice.code} ${notice.pluginId}：${notice.message}`),
   });
-  for (const outcome of result.outcomes) {
+  const delayed = deferScopes
+    ? pluginOwnersNeedingRestart(
+        registry,
+        new Set(result.outcomes.filter((one) => one.loaded).map((one) => one.id)),
+      )
+    : new Set<string>();
+  const outcomes = result.outcomes.map((outcome) => {
     if (outcome.loaded) {
+      if (delayed.has(outcome.id)) {
+        registry.disposePlugin(outcome.id);
+        state.deferred.add(outcome.id);
+        return {
+          id: outcome.id,
+          loaded: false,
+          reason: `插件已获批准。其后台资源需要重新启动 ${BRAND_NAME} 后才能完整启用。`,
+        };
+      }
       state.loaded.add(outcome.id);
     }
-  }
-  state.tools.push(...registry.toolExtensions);
-  state.experts.push(...registry.expertSources);
-  state.commands.push(...registry.commands);
-  state.promptDirs.push(...registry.promptDirectories);
+    return outcome;
+  });
+  appendNew(state.tools, registry.toolExtensions);
+  appendNew(state.experts, registry.expertSources);
+  appendNew(state.commands, registry.commands);
+  appendNew(state.promptDirs, registry.promptDirectories);
   /*
    * **算完当场说**：这一句是关于"这一轮装配相对于已经打开的那些工作区错过了什么"，
    * 而那个"已经打开的"集合此后只会变大——晚一步问，答案就变了。
@@ -425,8 +534,10 @@ async function bootOnce(
    * 人格那一节。挂在同一轮而不是另起一次发现，因此不多算一遍摘要、也不多问一次授信。
    */
   const found = await collectExpertPackages({
-    packages: result.packages.map((pkg) => ({ id: pkg.manifest.id, root: pkg.root })),
-    defaults: EXPERT_PACKAGE_DEFAULTS,
+    packages: result.packages
+      .filter((pkg) => state.loaded.has(pkg.manifest.id))
+      .map((pkg) => ({ id: pkg.manifest.id, root: pkg.root })),
+    defaults: expertPackageDefaultsOf(host),
   });
   for (const one of found.rejected) {
     // **坏一个不让其余从列表上消失，但留一条痕**：静默跳过等于这个专家人间蒸发，
@@ -435,7 +546,7 @@ async function bootOnce(
   }
   state.experts.push(...found.expertSources);
   state.expertPackages.push(...found.packages);
-  return result.outcomes;
+  return outcomes;
 }
 
 /**
@@ -486,7 +597,7 @@ async function bootBuiltinExperts(host: ToposHost, state: BootState): Promise<vo
   state.builtin = true;
   const say =
     host.onPluginNotice ?? ((line: string): void => void process.stderr.write(`${line}\n`));
-  const found = await builtinExpertPackages(EXPERT_PACKAGE_DEFAULTS);
+  const found = await builtinExpertPackages(expertPackageDefaultsOf(host));
   for (const one of found.rejected) {
     // 预制的读不出来是**我们自己的**手滑，比第三方那一条更该喊出来。
     say(`[topos-host] BUILTIN_EXPERT_PACKAGE_INVALID ${one.pluginId}：${one.reason}`);
@@ -502,6 +613,7 @@ async function bootBuiltinExperts(host: ToposHost, state: BootState): Promise<vo
  * 谁都顶不掉谁。
  */
 async function fullBoot(host: ToposHost, state: BootState): Promise<void> {
+  await ensureBuiltinKernelPlugins(host);
   await bootBuiltinExperts(host, state);
   await bootOnce(host, state);
 }
@@ -518,7 +630,12 @@ export function kernelPluginToolsOf(host: ToposHost): Promise<readonly ToolExten
     await fullBoot(host, state);
   });
   // 账里带着贡献者的名字，交出去的是一张干净的工具表——归属只在撤销时用得上。
-  return state.full.then(() => Object.freeze(state.tools.map((one) => one.extension)));
+  return state.full.then(async () => {
+    const enabled = await pluginOwnerEnabled(host, kernelPluginCapabilitiesOf(host));
+    return Object.freeze(
+      state.tools.filter((one) => enabled(one.pluginId)).map((one) => one.extension),
+    );
+  });
 }
 
 /**
@@ -535,7 +652,10 @@ export function kernelPluginExpertsOf(
   state.full ??= enqueue(state, async () => {
     await fullBoot(host, state);
   });
-  return state.full.then(() => Object.freeze([...state.experts]));
+  return state.full.then(async () => {
+    const enabled = await pluginOwnerEnabled(host, kernelPluginCapabilitiesOf(host));
+    return Object.freeze(state.experts.filter((one) => enabled(one.pluginId)));
+  });
 }
 
 /**
@@ -549,7 +669,10 @@ export function kernelExpertPackagesOf(host: ToposHost): Promise<readonly Loaded
   state.full ??= enqueue(state, async () => {
     await fullBoot(host, state);
   });
-  return state.full.then(() => Object.freeze([...state.expertPackages]));
+  return state.full.then(async () => {
+    const enabled = await pluginOwnerEnabled(host, kernelPluginCapabilitiesOf(host));
+    return Object.freeze(state.expertPackages.filter((one) => enabled(one.pluginId)));
+  });
 }
 
 /**
@@ -642,7 +765,7 @@ export function kernelPluginPromptDeferralsOf(host: ToposHost): readonly PromptD
  */
 export function reloadKernelPlugins(host: ToposHost): Promise<readonly KernelPluginOutcome[]> {
   const state = stateOf(host);
-  return enqueue(state, async () => bootOnce(host, state));
+  return enqueue(state, async () => bootOnce(host, state, true));
 }
 
 /**
@@ -705,7 +828,19 @@ export function revokeKernelPluginContributions(
   return enqueue(state, async () => {
     // **撤账本也在队列里**：见上，只摘贡献挡不住那一轮装配把记录写回去。
     await revokeLedger();
-    return dropContributions(state, pluginId);
+    const owners = hostPluginResourceOwners(
+      host,
+      pluginId,
+      state.registrars.flatMap((one) => one.capabilities),
+    );
+    const result = dropContributions(state, pluginId);
+    for (const owner of owners) {
+      if (owner !== pluginId) {
+        dropContributions(state, owner);
+      }
+    }
+    await releaseHostPluginContributions(host, owners);
+    return result;
   });
 }
 
@@ -714,6 +849,7 @@ function dropContributions(
   pluginId: string,
 ): { readonly wasLoaded: boolean; readonly hadPromptDirs: boolean } {
   const wasLoaded = state.loaded.delete(pluginId);
+  state.deferred.delete(pluginId);
   const hadPromptDirs = state.promptDirs.some((one) => one.pluginId === pluginId);
   drop(state.tools, (one) => one.pluginId === pluginId);
   drop(state.experts, (one) => one.pluginId === pluginId);
@@ -724,6 +860,30 @@ function dropContributions(
     registrar.disposePlugin(pluginId);
   }
   return { wasLoaded, hadPromptDirs };
+}
+
+/** 初始化失败只停用故障插件及其传递能力依赖；其余插件继续运行。 */
+export async function isolateKernelPluginFailure(
+  host: ToposHost,
+  pluginId: string,
+  error: unknown,
+): Promise<void> {
+  const state = stateOf(host);
+  const pending = hostPluginResourceOwners(
+    host,
+    pluginId,
+    state.registrars.flatMap((one) => one.capabilities),
+  );
+  for (const owner of pending) {
+    dropContributions(state, owner);
+    const message = `[topos-host] PLUGIN_SCOPE_FAILED ${owner}: ${String(error)}`;
+    if (host.onPluginNotice) {
+      host.onPluginNotice(message);
+    } else {
+      process.stderr.write(`${message}\n`);
+    }
+  }
+  await releaseHostPluginContributions(host, pending);
 }
 
 /**

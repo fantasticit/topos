@@ -2,8 +2,24 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CollaborationLauncher, CollaborationPanel } from '@/CollaborationPanel.js';
-import type { CollaborationPort } from '@/use-collaboration.js';
+import type { ComponentProps } from 'react';
+import {
+  CollaborationLauncher,
+  CollaborationPanel as OwnerPanel,
+  PluginServicesProvider,
+  type CollaborationPort,
+} from '@topos/plugin-subagent/ui';
+import { uiMessageEditor } from '@/ui-message-editor.js';
+import { uiMarkdown } from '@/ui-markdown.js';
+
+const services = { messageEditor: uiMessageEditor, markdown: uiMarkdown };
+function CollaborationPanel(props: ComponentProps<typeof OwnerPanel>) {
+  return (
+    <PluginServicesProvider services={services}>
+      <OwnerPanel {...props} />
+    </PluginServicesProvider>
+  );
+}
 
 afterEach(() => cleanup());
 

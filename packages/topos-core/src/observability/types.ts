@@ -97,10 +97,21 @@ export interface MessageStats {
   readonly assistant: number;
 }
 
-export interface SubagentStats {
-  readonly reports: number;
-  /** 专家名 → 次数。**不点专家时是通用子代理**，那些不进这张表，只计进 `reports`。 */
-  readonly experts: CountMap;
+export type PluginStatistics = Readonly<Record<string, Readonly<Record<string, CountMap>>>>;
+
+export interface PluginStatisticIssue {
+  readonly owner: string;
+  readonly id: string;
+  readonly code: 'DUPLICATE_METRIC' | 'PROJECTION_FAILED';
+  readonly detail: string;
+}
+
+export interface OwnedStatisticProjection {
+  readonly pluginId: string;
+  readonly contribution: {
+    readonly id: string;
+    statistics?(records: SessionRecords): Readonly<Record<string, CountMap>>;
+  };
 }
 
 /**
@@ -154,18 +165,13 @@ export interface SessionStats {
   readonly longestSessionMs: number;
   /** 工具名 → 调用次数，取自 `assistant.message.toolCalls[].name`。 */
   readonly tools: CountMap;
-  /**
-   * 技能名 → 调用次数，取自 `Skill` 调用的入参。
-   *
-   * 「已探索几个技能」是这张表的**键数**，「调用总数」是**值之和**——两个数字来自
-   * 同一份事实，不各存一份。入参认不出技能名时不进这张表（但仍计进 `tools`）。
-   */
-  readonly skills: CountMap;
-  readonly subagents: SubagentStats;
+  readonly plugins: PluginStatistics;
+  readonly pluginIssues: readonly PluginStatisticIssue[];
   readonly failures: FailureStats;
 }
 
 export interface FoldStatsOptions {
+  readonly plugins?: readonly OwnedStatisticProjection[];
   /**
    * 日界的时区偏移（分钟，东为正）。缺省 0，即按 UTC 切。
    *

@@ -1,5 +1,5 @@
 ---
-id: artifacts
+id: topos_plugin_artifact.main
 order: 62
 when: artifacts
 ---

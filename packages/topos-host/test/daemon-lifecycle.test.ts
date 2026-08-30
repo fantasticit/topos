@@ -15,9 +15,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { resolveSchedulerStatus } from '@topos/plugin-automation/node';
-
-import { automationSchedulerProbeFor } from '@/automation/wiring.js';
+import { hostPluginRuntimeFor } from '@/plugin-runtime.js';
 import { readDaemonEndpoint } from '@/daemon-endpoint.js';
 import { createRotatingLog, parseHeartbeat, readHealth } from '@/health/index.js';
 import {
@@ -31,6 +29,14 @@ import { readLock } from '@/session-lock.js';
 import { acquireSingleInstance } from '@/single-instance.js';
 
 import { tempHome } from './support.js';
+
+async function schedulerOf(host: object): Promise<{ readonly state: string }> {
+  const result = await hostPluginRuntimeFor(host)?.dispatchControl(
+    '@topos/plugin-automation.list',
+    {},
+  );
+  return (result as { scheduler: { state: string } }).scheduler;
+}
 
 /** 等一个条件成立。**轮询 tick，不是"睡 N 毫秒然后直接断言"**。 */
 async function until(ready: () => boolean, budgetMs = 5_000): Promise<void> {
@@ -175,7 +181,7 @@ describe('健康探针接上了「定时任务」那一侧', () => {
   it('刚起来时报"在运行"', async () => {
     const { daemon } = await start();
 
-    const status = await resolveSchedulerStatus(automationSchedulerProbeFor(daemon.host));
+    const status = await schedulerOf(daemon.host);
 
     expect(status.state).toBe('running');
   });
@@ -188,12 +194,12 @@ describe('健康探针接上了「定时任务」那一侧', () => {
       beatIntervalMs: 600_000,
       scheduleIntervalMs: 1_000,
     });
-    const probe = () => automationSchedulerProbeFor(daemon.host);
+    const probe = () => schedulerOf(daemon.host);
 
     // 三个调度间隔之后仍然一轮都没推进过。
     clock += 3 * 1_000 + 1;
     daemon.heartbeat.beat();
-    expect((await resolveSchedulerStatus(probe())).state).toBe('unhealthy');
+    expect((await probe()).state).toBe('unhealthy');
     expect(readHealth({ path: daemonHeartbeatPath(home), nowEpochMs: clock }).reason).toBe(
       'schedule-stale',
     );
@@ -208,7 +214,7 @@ describe('健康探针接上了「定时任务」那一侧', () => {
     daemon.heartbeat.markScheduled();
     daemon.heartbeat.beat();
 
-    expect((await resolveSchedulerStatus(probe())).state).toBe('running');
+    expect((await probe()).state).toBe('running');
   });
 });
 

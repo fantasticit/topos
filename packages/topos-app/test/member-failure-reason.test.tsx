@@ -43,12 +43,7 @@ import {
 } from '@topos/core/protocol';
 
 import { TranscriptPane } from '@/AppTranscript.js';
-import {
-  applyFrame,
-  emptyTranscript,
-  type GuiRow,
-  type TranscriptState,
-} from '@/transcript-model.js';
+import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
 
 afterEach(() => {
   cleanup();
@@ -74,12 +69,12 @@ function project(...events: readonly MemberEvent[]): TranscriptState {
   );
 }
 
-function memberRow(state: TranscriptState): GuiRow {
-  const row = state.rows.find((one) => one.kind === 'member');
+function memberRow(state: TranscriptState): import('@topos/plugin-team/ui').MemberView {
+  const row = state.rows.find((one) => one.extensionOwner === '@topos/plugin-team');
   if (row === undefined) {
     throw new Error('投影里没有成员那一行');
   }
-  return row;
+  return row.extensionData as import('@topos/plugin-team/ui').MemberView;
 }
 
 /** 现场那次失败：起来 → 跑砸（带原因）→ 报告（空结论）。 */

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { expertIdentityOf } from '@/agent-identity.js';
+import { expertIdentityOf } from '@topos/plugin-subagent/ui';
 import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 

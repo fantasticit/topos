@@ -146,43 +146,9 @@ describe('replay / doctor / ws', () => {
   });
 });
 
-/**
- * 专家与流程：**两者的子命令面必须一模一样**。
- *
- * 各写一份解析的话，迟早出现「`expert show` 少给名字是参数错误，而 `workflow show`
- * 列出了全部」这种只在一条路径上成立的行为，因此这里两条命令逐项对照着钉。
- */
-describe('expert / workflow', () => {
-  it('list 与 show 各自成形，两组命令同形', () => {
-    expect(parseArgs(['expert', 'list'])).toEqual({ kind: 'expert', action: 'list' });
-    expect(parseArgs(['workflow', 'list'])).toEqual({ kind: 'workflow', action: 'list' });
-    expect(parseArgs(['expert', 'show', 'researcher'])).toEqual({
-      kind: 'expert',
-      action: 'show',
-      name: 'researcher',
-    });
-    expect(parseArgs(['workflow', 'show', 'review'])).toEqual({
-      kind: 'workflow',
-      action: 'show',
-      name: 'review',
-    });
-  });
-
-  it('show 缺名字是参数错误——不退化成列出全部', () => {
-    expect(parseArgs(['expert', 'show']).kind).toBe('usage-error');
-    expect(parseArgs(['workflow', 'show']).kind).toBe('usage-error');
-  });
-
-  it('认不出的子命令是参数错误，不静默退化成 list', () => {
-    // `add` / `remove` 本次刻意不做：专家与流程是用户自己写的文件，没有"市场"这一说。
-    expect(parseArgs(['expert', 'add', './x']).kind).toBe('usage-error');
-    expect(parseArgs(['workflow', 'remove', 'x']).kind).toBe('usage-error');
-    expect(parseArgs(['expert']).kind).toBe('usage-error');
-  });
-
-  it('list 后面多给一个参数是错误，不是悄悄忽略', () => {
-    expect(parseArgs(['expert', 'list', '多余的']).kind).toBe('usage-error');
-  });
+it('核心解析器不抢占插件顶层命令', () => {
+  expect(parseArgs(['expert', 'list']).kind).toBe('usage-error');
+  expect(parseArgs(['workflow', 'show', 'review']).kind).toBe('usage-error');
 });
 
 /**
@@ -191,82 +157,3 @@ describe('expert / workflow', () => {
  * 解析仍然是纯函数：**"这串参数意味着什么"在碰任何磁盘之前就落定**，
  * 于是拼错的子命令一律是码 2，而不是跑到一半才发现。
  */
-describe('artifact / library', () => {
-  it('artifact list 缺省不带任何筛选，也不展开历史版本', () => {
-    expect(parseArgs(['artifact', 'list'])).toEqual({
-      kind: 'artifact',
-      action: 'list',
-      filter: { runId: undefined, artifactKind: undefined, label: undefined, history: false },
-    });
-  });
-
-  it('list 的四个筛选各自解析，互不干扰', () => {
-    expect(
-      parseArgs([
-        'artifact',
-        'list',
-        '--run',
-        'r1',
-        '--kind',
-        'document',
-        '--label',
-        '交付',
-        '--history',
-      ]),
-    ).toEqual({
-      kind: 'artifact',
-      action: 'list',
-      filter: { runId: 'r1', artifactKind: 'document', label: '交付', history: true },
-    });
-  });
-
-  it('show 与 get 都要一个标识，get 另收一个落点', () => {
-    expect(parseArgs(['artifact', 'show', 'a1'])).toEqual({
-      kind: 'artifact',
-      action: 'show',
-      id: 'a1',
-    });
-    expect(parseArgs(['artifact', 'get', 'a1', '-o', 'dist'])).toEqual({
-      kind: 'artifact',
-      action: 'get',
-      id: 'a1',
-      out: 'dist',
-    });
-  });
-
-  it('缺标识是参数错误——不给一个"默认取哪一件"的猜测', () => {
-    expect(parseArgs(['artifact', 'get'])).toMatchObject({ kind: 'usage-error' });
-    expect(parseArgs(['artifact', 'show'])).toMatchObject({ kind: 'usage-error' });
-  });
-
-  it('认不出的子命令是参数错误，不静默退化成 list', () => {
-    expect(parseArgs(['artifact', 'delete', 'a1'])).toMatchObject({ kind: 'usage-error' });
-  });
-
-  it('library 缺省浏览全部，--search 收窄', () => {
-    expect(parseArgs(['library'])).toEqual({ kind: 'library', search: undefined, all: false });
-    expect(parseArgs(['library', '--search', '季度'])).toEqual({
-      kind: 'library',
-      search: '季度',
-      all: false,
-    });
-  });
-
-  it('library --all 跨所有工作空间——缺省只看当前那个', () => {
-    expect(parseArgs(['library', '--all'])).toEqual({
-      kind: 'library',
-      search: undefined,
-      all: true,
-    });
-    // 两个开关能一起用：跨空间地搜。
-    expect(parseArgs(['library', '--all', '--search', '季度'])).toEqual({
-      kind: 'library',
-      search: '季度',
-      all: true,
-    });
-  });
-
-  it('--search 后面没跟值是参数错误，而不是搜一个空串', () => {
-    expect(parseArgs(['library', '--search'])).toMatchObject({ kind: 'usage-error' });
-  });
-});

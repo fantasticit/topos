@@ -65,7 +65,7 @@ describe('expert.list 给的是用户面那句话', () => {
   it('写了 displayDescription 就用它，模型面那句话不出现在界面清单里', async () => {
     const host = await openHost();
     try {
-      await rpc(host, 'expert.write', {
+      await rpc(host, '@topos/plugin-subagent.expert-write', {
         name: '审稿人',
         body: JSON.stringify({
           name: '审稿人',
@@ -77,7 +77,7 @@ describe('expert.list 给的是用户面那句话', () => {
         }),
       });
 
-      const entry = entryOf(await rpc(host, 'expert.list'), '审稿人');
+      const entry = entryOf(await rpc(host, '@topos/plugin-subagent.expert-list'), '审稿人');
 
       expect(entry?.description).toBe('帮你把一份稿子挑一遍毛病');
       expect(entry?.displayName).toBe('老审');
@@ -99,8 +99,10 @@ describe('expert.list 给的是用户面那句话', () => {
   it('预制专家的人名、职业、擅长领域、试试这样问我与分类都到得了界面清单', async () => {
     const host = await openHost();
     try {
-      const listed = await rpc(host, 'expert.list');
-      const read = (await rpc(host, 'expert.read', { name: 'researcher' })) as { body: string };
+      const listed = await rpc(host, '@topos/plugin-subagent.expert-list');
+      const read = (await rpc(host, '@topos/plugin-subagent.expert-read', {
+        name: 'researcher',
+      })) as { body: string };
       const declared = JSON.parse(read.body) as {
         description: string;
         displayDescription: string;
@@ -132,9 +134,15 @@ describe('expert.list 给的是用户面那句话', () => {
   it('一份坏掉的专家配置只是自己没有展示面，不会把整份清单带塌', async () => {
     const host = await openHost();
     try {
-      await rpc(host, 'expert.write', { name: '坏的', body: '{ 这不是 JSON' });
+      await rpc(host, '@topos/plugin-subagent.expert-write', {
+        name: '坏的',
+        body: '{ 这不是 JSON',
+      });
 
-      const listed = (await rpc(host, 'expert.list')) as readonly ListedExpert[];
+      const listed = (await rpc(
+        host,
+        '@topos/plugin-subagent.expert-list',
+      )) as readonly ListedExpert[];
 
       expect(listed.some((item) => item.name === '坏的')).toBe(true);
       expect(entryOf(listed, 'researcher')?.description ?? '').not.toBe('');
@@ -150,7 +158,9 @@ describe('team.read 给得出一份列得出人的名单', () => {
     // 退役，同一个团队现在是 `gpt-researcher-team`，团章是主理人的正文。
     const host = await openHost();
     try {
-      const read = (await rpc(host, 'team.read', { name: 'gpt-researcher-team' })) as {
+      const read = (await rpc(host, '@topos/plugin-team.team-read', {
+        name: 'gpt-researcher-team',
+      })) as {
         body: string | null;
         display?: {
           members?: readonly { displayName: string; profession: string; role: string }[];
@@ -178,7 +188,9 @@ describe('team.read 给得出一份列得出人的名单', () => {
   it('主理人显示的是清单里的中文人名与职业，不是英文标识', async () => {
     const host = await openHost();
     try {
-      const read = (await rpc(host, 'team.read', { name: 'gpt-researcher-team' })) as {
+      const read = (await rpc(host, '@topos/plugin-team.team-read', {
+        name: 'gpt-researcher-team',
+      })) as {
         display?: {
           members?: readonly { expert: string; displayName: string; profession: string }[];
         };
@@ -196,7 +208,7 @@ describe('team.read 给得出一份列得出人的名单', () => {
   it('查无此团时没有名单，也不冒充一份空名单', async () => {
     const host = await openHost();
     try {
-      const read = (await rpc(host, 'team.read', { name: '查无此团' })) as {
+      const read = (await rpc(host, '@topos/plugin-team.team-read', { name: '查无此团' })) as {
         body: string | null;
         display?: unknown;
       };
@@ -243,7 +255,7 @@ describe('team.list 带着团队自己的展示面', () => {
         ].join('\n'),
       );
 
-      const listed = (await rpc(host, 'team.list')) as {
+      const listed = (await rpc(host, '@topos/plugin-team.team-list')) as {
         names: string[];
         displays?: { name: string; displayName?: string; description?: string }[];
       };
@@ -264,7 +276,7 @@ describe('team.list 带着团队自己的展示面', () => {
   it('随仓预制的专家团报的是中文团名，不是包目录名', async () => {
     const host = await openHost();
     try {
-      const listed = (await rpc(host, 'team.list')) as {
+      const listed = (await rpc(host, '@topos/plugin-team.team-list')) as {
         builtin: string[];
         displays?: { name: string; displayName?: string }[];
       };
@@ -290,7 +302,7 @@ describe('team.list 带着团队自己的展示面', () => {
         '这不是一份团章',
       );
 
-      const listed = (await rpc(host, 'team.list')) as {
+      const listed = (await rpc(host, '@topos/plugin-team.team-list')) as {
         names: string[];
         displays?: { name: string; displayName?: string }[];
       };

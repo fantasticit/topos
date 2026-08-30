@@ -23,6 +23,7 @@ import type {
 
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
+import { kernelPluginRuntimeRegistrarOf } from './kernel-plugins.js';
 import {
   childLogsOf,
   isDerivedSessionId,
@@ -89,6 +90,8 @@ export async function statsOverview(
   host: ToposHost,
   options: FoldStatsOptions = {},
 ): Promise<StatsOverview> {
+  const registrar = await kernelPluginRuntimeRegistrarOf(host);
+  const foldOptions = { ...options, plugins: registrar.diagnostics };
   const groups = await listAllSessions(host);
   let stats = emptyStats();
   let conversations = 0;
@@ -98,7 +101,7 @@ export async function statsOverview(
       unreadable.push({ workspaceId: group.workspaceId });
     }
     for (const sessionId of group.sessionIds) {
-      if (!isDerivedSessionId(sessionId)) {
+      if (!isDerivedSessionId(host, sessionId)) {
         conversations += 1;
       }
       const records = await readSessionRecords(host, group.workspaceId, sessionId);
@@ -108,7 +111,7 @@ export async function statsOverview(
         unreadable.push({ workspaceId: group.workspaceId, sessionId });
         continue;
       }
-      stats = mergeStats(stats, foldStats(records, options));
+      stats = mergeStats(stats, foldStats(records, foldOptions));
     }
   }
   return { workspaces: groups.length, conversations, stats, unreadable };

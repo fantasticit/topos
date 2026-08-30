@@ -7,16 +7,14 @@
  *
  * ## 为什么替它调，而不是让它自己调
  *
- * 物理原因先说：三方插件从 `<TOPOS_HOME>/plugins/<目录>/` 被动态导入，Node 从那个
- * 目录往上找 `node_modules`，那条解析链上**根本没有 `@topos/core`**。它 import 不到
- * 那两张全局表。（这也是 `create-topos-plugin` 技能里"不许 import 任何 `@topos/*`"
- * 那条硬规矩的由来。）
+ * 插件通过统一 registry 获得带所有者的注册面，而不是自己操作进程表。
+ * Node 依赖由包管理器提供；注册面是可撤销与冲突裁决的边界，不是同 realm 的安全沙箱。
  *
- * 但更要紧的是第二个理由：**替它调，才有地方拦。** 插件自己调那张表的话，
+ * 原因是：**替它调，才有地方拦。** 插件自己调那张表的话，
  * 下面这四道闸一道都不存在——
  *
  *  1. 投影器凭空拼接 → 那段正文重建不出来（`guardModelVisibleProjector`）；
- *  2. 拦截器抢内置座次 → 压缩、注入的先后被悄悄改掉；
+ *  2. 拦截器使用非法序号或重名 → 阶段内顺序不再可判定；
  *  3. 提示词节落到安全约束节之前 → 一个字都不报；
  *  4. 节 id 撞了 core 的 → 谁先注册谁活。
  *
@@ -102,9 +100,8 @@ export class KernelPluginContribError extends Error {
  * `<净化过的插件 id>.` 前缀（`prompt/watch.ts` 的 `loadDirectory`）。插件自称
  * "我不是三方"正好豁免掉那道闸，于是它又能把自己的节叫 `safety`。
  *
- * **本函数是这个字段在全仓唯一的写入点。** 仓内十一个能力块的 `xxxPromptDir()` 走的是
- * 组合根直接装配那条路，根本到不了这里——它们因此永远拿不到这个标记，也就永远不受
- * 前缀闸约束。那正是要的结果：它们是编译期随仓发布、id 早已协调过的东西。
+ * 静态官方定义与动态安装均经过这条路径；来源使用同一个 canonical package owner，
+ * 不再给 builtin 保留免前缀闸的第二套装配规则。
  */
 export function pluginPromptDirectory(pluginId: string, dir: PromptDirectory): PromptDirectory {
   assertPromptDirShape(pluginId, dir.dir);
@@ -248,7 +245,16 @@ export function registerPluginRunInterceptor(
   pluginId: string,
   interceptor: RunInterceptor,
 ): Disposer {
-  return registerRunInterceptor(interceptor, { kind: 'plugin', plugin: pluginId });
+  const wrapped: RunInterceptor = {
+    ...interceptor,
+    attach(context) {
+      if (context.config.promptContext?.flags?.[pluginPromptFlag(pluginId)] === false) {
+        return undefined;
+      }
+      return interceptor.attach(context);
+    },
+  };
+  return registerRunInterceptor(wrapped, { kind: 'plugin', plugin: pluginId });
 }
 
 /** 插件提示词节允许的 order 区间。转出只为让错误信息与文档说得出同一个数。 */

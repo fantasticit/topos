@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { initialState, reduceApp } from '@/app-state.js';
 import type { HostBridge } from '@/host-bridge.js';
 import { parseClientEnvelope } from '@/live-state.js';
-import { useAppearanceSync } from '@/use-appearance-sync.js';
+import { useThemeConnection as useAppearanceSync } from '@/../test/fixtures/theme-connection.js';
 
 import { createFakeHost } from './fake-host.js';
 
@@ -51,13 +51,16 @@ function themedHost(current: {
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     host.calls.push(params === undefined ? { method } : { method, params });
-    if (method === 'desktop.settings') {
-      return { appearance: { ...current } };
+    if (method === '@topos/plugin-app-theme.appearance-read') {
+      return { ...current };
     }
-    if (method === 'desktop.skin.list') {
+    if (method === '@topos/plugin-app-theme.skin-list') {
       return [OCEAN, SAND];
     }
-    if (method === 'desktop.remember-appearance' || method === 'desktop.skin.save') {
+    if (
+      method === '@topos/plugin-app-theme.appearance-write' ||
+      method === '@topos/plugin-app-theme.skin-save'
+    ) {
       return {};
     }
     return original(method, params);
@@ -68,11 +71,7 @@ function themedHost(current: {
 function Harness({ host }: { host: HostBridge }) {
   const [bridge, setBridge] = useState<HostBridge | undefined>();
   const [state, dispatch] = useReducer(reduceApp, initialState());
-  useAppearanceSync(
-    bridge,
-    { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
-    dispatch,
-  );
+  useAppearanceSync(bridge, state, dispatch);
   useEffect(() => {
     setBridge(host);
   }, [host]);
@@ -96,7 +95,7 @@ describe('宿主推来的外观变更', () => {
     // 模型在别处改了盘上的配置，然后宿主广播一声。
     current.skinId = SAND.id;
     current.scheme = 'light';
-    host.emit({ type: 'desktop', change: 'appearance' });
+    host.emit({ type: 'configuration', namespace: 'desktop' });
 
     await waitFor(() => {
       expect(shown('data-skin')).toBe(SAND.id);
@@ -113,7 +112,7 @@ describe('宿主推来的外观变更', () => {
     });
 
     current.scheme = 'light';
-    host.emit({ type: 'desktop', change: 'appearance' });
+    host.emit({ type: 'configuration', namespace: 'desktop' });
 
     await waitFor(() => {
       expect(shown('data-scheme')).toBe('light');
@@ -132,14 +131,19 @@ describe('宿主推来的外观变更', () => {
     await waitFor(() => {
       expect(shown('data-skin')).toBe(OCEAN.id);
     });
-    const before = host.calls.filter((entry) => entry.method === 'desktop.settings').length;
+    const before = host.calls.filter(
+      (entry) => entry.method === '@topos/plugin-app-theme.appearance-read',
+    ).length;
 
     host.emit({ type: 'status', sessionId: 's1', phase: 'running' });
 
     await waitFor(() => {
       expect(shown('data-skin')).toBe(OCEAN.id);
     });
-    expect(host.calls.filter((entry) => entry.method === 'desktop.settings').length).toBe(before);
+    expect(
+      host.calls.filter((entry) => entry.method === '@topos/plugin-app-theme.appearance-read')
+        .length,
+    ).toBe(before);
   });
 });
 

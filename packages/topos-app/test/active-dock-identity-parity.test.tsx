@@ -1,138 +1,99 @@
-/**
- * **身份对拍**：同一条 row，转录卡片与活跃条目浮坞必须给出同一份图标 + 色调
- * （design.md D5：「面板与卡片说的是同一件事」）。
- *
- * 此前面板按 `kind` 取一档固定身份（`toolIdentityOf(KIND_TOOL_NAME[kind])`），
- * 转录卡片走的是 `processIdentityOf`（子代理按专家算、成员按成员名散列）——两条
- * 路子。后果是同一位「调研员」子代理，卡片上是按专家算出的颜色，面板上是按
- * `kind` 固定的另一种颜色；两位不同的团队成员在卡片上各有各的颜色，在面板上却
- * 挤成同一种。这条用例直接对拍两处渲染出的 `data-tone` 与 `data-agent-icon`
- * （见 `AgentIcon.tsx`：这是一枚符号键，不是表现层细节，专为这类一致性核对而设）。
- */
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-
-import { ActiveDock } from '@/ActiveDock.js';
-import { ProcessCard } from '@/ProcessCard.js';
-import { TeamBoard } from '@/TeamBoard.js';
-import { emptyBoard } from '@/team-board-data.js';
-import type { GuiRow } from '@/transcript-model.js';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { ActiveDock } from '@topos/plugin-work/ui';
+import { TranscriptPane } from '@/AppTranscript.js';
+import { applyFrame, emptyTranscript } from '@/transcript-model.js';
 
 afterEach(cleanup);
-
 beforeEach(() => {
-  // 宽窗口：面板要以展开的行列表呈现，不是徽章——折叠断点有它自己的用例。
-  Object.defineProperty(window, 'innerWidth', {
-    writable: true,
-    configurable: true,
-    value: 1600,
-  });
+  Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: 1600 });
 });
 
-function identityOf(
-  root: ParentNode,
-  cardSelector: string,
-): { tone: string | null; icon: string | null } {
-  const card = root.querySelector(cardSelector);
+function identityOf(root: ParentNode, selector: string) {
+  const card = root.querySelector(selector);
   return {
     tone: card?.getAttribute('data-tone') ?? null,
     icon: card?.querySelector('[data-agent-icon]')?.getAttribute('data-agent-icon') ?? null,
   };
 }
 
-describe('身份对拍：卡片与面板对同一行给出同一份图标 + 色调', () => {
-  it('子代理：内置专家「调研员」', () => {
-    const row: GuiRow = {
-      id: 'subagent-1',
-      kind: 'subagent',
-      seq: 1,
-      frozen: false,
-      name: 'researcher',
-      status: 'running',
-    };
-    const { container: cardRoot, unmount } = render(<ProcessCard row={row} />);
-    const cardIdentity = identityOf(cardRoot, '[data-row="subagent"]');
-    unmount();
-
-    const { container: dockRoot } = render(<ActiveDock rows={[row]} />);
-    const dockIdentity = identityOf(dockRoot, '[data-dock-row="subagent-1"]');
-
-    expect(cardIdentity.tone).not.toBeNull();
-    expect(dockIdentity).toEqual(cardIdentity);
-  });
-
-  it('子代理：用户自己写的专家，认不出时原样取名散列色', () => {
-    const row: GuiRow = {
-      id: 'subagent-2',
-      kind: 'subagent',
-      seq: 1,
-      frozen: false,
-      name: 'sre-oncall',
-      status: 'running',
-    };
-    const { container: cardRoot, unmount } = render(<ProcessCard row={row} />);
-    const cardIdentity = identityOf(cardRoot, '[data-row="subagent"]');
-    unmount();
-
-    const { container: dockRoot } = render(<ActiveDock rows={[row]} />);
-    const dockIdentity = identityOf(dockRoot, '[data-dock-row="subagent-2"]');
-
-    expect(dockIdentity).toEqual(cardIdentity);
-  });
-
-  it('团队成员：两位不同成员在卡片上各有各的颜色，面板上也要各有各的', () => {
-    const memberA: GuiRow = {
-      id: 'member-a',
-      kind: 'member',
-      seq: 1,
-      frozen: false,
-      name: '侦查手',
-      expert: 'researcher',
-      status: 'running',
-    };
-    const memberB: GuiRow = {
-      id: 'member-b',
-      kind: 'member',
-      seq: 2,
-      frozen: false,
-      name: '拆解手',
-      expert: 'planner',
-      status: 'running',
-    };
-
-    const { container: boardRoot, unmount } = render(
-      <TeamBoard rows={[memberA, memberB]} board={emptyBoard()} />,
+function compare(events: readonly Record<string, unknown>[], selectors: readonly string[]) {
+  const transcript = events.reduce(
+    (state, event, index) =>
+      applyFrame(state, {
+        v: 1,
+        runId: 'r',
+        seq: index + 1,
+        ts: index + 1,
+        kind: 'event',
+        event,
+      } as never),
+    emptyTranscript(),
+  );
+  const card = render(<TranscriptPane transcript={transcript} session={undefined} />);
+  const expected = selectors.map((selector) => identityOf(card.container, selector));
+  card.unmount();
+  const dock = render(<ActiveDock rows={transcript.rows} />);
+  transcript.rows.forEach((row, index) => {
+    expect(expected[index]?.tone).not.toBeNull();
+    expect(identityOf(dock.container, `[data-dock-row=${JSON.stringify(row.id)}]`)).toEqual(
+      expected[index],
     );
-    const cardA = identityOf(boardRoot, '[data-member-name="侦查手"]');
-    const cardB = identityOf(boardRoot, '[data-member-name="拆解手"]');
-    unmount();
-
-    const { container: dockRoot } = render(<ActiveDock rows={[memberA, memberB]} />);
-    const dockA = identityOf(dockRoot, '[data-dock-row="member-a"]');
-    const dockB = identityOf(dockRoot, '[data-dock-row="member-b"]');
-
-    expect(dockA).toEqual(cardA);
-    expect(dockB).toEqual(cardB);
-    // 两位成员的身份不能撞车——否则"各有各的颜色"这句话本身就没有区分力。
-    expect(cardA).not.toEqual(cardB);
   });
+  return expected;
+}
 
-  it('流程：与卡片同一份固定身份', () => {
-    const row: GuiRow = {
-      id: 'workflow-1',
-      kind: 'workflow',
-      seq: 1,
-      frozen: false,
-      name: '发布流程',
-      status: 'running',
-    };
-    const { container: cardRoot, unmount } = render(<ProcessCard row={row} />);
-    const cardIdentity = identityOf(cardRoot, '[data-row="workflow"]');
-    unmount();
-
-    const { container: dockRoot } = render(<ActiveDock rows={[row]} />);
-    const dockIdentity = identityOf(dockRoot, '[data-dock-row="workflow-1"]');
-
-    expect(dockIdentity).toEqual(cardIdentity);
-  });
+it('内置专家通过同一投影元数据提供卡片和活动面板身份', () => {
+  compare(
+    [{ type: 'subagent.started', id: 'a', expert: 'researcher', task: '调研' }],
+    ['[data-row="subagent"]'],
+  );
+});
+it('未知专家仍按自己的标识生成一致身份', () => {
+  compare(
+    [{ type: 'subagent.started', id: 'a', expert: 'sre-oncall', task: '值班' }],
+    ['[data-row="subagent"]'],
+  );
+});
+it('不同成员保留各自身份，活动面板不按固定成员类别覆盖', () => {
+  const identities = compare(
+    [
+      {
+        type: 'member.started',
+        member: '侦查手',
+        expert: 'researcher',
+        workItemId: 'a',
+        task: '调查',
+      },
+      {
+        type: 'member.started',
+        member: '拆解手',
+        expert: 'planner',
+        workItemId: 'b',
+        task: '规划',
+      },
+    ],
+    ['[data-member-name="侦查手"]', '[data-member-name="拆解手"]'],
+  );
+  expect(identities[0]).not.toEqual(identities[1]);
+});
+it('工作流由真实工作项事实呈现，活动面板复用工作项公开身份', () => {
+  compare(
+    [
+      {
+        type: 'work.delta',
+        added: [
+          {
+            id: 'workflow-1',
+            title: '发布流程',
+            status: 'in_progress',
+            scope: 'session',
+            assignee: 'self',
+            origin: { kind: 'workflow', id: 'release' },
+          },
+        ],
+      },
+    ],
+    ['[data-task-list]'],
+  );
 });

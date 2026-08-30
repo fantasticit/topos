@@ -18,7 +18,7 @@ import {
   statusEnvelope,
 } from '@/envelope.js';
 import { HostError, isHostError } from '@/errors.js';
-import { retrieveHasUrlField } from '@/library-rpc.js';
+import { retrieveHasUrlField } from '@topos/plugin-artifact';
 import { boundAddresses } from '@/listen.js';
 import { tokensEqual } from '@/token.js';
 import { TOOLS_PRE_EXECUTE } from '@topos/core';
@@ -231,7 +231,11 @@ describe('审批归属与闸门接线', () => {
         method: 'workspace.create',
         params: [],
       });
-      const noWs = await dispatchControl(host, { jsonrpc: '2.0', id: 4, method: 'skill.list' });
+      const noWs = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 4,
+        method: '@topos/plugin-skill.list',
+      });
       const emptyMethod = await dispatchControl(host, { jsonrpc: '2.0', id: 5, method: '   ' });
       const listed = await dispatchControl(host, { jsonrpc: '2.0', id: 2, method: 'session.list' });
       expect([

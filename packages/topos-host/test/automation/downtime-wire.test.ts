@@ -23,9 +23,9 @@
  */
 import { writeFile } from 'node:fs/promises';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { automationDowntimeFor } from '@/automation/wiring.js';
+import * as pluginAdapter from '@/plugin-adapter.js';
 import { daemonHeartbeatPath, startDaemon, type DaemonHandle } from '@/main.js';
 
 import { tempHome } from '../support.js';
@@ -74,6 +74,7 @@ async function start(home: string): Promise<DaemonHandle> {
 
 describe('「上一次运行到哪」的 Wire', () => {
   it('取到的是上一次那个时刻，不是本次启动的"刚刚"', async () => {
+    const adapter = vi.spyOn(pluginAdapter, 'createHostPluginAdapters');
     const home = await tempHome();
     /*
      * 一小时前。**取一个不可能与本次启动混淆的值**：`startHeartbeat` 写下的第一拍
@@ -82,13 +83,13 @@ describe('「上一次运行到哪」的 Wire', () => {
     const lastAlive = Date.now() - 3_600_000;
     await writeFile(daemonHeartbeatPath(home), heartbeatJson(lastAlive), 'utf8');
 
-    const daemon = await start(home);
-    const downtime = automationDowntimeFor(daemon.host)?.();
-
-    expect(downtime?.lastAliveEpochMs).toBe(lastAlive);
+    await start(home);
+    expect(adapter.mock.calls.at(-1)?.[0].previousAliveEpochMs).toBe(lastAlive);
+    adapter.mockRestore();
   });
 
   it('盘上没有心跳时那一格缺席，而不是 0', async () => {
+    const adapter = vi.spyOn(pluginAdapter, 'createHostPluginAdapters');
     /*
      * 缺席与 0 是两句话：0 说"一次都没错过"，那是一句凭空的好消息。
      *
@@ -98,8 +99,8 @@ describe('「上一次运行到哪」的 Wire', () => {
      */
     const home = await tempHome();
 
-    const daemon = await start(home);
-
-    expect(automationDowntimeFor(daemon.host)?.()).toBeUndefined();
+    await start(home);
+    expect(adapter.mock.calls.at(-1)?.[0].previousAliveEpochMs).toBeUndefined();
+    adapter.mockRestore();
   });
 });

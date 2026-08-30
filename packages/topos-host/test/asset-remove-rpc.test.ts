@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
-import { isManagedDirectory } from '@/asset-remove-rpc.js';
+import { isManagedDirectory } from '@/managed-directory.js';
 
 import { withHost } from './support.js';
 
@@ -26,13 +26,13 @@ it('skill.remove 删除用户安装的技能并让清单立即失去它', async 
     const removed = await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 1,
-      method: 'skill.remove',
+      method: '@topos/plugin-skill.remove',
       params: { name: 'mapping' },
     });
     const listed = await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 2,
-      method: 'skill.list',
+      method: '@topos/plugin-skill.list',
       params: {},
     });
 
@@ -57,7 +57,7 @@ it('skill.list 只把用户和工作区技能标记为可删除', async () => {
     const listed = (await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 1,
-      method: 'skill.list',
+      method: '@topos/plugin-skill.list',
       params: {},
     })) as { result?: readonly Record<string, unknown>[] };
 

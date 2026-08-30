@@ -18,7 +18,7 @@ function resultOf(response: JsonRpcResponse) {
   };
 }
 
-describe('session.context-usage', () => {
+describe('@topos/plugin-context.usage', () => {
   it('从模型实际可见历史与工具定义折出当前上下文明细', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
@@ -49,7 +49,7 @@ describe('session.context-usage', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'session.context-usage',
+          method: '@topos/plugin-context.usage',
           params: { workspaceId: 'w1', sessionId: 's1' },
         }),
       );

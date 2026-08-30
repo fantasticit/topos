@@ -11,6 +11,7 @@
 import { dispatch, type DispatchDeps } from './commands/dispatch.js';
 import { parseArgs } from './commands/args.js';
 import { EXIT_CODES } from './exit-codes.js';
+import { builtinPluginCliContributions } from './commands/plugin-cli.js';
 
 export interface CliIo {
   readonly out: (text: string) => void;
@@ -29,9 +30,23 @@ export async function runCli(
 ): Promise<number> {
   const { env, ...rest } = deps;
   try {
-    return await dispatch(parseArgs(argv), {
+    const contributions =
+      rest.pluginCliCommands === undefined
+        ? await builtinPluginCliContributions(
+            undefined,
+            ({ pluginId, error }) =>
+              io.err(
+                `插件 ${pluginId} 未能加载：${error instanceof Error ? error.message : String(error)}`,
+              ),
+            env ?? process.env,
+          )
+        : { commands: rest.pluginCliCommands, capabilities: rest.pluginCliCapabilities ?? [] };
+    const pluginCliCommands = contributions.commands;
+    return await dispatch(parseArgs(argv, pluginCliCommands), {
       io,
       env: env ?? process.env,
+      pluginCliCommands,
+      pluginCliCapabilities: contributions.capabilities,
       ...rest,
     });
   } catch (error: unknown) {

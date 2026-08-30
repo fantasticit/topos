@@ -108,7 +108,7 @@ describe('缺省连接器把命令行接到真运行时上', () => {
   it('一次真运行正常收尾，且模型真的被调用过', async () => {
     const result = await realRun(['run', '干点活'], [saysTurn('干完了')]);
 
-    expect(result.code).toBe(EXIT_CODES.OK);
+    expect(result.code, result.err.join('\n')).toBe(EXIT_CODES.OK);
     expect(result.model.requests.length).toBe(1);
   });
 

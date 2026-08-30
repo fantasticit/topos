@@ -22,12 +22,27 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BUILTIN_PROMPTS_DIR } from '@topos/core';
-
-import { CLI_PLUGIN_PROMPT_DIRS } from '@/commands/runtime-scopes.js';
+import {
+  activateKernelPluginDefinition,
+  BUILTIN_PROMPTS_DIR,
+  createKernelPluginRegistry,
+} from '@topos/core';
+import { BUILTIN_PLUGIN_MODULES } from '@topos/builtin-plugins';
 
 /** frontmatter 里的 `when`，去掉取反前缀——取反用的仍然是同一个标志名。 */
 const WHEN = /^when[ \t]*:[ \t]*!?([A-Za-z_][A-Za-z0-9_.]*)[ \t]*$/m;
+
+async function cliPluginPromptDirs() {
+  const registry = createKernelPluginRegistry();
+  try {
+    for (const definition of BUILTIN_PLUGIN_MODULES) {
+      await activateKernelPluginDefinition(registry, definition, { provenance: 'builtin' });
+    }
+    return registry.promptDirectories.map((one) => one.directory);
+  } finally {
+    registry.dispose();
+  }
+}
 
 /** 一个 `prompts/` 目录（含子目录）里用到的全部标志名。 */
 async function flagsUsedIn(dir: string): Promise<readonly string[]> {
@@ -49,16 +64,15 @@ async function flagsUsedIn(dir: string): Promise<readonly string[]> {
 
 describe('命令行装上的提示词目录覆盖它声明的每一个标志', () => {
   it('那几块能力的节都在装配面里——少一节不会报错，只会让模型没被告知', async () => {
-    const dirs = [BUILTIN_PROMPTS_DIR, ...CLI_PLUGIN_PROMPT_DIRS.map((one) => one.dir)];
+    const dirs = [BUILTIN_PROMPTS_DIR, ...(await cliPluginPromptDirs()).map((one) => one.dir)];
     const flags = new Set((await Promise.all(dirs.map(flagsUsedIn))).flat());
 
     /*
      * 逐个点名而不是"数量够多"：这份名单就是「这个宿主装了哪几块能力」的另一种
      * 写法，而漏掉的那一块正是不会报错的那一块。
      *
-     * **`automation` 在这份名单上，尽管它那个标志今天恒假**（`pluginWiringOf`）。
-     * 两件事：目录在不在是这条用例的判据，标志取什么值不是。命令行那一支的工具
-     * 落地时（tasks §8）改的只是那个值，这里一个字都不用动。
+     * 官方目录里的插件同样由真实 registrar 激活；新增官方插件不需要回到 CLI
+     * 复制一份领域目录表。
      */
     for (const flag of [
       'work',
@@ -83,13 +97,12 @@ describe('命令行装上的提示词目录覆盖它声明的每一个标志', (
    * [50, 89] 松成 [0, 99]——插件的节于是插得到安全约束节**之前**，而 `40-safety.md`
    * 里写着提示词注入的防线。**没有任何一处会报错。**
    */
-  it('每一项都带着 plugin 来源，一个都不许落回核心来源', () => {
+  it('每一项都带着 plugin 来源，一个都不许落回核心来源', async () => {
+    const promptDirs = await cliPluginPromptDirs();
     // 防空头支票：表塌成空的时候下面那条会恒真。
-    expect(CLI_PLUGIN_PROMPT_DIRS.length).toBeGreaterThanOrEqual(9);
+    expect(promptDirs.length).toBeGreaterThanOrEqual(10);
     expect(
-      CLI_PLUGIN_PROMPT_DIRS.filter(
-        (one) => (one as { origin?: { kind?: string } }).origin?.kind !== 'plugin',
-      ),
+      promptDirs.filter((one) => (one as { origin?: { kind?: string } }).origin?.kind !== 'plugin'),
     ).toEqual([]);
   });
 });

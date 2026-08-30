@@ -15,9 +15,8 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ActiveDock } from '@/ActiveDock.js';
+import { ActiveDock, activeDockViewOf } from '@topos/plugin-work/ui';
 import { TranscriptPane } from '@/AppTranscript.js';
-import { activeDockViewOf } from '@/active-dock.js';
 import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
 import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
 

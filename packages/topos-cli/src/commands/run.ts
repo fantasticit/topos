@@ -47,12 +47,14 @@ import { openReplSession } from './repl-session.js';
 import { mountReplUi } from './repl-tui.js';
 import { mountInkTui, type MountTui } from './tui.js';
 import type { CliIo } from '../cli.js';
+import type { KernelPluginRegistrar } from '@topos/core';
 
 /** 产品名。横幅上那一行，别处不重复写。 */
 export const PRODUCT_NAME = 'Topos';
 
 /** 一根接好的客户端传输，外加"服务端那边跑完了"的承诺。 */
 export interface RunConnection {
+  readonly eventPresentations?: KernelPluginRegistrar['eventPresentations'] | undefined;
   readonly client: ClientTransport;
   /** 服务端侧收尾。命令层等它，免得进程先于运行退出。 */
   readonly finished: Promise<unknown>;
@@ -310,7 +312,7 @@ async function replMode(args: RunArgs, deps: RunCommandDeps, config: ToposConfig
   } finally {
     reader?.close();
     ui?.unmount();
-    session.dispose();
+    await session.dispose();
   }
 }
 
@@ -394,6 +396,7 @@ export async function runCommand(args: RunArgs, deps: RunCommandDeps): Promise<n
 
   try {
     const report = await driveRun({
+      eventPresentations: connection.eventPresentations,
       transport: connection.client,
       runId,
       ...(deps.now === undefined ? {} : { now: deps.now }),

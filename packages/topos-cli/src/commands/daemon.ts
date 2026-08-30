@@ -38,8 +38,6 @@
 import { spawn } from 'node:child_process';
 
 import { resolveAgentHome } from '@topos/core';
-import type { HealthVerdict } from '@topos/core/health';
-import { automationHealthDetail } from '@topos/plugin-automation/node';
 
 import { EXIT_CODES } from '../exit-codes.js';
 
@@ -49,7 +47,6 @@ import { hostEntryOf, hostLaunchCommand } from './daemon-host.js';
 import {
   daemonRecordPathsOf,
   processAlive,
-  readDaemonHealth,
   readDaemonProcess,
   readLastHeartbeatAt,
 } from './daemon-records.js';
@@ -131,7 +128,7 @@ function timeText(epochMs: number | null): string {
  * 现在有没有一个在跑的后台服务。
  *
  * **两件事都要成立**：记录在，且写下它的那个进程还在。只看记录的话，一次 `SIGKILL`
- * 或掉电留下的残骸会被报成"正在运行"——用户据此以为定时任务在跑，而机器上一个
+ * 或掉电留下的残骸会被报成"正在运行"——用户据此以为后台作业仍在执行，而机器上一个
  * 进程都没有。这是这条命令能犯的最贵的错。
  */
 async function runningDaemon(
@@ -145,25 +142,6 @@ async function runningDaemon(
   return (deps.alive ?? processAlive)(facts.pid) ? facts : null;
 }
 
-/**
- * **这条命令的健康判定走的是与桌面宿主同一份判据**（`@topos/core/health`），
- * 探针在本进程里装一次（`readDaemonHealth`），不是从别处继承来的。
- *
- * **翻成给用户看的那句话同样只有一份**（`@topos/plugin-automation` 的
- * `automationHealthDetail`）：判据里没有句子，句子里有"定时任务"这个词，而 core 不
- * 认识它。两处各写一份的下场本仓已经见过——同一件事在屏幕上有两种说法。
- *
- * 不装它的话，这条命令只答得出"有没有一个活着的进程号"——而那与"定时任务到点会不会
- * 真的执行"会分叉：进程活蹦乱跳、端口连得上，调度早就不推进了。用户读到"正在运行"，
- * 而一整夜的任务一条都没跑。论证见 `topos-plugin-automation` design §4。
- */
-function healthOf(deps: DaemonDeps, paths: DaemonRecordPaths): HealthVerdict {
-  return readDaemonHealth(paths, {
-    ...(deps.now === undefined ? {} : { nowEpochMs: deps.now() }),
-    ...(deps.alive === undefined ? {} : { alive: deps.alive }),
-  });
-}
-
 async function statusCommand(deps: DaemonDeps, paths: DaemonRecordPaths): Promise<number> {
   const running = await runningDaemon(paths, deps);
   const lines = [`状态：${running === null ? '未在运行' : '正在运行'}`];
@@ -171,14 +149,6 @@ async function statusCommand(deps: DaemonDeps, paths: DaemonRecordPaths): Promis
     lines.push(`进程号：${String(running.pid)}`, `端口：${String(running.port)}`);
   }
   lines.push(`最近一次心跳：${timeText(await readLastHeartbeatAt(paths))}`);
-  /*
-   * **"运行情况"与上面那行"状态"不是同一个问题，所以各占一行。**
-   *
-   * 上面那行来自连接记录与进程号，答的是"有没有一个可以连、可以停的后台服务"，
-   * 退出码也跟着它——这条命令的下游（`start` 的占位检查、脚本里的 `if`）认的就是它。
-   * 这一行来自心跳记录，答的是"定时任务到点会不会真的执行"。
-   */
-  lines.push(`运行情况：${automationHealthDetail(healthOf(deps, paths))}`);
   if (running === null) {
     lines.push('请执行 topos daemon start 启动后台服务。');
   }
@@ -189,7 +159,7 @@ async function statusCommand(deps: DaemonDeps, paths: DaemonRecordPaths): Promis
 function occupiedRemedy(incumbent: DaemonProcessFacts): Remedy {
   return {
     what: `后台服务未启动：本机已有一个后台服务在运行（进程号 ${String(incumbent.pid)}）。`,
-    why: '同一台机器上只允许运行一个后台服务；两个同时运行会让同一个定时任务被执行两次，运行记录也会分叉。',
+    why: '同一台机器上只允许运行一个后台服务；两个同时运行会重复执行后台作业，运行记录也会分叉。',
     next: '如需查看它的运行情况，请执行 topos daemon status；如需停止它，请执行 topos daemon stop。',
   };
 }
@@ -361,7 +331,7 @@ async function uninstallCommand(deps: DaemonDeps, paths: DaemonRecordPaths): Pro
     deps.io.err(
       remedyText({
         what: `开机自启注册未能撤销：${revoked.detail}`,
-        why: '未撤销的注册项会在下次登录时重新启动后台服务，届时它会在您不知情的情况下继续执行定时任务。',
+        why: '未撤销的注册项会在下次登录时重新启动后台服务，届时它会继续执行后台作业。',
         next: '请在当前操作系统的启动项设置中移除本产品的后台服务，然后重新执行 topos daemon uninstall 确认。',
       }),
     );

@@ -122,6 +122,20 @@ export interface KernelPluginRegistrations {
    * 带斜杠会让"卡片上念的"与"实际匹配的"变成两份写法，漂移方向永远是更松。
    */
   readonly commands: readonly string[];
+  /** 能力开关与模型绑定元数据。旧授信记录里缺席时按空表读。 */
+  readonly capabilities?: readonly string[] | undefined;
+  /** namespaced 控制方法的局部名。 */
+  readonly control?: readonly string[] | undefined;
+  /** 顶层命令名；只有内置 catalog 能在 argv 解析前兑现。 */
+  readonly cli?: readonly string[] | undefined;
+  /** 生命周期贡献名；本轮只兑现 process 层。 */
+  readonly lifecycle?: readonly string[] | undefined;
+  readonly diagnostics?: readonly string[] | undefined;
+  /** 作用域对象键。 */
+  readonly services?: readonly string[] | undefined;
+  /** 运行上下文贡献名。 */
+  readonly runtime?: readonly string[] | undefined;
+  readonly presentations?: readonly string[] | undefined;
 }
 
 /**
@@ -148,6 +162,7 @@ export interface KernelPluginPromptSection {
  * 只有一件事——**卡片念得出座次**。
  */
 export interface KernelPluginInterceptor {
+  readonly phase?: 'preparation' | 'extension';
   /** 拦截器 id，与 `RunInterceptor.id` 同一个名字。 */
   readonly id: string;
   /** 座次。念给用户听的是相对位置，数字留给日志。 */

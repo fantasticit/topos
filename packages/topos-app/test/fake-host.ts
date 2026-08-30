@@ -23,10 +23,15 @@ export function createFakeHost(): HostBridge & {
     async call(method, params) {
       calls.push(params === undefined ? { method } : { method, params });
       if (
-        method === 'workspace.list' ||
-        method === 'session.list' ||
-        method === 'skill.list' ||
-        method === 'expert.list'
+        [
+          'workspace.list',
+          'session.list',
+          'skill.list',
+          '@topos/plugin-skill.list',
+          '@topos/plugin-app-theme.skin-list',
+          '@topos/plugin-artifact.search-all',
+          'expert.list',
+        ].includes(method)
       ) {
         return [];
       }

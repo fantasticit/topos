@@ -1,7 +1,9 @@
 import path from 'node:path';
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  plugins: [react()],
   resolve: {
     /*
      * **`@topos/core` 指到它的 `src`，不是 `dist`**（与 `@topos/doctor` 同一条，
@@ -12,6 +14,16 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      '@topos/plugin-subagent/node': path.resolve(
+        __dirname,
+        '../topos-plugin-subagent/src/node/index.ts',
+      ),
+      '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
+      '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
+      '@topos/plugin-work/ui': path.resolve(__dirname, '../topos-plugin-work/src/ui/index.tsx'),
+      '@topos/ui-extension/antd': path.resolve(__dirname, '../topos-ui-extension/src/antd.ts'),
+      '@topos/ui-extension/react': path.resolve(__dirname, '../topos-ui-extension/src/react.ts'),
+      '@topos/ui-extension': path.resolve(__dirname, '../topos-ui-extension/src/index.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
@@ -30,9 +42,12 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
-    include: ['test/**/*.test.ts'],
+    environmentMatchGlobs: [['test/ui/**', 'jsdom']],
+    setupFiles: ['./test/ui/setup.ts'],
+    include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
     testTimeout: 30_000,
     coverage: {
+      include: ['src/**/*.{ts,tsx}'],
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
       exclude: [

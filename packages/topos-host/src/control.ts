@@ -1,7 +1,6 @@
+import { persistPluginPermission } from './plugin-permissions.js';
 import type { ApprovalDecision, InputOutcome } from '@topos/core';
-import { artifactLibraryFor } from '@topos/plugin-artifact';
 
-import { ASSET_METHODS, handleAsset } from './asset-rpc.js';
 import { failWorkspace, HostError, isHostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import {
@@ -14,14 +13,6 @@ import {
   rpcFailure,
   rpcSuccess,
 } from './json-rpc.js';
-import {
-  artifactQueryOf,
-  explainArtifact,
-  retrieveArtifact,
-  retrieveHasUrlField,
-  revealArtifact,
-  searchLibrary,
-} from './library-rpc.js';
 import { revealWorkspace } from './reveal.js';
 import {
   beginQueuedEdit,
@@ -32,7 +23,6 @@ import {
   updateQueued,
 } from './run-queue.js';
 import { handleCapability } from './capability-rpc.js';
-import { AUTOMATION_METHODS, handleAutomation } from './automation-rpc.js';
 import { DIAGNOSTICS_METHODS, handleDiagnostics } from './diagnostics-rpc.js';
 import { doctorCheck } from './doctor-check.js';
 import { profileFromParams } from './model-doc.js';
@@ -45,19 +35,11 @@ import {
 } from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { saveUploadFor } from './uploads.js';
-import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
-import { dormantExpertSkills } from './expert-package-skills.js';
-import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
+import { writeDesktopConfig } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
-import { contextUsage } from './context-usage-rpc.js';
-import { COLLABORATION_METHODS, handleCollaboration } from './collaboration-rpc.js';
-import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
-import { handleTeam } from './team-rpc.js';
-import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
-import { handleMemory, MEMORY_METHODS } from './memory-rpc.js';
-import { handleMcp, MCP_METHODS } from './mcp-rpc.js';
 import type { JsonRpcRequest, JsonRpcResponse, SandboxOption } from './types.js';
 import { SANDBOX_OPTIONS } from './types.js';
+import { diagnosticRuntimeOf } from './diagnostics/plugins.js';
 
 export async function dispatchControl(host: ToposHost, raw: unknown): Promise<JsonRpcResponse> {
   let request: JsonRpcRequest;
@@ -80,6 +62,11 @@ type MethodHandler = (
 ) => Promise<unknown> | unknown;
 
 const METHODS: Record<string, MethodHandler> = {
+  'plugin.catalog': async (host, params) =>
+    (await diagnosticRuntimeOf(host)).catalog(
+      requiredString(params, 'group'),
+      params.params === undefined ? {} : asRecord(params.params, '目录查询参数'),
+    ),
   'workspace.list': (host) => host.listWorkspaces(),
   /*
    * 在文件管理器里打开一个工作区的文件夹。
@@ -111,8 +98,6 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.settings': (host) => host.desktopSettings(),
   'desktop.remember-workspace': (host, params) =>
     host.rememberWorkspace(requiredString(params, 'workspaceId')),
-  'desktop.remember-appearance': (host, params) =>
-    host.rememberAppearance(appearancePatchOf(params)),
   /*
    * 引导页问的那一句。**空串是"清掉"**——那一节提示词会跟着删。
    *
@@ -135,9 +120,6 @@ const METHODS: Record<string, MethodHandler> = {
   'desktop.remember-auto-compact': (host, params) => rememberAutoCompact(host, params),
   'desktop.remember-composer-shortcut': (host, params) => rememberComposerShortcut(host, params),
   'desktop.remember-memory-proposals': (host, params) => rememberMemoryProposals(host, params),
-  'desktop.skin.save': (host, params) => host.saveSkin(storedSkinOf(params)),
-  'desktop.skin.list': (host) => host.listSkins(),
-  'desktop.skin.remove': (host, params) => host.removeSkin(requiredString(params, 'id')),
   // **内存里活着的 + 盘上留下的**：只报前者，客户端一重启就看不到昨天的对话了。
   'session.list': (host, params) => host.listSessions(optionalString(params, 'workspaceId')),
   'session.create': (host, params) =>
@@ -205,18 +187,6 @@ const METHODS: Record<string, MethodHandler> = {
     await host.releaseSessionLocks();
     return { ok: true };
   },
-  ...bindMethods(ASSET_METHODS, handleAsset),
-  ...bindMethods(COLLABORATION_METHODS, handleCollaboration),
-  ...bindMethods(
-    [
-      'library.search',
-      'library.search-all',
-      'library.explain',
-      'library.retrieve',
-      'library.reveal',
-    ],
-    handleLibrary,
-  ),
   /*
    * **内核级插件的授信门禁**（D7 在桌面上的那一屏）。
    *
@@ -254,7 +224,8 @@ const METHODS: Record<string, MethodHandler> = {
    *
    * **批准之后要再问一次**：第二轮装上的包带来的命令只能这么拿到（拉取式，不推送）。
    */
-  'plugin.kernel.commands': (host) => listPluginCommands(host),
+  'plugin.kernel.commands': (host, params) =>
+    listPluginCommands(host, optionalString(params, 'workspaceId')),
   /*
    * 能力块那一半。**与 `plugin.kernel.*` 分开**：极性相反（缺省全开 vs 缺省不加载）、
    * 装载方式不同（编译期链接 vs 运行时发现），而最要紧的是**那两下不是同一种动作**
@@ -269,23 +240,11 @@ const METHODS: Record<string, MethodHandler> = {
    * 这里一行都不用改。
    */
   ...bindMethods(['capability.list', 'capability.set', 'capability.set-model'], handleCapability),
-  /*
-   * **定时任务五条**：列 / 读 / 存 / 删 / 看某一条的运行记录。
-   *
-   * 每一条的回执都带着「后台服务在不在」，而那个答案是**推导出来的**：桌面宿主
-   * （`main.ts`）装了探针、调度主循环真的在推进，于是它答"在"；命令行那一路没有
-   * 后台服务这回事，于是它答 `unavailable`——**存得进去、但不会跑**。这句话由那一格
-   * 说出来，理由与形状写在 `automation-rpc.ts` 与 `@topos/plugin-automation` 的
-   * `node/wiring.ts` 文件头。
-   */
-  ...bindMethods(AUTOMATION_METHODS, handleAutomation),
   // 诊断信息导出三条：挑、导、揭示。此前叫 `automation.export`，改名的理由与形状
   // 都写在 `diagnostics-rpc.ts` 的文件头（包里如今装着手工开的对话正文）。
   ...bindMethods(DIAGNOSTICS_METHODS, handleDiagnostics),
   // 设置里的长期记忆管理：用户级与工作区级共用这一组读写入口。
-  ...bindMethods(MEMORY_METHODS, handleMemory),
   // MCP 配置与 CLI 共读用户级 config.json；列表和回执始终经过秘密脱敏。
-  ...bindMethods(MCP_METHODS, handleMcp),
   /*
    * 可观测性四件套（`topos-observability` §8）。
    *
@@ -308,27 +267,6 @@ const METHODS: Record<string, MethodHandler> = {
       sessionId: requiredString(params, 'sessionId'),
       workspaceId: optionalString(params, 'workspaceId'),
     }),
-  'session.context-usage': (host, params) =>
-    contextUsage(host, {
-      sessionId: requiredString(params, 'sessionId'),
-      workspaceId: requiredString(params, 'workspaceId'),
-    }),
-  ...bindMethods(
-    ['team.list', 'team.current', 'team.select', 'team.read', 'team.blackboard.read'],
-    handleTeam,
-  ),
-  /*
-   * **召唤四条**（`topos-expert-market` 第 8 步）：列出可召唤的 / 召唤一个 /
-   * 取消召唤 / 读当前带着谁。
-   *
-   * 与 `team.*` 并存而不是替掉它：那一批今天的语义是"这一段带哪个团队"，回的是
-   * 一个团队名；召唤多出来的那半件事（带着一位**专家**说话）它说不出口，而硬塞进
-   * 同一个字段的后果是旧界面拿一个专家名去 `team.read`，画出一张打不开的卡。
-   *
-   * 两批方法读写的是**同一个会话字段**（`session-team.ts` 那个判别联合），因此
-   * 它们不可能给出互相矛盾的答案——互斥是那个字段只有一个位置，不是两处各判一次。
-   */
-  ...bindMethods(SUMMON_METHODS, handleSummon),
   /*
    * 装一份技能。**两条来路，一个落点**（`<AGENT_HOME>/skills`，见 `skill-install-rpc.ts`）。
    *
@@ -336,31 +274,6 @@ const METHODS: Record<string, MethodHandler> = {
    * 重装把他改过的正文抹掉，盘上不留任何痕迹。要覆盖得客户端显式说出来——而客户端
    * 那一侧要先问过人（界面上是一个必须勾的确认）。
    */
-  'skill.install-archive': (host, params) =>
-    installSkillArchive(host, {
-      name: requiredString(params, 'name'),
-      bytes: requiredString(params, 'bytes'),
-      force: params.force === true,
-      as: optionalString(params, 'as'),
-    }),
-  'skill.install-dir': (host, params) =>
-    installSkillFromDir(host, {
-      source: requiredString(params, 'source'),
-      force: params.force === true,
-      as: optionalString(params, 'as'),
-    }),
-  /*
-   * **技能页上那句「另有 N 个技能随已装专家提供，召唤后可用」的数据。**
-   *
-   * 这一条是第 5 步那个裁决的**必要配套，不是装饰**：自带技能跟着主人走之后，
-   * 用户装了一个专家却在技能页上遍寻不着他的技能，而他的动作是去技能页找，
-   * 不是去专家详情里找——把答案放在他不会去的地方等于没放。
-   *
-   * **单独一条方法，不是往 `skill.list` 上加字段**：那一条今天返回的是一个数组，
-   * 改成对象会当场打断已经在用它的界面。而这两批东西本来就不是一回事——`skill.list`
-   * 列的是「此刻取得到的」，这一条列的是「装着但这一刻看不见的」。
-   */
-  'skill.dormant': (host) => dormantExpertSkills(host),
 };
 
 function bindMethods(
@@ -376,7 +289,7 @@ async function handle(host: ToposHost, method: string, rawParams: unknown): Prom
   const params = rawParams === undefined ? {} : asRecord(rawParams, 'params');
   const run = METHODS[method];
   if (run === undefined) {
-    throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
+    return (await diagnosticRuntimeOf(host)).dispatchControl(method, params);
   }
   return run(host, params);
 }
@@ -486,16 +399,15 @@ async function answerFrom(
     const decision = decisionOf(params);
     const approvalScope = approvalScopeOf(params);
     if (approvalScope === 'workspace') {
-      if (decision !== 'allowed-once' || !isMcpPermission(pending.request)) {
-        throw new HostError('INVALID_PARAMS', '工作区持续授权仅适用于 MCP 工具放行。', {
+      if (decision !== 'allowed-once') {
+        throw new HostError('INVALID_PARAMS', '只有明确放行才能保存工作区授权。', {
           rpcCode: -32602,
         });
       }
-      const toolName = pending.request.violation.tool;
-      if (!(await host.mcpWorkspaceApprovals.allowTool(sessionId, toolName))) {
+      if (!(await persistPluginPermission(host, sessionId, pending.request))) {
         throw new HostError(
-          'MCP_APPROVAL_UNAVAILABLE',
-          '无法保存此工作区的 MCP 授权；请重新发起工具调用后再试。',
+          'PLUGIN_APPROVAL_UNAVAILABLE',
+          '当前能力无法保存工作区授权；请使用单次授权或重新发起调用。',
         );
       }
     }
@@ -556,14 +468,6 @@ function approvalScopeOf(params: Record<string, unknown>): 'workspace' | undefin
   return value;
 }
 
-function isMcpPermission(request: {
-  readonly violation: { readonly kind: string; readonly scope?: string };
-}): request is {
-  readonly violation: { readonly kind: 'host.tool'; readonly scope: 'mcp'; readonly tool: string };
-} {
-  return request.violation.kind === 'host.tool' && request.violation.scope === 'mcp';
-}
-
 function snapshotSeq(host: ToposHost): Map<string, number> {
   return new Map(
     host.sessions.list().map((session) => [session.sessionId, host.currentSeq(session.sessionId)]),
@@ -615,99 +519,6 @@ function inputOutcomeOf(
     throw new HostError('INVALID_PARAMS', 'outcome 非法。', { rpcCode: -32602 });
   }
   return value;
-}
-
-async function handleLibrary(
-  host: ToposHost,
-  method: string,
-  params: Record<string, unknown>,
-): Promise<unknown> {
-  /*
-   * **跨工作空间那一档在取工作区之前分流。**
-   *
-   * 它问的是"这个用户做过什么"，与当前选中哪个工作空间无关；先去 `workspaceOf`
-   * 会让一个没选过工作区的客户端拿到 `NO_WORKSPACE`，而它要的东西本来就不属于
-   * 任何单个工作区。
-   */
-  if (method === 'library.search-all') {
-    return host.searchAllArtifacts(artifactQueryOf(params));
-  }
-  const workspace = await host.workspaceOf(
-    optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
-  );
-  if (method === 'library.search') {
-    // 工作区根一起递进去：没有它就答不出「交付目录里那个文件还在不在」。
-    return searchLibrary(artifactLibraryFor(workspace), workspace.scope.root);
-  }
-  const id = requiredString(params, 'id');
-  if (method === 'library.explain') {
-    return explainArtifact(artifactLibraryFor(workspace), id);
-  }
-  if (method === 'library.reveal') {
-    return revealArtifact(workspace, id);
-  }
-  const payload = await retrieveArtifact(
-    artifactLibraryFor(workspace),
-    id,
-    workspace.process.preview,
-    workspace.process.blobs,
-  );
-  if (retrieveHasUrlField(payload)) {
-    throw new HostError('CONTRACT', '取回契约不得含 URL 字段。');
-  }
-  return payload;
-}
-
-function appearancePatchOf(params: Record<string, unknown>): DesktopAppearance {
-  const typeSize = typeof params.typeSize === 'number' ? params.typeSize : undefined;
-  const scheme = params.scheme === 'light' || params.scheme === 'dark' ? params.scheme : undefined;
-  return {
-    ...(scheme === undefined ? {} : { scheme }),
-    ...(optionalString(params, 'font') === undefined
-      ? {}
-      : { font: optionalString(params, 'font') }),
-    ...(typeSize === undefined ? {} : { typeSize }),
-    ...(optionalString(params, 'skinId') === undefined
-      ? {}
-      : { skinId: optionalString(params, 'skinId') }),
-  };
-}
-
-function storedSkinOf(params: Record<string, unknown>): StoredSkin {
-  const colors = asRecord(params.colors, 'colors');
-  return {
-    schemaVersion: 1,
-    id: requiredString(params, 'id'),
-    name: requiredString(params, 'name'),
-    origin: 'user',
-    appearance: params.appearance === 'dark' ? 'dark' : 'light',
-    /*
-     * **`null` 是「没有壁纸」，不是非法参数。**
-     *
-     * `desktop.skin.list` 回的就是这个形状（`readUserSkin` 把没有壁纸的那份读成
-     * `hero: null`），而客户端最自然的一条路正是「列出来、改两笔、再存回去」。
-     * 从前这里只写 `optionalString(...) ?? null`——那句 `?? null` 永远轮不到执行，
-     * 因为 `optionalString` 撞上 `null` 先抛了：一份合法的皮肤原样存回去会被拒，
-     * 而用户看到的只是「存不下去」。
-     */
-    hero: params.hero === null ? null : (optionalString(params, 'hero') ?? null),
-    colors: {
-      accent: requiredString(colors, 'accent'),
-      secondary: requiredString(colors, 'secondary'),
-      surface: requiredString(colors, 'surface'),
-      text: requiredString(colors, 'text'),
-    },
-    /*
-     * **排版与色调那四组要原样带过去。**
-     *
-     * 界面最自然的一条路是「列出来、改两笔、再存回去」（`pushAppearance` 就是
-     * `desktop.skin.save({ ...state.skin })`）。这里挑不干净的话，用户在设置里动一下
-     * 字号，模型刚给这套主题配的等宽字体就被那次保存悄悄抹掉了——盘上不留痕迹，
-     * 界面上也没有一个字。挑的规矩由插件那一份（`pickThemeExtras`）说了算，
-     * 值合不合规随后由 `writeUserSkin` 判，这里不重写一遍。
-     */
-    ...pickThemeExtras(params),
-  };
 }
 
 /**

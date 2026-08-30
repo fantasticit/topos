@@ -12,21 +12,20 @@
  */
 import { mkdir } from 'node:fs/promises';
 
-import { beginRun, createAgent } from '@topos/core';
-import type { InputResponder, PermissionResponder } from '@topos/core';
-import { defaultWritableRootsFor } from '@topos/core/deploy';
 import {
-  EMPTY_MCP_CONFIG,
-  mcpBoundaryGuard,
-  mcpToolIntegration,
-  openMcpRuntime,
-  readMcpConfig,
-  readMcpWorkspaceApprovalIds,
-  type McpRuntime,
-} from '@topos/plugin-mcp';
+  applyKernelPluginRuntimeContexts,
+  beginRun,
+  createAgent,
+  readSystemConfig,
+} from '@topos/core';
+import type { AgentConfig, InputResponder, PermissionResponder } from '@topos/core';
+import { defaultWritableRootsFor } from '@topos/core/deploy';
 
 import { capabilitiesOf } from './runtime-capabilities.js';
-import { capabilityEnabled, ENV_KEYS } from './config.js';
+import { daemonRecordPathsOf, readDaemonHealth } from './daemon-records.js';
+import { enabledPluginCapabilities } from './plugin-capabilities.js';
+import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
+import { runtimeAssetsOf } from './runtime-assets.js';
 import {
   DEFAULT_TURN_BUDGET,
   type AgentRunOptions,
@@ -97,39 +96,11 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
     });
     options.observeRun?.('opened', run);
     const responders = respondersOf(channel);
-    let mcp: McpRuntime | undefined;
-    let workspaceAllowedMcpServers: ReadonlySet<string> = new Set();
     try {
+      const scope = await options.pluginScopes?.open(run);
       const capabilities = await capabilitiesOf(run, options, responders.ask, channel.emit);
-      const openedMcp = await openCliMcpRuntime(
-        run,
-        options,
-        responders.ask,
-        (capabilities.extraTools ?? []).map((tool) => tool.name),
-      );
-      mcp = openedMcp.runtime;
-      workspaceAllowedMcpServers = openedMcp.workspaceAllowedServerIds;
-      const runMcp = mcp;
-      for (const diagnostic of mcp.diagnostics) {
-        channel.emit({
-          type: 'notice',
-          level: 'warn',
-          code: 'MCP_SERVER_UNAVAILABLE',
-          message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-        });
-      }
-      const mcpIntegration = mcpToolIntegration(mcp, (diagnostic) => {
-        channel.emit({
-          type: 'notice',
-          level: 'warn',
-          code: 'MCP_SERVER_UNAVAILABLE',
-          message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-        });
-      });
-      const agent = createAgent(run, {
+      const baseConfig: AgentConfig = {
         ...capabilities,
-        toolExtensions: [...(capabilities.toolExtensions ?? []), mcpIntegration.toolExtension],
-        toolFinalizers: [...(capabilities.toolFinalizers ?? []), mcpIntegration.toolFinalizer],
         modelName: options.modelName,
         events: channel.emit,
         deploymentMode: options.sandboxMode,
@@ -149,14 +120,51 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
         requiredEnforcement: options.requiredEnforcement,
         permission: responders.permission,
         ask: responders.ask,
-        // 记忆**由本宿主显式拨开**（`@topos/core` 不给默认值是对的：记忆跨会话长期
-        // 有效，那是部署方要自己拍板的事）。它现在住在 `@topos/plugin-memory`，
-        // 因此那一拨发生在 `pluginWiringOf` 里——三个键必须一处产出，见那边的注释。
         maxTurns: options.maxTurns ?? DEFAULT_TURN_BUDGET,
-        boundaryForTools: (tools) =>
-          mcpBoundaryGuard(runMcp, tools, options.boundary, workspaceAllowedMcpServers),
+        boundary: options.boundary,
         ...(options.now === undefined ? {} : { now: options.now }),
-      });
+      };
+      const enabled = enabledPluginCapabilities(
+        options.pluginCapabilities ?? [],
+        options.env ?? {},
+      );
+      const systemConfig = await readSystemConfig(run.session.workspace.process.docs);
+      const disabledOwners = new Set(
+        (options.pluginCapabilities ?? [])
+          .filter(({ contribution }) => !enabled.has(contribution.id))
+          .map(({ pluginId }) => pluginId),
+      );
+      const config = await applyKernelPluginRuntimeContexts(
+        (options.pluginRuntimeContexts ?? []).filter(
+          ({ pluginId }) => !disabledOwners.has(pluginId),
+        ),
+        run,
+        baseConfig,
+        {
+          hostKind: 'cli',
+          ...(scope === undefined ? {} : { scope, onDispose: scope.onDispose }),
+          lifecycleId: options.lifecycleId ?? options.runId,
+          modelProfiles: () => systemConfig.models,
+          auxiliaryModelTransport,
+          assets: () => runtimeAssetsOf(run.session.workspace, run.session.sessionId, options),
+          capabilityEnabled: (id) => enabled.has(id),
+          configuration: (namespace) => {
+            if (namespace === 'environment') {
+              return options.env ?? {};
+            }
+            const value = systemConfig.extensions?.[namespace];
+            return typeof value === 'object' && value !== null && !Array.isArray(value)
+              ? (value as Readonly<Record<string, unknown>>)
+              : undefined;
+          },
+          fetch: globalThis.fetch,
+          daemonHealth: () =>
+            readDaemonHealth(daemonRecordPathsOf(run.session.workspace.process.home), {
+              ...(options.now === undefined ? {} : { nowEpochMs: options.now() }),
+            }),
+        },
+      );
+      const agent = createAgent(run, config);
       const result = await agent.start({
         input: [{ type: 'user.message', text: options.prompt }],
       });
@@ -167,41 +175,14 @@ export function createTurnRunBody(options: TurnRunOptions): RunBody {
       };
     } finally {
       // 谁开的谁关。**写在 finally 里**：异常路径才是最容易漏掉释放的那条。
-      await mcp?.close();
-      run.dispose();
-      options.observeRun?.('released', run);
+      try {
+        await options.pluginScopes?.release(run);
+      } finally {
+        run.dispose();
+        options.observeRun?.('released', run);
+      }
     }
   };
-}
-
-async function openCliMcpRuntime(
-  run: Parameters<typeof capabilitiesOf>[0],
-  options: TurnRunOptions,
-  ask: InputResponder,
-  reservedToolNames: readonly string[],
-): Promise<{
-  readonly runtime: McpRuntime;
-  readonly workspaceAllowedServerIds: ReadonlySet<string>;
-}> {
-  const env = options.env ?? {};
-  const enabled = capabilityEnabled(env, ENV_KEYS.mcp);
-  const config = enabled
-    ? await readMcpConfig(run.session.workspace.process.docs)
-    : EMPTY_MCP_CONFIG;
-  const workspace = run.session.workspace;
-  const workspaceAllowedServerIds = await readMcpWorkspaceApprovalIds(
-    workspace.process.docs,
-    workspace.scope.dir,
-    config,
-  );
-  const runtime = await openMcpRuntime(config, {
-    workspaceRoot: workspace.scope.root,
-    environment: env,
-    input: ask,
-    signal: run.signal,
-    reservedToolNames,
-  });
-  return { runtime, workspaceAllowedServerIds };
 }
 
 /**
@@ -245,10 +226,39 @@ export function createAgentRunBody(options: AgentRunOptions): RunBody {
     await mkdir(workspace.scope.root, { recursive: true });
     const session = openSession(workspace, options.sessionId);
     try {
-      return await createTurnRunBody({ ...options, session })(channel);
+      return await createTurnRunBody({
+        ...options,
+        session,
+        get pluginTools() {
+          return options.pluginTools;
+        },
+        get pluginPromptFlags() {
+          return options.pluginPromptFlags;
+        },
+        get pluginExperts() {
+          return options.pluginExperts;
+        },
+        get pluginCapabilities() {
+          return options.pluginCapabilities;
+        },
+        get pluginRuntimeContexts() {
+          return options.pluginRuntimeContexts;
+        },
+        get pluginControlMethods() {
+          return options.pluginControlMethods;
+        },
+      })(channel);
     } finally {
-      session.dispose();
-      workspace.dispose();
+      try {
+        await options.pluginScopes?.release(session);
+      } finally {
+        try {
+          await options.pluginScopes?.release(workspace);
+        } finally {
+          session.dispose();
+          workspace.dispose();
+        }
+      }
     }
   };
 }

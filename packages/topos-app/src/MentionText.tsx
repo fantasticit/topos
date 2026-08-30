@@ -9,15 +9,7 @@ import { parseMentions, segmentsOf } from './mention.js';
  *
  * 用户气泡走 Tiptap 节点；这里给**不是编辑器的地方**用——任务标题、markdown 段落。
  */
-export function MentionText(props: {
-  text: string;
-  /**
-   * 点开文件 mention。**只对 `file` 一档生效**——技能与专家没有可打开的东西，
-   * 给它们挂上点击等于造出一个按下去什么都不发生的按钮。
-   * 这条规则与编辑器里那份节点视图（`MentionNodeView`）一字不差。
-   */
-  onOpenFile?: (id: string) => void;
-}): ReactNode {
+export function MentionText(props: { text: string }): ReactNode {
   const parts = segmentsOf(props.text);
   if (parts.every((part) => part.type === 'text')) {
     return props.text;
@@ -26,12 +18,10 @@ export function MentionText(props: {
     if (part.type === 'text') {
       return part.text;
     }
-    const onOpen = part.mention.kind === 'file' ? props.onOpenFile : undefined;
     return (
       <MentionChip
         key={`${part.mention.kind}:${part.mention.id}:${index}`}
         mention={part.mention}
-        {...(onOpen === undefined ? {} : { onOpen })}
       />
     );
   });

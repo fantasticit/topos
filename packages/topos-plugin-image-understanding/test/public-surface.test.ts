@@ -47,6 +47,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core',
       '@topos/core/extension',
       '@topos/core/tool-guard',
+      '@topos/ui-extension',
       /*
        * **`node:path` 与 `node:url` 不在这张表上，那是提示词目录一起走的。**
        * 它们此前只服务提示词目录常量（从模块位置回推包根），而本包一节提示词都不贡献

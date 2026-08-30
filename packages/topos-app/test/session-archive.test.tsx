@@ -219,7 +219,7 @@ describe('侧栏上的归档入口', () => {
   it('一级导航是 antd 按钮', () => {
     render(<AppSidebar state={initialState()} dispatch={() => undefined} workspaces={[]} />);
 
-    const nav = document.querySelector('[data-nav="library"]');
+    const nav = document.querySelector('[data-plugin-nav="@topos/plugin-artifact:nav"]');
     expect(nav?.tagName).toBe('BUTTON');
     expect(nav?.className.includes('ant-btn')).toBe(true);
   });

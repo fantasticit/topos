@@ -28,7 +28,7 @@ import { useCallback, useState } from 'react';
 import type { ReactElement } from 'react';
 
 import { FrozenRow } from './app.js';
-import { ExpandedArtifactPanel } from './artifact-row.js';
+import { ExpandedPluginLinesPanel } from './plugin-lines-row.js';
 import { ReplInput } from './input.js';
 import { orderedActiveTools } from './model.js';
 import { NoticePanel } from './notice.js';
@@ -89,10 +89,10 @@ function urgentOf(event: ReplEvent): boolean {
  * 选择。混在一处读的时候要同时在脑子里维持两个条件。
  */
 function ExpandedPanel({ state }: { readonly state: ReplViewState }): ReactElement {
-  return state.lastArtifact === undefined ? (
+  return state.lastPluginLines === undefined ? (
     <ExpandedOutputPanel tool={state.lastCollapsed} />
   ) : (
-    <ExpandedArtifactPanel artifact={state.lastArtifact} />
+    <ExpandedPluginLinesPanel presentation={state.lastPluginLines} />
   );
 }
 

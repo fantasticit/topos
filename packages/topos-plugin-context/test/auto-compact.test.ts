@@ -5,14 +5,21 @@
  * 紧接着的 `AGENT_REQUEST`），一次都不启动主循环：若哪天这条策略必须靠循环配合
  * 才成立，这些用例会先在编译或装配上出问题，而不是等到某个宿主发现自己换不掉它。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 /*
  * **引本包的入口**：`compaction.summary` 的投影规则由 `src/register.ts` 的 import
  * 副作用装上。只引下面那几个模块的话，摘要照样落盘，而"重放出来的历史"会全是空的
  * ——那正是外置之后第一个被逮到的形态。
  */
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { CONTEXT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+import { MEMORY_BUILTIN_PLUGIN } from '@topos/plugin-memory/node';
+const registry = createKernelPluginRegistry();
+await activateKernelPluginDefinition(registry, CONTEXT_BUILTIN_PLUGIN, { provenance: 'builtin' });
+await activateKernelPluginDefinition(registry, MEMORY_BUILTIN_PLUGIN, { provenance: 'builtin' });
+afterAll(() => registry.dispose());
 
 import {
   AUTO_COMPACT_FAILED_CODE,

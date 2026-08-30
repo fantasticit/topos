@@ -97,9 +97,9 @@ describe('技能提示词节', () => {
     const closed = assemblePrompt(sections, { flags: { [SKILL_PROMPT_FLAG]: false }, vars });
     const opened = assemblePrompt(sections, { flags: { [SKILL_PROMPT_FLAG]: true }, vars });
 
-    expect(closed.sections.map((one) => one.id)).not.toContain('skills');
+    expect(closed.sections.map((one) => one.id)).not.toContain('topos_plugin_skill.main');
     expect(closed.text).not.toContain(SKILL_TOOL_NAME);
-    expect(opened.sections.map((one) => one.id)).toContain('skills');
+    expect(opened.sections.map((one) => one.id)).toContain('topos_plugin_skill.main');
     expect(opened.text).toContain(SKILL_TOOL_NAME);
   });
 });

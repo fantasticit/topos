@@ -10,9 +10,13 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
     "types": ["node"],
     "paths": {
+      "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
+      "@topos/ui-extension/antd": ["../topos-ui-extension/src/antd.ts"],
+      "@topos/ui-extension": ["../topos-ui-extension/src/index.ts"],
       "@/*": ["./src/*"],
       // 仅用例用：core 的包内路径与用例夹具，理由写在 vitest.config.ts 上。
       "@core/*": ["../topos-core/src/*"],

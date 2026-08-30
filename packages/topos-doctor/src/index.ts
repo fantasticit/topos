@@ -34,7 +34,6 @@ export {
   type SandboxFacts,
   type SettingSource,
   type SettingSources,
-  type SkillFacts,
 } from './facts.js';
 
 export { VERDICT_LABELS, doctorReportLines } from './report.js';

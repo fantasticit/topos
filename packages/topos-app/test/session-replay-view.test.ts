@@ -10,14 +10,13 @@
  * 断言一律落在**结构**上（键集合、有没有拉丁字母、是不是 `undefined`），
  * 不落在具体那句中文上：措辞随时会改，改一次就红一片的用例没人会认真看。
  */
+import { appPresentations } from '@/ui-extensions';
 import { REPLAY_ENTRY_KINDS } from '@topos/core/observability';
 import type { ReplayEntry, ReplayToolCall, SessionReplayRun } from '@topos/core/observability';
 import { describe, expect, it } from 'vitest';
 
 import {
-  MEMORY_SCOPE_LABELS,
   REPLAY_ENTRY_LABELS,
-  SUBAGENT_STATUS_LABELS,
   TOOL_ERROR_LABELS,
   TOOL_OUTCOME_LABELS,
   TOOL_PENDING_LABEL,
@@ -47,7 +46,12 @@ describe('回放条目的措辞表', () => {
    * 多一档则说明这里自己发明了一个 core 不认的类别。两种都得当场红。
    */
   it('十档一个不少、一个不多', () => {
-    expect(Object.keys(REPLAY_ENTRY_LABELS).sort()).toEqual([...REPLAY_ENTRY_KINDS].sort());
+    expect(
+      REPLAY_ENTRY_KINDS.filter(
+        (kind) =>
+          REPLAY_ENTRY_LABELS[kind] !== undefined || appPresentations.replay(kind) !== undefined,
+      ).sort(),
+    ).toEqual([...REPLAY_ENTRY_KINDS].sort());
   });
 
   /**
@@ -59,7 +63,7 @@ describe('回放条目的措辞表', () => {
    */
   it('每一档都是中文，一个拉丁字母都不带', () => {
     for (const kind of REPLAY_ENTRY_KINDS) {
-      const label = REPLAY_ENTRY_LABELS[kind];
+      const label = appPresentations.replay(kind)?.label ?? REPLAY_ENTRY_LABELS[kind] ?? '';
       expect(label === '' || /[A-Za-z]/.test(label), kind).toBe(false);
     }
   });
@@ -82,12 +86,7 @@ describe('回放条目的措辞表', () => {
 
   /** 别的几张闭集表同一条规矩：漏一档，屏幕上就是一段空白或一个英文码。 */
   it('作用域、结果、子代理状态、工具错误码四张表也全是中文', () => {
-    const values = [
-      ...Object.values(MEMORY_SCOPE_LABELS),
-      ...Object.values(TOOL_OUTCOME_LABELS),
-      ...Object.values(SUBAGENT_STATUS_LABELS),
-      ...Object.values(TOOL_ERROR_LABELS),
-    ];
+    const values = [...Object.values(TOOL_OUTCOME_LABELS), ...Object.values(TOOL_ERROR_LABELS)];
     expect(values.length).toBeGreaterThan(20);
     expect(values.filter((value) => value === '' || /[A-Za-z]/.test(value))).toEqual([]);
   });
@@ -125,7 +124,9 @@ describe('一条条目摊成界面要的形状', () => {
     ];
     for (const entry of entries) {
       const view = replayEntryViewOf(entry);
-      expect(view.label, entry.kind).toBe(REPLAY_ENTRY_LABELS[entry.kind]);
+      expect(view.label, entry.kind).toBe(
+        appPresentations.replay(entry.kind)?.label ?? REPLAY_ENTRY_LABELS[entry.kind],
+      );
       expect(view.detail.includes(entry.kind), entry.kind).toBe(false);
     }
   });

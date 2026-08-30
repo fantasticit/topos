@@ -14,7 +14,9 @@ import { describe, expect, it } from 'vitest';
 
 import { createMemberRegistryPool } from '@topos/plugin-team';
 
-import { withHost } from './support.js';
+import { TEAM_MEMBERS_SERVICE, type SessionMemberService } from '@topos/plugin-team/node';
+import { hostControlFacts } from '@/plugin-adapter.js';
+import { openWorkspace, withHost } from './support.js';
 
 /*
  * **池子本身搬去了 `@topos/plugin-team`**（`createMemberRegistryPool`）。
@@ -63,8 +65,12 @@ describe('会话级名册的收场路径', () => {
 describe('宿主的两条收场路径真的接到了名册上', () => {
   it('用户按停：这条会话在飞的成员被掐，且原因就是「用户手动停止」', async () => {
     await withHost(async (host) => {
+      await openWorkspace(host);
       await host.createSession('s1', 'w1');
-      const ticket = host.members.of('s1').begin({ workId: 'w1', member: '撰稿' });
+      const service = await (
+        await hostControlFacts(host).openSession('w1', 's1')
+      ).services.resolve<SessionMemberService>(TEAM_MEMBERS_SERVICE);
+      const ticket = service.pool.of('s1').begin({ workId: 'w1', member: '撰稿' });
 
       host.interruptSession('s1');
 
@@ -79,8 +85,12 @@ describe('宿主的两条收场路径真的接到了名册上', () => {
 
   it('会话归档：挂在这条会话下面的人一起收场', async () => {
     await withHost(async (host) => {
+      await openWorkspace(host);
       await host.createSession('s1', 'w1');
-      const ticket = host.members.of('s1').begin({ workId: 'w1', member: '撰稿' });
+      const service = await (
+        await hostControlFacts(host).openSession('w1', 's1')
+      ).services.resolve<SessionMemberService>(TEAM_MEMBERS_SERVICE);
+      const ticket = service.pool.of('s1').begin({ workId: 'w1', member: '撰稿' });
 
       await host.archiveSession('s1');
 

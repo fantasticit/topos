@@ -29,6 +29,8 @@ import path from 'node:path';
 
 import {
   beginRun,
+  activateKernelPluginDefinition,
+  createKernelPluginRegistry,
   createAgent,
   createProcessContext,
   openSessionContext,
@@ -47,6 +49,7 @@ import type { SessionEvent } from '@core/session/types';
 import type { ProcessRunner, ProcessRunResult } from '@core/tools/ports';
 
 import { createFakeTransport, type FakeTransport, type ScriptedAttempt } from './model.js';
+import { SUBAGENT_BUILTIN_PLUGIN } from '@/builtin-plugin';
 
 /** 只报告事实的假沙箱：包装成一条"什么都没做"的 argv，完整性由调用方指定。 */
 export function fakeSandbox(enforcement: 'full' | 'partial' = 'full'): SandboxSeam {
@@ -133,6 +136,8 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
   const workspace = await openWorkspaceContext(runtime, { userId: 'u1', workspaceId: 'w1' });
   const session = openSessionContext(workspace, { sessionId: options.sessionId ?? 's1' });
   const run = beginRun(session, { runId: options.runId ?? 'r1' });
+  const plugins = createKernelPluginRegistry();
+  await activateKernelPluginDefinition(plugins, SUBAGENT_BUILTIN_PLUGIN, { provenance: 'builtin' });
   fs.mkdirSync(workspace.scope.root, { recursive: true });
 
   return {
@@ -164,6 +169,7 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
     },
 
     async cleanup(): Promise<void> {
+      plugins.dispose();
       run.dispose();
       workspace.dispose();
       runtime.dispose();

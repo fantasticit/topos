@@ -32,7 +32,9 @@ export type {
   SessionReplay,
   SessionReplayRun,
   SessionStats,
-  SubagentStats,
+  PluginStatistics,
+  PluginStatisticIssue,
+  OwnedStatisticProjection,
   TokenStats,
   TokenTotals,
 } from './types.js';

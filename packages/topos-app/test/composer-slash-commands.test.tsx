@@ -13,11 +13,15 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { registerCommands, disposeCommands } from '@/../test/fixtures/composer-commands.js';
 import { AppComposer } from '@/AppComposer.js';
 import { UserMessage } from '@/UserMessage.js';
 import type { SlashCommand } from '@/slash.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  disposeCommands();
+});
 
 const deploy: SlashCommand = {
   name: 'deploy',
@@ -50,14 +54,17 @@ function mount(options: {
   assets?: readonly { kind: 'skill'; id: string; workspaceId: string }[];
   sent: string[];
 }): void {
+  if (options.assets !== undefined) {
+    registerCommands(options.assets);
+  }
   render(
     <AppComposer
       workspaceId="w1"
       sandboxMode="workspace-write"
       placement="launchpad"
       dispatch={() => undefined}
-      assets={options.assets ?? []}
       commands={options.commands ?? []}
+      reservedCommandNames={options.assets?.map((asset) => asset.id)}
       onSend={(payload) => options.sent.push(payload.text)}
     />,
   );
@@ -194,7 +201,7 @@ describe('/ 清单里的命令一档', () => {
     await typeComposer(user, '/');
     expect([
       document.querySelector('[data-slash-section="commands"]'),
-      document.querySelector('[data-slash-section="skills"] [data-asset-id="deploy"]'),
+      document.querySelector('[data-command-id="deploy"]'),
     ]).toEqual([null, expect.anything()]);
   });
 

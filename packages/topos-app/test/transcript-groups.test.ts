@@ -7,11 +7,13 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { groupMembers, groupTasks } from '@/transcript-groups.js';
+import { groupExtensionRows } from '@/ui-row-surface.js';
 import type { GuiRow } from '@/transcript-model.js';
 
-function row(id: string, kind: GuiRow['kind']): GuiRow {
-  return { id, kind, seq: 1, frozen: false };
+function row(id: string, kind: 'member' | 'task' | 'text' | 'notice'): GuiRow {
+  return kind === 'member' || kind === 'task'
+    ? { id, kind: 'extension', extensionOwner: kind, extensionGroup: kind, seq: 1, frozen: false }
+    : { id, kind, seq: 1, frozen: false };
 }
 
 /** 每一段的形状：单行给它的 id，成堆的给一串 id。 */
@@ -23,7 +25,7 @@ function shapeOf(entries: readonly (GuiRow | readonly GuiRow[])[]): readonly (st
 
 describe('连着的成员并成一次派活', () => {
   it('中间隔了别的行就是两次派活，不是一堆', () => {
-    const grouped = groupMembers([
+    const grouped = groupExtensionRows([
       row('m1', 'member'),
       row('m2', 'member'),
       row('t1', 'text'),
@@ -34,7 +36,7 @@ describe('连着的成员并成一次派活', () => {
   });
 
   it('成员不许并进旁边那堆任务里——两张卡画的是两件事', () => {
-    const grouped = groupMembers(groupTasks([row('w1', 'task'), row('m1', 'member')]));
+    const grouped = groupExtensionRows([row('w1', 'task'), row('m1', 'member')]);
 
     expect(shapeOf(grouped)).toEqual([['w1'], ['m1']]);
   });
@@ -42,7 +44,7 @@ describe('连着的成员并成一次派活', () => {
 
 describe('连着的任务并成一份清单', () => {
   it('隔开的两段各是各的清单', () => {
-    const grouped = groupTasks([
+    const grouped = groupExtensionRows([
       row('w1', 'task'),
       row('w2', 'task'),
       row('n1', 'notice'),

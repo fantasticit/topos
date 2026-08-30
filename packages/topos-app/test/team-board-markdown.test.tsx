@@ -26,9 +26,23 @@ vi.mock('streamdown', () => ({
   },
 }));
 
-const { TeamBoard } = await import('@/TeamBoard.js');
+const { TeamBoard: OwnerTeamBoard, emptyBoard } = await import('@topos/plugin-team/ui');
+const { PluginServicesProvider } = await import('@topos/plugin-subagent/ui');
+const { uiMarkdown } = await import('@/ui-markdown.js');
 const { applyFrame, emptyTranscript } = await import('@/transcript-model.js');
-const { emptyBoard } = await import('@/team-board-data.js');
+function TeamBoard(props: {
+  rows: readonly import('@/transcript-model.js').GuiRow[];
+  board: import('@topos/plugin-team/ui').TeamBoardData;
+}) {
+  const rows = props.rows.map(
+    (row) => row.extensionData as import('@topos/plugin-team/ui').MemberView,
+  );
+  return (
+    <PluginServicesProvider owner="@topos/plugin-team" services={{ markdown: uiMarkdown }}>
+      <OwnerTeamBoard rows={rows} board={props.board} />
+    </PluginServicesProvider>
+  );
+}
 
 type Frame = Parameters<typeof applyFrame>[1];
 

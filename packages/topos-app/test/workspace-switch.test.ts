@@ -35,17 +35,18 @@ describe('切换工作区', () => {
     expect(select?.params?.workspaceId).toBe('ws-b');
   });
 
-  it('该工作区的会话、技能、专家、资料都重新问一遍', async () => {
+  it('通用宿主刷新会话和插件命令，插件目录由各自工作区生命周期读取', async () => {
     const host = createFakeHost();
 
     await loadWorkspaceScope(host, 'ws-b', () => undefined);
 
     const methods = methodsOf(host);
-    // 这四类**都随工作区变**，少问哪一类，界面上那一块就还是旧工作区的。
-    // 插件不在其中：它是进程级的。
-    for (const method of ['session.list', 'skill.list', 'expert.list', 'library.search-all']) {
-      expect(methods).toContain(method);
-    }
+    expect(methods).toEqual([
+      'workspace.select',
+      'session.list',
+      'plugin.kernel.commands',
+      'desktop.remember-workspace',
+    ]);
   });
 
   it('**每一问都带上 workspaceId**：只靠 host 记住选中项，并发切换会串台', async () => {

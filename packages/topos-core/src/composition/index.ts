@@ -194,12 +194,7 @@ export { installAgentExtensions } from './agent-extensions.js';
  * 顺序由显式 `order` 回答，不再是 `start()` 里那个数组字面量的书写顺序。
  */
 export type { RunInterceptor, RunInterceptorContext } from './interceptors.js';
-export {
-  RUN_INTERCEPTOR_ORDERS,
-  attachRunInterceptors,
-  registerRunInterceptor,
-  runInterceptors,
-} from './interceptors.js';
+export { attachRunInterceptors, registerRunInterceptor, runInterceptors } from './interceptors.js';
 
 /**
  * 内核级插件的装配（D7）：**发现 → 授信 → 真的 import**。
@@ -209,7 +204,10 @@ export {
  */
 export {
   bootKernelPlugins,
+  applyKernelPluginRuntimeContexts,
+  activateKernelPluginDefinition,
   createKernelPluginRegistry,
+  installKernelPluginProcess,
   /**
    * 「盘上有什么、哪些批过」这一问。**不执行任何插件代码**，因此宿主可以在用户
    * 点头之前把机器事实摆到界面上——桌面那一屏的全部前提就是这一条。
@@ -222,6 +220,7 @@ export {
   type KernelPluginRegistry,
   /** 收集面。**只有组合根该拿它**——插件不该看得见自己之外还注册了什么。 */
   type KernelPluginRegistrar,
+  type KernelPluginProcessContext,
   type KernelPluginSurvey,
   type KernelPluginSurveyEntry,
   /** 一次专家贡献，记在贡献它的那个包名下。**组合根拿它去叠链**。 */
@@ -232,6 +231,53 @@ export {
   type KernelPluginPromptContribution,
   type KernelPluginToolContribution,
 } from './kernel-plugins.js';
+export type {
+  KernelPluginDefinition,
+  OwnedPluginCliCommand,
+  OwnedPluginContribution,
+  OwnedPluginControlMethod,
+  PluginCapability,
+  PluginCliCommand,
+  PluginCliCommandContext,
+  PluginCliProcess,
+  PluginCliWorkspace,
+  PluginCliServices,
+  PluginCliIo,
+  PluginControlContext,
+  PluginControlMethod,
+  PluginDiagnostic,
+  PluginEventPresentation,
+  PluginDiagnosticSessionRef,
+  PluginDiagnosticResource,
+  PluginDiagnosticTarget,
+  PluginDiagnosticArchiveRequest,
+  PluginDiagnosticArchive,
+  PluginDisposable,
+  PluginProcessInstallation,
+  PluginInstallation,
+  PluginProcessContext,
+  PluginProcessLifecycle,
+  PluginRuntimeContext,
+  PluginRuntimeContextContribution,
+  PluginRuntimePatch,
+  PluginRuntimeServices,
+  PluginScopeContext,
+  PluginScopedService,
+  PluginServiceResolver,
+  PluginScopeInstallation,
+  PluginScopeLevel,
+} from './plugin-contributions.js';
+export { PLUGIN_SCOPE_LEVELS } from './plugin-contributions.js';
+export { createKernelPluginScope } from './plugin-scopes.js';
+export { orderPluginCapabilities } from './plugin-capabilities.js';
+export { resolvePluginAssetOwner } from './plugin-asset-owner.js';
+export { pluginSessionRelationOf } from './plugin-session-relation.js';
+export type { PluginDerivedSession } from './plugin-contributions.js';
+export type { PluginScopeOptions } from './plugin-scopes.js';
+export { createKernelPluginScopeManager } from './plugin-scope-manager.js';
+export type { PluginScopeManager } from './plugin-scope-manager.js';
+export { activateKernelPluginDefinitions } from './plugin-activation-batch.js';
+export type { PluginActivationFailure } from './plugin-activation-batch.js';
 
 /**
  * 插件的提示词标志：`plugin.` + 净化过的插件 id。
@@ -295,3 +341,9 @@ export {
  * （看不见就修不动），而"去哪个目录扫、怎么算摘要"仍然只有组合根一个答案。
  */
 export type { RejectedKernelPlugin } from '../node/kernel-plugins.js';
+export {
+  readSessionAssetSelection,
+  writeSessionAssetSelection,
+  parseAssetSelectionRef,
+  type SessionAssetSelection,
+} from './asset-selection.js';

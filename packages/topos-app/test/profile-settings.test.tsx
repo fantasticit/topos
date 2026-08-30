@@ -214,7 +214,7 @@ describe('设置里的个人资料页', () => {
       ...READY,
       'stats.overview': overviewOf({
         tools: { Read: 2, Bash: 9 },
-        skills: { 'systematic-debugging': 4 },
+        plugins: { '@topos/plugin-skill': { invocations: { 'systematic-debugging': 4 } } },
       }),
     });
 
@@ -226,11 +226,13 @@ describe('设置里的个人资料页', () => {
       ].map((node) => node.getAttribute('data-name'));
       expect(names).toEqual(['Bash', 'Read']);
     });
-    expect(
-      document
-        .querySelector('[data-rank-group="skills"] [data-rank-item]')
-        ?.getAttribute('data-value'),
-    ).toBe('4');
+    await waitFor(() =>
+      expect(
+        document
+          .querySelector('[data-rank-group="skills"] [data-rank-item]')
+          ?.getAttribute('data-value'),
+      ).toBe('4'),
+    );
   });
 
   /**

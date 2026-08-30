@@ -29,11 +29,11 @@ const spied = vi.hoisted(() => ({
  */
 vi.mock('@/listen.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/listen.js')>();
-  const { automationSchedulerProbeFor } = await import('@/automation/wiring.js');
+  const { hostPluginRuntimeFor } = await import('@/plugin-runtime.js');
   return {
     ...actual,
     startListening: async (options: Parameters<typeof actual.startListening>[0]) => {
-      spied.probeAtListen.push(automationSchedulerProbeFor(options.host) !== undefined);
+      spied.probeAtListen.push(hostPluginRuntimeFor(options.host) !== undefined);
       return actual.startListening(options);
     },
   };
@@ -43,18 +43,23 @@ vi.mock('@/listen.js', async (importOriginal) => {
  * **观测点二：循环的 `stop()`。** 真件照起，只在它的停表上挂一个计数——
  * 换成假循环的话，"它真的被起起来了"这件事会跟着一起假掉。
  */
-vi.mock('@topos/plugin-automation/node', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@topos/plugin-automation/node')>();
+vi.mock('@/plugin-runtime.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/plugin-runtime.js')>();
   return {
     ...actual,
-    startScheduleLoop: (options: Parameters<typeof actual.startScheduleLoop>[0]) => {
-      const real = actual.startScheduleLoop(options);
-      const slot = spied.loopStops.push(0) - 1;
+    createHostPluginRuntime: (options: Parameters<typeof actual.createHostPluginRuntime>[0]) => {
+      const real = actual.createHostPluginRuntime(options);
       return {
         ...real,
-        stop: () => {
-          spied.loopStops[slot] = (spied.loopStops[slot] ?? 0) + 1;
-          real.stop();
+        installProcesses: async () => {
+          const installed = await real.installProcesses();
+          const slot = spied.loopStops.push(0) - 1;
+          return {
+            dispose: async () => {
+              spied.loopStops[slot] = (spied.loopStops[slot] ?? 0) + 1;
+              await installed.dispose();
+            },
+          };
         },
       };
     },

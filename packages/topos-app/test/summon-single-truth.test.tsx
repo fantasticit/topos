@@ -27,6 +27,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
+import { applyFrame, emptyTranscript } from '@/transcript-model.js';
 import { initialState } from '@/app-state.js';
 
 import { createFakeHost } from './fake-host.js';
@@ -48,21 +49,31 @@ function machine() {
   const inner = host.call.bind(host);
   let summoned: { kind: string; id: string } | null = null;
   host.call = async (method, params) => {
-    await inner(method, params);
+    const fallback = await inner(method, params);
+    if (method === 'desktop.settings') {
+      return { nameSkipped: true };
+    }
+    if (method === 'model.list') {
+      return { currentId: 'm', profiles: [{ id: 'm', displayName: 'm' }] };
+    }
     if (method === 'workspace.list') {
       return [{ id: 'w1', name: 'w1' }];
     }
-    if (method === 'summon.list') {
+    if (method === 'session.list') {
+      return [{ sessionId: 's1', workspaceId: 'w1', phase: 'idle', pendingRequests: [] }];
+    }
+    if (method === '@topos/plugin-subagent.list' || method === '@topos/plugin-team.list') {
       return { experts: [DESIGNER], teams: [REVIEW_TEAM] };
     }
-    if (method === 'summon.current') {
+    if (method === '@topos/plugin-subagent.current' || method === '@topos/plugin-team.current') {
       return { summoned };
     }
-    if (method === 'summon.select') {
+    if (method === '@topos/plugin-subagent.select' || method === '@topos/plugin-team.select') {
       summoned = { kind: String(params?.kind), id: String(params?.id) };
+      host.emit({ type: 'configuration', namespace: 'session.assets' });
       return { summoned };
     }
-    if (method === 'summon.clear') {
+    if (method === '@topos/plugin-subagent.clear' || method === '@topos/plugin-team.clear') {
       summoned = null;
       return { summoned: null };
     }
@@ -72,10 +83,16 @@ function machine() {
     if (method === 'team.current') {
       return { name: summoned?.kind === 'team' ? summoned.id : null };
     }
-    if (method === 'team.blackboard.read') {
-      return { topics: [], entries: [] };
+    if (method === '@topos/plugin-team.board-read') {
+      return {
+        topics: summoned?.kind === 'team' ? ['item'] : [],
+        entries:
+          summoned?.kind === 'team'
+            ? [{ seq: 1, by: 'lead', topic: 'item', content: summoned.id, at: 1 }]
+            : [],
+      };
     }
-    return inner(method, params);
+    return fallback;
   };
   return host;
 }
@@ -119,8 +136,8 @@ async function pick(user: ReturnType<typeof userEvent.setup>, selector: string):
 
 function boardReads(host: ReturnType<typeof machine>): readonly unknown[] {
   return host.calls
-    .filter((one) => one.method === 'team.blackboard.read')
-    .map((one) => (one.params as { team?: unknown }).team);
+    .filter((one) => one.method === '@topos/plugin-team.board-read')
+    .map((one) => one.params?.sessionId);
 }
 
 describe('看板跟着召唤那一份走', () => {
@@ -134,10 +151,27 @@ describe('看板跟着召唤那一份走', () => {
   it('从 / 召唤一个专家团，看板就去读那个团的板——不必等用户再敲一次 /', async () => {
     const user = userEvent.setup();
     const host = machine();
-    render(<App initial={withSession()} bridge={host} />);
+    const transcript = applyFrame(emptyTranscript(), {
+      kind: 'event',
+      v: 1,
+      seq: 1,
+      ts: 1,
+      runId: 'r',
+      event: {
+        type: 'member.started',
+        member: 'lead',
+        workItemId: 'item',
+        expert: 'researcher',
+        task: 'task',
+      },
+    } as never);
+    render(<App initial={withSession()} bridge={host} transcript={transcript} />);
 
     await openSlash(user);
-    await pick(user, '[data-slash-menu] [data-asset-kind="summon-team"][data-asset-id="review"]');
+    await pick(
+      user,
+      '[data-slash-menu] [data-plugin-owner="@topos/plugin-team"][data-command-id="review"]',
+    );
 
     /*
      * 轮询期限放宽到 5s：整份用例并发跑时这一串（打开 `/` → 点中 → 落盘 → 读板）
@@ -146,7 +180,8 @@ describe('看板跟着召唤那一份走', () => {
      */
     await waitFor(
       () => {
-        expect(boardReads(host)).toContain('review');
+        expect(boardReads(host)).toContain('s1');
+        expect(document.querySelector('[data-entry-seq="1"]')?.textContent).toContain('review');
       },
       { timeout: 5_000 },
     );
@@ -166,7 +201,7 @@ describe('看板跟着召唤那一份走', () => {
     await openSlash(user);
     await pick(
       user,
-      '[data-slash-menu] [data-asset-kind="summon-expert"][data-asset-id="ui-designer"]',
+      '[data-slash-menu] [data-plugin-owner="@topos/plugin-subagent"][data-command-id="ui-designer"]',
     );
 
     await waitFor(
@@ -196,7 +231,7 @@ describe('芯片与 / 说的是同一件事', () => {
     await openSlash(user);
     await pick(
       user,
-      '[data-slash-menu] [data-asset-kind="summon-expert"][data-asset-id="ui-designer"]',
+      '[data-slash-menu] [data-plugin-owner="@topos/plugin-subagent"][data-command-id="ui-designer"]',
     );
     await waitFor(
       () => {
@@ -206,7 +241,10 @@ describe('芯片与 / 说的是同一件事', () => {
     );
 
     await openSlash(user);
-    await pick(user, '[data-slash-menu] [data-asset-kind="team"][data-asset-id="review"]');
+    await pick(
+      user,
+      '[data-slash-menu] [data-plugin-owner="@topos/plugin-team"][data-command-id="review"]',
+    );
 
     await waitFor(
       () => {

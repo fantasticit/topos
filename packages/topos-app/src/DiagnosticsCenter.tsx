@@ -35,7 +35,7 @@ import styles from './diagnostics-center.module.css';
  *  4. **这条对话从头到尾干了什么**——挑一条会话，`session.replay` 把它摊成每一次运行
  *     （`ReplayCenter`）。与第 3 段的区别是**主分组**：那一段按 `runId` 取一次，
  *     这一段把整条对话铺开——用户挑的是"哪次对话"，不是一个他从没见过的运行标识。
- *  5. **那条任务为什么没按预期跑**——挑出要看的定时任务与对话，把它们此刻在盘上的
+ *  5. **那条任务为什么没按预期跑**——挑出要看的插件资源与对话，把它们此刻在盘上的
  *     样子（连同每一次运行的完整过程）导成一份文件，让用户发得出来
  *     （`DiagnosticsExportSection`）。与前四段的区别是**它不在屏幕上作判断**：
  *     那份包是给人读的，而读它的人不在这台机器前。
@@ -64,7 +64,7 @@ export function DiagnosticsCenter(props: {
   sessions?: readonly ReplaySessionRef[] | undefined;
   /** 把一条会话摊成它的每一次运行。**不给就不摆第四段**。 */
   onReplay?: ((query: { sessionId: string }) => Promise<SessionReplay>) | undefined;
-  /** 列出可导出的定时任务与对话。**与下一条要齐了才摆第五段**。 */
+  /** 列出可导出的插件资源与对话。**与下一条要齐了才摆第五段**。 */
   onLoadDiagnosticsTargets?: (() => Promise<DiagnosticsTargetsView>) | undefined;
   /** 导出挑中的那些。**不给就不摆第五段**，与上一条同规矩。 */
   onExportDiagnostics?:
@@ -156,7 +156,7 @@ export function DiagnosticsCenter(props: {
           </p>
         )}
         {report === null ? (
-          <p className={styles.hint}>正在检测端点、沙箱与技能……</p>
+          <p className={styles.hint}>正在检测运行环境与扩展能力……</p>
         ) : (
           <div className={styles.section} data-doctor-verdict={doctorVerdict(report.facts)}>
             {/*
@@ -176,12 +176,12 @@ export function DiagnosticsCenter(props: {
               ok={report.facts.sandbox.available}
               detail={sandboxDetailOf(report)}
             />
-            <ProbeRow
-              name="skills"
-              title="技能"
-              ok={report.facts.skills.discovered}
-              detail={`${report.facts.skills.detail}（共 ${report.facts.skills.names.length} 个）`}
-            />
+            {Object.entries(report.facts.plugins ?? {}).map(([owner, value]) => (
+              <details key={owner} data-plugin-diagnostic={owner}>
+                <summary>扩展诊断</summary>
+                <pre>{JSON.stringify(value, null, 2)}</pre>
+              </details>
+            ))}
           </div>
         )}
       </section>
@@ -252,7 +252,7 @@ export function DiagnosticsCenter(props: {
        * 第五段：**把挑中的那些此刻在盘上的样子导出去**。
        *
        * 它与上面四段的分工不同——那四段都在这台机器上作判断并把结论画出来，而这一段
-       * 产出的是一份**给别处的人读**的文件。定时任务的故障往往出在"盘上那份文档到底
+       * 产出的是一份**给别处的人读**的文件。插件资源的故障往往出在"盘上那份文档到底
        * 是哪一版""那一次到底跑了什么"，而这两件事截图都截不出来。
        *
        * **两个口子要齐了才摆**：只有导出而列不出清单的话，用户点开的是一个永远

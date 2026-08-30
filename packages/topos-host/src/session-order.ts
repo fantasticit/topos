@@ -9,7 +9,6 @@
  */
 import type { SessionEntry } from '@topos/core';
 
-import { isDerivedSessionId } from './session-logs.js';
 import type { HostSession } from './types.js';
 
 /**
@@ -63,13 +62,14 @@ export function withCreatedAt(session: HostSession, diskCreatedAt?: number): Hos
  */
 export async function restoredSessionsOf(options: {
   readonly historical: readonly SessionEntry[];
+  readonly isDerived?: (sessionId: string) => boolean;
   readonly workspaceId: string;
   readonly known: ReadonlySet<string>;
   readonly isArchived: (sessionId: string) => Promise<boolean>;
 }): Promise<readonly HostSession[]> {
   const restored: HostSession[] = [];
   for (const entry of options.historical) {
-    if (options.known.has(entry.sessionId) || isDerivedSessionId(entry.sessionId)) {
+    if (options.known.has(entry.sessionId) || options.isDerived?.(entry.sessionId)) {
       continue;
     }
     if (await options.isArchived(entry.sessionId)) {

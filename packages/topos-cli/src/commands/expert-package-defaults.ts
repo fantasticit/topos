@@ -16,9 +16,22 @@
  * `resolveExpertConfig` 的 `registeredNameOf` 负责把它对到本机真正注册的那一个
  * （Windows 上是 `PowerShell`）。列两个名字反而会让同一件能力出现两次。
  */
-import type { ExpertPackageDefaults } from '@topos/core';
+import type { ExpertPackageDefaults, KernelPluginRegistrar } from '@topos/core';
 
 export const EXPERT_PACKAGE_DEFAULTS: ExpertPackageDefaults = Object.freeze({
   tools: Object.freeze(['Read', 'Glob', 'Grep', 'Bash']),
-  optionalTools: Object.freeze(['Skill']),
+  optionalTools: Object.freeze([]),
 });
+
+export function expertPackageDefaults(
+  capabilities: KernelPluginRegistrar['capabilities'],
+): ExpertPackageDefaults {
+  return {
+    ...EXPERT_PACKAGE_DEFAULTS,
+    optionalTools: [
+      ...new Set(
+        capabilities.flatMap(({ contribution }) => contribution.expertOptionalTools ?? []),
+      ),
+    ],
+  };
+}

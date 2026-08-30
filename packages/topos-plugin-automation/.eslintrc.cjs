@@ -42,13 +42,23 @@ module.exports = {
   env: { browser: false, node: true, es2022: true },
   overrides: [
     {
+      files: ['src/ui/**/*.{ts,tsx}', 'test/ui/**/*.{ts,tsx}'],
+      env: { browser: true },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+      settings: { react: { version: '19.2' } },
+      plugins: ['react', 'react-hooks'],
+      extends: ['plugin:react/recommended', 'plugin:react-hooks/recommended'],
+      rules: { 'react/react-in-jsx-scope': 'off', 'react/prop-types': 'off' },
+    },
+
+    {
       /*
        * **浏览器安全的那一半。** `src/node/**` 在下一条里被放行回来——写成"全禁 +
        * 局部放行"而不是"只禁某几个目录"，是因为前者对**新增的文件**默认是安全的：
        * 有人在 `src/` 下新建一个文件并引 `node:fs`，这里当场红；后者要等有人记得
        * 把新目录加进名单。
        */
-      files: ['src/**/*.ts'],
+      files: ['src/**/*.{ts,tsx}'],
       excludedFiles: ['src/node/**/*.ts'],
       plugins: ['@typescript-eslint'],
       rules: {
@@ -72,7 +82,7 @@ module.exports = {
     },
     {
       // 测试质量门禁：强断言、不测表现层（与仓库其余包同标准）。
-      files: ['test/**/*.test.ts', 'src/**/*.test.ts'],
+      files: ['test/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
       plugins: ['topos'],
       rules: {
         'topos/no-weak-test': 'error',
@@ -81,7 +91,7 @@ module.exports = {
     },
     {
       // 禁占位域名 / 邮箱 / 非环回 IP:端口（含注释与字符串）——生产 + 测试同标准。
-      files: ['src/**/*.ts', 'test/**/*.ts'],
+      files: ['src/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}'],
       plugins: ['topos'],
       rules: { 'topos/no-placeholder-domain': 'error' },
     },

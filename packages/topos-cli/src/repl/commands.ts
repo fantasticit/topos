@@ -151,13 +151,13 @@ const help: SlashCommand = {
 const newSession: SlashCommand = {
   name: 'new',
   summary: '归档当前会话并新开一个：历史清空，模型从零开始',
-  run(_args, context) {
+  async run(_args, context) {
     const archived = context.session.sessionId;
-    const opened = context.session.renew();
+    const opened = await context.session.renew();
     context.state.reset();
     context.out(`已归档会话 ${archived}，新会话 ${opened}。`);
     context.out('历史已清空：模型从零开始，此前说过的话它都看不到了。');
-    return 'handled';
+    return 'handled' as const;
   },
 };
 

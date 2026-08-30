@@ -14,6 +14,7 @@
  */
 import { createClientFrames } from '@topos/core/protocol';
 import type { ReplyPayload, ServerFrame } from '@topos/core/protocol';
+import type { KernelPluginRegistrar } from '@topos/core';
 
 import { EMPTY_SUMMARY } from '../view/translate.js';
 import { createSessionView } from '../view/session-view.js';
@@ -47,6 +48,7 @@ export interface RunReport {
 }
 
 export interface RunDriverOptions {
+  readonly eventPresentations?: KernelPluginRegistrar['eventPresentations'] | undefined;
   readonly transport: ClientTransport;
   readonly runId: string;
   readonly now?: () => number;
@@ -103,6 +105,7 @@ export function driveRun(options: RunDriverOptions): Promise<RunReport> {
   return new Promise<RunReport>((resolve) => {
     let settled = false;
     const view = createSessionView({
+      eventPresentations: options.eventPresentations,
       onRequest: (admission) => {
         // 不认识的请求类型：立刻回一个「不可用」。这是协议给出的退路——
         // 我们确实没有能处置它的通道，而那正是那个词的准确含义。

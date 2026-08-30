@@ -14,8 +14,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
 }
 
-.transcriptLayout[data-collaboration-open='true'] {
-  grid-template-columns: minmax(0, 1fr) 8px minmax(320px, var(--collaboration-width, 384px));
+.transcriptLayout[data-plugin-panel-open='true'] {
+  grid-template-columns: minmax(0, 1fr) 8px minmax(320px, var(--plugin-panel-width, 384px));
 }
 
 .conversationPane {
@@ -31,7 +31,7 @@
  * 避免长段落、进度通报和分隔线从按钮下面穿过；原有页面内边距继续承担按钮到边缘
  * 以及按钮到正文之间的留白。
  */
-.transcriptLayout[data-collaboration-available='true'] .conversationPane {
+.transcriptLayout[data-plugin-panel-available='true'] .conversationPane {
   padding-right: calc(var(--space-page-inline) + 36px);
 }
 
@@ -52,14 +52,14 @@
   overflow: hidden;
 }
 
-.collaborationPane {
+.pluginPanelPane {
   min-width: 0;
   min-height: 0;
   height: 100%;
   overflow: hidden;
 }
 
-.collaborationResizeHandle {
+.pluginPanelResizeHandle {
   position: relative;
   z-index: 2;
   width: 8px;
@@ -68,7 +68,7 @@
   touch-action: none;
 }
 
-.collaborationResizeHandle::before {
+.pluginPanelResizeHandle::before {
   position: absolute;
   inset-block: 0;
   left: 3px;
@@ -80,13 +80,13 @@
     background var(--motion);
 }
 
-.collaborationResizeHandle:hover::before,
-.collaborationResizeHandle:focus-visible::before {
+.pluginPanelResizeHandle:hover::before,
+.pluginPanelResizeHandle:focus-visible::before {
   width: 2px;
   background: hsl(var(--tone-blue) / 0.65);
 }
 
-.collaborationResizeHandle:focus-visible {
+.pluginPanelResizeHandle:focus-visible {
   outline: none;
 }
 
@@ -104,17 +104,17 @@
 }
 
 @media (max-width: 900px) {
-  .transcriptLayout[data-collaboration-open='true'] {
+  .transcriptLayout[data-plugin-panel-open='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .collaborationPane {
+  .pluginPanelPane {
     position: absolute;
     inset: 0;
     z-index: 3;
   }
 
-  .collaborationResizeHandle {
+  .pluginPanelResizeHandle {
     display: none;
   }
 }
@@ -124,17 +124,17 @@
  * Agent 面板两列。这里必须看对话容器，不能继续看 viewport。
  */
 @container (max-width: 900px) {
-  .transcriptLayout[data-collaboration-open='true'] {
+  .transcriptLayout[data-plugin-panel-open='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .collaborationPane {
+  .pluginPanelPane {
     position: absolute;
     inset: 0;
     z-index: 3;
   }
 
-  .collaborationResizeHandle {
+  .pluginPanelResizeHandle {
     display: none;
   }
 }

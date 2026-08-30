@@ -3,33 +3,19 @@ import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
 
 import { requestOutcomeOf, requestStatusOf, type RequestOutcomeEntry } from './pending-request.js';
 import type { Presentation } from './presentation.js';
-import { insertRow, upsertNamed } from './transcript-rows.js';
+import { insertRow } from './transcript-rows.js';
 import { applyForeign } from './transcript-foreign.js';
-import { applyMember } from './transcript-member.js';
-import { applySubagent } from './transcript-subagent.js';
-import {
-  applyWorkDelta,
-  applyWorkFocus,
-  withoutTaskRowOf,
-  workTitleOf,
-} from './transcript-work.js';
 import { durationFields, isMutedNotice, noticeFields } from './notice-fields.js';
 import { toolDetailKindOf } from './process-names.js';
 import { toolInputFieldsOf } from './tool-input.js';
+import { applyUiProjection } from './ui-projection.js';
+import { referenceLookups } from './ui-reference.js';
 
 export type GuiRowKind =
+  | 'extension'
   | 'text'
   | 'think'
   | 'tool'
-  | 'task'
-  | 'subagent'
-  /**
-   * 团队成员的一次执行。**与 `subagent` 分开的一类**：子代理是一次性的上下文防火墙，
-   * 成员是团里的长期身份、受编排权约束。并成一类，界面就再也说不出这一行是哪一种。
-   */
-  | 'member'
-  | 'workflow'
-  | 'artifact'
   /**
    * **本端不认识的东西自己说的那张卡**（`transcript-foreign.ts`）。
    *
@@ -44,24 +30,19 @@ export type GuiRowKind =
 export type GuiRowRole = 'user' | 'assistant';
 
 export interface GuiRow {
+  readonly references?: readonly import('@topos/ui-extension').UiReference[] | undefined;
+  readonly activity?: import('@topos/ui-extension').UiActivity | undefined;
+  readonly displayIdentity?: import('@topos/ui-extension').UiDisplayIdentity | undefined;
+  readonly extensionGroup?: string | undefined;
+  readonly extensionOwner?: string | undefined;
+  readonly extensionKey?: string | undefined;
+  readonly extensionData?: unknown;
+  readonly extensionPlacement?: 'body' | 'turnTail' | undefined;
   readonly id: string;
   readonly kind: GuiRowKind;
   readonly callId?: string | undefined;
   readonly frozen: boolean;
   readonly preview?: string | undefined;
-  /**
-   * 这一行代表的工作项**领的是什么活**——一句不随进展改写的标题。
-   *
-   * **为什么不能复用 `preview`。** 成员 / 子代理卡上的 `preview` 是双职的：起手时是任务，
-   * 收到报告之后换成结论——那是卡片正确的行为（用户此刻要看的是"它得出了什么"）。
-   * 但 `workTitleOf` 要的是标题，拿 `preview` 去回查，一条已报告的成员项会把整段结论
-   * 当标题交出去（实测取到的是 `"结论：三条，其一……其二……其三……"`），随后被印在
-   * 工具卡摘要与受阻标签上。
-   *
-   * 所以起手那一帧把任务另存一份在这里，**后续任何一帧都不覆盖它**。只有那两支执行者
-   * 的行需要它：任务行的 `preview` 本来就是标题，回查时落回去即可。
-   */
-  readonly workTitle?: string | undefined;
   readonly text?: string | undefined;
   readonly seq: number;
   readonly role?: GuiRowRole | undefined;
@@ -90,14 +71,6 @@ export interface GuiRow {
   readonly durationMs?: number | undefined;
   readonly status?: string | undefined;
   readonly name?: string | undefined;
-  /**
-   * 这一行用的是**谁的本事**（`member.started` 的 `expert`）。
-   *
-   * 与 `name` 分开：成员行的 `name` 是成员名（团里的哪个位置），而同一个专家可以
-   * 出现在两个位置上。只留一个的话，界面要么显示一个看不出能力的代号，要么把两个
-   * 同专家的成员画成同一行。子代理没有这个问题——它匿名，`name` 直接就是专家。
-   */
-  readonly expert?: string | undefined;
   readonly requestType?: 'permission' | 'input' | 'unknown' | undefined;
   readonly violationKind?: string | undefined;
   readonly violationScope?: string | undefined;
@@ -127,31 +100,6 @@ export interface GuiRow {
   readonly summary?: string | undefined;
   /** 入参正文（JSON）。没有输出的工具靠它才有得可展开。 */
   readonly argsText?: string | undefined;
-  readonly parentId?: string | undefined;
-  readonly locator?: string | undefined;
-  /**
-   * **非正常收尾的原因**：一句给人读的话（协议的 `subagent.status.reason` /
-   * `member.status.reason`）。
-   *
-   * 与 `status` 分开、也与 `preview` 分开：`status` 回答"它怎么收的尾"（闭集，程序据此
-   * 分支），这一句回答"为什么"（开集，只有人读得懂），而 `preview` 是它得出了什么——
-   * 失败时那一栏按定义是空的。没有它，一张写着「失败」的卡上没有任何一个字说得出原因，
-   * 用户与模型都据此做不了下一步（协议里那个字段存在的理由一字不差就是这一条）。
-   *
-   * **缺席与空串是两件事。** 帧里没写这个键 = 上游没说；写了但是空串 = 上游明确
-   * 无可奉告。合成一类之后，"原因被谁悄悄丢了"这个问题在整条链上再也没有一处答得出，
-   * 而它正是这次要修的毛病本身。因此投影按 `typeof event.reason === 'string'` 判，
-   * 不按真值判；没有就**不写这个键**。
-   */
-  readonly reason?: string | undefined;
-  /**
-   * 产物有多大（`artifact.published` 的 `bytes`）。
-   *
-   * 与 `argBytes` 分开：那个是"入参正在传输"的一行状态，这个是一件已经落库的东西的
-   * 大小。混用会让「接收入参 8.2 KB」和「这份文件 8.2 KB」变成同一个字段。
-   */
-  readonly bytes?: number | undefined;
-  readonly focused?: boolean | undefined;
   /**
    * 这一行**属于哪一轮**（帧头的 `runId`），建行那一刻定死。
    *
@@ -160,14 +108,6 @@ export interface GuiRow {
    * 分块，那几行于是落进新的那一块。**归属由帧自己说了算**，不由"此刻是哪一轮"说了算。
    */
   readonly runId?: string | undefined;
-  /**
-   * 这件事**谁在干**：`self` / `job` / `subagent` / `member` / `user`
-   * （协议的 `WorkItemView.assignee`，不透明分类）。
-   *
-   * 它必须一路带到界面：少了它，一条正在后台跑的作业和一条 agent 自己顺手记下的
-   * 清单项在屏幕上长得一模一样——用户没有任何办法看出"有东西在背后跑着"。
-   */
-  readonly assignee?: string | undefined;
   /**
    * 模型**正在生成的入参**有多少字节（`tool.pending`）。
    *
@@ -180,29 +120,6 @@ export interface GuiRow {
    * 那行字连信息量都没有。
    */
   readonly argBytes?: number | undefined;
-  /**
-   * 受阻卡在什么上（协议的 `WorkBlockedView.kind`，同样不透明）。
-   *
-   * 只有 `status === 'blocked'` 时有意义。没有它，界面只能画一个灰掉的"受阻"，
-   * 说不出等的是人、是依赖，还是配额。
-   */
-  readonly blockedKind?: string | undefined;
-  /**
-   * 受阻时**去看哪个东西**（协议的 `WorkBlockedView.ref`）。
-   *
-   * 与 `blockedKind` 分开是因为它们是两个问题：那个答"为什么停着"（等依赖 / 等审批 /
-   * 等回复 / 等配额，闭集，界面据此分支），这个答"停在谁身上"（开集，一个可定位的
-   * 标识——等依赖时是被等那一项的 `id`，等回复时是那次请求的标识）。只留 `kind`
-   * 的后果是：一条「等待依赖」的项在屏幕上只是一个不动的标记，没有任何东西说得出
-   * 该去推树上的哪一项，而那正是用户此刻唯一需要知道的事。
-   *
-   * **它是内部标识，不是给人读的一句话**：界面拿它反查另一行、画依赖连线，屏幕上
-   * 露出的仍是那一行自己的标题（`rules/user-facing-copy.md`）。
-   *
-   * **缺席就是缺席**：上游没给标识时不写这个键，界面才判得出"没有可定位的对象"，
-   * 而不是拿一个空串去反查一条不存在的项。
-   */
-  readonly blockedRef?: string | undefined;
   /**
    * 这一条提示**连着重复了几次**。只有渲染层合并出来的行才有。
    *
@@ -388,18 +305,6 @@ const TOOL_EVENTS: ReadonlySet<string> = new Set([
   'tool.finished',
 ]);
 
-const SUBAGENT_EVENTS: ReadonlySet<string> = new Set([
-  'subagent.started',
-  'subagent.status',
-  'subagent.report',
-]);
-
-const MEMBER_EVENTS: ReadonlySet<string> = new Set([
-  'member.started',
-  'member.status',
-  'member.report',
-]);
-
 function applyEvent(
   state: TranscriptState,
   seq: number,
@@ -430,20 +335,15 @@ function applyEvent(
    * 它们，解码器一律收进 `$unknown`。落到下面的兜底分支的话，正文为空、随即被
    * `rowHasSurface` 滤掉——那正是"装了插件屏幕上什么都没有"的全部原因。
    */
+  const projected = applyUiProjection(state, seq, seen, event, runId);
+  if (projected !== undefined) {
+    return projected;
+  }
   if (event.type === UNKNOWN_EVENT_TYPE) {
     return applyForeign(state, seq, seen, event, runId);
   }
   if (TOOL_EVENTS.has(event.type)) {
     return upsertTool(state, seq, seen, event, runId);
-  }
-  if (event.type === 'work.delta') {
-    return applyWorkDelta(state, seq, seen, event, runId);
-  }
-  if (event.type === 'work.focus') {
-    return applyWorkFocus(state, seq, seen, event);
-  }
-  if (event.type === 'artifact.published') {
-    return applyArtifact(state, seq, seen, event, runId);
   }
   /*
    * 这两支之后都要撤掉先前替这一项站着的任务行——**「一件事一张卡」横跨两个投影**，
@@ -451,14 +351,8 @@ function applyEvent(
    * 它自己的 `id`（`plugin-subagent/registry.ts` 的 `item.id = spec.id`），成员那一支
    * 的在 `workItemId` 上。
    */
-  if (SUBAGENT_EVENTS.has(event.type)) {
-    return withoutTaskRowOf(applySubagent(state, seq, seen, event, runId), event.id);
-  }
   // **成员走自己的一支**：两者的帧形状像，但子代理是一次性的上下文防火墙，
   // 成员是团里的长期身份——并进上面那一支，界面就再也分不出这一行是哪一种。
-  if (MEMBER_EVENTS.has(event.type)) {
-    return withoutTaskRowOf(applyMember(state, seq, seen, event, runId), event.workItemId);
-  }
   return {
     lastSeq: seq,
     seen,
@@ -660,19 +554,11 @@ function upsertTool(
    */
   const pending = event.type === 'tool.pending';
   const bytes = typeof event.bytes === 'number' ? event.bytes : 0;
-  const fromInput = toolInputFieldsOf(event, index === -1 ? undefined : rows[index], {
-    /*
-     * **回查走 `workTitleOf`，不在这里认 `task-` 一种形状。**
-     *
-     * 派给成员 / 子代理的工作项不建任务行（`transcript-work.ts` 的
-     * `REPRESENTED_BY_OWN_CARD`：同一件事只出一张卡），代表它的是成员行 / 子代理行。
-     * 只认任务行的话，那些项的 `work_update` 摘要会退回"查不到就摆标识"的兜底
-     * （`tool-input.ts` 的 `named`），屏幕上就是「wi-9f3c21 → 已完成」。
-     */
-    workTitle: (id) => workTitleOf(rows, id),
-    expertName: (id) =>
-      rows.find((row) => row.kind === 'subagent' && row.id === `subagent-${id}`)?.name,
-  });
+  const fromInput = toolInputFieldsOf(
+    event,
+    index === -1 ? undefined : rows[index],
+    referenceLookups(rows),
+  );
   const next: GuiRow = {
     id: rowId,
     kind: 'tool',
@@ -709,53 +595,11 @@ function upsertTool(
 }
 
 /**
- * 一件产物落成转录里的一行。**位置即归属**：它出现在产出它的那一轮里。
- *
- * 此前桌面端根本不消费这个事件（命令行早就消费了），产物一律从资料库按会话查出来再
- * 整批挂到最后一个助手块上——那按定义就是"永远跟着最新一轮"，用户看到的是上一轮的
- * 文件在这一轮又出现一遍。
- *
- * 行标识取产物标识：**同一件只一行**。重连重放会把同一条 `artifact.published` 再送
- * 一遍，而按 `seq` 去重挡不住它（重放帧走的是另一个 `runId`）。
- */
-function applyArtifact(
-  state: TranscriptState,
-  seq: number,
-  seen: ReadonlySet<string>,
-  event: Record<string, unknown>,
-  runId: string | undefined,
-): TranscriptState {
-  const view = typeof event.artifact === 'object' && event.artifact !== null ? event.artifact : {};
-  const artifact = view as Record<string, unknown>;
-  const id = typeof artifact.id === 'string' ? artifact.id : '';
-  if (id === '') {
-    return { rows: state.rows, lastSeq: seq, seen };
-  }
-  return {
-    rows: upsertNamed(
-      state.rows,
-      {
-        id: `artifact-${id}`,
-        kind: 'artifact',
-        seq,
-        frozen: true,
-        name: typeof artifact.name === 'string' ? artifact.name : id,
-        ...(typeof artifact.bytes === 'number' ? { bytes: artifact.bytes } : {}),
-        ...(typeof artifact.locator === 'string' ? { locator: artifact.locator } : {}),
-      },
-      runId,
-    ),
-    lastSeq: seq,
-    seen,
-  };
-}
-
-/**
  * 这一帧画不画得出来。认不出的落进 `unknown`，随后被 `rowHasSurface` 滤掉。
  * `context.pressure` 单列：它既不叫 `notice` 也不以 `run.` 开头，而它恰恰**最不该
  * 被滤掉**——此前宿主一直在发、屏幕上一个字都没有，且没有一处会报错。
  */
-const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(['notice', 'error', 'context.pressure']);
+const KNOWN_EVENT_TYPES: ReadonlySet<string> = new Set(['notice', 'error']);
 
 function knownType(type: string): boolean {
   return type.startsWith('run.') || type.startsWith('work.') || KNOWN_EVENT_TYPES.has(type);
@@ -847,26 +691,7 @@ function rowHasSurface(row: GuiRow): boolean {
    *
    * 挂在工具行上的审批也靠这一条：宿主行不可见时它挂不上去（`AppTranscript`）。
    */
-  if (row.kind === 'tool') {
-    return true;
-  }
-  /*
-   * 产物行的正文就是**它的名字**——没有 `preview` 也没有 `text`，兜底那条会把它滤掉，
-   * 而那正是"这一轮产出了什么"唯一的痕迹。
-   */
-  if (row.kind === 'artifact') {
-    return true;
-  }
-  /*
-   * **派出去的人只要存在就看得见**，哪怕这一刻还不知道它领了什么活。
-   *
-   * 协议里子代理与成员的三帧**都带定位信息**，理由写得一字不差：断线续传后才接上来的
-   * 消费者**可能从未见过开始帧**（`protocol/subagent.ts`、`protocol/member.ts`）。
-   * 而开始帧是唯一带任务与名字的那一帧——按"有没有正文"过滤的话，那种情况下整行连同
-   * 它的转圈一起从屏幕上消失，用户看到的是「没有人在跑」。这与工具行那一条同一个判断：
-   * 标题与状态本身就是这张卡要说的全部，不需要正文来证明自己发生过。
-   */
-  if (row.kind === 'subagent' || row.kind === 'member') {
+  if (row.kind === 'tool' || row.kind === 'extension') {
     return true;
   }
   /*

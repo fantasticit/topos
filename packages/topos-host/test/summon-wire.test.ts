@@ -159,7 +159,8 @@ async function runAll(
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'summon.select',
+          method:
+            summon.kind === 'team' ? '@topos/plugin-team.select' : '@topos/plugin-subagent.select',
           params: { workspaceId: 'w1', sessionId: 's-summon', ...summon },
         });
         // 召唤没成功的话，下面每一条断言都会去验一个没发生过的事。

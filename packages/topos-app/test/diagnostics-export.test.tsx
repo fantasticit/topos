@@ -33,9 +33,15 @@ interface Call {
 const EXPORTED_PATH = '/data-root/diagnostics/diagnostics-20260826T101112.json';
 
 const TARGETS = {
-  tasks: [
-    { taskId: 'daily-report', name: '每日晨报', enabled: true, runCount: 7 },
-    { taskId: 'weekly-digest', name: '每周汇总', enabled: false, runCount: 0 },
+  resources: [
+    {
+      owner: 'fixture',
+      resourceId: 'daily-report',
+      label: '每日晨报',
+      detail: '7 条运行记录',
+      sessionRefs: [{ sessionId: 'auto-daily-report-1780000000000', workspaceId: 'ws1' }],
+    },
+    { owner: 'fixture', resourceId: 'weekly-digest', label: '每周汇总', detail: '尚无运行记录' },
   ],
   sessions: [
     { sessionId: 's-hand', workspaceId: 'ws1', createdAt: 1_780_000_000_000, title: '手工开的' },
@@ -44,7 +50,6 @@ const TARGETS = {
       workspaceId: 'ws1',
       createdAt: 1_780_000_100_000,
       title: '汇总昨天的进展。',
-      automationTaskId: 'daily-report',
     },
   ],
   unreadableWorkspaces: [],
@@ -52,14 +57,13 @@ const TARGETS = {
 
 const RECEIPT = {
   path: EXPORTED_PATH,
-  taskCount: 1,
-  runCount: 7,
+  resourceCount: 1,
   sessionCount: 3,
   bytes: 2_048_000,
 };
 
 const READY: Record<string, unknown> = {
-  'workspace.list': [{ id: 'ws1', name: 'ws1' }],
+  'workspace.list': [{ id: 'ws1', label: 'ws1' }],
   'model.list': {
     profiles: [{ id: 'm1', displayName: 'm1', baseUrl: 'x', model: 'y' }],
     currentId: 'm1',
@@ -179,7 +183,7 @@ describe('设置 → 诊断：挑选要导出的内容', () => {
     await openDiagnostics();
     await openPicker();
 
-    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
     await pick('[data-diagnostics-picker-session="s-hand"]', '清单上没有那条对话');
     await confirm();
 
@@ -187,7 +191,7 @@ describe('设置 → 诊断：挑选要导出的内容', () => {
       expect(exportCalls(calls)).toHaveLength(1);
     });
     expect(exportCalls(calls)[0]?.params).toEqual({
-      taskIds: ['daily-report'],
+      plugins: { fixture: ['daily-report'] },
       sessionIds: ['s-hand'],
     });
   });
@@ -204,14 +208,17 @@ describe('设置 → 诊断：挑选要导出的内容', () => {
     await openDiagnostics();
     await openPicker();
 
-    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
     await confirm();
 
     await waitFor(() => {
       expect(exportCalls(calls)).toHaveLength(1);
     });
-    const sent = exportCalls(calls)[0]?.params as { taskIds: string[]; sessionIds: string[] };
-    expect(sent.taskIds).not.toContain('weekly-digest');
+    const sent = exportCalls(calls)[0]?.params as {
+      plugins: Record<string, string[]>;
+      sessionIds: string[];
+    };
+    expect(sent.plugins.fixture!).not.toContain('weekly-digest');
     expect(sent.sessionIds).toEqual([]);
   });
 
@@ -226,7 +233,7 @@ describe('设置 → 诊断：挑选要导出的内容', () => {
     renderApp(READY, calls);
     await openDiagnostics();
     await openPicker();
-    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
     await userEvent.click(await need('[data-diagnostics-picker-cancel]', '清单上没有取消按钮'));
 
     await openPicker();
@@ -257,7 +264,7 @@ describe('设置 → 诊断：导出之后', () => {
     renderApp(READY);
     await openDiagnostics();
     await openPicker();
-    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
     await confirm();
 
     const shown = await need('[data-diagnostics-export-path]', '导出之后没有摆出落点');
@@ -275,7 +282,7 @@ describe('设置 → 诊断：导出之后', () => {
     renderApp(READY);
     await openDiagnostics();
     await openPicker();
-    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
     await confirm();
 
     const shown = await need('[data-diagnostics-export-path]', '导出之后没有摆出落点');
@@ -288,7 +295,7 @@ describe('设置 → 诊断：导出之后', () => {
     renderApp(READY, calls);
     await openDiagnostics();
     await openPicker();
-    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
     await confirm();
 
     await userEvent.click(
@@ -310,7 +317,7 @@ describe('设置 → 诊断：导出之后', () => {
     renderApp({ ...READY, 'diagnostics.export': new Error('磁盘没有空间了') });
     await openDiagnostics();
     await openPicker();
-    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
     await confirm();
 
     const failed = await need('[data-diagnostics-export-error]', '导出失败时屏幕上什么都没说');
@@ -321,7 +328,7 @@ describe('设置 → 诊断：导出之后', () => {
 /** 走一遍完整流程：开清单 → 勾第一条定时任务 → 导出。 */
 async function exportOnce(): Promise<void> {
   await openPicker();
-  await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+  await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
   await confirm();
 }
 
@@ -468,7 +475,7 @@ describe('设置 → 诊断：清单上那几行说的话', () => {
     await openPicker();
 
     const row = await need(
-      '[data-diagnostics-picker-task="daily-report"]',
+      '[data-diagnostics-picker-resource="daily-report"]',
       '清单上没有那条定时任务',
     );
     const text = row.textContent ?? '';
@@ -488,9 +495,14 @@ describe('设置 → 诊断：清单上那几行说的话', () => {
       'diagnostics.targets': {
         ...TARGETS,
         // 第一条整个不带 runCount（宿主数不出来那一档），第二条带 0（真的一条没有）。
-        tasks: [
-          { taskId: 'daily-report', name: '每日晨报', enabled: true },
-          { taskId: 'weekly-digest', name: '每周汇总', enabled: false, runCount: 0 },
+        resources: [
+          { owner: 'fixture', resourceId: 'daily-report', label: '每日晨报', detail: '未能读取' },
+          {
+            owner: 'fixture',
+            resourceId: 'weekly-digest',
+            label: '每周汇总',
+            detail: '尚无运行记录',
+          },
         ],
       },
     });
@@ -498,11 +510,11 @@ describe('设置 → 诊断：清单上那几行说的话', () => {
     await openPicker();
 
     const unknown = await need(
-      '[data-diagnostics-picker-task="daily-report"]',
+      '[data-diagnostics-picker-resource="daily-report"]',
       '清单上没有那条定时任务',
     );
     const empty = await need(
-      '[data-diagnostics-picker-task="weekly-digest"]',
+      '[data-diagnostics-picker-resource="weekly-digest"]',
       '清单上没有另一条定时任务',
     );
     /*
@@ -532,17 +544,19 @@ describe('设置 → 诊断：筛选状态下的全选', () => {
     await openDiagnostics();
     await openPicker();
 
-    await pick('[data-diagnostics-picker-task="daily-report"]', '清单上没有那条定时任务');
+    await pick('[data-diagnostics-picker-resource="daily-report"]', '清单上没有那条定时任务');
     // 筛到只剩另一条。
     await userEvent.type(
       await need('input[data-diagnostics-picker-filter]', '清单上没有筛选框'),
       '每周',
     );
     await waitFor(() => {
-      expect(document.querySelector('[data-diagnostics-picker-task="daily-report"]')).toBeNull();
+      expect(
+        document.querySelector('[data-diagnostics-picker-resource="daily-report"]'),
+      ).toBeNull();
     });
     const group = await need(
-      '[data-diagnostics-picker-group="定时任务"] [data-diagnostics-picker-all] input',
+      '[data-diagnostics-picker-group="插件资源"] [data-diagnostics-picker-all] input',
       '定时任务那一组没有全选',
     );
     await userEvent.click(group);
@@ -551,9 +565,9 @@ describe('设置 → 诊断：筛选状态下的全选', () => {
     await waitFor(() => {
       expect(exportCalls(calls)).toHaveLength(1);
     });
-    const sent = exportCalls(calls)[0]?.params as { taskIds: string[] };
+    const sent = exportCalls(calls)[0]?.params as { plugins: Record<string, string[]> };
     // 两条都在：被筛掉的那条**没有**因为一次全选而丢掉。
-    expect([...sent.taskIds].sort()).toEqual(['daily-report', 'weekly-digest']);
+    expect([...sent.plugins.fixture!].sort()).toEqual(['daily-report', 'weekly-digest']);
   });
 });
 
@@ -576,7 +590,9 @@ describe('设置 → 诊断：筛掉任务之后，对话那一行的名称还�
       '汇总昨天',
     );
     await waitFor(() => {
-      expect(document.querySelector('[data-diagnostics-picker-task="daily-report"]')).toBeNull();
+      expect(
+        document.querySelector('[data-diagnostics-picker-resource="daily-report"]'),
+      ).toBeNull();
     });
 
     const row = await need(

@@ -9,15 +9,25 @@
  *
  * 判据落在**解析结果**上而不是界面上：界面只是它的一个读者，命令行迟早是第二个。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import {
-  CAPABILITY_BLOCKS,
-  HOST_ENV_KEYS,
+  capabilityBlocksOf,
   capabilityEnabledSet,
   capabilityStatesOf,
   type CapabilityState,
 } from '@/host-capabilities.js';
+
+import { createKernelPluginRegistry } from '@topos/core';
+import { BUILTIN_PLUGIN_MODULES } from '@topos/builtin-plugins';
+const registrar = createKernelPluginRegistry();
+for (const definition of BUILTIN_PLUGIN_MODULES) {
+  await definition.activate(
+    registrar.forPlugin(definition.manifest.id, undefined, { provenance: 'builtin' }),
+  );
+}
+const CAPABILITY_BLOCKS = capabilityBlocksOf(registrar.capabilities);
+afterAll(() => registrar.dispose());
 
 function stateOf(states: readonly CapabilityState[], id: string): CapabilityState {
   const found = states.find((one) => one.id === id);
@@ -31,7 +41,7 @@ function resolve(
   disabled: readonly string[] = [],
   env: Readonly<Record<string, string | undefined>> = {},
 ): readonly CapabilityState[] {
-  return capabilityStatesOf({ env, disabled: new Set(disabled) });
+  return capabilityStatesOf({ env, disabled: new Set(disabled), plugins: registrar.capabilities });
 }
 
 describe('能力块清单', () => {
@@ -79,8 +89,12 @@ describe('能力块清单', () => {
    * `0` 的团队并抛 `TEAM_NOT_FOUND`。把两张表绑在一起，随手在这里编一个环境键
    * 就编不出来了。
    */
-  it('声明的环境键都出自 HOST_ENV_KEYS，不是随手编的字面量', () => {
-    const known = new Set<string>(Object.values(HOST_ENV_KEYS));
+  it('宿主完整透传插件声明的环境键，不维护第二张闭集表', () => {
+    const known = new Set(
+      registrar.capabilities.flatMap((owned) =>
+        owned.contribution.envKey ? [owned.contribution.envKey] : [],
+      ),
+    );
     const declared = CAPABILITY_BLOCKS.flatMap((one) =>
       one.envKey === undefined ? [] : [one.envKey],
     );
@@ -107,9 +121,11 @@ describe('能力块清单', () => {
 
 describe('能力块的开关解析', () => {
   it('什么都没拨时十四块全开——升级不该让任何一块凭空消失', () => {
-    expect([...capabilityEnabledSet({ env: {}, disabled: new Set() })].sort()).toEqual(
-      CAPABILITY_BLOCKS.map((one) => one.id).sort(),
-    );
+    expect(
+      [
+        ...capabilityEnabledSet({ env: {}, disabled: new Set(), plugins: registrar.capabilities }),
+      ].sort(),
+    ).toEqual(CAPABILITY_BLOCKS.map((one) => one.id).sort());
   });
 
   /**
@@ -166,8 +182,10 @@ describe('能力块的开关解析', () => {
       expect(stateOf(states, id).pinned).not.toBe(undefined);
     }
     expect(
-      CAPABILITY_BLOCKS.filter((one) => one.pinned !== undefined).map((one) => one.id),
-    ).toEqual(['memory', 'context', 'artifact', 'skill']);
+      CAPABILITY_BLOCKS.filter((one) => one.pinned !== undefined)
+        .map((one) => one.id)
+        .sort(),
+    ).toEqual(['artifact', 'context', 'memory', 'skill']);
   });
 
   /**

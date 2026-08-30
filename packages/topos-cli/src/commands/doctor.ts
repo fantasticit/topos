@@ -19,22 +19,15 @@
  *  2. **退出码与那一行版本抬头**。退出码是命令行的对外契约，界面上没有对应物。
  */
 import { doctorReportLines, doctorVerdict } from '@topos/doctor';
-import type {
-  DoctorFacts,
-  DoctorVerdict,
-  EndpointFacts,
-  SandboxFacts,
-  SkillFacts,
-} from '@topos/doctor';
+import type { DoctorFacts, DoctorVerdict, EndpointFacts, SandboxFacts } from '@topos/doctor';
 import { probeDoctor, probeSandbox } from '@topos/doctor/node';
-import { workspaceSkillSource } from '@topos/plugin-skill';
 import type { EndpointProbe } from '@topos/doctor/node';
 
 import { EXIT_CODES } from '../exit-codes.js';
 import { CLI_VERSION, runtimeFacts } from '../version.js';
 
 import { readConfig, type EnvTable } from './config.js';
-import { openProcess } from './runtime.js';
+import { bootCliKernelPlugins, openProcess } from './runtime.js';
 import { loadSettings, resolveHome } from './settings.js';
 import type { CliIo } from '../cli.js';
 
@@ -44,7 +37,7 @@ import type { CliIo } from '../cli.js';
  * 本包的公开面（`commands/index.ts`、`report/types.ts`、`dispatch.ts`）从前引的就是
  * 这里；换成让每个调用点各自去引 `@topos/doctor`，等于为了一次搬家把无关文件全动一遍。
  */
-export type { DoctorFacts, EndpointFacts, SandboxFacts, SkillFacts, EndpointProbe };
+export type { DoctorFacts, EndpointFacts, SandboxFacts, EndpointProbe };
 
 export interface DoctorDeps {
   readonly io: CliIo;
@@ -87,21 +80,14 @@ export async function collectDoctorFacts(deps: DoctorDeps): Promise<DoctorFacts>
     homedir: deps.homedir,
     env: deps.env,
   });
+  const plugins = await bootCliKernelPlugins(runtime, { env: deps.env, isTty: false });
   try {
-    return await probeDoctor({
+    const facts = await probeDoctor({
       runtime,
       userId: config.userId,
       // 工作区取的是**解析后的那一个**（环境变量 > `ws use` 选中项 > 内置默认）。
       // 少了这一层，自检报的是另一个工作区的技能。
       workspaceId: config.workspaceId,
-      /*
-       * **技能怎么列由本包给**，`@topos/doctor` 不认识任何插件。
-       *
-       * 给的必须是**三层叠加的那一份**（`<ws>/skills` > `<home>/skills` > 包自带）
-       * ——也就是模型手里那一份。自己扫一遍工作区目录的话，自检报的数会比模型少
-       * 一大批，而那不报错：用户以为自己没有技能，模型却在用它们。
-       */
-      skillsOf: workspaceSkillSource,
       requiredEnforcement: config.requiredEnforcement,
       endpoint: {
         baseUrl: config.endpoint?.baseUrl,
@@ -111,8 +97,24 @@ export async function collectDoctorFacts(deps: DoctorDeps): Promise<DoctorFacts>
       probeEndpoint: deps.probeEndpoint,
       timeoutMs: deps.timeoutMs,
     });
+    const diagnostics: Record<string, unknown> = {};
+    for (const { pluginId, contribution } of plugins.diagnostics) {
+      try {
+        diagnostics[`${pluginId}:${contribution.id}`] = await contribution.collect({
+          process: runtime,
+          adapters: { host: { userId: config.userId, selectedWorkspaceId: config.workspaceId } },
+        });
+      } catch (error: unknown) {
+        diagnostics[`${pluginId}:${contribution.id}`] = { error: String(error) };
+      }
+    }
+    return { ...facts, plugins: diagnostics };
   } finally {
-    runtime.dispose();
+    try {
+      await plugins.dispose();
+    } finally {
+      runtime.dispose();
+    }
   }
 }
 

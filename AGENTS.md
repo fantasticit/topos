@@ -36,7 +36,7 @@
 
 ### 包与组合根
 
-二十个包，但**组合根只有两个**——这个区别比包的数量重要得多：
+多个包，但**组合根只有两个**——这个区别比包的数量重要得多：
 
 - `@topos/core`（`packages/topos-core`）——协议、地基与运行时。**它自己不 `new` 任何接缝实现。**
 - `@topos/cli`（`packages/topos-cli`）——**组合根之一**，命令行宿主，协议的第一个真实消费者。
@@ -45,13 +45,21 @@
 - `topos-desktop`（`packages/topos-desktop`）——Tauri 薄壳，领域 API 一律走 sidecar。
 - `@topos/doctor`（`packages/topos-doctor`）——**不是宿主**，是自己不具体化任何接缝的共享库（`ProcessContext` 由调用方传入）。切成 `.` 与 `./node` 两个入口，好让 webview 里的 app 也引得动纯函数那一半。
 - `@topos/experts`（`packages/topos-experts`）——预制专家与专家团**资产**，没有运行时代码。**照抄进来的第三方内容**，因此上面那几条领域无关跳闸用例一条都不扫它；随仓分发的可执行脚本也在这里（README「已知欠账」记着）。
-- **十三个插件包**（`topos-pluggable-core`）：`@topos/plugin-work`（工作项树，另外几块的地基）、`@topos/plugin-subagent`、`@topos/plugin-team`、`@topos/plugin-workflow`、`@topos/plugin-memory`、`@topos/plugin-context`、`@topos/plugin-artifact`、`@topos/plugin-skill`、`@topos/plugin-app-theme`、`@topos/plugin-image-understanding`、`@topos/plugin-image-generation`、`@topos/plugin-mcp`（用户级 MCP 服务器，stdio 与 Streamable HTTP）、`@topos/plugin-wiki`（知识库：工作区里由模型维护、由人阅读的 wiki）。**十三个全部进 `CAPABILITY_BLOCKS`（缺省全开、界面上关得掉）。** MCP 缺省开启但在未配服务器时不贡献工具，配置住在用户级 `config.json` 的 `topos.mcp` 命名空间，由两个组合根共用。图像那两块从前是一个 `@topos/plugin-vision`、在表上占一格；拆成两个包是因为**能不能、哪个模型、哪个端点是三件各不相同的事**（Claude 全系不生图；GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点），而一格的「还差一件配置」只能写成「尚未指定视觉**或**生图模型」——一个只配了看图的用户看到一行「已启用」，而 `image_generate` 不在模型手里，没有任何一处说得出为什么。**「这一块用哪个模型」现在由插件自己声明、在「插件」页那张卡片上配**（`ModelBindingSlot` + `ModelProfileDoc.bindings` + `capability.set-model`，裁决见 `openspec/changes/topos-plugin-model-binding`），不再占用主模型配置的格子。**它们与 core 同进程、同信任级**，经 `@topos/core/extension` 把投影规则、拦截器、执行体挂回来，经 `AgentConfig` 的 `toolExtensions` / `agentExtensions` / `extensions` 由组合根装配。横向依赖**三条**，都是单向的：`{subagent,team,workflow,context} → work`（工作项是它们的账本）、`team → subagent`（「成员不许派子代理」这条规矩的主人是团队）、`workflow → subagent`（`instantiate.ts` 要 `subagentAssignee` 这个指派键）。**运行期比这更松**：`host-capabilities.ts` 的 `requires` 只写运行时真要求对方装着的那些，后两条都不在里面——照抄 `package.json` 会得到一张比事实更严的图。
+- **十四个官方插件包**：`@topos/plugin-work`、`@topos/plugin-subagent`、`@topos/plugin-team`、`@topos/plugin-workflow`、`@topos/plugin-memory`、`@topos/plugin-context`、`@topos/plugin-artifact`、`@topos/plugin-skill`、`@topos/plugin-app-theme`、`@topos/plugin-image-understanding`、`@topos/plugin-image-generation`、`@topos/plugin-mcp`、`@topos/plugin-wiki`、`@topos/plugin-automation`。每包拥有 canonical owner（`package.json.name`）对应的 `KernelPluginDefinition`，能力、模型槽、配置算法、工具/提示词、控制面、CLI、诊断、生命周期与 UI 都归插件。启用、依赖与固定能力规则读取贡献元数据，不在宿主维护能力闭表。
+- `@topos/builtin-plugins` 是**官方插件唯一聚合目录，不是第三个组合根**。host/CLI/App 只消费目录与通用安装器，不直接 import 官方插件；动态插件由发现与授信链加载，不进入静态目录。新增官方插件允许修改自身、目录与依赖锁，不应要求在 core/host/CLI/App 增加领域分支。
+- `@topos/ui-extension` 是浏览器安全 SDK，提供十二类固定 slot、纯数据呈现清单与通用服务端口；默认入口不依赖 React，可选 `./react` 提供挂载适配。插件 UI 不依赖 App 私有状态或 hook。各包发布独立 Node 入口与自包含 UI bundle，App 通过同一模块协议激活与按 owner 撤销。
 
-**两个组合根装的东西本来就不一样**（例如命令行没有上下文管理、团队管理面与工作项执行体，桌面端没有预览提供方）。这不是缺陷，是宿主自己的装配决定。
+模型绑定槽由插件声明，配置与实际 transport facts 由宿主 Adapter 提供；“是否启用、选哪个模型、用哪个端点”不能混成一个开关。MCP 配置仍使用用户级 `topos.mcp`，未配服务器不贡献工具。
+
+横向依赖保持单向：`{subagent,team,workflow,context,memory} → work`、`team → subagent`、`workflow → subagent`。工作项服务属于 work，协作 broker 属于 subagent，team 贡献成员解析而不得反向导入 team。包依赖不等于运行期开关依赖；以插件 `capability.requires` 为准，memory 对工作执行的运行期依赖允许缺席，基础记忆读写仍可用。
+
+**两个组合根提供不同 Adapter，不再分别实现插件策略。** host 提供常驻进程与桌面控制端口，CLI 提供命令 IO 和一次性进程入口；运行期能力均经统一贡献安装器装配。外部动态插件本轮不参与顶层 CLI 参数解析，但可以贡献斜杠命令。
 
 ### 骨架概念（改任何东西之前先弄懂这几条）
 
 - **四层作用域**：用户 → 工作区 → 会话 → 运行。**生命周期挂在作用域上**，引用只许向上。
+- **插件作用域服务不是 core 基础接缝**：`addScopedService` 注册 owner 自有 token，依赖显式声明，只能解析同层/上层服务；`createKernelPluginScopeManager` 安装、缓存并逆序 await 释放。正常 run 完成不取消跨轮 session 作业；用户中止走独立 interrupt 通知，关闭 session 才释放会话资源。失败回滚并隔离 owner，不能遗留工具、提示词或后台进程。
+- **拦截阶段而非官方特权**：`RunInterceptor.phase` 为 `preparation | extension`（默认后者），先阶段再 order/id 排序。所有插件 order 都必须 ≥100，已授信动态插件也能声明 preparation；官方没有低序号绕过。静态 builtin provenance 仅处理同 owner、同实现引用计数。提示词前缀、来源与安全序号检查另行保留。
 - **能力接缝**——**组合根是唯一把接缝具体化的地方**。别处 `new` 一个实现，配置项就成了摆设。真正用 `defineService` 注册的是**十个键**（唯一真相在 `composition/seams.ts`，改这里之前先去核对）：
 
   `store.docs` · `store.blobs` · `path.resolver` · `prompt.fs` · `exec.sandbox` · `preview.seam` · `tools.workspaceFs` · `exec.runner` · `exec.searchRunner` · `model.transport`
@@ -66,7 +74,7 @@
 - **协议 v1 已冻结**：主版本拒收、次版本照收、未知事件走逃生舱。加东西只准抬次版本。
 - **工作项树**是清单、后台作业、跨会话任务的**同一个机制**，不是三套。它住在 `@topos/plugin-work`；`assignee` 是 `self | job | user | ExtensionAssignee`，能力块自带的执行者一律走信封，`dispatchKeyOf` 是执行体注册表的键空间。
 
-设计的完整论证在 `openspec/changes/topos-core-foundation/design.md`（这是总体架构，改动之前先读它）。
+总体架构见 `openspec/changes/topos-core-foundation/design.md`；插件纵向归属、十二 slot、发行与最新兼容裁决见 `openspec/changes/topos-plugin-vertical-slice/design.md`。改动前先读对应裁决。
 
 ## 顶层约定
 

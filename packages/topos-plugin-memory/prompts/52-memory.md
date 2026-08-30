@@ -1,5 +1,5 @@
 ---
-id: memory
+id: topos_plugin_memory.main
 order: 52
 when: memory
 ---

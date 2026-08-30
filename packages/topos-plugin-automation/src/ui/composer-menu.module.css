@@ -1,0 +1,75 @@
+.wrap {
+  position: relative;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 220px;
+}
+
+.label,
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: var(--z-overlay);
+  display: flex;
+  flex-direction: column;
+  width: min(280px, 70vw);
+  max-height: min(360px, 50vh);
+  border: 1px solid hsl(var(--border));
+  border-radius: 16px;
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-lg);
+  padding: 10px;
+}
+
+.fromEnd {
+  left: auto;
+  right: 0;
+}
+
+.fromBelow {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
+
+.list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+}
+
+.rowActive {
+  background: hsl(var(--muted));
+}
+
+.trail {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.actions {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+}

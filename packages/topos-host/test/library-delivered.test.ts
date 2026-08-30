@@ -30,7 +30,25 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
-import { searchLibrary, userArtifactRowsOf } from '@/library-rpc.js';
+import { dispatchControl } from '@/control.js';
+import type { searchAllLibraries } from '@topos/plugin-artifact';
+
+async function searchAllArtifacts(
+  host: ToposHost,
+): Promise<Awaited<ReturnType<typeof searchAllLibraries>>> {
+  const result = await dispatchControl(host, {
+    jsonrpc: '2.0',
+    id: 1,
+    method: '@topos/plugin-artifact.search-all',
+    params: {},
+  });
+  if ('error' in result) {
+    throw new Error(JSON.stringify(result.error));
+  }
+  return result.result as Awaited<ReturnType<typeof searchAllLibraries>>;
+}
+
+import { searchLibrary, userArtifactRowsOf } from '@topos/plugin-artifact';
 import { artifactLibraryFor, DEFAULT_OUTPUT_DIRNAME } from '@topos/plugin-artifact';
 import type { ArtifactVia } from '@topos/plugin-artifact';
 
@@ -206,7 +224,7 @@ describe('跨空间那一档同样滤掉盘上没了的', () => {
         force: true,
       });
 
-      const rows = await host.searchAllArtifacts();
+      const rows = await searchAllArtifacts(host);
 
       expect(rows.map((row) => row.name)).toEqual(['乙.md']);
     } finally {

@@ -31,7 +31,7 @@ async function sources(dir = srcDir): Promise<readonly Source[]> {
       if (entry.isDirectory()) {
         return sources(at);
       }
-      return entry.name.endsWith('.ts')
+      return /\.tsx?$/.test(entry.name)
         ? [
             {
               name: path.relative(srcDir, at).split(path.sep).join('/'),
@@ -69,7 +69,9 @@ describe('产线代码的 import 面', () => {
     const packageNamesOf = (specifiers: readonly string[]) =>
       specifiers
         .filter((name) => !name.startsWith('.') && !name.startsWith('node:'))
-        .map((name) => (name.startsWith('@') ? name.split('/').slice(0, 2).join('/') : name));
+        .map((name) =>
+          name.startsWith('@') ? name.split('/').slice(0, 2).join('/') : name.split('/')[0],
+        );
 
     const runtimePackages = packageNamesOf(external);
     const manifest = JSON.parse(await readFile(packageFile, 'utf8')) as {
@@ -89,21 +91,23 @@ describe('产线代码的 import 面', () => {
       [
         ...new Set(
           imports
-            .filter((entry) => !entry.source.startsWith('node/'))
+            .filter((entry) => !entry.source.startsWith('node/') && !entry.source.startsWith('ui/'))
             .map((entry) => entry.specifier)
             .filter((name) => !name.startsWith('.') && !name.startsWith('node:')),
         ),
       ].sort(),
-    ).toEqual(['@topos/core', '@topos/core/extension']);
-    expect([
-      ...new Set(
-        packageNamesOf(
-          imports
-            .filter((entry) => entry.source.startsWith('node/'))
-            .map((entry) => entry.specifier),
+    ).toEqual(['@topos/core', '@topos/core/extension', '@topos/ui-extension']);
+    expect(
+      [
+        ...new Set(
+          packageNamesOf(
+            imports
+              .filter((entry) => entry.source.startsWith('node/'))
+              .map((entry) => entry.specifier),
+          ),
         ),
-      ),
-    ]).toEqual(['proper-lockfile']);
+      ].sort(),
+    ).toEqual(['@topos/core', '@topos/plugin-work', 'proper-lockfile']);
   });
 });
 

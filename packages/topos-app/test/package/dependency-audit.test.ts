@@ -36,18 +36,11 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * （`automation-time.ts` 的 `pickerDateOf` / `pickedDateTextOf`）：不碰 epoch、
  * 不碰 `toISOString()`，否则用户选的 3 月 1 日会在东八区被存成 2 月 28 日。
  *
- * `@topos/plugin-automation`：**界面第一次引一个 `@topos/plugin-*`**，因此这一格要说清
- * 它凭什么。这个包切了两个入口，而**只有 `.` 那一半进得了 webview**：
+ * `@topos/builtin-plugins`：官方插件 UI 的唯一聚合目录。App 只遍历通用模块描述，
+ * 不再按 automation 等插件名称 import、组装或维护状态。
  *
- *  - **`.`** —— 触发形态、任务文档、`resolveLocalDateTime` 的夏令时裁决。纯形状与纯
- *    判定，一行 `node:` 都没有（它自己的 `.eslintrc` 与
- *    `test/package/browser-safe-entry.test.ts` 两道各挡一遍）。定时任务编辑页从前把
- *    这两样各手抄了一份——类型那份漂了编译器还说得上话，**换算规则那份漂了没有任何
- *    一处会响**，现象是"界面上写着九点半、实际在别的钟点跑"。
- *  - **`./node`** —— 读盘的 store、调度循环、工具与提示词注册、真机时区读取。它 import
- *    `node:` 内置，**界面一个字都不许引**。Vite 会把那些 externalize，一路编译通过，
- *    等到运行时才炸在用户屏幕上——所以"编译过"证明不了什么，挡它的是下面那条按 import
- *    说明符逐个比对的用例（那张表里只有裸包名，没有 `/node`）。
+ * `@topos/ui-extension`：浏览器安全的界面扩展 Interface 与注册表。它不依赖 React、
+ * DOM 实现或 Node 内置；App 只在组合根把 framework-neutral `mount` 接到 React 容器。
  */
 const ALLOW = [
   '@streamdown/code',
@@ -59,7 +52,8 @@ const ALLOW = [
   '@tiptap/starter-kit',
   '@topos/core',
   '@topos/doctor',
-  '@topos/plugin-automation',
+  '@topos/builtin-plugins',
+  '@topos/ui-extension',
   'antd',
   'dayjs',
   'lucide-react',
@@ -162,7 +156,10 @@ describe('依赖与层边界', () => {
       '@topos/core/observability',
       '@topos/core/plugin-commands',
       '@topos/doctor',
-      '@topos/plugin-automation',
+      '@topos/builtin-plugins/ui',
+      '@topos/ui-extension',
+      '@topos/ui-extension/react',
+      '@topos/ui-extension/antd',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');

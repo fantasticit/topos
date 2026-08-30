@@ -19,6 +19,7 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { appUiExtensions } from '@/ui-extensions.js';
 import { AppSidebar } from '@/AppSidebar.js';
 import { initialState, type UiSession } from '@/app-state.js';
 
@@ -72,12 +73,21 @@ describe('折起来的侧栏', () => {
    */
   it('排在一级工作入口之后，不是抢在最前', () => {
     const view = renderSidebar(true);
-    const order = [...view.container.querySelectorAll('[data-nav], [data-collapsed-tasks]')]
-      .map((node) => node.getAttribute('data-nav') ?? 'tasks')
+    const order = [
+      ...view.container.querySelectorAll('[data-nav], [data-plugin-nav], [data-collapsed-tasks]'),
+    ]
+      .map(
+        (node) => node.getAttribute('data-nav') ?? node.getAttribute('data-plugin-nav') ?? 'tasks',
+      )
       // 「新建任务」那颗不在这一组里，它自己一格。
       .filter((one) => one !== 'new');
 
-    expect(order).toEqual(['workspaces', 'library', 'catalog', 'tasks']);
+    expect(order).toEqual([
+      'workspaces',
+      'catalog',
+      ...appUiExtensions.list('nav.item', 'root').map((item) => item.id),
+      'tasks',
+    ]);
   });
 
   it('鼠标停上去，任务列在浮层里', async () => {

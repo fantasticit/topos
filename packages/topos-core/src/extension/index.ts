@@ -71,6 +71,36 @@ export type {
  * 只此一处**，两个包都从这里引。
  */
 export { lastAssistantText } from '../composition/conclusion.js';
+export type {
+  KernelPluginDefinition,
+  PluginCapability,
+  PluginCliCommand,
+  PluginCliCommandContext,
+  PluginCliProcess,
+  PluginCliWorkspace,
+  PluginCliServices,
+  PluginCliIo,
+  PluginControlContext,
+  PluginControlMethod,
+  PluginDiagnostic,
+  PluginDiagnosticSessionRef,
+  PluginDiagnosticResource,
+  PluginDiagnosticTarget,
+  PluginDiagnosticArchiveRequest,
+  PluginDiagnosticArchive,
+  PluginDisposable,
+  PluginInstallation,
+  PluginProcessContext,
+  PluginProcessLifecycle,
+  PluginRuntimeContext,
+  PluginRuntimeContextContribution,
+  PluginRuntimePatch,
+  PluginRuntimeServices,
+  PluginScopeContext,
+  PluginScopedService,
+  PluginScopeLevel,
+} from '../composition/plugin-contributions.js';
+export { PLUGIN_SCOPE_LEVELS } from '../composition/plugin-contributions.js';
 export type { ModelVisibleProjector, Projection } from '../session/model-visible.js';
 export {
   MODEL_VISIBLE_DUPLICATE_CODE,
@@ -122,7 +152,6 @@ export type {
 /** 一次运行的拦截器与它的显式 order（D6）。 */
 export type { RunInterceptor, RunInterceptorContext } from '../composition/interceptors.js';
 export {
-  RUN_INTERCEPTOR_ORDERS,
   attachRunInterceptors,
   registerRunInterceptor,
   runInterceptors,

@@ -508,12 +508,8 @@ describe('摘除：进了进程级表的那两样要能整体退场', () => {
     expect(() => registrar.dispose()).not.toThrow();
   });
 
-  /**
-   * **收集面那四样不需要摘**：它们没进任何全局表，组合根丢掉这份 registrar 就等于
-   * 没发生过。这条断言把这个区别钉住——否则下一个人会以为 `dispose` 也该清空它们，
-   * 而清空的后果是组合根拿到一份空的工具表却查不出原因。
-   */
-  it('收集面那四样不受 dispose 影响：它们本来就不在全局表里', () => {
+  /** 卸载是完整撤销，收集面不能继续向下一轮提供已卸载插件的能力。 */
+  it('收集面也随 dispose 清空，不留下失效贡献', () => {
     const registrar = registrarFor();
     const face = registrar.forPlugin(PLUGIN);
     face.addToolExtension(() => []);
@@ -525,8 +521,8 @@ describe('摘除：进了进程级表的那两样要能整体退场', () => {
 
     registrar.dispose();
 
-    expect(registrar.toolExtensions).toHaveLength(1);
-    expect(registrar.commands).toHaveLength(1);
+    expect(registrar.toolExtensions).toHaveLength(0);
+    expect(registrar.commands).toHaveLength(0);
   });
 });
 
@@ -625,16 +621,12 @@ describe('按插件摘除', () => {
     expect(() => registrar.disposePlugin('@never/here')).not.toThrow();
   });
 
-  /**
-   * **收集面那几样不受它影响**，与 `dispose` 同一条理由：它们没进任何全局表。
-   * 宿主那边要把它们从自己跨轮累积的账里过滤掉——那是宿主的账，不是这一轮的。
-   */
-  it('收集面不受影响：那是组合根自己的账', () => {
+  it('收集面也按所有者摘除，组合根不再另做过滤', () => {
     const registrar = registrarFor();
     registrar.forPlugin(PLUGIN).addToolExtension(() => []);
 
     registrar.disposePlugin(PLUGIN);
 
-    expect(registrar.toolExtensions).toHaveLength(1);
+    expect(registrar.toolExtensions).toHaveLength(0);
   });
 });

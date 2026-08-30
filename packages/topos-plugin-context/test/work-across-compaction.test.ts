@@ -20,9 +20,16 @@
  * 反过来说，被摘要顶掉的那份视图必须在下一步**重新注入**，否则模型的计划
  * 会随一次压缩凭空消失，而没有任何一处报错。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { CONTEXT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+import { WORK_BUILTIN_PLUGIN } from '@topos/plugin-work';
+const registry = createKernelPluginRegistry();
+await activateKernelPluginDefinition(registry, CONTEXT_BUILTIN_PLUGIN, { provenance: 'builtin' });
+await activateKernelPluginDefinition(registry, WORK_BUILTIN_PLUGIN, { provenance: 'builtin' });
+afterAll(() => registry.dispose());
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
 import { WORK_CONFIG_KEY, workStoreFor, workToolExtension } from '@topos/plugin-work';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';

@@ -68,7 +68,7 @@ describe('本包的提示词节按标志开关', () => {
     const closed = await assembleWith({});
     const opened = await assembleWith({ [WORK_PROMPT_FLAG]: true });
 
-    expect(closed.sections.some((section) => section.id === 'work')).toBe(false);
+    expect(closed.sections.some((section) => section.id === 'topos_plugin_work.main')).toBe(false);
     /*
      * **判据换过一次**：此前断的是 `awaiting-user:` 这个受阻原因的格式串，而那串
      * 逐字写在 `work_update` 的 `blockReason` 那一格的说明里，且写得比提示词更全
@@ -76,7 +76,7 @@ describe('本包的提示词节按标志开关', () => {
      * 现在断的是这一节里**只有它讲得出**的那件事：受阻之后没人替你恢复。
      */
     expect(closed.text).not.toContain('运行时不会替你恢复');
-    expect(opened.sections.some((section) => section.id === 'work')).toBe(true);
+    expect(opened.sections.some((section) => section.id === 'topos_plugin_work.main')).toBe(true);
     expect(opened.text).toContain('运行时不会替你恢复');
   });
 
@@ -87,9 +87,13 @@ describe('本包的提示词节按标志开关', () => {
       [APPROVAL_PROMPT_FLAG]: true,
     });
 
-    expect(closed.sections.some((section) => section.id === 'approval')).toBe(false);
+    expect(closed.sections.some((section) => section.id === 'topos_plugin_work.approval')).toBe(
+      false,
+    );
     expect(closed.text).not.toContain('先登记为等待审批');
-    expect(opened.sections.some((section) => section.id === 'approval')).toBe(true);
+    expect(opened.sections.some((section) => section.id === 'topos_plugin_work.approval')).toBe(
+      true,
+    );
     expect(opened.text).toContain('先登记为等待审批');
   });
 
@@ -132,7 +136,7 @@ describe('本包的提示词节按标志开关', () => {
     const orderOf = (id: string): number =>
       opened.sections.findIndex((section) => section.id === id);
 
-    expect(orderOf('safety')).toBeLessThan(orderOf('work'));
-    expect(orderOf('work')).toBeLessThan(orderOf('approval'));
+    expect(orderOf('safety')).toBeLessThan(orderOf('topos_plugin_work.main'));
+    expect(orderOf('topos_plugin_work.main')).toBeLessThan(orderOf('topos_plugin_work.approval'));
   });
 });

@@ -7,7 +7,7 @@
  *
  *  1. **WebSocket 分片**。壳是 WKWebView，对大文本会拆成「TEXT FIN=0 +
  *     CONTINUATION*」。控制面是自写的帧解码，把每一帧当一条完整消息时，
- *     第一片就是不完整的 JSON——`desktop.skin.save` 那次调用压根到不了宿主。
+ *     第一片就是不完整的 JSON——`@topos/plugin-app-theme.skin-save` 那次调用压根到不了宿主。
  *  2. **扩展长度编码**。几 MB 的分片单帧也会超过 125 字节，走 16 位或 64 位长度字段。
  *     只用短帧测过的解码器在这里会读错偏移。
  *  3. **保存顺序**。先记住 `skinId` 再存皮肤的话，皮肤那一步失败时盘上留下的是一个
@@ -121,7 +121,7 @@ describe('几 MB 的主题图走控制面', () => {
     const message = JSON.stringify({
       jsonrpc: '2.0',
       id: 1,
-      method: 'desktop.skin.save',
+      method: '@topos/plugin-app-theme.skin-save',
       params: skinPayload(bigDataUrl()),
     });
 
@@ -140,7 +140,7 @@ describe('几 MB 的主题图走控制面', () => {
     const response = (await dispatchControl(host, {
       jsonrpc: '2.0',
       id: 1,
-      method: 'desktop.skin.save',
+      method: '@topos/plugin-app-theme.skin-save',
       params: skinPayload(hero),
     })) as { error?: unknown };
 

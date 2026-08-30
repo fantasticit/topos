@@ -98,6 +98,7 @@ interface RunOptions {
   readonly confirm?: ((request: unknown) => Promise<boolean>) | undefined;
   readonly importModule?: ((entryPath: string) => Promise<unknown>) | undefined;
   readonly globalRegistrations?: (() => GlobalRegistrationSnapshot) | undefined;
+  readonly rollbackPlugin?: ((pluginId: string) => void | Promise<void>) | undefined;
 }
 
 async function run(options: RunOptions) {
@@ -116,6 +117,7 @@ async function run(options: RunOptions) {
       ? {}
       : { globalRegistrations: options.globalRegistrations }),
     importModule,
+    ...(options.rollbackPlugin === undefined ? {} : { rollbackPlugin: options.rollbackPlugin }),
     onNotice: (notice) => notices.push(notice),
     now: () => 1_700_000_000_000,
   });
@@ -249,6 +251,27 @@ describe('授信门禁：没批过就一个字节都不加载', () => {
 });
 
 describe('加载失败：炸的那一个被跳过并留痕，其余照常', () => {
+  it('activate 写入一半后失败会先按插件回滚，再继续加载其余插件', async () => {
+    const rollback = vi.fn();
+    const result = await run({
+      packages: [pack('bad', 'sha256:b'), pack('good', 'sha256:g')],
+      store: fakeStore([recordFor('bad', 'sha256:b'), recordFor('good', 'sha256:g')]),
+      rollbackPlugin: rollback,
+      importModule: async (entryPath: string) =>
+        entryPath.includes('bad')
+          ? {
+              activate(registry: Registry): void {
+                registry.added.push('partial');
+                throw new Error('activate failed');
+              },
+            }
+          : moduleThatRegisters('good'),
+    });
+
+    expect(rollback).toHaveBeenCalledWith('bad');
+    expect(result.outcomes.map((one) => one.loaded)).toEqual([false, true]);
+  });
+
   it('一个插件 import 炸了，不牵连别人，也不让整个宿主起不来', async () => {
     const result = await run({
       packages: [pack('bad', 'sha256:b'), pack('good', 'sha256:g')],
@@ -359,6 +382,24 @@ describe('对账：它实际注册的与它声明的对不上就出声', () => {
     expect(undeclared[0]?.message).toContain('bash-guard');
     // **它照样算加载成功**：这是出声，不是闸。闸在授信那一道，且它已经过了。
     expect(result.outcomes).toEqual([{ id: 'acme', loaded: true }]);
+  });
+
+  it('新增注册面也参与清单对账', async () => {
+    let capabilities: string[] = [];
+    const result = await run({
+      packages: [pack('acme', 'sha256:a')],
+      store: fakeStore([recordFor('acme', 'sha256:a')]),
+      importModule: async () => ({
+        activate: (): void => {
+          capabilities = ['clock'];
+        },
+      }),
+      globalRegistrations: () => ({ events: [], interceptors: [], capabilities }),
+    });
+
+    const undeclared = result.notices.filter((one) => one.code === 'PLUGIN_UNDECLARED');
+    expect(undeclared).toHaveLength(1);
+    expect(undeclared[0]?.message).toContain('能力 clock');
   });
 
   it('注册的都在声明里就不出声：噪音会让真正对不上的那条淹掉', async () => {

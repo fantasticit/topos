@@ -12,7 +12,18 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { SUBAGENT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+let plugins = createKernelPluginRegistry();
+beforeEach(async () => {
+  plugins = createKernelPluginRegistry();
+  await activateKernelPluginDefinition(plugins, SUBAGENT_BUILTIN_PLUGIN, { provenance: 'builtin' });
+});
+afterEach(() => {
+  plugins.dispose();
+});
 
 /*
  * **引本包的入口，不是只引 `report.ts`**：`subagent.report` 的投影规则由 `register.ts`

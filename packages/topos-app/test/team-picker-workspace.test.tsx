@@ -18,6 +18,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
+import { createUiExtensionRegistry } from '@topos/ui-extension';
+import { createSummonUi } from '@topos/plugin-subagent/ui';
 
 import { createFakeHost } from './fake-host.js';
 
@@ -32,14 +34,23 @@ function hostOnlyKnowing(id: string): ReturnType<typeof createFakeHost> {
       if (method === 'workspace.list') {
         return [{ id, name: id }];
       }
-      if (method.startsWith('team.')) {
+      if (method.startsWith('@topos/plugin-team.')) {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
         if (params?.workspaceId !== id) {
           throw new Error('workspaceId 必须是非空字符串。');
         }
-        return method === 'team.list'
-          ? { names: [], builtin: ['research-brief', 'bug-hunt'] }
-          : { name: null };
+        return method === '@topos/plugin-team.list'
+          ? {
+              teams: ['research-brief', 'bug-hunt'].map((name) => ({
+                id: name,
+                kind: 'team',
+                lead: 'lead',
+                members: [],
+                skills: [],
+                source: 'package',
+              })),
+            }
+          : { summoned: null };
       }
       return inner(method, params);
     },
@@ -75,8 +86,8 @@ describe('还没点过工作区时也要选得到团队', () => {
     await askTeams(user);
 
     await waitFor(() => {
-      const asked = host.calls.filter((one) => one.method === 'team.list');
-      expect(asked.length, '压根没问过 team.list').toBeGreaterThan(0);
+      const asked = host.calls.filter((one) => one.method === '@topos/plugin-team.list');
+      expect(asked.length).toBeGreaterThan(0);
       for (const one of asked) {
         expect((one.params as { workspaceId?: unknown }).workspaceId).toBe('w-real');
       }
@@ -93,9 +104,15 @@ describe('还没点过工作区时也要选得到团队', () => {
     // 判据挪到斜杠菜单：`+` 号那一档已撤，而"包自带的团队选得到"这条约束仍在。
     await waitFor(() => {
       const menu = document.querySelector('[data-slash-menu]');
-      expect(menu?.querySelector('[data-asset-kind="team"][data-asset-id="research-brief"]')) //
+      expect(
+        menu?.querySelector(
+          '[data-plugin-owner="@topos/plugin-team"][data-command-id="research-brief"]',
+        ),
+      ) //
         .not.toBeNull();
-      expect(menu?.querySelector('[data-asset-kind="team"][data-asset-id="bug-hunt"]')) //
+      expect(
+        menu?.querySelector('[data-plugin-owner="@topos/plugin-team"][data-command-id="bug-hunt"]'),
+      ) //
         .not.toBeNull();
     });
   });
@@ -110,44 +127,55 @@ describe('还没点过工作区时也要选得到团队', () => {
  */
 describe('团队的展示面一路带到清单', () => {
   it('displays 里的团名与介绍落在选项上', async () => {
-    const { listTeamOptions } = await import('@/host-commands.js');
-    const bridge = {
-      call: async () => ({
-        names: ['review'],
-        builtin: ['gpt-researcher-team'],
-        displays: [
-          { name: 'review', displayName: '评审团', description: '把变更评审到可以合并' },
-          { name: 'gpt-researcher-team', displayName: '深度研究团队' },
-        ],
-      }),
-      attach: () => undefined,
-      detach: () => undefined,
-    } as never;
-
-    const options = await listTeamOptions(bridge, { workspaceId: 'w1' });
-
-    expect(options).toEqual([
+    const commands = await teamCommands([
       {
         id: 'review',
-        builtin: false,
         displayName: '评审团',
         description: '把变更评审到可以合并',
+        source: 'team-md',
       },
-      { id: 'gpt-researcher-team', builtin: true, displayName: '深度研究团队' },
+      { id: 'gpt-researcher-team', displayName: '深度研究团队', source: 'package' },
+    ]);
+    expect(commands.map(({ id, label, description }) => ({ id, label, description }))).toEqual([
+      { id: 'review', label: '评审团', description: '把变更评审到可以合并' },
+      { id: 'gpt-researcher-team', label: '深度研究团队', description: undefined },
     ]);
   });
-
-  /** 老后台不报这一栏时照常给出选项，只是没有名字可写——不是整份清单塌掉。 */
-  it('后台不报 displays 时仍列得出团队', async () => {
-    const { listTeamOptions } = await import('@/host-commands.js');
-    const bridge = {
-      call: async () => ({ names: ['review'], builtin: [] }),
-      attach: () => undefined,
-      detach: () => undefined,
-    } as never;
-
-    expect(await listTeamOptions(bridge, { workspaceId: 'w1' })).toEqual([
-      { id: 'review', builtin: false },
+  it('后台不报展示字段时仍列得出团队', async () => {
+    const commands = await teamCommands([{ id: 'review', source: 'team-md' }]);
+    expect(commands.map(({ id, label }) => ({ id, label }))).toEqual([
+      { id: 'review', label: 'review' },
     ]);
   });
 });
+
+async function teamCommands(teams: readonly Record<string, unknown>[]) {
+  const owner = '@topos/plugin-team';
+  const registry = createUiExtensionRegistry();
+  const module = createSummonUi(owner, 'team');
+  await registry.activate(owner, module.register);
+  const source = registry.list('composer.plus')[0]!;
+  try {
+    return await source.commands!(
+      { query: '', workspaceId: 'w1' },
+      {
+        owner,
+        services: {
+          control: {
+            call: async () => ({
+              teams: teams.map((team) => ({
+                kind: 'team',
+                lead: 'lead',
+                members: [],
+                skills: [],
+                ...team,
+              })),
+            }),
+          },
+        },
+      },
+    );
+  } finally {
+    registry.disposeOwner(owner);
+  }
+}

@@ -32,7 +32,7 @@ import { BUILTIN_PROMPTS_DIR, PROMPT_VAR_NAMES, promptFlagsOf } from '@core/comp
 import { createNodePromptFileSystem } from '@core/node/prompt-fs';
 import { PLUGIN_ORDER_RANGE, assemblePrompt, loadPromptSections } from '@core/prompt';
 
-import { AUTOMATION_PLUGIN_ID, AUTOMATION_TRIGGER_KINDS } from '@/index';
+import { AUTOMATION_PLUGIN_OWNER, AUTOMATION_TRIGGER_KINDS } from '@/index';
 import {
   AUTOMATION_PROMPT_FLAG,
   AUTOMATION_PROMPT_ORDER,
@@ -40,8 +40,8 @@ import {
 } from '@/node/prompts';
 import { AUTOMATION_LIST_PAGE_SIZE } from '@/node/tools/schema';
 
-/** 本节的 id。核心节与它撞不上，仓内插件的节一律不带前缀（见 `assertSectionIdAllowed`）。 */
-const SECTION_ID = 'automation';
+/** 本节使用 canonical owner 净化后的前缀；内置与动态加载共守一条闸。 */
+const SECTION_ID = 'topos_plugin_automation.main';
 
 /*
  * **从 core 导出的闭集派生，不抄一份名单**（理由与 `plugin-work` 那份一字不差：
@@ -157,7 +157,7 @@ describe('本包那一节提示词按标志开关', () => {
   it('提示词目录自报来源是本插件，不落回核心来源', () => {
     expect(automationPromptDir().origin).toEqual({
       kind: 'plugin',
-      plugin: AUTOMATION_PLUGIN_ID,
+      plugin: AUTOMATION_PLUGIN_OWNER,
     });
   });
 });

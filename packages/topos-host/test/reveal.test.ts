@@ -15,7 +15,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { deliveredPathOf, revealCommandOf, revealTargetOf } from '@/reveal.js';
+import { revealCommandOf } from '@/reveal.js';
+import { deliveredPathOf, revealTargetOf } from '@topos/plugin-artifact';
 
 const ROOT = path.join('/ws', '测试', 'files');
 

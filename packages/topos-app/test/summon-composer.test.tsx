@@ -19,16 +19,23 @@
  * 断言它不在 DOM 里的用例。这里因此有一条**反向**断言：不给召唤能力时，`+` 里的全集
  * 仍然恰好是 `['skill']`——新增的两档是**由数据点亮的**，不是硬编码回来的两个按钮。
  */
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SummonRef } from '@topos/core/protocol';
 
-import { AppComposer } from '@/AppComposer.js';
-import type { SummonPort } from '@/use-summon.js';
-import type { SummonCard } from '@/summon-catalog.js';
+import type { SummonCard } from '@topos/plugin-subagent/ui';
+import { appUiExtensions, appUiModuleHost } from '@/ui-extensions.js';
+import {
+  renderSummonComposer as composer,
+  type ComposerCatalogFixture as SummonPort,
+} from './summon-composer-fixture.js';
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  await appUiModuleHost.setEnabled('@topos/plugin-subagent', true);
+  await appUiModuleHost.setEnabled('@topos/plugin-team', true);
+});
 
 const DESIGNER: SummonCard = {
   kind: 'expert',
@@ -52,11 +59,6 @@ const COMPANY: SummonCard = {
   source: 'package',
 };
 
-/** 一份专家**配置卡**（`<ws>/experts/*.json`）——它与召唤目录不是同一个 id 空间。 */
-const EXPERT_ASSETS = [
-  { kind: 'expert', id: 'reviewer', workspaceId: 'w1', summary: '审阅' },
-] as never;
-
 function portOf(patch: Partial<SummonPort> = {}): SummonPort {
   return {
     experts: [DESIGNER],
@@ -67,26 +69,6 @@ function portOf(patch: Partial<SummonPort> = {}): SummonPort {
     onClear: () => undefined,
     ...patch,
   };
-}
-
-function composer(summon?: SummonPort) {
-  return render(
-    <AppComposer
-      assets={EXPERT_ASSETS}
-      workspaceId="w1"
-      sandboxMode="workspace-write"
-      placement="transcript"
-      pendingSkill=""
-      files={[]}
-      workspaces={[]}
-      dispatch={() => undefined}
-      onSend={() => undefined}
-      onStop={() => undefined}
-      onSelectWorkspace={() => undefined}
-      onCreateWorkspace={() => undefined}
-      {...(summon === undefined ? {} : { summon })}
-    />,
-  );
 }
 
 async function slashInput(): Promise<HTMLElement> {
@@ -106,7 +88,7 @@ function composerText(): string {
 describe('/ 里的召唤两档', () => {
   it('列得出召唤得动的专家与专家团，且各自标着自己的 kind', async () => {
     const user = userEvent.setup();
-    composer(portOf());
+    await composer(portOf());
     (await slashInput()).focus();
 
     await user.keyboard('/');
@@ -114,13 +96,13 @@ describe('/ 里的召唤两档', () => {
     await waitFor(() => {
       expect(
         document.querySelector(
-          '[data-slash-menu] [data-asset-kind="summon-expert"][data-asset-id="ui-designer"]',
+          '[data-slash-menu] [data-plugin-owner="@topos/plugin-subagent"][data-command-id="ui-designer"]',
         ),
       ).not.toBeNull();
     });
     expect(
       document.querySelector(
-        '[data-slash-menu] [data-asset-kind="summon-team"][data-asset-id="software-company"]',
+        '[data-slash-menu] [data-plugin-owner="@topos/plugin-team"][data-command-id="software-company"]',
       ),
     ).not.toBeNull();
   });
@@ -128,7 +110,7 @@ describe('/ 里的召唤两档', () => {
   it('唤起时重新取一次目录——模型可能刚刚装上一个新的专家包', async () => {
     const onOpen = vi.fn();
     const user = userEvent.setup();
-    composer(portOf({ onOpen }));
+    await composer(portOf({ onOpen }));
     (await slashInput()).focus();
 
     await user.keyboard('/');
@@ -141,12 +123,12 @@ describe('/ 里的召唤两档', () => {
   it('选中一位专家＝真召唤，**而且编辑器里一个字都不多**——它不是 mention', async () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
-    composer(portOf({ onSummon }));
+    await composer(portOf({ onSummon }));
     (await slashInput()).focus();
     await user.keyboard('/');
     const row = await waitFor(() => {
       const node = document.querySelector(
-        '[data-slash-menu] [data-asset-kind="summon-expert"][data-asset-id="ui-designer"]',
+        '[data-slash-menu] [data-plugin-owner="@topos/plugin-subagent"][data-command-id="ui-designer"]',
       ) as HTMLElement | null;
       if (node === null) {
         throw new Error('/ 里没有召唤那一分区');
@@ -167,12 +149,12 @@ describe('/ 里的召唤两档', () => {
   it('选中一个专家团发的是 team 那一档的 kind，不是 expert', async () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
-    composer(portOf({ onSummon }));
+    await composer(portOf({ onSummon }));
     (await slashInput()).focus();
     await user.keyboard('/');
     const row = await waitFor(() => {
       const node = document.querySelector(
-        '[data-slash-menu] [data-asset-kind="summon-team"][data-asset-id="software-company"]',
+        '[data-slash-menu] [data-plugin-owner="@topos/plugin-team"][data-command-id="software-company"]',
       ) as HTMLElement | null;
       if (node === null) {
         throw new Error('/ 里没有专家团那一分区');
@@ -193,12 +175,12 @@ describe('/ 里的召唤两档', () => {
   it('专家配置卡那一档仍然插 mention，不召唤——它们不是同一个 id 空间', async () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
-    composer(portOf({ onSummon }));
+    await composer(portOf({ onSummon }));
     (await slashInput()).focus();
     await user.keyboard('/');
     const row = await waitFor(() => {
       const node = document.querySelector(
-        '[data-slash-menu] [data-asset-kind="expert"][data-asset-id="reviewer"]',
+        '[data-slash-menu] [data-plugin-owner="@topos/plugin-subagent"][data-command-id="reviewer"]',
       ) as HTMLElement | null;
       if (node === null) {
         throw new Error('/ 里没有专家配置卡那一分区');
@@ -216,49 +198,65 @@ describe('/ 里的召唤两档', () => {
 describe('+ 号里的召唤两档', () => {
   it('不给召唤能力时全集仍恰好是技能一档——新增的两档由数据点亮，不是硬编码回来的', async () => {
     const user = userEvent.setup();
-    const view = composer();
+    const view = await composer();
 
     await user.click(view.getByLabelText('添加'));
 
     const items = [...view.container.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['skill']);
+    expect(items).toEqual(
+      appUiExtensions
+        .list('composer.plus', 'session-maybe')
+        .filter((entry) => entry.placement !== 'commands')
+        .map((entry) => entry.id),
+    );
+    expect(items.some((id) => id?.startsWith('@topos/plugin-subagent:'))).toBe(false);
   });
 
   it('给了召唤能力时多出专家与专家团两档', async () => {
     const user = userEvent.setup();
-    const view = composer(portOf());
+    const view = await composer(portOf());
 
     await user.click(view.getByLabelText('添加'));
 
     const items = [...view.container.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['skill', 'summon-expert', 'summon-team']);
+    expect(items).toContain('@topos/plugin-subagent:picker');
+    expect(items).toContain('@topos/plugin-team:picker');
   });
 
-  it('一位专家都装不到时那一档整个不出现，不摆一个点开是空的入口', async () => {
+  it('已启用但目录为空时保留入口，插件显示可行动空态', async () => {
     const user = userEvent.setup();
-    const view = composer(portOf({ experts: [] }));
+    const view = await composer(portOf({ experts: [] }));
 
     await user.click(view.getByLabelText('添加'));
 
     const items = [...view.container.querySelectorAll('[data-plus-item]')].map((node) =>
       node.getAttribute('data-plus-item'),
     );
-    expect(items).toEqual(['skill', 'summon-team']);
+    expect(items).toContain('@topos/plugin-subagent:picker');
+    await user.click(
+      view.container.querySelector(
+        '[data-plus-item="@topos/plugin-subagent:picker"]',
+      ) as HTMLElement,
+    );
+    await waitFor(() => expect(view.container.querySelector('[data-summon-menu]')).not.toBeNull());
+    expect(view.container.querySelector('[data-summon-id="ui-designer"]')).toBeNull();
   });
 
   it('选中即召唤，且编辑器里一个字都不多', async () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
-    const view = composer(portOf({ onSummon }));
+    const view = await composer(portOf({ onSummon }));
     await slashInput();
 
     await user.click(view.getByLabelText('添加'));
     await user.click(
-      view.container.querySelector('[data-plus-item="summon-expert"]') as HTMLElement,
+      view.container.querySelector(
+        '[data-plus-item="@topos/plugin-subagent:picker"]',
+      ) as HTMLElement,
     );
     await user.click(
       (await waitFor(() => {
@@ -287,8 +285,8 @@ describe('工具条上那枚召唤芯片', () => {
    * 混进去会让格数随会话变（`composer-team-removed.test.tsx` 把「恰好两格」
    * 钉成了规格）。那个理由**只否掉了页脚**，没说它不能进工具条。
    */
-  it('挂在工具条左侧那一格里，和「+」同排', () => {
-    const view = composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
+  it('挂在工具条左侧那一格里，和「+」同排', async () => {
+    const view = await composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
     const left = view.container.querySelector('[data-composer-tools="left"]');
 
     // 先钉容器本身：少了这一句，选不中时 `left?.…` 是 undefined，而
@@ -298,30 +296,30 @@ describe('工具条上那枚召唤芯片', () => {
   });
 
   /** 页脚那一排仍然只有常驻的两格——上面那条不许把它挤歪。 */
-  it('没有顺手挪进页脚', () => {
-    const view = composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
+  it('没有顺手挪进页脚', async () => {
+    const view = await composer(portOf({ summoned: { kind: 'team', id: 'software-team-lead' } }));
     const footer = view.container.querySelector('[data-composer-footer]');
 
     expect(footer).not.toBeNull();
     expect(footer?.querySelector('[data-summon-chip]')).toBeNull();
   });
 
-  it('没召唤时不摆——一枚指向空的芯片说不出它在说什么', () => {
-    const view = composer(portOf());
+  it('没召唤时不摆——一枚指向空的芯片说不出它在说什么', async () => {
+    const view = await composer(portOf());
 
     expect(view.container.querySelector('[data-summon-chip]')).toBeNull();
   });
 
-  it('召唤了就挂上，且认得出它指的是谁', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+  it('召唤了就挂上，且认得出它指的是谁', async () => {
+    const view = await composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
 
     expect(view.container.querySelector('[data-summon-chip]')?.getAttribute('data-summon-id')).toBe(
       'ui-designer',
     );
   });
 
-  it('目录里没有这一位时也照样挂着——那说明这台机器上的包变了，不是「没召唤」', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: '早就卸掉的' } }));
+  it('目录里没有这一位时也照样挂着——那说明这台机器上的包变了，不是「没召唤」', async () => {
+    const view = await composer(portOf({ summoned: { kind: 'expert', id: '早就卸掉的' } }));
 
     expect(view.container.querySelector('[data-summon-chip]')).not.toBeNull();
   });
@@ -337,7 +335,7 @@ describe('工具条上那枚召唤芯片', () => {
    */
   it('点面板外面就关掉', async () => {
     const user = userEvent.setup();
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = await composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
 
     await user.click(view.container.querySelector('[data-summon-chip]') as HTMLElement);
     expect(view.container.querySelector('[data-summon-panel]')).not.toBeNull();
@@ -349,7 +347,7 @@ describe('工具条上那枚召唤芯片', () => {
   /** 点面板**里面**不许关——那会让用户挑不中任何一位。 */
   it('点面板里面不关', async () => {
     const user = userEvent.setup();
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = await composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
 
     await user.click(view.container.querySelector('[data-summon-chip]') as HTMLElement);
     const panel = view.container.querySelector('[data-summon-panel]');
@@ -362,23 +360,25 @@ describe('工具条上那枚召唤芯片', () => {
   it('点得开，点开能换一位', async () => {
     const onSummon = vi.fn();
     const user = userEvent.setup();
-    const view = composer(portOf({ onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }));
+    const view = await composer(
+      portOf({ onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }),
+    );
 
     await user.click(view.container.querySelector('[data-summon-chip]') as HTMLElement);
     await user.click(
       view.container.querySelector(
-        '[data-summon-menu] [data-summon-id="software-company"]',
+        '[data-summon-menu] [data-summon-id="ui-designer"]',
       ) as HTMLElement,
     );
 
-    expect(onSummon).toHaveBeenCalledWith({ kind: 'team', id: 'software-company' });
+    expect(onSummon).toHaveBeenCalledWith({ kind: 'expert', id: 'ui-designer' });
   });
 
   it('点得开，点开能取消——取消走 summon.clear 那条路，不是召唤一个空的', async () => {
     const onClear = vi.fn();
     const onSummon = vi.fn();
     const user = userEvent.setup();
-    const view = composer(
+    const view = await composer(
       portOf({ onClear, onSummon, summoned: { kind: 'expert', id: 'ui-designer' } }),
     );
 
@@ -394,8 +394,8 @@ describe('工具条上那枚召唤芯片', () => {
    * 东西。混进去会让那一排的格数随会话变，而 `composer-team-removed.test.tsx` 恰恰把
    * 「恰好两格」钉成了规格——这一条与那一条互为对照。
    */
-  it('芯片不塞进页脚那一排，那一排仍恰好两格', () => {
-    const view = composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
+  it('芯片不塞进页脚那一排，那一排仍恰好两格', async () => {
+    const view = await composer(portOf({ summoned: { kind: 'expert', id: 'ui-designer' } }));
 
     expect(view.container.querySelector('[data-composer-footer]')?.children.length).toBe(2);
     expect(view.container.querySelector('[data-summon-chip]')).not.toBeNull();

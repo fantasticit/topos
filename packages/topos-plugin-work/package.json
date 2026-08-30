@@ -14,7 +14,11 @@
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js"
+    }
   },
   "files": [
     "dist",
@@ -23,21 +27,23 @@
   "engines": {
     "node": ">=22"
   },
-  "sideEffects": [
-    "./dist/register.js",
-    "./dist/index.js"
-  ],
+  "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-ui-assets.mjs && node ../../tools/build-plugin-ui.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0",
     "format": "prettier --write src test"
   },
   "dependencies": {
-    "@topos/core": "workspace:*"
+    "@topos/core": "workspace:*",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "antd": "^6.6.0",
+    "lucide-react": "^0.511.0",
+    "@topos/ui-extension": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
@@ -47,6 +53,66 @@
     "eslint": "^8.57.1",
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
+    "vitest": "^2.1.2",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^26.0.0"
+  },
+  "toposKernel": {
+    "entry": "dist/plugin-entry.js",
+    "registers": {
+      "tools": [
+        "work_create",
+        "work_update",
+        "work_query",
+        "work_waive"
+      ],
+      "events": [
+        "work.injected"
+      ],
+      "interceptors": [
+        {
+          "id": "work-injection",
+          "order": 130,
+          "phase": "preparation"
+        }
+      ],
+      "experts": [],
+      "ui": [
+        "dist/ui/bundle.js"
+      ],
+      "prompts": [
+        {
+          "id": "topos_plugin_work.main",
+          "order": 50,
+          "when": "work"
+        },
+        {
+          "id": "topos_plugin_work.approval",
+          "order": 51,
+          "when": "approval"
+        }
+      ],
+      "commands": [],
+      "capabilities": [
+        "work"
+      ],
+      "runtime": [
+        "work.runtime"
+      ],
+      "services": [
+        "@topos/plugin-work.store",
+        "@topos/plugin-work.jobs",
+        "@topos/plugin-work.executors"
+      ],
+      "control": [
+        "tree"
+      ]
+    }
   }
 }

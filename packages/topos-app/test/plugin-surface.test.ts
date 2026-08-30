@@ -8,12 +8,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  disposePluginSurface,
   loadPluginSurfaces,
   pluginAssetUrl,
   PLUGIN_ASSET_SCHEME,
   PLUGIN_SURFACE_ISOLATION,
   PLUGIN_UI_ENTRY,
 } from '@/plugin-surface.js';
+import { appUiExtensions } from '@/ui-extensions.js';
 
 function entry(
   id: string,
@@ -33,6 +35,7 @@ const LINUX_UA =
 
 const SCHEME_ORIGIN = `${PLUGIN_ASSET_SCHEME}://localhost`;
 const WEBVIEW2_ORIGIN = `http://${PLUGIN_ASSET_SCHEME}.localhost`;
+const UI_MODULE = { activateUi: () => undefined };
 
 /**
  * 换掉这一页的 UA。
@@ -109,6 +112,39 @@ describe('资源 URL', () => {
 });
 
 describe('把已授信插件的前端资源拉进页面', () => {
+  it('模块必须显式导出 activateUi，注册内容随插件 dispose 一起撤销', async () => {
+    const outcomes = await loadPluginSurfaces({
+      plugins: [entry('demo', 'trusted', true)],
+      probe: async () => 200,
+      importModule: async () => ({
+        activateUi: (registrar: Parameters<Parameters<typeof appUiExtensions.activate>[1]>[0]) => {
+          registrar.register('nav.item', {
+            id: 'demo:main',
+            label: 'Demo',
+            route: 'plugin:demo:main',
+            mount: () => undefined,
+          });
+        },
+      }),
+    });
+
+    expect(outcomes[0]?.loaded).toBe(true);
+    expect(appUiExtensions.list('nav.item').some((one) => one.owner === 'demo')).toBe(true);
+    disposePluginSurface('demo');
+    expect(appUiExtensions.list('nav.item').some((one) => one.owner === 'demo')).toBe(false);
+  });
+
+  it('只有顶层副作用、没有 activateUi 的模块不算加载成功', async () => {
+    const outcomes = await loadPluginSurfaces({
+      plugins: [entry('implicit', 'trusted', true)],
+      probe: async () => 200,
+      importModule: async () => ({}),
+    });
+
+    expect(outcomes[0]).toMatchObject({ pluginId: 'implicit', loaded: false, absent: false });
+    expect(outcomes[0]?.reason).toContain('activateUi');
+  });
+
   it('批过且装上了的才去拉，且拉的是约定的那个入口', async () => {
     const asked: string[] = [];
     await loadPluginSurfaces({
@@ -116,6 +152,7 @@ describe('把已授信插件的前端资源拉进页面', () => {
       probe: async () => 200,
       importModule: async (url) => {
         asked.push(url);
+        return UI_MODULE;
       },
     });
     expect(asked).toEqual([pluginAssetUrl('yes', PLUGIN_UI_ENTRY)]);
@@ -133,6 +170,7 @@ describe('把已授信插件的前端资源拉进页面', () => {
       },
       importModule: async (url) => {
         imported.push(url);
+        return UI_MODULE;
       },
     });
     expect(probed).toEqual([`${WEBVIEW2_ORIGIN}/plugin-asset/demo/ui%2Findex.js`]);
@@ -166,6 +204,7 @@ describe('把已授信插件的前端资源拉进页面', () => {
         if (url.includes('bad')) {
           throw new Error('顶层就炸了');
         }
+        return UI_MODULE;
       },
     });
     expect(outcomes.map((one) => [one.pluginId, one.loaded])).toEqual([
@@ -184,6 +223,7 @@ describe('把已授信插件的前端资源拉进页面', () => {
         if (url.includes('b')) {
           throw new Error('没有这个资源');
         }
+        return UI_MODULE;
       },
       onOutcome: (outcome) => {
         seen.push(`${outcome.pluginId}:${String(outcome.loaded)}`);
@@ -237,6 +277,7 @@ describe('把已授信插件的前端资源拉进页面', () => {
         order.push(`start:${name}`);
         await Promise.resolve();
         order.push(`end:${name}`);
+        return UI_MODULE;
       },
     });
     expect(order).toEqual(['start:first', 'end:first', 'start:second', 'end:second']);
@@ -261,22 +302,23 @@ describe('这条路上没有隔离——把它钉成事实，不是钉成愿望'
       importModule: async () => {
         reached.push(typeof document);
         reached.push(typeof globalThis.fetch);
+        return UI_MODULE;
       },
     });
     expect(reached).toEqual(['object', 'function']);
   });
 
-  it('加载器不往插件手里递 bridge——这一刀不定义插件侧的 UI API', async () => {
+  it('动态 import 只接收 URL，界面注册表经 activateUi 显式传入', async () => {
     const args: unknown[][] = [];
     await loadPluginSurfaces({
       plugins: [entry('demo', 'trusted', true)],
       probe: async () => 200,
       importModule: vi.fn(async (...rest: unknown[]) => {
         args.push(rest);
+        return UI_MODULE;
       }),
     });
-    // **只递了一个 URL。** 多递任何东西（bridge、注册表、座位表）都等于当场定义了
-    // 一个插件侧 API，而座位目录与组件注册是下一波的事。
+    // 动态 import 只递 URL；注册能力由模块显式导出的 activateUi 接收。
     expect(args).toEqual([[pluginAssetUrl('demo', PLUGIN_UI_ENTRY)]]);
   });
 });

@@ -16,7 +16,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { expertIdentityOf } from '@/agent-identity.js';
+import { expertIdentityOf } from '@topos/plugin-subagent/ui';
 import { TranscriptPane } from '@/AppTranscript.js';
 import { processState } from '@/process-names.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';

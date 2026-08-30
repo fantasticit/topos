@@ -1,5 +1,5 @@
 ---
-id: skills
+id: topos_plugin_skill.main
 order: 56
 when: skills
 ---

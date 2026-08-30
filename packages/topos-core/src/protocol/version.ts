@@ -313,8 +313,10 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    旧载荷时仍可读取原始产物，因此只抬次版本。`UserMessageEvent` 同时增补可选的
  *    `collaborationMessageId`，用于把安全边界处落下的用户干预与持久协作消息关联起来；
  *    旧端忽略该字段仍可按普通用户消息重放。
+ *  - **23**：`subagent.started` 增补可选 `sourceCallId`，把启动事实关联到确切的工具调用。
+ *    老端忽略即可；历史缺字段时新端保留工具行，不凭同类事件推测关联。
  */
-export const PROTOCOL_MINOR_VERSION = 22;
+export const PROTOCOL_MINOR_VERSION = 23;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { modelVisibleProjectorOf } from '@topos/core/extension';
+import { bootKernelPlugins, createKernelPluginRegistry } from '@topos/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { runCli } from '@/cli.js';
@@ -152,13 +153,47 @@ function toolNames(model: FakeModel): readonly string[] {
   return (model.requests[0]?.tools ?? []).map((one) => one.name);
 }
 
+it('磁盘出现同owner的已授信发行包时保留静态插件，真实运行仍取得其工具', async () => {
+  const temp = home();
+  const root = plantPlugin(temp.home, 'duplicate-official', 'duplicate_tool');
+  writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      name: '@topos/plugin-automation',
+      version: '1.0.0',
+      toposKernel: { entry: 'index.mjs', registers: { capabilities: ['automation'] } },
+    }),
+  );
+  writeFileSync(
+    path.join(root, 'index.mjs'),
+    "export function activate(registry) { registry.addCapability({ id: 'automation', requires: [] }); }",
+  );
+  const trustProcess = openProcess({ home: temp.home, env: temp.env() });
+  const registry = createKernelPluginRegistry();
+  try {
+    await bootKernelPlugins({
+      layout: trustProcess.layout,
+      registry,
+      registryFor: (owner) => registry.forPlugin(owner),
+      confirm: async () => true,
+    });
+  } finally {
+    registry.dispose();
+    trustProcess.dispose();
+  }
+  const confirm = vi.fn(async () => true);
+  const model = await runOnce(temp, confirm, 'duplicate-owner-session');
+  expect(toolNames(model)).toContain('automation_create');
+  expect(toolNames(model)).toContain('automation_list');
+  expect(confirm).not.toHaveBeenCalled();
+});
+
 describe('命令行组合根：内核插件装到模型面前', () => {
   it('用户当场点头之后，插件贡献的工具出现在模型这一次的工具表里', async () => {
     const temp = home();
     plantPlugin(temp.home, 'acme', 'acme_search');
 
     const model = await runOnce(temp, async () => true, 'sess-plugin-yes');
-
     expect(toolNames(model)).toContain('acme_search');
   });
 
@@ -384,8 +419,10 @@ describe('没有终端就没有人可问', () => {
         onNotice: (line) => said.push(line),
       });
 
-      // 工具与专家**两样都得空**：只查一样的话，另一条路可以绕开这道闸而没人发现。
+      // 随发行版提供的官方插件不走外部授信闸；按运行求值的贡献仍须留在注册面。
       expect(contributed.tools).toEqual([]);
+      expect(contributed.runtimeContexts.length).toBeGreaterThan(0);
+      // 这个外部包只贡献工具；专家面仍为空，证明它没有绕过授信。
       expect(contributed.experts).toEqual([]);
       expect(said).toEqual([expect.stringContaining('PLUGIN_UNTRUSTED')]);
     } finally {

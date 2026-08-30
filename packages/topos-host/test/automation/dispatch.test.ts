@@ -13,10 +13,10 @@ import {
   automationRefOfSessionId,
   automationSessionIdOf,
   createAutomationDispatch,
-} from '@/automation/dispatch.js';
+} from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
-import { isHostError } from '@/errors.js';
-import { readSessionSummon } from '@/session-team.js';
+import { createAgentHostAdapter } from '@/plugin-adapter.js';
+import { hostAssetSelection } from '@/plugin-asset-selection.js';
 
 import { openWorkspace, provisionModel, withHost } from '../support.js';
 
@@ -56,7 +56,7 @@ describe('交付', () => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
 
-        await createAutomationDispatch(host)(taskOf(), WINDOW);
+        await createAutomationDispatch(createAgentHostAdapter(host) as never)(taskOf(), WINDOW);
 
         expect(submitted).toHaveLength(1);
         expect(submitted[0]?.sessionId).toBe(automationSessionIdOf('daily', T0));
@@ -81,7 +81,10 @@ describe('交付', () => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
 
-        await createAutomationDispatch(host)(taskOf({ approvedMode: 'workspace-write' }), WINDOW);
+        await createAutomationDispatch(createAgentHostAdapter(host) as never)(
+          taskOf({ approvedMode: 'workspace-write' }),
+          WINDOW,
+        );
 
         expect(modes).toEqual(['workspace-write']);
       },
@@ -107,15 +110,15 @@ describe('交付', () => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
 
-        await createAutomationDispatch(host)(
+        await createAutomationDispatch(createAgentHostAdapter(host) as never)(
           taskOf({ summon: { kind: 'expert', id: 'ui-designer' } }),
           WINDOW,
         );
 
         const workspace = await host.workspaceOf('w1');
         expect(
-          await readSessionSummon(workspace, automationSessionIdOf('daily', T0), host.env),
-        ).toEqual({ kind: 'expert', id: 'ui-designer' });
+          await hostAssetSelection(host, workspace, automationSessionIdOf('daily', T0)),
+        ).toEqual({ kind: 'expert', id: 'ui-designer', provider: '@topos/plugin-subagent' });
       },
       { driver: async () => undefined },
     );
@@ -127,11 +130,11 @@ describe('交付', () => {
         await openWorkspace(host, 'w1');
         await provisionModel(host);
 
-        await createAutomationDispatch(host)(taskOf(), WINDOW);
+        await createAutomationDispatch(createAgentHostAdapter(host) as never)(taskOf(), WINDOW);
 
         const workspace = await host.workspaceOf('w1');
         expect(
-          await readSessionSummon(workspace, automationSessionIdOf('daily', T0), host.env),
+          await hostAssetSelection(host, workspace, automationSessionIdOf('daily', T0)),
         ).toBeUndefined();
       },
       { driver: async () => undefined },
@@ -153,7 +156,7 @@ describe('交付', () => {
         await provisionModel(host);
 
         await expect(
-          createAutomationDispatch(host)(
+          createAutomationDispatch(createAgentHostAdapter(host) as never)(
             taskOf({ summon: { kind: 'expert', id: '查无此人' } }),
             WINDOW,
           ),
@@ -181,7 +184,7 @@ describe('交付', () => {
     await withHost(async (host) => {
       await openWorkspace(host, 'w1');
       // **刻意不配模型档案**：`host.submit` 第一件事就是解析它，解析不到当场抛。
-      const dispatch = createAutomationDispatch(host, {
+      const dispatch = createAutomationDispatch(createAgentHostAdapter(host) as never, {
         expect: (sessionId) => expected.push(sessionId),
         forget: (sessionId) => forgotten.push(sessionId),
       });
@@ -201,7 +204,10 @@ describe('交付', () => {
         await provisionModel(host);
 
         await expect(
-          createAutomationDispatch(host)(taskOf({ workspaceId: undefined }), WINDOW),
+          createAutomationDispatch(createAgentHostAdapter(host) as never)(
+            taskOf({ workspaceId: undefined }),
+            WINDOW,
+          ),
         ).rejects.toThrow(/未指定工作区/);
         // 一次都不许提交出去。
         expect(started).toBe(0);
@@ -245,11 +251,14 @@ describe('交付', () => {
         const forged = taskOf({
           approvedMode: 'danger-full-access' as AutomationTask['approvedMode'],
         });
-        const thrown: unknown = await createAutomationDispatch(host)(forged, WINDOW).catch(
-          (error: unknown) => error,
-        );
+        const thrown: unknown = await createAutomationDispatch(
+          createAgentHostAdapter(host) as never,
+        )(forged, WINDOW).catch((error: unknown) => error);
 
-        expect(isHostError(thrown)).toBe(true);
+        expect(thrown).toMatchObject({
+          code: 'AUTOMATION_TASK_BAD_PREAPPROVAL',
+          rpcCode: -32602,
+        });
         const said = (thrown as Error).message;
         expect(said).toContain(coreSaid);
         expect(said.endsWith(PREAPPROVAL_REMEDY)).toBe(true);

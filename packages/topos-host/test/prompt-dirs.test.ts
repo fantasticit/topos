@@ -19,6 +19,8 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { BUILTIN_PLUGIN_MODULES } from '@topos/builtin-plugins';
+import { createKernelPluginRegistry } from '@topos/core';
 import { BUILTIN_PROMPTS_DIR } from '@topos/core';
 
 import { HOST_PROMPT_DIRS } from '@/prompts.js';
@@ -46,7 +48,18 @@ async function flagsUsedIn(dir: string): Promise<readonly string[]> {
 
 describe('宿主装上的提示词目录覆盖它声明的每一个标志', () => {
   it('那几块能力的节都在装配面里——少一节不会报错，只会让模型没被告知', async () => {
-    const dirs = [BUILTIN_PROMPTS_DIR, ...HOST_PROMPT_DIRS.map((one) => one.dir)];
+    const registry = createKernelPluginRegistry();
+    for (const definition of BUILTIN_PLUGIN_MODULES) {
+      await definition.activate(
+        registry.forPlugin(definition.manifest.id, undefined, { provenance: 'builtin' }),
+      );
+    }
+    const dirs = [
+      BUILTIN_PROMPTS_DIR,
+      ...HOST_PROMPT_DIRS.map((one) => one.dir),
+      ...registry.promptDirectories.map((one) => one.directory.dir),
+    ];
+    registry.dispose();
     const flags = new Set((await Promise.all(dirs.map(flagsUsedIn))).flat());
 
     /*
@@ -94,8 +107,16 @@ describe('宿主装上的提示词目录覆盖它声明的每一个标志', () =
    * [50, 89] 松成 [0, 99]——插件的节于是插得到安全约束节**之前**，而
    * `40-safety.md` 里写着提示词注入的防线。没有任何一处会报错。
    */
-  it('宿主自己那一份之外，每一项都带着 plugin 来源', () => {
-    const foreign = HOST_PROMPT_DIRS.filter((one) => !one.dir.includes('topos-host'));
+  it('宿主自己那一份之外，每一项都带着 plugin 来源', async () => {
+    const registry = createKernelPluginRegistry();
+    for (const definition of BUILTIN_PLUGIN_MODULES) {
+      await definition.activate(
+        registry.forPlugin(definition.manifest.id, undefined, { provenance: 'builtin' }),
+      );
+    }
+    const all = [...HOST_PROMPT_DIRS, ...registry.promptDirectories.map((one) => one.directory)];
+    registry.dispose();
+    const foreign = all.filter((one) => !one.dir.includes('topos-host'));
 
     // 防空头支票：确实有几个插件目录，否则下面那条恒真。
     expect(foreign.length).toBeGreaterThanOrEqual(8);

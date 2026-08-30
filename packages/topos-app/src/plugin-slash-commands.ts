@@ -47,6 +47,7 @@ export interface RejectedSlashCommand {
 
 export interface PluginCommandListing {
   readonly commands: readonly SlashCommand[];
+  readonly reservedNames?: readonly string[];
   readonly rejected: readonly RejectedSlashCommand[];
 }
 
@@ -71,8 +72,15 @@ export function pluginCommandListingOf(value: unknown): PluginCommandListing {
   if (typeof value !== 'object' || value === null) {
     return NO_PLUGIN_COMMANDS;
   }
-  const body = value as { commands?: unknown; rejected?: unknown };
+  const body = value as { commands?: unknown; rejected?: unknown; reservedNames?: unknown };
   return {
+    ...(Array.isArray(body.reservedNames)
+      ? {
+          reservedNames: body.reservedNames.filter(
+            (item): item is string => typeof item === 'string',
+          ),
+        }
+      : {}),
     commands: (Array.isArray(body.commands) ? body.commands : []).flatMap(commandOf),
     rejected: (Array.isArray(body.rejected) ? body.rejected : []).flatMap(rejectionOf),
   };

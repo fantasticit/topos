@@ -12,23 +12,13 @@ import {
   type RequestOutcomeEntry,
   type RequestOutcomeStatus,
 } from './pending-request.js';
-import {
-  applyFrameWith,
-  emptyTranscript,
-  frameRunIdOf,
-  seenKeyOf,
-  type TranscriptState,
-} from './transcript-model.js';
-import { emptyWorkTrees, foldWorkFrame, type WorkTrees } from './work-tree.js';
+import { applyFrameWith, emptyTranscript, type TranscriptState } from './transcript-model.js';
 import { appendRun, emptyLedger, type RunLedger } from './run-ledger.js';
-import { publishedLibraryRowOf, withPublishedArtifact } from './library-live.js';
 import { decodeServerFrame, parseServerFrame, type ServerFrame } from '@topos/core/protocol';
 
 // 取数据形状，不取组件——理由见 `team-board-data.ts`：这条边把整条组件链拖进了状态层。
-import { emptyBoard, type TeamBoardData } from './team-board-data.js';
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
 import { NO_PLUGIN_COMMANDS, type PluginCommandListing } from './plugin-slash-commands.js';
-import { emptyAutomation, type AutomationSnapshot } from './automation-view.js';
 
 export type SessionPhase = UiSession['phase'];
 
@@ -97,7 +87,8 @@ export type AgentEnvelope =
    * 它今天只有一个来源——模型调了 `theme_apply` 并且用户点了头。收不到它的后果
    * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
    */
-  | { readonly type: 'desktop'; readonly change: 'appearance' };
+  | { readonly type: 'desktop'; readonly change: 'appearance' }
+  | { readonly type: 'configuration'; readonly namespace: string };
 
 export interface ListedWorkspace {
   readonly id: string;
@@ -124,38 +115,6 @@ export interface ListedModel {
   readonly contextWindow?: number | undefined;
   readonly rpmLimit?: number | undefined;
   readonly usageScope?: string | undefined;
-}
-
-export interface LibraryRow {
-  readonly id: string;
-  /**
-   * 这件产物来自哪个工作空间。**只有跨空间那一档才有**——单空间那一档里所有行都
-   * 来自同一个地方，带上它是噪声。
-   */
-  readonly workspaceId?: string | undefined;
-  readonly name: string;
-  readonly kind: string;
-  readonly status: string;
-  readonly bytes: number;
-  readonly createdAt: number;
-  readonly mediaType: string;
-  readonly sessionId: string;
-  /** 产生这件产物的运行。历史回放据此把文件放回对应的助手轮次。 */
-  readonly runId?: string | undefined;
-  /**
-   * 内容摘要。**用来折叠同一份字节的重复行**（`library-dedupe.ts`）——那两条的
-   * 名字恰恰不同，按名字什么都抓不到。老宿主不回传它，因此是可缺省的。
-   */
-  readonly digest?: string | undefined;
-  /**
-   * 交付目录里那个文件还在不在。**三态，`undefined` 是其中一态**：老宿主不回这个
-   * 字段，捞回来的残骸也说不出落点——那时什么都别说，别把"答不上来"显示成"没了"。
-   *
-   * 它与 `status` 是两件不同的事，别合并：`status` 说的是**资料库里那份内容**还在不在
-   * （墓碑 = 已清理），这一位说的是**用户手上那个文件**还在不在。删掉 `out/` 只动后者，
-   * 而那正是实测报的 bug——页面此前对此一个字都不说。
-   */
-  readonly delivered?: boolean | undefined;
 }
 
 /**
@@ -196,6 +155,8 @@ export interface ListedAsset {
 export interface CapabilityRow {
   readonly id: string;
   readonly packageName: string;
+  readonly label?: string | undefined;
+  readonly description?: string | undefined;
   /** 级联之后的结论：下一轮到底装不装。 */
   readonly enabled: boolean;
   /** 它自己那一档。与 `enabled` 不同时说明是被地基带着关的。 */
@@ -267,18 +228,6 @@ export interface LiveState {
   readonly queues: QueueSnapshots;
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
   /**
-   * 每条会话那棵**工作项树的完整投影**（`work-tree.ts`）。与 `transcripts` 并列、
-   * 同一个键空间，但答的不是同一个问题。
-   *
-   * **它与 `TranscriptState.rows` 不许互相顶替**：`rows` 是"这条会话见过的那部分"
-   * （`transcript-work.ts` 的 `resetRows` 明写没见过的项不建行，那条纪律继续有效），
-   * 这一份是"树上此刻有什么"。拿 `rows` 去算「n/m 完成」会分母缺项、画依赖图会出悬空
-   * 边——而长运行与跨会话正是活动面板存在的全部理由（`design.md` D5）。
-   *
-   * **纯派生、只读**：它是帧的折叠，没有任何一处写回。
-   */
-  readonly workTrees: WorkTrees;
-  /**
    * 这个客户端**见过哪几次运行、各自怎么收的场**（`run-ledger.ts`）。
    *
    * 与转录分开：转录记的是"屏幕上该出现什么"，台账记的是"哪一次运行、什么标识"。
@@ -289,13 +238,8 @@ export interface LiveState {
   readonly workspaces: readonly ListedWorkspace[];
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
-  readonly library: readonly LibraryRow[];
-  readonly skills: readonly ListedAsset[];
-  readonly experts: readonly ListedAsset[];
   /** 这个工作区里登记的团队名。 */
-  readonly teams: readonly string[];
   /** 当前会话所属团队的黑板。**只追加**：它是"谁得出了什么结论"的账。 */
-  readonly board: TeamBoardData;
   /*
    * **这里从前有 `visionId` 与 `imageGenId` 两格。** 它们是「哪一块能力用哪个模型」
    * 这条指派在主模型配置上的两个具名字段，现在住在能力块自己那一行里
@@ -307,7 +251,6 @@ export interface LiveState {
    * 仍是名字数组：它走 `listNamedDirs` 而不是 `workflows.list()`，那个来源会
    * 整份校验并**过滤掉坏模板**，正好和"看得见才改得动"相反。
    */
-  readonly workflows: readonly string[];
   /** 各个能力块这一轮的处境。见 `CapabilityRow`。 */
   readonly capabilities: readonly CapabilityRow[];
   /**
@@ -327,17 +270,6 @@ export interface LiveState {
    * 说得出为什么。
    */
   readonly pluginCommands: PluginCommandListing;
-  /**
-   * 「定时任务」那一屏读到的一整份：任务、运行记录、以及**后台服务在不在**。
-   *
-   * **住在这里而不是组件里**：挂在组件上的话，用户切走再切回来就得重新问一次宿主，
-   * 而 `automation.list` 在任务文档被手工改坏时会抛错——那次重问会把一条与他此刻做的
-   * 事毫无关系的失败摆回他面前。
-   *
-   * `service` 缺省是「说不上来」而不是「在跑」（`emptyAutomation`）：把不知道缺省成
-   * 在跑，界面就会在还没问过宿主时画出一屏"任务会按时执行"。
-   */
-  readonly automation: AutomationSnapshot;
   /**
    * host 当前**真正打开**的那个工作区。
    *
@@ -388,16 +320,9 @@ export type LiveAction =
       readonly workspaces?: readonly ListedWorkspace[];
       readonly models?: readonly ListedModel[];
       readonly currentModelId?: string | null;
-      readonly library?: readonly LibraryRow[];
-      readonly skills?: readonly ListedAsset[];
-      readonly experts?: readonly ListedAsset[];
-      readonly teams?: readonly string[];
-      readonly board?: TeamBoardData;
-      readonly workflows?: readonly string[];
       readonly capabilities?: readonly CapabilityRow[];
       readonly kernelPlugins?: KernelPluginListing;
       readonly pluginCommands?: PluginCommandListing;
-      readonly automation?: AutomationSnapshot;
     }
   | { readonly type: 'envelope'; readonly envelope: AgentEnvelope }
   | { readonly type: 'put-session'; readonly session: UiSession }
@@ -434,6 +359,9 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
     return undefined;
   }
   const body = raw as Record<string, unknown>;
+  if (body.type === 'configuration' && typeof body.namespace === 'string') {
+    return { type: 'configuration', namespace: body.namespace };
+  }
   if (
     body.type === 'status' &&
     typeof body.sessionId === 'string' &&
@@ -526,20 +454,12 @@ export function emptyLive(): LiveState {
     sessions: [],
     queues: {},
     transcripts: {},
-    workTrees: emptyWorkTrees(),
     runs: emptyLedger(),
     workspaces: [],
     models: [],
     currentModelId: null,
-    library: [],
-    skills: [],
-    experts: [],
-    teams: [],
-    board: emptyBoard(),
-    workflows: [],
     kernelPlugins: { plugins: [], rejected: [] },
     pluginCommands: NO_PLUGIN_COMMANDS,
-    automation: emptyAutomation(),
     capabilities: [],
     openedWorkspaceId: null,
     userName: '',
@@ -761,7 +681,7 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
    * 配置），这里只需要不把它当帧去解——不挡的话它会一路走到 `serverFrameOf`，
    * 而那正是"一次协议增补让整页白屏"的经典形状。
    */
-  if (envelope.type === 'desktop') {
+  if (envelope.type === 'desktop' || envelope.type === 'configuration') {
     return state;
   }
   const frame = serverFrameOf(envelope.frame);
@@ -777,14 +697,12 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
    * （`TranscriptState.seen` 存在的全部理由），另起一套判据的话，一次正常的重连就会把
    * 一棵好端端的树判成失步。判据因此就是转录那一份，一个字不另写。
    */
-  const fresh = !current.seen.has(seenKeyOf(frameRunIdOf(frame), frame.seq));
   /*
    * **回放这件事要一路带到投影里。** 历史会话的帧是宿主现投影出来的
    * （`history-replay.ts`），帧头的 `ts` 是此刻、收场那一帧的 `wallMs` 写死 0。
    * 不告诉投影层这一点，昨天那段对话下面会写着「0 毫秒」，而屏幕上毫无破绽。
    */
   const nextTranscript = applyFrameWith(current, frame, { replay: envelope.replay === true });
-  const published = publishedLibraryRowOf(frame, envelope.sessionId);
   /*
    * **回放的请求帧不进未决队列。**
    *
@@ -802,12 +720,6 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
   return {
     ...state,
     transcripts: { ...state.transcripts, [envelope.sessionId]: nextTranscript },
-    library: withPublishedArtifact(state.library, published),
-    /*
-     * **树在这里折**，与转录同一帧、同一处。分两处收帧的话两份记录迟早对不上，
-     * 而对不上的形态是面板说"三项在跑"、转录里一项都没有（或者反过来）。
-     */
-    workTrees: fresh ? foldWorkFrame(state.workTrees, envelope.sessionId, frame) : state.workTrees,
     /*
      * **台账在这里喂**，与转录同一帧。分两处收帧的话，两份记录迟早对不上，
      * 而对不上的形态是诊断页里有一次运行、转录里没有（或者反过来）。

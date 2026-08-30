@@ -5,20 +5,13 @@
  * 为清单编，它只交标识、时刻与来处。
  */
 
-/** 清单上的一条定时任务。 */
-export interface DiagnosticsTaskTargetView {
-  readonly taskId: string;
-  readonly name: string;
-  readonly enabled: boolean;
-  /**
-   * 留下过**几条运行记录**（不是"跑过几次"——一次触发在盘上留两条以上）。
-   *
-   * **宿主数不出来时缺席**，界面据此说"未能读取"而不是"尚无"：后者是一句肯定的
-   * 假话，而运行记录读不出来的那条任务恰恰最该被导出。
-   */
-  readonly runCount?: number | undefined;
-  /** 这份配置为什么读不出来。读得出来就是空串。 */
-  readonly unreadable: string;
+/** 清单上的一条插件资源。 */
+export interface DiagnosticsResourceTargetView {
+  readonly owner: string;
+  readonly resourceId: string;
+  readonly label: string;
+  readonly detail: string;
+  readonly sessionRefs: readonly { readonly sessionId: string; readonly workspaceId: string }[];
 }
 
 /** 清单上的一条对话。 */
@@ -29,12 +22,10 @@ export interface DiagnosticsSessionTargetView {
   readonly createdAt: number;
   /** 第一句话的头一截。读不到就是空串——**不编一个「未命名会话」**。 */
   readonly title: string;
-  /** 由这条定时任务触发出来的。手工开的是空串。 */
-  readonly automationTaskId: string;
 }
 
 export interface DiagnosticsTargetsView {
-  readonly tasks: readonly DiagnosticsTaskTargetView[];
+  readonly resources: readonly DiagnosticsResourceTargetView[];
   readonly sessions: readonly DiagnosticsSessionTargetView[];
   /**
    * 这一趟打不开的工作区。**非空即这张清单是不全的**，而界面必须说出来：
@@ -52,8 +43,7 @@ export interface DiagnosticsTargetsView {
  */
 export interface DiagnosticsExportView {
   readonly path: string;
-  readonly taskCount: number;
-  readonly runCount: number;
+  readonly resourceCount: number;
   readonly sessionCount: number;
   /** 这份包有多大（字节）。**要发出去之前，用户有权先知道它多大。** */
   readonly bytes: number;
@@ -61,7 +51,7 @@ export interface DiagnosticsExportView {
 
 /** 用户勾中了什么。**两个空数组即什么都没勾**，那时导出这个动作本身没有意义。 */
 export interface DiagnosticsSelectionView {
-  readonly taskIds: readonly string[];
+  readonly plugins: Readonly<Record<string, readonly string[]>>;
   readonly sessionIds: readonly string[];
 }
 

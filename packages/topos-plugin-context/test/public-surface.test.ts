@@ -38,6 +38,7 @@ describe('产线代码的 import 面', () => {
       '@topos/core',
       '@topos/core/extension',
       '@topos/core/tool-guard',
+      '@topos/ui-extension',
       'node:path',
       'node:url',
     ]);

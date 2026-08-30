@@ -47,6 +47,7 @@
  * 里的缺省值。这与 `preview.seam` 那条本仓唯一做对了的纪律同源：**缺省一个都不接，
  * 不接的结果是明确的降级而不是错误。**
  */
+export { APP_THEME_BUILTIN_PLUGIN } from './builtin-plugin.js';
 export {
   APP_THEME_CHOICES,
   APP_THEME_TOOL_NAMES,

@@ -133,7 +133,7 @@ async function newCommand(
     root,
   });
   try {
-    const scaffolded = await scaffoldWorkspace(workspace);
+    const scaffolded = await scaffoldWorkspace(workspace, { env: deps.env });
     deps.io.out(`已就绪：${workspace.workspaceId}（沙箱根 ${workspace.scope.root}）`);
     if (scaffolded.length > 0) {
       deps.io.out(`样例：${scaffolded.join('、')}`);

@@ -35,7 +35,39 @@ const declaration = {
   },
 };
 
+const emptyVerticalRegisters = {
+  capabilities: [],
+  control: [],
+  cli: [],
+  lifecycle: [],
+  diagnostics: [],
+  services: [],
+  runtime: [],
+  presentations: [],
+};
+
 describe('内核插件清单：声明的是"要注册什么"', () => {
+  it('拦截阶段显式保留，省略兼容旧清单，未知阶段拒绝', () => {
+    const registers = { interceptors: [{ id: 'prepare', order: 120, phase: 'preparation' }] };
+    expect(
+      parseKernelPluginManifest(pkg({ entry: 'index.js', registers })).registers.interceptors,
+    ).toEqual(registers.interceptors);
+    expect(() =>
+      parseKernelPluginManifest(
+        pkg({
+          entry: 'index.js',
+          registers: { interceptors: [{ id: 'prepare', order: 120, phase: 'privileged' }] },
+        }),
+      ),
+    ).toThrow(PluginError);
+  });
+  it('前端只有一个事务入口，多个入口必须在包内聚合', () => {
+    expect(() =>
+      parseKernelPluginManifest(
+        pkg({ entry: 'index.js', registers: { ui: ['ui/a.js', 'ui/b.js'] } }),
+      ),
+    ).toThrow(PluginError);
+  });
   it('包名即插件 id，声明里的三张注册表原样读出来', () => {
     const manifest = parseKernelPluginManifest(pkg(declaration));
 
@@ -51,6 +83,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
         ui: [],
         prompts: [],
         commands: [],
+        ...emptyVerticalRegisters,
       },
     });
   });
@@ -68,6 +101,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       ui: [],
       prompts: [],
       commands: [],
+      ...emptyVerticalRegisters,
     });
     expect(() => parseKernelPluginManifest(pkg({ entry: 'index.mjs', registers: {} }))).toThrow(
       PluginError,
@@ -117,6 +151,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       ui: [],
       prompts: [],
       commands: [],
+      ...emptyVerticalRegisters,
     });
   });
 
@@ -141,6 +176,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       ui: [],
       prompts: [{ id: 'acme.guide', order: 60, when: 'plugin.acme_thing' }],
       commands: [],
+      ...emptyVerticalRegisters,
     });
   });
 
@@ -157,6 +193,7 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
       ui: [],
       prompts: [],
       commands: ['acme_status'],
+      ...emptyVerticalRegisters,
     });
   });
 
@@ -212,9 +249,33 @@ describe('内核插件清单：声明的是"要注册什么"', () => {
 
     expect(caught).toBeInstanceOf(PluginError);
     const message = (caught as PluginError).message;
-    for (const key of ['tools', 'events', 'interceptors', 'experts', 'ui', 'prompts', 'commands']) {
+    for (const key of [
+      'tools',
+      'events',
+      'interceptors',
+      'experts',
+      'ui',
+      'prompts',
+      'commands',
+      'capabilities',
+      'control',
+      'cli',
+      'lifecycle',
+      'diagnostics',
+      'services',
+      'runtime',
+    ]) {
       expect(message).toContain(key);
     }
+  });
+
+  it('纵向贡献可以单独声明，且参与全空判定', () => {
+    const manifest = parseKernelPluginManifest(
+      pkg({ entry: 'index.mjs', registers: { control: ['list'], lifecycle: ['scheduler'] } }),
+    );
+
+    expect(manifest.registers.control).toEqual(['list']);
+    expect(manifest.registers.lifecycle).toEqual(['scheduler']);
   });
 });
 

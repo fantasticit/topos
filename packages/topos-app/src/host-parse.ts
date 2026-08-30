@@ -10,12 +10,7 @@
  */
 import type { UiSession } from './app-state.js';
 import { pendingRequestsOf } from './pending-request.js';
-import type { LibraryRow, ListedAsset, ListedModel, ListedWorkspace } from './live-state.js';
-/*
- * **取数据形状，不取组件。** 从 `TeamBoard.js` 取这两样，会把整条
- * `TeamBoard → ProcessCard → MarkdownBody → Shiki + Mermaid` 拖进「连宿主」这条路径。
- */
-import { emptyBoard, type TeamBoardData } from './team-board-data.js';
+import type { ListedAsset, ListedModel, ListedWorkspace } from './live-state.js';
 
 export function asWorkspaces(value: unknown): ListedWorkspace[] {
   return asRows(value).flatMap((row) => {
@@ -130,51 +125,6 @@ export function asModelDoc(value: unknown): { currentId: string | null; profiles
   };
 }
 
-export function asLibrary(value: unknown): LibraryRow[] {
-  return asRows(value).flatMap((row) => {
-    if (typeof row !== 'object' || row === null) {
-      return [];
-    }
-    const item = row as {
-      id?: unknown;
-      name?: unknown;
-      kind?: unknown;
-      status?: unknown;
-      bytes?: unknown;
-      createdAt?: unknown;
-      mediaType?: unknown;
-      sessionId?: unknown;
-      runId?: unknown;
-      workspaceId?: unknown;
-      digest?: unknown;
-      delivered?: unknown;
-    };
-    if (typeof item.id !== 'string') {
-      return [];
-    }
-    return [
-      {
-        id: item.id,
-        name: typeof item.name === 'string' ? item.name : item.id,
-        kind: typeof item.kind === 'string' ? item.kind : 'blob',
-        status: typeof item.status === 'string' ? item.status : 'available',
-        bytes: typeof item.bytes === 'number' ? item.bytes : 0,
-        createdAt: typeof item.createdAt === 'number' ? item.createdAt : 0,
-        mediaType: typeof item.mediaType === 'string' ? item.mediaType : 'application/octet-stream',
-        sessionId: typeof item.sessionId === 'string' ? item.sessionId : '',
-        ...(typeof item.runId === 'string' ? { runId: item.runId } : {}),
-        // 出处只有跨空间那一档才有；单空间那档里所有行同源，带上它是噪声。
-        ...(typeof item.workspaceId === 'string' ? { workspaceId: item.workspaceId } : {}),
-        // 摘要用来折叠历史残渣（同一份字节两条记录），老宿主没有这个字段。
-        ...(typeof item.digest === 'string' ? { digest: item.digest } : {}),
-        // 「交付目录里那个文件还在不在」。**不给缺省值**：老宿主不回它，而
-        // 补一个 false 会把每一行都说成"盘上没了"——那是凭空造一个事实。
-        ...(typeof item.delivered === 'boolean' ? { delivered: item.delivered } : {}),
-      },
-    ];
-  });
-}
-
 /**
  * 资产清单：`{ name, description? }`。
  *
@@ -274,38 +224,4 @@ export function asTeamDisplays(value: unknown): Map<string, ListedAsset> {
   }
   const rows = asAssets((value as { displays?: unknown }).displays);
   return new Map(rows.map((row) => [row.name, row]));
-}
-
-export function asBoard(value: unknown): TeamBoardData {
-  if (typeof value !== 'object' || value === null) {
-    return emptyBoard();
-  }
-  const body = value as { topics?: unknown; entries?: unknown };
-  return {
-    topics: asStrings(body.topics),
-    entries: asRows(body.entries).flatMap((row) => {
-      if (typeof row !== 'object' || row === null) {
-        return [];
-      }
-      const item = row as {
-        seq?: unknown;
-        by?: unknown;
-        topic?: unknown;
-        content?: unknown;
-        at?: unknown;
-      };
-      if (typeof item.seq !== 'number' || typeof item.topic !== 'string') {
-        return [];
-      }
-      return [
-        {
-          seq: item.seq,
-          by: typeof item.by === 'string' ? item.by : '',
-          topic: item.topic,
-          content: typeof item.content === 'string' ? item.content : '',
-          at: typeof item.at === 'number' ? item.at : 0,
-        },
-      ];
-    }),
-  };
 }

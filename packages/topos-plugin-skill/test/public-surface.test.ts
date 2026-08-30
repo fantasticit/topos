@@ -49,8 +49,10 @@ describe('产线代码的 import 面', () => {
     expect(external.sort()).toEqual([
       '@topos/core',
       '@topos/core/extension',
+      '@topos/core/observability',
       '@topos/core/protocol',
       '@topos/core/tool-guard',
+      '@topos/ui-extension',
       'node:child_process',
       'node:fs/promises',
       'node:os',

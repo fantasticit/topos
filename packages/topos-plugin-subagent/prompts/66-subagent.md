@@ -1,5 +1,5 @@
 ---
-id: subagent
+id: topos_plugin_subagent.main
 order: 66
 when: subagent
 ---

@@ -54,7 +54,7 @@ describe('卡片念的档位 = core 声明的档位', () => {
    * 只对标签表不够：标签表齐了而 `registersOf` 少解一档，那一档在卡片上恒为「无」——
    * 与漏掉标签的现象一模一样，只是更难查。这里让它真的解析一次，数它交出来的键。
    */
-  it('解析出来的那份注册表同样是七档，一档不少', () => {
+  it('解析出来的那份注册表同样与 core 全集一致，一档不少', () => {
     const listing = kernelListingOf({
       plugins: [{ id: 'acme', root: '/p', digest: 'sha256:x', state: 'unknown', registers: {} }],
       rejected: [],

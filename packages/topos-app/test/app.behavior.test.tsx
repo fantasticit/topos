@@ -2,15 +2,16 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { createFakeHost } from '@/../test/fake-host.js';
+import { registerCommands, disposeCommands } from '@/../test/fixtures/composer-commands.js';
 import { App } from '@/App.js';
 import { AppSettings } from '@/AppSettings.js';
 import { ComposerWorkspace } from '@/ComposerWorkspace.js';
-import { initialState, reduceApp, launchpadEntries, type UiSession } from '@/app-state.js';
+import { initialState, reduceApp, type UiSession } from '@/app-state.js';
 import { FORBIDDEN_NAV, PRIMARY_NAV } from '@/nav.js';
 import { buildPayload, resolveSlash } from '@/slash.js';
 import { contrastPair, nextScheme, THEME_ROLES } from '@/theme.js';
 import { applyFrame, emptyTranscript, groupTurns, visibleRows } from '@/transcript-model.js';
-import type { LibraryRow } from '@/live-state.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 function frame(partial: object): ServerFrame {
@@ -23,19 +24,6 @@ function frame(partial: object): ServerFrame {
   } as ServerFrame;
 }
 
-function libraryItem(partial: Partial<LibraryRow> & Pick<LibraryRow, 'id'>): LibraryRow {
-  return {
-    name: partial.name ?? partial.id,
-    kind: 'document',
-    status: 'available',
-    bytes: 12,
-    createdAt: 1,
-    mediaType: 'text/plain',
-    sessionId: 's1',
-    ...partial,
-  };
-}
-
 function session(partial: Partial<UiSession> & Pick<UiSession, 'sessionId'>): UiSession {
   return {
     workspaceId: 'w',
@@ -45,16 +33,9 @@ function session(partial: Partial<UiSession> & Pick<UiSession, 'sessionId'>): Ui
   };
 }
 
-async function pickLibraryKind(
-  user: ReturnType<typeof userEvent.setup>,
-  kind: string,
-): Promise<void> {
-  await user.click(document.querySelector('[data-library-kind-filter] [role="combobox"]')!);
-  await user.click(document.querySelector(`[data-kind-option="${kind}"]`)!);
-}
-
 afterEach(() => {
   cleanup();
+  disposeCommands();
 });
 
 async function waitForComposerInput(): Promise<HTMLElement> {
@@ -100,7 +81,7 @@ describe('信息架构', () => {
   });
 
   it('一级导航是个人工作平台的四个稳定去处', () => {
-    expect(PRIMARY_NAV).toEqual(['workspaces', 'library', 'catalog']);
+    expect(PRIMARY_NAV).toEqual(['workspaces', 'catalog']);
     expect(FORBIDDEN_NAV.some((id) => (PRIMARY_NAV as readonly string[]).includes(id))).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('tasks')).toBe(false);
     expect((PRIMARY_NAV as readonly string[]).includes('assistant')).toBe(false);
@@ -111,7 +92,7 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-nav="assistant"]')).toBeNull();
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-new-task]')).not.toBeNull();
-    expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
+    expect(document.querySelector('[data-plugin-nav="@topos/plugin-artifact:nav"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="catalog"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
     expect(document.querySelector('[data-nav="workflows"]')).toBeNull();
@@ -121,55 +102,50 @@ describe('信息架构', () => {
   it('侧栏使用明确产品名称且不显示本地用户占位', () => {
     render(<App />);
     expect(document.querySelector('[data-nav="catalog"]')?.textContent).toContain('插件');
-    expect(document.querySelector('[data-nav-route="automation"]')?.textContent).toContain(
-      '定时任务',
-    );
     expect(document.querySelector('[data-local-user]')).toBeNull();
   });
 
-  it('斜杠列出全部技能和专家，不按工作区裁剪', async () => {
+  it('斜杠展示扩展返回的全部命令，不再按资源类型或工作区裁剪', async () => {
+    registerCommands([{ id: 's-w1' }, { id: 's-w2' }, { id: 'e-w1' }]);
     const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[
-          { kind: 'skill', id: 's-w1', workspaceId: 'w1' },
-          { kind: 'skill', id: 's-w2', workspaceId: 'w2' },
-          { kind: 'expert', id: 'e-w1', workspaceId: 'w1' },
-        ]}
-      />,
-    );
+    render(<App initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }} />);
     await typeComposer(user, '/');
-    expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-asset-id="s-w2"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="e-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-section="skills"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-section="experts"]')).not.toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-command-id="s-w1"]')).not.toBeNull());
+    expect(document.querySelector('[data-command-id="s-w2"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-command-id="e-w1"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-section="fixture-command:picker"]')).not.toBeNull();
     expect(document.querySelector('[data-slash-section="commands"]')).toBeNull();
     expect(document.querySelector('[data-slash-command]')).toBeNull();
   });
 
-  it('加号打开技能目录，可搜索，管理技能进连接器', async () => {
+  it('加号打开技能插件目录，可搜索，管理入口能导航', async () => {
+    const bridge = createFakeHost();
+    const call = bridge.call.bind(bridge);
+    bridge.call = async (method, params) =>
+      method === '@topos/plugin-skill.list'
+        ? [{ name: 'alpha', description: 'alpha-doc' }, { name: 'beta' }]
+        : call(method, params);
     const user = userEvent.setup();
     render(
       <App
+        bridge={bridge}
         initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[
-          { kind: 'skill', id: 'alpha', workspaceId: 'w1', summary: 'alpha-doc' },
-          { kind: 'skill', id: 'beta', workspaceId: 'w2' },
-        ]}
       />,
     );
     await user.click(document.querySelector('[data-skill-toggle]')!);
-    expect(document.querySelector('[data-plus-menu] [data-plus-item="skill"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-plus-menu] [data-plus-item="@topos/plugin-skill:picker"]'),
+    ).not.toBeNull();
     // 专家与团队两档已撤（不再由用户在发消息前手工挑）；`+` 里只剩技能。
     expect(document.querySelector('[data-plus-menu] [data-plus-item="expert"]')).toBeNull();
     expect(document.querySelector('[data-plus-menu] [data-plus-item="team"]')).toBeNull();
     expect(document.querySelector('[data-plus-item="files"]')).toBeNull();
     expect(document.querySelector('[data-plus-item="mode"]')).toBeNull();
     expect(document.querySelector('[data-plus-item="connectors"]')).toBeNull();
-    await user.click(document.querySelector('[data-plus-item="skill"]')!);
-    expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).not.toBeNull();
+    await user.click(document.querySelector('[data-plus-item="@topos/plugin-skill:picker"]')!);
+    await waitFor(() =>
+      expect(document.querySelector('[data-skill-menu] [data-asset-id="alpha"]')).not.toBeNull(),
+    );
     expect(document.querySelector('[data-skill-menu] [data-asset-id="beta"]')).not.toBeNull();
     expect(document.querySelector('[data-skill-menu] [data-skill-summary]')).not.toBeNull();
     await user.type(document.querySelector('[data-skill-search]')!, 'bet');
@@ -222,23 +198,15 @@ describe('信息架构', () => {
     expect(document.querySelector('[data-overlay="settings"]')).not.toBeNull();
   });
 
-  it('启动台在未发第一句时不是空对话线程，入口只来自当前工作区', async () => {
+  it('启动台在未发第一句时不是空对话线程，命令来自注册入口', async () => {
+    registerCommands([{ id: 's-w1' }, { id: 'e-other' }]);
     const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[
-          { kind: 'skill', id: 's-w1', workspaceId: 'w1' },
-          { kind: 'expert', id: 'e-other', workspaceId: 'w2' },
-        ]}
-      />,
-    );
+    render(<App initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }} />);
     expect(document.querySelector('[data-empty-thread="false"]')).not.toBeNull();
     expect(document.querySelector('[data-industry]')).toBeNull();
     await typeComposer(user, '/');
-    expect(document.querySelector('[data-asset-id="s-w1"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="e-other"]')).not.toBeNull();
-    expect(launchpadEntries([{ kind: 'skill', id: 'x', workspaceId: 'w2' }], 'w1')).toEqual([]);
+    await waitFor(() => expect(document.querySelector('[data-command-id="s-w1"]')).not.toBeNull());
+    expect(document.querySelector('[data-slash-menu] [data-command-id="e-other"]')).not.toBeNull();
   });
 
   it('切主题后对比角色仍存在', async () => {
@@ -403,10 +371,12 @@ describe('转录', () => {
       }),
     );
     expect(state.rows.map((row) => [row.kind, row.id, row.preview, row.status])).toEqual([
-      ['task', 'task-t1', '注册插件', 'in_progress'],
-      ['subagent', 'subagent-sa-1', 'inspect', 'running'],
+      ['extension', '@topos/plugin-work:task:t1', '注册插件', 'in_progress'],
+      ['extension', '@topos/plugin-subagent:execution:sa-1', 'inspect', 'running'],
     ]);
-    expect(state.rows.find((row) => row.id === 'subagent-sa-1')?.name).toBe('researcher');
+    expect(state.rows.find((row) => row.id === '@topos/plugin-subagent:execution:sa-1')?.name).toBe(
+      'researcher',
+    );
   });
 
   it('重复 seq 不第二次呈现', () => {
@@ -602,10 +572,6 @@ describe('转录呈现', () => {
           seen: new Set<string>(),
           rows: [{ id: 'a', kind: 'text', frozen: true, seq: 1, text: 'done' }],
         }}
-        library={[
-          libraryItem({ id: 'f1', name: '工作汇报.pptx', bytes: 215450, sessionId: 'a' }),
-          libraryItem({ id: 'f2', name: 'other.md', sessionId: 'b' }),
-        ]}
       />,
     );
     expect(document.querySelector('[data-artifact-all]')).toBeNull();
@@ -615,40 +581,47 @@ describe('转录呈现', () => {
     const { unmount } = render(
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
-        transcript={{
-          lastSeq: 4,
-          seen: new Set<string>(),
-          rows: [
-            { id: 'th', kind: 'think', frozen: true, seq: 1, text: 'plan first' },
-            {
-              id: 't',
-              kind: 'tool',
-              frozen: true,
-              seq: 2,
-              callId: 'c',
-              name: 'Read',
-              preview: 'Read · path',
-            },
-            {
-              id: 'task',
-              kind: 'task',
-              frozen: false,
-              seq: 3,
-              preview: '注册插件',
-              status: 'in_progress',
-              focused: true,
-            },
-            {
-              id: 'sa',
-              kind: 'subagent',
-              frozen: false,
-              seq: 4,
-              name: 'researcher',
-              preview: 'inspect',
-              status: 'running',
-            },
-          ],
-        }}
+        transcript={[
+          {
+            type: 'work.delta',
+            added: [
+              {
+                id: 'task',
+                title: '注册插件',
+                status: 'in_progress',
+                scope: 'session',
+                assignee: 'self',
+              },
+            ],
+          },
+          {
+            type: 'subagent.started',
+            id: 'sa',
+            expert: 'researcher',
+            mode: 'one-shot',
+            task: 'inspect',
+          },
+          { type: 'work.focus', id: 'task' },
+        ].reduce<ReturnType<typeof emptyTranscript>>(
+          (state, event, index) =>
+            applyFrame(state, frame({ kind: 'event', seq: index + 3, event })),
+          {
+            ...emptyTranscript(),
+            lastSeq: 2,
+            rows: [
+              { id: 'th', kind: 'think', frozen: true, seq: 1, text: 'plan first' },
+              {
+                id: 't',
+                kind: 'tool',
+                frozen: true,
+                seq: 2,
+                callId: 'c',
+                name: 'Read',
+                preview: 'Read · path',
+              },
+            ],
+          },
+        )}
       />,
     );
     fireEvent.click(document.querySelector('[data-activity-toggle]') as HTMLElement);
@@ -750,37 +723,6 @@ describe('输入条、斜杠与审批', () => {
 });
 
 describe('资料库与连接器', () => {
-  it('资料库列表能区分已清理与可用，已清理不可取回', () => {
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({
-            id: 'ok',
-            name: 'notes.md',
-            status: 'available',
-            kind: 'document',
-            mediaType: 'text/markdown',
-          }),
-          libraryItem({
-            id: 'gone',
-            name: 'old.bin',
-            status: 'cleaned',
-            kind: 'other',
-            mediaType: 'application/octet-stream',
-          }),
-        ]}
-      />,
-    );
-    expect(document.querySelector('[data-library-id="gone"]')?.getAttribute('data-retrieve')).toBe(
-      'blocked',
-    );
-    expect(
-      document.querySelector('[data-library-id="ok"]')?.getAttribute('data-library-status'),
-    ).toBe('available');
-    expect(document.querySelector('[data-library-cloud]')).toBeNull();
-  });
-
   it('连接器没有远程目录或购买入口', () => {
     render(<App initial={{ ...initialState(), route: 'connectors' }} />);
     expect(document.querySelector('[data-remote-catalog="false"]')).not.toBeNull();
@@ -788,67 +730,6 @@ describe('资料库与连接器', () => {
     expect(
       document.querySelector('[data-tab="plugins"]')?.getAttribute('data-audit-before-enable'),
     ).toBe('true');
-  });
-
-  it('资料库扁表可按类型和名称收窄', async () => {
-    const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({
-            id: 'a',
-            name: 'chart.svg',
-            kind: 'image',
-            mediaType: 'image/svg+xml',
-            sessionId: 's1',
-          }),
-          libraryItem({
-            id: 'b',
-            name: 'notes.md',
-            kind: 'document',
-            mediaType: 'text/markdown',
-            sessionId: 's2',
-          }),
-        ]}
-      />,
-    );
-    expect(document.querySelector('[data-library-group]')).toBeNull();
-    expect(document.querySelector('[data-library-id="a"]')).not.toBeNull();
-    expect(document.querySelector('[data-library-id="b"]')).not.toBeNull();
-    await pickLibraryKind(user, 'image');
-    expect(document.querySelector('[data-library-id="a"]')).not.toBeNull();
-    expect(document.querySelector('[data-library-id="b"]')).toBeNull();
-    await pickLibraryKind(user, '');
-    await user.type(document.querySelector('[data-library-search]')!, 'notes');
-    expect(document.querySelector('[data-library-id="b"]')).not.toBeNull();
-    expect(document.querySelector('[data-library-id="a"]')).toBeNull();
-  });
-
-  it('点可用项打开预览，已清理项不取回', async () => {
-    const user = userEvent.setup();
-    const retrieved: string[] = [];
-    render(
-      <App
-        initial={{ ...initialState(), route: 'library' }}
-        library={[
-          libraryItem({ id: 'txt', name: 'readme.md', mediaType: 'text/markdown', bytes: 5 }),
-          libraryItem({ id: 'gone', name: 'old.bin', status: 'cleaned' }),
-        ]}
-        onRetrieve={async (id) => {
-          retrieved.push(id);
-          return { mediaType: 'text/markdown', bytes: 'aGVsbG8=' };
-        }}
-      />,
-    );
-    await user.click(document.querySelector('[data-library-id="gone"]')!);
-    expect(retrieved).toEqual([]);
-    expect(document.querySelector('[data-preview-overlay]')).toBeNull();
-    await user.click(document.querySelector('[data-library-id="txt"]')!);
-    expect(retrieved).toEqual(['txt']);
-    expect(
-      document.querySelector('[data-preview-overlay]')?.getAttribute('data-preview-mode'),
-    ).toBe('markdown');
   });
 });
 
@@ -966,7 +847,7 @@ describe('壳布局', () => {
     expect(document.querySelector('[data-local-user]')).toBeNull();
     expect(document.querySelector('[data-nav="new"]')).not.toBeNull();
     expect(document.querySelector('[data-nav="new"]')?.getAttribute('aria-label')).toBe('新建任务');
-    expect(document.querySelector('[data-nav="library"]')).not.toBeNull();
+    expect(document.querySelector('[data-plugin-nav="@topos/plugin-artifact:nav"]')).not.toBeNull();
     expect(document.querySelector('[data-open-settings]')).not.toBeNull();
     expect(document.querySelector('[data-open-settings]')?.getAttribute('aria-label')).toBe('设置');
   });
@@ -975,8 +856,10 @@ describe('壳布局', () => {
     const user = userEvent.setup();
     render(<App />);
     expect(document.querySelector('[data-nav="more"]')).toBeNull();
-    await user.click(document.querySelector('[data-nav="library"]')!);
-    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe('library');
+    await user.click(document.querySelector('[data-plugin-nav="@topos/plugin-artifact:nav"]')!);
+    expect(document.querySelector('[data-main]')?.getAttribute('data-main')).toBe(
+      'plugin:@topos/plugin-artifact:library',
+    );
     expect(document.querySelector('[data-view="library"]')).not.toBeNull();
   });
 
@@ -1001,7 +884,9 @@ describe('壳布局', () => {
       />,
     );
     await user.click(document.querySelector('[data-open-settings]')!);
-    expect(document.querySelector('[data-settings-pane="appearance"]')).not.toBeNull();
+    expect(
+      document.querySelector('[data-settings-pane="@topos/plugin-app-theme:appearance"]'),
+    ).not.toBeNull();
     await user.click(document.querySelector('[data-settings-pane="model"]')!);
     expect(document.querySelector('[data-model-id]')).not.toBeNull();
     await user.click(document.querySelector('[data-close-settings]')!);
@@ -1184,14 +1069,9 @@ describe('壳布局', () => {
 
   it('输入 @ 列出对话文件而不是专家目录', async () => {
     const user = userEvent.setup();
-    render(
-      <App
-        initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[{ kind: 'expert', id: 'e-w1', workspaceId: 'w1' }]}
-      />,
-    );
+    render(<App initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }} />);
     await typeComposer(user, '@');
-    expect(document.querySelector('[data-at-menu]')).not.toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-at-menu]')).not.toBeNull());
     expect(document.querySelector('[data-at-menu] [data-asset-kind="expert"]')).toBeNull();
   });
 });

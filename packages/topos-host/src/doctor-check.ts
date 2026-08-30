@@ -17,13 +17,13 @@
 import { currentModelProfile, listWorkspaceIds } from '@topos/core';
 import type { DoctorFacts, SettingSource, SettingSources } from '@topos/doctor';
 import { probeDoctor } from '@topos/doctor/node';
-import { workspaceSkillSource } from '@topos/plugin-skill';
 import type { EndpointProbe } from '@topos/doctor/node';
 
 import type { ToposHost } from './host.js';
 import { readModelDoc } from './model-doc.js';
 import { sandboxRemedyOf } from './sandbox-remedy.js';
 import { DEFAULT_USER_ID, HOST_REQUIRED_ENFORCEMENT } from './types.js';
+import { diagnosticRuntimeOf } from './diagnostics/plugins.js';
 
 /**
  * 一个工作区都没有时拿它去探技能。**与命令行内置的默认同名**（`DEFAULT_WORKSPACE_ID`）：
@@ -46,6 +46,7 @@ const FALLBACK_WORKSPACE_ID = 'default';
  */
 export interface DoctorCheckResult extends DoctorFacts {
   readonly sandboxRemedy: string;
+  readonly plugins: Readonly<Record<string, unknown>>;
 }
 
 export interface DoctorCheckOptions {
@@ -137,7 +138,6 @@ export async function doctorCheck(
      * ——也就是模型手里那一份。自己扫一遍工作区目录的话，自检报的数会比模型少
      * 一大批，而那不报错。
      */
-    skillsOf: workspaceSkillSource,
     requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
     endpoint: {
       baseUrl: missing.length === 0 ? current?.profile.baseUrl : undefined,
@@ -152,5 +152,9 @@ export async function doctorCheck(
    * *某一次运行*为什么停——那次可能发生在几天前，与此刻这台机器的探测结果无关。
    * 按"当下不可用才给"来省这个字段，会让历史失败的下一步凭空消失。
    */
-  return { ...facts, sandboxRemedy: sandboxRemedyOf() };
+  return {
+    ...facts,
+    plugins: await (await diagnosticRuntimeOf(host)).diagnostics(),
+    sandboxRemedy: sandboxRemedyOf(),
+  };
 }

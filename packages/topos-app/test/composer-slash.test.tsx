@@ -7,10 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
+import { registerCommands, disposeCommands } from '@/../test/fixtures/composer-commands.js';
 import { SlashPicker } from '@/SlashPicker.js';
 
 afterEach(() => {
   cleanup();
+  disposeCommands();
 });
 
 async function waitForComposerInput(): Promise<HTMLElement> {
@@ -29,16 +31,11 @@ async function waitForComposerInput(): Promise<HTMLElement> {
 
 function mountComposer(): ReturnType<typeof userEvent.setup> {
   const user = userEvent.setup();
-  render(
-    <App
-      initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-      assets={[
-        { kind: 'skill', id: 'research', workspaceId: 'w1', summary: '调研' },
-        { kind: 'skill', id: 'drafting', workspaceId: 'w2' },
-        { kind: 'expert', id: 'reviewer', workspaceId: 'w1', summary: '审阅' },
-      ]}
-    />,
-  );
+  registerCommands([
+    { id: 'research', kind: 'skill', summary: '调研' },
+    { id: 'reviewer', kind: 'expert', summary: '审阅' },
+  ]);
+  render(<App initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }} />);
   return user;
 }
 
@@ -48,12 +45,16 @@ describe('斜杠选择器', () => {
     const input = await waitForComposerInput();
     input.focus();
     await user.keyboard('/');
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="research"]')).not.toBeNull();
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="reviewer"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slash-menu] [data-command-id="research"]'),
+      ).not.toBeNull(),
+    );
+    expect(document.querySelector('[data-slash-menu] [data-command-id="reviewer"]')).not.toBeNull();
     expect(
       document
         .querySelector('[data-slash-menu] [data-slash-active="true"]')
-        ?.getAttribute('data-asset-id'),
+        ?.getAttribute('data-command-id'),
     ).toBe('research');
     expect(document.querySelector('[data-slash-command]')).toBeNull();
     expect(document.querySelector('[data-slash-section="commands"]')).toBeNull();
@@ -64,31 +65,36 @@ describe('斜杠选择器', () => {
     const input = await waitForComposerInput();
     input.focus();
     await user.keyboard('/rev');
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="research"]')).toBeNull();
-    expect(document.querySelector('[data-slash-menu] [data-asset-id="reviewer"]')).not.toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-command-id="research"]')).toBeNull();
+    expect(document.querySelector('[data-slash-menu] [data-command-id="reviewer"]')).not.toBeNull();
   });
 
   it('下键挪到专家，回车插入专家节点，不发送', async () => {
     const onSend = vi.fn();
     const user = userEvent.setup();
+    registerCommands([
+      { id: 'research', kind: 'skill' },
+      { id: 'reviewer', kind: 'expert' },
+    ]);
     render(
       <App
         initial={{ ...initialState(), workspaceId: 'w1', route: 'launchpad' }}
-        assets={[
-          { kind: 'skill', id: 'research', workspaceId: 'w1' },
-          { kind: 'expert', id: 'reviewer', workspaceId: 'w1' },
-        ]}
         onSend={onSend}
       />,
     );
     const input = await waitForComposerInput();
     input.focus();
     await user.keyboard('/');
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-slash-menu] [data-command-id="reviewer"]'),
+      ).not.toBeNull(),
+    );
     await user.keyboard('{ArrowDown}');
     expect(
       document
         .querySelector('[data-slash-menu] [data-slash-active="true"]')
-        ?.getAttribute('data-asset-id'),
+        ?.getAttribute('data-command-id'),
     ).toBe('reviewer');
     await user.keyboard('{Meta>}{Enter}{/Meta}');
     await waitFor(() => {
@@ -101,7 +107,7 @@ describe('斜杠选择器', () => {
 
   it('高亮掉出清单视口时改清单 scrollTop', () => {
     const items = Array.from({ length: 12 }, (_, index) => ({
-      kind: 'skill' as const,
+      kind: 'extension' as const,
       id: `s${String(index)}`,
       title: `s${String(index)}`,
       summary: '',

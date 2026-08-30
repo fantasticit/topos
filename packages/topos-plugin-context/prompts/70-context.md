@@ -1,5 +1,5 @@
 ---
-id: context
+id: topos_plugin_context.main
 order: 70
 when: compaction
 ---

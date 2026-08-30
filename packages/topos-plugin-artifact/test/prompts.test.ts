@@ -97,9 +97,9 @@ describe('产物提示词节', () => {
     const closed = assemblePrompt(sections, { flags: { [ARTIFACT_PROMPT_FLAG]: false }, vars: {} });
     const opened = assemblePrompt(sections, { flags: { [ARTIFACT_PROMPT_FLAG]: true }, vars: {} });
 
-    expect(closed.sections.map((one) => one.id)).not.toContain('artifacts');
+    expect(closed.sections.map((one) => one.id)).not.toContain('topos_plugin_artifact.main');
     expect(closed.text).not.toContain('artifact_publish');
-    expect(opened.sections.map((one) => one.id)).toContain('artifacts');
+    expect(opened.sections.map((one) => one.id)).toContain('topos_plugin_artifact.main');
     expect(opened.text).toContain(ARTIFACT_DRAFT_TOOL_NAME);
     expect(opened.text).toContain('artifact_publish');
   });

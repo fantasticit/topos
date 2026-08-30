@@ -1,0 +1,70 @@
+.artifactShelf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  padding: 2px 0;
+}
+
+/* 产物是正文流的直接延续，不另造标题、分隔线或额外水平层级。 */
+.turnArtifacts {
+  margin: 0;
+  padding: 0;
+}
+
+.artifact {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: hsl(var(--foreground) / 0.68);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  text-align: left;
+}
+
+.artifact:hover {
+  color: hsl(var(--foreground));
+  background: transparent;
+}
+
+.artifact:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.artifactName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+/* 与工具调用、活动组共用同一枚 22px 对齐画布，文件栏仍不另造强调色。 */
+.artifactIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-inline-box);
+  height: var(--icon-inline-box);
+  line-height: 0;
+  color: hsl(var(--foreground) / 0.52);
+}
+
+.artifactIcon :global(svg) {
+  display: block;
+  width: var(--icon-glyph-sm);
+  height: var(--icon-glyph-sm);
+}

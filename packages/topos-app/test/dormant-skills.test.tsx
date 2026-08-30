@@ -57,20 +57,32 @@ function machine(
   const host = createFakeHost();
   const inner = host.call.bind(host);
   host.call = async (method, params) => {
-    await inner(method, params);
+    const fallback = await inner(method, params);
+    if (method === 'desktop.settings') {
+      return { nameSkipped: true };
+    }
+    if (method === 'model.list') {
+      return { currentId: 'm', profiles: [{ id: 'm', displayName: 'm' }] };
+    }
     if (method === 'workspace.list') {
       return [{ id: 'w1', name: 'w1' }];
     }
-    if (method === 'summon.list') {
+    if (method === '@topos/plugin-subagent.list' || method === '@topos/plugin-team.list') {
       return catalog;
     }
-    if (method === 'summon.current') {
+    if (method === '@topos/plugin-subagent.current' || method === '@topos/plugin-team.current') {
       return { summoned: null };
     }
-    if (method === 'skill.dormant') {
+    if (method === 'plugin.catalog' && params?.group === 'summons') {
+      return [
+        { owner: '@topos/plugin-subagent', items: { experts: catalog.experts } },
+        { owner: '@topos/plugin-team', items: { teams: catalog.teams } },
+      ];
+    }
+    if (method === '@topos/plugin-skill.dormant') {
       return { count: dormant.length, names: dormant };
     }
-    return inner(method, params);
+    return fallback;
   };
   return host;
 }
@@ -89,7 +101,7 @@ describe('技能页上那句「另有 N 个」', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-dormant-skills]')).not.toBeNull();
     });
-    expect(host.calls.some((call) => call.method === 'skill.dormant')).toBe(true);
+    expect(host.calls.some((call) => call.method === '@topos/plugin-skill.dormant')).toBe(true);
     expect(
       document.querySelector('[data-dormant-skills]')?.getAttribute('data-dormant-skills'),
     ).toBe('2');
@@ -104,7 +116,7 @@ describe('技能页上那句「另有 N 个」', () => {
     openConnectors(host);
 
     await waitFor(() => {
-      expect(host.calls.some((call) => call.method === 'skill.dormant')).toBe(true);
+      expect(host.calls.some((call) => call.method === '@topos/plugin-skill.dormant')).toBe(true);
     });
     expect(document.querySelector('[data-dormant-skills]')).toBeNull();
   });

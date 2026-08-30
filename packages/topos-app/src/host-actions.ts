@@ -1,20 +1,10 @@
-import type { SummonRef } from '@topos/core/protocol';
-
-import { readAsset, removeAsset, writeAsset, type AssetKind } from './asset-commands.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   archiveSession,
-  installSkillArchive,
-  installSkillFromFolder,
-  loadAllArtifacts,
-  loadWorkspaceAssets,
-  readTeamCharter,
-  revealArtifact,
+  loadTrustedPluginSurfaces,
   revealWorkspace,
   uploadFile,
 } from './host-commands.js';
-import type { InstallSkill, SkillInstallRequest } from './skill-install.js';
-import { explainArtifact, type ArtifactExplanation } from './library-explain.js';
 import {
   capabilityBlockLabelOf,
   loadCapabilities,
@@ -32,7 +22,6 @@ import {
 import { loadPluginCommands } from './plugin-slash-commands.js';
 import type { LiveAction } from './live-state.js';
 import type { UiSession } from './app-state.js';
-import { removeSummon as deleteSummon } from './summon-commands.js';
 
 /**
  * 界面能对宿主做的那些事，**都已经绑好当前工作区**。
@@ -46,9 +35,6 @@ import { removeSummon as deleteSummon } from './summon-commands.js';
  * 之前，于是界面上出现 A 的正文配 B 的名字。
  */
 export interface HostActions {
-  explainArtifact(id: string): Promise<ArtifactExplanation | undefined>;
-  /** 在系统文件管理器里打开这件产物所在的位置。 */
-  revealArtifact(id: string): Promise<void>;
   /**
    * 在系统文件管理器里打开一个工作区的文件夹。
    *
@@ -59,7 +45,6 @@ export interface HostActions {
   revealWorkspace(workspaceId: string): Promise<void>;
   /** 把用户挑的文件落进工作区的 `uploads/`，回它的相对路径。 */
   uploadFile(name: string, base64Bytes: string): Promise<{ path: string } | undefined>;
-  searchArtifacts(kind: string): Promise<void>;
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   /**
    * 批准并加载一个**内核级插件**。`digest` 是用户在卡片上看过的那一份，原样送回去
@@ -85,21 +70,6 @@ export interface HostActions {
    * 这一条不认识任何一块——它只认识「哪一块、哪一格槽、指到哪个档案」。
    */
   setCapabilityModel(id: string, key: string, profileId: string | null): Promise<void>;
-  readAsset(kind: AssetKind, name: string): Promise<string | undefined>;
-  removeAsset(kind: AssetKind, name: string): Promise<boolean>;
-  removeSummon(ref: SummonRef): Promise<boolean>;
-  /**
-   * 取一份团章。**与 `readAsset` 分开**：团队不是可编辑资产（宿主没有 `team.write`），
-   * 混进 `AssetKind` 就得给它配一个必然失败的保存按钮。
-   */
-  readTeam(name: string): Promise<string | undefined>;
-  writeAsset(kind: AssetKind, name: string, body: string): Promise<boolean>;
-  /**
-   * 装一份技能：上传压缩包，或指定本机一个已有目录。回装上了哪几个。
-   *
-   * **失败一律抛**，且不在这里翻译——宿主那句话是专门写给用户看的，面板原样摆出来。
-   */
-  installSkill: InstallSkill;
 }
 
 export function createHostActions(
@@ -108,24 +78,15 @@ export function createHostActions(
   dispatch: (action: LiveAction) => void,
 ): HostActions {
   return {
-    explainArtifact: (id) => explainArtifact(bridge, id, workspaceId),
-    revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
     revealWorkspace: (id) => openWorkspaceFolder(bridge, id, dispatch),
     uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),
-    searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     approveKernelPlugin: (id, digest) => trustKernelPlugin(bridge, id, digest, dispatch),
     revokeKernelPlugin: (id) => untrustKernelPlugin(bridge, id, dispatch),
-    removeKernelPlugin: (id) => removeKernelPackage(bridge, id, workspaceId, dispatch),
+    removeKernelPlugin: (id) => removeKernelPackage(bridge, id, dispatch),
     setCapabilityEnabled: (id, enabled) => toggleCapability(bridge, id, enabled, dispatch),
     setCapabilityModel: (id, key, profileId) =>
       assignCapabilityModel(bridge, id, key, profileId, dispatch),
-    readAsset: (kind, name) => readAsset(bridge, kind, name, workspaceId),
-    removeAsset: (kind, name) => deleteAsset(bridge, kind, name, workspaceId, dispatch),
-    removeSummon: (ref) => deleteSummonEntry(bridge, ref, workspaceId, dispatch),
-    readTeam: (name) => readTeamCharter(bridge, name, workspaceId),
-    writeAsset: (kind, name, body) => saveAsset(bridge, kind, name, body, workspaceId, dispatch),
-    installSkill: (request) => runInstall(bridge, request, workspaceId, dispatch),
   };
 }
 
@@ -147,46 +108,6 @@ async function openWorkspaceFolder(
   } catch (error) {
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
   }
-}
-
-/**
- * 装完之后**重新拉一次资产清单**，与保存资产那条同一个理由：不拉的话新装的技能要等
- * 下一次整表灌回才出现在界面上，而用户刚看到"装上了 charts"却在清单里找不到它。
- *
- * **失败时不刷新、也不吞异常**：面板要拿到宿主那句原话才说得出下一步。
- */
-async function runInstall(
-  bridge: HostBridge,
-  request: SkillInstallRequest,
-  workspaceId: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<readonly string[]> {
-  const installed =
-    request.kind === 'archive'
-      ? await installSkillArchive(bridge, request)
-      : await installSkillFromFolder(bridge, request);
-  dispatch({ type: 'hydrate', ...(await loadWorkspaceAssets(bridge, workspaceId)) });
-  return installed;
-}
-
-/**
- * 开关一个插件之后**重新拉一次插件表**。
- *
- * 不重拉的话界面上仍是改之前那份：用户以为没生效，于是再点一次。
- * 而**开关没成功时不刷新**——那只会用一份没变的清单盖掉现状，看上去像是"改了又弹回去"。
- */
-/**
- * 资料库切类型时**再问一次宿主**。本地滤一份进页时的快照，装进去之后新产出的
- * 图/报告都看不见；而「全部类型」的那份快照也覆盖不了「只要 image」——得把 kind
- * 带进 `library.search-all`，让这一档仍然跨空间。
- */
-async function refreshLibrary(
-  bridge: HostBridge,
-  kind: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<void> {
-  const library = await loadAllArtifacts(bridge, kind === '' ? undefined : { kind });
-  dispatch({ type: 'hydrate', library });
 }
 
 /**
@@ -212,14 +133,15 @@ async function assignCapabilityModel(
 ): Promise<void> {
   const rows = await setCapabilityModel(bridge, id, key, profileId);
   if (rows === undefined) {
+    const capabilities = await loadCapabilities(bridge);
     dispatch({
       type: 'error',
       message:
-        `「${capabilityBlockLabelOf(id)}」的模型未能保存：所选的模型档案可能已被删除。` +
+        `「${capabilityBlockLabelOf(id, capabilities)}」的模型未能保存：所选的模型档案可能已被删除。` +
         '请在「设置 → 模型」中确认该档案后重试。',
     });
     // 拉一次真实状态回来：用户改过的那个下拉得弹回它本来的样子。
-    dispatch({ type: 'hydrate', capabilities: await loadCapabilities(bridge) });
+    dispatch({ type: 'hydrate', capabilities });
     return;
   }
   dispatch({ type: 'hydrate', capabilities: rows });
@@ -233,14 +155,15 @@ async function toggleCapability(
 ): Promise<void> {
   const rows = await setCapabilityEnabled(bridge, id, enabled);
   if (rows === undefined) {
+    const capabilities = await loadCapabilities(bridge);
     dispatch({
       type: 'error',
       message:
-        `「${capabilityBlockLabelOf(id)}」无法切换：该项为必备能力，或由环境变量控制。` +
+        `「${capabilityBlockLabelOf(id, capabilities)}」无法切换：该项为必备能力，或由环境变量控制。` +
         '请在「插件」页查看该项卡片上的说明，其中写明了当前由哪一项决定。',
     });
     // 拉一次真实状态回来：用户点过的那个开关得弹回它本来的样子。
-    dispatch({ type: 'hydrate', capabilities: await loadCapabilities(bridge) });
+    dispatch({ type: 'hydrate', capabilities });
     return;
   }
   dispatch({ type: 'hydrate', capabilities: rows });
@@ -269,22 +192,25 @@ async function trustKernelPlugin(
     return;
   }
   /*
-   * **两张表一起重拉。** 刚批准的那个包可能带着斜杠命令，而命令表是拉取式的
+   * **插件、命令和能力三张表一起重拉。** 刚批准的那个包可能带着斜杠命令，而命令表是拉取式的
    * （不推送，理由在 `plugin-slash-commands.ts` 的文件头）——不在这里重问一次，
    * 用户就得重启客户端才用得上他刚批准的那几条命令，而界面上说它"已批准"。
    *
    * 也正是这一次重拉让**被拒的理由**跟着更新：新装的包可能与已有的命令撞名，
    * 那两条的处置是双双不装，而用户必须在插件页上看得到这件事。
    */
+  const kernelPlugins = await loadKernelPlugins(bridge);
   dispatch({
     type: 'hydrate',
-    kernelPlugins: await loadKernelPlugins(bridge),
+    kernelPlugins,
     pluginCommands: await loadPluginCommands(bridge),
+    capabilities: await loadCapabilities(bridge),
   });
+  await loadTrustedPluginSurfaces(kernelPlugins.plugins, dispatch);
 }
 
 /**
- * 把一次点头收回去，然后**把两张表一起重拉**。
+ * 把一次点头收回去，然后**把插件、命令和能力三张表一起重拉**。
  *
  * 与 `trustKernelPlugin` 对称，两处都必须重拉的理由一字不差：命令表是拉取式的
  * （不推送），刚被停用的那个包带来的斜杠命令还留在输入框里；而它一让开，
@@ -306,18 +232,20 @@ async function untrustKernelPlugin(
     // **失败就没有结局可报**：插件页据此不摆那条结果，屏幕上只留宿主那句原话。
     return undefined;
   }
+  const kernelPlugins = await loadKernelPlugins(bridge);
   dispatch({
     type: 'hydrate',
-    kernelPlugins: await loadKernelPlugins(bridge),
+    kernelPlugins,
     pluginCommands: await loadPluginCommands(bridge),
+    capabilities: await loadCapabilities(bridge),
   });
+  await loadTrustedPluginSurfaces(kernelPlugins.plugins, dispatch);
   return outcome;
 }
 
 async function removeKernelPackage(
   bridge: HostBridge,
   id: string,
-  workspaceId: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<KernelPluginRemoval | undefined> {
   let outcome: KernelPluginRemoval;
@@ -325,85 +253,23 @@ async function removeKernelPackage(
     outcome = await deleteKernelPluginPackage(bridge, id);
   } catch (error) {
     // 删除失败仍可能已经撤销授权、摘掉运行时贡献；重新取事实，不能把旧状态留在卡片上。
-    await refreshAfterRemoval(bridge, workspaceId, dispatch).catch(() => undefined);
+    await refreshAfterRemoval(bridge, dispatch).catch(() => undefined);
     dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
     return undefined;
   }
-  await refreshAfterRemoval(bridge, workspaceId, dispatch);
+  await refreshAfterRemoval(bridge, dispatch);
   return outcome;
-}
-
-async function deleteAsset(
-  bridge: HostBridge,
-  kind: AssetKind,
-  name: string,
-  workspaceId: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<boolean> {
-  try {
-    await removeAsset(bridge, kind, name, workspaceId);
-    dispatch({ type: 'hydrate', ...(await loadWorkspaceAssets(bridge, workspaceId)) });
-    return true;
-  } catch (error) {
-    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-    return false;
-  }
-}
-
-async function deleteSummonEntry(
-  bridge: HostBridge,
-  ref: SummonRef,
-  workspaceId: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<boolean> {
-  try {
-    await deleteSummon(bridge, workspaceId, ref);
-    await refreshAfterRemoval(bridge, workspaceId, dispatch);
-    return true;
-  } catch (error) {
-    // 专家包删除与插件删除共用一条链，失败时同样可能已完成安全侧的撤销。
-    await refreshAfterRemoval(bridge, workspaceId, dispatch).catch(() => undefined);
-    dispatch({ type: 'error', message: error instanceof Error ? error.message : String(error) });
-    return false;
-  }
 }
 
 async function refreshAfterRemoval(
   bridge: HostBridge,
-  workspaceId: string,
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
-  const [kernelPlugins, pluginCommands, assets] = await Promise.all([
+  const [kernelPlugins, pluginCommands, capabilities] = await Promise.all([
     loadKernelPlugins(bridge),
     loadPluginCommands(bridge),
-    loadWorkspaceAssets(bridge, workspaceId),
+    loadCapabilities(bridge),
   ]);
-  dispatch({ type: 'hydrate', kernelPlugins, pluginCommands, ...assets });
-}
-
-/**
- * 保存一份资产之后**重新拉一次资产清单**：新建的那一份得出现在界面上，
- * 改过描述的那一条也得跟着变。写失败时不刷新，且把话说出来。
- */
-async function saveAsset(
-  bridge: HostBridge,
-  kind: AssetKind,
-  name: string,
-  body: string,
-  workspaceId: string,
-  dispatch: (action: LiveAction) => void,
-): Promise<boolean> {
-  const ok = await writeAsset(bridge, kind, name, body, workspaceId);
-  if (!ok) {
-    dispatch({
-      type: 'error',
-      message:
-        `「${name}」保存失败，内容未写入当前工作区。` +
-        '请确认该工作区目录仍然存在且可写，然后重新保存。',
-    });
-    return false;
-  }
-  const assets = await loadWorkspaceAssets(bridge, workspaceId);
-  dispatch({ type: 'hydrate', ...assets });
-  return true;
+  dispatch({ type: 'hydrate', kernelPlugins, pluginCommands, capabilities });
+  await loadTrustedPluginSurfaces(kernelPlugins.plugins, dispatch);
 }

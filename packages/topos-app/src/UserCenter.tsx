@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Input } from 'antd';
 
-import styles from './theme-center.module.css';
+import styles from './user-center.module.css';
 
 /**
  * 设置里的**称呼**那一格。
@@ -10,8 +10,7 @@ import styles from './theme-center.module.css';
  * 点了「跳过」，就再也没有第二个入口。而这一格与引导页写的是同一份数据
  * （`desktop/config.json` 的 `displayName` + `06-user.md` 那一节），不是另一套。
  *
- * 复用 `theme-center.module.css` 的排版类：这一格与外观那几段长得一样（一行小标题、
- * 一段说明、一行控件），另起一份 CSS 只会让两处慢慢漂开。
+ * 使用宿主个人资料样式；主题插件的样式随插件独立发布。
  */
 export function UserCenter(props: {
   displayName?: string | undefined;

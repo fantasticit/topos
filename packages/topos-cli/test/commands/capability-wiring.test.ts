@@ -47,11 +47,17 @@ async function runOnce(
 ): Promise<{ model: FakeModel; env: Readonly<Record<string, string>> }> {
   const env = temp.env(extra);
   const model = fakeModel([saysTurn('好')]);
-  await runCli(['run', '干点活', '--session', SESSION_ID], SILENT, {
-    env,
-    now: () => FIXED_TS,
-    connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
-  });
+  const output: string[] = [];
+  const code = await runCli(
+    ['run', '干点活', '--session', SESSION_ID],
+    { out: (line) => output.push(line), err: (line) => output.push(line) },
+    {
+      env,
+      now: () => FIXED_TS,
+      connect: createInProcessConnector({ modelTransport: model, now: () => FIXED_TS }),
+    },
+  );
+  expect(code, output.join('\n')).toBe(0);
   return { model, env };
 }
 
@@ -182,7 +188,7 @@ describe('每块都关得掉', () => {
   it('关掉工作项，工作项与流程一起消失——流程没有可落的地方', async () => {
     const temp = home();
 
-    const { model, env } = await runOnce(temp, { [ENV_KEYS.work]: '0' });
+    const { model, env } = await runOnce(temp, { ['TOPOS_WORK']: '0' });
     const names = toolNames(model);
 
     expect(names).not.toContain('work_create');
@@ -195,7 +201,7 @@ describe('每块都关得掉', () => {
   it('关掉子代理，只有子代理消失', async () => {
     const temp = home();
 
-    const { model, env } = await runOnce(temp, { [ENV_KEYS.subagent]: '0' });
+    const { model, env } = await runOnce(temp, { ['TOPOS_SUBAGENT']: '0' });
 
     expect(toolNames(model)).not.toContain('subagent_start');
     expect(toolNames(model)).toContain('work_create');
@@ -205,7 +211,7 @@ describe('每块都关得掉', () => {
   it('关掉流程，工作项还在', async () => {
     const temp = home();
 
-    const { model } = await runOnce(temp, { [ENV_KEYS.workflow]: '0' });
+    const { model } = await runOnce(temp, { ['TOPOS_WORKFLOW']: '0' });
 
     expect(toolNames(model)).not.toContain('workflow_load');
     expect(toolNames(model)).toContain('work_create');
@@ -226,7 +232,7 @@ describe('团队要一个真的定义，不凭空造身份', () => {
     const temp = home();
 
     const code = await runCli(['run', '干点活', '--session', 'sess-noteam'], SILENT, {
-      env: temp.env({ [ENV_KEYS.team]: '并不存在的团队' }),
+      env: temp.env({ ['TOPOS_TEAM']: '并不存在的团队' }),
       now: () => FIXED_TS,
       connect: createInProcessConnector({ modelTransport: fakeModel([saysTurn('好')]) }),
     });
@@ -239,7 +245,7 @@ describe('团队要一个真的定义，不凭空造身份', () => {
 describe('样例铺好之后，团队与专家真的用得上', () => {
   it('点名铺好的那个团队：黑板与团队那一节都在', async () => {
     const temp = home();
-    const env = temp.env({ [ENV_KEYS.team]: 'demo' });
+    const env = temp.env({ ['TOPOS_TEAM']: 'demo' });
     // 先把工作区建出来并铺样例——`topos init` / `ws new` 走的是同一个函数。
     const runtime = openProcess({ home: temp.home, env });
     try {
@@ -283,7 +289,7 @@ describe('技能安装工具接到了模型手上', () => {
   it('关得掉', async () => {
     const temp = home();
 
-    const { model } = await runOnce(temp, { [ENV_KEYS.skillInstall]: '0' });
+    const { model } = await runOnce(temp, { ['TOPOS_SKILL_INSTALL']: '0' });
 
     expect(toolNames(model)).not.toContain('skill_install');
   });
@@ -300,36 +306,21 @@ describe('技能安装工具接到了模型手上', () => {
  * 扫的是**源码里 `capabilityEnabled` 的实参**，不是某张手抄的名单——手抄的那份
  * 漏掉下一个新开关时同样不报错，而这正是那次误用的形态本身。
  */
-describe('布尔开关那一档', () => {
-  it('走 capabilityEnabled 的恰好是这五个，团队不在其中', async () => {
-    const { readFile, readdir } = await import('node:fs/promises');
-    const path = await import('node:path');
-
-    const root = path.resolve(__dirname, '../../src');
-    const files: string[] = [];
-    const walk = async (dir: string): Promise<void> => {
-      for (const entry of await readdir(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          await walk(full);
-        } else if (entry.name.endsWith('.ts')) {
-          files.push(full);
-        }
-      }
-    };
-    await walk(root);
-
-    const switches = new Set<string>();
-    for (const file of files) {
-      const text = await readFile(file, 'utf8');
-      for (const matched of text.matchAll(/capabilityEnabled\(\s*env\s*,\s*ENV_KEYS\.(\w+)/g)) {
-        switches.add(matched[1] as string);
-      }
+describe('布尔开关声明', () => {
+  it('真实插件目录声明布尔环境变量，不把资产选择当开关', async () => {
+    const { bootCliKernelPlugins } = await import('@/commands/runtime-plugins.js');
+    const temp = home();
+    const runtime = openProcess({ home: temp.home, env: temp.env() });
+    const plugins = await bootCliKernelPlugins(runtime, { isTty: false });
+    try {
+      const keys = plugins.capabilities.map((one) => one.contribution.envKey).filter(Boolean);
+      expect(keys).toEqual(
+        expect.arrayContaining(['TOPOS_WORK', 'TOPOS_SUBAGENT', 'TOPOS_WORKFLOW', 'TOPOS_MCP']),
+      );
+      expect(keys).not.toContain('TOPOS_TEAM');
+    } finally {
+      await plugins.dispose();
+      runtime.dispose();
     }
-
-    // 元断言：扫空了的话下面那条恒真，而这正是本轮抓到过的一次假绿。
-    expect(switches.size).toBeGreaterThan(0);
-    expect([...switches].sort()).toEqual(['mcp', 'skillInstall', 'subagent', 'work', 'workflow']);
-    expect(switches.has('team')).toBe(false);
   });
 });

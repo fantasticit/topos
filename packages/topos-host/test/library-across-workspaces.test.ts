@@ -17,6 +17,24 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
+import { dispatchControl } from '@/control.js';
+import type { searchAllLibraries } from '@topos/plugin-artifact';
+
+async function searchAllArtifacts(
+  host: ToposHost,
+): Promise<Awaited<ReturnType<typeof searchAllLibraries>>> {
+  const result = await dispatchControl(host, {
+    jsonrpc: '2.0',
+    id: 1,
+    method: '@topos/plugin-artifact.search-all',
+    params: {},
+  });
+  if ('error' in result) {
+    throw new Error(JSON.stringify(result.error));
+  }
+  return result.result as Awaited<ReturnType<typeof searchAllLibraries>>;
+}
+
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 
 import { publishDelivered } from './support.js';
@@ -51,7 +69,7 @@ describe('跨工作空间的资料库', () => {
       await publishInto(host, 'w1', '甲.md');
       await publishInto(host, 'w2', '乙.md');
 
-      const found = await host.searchAllArtifacts();
+      const found = await searchAllArtifacts(host);
 
       expect(found.map((one) => one.name).sort()).toEqual(['乙.md', '甲.md']);
     } finally {
@@ -65,7 +83,7 @@ describe('跨工作空间的资料库', () => {
       await publishInto(host, 'w1', '同名.md');
       await publishInto(host, 'w2', '同名.md');
 
-      const found = await host.searchAllArtifacts();
+      const found = await searchAllArtifacts(host);
 
       expect(found.map((one) => one.workspaceId).sort()).toEqual(['w1', 'w2']);
     } finally {
@@ -92,7 +110,7 @@ describe('跨工作空间的资料库', () => {
   it('一个工作空间都没有时是空表，不抛', async () => {
     const host = await openHost();
     try {
-      expect(await host.searchAllArtifacts()).toEqual([]);
+      expect(await searchAllArtifacts(host)).toEqual([]);
     } finally {
       host.dispose();
     }
@@ -116,10 +134,10 @@ describe('两档检索的形状', () => {
       host.selectWorkspace('w1');
       const workspace = await host.workspaceOf('w1');
 
-      const { searchLibrary } = await import('@/library-rpc.js');
+      const { searchLibrary } = await import('@topos/plugin-artifact');
       // 两档都得拿到工作区根，否则"多的那一个字段"会变成两个，测的就不是形状了。
       const one = (await searchLibrary(artifactLibraryFor(workspace), workspace.scope.root))[0];
-      const all = (await host.searchAllArtifacts())[0];
+      const all = (await searchAllArtifacts(host))[0];
 
       expect(one).toBeDefined();
       expect(all).toBeDefined();

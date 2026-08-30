@@ -99,7 +99,8 @@ describe('待批卡片：只摆机器事实', () => {
     expect(card?.getAttribute('data-kernel-digest')).toBe(DIGEST);
     expect(card?.getAttribute('data-kernel-registers')).toBe(
       'tools:acme_search;events:acme.found;interceptors:acme.rewrite@58;' +
-        'experts:acme-analyst;ui:ui/index.js;prompts:acme.guide@52;commands:acme',
+        'experts:acme-analyst;ui:ui/index.js;prompts:acme.guide@52;commands:acme;' +
+        'capabilities:;control:;cli:;lifecycle:;diagnostics:;services:;runtime:;presentations:',
     );
   });
 
@@ -398,6 +399,7 @@ describe('接进产线：首轮拉取与批准之后的回灌', () => {
       'plugin.kernel.approve',
       'plugin.kernel.list',
       'plugin.kernel.commands',
+      'capability.list',
     ]);
     expect(seen[0]?.loaded).toBe(true);
   });

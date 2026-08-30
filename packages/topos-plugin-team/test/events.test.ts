@@ -8,7 +8,9 @@
  * 按 topic=… 去黑板取」是**模型看得见的内容**，它必须写在事件里。在投影时拼上去的话，
  * 它就是一段模型可见却未被记录的内容，重放时一个字都还原不出来。
  */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { TEAM_BUILTIN_PLUGIN } from '@/node/builtin-plugin';
 
 import {
   fabricatedStrings,
@@ -18,7 +20,12 @@ import {
 import { isModelVisible } from '@core/session/types';
 import type { MemberWakeupEvent } from '@core/session/types';
 
-import '@/index';
+let registry = createKernelPluginRegistry();
+beforeEach(async () => {
+  registry = createKernelPluginRegistry();
+  await activateKernelPluginDefinition(registry, TEAM_BUILTIN_PLUGIN, { provenance: 'builtin' });
+});
+afterEach(() => registry.dispose());
 import { MEMBER_WAKEUP_EVENT, projectMemberWakeup } from '@/events';
 import { memberWakeupEvent } from '@/member-claim';
 
@@ -30,7 +37,7 @@ const SAMPLE: MemberWakeupEvent = memberWakeupEvent({
 });
 
 describe('成员唤醒的投影规则', () => {
-  it('引本包就等于装上了：投影键上取得到规则', () => {
+  it('显式激活后投影键上取得到规则', () => {
     expect(projectionKeyOf(SAMPLE)).toBe(MEMBER_WAKEUP_EVENT);
     expect(modelVisibleProjectorOf(MEMBER_WAKEUP_EVENT)).toBeTypeOf('function');
     expect(isModelVisible(SAMPLE)).toBe(true);

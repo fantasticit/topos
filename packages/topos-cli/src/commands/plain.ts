@@ -9,12 +9,9 @@
  * 否则非交互模式下的用户会以为自己（或某条策略）否决了什么，从而去改一个
  * 根本不存在的决定。
  */
-import { artifactGetCommand, artifactHeadline, supersededText } from '../render/artifact.js';
 import {
-  ARTIFACT_BADGE,
   BOUNDARY_LABELS,
   NOTE_BADGES,
-  PROGRESS_GLYPH,
   PROMPT_BADGES,
   RUN_BADGES,
   TOOL_BADGES,
@@ -51,18 +48,8 @@ export function plainLine(event: ViewEvent, ascii: boolean): string | undefined 
         event.detail,
       );
     }
-    case 'artifact-published': {
-      const arrow = ascii ? PROGRESS_GLYPH.ascii : PROGRESS_GLYPH.glyph;
-      // 取回命令**另起一行**：管道对面那个人照样要把它整行复制走，
-      // 与命令拼在同一行的话，粘出来的是一条跑不动的东西。
-      return (
-        `${badgeSymbol(ARTIFACT_BADGE, ascii)} ${ARTIFACT_BADGE.label}  ` +
-        `${artifactHeadline(event.name, event.bytes)}\n` +
-        `   ${arrow} ${artifactGetCommand(event.id)}`
-      );
-    }
-    case 'artifact-superseded':
-      return `${badgeSymbol(NOTE_BADGES.info, ascii)} ${supersededText(event.id, event.by)}`;
+    case 'plugin-lines':
+      return event.lines.map((line) => line.text).join('\n');
     case 'note': {
       const badge = NOTE_BADGES[event.level];
       return withDetail(`${badgeSymbol(badge, ascii)} ${event.text}`, event.code);

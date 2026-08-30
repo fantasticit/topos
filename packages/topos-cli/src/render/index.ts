@@ -9,12 +9,11 @@ export type {
   ActiveSegment,
   ActiveTool,
   ApprovalChoice,
-  ArtifactPublishedView,
-  ArtifactSupersededView,
+  PluginLinesView,
   ApprovalPromptView,
   BoundaryKind,
   BoundaryView,
-  FrozenArtifact,
+  FrozenPluginLines,
   FrozenBody,
   FrozenEntry,
   FrozenNote,
@@ -124,17 +123,8 @@ export { ActiveStreamPanel, ActiveSegmentBlock, FrozenNoteRow, FrozenTextBlock }
  * 产出行：措辞与算式（三处共用）在 `artifact.ts`，ink 那一半在 `artifact-row.tsx`。
  * 分成两个文件不是洁癖——命令面与非交互打印器都要用前者，而它们没有终端。
  */
-export {
-  ARTIFACT_GET_COMMAND,
-  EXCERPT_EXPAND_LINES,
-  artifactGetCommand,
-  artifactHeadline,
-  excerptLineCount,
-  excerptLines,
-  formatBytes,
-  supersededText,
-} from './artifact.js';
-export { EXCERPT_LINES, ExpandedArtifactPanel, FrozenArtifactRow } from './artifact-row.js';
+export { formatBytes } from './bytes-format.js';
+export { FrozenPluginLinesRow, ExpandedPluginLinesPanel } from './plugin-lines-row.js';
 export type { ActivePromptProps, PromptKeyResult } from './prompt.js';
 export {
   ANSWER_LIMIT,

@@ -102,6 +102,7 @@ export interface QueuedItem {
 }
 
 export type AgentEnvelope =
+  | { readonly type: 'configuration'; readonly namespace: string }
   | { readonly type: 'attach'; readonly sessionId: string; readonly fromSeq?: number }
   | { readonly type: 'detach'; readonly sessionId: string }
   /**

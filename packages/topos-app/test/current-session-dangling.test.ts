@@ -58,13 +58,17 @@ describe('清单里没有它，就不许还指着它', () => {
   });
 
   it('本来就没在看任何一条时，刷新清单不改路由', () => {
-    const before = { ...initialState(), route: 'library' as const, sessions: [sessionOf('s1')] };
+    const before = {
+      ...initialState(),
+      route: 'plugin:@topos/plugin-artifact:library' as const,
+      sessions: [sessionOf('s1')],
+    };
 
     const after = reduceApp(before, { type: 'sessions', sessions: [] });
 
     expect(after.currentSessionId).toBeNull();
     // 用户正在资料库里，清单变化不该把他拽走。
-    expect(after.route).toBe('library');
+    expect(after.route).toBe('plugin:@topos/plugin-artifact:library');
   });
 
   /**
@@ -77,7 +81,7 @@ describe('清单里没有它，就不许还指着它', () => {
   it('人在资料库里时，当前会话没了也不许把他拽回起始页', () => {
     const before = {
       ...initialState(),
-      route: 'library' as const,
+      route: 'plugin:@topos/plugin-artifact:library' as const,
       currentSessionId: 's1',
       sessions: [sessionOf('s1')],
     };
@@ -85,7 +89,7 @@ describe('清单里没有它，就不许还指着它', () => {
     const after = reduceApp(before, { type: 'sessions', sessions: [] });
 
     expect(after.currentSessionId).toBeNull();
-    expect(after.route).toBe('library');
+    expect(after.route).toBe('plugin:@topos/plugin-artifact:library');
   });
 });
 
@@ -104,7 +108,7 @@ describe('换工作区就是换视野', () => {
    * **「落位」不是「切换」。**
    *
    * 启动时工作区从空串落到宿主给的第一个（`workspace.list` 回来之后）。这一条最初被
-   * 我当成切换处理，代价是**用户一进来就被甩到起始页**——带 `route: 'library'` 启动时，
+   * 我当成切换处理，代价是**用户一进来就被甩到起始页**——带 `route: 'plugin:@topos/plugin-artifact:library'` 启动时，
    * 启动期那次落位当场把路由改回 `launchpad`，资料库根本没机会渲染。
    * 它当时打红了四个既有的接线用例，那正是这条断言存在的理由。
    */
@@ -112,7 +116,7 @@ describe('换工作区就是换视野', () => {
     const before = {
       ...initialState(),
       workspaceId: '',
-      route: 'library' as const,
+      route: 'plugin:@topos/plugin-artifact:library' as const,
       currentSessionId: 's1',
       sessions: [sessionOf('s1')],
     };
@@ -120,7 +124,7 @@ describe('换工作区就是换视野', () => {
     const after = reduceApp(before, { type: 'workspace', workspaceId: 'ws-a' });
 
     expect(after.workspaceId).toBe('ws-a');
-    expect(after.route).toBe('library');
+    expect(after.route).toBe('plugin:@topos/plugin-artifact:library');
     expect(after.currentSessionId).toBe('s1');
   });
 

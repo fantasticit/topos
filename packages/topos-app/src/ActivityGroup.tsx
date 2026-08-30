@@ -9,10 +9,7 @@ import styles from './activity-group.module.css';
 /**
  * 一段连续到达的普通活动。它只降低视觉密度，不排序、不合并、更不改写事件。
  */
-export function ActivityGroup(props: {
-  rows: readonly GuiRow[];
-  onOpenLibrary?: (() => void) | undefined;
-}) {
+export function ActivityGroup(props: { rows: readonly GuiRow[] }) {
   const [picked, setPicked] = useState<boolean | null>(null);
   const open = picked ?? false;
   const count = props.rows.length;
@@ -49,7 +46,7 @@ export function ActivityGroup(props: {
       {open ? (
         <div className={styles.content} data-activity-content="">
           {props.rows.map((row) => (
-            <ProcessCard key={row.id} row={row} onOpenLibrary={props.onOpenLibrary} />
+            <ProcessCard key={row.id} row={row} />
           ))}
         </div>
       ) : null}

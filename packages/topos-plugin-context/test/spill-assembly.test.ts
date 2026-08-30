@@ -21,7 +21,12 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { CONTEXT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+await activateKernelPluginDefinition(createKernelPluginRegistry(), CONTEXT_BUILTIN_PLUGIN, {
+  provenance: 'builtin',
+});
 import { SPILL_CONFIG_KEY } from '@/runtime';
 import { blobReadToolExtension } from '@/register';
 import { TRUNCATION_MARKER, type Tool } from '@topos/core';

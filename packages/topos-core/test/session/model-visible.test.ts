@@ -187,7 +187,8 @@ async function tsFilesUnder(dir: string): Promise<readonly string[]> {
 /** `export const NAME = '字面量';` —— 插件把事件名导出成常量，注册点写的是常量名。 */
 const STRING_CONST = /export const ([A-Z][A-Z0-9_]*) = '([^']+)';/g;
 /** `registerModelVisibleEvent<X>('键', …)` 或 `registerModelVisibleEvent(常量名, …)`。 */
-const REGISTRATION = /registerModelVisibleEvent(?:<[^>]*>)?\(\s*(?:'([^']+)'|([A-Za-z_$][\w$]*))/g;
+const REGISTRATION =
+  /(?:registerModelVisibleEvent|addModelVisibleEvent)(?:<[^>]*>)?\(\s*(?:'([^']+)'|([A-Za-z_$][\w$]*))/g;
 
 interface ScanResult {
   /** 全仓注册过投影器的键。 */

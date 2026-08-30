@@ -70,7 +70,7 @@ describe('专家自带的技能不进技能页那条清单', () => {
   it('skill.list 里一条都没有——带前缀的没有，脱了前缀的也没有', async () => {
     const host = await openHost();
     try {
-      const names = namesOf(await rpc(host, 'skill.list'));
+      const names = namesOf(await rpc(host, '@topos/plugin-skill.list'));
 
       // 这条清单本身不是空的，否则下面两条断言在一个空表上恒真。
       expect(names).toContain('research');
@@ -90,7 +90,7 @@ describe('专家自带的技能不进技能页那条清单', () => {
   it('skill.dormant 拿得到它们，名字带着「谁带来的」这个前缀', async () => {
     const host = await openHost();
     try {
-      const dormant = (await rpc(host, 'skill.dormant')) as {
+      const dormant = (await rpc(host, '@topos/plugin-skill.dormant')) as {
         count: number;
         names: readonly string[];
       };
@@ -110,8 +110,10 @@ describe('专家自带的技能不进技能页那条清单', () => {
   it('skill.read 按名也读不出来——清单里没有不等于取不到', async () => {
     const host = await openHost();
     try {
-      await expect(rpc(host, 'skill.read', { name: 'document-skills/docx' })).rejects.toThrow();
-      await expect(rpc(host, 'skill.read', { name: 'docx' })).rejects.toThrow();
+      await expect(
+        rpc(host, '@topos/plugin-skill.read', { name: 'document-skills/docx' }),
+      ).rejects.toThrow();
+      await expect(rpc(host, '@topos/plugin-skill.read', { name: 'docx' })).rejects.toThrow();
     } finally {
       host.dispose();
     }

@@ -55,7 +55,7 @@ describe('设置里的记忆页', () => {
         if (method === 'desktop.settings') {
           return { displayName: '用户', workspaceId: 'ws1' };
         }
-        if (method === 'memory.list') {
+        if (method === '@topos/plugin-memory.list') {
           return {
             records: params?.scope === 'user' ? [USER_MEMORY] : [WORKSPACE_MEMORY],
             problems:
@@ -71,13 +71,13 @@ describe('设置里的记忆页', () => {
                 : [],
           };
         }
-        if (method === 'memory.proposals.list') {
+        if (method === '@topos/plugin-memory.proposals-list') {
           return { proposals: [], problems: [] };
         }
-        if (method === 'memory.update') {
+        if (method === '@topos/plugin-memory.update') {
           return { ...USER_MEMORY, ...params, revision: 2, source: 'user', updatedAt: 3 };
         }
-        if (method === 'memory.history') {
+        if (method === '@topos/plugin-memory.history') {
           return {
             revisions: [{ operation: 'add', record: USER_MEMORY, at: 1 }],
             problems: [
@@ -97,7 +97,7 @@ describe('设置里的记忆页', () => {
     const user = userEvent.setup();
 
     const pane = await waitFor(() => {
-      const found = document.querySelector('[data-settings-pane="memory"]');
+      const found = document.querySelector('[data-settings-pane="@topos/plugin-memory:settings"]');
       if (found === null) {
         throw new Error('设置里没有记忆入口');
       }
@@ -107,7 +107,7 @@ describe('设置里的记忆页', () => {
       [...document.querySelectorAll('[data-settings-pane]')]
         .map((node) => node.getAttribute('data-settings-pane'))
         .slice(-2),
-    ).toEqual(['memory', 'diagnostics']);
+    ).toEqual(['@topos/plugin-memory:settings', 'diagnostics']);
     await user.click(pane);
 
     await waitFor(() => {
@@ -137,7 +137,9 @@ describe('设置里的记忆页', () => {
     await user.click(document.querySelector('[data-memory-save]')!);
 
     await waitFor(() => {
-      expect(calls.find((call) => call.method === 'memory.update')?.params).toMatchObject({
+      expect(
+        calls.find((call) => call.method === '@topos/plugin-memory.update')?.params,
+      ).toMatchObject({
         id: 'user-1',
         expectedRevision: 1,
         scope: 'user',

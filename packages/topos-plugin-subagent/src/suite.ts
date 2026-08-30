@@ -42,6 +42,7 @@ import { createSubagentRegistry, type SubagentLaunch, type SubagentRegistry } fr
 import { closeSubagentContainer, createSubagentTools } from './tools.js';
 
 export interface SubagentSuiteConfig {
+  readonly extraWritableRoots?: readonly string[] | undefined;
   /** 专家配置的来源。**必填**：没有专家就没有子代理——它是"以什么身份去干"的答案。 */
   readonly experts: ExpertSource;
   /**
@@ -146,6 +147,7 @@ function launchOne(deps: {
         expert: spec.expert,
         mode: spec.mode,
         task: spec.task,
+        ...(spec.sourceCallId === undefined ? {} : { sourceCallId: spec.sourceCallId }),
       }),
     );
     /*
@@ -212,6 +214,9 @@ export function createSubagentSuite(
   const starter = createChildSessionStarter(run, base, {
     ...(config.modelOf === undefined ? {} : { modelOf: config.modelOf }),
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
+    ...(config.extraWritableRoots === undefined
+      ? {}
+      : { extraWritableRoots: config.extraWritableRoots }),
     /*
      * **专家包的正文递到底**：少这一行，`childAgentConfig` 那个按名取的查表永远
      * 取到 `undefined`，而现象是「派出去的专家用的仍是宿主的人格」——零报错。

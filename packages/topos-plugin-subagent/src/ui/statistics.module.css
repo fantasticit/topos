@@ -1,0 +1,63 @@
+.rankCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-content-gap);
+  padding: var(--card-padding-compact) var(--card-padding);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  transition: border-color var(--motion);
+}
+
+.rankCard:hover {
+  border-color: var(--card-hover-border);
+}
+
+.rankRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 6px;
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-sm);
+}
+
+/*
+ * 条子垫在底下而不是画在旁边：一行里既有名字又有数字，再插一根柱子会把两边
+ * 挤到读不出来。它只表达相对量级，不承担精确读数——数字就在右边。
+ */
+.rankBar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--tone-blue) / 0.16);
+  pointer-events: none;
+}
+
+.rankName {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rankCount {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.empty {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.44);
+}
+.subheading {
+  margin: 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: hsl(var(--foreground) / 0.56);
+}

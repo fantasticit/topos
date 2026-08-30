@@ -158,7 +158,7 @@ export interface ToolInputSchema {
 /**
  * 进度上报通道（协议 `tool.progress`）。
  *
- * 工具**不认识事件面**，也不认识自己的 `callId`——通道由循环层按调用绑定后注入，
+ * 工具**不认识事件面**——通道由循环层按调用绑定后注入，
  * 工具只管往里写自由文本。这条界线让工具面继续保持对协议的零依赖：
  * 换一套呈现协议，改的是绑定处，不是每一个工具。
  *
@@ -179,6 +179,8 @@ export type ToolProgressReporter = (text: string) => void;
  * 同一瞬间要不同的边界，把它固定在工具上就表达不出来了。
  */
 export interface ToolContext {
+  /** 循环层按调用绑定的关联标识；用于插件事实关联，不代表权限。 */
+  readonly callId?: string | undefined;
   /** 已经过 `resolveSandboxPolicy` 解析的策略；工作区根即边界判定的依据。 */
   readonly policy: SandboxExecutionPolicy;
   readonly resolver: PathResolver;

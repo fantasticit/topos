@@ -57,7 +57,7 @@ const HEALTHY_FACTS = {
     required: 'full',
     detail: '所承诺的文件效果均由内核强制',
   },
-  skills: { discovered: true, names: ['some-skill'], detail: '列到 1 个' },
+  plugins: { fixture: { discovered: true, names: ['some-item'], detail: '列到 1 个' } },
 };
 
 const SANDBOX_DOWN_FACTS = {

@@ -22,11 +22,16 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SummonRef } from '@topos/core/protocol';
 
-import { ConnectorsPane } from '@/AppPanes.js';
-import type { SummonPort } from '@/use-summon.js';
-import type { SummonCard } from '@/summon-catalog.js';
+import { CatalogFixture } from './summon-pane-fixture.js';
+import type { CatalogFixturePort as SummonPort } from './summon-pane-fixture.js';
+import type { SummonCard } from '@topos/plugin-subagent/ui';
+import { appUiModuleHost } from '@/ui-extensions.js';
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  await appUiModuleHost.setEnabled('@topos/plugin-subagent', true);
+  await appUiModuleHost.setEnabled('@topos/plugin-team', true);
+});
 
 const DESIGNER: SummonCard = {
   kind: 'expert',
@@ -77,22 +82,39 @@ function tabsOf(container: HTMLElement): (string | null)[] {
 }
 
 describe('页签', () => {
-  it('不给召唤能力时那两个页签一个都不冒出来——上一轮那条裁决在这个世界里一个字没变', () => {
-    const view = render(<ConnectorsPane skills={[]} experts={[]} teams={[]} />);
+  it('关闭插件后它贡献的目录入口退出，宿主系统页仍然可用', async () => {
+    await appUiModuleHost.setEnabled('@topos/plugin-subagent', false);
+    await appUiModuleHost.setEnabled('@topos/plugin-team', false);
+    const view = render(<CatalogFixture />);
 
-    expect(tabsOf(view.container)).toEqual(['skills', 'plugins']);
+    expect(tabsOf(view.container)).toEqual([
+      'plugins',
+      '@topos/plugin-skill:skills',
+      '@topos/plugin-mcp:servers',
+    ]);
   });
 
   it('给了召唤能力时多出专家与专家团两档，技能与插件仍在', () => {
-    const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf()} />);
+    const view = render(<CatalogFixture summon={portOf()} />);
 
-    expect(tabsOf(view.container)).toEqual(['skills', 'plugins', 'summon-experts', 'summon-teams']);
+    expect(tabsOf(view.container)).toEqual([
+      'plugins',
+      '@topos/plugin-skill:skills',
+      '@topos/plugin-mcp:servers',
+      '@topos/plugin-subagent:catalog',
+      '@topos/plugin-team:catalog',
+      '@topos/plugin-team:workspace-teams',
+    ]);
   });
 
-  it('一位专家都装不到时那一档不出现——摆一个点进去是空的页签比不摆更糟', () => {
-    const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf({ experts: [] })} />);
+  it('启用但没有专家的目录保持入口，打开后呈现明确空态', async () => {
+    const view = render(<CatalogFixture summon={portOf({ experts: [] })} />);
 
-    expect(tabsOf(view.container)).toEqual(['skills', 'plugins', 'summon-teams']);
+    expect(tabsOf(view.container)).toContain('@topos/plugin-subagent:catalog');
+    await userEvent.click(
+      view.container.querySelector('[data-tab="@topos/plugin-subagent:catalog"]')!,
+    );
+    await waitFor(() => expect(view.container.querySelector('[data-summon-empty]')).not.toBeNull());
   });
 
   /**
@@ -105,18 +127,20 @@ describe('页签', () => {
    * 断言落在**页签露面的那一刻**而不是点击某个页签：一位都装不到时那一档整个不摆，
    * 于是"点进去再刷新"这条路对刚装上的第一个包永远走不通。
    */
-  it('目录页一露面就重新取一次目录——不然刚装上的专家包要敲一下 / 才出现', () => {
+  it('每次首次打开目录页都会取新目录，不依赖预先缓存', async () => {
     const onOpen = vi.fn();
-    render(<ConnectorsPane skills={[]} teams={[]} summon={portOf({ onOpen })} />);
-
-    expect(onOpen).toHaveBeenCalledTimes(1);
+    const view = render(<CatalogFixture summon={portOf({ onOpen })} />);
+    await userEvent.click(
+      view.container.querySelector('[data-tab="@topos/plugin-subagent:catalog"]')!,
+    );
+    await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1));
   });
 });
 
 describe('卡片', () => {
   async function openExperts(port: SummonPort = portOf()) {
     const user = userEvent.setup();
-    const view = render(<ConnectorsPane skills={[]} teams={[]} summon={port} />);
+    const view = render(<CatalogFixture summon={port} />);
     await user.click(view.getByText('专家'));
     return { user, view };
   }
@@ -127,9 +151,7 @@ describe('卡片', () => {
     const removable = { ...DESIGNER, removable: true as const, providerId: 'designer-plugin' };
     const builtin = { ...DESIGNER, id: 'builtin-designer' };
     const view = render(
-      <ConnectorsPane
-        skills={[]}
-        teams={[]}
+      <CatalogFixture
         summon={portOf({ experts: [removable, builtin] })}
         onRemoveSummon={onRemoveSummon}
       />,
@@ -261,9 +283,7 @@ describe('分类页签从数据派生', () => {
 
   async function openWith(cards: readonly SummonCard[]) {
     const user = userEvent.setup();
-    const view = render(
-      <ConnectorsPane skills={[]} teams={[]} summon={portOf({ experts: cards })} />,
-    );
+    const view = render(<CatalogFixture summon={portOf({ experts: cards })} />);
     await user.click(view.getByText('专家'));
     await waitFor(() => {
       if (view.container.querySelector('[data-summon-category]') === null) {
@@ -300,11 +320,7 @@ describe('分类页签从数据派生', () => {
   it('一个分类都没有时不摆分类那一排——一排只有「全部」的页签是噪音', async () => {
     const user = userEvent.setup();
     const view = render(
-      <ConnectorsPane
-        skills={[]}
-        teams={[]}
-        summon={portOf({ experts: [{ ...DESIGNER, category: undefined }] })}
-      />,
+      <CatalogFixture summon={portOf({ experts: [{ ...DESIGNER, category: undefined }] })} />,
     );
     await user.click(view.getByText('专家'));
 
@@ -323,9 +339,7 @@ describe('详情弹窗', () => {
     onSummonTask: (ref: SummonRef, prompt: string) => void = () => undefined,
   ) {
     const user = userEvent.setup();
-    const view = render(
-      <ConnectorsPane skills={[]} teams={[]} summon={port} onSummonTask={onSummonTask} />,
-    );
+    const view = render(<CatalogFixture summon={port} onSummonTask={onSummonTask} />);
     await user.click(view.getByText(tab));
     const card = await waitFor(() => {
       const node = view.container.querySelector(`[data-summon-card="${id}"]`);
@@ -404,7 +418,7 @@ describe('详情弹窗', () => {
 
   it('不给召唤能力时那条通栏与「试试这样问我」都不摆——点了没反应比不摆更糟', async () => {
     const user = userEvent.setup();
-    const view = render(<ConnectorsPane skills={[]} teams={[]} summon={portOf()} />);
+    const view = render(<CatalogFixture summon={portOf()} />);
     await user.click(view.getByText('专家'));
     await user.click(
       (await waitFor(() => {

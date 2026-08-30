@@ -35,9 +35,20 @@
   },
   "dependencies": {
     "@topos/core": "workspace:*",
+    "@topos/builtin-plugins": "workspace:*",
     "@topos/doctor": "workspace:*",
-    "@topos/experts": "workspace:*",
+    "@topos/experts": "workspace:*"
+  },
+  "devDependencies": {
     "@topos/plugin-automation": "workspace:*",
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
     "@topos/plugin-context": "workspace:*",
     "@topos/plugin-memory": "workspace:*",
     "@topos/plugin-mcp": "workspace:*",
@@ -51,15 +62,5 @@
     "@topos/plugin-skill": "workspace:*",
     "@topos/plugin-app-theme": "workspace:*",
     "@topos/plugin-wiki": "workspace:*"
-  },
-  "devDependencies": {
-    "@types/node": "^22.7.4",
-    "@typescript-eslint/eslint-plugin": "^8.8.0",
-    "@typescript-eslint/parser": "^8.8.0",
-    "@vitest/coverage-v8": "^2.1.2",
-    "eslint": "^8.57.1",
-    "eslint-plugin-topos": "workspace:*",
-    "typescript": "^5.6.2",
-    "vitest": "^2.1.2"
   }
 }

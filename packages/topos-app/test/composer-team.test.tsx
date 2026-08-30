@@ -13,12 +13,12 @@
  *
  * 因此本文件的两条判据是：**选中要发出 RPC**，且**编辑器里一个字都不多**。
  *
- * ## 选中发的是 `summon.select`，不是 `team.select`
+ * ## 选中发的是 `@topos/plugin-team.select`，不是 `@topos/plugin-team.select`
  *
  * 界面上「这一段带着谁」此前有**两份互不通知的缓存**（团队一份、召唤一份），而两份
  * 读的是宿主同一个字段——漂移的现象是「芯片说带着甲，`/` 里标着当前是乙」，两边都
  * 零报错。并作一份之后，从 `/` 选一个团队与召唤一个专家团走的是同一条路
- * （宿主那边 `team.select` 本来就是 `applySummon(..., { kind: 'team', id })`）。
+ * （宿主那边 `@topos/plugin-team.select` 本来就是 `applySummon(..., { kind: 'team', id })`）。
  *
  * 「会话建出来之前选的那一次」原本在本文件末尾，判据落在 `flushPendingTeam` 上；
  * 那个函数连同它那份缓存一起退役，同一组语义（没选过 / 显式取消 / 没有会话 /
@@ -45,17 +45,25 @@ function teamBridge(current: string | null = null): ReturnType<typeof createFake
   const inner = host.call.bind(host);
   return Object.assign(host, {
     async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
-      if (method === 'team.list') {
+      if (method === '@topos/plugin-team.list') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { names: ['review'], builtin: ['research-brief'] };
+        return {
+          teams: ['review', 'research-brief'].map((id) => ({
+            kind: 'team',
+            id,
+            lead: id,
+            members: [],
+            skills: [],
+          })),
+        };
       }
-      if (method === 'team.current') {
+      if (method === '@topos/plugin-team.current') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { name: current };
+        return { summoned: current === null ? null : { kind: 'team', id: current } };
       }
-      if (method === 'team.select') {
+      if (method === '@topos/plugin-team.select') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { name: params?.name ?? null };
+        return { summoned: { kind: 'team', id: params?.id } };
       }
       return inner(method, params);
     },
@@ -63,7 +71,7 @@ function teamBridge(current: string | null = null): ReturnType<typeof createFake
 }
 
 /**
- * 一个**会中途长出新团队**的宿主：第一次 `team.list` 只有 `review`，之后多一个
+ * 一个**会中途长出新团队**的宿主：第一次 `@topos/plugin-team.list` 只有 `review`，之后多一个
  * `fresh`。模型可以在会话中途 `team_create` 出一个新团队，而一份开场缓存里没有它
  * ——用户刚让它建完，选择器里却找不到。
  */
@@ -73,14 +81,22 @@ function growingTeamBridge(): ReturnType<typeof createFakeHost> {
   let listed = 0;
   return Object.assign(host, {
     async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
-      if (method === 'team.list') {
+      if (method === '@topos/plugin-team.list') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
         listed += 1;
-        return { names: listed <= 1 ? ['review'] : ['review', 'fresh'], builtin: [] };
+        return {
+          teams: (listed <= 1 ? ['review'] : ['review', 'fresh']).map((id) => ({
+            kind: 'team',
+            id,
+            lead: id,
+            members: [],
+            skills: [],
+          })),
+        };
       }
-      if (method === 'team.current') {
+      if (method === '@topos/plugin-team.current') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { name: null };
+        return { summoned: null };
       }
       return inner(method, params);
     },
@@ -124,7 +140,7 @@ describe('/ 里的团队分区', () => {
     await waitFor(() => {
       expect(
         document.querySelector(
-          '[data-slash-menu] [data-asset-kind="team"][data-asset-id="review"]',
+          '[data-slash-menu] [data-plugin-owner="@topos/plugin-team"][data-command-id="review"]',
         ),
       ).not.toBeNull();
     });
@@ -141,11 +157,11 @@ describe('/ 里的团队分区', () => {
 
     await waitFor(() => {
       // 开场那一份缓存里没有它；不重新取的话，用户刚让模型建完就在这儿找不到。
-      expect(document.querySelector('[data-slash-menu] [data-asset-id="fresh"]')).not.toBeNull();
+      expect(document.querySelector('[data-slash-menu] [data-command-id="fresh"]')).not.toBeNull();
     });
   });
 
-  it('选中发出 summon.select，**而且编辑器里一个字都不多**——它不是 mention', async () => {
+  it('选中发出 @topos/plugin-team.select，**而且编辑器里一个字都不多**——它不是 mention', async () => {
     const host = teamBridge();
     const user = userEvent.setup();
     render(<App initial={withSession()} bridge={host} />);
@@ -154,7 +170,7 @@ describe('/ 里的团队分区', () => {
     await user.keyboard('/');
     const row = await waitFor(() => {
       const node = document.querySelector(
-        '[data-slash-menu] [data-asset-kind="team"][data-asset-id="review"]',
+        '[data-slash-menu] [data-plugin-owner="@topos/plugin-team"][data-command-id="review"]',
       ) as HTMLElement | null;
       if (node === null) {
         throw new Error('/ 里没有团队这一分区');
@@ -165,7 +181,9 @@ describe('/ 里的团队分区', () => {
     await user.click(row);
 
     await waitFor(() => {
-      expect(host.calls.find((one) => one.method === 'summon.select')?.params).toMatchObject({
+      expect(
+        host.calls.find((one) => one.method === '@topos/plugin-team.select')?.params,
+      ).toMatchObject({
         kind: 'team',
         id: 'review',
       });

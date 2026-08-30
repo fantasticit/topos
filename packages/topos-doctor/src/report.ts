@@ -72,12 +72,6 @@ function sandboxLines(facts: SandboxFacts): readonly string[] {
   ];
 }
 
-function skillLine(facts: DoctorFacts['skills']): string {
-  return facts.discovered
-    ? `技能：${facts.detail}${facts.names.length === 0 ? '' : `（${facts.names.join('、')}）`}`
-    : `技能：探测失败 —— ${facts.detail}`;
-}
-
 /**
  * 报告正文。行数**不随事实变化**：沙箱那一项在两个分支上都是两行，
  * 少一行会让按下标取用的调用方全部错位。
@@ -87,6 +81,8 @@ export function doctorReportLines(facts: DoctorFacts): readonly string[] {
     endpointLine(facts.endpoint),
     sourceLine(facts.endpoint.sources),
     ...sandboxLines(facts.sandbox),
-    skillLine(facts.skills),
+    ...Object.entries(facts.plugins ?? {})
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([owner, value]) => `${owner}：${JSON.stringify(value)}`),
   ];
 }

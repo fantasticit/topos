@@ -1,32 +1,23 @@
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 
 import {
+  applyKernelPluginRuntimeContexts,
   beginRun,
   createAgent,
   createOpenAITransport,
-  openSessionContext,
   UNRESTRICTED_SANDBOX_MODE,
-  USER_SKILLS_DIRNAME,
   isSandboxError,
   type AgentConfig,
   type AgentEvent,
   type InputResponder,
+  type RunContext,
   type SandboxMode,
   type UsageField,
 } from '@topos/core';
-import type { Tool } from '@topos/core';
-import { createSkillInstallTool } from '@topos/plugin-skill';
-import {
-  EMPTY_MCP_CONFIG,
-  mcpBoundaryGuard,
-  mcpToolIntegration,
-  openMcpRuntime,
-  readMcpConfig,
-  type McpConfigDoc,
-  type McpRuntime,
-  type McpRuntimeDiagnostic,
-} from '@topos/plugin-mcp';
+import { hostPluginRuntimeServices } from './plugin-runtime-services.js';
+import { registerPluginPermission } from './plugin-permissions.js';
+import { openHostPluginScope, releaseHostPluginScopes } from './plugin-scopes.js';
+import { hostSessionContext } from './plugin-sessions.js';
 import {
   buildAgentProcessEnv,
   defaultWritableRootsFor,
@@ -36,7 +27,6 @@ import {
 
 import { createDesktopBoundary } from './boundary.js';
 import { commandCapabilityOf } from './command-capability.js';
-import { themesRoot } from '@topos/plugin-app-theme';
 import { rateLimiterFor } from './rate-limit-registry.js';
 import { createRunRemedy } from './run-remedy.js';
 import { drainAfterRun } from './run-queue.js';
@@ -44,14 +34,13 @@ import { drainAfterRun } from './run-queue.js';
 import { DEFAULT_TURN_BUDGET, runWiringOf } from './run-wiring.js';
 import { readDisabledCapabilities } from './capability-state.js';
 import { capabilityEnabledSet } from './host-capabilities.js';
-
 import {
-  capabilityEnabled,
-  HOST_ENV_KEYS,
-  type RunDriver,
-  type RunSubmit,
-  type ToposHost,
-} from './host.js';
+  kernelPluginCapabilitiesOf,
+  kernelPluginRuntimeContextsOf,
+  kernelPluginPromptDefaultsOf,
+} from './kernel-plugins.js';
+
+import { type RunDriver, type RunSubmit, type ToposHost } from './host.js';
 import { HOST_REQUIRED_ENFORCEMENT, type ModelProfile } from './types.js';
 
 /**
@@ -171,93 +160,6 @@ function execConfigOf(
  * `never-ran`，第一次撞上就终止整轮，所以这条帧必然紧随其后，而且只有一条。
  */
 /**
- * 这次运行额外装哪些工具：**今天只剩技能安装一样**。
- *
- * 它此前还装着桌面外观那几件，而那正是 `extraTools` 这条口子的老毛病：它是**一个
- * 字段**，两处各写一个分支，后写的把前一个整个盖掉，而覆盖没有任何一处会报错——
- * 只是某一类工具在模型的表里悄悄消失。本文件真的为它栽过一次。
- *
- * **外观已经成了 `@topos/plugin-app-theme`**，走 `toolExtensions`（数组，不抢位），
- * 装配点在 `run-wiring.ts`。挡着它插件化的那两条理由（沙箱写不进 `<home>/desktop/`、
- * 子进程发不了进程内广播）写于插件还是子进程的年代，今天一条都不成立。
- *
- * **这里曾经还有第三样：沙箱插件贡献的工具**（`enabledPluginTools`，一次调用起一个
- * 进程、清单声明权限、`plugins/enabled.json` 白名单）。整条机制已经退役。运行时装进来
- * 的插件现在走内核那条路（`kernel-plugins.ts` → `AgentConfig.toolExtensions`），
- * 图像那两块则成了 `@topos/plugin-image-understanding` 与 `@topos/plugin-image-generation`
- * ——凭据不再穿任何进程边界。
- */
-function extraToolsOf(
-  host: ToposHost,
-  ask: InputResponder,
-  run: { readonly signal: AbortSignal },
-): readonly Tool[] {
-  return capabilityEnabled(host.env, HOST_ENV_KEYS.skillInstall)
-    ? [
-        createSkillInstallTool({
-          ask,
-          // 落点是用户级：技能跟着人走，装在工作区里的话换个工作区就得再装一遍。
-          skillsDir: path.join(host.process.home, USER_SKILLS_DIRNAME),
-          signal: run.signal,
-        }),
-      ]
-    : [];
-}
-
-async function readHostMcpConfig(host: ToposHost): Promise<McpConfigDoc> {
-  const enabledCapabilities = capabilityEnabledSet({
-    env: host.env,
-    disabled: await readDisabledCapabilities(host.process.docs),
-  });
-  return enabledCapabilities.has('mcp') ? readMcpConfig(host.process.docs) : EMPTY_MCP_CONFIG;
-}
-
-async function openHostMcpRuntime(
-  config: McpConfigDoc,
-  environment: Readonly<Record<string, string | undefined>>,
-  workspaceRoot: string,
-  ask: InputResponder,
-  signal: AbortSignal,
-  reservedToolNames: readonly string[],
-): Promise<McpRuntime> {
-  return openMcpRuntime(config, {
-    workspaceRoot,
-    environment,
-    input: ask,
-    signal,
-    reservedToolNames,
-  });
-}
-
-function emitMcpDiagnostic(
-  host: ToposHost,
-  sessionId: string,
-  journal: ReturnType<ToposHost['journalOf']>,
-  diagnostic: McpRuntimeDiagnostic,
-): void {
-  host.emitFrame(
-    sessionId,
-    journal.event({
-      type: 'notice',
-      level: 'warn',
-      code: 'MCP_SERVER_UNAVAILABLE',
-      message: `MCP 服务器 ${diagnostic.serverId} 已隔离：${diagnostic.message}`,
-    }),
-  );
-}
-
-function emitMcpDiagnostics(
-  host: ToposHost,
-  sessionId: string,
-  journal: ReturnType<ToposHost['journalOf']>,
-  runtime: McpRuntime,
-): void {
-  for (const diagnostic of runtime.diagnostics) {
-    emitMcpDiagnostic(host, sessionId, journal, diagnostic);
-  }
-}
-
-/**
  * 权限应答通道：把一次边界拦截变成界面上一张等着人点的卡片。
  *
  * 抽成具名函数是行数逼出来的，但它本来就该有名字——三件事（发帧、把会话置为
@@ -343,13 +245,7 @@ function emitRemedy(
 /**
  * 模型能碰 `.topos` 的哪一部分：边界表 + 开放给它写的那几个目录。
  *
- * 主题就住在 `themesRoot(home)`，这正是用户要的"模型写得进新主题"。名字由本包
- * 拥有（核心不认识 `desktop/` 这个命名空间），**判定由核心拥有**：
- * `assertRuntimeWriteAccess` 会拒绝任何把捆绑的 Node、插件产物、会话日志或明文
- * 密钥圈进来的根，所以这里不可能一不小心开得太宽——写错了是装配期当场炸。
- *
- * **不进沙箱的可写根**（`extraWritableRoots`）：那是 `Bash` 那条路，把主题目录
- * 一并交给受限进程，等于用一个只为写 JSON 开的口子换来一整片可被 `rm -rf` 的目录。
+ * 插件自行声明运行时可写根，统一安装器合并，核心拒绝覆盖必需的运行时文件。
  */
 export function runtimeAccessOf(
   host: ToposHost,
@@ -382,7 +278,6 @@ export function runtimeAccessOf(
       resolver: host.process.pathResolver,
       workspaceRoot,
     }),
-    runtimeWritableRoots: [themesRoot(host.process.home)],
     /*
      * **整个用户主目录进可写集合。**
      *
@@ -429,14 +324,24 @@ function transportFor(
 }
 
 /** 已完成装配后的异步模型循环；所有正常与失败收尾只从这里发生。 */
+async function disposeRunResources(host: ToposHost, run: RunContext): Promise<void> {
+  const errors: unknown[] = [];
+  try {
+    await releaseHostPluginScopes(host, [run]);
+  } catch (error) {
+    errors.push(error);
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(errors, '运行资源释放失败。');
+  }
+}
+
 function startPreparedAgent(
   host: ToposHost,
   submit: RunSubmit,
   agent: ReturnType<typeof createAgent>,
   journal: ReturnType<ToposHost['journalOf']>,
-  mcp: McpRuntime,
   run: ReturnType<typeof beginRun>,
-  sessionCtx: ReturnType<typeof openSessionContext>,
 ): void {
   let failure: string | undefined;
   void agent
@@ -454,24 +359,22 @@ function startPreparedAgent(
     })
     .finally(async () => {
       try {
-        await mcp.close();
+        await disposeRunResources(host, run);
       } catch {
         host.emitFrame(
           submit.sessionId,
           journal.event({
             type: 'notice',
             level: 'warn',
-            code: 'MCP_CLOSE_FAILED',
-            message: 'MCP 连接关闭失败；本轮其余资源已继续清理。',
+            code: 'RUNTIME_CLEANUP_FAILED',
+            message: '部分运行资源关闭失败；本轮其余资源已继续清理。',
           }),
         );
       } finally {
         host.runBudget.release();
         host.requests.dropSession(submit.sessionId);
-        host.mcpWorkspaceApprovals.end(submit.sessionId);
         host.dropJournal(submit.sessionId);
         run.dispose();
-        sessionCtx.dispose();
         host.emitStatus(submit.sessionId, 'idle', failure);
         /*
          * **队里还压着话就交给泵**，不在这里自己 `dequeue` 了喂回 `submit`。
@@ -485,34 +388,33 @@ function startPreparedAgent(
     });
 }
 
-async function prepareRunMcp(input: {
-  readonly host: ToposHost;
-  readonly submit: RunSubmit;
-  readonly workspace: Awaited<ReturnType<ToposHost['workspaceOf']>>;
-  readonly journal: ReturnType<ToposHost['journalOf']>;
-  readonly config: McpConfigDoc;
-  readonly runtime: McpRuntime;
-}) {
-  emitMcpDiagnostics(input.host, input.submit.sessionId, input.journal, input.runtime);
-  const workspaceAllowedServerIds = await input.host.mcpWorkspaceApprovals.begin(
-    input.submit.sessionId,
-    input.workspace.scope.dir,
-    input.config,
-    input.runtime,
-  );
-  const integration = mcpToolIntegration(input.runtime, (diagnostic) =>
-    emitMcpDiagnostic(input.host, input.submit.sessionId, input.journal, diagnostic),
-  );
-  return { integration, workspaceAllowedServerIds };
-}
-
-function mcpBoundaryOf(
-  runtime: McpRuntime,
-  fallback: Parameters<typeof mcpBoundaryGuard>[2],
-  prepared: Awaited<ReturnType<typeof prepareRunMcp>>,
-) {
-  return (tools: readonly Tool[]) =>
-    mcpBoundaryGuard(runtime, tools, fallback, prepared.workspaceAllowedServerIds);
+async function applyHostPluginRuntime(
+  host: ToposHost,
+  run: RunContext,
+  config: AgentConfig,
+): Promise<AgentConfig> {
+  const scope = await openHostPluginScope(host, run);
+  const disabled = await readDisabledCapabilities(host.process.docs);
+  const enabled = capabilityEnabledSet({
+    env: host.env,
+    disabled,
+    plugins: kernelPluginCapabilitiesOf(host),
+  });
+  const runtimeContexts = await kernelPluginRuntimeContextsOf(host, enabled);
+  const seeded = {
+    ...config,
+    promptContext: {
+      ...config.promptContext,
+      flags: { ...kernelPluginPromptDefaultsOf(host), ...config.promptContext?.flags },
+    },
+  };
+  return applyKernelPluginRuntimeContexts(runtimeContexts, run, seeded, {
+    ...(await hostPluginRuntimeServices(host, enabled, run)),
+    scope,
+    onDispose: scope.onDispose,
+    onPermissionApproval: (handler) =>
+      scope.onDispose(registerPluginPermission(host, run.session.sessionId, handler)),
+  });
 }
 
 /**
@@ -524,14 +426,12 @@ const startRun: RunDriver = async (host, submit) => {
   const parts = await host.requireModel(submit.modelProfileId);
   const session = host.sessions.require(submit.sessionId);
   const workspace = await host.workspaceOf(session.workspaceId);
-  const mcpConfig = await readHostMcpConfig(host);
   const runId = randomUUID();
   host.journalOf(submit.sessionId, runId);
   host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
   host.emitStatus(submit.sessionId, 'running');
-  const sessionCtx = openSessionContext(workspace, { sessionId: submit.sessionId });
+  const sessionCtx = hostSessionContext(host, workspace, submit.sessionId);
   const run = beginRun(sessionCtx, { runId });
-  let mcp: McpRuntime | undefined;
   try {
     /*
      * **把原因原样传下去**。`run.abort()` 不带原因的话，用户按停、会话归档、宿主收场
@@ -561,76 +461,10 @@ const startRun: RunDriver = async (host, submit) => {
     if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
       emitRunUnconfined(host, submit.sessionId, journal);
     }
-    const { workRuntime, wiring } = await runWiringOf({
-      host,
-      run,
-      workspace,
-      exec,
-      submit,
-      journal,
-      profile: parts.profile,
-      /*
-       * **外观那几件工具要的就是这一个 `ask`**（换主题、改排版每一次都得用户当场点头）。
-       * 另造一份的话，弹窗会走一条界面不认识的通道——与技能安装同一条规矩，
-       * 所以这里递的是上面那个，不是新建的。
-       */
-      ask,
-    });
-    const hostTools = extraToolsOf(host, ask, run);
-    mcp = await openHostMcpRuntime(
-      mcpConfig,
-      host.env,
-      workspace.scope.root,
-      ask,
-      run.signal,
-      hostTools.map((tool) => tool.name),
-    );
-    const runMcp = mcp;
-    const preparedMcp = await prepareRunMcp({
-      host,
-      submit,
-      workspace,
-      journal,
-      config: mcpConfig,
-      runtime: runMcp,
-    });
+    const wiring = await runWiringOf(host);
     const runtimeAccess = runtimeAccessOf(host, workspace.scope.root, submit);
-    const agentConfig: AgentConfig = {
-      /*
-       * **六个能力块插件的装配**：工具贡献 · 派生运行扩展 · 配置口袋 · 提示词标志与变量，
-       * 四个键**一处产出**。
-       *
-       * 一处产出这件事是纪律不是审美：这份配置靠若干次 `...` 展开拼起来，同一个键写两处，
-       * 后写的把前一处整个盖掉，而**没有任何一处会报错**。本文件为 `extraTools` 栽过一次
-       * （两个互斥分支各写一个，一类工具悄悄消失）。
-       *
-       * 执行体注册表从这里进去（`WorkConfig.executors`）：派给成员或后台作业的项靠它才真的
-       * 跑起来，也靠它在被级联收尾时真的被掐掉。
-       */
+    const baseAgentConfig: AgentConfig = {
       ...wiring,
-      toolExtensions: [...(wiring.toolExtensions ?? []), preparedMcp.integration.toolExtension],
-      toolFinalizers: [...(wiring.toolFinalizers ?? []), preparedMcp.integration.toolFinalizer],
-      /*
-       * **技能安装工具**。缺了它的后果实测过：用户说「装这个技能」，模型手里没有
-       * 工具，只能改用 `Bash` 手工克隆——而沙箱的环境表是空的（`$HOME` 为空、
-       * `PATH` 里没有 git / npx），`<ws>/skills/` 又在可写边界之外。它一路撞
-       * `npx: command not found`、`/.nvm/...`、npm 缓存无权限，十四次调用之后把技能
-       * 装进了 `~/.claude/skills`，**而不是工作区**——于是 `Skill` 永远加载不到它。
-       * 整个过程没有任何一处报错，用户只看到 agent 忙活半天然后事情没成。
-       *
-       * 与命令行同一份实现、同一个开关名（`@topos/plugin-skill`）：同一台机器上
-       * 两个宿主对同一句话的理解必须一致。
-       */
-      /*
-       * 两类额外工具合成一份：技能安装与桌面外观，各由一个开关控制。
-       *
-       * **必须合并**：两处各写一个 `extraTools` 的话，后写的会把前一个整个盖掉——
-       * 而那种覆盖没有任何地方会报错，只是某一类工具在模型的表里悄悄消失。
-       *
-       * **图像那两块不从这里进**：它们是那两个插件包的工具贡献，走 `wiring` 那条
-       * （`toolExtensions`），因此拿得到这次装配真正在用的那份运行上下文。
-       */
-      ...(hostTools.length === 0 ? {} : { extraTools: hostTools }),
       /*
        * **RPM 闸**：档案里填了额度才装（见 `rateLimitConfigOf`）。
        *
@@ -659,25 +493,22 @@ const startRun: RunDriver = async (host, submit) => {
       requiredEnforcement: HOST_REQUIRED_ENFORCEMENT,
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
-      boundaryForTools: mcpBoundaryOf(runMcp, runtimeAccess.boundary, preparedMcp),
       permission: permissionResponder(host, submit.sessionId, journal),
       ask,
       events: emitEvents(host, submit.sessionId, journal),
     };
-    // 回填：成员执行体要这份配置，收尾器要**包过发布层的**那份工作项存储。
-    const agent = workRuntime.ready(createAgent(run, agentConfig), agentConfig);
-    startPreparedAgent(host, submit, agent, journal, runMcp, run, sessionCtx);
+    const agentConfig = await applyHostPluginRuntime(host, run, baseAgentConfig);
+    const agent = createAgent(run, agentConfig);
+    startPreparedAgent(host, submit, agent, journal, run);
   } catch (error) {
     try {
-      await mcp?.close();
+      await disposeRunResources(host, run);
     } catch {
       // 关闭失败不得替换真正的装配错误；下面仍会释放本轮所有本地资源。
     } finally {
       host.requests.dropSession(submit.sessionId);
-      host.mcpWorkspaceApprovals.end(submit.sessionId);
       host.dropJournal(submit.sessionId);
       run.dispose();
-      sessionCtx.dispose();
     }
     throw error;
   }

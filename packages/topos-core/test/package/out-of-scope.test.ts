@@ -109,6 +109,14 @@ describe('本 change 未实现的五件事', () => {
    */
   const PLUGIN_MACHINERY = [
     'PluginError',
+    'activateKernelPluginDefinition',
+    'activateKernelPluginDefinitions',
+    'applyKernelPluginRuntimeContexts',
+    'createKernelPluginScope',
+    'createKernelPluginScopeManager',
+    'orderPluginCapabilities',
+    'pluginSessionRelationOf',
+    'resolvePluginAssetOwner',
 
     /*
 
@@ -137,6 +145,7 @@ describe('本 change 未实现的五件事', () => {
     // `createNodePluginTrustStore` / `discoverKernelPlugins` 刻意留在包内。
     // 插件 `activate` 收到的那份注册面的工厂：两个宿主共用一份形状。
     'createKernelPluginRegistry',
+    'installKernelPluginProcess',
     'loadKernelPlugins',
     'parseKernelPluginManifest',
     'pluginTrustLedgerPath',

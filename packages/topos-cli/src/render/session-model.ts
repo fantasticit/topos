@@ -14,11 +14,11 @@
  * 会话级的几个累计量也在这里，且刻意只留**和**不留明细：明细随轮数线性增长，
  * 而状态栏与 `/context` 要的只有一个数。真要看明细，会话日志里逐条都在。
  */
-import { EXCERPT_LINES, excerptLineCount } from './artifact.js';
+import { PLUGIN_PREVIEW_LINES } from './plugin-lines.js';
 import { reduceTranscript } from './model.js';
 import type { TranscriptLedger } from './model.js';
 import type {
-  FrozenArtifact,
+  FrozenPluginLines,
   FrozenBody,
   FrozenEntry,
   FrozenTool,
@@ -87,7 +87,7 @@ export interface ReplViewState {
   /** 最近一条被折叠的工具输出。**展开面板要显示的就是它**，不必回扫静态区。 */
   readonly lastCollapsed: FrozenTool | undefined;
   /** 最近一条摘录被截断的产出。与 `lastCollapsed` 互斥：谁后冻结谁占 Ctrl+O。 */
-  readonly lastArtifact: FrozenArtifact | undefined;
+  readonly lastPluginLines: FrozenPluginLines | undefined;
   /**
    * 瞬时区当前挂着的通知。**它不在 `transcript` 里**，这一点是结构性的：
    * `transcript.frozen` 是静态区，进去的东西再也不会走；通知必须走得掉。
@@ -103,7 +103,7 @@ export function emptyReplView(transcript: TranscriptState): ReplViewState {
     writes: 0,
     running: false,
     lastCollapsed: undefined,
-    lastArtifact: undefined,
+    lastPluginLines: undefined,
     notices: [],
   };
 }
@@ -228,10 +228,10 @@ function trackCollapsed(before: TranscriptState, after: ReplViewState): ReplView
     return after;
   }
   if (body.kind === 'tool' && body.outputLines > 1) {
-    return { ...after, lastCollapsed: body, lastArtifact: undefined };
+    return { ...after, lastCollapsed: body, lastPluginLines: undefined };
   }
-  if (body.kind === 'artifact' && excerptLineCount(body.excerpt) > EXCERPT_LINES) {
-    return { ...after, lastArtifact: body, lastCollapsed: undefined };
+  if (body.kind === 'plugin-lines' && body.lines.length > PLUGIN_PREVIEW_LINES) {
+    return { ...after, lastPluginLines: body, lastCollapsed: undefined };
   }
   return after;
 }

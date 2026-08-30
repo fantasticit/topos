@@ -9,7 +9,18 @@
  * 它——读不回来就等于历史整段作废。判据从 `isModelVisible` 挪到了**这个包的投影表**，
  * 因为"这条事件模型看不看得见"现在由本包的注册回答，而不再是 core 的类型面。
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { SUBAGENT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+let plugins = createKernelPluginRegistry();
+beforeEach(async () => {
+  plugins = createKernelPluginRegistry();
+  await activateKernelPluginDefinition(plugins, SUBAGENT_BUILTIN_PLUGIN, { provenance: 'builtin' });
+});
+afterEach(() => {
+  plugins.dispose();
+});
 
 import {
   fabricatedStrings,

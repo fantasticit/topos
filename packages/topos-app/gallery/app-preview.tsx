@@ -1,11 +1,11 @@
 import { createRoot } from 'react-dom/client';
 
 import { App } from '@/App.js';
-import { initialState, type AppState, type LaunchpadAsset } from '@/app-state.js';
+import { initialState, type AppState } from '@/app-state.js';
 import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
-import type { LibraryRow, ListedModel, ListedWorkspace } from '@/live-state.js';
+import type { ListedModel, ListedWorkspace } from '@/live-state.js';
 import type { ServerFrame } from '@topos/core/protocol';
-import { EXPERTS, MARKDOWN_BODY, SKILLS } from './fixtures.js';
+import { MARKDOWN_BODY } from './fixtures.js';
 import 'antd/dist/reset.css';
 import '@/tokens.css';
 import '@/native-chrome.css';
@@ -67,21 +67,6 @@ function transcript(): TranscriptState {
   return frames.reduce(applyFrame, emptyTranscript());
 }
 
-const ASSETS: readonly LaunchpadAsset[] = [
-  ...EXPERTS.map((one) => ({
-    kind: 'expert' as const,
-    id: one.name,
-    workspaceId: WORKSPACE,
-    ...(one.description === undefined ? {} : { summary: one.description }),
-  })),
-  ...SKILLS.map((one) => ({
-    kind: 'skill' as const,
-    id: one.name,
-    workspaceId: WORKSPACE,
-    ...(one.description === undefined ? {} : { summary: one.description }),
-  })),
-];
-
 const WORKSPACES: readonly ListedWorkspace[] = [
   { id: WORKSPACE, name: 'Topos 研发' },
   { id: 'ws-notes', name: '产品资料' },
@@ -104,7 +89,7 @@ const MODELS: readonly ListedModel[] = [
   },
 ];
 
-const LIBRARY: readonly LibraryRow[] = [
+const LIBRARY = [
   {
     id: 'a1',
     name: 'review-transcript.md',
@@ -171,11 +156,16 @@ if (root !== null) {
   createRoot(root).render(
     <App
       initial={stateOf()}
-      assets={ASSETS}
       workspaces={WORKSPACES}
       models={MODELS}
       currentModelId="sonnet"
-      library={LIBRARY}
+      bridge={{
+        call: async (method) => (method.endsWith('.search-all') ? LIBRARY : []),
+        subscribe: () => () => undefined,
+        attach: () => undefined,
+        close: () => undefined,
+        closed: new Promise(() => undefined),
+      }}
       transcript={transcript()}
     />,
   );

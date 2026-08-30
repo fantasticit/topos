@@ -20,6 +20,14 @@
 每项贡献都由 `forPlugin(pluginId)` 绑定归属，插件不得自报 owner。注册失败原子回滚；冲突
 fail closed；`disposePlugin` 必须摘除该 owner 的全部进程级与收集面贡献，不能影响其他插件。
 
+owner 的唯一真相是 `package.json.name`，官方与动态插件同样使用完整包名，例如
+`@topos/plugin-automation`。`automation` 只是能力 id，不再兼作加载身份。RPC、UI route、
+诊断索引使用 canonical owner；提示词 section 使用既有净化函数生成 owner 前缀。
+
+拦截器按 `preparation | extension` 阶段执行，缺省为 `extension`。官方与动态受信插件
+使用同一阶段契约，官方顺序统一迁至插件顺序区间，不通过 builtin provenance 绕过校验。
+阶段不会改变 owner 归属、权限或撤销规则。
+
 ## 二、单一发行目录
 
 新增 `@topos/builtin-plugins`。它只聚合官方插件 Module，不具体化任何 Seam，因此不是第三个
@@ -39,8 +47,17 @@ lockfile，不允许修改四个通用宿主的领域分支。用户插件继续
 - CLI Adapter 提供一次性作用域、命令 IO、daemon 健康，但不启动常驻 worker；
 - 测试 fake 是第二个真实 Adapter，用来验证 Seam，而不是 mock 某个具体插件实现。
 
+CLI 提供 `openProcess/now/daemonHealth`；`openProcess` 返回组合根已经具体化的进程及其
+disposer，插件不能复制宿主配置解析。健康服务保留完整 `HealthVerdict`，不抹去原因与时间。
+运行 Adapter 提供模型配置读取、fetch、命名空间配置读取、能力可用性与 lifecycleId；
+模型端口的选择策略归插件，实际 transport 与配置事实归组合根。
+
 插件不得接触 `ToposHost`、CLI 内部 dispatch 或 App store。需要插件专有语义时，Interface
 归插件包；需要宿主事实时，经通用 port 传入。
+
+需要公开只读目录的 control contribution 可声明 `catalog` 组名。宿主的 `plugin.catalog`
+只调用已经显式标记且启用的贡献，返回 `{owner, items}[]`；App 不解释插件 payload。
+插件间目录消费者负责解释自己的协议，宿主不再知道技能、专家团等目录方法名。
 
 ## 四、四层生命周期
 
@@ -49,8 +66,20 @@ lockfile，不允许修改四个通用宿主的领域分支。用户插件继续
 MCP 连接与 memory repository 属 workspace；team/subagent 派生关系属 session；context
 压缩与工具面属 run。
 
-运行中批准一个需要 process lifecycle 的插件不当场安装，返回 `restartRequired`；ESM 无法
-真正卸载的事实保持公开。纯收集面贡献可在下一次作用域创建时生效。
+运行中批准声明 process lifecycle、scoped service 或 runtime context 的插件时，整包延期并返回
+`restartRequired`；同批依赖它的能力也传递延期。批准写入信任账本，但延期 owner 不进入运行注册表，
+后续 reload 不得让其复活。全新进程才正常安装。纯收集面贡献可立即注册，在后续作用域中消费。
+延期期间若包内容又变化，再次批准明确拒绝并要求先重启、再审核新内容，不能假报已批准新摘要。
+ESM 无法真正卸载的事实保持公开。
+
+能力关闭与插件卸载是两个不同操作。关闭能力会停止模型工具、提示词、直接拦截器、命令、资产选择
+和对应 UI；同 owner 声明多项能力时要求全部有效。历史事件仍可投影。管理控制与 process/scoped
+基础设施保持驻留，允许调整配置、查询状态或清除选择；自主后台业务必须在每次执行前检查通用
+`adapters.enabled`（定时任务遵循此规则），不能把驻留等同于继续执行已禁用业务。撤销信任、卸载
+或安装失败则回收 owner 的全部受管资源及依赖闭包。SDK 不承诺能力开关自动重建全部作用域。
+
+桌面组合根使用持久化的能力偏好；CLI 保留其既有环境变量开关，通过插件声明的 `envKey` 和
+`environment` 暴露配置与帮助。二者共享贡献协议，但不暗读对方私有偏好文件。
 
 ## 五、控制面、CLI 与诊断
 
@@ -66,42 +95,81 @@ ProcessContext 前同步解析 argv；改变它会让 `--help` 与参数错误�
 health、doctor 与诊断归 `DiagnosticRegistry`，automation、skill 等不得再向宿主诊断文件写
 领域分支。
 
+### 独立界面的主题上下文
+
+独立 UI bundle 自带框架实例，独立 React 根不会继承 App 的 ConfigProvider。使用 Antd 的官方
+插件通过可选 `@topos/ui-extension/antd` 接收外观服务，在自己的组件库实例内建立 provider，
+订阅主题变化并在卸载时释放。SDK 默认入口仍不依赖 React/Antd。宿主与插件快照共用外观
+表面计算，覆盖原生材质、明暗模式与自定义主题，不能用“原生”一律替换成默认色板。
+
+### 桌面发行的依赖闭包
+
+sidecar 工作区包清单从 host 的生产 `workspace:` 依赖递归生成，不再复制官方插件名单。
+外部包从真实消费者的 Node 搜索路径定位包根，允许只导出子路径的包。发行目标先确定当前
+消费者所有直接依赖绑定，再递归展开；相同可见源复用，版本冲突保留私有位置，host 根绑定
+先于提升的传递依赖。禁止覆盖既有不同源；无法无损展开的遮蔽循环明确拒绝。
+
+验收必须使用没有开发树 `NODE_PATH` 的真实 Node 加载发行树，检查入口、资源、凭据与停机，
+不能只检查 dist 存在。新增插件只需自身依赖与 catalog 登记，不再要求手工修改桌面铺包表。
+
+诊断选择使用 `plugins[canonicalOwner] = resourceIds`，归档使用 `plugins[canonicalOwner]`。
+插件提供通用 target（resourceId、label、detail、sessionRefs），注册器绑定不可伪造的 owner；
+App 用同一资源选择器渲染，宿主只合并通用 sessions/doctor/heartbeat。退役内部的
+automation 专属选择与归档 JSON shape，不在 host 留兼容领域字段。
+
 ## 六、插件间服务
 
 新增按作用域解析的 `ScopedServiceRegistry`。它不属于 core 的十个能力接缝：token 由拥有
 该概念的插件定义。work 发布工作项存储/执行体注册；subagent、team、workflow、memory 消费。
-依赖解析按 descriptor 拓扑排序，缺失依赖明确停用，不静默降级。
+依赖解析按 descriptor 拓扑排序；必需依赖缺失明确停用，可选依赖允许插件声明的受控降级。memory到work为可选运行期服务依赖，缺少后台工作执行器不应禁用记忆CRUD。
 
 ## 七、App UI Extension Interface
 
 React 不进入 core。新增浏览器安全的 `@topos/ui-extension`，插件 UI 与 App 同时依赖它。
-动态 UI 使用 framework-neutral `mount(container, signal, context): disposer`，避免第二份 React
-和 app→plugin→app 环；官方静态 UI 可在内部使用 React，但对 App 暴露相同 mount Interface。
+动态 UI 使用 framework-neutral `mount(container, input, context): { update, dispose }`，不共享
+App私有React context，也不形成app→plugin→app环；静态UI暴露同一接口。可选的
+`@topos/ui-extension/react`复用根并延迟到微任务卸载，避免宿主React提交阶段递归卸载。
+同容器重新挂载递增generation并重置组件状态，旧释放句柄不得伤及新实例。
 
-App 拥有以下十个座位，插件只能入座，不能增加座位：
+App 拥有以下十二个座位，插件只能入座，不能增加座位：
 
-| slot | kind | scope |
-|---|---|---|
-| `transcript.row` | keyed(event type) | session |
-| `transcript.tool` | keyed(tool name) | session |
-| `transcript.turnTail` | list | session |
-| `panes.tab` | list | root |
-| `panes.route` | keyed(namespaced route) | root |
-| `nav.item` | list | root |
-| `composer.plus` | list | session-maybe |
-| `composer.action` | list | session-maybe |
-| `mention.source` | keyed(kind) | session-maybe |
-| `settings.section` | list | root |
+| slot                  | kind                     | scope         |
+| --------------------- | ------------------------ | ------------- |
+| `transcript.row`      | keyed(event type)        | session       |
+| `transcript.tool`     | keyed(tool name)         | session       |
+| `transcript.turnTail` | list                     | session       |
+| `transcript.aside`    | list(activity/sidepanel) | session       |
+| `panes.tab`           | list                     | root          |
+| `panes.action`        | list(target tab)         | root          |
+| `panes.route`         | keyed(namespaced route)  | root          |
+| `nav.item`            | list                     | root          |
+| `composer.plus`       | list                     | session-maybe |
+| `composer.action`     | list                     | session-maybe |
+| `mention.source`      | keyed(kind)              | session-maybe |
+| `settings.section`    | list                     | root          |
 
-list 按 order→owner→id 稳定排序；keyed 冲突拒绝，不采取后装覆盖。所有 id/route 必须
-`plugin:<pluginId>:...`。一次 UI activate 原子化，单插件失败不影响其余；卸载按 owner 撤销。
+list 按 order→owner→id 稳定排序；keyed 冲突拒绝，不采取后装覆盖。贡献 id 使用
+`<pluginId>:<localId>`，route 使用 `plugin:<pluginId>:<localId>`；后者额外的 `plugin:`
+用于与 App 核心路由分区。一次 UI activate 原子化，单插件失败不影响其余；卸载按 owner 撤销。
+列表座位同样拒绝重复的 owner/id。卸载使尚未完成的异步激活失效，清理句柄幂等，某个
+清理函数失败也必须继续释放其他资源，完成后汇总错误。
+已启用插件的tab/plus入口在目录为空时仍可见，内容显示可操作的空状态；停用/卸载才撤销入口。
+这替代旧实现按目录非空隐藏入口的行为，确保首次安装和空目录用户仍能找到管理路径。
 
 `transcript.row` 只能返回受限的 insert/upsert/remove 操作，不能直接改 TranscriptState；
-未知事件或坏 renderer 降级到 L0 `PresentationCard`。composer 只得到 insert/send/openRoute
-能力代理，不拿编辑器；其他 slot 同样只拿最小只读上下文。
+未知事件或坏 renderer 降级到 L0 `PresentationCard`。composer获得通用引用插入、草稿写入、会话准备与路由能力，不获得AppState。
+消息编辑通过独立messageEditor句柄保留键盘/focus/候选插入，不将私有编辑器对象暴露给插件。
 
 插件资源仍与 App 同 realm、同权限。registry 是 Interface，不是安全边界；授信与内容摘要
 仍是唯一加载闸。
+
+UI 服务通过只读 catalog、owner-bound control、导航与通用 textEditor mount 端口提供。
+模型 catalog 不暴露凭证；control 严格校验完整 owner 前缀。textEditor 由 App 复用既有
+编辑器实现，插件只拿受控文本和生命周期，不拿 AppState 或私有 hook；迁移不得把技能引用
+芯片与键盘交互退化成普通 textarea。
+
+座位可提供 `mountIcon`，使新插件不必为了一个图标修改 App 图标闭表；简单图标仍可使用
+宿主通用 token。mount 可通过 `onDispose` 提前登记资源，保证中途抛错也能回收已经分配的资源。
 
 ## 八、纯数据呈现清单
 
@@ -110,37 +178,44 @@ list 按 order→owner→id 稳定排序；keyed 冲突拒绝，不采取后装�
 
 ```ts
 interface PluginPresentationManifest {
-  tools: Record<string, ToolPresentation>;
-  assignees: Record<string, AssigneePresentation>;
-  processKinds: Record<string, ProcessPresentation>;
+  tools?: Record<string, ToolPresentation>;
+  toolPatterns?: ToolPresentationPattern[];
+  assignees?: Record<string, AssigneePresentation>;
+  processKinds?: Record<string, ProcessKindPresentation>;
+  replay?: Record<string, ReplayPresentation>;
 }
 ```
 
 工具包含 label、tone、icon、markdown/plain 输出和有限 `SummarySpec`。复杂摘要应由生产端
-写进事件，不通过 RPC 传函数。App 只保留 core 工具 manifest 与 unknown/MCP 算法兜底。
+写进事件，不通过 RPC 传函数。App 只保留 core 工具 manifest 与未知工具的通用兜底。
 每个插件用 parity test 保证“实际工具集合 == 自己的 manifest keys”。
+
+`SummarySpec` 是有限 JSON 表达式：field、literal、firstLine、count、coalesce、join、map、
+lookup、when。求值有深度、节点数与输出长度上限；失败退回无摘要的 L0，不执行任意脚本。
+动态工具名使用插件自有 `toolPatterns`（prefix/separator/labelPrefix），精确声明优先，
+相同前缀冲突拒绝；模式与静态呈现数据共享批次级事务和 owner 撤销。
 
 ## 九、十四个插件的归属
 
-| 插件 | 主要纵向贡献 |
-|---|---|
-| work | runtime、工作项 scoped services/executors、RPC、work rows、assignee/tool manifest |
-| subagent | runtime、session lifecycle、专家 tab/plus/mention、subagent rows/process |
-| team | runtime、session/workspace lifecycle、团队 RPC、团队 UI、member rows/process |
-| workflow | runtime、CLI list/show、workflow process manifest |
-| memory | runtime、模型槽、workspace lifecycle、RPC、settings |
-| context | prompt/interceptor/run lifecycle、usage RPC、context rows |
-| artifact | runtime、CLI、library RPC、artifact rows/turnTail |
-| skill | runtime、CLI、install/RPC/doctor、技能 tab/plus/mention |
-| app-theme | runtime、process watcher、RPC、主题 settings |
-| image-understanding | runtime、模型槽、tool manifest |
-| image-generation | runtime、模型槽、L0 image 与可选 tool renderer |
-| mcp | workspace/run lifecycle、RPC、CLI、MCP tab、动态工具 manifest |
-| wiki | runtime、slash command、tool manifest |
-| automation | runtime、RPC、CLI、process lifecycle、health/diagnostic、nav/route |
+| 插件                | 主要纵向贡献                                                                      |
+| ------------------- | --------------------------------------------------------------------------------- |
+| work                | runtime、工作项 scoped services/executors、RPC、work rows、assignee/tool manifest |
+| subagent            | runtime、session lifecycle、专家 tab/plus/mention、subagent rows/process          |
+| team                | runtime、session/workspace lifecycle、团队 RPC、团队 UI、member rows/process      |
+| workflow            | runtime、CLI list/show、workflow process manifest                                 |
+| memory              | runtime、模型槽、workspace lifecycle、RPC、settings                               |
+| context             | prompt/interceptor/run lifecycle、usage RPC、context rows                         |
+| artifact            | runtime、CLI、library RPC、artifact rows/turnTail                                 |
+| skill               | runtime、CLI、install/RPC/doctor、技能 tab/plus/mention                           |
+| app-theme           | runtime、process watcher、RPC、主题 settings                                      |
+| image-understanding | runtime、模型槽、tool manifest                                                    |
+| image-generation    | runtime、模型槽、L0 image 与可选 tool renderer                                    |
+| mcp                 | workspace/run lifecycle、RPC、CLI、MCP tab、动态工具 manifest                     |
+| wiki                | runtime、slash command、tool manifest                                             |
+| automation          | runtime、RPC、CLI、process lifecycle、health/diagnostic、nav/route                |
 
-App 的插件管理恢复入口、核心设置、工作区/资料库导航、附件与 `file` mention 属 owner
-`topos.app` 的内建贡献，走同一 registry，但不依赖插件系统才能出现。
+App的插件管理恢复入口、核心设置与工作区管理仍是宿主能力，不依赖业务插件才能恢复。
+资料库导航、产物与file引用由artifact插件提供；开发插件按钮由skill插件贡献panes.action。
 
 ## 十、迁移波次
 
@@ -160,6 +235,94 @@ App 的插件管理恢复入口、核心设置、工作区/资料库导航、附
 - prompt/tool/flag/config 装配不得逐插件列举；
 - App 通用层不得出现官方 plugin id、工具名、assignee、事件或 automation route；
 - 删除任一插件及 catalog 项后四个通用包通过构建和测试；
-- 禁用/卸载后 RPC、CLI、lifecycle、diagnostic、UI 与进程级注册全部退出；
+- 撤销信任/卸载后 RPC、CLI、lifecycle、diagnostic、UI 与进程级注册全部退出；能力开关只停止运行贡献与对应 UI，保留管理控制用于调整配置和清除选择。声明式资产选择入口仍须拒绝已停用能力，不能选成功再静默退化；
 - L1 缺失或坏掉时 L0 仍可见；单插件错误不拖垮宿主。
 
+## 十二、实现期补充裁决
+
+- 四层生命周期按真实身份缓存：桌面会话跨多次运行保留，运行结束仅释放run；归档释放session，宿主退出逆序await剩余作用域。创建失败先回滚已构造服务，再隔离失败owner及依赖者，健康插件继续服务。
+- 会话选择是基础资产引用，不是专家领域配置。引用kind开放并可携带provider；core只读写现行引用格式。既有team.json路径保留是存储兼容，不增加种类分支。仅缺失或遗留格式经既有control catalog的asset-selection组交给插件解析；显式none不回退，坏记录明确报错，多提供方同时非空确定性拒绝。
+- 产物插件在能力初始化时幂等建立自身交付与草稿落点，并通过运行补丁声明额外写根。相较旧实现，未派生运行时也可能提前出现空目录；接受此可见差异以避免反向依赖团队或子代理。路径必须经工作区真实路径边界校验，不创建任意用户extra roots。
+- 插件配置通知统一为configuration信封，仅携带namespace，不广播配置值；内部旧desktop/appearance事件随迁移退役。
+- 工具上下文callId按调用独立绑定。插件持久事实可携带sourceCallId精确关联工具调用，历史缺字段按可见工具行降级，不根据owner推测关联。
+- removePlugin只接受精确包owner，静态发行插件不可经该端口删除；动态插件卸载返回restartRequired，不接受任意文件路径。
+
+- transcript.aside的sidepanel区域由通用宿主布局管理宽度、键盘调整、焦点恢复与activity互斥；参与者、收发消息、幂等重试及可见时轮询属于subagent插件。team通过既有单向依赖贡献成员解析与唤醒，subagent不得反向importteam。
+- UI会话事件为冻结副本，监听器失败不能中断共享传输；sessions.ensure不发送文本、不改草稿，并对工作区/会话切换和并发创建做代际保护。头像资源经公开catalog读取，不在App调用expert专用RPC。
+- composer.plus可以声明命令查询、执行与独立图标。菜单保存精确贡献对象，卸载或同id重新装载后旧闭包不可执行；宿主reserved-command-names目录提供完整保留名，不能拿过滤后的菜单当冲突裁决全集。
+- mention.source拥有引用查询、打开及parseLegacy兼容解析。宿主不认识skill/expert/file类别；历史文本无提供者、多提供者冲突或解析失败时保留原文，禁用插件的引用退化为文本，持久日志不变。
+- 动态UI声明唯一自包含bundle入口和CSS列表。入口与样式URL携带已批准内容digest，避免重新批准新版本命中旧ESM缓存；撤销时使探测、导入、样式与connect等待失效，迟到资源仍需清理。取消不能撤销已经求值的同realm代码。
+
+### 拦截阶段与独立发行
+
+升级 `topos-plugin-open-surface` 的旧“官方低序号、外部高序号”裁决：`RunInterceptor.phase`
+只有 `preparation` / `extension`，省略时为 extension。先按阶段，再按 order/id 排序。
+全部官方拦截器改为 preparation，原 order 整体加 100 保持相对次序；所有插件仍须 order ≥100。
+已授信外部插件同样可声明 preparation，这不是安全特权；L2 同 realm、同进程权限的事实不变。
+静态 builtin provenance 仅用于“同 owner、同实现身份”的进程注册引用计数，不再绕过序号检查。
+提示词来源、前缀和安全序号闸完全不变。core 不保留官方插件序号闭表。
+
+十四个官方包均发布 `toposKernel` 与实际 `dist/plugin-entry.js`，导出统一 activate；
+UI 指向 `dist/ui/bundle.js`，CSS 由 module.styles 描述。
+发行测试复制每包 files 中的真实字节，在正常 Node 依赖安装环境中走
+discover → unknown → confirm → activate → trusted → owner dispose，不以伪造模块替代官方入口，
+也不放宽摘要扫描对包内越界软链的拒绝。外部顶层 CLI 的发现/授信时序限制仍保留。
+
+### 生命周期收尾、历史归属与统计
+
+作用域管理器关闭父层时先逆序 await 所有已安装后代；任意清理失败仍执行其余释放，最终聚合错误。
+用户中止是可重复的 session scope 通知，不等同释放：空闲主运行期间仍在执行的会话作业也会收到取消，
+正常 run 结束则不取消跨 run 持续的 session 工作。
+
+capability 的 `assetKinds` / `assetSelectionMethod` / `derivedSessions` 是只读归属元数据。
+显式 provider 与 kind 必须同时匹配；历史缺 provider 时按声明唯一解析，多认领或无认领拒绝。
+派生会话按最近标记识别直接父节点；即使运行能力关闭，历史列表仍消费声明，避免子会话冒充用户任务。
+
+统计投影复用 owner-bound diagnostic 的 `statistics(records)`，返回 metric → CountMap。
+核心基础统计不识别官方事件或工具名，`SessionStats.plugins[owner][metric]` 只做逐键可结合合并。
+重复 metric 拒绝该贡献并产生 `pluginIssues`；坏投影不会打断基础统计及其他 owner。
+历史持久事件格式保留，但旧现算统计 JSON 的 skills/subagents 闭表退役，由所有者重新投影相同事实。
+诊断同样按 `plugins[owner][diagnosticId]` 汇集，host 不保留旧领域兼容字段。
+
+### 工作项善后归属与可见差异
+
+成员写回的 `settleGuard` 归团队插件，复用其唯一编排权判据；派发失败的 `rollbackStalled`
+归工作项插件，读取在飞工作项集合、当前状态和完整执行者信封。信封按结构比较，忽略对象键插入顺序，
+不再由宿主按成员名作专属分支。两者分别接在真实成员收尾与工作项执行器路径，不保留宿主备用实现。
+停摆消息不再维护跨插件执行者名称闭表；对所有不透明派发键使用通用措辞，仍保留工作项标识、
+原始启动错误及四种善后结果对应的任务列表操作。未知执行者键不再直接作为产品名称展示。
+
+定时任务旧的进程级 scheduler/downtime 弱表注册入口在零消费者后退役；
+调度状态和停机事实只通过通用 process/control/runtime Adapter 提供，防止与正式插件安装器并行存在第二套装配。
+
+### 显式初始化与环境帮助
+
+专家、团队与流程插件通过只读 `workspace-scaffold` catalog 返回 `{path, contents}` 模板声明。
+CLI 只在 `init` / `ws new` 的显式初始化动作中消费，检查相对路径、父目录符号链接与跨插件
+内容冲突，再以独占 `wx` 写入；重复执行保留已有文件，不在 workspace 生命周期中隐式铺设。
+相同路径和内容可以去重，以便团队经既有单向依赖复用专家模板；不同内容必须拒绝。
+模板解析与示例语义测试属于各插件，CLI 只验证通用写入、禁用、隔离和幂等协议。
+
+环境帮助同样来自插件能力描述：`envKey` 生成布尔开关说明，`environment` 的 `{key, description}`
+描述非布尔配置。CLI 不解释团队选择或上下文窗口，也不维护环境字段闭表；配置项仍可被用户发现。
+静态官方安装完成后，CLI 与 host 都将已安装 owner 交给动态加载器，磁盘同名包不得重复激活或
+以失败回滚删除现有官方贡献。
+
+### 撤销授权与安装资源的 owner 寿命
+
+撤销信任或卸载不只摘 registrar：宿主先求 capability.requires 与 scoped-service.dependencies 的
+传递 owner 闭包，同步摘控制/运行贡献并封住这些 owner 的服务解析、工厂与后台安装，再等待资源释放。
+四层作用域按 run → session → workspace → process 释放；同层按实际构造逆序释放，随后关闭 process
+生命周期安装句柄。无关 owner 不受影响。释放异常汇总报告，但不跳过其余句柄；重复释放幂等。
+
+作用域工厂与 process 安装器在首个异步安装前交出可撤销句柄。撤销与安装交错时，安装器等待在飞工厂
+交还资源，归还其迟到句柄，并拒绝把值重新放入可解析表。运行贡献同样通过 owner-bound scope 安装，
+其 services.onDispose 不再成为匿名资源。故障隔离复用同一释放路径，但不等待包围失败回调自身的 open()
+Promise，避免循环等待。资源释放完成前，撤销/卸载控制请求不返回成功。
+
+正在关闭的作用域在 disposer 真正结束前仍留在 manager 账本。并发撤权、重复 release、父级释放
+和全局 dispose 复用同一关闭 Promise，均等待在飞清理，不能因为提前删表而误报已回收。
+
+L2 同进程事实不变：安装器可追踪的服务、回调与 worker 必须回收；插件绕开安装器在模块顶层建立的
+任意副作用以及既有 ESM 模块缓存仍不能可靠撤销，因此 restartRequired 保留。重新批准带 scope/process
+资源的插件仍遵循运行中整包延期裁决，不允许在同一进程偷偷复活旧资源。

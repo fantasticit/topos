@@ -39,23 +39,6 @@ export const ENV_KEYS = {
   fillUsage: 'TOPOS_MODEL_FILL_USAGE',
   contextWindow: 'TOPOS_MODEL_CONTEXT_WINDOW',
   usageScope: 'TOPOS_MODEL_USAGE_SCOPE',
-  /*
-   * 以下五个是**布尔开关**（走 `capabilityEnabled`：`0`/`false`/`off`/空串算关，其余算开）。
-   */
-  work: 'TOPOS_WORK',
-  subagent: 'TOPOS_SUBAGENT',
-  workflow: 'TOPOS_WORKFLOW',
-  skillInstall: 'TOPOS_SKILL_INSTALL',
-  mcp: 'TOPOS_MCP',
-  /**
-   * **`TOPOS_TEAM` 不是开关，是团队名**——`runtime.ts` 拿它当会话没选过团队时的初始值。
-   *
-   * 特意挪出上面那一组并单独说明：桌面宿主那张表里曾经并排放着一条 `team`，读表的人
-   * 照着写 `TOPOS_TEAM=0`，得到的是「去找一个名叫 `0` 的团队」然后 `TEAM_NOT_FOUND`
-   * （那条已经摘掉，`host-capabilities.ts` 留着墓碑）。同一张平表里混着两种语义而没有
-   * 任何标记，是那次误用的全部成因。**要关掉团队，办法是不设它，不是设成 `0`。**
-   */
-  team: 'TOPOS_TEAM',
   /**
    * agent 跑命令用哪个壳（**绝对路径**；调用形态跟着方言走）。
    *

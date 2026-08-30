@@ -93,6 +93,7 @@ async function runTurn(deps: ReplLoopDeps, runId: string, prompt: string): Promi
   });
   try {
     const report = await driveRun({
+      eventPresentations: connection.eventPresentations,
       transport: connection.client,
       runId,
       ...(deps.now === undefined ? {} : { now: deps.now }),

@@ -1,5 +1,5 @@
 ---
-id: wiki
+id: topos_plugin_wiki.main
 order: 54
 when: wiki
 ---

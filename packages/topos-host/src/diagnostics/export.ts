@@ -39,8 +39,7 @@ export const DIAGNOSTICS_DIRNAME = 'diagnostics';
 export interface DiagnosticsExportReceipt {
   /** 这份包落在哪。**界面原样显示它**，不自己拼路径。 */
   readonly path: string;
-  readonly taskCount: number;
-  readonly runCount: number;
+  readonly resourceCount: number;
   readonly sessionCount: number;
   /** 这份包有多大（字节）。理由见文件头第三条。 */
   readonly bytes: number;
@@ -131,15 +130,14 @@ export function createDiagnostics(
   return {
     export: async (selection?: DiagnosticsSelection) => {
       const at = now();
-      const { bundle, runCount, sessionCount } = await bundleOf(host, at, selection);
+      const { bundle, resourceCount, sessionCount } = await bundleOf(host, at, selection);
       await mkdir(dir, { recursive: true });
       // **两个空格缩进**：这份文件是给人读的，而排障的人多半是在文本编辑器里翻它。
       const text = `${JSON.stringify(bundle, null, 2)}\n`;
       const target = await writeFresh(dir, at, text);
       return {
         path: target,
-        taskCount: bundle.tasks.length,
-        runCount,
+        resourceCount,
         sessionCount,
         /*
          * **量的是要写出去的那串字节，不是回头再 `stat` 一次。**

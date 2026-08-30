@@ -303,8 +303,8 @@ describe('模型换完主题之后，界面当场收到通知', () => {
     });
 
     expect(appearance?.skinId).toBe('ocean-night');
-    expect(seen.filter((envelope) => envelope.type === 'desktop')).toEqual([
-      { type: 'desktop', change: 'appearance' },
+    expect(seen.filter((envelope) => envelope.type === 'configuration')).toEqual([
+      { type: 'configuration', namespace: 'desktop' },
     ]);
   });
 });
@@ -334,8 +334,8 @@ describe('模型改得动字体与字号', () => {
 
     expect(appearance?.font).toBe('IBM Plex Sans, system-ui, sans-serif');
     expect(appearance?.typeSize).toBe(20);
-    expect(seen.filter((envelope) => envelope.type === 'desktop')).toEqual([
-      { type: 'desktop', change: 'appearance' },
+    expect(seen.filter((envelope) => envelope.type === 'configuration')).toEqual([
+      { type: 'configuration', namespace: 'desktop' },
     ]);
   });
 

@@ -12,6 +12,24 @@
 import { describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
+import { dispatchControl } from '@/control.js';
+import type { StoredSkin } from '@topos/plugin-app-theme';
+async function themeControl(
+  host: ToposHost,
+  name: string,
+  params: Record<string, unknown> = {},
+): Promise<unknown> {
+  const reply = await dispatchControl(host, {
+    jsonrpc: '2.0',
+    id: 1,
+    method: `@topos/plugin-app-theme.${name}`,
+    params,
+  });
+  if ('error' in reply) {
+    throw new Error(reply.error.message);
+  }
+  return reply.result;
+}
 import { withHost } from './support.js';
 
 describe('桌面端设置', () => {
@@ -41,7 +59,7 @@ describe('桌面端设置', () => {
   it('记下皮肤后换一个 Host 实例还能读回来，且不抹掉工作区', async () => {
     await withHost(async (host, home) => {
       await host.rememberWorkspace('ws-b');
-      await host.saveSkin({
+      await themeControl(host, 'skin-save', {
         schemaVersion: 1,
         id: 'user-aa',
         name: '我的主题',
@@ -55,7 +73,7 @@ describe('桌面端设置', () => {
           text: '#F0E6C8',
         },
       });
-      await host.rememberAppearance({
+      await themeControl(host, 'appearance-write', {
         scheme: 'dark',
         skinId: 'user-aa',
         font: 'Menlo, monospace',
@@ -64,7 +82,7 @@ describe('桌面端设置', () => {
       const again = new ToposHost({ home, homedir: home, env: {} });
       try {
         const settings = await again.desktopSettings();
-        const skins = await again.listSkins();
+        const skins = (await themeControl(again, 'skin-list')) as readonly StoredSkin[];
         expect([
           settings.workspaceId,
           settings.appearance?.skinId,
@@ -73,7 +91,7 @@ describe('桌面端设置', () => {
           skins[0]?.hero?.startsWith('data:image/'),
         ]).toEqual(['ws-b', 'user-aa', 'dark', 'user-aa', true]);
       } finally {
-        again.dispose();
+        await again.disposeAsync();
       }
     });
   });

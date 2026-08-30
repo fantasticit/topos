@@ -16,7 +16,7 @@ import { translateEvent } from '../view/translate.js';
 import type { EnvTable } from './config.js';
 import { resolveHome, resolveSettings } from './settings.js';
 import { createPlainPrinter } from './plain.js';
-import { openProcess, openWorkspace } from './runtime.js';
+import { bootCliKernelPlugins, openProcess, openWorkspace } from './runtime.js';
 import type { CliIo } from '../cli.js';
 
 export { replayEvents };
@@ -33,6 +33,11 @@ export async function replayCommand(sessionId: string, deps: ReplayDeps): Promis
     home: resolveHome(deps.env, { homedir: deps.homedir }),
     ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     env: deps.env,
+  });
+  const plugins = await bootCliKernelPlugins(runtime, {
+    env: deps.env,
+    isTty: false,
+    onNotice: deps.io.err,
   });
   try {
     const config = await resolveSettings(runtime, deps.env);
@@ -51,7 +56,7 @@ export async function replayCommand(sessionId: string, deps: ReplayDeps): Promis
       }
       const printer = createPlainPrinter(deps.io.out, asciiMode(deps.env as NodeJS.ProcessEnv));
       for (const event of replayEvents(records)) {
-        const view = translateEvent(event);
+        const view = translateEvent(event, plugins.eventPresentations);
         if (view !== undefined) {
           printer.handle(view);
         }
@@ -64,6 +69,10 @@ export async function replayCommand(sessionId: string, deps: ReplayDeps): Promis
     deps.io.err(error instanceof Error ? error.message : String(error));
     return EXIT_CODES.USAGE;
   } finally {
-    runtime.dispose();
+    try {
+      await plugins.dispose();
+    } finally {
+      runtime.dispose();
+    }
   }
 }

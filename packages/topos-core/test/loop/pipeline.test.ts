@@ -48,6 +48,36 @@ const PATH_VIOLATION: BoundaryViolation = {
 };
 
 describe('loop/pipeline 并行执行', () => {
+  it('每次调用持有独立callId，并行await后仍与原调用匹配', async () => {
+    fixture = await makeLoopFixture([]);
+    const observed: (string | undefined)[] = [];
+    const contexts = new Set<unknown>();
+    const probe: Tool = {
+      name: 'Probe',
+      description: '调用关联',
+      inputSchema: ANY_SCHEMA,
+      async execute(_input, context) {
+        contexts.add(context);
+        await Promise.resolve();
+        observed.push(context.callId);
+        return { ok: true, output: '' };
+      },
+    };
+    await dispatchToolCalls(
+      [
+        { callId: 'a', name: 'Probe' },
+        { callId: 'b', name: 'Probe' },
+      ],
+      {
+        runId: 'r',
+        tools: [probe],
+        context: fixture.toolContext,
+      },
+    );
+    expect(observed).toEqual(['a', 'b']);
+    expect(contexts.size).toBe(2);
+    expect(fixture.toolContext.callId).toBeUndefined();
+  });
   it('一次响应里的多个调用并发执行', async () => {
     fixture = await makeLoopFixture([]);
     const trace: string[] = [];

@@ -114,3 +114,5 @@ export {
   type SkillHostConfig,
   type SkillRuntimeConfig,
 } from './runtime.js';
+export { SKILL_BUILTIN_PLUGIN } from './builtin-plugin.js';
+export { expertSkillContributionsOf } from './package-skills.js';

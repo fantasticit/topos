@@ -285,15 +285,10 @@ describe('符号降级', () => {
  * 而"去查文档"是这条链上最容易断掉的一环。
  */
 describe('产出行', () => {
-  function artifact(id: string, name: string, bytes: number): ViewEvent {
+  function artifact(id: string, name: string, _bytes: number): ViewEvent {
     return {
-      kind: 'artifact-published',
-      id,
-      name,
-      category: 'document',
-      bytes,
-      labels: [],
-      excerpt: undefined,
+      kind: 'plugin-lines',
+      lines: [{ text: `${name} 2.4 MB` }, { text: `topos artifact get ${id} -o .` }],
     };
   }
 
@@ -307,7 +302,7 @@ describe('产出行', () => {
   });
 
   it('取代事件也留下一行，不会被悄悄丢掉', () => {
-    const lines = printed([{ kind: 'artifact-superseded', id: 'old', by: 'new' }]);
+    const lines = printed([{ kind: 'plugin-lines', lines: [{ text: 'old → new' }] }]);
 
     expect(lines.join('\n')).toContain('old');
     expect(lines.join('\n')).toContain('new');

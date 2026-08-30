@@ -54,3 +54,29 @@ export {
   type ScheduleLoopStore,
   type ScheduleTimerSeam,
 } from './loop.js';
+export { AUTOMATION_BUILTIN_PLUGIN } from './builtin-plugin.js';
+export {
+  AUTOMATION_CONTROL_METHODS,
+  AutomationControlError,
+  runAutomationControl,
+  type AutomationControlResult,
+  type AutomationHostFacts,
+  type AutomationTaskRow,
+} from './control.js';
+export {
+  PREAPPROVAL_REMEDY,
+  automationRefOfSessionId,
+  automationSessionIdOf,
+  createAutomationDispatch,
+  type AutomationAgentHost,
+  type AutomationSessionRef,
+} from './dispatch.js';
+export {
+  DEFAULT_OUTCOME_TTL_MS,
+  startRunOutcomeWatcher,
+  type AutomationEnvelope,
+  type EnvelopeSource,
+  type RunOutcomeStore,
+  type RunOutcomeWatcher,
+  type RunOutcomeWatcherOptions,
+} from './outcome.js';

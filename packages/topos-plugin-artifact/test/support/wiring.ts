@@ -17,7 +17,11 @@
  * 被测行为毫不相干的地方。产线那一侧的形态一样：宿主 `import '@topos/plugin-artifact'`，
  * 收录器就已经在表里。
  */
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { ARTIFACT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+await activateKernelPluginDefinition(createKernelPluginRegistry(), ARTIFACT_BUILTIN_PLUGIN, {
+  provenance: 'builtin',
+});
 
 import { ARTIFACT_CONFIG_KEY, artifactToolExtension, type ArtifactRuntimeConfig } from '@/runtime';
 

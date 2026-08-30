@@ -16,40 +16,34 @@ import { buildPayload } from './slash.js';
 import { cx } from './cx.js';
 import { headRequest } from './pending-request.js';
 import { runInFlight } from './run-phase.js';
-import { sessionFilesOf } from './session-files.js';
 import { useDockHeight } from './use-dock-height.js';
-import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
+import type { AppAction, AppState } from './app-state.js';
 import type { HostActions } from './host-actions.js';
-import type { LibraryRow, ListedModel, ListedWorkspace } from './live-state.js';
+import type { ListedModel, ListedWorkspace } from './live-state.js';
 import type { RequestAnswer } from './pending-request.js';
 import type { SlashCommand } from './slash.js';
-import type { TeamPicker } from './use-team-picker.js';
-import type { SummonPort } from './use-summon.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
-import type { ContextUsage } from './context-usage.js';
 import type { SessionQueuePort } from './use-session-queue.js';
 import styles from './app-shell.module.css';
 
 export interface ComposerDockProps {
+  readonly uiServices?: import('@topos/ui-extension').UiServicesFactory | undefined;
   readonly state: AppState;
   readonly dispatch: (action: AppAction) => void;
   readonly placement: 'launchpad' | 'transcript' | 'hidden';
-  readonly assets?: readonly LaunchpadAsset[] | undefined;
   readonly workspaces: readonly ListedWorkspace[];
-  readonly library: readonly LibraryRow[];
   readonly models: readonly ListedModel[];
   readonly currentModelId: string | null;
   readonly current: AppState['sessions'][number] | undefined;
   readonly actions?: HostActions | undefined;
   readonly lastError: string;
   readonly submitError?: SubmitErrorProps | undefined;
-  readonly teamPicker?: TeamPicker | undefined;
-  readonly summon?: SummonPort | undefined;
   /**
    * 插件贡献的斜杠命令。**原样递给 `AppComposer`，这一层不判任何东西**：
    * 撞名过滤与"拦下命令"都只许有一个落点，而那个落点在输入框里（提交那一下）。
    */
-  readonly commands?: readonly SlashCommand[] | undefined;
+  readonly reservedCommandNames?: readonly string[] | undefined;
+  commands?: readonly SlashCommand[] | undefined;
   readonly onSend: (payload: ReturnType<typeof buildPayload>) => void;
   readonly onStop: () => void;
   readonly onAnswer: (payload: RequestAnswer) => void;
@@ -57,7 +51,6 @@ export interface ComposerDockProps {
   readonly onCreateWorkspace: (workspaceId: string, root?: string) => void;
   readonly onSelectModel: (profileId: string) => void;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
-  readonly onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
   /**
    * 这条会话还排着的那些话。**不给即整条不渲染**（没连上后台服务、或者还没有当前
    * 会话时就是这一档）。
@@ -89,11 +82,13 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
        */}
       {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
       <AppComposer
+        uiServices={props.uiServices}
+        sessionId={state.currentSessionId}
         workspaceId={state.workspaceId}
         sandboxMode={state.sandboxMode}
         placement={placement}
         // 别处（插件页那个「开发插件」）选中、等着插进来的那一份技能。
-        pendingSkill={state.pendingSkill}
+        pendingReference={state.pendingReference}
         // 召唤一位专家时带进来的那句开场白（目录页那条通栏 / 「试试这样问我」）。
         pendingPrompt={state.pendingPrompt}
         composerSendShortcut={state.composerSendShortcut}
@@ -101,11 +96,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           props.dispatch({ type: 'composer-send-shortcut', shortcut });
           props.onSaveComposerSendShortcut?.(shortcut);
         }}
-        {...(props.onLoadContextUsage === undefined
-          ? {}
-          : { onLoadContextUsage: props.onLoadContextUsage })}
-        {...(props.assets === undefined ? {} : { assets: props.assets })}
-        files={sessionFilesOf(props.library, state.currentSessionId)}
+
         workspaces={props.workspaces}
         dispatch={props.dispatch}
         onSend={(payload) => {
@@ -129,8 +120,6 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           return pending === undefined ? {} : { pending };
         })()}
         onAnswer={props.onAnswer}
-        {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
-        {...(props.summon === undefined ? {} : { summon: props.summon })}
         {...(props.commands === undefined ? {} : { commands: props.commands })}
       />
     </div>

@@ -1,21 +1,8 @@
 import path, { resolve } from 'node:path';
 
-import { readBootstrap, type BootstrapDeps } from '@topos/core';
+import { assertSafePathSegment, readBootstrap, type BootstrapDeps } from '@topos/core';
 import { readDesktopConfig } from './desktop-config.js';
 
-import {
-  captureAutomationDowntime,
-  startScheduleLoop,
-  type ScheduleTimerSeam,
-} from '@topos/plugin-automation/node';
-
-import { createAutomationDispatch } from './automation/dispatch.js';
-import { startRunOutcomeWatcher } from './automation/outcome.js';
-import {
-  automationStoreFor,
-  provideAutomationDowntime,
-  provideAutomationScheduler,
-} from './automation/wiring.js';
 import { createCapabilityStateTrace, readDisabledCapabilities } from './capability-state.js';
 import { capabilityEnabledSet } from './host-capabilities.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
@@ -31,9 +18,9 @@ export { daemonHeartbeatPath } from '@topos/core/health';
 import { daemonHeartbeatPath } from '@topos/core/health';
 
 import {
-  automationSchedulerProbeFrom,
   captureStderr,
   createRotatingLog,
+  lastDaemonAliveEpochMs,
   readHealth,
   startHeartbeat,
   supervisionFromArgv,
@@ -41,6 +28,14 @@ import {
   type RotatingLog,
   type StderrLike,
 } from './health/index.js';
+import { createHostPluginAdapters } from './plugin-adapter.js';
+import { createHostPluginRuntime, provideHostPluginRuntime } from './plugin-runtime.js';
+import { openHostPluginScope } from './plugin-scopes.js';
+import {
+  kernelPluginCapabilitiesOf,
+  kernelPluginRuntimeRegistrarOf,
+  isolateKernelPluginFailure,
+} from './kernel-plugins.js';
 import { ToposHost } from './host.js';
 import type { HostOptions } from './host-options.js';
 import { confirmKernelPlugin } from './kernel-trust.js';
@@ -56,6 +51,9 @@ export interface StartupTarget {
   /** 用户目录名。 */
   readonly userId: string;
 }
+
+/** 测试可注入的通用周期调度 Adapter。 */
+type ProcessTimerSeam = (fn: () => void, intervalMs: number) => () => void;
 
 /**
  * 这次启动落在**哪个数据根、哪个用户目录**。
@@ -141,7 +139,8 @@ export function resolveStartup(
 const shuttingDown = new WeakMap<object, Promise<void>>();
 
 export async function shutdownHost(parts: {
-  readonly host: Pick<ToposHost, 'releaseSessionLocks' | 'dispose'>;
+  readonly host: Pick<ToposHost, 'releaseSessionLocks' | 'dispose'> &
+    Partial<Pick<ToposHost, 'disposeAsync'>>;
   readonly listening: Pick<ListeningHost, 'close'>;
   /**
    * 心跳停表。**必须排在释放会话锁之后**，理由见下面实现处那段。
@@ -168,7 +167,11 @@ export async function shutdownHost(parts: {
      * 且这一次是我们自己造的。
      */
     parts.heartbeat?.stop();
-    parts.host.dispose();
+    if (parts.host.disposeAsync) {
+      await parts.host.disposeAsync();
+    } else {
+      parts.host.dispose();
+    }
     /*
      * 端点记录排在最后：删文件是可能抛的动作（权限、IO），而任何可能抛的东西都不许
      * 排在还锁前面——还不掉的锁会冒充"上次崩了"。删不掉也不至于把客户端引到一个死端口，
@@ -283,7 +286,7 @@ export interface DaemonOptions {
    * 调度主循环的起搏器。**注入只为用例**——固定墙钟 sleep 在本仓不算等待，而这一块
    * 全部的语义都在"第几拍发生了什么"上（与 `HeartbeatTimerSeam` 同一条理由）。
    */
-  readonly scheduleTimer?: ScheduleTimerSeam | undefined;
+  readonly scheduleTimer?: ProcessTimerSeam | undefined;
   /** 排障日志。不给就在 {@link daemonLogPath} 上开一份轮转的。 */
   readonly log?: RotatingLog | undefined;
   /**
@@ -401,6 +404,8 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
     host.dispose();
   });
   try {
+    // 基础身份非法属于宿主配置错误，不能交给某个插件的失败隔离来吞掉。
+    assertSafePathSegment(target.userId, '用户标识');
     return await wireDaemon({
       options,
       target,
@@ -458,15 +463,22 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
  * 每一拍都把"这次读成功了没有"交给同一个留痕器（`undefined` 即成功），于是坏→好→
  * 又坏的第二次仍然说得出来。
  */
-function automationEnabledProbe(host: ToposHost, stderr: StderrLike): () => Promise<boolean> {
+function capabilityEnabledProbe(
+  host: ToposHost,
+  stderr: StderrLike,
+): (capabilityId: string) => Promise<boolean> {
   const trace = createCapabilityStateTrace((line) => stderr.write(line));
-  return async () => {
+  return async (capabilityId) => {
     let failure: string | undefined;
     const disabled = await readDisabledCapabilities(host.process.docs, (line) => {
       failure = line;
     });
     trace(failure);
-    return capabilityEnabledSet({ env: host.env, disabled }).has('automation');
+    return capabilityEnabledSet({
+      env: host.env,
+      disabled,
+      plugins: kernelPluginCapabilitiesOf(host),
+    }).has(capabilityId);
   };
 }
 
@@ -538,13 +550,31 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * `stopped`——"此刻还没在跑"。那句话在这一刻是**真的**，几毫秒后自己就会变成
    * `running`。用一句转瞬即逝的真话换掉一句一直是假的内部状态，这笔换算没有第二种答案。
    */
-  const revokeProbe = provideAutomationScheduler(
+  const heartbeatPath = daemonHeartbeatPath(target.home);
+  const previousAliveEpochMs = lastDaemonAliveEpochMs(heartbeatPath);
+  const registrar = await kernelPluginRuntimeRegistrarOf(host);
+  const heartbeatHolder: { current?: HeartbeatController } = {};
+  const adapters = createHostPluginAdapters({
     host,
-    automationSchedulerProbeFrom(() =>
-      readHealth({ path: daemonHeartbeatPath(target.home), nowEpochMs: now() }),
-    ),
-  );
-  unwind.push(revokeProbe);
+    processLock: lock,
+    ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
+    tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
+    enabled: capabilityEnabledProbe(host, stderr),
+    markBackgroundProgress: () => heartbeatHolder.current?.markScheduled(),
+    onError: (error) => stderr.write(`[topos-host] 插件后台任务运行失败：${String(error)}\n`),
+    now,
+    daemonHealth: () => readHealth({ path: heartbeatPath, nowEpochMs: now() }),
+    ...(previousAliveEpochMs === undefined ? {} : { previousAliveEpochMs }),
+  });
+  const pluginRuntime = createHostPluginRuntime({
+    onProcessFailure: ({ pluginId, error }) => isolateKernelPluginFailure(host, pluginId, error),
+    process: host.process,
+    adapters,
+    registrar,
+    capabilityEnabled: capabilityEnabledProbe(host, stderr),
+  });
+  const revokePluginRuntime = provideHostPluginRuntime(host, pluginRuntime);
+  unwind.push(revokePluginRuntime);
   const token = mintToken();
   /*
    * **取值函数先给出去，账本等端口绑定完才造得出来。** 账本要把端口写进盘上那份记录，
@@ -609,7 +639,6 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * 那一刻（`@topos/core` 的 `health/record.ts`），比最后一拍更近；`absent` 与 `exited`
    * 改由那一格区分，不再靠"文件在不在"推断。
    */
-  unwind.push(provideAutomationDowntime(host, captureAutomationDowntime(target.home)));
   /*
    * 心跳起在**取到单实例锁之后**（清单上写的就是这个）。
    *
@@ -643,77 +672,10 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   unwind.push(() => {
     heartbeat.stop();
   });
-  /*
-   * **调度主循环。这里就是本块的 Wire。**
-   *
-   * 在这一行之前，`evaluateSchedule()` 唯一的生产调用者是 `automation-rpc.ts`，而那里
-   * 只取 `next` 给界面显示"下次运行时间"；`markScheduled()` 全仓零生产调用者。于是
-   * 后台服务起来 `3 × DAEMON_SCHEDULE_TICK_MS` 之后必然、且永久地把自己报成
-   * `schedule-stale`——一条对不上真实原因的指引（它叫用户重开应用，而重开改变不了
-   * 任何事，因为压根没有东西在推进调度）。
-   *
-   * **起在探针之后**：探针读的是心跳文件，而循环要往那份记录里推进
-   * `lastScheduledEpochMs`。顺序反过来不会出错，但读起来像是探针依赖循环，而事实相反。
-   */
-  const automation = automationStoreFor(host);
-  /*
-   * **运行结局的回写。**
-   *
-   * 没有它的话运行记录最多停在 `claimed`（"已提交"），`succeeded` 这一档在生产路径上
-   * 零写入者——「运行记录」那一页永远只显示"已交付"，一条连着一周每次都失败的任务
-   * 与一条每次都成功的任务在界面上长得一模一样。
-   */
-  const outcomes = startRunOutcomeWatcher({
-    subscribe: (listener) => host.onEnvelope(listener),
-    store: automation,
-    onError: (error: unknown) => {
-      stderr.write(`[topos-host] 定时任务结局落盘失败：${String(error)}\n`);
-    },
-  });
-  const loop = startScheduleLoop({
-    store: automation,
-    now,
-    /*
-     * **出示单实例锁才起得来循环**（`topos-plugin-automation` design §6.1）。
-     *
-     * 这一格是必填的，而且要的是句柄本身而不是一个布尔——「只在宿主组合根装循环」
-     * 是一句**约定**，装配文件少想一步就破，而破了之后本仓没有 CI 门禁挡着；
-     * 「只有持有锁的那个进程才起得来」是构造，破不了。
-     *
-     * 为什么这条要紧：`claimRun` 的"同一个窗口只认领得到一次"靠的是**进程内**串行
-     * 队列（`store.ts` 文件头第二条）。两个进程同时跑循环时同一个窗口会被认领两次、
-     * 任务跑两遍，**而沿途没有任何一处会报错**。
-     *
-     * `lock` 就是上面 `holdSingleInstance` 拿到的那一把，同一个 `wireDaemon` 作用域里。
-     */
-    lock,
-    dispatch: createAutomationDispatch(host, outcomes),
-    tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
-    ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
-    // 见 {@link automationEnabledProbe}：每拍一次，且那条痕要去重。
-    enabled: automationEnabledProbe(host, stderr),
-    onRoundComplete: () => {
-      heartbeat.markScheduled();
-    },
-    onError: (error: unknown) => {
-      stderr.write(`[topos-host] 定时任务调度出错：${String(error)}\n`);
-    },
-  });
-  /*
-   * **循环也得进拆解阶梯。**
-   *
-   * `ScheduleLoopLock` 那道闸是**时间性的**，而它只落在 t0：`assertHolding` 在起循环
-   * 的那一刻跑一次，此后没有任何东西再问一遍"锁还在我手里吗"。而还锁那一步
-   * （`unwind.push(() => lock.release())`）在 `startDaemon` 里、早在这一行之前就压进
-   * 阶梯了——于是这一行之后任何一处抛出去，阶梯会把锁还掉、把宿主拆掉，**唯独把循环
-   * 留在那里转**：一个握不着锁、却仍在认领窗口、仍在起运行的循环。
-   *
-   * 今天它没出事只是因为这一行之后只剩一句就绪通知，而 `wireDaemon` 的整个设计前提
-   * 是"这一段里任何一处抛出去，调用方会倒着拆干净"。差一步就不成立的前提不叫前提。
-   */
-  unwind.push(() => {
-    loop.stop();
-  });
+  heartbeatHolder.current = heartbeat;
+  await openHostPluginScope(host, host.process);
+  const installedPlugins = await pluginRuntime.installProcesses();
+  unwind.push(() => installedPlugins.dispose());
   /*
    * **就绪通知排在最后一行，走 stderr，stdout 上一个字节都不写。**
    *
@@ -753,8 +715,7 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
        * ——恰好毁掉 `shutdownHost` 那段注释里说的唯一线索。`quiesce()` 自带超时，
        * 等不完也照常往下走：`SIGTERM` 之后不退出的进程比一把残留的锁坏得多。
        */
-      loop.stop();
-      await loop.quiesce();
+      await installedPlugins.dispose();
       /*
        * **封账排在关监听之前。**
        *
@@ -765,15 +726,13 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
        * 可兑凭据。封账之后那些迟到的 `'close'` 落到一本封了的账上，什么都不做。
        */
       await book.seal();
-      // 盯梢跟着循环一起停：它订阅着宿主的信封，留着就是一条指向已拆宿主的引用。
-      outcomes.stop();
       await shutdownHost({
         host,
         listening,
         heartbeat,
         endpoint: () => removeDaemonEndpoint(target.home),
       });
-      revokeProbe();
+      revokePluginRuntime();
       restoreRoot();
       /*
        * **锁最后还，一步都不许提前。**

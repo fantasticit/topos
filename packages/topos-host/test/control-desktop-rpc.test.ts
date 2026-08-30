@@ -91,7 +91,7 @@ describe('桌面状态经控制面写下去', () => {
       await openWorkspace(host);
 
       await call(host, 'desktop.remember-workspace', { workspaceId: 'w1' });
-      await call(host, 'desktop.remember-appearance', {
+      await call(host, '@topos/plugin-app-theme.appearance-write', {
         scheme: 'dark',
         typeSize: 15,
         font: 'Sans',
@@ -112,7 +112,10 @@ describe('桌面状态经控制面写下去', () => {
 
   it('外观只认得出自己认识的那几项——`scheme` 是枚举不是自由文本', async () => {
     await withHost(async (host, home) => {
-      await call(host, 'desktop.remember-appearance', { scheme: '随便什么', typeSize: '大号' });
+      await call(host, '@topos/plugin-app-theme.appearance-write', {
+        scheme: '随便什么',
+        typeSize: '大号',
+      });
 
       // 两项都非法：整份 patch 为空，配置里不该凭空出现一个 appearance。
       expect(readDesktopConfig(home).appearance).toBeUndefined();
@@ -159,10 +162,10 @@ describe('桌面状态经控制面写下去', () => {
 
   it('皮肤存得下、列得出、删得掉', async () => {
     await withHost(async (host) => {
-      await call(host, 'desktop.skin.save', SKIN);
-      const listed = await call(host, 'desktop.skin.list');
-      await call(host, 'desktop.skin.remove', { id: 'skin-1' });
-      const afterRemoval = await call(host, 'desktop.skin.list');
+      await call(host, '@topos/plugin-app-theme.skin-save', SKIN);
+      const listed = await call(host, '@topos/plugin-app-theme.skin-list');
+      await call(host, '@topos/plugin-app-theme.skin-remove', { id: 'skin-1' });
+      const afterRemoval = await call(host, '@topos/plugin-app-theme.skin-list');
 
       expect(
         'result' in listed ? (listed.result as { id: string }[]).map((s) => s.id) : [],
@@ -173,13 +176,13 @@ describe('桌面状态经控制面写下去', () => {
 
   it('列出来的那份原样存回去要存得下——`hero: null` 是没有壁纸，不是非法参数', async () => {
     await withHost(async (host) => {
-      await call(host, 'desktop.skin.save', SKIN);
-      const listed = await call(host, 'desktop.skin.list');
+      await call(host, '@topos/plugin-app-theme.skin-save', SKIN);
+      const listed = await call(host, '@topos/plugin-app-theme.skin-list');
       const roundTrip = ('result' in listed ? (listed.result as Record<string, unknown>[]) : [])[0];
 
       // 没有壁纸的皮肤读出来就是 `hero: null`：这条回环断了，用户看到的只是"存不下去"。
       expect(roundTrip?.hero).toBeNull();
-      const again = await call(host, 'desktop.skin.save', roundTrip);
+      const again = await call(host, '@topos/plugin-app-theme.skin-save', roundTrip);
       expect('error' in again ? again.error : null).toBeNull();
     });
   });

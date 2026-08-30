@@ -26,6 +26,7 @@ import { memberSessionIdOf } from '@topos/plugin-team';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
+import { dispatchControl } from '@/control.js';
 
 const dirs: string[] = [];
 
@@ -55,6 +56,24 @@ async function hostWithWorkspace(home: string): Promise<ToposHost> {
 }
 
 describe('任务列表只列用户的对话', () => {
+  it('停用派生能力后历史嵌套会话仍按声明识别，不冒充用户任务', async () => {
+    const host = await hostWithWorkspace(await tempHome());
+    try {
+      const derived = childSessionIdOf(memberSessionIdOf('parent', 'review', 'worker'), 'child');
+      await plant(host, 'parent');
+      await plant(host, derived);
+      const reply = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'capability.set',
+        params: { id: 'subagent', enabled: false },
+      });
+      expect('result' in reply).toBe(true);
+      expect((await host.listSessions('w1')).map((one) => one.sessionId)).toEqual(['parent']);
+    } finally {
+      host.dispose();
+    }
+  });
   it('盘上的子代理会话不进列表，父会话照常在', async () => {
     const home = await tempHome();
     const host = await hostWithWorkspace(home);

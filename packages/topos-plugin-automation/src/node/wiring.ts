@@ -396,11 +396,21 @@ function storeTable(report: AutomationStoreReport): AutomationStoreTable {
   return created;
 }
 
+type ProcessOwner = ProcessContext | { readonly process: ProcessContext; readonly userId: string };
+
+function processOf(owner: ProcessOwner): ProcessContext {
+  return 'process' in owner ? owner.process : owner;
+}
+
 export function automationStoreFor(
-  process: ProcessContext,
-  userId: string,
+  owner: ProcessOwner,
+  userId = 'userId' in owner ? owner.userId : undefined,
   report: AutomationStoreReport = REPORT_TO_STDERR,
 ): AutomationStore {
+  if (userId === undefined) {
+    throw new Error('automationStoreFor 需要用户标识。');
+  }
+  const process = processOf(owner);
   const stores = storeTable(report);
   const perUser = stores.get(process) ?? new Map<string, AutomationStore>();
   stores.set(process, perUser);

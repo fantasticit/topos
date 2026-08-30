@@ -96,6 +96,7 @@ export type SubagentStatus = (typeof SUBAGENT_STATUSES)[number];
 export const DEFAULT_MAX_SUBAGENT_DEPTH = 2;
 
 export interface SubagentSpec {
+  readonly sourceCallId?: string | undefined;
   readonly id: SubagentId;
   readonly expert: ExpertName;
   readonly mode: SubagentMode;

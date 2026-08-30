@@ -13,22 +13,17 @@
  * 全部挂在拦截点上，主循环一行不改。挂不上去的东西不属于这里——那说明拦截点选错了，
  * 或者它压根不是上下文的事。
  *
- * ## 引它就等于装上了
+ * ## 显式激活、按 owner 卸载
  *
- * 投影规则与三条拦截器在 `register.ts` 里**以 import 副作用注册**。组合根还要做三件事：
- *
- *  1. `extensions: { [CONTEXT_CONFIG_KEY]: { limitTokens, mode, lifecycleId } }`
- *     —— 不给即整块不装（**这正是今天的行为**：没填上下文窗口就没有任何一条策略会说话）；
- *  2. `toolExtensions: [blobReadToolExtension()]` —— 不给即模型读不回被截断的内容；
- *  3. `promptDirs` 加上 `CONTEXT_PROMPTS_DIR`、`promptContext.flags` 里给
- *     `[CONTEXT_PROMPT_FLAG]: mode === 'auto'`。
+ * 导入不修改全局表。组合根经静态目录激活 `CONTEXT_BUILTIN_PLUGIN`；
+ * 插件定义统一贡献投影、三条拦截器、工具、提示词和按运行求值的配置。
+ * 宿主只提供模型与配置事实，压缩策略与缺省窗口由本插件解释。
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { SectionOrigin } from '@topos/core';
 
-import './register.js';
 import { CONTEXT_PLUGIN_ID } from './register.js';
 
 export {
@@ -106,7 +101,9 @@ export {
   type SpillConfig,
 } from './runtime.js';
 
-export { CONTEXT_PLUGIN_ID, blobReadToolExtension, uninstallContext } from './register.js';
+export { CONTEXT_PLUGIN_ID, blobReadToolExtension } from './register.js';
+export { CONTEXT_BUILTIN_PLUGIN } from './builtin-plugin.js';
+export { ASSUMED_CONTEXT_WINDOW, contextPolicyOf } from './runtime-policy.js';
 
 /**
  * 本包自带的提示词节所在目录（`70-context.md`）。

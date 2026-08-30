@@ -4,12 +4,8 @@
  * 把它单独拎出来，是为了让 `.eslintrc.cjs` 那条「渲染层不得 import `@topos/core`」
  * 有一个合法落点：翻译必须存在，但它属于协议消费路径，不属于渲染。
  *
- * 此前记在这里的两个协议缺口（没有"消息结束"事件、没有工具进度事件）**已由协议增补填上**，
- * 翻译层因此多了两条直译分支。协议次版本 6 又增补了产物发布与取代两个事件，
- * 再往后 `context.pressure` 同样加分支——**加分支，不是把类型放宽**：逃生舱那一支仍旧只接
- * `$unknown` 这个保留字面量，于是下一次增补照样会在编译期把每一处漏改点名出来。
- * 反过来，若把 `default` 的入参放宽成"任何带 type 的东西"，报警会消失，
- * 而下一个新事件会安静地退回一行通用提示，没有任何人会发现。
+ * 核心协议事件直接翻译；插件事件先查询 owner 注册的纯数据格式器。
+ * 格式器缺席或失败时保留带事件类型的通用提示，不吞掉未知事件。
  * 第三条（`run.started` 不带运行标识）也已补上字段，
  * 但**必须按可能缺省处理**：增补之前版本发出的帧不带它，而解码器刻意不从帧头补齐——
  * 补齐会破坏「已知事件对象原样转发」这条更根本的性质。
@@ -17,7 +13,8 @@
 import { isSuccessfulRun } from '@topos/core/protocol';
 import type { AgentEvent, RunStatus, ToolKind, ToolStatus, Usage } from '@topos/core/protocol';
 
-import { formatBytes } from '../render/artifact.js';
+import { formatBytes } from '../render/bytes-format.js';
+import type { KernelPluginRegistrar } from '@topos/core';
 import { TOOL_CATEGORIES, TOOL_OUTCOMES } from '../render/types.js';
 import type {
   RunOutcome,
@@ -210,7 +207,55 @@ function channelOf(channel: string): ViewChannel {
  * 降级呈现、不得崩溃。悄悄丢弃在功能上等价于崩溃前的沉默——三方插件发来的东西
  * 会凭空消失，而现场没有任何线索。
  */
-export function translateEvent(event: AgentEvent): ViewEvent | undefined {
+const CORE_VIEW_EVENTS = new Set([
+  'run.started',
+  'message.delta',
+  'message.end',
+  'tool.pending',
+  'tool.progress',
+  'tool.started',
+  'tool.finished',
+  'notice',
+  'error',
+  'run.finished',
+]);
+
+function pluginView(
+  event: AgentEvent,
+  presentations: KernelPluginRegistrar['eventPresentations'],
+): ViewEvent {
+  const eventType = event.type === '$unknown' ? event.unknownType : event.type;
+  for (const { contribution } of presentations) {
+    if (contribution.eventType !== eventType) {
+      continue;
+    }
+    try {
+      const lines = contribution.summarize(event);
+      if (lines?.length === 1 && lines[0]?.tone === 'warning') {
+        return { kind: 'note', level: 'warn', text: lines[0].text, code: contribution.id };
+      }
+      if (lines !== undefined) {
+        return { kind: 'plugin-lines', lines };
+      }
+    } catch {
+      break;
+    }
+  }
+  return {
+    kind: 'note',
+    level: 'info',
+    text: `收到本端不认识的事件：${eventType}`,
+    code: eventType,
+  };
+}
+
+export function translateEvent(
+  event: AgentEvent,
+  presentations: KernelPluginRegistrar['eventPresentations'] = [],
+): ViewEvent | undefined {
+  if (!CORE_VIEW_EVENTS.has(event.type)) {
+    return pluginView(event, presentations);
+  }
   switch (event.type) {
     case 'run.started':
       // `runId` 按**可能缺省**处理：类型上它是必填，但来自增补之前版本的帧里没有它，
@@ -269,35 +314,6 @@ export function translateEvent(event: AgentEvent): ViewEvent | undefined {
         outcome: outcomeOf(event.status),
         durationMs: event.durationMs,
         detail: event.error === undefined ? undefined : event.error.message,
-      };
-    case 'artifact.published':
-      // `kind` 在协议上刻意是**不透明字符串**，这里原样带过去：对端多出一档新分类时，
-      // 界面显示一个没见过的词就够了，而枚举会让这一整行渲染成空白。
-      return {
-        kind: 'artifact-published',
-        id: event.artifact.id,
-        name: event.artifact.name,
-        category: event.artifact.kind,
-        bytes: event.artifact.bytes,
-        labels: event.artifact.labels,
-        excerpt: event.artifact.preview?.excerpt,
-      };
-    case 'artifact.superseded':
-      return { kind: 'artifact-superseded', id: event.id, by: event.by };
-    case 'context.pressure':
-      /**
-       * 上下文逼近上限。**给数不给形容词**：只说"快满了"，用户没法判断该收尾、
-       * 该压缩还是该忽略；把估算值与上限一起摆出来，这个判断才做得了。
-       *
-       * 用 `warn` 而不是 `info`：它是一件要人做决定的事，混进普通信息流里会被划过去。
-       */
-      return {
-        kind: 'note',
-        level: 'warn',
-        text:
-          `上下文用量约 ${event.estimatedTokens} token，已达上限 ${event.limitTokens} 的 ` +
-          `${Math.round(event.thresholdRatio * 100)}%（阈值 ${event.thresholdTokens}）。`,
-        code: 'context.pressure',
       };
     case 'notice':
       return { kind: 'note', level: event.level, text: event.message, code: event.code };

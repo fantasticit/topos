@@ -50,6 +50,13 @@ function eventOf(wire: string): unknown {
 const roundTrip = (event: SubagentEvent): unknown => eventOf(encodeFrame(frameOf(event)));
 
 describe('三类事件 · 编解码往返', () => {
+  it('启动可关联源工具调用，历史缺字段仍保持缺省', () => {
+    const input = { id: 'child', expert: 'researcher', mode: 'one-shot' as const, task: '检查' };
+    expect(roundTrip(subagentStartedEvent({ ...input, sourceCallId: 'call-1' }))).toMatchObject({
+      sourceCallId: 'call-1',
+    });
+    expect(subagentStartedEvent(input)).not.toHaveProperty('sourceCallId');
+  });
   it('开始事件带得动专家、形态与任务，且是协议已定义的类型而非逃生舱', () => {
     const event = subagentStartedEvent({
       id: 'sa-1',

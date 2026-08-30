@@ -1,6 +1,7 @@
 import { DEFAULT_APPEARANCE, type Appearance } from './appearance.js';
 import type { SandboxChoice } from './slash.js';
 import { NATIVE_SKIN, nativeSkinOf, type SkinManifest } from './skin.js';
+import type { Mention } from './mention.js';
 import type { MainRoute } from './nav.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import { loadAppShortcuts, type AppShortcuts } from './app-shortcuts.js';
@@ -28,6 +29,7 @@ export interface UiSession {
 }
 
 export interface AppState {
+  readonly routeInput?: Readonly<Record<string, unknown>> | undefined;
   readonly currentSessionId: string | null;
   readonly overlay: 'none' | 'settings';
   readonly route: MainRoute;
@@ -51,26 +53,9 @@ export interface AppState {
   readonly composerSendShortcutRevision?: number;
   readonly composerSendShortcutHydration?:
     { readonly requestId: number; readonly revision: number } | undefined;
-  /**
-   * 等着被插进输入框的那一份技能标识。**空串即没有。**
-   *
-   * 它是「在别的页面上选中一份技能」与「输入框把它插进去」之间的那一格。做成状态
-   * 而不是直接调编辑器：插件页与输入框不在同一棵子树上，硬拉一条引用过去等于让
-   * 一个纯展示件知道编辑器的存在。输入框消费掉之后**必须把它清空**——不清的话
-   * 每次重渲染都会再插一枚芯片，同一份技能被装载好几遍。
-   */
-  readonly pendingSkill: string;
-  /**
-   * 等着被填进输入框的**一段裸文本**（召唤时带进来的那句开场白）。**空串即没有。**
-   *
-   * 与 `pendingSkill` 是两格而不是一格：那一格插的是一枚 mention 节点
-   * （`@skill{x}`，模型看得见的是一个引用），这一格插的是用户自己会去改的一句话。
-   * 合成一格就得在消费那一端按内容猜该插哪种，而猜错不报错——插成 mention 的那句
-   * 开场白会变成一个不存在的技能引用。
-   *
-   * 输入框消费掉之后**必须回报空串**，理由与 `pendingSkill` 逐字相同：不清的话每次
-   * 重渲染都会再填一遍。
-   */
+  /** 通过通用引用源插入编辑器，消费后清空；不覆盖已有草稿。 */
+  readonly pendingReference: Mention | undefined;
+  /** 替换输入框文本的通用命令，消费后清空。 */
   readonly pendingPrompt: string;
 }
 
@@ -102,7 +87,7 @@ export function initialState(): AppState {
     sidebarCollapsed: false,
     appShortcuts: loadAppShortcuts(),
     composerSendShortcut: DEFAULT_COMPOSER_SEND_SHORTCUT,
-    pendingSkill: '',
+    pendingReference: undefined,
     pendingPrompt: '',
   };
 }
@@ -111,7 +96,11 @@ export type AppAction =
   | { readonly type: 'open-settings' }
   | { readonly type: 'close-settings' }
   | { readonly type: 'select-session'; readonly sessionId: string }
-  | { readonly type: 'route'; readonly route: AppState['route'] }
+  | {
+      readonly type: 'route';
+      readonly route: AppState['route'];
+      readonly input?: Readonly<Record<string, unknown>> | undefined;
+    }
   | { readonly type: 'scheme'; readonly scheme: AppState['scheme'] }
   | { readonly type: 'appearance'; readonly appearance: Partial<Appearance> }
   | { readonly type: 'skin'; readonly skin: SkinManifest }
@@ -154,13 +143,7 @@ export type AppAction =
       readonly requestId: number;
       readonly shortcut: ComposerSendShortcut | undefined;
     }
-  /**
-   * 把一份技能选进输入框。**空串是「消费掉了」**，由输入框自己发回来。
-   *
-   * 落到哪一屏由这里决定而不是调用方：调用方（插件页那个按钮）不该知道
-   * "有没有会话"这件事，而摆错屏的后果是用户看不见自己刚选中了什么。
-   */
-  | { readonly type: 'compose-skill'; readonly skill: string }
+  | { readonly type: 'compose-reference'; readonly reference: Mention | undefined }
   /**
    * 把一段裸文本填进输入框。**空串是「消费掉了」**，由输入框自己发回来。
    *
@@ -202,14 +185,14 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
       route: 'launchpad',
     };
   }
-  if (action.type === 'compose-skill') {
-    return composeSkill(state, action.skill);
+  if (action.type === 'compose-reference') {
+    return composeReference(state, action.reference);
   }
   if (action.type === 'compose-prompt') {
     return composePrompt(state, action.text, action.keepRoute === true);
   }
   if (action.type === 'route') {
-    return { ...state, route: action.route };
+    return { ...state, route: action.route, routeInput: action.input };
   }
   if (action.type === 'scheme') {
     return { ...state, scheme: action.scheme };
@@ -291,19 +274,6 @@ function reduceComposerSendShortcut(state: AppState, action: AppAction): AppStat
     return consumed;
   }
   return { ...consumed, composerSendShortcut: action.shortcut };
-}
-
-/** 把一份技能选进输入框。**空串是「消费掉了」**，此时一个字都不许动路由。 */
-function composeSkill(state: AppState, skill: string): AppState {
-  if (skill === '') {
-    return { ...state, pendingSkill: '' };
-  }
-  return {
-    ...state,
-    pendingSkill: skill,
-    // 插件页上没有输入框。落到有输入框的那一屏：正开着会话就回转录，否则回起始页。
-    route: state.currentSessionId === null ? 'launchpad' : 'transcript',
-  };
 }
 
 /**
@@ -446,46 +416,10 @@ function forgetSkin(state: AppState, id: string): AppState {
   return { ...state, skins, skin: NATIVE_SKIN };
 }
 
-export interface LaunchpadAsset {
-  readonly kind: 'expert' | 'skill';
-  readonly id: string;
-  readonly workspaceId: string;
-  readonly summary?: string;
-  /**
-   * 给人看的称呼与职业，由后台报上来（见 `ListedAsset` 上的说明）。
-   *
-   * **`id` 仍是那份资产的标识**，选中时原样回传给后台——两者不可互换：
-   * 拿人名去 `subagent_start` 派活，得到的是一句"没有这位专家"。
-   */
-  readonly displayName?: string | undefined;
-  readonly profession?: string | undefined;
-}
-
-export function launchpadEntries(
-  assets: readonly LaunchpadAsset[],
-  workspaceId: string,
-): readonly LaunchpadAsset[] {
-  return assets.filter((asset) => asset.workspaceId === workspaceId);
-}
-
-export function listedSkills(assets: readonly LaunchpadAsset[]): readonly LaunchpadAsset[] {
-  return assets.filter((asset) => asset.kind === 'skill');
-}
-
-export function listedExperts(assets: readonly LaunchpadAsset[]): readonly LaunchpadAsset[] {
-  return assets.filter((asset) => asset.kind === 'expert');
-}
-
-export function matchingSkills(
-  skills: readonly LaunchpadAsset[],
-  query: string,
-): readonly LaunchpadAsset[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === '') {
-    return skills;
+function composeReference(state: AppState, reference: Mention | undefined): AppState {
+  let route = state.route;
+  if (reference !== undefined) {
+    route = state.currentSessionId === null ? 'launchpad' : 'transcript';
   }
-  return skills.filter((skill) => {
-    const haystack = `${skill.id} ${skill.summary ?? ''}`.toLowerCase();
-    return haystack.includes(needle);
-  });
+  return { ...state, pendingReference: reference, route };
 }

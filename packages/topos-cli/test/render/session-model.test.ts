@@ -460,18 +460,13 @@ describe('最近一条被折叠的输出', () => {
     const state = reduceRepl(
       withTool,
       {
-        kind: 'artifact-published',
-        id: 'a1',
-        name: 'page.html',
-        category: 'document',
-        bytes: 100,
-        labels: [],
-        excerpt: '一\n二\n三\n四\n五',
+        kind: 'plugin-lines',
+        lines: ['page.html', 'command', '一', '二', '三', '四', '五'].map((text) => ({ text })),
       },
       ledger,
     );
 
-    expect(state.lastArtifact).toMatchObject({ id: 'a1', name: 'page.html' });
+    expect(state.lastPluginLines?.lines[0]?.text).toBe('page.html');
     expect(state.lastCollapsed).toBeUndefined();
   });
 });

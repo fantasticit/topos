@@ -17,8 +17,8 @@ import type { SessionEntry } from '@topos/core';
  * 抄一份字面量过来的话，改格式那天两端会悄悄不认——症状是用户的任务列表里凭空多出
  * 几条他没开过的对话。
  */
-import { childSessionIdOf, isChildSessionId } from '@topos/plugin-subagent';
-import { isMemberSessionId, memberSessionIdOf } from '@topos/plugin-team';
+import { pluginSessionRelationOf } from '@topos/core';
+import { kernelPluginCapabilitiesOf } from './kernel-plugins.js';
 import type { ChildSessionLog, SessionRecords } from '@topos/core/observability';
 
 import type { ToposHost } from './host.js';
@@ -61,12 +61,15 @@ export interface WorkspaceSessions {
  *
  * 两侧都给空串，拿回来的就是纯记号本身；成员那一路多一个分隔用的 `.`，去掉它。
  */
-const SUB_MARK = childSessionIdOf('', '');
-const MEMBER_MARK = memberSessionIdOf('', '', '').slice(0, -1);
+function sessionRelation(host: ToposHost, sessionId: string) {
+  return pluginSessionRelationOf(
+    sessionId,
+    kernelPluginCapabilitiesOf(host).flatMap((one) => one.contribution.derivedSessions ?? []),
+  );
+}
 
-/** 这条会话是**派生**出来的（子代理 / 成员），不是用户开的对话。 */
-export function isDerivedSessionId(sessionId: string): boolean {
-  return isChildSessionId(sessionId) || isMemberSessionId(sessionId);
+export function isDerivedSessionId(host: ToposHost, sessionId: string): boolean {
+  return sessionRelation(host, sessionId) !== undefined;
 }
 
 /**
@@ -207,24 +210,16 @@ export async function readSessionRecords(
  * 因此按调用方担保归属，`inspectRun` 会把它标成 `attribution: 'caller'`。
  */
 function directChildOf(
+  host: ToposHost,
   sessionId: string,
   parentId: string,
 ): { readonly subagentId?: string } | undefined {
-  if (!sessionId.startsWith(parentId) || sessionId.length === parentId.length) {
+  const relation = sessionRelation(host, sessionId);
+  if (relation?.parentSessionId !== parentId) {
     return undefined;
   }
-  const rest = sessionId.slice(parentId.length);
-  for (const mark of [SUB_MARK, MEMBER_MARK]) {
-    if (!rest.startsWith(mark)) {
-      continue;
-    }
-    const tail = rest.slice(mark.length);
-    if (tail.length === 0 || tail.includes(SUB_MARK) || tail.includes(MEMBER_MARK)) {
-      return undefined;
-    }
-    return mark === SUB_MARK ? { subagentId: tail } : {};
-  }
-  return undefined;
+  // 既有可观测性协议的兼容字段；归属策略本身由插件声明。
+  return relation.attribution === 'invocation' ? { subagentId: relation.relationId } : {};
 }
 
 /**
@@ -249,7 +244,7 @@ export async function childLogsOf(
 ): Promise<readonly ChildSessionLog[]> {
   const logs: ChildSessionLog[] = [];
   for (const sessionId of candidates) {
-    const link = directChildOf(sessionId, parentSessionId);
+    const link = directChildOf(host, sessionId, parentSessionId);
     if (link === undefined) {
       continue;
     }

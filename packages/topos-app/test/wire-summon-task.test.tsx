@@ -6,7 +6,7 @@
  *
  *  1. **没真建**：召唤落在当前那条会话上——用户在 A 里召唤 B，A 的历史被另一个人格
  *     接管，而屏幕上只是多了一枚芯片；
- *  2. **建了但发错**：`summon.select` 带着旧会话的标识发出去，新任务空着；
+ *  2. **建了但发错**：`@topos/plugin-subagent.select` 带着旧会话的标识发出去，新任务空着；
  *  3. **话没带进去**：开场白只存在状态里，输入框里一个字都没有——用户点完只看到一枚
  *     芯片，读不出他刚点的那句话去哪了。
  *
@@ -62,9 +62,9 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
   const answers: Record<string, unknown> = {
     'workspace.list': [{ id: 'main', name: 'main' }],
     'session.list': [{ sessionId: OLD_SESSION, workspaceId: 'main', phase: 'idle' }],
-    'summon.list': { experts: [DESIGNER], teams: [] },
-    'summon.current': { summoned: null },
-    'summon.select': { summoned: { kind: 'expert', id: 'ui-designer' } },
+    '@topos/plugin-subagent.list': { experts: [DESIGNER], teams: [] },
+    '@topos/plugin-subagent.current': { summoned: null },
+    '@topos/plugin-subagent.select': { summoned: { kind: 'expert', id: 'ui-designer' } },
     ...rows,
   };
   const original = host.call.bind(host);
@@ -87,8 +87,10 @@ async function openSummonButton(
   user: ReturnType<typeof userEvent.setup>,
   id = 'ui-designer',
 ): Promise<void> {
-  await waitUntil(() => document.querySelector('[data-node-key="summon-experts"]') !== null);
-  await user.click(document.querySelector('[data-node-key="summon-experts"]')!);
+  await waitUntil(
+    () => document.querySelector('[data-node-key="@topos/plugin-subagent:catalog"]') !== null,
+  );
+  await user.click(document.querySelector('[data-node-key="@topos/plugin-subagent:catalog"]')!);
   await waitUntil(() => document.querySelector(`[data-summon-card="${id}"]`) !== null);
   await user.click(document.querySelector(`[data-summon-card="${id}"]`)!);
   await waitUntil(() => document.querySelector(`[data-summon-do="${id}"]`) !== null);
@@ -116,16 +118,16 @@ describe('召唤＝新建任务', () => {
     expect(host.calls.filter((one) => one.method === 'session.create').length).toBe(1);
   });
 
-  it('summon.select 落在新建的那一条上，不是用户原来开着的那条', async () => {
+  it('@topos/plugin-subagent.select 落在新建的那一条上，不是用户原来开着的那条', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {});
     mount(host);
 
     await openSummonButton(user);
     await user.click(document.querySelector('[data-summon-do="ui-designer"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'summon.select'));
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-subagent.select'));
 
-    const select = host.calls.find((one) => one.method === 'summon.select');
+    const select = host.calls.find((one) => one.method === '@topos/plugin-subagent.select');
     expect(select?.params?.id).toBe('ui-designer');
     expect(select?.params?.sessionId).not.toBe(OLD_SESSION);
     // 空着也不行：那等于"发给了谁"这个问题没有答案。
@@ -153,6 +155,11 @@ describe('召唤＝新建任务', () => {
      * `buildPayload` 读的都是同一份），只动编辑器的话用户看得见那句话、按下发送却
      * 发出一片空白——而屏幕上完全看不出区别。
      */
+    await waitUntil(
+      () =>
+        (document.querySelector('input[name="text"]') as HTMLInputElement | null)?.value ===
+        '帮我画一个登录页',
+    );
     expect((document.querySelector('input[name="text"]') as HTMLInputElement | null)?.value).toBe(
       '帮我画一个登录页',
     );
@@ -165,13 +172,13 @@ describe('召唤＝新建任务', () => {
   it('包里一句开场白都没写：任务照建、召唤照发，只是输入框空着', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {
-      'summon.list': { experts: [{ ...DESIGNER, quickPrompts: [] }], teams: [] },
+      '@topos/plugin-subagent.list': { experts: [{ ...DESIGNER, quickPrompts: [] }], teams: [] },
     });
     mount(host);
 
     await openSummonButton(user);
     await user.click(document.querySelector('[data-summon-do="ui-designer"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'summon.select'));
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-subagent.select'));
 
     expect(host.calls.filter((one) => one.method === 'session.create').length).toBe(1);
     expect(document.querySelector('[data-composer-input]')?.textContent ?? '').toBe('');
@@ -195,7 +202,7 @@ describe('召唤＝新建任务', () => {
     await user.click(document.querySelector('[data-summon-do="ui-designer"]')!);
     await waitUntil(() => document.querySelector('[data-submit-error]') !== null);
 
-    expect(host.calls.some((one) => one.method === 'summon.select')).toBe(false);
+    expect(host.calls.some((one) => one.method === '@topos/plugin-subagent.select')).toBe(false);
     expect(document.querySelector('[data-submit-error]')?.textContent).toContain('目录不可写');
   });
 
@@ -208,7 +215,7 @@ describe('召唤＝新建任务', () => {
     const refused = Object.assign(new Error('专家团要靠派活才能干活，请先打开那一块。'), {
       data: { code: 'SUMMON_NEEDS_CAPABILITY' },
     });
-    const host = stub(createFakeHost(), { 'summon.select': refused });
+    const host = stub(createFakeHost(), { '@topos/plugin-subagent.select': refused });
     mount(host);
 
     await openSummonButton(user);
@@ -223,7 +230,7 @@ describe('召唤＝新建任务', () => {
    *
    * 这三件事的先后是裁决（`summonInNewTask`）：会话先建（同步落进 state）、开场白
    * 同步填进输入框，而召唤是**异步**的（`onSummon` 只置一个待落项，真正的
-   * `summon.select` 在效应里发）。于是被拒时屏幕上是：
+   * `@topos/plugin-subagent.select` 在效应里发）。于是被拒时屏幕上是：
    *
    *  - 一条**空的新会话**（已经建出来了）；
    *  - 一句**已经填好的开场白**；
@@ -244,7 +251,7 @@ describe('召唤＝新建任务', () => {
     const refused = Object.assign(new Error('「团队」未启用。'), {
       data: { code: 'SUMMON_NEEDS_CAPABILITY' },
     });
-    const host = stub(createFakeHost(), { 'summon.select': refused });
+    const host = stub(createFakeHost(), { '@topos/plugin-subagent.select': refused });
     mount(host);
 
     await openSummonButton(user);
@@ -254,6 +261,11 @@ describe('召唤＝新建任务', () => {
     // ① 新会话真的建出来了——那一步在召唤之前，且它成功了。
     expect(host.calls.filter((one) => one.method === 'session.create').length).toBe(1);
     // ② 开场白留在输入框里，而且**草稿也跟着**（真正提交出去的是它）。
+    await waitUntil(
+      () =>
+        (document.querySelector('input[name="text"]') as HTMLInputElement | null)?.value ===
+        '帮我画一个登录页',
+    );
     expect(document.querySelector('[data-composer-input]')?.textContent).toBe('帮我画一个登录页');
     expect((document.querySelector('input[name="text"]') as HTMLInputElement | null)?.value).toBe(
       '帮我画一个登录页',

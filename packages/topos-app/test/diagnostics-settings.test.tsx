@@ -50,7 +50,7 @@ const FACTS = {
     required: 'partial',
     detail: '本主机上没有可用的沙箱后端',
   },
-  skills: { discovered: true, names: ['a', 'b'], detail: '列到 2 个' },
+  plugins: { fixture: { discovered: true, names: ['a', 'b'], detail: '列到 2 个' } },
   sandboxRemedy: SANDBOX_REMEDY,
 };
 
@@ -135,6 +135,11 @@ async function openDiagnostics(): Promise<void> {
   await userEvent.click(button);
 }
 
+function pluginDiagnostic(): unknown {
+  const text = document.querySelector('[data-plugin-diagnostic="fixture"] pre')?.textContent;
+  return text ? JSON.parse(text) : undefined;
+}
+
 function probeState(name: string): string | null {
   return document.querySelector(`[data-doctor-probe="${name}"]`)?.getAttribute('data-ok') ?? null;
 }
@@ -144,17 +149,14 @@ function metric(name: string): string | null {
 }
 
 describe('设置里的诊断页', () => {
-  it('三项探测各自给出结论', async () => {
+  it('通用探测与插件诊断分别给出事实', async () => {
     renderApp(READY);
 
     await openDiagnostics();
 
     await waitFor(() => {
-      expect([probeState('endpoint'), probeState('sandbox'), probeState('skills')]).toEqual([
-        'true',
-        'false',
-        'true',
-      ]);
+      expect([probeState('endpoint'), probeState('sandbox')]).toEqual(['true', 'false']);
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     expect(
       document.querySelector('[data-doctor-verdict]')?.getAttribute('data-doctor-verdict'),
@@ -221,7 +223,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     await userEvent.click(document.querySelector('[data-doctor-recheck]') as HTMLElement);
 
@@ -239,7 +241,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
 
@@ -265,7 +267,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'ECONNRESET', 'r1', 1_000);
     emitFailedRun(host, 'ECONNRESET', 'r2', 2_000);
@@ -294,7 +296,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'ECONNRESET', 'r1', 1_000);
     emitFailedRun(host, 'ECONNRESET', 'r2', 2_000);
@@ -338,7 +340,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED', full, 5_000);
 
@@ -363,7 +365,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'ECONNRESET', 'r1', 1_000);
     emitFailedRun(host, 'MODEL_CALL_FAILED', 'r2', 2_000);
@@ -390,7 +392,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitInterruptedRun(host, by);
 
@@ -416,7 +418,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitInterruptedRun(host, by);
     await waitFor(() => {
@@ -439,7 +441,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     host.emit({
       type: 'frame',
@@ -499,7 +501,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'TOOL_EXECUTION_IMPOSSIBLE');
     await waitFor(() => {
@@ -548,7 +550,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
     await waitFor(() => {
@@ -587,7 +589,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
     await waitFor(() => {
@@ -628,7 +630,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
     await waitFor(() => {
@@ -669,7 +671,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'TOOL_EXECUTION_IMPOSSIBLE');
     await waitFor(() => {
@@ -701,7 +703,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(host, 'MODEL_CALL_FAILED');
     await waitFor(() => {
@@ -738,7 +740,7 @@ describe('设置里的诊断页', () => {
 
     await openDiagnostics();
     await waitFor(() => {
-      expect(probeState('skills')).toBe('true');
+      expect(pluginDiagnostic()).toEqual(FACTS.plugins.fixture);
     });
     emitFailedRun(hostFake, 'MODEL_CALL_FAILED');
     await waitFor(() => {

@@ -1,5 +1,5 @@
 ---
-id: automation
+id: topos_plugin_automation.main
 order: 58
 when: automation
 ---

@@ -11,7 +11,7 @@
  * 白名单是**逐个点名**的，而不是"别太多就行"：后者是软规矩，第二个依赖会以
  * 「反正还没超」的姿态混进来。
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -100,27 +100,13 @@ const APP_FRAMEWORK_BLACKLIST = [
  */
 const RUNTIME_ALLOWLIST = [
   '@topos/core',
+  '@topos/builtin-plugins',
   '@topos/doctor',
   // 随仓预制的专家与专家团：资产 + 一个读取函数，**是依赖不是插件**（它一行运行时
   // 代码都不注册）。漏声明的现象是「专家清单里少了 27 个人」，而没有一处会报错。
   '@topos/experts',
-  '@topos/plugin-artifact',
-  // 定时任务：`daemon status` 那一行「运行情况」要它把健康判据翻成给用户看的话，
-  // 而那句话必须与桌面宿主是同一份（两处各写一份的下场见 `SCHEDULER_SILENT` 那条注释）。
-  '@topos/plugin-automation',
-  '@topos/plugin-context',
-  '@topos/plugin-memory',
-  '@topos/plugin-skill',
-  '@topos/plugin-subagent',
-  '@topos/plugin-team',
-  '@topos/plugin-image-understanding',
-  '@topos/plugin-image-generation',
   // 用户级 MCP 服务器。命令行是两个组合根之一，`commands/mcp.ts` 与
   // `commands/runtime-run-body.ts` 都直接引它——"这个部署装了 MCP"这句话的落点。
-  '@topos/plugin-mcp',
-  '@topos/plugin-wiki',
-  '@topos/plugin-work',
-  '@topos/plugin-workflow',
   'ink',
   'react',
 ];
@@ -136,6 +122,20 @@ const isBanned =
     list.some((banned) => (banned.endsWith('/') ? name.startsWith(banned) : name === banned));
 
 describe('依赖审计', () => {
+  it('整棵 CLI 源码只消费通用插件目录，不直接引用任何具体插件', () => {
+    const sourceRoot = path.join(packageRoot, 'src');
+    const files = readdirSync(sourceRoot, { recursive: true, withFileTypes: true }).filter(
+      (entry) => entry.isFile() && /\.tsx?$/.test(entry.name),
+    );
+    expect(files.length).toBeGreaterThan(50);
+    const offenders = files.filter((entry) =>
+      /(?:from\s*|import\s*\(\s*)['"]@topos\/plugin-/.test(
+        readFileSync(path.join(entry.parentPath, entry.name), 'utf8'),
+      ),
+    );
+    expect(offenders.map((entry) => entry.name)).toEqual([]);
+    expect(runtimeDeps.filter((name) => name.startsWith('@topos/plugin-'))).toEqual([]);
+  });
   it('运行时依赖不含任何 agent 编排框架', () => {
     expect(runtimeDeps.filter(isBanned(ORCHESTRATION_BLACKLIST))).toEqual([]);
   });

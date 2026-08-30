@@ -24,7 +24,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
-import type { SummonListing } from '@/summon.js';
+import type { AssetListing as SummonListing } from '@topos/plugin-subagent/node';
+import { readAssetCatalog } from './asset-catalog-support.js';
 
 import { openWorkspace, withHost } from './support.js';
 
@@ -83,12 +84,7 @@ async function catalogOf(seed?: (home: string) => void): Promise<Catalog> {
   await withHost(
     async (host: ToposHost) => {
       await openWorkspace(host);
-      const reply = (await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'summon.list',
-        params: { workspaceId: 'w1' },
-      })) as { result?: Catalog };
+      const reply = { result: await readAssetCatalog(host) };
       listed = reply.result ?? listed;
     },
     {
@@ -131,7 +127,7 @@ describe('summon.list 摆得出目录卡要的那几栏', () => {
         const removed = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 2,
-          method: 'summon.remove',
+          method: '@topos/plugin-subagent.remove',
           params: { workspaceId: 'w1', kind: 'expert', id: PLAIN_ID },
         });
 

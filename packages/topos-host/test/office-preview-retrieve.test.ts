@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { retrieveArtifact } from '@/library-rpc.js';
+import { retrieveArtifact } from '@topos/plugin-artifact';
 
 describe('资料库取回 Office 预览', () => {
   it('提供方产出派生资源时返回派生媒体，不再把原始 Office 字节塞进 webview', async () => {

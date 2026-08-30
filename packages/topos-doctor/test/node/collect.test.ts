@@ -61,15 +61,14 @@ describe('三项合起来', () => {
         userId: USER,
         workspaceId: 'never-created',
         requiredEnforcement: 'partial',
-        skillsOf: () => ({ list: async () => [] }),
         endpoint: { baseUrl: 'http://127.0.0.1:1/v1', missing: [], sources: SOURCES },
         probeEndpoint: () => Promise.reject(new Error('探针实现有 bug')),
       });
 
-      expect([facts.endpoint.reachable, facts.sandbox.available, facts.skills.discovered]).toEqual([
+      expect([facts.endpoint.reachable, facts.sandbox.available, facts.plugins]).toEqual([
         false,
         true,
-        false,
+        undefined,
       ]);
     } finally {
       runtime.dispose();
@@ -89,7 +88,6 @@ describe('三项合起来', () => {
         userId: USER,
         workspaceId: 'never-created',
         requiredEnforcement: 'full',
-        skillsOf: () => ({ list: async () => [] }),
         endpoint: { baseUrl: undefined, missing: ['TOPOS_MODEL'], sources: SOURCES },
       });
 
@@ -112,7 +110,6 @@ describe('三项合起来', () => {
         userId: USER,
         workspaceId: 'never-created',
         requiredEnforcement: 'partial',
-        skillsOf: () => ({ list: async () => [] }),
         endpoint: { baseUrl: undefined, missing: ['TOPOS_BASE_URL'], sources: SOURCES },
         probeEndpoint: async () => {
           probed += 1;
