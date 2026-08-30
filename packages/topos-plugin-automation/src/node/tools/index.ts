@@ -103,9 +103,9 @@ const messageOf = (error: unknown): string =>
  * 而模型对此唯一正确的下一步是把它转告用户。
  */
 class TaskWriteFailure extends Error {
-  constructor(cause: unknown) {
+  constructor(what: string, cause: unknown) {
     super(
-      `定时任务没有写入成功：${messageOf(cause)}。` +
+      `定时任务${what}：${messageOf(cause)}。` +
         '这不是参数的问题，重试同样的参数不会有帮助——请把这一条告诉用户，' +
         '让他检查磁盘空间与该目录的写入权限。',
       { cause },
@@ -122,7 +122,22 @@ async function writeTaskOf(store: AutomationStore, task: AutomationTask): Promis
   try {
     return await store.writeTask(task);
   } catch (error) {
-    throw isAutomationError(error) ? error : new TaskWriteFailure(error);
+    throw isAutomationError(error) ? error : new TaskWriteFailure('没有写入成功', error);
+  }
+}
+
+/**
+ * 删盘。**删也是一次写**，因此走同一档。
+ *
+ * 漏了这一处的后果与建、改那两条一字不差：一次 EACCES / EROFS 的 unlink 失败落到
+ * `failureOf` 的缺省上，模型读到「请修正参数后重试」——而它递进来的那个标识没有任何
+ * 问题，改多少遍都还是删不掉。
+ */
+async function deleteTaskOf(store: AutomationStore, taskId: string): Promise<boolean> {
+  try {
+    return await store.deleteTask(taskId);
+  } catch (error) {
+    throw isAutomationError(error) ? error : new TaskWriteFailure('没有删除成功', error);
   }
 }
 
@@ -481,7 +496,7 @@ function deleteTool(deps: ToolDeps): Tool {
       const fail = failFor('删除', String(raw));
       try {
         const taskId = assertId(raw, fail);
-        if (!(await deps.store.deleteTask(taskId))) {
+        if (!(await deleteTaskOf(deps.store, taskId))) {
           /*
            * **不假装删过**：本来就没有这一条时回一句"已删除"，模型会把它当成一次成功，
            * 而用户真正要删的那条（多半只是标识写错了）还在盘上按时运行。

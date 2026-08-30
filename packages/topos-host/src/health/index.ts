@@ -30,10 +30,13 @@
  *
  * ## 转出去的只有**真有人从这里引**的那几个
  *
- * 这一段从前列着十六个名字，其中十二个在 `src/` 与 `test/` 里一个引用都没有——本包的
- * `src/index.ts` 也不转出 health，于是它们既不是公开面、也没有消费者，只是一份**会与
- * core 那侧漂开而不报错**的名单：core 那边改个名，这里跟着编译不过；core 那边**加**
- * 一个，这里静静地少一格，而没有任何一处说得出这份名单该长什么样。
+ * 这一段从前列着十六个名字，其中十二个**没有任何人从这个桶里引**——注意是"从这里"：
+ * 那十二个里有五个（`serializeHeartbeat`、`HeartbeatLifecycle`、`HeartbeatRecord`、
+ * `SupervisionKind`、`HealthVerdict`）在本包里用得好好的，只是各处直接引
+ * `@topos/core/health`，绕过了这一层。而本包的 `src/index.ts` 也不转出 health，
+ * 于是这个桶对它们而言既不是公开面、也不是任何人的入口，只是一份**会与 core 那侧漂开
+ * 而不报错**的名单：core 那边改个名，这里跟着编译不过；core 那边**加**一个，
+ * 这里静静地少一格，而没有任何一处说得出这份名单该长什么样。
  *
  * 现在留下的四个各自都有实名调用点：`daemonHeartbeatPath`（`diagnostics/bundle.ts`）、
  * `parseHeartbeat` 与 `evaluateHealth`（用例）、`supervisionFromArgv`（`main.ts`）。

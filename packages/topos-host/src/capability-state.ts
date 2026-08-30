@@ -28,6 +28,39 @@ export type CapabilityStateReport = (line: string) => void;
 const REPORT_TO_STDERR: CapabilityStateReport = (line) => void process.stderr.write(line);
 
 /**
+ * 一条**每拍都会走一遍**的调用路径专用的留痕器：同一句话不许每一拍刷一条。
+ *
+ * ## 为什么这一格必须在调用方这一侧
+ *
+ * {@link readDisabledCapabilities} 是无状态的纯读，一次调用只回答一次"现在长什么样"
+ * ——去重要记住"上一次说过什么"，那是**调用频率**的性质，不是读这份文档的性质。
+ * 八个调用点里只有调度循环那一个是每 30 秒一次的。
+ *
+ * 而它非有不可：一份改坏的 `capabilities/disabled.json` 每一拍都读不回来，30 秒一拍、
+ * **一天 2880 行**，五 MiB 的轮转日志九天就把别的线索挤没了——而这一轮往那份日志里
+ * 新接的每一条出口（调度器探针、心跳、调度出错）都指着它当唯一落点。
+ *
+ * 语义与 `@topos/plugin-automation` 的 `createSwitchReporter` 逐字相同：第一次报、
+ * 措辞变了再报、**中间恢复过一次之后重新出现再报**。最后那一条要求调用方把"这次读
+ * 成功了"也告诉它，因此收的是 `string | undefined` 而不是只在失败时被调——
+ * 只记"上一句是什么"的话，坏→好→又坏的第二次会被吃掉。
+ */
+export function createCapabilityStateTrace(
+  report: CapabilityStateReport = REPORT_TO_STDERR,
+): (line: string | undefined) => void {
+  let said: string | undefined;
+  return (line) => {
+    if (line === undefined || line !== said) {
+      // 读回来了就把记忆清掉：下一次再坏要重新说一遍。
+      if (line !== undefined) {
+        report(line);
+      }
+      said = line;
+    }
+  };
+}
+
+/**
  * 用户关掉的那些。**读不出来即当作没关过**——这份文档不是安全边界（能力块本来就
  * 与 core 同信任级），坏掉时退回缺省全开比让宿主起不来强。
  *

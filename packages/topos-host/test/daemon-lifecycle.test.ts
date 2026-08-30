@@ -397,6 +397,8 @@ describe('装配到一半失败：倒着拆干净', () => {
    */
   async function startDoomed(home: string) {
     const err = sink();
+    // 装配之前流上那个 `write`。**撤不撤得干净，只有拿它比才问得出来。**
+    const originalWrite = err.stream.write;
     const failed = await startDaemon({
       target: { home, userId: '../逃逸' },
       argv: [],
@@ -405,7 +407,7 @@ describe('装配到一半失败：倒着拆干净', () => {
       () => undefined,
       (error: unknown) => error,
     );
-    return { err, failed };
+    return { err, failed, originalWrite };
   }
 
   it('抛出去了，而不是交回一个半装好的句柄', async () => {
@@ -439,29 +441,42 @@ describe('装配到一半失败：倒着拆干净', () => {
     expect((await readDaemonEndpoint(home)).state).toBe('missing');
   });
 
-  /**
-   * 日志文件**可能压根还没被建出来**：轮转日志是写第一行时才落盘的，而就绪通知排到了
-   * `wireDaemon` 的最后一行（那句话的意思是"可以来连了"，装到一半就死掉的这一路不该
-   * 说它）。于是这一路上一行都没写过——读不到文件等同于"日志是空的"。
-   */
-  const logTextOf = async (home: string): Promise<string> => {
-    try {
-      return await readFile(daemonLogPath(home), 'utf8');
-    } catch {
-      return '';
-    }
-  };
+  const logTextOf = (home: string): Promise<string> => readFile(daemonLogPath(home), 'utf8');
 
+  /**
+   * **判据的前提是日志里本来就有东西**，否则这一条是句空话。
+   *
+   * 曾经它是：装到一半死掉的这一路一行 stderr 都没写过，日志文件压根不存在，读不到
+   * 就当空串——前后一比就是 `expect('').toBe('')`，恒真。实测过：把收场那一步的
+   * `stopCapture()` 删掉，它**照样绿**（补丁还留在流上，但 `log.close()` 已经把写入
+   * 变成空操作，文件仍然不会被创建）。
+   *
+   * 现在失败那一路自己会写一行「已回滚本次装配」（`startDaemon` 的 catch，排在
+   * `unwind.run()` 之前），日志因此一定存在且非空。`before` 非空这一格是**判据的
+   * 前提**，塌了上面那半句就又成了空对空，所以单独断一次。
+   */
   it('stderr 的接管撤销了、日志关了——不留一条永久劫持', async () => {
     const home = await tempHome();
     dirs.push(home);
-    const { err } = await startDoomed(home);
+    const { err, originalWrite } = await startDoomed(home);
     const before = await logTextOf(home);
 
     err.stream.write('[topos-host] 拆干净之后写的一行\n');
 
-    // 这一行仍然照常走它自己那条流（原路照走从来没变），但**不再被抄进日志**。
+    /*
+     * **第一格才是"撤销"本身**：补丁有没有从流上摘掉。
+     *
+     * 光看日志内容判不出来——`stopCapture()` 与 `log.close()` 在同一段收场里，
+     * 而关掉的日志会把"补丁还留在流上"这件事一起遮住（写进去是空操作）。实测过：
+     * 删掉 `stopCapture()` 那一行，只断日志内容的写法**照样绿**。
+     *
+     * 后两格守的是另外两件：那一行仍然照常走它自己那条流（原路照走从来没变），
+     * 以及它不再被抄进日志。`before` 非空是最后一格的**前提**——它塌了，
+     * 那一格就退化成空对空（这条路上曾经正是如此）。
+     */
+    expect(err.stream.write).toBe(originalWrite);
     expect(err.lines.join('')).toContain('拆干净之后写的一行');
+    expect(before).not.toBe('');
     expect(await logTextOf(home)).toBe(before);
   });
 });

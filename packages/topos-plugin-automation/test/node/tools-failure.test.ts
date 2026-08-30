@@ -208,6 +208,28 @@ describe('写不进盘：说的是"这台机器写不了"，不是"你的参数�
     }).toEqual({ ok: false, code: 'write-failed', says: true });
   });
 
+  /**
+   * **删也是一次写。**
+   *
+   * 这一处漏了很久：`deleteTask` 的 IO 失败（EACCES、只读文件系统）落在 `failureOf` 的
+   * 缺省档上，模型读到「请修正参数后重试」——而它递进来的那个标识没有任何问题，
+   * 改多少遍都还是删不掉。而删除这条路的用户意图往往最急（那份文档正在坏着）。
+   */
+  it('删除时删盘失败：同样是 write-failed，不报成参数错', async () => {
+    const fx = await fixture();
+    await fx.call('automation_create', MINIMAL);
+    fx.store.deleteTask = () =>
+      Promise.reject(new Error("EACCES: permission denied, unlink 'daily-digest.json'"));
+
+    const result = await fx.call('automation_delete', { taskId: 'daily-digest' });
+
+    expect({
+      ok: result.ok,
+      code: result.code,
+      says: result.output.includes('不是参数的问题'),
+    }).toEqual({ ok: false, code: 'write-failed', says: true });
+  });
+
   it('修改时写盘失败：同样是 write-failed', async () => {
     const fx = await fixture();
     await fx.call('automation_create', MINIMAL);

@@ -159,11 +159,18 @@ export type AutomationEffectiveRange = EffectiveRange;
  *
  * ## 只焊一个方向会怎样：加一个 `CronTrigger` 试试
  *
- * 往 `ScheduleTrigger` 加上 `{ kind: 'cron'; … }` 而这张表停在三档，**全仓零编译错误**，
- * 而运行期一路歪到底：`task-doc.ts:352` 的 `readOneOf` 当场拒（"「触发方式」只能是
- * calendar / interval / once 之一"），模型于是**写不出这个形态**；界面那三个选项里也
- * 没有它；即便有一份手工写进盘上的文档绕过了校验，回执里的 `describeTrigger` 落到
- * 缺省分支上，会把它说成"每天"。三处各自都"正常工作"，没有任何一处说得出为什么。
+ * 往 `ScheduleTrigger` 加上 `{ kind: 'cron'; … }` 而这张表停在三档：**编译器确实会红，
+ * 但一条都不是在说闭集少了一档**。实测（在本包跑 `tsc --noEmit`）是 8 条，全部来自
+ * 拿到具体变体之后的收窄——`describeTrigger` 排掉 `once` / `interval` 之后无条件读
+ * `trigger.at` 与 `trigger.cadence`（`node/tools/receipt.ts`，命令行侧的
+ * `automation-format.ts` 同形），`schedule.ts` 的窗口算术同理。它们说的是"你忘了处理
+ * 这一档的日期算术"，一个尽责的实现者补完那 8 处就再没有任何提示了——
+ * **而这张表仍然停在三档**。
+ *
+ * 到那一刻才是真正的失效面，且三处各自都"正常工作"：`task-doc.ts` 的 `readOneOf`
+ * 当场拒（"「触发方式」只能是 calendar / interval / once 之一"），模型于是**写不出
+ * 这个形态**；schema 里 `trigger` 那一格的三个变体里也没有它；界面那三个选项同理。
+ * 新加的这一档就这样安静地不存在，没有任何一处说得出为什么。
  */
 export const AUTOMATION_TRIGGER_KINDS = [
   'calendar',

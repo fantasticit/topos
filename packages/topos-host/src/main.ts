@@ -16,7 +16,7 @@ import {
   provideAutomationDowntime,
   provideAutomationScheduler,
 } from './automation/wiring.js';
-import { readDisabledCapabilities } from './capability-state.js';
+import { createCapabilityStateTrace, readDisabledCapabilities } from './capability-state.js';
 import { capabilityEnabledSet } from './host-capabilities.js';
 import { createBootstrapBook, type BootstrapBook } from './bootstrap-credential.js';
 import { launcherIdentityOf } from './launcher-identity.js';
@@ -409,9 +409,49 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
       stopLogging,
     });
   } catch (error: unknown) {
+    /*
+     * **失败也要在日志里留下一行**，而且要赶在 `unwind.run()` 之前——那条阶梯里有
+     * 一步是撤掉 stderr 的接管、关掉轮转日志，之后再写就进不去了。
+     *
+     * 就绪通知挪到 `wireDaemon` 最后一行之后，装到一半死掉的这一路**一行 stderr 都
+     * 没写过**；而轮转日志是写第一行时才落盘的，于是 `logs/daemon.log` 压根不会被
+     * 创建——"它起到哪一步了"这条线索整个没了，而这一轮往那份日志里新接的每一条
+     * 出口都默认它存在。这一行是那条路上唯一的痕。
+     */
+    stderr.write(`[topos-host] 后台服务启动失败，已回滚本次装配：${String(error)}\n`);
     await unwind.run();
     throw error;
   }
+}
+
+/**
+ * 「定时任务」这一块此刻开着吗——**调度循环每一拍问一次**（`design.md` §7.3）。
+ *
+ * 判定放在循环之外（比如起循环之前算一次）的后果很具体：用户在界面上关掉之后
+ * **任务照跑到下次重启后台服务为止**，而那一页写着"已停用"——"停用后已建任务不执行"
+ * 就成了一句空话。读的是与工具表、命令面同一处判定（`capabilityEnabledSet`），
+ * 不是另写一个"automation 关没关"：两份判定迟早对同一次拨动给出不同答案，而分歧不报错。
+ *
+ * ## 那份偏好读不回来时的那条痕，去重在这一侧做
+ *
+ * `readDisabledCapabilities` 自己兜住了坏文档（退回"没关过"并留一行痕），于是这个
+ * 闭包**不会抛**——循环内部那个去重器（`createSwitchReporter`）在这条路上根本走不到。
+ * 而这里是**每 30 秒一次**的：不去重就是一天 2880 行，正好把这一轮新接进同一份日志的
+ * 那几条出口（调度器探针、心跳落盘、调度出错）全挤没。
+ *
+ * 每一拍都把"这次读成功了没有"交给同一个留痕器（`undefined` 即成功），于是坏→好→
+ * 又坏的第二次仍然说得出来。
+ */
+function automationEnabledProbe(host: ToposHost, stderr: StderrLike): () => Promise<boolean> {
+  const trace = createCapabilityStateTrace((line) => stderr.write(line));
+  return async () => {
+    let failure: string | undefined;
+    const disabled = await readDisabledCapabilities(host.process.docs, (line) => {
+      failure = line;
+    });
+    trace(failure);
+    return capabilityEnabledSet({ env: host.env, disabled }).has('automation');
+  };
 }
 
 /** 装配到一半出岔子时要倒着做的那些。 */
@@ -634,22 +674,8 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
     dispatch: createAutomationDispatch(host, outcomes),
     tickIntervalMs: options.scheduleIntervalMs ?? DAEMON_SCHEDULE_TICK_MS,
     ...(options.scheduleTimer === undefined ? {} : { schedule: options.scheduleTimer }),
-    /*
-     * **「定时任务」这一块的开关，每一拍读一次**（`design.md` §7.3）。
-     *
-     * 这个循环在服务启动时起、此后一直转，而用户偏好（`capabilities/disabled.json`）
-     * 是持久的、随时可以在界面上拨。判定放在这一行之外（比如起循环之前算一次）的
-     * 后果很具体：用户关掉之后**任务照跑到下次重启后台服务为止**，而那一页写着
-     * "已停用"——"停用后已建任务不执行"就成了一句空话。
-     *
-     * 读的是与工具表、命令面同一处判定（`capabilityEnabledSet`），不是另写一个
-     * "automation 关没关"。两份判定迟早对同一次拨动给出不同答案，而分歧不报错。
-     */
-    enabled: async () =>
-      capabilityEnabledSet({
-        env: host.env,
-        disabled: await readDisabledCapabilities(host.process.docs),
-      }).has('automation'),
+    // 见 {@link automationEnabledProbe}：每拍一次，且那条痕要去重。
+    enabled: automationEnabledProbe(host, stderr),
     onRoundComplete: () => {
       heartbeat.markScheduled();
     },

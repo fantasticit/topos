@@ -343,9 +343,12 @@ properties`），所以是两条规则并列
   有人手动跑 `typecheck` 时才响。
 - **`failureLinesOf` 没有截断**（插件包与命令行各一份）。这一轮只给任务清单分了页
   （`AUTOMATION_LIST_PAGE_SIZE`），一台有 N 份坏文档的机器上那 N+1 行仍整段进上下文。
-- **分页依赖 `docs.list` 的返回顺序，全链路没有一处显式排序。** 今天本地盘按键字典序
-  稳定，但契约上 `DocStore.list` 没承诺过顺序——换个后端，`offset` 分页会漏条或重条，
-  而且不会报错。
+- **分页依赖 `DocStore.list` 的排序承诺，而调用链上没有一处复述这个依赖。**
+  （原先这条写的是"契约上没承诺过顺序"，**那是错的**：`core/src/store/types.ts` 的
+  `list` 上明写着「**顺序**：字典序升序。目录顺序在各文件系统上并不一致，不排序会让
+  调用方偶发地依赖上一次的巧合」，本地实现也真的 `sort()` 了。）所以换后端不会漏条
+  重条——除非那个后端违约，而那时 `offset` 分页会静默出错，且分页这一侧没有任何一处
+  写着"我指望你是有序的"。
 - **`cli/automation-format.ts` 与 `tools/receipt.ts` 有四样逐字副本**：`WEEKDAY_NAMES`、
   `APPROVED_MODE_NAMES`、`formatterFor`（连注释都一字不差）、`localStampOf` / `timeOfDayOf`。
   两份渲染分开是刻意的（读者不同），但星期表与时刻格式化不是渲染、是判定的镜子；
@@ -389,6 +392,43 @@ properties`），所以是两条规则并列
   个为测试而开的口子。
 - **`core/src/security/types.ts` 上那句「只能由 `parseUnattendedPreapproval` 造出来」
   仍读起来像类型保证**——这一轮只在函数那侧加了限定，源头那句没动。
+
+### 第二轮独立评审留下的（Critical 与 Major 已修，下面是没修的）
+
+- **`store-user-id.test.ts` 的探针词有重叠**：`['空', '空串与纯空白']` 里的 `'空'`
+  是 `'首尾空白'` 的子串，于是把 `assertUserId` 里的「不能为空、」删掉这条照样绿——
+  而它存在的全部理由就是「六档一档不漏」。同一个文件在别处刚记过变异检验抓到的同类
+  陷阱，它在第二处又活了一次。改成 `'不能为空'` 即可。
+- **`capability-state.test.ts` 只数行数、不看原因**：断的是 `said` 长度，把那行痕里的
+  `：${String(error)}` 删掉两条都绿，而排障的人从此分不出坏 JSON 与 EACCES。隔壁
+  `wiring.test.ts` 已经摆出了正确的尺子（`expect(seen).toEqual([thrown])`）。另：一份
+  **语法合法但形状不对**的文档（`{"ids":"automation"}`）返回空集且一行痕都不留，
+  五条用例一条都没覆盖。
+- **`listHeadlineOf` 在 total=0 时忽略坏文档**：回「当前没有任何定时任务。」，紧接着
+  `failureLinesOf` 说「另有 N 份读不回来」。同一个文件的 `knownTextOf` 专门为这件事
+  分了「当前没有任何**读得回来的**定时任务」，分页那一行重写时没把那个措辞带过来。
+- **`ON_DEMAND_CONSEQUENCE` 仍在暗示一个不存在的开关**：「尚未**设置为**随登录自动
+  启动」——同一段注释刚论证过不能说「请设置为随登录自动启动」（三平台一个都没实现），
+  否定式说法把用户送去找同一个不存在的开关。宜改成陈述事实而不暗示配置项。
+- **`runtime-plugin-wiring.ts` 里那份尺子说明过期**：仍逐条列着旧的六档，少了这一轮
+  新加的 255 字节上限。谓词本身是委托 `assertUserId` 的，行为没漂，只是说明漂了。
+- **`automation-format.test.ts` 用字面文案守用户可见输出**（缩进、整句），
+  `rules/user-facing-copy.md` 末节明写要守结构不守文案。事实那一半（星期表七格、四个
+  结局名、排序与截断）是正当的。（插件侧 `tools-receipt.test.ts` 不在此列——那是给
+  模型读的文本。）
+- **`SUMMON_DECLARATION` 正则漏 `extends`**：一份写成 `interface SummonRef extends Foo {`
+  的副本从那道闸下面走得过去。加 `(?:\s+extends\b[^{]*)?` 即可。
+- **`storeTable()` 对 `globalThis` 槽里的东西不做校验就 `as`**：另一个版本往同名槽塞了
+  别的形状，`stores.get(process)` 会以一条读不懂的 TypeError 炸在装配期。一句
+  `existing instanceof WeakMap` 就能把它降级成"不共享"。
+- **`main.ts` 那段「第一步就是日志……起不来的那一段同样要有落点」现在言过其实**：
+  装配中段失败已经会写一行「已回滚本次装配」（这一轮补的），但阶梯各步之间仍然没有
+  结构化的进度痕，"它起到哪一步了"仍要靠猜。
+- **几处计数与行号引用失准**（都不影响行为）：`health.ts` 说 `daemon-autostart.ts` 的
+  `supported` 恒 false，而那个文件里没有这个标识符（结论成立，符号是虚构的）；
+  同处「`--supervised` 全仓没有一处传」应为「没有产线调用点」（测试里传了三处）；
+  `types.ts` 引的 `task-doc.ts:352` 因本轮在其上方插了 20 行而失准；
+  `summon-catalog.test.ts` 说「有七处在引这两个名字」，实际 18 个文件。
 
 ### 交接单里三处描述与实测不符（一并更正）
 

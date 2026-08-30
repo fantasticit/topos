@@ -141,9 +141,30 @@ describe('说给用户的那一句', () => {
     const managed = judgeExited('platform');
     const onDemand = judgeExited('on-demand');
 
+    const managedText = automationHealthDetail(managed);
+    const onDemandText = automationHealthDetail(onDemand);
+
     expect([managed.reason, onDemand.reason]).toStrictEqual(['exited', 'exited']);
     expect([managed.supervision, onDemand.supervision]).toStrictEqual(['platform', 'on-demand']);
-    expect(automationHealthDetail(managed)).not.toBe(automationHealthDetail(onDemand));
+    /*
+     * **判据要有方向，`not.toBe` 没有。** 把实现里那两支互换（`=== 'platform'` 改成
+     * `!==`），平台托管的用户读到"尚未设置为随登录自动启动"、按需的用户读到"系统的
+     * 自动重启未能将其恢复"——两条下一步双双错给对方，而两串字符串仍然不同，
+     * `not.toBe` 照绿。这条用例的名字说的是"两种**不同的下一步**"，那就得问清哪一句
+     * 归哪一档。
+     *
+     * 钉的是**两个现实机制各自的名字**，不是措辞：平台那一档的事实是"系统试过了、
+     * 没成功"，按需那一档的事实是"根本没有东西会去拉它"。句子怎么润色都行，
+     * 这两件事不能换主人。
+     */
+    const saysSystemTried = (text: string): boolean => /系统|自动重启/.test(text);
+    const saysNoAutostart = (text: string): boolean => /随登录|自动启动/.test(text);
+
+    expect({
+      managed: saysSystemTried(managedText),
+      onDemand: saysNoAutostart(onDemandText),
+      crossed: saysNoAutostart(managedText) || saysSystemTried(onDemandText),
+    }).toEqual({ managed: true, onDemand: true, crossed: false });
   });
 
   /**

@@ -16,7 +16,11 @@ import { describe, expect, it } from 'vitest';
 
 import type { DocStore } from '@topos/core';
 
-import { readDisabledCapabilities, writeDisabledCapabilities } from '@/capability-state.js';
+import {
+  createCapabilityStateTrace,
+  readDisabledCapabilities,
+  writeDisabledCapabilities,
+} from '@/capability-state.js';
 
 import { withHost } from './support.js';
 
@@ -94,5 +98,65 @@ describe('能力块偏好读不出来时', () => {
 
       expect({ ids: [...disabled], said }).toEqual({ ids: [], said: [] });
     });
+  });
+});
+
+/**
+ * **每拍一次那条路上的去重**（`main.ts` 的 `enabled` 闭包）。
+ *
+ * 这一格此前是个真裂缝，而且两边的用例各自都绿：`readDisabledCapabilities` 兜住坏
+ * 文档之后**不再抛**，于是调度循环内部那个去重器（`createSwitchReporter`）在产线上
+ * 根本走不到；而这一侧每调一次写一行，循环每 30 秒调一次——**一天 2880 行原样保留，
+ * 只是换了个写者**。上面那几条只看得见单次调用，看不见循环的乘法。
+ *
+ * 五 MiB 的轮转日志九天就被挤满，而这一轮新接进同一份日志的每一条出口（调度器探针、
+ * 心跳、调度出错）都指着它当唯一落点——淹掉它，那些出口的收益一起没了。
+ */
+describe('每拍都会走的那条路：同一句话不刷屏', () => {
+  it('连着三拍读不回来，只说一次', () => {
+    const said: string[] = [];
+    const trace = createCapabilityStateTrace((line) => said.push(line));
+
+    for (let tick = 0; tick < 3; tick += 1) {
+      trace('无法读取能力块的启用偏好：坏了');
+    }
+
+    expect(said).toHaveLength(1);
+  });
+
+  it('措辞变了要重新说——那是另一件事坏了', () => {
+    const said: string[] = [];
+    const trace = createCapabilityStateTrace((line) => said.push(line));
+
+    trace('无法读取能力块的启用偏好：语法错');
+    trace('无法读取能力块的启用偏好：权限不足');
+
+    expect(said).toHaveLength(2);
+  });
+
+  /**
+   * **恢复过一次之后重新坏掉，要重新说。** 只记"上一句是什么"的话，坏→好→又坏的
+   * 第二次会被吃掉，而那一次恰恰是最该说的：用户以为自己修好了。
+   */
+  it('中间恢复过一次，同样的毛病再犯时重新说', () => {
+    const said: string[] = [];
+    const trace = createCapabilityStateTrace((line) => said.push(line));
+
+    trace('无法读取能力块的启用偏好：坏了');
+    trace(undefined);
+    trace('无法读取能力块的启用偏好：坏了');
+
+    expect(said).toHaveLength(2);
+  });
+
+  it('一直读得回来时一行都不写', () => {
+    const said: string[] = [];
+    const trace = createCapabilityStateTrace((line) => said.push(line));
+
+    for (let tick = 0; tick < 3; tick += 1) {
+      trace(undefined);
+    }
+
+    expect(said).toEqual([]);
   });
 });

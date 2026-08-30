@@ -278,7 +278,12 @@ describe('那一节的正文：四件，一件不少', () => {
   it('那一页最多列多少条，与 AUTOMATION_LIST_PAGE_SIZE 是同一个数', async () => {
     const text = await sectionText();
 
-    expect(text).toContain(String(AUTOMATION_LIST_PAGE_SIZE));
+    /*
+     * **连着量词一起比，不是光找那个数。** 只 `includes('20')` 的话，把常量改成 30、
+     * md 不动，`'300 秒'`（graceSeconds 那句）里的 `30` 会把断言喂饱——实测如此。
+     * 这一格要问的是"那句话里写的页大小对不对"，不是"正文里有没有出现过这几个数字"。
+     */
+    expect(text).toContain(`一次最多列 ${AUTOMATION_LIST_PAGE_SIZE} 条`);
     expect(text).toMatch(/offset/);
   });
 });
