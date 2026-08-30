@@ -73,6 +73,13 @@ export {
   corruptTask,
   documentOf,
   invalidTask,
+  /**
+   * **组合根判"这个用户名存得下定时任务吗"的唯一入口。**
+   *
+   * 与存储层的 `assertUserId` 是同一把尺子（前者就是后者的谓词形态）。分成两把量过
+   * 一次，代价是中文用户名在命令行那一路上工具与提示词**一起静默消失**。
+   */
+  isUsableAutomationUserId,
   parseRun,
   parseTask,
   readLocalDate,

@@ -23,7 +23,7 @@ import {
   artifactToolExtension,
   type ArtifactRuntimeConfig,
 } from '@topos/plugin-artifact';
-import { isSafeAutomationId } from '@topos/plugin-automation';
+import { isUsableAutomationUserId } from '@topos/plugin-automation';
 import { AUTOMATION_PROMPT_FLAG, automationToolExtension } from '@topos/plugin-automation/node';
 import {
   CONTEXT_CONFIG_KEY,
@@ -123,19 +123,27 @@ export const CLI_ARTIFACT_CONFIG: ArtifactRuntimeConfig = Object.freeze({});
  * 是一台机器上两个都能让这四件工具消失的地方，而这边没有一处说得出这次是哪一个在起
  * 作用。**于是这里没有开关**。
  *
- * 唯一的前提是**这个用户标识存得下定时任务**。`createAutomationStore` 拿
- * `isSafeAutomationId` 校验 `userId`（那个式子是"文件名与事件流 id 的交集"，
- * 只收 ASCII 字母数字与 `. _ -`），而 `topos init` 的用户名一格是收中文的——它自己
- * 那条用例填的就是「小明」。两者对不上的后果**不是这一块不可用，是整次运行起不来**：
- * 工具贡献在装配期求值，那一声抛把 `topos run` 整个打死，而错误里说的是"定时任务
- * 「小明」保存失败"，指向一个用户根本没建过的任务。
+ * 唯一的前提是**这个用户标识存得下定时任务**，判据走 `isUsableAutomationUserId`
+ * ——**与存储层的 `assertUserId` 同一把尺子**（`userId` 只当路径段用，只挡空串、
+ * 首尾空白、`.`、`..`、`/`、`\` 与控制字符）。
  *
- * 这一格因此是**降级而不是崩**：存不下就整块不装（工具没有、那一节也不渲染，两者
- * 由下面那行推导保证同进同出），其余照跑。**这只是止血**——真正的修法在插件那一侧：
- * `userId` 是路径段，不是事件流 id，拿流 id 那把尺子去量它本来就过严。如实记在
- * `openspec/changes/topos-plugin-automation/tasks.md` 的「已知口子」里，**并且桌面
- * 宿主那一路更严重**（`main.ts` 起后台服务时就造这份 store，抛出去等于这类用户
- * 一个后台服务都起不来）。
+ * ## 这一格曾经用错过尺子，代价是这块能力整个静默消失
+ *
+ * 它一度拿 `isSafeAutomationId`——那是**任务标识**那把尺子（"文件名与事件流 id 的
+ * 交集"，只收 ASCII 字母数字与 `. _ -`），而 `topos init` 的用户名一格收中文，它
+ * 自己那条用例填的就是「小明」。
+ *
+ * 后果不是报错，是**沉默**：这类用户在这一路上四件工具一件都不装，而下面那行推导
+ * 会把提示词标志一并推成假——**那个"两样由构造保证同进同出"的设计在这里帮了倒忙，
+ * 它保证的是一起消失**。于是模型不知道自己有这个能力，用户说"每天九点给我汇总"，
+ * 它就在回答里答应下来，而沿途零告警、零日志。**那正是这整块功能存在的理由本身。**
+ *
+ * 存储层那一半在插件包里修掉了（`assertUserId`），而这里一度还握着旧的那把——
+ * **两把尺子不同步比任何一把单独用错都难查**，因为存得下与装得上给出了相反的答案。
+ * 现在两处共用同一个谓词，"存得下吗"这个问题在全仓只有一个答案。
+ *
+ * 真的走到不可用那一档（空白 / `..` / 控制字符）时，这一格仍然是**降级而不是崩**：
+ * 存不下就整块不装，其余照跑。
  *
  * ## 探针递的是一个每次现问的闭包
  *
@@ -148,7 +156,7 @@ function automationWiringOf(workspace: WorkspaceContext): {
   readonly tools: readonly ToolExtension[];
   readonly promptFlag: boolean;
 } {
-  const tools: readonly ToolExtension[] = isSafeAutomationId(workspace.userId)
+  const tools: readonly ToolExtension[] = isUsableAutomationUserId(workspace.userId)
     ? [automationToolExtension({ scheduler: automationSchedulerProbeFor(workspace.process.home) })]
     : [];
   return { tools, promptFlag: tools.length > 0 };

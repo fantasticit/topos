@@ -1,3 +1,5 @@
+import { AUTOMATION_LIFECYCLE_SCOPE } from '@topos/plugin-automation';
+
 import { cx } from './cx.js';
 import styles from './automation-editor.module.css';
 
@@ -40,18 +42,19 @@ import styles from './automation-editor.module.css';
  * 让模型代建的。本仓为此栽过一次（`SCHEDULER_SILENT` 曾被抄成两份，后半句分叉成
  * "请重启应用"与"请退出并重新打开应用"）。
  *
- * **今天它还是一份字面量，不是一次 import**，如实记：界面这一侧对
- * `@topos/plugin-automation` 的依赖要动四处白名单（`package.json`、
- * `dependency-audit.test.ts` 的 `ALLOW` 表与说明符白名单、`vitest.alias.ts`），那是
- * `topos-plugin-automation` tasks §9.1。在那之前，两份的逐字一致由
- * `test/automation-lifecycle-copy.test.ts` 直接读那个包的源码比对——形态照
- * `tool-labels.test.ts`（同样跨包读源码做静态审计，不引入任何运行时依赖）。
- * §9.1 落地之后，这里应当换成对那个常量的 import，那条用例随之退役。
+ * **它现在就是那个常量本身，不是一份逐字抄件。**
+ *
+ * 写下这段时界面还引不动那个包，于是先落了一份字面量，靠
+ * `test/automation-lifecycle-copy.test.ts` 跨包读源码比对来守逐字一致，并写明
+ * 「§9.1 落地之后换成 import、那条用例随之退役」。§9.1 就在同一个 PR 里落地了
+ * （`package.json` 有依赖，`automation-draft.ts` 与 `automation-commands.ts` 都在引
+ * 它的真类型），所以这里直接兑现——**一份靠测试守着的抄件，不如一次编译器管得住的
+ * import**。
+ *
+ * 只引得动 `.` 入口那一半：这个常量落在那里（`src/lifecycle-notice.ts`），而
+ * `./node` 带 `node:` 依赖、进不了 webview。
  */
-export const LIFECYCLE_SCOPE =
-  '定时任务由随应用启动的后台服务执行。关闭窗口后应用仍在运行，任务照常执行；' +
-  '退出应用，或计算机关机、休眠期间，任务不会执行，恢复后也不会补执行' +
-  '（仍在宽限窗内的那一次除外）。退出应用时正在执行的任务可能被中断。';
+export const LIFECYCLE_SCOPE = AUTOMATION_LIFECYCLE_SCOPE;
 
 const LIFECYCLE_NEXT =
   '因此请按「某一次执行可能被错过」来安排重要任务。每一次执行的结果可在' +

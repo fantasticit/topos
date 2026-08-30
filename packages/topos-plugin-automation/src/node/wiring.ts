@@ -80,27 +80,28 @@ export type AutomationSchedulerProbe = () =>
 /**
  * 没有提供方时的那一档。
  *
- * ## 这一档的语义是「**本进程**没装探针」，不是「本机没在跑」
+ * ## 这一档的语义是「**本进程还答不上来**」，不是「本机没在跑」
  *
- * 触发条件是 `resolveSchedulerStatus` 里 `probe === undefined`，而探针只在装了它的
- * 那个组合根里有。桌面宿主装了，命令行没装——**所以走到这一档的实际上只有命令行
- * 那一路，而那是对的：那个进程里确实没有后台服务。**
+ * 触发条件是 `resolveSchedulerStatus` 里 `probe === undefined`。
  *
- * 于是措辞**不许替另一个进程回答**。写成"本机后台服务未运行、请启动它"的话，一个
- * 正开着桌面应用的用户会在命令行里读到一句关于自己机器的假话——那与它要修的那句
- * 错误同类，只是方向相反。
+ * **这一档归谁，本轮翻过一次，注释一度没跟上：** 从前它只属于命令行（那个组合根没装
+ * 探针），于是措辞可以指着一条命令行命令说"去敲 `topos daemon status`"。命令行装上
+ * 真探针之后（`automation-scheduler.ts`，它产不出 `unavailable`），**剩下会走到这里
+ * 的反而是桌面宿主**——它的探针要到 `main.ts` 起后台服务那一刻才装上，而界面在那之前
+ * 就已经被告知可以连了。那段窗口很窄，却恰好落在"用户刚打开应用、第一眼看这一页"上。
  *
- * ## 三段式里的"下一步"指向一条真的执行得了的命令
+ * ## 于是末段不指任何一条命令
  *
- * 按 `rules/user-facing-copy.md`：发生了什么 / 为什么 / 接下来做什么。末段给
- * `topos daemon status` 而不是 `topos daemon start`——**此刻还不知道它在不在跑**，
- * 叫人去启动一个可能已经在跑的东西，是在让他执行一个可能毫无意义的动作。
+ * 按 `rules/user-facing-copy.md`，"接下来做什么"指向的必须是**此刻真的执行得了**的
+ * 动作。而这一档如今两种宿主都够得着：桌面端没有任何位置能执行 `topos daemon status`，
+ * 命令行里也没有一个"应用"可以打开。**任何一条具体指令在另一半用户那里都是死路。**
+ *
+ * 所以这里只说清处境，把"去哪儿看"留给认识自己界面的那一层——与 `dispatch.ts` 的
+ * `PREAPPROVAL_REMEDY` 是同一条裁决（那边也是 core 只说前两段、宿主补第三段）。
  */
 const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
   state: 'unavailable',
-  detail:
-    '本进程不执行定时任务，它们由本机的后台服务执行。' +
-    '请使用 topos daemon status 查看它此刻是否在运行。',
+  detail: '本进程不执行定时任务，它们由本机的后台服务执行；当前无法确认它是否正在运行。',
 };
 
 /**
@@ -199,7 +200,16 @@ function lastAliveIn(home: string): AutomationDowntime | undefined {
   return record === undefined ? undefined : { lastAliveEpochMs: record.beatEpochMs };
 }
 
-/** **全仓唯一读系统时区的地方**（理由见文件头第一节）。 */
+/**
+ * **Node 这一侧唯一读系统时区的地方**（理由见文件头第一节）。
+ *
+ * **不是"全仓唯一"**——那句话被写了两轮，两轮都是假的。界面还有第二份
+ * （`topos-app/src/automation-time.ts` 的 `localTimeZone()`），而且它是**刻意的**：
+ * 那个包跑在 webview 里，引不动本包的 `/node` 入口。`use-automation.ts` 明写着两边
+ * 「同一个读数、同一个 UTC 兜底」——所以真正要守的不是"只有一处读"，是**两处的兜底
+ * 必须一致**：一边退 UTC、另一边退别的，同一台机器上同一条任务会被算到两个时刻，
+ * 而没有任何一处会说。
+ */
 export function automationTimeZone(): string {
   const resolved = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return typeof resolved === 'string' && resolved !== '' ? resolved : 'UTC';

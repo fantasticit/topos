@@ -3,12 +3,21 @@
  *
  * ## 为什么这些类型在这里再写一遍
  *
- * 权威定义在宿主包（`packages/topos-host/src/automation/` 下的 `types.ts` 与 `schedule.ts`），
- * 而这个包**依赖不到宿主**（依赖审计与层边界两份用例守着这条边，连注释里的模块名都扫）。
- * 因此这里是一份**刻意的镜像**，与
- * `LibraryRow` / `CapabilityRow` 同一套待遇：只镜像界面真的要画的那几栏，不镜像
- * `prompt`、`graceSeconds`、`effectiveRange` 那些这一屏一个字都不摆的东西——多镜像一栏
- * 就多一处会漂的地方，而漂了没有任何编译器会说话。
+ * 权威定义在 `@topos/plugin-automation` 的 `types.ts` 与 `schedule.ts`（**本轮从
+ * `packages/topos-host/src/automation/` 搬过去的**，那个目录现在只剩 `dispatch` /
+ * `outcome` / `wiring` 三件）。
+ *
+ * 这里是一份**投影**，与 `LibraryRow` / `CapabilityRow` 同一套待遇：只镜像界面真的
+ * 要画的那几栏，不镜像 `prompt`、`graceSeconds`、`effectiveRange` 那些这一屏一个字
+ * 都不摆的东西——多镜像一栏就多一处会漂的地方，而漂了没有任何编译器会说话。
+ *
+ * **但立这份投影的原始理由已经不成立了。** 从前写的是"这个包依赖不到宿主"，那是真的；
+ * 而本轮之后**界面依赖得到插件包**（`package.json` 已有 `@topos/plugin-automation`，
+ * `automation-draft.ts` 与 `automation-commands.ts` 都在引它的真类型）。也就是说这几栏
+ * 现在**引得动权威定义**，留着投影是一个可以重新做的选择，不再是一条硬约束。
+ *
+ * 合不合并是另一个判断（投影 ≠ 全量副本，它有自己的价值），**本轮没做，如实记在
+ * `openspec/changes/topos-plugin-automation/tasks.md` 的「已知口子」里**。
  *
  * ## 时区是**入参**，不是环境
  *

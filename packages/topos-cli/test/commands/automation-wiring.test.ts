@@ -156,22 +156,50 @@ describe('定时任务在命令行宿主上真的装上了', () => {
   });
 
   /**
-   * **存不下的那一档是降级，不是崩，而且两侧一起消失。**
+   * **中文用户名照常装得上。**
    *
-   * `createAutomationStore` 拿 `isSafeAutomationId` 校验 `userId`，而 `topos init` 的
-   * 用户名一格收中文（它自己那条用例填的就是「小明」）。两者对不上时那一声抛发生在
-   * **装配期**——不挡的话它把 `topos run` 整个打死，错误还指向一个用户根本没建过的
-   * "定时任务「小明」"。`init.test.ts` 那条端到端用例就是这么红的。
+   * `topos init` 的用户名一格收中文（它自己那条用例填的就是「小明」）。这里一度拿
+   * **任务标识**那把尺子（`isSafeAutomationId`，"文件名与事件流 id 的交集"）去量
+   * `userId`，于是这类用户四件工具一件不装、提示词标志跟着推成假——**两样一起消失，
+   * 而沿途一声不响**。模型因此不知道自己有这个能力，用户说"每天九点给我汇总"，它就
+   * 在回答里答应下来。那正是这整块功能存在的理由本身。
+   *
+   * `userId` 只当一段路径用，不当流 id。判据现在与存储层同一个谓词
+   * （`isUsableAutomationUserId`）。
+   */
+  it('中文用户名照常装得上——两侧都在', async () => {
+    const temp = home();
+    const model = fakeModel([saysTurn('好')]);
+
+    const code = await runOnce(temp, model, '干点活', 'sess-automation-cjk-user', {
+      TOPOS_USER: '小明',
+    });
+
+    expect(code).toBe(EXIT_CODES.OK);
+    const inPrompt = systemText(model).includes('automation_create');
+    const inTools = toolNames(model).includes('automation_create');
+    expect({ inPrompt, inTools }).toEqual({ inPrompt: true, inTools: true });
+  });
+
+  /**
+   * **真正存不下的那一档是降级，不是崩，而且两侧一起消失。**
+   *
+   * 放开字符集之后仍然挡着的是那几类**当不了目录名**的（空串、首尾空白、`.`、`..`、
+   * 斜杠、反斜杠、控制字符）。撞上时那一声抛发生在**装配期**——不挡的话它把
+   * `topos run` 整个打死，而错误还指向一个用户根本没建过的定时任务。
    *
    * 这条同时是那条推导（标志从工具贡献来）**唯一一处两边都为假**的样本：把标志写死
    * 成 `true`，这里就会出现"提示词说你有、工具表里没有"，而那正是要挡的组合。
+   *
+   * **取的是"中间带空格"而不是 `../escape`**：后者会更早地被路径那一侧拒掉，整次运行
+   * 退出码非零，于是这条用例测到的就不再是"这一块降级、其余照跑"了。
    */
-  it('用户标识存不下定时任务时整块不装，运行照常收场，两侧一起缺席', async () => {
+  it('用户标识当不了目录名时整块不装，运行照常收场，两侧一起缺席', async () => {
     const temp = home();
     const model = fakeModel([saysTurn('好')]);
 
     const code = await runOnce(temp, model, '干点活', 'sess-automation-unsafe-user', {
-      TOPOS_USER: '小明',
+      TOPOS_USER: '名字 带空格',
     });
 
     expect(code).toBe(EXIT_CODES.OK);

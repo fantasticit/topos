@@ -20,7 +20,7 @@
  *    做什么，而"接下来"指向的必须是此刻真的执行得了的一条命令。拼装走 `daemon.ts` 的
  *    `remedyText`——**同一个函数**，让用例守得住"那三段在不在"而不必断言字面。
  */
-import { evaluateSchedule, isSafeAutomationId } from '@topos/plugin-automation';
+import { evaluateSchedule, isUsableAutomationUserId } from '@topos/plugin-automation';
 import { automationStoreFor } from '@topos/plugin-automation/node';
 import type { AutomationStore } from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
@@ -92,8 +92,8 @@ function notFoundRemedy(taskId: string, userId: string): Remedy {
 function unusableUserRemedy(userId: string): Remedy {
   return {
     what: `定时任务当前不可用：无法为用户「${userId}」读写定时任务。`,
-    why: '定时任务的存放位置由用户名决定，而用户名当前包含无法用于存放位置的字符——只支持字母、数字与 . _ - 三个符号，且需以字母或数字开头。',
-    next: '请执行 topos init 重新设置用户名（只使用字母、数字与 . _ -）后重试；也可以在执行命令前将环境变量 TOPOS_USER 设为符合要求的用户名。',
+    why: '定时任务的存放位置由用户名决定，而用户名要当作一段目录名——它不能为空、不能带首尾空白，也不能包含斜杠、反斜杠或控制字符。',
+    next: '请执行 topos init 重新设置用户名后重试；也可以在执行命令前将环境变量 TOPOS_USER 设为一个可用的名称。',
   };
 }
 
@@ -133,7 +133,7 @@ async function open(deps: AutomationDeps): Promise<Opened | null> {
     const { userId } = await resolveSettings(runtime, deps.env, {
       ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
     });
-    if (!isSafeAutomationId(userId)) {
+    if (!isUsableAutomationUserId(userId)) {
       deps.io.err(remedyText(unusableUserRemedy(userId)));
       runtime.dispose();
       return null;
@@ -287,16 +287,32 @@ export async function automationCommand(
   input: AutomationCommandInput,
   deps: AutomationDeps,
 ): Promise<number> {
-  const opened = await open(deps);
-  if (opened === null) {
-    return EXIT_CODES.ERROR;
-  }
+  /*
+   * **`open()` 也在 try 里面。**
+   *
+   * 它一度排在外面，于是 `openProcess` / `resolveSettings` / `automationStoreFor`
+   * 任何一处抛出去都**绕过 `failedRemedy`**，一路冒到 `cli.ts` 的兜底——用户读到的是
+   * 一句裸的 `error.message`，**没有第三段**。而本文件头第 3 条承诺的是"失败一律
+   * 三段式"，那条路上它不成立。
+   *
+   * `open()` 自己已经处理了"用户名当不了目录名"那一档（打完三段式返回 `null`），
+   * 这里兜的是它之外的：数据根读不动、设置文件坏了、时区名拼错。
+   */
+  let opened: Opened | null = null;
   try {
+    opened = await open(deps);
+    if (opened === null) {
+      return EXIT_CODES.ERROR;
+    }
     return await dispatchAction(input, opened, deps);
   } catch (error) {
     deps.io.err(remedyText(failedRemedy(error instanceof Error ? error.message : String(error))));
     return EXIT_CODES.ERROR;
   } finally {
-    opened.runtime.dispose();
+    /*
+     * **`open()` 内部抛出时它已经自己 dispose 过了**（那里的 catch 就是干这个的），
+     * 所以这里只处理"开出来了"的那一支——`opened` 仍是 `null` 就没有东西要还。
+     */
+    opened?.runtime.dispose();
   }
 }

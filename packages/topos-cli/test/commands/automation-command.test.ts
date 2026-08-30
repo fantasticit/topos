@@ -373,19 +373,39 @@ describe('automation 真的接进了命令分派', () => {
   });
 });
 
-describe('用户标识存不下定时任务时', () => {
+describe('用户标识', () => {
   /**
-   * `createAutomationStore` 用 `isSafeAutomationId` 校验 `userId`，而 `topos init` 的
-   * 用户名一格收中文。撞上时**不许把那声抛原样摔给用户**——那条错说的是"定时任务
-   * 「小明」保存失败"，指向一个他根本没建过的任务。
+   * **中文用户名是正常情况，不是错误。**
+   *
+   * `topos init` 的用户名一格收中文。这里一度拿**任务标识**那把尺子去量 `userId`，
+   * 于是这类用户跑 `topos automation list` 读到的是一句"用户名不可用、请重新设置"
+   * ——而他的用户名没有任何问题，改它等于换一个数据目录。
    */
-  it('给的是一条说得出下一步的三段式，而不是一声底层的抛', async () => {
+  it('中文用户名照常列得出来，不报错', async () => {
     const home = await tempHome();
     const io = captureIo();
 
     const code = await automationCommand(
       { action: 'list' },
       { io, env: { TOPOS_HOME: home, TOPOS_USER: '小明' }, homedir: home, now: () => NOW },
+    );
+
+    expect(code).toBe(EXIT_CODES.OK);
+    expect(io.errLines).toEqual([]);
+  });
+
+  /**
+   * 真的当不了目录名时（空串、首尾空白、`.`、`..`、斜杠、反斜杠、控制字符），
+   * **不许把底层那声抛原样摔给用户**——那条错说的是"定时任务「…」保存失败"，
+   * 指向一个他根本没建过的任务。
+   */
+  it('当不了目录名时给的是一条说得出下一步的三段式，而不是一声底层的抛', async () => {
+    const home = await tempHome();
+    const io = captureIo();
+
+    const code = await automationCommand(
+      { action: 'list' },
+      { io, env: { TOPOS_HOME: home, TOPOS_USER: '../escape' }, homedir: home, now: () => NOW },
     );
 
     expect(code).toBe(EXIT_CODES.ERROR);

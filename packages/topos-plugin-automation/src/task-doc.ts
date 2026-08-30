@@ -483,6 +483,33 @@ const hasControlChar = (value: string): boolean =>
     return code < 0x20 || code === 0x7f;
   });
 
+/**
+ * {@link assertUserId} 的谓词形态。**给组合根用**——它们要在装配期决定"这个用户名
+ * 存得下定时任务吗"，而那个判断**必须与存储层是同一把尺子**。
+ *
+ * ## 两把尺子不同步，代价是这块能力整个静默消失
+ *
+ * 存储层放开字符集之后（`userId` 只当路径段用），命令行那两处一度仍握着**任务标识**
+ * 那把严尺子。于是一个中文用户名在命令行上：四件工具一件都不装、提示词标志跟着推成
+ * 假——**而那两样是由构造保证同进同出的，所以它们一起消失**。模型因此不知道自己有
+ * 这个能力，用户说"每天九点给我汇总"，它就在回答里答应下来，**沿途零告警、零日志**。
+ *
+ * 那正是这整块功能存在的理由本身：模型建不了定时任务。所以这个谓词只有一个职责
+ * ——让"存得下吗"这个问题在全仓只有一个答案。
+ */
+export function isUsableAutomationUserId(value: unknown): value is string {
+  try {
+    /*
+     * 走 `assertUserId` 本身而不是把判据抄一份出来——**这个谓词存在的全部意义就是
+     * "存得下吗"在全仓只有一个答案**，再抄一份等于把它要解决的问题原样复制一遍。
+     */
+    assertUserId(value, (message) => new AutomationError('AUTOMATION_TASK_INVALID', message));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function assertUserId(id: unknown, fail: Fail): string {
   if (
     typeof id !== 'string' ||
