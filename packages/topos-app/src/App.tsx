@@ -66,6 +66,7 @@ import { useTeamBoardRefresh } from './use-team-board.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import { usePointerModality } from './use-pointer-modality.js';
 import { useHistoryRuns } from './use-history-durations.js';
+import { useCollaboration } from './use-collaboration.js';
 
 function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
@@ -100,6 +101,14 @@ export interface AppProps {
  */
 function workTreeOf(trees: WorkTrees, sessionId: string | null): readonly WorkItemView[] {
   return sessionId === null ? [] : (trees[sessionId] ?? []);
+}
+
+function transcriptOf(
+  transcripts: Readonly<Record<string, TranscriptState>>,
+  sessionId: string | null,
+  provided: TranscriptState | undefined,
+): TranscriptState {
+  return (sessionId === null ? undefined : transcripts[sessionId]) ?? provided ?? emptyTranscript();
 }
 
 export function App(props: AppProps) {
@@ -191,10 +200,7 @@ export function App(props: AppProps) {
   useSessionNotifications(sessions);
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
   const historicalRuns = useHistoryRuns(bridge, state.currentSessionId, state.workspaceId);
-  const transcript =
-    state.currentSessionId !== null && live.transcripts[state.currentSessionId] !== undefined
-      ? live.transcripts[state.currentSessionId]
-      : (props.transcript ?? emptyTranscript());
+  const transcript = transcriptOf(live.transcripts, state.currentSessionId, props.transcript);
   const workTree = workTreeOf(live.workTrees, state.currentSessionId);
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? []);
   const models = live.connected ? live.models : (props.models ?? []);
@@ -307,6 +313,7 @@ export function App(props: AppProps) {
    * 失败跳到脸上，是最糟的那种打扰。开场那一轮拉取因此也不含它。
    */
   const automation = useAutomation(bridge, state.route, live.automation, dispatchLive);
+  const collaboration = useCollaboration(bridge, state.currentSessionId, transcript.lastSeq);
   const assets = live.connected
     ? assetsOf(live.skills, live.experts, workspaceId)
     : (props.assets ?? []);
@@ -435,6 +442,7 @@ export function App(props: AppProps) {
           teamPicker={teamPicker}
           summon={summon}
           queue={queue}
+          collaboration={collaboration}
           dormantSkills={dormantSkills}
           {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
           lastError={live.lastError}

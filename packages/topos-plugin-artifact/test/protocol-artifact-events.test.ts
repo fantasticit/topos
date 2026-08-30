@@ -98,6 +98,18 @@ describe('两个交付面事件的编解码往返', () => {
 
     expect(event.artifact.preview).toEqual({ thumbnail: 'b'.repeat(64) });
   });
+
+  it('可展示资源只携带定位符与媒体类型，不携带宿主地址', () => {
+    const event = artifactPublishedEvent(artifact(), {
+      resource: { locator: 'preview-pdf', mediaType: 'application/pdf' },
+    });
+
+    expect(eventOf(encodeFrame(frameOf(event)))).toEqual(event);
+    expect(event.artifact.preview?.resource).toEqual({
+      locator: 'preview-pdf',
+      mediaType: 'application/pdf',
+    });
+  });
 });
 
 describe('线上只有定位符，没有下载地址', () => {

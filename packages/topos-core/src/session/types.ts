@@ -66,6 +66,13 @@ export interface UserMessageEvent extends SessionEventBase {
   readonly type: 'user.message';
   readonly text: string;
   readonly attachments?: readonly MessageAttachment[];
+  /**
+   * 这条输入来自哪一条协作收件箱消息。
+   *
+   * 它是持久化的消费回执，不是展示元数据：重启后据此区分“已读”与
+   * “待读”，避免把同一条消息再次注入模型历史。
+   */
+  readonly collaborationMessageId?: string;
 }
 
 export interface ToolCallRecord {

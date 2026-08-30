@@ -17,12 +17,14 @@ import { foldLibraryTree, isDirectoryNode, type LibraryTreeNode } from './librar
 import { foldLibraryDuplicates } from './library-dedupe.js';
 import type { LibraryRow } from './live-state.js';
 import type { ArtifactExplanation } from './library-explain.js';
+import { MarkdownBody } from './MarkdownBody.js';
 import {
   bytesFromBase64,
   decodePreviewText,
   previewModeOf,
   type PreviewMode,
 } from './library-preview.js';
+import { useLibraryPreviewResize } from './library-preview-resize.js';
 import styles from './app-library.module.css';
 
 const KINDS = ['document', 'image', 'archive', 'data', 'code', 'report', 'other'] as const;
@@ -189,6 +191,7 @@ export function LibraryPane(props: {
     (RetrievedPayload & { id: string; name: string; row: LibraryRow }) | null
   >(null);
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
+  const previewResize = useLibraryPreviewResize();
   const visible = useMemo(() => filterLibrary(items, kind, query), [items, kind, query]);
   const onKindChange = props.onKindChange;
   /*
@@ -236,9 +239,11 @@ export function LibraryPane(props: {
         <span className={styles.resultCount}>{visible.length} 项</span>
       </header>
       <div
+        ref={previewResize.contentRef}
         className={styles.content}
         data-library-content="true"
         data-preview-open={String(preview !== null)}
+        style={previewResize.style}
       >
         <div
           className={styles.table}
@@ -306,12 +311,15 @@ export function LibraryPane(props: {
           />
         </div>
         {preview === null ? null : (
-          <PreviewOverlay
-            item={preview}
-            metadata={preview.row}
-            onClose={() => setPreview(null)}
-            {...(props.onReveal === undefined ? {} : { onReveal: props.onReveal })}
-          />
+          <>
+            {previewResize.handle}
+            <PreviewOverlay
+              item={preview}
+              metadata={preview.row}
+              onClose={() => setPreview(null)}
+              {...(props.onReveal === undefined ? {} : { onReveal: props.onReveal })}
+            />
+          </>
         )}
       </div>
       {explained === null ? null : (
@@ -433,7 +441,7 @@ export function PreviewOverlay(props: {
   onReveal?: ((id: string) => Promise<void>) | undefined;
   onClose: () => void;
 }) {
-  const mode = previewModeOf(props.item.mediaType);
+  const mode = previewModeOf(props.item.mediaType, props.item.name);
   return (
     <aside
       className={styles.previewPane}
@@ -500,6 +508,13 @@ function PreviewBody(props: { item: RetrievedPayload; mode: PreviewMode }) {
         title="pdf"
         src={`data:application/pdf;base64,${props.item.bytes}`}
       />
+    );
+  }
+  if (props.mode === 'markdown') {
+    return (
+      <div className={styles.previewMarkdown} data-preview-markdown="true" data-selectable>
+        <MarkdownBody text={decodePreviewText(bytesFromBase64(props.item.bytes))} live={false} />
+      </div>
     );
   }
   if (props.mode === 'text') {

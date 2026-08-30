@@ -117,11 +117,6 @@ export function ComposerChoiceCard(props: {
       }}
     >
       <header className={styles.cardHead}>
-        {/* 提问正文按 markdown 渲染，理由同 `RequestCard`：这张卡是用户据以作答的那一屏。 */}
-        {/* 桌面壳整页禁选，这里是用户据以作答的提问正文，得让他抄得走。 */}
-        <div className={styles.prompt} data-answer-prompt="" data-md="true" data-selectable>
-          <MarkdownBody text={props.prompt} live={false} />
-        </div>
         <div
           className={styles.pager}
           data-answer-pager=""
@@ -168,53 +163,59 @@ export function ComposerChoiceCard(props: {
           />
         </div>
       </header>
-      <ul className={styles.options}>
-        {shown.map((choice, offset) => {
-          const index = page * PAGE_SIZE + offset;
-          return (
-            <li key={choice.id}>
-              <Button
-                type="text"
-                htmlType="button"
-                block
-                className={cx(styles.option, index === active ? styles.optionActive : undefined)}
-                data-answer-choice={choice.id}
-                data-answer-index={String(index + 1)}
-                {...(index === active ? { 'data-answer-active': 'true' } : {})}
-                aria-pressed={props.multiple === true ? selected.has(choice.id) : undefined}
-                onMouseEnter={() => {
-                  setActive(index);
-                }}
-                onClick={() => {
-                  pick(choice);
-                }}
-              >
-                <span className={styles.badge}>{index + 1}</span>
-                <span className={styles.optionLabel}>{choice.label}</span>
-                <ArrowRight size={14} className={styles.optionGo ?? ''} />
-              </Button>
+      <div className={styles.cardBody} data-answer-scroll="">
+        {/* 题干与选项必须同在一条阅读流里：分成两个滚动区会在高度受限时互相覆盖。 */}
+        <div className={styles.prompt} data-answer-prompt="" data-md="true" data-selectable>
+          <MarkdownBody text={props.prompt} live={false} />
+        </div>
+        <ul className={styles.options}>
+          {shown.map((choice, offset) => {
+            const index = page * PAGE_SIZE + offset;
+            return (
+              <li key={choice.id}>
+                <Button
+                  type="text"
+                  htmlType="button"
+                  block
+                  className={cx(styles.option, index === active ? styles.optionActive : undefined)}
+                  data-answer-choice={choice.id}
+                  data-answer-index={String(index + 1)}
+                  {...(index === active ? { 'data-answer-active': 'true' } : {})}
+                  aria-pressed={props.multiple === true ? selected.has(choice.id) : undefined}
+                  onMouseEnter={() => {
+                    setActive(index);
+                  }}
+                  onClick={() => {
+                    pick(choice);
+                  }}
+                >
+                  <span className={styles.badge}>{index + 1}</span>
+                  <span className={styles.optionLabel}>{choice.label}</span>
+                  <ArrowRight size={14} className={styles.optionGo ?? ''} />
+                </Button>
+              </li>
+            );
+          })}
+          {props.multiple === true ? null : (
+            <li>
+              <div className={styles.other}>
+                <Pencil size={14} className={styles.otherIcon ?? ''} />
+                <Input.TextArea
+                  variant="borderless"
+                  className={styles.otherField ?? ''}
+                  data-answer-text=""
+                  rows={1}
+                  placeholder="其他补充…"
+                  value={draft}
+                  onChange={(event) => {
+                    setDraft(event.target.value);
+                  }}
+                />
+              </div>
             </li>
-          );
-        })}
-        {props.multiple === true ? null : (
-          <li>
-            <div className={styles.other}>
-              <Pencil size={14} className={styles.otherIcon ?? ''} />
-              <Input.TextArea
-                variant="borderless"
-                className={styles.otherField ?? ''}
-                data-answer-text=""
-                rows={1}
-                placeholder="其他补充…"
-                value={draft}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                }}
-              />
-            </div>
-          </li>
-        )}
-      </ul>
+          )}
+        </ul>
+      </div>
       <div className={styles.cardFoot}>
         <Button
           type="primary"

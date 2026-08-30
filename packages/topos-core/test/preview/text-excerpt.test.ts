@@ -16,6 +16,7 @@ const artifact = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
   kind: 'document',
   mediaType: 'text/plain',
   bytes: 10,
+  digest: 'd'.repeat(64),
   locator: 'a'.repeat(64),
   ...overrides,
 });

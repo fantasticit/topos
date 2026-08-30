@@ -120,6 +120,12 @@
   gap: 12px;
 }
 
+.or {
+  color: hsl(var(--foreground) / 0.48);
+  font-size: var(--fs-xs);
+  text-align: center;
+}
+
 /* 模型中心是整块面板，给它自己的滚动区，别把卡片撑出屏幕。 */
 .embed {
   max-height: min(56vh, 520px);

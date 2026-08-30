@@ -42,4 +42,44 @@ describe('资料库预览的渐进披露', () => {
     expect(document.querySelector('[data-preview-overlay]')).toBeNull();
     expect(content?.getAttribute('data-preview-open')).toBe('false');
   });
+
+  it('按文件名识别误标媒体类型的 Markdown，并渲染可交互内容', async () => {
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={() =>
+          Promise.resolve({
+            mediaType: 'application/octet-stream',
+            bytes: btoa('[Topos](https://localhost/docs)'),
+          })
+        }
+      />,
+    );
+
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() => {
+      expect(document.querySelector('[data-preview-mode="markdown"]')).not.toBeNull();
+    });
+    expect(
+      document.querySelector('[data-preview-markdown] a[href="https://localhost/docs"]'),
+    ).not.toBeNull();
+  });
+
+  it('预览面板支持拖拽和键盘调整宽度', async () => {
+    render(
+      <LibraryPane
+        items={[FILE]}
+        onRetrieve={() => Promise.resolve({ mediaType: 'text/plain', bytes: btoa('body') })}
+      />,
+    );
+
+    fireEvent.click(document.querySelector('[data-library-id="report"]') as Element);
+    await waitFor(() => expect(document.querySelector('[data-preview-overlay]')).not.toBeNull());
+
+    const separator = document.querySelector('[role="separator"]') as HTMLElement;
+    expect(separator).not.toBeNull();
+    expect(separator.getAttribute('aria-valuenow')).toBe('384');
+    fireEvent.keyDown(separator, { key: 'ArrowLeft' });
+    expect(separator.getAttribute('aria-valuenow')).toBe('408');
+  });
 });

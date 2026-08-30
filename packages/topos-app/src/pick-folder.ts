@@ -25,6 +25,14 @@ export async function pickFolderPath(globals: FolderPickerGlobals): Promise<stri
   return undefined;
 }
 
+export function canPickFolderPath(globals: FolderPickerGlobals): boolean {
+  return (
+    globals.__TOPOS_PICK_FOLDER !== undefined ||
+    globals.__TAURI__?.core?.invoke !== undefined ||
+    globals.__TAURI_INTERNALS__?.invoke !== undefined
+  );
+}
+
 async function invokePickPath(
   globals: FolderPickerGlobals,
 ): Promise<string | undefined | 'missing'> {

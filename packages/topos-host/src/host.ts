@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
 import {
-  createProcessContext,
   defaultWorkspaceRoot,
   listSessionEntries,
   listSessionIds,
@@ -82,6 +81,7 @@ import {
 import { isDerivedSessionId } from './session-logs.js';
 import { ensureSandboxRoot, restoreSandboxRoot } from './sandbox-root.js';
 import { createWriteLockMap } from './write-lock.js';
+import { createHostProcessContext } from './host-process.js';
 import {
   createMcpWorkspaceApprovalPool,
   type McpWorkspaceApprovalPool,
@@ -187,11 +187,7 @@ export class ToposHost {
 
   constructor(options: HostOptions) {
     this.userId = options.userId ?? DEFAULT_USER_ID;
-    this.process = createProcessContext({
-      home: options.home,
-      ...(options.homedir === undefined ? {} : { homedir: options.homedir }),
-      ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
-    });
+    this.process = createHostProcessContext(options);
     this.mcpWorkspaceApprovals = createMcpWorkspaceApprovalPool(this.process.docs);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(

@@ -33,6 +33,7 @@ export interface ArtifactPreviewInput {
   readonly thumbnail?: string | undefined;
   readonly excerpt?: string | undefined;
   readonly pages?: number | undefined;
+  readonly resource?: { readonly locator: string; readonly mediaType: string } | undefined;
 }
 
 /**
@@ -49,6 +50,14 @@ function previewViewOf(preview: ArtifactPreviewInput | undefined): ArtifactPrevi
     ...(preview.thumbnail === undefined ? {} : { thumbnail: preview.thumbnail }),
     ...(preview.excerpt === undefined ? {} : { excerpt: preview.excerpt }),
     ...(preview.pages === undefined ? {} : { pages: preview.pages }),
+    ...(preview.resource === undefined
+      ? {}
+      : {
+          resource: {
+            locator: preview.resource.locator,
+            mediaType: preview.resource.mediaType,
+          },
+        }),
   };
   return Object.keys(view).length === 0 ? undefined : view;
 }

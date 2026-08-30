@@ -227,6 +227,16 @@ describe('composer 应答面', () => {
     ).toEqual(['1', '2']);
   });
 
+  it('题干与选项共用连续滚动区，分页和提交控件留在区外', () => {
+    render(<ComposerAnswer pending={choicePending} onAnswer={() => undefined} />);
+    const scroll = document.querySelector('[data-answer-scroll]');
+    expect(scroll).not.toBeNull();
+    expect(scroll?.querySelector('[data-answer-prompt]')).not.toBeNull();
+    expect(scroll?.querySelector('[data-answer-choice]')).not.toBeNull();
+    expect(scroll?.querySelector('[data-answer-pager]')).toBeNull();
+    expect(scroll?.querySelector('[data-answer-submit]')).toBeNull();
+  });
+
   it('一页放得下时两个箭头都按不动', () => {
     render(<ComposerAnswer pending={choicePending} onAnswer={() => undefined} />);
     const pager = document.querySelector('[data-answer-pager]');

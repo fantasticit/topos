@@ -140,6 +140,8 @@
 [data-md] [data-streamdown='code-block-header'],
 [data-md] [data-streamdown='mermaid-block'] > div:first-child {
   display: flex;
+  box-sizing: border-box;
+  min-height: 32px;
   align-items: center;
   gap: 8px;
   padding: 6px 12px;

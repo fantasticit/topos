@@ -275,6 +275,10 @@ export interface ArtifactPreviewView {
   readonly thumbnail?: string;
   readonly excerpt?: string;
   readonly pages?: number;
+  readonly resource?: {
+    readonly locator: string;
+    readonly mediaType: string;
+  };
 }
 
 /**

@@ -848,7 +848,7 @@ describe('资料库与连接器', () => {
     expect(retrieved).toEqual(['txt']);
     expect(
       document.querySelector('[data-preview-overlay]')?.getAttribute('data-preview-mode'),
-    ).toBe('text');
+    ).toBe('markdown');
   });
 });
 

@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
 import { Copy, FileText, TriangleAlert } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import type { UiSession } from './app-state.js';
 import { ActivityGroup } from './ActivityGroup.js';
@@ -46,6 +46,8 @@ import {
 import styles from './app-transcript.module.css';
 import { BRAND_NAME } from './brand.js';
 import brandMark from './assets/xiangwai-white-background-mark.png';
+import { CollaborationLauncher, CollaborationPanel } from './CollaborationPanel.js';
+import type { CollaborationPort } from './use-collaboration.js';
 
 /**
  * 一屏最多渲染多少行。
@@ -55,6 +57,12 @@ import brandMark from './assets/xiangwai-white-background-mark.png';
  * 该做的是分页（`visibleRows` 就是给那件事留的），不是把窗口调大。
  */
 const TRANSCRIPT_WINDOW = 400;
+const COLLABORATION_WIDTH_DEFAULT = 384;
+const COLLABORATION_WIDTH_MIN = 320;
+const COLLABORATION_WIDTH_MAX = 720;
+const CONVERSATION_WIDTH_MIN = 320;
+const RESIZE_HANDLE_WIDTH = 8;
+const RESIZE_KEY_STEP = 24;
 
 /**
  * **已经翻篇的那一轮**的相位。
@@ -112,6 +120,9 @@ export function TranscriptPane(props: {
    * 与诊断页的失败清单同一条（`FailureGroupList`）。传进来是为了测得出跨天那一档。
    */
   today?: number;
+  collaboration?: CollaborationPort | undefined;
+  collaborationOpen?: boolean;
+  onCollaborationOpenChange?: (open: boolean) => void;
 }) {
   const [preview, setPreview] = useState<(RetrievedPayload & { id: string; name: string }) | null>(
     null,
@@ -119,6 +130,32 @@ export function TranscriptPane(props: {
   const [mountedAt] = useState(() => Date.now());
   const today = props.today ?? mountedAt;
   const [explained, setExplained] = useState<ArtifactExplanation | null>(null);
+  const [localCollaborationOpen, setLocalCollaborationOpen] = useState(false);
+  const [collaborationWidth, setCollaborationWidth] = useState(COLLABORATION_WIDTH_DEFAULT);
+  const transcriptLayoutRef = useRef<HTMLElement>(null);
+  const resizeStartRef = useRef<{ pointerId: number; x: number; width: number } | null>(null);
+  const collaborationOpen = props.collaborationOpen ?? localCollaborationOpen;
+  const setCollaborationOpen = props.onCollaborationOpenChange ?? setLocalCollaborationOpen;
+  const collaborationLauncherRef = useRef<HTMLButtonElement>(null);
+  const closeCollaboration = () => {
+    setCollaborationOpen(false);
+    requestAnimationFrame(() => collaborationLauncherRef.current?.focus());
+  };
+  const maximumCollaborationWidth = () => {
+    const layoutWidth = transcriptLayoutRef.current?.clientWidth ?? 0;
+    if (layoutWidth === 0) {
+      return COLLABORATION_WIDTH_MAX;
+    }
+    return Math.max(
+      COLLABORATION_WIDTH_MIN,
+      Math.min(COLLABORATION_WIDTH_MAX, layoutWidth - CONVERSATION_WIDTH_MIN - RESIZE_HANDLE_WIDTH),
+    );
+  };
+  const resizeCollaborationTo = (width: number) => {
+    setCollaborationWidth(
+      Math.max(COLLABORATION_WIDTH_MIN, Math.min(maximumCollaborationWidth(), width)),
+    );
+  };
   const onOpenFile = mentionFileOpener(props, setPreview, setExplained);
   /*
    * **先过滤，再取末尾那一窗。**
@@ -145,11 +182,22 @@ export function TranscriptPane(props: {
   );
   const pendingIds = props.session?.pendingRequests.map((item) => item.id) ?? [];
   const outcomes = props.session?.requestOutcomes ?? {};
+  const activeCollaborationCount =
+    props.collaboration?.participants.filter((item) => item.status === 'active').length ?? 0;
+  const showCollaborationLauncher =
+    preview === null &&
+    !collaborationOpen &&
+    props.collaboration !== undefined &&
+    activeCollaborationCount > 0;
   return (
     <section
+      ref={transcriptLayoutRef}
       data-view="transcript"
       data-preview-open={String(preview !== null)}
+      data-collaboration-open={String(collaborationOpen && preview === null)}
+      data-collaboration-available={String(showCollaborationLauncher)}
       className={styles.transcriptLayout}
+      style={{ '--collaboration-width': `${String(collaborationWidth)}px` } as CSSProperties}
     >
       <div className={styles.conversationPane} data-scroll-pane="true" ref={props.scrollPaneRef}>
         <div className={styles.list}>
@@ -189,6 +237,73 @@ export function TranscriptPane(props: {
           })}
         </div>
       </div>
+      {showCollaborationLauncher && props.collaboration !== undefined ? (
+        <CollaborationLauncher
+          launcherRef={collaborationLauncherRef}
+          count={activeCollaborationCount}
+          onOpen={() => setCollaborationOpen(true)}
+        />
+      ) : null}
+      {preview === null && collaborationOpen && props.collaboration !== undefined ? (
+        <div
+          className={styles.collaborationResizeHandle}
+          role="separator"
+          aria-label="调整 Agent 面板宽度"
+          aria-orientation="vertical"
+          aria-valuemin={COLLABORATION_WIDTH_MIN}
+          aria-valuemax={COLLABORATION_WIDTH_MAX}
+          aria-valuenow={collaborationWidth}
+          tabIndex={0}
+          onPointerDown={(event) => {
+            resizeStartRef.current = {
+              pointerId: event.pointerId,
+              x: event.clientX,
+              width: collaborationWidth,
+            };
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const start = resizeStartRef.current;
+            if (start === null || start.pointerId !== event.pointerId) {
+              return;
+            }
+            resizeCollaborationTo(start.width + start.x - event.clientX);
+          }}
+          onPointerUp={(event) => {
+            if (resizeStartRef.current?.pointerId === event.pointerId) {
+              resizeStartRef.current = null;
+              event.currentTarget.releasePointerCapture?.(event.pointerId);
+            }
+          }}
+          onPointerCancel={() => {
+            resizeStartRef.current = null;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              resizeCollaborationTo(collaborationWidth + RESIZE_KEY_STEP);
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              resizeCollaborationTo(collaborationWidth - RESIZE_KEY_STEP);
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              resizeCollaborationTo(COLLABORATION_WIDTH_MIN);
+            } else if (event.key === 'End') {
+              event.preventDefault();
+              resizeCollaborationTo(maximumCollaborationWidth());
+            }
+          }}
+        />
+      ) : null}
+      {preview === null && collaborationOpen && props.collaboration !== undefined ? (
+        <div className={styles.collaborationPane}>
+          <CollaborationPanel
+            port={props.collaboration}
+            today={today}
+            onClose={closeCollaboration}
+          />
+        </div>
+      ) : null}
       {preview === null ? null : (
         <div className={styles.transcriptPreview}>
           <PreviewOverlay

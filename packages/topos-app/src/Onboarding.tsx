@@ -12,8 +12,8 @@ import {
   ONBOARDING_STEPS,
   type OnboardingStep,
 } from './onboarding-steps.js';
-import { pickFolderPath } from './pick-folder.js';
-import { workspaceIdFromPath } from './workspace-id.js';
+import { canPickFolderPath, pickFolderPath } from './pick-folder.js';
+import { workspaceIdFromName, workspaceIdFromPath } from './workspace-id.js';
 import styles from './onboarding.module.css';
 
 /**
@@ -225,6 +225,9 @@ function NameStep(props: { onSave: (displayName: string) => void }) {
 function WorkspaceStep(props: { onCreate: (workspaceId: string, root?: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState('');
+  const [name, setName] = useState('');
+  const workspaceId = workspaceIdFromName(name);
+  const supportsFolderPicker = canPickFolderPath(window);
   const pick = (): void => {
     setBusy(true);
     void (async () => {
@@ -253,17 +256,46 @@ function WorkspaceStep(props: { onCreate: (workspaceId: string, root?: string) =
   };
   return (
     <div className={styles.form}>
+      {supportsFolderPicker ? (
+        <Button
+          size="large"
+          block
+          loading={busy}
+          data-onboarding-pick-workspace="true"
+          data-picked-path={picked}
+          icon={<FolderOpen size={16} />}
+          onClick={pick}
+        >
+          选择已有目录
+        </Button>
+      ) : null}
+      {supportsFolderPicker ? <div className={styles.or}>或创建空工作区</div> : null}
+      <Input
+        size="large"
+        data-onboarding-workspace="true"
+        value={name}
+        placeholder="输入工作区名称"
+        maxLength={64}
+        onChange={(event) => setName(event.target.value)}
+        onPressEnter={() => {
+          if (workspaceId !== undefined) {
+            props.onCreate(workspaceId);
+          }
+        }}
+      />
       <Button
         type="primary"
         size="large"
         block
-        loading={busy}
-        data-onboarding-pick-workspace="true"
-        data-picked-path={picked}
-        icon={<FolderOpen size={16} />}
-        onClick={pick}
+        data-onboarding-create-workspace="true"
+        disabled={workspaceId === undefined}
+        onClick={() => {
+          if (workspaceId !== undefined) {
+            props.onCreate(workspaceId);
+          }
+        }}
       >
-        选择文件夹
+        创建工作区
       </Button>
     </div>
   );

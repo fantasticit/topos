@@ -74,6 +74,7 @@ describe('组合根/进程层：预览接缝', () => {
       kind: 'document',
       mediaType: 'text/plain',
       bytes: 12,
+      digest: 'd'.repeat(64),
       locator: stored.locator,
     });
 

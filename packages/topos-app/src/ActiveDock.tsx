@@ -1,5 +1,5 @@
 import { Button } from 'antd';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, ListChecks } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { AgentAvatar } from './AgentAvatar.js';
@@ -487,12 +487,16 @@ export function ActiveDock(props: { rows: readonly GuiRow[]; tree?: readonly Wor
          * 受同一条判据管（`rules/user-facing-copy.md`：读完知不知道下一步该做什么）。
          */
         aria-label={`展开${DOCK_PANEL_NAME}：${items.length} 项未完成`}
+        icon={<ListChecks size={16} />}
         onClick={() => {
           setWideCollapsed(false);
           setExpanded(true);
         }}
       >
-        {items.length}
+        <span className={styles.badgeLabel ?? ''}>{DOCK_HEADING}</span>
+        <span className={styles.badgeCount ?? ''} data-active-dock-count="">
+          {items.length}
+        </span>
       </Button>
     );
   }
@@ -504,21 +508,23 @@ export function ActiveDock(props: { rows: readonly GuiRow[]; tree?: readonly Wor
           <span className={styles.panelTitle ?? ''} data-dock-heading="">
             {DOCK_HEADING}
           </span>
-          <Button
-            type="text"
-            shape="circle"
-            className={styles.collapseButton ?? ''}
-            data-active-dock-collapse=""
-            aria-label={`收起${DOCK_PANEL_NAME}`}
-            icon={<ChevronRight size={14} />}
-            onClick={() => {
-              if (narrow) {
-                setExpanded(false);
-                return;
-              }
-              setWideCollapsed(true);
-            }}
-          />
+          <div className={styles.panelActions ?? ''}>
+            <Button
+              type="text"
+              shape="circle"
+              className={styles.collapseButton ?? ''}
+              data-active-dock-collapse=""
+              aria-label={`收起${DOCK_PANEL_NAME}`}
+              icon={<ChevronRight size={14} />}
+              onClick={() => {
+                if (narrow) {
+                  setExpanded(false);
+                  return;
+                }
+                setWideCollapsed(true);
+              }}
+            />
+          </div>
         </div>
         {view.progress.total === 0 ? null : (
           <DockProgressBar done={view.progress.done} total={view.progress.total} />

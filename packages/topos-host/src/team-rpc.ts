@@ -205,7 +205,7 @@ async function readTeam(
  * `<ws>/experts/*.json`，他们的人名与职业已经由清单的 `members[]` 直接落在
  * `TeamConfig` 上了（`teamFromExpertPackage`），`teamDisplayOf` 的回退链原样接住。
  */
-async function teamDisplayFor(
+export async function teamDisplayFor(
   workspace: WorkspaceContext,
   config: TeamConfig,
 ): Promise<TeamDisplay> {

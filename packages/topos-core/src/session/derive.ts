@@ -47,6 +47,10 @@ interface Draft {
   messages: ModelMessage[];
   /** 命名槽当前那条消息的日志序号；消息本身仍只存在 `messages` 一份。 */
   slots: Map<string, number>;
+  /** 尚未收到结果的工具调用。用户消息在它清空前不得进入模型历史。 */
+  pendingToolCalls: Set<string>;
+  /** 工具事务期间到达的普通消息；按原日志顺序延后到事务闭合之后。 */
+  deferred: Array<{ projection: Projection; key: string; ctx: ProjectionContext }>;
 }
 
 interface ProjectionContext {
@@ -91,6 +95,10 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
     draft.system = build(ctx, key, 'system', projection.content);
     return;
   }
+  if (projection.role === 'user' && draft.pendingToolCalls.size > 0) {
+    draft.deferred.push({ projection, key, ctx });
+    return;
+  }
   if (projection.kind === 'replace') {
     const message = build(ctx, key, projection.role, projection.content);
     const survivors = draft.messages.filter(
@@ -118,6 +126,19 @@ function apply(projection: Projection, key: string, ctx: ProjectionContext, draf
   }
   const message = build(ctx, key, projection.role, projection.content);
   draft.messages.push(message);
+  for (const block of projection.content) {
+    if (block.kind === 'tool_use') {
+      draft.pendingToolCalls.add(block.callId);
+    } else if (block.kind === 'tool_result') {
+      draft.pendingToolCalls.delete(block.callId);
+    }
+  }
+  if (projection.role === 'tool' && draft.pendingToolCalls.size === 0) {
+    const ready = draft.deferred.splice(0);
+    for (const deferred of ready) {
+      apply(deferred.projection, deferred.key, deferred.ctx, draft);
+    }
+  }
 }
 
 function matchesAudience(projection: Projection, options: DeriveOptions): boolean {
@@ -149,7 +170,13 @@ export function deriveMessages(
   options: DeriveOptions = {},
 ): ModelHistory {
   const limit = options.upToSeq ?? Number.POSITIVE_INFINITY;
-  const draft: Draft = { system: undefined, messages: [], slots: new Map() };
+  const draft: Draft = {
+    system: undefined,
+    messages: [],
+    slots: new Map(),
+    pendingToolCalls: new Set(),
+    deferred: [],
+  };
   let throughSeq = 0;
 
   for (const record of records) {

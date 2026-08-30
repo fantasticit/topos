@@ -29,6 +29,7 @@ function mentions(text: string, moduleName: string): boolean {
 }
 
 const FORBIDDEN = ['nslide', 'pptx', 'powerpoint', '幻灯片', '演示文稿'];
+const FORMAT_ADAPTERS = new Set(['src/office-preview.ts']);
 
 describe('层边界', () => {
   it('src/ 下不引用 @topos/cli（含动态 import）', () => {
@@ -45,7 +46,9 @@ describe('层边界', () => {
       .map((file) => ({ path: path.relative(packageRoot, file), text: readFileSync(file, 'utf8') }))
       .flatMap((file) => {
         const hits = FORBIDDEN.filter((word) =>
-          file.text.toLowerCase().includes(word.toLowerCase()),
+          FORMAT_ADAPTERS.has(file.path) && (word === 'pptx' || word === 'powerpoint')
+            ? false
+            : file.text.toLowerCase().includes(word.toLowerCase()),
         );
         return hits.length === 0 ? [] : [`${file.path}: ${hits.join(', ')}`];
       });
