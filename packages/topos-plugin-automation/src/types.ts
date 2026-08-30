@@ -160,7 +160,8 @@ export type AutomationEffectiveRange = EffectiveRange;
  * ## 只焊一个方向会怎样：加一个 `CronTrigger` 试试
  *
  * 往 `ScheduleTrigger` 加上 `{ kind: 'cron'; … }` 而这张表停在三档：**编译器确实会红，
- * 但一条都不是在说闭集少了一档**。实测（在本包跑 `tsc --noEmit`）是 8 条，全部来自
+ * 但一条都不是在说闭集少了一档**。实测（**把下面那条反向焊接一并注释掉之后**，在本包
+ * 跑 `tsc --noEmit`）是 8 条，全部来自
  * 拿到具体变体之后的收窄——`describeTrigger` 排掉 `once` / `interval` 之后无条件读
  * `trigger.at` 与 `trigger.cadence`（`node/tools/receipt.ts`，命令行侧的
  * `automation-format.ts` 同形），`schedule.ts` 的窗口算术同理。它们说的是"你忘了处理

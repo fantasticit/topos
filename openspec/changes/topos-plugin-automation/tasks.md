@@ -430,6 +430,14 @@ properties`），所以是两条规则并列
   `types.ts` 引的 `task-doc.ts:352` 因本轮在其上方插了 20 行而失准；
   `summon-catalog.test.ts` 说「有七处在引这两个名字」，实际 18 个文件。
 
+- **`createSwitchReporter` 现在没有任何现实产线路径。** 它守的是「`enabled` 真抛出来」
+  那一档，而桌面宿主递进去的闭包里读盘全包在 try 里、集合运算是纯的，唯一抛得出来的
+  是那句 `stderr.write` 自己（而它真抛时，reporter 会往同一条死流上再写一次）。
+  **闸留着是对的**——`startScheduleLoop` 是导出的，模块边界上的不变量不该由某一个组合根
+  此刻的实现决定——但今天它是一段没有用例能从产线侧点着的代码，如实记。
+  每拍那条路上真正生效的去重在 `topos-host/src/capability-state.ts` 的
+  `createCapabilityStateTrace`，由 `main.ts` 的 `automationEnabledProbe` 持有。
+
 ### 交接单里三处描述与实测不符（一并更正）
 
 - **§4.3 I19 说"零覆盖"只对插件包成立**：`topos-host/test/automation/rpc.test.ts:608-620`

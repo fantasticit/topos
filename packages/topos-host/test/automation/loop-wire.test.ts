@@ -107,7 +107,7 @@ async function start(options: { readonly now: () => number }) {
     },
   });
   running.push(daemon);
-  return { daemon, home, ticks };
+  return { daemon, home, ticks, err };
 }
 
 describe('调度主循环起在后台服务里', () => {
@@ -336,5 +336,65 @@ describe('能力块停用之后，调度不再交付', () => {
     await until(async () => (await store.listRuns('gated')).length > 0, 20_000);
 
     expect((await store.listRuns('gated'))[0]?.status).toBe('claimed');
+  });
+});
+
+/**
+ * **接线那一格：偏好读不回来时，那条痕每拍只说一次。**
+ *
+ * 这一条守的是 `main.ts` 的 `automationEnabledProbe` 真的把去重器**装在了闭包外面**。
+ * 去重器本身（`createCapabilityStateTrace`）有自己的四条纯函数用例，但那四条一条都
+ * 碰不到接线——把 `const trace = ...` 挪进返回的那个 async 箭头里（每拍拿一个新的），
+ * **四条全绿，而一天 2880 行原样回来**。
+ *
+ * 这一格值得单独守，因为这条缝正是它自己刚修好的那一条：`readDisabledCapabilities`
+ * 兜住坏文档之后不再抛，循环内部那个去重器（`createSwitchReporter`）就此不可达，
+ * 而两侧的用例各自都绿。**Red → Green → Refactor → Wire 的第四步。**
+ */
+describe('能力开关读不回来时，那条痕不刷屏', () => {
+  const TRACE_MARK = '无法读取能力块的启用偏好';
+
+  it('连着三拍都读不回来，日志里只有一行', async () => {
+    let clock = 1_700_000_000_000;
+    const { daemon, ticks, err } = await start({ now: () => clock });
+    // 手工改坏那份偏好——模拟的就是用户拿编辑器写的那一下。
+    await daemon.host.process.docs.write('capabilities/disabled.json', '{ 这不是 JSON');
+
+    /*
+     * **等的是"这一拍真的跑完了"，不是"日志里出现了那行字"。**
+     *
+     * 后者第一拍就满足，于是后两拍紧接着推下去，被循环的重入闸原样吞掉——三拍里
+     * 实际只走了一拍，而那样的话去重有没有生效根本问不出来（第一版就是这么写的，
+     * 把去重器挪进闭包里的变异照绿）。`lastScheduledEpochMs` 由 `onRoundComplete`
+     * 推进，它变了才说明上一拍收了工；墙钟每轮前进一格，是为了让"变了"看得见。
+     */
+    for (let round = 0; round < 3; round += 1) {
+      const before = daemon.heartbeat.snapshot().lastScheduledEpochMs;
+      clock += TICK_MS + 1;
+      for (const tick of [...ticks]) {
+        tick();
+      }
+      await until(() => daemon.heartbeat.snapshot().lastScheduledEpochMs !== before);
+    }
+
+    expect(err.lines.filter((line) => line.includes(TRACE_MARK))).toHaveLength(1);
+  });
+
+  /**
+   * 顺带把极性也钉在真接线上：**读不出来即当作没关过**。那份偏好不是安全边界，
+   * 反过来会让一次读盘失误安静地关掉一整块功能，而界面上仍写着"已启用"。
+   */
+  it('读不出来仍然按开着算——调度照常推进', async () => {
+    let clock = 1_700_000_000_000;
+    const { daemon, ticks } = await start({ now: () => clock });
+    await daemon.host.process.docs.write('capabilities/disabled.json', '{ 这不是 JSON');
+
+    clock += TICK_MS + 1;
+    for (const tick of [...ticks]) {
+      tick();
+    }
+
+    await until(() => daemon.heartbeat.snapshot().lastScheduledEpochMs !== null);
+    expect(daemon.heartbeat.snapshot().lastScheduledEpochMs).not.toBeNull();
   });
 });

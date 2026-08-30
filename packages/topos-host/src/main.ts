@@ -376,10 +376,14 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
    */
   const swept = await sweepStaleTemporaries(target.home);
   if (swept.length > 0) {
-    stderr.write(
-      `[topos-host] 清理了 ${String(swept.length)} 个上次未写完的中间文件——` +
-        '说明上一次后台服务不是正常退出的。\n',
-    );
+    try {
+      stderr.write(
+        `[topos-host] 清理了 ${String(swept.length)} 个上次未写完的中间文件——` +
+          '说明上一次后台服务不是正常退出的。\n',
+      );
+    } catch {
+      // 同下面那条：一行排障日志写不下来，不该把启动打断（`health/log.ts` 那条原则）。
+    }
   }
   // **锁也得还**：不还的话这个数据根下一次启动会撞上一把没有主人的锁，
   // 而它的持有者已经不在了——那正是端口这条路唯一不该出现的形态。
@@ -418,7 +422,19 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
      * 创建——"它起到哪一步了"这条线索整个没了，而这一轮往那份日志里新接的每一条
      * 出口都默认它存在。这一行是那条路上唯一的痕。
      */
-    stderr.write(`[topos-host] 后台服务启动失败，已回滚本次装配：${String(error)}\n`);
+    /*
+     * **写不下来不许挡住回滚。** 这一行此刻走的是 `captureStderr` 打过补丁的 `write`：
+     * 抄进日志那半永不抛（`log.ts` 内部兜住了），但转出去那半是真实的流，而这条路上
+     * EPIPE 不是学术假设——`outliveParent` 的整个前提就是"壳可以先没"。它一抛，
+     * `unwind.run()` 就不跑：锁不还、端口还在监听、宿主没 dispose，正是这套阶梯存在
+     * 的全部理由。原则与 `health/log.ts` 那条逐字相同：不许因为日志写不下来而把服务
+     * 打死，这里是不许因为它而漏掉一次回滚。
+     */
+    try {
+      stderr.write(`[topos-host] 后台服务启动失败，已回滚本次装配：${String(error)}\n`);
+    } catch {
+      // 故意吞掉：这一行是排障用的加法，不是回滚的前提。
+    }
     await unwind.run();
     throw error;
   }

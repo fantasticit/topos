@@ -157,8 +157,14 @@ describe('说给用户的那一句', () => {
      * 没成功"，按需那一档的事实是"根本没有东西会去拉它"。句子怎么润色都行，
      * 这两件事不能换主人。
      */
-    const saysSystemTried = (text: string): boolean => /系统|自动重启/.test(text);
-    const saysNoAutostart = (text: string): boolean => /随登录|自动启动/.test(text);
+    /*
+     * `随登录` 是这两句里唯一无歧义属于按需那一档的词。**不要把 `自动启动` 放进来**：
+     * 它描述平台机制同样自然（launchd 的 `KeepAlive`、systemd 的 `Restart` 字面上就是
+     * 自动启动），于是把平台那支润色成「系统的**自动启动**未能将其恢复」会让 `crossed`
+     * 变真——一次完全正确的改动被判红，而那正是让人干脆把用例删掉的失败方式。
+     */
+    const saysSystemTried = (text: string): boolean => /自动重启|重新拉起/.test(text);
+    const saysNoAutostart = (text: string): boolean => /随登录/.test(text);
 
     expect({
       managed: saysSystemTried(managedText),
