@@ -47,6 +47,8 @@ const BODY_FIELDS = [
   'effectiveRange',
 ] as const;
 
+type BodyField = (typeof BODY_FIELDS)[number];
+
 function fieldOf(input: unknown, name: string): unknown {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return undefined;
@@ -60,8 +62,14 @@ function fieldOf(input: unknown, name: string): unknown {
  * 取的是已经落盘的那一份，因此 `trigger` 已是落盘形态（`anchorEpochMs` /
  * `atEpochMs` 都在里面）——它**不许**再走一遍下面那个翻译，那会把相位锚点重算一遍，
  * 于是一次"只改个名字"的更新把整条时间线平移。所以 `trigger` 不在这张表里。
+ *
+ * 返回类型钉死在 {@link BODY_FIELDS} 上，那一格才是这条论证真正的闸：写成开放的
+ * `Record<string, unknown>` 时，往下面这个对象里补一行 `trigger` 编译得过、也跑得过
+ * （`trigger` 由 {@link taskFromToolInput} 另行赋值，多出来的这一格没有任何读者），
+ * 于是上面那段话读起来像一条被守住的规矩，实际上一个字都没落地。钉住之后，补那一行
+ * 是一处编译错误。
  */
-function previousFieldsOf(task: AutomationTask): Readonly<Record<string, unknown>> {
+function previousFieldsOf(task: AutomationTask): Readonly<Record<BodyField, unknown>> {
   return {
     name: task.name,
     enabled: task.enabled,
@@ -166,7 +174,7 @@ export interface ToolTaskInput {
 export function taskFromToolInput(options: ToolTaskInput): AutomationTask {
   const { fail, input, nowEpochMs } = options;
   const previous = options.previous === undefined ? undefined : previousFieldsOf(options.previous);
-  const pick = (key: string): unknown => {
+  const pick = (key: BodyField): unknown => {
     const raw = fieldOf(input, key);
     if (raw === undefined) {
       return previous?.[key];

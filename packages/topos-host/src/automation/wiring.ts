@@ -53,6 +53,18 @@ export function automationSchedulerProbeFor(host: ToposHost): AutomationSchedule
   return PROBES.get(host);
 }
 
+/**
+ * 探针抛出来的那条错往哪写。**这一份是三个调用点共用的**——控制面、模型工具那条路、
+ * 诊断导出各有一处，措辞各写一份必然漂开，而漂开的现象是同一件事在日志里长出三个名字。
+ *
+ * `resolveSchedulerStatus` 对探针抛的错是吞掉后降级，降级那句话（`SCHEDULER_SILENT`）
+ * 又指着「设置 → 诊断」。**不配这个出口，那句指路指向的就是一片空白**：错既没落盘、
+ * 也没进诊断包，用户与排障的人手里都没有任何可照着修的东西。
+ */
+export function reportSchedulerProbeFailure(error: unknown): void {
+  process.stderr.write(`[topos-host] 询问后台服务状态失败：${String(error)}\n`);
+}
+
 const DOWNTIMES = new WeakMap<ToposHost, AutomationDowntimeProbe>();
 
 /** 装一个「应用最后一次运行到什么时候」的读数，返回撤销它的句柄（与探针同一条规矩）。 */

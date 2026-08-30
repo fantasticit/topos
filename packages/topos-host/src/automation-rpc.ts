@@ -74,6 +74,7 @@ import {
   AutomationError,
   deriveMissedRuns,
   evaluateSchedule,
+  type AutomationErrorCode,
   type AutomationMissedRuns,
   type AutomationRunRecord,
   type AutomationTask,
@@ -92,6 +93,7 @@ import {
   automationDowntimeFor,
   automationSchedulerProbeFor,
   automationStoreFor,
+  reportSchedulerProbeFailure,
 } from './automation/wiring.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -150,7 +152,19 @@ export interface AutomationRpcContext {
    * 之前**取一次才答得出来（理由写在 `captureAutomationDowntime` 上）。
    */
   readonly downtime?: AutomationDowntimeProbe | undefined;
+  /**
+   * 探针出岔子时那条痕的落点。**缺省写 `process.stderr`**，注入只为用例。
+   *
+   * 见 {@link readDowntime}：那一格的降级是"这一列不显示"，用户与模型都看不出
+   * 发生过什么，因此防御归防御，出口得配一个。
+   */
+  readonly onError?: ((error: unknown) => void) | undefined;
 }
+
+/** 见 {@link AutomationRpcContext.onError}。 */
+const REPORT_TO_STDERR = (error: unknown): void => {
+  process.stderr.write(`[topos-host] 读取应用上次运行到什么时候失败：${String(error)}\n`);
+};
 
 interface WithScheduler {
   readonly scheduler: AutomationSchedulerStatus;
@@ -222,14 +236,24 @@ function notFound(id: string): HostError {
  *
  * 与 `resolveSchedulerStatus` 那一处同一条规矩：探针炸了不许翻成一个乐观的答案。
  * 那边最坏的乐观是 `running`，这边最坏的乐观是 0（"一次都没错过"）。
+ *
+ * **这个 `catch` 今天是纯防御**：产线上装进来的那一位是 `captureAutomationDowntime`
+ * 冻出来的常量闭包，抛不了。但它是防御就得配个出口——降级的样子是"错过次数这一列
+ * 整列不显示"，而那与"一次都没错过"在界面上长得**一模一样**，用户与模型都看不出
+ * 发生过什么。真有一天换了个会读盘的探针进来，静默的 `catch` 会把它的每一次失败
+ * 抹得一干二净。
  */
-function readDowntime(probe: AutomationDowntimeProbe | undefined): AutomationDowntime | undefined {
+function readDowntime(
+  probe: AutomationDowntimeProbe | undefined,
+  report: (error: unknown) => void,
+): AutomationDowntime | undefined {
   if (probe === undefined) {
     return undefined;
   }
   try {
     return probe();
-  } catch {
+  } catch (error: unknown) {
+    report(error);
     return undefined;
   }
 }
@@ -243,7 +267,7 @@ function readDowntime(probe: AutomationDowntimeProbe | undefined): AutomationDow
  */
 async function listRows(ctx: AutomationRpcContext): Promise<readonly AutomationTaskRow[]> {
   const now = ctx.now();
-  const downtime = readDowntime(ctx.downtime);
+  const downtime = readDowntime(ctx.downtime, ctx.onError ?? REPORT_TO_STDERR);
   const rows: AutomationTaskRow[] = [];
   for (const task of await ctx.store.listTasks()) {
     const row = rowOf(task, now);
@@ -320,22 +344,42 @@ const HANDLERS: Record<
  *
  * **码本身不改名**（插件那侧沿用的就是这三个字面量），这一层补的是两格：
  * `HostError` 这个类型，以及 `rpcCode`。
+ *
+ * ## 这张表以 `AutomationErrorCode` 为键，而且是**全量**的
+ *
+ * 从前它是 `Readonly<Record<string, number>>` 加一句 `?? 不设`：往
+ * `AUTOMATION_ERROR_CODES` 加第四档**一个字都不会红**，新码安静地退回 `HostError`
+ * 缺省的 `-32000`，也就是"宿主故障"。真出现这一档时，界面会把一条本该摆回表单的错
+ * 画成一次故障，而没有任何一处说得出为什么。
+ *
+ * 闭集在这里兑现：键是 `AutomationErrorCode`、值必填，加第四档时**这里编译不过**，
+ * 落哪一个 `rpcCode` 变成一次必须做的选择。另外两档明写 `HOST_FAULT` 而不是省略，
+ * 是同一条理由的另一半——"走缺省"这件事也得是选出来的。
+ *
+ * **转出去只为让那道闸有运行期的一半**：类型那道闸靠 `tsc`，而本仓没有 CI 门禁，
+ * 本地钩子一个 `--no-verify` 就能绕过。用例据这张表的键集与闭集逐条对齐。
  */
-const RPC_CODE_OF: Readonly<Record<string, number>> = {
+const HOST_FAULT = -32000;
+
+export const AUTOMATION_RPC_CODE_OF: Readonly<Record<AutomationErrorCode, number>> = {
   /*
    * **只有这一档是 `-32602`。** 它的意思是"调用方递进来的那份存不进去"——界面据此
-   * 把错摆回表单那一格。另外两档（文档改坏了、运行记录被改写过）不是这次调用的参数
-   * 问题，用户要去改的是盘上那个文件，走缺省的 `-32000`。
+   * 把错摆回表单那一格。
    */
   AUTOMATION_TASK_INVALID: -32602,
+  /*
+   * 另外两档（文档改坏了、运行记录被改写过）不是这次调用的参数问题，用户要去改的是
+   * 盘上那个文件。
+   */
+  AUTOMATION_TASK_CORRUPT: HOST_FAULT,
+  AUTOMATION_RUN_CORRUPT: HOST_FAULT,
 };
 
 function asHostError(error: unknown): never {
   if (error instanceof AutomationError) {
-    const rpcCode = RPC_CODE_OF[error.code];
     throw new HostError(error.code, error.message, {
       cause: error,
-      ...(rpcCode === undefined ? {} : { rpcCode }),
+      rpcCode: AUTOMATION_RPC_CODE_OF[error.code],
     });
   }
   throw error;
@@ -355,7 +399,10 @@ export async function runAutomation(
   if (run === undefined) {
     throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
   }
-  const scheduler = await resolveSchedulerStatus(ctx.scheduler);
+  const scheduler = await resolveSchedulerStatus(
+    ctx.scheduler,
+    ctx.onError ?? reportSchedulerProbeFailure,
+  );
   try {
     return { scheduler, ...(await run(ctx, params)) };
   } catch (error: unknown) {

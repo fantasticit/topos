@@ -105,6 +105,9 @@
  *  - **问不出来（抛错）时按开着算**，并把那条错报出去。极性照
  *    `readDisabledCapabilities` 那条既有裁决——"读不出来即当作没关过"，那份偏好不是
  *    安全边界。反过来会让一次读盘失误安静地关掉一整块功能，而界面上仍写着"已启用"。
+ *    **报出去的那条同样要去重**：一份改坏的 `capabilities/disabled.json` 每一拍都读不
+ *    回来，30 秒一拍、一天 2880 条——与上面第四之二条那个算术一字不差，去重的形状
+ *    也照抄它（{@link createSwitchReporter}）。
  *
  * ### 七、**起循环要出示单实例锁**（`design.md` §6.1）
  *
@@ -522,23 +525,70 @@ function createBrokenReporter(
 }
 
 /**
+ * 「这一块开着吗」问不出来时的留痕器：**同一条读不出来不许每一拍刷一条**。
+ *
+ * 理由与 {@link createBrokenReporter} 一字不差，连算术都是同一个：30 秒一拍、一天
+ * 2880 条，五 MiB 的轮转日志九天就把别的线索挤没了——而那些线索正是这份日志存在的
+ * 理由。这一条的成因还更容易长期赖着：一份改坏的 `capabilities/disabled.json` 每一拍
+ * 都读不回来，用户不动它就永远如此。
+ *
+ * **与坏文档那份的差别只在输入形状。** 那边每一拍交的是一整份清单，于是"修好了"
+ * 表现为清单变空；这边每一拍只有"问出来了"与"问不出来"两种，于是"修好了"要显式调
+ * {@link SwitchReporter.settled}。语义两边相同：第一次报、措辞变了再报、中间恢复过
+ * 一次之后重新出现再报。
+ */
+interface SwitchReporter {
+  /** 这一拍问不出来。同一条措辞连着出现，只报最前面那一条。 */
+  failed(error: unknown): void;
+  /** 这一拍问出来了：把记忆清掉——下次再坏是一条**新的**线索，不该被旧的压住。 */
+  settled(): void;
+}
+
+function createSwitchReporter(report: (error: unknown) => void): SwitchReporter {
+  /** 上一拍那条的措辞；问得出来时为 `undefined`。 */
+  let reported: string | undefined;
+  return {
+    failed: (error) => {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (reported !== reason) {
+        // 原样转出去，不概括——与坏文档那条同一条规矩。
+        report(error);
+      }
+      reported = reason;
+    },
+    settled: () => {
+      reported = undefined;
+    },
+  };
+}
+
+/**
  * 问一次「这一块能力此刻开着吗」。**不提供接缝即恒开**；**问不出来也按开着算**。
  *
  * 后半句的极性是抄来的，不是临时定的：`readDisabledCapabilities` 那条既有裁决写着
  * "读不出来即当作没关过——这份文档不是安全边界"。反过来的话，一次读盘失误会安静地
  * 关掉一整块功能，而界面上那一格仍写着"已启用"。
+ *
+ * 那条错**经 {@link SwitchReporter} 报出去**，不直接调 `report`：理由见那边。
  */
 async function blockEnabled(
   options: ScheduleLoopOptions,
-  report: (error: unknown) => void,
+  reporter: SwitchReporter,
 ): Promise<boolean> {
   if (options.enabled === undefined) {
     return true;
   }
   try {
-    return await options.enabled();
+    /*
+     * **`await` 在 try 里面**：这条接缝的返回值允许是一个 promise（那一侧可能真要读盘），
+     * 而 `return options.enabled()` 会把一次 reject 从这个 catch 底下漏过去——漏出去的
+     * 落点是定时器回调，Node 22 对一条无人处理的 rejection 的反应是把整个服务干掉。
+     */
+    const answer = await options.enabled();
+    reporter.settled();
+    return answer;
   } catch (error: unknown) {
-    report(error);
+    reporter.failed(error);
     return true;
   }
 }
@@ -582,6 +632,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
   /** 还没落地的那些：正在跑的那一轮，以及已经交出去的每一条 dispatch 链。 */
   const { track, quiesce } = createInFlightBook(report);
   const reportBroken = createBrokenReporter(report);
+  const reportSwitch = createSwitchReporter(report);
 
   /**
    * 一轮。**跑完才返回 `true`**，返回 `true` 才报数。
@@ -591,7 +642,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
    * 调度确实没推进，报数会掩盖掉一次真的故障。
    */
   const runRound = async (): Promise<boolean> => {
-    if (!(await blockEnabled(options, report))) {
+    if (!(await blockEnabled(options, reportSwitch))) {
       /*
        * 用户把这一块关掉了。**当拍就不再交付**，而且照常报数——理由见文件头第六条。
        * 游标一起清掉：重新启用等同于一次重启，"没有历史就没有错过可言"。

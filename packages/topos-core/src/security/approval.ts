@@ -173,6 +173,26 @@ function parseViolationKind(value: unknown): BoundaryViolationKind {
  *
  * 不做"认不出就当没配"的兜底：那会让一次手滑（`workspace_write` 少了个连字符）
  * 悄悄降级成部署默认，而用户在界面上看到的仍然是自己选的那一档。
+ *
+ * ## 「只能由本函数造出来」是**纪律，不是类型保证**
+ *
+ * `security/types.ts` 在 {@link UnattendedPreapproval} 上写着「只能由
+ * `parseUnattendedPreapproval` 造出来」。**那句话描述的是本仓此刻的调用点，不是编译器
+ * 拦得住的事**：那个类型是一个普通 interface，没有品牌字段，因此任何一个形状对得上的
+ * 对象字面量都能原样赋值进去，一句 `as` 都不用写。实测的现场就在仓里——
+ * `topos-host/test/automation/preapproval-wire.test.ts:281` 直接写了
+ * `{ approvedMode: 'workspace-write', allowedViolations: [] }` 喂进去，编译与运行都过。
+ *
+ * 把它读成类型保证是有代价的：本函数的三道闸（拒 `danger-full-access`、拒未知类别、
+ * 拒 `delete.bulk`）**只在走这条路时成立**，而"绕过去了"这件事沿途一个断言都不会响。
+ *
+ * 今天生产侧的构造点只有一个，且它走这条路（`@topos/host` 的
+ * `automation/dispatch.ts` 的 `preapprovalOf`）。要把纪律换成保证，得给这个类型加一个
+ * `unique symbol` 品牌、并让本函数成为唯一的生产者——**代价落在类型定义与既有用例上，
+ * 不在本函数里**，因此没在这一轮做，如实记在对应变更单的「已知口子」里。
+ *
+ * （这里刻意不写那份变更单的路径：本层有一条跳闸用例扫「五项能力的命名指纹」，
+ * 而那个目录名正好命中它。少一行路径，比为一句注释放宽那道闸划算。）
  */
 export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {

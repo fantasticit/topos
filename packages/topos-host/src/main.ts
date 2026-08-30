@@ -27,8 +27,8 @@ import {
   singleInstanceBusyMessage,
   type SingleInstanceHeld,
 } from './single-instance.js';
-export { daemonHeartbeatPath } from './health/record.js';
-import { daemonHeartbeatPath } from './health/record.js';
+export { daemonHeartbeatPath } from '@topos/core/health';
+import { daemonHeartbeatPath } from '@topos/core/health';
 
 import {
   automationSchedulerProbeFrom,
@@ -161,10 +161,11 @@ export async function shutdownHost(parts: {
     /*
      * **心跳停在还锁之后。**
      *
-     * 停表会把心跳文件删掉，而"没有心跳文件"这句话的意思是"它没在跑"
-     * （`health/verdict.ts` 的 `absent` 一档）。排在还锁之前的话，那段窗口里读方看到的
-     * 是一个已经不在的服务、**却仍然握着一把 pid 活着的会话锁**——那正是
-     * `parent-watchdog.ts` 里那个最难查的孤儿形态换了个主语，且这一次是我们自己造的。
+     * 停表会往心跳文件里写一份 `lifecycle: 'closed'` 的终局记录（**不删文件**，理由写在
+     * 下面 `captureAutomationDowntime` 那一段），而那份记录的意思就是"它没在跑"。排在
+     * 还锁之前的话，那段窗口里读方看到的是一个已经收了场的服务、**却仍然握着一把 pid
+     * 活着的会话锁**——那正是 `parent-watchdog.ts` 里那个最难查的孤儿形态换了个主语，
+     * 且这一次是我们自己造的。
      */
     parts.heartbeat?.stop();
     parts.host.dispose();
@@ -252,8 +253,9 @@ export function daemonLogPath(home: string): string {
  * 调度主循环多久推进一次。
  *
  * **这个数的主人是 §5**（「每个 tick 按墙钟重新判」那条主循环），本块只是把它写进心跳
- * 记录里供读方判陈旧——`health/record.ts` 明写"两个间隔也写进记录"，为的是升级期间
- * 新壳读旧 daemon 的心跳时不必自己存一份常量。§5 落地时把值挪过去，这里跟着引。
+ * 记录里供读方判陈旧——`@topos/core` 的 `health/record.ts` 明写"两个间隔也写进记录"，
+ * 为的是升级期间新壳读旧 daemon 的心跳时不必自己存一份常量。§5 落地时把值挪过去，
+ * 这里跟着引。
  */
 export const DAEMON_SCHEDULE_TICK_MS = 30_000;
 
@@ -456,13 +458,37 @@ interface WiringParts {
 }
 
 /**
- * 监听 → 引导凭据 → 就绪通知 → 心跳 → 探针 → 结局盯梢 → 调度循环。
+ * 探针 → 监听 → 引导凭据 → 心跳 → 结局盯梢 → 调度循环 → 就绪通知。
  *
  * **每一步都把自己的撤销压进阶梯**：这一段里任何一处抛出去，调用方会倒着拆干净。
+ * 「每一步」是字面意思——差一步都不成立，理由写在调度循环那一步的压栈处。
+ *
+ * 两头那两步的位置各自有理由，都写在实现处：探针排在开端口之前（否则那段窗口里
+ * `automation.list` 会说一句"本进程没有后台服务"，而它够得着界面），就绪通知排在
+ * 最后一行（否则"可以来连了"这句话在四件东西还没装上时就发出去了）。
  */
 async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   const { options, target, argv, host, lock, restoreRoot, stderr, unwind } = parts;
   const now = options.now ?? Date.now;
+  /*
+   * **探针排在开端口之前，第一件事就是它。**
+   *
+   * 它只读心跳文件，不依赖 listener、不依赖心跳的写方，因此这一行想排多早就能排多早
+   * ——而排晚一格是有代价的：从 `startListening` 到装上探针那段窗口里，`automation.list`
+   * 走的是 `resolveSchedulerStatus(undefined)`，也就是「本进程压根没有后台服务这东西」。
+   * 那句话**够得着界面**，而且它是假的：后台服务正在这个进程里往起装。
+   *
+   * 装早了它会答什么？读到的是**上一次**留下的心跳（或者一个都没有），于是那一档是
+   * `stopped`——"此刻还没在跑"。那句话在这一刻是**真的**，几毫秒后自己就会变成
+   * `running`。用一句转瞬即逝的真话换掉一句一直是假的内部状态，这笔换算没有第二种答案。
+   */
+  const revokeProbe = provideAutomationScheduler(
+    host,
+    automationSchedulerProbeFrom(() =>
+      readHealth({ path: daemonHeartbeatPath(target.home), nowEpochMs: now() }),
+    ),
+  );
+  unwind.push(revokeProbe);
   const token = mintToken();
   /*
    * **取值函数先给出去，账本等端口绑定完才造得出来。** 账本要把端口写进盘上那份记录，
@@ -513,23 +539,6 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   unwind.push(() => removeDaemonEndpoint(target.home));
   await book.arm();
   /*
-   * **就绪通知走 stderr，stdout 上一个字节都不写。**
-   *
-   * 从前那一行（`sidecarHello`）把控制面的长期令牌打到 stdout，前提是"壳 spawn 了它"。
-   * 壳不再 spawn 之后 stdout 的去处由平台决定——launchd / systemd 把它重定向进一份
-   * 没人管权限、也没人轮转的日志文件。凭证因此改走盘上那份 0600 的一次性引导凭据。
-   *
-   * 而**剩下这行不带凭证的通知也不留在 stdout 上**：壳那边已经把子进程的 stdout 接到了
-   * `Stdio::null()`（发现机制统一走 `daemon.json`，一条路比两条路可信），也就是说
-   * 打在 stdout 上的东西今天一个读者都没有。走 stderr 它就落进本进程自己那份轮转日志，
-   * 排障时"它到底起到哪一步了"有据可查。
-   *
-   * **它排在 `arm()` 之后**：这一行的意思是"可以来连了"，而 `arm()` 落地之前盘上那份
-   * 记录里没有可兑的凭据。顺序写反的现象是第一次连接必然失败，且失败的样子与
-   * "被抢先兑走"一模一样——把整条一次性凭据裁决买到的那次真警报，变成每次启动都响的假警报。
-   */
-  stderr.write(daemonReadyLine(listening));
-  /*
    * 「上一次运行到哪」**必须在本次心跳盖掉那份文件之前问**，所以这一行排在
    * `startHeartbeat` 前面，不是随手放的。
    *
@@ -541,8 +550,8 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
    * **正常退出与异常退出这两路它都答得出。** 从前答不出前者：正常收场会把心跳文件
    * 删掉，而本轮恰恰把正常收场变成了关窗的默认路径——用户每关一次应用，起点就没了。
    * 现在 `stop()` 留下一份 `lifecycle: 'closed'` 的终局记录，`beatEpochMs` 就是收场
-   * 那一刻（`health/record.ts`），比最后一拍更近；`absent` 与 `exited` 改由那一格
-   * 区分，不再靠"文件在不在"推断。
+   * 那一刻（`@topos/core` 的 `health/record.ts`），比最后一拍更近；`absent` 与 `exited`
+   * 改由那一格区分，不再靠"文件在不在"推断。
    */
   unwind.push(provideAutomationDowntime(host, captureAutomationDowntime(target.home)));
   /*
@@ -578,18 +587,6 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
   unwind.push(() => {
     heartbeat.stop();
   });
-  /*
-   * 探针：把健康判据接到「定时任务」那一侧。**接缝那一侧一个字节都不用改**
-   * ——那一层照 `preview.seam` 的样板写成了"缺省一个都不接、不接的结果是明确的降级"，
-   * 于是接上它就是这里一行。
-   */
-  const revokeProbe = provideAutomationScheduler(
-    host,
-    automationSchedulerProbeFrom(() =>
-      readHealth({ path: daemonHeartbeatPath(target.home), nowEpochMs: now() }),
-    ),
-  );
-  unwind.push(revokeProbe);
   /*
    * **调度主循环。这里就是本块的 Wire。**
    *
@@ -660,6 +657,43 @@ async function wireDaemon(parts: WiringParts): Promise<DaemonHandle> {
       stderr.write(`[topos-host] 定时任务调度出错：${String(error)}\n`);
     },
   });
+  /*
+   * **循环也得进拆解阶梯。**
+   *
+   * `ScheduleLoopLock` 那道闸是**时间性的**，而它只落在 t0：`assertHolding` 在起循环
+   * 的那一刻跑一次，此后没有任何东西再问一遍"锁还在我手里吗"。而还锁那一步
+   * （`unwind.push(() => lock.release())`）在 `startDaemon` 里、早在这一行之前就压进
+   * 阶梯了——于是这一行之后任何一处抛出去，阶梯会把锁还掉、把宿主拆掉，**唯独把循环
+   * 留在那里转**：一个握不着锁、却仍在认领窗口、仍在起运行的循环。
+   *
+   * 今天它没出事只是因为这一行之后只剩一句就绪通知，而 `wireDaemon` 的整个设计前提
+   * 是"这一段里任何一处抛出去，调用方会倒着拆干净"。差一步就不成立的前提不叫前提。
+   */
+  unwind.push(() => {
+    loop.stop();
+  });
+  /*
+   * **就绪通知排在最后一行，走 stderr，stdout 上一个字节都不写。**
+   *
+   * 从前那一行（`sidecarHello`）把控制面的长期令牌打到 stdout，前提是"壳 spawn 了它"。
+   * 壳不再 spawn 之后 stdout 的去处由平台决定——launchd / systemd 把它重定向进一份
+   * 没人管权限、也没人轮转的日志文件。凭证因此改走盘上那份 0600 的一次性引导凭据。
+   *
+   * 而**剩下这行不带凭证的通知也不留在 stdout 上**：壳那边已经把子进程的 stdout 接到了
+   * `Stdio::null()`（发现机制统一走 `daemon.json`，一条路比两条路可信），也就是说
+   * 打在 stdout 上的东西今天一个读者都没有。走 stderr 它就落进本进程自己那份轮转日志，
+   * 排障时"它到底起到哪一步了"有据可查。
+   *
+   * **为什么是最后一行**：这一句的意思是"可以来连了"。它从前排在 `arm()` 后面一行，
+   * 那时心跳、探针、结局盯梢与调度循环**一件都还没装**——壳读到这句话就去连，而它连上
+   * 之后问「后台服务在不在」，得到的是一个还没起来的服务。排到最后之后这句话说的就是
+   * 它字面上那件事。约束仍然只有一条且仍然满足：**排在 `arm()` 之后**，那之前盘上那份
+   * 记录里没有可兑的凭据，第一次连接必然失败，且失败的样子与"被抢先兑走"一模一样。
+   *
+   * （壳还有第二条发现路径——`arm()` 写下的 `daemon.json`。那条路够得着的窗口由上面
+   * 那个"探针排在开端口之前"堵住，两处一起才是完整的。）
+   */
+  stderr.write(daemonReadyLine(listening));
   return {
     host,
     listening,

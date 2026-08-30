@@ -300,9 +300,31 @@ function timedParts(atEpochMs: number, timeZone: string): readonly Intl.DateTime
   }
 }
 
+/**
+ * 一周里的那一天**认不出就不猜**。
+ *
+ * 这一格从前写的是 `WEEKDAYS[cadence.weekday] ?? WEEKDAYS[0]`：一个越界的值被画成
+ * 「周日」，而那是用户从没选过的一天。写回那条路早就不这么干了
+ * （`automation-commands.ts` 的 `asCadenceFields` 认不出就一个字都不交，它的注释里
+ * 逐字写着为什么），显示这条一直还在猜。
+ *
+ * **猜一个错的星期几比空着更坏**：屏幕上摆出来的是一句完整、自信、且没有任何办法
+ * 被识破的假话——用户会照着它安排自己的一周。这里因此退回一句说得出自己答不上来
+ * 的话；他据它打开这条任务，编辑页那一格会当场把它标出来
+ * （`automation-draft.ts` 的 `collectCadenceIssues`）。
+ *
+ * **这条今天不可达，那不是留着它的理由。** 列表走 `listTasks()`，一份坏文档在解析层
+ * 就被整份拒了（fail-closed），因此越界的 `weekday` 到不了这一层。但没有任何东西挡着
+ * 它变可达——宿主某天多回一条容错读出来的任务，这一格就开始撒谎，而沿途零告警。
+ */
+function weeklyTextOf(weekday: number): string {
+  const named = WEEKDAYS[weekday];
+  return named === undefined ? '每周（星期无法识别）' : `每${named}`;
+}
+
 function cadenceTextOf(cadence: AutomationCadence): string {
   if (cadence.unit === 'weekly') {
-    return `每${WEEKDAYS[cadence.weekday] ?? WEEKDAYS[0]}`;
+    return weeklyTextOf(cadence.weekday);
   }
   if (cadence.unit === 'monthly') {
     return `每月 ${cadence.dayOfMonth} 日`;

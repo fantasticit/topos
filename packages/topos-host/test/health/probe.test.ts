@@ -11,7 +11,7 @@
  *     本包在 `probe.ts` 里明写一次；
  *  2. **翻成「定时任务」那一侧的四档**——多出来的 `unavailable` 是宿主自己的词汇。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   evaluateHealth,
@@ -21,11 +21,24 @@ import {
 } from '@topos/core/health';
 
 import {
-  automationHealthDetail,
   resolveSchedulerStatus,
   type AutomationSchedulerStatus,
 } from '@topos/plugin-automation/node';
 import { automationSchedulerProbeFrom, readHealth } from '@/health/probe';
+
+/**
+ * 插件包那份翻译的**替身，而且原样转调真件**。
+ *
+ * 判据要的是"本包确实问了它"，不是"本包答出来的话与它一致"——后者一份逐字复制的
+ * 本地副本照样满足，而"抄两份的东西不会被改两份"正是这次搬家的全部动机。
+ */
+const spied = vi.hoisted(() => ({ translate: vi.fn() }));
+
+vi.mock('@topos/plugin-automation/node', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@topos/plugin-automation/node')>();
+  spied.translate.mockImplementation(actual.automationSchedulerStatusOf);
+  return { ...actual, automationSchedulerStatusOf: spied.translate };
+});
 
 const BEAT_MS = 5_000;
 const TICK_MS = 30_000;
@@ -101,24 +114,37 @@ describe('接成「定时任务」那一侧的探针', () => {
    *
    * 判据里已经没有句子了（`HealthVerdict` 只交 `reason` 与 `supervision`）——
    * 那七条文案硬编着"定时任务"这个词，而 core 不认识它。翻译住在
-   * `@topos/plugin-automation`，两个组合根引同一份；这里断的就是"确实引的是那一份"。
+   * `@topos/plugin-automation`，两个组合根引同一份。
+   *
+   * **判据落在"确实去问了那一份"上，不落在"答出来的话与那一份一致"上。** 后者是
+   * 这条用例从前的写法（`toStrictEqual({ …, detail: automationHealthDetail(verdict) })`），
+   * 而它**杀不死一份逐字复制的本地副本**——抄回本包一份同样的 `switch`，两边算出来的
+   * 字符串逐字相同，这条照绿。而"抄两份的东西不会被改两份"正是这次搬家的全部动机：
+   * `SCHEDULER_SILENT` 已经这么分叉过一次，前半句逐字相同、后半句变成了两种说法。
+   *
+   * 于是这里断三件：三档确实一一对上（行为）、那三次翻译**确实是问插件包要的**
+   * （调用），以及交出去的就是它交回来的**那一个对象**（同一性）。
    */
-  it('三档一一对上，说明取的是插件包那一份翻译', async () => {
-    const running = verdictOf({ kind: 'present', record: record() });
-    const stopped = verdictOf({ kind: 'absent' });
-    const unhealthy = verdictOf({ kind: 'unreadable' });
-    expect(await probeFor(running)).toStrictEqual({
-      state: 'running',
-      detail: automationHealthDetail(running),
-    });
-    expect(await probeFor(stopped)).toStrictEqual({
-      state: 'stopped',
-      detail: automationHealthDetail(stopped),
-    });
-    expect(await probeFor(unhealthy)).toStrictEqual({
-      state: 'unhealthy',
-      detail: automationHealthDetail(unhealthy),
-    });
+  it('三档一一对上，且那三句话是问插件包要的，不是本包抄了一份', async () => {
+    const verdicts = [
+      verdictOf({ kind: 'present', record: record() }),
+      verdictOf({ kind: 'absent' }),
+      verdictOf({ kind: 'unreadable' }),
+    ];
+    spied.translate.mockClear();
+
+    const got: AutomationSchedulerStatus[] = [];
+    for (const verdict of verdicts) {
+      got.push(await probeFor(verdict));
+    }
+
+    expect(got.map((one) => one.state)).toEqual(['running', 'stopped', 'unhealthy']);
+    expect(spied.translate.mock.calls.map(([verdict]) => verdict)).toEqual(verdicts);
+    expect(got.map((one, index) => one === spied.translate.mock.results[index]?.value)).toEqual([
+      true,
+      true,
+      true,
+    ]);
   });
 
   it('「卡死但活着」到了这一侧仍然是 unhealthy，不许退化成 stopped 或 running', async () => {

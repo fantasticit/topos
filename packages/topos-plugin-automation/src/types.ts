@@ -144,7 +144,49 @@ export type AutomationTrigger = ScheduleTrigger;
 /** 生效区间。两端都是本地日 `YYYY-MM-DD`、闭区间；`null` 表示那一端不设限。 */
 export type AutomationEffectiveRange = EffectiveRange;
 
-export const AUTOMATION_TRIGGER_KINDS = ['calendar', 'interval', 'once'] as const;
+/**
+ * 触发形态那个**闭集的运行期形态**：`ScheduleTrigger` 是类型，运行期什么都不剩，而
+ * 校验（`task-doc.ts` 的 `readOneOf`）、工具入参（`tools/input.ts`）与界面上那三个选项
+ * 都要一份**枚举得出来的名单**。两份东西说的是同一件事，因此两个方向都要焊住。
+ *
+ * ## 焊住的是两个方向，缺一个都会漏
+ *
+ * 1. **表 → 联合**（下面那句 `satisfies`）：这张表里多出一档、或某一档拼错，编译不过。
+ * 2. **联合 → 表**（`AutomationTriggerKindsAreExhaustive`）：往 `ScheduleTrigger` 加第四
+ *    个变体而这张表没跟上，编译不过。
+ *
+ * 从前只有第一个方向——严格地说是一个都没有：那时这里只是一句裸的 `as const`。
+ *
+ * ## 只焊一个方向会怎样：加一个 `CronTrigger` 试试
+ *
+ * 往 `ScheduleTrigger` 加上 `{ kind: 'cron'; … }` 而这张表停在三档，**全仓零编译错误**，
+ * 而运行期一路歪到底：`task-doc.ts:352` 的 `readOneOf` 当场拒（"「触发方式」只能是
+ * calendar / interval / once 之一"），模型于是**写不出这个形态**；界面那三个选项里也
+ * 没有它；即便有一份手工写进盘上的文档绕过了校验，回执里的 `describeTrigger` 落到
+ * 缺省分支上，会把它说成"每天"。三处各自都"正常工作"，没有任何一处说得出为什么。
+ */
+export const AUTOMATION_TRIGGER_KINDS = [
+  'calendar',
+  'interval',
+  'once',
+] as const satisfies readonly ScheduleTrigger['kind'][];
+
+/** 这张表里的一档。 */
+export type AutomationTriggerKind = (typeof AUTOMATION_TRIGGER_KINDS)[number];
+
+/** `T` 必须是空集。**非空时这一句编译不过**，报在实参那一行上。 */
+type Empty<T extends never> = T;
+
+/**
+ * 反向那一焊：**联合里的每一档都必须在上面那张表里**。
+ *
+ * 导出是为了让它"被用到"（`noUnusedLocals` 与 `@typescript-eslint/no-unused-vars` 都会
+ * 掐掉一个没人引的本地类型别名，而这里要的恰恰是一个没有运行期形态、也不打算有消费者
+ * 的东西）。它**不进 `index.ts` 的导出清单**，因此不构成本包的公开 API。
+ */
+export type AutomationTriggerKindsAreExhaustive = Empty<
+  Exclude<ScheduleTrigger['kind'], AutomationTriggerKind>
+>;
 
 /** 周期触发的三档。**闭集**：不在其中的一律拒，不猜、不退回 `daily`。 */
 export const AUTOMATION_CALENDAR_UNITS = ['daily', 'weekly', 'monthly'] as const;

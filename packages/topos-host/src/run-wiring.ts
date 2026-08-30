@@ -120,7 +120,7 @@ import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
-import { automationSchedulerProbeFor } from './automation/wiring.js';
+import { automationSchedulerProbeFor, reportSchedulerProbeFailure } from './automation/wiring.js';
 import { appThemeConfig } from './app-theme-config.js';
 import { auxiliaryModelTransport } from './auxiliary-model-transport.js';
 import { readDisabledCapabilities } from './capability-state.js';
@@ -904,7 +904,11 @@ async function pluginWiringOf(
       ...(facts.automation
         ? [
             automationToolExtension({
-              scheduler: () => resolveSchedulerStatus(automationSchedulerProbeFor(input.host)),
+              scheduler: () =>
+                resolveSchedulerStatus(
+                  automationSchedulerProbeFor(input.host),
+                  reportSchedulerProbeFailure,
+                ),
             }),
           ]
         : []),

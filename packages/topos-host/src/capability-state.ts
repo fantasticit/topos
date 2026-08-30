@@ -19,19 +19,48 @@ import type { DocStore } from '@topos/core';
 const DISABLED_KEY = 'capabilities/disabled.json';
 
 /**
+ * 读不出来时那条痕往哪去。**缺省写 `process.stderr`**（与本包别处的非致命故障同一个
+ * 落点，后台服务那一路它还会被 `captureStderr` 接进轮转日志）；注入只为用例——
+ * 不许让用例去劫持进程真正的 stderr。
+ */
+export type CapabilityStateReport = (line: string) => void;
+
+const REPORT_TO_STDERR: CapabilityStateReport = (line) => void process.stderr.write(line);
+
+/**
  * 用户关掉的那些。**读不出来即当作没关过**——这份文档不是安全边界（能力块本来就
  * 与 core 同信任级），坏掉时退回缺省全开比让宿主起不来强。
+ *
+ * ## 「读不出来」那一档必须有出口
+ *
+ * 上面那句话此前只写在注释里：实现是一句**裸的 `JSON.parse`**，于是手工改坏这份文档
+ * 的后果不是"退回全开"，而是每一个读它的调用点当场抛——列能力块的控制面、每一轮
+ * 装配、调度循环每一拍。注释与实现对同一件事给了相反的答案。
+ *
+ * 补上 `try` 之后立刻有第二个问题：**一句什么都不说的 `catch` 会把这份文档坏掉这件事
+ * 抹干净**。用户在界面上关掉的那几块会安静地全部回来，而没有任何一处说得出为什么。
+ * 因此退回缺省的同时留一行痕，落点由调用方决定（缺省 stderr）。
  */
-export async function readDisabledCapabilities(docs: DocStore): Promise<ReadonlySet<string>> {
-  const raw = await docs.read(DISABLED_KEY);
-  if (raw === null) {
+export async function readDisabledCapabilities(
+  docs: DocStore,
+  report: CapabilityStateReport = REPORT_TO_STDERR,
+): Promise<ReadonlySet<string>> {
+  try {
+    const raw = await docs.read(DISABLED_KEY);
+    if (raw === null) {
+      return new Set();
+    }
+    const parsed = JSON.parse(raw) as { ids?: unknown };
+    const ids = Array.isArray(parsed.ids)
+      ? parsed.ids.filter((id): id is string => typeof id === 'string')
+      : [];
+    return new Set(ids);
+  } catch (error: unknown) {
+    report(
+      `[topos-host] 无法读取能力块的启用偏好，本次按「未停用任何能力块」处理：${String(error)}\n`,
+    );
     return new Set();
   }
-  const parsed = JSON.parse(raw) as { ids?: unknown };
-  const ids = Array.isArray(parsed.ids)
-    ? parsed.ids.filter((id): id is string => typeof id === 'string')
-    : [];
-  return new Set(ids);
 }
 
 export async function writeDisabledCapabilities(

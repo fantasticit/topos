@@ -9,7 +9,7 @@ when: automation
 用户可以让一段工作在指定的时间自动运行，不需要那时有人在场。这类运行由本机的后台服务发起。四件工具：
 
 - `automation_create` —— 新建一条任务。
-- `automation_list` —— 列出已有的任务。
+- `automation_list` —— 列出已有的任务。一次最多列 20 条；超出时回执会说明一共有多少条、还剩多少条，以及下一次该把 `offset` 设成多少。**没把话说完的时候不要下"用户只有这几条任务"这种结论。**
 - `automation_update` —— 改一条已有任务的某几格，启用与停用也走它。
 - `automation_delete` —— 删掉一条任务。
 

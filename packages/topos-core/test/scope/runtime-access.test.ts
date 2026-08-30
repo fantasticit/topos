@@ -9,7 +9,9 @@
  * 本文件钉的是第 2 条的判定本身：它是一个**纯函数**，不碰盘、不认识工具，因此
  * 工具面与宿主边界表可以共用同一份，而不是各写一套然后漂移。
  */
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -296,5 +298,47 @@ describe('自动化任务文档（含预批准档）继承 users/ 的保护', ()
     expect(
       runtimeCriticalReason(HOME, path.join(path.sep, 'home', 'u', 'users', 'x', 'automation')),
     ).toBeUndefined();
+  });
+});
+
+/**
+ * **core 的正文里不许抄一份别人的盘上布局**（`topos-plugin-automation` design §8.1，
+ * 判据按 §12.4 的修正版）。
+ *
+ * 这一格此前是假的：上面那条 `['users']` 的理由里写着一行完整的
+ * `users/<用户>/<某能力>/<某目录>/<标识>.json`，而**本条保护一个字节都不依赖它**
+ * ——它靠的是整棵 `users/` 的继承。也就是说那串路径除了会在对方改布局的那天安静
+ * 变假以外，不起任何作用；而变假之后没有任何一处会红，只会告诉下一个读 core 的人
+ * "这个地基知道自己长在哪个功能上"。
+ *
+ * 判据落在**源码**这一层，因为这是它唯一有区分力的层：一句过期的注释在运行期没有
+ * 任何表现，行为断言一条都杀不死它。
+ *
+ * **`topos-*` 那几条变更单引用不在此列**，也不该在——core 里引 openspec 变更单是
+ * 既有惯例（同形态覆盖八个变更单），为了过一条判据砍掉可追溯性是笔坏账。
+ * 拒绝语里那个领域词同样留着：那是**用户可见的字**，design §11 明写不动。
+ *
+ * 哪天 core 真要在本文件里点名自己那份 `users/` 之下的布局（工作区那棵树是 core
+ * 自己的），**该做的是把这条判据收窄成"别人的布局"，不是把它删掉**。
+ */
+describe('本模块不写任何一段 users/ 之下的具体落点', () => {
+  /**
+   * `users/` 后面还跟着两段以上具名的东西，就是把别人的布局抄进了这份地基。
+   *
+   * **省略号那一段不算**：`users/<uid>/…` 说的是"这棵树之下的任意深度"，它是那条
+   * 前缀关系的写法，不是一个落点——本表「先列先胜」那段说明正需要它。
+   */
+  const NESTED_LANDING = /users\/[^\s`'"…]*\/[^\s`'"…]+/g;
+
+  it('源码里没有 users/ 之下的多段路径字面量', async () => {
+    const source = await readFile(
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../../src/scope/runtime-access.ts',
+      ),
+      'utf8',
+    );
+
+    expect(source.match(NESTED_LANDING) ?? []).toEqual([]);
   });
 });

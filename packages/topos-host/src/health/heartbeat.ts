@@ -28,7 +28,7 @@
  * 所以收场改成**写最后一份**：`lifecycle: 'closed'`，`beatEpochMs` 记收场那一刻。
  * 两件事同时成立——起点还在，两档仍然分得开，而且判据从"文件在不在"变成了记录自己
  * 写着的那句话（`exited` 从推断变成事实）。形状的取舍与否掉的备选写在
- * `record.ts` 的 `HeartbeatLifecycle` 上。
+ * `@topos/core` 的 `health/record.ts` 的 `HeartbeatLifecycle` 上。
  *
  * **它不会盖掉下一次运行的心跳**：下一次启动"起来就先写一拍"，那一拍把终局记录换成
  * 新的运行记录。反过来说，"上一次运行到哪"必须在起心跳**之前**读走——`main.ts` 里
@@ -43,7 +43,7 @@ import {
   type HeartbeatLifecycle,
   type HeartbeatRecord,
   type SupervisionKind,
-} from './record.js';
+} from '@topos/core/health';
 
 /**
  * 定时器接缝：按 `intervalMs` 反复调 `fn`，返回停表函数。

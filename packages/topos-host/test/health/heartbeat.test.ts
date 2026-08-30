@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { parseHeartbeat, type HeartbeatRecord } from '@/health/record';
+import { parseHeartbeat, type HeartbeatRecord } from '@topos/core/health';
 import { heartbeatStagingPath, startHeartbeat, type HeartbeatTimerSeam } from '@/health/heartbeat';
 import { evaluateHealth } from '@/health/index';
 

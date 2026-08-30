@@ -17,7 +17,7 @@
  * 加的那一条是**落盘格式的向后兼容**：这个文件在用户盘上已经有了，旧格式读不回来
  * 的现象是「升级之后我选的团队没了」，而它同样不报错。
  */
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -222,19 +222,56 @@ describe('会话级的「这一段带着谁」', () => {
  *
  *  - 闭集是**值**，用同一性（`toBe`）钉得住——照抄一份就是另一个数组对象；
  *  - `SummonRef` 是**类型**，结构类型下抄一份仍然处处可换，编译器永远不会红。
- *    它唯一守得住的层面是源码：本文件里不许有第二份声明。
+ *    它唯一守得住的层面是源码：**整棵 `src/` 里不许有第二份声明**。
+ *
+ * ## 为什么是整棵 `src/`，不是这一个文件
+ *
+ * 第二条从前只读 `src/session-team.ts`。那守的是"中转站自己没退化成副本"，而裁决说的
+ * 是**全仓零副本**——第四份副本落在同包**别的**文件里时，这一条一个字都不响，而后果
+ * 与退化完全一样：「宿主认得动的 kind」与「界面召唤得动的 kind」成了两个答案，中间没有
+ * 任何一处会报错。扫整棵树的形态本仓已有成熟样板（`topos-cli` 的
+ * `test/package/layer-boundaries.test.ts`，以及那几份领域无关跳闸用例）。
+ *
+ * **判据要求名字后面直接跟着 `=` / `{` / `<`**，也就是真的在**声明**它：光认
+ * `type SummonRef` 会把 `import type { … }` 与 `export type { … }` 里的内联写法一并
+ * 判成副本，于是这一条会在中转站自己身上恒红——那种用例只会被人删掉。
  */
 describe('召唤引用的声明只有一份', () => {
   it('闭集就是 core 那一个数组，不是照抄的同形状副本', () => {
     expect(SUMMON_KINDS).toBe(CORE_SUMMON_KINDS);
   });
 
-  it('源码里没有第二份 SummonRef / SummonKind 声明', async () => {
-    const source = await readFile(
-      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/session-team.ts'),
-      'utf8',
-    );
-
-    expect(/\b(?:interface|type)\s+Summon(?:Ref|Kind)\b/.test(source)).toBe(false);
+  it('整棵 src/ 里没有第二份 SummonRef / SummonKind 声明', async () => {
+    expect(await filesDeclaringSummon()).toEqual([]);
   });
 });
+
+/** 真正在声明这两个名字的那种写法；再导出与内联类型导入不算。 */
+const SUMMON_DECLARATION = /\b(?:interface|type)\s+Summon(?:Ref|Kind)\b\s*[=<{]/;
+
+const SRC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
+
+async function typeScriptFilesUnder(dir: string): Promise<readonly string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        return typeScriptFilesUnder(full);
+      }
+      return /\.tsx?$/.test(entry.name) ? [full] : [];
+    }),
+  );
+  return nested.flat();
+}
+
+/** 交回**文件名**而不是一个布尔：红的时候要一眼看得出第四份副本落在哪儿。 */
+async function filesDeclaringSummon(): Promise<readonly string[]> {
+  const files = await typeScriptFilesUnder(SRC_ROOT);
+  const hits = await Promise.all(
+    files.map(async (file) =>
+      SUMMON_DECLARATION.test(await readFile(file, 'utf8')) ? [path.relative(SRC_ROOT, file)] : [],
+    ),
+  );
+  return hits.flat();
+}

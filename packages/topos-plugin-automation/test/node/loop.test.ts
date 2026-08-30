@@ -489,11 +489,27 @@ describe('一轮跑完就报数——这是那句提示消失的直接原因', (
       const gate = new Promise<void>((resolve) => {
         release = resolve;
       });
+      /*
+       * **卡住的是 `scanTasks`，不是 `listTasks`。**
+       *
+       * 循环走的是前者（文件头第四条：后者一份坏文档整份失败）。这里从前挡的是
+       * `listTasks`，于是那道闸压根不在路上——第一拍不是"卡在列举上"，只是恰好在
+       * 真读盘那一串宏任务上还没跑完。用例仍然绿，但它绿的原因与它说的不是同一件事，
+       * 而"第二拍撞进来"这个时序也就成了运气而不是构造。
+       *
+       * **只卡第一拍。** 两拍都卡住的话，重入闸被拿掉之后第二拍会一起停在闸门上，
+       * 用例的表现是超时而不是断言失败——那种红看不出被测的是什么。放开第二拍之后，
+       * 没有重入闸的实现会当场跑完一整轮并报数，`rounds.count` 立刻对不上。
+       */
+      const scans = { count: 0 };
       const blocking = {
         ...store,
-        listTasks: async () => {
-          await gate;
-          return [];
+        scanTasks: async () => {
+          scans.count += 1;
+          if (scans.count === 1) {
+            await gate;
+          }
+          return { tasks: [], failures: [] };
         },
       };
       const rig = rigOn(blocking as AutomationStore);
@@ -923,6 +939,108 @@ describe('能力块停用：当拍就不再交付', () => {
     });
   });
 
+  /**
+   * **开关那一侧允许是异步的，而一次 reject 与一次 throw 必须同一档。**
+   *
+   * 这条接缝的返回值写着 `boolean | Promise<boolean>`，产线上桌面宿主那一侧要读盘
+   * （`capabilities/disabled.json`），于是"问不出来"最可能的形态恰恰是 reject 而不是
+   * throw。少了 `await`，那次 reject 会从 `blockEnabled` 的 catch 底下漏过去，落点是
+   * 一条定时器回调——Node 22 对无人处理的 rejection 的反应是把整个后台服务干掉。
+   */
+  it('开关给回来的是一个 reject 的 promise 时，同样按开着算并留一条错', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const rig = rigOn(store, {
+        enabled: () => Promise.reject(new Error('偏好读不回来')),
+      });
+
+      // 这一拍自己不许炸：炸出去就是那条能把服务干掉的 rejection。
+      await rig.loop.tick();
+
+      expect(rig.dispatched.map((one) => one.startEpochMs)).toEqual([T0]);
+      expect(rig.errors).toHaveLength(1);
+      expect(rig.rounds.count).toBe(1);
+    });
+  });
+
+  /**
+   * **同一条"问不出来"不许每一拍刷一条**（`loop.ts` 文件头第六条末尾）。
+   *
+   * 算术与坏文档那条一字不差：30 秒一拍、一天 2880 条，五 MiB 的轮转日志九天就把
+   * 别的线索挤没了。这一条的成因还更容易长期赖着——一份改坏的偏好文档，用户不动它
+   * 就永远读不回来。
+   */
+  it('开关连着三拍都问不出来，只留一条错——而且照样报数', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const rig = rigOn(store, {
+        enabled: () => {
+          throw new Error('偏好读不回来');
+        },
+      });
+
+      await rig.loop.tick();
+      await rig.loop.tick();
+      await rig.loop.tick();
+
+      expect(rig.errors).toHaveLength(1);
+      // 去重的是日志，不是判定：每一拍照常按开着算、照常报数。
+      expect(rig.rounds.count).toBe(3);
+    });
+  });
+
+  /** 换一种坏法是一条**新的**线索，不该被上一条压住（与坏文档那条同一条规矩）。 */
+  it('换一种问不出来的措辞：重新报一条', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const state = { reason: '偏好读不回来' };
+      const rig = rigOn(store, {
+        enabled: () => {
+          throw new Error(state.reason);
+        },
+      });
+
+      await rig.loop.tick();
+      state.reason = '偏好文档权限不足';
+      await rig.loop.tick();
+
+      expect(rig.errors).toHaveLength(2);
+    });
+  });
+
+  /**
+   * **中间恢复过一次之后再坏，重新报一条。**
+   *
+   * 去重只压"连着的同一条"。用户修好了、过一阵又改坏成同样的样子，那是**第二次**
+   * 故障——把它压掉就等于用一条早已过去的记录，回答一个此刻正在发生的问题。
+   */
+  it('恢复过一次之后同样的毛病再犯，重新报一条', async () => {
+    await withHome(async (home) => {
+      const store = home.store;
+      await store.writeTask(taskOf());
+      const state = { broken: true };
+      const rig = rigOn(store, {
+        enabled: () => {
+          if (state.broken) {
+            throw new Error('偏好读不回来');
+          }
+          return true;
+        },
+      });
+
+      await rig.loop.tick();
+      state.broken = false;
+      await rig.loop.tick();
+      state.broken = true;
+      await rig.loop.tick();
+
+      expect(rig.errors).toHaveLength(2);
+    });
+  });
+
   it('不提供这个接缝即恒开——命令行那一路今天走的就是这一档', async () => {
     await withHome(async (home) => {
       const store = home.store;
@@ -956,8 +1074,7 @@ describe('不持锁的进程起不了循环', () => {
     await withHome(async (home) => {
       await dueTask(home.store);
       const scheduled: number[] = [];
-
-      expect(() =>
+      const start = (): void => {
         startScheduleLoop({
           store: home.store,
           now: () => T0,
@@ -969,8 +1086,19 @@ describe('不持锁的进程起不了循环', () => {
           },
           onRoundComplete: () => undefined,
           // 命令行那个组合根不取锁，于是它出示得出来的就是"什么都没有"。
-        } as unknown as Parameters<typeof startScheduleLoop>[0]),
-      ).toThrow();
+        } as unknown as Parameters<typeof startScheduleLoop>[0]);
+      };
+
+      /*
+       * **断的是那条错说得出什么，不是它抛没抛。**
+       *
+       * 读者是装配者（落点是后台服务的 stderr 与排障日志），而一句光秃秃的"起循环
+       * 失败"会让读到它的人去查循环——真正的下一步只有一句话说得清：**先取到单实例
+       * 锁**。后一条同样必要：少了"会执行两遍"这半句，读到的人完全可能判断成一道
+       * 可以先绕过去的检查，而绕过去之后沿途一处都不会报错。
+       */
+      expect(start).toThrow(/单实例锁/);
+      expect(start).toThrow(/两遍/);
 
       // 抛在排表之前：一个"起失败了"却仍然每拍都在跑的循环是最坏的那一档。
       expect(scheduled).toEqual([]);
@@ -1003,7 +1131,7 @@ describe('不持锁的进程起不了循环', () => {
           schedule: () => () => undefined,
           onRoundComplete: () => undefined,
         } as unknown as Parameters<typeof startScheduleLoop>[0]),
-      ).toThrow();
+      ).toThrow(/单实例锁/);
 
       expect(dispatched).toEqual([]);
       expect(await home.store.listRuns('daily')).toEqual([]);
@@ -1031,7 +1159,7 @@ describe('不持锁的进程起不了循环', () => {
           schedule: () => () => undefined,
           onRoundComplete: () => undefined,
         } as unknown as Parameters<typeof startScheduleLoop>[0]),
-      ).toThrow();
+      ).toThrow(/单实例锁/);
 
       expect(await home.store.listRuns('daily')).toEqual([]);
     });

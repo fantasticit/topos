@@ -165,6 +165,34 @@ async function refuseWith(
   return tool.execute({ ...MINIMAL, workspaceId: undefined }, NO_TOOL_CONTEXT);
 }
 
+/** 落盘那一份的相位锚点；不是间隔那一档就是 `NaN`（那样断言必然红，不会蒙对）。 */
+function anchorOf(task: AutomationTask | null): number {
+  return task?.trigger.kind === 'interval' ? task.trigger.anchorEpochMs : Number.NaN;
+}
+
+/** 周期网格上**严格晚于**某一刻的那一格。锚点该长什么样，用例这一侧自己算一遍。 */
+const gridAfter = (epochMs: number, periodMs: number): number =>
+  (Math.floor(epochMs / periodMs) + 1) * periodMs;
+
+/** 换一个保存时刻再改一次：相位锚点跟不跟着保存时刻走，只有这样才看得见。 */
+async function updateAt(
+  fx: Fixture,
+  nowEpochMs: number,
+  input: Record<string, unknown>,
+): Promise<ToolResult> {
+  const tool = createAutomationTools({
+    store: fx.store,
+    workspaceId: 'ws-1',
+    scheduler: () => RUNNING,
+    now: () => nowEpochMs,
+    defaultTimeZone: HOST_TZ,
+  }).find((one) => one.name === 'automation_update');
+  if (tool === undefined) {
+    throw new Error('没有这件工具：automation_update');
+  }
+  return tool.execute(input, NO_TOOL_CONTEXT);
+}
+
 /** 存得进去的一定跑得起来：把落盘那份原样喂给调度层。 */
 function schedulable(task: AutomationTask): boolean {
   evaluateSchedule(task, { lastEvaluatedEpochMs: null }, { epochMs: T0, timeZone: task.timeZone });
@@ -659,6 +687,65 @@ describe('定时任务的四件工具', () => {
         good: good.ok,
         kind: (await fx.store.readTask('daily-digest'))?.trigger.kind,
       }).toEqual({ bad: false, good: true, kind: 'interval' });
+    });
+
+    /**
+     * **不给 `trigger` 的更新一个字都不许碰相位锚点。**
+     *
+     * 锚点是间隔那一档的时间线起点（窗口是 `anchor + k × 周期`），而幂等键正是键在窗口
+     * 起点上的。一次"只改个名字"若把锚点重算到保存那一刻，整条时间线就平移了：**已经
+     * 跑过的窗口全部变成没跑过的新窗口**，于是一条每半小时一次的任务在改名之后立刻补跑
+     * 一遍，而运行记录上看不出任何异常——两条记录的 `windowKey` 本来就不同。
+     *
+     * `input.ts:57-77` 那二十行论证此前零覆盖。它给的那个变异（把 `trigger` 加进
+     * `previousFieldsOf`）**其实是个空操作**：`trigger` 由 `taskFromToolInput` 另行赋值，
+     * 那张表里多一格没有任何读者。真正杀得死这条论证的变异只有一个——不给 `trigger` 时
+     * 把已落盘的那一份再送一遍 `triggerDocOf`。下面这两条分别钉它的两半。
+     */
+    it('只改名字时相位锚点原封不动，不跟着保存时刻走', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', {
+        ...MINIMAL,
+        trigger: { kind: 'interval', every: 30, unit: 'minutes' },
+      });
+      const created = anchorOf(await fx.store.readTask('daily-digest'));
+
+      // 保存时刻挪到三小时零七分之后，且刻意不落在半小时网格上。
+      const later = T0 + 3 * 3_600_000 + 7 * 60_000;
+      await updateAt(fx, later, { taskId: 'daily-digest', name: '换了个名字' });
+      const kept = anchorOf(await fx.store.readTask('daily-digest'));
+
+      expect({ created, kept, recomputed: kept === gridAfter(later, 1_800_000) }).toEqual({
+        created: gridAfter(T0, 1_800_000),
+        kept: gridAfter(T0, 1_800_000),
+        recomputed: false,
+      });
+    });
+
+    /**
+     * 另一半：**显式换一格 `trigger` 时锚点必须重算**，而且是相对这一次保存的时刻。
+     *
+     * 少了这一条，"永远沿用旧锚点"这个变异就活得下来——那会让一条从每小时改成每五分钟
+     * 的任务，把锚点留在一个小时的网格上，于是它头一个小时里一次都不跑。
+     */
+    it('显式换 trigger 时锚点按这一次保存的时刻重算，且仍落在新周期的网格上', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', {
+        ...MINIMAL,
+        trigger: { kind: 'interval', every: 30, unit: 'minutes' },
+      });
+
+      const later = T0 + 3 * 3_600_000 + 7 * 60_000;
+      await updateAt(fx, later, {
+        taskId: 'daily-digest',
+        trigger: { kind: 'interval', every: 5, unit: 'minutes' },
+      });
+      const anchor = anchorOf(await fx.store.readTask('daily-digest'));
+
+      expect({ anchor, ahead: anchor > later }).toEqual({
+        anchor: gridAfter(later, 300_000),
+        ahead: true,
+      });
     });
 
     it('没有这条任务时失败，且把已有的标识列出来', async () => {

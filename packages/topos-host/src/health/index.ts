@@ -5,8 +5,8 @@
  * 的"父没了就自杀"、壳侧 `supervise` 的重启循环、`forward_stderr` → `sidecar.log`）
  * 之后的**替代品**：
  *
- *  1. **健康判据不是 pid 活着**——`record.ts` 的心跳（含最后一次成功调度的墙钟）
- *     + `verdict.ts` 的三档判定；
+ *  1. **健康判据不是 pid 活着**——心跳记录（含最后一次成功调度的墙钟）
+ *     + 三档判定，两者都在 `@topos/core/health`；
  *  2. **谁重启它**——`SupervisionKind`：平台自启机制（launchd `KeepAlive` /
  *     systemd `Restart=`）承担重启，**本进程不自己再写一个重启循环**；没接上时
  *     是一档看得见的降级，不是静默失效；
@@ -27,24 +27,23 @@
  * （`heartbeat.ts`）、stderr 的落点（`log.ts`），以及把三档翻成「定时任务」四档的
  * 那一层（`probe.ts` 的 `automationSchedulerProbeFrom`，它多出来的 `unavailable`
  * 是宿主自己的词汇，core 不认识）。
+ *
+ * ## 转出去的只有**真有人从这里引**的那几个
+ *
+ * 这一段从前列着十六个名字，其中十二个在 `src/` 与 `test/` 里一个引用都没有——本包的
+ * `src/index.ts` 也不转出 health，于是它们既不是公开面、也没有消费者，只是一份**会与
+ * core 那侧漂开而不报错**的名单：core 那边改个名，这里跟着编译不过；core 那边**加**
+ * 一个，这里静静地少一格，而没有任何一处说得出这份名单该长什么样。
+ *
+ * 现在留下的四个各自都有实名调用点：`daemonHeartbeatPath`（`diagnostics/bundle.ts`）、
+ * `parseHeartbeat` 与 `evaluateHealth`（用例）、`supervisionFromArgv`（`main.ts`）。
+ * **要用别的，直接引 `@topos/core/health`**——那才是它们的主人。
  */
 export {
   daemonHeartbeatPath,
   parseHeartbeat,
-  serializeHeartbeat,
   supervisionFromArgv,
-  HEALTH_REASONS,
-  MISSED_BEATS_BEFORE_STALE,
-  MISSED_TICKS_BEFORE_STALE,
   evaluateHealth,
-  type HeartbeatLifecycle,
-  type HeartbeatRecord,
-  type SupervisionKind,
-  type HealthInput,
-  type HealthReason,
-  type HealthState,
-  type HealthVerdict,
-  type HeartbeatReading,
 } from '@topos/core/health';
 export {
   DEFAULT_BEAT_INTERVAL_MS,

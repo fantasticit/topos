@@ -59,10 +59,10 @@ function rigOn(
     watcher,
     errors,
     listeners,
-    emit: (phase: string, reason?: string) => {
+    emit: (phase: string, reason?: string, sessionId: string = SESSION) => {
       const envelope = {
         type: 'status',
-        sessionId: SESSION,
+        sessionId,
         phase,
         ...(reason === undefined ? {} : { reason }),
       } as AgentEnvelope;
@@ -335,6 +335,37 @@ describe('盯太久就不盯了', () => {
       const said = rig.errors.map((one) => (one instanceof Error ? one.message : String(one)));
       expect(said).toHaveLength(1);
       expect(said[0]).toContain(SESSION);
+    });
+  });
+
+  /**
+   * **收表不能只挂在下一次交付上。**
+   *
+   * 只挂 `expect()` 的话，收一次的前提是"还会有下一条运行被交付出去"。一台只有一条
+   * 定时任务、而它因 `exhausted`（单次任务跑过了、生效区间到头了）被写回停用的机器上，
+   * 那个前提永远不成立——`expect()` 此后再不被调，那份任务快照（含整份 `prompt`）
+   * 留到进程退出为止，而后台服务是长跑进程。
+   *
+   * 判据落在**一条与它无关的会话推来的状态信封**上：那是宿主上"还有东西在动"最普遍
+   * 的形态，也是这张表唯一还够得着的脉搏。
+   */
+  it('此后再没有新交付：一条不相干会话的状态信封也能把过期的那条收掉', async () => {
+    await withHost(async (host) => {
+      const store = automationStoreFor(host);
+      let clock = T0;
+      const rig = rigOn(store, { now: () => clock, ttlMs: 1_000 });
+      rig.watcher.expect(SESSION, taskOf(), WINDOW_KEY);
+      rig.emit('running');
+      expect(rig.watcher.pending).toBe(1);
+
+      // 那条任务此后再不会被交付（被写回停用），于是 `expect()` 再不会被调到。
+      clock += 1_001;
+      rig.emit('running', undefined, '用户手动开的另一条会话');
+
+      expect(rig.watcher.pending).toBe(0);
+      // 仍然不补记录：这个进程真的不知道那次运行跑成没跑成。
+      expect(await store.listRuns('daily')).toEqual([]);
+      expect(rig.errors).toHaveLength(1);
     });
   });
 

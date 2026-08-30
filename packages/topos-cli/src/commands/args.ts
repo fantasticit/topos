@@ -289,13 +289,26 @@ function parseDaemon(argv: readonly string[]): ParsedCommand {
 }
 
 /**
- * 新建那条路的说明。**只有这一份**——`parseAutomation` 与 `USAGE` 读的是同一个常量。
+ * 新建那条路的说明，**逐行给出**。
  *
- * 两处各写一遍的下场很具体：`--help` 里说"跟模型说一句话"，而真敲了 `add` 的人收到
- * 的是另一句措辞、甚至另一条命令，没有任何一处说得出哪一句才算数。
+ * ## 为什么是"逐行"而不是一句
+ *
+ * 两个消费者要的排版不同：`parseAutomation` 那一路把它接在一句话后面，要的是**连成
+ * 一句**；`dispatch.ts` 的 `USAGE` 要的是按帮助文本自己那一列缩进**分行摆**。给成一句
+ * 再让 `USAGE` 自己去折，折出来的就是第二份手抄件——**而那正是此前的实际状况**：
+ * 这里写着"只有这一份"，`USAGE` 里却躺着一份措辞不同的（"请在会话中直接向模型提出"），
+ * 注释把一个当时就存在的现状描述成了已经消除的历史。
+ *
+ * 两处各写一遍的下场很具体：`--help` 里说一句，而真敲了 `add` 的人收到另一句措辞、
+ * 甚至另一条命令，没有任何一处说得出哪一句才算数。
  */
-export const AUTOMATION_CREATE_HINT =
-  '新建定时任务请在会话中直接向模型提出，例如：topos run "每天九点把昨天的进展汇总发给我"';
+export const AUTOMATION_CREATE_HINT_LINES: readonly string[] = [
+  '新建定时任务请在会话中直接向模型提出，例如：',
+  'topos run "每天九点把昨天的进展汇总发给我"',
+];
+
+/** 接在一句话后面时用的那一份。**由上面那张表拼出来，不另写。** */
+export const AUTOMATION_CREATE_HINT = AUTOMATION_CREATE_HINT_LINES.join('');
 
 /**
  * `automation list | show|rm|enable|disable <标识>`。

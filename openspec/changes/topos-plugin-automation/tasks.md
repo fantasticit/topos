@@ -328,6 +328,84 @@ properties`），所以是两条规则并列
 
 ## 已知口子
 
+> 下面「五路并发清理那一轮新记的」一节是评审后那 36 条欠账处理完之后留下的；
+> 每一条都有人实测过，不是推测。
+
+### 五路并发清理那一轮新记的
+
+- **`hourCycle: 'h23'` 那条午夜裁决杀不死**（`tools/receipt.ts` 与 `cli/automation-format.ts`
+  各一处）。换成 `hour12: false` 两份用例全绿——Node 22.17 / ICU 77 上 en-US 的
+  `hour12: false` 已经解析成 h23，两者在这台机器上行为完全相同；只有整格删掉才红
+  （退回 h12，午夜变 `12:00`）。有区分力的层是 `formatterFor(tz).resolvedOptions().hourCycle`，
+  但 `formatterFor` 未导出，钉它得为测试新开一个导出面，没做。
+- **`?? fallback` 的移除在运行期不可观测。** 表齐全时它永不生效，价值全在类型上
+  （加第四档 → `TS2741`，已实测）。而 vitest 不跑 typecheck、本仓没有 CI，这道闸只在
+  有人手动跑 `typecheck` 时才响。
+- **`failureLinesOf` 没有截断**（插件包与命令行各一份）。这一轮只给任务清单分了页
+  （`AUTOMATION_LIST_PAGE_SIZE`），一台有 N 份坏文档的机器上那 N+1 行仍整段进上下文。
+- **分页依赖 `docs.list` 的返回顺序，全链路没有一处显式排序。** 今天本地盘按键字典序
+  稳定，但契约上 `DocStore.list` 没承诺过顺序——换个后端，`offset` 分页会漏条或重条，
+  而且不会报错。
+- **`cli/automation-format.ts` 与 `tools/receipt.ts` 有四样逐字副本**：`WEEKDAY_NAMES`、
+  `APPROVED_MODE_NAMES`、`formatterFor`（连注释都一字不差）、`localStampOf` / `timeOfDayOf`。
+  两份渲染分开是刻意的（读者不同），但星期表与时刻格式化不是渲染、是判定的镜子；
+  这一轮给两边都上了七格星期的断言，漂开会红，副本本身没消。
+- **`Symbol.for('topos.plugin-automation.stores.v1')` 的版本号靠纪律，没有机检。**
+  `AutomationStore` 的契约（尤其 `claimRun` 的串行队列语义）改了而键没跟着抬，两个版本
+  的 store 会互相顶替，比"各排一条队"更糟。
+- **`resolveSchedulerStatus` 的 `onError` 缺省静默是有代价的默认值**：类型上可选，于是
+  "忘了接"与"故意不接"在编译期长得一样。宿主三处已接（控制面、模型工具那条路、诊断
+  导出），**插件包 `tools/index.ts` 里的三处仍未接**——要接得给 `AutomationToolsOptions`
+  加一格再由两个组合根填。
+- **单实例锁的品牌没做。** 完整改动面跨 core（品牌）、host（生产者 `single-instance.ts`
+  与两处内联赝品）、插件包（消费者）三个包；且 `@topos/core/protocol` 是错的落点——
+  单实例锁是宿主进程模型的概念。今天挡赝品的只有 `assertHolding` 那道运行期闸，仓里
+  三处结构赝品全走 `as unknown as`，加品牌照旧放行。
+- **`UnattendedPreapproval` 的「唯一生产者」是纪律不是类型**，现场在
+  `topos-host/test/automation/preapproval-wire.test.ts:281`。加 brand 的代价已探明：
+  生产侧只有 `host/src/automation/dispatch.ts` 的 `preapprovalOf` 一个构造点且走解析层，
+  只会打到那一处字面量——值得单独一轮。
+- **`deriveMissedRuns` 现在两档共用 `undefined`**（停用 / 答不出来）。今天两者下一步
+  完全相同，分开是过度设计；界面要把它们说成不同的话，得在返回类型上分档。
+- **`node/health.ts` 里还有三处对命令行用户不成立的文案**：`REOPEN`（"请重新打开应用"）
+  与 `DETAILS` 的 `beat-stale` / `schedule-stale`。这一轮只改了 `ON_DEMAND_CONSEQUENCE`；
+  修其余三处要先回答"命令行那一侧该指向哪条命令"，那是一次单独裁决。
+- **同构 vitest 别名映射三份**（app / cli / host）。任一份把 `/node` 排到裸包名后面，
+  只打死那一个包、症状是一堆 undefined，另两份照样绿。收成一份要跨三个包动配置。
+- **`app/src/automation-commands.ts` 的 `asCadence` 仍在猜**（`weekday` 认不出退 0、
+  `dayOfMonth` 退 1、`at.hour/minute` 退 0）。这一轮修的是它下游的显示层，源头这一格
+  还在制造那个越界值。
+- **`automation-draft.ts` 里 `[0,23]` / `[0,59]` / `[1,31]` 三组仍与插件包各写一份。**
+  判据是「世界本身的数不算漂移风险」——钟面不会改成 25 小时，而 `100_000` 是有人挑的，
+  那才是抄。如实记。
+- **探针提前之后，启动瞬间那一格会短暂报 `stopped`**：从装上探针到 `startHeartbeat`
+  之间的几毫秒里读到的是上一次的心跳或没有心跳。那句话在那一刻是真的；要彻底消掉得把
+  `captureAutomationDowntime` 与 `startHeartbeat` 也提到 `startListening` 之前。窗口已被
+  "就绪通知排到最后"堵掉大半，只剩"壳靠轮询 `daemon.json` 抢在就绪通知之前连上"这一条路。
+- **装配失败时不再有排障日志**：就绪通知挪到最后之后，`wireDaemon` 中段抛出去的那一路
+  可能一行 stderr 都没写过，`logs/daemon.log` 压根不会被创建。要补应当是在阶梯各步之间
+  留结构化的进度痕，而不是把那句会撒谎的"可以来连了"放回去。
+- **`AUTOMATION_RPC_CODE_OF` 转出去只为用例**：它不是 `src/index.ts` 的公开面，但确实是
+  个为测试而开的口子。
+- **`core/src/security/types.ts` 上那句「只能由 `parseUnattendedPreapproval` 造出来」
+  仍读起来像类型保证**——这一轮只在函数那侧加了限定，源头那句没动。
+
+### 交接单里三处描述与实测不符（一并更正）
+
+- **§4.3 I19 说"零覆盖"只对插件包成立**：`topos-host/test/automation/rpc.test.ts:608-620`
+  一直有一条同形的，也杀得死那个变异。函数住在插件包，用例该补，但不是全仓零覆盖。
+- **§4.4 I4a 的数字是错的**：`host/src/health/index.ts` 的零消费者转发导出是 **12 个**
+  不是 6 个；I4b 里"诊断包是消费者"也是错的（`diagnostics/bundle.ts` 走的是同目录的
+  `../health/index.js`）。
+- **§4.3 I17 给的变异是空操作**：把 `trigger` 加进 `previousFieldsOf` 之所以全绿，不是
+  用例弱，是 `trigger` 由 `taskFromToolInput` 另行赋值、那张表多一格没有读者。真变异是
+  "不给 trigger 时把已落盘那份再送一遍 `triggerDocOf`"。
+- **§4.2 第 3 条说"全仓零编译错误"在插件包里不准**：往 `ScheduleTrigger` 加第四变体会
+  红 8 条（来自 `receipt.ts` / `schedule.ts` / `tools/index.ts` 的收窄）——但那 8 条说的是
+  "你忘了处理这一档的日期算术"，**闭集本身确实全程沉默**，要害不变。
+
+### 此前记下的
+
 - **只读会话里，模型照样建得出一条 `workspace-write` 的无人值守任务。** 四件工具不过
   `guardWriteMode`——它们写的是 `<home>/users/<uid>/automation/`，不在工作区里，
   `ToolContext.policy` 管不着。上限仍由解析层守（`danger-full-access` 进不来）、

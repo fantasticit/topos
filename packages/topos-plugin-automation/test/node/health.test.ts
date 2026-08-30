@@ -6,7 +6,12 @@
  * 七条用户可见文案）。断言一律落在**信息量与区分度**上，不落在文案字面
  * （`topos/no-presentation-assertion`）。
  */
-import { evaluateHealth, HEALTH_REASONS, type HeartbeatRecord } from '@topos/core/health';
+import {
+  evaluateHealth,
+  HEALTH_REASONS,
+  type HeartbeatRecord,
+  type SupervisionKind,
+} from '@topos/core/health';
 import { describe, expect, it } from 'vitest';
 
 import { automationHealthDetail, automationSchedulerStatusOf } from '@/node/health.js';
@@ -36,6 +41,12 @@ const judge = (
 const present = (overrides: Partial<HeartbeatRecord> = {}) =>
   ({ kind: 'present', record: record(overrides) }) as const;
 
+/**
+ * 「只在一种宿主上存在的东西」。**名单刻意短**：它收的是那种把一句话焊死在某一种宿主上
+ * 的词，不是一般的措辞偏好。多收一个就会把一次正常的改稿变成一片红。
+ */
+const HOST_BOUND_WORDS = ['应用', '窗口', '终端', '命令行', '桌面'] as const;
+
 /** 六档判据各来一条。**走真判定**：手搓 verdict 会把"哪一档真的出得来"一起假掉。 */
 const allVerdicts = () => [
   judge({ kind: 'absent' }, 0),
@@ -45,6 +56,26 @@ const allVerdicts = () => [
   judge(present({ beatEpochMs: 10 ** 9, lastScheduledEpochMs: 0 }), 10 ** 9),
   judge(present({ beatEpochMs: 1_000, lastScheduledEpochMs: 1_000 }), 1_000),
 ];
+
+const AT = 1_000;
+
+/*
+ * ## 上面那张表**每一档都走缺省的 `supervision: 'platform'`**
+ *
+ * 于是「按需拉起」这一位在它里面一次都没被摆过——而本文件里两句话是由这一位分岔的
+ * （健康那一档多出来的后果、退出那一档的下一步）。下面两个造子就是为这一位准备的：
+ * 它们同样走真判定，只把心跳记录里的 `supervision` 换掉，由 `evaluateHealth` 自己
+ * 把它带出来。
+ *
+ * **不许手搓 `{ reason, supervision }` 喂给 `automationHealthDetail`**（本文件头注点名
+ * 的那件事）：手搓的那一对在类型上永远成立，于是"`exited` + `on-demand` 这一格真的
+ * 出得来吗"这个问题被一起假掉。真判定给的是另一个答案——它必须真有一条路径走到那里。
+ */
+const judgeExited = (supervision: SupervisionKind) =>
+  judge(present({ supervision }), AT, /* alive */ false);
+
+const judgeHealthy = (supervision: SupervisionKind) =>
+  judge(present({ supervision, beatEpochMs: AT, lastScheduledEpochMs: AT }), AT);
 
 describe('说给用户的那一句', () => {
   it('每一档都有话说，且各档说的不是同一句', () => {
@@ -57,22 +88,62 @@ describe('说给用户的那一句', () => {
   });
 
   it('由壳按需拉起时，「健康」这一句里必须多出一段后果，不能与有平台托管时一字不差', () => {
-    const at = 1_000;
-    const managed = automationHealthDetail({ reason: 'healthy', supervision: 'platform' });
-    const onDemand = automationHealthDetail({ reason: 'healthy', supervision: 'on-demand' });
+    const managed = judgeHealthy('platform');
+    const onDemand = judgeHealthy('on-demand');
 
-    expect(judge(present({ beatEpochMs: at, lastScheduledEpochMs: at }), at).reason).toBe(
-      'healthy',
+    // 两条真的都落在 `healthy` 上，这一格才谈得上"是按需拉起那一位造成的差别"。
+    expect([managed.reason, onDemand.reason]).toStrictEqual(['healthy', 'healthy']);
+    expect([managed.supervision, onDemand.supervision]).toStrictEqual(['platform', 'on-demand']);
+    expect(automationHealthDetail(onDemand)).not.toBe(automationHealthDetail(managed));
+    expect(automationHealthDetail(onDemand).length).toBeGreaterThan(
+      automationHealthDetail(managed).length,
     );
-    expect(onDemand).not.toBe(managed);
-    expect(onDemand.length).toBeGreaterThan(managed.length);
   });
 
-  it('退出之后没被拉起来：平台托管与按需拉起是两种不同的下一步', () => {
-    const managed = automationHealthDetail({ reason: 'exited', supervision: 'platform' });
-    const onDemand = automationHealthDetail({ reason: 'exited', supervision: 'on-demand' });
+  /**
+   * **这一份翻译两个组合根都在引，所以它一个字都不许指定宿主。**
+   *
+   * `supervision` 来自 `supervisionFromArgv`，而它只认 `--supervised`——今天**没有任何一处
+   * 传这一位**（三平台的自启注册都还没实现，`daemon-autostart.ts` 的 `supported` 恒 `false`），
+   * 于是 `topos daemon start` 拉起来的那条**也是 `on-demand`**。命令行那一侧
+   * （`automation-scheduler.ts`）引的正是这份翻译，所以这一段会原样念给一个从来没打开过
+   * 桌面应用的用户听。这句话从前写着"随应用一同启动"，对那个人是假的。
+   *
+   * 判据落在**结构**上，不落在文案字面：按需那一档 = 健康基句 + 一段增量，而那段增量里
+   * 不许出现任何指名某一种宿主的词。名单只收"只在一种宿主上存在的东西"，因此它不会随
+   * 一次正常的措辞改进误红——换掉整句话都行，只要不重新把这一档焊死在某一种宿主上。
+   */
+  it('按需拉起那一段后果里不许指名宿主：命令行用户与桌面用户读的是同一句', () => {
+    const managed = automationHealthDetail(judgeHealthy('platform'));
+    const onDemand = automationHealthDetail(judgeHealthy('on-demand'));
 
-    expect(managed).not.toBe(onDemand);
+    // 增量取得出来，下面那条断言才落在"多出来的那一段"上而不是整句。
+    expect(onDemand.startsWith(managed)).toBe(true);
+    const consequence = onDemand.slice(managed.length);
+
+    expect(consequence.length).toBeGreaterThan(0);
+    expect(HOST_BOUND_WORDS.filter((word) => consequence.includes(word))).toStrictEqual([]);
+  });
+
+  /**
+   * **两条 verdict 都是判出来的，不是搭出来的。**
+   *
+   * 搬家时这一条曾改成手搓 `{ reason: 'exited', supervision: 'on-demand' }` 直接喂进翻译
+   * 层——那正是本文件头注点名禁止的那件事。手搓的那一对在类型上恒成立，于是这条用例
+   * 变成了"翻译层对这一对入参返回两句不同的话"，而**「`exited` + `on-demand` 这一格真
+   * 的走得到吗」被一起假掉**：`allVerdicts()` 里那条 `exited` 走的是缺省的
+   * `supervision: 'platform'`，全文件没有第二处摆过这一位。
+   *
+   * 真判定回答的是另一个问题：盘上一份写着"我还在运行"、`supervision: 'on-demand'` 的
+   * 心跳，加上一次"这个 pid 不在了"的探测，`evaluateHealth` 真的会把这一对交出来。
+   */
+  it('退出之后没被拉起来：平台托管与按需拉起是两种不同的下一步', () => {
+    const managed = judgeExited('platform');
+    const onDemand = judgeExited('on-demand');
+
+    expect([managed.reason, onDemand.reason]).toStrictEqual(['exited', 'exited']);
+    expect([managed.supervision, onDemand.supervision]).toStrictEqual(['platform', 'on-demand']);
+    expect(automationHealthDetail(managed)).not.toBe(automationHealthDetail(onDemand));
   });
 
   /**

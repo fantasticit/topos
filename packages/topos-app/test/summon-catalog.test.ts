@@ -11,7 +11,7 @@
  *  3. **成员名单里主理人要标出来**，且那份标记只有一个真相源（三处点名的 `lead`），
  *     不是清单里再答一遍。
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -361,19 +361,63 @@ describe('agent 名 → 头像', () => {
  * 下抄一份仍然处处可换，编译器永远不会提醒。而它一旦漂开，「宿主认得动的 kind」与
  * 「界面召唤得动的 kind」就成了两个答案，中间没有任何一处会报错。
  *
- * 因此判据落在**源码**这一层，那是这条性质唯一有区分力的层：本文件里不许有第二份
- * 声明，且那两个名字必须来自 `@topos/core/protocol`（裸包名带着 `node:*`，界面拒收）。
+ * 因此判据落在**源码**这一层，那是这条性质唯一有区分力的层。
+ *
+ * ## 为什么扫整棵 `src/`，而不是只读中转站那一个文件
+ *
+ * 这一条从前只读 `src/summon-catalog.ts`。那守的是"中转站自己没退化成副本"，而裁决
+ * 说的是**全仓零副本**——第四份副本落在同包**别的**文件里时（这个包 224 个源文件，
+ * 有七处在引这两个名字），这一条一个字都不响，而后果与退化完全一样。扫整棵树的形态
+ * 本仓已有成熟样板（`topos-cli` 的 `test/package/layer-boundaries.test.ts`，以及那几份
+ * 领域无关跳闸用例）。
+ *
+ * **判据要求名字后面直接跟着 `=` / `{` / `<`**，也就是真的在**声明**它：光认
+ * `type SummonRef` 会把 `import type { … }` 与 `export type { … }` 里的内联写法一并
+ * 判成副本，于是这一条会在中转站自己身上恒红——那种用例只会被人删掉。
+ *
+ * 「来源必须是 `@topos/core/protocol`」那一半仍然钉在中转站上（裸包名带着 `node:*`，
+ * 界面拒收）：那是**这一个文件**的性质，不是整棵树的。
  */
 describe('召唤引用的声明只有一份', () => {
-  it('界面不自己声明 SummonRef / SummonKind，从协议层转出', async () => {
-    const source = await readFile(
-      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/summon-catalog.ts'),
-      'utf8',
-    );
+  it('整棵 src/ 里没有第二份 SummonRef / SummonKind 声明', async () => {
+    expect(await filesDeclaringSummon()).toEqual([]);
+  });
 
-    expect(/\b(?:interface|type)\s+Summon(?:Ref|Kind)\b/.test(source)).toBe(false);
+  it('中转站那两个名字来自协议层，不是裸包名', async () => {
+    const source = await readFile(path.join(SRC_ROOT, 'summon-catalog.ts'), 'utf8');
+
     expect(
       /import type \{[^}]*\bSummonRef\b[^}]*\} from '@topos\/core\/protocol'/.test(source),
     ).toBe(true);
   });
 });
+
+/** 真正在声明这两个名字的那种写法；再导出与内联类型导入不算。 */
+const SUMMON_DECLARATION = /\b(?:interface|type)\s+Summon(?:Ref|Kind)\b\s*[=<{]/;
+
+const SRC_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
+
+async function typeScriptFilesUnder(dir: string): Promise<readonly string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map(async (entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        return typeScriptFilesUnder(full);
+      }
+      return /\.tsx?$/.test(entry.name) ? [full] : [];
+    }),
+  );
+  return nested.flat();
+}
+
+/** 交回**文件名**而不是一个布尔：红的时候要一眼看得出第四份副本落在哪儿。 */
+async function filesDeclaringSummon(): Promise<readonly string[]> {
+  const files = await typeScriptFilesUnder(SRC_ROOT);
+  const hits = await Promise.all(
+    files.map(async (file) =>
+      SUMMON_DECLARATION.test(await readFile(file, 'utf8')) ? [path.relative(SRC_ROOT, file)] : [],
+    ),
+  );
+  return hits.flat();
+}

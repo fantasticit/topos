@@ -38,6 +38,7 @@ import {
   AUTOMATION_PROMPT_ORDER,
   automationPromptDir,
 } from '@/node/prompts';
+import { AUTOMATION_LIST_PAGE_SIZE } from '@/node/tools/schema';
 
 /** 本节的 id。核心节与它撞不上，仓内插件的节一律不带前缀（见 `assertSectionIdAllowed`）。 */
 const SECTION_ID = 'automation';
@@ -262,5 +263,22 @@ describe('那一节的正文：四件，一件不少', () => {
     const text = await sectionText();
 
     expect(text).toMatch(/enabled[\s\S]{0,80}停用/);
+  });
+
+  /**
+   * **一次最多列多少条，md 这一侧是手抄的数。**
+   *
+   * 与 `when` / `AUTOMATION_PROMPT_FLAG` 那条同一个形态：md 是纯文本，引不了常量，
+   * 两侧分叉时**两边都不报错**。而分叉的现象很具体——把 `AUTOMATION_LIST_PAGE_SIZE`
+   * 调小而提示词还写着旧数字，模型按旧数字判断"一页装得下"，于是它不去取第二页，
+   * 然后拿一份截断过的清单去回答"用户有哪些定时任务"。
+   *
+   * 顺带钉住"知道自己没列完"那半句：只说页大小不够，模型得知道剩下的怎么取。
+   */
+  it('那一页最多列多少条，与 AUTOMATION_LIST_PAGE_SIZE 是同一个数', async () => {
+    const text = await sectionText();
+
+    expect(text).toContain(String(AUTOMATION_LIST_PAGE_SIZE));
+    expect(text).toMatch(/offset/);
   });
 });

@@ -70,6 +70,26 @@ export function invalidTask(id: string): Fail {
     );
 }
 
+/**
+ * 用户标识过不了关那一档。
+ *
+ * **不复用 {@link invalidTask}**：那条外壳说的是「定时任务「X」保存失败……请在
+ * 「定时任务」中修改该任务后重新保存」，而这里的 X 是**用户名**，不是任务标识——
+ * 主语与下一步双双错位：用户没建过一条叫这个名字的任务，也不该去任务编辑页改自己的
+ * 用户名。一个中文用户名的机器上，屏幕上那句话会指着一条根本不存在的任务。
+ *
+ * 下一步只说得出这么多：这个标识取自当前登录身份、它要当目录名用。**不编一条
+ * "在设置里改用户标识"的路**——本仓今天没有那个入口。
+ */
+export function invalidUserId(id: string): Fail {
+  return (reason) =>
+    new AutomationError(
+      'AUTOMATION_TASK_INVALID',
+      `定时任务无法为用户「${id}」准备存放位置：${reason}。` +
+        '该标识取自当前登录用户，定时任务用它作为数据目录名，因此必须符合上述限制。',
+    );
+}
+
 export function corruptRun(taskId: string, seq: number): Fail {
   return (reason) =>
     new AutomationError(
@@ -459,14 +479,24 @@ export function taskIdOf(key: DocKey): string {
  * 服务时就造这份 store，等于这类用户一个后台服务都起不来）。而错误说的是「定时任务
  * 「小明」保存失败：任务标识 "小明" 不可用」——**指向一个用户根本没建过的任务**。
  *
- * **放开的只有字符集，不是安全性。** 下面每一条都能把写入引到用户名那一段之外，
- * 或者引到一个不存在的地方，仍然当场拒绝：
+ * **放开的是字符集，不是安全性，也不是长度。** 这句话从前只说了字符集，而
+ * {@link assertId} 那把旧尺子上还有一格 `{0,63}`——照着"只放开字符集"去读，会以为
+ * 长度那一格还在，实际是**一个字符都不限**。下面每一条都能把写入引到用户名那一段
+ * 之外、或者引到一个落不了盘的地方，仍然当场拒绝：
  *
  *  - 空串与纯空白——`docs` 的键会塌掉一段；
  *  - 前后带空白——同一个人会得到两个不同的目录，而肉眼分不出；
  *  - `.` 与 `..`——路径穿越；
  *  - `/` 与 `\`——凭空多出一层，且两个平台上的含义还不一样；
- *  - 控制字符（含换行、制表）——写得进文件名，却没有任何一处显示得出来。
+ *  - 控制字符（含换行、制表）——写得进文件名，却没有任何一处显示得出来；
+ *  - 超过 {@link MAX_USER_ID_BYTES} 字节——见那个常量上写的为什么。
+ *
+ * **拒绝语里必须逐条说得出是哪一条**（`rules/user-facing-copy.md` 第三条禁令）。
+ * 它从前漏掉了 `.` 与 `..`：一个叫 `..` 的用户读完那句话，四条限制他一条都没违反，
+ * 而系统仍然拒绝他——那种错误比不给理由更坏，因为它看起来给了理由。
+ *
+ * 「接下来做什么」那一段由 `Fail` 的外壳给（见下面那条行内注释），本函数只负责
+ * 把判据说全。
  */
 /*
  * 路径分隔符与空格走正则；**控制字符另判**。
@@ -476,6 +506,22 @@ export function taskIdOf(key: DocKey): string {
  * 正则，而不是关掉一条挡笔误的规则。
  */
 const UNSAFE_USER_ID = /[/\\ ]/;
+
+/**
+ * 用户名那一段的**字节上限**。
+ *
+ * 255 是常见文件系统对**单个路径段**的上限（ext4 与 APFS 是 255 字节，NTFS 是 255 个
+ * UTF-16 码元）。这一格从头到尾只当一段目录名用，因此量的就是它自己那一段，不是整条
+ * 路径——`{@link assertId}` 那把尺子上的 `{0,63}` 是另一回事（那是流 id 与文件名的交集）。
+ *
+ * **按 UTF-8 字节数，不按字符数**：这把尺子放开非 ASCII 正是它存在的理由，而 86 个汉字
+ * 在 UTF-8 下就是 258 字节——按字符数它过得去，落到盘上 `mkdir` 抛 `ENAMETOOLONG`。
+ * 而那一抛发生在**装配期**（见上），代价是这类用户一个后台服务都起不来，且错误里
+ * 一个字都不会提到"名字太长"。
+ */
+export const MAX_USER_ID_BYTES = 255;
+
+const byteLengthOf = (value: string): number => new TextEncoder().encode(value).length;
 
 const hasControlChar = (value: string): boolean =>
   [...value].some((ch) => {
@@ -518,11 +564,19 @@ export function assertUserId(id: unknown, fail: Fail): string {
     id === '.' ||
     id === '..' ||
     UNSAFE_USER_ID.test(id) ||
-    hasControlChar(id)
+    hasControlChar(id) ||
+    byteLengthOf(id) > MAX_USER_ID_BYTES
   ) {
     throw fail(
       `用户名 ${JSON.stringify(id)} 不可用——它要当作一段目录名，` +
-        '因此不能为空、不能带首尾空白，也不能包含 / \\ 或控制字符',
+        '因此不能为空、不能带首尾空白，不能是 . 或 ..，不能包含 / \\ 或控制字符，' +
+        /*
+         * **这一句不自带句号，也不自带"接下来做什么"**：`Fail` 的几种外壳各自在
+         * `reason` 后面接一个句号与一条下一步，这里再补一份的结果是屏幕上一个 `。。`
+         * 和两条互相打架的指示。用户名这一档该配的外壳是 {@link invalidUserId}
+         * ——`invalidTask` 说的是去改那条任务，而这里根本没有那条任务。
+         */
+        `长度也不能超过 ${MAX_USER_ID_BYTES} 字节（一个汉字按 3 字节计）`,
     );
   }
   return id;

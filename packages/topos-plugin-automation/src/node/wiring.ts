@@ -124,16 +124,49 @@ export const SCHEDULER_SILENT: AutomationSchedulerStatus = {
     '请退出并重新打开应用后重试；若状态仍无法获取，请在「设置 → 诊断」中查看运行环境检查结果。',
 };
 
-/** 把探针（或它的缺席）翻成一档状态。**任何岔子都不会翻成 `running`。** */
+/**
+ * 探针炸了时那条**原始错误**的出口。
+ *
+ * ## 为什么非要有这一格
+ *
+ * `SCHEDULER_SILENT` 的第三段把用户送去「设置 → 诊断」。在这一格存在之前，探针抛出来
+ * 的那条错被这里的 `catch` 整个丢掉，**一个字都不落盘**——于是那句指引指向一个什么都
+ * 不会显示的页面：用户照做了，看到的是"未发现问题"，而定时任务确实没在跑。**指错地方
+ * 比不指更糟**，它把用户唯一的下一步也消耗掉了。
+ *
+ * ## 形状照 `loop.ts` 的 `ScheduleLoopOptions.onError`
+ *
+ * **不抛给调用方**（那边的完整理由在 `loop.ts` 上）：这个函数的调用点是
+ * `automation_list` 这类工具与 `automation.list` 这条 RPC，把探针的毛病翻成一次工具
+ * 失败，等于让"后台服务答不上来"变成"这块能力用不了"——而 `SCHEDULER_SILENT` 那一档
+ * 的全部意义正是**照常答，但如实说不确定**。
+ *
+ * ## 不接是什么后果
+ *
+ * 与 `preview.seam` 那条样板同形：**没有提供方是正常形态**——一个手里没有日志的调用方
+ * （用例、一次性脚本）接不上也不该被迫接。但**这里的"不接"是有代价的**，与预览那一格
+ * 不同：那边不接只是少一张缩略图，这边不接就是那条错重新消失。**两个组合根都该接上**
+ * （桌面宿主接 `daemon.log`，命令行接它的诊断输出）。
+ */
+export type AutomationProbeErrorSink = (error: unknown) => void;
+
+/**
+ * 把探针（或它的缺席）翻成一档状态。**任何岔子都不会翻成 `running`。**
+ *
+ * `onError` 见 {@link AutomationProbeErrorSink}：探针抛出来的那条原始错误从这里出去，
+ * **返回值一个字都不变**（宿主的 `health/probe.ts` 钉的是与这里同一个常量对象）。
+ */
 export async function resolveSchedulerStatus(
   probe: AutomationSchedulerProbe | undefined,
+  onError?: AutomationProbeErrorSink | undefined,
 ): Promise<AutomationSchedulerStatus> {
   if (probe === undefined) {
     return SCHEDULER_ABSENT;
   }
   try {
     return await probe();
-  } catch {
+  } catch (error: unknown) {
+    onError?.(error);
     return SCHEDULER_SILENT;
   }
 }
@@ -235,12 +268,55 @@ export function automationTimeZone(): string {
  * `ProcessContext` 自己**没有** `userId`，所以键必须是两者的组合：外层
  * `WeakMap` 挂在数据根上（进程上下文被回收时整张表跟着走），内层 `Map` 按用户分。
  * 反过来（`Map` 在外）会让一个 `ProcessContext` 在 dispose 之后仍被强引用住。
+ *
+ * ## 这张表为什么不寄存在模块上
+ *
+ * **模块级的一份 `WeakMap` 保证不了"一张表"，它保证的是"每份模块副本一张表"。**
+ * 本包在仓里就有两份字节（工作区里的 `src`/`dist`，与
+ * `topos-desktop/src-tauri/sidecar/node_modules/@topos/plugin-automation/dist/` 那份
+ * 内嵌副本），任何一次让两份同时被加载进同一个进程的解析——嵌套 `node_modules`、
+ * 一个打包过一个没打包——都会得到两张表。而那时的现象是**没有现象**：调度主循环拿
+ * 甲表那个 store，模型手里的工具拿乙表那个，两条串行队列各排各的，
+ * 同一个触发窗口被认领两次、任务执行两遍，沿途一处都不报错。这与
+ * `loop.ts` 文件头第七条描述的那个坏形态是同一个，只是入口换成了模块解析。
+ *
+ * 于是表寄存在**进程唯一的那个位置**（`globalThis` 上一个 `Symbol.for` 的槽）而不是
+ * 模块闭包里。键上带着版本号：**契约变了就不共享**——两个版本的 store 互相顶替比各排
+ * 一条队更糟，那时退回"每份副本一张表"反而是对的。
+ *
+ * （交接单上另外两条备选各要改一个不在本包的地方：挂到 `ProcessContext` 上要动 core
+ * 的 `composition/process.ts`，给 store 加品牌要动 `tools/index.ts` 的入参类型。
+ * 这一条两处都不用碰。）
  */
-const STORES = new WeakMap<ProcessContext, Map<string, AutomationStore>>();
+type AutomationStoreTable = WeakMap<ProcessContext, Map<string, AutomationStore>>;
+
+const STORES_KEY: unique symbol = Symbol.for('topos.plugin-automation.stores.v1');
+
+interface AutomationStoreRegistry {
+  [STORES_KEY]?: AutomationStoreTable;
+}
+
+/**
+ * 这个**进程**里的那一张表，没有就现建一张。
+ *
+ * 双重断言是因为 `globalThis` 的类型上没有、也不该有这个槽：它是本包私有的一格，
+ * 键是一个别处拼不出来的 `Symbol.for` 名字。
+ */
+function storeTable(): AutomationStoreTable {
+  const registry = globalThis as unknown as AutomationStoreRegistry;
+  const existing = registry[STORES_KEY];
+  if (existing !== undefined) {
+    return existing;
+  }
+  const created: AutomationStoreTable = new WeakMap();
+  registry[STORES_KEY] = created;
+  return created;
+}
 
 export function automationStoreFor(process: ProcessContext, userId: string): AutomationStore {
-  const perUser = STORES.get(process) ?? new Map<string, AutomationStore>();
-  STORES.set(process, perUser);
+  const stores = storeTable();
+  const perUser = stores.get(process) ?? new Map<string, AutomationStore>();
+  stores.set(process, perUser);
   const cached = perUser.get(userId);
   if (cached !== undefined) {
     return cached;

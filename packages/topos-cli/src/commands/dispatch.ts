@@ -8,7 +8,7 @@
 import { EXIT_CODES } from '../exit-codes.js';
 import { CLI_VERSION } from '../version.js';
 
-import type { ParsedCommand } from './args.js';
+import { AUTOMATION_CREATE_HINT_LINES, type ParsedCommand } from './args.js';
 import { artifactCommand, libraryCommand } from './artifact.js';
 import { automationCommand } from './automation.js';
 import { expertCommand, workflowCommand } from './asset.js';
@@ -30,6 +30,23 @@ import type { EnvTable } from './config.js';
 import type { EndpointProbe } from './doctor.js';
 import type { MountTui } from './tui.js';
 import { mcpCommand } from './mcp.js';
+
+/**
+ * 帮助文本里说明那一列的起点。**只在下面那一处用**——其余行的缩进是手排的，
+ * 这里不打算把整份 `USAGE` 改成生成的。
+ */
+const USAGE_DETAIL_INDENT = ' '.repeat(32);
+
+/**
+ * 新建那条路的说明，**摆进帮助文本的那一列**。
+ *
+ * 措辞一个字都不在这里写：唯一那一份在 `args.ts`（`AUTOMATION_CREATE_HINT_LINES`），
+ * 参数错那一路（`parseAutomation` 对 `automation add`）读的是同一张表。这里从前手抄了
+ * 一份措辞不同的，于是同一件事在 `--help` 与真敲了 `add` 之后是两种说法。
+ */
+const AUTOMATION_CREATE_HINT_BLOCK = AUTOMATION_CREATE_HINT_LINES.map(
+  (line) => `${USAGE_DETAIL_INDENT}${line}`,
+).join('\n');
 
 export const USAGE = `topos ${CLI_VERSION}
 
@@ -82,8 +99,7 @@ export const USAGE = `topos ${CLI_VERSION}
                                 启用 / 停用一条。停用的任务一次都不会执行
                                 **没有 automation add**：新建一条要填执行时间、时区、
                                 执行权限、工作区与指令，那是一张表单而不是几个参数。
-                                请在会话中直接向模型提出，例如：
-                                topos run "每天九点把昨天的进展汇总发给我"
+${AUTOMATION_CREATE_HINT_BLOCK}
   topos ws list|use <id>|new <id>
   topos artifact list           列出本工作区的产物（交付物，不是工作区里的所有文件）
     --run <id>                  只看某次运行产出的

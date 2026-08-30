@@ -29,7 +29,7 @@ import type { Tool, ToolErrorCode, ToolExtension, ToolResult } from '@topos/core
 import { readSystemConfig } from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
 
-import { AutomationError, isAutomationError } from '../../errors.js';
+import { AutomationError, isAutomationError, type AutomationErrorCode } from '../../errors.js';
 import { evaluateSchedule } from '../../schedule.js';
 import { assertId, type Fail } from '../../task-doc.js';
 import type { AutomationTask } from '../../types.js';
@@ -42,6 +42,7 @@ import { schedulerLinesOf, taskLinesOf, taskReceiptOf } from './receipt.js';
 import {
   AUTOMATION_CREATE_SCHEMA,
   AUTOMATION_DELETE_SCHEMA,
+  AUTOMATION_LIST_PAGE_SIZE,
   AUTOMATION_LIST_SCHEMA,
   AUTOMATION_UPDATE_SCHEMA,
 } from './schema.js';
@@ -75,8 +76,15 @@ export interface AutomationToolsOptions {
   readonly defaultTimeZone?: string | undefined;
 }
 
-/** 本包那三档错 → 一次工具失败。**闭集在这里兑现，判不准就不写码。** */
-const AUTOMATION_ERROR_TO_TOOL: Readonly<Record<string, ToolErrorCode>> = {
+/**
+ * 本包那三档错 → 一次工具失败。**闭集在这里兑现，判不准就不写码。**
+ *
+ * 键是 `AutomationErrorCode` 而不是 `string`，且下面**没有 `?? fallback` 兜底**——
+ * 两样是同一条裁决的两半。开放键 + 兜底的形态下，往 `AUTOMATION_ERROR_CODES` 加第四档
+ * 不会让任何一处红：新码安静退回调用点的缺省，于是一条"盘上那份文档坏了"会以
+ * 「请修正参数后重试」的面目到达模型，而它手里的参数一个字都没错。
+ */
+const AUTOMATION_ERROR_TO_TOOL: Readonly<Record<AutomationErrorCode, ToolErrorCode>> = {
   AUTOMATION_TASK_CORRUPT: 'read-failed',
   AUTOMATION_TASK_INVALID: 'invalid-input',
   AUTOMATION_RUN_CORRUPT: 'read-failed',
@@ -86,15 +94,51 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 /**
+ * 落盘那一下失败时套上的壳。**只在本文件内部流转。**
+ *
+ * 写不动盘与「参数不对」是两回事，而 `failureOf` 的 `fallback` 只有一个值：建与改这两条
+ * 路上它是 `invalid-input`，于是一次磁盘满、一次权限不足、一次只读文件系统，模型统统读到
+ * 「请修正参数后重试」——它会去改自己本来就没写错的那一格，改完再写一遍，再失败一遍。
+ * 套上这层壳，那一档才翻得成 `write-failed`：那条错说的是"这台机器现在写不进去"，
+ * 而模型对此唯一正确的下一步是把它转告用户。
+ */
+class TaskWriteFailure extends Error {
+  constructor(cause: unknown) {
+    super(
+      `定时任务没有写入成功：${messageOf(cause)}。` +
+        '这不是参数的问题，重试同样的参数不会有帮助——请把这一条告诉用户，' +
+        '让他检查磁盘空间与该目录的写入权限。',
+      { cause },
+    );
+    this.name = 'TaskWriteFailure';
+  }
+}
+
+/**
+ * 落盘。**`AutomationError` 原样上抛**——它自己说得出是哪一格不合法，套壳会把那句话
+ * 换成一句关于磁盘的错误断言；其余一律归到写盘失败那一档。
+ */
+async function writeTaskOf(store: AutomationStore, task: AutomationTask): Promise<AutomationTask> {
+  try {
+    return await store.writeTask(task);
+  } catch (error) {
+    throw isAutomationError(error) ? error : new TaskWriteFailure(error);
+  }
+}
+
+/**
  * 任何一次失败翻成一条工具结果。**不抛**：抛出去只会被循环裹成一句泛化的「工具失败」，
  * 把模型唯一能据以纠错的信息扔掉。
  *
- * 非 `AutomationError` 的那一档走 `fallback`：调用点知道自己刚才在干什么
- * （读盘 / 写盘 / 拿一份参数去算窗口），而这里不知道。
+ * 剩下那一档才走 `fallback`：调用点知道自己刚才在干什么（读盘 / 拿一份参数去算窗口），
+ * 而这里不知道。
  */
 function failureOf(error: unknown, fallback: ToolErrorCode): ToolResult {
   if (isAutomationError(error)) {
-    return toolFailure(AUTOMATION_ERROR_TO_TOOL[error.code] ?? fallback, error.message);
+    return toolFailure(AUTOMATION_ERROR_TO_TOOL[error.code], error.message);
+  }
+  if (error instanceof TaskWriteFailure) {
+    return toolFailure('write-failed', error.message);
   }
   return toolFailure(fallback, `定时任务操作失败：${messageOf(error)}`);
 }
@@ -236,6 +280,60 @@ function failureLinesOf(failures: readonly AutomationTaskFailure[]): readonly st
   ];
 }
 
+/**
+ * `offset` 那一格。**给了但不是从 0 起算的整数就当场拒**：静默归零会让模型以为自己
+ * 翻到了第 N 页，而它读到的其实是第一页——两页内容不同，它却认定后面的都看过了。
+ */
+function listOffsetOf(input: unknown): number {
+  const raw =
+    typeof input === 'object' && input !== null && !Array.isArray(input)
+      ? (input as Record<string, unknown>).offset
+      : undefined;
+  if (raw === undefined || raw === null) {
+    return 0;
+  }
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 0) {
+    throw new AutomationError(
+      'AUTOMATION_TASK_INVALID',
+      `automation_list 的 offset 必须是从 0 起算的整数，收到的是 ${JSON.stringify(raw)}。` +
+        '不给这一格就是从第一条开始列。',
+    );
+  }
+  return raw;
+}
+
+/**
+ * 清单的第一行。**截断这件事必须说出口。**
+ *
+ * 一条任务占四行，回执是原样进模型上下文的，而一台跑了两年的机器上任务条数没有任何
+ * 结构性上界——不截断，这一条回执就能把整轮对话的预算吃光，且把回执末尾那两样
+ * （读不回来的几份、后台服务此刻的状态）挤到模型读不到的地方。
+ *
+ * 但截断而不说，比不截断更坏：模型会把这一页当成全部，于是"没有那条任务"这个结论
+ * 从一次分页里长出来，而它下一步会去建一条同名的。所以这一行必须同时给出三样：
+ * **一共多少条、这里列的是哪几条、剩下的怎么看**。
+ */
+function listHeadlineOf(total: number, offset: number, shown: number): string {
+  if (total === 0) {
+    return '当前没有任何定时任务。';
+  }
+  if (offset >= total) {
+    return (
+      `共 ${total} 条定时任务，而 offset 是 ${offset}，已经越过了最后一条，因此这里一条都没有列。` +
+      `请把 offset 设为 0 到 ${total - 1} 之间的值再调一次。`
+    );
+  }
+  if (offset === 0 && shown === total) {
+    return `共 ${total} 条定时任务：`;
+  }
+  const rest = total - offset - shown;
+  const range = `这里列的是第 ${offset + 1} 到 ${offset + shown} 条`;
+  return rest > 0
+    ? `共 ${total} 条定时任务，${range}，还有 ${rest} 条没有列出来。` +
+        `要看剩下的，再调一次 automation_list 并把 offset 设为 ${offset + shown}。`
+    : `共 ${total} 条定时任务，${range}，后面没有了。`;
+}
+
 interface ToolDeps extends AutomationToolsOptions {
   readonly now: () => number;
   readonly defaultTimeZone: string;
@@ -275,7 +373,7 @@ function createTool(deps: ToolDeps): Tool {
           fail,
         });
         const nextEpochMs = nextEpochMsOf(task, nowEpochMs);
-        const saved = await deps.store.writeTask(task);
+        const saved = await writeTaskOf(deps.store, task);
         return {
           ok: true,
           output: taskReceiptOf({
@@ -298,19 +396,20 @@ function listTool(deps: ToolDeps): Tool {
     name: 'automation_list',
     description:
       '列出当前用户的全部定时任务：标识、名称、是否已启用、触发形态与下一次触发的时刻，' +
-      '外加后台服务此刻的状态。读不回来的任务文档也会如实列出来。',
+      '外加后台服务此刻的状态。读不回来的任务文档也会如实列出来。' +
+      `一次最多列 ${AUTOMATION_LIST_PAGE_SIZE} 条，超出的部分用 offset 继续往下取。`,
     inputSchema: AUTOMATION_LIST_SCHEMA,
-    async execute(): Promise<ToolResult> {
+    async execute(input: unknown): Promise<ToolResult> {
       try {
+        const offset = listOffsetOf(input);
         const scan = await deps.store.scanTasks();
         const nowEpochMs = deps.now();
+        const page = scan.tasks.slice(offset, offset + AUTOMATION_LIST_PAGE_SIZE);
         return {
           ok: true,
           output: [
-            scan.tasks.length === 0
-              ? '当前没有任何定时任务。'
-              : `共 ${scan.tasks.length} 条定时任务：`,
-            ...scan.tasks.flatMap((task) => taskLinesOf(task, nextEpochMsOf(task, nowEpochMs))),
+            listHeadlineOf(scan.tasks.length, offset, page.length),
+            ...page.flatMap((task) => taskLinesOf(task, nextEpochMsOf(task, nowEpochMs))),
             ...failureLinesOf(scan.failures),
             ...schedulerLinesOf(await resolveSchedulerStatus(deps.scheduler)),
           ].join('\n'),
@@ -348,7 +447,7 @@ function updateTool(deps: ToolDeps): Tool {
           fail,
         });
         const nextEpochMs = nextEpochMsOf(task, nowEpochMs);
-        const saved = await deps.store.writeTask(task);
+        const saved = await writeTaskOf(deps.store, task);
         return {
           ok: true,
           output: taskReceiptOf({

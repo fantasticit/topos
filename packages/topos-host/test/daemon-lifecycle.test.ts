@@ -439,17 +439,30 @@ describe('装配到一半失败：倒着拆干净', () => {
     expect((await readDaemonEndpoint(home)).state).toBe('missing');
   });
 
+  /**
+   * 日志文件**可能压根还没被建出来**：轮转日志是写第一行时才落盘的，而就绪通知排到了
+   * `wireDaemon` 的最后一行（那句话的意思是"可以来连了"，装到一半就死掉的这一路不该
+   * 说它）。于是这一路上一行都没写过——读不到文件等同于"日志是空的"。
+   */
+  const logTextOf = async (home: string): Promise<string> => {
+    try {
+      return await readFile(daemonLogPath(home), 'utf8');
+    } catch {
+      return '';
+    }
+  };
+
   it('stderr 的接管撤销了、日志关了——不留一条永久劫持', async () => {
     const home = await tempHome();
     dirs.push(home);
     const { err } = await startDoomed(home);
-    const before = await readFile(daemonLogPath(home), 'utf8');
+    const before = await logTextOf(home);
 
     err.stream.write('[topos-host] 拆干净之后写的一行\n');
 
     // 这一行仍然照常走它自己那条流（原路照走从来没变），但**不再被抄进日志**。
     expect(err.lines.join('')).toContain('拆干净之后写的一行');
-    expect(await readFile(daemonLogPath(home), 'utf8')).toBe(before);
+    expect(await logTextOf(home)).toBe(before);
   });
 });
 

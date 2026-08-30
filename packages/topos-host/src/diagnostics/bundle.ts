@@ -38,7 +38,11 @@ import {
 } from '@topos/plugin-automation/node';
 
 import { automationRefOfSessionId, automationSessionIdOf } from '../automation/dispatch.js';
-import { automationSchedulerProbeFor, automationStoreFor } from '../automation/wiring.js';
+import {
+  automationSchedulerProbeFor,
+  automationStoreFor,
+  reportSchedulerProbeFailure,
+} from '../automation/wiring.js';
 import { doctorCheck } from '../doctor-check.js';
 import { daemonHeartbeatPath, readHealth } from '../health/index.js';
 import type { ToposHost } from '../host.js';
@@ -171,6 +175,26 @@ function exportedTaskOf(row: AutomationRawTask): ExportedTask {
  * 不把错误对象原样塞进去：它序列化之后常常是一个空对象（`Error` 的字段不可枚举），
  * 而一个空对象比一句"没取到"更难看懂。
  */
+/**
+ * 后台服务状态那一格，**连同"问的时候出了什么岔子"一起**。
+ *
+ * `resolveSchedulerStatus` 对探针抛出来的错是吞掉后降级（交出"答不上来"那一档），
+ * 于是 {@link tolerate} 永远看到一次成功——**这份包里那一格从前只有结论、没有原因**。
+ * 而降级时那句用户可见的话（`SCHEDULER_SILENT`）指的正是这份包：用户照着「请到
+ * 设置 → 诊断查看」走过来，看到的是一句同样答不上来的话，而真正的原因谁都没写下来。
+ *
+ * 探针不抛时这一格与从前逐字相同（不塞一个空数组进去）：排障的人扫这份包，多出来的
+ * 每一个恒为空的字段都是一次白读。
+ */
+async function schedulerFactOf(host: ToposHost): Promise<unknown> {
+  const probeErrors: string[] = [];
+  const status = await resolveSchedulerStatus(automationSchedulerProbeFor(host), (error) => {
+    probeErrors.push(error instanceof Error ? error.message : String(error));
+    reportSchedulerProbeFailure(error);
+  });
+  return probeErrors.length === 0 ? status : { ...status, probeErrors };
+}
+
 async function tolerate<T>(what: string, take: () => Promise<T>): Promise<T | { note: string }> {
   try {
     return await take();
@@ -290,9 +314,7 @@ export async function bundleOf(
         pid: host.pid,
       },
       doctor: await tolerate('环境自检', () => doctorCheck(host)),
-      scheduler: await tolerate('后台服务状态', () =>
-        resolveSchedulerStatus(automationSchedulerProbeFor(host)),
-      ),
+      scheduler: await tolerate('后台服务状态', () => schedulerFactOf(host)),
       heartbeat: await tolerate('后台服务心跳', async () =>
         readHealth({ path: daemonHeartbeatPath(host.process.home), nowEpochMs: at }),
       ),

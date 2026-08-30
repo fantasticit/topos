@@ -68,11 +68,31 @@ const toolsOf = (run: RunContext) =>
   automationToolExtension()({ run, config: SUITE_CONFIG, knownToolNames: () => [] });
 
 describe('四件工具的装配', () => {
+  /**
+   * **判据是引用相等，不是"盘上有没有这个文件"。**
+   *
+   * 这一格从前断的是 `automationStoreFor(ctx, USER).readTask('wired') !== null`，
+   * 而那句话守不住本文件头注声称要守的东西：把装配点换成 `createAutomationStore`
+   * 另造一个，落点算出来仍是同一个目录，文件照样在，**这条断言照样绿**——而进程内
+   * 那条串行队列已经变成两条了，"同一个窗口只认领得到一次"当场失效。
+   *
+   * 有区分力的形态就在隔壁 `wiring.test.ts:56`：`toBe`。这里够不着工具手里的那个
+   * 引用（`createAutomationTools` 不把它转出来），所以换一条等价的路——**在缓存那一份
+   * 上包一层，看工具的调用是不是落在它身上**，并把接收者本身拿出来做引用比较。
+   * 另造一个 store 的话，这一层一次都不会被调到。
+   */
   it('用的是「这个数据根 + 这个用户」那一份 store，不是另造的一个', async () => {
     const { ctx, run } = await runContext();
+    const store = automationStoreFor(ctx, USER);
+    const receivers: unknown[] = [];
+    const write = store.writeTask.bind(store);
+    store.writeTask = function wrapped(this: unknown, task) {
+      receivers.push(this);
+      return write(task);
+    };
     const create = toolsOf(run).find((tool) => tool.name === 'automation_create');
 
-    await create?.execute(
+    const result = await create?.execute(
       {
         taskId: 'wired',
         name: '接线用的一条',
@@ -83,7 +103,8 @@ describe('四件工具的装配', () => {
       NO_TOOL_CONTEXT,
     );
 
-    expect(await automationStoreFor(ctx, USER).readTask('wired')).not.toBeNull();
+    expect({ ok: result?.ok, calls: receivers.length }).toEqual({ ok: true, calls: 1 });
+    expect(receivers[0]).toBe(store);
   });
 
   it('不给 workspaceId 时，列出的是这台机器上真的登记过的工作区', async () => {

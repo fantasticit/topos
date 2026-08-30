@@ -203,7 +203,31 @@ export const AUTOMATION_CREATE_SCHEMA: ToolInputSchema = {
   required: ['taskId', 'name', 'prompt', 'workspaceId', 'trigger'],
 };
 
-export const AUTOMATION_LIST_SCHEMA: ToolInputSchema = { type: 'object', properties: {} };
+/**
+ * 一次最多列几条。
+ *
+ * **二十条不是随手取的数**：一条任务在回执里占四行，二十条已经是八十行，再往上，
+ * 回执末尾那两样（读不回来的几份、后台服务此刻的状态）就会被挤到模型读不到的地方——
+ * 而后者正是这块能力最坏的失败方式唯一说得出口的地方。上界本身也必须有：一台机器上
+ * 的任务条数没有任何结构性上界，而这份回执是原样进模型上下文的。
+ *
+ * 常量住在 schema 这一侧，因为**参数说明里要写出这个数**：写在别处再抄一份，抄的那份
+ * 与真正的切片漂开时不会有任何一处报错，模型据说明以为自己拿到了全部。
+ */
+export const AUTOMATION_LIST_PAGE_SIZE = 20;
+
+export const AUTOMATION_LIST_SCHEMA: ToolInputSchema = {
+  type: 'object',
+  properties: {
+    offset: {
+      type: 'integer',
+      minimum: 0,
+      description:
+        `从第几条开始列，0 起算，不给即从第一条开始。一次最多列 ${AUTOMATION_LIST_PAGE_SIZE} 条；` +
+        '条数更多时回执会说明一共有多少条、还剩多少条没列，以及下一次该把这一格设成多少。',
+    },
+  },
+};
 
 export const AUTOMATION_UPDATE_SCHEMA: ToolInputSchema = {
   type: 'object',
