@@ -37,6 +37,8 @@ export interface SessionRecord {
    * 把它与「根本没有这个 id」混成同一句话。
    */
   dispatchingId?: string;
+  /** 正在主输入框中编辑的队列项；认领时必须跳过。 */
+  editingId?: string;
   abort?: ((reason: string) => void) | undefined;
   lastSeq: number;
   /** 已发出的序号，**按运行分桶**：序号由 `ServerJournal` 按运行计数，桶也得按运行。 */
@@ -48,6 +50,7 @@ export interface SessionRecord {
 export type QueuedClaim =
   | { readonly kind: 'input'; readonly input: QueuedInput }
   | { readonly kind: 'dispatching' }
+  | { readonly kind: 'editing' }
   | { readonly kind: 'empty' };
 
 export function createSessionTable(): SessionTable {
@@ -196,6 +199,17 @@ export class SessionTable {
     return this.sessions.get(sessionId)?.dispatchingId;
   }
 
+  beginQueuedEdit(sessionId: string, id: string): void {
+    this.require(sessionId).editingId = id;
+  }
+
+  endQueuedEdit(sessionId: string, id: string): void {
+    const record = this.sessions.get(sessionId);
+    if (record?.editingId === id) {
+      delete record.editingId;
+    }
+  }
+
   /**
    * 照给定的身份顺序重排队列，**认不出的身份忽略、没提到的按原相对次序缀在后面**。
    *
@@ -221,12 +235,16 @@ export class SessionTable {
 
   /** 撤掉队里的那一项，回答"撤掉了没有"。 */
   removeQueued(sessionId: string, id: string): boolean {
-    const queue = this.sessions.get(sessionId)?.inputQueue;
+    const record = this.sessions.get(sessionId);
+    const queue = record?.inputQueue;
     const at = queue?.findIndex((item) => item.id === id) ?? -1;
     if (queue === undefined || at < 0) {
       return false;
     }
     queue.splice(at, 1);
+    if (record?.editingId === id) {
+      delete record.editingId;
+    }
     return true;
   }
 
@@ -277,6 +295,15 @@ export class SessionTable {
     }
     if (record.dispatchingId !== undefined) {
       return { kind: 'dispatching' };
+    }
+    if (record.inputQueue[0]?.id === record.editingId) {
+      if (record.inputQueue.length === 1) {
+        return { kind: 'editing' };
+      }
+      const editing = record.inputQueue.shift();
+      if (editing !== undefined) {
+        record.inputQueue.push(editing);
+      }
     }
     const input = record.inputQueue.shift();
     if (input === undefined) {

@@ -18,7 +18,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ToposHost } from '@/host.js';
-import { promoteQueued, removeQueued, reorderQueue, updateQueued } from '@/run-queue.js';
+import {
+  beginQueuedEdit,
+  promoteQueued,
+  removeQueued,
+  reorderQueue,
+  updateQueued,
+} from '@/run-queue.js';
 
 import {
   drainingDriver,
@@ -147,6 +153,21 @@ describe('撤掉一项', () => {
 });
 
 describe('改文本', () => {
+  it('编辑中的项轮到队首时自动后移，提交后仍在原队列中等待', async () => {
+    await withQueued(async (host, held, sink) => {
+      const editing = idAt(host, 's1', 0);
+      expect(beginQueuedEdit(host, 's1', editing)).toEqual({ ok: true });
+
+      held.finish('s1');
+      await waitFor('未编辑的下一项先执行', () => held.started.includes('乙'));
+      expect(textsOf(sink)).toEqual(['丙', '甲']);
+
+      updateQueued(host, 's1', editing, '甲改过了');
+      expect(textsOf(sink)).toEqual(['丙', '甲改过了']);
+      held.finish('s1');
+    });
+  });
+
   it('改的是那一项，位置不动', async () => {
     await withQueued(async (host, held, sink) => {
       updateQueued(host, 's1', idAt(host, 's1', 1), '乙改过了');

@@ -307,7 +307,7 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    `approvalScope: 'workspace'`。前者让审批界面说明外部工具实际访问的位置，后者让
  *    宿主区分单次放行与当前工作区持续授权；两者都是已知载荷上的可选字段，旧端忽略即可。
  */
-export const PROTOCOL_MINOR_VERSION = 20;
+export const PROTOCOL_MINOR_VERSION = 21;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

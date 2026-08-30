@@ -1,13 +1,13 @@
 /**
- * **用户那一句下面写时刻，助手那一段下面写耗时。**
+ * **用户那一句下面写提交时刻，助手那一段下面写耗时与收场时刻。**
  *
- * ## 数据只有两处，别的都是猜的
+ * ## 数据只有三处，别的都是猜的
  *
- *  1. **用户发出的时刻**：会话日志里 `user.message` 一条都不带 `at`（`ReplayEntryBase`
- *     那句注释是实测的），协议里也没有"用户消息"这种事件。于是唯一说得出这一刻的是
- *     **本机在提交那一瞬**记下的值——它由 `local-user` 动作带进来，不在 reducer 里现取。
+ *  1. **用户发出的时刻**：宿主在构造队列项时记下 `at`，实时帧与历史
+ *     `user.message` 都沿用它。排队等待不会把它改成开始执行时刻。
  *  2. **助手这一段的耗时**：`run.finished` 的 `usage.wallMs`，即**整次运行的墙钟**
  *     （`loop/run.ts`：`run.started` 到收场，**含工具执行时间**），不是模型请求那一段。
+ *  3. **助手收场时刻**：实时取 `run.finished` 帧头 `ts`，历史取持久的 `run.settled.at`。
  *
  * ## 两个坑各有一条用例守着
  *
@@ -70,6 +70,7 @@ function fold(frames: readonly ServerFrame[], replay = false): TranscriptState {
 function paint(
   state: TranscriptState,
   historicalDurations?: readonly (number | undefined)[],
+  historicalFinishedAts?: readonly (number | undefined)[],
 ): void {
   render(
     <TranscriptPane
@@ -77,37 +78,38 @@ function paint(
       session={undefined}
       today={TODAY}
       {...(historicalDurations === undefined ? {} : { historicalDurations })}
+      {...(historicalFinishedAts === undefined ? {} : { historicalFinishedAts })}
     />,
   );
 }
 
 describe('用户那一句的时刻', () => {
   /**
-   * **用户那一句不再带时刻，实时与回放都一样。**
-   *
-   * 从前它由提交那一瞬的本机时钟记下、随本地乐观行进转录。会话队列那一轮把那一行撤了
-   * （排队中的句子不该出现在对话流里，而客户端在提交那一刻判不出它会不会排队），
-   * 于是用户气泡的唯一来源变成宿主发来的帧——**而宿主没有合法通道把这个时刻带过来**：
-   * `NoticeEvent` 只有 `type` / `level` / `message` / `code` 四个字段，协议 v1 已冻结；
-   * 帧头的 `ts` 又不能顶替（下一条守着这件事）。
-   *
-   * 于是「没记下就不摆」那一档从边角情形变成了**常态**。要把时刻拿回来得给协议加一个
-   * 可选字段（次版本 +1），记在 `openspec/changes/topos-session-queue` 的已知口子里。
+   * 提交时刻由宿主从队列项投影到 `NoticeEvent.at`，实时与历史共用同一字段。
+   * 它不是开始执行时刻：排队几分钟之后才放行，这一格仍然要回答用户是什么时候发出的。
    */
-  it('实时那条用户帧也没有时刻，屏幕上就不摆这一格', () => {
+  it('实时用户帧携带宿主记下的提交时刻', () => {
     const state = fold([
       frame(
         1,
-        { type: 'notice', level: 'info', code: REPLAY_NOTICE_CODES.user, message: '帮我写报告' },
+        {
+          type: 'notice',
+          level: 'info',
+          code: REPLAY_NOTICE_CODES.user,
+          message: '帮我写报告',
+          at: SENT_AT,
+        },
         'user-1',
       ),
     ]);
 
     expect(state.rows.at(-1)?.role).toBe('user');
-    expect(state.rows.at(-1)?.at).toBeUndefined();
+    expect(state.rows.at(-1)?.at).toBe(SENT_AT);
 
     paint(state);
-    expect(document.querySelector('[data-user-at]')).toBeNull();
+    const shown = document.querySelector('[data-user-at]');
+    expect(shown?.getAttribute('data-user-at')).toBe(String(SENT_AT));
+    expect(shown?.textContent).toBe(timeTextOf(SENT_AT, TODAY));
   });
 
   it('回放出来的用户消息不吃帧头的 ts——那是宿主刚刚投影的时刻', () => {
@@ -144,6 +146,19 @@ describe('助手那一段的耗时', () => {
     const shown = document.querySelector('[data-assistant-duration]');
     expect(shown?.getAttribute('data-assistant-duration')).toBe('10600');
     expect(shown?.textContent).toBe(durationTextOf(10_600));
+  });
+
+  it('耗时右侧显示本次运行的完成时刻', () => {
+    const state = fold([
+      frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
+      finished(2, 10_600),
+    ]);
+
+    paint(state);
+
+    const shown = document.querySelector('[data-assistant-at]');
+    expect(shown?.getAttribute('data-assistant-at')).toBe(String(TODAY));
+    expect(shown?.textContent).toBe(timeTextOf(TODAY, TODAY));
   });
 
   /**
@@ -216,6 +231,19 @@ describe('助手那一段的耗时', () => {
     expect(shown?.textContent).toBe(durationTextOf(48_009));
   });
 
+  it('历史记账里的收场时刻补回对应助手轮次', () => {
+    const state = fold(
+      [frame(1, { type: 'message.delta', channel: 'answer', text: '昨天答过了' }, 'replay-s1')],
+      true,
+    );
+
+    paint(state, [48_009], [SENT_AT]);
+
+    const shown = document.querySelector('[data-assistant-at]');
+    expect(shown?.getAttribute('data-assistant-at')).toBe(String(SENT_AT));
+    expect(shown?.textContent).toBe(timeTextOf(SENT_AT, TODAY));
+  });
+
   it('耗时序列已排除无正文运行，对齐可见助手轮次', () => {
     const state = fold(
       [frame(1, { type: 'message.delta', channel: 'answer', text: '第二次回答' }, 'r2')],
@@ -263,10 +291,8 @@ describe('助手那一段的耗时', () => {
  * 诊断页的失败清单先立的规矩：当天只摆时分秒，隔天补日期。谁再照抄一份，两处迟早
  * 分叉——而分叉的形态是同一台机器上同一个瞬间被写成两种样子，没有任何东西会报错。
  *
- * **这条从前是两边对照的**：另一半是转录里用户气泡下面那个时刻。会话队列那一轮之后
- * 用户那一句不再带时刻（上面那个 describe 写了原委），于是 `timeTextOf` 眼下只剩这
- * 一个消费者，对照也就无从谈起。留着这一条是为了守住它自己别漂——将来时刻回到转录
- * 里（协议加字段那条路），**把对照那一半补回来**。
+ * 转录里的用户时刻、助手收场时刻与诊断页共用 `timeTextOf`：同一台机器上同一个瞬间
+ * 不能因为出现在不同界面就换一种写法。
  */
 describe('时刻只有一种写法', () => {
   it('失败清单里的时刻走的是那个共用的格式化函数', () => {

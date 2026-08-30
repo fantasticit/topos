@@ -254,7 +254,7 @@ export function AppComposer(props: {
     });
   }, [pendingSkill, editorReady]);
   /*
-   * 接住召唤带进来的那句开场白。**三件事与上面那一条逐字同一条理由**：等编辑器真的
+   * 接住召唤开场白、提交失败原文或队列撤回项。与上面同理：等编辑器真的
    * 挂上（`immediatelyRender: false`）、推到微任务里再填（`setContent` 内部走
    * `flushSync`）、消费掉立刻回报空串（不清的话每次重渲染都再填一遍）。
    *

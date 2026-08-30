@@ -39,6 +39,8 @@ export interface RunQueueHost {
     | 'get'
     | 'queueOf'
     | 'dispatchingIdOf'
+    | 'beginQueuedEdit'
+    | 'endQueuedEdit'
     | 'reorderQueue'
     | 'removeQueued'
     | 'updateQueued'
@@ -192,6 +194,9 @@ export function pumpQueuedSessions(host: RunQueueHost): void {
     const claim = host.sessions.claimQueued(session.sessionId);
     if (claim.kind === 'dispatching') {
       // 已经有一条在飞：这一格留给别人，或者留给它落地之后的下一次泵。
+      continue;
+    }
+    if (claim.kind === 'editing') {
       continue;
     }
     if (claim.kind === 'empty') {
@@ -384,7 +389,34 @@ export function updateQueued(
     return { ok: false, reason: 'preapproved' };
   }
   host.sessions.updateQueued(sessionId, id, text);
+  host.sessions.endQueuedEdit(sessionId, id);
   host.emitQueue(sessionId);
+  pumpQueuedSessions(host);
+  return { ok: true };
+}
+
+/** 在主输入框中开始编辑；原项仍留在队列，认领时会自动后移。 */
+export function beginQueuedEdit(host: RunQueueHost, sessionId: string, id: string): QueueChange {
+  const found = locate(host, sessionId, id);
+  if (!found.ok) {
+    return found;
+  }
+  const item = host.sessions.queueOf(sessionId).find((one) => one.id === id);
+  if (item?.preapproval !== undefined) {
+    return { ok: false, reason: 'preapproved' };
+  }
+  host.sessions.beginQueuedEdit(sessionId, id);
+  return { ok: true };
+}
+
+/** 放弃编辑，解除认领保护并继续队列泵。 */
+export function cancelQueuedEdit(host: RunQueueHost, sessionId: string, id: string): QueueChange {
+  const found = locate(host, sessionId, id);
+  if (!found.ok) {
+    return found;
+  }
+  host.sessions.endQueuedEdit(sessionId, id);
+  pumpQueuedSessions(host);
   return { ok: true };
 }
 

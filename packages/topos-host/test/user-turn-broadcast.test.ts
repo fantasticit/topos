@@ -43,15 +43,18 @@ async function waitFor(label: string, ready: () => boolean): Promise<void> {
 }
 
 /** 这个监听器收到的用户轮次帧里的原文，按先后。 */
-function userTurnSink(host: ToposHost, sessionId: string): string[] {
-  const seen: string[] = [];
+function userTurnSink(host: ToposHost, sessionId: string): { text: string; at?: number }[] {
+  const seen: { text: string; at?: number }[] = [];
   const listener = (envelope: unknown): void => {
     const body = envelope as {
       type?: unknown;
-      frame?: { event?: { code?: unknown; message?: unknown } };
+      frame?: { event?: { code?: unknown; message?: unknown; at?: unknown } };
     };
     if (body.type === 'frame' && body.frame?.event?.code === REPLAY_NOTICE_CODES.user) {
-      seen.push(String(body.frame.event.message ?? ''));
+      seen.push({
+        text: String(body.frame.event.message ?? ''),
+        ...(typeof body.frame.event.at === 'number' ? { at: body.frame.event.at } : {}),
+      });
     }
   };
   host.onEnvelope(listener);
@@ -71,16 +74,18 @@ describe('用户那一轮', () => {
 
         void host.submit('s1', '第一句', 'read-only');
         await waitFor('第一句发出去', () => seen.length === 1);
-        expect(seen).toEqual(['第一句']);
+        expect(seen[0]?.text).toBe('第一句');
+        expect(seen[0]?.at).toEqual(expect.any(Number));
 
         // 这一句进队列：它还没轮到，屏幕上该出现的是队列条，不是对话流。
         await host.submit('s1', '第二句', 'read-only');
-        expect(seen).toEqual(['第一句']);
+        expect(seen.map((item) => item.text)).toEqual(['第一句']);
 
         // 轮到它了才发。
         held.finish('s1');
         await waitFor('第二句轮到了', () => seen.length === 2);
-        expect(seen).toEqual(['第一句', '第二句']);
+        expect(seen.map((item) => item.text)).toEqual(['第一句', '第二句']);
+        expect(seen[1]?.at).toEqual(expect.any(Number));
 
         held.finish('s1');
       },

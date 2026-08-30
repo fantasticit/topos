@@ -108,7 +108,12 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         files={sessionFilesOf(props.library, state.currentSessionId)}
         workspaces={props.workspaces}
         dispatch={props.dispatch}
-        onSend={props.onSend}
+        onSend={(payload) => {
+          if (props.queue?.onCommitEdit(payload.text) === true) {
+            return;
+          }
+          props.onSend(payload);
+        }}
         busy={runInFlight(props.current?.phase)}
         onStop={props.onStop}
         onSelectWorkspace={props.onSelectWorkspace}

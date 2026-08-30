@@ -284,6 +284,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                           {...(props.historicalDurations === undefined
                             ? {}
                             : { historicalDurations: props.historicalDurations })}
+                          {...(props.historicalFinishedAts === undefined
+                            ? {}
+                            : { historicalFinishedAts: props.historicalFinishedAts })}
                           {...(props.historicalRunIds === undefined
                             ? {}
                             : { historicalRunIds: props.historicalRunIds })}

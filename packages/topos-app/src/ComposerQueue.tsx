@@ -5,22 +5,26 @@
  * 与输入框是同一件事的两半。**一项都没排就整条不渲染**：一个空壳会让人以为
  * 功能坏了，而不是"现在没有"（同 `ActiveDock` 的裁决）。
  *
- * ## 改序对外只有一种表达：新的全量身份顺序
+ * ## 拖拽改序对外只有一种表达：新的全量身份顺序
  *
- * 上移 / 下移在这一层就换算成完整的 `ids`，与宿主那条 RPC 一字不差
+ * 拖拽在这一层就换算成完整的 `ids`，与宿主那条 RPC 一字不差
  * （`session.queue.reorder`）。理由是出队随时可能发生——泵会认领队首，放行失败还会
  * 把它塞回队首——所以"从第 i 个挪到第 j 个"这种说法在送达时可能已经指错人。
  *
- * ## 拖拽还没做
- *
- * 键盘可达的上移 / 下移**先做**：本仓在无障碍上的既有立场（`aria-busy`、
- * `aria-keyshortcuts` 那几处）不允许一件事只有鼠标一条路。拖拽押在真机验证之后
- * ——Tauri v2 的 `dragDropEnabled` 缺省接管 OS 拖放，会吞掉 HTML5 的 dragstart，
- * 而仓里唯一依赖它的地方（拖文件进输入框）没有任何用例证明它在真壳里还生效。
+ * 行本身是拖拽把手；键盘用户可聚焦一行后用 Alt+↑ / Alt+↓ 完成同一件事，不额外占用
+ * 两枚常驻按钮。编辑同样不在这里另造一个纯文本输入框，而是把整项交回主编辑器。
  */
-import { useState, type ReactElement } from 'react';
-import { Button, Input } from 'antd';
+import {
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Button } from 'antd';
+import { CornerDownRight, GripVertical, Pencil, Trash2 } from 'lucide-react';
 
+import { MentionText } from './MentionText.js';
 import type { QueuedItem } from './session-queue.js';
 import styles from './composer-queue.module.css';
 
@@ -29,7 +33,8 @@ export interface ComposerQueueProps {
   /** 立即执行：中止当前运行，优先处理这一项。 */
   readonly onPromote: (id: string) => void;
   readonly onRemove: (id: string) => void;
-  readonly onUpdate: (id: string, text: string) => void;
+  /** 在主输入框编辑；原项仍留在队列中并受宿主保护。 */
+  readonly onRecall: (item: QueuedItem) => void;
   /** 新的全量身份顺序。 */
   readonly onReorder: (ids: readonly string[]) => void;
 }
@@ -49,44 +54,37 @@ function swapped(items: readonly QueuedItem[], index: number, delta: number): re
 }
 
 export function ComposerQueue(props: ComposerQueueProps): ReactElement | null {
-  const [expanded, setExpanded] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
   if (props.items.length === 0) {
     return null;
   }
-  const shown = expanded ? props.items : props.items.slice(0, 1);
   return (
     <div className={styles.bar} data-queue-bar="" aria-label="排队中的任务">
-      <Button
-        type="text"
-        size="small"
-        className={styles.toggle ?? ''}
-        data-queue-action="toggle"
-        aria-expanded={expanded}
-        aria-label={expanded ? '收起排队列表' : '展开排队列表'}
-        onClick={() => {
-          setExpanded(!expanded);
-        }}
-      >
-        排队中 {props.items.length} 项
-      </Button>
       <ul className={styles.list}>
-        {shown.map((item, index) => (
+        {props.items.map((item, index) => (
           <QueueRow
             key={item.id}
             item={item}
             index={index}
             total={props.items.length}
-            editing={editing === item.id}
+            dragging={dragging === item.id}
+            onDragStart={(event) => {
+              setDragging(item.id);
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', item.id);
+            }}
+            onDragEnd={() => {
+              setDragging(null);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              if (dragging !== null && dragging !== item.id) {
+                props.onReorder(movedTo(props.items, dragging, item.id));
+              }
+              setDragging(null);
+            }}
             onEdit={() => {
-              setEditing(item.id);
-            }}
-            onCancelEdit={() => {
-              setEditing(null);
-            }}
-            onSave={(text) => {
-              setEditing(null);
-              props.onUpdate(item.id, text);
+              props.onRecall(item);
             }}
             onMove={(delta) => {
               props.onReorder(swapped(props.items, index, delta));
@@ -108,50 +106,38 @@ interface QueueRowProps {
   readonly item: QueuedItem;
   readonly index: number;
   readonly total: number;
-  readonly editing: boolean;
+  readonly dragging: boolean;
   readonly onEdit: () => void;
-  readonly onCancelEdit: () => void;
-  readonly onSave: (text: string) => void;
   readonly onMove: (delta: number) => void;
+  readonly onDragStart: (event: DragEvent<HTMLLIElement>) => void;
+  readonly onDragEnd: () => void;
+  readonly onDrop: (event: DragEvent<HTMLLIElement>) => void;
   readonly onPromote: () => void;
   readonly onRemove: () => void;
 }
 
 function QueueRow(props: QueueRowProps): ReactElement {
   return (
-    <li className={styles.row} data-queue-item="">
-      {props.editing ? (
-        <QueueRowEditor
-          text={props.item.text}
-          onSave={props.onSave}
-          onCancel={props.onCancelEdit}
-        />
-      ) : (
-        <span className={styles.text} data-selectable>
-          {props.item.text}
-        </span>
-      )}
+    <li
+      className={`${styles.row ?? ''} ${props.dragging ? (styles.dragging ?? '') : ''}`}
+      data-queue-item=""
+      draggable
+      tabIndex={0}
+      aria-label={`${props.item.text}，可拖拽排序`}
+      onDragStart={props.onDragStart}
+      onDragEnd={props.onDragEnd}
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+      }}
+      onDrop={props.onDrop}
+      onKeyDown={(event) => handleRowKey(event, props)}
+    >
+      <GripVertical className={styles.queueIcon ?? ''} size={16} aria-hidden="true" />
+      <span className={styles.text} data-selectable>
+        <MentionText text={props.item.text} />
+      </span>
       <span className={styles.actions}>
-        <RowButton
-          name="up"
-          label="上移一位"
-          disabled={props.index === 0}
-          onClick={() => {
-            props.onMove(-1);
-          }}
-        >
-          ↑
-        </RowButton>
-        <RowButton
-          name="down"
-          label="下移一位"
-          disabled={props.index === props.total - 1}
-          onClick={() => {
-            props.onMove(1);
-          }}
-        >
-          ↓
-        </RowButton>
         {/* 后果写进 title：这个按钮会**中止**当前运行，光看四个字看不出来。 */}
         <RowButton
           name="promote"
@@ -159,17 +145,29 @@ function QueueRow(props: QueueRowProps): ReactElement {
           title="立即执行：将中止当前运行，优先处理此项"
           onClick={props.onPromote}
         >
-          ↳
+          <CornerDownRight size={15} aria-hidden="true" />
         </RowButton>
-        <RowButton name="edit" label="修改内容" onClick={props.onEdit}>
-          ✎
+        <RowButton name="edit" label="编辑此项" onClick={props.onEdit}>
+          <Pencil size={15} aria-hidden="true" />
         </RowButton>
         <RowButton name="remove" label="撤下此项" onClick={props.onRemove}>
-          ✕
+          <Trash2 size={15} aria-hidden="true" />
         </RowButton>
       </span>
     </li>
   );
+}
+
+function handleRowKey(event: KeyboardEvent<HTMLLIElement>, props: QueueRowProps): void {
+  if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) {
+    return;
+  }
+  const delta = event.key === 'ArrowUp' ? -1 : 1;
+  if (props.index + delta < 0 || props.index + delta >= props.total) {
+    return;
+  }
+  event.preventDefault();
+  props.onMove(delta);
 }
 
 function RowButton(props: {
@@ -178,7 +176,7 @@ function RowButton(props: {
   readonly title?: string;
   readonly disabled?: boolean;
   readonly onClick: () => void;
-  readonly children: string;
+  readonly children: ReactNode;
 }): ReactElement {
   return (
     <Button
@@ -196,38 +194,21 @@ function RowButton(props: {
   );
 }
 
-/**
- * 行内改文本。**Enter 保存、Esc 一个字都不提交**——与输入框那条快捷键一致。
- *
- * 位置不动：改完仍在原处。挪到队尾会让"改一个错别字"变成"重新排队"。
- */
-function QueueRowEditor(props: {
-  readonly text: string;
-  readonly onSave: (text: string) => void;
-  readonly onCancel: () => void;
-}): ReactElement {
-  const [draft, setDraft] = useState(props.text);
-  return (
-    <Input
-      size="small"
-      className={styles.editor ?? ''}
-      data-queue-editor=""
-      aria-label="修改排队内容"
-      value={draft}
-      autoFocus
-      onChange={(event) => {
-        setDraft(event.target.value);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          props.onSave(draft);
-        }
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          props.onCancel();
-        }
-      }}
-    />
-  );
+function movedTo(
+  items: readonly QueuedItem[],
+  movingId: string,
+  targetId: string,
+): readonly string[] {
+  const ids = items.map((item) => item.id);
+  const from = ids.indexOf(movingId);
+  const to = ids.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) {
+    return ids;
+  }
+  const [moving] = ids.splice(from, 1);
+  if (moving === undefined) {
+    return ids;
+  }
+  ids.splice(to, 0, moving);
+  return ids;
 }

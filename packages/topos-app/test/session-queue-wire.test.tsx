@@ -22,7 +22,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
-import { promoteQueued, removeQueued, reorderQueue, updateQueued } from '@/host-commands.js';
+import {
+  beginQueuedEdit,
+  cancelQueuedEdit,
+  promoteQueued,
+  removeQueued,
+  reorderQueue,
+  updateQueued,
+} from '@/host-commands.js';
 
 import { createFakeHost } from './fake-host.js';
 
@@ -91,12 +98,16 @@ describe('队列那四条 RPC', () => {
     await reorderQueue(host, 's1', ['q2', 'q1']);
     await removeQueued(host, 's1', 'q2');
     await updateQueued(host, 's1', 'q1', '换成别的话');
+    await beginQueuedEdit(host, 's1', 'q1');
+    await cancelQueuedEdit(host, 's1', 'q1');
     await promoteQueued(host, 's1', 'q1');
 
     expect(queueCalls(host)).toEqual([
       { method: 'session.queue.reorder', params: { sessionId: 's1', ids: ['q2', 'q1'] } },
       { method: 'session.queue.remove', params: { sessionId: 's1', id: 'q2' } },
       { method: 'session.queue.update', params: { sessionId: 's1', id: 'q1', text: '换成别的话' } },
+      { method: 'session.queue.edit.start', params: { sessionId: 's1', id: 'q1' } },
+      { method: 'session.queue.edit.cancel', params: { sessionId: 's1', id: 'q1' } },
       { method: 'session.queue.promote', params: { sessionId: 's1', id: 'q1' } },
     ]);
   });
@@ -116,8 +127,6 @@ describe('排队条与宿主之间那条线', () => {
 
     expect(document.querySelector('[data-queue-bar]')).not.toBeNull();
 
-    await user.click(action('toggle'));
-    await settle();
     await user.click(action('remove', 1));
     await settle();
 
@@ -127,14 +136,16 @@ describe('排队条与宿主之间那条线', () => {
     });
   });
 
-  it('下移送出去的是全量身份顺序，与宿主那条 RPC 同一种表达', async () => {
-    const user = userEvent.setup();
+  it('拖拽送出去的是全量身份顺序，与宿主那条 RPC 同一种表达', async () => {
     const host = queueHost();
     await renderWithQueue(host);
 
-    await user.click(action('toggle'));
-    await settle();
-    await user.click(action('down', 0));
+    const rows = document.querySelectorAll('[data-queue-item]');
+    fireEvent.dragStart(rows[0] as Element, {
+      dataTransfer: { effectAllowed: '', setData: () => undefined },
+    });
+    fireEvent.dragOver(rows[1] as Element, { dataTransfer: { dropEffect: '' } });
+    fireEvent.drop(rows[1] as Element);
     await settle();
 
     expect(host.calls.find((one) => one.method === 'session.queue.reorder')?.params).toEqual({
@@ -143,25 +154,45 @@ describe('排队条与宿主之间那条线', () => {
     });
   });
 
-  it('宿主拒绝时把理由说出口，不静默', async () => {
+  it('编辑保留队列项，提交后原地更新内容', async () => {
     const user = userEvent.setup();
-    const host = queueHost((method) =>
-      method === 'session.queue.update' ? { ok: false, reason: 'preapproved' } : { ok: true },
-    );
+    const host = queueHost();
     await renderWithQueue(host);
 
     await user.click(action('edit', 0));
-    const editor = document.querySelector('[data-queue-editor]') as HTMLInputElement;
-    fireEvent.change(editor, { target: { value: '换成别的话' } });
-    fireEvent.keyDown(editor, { key: 'Enter' });
+    await settle();
+
+    expect(host.calls.find((one) => one.method === 'session.queue.edit.start')?.params).toEqual({
+      sessionId: 's1',
+      id: 'q1',
+    });
+    expect((document.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('甲');
+
+    const editor = document.querySelector('[data-composer-input]') as HTMLElement;
+    editor.focus();
+    await user.keyboard('改过了{Meta>}{Enter}{/Meta}');
     await settle();
 
     expect(host.calls.find((one) => one.method === 'session.queue.update')?.params).toEqual({
       sessionId: 's1',
       id: 'q1',
-      text: '换成别的话',
+      text: '甲改过了',
     });
-    // 断的是"有没有说出口"，不是它逐字说了什么——文案本来就该能改。
+  });
+
+  it('开始编辑被拒时不回灌，避免编辑一个已经执行的项目', async () => {
+    const user = userEvent.setup();
+    const host = queueHost((method) =>
+      method === 'session.queue.edit.start'
+        ? { ok: false, reason: 'already-dispatched' }
+        : { ok: true },
+    );
+    await renderWithQueue(host);
+
+    await user.click(action('edit', 0));
+    await settle();
+
+    expect((document.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('');
     expect(document.querySelector('[data-submit-error]')?.textContent ?? '').not.toBe('');
   });
 });

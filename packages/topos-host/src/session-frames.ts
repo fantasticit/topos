@@ -80,12 +80,13 @@ function userTurnRunId(): string {
  * 客户端已经认得它并画成定稿的用户气泡，**那一侧因此一个字都不用改**。另造一种形状
  * 等于让同一件事在实时与回放两条路上长得不一样，而那正是这个缺陷当初的来源。
  */
-export function userTurnFrame(text: string): ReturnType<ServerJournal['event']> {
+export function userTurnFrame(text: string, at: number): ReturnType<ServerJournal['event']> {
   return createServerJournal({ runId: userTurnRunId() }).event({
     type: 'notice',
     level: 'info',
     code: REPLAY_NOTICE_CODES.user,
     message: text,
+    at,
   });
 }
 

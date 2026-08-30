@@ -382,6 +382,8 @@ export interface NoticeEvent {
   readonly level: NoticeLevel;
   readonly message: string;
   readonly code?: string;
+  /** 被这条提示投影的事实发生时刻（epoch 毫秒）。 */
+  readonly at?: number;
 }
 
 export interface ErrorEvent {

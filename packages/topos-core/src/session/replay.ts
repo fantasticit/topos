@@ -44,7 +44,13 @@ function projectRecord(record: StoredRecord<SessionEvent>): readonly AgentEvent[
       ];
     case 'user.message':
       return [
-        { type: 'notice', level: 'info', code: REPLAY_NOTICE_CODES.user, message: event.text },
+        {
+          type: 'notice',
+          level: 'info',
+          code: REPLAY_NOTICE_CODES.user,
+          message: event.text,
+          ...(event.at === undefined ? {} : { at: event.at }),
+        },
       ];
     case 'assistant.message':
       return assistantEvents(event.text, event.toolCalls, messageId);

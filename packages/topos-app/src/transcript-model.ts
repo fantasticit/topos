@@ -68,16 +68,13 @@ export interface GuiRow {
   /**
    * 这一行**什么时候发生的**（Unix 毫秒）。
    *
-   * **眼下没有生产者。** 它从前只有用户自己发的那一句有：由提交那一瞬的本机时钟记下、
-   * 经 `local-user` 动作带进来。会话队列那一轮撤掉了本地那一行（用户气泡改由宿主的帧
-   * 折出来），而协议没有合法字段能带这个时刻——`NoticeEvent` 只有四格且 v1 已冻结，
-   * 帧头的 `ts` 又不能顶替（下一段）。字段与下面的渲染都留着，因为「缺席就不摆」本来
-   * 就是它要处理的一档；要把时刻拿回来是一次独立的协议改动，记在
-   * `openspec/changes/topos-session-queue` 的已知口子里。
+   * 用户轮次取宿主构造 `QueuedInput` 时的 `at`：它是提交时刻，排队等待不会改写。
+   * 助手收场行取实时 `run.finished` 帧头的 `ts`；历史轮次则由
+   * `run.settled.at` 经可观测回放补回。
    *
    * **不许拿帧头的 `ts` 顶替。** 历史会话是宿主现投影出来的（`history-replay.ts`
    * 现编一份日志本），那批帧的 `ts` 是**此刻**；照抄它，昨天的对话会集体盖上今天的
-   * 时刻戳，而屏幕上毫无破绽。缺席就是缺席——界面那时干脆不摆这一格。
+   * 时刻戳。回放只认事件自带的 `at`，缺席就不摆。
    */
   readonly at?: number | undefined;
   /**
@@ -258,6 +255,8 @@ export function emptyTranscript(): TranscriptState {
  */
 export interface FrameContext {
   readonly replay?: boolean;
+  /** 发送端为这帧记下的时刻；回放帧不能把它当原事实时刻。 */
+  readonly frameAt?: number;
 }
 
 /**
@@ -316,7 +315,12 @@ export function applyFrameWith(
     seen,
     frame.event as { type: string } & Record<string, unknown>,
     runId,
-    context,
+    {
+      ...context,
+      ...(typeof (frame as { ts?: unknown }).ts === 'number'
+        ? { frameAt: (frame as { ts: number }).ts }
+        : {}),
+    },
   );
 }
 
@@ -508,6 +512,7 @@ function appendUserTurn(
         preview: text,
         seq,
         role: 'user',
+        ...(typeof event.at === 'number' && Number.isFinite(event.at) ? { at: event.at } : {}),
       },
       runId,
     ),

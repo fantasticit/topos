@@ -4,29 +4,12 @@
  */
 
 .bar {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  min-height: 0;
   margin-bottom: 6px;
-  padding: 6px 8px;
+  padding: 8px;
   border: 1px solid hsl(var(--border));
   border-radius: 12px;
   background: hsl(var(--card));
-}
-
-.toggle {
-  align-self: flex-start;
-  padding: 2px 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: hsl(var(--subtle));
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.toggle:hover {
-  background: hsl(var(--muted));
 }
 
 .list {
@@ -36,20 +19,52 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  /* 展开后行数不限，条本身不许把输入框顶出屏幕。 */
-  max-height: 40vh;
+  /*
+   * 对话是主阅读区，队列只占输入坞上方约五行；矮窗口再按动态视口收紧。
+   * `dvh` 避免桌面 webview 工具栏变化后继续沿用旧视口高度。
+   */
+  max-height: min(224px, 24dvh);
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: hsl(var(--subtle)) transparent;
+  scrollbar-width: thin;
+}
+
+.list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.list::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: hsl(var(--subtle));
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
+  gap: 10px;
+  min-height: 36px;
+  padding: 5px 6px;
   border-radius: 8px;
+  cursor: grab;
 }
 
 .row:hover {
+  background: hsl(var(--muted));
+}
+
+.row:active {
+  cursor: grabbing;
+}
+
+.row:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.dragging {
+  opacity: 0.55;
   background: hsl(var(--muted));
 }
 
@@ -63,16 +78,9 @@
   font-size: 0.8125rem;
 }
 
-.editor {
-  flex: 1;
-  min-width: 0;
-  padding: 2px 6px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 6px;
-  background: hsl(var(--background));
-  color: hsl(var(--foreground));
-  font: inherit;
-  font-size: 0.8125rem;
+.queueIcon {
+  flex: 0 0 auto;
+  color: hsl(var(--subtle));
 }
 
 .actions {

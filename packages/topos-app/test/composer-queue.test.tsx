@@ -11,7 +11,7 @@
  * 送达时都可能指错人。上移/下移在这一层就换算成新的全量顺序，宿主那边不必再有第二
  * 种解释。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -34,7 +34,7 @@ function renderQueue(overrides: Partial<Parameters<typeof ComposerQueue>[0]> = {
       items={items}
       onPromote={noop}
       onRemove={noop}
-      onUpdate={noop}
+      onRecall={noop}
       onReorder={noop}
       {...overrides}
     />,
@@ -54,7 +54,7 @@ describe('排队条', () => {
         items={[]}
         onPromote={noop}
         onRemove={noop}
-        onUpdate={noop}
+        onRecall={noop}
         onReorder={noop}
       />,
     );
@@ -62,48 +62,67 @@ describe('排队条', () => {
     expect(document.querySelector('[data-queue-bar]')).toBeNull();
   });
 
-  it('折叠时只摆队首那一行，展开后三行都在', async () => {
-    const user = userEvent.setup();
+  it('默认完整摆出每一项，不用展开才看得全队列', () => {
     renderQueue();
 
-    expect(rows()).toHaveLength(1);
-    await user.click(action('toggle'));
     expect(rows()).toHaveLength(3);
+    expect(document.querySelector('[data-queue-action="toggle"]')).toBeNull();
+  });
+
+  it('把技能、专家与文件引用显示为与对话区一致的语义芯片', () => {
+    renderQueue({
+      items: [
+        {
+          id: 'mentions',
+          text: '请用 @skill{svg-slide-skill} 交给 @expert{reviewer} 检查 @file{uploads/report.pdf|报告.pdf}',
+          at: 1,
+        },
+      ],
+    });
+
+    expect(
+      document.querySelector('[data-mention-kind="skill"][data-mention-id="svg-slide-skill"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('[data-mention-kind="expert"][data-mention-id="reviewer"]'),
+    ).not.toBeNull();
+    expect(
+      document.querySelector('[data-mention-kind="file"][data-mention-id="uploads/report.pdf"]'),
+    ).not.toBeNull();
+    expect(rows()[0]?.textContent).toBe('请用 svg-slide-skill 交给 reviewer 检查 报告.pdf');
   });
 });
 
 describe('改序', () => {
-  it('下移把它和后一项对调，回调收到的是新的全量顺序', async () => {
-    const user = userEvent.setup();
+  it('拖到另一项上时，回调收到拖拽后的全量顺序', () => {
     const seen: (readonly string[])[] = [];
     renderQueue({ onReorder: (ids) => seen.push(ids) });
 
-    await user.click(action('toggle'));
-    await user.click(action('down', 0));
+    fireEvent.dragStart(rows()[0] as Element, {
+      dataTransfer: { effectAllowed: '', setData: noop },
+    });
+    fireEvent.dragOver(rows()[2] as Element, {
+      dataTransfer: { dropEffect: '' },
+    });
+    fireEvent.drop(rows()[2] as Element);
 
-    expect(seen).toEqual([['b', 'a', 'c']]);
+    expect(seen).toEqual([['b', 'c', 'a']]);
   });
 
-  it('上移同理，方向相反', async () => {
-    const user = userEvent.setup();
-    const seen: (readonly string[])[] = [];
-    renderQueue({ onReorder: (ids) => seen.push(ids) });
-
-    await user.click(action('toggle'));
-    await user.click(action('up', 2));
-
-    expect(seen).toEqual([['a', 'c', 'b']]);
-  });
-
-  it('队首不给上移、队尾不给下移——摆一个点了没反应的钮比不摆更糟', async () => {
-    const user = userEvent.setup();
+  it('不再显示上下移动按钮', () => {
     renderQueue();
 
-    await user.click(action('toggle'));
-    expect([
-      (action('up', 0) as HTMLButtonElement).disabled,
-      (action('down', 2) as HTMLButtonElement).disabled,
-    ]).toEqual([true, true]);
+    expect(document.querySelector('[data-queue-action="up"]')).toBeNull();
+    expect(document.querySelector('[data-queue-action="down"]')).toBeNull();
+  });
+
+  it('键盘聚焦行后可用 Alt+方向键完成等价改序', () => {
+    const seen: (readonly string[])[] = [];
+    renderQueue({ onReorder: (ids) => seen.push(ids) });
+
+    fireEvent.keyDown(rows()[1] as Element, { key: 'ArrowUp', altKey: true });
+
+    expect(seen).toEqual([['b', 'a', 'c']]);
   });
 });
 
@@ -114,25 +133,19 @@ describe('单项操作', () => {
     const removed: string[] = [];
     renderQueue({ onPromote: (id) => promoted.push(id), onRemove: (id) => removed.push(id) });
 
-    await user.click(action('toggle'));
     await user.click(action('promote', 1));
     await user.click(action('remove', 2));
 
     expect([promoted, removed]).toEqual([['b'], ['c']]);
   });
 
-  it('改文本：Enter 保存，Esc 一个字都不提交', async () => {
+  it('编辑把这一项交回主输入框，不在队列行里另开编辑器', async () => {
     const user = userEvent.setup();
-    const saved: [string, string][] = [];
-    renderQueue({ onUpdate: (id, text) => saved.push([id, text]) });
+    const recalled: QueuedItem[] = [];
+    renderQueue({ onRecall: (item) => recalled.push(item) });
 
-    await user.click(action('toggle'));
     await user.click(action('edit', 0));
-    await user.keyboard('改过了{Enter}');
-    expect(saved).toEqual([['a', '甲改过了']]);
-
-    await user.click(action('edit', 1));
-    await user.keyboard('这句不算{Escape}');
-    expect(saved).toEqual([['a', '甲改过了']]);
+    expect(recalled).toEqual([items[0]]);
+    expect(document.querySelector('[data-queue-editor]')).toBeNull();
   });
 });

@@ -440,7 +440,7 @@ function startPreparedAgent(
 ): void {
   let failure: string | undefined;
   void agent
-    .start({ input: [{ type: 'user.message', text: submit.text }] })
+    .start({ input: [{ type: 'user.message', text: submit.text, at: submit.at }] })
     .catch((error: unknown) => {
       failure = error instanceof Error ? error.message : String(error);
       // 趁 journal 还在发：`finally` 里就把它扔了，那之后编不出帧。

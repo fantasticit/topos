@@ -7,21 +7,26 @@
  * **没连上后台服务、或者还没有当前会话时返回 `undefined`**，那一档 `ComposerQueue`
  * 整个不渲染——摆一根点了没反应的条比不摆更糟。
  */
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ComposerQueueProps } from './ComposerQueue.js';
 import type { HostBridge } from './host-bridge.js';
 import {
+  beginQueuedEdit,
+  cancelQueuedEdit,
   promoteQueued,
   removeQueued,
   reorderQueue,
   updateQueued,
   type QueueReceipt,
 } from './host-commands.js';
-import { queuedItemsOf, type QueueSnapshots } from './session-queue.js';
+import { queuedItemsOf, type QueuedItem, type QueueSnapshots } from './session-queue.js';
 
 /** 排队条要的全部东西。形状与 `ComposerQueue` 的入参一致，好让它一行接上去。 */
-export type SessionQueuePort = ComposerQueueProps;
+export type SessionQueuePort = ComposerQueueProps & {
+  /** 返回 true 表示这次提交是在保存队列编辑，不应再创建新消息。 */
+  readonly onCommitEdit: (text: string) => boolean;
+};
 
 /**
  * 宿主拒绝时那一句。**三段齐**（发生了什么 / 为什么 / 下一步），
@@ -48,9 +53,25 @@ export function useSessionQueue(
   queues: QueueSnapshots,
   /** 拒绝与失败都从这里说出去。**不给即静默**，而静默正是这一层最该避免的。 */
   onNotice: (message: string) => void,
+  /** 宿主锁住原队列项后，把内容交给唯一的主编辑器。 */
+  onRecall: (text: string) => void,
 ): SessionQueuePort | undefined {
+  const [editing, setEditing] = useState<QueuedItem | null>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
   const noticeRef = useRef(onNotice);
   noticeRef.current = onNotice;
+  const recallRef = useRef(onRecall);
+  recallRef.current = onRecall;
+  useEffect(
+    () => () => {
+      const item = editingRef.current;
+      if (bridge !== undefined && sessionId !== null && item !== null) {
+        void cancelQueuedEdit(bridge, sessionId, item.id).catch(() => undefined);
+      }
+    },
+    [bridge, sessionId],
+  );
   return useMemo(() => {
     if (bridge === undefined || sessionId === null) {
       return undefined;
@@ -61,20 +82,21 @@ export function useSessionQueue(
      * 什么"为准——宿主是唯一真相源，本地先改一遍只会在它拒绝时留下一个与事实不符
      * 的列表。但**回执必须收**：拒绝要说出口，异常要报出来。
      */
+    const accept = (receipt: QueueReceipt): boolean => {
+      if (!receipt.ok) {
+        noticeRef.current(REFUSALS[receipt.reason ?? ''] ?? '这一项没能改动，请稍后重试。');
+        return false;
+      }
+      if (receipt.aborted === false) {
+        noticeRef.current(PROMOTED_WITHOUT_ABORT);
+      }
+      return true;
+    };
+    const failed = (error: unknown): void => {
+      noticeRef.current(error instanceof Error ? error.message : String(error));
+    };
     const settle = (task: Promise<QueueReceipt>): void => {
-      void task
-        .then((receipt) => {
-          if (!receipt.ok) {
-            noticeRef.current(REFUSALS[receipt.reason ?? ''] ?? '这一项没能改动，请稍后重试。');
-            return;
-          }
-          if (receipt.aborted === false) {
-            noticeRef.current(PROMOTED_WITHOUT_ABORT);
-          }
-        })
-        .catch((error: unknown) => {
-          noticeRef.current(error instanceof Error ? error.message : String(error));
-        });
+      void task.then(accept).catch(failed);
     };
     return {
       items,
@@ -84,8 +106,34 @@ export function useSessionQueue(
       onRemove: (id) => {
         settle(removeQueued(bridge, sessionId, id));
       },
-      onUpdate: (id, text) => {
-        settle(updateQueued(bridge, sessionId, id, text));
+      onRecall: (item) => {
+        void beginQueuedEdit(bridge, sessionId, item.id)
+          .then((receipt) => {
+            if (accept(receipt)) {
+              setEditing(item);
+              recallRef.current(item.text);
+            }
+          })
+          .catch(failed);
+      },
+      onCommitEdit: (text) => {
+        const item = editingRef.current;
+        if (item === null) {
+          return false;
+        }
+        void updateQueued(bridge, sessionId, item.id, text)
+          .then((receipt) => {
+            if (accept(receipt)) {
+              setEditing(null);
+              return;
+            }
+            recallRef.current(text);
+          })
+          .catch((error: unknown) => {
+            failed(error);
+            recallRef.current(text);
+          });
+        return true;
       },
       onReorder: (ids) => {
         settle(reorderQueue(bridge, sessionId, ids));

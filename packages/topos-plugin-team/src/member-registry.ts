@@ -58,7 +58,7 @@ export interface MemberSettlement extends InFlightMember {
   readonly reason?: string | undefined;
 }
 
-/** 一次登记的把手。`settle` **必须被调**，否则名册上那条永远在飞。 */
+/** 一次登记的把手。正常返回走 `settle`；名册主动取消时会替执行体结算。 */
 export interface MemberTicket {
   /** 这次成员运行该用的中止信号。**不是父运行那一个**。 */
   readonly signal: AbortSignal;
@@ -99,7 +99,7 @@ export interface MemberRegistry {
    * 却一直没接上的那件事。
    */
   cancel(workId: WorkId, reason: string): boolean;
-  /** 全部掐掉（用户按停、会话归档）。返回**掐了谁**。 */
+  /** 全部掐掉并立即结算（用户按停、会话归档）。返回**掐了谁**。 */
   cancelAll(reason: string): readonly WorkId[];
 }
 
@@ -145,6 +145,11 @@ function settleEntry(ctx: Ctx, entry: Entry, settlement: MemberSettlement): void
   wake(ctx);
 }
 
+function cancelEntry(ctx: Ctx, entry: Entry, reason: string): void {
+  entry.controller.abort(reason);
+  settleEntry(ctx, entry, { ...entry.info, status: 'interrupted', reason });
+}
+
 export function createMemberRegistry(options: MemberRegistryOptions = {}): MemberRegistry {
   const ctx: Ctx = {
     timeoutMs: options.timeoutMs ?? DEFAULT_MEMBER_TIMEOUT_MS,
@@ -159,9 +164,14 @@ export function createMemberRegistry(options: MemberRegistryOptions = {}): Membe
       const controller = new AbortController();
       const timer = setTimeout(() => {
         ctx.onTimeout?.(info, ctx.timeoutMs);
-        controller.abort(
-          `成员 ${info.member} 运行超过 ${String(ctx.timeoutMs)}ms 仍未结束，已按时长上限终止`,
-        );
+        const current = ctx.running.get(info.workId);
+        if (current !== undefined) {
+          cancelEntry(
+            ctx,
+            current,
+            `成员 ${info.member} 运行超过 ${String(ctx.timeoutMs)}ms 仍未结束，已按时长上限终止`,
+          );
+        }
       }, ctx.timeoutMs);
       /*
        * **不许因为这个定时器让进程退不出去。** 名册活得和会话一样久，而一个 30 分钟的
@@ -208,14 +218,16 @@ export function createMemberRegistry(options: MemberRegistryOptions = {}): Membe
 
     cancel(workId: WorkId, reason: string): boolean {
       const entry = ctx.running.get(workId);
-      entry?.controller.abort(reason);
+      if (entry !== undefined) {
+        cancelEntry(ctx, entry, reason);
+      }
       return entry !== undefined;
     },
 
     cancelAll(reason: string): readonly WorkId[] {
       const stopped = [...ctx.running.keys()];
       for (const entry of [...ctx.running.values()]) {
-        entry.controller.abort(reason);
+        cancelEntry(ctx, entry, reason);
       }
       return stopped;
     },

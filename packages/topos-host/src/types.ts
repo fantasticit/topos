@@ -208,6 +208,8 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
 export interface RunSubmit {
   readonly sessionId: string;
   readonly text: string;
+  /** 用户提交这一轮的时刻；排队等待不会改写它。 */
+  readonly at: number;
   readonly sandboxMode: SandboxOption;
   /** 本次点名的模型档案。不给即用全局默认。 */
   readonly modelProfileId?: string | undefined;

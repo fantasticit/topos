@@ -40,6 +40,7 @@ export interface ShellProps {
   transcript: TranscriptState;
   /** 有可见输出的历史运行墙钟，按完整转录的助手轮次对齐；缺席时不编造数值。 */
   historicalDurations?: readonly (number | undefined)[] | undefined;
+  historicalFinishedAts?: readonly (number | undefined)[] | undefined;
   /** 与历史助手轮次对齐的原运行标识，用于恢复每轮产物归属。 */
   historicalRunIds?: readonly (string | undefined)[] | undefined;
   /**

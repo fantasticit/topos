@@ -921,11 +921,12 @@ export class ToposHost {
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    this.emitFrame(sessionId, userTurnFrame(input.text));
+    this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
     try {
       await this.driver(this, {
         sessionId,
         text: input.text,
+        at: input.at,
         sandboxMode: input.sandboxMode,
         ...(input.modelProfileId === undefined ? {} : { modelProfileId: input.modelProfileId }),
         ...(input.preapproval === undefined ? {} : { preapproval: input.preapproval }),

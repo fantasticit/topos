@@ -49,16 +49,16 @@ needs-input` 三档。也就是说：交互式使用中，那条队列**只有�
 - 队列项获得**身份与时刻**（`id` / `at`，宿主生成）。
 - 新增 `queue` 信封，**按会话作用域投递**（照 `emitFrame` 的 `attached` 过滤，不走全局
   `broadcast`）——队列项装的是用户原文，不该送到从未打开过这条会话的窗口。
-- 四条 RPC：`session.queue.reorder`（全量 id 顺序）/ `remove` / `update` / `promote`。
+- 队列 RPC：`reorder`（全量 id 顺序）/ `remove` / `update` / `promote`，以及编辑锁的
+  `edit.start` / `edit.cancel`。
 - `interruptSession` 拆出 `abortCurrentRun`，让 promote 能"只掐运行、不清队列"。
 - `recordUserTurn` 从「记而不发」改为「**排队出队的那一轮记而且发**」（详见 design D4）。
 
 ### 界面（`@topos/app`）
 
-- 新增队列条（挂在 `ComposerDock`，不进已贴顶的 `AppComposer`）：折叠一行 + 展开列表、
-  上移 / 下移改序、单项删除、单项改文本、单项「立即执行」。**拖拽改序本轮不做**——
-  它卡在一件仓里没有证据的事（Tauri 缺省接管 OS 拖放会不会吞掉 HTML5 `dragstart`），
-  要真机验过再落笔；键盘可达的上移 / 下移先上，那本来也是无障碍要求的那一半。
+- 新增队列条（挂在 `ComposerDock`，不进已贴顶的 `AppComposer`）：默认完整显示排队列表、
+  拖拽改序、单项删除、借用主输入框原地编辑、单项「立即执行」。窗口关闭 Tauri 的 OS 拖放
+  接管，让队列与输入框文件拖放统一接收网页事件；键盘用 Alt+↑ / Alt+↓ 提供等价改序。
 - **发送入口改造**：输入框有内容时圆钮是发送（忙态下即入队），为空时才是停止。
 - 排队中的句子**不进对话流**，轮到它执行时才出现。
 

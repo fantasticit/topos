@@ -770,7 +770,7 @@ function receiptOf(raw: unknown): QueueReceipt {
 }
 
 /**
- * 队列那四条。**改序传全量身份**，与宿主同一种表达——出队随时可能发生，任何基于下标
+ * 队列控制面。**改序传全量身份**，与宿主同一种表达——出队随时可能发生，任何基于下标
  * 的说法在送达时都可能指错人。
  */
 export async function reorderQueue(
@@ -796,6 +796,22 @@ export async function updateQueued(
   text: string,
 ): Promise<QueueReceipt> {
   return receiptOf(await bridge.call('session.queue.update', { sessionId, id, text }));
+}
+
+export async function beginQueuedEdit(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+): Promise<QueueReceipt> {
+  return receiptOf(await bridge.call('session.queue.edit.start', { sessionId, id }));
+}
+
+export async function cancelQueuedEdit(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+): Promise<QueueReceipt> {
+  return receiptOf(await bridge.call('session.queue.edit.cancel', { sessionId, id }));
 }
 
 export async function promoteQueued(
