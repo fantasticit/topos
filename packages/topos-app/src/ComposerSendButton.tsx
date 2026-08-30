@@ -6,6 +6,8 @@ import styles from './app-composer.module.css';
 
 export function ComposerSendButton(props: {
   busy: boolean;
+  disabled?: boolean;
+  ariaLabel?: string;
   sendShortcut?: ComposerSendShortcut;
   onStop: () => void;
   onSend: () => void;
@@ -21,8 +23,9 @@ export function ComposerSendButton(props: {
       className={styles.send ?? ''}
       data-composer-send={props.busy ? 'stop' : 'send'}
       aria-busy={props.busy}
-      aria-label={props.busy ? '停止' : '发送'}
+      aria-label={props.busy ? '停止' : (props.ariaLabel ?? '发送')}
       aria-keyshortcuts={ariaKeys}
+      disabled={props.disabled ?? false}
       title={props.busy ? '停止' : `发送（${keys}）`}
       icon={props.busy ? <Loader size={16} className={styles.spin ?? ''} /> : <ArrowUp size={16} />}
       onClick={props.busy ? props.onStop : props.onSend}

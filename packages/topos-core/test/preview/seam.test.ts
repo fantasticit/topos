@@ -21,6 +21,7 @@ const artifact = (overrides: Partial<PreviewSubject> = {}): PreviewSubject => ({
   kind: 'document',
   mediaType: 'application/pdf',
   bytes: 2_400_000,
+  digest: 'd'.repeat(64),
   locator: 'a'.repeat(64),
   ...overrides,
 });
@@ -150,6 +151,54 @@ describe('提供方出问题时仍然降级', () => {
 });
 
 describe('提供方的选取与输入', () => {
+  it('把文件名交给提供方，允许它识别媒体类型被误标的文件', async () => {
+    const seam = createPreviewSeam({
+      providers: [
+        provider({
+          supports: (_mediaType, name?: string) => name?.endsWith('.pptx') === true,
+        }),
+      ],
+    });
+
+    const outcome = await seam.preview(
+      artifact({ mediaType: 'application/octet-stream', name: 'deck.pptx' }),
+    );
+
+    expect(outcome.provider).toBe('fake');
+    expect(outcome.preview?.excerpt).toBe('摘要');
+  });
+
+  it('提供方可把派生内容写回对象库，并只返回不透明资源定位符', async () => {
+    const writes: Uint8Array[] = [];
+    const seam = createPreviewSeam({
+      blobs: {
+        get: async () => new Uint8Array(),
+        put: async (content) => {
+          writes.push(content);
+          return { locator: 'preview-pdf', bytes: content.byteLength };
+        },
+      },
+      providers: [
+        provider({
+          generate: async (input) => ({
+            resource: {
+              locator: await input.write(new TextEncoder().encode('pdf')),
+              mediaType: 'application/pdf',
+            },
+          }),
+        }),
+      ],
+    });
+
+    const outcome = await seam.preview(artifact());
+
+    expect(writes).toHaveLength(1);
+    expect(outcome.preview?.resource).toEqual({
+      locator: 'preview-pdf',
+      mediaType: 'application/pdf',
+    });
+  });
+
   it('按登记顺序取第一个声明支持的，不去比谁"更合适"', async () => {
     const seam = createPreviewSeam({
       providers: [

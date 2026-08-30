@@ -9,6 +9,7 @@ import type { ModelTransport, PluginTrustPrompt, SandboxSelector } from '@topos/
  * `import type` 在编译后整条消失，运行时不存在这条边。
  */
 import type { RunDriver } from './host.js';
+import type { ConfiguredOfficePreviewOptions } from './office-preview.js';
 
 export interface HostOptions {
   readonly home: string;
@@ -65,4 +66,9 @@ export interface HostOptions {
    * 不走会话事件：加载发生在任何会话建立之前，那时没有日志可写。
    */
   readonly onPluginNotice?: ((line: string) => void) | undefined;
+  /**
+   * Office 预览转换器。不给就不注册 Office 提供方；宿主不会自行发现或启动 LibreOffice。
+   * 给出的实现必须由组合根放在其受限执行边界内。
+   */
+  readonly officePreview?: ConfiguredOfficePreviewOptions | undefined;
 }

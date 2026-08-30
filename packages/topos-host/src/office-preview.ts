@@ -1,0 +1,123 @@
+import type { ArtifactPreview, PreviewInput, PreviewProvider } from '@topos/core';
+const DEFAULT_MAX_INPUT_BYTES = 100 * 1024 * 1024;
+const DEFAULT_MAX_OUTPUT_BYTES = 200 * 1024 * 1024;
+
+const OFFICE_MEDIA_TYPES = new Set([
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]);
+
+export interface OfficeConvertInput {
+  readonly name: string;
+  readonly mediaType: string;
+  readonly bytes: Uint8Array;
+}
+
+export interface LibreOfficePreviewOptions {
+  readonly convert?: ((input: OfficeConvertInput) => Promise<Uint8Array>) | undefined;
+  readonly maxInputBytes?: number | undefined;
+  readonly maxOutputBytes?: number | undefined;
+}
+
+/**
+ * 宿主允许接入的 Office 预览配置。转换器必须由部署方显式提供；没有这一格时，
+ * 组合根不会注册 Office 提供方，因而不会暗中启动任何本机进程。
+ */
+export interface ConfiguredOfficePreviewOptions extends LibreOfficePreviewOptions {
+  readonly convert: (input: OfficeConvertInput) => Promise<Uint8Array>;
+}
+
+/** PDF 本身就是浏览器可展示资源，不读取、不复制。 */
+export function createPdfPreviewProvider(): PreviewProvider {
+  return {
+    name: 'pdf-direct@1',
+    supports: (mediaType) => mediaType === 'application/pdf',
+    generate: async (input) => ({
+      resource: { locator: input.locator, mediaType: 'application/pdf' },
+    }),
+  };
+}
+
+/** Office 格式统一派生成 PDF；转换进程的边界由宿主实现注入。 */
+export function createLibreOfficePreviewProvider(
+  options: LibreOfficePreviewOptions = {},
+): PreviewProvider {
+  const maxInputBytes = options.maxInputBytes ?? DEFAULT_MAX_INPUT_BYTES;
+  const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
+  const convert = options.convert;
+  const cache = new Map<string, Promise<ArtifactPreview>>();
+
+  async function generate(input: PreviewInput): Promise<ArtifactPreview> {
+    if (convert === undefined) {
+      throw new Error('当前宿主未配置受限的 Office 预览转换器，请在系统应用中打开此文件。');
+    }
+    const key = `libreoffice-pdf@1:${input.digest}`;
+    const existing = cache.get(key);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const pending = generateOfficePreview(input, {
+      convert,
+      maxInputBytes,
+      maxOutputBytes,
+    });
+    cache.set(key, pending);
+    try {
+      return await pending;
+    } catch (error) {
+      cache.delete(key);
+      throw error;
+    }
+  }
+  return {
+    name: 'libreoffice-pdf@1',
+    supports: (mediaType, name) =>
+      OFFICE_MEDIA_TYPES.has(mediaType) ||
+      (mediaType === 'application/octet-stream' && isOfficeFilename(name)),
+    generate,
+  };
+}
+
+function isOfficeFilename(name: string | undefined): boolean {
+  const extension = name
+    ?.replaceAll('\\', '/')
+    .split('/')
+    .pop()
+    ?.toLowerCase()
+    .match(/\.[^.]+$/u)?.[0];
+  return (
+    extension !== undefined &&
+    ['.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx'].includes(extension)
+  );
+}
+
+async function generateOfficePreview(
+  input: PreviewInput,
+  options: {
+    readonly convert: (input: OfficeConvertInput) => Promise<Uint8Array>;
+    readonly maxInputBytes: number;
+    readonly maxOutputBytes: number;
+  },
+): Promise<ArtifactPreview> {
+  if (input.bytes > options.maxInputBytes) {
+    throw new Error(`Office 文件超过预览上限（${String(options.maxInputBytes)} 字节）。`);
+  }
+  const source = await input.read();
+  if (source.byteLength > options.maxInputBytes) {
+    throw new Error(`Office 文件超过预览上限（${String(options.maxInputBytes)} 字节）。`);
+  }
+  const pdf = await options.convert({
+    name: input.name,
+    mediaType: input.mediaType,
+    bytes: source,
+  });
+  if (pdf.byteLength > options.maxOutputBytes) {
+    throw new Error(`转换结果超过预览上限（${String(options.maxOutputBytes)} 字节）。`);
+  }
+  const locator = await input.write(pdf);
+  return { resource: { locator, mediaType: 'application/pdf' } };
+}

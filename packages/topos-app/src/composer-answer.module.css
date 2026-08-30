@@ -36,26 +36,24 @@
   outline: none;
 }
 
-/*
- * `min-height: 0` 不是装饰：flex 子项的缺省 `min-height: auto` 会让它拒绝收缩到
- * 内容高度以下，于是上面那条 `max-height` 对它一点约束力都没有——正文照样把卡撑破。
- */
 .cardHead {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-height: 0;
+  flex-shrink: 0;
+  justify-content: flex-end;
 }
 
-/*
- * **正文是那个会长的东西，所以滚动条长在它身上**（而不是整张卡）：动作那一行得
- * 一直待在原地——一张要滚到底才找得到提交按钮的卡，和按不到没有区别。
- */
-.prompt {
+.cardBody {
+  display: flex;
   flex: 1;
-  min-width: 0;
+  flex-direction: column;
+  gap: var(--card-section-gap);
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.prompt {
+  min-width: 0;
   margin: 0;
   overflow-wrap: anywhere;
   font-weight: 600;
@@ -112,16 +110,10 @@
   margin-left: 4px;
 }
 
-/*
- * 选项本身是分页的（`PAGE_SIZE`），但「其他补充」那一格与长标签仍可能把它撑高，
- * 因此同样给一条退路。`min-height: 0` 的理由同 `.cardHead`。
- */
 .options {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-height: 0;
-  overflow-y: auto;
   margin: 0;
   padding: 0;
   list-style: none;

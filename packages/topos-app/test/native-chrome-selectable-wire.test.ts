@@ -73,6 +73,7 @@ function occurrences(source: string, needle: string): number {
  * 一处漏接、另一处多接一遍，总数照样对得上，用例照样绿。
  */
 const EXPECTED: Readonly<Record<string, number>> = {
+  'CollaborationPanel.tsx': 1,
   /** 助手正文、用户气泡、通知行（含错误码——排障时码比文案有用，得抄得走）。 */
   'AppTranscript.tsx': 3,
   /** 技能正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */
@@ -92,7 +93,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   /** 团队黑板三处：成员失败原因、主理人结论、留言，各自独立的容器。 */
   'TeamBoard.tsx': 3,
   /** 制品库的文本预览面板——这张面板存在的唯一理由就是把内容读出来、抄出去。 */
-  'AppLibrary.tsx': 1,
+  /** 纯文本预览与 Markdown 预览各自都是需要复制的内容容器。 */
+  'AppLibrary.tsx': 2,
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'SubmitError.tsx': 1,
   /** 排队中那些话的正文：用户自己写的一整句，改之前多半要先抄出来。 */

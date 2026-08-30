@@ -49,12 +49,11 @@ describe('作答卡的高度', () => {
    * 给整张卡加 `overflow-y` 也能不溢出，但那样提交按钮会跟着一起滚走——一张要滚到
    * 底才找得到按钮的卡，和按不到没有区别。这条断言把这个区别钉住。
    */
-  it('会变长的那部分自己滚，且真的收缩得下去', () => {
-    const prompt = blockOf('.prompt');
-    expect(prompt).toMatch(/overflow-y:\s*auto/);
+  it('题干与选项共用的正文区自己滚，且真的收缩得下去', () => {
+    const body = blockOf('.cardBody');
+    expect(body).toMatch(/overflow-y:\s*auto/);
     // flex 子项的缺省 `min-height: auto` 会让上面那条上限彻底失效。
-    expect(prompt).toMatch(/min-height:\s*0/);
-    expect(blockOf('.cardHead')).toMatch(/min-height:\s*0/);
+    expect(body).toMatch(/min-height:\s*0/);
   });
 
   it('动作那一行永不收缩：正文再长，提交也得留在屏幕上', () => {
@@ -66,7 +65,7 @@ describe('作答卡的高度', () => {
   });
 
   it('这几块都真的存在——选择器改了名，上面几条不许悄悄变成空转', () => {
-    for (const selector of ['.card', '.prompt', '.cardHead', '.cardFoot']) {
+    for (const selector of ['.card', '.cardBody', '.prompt', '.cardHead', '.cardFoot']) {
       expect(blockOf(selector).trim()).not.toBe('');
     }
   });

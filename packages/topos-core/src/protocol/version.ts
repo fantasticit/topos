@@ -306,8 +306,15 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *  - **20**：`HostToolViolation` 增补脱敏 `address`，`PermissionReply` 增补
  *    `approvalScope: 'workspace'`。前者让审批界面说明外部工具实际访问的位置，后者让
  *    宿主区分单次放行与当前工作区持续授权；两者都是已知载荷上的可选字段，旧端忽略即可。
+ *
+ *  - **22**：`ArtifactPreviewView` 增补 `resource`，承载转换提供方写回 BlobStore 后得到的
+ *    不透明定位符与媒体类型。它让 Office 等原始字节无法直接渲染的产物按需转换为 PDF，
+ *    同时不把本地路径或下载地址塞进协议。旧端忽略该字段后仍按原媒体类型降级；新端收到
+ *    旧载荷时仍可读取原始产物，因此只抬次版本。`UserMessageEvent` 同时增补可选的
+ *    `collaborationMessageId`，用于把安全边界处落下的用户干预与持久协作消息关联起来；
+ *    旧端忽略该字段仍可按普通用户消息重放。
  */
-export const PROTOCOL_MINOR_VERSION = 21;
+export const PROTOCOL_MINOR_VERSION = 22;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

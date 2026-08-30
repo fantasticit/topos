@@ -1,4 +1,4 @@
-import type { WorkspaceContext } from '@topos/core';
+import type { BlobStore, PreviewSeam, WorkspaceContext } from '@topos/core';
 import {
   explainLookup,
   isArtifactKind,
@@ -166,7 +166,12 @@ export async function explainArtifact(library: ArtifactLibrary, id: string) {
   return { lookup, explanation: explainLookup(lookup) };
 }
 
-export async function retrieveArtifact(library: ArtifactLibrary, id: string) {
+export async function retrieveArtifact(
+  library: ArtifactLibrary,
+  id: string,
+  preview?: PreviewSeam | undefined,
+  blobs?: Pick<BlobStore, 'get'> | undefined,
+) {
   const lookup = await library.get(id);
   if (lookup.kind === 'missing') {
     throw new HostError(
@@ -181,6 +186,21 @@ export async function retrieveArtifact(library: ArtifactLibrary, id: string) {
       '这件产物的内容已被清理，无法取回；「资料库」中仅保留它的记录。请重新生成一次。',
       { rpcCode: -32005 },
     );
+  }
+  if (preview !== undefined && blobs !== undefined) {
+    const generated = await preview.preview(lookup.entry.artifact);
+    const resource = generated.preview?.resource;
+    if (resource !== undefined) {
+      try {
+        const bytes = await blobs.get(resource.locator);
+        return {
+          bytes: Buffer.from(bytes).toString('base64'),
+          mediaType: resource.mediaType,
+        };
+      } catch {
+        // 派生预览是可选缓存；它丢失或损坏时，原始产物仍然必须能取回。
+      }
+    }
   }
   const bytes = await library.fetch(id);
   return {

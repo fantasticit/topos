@@ -51,11 +51,12 @@ function descriptorOf(artifact: PreviewSubject): PreviewDescriptor {
 function selectProvider(
   providers: readonly PreviewProvider[],
   mediaType: string,
+  name: string,
 ): { provider: PreviewProvider | undefined; failure: string | undefined } {
   let failure: string | undefined;
   for (const provider of providers) {
     try {
-      if (provider.supports(mediaType)) {
+      if (provider.supports(mediaType, name)) {
         return { provider, failure: undefined };
       }
     } catch (error) {
@@ -82,6 +83,12 @@ function normalize(result: unknown): ArtifactPreview | undefined {
       : {}),
     ...(typeof raw.excerpt === 'string' && raw.excerpt !== '' ? { excerpt: raw.excerpt } : {}),
     ...(typeof raw.pages === 'number' && Number.isFinite(raw.pages) ? { pages: raw.pages } : {}),
+    ...(typeof raw.resource?.locator === 'string' &&
+    raw.resource.locator !== '' &&
+    typeof raw.resource.mediaType === 'string' &&
+    raw.resource.mediaType !== ''
+      ? { resource: { locator: raw.resource.locator, mediaType: raw.resource.mediaType } }
+      : {}),
   };
   return Object.keys(preview).length === 0 ? undefined : preview;
 }
@@ -96,12 +103,19 @@ function inputOf(artifact: PreviewSubject, blobs: PreviewBlobReader | undefined)
     mediaType: artifact.mediaType,
     bytes: artifact.bytes,
     name: artifact.name,
+    digest: artifact.digest,
     async read(): Promise<Uint8Array> {
       if (blobs === undefined) {
         // 拒绝，而不是给一份空内容：后者会让提供方产出一个"看着成功"的空摘要。
         throw new Error('本次装配没有接对象库，预览提供方取不到产物内容。');
       }
       return blobs.get(artifact.locator);
+    },
+    async write(content: Uint8Array): Promise<string> {
+      if (blobs?.put === undefined) {
+        throw new Error('本次装配没有接可写对象库，预览提供方无法保存派生内容。');
+      }
+      return (await blobs.put(content)).locator;
     },
   };
 }
@@ -114,7 +128,7 @@ export function createPreviewSeam(options: PreviewSeamOptions = {}): PreviewSeam
 
     async preview(artifact: PreviewSubject): Promise<PreviewOutcome> {
       const descriptor = descriptorOf(artifact);
-      const selected = selectProvider(providers, artifact.mediaType);
+      const selected = selectProvider(providers, artifact.mediaType, artifact.name);
       if (selected.provider === undefined) {
         return {
           descriptor,

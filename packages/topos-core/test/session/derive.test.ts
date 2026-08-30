@@ -411,6 +411,55 @@ describe('session/derive 模型历史投影', () => {
       },
     ]);
   });
+
+  it('工具事务中途记录的用户输入延后到全部工具结果之后', () => {
+    const history = deriveMessages(
+      'sess-1',
+      recorded([
+        {
+          type: 'assistant.message',
+          toolCalls: [
+            { callId: 'c1', name: 'first' },
+            { callId: 'c2', name: 'second' },
+          ],
+        },
+        { type: 'user.message', text: '执行中补充的指令' },
+        { type: 'tool.result', callId: 'c1', name: 'first', output: 'one' },
+        { type: 'tool.result', callId: 'c2', name: 'second', output: 'two' },
+      ]),
+    );
+
+    expect(plain(history.messages)).toEqual([
+      {
+        role: 'assistant',
+        content: [
+          { kind: 'tool_use', callId: 'c1', name: 'first' },
+          { kind: 'tool_use', callId: 'c2', name: 'second' },
+        ],
+      },
+      { role: 'tool', content: [{ kind: 'tool_result', callId: 'c1', output: 'one' }] },
+      { role: 'tool', content: [{ kind: 'tool_result', callId: 'c2', output: 'two' }] },
+      { role: 'user', content: [{ kind: 'text', text: '执行中补充的指令' }] },
+    ]);
+  });
+
+  it.each([
+    ['slot', slot('槽位补充')],
+    ['replace', digest('摘要补充', 0)],
+  ])('工具事务中途的 %s 用户投影同样延后', (_kind, injected) => {
+    const history = deriveMessages(
+      'sess-1',
+      recorded([
+        { type: 'assistant.message', toolCalls: [{ callId: 'c1', name: 'first' }] },
+        injected,
+        { type: 'tool.result', callId: 'c1', name: 'first', output: 'done' },
+      ]),
+    );
+
+    const roles = history.messages.map((message) => message.role);
+    const assistant = roles.indexOf('assistant');
+    expect(roles[assistant + 1]).toBe('tool');
+  });
 });
 
 describe('session/derive 进程重启后历史不丢失', () => {

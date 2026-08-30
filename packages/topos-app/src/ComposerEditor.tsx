@@ -14,6 +14,7 @@ import {
 import styles from './composer-editor.module.css';
 
 export interface ComposerEditorHandle {
+  focus(): void;
   /**
    * 插一枚芯片，**并且把光标前那根触发针（`/xxx` 或 `@`）一起吃掉**。
    *
@@ -43,6 +44,9 @@ export interface ComposerEditorHandle {
 
 export function ComposerEditor(props: {
   text: string;
+  placeholder?: string;
+  ariaLabel?: string;
+  editable?: boolean;
   onChange: (text: string) => void;
   onSubmit?: () => void;
   onKey?: (event: KeyboardEvent) => boolean;
@@ -93,7 +97,7 @@ export function ComposerEditor(props: {
         link: false,
       }),
       Placeholder.configure({
-        placeholder: '输入任务描述；@ 引用文件，/ 调用技能与专家',
+        placeholder: props.placeholder ?? '输入任务描述；@ 引用文件，/ 调用技能与专家',
       }),
       createMentionExtension(),
     ],
@@ -101,6 +105,9 @@ export function ComposerEditor(props: {
       attributes: {
         class: styles.editor ?? '',
         'data-composer-input': 'true',
+        role: 'textbox',
+        'aria-multiline': 'true',
+        ...(props.ariaLabel === undefined ? {} : { 'aria-label': props.ariaLabel }),
       },
       handleKeyDown(_view, event) {
         // 输入法确认候选词必须先交回编辑器；补全菜单同样不能抢走这次 Enter。
@@ -167,6 +174,9 @@ export function ComposerEditor(props: {
         return null;
       }
       return {
+        focus() {
+          editor.commands.focus('end');
+        },
         insertMention(mention: Mention) {
           const eaten = triggerLength(editor);
           const at = editor.state.selection.from;
@@ -227,6 +237,10 @@ export function ComposerEditor(props: {
       editor.commands.clearContent();
     }
   }, [editor, props.text]);
+
+  useEffect(() => {
+    editor?.setEditable(props.editable !== false);
+  }, [editor, props.editable]);
 
   return (
     <>

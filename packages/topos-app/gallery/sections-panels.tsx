@@ -1,5 +1,6 @@
 import { ExpertGrid, SkillCatalog, WorkflowGrid } from '@/AssetCatalog.js';
 import { TeamBoard } from '@/TeamBoard.js';
+import { CollaborationPanel } from '@/CollaborationPanel.js';
 
 import { BOARD, MEMBER_ROWS, EXPERTS, SKILLS, WORKFLOWS } from './fixtures.js';
 import type { Section } from './pane.js';
@@ -55,6 +56,86 @@ export function panelSections(): readonly Section[] {
         </>
       ),
       stages: [{ node: <TeamBoard rows={MEMBER_ROWS} board={BOARD} /> }],
+    },
+    {
+      no: '18',
+      id: 'collaboration',
+      title: 'Agent 运行干预',
+      note: '用于纠偏、补充约束和请求阶段结果的可追踪指令面板，不是即时聊天窗口。',
+      stages: [
+        {
+          node: (
+            <div className="collaborationFixture">
+              <CollaborationPanel
+                today={Date.UTC(2026, 7, 29)}
+                onClose={() => undefined}
+                port={{
+                  loading: false,
+                  participants: [
+                    {
+                      participant: {
+                        kind: 'subagent',
+                        id: 'researcher',
+                        sessionId: 'demo--sub-researcher',
+                      },
+                      status: 'active',
+                    },
+                    {
+                      participant: {
+                        kind: 'member',
+                        id: 'reviewer',
+                        sessionId: 'demo--member-reviewer.work-1',
+                      },
+                      status: 'active',
+                    },
+                    {
+                      participant: {
+                        kind: 'member',
+                        id: 'writer',
+                        sessionId: 'demo--member-writer.work-2',
+                      },
+                      status: 'ended',
+                    },
+                  ],
+                  messages: [
+                    {
+                      id: 'm1',
+                      from: { kind: 'user', id: 'user' },
+                      to: [
+                        {
+                          kind: 'subagent',
+                          id: 'researcher',
+                          sessionId: 'demo--sub-researcher',
+                        },
+                      ],
+                      body: '请补充这组数据的原始来源，并核对发布时间。',
+                      intent: 'context',
+                      createdAt: Date.UTC(2026, 7, 29, 20, 18),
+                      status: 'delivered',
+                    },
+                    {
+                      id: 'm2',
+                      from: {
+                        kind: 'subagent',
+                        id: 'researcher',
+                        sessionId: 'demo--sub-researcher',
+                      },
+                      to: [{ kind: 'root', id: 'root', sessionId: 'demo' }],
+                      body: '**当前进展**\n\n1. 已定位到官方统计口径\n2. 正在交叉核对年度差异',
+                      intent: 'coordinate',
+                      createdAt: Date.UTC(2026, 7, 29, 20, 20),
+                      status: 'delivered',
+                    },
+                  ],
+                  refresh: async () => undefined,
+                  setVisible: () => undefined,
+                  send: async () => undefined,
+                }}
+              />
+            </div>
+          ),
+        },
+      ],
     },
   ];
 }

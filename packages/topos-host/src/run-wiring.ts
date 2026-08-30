@@ -35,7 +35,6 @@ import {
   type ImageGenerateCall,
   type InputResponder,
   type LoadedExpertPackage,
-  type WorkspaceContext,
 } from '@topos/core';
 import {
   APP_THEME_CONFIG_KEY,
@@ -78,7 +77,6 @@ import {
 } from '@topos/plugin-skill';
 import {
   SUBAGENT_CONFIG_KEY,
-  subagentAgentExtension,
   subagentPromptFlags,
   subagentPromptVars,
 } from '@topos/plugin-subagent';
@@ -86,13 +84,14 @@ import {
   TEAM_ADMIN_CONFIG_KEY,
   TEAM_CONFIG_KEY,
   assertTeamMembersExist,
-  teamAgentExtension,
   teamPromptFlags,
   teamPromptVarsOf,
   teamToolExtension,
   teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
+import { collaborationToolExtension } from './collaboration-tool.js';
+import { collaborationBrokerFor } from './collaboration-broker.js';
 import {
   WIKI_NAMESPACE,
   wikiPromptFlags,
@@ -105,11 +104,9 @@ import {
   APPROVAL_PROMPT_FLAG,
   WORK_CONFIG_KEY,
   WORK_PROMPT_FLAG,
-  workAgentExtension,
   workStoreFor,
   workToolExtension,
   type WorkConfig,
-  type WorkExecutorRegistry,
 } from '@topos/plugin-work';
 import {
   IMAGE_GENERATION_CONFIG_KEY,
@@ -122,6 +119,7 @@ import {
   imageUnderstandingToolExtension,
   mediaTypeOf,
 } from '@topos/plugin-image-understanding';
+import { runAgentExtensionsFor } from './run-agent-extensions.js';
 import { WORKFLOW_PROMPT_FLAG, workflowToolExtension } from '@topos/plugin-workflow';
 import { createNodeWorkflowSource } from '@topos/plugin-workflow/node';
 
@@ -139,7 +137,7 @@ import {
 } from './kernel-plugins.js';
 import { expertSkillContributionsOf } from './expert-package-skills.js';
 import { HostError } from './errors.js';
-import { capabilityEnabledSet, type ToposHost } from './host.js';
+import { capabilityEnabledSet } from './host.js';
 import { readSessionSummon, writeSessionSummon, type SummonRef } from './session-team.js';
 import { assertSummonCapable, summonedPackageOf } from './summon.js';
 import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
@@ -147,6 +145,7 @@ import type { ModelProfile } from './types.js';
 import { workRuntimeFor, type WorkRuntimeInput } from './work-runtime.js';
 import type { WorkRuntime } from './work-executors.js';
 import { createMemoryProposalWorkRuntime, withMemoryProposalRecovery } from './memory-work.js';
+import type { WiringInput } from './run-wiring-types.js';
 
 /**
  * 本宿主的缺省轮数预算。
@@ -197,22 +196,6 @@ export { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from './context-config.js';
  *  3. **标志条件与工具那一侧逐字同义**：一个"提示词说你有流程、工具表里却没有"
  *     的组合，模型会照着说明去调一个不存在的工具。
  */
-interface WiringInput {
-  readonly host: ToposHost;
-  readonly workspace: WorkspaceContext;
-  readonly profile: ModelProfile;
-  readonly sessionId: string;
-  /** `assignee` → 执行体。派给成员或后台作业的项靠它才真的跑起来。 */
-  readonly executors: WorkExecutorRegistry;
-  /**
-   * 宿主的提问应答通道。**外观那几件工具没有它就不该注册**（与 `skill_install`
-   * 同规矩）——装上等于给模型一条「问了必然没人答」的路。
-   */
-  readonly ask: InputResponder;
-  /** 本次运行的中止信号。递给那一问，用户还没答就被中止时它才收得回来。 */
-  readonly signal: AbortSignal;
-}
-
 /** 这一轮开了哪几块，以及带着哪个团队。**判据只此一处**，三个产出都读它。 */
 interface WiringFacts {
   readonly work: boolean;
@@ -898,6 +881,11 @@ async function pluginWiringOf(
      */
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     toolExtensions: [
+      collaborationToolExtension({
+        workspace: input.workspace,
+        parentSessionId: input.sessionId,
+        broker: collaborationBrokerFor(input.host),
+      }),
       ...(facts.work ? [workToolExtension()] : []),
       ...(facts.workflow
         ? [
@@ -972,7 +960,7 @@ async function pluginWiringOf(
      * 顺序逐字照搬（收孤儿 → 子代理面 → 成员名册）：三条今天在工具表上不重叠、
      * 在收场上都只是 `await`，但把顺序写下来比让它随 import 漂移强。
      */
-    agentExtensions: [workAgentExtension(), subagentAgentExtension(), teamAgentExtension()],
+    agentExtensions: runAgentExtensionsFor(input.host),
     extensions,
     promptContext: {
       flags: promptFlagsOf(facts, extensions, pluginFlags),

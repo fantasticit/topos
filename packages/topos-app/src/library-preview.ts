@@ -1,4 +1,4 @@
-export type PreviewMode = 'image' | 'text' | 'pdf' | 'degraded';
+export type PreviewMode = 'image' | 'markdown' | 'text' | 'pdf' | 'degraded';
 
 const TEXTUAL = new Set([
   'application/json',
@@ -9,9 +9,112 @@ const TEXTUAL = new Set([
   'application/sql',
   'application/javascript',
   'application/x-sh',
+  'application/toml',
+  'application/graphql',
+  'application/wasm-text',
 ]);
 
-export function previewModeOf(mediaType: string): PreviewMode {
+const MARKDOWN_EXTENSIONS = new Set(['md', 'mdx', 'markdown', 'mdown', 'mkd']);
+
+const TEXT_EXTENSIONS = new Set([
+  'astro',
+  'bash',
+  'c',
+  'cc',
+  'cfg',
+  'clj',
+  'cljs',
+  'conf',
+  'cpp',
+  'cs',
+  'css',
+  'csv',
+  'dart',
+  'diff',
+  'editorconfig',
+  'env',
+  'erl',
+  'ex',
+  'exs',
+  'fish',
+  'fs',
+  'fsx',
+  'go',
+  'gradle',
+  'graphql',
+  'groovy',
+  'h',
+  'hpp',
+  'hs',
+  'htm',
+  'html',
+  'ini',
+  'java',
+  'js',
+  'json',
+  'json5',
+  'jsonc',
+  'jsx',
+  'kt',
+  'kts',
+  'less',
+  'lua',
+  'm',
+  'make',
+  'mjs',
+  'ml',
+  'mli',
+  'php',
+  'pl',
+  'properties',
+  'ps1',
+  'py',
+  'r',
+  'rb',
+  'rs',
+  'sass',
+  'scala',
+  'scss',
+  'sh',
+  'sql',
+  'svelte',
+  'swift',
+  'toml',
+  'ts',
+  'tsx',
+  'txt',
+  'vue',
+  'xml',
+  'yaml',
+  'yml',
+  'zsh',
+]);
+
+const TEXT_FILENAMES = new Set([
+  'cmakelists.txt',
+  'dockerfile',
+  'gemfile',
+  'makefile',
+  'procfile',
+  'rakefile',
+]);
+
+function extensionOf(name: string): string {
+  const leaf = name.replaceAll('\\', '/').split('/').pop()?.toLowerCase() ?? '';
+  const dot = leaf.lastIndexOf('.');
+  return dot <= 0 ? '' : leaf.slice(dot + 1);
+}
+
+function filenameModeOf(name: string): PreviewMode | undefined {
+  const leaf = name.replaceAll('\\', '/').split('/').pop()?.toLowerCase() ?? '';
+  const extension = extensionOf(leaf);
+  if (MARKDOWN_EXTENSIONS.has(extension)) {
+    return 'markdown';
+  }
+  return TEXT_EXTENSIONS.has(extension) || TEXT_FILENAMES.has(leaf) ? 'text' : undefined;
+}
+
+export function previewModeOf(mediaType: string, name: string = ''): PreviewMode {
   const normalized = mediaType.split(';')[0]?.trim().toLowerCase() ?? '';
   if (normalized.startsWith('image/')) {
     return 'image';
@@ -19,10 +122,15 @@ export function previewModeOf(mediaType: string): PreviewMode {
   if (normalized === 'application/pdf') {
     return 'pdf';
   }
+  if (normalized === 'text/markdown' || normalized === 'text/x-markdown') {
+    return 'markdown';
+  }
   if (normalized.startsWith('text/') || TEXTUAL.has(normalized)) {
     return 'text';
   }
-  return 'degraded';
+  return normalized === '' || normalized === 'application/octet-stream'
+    ? (filenameModeOf(name) ?? 'degraded')
+    : 'degraded';
 }
 
 export function decodePreviewText(bytes: Uint8Array): string {

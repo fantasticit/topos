@@ -54,12 +54,27 @@ function renderStep(onCreateWorkspace: (workspaceId: string, root?: string) => v
 }
 
 describe('引导页的工作区这一步', () => {
-  it('摆的是一个唤起选择器的入口，不是输入框', () => {
+  it('桌面端同时提供选择已有目录与按名称创建', () => {
     const view = renderStep(() => undefined);
 
     expect(view.container.querySelector('[data-onboarding-pick-workspace]')).not.toBeNull();
-    // 敲名字那条路要真的消失：留着它就是同一件事两个入口，而两者的落点规则不一样。
-    expect(view.container.querySelector('[data-onboarding-workspace]')).toBeNull();
+    expect(view.container.querySelector('[data-onboarding-workspace]')).not.toBeNull();
+  });
+
+  it('浏览器里隐藏无效的目录入口，但仍可按名称创建', async () => {
+    delete window.__TOPOS_PICK_FOLDER;
+    const created: string[] = [];
+    const view = renderStep((id) => created.push(id));
+
+    expect(view.container.querySelector('[data-onboarding-pick-workspace]')).toBeNull();
+    await userEvent.type(
+      view.container.querySelector('[data-onboarding-workspace]') as Element,
+      '产品研发',
+    );
+    await userEvent.click(
+      view.container.querySelector('[data-onboarding-create-workspace]') as Element,
+    );
+    expect(created).toEqual(['产品研发']);
   });
 
   it('点它唤起系统文件夹对话框', async () => {
