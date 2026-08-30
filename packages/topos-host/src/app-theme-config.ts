@@ -17,7 +17,7 @@ import { MAX_HERO_BYTES, type AppThemeConfig, type HeroSource } from '@topos/plu
 import { mediaTypeOf } from '@topos/plugin-image-understanding';
 
 import { readDesktopConfig, writeDesktopConfig } from './desktop-config.js';
-import type { WiringInput } from './run-wiring.js';
+import type { WiringInput } from './run-wiring-types.js';
 
 /**
  * 主题那一块要的四样：数据根、应答通道、外观偏好的读写、广播。

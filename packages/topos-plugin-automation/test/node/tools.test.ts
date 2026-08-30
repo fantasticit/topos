@@ -268,6 +268,36 @@ describe('定时任务的四件工具', () => {
     });
   });
 
+  it('两个并发创建同一标识时只有一个成功，另一条不会静默覆盖', async () => {
+    const fx = await fixture();
+
+    const results = await Promise.all([
+      fx.call('automation_create', { ...MINIMAL, prompt: '第一份' }),
+      fx.call('automation_create', { ...MINIMAL, prompt: '第二份' }),
+    ]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => !result.ok)).toHaveLength(1);
+    expect(['第一份', '第二份']).toContain((await fx.store.readTask(MINIMAL.taskId))?.prompt);
+  });
+
+  it('并发修改不同字段时后一项基于最新版本，不丢掉前一项', async () => {
+    const fx = await fixture();
+    await fx.call('automation_create', MINIMAL);
+
+    const results = await Promise.all([
+      fx.call('automation_update', { taskId: MINIMAL.taskId, name: '新名字' }),
+      fx.call('automation_update', { taskId: MINIMAL.taskId, prompt: '新指令' }),
+    ]);
+    const stored = await fx.store.readTask(MINIMAL.taskId);
+
+    expect(results.every((result) => result.ok)).toBe(true);
+    expect({ name: stored?.name, prompt: stored?.prompt }).toEqual({
+      name: '新名字',
+      prompt: '新指令',
+    });
+  });
+
   describe('cron 在 schema 那一层就写不出来', () => {
     it('trigger 只有三个变体，且它们的 kind 是闭集', () => {
       expect(triggerVariantKindsOf(AUTOMATION_CREATE_SCHEMA)).toEqual([

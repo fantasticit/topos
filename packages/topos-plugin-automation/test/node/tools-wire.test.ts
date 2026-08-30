@@ -85,10 +85,10 @@ describe('四件工具的装配', () => {
     const { ctx, run } = await runContext();
     const store = automationStoreFor(ctx, USER);
     const receivers: unknown[] = [];
-    const write = store.writeTask.bind(store);
-    store.writeTask = function wrapped(this: unknown, task) {
+    const createTask = store.createTask.bind(store);
+    store.createTask = function wrapped(this: unknown, task) {
       receivers.push(this);
-      return write(task);
+      return createTask(task);
     };
     const create = toolsOf(run).find((tool) => tool.name === 'automation_create');
 

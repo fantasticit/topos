@@ -183,8 +183,10 @@ describe('盘上那份文档坏了：说的是"改文件"，不是"改参数"', 
 
 describe('写不进盘：说的是"这台机器写不了"，不是"你的参数错了"', () => {
   const refuseWrite = (store: AutomationStore): void => {
-    store.writeTask = () =>
-      Promise.reject(new Error("EROFS: read-only file system, open 'daily-digest.json'"));
+    const reject = () =>
+      Promise.reject<never>(new Error("EROFS: read-only file system, open 'daily-digest.json'"));
+    store.createTask = reject;
+    store.updateTask = reject;
   };
 
   /*
@@ -246,7 +248,7 @@ describe('写不进盘：说的是"这台机器写不了"，不是"你的参数�
    */
   it('落盘层判出来的不合法仍然是 invalid-input，没有被写盘那一档吞掉', async () => {
     const fx = await fixture();
-    fx.store.writeTask = () =>
+    fx.store.createTask = () =>
       Promise.reject(
         new AutomationError('AUTOMATION_TASK_INVALID', '「名称」必须是一段非空文本。'),
       );

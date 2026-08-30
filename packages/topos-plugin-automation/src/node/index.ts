@@ -13,9 +13,11 @@ export {
   type AutomationRawTask,
   type AutomationStore,
   type AutomationStoreOptions,
+  type AutomationMutationCoordinator,
   type AutomationTaskFailure,
   type AutomationTaskScan,
 } from './store.js';
+export { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
 export { automationHealthDetail, automationSchedulerStatusOf } from './health.js';
 export {
   AUTOMATION_TOOL_NAMES,

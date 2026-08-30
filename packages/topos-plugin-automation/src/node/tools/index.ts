@@ -118,9 +118,24 @@ class TaskWriteFailure extends Error {
  * 落盘。**`AutomationError` 原样上抛**——它自己说得出是哪一格不合法，套壳会把那句话
  * 换成一句关于磁盘的错误断言；其余一律归到写盘失败那一档。
  */
-async function writeTaskOf(store: AutomationStore, task: AutomationTask): Promise<AutomationTask> {
+async function createTaskOf(
+  store: AutomationStore,
+  task: AutomationTask,
+): Promise<AutomationTask | null> {
   try {
-    return await store.writeTask(task);
+    return await store.createTask(task);
+  } catch (error) {
+    throw isAutomationError(error) ? error : new TaskWriteFailure('没有写入成功', error);
+  }
+}
+
+async function updateTaskOf(
+  store: AutomationStore,
+  taskId: string,
+  update: (task: AutomationTask) => AutomationTask,
+): Promise<AutomationTask | null> {
+  try {
+    return await store.updateTask(taskId, update);
   } catch (error) {
     throw isAutomationError(error) ? error : new TaskWriteFailure('没有写入成功', error);
   }
@@ -432,9 +447,6 @@ function createTool(deps: ToolDeps): Tool {
             missingWorkspaceTextOf(await workspaceChoicesOf(deps)),
           );
         }
-        if ((await deps.store.readTask(taskId)) !== null) {
-          return toolFailure('invalid-input', duplicateTextOf(taskId));
-        }
         const nowEpochMs = deps.now();
         const task = taskFromToolInput({
           taskId,
@@ -444,7 +456,10 @@ function createTool(deps: ToolDeps): Tool {
           fail,
         });
         const nextEpochMs = nextEpochMsOf(task, nowEpochMs);
-        const saved = await writeTaskOf(deps.store, task);
+        const saved = await createTaskOf(deps.store, task);
+        if (saved === null) {
+          return toolFailure('invalid-input', duplicateTextOf(taskId));
+        }
         return {
           ok: true,
           output: taskReceiptOf({
@@ -509,21 +524,23 @@ function updateTool(deps: ToolDeps): Tool {
       const fail = failFor('修改', String(raw));
       try {
         const taskId = assertId(raw, fail);
-        const previous = await deps.store.readTask(taskId);
-        if (previous === null) {
+        let wasEnabled = false;
+        const nowEpochMs = deps.now();
+        const saved = await updateTaskOf(deps.store, taskId, (current) => {
+          wasEnabled = current.enabled;
+          return taskFromToolInput({
+            taskId,
+            input,
+            previous: current,
+            nowEpochMs,
+            defaultTimeZone: deps.defaultTimeZone,
+            fail,
+          });
+        });
+        if (saved === null) {
           return toolFailure('invalid-input', notFoundTextOf(taskId, await deps.store.scanTasks()));
         }
-        const nowEpochMs = deps.now();
-        const task = taskFromToolInput({
-          taskId,
-          input,
-          previous,
-          nowEpochMs,
-          defaultTimeZone: deps.defaultTimeZone,
-          fail,
-        });
-        const nextEpochMs = nextEpochMsOf(task, nowEpochMs);
-        const saved = await writeTaskOf(deps.store, task);
+        const nextEpochMs = nextEpochMsOf(saved, nowEpochMs);
         return {
           ok: true,
           output: taskReceiptOf({
@@ -535,7 +552,7 @@ function updateTool(deps: ToolDeps): Tool {
              * **只有这次把它改成启用才复述那四条契约**：一次只改提示词的更新每次都
              * 复述一遍执行时机是噪音，而噪音会让真正要紧的那几行沉下去。
              */
-            lifecycle: saved.enabled && !previous.enabled,
+            lifecycle: saved.enabled && !wasEnabled,
           }),
         };
       } catch (error) {

@@ -161,9 +161,11 @@ export interface ScheduleLoopStore {
    * 同一个窗口上先后两条（`claimed` 然后 `failed`）正是它该有的样子。
    */
   appendRun(input: AutomationRunInput): Promise<AutomationRunRecord>;
-  /** 停用耗尽的任务要用的那一对。**先读后写**，理由见 `disableExhausted`。 */
-  readTask(id: string): Promise<AutomationTask | null>;
-  writeTask(task: AutomationTask): Promise<unknown>;
+  /** 在最新文档上停用耗尽任务；读取与写入必须属于同一个互斥区。 */
+  updateTask(
+    id: string,
+    update: (task: AutomationTask) => AutomationTask | Promise<AutomationTask>,
+  ): Promise<AutomationTask | null>;
 }
 
 /**
@@ -422,31 +424,20 @@ async function stepTask(
  *
  * ## 它保证什么、不保证什么
  *
- * `DocStore.write` 是**后写胜、没有 CAS**（`store/types.ts` 明写），而这里是一次
- * read-modify-write——tasks §5.4 点名的正是这个坑。逐条说清能保证到哪一步：
+ * `DocStore.write` 自身是后写胜、没有 CAS，因此这次读改写必须委托给 store 的任务
+ * 互斥区；生产环境的实现使用文件锁，桌面宿主与命令行进程也会排在同一把锁上。
  *
  * - **"不会重跑"不靠它**。那件事由幂等键 + 只追加的运行记录保证（`types.ts` 的
  *   `idempotencyKeyOf` 上写着"不能靠写回停用兜底"）。**这一步只管界面上那句话是不是
  *   真的**——停用写丢了，任务在列表里仍显示"已启用"，但它一次都不会再跑。
- * - **进程内不会自己跟自己抢**：一拍没跑完下一拍进不来（重入闸），而一轮里每条任务
- *   顺序处理。
- * - **跨进程由单实例互斥挡着**：一个数据根同一时刻只许有一个后台服务。
- * - **挡不住的是"用户正好在这一刻保存了这条任务"**：两次写谁后落谁赢。用户的写赢了，
- *   这条任务就还挂着"已启用"——而下一拍会再判一次耗尽、再写一次，**最终一致**。
- *   反过来我们的写赢了，用户那次编辑丢失。这是 `DocStore` 没有 CAS 的直接后果，
- *   本模块消不掉它。
- *
- * **先读再写而不是拿手里那份改**：手里那份是这一拍开头读的，中间隔着一整轮的
- * `await`。拿它写回去等于把这段时间里用户的任何编辑整份盖掉，而重读把窗口收窄到
- * "读完到写完"这一小段。收窄不等于消除，但两者的量级差得很远。
+ * - **不会拿轮开头的旧快照覆盖用户编辑**：回调拿到的是互斥区内重新读取的最新版本。
+ * - **删除不会被复活**：任务在取得锁之前已被删除时，`updateTask` 返回 `null`，不再写回。
+ * - **不同进程不会穿透**：互斥的所有权在存储层，不依赖调度循环的单实例约束。
  */
 async function disableExhausted(options: ScheduleLoopOptions, taskId: string): Promise<void> {
-  const fresh = await options.store.readTask(taskId);
-  // 已经被删掉、或已经是停用的，就没有可做的事——不要平白写一次盘。
-  if (fresh === null || !fresh.enabled) {
-    return;
-  }
-  await options.store.writeTask({ ...fresh, enabled: false });
+  await options.store.updateTask(taskId, (fresh) =>
+    fresh.enabled ? { ...fresh, enabled: false } : fresh,
+  );
 }
 
 /** 还没落地的那些：登记进去，收场时等它们。 */

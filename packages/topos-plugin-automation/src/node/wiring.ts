@@ -43,6 +43,7 @@ import { daemonHeartbeatPath, parseHeartbeat } from '@topos/core/health';
 import { automationRunsDirSegments, type AutomationRunRecord } from '../types.js';
 
 import { createAutomationStore, type AutomationStore } from './store.js';
+import { createFileAutomationMutationCoordinator } from './task-mutation-coordinator.js';
 
 /**
  * 后台服务这一刻的处境。
@@ -415,6 +416,7 @@ export function automationStoreFor(
     userId,
     now: Date.now,
     defaultTimeZone: automationTimeZone(),
+    mutations: createFileAutomationMutationCoordinator(process.home),
   });
   perUser.set(userId, store);
   return store;

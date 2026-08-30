@@ -91,6 +91,12 @@ export interface AutomationStoreOptions {
    * 写在一个地方，用例里也钉得住。
    */
   readonly defaultTimeZone: string;
+  /** 任务文档的读改写互斥；生产环境由文件锁实现，覆盖多个宿主进程。 */
+  readonly mutations?: AutomationMutationCoordinator | undefined;
+}
+
+export interface AutomationMutationCoordinator {
+  runExclusive<T>(key: string, task: () => Promise<T>): Promise<T>;
 }
 
 /** 一份读不回来的任务文档。**它自己那条错原样带着**——那是用户唯一照得着修的东西。 */
@@ -158,6 +164,13 @@ export interface AutomationStore {
   readTask(id: string): Promise<AutomationTask | null>;
   /** 新建或整条替换。校验与读盘同一套，因此存得进去的一定读得回来。 */
   writeTask(task: AutomationTask): Promise<AutomationTask>;
+  /** 仅在不存在时新建；重名返回 `null`。检查与写入属于同一个互斥区。 */
+  createTask(task: AutomationTask): Promise<AutomationTask | null>;
+  /** 在最新版本上改动；不存在返回 `null`。读取与写入属于同一个互斥区。 */
+  updateTask(
+    id: string,
+    update: (task: AutomationTask) => AutomationTask | Promise<AutomationTask>,
+  ): Promise<AutomationTask | null>;
   /** 物理删，与用户手工删掉那个文件是同一件事；本就不存在时返回 `false`。 */
   deleteTask(id: string): Promise<boolean>;
   /** 追加一条运行记录，连同**当时那份任务定义的快照**。 */
@@ -250,13 +263,48 @@ function parseErrorOf(
 /** 任务定义那一面（`DocStore`）。 */
 type TaskFacet = Pick<
   AutomationStore,
-  'scanTasks' | 'scanRawTasks' | 'listTasks' | 'readTask' | 'writeTask' | 'deleteTask'
+  | 'scanTasks'
+  | 'scanRawTasks'
+  | 'listTasks'
+  | 'readTask'
+  | 'writeTask'
+  | 'createTask'
+  | 'updateTask'
+  | 'deleteTask'
 >;
+
+async function readTaskFrom(
+  docs: AutomationStoreOptions['docs'],
+  userId: string,
+  defaultTimeZone: string,
+  id: string,
+): Promise<AutomationTask | null> {
+  const taskId = assertId(id, invalidTask(String(id)));
+  const key = automationTaskKey(userId, taskId);
+  const text = await docs.read(key);
+  return text === null ? null : parseTask(key, taskId, text, defaultTimeZone);
+}
+
+async function writeTaskTo(
+  docs: AutomationStoreOptions['docs'],
+  userId: string,
+  defaultTimeZone: string,
+  task: AutomationTask,
+): Promise<AutomationTask> {
+  const id = assertId(task?.taskId, invalidTask(String(task?.taskId)));
+  const normalized = taskFrom(id, task as unknown as Record<string, unknown>, {
+    fail: invalidTask(id),
+    defaultTimeZone,
+  });
+  await docs.write(automationTaskKey(userId, id), documentOf(normalized));
+  return normalized;
+}
 
 function createTaskFacet(
   docs: AutomationStoreOptions['docs'],
   userId: string,
   defaultTimeZone: string,
+  mutations: AutomationMutationCoordinator,
 ): TaskFacet {
   const prefix = automationTasksPrefix(userId);
   /**
@@ -317,6 +365,9 @@ function createTaskFacet(
     return rows;
   };
 
+  const readTask = (id: string) => readTaskFrom(docs, userId, defaultTimeZone, id);
+  const writeTask = (task: AutomationTask) => writeTaskTo(docs, userId, defaultTimeZone, task);
+
   return {
     scanTasks,
     scanRawTasks,
@@ -332,26 +383,35 @@ function createTaskFacet(
       return scan.tasks;
     },
 
-    async readTask(id: string): Promise<AutomationTask | null> {
-      const taskId = assertId(id, invalidTask(String(id)));
-      const key = automationTaskKey(userId, taskId);
-      const text = await docs.read(key);
-      return text === null ? null : parseTask(key, taskId, text, defaultTimeZone);
-    },
+    readTask,
 
     async writeTask(task: AutomationTask): Promise<AutomationTask> {
       const id = assertId(task?.taskId, invalidTask(String(task?.taskId)));
-      const normalized = taskFrom(id, task as unknown as Record<string, unknown>, {
-        fail: invalidTask(id),
-        defaultTimeZone,
+      return mutations.runExclusive(id, () => writeTask(task));
+    },
+
+    async createTask(task: AutomationTask): Promise<AutomationTask | null> {
+      const id = assertId(task?.taskId, invalidTask(String(task?.taskId)));
+      return mutations.runExclusive(id, async () =>
+        (await readTask(id)) === null ? writeTask(task) : null,
+      );
+    },
+
+    async updateTask(id, update): Promise<AutomationTask | null> {
+      const taskId = assertId(id, invalidTask(String(id)));
+      return mutations.runExclusive(taskId, async () => {
+        const current = await readTask(taskId);
+        if (current === null) {
+          return null;
+        }
+        const next = await update(current);
+        return next === current ? current : writeTask(next);
       });
-      await docs.write(automationTaskKey(userId, id), documentOf(normalized));
-      return normalized;
     },
 
     async deleteTask(id: string): Promise<boolean> {
       const taskId = assertId(id, invalidTask(String(id)));
-      return docs.delete(automationTaskKey(userId, taskId));
+      return mutations.runExclusive(taskId, () => docs.delete(automationTaskKey(userId, taskId)));
     },
   };
 }
@@ -463,8 +523,19 @@ export function createAutomationStore(options: AutomationStoreOptions): Automati
     options.defaultTimeZone,
     invalidTask(userId),
   );
+  let queue: Promise<unknown> = Promise.resolve();
+  const fallback: AutomationMutationCoordinator = {
+    runExclusive<T>(_key: string, task: () => Promise<T>): Promise<T> {
+      const next = queue.then(task, task);
+      queue = next.then(
+        () => undefined,
+        () => undefined,
+      );
+      return next;
+    },
+  };
   return {
-    ...createTaskFacet(options.docs, userId, defaultTimeZone),
+    ...createTaskFacet(options.docs, userId, defaultTimeZone, options.mutations ?? fallback),
     ...createRunFacet(options.runs, options.now, defaultTimeZone),
   };
 }
