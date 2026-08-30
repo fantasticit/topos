@@ -1,7 +1,7 @@
 /**
  * composer 队头应答：审批回车不提交；kernel / 未知没有允许键；选择题带 choiceId。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -301,5 +301,100 @@ describe('composer 应答面', () => {
     expect(field.value).toBe('hello');
     rerender(<ComposerAnswer pending={pendingOf('q2')} onAnswer={() => undefined} />);
     expect((document.querySelector('[data-answer-text]') as HTMLTextAreaElement).value).toBe('');
+  });
+});
+
+describe('composer 自由回答快捷键', () => {
+  it('输入法组合阶段的 Enter 不提交回答', () => {
+    const calls: unknown[] = [];
+    render(
+      <ComposerAnswer
+        pending={{ id: 'q-ime', request: { type: 'input', prompt: '请补充说明' } }}
+        sendShortcut="enter"
+        onAnswer={(payload) => calls.push(payload)}
+      />,
+    );
+    const field = document.querySelector('[data-answer-text]') as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: '拼音' } });
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+
+    expect(calls).toEqual([]);
+    expect(field.value).toBe('拼音');
+  });
+
+  it('旧版 WebView 的 IME keyCode 229 不提交回答', () => {
+    const calls: unknown[] = [];
+    render(
+      <ComposerAnswer
+        pending={{ id: 'q-ime-legacy', request: { type: 'input', prompt: '请补充说明' } }}
+        sendShortcut="enter"
+        onAnswer={(payload) => calls.push(payload)}
+      />,
+    );
+    const field = document.querySelector('[data-answer-text]') as HTMLTextAreaElement;
+    fireEvent.change(field, { target: { value: '拼音' } });
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 });
+
+    expect(calls).toEqual([]);
+    expect(field.value).toBe('拼音');
+  });
+
+  it('默认 Enter 换行，Cmd+Enter 提交完整的多行回答', async () => {
+    const user = userEvent.setup();
+    const calls: unknown[] = [];
+    render(
+      <ComposerAnswer
+        pending={{ id: 'q-lines', request: { type: 'input', prompt: '请补充说明' } }}
+        onAnswer={(payload) => calls.push(payload)}
+      />,
+    );
+    const field = document.querySelector('[data-answer-text]') as HTMLTextAreaElement;
+    await user.type(field, '第一行{Enter}第二行');
+
+    expect(calls).toEqual([]);
+    expect(field.value).toBe('第一行\n第二行');
+
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    expect(calls).toEqual([{ type: 'input', outcome: 'answered', value: '第一行\n第二行' }]);
+  });
+
+  it('选项里的其他补充同样允许 Enter 换行', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const calls: unknown[] = [];
+    render(<ComposerAnswer pending={choicePending} onAnswer={(payload) => calls.push(payload)} />);
+    const field = document.querySelector('[data-answer-text]') as HTMLTextAreaElement;
+    await user.type(field, '第一行{Enter}第二行');
+
+    expect(calls).toEqual([]);
+    expect(field.value).toBe('第一行\n第二行');
+
+    await user.keyboard('{Meta>}{Enter}{/Meta}');
+    expect(calls).toEqual([{ type: 'input', outcome: 'answered', value: '第一行\n第二行' }]);
+  });
+
+  it('待回答工具栏沿用用户选择的发送快捷键', async () => {
+    const user = userEvent.setup();
+    const calls: unknown[] = [];
+    render(
+      <AppComposer
+        workspaceId="w"
+        sandboxMode="workspace-write"
+        placement="transcript"
+        composerSendShortcut="enter"
+        dispatch={() => undefined}
+        pending={{ id: 'q-shortcut', request: { type: 'input', prompt: '请补充说明' } }}
+        onAnswer={(payload) => calls.push(payload)}
+      />,
+    );
+    const field = document.querySelector('[data-answer-text]') as HTMLTextAreaElement;
+    await user.type(field, '第一行');
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    await user.keyboard('第二行');
+
+    expect(calls).toEqual([]);
+    expect(field.value).toBe('第一行\n第二行');
+
+    await user.keyboard('{Enter}');
+    expect(calls).toEqual([{ type: 'input', outcome: 'answered', value: '第一行\n第二行' }]);
   });
 });

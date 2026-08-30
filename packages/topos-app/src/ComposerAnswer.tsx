@@ -3,6 +3,9 @@ import { Button, Input } from 'antd';
 
 import type { InputRequest } from '@topos/core/protocol';
 import { ComposerChoiceCard } from './ComposerChoiceCard.js';
+import { MarkdownBody } from './MarkdownBody.js';
+import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
+import { answerEnterIntent, insertAnswerLineBreak } from './composer-answer-key.js';
 import {
   answerPayloadOf,
   type AnswerAction,
@@ -14,8 +17,10 @@ import { desktopOpenerOf, openExternalLink } from './open-link.js';
 
 export function ComposerAnswer(props: {
   pending: PendingRequest;
+  sendShortcut?: ComposerSendShortcut;
   onAnswer: (payload: RequestAnswer) => void;
 }) {
+  const sendShortcut = props.sendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
   const reply = (action: AnswerAction) => {
     const payload = answerPayloadOf(props.pending, action);
     if (payload !== undefined) {
@@ -32,14 +37,25 @@ export function ComposerAnswer(props: {
         }
       }}
     >
-      {answerBodyOf(props.pending, reply)}
+      {answerBodyOf(props.pending, sendShortcut, reply)}
     </div>
   );
 }
 
-function answerBodyOf(pending: PendingRequest, onAction: (action: AnswerAction) => void) {
+function answerBodyOf(
+  pending: PendingRequest,
+  sendShortcut: ComposerSendShortcut,
+  onAction: (action: AnswerAction) => void,
+) {
   if (pending.request.type === 'input') {
-    return <InputAnswer request={pending.request} pendingId={pending.id} onAction={onAction} />;
+    return (
+      <InputAnswer
+        request={pending.request}
+        pendingId={pending.id}
+        sendShortcut={sendShortcut}
+        onAction={onAction}
+      />
+    );
   }
   if (pending.request.type === 'permission') {
     return <PermissionAnswer pending={pending} onAction={onAction} />;
@@ -119,6 +135,7 @@ function PermissionAnswer(props: {
 function InputAnswer(props: {
   request: InputRequest;
   pendingId: string;
+  sendShortcut: ComposerSendShortcut;
   onAction: (action: AnswerAction) => void;
 }) {
   const [draft, setDraft] = useState(props.request.defaultValue ?? '');
@@ -136,6 +153,7 @@ function InputAnswer(props: {
         prompt={props.request.prompt}
         choices={choices}
         multiple={props.request.multiple === true}
+        sendShortcut={props.sendShortcut}
         onAction={props.onAction}
       />
     );
@@ -153,10 +171,15 @@ function InputAnswer(props: {
           setDraft(event.target.value);
         }}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter' || event.shiftKey || multiline) {
+          const intent = answerEnterIntent(props.sendShortcut, event.nativeEvent);
+          if (intent === 'native') {
             return;
           }
           event.preventDefault();
+          if (intent === 'line-break') {
+            setDraft(insertAnswerLineBreak(event.currentTarget));
+            return;
+          }
           props.onAction({ kind: 'text', value: draft });
         }}
       />
@@ -189,7 +212,9 @@ function UrlAnswer(props: { request: InputRequest; onAction: (action: AnswerActi
   const href = safeUrl(props.request.url ?? '');
   return (
     <div className={styles.card} data-answer-url="true">
-      <p className={styles.prompt}>{props.request.prompt}</p>
+      <div className={styles.prompt} data-answer-url-prompt="true">
+        <MarkdownBody text={props.request.prompt} live={false} />
+      </div>
       {href === undefined ? null : (
         <a
           href={href}

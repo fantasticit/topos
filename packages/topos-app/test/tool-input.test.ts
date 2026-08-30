@@ -35,6 +35,11 @@ describe('工具入参摘要', () => {
     expect(toolSummaryOf('Bash', { command: 'pnpm test\n# 第二行' })).toBe('pnpm test');
   });
 
+  it('向用户提问报出第一段，同时兼容旧字符串入参', () => {
+    expect(toolSummaryOf('ask_user', { prompt: ['第一段', '第二段'] })).toBe('第一段');
+    expect(toolSummaryOf('ask_user', { prompt: '旧版问题' })).toBe('旧版问题');
+  });
+
   it('任务列表报出条目数或标题', () => {
     expect(toolSummaryOf('work_create', { items: [{ title: 'a' }, { title: 'b' }] })).toBe('2 项');
     expect(toolSummaryOf('work_update', { id: 'w-7', status: 'done' })).toBe('w-7 → 已完成');

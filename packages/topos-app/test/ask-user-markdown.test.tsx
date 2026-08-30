@@ -12,16 +12,18 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ComposerChoiceCard } from '@/ComposerChoiceCard.js';
+import { ComposerAnswer } from '@/ComposerAnswer.js';
 import { RequestCard } from '@/RequestCard.js';
 import type { GuiRow } from '@/transcript-model.js';
 
 const PROMPT = '要不要**现在**改？\n\n```ts\nconst a = 1;\n```';
+const PARAGRAPH_PROMPT = '第一段\n\n第二段';
 
 afterEach(() => {
   cleanup();
 });
 
-function inputRow(): GuiRow {
+function inputRow(prompt = PROMPT): GuiRow {
   return {
     id: 'r1',
     kind: 'request',
@@ -29,7 +31,7 @@ function inputRow(): GuiRow {
     frozen: false,
     requestType: 'input',
     callId: 'c1',
-    preview: PROMPT,
+    preview: prompt,
   };
 }
 
@@ -58,5 +60,58 @@ describe('提问正文按 markdown 渲染', () => {
     const host = document.querySelector('[data-answer-prompt]');
     expect(host?.querySelector('[data-streamdown="strong"]')).not.toBeNull();
     expect(host?.querySelector('pre')).not.toBeNull();
+  });
+
+  it('提问正文仍保留 GFM 表格解析', () => {
+    const table = '| A | B |\n| - | - |\n| 1 | 2 |';
+    render(
+      <ComposerChoiceCard
+        pendingId="p-table"
+        prompt={table}
+        choices={[{ id: 'continue', label: '继续' }]}
+        onAction={() => undefined}
+      />,
+    );
+
+    expect(document.querySelector('[data-answer-prompt] table')).not.toBeNull();
+  });
+
+  it('输入框上方把结构化段落渲染为两个段落', () => {
+    render(
+      <ComposerChoiceCard
+        pendingId="p2"
+        prompt={PARAGRAPH_PROMPT}
+        choices={[{ id: 'continue', label: '继续' }]}
+        onAction={() => undefined}
+      />,
+    );
+
+    expect(document.querySelector('[data-answer-prompt]')?.querySelectorAll('p')).toHaveLength(2);
+  });
+
+  it('转录里的提问卡片同样渲染结构化段落', () => {
+    render(<RequestCard row={inputRow(PARAGRAPH_PROMPT)} />);
+
+    expect(document.querySelector('[data-request-prompt]')?.querySelectorAll('p')).toHaveLength(2);
+  });
+
+  it('链接型提问卡片同样渲染结构化段落', () => {
+    render(
+      <ComposerAnswer
+        pending={{
+          id: 'p-url',
+          request: {
+            type: 'input',
+            prompt: PARAGRAPH_PROMPT,
+            url: 'https://127.0.0.1/authorize',
+          },
+        }}
+        onAnswer={() => undefined}
+      />,
+    );
+
+    expect(document.querySelector('[data-answer-url-prompt]')?.querySelectorAll('p')).toHaveLength(
+      2,
+    );
   });
 });

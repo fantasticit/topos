@@ -79,6 +79,18 @@ function textOf(input: unknown, key: string): string | undefined {
   return value.trim();
 }
 
+function textOrFirstOf(input: unknown, key: string): string | undefined {
+  const text = textOf(input, key);
+  if (text !== undefined || typeof input !== 'object' || input === null) {
+    return text;
+  }
+  const value = (input as Record<string, unknown>)[key];
+  const first = Array.isArray(value)
+    ? value.find((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : undefined;
+  return first?.trim();
+}
+
 function firstLine(value: string): string {
   return value.split('\n')[0]?.trim() ?? '';
 }
@@ -167,7 +179,7 @@ const SUMMARIES: Readonly<
   blackboard_write: (input) => joined(textOf(input, 'team'), textOf(input, 'title')),
   workflow_load: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
   workflow_start: (input) => textOf(input, 'name') ?? textOf(input, 'id'),
-  ask_user: (input) => firstLine(textOf(input, 'prompt') ?? '') || undefined,
+  ask_user: (input) => firstLine(textOrFirstOf(input, 'prompt') ?? '') || undefined,
 };
 
 /**

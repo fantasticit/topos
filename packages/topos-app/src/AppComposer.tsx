@@ -318,7 +318,11 @@ export function AppComposer(props: {
     return null;
   }
   if (props.pending !== undefined) {
-    return answering({ ...props, placement: props.placement }, workspaces, props.pending);
+    return answering(
+      { ...props, placement: props.placement, composerSendShortcut },
+      workspaces,
+      props.pending,
+    );
   }
   const files = matchingFiles(props.files ?? [], atNeedle ?? '');
   const skills = listedSkills(props.assets ?? []);
@@ -559,6 +563,7 @@ function AnsweringComposer(props: {
   dispatch: (action: AppAction) => void;
   models: readonly ListedModel[];
   currentModelId: string | null;
+  composerSendShortcut: ComposerSendShortcut;
   pending: PendingRequest;
   /**
    * 这一轮还在跑吗。**待答时它就是 `true`**——`needs-input` 的语义是
@@ -593,6 +598,7 @@ function AnsweringComposer(props: {
             <div className={styles.field}>
               <ComposerAnswer
                 pending={props.pending}
+                sendShortcut={props.composerSendShortcut}
                 onAnswer={(payload) => {
                   props.onAnswer?.(payload);
                 }}
@@ -652,6 +658,7 @@ function answering(
     /** `hidden` 在调用点之前已经早返回，所以这里只剩两种。 */
     placement: 'launchpad' | 'transcript';
     dispatch: (action: AppAction) => void;
+    composerSendShortcut: ComposerSendShortcut;
     models?: readonly ListedModel[];
     currentModelId?: string | null;
     busy?: boolean;
@@ -674,6 +681,7 @@ function answering(
       dispatch={props.dispatch}
       models={props.models ?? []}
       currentModelId={props.currentModelId ?? null}
+      composerSendShortcut={props.composerSendShortcut}
       pending={pending}
       busy={props.busy === true}
       onStop={() => {
