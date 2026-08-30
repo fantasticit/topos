@@ -196,6 +196,25 @@ describe('成员的中止信号挂会话名册，不挂团长那一次运行', (
     expect(outcome.reason).toContain('用户按了停止');
   }, 30_000);
 
+  it('成员不响应中止时，取消仍立即结算名册并解除主运行等待', async () => {
+    const members = createMemberRegistry();
+    const ticket = members.begin({ workId: 'w-失联成员', member: '撰稿' });
+
+    members.cancelAll('用户按了停止');
+    const settled = await members.claimSettled();
+
+    expect(ticket.signal.aborted).toBe(true);
+    expect(members.inFlight()).toEqual([]);
+    expect(settled).toEqual([
+      {
+        workId: 'w-失联成员',
+        member: '撰稿',
+        status: 'interrupted',
+        reason: '用户按了停止',
+      },
+    ]);
+  });
+
   it('成员挂死时墙钟上限把它掐掉并留痕——否则整条会话永远转圈', async () => {
     fixture = await makeAgentFixture({ attempts: [textStep('团长这一轮用不到')] });
     const gate = gatedTransport();

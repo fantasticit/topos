@@ -103,6 +103,8 @@ export function TranscriptPane(props: {
    * 不能用回放帧末尾那个现编的 0，也不能用帧时刻相减伪造。
    */
   historicalDurations?: readonly (number | undefined)[];
+  /** 与助手轮次对齐的原运行收场时刻。 */
+  historicalFinishedAts?: readonly (number | undefined)[];
   /** 与助手轮次对齐的原运行标识；历史产物据此回到产生它的那一轮。 */
   historicalRunIds?: readonly (string | undefined)[];
   /**
@@ -128,6 +130,10 @@ export function TranscriptPane(props: {
   const surface = surfaceRows(props.transcript.rows);
   const surfaceBlocks = groupTurns(surface);
   const durationByRowId = durationRowsOf(surfaceBlocks, props.historicalDurations ?? []);
+  const finishedAtByRowId = assistantValuesByRowIdOf(
+    surfaceBlocks,
+    props.historicalFinishedAts ?? [],
+  );
   const rows = windowRows(surface, TRANSCRIPT_WINDOW);
   const blocks = groupTurns(rows);
   const phase = props.session?.phase ?? SETTLED;
@@ -161,15 +167,20 @@ export function TranscriptPane(props: {
             const historicalDurationMs = block.rows
               .map((row) => durationByRowId.get(row.id))
               .find((duration) => duration !== undefined);
+            const historicalFinishedAt = block.rows
+              .map((row) => finishedAtByRowId.get(row.id))
+              .find((at) => at !== undefined);
             return (
               <AssistantTurn
                 key={block.rows[0]?.id ?? 'assistant'}
                 rows={block.rows}
+                today={today}
                 phase={index === blocks.length - 1 ? phase : SETTLED}
                 pendingIds={pendingIds}
                 outcomes={outcomes}
                 board={props.board ?? emptyBoard()}
                 {...(historicalDurationMs === undefined ? {} : { historicalDurationMs })}
+                {...(historicalFinishedAt === undefined ? {} : { historicalFinishedAt })}
                 historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
                 onOpenLibrary={props.onOpenLibrary}
                 {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
@@ -214,6 +225,27 @@ function durationRowsOf(
     if (duration !== undefined) {
       for (const row of block.rows) {
         byRow.set(row.id, duration);
+      }
+    }
+  }
+  return byRow;
+}
+
+function assistantValuesByRowIdOf<T>(
+  blocks: ReturnType<typeof groupTurns>,
+  values: readonly (T | undefined)[],
+): ReadonlyMap<string, T> {
+  const byRow = new Map<string, T>();
+  let assistantIndex = 0;
+  for (const block of blocks) {
+    if (block.kind !== 'assistant') {
+      continue;
+    }
+    const value = values[assistantIndex];
+    assistantIndex += 1;
+    if (value !== undefined) {
+      for (const row of block.rows) {
+        byRow.set(row.id, value);
       }
     }
   }
@@ -296,6 +328,7 @@ function UserTurn(props: { row: GuiRow; today: number; onOpenFile?: (id: string)
 
 function AssistantTurn(props: {
   rows: readonly GuiRow[];
+  today: number;
   phase: UiSession['phase'];
   pendingIds: readonly string[];
   outcomes: UiSession['requestOutcomes'];
@@ -303,14 +336,15 @@ function AssistantTurn(props: {
   onOpenLibrary?: (() => void) | undefined;
   onOpenArtifact?: ((id: string) => void) | undefined;
   historicalDurationMs?: number | undefined;
+  historicalFinishedAt?: number | undefined;
   historicalArtifacts?: readonly GuiRow[] | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
   const copyId = textRows[0]?.id ?? props.rows[0]?.id;
-  const durationMs =
-    props.rows.find((row) => row.durationMs !== undefined)?.durationMs ??
-    props.historicalDurationMs;
+  const settlementRow = props.rows.find((row) => row.durationMs !== undefined);
+  const durationMs = settlementRow?.durationMs ?? props.historicalDurationMs;
+  const finishedAt = settlementRow?.at ?? props.historicalFinishedAt;
   const liveArtifacts = props.rows.filter((row) => row.kind === 'artifact');
   const liveArtifactIds = new Set(liveArtifacts.map((row) => row.id));
   const artifacts = [
@@ -365,7 +399,7 @@ function AssistantTurn(props: {
           </section>
         )}
       </div>
-      {copyId === undefined && durationMs === undefined ? null : (
+      {copyId === undefined && durationMs === undefined && finishedAt === undefined ? null : (
         <div className={styles.actions} data-row-actions="true">
           {copyId === undefined ? null : (
             <Button
@@ -382,6 +416,15 @@ function AssistantTurn(props: {
             <span className={styles.duration} data-assistant-duration={String(durationMs)}>
               {durationTextOf(durationMs)}
             </span>
+          )}
+          {finishedAt === undefined ? null : (
+            <time
+              className={styles.assistantAt}
+              data-assistant-at={String(finishedAt)}
+              dateTime={new Date(finishedAt).toISOString()}
+            >
+              {timeTextOf(finishedAt, props.today)}
+            </time>
           )}
         </div>
       )}

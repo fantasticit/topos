@@ -29,6 +29,7 @@
  * 对的——所以这不是协议的问题，是桌面宿主漏了一步。
  */
 import { extensionDisplayEvent } from '@topos/core/extension';
+import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import { describe, expect, it } from 'vitest';
 
 import type { RunDriver } from '@/host.js';
@@ -79,7 +80,12 @@ async function sentEvents(): Promise<readonly Record<string, unknown>[]> {
       host.onEnvelope(listener);
       host.attach(listener, 's', 0);
       await host.submit('s', '干点活', 'workspace-write');
-      return eventsOf(seen);
+      /*
+       * **用户那一轮不算数**：它现在也走实时帧（`session-frames.ts` 的规矩一），
+       * 而这份用例问的是"插件事件到了客户端长什么样"。不滤掉的话，断言里就要写上
+       * 一条与被测对象毫无关系的 `notice`。
+       */
+      return eventsOf(seen).filter((event) => event.code !== REPLAY_NOTICE_CODES.user);
     },
     { driver: pluginDriver },
   );

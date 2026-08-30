@@ -35,7 +35,7 @@ async function seedHistory(host: Host, sessionId: string): Promise<void> {
   const log = openSessionLog({ store: workspace.events, sessionId });
   await log.append([
     { type: 'session.started', sessionId },
-    { type: 'user.message', text: '昨天说的那件事' },
+    { type: 'user.message', text: '昨天说的那件事', at: 1_700_000_000_000 },
     { type: 'assistant.message', text: '我记得，接着说' },
   ] as never);
 }
@@ -58,6 +58,7 @@ describe('attach 一个历史会话', () => {
       const text = textOf(seen);
       expect(text).toContain('昨天说的那件事');
       expect(text).toContain('我记得，接着说');
+      expect(text).toContain('"at":1700000000000');
     });
   });
 

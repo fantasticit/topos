@@ -18,6 +18,7 @@ import type { MemoryPort } from './use-memory.js';
 import type { McpPort } from './use-mcp.js';
 import type { TeamPicker } from './use-team-picker.js';
 import type { SummonPort } from './use-summon.js';
+import type { SessionQueuePort } from './use-session-queue.js';
 import type { SummonRef } from './summon-catalog.js';
 import type { AppState, AppAction, LaunchpadAsset } from './app-state.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
@@ -39,6 +40,7 @@ export interface ShellProps {
   transcript: TranscriptState;
   /** 有可见输出的历史运行墙钟，按完整转录的助手轮次对齐；缺席时不编造数值。 */
   historicalDurations?: readonly (number | undefined)[] | undefined;
+  historicalFinishedAts?: readonly (number | undefined)[] | undefined;
   /** 与历史助手轮次对齐的原运行标识，用于恢复每轮产物归属。 */
   historicalRunIds?: readonly (string | undefined)[] | undefined;
   /**
@@ -87,6 +89,13 @@ export interface ShellProps {
    * **不给即那四处都不出现**（与 `actions` / `diagnostics` 同一套待遇），不是点了没反应。
    */
   summon?: SummonPort | undefined;
+  /**
+   * 当前会话还排着的那些话，以及对它们的四种操作。
+   *
+   * **不给即排队条整条不渲染**（与 `summon` 同一套待遇）：没连上后台服务、或者还没
+   * 有当前会话时就是这一档，摆一根点了没反应的条比不摆更糟。
+   */
+  queue?: SessionQueuePort | undefined;
   /**
    * 技能页上那句「另有 N 个技能由已安装的专家提供」。**不给即那一句不出现。**
    *

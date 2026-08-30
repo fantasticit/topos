@@ -195,7 +195,8 @@
  * 这一段跑了多久，摆在正文末尾。与用户那一侧的时刻同一个视觉分量——
  * 它们回答的是同一类问题（这件事发生在什么时候、花了多久），不该一个比一个重。
  */
-.duration {
+.duration,
+.assistantAt {
   display: inline-flex;
   align-items: center;
   height: 28px;

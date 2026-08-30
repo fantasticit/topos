@@ -68,13 +68,13 @@ export interface GuiRow {
   /**
    * 这一行**什么时候发生的**（Unix 毫秒）。
    *
-   * 今天只有用户自己发的那一句有：它由提交那一瞬的本机时钟记下，经 `local-user`
-   * 动作带进来（会话日志里 `user.message` 一条都不带 `at`，协议里也没有"用户消息"
-   * 这种事件——这一刻**只有客户端说得出**）。
+   * 用户轮次取宿主构造 `QueuedInput` 时的 `at`：它是提交时刻，排队等待不会改写。
+   * 助手收场行取实时 `run.finished` 帧头的 `ts`；历史轮次则由
+   * `run.settled.at` 经可观测回放补回。
    *
    * **不许拿帧头的 `ts` 顶替。** 历史会话是宿主现投影出来的（`history-replay.ts`
    * 现编一份日志本），那批帧的 `ts` 是**此刻**；照抄它，昨天的对话会集体盖上今天的
-   * 时刻戳，而屏幕上毫无破绽。缺席就是缺席——界面那时干脆不摆这一格。
+   * 时刻戳。回放只认事件自带的 `at`，缺席就不摆。
    */
   readonly at?: number | undefined;
   /**
@@ -255,6 +255,8 @@ export function emptyTranscript(): TranscriptState {
  */
 export interface FrameContext {
   readonly replay?: boolean;
+  /** 发送端为这帧记下的时刻；回放帧不能把它当原事实时刻。 */
+  readonly frameAt?: number;
 }
 
 /**
@@ -313,7 +315,12 @@ export function applyFrameWith(
     seen,
     frame.event as { type: string } & Record<string, unknown>,
     runId,
-    context,
+    {
+      ...context,
+      ...(typeof (frame as { ts?: unknown }).ts === 'number'
+        ? { frameAt: (frame as { ts: number }).ts }
+        : {}),
+    },
   );
 }
 
@@ -505,6 +512,7 @@ function appendUserTurn(
         preview: text,
         seq,
         role: 'user',
+        ...(typeof event.at === 'number' && Number.isFinite(event.at) ? { at: event.at } : {}),
       },
       runId,
     ),

@@ -23,6 +23,14 @@ import {
   searchLibrary,
 } from './library-rpc.js';
 import { revealWorkspace } from './reveal.js';
+import {
+  beginQueuedEdit,
+  cancelQueuedEdit,
+  promoteQueued,
+  removeQueued,
+  reorderQueue,
+  updateQueued,
+} from './run-queue.js';
 import { handleCapability } from './capability-rpc.js';
 import { AUTOMATION_METHODS, handleAutomation } from './automation-rpc.js';
 import { DIAGNOSTICS_METHODS, handleDiagnostics } from './diagnostics-rpc.js';
@@ -139,6 +147,37 @@ const METHODS: Record<string, MethodHandler> = {
   'session.submit': submitFrom,
   'session.interrupt': interruptFrom,
   'session.answer': answerFrom,
+  /*
+   * **队列控制面。** 一律按 `id` 定位而不是下标：出队随时可能发生（泵认领、放行失败
+   * 回填队首），用户按下按钮时看到的那个位置，请求送达时可能已经指向别人了。
+   *
+   * 三条变更**回执要说得出失败是哪一种**（`QueueChange`）：「刚被放行」与「根本没有
+   * 这个 id」在队列里都表现为找不到，但对用户是完全不同的两句话。改序没有这一档——
+   * 它认不出的身份一律忽略，真实的项一个都不会丢。
+   */
+  'session.queue.reorder': (host, params) => {
+    reorderQueue(
+      host,
+      requiredString(params, 'sessionId'),
+      optionalStringArray(params, 'ids') ?? [],
+    );
+    return { ok: true };
+  },
+  'session.queue.remove': (host, params) =>
+    removeQueued(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
+  'session.queue.update': (host, params) =>
+    updateQueued(
+      host,
+      requiredString(params, 'sessionId'),
+      requiredString(params, 'id'),
+      requiredString(params, 'text'),
+    ),
+  'session.queue.edit.start': (host, params) =>
+    beginQueuedEdit(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
+  'session.queue.edit.cancel': (host, params) =>
+    cancelQueuedEdit(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
+  'session.queue.promote': (host, params) =>
+    promoteQueued(host, requiredString(params, 'sessionId'), requiredString(params, 'id')),
   'model.list': (host) => host.listModels(),
   'model.upsert': (host, params) =>
     host.upsertModel(profileFromParams(params), optionalString(params, 'apiKey')),

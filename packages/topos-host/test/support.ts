@@ -9,6 +9,7 @@ import { artifactLibraryFor, type ArtifactVia } from '@topos/plugin-artifact';
 
 import { ToposHost, type HostOptions, type RunDriver } from '@/host.js';
 import { readModelDoc, writeModelDoc } from '@/model-doc.js';
+import { drainAfterRun } from '@/run-queue.js';
 import { singleInstancePort } from '@/single-instance.js';
 
 /**
@@ -283,4 +284,125 @@ export function holdDriver(): {
       });
     },
   };
+}
+
+/**
+ * **收尾复刻产线次序**的替身 driver：还预算 → 落 `idle` → 把队里剩下的交给泵。
+ *
+ * 与 {@link holdDriver} 的差别只有最后那一步，而那一步是本仓踩过的坑：产线收尾
+ * （`run-driver.ts` 的 `finally`）会调 `drainAfterRun`，而 `holdDriver` 不调——于是
+ * 凡是要验「一轮结束之后队里那些话怎么接上」的用例，用 `holdDriver` 都会得到一个
+ * 永远不动的队列，而那与产线无关。
+ *
+ * **仍有一处刻意没复刻**：产线 `defaultDriver` 在装配完就返回（真正的运行是
+ * `startPreparedAgent` 里 `void agent.start(...)`），于是 `dispatching` 在运行还跑着
+ * 时就被摘掉了；这里把 driver 的 promise 挂到 `finish()` 为止，`dispatching` 整轮为真。
+ */
+export interface DrainingDriver {
+  driver: RunDriver;
+  /** 真的交给 driver 跑起来的那几句话，按先后。 */
+  started: string[];
+  finish: (sessionId: string) => void;
+  /** 让当前这一轮弹一次审批卡：相位落 `needs-input` 并停在那儿。 */
+  park: (sessionId: string) => void;
+  /** 同时挂着的运行数的历史最大值。 */
+  peak: () => number;
+}
+
+export function drainingDriver(): DrainingDriver {
+  const started: string[] = [];
+  const finishers = new Map<string, () => void>();
+  const parkers = new Map<string, () => void>();
+  let live = 0;
+  let peak = 0;
+  return {
+    started,
+    peak: () => peak,
+    finish: (sessionId) => {
+      finishers.get(sessionId)?.();
+    },
+    park: (sessionId) => {
+      parkers.get(sessionId)?.();
+    },
+    driver: async (host, submit) => {
+      started.push(submit.text);
+      live += 1;
+      peak = Math.max(peak, live);
+      host.runBudget.acquire();
+      // 产线上这里隔着 `requireModel()` / `workspaceOf()` 两次真实 I/O 才落相位。
+      await Promise.resolve();
+      const runId = `run-${String(started.length)}`;
+      host.journalOf(submit.sessionId, runId);
+      host.sessions.setPhase(submit.sessionId, 'running', { runId, lastSeq: 0 });
+      host.emitStatus(submit.sessionId, 'running');
+      parkers.set(submit.sessionId, () => {
+        // 审批卡与 `ask` 都只播这一下，此后没有任何一处把相位设回 `running`。
+        host.emitStatus(submit.sessionId, 'needs-input');
+      });
+      await new Promise<void>((resolve) => {
+        /*
+         * **每一轮的收尾只认自己那一次。**
+         *
+         * `finishers` 按 sessionId 存、开跑时覆盖，于是「这条会话的下一轮还没起来」
+         * 时调 `finish(它)`，拿到的是**上一轮**那个已经 resolve 过的闭包。少了这道
+         * 闸就会静默重放：`live` 减成负数、`release()` 把别人正占着的格子还掉。
+         */
+        let settled = false;
+        const done = (): void => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          live -= 1;
+          host.runBudget.release();
+          host.emitStatus(submit.sessionId, 'idle');
+          drainAfterRun(host, submit.sessionId);
+          resolve();
+        };
+        finishers.set(submit.sessionId, done);
+        // 「立即执行」掐的就是它——产线上这一位由 `startRun` 绑。
+        host.sessions.bindAbort(submit.sessionId, done);
+      });
+    },
+  };
+}
+
+/** 一条队列快照信封（宿主 `QueuedItem` 在用例这一侧的副本）。 */
+export interface QueueSnapshotEnvelope {
+  readonly type: 'queue';
+  readonly sessionId: string;
+  readonly items: readonly { readonly id: string; readonly text: string; readonly at: number }[];
+}
+
+/**
+ * 订上这条会话，收下它此后每一条队列快照。
+ *
+ * **队列的断言要落在这里，不落在 `sessions.queueOf(...)`。** 内存表改对了而快照没发
+ * 出去，界面就停在旧样子且不报错——那正是 `run-queue.ts` 上「每一处动了队列的地方都
+ * 要叫一次 `emitQueue`」那段注释在防的东西，而打在内存表上的断言一条都咬不住它
+ * （实测：同时删掉五处 `emitQueue`，全量 1215 条一条不红）。
+ */
+export function queueSink(host: ToposHost, sessionId: string): QueueSnapshotEnvelope[] {
+  const seen: QueueSnapshotEnvelope[] = [];
+  const listener = (envelope: unknown): void => {
+    if (
+      typeof envelope === 'object' &&
+      envelope !== null &&
+      (envelope as { type?: unknown }).type === 'queue'
+    ) {
+      seen.push(envelope as QueueSnapshotEnvelope);
+    }
+  };
+  host.onEnvelope(listener as never);
+  host.attach(listener as never, sessionId, 0);
+  return seen;
+}
+
+/** 最后一条快照里的文本，按队列顺序。**一条快照都没收到就抛**——那本身就是缺陷。 */
+export function queuedTextsOf(sink: readonly QueueSnapshotEnvelope[]): readonly string[] {
+  const last = sink[sink.length - 1];
+  if (last === undefined) {
+    throw new Error('一条队列快照都没收到');
+  }
+  return last.items.map((item) => item.text);
 }

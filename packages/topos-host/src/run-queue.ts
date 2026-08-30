@@ -37,8 +37,30 @@ export interface RunQueueHost {
     | 'hasBacklog'
     | 'clearQueue'
     | 'get'
+    | 'queueOf'
+    | 'dispatchingIdOf'
+    | 'beginQueuedEdit'
+    | 'endQueuedEdit'
+    | 'reorderQueue'
+    | 'removeQueued'
+    | 'updateQueued'
   >;
+  /**
+   * 掐掉这条会话**当前那一轮**（连带成员，长驻进程不动），**但不碰队列**。
+   *
+   * 与 `interruptSession` 的区别就是那一半：按停止是「这件事别干了」，所以它还要清
+   * 队列；插队是「先干这个」，清了队列就把用户其余排着的话一起删了。
+   */
+  abortCurrentRun(sessionId: string, reason: string): void;
   emitStatus(sessionId: string, phase: SessionPhase, reason?: string): void;
+  /**
+   * 队列变了，把全量快照发给订着这条会话的客户端。
+   *
+   * **每一处动了队列的地方都要叫它一次**，包括看起来没人关心的那些（放行失败回填
+   * 队首、用户按停止清空）：界面那一份是照快照整体替换的，漏一次它就停在旧样子，
+   * 而没有任何一处会报错——这与 `emitStatus` 漏播的形态一模一样。
+   */
+  emitQueue(sessionId: string): void;
   /**
    * 放行队里那一句。**不是 `submit`**：那一条会再判一次"该不该排队"，而这一句正是
    * 从队列里认领出来的——它自己就是那个 backlog，于是判据必然答"该排"，这条会话
@@ -102,6 +124,7 @@ export function enqueueIfBusy(
     return false;
   }
   host.sessions.enqueue(sessionId, input);
+  host.emitQueue(sessionId);
   // 正跑着的那条相位不动；其余的落 `queued`，**已经是了就不重复播一遍**。
   if (!running && phase !== 'queued') {
     host.emitStatus(sessionId, 'queued');
@@ -124,6 +147,8 @@ export function requeueIfFull(host: RunQueueHost, sessionId: string, input: Queu
     return false;
   }
   host.sessions.requeueFront(sessionId, input);
+  // **最容易漏的一处**：项从队列里消失过一瞬又回来了，界面那份得跟着回去。
+  host.emitQueue(sessionId);
   return true;
 }
 
@@ -171,6 +196,9 @@ export function pumpQueuedSessions(host: RunQueueHost): void {
       // 已经有一条在飞：这一格留给别人，或者留给它落地之后的下一次泵。
       continue;
     }
+    if (claim.kind === 'editing') {
+      continue;
+    }
     if (claim.kind === 'empty') {
       /*
        * 相位是 `queued`、队列却空了。这不是故障：`cancelQueuedInput` 清过它，
@@ -179,6 +207,8 @@ export function pumpQueuedSessions(host: RunQueueHost): void {
       host.emitStatus(session.sessionId, 'idle');
       continue;
     }
+    // 认领即出队：界面上那一项该消失了（它随后会以用户气泡的形式出现在对话流里）。
+    host.emitQueue(session.sessionId);
     dispatchClaimed(host, session.sessionId, claim.input);
     return;
   }
@@ -227,6 +257,7 @@ export function cancelQueuedInput(host: RunQueueHost, sessionId: string): boolea
   if (!cleared) {
     return false;
   }
+  host.emitQueue(sessionId);
   if (host.sessions.get(sessionId)?.phase === 'queued') {
     host.emitStatus(sessionId, 'idle');
   }
@@ -276,4 +307,143 @@ export function drainAfterRun(host: RunQueueHost, sessionId: string): void {
   }
   host.emitStatus(sessionId, 'queued');
   pumpQueuedSessions(host);
+}
+
+/**
+ * 「立即执行」掐掉上一轮时给出的原因。
+ *
+ * **不能用 `USER_STOP_REASON`**：那一种界面是静默的（用户自己按的停止，他知道自己
+ * 停了什么）；这一次中止是他点别处的**副作用**，必须说出口。
+ *
+ * 措辞是**名词性**的，因为它会被填进「运行已中止，中止来源：__」那个模板
+ * （`notice-fields.ts`）——写成句子会得到「中止……中止」这种主谓错位的东西。
+ */
+export const PROMOTE_STOP_REASON = '您在排队列表中选择的优先执行操作';
+
+/**
+ * 队列那三条变更的回执。
+ *
+ * **失败必须说得出是哪一种**：「刚被放行」与「根本没有这个 id」在队列里都表现为
+ * 找不到，但对用户是完全不同的两句话——前者是"晚了一步"，后者是"你点的东西不存在"。
+ * 静默返回成功则是最坏的一种：用户以为改到了，屏幕上跑的却是改之前那句。
+ */
+export type QueueChange =
+  | { readonly ok: true; readonly aborted?: boolean }
+  | {
+      readonly ok: false;
+      readonly reason: 'not-found' | 'already-dispatched' | 'preapproved' | 'another-item-editing';
+    };
+
+/** 这一项此刻在哪儿。 */
+function locate(host: RunQueueHost, sessionId: string, id: string): QueueChange {
+  if (host.sessions.queueOf(sessionId).some((item) => item.id === id)) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    reason: host.sessions.dispatchingIdOf(sessionId) === id ? 'already-dispatched' : 'not-found',
+  };
+}
+
+/** 照给定顺序重排，并把新快照发出去。 */
+export function reorderQueue(host: RunQueueHost, sessionId: string, ids: readonly string[]): void {
+  host.sessions.reorderQueue(sessionId, ids);
+  host.emitQueue(sessionId);
+}
+
+/**
+ * 撤掉一项。
+ *
+ * **撤到一项不剩时相位要落回 `idle`**——这半条是从 {@link cancelQueuedInput} 抄来的，
+ * 少了它队列空了而相位还停在「排队中」，屏幕上那条任务永远转着一个不会到来的圈。
+ */
+export function removeQueued(host: RunQueueHost, sessionId: string, id: string): QueueChange {
+  const found = locate(host, sessionId, id);
+  if (!found.ok) {
+    return found;
+  }
+  host.sessions.removeQueued(sessionId, id);
+  host.emitQueue(sessionId);
+  if (!host.sessions.hasBacklog(sessionId) && host.sessions.get(sessionId)?.phase === 'queued') {
+    host.emitStatus(sessionId, 'idle');
+  }
+  return { ok: true };
+}
+
+/**
+ * 改一项的文本，位置不动。
+ *
+ * **带着 `preapproval` 的那一项一律拒绝**：那一格是定时任务那条路带来的、一次无人
+ * 值守运行的授权（`automation/dispatch.ts`）。允许改文本而留着它，等于让人把任意
+ * 一句话塞进一次已经获批的无人值守运行里。
+ */
+export function updateQueued(
+  host: RunQueueHost,
+  sessionId: string,
+  id: string,
+  text: string,
+): QueueChange {
+  const found = locate(host, sessionId, id);
+  if (!found.ok) {
+    return found;
+  }
+  const item = host.sessions.queueOf(sessionId).find((one) => one.id === id);
+  if (item?.preapproval !== undefined) {
+    return { ok: false, reason: 'preapproved' };
+  }
+  host.sessions.updateQueued(sessionId, id, text);
+  host.sessions.endQueuedEdit(sessionId, id);
+  host.emitQueue(sessionId);
+  pumpQueuedSessions(host);
+  return { ok: true };
+}
+
+/** 在主输入框中开始编辑；原项仍留在队列，认领时会自动后移。 */
+export function beginQueuedEdit(host: RunQueueHost, sessionId: string, id: string): QueueChange {
+  const found = locate(host, sessionId, id);
+  if (!found.ok) {
+    return found;
+  }
+  const item = host.sessions.queueOf(sessionId).find((one) => one.id === id);
+  if (item?.preapproval !== undefined) {
+    return { ok: false, reason: 'preapproved' };
+  }
+  return host.sessions.beginQueuedEdit(sessionId, id)
+    ? { ok: true }
+    : { ok: false, reason: 'another-item-editing' };
+}
+
+/** 放弃编辑，解除认领保护并继续队列泵。 */
+export function cancelQueuedEdit(host: RunQueueHost, sessionId: string, id: string): QueueChange {
+  const found = locate(host, sessionId, id);
+  if (!found.ok) {
+    return found;
+  }
+  host.sessions.endQueuedEdit(sessionId, id);
+  pumpQueuedSessions(host);
+  return { ok: true };
+}
+
+/**
+ * **立即执行**：把这一项提到队首，并掐掉当前那一轮，让收尾把它接上。
+ *
+ * 不清队列（那是按停止的语义），因此走 {@link RunQueueHost.abortCurrentRun} 而不是
+ * `interruptSession`。掐完之后不必自己放行：收尾的 `drainAfterRun` 会把队首交给泵。
+ *
+ * `aborted` 回答的是**有没有真掐到一轮**。判据取相位而不是"有没有 abort 回调"——
+ * 那个回调只写不删，上一轮留下的那个会让一次空操作看起来像成功。当前这一轮还在装配
+ * （`bindAbort` 之前）或这条会话整个在排队时，`aborted` 就是 `false`，界面据此如实说
+ * 「当前这一轮尚未开始，已把它排到队首」，而不是假装掐掉了什么。
+ */
+export function promoteQueued(host: RunQueueHost, sessionId: string, id: string): QueueChange {
+  const found = locate(host, sessionId, id);
+  if (!found.ok) {
+    return found;
+  }
+  reorderQueue(host, sessionId, [id]);
+  const live = runInFlight(host.sessions.get(sessionId)?.phase ?? 'idle');
+  if (live) {
+    host.abortCurrentRun(sessionId, PROMOTE_STOP_REASON);
+  }
+  return { ok: true, aborted: live };
 }

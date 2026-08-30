@@ -15,7 +15,10 @@ function Observer(props: {
   return (
     <output data-history-durations>
       {values
-        .map((value) => `${value.runId ?? 'unknown'}:${value.durationMs ?? 'unknown'}`)
+        .map(
+          (value) =>
+            `${value.runId ?? 'unknown'}:${value.durationMs ?? 'unknown'}:${value.finishedAt ?? 'unknown'}`,
+        )
         .join(',')}
     </output>
   );
@@ -56,6 +59,7 @@ it('从 session.replay 取回真实墙钟，并保留老运行的缺失位', asy
               turns: 1,
               entries: [{ kind: 'assistant', seq: 3, text: '回答', toolCalls: [] }],
               durationMs: 48_009,
+              endedAt: 1_700_000_000_000,
             },
             {
               runId: 'legacy',
@@ -73,7 +77,7 @@ it('从 session.replay 取回真实墙钟，并保留老运行的缺失位', asy
 
   await waitFor(() => {
     expect(document.querySelector('[data-history-durations]')?.textContent).toBe(
-      'r1:48009,legacy:unknown',
+      'r1:48009:1700000000000,legacy:unknown:unknown',
     );
   });
   expect(bridge.calls).toContainEqual({

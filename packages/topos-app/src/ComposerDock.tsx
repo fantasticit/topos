@@ -10,6 +10,7 @@
 import type { ReactElement } from 'react';
 
 import { AppComposer } from './AppComposer.js';
+import { ComposerQueue } from './ComposerQueue.js';
 import { SubmitError, type SubmitErrorProps } from './SubmitError.js';
 import { buildPayload } from './slash.js';
 import { cx } from './cx.js';
@@ -26,6 +27,7 @@ import type { TeamPicker } from './use-team-picker.js';
 import type { SummonPort } from './use-summon.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import type { ContextUsage } from './context-usage.js';
+import type { SessionQueuePort } from './use-session-queue.js';
 import styles from './app-shell.module.css';
 
 export interface ComposerDockProps {
@@ -56,6 +58,11 @@ export interface ComposerDockProps {
   readonly onSelectModel: (profileId: string) => void;
   readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   readonly onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
+  /**
+   * 这条会话还排着的那些话。**不给即整条不渲染**（没连上后台服务、或者还没有当前
+   * 会话时就是这一档）。
+   */
+  readonly queue?: SessionQueuePort | undefined;
 }
 
 export function ComposerDock(props: ComposerDockProps): ReactElement | null {
@@ -76,6 +83,11 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
       data-composer-dock={placement === 'launchpad' ? 'center' : 'bottom'}
     >
       <SubmitError {...(props.submitError ?? { message: props.lastError })} />
+      {/*
+       * **排在输入框正上方**：它答的是"我刚说的那几句在哪儿"，与输入框是同一件事
+       * 的两半。空队列时 `ComposerQueue` 自己返回 null，这里不必再判一次。
+       */}
+      {props.queue === undefined ? null : <ComposerQueue {...props.queue} />}
       <AppComposer
         workspaceId={state.workspaceId}
         sandboxMode={state.sandboxMode}
@@ -96,7 +108,12 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         files={sessionFilesOf(props.library, state.currentSessionId)}
         workspaces={props.workspaces}
         dispatch={props.dispatch}
-        onSend={props.onSend}
+        onSend={(payload) => {
+          if (props.queue?.onCommitEdit(payload.text) === true) {
+            return;
+          }
+          props.onSend(payload);
+        }}
         busy={runInFlight(props.current?.phase)}
         onStop={props.onStop}
         onSelectWorkspace={props.onSelectWorkspace}

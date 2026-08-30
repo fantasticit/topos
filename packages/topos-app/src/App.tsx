@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { AppShell } from './AppShell.js';
 import { useTeamPicker } from './use-team-picker.js';
 import { useSummon } from './use-summon.js';
+import { useSessionQueue } from './use-session-queue.js';
 import { useDormantSkills } from './use-dormant-skills.js';
 import { titledSessions } from './session-title.js';
 import { useHostActions } from './use-host-actions.js';
@@ -231,6 +232,18 @@ export function App(props: AppProps) {
     sessionId: state.currentSessionId,
     onError: reportTo(dispatchLive),
   });
+  // 当前会话排着的那些话。没连上后台服务、或还没有当前会话时是 `undefined`（那一档不摆）。
+  const queue = useSessionQueue(
+    bridge,
+    state.currentSessionId,
+    live.queues,
+    // 宿主拒绝（那一项刚被放行 / 带着预先批准）与异常都从这里说出去，不静默。
+    reportTo(dispatchLive),
+    // “编辑”借用唯一的主输入框，原项仍在队列中，继续复用附件、技能、专家与斜杠能力。
+    (text) => {
+      dispatch({ type: 'compose-prompt', text, keepRoute: true });
+    },
+  );
   /*
    * **运行期那三处的头像表，从召唤目录派生**（转录里的子代理行、团队成员行、
    * 活动面板的行——它们手里只有一个专家名）。
@@ -397,6 +410,7 @@ export function App(props: AppProps) {
           userName={live.userName}
           transcript={transcript ?? emptyTranscript()}
           historicalDurations={historicalRuns.map((run) => run.durationMs)}
+          historicalFinishedAts={historicalRuns.map((run) => run.finishedAt)}
           historicalRunIds={historicalRuns.map((run) => run.runId)}
           workTree={workTree}
           liveConnected={live.connected}
@@ -420,6 +434,7 @@ export function App(props: AppProps) {
           board={live.board}
           teamPicker={teamPicker}
           summon={summon}
+          queue={queue}
           dormantSkills={dormantSkills}
           {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
           lastError={live.lastError}

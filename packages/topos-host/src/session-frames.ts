@@ -16,18 +16,26 @@
  * 交互式会话平时看得见，靠的是客户端打字那一刻本地乐观加的一行（`live-state.ts` 的
  * `local-user`）——**那一行只活在那个客户端进程里**，它掩盖了这个缺口而没有补上它。
  *
- * ## 规矩一：提交时把那一轮记进帧表，**但不广播**
+ * ## 规矩一：提交时把那一轮记进帧表，**并且发出去**
  *
- * 记下来，重新连上来的人就看得见了（`recordUserTurn`）。
+ * 记下来，重新连上来的人就看得见了；发出去，此刻开着的人才看得见。两件事由
+ * `ToposHost.emitFrame` 一次做完（它先 `rememberFrame` 再按会话作用域投递）。
  *
- * **不广播**是这条修法的全部要害：此刻在线的客户端正是"已经自己画过一行"的那些，
- * 补一帧过去就是两条一模一样的气泡并排。客户端那侧没有任何一处能把它们认成同一条
- * ——本地那行的标识是 `local-<第几行>`，帧那行是 `rowIdOf(runId, 'replay-user', seq)`，
- * 而插入是按位置插的、不按标识合并（`transcript-rows.ts` 的 `insertRow`）。去重要由
- * 客户端来做，而这一轮改不到客户端。
+ * **这里从前是「记而不发」**，理由是：那时在线的客户端正是"已经自己画过一行"的那些
+ * （`live-state.ts` 的本地乐观行），补一帧过去就是两条一模一样的气泡并排——而客户端
+ * 那侧没有任何一处能把它们认成同一条：本地那行的标识是 `local-<第几行>`，帧那行是
+ * `rowIdOf(runId, 'replay-user', seq)`，插入按位置不按标识合并。
  *
- * 差别恰好落在需要它的地方：`emitFrame` 本来就只发给**此刻订阅着这条会话的**监听器，
- * 所以"记而不发"少发的，正好就是那批已经有本地气泡的人。
+ * **那条前提已经被移除**（会话队列那一轮，`openspec/changes/topos-session-queue` 的
+ * D4）：客户端提交时不再乐观画进对话流——排着的那一句进队列条，真正开跑的那一句
+ * 等这一帧。用户气泡因此收敛到**一个**来源，"本地行与投影帧两套形状、中间没有去重"
+ * 这个既有隐患一并消掉。
+ *
+ * 位置正好卡在需要的那一刻：本函数的调用点在排队早返回**之后**、driver **之前**，
+ * 排着的那一句要等下一次放行才发得出去——因此不必发明任何新字段来说"这一项开跑了"。
+ *
+ * **仍然只发给订着这条会话的人**：`emitFrame` 的投递条件一字未改。里面装的是用户
+ * 原文，没有理由送到一个从未打开过这条会话的窗口。
  *
  * ## 规矩二：同一个监听器重复 attach，不重发帧
  *
@@ -52,8 +60,6 @@ import { randomUUID } from 'node:crypto';
 import { createServerJournal, REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import type { ServerJournal } from '@topos/core/protocol';
 
-import type { SessionTable } from './session-table.js';
-
 /**
  * 这一轮用户输入自己的运行标识。
  *
@@ -67,24 +73,21 @@ function userTurnRunId(): string {
 }
 
 /**
- * 把"用户说了这一句"记进这条会话的内存帧表。**只记，不广播**（理由见文件头）。
+ * "用户说了这一句"那一帧。**记与发都由调用方做**——`ToposHost.emitFrame` 一次完成
+ * 两件事，而它的投递作用域正是我们要的那个（只给订着这条会话的人）。
  *
  * 形状与日志投影出来的那一条完全相同（`core/session/replay.ts` 的 `REPLAY_NOTICE_CODES.user`）：
- * 客户端已经认得它并画成定稿的用户气泡，**这一侧因此一个字都不用改**。另造一种形状
- * 等于让同一件事在实时与回放两条路上长得不一样，而那正是这个缺陷的来源。
- *
- * 会话不在内存表里就直接抛（`rememberFrame` 的 `require`）——调用点在 `submit` 里，
- * 那时它一定在。
+ * 客户端已经认得它并画成定稿的用户气泡，**那一侧因此一个字都不用改**。另造一种形状
+ * 等于让同一件事在实时与回放两条路上长得不一样，而那正是这个缺陷当初的来源。
  */
-export function recordUserTurn(sessions: SessionTable, sessionId: string, text: string): void {
-  const journal = createServerJournal({ runId: userTurnRunId() });
-  const frame = journal.event({
+export function userTurnFrame(text: string, at: number): ReturnType<ServerJournal['event']> {
+  return createServerJournal({ runId: userTurnRunId() }).event({
     type: 'notice',
     level: 'info',
     code: REPLAY_NOTICE_CODES.user,
     message: text,
+    at,
   });
-  sessions.rememberFrame(sessionId, frame.seq, frame, frame.runId);
 }
 
 export interface AttachFramesOptions {
@@ -111,5 +114,15 @@ export function attachFrames(options: AttachFramesOptions): readonly unknown[] {
    * 空表比一段错位的历史好）。
    */
   const result = options.journal.resume(options.fromSeq);
-  return result.ok ? result.frames : [];
+  if (!result.ok) {
+    return [];
+  }
+  const otherRuns = options.remembered.filter(
+    (frame) =>
+      typeof frame !== 'object' ||
+      frame === null ||
+      !('runId' in frame) ||
+      frame.runId !== options.journal?.runId,
+  );
+  return [...otherRuns, ...result.frames];
 }

@@ -164,10 +164,21 @@ export type AppAction =
   /**
    * 把一段裸文本填进输入框。**空串是「消费掉了」**，由输入框自己发回来。
    *
-   * **落到起始页**：它今天唯一的来源是「召唤一位专家」，而那一下刚建出一个新任务
-   * ——把它摆到上一条对话里，用户会以为自己在给旧对话补话。
+   * 缺省落到起始页，用于召唤专家的新任务；提交失败与队列撤回编辑会明确要求保留路由。
    */
-  | { readonly type: 'compose-prompt'; readonly text: string };
+  | {
+      readonly type: 'compose-prompt';
+      readonly text: string;
+      /**
+       * **别动路由。**
+       *
+       * 缺省那一档恒落起始页——它的来源是「召唤一位专家」，而那一下刚建出一个新任务。
+       * 另两种来源是**提交失败时把原文放回输入框**与**队列撤回编辑**（会话队列的副作用：
+       * 提交不再往对话流里画，而输入框在 `onSend` 之后就清空了），那一档用户正看着这条
+       * 对话，被拽到起始页只会让他以为刚才那句话发到别处去了。
+       */
+      readonly keepRoute?: true | undefined;
+    };
 
 export function reduceApp(state: AppState, action: AppAction): AppState {
   const composerShortcut = reduceComposerSendShortcut(state, action);
@@ -195,7 +206,7 @@ export function reduceApp(state: AppState, action: AppAction): AppState {
     return composeSkill(state, action.skill);
   }
   if (action.type === 'compose-prompt') {
-    return composePrompt(state, action.text);
+    return composePrompt(state, action.text, action.keepRoute === true);
   }
   if (action.type === 'route') {
     return { ...state, route: action.route };
@@ -298,13 +309,13 @@ function composeSkill(state: AppState, skill: string): AppState {
 /**
  * 把一段裸文本填进输入框。**空串是「消费掉了」**，此时一个字都不许动路由。
  *
- * 与上面那一条**刻意不同**：这一条恒落起始页，不看有没有开着的会话。它唯一的来源
- * 是「召唤一位专家」，而那一下刚建出一个新任务——落回转录页摆的是上一条对话，
- * 用户会以为自己在给旧对话补话，而新建的那一条在侧栏里空着。
+ * 与上面那一条**刻意不同**：召唤专家时恒落起始页，因为那一下刚建出一个新任务；
+ * 提交失败与队列撤回编辑传 `keepRoute`，继续留在当前会话。路由语义由来源明确声明，
+ * 不按“有没有会话”猜。
  */
-function composePrompt(state: AppState, text: string): AppState {
-  if (text === '') {
-    return { ...state, pendingPrompt: '' };
+function composePrompt(state: AppState, text: string, keepRoute: boolean): AppState {
+  if (text === '' || keepRoute) {
+    return { ...state, pendingPrompt: text };
   }
   return { ...state, pendingPrompt: text, route: 'launchpad' };
 }

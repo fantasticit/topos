@@ -736,3 +736,88 @@ function installedNamesOf(reply: unknown): readonly string[] {
   }
   return installed.filter((one): one is string => typeof one === 'string');
 }
+
+/**
+ * 队列那三条变更的回执。
+ *
+ * **必须带回来，不能当 `void` 扔掉。** 宿主那一侧为「说得出失败是哪一种」专门把
+ * 「刚被放行」与「根本没有这个 id」分开（`run-queue.ts` 的 `locate`）；回执一丢，那半个
+ * 设计在界面上就等于不存在——用户点了「修改内容」，编辑框收起、文本一个字没变、屏幕上
+ * 没有任何一处说得出为什么。那正是 `design.md` D7 要防的形态，只是把它从宿主挪到了界面。
+ */
+export interface QueueReceipt {
+  readonly ok: boolean;
+  /** 只有失败时有：`already-dispatched` / `not-found` / `preapproved`。 */
+  readonly reason?: string | undefined;
+  /** 只有 `promote` 有：**有没有真掐掉一轮**。`false` = 那一轮还没起来，已排到队首。 */
+  readonly aborted?: boolean | undefined;
+}
+
+/**
+ * 逐字段重建回执。**认不出的形状当成成功**：老宿主对这几条方法回的是 `undefined`，
+ * 那时按失败处理会凭空弹一句用户无从下手的错误。
+ */
+function receiptOf(raw: unknown): QueueReceipt {
+  if (typeof raw !== 'object' || raw === null) {
+    return { ok: true };
+  }
+  const body = raw as { ok?: unknown; reason?: unknown; aborted?: unknown };
+  return {
+    ok: body.ok !== false,
+    ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+    ...(typeof body.aborted === 'boolean' ? { aborted: body.aborted } : {}),
+  };
+}
+
+/**
+ * 队列控制面。**改序传全量身份**，与宿主同一种表达——出队随时可能发生，任何基于下标
+ * 的说法在送达时都可能指错人。
+ */
+export async function reorderQueue(
+  bridge: HostBridge,
+  sessionId: string,
+  ids: readonly string[],
+): Promise<QueueReceipt> {
+  return receiptOf(await bridge.call('session.queue.reorder', { sessionId, ids }));
+}
+
+export async function removeQueued(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+): Promise<QueueReceipt> {
+  return receiptOf(await bridge.call('session.queue.remove', { sessionId, id }));
+}
+
+export async function updateQueued(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+  text: string,
+): Promise<QueueReceipt> {
+  return receiptOf(await bridge.call('session.queue.update', { sessionId, id, text }));
+}
+
+export async function beginQueuedEdit(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+): Promise<QueueReceipt> {
+  return receiptOf(await bridge.call('session.queue.edit.start', { sessionId, id }));
+}
+
+export async function cancelQueuedEdit(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+): Promise<QueueReceipt> {
+  return receiptOf(await bridge.call('session.queue.edit.cancel', { sessionId, id }));
+}
+
+export async function promoteQueued(
+  bridge: HostBridge,
+  sessionId: string,
+  id: string,
+): Promise<QueueReceipt> {
+  return receiptOf(await bridge.call('session.queue.promote', { sessionId, id }));
+}

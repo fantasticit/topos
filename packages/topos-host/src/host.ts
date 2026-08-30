@@ -65,7 +65,7 @@ import { HeldLocks } from './held-locks.js';
 import { readLock } from './session-lock.js';
 import { isSessionArchived, markSessionArchived } from './archived-sessions.js';
 import { createSessionTable, USER_STOP_REASON } from './session-table.js';
-import { attachFrames, recordUserTurn } from './session-frames.js';
+import { attachFrames, userTurnFrame } from './session-frames.js';
 import { byRecency, restoredSessionsOf, withCreatedAt } from './session-order.js';
 import {
   DEFAULT_MAX_CONCURRENT_RUNS,
@@ -299,7 +299,27 @@ export class ToposHost {
     if (!this.sessions.rememberFrame(sessionId, frame.seq, frame, frame.runId)) {
       return;
     }
-    const envelope: AgentEnvelope = { type: 'frame', sessionId, frame };
+    this.deliverScoped(sessionId, { type: 'frame', sessionId, frame });
+  }
+
+  /**
+   * **这条会话此刻排着什么**，全量快照发给订着它的那些客户端。
+   *
+   * 走 {@link deliverScoped} 而不是 `broadcast`：队列项装的是用户原文（见 `types.ts`
+   * 那一档的说明）。
+   */
+  emitQueue(sessionId: string): void {
+    const items = this.sessions.queueOf(sessionId).map(({ id, text, at }) => ({ id, text, at }));
+    this.deliverScoped(sessionId, { type: 'queue', sessionId, items });
+  }
+
+  /**
+   * 只发给 **`attach` 过这条会话的**监听器。
+   *
+   * 与 `broadcast` 泾渭分明：那一条发给所有连着的客户端、不看订阅，只适合相位、
+   * 会话新增、客户端配置这类谁都该知道的事。带内容的一律走这里。
+   */
+  private deliverScoped(sessionId: string, envelope: AgentEnvelope): void {
     for (const listener of this.listeners) {
       if (this.attached.get(listener)?.has(sessionId) === true) {
         deliverEnvelope(listener, envelope);
@@ -343,6 +363,16 @@ export class ToposHost {
         phase: session.phase,
         pending: this.requests.list(sessionId).map((one) => ({ id: one.id, request: one.request })),
       });
+      /*
+       * **队列也补一条**，理由与上面那条 `pending` 一字不差：刚连上来的客户端手里没有
+       * 任何队列，而队列的变更是广播出去的——它没赶上的那些，只有这里补得回来。
+       * 队列为空时发的是**空表**而不是不发（同 `types.ts` 那一档）。
+       *
+       * 借 `emitQueue` 而不是就地拼一遍：此刻这个监听器已经在 `attached` 里，它收得到；
+       * 其余订着这条会话的人会**多收一份全量快照**，而全量快照是幂等的——重复发一次
+       * 不会错，换来的是这一份的构造只有一个落点。
+       */
+      this.emitQueue(sessionId);
     }
   }
 
@@ -358,7 +388,7 @@ export class ToposHost {
    *
    * 这条前提**一度是假的**：用户说的那一句从来没进过帧流，于是凡是在本进程里跑过的
    * 会话，重新连上去拿到的都是一份缺了用户轮次的帧。修法是补上前提而不是放宽这道闸
-   * （`session-frames.ts` 的 `recordUserTurn`），因为放宽只治这一种缺失，下一个消费
+   * （`session-frames.ts` 的 `userTurnFrame`），因为放宽只治这一种缺失，下一个消费
    * 帧流的人会再踩一次同一个坑。
    *
    * **仍剩一个已知口子**：一条跨越宿主重启的会话，本进程只握着重启之后那几轮的帧，
@@ -786,20 +816,27 @@ export class ToposHost {
      */
     cancelQueuedInput(this, sessionId);
     // **这一种才是"用户知道自己停了什么"**，界面据此保持静默；其余几种都要说出口。
-    this.sessions.interrupt(sessionId, USER_STOP_REASON);
-    /*
-     * **连带掐成员。** 用户按停的语义是「这件事别干了」；摘掉父信号之后，不掐它们
-     * 就意味着"停了但还在烧钱、还在改文件"。它们的终态因此是 `interrupted` →
-     * 工作项 `cancelled`，口径与从前一致——区别是**这一次它是一个真的决定**，
-     * 而不是一次收场事故。
-     */
-    this.pools.members.cancel(sessionId, USER_STOP_REASON);
-    /*
-     * **长驻进程刻意不掐**（`session-pools.ts` 文件头那张表）：按停说的是「这一轮
-     * 别干了」，而后台进程的全部意义就是活过这一轮。一并收走的话，用户每按一次停
-     * 就顺手关掉自己的开发服务器。
-     */
+    this.abortCurrentRun(sessionId, USER_STOP_REASON);
     return { ok: true };
+  }
+
+  /**
+   * 掐掉当前那一轮，**一个字都不碰队列**。
+   *
+   * 与 {@link interruptSession} 的差别就是队列那一半，而那是**语义差别**：按停止说的
+   * 是「这件事别干了」，所以它还要把排着的话一起撤掉；插队说的是「先干这个」，
+   * 清了队列等于把用户其余排着的话一并删了。
+   *
+   * **连带掐成员。** 摘掉父信号之后不掐它们，就意味着"停了但还在烧钱、还在改文件"；
+   * 它们的终态因此是 `interrupted` → 工作项 `cancelled`。
+   *
+   * **长驻进程刻意不掐**（`session-pools.ts` 文件头那张表）：这里说的是「这一轮别干
+   * 了」，而后台进程的全部意义就是活过这一轮。一并收走的话，用户每按一次停就顺手
+   * 关掉自己的开发服务器。
+   */
+  abortCurrentRun(sessionId: string, reason: string): void {
+    this.sessions.interrupt(sessionId, reason);
+    this.pools.members.cancel(sessionId, reason);
   }
 
   /*
@@ -831,7 +868,15 @@ export class ToposHost {
     /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
     preapproval?: AutomationPreapproval,
   ): Promise<HostSession> {
-    return this.dispatchInput(sessionId, { text, sandboxMode, modelProfileId, preapproval }, false);
+    /*
+     * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，
+     * 不许重造）。这是全仓唯一构造 `QueuedInput` 的地方——automation 与控制面都走 `submit`。
+     */
+    return this.dispatchInput(
+      sessionId,
+      { id: randomUUID(), at: Date.now(), text, sandboxMode, modelProfileId, preapproval },
+      false,
+    );
   }
 
   /**
@@ -869,17 +914,19 @@ export class ToposHost {
       return this.sessions.get(sessionId) as HostSession;
     }
     /*
-     * **这一轮真的要跑了，把用户说的这一句记进帧表**（记而不发，理由见 `session-frames.ts`）。
+     * **这一轮真的要跑了，把用户说的这一句记进帧表并发出去**（`emitFrame` 一次做完两件
+     * 事；从前是「记而不发」，改动的原委见 `session-frames.ts` 的规矩一）。
      *
      * 位置卡在这里而不是方法开头：上面那条早返回把文本压进了队列，那一句要等**下一次**
      * 放行才真的开跑。在开头记的话，排队的那句会被记两遍——重新连上去的人看到
      * 同一句话并排出现两次。
      */
-    recordUserTurn(this.sessions, sessionId, input.text);
+    this.emitFrame(sessionId, userTurnFrame(input.text, input.at));
     try {
       await this.driver(this, {
         sessionId,
         text: input.text,
+        at: input.at,
         sandboxMode: input.sandboxMode,
         ...(input.modelProfileId === undefined ? {} : { modelProfileId: input.modelProfileId }),
         ...(input.preapproval === undefined ? {} : { preapproval: input.preapproval }),

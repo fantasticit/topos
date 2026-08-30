@@ -6,6 +6,7 @@
         "title": "象外",
         "width": 1280,
         "height": 800,
+        "dragDropEnabled": false,
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "decorations": false

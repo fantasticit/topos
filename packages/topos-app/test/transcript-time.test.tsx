@@ -1,13 +1,13 @@
 /**
- * **用户那一句下面写时刻，助手那一段下面写耗时。**
+ * **用户那一句下面写提交时刻，助手那一段下面写耗时与收场时刻。**
  *
- * ## 数据只有两处，别的都是猜的
+ * ## 数据只有三处，别的都是猜的
  *
- *  1. **用户发出的时刻**：会话日志里 `user.message` 一条都不带 `at`（`ReplayEntryBase`
- *     那句注释是实测的），协议里也没有"用户消息"这种事件。于是唯一说得出这一刻的是
- *     **本机在提交那一瞬**记下的值——它由 `local-user` 动作带进来，不在 reducer 里现取。
+ *  1. **用户发出的时刻**：宿主在构造队列项时记下 `at`，实时帧与历史
+ *     `user.message` 都沿用它。排队等待不会把它改成开始执行时刻。
  *  2. **助手这一段的耗时**：`run.finished` 的 `usage.wallMs`，即**整次运行的墙钟**
  *     （`loop/run.ts`：`run.started` 到收场，**含工具执行时间**），不是模型请求那一段。
+ *  3. **助手收场时刻**：实时取 `run.finished` 帧头 `ts`，历史取持久的 `run.settled.at`。
  *
  * ## 两个坑各有一条用例守着
  *
@@ -27,7 +27,6 @@ import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import { TranscriptPane } from '@/AppTranscript.js';
 import { FailureGroupList } from '@/FailureGroupList.js';
 import type { FailureGroup } from '@/failure-groups.js';
-import { emptyLive, reduceLive } from '@/live-state.js';
 import { durationTextOf, timeTextOf } from '@/moment-text.js';
 import type { RunRecord } from '@/run-ledger.js';
 import { applyFrameWith, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
@@ -62,23 +61,16 @@ function fold(frames: readonly ServerFrame[], replay = false): TranscriptState {
   return frames.reduce((state, one) => applyFrameWith(state, one, { replay }), emptyTranscript());
 }
 
-function userRow(at: number | undefined, text = '帮我写报告'): TranscriptState {
-  const live = reduceLive(emptyLive(), {
-    type: 'local-user',
-    sessionId: 's1',
-    text,
-    ...(at === undefined ? {} : { at }),
-  });
-  const state = live.transcripts.s1;
-  if (state === undefined) {
-    throw new Error('本地那条用户消息没进转录');
-  }
-  return state;
-}
+/*
+ * **这里从前有一个 `userRow`**：拿 `local-user` 动作造一行带时刻的用户气泡。
+ * 那条路没了（提交不再往对话流里画，见上面 `用户那一句的时刻` 那一段的原委），
+ * 用户行现在一律由帧折出来——`fold([...])` 就是它。
+ */
 
 function paint(
   state: TranscriptState,
   historicalDurations?: readonly (number | undefined)[],
+  historicalFinishedAts?: readonly (number | undefined)[],
 ): void {
   render(
     <TranscriptPane
@@ -86,34 +78,38 @@ function paint(
       session={undefined}
       today={TODAY}
       {...(historicalDurations === undefined ? {} : { historicalDurations })}
+      {...(historicalFinishedAts === undefined ? {} : { historicalFinishedAts })}
     />,
   );
 }
 
 describe('用户那一句的时刻', () => {
-  it('提交那一瞬记下的时刻，一路带到行上', () => {
-    const row = userRow(SENT_AT).rows.at(-1);
-
-    expect(row?.role).toBe('user');
-    expect(row?.at).toBe(SENT_AT);
-  });
-
-  it('气泡下面摆的是那个时刻，措辞与失败清单同一套', () => {
-    paint(userRow(SENT_AT));
-
-    const stamp = document.querySelector('[data-user-at]');
-    expect(stamp?.getAttribute('data-user-at')).toBe(String(SENT_AT));
-    expect(stamp?.textContent).toBe(timeTextOf(SENT_AT, TODAY));
-  });
-
   /**
-   * **没有就不摆**。历史会话里那句话确实没留下时刻，编一个出来等于把"此刻"
-   * 说成"当时"——而屏幕上看不出区别。
+   * 提交时刻由宿主从队列项投影到 `NoticeEvent.at`，实时与历史共用同一字段。
+   * 它不是开始执行时刻：排队几分钟之后才放行，这一格仍然要回答用户是什么时候发出的。
    */
-  it('没记下时刻就不摆这一格，不拿此刻顶上', () => {
-    paint(userRow(undefined));
+  it('实时用户帧携带宿主记下的提交时刻', () => {
+    const state = fold([
+      frame(
+        1,
+        {
+          type: 'notice',
+          level: 'info',
+          code: REPLAY_NOTICE_CODES.user,
+          message: '帮我写报告',
+          at: SENT_AT,
+        },
+        'user-1',
+      ),
+    ]);
 
-    expect(document.querySelector('[data-user-at]')).toBeNull();
+    expect(state.rows.at(-1)?.role).toBe('user');
+    expect(state.rows.at(-1)?.at).toBe(SENT_AT);
+
+    paint(state);
+    const shown = document.querySelector('[data-user-at]');
+    expect(shown?.getAttribute('data-user-at')).toBe(String(SENT_AT));
+    expect(shown?.textContent).toBe(timeTextOf(SENT_AT, TODAY));
   });
 
   it('回放出来的用户消息不吃帧头的 ts——那是宿主刚刚投影的时刻', () => {
@@ -150,6 +146,19 @@ describe('助手那一段的耗时', () => {
     const shown = document.querySelector('[data-assistant-duration]');
     expect(shown?.getAttribute('data-assistant-duration')).toBe('10600');
     expect(shown?.textContent).toBe(durationTextOf(10_600));
+  });
+
+  it('耗时右侧显示本次运行的完成时刻', () => {
+    const state = fold([
+      frame(1, { type: 'message.delta', channel: 'answer', text: '写好了' }),
+      finished(2, 10_600),
+    ]);
+
+    paint(state);
+
+    const shown = document.querySelector('[data-assistant-at]');
+    expect(shown?.getAttribute('data-assistant-at')).toBe(String(TODAY));
+    expect(shown?.textContent).toBe(timeTextOf(TODAY, TODAY));
   });
 
   /**
@@ -222,6 +231,19 @@ describe('助手那一段的耗时', () => {
     expect(shown?.textContent).toBe(durationTextOf(48_009));
   });
 
+  it('历史记账里的收场时刻补回对应助手轮次', () => {
+    const state = fold(
+      [frame(1, { type: 'message.delta', channel: 'answer', text: '昨天答过了' }, 'replay-s1')],
+      true,
+    );
+
+    paint(state, [48_009], [SENT_AT]);
+
+    const shown = document.querySelector('[data-assistant-at]');
+    expect(shown?.getAttribute('data-assistant-at')).toBe(String(SENT_AT));
+    expect(shown?.textContent).toBe(timeTextOf(SENT_AT, TODAY));
+  });
+
   it('耗时序列已排除无正文运行，对齐可见助手轮次', () => {
     const state = fold(
       [frame(1, { type: 'message.delta', channel: 'answer', text: '第二次回答' }, 'r2')],
@@ -266,12 +288,14 @@ describe('助手那一段的耗时', () => {
 /**
  * **同一个应用里只许有一种时刻写法。**
  *
- * 诊断页的失败清单先立的规矩：当天只摆时分秒，隔天补日期。转录这一侧照抄一份的话，
- * 两处迟早分叉——而分叉的形态是同一台机器上同一个瞬间被写成两种样子，没有任何
- * 东西会报错。这条用例把它们钉在同一个函数上。
+ * 诊断页的失败清单先立的规矩：当天只摆时分秒，隔天补日期。谁再照抄一份，两处迟早
+ * 分叉——而分叉的形态是同一台机器上同一个瞬间被写成两种样子，没有任何东西会报错。
+ *
+ * 转录里的用户时刻、助手收场时刻与诊断页共用 `timeTextOf`：同一台机器上同一个瞬间
+ * 不能因为出现在不同界面就换一种写法。
  */
 describe('时刻只有一种写法', () => {
-  it('转录里的时刻与失败清单里的逐字相同', () => {
+  it('失败清单里的时刻走的是那个共用的格式化函数', () => {
     const run: RunRecord = {
       sessionId: 's1',
       runId: 'r9',
@@ -298,12 +322,7 @@ describe('时刻只有一种写法', () => {
       />,
     );
     const inDiagnostics = document.querySelector('[data-failed-run] [data-run-at]')?.textContent;
-    cleanup();
-
-    paint(userRow(SENT_AT));
-    const inTranscript = document.querySelector('[data-user-at]')?.textContent;
 
     expect(inDiagnostics).toBe(timeTextOf(SENT_AT, TODAY));
-    expect(inTranscript).toBe(inDiagnostics);
   });
 });

@@ -70,11 +70,35 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  /**
+   * 这一项自己的身份。**改序、撤单项、插队全都按它定位，不按下标**——出队随时可能
+   * 发生（`claimQueued` 与 `requeueFront` 各有一次），下标会指错人。
+   */
+  readonly id: string;
+  /**
+   * 交上来的那一刻（epoch 毫秒），**由宿主给**。
+   *
+   * 不由客户端给：同一条会话可能开着两个窗口，那一刻是宿主自己的事实，两边必须看到
+   * 同一个值。它随队列快照发给界面，用来画那一项的时刻。
+   */
+  readonly at: number;
   readonly text: string;
   readonly sandboxMode: SandboxOption;
   readonly modelProfileId?: string | undefined;
   /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不带**。 */
   readonly preapproval?: AutomationPreapproval | undefined;
+}
+
+/**
+ * 队列快照里对外的那一项。
+ *
+ * **只有这三格**：档位、模型档案与预批准是执行参数，界面既不摆也不该拿到——尤其
+ * `preapproval`，它是一次无人值守运行的授权，没有任何理由出现在窗口里。
+ */
+export interface QueuedItem {
+  readonly id: string;
+  readonly text: string;
+  readonly at: number;
 }
 
 export type AgentEnvelope =
@@ -133,6 +157,24 @@ export type AgentEnvelope =
       readonly pending?: readonly { readonly id: string; readonly request: AgentRequest }[];
     }
   /**
+   * **这条会话此刻排着哪些还没执行的话**，全量快照。
+   *
+   * 它**按会话作用域投递**（与 `frame` 同一条规矩，不是 `broadcast`）：里面装的是
+   * 用户原文，送到一个从未打开过这条会话的窗口没有任何道理。
+   *
+   * 全量而不是增量：队列同时有三个改动方——用户（改序/撤/改文本/插队）、泵（出队）、
+   * 放行失败时的回填（`requeueFront`）。增量要求三方对同一个序号达成一致，而它们
+   * 隔着 `await`；全量快照则天然幂等，重复发一遍不会错。
+   *
+   * **空表与缺席是两件事**，与上面 `pending` 同一条：空表是「我确认一项都没有」，
+   * 客户端据此把本地那份清干净；缺席是「说不出来」（老版本宿主），维持原样。
+   */
+  | {
+      readonly type: 'queue';
+      readonly sessionId: string;
+      readonly items: readonly QueuedItem[];
+    }
+  /**
    * **客户端自己的东西被改了**，现在就去重读一遍。
    *
    * 唯一一条不带 `sessionId` 的信封，而且是刻意的：外观是**整个客户端**的状态，
@@ -166,6 +208,8 @@ export type { ModelProfileDoc as ModelDoc } from '@topos/core';
 export interface RunSubmit {
   readonly sessionId: string;
   readonly text: string;
+  /** 用户提交这一轮的时刻；排队等待不会改写它。 */
+  readonly at: number;
   readonly sandboxMode: SandboxOption;
   /** 本次点名的模型档案。不给即用全局默认。 */
   readonly modelProfileId?: string | undefined;

@@ -1,0 +1,113 @@
+/*
+ * 排队条。颜色一律走 `tokens.css` 的分量变量，亮暗两档由那份文件统一覆盖——
+ * 这里一个颜色字面量都不写（`rules/frontend-theming.md` §5.1）。
+ */
+
+.bar {
+  min-height: 0;
+  margin-bottom: 6px;
+  padding: 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  background: hsl(var(--card));
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /*
+   * 对话是主阅读区，队列只占输入坞上方约五行；矮窗口再按动态视口收紧。
+   * `dvh` 避免桌面 webview 工具栏变化后继续沿用旧视口高度。
+   */
+  max-height: min(224px, 24dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-color: hsl(var(--subtle)) transparent;
+  scrollbar-width: thin;
+}
+
+.list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.list::-webkit-scrollbar-thumb {
+  border-radius: 6px;
+  background: hsl(var(--subtle));
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  cursor: grab;
+}
+
+.row:hover {
+  background: hsl(var(--muted));
+}
+
+.row:active {
+  cursor: grabbing;
+}
+
+.row:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.dragging {
+  opacity: 0.55;
+  background: hsl(var(--muted));
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: hsl(var(--foreground));
+  font-size: 0.8125rem;
+}
+
+.queueIcon {
+  flex: 0 0 auto;
+  color: hsl(var(--subtle));
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+
+.action {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: hsl(var(--subtle));
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.action:hover:not(:disabled) {
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.action:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

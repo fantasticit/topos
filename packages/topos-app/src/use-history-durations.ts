@@ -25,6 +25,7 @@ function hasVisibleOutput(run: SessionReplayRun): boolean {
 export interface HistoricalRun {
   readonly runId?: string | undefined;
   readonly durationMs?: number | undefined;
+  readonly finishedAt?: number | undefined;
 }
 
 export function useHistoryRuns(
@@ -52,6 +53,7 @@ export function useHistoryRuns(
             replay.runs.filter(hasVisibleOutput).map((run) => ({
               ...(run.runId === undefined ? {} : { runId: run.runId }),
               ...(run.durationMs === undefined ? {} : { durationMs: run.durationMs }),
+              ...(run.endedAt === undefined ? {} : { finishedAt: run.endedAt }),
             })),
           );
         }

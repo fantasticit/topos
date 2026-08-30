@@ -270,6 +270,7 @@ describe('两格互斥：给了预批准就不许再冒充"用户当场点了头
       const access = runtimeAccessOf(host, workspace.scope.root, {
         sessionId: 's1',
         text: '干活',
+        at: 1,
         sandboxMode: 'workspace-write',
         preapproval: { approvedMode: 'workspace-write', allowedViolations: [] },
       });
@@ -286,6 +287,7 @@ describe('两格互斥：给了预批准就不许再冒充"用户当场点了头
       const access = runtimeAccessOf(host, workspace.scope.root, {
         sessionId: 's1',
         text: '干活',
+        at: 1,
         sandboxMode: 'workspace-write',
       });
 

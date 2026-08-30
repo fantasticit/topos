@@ -1,5 +1,11 @@
 import type { UiSession } from './app-state.js';
 import {
+  applyQueueEnvelope,
+  queueEnvelopeOf,
+  type QueuedItem,
+  type QueueSnapshots,
+} from './session-queue.js';
+import {
   pendingRequestsOf,
   withoutRequest,
   type PendingRequest,
@@ -27,6 +33,17 @@ import { emptyAutomation, type AutomationSnapshot } from './automation-view.js';
 export type SessionPhase = UiSession['phase'];
 
 export type AgentEnvelope =
+  /**
+   * **这条会话此刻排着哪些还没执行的话**，全量快照（形状与理由见 `session-queue.ts`）。
+   *
+   * 与 `frame` 同一条投递作用域：宿主只发给 `attach` 过这条会话的连接——里面装的是
+   * 用户原文。空表与缺席的区别同下面那条 `pending`。
+   */
+  | {
+      readonly type: 'queue';
+      readonly sessionId: string;
+      readonly items: readonly QueuedItem[];
+    }
   | {
       readonly type: 'status';
       readonly sessionId: string;
@@ -241,6 +258,13 @@ export interface LiveState {
    */
   readonly bootstrapped: boolean;
   readonly sessions: readonly UiSession[];
+  /**
+   * 各会话排着的那些还没执行的话（`session-queue.ts`）。
+   *
+   * **单独一张表，不挂进 `UiSession`**：`hydrate` 会整条重建 `sessions`，而归档那条路
+   * 之后不 attach——挂在会话上的队列会消失且补不回来。
+   */
+  readonly queues: QueueSnapshots;
   readonly transcripts: Readonly<Record<string, TranscriptState>>;
   /**
    * 每条会话那棵**工作项树的完整投影**（`work-tree.ts`）。与 `transcripts` 并列、
@@ -395,15 +419,12 @@ export type LiveAction =
       readonly type: 'local-user';
       readonly sessionId: string;
       readonly text: string;
-      /**
-       * 用户按下发送的那一刻（Unix 毫秒）。
-       *
-       * **由发起方给，不在 reducer 里读钟**：reducer 是纯函数（跨天那一档只有喂得进
-       * 时刻才测得出），而且这个值必须是"提交那一瞬"而不是"这次 reduce 那一瞬"。
-       *
-       * 缺席就是缺席——界面那时不摆时刻，不拿此刻顶上。
+      /*
+       * **这里从前有一个 `at`**：提交那一瞬的本机时钟，随本地乐观行进转录、画在用户
+       * 气泡下面。那一行撤掉之后它没有了落点（用户气泡现在由宿主的帧折出来，而协议
+       * 没有合法字段能带这个时刻——见 `topos-session-queue` 的已知口子），留着就是一个
+       * 谁也不读的字段。
        */
-      readonly at?: number | undefined;
       /** 本次点名的模型档案。接管之后的重发要用同一个。 */
       readonly modelProfileId?: string | undefined;
     };
@@ -456,6 +477,9 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
       ...(body.replay === true ? { replay: true } : {}),
     };
   }
+  if (body.type === 'queue') {
+    return queueEnvelopeOf(body);
+  }
   if (body.type === 'session') {
     return sessionEnvelopeOf(body.session);
   }
@@ -500,6 +524,7 @@ function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
 export function emptyLive(): LiveState {
   return {
     sessions: [],
+    queues: {},
     transcripts: {},
     workTrees: emptyWorkTrees(),
     runs: emptyLedger(),
@@ -583,7 +608,7 @@ export function reduceLive(state: LiveState, action: LiveAction): LiveState {
   }
   if (action.type === 'local-user') {
     return {
-      ...appendLocalUser(state, action.sessionId, action.text, action.at),
+      ...rememberUserPreview(state, action.sessionId, action.text),
       lastUserText: action.text,
       lastUserModelProfileId: action.modelProfileId ?? '',
     };
@@ -662,6 +687,9 @@ function isEndedPhase(phase: SessionPhase): boolean {
 }
 
 export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveState {
+  if (envelope.type === 'queue') {
+    return applyQueueEnvelope(state, envelope.sessionId, envelope.items);
+  }
   if (envelope.type === 'session') {
     /*
      * **别的工作区的会话不进这份列表。**
@@ -789,43 +817,33 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
   };
 }
 
-function appendLocalUser(
-  state: LiveState,
-  sessionId: string,
-  text: string,
-  at: number | undefined,
-): LiveState {
-  const current = state.transcripts[sessionId] ?? emptyTranscript();
+/**
+ * 提交那一下：**只记住这一句，不往对话流里画**。
+ *
+ * ## 这里从前会加一行用户气泡
+ *
+ * 那一行是本地乐观的（标识 `local-<n>`），而真正的用户轮次由宿主发帧过来
+ * （`rowIdOf(runId,'replay-user',seq)`）——两套标识、两种形状、中间没有任何去重。
+ *
+ * 会话队列这一轮把它撤了：排队中的句子还没执行，不该出现在对话流里；而客户端在提交
+ * 那一刻**判不出**这一句会不会排队（宿主的回执要等整条 run 装配完，含拉起 MCP 子进程）。
+ * 两条路因此统一交给宿主说——排了就发队列快照，跑了就发用户轮次帧，两者都在
+ * `dispatchInput` 的头两个 `await` 之后就发得出来。用户气泡收敛到帧这一个来源。
+ *
+ * ## 留下的两样
+ *
+ * `preview` 是侧栏那行的兜底标题（`session-title.ts` 找不到用户行才退它）——撤掉的话，
+ * 一条刚发出去、还没轮到执行的会话在侧栏上会写着「新建任务」。
+ *
+ * `lastError` 清空照旧：用户重新发了一句，上一次的失败提示不该赖在屏幕上。
+ */
+function rememberUserPreview(state: LiveState, sessionId: string, text: string): LiveState {
   return {
     ...state,
     lastError: '',
     sessions: state.sessions.map((session) =>
       session.sessionId === sessionId ? { ...session, preview: text } : session,
     ),
-    transcripts: {
-      ...state.transcripts,
-      [sessionId]: {
-        ...current,
-        rows: [
-          ...current.rows,
-          {
-            id: `local-${current.rows.length}`,
-            kind: 'text',
-            frozen: true,
-            text,
-            preview: text,
-            seq: current.lastSeq,
-            role: 'user',
-            /*
-             * **这是唯一说得出这一刻的地方。** 协议里没有"用户消息"事件，会话日志里
-             * `user.message` 也不带 `at`——重启之后这条气泡由日志投影补回来，那时
-             * 时刻就真的没有了，界面据此不摆。这里能记下是因为**用户此刻就在**。
-             */
-            ...(at === undefined ? {} : { at }),
-          },
-        ],
-      },
-    },
   };
 }
 

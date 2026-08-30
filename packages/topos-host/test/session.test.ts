@@ -101,6 +101,13 @@ describe('多会话并行与信封', () => {
           'running',
           [
             {
+              /*
+               * 身份与时刻由宿主生成，值写不死；用类型断言而不是把这两格从期望里删掉
+               * ——**整份相等**正是这条用例的力度，少写一格就等于放任将来某个字段悄悄
+               * 不进队列。
+               */
+              id: expect.any(String) as unknown as string,
+              at: expect.any(Number) as unknown as number,
               text: 'two',
               sandboxMode: 'read-only',
               modelProfileId: undefined,

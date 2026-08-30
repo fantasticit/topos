@@ -212,7 +212,7 @@ function runFinishedFields(event: Record<string, unknown>): Partial<GuiRow> {
  */
 export function durationFields(
   event: Record<string, unknown>,
-  context: { readonly replay?: boolean },
+  context: { readonly replay?: boolean; readonly frameAt?: number },
 ): Partial<GuiRow> {
   if (context.replay === true || event.type !== 'run.finished') {
     return {};
@@ -222,5 +222,10 @@ export function durationFields(
   if (typeof wallMs !== 'number' || !Number.isFinite(wallMs) || wallMs <= 0) {
     return {};
   }
-  return { durationMs: wallMs };
+  return {
+    durationMs: wallMs,
+    ...(typeof context.frameAt === 'number' && Number.isFinite(context.frameAt)
+      ? { at: context.frameAt }
+      : {}),
+  };
 }

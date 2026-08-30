@@ -32,8 +32,18 @@ import type { QueuedInput } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
-/** 一份最小的排队提交。档位取最窄的一档——这几条用例一个字都不判它。 */
-const queuedInput = (text: string): QueuedInput => ({ text, sandboxMode: 'read-only' });
+/**
+ * 一份最小的排队提交。档位取最窄的一档——这几条用例一个字都不判它。
+ *
+ * `id` 取自文本、`at` 固定为 0：这几条守的是**放行时序**，身份与时刻只要存在且稳定
+ * 就够了；用真时钟只会让失败信息里多出一个每次都不同的数字。
+ */
+const queuedInput = (text: string): QueuedInput => ({
+  id: `queued-${text}`,
+  at: 0,
+  text,
+  sandboxMode: 'read-only',
+});
 
 async function waitFor(label: string, ready: () => boolean): Promise<void> {
   const started = Date.now();
@@ -301,6 +311,7 @@ describe('放行排队的会话', () => {
       runBudget: { full: false },
       sessions,
       emitStatus: () => undefined,
+      emitQueue: () => undefined,
       resumeQueued: async () => ({}),
     };
     const parked = enqueueIfBusy(host as never, 's1', 'queued', queuedInput('后'));
