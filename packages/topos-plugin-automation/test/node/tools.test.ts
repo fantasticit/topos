@@ -140,6 +140,31 @@ const MINIMAL = {
   trigger: { kind: 'calendar', cadence: { unit: 'daily' }, at: { hour: 9, minute: 0 } },
 } as const;
 
+/**
+ * 换一种「已登记工作区」的读法，去走「`workspaceId` 那一格缺席」那条路。
+ *
+ * `workspaceId` 参数是**本次运行所在的**那一个（产线上由 `WorkspaceScope` 给，必有值；
+ * 缺席那一档留给直接调 `createAutomationTools` 的调用方）。
+ */
+async function refuseWith(
+  fx: Fixture,
+  knownWorkspaces: () => Promise<readonly string[]>,
+  workspaceId?: string,
+): Promise<ToolResult> {
+  const tool = createAutomationTools({
+    store: fx.store,
+    ...(workspaceId === undefined ? {} : { workspaceId }),
+    knownWorkspaces,
+    scheduler: () => RUNNING,
+    now: () => T0,
+    defaultTimeZone: HOST_TZ,
+  }).find((one) => one.name === 'automation_create');
+  if (tool === undefined) {
+    throw new Error('没有这件工具：automation_create');
+  }
+  return tool.execute({ ...MINIMAL, workspaceId: undefined }, NO_TOOL_CONTEXT);
+}
+
 /** 存得进去的一定跑得起来：把落盘那份原样喂给调度层。 */
 function schedulable(task: AutomationTask): boolean {
   evaluateSchedule(task, { lastEvaluatedEpochMs: null }, { epochMs: T0, timeZone: task.timeZone });
@@ -269,9 +294,54 @@ describe('定时任务的四件工具', () => {
 
     it('列不出可选工作区时照样拒绝，不因为列不出来就放行', async () => {
       const fx = await fixture();
+
+      const result = await refuseWith(fx, () => Promise.reject(new Error('读不出登记')));
+
+      /*
+       * **判据不能停在 `ok: false`**：把 `workspaceChoicesOf` 的 catch 摘掉，rejection
+       * 会被外层接住、同样得到一次 `invalid-input` 失败——但那句话是「定时任务操作失败：
+       * 读不出登记」，模型读完不知道自己该补哪一格。闸有没有放掉，看的是这条错还说不说
+       * 得出下一步（与 cron 那条同一个判据，tasks 11.5）。
+       */
+      expect({
+        ok: result.ok,
+        code: result.code,
+        says: result.output.includes('workspaceId'),
+        tasks: await fx.store.listTasks(),
+      }).toEqual({ ok: false, code: 'invalid-input', says: true, tasks: [] });
+    });
+
+    it('列不出登记时不把本次这一个冒充成全部——读失败不是一份空清单', async () => {
+      const fx = await fixture();
+
+      const unreadable = await refuseWith(
+        fx,
+        () => Promise.reject(new Error('读不出登记')),
+        'ws-1',
+      );
+      const onlyOne = await refuseWith(fx, async () => ['ws-1'], 'ws-1');
+
+      /*
+       * **对拍 + 钉住有害的那句话**：这两次的事实截然不同——一次是"登记读不回来"，
+       * 一次是"登记里确实只有这一个"。此前 `.catch(() => [])` 把前者压成后者，于是
+       * 模型收到一份看着完整的候选清单（就 `ws-1` 一个），它据此挑一个、不再问用户；
+       * 而真实情况可能是那台机器上还有另外五个。
+       *
+       * 只对拍"两句不同"不够：实现里加一个随机后缀也能让它绿。所以另一格直接钉那句
+       * 有名有姓的话——读不出登记时**不许出现"可选的工作区"这种冒充完整清单的说法**。
+       */
+      expect({
+        ok: unreadable.ok,
+        same: unreadable.output === onlyOne.output,
+        pretends: unreadable.output.includes('可选的工作区'),
+      }).toEqual({ ok: false, same: false, pretends: false });
+    });
+
+    it('压根没接登记这条线时同样不冒充——"没人问过"不是"一个都没有"', async () => {
+      const fx = await fixture();
       const tool = createAutomationTools({
         store: fx.store,
-        knownWorkspaces: () => Promise.reject(new Error('读不出登记')),
+        workspaceId: 'ws-1',
         scheduler: () => RUNNING,
         now: () => T0,
         defaultTimeZone: HOST_TZ,
@@ -279,10 +349,16 @@ describe('定时任务的四件工具', () => {
 
       const result = await tool?.execute({ ...MINIMAL, workspaceId: undefined }, NO_TOOL_CONTEXT);
 
-      expect({ ok: result?.ok, tasks: await fx.store.listTasks() }).toEqual({
-        ok: false,
-        tasks: [],
-      });
+      /*
+       * `knownWorkspaces` 整格缺席是第三种来路（前两种是读失败与真的空表），它同样
+       * **不是一个关于用户机器的事实**——调用方只是没接线。归进"答不出来"那一档，
+       * 否则一句"可选的工作区：ws-1"会从"没人问过"里长出来。
+       */
+      expect({
+        ok: result?.ok,
+        pretends: result?.output.includes('可选的工作区'),
+        says: result?.output.includes('workspaceId'),
+      }).toEqual({ ok: false, pretends: false, says: true });
     });
   });
 
@@ -597,6 +673,30 @@ describe('定时任务的四件工具', () => {
       });
     });
 
+    it('已有清单里带上读不回来的那几份，不让它们从这条错里消失', async () => {
+      const fx = await fixture();
+      await fx.call('automation_create', MINIMAL);
+      await fx.seed('broken.json', '{ 这不是 JSON');
+
+      const result = await fx.call('automation_update', { taskId: 'unknown-task', enabled: true });
+
+      /*
+       * **判据是"那条错说不说得出下一步"**：清单里少了 `broken`，模型据此认定这个标识
+       * 从来不存在，下一步会去 `automation_create` 一条同名的——那一次会被 `readTask`
+       * 抛的 CORRUPT 挡下（覆盖不了任何东西），但白绕一轮，而且用户读到的是两句互相
+       * 矛盾的话。
+       *
+       * `apart` 那一格钉的是**摆在哪儿**：把 failures 直接并进「已有的是：…」里同样能让
+       * `broken` 出现，而那等于告诉模型它是一条正常的既有任务。它必须落在单独那几行上。
+       */
+      expect({
+        ok: result.ok,
+        good: result.output.includes('daily-digest'),
+        broken: result.output.includes('broken'),
+        apart: result.output.includes('读不回来'),
+      }).toEqual({ ok: false, good: true, broken: true, apart: true });
+    });
+
     it('把 summon 显式置空即取消召唤', async () => {
       const fx = await fixture();
       await fx.call('automation_create', { ...MINIMAL, summon: { kind: 'team', id: 'growth' } });
@@ -628,6 +728,30 @@ describe('定时任务的四件工具', () => {
       expect({ ok: result.ok, code: result.code }).toEqual({
         ok: false,
         code: 'invalid-input',
+      });
+    });
+
+    it('已有清单里带上读不回来的那几份——用户要删的多半正是那一份', async () => {
+      const fx = await fixture();
+      await fx.seed('broken.json', '{ 这不是 JSON');
+
+      const result = await fx.call('automation_delete', { taskId: 'unknown-task' });
+
+      /*
+       * 删除这一侧比修改那一侧更要紧：**一份读不回来的文档，用户唯一的处置办法就是删掉它**，
+       * 而这条错恰好是他问"到底有哪些"的时候得到的答案（`deleteTask` 物理删、不经解析，
+       * 只要文件名本身是个合法标识就删得掉）。少列一条，那份坏文档就此无人认领。
+       *
+       * `apart` 同上：它必须单独摆着，不能混进「已有的是：…」冒充一条正常任务。
+       */
+      expect({
+        ok: result.ok,
+        broken: result.output.includes('broken'),
+        apart: result.output.includes('读不回来'),
+      }).toEqual({
+        ok: false,
+        broken: true,
+        apart: true,
       });
     });
   });

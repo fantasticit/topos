@@ -35,7 +35,7 @@ import { assertId, type Fail } from '../../task-doc.js';
 import type { AutomationTask } from '../../types.js';
 import { automationStoreFor, automationTimeZone, resolveSchedulerStatus } from '../wiring.js';
 import type { AutomationSchedulerProbe } from '../wiring.js';
-import type { AutomationStore, AutomationTaskFailure } from '../store.js';
+import type { AutomationStore, AutomationTaskFailure, AutomationTaskScan } from '../store.js';
 
 import { taskFromToolInput } from './input.js';
 import { schedulerLinesOf, taskLinesOf, taskReceiptOf } from './receipt.js';
@@ -62,7 +62,10 @@ export interface AutomationToolsOptions {
   readonly store: AutomationStore;
   /** 本次运行所在的工作区。它排在候选清单的第一位。 */
   readonly workspaceId?: string | undefined;
-  /** 这台机器上登记过的工作区。缺席即候选清单只剩本次这一个。 */
+  /**
+   * 这台机器上登记过的工作区。**缺席不等于"一个都没有"**：调用方没接这条线时，
+   * 这一格答不出来，回执里就不许出现一份看着完整的候选清单（见 {@link WorkspaceChoices}）。
+   */
   readonly knownWorkspaces?: (() => Promise<readonly string[]>) | undefined;
   /** 问一次后台服务。**缺席是正常形态**，那时 `resolveSchedulerStatus` 给出明确的降级。 */
   readonly scheduler?: AutomationSchedulerProbe | undefined;
@@ -121,26 +124,67 @@ function nextEpochMsOf(task: AutomationTask, nowEpochMs: number): number | null 
 }
 
 /**
+ * 建这条任务时**能说得出的工作区**。
+ *
+ * 两格分开，因为它们回答的是两个不同的问题——而把它们并成一个 `string[]` 正是这一格
+ * 从前的错法：读登记失败被 `catch` 成空数组之后，下面那句话只剩长度可分岔，于是一次
+ * IO 失败被讲成一句**关于用户这台机器的肯定断言**（"还没有登记任何工作区"）。
+ * 这与本能力块反复守的「缺席 ≠ 零」是同一个错，只是换了个对象。
+ */
+interface WorkspaceChoices {
+  /** 本次运行所在的那一个。产线上由 `WorkspaceScope` 给，必有值。 */
+  readonly current?: string | undefined;
+  /**
+   * 这台机器上登记过的那些。**答不出来时整格缺席**，那有两种来路：读登记失败，
+   * 以及调用方压根没接这条线（`knownWorkspaces` 缺席）。
+   *
+   * `[]` 是一个事实（确实一个都没登记），另外两种都不是事实：一个是失败，一个是
+   * "没人问过"。三者长得一样，但下一步截然不同——前者该请用户去建一个，后两者该
+   * 请用户报出标识。**"没人接线"照样不许拿来断言用户的机器上有什么。**
+   */
+  readonly listed?: readonly string[] | undefined;
+}
+
+/**
  * 可选的工作区。
  *
  * **列不出来不许把闸放掉**：读登记失败只让候选那半句缺席，`workspaceId` 仍然必填。
  * 反过来（列不出就放行）会让一台配置读不动的机器上建出一批必然失败的任务。
  */
-async function workspaceChoicesOf(options: AutomationToolsOptions): Promise<readonly string[]> {
-  const listed = await (options.knownWorkspaces?.() ?? Promise.resolve([])).catch(() => []);
-  const current = options.workspaceId === undefined ? [] : [options.workspaceId];
-  return [...new Set([...current, ...listed])];
+async function workspaceChoicesOf(options: AutomationToolsOptions): Promise<WorkspaceChoices> {
+  const current = options.workspaceId === undefined ? {} : { current: options.workspaceId };
+  if (options.knownWorkspaces === undefined) {
+    return current;
+  }
+  try {
+    return { ...current, listed: await options.knownWorkspaces() };
+  } catch {
+    return current;
+  }
 }
 
 const MISSING_WORKSPACE_WHY =
   '必须给出 workspaceId：没有工作区的定时任务存得进去，但每次到点都会在执行那一层失败，' +
   '而那一层离用户最远，他只会看到一条什么都没发生的任务。';
 
-function missingWorkspaceTextOf(choices: readonly string[]): string {
+/** 读不到登记时那半句。**只说得出本次这一个，就不许把它写成一份清单。** */
+function unlistedTextOf(current: string | undefined): string {
+  const known =
+    current === undefined ? '' : `目前只知道本次运行在「${current}」里，它未必是用户要的那一个。`;
+  return `当前读不到这台机器上已登记的工作区清单。${known}请向用户确认要用哪一个工作区标识，再重试。`;
+}
+
+function missingWorkspaceTextOf(choices: WorkspaceChoices): string {
+  if (choices.listed === undefined) {
+    return `${MISSING_WORKSPACE_WHY}${unlistedTextOf(choices.current)}`;
+  }
+  const all = [
+    ...new Set([...(choices.current === undefined ? [] : [choices.current]), ...choices.listed]),
+  ];
   const next =
-    choices.length === 0
+    all.length === 0
       ? '这台机器上还没有登记任何工作区，请先请用户建立或指定一个，再重试。'
-      : `可选的工作区：${choices.join('、')}。不确定用哪一个就先问用户，不要随便挑一个。`;
+      : `可选的工作区：${all.join('、')}。不确定用哪一个就先问用户，不要随便挑一个。`;
   return `${MISSING_WORKSPACE_WHY}${next}`;
 }
 
@@ -152,12 +196,33 @@ function duplicateTextOf(taskId: string): string {
   );
 }
 
-function notFoundTextOf(taskId: string, existing: readonly string[]): string {
-  const known =
-    existing.length === 0
-      ? '当前一条定时任务都没有，请先用 automation_create 建一条。'
-      : `已有的是：${existing.join('、')}。`;
-  return `没有标识为「${taskId}」的定时任务。${known}`;
+/** 「已有的是哪些」。**读不回来的那几份不算"没有"**，它们由 {@link failureLinesOf} 单独交代。 */
+function knownTextOf(scan: AutomationTaskScan): string {
+  if (scan.tasks.length > 0) {
+    return `已有的是：${scan.tasks.map((one) => one.taskId).join('、')}。`;
+  }
+  return scan.failures.length === 0
+    ? '当前一条定时任务都没有，请先用 automation_create 建一条。'
+    : '当前没有任何读得回来的定时任务。';
+}
+
+/**
+ * 「没有这一条」那句话。**收整个 scan，不只收读得回来的那半边。**
+ *
+ * 只列 `tasks` 的话，一份读不回来的任务在这条错里彻底消失，而模型据此认定那个标识
+ * 从来不存在。改的那条路上它会转去 `automation_create` 建一条同名的——**那一次建不成**
+ * （`readTask` 对着坏文档抛 CORRUPT，被翻成一次 `read-failed`，覆盖不了任何东西），
+ * 但用户为此多绕一轮，且收到的是两句互相矛盾的话：上一条说"没有这个标识"，下一条说
+ * "这份文档读不回来"。删的那条路上更直接：**一份读不回来的文档，用户唯一的处置办法
+ * 就是删掉它**（`deleteTask` 物理删、不经解析，只要文件名本身是个合法标识就删得掉；
+ * 不是的那一份删不动，记在 tasks.md 的「已知口子」里），而这句话正是他问"到底有哪些"
+ * 时得到的答案。判据与 {@link failureLinesOf} 是同一条，不该在这里给出相反的答案。
+ */
+function notFoundTextOf(taskId: string, scan: AutomationTaskScan): string {
+  return [
+    `没有标识为「${taskId}」的定时任务。${knownTextOf(scan)}`,
+    ...failureLinesOf(scan.failures),
+  ].join('\n');
 }
 
 /** 读不回来的那几份如实报出来——从清单上消失才是最坏的那种。 */
@@ -271,14 +336,7 @@ function updateTool(deps: ToolDeps): Tool {
         const taskId = assertId(raw, fail);
         const previous = await deps.store.readTask(taskId);
         if (previous === null) {
-          const existing = await deps.store.scanTasks();
-          return toolFailure(
-            'invalid-input',
-            notFoundTextOf(
-              taskId,
-              existing.tasks.map((one) => one.taskId),
-            ),
-          );
+          return toolFailure('invalid-input', notFoundTextOf(taskId, await deps.store.scanTasks()));
         }
         const nowEpochMs = deps.now();
         const task = taskFromToolInput({
@@ -329,14 +387,7 @@ function deleteTool(deps: ToolDeps): Tool {
            * **不假装删过**：本来就没有这一条时回一句"已删除"，模型会把它当成一次成功，
            * 而用户真正要删的那条（多半只是标识写错了）还在盘上按时运行。
            */
-          const existing = await deps.store.scanTasks();
-          return toolFailure(
-            'invalid-input',
-            notFoundTextOf(
-              taskId,
-              existing.tasks.map((one) => one.taskId),
-            ),
-          );
+          return toolFailure('invalid-input', notFoundTextOf(taskId, await deps.store.scanTasks()));
         }
         return { ok: true, output: `已删除定时任务「${taskId}」，它此后不会再被执行。` };
       } catch (error) {

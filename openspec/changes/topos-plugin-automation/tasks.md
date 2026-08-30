@@ -333,6 +333,13 @@ properties`），所以是两条规则并列
   `ToolContext.policy` 管不着。上限仍由解析层守（`danger-full-access` 进不来）、
   转录里看得见、界面上删得掉，但"本次运行只读"与"它建出来的那次可以写"之间确实
   有一格落差。本轮没堵。
+- **文件名不是合法标识的那份坏文档，列得出来但删不掉。** `scanTasks` 把「文件名过不了
+  `assertId`」也算进 `failures`（`store.ts` 的 `scanTasks`，`assertId` 在 try 里），于是
+  一份手写的 `我的任务.json` 会经 `failureLinesOf` 进「到底有哪些」那份清单；而
+  `deleteTask` 删之前先 `assertId`，模型照着去删会收到「任务标识不可用——只允许字母、
+  数字与 `. _ -`」。**列出来了，工具却受理不了**，用户只能自己去文件系统删。
+  既有行为，不是工具面这一轮引入的；要堵得让 `deleteTask` 认「原样的文件名」而不是
+  「合法标识」，那会松掉它自己那道闸，需要单独裁决。
 - **`automation_list` 报不出"应用未运行期间错过了几次"**：那要 `AutomationDowntime`，
   它由宿主在起心跳之前捕获、挂在 `ToposHost` 上，工具那一侧够不着。
 - **`app/src/automation-view.ts` 是第三份镜像**（还指着已经搬走的路径）。它是投影不是

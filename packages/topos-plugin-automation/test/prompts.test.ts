@@ -60,9 +60,27 @@ async function assembleWith(patch: Readonly<Record<string, boolean>>) {
   });
 }
 
-/** 开着时那一整份提示词的正文。下半段每一条都对着它验。 */
-async function openedText(): Promise<string> {
-  return (await assembleWith({ [AUTOMATION_PROMPT_FLAG]: true })).text;
+/**
+ * **本节自己的正文**——下半段每一条都对着它验，不对着整份提示词验。
+ *
+ * 从前这里给的是 `assembleWith(...).text`，也就是 core 的 `prompts/` 与本节装配出来的
+ * 整份。落在整份上的判据守不住本节：`/回执|告诉用户|转达/` 被 core 的 `20-tools.md`
+ * 满足，`/后台服务|调度/` 被本节前面另一句满足——**把「建完之后要把三件事告诉用户」
+ * 整段删掉，那一条仍然绿**，而那正是 design §9 点名要守的四件之一。
+ *
+ * 精确句柄只能从 loader 那一侧取：装配后的 `AssembledSection` 上只有 id / order /
+ * source，**没有正文**。开关那半段仍然走两个目录一起装配（理由见文件头）。
+ */
+async function sectionText(): Promise<string> {
+  const sections = await loadPromptSections(
+    createNodePromptFileSystem(),
+    automationPromptDir().dir,
+  );
+  const section = sections.find((one) => one.id === SECTION_ID);
+  if (section === undefined) {
+    throw new Error(`本包那个目录里没有 id 为 ${SECTION_ID} 的提示词节`);
+  }
+  return section.render(VARS);
 }
 
 /** 那份 md 的原文——**frontmatter 要按文本读**，装配后的结构里已经看不到它了。 */
@@ -149,7 +167,7 @@ describe('本包那一节提示词按标志开关', () => {
  */
 describe('那一节的正文：四件，一件不少', () => {
   it('一、说出四件工具，一件不落', async () => {
-    const text = await openedText();
+    const text = await sectionText();
 
     for (const tool of [
       'automation_create',
@@ -171,7 +189,7 @@ describe('那一节的正文：四件，一件不少', () => {
    * 否则模型会反复试着把 `0 9 * * *` 塞进去，每一次都失败，把步数耗在这上面。
    */
   it('二、三种触发形态都点了名，并说清为什么没有 cron', async () => {
-    const text = await openedText();
+    const text = await sectionText();
 
     for (const kind of AUTOMATION_TRIGGER_KINDS) {
       expect({ kind, mentioned: text.includes(kind) }).toEqual({ kind, mentioned: true });
@@ -189,7 +207,7 @@ describe('那一节的正文：四件，一件不少', () => {
    * 写法的判据。只说其中一件的话，模型知道没人在也仍然可能写一条什么都不产出的指令。
    */
   it('三、说清 prompt 是一次无人值守运行的完整指令，且必须自己产出结果', async () => {
-    const text = await openedText();
+    const text = await sectionText();
 
     expect(text).toContain('prompt');
     expect(text).toMatch(/没有人(在场|可以被提醒|回答)/);
@@ -205,10 +223,33 @@ describe('那一节的正文：四件，一件不少', () => {
    * 东西会去执行它**（后台服务没在跑）。回执里带着那句话，模型不转达就等于没有。
    */
   it('四、要求把回执里的调度器状态转告用户', async () => {
-    const text = await openedText();
+    const text = await sectionText();
 
-    expect(text).toMatch(/后台服务|调度/);
-    expect(text).toMatch(/回执|告诉用户|转达/);
+    /*
+     * **三个要素必须连在一句话里**，分开三条 `toMatch` 守不住这一件：本节开头一句
+     * 「这类运行由本机的后台服务发起」满足 `/后台服务|调度/`，讲 `approvedMode` 那段的
+     * 「在建之前把这件事告诉用户」满足 `/告诉用户/`——把整段「建完之后要把三件事告诉
+     * 用户」删掉，两条分开的断言**照样全绿**（实测如此，挂到本节句柄上也一样）。
+     *
+     * 有区分力的是这三件的**共现**：转达的是回执里的那句话（哪一句）、它讲的是后台
+     * 服务此刻的处境（讲什么）、要原样交给用户（怎么办）。
+     *
+     * **共现落在同一行上，不是落在一个字符窗口里。** 两种更宽松的写法都试过、都不行：
+     *
+     *  - `A[\s\S]{0,300}B[\s\S]{0,300}C` 连**出现顺序**一起锁死了，而顺序不是判据——
+     *    润色成「后台服务如果不在正常运行，就把回执里那句话原样转达给用户」当场误红。
+     *  - 换成三个无序前瞻则**松过了头**：`告诉用户` 同时是节标题「建完之后要把三件事
+     *    告诉用户」的一部分，`调度器` 同时是第 3 条那个加粗小标题的一部分——把「就把
+     *    回执里那句话原样转达给用户」整句删掉、只留下标题与「回执里带着后台服务的
+     *    状态」，三个前瞻仍然全部命中**结构家具**而放行。那等于拿目录去证明正文还在。
+     *
+     * 按行则两头都对：标题行不含「回执」，自然出不了线。前提是这三件写在同一个列表项
+     * 里——当前正文就是这样，markdown 列表项本来也不换行。
+     */
+    const carriesAll = (line: string): boolean =>
+      /回执/.test(line) && /后台服务|调度器/.test(line) && /转达|转告|告知用户|告诉用户/.test(line);
+
+    expect(text.split('\n').filter(carriesAll)).not.toEqual([]);
   });
 
   /**
@@ -218,7 +259,7 @@ describe('那一节的正文：四件，一件不少', () => {
    * 早上九点会运行"——用户要等到第二天早上才发现那是假的。
    */
   it('说出"不显式启用即停用"这条缺省', async () => {
-    const text = await openedText();
+    const text = await sectionText();
 
     expect(text).toMatch(/enabled[\s\S]{0,80}停用/);
   });
