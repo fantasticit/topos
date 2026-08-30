@@ -91,6 +91,10 @@ const TARGETED_TESTS_BY_FILE = new Map([
   ['tools/project-skills.mjs', ['project-skills.test.ts']],
   ['tools/project-skills.test.ts', ['project-skills.test.ts']],
   [
+    'packages/topos-app/src/moment-text.ts',
+    ['test/session-replay-view.test.ts', 'test/transcript-time.test.tsx'],
+  ],
+  [
     'packages/topos-app/src/AppPanes.tsx',
     ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
   ],
