@@ -28,6 +28,7 @@ import type {
 } from '@topos/plugin-automation';
 
 import {
+  MAX_LISTED_FAILURES,
   describeTrigger,
   failureLinesOf,
   localStampOf,
@@ -151,11 +152,27 @@ describe('describeTrigger：三种执行时间各一句话', () => {
   });
 });
 
+/** 第三行（「下一次执行」那一行）。空串与缺席都当空串，免得断言里到处 `?? ''`。 */
+const lines2Of = (lines: readonly string[]): string => lines[2] ?? '';
+
 describe('taskLinesOf：列表里一条任务占的四行', () => {
   it('下一次执行算得出来时，报的是任务自己时区里的那个墙钟', () => {
-    const lines = taskLinesOf(taskOf({ timeZone: 'Asia/Shanghai' }), Date.UTC(2026, 8, 2, 1, 5));
+    const at = Date.UTC(2026, 8, 2, 1, 5);
 
-    expect(lines[2]).toBe('  下一次执行：2026-09-02 09:05');
+    const shanghai = taskLinesOf(taskOf({ timeZone: 'Asia/Shanghai' }), at);
+    const utc = taskLinesOf(taskOf({ timeZone: 'UTC' }), at);
+
+    /*
+     * **判据是"用了哪个时区"，不是那一整行长什么样。**
+     *
+     * 断整句（含「下一次执行：」这个标签与两个空格的缩进）会让一次纯排版调整误红，
+     * 而 `rules/user-facing-copy.md` 要的是守结构不守文案。真正要守的事实有两半：
+     * 那个墙钟是**任务自己时区**里的（09:05 而不是 01:05），以及换个时区它真的会变
+     * ——后者是对拍，一个把 `task.timeZone` 忽略掉、一律用宿主时区的实现，只断前半
+     * 是抓不住的（在一台恰好是东八区的机器上两者相同）。
+     */
+    expect(lines2Of(shanghai)).toContain('09:05');
+    expect(lines2Of(shanghai)).not.toBe(lines2Of(utc));
   });
 
   /*
@@ -171,17 +188,25 @@ describe('taskLinesOf：列表里一条任务占的四行', () => {
   it('四行，启用与否、工作区、执行权限各占一格', () => {
     const lines = taskLinesOf(taskOf({ enabled: true, approvedMode: 'workspace-write' }), null);
 
-    expect({ count: lines.length, head: lines[0], tail: lines[3] }).toEqual({
-      count: 4,
-      head: 'daily-digest  每日晨报  已启用',
-      tail: '  工作区：ws-1  执行权限：可写入工作区',
-    });
+    /*
+     * 断的是**每一格的事实在不在**（标识、名称、启用状态、工作区、档名），不是那两行
+     * 逐字长什么样：列宽与分隔符怎么调都不该让这条红，而少了任何一格都必须红。
+     */
+    const has = (line: string | undefined, ...parts: readonly string[]): boolean =>
+      parts.every((part) => line?.includes(part) === true);
+
+    expect({
+      count: lines.length,
+      head: has(lines[0], 'daily-digest', '每日晨报', '已启用'),
+      tail: has(lines[3], 'ws-1', '可写入工作区'),
+    }).toEqual({ count: 4, head: true, tail: true });
   });
 
   it('没指定工作区时那一格明说未指定，而不是留一段空白', () => {
     const lines = taskLinesOf(taskOf({ workspaceId: undefined }), null);
 
-    expect(lines[3]).toBe('  工作区：未指定  执行权限：只读');
+    // 同上：这一格要守的是"明说未指定"而不是留白，不是那一行的排版。
+    expect(lines[3]).toContain('未指定');
   });
 });
 
@@ -300,6 +325,52 @@ describe('failureLinesOf：读不回来的那几份如实列出来', () => {
   it('抛出来的不是 Error 时照样报得出内容', () => {
     const lines = failureLinesOf([{ taskId: 'odd', key: 'k', error: '一段裸字符串' }]);
 
-    expect(lines[1]).toBe('  odd（k）：一段裸字符串');
+    // 守的是"那段内容出得来"（标识、键、原文三样），不是行首那两个空格。
+    expect(lines[1]).toContain('一段裸字符串');
+    expect(lines[1]).toContain('odd');
+  });
+
+  /*
+   * **份数没有任何结构性上界。** 一次同步冲突、一次手滑的批量替换、一次半截写入，
+   * 都能把整个任务目录变成"读不回来"，而这几行原样打在终端上会把它前面那些
+   * （用户真正在找的那条任务）冲出滚屏。`runLinesOf` 早就为同一件事截过断，
+   * 而且立了这里照抄的规矩：**截了就要把两个数都报出来**。
+   */
+  const brokenOf = (count: number): readonly { taskId: string; key: string; error: unknown }[] =>
+    Array.from({ length: count }, (_ignored, index) => ({
+      taskId: `b${String(index)}`,
+      key: `users/local/automation/tasks/b${String(index)}.json`,
+      error: new Error('不是合法 JSON'),
+    }));
+
+  it('份数不超过上限时一份不少，也不多出一行交代', () => {
+    const lines = failureLinesOf(brokenOf(MAX_LISTED_FAILURES));
+
+    expect(lines).toHaveLength(MAX_LISTED_FAILURES + 1);
+  });
+
+  /*
+   * 三格：明细真的截住了；头一行同时报出**一共多少份**与**这里列了几份**；
+   * 末一行报得出剩下多少份、以及去哪儿找它们——截断而不给去处，等于让用户自己
+   * 去猜那几份在哪。
+   */
+  it('超过上限时只列上限那么多，并报出总份数、列了几份、其余的在哪儿', () => {
+    const many = MAX_LISTED_FAILURES + 3;
+
+    const lines = failureLinesOf(brokenOf(many));
+
+    expect({
+      count: lines.length,
+      total: lines[0]?.includes(`另有 ${String(many)} 份`),
+      shown: lines[0]?.includes(`其中 ${String(MAX_LISTED_FAILURES)} 份`),
+      rest: lines.at(-1)?.includes(`其余 ${String(many - MAX_LISTED_FAILURES)} 份`),
+      where: lines.at(-1)?.includes('同一个目录'),
+    }).toEqual({
+      count: MAX_LISTED_FAILURES + 2,
+      total: true,
+      shown: true,
+      rest: true,
+      where: true,
+    });
   });
 });

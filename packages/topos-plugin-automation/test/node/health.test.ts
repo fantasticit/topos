@@ -47,6 +47,29 @@ const present = (overrides: Partial<HeartbeatRecord> = {}) =>
  */
 const HOST_BOUND_WORDS = ['应用', '窗口', '终端', '命令行', '桌面'] as const;
 
+/**
+ * **界面导航路径的写法**：本仓一律拿 `→` 串起来（「设置 → 诊断」）。
+ *
+ * 它自成一档而不是往 {@link HOST_BOUND_WORDS} 里塞「设置」：那个词在正常措辞里到处都是
+ * （「尚未设置为……」就是一次完全不同的毛病），混在一起会让红的那一条说不清是哪件事。
+ * 而 `→` 只有一种用途，判起来没有歧义。
+ */
+const UI_PATH_ARROW = '→';
+
+/**
+ * **这一层从不请用户去配置什么，所以它一句话里也不该出现「设置」。**
+ *
+ * 这一档与 {@link HOST_BOUND_WORDS} 判的不是同一件事，因此分开：那一档问"这句话对两个
+ * 组合根都成立吗"，这一档问"这句话暗示了一个存在的开关吗"。
+ *
+ * 名单只有一个词，也只该有一个词。理由是它挡的那件事很窄：**指向一个不存在的动作，
+ * 不止有祈使句一种写法**——「该服务尚未**设置为**随登录自动启动」没有请任何人做任何事，
+ * 读起来却是"有这么一格，你还没打开它"，于是一个没有开机自启的用户去找那一格，而
+ * `daemon-autostart.ts` 上三个平台的注册一个都还没实现（那个接缝上连 `enable()` 都刻意
+ * 没有）。他找不到，且找不到的原因不在他身上。
+ */
+const SETTING_WORDS = ['设置'] as const;
+
 /** 六档判据各来一条。**走真判定**：手搓 verdict 会把"哪一档真的出得来"一起假掉。 */
 const allVerdicts = () => [
   judge({ kind: 'absent' }, 0),
@@ -126,6 +149,103 @@ describe('说给用户的那一句', () => {
   });
 
   /**
+   * **这份翻译产得出来的每一句话。**
+   *
+   * `allVerdicts()` 那六档一律走缺省的 `supervision: 'platform'`，而本文件里有两句由这一位
+   * 分岔（健康那一档多出来的后果、退出那一档的下一步）。少这两条，下面那条普扫会**恰好
+   * 漏掉两句**——而它们正是最容易被写成"打开应用"的两句。
+   */
+  const everySaying = (): readonly string[] =>
+    [...allVerdicts(), judgeHealthy('on-demand'), judgeExited('on-demand')].map(
+      automationHealthDetail,
+    );
+
+  /**
+   * **上面那条只扫了按需那一档多出来的一小段，而毛病在别的档上。**
+   *
+   * 它立起来之后，同一个文件里仍然剩着三处把用户往桌面界面上指的话：`absent` /
+   * `unreadable` / 退出两支共用的「请重新打开应用以启动后台服务。」、`beat-stale` 与
+   * `schedule-stale` 的「请退出并重新打开应用以恢复后台服务。」，外加四档共用的那条
+   * 界面路径「设置 → 诊断」。命令行那一侧（`automation-scheduler.ts` → `topos daemon
+   * status` / `topos automation list`）把它们原样念给一个从来没打开过桌面界面的人听。
+   *
+   * 这三处不是三个疏忽，是同一条规矩连改三轮都没人想起来去扫别的档。**所以这条扫全部
+   * 八句**（六档，加上由托管方式分岔的那两句），不再逐档补。
+   */
+  it('每一句都不许焊在某一种宿主上：两个组合根引的是同一份', () => {
+    const stuck = everySaying().filter(
+      (said) =>
+        said.includes(UI_PATH_ARROW) || HOST_BOUND_WORDS.some((word) => said.includes(word)),
+    );
+
+    expect(stuck).toStrictEqual([]);
+  });
+
+  /**
+   * **一个不存在的开关，否定着提也不行。**
+   *
+   * 判据与上面那条分开的理由写在 {@link SETTING_WORDS} 上：那条问的是"这句话对两个组合根
+   * 都成立吗"，这条问的是"这句话暗示了一个存在的开关吗"。合在一起的话，红的那一条说不清
+   * 是哪件事，而这两件事的修法完全不同。
+   */
+  it('每一句都不许暗示有一个开关可以配：本产品今天没有开机自启注册', () => {
+    const implied = everySaying().filter((said) =>
+      SETTING_WORDS.some((word) => said.includes(word)),
+    );
+
+    expect(implied).toStrictEqual([]);
+  });
+
+  /**
+   * 两串字里**最长的那一段共同文字**。
+   *
+   * `reduce` 起来求多串的共同段：结果一定是每一串都含着的一段，长度未必是理论最长
+   * （两串两串地收窄是贪心的），而下面要的只是"够长到不可能是巧合"，所以够用。
+   */
+  function sharedRun(a: string, b: string): string {
+    let best = '';
+    for (let at = 0; at < a.length; at += 1) {
+      for (let len = best.length + 1; at + len <= a.length; len += 1) {
+        const piece = a.slice(at, at + len);
+        if (!b.includes(piece)) {
+          break;
+        }
+        best = piece;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * **拿掉指路之后，每一档仍然要说得出"要发生什么它才会好"。**
+   *
+   * 上面那条只管"别指名宿主"，而满足它最省事的办法是把那半句整个删掉——于是用户读到
+   * 一句纯粹的坏消息，`rules/user-facing-copy.md` 那条判据（读完知不知道下一步该做什么）
+   * 当场塌掉，而没有任何一处会红。这条守的就是那个方向。
+   *
+   * **判的是"六档共用同一句"，不是那句话怎么写**：本文件头注第三段记着，`SCHEDULER_SILENT`
+   * 被抄成两份之后前半句逐字相同、后半句分叉，而用户读到哪一句取决于是哪一层先答不上来。
+   * 所以这里求六句的共同段，措辞怎么改都不影响它，**只要六档还共用同一句**。
+   *
+   * 门槛取 12 个字：共同段真被删掉时，剩下的巧合只有「后台服务」「定时任务」这一类四字词
+   * （`absent` 那一档不带诊断那句尾巴，所以尾巴也当不了这个共同段）。
+   */
+  it('六档「服务不正常」共用同一句「要发生什么才恢复」，一档都不许只剩坏消息', () => {
+    const broken = [
+      ...allVerdicts().filter((one) => one.reason !== 'healthy'),
+      judgeExited('on-demand'),
+    ];
+
+    // 先确认真的凑齐了六条：退化成一条时 `reduce` 原样返回它，那时门槛恒过。
+    expect([...broken.map((one) => one.reason)].sort()).toStrictEqual(
+      [...HEALTH_REASONS.filter((one) => one !== 'healthy'), 'exited'].sort(),
+    );
+    const shared = broken.map(automationHealthDetail).reduce((a, b) => sharedRun(a, b));
+
+    expect(shared.length).toBeGreaterThanOrEqual(12);
+  });
+
+  /**
    * **两条 verdict 都是判出来的，不是搭出来的。**
    *
    * 搬家时这一条曾改成手搓 `{ reason: 'exited', supervision: 'on-demand' }` 直接喂进翻译
@@ -148,7 +268,7 @@ describe('说给用户的那一句', () => {
     expect([managed.supervision, onDemand.supervision]).toStrictEqual(['platform', 'on-demand']);
     /*
      * **判据要有方向，`not.toBe` 没有。** 把实现里那两支互换（`=== 'platform'` 改成
-     * `!==`），平台托管的用户读到"尚未设置为随登录自动启动"、按需的用户读到"系统的
+     * `!==`），平台托管的用户读到"尚未提供随登录自动启动"、按需的用户读到"系统的
      * 自动重启未能将其恢复"——两条下一步双双错给对方，而两串字符串仍然不同，
      * `not.toBe` 照绿。这条用例的名字说的是"两种**不同的下一步**"，那就得问清哪一句
      * 归哪一档。

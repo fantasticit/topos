@@ -1,6 +1,7 @@
 import { Button, Tabs } from 'antd';
 import { Blocks, Bot, Puzzle, ServerCog, UsersRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import type { SummonRef } from '@topos/core/protocol';
 
 import type { AssetKind } from './asset-commands.js';
 import type { DormantSkillsPort } from './use-dormant-skills.js';
@@ -21,7 +22,7 @@ import type { InstallSkill } from './skill-install.js';
 import type { ListedAsset } from './live-state.js';
 import { SummonCatalogPane } from './SummonCatalog.js';
 import type { SummonPort } from './use-summon.js';
-import type { SummonCard, SummonRef } from './summon-catalog.js';
+import type { SummonCard } from './summon-catalog.js';
 import styles from './app-panes.module.css';
 import { BRAND_NAME } from './brand.js';
 

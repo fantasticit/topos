@@ -14,13 +14,10 @@
  * 一次失败与「这台机器上一个都没装」在屏幕上完全同形，而两者的下一步毫无关系。
  * 该怎么收场是调用方的事（`use-summon.ts` 接了 `onError`），这一层只负责说实话。
  */
+import type { SummonKind, SummonRef } from '@topos/core/protocol';
+
 import type { HostBridge } from './host-bridge.js';
-import {
-  asSummonCatalog,
-  type SummonCatalog,
-  type SummonKind,
-  type SummonRef,
-} from './summon-catalog.js';
+import { asSummonCatalog, type SummonCatalog } from './summon-catalog.js';
 
 const KINDS: readonly SummonKind[] = ['expert', 'team'];
 

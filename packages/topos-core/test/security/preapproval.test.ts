@@ -172,6 +172,46 @@ describe('预批准的解析层：fail-closed，未知值也拒', () => {
   });
 });
 
+/**
+ * **「只能由解析层造出来」现在是编译器拦得住的事，不是一条靠人记住的纪律。**
+ *
+ * 判据**不在 vitest 上**：类型在运行期已经被擦掉了，这个 `describe` 跑绿一万次也证明不了
+ * 任何事。真正的断言是下面那句 `@ts-expect-error`——它要求那一行**必须**有一个类型错误，
+ * 因此把 {@link UnattendedPreapproval} 的品牌字段摘掉之后，那句抑制就成了多余的，
+ * `npx tsc --noEmit` 当场报 `TS2578: Unused '@ts-expect-error' directive`。
+ * 也就是说这一条的执行层是 `tsc`，`it()` 的躯壳只是为了让它待在一个读得懂的位置。
+ *
+ * 为什么值得单立一条：品牌之前，`topos-host` 的接线用例里就躺着一处裸字面量喂进产线
+ * 函数，编译与运行双双照过——而它绕开的正是本文件上半部分逐条守着的那三道闸。
+ */
+describe('品牌：绕开解析层这件事从"看不见"变成"必须写出来"', () => {
+  it('形状对得上的裸字面量赋不进去——判据在 tsc，不在这条断言上', () => {
+    // @ts-expect-error 缺品牌字段。这行抑制本身就是断言：品牌没了它就成了多余的抑制。
+    const forged: UnattendedPreapproval = {
+      approvedMode: 'workspace-write',
+      allowedViolations: [],
+    };
+
+    // 运行期这个对象当然是好好的——品牌不占一个字节，这也正是它零成本的原因。
+    expect(forged.approvedMode).toBe('workspace-write');
+  });
+
+  /**
+   * 另一半：解析层交出来的那份**照旧**是合法的一份。
+   *
+   * 少了这条，上面那条可以靠"把品牌字段做成谁都满足不了的东西"作弊通过，
+   * 而那会连产线唯一的构造点一起废掉。
+   */
+  it('解析层交出来的那份原样赋得进去，产线那条路没被品牌堵死', () => {
+    const parsed: UnattendedPreapproval = parseUnattendedPreapproval({
+      approvedMode: 'read-only',
+      allowedViolations: [],
+    });
+
+    expect(parsed.approvedMode).toBe('read-only');
+  });
+});
+
 describe('宽松判据只在「没有应答通道」这一种成因上成立', () => {
   it('没有应答通道且类别在列时放行，成因记为 preapproved', async () => {
     const { settled } = await settle({});
@@ -272,6 +312,34 @@ describe('预批准按 violation 类别生效，`delete.bulk` 一律不放行', 
       limit: 10,
       requested: 20,
     });
+
+    expect(settled.decision).toBe('unavailable');
+    expect(settled.cause).toBe('no-channel');
+  });
+
+  /**
+   * **展开出来的那一份同样不放行，而它一句 `as` 都没有。**
+   *
+   * 这条与下面那条的差别只在**伪造手法**，而那正是它存在的理由：品牌挡得住裸字面量，
+   * 挡不住「摊开一份合法的再改一格」——对象展开把符号键一起带过来了。而三道闸里
+   * **只有 `delete.bulk` 这一道**是这么打得开的：`approvedMode` 那一格的类型是
+   * `ConfinedSandboxMode`，塞 `danger-full-access` 进去报 TS2322；未知类别同理被
+   * `BoundaryViolationKind` 挡住。`delete.bulk` 却是一个合法的类别值——它不该被预先
+   * 放行是一条**语义**裁决，类型层表达不了。
+   *
+   * 所以这一条钉的是**第二层防线本身**：解析层这一次根本没被走过。
+   *
+   * 顺带，它还是那个洞的活证据——哪天有人把这个类型改成不可展开（把两个字段收进
+   * 不可枚举的载荷），这一行会编译不过，那时该去把 `types.ts` 上那段"如实记着"改掉。
+   */
+  it('展开一份合法的再塞 `delete.bulk`：不用 as，也照样不放行', async () => {
+    const legit = parseUnattendedPreapproval({
+      approvedMode: 'workspace-write',
+      allowedViolations: [],
+    });
+    const spread: UnattendedPreapproval = { ...legit, allowedViolations: ['delete.bulk'] };
+
+    const { settled } = await settle({}, spread, BULK_DELETE);
 
     expect(settled.decision).toBe('unavailable');
     expect(settled.cause).toBe('no-channel');

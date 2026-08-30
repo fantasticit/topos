@@ -19,8 +19,9 @@ import path from 'node:path';
 
 import { createProcessContext, type ProcessContext } from '@topos/core';
 import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { automationHealthDetail } from '@/node/health.js';
 import {
   SCHEDULER_SILENT,
   automationStoreFor,
@@ -120,6 +121,150 @@ describe('一个「数据根 + 用户」一份 store', () => {
   });
 });
 
+/**
+ * **那一格被别的东西占着时，降级成"不共享"，而不是当场炸。**
+ *
+ * `Symbol.for` 的名字是一个全进程共享的字符串键，谁都写得进去。校验之前那句裸 `as`
+ * 的后果是：另一个版本（或任何别的东西）往同名槽里塞了别的形状，`stores.get(process)`
+ * 会以一条**读不懂的 TypeError** 炸在装配期——那一刻用户什么都还没做，整个进程起不来。
+ *
+ * 但降级本身是有代价的：退回"每份副本各一张表"的那一刻，"同一个窗口只认领得到一次"
+ * 这条保证就没了（上一个 describe 守的正是它）。所以这一档**必须留一条痕**——
+ * 静默降级的现象仍然是**没有现象**：同一条任务执行两遍，而没有任何一处说得出为什么。
+ */
+describe('共享缓存那一格被别的东西占着时', () => {
+  const SLOT = Symbol.for('topos.plugin-automation.stores.v1');
+
+  /** 冒名顶替的那位。**类名取一个别处不会出现的**：痕里报不报得出占位者，判据就是它。 */
+  class Impostor {}
+
+  type Slots = Record<symbol, unknown>;
+  const slots = (): Slots => globalThis as unknown as Slots;
+
+  let saved: unknown;
+
+  beforeEach(() => {
+    saved = slots()[SLOT];
+  });
+
+  afterEach(() => {
+    // 这一格是全进程共享的，用完必须还原，否则后面每一个用例都在降级档上跑。
+    if (saved === undefined) {
+      delete slots()[SLOT];
+    } else {
+      slots()[SLOT] = saved;
+    }
+  });
+
+  /**
+   * 一份**新的模块副本**。每条用例各要一份：「同一档只说一次」的那点记忆挂在模块上，
+   * 共用一份副本的话，第二条用例看到的是上一条留下的沉默。
+   */
+  async function freshWiring(): Promise<typeof import('@/node/wiring.js')> {
+    vi.resetModules();
+    return await import('@/node/wiring.js');
+  }
+
+  it('不炸：照样交得出 store，而且本副本内仍然只有一张表', async () => {
+    const ctx = await home();
+    slots()[SLOT] = new Impostor();
+    const wiring = await freshWiring();
+
+    const store = wiring.automationStoreFor(ctx, 'local', () => undefined);
+
+    expect(wiring.automationStoreFor(ctx, 'local', () => undefined)).toBe(store);
+  });
+
+  /**
+   * 判据不是"响了一声"，是**这条痕报不报得出占着那一格的是什么**。一句泛化的
+   * 「缓存不可用」让排障的人无从下手：他要知道的正是那里躺着的是谁。
+   */
+  it('留一条痕，并且报得出占着那一格的是什么', async () => {
+    const ctx = await home();
+    slots()[SLOT] = new Impostor();
+    const said: string[] = [];
+    const wiring = await freshWiring();
+
+    wiring.automationStoreFor(ctx, 'local', (line) => said.push(line));
+
+    expect({ lines: said.length, names: said[0]?.includes('Impostor') }).toEqual({
+      lines: 1,
+      names: true,
+    });
+  });
+
+  /**
+   * **痕不许变成噪音。** 这个函数在每一轮装配、调度循环每一拍上都会被调；一次一条的话，
+   * 五 MiB 的轮转日志几天就被同一句话挤满，而别的线索一起没了。
+   */
+  it('装配每一轮都会调它，同一档只说一次', async () => {
+    const ctx = await home();
+    slots()[SLOT] = new Impostor();
+    const said: string[] = [];
+    const wiring = await freshWiring();
+
+    for (let round = 0; round < 3; round += 1) {
+      wiring.automationStoreFor(ctx, 'local', (line) => said.push(line));
+    }
+
+    expect(said).toHaveLength(1);
+  });
+
+  /**
+   * **不去覆盖别人写在那一格里的东西。** 顶回去的话，两个版本会轮流把对方的表踢掉，
+   * 于是"同一个窗口只认领得到一次"在两边都不成立，而且谁也不知道自己被顶过。
+   */
+  it('不去覆盖别人写在那一格里的东西', async () => {
+    const ctx = await home();
+    const impostor = new Impostor();
+    slots()[SLOT] = impostor;
+    const wiring = await freshWiring();
+
+    wiring.automationStoreFor(ctx, 'local', () => undefined);
+
+    expect(slots()[SLOT]).toBe(impostor);
+  });
+
+  it('那一格空着或已经是本表时，一行痕都不留', async () => {
+    const ctx = await home();
+    delete slots()[SLOT];
+    const said: string[] = [];
+    const wiring = await freshWiring();
+
+    // 第一次把表建进那一格，第二次走的是"那一格已经是本表"那条路。
+    wiring.automationStoreFor(ctx, 'local', (line) => said.push(line));
+    wiring.automationStoreFor(ctx, 'local', (line) => said.push(line));
+
+    expect(said).toEqual([]);
+  });
+
+  /**
+   * **调用方不接落点时那条痕不许消失。**
+   *
+   * 产线上今天一个调用点都没接（两个组合根都只递两个参数）。缺省若是一句空函数，
+   * 上面那几条照样全绿，而降级在真实进程里依旧是静默的——那正是这一格要防的东西。
+   * 替身用完当场撤，不留给同文件后面的用例。
+   */
+  it('调用方不接落点时，缺省仍然写到 stderr', async () => {
+    const ctx = await home();
+    slots()[SLOT] = new Impostor();
+    const wiring = await freshWiring();
+    const written: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown): boolean => {
+      written.push(String(chunk));
+      return true;
+    });
+
+    try {
+      wiring.automationStoreFor(ctx, 'local');
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(written.some((line) => line.includes('Impostor'))).toBe(true);
+  });
+});
+
 describe('后台服务在不在：任何岔子都不许翻成"在跑"', () => {
   it('没有提供方时报"本进程没有"，而不是"停了"也不是"在跑"', async () => {
     expect((await resolveSchedulerStatus(undefined)).state).toBe('unavailable');
@@ -188,6 +333,78 @@ describe('后台服务在不在：任何岔子都不许翻成"在跑"', () => {
     await resolveSchedulerStatus(undefined, (error) => seen.push(error));
 
     expect(seen).toEqual([]);
+  });
+});
+
+/**
+ * **这两句话两个组合根都在念，所以一句都不许焊在某一种宿主上。**
+ *
+ * `SCHEDULER_ABSENT` 上一轮已经为这件事改过一次（`781ad8b`），而隔壁的
+ * `SCHEDULER_SILENT` 当时没跟上：它把用户送去「设置 → 诊断」，还请他"退出并重新打开
+ * 应用"。命令行那一侧**也装了探针**（`topos-cli` 的 `automation-scheduler.ts`），
+ * 于是这句话会念给一个既没有应用可以重开、也没有那个屏幕可以打开的人听。
+ *
+ * 同一条规矩在本包里连改三轮才补齐，因此现在由用例扫，不再靠人记得。
+ * `health.test.ts` 已经为 `automationHealthDetail` 产出的那八句立了同形的两条，
+ * 但那份扫描够不到这里的常量——**词表逐条搬过来，扫描函数不跨文件引**。
+ */
+describe('后台服务那几档的说法：两个组合根念的是同一份', () => {
+  /** 搬自 `health.test.ts` 的 `HOST_BOUND_WORDS`。 */
+  const HOST_BOUND_WORDS = ['应用', '窗口', '终端', '命令行', '桌面'] as const;
+  /** 界面导航路径的写法：本仓一律拿它串起来（「设置 → 诊断」）。 */
+  const UI_PATH_ARROW = '→';
+  /** 「这一层从不请用户去配置什么」。判的不是同一件事，因此与上面那张表分开。 */
+  const SETTING_WORDS = ['设置'] as const;
+
+  /**
+   * 这个文件产得出来的每一句。**`unavailable` 那一档走真路子拿**（它没有导出，
+   * 而"没有提供方"正是它唯一的来路），不手搓一个同名常量。
+   */
+  const everySaying = async (): Promise<readonly string[]> => [
+    (await resolveSchedulerStatus(undefined)).detail,
+    SCHEDULER_SILENT.detail,
+  ];
+
+  it('每一档都不许焊在某一种宿主上', async () => {
+    const stuck = (await everySaying()).filter(
+      (said) =>
+        said.includes(UI_PATH_ARROW) || HOST_BOUND_WORDS.some((word) => said.includes(word)),
+    );
+
+    expect(stuck).toStrictEqual([]);
+  });
+
+  it('每一档都不许暗示有一个开关可以配', async () => {
+    const implied = (await everySaying()).filter((said) =>
+      SETTING_WORDS.some((word) => said.includes(word)),
+    );
+
+    expect(implied).toStrictEqual([]);
+  });
+
+  /**
+   * **拿掉指路之后，"要发生什么它才会好"那半句还得在。**
+   *
+   * 上面两条只管"别指名宿主"，而满足它们最省事的办法是把那半句整个删掉——用户于是
+   * 读到一句纯粹的坏消息，`rules/user-facing-copy.md` 那条判据（读完知不知道下一步该
+   * 做什么）当场塌掉，而没有任何一处会红。
+   *
+   * 判据钉在**与健康判定那一档逐字相同**上，不钉措辞：「探针答不上来」与健康判定的
+   * `unreadable`（读不回来运行状态）是同一件事在两层上现形，而本常量上面那段注释记着
+   * 它被抄成两份之后的下场——前半句逐字相同、后半句已经分叉，用户读到哪一句取决于是
+   * 哪一层先答不上来。第一句各说各的处境（一个是探针炸了，一个是读不动心跳），
+   * **第一句之后必须一个字都不差**。
+   */
+  it('「答不上来」这一档：第一句之后与健康判定那一档逐字相同，且不是一段空白', () => {
+    const tailOf = (said: string): string => said.slice(said.indexOf('。') + 1);
+
+    const tail = tailOf(SCHEDULER_SILENT.detail);
+
+    expect({
+      same:
+        tail === tailOf(automationHealthDetail({ reason: 'unreadable', supervision: 'unknown' })),
+      empty: tail.length === 0,
+    }).toEqual({ same: true, empty: false });
   });
 });
 

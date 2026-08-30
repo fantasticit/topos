@@ -1,5 +1,6 @@
 import { Button, Modal } from 'antd';
 import { Sparkles } from 'lucide-react';
+import type { SummonRef } from '@topos/core/protocol';
 
 import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
@@ -11,7 +12,6 @@ import {
   summonTagsOf,
   type SummonCard,
   type SummonPerson,
-  type SummonRef,
   cardAvatarOf,
 } from './summon-catalog.js';
 import styles from './summon.module.css';

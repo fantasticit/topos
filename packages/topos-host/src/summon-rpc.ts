@@ -26,12 +26,13 @@
  * 打不开的卡。两批方法并存，旧的那批语义一个字没变。
  */
 import type { WorkspaceContext } from '@topos/core';
+import { SUMMON_KINDS, type SummonKind } from '@topos/core/protocol';
 import path from 'node:path';
 
 import { failWorkspace, HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { optionalString, requiredString } from './json-rpc.js';
-import { readSessionSummon, SUMMON_KINDS, type SummonKind } from './session-team.js';
+import { readSessionSummon } from './session-team.js';
 import { readSummonAvatar } from './summon-avatar.js';
 import { applySummon, assertSummonCapable, assertSummonable, listSummonable } from './summon.js';
 import { removeManagedDirectory } from './asset-remove-rpc.js';

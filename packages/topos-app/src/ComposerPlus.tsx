@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Button } from 'antd';
 import { Bot, ChevronRight, Plus, Sparkles, UsersRound } from 'lucide-react';
+import type { SummonRef } from '@topos/core/protocol';
 
 import type { LaunchpadAsset } from './app-state.js';
 import { listedSkills } from './app-state.js';
 import { SkillPicker } from './SkillPicker.js';
 import { SummonPicker } from './SummonPicker.js';
 import type { SummonPort } from './use-summon.js';
-import type { SummonCard, SummonRef } from './summon-catalog.js';
+import type { SummonCard } from './summon-catalog.js';
 import { useDismiss } from './use-dismiss.js';
 import { cx } from './cx.js';
 import menu from './composer-menu.module.css';

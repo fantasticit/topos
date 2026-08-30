@@ -34,6 +34,7 @@ import type {
   SandboxSeam,
   TransportRequest,
 } from '@topos/core';
+import { parseUnattendedPreapproval } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 
 import { createAutomationDispatch } from '@/automation/dispatch.js';
@@ -269,6 +270,16 @@ describe('无人值守的运行写不进主目录', () => {
  * `pickMode` 取 `approvedMode` 优先，因此**两个都给等于没给预批准**。
  */
 describe('两格互斥：给了预批准就不许再冒充"用户当场点了头"', () => {
+  /**
+   * 入参这份预批准**走真的解析层**，不是一个拼出来的对象字面量。
+   *
+   * 从前这里就是一句 `{ approvedMode: 'workspace-write', allowedViolations: [] }`，
+   * 而它当时编译得过——`UnattendedPreapproval` 那时是个没有品牌的普通 interface。
+   * 那一处是本仓「解析层的三道闸只在走那条路时成立」这句话唯一的反例现场。品牌落地后
+   * 它编译不过了，而正确的修法不是补一句 `as`：这条用例要的本来就只是"一份合法的
+   * 预批准"，那就照产线的做法造一份（`dispatch.ts` 的 `preapprovalOf` 一字不差地
+   * 走同一个函数）。
+   */
   it('自动化那条路只给 preapproval，不给 approvedMode', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
@@ -279,7 +290,10 @@ describe('两格互斥：给了预批准就不许再冒充"用户当场点了头
         text: '干活',
         at: 1,
         sandboxMode: 'workspace-write',
-        preapproval: { approvedMode: 'workspace-write', allowedViolations: [] },
+        preapproval: parseUnattendedPreapproval({
+          approvedMode: 'workspace-write',
+          allowedViolations: [],
+        }),
       });
 
       expect([access.preapproval === undefined, access.approvedMode]).toEqual([false, undefined]);

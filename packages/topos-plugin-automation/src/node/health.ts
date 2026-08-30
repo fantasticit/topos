@@ -35,8 +35,35 @@ import type { HealthReason, HealthVerdict, SupervisionKind } from '@topos/core/h
 
 import type { AutomationSchedulerStatus } from './wiring.js';
 
-const DIAGNOSTICS = '若反复出现，请在「设置 → 诊断」中查看运行环境检查结果。';
-const REOPEN = '请重新打开应用以启动后台服务。';
+/**
+ * **这一句里不许出现一条界面路径。**
+ *
+ * 它从前写的是「请在「设置 → 诊断」中查看运行环境检查结果」——那是**桌面界面上的一条
+ * 导航路径**，而本文件这份翻译两个组合根都在引：命令行那一侧（`automation-scheduler.ts`
+ * → `topos daemon status` 与 `topos automation list`）会把这句话原样念给一个从来没打开过
+ * 桌面界面的人听，他手上没有「设置」这个屏幕，更没有那一格「诊断」。
+ *
+ * 现在只点名**那样东西**（运行环境检查结果），不点名去哪儿看它——两个组合根都拿得出
+ * 它（桌面在诊断页，命令行是 `topos doctor`），而"去哪儿看"归认识自己界面的那一层。
+ */
+const DIAGNOSTICS = '若反复出现，请查看本产品的运行环境检查结果。';
+
+/**
+ * 「要发生什么它才会好」。**四档共用一句**，理由与本文件头注第三段一字不差：
+ * 抄成几份的东西不会被改成几份。
+ *
+ * 它从前是「请重新打开应用以启动后台服务。」，同一个毛病：**命令行用户从来没打开过
+ * 应用**，那条路对他不存在，而他真正该做的（`topos daemon start`）这句话一个字没说。
+ *
+ * 于是这里只说**必须发生的那件事**（后台服务得重新起来），不说在哪儿按哪一下。
+ * 这不是把话说含糊——「重新启动后台服务」在两个组合根上都是一件真事，而**指路留给
+ * 认识自己界面的那一层**：命令行已经在这么做了（`daemon.ts` 的 `status` 在服务没跑时
+ * 补一行 `请执行 topos daemon start 启动后台服务。`）。
+ *
+ * **桌面那一侧与命令行的"仍在跑但已停摆"那几档还没有补上各自的指路**，欠账如实记在
+ * `tasks.md` 的「已知口子」里，别在这一层替它们编一条。
+ */
+const RESTART_NEEDED = '该服务重新启动后，定时任务才会继续执行。';
 
 /**
  * 「它停了就没有东西会把它拉回来」这句后果，只在没接平台自启时说。
@@ -47,32 +74,46 @@ const REOPEN = '请重新打开应用以启动后台服务。';
  * ## 这一句里不许出现「应用」，理由是它对一半用户是假的
  *
  * 它从前写的是「该服务**随应用一同启动**，关闭应用后定时任务将不会执行」。而
- * `supervision` 来自 `supervisionFromArgv`，那个函数只认 `--supervised`——**今天全仓没有
- * 任何一处传这一位**（三平台的自启注册都还没实现，`daemon-autostart.ts` 里 `supported`
- * 恒 `false`），于是 `topos daemon start` 拉起来的那条**也落在 `on-demand`**。命令行那一
+ * `supervision` 来自 `supervisionFromArgv`，那个函数只认 `--supervised`——**今天没有任何
+ * 一个产线调用点传这一位**（只有几处用例传；三平台的自启注册都还没实现，
+ * `daemon-autostart.ts` 只有 `revoke()`、**刻意没有 `enable()`**，三平台一律答
+ * 「本产品尚未提供开机自启注册」），于是 `topos daemon start` 拉起来的那条**也落在
+ * `on-demand`**。命令行那一
  * 侧（`automation-scheduler.ts`）引的就是本文件这份翻译，所以那半句会念给一个从来没打开
  * 过桌面界面的人听。
  *
- * 这半句正是 `781ad8b` 刚从 `SCHEDULER_ABSENT` 里删掉的那一种，当时隔壁这个常量没跟上。
- * 现在两处同一条规矩：**这一层的每一句话都必须对两个组合根同时成立**，指路留给认识自己
- * 界面的那一层。
+ * 这半句正是 `781ad8b` 刚从 `SCHEDULER_ABSENT` 里删掉的那一种，当时隔壁这个常量没跟上，
+ * 而再隔壁的 `REOPEN`（「请重新打开应用……」）与那条「设置 → 诊断」的界面路径也一样没跟上
+ * ——同一条规矩改了三轮才在本文件里补齐，因此现在由用例扫**每一档**，不再靠人记得。
  *
- * ## 也不说"请设置为随登录自动启动"
+ * **这一层的每一句话都必须对两个组合根同时成立**，指路留给认识自己界面的那一层。
  *
- * `rules/user-facing-copy.md` 明禁指向一个不存在的动作，而自启注册三个平台一个都还没
- * 实现——念出来等于叫人去点一个不存在的开关。措辞与 {@link exitedDetail} 的按需那一支
- * 对齐（同一件事只有一个说法）。
+ * ## 也不说"尚未**设置为**随登录自动启动"
+ *
+ * `rules/user-facing-copy.md` 明禁指向一个不存在的动作，而"叫人去点一个不存在的开关"
+ * 不止有祈使句一种写法：**否定式同样预设了那个开关存在**。「尚未设置为……」读起来就是
+ * "有这么一格，你还没打开它"，于是用户去找——而 `daemon-autostart.ts` 上面那张表写得
+ * 明白：三个平台的注册**一个都还没实现**，那个接缝上连 `enable()` 都刻意没有（写入
+ * `~/Library/LaunchAgents` 一类目录必须由壳执行，理由见那份文件头）。他找不到，
+ * 而且找不到的原因不在他身上。
+ *
+ * 所以这里陈述的是**产品今天的事实**，与 `daemon-autostart.ts` 那句
+ * `本产品尚未提供开机自启注册` 同一个口径。**三平台的自启注册（tasks 1.6）落地那天，
+ * 这一句必须跟着改**——到那时 `on-demand` 的含义从"本产品没有这个能力"变成"这一次
+ * 没走那条路"，两者不是一句话。
+ *
+ * 措辞与 {@link exitedDetail} 的按需那一支对齐（同一件事只有一个说法）。
  */
 const ON_DEMAND_CONSEQUENCE =
-  '该服务尚未设置为随登录自动启动：它退出后不会自行恢复，在此期间定时任务不会执行。';
+  '本产品尚未提供随登录自动启动：该服务退出后不会自行恢复，在此期间定时任务不会执行。';
 
 const HEALTHY_BASE = '后台服务运行正常，定时任务将按计划执行。';
 
 const DETAILS: Readonly<Record<Exclude<HealthReason, 'exited' | 'healthy'>, string>> = {
-  absent: `后台服务当前未运行，定时任务不会按计划执行。${REOPEN}`,
-  unreadable: `无法读取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。${REOPEN}${DIAGNOSTICS}`,
-  'beat-stale': `后台服务的进程仍在，但已停止上报运行状态，定时任务可能不会按计划执行。请退出并重新打开应用以恢复后台服务。${DIAGNOSTICS}`,
-  'schedule-stale': `后台服务的进程仍在，但定时任务的调度已停止推进，已到时间的任务不会被执行。请退出并重新打开应用以恢复后台服务。${DIAGNOSTICS}`,
+  absent: `后台服务当前未运行，定时任务不会按计划执行。${RESTART_NEEDED}`,
+  unreadable: `无法读取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。${RESTART_NEEDED}${DIAGNOSTICS}`,
+  'beat-stale': `后台服务的进程仍在，但已停止上报运行状态，定时任务可能不会按计划执行。${RESTART_NEEDED}${DIAGNOSTICS}`,
+  'schedule-stale': `后台服务的进程仍在，但定时任务的调度已停止推进，已到时间的任务不会被执行。${RESTART_NEEDED}${DIAGNOSTICS}`,
 };
 
 /**
@@ -84,9 +125,10 @@ const DETAILS: Readonly<Record<Exclude<HealthReason, 'exited' | 'healthy'>, stri
 function exitedDetail(supervision: SupervisionKind): string {
   const opening = '后台服务已停止运行，定时任务不会按计划执行。';
   if (supervision === 'platform') {
-    return `${opening}系统的自动重启未能将其恢复。${REOPEN}${DIAGNOSTICS}`;
+    return `${opening}系统的自动重启未能将其恢复。${RESTART_NEEDED}${DIAGNOSTICS}`;
   }
-  return `${opening}该服务尚未设置为随登录自动启动，因此不会自行恢复。${REOPEN}`;
+  // 「尚未**设置为**」那个说法为什么不能留，见 {@link ON_DEMAND_CONSEQUENCE} 上面那一段。
+  return `${opening}本产品尚未提供随登录自动启动，因此它不会自行恢复。${RESTART_NEEDED}`;
 }
 
 /** 一次判定 → 一句给用户看的话。**入参只要判据那两格**，不要整份读数。 */

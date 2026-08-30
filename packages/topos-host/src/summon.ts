@@ -36,6 +36,7 @@ import {
   type LoadedExpertPackage,
   type WorkspaceContext,
 } from '@topos/core';
+import type { SummonKind, SummonRef } from '@topos/core/protocol';
 import { namespacedSkillName } from '@topos/plugin-skill';
 import { teamDisplayOf, teamFromExpertPackage, type TeamConfig } from '@topos/plugin-team';
 import { createNodeTeamSource } from '@topos/plugin-team/node';
@@ -45,7 +46,7 @@ import { readDisabledCapabilities } from './capability-state.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
 import { kernelExpertPackagesOf } from './kernel-plugins.js';
-import { writeSessionSummon, type SummonKind, type SummonRef } from './session-team.js';
+import { writeSessionSummon } from './session-team.js';
 import { recordSummon } from './summon-log.js';
 import { teamSourceOf } from './team-source.js';
 import { isManagedDirectory } from './asset-remove-rpc.js';

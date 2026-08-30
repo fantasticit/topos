@@ -156,10 +156,28 @@ export function runLinesOf(
 }
 
 /**
+ * 明细最多列几份。
+ *
+ * **份数没有任何结构性上界**：一次同步冲突、一次手滑的批量替换、一次半截写入，都能
+ * 把整个任务目录变成"读不回来"。整段原样打出去，会把它上面那些（用户真正在找的那条
+ * 任务）冲出滚屏——而这一段是列表命令的**倒数第二段**，紧跟着的后台服务那一行是
+ * "这些任务到底会不会被执行"唯一的出处。
+ *
+ * 逐份列出来只为两件事：**照得着修**（每一行带着文件位置）与**认得出是哪一类**
+ * （个别文件坏了，还是整个目录读不动）。十份足够回答这两个问题；"一共多少份"那个数
+ * 在任何情况下都照实报。
+ *
+ * 这与 {@link runLinesOf} 的 `limit` 是同一条规矩，只是那一处的上界由调用方给：
+ * 执行记录一条任务一份，这一份是整台机器一份，没有第二个调用方要为它挑数。
+ */
+export const MAX_LISTED_FAILURES = 10;
+
+/**
  * 读不回来的那几份**如实列出来**。
  *
  * 从清单上消失才是最坏的那种：用户看到的是一份短了一条的列表，而那一条仍然在盘上、
- * 仍然不会被执行，没有任何一处说得出它去哪了。
+ * 仍然不会被执行，没有任何一处说得出它去哪了。**截断也是一种消失**，所以截掉的那些
+ * 要连数目带去处一起交代（判据与 `runLinesOf` 的标题一样：两个数都要在）。
  */
 export function failureLinesOf(
   failures: readonly { readonly taskId: string; readonly key: string; readonly error: unknown }[],
@@ -167,11 +185,20 @@ export function failureLinesOf(
   if (failures.length === 0) {
     return [];
   }
+  const shown = failures.slice(0, MAX_LISTED_FAILURES);
+  const rest = failures.length - shown.length;
+  const headline =
+    rest === 0
+      ? `另有 ${String(failures.length)} 份定时任务无法读取，它们不会被执行：`
+      : `另有 ${String(failures.length)} 份定时任务无法读取，它们不会被执行（以下列出其中 ${String(shown.length)} 份）：`;
   return [
-    `另有 ${String(failures.length)} 份定时任务无法读取，它们不会被执行：`,
-    ...failures.map(
+    headline,
+    ...shown.map(
       (one) =>
         `  ${one.taskId}（${one.key}）：${one.error instanceof Error ? one.error.message : String(one.error)}`,
     ),
+    ...(rest === 0
+      ? []
+      : [`  其余 ${String(rest)} 份与上面这几份在同一个目录下，请到该目录下逐一检查。`]),
   ];
 }

@@ -36,6 +36,7 @@ import {
   type AutomationDraft,
   type AutomationTaskFields,
 } from './automation-draft.js';
+import type { SummonRef } from '@topos/core/protocol';
 import { localTimeZone } from './automation-time.js';
 import {
   emptyAutomation,
@@ -46,7 +47,6 @@ import {
 import type { HostBridge } from './host-bridge.js';
 import type { CapabilityRow, LiveAction } from './live-state.js';
 import type { MainRoute } from './nav.js';
-import type { SummonRef } from './summon-catalog.js';
 
 /**
  * 这一屏能对宿主做的事，**加上一格只有这一层说得出的处境**。

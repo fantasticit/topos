@@ -113,15 +113,30 @@ const SCHEDULER_ABSENT: AutomationSchedulerStatus = {
  * 屏幕上有两种说法，用户读到哪一种取决于是哪一层先答不上来，没有任何一处说得出
  * 为什么。抄两份的东西不会被改两份（与 `errors.ts` 的 `failWorkspace` 同一条裁决）。
  *
- * 统一取「请退出并重新打开应用」：本轮其余各处（健康判定那几档、
- * `bootstrap-credential.ts` 的 `FAILURE_MESSAGES`）用的都是这一句，而"重启应用"
- * 与"重启计算机"在中文里差着一个字，读的人分不清要重开哪一个。
+ * ## 后两段不指名任何一种宿主
+ *
+ * 它从前写的是「请退出并重新打开应用后重试；若状态仍无法获取，请在「设置 → 诊断」中
+ * 查看运行环境检查结果。」——一条**桌面界面上的导航路径**加上一个只有桌面端才有的
+ * 动作。而**命令行那一侧也装了探针**（`topos-cli` 的 `automation-scheduler.ts`），
+ * 于是这句话会念给一个既没有应用可以重开、也没有那个屏幕可以打开的人听。
+ *
+ * 同一条规矩 `SCHEDULER_ABSENT` 上一轮已经改过（`781ad8b`），这里当时没跟上；
+ * `health.ts` 那八句是第三轮。现在三处同一个口径：**这一层只说事实与"要发生什么它
+ * 才会好"，指路留给认识自己界面的那一层。**
+ *
+ * ## 后两段与 `health.ts` 的 `unreadable` 那一档**逐字相同**
+ *
+ * 「探针答不上来」与「读不回来运行状态」是同一件事在两层上现形——上面那段注释说的
+ * 正是它被抄成两份之后的下场。今天它仍然是两份字节（`health.ts` 的那两个常量没有
+ * 导出，导出之后本文件引它不会成环：那边对本文件的引用是 `import type`），**由
+ * `wiring.test.ts` 一条用例钉住"第一句之后一个字都不差"**，改一边另一边当场红。
  */
 export const SCHEDULER_SILENT: AutomationSchedulerStatus = {
   state: 'unhealthy',
   detail:
     '无法获取后台服务的运行状态，因此定时任务是否会按时执行当前无法确认。' +
-    '请退出并重新打开应用后重试；若状态仍无法获取，请在「设置 → 诊断」中查看运行环境检查结果。',
+    '该服务重新启动后，定时任务才会继续执行。' +
+    '若反复出现，请查看本产品的运行环境检查结果。',
 };
 
 /**
@@ -292,29 +307,100 @@ type AutomationStoreTable = WeakMap<ProcessContext, Map<string, AutomationStore>
 
 const STORES_KEY: unique symbol = Symbol.for('topos.plugin-automation.stores.v1');
 
+/**
+ * 那一格的类型是 `unknown`，**这不是偷懒**。
+ *
+ * `Symbol.for` 的名字是一个全进程共享的字符串键，谁都写得进去；把它声明成
+ * `AutomationStoreTable` 等于在类型上假装"里面躺着的一定是本表"，而那正是
+ * {@link storeTable} 要校验的那件事——声明成本表的话，那句校验在 TypeScript 眼里
+ * 是一段永远为假的死代码。
+ */
 interface AutomationStoreRegistry {
-  [STORES_KEY]?: AutomationStoreTable;
+  [STORES_KEY]?: unknown;
+}
+
+/**
+ * 降级那一行痕往哪去。
+ *
+ * **缺省写 `process.stderr`，而不是一句空函数。** 本包别处的非致命故障一律走注入的
+ * 出口（`AutomationProbeErrorSink`、`ScheduleLoopOptions.onError`），而那些出口都有
+ * 一个真实的调用点会去接；这一格没有——两个组合根调 `automationStoreFor` 时都只递
+ * 两个参数，而且它们没有理由为一个"正常情况下不存在"的岔路去接一条线。缺省若是空
+ * 函数，下面那段降级在真实进程里就是静默的，与根本没写没有区别。
+ *
+ * 桌面宿主那一路 stderr 会被 `captureStderr` 收进轮转日志，命令行那一路直接落在终端上。
+ * 注入只为用例——不许让用例去劫持进程真正的 stderr。
+ */
+export type AutomationStoreReport = (line: string) => void;
+
+const REPORT_TO_STDERR: AutomationStoreReport = (line) => void process.stderr.write(line);
+
+/** 占着那一格的是什么。**只报类型，不报内容**：那是别人的东西，倒进日志里不合适。 */
+function occupantOf(value: unknown): string {
+  return typeof value === 'object' && value !== null
+    ? `一个 ${(value as { constructor?: { name?: string } }).constructor?.name ?? '无原型的'} 对象`
+    : `一个 ${typeof value}`;
+}
+
+/** 降级之后本副本自己的那张表。**建一次**，见 {@link unsharedTable}。 */
+let ownTable: AutomationStoreTable | undefined;
+
+/**
+ * 那一格被别人占着时交出去的表。**建一次，说一次。**
+ *
+ * 每次现建一张会把事情弄得更糟：那样连本副本内部都不共享，`claimRun` 的串行队列
+ * 每次调用都是新的一条，"同一个窗口只认领得到一次"当场彻底失效。退回"每份副本各一
+ * 张表"是这一档能守住的最好结果，而那句"只说一次"是因为这个函数在每一轮装配、
+ * 调度循环每一拍上都会被调——一次一条的话，轮转日志几天就被同一句话挤满。
+ */
+function unsharedTable(occupant: unknown, report: AutomationStoreReport): AutomationStoreTable {
+  if (ownTable === undefined) {
+    ownTable = new WeakMap();
+    report(
+      '[topos-plugin-automation] 进程内共享定时任务缓存的那一格被别的东西占着' +
+        `（${occupantOf(occupant)}），本进程退回「每份副本各用一张缓存表」。` +
+        '后果是同一个触发时刻有可能被认领两次、同一条任务因此执行两遍。' +
+        '这一格只由定时任务这一块写入，出现别的内容通常意味着本进程同时加载了两份' +
+        '版本不同的定时任务代码，请让这台机器上的两份版本对齐后重试。\n',
+    );
+  }
+  return ownTable;
 }
 
 /**
  * 这个**进程**里的那一张表，没有就现建一张。
  *
- * 双重断言是因为 `globalThis` 的类型上没有、也不该有这个槽：它是本包私有的一格，
- * 键是一个别处拼不出来的 `Symbol.for` 名字。
+ * `globalThis` 的类型上没有、也不该有这个槽：它是本包私有的一格，键是一个别处拼不
+ * 出来的 `Symbol.for` 名字。但"别处拼不出来"不等于"别处写不进去"——`Symbol.for` 的
+ * 名字是全进程共享的字符串键。**拿到就 `as`** 的后果是：任何一个往同名槽里塞了别的
+ * 形状的东西（另一个版本的本包、一次调试留下的手写值），都会让下一句
+ * `stores.get(process)` 以一条**读不懂的 TypeError** 炸在装配期——那一刻用户什么都
+ * 还没做，整块能力（在桌面端是整个进程）起不来。
+ *
+ * 于是校验一句，把这一档降级成"不共享"。**校验只到 `WeakMap` 这一层为止**：键上带着
+ * 版本号，同名槽里的 `WeakMap` 按契约就是本表，而泛型参数在运行期不存在，谁也验不了。
  */
-function storeTable(): AutomationStoreTable {
+function storeTable(report: AutomationStoreReport): AutomationStoreTable {
   const registry = globalThis as unknown as AutomationStoreRegistry;
   const existing = registry[STORES_KEY];
+  if (existing instanceof WeakMap) {
+    return existing as AutomationStoreTable;
+  }
   if (existing !== undefined) {
-    return existing;
+    // **不去顶掉它**：两个版本轮流把对方的表踢出去，比各排一条队还糟，且谁也不知道。
+    return unsharedTable(existing, report);
   }
   const created: AutomationStoreTable = new WeakMap();
   registry[STORES_KEY] = created;
   return created;
 }
 
-export function automationStoreFor(process: ProcessContext, userId: string): AutomationStore {
-  const stores = storeTable();
+export function automationStoreFor(
+  process: ProcessContext,
+  userId: string,
+  report: AutomationStoreReport = REPORT_TO_STDERR,
+): AutomationStore {
+  const stores = storeTable(report);
   const perUser = stores.get(process) ?? new Map<string, AutomationStore>();
   stores.set(process, perUser);
   const cached = perUser.get(userId);

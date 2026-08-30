@@ -17,9 +17,12 @@
  * `{ kind: 'expert' | 'team', id } | null`。
  *
  * **那个判别联合本身已经不住在这里了**：`SummonKind` / `SUMMON_KINDS` / `SummonRef`
- * 现在是 `@topos/core/protocol` 的 `summon.ts`，本模块只是把它原样转出。互斥而非共存
- * 那条裁决、以及 `id` 为什么取包 id 的理由，都跟着搬了过去——去那里读，别在这里
- * 再写一份。
+ * 现在是 `@topos/core/protocol` 的 `summon.ts`。互斥而非共存那条裁决、以及 `id` 为什么
+ * 取包 id 的理由，都跟着搬了过去——去那里读，别在这里再写一份。
+ *
+ * **本模块也不再把它们转出。** 转出曾经是为了把改动面收在一个中转站上，但那个中转站
+ * 本身就是副本最容易复发的地方：一个再导出站与一份照抄的声明在所有消费点看来完全同形，
+ * 退化的那一刻没有任何编译错误。消费点直接引协议层之后，「声明在哪儿」只剩一个答案。
  *
  * ## 三种状态，不是两种
  *
@@ -43,18 +46,9 @@
  */
 import path from 'node:path';
 
-import { SUMMON_KINDS } from '@topos/core';
-import type { SummonKind, SummonRef, WorkspaceContext } from '@topos/core';
-
-/**
- * 召唤引用**原样转出**，不在这里重新声明一份。
- *
- * 转出而不是让 20 多个既有引用点各自改 import，是为了把改动面收在中转站上；
- * 而**转出的必须是同一个声明**——照抄一份同形状的类型，两处漂开的那一刻不会有任何
- * 编译错误提醒（`@topos/plugin-automation` 的 `types.ts` 里那条裁决说的就是这件事）。
- */
-export { SUMMON_KINDS };
-export type { SummonKind, SummonRef };
+import type { WorkspaceContext } from '@topos/core';
+import { SUMMON_KINDS } from '@topos/core/protocol';
+import type { SummonKind, SummonRef } from '@topos/core/protocol';
 
 /** 现行文档形态。`null` = 显式选了"不带"。 */
 interface SessionSummonDoc {

@@ -57,9 +57,16 @@ export function appThemeConfig(input: WiringInput): AppThemeConfig {
 /**
  * 把模型给的那条壁纸引用变成字节。
  *
- * **边界判定走 `resolveWithinWorkspace`——全仓唯一那一处**（先 realpath 再词法规范化，
- * 软链越不了狱）。在这里另写一句 `path.resolve` + `startsWith` 就是那条被反复消灭的
- * 形态：视觉那个包从子进程搬进来时干掉的正是它自己那一份。
+ * **边界判定走 `resolveWithinWorkspace`**（先 realpath 再词法规范化，软链越不了狱）。
+ * 唯一的是**那份实现**，不是这个调用点：同一个函数在 `boundary.ts`（工作区根与主目录
+ * 各一次）、`plugin-assets.ts`（插件根）、`summon-avatar.ts`（专家包根）与 core 的
+ * `scope/workspace.ts` 都各有调用——它的第一个参数是**任意的根**，名字里的 workspace
+ * 只是它第一个调用点的名字。
+ *
+ * 在这里另写一句 `path.resolve` + `startsWith` 才是那条被反复消灭的形态：视觉那个包
+ * 从子进程搬进来时（`ecf426e`）删掉的 157 行里就有它自己那一份；`summon-avatar.ts`
+ * 手写的 `realpath` + `startsWith` 又活了一阵，而它与共用那份的差别正好是悬空软链
+ * 那一格——链指向包外、目标暂时不存在时，手写那版判成「文件不存在」而不是越界。
  *
  * 媒体类型**以内容为准**（`mediaTypeOf` 按魔数认），不以扩展名为准：一个叫 `.png`
  * 而其实是 WebP 的文件，写进主题目录之后前端拼出来的 data URL 会声明错的类型，

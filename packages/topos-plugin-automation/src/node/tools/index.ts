@@ -284,14 +284,51 @@ function notFoundTextOf(taskId: string, scan: AutomationTaskScan): string {
   ].join('\n');
 }
 
-/** 读不回来的那几份如实报出来——从清单上消失才是最坏的那种。 */
+/**
+ * 明细最多列几份。**份数永远全报，被截掉的只是明细。**
+ *
+ * ## 为什么这一处也要有上界
+ *
+ * 与任务清单那一处（`AUTOMATION_LIST_PAGE_SIZE`）是同一条理由，只是它更容易被漏掉：
+ * 一份坏文档只占一行，看着不起眼——而**坏文档的份数与任务条数是同一个量级**，一次
+ * 写坏整个任务目录（同步冲突、一次手滑的批量替换、盘上半截写入）会让这里一次吐出
+ * 上百行。它们又恰好排在回执**末尾那一样**（后台服务此刻的状态）之前，于是把预算
+ * 吃光的同时，还把"这条任务到底会不会被执行"唯一的出处挤到模型读不到的地方。
+ *
+ * ## 十份不是随手取的数
+ *
+ * 逐份列出来只为两件事：**照得着修**（每一行带着文件位置）与**认得出是哪一类**
+ * （是个别文件坏了，还是整个目录读不动）。十份足够回答这两个问题，再多只是同一句
+ * 话的复述——而"一共多少份"那个数在任何情况下都照实报。
+ */
+export const AUTOMATION_FAILURE_DETAIL_LIMIT = 10;
+
+/**
+ * 读不回来的那几份如实报出来——从清单上消失才是最坏的那种。
+ *
+ * **截断了就必须说出口**，判据与 {@link listHeadlineOf} 一字不差：不说的话，模型会
+ * 把列出来的这几份当成全部，转告用户"有 10 份坏了"，而盘上是一百份——用户照着这个
+ * 数去修，修完以为干净了。
+ */
 function failureLinesOf(failures: readonly AutomationTaskFailure[]): readonly string[] {
   if (failures.length === 0) {
     return [];
   }
+  const shown = failures.slice(0, AUTOMATION_FAILURE_DETAIL_LIMIT);
+  const rest = failures.length - shown.length;
+  const headline =
+    rest === 0
+      ? `另有 ${failures.length} 份任务文档读不回来（它们不会被执行）：`
+      : `另有 ${failures.length} 份任务文档读不回来（它们不会被执行），这里列出其中 ${shown.length} 份：`;
   return [
-    `另有 ${failures.length} 份任务文档读不回来（它们不会被执行）：`,
-    ...failures.map((one) => `- ${one.taskId}（${one.key}）：${messageOf(one.error)}`),
+    headline,
+    ...shown.map((one) => `- ${one.taskId}（${one.key}）：${messageOf(one.error)}`),
+    ...(rest === 0
+      ? []
+      : [
+          `还有 ${rest} 份同样读不回来，没有在这里逐份列出；它们与上面这几份在同一个目录下。` +
+            `请把「一共 ${failures.length} 份读不回来」这件事整体转告用户，不要只报上面这几份。`,
+        ]),
   ];
 }
 
@@ -317,6 +354,15 @@ function listOffsetOf(input: unknown): number {
   return raw;
 }
 
+/** {@link listHeadlineOf} 要的四个数。**具名收参**，四个赤裸的整数按位置排必然有一天错位。 */
+interface ListHeadline {
+  readonly total: number;
+  readonly offset: number;
+  readonly shown: number;
+  /** 读不回来的份数。它只影响"一条都没有"那一句，明细由 {@link failureLinesOf} 交代。 */
+  readonly broken: number;
+}
+
 /**
  * 清单的第一行。**截断这件事必须说出口。**
  *
@@ -327,10 +373,20 @@ function listOffsetOf(input: unknown): number {
  * 但截断而不说，比不截断更坏：模型会把这一页当成全部，于是"没有那条任务"这个结论
  * 从一次分页里长出来，而它下一步会去建一条同名的。所以这一行必须同时给出三样：
  * **一共多少条、这里列的是哪几条、剩下的怎么看**。
+ *
+ * ## 一条读得回来的都没有，不等于"一条都没有"
+ *
+ * 这一句从前一律是「当前没有任何定时任务。」，而紧接着的下一行会说「另有 N 份任务
+ * 文档读不回来」——同一条回执里的两句话互相打架，模型只能挑一句转告用户。它挑头一句
+ * 的后果是：那 N 份仍在盘上、仍然不会执行，而用户被告知这里什么都没有。
+ *
+ * 措辞取自同一个文件里的 {@link knownTextOf}（重名与"没有这一条"那两条错走它），
+ * 它早就为这件事分过。反过来也要成立：一台干净的机器上永远挂着"读得回来的"这个
+ * 限定词，等于凭空让用户怀疑盘上还躺着点什么。
  */
-function listHeadlineOf(total: number, offset: number, shown: number): string {
+function listHeadlineOf({ total, offset, shown, broken }: ListHeadline): string {
   if (total === 0) {
-    return '当前没有任何定时任务。';
+    return broken === 0 ? '当前没有任何定时任务。' : '当前没有任何读得回来的定时任务。';
   }
   if (offset >= total) {
     return (
@@ -411,7 +467,7 @@ function listTool(deps: ToolDeps): Tool {
     name: 'automation_list',
     description:
       '列出当前用户的全部定时任务：标识、名称、是否已启用、触发形态与下一次触发的时刻，' +
-      '外加后台服务此刻的状态。读不回来的任务文档也会如实列出来。' +
+      '外加后台服务此刻的状态。读不回来的任务文档也会报出来：份数照实报，明细只列前几份。' +
       `一次最多列 ${AUTOMATION_LIST_PAGE_SIZE} 条，超出的部分用 offset 继续往下取。`,
     inputSchema: AUTOMATION_LIST_SCHEMA,
     async execute(input: unknown): Promise<ToolResult> {
@@ -423,7 +479,12 @@ function listTool(deps: ToolDeps): Tool {
         return {
           ok: true,
           output: [
-            listHeadlineOf(scan.tasks.length, offset, page.length),
+            listHeadlineOf({
+              total: scan.tasks.length,
+              offset,
+              shown: page.length,
+              broken: scan.failures.length,
+            }),
             ...page.flatMap((task) => taskLinesOf(task, nextEpochMsOf(task, nowEpochMs))),
             ...failureLinesOf(scan.failures),
             ...schedulerLinesOf(await resolveSchedulerStatus(deps.scheduler)),

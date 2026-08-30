@@ -22,10 +22,11 @@
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { SummonRef } from '@topos/core/protocol';
 
 import { AppComposer } from '@/AppComposer.js';
 import type { SummonPort } from '@/use-summon.js';
-import type { SummonCard, SummonRef } from '@/summon-catalog.js';
+import type { SummonCard } from '@/summon-catalog.js';
 
 afterEach(cleanup);
 

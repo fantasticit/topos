@@ -35,6 +35,7 @@ import {
   type InputResponder,
   type LoadedExpertPackage,
 } from '@topos/core';
+import type { SummonRef } from '@topos/core/protocol';
 import { APP_THEME_CONFIG_KEY, appThemeToolExtension } from '@topos/plugin-app-theme';
 import {
   ARTIFACT_CONFIG_KEY,
@@ -137,7 +138,7 @@ import {
 import { expertSkillContributionsOf } from './expert-package-skills.js';
 import { HostError } from './errors.js';
 import { capabilityEnabledSet } from './host.js';
-import { readSessionSummon, writeSessionSummon, type SummonRef } from './session-team.js';
+import { readSessionSummon, writeSessionSummon } from './session-team.js';
 import { assertSummonCapable, summonedPackageOf } from './summon.js';
 import { teamNotFoundMessage, teamSourceOf } from './team-source.js';
 import type { ModelProfile } from './types.js';

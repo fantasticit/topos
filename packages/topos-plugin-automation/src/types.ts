@@ -272,8 +272,14 @@ export interface AutomationTask extends ScheduledTask {
    *
    * **这条裁决此前只是句愿望**：声明住在宿主的 `session-team.ts`，界面引不动宿主，
    * 于是那边自己抄了一份，全仓一共三份。上移 core 之后三处共用同一个声明，它才第一次
-   * 真正兑现——本文件直接引 `@topos/core/protocol` 那一份，宿主与界面各自经一个
-   * 中转站引同一份，全仓零副本。
+   * 真正兑现。
+   *
+   * **中转站也已经拆掉了**：宿主与界面从前各有一个再导出站（`session-team.ts` /
+   * `summon-catalog.ts`），那正是副本最容易复发的地方——守它的源码断言只盯着那两个
+   * 文件，第四份副本落在同包别的文件里两条都不响。现在两个包的每一个消费点都直接引
+   * `@topos/core/protocol`，而那两条断言改成了扫整棵 `src/`，外加一条「引这两个名字的
+   * 来源去重后必须恰好是 `['@topos/core/protocol']`」——转出站一旦复活，它的消费点
+   * 会当场把它点名。
    */
   readonly summon?: SummonRef | undefined;
   readonly approvedMode: AutomationApprovedMode;

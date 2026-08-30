@@ -19,17 +19,18 @@
  *     而不是拿 id 去拼路径。拼路径的写法，一个 `../../` 的 id 就出去了。
  *  2. **相对路径逐段过 `isSafePathSegment`**（与清单解析器同一份实现，不另写一套
  *     「哪些写法算越界」的判定——两套必然漂移，漂松的方向是拿包外的文件冒充）。
- *  3. **realpath 之后仍要在包根之内**：一条指向包外的软链，前两道都拦不住它。
+ *  3. **解析之后仍要在包根之内**（`resolveWithinWorkspace`，与沙箱、插件资源路由
+ *     同一份判定）：一条指向包外的软链，前两道都拦不住它。
  *
  * ## 认得的类型是白名单
  *
  * 回的是 `data:` URL 要用的那个 media type。**按后缀白名单**而不是"猜"或"透传"：
  * 一个 `.html` 头像会被 webview 当页面渲染，而它的内容来自第三方包。
  */
-import { readFile, realpath } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { isSafePathSegment } from '@topos/core';
+import { isSafePathSegment, resolveWithinWorkspace, type PathResolver } from '@topos/core';
 
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -81,14 +82,38 @@ export async function readSummonAvatar(
       { rpcCode: -32602 },
     );
   }
-  const target = path.join(found.root, ...segments);
-  const root = await realpath(found.root);
-  const resolved = await realpath(target).catch(() => {
+  const resolved = resolveWithinPackage(found.root, segments, host.process.pathResolver);
+  /*
+   * **「读不到」才是「没有这张图」。** 存在性判定放在边界判定之后，顺序不能倒：
+   * 先问"在不在"就得先解析一次，而那正是必须只有一份的那一半。
+   */
+  const bytes = await readFile(resolved).catch(() => {
     throw new HostError('SUMMON_NOT_FOUND', `${id} 里没有 ${relative} 这张头像。`);
   });
-  if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
-    // 软链穿出去：前两道闸都拦不住它，而它读到的是包外的任意文件。
-    throw new HostError('INVALID_PARAMS', 'path 指向了包根之外。', { rpcCode: -32602 });
+  return { mediaType, bytes: bytes.toString('base64') };
+}
+
+/**
+ * 「解析出来还在不在包根之内」——**判定不在这里写，借的是全仓共用的那一份**
+ * （`resolveWithinWorkspace`：先 realpath 逐段解析，再词法规范化，最后比边界；
+ * 沙箱与插件资源路由 `plugin-assets.ts` 用的都是它）。它的第一个参数是**任意的根**，
+ * 名字里的 workspace 只是它第一个调用点的名字；这里给的是包根。
+ *
+ * 这儿本来手写着一句 `realpath` + `startsWith`。它与那一份的差别只有一格，而那一格
+ * 正好是攻击者说了算的：**悬空软链**（链在、目标还不在）realpath 解不出来，手写那版
+ * 于是把一条指向包外的链归成「没有这张头像」，等于承认它是包内的正常路径；等目标
+ * 落地，同一条链就成了包外文件的读取口。共用那份走 `readlink` 认得它，判越界。
+ *
+ * 软链成环（`SYMLINK_LOOP`）也归到这一句：它同样意味着这条 path 落不进包根。
+ */
+function resolveWithinPackage(
+  root: string,
+  segments: readonly string[],
+  resolver: PathResolver,
+): string {
+  try {
+    return resolveWithinWorkspace(root, segments.join(path.sep), resolver);
+  } catch (cause) {
+    throw new HostError('INVALID_PARAMS', 'path 指向了包根之外。', { rpcCode: -32602, cause });
   }
-  return { mediaType, bytes: (await readFile(resolved)).toString('base64') };
 }

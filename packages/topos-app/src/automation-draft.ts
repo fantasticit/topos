@@ -49,9 +49,9 @@ import {
   type CalendarCadence,
   type Weekday,
 } from '@topos/plugin-automation';
+import type { SummonRef } from '@topos/core/protocol';
 
 import { SANDBOX_MODE_LABELS } from './sandbox-labels.js';
-import type { SummonRef } from './summon-catalog.js';
 import {
   intervalPeriodMs,
   isRealLocalDate,

@@ -162,25 +162,61 @@ describe('拒绝语覆盖到每一档限制', () => {
    */
   const NEUTRAL_REJECT = ' x ';
 
-  it('六档在那句话里都找得到，`.` 与 `..` 不许漏', () => {
-    const explained = messageOf(NEUTRAL_REJECT);
-    const covered: readonly (readonly [string, string])[] = [
-      ['空', '空串与纯空白'],
-      ['首尾空白', '前后带空白'],
-      ['..', '`.` 与 `..`'],
-      ['/', '路径分隔符'],
-      ['控制字符', '控制字符'],
-      [String(MAX_USER_ID_BYTES), '长度上限'],
-    ];
+  /** 六档各配一个探针字眼与一个人读的名字。**两条用例共用这一张表**（理由见下）。 */
+  const COVERED: readonly (readonly [string, string])[] = [
+    ['空', '空串与纯空白'],
+    ['首尾空白', '前后带空白'],
+    ['..', '`.` 与 `..`'],
+    ['/', '路径分隔符'],
+    ['控制字符', '控制字符'],
+    [String(MAX_USER_ID_BYTES), '长度上限'],
+  ];
 
-    expect(covered.filter(([token]) => !explained.includes(token)).map(([, name]) => name)).toEqual(
-      [],
-    );
+  /**
+   * **一个字眼被哪一段文字满足了，那一段就从待查文本里挖掉。**
+   *
+   * 「逐个 `includes`」有一个结构性的洞，而这份文件已经被同一类洞咬过两次：第一次是
+   * 回显把断言喂饱（上面那条 `NEUTRAL_REJECT` 就是为它立的），第二次是**探针之间互相
+   * 喂饱**——`'空'` 是 `'首尾空白'` 的子串，于是把「不能为空、」整段从实现里删掉，
+   * `'空'` 仍然在「不能带首尾空白」里找得到，六档少一档而用例照绿。
+   *
+   * 挖掉之后**同一段文字只能喂饱一档**：少了「不能为空」，那个 `'空'` 字已经被
+   * `'首尾空白'` 连着拿走了，于是 `'空'` 这一档当场缺席。
+   *
+   * **长的先认领**，这是这个写法能不能用的关键。左到右贪心会让 `'空'` 抢走
+   * 「首尾空白」里那个字，于是把两档的顺序在句子里对调一下就能凭空红一条——一次
+   * 完全正确的改稿被判红，正是让人干脆把用例删掉的失败方式。按字眼长度倒序认领
+   * 之后，具体的那个先拿走自己那段，句子里怎么排都不影响结论。
+   */
+  function uncovered(explained: string): readonly string[] {
+    let rest = explained;
+    const missing = new Set<string>();
+    for (const [token] of [...COVERED].sort(([a], [b]) => b.length - a.length)) {
+      const at = rest.indexOf(token);
+      if (at < 0) {
+        missing.add(token);
+        continue;
+      }
+      rest = rest.slice(0, at) + rest.slice(at + token.length);
+    }
+    return COVERED.filter(([token]) => missing.has(token)).map(([, name]) => name);
+  }
+
+  it('六档在那句话里都找得到，`.` 与 `..` 不许漏', () => {
+    expect(uncovered(messageOf(NEUTRAL_REJECT))).toEqual([]);
   });
 
-  /** 回显里不含待查字眼，是上面那条成立的前提——它塌了上面那条就成了空话。 */
+  /**
+   * 回显里不含待查字眼，是上面那条成立的前提——它塌了上面那条就成了空话。
+   *
+   * **禁用字符集从 {@link COVERED} 推出来**，不再手抄一份：手抄的那份漏掉了
+   * `MAX_USER_ID_BYTES` 那三个数字，而"加一档探针"与"守门那条跟着收紧"本来就该是
+   * 同一个动作。
+   */
   it('那个用户名自己没把断言喂饱', () => {
-    expect([...NEUTRAL_REJECT].some((ch) => '空白..控制字符/'.includes(ch))).toBe(false);
+    const probeChars = new Set(COVERED.flatMap(([token]) => [...token]));
+
+    expect([...NEUTRAL_REJECT].filter((ch) => probeChars.has(ch))).toEqual([]);
   });
 
   /**

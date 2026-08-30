@@ -1,5 +1,6 @@
 import { Button, Input } from 'antd';
 import { Search, X } from 'lucide-react';
+import type { SummonRef } from '@topos/core/protocol';
 
 import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
@@ -9,7 +10,6 @@ import {
   summonLinesOf,
   summonMatches,
   type SummonCard,
-  type SummonRef,
   cardAvatarOf,
 } from './summon-catalog.js';
 import { cx } from './cx.js';

@@ -26,17 +26,13 @@
  * 正是 `AppComposer.tsx` 那条注释写死过的失败形态，且它不报错。所以这里不是「同一个
  * 入口两种解释」，是**两种语义各自绑在各自的 id 空间上**。
  */
+import type { SummonKind } from '@topos/core/protocol';
+
 import type { LaunchpadAsset } from './app-state.js';
 import type { AvatarRef } from './avatar-source.js';
 import { personLabelOf } from './asset-label.js';
 import type { SlashCommand } from './slash.js';
-import {
-  cardAvatarOf,
-  summonBlurbOf,
-  summonMatches,
-  type SummonCard,
-  type SummonKind,
-} from './summon-catalog.js';
+import { cardAvatarOf, summonBlurbOf, summonMatches, type SummonCard } from './summon-catalog.js';
 
 /**
  * 选择器里的一项团队。`builtin` 决定副标题写不写「包自带」。

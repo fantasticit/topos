@@ -1,3 +1,5 @@
+import type { SummonRef } from '@topos/core/protocol';
+
 import type { AppAction, AppState, UiSession } from './app-state.js';
 import type { HostBridge } from './host-bridge.js';
 import {
@@ -12,7 +14,6 @@ import type { AssetKind } from './asset-commands.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
 import type { SubmitErrorProps } from './SubmitError.js';
-import type { SummonRef } from './summon-catalog.js';
 import type { buildPayload } from './slash.js';
 
 /**

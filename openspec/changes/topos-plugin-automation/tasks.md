@@ -331,6 +331,144 @@ properties`），所以是两条规则并列
 > 下面「五路并发清理那一轮新记的」一节是评审后那 36 条欠账处理完之后留下的；
 > 每一条都有人实测过，不是推测。
 
+### 八路清理之后那次独立评审留下的（Major #1 已修，下面是没修的）
+
+> Major #1 是「诚实披露」本身举错了例子：注释里那句
+> `{ ...合法的一份, approvedMode: 'danger-full-access' }` **编译不过**（TS2322，
+> `ConfinedSandboxMode` 类型层就排除了它），而三道闸里真正能被展开重新塞回去的是
+> `allowedViolations: ['delete.bulk']`——它是合法的 `BoundaryViolationKind`，类型层
+> 不响，品牌被展开带过来所以品牌也不响。已改准，并补了一条**用展开构造、一句 `as`
+> 都没有**的用例钉住第二层防线（变异：拿掉那道拒 → 红 2 条）。
+
+- **`summon-commands.ts` 的值副本现在全仓零覆盖，而这一轮恰好删掉了唯一守它的断言。**
+  `const KINDS: readonly SummonKind[] = ['expert', 'team']` 与
+  `@topos/core/protocol` 的 `SUMMON_KINDS` 是同一份事实；上一版 `session-team.test.ts`
+  有一条 `expect(SUMMON_KINDS).toBe(CORE_SUMMON_KINDS)`——**那是唯一盯着"值有没有被抄
+  一份"的断言**，拆中转站时随那条同一性断言一起删了，换上的三条只认类型声明与 import
+  来源，对一个手写字符串数组完全瞎。**覆盖从"host 有一条"变成"全仓零条"，而副本就在
+  app 里。** 正解是 app 直接引 `SUMMON_KINDS`（它引得动协议层的值），一并消灭
+  `summon-commands.ts` 里那两句 `as SummonKind`。
+- **`failureLinesOf` 的截断上限抄成两份**（插件 `AUTOMATION_FAILURE_DETAIL_LIMIT = 10`、
+  命令行 `MAX_LISTED_FAILURES = 10`），没有任何一处把它们钉在一起——**而同一个提交刚为
+  `health.ts` / `wiring.ts` 那对副本专门写了「第一句之后一个字都不差」的用例**。
+  两份措辞不同是合理的（一份给模型、一份给终端），但两个上限数字没有理由是两个常量。
+- **`plugin-automation/src/types.ts` 自己就是第三个 `SummonRef` 中转站**
+  （`export type { SummonRef } from '@topos/core/protocol'`，同包四个消费点引的是
+  `./types.js`），而宣布"中转站已拆"的那段注释就写在它里面。字面上没说谎（只声称拆了
+  宿主与界面那两个），但这个包**一条扫全树的闸都没有**。
+- **两份源码断言的注释立论错了一半**：说「第 1、2 两条都是『没有命中即绿』，`SRC_ROOT`
+  一漂就双双恒绿」——第 2 条扫空时返回 `[]`，是**红**不是绿（同文件的帮手 docstring
+  自己写着「空表也是失败」）。第 3 条那道闸仍然有价值，它兜的是第 1 条。
+- **`srcFilesMatching(pattern)` 收任意 `RegExp` 并调 `.test()`**：同文件的姊妹常量
+  `SUMMON_IMPORT` 带 `g` 标志，哪天有人把它传进来，`lastIndex` 会跨文件漂、产出静默的
+  假阴性。收成非 global，或内部 `new RegExp(pattern.source)`。
+- **同一个提交里出现了两套文案断言标准**：`automation-format.test.ts` 一边把整句断言
+  放宽成"守结构不守文案"，一边给新加的截断披露写了 `其中 N 份` / `同一个目录` 这类
+  逐字断言。截断披露算不算"行为"可以争，但两个方向出现在同一份 diff 里，下一个人不
+  知道该照哪个。
+- **`runtime-plugin-wiring.ts` 那段说明刚修完仍然不准**：它宣布「这里刻意不复述那把
+  尺子的细则」，然后仍然复述了一遍，而且 `UNSAFE_USER_ID` 挡的是**任何位置的空格**，
+  不只是"首尾空白"。要么真的不复述，要么把这一格补上。
+- **`summon-avatar` 软链成环时抛的是「path 指向了包根之外」**，那不是发生的事（注释
+  承认了，但用户读到的仍是一句错的话）；顺带这一档从 `SUMMON_NOT_FOUND` 变成了
+  `INVALID_PARAMS`，无害但属于行为改动。
+
+### 八路全量清理那一轮新记的
+
+> 这一轮把上面几节里**明确决定不做**的两条结构性改动也评估/落地了，另修了一条真
+> 安全洞。三条评估结论写在下面，它们比"没做"本身更值钱。
+
+**结构性裁决（做了 / 不做，都附理由）**
+
+- **`UnattendedPreapproval` 加了 `unique symbol` 品牌**（做了）。签发者与品牌同包、
+  加冕排在三道真闸之后、消费方从不构造——这三条是品牌能成立的判据。
+  **但它拦不住"摊开一份合法的再改要害那格"**：TS 的对象展开保留符号键，
+  `{ ...合法的一份, approvedMode: 'danger-full-access' }` **一句 `as` 都不用写、编译照过**，
+  `grep 'as UnattendedPreapproval'` 也照不到。前提是手里先有一份走过解析层的值，
+  仓里今天没有一处这么做。要焊死得让类型不可展开，代价是每个读取点都改，不划算。
+- **`ScheduleLoopLock` 的品牌：三条路全部评估过，结论是不做。** 交接单提议放
+  `@topos/core/protocol`（否：单实例锁是宿主进程模型的概念，core 不该认识）；放 host
+  （否：依赖方向不允许，插件引不到宿主）；**放插件包自己**（这一条前两轮没人评估过，
+  仍然否）——**品牌的所有权不归"声明接缝的模块"，归"守得住加冕那一刻的模块"**，
+  而插件包里不存在也不可能存在签发者（取锁要绑回环、认 greeting，全在 host）。
+  符号转出则 host 能自拼一份带品牌的对象，回到纪律；不转出则 host 的合法加冕与赝品
+  写的是同一句 `as`，`grep` 名单从第一天起被污染。
+  **实测更正**：仓内三处 `lock: { ok: true, release }` 夹具**都不是 `as unknown as`**，
+  加品牌后三处全红；而真正走 `as unknown as` 的两条负向用例加了品牌照旧过。
+  净效果是「挡不住赝品，只打红诚实夹具」。若将来要一道闸，ESLint 规则（禁止
+  `startScheduleLoop({ lock: <ObjectExpression> })` 出现在 `src/**`）比品牌划算——
+  它不需要依赖倒置、不打红任何夹具，**而且它真的会在 commit 时跑**。
+
+**两条影响面超出本 change 的结构事实（H 组实测）**
+
+- **`@topos/host` 的 `tsc` 看依赖包的 `dist`，vitest 看 `src`**（host 的 `paths` 只有
+  `@/*`，而它的 `vitest.config.ts` 有源码别名）。而 `tools/affected-tests.mjs` 的
+  `PRODUCTION_BUILD_PACKAGES` 只含 `@topos/app`。**任何加在依赖包源码上的类型约束，
+  在 host 侧要等一次手工构建才生效**——装了不通电，然后在某次无关的重新构建时集中爆掉。
+- **本仓没有任何自动门禁运行 `typecheck`**：pre-commit 是 lint-staged（eslint + prettier
+  - 占位检查），pre-push 是 `affected-tests`（vitest，esbuild 转译**不查类型**），根
+    `package.json` 的 `typecheck` 脚本零调用者。**所有纯类型的闸（含上面那道品牌）今天
+    的执行力都等同于"有人记得手跑一次"。**
+
+**安全**
+
+- **`summon-avatar` 那份手写边界判定与共用那份不等价，差的是一个真窟窿**（已修）：
+  `realpath().catch(() => SUMMON_NOT_FOUND)` 把**悬空软链**（链在、目标还不在）归成
+  「没有这张头像」，而目标存不存在是攻击者说了算的（先种链、后落文件）。换用
+  `resolveWithinWorkspace` 之后走 `readlink`，判越界。
+- **头像文件的媒体类型按后缀白名单认，不按内容认**，而白名单里有 `.svg`——**SVG 进
+  webview 是可执行标记面，且它来自第三方召唤包**。同包的壁纸路是按魔数认的
+  （`mediaTypeOf`），两处不一致。既有形态，未动。
+- **`app-theme-config.ts` 那条壁纸路没有任何软链越狱用例**（这一轮只给 `summon-avatar`
+  补了）。两处判的根不同（工作区根 vs 包根）。
+- **`SYMLINK_LOOP` 被并进「path 指向了包根之外」那句文案**：软链成环时用户读到的是
+  一句不完全准确的话。没为它单开分支——那会造出一条 40 层软链才够得着、没有用例覆盖的死支。
+- **`summon.avatar` 的边界判定从异步 realpath 变成同步 fs**：`PathResolver` 接缝按设计
+  只有同步签名，没有异步变体。同包的 `plugin-assets.ts`（在 HTTP 热路径上）早就这么干，
+  是既有形态；但"接缝没有异步面"这件事值得记一笔。
+
+**界面与文案**
+
+- **列表这一层对读不出的 calendar 触发是「整条不摆」，那一行用户既看不见也删不掉。**
+  根因是 `AutomationCadence`（`automation-view.ts`）的 `weekday` / `dayOfMonth` 是必填
+  `number`，**没有装得下"这一格答不出来"的槽**；正解是放宽该类型后把这里改成缺席。
+  在那之前，一条 cadence 读不出的任务在界面上是彻底隐形的。
+- **`asTaskRow` 丢一行时全程无声**（不只 cadence，`taskId` 为空、`kind` 认不出也一样）。
+  屏幕上没有任何一处说得出"有 N 条任务这个版本读不出来"。宿主今天 fail-closed 所以
+  不可达，但一旦宿主改成容错读，用户会看到一张少了几行的列表而不知道为什么。
+- **`cadenceTextOf` 的 monthly 分支没有 weekly 那句「认不出」**：`dayOfMonth: 99` 会画成
+  「每月 99 日」。比周日那个假话轻（明显是错的），但两格该同一个待遇。
+- **共用翻译层拿掉了指路，两个组合根都还没补上各自那一句。** 这是刻意的降级：宁可两边
+  都少一句"去哪儿点"，也不要念一句对一半用户是假的话。命令行的 `absent` 那一档有
+  `daemon.ts` 自己补的 `topos daemon start`；桌面端目前一句都不补；命令行「仍在跑但已
+  停摆」那几档（`beat-stale` / `schedule-stale`）也没人说该 `stop` 再 `start`。
+- **`ON_DEMAND_CONSEQUENCE` 与 `exitedDetail` 的按需支硬绑在"自启注册还没实现"上。**
+  tasks 1.6 落地时**必须同时改这两句**，否则会念给用户一句已经不成立的话（已在代码
+  注释里点名）。
+
+**其余**
+
+- **`capability-state.ts` 形状不对那一档静默**（`{"ids":"automation"}` 语法合法但不是
+  数组，回空集且一行痕都不留；`{"ids":["a", 42]}` 同理被静默 `filter` 掉）。用户屏幕上
+  的结果与坏 JSON 一模一样（关掉的能力块全部回来），却更难自查。测试侧已用 `it.fails`
+  立住，**实现补上的那一刻它会以「预期失败却通过了」红出来**。
+- **坏文档明细的上限在两个包里各一份常量**（插件 10 / 命令行 10），没有任何机制保证
+  同步。本来就是两个读者、可以不同；若哪天要求一致，得有人挑一处当真相。
+- **`storeTable` 降级那一档只写 stderr**，没有任何组合根把它接进结构化日志；
+  `AutomationStoreReport` 也没从 `src/node/index.ts` 导出。
+- **`summon-commands.ts` 里有一份闭集的值副本**（`const KINDS = ['expert', 'team']`），
+  而 `SUMMON_KINDS` 就在 `@topos/core/protocol` 里、界面引得动。拆中转站那两条新断言
+  **都盯不住它**（声明扫描只认 `interface|type`，来源扫描只认那两个名字的 import）。
+- **`SummonRef` 的两条源码断言只扫本包 `src/`，扫不到 `test/`**；来源扫描是行级正则，
+  带注释的 import 体认不出（靠 prettier 的格式化兜着，不是靠判据兜着）。
+- **同形态的固定 sleep 在 `topos-cli` 的 `test/render/` 还剩 3 个文件 9 处**：
+  `prompt.test.tsx`（20ms，5 处，**sleep 最短、风险最高**）、`input.test.tsx`（80ms，3 处）、
+  `status-bar.test.tsx`（40ms，1 处）。同一个病、同一个触发条件，只是还没被撞上。
+- **`test/render/` 里没有共享的 `until` 助手**，现在两个文件各有一份几乎相同的实现。
+- **没有机检拦「sleep 后直接断言」**：这条规矩写在 `CLAUDE.md` 里但只靠人看。一条
+  ESLint 规则（`test/` 下禁止 `await` 一个裸 `setTimeout` promise 后紧跟 `expect`）
+  能把它变成门禁。
+
 ### 五路并发清理那一轮新记的
 
 - **`hourCycle: 'h23'` 那条午夜裁决杀不死**（`tools/receipt.ts` 与 `cli/automation-format.ts`
@@ -393,50 +531,23 @@ properties`），所以是两条规则并列
 - **`core/src/security/types.ts` 上那句「只能由 `parseUnattendedPreapproval` 造出来」
   仍读起来像类型保证**——这一轮只在函数那侧加了限定，源头那句没动。
 
-### 第二轮独立评审留下的（Critical 与 Major 已修，下面是没修的）
+### 第二轮独立评审留下的（**九条已在"八路全量清理"那一轮修掉**，下面是仍成立的）
 
-- **`store-user-id.test.ts` 的探针词有重叠**：`['空', '空串与纯空白']` 里的 `'空'`
-  是 `'首尾空白'` 的子串，于是把 `assertUserId` 里的「不能为空、」删掉这条照样绿——
-  而它存在的全部理由就是「六档一档不漏」。同一个文件在别处刚记过变异检验抓到的同类
-  陷阱，它在第二处又活了一次。改成 `'不能为空'` 即可。
-- **`capability-state.test.ts` 只数行数、不看原因**：断的是 `said` 长度，把那行痕里的
-  `：${String(error)}` 删掉两条都绿，而排障的人从此分不出坏 JSON 与 EACCES。隔壁
-  `wiring.test.ts` 已经摆出了正确的尺子（`expect(seen).toEqual([thrown])`）。另：一份
-  **语法合法但形状不对**的文档（`{"ids":"automation"}`）返回空集且一行痕都不留，
-  五条用例一条都没覆盖。
-- **`listHeadlineOf` 在 total=0 时忽略坏文档**：回「当前没有任何定时任务。」，紧接着
-  `failureLinesOf` 说「另有 N 份读不回来」。同一个文件的 `knownTextOf` 专门为这件事
-  分了「当前没有任何**读得回来的**定时任务」，分页那一行重写时没把那个措辞带过来。
-- **`ON_DEMAND_CONSEQUENCE` 仍在暗示一个不存在的开关**：「尚未**设置为**随登录自动
-  启动」——同一段注释刚论证过不能说「请设置为随登录自动启动」（三平台一个都没实现），
-  否定式说法把用户送去找同一个不存在的开关。宜改成陈述事实而不暗示配置项。
-- **`runtime-plugin-wiring.ts` 里那份尺子说明过期**：仍逐条列着旧的六档，少了这一轮
-  新加的 255 字节上限。谓词本身是委托 `assertUserId` 的，行为没漂，只是说明漂了。
-- **`automation-format.test.ts` 用字面文案守用户可见输出**（缩进、整句），
-  `rules/user-facing-copy.md` 末节明写要守结构不守文案。事实那一半（星期表七格、四个
-  结局名、排序与截断）是正当的。（插件侧 `tools-receipt.test.ts` 不在此列——那是给
-  模型读的文本。）
-- **`SUMMON_DECLARATION` 正则漏 `extends`**：一份写成 `interface SummonRef extends Foo {`
-  的副本从那道闸下面走得过去。加 `(?:\s+extends\b[^{]*)?` 即可。
-- **`storeTable()` 对 `globalThis` 槽里的东西不做校验就 `as`**：另一个版本往同名槽塞了
-  别的形状，`stores.get(process)` 会以一条读不懂的 TypeError 炸在装配期。一句
-  `existing instanceof WeakMap` 就能把它降级成"不共享"。
-- **`main.ts` 那段「第一步就是日志……起不来的那一段同样要有落点」现在言过其实**：
-  装配中段失败已经会写一行「已回滚本次装配」（这一轮补的），但阶梯各步之间仍然没有
-  结构化的进度痕，"它起到哪一步了"仍要靠猜。
-- **几处计数与行号引用失准**（都不影响行为）：`health.ts` 说 `daemon-autostart.ts` 的
-  `supported` 恒 false，而那个文件里没有这个标识符（结论成立，符号是虚构的）；
-  同处「`--supervised` 全仓没有一处传」应为「没有产线调用点」（测试里传了三处）；
-  `types.ts` 引的 `task-doc.ts:352` 因本轮在其上方插了 20 行而失准；
-  `summon-catalog.test.ts` 说「有七处在引这两个名字」，实际 18 个文件。
+> 修掉的九条与去向：探针词重叠 → 换成「认领即挖掉」；只数行数不看原因 → 断原始错误
+> 本身；`listHeadlineOf` 忽略坏文档 → 按 `broken` 分岔；`ON_DEMAND_CONSEQUENCE` 暗示
+> 开关 → 改成陈述产品事实；`SUMMON_DECLARATION` 漏 `extends` → 补上并改扫整棵 `src/`；
+> `storeTable()` 不校验槽 → `instanceof WeakMap` + 降级留痕；命令行尺子说明过期 → 改成
+> 不复述细则；`automation-format.test.ts` 钉文案 → 判据挪到成分（时区那条改成对拍）；
+> 几处计数与行号失准 → 两处改准、两处随别组重写自然消失。
 
-- **`createSwitchReporter` 现在没有任何现实产线路径。** 它守的是「`enabled` 真抛出来」
-  那一档，而桌面宿主递进去的闭包里读盘全包在 try 里、集合运算是纯的，唯一抛得出来的
-  是那句 `stderr.write` 自己（而它真抛时，reporter 会往同一条死流上再写一次）。
-  **闸留着是对的**——`startScheduleLoop` 是导出的，模块边界上的不变量不该由某一个组合根
-  此刻的实现决定——但今天它是一段没有用例能从产线侧点着的代码，如实记。
-  每拍那条路上真正生效的去重在 `topos-host/src/capability-state.ts` 的
-  `createCapabilityStateTrace`，由 `main.ts` 的 `automationEnabledProbe` 持有。
+- **`main.ts` 阶梯各步之间仍没有结构化的进度痕。** 装配中段失败现在会写一行「已回滚
+  本次装配」（那是上一轮补的），但"它起到哪一步了"仍要靠猜。
+- **`createSwitchReporter` 没有任何现实产线路径**（H 组复核确认）：桌面宿主递进去的
+  闭包里读盘全包在 try 里、集合运算是纯的，唯一抛得出来的是那句 `stderr.write` 自己
+  ——而它真抛时，reporter 会往同一条死流上再写一次。**闸留着是对的**（`startScheduleLoop`
+  是导出的，模块边界的不变量不该由某一个组合根此刻的实现决定），但今天它是一段没有
+  用例能从产线侧点着的代码。每拍那条路上真正生效的去重在 `capability-state.ts` 的
+  `createCapabilityStateTrace`。
 
 ### 交接单里三处描述与实测不符（一并更正）
 
@@ -454,57 +565,39 @@ properties`），所以是两条规则并列
 
 ### 此前记下的
 
-- **只读会话里，模型照样建得出一条 `workspace-write` 的无人值守任务。** 四件工具不过
-  `guardWriteMode`——它们写的是 `<home>/users/<uid>/automation/`，不在工作区里，
-  `ToolContext.policy` 管不着。上限仍由解析层守（`danger-full-access` 进不来）、
-  转录里看得见、界面上删得掉，但"本次运行只读"与"它建出来的那次可以写"之间确实
-  有一格落差。本轮没堵。
+> **这一节清理过一次。** 清理前它有 **2 条早已修掉却还挂着**（用户名那把尺子、
+> 锁句柄没接上）与 **2 组重复**（「只读会话」3 条、「错过了几次」2 条）。
+> 一份已知口子清单里躺着已解决条目是**有害的**——读它的人会照着去找一个不存在的洞，
+> 而这件事真的发生过。**修掉一条口子时，回来把它从这里删掉，那是修复的一部分。**
+> 被删掉那两条的去向：用户名尺子 → `0a926dc` 换成 `assertUserId`，本轮再补
+> `invalidUserId` 外壳；锁句柄 → `3e0e5f5` 接上（`main.ts` 的 `startScheduleLoop`
+> 那次调用现在带着 `lock`）。
+
+- **只读会话里，模型照样建得出一条 `workspace-write` 的无人值守任务。**
+  四件工具**不过 `guardWriteMode`**：它们写的是 `<home>/users/<uid>/automation/`，
+  不在工作区里，`ToolContext.policy` 那道闸管不着。上限仍由解析层守
+  （`danger-full-access` 进不来）、这次会话的用户看得见转录、在「定时任务」里删得掉，
+  但"本次运行只读"与"它建出来的那次运行可以写"之间确实有一格落差。
+  要堵的话落点是工具层加一道 `guardWriteMode`，代价是只读会话里连建一条只读任务都不行；
+  没堵，如实记。（§5 落地时发现，design 没预料到。）
 - **文件名不是合法标识的那份坏文档，列得出来但删不掉。** `scanTasks` 把「文件名过不了
-  `assertId`」也算进 `failures`（`store.ts` 的 `scanTasks`，`assertId` 在 try 里），于是
-  一份手写的 `我的任务.json` 会经 `failureLinesOf` 进「到底有哪些」那份清单；而
-  `deleteTask` 删之前先 `assertId`，模型照着去删会收到「任务标识不可用——只允许字母、
-  数字与 `. _ -`」。**列出来了，工具却受理不了**，用户只能自己去文件系统删。
-  既有行为，不是工具面这一轮引入的；要堵得让 `deleteTask` 认「原样的文件名」而不是
-  「合法标识」，那会松掉它自己那道闸，需要单独裁决。
-- **`automation_list` 报不出"应用未运行期间错过了几次"**：那要 `AutomationDowntime`，
-  它由宿主在起心跳之前捕获、挂在 `ToposHost` 上，工具那一侧够不着。
+  `assertId`」也算进 `failures`（`assertId` 在 try 里），于是一份手写的 `我的任务.json`
+  会经 `failureLinesOf` 进「到底有哪些」那份清单；而 `deleteTask` 删之前先 `assertId`，
+  模型照着去删会收到「任务标识不可用」。**列出来了，工具却受理不了**，用户只能自己去
+  文件系统删。要堵得让 `deleteTask` 认「原样的文件名」而不是「合法标识」，那会松掉它
+  自己那道闸，需要单独裁决。
+- **`automation_list` 报不出"应用未运行期间错过了几次"**：那要 `AutomationDowntime`
+  读数，而它由宿主在起心跳**之前**捕获、挂在 `ToposHost` 上
+  （`provideAutomationDowntime`），工具那一侧够不着。界面上那一格照旧由
+  `automation.*` RPC 给。
 - **`app/src/automation-view.ts` 是第三份镜像**（还指着已经搬走的路径）。它是投影不是
   全量副本，合不合并是另一个判断，见 design §12.11。
 - **`AutomationField/Schedule/SaveReceipt/Section.tsx` 在 `affected-test-scope.mjs`
   上仍未登记**，改它们仍会撞门禁。
 - **跨进程互斥**：单实例锁已经解决"两个 daemon"；剩下的是"两个数据根指向同一棵
   `users/` 子树"，罕见，如实记。
-- **命令行不会替用户起 daemon**，只会如实说。
+- **命令行不会替用户起 daemon**，只会如实说本进程不执行、并给出真判定。
 - **停用期间没有运行记录**（design §7.4），空白由能力页那句话承担。
-- **`SUMMON_NEEDS_CAPABILITY` 第三段指向桌面「插件」页**，命令行用户看不到。既有
-  欠账，本轮之后会被更多人撞上。
-- **`scope/runtime-access.ts:105` 那句用户可见拒绝语里仍有"自动化任务"**，按
-  design §8.2 那条线不动。
-- **只读会话里模型照样建得出一条 `workspace-write` 的无人值守任务**（§5 落地时发现，
-  design 没预料到）。四件工具**不过 `guardWriteMode`**：它们写的是
-  `<home>/users/<uid>/automation/`，不在工作区里，`ToolContext.policy` 那道闸管不着它。
-  上限仍由解析层守（`danger-full-access` 拒），且这次会话的用户看得见转录、
-  在「定时任务」里删得掉——但"本次运行只读"与"它建出来的那次运行可以写"之间确实有一
-  格落差。要堵的话落点是工具层加一道 `guardWriteMode`，代价是只读会话里连建一条只读
-  任务都不行；本轮没堵，如实记。
-- **`createAutomationStore` 拿任务标识那把尺子量 `userId`，而用户名是收中文的**
-  （§8.1 落地时发现，design 没预料到，**且它不是本轮引入的**）。那个式子
-  （`isSafeAutomationId`，`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`）的注释说自己是"文件名与
-  事件流 id 的交集"，而 `userId` 只当**路径段**用（`automationTaskKey` 与运行记录的
-  目录），从来不当流 id——拿流 id 那把尺子去量它本来就过严。撞上时那一声抛发生在
-  **装配期**：命令行这边它把 `topos run` 整个打死（`init.test.ts` 那条端到端用例就是
-  这么红的），而错误说的是"定时任务「小明」保存失败"，指向一个用户根本没建过的任务；
-  **桌面宿主那一路更重**——`main.ts` 起后台服务时就造这份 store，抛出去等于这类用户
-  一个后台服务都起不来。本轮在命令行这一侧**只止血**：存不下就整块不装（工具与提示词
-  一起缺席，`automationWiringOf`），`topos automation` 给一条指向 `topos init` 的三段式。
-  真正的修法在插件那一侧（`store.ts` 给 `userId` 换一把只管路径段安全的尺子），
-  本轮不在授权范围内，未做。
-- **`startScheduleLoop` 的锁句柄在 `@topos/host` 那一侧还没接上**：`main.ts:609` 那次
-  调用要补一个 `lock,`（`lock` 已经在 `wireDaemon` 的解构里，就在同一个函数体内），
-  host 的 `test/automation/loop.test.ts` 与 `preapproval-wire.test.ts` 两处
-  `startScheduleLoop({…})` 也各要一个持锁句柄。**在补上之前 `@topos/host` 的
-  typecheck / build 是红的**（唯一一条：`Property 'lock' is missing`），
-  `@topos/cli` 与 `@topos/plugin-automation` 两个包本身全绿。
-- **`automation_list` 不报"应用未运行期间错过了几次"**：那要 `AutomationDowntime`
-  读数，而它是宿主在起心跳之前捕获、挂在 `ToposHost` 上的（`provideAutomationDowntime`），
-  工具那一侧够不着。界面上那一格照旧由 `automation.*` RPC 给。
+- **`SUMMON_NEEDS_CAPABILITY` 第三段指向桌面「插件」页**，命令行用户看不到。既有欠账。
+- **`scope/runtime-access.ts` 那句用户可见拒绝语里仍有"自动化任务"**，按 design §8.2
+  与 §11 那条线**刻意不动**（它是用户可见的字）。core 因此仍有一处领域词，如实记。

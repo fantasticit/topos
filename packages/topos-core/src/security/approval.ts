@@ -59,7 +59,7 @@ export const DEFAULT_APPROVAL_TIMEOUT_MS = 300_000;
  *
  * **它不是"缺省不放行"，是"配了也不放行"**：`parseUnattendedPreapproval` 见到它整份拒，
  * `applyPreapproval` 再拒一次。两层的分工很具体——第一层挡的是手改的 JSON，
- * 第二层挡的是绕开解析层直接造出来的对象。
+ * 第二层挡的是**显式 `as` 伪造出来的对象**（品牌拦得住裸字面量，拦不住一句断言）。
  */
 export const NEVER_PREAPPROVABLE_VIOLATION_KINDS: readonly BoundaryViolationKind[] = Object.freeze([
   'delete.bulk',
@@ -174,25 +174,20 @@ function parseViolationKind(value: unknown): BoundaryViolationKind {
  * 不做"认不出就当没配"的兜底：那会让一次手滑（`workspace_write` 少了个连字符）
  * 悄悄降级成部署默认，而用户在界面上看到的仍然是自己选的那一档。
  *
- * ## 「只能由本函数造出来」是**纪律，不是类型保证**
+ * ## 「只能由本函数造出来」是**编译期保证**，不再只是纪律
  *
- * `security/types.ts` 在 {@link UnattendedPreapproval} 上写着「只能由
- * `parseUnattendedPreapproval` 造出来」。**那句话描述的是本仓此刻的调用点，不是编译器
- * 拦得住的事**：那个类型是一个普通 interface，没有品牌字段，因此任何一个形状对得上的
- * 对象字面量都能原样赋值进去，一句 `as` 都不用写。实测的现场就在仓里——
- * `topos-host/test/automation/preapproval-wire.test.ts:281` 直接写了
- * `{ approvedMode: 'workspace-write', allowedViolations: [] }` 喂进去，编译与运行都过。
+ * {@link UnattendedPreapproval} 带一个不转出的 `unique symbol` 品牌字段，因此形状对得上
+ * 的对象字面量**赋不进去**（`TS2741: Property '[UNATTENDED_PREAPPROVAL_BRAND]' is
+ * missing`）。这件事此前只是一句注释：那时 `topos-host` 的接线用例里就有一处裸字面量，
+ * 编译与运行双双照过，而本函数的三道闸（拒 `danger-full-access`、拒未知类别、拒
+ * `delete.bulk`）**只在走这条路时成立**——绕过去了，沿途一个断言都不会响。
  *
- * 把它读成类型保证是有代价的：本函数的三道闸（拒 `danger-full-access`、拒未知类别、
- * 拒 `delete.bulk`）**只在走这条路时成立**，而"绕过去了"这件事沿途一个断言都不会响。
- *
- * 今天生产侧的构造点只有一个，且它走这条路（`@topos/host` 的
- * `automation/dispatch.ts` 的 `preapprovalOf`）。要把纪律换成保证，得给这个类型加一个
- * `unique symbol` 品牌、并让本函数成为唯一的生产者——**代价落在类型定义与既有用例上，
- * 不在本函数里**，因此没在这一轮做，如实记在对应变更单的「已知口子」里。
- *
- * （这里刻意不写那份变更单的路径：本层有一条跳闸用例扫「五项能力的命名指纹」，
- * 而那个目录名正好命中它。少一行路径，比为一句注释放宽那道闸划算。）
+ * 下面那句 `as` 是**全仓唯一一处合法的品牌加冕**，它只发生在三道闸都走完之后。
+ * 品牌买到的不是"绝对造不出"（`as` 永远绕得过去），而是**绕过去必须显式写出来**：
+ * 从此 `grep 'as UnattendedPreapproval'` 就能列全所有旁路，而在此之前旁路与合法构造
+ * 在源码里长得一模一样。今天那份清单上只有用例里刻意伪造的几处，产线一处都没有
+ * （唯一的产线构造点是 `@topos/host` 的 `automation/dispatch.ts` 的 `preapprovalOf`，
+ * 它走本函数）。
  */
 export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -205,7 +200,7 @@ export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval 
   return Object.freeze({
     approvedMode: parseMode(record),
     allowedViolations: parseViolations(record),
-  });
+  }) as UnattendedPreapproval;
 }
 
 /**
