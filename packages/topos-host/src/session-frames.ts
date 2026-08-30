@@ -114,5 +114,15 @@ export function attachFrames(options: AttachFramesOptions): readonly unknown[] {
    * 空表比一段错位的历史好）。
    */
   const result = options.journal.resume(options.fromSeq);
-  return result.ok ? result.frames : [];
+  if (!result.ok) {
+    return [];
+  }
+  const otherRuns = options.remembered.filter(
+    (frame) =>
+      typeof frame !== 'object' ||
+      frame === null ||
+      !('runId' in frame) ||
+      frame.runId !== options.journal?.runId,
+  );
+  return [...otherRuns, ...result.frames];
 }

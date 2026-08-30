@@ -153,6 +153,25 @@ describe('撤掉一项', () => {
 });
 
 describe('改文本', () => {
+  it('一项正在编辑时拒绝锁住另一项，避免第一项按旧内容执行', async () => {
+    await withQueued(async (host, held) => {
+      const first = idAt(host, 's1', 0);
+      const second = idAt(host, 's1', 1);
+
+      expect(beginQueuedEdit(host, 's1', first)).toEqual({ ok: true });
+      expect(beginQueuedEdit(host, 's1', first)).toEqual({ ok: true });
+      expect(beginQueuedEdit(host, 's1', second)).toEqual({
+        ok: false,
+        reason: 'another-item-editing',
+      });
+
+      held.finish('s1');
+      await waitFor('未编辑的第二项先执行', () => held.started.includes('乙'));
+      expect(held.started).toEqual(['正在跑', '乙']);
+      held.finish('s1');
+    });
+  });
+
   it('编辑中的项轮到队首时自动后移，提交后仍在原队列中等待', async () => {
     await withQueued(async (host, held, sink) => {
       const editing = idAt(host, 's1', 0);

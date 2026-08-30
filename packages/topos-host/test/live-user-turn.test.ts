@@ -36,6 +36,8 @@ import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import { describe, expect, it } from 'vitest';
 
 import type { RunDriver } from '@/host.js';
+import { attachFrames, userTurnFrame } from '@/session-frames.js';
+import { createServerJournal } from '@topos/core/protocol';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
@@ -89,6 +91,16 @@ function userTurnsOf(seen: readonly unknown[]): readonly string[] {
 }
 
 describe('重新连上一条本进程里跑过的会话', () => {
+  it('回答生成中才连上的客户端同时补到用户问题与当前回答', () => {
+    const journal = createServerJournal({ runId: 'running', now: () => 2 });
+    const answer = journal.event({ type: 'message.delta', channel: 'answer', text: ANSWER });
+    const question = userTurnFrame(PROMPT, 1);
+
+    expect(
+      attachFrames({ journal, remembered: [question, answer], fromSeq: 0, resent: false }),
+    ).toEqual([question, answer]);
+  });
+
   it('帧流里有发起这次运行的那句话——少了它，转录第一条就是助手的回复', async () => {
     await withHost(
       async (host) => {

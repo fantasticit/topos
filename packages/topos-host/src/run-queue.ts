@@ -329,7 +329,10 @@ export const PROMOTE_STOP_REASON = '您在排队列表中选择的优先执行�
  */
 export type QueueChange =
   | { readonly ok: true; readonly aborted?: boolean }
-  | { readonly ok: false; readonly reason: 'not-found' | 'already-dispatched' | 'preapproved' };
+  | {
+      readonly ok: false;
+      readonly reason: 'not-found' | 'already-dispatched' | 'preapproved' | 'another-item-editing';
+    };
 
 /** 这一项此刻在哪儿。 */
 function locate(host: RunQueueHost, sessionId: string, id: string): QueueChange {
@@ -405,8 +408,9 @@ export function beginQueuedEdit(host: RunQueueHost, sessionId: string, id: strin
   if (item?.preapproval !== undefined) {
     return { ok: false, reason: 'preapproved' };
   }
-  host.sessions.beginQueuedEdit(sessionId, id);
-  return { ok: true };
+  return host.sessions.beginQueuedEdit(sessionId, id)
+    ? { ok: true }
+    : { ok: false, reason: 'another-item-editing' };
 }
 
 /** 放弃编辑，解除认领保护并继续队列泵。 */

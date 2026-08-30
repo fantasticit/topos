@@ -28,6 +28,19 @@ export type SessionQueuePort = ComposerQueueProps & {
   readonly onCommitEdit: (text: string) => boolean;
 };
 
+interface QueueEdit {
+  readonly sessionId: string;
+  readonly item: QueuedItem;
+}
+
+function sameScope(
+  current: { readonly bridge: HostBridge | undefined; readonly sessionId: string | null },
+  bridge: HostBridge,
+  sessionId: string,
+): boolean {
+  return current.bridge === bridge && current.sessionId === sessionId;
+}
+
 /**
  * 宿主拒绝时那一句。**三段齐**（发生了什么 / 为什么 / 下一步），
  * 见 `rules/user-facing-copy.md`。
@@ -41,6 +54,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   preapproved:
     '这一项来自定时任务，带着预先批准的执行权限，内容不能在这里改写。需要调整请到「自动化」页修改那条任务。',
   'not-found': '这一项已经不在队列里了，可能刚被执行或撤下。列表会在后台服务下一次推送时自动更新。',
+  'another-item-editing': '已有另一项正在输入框中编辑。请先保存或取消当前修改，再编辑这一项。',
 };
 
 /** 「立即执行」时当前那一轮还没起来——不是失败，但也不能假装掐掉了什么。 */
@@ -56,9 +70,12 @@ export function useSessionQueue(
   /** 宿主锁住原队列项后，把内容交给唯一的主编辑器。 */
   onRecall: (text: string) => void,
 ): SessionQueuePort | undefined {
-  const [editing, setEditing] = useState<QueuedItem | null>(null);
+  const [editing, setEditing] = useState<QueueEdit | null>(null);
   const editingRef = useRef(editing);
   editingRef.current = editing;
+  const scopeRef = useRef({ bridge, sessionId });
+  scopeRef.current = { bridge, sessionId };
+  const startTokenRef = useRef(0);
   const noticeRef = useRef(onNotice);
   noticeRef.current = onNotice;
   const recallRef = useRef(onRecall);
@@ -66,9 +83,11 @@ export function useSessionQueue(
   useEffect(
     () => () => {
       const item = editingRef.current;
-      if (bridge !== undefined && sessionId !== null && item !== null) {
-        void cancelQueuedEdit(bridge, sessionId, item.id).catch(() => undefined);
+      startTokenRef.current += 1;
+      if (bridge !== undefined && item?.sessionId === sessionId) {
+        void cancelQueuedEdit(bridge, sessionId, item.item.id).catch(() => undefined);
       }
+      setEditing(null);
     },
     [bridge, sessionId],
   );
@@ -107,21 +126,32 @@ export function useSessionQueue(
         settle(removeQueued(bridge, sessionId, id));
       },
       onRecall: (item) => {
+        const token = ++startTokenRef.current;
         void beginQueuedEdit(bridge, sessionId, item.id)
           .then((receipt) => {
-            if (accept(receipt)) {
-              setEditing(item);
-              recallRef.current(item.text);
+            if (!accept(receipt)) {
+              return;
             }
+            if (
+              token !== startTokenRef.current ||
+              !sameScope(scopeRef.current, bridge, sessionId)
+            ) {
+              if (!sameScope(scopeRef.current, bridge, sessionId)) {
+                void cancelQueuedEdit(bridge, sessionId, item.id).catch(() => undefined);
+              }
+              return;
+            }
+            setEditing({ sessionId, item });
+            recallRef.current(item.text);
           })
           .catch(failed);
       },
       onCommitEdit: (text) => {
-        const item = editingRef.current;
-        if (item === null) {
+        const active = editingRef.current;
+        if (active === null || active.sessionId !== sessionId) {
           return false;
         }
-        void updateQueued(bridge, sessionId, item.id, text)
+        void updateQueued(bridge, sessionId, active.item.id, text)
           .then((receipt) => {
             if (accept(receipt)) {
               setEditing(null);

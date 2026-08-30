@@ -199,8 +199,13 @@ export class SessionTable {
     return this.sessions.get(sessionId)?.dispatchingId;
   }
 
-  beginQueuedEdit(sessionId: string, id: string): void {
-    this.require(sessionId).editingId = id;
+  beginQueuedEdit(sessionId: string, id: string): boolean {
+    const record = this.require(sessionId);
+    if (record.editingId !== undefined && record.editingId !== id) {
+      return false;
+    }
+    record.editingId = id;
+    return true;
   }
 
   endQueuedEdit(sessionId: string, id: string): void {
