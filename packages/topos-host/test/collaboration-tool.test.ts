@@ -83,7 +83,10 @@ describe('Agent 消息工具', () => {
     collaboration.sendAgentCollaborationMessage.mockResolvedValue({ id: 'message-1' });
 
     await expect(
-      current?.execute({ action: 'send', to: 'child-2', message: '补充来源' }, {} as never),
+      current?.execute(
+        { action: 'send', to: 'child-2', message: '补充来源', replyTo: 'user-message-1' },
+        {} as never,
+      ),
     ).resolves.toMatchObject({ ok: true });
     expect(collaboration.sendAgentCollaborationMessage).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -91,6 +94,7 @@ describe('Agent 消息工具', () => {
         senderSessionId: 'child-1',
         targetSessionId: 'child-2',
         body: '补充来源',
+        replyTo: 'user-message-1',
         runId: 'run-1',
       }),
     );

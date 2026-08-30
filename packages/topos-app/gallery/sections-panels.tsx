@@ -128,6 +128,7 @@ export function panelSections(): readonly Section[] {
                     },
                   ],
                   refresh: async () => undefined,
+                  setVisible: () => undefined,
                   send: async () => undefined,
                 }}
               />

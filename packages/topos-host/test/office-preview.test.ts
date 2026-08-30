@@ -91,6 +91,30 @@ describe('LibreOffice 预览提供方', () => {
     expect(conversions).toBe(0);
   });
 
+  it('实际读取字节超过上限时拒绝，不信任偏小的元数据', async () => {
+    let conversions = 0;
+    const provider = createLibreOfficePreviewProvider({
+      maxInputBytes: 8,
+      convert: async () => {
+        conversions += 1;
+        return new Uint8Array();
+      },
+    });
+
+    await expect(
+      provider.generate({
+        locator: 'dishonest-office',
+        digest: 'd'.repeat(64),
+        mediaType: 'application/msword',
+        bytes: 1,
+        name: 'large.doc',
+        read: async () => new Uint8Array(9),
+        write: async () => 'unused',
+      }),
+    ).rejects.toThrow('超过');
+    expect(conversions).toBe(0);
+  });
+
   it('同一内容摘要重复预览只转换一次', async () => {
     let conversions = 0;
     const provider = createLibreOfficePreviewProvider({

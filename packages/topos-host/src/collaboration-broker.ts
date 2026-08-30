@@ -99,43 +99,55 @@ export function collaborationAgentExtension(broker: CollaborationBroker): AgentE
     return {
       prepare: async () => {
         close = broker.open(sessionId, receiver);
-        const records = await run.session.log.records();
-        const consumed = new Set(
-          records.flatMap((record) => {
+        try {
+          const records = await run.session.log.records();
+          const consumed = new Set(
+            records.flatMap((record) => {
+              const event = record.value;
+              return event.type === 'user.message' && event.collaborationMessageId !== undefined
+                ? [event.collaborationMessageId]
+                : [];
+            }),
+          );
+          const cancelled = new Set(
+            records.flatMap((record) => {
+              const event = record.value;
+              return event.type === 'extension' &&
+                event.extType === COLLABORATION_INBOX_CANCELLED_EVENT &&
+                typeof event.payload.messageId === 'string'
+                ? [event.payload.messageId]
+                : [];
+            }),
+          );
+          const lastSettledSeq = records.reduce(
+            (latest, record) =>
+              record.value.type === 'run.settled' ? Math.max(latest, record.seq) : latest,
+            0,
+          );
+          for (const record of records) {
             const event = record.value;
-            return event.type === 'user.message' && event.collaborationMessageId !== undefined
-              ? [event.collaborationMessageId]
-              : [];
-          }),
-        );
-        const cancelled = new Set(
-          records.flatMap((record) => {
-            const event = record.value;
-            return event.type === 'extension' &&
-              event.extType === COLLABORATION_INBOX_CANCELLED_EVENT &&
-              typeof event.payload.messageId === 'string'
-              ? [event.payload.messageId]
-              : [];
-          }),
-        );
-        for (const record of records) {
-          const event = record.value;
-          if (event.type !== 'extension' || event.extType !== COLLABORATION_INBOX_EVENT) {
-            continue;
+            if (event.type !== 'extension' || event.extType !== COLLABORATION_INBOX_EVENT) {
+              continue;
+            }
+            const id = typeof event.payload.id === 'string' ? event.payload.id : undefined;
+            const text = typeof event.payload.body === 'string' ? event.payload.body : undefined;
+            const at =
+              typeof event.payload.createdAt === 'number' ? event.payload.createdAt : undefined;
+            const settledAfterInbox = lastSettledSeq > record.seq;
+            if (
+              id !== undefined &&
+              text !== undefined &&
+              at !== undefined &&
+              !consumed.has(id) &&
+              !cancelled.has(id) &&
+              !settledAfterInbox
+            ) {
+              broker.deliver(sessionId, { id, text, at });
+            }
           }
-          const id = typeof event.payload.id === 'string' ? event.payload.id : undefined;
-          const text = typeof event.payload.body === 'string' ? event.payload.body : undefined;
-          const at =
-            typeof event.payload.createdAt === 'number' ? event.payload.createdAt : undefined;
-          if (
-            id !== undefined &&
-            text !== undefined &&
-            at !== undefined &&
-            !consumed.has(id) &&
-            !cancelled.has(id)
-          ) {
-            broker.deliver(sessionId, { id, text, at });
-          }
+        } catch (error) {
+          close();
+          throw error;
         }
       },
       claim: (base) => async () => {

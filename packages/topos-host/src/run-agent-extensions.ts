@@ -10,7 +10,7 @@ export function runAgentExtensionsFor(host: ToposHost): readonly AgentExtension[
   return [
     workAgentExtension(),
     subagentAgentExtension(),
-    collaborationAgentExtension(collaborationBrokerFor(host)),
     teamAgentExtension(),
+    collaborationAgentExtension(collaborationBrokerFor(host)),
   ];
 }

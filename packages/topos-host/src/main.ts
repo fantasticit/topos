@@ -36,6 +36,7 @@ import {
   type StderrLike,
 } from './health/index.js';
 import { ToposHost } from './host.js';
+import type { HostOptions } from './host-options.js';
 import { confirmKernelPlugin } from './kernel-trust.js';
 import { daemonReadyLine, startListening, type ListeningHost } from './listen.js';
 import { exitWhenParentPipeCloses, outliveParent } from './parent-watchdog.js';
@@ -217,10 +218,16 @@ export function watchShutdownLine(input: NodeJS.ReadableStream, onShutdown: () =
  *
  * 抽成转出的函数是为了让"这条线真的接上了"测得出来——`startFromArgv` 会真的去开端口。
  */
-export function createDesktopHost(target: StartupTarget): ToposHost {
+export type DesktopHostOptions = Pick<HostOptions, 'officePreview'>;
+
+export function createDesktopHost(
+  target: StartupTarget,
+  options: DesktopHostOptions = {},
+): ToposHost {
   const host: ToposHost = new ToposHost({
     home: target.home,
     userId: target.userId,
+    ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
     // 闭包里取 `host`：它在这个箭头被调用时早已赋值（装配是惰性的，见 `kernel-plugins.ts`）。
     pluginTrust: (request) => confirmKernelPlugin(host, request),
   });
@@ -278,6 +285,8 @@ export interface DaemonOptions {
    * 两条各注一个，用例就得同时盯两处，而其中一处漏了不会有任何一处报错。
    */
   readonly stderr?: StderrLike | undefined;
+  /** 显式受限的 Office 预览转换器；不给即不启用 Office 派生预览。 */
+  readonly officePreview?: HostOptions['officePreview'];
 }
 
 export interface DaemonHandle {
@@ -373,7 +382,9 @@ export async function startDaemon(options: DaemonOptions = {}): Promise<DaemonHa
    */
   const restoreRoot = outliveParent(argv);
   unwind.push(restoreRoot);
-  const host = createDesktopHost(target);
+  const host = createDesktopHost(target, {
+    ...(options.officePreview === undefined ? {} : { officePreview: options.officePreview }),
+  });
   unwind.push(() => {
     host.dispose();
   });

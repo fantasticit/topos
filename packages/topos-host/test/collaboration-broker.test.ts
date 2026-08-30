@@ -5,7 +5,6 @@ import {
   collaborationHistoryOf,
   collaborationMessageStatusOf,
   collaborationParticipantStatusOf,
-  collaborationRepliesOf,
   deliverCollaborationMessage,
   enrichSubagentParticipants,
   enrichTeamMemberParticipants,
@@ -191,6 +190,56 @@ describe('协作消息 broker', () => {
     ]);
     await installed?.settle?.();
   });
+
+  it('准备期间读取会话失败时关闭已打开的接收者', async () => {
+    const broker = createCollaborationBroker();
+    const extension = collaborationAgentExtension(broker);
+    const installed = extension({
+      run: {
+        session: {
+          sessionId: 'child-1',
+          log: { records: async () => Promise.reject(new Error('日志读取失败')) },
+        },
+      },
+      config: {},
+      suite: {},
+    } as never);
+
+    await expect(installed?.prepare?.()).rejects.toThrow('日志读取失败');
+    expect(broker.available('child-1')).toBe(false);
+  });
+
+  it('上一轮正常收场前未认领的消息不会注入下一轮', async () => {
+    const broker = createCollaborationBroker();
+    const extension = collaborationAgentExtension(broker);
+    const installed = extension({
+      run: {
+        session: {
+          sessionId: 'child-1',
+          log: {
+            records: async () => [
+              {
+                seq: 1,
+                value: {
+                  type: 'extension',
+                  extType: 'topos.collaboration.inbox',
+                  payload: { id: 'stale', body: '上一轮消息', createdAt: 1 },
+                },
+              },
+              { seq: 2, value: { type: 'run.settled', runId: 'previous' } },
+              { seq: 3, value: { type: 'run.model', runId: 'current', model: 'm' } },
+            ],
+          },
+        },
+      },
+      config: {},
+      suite: {},
+    } as never);
+
+    await installed?.prepare?.();
+    await expect(installed?.claim?.(async () => [])()).resolves.toEqual([]);
+    await installed?.settle?.();
+  });
 });
 
 describe('协作消息投递', () => {
@@ -231,6 +280,38 @@ describe('协作消息投递', () => {
 
     expect(order).toEqual(['ledger', 'recipient', 'ledger']);
     expect(message.status).toBe('queued');
+  });
+
+  it('接收者内部异常保持结果不确定，不写成确定投递失败', async () => {
+    const eventTypes: string[] = [];
+    await expect(
+      deliverCollaborationMessage({
+        id: 'uncertain',
+        sessionId: 'parent-1',
+        from: { kind: 'user', id: 'user' },
+        to: [{ kind: 'subagent', id: 'sub-1', sessionId: 'child-1' }],
+        body: '补充来源',
+        createdAt: 100,
+        ledger: {
+          append: async (next) => {
+            eventTypes.push(
+              ...next.flatMap((event) => (event.type === 'extension' ? [event.extType] : [])),
+            );
+            return { from: 1, to: 1 };
+          },
+        },
+        recipients: new Map([
+          [
+            'child-1',
+            async () => {
+              throw new Error('I/O 结果不确定');
+            },
+          ],
+        ]),
+      }),
+    ).rejects.toThrow('I/O 结果不确定');
+
+    expect(eventTypes).toEqual(['topos.collaboration.message']);
   });
 
   it('同一消息标识改了接收者或正文时拒绝且不投递', async () => {
@@ -281,6 +362,59 @@ describe('协作消息投递', () => {
       }),
     ).rejects.toThrow('不同');
     expect(deliveries).toBe(0);
+  });
+
+  it('相同消息标识并发进入时只允许一种语义写入账本和接收方', async () => {
+    const records: Array<{ seq: number; value: Record<string, unknown> }> = [];
+    let releaseFirstRead = (): void => undefined;
+    const firstReadBlocked = new Promise<void>((resolve) => {
+      releaseFirstRead = resolve;
+    });
+    let notifyFirstRead = (): void => undefined;
+    const firstReadStarted = new Promise<void>((resolve) => {
+      notifyFirstRead = resolve;
+    });
+    let reads = 0;
+    const ledger = {
+      records: async () => {
+        const snapshot = [...records];
+        reads += 1;
+        if (reads === 1) {
+          notifyFirstRead();
+          await firstReadBlocked;
+        }
+        return snapshot as never;
+      },
+      append: async (events: readonly Record<string, unknown>[]) => {
+        for (const value of events) {
+          records.push({ seq: records.length + 1, value });
+        }
+        return { from: records.length, to: records.length };
+      },
+    };
+    const delivered: string[] = [];
+    const input = (body: string) => ({
+      id: 'concurrent',
+      sessionId: 'parent-1',
+      from: { kind: 'user' as const, id: 'user' },
+      to: [{ kind: 'subagent' as const, id: 'a', sessionId: 'a' }],
+      body,
+      intent: 'adjust' as const,
+      createdAt: 1,
+      ledger: ledger as never,
+      recipients: new Map([['a', () => (delivered.push(body), true)]]),
+    });
+
+    const first = deliverCollaborationMessage(input('第一种语义'));
+    await firstReadStarted;
+    const second = deliverCollaborationMessage(input('冲突语义'));
+    releaseFirstRead();
+    const settled = await Promise.allSettled([first, second]);
+
+    expect(settled.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(settled.filter((result) => result.status === 'rejected')).toHaveLength(1);
+    expect(delivered).toHaveLength(1);
+    expect(collaborationHistoryOf(records as never)).toMatchObject([{ body: delivered[0] }]);
   });
 });
 
@@ -420,39 +554,28 @@ describe('协作消息历史', () => {
     expect(messages[0]).toMatchObject({ body: '继续核对', status: 'delivered' });
   });
 
-  it('把接收者在消息之后的下一条模型回复带回协作线程', () => {
-    const outgoing = {
-      id: 'message-1',
-      sessionId: 'parent-1',
-      from: { kind: 'user', id: 'user' },
-      to: [{ kind: 'subagent', id: 'sub-1', sessionId: 'parent-1--sub-sub-1' }],
-      body: '现在有什么进展？',
-      createdAt: 100,
-      status: 'delivered',
-    } as const;
-
-    expect(
-      collaborationRepliesOf(outgoing, [
-        { seq: 8, value: { type: 'assistant.message', text: '之前的过程' } },
-        {
-          seq: 9,
-          value: {
-            type: 'user.message',
-            text: outgoing.body,
-            collaborationMessageId: outgoing.id,
-            at: 100,
+  it('从持久事件恢复显式回复关联', () => {
+    const messages = collaborationHistoryOf([
+      {
+        seq: 1,
+        value: {
+          type: 'extension',
+          extType: 'topos.collaboration.message',
+          payload: {
+            id: 'reply-1',
+            sessionId: 'parent-1',
+            from: { kind: 'subagent', id: 'sub-1', sessionId: 'child-1' },
+            to: [{ kind: 'root', id: 'root', sessionId: 'parent-1' }],
+            body: '已完成资料收集，正在整理。',
+            replyTo: 'message-1',
+            createdAt: 100,
+            status: 'queued',
           },
         },
-        { seq: 10, value: { type: 'tool.result', callId: 'c1', name: 'x', output: 'ok' } },
-        { seq: 11, value: { type: 'assistant.message', text: '已完成资料收集，正在整理。' } },
-      ] as never),
-    ).toMatchObject([
-      {
-        id: 'reply:message-1:11',
-        body: '已完成资料收集，正在整理。',
-        from: { kind: 'subagent', id: 'sub-1' },
       },
-    ]);
+    ] as never);
+
+    expect(messages).toMatchObject([{ id: 'reply-1', replyTo: 'message-1' }]);
   });
 
   it('明确区分待读、已读、已回复和无回复结束', () => {
@@ -462,6 +585,7 @@ describe('协作消息历史', () => {
       from: { kind: 'user', id: 'user' },
       to: [{ kind: 'subagent', id: 'sub-1', sessionId: 'parent-1--sub-sub-1' }],
       body: '现在有什么进展？',
+      intent: 'progress',
       createdAt: 100,
       status: 'queued',
     } as const;
@@ -484,12 +608,91 @@ describe('协作消息历史', () => {
         ...consumed,
         { seq: 10, value: { type: 'assistant.message', text: '正在整理' } },
       ] as never),
-    ).toBe('replied');
+    ).toBe('consumed');
     expect(
       collaborationMessageStatusOf(outgoing, [
         ...consumed,
         { seq: 10, value: { type: 'run.settled', runId: 'run-1' } },
       ] as never),
     ).toBe('completed-without-reply');
+  });
+
+  it('未认领消息在目标运行结束后标记失败，不永久停在排队中', () => {
+    const outgoing = {
+      id: 'message-unread',
+      sessionId: 'parent-1',
+      from: { kind: 'user', id: 'user' },
+      to: [{ kind: 'subagent', id: 'sub-1', sessionId: 'child-1' }],
+      body: '补充信息',
+      intent: 'context',
+      createdAt: 100,
+      status: 'queued',
+    } as const;
+
+    expect(
+      collaborationMessageStatusOf(outgoing, [
+        {
+          seq: 1,
+          value: {
+            type: 'extension',
+            extType: 'topos.collaboration.inbox',
+            payload: { id: outgoing.id, body: outgoing.body, createdAt: 100 },
+          },
+        },
+        { seq: 2, value: { type: 'run.settled', runId: 'run-1' } },
+      ] as never),
+    ).toBe('failed');
+  });
+
+  it('普通模型输出不会按位置猜测为某条干预的回复', () => {
+    const target = { kind: 'subagent' as const, id: 'sub-1', sessionId: 'child-1' };
+    const first = {
+      id: 'message-a',
+      sessionId: 'parent-1',
+      from: { kind: 'user' as const, id: 'user' },
+      to: [target],
+      body: '先问进度',
+      intent: 'progress' as const,
+      createdAt: 100,
+      status: 'queued' as const,
+    };
+    const second = { ...first, id: 'message-b', body: '再问原因', intent: 'explain' as const };
+    const records = [
+      {
+        seq: 1,
+        value: { type: 'user.message', text: first.body, collaborationMessageId: first.id },
+      },
+      {
+        seq: 2,
+        value: { type: 'user.message', text: second.body, collaborationMessageId: second.id },
+      },
+      { seq: 3, value: { type: 'assistant.message', text: '统一回应' } },
+    ] as never;
+
+    expect(collaborationMessageStatusOf(first, records)).toBe('consumed');
+    expect(collaborationMessageStatusOf(second, records)).toBe('consumed');
+  });
+
+  it('普通调整后的任务输出不伪装成协作回复', () => {
+    const outgoing = {
+      id: 'message-adjust',
+      sessionId: 'parent-1',
+      from: { kind: 'user' as const, id: 'user' },
+      to: [{ kind: 'subagent' as const, id: 'sub-1', sessionId: 'child-1' }],
+      body: '改用最新数据',
+      intent: 'adjust' as const,
+      createdAt: 100,
+      status: 'queued' as const,
+    };
+    const records = [
+      {
+        seq: 1,
+        value: { type: 'user.message', text: outgoing.body, collaborationMessageId: outgoing.id },
+      },
+      { seq: 2, value: { type: 'assistant.message', text: '任务正常输出' } },
+      { seq: 3, value: { type: 'run.settled', runId: 'run-1' } },
+    ] as never;
+
+    expect(collaborationMessageStatusOf(outgoing, records)).toBe('completed-without-reply');
   });
 });

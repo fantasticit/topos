@@ -191,11 +191,15 @@ export async function retrieveArtifact(
     const generated = await preview.preview(lookup.entry.artifact);
     const resource = generated.preview?.resource;
     if (resource !== undefined) {
-      const bytes = await blobs.get(resource.locator);
-      return {
-        bytes: Buffer.from(bytes).toString('base64'),
-        mediaType: resource.mediaType,
-      };
+      try {
+        const bytes = await blobs.get(resource.locator);
+        return {
+          bytes: Buffer.from(bytes).toString('base64'),
+          mediaType: resource.mediaType,
+        };
+      } catch {
+        // 派生预览是可选缓存；它丢失或损坏时，原始产物仍然必须能取回。
+      }
     }
   }
   const bytes = await library.fetch(id);

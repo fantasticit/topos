@@ -58,6 +58,7 @@ export function CollaborationPanel(props: {
   const [draft, setDraft] = useState('');
   const [intent, setIntent] = useState<InterventionIntent>('adjust');
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   const mentionQuery = mentionQueryOf(draft);
   const mentionCandidates = useMemo(
     () =>
@@ -103,9 +104,10 @@ export function CollaborationPanel(props: {
     }
   }, [messages.length, selected?.participant.sessionId]);
   const send = async () => {
-    if (selected === undefined || draft.trim() === '') {
+    if (sendingRef.current || selected === undefined || draft.trim() === '') {
       return;
     }
+    sendingRef.current = true;
     setSending(true);
     try {
       try {
@@ -115,6 +117,7 @@ export function CollaborationPanel(props: {
         // useCollaboration 已把宿主返回的原因写进可见错误区，草稿留给用户重试。
       }
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };
@@ -243,7 +246,7 @@ export function CollaborationPanel(props: {
               ref={editorRef}
               text={draft}
               ariaLabel="输入干预指令"
-              editable={selected !== undefined && selected.status !== 'ended'}
+              editable={selected !== undefined && selected.status !== 'ended' && !sending}
               placeholder={interventionPlaceholder(intent)}
               sendShortcut="enter"
               onReady={() => {
@@ -401,11 +404,7 @@ function messageStatusText(
   if (message.from.kind !== 'user' || selected === undefined) {
     return '已送达';
   }
-  const replied = messages.some(
-    (candidate) =>
-      candidate.createdAt >= message.createdAt &&
-      candidate.from.sessionId === selected.participant.sessionId,
-  );
+  const replied = messages.some((candidate) => candidate.replyTo === message.id);
   if (replied) {
     return '已回复';
   }

@@ -58,6 +58,7 @@ function collaborationMessageOf(
   }
   const runId = stringOf(payload.runId);
   const intent = intentOf(payload.intent);
+  const replyTo = stringOf(payload.replyTo);
   return {
     id,
     sessionId,
@@ -66,6 +67,7 @@ function collaborationMessageOf(
     to: payload.to as CollaborationMessage['to'],
     body,
     ...(intent === undefined ? {} : { intent }),
+    ...(replyTo === undefined ? {} : { replyTo }),
     createdAt,
     status: deliveryStatusOf(payload.status) ?? 'queued',
   };
@@ -109,49 +111,6 @@ function receivedIndexOf(
   });
 }
 
-export function collaborationRepliesOf(
-  outgoing: CollaborationMessage,
-  records: readonly StoredRecord<SessionEvent>[],
-): readonly CollaborationMessage[] {
-  if (outgoing.from.kind !== 'user') {
-    return [];
-  }
-  const target = outgoing.to[0];
-  if (target === undefined) {
-    return [];
-  }
-  const receivedAt = receivedIndexOf(outgoing, records);
-  if (receivedAt < 0) {
-    return [];
-  }
-  const reply = records
-    .slice(receivedAt + 1)
-    .find(
-      (record) =>
-        record.value.type === 'assistant.message' &&
-        typeof record.value.text === 'string' &&
-        record.value.text.trim() !== '',
-    );
-  if (
-    reply === undefined ||
-    reply.value.type !== 'assistant.message' ||
-    reply.value.text === undefined
-  ) {
-    return [];
-  }
-  return [
-    {
-      id: `reply:${outgoing.id}:${String(reply.seq)}`,
-      sessionId: outgoing.sessionId,
-      from: target,
-      to: [{ kind: 'root', id: 'root', sessionId: outgoing.sessionId }],
-      body: reply.value.text,
-      createdAt: reply.value.at ?? outgoing.createdAt,
-      status: 'delivered',
-    },
-  ];
-}
-
 export function collaborationMessageStatusOf(
   outgoing: CollaborationMessage,
   records: readonly StoredRecord<SessionEvent>[],
@@ -161,20 +120,18 @@ export function collaborationMessageStatusOf(
   }
   const receivedAt = receivedIndexOf(outgoing, records);
   if (receivedAt < 0) {
-    return 'queued';
+    const inboxAt = records.findIndex(
+      (record) =>
+        record.value.type === 'extension' &&
+        record.value.extType === 'topos.collaboration.inbox' &&
+        record.value.payload.id === outgoing.id,
+    );
+    return inboxAt >= 0 &&
+      records.slice(inboxAt + 1).some((record) => record.value.type === 'run.settled')
+      ? 'failed'
+      : 'queued';
   }
   const after = records.slice(receivedAt + 1);
-  if (
-    outgoing.from.kind === 'user' &&
-    after.some(
-      (record) =>
-        record.value.type === 'assistant.message' &&
-        typeof record.value.text === 'string' &&
-        record.value.text.trim() !== '',
-    )
-  ) {
-    return 'replied';
-  }
   return after.some((record) => record.value.type === 'run.settled')
     ? 'completed-without-reply'
     : 'consumed';

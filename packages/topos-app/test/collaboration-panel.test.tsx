@@ -25,6 +25,7 @@ function collaborationPort(): CollaborationPort {
     loading: false,
     send: vi.fn(),
     refresh: vi.fn(),
+    setVisible: vi.fn(),
   };
 }
 
@@ -56,10 +57,23 @@ function endedSubagentPort(): CollaborationPort {
         createdAt: 100,
         status: 'delivered',
       },
+      {
+        id: 'unrelated-message',
+        from: {
+          kind: 'subagent',
+          id: 'e6758059-281f-4f77-9502-e2666ce6f148',
+          sessionId: 'session--sub-e6758059-281f-4f77-9502-e2666ce6f148',
+        },
+        to: [{ kind: 'root', id: 'root', sessionId: 'session' }],
+        body: '另一条无关协作消息',
+        createdAt: 101,
+        status: 'delivered',
+      },
     ],
     loading: false,
     send: vi.fn(),
     refresh: vi.fn(),
+    setVisible: vi.fn(),
   };
 }
 
@@ -78,6 +92,25 @@ describe('Agent 对话参与者', () => {
       'context',
       '只使用官方来源',
     );
+  });
+
+  it('发送尚未完成时忽略重复提交', async () => {
+    const user = userEvent.setup();
+    const port = collaborationPort();
+    let finish = (): void => undefined;
+    vi.mocked(port.send).mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<CollaborationPanel port={port} today={0} onClose={vi.fn()} />);
+    await user.type(screen.getByRole('textbox', { name: '输入干预指令' }), '缩小范围');
+
+    const send = screen.getByRole('button', { name: '发送干预' });
+    await user.dblClick(send);
+    expect(port.send).toHaveBeenCalledTimes(1);
+    finish();
   });
 
   it('打开面板后直接聚焦消息编辑器', async () => {

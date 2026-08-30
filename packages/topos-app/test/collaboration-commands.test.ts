@@ -86,4 +86,20 @@ describe('协作会话协议解析', () => {
       'failed',
     ]);
   });
+
+  it('保留协议级回复关联，不依靠消息位置猜测', () => {
+    expect(
+      messageRowsOf([
+        {
+          id: 'reply-1',
+          from: { kind: 'member', id: 'writer', sessionId: 'member-1' },
+          to: [{ kind: 'root', id: 'root', sessionId: 'session-1' }],
+          body: '阶段结果',
+          replyTo: 'message-1',
+          createdAt: 101,
+          status: 'delivered',
+        },
+      ]),
+    ).toMatchObject([{ id: 'reply-1', replyTo: 'message-1' }]);
+  });
 });

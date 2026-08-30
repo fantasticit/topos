@@ -23,6 +23,14 @@ export interface LibreOfficePreviewOptions {
   readonly maxOutputBytes?: number | undefined;
 }
 
+/**
+ * 宿主允许接入的 Office 预览配置。转换器必须由部署方显式提供；没有这一格时，
+ * 组合根不会注册 Office 提供方，因而不会暗中启动任何本机进程。
+ */
+export interface ConfiguredOfficePreviewOptions extends LibreOfficePreviewOptions {
+  readonly convert: (input: OfficeConvertInput) => Promise<Uint8Array>;
+}
+
 /** PDF 本身就是浏览器可展示资源，不读取、不复制。 */
 export function createPdfPreviewProvider(): PreviewProvider {
   return {
@@ -98,10 +106,14 @@ async function generateOfficePreview(
   if (input.bytes > options.maxInputBytes) {
     throw new Error(`Office 文件超过预览上限（${String(options.maxInputBytes)} 字节）。`);
   }
+  const source = await input.read();
+  if (source.byteLength > options.maxInputBytes) {
+    throw new Error(`Office 文件超过预览上限（${String(options.maxInputBytes)} 字节）。`);
+  }
   const pdf = await options.convert({
     name: input.name,
     mediaType: input.mediaType,
-    bytes: await input.read(),
+    bytes: source,
   });
   if (pdf.byteLength > options.maxOutputBytes) {
     throw new Error(`转换结果超过预览上限（${String(options.maxOutputBytes)} 字节）。`);

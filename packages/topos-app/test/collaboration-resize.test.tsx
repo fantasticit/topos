@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TranscriptPane } from '@/AppTranscript.js';
 import type { CollaborationPort } from '@/use-collaboration.js';
@@ -15,9 +15,28 @@ const collaboration: CollaborationPort = {
   loading: false,
   send: vi.fn(),
   refresh: vi.fn(),
+  setVisible: vi.fn(),
 };
 
-afterEach(() => cleanup());
+const REAL_RESIZE_OBSERVER = globalThis.ResizeObserver;
+let notifyResize: (() => void) | undefined;
+
+beforeEach(() => {
+  class Observer {
+    constructor(callback: ResizeObserverCallback) {
+      notifyResize = () => callback([], this as unknown as ResizeObserver);
+    }
+    observe(): void {}
+    disconnect(): void {}
+  }
+  globalThis.ResizeObserver = Observer as unknown as typeof ResizeObserver;
+});
+
+afterEach(() => {
+  cleanup();
+  globalThis.ResizeObserver = REAL_RESIZE_OBSERVER;
+  notifyResize = undefined;
+});
 
 describe('Agent 面板宽度调整', () => {
   it('存在可联系 Agent 时为右侧入口保留独立操作区', () => {
@@ -79,7 +98,30 @@ describe('Agent 面板宽度调整', () => {
     fireEvent.keyDown(separator, { key: 'ArrowRight' });
     expect(separator.getAttribute('aria-valuenow')).toBe('460');
   });
+
+  it('容器缩窄后自动将面板宽度收回新的可用上限', () => {
+    const { container } = render(
+      <TranscriptPane
+        transcript={{ rows: [], lastSeq: 0, seen: new Set() }}
+        session={undefined}
+        collaboration={collaboration}
+        collaborationOpen
+      />,
+    );
+    const layout = container.querySelector<HTMLElement>('[data-view="transcript"]');
+    Object.defineProperty(layout, 'clientWidth', { configurable: true, value: 700 });
+
+    actResize();
+
+    expect(
+      screen.getByRole('separator', { name: '调整 Agent 面板宽度' }).getAttribute('aria-valuenow'),
+    ).toBe('372');
+  });
 });
+
+function actResize(): void {
+  act(() => notifyResize?.());
+}
 
 function dispatchPointer(target: Element, type: string, clientX: number): void {
   const event = new Event(type, { bubbles: true });

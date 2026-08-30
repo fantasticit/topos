@@ -31,6 +31,7 @@ export interface CollaborationMessageRow {
   }[];
   readonly body: string;
   readonly intent?: InterventionIntent | 'coordinate' | undefined;
+  readonly replyTo?: string | undefined;
   readonly createdAt: number;
   readonly status:
     'queued' | 'delivered' | 'consumed' | 'replied' | 'completed-without-reply' | 'failed';
@@ -142,6 +143,7 @@ export function messageRowsOf(value: unknown): readonly CollaborationMessageRow[
         createdAt: record.createdAt,
         status,
         ...(intent === undefined ? {} : { intent }),
+        ...(typeof record.replyTo === 'string' ? { replyTo: record.replyTo } : {}),
       },
     ];
   });

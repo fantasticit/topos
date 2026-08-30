@@ -21,15 +21,18 @@ import {
   COLLABORATION_MESSAGE_EVENT,
   collaborationHistoryOf,
   collaborationMessageStatusOf,
-  collaborationRepliesOf,
 } from './collaboration-history.js';
+import { serializeCollaborationDelivery } from './collaboration-delivery-lock.js';
+import { collaborationConflict, collaborationRejected } from './collaboration-errors.js';
+import { interventionModelTextOf } from './collaboration-intervention.js';
+import { assertValidCollaborationReply } from './collaboration-reply.js';
 
+export { interventionModelTextOf } from './collaboration-intervention.js';
 export {
   COLLABORATION_DELIVERY_EVENT,
   COLLABORATION_MESSAGE_EVENT,
   collaborationHistoryOf,
   collaborationMessageStatusOf,
-  collaborationRepliesOf,
 } from './collaboration-history.js';
 
 export type CollaborationParticipant =
@@ -58,6 +61,7 @@ export interface CollaborationMessage {
   readonly to: readonly Exclude<CollaborationParticipant, { readonly kind: 'user' }>[];
   readonly body: string;
   readonly intent?: CollaborationIntent | undefined;
+  readonly replyTo?: string | undefined;
   readonly createdAt: number;
   readonly status:
     'queued' | 'delivered' | 'consumed' | 'replied' | 'completed-without-reply' | 'failed';
@@ -73,26 +77,6 @@ export const COLLABORATION_INTENTS = [
 ] as const;
 export type CollaborationIntent = (typeof COLLABORATION_INTENTS)[number];
 
-const INTENT_LABELS: Readonly<Record<CollaborationIntent, string>> = {
-  adjust: '调整任务',
-  context: '补充资料',
-  progress: '请求阶段报告',
-  explain: '请求解释',
-  redirect: '停止当前方向',
-  coordinate: '协作指令',
-};
-
-export function interventionModelTextOf(intent: CollaborationIntent, body: string): string {
-  return [
-    `【运行干预 · ${INTENT_LABELS[intent]}】`,
-    body,
-    '',
-    '请先判断这条干预是否与当前任务一致。',
-    '若采纳，说明将如何调整后续执行，并立即按新约束继续。',
-    '若冲突、无法执行或已来不及影响本次结果，明确说明原因，不要默默忽略。',
-  ].join('\n');
-}
-
 interface DeliverInput extends Omit<CollaborationMessage, 'status'> {
   readonly ledger: Pick<SessionLog, 'append'> & Partial<Pick<SessionLog, 'records'>>;
   readonly recipients: ReadonlyMap<string, () => boolean | Promise<boolean>>;
@@ -107,6 +91,7 @@ function messagePayload(input: DeliverInput): Readonly<Record<string, unknown>> 
     to: input.to,
     body: input.body,
     ...(input.intent === undefined ? {} : { intent: input.intent }),
+    ...(input.replyTo === undefined ? {} : { replyTo: input.replyTo }),
     createdAt: input.createdAt,
     status: 'queued',
   };
@@ -115,6 +100,12 @@ function messagePayload(input: DeliverInput): Readonly<Record<string, unknown>> 
 export async function deliverCollaborationMessage(
   input: DeliverInput,
 ): Promise<CollaborationMessage> {
+  return serializeCollaborationDelivery(`${input.sessionId}\0${input.id}`, () =>
+    deliverOnce(input),
+  );
+}
+
+async function deliverOnce(input: DeliverInput): Promise<CollaborationMessage> {
   const existing =
     input.ledger.records === undefined
       ? undefined
@@ -122,7 +113,7 @@ export async function deliverCollaborationMessage(
           (message) => message.id === input.id,
         );
   if (existing !== undefined && !sameMessage(existing, input)) {
-    throw new Error('同一消息标识对应了不同的协作消息。');
+    throw collaborationConflict();
   }
   if (existing !== undefined && existing.status !== 'queued') {
     return existing;
@@ -139,15 +130,12 @@ export async function deliverCollaborationMessage(
     ]);
   }
   let status: CollaborationMessage['status'] = 'queued';
-  try {
-    for (const target of input.to) {
-      const recipient = input.recipients.get(target.sessionId);
-      if (recipient === undefined || !(await recipient())) {
-        throw new Error(`接收者 ${target.id} 当前不可投递。`);
-      }
+  for (const target of input.to) {
+    const recipient = input.recipients.get(target.sessionId);
+    if (recipient === undefined || !(await recipient())) {
+      status = 'failed';
+      break;
     }
-  } catch {
-    status = 'failed';
   }
   await input.ledger.append([
     {
@@ -164,6 +152,8 @@ export async function deliverCollaborationMessage(
     from: input.from,
     to: input.to,
     body: input.body,
+    ...(input.intent === undefined ? {} : { intent: input.intent }),
+    ...(input.replyTo === undefined ? {} : { replyTo: input.replyTo }),
     createdAt: input.createdAt,
     status,
   };
@@ -175,6 +165,7 @@ function sameMessage(existing: CollaborationMessage, input: DeliverInput): boole
     existing.runId === input.runId &&
     existing.body === input.body &&
     existing.intent === input.intent &&
+    existing.replyTo === input.replyTo &&
     JSON.stringify(existing.from) === JSON.stringify(input.from) &&
     JSON.stringify(existing.to) === JSON.stringify(input.to)
   );
@@ -297,8 +288,10 @@ export async function collaborationHistory(
 ): Promise<readonly CollaborationMessage[]> {
   const records = await openSessionLog({ store: workspace.events, sessionId }).records();
   const history = collaborationHistoryOf(records);
-  const replies: CollaborationMessage[] = [];
   const resolved: CollaborationMessage[] = [];
+  const repliedIds = new Set(
+    history.flatMap((message) => (message.replyTo ? [message.replyTo] : [])),
+  );
   const targetRecords = new Map<string, readonly StoredRecord<SessionEvent>[]>();
   for (const message of history) {
     if (message.status === 'failed') {
@@ -316,11 +309,13 @@ export async function collaborationHistory(
         targetRecords.set(target.sessionId, records);
       }
       status = collaborationMessageStatusOf(message, records);
-      replies.push(...collaborationRepliesOf(message, records));
+    }
+    if (repliedIds.has(message.id)) {
+      status = 'replied';
     }
     resolved.push({ ...message, status });
   }
-  return [...resolved, ...replies].sort((left, right) => left.createdAt - right.createdAt);
+  return resolved.sort((left, right) => left.createdAt - right.createdAt);
 }
 
 export async function sendUserCollaborationMessage(input: {
@@ -338,14 +333,14 @@ export async function sendUserCollaborationMessage(input: {
     (item) => item.participant.sessionId === input.targetSessionId && item.status === 'active',
   )?.participant;
   if (target === undefined) {
-    throw new Error('该 Agent 已结束当前任务。请选择仍在运行的 Agent。');
+    throw collaborationRejected('该 Agent 已结束当前任务。请选择仍在运行的 Agent。');
   }
   const ledger = openSessionLog({ store: input.workspace.events, sessionId: input.sessionId });
   const targetInbox = openSessionLog({
     store: input.workspace.events,
     sessionId: target.sessionId,
   });
-  const modelText = interventionModelTextOf(input.intent, input.body);
+  const modelText = interventionModelTextOf(input.intent, input.body, input.id);
   const delivered = await deliverCollaborationMessage({
     id: input.id,
     sessionId: input.sessionId,
@@ -377,7 +372,7 @@ export async function sendUserCollaborationMessage(input: {
           );
           if (recorded !== undefined) {
             if (recorded.value.type !== 'extension' || recorded.value.payload.body !== modelText) {
-              throw new Error('同一消息标识对应了不同内容。');
+              throw collaborationConflict();
             }
           } else {
             await targetInbox.append([
@@ -410,7 +405,7 @@ export async function sendUserCollaborationMessage(input: {
     ]),
   });
   if (delivered.status === 'failed') {
-    throw new Error('消息未送达，该 Agent 已结束当前任务。请选择仍在运行的 Agent。');
+    throw collaborationRejected('消息未送达，该 Agent 已结束当前任务。请选择仍在运行的 Agent。');
   }
   return delivered;
 }
@@ -424,6 +419,7 @@ export async function sendAgentCollaborationMessage(input: {
   readonly id: string;
   readonly now: number;
   readonly runId: string;
+  readonly replyTo?: string | undefined;
   readonly broker: CollaborationBroker;
 }): Promise<CollaborationMessage> {
   if (input.senderSessionId === input.targetSessionId) {
@@ -445,6 +441,13 @@ export async function sendAgentCollaborationMessage(input: {
     throw new Error('发送者或接收者当前不在这个协作会话中。');
   }
   const ledger = openSessionLog({ store: input.workspace.events, sessionId: input.sessionId });
+  if (input.replyTo !== undefined) {
+    assertValidCollaborationReply(collaborationHistoryOf(await ledger.records()), {
+      replyTo: input.replyTo,
+      senderSessionId: input.senderSessionId,
+      targetSessionId: input.targetSessionId,
+    });
+  }
   const targetInbox = openSessionLog({
     store: input.workspace.events,
     sessionId: target.sessionId,
@@ -457,6 +460,7 @@ export async function sendAgentCollaborationMessage(input: {
     to: [target],
     body: input.body,
     intent: 'coordinate',
+    ...(input.replyTo === undefined ? {} : { replyTo: input.replyTo }),
     createdAt: input.now,
     ledger,
     recipients: new Map([
@@ -496,7 +500,7 @@ export async function sendAgentCollaborationMessage(input: {
     ]),
   });
   if (delivered.status === 'failed') {
-    throw new Error('接收者已经离开运行边界，无法接收这条消息。');
+    throw collaborationRejected('接收者已经离开运行边界，无法接收这条消息。');
   }
   return delivered;
 }

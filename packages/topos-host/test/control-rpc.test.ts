@@ -63,6 +63,7 @@ describe('控制面资产与资料库 RPC', () => {
       ]);
       const broker = collaborationBrokerFor(host);
       const close = broker.open(childSessionId);
+      const closeParent = broker.open('parent-1');
 
       const listed = await dispatchControl(host, {
         jsonrpc: '2.0',
@@ -89,7 +90,26 @@ describe('控制面资产与资料库 RPC', () => {
         params: { sessionId: 'parent-1' },
       });
       const claimed = broker.claim(childSessionId);
+      await sendAgentCollaborationMessage({
+        workspace,
+        sessionId: 'parent-1',
+        senderSessionId: childSessionId,
+        targetSessionId: 'parent-1',
+        body: '已按补充来源继续执行。',
+        id: 'reply-1',
+        replyTo: 'message-1',
+        now: Date.now(),
+        runId: 'child-run',
+        broker,
+      });
+      const repliedHistory = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 33,
+        method: 'collaboration.history',
+        params: { sessionId: 'parent-1' },
+      });
       close();
+      closeParent();
 
       expect('result' in listed && Array.isArray(listed.result)).toBe(true);
       expect('result' in sent && (sent.result as { status?: string }).status).toBe('queued');
@@ -103,6 +123,16 @@ describe('控制面资产与资料库 RPC', () => {
         at: expect.any(Number),
       });
       expect(claimed[0]?.type === 'user.message' ? claimed[0].text : '').toContain('补充来源');
+      const replyRows =
+        'result' in repliedHistory && Array.isArray(repliedHistory.result)
+          ? repliedHistory.result
+          : [];
+      expect(replyRows).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: 'message-1', status: 'replied' }),
+          expect.objectContaining({ id: 'reply-1', replyTo: 'message-1' }),
+        ]),
+      );
     });
   });
 

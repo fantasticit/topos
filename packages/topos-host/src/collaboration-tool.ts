@@ -16,6 +16,7 @@ const INPUT_SCHEMA = {
     },
     to: { type: 'string' as const, description: '接收者的 sessionId。' },
     message: { type: 'string' as const, description: '要发送的完整消息。' },
+    replyTo: { type: 'string' as const, description: '回复用户干预时，填写原消息标识。' },
   },
   required: ['action'] as const,
 };
@@ -65,6 +66,7 @@ export function collaborationToolExtension(input: {
         }
         const to = stringField(raw, 'to');
         const message = stringField(raw, 'message');
+        const replyTo = stringField(raw, 'replyTo');
         if (to === undefined || to === '' || message === undefined || message.trim() === '') {
           return toolFailure('invalid-input', '发送消息时必须提供 to 与非空 message。');
         }
@@ -78,6 +80,7 @@ export function collaborationToolExtension(input: {
             id: randomUUID(),
             now: Date.now(),
             runId: run.runId,
+            ...(replyTo === undefined ? {} : { replyTo }),
             broker: input.broker,
           });
           return { ok: true, output: `协作指令已排队（${sent.id}）。` };

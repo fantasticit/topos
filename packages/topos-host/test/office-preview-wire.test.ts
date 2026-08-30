@@ -1,0 +1,62 @@
+import { rm } from 'node:fs/promises';
+
+import { describe, expect, it } from 'vitest';
+
+import { createDesktopHost, startDaemon } from '@/main.js';
+
+import { tempHome } from './support.js';
+
+describe('桌面宿主的 Office 预览装配', () => {
+  it('只有显式注入受限转换器时才把 Office 预览接进生产组合根', async () => {
+    const home = await tempHome();
+    const converted: string[] = [];
+    const daemon = await startDaemon({
+      target: { home, userId: 'local' },
+      officePreview: {
+        convert: async (input) => {
+          converted.push(new TextDecoder().decode(input.bytes));
+          return new TextEncoder().encode('pdf');
+        },
+      },
+    });
+    try {
+      const host = daemon.host;
+      const stored = await host.process.blobs.put(new TextEncoder().encode('office'));
+      const outcome = await host.process.preview.preview({
+        kind: 'document',
+        mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        name: 'deck.pptx',
+        bytes: stored.bytes,
+        digest: 'd'.repeat(64),
+        locator: stored.locator,
+      });
+
+      expect(converted).toEqual(['office']);
+      expect(outcome.preview?.resource?.mediaType).toBe('application/pdf');
+    } finally {
+      await daemon.stop();
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+
+  it('未注入转换器时不注册 Office 提供方', async () => {
+    const home = await tempHome();
+    const host = createDesktopHost({ home, userId: 'local' });
+    try {
+      const outcome = await host.process.preview.preview({
+        kind: 'document',
+        mediaType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        name: 'deck.pptx',
+        bytes: 6,
+        digest: 'd'.repeat(64),
+        locator: 'source-office',
+      });
+
+      expect(outcome.degraded).toBe('no-provider');
+      expect(host.process.preview.providers).toEqual(['pdf-direct@1']);
+    } finally {
+      host.dispose();
+      await rm(home, { recursive: true, force: true });
+    }
+  });
+});

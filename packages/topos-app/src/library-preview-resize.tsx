@@ -1,4 +1,11 @@
-import { useRef, useState, type CSSProperties, type ReactElement, type RefObject } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+  type RefObject,
+} from 'react';
 
 import styles from './app-library.module.css';
 
@@ -31,6 +38,26 @@ export function useLibraryPreviewResize(): LibraryPreviewResize {
   const resizeTo = (next: number): void => {
     setWidth(Math.max(PREVIEW_WIDTH_MIN, Math.min(maximumWidth(), next)));
   };
+  useEffect(() => {
+    const content = contentRef.current;
+    if (content === null) {
+      return;
+    }
+    const clampWidth = () => {
+      if (content.clientWidth === 0) {
+        return;
+      }
+      const maximum = Math.max(
+        PREVIEW_WIDTH_MIN,
+        Math.min(PREVIEW_WIDTH_MAX, content.clientWidth - TABLE_WIDTH_MIN - RESIZE_HANDLE_WIDTH),
+      );
+      setWidth((current) => Math.max(PREVIEW_WIDTH_MIN, Math.min(maximum, current)));
+    };
+    const observer = new ResizeObserver(clampWidth);
+    observer.observe(content);
+    clampWidth();
+    return () => observer.disconnect();
+  }, []);
   const handle = (
     <div
       className={styles.previewResizeHandle}

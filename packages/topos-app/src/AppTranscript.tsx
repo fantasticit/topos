@@ -1,7 +1,7 @@
 /* eslint-disable max-lines -- 转录行按严格时序共同投影，暂不跨文件拆散。 */
 import { Alert, Button } from 'antd';
 import { Copy, FileText, TriangleAlert } from 'lucide-react';
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 import type { UiSession } from './app-state.js';
 import { ActivityGroup } from './ActivityGroup.js';
@@ -156,6 +156,36 @@ export function TranscriptPane(props: {
       Math.max(COLLABORATION_WIDTH_MIN, Math.min(maximumCollaborationWidth(), width)),
     );
   };
+  useEffect(() => {
+    const setVisible = props.collaboration?.setVisible;
+    setVisible?.(collaborationOpen && preview === null);
+    return () => setVisible?.(false);
+  }, [collaborationOpen, preview, props.collaboration?.setVisible]);
+  useEffect(() => {
+    const layout = transcriptLayoutRef.current;
+    if (layout === null || !collaborationOpen || preview !== null) {
+      return;
+    }
+    const clampWidth = () => {
+      if (layout.clientWidth === 0) {
+        return;
+      }
+      const maximum = Math.max(
+        COLLABORATION_WIDTH_MIN,
+        Math.min(
+          COLLABORATION_WIDTH_MAX,
+          layout.clientWidth - CONVERSATION_WIDTH_MIN - RESIZE_HANDLE_WIDTH,
+        ),
+      );
+      setCollaborationWidth((current) =>
+        Math.max(COLLABORATION_WIDTH_MIN, Math.min(maximum, current)),
+      );
+    };
+    const observer = new ResizeObserver(clampWidth);
+    observer.observe(layout);
+    clampWidth();
+    return () => observer.disconnect();
+  }, [collaborationOpen, preview]);
   const onOpenFile = mentionFileOpener(props, setPreview, setExplained);
   /*
    * **先过滤，再取末尾那一窗。**

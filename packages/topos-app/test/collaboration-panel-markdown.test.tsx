@@ -53,6 +53,7 @@ function port(): CollaborationPort {
     loading: false,
     send: vi.fn(),
     refresh: vi.fn(),
+    setVisible: vi.fn(),
   };
 }
 
