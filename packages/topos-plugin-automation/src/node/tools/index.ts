@@ -36,6 +36,7 @@ import type { AutomationTask } from '../../types.js';
 import { automationStoreFor, automationTimeZone, resolveSchedulerStatus } from '../wiring.js';
 import type { AutomationSchedulerProbe } from '../wiring.js';
 import type { AutomationStore, AutomationTaskFailure, AutomationTaskScan } from '../store.js';
+import { AutomationMutationConflictError } from '../task-mutation-coordinator.js';
 
 import { taskFromToolInput } from './input.js';
 import { schedulerLinesOf, taskLinesOf, taskReceiptOf } from './receipt.js';
@@ -125,7 +126,9 @@ async function createTaskOf(
   try {
     return await store.createTask(task);
   } catch (error) {
-    throw isAutomationError(error) ? error : new TaskWriteFailure('没有写入成功', error);
+    throw isAutomationError(error) || error instanceof AutomationMutationConflictError
+      ? error
+      : new TaskWriteFailure('没有写入成功', error);
   }
 }
 
@@ -137,7 +140,9 @@ async function updateTaskOf(
   try {
     return await store.updateTask(taskId, update);
   } catch (error) {
-    throw isAutomationError(error) ? error : new TaskWriteFailure('没有写入成功', error);
+    throw isAutomationError(error) || error instanceof AutomationMutationConflictError
+      ? error
+      : new TaskWriteFailure('没有写入成功', error);
   }
 }
 
@@ -152,7 +157,9 @@ async function deleteTaskOf(store: AutomationStore, taskId: string): Promise<boo
   try {
     return await store.deleteTask(taskId);
   } catch (error) {
-    throw isAutomationError(error) ? error : new TaskWriteFailure('没有删除成功', error);
+    throw isAutomationError(error) || error instanceof AutomationMutationConflictError
+      ? error
+      : new TaskWriteFailure('没有删除成功', error);
   }
 }
 
@@ -168,6 +175,9 @@ function failureOf(error: unknown, fallback: ToolErrorCode): ToolResult {
     return toolFailure(AUTOMATION_ERROR_TO_TOOL[error.code], error.message);
   }
   if (error instanceof TaskWriteFailure) {
+    return toolFailure('write-failed', error.message);
+  }
+  if (error instanceof AutomationMutationConflictError) {
     return toolFailure('write-failed', error.message);
   }
   return toolFailure(fallback, `定时任务操作失败：${messageOf(error)}`);

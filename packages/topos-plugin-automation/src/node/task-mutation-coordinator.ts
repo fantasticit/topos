@@ -8,6 +8,17 @@ import type { AutomationMutationCoordinator } from './store.js';
 
 const localTails = new Map<string, Promise<void>>();
 
+export class AutomationMutationConflictError extends Error {
+  constructor(cause: unknown) {
+    super('定时任务正在由另一个进程更新，请稍后重试。', { cause });
+    this.name = 'AutomationMutationConflictError';
+  }
+}
+
+function isLocked(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ELOCKED';
+}
+
 async function locallyExclusive<T>(identity: string, task: () => Promise<T>): Promise<T> {
   const previous = localTails.get(identity) ?? Promise.resolve();
   let releaseLocal = (): void => undefined;
@@ -44,13 +55,18 @@ export function createFileAutomationMutationCoordinator(
       const lockfilePath = path.join(root, `${digest}.lock`);
       return locallyExclusive(target, async () => {
         await mkdir(root, { recursive: true });
-        const release = await lock(target, {
-          realpath: false,
-          lockfilePath,
-          stale: 30_000,
-          update: 10_000,
-          retries: { retries: 1_200, factor: 1, minTimeout: 25, maxTimeout: 25 },
-        });
+        let release: () => Promise<void>;
+        try {
+          release = await lock(target, {
+            realpath: false,
+            lockfilePath,
+            stale: 30_000,
+            update: 10_000,
+            retries: { retries: 1_200, factor: 1, minTimeout: 25, maxTimeout: 25 },
+          });
+        } catch (error) {
+          throw isLocked(error) ? new AutomationMutationConflictError(error) : error;
+        }
         try {
           return await task();
         } finally {

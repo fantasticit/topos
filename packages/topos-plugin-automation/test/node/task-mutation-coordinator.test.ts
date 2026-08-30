@@ -1,12 +1,15 @@
+import { execFile } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 import { afterEach, expect, it } from 'vitest';
 
 import { createFileAutomationMutationCoordinator } from '@/node/task-mutation-coordinator.js';
 
 const opened: string[] = [];
+const execFileAsync = promisify(execFile);
 
 afterEach(async () => {
   await Promise.all(opened.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
@@ -32,4 +35,41 @@ it('两份独立协调器对同一任务跨实例互斥', async () => {
   ]);
 
   expect(peak).toBe(1);
+});
+
+it('两个 Node 进程对同一任务也不能同时进入临界区', async () => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'topos-automation-process-lock-'));
+  opened.push(home);
+  const log = path.join(home, 'order.log');
+  const moduleUrl = new URL('../../src/node/task-mutation-coordinator.ts', import.meta.url).href;
+  const script = `
+    import { appendFile } from 'node:fs/promises';
+    import { createFileAutomationMutationCoordinator } from ${JSON.stringify(moduleUrl)};
+    const [home, log, label] = process.argv.slice(1);
+    await createFileAutomationMutationCoordinator(home).runExclusive('same-task', async () => {
+      await appendFile(log, label + ':enter\\n');
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await appendFile(log, label + ':exit\\n');
+    });
+  `;
+
+  await Promise.all(
+    ['first', 'second'].map((label) =>
+      execFileAsync(process.execPath, [
+        '--experimental-strip-types',
+        '--input-type=module',
+        '-e',
+        script,
+        home,
+        log,
+        label,
+      ]),
+    ),
+  );
+
+  const { readFile } = await import('node:fs/promises');
+  const order = (await readFile(log, 'utf8')).trim().split('\n');
+  expect(order[0]?.split(':')[0]).toBe(order[1]?.split(':')[0]);
+  expect(order[2]?.split(':')[0]).toBe(order[3]?.split(':')[0]);
+  expect(order[0]?.split(':')[0]).not.toBe(order[2]?.split(':')[0]);
 });

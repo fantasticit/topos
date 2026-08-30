@@ -237,13 +237,20 @@ async function toggleCommand(
   enabled: boolean,
   deps: AutomationDeps,
 ): Promise<number> {
-  const task = await opened.store.readTask(taskId);
-  if (task === null) {
+  let changed = false;
+  const saved = await opened.store.updateTask(taskId, (task) => {
+    if (task.enabled === enabled) {
+      return task;
+    }
+    changed = true;
+    return { ...task, enabled };
+  });
+  if (saved === null) {
     deps.io.err(remedyText(notFoundRemedy(taskId, opened.userId)));
     return EXIT_CODES.ERROR;
   }
   const verb = enabled ? '启用' : '停用';
-  if (task.enabled === enabled) {
+  if (!changed) {
     deps.io.out(
       [
         `定时任务「${taskId}」当前已经是${verb}状态，本次没有改动。`,
@@ -252,7 +259,6 @@ async function toggleCommand(
     );
     return EXIT_CODES.OK;
   }
-  const saved = await opened.store.writeTask({ ...task, enabled });
   const nowEpochMs = deps.now?.() ?? Date.now();
   deps.io.out(
     [
