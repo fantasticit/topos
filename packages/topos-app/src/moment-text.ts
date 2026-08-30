@@ -29,6 +29,7 @@ export function timeTextOf(at: number, today: number): string {
 
 const MS_PER_SECOND = 1_000;
 const MS_PER_MINUTE = 60_000;
+const MINUTES_PER_HOUR = 60;
 
 /**
  * 一段耗时说成人话。
@@ -44,7 +45,19 @@ export function durationTextOf(ms: number): string {
   if (ms < MS_PER_MINUTE) {
     return `${(ms / MS_PER_SECOND).toFixed(1)} 秒`;
   }
-  const minutes = Math.floor(ms / MS_PER_MINUTE);
-  const seconds = Math.round((ms % MS_PER_MINUTE) / MS_PER_SECOND);
-  return `${minutes} 分 ${seconds} 秒`;
+  const totalSeconds = Math.round(ms / MS_PER_SECOND);
+  const minutes = Math.floor(totalSeconds / MINUTES_PER_HOUR);
+  const seconds = totalSeconds % MINUTES_PER_HOUR;
+  if (minutes < MINUTES_PER_HOUR) {
+    return `${minutes} 分 ${seconds} 秒`;
+  }
+  const parts = [`${Math.floor(minutes / MINUTES_PER_HOUR)} 小时`];
+  const remainingMinutes = minutes % MINUTES_PER_HOUR;
+  if (remainingMinutes > 0) {
+    parts.push(`${remainingMinutes} 分`);
+  }
+  if (seconds > 0) {
+    parts.push(`${seconds} 秒`);
+  }
+  return parts.join(' ');
 }

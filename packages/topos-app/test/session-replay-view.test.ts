@@ -297,6 +297,20 @@ describe('耗时说成人话', () => {
     expect(new Set(texts).size).toBe(3);
     expect(texts.filter((text) => /[A-Za-z]/.test(text))).toEqual([]);
   });
+
+  it('超过一小时后改用小时与分钟，不继续累计分钟', () => {
+    expect(durationTextOf(76 * 60_000)).toBe('1 小时 16 分');
+  });
+
+  it('小时边界按整秒进位，且分钟档不会出现 60 秒', () => {
+    expect([
+      durationTextOf(3_599_400),
+      durationTextOf(3_599_500),
+      durationTextOf(3_600_000),
+      durationTextOf(3_601_000),
+      durationTextOf(185_499),
+    ]).toEqual(['59 分 59 秒', '1 小时', '1 小时', '1 小时 1 秒', '3 分 5 秒']);
+  });
 });
 
 describe('长入参：截了就要承认截过', () => {
