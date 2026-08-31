@@ -119,6 +119,7 @@ export default defineConfig({
       ),
       '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
       '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
+      '@topos/plugin-genui': path.resolve(__dirname, '../topos-plugin-genui/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },

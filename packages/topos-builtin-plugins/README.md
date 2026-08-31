@@ -1,6 +1,6 @@
 # @topos/builtin-plugins
 
-十四个随仓官方插件的唯一聚合目录。这里只决定发行版带哪些插件，不实现业务、不创建基础接缝，也不是第三个组合根。
+十五个随仓官方插件的唯一聚合目录。这里只决定发行版带哪些插件，不实现业务、不创建基础接缝，也不是第三个组合根。
 
 ## 两个入口
 
@@ -33,7 +33,7 @@ pnpm --filter @topos/builtin-plugins test:coverage
 ```
 
 [test/distribution.test.ts](test/distribution.test.ts) 验证真实 Node 发行入口的发现、批准、激活和撤销；[test/ui-bundle.test.ts](test/ui-bundle.test.ts) 使用 fixture 验证 UI 打包器。
-十四个官方 UI bundle 的真实 App 动态装载测试位于 [plugin-bundle-installation.test.ts](../topos-app/test/plugin-bundle-installation.test.ts)，构建后另运行：
+十五个官方 UI bundle 的真实 App 动态装载测试位于 [plugin-bundle-installation.test.ts](../topos-app/test/plugin-bundle-installation.test.ts)，构建后另运行：
 
 ```bash
 pnpm --filter @topos/app exec vitest run test/plugin-bundle-installation.test.ts

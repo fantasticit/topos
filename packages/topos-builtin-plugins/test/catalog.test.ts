@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { BUILTIN_PLUGIN_MODULES } from '@/catalog';
 
 describe('官方插件目录', () => {
-  it('登记全部十四个官方插件，且目录本身不拥有业务实现', () => {
-    expect(BUILTIN_PLUGIN_MODULES).toHaveLength(14);
+  it('登记全部十五个官方插件，且目录本身不拥有业务实现', () => {
+    expect(BUILTIN_PLUGIN_MODULES).toHaveLength(15);
     expect(
       BUILTIN_PLUGIN_MODULES.every((one) => one.manifest.id.startsWith('@topos/plugin-')),
     ).toBe(true);

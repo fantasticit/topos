@@ -9,8 +9,8 @@ App 通过公开插槽承载插件界面；增加已有协议能表达的能力�
 
 文档入口：[快速开始](#快速开始) · [架构](#架构) · [写一个插件](#写一个插件) · [开发与验证](#开发)
 
-**这条承诺守在哪、不守在哪，说清楚**——跳闸用例扫的是**运行时那一半**，共**五个面、
-六份用例**（内置提示词节那一面被两份用例各扫一遍）：
+**这条承诺守在哪、不守在哪，说清楚**——下表跳闸用例扫的是**运行时那一半**，共**六个面、
+七份用例**（内置提示词节那一面被两份用例各扫一遍）：
 
 | 扫什么                                        | 用例                                                                             |
 | --------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -18,6 +18,7 @@ App 通过公开插槽承载插件界面；增加已有协议能表达的能力�
 | `@topos/core` 内置专家                        | `test/composition/builtin-assets.test.ts`                                        |
 | `@topos/plugin-skill` 内置技能                | `test/builtin-skills.test.ts`                                                    |
 | `@topos/plugin-wiki` 提示词节与缺省 SCHEMA.md | `test/domain-neutral.test.ts`                                                    |
+| `@topos/plugin-genui` 内置提示词节            | `test/domain-neutral.test.ts`                                                    |
 | `@topos/cli` 整棵源码树                       | `test/package/layer-boundaries.test.ts` 的「领域无关」一节                       |
 
 命中禁词表即红。**`@topos/host` 不在这张表上**——那是今天的实情，不是设计。
@@ -99,14 +100,14 @@ topos artifact list|show|get
 `@topos/core` 定义协议与基础接缝，自己不具体化这些实现。CLI 与桌面 host 是两个组合根，
 负责提供存储、执行器、模型传输、配置和生命周期等 Adapter；插件拥有具体能力的策略与实现。
 
-仓库 `packages/` 下有 23 个包：十四个插件，加九个运行时、宿主、共享库或资产包。
+仓库 `packages/` 下有 24 个包：十五个插件，加九个运行时、宿主、共享库或资产包。
 
 | 包                                                          | 职责与阅读入口                                     |
 | ----------------------------------------------------------- | -------------------------------------------------- |
 | [core](packages/topos-core/README.md)                       | 协议、存储、作用域、执行循环、插件注册与基础接缝   |
 | [cli](packages/topos-cli/README.md)                         | 命令行组合根；提供 IO 和运行 Adapter，消费插件命令 |
 | [host](packages/topos-host)                                 | 桌面组合根；提供进程、控制与运行 Adapter           |
-| [app](packages/topos-app)                                   | 通用界面宿主；固定恢复入口和插件插槽               |
+| [app](packages/topos-app/README.md)                         | 通用界面宿主；固定恢复入口和插件插槽               |
 | [desktop](packages/topos-desktop/README.md)                 | Tauri 薄壳与 sidecar 发行装配                      |
 | [builtin-plugins](packages/topos-builtin-plugins/README.md) | 官方 Node/UI 聚合目录；不拥有业务实现              |
 | [ui-extension](packages/topos-ui-extension/README.md)       | 浏览器安全的注册、挂载、服务与呈现协议             |
@@ -120,8 +121,8 @@ graph TD
   CLI --> CATALOG["@topos/builtin-plugins<br/>唯一官方聚合目录"]
   HOST --> CATALOG
   APP["@topos/app<br/>通用 UI 宿主"] --> CATALOG
-  APP --> SDK["@topos/ui-extension<br/>十二 slot · 模块协议 · 呈现清单"]
-  CATALOG --> PLUGINS["十四个官方插件<br/>各自拥有完整纵向能力"]
+  APP --> SDK["@topos/ui-extension<br/>十三 slot · 模块协议 · 呈现清单"]
+  CATALOG --> PLUGINS["十五个官方插件<br/>各自拥有完整纵向能力"]
   PLUGINS --> CORE
   PLUGINS --> SDK
   CLI --> DOCTOR["@topos/doctor<br/>共享诊断库，不是组合根"]
@@ -131,10 +132,16 @@ graph TD
   APP -.webview.-> DESK
 ```
 
-十四个官方插件是 work、subagent、team、workflow、memory、context、artifact、skill、
-app-theme、image-understanding、image-generation、mcp、wiki、automation。
+十五个官方插件是 work、subagent、team、workflow、memory、context、artifact、skill、
+app-theme、image-understanding、image-generation、mcp、wiki、automation、genui。
 每包声明能力元数据、运行贡献、管理控制与适用的 CLI/UI；宿主不维护逐插件能力闭表。
 `@topos/builtin-plugins` 只聚合、不具体化接缝，因此不是第三个组合根。
+
+[生成式界面插件](packages/topos-plugin-genui/README.md)将模型给出的 JSON 描述呈现为表单、
+本地测验和数据视图：回答内走通用 `markdown.fence`，工具结果与会话侧栏由插件自己的插槽承载。
+本地操作不请求模型；用户显式提交后，以只读模式向原会话发送动作与字段值。
+提交使用 host 的通用 `submitToSession` 端口，工作区身份一直保留到排队和执行；切换工作区或遇到同名会话时不会借用当前选择。该通用契约修复与 App/SDK 的围栏扩展均不包含 GenUI 专属宿主分支。
+它是参考 dsh-genui 思路的独立实现，不包含上游完整 ECharts、3D 或成就系统。
 
 横向依赖保持单向：
 
@@ -279,7 +286,7 @@ graph TB
 正常 run 结束只释放当前运行；跨轮后台作业留在 session，session 关闭才取消并等待清理。
 用户中止是独立的作用域通知，不等同关闭整层资源。
 
-UI 使用浏览器安全的 [@topos/ui-extension](packages/topos-ui-extension/README.md)。十二个 slot 覆盖会话行/工具/尾部/侧栏、
+UI 使用浏览器安全的 [@topos/ui-extension](packages/topos-ui-extension/README.md)。十三个 slot 覆盖 Markdown 围栏、会话行/工具/尾部/侧栏、
 面板 tab/action/route、导航、输入区 plus/action、引用来源和设置节。
 插件通过 `mount(container, input, context)` 挂载，不读取 App 私有状态。
 可选 `@topos/ui-extension/react` 提供 React 根生命周期 Adapter，默认 SDK 仍与框架无关。
@@ -291,12 +298,13 @@ UI 使用浏览器安全的 [@topos/ui-extension](packages/topos-ui-extension/RE
 - [完整纵向设计与发行裁决](openspec/changes/topos-plugin-vertical-slice/design.md)；
 - [定时任务 Node 注册实例](packages/topos-plugin-automation/src/node/builtin-plugin.ts)与 [UI 实例](packages/topos-plugin-automation/src/ui/index.tsx)；
 - [工作项作用域服务与执行体](packages/topos-plugin-work/src/builtin-plugin.ts)；
-- [浏览器模块协议](packages/topos-ui-extension/src/module.ts)与 [十二 slot 类型](packages/topos-ui-extension/src/types.ts)。
+- [生成式界面与通用围栏设计](openspec/changes/topos-plugin-genui/design.md)；
+- [浏览器模块协议](packages/topos-ui-extension/src/module.ts)与 [十三 slot 类型](packages/topos-ui-extension/src/types.ts)。
 
 ### 二、发行与授信
 
 官方包由 `@topos/builtin-plugins` 唯一聚合；宿主源码不得直接引用具体官方插件。
-十四包也都提供可独立加载的 `toposKernel` 与 `dist/plugin-entry.js`。
+十五包也都提供可独立加载的 `toposKernel` 与 `dist/plugin-entry.js`。
 UI 发行入口为自包含的 `dist/ui/bundle.js`，同包样式由模块 `styles` 声明；
 不能把带未解析依赖的裸 TypeScript 编译结果当作浏览器发行包。
 

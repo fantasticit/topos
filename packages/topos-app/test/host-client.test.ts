@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { agentUrl, controlUrl, readHostEndpoint } from '@/host-endpoint.js';
 import { createRpcClient, RpcError } from '@/rpc-client.js';
+// 静态导入让模块图编译归入 collect，避免占用真实握手与 RPC 断言的超时预算。
+import { openHostBridge, BRIDGE_OPEN_CLOSED, BRIDGE_OPEN_ERRORED } from '@/host-bridge.js';
 
 describe('宿主端点', () => {
   it('缺端口就不连', () => {
@@ -96,7 +98,6 @@ function endpointWithTicket(): { port: number; mintTicket: () => Promise<string>
 
 describe('打开宿主桥', () => {
   it('控制面 call 在双通道打开后可用', async () => {
-    const { openHostBridge } = await import('@/host-bridge.js');
     const bridge = await openHostBridge(endpointWithTicket(), ImmediateSocket);
     const listed = await bridge.call('workspace.list');
     expect(listed).toEqual([]);
@@ -121,7 +122,6 @@ describe('打开宿主桥', () => {
    * 漏掉的实现照样过得去。区分力落在下一条上。
    */
   it('握手阶段收到 close 视为打开失败，且失败原因说得出话、不含内部标识', async () => {
-    const { openHostBridge } = await import('@/host-bridge.js');
     const failure = await openHostBridge(endpointWithTicket(), ClosingSocket).catch(
       (e: unknown) => e,
     );
@@ -141,8 +141,6 @@ describe('打开宿主桥', () => {
    * 两条路的东西**。断它，`opened()` 里少接一个监听、或者两条接反，都当场红。
    */
   it('握手的两条失败路径各带自己的码——close 与 error 分得开', async () => {
-    const { openHostBridge, BRIDGE_OPEN_CLOSED, BRIDGE_OPEN_ERRORED } =
-      await import('@/host-bridge.js');
     const byClose = await openHostBridge(endpointWithTicket(), ClosingSocket).catch(
       (e: unknown) => e,
     );

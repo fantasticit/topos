@@ -645,11 +645,15 @@ export class ToposHost {
    * **盘上也没有就什么都不做**，让后面的 `require` 照常抛：那是真的不存在，
    * 凭空造一个只会让一个拼错的标识悄悄变成一个新会话。
    */
-  private async adoptIfOnDisk(sessionId: string, force = false): Promise<void> {
+  private async adoptIfOnDisk(
+    sessionId: string,
+    force = false,
+    targetWorkspaceId?: string,
+  ): Promise<void> {
     if (!force && this.sessions.get(sessionId) !== undefined) {
       return;
     }
-    const workspaceId = this.selectedWorkspaceId;
+    const workspaceId = targetWorkspaceId ?? this.selectedWorkspaceId;
     if (workspaceId === null) {
       failWorkspace();
     }
@@ -819,6 +823,7 @@ export class ToposHost {
     modelProfileId?: string,
     /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
     preapproval?: UnattendedPreapproval,
+    workspaceId?: string,
   ): Promise<HostSession> {
     /*
      * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，
@@ -826,7 +831,15 @@ export class ToposHost {
      */
     return this.dispatchInput(
       sessionId,
-      { id: randomUUID(), at: Date.now(), text, sandboxMode, modelProfileId, preapproval },
+      {
+        id: randomUUID(),
+        at: Date.now(),
+        text,
+        sandboxMode,
+        modelProfileId,
+        preapproval,
+        workspaceId,
+      },
       false,
     );
   }
@@ -856,8 +869,14 @@ export class ToposHost {
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.requireModel(input.modelProfileId);
-    await this.adoptIfOnDisk(sessionId);
+    await this.adoptIfOnDisk(sessionId, false, input.workspaceId);
     const session = this.sessions.require(sessionId);
+    if (input.workspaceId !== undefined && session.workspaceId !== input.workspaceId) {
+      throw new HostError(
+        'SESSION_WORKSPACE_MISMATCH',
+        '会话所属工作区与提交目标不一致。请返回原工作区并重新打开会话后重试。',
+      );
+    }
     if (
       fromQueue
         ? requeueIfFull(this, sessionId, input)

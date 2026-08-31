@@ -88,11 +88,15 @@ description: 创建、修改或排查 Topos 插件，把运行时能力、控制
 
 `addSlashCommand` 的输入模板不是 `addCliCommand` 的替代品；前者用于会话输入，后者是无需进入会话的顶层命令。也不要把 CLI 文件 import 到浏览器入口。
 
+需要向已有桌面会话提交后续请求时，UI 先调用本插件控制方法，由 Node 侧使用 `adapters.host.agentHost.submitToSession(workspaceId, sessionId, text, sandboxMode, modelProfileId?)`。两个作用域标识都必须来自原请求；该端口将 workspaceId 带入排队输入，并在恢复、排队和执行前校验缓存归属。仅检查某工作区的日志后调用旧 `submit(sessionId, ...)` 不够：重启或切换工作区后，同名会话可能属于别处。宿主缺少新端口时明示不支持，不回退到无工作区入口，也不以“当前选中工作区”补值。权限模式由功能明确决定；普通界面选择提交不能借机升级权限。此端口属于 Node Adapter，不是浏览器 `UiServices` 的直接方法。
+
 **当前发行边界**：顶层 CLI 路由只加载官方 catalog 的贡献，不扫描第三方插件目录。动态目录插件当前可贡献会话斜杠命令，但不能承诺安装后直接出现 `topos <自定义命令>`。上文 `addCliCommand` 是官方 catalog 的开发协议，不是第三方动态 CLI 已落地的证明；在注册表中直接调用 command.run 也不等于真实 CLI 发现与执行。
 
 工具需验证 unknown 输入，业务失败返回 `{ok:false, output, code?}`；成功返回可解释的真实结果。全文溢出策略由运行时负责，不自行截断。进度与事件出口可缺席，按可选服务处理。
 
 模型可见的正文必须能从会话日志重建：先写事实，再投影；模型历史投影只能搬运事件里已有字符串，不能临时加标题或拼正文。UI 的展示投影与模型历史投影不是同一层。
+
+工具通知不等于持久化屏障：`tool.finished` 以及中止时的 `run.finished` 都可能早于批次结果落盘。依赖工具结果的 UI 应检查日志调用/结果是否配对，仍有 pending 时条件补读，配对后停止；卸载清理定时器、订阅并忽略迟到响应。根据实际负载选择退避策略，并明确说明异常结果永不落账时是否继续等待；不要用固定睡眠或单次通知推断成功。
 
 提示词属于持续进入模型请求的策略，不是工具目录的另一份抄本。动态插件的提示词 id 使用净化 owner 前缀，when 使用对应 `plugin.<净化owner>`；提示词 order 在 50–89，动态插件拦截器 order 至少 100。随仓定义若有显式能力 flag，以该定义和校验协议为准，不复制另一个插件的特权声明。
 
@@ -104,12 +108,13 @@ description: 创建、修改或排查 Topos 插件，把运行时能力、控制
 
 写操作使用当前 owner 的 `services.control.call`；该代理只允许严格 owner 前缀。跨插件导航用 navigation.openOwner/openReference 等通用端口，跨插件读取使用显式 catalog，不注入 AppState、私有 hook 或任意 RPC bridge。
 
-## App 的 12 个插槽
+## App 的 13 个插槽
 
 贡献 id 采用 `${owner}:${localId}`；路由 key 采用 `plugin:${owner}:${localId}`。列表按 order 与稳定登记顺序排列，keyed 座位冲突要失败并诊断，不能悄悄覆盖其他 owner。
 
 | slot                  | 贡献内容与使用边界                                               |
 | --------------------- | ---------------------------------------------------------------- |
+| `markdown.fence`      | 小写语言 key 与围栏 mount；解析器提供原文和可用会话身份          |
 | `transcript.row`      | 事件 key、受限 project 和行 mount；只写自己 owner 的投影行       |
 | `transcript.tool`     | 工具 key 与工具详情 mount                                        |
 | `transcript.turnTail` | 每轮尾部内容；读取只读 rows/run/session/workspace 摘要           |
@@ -123,7 +128,9 @@ description: 创建、修改或排查 Topos 插件，把运行时能力、控制
 | `mention.source`      | 引用 key、query、open；可提供历史引用 parseLegacy                |
 | `settings.section`    | 设置区 label、description 与 mount                               |
 
-只挂需要的座位，不为了覆盖表格把同一组件挂十二次。可选 scope 为 root、session-maybe、session，按是否需要真实会话选择；缺少 scope 输入不能用类型断言假装它存在。
+只挂需要的座位，不为了覆盖表格把同一组件挂十三次。可选 scope 为 root、session-maybe、session，按是否需要真实会话选择；缺少 scope 输入不能用类型断言假装它存在。
+
+`markdown.fence` 的 `key` 是非空小写语言标识，同一语言只能有一个 owner。挂载输入 `UiMarkdownFenceInput` 为 `{code, language, live, workspaceId?, sessionId?}`；code 由 Markdown 解析器提供且可含末尾换行，不要用正则分割整段 Markdown 或监听宿主 DOM。提交会话动作时声明 `scope: 'session'` 并验证身份；live 期间不接受有外部效果的操作。增量输入复用实例，定稿切树可能重挂，需保留的状态自行按作用域与文档身份维护。未注册或禁用/撤销的语言恢复普通代码块，mount/update 失败时宿主清理并回退源码；非法描述也要由插件提供可读降级。
 
 mount 接收 `(container, input, {owner, services, onDispose})`，仅操作自己的容器；返回 `{update(input), dispose()}`。update 应复用原 UI 根，保留表单与折叠状态；dispose 清 DOM、监听、订阅，异步结果不能在卸载后回写。中途可能抛错的安装资源提前登记 onDispose。React 使用 SDK 公开适配器，不能依赖另一个 root 的 Context 自动继承。
 
@@ -134,6 +141,8 @@ UI 模块可导出 `connect(services)` 安装不依赖开页的同步逻辑，�
 `presentation` 是浏览器安全的数据清单，可给 tools/toolPatterns、assignees、事件与 replay 提供标签、图标、输出方式和受限摘要表达式；不要重新在 App 建工具闭表。复杂转录投影使用 owner 隔离的 extension payload，关联去重使用通用 displayIdentity/references/activity。卸载或失败时保留 L0 原始事件、文本或通用工具降级，不让日志依赖某段 UI 永久在场。
 
 宿主提供的文本编辑、Markdown、消息编辑、头像、文件选择、导航等服务都是可选端口；缺席时明示不可用或提供安全降级。不要复制一整套宿主编辑器，也不要给插件传私有状态树。App 的授权、用户/模型配置与诊断恢复面刻意保留在壳中，不属于可禁用插件。
+
+本地编辑与向模型提交是不同能力；只缺提交服务时，保留安全的本地操作、禁用发送并说明原因，不假装提交成功。键盘快捷提交只复用当前可见、可用的模型动作按钮，不能按原始描述中的顺序触发隐藏页签或折叠区域里的动作，也不能误触测验、排序等本地按钮。兼容声明只覆盖实际支持的数据格式和宿主端口，不将语言别名或静态注册成功写成与参考项目或旧宿主完全等价。
 
 ## 浏览器发行与信任边界
 
@@ -166,6 +175,6 @@ pnpm lint
 pnpm test:coverage
 ```
 
-`builtin-plugins` 的发行测试真实加载官方 Node 入口，UI 构建测试则使用 fixture 验证打包器。App 的 `plugin-bundle-installation.test.ts` 才是十四个官方 UI bundle 的真实动态装载与撤销测试。最小模板测试验证工具、控制调用与挂载卸载，但不能替代实际宿主中的发现、批准、重启和执行链路。交付时同步插件开发说明与受影响的 README，不把业务包迁移后已不存在的 `src/` 路径留给下一位开发者。
+`builtin-plugins` 的发行测试真实加载官方 Node 入口，UI 构建测试则使用 fixture 验证打包器。App 的 `plugin-bundle-installation.test.ts` 才是十五个官方 UI bundle 的真实动态装载与撤销测试。最小模板测试验证工具、控制调用与挂载卸载，但不能替代实际宿主中的发现、批准、重启和执行链路。交付时同步插件开发说明与受影响的 README，不把业务包迁移后已不存在的 `src/` 路径留给下一位开发者。
 
 在主仓工作时，协议参考 `@topos/core` 的公开插件类型和 `@topos/ui-extension` 的公开类型；定时任务可参考 `@topos/plugin-automation` 的 Node 生命周期、控制、CLI 和独立 UI 入口。不要回到旧“编译期能力块另走一条宿主装配线路”的做法。

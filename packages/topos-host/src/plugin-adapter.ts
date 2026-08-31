@@ -2,6 +2,7 @@ import type { PluginProcessContext } from '@topos/core';
 import type { HealthVerdict } from '@topos/core/health';
 
 import type { ToposHost } from './host.js';
+import type { SandboxOption } from './types.js';
 import { prepareHostAssetSelection } from './plugin-asset-selection.js';
 import { readSessionLog } from './session-logs.js';
 import { pluginConfiguration, updatePluginConfiguration } from './plugin-configuration.js';
@@ -79,6 +80,13 @@ export function createAgentHostAdapter(host: ToposHost): object {
     prepareAssetSelection: (workspaceId: string, sessionId: string, selection: unknown) =>
       prepareHostAssetSelection(host, workspaceId, sessionId, selection),
     submit: host.submit.bind(host),
+    submitToSession: (
+      workspaceId: string,
+      sessionId: string,
+      text: string,
+      sandboxMode: SandboxOption,
+      modelProfileId?: string,
+    ) => host.submit(sessionId, text, sandboxMode, modelProfileId, undefined, workspaceId),
   });
 }
 

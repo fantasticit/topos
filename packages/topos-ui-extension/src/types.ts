@@ -3,6 +3,7 @@ import type { UiRowProjector } from './projection.js';
 
 /** App 公开的全部扩展座位。插件只能坐进来，不能自行发明座位。 */
 export const UI_SLOT_NAMES = [
+  'markdown.fence',
   'transcript.row',
   'transcript.tool',
   'transcript.turnTail',
@@ -58,6 +59,20 @@ export interface TranscriptRowContribution extends ContributionBase {
 }
 
 export interface TranscriptToolContribution extends ContributionBase {
+  readonly key: string;
+}
+
+/** 围栏正文由 Markdown 解析器提供，插件不需要解析宿主 DOM。 */
+export interface UiMarkdownFenceInput {
+  readonly code: string;
+  readonly language: string;
+  readonly live: boolean;
+  readonly workspaceId?: string | undefined;
+  readonly sessionId?: string | undefined;
+}
+
+export interface MarkdownFenceContribution extends ContributionBase {
+  /** 小写围栏语言标识；同一语言只允许一个 owner 注册。 */
   readonly key: string;
 }
 
@@ -151,6 +166,7 @@ export interface SettingsSectionContribution extends ContributionBase {
 }
 
 export interface UiContributionMap {
+  readonly 'markdown.fence': MarkdownFenceContribution;
   readonly 'transcript.row': TranscriptRowContribution;
   readonly 'transcript.tool': TranscriptToolContribution;
   readonly 'transcript.turnTail': TranscriptTurnTailContribution;
@@ -170,7 +186,8 @@ export type UiContribution<S extends UiSlotName = UiSlotName> = UiContributionMa
   readonly slot: S;
 };
 
-export type KeyedSlotName = 'transcript.row' | 'transcript.tool' | 'panes.route' | 'mention.source';
+export type KeyedSlotName =
+  'markdown.fence' | 'transcript.row' | 'transcript.tool' | 'panes.route' | 'mention.source';
 
 export interface UiOwnerRegistrar {
   register<S extends UiSlotName>(slot: S, contribution: UiContributionMap[S]): void;

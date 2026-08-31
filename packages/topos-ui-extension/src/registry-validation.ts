@@ -14,6 +14,7 @@ export interface PendingContribution<S extends UiSlotName = UiSlotName> {
 }
 
 export const KEYED_SLOTS: ReadonlySet<UiSlotName> = new Set([
+  'markdown.fence',
   'transcript.row',
   'transcript.tool',
   'panes.route',
@@ -68,6 +69,9 @@ export function assertContribution(
   const localId = contribution.id.startsWith(prefix) ? contribution.id.slice(prefix.length) : '';
   if (!LOCAL_ID.test(localId)) {
     throw new Error(`UI contribution id 必须归 owner ${owner} 所有：${contribution.id}`);
+  }
+  if (slot === 'markdown.fence' && !/^[a-z0-9][a-z0-9._+-]*$/.test(keyOf(contribution) ?? '')) {
+    throw new Error('UI fence language 必须是非空小写语言标识。');
   }
   if (slot === 'nav.item') {
     const route = (contribution as NavItemContribution).route;

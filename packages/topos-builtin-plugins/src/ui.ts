@@ -1,4 +1,5 @@
 import type { UiModule } from '@topos/ui-extension';
+import * as genuiUi from '@topos/plugin-genui/ui';
 import * as contextUi from '@topos/plugin-context/ui';
 import * as wikiUi from '@topos/plugin-wiki/ui';
 import * as imageUnderstandingUi from '@topos/plugin-image-understanding/ui';
@@ -20,6 +21,7 @@ import {
 
 /** 官方插件的 UI 聚合目录；App 只遍历此表，不按插件名称接线。 */
 export const BUILTIN_UI_MODULES: readonly UiModule[] = Object.freeze([
+  genuiUi,
   {
     owner: AUTOMATION_UI_OWNER,
     activateUi: activateAutomationUi,

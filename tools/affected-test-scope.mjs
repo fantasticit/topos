@@ -82,6 +82,22 @@ const PROJECT_SKILL_PREFIXES = [
   '.cursor/rules/',
 ];
 const TARGETED_TESTS_BY_FILE = new Map([
+  ['packages/topos-app/src/MarkdownFence.tsx', ['test/markdown-fence.test.tsx']],
+  [
+    'packages/topos-app/src/MarkdownBody.tsx',
+    [
+      'test/markdown-fence.test.tsx',
+      'test/markdown-plugins.test.tsx',
+      'test/transcript-code.test.tsx',
+      'test/code-copy.test.tsx',
+      'test/markdown-mentions.test.tsx',
+      'test/markdown-link.test.tsx',
+      'test/ui-markdown.test.tsx',
+      'test/collaboration-panel-markdown.test.tsx',
+      'test/team-board-markdown.test.tsx',
+      'test/ask-user-markdown.test.tsx',
+    ],
+  ],
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
