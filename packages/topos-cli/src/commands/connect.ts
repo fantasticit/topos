@@ -75,6 +75,7 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
      * 一条终端问答与 ink 抢同一个屏幕是查起来最费劲的那类现象。
      */
     const plugins = await bootCliKernelPlugins(runtime, {
+      env: spec.env,
       ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
       ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
     });
@@ -84,6 +85,7 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
     // 这正是当初报「每个宿主都要重做一遍」时希望发生的事——理由与登记时机
     // （起跑的第一步，崩了也导得出现场）一字未变，只是换了个负责的人。
     const pair = createInProcessTransportPair();
+    const eventPresentations = plugins.eventPresentations;
 
     const finished = serveRun({
       server: pair.server,
@@ -102,25 +104,45 @@ export function createInProcessConnector(deps: InProcessConnectorDeps = {}): Run
         maxTurns: spec.maxTurns,
         // 可选能力的开关从环境表读，因此它必须一路穿到组合根。
         env: spec.env,
-        pluginTools: plugins.tools,
+        get pluginTools() {
+          return plugins.tools;
+        },
         // 专家那一半与工具一起递：只递工具的话，插件页上有它、模型手上没有。
-        pluginExperts: plugins.experts,
+        get pluginExperts() {
+          return plugins.experts;
+        },
         /*
          * 提示词那两样**必须一起递**：目录进 `promptDirs`、标志进
          * `promptContext.flags`。只递目录的话，那几节的 `when: plugin.<id>` 引用了
          * 一个未声明的标志，`UNKNOWN_FLAG` 把整份系统提示词打死；只递标志的话，
          * 那几节永远不在而且不响。
          */
-        pluginPromptFlags: plugins.promptFlags,
+        get pluginPromptFlags() {
+          return plugins.promptFlags;
+        },
+        get pluginRuntimeContexts() {
+          return plugins.runtimeContexts;
+        },
+        pluginScopes: plugins.scopes,
+        get pluginCapabilities() {
+          return plugins.capabilities;
+        },
+        get pluginControlMethods() {
+          return plugins.controlMethods;
+        },
         pluginPromptDirs: plugins.promptDirectories,
         ...(deps.now === undefined ? {} : { now: deps.now }),
         ...(deps.boundary === undefined ? {} : { boundary: deps.boundary }),
       }),
-    }).finally(() => {
-      runtime.dispose();
+    }).finally(async () => {
+      try {
+        await plugins.dispose();
+      } finally {
+        runtime.dispose();
+      }
     });
 
-    return { client: pair.client, finished };
+    return { client: pair.client, finished, eventPresentations };
   };
 }
 

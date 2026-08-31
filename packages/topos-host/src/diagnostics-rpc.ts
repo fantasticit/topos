@@ -78,12 +78,36 @@ function idsOf(
 }
 
 function selectionOf(params: Record<string, unknown>): DiagnosticsSelection {
-  const taskIds = idsOf(params, 'taskIds', '定时任务选择');
+  const plugins = pluginSelectionOf(params.plugins);
   const sessionIds = idsOf(params, 'sessionIds', '对话选择');
   return {
-    ...(taskIds === undefined ? {} : { taskIds }),
+    ...(plugins === undefined ? {} : { plugins }),
     ...(sessionIds === undefined ? {} : { sessionIds }),
   };
+}
+
+function pluginSelectionOf(
+  value: unknown,
+): Readonly<Record<string, readonly string[]>> | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new HostError(
+      'DIAGNOSTICS_INVALID_SELECTION',
+      '插件资源选择无效，本次导出没有执行。请更新应用后重试。',
+      { rpcCode: -32602 },
+    );
+  }
+  const entries = Object.entries(value).map(([owner, ids]) => {
+    if (owner === '') {
+      throw new HostError('DIAGNOSTICS_INVALID_SELECTION', '插件来源为空，请更新应用后重试。', {
+        rpcCode: -32602,
+      });
+    }
+    return [owner, idsOf({ ids }, 'ids', '插件资源选择')] as const;
+  });
+  return Object.fromEntries(entries) as Readonly<Record<string, readonly string[]>>;
 }
 
 const HANDLERS: Record<

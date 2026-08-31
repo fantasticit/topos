@@ -8,28 +8,33 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
-import type { GuiRow } from '@/transcript-model.js';
+import { applyFrame, emptyTranscript } from '@/transcript-model.js';
 import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
 
-import { createFakeHost } from './fake-host.js';
+import { createFakeHost } from '@/../test/fake-host.js';
 
 afterEach(cleanup);
 
-const runningTask: GuiRow = {
-  id: 'task-1',
-  kind: 'task',
-  seq: 1,
-  frozen: false,
-  preview: '注册插件',
-  status: 'in_progress',
-};
+function taskTranscript(status = 'in_progress') {
+  return applyFrame(emptyTranscript(), {
+    v: 1,
+    kind: 'event',
+    runId: 'r1',
+    seq: 1,
+    ts: 1,
+    event: {
+      type: 'work.delta',
+      added: [{ id: '1', title: '注册插件', scope: 'session', assignee: 'self', status }],
+    },
+  } as ServerFrame);
+}
 
 describe('活跃条目浮坞接进对话页', () => {
   it('转录页且有活跃条目时，面板挂在 App 渲染出的 DOM 里', () => {
     render(
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
-        transcript={{ lastSeq: 1, seen: new Set<string>(), rows: [runningTask] }}
+        transcript={taskTranscript()}
       />,
     );
     expect(document.querySelector('[data-active-dock], [data-active-dock-badge]')).not.toBeNull();
@@ -39,11 +44,7 @@ describe('活跃条目浮坞接进对话页', () => {
     render(
       <App
         initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
-        transcript={{
-          lastSeq: 1,
-          seen: new Set<string>(),
-          rows: [{ ...runningTask, status: 'completed' }],
-        }}
+        transcript={taskTranscript('done')}
       />,
     );
     expect(document.querySelector('[data-active-dock], [data-active-dock-badge]')).toBeNull();
@@ -52,8 +53,12 @@ describe('活跃条目浮坞接进对话页', () => {
   it('不在转录页时不出现面板，哪怕转录里有活跃条目', () => {
     render(
       <App
-        initial={{ ...initialState(), route: 'library', currentSessionId: 'a' }}
-        transcript={{ lastSeq: 1, seen: new Set<string>(), rows: [runningTask] }}
+        initial={{
+          ...initialState(),
+          route: 'plugin:@topos/plugin-artifact:library',
+          currentSessionId: 'a',
+        }}
+        transcript={taskTranscript()}
       />,
     );
     expect(document.querySelector('[data-active-dock], [data-active-dock-badge]')).toBeNull();
@@ -95,8 +100,19 @@ function configuredHost(): ReturnType<typeof createFakeHost> {
     if (method === 'model.list') {
       return { currentId: 'p1', profiles: [{ id: 'p1', displayName: '主模型' }] };
     }
-    if (method === 'desktop.settings') {
+    if (method === '@topos/plugin-app-theme.appearance-read') {
       return { nameSkipped: true, workspaceId: 'main' };
+    }
+    if (method === '@topos/plugin-work.tree') {
+      return [
+        {
+          id: 'w-9',
+          title: '整理上一轮的结论',
+          status: 'in_progress',
+          scope: 'workspace',
+          assignee: 'self',
+        },
+      ];
     }
     return original(method, params);
   };
@@ -129,7 +145,12 @@ describe('活动面板接的是工作项树', () => {
     const host = configuredHost();
     render(
       <App
-        initial={{ ...initialState(), route: 'transcript', currentSessionId: 'a' }}
+        initial={{
+          ...initialState(),
+          route: 'transcript',
+          currentSessionId: 'a',
+          workspaceId: 'main',
+        }}
         bridge={host}
       />,
     );
@@ -151,7 +172,9 @@ describe('活动面板接的是工作项树', () => {
     });
     // `resetRows` 明写没见过的项不建行，所以转录里一定没有这一行——面板上有，
     // 就只可能是从工作项树来的。
-    expect(document.querySelector('[data-dock-target="task-w-9"]')).toBeNull();
-    expect(document.querySelector('[data-dock-row="task-w-9"]')).not.toBeNull();
+    expect(document.querySelector('[data-dock-target="@topos/plugin-work:task:w-9"]')).toBeNull();
+    await waitUntil(
+      () => document.querySelector('[data-dock-row="@topos/plugin-work:task:w-9"]') !== null,
+    );
   });
 });

@@ -2,10 +2,9 @@ import type { ReactNode } from 'react';
 
 import { TranscriptPane } from '@/AppTranscript.js';
 import type { UiSession } from '@/app-state.js';
-import type { LibraryRow } from '@/live-state.js';
 import type { GuiRow } from '@/transcript-model.js';
 
-import { pendingOf, sessionOf } from './fixtures.js';
+import { pendingOf, sessionOf, LIBRARY } from './fixtures.js';
 
 export interface Stage {
   readonly label?: string;
@@ -26,7 +25,7 @@ export function Pane(props: {
   phase?: UiSession['phase'];
   pending?: readonly string[];
   outcomes?: UiSession['requestOutcomes'];
-  library?: readonly LibraryRow[];
+  library?: typeof LIBRARY;
 }) {
   const session = sessionOf({
     phase: props.phase ?? 'idle',
@@ -37,9 +36,7 @@ export function Pane(props: {
     <TranscriptPane
       transcript={{ rows: props.rows, lastSeq: 0, seen: new Set<string>() }}
       session={session}
-      library={props.library ?? []}
-      onOpenLibrary={() => undefined}
-      onOpenFile={() => undefined}
+      uiServices={() => ({ control: { call: async () => props.library ?? [] } })}
     />
   );
 }

@@ -17,9 +17,9 @@
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ActiveDock } from '@/ActiveDock.js';
+import { ActiveDock } from '@topos/plugin-work/ui';
 import { TranscriptPane } from '@/AppTranscript.js';
-import type { GuiRow } from '@/transcript-model.js';
+import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
 
 afterEach(cleanup);
 
@@ -32,10 +32,26 @@ beforeEach(() => {
   });
 });
 
-const activeTasks: readonly GuiRow[] = [
-  { id: 'task-a', kind: 'task', seq: 1, frozen: false, preview: '注册插件', status: 'in_progress' },
-  { id: 'task-b', kind: 'task', seq: 2, frozen: false, preview: '接入审批', status: 'blocked' },
-];
+function tasks(): readonly GuiRow[] {
+  return applyFrame(emptyTranscript(), {
+    v: 1,
+    runId: 'r',
+    seq: 1,
+    ts: 1,
+    kind: 'event',
+    event: {
+      type: 'work.delta',
+      added: [
+        { id: 'a', title: '注册插件', status: 'in_progress', scope: 'session', assignee: 'self' },
+        { id: 'b', title: '接入审批', status: 'blocked', scope: 'session', assignee: 'self' },
+      ],
+    },
+  } as never).rows;
+}
+let activeTasks: readonly GuiRow[] = [];
+beforeEach(() => {
+  activeTasks = tasks();
+});
 
 describe('活跃条目浮坞：锚点降级链（端到端，真实转录 DOM）', () => {
   it('面板列出的每一条，在真实转录里折叠之前都能查到锚点', () => {
@@ -68,13 +84,15 @@ describe('活跃条目浮坞：锚点降级链（端到端，真实转录 DOM）
       'false',
     );
     // 折叠之后，行级锚点确实跟着卸载了——这正是这条用例要复现的缺陷现场。
-    expect(document.querySelector('[data-dock-target="task-a"]')).toBeNull();
+    expect(document.querySelector('[data-dock-target="@topos/plugin-work:task:a"]')).toBeNull();
 
     const card = document.querySelector('[data-task-list]') as HTMLElement;
     const scrollIntoView = vi.fn();
     card.scrollIntoView = scrollIntoView;
 
-    fireEvent.click(document.querySelector('[data-dock-row="task-a"]') as HTMLElement);
+    fireEvent.click(
+      document.querySelector('[data-dock-row="@topos/plugin-work:task:a"]') as HTMLElement,
+    );
 
     // 降级链生效：卡片被滚过去了……
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
@@ -82,7 +100,7 @@ describe('活跃条目浮坞：锚点降级链（端到端，真实转录 DOM）
     expect(document.querySelector('[data-task-list]')?.getAttribute('data-process-open')).toBe(
       'true',
     );
-    expect(document.querySelector('[data-dock-target="task-a"]')).not.toBeNull();
+    expect(document.querySelector('[data-dock-target="@topos/plugin-work:task:a"]')).not.toBeNull();
   });
 
   it('折叠区里的第二条任务同样能各自查到卡片、各自展开', () => {
@@ -100,8 +118,10 @@ describe('活跃条目浮坞：锚点降级链（端到端，真实转录 DOM）
     const card = document.querySelector('[data-task-list]') as HTMLElement;
     card.scrollIntoView = vi.fn();
 
-    fireEvent.click(document.querySelector('[data-dock-row="task-b"]') as HTMLElement);
-    expect(document.querySelector('[data-dock-target="task-b"]')).not.toBeNull();
+    fireEvent.click(
+      document.querySelector('[data-dock-row="@topos/plugin-work:task:b"]') as HTMLElement,
+    );
+    expect(document.querySelector('[data-dock-target="@topos/plugin-work:task:b"]')).not.toBeNull();
   });
 
   it('目标既没有行级锚点、也没有所属卡片时，给出看得见的反馈，不静默失败', () => {
@@ -111,9 +131,13 @@ describe('活跃条目浮坞：锚点降级链（端到端，真实转录 DOM）
      * 用户看得见的反馈标记。
      */
     render(<ActiveDock rows={activeTasks} />);
-    fireEvent.click(document.querySelector('[data-dock-row="task-a"]') as HTMLElement);
+    fireEvent.click(
+      document.querySelector('[data-dock-row="@topos/plugin-work:task:a"]') as HTMLElement,
+    );
     expect(
-      document.querySelector('[data-dock-row="task-a"] ~ [data-dock-row-missing]'),
+      document.querySelector(
+        '[data-dock-row="@topos/plugin-work:task:a"] ~ [data-dock-row-missing]',
+      ),
     ).not.toBeNull();
   });
 });

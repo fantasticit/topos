@@ -5,7 +5,9 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CollaborationPort } from '@/use-collaboration.js';
+import type { ComponentProps } from 'react';
+import type { CollaborationPort } from '@topos/plugin-subagent/ui';
+import { uiMarkdown } from '@/ui-markdown.js';
 
 const rendered: string[] = [];
 
@@ -16,7 +18,15 @@ vi.mock('streamdown', () => ({
   },
 }));
 
-const { CollaborationPanel } = await import('@/CollaborationPanel.js');
+const { CollaborationPanel: OwnerPanel, PluginServicesProvider } =
+  await import('@topos/plugin-subagent/ui');
+function CollaborationPanel(props: ComponentProps<typeof OwnerPanel>) {
+  return (
+    <PluginServicesProvider services={{ markdown: uiMarkdown }}>
+      <OwnerPanel {...props} />
+    </PluginServicesProvider>
+  );
+}
 
 beforeEach(() => rendered.splice(0));
 afterEach(cleanup);

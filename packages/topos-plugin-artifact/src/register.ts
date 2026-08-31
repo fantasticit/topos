@@ -13,12 +13,8 @@
  */
 import path from 'node:path';
 
-import { AGENT_TURN_STOPPING, type Disposer } from '@topos/core';
-import {
-  RUN_INTERCEPTOR_ORDERS,
-  registerRunInterceptor,
-  type RunInterceptorContext,
-} from '@topos/core/extension';
+import { AGENT_TURN_STOPPING, type Disposer, type KernelPluginRegistry } from '@topos/core';
+import { type RunInterceptorContext } from '@topos/core/extension';
 
 import { collectOutputDir } from './artifact/collect.js';
 import {
@@ -95,21 +91,17 @@ function attachOutputCollector({ run, config }: RunInterceptorContext): Disposer
   });
 }
 
-const disposers: Disposer[] = [
-  registerRunInterceptor({
+export function registerArtifact(registry: KernelPluginRegistry): void {
+  registry.addRunInterceptor({
     id: 'output-collector',
     /*
      * 座位仍取自 core 那张**公示表**。相对次序不是本包一家的事：收录器排在最外层
      * （`await next()` 之后才扫），看到的必须是这一轮**所有**拦截器跑完之后的目录状态。
      */
-    order: RUN_INTERCEPTOR_ORDERS['output-collector'],
+    order: ARTIFACT_OUTPUT_ORDER,
+    phase: 'preparation',
     attach: attachOutputCollector,
-  }),
-];
-
-/** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */
-export function uninstallArtifact(): void {
-  for (const off of disposers.splice(0)) {
-    off();
-  }
+  });
 }
+
+export const ARTIFACT_OUTPUT_ORDER = 110;

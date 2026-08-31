@@ -9,6 +9,8 @@ import {
 } from '@topos/plugin-mcp';
 
 import { dispatchControl } from '@/control.js';
+import { openHostPluginScope } from '@/plugin-scopes.js';
+import { registerPluginPermission } from '@/plugin-permissions.js';
 
 import { openWorkspace, withHost } from './support.js';
 
@@ -22,24 +24,24 @@ describe('MCP 工作区授权装配', () => {
       await host.createSession('s-b', 'b');
       const config = mcpConfig();
       const runtime = mcpRuntime();
-      const a1 = await host.mcpWorkspaceApprovals.begin(
-        's-a1',
-        (await host.workspaceOf('a')).scope.dir,
-        config,
-        runtime,
+      const scope = await openHostPluginScope(host, host.process);
+      const pool = await scope.resolve<{
+        begin(
+          id: string,
+          dir: string,
+          config: McpConfigDoc,
+          runtime: McpRuntime,
+        ): Promise<ReadonlySet<string>>;
+        allowTool(id: string, tool: string): Promise<boolean>;
+      }>('@topos/plugin-mcp.approvals');
+      const off = registerPluginPermission(host, 's-a1', ({ request }) =>
+        request.violation.kind === 'host.tool' && request.violation.scope === 'mcp'
+          ? pool.allowTool('s-a1', request.violation.tool)
+          : false,
       );
-      const a2 = await host.mcpWorkspaceApprovals.begin(
-        's-a2',
-        (await host.workspaceOf('a')).scope.dir,
-        config,
-        runtime,
-      );
-      const b = await host.mcpWorkspaceApprovals.begin(
-        's-b',
-        (await host.workspaceOf('b')).scope.dir,
-        config,
-        runtime,
-      );
+      const a1 = await pool.begin('s-a1', (await host.workspaceOf('a')).scope.dir, config, runtime);
+      const a2 = await pool.begin('s-a2', (await host.workspaceOf('a')).scope.dir, config, runtime);
+      const b = await pool.begin('s-b', (await host.workspaceOf('b')).scope.dir, config, runtime);
       const pending = host.requests.parkPermission('s-a1', 'approval-1', {
         type: 'permission',
         toolName: 'mcp__remote__search',
@@ -68,6 +70,7 @@ describe('MCP 工作区授权装配', () => {
         decision: 'allowed-once',
         approvalScope: 'workspace',
       });
+      off();
       expect([a1.has('remote'), a2.has('remote'), b.has('remote')]).toEqual([true, true, false]);
       await expect(
         readMcpWorkspaceApprovalIds(
@@ -79,7 +82,7 @@ describe('MCP 工作区授权装配', () => {
     });
   });
 
-  it('非 MCP 审批不能借工作区范围写入持续授权', async () => {
+  it('没有插件处理器的审批不能写入持续授权', async () => {
     await withHost(async (host) => {
       await openWorkspace(host, 'a');
       await host.createSession('s-a', 'a');
@@ -100,7 +103,9 @@ describe('MCP 工作区授权装配', () => {
         },
       });
 
-      expect('error' in result ? result.error.data : undefined).toEqual({ code: 'INVALID_PARAMS' });
+      expect('error' in result ? result.error.data : undefined).toEqual({
+        code: 'PLUGIN_APPROVAL_UNAVAILABLE',
+      });
       expect(host.requests.get('approval-2')).not.toBeUndefined();
       host.requests.dropSession('s-a');
       await pending;

@@ -6,7 +6,7 @@ import { useEffect, useReducer, useState } from 'react';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { useAppearanceSync } from '@/use-appearance-sync.js';
+import { useThemeConnection as useAppearanceSync } from '@/../test/fixtures/theme-connection.js';
 import { initialState, reduceApp } from '@/app-state.js';
 import { userSkinOf } from '@/skin.js';
 import type { HostBridge } from '@/host-bridge.js';
@@ -35,12 +35,12 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'desktop.settings') {
+      if (method === '@topos/plugin-app-theme.appearance-read') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
         await gate;
-        return { appearance: { scheme: pictured.appearance, skinId: pictured.id } };
+        return { scheme: pictured.appearance, skinId: pictured.id };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === '@topos/plugin-app-theme.skin-list') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
         return [pictured];
       }
@@ -50,11 +50,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
     function Harness() {
       const [bridge, setBridge] = useState<HostBridge | undefined>();
       const [state, dispatch] = useReducer(reduceApp, initialState());
-      useAppearanceSync(
-        bridge,
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
-        dispatch,
-      );
+      useAppearanceSync(bridge, state, dispatch);
       useEffect(() => {
         setBridge(host);
       }, []);
@@ -63,11 +59,13 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
 
     render(<Harness />);
     await waitFor(() => {
-      expect(host.calls.some((entry) => entry.method === 'desktop.settings')).toBe(true);
+      expect(
+        host.calls.some((entry) => entry.method === '@topos/plugin-app-theme.appearance-read'),
+      ).toBe(true);
     });
-    expect(host.calls.filter((entry) => entry.method === 'desktop.remember-appearance')).toEqual(
-      [],
-    );
+    expect(
+      host.calls.filter((entry) => entry.method === '@topos/plugin-app-theme.appearance-write'),
+    ).toEqual([]);
     release();
     await waitFor(() => {
       expect(
@@ -80,11 +78,11 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'desktop.settings') {
+      if (method === '@topos/plugin-app-theme.appearance-read') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
-        return { appearance: { scheme: pictured.appearance, skinId: pictured.id } };
+        return { scheme: pictured.appearance, skinId: pictured.id };
       }
-      if (method === 'desktop.skin.list') {
+      if (method === '@topos/plugin-app-theme.skin-list') {
         host.calls.push({ method, ...(params === undefined ? {} : { params }) });
         return [];
       }
@@ -94,11 +92,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
     function Harness() {
       const [bridge, setBridge] = useState<HostBridge | undefined>();
       const [state, dispatch] = useReducer(reduceApp, initialState());
-      useAppearanceSync(
-        bridge,
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
-        dispatch,
-      );
+      useAppearanceSync(bridge, state, dispatch);
       useEffect(() => {
         setBridge(host);
       }, []);
@@ -113,7 +107,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
     });
     expect(
       host.calls
-        .filter((entry) => entry.method === 'desktop.remember-appearance')
+        .filter((entry) => entry.method === '@topos/plugin-app-theme.appearance-write')
         .map((entry) => entry.params?.skinId),
     ).not.toContain('native');
   });
@@ -128,11 +122,7 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
       apply = (skin) => {
         dispatch({ type: 'skin', skin });
       };
-      useAppearanceSync(
-        bridge,
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
-        dispatch,
-      );
+      useAppearanceSync(bridge, state, dispatch);
       useEffect(() => {
         setBridge(host);
       }, []);
@@ -141,16 +131,20 @@ describe('外观同步不得用缺省盖掉已存皮肤', () => {
 
     render(<Harness />);
     await waitFor(() => {
-      expect(host.calls.some((entry) => entry.method === 'desktop.settings')).toBe(true);
+      expect(
+        host.calls.some((entry) => entry.method === '@topos/plugin-app-theme.appearance-read'),
+      ).toBe(true);
     });
     await waitFor(() => {
       expect(document.querySelector('[data-scheme]')).not.toBeNull();
     });
     apply(pictured);
     await waitFor(() => {
-      expect(host.calls.some((entry) => entry.method === 'desktop.skin.save')).toBe(true);
+      expect(host.calls.some((entry) => entry.method === '@topos/plugin-app-theme.skin-save')).toBe(
+        true,
+      );
     });
-    const saved = host.calls.find((entry) => entry.method === 'desktop.skin.save');
+    const saved = host.calls.find((entry) => entry.method === '@topos/plugin-app-theme.skin-save');
     expect(saved?.params?.id).toBe(pictured.id);
   });
 });

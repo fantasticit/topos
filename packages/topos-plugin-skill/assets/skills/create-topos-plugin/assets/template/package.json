@@ -1,0 +1,22 @@
+{
+  "name": "topos-plugin-echo",
+  "version": "1.0.0",
+  "type": "module",
+  "toposKernel": {
+    "entry": "index.mjs",
+    "registers": {
+      "tools": [
+        "echo"
+      ],
+      "capabilities": [
+        "echo"
+      ],
+      "control": [
+        "status"
+      ],
+      "ui": [
+        "ui/index.js"
+      ]
+    }
+  }
+}

@@ -33,23 +33,32 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { TranscriptPane } from '@/AppTranscript.js';
-import { emptyTranscript, type GuiRow, type TranscriptState } from '@/transcript-model.js';
+import {
+  applyFrame,
+  emptyTranscript,
+  type GuiRow,
+  type TranscriptState,
+} from '@/transcript-model.js';
 
 afterEach(cleanup);
 
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
 function memberRow(name: string, status: string): GuiRow {
-  return {
-    id: `member-${name}`,
-    kind: 'member',
+  return applyFrame(emptyTranscript(), {
+    v: 1,
     seq: 1,
-    frozen: status !== 'running',
-    name,
-    preview: '在做的事',
-    status,
-    expert: 'researcher',
-  } as GuiRow;
+    ts: 1,
+    runId: 'r',
+    kind: 'event',
+    event: {
+      type: 'member.status',
+      member: name,
+      workItemId: name,
+      status,
+      expert: 'researcher',
+    },
+  } as never).rows[0]!;
 }
 
 function board(rows: readonly GuiRow[]): TranscriptState {

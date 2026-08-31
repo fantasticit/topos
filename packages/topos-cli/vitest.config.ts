@@ -17,6 +17,8 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@mcp': path.resolve(__dirname, '../topos-plugin-mcp/src'),
+      '@topos/plugin-mcp/cli': path.resolve(__dirname, '../topos-plugin-mcp/src/cli/index.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       /*
        * 扩展入口。**本包自己不引它**，是 `@topos/plugin-workflow` 引的——而插件的源码
@@ -45,6 +47,7 @@ export default defineConfig({
        */
       '@topos/core/health': path.resolve(__dirname, '../topos-core/src/health/index.ts'),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
+      '@topos/builtin-plugins': path.resolve(__dirname, '../topos-builtin-plugins/src/index.ts'),
       // 同一条规矩、同一个陷阱：`@topos/doctor/node` 必须排在 `@topos/doctor` 前面。
       '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
@@ -70,11 +73,17 @@ export default defineConfig({
       ),
       '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
+      '@topos/plugin-subagent/node': path.resolve(
+        __dirname,
+        '../topos-plugin-subagent/src/node/index.ts',
+      ),
       '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
       '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
       '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
       '@topos/plugin-context': path.resolve(__dirname, '../topos-plugin-context/src/index.ts'),
       '@topos/plugin-artifact': path.resolve(__dirname, '../topos-plugin-artifact/src/index.ts'),
+      '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
+      '@topos/plugin-skill/cli': path.resolve(__dirname, '../topos-plugin-skill/src/cli/index.ts'),
       '@topos/plugin-skill': path.resolve(__dirname, '../topos-plugin-skill/src/index.ts'),
       '@topos/plugin-image-understanding': path.resolve(
         __dirname,

@@ -17,8 +17,9 @@
  *     `@topos/core` 那两个常量回推的就是这一层，铺错一级，提示词整份装配不出来。
  */
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -42,6 +43,14 @@ const conf = JSON.parse(readFileSync(path.join(root, 'src-tauri/tauri.conf.json'
   build: { beforeBuildCommand: string; frontendDist: string };
   bundle: { externalBin?: readonly string[]; resources?: readonly string[] };
 };
+
+/** 让 Node 从真实消费者解析；既允许合法提升，也拒绝从开发仓库补齐缺失依赖。 */
+function bundledDependency(staged: string, consumer: string, name: string): string {
+  const entry = createRequire(path.join(consumer, 'package.json')).resolve(name);
+  const relative = path.relative(realpathSync(staged), realpathSync(entry));
+  expect(relative.startsWith('..') || path.isAbsolute(relative)).toBe(false);
+  return entry;
+}
 
 /**
  * **壳去找后台服务入口的那条路径，从 `lib.rs` 里抠出来，不在这里再写一遍。**
@@ -104,10 +113,14 @@ async function pollForJson(
   file: string,
   ready: (record: Record<string, unknown>) => boolean,
   noise: () => string,
+  alive: () => boolean,
   timeoutMs = 120_000,
 ): Promise<Record<string, unknown>> {
   let last: Record<string, unknown> | undefined;
   const settled = await pollUntil(async () => {
+    if (!alive()) {
+      throw new Error(`后台服务已退出，无法生成连接记录：\n${noise()}`);
+    }
     last = await readJsonOrUndefined(file);
     return last !== undefined && ready(last);
   }, timeoutMs);
@@ -261,25 +274,19 @@ describe('铺出来的包树', () => {
       existsSync(path.join(core, 'prompts')),
       existsSync(path.join(skill, 'assets', 'skills')),
       existsSync(path.join(skill, 'prompts', '56-skills.md')),
-      existsSync(path.join(staged, 'node_modules', '@topos', 'core', 'node_modules', 'openai')),
+      existsSync(bundledDependency(staged, core, 'openai')),
     ]).toEqual([true, true, true, true, true, true, true]);
   });
 
   it('工作区包的外部运行时依赖按真实依赖树铺入 sidecar', () => {
-    const lock = path.join(
-      staged,
-      'node_modules',
-      '@topos',
-      'plugin-memory',
-      'node_modules',
-      'proper-lockfile',
-    );
+    const memory = path.join(staged, 'node_modules', '@topos', 'plugin-memory');
+    const lock = path.dirname(bundledDependency(staged, memory, 'proper-lockfile/package.json'));
 
     expect([
       existsSync(path.join(lock, 'package.json')),
-      existsSync(path.join(lock, 'node_modules', 'graceful-fs', 'package.json')),
-      existsSync(path.join(lock, 'node_modules', 'retry', 'package.json')),
-      existsSync(path.join(lock, 'node_modules', 'signal-exit', 'package.json')),
+      existsSync(bundledDependency(staged, lock, 'graceful-fs')),
+      existsSync(bundledDependency(staged, lock, 'retry')),
+      existsSync(bundledDependency(staged, lock, 'signal-exit')),
     ]).toEqual([true, true, true, true]);
   });
 
@@ -406,19 +413,25 @@ describe('铺出来的包树', () => {
   });
 
   /**
-   * **命令行不进包，连同它那一支第三方依赖。**
-   *
-   * 它进包是为了让壳去执行 `topos daemon start`；壳直接执行后台服务之后，那条理由
-   * 整个没有了，而它带来的代价是实打实的：`ink` → react / react-reconciler /
-   * es-toolkit / yoga-layout…… 一支 38 个包、约 24 MB，一个字节都买不到东西。
+   * 壳直接执行后台服务，命令行与终端渲染器不应进入发行树。
+   * React 同时被插件界面使用，不能再把它当成命令行独占依赖排除。
    */
-  it('命令行与它那一支第三方依赖都不在包里', () => {
+  it('命令行及终端专属依赖不在包里，插件界面的共享 React 依赖可正常解析', () => {
     expect(SIDECAR_PACKAGES.map((one) => one.name)).not.toContain('@topos/cli');
     expect([
       existsSync(path.join(staged, 'node_modules', '@topos', 'cli')),
-      existsSync(path.join(staged, 'node_modules', 'react')),
+      existsSync(path.join(staged, 'node_modules', 'yoga-layout')),
       existsSync(path.join(staged, 'node_modules', 'ink')),
     ]).toEqual([false, false, false]);
+    expect(
+      existsSync(
+        bundledDependency(
+          staged,
+          path.join(staged, 'node_modules', '@topos', 'plugin-app-theme'),
+          'react',
+        ),
+      ),
+    ).toBe(true);
   });
 
   /**
@@ -458,6 +471,7 @@ describe('铺出来的包树', () => {
         record,
         (one) => one.bootstrap !== undefined,
         () => noise.join(''),
+        () => child.exitCode === null && child.signalCode === null,
       );
 
       expect([armed.v, armed.address, armed.pid]).toEqual([2, '127.0.0.1', child.pid]);
@@ -476,6 +490,7 @@ describe('铺出来的包树', () => {
         record,
         (one) => one.bootstrap === undefined,
         () => noise.join(''),
+        () => child.exitCode === null && child.signalCode === null,
       );
       expect(burned.bootstrap).toBeUndefined();
 
@@ -488,6 +503,10 @@ describe('铺出来的包树', () => {
       }
 
       expect(await pollUntil(() => !existsSync(record))).toBe(true);
+      expect(await pollUntil(() => child.exitCode !== null || child.signalCode !== null)).toBe(
+        true,
+      );
+      expect([child.exitCode, child.signalCode]).toEqual([0, null]);
     } finally {
       child.kill('SIGKILL');
       await rm(home, { recursive: true, force: true });
@@ -499,7 +518,9 @@ describe('铺出来的包树', () => {
     expect([
       lstatSync(path.join(staged, 'node_modules', '@topos', 'core')).isSymbolicLink(),
       lstatSync(
-        path.join(staged, 'node_modules', '@topos', 'core', 'node_modules', 'openai'),
+        path.dirname(
+          bundledDependency(staged, path.join(staged, 'node_modules', '@topos', 'core'), 'openai'),
+        ),
       ).isSymbolicLink(),
     ]).toEqual([false, false]);
   });
@@ -783,9 +804,8 @@ describe('打包用哪一份 Node', () => {
 /**
  * **宿主的每一个 workspace 运行时依赖都得在铺包清单里。**
  *
- * `run-wiring.ts` 顶层 import 六个能力块插件。少铺任何一个，Node 在**加载宿主入口
- * 那一刻**就以 `ERR_MODULE_NOT_FOUND` 死掉——桌面端的现象是 sidecar 起不来，
- * 而 `tauri build` 全程一个字都不说（它只管把目录塞进包里）。
+ * 宿主经聚合目录加载官方插件。少铺聚合目录或任何传递依赖，Node 在加载宿主入口
+ * 时就可能以 `ERR_MODULE_NOT_FOUND` 退出，而 Tauri 只负责把目录塞进安装包。
  *
  * 这个洞不是某一次搬家引进的：记忆 / 上下文 / 流程三块外置时就漏了，工作项 /
  * 子代理 / 团队三块又照原样扩大了三倍。判据因此**从依赖表推**，而不是再手写一份
@@ -808,9 +828,21 @@ describe('铺包清单覆盖宿主的全部 workspace 依赖', () => {
     const workspaceDeps = workspaceDepsOf('topos-host');
     const staged = new Set<string>(SIDECAR_PACKAGES.map((one) => one.name));
 
-    // 防空头支票：依赖表塌成空的话，下面那条永远成立。
-    expect(workspaceDeps.length).toBeGreaterThanOrEqual(6);
+    // 宿主只直接依赖协议与聚合目录；插件闭包由目录声明，不按包数量猜结构。
+    expect(workspaceDeps).toEqual(
+      expect.arrayContaining(['@topos/core', '@topos/builtin-plugins']),
+    );
+    expect(workspaceDeps.some((name) => name.startsWith('@topos/plugin-'))).toBe(false);
     expect(workspaceDeps.filter((name) => !staged.has(name))).toEqual([]);
+  });
+
+  it('全部workspace传递依赖都随消费者进入发行树，聚合目录与UI SDK也不例外', () => {
+    const staged = new Set(SIDECAR_PACKAGES.map((one) => one.name));
+    for (const one of SIDECAR_PACKAGES) {
+      expect(workspaceDepsOf(one.dir).filter((name) => !staged.has(name))).toEqual([]);
+    }
+    expect(staged.has('@topos/builtin-plugins')).toBe(true);
+    expect(staged.has('@topos/ui-extension')).toBe(true);
   });
 
   /**

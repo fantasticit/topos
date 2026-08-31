@@ -4,37 +4,24 @@
  * 留出余量给以后的新增（比如这次接进来的 `ActiveDock`）。
  */
 import type { HostActions } from './host-actions.js';
+import type { UiServicesFactory } from '@topos/ui-extension';
 import type { SubmitErrorProps } from './SubmitError.js';
 import type { KernelPluginListing } from './kernel-plugin-commands.js';
 import type { PluginCommandListing } from './plugin-slash-commands.js';
-import type { TeamBoardData } from './team-board-data.js';
 import type { RequestAnswer } from './pending-request.js';
 import type { buildPayload } from './slash.js';
 import type { TranscriptState } from './transcript-model.js';
-import type { SummonRef, WorkItemView } from '@topos/core/protocol';
-import type { DormantSkillsPort } from './use-dormant-skills.js';
 import type { DiagnosticsPort } from './use-observability.js';
-import type { MemoryPort } from './use-memory.js';
-import type { McpPort } from './use-mcp.js';
-import type { TeamPicker } from './use-team-picker.js';
-import type { SummonPort } from './use-summon.js';
 import type { SessionQueuePort } from './use-session-queue.js';
-import type { AppState, AppAction, LaunchpadAsset } from './app-state.js';
+import type { AppState, AppAction } from './app-state.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
-import type { ContextUsage } from './context-usage.js';
-import type { CollaborationPort } from './use-collaboration.js';
-import type {
-  ListedAsset,
-  LibraryRow,
-  ListedModel,
-  ListedWorkspace,
-  CapabilityRow,
-} from './live-state.js';
+import type { ListedModel, ListedWorkspace, CapabilityRow } from './live-state.js';
 
 export interface ShellProps {
+  /** 插件 mount 可见的通用能力代理；不得放入领域专属端口。 */
+  uiServices?: UiServicesFactory | undefined;
   state: AppState;
   dispatch: (action: AppAction) => void;
-  assets: readonly LaunchpadAsset[];
   /** 用户希望被怎么称呼。起始页拿它打招呼；空串即还没填过。 */
   userName: string;
   transcript: TranscriptState;
@@ -43,25 +30,10 @@ export interface ShellProps {
   historicalFinishedAts?: readonly (number | undefined)[] | undefined;
   /** 与历史助手轮次对齐的原运行标识，用于恢复每轮产物归属。 */
   historicalRunIds?: readonly (string | undefined)[] | undefined;
-  /**
-   * 当前会话那棵**工作项树的完整投影**（`LiveState.workTrees[sessionId]`）。
-   *
-   * 与 `transcript` 并列而不是从它里面算：`TranscriptState.rows` 是「这条会话见过的
-   * 那部分」（`transcript-work.ts` 的 `resetRows` 明写没见过的项不建行），拿它去断言
-   * 事实会分母缺项、画依赖会悬空边——而长运行与跨会话正是活动面板存在的全部理由
-   * （`topos-team-activity` design.md D5）。
-   *
-   * **不给即退化成只有转录那一半**：面板照常显示这条会话里跑着的东西，只是没有
-   * 进度与依赖两格。
-   */
-  workTree?: readonly WorkItemView[] | undefined;
   liveConnected: boolean;
   workspaces: readonly ListedWorkspace[];
   models: readonly ListedModel[];
   currentModelId: string | null;
-  library: readonly LibraryRow[];
-  skills: readonly ListedAsset[];
-  experts: readonly ListedAsset[];
   /** 十一个能力块。**与内核级插件分开**，见 `CapabilityPane`。 */
   capabilities: readonly CapabilityRow[];
   /**
@@ -77,48 +49,20 @@ export interface ShellProps {
    * 为什么；只接后者的话，插件页上写着"某条命令未启用"，而生效的那些一条也用不了。
    */
   pluginCommands: PluginCommandListing;
-  teams: readonly string[];
-  board: TeamBoardData;
-  /**
-   * 输入框 `+` 号里那一档。**与上面的 `teams` 分开**：那一份是工作区自己登记的
-   * （看板用它），这一份还含包自带的那几个——选择器要的是"我能选什么"。
-   */
-  teamPicker?: TeamPicker | undefined;
-  /**
-   * 专家与专家团：目录页、`/` 与 `+` 里那两档、输入框下方那枚芯片，**四处共用这一份**。
-   * **不给即那四处都不出现**（与 `actions` / `diagnostics` 同一套待遇），不是点了没反应。
-   */
-  summon?: SummonPort | undefined;
   /**
    * 当前会话还排着的那些话，以及对它们的四种操作。
    *
-   * **不给即排队条整条不渲染**（与 `summon` 同一套待遇）：没连上后台服务、或者还没
+   * **不给即排队条整条不渲染**：没连上后台服务、或者还没
    * 有当前会话时就是这一档，摆一根点了没反应的条比不摆更糟。
    */
   queue?: SessionQueuePort | undefined;
   /** 当前会话中可直接联系的 Agent 与持久消息记录。 */
-  collaboration?: CollaborationPort | undefined;
-  /**
-   * 技能页上那句「另有 N 个技能由已安装的专家提供」。**不给即那一句不出现。**
-   *
-   * 它是「自带技能跟着主人走」那条裁决的必要配套：没有它，用户装了一批专家包而
-   * 技能页上一份都不出现，屏幕上是一片正常的空白（`AppPanes.tsx` 那一栏上有全文）。
-   */
-  dormantSkills?: DormantSkillsPort | undefined;
-  /**
-   * 从目录页召唤一位：**开一个新任务**并把开场白（第二个入参）填进输入框。
-   * **不给即目录页那条召唤通栏与「试试这样问我」都不摆**。与 `summon.onSummon`
-   * （落在当前会话上的那一条）刻意分开，理由在 `AppPanes.tsx` 那一栏上。
-   */
-  onSummonTask?: ((ref: SummonRef, prompt: string) => void) | undefined;
   /** 界面能对宿主做的那些事，已绑好当前工作区。**不给即那些入口都不出现**。 */
   actions?: HostActions | undefined;
   /** 统计、自检、inspect 与失败清单。**不给即设置里那两格不出现**。 */
   diagnostics?: DiagnosticsPort | undefined;
   /** 用户级与当前工作区的长期记忆。没连上宿主时不给，设置入口随之隐藏。 */
-  memory?: MemoryPort | undefined;
   /** 用户级 MCP 服务器管理。 */
-  mcp?: McpPort | undefined;
   lastError: string;
   /** 输入框旁边那条失败提示的全部入参（含码与「强制接管」）。见 `submitErrorOf`。 */
   submitError?: SubmitErrorProps | undefined;
@@ -142,7 +86,5 @@ export interface ShellProps {
   /** 保存输入框的发送快捷键。不给即设置里不摆一个无法持久化的选项。 */
   onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   /** 点击输入框的用量入口时，按当前会话即时读取模型上下文明细。 */
-  onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
   onSelectModel: (profileId: string) => void;
-  onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
 }

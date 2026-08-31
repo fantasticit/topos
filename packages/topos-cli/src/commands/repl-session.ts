@@ -27,10 +27,9 @@ import type {
 import type { PluginCommandSource } from '@topos/core/plugin-commands';
 // 三层叠加的技能来源由插件给——core 的 `WorkspaceContext` 不认识技能，与 `skill.ts`
 // 读取已装技能名单同一条路（见该文件顶部注释）。
-import { workspaceSkillSource } from '@topos/plugin-skill';
+import { pluginReservedCommandNames } from './plugin-catalog.js';
 // 知识库那一条 `/wiki`。**它不走 `addSlashCommand`**——那是三方 `.mjs` 插件的注册面，
 // 而本包是仓内的编译期能力块，由本组合根直接装配（理由写在 `plugin-wiki/src/commands.ts`）。
-import { wikiCommandSource } from '@topos/plugin-wiki';
 
 import { createInProcessTransportPair } from '../transport/inproc.js';
 import type { SlashCompositionRequest } from '../repl/commands.js';
@@ -181,8 +180,12 @@ async function pluginCommandsFor(
      * 知识库在本宿主上**无条件装**（`runtime-plugin-wiring.ts` 那句「本包不给第二个
      * 开关」），因此这里也无条件贡献：命令在、工具在、提示词节也在，三者同进同出。
      */
-    sources: [wikiCommandSource(), ...pluginCommandSourcesOf(plugins.commands)],
-    skills: await workspaceSkillSource(workspace).list(),
+    sources: pluginCommandSourcesOf(plugins.commands),
+    skills: await pluginReservedCommandNames(
+      plugins.controlMethods,
+      { process: workspace.process, adapters: { host: { openWorkspace: async () => workspace } } },
+      workspace.scope.workspaceId,
+    ),
   };
 }
 
@@ -214,6 +217,7 @@ async function openReplRuntime(
     ...(transport === undefined ? {} : { modelTransport: transport }),
   });
   const plugins = await bootCliKernelPlugins(runtime, {
+    env,
     ...(deps.pluginTrust === undefined ? {} : { confirm: deps.pluginTrust }),
     ...(deps.onPluginNotice === undefined ? {} : { onNotice: deps.onPluginNotice }),
   });
@@ -259,13 +263,29 @@ function turnRunBodyOf(input: {
     prompt: spec.prompt,
     sandboxMode: input.sandboxMode,
     env: input.env,
-    pluginTools: plugins.tools,
-    pluginExperts: plugins.experts,
+    get pluginTools() {
+      return plugins.tools;
+    },
+    get pluginExperts() {
+      return plugins.experts;
+    },
     /*
      * 提示词标志。目录那一半在 `openWorkspaceAt` 里给——两者同进同出，
      * 只给目录的话 `UNKNOWN_FLAG` 会把整份系统提示词打死。
      */
-    pluginPromptFlags: plugins.promptFlags,
+    get pluginPromptFlags() {
+      return plugins.promptFlags;
+    },
+    get pluginRuntimeContexts() {
+      return plugins.runtimeContexts;
+    },
+    pluginScopes: plugins.scopes,
+    get pluginCapabilities() {
+      return plugins.capabilities;
+    },
+    get pluginControlMethods() {
+      return plugins.controlMethods;
+    },
     requiredEnforcement: input.requiredEnforcement,
     maxTurns: spec.maxTurns,
     ...(deps.now === undefined ? {} : { now: deps.now }),
@@ -309,9 +329,10 @@ export async function openReplSession(
   counters.sessionsOpened += 1;
   let modelName = config.endpoint?.model ?? '';
 
-  const renew = (): string => {
+  const renew = async (): Promise<string> => {
     // 先开新的再关旧的会绕开"同一时刻两个会话都活着"的疑问；这里顺序反过来也无妨，
     // 因为会话之间没有共享状态——**但旧的必须真的关掉**，否则 `/new` 只是换了个名字。
+    await plugins.scopes.release(session);
     session.dispose();
     session = openSession(workspace, `session-${now()}-${counters.sessionsOpened}`);
     counters.sessionsOpened += 1;
@@ -335,6 +356,7 @@ export async function openReplSession(
 
     beginTurn(spec: TurnSpec): Promise<RunConnection> {
       const pair = createInProcessTransportPair();
+      const eventPresentations = plugins.eventPresentations;
       const finished = serveRun({
         server: pair.server,
         runId: spec.runId,
@@ -352,7 +374,7 @@ export async function openReplSession(
           spec,
         }),
       });
-      return Promise.resolve({ client: pair.client, finished });
+      return Promise.resolve({ client: pair.client, finished, eventPresentations });
     },
 
     renew,
@@ -367,6 +389,8 @@ export async function openReplSession(
       // 存成持久的默认值（与 `topos ws use` 同一条规矩）。
       const opened = await openWorkspaceAt(next, false);
       await runtime.docs.write(SELECTION_DOC_KEY, JSON.stringify({ workspaceId: next }));
+      await plugins.scopes.release(session);
+      await plugins.scopes.release(workspace);
       session.dispose();
       workspace.dispose();
       workspace = opened;
@@ -375,10 +399,14 @@ export async function openReplSession(
       session = openSession(workspace, `session-${now()}-${counters.sessionsOpened}`);
       counters.sessionsOpened += 1;
     },
-    dispose(): void {
-      session.dispose();
-      workspace.dispose();
-      runtime.dispose();
+    async dispose(): Promise<void> {
+      try {
+        await plugins.dispose();
+      } finally {
+        session.dispose();
+        workspace.dispose();
+        runtime.dispose();
+      }
     },
   };
 }

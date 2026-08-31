@@ -75,3 +75,4 @@ export { WIKI_PROMPT_ORDER, wikiPromptDir, wikiPromptFlags } from './prompts.js'
  * 画成一枚名叫 `wiki` 的技能芯片，而没有任何一处报错。
  */
 export { WIKI_COMMANDS, WIKI_COMMAND_NAME, wikiCommandSource } from './commands.js';
+export { WIKI_BUILTIN_PLUGIN } from './builtin-plugin.js';

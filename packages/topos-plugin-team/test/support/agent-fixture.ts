@@ -23,6 +23,8 @@
  * 真提示词装配、真边界解析——它们正是接线容易错的地方。
  */
 import fs from 'node:fs';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { TEAM_BUILTIN_PLUGIN } from '@/node/builtin-plugin';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -112,6 +114,8 @@ export interface AgentFixtureOptions {
 }
 
 export async function makeAgentFixture(options: AgentFixtureOptions): Promise<AgentFixture> {
+  const plugins = createKernelPluginRegistry();
+  await activateKernelPluginDefinition(plugins, TEAM_BUILTIN_PLUGIN, { provenance: 'builtin' });
   // mkdtemp 之后必须 realpath：macOS 的 tmpdir 本身是软链，不解析的话工作区根
   // 与工具解析出来的路径差一个前缀，边界判定测的就不是边界了。
   const home = fs.realpathSync.native(fs.mkdtempSync(path.join(tmpdir(), 'topos-agent-')));
@@ -164,6 +168,7 @@ export async function makeAgentFixture(options: AgentFixtureOptions): Promise<Ag
     },
 
     async cleanup(): Promise<void> {
+      plugins.dispose();
       run.dispose();
       workspace.dispose();
       runtime.dispose();

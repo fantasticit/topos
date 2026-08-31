@@ -13,8 +13,15 @@ import { fileURLToPath } from 'node:url';
  * **引本包的入口**：`compaction.summary` 的投影规则由 `src/register.ts` 的 import
  * 副作用装上。只引 `@/compact` 的话摘要照样落盘，而"重放出来的历史"会全是空的。
  */
-import '@/index';
-import { afterEach, describe, expect, it } from 'vitest';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { CONTEXT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+import { MEMORY_BUILTIN_PLUGIN } from '@topos/plugin-memory/node';
+const registry = createKernelPluginRegistry();
+await activateKernelPluginDefinition(registry, CONTEXT_BUILTIN_PLUGIN, { provenance: 'builtin' });
+await activateKernelPluginDefinition(registry, MEMORY_BUILTIN_PLUGIN, { provenance: 'builtin' });
+afterAll(() => registry.dispose());
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
 import { COMPACTION_SUMMARY_PREFIX, CONTEXT_TELEMETRY_KEYS, compactSession } from '@/compact';
 import { memoryContextEvent } from '@topos/plugin-memory';

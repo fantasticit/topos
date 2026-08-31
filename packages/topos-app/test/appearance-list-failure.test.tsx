@@ -16,7 +16,6 @@ import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { App } from '@/App.js';
-import { adoptAppearance } from '@/appearance-sync.js';
 import { initialState } from '@/app-state.js';
 
 import { createFakeHost } from './fake-host.js';
@@ -44,16 +43,19 @@ function listableHost(flags: { listBroken: boolean }): ReturnType<typeof createF
   const host = createFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
-    if (method === 'desktop.settings') {
-      return { appearance: { skinId: OCEAN.id, scheme: 'dark' } };
+    if (method === '@topos/plugin-app-theme.appearance-read') {
+      return { skinId: OCEAN.id, scheme: 'dark' };
     }
-    if (method === 'desktop.skin.list') {
+    if (method === '@topos/plugin-app-theme.skin-list') {
       if (flags.listBroken) {
         throw new Error('宿主通道已断开。');
       }
       return [OCEAN, SAND];
     }
-    if (method === 'desktop.remember-appearance' || method === 'desktop.skin.save') {
+    if (
+      method === '@topos/plugin-app-theme.appearance-write' ||
+      method === '@topos/plugin-app-theme.skin-save'
+    ) {
       return {};
     }
     return original(method, params);
@@ -71,18 +73,6 @@ afterEach(() => {
 });
 
 describe('主题清单读不出来', () => {
-  it('adoptAppearance 把失败抛出去，而不是拿一张空清单去覆盖', async () => {
-    const host = listableHost({ listBroken: true });
-    const seen: string[] = [];
-
-    await expect(
-      adoptAppearance(host, (action) => {
-        seen.push(action.type);
-      }),
-    ).rejects.toThrow('宿主通道已断开。');
-    expect(seen).toEqual([]);
-  });
-
   /*
    * 灌回那条路也得有出口。它此前是 `pullAppearance(...).then().finally()`——**一条
    * `catch` 都没有**，于是 `desktop.settings` 抛出去时那次拒绝无人接手（Node 22 对
@@ -110,7 +100,7 @@ describe('主题清单读不出来', () => {
     const before = document.querySelectorAll('[data-skin-option]').length;
 
     flags.listBroken = true;
-    host.emit({ type: 'desktop', change: 'appearance' });
+    host.emit({ type: 'configuration', namespace: 'desktop' });
 
     await waitFor(() => {
       expect(document.querySelector('[data-host-error]')).not.toBeNull();

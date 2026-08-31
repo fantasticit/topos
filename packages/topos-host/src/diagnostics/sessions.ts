@@ -40,7 +40,6 @@ export interface SessionRef {
    * 分得开，`missingNote` 的措辞就靠它。
    */
   readonly workspaceId: string;
-  readonly automationTaskId?: string;
   /**
    * **这一条是从一条真实的运行记录推出来的。**
    *
@@ -50,14 +49,13 @@ export interface SessionRef {
    *
    * **内部用，不进包**（`collectSessions` 逐字段搭输出，不 `...ref` 整个摊开）。
    */
-  readonly viaRunRecord?: boolean;
+  readonly viaRecord?: boolean;
 }
 
 /** 包里一条会话的样子。**字段名就是它在文件里的样子。** */
 export interface ExportedSession {
   readonly sessionId: string;
   readonly workspaceId: string;
-  readonly automationTaskId?: string;
   /** 原样的事件记录（`StoredRecord<SessionEvent>[]`）。读不出来时是空数组。 */
   readonly records: readonly unknown[];
   /** 它派出去的子代理与成员会话，递归。 */
@@ -126,7 +124,7 @@ function noteOf(error: unknown): string {
 function missingNote(ref: SessionRef, unreadableCount: number): string {
   const head = `盘上找不到对话「${ref.sessionId}」的日志`;
   const body =
-    ref.viaRunRecord === true
+    ref.viaRecord === true
       ? `${head}：这次触发留下了运行记录，却没有留下对话内容。`
       : `${head}。它可能已被删除。`;
   /*
@@ -172,7 +170,6 @@ export async function collectSessions(
     const head = {
       sessionId: ref.sessionId,
       workspaceId: ref.workspaceId,
-      ...(ref.automationTaskId === undefined ? {} : { automationTaskId: ref.automationTaskId }),
     };
     const home = index.homeOf.get(ref.sessionId);
     if (home === undefined) {

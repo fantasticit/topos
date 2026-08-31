@@ -13,17 +13,22 @@
  * **同一个 `MentionChip`**（编辑器那条经 `MentionNodeView` 也是它），所以芯片长相不变，
  * 少掉的只是转录里每条消息一个编辑器实例。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { UserMessage } from '@/UserMessage.js';
+import { appUiExtensions } from '@/ui-extensions.js';
+import { TranscriptExtensionContext } from '@/ui-transcript-context.js';
 
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  appUiExtensions.disposeOwner('fixture-reference');
+});
 
 describe('用户消息', () => {
   it('mention 画成芯片', () => {
@@ -47,25 +52,31 @@ describe('用户消息', () => {
     expect(view.container.textContent).toContain('\n');
   });
 
-  it('文件 mention 可点开', () => {
+  it('插件引用由对应来源打开，不需要宿主识别引用种类', async () => {
     const opened: string[] = [];
+    appUiExtensions.register('fixture-reference', 'mention.source', {
+      id: 'fixture-reference:mention',
+      key: 'fixture',
+      label: '引用',
+      mount: () => undefined,
+      open: (item) => {
+        opened.push(item.id);
+      },
+    });
     const view = render(
-      <UserMessage
-        text="看看 @file{notes.md}"
-        onOpenFile={(id) => {
-          opened.push(id);
-        }}
-      />,
+      <TranscriptExtensionContext.Provider value={{ services: () => ({}) }}>
+        <UserMessage text="看看 @fixture{notes.md}" />
+      </TranscriptExtensionContext.Provider>,
     );
 
-    const chip = view.container.querySelector('[data-mention-kind="file"]');
+    const chip = view.container.querySelector('[data-mention-kind="fixture"]');
     expect(chip?.getAttribute('data-mention-open')).toBe('true');
     (chip as HTMLElement).click();
-    expect(opened).toEqual(['notes.md']);
+    await waitFor(() => expect(opened).toEqual(['notes.md']));
   });
 
-  it('技能与专家的芯片不挂点击——它们没有可打开的东西', () => {
-    const view = render(<UserMessage text="@skill{a} @expert{b}" onOpenFile={() => undefined} />);
+  it('未提供服务端口的引用保持只读', () => {
+    const view = render(<UserMessage text="@skill{a} @expert{b}" />);
 
     for (const kind of ['skill', 'expert']) {
       expect(

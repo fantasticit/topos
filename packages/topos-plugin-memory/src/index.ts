@@ -20,7 +20,6 @@ import { fileURLToPath } from 'node:url';
 
 import type { SectionOrigin } from '@topos/core';
 
-import './register.js';
 import { MEMORY_PLUGIN_ID } from './register.js';
 
 export { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from './model-slots.js';
@@ -160,7 +159,7 @@ export {
   type MemoryConfig,
 } from './runtime.js';
 
-export { MEMORY_PLUGIN_ID, memoryToolExtension, uninstallMemory } from './register.js';
+export { MEMORY_PLUGIN_ID, memoryToolExtension } from './register.js';
 
 /**
  * 本包自带的提示词节所在目录（`52-memory.md`）。

@@ -59,9 +59,13 @@ describe('本包的提示词节按标志开关', () => {
     const closed = await assembleWith({});
     const opened = await assembleWith({ [SUBAGENT_PROMPT_FLAG]: true });
 
-    expect(closed.sections.some((section) => section.id === 'subagent')).toBe(false);
+    expect(closed.sections.some((section) => section.id === 'topos_plugin_subagent.main')).toBe(
+      false,
+    );
     expect(closed.text).not.toContain('输入输出比');
-    expect(opened.sections.some((section) => section.id === 'subagent')).toBe(true);
+    expect(opened.sections.some((section) => section.id === 'topos_plugin_subagent.main')).toBe(
+      true,
+    );
     expect(opened.text).toContain('输入输出比');
   });
 
@@ -83,7 +87,7 @@ describe('本包的提示词节按标志开关', () => {
     const orderOf = (id: string): number =>
       opened.sections.findIndex((section) => section.id === id);
 
-    expect(orderOf('safety')).toBeLessThan(orderOf('subagent'));
+    expect(orderOf('safety')).toBeLessThan(orderOf('topos_plugin_subagent.main'));
   });
 });
 
@@ -103,7 +107,9 @@ describe('重复与残留的提示词纪律：子代理那一条', () => {
     const opened = await assembleWith({ [SUBAGENT_PROMPT_FLAG]: true });
 
     expect(closed.text).not.toContain(SUBAGENT_RETRY_OF_FIELD);
-    expect(opened.sections.some((section) => section.id === 'subagent')).toBe(true);
+    expect(opened.sections.some((section) => section.id === 'topos_plugin_subagent.main')).toBe(
+      true,
+    );
     expect(opened.text).toContain(SUBAGENT_RETRY_OF_FIELD);
   });
 });

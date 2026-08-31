@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { MentionText } from './MentionText.js';
-import { parseMentions, serializeMention } from './mention.js';
-import { skillCapsuleOf } from './slash.js';
+import { hydrateLegacyReference } from './legacy-reference.js';
+import { useUiContributions } from './ui-extensions.js';
 
 /**
  * 用户说过的那句话，在转录里的样子。
@@ -26,33 +26,7 @@ import { skillCapsuleOf } from './slash.js';
  * 编辑器那条路上这个 bug 同样在：`docOf` 把整段文本塞进**一个**段落节点，
  * ProseMirror 也不会把 `\n` 变成换行——所以那不是"编辑器渲染得更好"，是两边都错。
  */
-export function UserMessage(props: { text: string; onOpenFile?: (id: string) => void }): ReactNode {
-  return (
-    <MentionText
-      text={hydrateUserText(props.text)}
-      {...(props.onOpenFile === undefined ? {} : { onOpenFile: props.onOpenFile })}
-    />
-  );
-}
-
-/**
- * 老日志里的技能胶囊补成 mention。
- *
- * 那时提交上去的是 `skill:<id> 正文` 这种形态，没有 `@skill{...}`。不补的话，
- * 同一份技能在新旧两段对话里一个是芯片、一个是裸文本。
- */
-function hydrateUserText(text: string): string {
-  if (parseMentions(text).length > 0) {
-    return text;
-  }
-  const capsule = skillCapsuleOf(text);
-  if (capsule === undefined) {
-    return text;
-  }
-  const token = serializeMention({
-    kind: 'skill',
-    id: capsule.skillId,
-    label: capsule.skillId,
-  });
-  return capsule.rest === '' ? token : `${token} ${capsule.rest}`;
+export function UserMessage(props: { text: string }): ReactNode {
+  const sources = useUiContributions('mention.source');
+  return <MentionText text={hydrateLegacyReference(props.text, sources)} />;
 }

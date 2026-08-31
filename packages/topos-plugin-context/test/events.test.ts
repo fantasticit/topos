@@ -9,7 +9,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { CONTEXT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+await activateKernelPluginDefinition(createKernelPluginRegistry(), CONTEXT_BUILTIN_PLUGIN, {
+  provenance: 'builtin',
+});
 import { COMPACTION_SUMMARY_EVENT, projectCompactionSummary } from '@/events';
 import { COMPACTION_SUMMARY_PREFIX } from '@/compact';
 import type { CompactionSummaryEvent, ExtensionEvent } from '@core/session/types';

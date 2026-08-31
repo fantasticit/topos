@@ -26,7 +26,8 @@ import type { WorkspaceContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
-import { readSessionSummon, writeSessionSummon } from '@/session-team.js';
+import { writeSessionAssetSelection } from '@topos/core';
+import { hostAssetSelection } from '@/plugin-asset-selection.js';
 
 const dirs: string[] = [];
 
@@ -56,7 +57,7 @@ async function withHost(
   }
 }
 
-/** 直接往盘上写一份文档：**旧格式**要用这条路，`writeSessionSummon` 已经不产出它了。 */
+/** 直接往盘上写一份文档：**旧格式**要用这条路，`writeSessionAssetSelection` 已经不产出它了。 */
 async function writeDoc(
   workspace: WorkspaceContext,
   sessionId: string,
@@ -73,9 +74,10 @@ describe('会话级的「这一段带着谁」', () => {
     await withHost({ TOPOS_TEAM: 'research-brief' }, async (host) => {
       const workspace = await host.workspaceOf('w1');
 
-      expect(await readSessionSummon(workspace, 's1', host.env)).toEqual({
+      expect(await hostAssetSelection(host, workspace, 's1')).toEqual({
         kind: 'team',
         id: 'research-brief',
+        provider: '@topos/plugin-team',
       });
     });
   });
@@ -84,7 +86,7 @@ describe('会话级的「这一段带着谁」', () => {
     await withHost({}, async (host) => {
       const workspace = await host.workspaceOf('w1');
 
-      expect(await readSessionSummon(workspace, 's1', host.env)).toBeUndefined();
+      expect(await hostAssetSelection(host, workspace, 's1')).toBeUndefined();
     });
   });
 
@@ -92,11 +94,16 @@ describe('会话级的「这一段带着谁」', () => {
     await withHost({ TOPOS_TEAM: 'research-brief' }, async (host) => {
       const workspace = await host.workspaceOf('w1');
 
-      await writeSessionSummon(workspace, 's1', { kind: 'expert', id: 'ui-designer' });
-
-      expect(await readSessionSummon(workspace, 's1', host.env)).toEqual({
+      await writeSessionAssetSelection(workspace, 's1', {
         kind: 'expert',
         id: 'ui-designer',
+        provider: '@topos/plugin-subagent',
+      });
+
+      expect(await hostAssetSelection(host, workspace, 's1')).toEqual({
+        kind: 'expert',
+        id: 'ui-designer',
+        provider: '@topos/plugin-subagent',
       });
     });
   });
@@ -112,15 +119,27 @@ describe('会话级的「这一段带着谁」', () => {
     await withHost({}, async (host) => {
       const workspace = await host.workspaceOf('w1');
 
-      await writeSessionSummon(workspace, 's1', { kind: 'team', id: 'review' });
-      await writeSessionSummon(workspace, 's1', { kind: 'expert', id: 'ui-designer' });
-      const afterExpert = await readSessionSummon(workspace, 's1', host.env);
-      await writeSessionSummon(workspace, 's1', { kind: 'team', id: 'review' });
-      const afterTeam = await readSessionSummon(workspace, 's1', host.env);
+      await writeSessionAssetSelection(workspace, 's1', {
+        kind: 'team',
+        id: 'review',
+        provider: '@topos/plugin-team',
+      });
+      await writeSessionAssetSelection(workspace, 's1', {
+        kind: 'expert',
+        id: 'ui-designer',
+        provider: '@topos/plugin-subagent',
+      });
+      const afterExpert = await hostAssetSelection(host, workspace, 's1');
+      await writeSessionAssetSelection(workspace, 's1', {
+        kind: 'team',
+        id: 'review',
+        provider: '@topos/plugin-team',
+      });
+      const afterTeam = await hostAssetSelection(host, workspace, 's1');
 
       expect([afterExpert, afterTeam]).toEqual([
-        { kind: 'expert', id: 'ui-designer' },
-        { kind: 'team', id: 'review' },
+        { kind: 'expert', id: 'ui-designer', provider: '@topos/plugin-subagent' },
+        { kind: 'team', id: 'review', provider: '@topos/plugin-team' },
       ]);
     });
   });
@@ -129,10 +148,10 @@ describe('会话级的「这一段带着谁」', () => {
     await withHost({ TOPOS_TEAM: 'research-brief' }, async (host) => {
       const workspace = await host.workspaceOf('w1');
 
-      await writeSessionSummon(workspace, 's1', undefined);
+      await writeSessionAssetSelection(workspace, 's1', undefined);
 
       // 「没选过」与「选了不带」必须是两种状态：合成一种的话，用户关掉的团队会自己回来。
-      expect(await readSessionSummon(workspace, 's1', host.env)).toBeUndefined();
+      expect(await hostAssetSelection(host, workspace, 's1')).toBeUndefined();
     });
   });
 
@@ -141,12 +160,16 @@ describe('会话级的「这一段带着谁」', () => {
       await host.createSession('s2', 'w1');
       const workspace = await host.workspaceOf('w1');
 
-      await writeSessionSummon(workspace, 's1', { kind: 'team', id: 'bug-hunt' });
+      await writeSessionAssetSelection(workspace, 's1', {
+        kind: 'team',
+        id: 'bug-hunt',
+        provider: '@topos/plugin-team',
+      });
 
       expect([
-        await readSessionSummon(workspace, 's1', host.env),
-        await readSessionSummon(workspace, 's2', host.env),
-      ]).toEqual([{ kind: 'team', id: 'bug-hunt' }, undefined]);
+        await hostAssetSelection(host, workspace, 's1'),
+        await hostAssetSelection(host, workspace, 's2'),
+      ]).toEqual([{ kind: 'team', id: 'bug-hunt', provider: '@topos/plugin-team' }, undefined]);
     });
   });
 
@@ -162,9 +185,10 @@ describe('会话级的「这一段带着谁」', () => {
 
       await writeDoc(workspace, 's1', '{\n  "team": "bug-hunt"\n}\n');
 
-      expect(await readSessionSummon(workspace, 's1', host.env)).toEqual({
+      expect(await hostAssetSelection(host, workspace, 's1')).toEqual({
         kind: 'team',
         id: 'bug-hunt',
+        provider: '@topos/plugin-team',
       });
     });
   });
@@ -175,7 +199,7 @@ describe('会话级的「这一段带着谁」', () => {
 
       await writeDoc(workspace, 's1', '{\n  "team": null\n}\n');
 
-      expect(await readSessionSummon(workspace, 's1', host.env)).toBeUndefined();
+      expect(await hostAssetSelection(host, workspace, 's1')).toBeUndefined();
     });
   });
 
@@ -189,7 +213,9 @@ describe('会话级的「这一段带着谁」', () => {
 
       await writeDoc(workspace, 's1', '{ 这不是 json');
 
-      expect(await readSessionSummon(workspace, 's1', host.env)).toBeUndefined();
+      await expect(hostAssetSelection(host, workspace, 's1')).rejects.toMatchObject({
+        code: 'INVALID_ASSET_SELECTION',
+      });
     });
   });
 
@@ -203,7 +229,9 @@ describe('会话级的「这一段带着谁」', () => {
 
       await writeDoc(workspace, 's1', '{"summoned":{"kind":"workflow","id":"x"}}');
 
-      expect(await readSessionSummon(workspace, 's1', host.env)).toBeUndefined();
+      await expect(hostAssetSelection(host, workspace, 's1')).rejects.toMatchObject({
+        code: 'ASSET_PROVIDER_MISSING',
+      });
     });
   });
 });
@@ -248,7 +276,7 @@ describe('召唤引用的声明只有一份', () => {
   });
 
   it('这道闸真的扫到了 src/——扫空的那一版上面两条会双双恒绿', async () => {
-    expect(await scannedSrcFiles()).toContain('session-team.ts');
+    expect(await scannedSrcFiles()).toContain('plugin-asset-selection.ts');
   });
 });
 

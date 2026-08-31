@@ -26,7 +26,6 @@ const CHROME_CSS = [
   'nav-item.module.css',
   'app-sidebar.module.css',
   'slash-picker.module.css',
-  'team-board.module.css',
   'composer-answer.module.css',
 ];
 

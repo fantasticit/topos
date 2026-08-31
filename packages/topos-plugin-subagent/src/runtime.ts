@@ -14,7 +14,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { RunContext, SectionOrigin } from '@topos/core';
-import { RUN_INTERCEPTOR_ORDERS, type AgentExtension } from '@topos/core/extension';
+import { type AgentExtension } from '@topos/core/extension';
+
+export const SUBAGENT_INBOX_ORDER = 150;
 
 import { deliverPendingReports, type ReportInbox } from './report.js';
 import type { SubagentRegistry } from './registry.js';
@@ -107,7 +109,7 @@ export function subagentAgentExtension(): AgentExtension {
     const subagents = createSubagentSuite(
       run,
       config,
-      own,
+      { ...own, extraWritableRoots: config.extraWritableRoots ?? own.extraWritableRoots },
       suite.tools.map((tool) => tool.name),
     );
     return {
@@ -117,7 +119,8 @@ export function subagentAgentExtension(): AgentExtension {
           id: 'subagent-inbox',
           // 座次由 core 的公示表给：它与 `work-injection`(30)、`memory-injection`(40)
           // 的相对次序是**跨包**约束，自带一个数字等于让它有两个出处。
-          order: RUN_INTERCEPTOR_ORDERS['subagent-inbox'],
+          phase: 'preparation',
+          order: SUBAGENT_INBOX_ORDER,
           // 钩子闭着**上面这一个** suite。座次没变，变的只是它从哪来。
           attach: () => subagents.attach(),
         },

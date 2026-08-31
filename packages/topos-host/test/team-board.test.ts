@@ -22,7 +22,7 @@ describe('控制面团队与黑板', () => {
       const listed = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'team.list',
+        method: '@topos/plugin-team.team-list',
         params: { workspaceId: workspace.workspaceId },
       });
       expect(namesOf(listed)).toEqual(expect.arrayContaining(['broken', 'review']));
@@ -32,7 +32,7 @@ describe('控制面团队与黑板', () => {
       const scoped = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'team.blackboard.read',
+        method: '@topos/plugin-team.board-read',
         params: { workspaceId: workspace.workspaceId, team: 'review', topic: 'scope' },
       });
       expect(entriesOf(scoped).map((item) => item.topic)).toEqual(['scope']);
@@ -40,7 +40,7 @@ describe('控制面团队与黑板', () => {
       const write = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 3,
-        method: 'team.blackboard.write',
+        method: '@topos/plugin-team.board-write',
         params: { team: 'review', topic: 'x', content: 'nope' },
       });
       expect('error' in write).toBe(true);

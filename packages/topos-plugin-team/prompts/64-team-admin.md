@@ -1,5 +1,5 @@
 ---
-id: team-admin
+id: topos_plugin_team.admin
 order: 64
 when: teamAdmin
 ---

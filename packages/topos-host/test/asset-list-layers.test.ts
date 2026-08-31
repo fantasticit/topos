@@ -62,11 +62,11 @@ function entryOf(listed: unknown, name: string): ListedAsset | undefined {
   return (listed as readonly ListedAsset[]).find((item) => item.name === name);
 }
 
-describe('skill.list', () => {
+describe('@topos/plugin-skill.list', () => {
   it('列得出包自带的那些——界面不该比模型少看见一批', async () => {
     const { host } = await openHost();
     try {
-      const listed = await rpc(host, 'skill.list');
+      const listed = await rpc(host, '@topos/plugin-skill.list');
 
       expect(namesOf(listed)).toContain('research');
       expect(namesOf(listed)).toContain('reviewing');
@@ -82,7 +82,7 @@ describe('skill.list', () => {
       await mkdir(dir, { recursive: true });
       await writeFile(path.join(dir, 'SKILL.md'), '---\nname: 我装的\n---\n', 'utf8');
 
-      const listed = await rpc(host, 'skill.list');
+      const listed = await rpc(host, '@topos/plugin-skill.list');
 
       expect(namesOf(listed)).toContain('我装的');
     } finally {
@@ -93,7 +93,9 @@ describe('skill.list', () => {
   it('读得出内置技能的正文——点开一个却读不出来，用户会以为它坏了', async () => {
     const { host } = await openHost();
     try {
-      const read = (await rpc(host, 'skill.read', { name: 'research' })) as { body?: string };
+      const read = (await rpc(host, '@topos/plugin-skill.read', { name: 'research' })) as {
+        body?: string;
+      };
 
       expect(read.body ?? '').toContain('调研');
     } finally {
@@ -102,11 +104,11 @@ describe('skill.list', () => {
   });
 });
 
-describe('expert.list', () => {
+describe('@topos/plugin-subagent.expert-list', () => {
   it('列得出包自带的专家', async () => {
     const { host } = await openHost();
     try {
-      const listed = await rpc(host, 'expert.list');
+      const listed = await rpc(host, '@topos/plugin-subagent.expert-list');
 
       expect(namesOf(listed)).toContain('researcher');
     } finally {
@@ -117,7 +119,9 @@ describe('expert.list', () => {
   it('读得出内置专家的配置', async () => {
     const { host } = await openHost();
     try {
-      const read = (await rpc(host, 'expert.read', { name: 'researcher' })) as { body?: string };
+      const read = (await rpc(host, '@topos/plugin-subagent.expert-read', {
+        name: 'researcher',
+      })) as { body?: string };
 
       expect(read.body ?? '').toContain('researcher');
     } finally {
@@ -144,7 +148,7 @@ describe('清单带描述', () => {
         'utf8',
       );
 
-      const listed = await rpc(host, 'skill.list');
+      const listed = await rpc(host, '@topos/plugin-skill.list');
 
       expect(entryOf(listed, '带描述的')).toEqual({
         name: '带描述的',
@@ -160,7 +164,7 @@ describe('清单带描述', () => {
   it('包自带的技能也带描述，不是只有工作区那一层才有', async () => {
     const { host } = await openHost();
     try {
-      const listed = await rpc(host, 'skill.list');
+      const listed = await rpc(host, '@topos/plugin-skill.list');
 
       expect(entryOf(listed, 'research')?.description ?? '').toContain('把一个模糊问题查清楚');
     } finally {
@@ -180,7 +184,7 @@ describe('清单带描述', () => {
       await mkdir(dir, { recursive: true });
       await writeFile(path.join(dir, 'SKILL.md'), '就是一段正文，没有任何头部。', 'utf8');
 
-      const listed = await rpc(host, 'skill.list');
+      const listed = await rpc(host, '@topos/plugin-skill.list');
 
       expect(entryOf(listed, '手写的')).toEqual({
         name: '手写的',
@@ -195,12 +199,12 @@ describe('清单带描述', () => {
   it('专家清单从 JSON 的 description 抠出描述', async () => {
     const { host } = await openHost();
     try {
-      await rpc(host, 'expert.write', {
+      await rpc(host, '@topos/plugin-subagent.expert-write', {
         name: '审稿人',
         body: JSON.stringify({ name: '审稿人', description: '只挑毛病，不改代码' }),
       });
 
-      const listed = await rpc(host, 'expert.list');
+      const listed = await rpc(host, '@topos/plugin-subagent.expert-list');
 
       expect(entryOf(listed, '审稿人')).toEqual({
         name: '审稿人',
@@ -219,9 +223,9 @@ describe('清单带描述', () => {
   it('工作流清单不跟着改，仍是名字数组', async () => {
     const { host } = await openHost();
     try {
-      await rpc(host, 'workflow.write', { name: '走查', body: '# 走查\n' });
+      await rpc(host, '@topos/plugin-workflow.write', { name: '走查', body: '# 走查\n' });
 
-      const listed = await rpc(host, 'workflow.list');
+      const listed = await rpc(host, '@topos/plugin-workflow.list');
 
       expect(listed).toEqual(['走查']);
     } finally {
@@ -239,7 +243,9 @@ describe('工作区自己的那一层仍然最大', () => {
       await mkdir(dir, { recursive: true });
       await writeFile(path.join(dir, 'SKILL.md'), '这个项目特制的', 'utf8');
 
-      const read = (await rpc(host, 'skill.read', { name: 'research' })) as { body?: string };
+      const read = (await rpc(host, '@topos/plugin-skill.read', { name: 'research' })) as {
+        body?: string;
+      };
 
       expect(read.body).toBe('这个项目特制的');
     } finally {

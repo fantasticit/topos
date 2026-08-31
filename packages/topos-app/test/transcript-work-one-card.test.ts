@@ -18,6 +18,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import type { TaskView } from '@topos/plugin-work/ui';
+import { visibleIdentityRows } from '@/ui-row-surface.js';
 import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
@@ -26,7 +28,7 @@ function event(seq: number, body: Record<string, unknown>): ServerFrame {
 }
 
 function feed(frames: readonly ServerFrame[]): readonly GuiRow[] {
-  return frames.reduce(applyFrame, emptyTranscript()).rows;
+  return visibleIdentityRows(frames.reduce(applyFrame, emptyTranscript()).rows, () => true);
 }
 
 /** 线上一条派给团队成员的工作项：`assignee` 是派发键，成员名不在树上。 */
@@ -66,15 +68,18 @@ const MEMBER_RUN: readonly ServerFrame[] = [
 describe('派给成员 / 子代理的工作项在转录里只出一张卡', () => {
   it('成员项不再另建任务行——那一项由成员卡承担', () => {
     const rows = feed(MEMBER_RUN);
-    const forWork = rows.filter((row) => row.kind === 'task' || row.kind === 'member');
+    const forWork = rows.filter(
+      (row) =>
+        row.extensionOwner === '@topos/plugin-work' || row.extensionOwner === '@topos/plugin-team',
+    );
 
     expect(forWork).toHaveLength(1);
-    expect(forWork[0]?.kind).toBe('member');
+    expect(forWork[0]?.extensionOwner).toBe('@topos/plugin-team');
   });
 
   it('那一张卡的状态跟着更新，不停在开始那一刻', () => {
     const rows = feed(MEMBER_RUN);
-    const card = rows.find((row) => row.kind === 'member');
+    const card = rows.find((row) => row.extensionOwner === '@topos/plugin-team');
 
     expect([card?.status, card?.frozen]).toEqual(['completed', true]);
   });
@@ -86,7 +91,11 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
   it('不会出现「一个进行中、一个已结束」的两行', () => {
     const rows = feed(MEMBER_RUN);
     const statuses = rows
-      .filter((row) => row.kind === 'task' || row.kind === 'member')
+      .filter(
+        (row) =>
+          row.extensionOwner === '@topos/plugin-work' ||
+          row.extensionOwner === '@topos/plugin-team',
+      )
       .map((row) => row.status);
 
     expect(new Set(statuses).size).toBe(1);
@@ -107,7 +116,7 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
       }),
     ]);
 
-    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+    expect(rows.filter((row) => row.extensionOwner === '@topos/plugin-work')).toHaveLength(0);
   });
 
   it('子代理项两套键都不另建任务行——子代理卡代表它', () => {
@@ -123,7 +132,7 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
       event(3, { type: 'subagent.started', id: 'sa2', expert: 'auditor', task: '复核数据来源' }),
     ]);
 
-    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+    expect(rows.filter((row) => row.extensionOwner === '@topos/plugin-work')).toHaveLength(0);
   });
 
   /**
@@ -142,7 +151,7 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
       }),
     ]);
 
-    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+    expect(rows.filter((row) => row.extensionOwner === '@topos/plugin-work')).toHaveLength(0);
   });
 
   /**
@@ -174,7 +183,7 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
       }),
     ]);
 
-    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+    expect(rows.filter((row) => row.extensionOwner === '@topos/plugin-work')).toHaveLength(0);
   });
 
   it('裸值 `subagent`：卡先到时，后到的工作项帧不另建任务行', () => {
@@ -186,7 +195,7 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
       }),
     ]);
 
-    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+    expect(rows.filter((row) => row.extensionOwner === '@topos/plugin-work')).toHaveLength(0);
   });
 
   /**
@@ -207,11 +216,13 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
       }),
     ]);
 
-    expect(rows.filter((row) => row.kind === 'task').map((row) => row.id)).toEqual([
-      'task-w1',
-      'task-w2',
-      'task-w3',
-      'task-w4',
+    expect(
+      rows.filter((row) => row.extensionOwner === '@topos/plugin-work').map((row) => row.id),
+    ).toEqual([
+      '@topos/plugin-work:task:w1',
+      '@topos/plugin-work:task:w2',
+      '@topos/plugin-work:task:w3',
+      '@topos/plugin-work:task:w4',
     ]);
   });
 
@@ -235,7 +246,7 @@ describe('派给成员 / 子代理的工作项在转录里只出一张卡', () =
       event(3, { type: 'work.delta', changed: [memberItem('in_progress')] }),
     ]);
 
-    expect(rows.filter((row) => row.kind === 'task')).toHaveLength(0);
+    expect(rows.filter((row) => row.extensionOwner === '@topos/plugin-work')).toHaveLength(0);
   });
 });
 
@@ -267,17 +278,19 @@ describe('自己的卡还没到时，这一项仍然由任务行代表', () => {
   it('卡在依赖上的成员项有一行，不是零行', () => {
     const rows = feed([event(1, { type: 'work.delta', added: [blockedMemberItem()] })]);
 
-    expect(rows.map((row) => [row.kind, row.id])).toEqual([['task', 'task-wi-blocked']]);
+    expect(rows.map((row) => [row.extensionOwner, row.id])).toEqual([
+      ['@topos/plugin-work', '@topos/plugin-work:task:wi-blocked'],
+    ]);
   });
 
   it('那一行带着受阻的判据，用户看得出它为什么不动、在等谁', () => {
     const rows = feed([event(1, { type: 'work.delta', added: [blockedMemberItem()] })]);
 
-    expect([rows[0]?.status, rows[0]?.blockedKind, rows[0]?.blockedRef]).toEqual([
-      'blocked',
-      'awaiting-dependency',
-      'wi-dep',
-    ]);
+    expect([
+      rows[0]?.status,
+      (rows[0]?.extensionData as TaskView)?.blockedKind,
+      (rows[0]?.extensionData as TaskView)?.blockedRef,
+    ]).toEqual(['blocked', 'awaiting-dependency', 'wi-dep']);
   });
 
   /**
@@ -295,8 +308,8 @@ describe('自己的卡还没到时，这一项仍然由任务行代表', () => {
       }),
     ]);
 
-    expect(rows.map((row) => [row.id, row.preview])).toEqual([
-      ['task-wi-blocked', '撰写第二稿（改）'],
+    expect(rows.map((row) => [row.id, row.text])).toEqual([
+      ['@topos/plugin-work:task:wi-blocked', '撰写第二稿（改）'],
     ]);
   });
 
@@ -308,7 +321,7 @@ describe('自己的卡还没到时，这一项仍然由任务行代表', () => {
       }),
     ]);
 
-    expect(rows.map((row) => row.id)).toEqual(['task-sa9']);
+    expect(rows.map((row) => row.id)).toEqual(['@topos/plugin-work:task:sa9']);
   });
 });
 

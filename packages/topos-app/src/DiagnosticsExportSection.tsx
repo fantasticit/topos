@@ -26,7 +26,7 @@ const NOTICE_ID = 'diagnostics-export-notice';
  *
  * ## 点「导出」先弹清单，不直接落盘
  *
- * 上一版是无条件全导：这台机器上每一条定时任务连同提示词正文一次性写进一个文件。
+ * 上一版是无条件全导：这台机器上每一条插件资源连同提示词正文一次性写进一个文件。
  * 用户要发的往往只是**其中一条**，而他没有任何办法只发那一条。挑选那一步在
  * `DiagnosticsPickerModal`，这一段只管**点它、以及导完之后说什么**。
  *
@@ -97,8 +97,8 @@ export function DiagnosticsExportSection(props: {
     <section className={cx(styles.section)} data-diagnostics-export-section="">
       {/*
        * **不叫「任务诊断信息」。** 侧栏里那批对话在产品里就叫「任务」，而这一段旁边
-       * 就是「定时任务」——一个词指两样东西是错的（`DiagnosticsPickerModal` 的文件头
-       * 立的就是这条）。而且它比事实还窄：这里导的是定时任务**与**对话两组。
+       * 就是「插件资源」——一个词指两样东西是错的（`DiagnosticsPickerModal` 的文件头
+       * 立的就是这条）。而且它比事实还窄：这里导的是插件资源**与**对话两组。
        */}
       <h3 className={cx(styles.heading)}>诊断信息导出</h3>
       {/*
@@ -107,7 +107,7 @@ export function DiagnosticsExportSection(props: {
        * 「导出」并按下时还没听到这句话。
        */}
       <p className={cx(styles.hint)} id={NOTICE_ID}>
-        选择要导出的定时任务与对话，导出它们的配置原文、每一次运行的完整过程与运行环境信息，用于排查未按预期执行的问题。
+        选择要导出的插件资源与对话，导出它们的配置原文、每一次运行的完整过程与运行环境信息，用于排查未按预期执行的问题。
         文件中包含所选内容的提示词与对话正文，请在确认可以共享后再发送给他人。
       </p>
       <div>
@@ -171,8 +171,8 @@ function ExportResult(props: {
   return (
     <div className={cx(styles.section)} data-diagnostics-export-done="">
       <p className={cx(styles.hint)} data-diagnostics-export-path="" data-selectable role="status">
-        已导出 {props.done.taskCount} 个定时任务、{props.done.sessionCount} 段对话、
-        {props.done.runCount} 条运行记录{size === '' ? '' : `（${size}）`}：{props.done.path}
+        已导出 {props.done.resourceCount} 项插件资源、{props.done.sessionCount} 段对话
+        {size === '' ? '' : `（${size}）`}：{props.done.path}
       </p>
       {props.onReveal === undefined ? null : (
         <div>

@@ -12,7 +12,7 @@ import { useEffect, useReducer, useState } from 'react';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { useAppearanceSync } from '@/use-appearance-sync.js';
+import { useThemeConnection as useAppearanceSync } from '@/../test/fixtures/theme-connection.js';
 import { initialState, reduceApp } from '@/app-state.js';
 import { userSkinOf } from '@/skin.js';
 import type { HostBridge } from '@/host-bridge.js';
@@ -32,7 +32,7 @@ function hostThatRefusesSave(): ReturnType<typeof createFakeHost> {
   const host = createFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
-    if (method === 'desktop.skin.save') {
+    if (method === '@topos/plugin-app-theme.skin-save') {
       host.calls.push({ method, ...(params === undefined ? {} : { params }) });
       throw new Error('宿主通道已断开。');
     }
@@ -57,14 +57,9 @@ describe('存主题失败不许无声', () => {
       apply = () => {
         dispatch({ type: 'skin', skin: pictured });
       };
-      useAppearanceSync(
-        bridge,
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
-        dispatch,
-        (error) => {
-          seen.push(error);
-        },
-      );
+      useAppearanceSync(bridge, state, dispatch, (error) => {
+        seen.push(error);
+      });
       useEffect(() => {
         setBridge(host);
       }, []);
@@ -73,7 +68,9 @@ describe('存主题失败不许无声', () => {
 
     render(<Harness />);
     await waitFor(() => {
-      expect(host.calls.some((entry) => entry.method === 'desktop.settings')).toBe(true);
+      expect(
+        host.calls.some((entry) => entry.method === '@topos/plugin-app-theme.appearance-read'),
+      ).toBe(true);
     });
     apply();
     await waitFor(() => {
@@ -97,11 +94,7 @@ describe('存主题失败不许无声', () => {
       reconnect = () => {
         setBridge(second);
       };
-      useAppearanceSync(
-        bridge,
-        { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
-        dispatch,
-      );
+      useAppearanceSync(bridge, state, dispatch);
       useEffect(() => {
         setBridge(first);
       }, []);
@@ -110,18 +103,25 @@ describe('存主题失败不许无声', () => {
 
     render(<Harness />);
     await waitFor(() => {
-      expect(first.calls.some((entry) => entry.method === 'desktop.settings')).toBe(true);
+      expect(
+        first.calls.some((entry) => entry.method === '@topos/plugin-app-theme.appearance-read'),
+      ).toBe(true);
     });
     apply();
     await waitFor(() => {
-      expect(first.calls.some((entry) => entry.method === 'desktop.skin.save')).toBe(true);
+      expect(
+        first.calls.some((entry) => entry.method === '@topos/plugin-app-theme.skin-save'),
+      ).toBe(true);
     });
     reconnect();
     await waitFor(() => {
-      expect(second.calls.some((entry) => entry.method === 'desktop.skin.save')).toBe(true);
+      expect(
+        second.calls.some((entry) => entry.method === '@topos/plugin-app-theme.skin-save'),
+      ).toBe(true);
     });
-    expect(second.calls.find((entry) => entry.method === 'desktop.skin.save')?.params?.id).toBe(
-      pictured.id,
-    );
+    expect(
+      second.calls.find((entry) => entry.method === '@topos/plugin-app-theme.skin-save')?.params
+        ?.id,
+    ).toBe(pictured.id);
   });
 });

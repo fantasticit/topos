@@ -20,25 +20,8 @@ import type { CapabilityModelBinding, CapabilityRow } from './live-state.js';
  * 给人看的名字。**认不出的原样显示标识**（与工具名同一条纪律）：将来多一块时，
  * 一个陌生的英文词比一行被吞掉的能力强——后者会让用户以为这台机器上没有它。
  */
-const LABELS: Readonly<Record<string, string>> = {
-  work: '工作项',
-  subagent: '子代理',
-  team: '团队',
-  workflow: '流程',
-  memory: '记忆',
-  context: '上下文',
-  artifact: '产物',
-  skill: '技能',
-  'app-theme': '外观',
-  'image-understanding': '图像理解',
-  'image-generation': '图像生成',
-  wiki: '知识库',
-  mcp: 'MCP',
-  automation: '定时任务',
-};
-
-export function capabilityBlockLabelOf(id: string): string {
-  return LABELS[id] ?? id;
+export function capabilityBlockLabelOf(id: string, rows: readonly CapabilityRow[] = []): string {
+  return rows.find((row) => row.id === id)?.label || id;
 }
 
 /** 进程级的能力块表。**宿主不认这两条方法时给空表**，代价至多是那一栏为空。 */
@@ -78,6 +61,8 @@ export function capabilityRowsOf(value: unknown): CapabilityRow[] {
     return [
       {
         id: item.id,
+        ...(typeof item.label === 'string' ? { label: item.label } : {}),
+        ...(typeof item.description === 'string' ? { description: item.description } : {}),
         packageName:
           typeof item.packageName === 'string' ? item.packageName : `@topos/plugin-${item.id}`,
         enabled: item.enabled === true,

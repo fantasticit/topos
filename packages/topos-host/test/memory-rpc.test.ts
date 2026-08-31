@@ -16,7 +16,7 @@ describe('记忆经控制面管理', () => {
       const reply = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'memory.create',
+        method: '@topos/plugin-memory.create',
         params: { scope: 'workspace', text: '不应落盘' },
       });
 
@@ -29,7 +29,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 2,
-          method: 'memory.list',
+          method: '@topos/plugin-memory.list',
           params: { scope: 'user', includeProblems: true },
         }),
       );
@@ -44,7 +44,7 @@ describe('记忆经控制面管理', () => {
       const createReply = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'memory.create',
+        method: '@topos/plugin-memory.create',
         params: {
           scope: 'workspace',
           workspaceId: 'w1',
@@ -66,7 +66,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 2,
-          method: 'memory.list',
+          method: '@topos/plugin-memory.list',
           params: { scope: 'workspace', workspaceId: 'w1', includeProblems: true },
         }),
       );
@@ -76,7 +76,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 3,
-          method: 'memory.update',
+          method: '@topos/plugin-memory.update',
           params: {
             scope: 'workspace',
             workspaceId: 'w1',
@@ -94,7 +94,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 4,
-          method: 'memory.search',
+          method: '@topos/plugin-memory.search',
           params: {
             scope: 'workspace',
             workspaceId: 'w1',
@@ -109,7 +109,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 5,
-          method: 'memory.history',
+          method: '@topos/plugin-memory.history',
           params: { scope: 'workspace', workspaceId: 'w1', id: created.id },
         }),
       ) as { readonly revisions: readonly unknown[]; readonly problems: readonly unknown[] };
@@ -120,7 +120,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 6,
-          method: 'memory.remove',
+          method: '@topos/plugin-memory.remove',
           params: {
             scope: 'workspace',
             workspaceId: 'w1',
@@ -155,7 +155,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'memory.list',
+          method: '@topos/plugin-memory.list',
           params: { scope: 'workspace', workspaceId: 'w1', includeProblems: true },
         }),
       ) as { readonly records: readonly { id: string }[]; readonly problems: readonly unknown[] };
@@ -166,7 +166,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 2,
-          method: 'memory.search',
+          method: '@topos/plugin-memory.search',
           params: {
             scope: 'workspace',
             workspaceId: 'w1',
@@ -182,7 +182,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 3,
-          method: 'memory.update',
+          method: '@topos/plugin-memory.update',
           params: {
             scope: 'workspace',
             workspaceId: 'w1',
@@ -203,7 +203,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'memory.create',
+          method: '@topos/plugin-memory.create',
           params: { scope: 'user', workspaceId: 'w1', text: '偏好简洁输出' },
         }),
       ) as { id: string };
@@ -211,7 +211,7 @@ describe('记忆经控制面管理', () => {
       const missingRevision = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'memory.update',
+        method: '@topos/plugin-memory.update',
         params: { scope: 'user', workspaceId: 'w1', id: created.id, text: '偏好结构化输出' },
       });
       expect(missingRevision).toEqual({
@@ -228,7 +228,7 @@ describe('记忆经控制面管理', () => {
           await dispatchControl(host, {
             jsonrpc: '2.0',
             id: 3,
-            method: 'memory.update',
+            method: '@topos/plugin-memory.update',
             params: {
               scope: 'user',
               workspaceId: 'w1',
@@ -243,7 +243,7 @@ describe('记忆经控制面管理', () => {
       const conflict = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 4,
-        method: 'memory.update',
+        method: '@topos/plugin-memory.update',
         params: {
           scope: 'user',
           workspaceId: 'w1',
@@ -297,7 +297,7 @@ describe('记忆经控制面管理', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'memory.proposals.list',
+          method: '@topos/plugin-memory.proposals-list',
           params: { workspaceId: 'w1', status: 'pending' },
         }),
       ) as { readonly proposals: readonly { id: string }[]; readonly problems: readonly unknown[] };
@@ -307,7 +307,7 @@ describe('记忆经控制面管理', () => {
       await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'memory.proposals.accept',
+        method: '@topos/plugin-memory.proposals-accept',
         params: { workspaceId: 'w1', id: 'proposal-1' },
       });
       expect(await repository.list('workspace')).toEqual([

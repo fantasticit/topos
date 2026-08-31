@@ -338,14 +338,17 @@ interface ScopedContext {
 /**
  * 给这一次调用接上进度通道（协议 `tool.progress`）。
  *
- * `callId` 在这里被**绑死**，工具因此既不认识事件面也不认识自己的调用标识；
+ * `callId` 在这里被**绑死**，工具可关联自己的事实，但不需要认识进度事件协议；
  * 并行时两个工具各写各的通道，界面按标识归位，不会把两路输出织成乱码。
  */
 function scopeContext(options: ToolDispatchOptions, callId: string): ScopedContext {
   const base = options.context;
   const emit = options.events;
-  if (base === undefined || emit === undefined) {
+  if (base === undefined) {
     return { context: base, close: () => {} };
+  }
+  if (emit === undefined) {
+    return { context: { ...base, callId }, close: () => {} };
   }
   let open = true;
   const progress = (text: string): void => {
@@ -359,7 +362,7 @@ function scopeContext(options: ToolDispatchOptions, callId: string): ScopedConte
     }
   };
   return {
-    context: { ...base, progress },
+    context: { ...base, callId, progress },
     close: () => {
       open = false;
     },

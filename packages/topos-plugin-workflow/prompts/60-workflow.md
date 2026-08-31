@@ -1,5 +1,5 @@
 ---
-id: workflow
+id: topos_plugin_workflow.main
 order: 60
 when: workflow
 ---

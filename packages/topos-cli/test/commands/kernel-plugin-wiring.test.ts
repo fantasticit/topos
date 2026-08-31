@@ -14,6 +14,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { modelVisibleProjectorOf } from '@topos/core/extension';
+import {
+  bootKernelPlugins,
+  createKernelPluginRegistry,
+  pluginPromptFlag,
+  type KernelPluginDefinition,
+  type KernelPluginRegistry,
+} from '@topos/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { runCli } from '@/cli.js';
@@ -27,6 +34,39 @@ import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-
 import type { FakeModel, ModelTurn, TempHome } from '../fixtures/agent-home.js';
 
 const FIXED_TS = 1_700_000_000_000;
+const builtinProbe = vi.hoisted(() => ({
+  extension: () => [
+    {
+      name: 'probe_builtin_tool',
+      description: '发行目录探针',
+      inputSchema: { type: 'object' as const, properties: {}, required: [] },
+      execute: async () => ({ ok: true as const, output: '' }),
+    },
+  ],
+}));
+vi.mock('@topos/builtin-plugins', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@topos/builtin-plugins')>();
+  const definition: KernelPluginDefinition<KernelPluginRegistry> = {
+    manifest: {
+      id: 'vendor:builtin-probe',
+      version: '1.0.0',
+      entry: 'index.mjs',
+      registers: {
+        tools: ['probe_builtin_tool'],
+        events: [],
+        interceptors: [],
+        experts: [],
+        ui: [],
+        prompts: [],
+        commands: [],
+      },
+    },
+    activate(registry) {
+      registry.addToolExtension(builtinProbe.extension);
+    },
+  };
+  return { ...original, BUILTIN_PLUGIN_MODULES: [...original.BUILTIN_PLUGIN_MODULES, definition] };
+});
 const SILENT = { out: () => undefined, err: () => undefined };
 const homes: TempHome[] = [];
 
@@ -152,13 +192,47 @@ function toolNames(model: FakeModel): readonly string[] {
   return (model.requests[0]?.tools ?? []).map((one) => one.name);
 }
 
+it('磁盘出现同owner的已授信发行包时保留静态插件，真实运行仍取得其工具', async () => {
+  const temp = home();
+  const root = plantPlugin(temp.home, 'duplicate-official', 'duplicate_tool');
+  writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      name: '@topos/plugin-automation',
+      version: '1.0.0',
+      toposKernel: { entry: 'index.mjs', registers: { capabilities: ['automation'] } },
+    }),
+  );
+  writeFileSync(
+    path.join(root, 'index.mjs'),
+    "export function activate(registry) { registry.addCapability({ id: 'automation', requires: [] }); }",
+  );
+  const trustProcess = openProcess({ home: temp.home, env: temp.env() });
+  const registry = createKernelPluginRegistry();
+  try {
+    await bootKernelPlugins({
+      layout: trustProcess.layout,
+      registry,
+      registryFor: (owner) => registry.forPlugin(owner),
+      confirm: async () => true,
+    });
+  } finally {
+    registry.dispose();
+    trustProcess.dispose();
+  }
+  const confirm = vi.fn(async () => true);
+  const model = await runOnce(temp, confirm, 'duplicate-owner-session');
+  expect(toolNames(model)).toContain('automation_create');
+  expect(toolNames(model)).toContain('automation_list');
+  expect(confirm).not.toHaveBeenCalled();
+});
+
 describe('命令行组合根：内核插件装到模型面前', () => {
   it('用户当场点头之后，插件贡献的工具出现在模型这一次的工具表里', async () => {
     const temp = home();
     plantPlugin(temp.home, 'acme', 'acme_search');
 
     const model = await runOnce(temp, async () => true, 'sess-plugin-yes');
-
     expect(toolNames(model)).toContain('acme_search');
   });
 
@@ -384,9 +458,10 @@ describe('没有终端就没有人可问', () => {
         onNotice: (line) => said.push(line),
       });
 
-      // 工具与专家**两样都得空**：只查一样的话，另一条路可以绕开这道闸而没人发现。
-      expect(contributed.tools).toEqual([]);
-      expect(contributed.experts).toEqual([]);
+      // 拒绝的是外部 owner，不是贡献通道；发行包合法使用 addToolExtension。
+      expect(contributed.tools).toContain(builtinProbe.extension);
+      expect(contributed.promptFlags[pluginPromptFlag('acme')]).toBeUndefined();
+      expect(contributed.experts.some((one) => one.pluginId === 'acme')).toBe(false);
       expect(said).toEqual([expect.stringContaining('PLUGIN_UNTRUSTED')]);
     } finally {
       runtime.dispose();

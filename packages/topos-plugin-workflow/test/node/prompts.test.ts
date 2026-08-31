@@ -123,8 +123,8 @@ describe('真装配一次', () => {
     const closed = assemblePrompt(sections, { flags: { [WORKFLOW_PROMPT_FLAG]: false }, vars: {} });
     const opened = assemblePrompt(sections, { flags: { [WORKFLOW_PROMPT_FLAG]: true }, vars: {} });
 
-    expect(closed.sections.map((one) => one.id)).not.toContain('workflow');
-    expect(opened.sections.map((one) => one.id)).toContain('workflow');
+    expect(closed.sections.map((one) => one.id)).not.toContain('topos_plugin_workflow.main');
+    expect(opened.sections.map((one) => one.id)).toContain('topos_plugin_workflow.main');
     expect(opened.text).toContain('[必经]');
   });
 

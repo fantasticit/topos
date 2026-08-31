@@ -14,18 +14,30 @@
  * 现象与上面那条一模一样：一行「已启用」，模型手里一件工具都没有。现在它由
  * 「声明了模型槽、而槽没绑」自动生成，因此下面几条同时也在守那条通用规则。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
 import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
 
-import { CAPABILITY_BLOCKS, capabilityStatesOf } from '@/host-capabilities.js';
+import { capabilityBlocksOf, capabilityStatesOf } from '@/host-capabilities.js';
+
+import { createKernelPluginRegistry, activateKernelPluginDefinitions } from '@topos/core';
+import { BUILTIN_PLUGIN_MODULES } from '@topos/builtin-plugins';
+const registry = createKernelPluginRegistry();
+beforeAll(async () => {
+  await activateKernelPluginDefinitions(registry, BUILTIN_PLUGIN_MODULES, {
+    provenance: 'builtin',
+  });
+});
+afterAll(() => registry.dispose());
 
 const SEEING = IMAGE_UNDERSTANDING_MODEL_SLOT.key;
 const DRAWING = IMAGE_GENERATION_MODEL_SLOT.key;
 
 function stateOf(input: Parameters<typeof capabilityStatesOf>[0], id: string) {
-  const found = capabilityStatesOf(input).find((one) => one.id === id);
+  const found = capabilityStatesOf({ ...input, plugins: registry.capabilities }).find(
+    (one) => one.id === id,
+  );
   if (found === undefined) {
     throw new Error(`能力块 ${id} 不在解析结果里`);
   }
@@ -34,8 +46,12 @@ function stateOf(input: Parameters<typeof capabilityStatesOf>[0], id: string) {
 
 describe('图像那两块在能力块清单里', () => {
   it('是两格不是一格，各自指向自己那个包', () => {
-    const seeing = CAPABILITY_BLOCKS.find((one) => one.id === 'image-understanding');
-    const drawing = CAPABILITY_BLOCKS.find((one) => one.id === 'image-generation');
+    const seeing = capabilityBlocksOf(registry.capabilities).find(
+      (one) => one.id === 'image-understanding',
+    );
+    const drawing = capabilityBlocksOf(registry.capabilities).find(
+      (one) => one.id === 'image-generation',
+    );
 
     expect(seeing?.packageName).toBe('@topos/plugin-image-understanding');
     expect(drawing?.packageName).toBe('@topos/plugin-image-generation');
@@ -43,7 +59,7 @@ describe('图像那两块在能力块清单里', () => {
 
   it('都没被钉死——关掉界面一点都不空，那件工具只是从模型手里消失', () => {
     for (const id of ['image-understanding', 'image-generation']) {
-      const block = CAPABILITY_BLOCKS.find((one) => one.id === id);
+      const block = capabilityBlocksOf(registry.capabilities).find((one) => one.id === id);
       expect(block?.pinned).toBeUndefined();
       // 没有环境变量那一档：它的部署方开关就是模型指派本身。
       expect(block?.envKey).toBeUndefined();

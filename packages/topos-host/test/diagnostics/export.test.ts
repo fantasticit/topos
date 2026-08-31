@@ -30,10 +30,12 @@ import {
   type AutomationTask,
 } from '@topos/plugin-automation';
 
-import { automationSessionIdOf } from '@/automation/dispatch.js';
-import { automationStoreFor, provideAutomationScheduler } from '@/automation/wiring.js';
+import { automationSessionIdOf, automationStoreFor } from '@topos/plugin-automation/node';
 import { DIAGNOSTICS_BUNDLE_KIND, DIAGNOSTICS_BUNDLE_VERSION } from '@/diagnostics/bundle.js';
 import { DIAGNOSTICS_DIRNAME } from '@/diagnostics/export.js';
+import { createHostPluginRuntime, provideHostPluginRuntime } from '@/plugin-runtime';
+import { kernelPluginRuntimeRegistrarOf } from '@/kernel-plugins';
+import type { HealthVerdict } from '@topos/core/health';
 import { handleDiagnostics } from '@/diagnostics-rpc.js';
 import type { ToposHost } from '@/host.js';
 
@@ -79,13 +81,18 @@ interface Bundle {
   readonly exportedAt: number;
   readonly selection: {
     readonly all: boolean;
-    readonly taskIds: readonly string[];
+    readonly plugins: Record<string, readonly string[]>;
     readonly sessionIds: readonly string[];
-    readonly missingTaskIds: readonly string[];
+    readonly missingResources: Record<string, readonly string[]>;
   };
   readonly environment: Record<string, unknown>;
   readonly scheduler: { readonly state: string };
   readonly unreadableWorkspaces: readonly string[];
+  readonly plugins: Record<string, { 'automation.scheduler': AutomationArchive }>;
+  readonly sessions: readonly ExportedSession[];
+}
+interface AutomationArchive {
+  readonly scheduler: { readonly state: string };
   readonly tasks: readonly ExportedTask[];
   readonly runs: readonly {
     readonly taskId: string;
@@ -97,10 +104,34 @@ interface Bundle {
 
 interface Receipt {
   readonly path: string;
-  readonly taskCount: number;
-  readonly runCount: number;
+  readonly resourceCount: number;
   readonly sessionCount: number;
   readonly bytes: number;
+}
+
+function automationOf(bundle: Bundle): AutomationArchive {
+  return (
+    bundle.plugins['@topos/plugin-automation']?.['automation.scheduler'] ?? {
+      tasks: [],
+      runs: [],
+      scheduler: { state: 'unavailable' },
+      sessions: [],
+    }
+  );
+}
+
+async function provideDiagnosticHealth(
+  host: ToposHost,
+  daemonHealth: () => HealthVerdict,
+): Promise<void> {
+  provideHostPluginRuntime(
+    host,
+    createHostPluginRuntime({
+      process: host.process,
+      registrar: await kernelPluginRuntimeRegistrarOf(host),
+      adapters: { host: { userId: host.userId, daemonHealth } },
+    }),
+  );
 }
 
 async function exportBundle(
@@ -203,7 +234,7 @@ describe('导出的内容：定时任务那一半', () => {
 
       const { bundle } = await exportBundle(host);
 
-      const row = bundle.tasks.find((one) => one.taskId === TASK.taskId);
+      const row = automationOf(bundle).tasks.find((one) => one.taskId === TASK.taskId);
       expect(row?.path).toBe(automationTaskKey(host.userId, TASK.taskId));
       // **原样的字节**：解析后的对象说不出"解析层有没有改写过什么"。
       expect(JSON.parse(row?.raw ?? '{}')).toMatchObject({ name: '每日晨报', enabled: true });
@@ -226,10 +257,14 @@ describe('导出的内容：定时任务那一半', () => {
 
       const { bundle } = await exportBundle(host);
 
-      const broken = bundle.tasks.find((one) => one.taskId === 'broken-one');
+      const broken = automationOf(bundle).tasks.find((one) => one.taskId === 'broken-one');
       expect(broken?.parseError ?? '').not.toBe('');
       expect(broken?.raw).toContain('graceSeconds');
-      expect(bundle.tasks.map((one) => one.taskId).sort()).toEqual(['broken-one', 'daily-report']);
+      expect(
+        automationOf(bundle)
+          .tasks.map((one) => one.taskId)
+          .sort(),
+      ).toEqual(['broken-one', 'daily-report']);
     });
   });
 
@@ -246,19 +281,23 @@ describe('导出的内容：定时任务那一半', () => {
 
       const { receipt, bundle } = await exportBundle(host);
 
-      const runs = bundle.runs.find((one) => one.taskId === TASK.taskId)?.records ?? [];
+      const runs =
+        automationOf(bundle).runs.find((one) => one.taskId === TASK.taskId)?.records ?? [];
       expect(runs).toHaveLength(1);
       expect(runs[0]).toMatchObject({ status: 'claimed', task: { name: '每日晨报' } });
-      expect(receipt.taskCount).toBe(1);
-      expect(receipt.runCount).toBe(1);
+      expect(receipt.resourceCount).toBe(1);
+      expect(automationOf(bundle).runs.flatMap((row) => row.records)).toHaveLength(1);
     });
   });
 
   it('环境事实与后台服务那一档都在——时间类故障靠它们才判得动', async () => {
     await withHost(async (host) => {
-      provideAutomationScheduler(host, () => ({
+      await provideDiagnosticHealth(host, () => ({
         state: 'running',
-        detail: '后台服务运行正常。',
+        reason: 'healthy',
+        supervision: 'on-demand',
+        lastScheduledEpochMs: null,
+        pid: host.pid,
       }));
 
       const { bundle } = await exportBundle(host);
@@ -270,7 +309,7 @@ describe('导出的内容：定时任务那一半', () => {
       });
       expect(typeof bundle.environment.hostTimeZone).toBe('string');
       expect(typeof bundle.exportedAt).toBe('number');
-      expect(bundle.scheduler.state).toBe('running');
+      expect(automationOf(bundle).scheduler.state).toBe('running');
     });
   });
 
@@ -286,13 +325,13 @@ describe('导出的内容：定时任务那一半', () => {
    */
   it('后台服务探针抛错时，那条原因跟着进包，不只留一句答不上来', async () => {
     await withHost(async (host) => {
-      provideAutomationScheduler(host, () => {
+      await provideDiagnosticHealth(host, () => {
         throw new Error('心跳文件权限不足');
       });
 
       const { bundle } = await exportBundle(host);
 
-      expect(JSON.stringify(bundle.scheduler)).toContain('心跳文件权限不足');
+      expect(JSON.stringify(automationOf(bundle).scheduler)).toContain('心跳文件权限不足');
     });
   });
 });
@@ -311,7 +350,9 @@ describe('导出的内容：运行现场那一半', () => {
       const first = await seedRun(host, TASK, T0, said('第一次跑'));
       const second = await seedRun(host, TASK, T0 + 86_400_000, said('第二次跑'));
 
-      const { receipt, bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+      const { receipt, bundle } = await exportBundle(host, {
+        plugins: { '@topos/plugin-automation': [TASK.taskId] },
+      });
 
       expect(bundle.sessions.map((one) => one.sessionId).sort()).toEqual([first, second].sort());
       expect(receipt.sessionCount).toBe(2);
@@ -322,7 +363,7 @@ describe('导出的内容：运行现场那一半', () => {
         'user.message',
         'assistant.message',
       ]);
-      expect(one?.automationTaskId).toBe(TASK.taskId);
+      expect(one?.sessionId).toBe(first);
     });
   });
 
@@ -341,18 +382,20 @@ describe('导出的内容：运行现场那一半', () => {
       await seedRun(host, TASK, T0, said('该带走的'));
       await seedRun(host, OTHER, T0, said('不该带走的'));
 
-      const { bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+      const { bundle } = await exportBundle(host, {
+        plugins: { '@topos/plugin-automation': [TASK.taskId] },
+      });
 
-      expect(bundle.tasks.map((one) => one.taskId)).toEqual([TASK.taskId]);
-      expect(bundle.runs.map((one) => one.taskId)).toEqual([TASK.taskId]);
+      expect(automationOf(bundle).tasks.map((one) => one.taskId)).toEqual([TASK.taskId]);
+      expect(automationOf(bundle).runs.map((one) => one.taskId)).toEqual([TASK.taskId]);
       expect(bundle.sessions.map((one) => one.sessionId)).toEqual([
         automationSessionIdOf(TASK.taskId, T0),
       ]);
       expect(bundle.selection).toEqual({
         all: false,
-        taskIds: [TASK.taskId],
+        plugins: { '@topos/plugin-automation': [TASK.taskId] },
         sessionIds: [],
-        missingTaskIds: [],
+        missingResources: { '@topos/plugin-automation': [] },
       });
     });
   });
@@ -395,7 +438,9 @@ describe('导出的内容：运行现场那一半', () => {
         status: 'claimed',
       });
 
-      const { bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+      const { bundle } = await exportBundle(host, {
+        plugins: { '@topos/plugin-automation': [TASK.taskId] },
+      });
 
       const gone = bundle.sessions.find(
         (one) => one.sessionId === automationSessionIdOf(TASK.taskId, T0 + 1_000),
@@ -426,7 +471,11 @@ describe('导出的内容：运行现场那一半', () => {
       const { bundle } = await exportBundle(host);
 
       expect(bundle.selection.all).toBe(true);
-      expect(bundle.tasks.map((one) => one.taskId).sort()).toEqual([TASK.taskId, OTHER.taskId]);
+      expect(
+        automationOf(bundle)
+          .tasks.map((one) => one.taskId)
+          .sort(),
+      ).toEqual([TASK.taskId, OTHER.taskId]);
       expect(bundle.sessions.map((one) => one.sessionId)).toContain('hand-written');
       expect(bundle.sessions).toHaveLength(3);
     });
@@ -499,10 +548,14 @@ describe('运行记录读不出来的那一档', () => {
       await writeSession(host, 'w1', sessionId, said('这次跑了什么'));
       await corruptRuns(host, TASK.taskId);
 
-      const { bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+      const { bundle } = await exportBundle(host, {
+        plugins: { '@topos/plugin-automation': [TASK.taskId] },
+      });
 
       // 先证明这一档真的到了：运行记录那一格落的是说明，不是记录。
-      expect(bundle.runs.find((one) => one.taskId === TASK.taskId)?.note ?? '').not.toBe('');
+      expect(
+        automationOf(bundle).runs.find((one) => one.taskId === TASK.taskId)?.note ?? '',
+      ).not.toBe('');
       // 而现场没丢。
       const kept = bundle.sessions.find((one) => one.sessionId === sessionId);
       expect(kept?.records).toHaveLength(3);
@@ -525,11 +578,13 @@ describe('勾中的东西在导出这一刻已经没了', () => {
       await automationStoreFor(host).writeTask(TASK);
 
       const { bundle } = await exportBundle(host, {
-        taskIds: [TASK.taskId, 'deleted-while-picking'],
+        plugins: { '@topos/plugin-automation': [TASK.taskId, 'deleted-while-picking'] },
       });
 
-      expect(bundle.selection.missingTaskIds).toEqual(['deleted-while-picking']);
-      expect(bundle.tasks.map((one) => one.taskId)).toEqual([TASK.taskId]);
+      expect(bundle.selection.missingResources['@topos/plugin-automation']).toEqual([
+        'deleted-while-picking',
+      ]);
+      expect(automationOf(bundle).tasks.map((one) => one.taskId)).toEqual([TASK.taskId]);
     });
   });
 });
@@ -555,7 +610,9 @@ describe('计数与包里的内容同源', () => {
         status: 'claimed',
       });
 
-      const { receipt, bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+      const { receipt, bundle } = await exportBundle(host, {
+        plugins: { '@topos/plugin-automation': [TASK.taskId] },
+      });
 
       expect(bundle.sessions).toHaveLength(2);
       expect(receipt.sessionCount).toBe(1);
@@ -603,7 +660,9 @@ describe('没读到的三档各说各的话', () => {
         status: 'claimed',
       });
 
-      const { bundle } = await exportBundle(host, { taskIds: [TASK.taskId] });
+      const { bundle } = await exportBundle(host, {
+        plugins: { '@topos/plugin-automation': [TASK.taskId] },
+      });
 
       const gone = bundle.sessions.find(
         (one) => one.sessionId === automationSessionIdOf(TASK.taskId, T0),
@@ -656,7 +715,9 @@ describe('没读到的三档各说各的话', () => {
         status: 'claimed',
       });
 
-      const { bundle } = await exportBundle(host, { taskIds: [stranded.taskId] });
+      const { bundle } = await exportBundle(host, {
+        plugins: { '@topos/plugin-automation': [stranded.taskId] },
+      });
 
       const note = bundle.sessions[0]?.note ?? '';
       expect(note).toContain('打不开');

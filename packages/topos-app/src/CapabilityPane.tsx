@@ -68,6 +68,7 @@ export function CapabilityPane(props: {
           <CapabilityCard
             key={block.id}
             block={block}
+            blockedByLabel={capabilityBlockLabelOf(block.blockedBy ?? '', props.capabilities)}
             models={props.models ?? []}
             {...(props.onSetEnabled === undefined ? {} : { onSetEnabled: props.onSetEnabled })}
             {...(props.onSetModel === undefined ? {} : { onSetModel: props.onSetModel })}
@@ -80,6 +81,7 @@ export function CapabilityPane(props: {
 
 function CapabilityCard(props: {
   block: CapabilityRow;
+  blockedByLabel: string;
   models: readonly ListedModel[];
   onSetEnabled?: ((id: string, enabled: boolean) => void) | undefined;
   onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
@@ -103,12 +105,19 @@ function CapabilityCard(props: {
             <Blocks size={16} />
           </span>
           <span className={styles.title}>
-            <span className={styles.name}>{capabilityBlockLabelOf(block.id)}</span>
+            <span className={styles.name} data-capability-label="true">
+              {capabilityBlockLabelOf(block.id, [block])}
+            </span>
             <span className={styles.id}>{block.packageName}</span>
           </span>
           <CapabilityBadge block={block} />
         </header>
-        <CapabilityReason block={block} />
+        {block.description === undefined ? null : (
+          <p className={styles.summary} data-capability-description="true">
+            {block.description}
+          </p>
+        )}
+        <CapabilityReason block={block} blockedByLabel={props.blockedByLabel} />
         <CapabilityModels
           block={block}
           models={props.models}
@@ -158,7 +167,7 @@ function CapabilityBadge(props: { block: CapabilityRow }) {
  * 下拉决定，因此它排在最前——一行写着"已启用"、模型手里却一件工具都没有，是这一页上
  * 最容易让人以为坏掉的状态。
  */
-function CapabilityReason(props: { block: CapabilityRow }) {
+function CapabilityReason(props: { block: CapabilityRow; blockedByLabel: string }) {
   const { block } = props;
   if (block.needsConfig !== undefined) {
     return (
@@ -180,9 +189,9 @@ function CapabilityReason(props: { block: CapabilityRow }) {
   if (block.blockedBy !== undefined) {
     return (
       <p className={styles.summary}>
-        此项依赖「<code>{capabilityBlockLabelOf(block.blockedBy)}</code>
+        此项依赖「<code data-capability-blocker-label="true">{props.blockedByLabel}</code>
         」，而后者当前未启用，因此本轮不会装载。在本页启用「
-        {capabilityBlockLabelOf(block.blockedBy)}」后，此项将随之恢复。
+        {props.blockedByLabel}」后，此项将随之恢复。
       </p>
     );
   }

@@ -70,7 +70,14 @@ function dispatch(id: string, expert: string, task: string, callId: string) {
       name: 'subagent_start',
       input: { expert, task },
     },
-    reported: { type: 'subagent.started', id, expert, mode: 'one-shot', task },
+    reported: {
+      type: 'subagent.started',
+      id,
+      expert,
+      mode: 'one-shot',
+      task,
+      sourceCallId: callId,
+    },
     finished: {
       type: 'tool.finished',
       callId,

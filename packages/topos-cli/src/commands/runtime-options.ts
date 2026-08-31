@@ -11,6 +11,8 @@
 import type {
   BoundaryGuard,
   KernelPluginExpertContribution,
+  KernelPluginRegistrar,
+  PluginScopeManager,
   ProcessContext,
   PromptDirectory,
   RunContext,
@@ -84,6 +86,7 @@ export interface TurnRunOptions {
    * 不给即这个进程没有任何插件贡献专家。
    */
   readonly pluginExperts?: readonly KernelPluginExpertContribution[] | undefined;
+  readonly pluginControlMethods?: KernelPluginRegistrar['controlMethods'] | undefined;
   /**
    * 同一批插件各自的**提示词标志**（`bootCliKernelPlugins` 的返回值的第三样）。
    *
@@ -95,6 +98,10 @@ export interface TurnRunOptions {
    * 不给即这个进程没装任何内核插件（与 `pluginTools` 同一条理由）。
    */
   readonly pluginPromptFlags?: Readonly<Record<string, boolean>> | undefined;
+  /** 按运行求值的插件上下文贡献。 */
+  readonly pluginRuntimeContexts?: KernelPluginRegistrar['runtimeContexts'] | undefined;
+  readonly pluginScopes?: PluginScopeManager | undefined;
+  readonly pluginCapabilities?: KernelPluginRegistrar['capabilities'] | undefined;
 }
 
 export interface AgentRunOptions extends Omit<TurnRunOptions, 'session'> {

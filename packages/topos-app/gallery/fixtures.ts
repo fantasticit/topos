@@ -1,10 +1,75 @@
 import type { UiSession } from '@/app-state.js';
-import type { LibraryRow, ListedAsset } from '@/live-state.js';
-import type { GuiRow, GuiRowKind } from '@/transcript-model.js';
+import type { ListedAsset } from '@/live-state.js';
+import { applyFrame, emptyTranscript, type GuiRow, type GuiRowKind } from '@/transcript-model.js';
+import type { ServerFrame } from '@topos/core/protocol';
 
 /** 造一行。默认已定稿——转录里绝大多数行都是历史。 */
-export function row(kind: GuiRowKind, over: Partial<GuiRow> & { id: string }): GuiRow {
-  return { kind, frozen: true, seq: 1, ...over };
+export function row(
+  kind: GuiRowKind | 'task' | 'subagent' | 'workflow',
+  over: Partial<GuiRow> & {
+    id: string;
+    focused?: boolean;
+    blockedKind?: string;
+    assignee?: string;
+    parentId?: string;
+    locator?: string;
+  },
+): GuiRow {
+  if (kind !== 'task' && kind !== 'subagent' && kind !== 'workflow') {
+    return { kind, frozen: true, seq: 1, ...over };
+  }
+  const events: Record<string, unknown>[] =
+    kind === 'subagent'
+      ? [
+          {
+            type: 'subagent.started',
+            id: over.id,
+            expert: over.name,
+            task: over.preview,
+            parentId: over.parentId,
+          },
+          {
+            type: 'subagent.report',
+            id: over.id,
+            status: over.status,
+            summary: over.preview,
+            locator: over.locator,
+          },
+        ]
+      : [
+          {
+            type: 'work.delta',
+            added: [
+              {
+                id: over.id,
+                title: over.preview ?? '',
+                status: over.status,
+                assignee: over.assignee ?? 'self',
+                blocked: { kind: over.blockedKind },
+              },
+            ],
+          },
+        ];
+  if (over.focused === true) {
+    events.push({ type: 'work.focus', id: over.id });
+  }
+  const state = events.reduce(
+    (state, event, seq) =>
+      applyFrame(state, {
+        kind: 'event',
+        v: 1,
+        seq,
+        ts: seq,
+        runId: 'gallery',
+        event,
+      } as unknown as ServerFrame),
+    emptyTranscript(),
+  );
+  const projected = state.rows[0];
+  if (projected === undefined) {
+    throw new Error('画廊协议事件没有产生插件行');
+  }
+  return projected;
 }
 
 export function sessionOf(over: Partial<UiSession> = {}): UiSession {
@@ -206,7 +271,7 @@ export const WORKFLOWS: readonly ListedAsset[] = [
   { name: 'broken-template' },
 ];
 
-export const LIBRARY: readonly LibraryRow[] = [
+export const LIBRARY = [
   {
     id: 'art-1',
     name: 'review-transcript.md',

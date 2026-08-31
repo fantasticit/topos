@@ -147,7 +147,7 @@ async function runWithExpertPackage(): Promise<Outcome> {
       const reply = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'skill.dormant',
+        method: '@topos/plugin-skill.dormant',
       });
       const value = (reply as { result?: unknown }).result;
       dormant =

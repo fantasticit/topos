@@ -8,7 +8,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectorsPane } from '@/AppPanes.js';
-import { loadWorkspaceAssets } from '@/host-commands.js';
+import { loadWorkspaceScope } from '@/host-commands.js';
 import type { HostBridge } from '@/host-bridge.js';
 
 afterEach(() => {
@@ -31,13 +31,17 @@ function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
 }
 
 describe('工作流的取数', () => {
-  it('拉工作区资料时把工作流一起拉回来', async () => {
+  it('工作区加载只取宿主会话，不预取没有消费者的流程目录', async () => {
     const bridge = fakeBridge({ 'workflow.list': ['look-first'] });
 
-    const assets = await loadWorkspaceAssets(bridge, 'w1');
+    const dispatch = vi.fn();
+    await loadWorkspaceScope(bridge, 'w1', dispatch);
 
-    expect(bridge.calls).toContain('workflow.list');
-    expect(assets.workflows).toEqual(['look-first']);
+    expect(bridge.calls).toContain('session.list');
+    expect(bridge.calls).not.toContain('workflow.list');
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'hydrate', openedWorkspaceId: 'w1' }),
+    );
   });
 
   it('宿主不认这个方法时给空表，不让整页崩掉', async () => {
@@ -52,13 +56,13 @@ describe('工作流的取数', () => {
       detach: vi.fn(),
     } as never as HostBridge;
 
-    await expect(loadWorkspaceAssets(bridge, 'w1')).resolves.toMatchObject({ workflows: [] });
+    await expect(loadWorkspaceScope(bridge, 'w1', () => undefined)).resolves.toBeUndefined();
   });
 });
 
 describe('工作流的展示', () => {
   it('连接器页不再摆流程这一档——空壳页签比没有更糟', () => {
-    render(<ConnectorsPane workflows={['look-first', 'review-loop']} />);
+    render(<ConnectorsPane />);
 
     expect(document.querySelector('[data-tab="workflows"]')).toBeNull();
     expect(document.querySelector('[data-connector-kind="workflow"]')).toBeNull();

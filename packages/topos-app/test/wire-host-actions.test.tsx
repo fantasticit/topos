@@ -78,8 +78,8 @@ describe('几组能力接到了宿主上', () => {
     };
     const host = stub(createFakeHost(), {
       'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
-      'library.search-all': [artifact],
-      'library.retrieve': { ...artifact, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
+      '@topos/plugin-artifact.search-all': [artifact],
+      '@topos/plugin-artifact.retrieve': { ...artifact, bytes: 'IyDlt6XkvZzmsYfmiqU=' },
     });
     render(
       <App
@@ -108,29 +108,38 @@ describe('几组能力接到了宿主上', () => {
     await user.click(
       document.querySelector('[data-preview-id="report"] [aria-label="打开文件位置"]')!,
     );
-    await waitUntil(() => host.calls.some((one) => one.method === 'library.reveal'));
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-artifact.reveal'));
 
-    expect(host.calls.find((one) => one.method === 'library.reveal')?.params).toEqual({
+    expect(
+      host.calls.find((one) => one.method === '@topos/plugin-artifact.reveal')?.params,
+    ).toEqual({
       id: 'report',
       workspaceId: 'main',
     });
   });
 
-  it('资料库切类型会再问一句 library.search-all，带着 kind', async () => {
+  it('资料库切类型会再问一句 @topos/plugin-artifact.search-all，带着 kind', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {
-      'library.search-all': [CLEANED_ROW],
+      '@topos/plugin-artifact.search-all': [CLEANED_ROW],
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'plugin:@topos/plugin-artifact:library' }}
+      />,
+    );
     await waitUntil(() => document.querySelector('[data-host="up"]') !== null);
-    await waitUntil(() => host.calls.some((one) => one.method === 'library.search-all'));
+    await waitUntil(() =>
+      host.calls.some((one) => one.method === '@topos/plugin-artifact.search-all'),
+    );
 
     await user.click(document.querySelector('[data-library-kind-filter] [role="combobox"]')!);
     await user.click(document.querySelector('[data-kind-option="image"]')!);
     await waitUntil(() =>
       host.calls.some(
         (one) =>
-          one.method === 'library.search-all' &&
+          one.method === '@topos/plugin-artifact.search-all' &&
           one.params !== undefined &&
           one.params.kind === 'image',
       ),
@@ -138,23 +147,32 @@ describe('几组能力接到了宿主上', () => {
 
     expect(
       host.calls.filter(
-        (one) => one.method === 'library.search-all' && one.params?.kind === 'image',
+        (one) => one.method === '@topos/plugin-artifact.search-all' && one.params?.kind === 'image',
       ),
     ).toHaveLength(1);
   });
 
-  it('点已清理的产物会问一句 library.explain', async () => {
+  it('点已清理的产物会问一句 @topos/plugin-artifact.explain', async () => {
     const user = userEvent.setup();
-    // 资料库拉的是 `library.search-all`（`host-commands.ts`）。桩着已经不存在的
-    // `library.search` 等于没桩：那一行永远出不来，这条接线用例只会以超时收场。
-    const host = stub(createFakeHost(), { 'library.search-all': [CLEANED_ROW] });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'library' }} />);
+    // 资料库拉的是 `@topos/plugin-artifact.search-all`（`host-commands.ts`）。桩着已经不存在的
+    // `@topos/plugin-artifact.search` 等于没桩：那一行永远出不来，这条接线用例只会以超时收场。
+    const host = stub(createFakeHost(), { '@topos/plugin-artifact.search-all': [CLEANED_ROW] });
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'plugin:@topos/plugin-artifact:library' }}
+      />,
+    );
     await waitUntil(() => document.querySelector('[data-library-id="gone"]') !== null);
 
     await user.click(document.querySelector('[data-library-id="gone"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'library.explain'));
+    await waitUntil(() =>
+      host.calls.some((one) => one.method === '@topos/plugin-artifact.explain'),
+    );
 
-    expect(host.calls.find((one) => one.method === 'library.explain')?.params?.id).toBe('gone');
+    expect(
+      host.calls.find((one) => one.method === '@topos/plugin-artifact.explain')?.params?.id,
+    ).toBe('gone');
   });
 
   it('侧栏点归档会问一句 session.archive', async () => {
@@ -190,11 +208,11 @@ describe('几组能力接到了宿主上', () => {
     expect(document.querySelector('[data-main]')?.getAttribute('data-session-id')).toBe('');
   });
 
-  it('点一份技能会问一句 skill.read', async () => {
+  it('点一份技能会问一句 @topos/plugin-skill.read', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {
-      'skill.list': [{ name: 'research' }],
-      'skill.read': { name: 'research', body: '# 技能' },
+      '@topos/plugin-skill.list': [{ name: 'research' }],
+      '@topos/plugin-skill.read': { name: 'research', body: '# 技能' },
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
     await user.click(screen.getByRole('tab', { name: '技能' }));
@@ -206,34 +224,43 @@ describe('几组能力接到了宿主上', () => {
     await user.click(
       document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
     );
-    await waitUntil(() => host.calls.some((one) => one.method === 'skill.read'));
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-skill.read'));
 
-    expect(host.calls.find((one) => one.method === 'skill.read')?.params?.name).toBe('research');
+    expect(host.calls.find((one) => one.method === '@topos/plugin-skill.read')?.params?.name).toBe(
+      'research',
+    );
   });
 
-  it('确认删除用户技能会问一句 skill.remove，并带当前工作区', async () => {
+  it('确认删除用户技能会问一句 @topos/plugin-skill.remove，并带当前工作区', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const host = stub(createFakeHost(), {
-      'skill.list': [{ name: 'mapping', origin: 'user', removable: true }],
-      'skill.remove': { name: 'mapping', origin: 'user', removed: true },
+      '@topos/plugin-skill.list': [{ name: 'mapping', origin: 'user', removable: true }],
+      '@topos/plugin-skill.remove': { name: 'mapping', origin: 'user', removed: true },
     });
-    render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    render(
+      <App
+        bridge={host}
+        initial={{ ...initialState(), route: 'connectors', workspaceId: 'main' }}
+      />,
+    );
     await waitUntil(() => document.querySelector('[data-asset-remove="mapping"]') !== null);
 
     await user.click(document.querySelector('[data-asset-remove="mapping"]')!);
     await user.click(document.querySelector('[data-asset-remove-confirm="mapping"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'skill.remove'));
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-skill.remove'));
 
-    expect(host.calls.find((one) => one.method === 'skill.remove')?.params).toMatchObject({
+    expect(
+      host.calls.find((one) => one.method === '@topos/plugin-skill.remove')?.params,
+    ).toMatchObject({
       name: 'mapping',
       workspaceId: 'main',
     });
   });
 
-  it('确认删除第三方专家会问一句 summon.remove，并带专家类型', async () => {
+  it('确认删除第三方专家会问一句 @topos/plugin-subagent.remove，并带专家类型', async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const host = stub(createFakeHost(), {
-      'summon.list': {
+      '@topos/plugin-subagent.list': {
         experts: [
           {
             id: 'designer',
@@ -248,18 +275,22 @@ describe('几组能力接到了宿主上', () => {
         ],
         teams: [],
       },
-      'summon.remove': { id: 'designer', kind: 'expert', removed: true },
+      '@topos/plugin-subagent.remove': { id: 'designer', kind: 'expert', removed: true },
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
-    await waitUntil(() => document.querySelector('[data-tab="summon-experts"]') !== null);
-    await user.click(document.querySelector('[data-tab="summon-experts"]')!);
+    await waitUntil(
+      () => document.querySelector('[data-tab="@topos/plugin-subagent:catalog"]') !== null,
+    );
+    await user.click(document.querySelector('[data-tab="@topos/plugin-subagent:catalog"]')!);
     await waitUntil(() => document.querySelector('[data-summon-remove="designer"]') !== null);
 
     await user.click(document.querySelector('[data-summon-remove="designer"]')!);
     await user.click(document.querySelector('[data-summon-remove-confirm="designer"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'summon.remove'));
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-subagent.remove'));
 
-    expect(host.calls.find((one) => one.method === 'summon.remove')?.params).toMatchObject({
+    expect(
+      host.calls.find((one) => one.method === '@topos/plugin-subagent.remove')?.params,
+    ).toMatchObject({
       id: 'designer',
       kind: 'expert',
       workspaceId: 'main',
@@ -302,12 +333,12 @@ describe('几组能力接到了宿主上', () => {
     });
   });
 
-  it('编辑器里保存会问一句 skill.write，带着改后的正文', async () => {
+  it('编辑器里保存会问一句 @topos/plugin-skill.write，带着改后的正文', async () => {
     const user = userEvent.setup();
     const host = stub(createFakeHost(), {
-      'skill.list': [{ name: 'research' }],
-      'skill.read': { name: 'research', body: '原正文' },
-      'skill.write': { name: 'research' },
+      '@topos/plugin-skill.list': [{ name: 'research' }],
+      '@topos/plugin-skill.read': { name: 'research', body: '原正文' },
+      '@topos/plugin-skill.write': { name: 'research' },
     });
     render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
     await user.click(screen.getByRole('tab', { name: '技能' }));
@@ -328,8 +359,10 @@ describe('几组能力接到了宿主上', () => {
     );
     await user.keyboard('改了');
     await user.click(document.querySelector('[data-asset-save="research"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'skill.write'));
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-skill.write'));
 
-    expect(host.calls.find((one) => one.method === 'skill.write')?.params?.body).toBe('原正文改了');
+    expect(host.calls.find((one) => one.method === '@topos/plugin-skill.write')?.params?.body).toBe(
+      '原正文改了',
+    );
   });
 });

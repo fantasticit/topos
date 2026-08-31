@@ -34,10 +34,10 @@ export {
   type SandboxFacts,
   type SettingSource,
   type SettingSources,
-  type SkillFacts,
 } from './facts.js';
 
 export { VERDICT_LABELS, doctorReportLines } from './report.js';
+export { pluginDiagnosticReports, type PluginDiagnosticReport } from './plugin-report.js';
 
 /**
  * 失败归因：**这次运行为什么停了，以及下一步该干什么**。

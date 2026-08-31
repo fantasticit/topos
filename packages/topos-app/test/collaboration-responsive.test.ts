@@ -15,7 +15,7 @@ describe('Agent 对话面板的容器自适应', () => {
 
     expect(shell).toMatch(/\.bodyTranscript\s*\{[^}]*container-type:\s*inline-size/s);
     expect(transcript).toMatch(
-      /@container\s*\(max-width:\s*900px\)[\s\S]*?\.transcriptLayout\[data-collaboration-open='true'\][\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/,
+      /@container\s*\(max-width:\s*900px\)[\s\S]*?\.transcriptLayout\[data-plugin-panel-open='true'\][\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/,
     );
   });
 });

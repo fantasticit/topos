@@ -6,12 +6,16 @@
      * 少任何一条，装出去的包就没有类型或调试信息，而 `tsc` 一声不吭。
      */
     "noEmit": false,
+    "noEmitOnError": true,
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
     "rootDir": "./src",
     "outDir": "./dist",
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
   "include": ["src"],
   "exclude": ["node_modules", "dist", "test", "src/**/*.test.ts", "src/**/*.test.tsx"]

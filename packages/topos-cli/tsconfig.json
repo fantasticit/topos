@@ -14,7 +14,21 @@
     "types": ["node"],
     "jsx": "react-jsx",
     "paths": {
-      "@/*": ["./src/*"]
+      "@topos/plugin-workflow/node": ["../topos-plugin-workflow/src/node/index.ts"],
+      "@topos/plugin-team/node": ["../topos-plugin-team/src/node/index.ts"],
+      "@topos/plugin-subagent/node": ["../topos-plugin-subagent/src/node/index.ts"],
+      "@topos/plugin-subagent": ["../topos-plugin-subagent/src/index.ts"],
+      "@topos/plugin-skill": ["../topos-plugin-skill/src/index.ts"],
+      "@topos/plugin-work": ["../topos-plugin-work/src/index.ts"],
+      "@topos/plugin-app-theme": ["../topos-plugin-app-theme/src/index.ts"],
+      "@topos/plugin-mcp/cli": ["../topos-plugin-mcp/src/cli/index.ts"],
+      "@topos/plugin-skill/cli": ["../topos-plugin-skill/src/cli/index.ts"],
+      "@/*": ["./src/*"],
+      "@topos/builtin-plugins": ["../topos-builtin-plugins/src/index.ts"],
+      "@topos/plugin-automation/node": ["../topos-plugin-automation/src/node/index.ts"],
+      "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
+      "@topos/core/health": ["../topos-core/src/health/index.ts"],
+      "@topos/core": ["../topos-core/src/index.ts"]
     },
     "esModuleInterop": true,
     "skipLibCheck": true,

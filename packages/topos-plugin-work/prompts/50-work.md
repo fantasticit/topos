@@ -1,5 +1,5 @@
 ---
-id: work
+id: topos_plugin_work.main
 order: 50
 when: work
 ---

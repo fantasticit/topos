@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>插件共享运行时浏览器验收</title>
+  </head>
+  <body>
+    <h1>插件共享运行时浏览器验收</h1>
+    <p>仅加载测试工作区内的真实插件发行物，不启动宿主或访问用户配置。</p>
+    <button id="theme" disabled>切换外观</button>
+    <button id="dispose" disabled>卸载插件</button>
+    <h2>上下文用量操作</h2>
+    <div id="context"></div>
+    <h2>资料库导航图标</h2>
+    <div id="artifact"></div>
+    <h2>行为记录</h2>
+    <pre id="status" aria-live="polite"></pre>
+    <script type="module" src="/plugin-ui-fixture.ts"></script>
+  </body>
+</html>

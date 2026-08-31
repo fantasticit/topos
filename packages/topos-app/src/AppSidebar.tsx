@@ -1,13 +1,11 @@
 import {
   AlertCircle,
-  CalendarClock,
   Check,
   ChevronDown,
   CircleCheck,
   Clock,
   Folder,
   LayoutGrid,
-  Library,
   ListTodo,
   ListFilter,
   Loader,
@@ -36,20 +34,21 @@ import nav from './nav-item.module.css';
 import styles from './app-sidebar.module.css';
 import { BrandLockup } from './BrandLockup.js';
 import { shortcutAriaKeys, shortcutLabel } from './app-shortcuts.js';
+import { PluginMountPoint, useUiContributions } from './ui-extensions.js';
+import type { UiServicesFactory } from '@topos/ui-extension';
 
 const NAV_ICONS: Record<PrimaryNavId, ComponentType<{ size?: number }>> = {
   workspaces: Folder,
-  library: Library,
   catalog: LayoutGrid,
 };
 
 const NAV_LABELS: Record<PrimaryNavId, string> = {
   workspaces: '工作区',
-  library: '资料库',
   catalog: '插件',
 };
 
 export function AppSidebar(props: {
+  readonly uiServices?: UiServicesFactory | undefined;
   readonly state: AppState;
   readonly dispatch: (action: AppAction) => void;
   readonly workspaces: readonly ListedWorkspace[];
@@ -83,6 +82,7 @@ export function AppSidebar(props: {
   const collapsed = state.sidebarCollapsed;
   const sidebarShortcut = shortcutLabel(state.appShortcuts.toggleSidebar);
   const newTaskShortcut = shortcutLabel(state.appShortcuts.newTask);
+  const pluginNavItems = useUiContributions('nav.item', 'root');
   const needle = query.trim().toLowerCase();
   const matched = state.sessions.filter((session) => {
     if (phaseFilter !== 'all' && session.phase !== phaseFilter) {
@@ -205,19 +205,35 @@ export function AppSidebar(props: {
                 }}
               />
             ))}
-            {/*
-             * **「定时任务」排在两个常驻去处之后。**
-             *
-             * 它与「新建任务」是两回事：那颗是"现在开始做一件事"，这一枚是"按时间
-             * 自动发起的那些"。两格并列时名字必须分得开，否则用户不知道该点哪个。
-             */}
-            <AutomationNavButton
-              collapsed={collapsed}
-              active={state.route === 'automation'}
-              onClick={() => {
-                dispatch({ type: 'route', route: 'automation' });
-              }}
-            />
+            {pluginNavItems.map((item) => (
+              <Button
+                key={item.id}
+                type="text"
+                htmlType="button"
+                block={!collapsed}
+                className={nav.item ?? ''}
+                data-plugin-nav={item.id}
+                data-active={String(state.route === item.route)}
+                aria-label={item.label}
+                title={item.label}
+                icon={
+                  item.mountIcon === undefined ? (
+                    <LayoutGrid size={16} />
+                  ) : (
+                    <PluginMountPoint
+                      inline
+                      contribution={{ ...item, mount: item.mountIcon }}
+                      services={props.uiServices}
+                    />
+                  )
+                }
+                onClick={() => {
+                  dispatch({ type: 'route', route: item.route as MainRoute });
+                }}
+              >
+                {collapsed ? null : item.label}
+              </Button>
+            ))}
             {/*
              * **折起来时，任务列表得有个够得着的入口。**
              *
@@ -410,40 +426,6 @@ function navActive(id: PrimaryNavId, route: MainRoute): boolean {
     return route === 'connectors' || route === 'workflows';
   }
   return routeForNav(id) === route;
-}
-
-/**
- * 「定时任务」那个去处。
- *
- * ## 为什么它不在 `PRIMARY_NAV` 里
- *
- * 那张表是**一级导航的闭集**，`app.behavior` 里有一条用例逐字钉着它是
- * `['library', 'catalog']`，立那条的裁决是"不把任务/空间/助理做成一级"。「定时任务」
- * 是它旁边的一个去处，不是它的第三项——撑开那个闭集要另走一次裁决，不该由这一轮
- * 顺手做掉。同理它的记号是 `data-nav-route` 而不是 `data-nav`：后者是那个闭集的判据，
- * 混进去会让守着闭集的用例读到一个不属于它的成员。
- *
- * 长相与 `NavButton` 一致（同一份 `nav.item`）：用户看到的是并排的三个去处，
- * 它们在屏幕上本来就该是同一种东西。
- */
-function AutomationNavButton(props: { active: boolean; collapsed: boolean; onClick: () => void }) {
-  return (
-    <Button
-      type="text"
-      htmlType="button"
-      block={!props.collapsed}
-      className={nav.item ?? ''}
-      data-nav-route="automation"
-      data-icon="lucide"
-      data-active={String(props.active)}
-      aria-label="定时任务"
-      title="定时任务"
-      icon={<CalendarClock size={16} />}
-      onClick={props.onClick}
-    >
-      {props.collapsed ? undefined : '定时任务'}
-    </Button>
-  );
 }
 
 function NavButton(props: {

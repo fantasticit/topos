@@ -22,8 +22,28 @@ import { gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
-import { isHostError } from '@/errors.js';
-import { installSkillArchive, installSkillFromDir } from '@/skill-install-rpc.js';
+import { HostError, isHostError } from '@/errors.js';
+import type { ToposHost } from '@/host.js';
+
+async function skillControl(
+  host: ToposHost,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<{ installed: readonly string[] }> {
+  const reply = await dispatchControl(host, { jsonrpc: '2.0', id: 1, method, params });
+  if ('error' in reply) {
+    throw new HostError(
+      (reply.error.data as { code?: string } | undefined)?.code ?? 'INTERNAL',
+      reply.error.message,
+      { rpcCode: reply.error.code },
+    );
+  }
+  return reply.result as { installed: readonly string[] };
+}
+const installSkillArchive = (host: ToposHost, params: Record<string, unknown>) =>
+  skillControl(host, '@topos/plugin-skill.install', params);
+const installSkillFromDir = (host: ToposHost, params: Record<string, unknown>) =>
+  skillControl(host, '@topos/plugin-skill.install-dir', params);
 
 import { withHost } from './support.js';
 
@@ -281,7 +301,7 @@ describe('控制面接得上', () => {
       const reply = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'skill.install-archive',
+        method: '@topos/plugin-skill.install',
         params: { name: 'charts.tar.gz', bytes: tarGzBase64(TOP_LEVEL) },
       });
       expect(reply).toMatchObject({ id: 1, result: { installed: ['charts'] } });
@@ -295,13 +315,13 @@ describe('控制面接得上', () => {
       await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'skill.install-archive',
+        method: '@topos/plugin-skill.install',
         params,
       });
       const again = (await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'skill.install-archive',
+        method: '@topos/plugin-skill.install',
         params: { ...params, bytes: tarGzBase64([{ name: 'SKILL.md', contents: '第二版\n' }]) },
       })) as { error?: { message?: string } };
       expect(typeof again.error?.message).toBe('string');
@@ -314,7 +334,7 @@ describe('控制面接得上', () => {
       const refused = (await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 3,
-        method: 'skill.install-archive',
+        method: '@topos/plugin-skill.install',
         params: { name: 'charts.rar', bytes: tarGzBase64(TOP_LEVEL) },
       })) as { error?: { code?: number; message?: string } };
       expect(refused.error?.code).toBe(-32602);
@@ -324,7 +344,7 @@ describe('控制面接得上', () => {
       const noBody = (await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 4,
-        method: 'skill.install-archive',
+        method: '@topos/plugin-skill.install',
         params: {
           name: 'charts.tar.gz',
           bytes: tarGzBase64([{ name: 'README.md', contents: '空的\n' }]),
@@ -344,7 +364,7 @@ describe('控制面接得上', () => {
       const reply = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 5,
-        method: 'skill.install-dir',
+        method: '@topos/plugin-skill.install-dir',
         params: { source },
       });
       expect(reply).toMatchObject({ id: 5, result: { installed: ['mapping'] } });

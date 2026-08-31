@@ -398,8 +398,7 @@ describe('doctor.check', () => {
         endpointSources: facts.endpoint.sources.baseUrl,
         workspaceSource: facts.endpoint.sources.workspaceId,
         required: facts.sandbox.required,
-        skillsDiscovered: facts.skills.discovered,
-        hasSkills: facts.skills.names.length > 0,
+        hasPluginDiagnostics: Object.keys(facts.plugins ?? {}).length > 0,
       }).toEqual({
         configured: false,
         missing: ['baseUrl', 'apiKey', 'model'],
@@ -407,8 +406,7 @@ describe('doctor.check', () => {
         endpointSources: 'default',
         workspaceSource: 'file',
         required: 'partial',
-        skillsDiscovered: true,
-        hasSkills: true,
+        hasPluginDiagnostics: true,
       });
     });
   });

@@ -14,11 +14,11 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { expertIdentityOf, memberIdentityOf, toneOfName } from '@/agent-identity.js';
+import { expertIdentityOf, memberIdentityOf, toneOfName } from '@topos/plugin-subagent/ui';
 import { TranscriptPane } from '@/AppTranscript.js';
 import { processState } from '@/process-names.js';
-import { membersOf, signerIdentityOf } from '@/team-experts.js';
-import { emptyTranscript, type GuiRow, type TranscriptState } from '@/transcript-model.js';
+import { membersOf, signerIdentityOf, type MemberView } from '@topos/plugin-team/ui';
+import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
 
 afterEach(() => {
   cleanup();
@@ -29,42 +29,49 @@ const WORK_ITEM_ID = 'wi-1391874d-6d2c';
 
 const IDLE = { sessionId: 's', workspaceId: 'w', phase: 'idle', pendingRequests: [] } as never;
 
-const ROWS: readonly GuiRow[] = [
-  {
-    id: 'subagent-sa-1',
-    kind: 'subagent',
-    seq: 1,
-    frozen: false,
-    name: 'researcher',
-    preview: '查端点定价',
-    status: 'running',
-  },
-  {
-    id: `member::阿岚::${WORK_ITEM_ID}`,
-    kind: 'member',
-    seq: 2,
-    frozen: false,
-    name: '阿岚',
-    expert: 'researcher',
-    preview: '把协议闸门核一遍',
-    status: 'running',
-  },
-  {
-    id: 'member::小满::wi-77ab04',
-    kind: 'member',
-    seq: 3,
-    frozen: true,
-    name: '小满',
-    // 同一个专家出现在两个位置上：只显示专家名会把这两位画成同一行。
-    expert: 'researcher',
-    preview: '数据来源都对得上',
-    status: 'completed',
-  },
-  { id: 'text-1', kind: 'text', seq: 4, frozen: true, text: '既不是成员也不是子代理' },
-];
-
 function transcript(): TranscriptState {
-  return { ...emptyTranscript(), rows: [...ROWS], lastSeq: 4 };
+  return [
+    { type: 'subagent.started', id: 'sa-1', expert: 'researcher', task: '查端点定价' },
+    {
+      type: 'member.started',
+      member: '阿岚',
+      workItemId: WORK_ITEM_ID,
+      expert: 'researcher',
+      task: '把协议闸门核一遍',
+    },
+    {
+      type: 'member.started',
+      member: '小满',
+      workItemId: 'wi-77ab04',
+      expert: 'researcher',
+      task: '核对数据来源',
+    },
+    {
+      type: 'member.report',
+      member: '小满',
+      workItemId: 'wi-77ab04',
+      status: 'completed',
+      summary: '数据来源都对得上',
+    },
+    { type: 'message.delta', channel: 'answer', text: '既不是成员也不是子代理' },
+  ].reduce(
+    (state, event, index) =>
+      applyFrame(state, {
+        v: 1,
+        runId: 'r',
+        seq: index + 1,
+        ts: index + 1,
+        kind: 'event',
+        event,
+      } as never),
+    emptyTranscript(),
+  );
+}
+
+function memberRows(): readonly MemberView[] {
+  return transcript()
+    .rows.filter((row) => row.extensionOwner === '@topos/plugin-team')
+    .map((row) => row.extensionData as MemberView);
 }
 
 function paint(): void {
@@ -73,8 +80,11 @@ function paint(): void {
 
 describe('成员与子代理在转录里分开', () => {
   it('取成员的那支不把子代理算进来，工作项标识也认得回来', () => {
-    expect(membersOf(ROWS).map((one) => one.member)).toEqual(['阿岚', '小满']);
-    expect(membersOf(ROWS).map((one) => one.workItemId)).toEqual([WORK_ITEM_ID, 'wi-77ab04']);
+    expect(membersOf(memberRows()).map((one) => one.member)).toEqual(['阿岚', '小满']);
+    expect(membersOf(memberRows()).map((one) => one.workItemId)).toEqual([
+      WORK_ITEM_ID,
+      'wi-77ab04',
+    ]);
   });
 
   it('成员进黑板卡的名册，子代理仍是自己那张过程卡，谁也不在对方那一段里', () => {
@@ -127,7 +137,7 @@ describe('留言的落款认的是名册，不是专家表', () => {
    * 「lead 说的」写成一位并不在这个团里的专家的称呼，而那是一句假话。
    */
   it('名册里查不到的落款按名字定色、名字原样显示', () => {
-    const outsider = signerIdentityOf('writer', membersOf(ROWS));
+    const outsider = signerIdentityOf('writer', membersOf(memberRows()));
 
     expect(outsider.label).toBe('writer');
     expect(outsider.label).not.toBe(expertIdentityOf('writer').label);
@@ -135,7 +145,7 @@ describe('留言的落款认的是名册，不是专家表', () => {
   });
 
   it('名册里查得到就跟着那一位走——落款与名册同一个身份', () => {
-    const members = membersOf(ROWS);
+    const members = membersOf(memberRows());
 
     expect(signerIdentityOf('阿岚', members)).toEqual(memberIdentityOf('阿岚', 'researcher'));
   });

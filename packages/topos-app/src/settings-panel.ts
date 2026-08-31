@@ -1,11 +1,11 @@
 import type { ComponentProps } from 'react';
+import type { UiServicesFactory } from '@topos/ui-extension';
 
 import type { AppSettings } from './AppSettings.js';
 import type { AppAction, AppState } from './app-state.js';
 import type { HostActions } from './host-actions.js';
 import type { ListedModel } from './live-state.js';
 import type { DiagnosticsPort } from './use-observability.js';
-import type { MemoryPort } from './use-memory.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import { saveAppShortcuts, type AppShortcuts } from './app-shortcuts.js';
 
@@ -32,7 +32,8 @@ export function settingsPanelPropsOf(
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly actions?: HostActions | undefined;
     readonly diagnostics?: DiagnosticsPort | undefined;
-    readonly memory?: MemoryPort | undefined;
+    readonly uiServices?: UiServicesFactory | undefined;
+    readonly workspaceId?: string | undefined;
   },
 ): ComponentProps<typeof AppSettings> {
   const port = shell.diagnostics;
@@ -82,6 +83,7 @@ export function settingsPanelPropsOf(
           onExportDiagnostics: port.exportDiagnostics,
           onRevealDiagnosticsExport: port.revealDiagnosticsExport,
         }),
-    ...(shell.memory === undefined ? {} : { memory: shell.memory }),
+    uiServices: shell.uiServices,
+    workspaceId: shell.workspaceId,
   };
 }

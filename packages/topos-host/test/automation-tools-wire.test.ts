@@ -11,11 +11,14 @@
  * *有*一节提示词（`58-automation.md`，`when: automation`）——少工具，模型读着一段教它
  * 建定时任务的说明却一件都调不了；少标志，整份系统提示词当场装不出来。
  */
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
 
-import { provideAutomationScheduler } from '@/automation/wiring.js';
+import { automationSchedulerStatusOf } from '@topos/plugin-automation/node';
 import { writeDisabledCapabilities } from '@/capability-state.js';
 import { ToposHost } from '@/host.js';
 
@@ -119,7 +122,13 @@ describe('定时任务四件工具的接线', () => {
  */
 describe('后台服务那一格是每次现问的', () => {
   /** 只在这条用例里出现的记号：它出现在回执里，就说明那一格是工具执行时才去问的。 */
-  const MARK = 'probe-installed-mid-run';
+  const MARK = automationSchedulerStatusOf({
+    state: 'running',
+    reason: 'healthy',
+    supervision: 'platform',
+    lastScheduledEpochMs: 1,
+    pid: process.pid,
+  }).detail;
 
   function transportInstallingProbeMidRun(holder: { host?: ToposHost }): ModelTransport & {
     readonly requests: TransportRequest[];
@@ -145,7 +154,23 @@ describe('后台服务那一格是每次现问的', () => {
          */
         const host = holder.host;
         if (host !== undefined) {
-          provideAutomationScheduler(host, () => ({ state: 'running', detail: MARK }));
+          const at = Date.now();
+          const beatPath = daemonHeartbeatPath(host.process.home);
+          await mkdir(path.dirname(beatPath), { recursive: true });
+          await writeFile(
+            beatPath,
+            serializeHeartbeat({
+              version: 1,
+              pid: process.pid,
+              startedEpochMs: at,
+              beatEpochMs: at,
+              lastScheduledEpochMs: at,
+              supervision: 'platform',
+              beatIntervalMs: 5_000,
+              scheduleIntervalMs: 30_000,
+              lifecycle: 'running',
+            }),
+          );
         }
         yield { type: 'tool_call_start', callId: 'c1', name: 'automation_list' };
         yield { type: 'tool_call_input_delta', callId: 'c1', partialJson: '{}' };

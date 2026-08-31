@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { MEMORY_BUILTIN_PLUGIN } from '@/node/builtin-plugin';
 import {
   MEMORY_CONTEXT_EVENT,
   MEMORY_CONTEXT_SLOT,
@@ -65,8 +66,14 @@ describe('记忆上下文快照的投影规则', () => {
     });
   });
 
-  it('引本包即登记唯一的记忆投影', () => {
+  it('显式激活后登记唯一记忆投影，卸载后消失', async () => {
+    const registry = createKernelPluginRegistry();
+    await activateKernelPluginDefinition(registry, MEMORY_BUILTIN_PLUGIN, {
+      provenance: 'builtin',
+    });
     expect(modelVisibleProjectorOf(MEMORY_CONTEXT_EVENT)).toBeTypeOf('function');
+    registry.dispose();
+    expect(modelVisibleProjectorOf(MEMORY_CONTEXT_EVENT)).toBeUndefined();
   });
 
   it('投影时拼接事件中不存在的正文会被机检捕获', () => {

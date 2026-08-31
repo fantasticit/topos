@@ -4,8 +4,9 @@
  * 提交给模型、写入用户消息、历史 hydrate：同一串 `@kind{body}`。
  * Tiptap 节点的 renderText 必须吐这里的 serialize，投影不得另包文案。
  */
-export const MENTION_KINDS = ['skill', 'expert', 'file'] as const;
-export type MentionKind = (typeof MENTION_KINDS)[number];
+import { appUiExtensions } from './ui-extensions.js';
+
+export type MentionKind = string;
 
 export interface Mention {
   readonly kind: MentionKind;
@@ -23,7 +24,7 @@ export type MentionSegment =
   | { readonly type: 'text'; readonly text: string }
   | { readonly type: 'mention'; readonly mention: Mention };
 
-const TOKEN = /@(skill|expert|file)\{([^}]*)\}/g;
+const TOKEN = /@([a-z][a-z0-9._-]*)\{([^}]*)\}/g;
 
 export function sanitizeMentionPart(value: string): string {
   return value.replace(/[{}|]/g, '');
@@ -35,10 +36,10 @@ export function serializeMention(mention: Mention): string {
   if (id === '') {
     return '';
   }
-  if (mention.kind !== 'file' || label === id) {
+  if (label === id) {
     return `@${mention.kind}{${id}}`;
   }
-  return `@file{${id}|${label}}`;
+  return `@${mention.kind}{${id}|${label}}`;
 }
 
 export function parseMentions(text: string): readonly MentionSpan[] {
@@ -46,6 +47,9 @@ export function parseMentions(text: string): readonly MentionSpan[] {
   TOKEN.lastIndex = 0;
   for (const match of text.matchAll(TOKEN)) {
     const kind = match[1] as MentionKind;
+    if (appUiExtensions.keyed('mention.source', kind, 'session') === undefined) {
+      continue;
+    }
     const body = match[2] ?? '';
     const mention = mentionFromBody(kind, body);
     const start = match.index;
@@ -78,14 +82,11 @@ function mentionFromBody(kind: MentionKind, body: string): Mention | undefined {
   if (body === '') {
     return undefined;
   }
-  if (kind !== 'file') {
-    return { kind, id: body, label: body };
-  }
   const bar = body.indexOf('|');
   const id = bar === -1 ? body : body.slice(0, bar);
   const label = bar === -1 ? body : body.slice(bar + 1);
   if (id === '') {
     return undefined;
   }
-  return { kind: 'file', id, label: label === '' ? id : label };
+  return { kind, id, label: label === '' ? id : label };
 }

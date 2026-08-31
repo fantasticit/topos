@@ -10,6 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import type { MemberView } from '@topos/plugin-team/ui';
 import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
@@ -19,6 +20,11 @@ function event(seq: number, body: Record<string, unknown>): ServerFrame {
 
 function feed(frames: readonly ServerFrame[]): readonly GuiRow[] {
   return frames.reduce(applyFrame, emptyTranscript()).rows;
+}
+function membersOf(rows: readonly GuiRow[]): readonly MemberView[] {
+  return rows
+    .filter((row) => row.extensionOwner === '@topos/plugin-team')
+    .map((row) => row.extensionData as MemberView);
 }
 
 /** 同一批帧里两种执行体都有：少了任何一种，下面的"分得开"就退化成空转。 */
@@ -37,7 +43,10 @@ describe('成员事件的投影', () => {
   it('成员与子代理各成一类行，不并成同一种', () => {
     const rows = feed(MIXED);
 
-    expect(rows.map((row) => row.kind)).toEqual(['subagent', 'member']);
+    expect(rows.map((row) => row.extensionOwner)).toEqual([
+      '@topos/plugin-subagent',
+      '@topos/plugin-team',
+    ]);
   });
 
   it('成员行同时带成员名与专家——同专家的两个成员靠成员名才分得开', () => {
@@ -51,7 +60,7 @@ describe('成员事件的投影', () => {
         task: '复核数据来源',
       }),
     ]);
-    const members = rows.filter((row) => row.kind === 'member');
+    const members = membersOf(rows);
 
     expect(members.map((row) => [row.name, row.expert])).toEqual([
       ['阿岚', 'researcher'],
@@ -71,10 +80,7 @@ describe('成员事件的投影', () => {
       }),
     ]);
 
-    expect(rows.filter((row) => row.kind === 'member').map((row) => row.preview)).toEqual([
-      '把协议闸门核一遍',
-      '写结论',
-    ]);
+    expect(membersOf(rows).map((row) => row.preview)).toEqual(['把协议闸门核一遍', '写结论']);
   });
 
   it('状态变更落回同一行，不新起一行', () => {
@@ -88,7 +94,7 @@ describe('成员事件的投影', () => {
         reason: '团长撤回',
       }),
     ]);
-    const members = rows.filter((row) => row.kind === 'member');
+    const members = membersOf(rows);
 
     expect(members).toHaveLength(1);
     expect(members[0]?.status).toBe('interrupted');
@@ -97,7 +103,7 @@ describe('成员事件的投影', () => {
 
   it('刚起来的成员是运行中且未定稿——收尾之前那张卡还得转着', () => {
     const rows = feed(MIXED);
-    const member = rows.find((row) => row.kind === 'member');
+    const member = membersOf(rows)[0];
 
     expect(member?.status).toBe('running');
     expect(member?.frozen).toBe(false);
@@ -115,7 +121,7 @@ describe('成员事件的投影', () => {
         locator: 'blob:abc',
       }),
     ]);
-    const member = rows.find((row) => row.kind === 'member');
+    const member = membersOf(rows)[0];
 
     expect([member?.status, member?.preview, member?.locator]).toEqual([
       'completed',
@@ -147,7 +153,7 @@ describe('成员事件的投影', () => {
         task: '把协议闸门核一遍',
       }),
     ]);
-    const members = rows.filter((row) => row.kind === 'member');
+    const members = membersOf(rows);
 
     expect(members).toHaveLength(1);
     expect([members[0]?.expert, members[0]?.status, members[0]?.frozen]).toEqual([
@@ -182,7 +188,7 @@ describe('成员事件的投影', () => {
         task: '把协议闸门核一遍',
       }),
     ]);
-    const member = rows.find((row) => row.kind === 'member');
+    const member = membersOf(rows)[0];
 
     expect([member?.status, member?.preview, member?.frozen]).toEqual([
       'failed',

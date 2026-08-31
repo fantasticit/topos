@@ -41,7 +41,7 @@ import {
 } from '@/types';
 
 /** 本节的 id。核心节与它撞不上，仓内插件的节一律不带前缀（见 `assertSectionIdAllowed`）。 */
-const SECTION_ID = 'wiki';
+const SECTION_ID = 'topos_plugin_wiki.main';
 
 /*
  * **从 core 导出的闭集派生，不抄一份名单**（理由与 `plugin-work` 那份一字不差：

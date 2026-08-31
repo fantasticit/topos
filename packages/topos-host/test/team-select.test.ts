@@ -13,7 +13,7 @@ import type { WorkspaceContext } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
-import { readSessionSummon } from '@/session-team.js';
+import { hostAssetSelection } from '@/plugin-asset-selection.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 
@@ -55,22 +55,23 @@ describe('控制面：选团队', () => {
       const selected = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'team.select',
-        params: { workspaceId: 'w1', sessionId: 's1', name: 'review' },
+        method: '@topos/plugin-team.select',
+        params: { workspaceId: 'w1', sessionId: 's1', kind: 'team', id: 'review' },
       });
       const current = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'team.current',
+        method: '@topos/plugin-team.current',
         params: { workspaceId: 'w1', sessionId: 's1' },
       });
 
       expect('error' in selected).toBe(false);
-      expect(resultOf(current).name).toBe('review');
+      expect(resultOf(current).summoned).toMatchObject({ id: 'review' });
       // 判据也落在状态本身：只看 RPC 回声证明不了它落了盘。
-      expect(await readSessionSummon(workspace, 's1', host.env)).toEqual({
+      expect(await hostAssetSelection(host, workspace, 's1')).toEqual({
         kind: 'team',
         id: 'review',
+        provider: '@topos/plugin-team',
       });
     });
   });
@@ -85,8 +86,8 @@ describe('控制面：选团队', () => {
       const reply = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'team.select',
-        params: { workspaceId: 'w1', sessionId: 's1', name: '查无此团' },
+        method: '@topos/plugin-team.select',
+        params: { workspaceId: 'w1', sessionId: 's1', kind: 'team', id: '查无此团' },
       });
 
       // 静默退回单人会话会让用户以为自己在带队，而黑板上一个字都不会有。
@@ -105,18 +106,18 @@ describe('控制面：选团队', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'team.select',
-          params: { workspaceId: 'w1', sessionId: 's1', name: null },
+          method: '@topos/plugin-team.clear',
+          params: { workspaceId: 'w1', sessionId: 's1' },
         });
         const current = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 2,
-          method: 'team.current',
+          method: '@topos/plugin-team.current',
           params: { workspaceId: 'w1', sessionId: 's1' },
         });
 
         // 环境变量里点了名，但用户显式关掉了：关掉的东西不许自己回来。
-        expect(resultOf(current).name).toBeNull();
+        expect(resultOf(current).summoned).toBeNull();
       },
       { env: { TOPOS_TEAM: 'gpt-researcher-team' } },
     );
@@ -146,7 +147,7 @@ describe('控制面：选团队', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'team.list',
+          method: '@topos/plugin-team.team-list',
           params: { workspaceId: 'w1' },
         }),
       );
@@ -187,16 +188,16 @@ describe('控制面：选团队', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'team.read',
-          params: { workspaceId: 'w1', name: 'review' },
+          method: '@topos/plugin-team.readme',
+          params: { workspaceId: 'w1', id: 'review' },
         }),
       );
       const builtin = resultOf(
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 2,
-          method: 'team.read',
-          params: { workspaceId: 'w1', name: 'gpt-researcher-team' },
+          method: '@topos/plugin-team.readme',
+          params: { workspaceId: 'w1', id: 'gpt-researcher-team' },
         }),
       );
 
@@ -219,8 +220,8 @@ describe('控制面：选团队', () => {
         await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 1,
-          method: 'team.read',
-          params: { workspaceId: 'w1', name: '查无此团' },
+          method: '@topos/plugin-team.readme',
+          params: { workspaceId: 'w1', id: '查无此团' },
         }),
       );
 

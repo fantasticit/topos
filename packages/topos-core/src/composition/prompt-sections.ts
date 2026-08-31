@@ -20,7 +20,12 @@
  * 于是本模块只剩两道闸和一次转发。**两道闸都判"名字"不判"取值"**，理由见各自注释。
  */
 import { assemblePrompt } from '../prompt/index.js';
-import type { AssembledPrompt, PromptSection, PromptSectionOverride } from '../prompt/index.js';
+import type {
+  AssembledPrompt,
+  PromptContext,
+  PromptSection,
+  PromptSectionOverride,
+} from '../prompt/index.js';
 
 import { CompositionError } from './errors.js';
 import type { PromptFlags } from './prompt-flags.js';
@@ -59,7 +64,7 @@ export interface AssembleAgentPromptOptions {
  * 生效时机就取决于某一次运行的具体配置，而核心那一侧的判定条件是活的，
  * 今天同值不代表明天同值。
  */
-function assertNoShadowedFlags(options: AssembleAgentPromptOptions): void {
+function assertNoShadowedFlags(options: Omit<AssembleAgentPromptOptions, 'core'>): void {
   const shadowed = Object.keys(options.extraFlags ?? {}).filter((name) =>
     Object.hasOwn(options.flags, name),
   );
@@ -86,7 +91,7 @@ function assertNoShadowedFlags(options: AssembleAgentPromptOptions): void {
  *  - 错误文案点出的是"哪个变量"，与标志那条同样的理由：不点名的话排障还是得靠
  *    对比两份 `system.prompt` 全文。
  */
-function assertNoShadowedVars(options: AssembleAgentPromptOptions): void {
+function assertNoShadowedVars(options: Omit<AssembleAgentPromptOptions, 'core'>): void {
   const names: readonly string[] = PROMPT_VAR_NAMES;
   const shadowed = Object.keys(options.extraVars ?? {}).filter((name) => names.includes(name));
   if (shadowed.length === 0) {
@@ -111,15 +116,17 @@ function assertNoShadowedVars(options: AssembleAgentPromptOptions): void {
  * 那条路删掉之后再留一个 Promise，就是在说一件不再为真的事。
  */
 export function assembleAgentPrompt(options: AssembleAgentPromptOptions): AssembledPrompt {
+  return assemblePrompt(options.core, agentPromptContextOf(options), options.overrides ?? []);
+}
+
+/** 直接装配与工作区来源装配共享同一道核心变量/标志重名闸。 */
+export function agentPromptContextOf(
+  options: Omit<AssembleAgentPromptOptions, 'core'>,
+): PromptContext {
   assertNoShadowedFlags(options);
   assertNoShadowedVars(options);
-  return assemblePrompt(
-    options.core,
-    {
-      flags: { ...options.extraFlags, ...options.flags },
-      // 与标志同一个合并写法、同一条理由：**核心排在后面，核心说了算**。
-      vars: { ...options.extraVars, ...options.vars },
-    },
-    options.overrides ?? [],
-  );
+  return {
+    flags: { ...options.extraFlags, ...options.flags },
+    vars: { ...options.extraVars, ...options.vars },
+  };
 }

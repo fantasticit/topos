@@ -55,6 +55,14 @@ export interface KernelPluginRegisters {
   readonly ui: readonly string[];
   readonly prompts: readonly KernelPluginRegisterItem[];
   readonly commands: readonly string[];
+  readonly capabilities?: readonly string[] | undefined;
+  readonly control?: readonly string[] | undefined;
+  readonly cli?: readonly string[] | undefined;
+  readonly lifecycle?: readonly string[] | undefined;
+  readonly diagnostics?: readonly string[] | undefined;
+  readonly services?: readonly string[] | undefined;
+  readonly runtime?: readonly string[] | undefined;
+  readonly presentations?: readonly string[] | undefined;
 }
 
 export interface KernelPluginRow {
@@ -70,6 +78,7 @@ export interface KernelPluginRow {
   readonly approvedDigest?: string | undefined;
   /** 这个进程里已经装起来了没有。**与"批过"是两回事**。 */
   readonly loaded: boolean;
+  readonly restartRequired?: boolean;
 }
 
 /** 连清单都没读出来的一个。**列出来**：看不见就修不动。 */
@@ -108,14 +117,20 @@ export async function approveKernelPlugin(
   bridge: HostBridge,
   id: string,
   digest: string,
-): Promise<{ readonly loaded: boolean; readonly reason?: string | undefined }> {
+): Promise<{
+  readonly loaded: boolean;
+  readonly reason?: string | undefined;
+  readonly restartRequired?: boolean;
+}> {
   const raw = await bridge.call('plugin.kernel.approve', { id, digest });
   const body = (typeof raw === 'object' && raw !== null ? raw : {}) as {
     loaded?: unknown;
     reason?: unknown;
+    restartRequired?: unknown;
   };
   return {
     loaded: body.loaded === true,
+    ...(body.restartRequired === true ? { restartRequired: true } : {}),
     ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
   };
 }
@@ -211,6 +226,7 @@ function rowOf(value: unknown): KernelPluginRow[] {
       state,
       ...(typeof one.approvedDigest === 'string' ? { approvedDigest: one.approvedDigest } : {}),
       loaded: one.loaded === true,
+      ...(one.restartRequired === true ? { restartRequired: true } : {}),
     },
   ];
 }
@@ -246,6 +262,14 @@ function registersOf(value: unknown): KernelPluginRegisters {
     ui: names(one.ui),
     prompts: items(one.prompts),
     commands: names(one.commands),
+    capabilities: names(one.capabilities),
+    control: names(one.control),
+    cli: names(one.cli),
+    lifecycle: names(one.lifecycle),
+    diagnostics: names(one.diagnostics),
+    services: names(one.services),
+    runtime: names(one.runtime),
+    presentations: names(one.presentations),
   };
 }
 

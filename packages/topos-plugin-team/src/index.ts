@@ -49,7 +49,6 @@
  * 另外还要给工作项的执行体注册表登记一条 `MEMBER_ASSIGNEE_KIND` 的执行体
  * （`createMemberStarter` 造的那个），否则派给成员的项会停在进行中。
  */
-import './register.js';
 
 export {
   MEMBER_ASSIGNEE_KIND,
@@ -190,5 +189,3 @@ export {
   type TeamHostConfig,
   type TeamRuntimeConfig,
 } from './runtime.js';
-
-export { uninstallTeam } from './register.js';

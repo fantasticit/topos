@@ -1,143 +1,70 @@
-/**
- * 转录给可导航的行带上锚点（`data-dock-target`）。**行级，不是卡级**：
- * 见 `openspec/changes/topos-active-dock/design.md` D4。
- *
- * `TaskListCard` 把成段的 `task` 行聚合成一张清单卡、`TeamBoard` 把成段的
- * `member` 行聚合成一张团队卡——锚点必须挂在**每一行自己渲染出来的节点**上，
- * 不能挂在聚合卡上，否则同一张卡里的每一行都会滚到同一处，面板的逐行导航
- * 当场失效（3.4 的变异检验就是钉这一条）。
- */
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-
-import { ProcessCard } from '@/ProcessCard.js';
-import { TaskListCard } from '@/TaskListCard.js';
-import { TeamBoard } from '@/TeamBoard.js';
-import { emptyBoard } from '@/team-board-data.js';
-import type { GuiRow } from '@/transcript-model.js';
+import { afterEach, expect, it } from 'vitest';
+import { TranscriptPane } from '@/AppTranscript.js';
+import { applyFrame, emptyTranscript } from '@/transcript-model.js';
 
 afterEach(cleanup);
+function paint(events: readonly Record<string, unknown>[]) {
+  const transcript = events.reduce(
+    (state, event, index) =>
+      applyFrame(state, {
+        v: 1,
+        seq: index + 1,
+        ts: index + 1,
+        runId: 'r',
+        kind: 'event',
+        event,
+      } as never),
+    emptyTranscript(),
+  );
+  render(<TranscriptPane transcript={transcript} session={undefined} />);
+  return transcript.rows.map((row) =>
+    document.querySelector(`[data-dock-target=${JSON.stringify(row.id)}]`),
+  );
+}
+function work(id: string) {
+  return { id, title: id, status: 'in_progress', scope: 'session', assignee: 'self' };
+}
+function member(name: string) {
+  return {
+    type: 'member.started',
+    member: name,
+    expert: 'researcher',
+    workItemId: name,
+    task: name,
+  };
+}
 
-describe('同一张清单卡里的多条工作项行，各自查得到自己的锚点', () => {
-  it('两条未完成的工作项行按各自的行标识查到两个不同的节点', () => {
-    const rows: readonly GuiRow[] = [
-      { id: 'task-w1', kind: 'task', seq: 1, frozen: false, preview: '第一项', status: 'todo' },
-      {
-        id: 'task-w2',
-        kind: 'task',
-        seq: 1,
-        frozen: false,
-        preview: '第二项',
-        status: 'in_progress',
-      },
-    ];
-    render(<TaskListCard rows={rows} />);
-
-    const first = document.querySelector('[data-dock-target="task-w1"]');
-    const second = document.querySelector('[data-dock-target="task-w2"]');
-    expect(first).not.toBeNull();
-    expect(second).not.toBeNull();
-    expect(first).not.toBe(second);
-  });
+it('清单内两条工作项各自拥有不同的真实锚点', () => {
+  const anchors = paint([{ type: 'work.delta', added: [work('w1'), work('w2')] }]);
+  expect(anchors).toHaveLength(2);
+  expect(anchors.every((anchor) => anchor !== null)).toBe(true);
+  expect(anchors[0]).not.toBe(anchors[1]);
 });
-
-describe('团队卡内的 member 行按标识查得到', () => {
-  it('成员卡带着自己那一行的锚点', () => {
-    const rows: readonly GuiRow[] = [
-      {
-        id: 'member-a1',
-        kind: 'member',
-        seq: 1,
-        frozen: false,
-        name: '侦查手',
-        expert: 'researcher',
-        status: 'running',
-      },
-    ];
-    render(<TeamBoard rows={rows} board={emptyBoard()} />);
-
-    expect(document.querySelector('[data-dock-target="member-a1"]')).not.toBeNull();
-  });
-
-  it('两位成员各自查得到自己的锚点，不是同一个节点', () => {
-    const rows: readonly GuiRow[] = [
-      {
-        id: 'member-a1',
-        kind: 'member',
-        seq: 1,
-        frozen: false,
-        name: '侦查手',
-        expert: 'researcher',
-        status: 'running',
-      },
-      {
-        id: 'member-a2',
-        kind: 'member',
-        seq: 2,
-        frozen: false,
-        name: '撰稿手',
-        expert: 'writer',
-        status: 'running',
-      },
-    ];
-    render(<TeamBoard rows={rows} board={emptyBoard()} />);
-
-    const first = document.querySelector('[data-dock-target="member-a1"]');
-    const second = document.querySelector('[data-dock-target="member-a2"]');
-    expect(first).not.toBeNull();
-    expect(second).not.toBeNull();
-    expect(first).not.toBe(second);
-  });
+it('成员卡拥有自己行的锚点', () => {
+  expect(paint([member('侦查手')])[0]).not.toBeNull();
 });
-
-describe('subagent / workflow 行走 ProcessCard，同样带着自己的锚点', () => {
-  it('子代理行带 data-dock-target', () => {
-    render(
-      <ProcessCard
-        row={{
-          id: 'subagent-child',
-          kind: 'subagent',
-          seq: 1,
-          frozen: false,
-          name: 'researcher',
-          preview: '查端点',
-          status: 'running',
-        }}
-      />,
-    );
-    expect(document.querySelector('[data-dock-target="subagent-child"]')).not.toBeNull();
-  });
-
-  it('流程行带 data-dock-target', () => {
-    render(
-      <ProcessCard
-        row={{
-          id: 'workflow-1',
-          kind: 'workflow',
-          seq: 1,
-          frozen: false,
-          name: '发布流程',
-          status: 'running',
-        }}
-      />,
-    );
-    expect(document.querySelector('[data-dock-target="workflow-1"]')).not.toBeNull();
-  });
-
-  it('不属于活跃四类的行（如 tool）不带这个属性——面板本来就不会导航到它', () => {
-    render(
-      <ProcessCard
-        row={{
-          id: 'c1',
-          kind: 'tool',
-          callId: 'c1',
-          seq: 1,
-          frozen: false,
-          name: 'Read',
-          preview: '读取文件',
-        }}
-      />,
-    );
-    expect(document.querySelector('[data-dock-target]')).toBeNull();
-  });
+it('同一团队的两位成员拥有不同锚点', () => {
+  const anchors = paint([member('侦查手'), member('撰稿手')]);
+  expect(anchors.every((anchor) => anchor !== null)).toBe(true);
+  expect(anchors[0]).not.toBe(anchors[1]);
+});
+it('子代理卡通过真实插件渲染带上锚点', () => {
+  expect(
+    paint([{ type: 'subagent.started', id: 'child', expert: 'researcher', task: '查端点' }])[0],
+  ).not.toBeNull();
+});
+it('工作流的工作项事实通过清单渲染提供锚点', () => {
+  expect(
+    paint([
+      {
+        type: 'work.delta',
+        added: [{ ...work('workflow-1'), origin: { kind: 'workflow', id: 'release' } }],
+      },
+    ])[0],
+  ).not.toBeNull();
+});
+it('普通工具不声明活动锚点', () => {
+  paint([{ type: 'tool.started', callId: 'c1', name: 'Read', input: { path: 'file' } }]);
+  expect(document.querySelector('[data-dock-target]')).toBeNull();
 });

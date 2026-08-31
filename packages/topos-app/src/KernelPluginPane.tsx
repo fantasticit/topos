@@ -254,6 +254,14 @@ const REGISTER_LABELS: Readonly<Record<keyof KernelPluginRegisters, string>> = {
   ui: '界面代码',
   prompts: '提示词',
   commands: '命令',
+  capabilities: '能力配置',
+  control: '控制方法',
+  cli: '命令行入口',
+  lifecycle: '生命周期',
+  diagnostics: '诊断信息',
+  services: '作用域服务',
+  runtime: '运行上下文',
+  presentations: '事件呈现',
 };
 
 /** 卡片上到底念了哪几档。**对账用例数它**，不去正则那段渲染结果。 */
@@ -302,9 +310,9 @@ function itemLabel(item: KernelPluginRegisterItem): string {
  * 一次措辞调整变成一片红，而这一档真正的事实是"名字 + 座次"。
  */
 function registerFacts(
-  value: KernelPluginRegisters[keyof KernelPluginRegisters],
+  value: KernelPluginRegisters[keyof KernelPluginRegisters] | undefined,
 ): readonly string[] {
-  return value.map((one) =>
+  return (value ?? []).map((one) =>
     typeof one === 'string' ? one : `${one.id}${one.order === undefined ? '' : `@${one.order}`}`,
   );
 }
@@ -393,16 +401,17 @@ function KernelCard(props: {
  */
 function RegisterFact(props: {
   label: string;
-  value: KernelPluginRegisters[keyof KernelPluginRegisters];
+  value: KernelPluginRegisters[keyof KernelPluginRegisters] | undefined;
 }) {
+  const value = props.value ?? [];
   return (
     <div className={styles.fact}>
       <dt className={styles.factLabel}>{props.label}</dt>
       <dd className={styles.chips}>
-        {props.value.length === 0 ? (
+        {value.length === 0 ? (
           <span className={styles.none}>无</span>
         ) : (
-          props.value.map((one) => {
+          value.map((one) => {
             const item: KernelPluginRegisterItem = typeof one === 'string' ? { id: one } : one;
             return (
               <span
@@ -423,6 +432,13 @@ function RegisterFact(props: {
 
 /** 三档事实：已装进这个进程 · 已批准（等下一轮装配）· 内容变了。未批过的不给徽标。 */
 function KernelBadge(props: { plugin: KernelPluginRow }) {
+  if (props.plugin.restartRequired && props.plugin.state === 'trusted') {
+    return (
+      <span className={styles.badge} data-tone="slate" data-kernel-badge="restart-required">
+        已批准，请重新启动 {BRAND_NAME} 以启用后台资源
+      </span>
+    );
+  }
   if (props.plugin.loaded) {
     return (
       <span className={styles.badge} data-tone="green" data-kernel-badge="loaded">

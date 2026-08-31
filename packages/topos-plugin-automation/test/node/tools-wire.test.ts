@@ -22,10 +22,12 @@ import {
   type ProcessContext,
   type RunContext,
 } from '@topos/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { automationStoreFor, resolveSchedulerStatus } from '@/node/wiring.js';
+import { AUTOMATION_BUILTIN_PLUGIN } from '@/node/builtin-plugin.js';
+import { automationStoreFor } from '@/node/wiring.js';
 import { automationToolExtension } from '@/node/tools/index.js';
+import { createKernelPluginRegistry } from '@topos/core';
 
 const USER = 'local';
 const WORKSPACE = 'ws-wire';
@@ -127,25 +129,43 @@ describe('四件工具的装配', () => {
     });
   });
 
-  it('组合根没装探针时，回执给的是那一档明确的降级，不是一句乐观的话', async () => {
+  it('统一运行贡献把组合根的后台健康 Adapter 接进工具回执', async () => {
     const { run } = await runContext();
-    const create = toolsOf(run).find((tool) => tool.name === 'automation_create');
+    const registrar = createKernelPluginRegistry();
+    await AUTOMATION_BUILTIN_PLUGIN.activate(
+      registrar.forPlugin(AUTOMATION_BUILTIN_PLUGIN.manifest.id),
+    );
+    const daemonHealth = vi.fn(() => ({
+      state: 'running' as const,
+      reason: 'healthy' as const,
+      supervision: 'platform' as const,
+      lastScheduledEpochMs: 1,
+      pid: 1,
+    }));
+    const patch = await registrar.runtimeContexts[0]?.contribution.contribute({
+      run,
+      config: SUITE_CONFIG as never,
+      services: { daemonHealth },
+    });
+    const create = patch?.toolExtensions?.[0]?.({
+      run,
+      config: SUITE_CONFIG,
+      knownToolNames: () => [],
+    }).find((tool) => tool.name === 'automation_create');
 
     const result = await create?.execute(
       {
-        taskId: 'no-probe',
-        name: '没装探针',
+        taskId: 'runtime-health',
+        name: '健康接线',
         prompt: '跑一下。',
         workspaceId: WORKSPACE,
         trigger: { kind: 'interval', every: 15, unit: 'minutes' },
       },
       NO_TOOL_CONTEXT,
     );
-    const absent = await resolveSchedulerStatus(undefined);
-
-    expect({ ok: result?.ok, says: result?.output.includes(absent.detail) }).toEqual({
+    expect({ ok: result?.ok, healthReads: daemonHealth.mock.calls.length }).toEqual({
       ok: true,
-      says: true,
+      healthReads: 1,
     });
   });
 });

@@ -2,15 +2,7 @@ import type { SummonRef } from '@topos/core/protocol';
 
 import type { AppAction, AppState, UiSession } from './app-state.js';
 import type { HostBridge } from './host-bridge.js';
-import {
-  retrievePayloadOf,
-  ensureWorkspace,
-  modelListOf,
-  startSession,
-  submitTurn,
-} from './host-commands.js';
-import type { RetrievedPayload } from './AppLibrary.js';
-import type { AssetKind } from './asset-commands.js';
+import { ensureWorkspace, modelListOf, startSession, submitTurn } from './host-commands.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
 import type { SubmitErrorProps } from './SubmitError.js';
@@ -376,11 +368,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
     return {};
   }
   return {
-    onReadAsset: actions.readAsset,
-    onWriteAsset: (kind: AssetKind, name: string, body: string) => {
-      void actions.writeAsset(kind, name, body);
-    },
-    onReadTeam: actions.readTeam,
     onApproveKernelPlugin: (id: string, digest: string) => {
       void actions.approveKernelPlugin(id, digest);
     },
@@ -390,8 +377,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
      */
     onRevokeKernelPlugin: actions.revokeKernelPlugin,
     onRemoveKernelPlugin: actions.removeKernelPlugin,
-    onRemoveAsset: actions.removeAsset,
-    onRemoveSummon: actions.removeSummon,
     onSetCapabilityEnabled: (id: string, enabled: boolean) => {
       void actions.setCapabilityEnabled(id, enabled);
     },
@@ -403,21 +388,6 @@ export function connectorHandlers(actions: HostActions | undefined) {
       void actions.setCapabilityModel(id, key, profileId);
     },
     // **不包一层 `void`**：安装面板要等这个 promise，失败时还要拿到宿主那句原话。
-    onInstallSkill: actions.installSkill,
-  };
-}
-
-/** 资料库那组回调，同上。 */
-export function libraryHandlers(actions: HostActions | undefined) {
-  if (actions === undefined) {
-    return {};
-  }
-  return {
-    onExplain: actions.explainArtifact,
-    onReveal: actions.revealArtifact,
-    onKindChange: (kind: string) => {
-      void actions.searchArtifacts(kind);
-    },
   };
 }
 
@@ -464,26 +434,6 @@ export function workspaceRevealProps(actions: HostActions | undefined): {
       void actions.revealWorkspace(workspaceId);
     },
   };
-}
-
-/**
- * 取回一件产物的内容。
- *
- * 调用方注入的那份优先（用例注入的就是它）；没有 bridge 时给 `undefined` 而不是
- * 抛错——那只表示"这会儿取不了"，不是一次故障。
- */
-export async function retrieveArtifact(
-  bridge: HostBridge | undefined,
-  id: string,
-  injected: ((id: string) => Promise<RetrievedPayload | undefined>) | undefined,
-): Promise<RetrievedPayload | undefined> {
-  if (injected !== undefined) {
-    return injected(id);
-  }
-  if (bridge === undefined) {
-    return undefined;
-  }
-  return retrievePayloadOf(await bridge.call('library.retrieve', { id }));
 }
 
 export function composerPlacementOf(

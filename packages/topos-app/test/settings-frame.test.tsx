@@ -34,7 +34,14 @@ afterEach(() => {
 const srcDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 /** 全部设置页都摆出来才谈得上“切换时会不会抖”。 */
-const PANES = ['user', 'appearance', 'shortcuts', 'model', 'profile', 'diagnostics'] as const;
+const PANES = [
+  'user',
+  '@topos/plugin-app-theme:appearance',
+  'shortcuts',
+  'model',
+  'profile',
+  'diagnostics',
+] as const;
 
 function openSettings() {
   return render(
@@ -72,18 +79,17 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
         onLoadStats={async () => ({}) as never}
         onCheckDoctor={async () => ({}) as never}
         onInspectRun={async () => ({}) as never}
-        memory={{} as never}
       />,
     );
     const items = [...document.querySelectorAll('[data-settings-pane]')];
 
     expect(items.map((one) => one.getAttribute('data-settings-pane'))).toEqual([
       'user',
-      'appearance',
+      '@topos/plugin-app-theme:appearance',
       'shortcuts',
       'model',
       'profile',
-      'memory',
+      '@topos/plugin-memory:settings',
       'diagnostics',
     ]);
     expect(items.every((one) => one.querySelector('small') === null)).toBe(true);
@@ -96,7 +102,7 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
       [...document.querySelectorAll('[data-settings-pane]')].map((one) =>
         one.getAttribute('data-settings-pane'),
       ),
-    ).toEqual([...PANES]);
+    ).toEqual([...PANES.slice(0, -1), '@topos/plugin-memory:settings', 'diagnostics']);
   });
 
   it('头部与滚动内容区是两个分开的元素，关闭按钮住在头部里', () => {
@@ -129,7 +135,7 @@ describe('设置弹窗：头部钉住，内容自己滚', () => {
 
   it('切遍全部设置页，头部与关闭按钮始终是同一个节点', () => {
     openSettings();
-    switchTo('appearance');
+    switchTo('@topos/plugin-app-theme:appearance');
     const first = frameParts();
 
     for (const pane of PANES) {

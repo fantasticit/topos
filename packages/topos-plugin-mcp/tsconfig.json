@@ -10,9 +10,12 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "types": ["node"],
     "paths": {
+      "@topos/ui-extension/antd": ["../topos-ui-extension/src/antd.ts"],
+      "@topos/ui-extension": ["../topos-ui-extension/src/index.ts"],
       "@/*": ["./src/*"],
       "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
       "@topos/core": ["../topos-core/src/index.ts"]

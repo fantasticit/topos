@@ -6,6 +6,14 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js"
+    },
+    "./presentation": {
+      "types": "./dist/presentation.d.ts",
+      "import": "./dist/presentation.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
@@ -20,7 +28,7 @@
   },
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node ../../tools/build-plugin-ui.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -29,6 +37,7 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@topos/ui-extension": "workspace:*",
     "@topos/core": "workspace:*"
   },
   "devDependencies": {
@@ -40,5 +49,27 @@
     "eslint-plugin-topos": "workspace:*",
     "typescript": "^5.6.2",
     "vitest": "^2.1.2"
+  },
+  "toposKernel": {
+    "entry": "dist/plugin-entry.js",
+    "registers": {
+      "tools": [
+        "image_generate"
+      ],
+      "events": [],
+      "interceptors": [],
+      "experts": [],
+      "ui": [
+        "dist/ui/bundle.js"
+      ],
+      "prompts": [],
+      "commands": [],
+      "capabilities": [
+        "image-generation"
+      ],
+      "runtime": [
+        "image-generation.runtime"
+      ]
+    }
   }
 }

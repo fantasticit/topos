@@ -12,6 +12,9 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉。
      */
     alias: {
+      '@topos/ui-extension/antd': path.resolve(__dirname, '../topos-ui-extension/src/antd.ts'),
+      '@topos/ui-extension/react': path.resolve(__dirname, '../topos-ui-extension/src/react.ts'),
+      '@topos/ui-extension': path.resolve(__dirname, '../topos-ui-extension/src/index.ts'),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       '@topos/core/extension': path.resolve(__dirname, '../topos-core/src/extension/index.ts'),
       '@topos/core/tool-guard': path.resolve(__dirname, '../topos-core/src/tools/guard.ts'),
@@ -38,9 +41,11 @@ export default defineConfig({
   test: {
     globals: false,
     environment: 'node',
+    environmentMatchGlobs: [['test/ui/**', 'jsdom']],
     include: ['test/**/*.test.ts'],
     testTimeout: 30_000,
     coverage: {
+      include: ['src/**/*.{ts,tsx}'],
       provider: 'v8',
       reporter: ['text', 'html', 'lcov'],
       exclude: [

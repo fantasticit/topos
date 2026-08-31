@@ -64,12 +64,12 @@ export interface ReplSession {
   /** 起一轮运行。**调用方必须在该轮结束时关闭返回的连接**。 */
   beginTurn(spec: TurnSpec): Promise<RunConnection>;
   /** 归档当前会话并开一个新的（`/new`）。返回新会话标识；工作区与进程层不动。 */
-  renew(): string;
+  renew(): string | Promise<string>;
   useModel(modelName: string): void;
   listWorkspaces(): Promise<readonly string[]>;
   /** 切工作区。**会话随之新开**——会话挂在工作区之下，留在旧会话上说不通。 */
   useWorkspace(workspaceId: string): Promise<void>;
-  dispose(): void;
+  dispose(): void | Promise<void>;
 }
 
 /** 打开一场持续会话所需要的东西。生产实现见 `commands/repl-session.ts`。 */

@@ -35,7 +35,8 @@
  * 的执行体吗——**不要**。子代理的项由本包的账本**直接建成 `in_progress`**，那一刻它
  * 已经在跑；再派一次就是起两次（`dispatch.ts` 的第 1 条纪律说的正是这件事）。
  */
-import './register.js';
+export { SUBAGENT_BUILTIN_PLUGIN } from './builtin-plugin.js';
+export { SUBAGENT_INBOX_ORDER } from './runtime.js';
 
 export {
   DEFAULT_MAX_SUBAGENT_DEPTH,
@@ -128,5 +129,3 @@ export {
   type SubagentConfig,
   type SubagentHostConfig,
 } from './runtime.js';
-
-export { uninstallSubagent } from './register.js';

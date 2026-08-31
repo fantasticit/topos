@@ -238,6 +238,7 @@ export async function openWorkspaceContext(
   const prompts = createPromptSource({
     fs: parent.promptFs,
     dirs: promptDirsOf(config),
+    isolatePluginErrors: true,
     // 注入监听器才有热重载；进程层缺省不选它，于是这里天然拿到 `undefined`。
     ...(parent.promptWatcher === undefined ? {} : { watcher: parent.promptWatcher }),
   });

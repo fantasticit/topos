@@ -37,7 +37,16 @@
  *  4. `promptDirs` 加上 `workPromptDir()`、`promptContext.flags` 里给
  *     `[WORK_PROMPT_FLAG]` 与 `[APPROVAL_PROMPT_FLAG]`。
  */
-import './register.js';
+export { WORK_BUILTIN_PLUGIN } from './builtin-plugin.js';
+export {
+  WORK_STORE_SERVICE,
+  WORK_EXECUTORS_SERVICE,
+  createWorkspaceWorkStores,
+  type WorkspaceWorkStores,
+} from './scoped-services.js';
+export { WORK_JOBS_SERVICE, createSessionJobPool, type SessionJobPool } from './session-jobs.js';
+export { createWorkExecutionHandle, type WorkExecutionHandle } from './runtime-executors.js';
+export { rollbackStalled, type StalledRollback } from './stalled.js';
 
 export {
   BLOCK_REASON_KINDS,
@@ -195,8 +204,6 @@ export {
   type WorkConfig,
   type WorkHostConfig,
 } from './runtime.js';
-
-export { uninstallWork } from './register.js';
 
 /**
  * 后台作业收场时转录里那条**扩展事件**（`topos-plugin-surface` D1 的 L0）。

@@ -180,6 +180,14 @@ const PLUGIN_ENTRY_EXPORTS = [
   'PLUGIN_TRUST_LEDGER_FILE',
   'PLUGIN_TRUST_LEDGER_VERSION',
   'PluginError',
+  'activateKernelPluginDefinition',
+  'activateKernelPluginDefinitions',
+  'applyKernelPluginRuntimeContexts',
+  'createKernelPluginScope',
+  'createKernelPluginScopeManager',
+  'orderPluginCapabilities',
+  'pluginSessionRelationOf',
+  'resolvePluginAssetOwner',
 
   /*
 
@@ -210,6 +218,7 @@ const PLUGIN_ENTRY_EXPORTS = [
    * 它不是接缝实现（一个数组加一个 push，落不了任何盘）。
    */
   'createKernelPluginRegistry',
+  'installKernelPluginProcess',
   'loadKernelPlugins',
   'parseKernelPluginManifest',
   'pluginTrustLedgerPath',
@@ -234,7 +243,7 @@ const PLUGIN_ENTRY_EXPORTS = [
  * 一个数值区间。它们不在上面那份名单里单独列举，因为本用例对它们的断言更强——
  * 不只"报备过"，还要逐字钉住取值（见用例末尾）。
  */
-const NOT_MACHINERY_EXPORTS = ['MEMORY_SCOPES', 'PLUGIN_ORDER_RANGE'];
+const NOT_MACHINERY_EXPORTS = ['MEMORY_SCOPES', 'PLUGIN_ORDER_RANGE', 'PLUGIN_SCOPE_LEVELS'];
 
 /**
  * 包入口里合法的压缩相关导出：**一个都没有**。

@@ -19,6 +19,35 @@ const here = path.dirname(fileURLToPath(import.meta.url));
  * jsdom 环境里会因为 `TextEncoder` 不同源而当场自爆。
  */
 export const TEST_ALIAS: Readonly<Record<string, string>> = {
+  '@topos/plugin-genui/ui': path.resolve(here, '../topos-plugin-genui/src/ui/index.tsx'),
+  '@topos/plugin-work/ui': path.resolve(here, '../topos-plugin-work/src/ui/index.tsx'),
+  '@topos/plugin-subagent/ui': path.resolve(here, '../topos-plugin-subagent/src/ui/index.tsx'),
+  '@topos/plugin-team/ui': path.resolve(here, '../topos-plugin-team/src/ui/index.tsx'),
+  '@topos/plugin-workflow/ui': path.resolve(here, '../topos-plugin-workflow/src/ui/index.ts'),
+  '@topos/plugin-memory/ui': path.resolve(here, '../topos-plugin-memory/src/ui/index.tsx'),
+  '@topos/plugin-mcp/ui': path.resolve(here, '../topos-plugin-mcp/src/ui/index.tsx'),
+  '@topos/plugin-app-theme/ui': path.resolve(here, '../topos-plugin-app-theme/src/ui/index.tsx'),
+  '@topos/plugin-skill/ui': path.resolve(here, '../topos-plugin-skill/src/ui/index.tsx'),
+  '@topos/plugin-artifact/ui': path.resolve(here, '../topos-plugin-artifact/src/ui/index.tsx'),
+  '@topos/plugin-context/ui': path.resolve(here, '../topos-plugin-context/src/ui/index.ts'),
+  '@topos/plugin-wiki/ui': path.resolve(here, '../topos-plugin-wiki/src/ui/index.ts'),
+  '@topos/plugin-image-understanding/ui': path.resolve(
+    here,
+    '../topos-plugin-image-understanding/src/ui/index.ts',
+  ),
+  '@topos/plugin-image-generation/ui': path.resolve(
+    here,
+    '../topos-plugin-image-generation/src/ui/index.ts',
+  ),
+  '@topos/builtin-plugins/ui': path.resolve(here, '../topos-builtin-plugins/src/ui.ts'),
+  '@topos/plugin-automation/ui': path.resolve(here, '../topos-plugin-automation/src/ui/index.tsx'),
+  '@topos/ui-extension/antd': path.resolve(here, '../topos-ui-extension/src/antd.ts'),
+  '@topos/ui-extension/shared-runtime': path.resolve(
+    here,
+    '../topos-ui-extension/src/shared-runtime.ts',
+  ),
+  '@topos/ui-extension/react': path.resolve(here, '../topos-ui-extension/src/react.ts'),
+  '@topos/ui-extension': path.resolve(here, '../topos-ui-extension/src/index.ts'),
   '@topos/core/protocol': path.resolve(here, '../topos-core/src/protocol/index.ts'),
   /*
    * 折叠器**刻意不从根入口 `.` 转出**（core 的 `src/index.ts` 已经顶到 `max-lines`
@@ -71,10 +100,5 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    * 它在这里不是"允许界面引"，恰恰相反：它在这里，是为了让那种误引**指到真正的
    * 那一半**，从而在用例里当场炸出来，而不是安静地拿到一个残缺的模块。
    */
-  '@topos/plugin-automation/node': path.resolve(
-    here,
-    '../topos-plugin-automation/src/node/index.ts',
-  ),
-  '@topos/plugin-automation': path.resolve(here, '../topos-plugin-automation/src/index.ts'),
   '@': path.resolve(here, 'src'),
 };

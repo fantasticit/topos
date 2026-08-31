@@ -8,19 +8,33 @@
  *
  * 分家因此不只是行数问题：授信那道闸要能被单独读懂、被单独守住。
  */
-import { bootKernelPlugins, createKernelPluginRegistry, pluginPromptFlag } from '@topos/core';
+import {
+  activateKernelPluginDefinitions,
+  bootKernelPlugins,
+  createKernelPluginRegistry,
+  createKernelPluginScopeManager,
+  pluginPromptFlag,
+} from '@topos/core';
 import type {
   KernelPluginExpertContribution,
+  KernelPluginManifest,
   KernelPluginRegistrar,
+  PluginScopeManager,
   PluginTrustPrompt,
   ProcessContext,
   PromptDirectory,
   ToolExtension,
 } from '@topos/core';
+import { BUILTIN_PLUGIN_MODULES } from '@topos/builtin-plugins';
 
+import { CORE_COMMAND_NAMES } from './plugin-cli.js';
+import { enabledPluginCapabilities } from './plugin-capabilities.js';
+import type { EnvTable } from './config.js';
 import { createTerminalPluginTrust, pluginNoticeLine } from './plugin-trust.js';
 
 export interface KernelPluginBootDeps {
+  /** CLI 使用本次环境开关，不读取桌面宿主私有的持久能力偏好。 */
+  readonly env?: EnvTable | undefined;
   /**
    * 当场确认的通道。**不给就一个都不加载**（拒绝是默认）。
    *
@@ -45,6 +59,12 @@ export interface KernelPluginBootDeps {
  * 不同的键上，而漏接一样的现象是**不响**——插件页上它好好的，模型手上没有。
  */
 export interface CliKernelPluginContributions {
+  dispose(): Promise<void>;
+  readonly scopes: PluginScopeManager;
+  readonly capabilities: KernelPluginRegistrar['capabilities'];
+  readonly controlMethods: KernelPluginRegistrar['controlMethods'];
+  readonly diagnostics: KernelPluginRegistrar['diagnostics'];
+  readonly eventPresentations: KernelPluginRegistrar['eventPresentations'];
   readonly tools: readonly ToolExtension[];
   readonly experts: readonly KernelPluginExpertContribution[];
   /**
@@ -72,6 +92,8 @@ export interface CliKernelPluginContributions {
    * 标识撞车的那些包一个目录都不在里面（见 `promptContributionsOf`）。
    */
   readonly promptDirectories: readonly PromptDirectory[];
+  /** 按运行求值的官方/外部插件上下文补丁。 */
+  readonly runtimeContexts: KernelPluginRegistrar['runtimeContexts'];
 }
 
 /**
@@ -185,6 +207,18 @@ function promptContributionsOf(
   };
 }
 
+function promptDefaults(
+  manifests: readonly KernelPluginManifest[],
+): Readonly<Record<string, boolean>> {
+  return Object.fromEntries(
+    manifests.flatMap((manifest) =>
+      manifest.registers.prompts.flatMap((prompt) =>
+        prompt.when === undefined ? [] : [[prompt.when.replace(/^!/, ''), false]],
+      ),
+    ),
+  );
+}
+
 /**
  * 把这台机器上装着的**内核级插件**装进本进程，交出它们贡献的工具与专家。
  *
@@ -228,16 +262,26 @@ export async function bootCliKernelPlugins(
    * （投影键、事件原文、被拼出来的那几段字）当场全被扔了。
    */
   const registry = createKernelPluginRegistry({
+    reservedCliCommands: CORE_COMMAND_NAMES,
     onFabricated: (notice) =>
       say(
         `[topos] PLUGIN_PROJECTION_FABRICATED ${notice.key}：${fabricatedReason(notice.key, notice.event, notice.fabricated)}`,
       ),
   });
+  const builtinOwners = await activateKernelPluginDefinitions(registry, BUILTIN_PLUGIN_MODULES, {
+    provenance: 'builtin',
+    onFailure: ({ pluginId, error }) =>
+      say(`插件 ${pluginId} 未能加载：${error instanceof Error ? error.message : String(error)}`),
+  });
   let loaded: readonly string[] = [];
+  const manifests = BUILTIN_PLUGIN_MODULES.filter((definition) =>
+    registry.hasPlugin(definition.manifest.id),
+  ).map((definition) => definition.manifest);
   try {
     const result = await bootKernelPlugins({
       layout: runtime.layout,
       registry,
+      alreadyLoaded: new Set(builtinOwners),
       // **按包绑一份注册面**：收下来的专家要记在贡献者名下，撞车时才说得出该删哪个。
       registryFor: (pluginId) => registry.forPlugin(pluginId),
       ...(confirm === undefined ? {} : { confirm }),
@@ -249,10 +293,76 @@ export async function bootCliKernelPlugins(
      * 而它的正文一个字都没进来。
      */
     loaded = result.outcomes.filter((outcome) => outcome.loaded).map((outcome) => outcome.id);
+    manifests.push(
+      ...result.packages
+        .filter((one) => loaded.includes(one.manifest.id))
+        .map((one) => one.manifest),
+    );
   } finally {
     // 问完就把标准输入还回去：挂着 readline 不放，后面那个常驻输入框收不到按键。
     terminal?.close();
   }
+  const scopes = createKernelPluginScopeManager(registry, {
+    onFailure: async ({ pluginId, error }) => {
+      const pending = new Set([pluginId]);
+      const unavailable = new Set<string>();
+      const capabilities = registry.capabilities;
+      for (const owner of pending) {
+        scopes.affectedOwners(owner).forEach((dependent) => pending.add(dependent));
+        for (const entry of capabilities.filter((one) => one.pluginId === owner)) {
+          unavailable.add(entry.contribution.id);
+        }
+        for (const entry of capabilities) {
+          if (entry.contribution.requires.some((id) => unavailable.has(id))) {
+            pending.add(entry.pluginId);
+          }
+        }
+      }
+      for (const owner of pending) {
+        registry.disposePlugin(owner);
+        say(`[topos] PLUGIN_SCOPE_FAILED ${owner}: ${String(error)}`);
+        try {
+          await scopes.revokePlugin(owner);
+        } catch (cleanupError) {
+          say(`[topos] PLUGIN_SCOPE_CLEANUP_FAILED ${owner}: ${String(cleanupError)}`);
+        }
+      }
+    },
+  });
+  return contributionView({
+    registry,
+    scopes,
+    loaded,
+    manifests,
+    env: deps.env ?? process.env,
+    say,
+  });
+}
+
+interface ContributionViewOptions {
+  readonly registry: KernelPluginRegistrar;
+  readonly scopes: PluginScopeManager;
+  readonly loaded: readonly string[];
+  readonly manifests: readonly KernelPluginManifest[];
+  readonly env: EnvTable;
+  readonly say: (line: string) => void;
+}
+
+/** 所有直接运行贡献共用owner判据；管理面和历史投影不因能力关闭而删除。 */
+function contributionView({
+  registry,
+  scopes,
+  loaded,
+  manifests,
+  env,
+  say,
+}: ContributionViewOptions): CliKernelPluginContributions {
+  const ownerEnabled = (pluginId: string): boolean => {
+    const enabled = enabledPluginCapabilities(registry.capabilities, env);
+    return registry.capabilities
+      .filter((one) => one.pluginId === pluginId)
+      .every((one) => enabled.has(one.contribution.id));
+  };
   /*
    * **随仓预制的那批专家包不在这里收**，尽管它们也贡献专家。
    *
@@ -268,14 +378,66 @@ export async function bootCliKernelPlugins(
      * 见 `topos-host` 的 `revokeKernelPlugin`）。因此在这里就把归属摘掉，
      * 对外仍然是一张干净的工具表。
      */
-    tools: registry.toolExtensions.map((one) => one.extension),
-    experts: registry.expertSources,
-    commands: registry.commands,
+    scopes,
+    get capabilities() {
+      return registry.capabilities;
+    },
+    async dispose() {
+      try {
+        await scopes.dispose();
+      } finally {
+        registry.dispose();
+      }
+    },
+    get tools() {
+      return registry.toolExtensions
+        .filter((one) => ownerEnabled(one.pluginId))
+        .map((one) => one.extension);
+    },
+    get experts() {
+      return registry.expertSources.filter((one) => ownerEnabled(one.pluginId));
+    },
+    get controlMethods() {
+      return registry.controlMethods;
+    },
+    get diagnostics() {
+      return registry.diagnostics;
+    },
+    get eventPresentations() {
+      return registry.eventPresentations;
+    },
+    get commands() {
+      return registry.commands.filter((one) => ownerEnabled(one.pluginId));
+    },
+    get runtimeContexts() {
+      return registry.runtimeContexts.filter((one) => ownerEnabled(one.pluginId));
+    },
     /*
      * **标志与目录一起算**（同进同出，理由在 `CliKernelPluginContributions` 上）。
      * `registrar.promptDirectories` 里的 `origin` 已经在注册面那一层被改写成贡献者，
      * 这里一个字节都不动它——改写是那一层的裁决，在这里再判一次必然漂移。
      */
-    ...promptContributionsOf(loaded, registry.promptDirectories, say),
+    get promptDirectories() {
+      return promptContributionsOf(
+        loaded,
+        registry.promptDirectories.filter((one) => ownerEnabled(one.pluginId)),
+        say,
+      ).promptDirectories;
+    },
+    get promptFlags() {
+      const flags = promptContributionsOf(loaded, [], () => undefined).promptFlags;
+      return {
+        ...promptDefaults(manifests),
+        ...Object.fromEntries(
+          Object.entries(flags).map(([flag, enabled]) => [
+            flag,
+            enabled &&
+              loaded.some(
+                (id) => pluginPromptFlag(id) === flag && registry.hasPlugin(id) && ownerEnabled(id),
+              ),
+          ]),
+        ),
+      };
+    },
   };
 }

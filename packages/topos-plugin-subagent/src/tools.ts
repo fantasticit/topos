@@ -398,7 +398,7 @@ function startTool(options: SubagentToolsOptions): Tool {
       '**输入输出比超过十比一才值得**：它看不到你的上下文，方向做错的返工比省下的时间更贵。',
     inputSchema: START_SCHEMA,
     name: 'subagent_start',
-    async execute(input: unknown): Promise<ToolResult> {
+    async execute(input: unknown, context): Promise<ToolResult> {
       const expert = stringField(input, 'expert');
       const task = stringField(input, 'task');
       if (expert === undefined || expert === '' || task === undefined || task === '') {
@@ -433,6 +433,7 @@ function startTool(options: SubagentToolsOptions): Tool {
           return toolFailure('invalid-input', blocked);
         }
         const running = await options.registry.start({
+          sourceCallId: context?.callId,
           id: options.newId(),
           expert,
           mode,

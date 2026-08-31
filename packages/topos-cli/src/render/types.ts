@@ -250,27 +250,13 @@ export interface ToolFinishedView {
  * 呈现层照抄一份，两边迟早漂移；更要紧的是，对端将来多一档新分类时，
  * 枚举会让这一行渲染成空白，而字符串只是显示一个我们没见过的词——后者才是降级。
  */
-export interface ArtifactPublishedView {
-  readonly kind: 'artifact-published';
-  readonly id: string;
-  readonly name: string;
-  readonly category: string;
-  readonly bytes: number;
-  readonly labels: readonly string[];
-  /** 预览提供方给的摘录。**可缺失**：没有提供方是正常形态，不是缺陷。 */
-  readonly excerpt: string | undefined;
+export interface PluginLine {
+  readonly text: string;
+  readonly tone?: 'normal' | 'muted' | 'success' | 'warning';
 }
-
-/**
- * 一件产物被另一件取代。
- *
- * **只有两个标识**，与协议一字不差：两端的元数据早已各自随产出事件到过，
- * 界面要的只是"这条链往前走了一环"。
- */
-export interface ArtifactSupersededView {
-  readonly kind: 'artifact-superseded';
-  readonly id: string;
-  readonly by: string;
+export interface PluginLinesView {
+  readonly kind: 'plugin-lines';
+  readonly lines: readonly PluginLine[];
 }
 
 export interface NoteView {
@@ -314,8 +300,7 @@ export type ViewEvent =
   | ToolStartedView
   | ToolProgressView
   | ToolFinishedView
-  | ArtifactPublishedView
-  | ArtifactSupersededView
+  | PluginLinesView
   | NoteView
   | RunFinishedView
   | PromptOpenedView
@@ -369,14 +354,9 @@ export interface FrozenTurn {
  * 产出时立刻给出可直接复制的取回命令，用户不必去查文档（design D10）。
  * 少了 `id`，这一行就退化成一句"跑出来了个东西"。
  */
-export interface FrozenArtifact {
-  readonly kind: 'artifact';
-  readonly id: string;
-  readonly name: string;
-  readonly category: string;
-  readonly bytes: number;
-  readonly labels: readonly string[];
-  readonly excerpt: string | undefined;
+export interface FrozenPluginLines {
+  readonly kind: 'plugin-lines';
+  readonly lines: readonly PluginLine[];
 }
 
 export interface FrozenNote {
@@ -411,7 +391,7 @@ export interface FrozenPrompt {
 }
 
 export type FrozenBody =
-  FrozenText | FrozenTool | FrozenArtifact | FrozenNote | FrozenPrompt | FrozenTurn;
+  FrozenText | FrozenTool | FrozenPluginLines | FrozenNote | FrozenPrompt | FrozenTurn;
 
 export interface FrozenEntry {
   /** 稳定且唯一，供 React 做 key。**冻结后不再改变**。 */

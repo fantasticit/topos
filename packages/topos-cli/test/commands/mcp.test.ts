@@ -5,11 +5,28 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCli, type CliIo } from '@/cli.js';
-import { mcpCommand } from '@/commands/mcp.js';
+import { dispatch, type DispatchDeps } from '@/commands/dispatch.js';
+import { MCP_CLI_COMMAND, mcpCommand as executeMcp, type McpArgs } from '@topos/plugin-mcp/cli';
 import { openProcess } from '@/commands/runtime.js';
 import { readMcpConfig, type McpConfigDoc } from '@topos/plugin-mcp';
 
 const roots: string[] = [];
+function mcpCommand(command: McpArgs, deps: DispatchDeps): Promise<number> {
+  return dispatch(
+    {
+      kind: 'plugin-cli',
+      argv: [],
+      contribution: {
+        pluginId: '@topos/plugin-mcp',
+        command: {
+          ...MCP_CLI_COMMAND,
+          run: (context) => executeMcp(command, { ...context, ...context.services }),
+        },
+      },
+    },
+    deps,
+  );
+}
 const probes = vi.hoisted(() => ({
   openMcpRuntime: vi.fn(),
   promptAnswer: 'masked-secret',
@@ -37,7 +54,7 @@ vi.mock('@/commands/runtime.js', async (importOriginal) => {
   };
 });
 
-vi.mock('@topos/plugin-mcp', async (importOriginal) => {
+vi.mock('@mcp/runtime.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, openMcpRuntime: probes.openMcpRuntime };
 });

@@ -101,6 +101,8 @@ interface SubagentRef {
  */
 export interface SubagentStartedEvent extends SubagentRef {
   readonly type: 'subagent.started';
+  /** 启动它的工具调用标识；历史事件缺省时不得推测关联。 */
+  readonly sourceCallId?: string | undefined;
   /**
    * 专家名。**不透明字符串**，理由与 `ArtifactView.kind` 一字不差：取值集合归专家模块
    * 所有，协议照抄一份两边迟早漂移；而部署方多配一个专家时，枚举会让整条帧当场被拒。
@@ -165,6 +167,7 @@ function optional<K extends string, T>(key: K, value: T | undefined): Partial<Re
 }
 
 export interface SubagentStartedInput {
+  readonly sourceCallId?: string | undefined;
   readonly id: SubagentViewId;
   readonly parentId?: SubagentViewId | undefined;
   readonly expert: string;
@@ -175,6 +178,7 @@ export interface SubagentStartedInput {
 export function subagentStartedEvent(input: SubagentStartedInput): SubagentStartedEvent {
   return {
     type: 'subagent.started',
+    ...optional('sourceCallId', input.sourceCallId),
     id: input.id,
     ...optional('parentId', input.parentId),
     expert: input.expert,

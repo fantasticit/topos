@@ -1,5 +1,5 @@
 ---
-id: team
+id: topos_plugin_team.main
 order: 68
 when: team
 ---

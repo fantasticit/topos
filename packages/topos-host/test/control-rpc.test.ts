@@ -3,8 +3,12 @@ import { openSessionLog } from '@topos/core';
 import { childSessionIdOf } from '@topos/plugin-subagent';
 
 import { dispatchControl } from '@/control.js';
-import { collaborationBrokerFor } from '@/collaboration-broker.js';
-import { sendAgentCollaborationMessage } from '@/collaboration.js';
+import {
+  SUBAGENT_COMMUNICATION_SERVICE,
+  sendAgentCollaborationMessage,
+  type CollaborationBroker,
+} from '@topos/plugin-subagent/node';
+import { hostControlFacts } from '@/plugin-adapter.js';
 
 import { openWorkspace, provisionModel, publishDelivered, withHost } from './support.js';
 
@@ -24,7 +28,9 @@ describe('控制面资产与资料库 RPC', () => {
         { type: 'session.started', sessionId: childSessionId },
         { type: 'run.model', runId: 'child-run', model: 'm' },
       ]);
-      const broker = collaborationBrokerFor(host);
+      const broker = await (
+        await hostControlFacts(host).openSession('w1', 'parent-agent')
+      ).services.resolve<CollaborationBroker>(SUBAGENT_COMMUNICATION_SERVICE);
       const close = broker.open('parent-agent');
 
       const sent = await sendAgentCollaborationMessage({
@@ -61,20 +67,22 @@ describe('控制面资产与资料库 RPC', () => {
         { type: 'session.started', sessionId: childSessionId },
         { type: 'run.model', runId: 'child-run', model: 'm' },
       ]);
-      const broker = collaborationBrokerFor(host);
+      const broker = await (
+        await hostControlFacts(host).openSession('w1', 'parent-1')
+      ).services.resolve<CollaborationBroker>(SUBAGENT_COMMUNICATION_SERVICE);
       const close = broker.open(childSessionId);
       const closeParent = broker.open('parent-1');
 
       const listed = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 30,
-        method: 'collaboration.list',
+        method: '@topos/plugin-subagent.collaboration-list',
         params: { sessionId: 'parent-1' },
       });
       const sent = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 31,
-        method: 'collaboration.send',
+        method: '@topos/plugin-subagent.collaboration-send',
         params: {
           sessionId: 'parent-1',
           targetSessionId: childSessionId,
@@ -86,7 +94,7 @@ describe('控制面资产与资料库 RPC', () => {
       const history = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 32,
-        method: 'collaboration.history',
+        method: '@topos/plugin-subagent.collaboration-history',
         params: { sessionId: 'parent-1' },
       });
       const claimed = broker.claim(childSessionId);
@@ -105,7 +113,7 @@ describe('控制面资产与资料库 RPC', () => {
       const repliedHistory = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 33,
-        method: 'collaboration.history',
+        method: '@topos/plugin-subagent.collaboration-history',
         params: { sessionId: 'parent-1' },
       });
       close();
@@ -142,43 +150,47 @@ describe('控制面资产与资料库 RPC', () => {
       await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'skill.write',
+        method: '@topos/plugin-skill.write',
         params: { name: 'alpha', body: '# A' },
       });
       const skill = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'skill.read',
+        method: '@topos/plugin-skill.read',
         params: { name: 'alpha' },
       });
       await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 3,
-        method: 'expert.write',
+        method: '@topos/plugin-subagent.expert-write',
         params: { name: 'demo', body: EXPERT },
       });
-      const experts = await dispatchControl(host, { jsonrpc: '2.0', id: 4, method: 'expert.list' });
+      const experts = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 4,
+        method: '@topos/plugin-subagent.expert-list',
+      });
       const expert = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 5,
-        method: 'expert.read',
+        method: '@topos/plugin-subagent.expert-read',
         params: { name: 'demo' },
       });
       await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 6,
-        method: 'workflow.write',
+        method: '@topos/plugin-workflow.write',
         params: { name: 'flow', body: '# flow' },
       });
       const workflows = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 7,
-        method: 'workflow.list',
+        method: '@topos/plugin-workflow.list',
       });
       const workflow = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 8,
-        method: 'workflow.read',
+        method: '@topos/plugin-workflow.read',
         params: { name: 'flow' },
       });
       expect([
@@ -205,12 +217,12 @@ describe('控制面资产与资料库 RPC', () => {
       const search = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'library.search',
+        method: '@topos/plugin-artifact.search',
       });
       const retrieve = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'library.retrieve',
+        method: '@topos/plugin-artifact.retrieve',
         params: { id: published.id },
       });
       expect([
@@ -236,7 +248,7 @@ describe('控制面资产与资料库 RPC', () => {
       const filtered = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'library.search-all',
+        method: '@topos/plugin-artifact.search-all',
         params: { kind: 'image' },
       });
       expect(

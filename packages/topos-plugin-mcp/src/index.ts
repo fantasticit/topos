@@ -1,3 +1,4 @@
+export { MCP_BUILTIN_PLUGIN } from './builtin-plugin.js';
 export { EMPTY_MCP_CONFIG, McpConfigError, mcpConfigOf } from './config.js';
 
 export {

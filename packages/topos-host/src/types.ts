@@ -70,6 +70,8 @@ export interface HostSession {
  * 沿途一个字都不会说。
  */
 export interface QueuedInput {
+  /** 显式作用域提交必须在排队和出队时仍指向同一工作区。 */
+  readonly workspaceId?: string | undefined;
   /**
    * 这一项自己的身份。**改序、撤单项、插队全都按它定位，不按下标**——出队随时可能
    * 发生（`claimQueued` 与 `requeueFront` 各有一次），下标会指错人。
@@ -102,6 +104,7 @@ export interface QueuedItem {
 }
 
 export type AgentEnvelope =
+  | { readonly type: 'configuration'; readonly namespace: string }
   | { readonly type: 'attach'; readonly sessionId: string; readonly fromSeq?: number }
   | { readonly type: 'detach'; readonly sessionId: string }
   /**

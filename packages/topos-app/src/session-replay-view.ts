@@ -1,3 +1,5 @@
+import { evaluateSummary, replayBodyText } from '@topos/ui-extension';
+import { appPresentations } from './ui-extensions.js';
 /**
  * 回放的**派生那一层**：`SessionReplay` → 界面认得的形状，外加全部中文措辞。
  *
@@ -30,46 +32,20 @@ import type {
 
 import { segmentsOf, serializeMention } from './mention.js';
 import { adviceOf, type FailureAdvice } from './run-inspect-view.js';
-
-/**
- * 记忆的作用域四档。
- *
- * 类型从 `ReplayEntry` 里挖出来而不是另 import 一个 `MemoryScope`：
- * `@topos/core/observability` 没转出它，而界面这一层只许走这个子路径入口。
- * 挖出来的好处还在于它**永远跟着回放条目的定义走**，不会各自漂移。
- */
-type MemoryScope = Extract<ReplayEntry, { kind: 'memory' }>['scope'];
-type SubagentStatus = Extract<ReplayEntry, { kind: 'subagent-report' }>['status'];
 type NoticeLevel = Extract<ReplayEntry, { kind: 'notice' }>['level'];
 type ToolOutcome = NonNullable<ReplayToolCall['outcome']>;
 type ToolErrorCode = NonNullable<ReplayToolCall['code']>;
 
 /** 回放里那十档条目的中文说法。**全量、无兜底**——core 加一档，这里编译当场红。 */
-export const REPLAY_ENTRY_LABELS: Readonly<Record<ReplayEntryKind, string>> = {
+export const REPLAY_ENTRY_LABELS: Readonly<Partial<Record<ReplayEntryKind, string>>> = {
   'system-prompt': '系统提示词',
-  memory: '旧版记忆记录',
-  work: '任务清单',
   user: '用户',
   assistant: '助手',
   'compaction-summary': '压缩摘要',
   'compaction-lock': '压缩过程',
-  'subagent-report': '子代理回报',
   notice: '提示',
   'orphan-tool-result': '无归属的工具结果',
   other: '其他记录',
-};
-
-export const MEMORY_SCOPE_LABELS: Readonly<Record<MemoryScope, string>> = {
-  run: '本次运行',
-  session: '本条会话',
-  workspace: '工作区',
-  user: '用户',
-};
-
-export const SUBAGENT_STATUS_LABELS: Readonly<Record<SubagentStatus, string>> = {
-  completed: '已交付',
-  failed: '未完成',
-  interrupted: '已中止',
 };
 
 export const NOTICE_LEVEL_LABELS: Readonly<Record<NoticeLevel, string>> = {
@@ -198,19 +174,6 @@ function systemPromptDetail(entry: Extract<ReplayEntry, { kind: 'system-prompt' 
   return joined(`共 ${counted(entry.text.length)} 字`, sections === 0 ? '' : `${sections} 段`);
 }
 
-function memoryDetail(entry: Extract<ReplayEntry, { kind: 'memory' }>): string {
-  return joined(
-    '仅供历史核对，不会用于新的回复',
-    MEMORY_SCOPE_LABELS[entry.scope],
-    clamp(entry.text),
-  );
-}
-
-function workDetail(entry: Extract<ReplayEntry, { kind: 'work' }>): string {
-  const count = entry.workIds?.length ?? 0;
-  return joined(clamp(entry.text), count === 0 ? '' : `${counted(count)} 项`);
-}
-
 function userDetail(entry: Extract<ReplayEntry, { kind: 'user' }>): string {
   const attached = entry.attachments === 0 ? '' : `含 ${counted(entry.attachments)} 份附件`;
   return joined(clamp(entry.text), attached) || '（无输出）';
@@ -260,15 +223,6 @@ function compactionLockDetail(entry: Extract<ReplayEntry, { kind: 'compaction-lo
   );
 }
 
-function subagentDetail(entry: Extract<ReplayEntry, { kind: 'subagent-report' }>): string {
-  // 不点专家时是通用子代理。**如实说**，别拿那串标识充数——它是写给模型看的。
-  return joined(
-    entry.expert ?? '通用子代理',
-    SUBAGENT_STATUS_LABELS[entry.status],
-    clamp(entry.text),
-  );
-}
-
 function noticeDetail(entry: Extract<ReplayEntry, { kind: 'notice' }>): string {
   // `code` 刻意不进正文：它是机器读的，摆在 `data-*` 上。
   return joined(NOTICE_LEVEL_LABELS[entry.level], clamp(entry.message));
@@ -297,40 +251,10 @@ function orphanDetail(entry: Extract<ReplayEntry, { kind: 'orphan-tool-result' }
  * 是一份由某个能力提供的记录，用户读到这一行时该知道去哪一块找它。
  */
 function otherDetail(entry: Extract<ReplayEntry, { kind: 'other' }>): string {
-  if (entry.extType === 'topos.memory.context') {
-    return memoryContextDetail(entry.extensionPayload);
-  }
   if (entry.extType !== undefined) {
     return `能力提供的记录 ${entry.extType}`;
   }
   return `未知记录类型 ${entry.eventType}`;
-}
-
-function memoryContextDetail(payload: Readonly<Record<string, unknown>> | undefined): string {
-  if (payload === undefined) {
-    return '本轮记忆记录暂不可用';
-  }
-  const records = Array.isArray(payload.records) ? payload.records : [];
-  if (payload.truncated === true) {
-    return `部分记忆未载入，本轮参考了 ${counted(records.length)} 条记忆`;
-  }
-  if (payload.degraded === true) {
-    return `记忆检索已降级，本轮参考了 ${counted(records.length)} 条记忆`;
-  }
-  return `本轮参考了 ${counted(records.length)} 条记忆`;
-}
-
-function memoryContextTextsOf(entry: ReplayEntry): readonly string[] | undefined {
-  if (entry.kind !== 'other' || entry.extType !== 'topos.memory.context') {
-    return undefined;
-  }
-  const records = Array.isArray(entry.extensionPayload?.records)
-    ? entry.extensionPayload.records
-    : [];
-  return records.flatMap((record) => {
-    const text = (record as { text?: unknown }).text;
-    return typeof text === 'string' && text.trim() !== '' ? [text.trim()] : [];
-  });
 }
 
 /**
@@ -343,25 +267,33 @@ export function replayEntryViewOf(entry: ReplayEntry): ReplayEntryView {
   return {
     seq: entry.seq,
     kind: entry.kind,
-    label:
-      entry.kind === 'other' && entry.extType === 'topos.memory.context'
-        ? '记忆'
-        : REPLAY_ENTRY_LABELS[entry.kind],
+    label: replayPresentationOf(entry)?.label ?? REPLAY_ENTRY_LABELS[entry.kind] ?? '扩展记录',
     detail: detailOf(entry),
     toolCalls: entry.kind === 'assistant' ? entry.toolCalls : [],
-    ...(entry.kind === 'memory' ? { contextEffect: 'historical-only' as const } : {}),
+    ...(replayPresentationOf(entry)?.contextEffect === undefined
+      ? {}
+      : { contextEffect: replayPresentationOf(entry)!.contextEffect }),
     ...(entry.at === undefined ? {} : { at: entry.at }),
   };
 }
 
+function replayPresentationOf(entry: ReplayEntry) {
+  return appPresentations.replay(
+    entry.kind === 'other' ? (entry.extType ?? entry.eventType) : entry.kind,
+  );
+}
 function detailOf(entry: ReplayEntry): string {
+  const presentation = replayPresentationOf(entry);
+  const detail =
+    presentation?.summary === undefined
+      ? undefined
+      : evaluateSummary(presentation.summary, entry, { limit: Infinity });
+  if (detail !== undefined) {
+    return clamp(detail);
+  }
   switch (entry.kind) {
     case 'system-prompt':
       return systemPromptDetail(entry);
-    case 'memory':
-      return memoryDetail(entry);
-    case 'work':
-      return workDetail(entry);
     case 'user':
       return userDetail(entry);
     case 'assistant':
@@ -370,8 +302,6 @@ function detailOf(entry: ReplayEntry): string {
       return compactionDetail(entry);
     case 'compaction-lock':
       return compactionLockDetail(entry);
-    case 'subagent-report':
-      return subagentDetail(entry);
     case 'notice':
       return noticeDetail(entry);
     case 'orphan-tool-result':
@@ -379,8 +309,7 @@ function detailOf(entry: ReplayEntry): string {
     case 'other':
       return otherDetail(entry);
     default: {
-      const exhaustive: never = entry;
-      return exhaustive;
+      return '扩展记录';
     }
   }
 }
@@ -476,25 +405,6 @@ export interface ReplayBodyView {
 }
 
 /**
- * 有正文可展开的那几档。
- *
- * **判据是"这一条自带一段模型真的读到过的长文本"**，不是"这一档看起来重不重要"。
- * 照这条判据，`system-prompt` 之外还有三档：压缩摘要（它取代了一整段被折叠掉的
- * 对话，**那段原文此后再也没有别的地方能读到**）、记忆注入、子代理回报。
- *
- * 从前只开了 `system-prompt` 一档，理由写的是"这次修的是用户报的那一条"。用户随后
- * 报的正是下一条：「诊断里无法看记忆压缩的详情」——摘要在列表里只剩开头那 96 字，
- * 而它恰恰是这一页上最需要读全的东西。
- */
-const BODY_KINDS = ['system-prompt', 'compaction-summary', 'memory', 'subagent-report'] as const;
-
-type BodyEntry = Extract<ReplayEntry, { kind: (typeof BODY_KINDS)[number] }>;
-type MemoryContextEntry = Extract<ReplayEntry, { kind: 'other' }> & {
-  readonly extType: 'topos.memory.context';
-};
-type BodyCapableEntry = BodyEntry | MemoryContextEntry;
-
-/**
  * 一条条目展开之后摆什么。**没有正文时整个缺席**——给一个空折叠区只是碍事。
  *
  * ## 这里**不截断**
@@ -510,34 +420,19 @@ type BodyCapableEntry = BodyEntry | MemoryContextEntry;
  * 某一档加回上限时，界面上"共 N 字"那句话不用重写。
  */
 export function replayEntryBodyOf(entry: ReplayEntry): ReplayBodyView | undefined {
-  const memoryTexts = memoryContextTextsOf(entry);
-  if (memoryTexts !== undefined) {
-    if (memoryTexts.length === 0) {
-      return undefined;
-    }
-    const text = memoryTexts.join('\n\n');
-    return { text, chars: text.length, truncated: false };
-  }
-  if (!isBodyEntry(entry) || entry.text === '') {
-    return undefined;
-  }
-  return { text: entry.text, chars: entry.text.length, truncated: false };
+  const body = replayPresentationOf(entry)?.body;
+  const text = body === undefined ? baseBodyText(entry) : replayBodyText(body, entry);
+  return text === undefined ? undefined : { text, chars: text.length, truncated: false };
 }
-
-/**
- * 这一条点不点得开。**与取正文分开**：渲染每一行时都要问一次这个，而取正文会切一份
- * 上万字的串出来——那一份只在用户真的点开时才该产生。
- */
-function isBodyEntry(entry: ReplayEntry): entry is BodyEntry {
-  return (BODY_KINDS as readonly string[]).includes(entry.kind);
-}
-
-export function replayEntryHasBody(entry: ReplayEntry): entry is BodyCapableEntry {
-  const memoryTexts = memoryContextTextsOf(entry);
-  if (memoryTexts !== undefined) {
-    return memoryTexts.length > 0;
+function baseBodyText(entry: ReplayEntry): string | undefined {
+  if (entry.kind === 'system-prompt' || entry.kind === 'compaction-summary') {
+    return entry.text || undefined;
   }
-  return isBodyEntry(entry) && entry.text !== '';
+  if (entry.kind === 'other') {
+    const payload = entry.extensionPayload;
+    return payload === undefined ? undefined : stringify(payload);
+  }
+  return undefined;
 }
 
 /**
@@ -623,4 +518,8 @@ export function toolErrorCodesOf(run: SessionReplayRun): readonly string[] {
     }
   }
   return codes;
+}
+
+export function replayEntryHasBody(entry: ReplayEntry): boolean {
+  return replayEntryBodyOf(entry) !== undefined;
 }

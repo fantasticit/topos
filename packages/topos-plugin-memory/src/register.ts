@@ -1,32 +1,6 @@
-/**
- * 记忆插件**往运行时里挂东西的那一处**：快照投影规则 + 每轮召回拦截器。
- *
- * ## 为什么是 import 副作用，而不是一个 `install()`
- *
- * 与 core 的 `session/model-visible.ts` / `composition/interceptors.ts` 同一条理由：
- * 注册表与它的内容分家，就会出现"谁先 import 决定表里有没有东西"的加载顺序地雷，
- * 而地雷不会有任何东西报错。这里反过来把它焊死：**引了这个包，规则就已经在表里**。
- * 组合根要做的只剩两件事——把配置放进 `extensions`、把工具与提示词目录递进去。
- *
- * ## 装不装由配置说了算，注册本身无条件
- *
- * 拦截器**总是注册**，而它的 `attach` 在这次运行没配记忆时返回 `undefined`
- * ——那是 `RunInterceptor` 约定的"这次不装"。反过来做（按配置决定注册不注册）
- * 会让同一个进程里的两次运行共用一张全局表却要不同的答案。
- *
- * ## 摘得掉
- *
- * 两个撤销句柄合成一个 `uninstallMemory()` 转出去，用例靠它把进程级的表恢复原样；
- * 产线不该调它——摘掉之后历史日志里的记忆注入会当场从模型历史里消失。
- */
-import {
-  RUN_INTERCEPTOR_ORDERS,
-  registerExtensionReplayPayload,
-  registerModelVisibleEvent,
-  registerRunInterceptor,
-  type RunInterceptorContext,
-} from '@topos/core/extension';
-import type { Disposer, Tool, ToolExtension } from '@topos/core';
+/** 记忆投影、最小化重放与拦截器由显式owner注册。 */
+import { type ExtensionEvent, type RunInterceptorContext } from '@topos/core/extension';
+import type { Disposer, KernelPluginRegistry, Tool, ToolExtension } from '@topos/core';
 
 import { memoryContextReplayPayload } from './display.js';
 import { MEMORY_CONTEXT_EVENT, projectMemoryContext, type MemoryContextEvent } from './events.js';
@@ -94,33 +68,24 @@ function attachOrganizer({ run, config }: RunInterceptorContext): Disposer | und
   });
 }
 
-const disposers: Disposer[] = [
-  registerModelVisibleEvent<MemoryContextEvent>(MEMORY_CONTEXT_EVENT, projectMemoryContext),
-  registerExtensionReplayPayload(MEMORY_CONTEXT_EVENT, (event) =>
-    memoryContextReplayPayload((event as MemoryContextEvent).payload),
-  ),
-  registerRunInterceptor({
-    id: 'memory-injection',
-    /*
-     * **座次由 core 的公示表给**（`RUN_INTERCEPTOR_ORDERS`），本包不自带一个数字。
-     * 这条的位置是一条**跨包**约束：必须排在压缩（25）之后、估算（60）之前，
-     * 而那两条住在 `@topos/plugin-context`。自带数字等于让一条跨包约束有两个出处。
-     */
-    order: RUN_INTERCEPTOR_ORDERS['memory-injection'],
-    attach: attachMemoryInject,
-  }),
-  registerRunInterceptor({
-    id: 'memory-organizer',
-    order: RUN_INTERCEPTOR_ORDERS['memory-organizer'],
-    attach: attachOrganizer,
-  }),
-];
+const replayPayload = (event: ExtensionEvent) =>
+  memoryContextReplayPayload((event as MemoryContextEvent).payload);
 
-/** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */
-export function uninstallMemory(): void {
-  for (const off of disposers.splice(0)) {
-    off();
-  }
+export function registerMemory(registry: KernelPluginRegistry): void {
+  registry.addModelVisibleEvent<MemoryContextEvent>(MEMORY_CONTEXT_EVENT, projectMemoryContext);
+  registry.addExtensionReplayPayload(MEMORY_CONTEXT_EVENT, replayPayload);
+  registry.addRunInterceptor({
+    id: 'memory-injection',
+    phase: 'preparation',
+    order: 140,
+    attach: attachMemoryInject,
+  });
+  registry.addRunInterceptor({
+    id: 'memory-organizer',
+    phase: 'preparation',
+    order: 170,
+    attach: attachOrganizer,
+  });
 }
 
 /**

@@ -243,23 +243,6 @@ describe('前向兼容', () => {
       code: 'c',
     });
   });
-
-  it('上下文压力直译成瞬时区警告，阈值两档都在', () => {
-    expect(
-      translateEvent({
-        type: 'context.pressure',
-        estimatedTokens: 90_000,
-        limitTokens: 100_000,
-        thresholdRatio: 0.8,
-        thresholdTokens: 80_000,
-      }),
-    ).toEqual({
-      kind: 'note',
-      level: 'warn',
-      text: '上下文用量约 90000 token，已达上限 100000 的 80%（阈值 80000）。',
-      code: 'context.pressure',
-    });
-  });
 });
 
 /**
@@ -269,107 +252,7 @@ describe('前向兼容', () => {
  * 但界面上一件产出都看不见。补分支的方式是**加分支**，不是把类型放宽：
  * 逃生舱那一支仍然只接 `$unknown`，于是下一次协议增补照样会在编译期把每一处点名。
  */
-describe('产物事件', () => {
-  it('发布事件直译成一条产出，元数据与取回所需的标识都带过去', () => {
-    expect(
-      translateEvent({
-        type: 'artifact.published',
-        artifact: {
-          id: 'a3f9c1',
-          name: 'report.md',
-          kind: 'document',
-          mediaType: 'text/markdown',
-          bytes: 2_517_000,
-          digest: 'sha256-x',
-          createdAt: 1,
-          labels: ['交付'],
-          origin: { runId: 'run-1' },
-          locator: 'blob-1',
-          preview: { excerpt: '第一行' },
-        },
-      }),
-    ).toEqual({
-      kind: 'artifact-published',
-      id: 'a3f9c1',
-      name: 'report.md',
-      category: 'document',
-      bytes: 2_517_000,
-      labels: ['交付'],
-      excerpt: '第一行',
-    });
-  });
-
-  it('没有预览时照样直译，只是不带摘录——降级形态是可用状态', () => {
-    const view = translateEvent({
-      type: 'artifact.published',
-      artifact: {
-        id: 'a1',
-        name: 'a.bin',
-        kind: '将来才有的新分类',
-        mediaType: 'application/octet-stream',
-        bytes: 3,
-        digest: 'd',
-        createdAt: 1,
-        labels: [],
-        origin: { runId: 'r1' },
-        locator: 'l',
-      },
-    });
-
-    // `kind` 在协议上刻意是不透明字符串：对端多出一档新分类不该让这一帧被拒。
-    expect(view).toEqual({
-      kind: 'artifact-published',
-      id: 'a1',
-      name: 'a.bin',
-      category: '将来才有的新分类',
-      bytes: 3,
-      labels: [],
-      excerpt: undefined,
-    });
-  });
-
-  it('取代事件直译成一条取代，两个标识都在', () => {
-    expect(translateEvent({ type: 'artifact.superseded', id: 'old', by: 'new' })).toEqual({
-      kind: 'artifact-superseded',
-      id: 'old',
-      by: 'new',
-    });
-  });
-
-  it('逃生舱仍然只接未知类型：产物事件不再走那条路', () => {
-    const unknown = translateEvent({
-      type: '$unknown',
-      unknownType: 'artifact.somethingElse',
-      payload: {},
-    });
-
-    expect(unknown).toEqual({
-      kind: 'note',
-      level: 'info',
-      text: '收到本端不认识的事件：artifact.somethingElse',
-      code: 'artifact.somethingElse',
-    });
-  });
-});
-
 describe('上下文临近上限（协议次版本 7）', () => {
-  it('给数不给形容词：估算值、上限与阈值一并呈现', () => {
-    const view = translateEvent({
-      type: 'context.pressure',
-      estimatedTokens: 8_200,
-      limitTokens: 10_000,
-      thresholdRatio: 0.8,
-      thresholdTokens: 8_000,
-    });
-
-    // 只说"快满了"，用户没法判断该收尾、该压缩还是该忽略。
-    expect(view?.kind).toBe('note');
-    expect(view?.kind === 'note' ? view.text : '').toContain('8200');
-    expect(view?.kind === 'note' ? view.text : '').toContain('10000');
-    // 要人做决定的事不能混进普通信息流里被划过去。
-    expect(view?.kind === 'note' ? view.level : '').toBe('warn');
-  });
-
   it('压缩发生时宿主看得到——静默折叠用户的历史是不可接受的', () => {
     const view = translateEvent({
       type: 'notice',

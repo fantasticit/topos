@@ -28,7 +28,7 @@ import { builtinExpertPackages } from '@topos/experts';
 import { skillsFollowingSummon, type SkillSource } from '@topos/plugin-skill';
 
 import { EXPERT_PACKAGE_DEFAULTS } from '@/expert-package-defaults.js';
-import { expertSkillContributionsOf } from '@/expert-package-skills.js';
+import { expertSkillContributionsOf } from '@topos/plugin-skill';
 
 /** 被召唤的那个包，与它自带的那份技能。**正文里点名了下面那个脚本。** */
 const PACKAGE = 'document-skills';

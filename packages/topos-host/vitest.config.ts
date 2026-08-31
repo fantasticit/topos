@@ -17,6 +17,11 @@ export default defineConfig({
      * 会把 `@topos/core/protocol` 一并吃掉，于是那几个子入口会解析到 `src/index.ts`。
      */
     alias: {
+      '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
+      '@topos/plugin-subagent/node': path.resolve(
+        __dirname,
+        '../topos-plugin-subagent/src/node/index.ts',
+      ),
       '@topos/core/protocol': path.resolve(__dirname, '../topos-core/src/protocol/index.ts'),
       /*
        * 守卫**刻意不从根入口 `.` 转出**，理由与折叠器那条一字不差：`src/index.ts`
@@ -64,6 +69,7 @@ export default defineConfig({
         '../topos-core/src/observability/index.ts',
       ),
       '@topos/core': path.resolve(__dirname, '../topos-core/src/index.ts'),
+      '@topos/builtin-plugins': path.resolve(__dirname, '../topos-builtin-plugins/src/index.ts'),
       // 同一条规矩、同一个陷阱：`@topos/doctor/node` 必须排在 `@topos/doctor` 前面。
       '@topos/doctor/node': path.resolve(__dirname, '../topos-doctor/src/node/index.ts'),
       '@topos/doctor': path.resolve(__dirname, '../topos-doctor/src/index.ts'),
@@ -90,7 +96,6 @@ export default defineConfig({
       '@topos/plugin-memory': path.resolve(__dirname, '../topos-plugin-memory/src/index.ts'),
       '@topos/plugin-work': path.resolve(__dirname, '../topos-plugin-work/src/index.ts'),
       '@topos/plugin-subagent': path.resolve(__dirname, '../topos-plugin-subagent/src/index.ts'),
-      '@topos/plugin-team/node': path.resolve(__dirname, '../topos-plugin-team/src/node/index.ts'),
       '@topos/plugin-team': path.resolve(__dirname, '../topos-plugin-team/src/index.ts'),
       /*
        * **`@topos/plugin-mcp` 此前漏在这张表外**，于是本包的用例读的是它的 `dist`
@@ -114,6 +119,7 @@ export default defineConfig({
       ),
       '@topos/plugin-app-theme': path.resolve(__dirname, '../topos-plugin-app-theme/src/index.ts'),
       '@topos/plugin-wiki': path.resolve(__dirname, '../topos-plugin-wiki/src/index.ts'),
+      '@topos/plugin-genui': path.resolve(__dirname, '../topos-plugin-genui/src/index.ts'),
       '@': path.resolve(__dirname, 'src'),
     },
   },

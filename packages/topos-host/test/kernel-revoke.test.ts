@@ -61,7 +61,7 @@ function plantPlugin(home: string, id: string, toolName: string): string {
     JSON.stringify({
       name: id,
       version: '1.0.0',
-      toposKernel: { entry: 'index.mjs', registers: { tools: [toolName] } },
+      toposKernel: { entry: 'index.mjs', registers: { tools: [toolName], control: ['echo'] } },
     }),
   );
   writeFileSync(
@@ -69,6 +69,7 @@ function plantPlugin(home: string, id: string, toolName: string): string {
     "import { writeFileSync } from 'node:fs';\n" +
       `writeFileSync(${JSON.stringify(importedMark(home, id))}, 'ran');\n` +
       'export function activate(registry) {\n' +
+      '  registry.addControlMethod({ name: "echo", run: (_context, params) => params });\n' +
       '  registry.addToolExtension(() => [\n' +
       '    {\n' +
       `      name: '${toolName}',\n` +
@@ -132,6 +133,26 @@ async function toolNamesOf(
 }
 
 describe('停用：账本与列表', () => {
+  it('撤销信任后控制贡献立即消失，不等重启', async () => {
+    const box: { host?: ToposHost } = {};
+    await withHost(
+      async (host) => {
+        box.host = host;
+        const [row] = (await listKernel(host)).plugins;
+        await call(host, 'plugin.kernel.approve', { id: 'acme', digest: row?.digest });
+        const before = await call(host, 'acme.echo', { value: 1 });
+        expect('result' in before && before.result).toEqual({ value: 1 });
+        await call(host, 'plugin.kernel.revoke', { id: 'acme' });
+        const after = await call(host, 'acme.echo', {});
+        expect('error' in after && after.error.code).toBe(-32601);
+      },
+      {
+        seed: (home) => void plantPlugin(home, 'acme', 'acme_search'),
+        ...deskOptions(box),
+        onPluginNotice: () => undefined,
+      },
+    );
+  });
   it('撤销之后账本里没有那条记录了——下次启动重新停在闸前', async () => {
     const box: { host?: ToposHost } = {};
     await withHost(

@@ -11,8 +11,31 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { expertIdentityOf } from '@/agent-identity.js';
+import { expertIdentityOf } from '@topos/plugin-subagent/ui';
 import { toolArgsTextOf, toolSummaryOf } from '@/tool-input.js';
+import { appPresentations } from '@/ui-extensions.js';
+
+describe('插件拥有工具摘要', () => {
+  it('新增工具只注册清单即可显示摘要，卸载后退回未知', () => {
+    const off = appPresentations.register('fixture', {
+      tools: {
+        fixture_action: {
+          label: '操作',
+          tone: 'blue',
+          icon: 'plug',
+          output: 'plain',
+          summary: { kind: 'field', path: 'target' },
+        },
+      },
+    });
+    try {
+      expect(toolSummaryOf('fixture_action', { target: 'resource' })).toBe('resource');
+    } finally {
+      off();
+    }
+    expect(toolSummaryOf('fixture_action', { target: 'resource' })).toBeUndefined();
+  });
+});
 
 describe('工具入参摘要', () => {
   it('派出专家报出专家名与任务', () => {

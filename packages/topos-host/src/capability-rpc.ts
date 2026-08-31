@@ -24,7 +24,7 @@
 import { selectModelBinding } from '@topos/core';
 
 import {
-  CAPABILITY_BLOCKS,
+  capabilityBlocksOf,
   capabilityStatesOf,
   type CapabilityBlock,
   type CapabilityState,
@@ -33,6 +33,7 @@ import { readDisabledCapabilities, writeDisabledCapabilities } from './capabilit
 import { HostError } from './errors.js';
 import { readModelDoc, writeModelDoc } from './model-doc.js';
 import type { ToposHost } from './host.js';
+import { ensureBuiltinKernelPlugins, kernelPluginCapabilitiesOf } from './kernel-plugins.js';
 
 /** 线上那一行。`CapabilityState` 原样发出去即可——它每一档都已经带着理由。 */
 export type CapabilityRow = CapabilityState;
@@ -41,6 +42,7 @@ async function statesOf(host: ToposHost): Promise<readonly CapabilityState[]> {
   return capabilityStatesOf({
     env: host.env,
     disabled: await readDisabledCapabilities(host.process.docs),
+    plugins: kernelPluginCapabilitiesOf(host),
     /*
      * **模型指派表原样递下去**，判定一个字都不在这里（那是 `host-capabilities.ts`
      * 的独家职责）。这一层只把两份事实接起来。
@@ -95,11 +97,12 @@ export async function handleCapability(
   method: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
+  await ensureBuiltinKernelPlugins(host);
   if (method === 'capability.list') {
     return statesOf(host);
   }
   const id = typeof params.id === 'string' ? params.id : '';
-  const block = CAPABILITY_BLOCKS.find((one) => one.id === id);
+  const block = capabilityBlocksOf(kernelPluginCapabilitiesOf(host)).find((one) => one.id === id);
   if (block === undefined) {
     throw new HostError(
       'CAPABILITY_NOT_FOUND',

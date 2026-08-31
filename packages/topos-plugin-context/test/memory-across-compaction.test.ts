@@ -19,9 +19,16 @@
  * 判据落在**投影出来的模型历史**与**真的发出去的那份请求**上，两者必须一致：
  * 只对上一个，说明中间还有第二条拼装历史的路。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { CONTEXT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+import { MEMORY_BUILTIN_PLUGIN } from '@topos/plugin-memory/node';
+const registry = createKernelPluginRegistry();
+await activateKernelPluginDefinition(registry, CONTEXT_BUILTIN_PLUGIN, { provenance: 'builtin' });
+await activateKernelPluginDefinition(registry, MEMORY_BUILTIN_PLUGIN, { provenance: 'builtin' });
+afterAll(() => registry.dispose());
 import { CONTEXT_CONFIG_KEY } from '@/runtime';
 import {
   MEMORY_CONFIG_KEY,

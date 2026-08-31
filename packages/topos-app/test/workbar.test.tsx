@@ -57,7 +57,7 @@ describe('沉浸式工作栏说得出当前状态', () => {
   });
 
   it('没有对话时不占一块空标题', () => {
-    render(<AppWorkbar route="library" connected={true} />);
+    render(<AppWorkbar route="plugin:@topos/plugin-artifact:library" connected={true} />);
 
     expect(document.querySelector('[data-workbar-thread]')).toBeNull();
   });
@@ -66,7 +66,11 @@ describe('沉浸式工作栏说得出当前状态', () => {
     render(<AppWorkbar route="transcript" connected={true} />);
     expect(document.querySelector('[data-testid="workbar-title"]')).toBeNull();
 
-    for (const route of ['launchpad', 'library', 'connectors'] as const) {
+    for (const route of [
+      'launchpad',
+      'plugin:@topos/plugin-artifact:library',
+      'connectors',
+    ] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);
       expect(screen.getByTestId('workbar-title').getAttribute('data-workbar-route')).toBe(route);
@@ -100,10 +104,9 @@ describe('只呈现有真实能力的信息', () => {
 
     for (const route of [
       'launchpad',
-      'library',
+      'plugin:@topos/plugin-artifact:library',
       'connectors',
       'workflows',
-      'automation',
     ] as const) {
       cleanup();
       render(<AppWorkbar route={route} connected={true} />);

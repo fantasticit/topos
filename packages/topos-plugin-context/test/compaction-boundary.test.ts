@@ -12,7 +12,12 @@ import { describe, expect, it } from 'vitest';
  * 副作用装上。只引下面那几个模块的话，摘要照样落盘，而"重放出来的历史"会全是空的
  * ——那正是外置之后第一个被逮到的形态。
  */
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { CONTEXT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+await activateKernelPluginDefinition(createKernelPluginRegistry(), CONTEXT_BUILTIN_PLUGIN, {
+  provenance: 'builtin',
+});
 
 import { resolveMaskBoundary } from '@/boundary';
 import { deriveMessages, type ModelHistory } from '@core/session/derive';

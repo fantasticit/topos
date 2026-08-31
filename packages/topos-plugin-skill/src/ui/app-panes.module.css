@@ -1,0 +1,376 @@
+.launchpad {
+  text-align: center;
+}
+
+.pluginPage {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pluginIntro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.pluginIntro strong {
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+
+.pluginIntro p {
+  margin: 4px 0 0;
+  color: hsl(var(--foreground) / 0.56);
+  font-size: var(--fs-xs);
+}
+
+.pluginCount {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground) / 0.58);
+  font-size: var(--fs-xs);
+}
+
+.pluginTabs {
+  min-height: 0;
+  flex: 1;
+}
+
+.pluginTabs :global(.ant-tabs-nav) {
+  margin-bottom: 14px;
+}
+
+.tabLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--fs-4xl);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: hsl(var(--foreground));
+}
+
+.hint {
+  margin: 12px 0 0;
+  color: hsl(var(--foreground) / 0.55);
+  font-size: var(--fs-sm);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: stretch;
+  gap: 16px;
+}
+
+.expertGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.skillPane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.toolsActions,
+.toolsFilters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolsActions {
+  flex: none;
+}
+
+.toolsFilters {
+  flex: 1 1 280px;
+  max-width: 448px;
+  min-width: 0;
+}
+
+.installed {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.toolBtn {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  font: inherit;
+  font-size: var(--fs-xs);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toolsFilters .toolsSearch {
+  min-width: 0;
+  flex: 1;
+}
+
+.originFilter {
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.card {
+  position: relative;
+  border-radius: var(--radius-card);
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
+}
+
+.card :global(.ant-card-body) {
+  padding: var(--card-padding);
+}
+
+.card[data-connector-kind='skill'] :global(.ant-card-body),
+.card[data-connector-kind='expert'] :global(.ant-card-body) {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-auto-rows: min-content;
+  column-gap: var(--card-section-gap);
+  padding: var(--card-padding);
+}
+
+/*
+ * 技能卡片维持一排等高，并给两行说明留出稳定的阅读空间。
+ * 高度设上下界而不是随最长内容无限增长；说明仍由 `.assetSummary` 收束为两行。
+ */
+.card[data-connector-kind='skill'] {
+  min-height: 168px;
+  max-height: 188px;
+}
+
+.card[data-connector-kind='skill'] :global(.ant-card-body) {
+  height: 100%;
+  padding-block: 22px;
+}
+
+.card[data-connector-kind='team'] :global(.ant-card-body) {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--card-section-gap);
+}
+
+.card[data-connector-kind='capability'] :global(.ant-card-body) {
+  padding: var(--card-padding);
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: var(--card-hover-border);
+  box-shadow: var(--shadow-sm);
+}
+
+/*
+ * 专家的脸。**一档颜色 + 一个图标**（`agent-identity.ts` 给的那两样），
+ * 此前是三档灰圈里的首字母——五位内置专家在网格里几乎无法区分。
+ */
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  grid-row: 1 / span 3;
+  margin-bottom: 0;
+  border-radius: 12px;
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.skillIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  grid-row: 1 / span 3;
+  margin: 0 6px;
+  border-radius: 8px;
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+.workflows {
+  height: 100%;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 280px;
+  color: hsl(var(--foreground) / 0.45);
+}
+
+/* 可点开的卡片：给一个手型，否则"这里能点"没有任何提示。 */
+.clickable {
+  cursor: pointer;
+}
+
+.modeBar {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 12px;
+}
+
+/* 一行按钮：审批材料下面那两个钮不该顶在文字上。 */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.auditNote {
+  display: block;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.assetName {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  color: hsl(var(--foreground));
+}
+
+/* 标识跟在中文名下面：那是他拿去写配置、去搜的那个词，藏掉等于让人自己猜。 */
+.assetId {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.45);
+}
+
+/* 描述压成两行：一份技能的适用时机可能很长，铺开会把网格撑得参差不齐。 */
+.assetSummary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+.expertGrid .assetSummary {
+  -webkit-line-clamp: 3;
+}
+
+/*
+ * 「另有 N 个技能随已装专家提供」那一句。**贴着网格上方摆一行**，不做成卡片：
+ * 它是一句交代，不是一份资产；做成卡片会在这一页上多出一个看起来点得开的东西。
+ */
+.dormantSkills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: hsl(var(--foreground) / 0.6);
+}
+
+@media (max-width: 860px) {
+  .pluginIntro {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pluginCount {
+    align-self: flex-start;
+  }
+
+  .tools {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .pluginTabs :global(.ant-tabs-nav) {
+    flex-wrap: wrap;
+  }
+
+  .pluginTabs :global(.ant-tabs-nav-wrap) {
+    width: 100%;
+    flex: 1 0 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .pluginTabs :global(.ant-tabs-nav-list) {
+    transform: none !important;
+  }
+
+  .pluginTabs :global(.ant-tabs-nav-operations) {
+    display: none;
+  }
+
+  .pluginTabs :global(.ant-tabs-extra-content) {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .tools {
+    width: 100%;
+  }
+
+  .originFilter {
+    width: 104px;
+  }
+
+  .grid,
+  .expertGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card[data-connector-kind='skill'] {
+    min-height: 148px;
+    max-height: none;
+  }
+}

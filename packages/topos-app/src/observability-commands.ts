@@ -164,11 +164,7 @@ function unreadableCountOf(value: unknown): number | undefined {
 
 export function asDoctorReport(value: unknown): DoctorReport {
   const body = recordOf(value);
-  if (
-    typeof body.endpoint !== 'object' ||
-    typeof body.sandbox !== 'object' ||
-    typeof body.skills !== 'object'
-  ) {
+  if (typeof body.endpoint !== 'object' || typeof body.sandbox !== 'object') {
     throw malformedReply('环境自检结果');
   }
   const remedy = body.sandboxRemedy;

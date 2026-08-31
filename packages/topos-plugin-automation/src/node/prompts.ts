@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { SectionOrigin } from '@topos/core';
 
-import { AUTOMATION_PLUGIN_ID } from '../types.js';
+import { AUTOMATION_PLUGIN_OWNER } from '../types.js';
 
 /**
  * 这一节在整份系统提示词里的位置：**58**。
@@ -82,6 +82,6 @@ export function automationPromptDir(): {
 } {
   return {
     dir: AUTOMATION_PROMPTS_DIR,
-    origin: { kind: 'plugin', plugin: AUTOMATION_PLUGIN_ID },
+    origin: { kind: 'plugin', plugin: AUTOMATION_PLUGIN_OWNER },
   };
 }

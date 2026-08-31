@@ -67,7 +67,7 @@ function reachableFrom(entry: string): ReadonlySet<string> {
  * 渲染器与拖着渲染器的那几个组件。**列的是模块不是包名**：`@streamdown/*` 只出现在
  * `MarkdownBody` 里，而把它拖进来的从来是中间那几层组件。
  */
-const HEAVY = ['MarkdownBody.tsx', 'ProcessCard.tsx', 'TeamBoard.tsx', 'AppTranscript.tsx'];
+const HEAVY = ['MarkdownBody.tsx', 'ProcessCard.tsx', 'AppTranscript.tsx'];
 
 describe('连宿主那张模块图', () => {
   it('`use-host` 静态图里没有 Markdown / 图表渲染器', () => {
@@ -93,11 +93,11 @@ describe('连宿主那张模块图', () => {
   });
 
   it('纯类型导入不算边，混写的算——两者的运行时代价不一样', () => {
-    // `AppTranscript` 值导入了 `TeamBoard`（黑板是转录里的一张卡）：那条边是真的。
-    expect(importsOf('AppTranscript.tsx')).toContain('TeamBoard.tsx');
-    // `use-team-board` 只要转录的类型，编译后那行不存在。
-    expect(importsOf('use-team-board.ts')).not.toContain('transcript-model.ts');
-    // 而 `host-parse` 是 `import { emptyBoard, type TeamBoardData }`——有值，算。
-    expect(importsOf('host-parse.ts')).toContain('team-board-data.ts');
+    // 转录直接消费基础过程卡；插件团队界面不再属于宿主图。
+    expect(importsOf('AppTranscript.tsx')).toContain('ProcessCard.tsx');
+    // 通用会话适配器只消费基础协议，不得反向拖入转录渲染。
+    expect(importsOf('use-ui-sessions.ts')).not.toContain('transcript-model.ts');
+    // host-parse 值导入通用请求解析器，确有运行时代价。
+    expect(importsOf('host-parse.ts')).toContain('pending-request.ts');
   });
 });

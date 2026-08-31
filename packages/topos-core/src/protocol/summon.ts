@@ -36,7 +36,8 @@
 
 /** 召唤得动的两种东西。**闭集**：认不得的取值一律按"不带"处理，不猜。 */
 export const SUMMON_KINDS = ['expert', 'team'] as const;
-export type SummonKind = (typeof SUMMON_KINDS)[number];
+/** 资产种类由提供方定义；上面的常量只保留已发行种类的兼容清单。 */
+export type SummonKind = string;
 
 /**
  * 「这一段带着谁」。**`kind` 与 `id` 一起才是一个引用**——两栏里可以有同名的东西。
@@ -49,4 +50,5 @@ export type SummonKind = (typeof SUMMON_KINDS)[number];
 export interface SummonRef {
   readonly kind: SummonKind;
   readonly id: string;
+  readonly provider?: string;
 }

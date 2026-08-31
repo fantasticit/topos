@@ -34,7 +34,7 @@
  * 第 2 与第 4 条**必须同进同出**：只给其中一样，得到的要么是"提示词教它用
  * `artifact_publish`、工具表里却没有"，要么是"工具在手却从没被告知过"。两种都不响。
  */
-import './register.js';
+export { ARTIFACT_BUILTIN_PLUGIN } from './builtin-plugin.js';
 
 export type {
   Artifact,
@@ -157,4 +157,12 @@ export {
 
 export { searchUserArtifacts, type UserArtifactEntry } from './user-library.js';
 
-export { uninstallArtifact } from './register.js';
+export {
+  searchLibrary,
+  searchAllLibraries,
+  userArtifactRowsOf,
+  retrieveArtifact,
+  retrieveHasUrlField,
+  revealArtifact,
+} from './library-control.js';
+export { deliveredPathOf, revealTargetOf } from './delivery-path.js';

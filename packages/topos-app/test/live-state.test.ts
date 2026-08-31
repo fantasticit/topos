@@ -76,9 +76,9 @@ describe('直播状态', () => {
       frame: published(2, 'a2', '二.md'),
     });
 
-    expect(state.library.map((item) => [item.id, item.name, item.sessionId])).toEqual([
-      ['a1', '一.md', 's1'],
-      ['a2', '二.md', 's1'],
+    expect(state.transcripts.s1?.rows.map((item) => [item.id, item.text])).toEqual([
+      ['@topos/plugin-artifact:a1', '一.md'],
+      ['@topos/plugin-artifact:a2', '二.md'],
     ]);
   });
 

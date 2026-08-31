@@ -65,8 +65,8 @@ describe('上下文提示词节', () => {
     const closed = assemblePrompt(sections, { flags: { [CONTEXT_PROMPT_FLAG]: false }, vars: {} });
     const opened = assemblePrompt(sections, { flags: { [CONTEXT_PROMPT_FLAG]: true }, vars: {} });
 
-    expect(closed.sections.map((one) => one.id)).not.toContain('context');
-    expect(opened.sections.map((one) => one.id)).toContain('context');
+    expect(closed.sections.map((one) => one.id)).not.toContain('topos_plugin_context.main');
+    expect(opened.sections.map((one) => one.id)).toContain('topos_plugin_context.main');
     expect(opened.text).toContain('定位符');
   });
 });

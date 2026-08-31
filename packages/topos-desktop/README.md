@@ -1,99 +1,127 @@
 # 象外桌面端
 
-> 万象之外，自有其序。
+Tauri 2 薄壳：系统 WebView、窗口与捆绑的 Node sidecar。桌面领域能力运行在插件及 `@topos/host` 中，不在 Rust 壳内实现；不捆绑 Chromium。
 
-Tauri 2 薄壳：系统 WebView + 捆绑的 Node sidecar（`@topos/host`）。与 `@topos/cli` **平齐、不共享 daemon**。
+## 职责与依赖
 
-## 体积目标
+| 部分                                                         | 职责                                             |
+| ------------------------------------------------------------ | ------------------------------------------------ |
+| [@topos/host](../topos-host)                                 | 桌面组合根、通用控制面、多会话与插件资源生命周期 |
+| [@topos/app](../topos-app)                                   | WebView 界面、通用状态与插件 slot 消费           |
+| [@topos/builtin-plugins](../topos-builtin-plugins/README.md) | 官方插件唯一聚合目录，不是第三个组合根           |
+| [@topos/ui-extension](../topos-ui-extension/README.md)       | 插件 UI 的挂载、呈现与宿主服务契约               |
+| `topos-desktop`                                              | 窗口、sidecar 启停、凭据交接与受控资源访问       |
 
-安装包目标 **40–70 MB**（按平台×架构各打一份）。不捆绑 Chromium，不压缩 Node 二进制。
+官方插件各自携带 Node 入口、提示词/资产与独立 UI bundle。App 通过通用加载器与 SDK 挂载插件，不因增加一个插件而增加 Rust 命令或 App 业务分支。插件 UI 与 App 同 realm，授信加载不等于进程隔离。
 
-## 三端依赖
+与 CLI 共享核心协议和数据布局，但 GUI 不 `spawn('topos')`、不 import CLI，也不借用 CLI 会话进程。同一会话的写入通过锁互斥。数据根可共享，私有配置来源仍由各宿主决定，例如桌面持久化能力开关不自动成为 CLI 环境开关。
 
-| 端   | 包              | 职责                   |
-| ---- | --------------- | ---------------------- |
-| 宿主 | `@topos/host`   | 组合根、控制面、多会话 |
-| 界面 | `@topos/app`    | React 转录与管理工作台 |
-| 壳   | `topos-desktop` | 窗口 / spawn / 更新器  |
+架构与发行约束见 [插件纵向切片设计](../../openspec/changes/topos-plugin-vertical-slice/design.md)。
 
-## 切包
+## 发行包如何组成
 
-- `macos-arm64`
-- `macos-x64`
-- `windows-x64`
-- `linux-x64`
+[tauri.conf.json](./src-tauri/tauri.conf.json) 的 `beforeBuildCommand` 调用 [prepare-bundle.mjs](./scripts/prepare-bundle.mjs)：
 
-Linux 依赖 **webkit2gtk**，安装说明见发行注记；不为它回退 Electron。
+1. 从 host 的生产 `workspace:` 依赖递归生成工作区包闭包，交给 pnpm 按依赖顺序构建。
+2. 构建 App，包括最终需要的插件界面产物。
+3. [build-sidecar.mjs](./scripts/build-sidecar.mjs) 保留包布局，铺设 JS、提示词、资产与依赖，再放入目标 Node。
 
-## 与 CLI 的关系
+工作区清单的唯一推导入口是 [sidecar-workspace-packages.mjs](./scripts/sidecar-workspace-packages.mjs)。它按实际包名映射目录，不猜目录命名，也不复制官方插件名单；重复包名、缺失依赖和依赖循环明确失败。新增官方插件经 catalog 接入后，桌面不需要再改第二份铺包表。
 
-同一套 `@topos/core` 与 `AGENT_HOME`。GUI 不 `spawn('topos')`，不 import `@topos/cli`。同一 `sessionId` 由会话锁互斥。
+外部硬依赖由 [stage-runtime-dependencies.mjs](./scripts/stage-runtime-dependencies.mjs) 从真实消费者位置解析并递归铺设。相同可见版本可共享，版本冲突保留消费者局部副本；不能用开发树的提升布局掩盖发行树缺项。目标平台的原生依赖仍需单独核对。
 
-## 导出对照 `topos report`
+主要产物：
 
-现场导出仍走 CLI：`topos report --run <runId>`。桌面只负责呈现与驱动 sidecar。
-
-## 打包
-
-```bash
-pnpm --filter topos-desktop exec tauri build          # 本机切包
-pnpm --filter topos-desktop exec tauri build --target x86_64-apple-darwin
+```text
+src-tauri/
+  binaries/topos-host-<目标三元组>[.exe]   Node 可执行文件，作为 externalBin
+  sidecar/                               host 包与生产依赖树，作为 resources
+    bin/topos-host.mjs
+    dist/
+    node_modules/
 ```
 
-`beforeBuildCommand` 会依次构建 `@topos/core` / `@topos/host` / `@topos/app`，
-再由 `scripts/build-sidecar.mjs` 铺出 sidecar：
+Node 侧保留包树而不打成单个 JS 文件，是为了维持 `import.meta.url` 定位提示词、资产与插件资源的语义。官方插件 Node 清单入口为 `dist/plugin-entry.js`；UI 清单指向自包含的 `dist/ui/bundle.js`，样式随 bundle 分发。两类入口不要混用。
 
-- `src-tauri/binaries/topos-host-<三元组>` —— **Node 本体**，进 `externalBin`，
-  最终躺在 `Contents/MacOS/topos-host`；
-- `src-tauri/sidecar/` —— host 与 core 的包树，进 `resources`，
-  最终躺在 `Contents/Resources/sidecar/`。
+macOS 安装后 Node 位于 `Contents/MacOS/topos-host`，资源树位于 `Contents/Resources/sidecar/`。Windows 的主程序、`topos-host.exe` 与 `sidecar/` 必须保持约定相对位置，不能只分发主程序。
 
-两处都是构建产物，已在 `.gitignore` 里。
+不压缩 Node 二进制。安装包、未压缩 sidecar 与磁盘占用是不同口径，体积以当次目标产物实测为准；不再用早期体积目标描述当前发行包。
 
-**为什么铺一棵包树而不是打单文件**：`@topos/core` 的 `prompts/` 与 `assets/`
-靠 `import.meta.url` 回推 `../../` 定位。打平了，系统提示词整份装配不出来。
+## 构建
 
-**不交叉编译。** `build-sidecar.mjs` 拷的是当前正在跑的那个 Node，交叉打包会把
-宿主平台的 Node 装进目标平台的包里，而这件事不报错——包打得出来，装上去起不来。
-四个切包各在自己的原生 runner 上打，见 `.github/workflows/desktop-release.yml`。
-
-产物没有签名也没有公证。macOS 首次打开如提示「已损坏」：
-
-```bash
-xattr -dr com.apple.quarantine /Applications/象外.app
-```
-
-## 在 macOS 上打 Windows 包（应急，不是流水线走的路）
-
-`.github/workflows/desktop-release.yml` 第一句就写着**不交叉编译**——四个切包各在自己的
-原生 runner 上打。下面这条只是开发者本机想验一下时的应急手段。
+以下命令从仓库根运行。本机默认目标：
 
 ```sh
-PATH="/opt/homebrew/opt/llvm/bin:$PATH" \
-  pnpm exec tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc
+pnpm --filter topos-desktop exec tauri build
 ```
 
-三条前置，**每一条的报错都不提示该怎么办**，所以写在这里：
-
-| 撞到的报错                                                | 真正缺的东西                                                                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `cc ... ring-…/curve25519.c` 编不过                       | MSVC 工具链。已由 `Cargo.toml` 里 updater 走 `native-tls` 绕开                             |
-| `NotAttempted("llvm-rc")`                                 | `llvm-rc`，在 homebrew 的 llvm 里（**不在缺省 PATH 上**）                                  |
-| `linker \`link.exe\` not found`，建议「装 Visual Studio」 | 在 macOS 上装不了。要走 `cargo-xwin`（`cargo install cargo-xwin`），它自带 MSVC 头文件与库 |
-
-**`cargo check` 会骗人**：它不链接，所以第三条要到真构建才现形。
-
-**验产物架构再发布**：主程序与捆绑的 Node sidecar 都该是 `PE32+ x86-64`
-（安装器本身是 NSIS 的 32 位壳，那是正常的）。有过一次「与 64 位版本 Windows 不兼容」
-的事故，出事点正是这两个给成了 arm64。
+明确指定 macOS arm64 目标时，环境变量和 Tauri 参数必须一致：
 
 ```sh
-file src-tauri/target/x86_64-pc-windows-msvc/release/topos-desktop.exe
-file src-tauri/binaries/topos-host-x86_64-pc-windows-msvc.exe
+TOPOS_TARGET_TRIPLE=aarch64-apple-darwin \
+  pnpm --filter topos-desktop exec tauri build --target aarch64-apple-darwin
 ```
 
-## 本机联调
+构建产物位于 `src-tauri/target/` 对应目标的 release/bundle 目录。改变架构时，还必须使用目标架构的 Node 与原生模块；只换 `--target` 不够。
 
-1. `pnpm --filter @topos/host exec topos-host --home <dir>`
-2. 在界面配模型档案
-3. 新建工作区 → 两会话并行一句 → 审批卡片出现在对应会话的转录里
+发行流水线见 [desktop-release.yml](../../.github/workflows/desktop-release.yml)，各目标采用原生 runner。Linux 使用系统 WebKitGTK，安装依赖以发行说明为准。签名、公证、更新器配置是独立的发行事项，构建成功不代表已经配置或发布。
+
+### 交叉编译与 Windows 免安装版
+
+本机交叉编译可用于自验，不代替原生目标上的发行验证。必须同时准备：
+
+- 目标平台与架构的 Node，通过 `TOPOS_NODE_BINARY` 显式指定；
+- 目标平台的原生模块，例如 Windows x64 的 koffi；
+- 目标 Rust 工具链与链接环境，例如 macOS 上的 cargo-xwin。
+
+示例中 `/路径/node.exe` 必须替换为已准备的 Windows x64 Node：
+
+```sh
+TOPOS_TARGET_TRIPLE=x86_64-pc-windows-msvc \
+TOPOS_NODE_BINARY=/路径/node.exe \
+  pnpm --filter topos-desktop exec tauri build \
+    --target x86_64-pc-windows-msvc --runner cargo-xwin
+```
+
+构建脚本会校验 Node 文件格式，不再静默把 Mach-O 装成 Windows 的 PE 文件；格式检查不能替代实际架构与启动验证。
+
+Windows x64 免安装版由专用入口生成；**以下命令仅在 Windows x64 原生环境执行**，不用于 macOS 交叉编译：
+
+```sh
+pnpm --filter topos-desktop package:portable
+```
+
+它是包含主程序、Node 与完整 sidecar 的 ZIP，不是单个 exe。缓存、工具链准备、输出位置与交叉编译步骤统一见 [桌面打包技能](../../.agents/skills/desktop-packaging/SKILL.md)，本 README 不维护第二份完整操作手册。
+
+## 验证
+
+```sh
+pnpm --filter topos-desktop typecheck
+pnpm --filter topos-desktop lint
+pnpm --filter topos-desktop test:coverage
+```
+
+`test` 与 `test:coverage` 都会先准备真实 bundle，然后执行 Vitest 与 Rust `cargo test`；仅跑 Vitest 不等于完成桌面验收。这会构建其他工作区包，不应与改动同一批源码的构建并行。
+
+发行还需核对实际产物：
+
+- 用 `file -b` 检查主程序、捆绑 Node、koffi `.node` 的平台和架构。
+- 使用发行树自己的 Node 和依赖启动，不依赖开发树 `NODE_PATH` 或源码别名。
+- 验证 sidecar 就绪、凭据引导与消费、正常停机，以及插件入口/提示词/UI 资源可加载。
+- 检查包内相对布局，记录当次体积；`sidecar.json` 的构建机 Node 版本不能证明目标 Node 版本。
+
+依赖闭包、真实加载与启动的回归见 [sidecar-bundle.test.ts](./test/sidecar-bundle.test.ts) 和 [sidecar-workspace-packages.test.ts](./test/sidecar-workspace-packages.test.ts)。测试通过与生成了可分发安装器是两件事。
+
+## 本机联调与现场导出
+
+```sh
+pnpm --filter topos-desktop dev
+```
+
+开发入口会准备 App 开发服务。需要单独排查宿主时，可使用隔离数据目录：
+
+```sh
+pnpm --filter @topos/host exec topos-host --home <隔离数据目录>
+```
+
+在界面配置模型后，验证工作区、并行会话与各会话内的审批归属。导出某次运行现场使用 `topos report <runId>`，参数是位置参数，不是 `--run`；详情见 [CLI README](../topos-cli/README.md)。

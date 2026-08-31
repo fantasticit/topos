@@ -7,7 +7,12 @@
  */
 import { PassThrough } from 'node:stream';
 
-import { CORE_ORDER_RANGE, SAFETY_SECTION_ORDER } from '@topos/core';
+import {
+  CORE_ORDER_RANGE,
+  SAFETY_SECTION_ORDER,
+  KERNEL_REGISTER_KEYS,
+  parseKernelPluginManifest,
+} from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -76,7 +81,33 @@ describe('确认卡片：只有机器事实，且一样都不许少', () => {
    * 这条数的是键的集合，因此加一档而忘了补标签当场红。
    */
   it('registers 的每一档都念给用户听：卡片上没有的东西，用户就没有批过', () => {
-    expect([...PLUGIN_TRUST_CARD_KEYS].sort()).toEqual(Object.keys(REQUEST.registers).sort());
+    expect(PLUGIN_TRUST_CARD_KEYS).toEqual([...KERNEL_REGISTER_KEYS]);
+  });
+
+  it('真实清单解析出的新增注册档全部出现在批准卡片中', () => {
+    const registers = {
+      ...Object.fromEntries(KERNEL_REGISTER_KEYS.map((key) => [key, [`probe_${key}`]])),
+      interceptors: [{ id: 'probe-hook', order: 120 }],
+      prompts: [{ id: 'acme_thing.guide', order: 58, when: 'plugin.acme_thing' }],
+      ui: ['ui/index.js'],
+    };
+    const manifest = parseKernelPluginManifest(
+      JSON.stringify({
+        name: REQUEST.id,
+        version: '1.0.0',
+        toposKernel: { entry: 'index.js', registers },
+      }),
+    );
+    const card = pluginTrustCard({ ...REQUEST, registers: manifest.registers });
+    for (const key of KERNEL_REGISTER_KEYS.filter(
+      (key) => !['interceptors', 'prompts', 'ui'].includes(key),
+    )) {
+      expect(card).toContain(`probe_${key}`);
+    }
+  });
+
+  it('旧请求缺省新增可选注册档时仍能显示卡片', () => {
+    expect(() => pluginTrustCard(REQUEST)).not.toThrow();
   });
 
   /**

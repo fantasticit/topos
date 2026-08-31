@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  initialState,
-  listedExperts,
-  listedSkills,
-  matchingSkills,
-  reduceApp,
-  type LaunchpadAsset,
-} from '@/app-state.js';
+import { initialState, reduceApp } from '@/app-state.js';
 import { userSkinOf } from '@/skin.js';
-
-const assets: readonly LaunchpadAsset[] = [
-  { kind: 'skill', id: 'alpha', workspaceId: 'w1', summary: 'slides' },
-  { kind: 'skill', id: 'beta', workspaceId: 'w2' },
-  { kind: 'expert', id: 'gamma', workspaceId: 'w1' },
-];
 
 describe('外观状态', () => {
   it('补丁只改给的字段，其余保持缺省', () => {
@@ -130,7 +117,7 @@ describe('外观状态', () => {
 
 describe('发送快捷键状态', () => {
   it('切换发送方式只更新快捷键设置', () => {
-    const current = { ...initialState(), route: 'library' as const };
+    const current = { ...initialState(), route: 'plugin:@topos/plugin-artifact:library' as const };
     const next = reduceApp(current, {
       type: 'composer-send-shortcut',
       shortcut: 'enter',
@@ -212,23 +199,6 @@ describe('发送快捷键状态', () => {
   });
 });
 
-describe('技能清单', () => {
-  it('列出全部技能，不按工作区裁，也不含专家', () => {
-    expect(listedSkills(assets).map((item) => item.id)).toEqual(['alpha', 'beta']);
-  });
-
-  it('列出全部专家，不含技能', () => {
-    expect(listedExperts(assets).map((item) => item.id)).toEqual(['gamma']);
-  });
-
-  it('按标识或摘要过滤', () => {
-    const skills = listedSkills(assets);
-    expect(matchingSkills(skills, 'BET').map((item) => item.id)).toEqual(['beta']);
-    expect(matchingSkills(skills, 'sli').map((item) => item.id)).toEqual(['alpha']);
-    expect(matchingSkills(skills, '').map((item) => item.id)).toEqual(['alpha', 'beta']);
-  });
-});
-
 describe('应答出队', () => {
   it('按 requestId 从当前会话出队，不碰另一会话', () => {
     const pendingA = { id: 'pa', request: { type: 'input' as const, prompt: '?' } };
@@ -271,11 +241,15 @@ describe('开场白落进输入框', () => {
    */
   it('回报空串时只清那一格，不碰用户此刻在看的那一屏', () => {
     const next = reduceApp(
-      { ...initialState(), route: 'library', pendingPrompt: '帮我画一个登录页' },
+      {
+        ...initialState(),
+        route: 'plugin:@topos/plugin-artifact:library',
+        pendingPrompt: '帮我画一个登录页',
+      },
       { type: 'compose-prompt', text: '' },
     );
 
     expect(next.pendingPrompt).toBe('');
-    expect(next.route).toBe('library');
+    expect(next.route).toBe('plugin:@topos/plugin-artifact:library');
   });
 });

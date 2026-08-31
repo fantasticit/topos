@@ -4,15 +4,14 @@ import { MentionText } from './MentionText.js';
 import type { MainRoute } from './nav.js';
 import { isTauriRuntime, resolveWindowChrome, type TauriGlobals } from './window-chrome.js';
 import styles from './app-workbar.module.css';
+import { pluginRouteTitle } from './ui-extensions.js';
 
 /** 工作栏只呈现对当前工作有用的上下文。 */
 const ROUTE_TITLES: Partial<Record<MainRoute, string>> = {
   launchpad: '新建任务',
   workspaces: '工作区',
-  library: '资料库',
   connectors: '插件',
   workflows: '工作流',
-  automation: '定时任务',
 };
 
 /**
@@ -25,7 +24,7 @@ export function AppWorkbar(props: {
   readonly threadId?: string;
   readonly threadTitle?: string;
 }) {
-  const title = ROUTE_TITLES[props.route];
+  const title = ROUTE_TITLES[props.route] ?? pluginRouteTitle(props.route);
   const hasRouteTitle = title !== undefined;
   const chrome = resolveWindowChrome({
     userAgent: window.navigator.userAgent,

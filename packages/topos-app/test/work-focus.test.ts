@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { TaskView } from '@topos/plugin-work/ui';
 import { applyFrame, emptyTranscript } from '@/transcript-model.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
@@ -41,8 +42,13 @@ describe('work.focus 投影', () => {
       kind: 'event',
       event: { type: 'work.focus', id: 't1' },
     } as ServerFrame);
-    expect(state.rows.filter((row) => row.kind === 'workflow')).toEqual([]);
-    expect(state.rows.find((row) => row.id === 'task-t1')?.focused).toBe(true);
+    expect(state.rows.filter((row) => row.extensionOwner === '@topos/plugin-workflow')).toEqual([]);
+    expect(
+      (
+        state.rows.find((row) => row.id === '@topos/plugin-work:task:t1')?.extensionData as
+          TaskView | undefined
+      )?.focused,
+    ).toBe(true);
   });
 
   it('焦点挪到另一项时只留后一个', () => {
@@ -63,9 +69,19 @@ describe('work.focus 投影', () => {
       kind: 'event',
       event: { type: 'work.focus', id: 't2' },
     } as ServerFrame);
-    expect(state.rows.filter((row) => row.kind === 'workflow')).toEqual([]);
-    expect(state.rows.find((row) => row.id === 'task-t1')?.focused).not.toBe(true);
-    expect(state.rows.find((row) => row.id === 'task-t2')?.focused).toBe(true);
+    expect(state.rows.filter((row) => row.extensionOwner === '@topos/plugin-workflow')).toEqual([]);
+    expect(
+      (
+        state.rows.find((row) => row.id === '@topos/plugin-work:task:t1')?.extensionData as
+          TaskView | undefined
+      )?.focused,
+    ).not.toBe(true);
+    expect(
+      (
+        state.rows.find((row) => row.id === '@topos/plugin-work:task:t2')?.extensionData as
+          TaskView | undefined
+      )?.focused,
+    ).toBe(true);
   });
 
   it('id 为空则清掉所有 task 焦点', () => {
@@ -78,7 +94,12 @@ describe('work.focus 投影', () => {
       kind: 'event',
       event: { type: 'work.focus', id: 't1' },
     } as ServerFrame);
-    expect(state.rows.find((row) => row.id === 'task-t1')?.focused).toBe(true);
+    expect(
+      (
+        state.rows.find((row) => row.id === '@topos/plugin-work:task:t1')?.extensionData as
+          TaskView | undefined
+      )?.focused,
+    ).toBe(true);
     state = applyFrame(state, {
       v: 1,
       runId: 'r',
@@ -87,8 +108,18 @@ describe('work.focus 投影', () => {
       kind: 'event',
       event: { type: 'work.focus' },
     } as ServerFrame);
-    expect(state.rows.filter((row) => row.kind === 'workflow')).toEqual([]);
-    expect(state.rows.find((row) => row.id === 'task-t1')?.focused).not.toBe(true);
-    expect(state.rows.find((row) => row.id === 'task-t2')?.focused).not.toBe(true);
+    expect(state.rows.filter((row) => row.extensionOwner === '@topos/plugin-workflow')).toEqual([]);
+    expect(
+      (
+        state.rows.find((row) => row.id === '@topos/plugin-work:task:t1')?.extensionData as
+          TaskView | undefined
+      )?.focused,
+    ).not.toBe(true);
+    expect(
+      (
+        state.rows.find((row) => row.id === '@topos/plugin-work:task:t2')?.extensionData as
+          TaskView | undefined
+      )?.focused,
+    ).not.toBe(true);
   });
 });

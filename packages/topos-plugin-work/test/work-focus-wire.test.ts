@@ -16,10 +16,12 @@
  *
  * 于是这条线的形状是：焦点只有一个来源，模型看到的与界面看到的是同一个。
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   beginRun,
+  activateKernelPluginDefinition,
+  createKernelPluginRegistry,
   createProcessContext,
   openSessionContext,
   openWorkspaceContext,
@@ -30,6 +32,7 @@ import { AGENT_PRE_STEP } from '@core/loop/events';
 import type { AgentEvent } from '@core/protocol/events';
 import {
   WORK_CONFIG_KEY,
+  WORK_BUILTIN_PLUGIN,
   type WorkApplyResult,
   type WorkItem,
   type WorkStatus,
@@ -39,8 +42,15 @@ import {
 import { dropHome, makeHome } from './support/composition';
 
 const homes: string[] = [];
+let plugins = createKernelPluginRegistry();
+
+beforeEach(async () => {
+  plugins = createKernelPluginRegistry();
+  await activateKernelPluginDefinition(plugins, WORK_BUILTIN_PLUGIN, { provenance: 'builtin' });
+});
 
 afterEach(async () => {
+  plugins.dispose();
   await Promise.all(homes.splice(0).map((home) => dropHome(home)));
 });
 

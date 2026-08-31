@@ -1,0 +1,64 @@
+{
+  "name": "@topos/builtin-plugins",
+  "version": "0.0.1",
+  "description": "Topos 随发行版提供的官方插件唯一聚合目录",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui.d.ts",
+      "import": "./dist/ui.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts --max-warnings=0",
+    "format": "prettier --write src test"
+  },
+  "dependencies": {
+    "@topos/plugin-genui": "workspace:*",
+    "@topos/core": "workspace:*",
+    "@topos/plugin-work": "workspace:*",
+    "@topos/plugin-app-theme": "workspace:*",
+    "@topos/plugin-artifact": "workspace:*",
+    "@topos/plugin-skill": "workspace:*",
+    "@topos/plugin-mcp": "workspace:*",
+    "@topos/plugin-memory": "workspace:*",
+    "@topos/plugin-automation": "workspace:*",
+    "@topos/plugin-context": "workspace:*",
+    "@topos/plugin-wiki": "workspace:*",
+    "@topos/plugin-image-understanding": "workspace:*",
+    "@topos/plugin-image-generation": "workspace:*",
+    "@topos/ui-extension": "workspace:*",
+    "@topos/plugin-workflow": "workspace:*",
+    "@topos/plugin-subagent": "workspace:*",
+    "@topos/plugin-team": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2"
+  }
+}

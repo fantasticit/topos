@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 import { doctorVerdict, sandboxBelowRequirement } from '@/facts.js';
 
-import { factsWith } from './fixtures/facts.js';
+import { factsWith } from '@/../test/fixtures/facts.js';
 
 describe('沙箱档位低于部署要求', () => {
   it('拿到 partial 而要求 full 时为真——这正是本包存在的首要理由', () => {
@@ -107,7 +107,9 @@ describe('整体结论：优先级按"改起来最要紧"排', () => {
   it('技能发现失败不改变整体结论', () => {
     expect(
       doctorVerdict(
-        factsWith({ skills: { discovered: false, names: [], detail: '工作区不存在' } }),
+        factsWith({
+          plugins: { fixture: { discovered: false, names: [], detail: '工作区不存在' } },
+        }),
       ),
     ).toBe('ok');
   });

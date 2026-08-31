@@ -23,7 +23,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { runCli } from '@/cli.js';
 import { EXIT_CODES } from '@/exit-codes.js';
-import { SKILL_NOT_WRITABLE_CODE } from '@/commands/skill.js';
+import { SKILL_NOT_WRITABLE_CODE } from '@topos/plugin-skill/cli';
 import { openProcess, openWorkspace } from '@/commands/runtime.js';
 // 三层叠加的那一份由插件给——core 的 `WorkspaceContext.skills` 随技能外置删掉了。
 import { workspaceSkillSource } from '@topos/plugin-skill';

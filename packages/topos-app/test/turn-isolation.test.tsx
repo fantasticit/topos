@@ -123,8 +123,8 @@ describe('上一轮的迟到帧', () => {
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
 
-    expect(turnAt(0)?.querySelector('[data-task="task-w2"]')).not.toBeNull();
-    expect(turnAt(1)?.querySelector('[data-task="task-w2"]')).toBeNull();
+    expect(turnAt(0)?.querySelector('[data-task="@topos/plugin-work:task:w2"]')).not.toBeNull();
+    expect(turnAt(1)?.querySelector('[data-task="@topos/plugin-work:task:w2"]')).toBeNull();
   });
 
   it('新一轮建的行照旧留在新一轮——归位不是"一律往回塞"', () => {
@@ -220,7 +220,7 @@ describe('工作项的基线帧', () => {
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
 
-    expect(document.querySelector('[data-task="task-w-old"]')).toBeNull();
+    expect(document.querySelector('[data-task="@topos/plugin-work:task:w-old"]')).toBeNull();
   });
 
   it('这一轮真的建出来的项照旧上屏——基线不建行不等于任务列表消失', () => {
@@ -234,6 +234,6 @@ describe('工作项的基线帧', () => {
 
     render(<TranscriptPane transcript={transcriptOf(live)} session={undefined} />);
 
-    expect(document.querySelector('[data-task="task-w-new"]')).not.toBeNull();
+    expect(document.querySelector('[data-task="@topos/plugin-work:task:w-new"]')).not.toBeNull();
   });
 });

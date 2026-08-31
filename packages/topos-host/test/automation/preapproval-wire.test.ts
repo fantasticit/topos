@@ -25,6 +25,7 @@
 import { realpathSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
+import path from 'node:path';
 
 import type {
   ConfinedArgv,
@@ -37,10 +38,11 @@ import type {
 import { parseUnattendedPreapproval } from '@topos/core';
 import { defaultWritableRootsFor } from '@topos/core/deploy';
 
-import { createAutomationDispatch } from '@/automation/dispatch.js';
+import { createAutomationDispatch } from '@topos/plugin-automation/node';
+import { createAgentHostAdapter } from '@/plugin-adapter.js';
 import { startScheduleLoop } from '@topos/plugin-automation/node';
 import type { AutomationTask } from '@topos/plugin-automation';
-import { automationStoreFor } from '@/automation/wiring.js';
+import { automationStoreFor } from '@topos/plugin-automation/node';
 import type { ToposHost } from '@/host.js';
 import { runtimeAccessOf } from '@/run-driver.js';
 
@@ -174,7 +176,7 @@ async function fireTask(host: ToposHost): Promise<string> {
      * 是个函数，正是用来挡赝品的。
      */
     lock: { ok: true, release: () => Promise.resolve() },
-    dispatch: createAutomationDispatch(host),
+    dispatch: createAutomationDispatch(createAgentHostAdapter(host) as never),
     tickIntervalMs: 30_000,
     // 不排任何东西：本文件靠 `tick()` 手动推一拍。
     schedule: () => () => undefined,
@@ -207,8 +209,12 @@ describe('无人值守的运行写不进主目录', () => {
 
         const policy = policyOfRun(sandbox.policies, sessionId);
         expect(policy.extraWritableRoots ?? []).not.toContain(host.process.homedir);
-        // 收窄之后**一个额外可写根都不剩**，只余工作区与临时区。
-        expect(policy.extraWritableRoots ?? []).toEqual([]);
+        // 插件可以声明工作区内落点，但不得绕过无人值守的主目录收窄。
+        expect(
+          (policy.extraWritableRoots ?? []).every((root) =>
+            root.startsWith(`${policy.workspaceRoot}${path.sep}`),
+          ),
+        ).toBe(true);
       },
       { sandbox: sandbox.seam, transport: bashCallingTransport() },
     );

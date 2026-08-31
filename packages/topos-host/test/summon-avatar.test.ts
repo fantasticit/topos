@@ -24,7 +24,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { dispatchControl } from '@/control.js';
 import type { ToposHost } from '@/host.js';
-import type { SummonListing } from '@/summon.js';
+import type { AssetListing as SummonListing } from '@topos/plugin-subagent/node';
+import { readAssetCatalog } from './asset-catalog-support.js';
 
 import { openWorkspace, withHost } from './support.js';
 
@@ -40,12 +41,7 @@ async function withCatalog(
   await withHost(
     async (host: ToposHost, home: string) => {
       await openWorkspace(host);
-      const reply = (await dispatchControl(host, {
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'summon.list',
-        params: { workspaceId: 'w1' },
-      })) as { result?: Catalog };
+      const reply = { result: await readAssetCatalog(host) };
       await run(host, reply.result ?? { experts: [], teams: [] }, home);
     },
     {
@@ -73,7 +69,7 @@ async function callAvatar(host: ToposHost, params: Record<string, unknown>): Pro
   return (await dispatchControl(host, {
     jsonrpc: '2.0',
     id: 2,
-    method: 'summon.avatar',
+    method: '@topos/plugin-subagent.avatar',
     params: { workspaceId: 'w1', ...params },
   })) as AvatarReply;
 }

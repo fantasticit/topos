@@ -6,12 +6,50 @@
  * 合成一条方法就得让客户端在同一张表里记住
  * 「这一半是白名单、那一半是黑名单」——本仓为「同一件事两份语义」吃过亏。
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { KernelPluginDefinition, KernelPluginRegistry, PluginCapability } from '@topos/core';
 
 import { dispatchControl } from '@/control.js';
 import { readDisabledCapabilities } from '@/capability-state.js';
 
 import { withHost } from './support.js';
+
+// 用非官方名称和不匹配能力 ID 的 owner 验真实 RPC，不将发行目录当宿主协议。
+vi.mock('@topos/builtin-plugins', () => {
+  const capabilities: readonly PluginCapability[] = [
+    { id: 'probe-child', requires: ['probe-base'] },
+    { id: 'probe-base', requires: [], envKey: 'PROBE_BASE' },
+    { id: 'probe-fixed', requires: [], pinned: '固定能力' },
+    {
+      id: 'probe-independent',
+      requires: [],
+      environment: [{ key: 'PROBE_NAME', description: '实例名称' }],
+    },
+  ];
+  const definition: KernelPluginDefinition<KernelPluginRegistry> = {
+    manifest: {
+      id: 'vendor:capabilities',
+      version: '1.0.0',
+      entry: 'index.mjs',
+      registers: {
+        tools: [],
+        events: [],
+        interceptors: [],
+        experts: [],
+        ui: [],
+        prompts: [],
+        commands: [],
+        capabilities: capabilities.map((one) => one.id),
+      },
+    },
+    activate(registry) {
+      for (const capability of capabilities) {
+        registry.addCapability(capability);
+      }
+    },
+  };
+  return { BUILTIN_PLUGIN_MODULES: [definition] };
+});
 
 interface CapabilityRowShape {
   readonly id: string;
@@ -39,26 +77,17 @@ function rowOf(rows: readonly CapabilityRowShape[], id: string): CapabilityRowSh
 }
 
 describe('capability.list / capability.set', () => {
-  it('十四块全列出来，缺省全开', async () => {
+  it('列出注入目录全部能力，缺省全开', async () => {
     await withHost(async (host) => {
       const rows = await list(host);
 
       expect(rows.map((one) => one.id).sort()).toEqual([
-        'app-theme',
-        'artifact',
-        'automation',
-        'context',
-        'image-generation',
-        'image-understanding',
-        'mcp',
-        'memory',
-        'skill',
-        'subagent',
-        'team',
-        'wiki',
-        'work',
-        'workflow',
+        'probe-base',
+        'probe-child',
+        'probe-fixed',
+        'probe-independent',
       ]);
+      expect(rows.every((one) => one.packageName === 'vendor:capabilities')).toBe(true);
       expect(rows.every((one) => one.enabled)).toBe(true);
     });
   });
@@ -69,35 +98,35 @@ describe('capability.list / capability.set', () => {
         jsonrpc: '2.0',
         id: 2,
         method: 'capability.set',
-        params: { id: 'subagent', enabled: false },
+        params: { id: 'probe-base', enabled: false },
       });
 
-      expect('result' in reply && (reply.result as CapabilityRowShape[]).length).toBe(14);
-      expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual(['subagent']);
-      expect(rowOf(await list(host), 'subagent').enabled).toBe(false);
+      expect('result' in reply && reply.result).toEqual(await list(host));
+      expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual(['probe-base']);
+      expect(rowOf(await list(host), 'probe-base').enabled).toBe(false);
     });
   });
 
   /**
    * **回执给的是整张表，不是被点的那一行。** 停用一块会带着别的块一起变
-   * （地基那条），只回一行的话界面上另外三块要等到下次刷新才跟上——而在那之前
+   * （地基那条），只回一行的话界面上其余能力要等到下次刷新才跟上——而在那之前
    * 用户看到的是一份自相矛盾的表。
    */
-  it('停用工作项时回执里依赖它的那三块当场变成关着，且说得出被谁带的', async () => {
+  it('停用基础能力时回执里依赖它的依赖能力当场变成关着，且说得出被谁带的', async () => {
     await withHost(async (host) => {
       const reply = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 3,
         method: 'capability.set',
-        params: { id: 'work', enabled: false },
+        params: { id: 'probe-base', enabled: false },
       });
       const rows = ('result' in reply ? reply.result : []) as CapabilityRowShape[];
 
-      for (const id of ['subagent', 'team', 'workflow']) {
+      for (const id of ['probe-child']) {
         expect(rowOf(rows, id).enabled).toBe(false);
-        expect(rowOf(rows, id).blockedBy).toBe('work');
+        expect(rowOf(rows, id).blockedBy).toBe('probe-base');
       }
-      expect(rowOf(rows, 'memory').enabled).toBe(true);
+      expect(rowOf(rows, 'probe-fixed').enabled).toBe(true);
     });
   });
 
@@ -107,7 +136,7 @@ describe('capability.list / capability.set', () => {
         jsonrpc: '2.0',
         id: 4,
         method: 'capability.set',
-        params: { id: 'memory', enabled: false },
+        params: { id: 'probe-fixed', enabled: false },
       });
 
       expect('error' in reply && reply.error.message.length > 0).toBe(true);
@@ -118,40 +147,42 @@ describe('capability.list / capability.set', () => {
   it('环境变量锁住的那一档拨不动——那是部署方的决定，界面改不了', async () => {
     await withHost(
       async (host) => {
-        expect(rowOf(await list(host), 'subagent').lockedBy).toBe('TOPOS_SUBAGENT');
+        expect(rowOf(await list(host), 'probe-base').lockedBy).toBe('PROBE_BASE');
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 5,
           method: 'capability.set',
-          params: { id: 'subagent', enabled: true },
+          params: { id: 'probe-base', enabled: true },
         });
 
         expect('error' in reply).toBe(true);
       },
-      { env: { TOPOS_SUBAGENT: '0' } },
+      { env: { PROBE_BASE: '0' } },
     );
   });
 
   /**
-   * **`TOPOS_TEAM` 是团队名，不是开关。** 一台点名带队的机器上，团队这一块照样
-   * 拨得动——把它当成一道环境锁的后果是：用户在界面上再也关不掉团队，
-   * 而界面给出的理由（"由环境变量 TOPOS_TEAM 决定"）是一句假话。
+   * **`PROBE_NAME` 是实例名，不是开关。** 一台点名带队的机器上，实例这一块照样
+   * 拨得动——把它当成一道环境锁的后果是：用户在界面上再也关不掉实例，
+   * 而界面给出的理由（"由环境变量 PROBE_NAME 决定"）是一句假话。
    */
-  it('点名了团队的机器上，团队这一块照样拨得动', async () => {
+  it('点名了实例的机器上，实例这一块照样拨得动', async () => {
     await withHost(
       async (host) => {
-        expect(rowOf(await list(host), 'team').lockedBy).toBeUndefined();
+        expect(rowOf(await list(host), 'probe-independent').lockedBy).toBeUndefined();
         const reply = await dispatchControl(host, {
           jsonrpc: '2.0',
           id: 7,
           method: 'capability.set',
-          params: { id: 'team', enabled: false },
+          params: { id: 'probe-independent', enabled: false },
         });
 
         expect('result' in reply).toBe(true);
-        expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual(['team']);
+        expect([...(await readDisabledCapabilities(host.process.docs))]).toEqual([
+          'probe-independent',
+        ]);
       },
-      { env: { TOPOS_TEAM: 'research-brief' } },
+      { env: { PROBE_NAME: 'research-brief' } },
     );
   });
 

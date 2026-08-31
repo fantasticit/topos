@@ -204,7 +204,7 @@ async function startServer(
           new Request(`http://${request.headers.host}${request.url ?? '/'}`, {
             method: request.method ?? 'POST',
             headers: headersOf(request.headers),
-            ...(body.byteLength === 0 ? {} : { body }),
+            ...(body.byteLength === 0 ? {} : { body: new Uint8Array(body) }),
           }),
         ));
       response.writeHead(webResponse.status, Object.fromEntries(webResponse.headers.entries()));

@@ -13,6 +13,7 @@
 import { TURN_NOTICE_CODES } from '../loop/types.js';
 import type { SessionEvent, ToolCallRecord } from '../session/types.js';
 
+import { foldPluginStatistics, mergePluginStatistics } from './plugin-statistics.js';
 import { dayKeyOf, longestStreakOf } from './calendar.js';
 import type {
   CountMap,
@@ -24,19 +25,6 @@ import type {
   SessionStats,
   TokenStats,
 } from './types.js';
-
-/**
- * 技能工具的名字。
- *
- * **这是一处刻意的重复**：常量住在 `src/tools/skill.ts` 的工具定义里且没有转出，
- * 而本模块不该为了读一个名字去依赖工具层的实现（那条依赖会把整个工具层拖进
- * `@topos/core/observability` 这个要求零运行时依赖的窄入口）。
- *
- * 改名那天这里会漏统计，不报错、不崩。守着这一条的是 `test/observability/stats.test.ts`
- * 的「技能表认的就是 `Skill` 工具自报的名字」——它从 `createSkillTool({...}).name` 取
- * 那个名字，两边一旦不同就红。**依赖只在用例里，不在实现里。**
- */
-const SKILL_TOOL_NAME = 'Skill';
 
 // ── 计数表的原语 ──────────────────────────────────────────────────────────
 
@@ -98,15 +86,12 @@ interface Accumulator {
   since: number | undefined;
   firstTurnAt: number | undefined;
   lastTurnAt: number | undefined;
-  reports: number;
   failedToolCalls: number;
   readonly models: Map<string, ModelStat>;
   readonly calendar: Map<DayKey, number>;
   /** 日键 → 那天烧掉多少 token。只由 `run.settled` 填，见 `SessionStats.tokenCalendar`。 */
   readonly tokenCalendar: Map<DayKey, number>;
   readonly tools: Map<string, number>;
-  readonly skills: Map<string, number>;
-  readonly experts: Map<string, number>;
   readonly runStatuses: Map<string, number>;
   readonly runErrorCodes: Map<string, number>;
   readonly toolErrorCodes: Map<string, number>;
@@ -125,14 +110,11 @@ function createAccumulator(): Accumulator {
     since: undefined,
     firstTurnAt: undefined,
     lastTurnAt: undefined,
-    reports: 0,
     failedToolCalls: 0,
     models: new Map(),
     calendar: new Map(),
     tokenCalendar: new Map(),
     tools: new Map(),
-    skills: new Map(),
-    experts: new Map(),
     runStatuses: new Map(),
     runErrorCodes: new Map(),
     toolErrorCodes: new Map(),
@@ -168,23 +150,10 @@ function modelSlot(acc: Accumulator, model: string): ModelStat {
   return created;
 }
 
-/** 技能名只从 `Skill` 调用的入参来。认不出的**不猜**——它仍是一次工具调用，仅此而已。 */
-function skillNameOf(call: ToolCallRecord): string | undefined {
-  if (call.name !== SKILL_TOOL_NAME || typeof call.input !== 'object' || call.input === null) {
-    return undefined;
-  }
-  const name = (call.input as Record<string, unknown>).name;
-  return typeof name === 'string' && name !== '' ? name : undefined;
-}
-
 function absorbAssistant(acc: Accumulator, calls: readonly ToolCallRecord[]): void {
   acc.assistant += 1;
   for (const call of calls) {
     bump(acc.tools, call.name);
-    const skill = skillNameOf(call);
-    if (skill !== undefined) {
-      bump(acc.skills, skill);
-    }
   }
 }
 
@@ -323,12 +292,6 @@ function absorb(acc: Accumulator, event: SessionEvent, ctx: FoldContext): void {
     case 'run.settled':
       absorbSettled(acc, event, ctx.modelByRun, ctx.offset);
       break;
-    case 'subagent.report':
-      acc.reports += 1;
-      if (event.expert !== undefined) {
-        bump(acc.experts, event.expert);
-      }
-      break;
     default:
       break;
   }
@@ -363,8 +326,8 @@ function finalize(acc: Accumulator, sessions: number): SessionStats {
     longestStreakDays: longestStreakOf(Object.keys(calendar)),
     longestSessionMs: span,
     tools: freeze(acc.tools),
-    skills: freeze(acc.skills),
-    subagents: { reports: acc.reports, experts: freeze(acc.experts) },
+    plugins: {},
+    pluginIssues: [],
     failures: {
       runStatuses: freeze(acc.runStatuses),
       runErrorCodes: freeze(acc.runErrorCodes),
@@ -398,7 +361,10 @@ export function foldStats(records: SessionRecords, options: FoldStatsOptions = {
   for (const { value } of records) {
     absorb(acc, value, ctx);
   }
-  return finalize(acc, records.length > 0 ? 1 : 0);
+  return {
+    ...finalize(acc, records.length > 0 ? 1 : 0),
+    ...foldPluginStatistics(records, options.plugins ?? []),
+  };
 }
 
 // ── 合并 ──────────────────────────────────────────────────────────────────
@@ -464,11 +430,8 @@ export function mergeStats(left: SessionStats, right: SessionStats): SessionStat
     longestStreakDays: longestStreakOf(Object.keys(calendar)),
     longestSessionMs: Math.max(left.longestSessionMs, right.longestSessionMs),
     tools: mergeCounts(left.tools, right.tools),
-    skills: mergeCounts(left.skills, right.skills),
-    subagents: {
-      reports: left.subagents.reports + right.subagents.reports,
-      experts: mergeCounts(left.subagents.experts, right.subagents.experts),
-    },
+    plugins: mergePluginStatistics(left.plugins, right.plugins),
+    pluginIssues: [...left.pluginIssues, ...right.pluginIssues],
     failures: {
       runStatuses: mergeCounts(left.failures.runStatuses, right.failures.runStatuses),
       runErrorCodes: mergeCounts(left.failures.runErrorCodes, right.failures.runErrorCodes),

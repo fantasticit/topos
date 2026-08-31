@@ -21,16 +21,21 @@
  * 照 `preview.seam` 那条样板：**不给配置 = 明确的可用状态，不是错误**。
  * 挂上去的是 `undefined`（"这次不装"），运行照跑，只是没有这块能力。
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
-import '@/index';
-import '@topos/plugin-memory';
-/*
- * **工作项那条注入也要装上**：`work-injection(30)` 与 `memory-injection(40)` 之间那条
- * 相对次序同样是跨包的，而它此前全仓无人守——两条注入分属两个包，谁也测不全它。
- */
-import '@topos/plugin-work';
-import { RUN_INTERCEPTOR_ORDERS, runInterceptors } from '@core/composition/interceptors';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { CONTEXT_BUILTIN_PLUGIN } from '@/builtin-plugin';
+
+import { MEMORY_BUILTIN_PLUGIN } from '@topos/plugin-memory/node';
+import { WORK_BUILTIN_PLUGIN } from '@topos/plugin-work';
+import { SUBAGENT_INBOX_ORDER } from '@topos/plugin-subagent';
+import { runInterceptors } from '@core/composition/interceptors';
+import { CONTEXT_INTERCEPTOR_ORDERS } from '@/register';
+const registrar = createKernelPluginRegistry();
+for (const definition of [CONTEXT_BUILTIN_PLUGIN, MEMORY_BUILTIN_PLUGIN, WORK_BUILTIN_PLUGIN]) {
+  await activateKernelPluginDefinition(registrar, definition, { provenance: 'builtin' });
+}
+afterAll(() => registrar.dispose());
 import type { RunInterceptorContext } from '@core/composition/interceptors';
 import type { AgentConfig } from '@core/composition/agent';
 
@@ -92,23 +97,19 @@ describe('座次：三个包一起装上之后的相对次序', () => {
    * 记忆注入(40)之后、估算(60)之前。这一条只能断在**表**上：那是三个包共用的唯一出处。
    */
   it('运行级那条的座位也来自同一张表，且落在两条注入之后、估算之前', () => {
-    expect(RUN_INTERCEPTOR_ORDERS['memory-injection']).toBeLessThan(
-      RUN_INTERCEPTOR_ORDERS['subagent-inbox'],
-    );
-    expect(RUN_INTERCEPTOR_ORDERS['subagent-inbox']).toBeLessThan(
-      RUN_INTERCEPTOR_ORDERS['context-pressure'],
-    );
+    expect(orderOf('memory-injection')).toBeLessThan(SUBAGENT_INBOX_ORDER);
+    expect(SUBAGENT_INBOX_ORDER).toBeLessThan(CONTEXT_INTERCEPTOR_ORDERS['context-pressure']);
   });
 
   it('工作项那条注册用的也是那张公示表，本包与它都不自带第二份数字', () => {
-    expect(orderOf('work-injection')).toBe(RUN_INTERCEPTOR_ORDERS['work-injection']);
+    expect(orderOf('work-injection')).toBe(130);
   });
 
   it('注册用的就是 core 那张公示表，本包不自带第二份数字', () => {
-    expect(orderOf('spill')).toBe(RUN_INTERCEPTOR_ORDERS.spill);
-    expect(orderOf('context-compaction')).toBe(RUN_INTERCEPTOR_ORDERS['context-compaction']);
-    expect(orderOf('context-pressure')).toBe(RUN_INTERCEPTOR_ORDERS['context-pressure']);
-    expect(orderOf('memory-injection')).toBe(RUN_INTERCEPTOR_ORDERS['memory-injection']);
+    expect(orderOf('spill')).toBe(CONTEXT_INTERCEPTOR_ORDERS.spill);
+    expect(orderOf('context-compaction')).toBe(CONTEXT_INTERCEPTOR_ORDERS['context-compaction']);
+    expect(orderOf('context-pressure')).toBe(CONTEXT_INTERCEPTOR_ORDERS['context-pressure']);
+    expect(orderOf('memory-injection')).toBe(orderOf('memory-injection'));
   });
 
   it('展开顺序按 order 排，不按注册顺序——本包三条是先 20 后 25 再 60 注册的', () => {

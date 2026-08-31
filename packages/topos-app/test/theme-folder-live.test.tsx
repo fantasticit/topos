@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { initialState, reduceApp } from '@/app-state.js';
 import type { HostBridge } from '@/host-bridge.js';
-import { useAppearanceSync } from '@/use-appearance-sync.js';
+import { useThemeConnection as useAppearanceSync } from '@/../test/fixtures/theme-connection.js';
 
 import { createFakeHost } from './fake-host.js';
 
@@ -40,13 +40,16 @@ function shelvedHost(shelf: { skins: unknown[] }): ReturnType<typeof createFakeH
   const original = host.call.bind(host);
   host.call = async (method, params) => {
     host.calls.push(params === undefined ? { method } : { method, params });
-    if (method === 'desktop.settings') {
-      return { appearance: { skinId: OCEAN.id, scheme: 'dark' } };
+    if (method === '@topos/plugin-app-theme.appearance-read') {
+      return { skinId: OCEAN.id, scheme: 'dark' };
     }
-    if (method === 'desktop.skin.list') {
+    if (method === '@topos/plugin-app-theme.skin-list') {
       return shelf.skins;
     }
-    if (method === 'desktop.remember-appearance' || method === 'desktop.skin.save') {
+    if (
+      method === '@topos/plugin-app-theme.appearance-write' ||
+      method === '@topos/plugin-app-theme.skin-save'
+    ) {
       return {};
     }
     return original(method, params);
@@ -57,11 +60,7 @@ function shelvedHost(shelf: { skins: unknown[] }): ReturnType<typeof createFakeH
 function Harness({ host }: { host: HostBridge }) {
   const [bridge, setBridge] = useState<HostBridge | undefined>();
   const [state, dispatch] = useReducer(reduceApp, initialState());
-  useAppearanceSync(
-    bridge,
-    { scheme: state.scheme, font: state.font, typeSize: state.typeSize, skin: state.skin },
-    dispatch,
-  );
+  useAppearanceSync(bridge, state, dispatch);
   useEffect(() => {
     setBridge(host);
   }, [host]);
@@ -84,7 +83,7 @@ describe('主题目录里多了一份', () => {
 
     // 用户在文件管理器里拷了一个主题目录进去，宿主看见了。
     shelf.skins = [OCEAN, DROPPED_IN];
-    host.emit({ type: 'desktop', change: 'appearance' });
+    host.emit({ type: 'configuration', namespace: 'desktop' });
 
     await waitFor(() => {
       expect(listed()).toBe(`${OCEAN.id},${DROPPED_IN.id}`);
@@ -101,7 +100,7 @@ describe('主题目录里多了一份', () => {
     });
 
     shelf.skins = [OCEAN, DROPPED_IN, { ...DROPPED_IN, name: '重号的那张' }];
-    host.emit({ type: 'desktop', change: 'appearance' });
+    host.emit({ type: 'configuration', namespace: 'desktop' });
 
     await waitFor(() => {
       expect(listed()).toBe(`${OCEAN.id},${DROPPED_IN.id}`);

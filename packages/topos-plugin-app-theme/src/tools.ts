@@ -214,7 +214,7 @@ async function applyTheme(
    * **只带这次要改的两项**，用户调过的字号与字体原样留着（端口的 `write` 是合并的）。
    * 整份覆盖的话，一次换肤会把它们悄悄抹回缺省——那正是这两件工具分开的理由。
    */
-  config.appearance.write({
+  await config.appearance.write({
     ...(id === undefined ? {} : { skinId: id }),
     ...(scheme === undefined ? {} : { scheme: scheme as 'light' | 'dark' }),
   });

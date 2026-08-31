@@ -1,83 +1,9 @@
-export const THEME_ROLES = [
-  'background',
-  'foreground',
-  'muted',
-  'accent',
-  'card',
-  'border',
-  'brand',
-] as const;
-export type ThemeRole = (typeof THEME_ROLES)[number];
-export type ColorScheme = 'light' | 'dark';
-export type Surface = Record<ThemeRole, string> & {
-  readonly subtle: string;
-  /**
-   * **弱底**：选中项、被激活的那一格。
-   *
-   * 单开一档而不是让组件库从主色派生：主色接的是品牌色（灰阶），而 antd 按主色算出
-   * 的"浅色调"从近黑派生出来仍是深灰——实测 `controlItemBgActive` 是 `#5e5e5e`，
-   * 于是下拉里选中的那一项成了深灰底配黑字，对比度 2.5。
-   */
-  readonly fill: string;
-  /** 弱底再深一档：hover 在选中项之上。 */
-  readonly fillHover: string;
-};
-
-/** 弱底两档。与 `tokens.css` 的 `--hover-bg` / `--active-bg` 同一意图，只是这里要不透明色值。 */
-const FILL: Record<ColorScheme, { fill: string; fillHover: string }> = {
-  light: { fill: '0 0% 92%', fillHover: '0 0% 87%' },
-  dark: { fill: '0 0% 17%', fillHover: '0 0% 22%' },
-};
-
-/** 与 `tokens.css` 同一套 HSL 通道；antd 需要可解析色，不能写 `var(--*)`。 */
-const CHANNEL: Record<ColorScheme, Record<ThemeRole, string>> = {
-  light: {
-    background: '0 0% 95%',
-    foreground: '0 0% 12%',
-    muted: '0 0% 90%',
-    accent: '0 0% 12%',
-    card: '0 0% 100%',
-    border: '0 0% 92%',
-    brand: '0 0% 12%',
-  },
-  dark: {
-    background: '0 0% 8%',
-    foreground: '0 0% 96%',
-    muted: '0 0% 14%',
-    accent: '0 0% 96%',
-    card: '0 0% 11%',
-    border: '0 0% 18%',
-    brand: '0 0% 96%',
-  },
-};
-
-export function nextScheme(current: ColorScheme): ColorScheme {
-  return current === 'light' ? 'dark' : 'light';
-}
-
-export function contrastPair(_scheme: ColorScheme): {
-  foreground: ThemeRole;
-  background: ThemeRole;
-} {
-  return { foreground: 'foreground', background: 'background' };
-}
-
-export function surfaceOf(scheme: ColorScheme): Surface {
-  const channel = CHANNEL[scheme];
-  return {
-    background: cssHsl(channel.background),
-    foreground: cssHsl(channel.foreground),
-    muted: cssHsl(channel.muted),
-    accent: cssHsl(channel.accent),
-    card: cssHsl(channel.card),
-    border: cssHsl(channel.border),
-    brand: cssHsl(channel.brand),
-    subtle: cssHsl('0 0% 54%'),
-    fill: cssHsl(FILL[scheme].fill),
-    fillHover: cssHsl(FILL[scheme].fillHover),
-  };
-}
-
-function cssHsl(channel: string): string {
-  return `hsl(${channel})`;
-}
+export {
+  THEME_ROLES,
+  nextScheme,
+  contrastPair,
+  surfaceOf,
+  type ThemeRole,
+  type ColorScheme,
+  type Surface,
+} from '@topos/ui-extension';

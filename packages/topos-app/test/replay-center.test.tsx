@@ -55,7 +55,7 @@ const FACTS = {
     required: 'partial',
     detail: '沙箱可用',
   },
-  skills: { discovered: true, names: ['a'], detail: '列到 1 个' },
+  plugins: { fixture: { discovered: true, names: ['a'], detail: '列到 1 个' } },
   sandboxRemedy: '（这台机器上该装什么，由宿主按平台说了算）',
 };
 

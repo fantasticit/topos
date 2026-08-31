@@ -9,97 +9,14 @@
  * 内置技能 = 在当前工作区里建一份同名的覆盖它。不说清的话，用户以为自己改的是
  * 全局那份，换个工作区回头发现改动"没了"。
  */
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ConnectorsPane } from '@/AppPanes.js';
-import { readAsset, writeAsset } from '@/asset-commands.js';
-import type { HostBridge } from '@/host-bridge.js';
+import { SkillUi as ConnectorsPane } from '@/../test/fixtures/skill-ui.js';
 
 afterEach(() => {
   cleanup();
-});
-
-function fakeBridge(rows: Readonly<Record<string, unknown>>): HostBridge & {
-  readonly calls: Array<{ method: string; params?: Record<string, unknown> }>;
-} {
-  const calls: Array<{ method: string; params?: Record<string, unknown> }> = [];
-  return {
-    calls,
-    call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
-      calls.push(params === undefined ? { method } : { method, params });
-      const reply = rows[method];
-      if (reply instanceof Error) {
-        throw reply;
-      }
-      return reply ?? {};
-    }),
-    attach: vi.fn(),
-    detach: vi.fn(),
-  } as never;
-}
-
-describe('资产正文的读写（取数一侧）', () => {
-  it('读技能走 skill.read，读专家走 expert.read', async () => {
-    const bridge = fakeBridge({
-      'skill.read': { name: 'research', body: '# 技能' },
-      'expert.read': { name: 'researcher', body: '# 专家' },
-    });
-
-    await readAsset(bridge, 'skill', 'research', 'w1');
-    await readAsset(bridge, 'expert', 'researcher', 'w1');
-
-    expect(bridge.calls).toEqual([
-      { method: 'skill.read', params: { name: 'research', workspaceId: 'w1' } },
-      { method: 'expert.read', params: { name: 'researcher', workspaceId: 'w1' } },
-    ]);
-  });
-
-  it('读回来的是正文本身', async () => {
-    const bridge = fakeBridge({ 'skill.read': { name: 'research', body: '# 技能' } });
-
-    const body = await readAsset(bridge, 'skill', 'research', 'w1');
-
-    expect(body).toBe('# 技能');
-  });
-
-  it('读不到时给不出正文，而不是一个空串', async () => {
-    const bridge = fakeBridge({ 'skill.read': new Error('资产不存在') });
-
-    const body = await readAsset(bridge, 'skill', '没有的', 'w1');
-
-    expect(body).toBeUndefined();
-  });
-
-  it('写入带上工作区标识——它只落在工作区那一层', async () => {
-    const bridge = fakeBridge({ 'skill.write': { name: 'research' } });
-
-    await writeAsset(bridge, 'skill', 'research', '# 新正文', 'w1');
-
-    expect(bridge.calls).toEqual([
-      {
-        method: 'skill.write',
-        params: { name: 'research', body: '# 新正文', workspaceId: 'w1' },
-      },
-    ]);
-  });
-
-  it('没有工作区标识时不带这个字段——由宿主用它选中的那个', async () => {
-    const bridge = fakeBridge({ 'expert.write': { name: 'researcher' } });
-
-    await writeAsset(bridge, 'expert', 'researcher', '# 新正文', '');
-
-    expect(bridge.calls[0]?.params).toEqual({ name: 'researcher', body: '# 新正文' });
-  });
-
-  it('写失败时如实说没写成', async () => {
-    const bridge = fakeBridge({ 'skill.write': new Error('写不进去') });
-
-    const ok = await writeAsset(bridge, 'skill', 'research', '# 新正文', 'w1');
-
-    expect(ok).toBe(false);
-  });
 });
 
 describe('连接器页上的资产编辑', () => {
@@ -110,7 +27,9 @@ describe('连接器页上的资产编辑', () => {
       <ConnectorsPane skills={[{ name: 'research' }]} onReadAsset={read} onWriteAsset={vi.fn()} />,
     );
 
-    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-connector-kind="skill"]')).not.toBeNull(),
+    );
     await user.click(
       document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
     );
@@ -125,6 +44,9 @@ describe('连接器页上的资产编辑', () => {
       <ConnectorsPane skills={[{ name: 'research' }]} onReadAsset={read} onWriteAsset={vi.fn()} />,
     );
 
+    await waitFor(() =>
+      expect(document.querySelector('[data-connector-kind="skill"]')).not.toBeNull(),
+    );
     const card = document.querySelector(
       '[data-connector-kind="skill"][data-asset-id="research"]',
     ) as HTMLElement;
@@ -145,13 +67,19 @@ describe('连接器页上的资产编辑', () => {
       />,
     );
 
-    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-connector-kind="skill"]')).not.toBeNull(),
+    );
     await user.click(
       document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
     );
 
-    expect(document.querySelector('[data-asset-preview="markdown"]')).not.toBeNull();
-    expect(document.querySelector('[data-asset-preview="markdown"] [data-md]')).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('[data-skill-editor-mode="preview"]')).not.toBeNull(),
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-skill-editor-mode="preview"] h3')).not.toBeNull(),
+    );
     expect(document.querySelector('[data-asset-body]')).toBeNull();
 
     await user.click(document.querySelector('[data-asset-mode="source"]')!);
@@ -179,7 +107,9 @@ describe('连接器页上的资产编辑', () => {
       />,
     );
 
-    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-connector-kind="skill"]')).not.toBeNull(),
+    );
     await user.click(
       document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
     );
@@ -202,7 +132,9 @@ describe('连接器页上的资产编辑', () => {
       />,
     );
 
-    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-connector-kind="skill"]')).not.toBeNull(),
+    );
     await user.click(
       document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
     );
@@ -233,7 +165,9 @@ describe('连接器页上的资产编辑', () => {
       />,
     );
 
-    await user.click(screen.getByRole('tab', { name: '技能' }));
+    await waitFor(() =>
+      expect(document.querySelector('[data-connector-kind="skill"]')).not.toBeNull(),
+    );
     await user.click(
       document.querySelector('[data-connector-kind="skill"][data-asset-id="research"]')!,
     );

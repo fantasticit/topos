@@ -29,7 +29,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
-import { workTitleOf } from '@/transcript-work.js';
+import { referenceLookups } from '@/ui-reference.js';
 import type { ServerFrame } from '@topos/core/protocol';
 
 function event(seq: number, body: Record<string, unknown>): ServerFrame {
@@ -38,6 +38,9 @@ function event(seq: number, body: Record<string, unknown>): ServerFrame {
 
 function feed(frames: readonly ServerFrame[]): readonly GuiRow[] {
   return frames.reduce(applyFrame, emptyTranscript()).rows;
+}
+function workTitleOf(rows: readonly GuiRow[], id: string): string | undefined {
+  return referenceLookups(rows).workTitle?.(id);
 }
 
 const TITLE = '把协议闸门核一遍';
@@ -82,7 +85,7 @@ describe('工作项标题回查', () => {
   it('结论仍然照旧显示在那张卡上', () => {
     const rows = feed([MEMBER_STARTED, MEMBER_REPORT]);
 
-    expect(rows.find((row) => row.kind === 'member')?.preview).toBe(CONCLUSION);
+    expect(rows.find((row) => row.extensionOwner === '@topos/plugin-team')?.text).toBe(CONCLUSION);
   });
 
   /**
@@ -113,7 +116,7 @@ describe('工作项标题回查', () => {
   it('迟到的起手帧不会把已经到手的结论顶掉', () => {
     const rows = feed([MEMBER_REPORT, MEMBER_STARTED]);
 
-    expect(rows.find((row) => row.kind === 'member')?.preview).toBe(CONCLUSION);
+    expect(rows.find((row) => row.extensionOwner === '@topos/plugin-team')?.text).toBe(CONCLUSION);
   });
 
   it('子代理报告之后同样给标题', () => {

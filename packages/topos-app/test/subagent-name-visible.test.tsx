@@ -21,14 +21,9 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { TranscriptPane } from '@/AppTranscript.js';
-import { expertIdentityOf } from '@/agent-identity.js';
+import { expertIdentityOf } from '@topos/plugin-subagent/ui';
 import { toolSummaryOf } from '@/tool-input.js';
-import {
-  applyFrame,
-  emptyTranscript,
-  type GuiRow,
-  type TranscriptState,
-} from '@/transcript-model.js';
+import { applyFrame, emptyTranscript, type TranscriptState } from '@/transcript-model.js';
 
 afterEach(() => {
   cleanup();
@@ -143,20 +138,19 @@ describe('续传：没见过开始帧，那一行仍然在屏幕上', () => {
 });
 
 describe('名字空掉时那张卡不是空的', () => {
-  const NAMELESS: readonly GuiRow[] = [
-    { id: `subagent-${SUBAGENT_ID}`, kind: 'subagent', seq: 1, frozen: false, status: 'running' },
-    {
-      id: 'member::::wi-77ab04',
-      kind: 'member',
-      seq: 2,
-      frozen: false,
-      expert: 'researcher',
-      status: 'running',
-    },
-  ];
-
   it('子代理那张卡与黑板名册都说得出一个可读的称呼，且不摆不透明标识', () => {
-    paint({ ...emptyTranscript(), rows: [...NAMELESS], lastSeq: 2 });
+    paint(
+      feed(
+        { type: 'subagent.status', id: SUBAGENT_ID, status: 'running' },
+        {
+          type: 'member.status',
+          member: '',
+          workItemId: 'wi-77ab04',
+          expert: 'researcher',
+          status: 'running',
+        },
+      ),
+    );
     // 名字那一格单独取：整张卡的 textContent 还带着「运行中」，空名字也照样非空。
     const expert = document.querySelector('[data-row="subagent"] [data-process-title]');
     const member = document.querySelector('[data-member-roster] [data-roster-name]');

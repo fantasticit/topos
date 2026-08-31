@@ -13,3 +13,4 @@ export {
 } from './source.js';
 
 export { WORKFLOW_PROMPTS_DIR, workflowPromptDir } from './prompts.js';
+export { WORKFLOW_BUILTIN_PLUGIN } from './builtin-plugin.js';

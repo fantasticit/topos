@@ -40,9 +40,24 @@ import {
   DESKTOP_CONFIG_DIRNAME,
   DESKTOP_CONFIG_FILENAME,
   writeDesktopConfig,
+  readDesktopConfig,
 } from '@/desktop-config.js';
 import { ToposHost } from '@/host.js';
-import { ASSUMED_CONTEXT_WINDOW, contextConfigOf } from '@/run-wiring.js';
+import { ASSUMED_CONTEXT_WINDOW, contextPolicyOf } from '@topos/plugin-context';
+
+function contextConfigOf(
+  host: ToposHost,
+  profile: { readonly id: string; readonly contextWindow?: number },
+) {
+  return {
+    [CONTEXT_CONFIG_KEY]: contextPolicyOf({
+      hostKind: 'desktop',
+      lifecycleId: host.lifecycleId,
+      contextWindow: profile.contextWindow,
+      autoCompact: readDesktopConfig(host.process.home).autoCompact,
+    }),
+  };
+}
 
 import { openWorkspace, withHost } from './support.js';
 

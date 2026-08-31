@@ -9,7 +9,7 @@ import type { DoctorFacts } from '@/facts.js';
 export function factsWith(overrides: {
   endpoint?: Partial<DoctorFacts['endpoint']>;
   sandbox?: Partial<DoctorFacts['sandbox']>;
-  skills?: Partial<DoctorFacts['skills']>;
+  plugins?: DoctorFacts['plugins'];
 }): DoctorFacts {
   return {
     endpoint: {
@@ -34,6 +34,8 @@ export function factsWith(overrides: {
       detail: '所承诺的文件效果均由内核强制',
       ...overrides.sandbox,
     },
-    skills: { discovered: true, names: [], detail: '工作区里没有技能目录', ...overrides.skills },
+    plugins: overrides.plugins ?? {
+      'fixture:catalog': { presentation: { label: '目录', summary: '目录为空' } },
+    },
   };
 }

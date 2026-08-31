@@ -7,9 +7,9 @@
  * 没有任何一处报错——正是本仓栽过八次的那个形态（`orphanJobsOf` 是第一次）。
  *
  * 因此这里断的不是"组件收到 props 会怎样"（那几层已经断过了），而是**最后一段线**：
- *  1. 起手就问了 `summon.list`——没有这一问，屏幕上永远是空目录；
+ *  1. 起手就问了 `@topos/plugin-subagent.list`——没有这一问，屏幕上永远是空目录；
  *  2. 卡片真出现在插件页里——证明那份回答被摆上去了，不只是取回来；
- *  3. 点「召唤」真发 `summon.select`，且带对了 kind 与 id——证明它是一次状态变更，
+ *  3. 点「召唤」真发 `@topos/plugin-subagent.select`，且带对了 kind 与 id——证明它是一次状态变更，
  *     而不是"界面上有个漂亮的芯片，而运行时一切照旧"（`AppComposer.tsx` 的原话）。
  */
 import { cleanup, render } from '@testing-library/react';
@@ -72,26 +72,30 @@ function stub(host: FakeHost, rows: Readonly<Record<string, unknown>>): FakeHost
  * 就该由文案自己的用例去管，不该让接线用例跟着红。
  */
 async function openExpertsTab(user: ReturnType<typeof userEvent.setup>): Promise<void> {
-  await waitUntil(() => document.querySelector('[data-node-key="summon-experts"]') !== null);
-  await user.click(document.querySelector('[data-node-key="summon-experts"]')!);
+  await waitUntil(
+    () => document.querySelector('[data-node-key="@topos/plugin-subagent:catalog"]') !== null,
+  );
+  await user.click(document.querySelector('[data-node-key="@topos/plugin-subagent:catalog"]')!);
 }
 
 function hostWithDesigner(): FakeHost {
   return stub(createFakeHost(), {
-    'summon.list': { experts: [DESIGNER], teams: [] },
-    'summon.current': { summoned: null },
-    'summon.select': { summoned: { kind: 'expert', id: 'ui-designer' } },
+    '@topos/plugin-subagent.list': { experts: [DESIGNER], teams: [] },
+    '@topos/plugin-subagent.current': { summoned: null },
+    '@topos/plugin-subagent.select': { summoned: { kind: 'expert', id: 'ui-designer' } },
   });
 }
 
 describe('专家与专家团接到了宿主上', () => {
-  it('起手就问 summon.list——不问的话目录页永远是空的', async () => {
+  it('打开目录即读取所属插件，不依赖宿主预取领域列表', async () => {
     const host = hostWithDesigner();
     render(<App bridge={host} initial={{ ...initialState(), route: 'connectors' }} />);
+    await openExpertsTab(userEvent.setup());
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-subagent.list'));
 
-    await waitUntil(() => host.calls.some((one) => one.method === 'summon.list'));
-
-    expect(host.calls.filter((one) => one.method === 'summon.list').length).toBeGreaterThan(0);
+    expect(
+      host.calls.filter((one) => one.method === '@topos/plugin-subagent.list').length,
+    ).toBeGreaterThan(0);
   });
 
   it('宿主报上来的那位真出现在插件页里——取回来了不等于摆上去了', async () => {
@@ -110,7 +114,7 @@ describe('专家与专家团接到了宿主上', () => {
    * 没有会话时 `use-summon` 会把选择挂起、等会话建起来再落——那是刻意的，
    * 但这条用例要验的是"点下去真发出去"，所以这里先给它一个会话。
    */
-  it('点召唤真发 summon.select，且带对了 kind 与 id', async () => {
+  it('点召唤真发 @topos/plugin-subagent.select，且带对了 kind 与 id', async () => {
     const user = userEvent.setup();
     const host = stub(hostWithDesigner(), {
       'session.list': [{ sessionId: 's1', workspaceId: 'main', phase: 'idle' }],
@@ -127,9 +131,9 @@ describe('专家与专家团接到了宿主上', () => {
     await user.click(document.querySelector('[data-summon-card="ui-designer"]')!);
     await waitUntil(() => document.querySelector('[data-summon-do="ui-designer"]') !== null);
     await user.click(document.querySelector('[data-summon-do="ui-designer"]')!);
-    await waitUntil(() => host.calls.some((one) => one.method === 'summon.select'));
+    await waitUntil(() => host.calls.some((one) => one.method === '@topos/plugin-subagent.select'));
 
-    const call = host.calls.find((one) => one.method === 'summon.select');
+    const call = host.calls.find((one) => one.method === '@topos/plugin-subagent.select');
     expect(call?.params?.kind).toBe('expert');
     expect(call?.params?.id).toBe('ui-designer');
   });

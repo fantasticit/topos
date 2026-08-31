@@ -4,8 +4,13 @@
 
 它**领域无关**：不含、也不得含任何宿主业务的概念。
 
-**这条承诺守在哪、不守在哪，说清楚**——跳闸用例扫的是**运行时那一半**，共**五个面、
-六份用例**（内置提示词节那一面被两份用例各扫一遍）：
+运行时能力以插件提供：一个插件包拥有自己的实现、配置、控制接口、生命周期、命令与界面。
+App 通过公开插槽承载插件界面；增加已有协议能表达的能力，不需要在 core、host、App、CLI 各改一份业务代码。
+
+文档入口：[快速开始](#快速开始) · [架构](#架构) · [写一个插件](#写一个插件) · [开发与验证](#开发)
+
+**这条承诺守在哪、不守在哪，说清楚**——下表跳闸用例扫的是**运行时那一半**，共**六个面、
+七份用例**（内置提示词节那一面被两份用例各扫一遍）：
 
 | 扫什么                                        | 用例                                                                             |
 | --------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -13,6 +18,7 @@
 | `@topos/core` 内置专家                        | `test/composition/builtin-assets.test.ts`                                        |
 | `@topos/plugin-skill` 内置技能                | `test/builtin-skills.test.ts`                                                    |
 | `@topos/plugin-wiki` 提示词节与缺省 SCHEMA.md | `test/domain-neutral.test.ts`                                                    |
+| `@topos/plugin-genui` 内置提示词节            | `test/domain-neutral.test.ts`                                                    |
 | `@topos/cli` 整棵源码树                       | `test/package/layer-boundaries.test.ts` 的「领域无关」一节                       |
 
 命中禁词表即红。**`@topos/host` 不在这张表上**——那是今天的实情，不是设计。
@@ -89,73 +95,73 @@ topos artifact list|show|get
 
 ## 架构
 
-### 十八个包，**两个组合根**
+### 多个包，两个组合根
 
-包的数量不重要，**组合根只有两个**这件事很重要——那是唯一允许把接缝变成具体实现的地方。
+`@topos/core` 定义协议与基础接缝，自己不具体化这些实现。CLI 与桌面 host 是两个组合根，
+负责提供存储、执行器、模型传输、配置和生命周期等 Adapter；插件拥有具体能力的策略与实现。
+
+仓库 `packages/` 下有 24 个包：十五个插件，加九个运行时、宿主、共享库或资产包。
+
+| 包                                                          | 职责与阅读入口                                     |
+| ----------------------------------------------------------- | -------------------------------------------------- |
+| [core](packages/topos-core/README.md)                       | 协议、存储、作用域、执行循环、插件注册与基础接缝   |
+| [cli](packages/topos-cli/README.md)                         | 命令行组合根；提供 IO 和运行 Adapter，消费插件命令 |
+| [host](packages/topos-host)                                 | 桌面组合根；提供进程、控制与运行 Adapter           |
+| [app](packages/topos-app/README.md)                         | 通用界面宿主；固定恢复入口和插件插槽               |
+| [desktop](packages/topos-desktop/README.md)                 | Tauri 薄壳与 sidecar 发行装配                      |
+| [builtin-plugins](packages/topos-builtin-plugins/README.md) | 官方 Node/UI 聚合目录；不拥有业务实现              |
+| [ui-extension](packages/topos-ui-extension/README.md)       | 浏览器安全的注册、挂载、服务与呈现协议             |
+| [doctor](packages/topos-doctor)                             | 接收调用方 ProcessContext 的共享诊断库，不是宿主   |
+| [experts](packages/topos-experts)                           | 预制专家、团队与第三方技能资产，不是运行时         |
 
 ```mermaid
 graph TD
-  subgraph roots["组合根（唯一具体化接缝的地方）"]
-    CLI["@topos/cli<br/>命令行宿主"]
-    HOST["@topos/host<br/>桌面 sidecar"]
-  end
-
-  CORE["@topos/core<br/>协议 · 地基 · 运行时<br/><b>自己不 new 任何接缝实现</b>"]
-
-  subgraph blocks["十一个能力块（同进程 · 同信任级）"]
-    WORK["plugin-work<br/><i>另外几块的地基</i>"]
-    SUB["plugin-subagent"]
-    TEAM["plugin-team"]
-    FLOW["plugin-workflow"]
-    CTX["plugin-context"]
-    MEM["plugin-memory"]
-    ART["plugin-artifact"]
-    SKILL["plugin-skill"]
-    THEME["plugin-app-theme"]
-    IU["plugin-image-understanding"]
-    IG["plugin-image-generation"]
-  end
-
-  DOCTOR["@topos/doctor<br/><i>不是宿主：自己不具体化任何接缝</i>"]
-  APP["@topos/app<br/>React 界面（跑在 webview 里）"]
-  DESK["topos-desktop<br/>Tauri 薄壳"]
-  EXP["@topos/experts<br/>预制专家与专家团资产"]
-
-  CLI --> CORE
-  HOST --> CORE
-  CLI --> blocks
-  HOST --> blocks
-  HOST --> EXP
-  CLI --> DOCTOR
+  CLI["@topos/cli<br/>命令 IO · 运行 Adapter"] --> CORE["@topos/core<br/>协议 · 基础接缝 · 通用插件安装器"]
+  HOST["@topos/host<br/>常驻进程 · 控制 Adapter"] --> CORE
+  CLI --> CATALOG["@topos/builtin-plugins<br/>唯一官方聚合目录"]
+  HOST --> CATALOG
+  APP["@topos/app<br/>通用 UI 宿主"] --> CATALOG
+  APP --> SDK["@topos/ui-extension<br/>十三 slot · 模块协议 · 呈现清单"]
+  CATALOG --> PLUGINS["十五个官方插件<br/>各自拥有完整纵向能力"]
+  PLUGINS --> CORE
+  PLUGINS --> SDK
+  CLI --> DOCTOR["@topos/doctor<br/>共享诊断库，不是组合根"]
   HOST --> DOCTOR
   APP --> DOCTOR
-  DESK -.sidecar.-> HOST
+  DESK["topos-desktop<br/>Tauri 薄壳"] -.sidecar.-> HOST
   APP -.webview.-> DESK
-
-  SUB --> WORK
-  TEAM --> WORK
-  TEAM --> SUB
-  FLOW --> WORK
-  FLOW --> SUB
-  CTX --> WORK
 ```
 
-横向依赖**三条，都是单向的**：
+十五个官方插件是 work、subagent、team、workflow、memory、context、artifact、skill、
+app-theme、image-understanding、image-generation、mcp、wiki、automation、genui。
+每包声明能力元数据、运行贡献、管理控制与适用的 CLI/UI；宿主不维护逐插件能力闭表。
+`@topos/builtin-plugins` 只聚合、不具体化接缝，因此不是第三个组合根。
 
-- `{subagent, team, workflow, context} → work`——工作项是它们的账本；
-- `team → subagent`——「成员不许派子代理」这条规矩的主人是团队；
-- `workflow → subagent`——流程实例化时要一个指派键（`instantiate.ts` 引的
-  `subagentAssignee`）。这条边此前既没写在这句话里、也没画进上面那张图。
+[生成式界面插件](packages/topos-plugin-genui/README.md)将模型给出的 JSON 描述呈现为表单、
+本地测验和数据视图：回答内走通用 `markdown.fence`，工具结果与会话侧栏由插件自己的插槽承载。
+本地操作不请求模型；用户显式提交后，以只读模式向原会话发送动作与字段值。
+提交使用 host 的通用 `submitToSession` 端口，工作区身份一直保留到排队和执行；切换工作区或遇到同名会话时不会借用当前选择。该通用契约修复与 App/SDK 的围栏扩展均不包含 GenUI 专属宿主分支。
+它是参考 dsh-genui 思路的独立实现，不包含上游完整 ECharts、3D 或成就系统。
 
-**运行期依赖比这张图更松。** `host-capabilities.ts` 的 `requires` 只写运行时真要求对方
-装着的那些：后两条都只是为了一个常量与一条禁令，关掉子代理不会让团队或流程消失。
-照抄 `package.json` 会得到一张**比事实更严**的图，而它的后果同样不响。
+横向依赖保持单向：
 
-**两个组合根装的东西本来就不一样**——命令行没有上下文管理面与团队管理界面，桌面端没有预览提供方。这不是缺陷，是宿主自己的装配决定。
+- `{subagent, team, workflow, context, memory} → work`：工作项存储与执行服务由 work 拥有；
+- `team → subagent`：团队复用协作 broker，并贡献成员解析，不形成反向依赖；
+- `workflow → subagent`：流程复用指派键。
+
+包依赖不等于运行期开关依赖。能力依赖以插件声明的 `requires` 为准；
+memory 在工作执行服务缺席时仍保留基础读写。作用域服务依赖另外显式声明，引用只许同层或向上。
+
+**两个组合根可以提供不同 Adapter，但不应再分别实现插件算法。**
+桌面管理界面由 UI slot 承载，CLI 的命令 IO 与常驻桌面进程各有生命周期；
+新能力不应靠向 core、host、CLI、App 同时添加领域分支来实现。
 
 ### 四层作用域
 
 生命周期挂在作用域上，**引用只许向上**。
+
+下面是产品的数据归属层级。插件服务的实际生命周期键是 `process → workspace → session → run`，
+用户身份与配置由进程上下文承载；不要额外注册一个协议未定义的 `user` 服务层。
 
 ```mermaid
 graph LR
@@ -187,7 +193,7 @@ graph LR
 
 **`approval` / `memory` / `spill` / `subagent` 不是接缝**——`approval` 是 `AgentConfig` 上的配置字段，其余三个是插件自己配置口袋里的键。把它们当接缝会导致"换个实现就行"这种错误判断。
 
-**`preview.seam` 是本仓唯一一个把「能力块外置」做对了的样板**：定义在 core、提供方由宿主传、缺省一个都不接、不接的结果是明确的降级而不是错误。要找参照，是它。
+**`preview.seam` 是提供方可缺席的接缝样板**：定义在 core、提供方由宿主传、缺省一个都不接、不接时明确降级。完整功能纵切则参考下文插件注册协议与定时任务实现，两者不是同一层抽象。
 
 ### 一次运行
 
@@ -244,119 +250,144 @@ graph TB
 
 ## 写一个插件
 
-先分清**两种插件**，它们的信任模型完全不同：
+从 [create-topos-plugin 开发技能](packages/topos-plugin-skill/assets/skills/create-topos-plugin/SKILL.md)
+及其[可执行最小模板](packages/topos-plugin-skill/assets/skills/create-topos-plugin/assets/template)开始。
+模板同时提供工具、控制方法和实际调用控制面的 App 页面；下方只声明能力的示例不是完整业务插件。
 
-```mermaid
-flowchart TD
-  Q{"你的能力<br/>要不要随仓发布？"}
-  Q -->|"是：进主干"| CB["<b>编译期能力块</b><br/>packages/topos-plugin-*"]
-  Q -->|"否：第三方分发"| KP["<b>运行时内核级插件</b><br/>&lt;home&gt;/plugins/&lt;单层目录&gt;"]
+| 场景                     | 应修改的位置                                                      | 不应增加的接线                              |
+| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------- |
+| 为已有插件增加功能       | 该插件的声明、实现、UI、测试与发布资源                            | core/host/App/CLI 的插件名分支              |
+| 新增随仓官方插件         | 新插件包及 builtin-plugins 的依赖、Node/UI 聚合；测试验证目录一致 | 组合根能力闭表、App 路由闭表、桌面包名清单  |
+| 独立分发动态插件         | 自己的包、运行依赖与浏览器产物，用户目录发现并按摘要授信          | 官方聚合目录；当前不支持动态顶层 CLI        |
+| 现有协议确实无法表达能力 | 在 OpenSpec change 中说明通用缺口，再扩展协议和通用消费路径       | 为单个插件增加私有 RPC、AppState 字段或旁路 |
 
-  CB --> CB1["由组合根经 AgentConfig 装配"]
-  CB1 --> CB2["可注册四类东西<br/>（三类经 @topos/core/extension，<br/>工作项执行体经 @topos/plugin-work）"]
+官方静态插件与用户动态插件使用同一个 `KernelPluginDefinition` / `activate(registry)`
+注册契约。区别在于发现与授信，不是两套能力模型。插件的 canonical owner 是
+`package.json.name`；能力短名、CLI 命令名不能替代加载身份。
 
-  KP --> KP1["用户当场点头授信<br/>（带内容摘要）"]
-  KP1 --> KP2["import() 后调 activate(registry)"]
-  KP2 --> KP3["注册面六个方法<br/>（没有 addWorkExecutor）"]
-```
+### 一、插件拥有完整纵向能力
 
-### 一、编译期能力块
+一个插件可以在同一注册面提供以下贡献，按需要选择，不要求每项都实现：
 
-由组合根显式装配。**四类可注册的东西，但入口不在同一个包**——前三类经
-`@topos/core/extension`，工作项执行体随工作项整块搬去了 `@topos/plugin-work`
-（core 的 `extension/index.ts` 里那段注释就是这条纠正：D5 开放的那个键空间本来就属于
-工作项那一块，留在 core 的扩展面上等于让 core 认识一个它不再拥有的概念）：
+| 能力面                           | 注册入口 / 协议                                                                                          | 归属与生命周期                                                      |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 工具、专家、提示词、事件与拦截器 | `addToolExtension`、`addExpertSource`、`addPromptDirectory`、`addModelVisibleEvent`、`addRunInterceptor` | 统一按 owner 登记，冲突拒绝、失败回滚                               |
+| 每次运行的配置与扩展             | `addRuntimeContext`                                                                                      | 接收通用运行事实，返回工具、agent extension、配置与提示词标志等补丁 |
+| 能力与模型槽                     | `addCapability`                                                                                          | 启用规则、依赖、模型槽与呈现元数据归插件                            |
+| 管理控制与只读目录               | `addControlMethod`                                                                                       | 方法使用完整 owner 前缀；可声明通用 catalog 组                      |
+| CLI 与斜杠命令                   | `addCliCommand`、`addSlashCommand`                                                                       | 参数解析、帮助和行为归插件；顶层 CLI 目前仅装静态官方目录           |
+| 生命周期与跨插件服务             | `addProcessLifecycle`、`addScopedService`                                                                | process/workspace/session/run 分层安装并逆序 await 释放             |
+| 诊断与统计                       | `addDiagnostic`                                                                                          | 按 owner 汇集，不在宿主识别插件事件或工具名                         |
+| CLI 事件呈现与历史投影           | `addEventPresentation`、`addExtensionReplayPayload`                                                      | 呈现失败降级，不损坏核心事件流                                      |
+| App 功能与纯数据呈现             | `UiModule`、`PluginPresentationManifest`                                                                 | 浏览器入口独立；固定 slot 与 owner 级撤销                           |
 
-| 注册什么              | 入口                                                            | 代价                                                      |
-| --------------------- | --------------------------------------------------------------- | --------------------------------------------------------- |
-| 模型可见事件 + 投影器 | `registerModelVisibleEvent`                                     | core 不解释扩展事件，**无法机检**它的「模型可见即已记录」 |
-| 运行拦截器            | `registerRunInterceptor`                                        | 顺序由显式 `order` 定，冲突要人来裁                       |
-| 提示词节              | `createPromptRegistry().register`                               | order 区间受限，**插不到安全约束节之前**                  |
-| 工作项执行体          | `createWorkExecutorRegistry().register`（`@topos/plugin-work`） | 漏注册会让项停在进行中（有停摆出口报警）                  |
+工作项执行体仍由 `@topos/plugin-work` 定义，不塞回 core。插件通过显式依赖的作用域服务
+取得工作项存储和执行体注册口；实现、注册和测试都归插件，不要求宿主另开专项入口。
+正常 run 结束只释放当前运行；跨轮后台作业留在 session，session 关闭才取消并等待清理。
+用户中止是独立的作用域通知，不等同关闭整层资源。
 
-**工具与派生运行不在这张表里**：它们走 `AgentConfig` 的 `extraTools` / `toolExtensions` / `agentExtensions`，由组合根显式递进去。这不是遗漏——两者贡献的工具都要受专家白名单裁剪，而白名单是**按运行**的；做成全局注册表就等于让"这次运行有哪些工具"从配置里答不出来。
+UI 使用浏览器安全的 [@topos/ui-extension](packages/topos-ui-extension/README.md)。十三个 slot 覆盖 Markdown 围栏、会话行/工具/尾部/侧栏、
+面板 tab/action/route、导航、输入区 plus/action、引用来源和设置节。
+插件通过 `mount(container, input, context)` 挂载，不读取 App 私有状态。
+可选 `@topos/ui-extension/react` 提供 React 根生命周期 Adapter，默认 SDK 仍与框架无关。
+使用 Antd 的插件通过可选 `./antd` 入口显式接收 `context.services.appearance`，在独立根内
+同步主题、字号与外观订阅。新动态 bundle 通过公开共享协议复用宿主的 React、ReactDOM 和
+Antd 导出，但独立根不继承 App 私有 Context；共享公共库不等于共享应用状态。
 
-**提示词节请先读下面那条判据再写。**
+实现与设计的入口：
 
-### 二、运行时内核级插件
+- [完整纵向设计与发行裁决](openspec/changes/topos-plugin-vertical-slice/design.md)；
+- [定时任务 Node 注册实例](packages/topos-plugin-automation/src/node/builtin-plugin.ts)与 [UI 实例](packages/topos-plugin-automation/src/ui/index.tsx)；
+- [工作项作用域服务与执行体](packages/topos-plugin-work/src/builtin-plugin.ts)；
+- [生成式界面与通用围栏设计](openspec/changes/topos-plugin-genui/design.md)；
+- [浏览器模块协议](packages/topos-ui-extension/src/module.ts)与 [十三 slot 类型](packages/topos-ui-extension/src/types.ts)。
 
-住在 `<home>/plugins/<目录>/`——**那个目录必须是单层**。发现逻辑只 `readdir` 一层
-（`node/kernel-plugins.ts` 的 `discoverKernelPlugins`），因此 `plugins/@you/plugin-weather/`
-这种嵌套目录**永远发现不了**：扫到 `@you` 那一层读不出 `package.json`，只会留下一条拒绝痕。
-包名本身照常可以带 scope（插件 id 取自 `package.json` 的 `name`，与目录名是两回事）。
+### 二、发行与授信
 
-`package.json` 里声明：
+官方包由 `@topos/builtin-plugins` 唯一聚合；宿主源码不得直接引用具体官方插件。
+十五包也都提供可独立加载的 `toposKernel` 与 `dist/plugin-entry.js`。
+动态 UI 发行入口为 `dist/ui/bundle.js`，内联插件实现与非共享依赖，同包样式由模块 `styles`
+声明。公共框架经 `@topos/ui-extension/shared-runtime` 的 ABI、精确版本与导出校验后复用宿主
+实例；构建拒绝内联 React/ReactDOM/Antd、内部子路径和悬空外部 import，不依赖浏览器猜测裸模块路径。
+静态官方 UI 仍通过 `./ui` ESM 入口进入 App 构建，不会逐份下载动态 bundle。
+所有官方模块（包括定时任务）直接导出 `owner`、`activateUi`，目录仅聚合模块，不包装某个插件。
 
-```jsonc
+用户插件放在 `<home>/plugins/<单层目录>/`；目录名与包名是两件事，包名可以带 scope。
+例如 `plugins/weather/package.json` 可以声明 `@you/plugin-weather`，但不要再套一层
+`plugins/@you/plugin-weather/`，发现器只扫描单层目录。
+
+`package.json` 的最小声明示例：
+
+```json
 {
   "name": "@you/plugin-weather",
   "version": "1.0.0",
   "toposKernel": {
-    "entry": "dist/index.mjs", // 包根下的相对路径，不得越出包根
+    "entry": "dist/plugin-entry.js",
     "registers": {
-      "tools": ["weather_query"], // 这几栏是**声明**，用于展示与审计
-      "experts": [], //   —— 不是强制：插件与 core 同权限
-      "prompts": [], // 每条是 { id, order, when }（when 必填）；id 须带 `<插件 id>.` 前缀，order 落在 [50,89]
+      "tools": [],
+      "experts": [],
+      "prompts": [],
       "events": [],
-      "interceptors": [], // 每条是 { id, order }；order 必须 >= 100，让在内置七条之后
-      "commands": [], // 斜杠命令名
-      "ui": [], // 前端入口，同一条越界规矩
-    },
-  },
+      "interceptors": [],
+      "commands": [],
+      "ui": [],
+      "capabilities": ["weather"]
+    }
+  }
 }
 ```
 
-入口模块的形状**只有一个 `activate`**：
+对应 Node 入口：
 
 ```js
 export function activate(registry) {
-  registry.addToolExtension({/* 按运行求值，因此拿得到这次装配真正在用的 RunContext 与工具表 */});
-  registry.addExpertSource(source); // 贡献专家：与工作区那层是同一种东西
-  registry.addPromptDirectory(dir); // 目录下每个 .md 自带 frontmatter（id / order / when）
-  registry.addModelVisibleEvent(type, project); // 登记读侧：某类会话事件怎么变成模型历史
-  registry.addRunInterceptor(interceptor); // 登记写侧/运行期判断，order 必须 >= 100
-  registry.addSlashCommand(command); // 动作只有 send / insert 两种，闭集
+  registry.addCapability({
+    id: 'weather',
+    label: '天气查询',
+    description: '按位置查询天气。',
+    requires: [],
+  });
 }
 ```
 
-`activate` 拿到的注册面是**六个方法**：`addToolExtension` · `addExpertSource` ·
-`addPromptDirectory` · `addModelVisibleEvent` · `addRunInterceptor` · `addSlashCommand`。
-**没有 `addWorkExecutor`**——`WorkExecutor` 住在 `@topos/plugin-work`，把它塞回这里，
-要么让 core 反向依赖 `@topos/plugin-work`（包环），要么在 core 里复制一份类型定义
-（第二个真相来源），两条都推翻上一节那条已经写下来的裁决。要给第三方开这一类，
-正确形状是宿主把 `@topos/plugin-work` 的执行体注册表递进插件注册面，那是另一份 change 的事。
+新增工具、控制、运行服务或 UI 时，扩充同一插件的声明与实现；不要在宿主复制业务分支。
+动态顶层 CLI 本轮不加载，避免帮助与参数解析先触发磁盘发现或授信；动态插件仍可贡献斜杠命令。
 
-完整的、六个方法都用到的可运行示例，见
-`packages/topos-plugin-skill/assets/skills/create-topos-plugin/SKILL.md`。
+通用呈现也由插件自带：CLI 使用结构化 `help` 声明命令、选项和说明，默认最多 78 显示列，更窄终端自动折行；布尔环境开关与参数配置分组展示，连带关闭影响从能力依赖图推导。诊断的 `collect` 返回原始事实及可选 `presentation: {label, summary, detail?}`，App/CLI 按名称排序并消费受限呈现：自然换行折成空格，坏详情不丢弃有效摘要；呈现缺失或无效时显示可定位插件的兜底信息，不输出原始 JSON。纯统计贡献无需 `collect`。
 
-加载与授信：
+工具、执行者与事件图标可通过 `presentation.icons` 提供 `<owner>:<localId>` 命名的有界 SVG path 数据，由 App 通用渲染，不必扩展宿主图标名单。视框固定为 24×24、颜色继承主题；不接受 SVG 标记、外链或函数。旧图标 token 兼容，未知 token 留痕并单独回退，不连带丢失合法色调。图标与呈现同批注册、按 owner 撤销。
 
-```mermaid
-sequenceDiagram
-  participant L as 加载器
-  participant U as 用户
-  participant T as 授信账本<br/>&lt;home&gt;/users/plugin-trust.json
-  participant P as 插件模块
+授信摘要覆盖核心全部注册栏位。宿主测试验证开放集合、归属与行为，不把当前插件数量或工具名单作为协议；官方声明与发行产物的一致性由聚合目录验证，允许只贡献提示词而不带工具的插件。
 
-  L->>L: 读 package.json 的 toposKernel
-  L->>T: 查这份内容摘要批过没有
-  alt 没批过 / 内容变了
-    L->>U: 当场确认（列出它声明注册什么）
-    U-->>L: 批准 / 拒绝
-    Note over L,U: 拒绝是默认；<br/>不是终端（无人可问）时一个都不加载
-    L->>T: 记下包名 + <b>内容摘要</b>
-  end
-  L->>P: import()（此刻它的顶层代码就会跑）
-  L->>P: activate(registry)
-  P-->>L: 贡献记在**这个包名**下
-```
+加载顺序是：发现包清单 → 计算内容摘要 → 查询授信 → 必要时确认 → import →
+owner-bound activate。内容变化必须重新批准。拒绝或无人可确认时不加载；
+运行中批准带 process 生命周期、scoped service 或 runtime context 的插件会整包延期并要求
+重启，同批依赖也一并延期。延期期间再次更换内容，须先重启再审核新摘要。
 
-**四件必须说清楚的事**：
+能力关闭停止运行贡献与对应 UI，但保留管理服务；正式撤权或卸载才回收全部受管资源。
+后台业务必须每次检查能力是否启用。桌面使用持久化能力偏好，CLI 保留插件声明的环境变量
+配置，不读取桌面的私有偏好文件。
 
-1. **插件与 core 同进程、同信任级、不受沙箱限制。** 它能读到这台机器上的凭据。唯一的闸是那一次人工批准。
-2. **`registers` 是插件自己写的声明，运行时无法据此限制它的实际行为。** 批准针对的是**某一份具体内容**（记的是内容摘要），不是插件名——内容一变就要重新批。
-3. **贡献按包绑名**（`forPlugin`）。两个插件带来同名专家时，用户要做的是删掉其中一个包，而"有人撞了"这句话指不出该删哪个。
-4. **提示词节与拦截器比工具危险得多。** 一节提示词**每一次请求都在里面**，一个拦截器**改写每一条进模型的消息**——所以它们各自多两道闸，不是靠自觉：提示词节 id 强制带 `<插件 id>.` 前缀、`order` 限制在 `[50, 89]`，`when` 只许引用宿主按插件 id 自动合成的那个标志（`plugin:<id>`）；拦截器 `order` 必须 `>= 100`，把内置七条（10–60）让在前面。越界或撞 id 一律拒绝注册，不是警告。细节与可运行示例见上面那份 SKILL.md。
+必须明确的限制：
+
+1. **Node 插件与 core 同进程、同权限，不受工具沙箱隔离；UI 与 App 同 realm。**
+   它们可以执行任意代码。注册契约、slot 和 owner 检查不是恶意代码安全沙箱。
+2. `registers` 用于展示与注册对账，不能限制同进程代码的实际行为。批准针对具体内容摘要，
+   不是永久信任包名。撤销能清理已登记资源，但不能撤销已经执行的 ESM 顶层代码。
+3. 所有贡献由注册器绑定 owner；注册失败原子回滚，撤销按 owner 清理，其他插件继续工作。
+   不能让插件自报别人的 owner，也不能默默覆盖同名贡献。
+   隔离针对有明确边界的受管操作，不承诺任意后续代码都不会影响运行。提示词目录已增加独立边界：
+   同 owner 的任一目录解析、校验或装配失败，会原子剔除该 owner 本轮全部目录提示词，
+   健康插件继续；`PLUGIN_PROMPT_ISOLATED` 告警进入会话日志并通知界面。它不撤销该插件的工具或生命周期。
+   核心、宿主提示词及覆盖规则仍严格失败，不能静默丢弃安全约束；最终模型正文仍完整记入 `system.prompt`。
+4. 提示词仍受来源、净化后的 owner 前缀、允许序号和标志规则检查。
+   拦截器按 `phase: 'preparation' | 'extension'`（默认 extension）再按 order/id 排序；
+   **所有插件 order 都须 ≥100**，已授信外部插件也能声明 preparation。
+   静态 builtin provenance 只用于同 owner、同实现身份的引用计数，不再授予低序号例外。
+5. 新动态 UI 要求宿主提供相同 ABI、精确公共库版本和所需导出；不满足时报告该插件的加载失败，
+   不回退到第二套框架，也不影响其他插件。旧自包含 bundle 不要求重建，仍走既有加载协议。
+   共享协议不是通用依赖注入或 App 私有 API；独立根继续通过外观服务同步主题。
 
 ### 三、写提示词节之前，先读这条判据
 
@@ -377,6 +408,18 @@ pnpm -r --no-bail typecheck
 pnpm -r --no-bail run test
 pnpm lint
 ```
+
+插件发行不能只以类型检查或开发服务器成功为依据。先构建，再分别运行 Node 发行与真实 App UI 装载测试：
+
+```bash
+pnpm build
+pnpm --filter @topos/builtin-plugins test
+pnpm --filter @topos/app exec vitest run test/plugin-bundle-installation.test.ts
+pnpm --filter @topos/plugin-skill exec vitest run test/ui/create-plugin-guide.test.ts
+pnpm test:coverage
+```
+
+目录测试不替代插件自身的业务测试；UI 打包器 fixture 也不替代真实 UI 产物装载。更完整的开发与验收步骤见上方插件技能。
 
 **门禁**（husky + lint-staged，提交前跑）：
 
@@ -400,9 +443,10 @@ pnpm lint
 
 **如实列在这里，因为它们会影响你对这个项目的判断：**
 
-- **没有 CI 门禁。** `.github/workflows/` 下确实有一条流水线，但它只做桌面端发版
-  （`desktop-release.yml`），**不跑 typecheck / test / lint**。所有质量门禁都是本地钩子，
-  一个 `--no-verify` 就能绕过，而没有任何一处会在事后发现它被绕过了。
+- **缺少普通分支 push / PR 触发的质量 CI。** 当前只有
+  [桌面发行流水线](.github/workflows/desktop-release.yml)，在版本 tag 或手工触发时运行，
+  其中确实执行 lint、typecheck 与 test；它不等于每个 PR 都有远端门禁。
+  日常提交和推送仍依赖本地钩子，AI 不得绕过；不能用一次本地通过替代未运行的 PR CI。
 - **随仓分发第三方可执行内容。** `@topos/experts` 里有 245 个可执行源文件（`.py` / `.js` / `.sh` / `.cs`；再算上 3 个 `.ps1` 是 248），技能正文会指示模型去跑它们，管得住的只有那一次运行的沙箱档。随附的 192 个字体现已**每个字族都配着它自己的 OFL 许可证**——原先有 24 个无证的，已全部删除（删前查证过没有任何正文或脚本点名引用它们）。细节见 `openspec/changes/topos-expert-market/`。
 - **`read-only` 挡不住出网。** 三档沙箱一律不限网（网络管控是独立接缝，今天没有实现）。`read-only` 的真实语义是「能读全盘、能出网、不能写盘」；`danger-full-access` 一层都不包。
 - **技能与专家的作用域是清单作用域，不是文件系统作用域。** 「自带技能跟着主人走」管的是模型看得见的清单，而盘上那些字节任何一次会话都 `Read` / `Bash` 得到。

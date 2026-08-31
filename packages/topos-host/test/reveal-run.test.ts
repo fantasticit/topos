@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
 import { HostError } from '@/errors.js';
-import { revealArtifact } from '@/library-rpc.js';
+import { revealArtifact } from '@topos/plugin-artifact';
 import { revealPath, revealWorkspace, type RevealCommand } from '@/reveal.js';
 import { artifactLibraryFor } from '@topos/plugin-artifact';
 
@@ -126,9 +126,9 @@ describe('揭示一件产物', () => {
         origin: { sessionId: 's1', runId: 'r1', via: 'publish' },
       });
 
-      const failed = await revealArtifact(workspace, published.id, 'sunos').catch(
-        (error: unknown) => error,
-      );
+      const failed = await revealArtifact(workspace, published.id, async () => {
+        throw new HostError('REVEAL_UNSUPPORTED', '当前平台不支持文件管理器。');
+      }).catch((error: unknown) => error);
 
       expect(failed).toBeInstanceOf(HostError);
       expect((failed as HostError).code).toBe('REVEAL_UNSUPPORTED');

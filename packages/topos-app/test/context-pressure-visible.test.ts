@@ -12,7 +12,6 @@
  * 断言落在**行存在且带得出数字**上，不断言文案：措辞会改，而「这一行在不在」不会。
  */
 import { applyFrame, emptyTranscript, visibleRows } from '@/transcript-model.js';
-import { noticeFields } from '@/notice-fields.js';
 
 import { describe, expect, it } from 'vitest';
 
@@ -42,13 +41,7 @@ describe('上下文压力提醒', () => {
   });
 
   it('带得出用量与上限——只说「快满了」而不给数字，用户没法判断还剩多少', () => {
-    const fields = noticeFields({
-      type: 'context.pressure',
-      estimatedTokens: 84_000,
-      limitTokens: 100_000,
-      thresholdRatio: 0.8,
-      thresholdTokens: 80_000,
-    });
+    const fields = applyFrame(emptyTranscript(), pressureFrame(84_000, 100_000)).rows[0]!;
 
     expect(fields.name).toBeDefined();
     expect(String(fields.preview ?? '')).toContain('84');

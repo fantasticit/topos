@@ -1,23 +1,16 @@
-export const PRIMARY_NAV = ['workspaces', 'library', 'catalog'] as const;
+export const PRIMARY_NAV = ['workspaces', 'catalog'] as const;
 export type PrimaryNavId = (typeof PRIMARY_NAV)[number];
 
 export const MAIN_ROUTES = [
   'launchpad',
   'transcript',
   'workspaces',
-  'library',
   'connectors',
   'workflows',
-  /**
-   * 「定时任务」：按时间自动发起的那些运行。
-   *
-   * **叫「定时任务」不叫「任务」**——工作栏 `launchpad` 已经是「新建任务」，两格并列时
-   * 用户分不清该点哪个。它不进 `PRIMARY_NAV`：那张表是一级导航的闭集，侧栏那个去处
-   * 单独一枚（见 `AppSidebar` 里那段注释）。
-   */
-  'automation',
 ] as const;
-export type MainRoute = (typeof MAIN_ROUTES)[number];
+export type BuiltinMainRoute = (typeof MAIN_ROUTES)[number];
+export type PluginMainRoute = `plugin:${string}:${string}`;
+export type MainRoute = BuiltinMainRoute | PluginMainRoute;
 
 export const FORBIDDEN_NAV = ['craft', 'plan', 'ask'] as const;
 
@@ -35,8 +28,5 @@ export function routeForNav(id: PrimaryNavId): MainRoute {
   if (id === 'workspaces') {
     return 'workspaces';
   }
-  if (id === 'catalog') {
-    return 'connectors';
-  }
-  return 'library';
+  return 'connectors';
 }

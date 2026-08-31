@@ -6,15 +6,19 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AGENT_TONES,
-  assigneeToneOf,
-  expertIdentityOf,
-  memberIdentityOf,
   noticeToneOf,
   processIdentityOf,
   requestToneOf,
-  taskToneOf,
   toolIdentityOf,
 } from '@/agent-identity.js';
+
+import { expertIdentityOf, memberIdentityOf } from '@topos/plugin-subagent/ui';
+import { taskToneOf, assigneeToneOf as baseAssigneeToneOf } from '@topos/plugin-work/ui';
+import { appPresentations } from '@/ui-extensions.js';
+const assigneeToneOf = (key: string | undefined): string =>
+  key === undefined
+    ? baseAssigneeToneOf(key)
+    : (appPresentations.assignee(key)?.tone ?? baseAssigneeToneOf(key));
 
 /** 内置专家的资产目录，相对本文件。 */
 const EXPERTS_REL = '../../topos-core/assets/experts';
@@ -146,7 +150,7 @@ describe('成员身份', () => {
   });
 
   it('成员行的名字是成员名，不是专家名', () => {
-    const identity = processIdentityOf({ kind: 'member', name: '阿岚', expert: 'researcher' });
+    const identity = memberIdentityOf('阿岚', 'researcher');
 
     expect(identity.label).toBe('阿岚');
     expect(identity.icon).toBe(expertIdentityOf('researcher').icon);
@@ -184,13 +188,13 @@ describe('工具身份', () => {
 
 describe('行身份', () => {
   it('子代理行的名字与色调跟着专家走，不跟着工具走', () => {
-    const identity = processIdentityOf({ kind: 'subagent', name: 'researcher' });
+    const identity = expertIdentityOf('researcher');
     expect(identity.label).toBe(expertIdentityOf('researcher').label);
     expect(identity.tone).toBe(expertIdentityOf('researcher').tone);
   });
 
   it('没拿到专家名的子代理行仍有身份，标题留给调用方回退', () => {
-    const identity = processIdentityOf({ kind: 'subagent' });
+    const identity = expertIdentityOf('');
     expect(identity.label).toBe('');
     expect(AGENT_TONES).toContain(identity.tone);
   });

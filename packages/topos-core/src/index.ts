@@ -314,6 +314,7 @@ export type {
   PromptDirectory,
   PromptErrorCode,
   PromptFileSystem,
+  PluginPromptIssue,
   PromptRegistry,
   PromptRegistryOptions,
   PromptSection,
@@ -324,6 +325,7 @@ export type {
   RecordSystemPromptOptions,
   RecordSystemPromptResult,
   SectionOrigin,
+  SourceAssembledPrompt,
 } from './prompt/index.js';
 export {
   CORE_ORDER_RANGE,

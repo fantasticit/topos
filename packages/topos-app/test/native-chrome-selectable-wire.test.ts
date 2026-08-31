@@ -73,11 +73,9 @@ function occurrences(source: string, needle: string): number {
  * 一处漏接、另一处多接一遍，总数照样对得上，用例照样绿。
  */
 const EXPECTED: Readonly<Record<string, number>> = {
-  'CollaborationPanel.tsx': 1,
   /** 助手正文、用户气泡、通知行（含错误码——排障时码比文案有用，得抄得走）。 */
   'AppTranscript.tsx': 3,
   /** 技能正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */
-  'AssetPreview.tsx': 2,
   /** 提问正文——用户要照着它做决定，是他最可能整段抄走的一屏。 */
   'ComposerChoiceCard.tsx': 1,
   /**
@@ -87,14 +85,12 @@ const EXPECTED: Readonly<Record<string, number>> = {
    */
   'RequestCard.tsx': 3,
   /** 工具/子代理详情三档：失败原因、纯文本输出、markdown 正文。 */
-  'ProcessCard.tsx': 3,
+  'ProcessCard.tsx': 2,
   /** 演示文稿的正文块，markdown、散文与纯文本三档都算——都是模型写出来的内容。 */
   'PresentationCard.tsx': 3,
   /** 团队黑板三处：成员失败原因、主理人结论、留言，各自独立的容器。 */
-  'TeamBoard.tsx': 3,
   /** 制品库的文本预览面板——这张面板存在的唯一理由就是把内容读出来、抄出去。 */
   /** 纯文本预览与 Markdown 预览各自都是需要复制的内容容器。 */
-  'AppLibrary.tsx': 2,
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'SubmitError.tsx': 1,
   /** 排队中那些话的正文：用户自己写的一整句，改之前多半要先抄出来。 */
@@ -105,8 +101,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'KernelPluginPane.tsx': 1,
   /** 回放正文 + 工具入参两份 `<pre>`——排障要照着它复现。 */
   'ReplayEntryRow.tsx': 2,
-  /** 环境自检失败、运行明细读取失败、每一项探测的详情——诊断页存在的全部理由。 */
-  'DiagnosticsCenter.tsx': 3,
+  /** 环境自检失败、运行明细读取失败、内置探测详情与插件展开详情。 */
+  'DiagnosticsCenter.tsx': 4,
   /**
    * 导出后的落点、导出失败那句、打不开位置那句——**三处都得抄得走**。
    *
@@ -120,7 +116,6 @@ const EXPECTED: Readonly<Record<string, number>> = {
    */
   'DiagnosticsPickerModal.tsx': 3,
   /** 拒收原因、来源路径、安装失败、安装成功四处——都是宿主原样转发的话或真路径。 */
-  'SkillInstaller.tsx': 4,
   /** 失败分组卡的错误码——这张卡的主语，用户第一件事就是拿它去搜。 */
   'FailureGroupList.tsx': 1,
 };

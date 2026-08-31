@@ -9,6 +9,11 @@
  * 给出——那是运行时的地基，本插件没装的时候那条路径照样存在，宿主的资产面读的就是它。
  */
 export { createNodeTeamSource, TEAM_FILE_NAME, type NodeTeamSourceOptions } from './source.js';
+export { TEAM_BUILTIN_PLUGIN } from './builtin-plugin.js';
+export { TEAM_MEMBERS_SERVICE, type SessionMemberService } from './session-members.js';
+export { TEAM_CONTROL_METHODS, runTeamControl } from './control.js';
+export { resolveLegacyTeamSelection, teamSelectionOf } from './selection.js';
+export { teamSourceFor } from './control-source.js';
 
 /*
  * ## `createBuiltinTeams()` 与 `assets/teams/` 已退役

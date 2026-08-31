@@ -36,7 +36,7 @@ import { createWorkflowTools } from './tools.js';
 import type { WorkflowSource } from './types.js';
 
 /** 插件标识。提示词目录的 `origin` 与将来的清单都用它，字面量只此一份。 */
-export const WORKFLOW_PLUGIN_ID = 'workflow';
+export const WORKFLOW_PLUGIN_ID = '@topos/plugin-workflow';
 
 /**
  * 本插件那一节提示词的**装配标志名**。

@@ -20,7 +20,8 @@ import {
 } from '@core/session/model-visible';
 import type { WorkInjectedEvent } from '@core/session/types';
 
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { WORK_BUILTIN_PLUGIN } from '@/builtin-plugin';
 import { WORK_INJECTED_EVENT, projectWorkInjected } from '@/events';
 import { buildWorkView } from '@/view';
 import type { WorkItem } from '@/types';
@@ -42,9 +43,13 @@ const SAMPLE: WorkInjectedEvent = {
 };
 
 describe('工作项注入的投影规则', () => {
-  it('引本包就等于装上了：投影键上取得到规则', () => {
+  it('显式激活后取得到规则，卸载后规则消失', async () => {
+    const registry = createKernelPluginRegistry();
+    await activateKernelPluginDefinition(registry, WORK_BUILTIN_PLUGIN, { provenance: 'builtin' });
     expect(projectionKeyOf(SAMPLE)).toBe(WORK_INJECTED_EVENT);
     expect(modelVisibleProjectorOf(WORK_INJECTED_EVENT)).toBeTypeOf('function');
+    registry.dispose();
+    expect(modelVisibleProjectorOf(WORK_INJECTED_EVENT)).toBeUndefined();
   });
 
   it('投影产物里一个字符串都不是投影时造出来的（D3）', () => {

@@ -87,13 +87,6 @@ const DESKTOP_BLACKLIST = [
  * 用例把它钉住了：**声明了就必须有非测试的消费者**，否则它只是一份铺进产物的死重。
  */
 /**
- * - `@topos/plugin-workflow` / `@topos/plugin-memory` / `@topos/plugin-context`：
- *   三块能力。它们此前住在 core 里，搬出去之后**装配它们是宿主的事**——桌面宿主是
- *   两个组合根之一，这三条依赖就是"这个部署装了流程、记忆、上下文管理"这句话的落点。
- *   **逐个点名**，不许开 `@topos/plugin-*` 通配：否则"这个部署装了什么"就从一份
- *   可读的清单退化成一次 glob 匹配，而 `build-sidecar.mjs` 照着这份清单铺产物。
- */
-/**
  * - `@topos/experts`：随仓预制的专家与专家团（资产 + 一个读取函数）。**是依赖不是
  *   插件**——它一行运行时代码都不注册，`build-sidecar.mjs` 照着这份清单铺产物，
  *   漏铺的现象是「专家清单里少了 27 个人」而没有任何一处报错。
@@ -102,20 +95,7 @@ const RUNTIME_ALLOWLIST = [
   '@topos/core',
   '@topos/doctor',
   '@topos/experts',
-  '@topos/plugin-app-theme',
-  '@topos/plugin-artifact',
-  '@topos/plugin-automation',
-  '@topos/plugin-skill',
-  '@topos/plugin-context',
-  '@topos/plugin-memory',
-  '@topos/plugin-mcp',
-  '@topos/plugin-subagent',
-  '@topos/plugin-team',
-  '@topos/plugin-image-understanding',
-  '@topos/plugin-image-generation',
-  '@topos/plugin-wiki',
-  '@topos/plugin-work',
-  '@topos/plugin-workflow',
+  '@topos/builtin-plugins',
 ];
 
 const runtimeDeps = [

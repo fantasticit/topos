@@ -11,11 +11,11 @@ import { expandCommandTemplate } from '@topos/core/plugin-commands';
 import {
   composeSlashCommands,
   resolveSlash,
-  skillCapsuleOf,
   slashSubmissionOf,
   type SlashCommand,
 } from '@/slash.js';
-import { slashEffectOf, slashPicks } from '@/slash-picker.js';
+import { commandChoice } from '@/../test/fixtures/composer-commands.js';
+import { slashPicks } from '@/slash-picker.js';
 
 const deploy: SlashCommand = {
   name: 'deploy',
@@ -190,37 +190,25 @@ describe('撞名裁决：技能优先', () => {
   });
 });
 
-describe('历史渲染与命令表无关', () => {
-  /**
-   * `skillCapsuleOf` **不收命令表**（签名上就没有第二个参数）。它是结构上的保证，
-   * 不是约定：同一条历史消息在装 / 不装某插件时必须渲染成同一个样子。
-   */
-  it('装着同名命令时，历史里的 /deploy prod 仍按「未注册即技能」判', () => {
-    composeSlashCommands([deploy], []);
-    expect(skillCapsuleOf('/deploy prod')).toEqual({ skillId: 'deploy', rest: 'prod' });
-  });
-});
-
 describe('清单里的命令一档', () => {
   it('命令排在技能之前，且带上参数提示', () => {
     const picks = slashPicks({
-      skills: [{ kind: 'skill', id: 'research', workspaceId: 'w1' }],
-      experts: [],
+      extensions: [commandChoice('research')],
       commands: [deploy],
       needle: '',
     });
     expect(picks.map((pick) => [pick.kind, pick.id, pick.title])).toEqual([
       ['command', 'deploy', '/deploy <环境>'],
-      ['skill', 'research', 'research'],
+      ['extension', 'research', 'research'],
     ]);
   });
 
   it('打前缀同样过滤命令', () => {
-    const picks = slashPicks({ skills: [], experts: [], commands: [deploy, brief], needle: 'bri' });
+    const picks = slashPicks({ commands: [deploy, brief], needle: 'bri' });
     expect(picks.map((pick) => pick.id)).toEqual(['brief']);
   });
 
   it('选中一条命令走自己那一支，不落进 mention', () => {
-    expect(slashEffectOf('command')).toEqual({ on: 'command' });
+    expect(slashPicks({ commands: [deploy], needle: '' })[0]?.extension).toBeUndefined();
   });
 });

@@ -15,6 +15,7 @@
  * 小于等于它的帧一律判重复，**不产出任何视图事件**。
  */
 import type { RequestFrame, ServerFrame } from '@topos/core/protocol';
+import type { KernelPluginRegistrar } from '@topos/core';
 
 import type { PromptView, ViewEvent } from '../render/types.js';
 
@@ -52,6 +53,7 @@ export interface SessionView {
 }
 
 export interface SessionViewOptions {
+  readonly eventPresentations?: KernelPluginRegistrar['eventPresentations'] | undefined;
   /** 续传起点。从中途接上时传入已有的游标。 */
   readonly fromSeq?: number;
   /** 序号有洞时的通知。**不给也不会静默**——`admit` 的返回值仍然说了实话。 */
@@ -95,7 +97,7 @@ export function createSessionView(options: SessionViewOptions = {}): SessionView
       if (frame.kind === 'request') {
         return ingestRequest(frame);
       }
-      const view = translateEvent(frame.event);
+      const view = translateEvent(frame.event, options.eventPresentations);
       return view === undefined ? [] : [view];
     },
     get pendingRequestIds(): readonly string[] {

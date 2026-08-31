@@ -81,6 +81,7 @@ describe('子代理报告里的专家名', () => {
     );
 
     expect(started).toHaveLength(1);
+    expect(started[0]?.sourceCallId).toBe('c1');
     expect(reports[0]?.expert).toBe(started[0]?.expert);
   });
 });

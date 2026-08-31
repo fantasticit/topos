@@ -38,7 +38,7 @@ describe('外观存不下去要看得见', () => {
     const host = createFakeHost();
     const original = host.call.bind(host);
     host.call = async (method, params) => {
-      if (method === 'desktop.skin.save') {
+      if (method === '@topos/plugin-app-theme.skin-save') {
         throw new Error('宿主通道已断开。');
       }
       return original(method, params);

@@ -10,7 +10,7 @@
  * | `context-pressure` | 60 | `agent.request` | 请求已装配、即将发出——它报的就是那一份 |
  *
  * 后两条是**同一块能力的两半，位置恰好相反**。压缩那一半靠 `order` 排（它与三条
- * 注入同挂一个拦截点），数字一律引 core 的 `RUN_INTERCEPTOR_ORDERS`：那是一条
+ * 注入同挂一个拦截点），数字一律引 core 的 `CONTEXT_INTERCEPTOR_ORDERS`：那是一条
  * **跨包**约束（中间夹着 `@topos/plugin-memory` 的注入，order 40），自带数字等于
  * 让一条跨包约束有两个出处。
  *
@@ -19,19 +19,10 @@
  * order 排不出来的那一半：`agent/pre-step` 派发在本步输入**落盘之前**，于是一句
  * 超长的粘贴要等下一步才被算进去。order 60 留着，它现在只回答同一拦截点内的先后。
  *
- * ## 为什么是 import 副作用
- *
- * 与 core 的 `session/model-visible.ts` 同一条理由：注册表与它的内容分家，就会出现
- * "谁先 import 决定表里有没有东西"的加载顺序地雷，而地雷不会有任何东西报错。
+ * 注册经显式插件 definition 激活，生命周期绑定 owner；导入不再修改全局表。
  */
-import {
-  RUN_INTERCEPTOR_ORDERS,
-  modelClientOf,
-  registerModelVisibleEvent,
-  registerRunInterceptor,
-  type RunInterceptorContext,
-} from '@topos/core/extension';
-import type { Disposer, Tool, ToolExtension } from '@topos/core';
+import { modelClientOf, type RunInterceptorContext } from '@topos/core/extension';
+import type { Disposer, KernelPluginRegistry, Tool, ToolExtension } from '@topos/core';
 
 import { attachAutoCompaction } from './auto-compact.js';
 import { createBlobReadTool, createSessionRecordedLocators } from './blob-read.js';
@@ -66,7 +57,7 @@ function attachSpill({ run, config }: RunInterceptorContext): Disposer | undefin
 /**
  * 自动压缩：**排在三条注入之前**（order 25）。
  *
- * 顺序的理由写在 core 的 `RUN_INTERCEPTOR_ORDERS` 上：它遮蔽历史，而注入的幂等判据是
+ * 顺序的理由写在 core 的 `CONTEXT_INTERCEPTOR_ORDERS` 上：它遮蔽历史，而注入的幂等判据是
  * "这一行现在还看得见吗"——反过来排会让一条被遮蔽的记忆在本步彻底消失。
  *
  * **压缩看配置，`notify` 模式下整条不装**：压不压由收到提醒事件的人决定，
@@ -155,30 +146,27 @@ function attachContextPressureHook({ run, config }: RunInterceptorContext): Disp
   });
 }
 
-const disposers: Disposer[] = [
-  registerModelVisibleEvent(COMPACTION_SUMMARY_EVENT, projectCompactionSummary),
-  registerRunInterceptor({
+/** 注册只发生在显式 activate 中；导入模块不再修改进程全局表。 */
+export function registerContext(registry: KernelPluginRegistry): void {
+  registry.addModelVisibleEvent(COMPACTION_SUMMARY_EVENT, projectCompactionSummary);
+  registry.addRunInterceptor({
     id: 'spill',
-    order: RUN_INTERCEPTOR_ORDERS.spill,
+    phase: 'preparation',
+    order: CONTEXT_INTERCEPTOR_ORDERS.spill,
     attach: attachSpill,
-  }),
-  registerRunInterceptor({
+  });
+  registry.addRunInterceptor({
     id: 'context-compaction',
-    order: RUN_INTERCEPTOR_ORDERS['context-compaction'],
+    phase: 'preparation',
+    order: CONTEXT_INTERCEPTOR_ORDERS['context-compaction'],
     attach: attachContextCompaction,
-  }),
-  registerRunInterceptor({
+  });
+  registry.addRunInterceptor({
     id: 'context-pressure',
-    order: RUN_INTERCEPTOR_ORDERS['context-pressure'],
+    phase: 'preparation',
+    order: CONTEXT_INTERCEPTOR_ORDERS['context-pressure'],
     attach: attachContextPressureHook,
-  }),
-];
-
-/** 把本包注册进运行时的东西全部摘掉。**幂等**，给用例用。 */
-export function uninstallContext(): void {
-  for (const off of disposers.splice(0)) {
-    off();
-  }
+  });
 }
 
 /**
@@ -191,9 +179,17 @@ export function uninstallContext(): void {
  * 那时装上它等于给模型一个每次调用都被拒绝的选项。判定与 `attachSpill` 逐字同义
  * ——两处必须同源，否则"装了工具却没有溢出"这种组合会悄悄出现。
  */
-export function blobReadToolExtension(spill: { readonly enabled?: boolean } = {}): ToolExtension {
+export function blobReadToolExtension(
+  spill: { readonly enabled?: boolean | undefined } = {},
+): ToolExtension {
   return ({ run }): readonly Tool[] =>
     spill.enabled === false
       ? []
       : [createBlobReadTool({ locators: createSessionRecordedLocators(run.session.log) })];
 }
+
+export const CONTEXT_INTERCEPTOR_ORDERS = Object.freeze({
+  spill: 120,
+  'context-compaction': 125,
+  'context-pressure': 160,
+});

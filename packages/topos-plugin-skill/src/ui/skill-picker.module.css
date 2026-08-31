@@ -1,0 +1,125 @@
+.panel {
+  /* 宿主负责二级菜单的锚点；插件内容参与布局，为挂载容器撑开尺寸。 */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 70vw);
+  max-height: min(420px, 70vh);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-lg);
+  padding: 10px;
+}
+
+.search {
+  border-radius: var(--radius-pill);
+}
+
+.list {
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 8px;
+  min-height: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  text-align: left;
+  padding: 8px;
+  min-height: 44px;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+  color: inherit;
+  transition: background-color var(--motion);
+}
+
+.row:hover,
+.row:focus-visible {
+  background: var(--hover-bg);
+}
+
+.row:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.row:global(.ant-btn),
+.row:global(.ant-btn):hover,
+.row:global(.ant-btn):active {
+  justify-content: flex-start;
+  height: auto;
+  min-width: 0;
+  box-shadow: none;
+  border-width: var(--ant-btn-border-width);
+  border-style: var(--ant-btn-border-style);
+}
+
+/*
+ * 头像：一枚**彩色图标方块**，与转录里的子代理、面板里的专家卡同一套身份
+ * （`agent-identity.ts`）。此前是灰圈里的首字母——一列十几行技能长得一模一样，
+ * 只能逐行读名字才知道哪个是哪个。
+ */
+.avatar {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+/* 分类标签：专家 / 技能。它是这一行"是什么"，不抢名字。 */
+.kind {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.12);
+  font-size: var(--fs-2xs);
+  color: hsl(var(--tone));
+}
+
+.copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary {
+  font-size: var(--fs-xs);
+  color: hsl(var(--foreground) / 0.55);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid hsl(var(--border));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    box-shadow: none;
+  }
+}

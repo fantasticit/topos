@@ -59,6 +59,11 @@
  * 插件我信得过"这句话在系统里的准确形式是"**这一份内容**我批过"。目录里的字节
  * 一变，前一句话就不再适用于它，与作者是谁无关。
  */
+import type { UiDisposer } from '@topos/ui-extension';
+
+import { awaitPluginLoad } from './plugin-load-cancellation.js';
+import { appUiExtensions, appUiModuleHost } from './ui-extensions.js';
+import { pluginUiModuleOf, loadPluginStyles, loadPluginStylesheet } from './plugin-ui-module.js';
 import { detectPlatform, type WindowPlatform } from './window-chrome.js';
 
 /**
@@ -80,8 +85,29 @@ export const PLUGIN_ASSET_SCHEME = 'topos-plugin';
  */
 export const PLUGIN_SURFACE_ISOLATION = 'none';
 
-/** 约定的入口。**本轮不定义插件侧的 UI API**，只认这一个路径。 */
+/** 约定的入口。模块必须显式导出 `activateUi`，顶层副作用不构成注册协议。 */
 export const PLUGIN_UI_ENTRY = 'ui/index.js';
+
+const activeSurfaceDisposers = new Map<string, UiDisposer>();
+const surfaceControllers = new Map<string, AbortController>();
+const surfaceGenerations = new Map<string, number>();
+let reconciliationGeneration = 0;
+
+/** 卸载插件界面，并原子撤销该 owner 的全部贡献。 */
+export function disposePluginSurface(pluginId: string): void {
+  surfaceControllers.get(pluginId)?.abort();
+  surfaceControllers.delete(pluginId);
+  surfaceGenerations.set(pluginId, (surfaceGenerations.get(pluginId) ?? 0) + 1);
+  const dispose = activeSurfaceDisposers.get(pluginId);
+  activeSurfaceDisposers.delete(pluginId);
+  try {
+    dispose?.();
+  } finally {
+    if (appUiModuleHost.module(pluginId) === undefined) {
+      appUiExtensions.disposeOwner(pluginId);
+    }
+  }
+}
 
 /**
  * 这一个 webview 上，插件资源的**源**长什么样。
@@ -155,7 +181,10 @@ export interface LoadPluginSurfacesOptions {
     readonly id: string;
     readonly state: 'unknown' | 'changed' | 'trusted';
     readonly loaded: boolean;
+    readonly digest?: string | undefined;
+    readonly registers?: { readonly ui: readonly string[] } | undefined;
   }[];
+  readonly loadStyle?: ((url: string) => Promise<UiDisposer>) | undefined;
   /** 动态导入。**注入是为了让用例能跑真模块**，生产上就是 `import()`。 */
   readonly importModule?: ((url: string) => Promise<unknown>) | undefined;
   /**
@@ -182,16 +211,30 @@ export interface LoadPluginSurfacesOptions {
 export async function loadPluginSurfaces(
   options: LoadPluginSurfacesOptions,
 ): Promise<readonly PluginSurfaceOutcome[]> {
+  const reconciliation = ++reconciliationGeneration;
   const load = options.importModule ?? ((url: string) => import(/* @vite-ignore */ url));
   const probe = options.probe ?? defaultProbe;
   const wanted = options.plugins.filter((one) => one.state === 'trusted' && one.loaded);
+  const wantedIds = new Set(wanted.map((one) => one.id));
+  for (const owner of surfaceGenerations.keys()) {
+    if (!wantedIds.has(owner)) {
+      disposePluginSurface(owner);
+    }
+  }
   const outcomes: PluginSurfaceOutcome[] = [];
   for (const plugin of wanted) {
+    if (reconciliation !== reconciliationGeneration) {
+      break;
+    }
     // eslint-disable-next-line no-await-in-loop -- 顺序加载：插件的顶层代码之间
     // 可能有先后（后一个引前一个挂上的东西），并发起来那个顺序就没了。
-    const outcome = await loadOne(plugin.id, load, probe);
+    const outcome = await loadOne(plugin, load, probe, options.loadStyle ?? loadPluginStylesheet);
     outcomes.push(outcome);
-    options.onOutcome?.(outcome);
+    try {
+      options.onOutcome?.(outcome);
+    } catch {
+      /* 观察者不拥有其他插件的装载生命周期。 */
+    }
   }
   return outcomes;
 }
@@ -202,14 +245,27 @@ async function defaultProbe(url: string): Promise<number> {
 }
 
 async function loadOne(
-  pluginId: string,
+  plugin: LoadPluginSurfacesOptions['plugins'][number],
   load: (url: string) => Promise<unknown>,
   probe: (url: string) => Promise<number>,
+  loadStyle: (url: string) => Promise<UiDisposer>,
 ): Promise<PluginSurfaceOutcome> {
-  const url = pluginAssetUrl(pluginId, PLUGIN_UI_ENTRY);
+  const pluginId = plugin.id;
+  disposePluginSurface(pluginId);
+  const generation = surfaceGenerations.get(pluginId);
+  const controller = new AbortController();
+  surfaceControllers.set(pluginId, controller);
+  const entries = plugin.registers?.ui ?? [PLUGIN_UI_ENTRY];
+  if (entries.length === 0) {
+    return { pluginId, loaded: false, absent: true };
+  }
+  if (entries.length !== 1) {
+    return { pluginId, loaded: false, absent: false, reason: '插件必须声明唯一的界面入口。' };
+  }
+  const url = versionedAssetUrl(pluginId, entries[0]!, plugin.digest);
   let status: number;
   try {
-    status = await probe(url);
+    status = await awaitPluginLoad(probe(url), controller.signal);
   } catch (error) {
     return { pluginId, loaded: false, absent: false, reason: messageOf(error) };
   }
@@ -226,11 +282,72 @@ async function loadOne(
       reason: `界面资源不可用（HTTP ${status}）。`,
     };
   }
+  return activateSurface(
+    pluginId,
+    generation,
+    url,
+    load,
+    loadStyle,
+    controller.signal,
+    plugin.digest,
+  );
+}
+
+function versionedAssetUrl(owner: string, path: string, digest?: string): string {
+  const url = pluginAssetUrl(owner, path);
+  return digest === undefined ? url : `${url}?v=${encodeURIComponent(digest)}`;
+}
+
+async function activateSurface(
+  pluginId: string,
+  generation: number | undefined,
+  url: string,
+  load: (url: string) => Promise<unknown>,
+  loadStyle: (url: string) => Promise<UiDisposer>,
+  signal: AbortSignal,
+  digest?: string,
+): Promise<PluginSurfaceOutcome> {
+  let releaseStyles: UiDisposer | undefined;
+  let releaseModule: UiDisposer | undefined;
+  const current = (): void => {
+    if (surfaceGenerations.get(pluginId) !== generation) {
+      throw new Error('插件界面加载已取消。');
+    }
+  };
+  const dispose = (): void => {
+    try {
+      releaseModule?.();
+    } finally {
+      releaseStyles?.();
+    }
+  };
   try {
-    await load(url);
+    const runtime = await awaitPluginLoad(import('./plugin-ui-runtime.js'), signal);
+    runtime.ensurePluginUiRuntime();
+    current();
+    const namespace = pluginUiModuleOf(await awaitPluginLoad(load(url), signal), pluginId);
+    current();
+    releaseStyles = await loadPluginStyles(
+      (namespace.styles ?? []).map((path) => versionedAssetUrl(pluginId, path, digest)),
+      loadStyle,
+      signal,
+    );
+    current();
+    const installed = appUiModuleHost.install(namespace);
+    releaseModule = installed.dispose;
+    activeSurfaceDisposers.set(pluginId, dispose);
+    await awaitPluginLoad(installed.ready, signal);
+    current();
     return { pluginId, loaded: true, absent: false };
   } catch (error) {
-    // 探得通却 import 不起来：它的顶层代码抛了。三方代码抛出是常态。
+    try {
+      dispose();
+    } catch {
+      /* 原始装载失败仍是本次结果的原因。 */
+    }
+    if (activeSurfaceDisposers.get(pluginId) === dispose) {
+      activeSurfaceDisposers.delete(pluginId);
+    }
     return { pluginId, loaded: false, absent: false, reason: messageOf(error) };
   }
 }

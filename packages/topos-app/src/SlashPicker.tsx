@@ -1,76 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { Button } from 'antd';
 
-import { AgentAvatar } from './AgentAvatar.js';
-import { expertIdentityOf, toneOfName, type AgentIdentity } from './agent-identity.js';
-import { revealInView, type SlashPick, type SlashPickKind } from './slash-picker.js';
+import { AgentIcon } from './AgentIcon.js';
+import type { UiServicesFactory } from '@topos/ui-extension';
+import { PluginMountPoint } from './ui-extensions.js';
+import { revealInView, type SlashPick } from './slash-picker.js';
 import { cx } from './cx.js';
 import styles from './slash-picker.module.css';
 
-/**
- * 这一行**是哪一类**。
- *
- * ## 图标按类固定，不按个体
- *
- * 三类各一枚，且每一枚都与转录里同一件事的图标一致（`agent-identity.ts` 的
- * `TOOL_IDENTITY`）：技能一枚拼图（`Skill`）、专家一枚 `bot`（`expert_create`）、
- * 专家团一枚 `users-round`（`team_start`）。用户在这一列要回答的第一个问题是
- * 「这是技能、专家，还是一个团队」——那三档选中之后发生的事完全不同（插一段引用 /
- * 召来一位专家 / 换掉这一轮的团章）。
- *
- * **这一条推翻了原来的做法**：专家此前走 `expertIdentityOf`，每位一个角色图标
- * （调研员的望远镜、开发工程师的锤子）。那让"个体"一眼可辨、却让"类别"读不出来——
- * 一列里五个各不相同的图标，用户分不出它们是同一类东西。角色图标在转录里仍然照旧
- * （那里要认的正是"派出去的是哪一位"），只有这份清单换成了类别索引。
- *
- * ## 色调仍然按个体
- *
- * 内置专家各自的色（`expertIdentityOf`）、其余按名字哈希（`toneOfName` 同名恒定）。
- * 图标担类别、色调担个体，两级索引都在。固定一个色会让整段清单糊成一片。
- *
- * 团队两档固定 `teal`，与转录里的 `team_start` 同色：「带上这个团队」与「那一行召集」
- * 是同一件事的两个面，两处不同色，色调就从索引退化成噪音。
- */
-function pickIdentity(kind: SlashPickKind, id: string): AgentIdentity {
-  /*
-   * 命令走终端图标：这一列里只有它是"敲下去会执行"的一档，其余全是往正文里插一段
-   * 引用或改这次运行的配法。
-   */
-  if (kind === 'command') {
-    return { label: id, tone: toneOfName(id), icon: 'terminal' };
-  }
-  if (kind === 'team' || kind === 'summon-team') {
-    return { label: id, tone: 'teal', icon: 'users-round' };
-  }
-  if (kind === 'expert') {
-    // 色调取自内置专家自己那份身份，图标换成类别那一枚（见上）。
-    return { ...expertIdentityOf(id), icon: 'bot' };
-  }
-  /*
-   * **召唤得动的专家没有头像**（D3 那条文件服务推后了），落回按名字哈希取色。
-   * 一个专家因为没有头像就整行不渲染，是把装饰当成了必需。
-   */
-  if (kind === 'summon-expert') {
-    return { label: id, tone: toneOfName(id), icon: 'bot' };
-  }
-  return { label: id, tone: toneOfName(id), icon: 'puzzle' };
+function sectionOf(item: SlashPick): string {
+  return item.extension?.source.id ?? 'commands';
 }
-
-/**
- * 分区顺序**必须与 `slashPicks` 拼清单的顺序一致**：这里按 kind 分组渲染，而高亮
- * 下标来自那个拍平的数组，两边顺序一旦错开，上下键就会跳着走。
- */
-const SECTIONS: readonly { kind: SlashPickKind; name: string }[] = [
-  { kind: 'command', name: 'commands' },
-  { kind: 'skill', name: 'skills' },
-  { kind: 'summon-expert', name: 'summon-experts' },
-  { kind: 'summon-team', name: 'summon-teams' },
-  { kind: 'expert', name: 'experts' },
-  { kind: 'team', name: 'teams' },
-];
 
 export function SlashPicker(props: {
   items: readonly SlashPick[];
+  services?: UiServicesFactory | undefined;
   active: number;
   onHover: (index: number) => void;
   onPick: (item: SlashPick) => void;
@@ -85,18 +29,19 @@ export function SlashPicker(props: {
   }, [props.active, props.items]);
   return (
     <div ref={panelRef} className={styles.panel} data-slash-menu="true" role="listbox">
-      {SECTIONS.map((section) => {
+      {[...new Set(props.items.map(sectionOf))].map((section) => {
         const rows = props.items
           .map((item, index) => ({ item, index }))
-          .filter((row) => row.item.kind === section.kind);
+          .filter((row) => sectionOf(row.item) === section);
         if (rows.length === 0) {
           return null;
         }
         return (
-          <div key={section.kind} className={styles.section} data-slash-section={section.name}>
+          <div key={section} className={styles.section} data-slash-section={section}>
             {rows.map(({ item, index }) => (
               <SlashRow
                 key={`${item.kind}:${item.id}`}
+                services={props.services}
                 item={item}
                 index={index}
                 active={index === props.active}
@@ -113,12 +58,14 @@ export function SlashPicker(props: {
 
 function SlashRow(props: {
   item: SlashPick;
+  services?: UiServicesFactory | undefined;
   index: number;
   active: boolean;
   onHover: (index: number) => void;
   onPick: (item: SlashPick) => void;
 }) {
-  const identity = pickIdentity(props.item.kind, props.item.id);
+  const extension = props.item.extension;
+  const mountIcon = extension?.command.mountIcon ?? extension?.source.mountIcon;
   return (
     <Button
       type="text"
@@ -130,23 +77,19 @@ function SlashRow(props: {
       data-asset-id={props.item.id}
       data-asset-kind={props.item.kind}
       {...(props.active ? { 'data-slash-active': 'true' } : {})}
+      data-plugin-owner={extension?.source.owner}
+      data-command-id={extension?.command.id}
       icon={
-        <span className={styles.icon} data-tone={identity.tone} aria-hidden="true">
-          {/*
-           * **有脸就画脸。** 两条来路各管一档，合不到一起：召唤那两档手里有整张卡、
-           * 直接给引用；专家配置卡（`kind: 'expert'`）住在工作区的 `experts/*.json`
-           * 里、不属于任何包，只能按名去查那张全局表。
-           *
-           * **按名查只对 `expert` 那一档开**：技能名与专家名是两个命名空间，
-           * 对所有档开的话，一个与专家撞名的技能会在自己那一行上画出那位专家的脸。
-           */}
-          <AgentAvatar
-            {...(props.item.avatar === undefined ? {} : { avatar: props.item.avatar })}
-            {...(props.item.kind === 'expert' ? { agent: props.item.id } : {})}
-            icon={identity.icon}
-            size={14}
-            fill
-          />
+        <span className={styles.icon} aria-hidden="true">
+          {mountIcon === undefined || extension === undefined ? (
+            <AgentIcon icon={props.item.kind === 'command' ? 'terminal' : 'puzzle'} size={14} />
+          ) : (
+            <PluginMountPoint
+              inline
+              contribution={{ owner: extension.source.owner, id: extension.id, mount: mountIcon }}
+              services={props.services}
+            />
+          )}
         </span>
       }
       onMouseEnter={() => {

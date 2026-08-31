@@ -25,13 +25,10 @@
  * 顺序追加会把两个工具的输出织成乱码；这里改成按 `callId` 定位并就地更新，
  * 输出行数等于并发数而不是事件数。
  */
-import { supersededText } from './artifact.js';
 import { advanceProgress, sealProgress } from './collapse.js';
 import type {
   ActiveSegment,
   ActiveTool,
-  ArtifactPublishedView,
-  ArtifactSupersededView,
   FrozenBody,
   FrozenEntry,
   PromptClosedView,
@@ -348,21 +345,6 @@ function applyToolFinished(
  * 它天生就是冻结的：产物是**快照**，发布那一刻起内容与元数据都不再变，
  * 因此没有任何理由让它在活跃区里占一个每帧重绘的位置。
  */
-function applyArtifactPublished(
-  state: TranscriptState,
-  ledger: TranscriptLedger,
-  event: ArtifactPublishedView,
-): TranscriptState {
-  return freeze(state, ledger, 'artifact', {
-    kind: 'artifact',
-    id: event.id,
-    name: event.name,
-    category: event.category,
-    bytes: event.bytes,
-    labels: event.labels,
-    excerpt: event.excerpt,
-  });
-}
 
 /**
  * 取代关系落成一条通知，而不是回头改那条产出行。
@@ -371,18 +353,6 @@ function applyArtifactPublished(
  * 也不能丢——"我明明看见产出了 v1，怎么资料库里只有 v2"是一个没人答得上来的问题，
  * 而答案本来就在事件流里。
  */
-function applyArtifactSuperseded(
-  state: TranscriptState,
-  ledger: TranscriptLedger,
-  event: ArtifactSupersededView,
-): TranscriptState {
-  return freeze(state, ledger, 'note', {
-    kind: 'note',
-    level: 'info',
-    text: supersededText(event.id, event.by),
-    code: undefined,
-  });
-}
 
 // ── 应答（tasks 第 4 节） ─────────────────────────────────────────────────
 
@@ -484,10 +454,11 @@ export function reduceTranscript(
       return applyToolProgress(state, event);
     case 'tool-finished':
       return applyToolFinished(state, ledger, event);
-    case 'artifact-published':
-      return applyArtifactPublished(state, ledger, event);
-    case 'artifact-superseded':
-      return applyArtifactSuperseded(state, ledger, event);
+    case 'plugin-lines':
+      return freeze(state, ledger, 'plugin-lines', {
+        kind: 'plugin-lines',
+        lines: event.lines.map((line) => ({ ...line })),
+      });
     case 'note':
       // 通知天生就是冻结的：它描述一个已经发生的事实，不会被后续事件改写。
       return freeze(state, ledger, 'note', {

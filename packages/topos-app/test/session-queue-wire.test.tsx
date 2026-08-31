@@ -16,7 +16,7 @@
  * 回执时，凡是提前 `return` 的分支都绕过了那次 push——于是 RPC 明明发出去了，`calls`
  * 里却什么都没有，看起来就像「点了没反应」。这条弯路花掉的时间比这段注释长得多。
  */
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -40,6 +40,12 @@ function queueHost(reply: (method: string) => unknown = () => ({ ok: true })) {
   const host = createFakeHost();
   const original = host.call.bind(host);
   host.call = async (method, params) => {
+    if (method === 'desktop.settings') {
+      return { nameSkipped: true };
+    }
+    if (method === 'model.list') {
+      return { currentId: 'm', profiles: [{ id: 'm' }] };
+    }
     if (method === 'workspace.list') {
       return [{ id: 'main', name: 'main' }];
     }
@@ -76,19 +82,26 @@ async function renderWithQueue(host: ReturnType<typeof queueHost>): Promise<void
   render(
     <App
       bridge={host}
-      initial={{ ...initialState(), currentSessionId: 's1', route: 'transcript' }}
+      initial={{
+        ...initialState(),
+        workspaceId: 'main',
+        currentSessionId: 's1',
+        route: 'transcript',
+      }}
     />,
   );
   await settle();
-  host.emit({
-    type: 'queue',
-    sessionId: 's1',
-    items: [
-      { id: 'q1', text: '甲', at: 1 },
-      { id: 'q2', text: '乙', at: 2 },
-    ],
-  });
-  await settle();
+  await act(async () =>
+    host.emit({
+      type: 'queue',
+      sessionId: 's1',
+      items: [
+        { id: 'q1', text: '甲', at: 1 },
+        { id: 'q2', text: '乙', at: 2 },
+      ],
+    }),
+  );
+  await waitFor(() => expect(document.querySelectorAll('[data-queue-item]')).toHaveLength(2));
 }
 
 describe('队列那四条 RPC', () => {
@@ -166,7 +179,9 @@ describe('排队条与宿主之间那条线', () => {
       sessionId: 's1',
       id: 'q1',
     });
-    expect((document.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('甲');
+    await waitFor(() =>
+      expect((document.querySelector('input[name="text"]') as HTMLInputElement).value).toBe('甲'),
+    );
 
     const editor = document.querySelector('[data-composer-input]') as HTMLElement;
     editor.focus();

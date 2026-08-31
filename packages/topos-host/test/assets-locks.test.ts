@@ -16,13 +16,21 @@ describe('工作区资产隔离', () => {
       await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'skill.write',
+        method: '@topos/plugin-skill.write',
         params: { name: 'alpha', body: '# A' },
       });
       host.selectWorkspace('wb');
-      const listed = await dispatchControl(host, { jsonrpc: '2.0', id: 2, method: 'skill.list' });
+      const listed = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 2,
+        method: '@topos/plugin-skill.list',
+      });
       host.selectWorkspace('wa');
-      const again = await dispatchControl(host, { jsonrpc: '2.0', id: 3, method: 'skill.list' });
+      const again = await dispatchControl(host, {
+        jsonrpc: '2.0',
+        id: 3,
+        method: '@topos/plugin-skill.list',
+      });
 
       /*
        * 断的是**隔离**：`wa` 里写的技能不许串到 `wb` 去。
@@ -51,7 +59,7 @@ describe('资料库契约', () => {
       const missing = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 1,
-        method: 'library.explain',
+        method: '@topos/plugin-artifact.explain',
         params: { id: 'never-id' },
       });
       expect(missing).toMatchObject({ result: { lookup: { kind: 'missing' } } });
@@ -74,14 +82,14 @@ describe('资料库契约', () => {
       const cleaned = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 2,
-        method: 'library.explain',
+        method: '@topos/plugin-artifact.explain',
         params: { id: artifact.id },
       });
       expect(cleaned).toMatchObject({ result: { lookup: { kind: 'cleaned' } } });
       const retrieve = await dispatchControl(host, {
         jsonrpc: '2.0',
         id: 3,
-        method: 'library.retrieve',
+        method: '@topos/plugin-artifact.retrieve',
         params: { id: artifact.id },
       });
       expect(retrieve).toMatchObject({ error: { data: { code: 'LIBRARY_CLEANED' } } });

@@ -66,13 +66,16 @@ import {
 } from '@topos/core';
 
 import { HostError } from './errors.js';
+import { BRAND_NAME } from './brand.js';
 import type { ToposHost } from './host.js';
 import {
   loadedKernelPluginsOf,
+  kernelPluginRestartRequired,
   reloadKernelPlugins,
   revokeKernelPluginContributions,
 } from './kernel-plugins.js';
-import { removeManagedDirectory } from './asset-remove-rpc.js';
+import { removeManagedDirectory } from './managed-directory.js';
+import { BUILTIN_PLUGIN_MODULES } from '@topos/builtin-plugins';
 
 /**
  * 用户刚在插件页上点过、**还没被兑现**的那一次许可：id → 他批的那份摘要。
@@ -127,6 +130,7 @@ export interface KernelPluginRow {
   readonly approvedDigest?: string | undefined;
   /** 这个进程里已经 import 起来了没有。**与"批过"是两回事**。 */
   readonly loaded: boolean;
+  readonly restartRequired?: boolean;
 }
 
 export interface KernelPluginListing {
@@ -157,6 +161,9 @@ export async function listKernelPlugins(host: ToposHost): Promise<KernelPluginLi
       state: entry.verdict.kind,
       ...(entry.verdict.kind === 'changed' ? { approvedDigest: entry.verdict.approvedDigest } : {}),
       loaded: loaded.has(entry.id),
+      ...(kernelPluginRestartRequired(host, entry.id) && entry.verdict.kind === 'trusted'
+        ? { restartRequired: true }
+        : {}),
     })),
     rejected: survey.rejected.map((one) => ({ id: one.id, root: one.root, error: one.reason })),
   };
@@ -188,6 +195,18 @@ export async function removeKernelPlugin(
   host: ToposHost,
   id: string,
 ): Promise<KernelPluginRemoval> {
+  if (!/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(id)) {
+    throw new HostError(
+      'INVALID_PLUGIN_OWNER',
+      '插件标识不是有效的包名。请从已安装插件列表选择后重试。',
+    );
+  }
+  if (BUILTIN_PLUGIN_MODULES.some((definition) => definition.manifest.id === id)) {
+    throw new HostError(
+      'BUILTIN_PLUGIN_IMMUTABLE',
+      '随应用发行的插件不能从此处删除。可在插件设置中停用对应能力。',
+    );
+  }
   const survey = await surveyKernelPlugins({ layout: host.process.layout });
   const discovered = survey.entries.find((one) => one.id === id);
   const rejected = survey.rejected.find((one) => one.id === id);
@@ -291,6 +310,7 @@ export async function revokeKernelPlugin(
 export interface KernelPluginApproval {
   readonly id: string;
   readonly loaded: boolean;
+  readonly restartRequired?: boolean;
   readonly reason?: string | undefined;
 }
 
@@ -325,13 +345,32 @@ export async function approveKernelPlugin(
   if (loadedKernelPluginsOf(host).has(id)) {
     return { id, loaded: true };
   }
+  if (kernelPluginRestartRequired(host, id)) {
+    if (entry.verdict.kind !== 'trusted') {
+      throw new HostError(
+        'PLUGIN_RESTART_REQUIRED',
+        `该插件已有等待重启的版本，当前内容又发生了变化。请先重新启动 ${BRAND_NAME}，再审阅并批准新的内容。`,
+      );
+    }
+    return {
+      id,
+      loaded: false,
+      restartRequired: true,
+      reason: `插件资源需要重新启动 ${BRAND_NAME} 后启用。`,
+    };
+  }
   const table = stagedOf(host);
   table.set(id, digest);
   try {
     const outcomes = await reloadKernelPlugins(host);
     const mine = outcomes.find((one) => one.id === id);
     if (mine === undefined || !mine.loaded) {
-      return { id, loaded: false, reason: mine?.reason ?? '本轮装配未加载该插件。' };
+      return {
+        id,
+        loaded: false,
+        ...(kernelPluginRestartRequired(host, id) ? { restartRequired: true } : {}),
+        reason: mine?.reason ?? '本轮装配未加载该插件。',
+      };
     }
     return { id, loaded: true };
   } finally {

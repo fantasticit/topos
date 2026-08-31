@@ -116,7 +116,7 @@ describe('团队节里的派活规程', () => {
     const withTeam = await assembleWith(CONFIG);
     const without = await assembleWith(undefined);
 
-    expect(withTeam.sections.some((section) => section.id === 'team')).toBe(true);
+    expect(withTeam.sections.some((section) => section.id === 'topos_plugin_team.main')).toBe(true);
     // work_create / work_update：派活与推进各一个，缺哪个模型都走不完这条路。
     expect(withTeam.text).toContain(WORK_TOOL_NAMES[0]);
     expect(withTeam.text).toContain(WORK_TOOL_NAMES[1]);
@@ -190,7 +190,7 @@ describe('团队节里的派活规程', () => {
 
     expect(withTeam.text).not.toContain('没有等成员的入口');
     // 对照：这一节确实还在，只是那句话没了。
-    expect(withTeam.sections.some((section) => section.id === 'team')).toBe(true);
+    expect(withTeam.sections.some((section) => section.id === 'topos_plugin_team.main')).toBe(true);
   });
 
   /**
@@ -224,7 +224,8 @@ describe('团队节里的派活规程', () => {
       ...schemaFieldsOf(WORK_TOOL_NAMES[0]),
       ...schemaFieldsOf(WORK_TOOL_NAMES[1]),
     ]);
-    const tokens = body.match(/[a-z][a-z0-9]*(?:_[a-z0-9]+)+/g) ?? [];
+    const content = body.replace(/^---\n[\s\S]*?\n---\n/, '');
+    const tokens = content.match(/[a-z][a-z0-9]*(?:_[a-z0-9]+)+/g) ?? [];
 
     expect(tokens.length).toBeGreaterThan(0);
     expect(tokens.filter((token) => !allowed.has(token))).toEqual([]);

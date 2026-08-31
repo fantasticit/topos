@@ -16,13 +16,13 @@ import { openSessionLog } from '@topos/core';
 import type { SessionEvent } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
-import { automationSessionIdOf } from '@/automation/dispatch.js';
+import { automationSessionIdOf } from '@topos/plugin-automation/node';
 import {
   automationRunsDirSegments,
   automationTaskDirSegments,
   type AutomationTask,
 } from '@topos/plugin-automation';
-import { automationStoreFor } from '@/automation/wiring.js';
+import { automationStoreFor } from '@topos/plugin-automation/node';
 import { collectDiagnosticsTargets } from '@/diagnostics/targets.js';
 import type { ToposHost } from '@/host.js';
 
@@ -194,9 +194,9 @@ describe('diagnostics.targets 的对话那一组', () => {
 
       const targets = await collectDiagnosticsTargets(host);
 
-      expect(targets.sessions.find((one) => one.sessionId === sessionId)?.automationTaskId).toBe(
-        TASK.taskId,
-      );
+      expect(
+        targets.resources.find((one) => one.resourceId === TASK.taskId)?.sessionRefs,
+      ).toContainEqual({ sessionId, workspaceId: 'w1' });
     });
   });
 
@@ -214,7 +214,9 @@ describe('diagnostics.targets 的对话那一组', () => {
       const targets = await collectDiagnosticsTargets(host);
 
       expect(
-        targets.sessions.find((one) => one.sessionId === 'auto-nobody-123')?.automationTaskId,
+        targets.resources.find((one) =>
+          one.sessionRefs?.some((ref) => ref.sessionId === 'auto-nobody-123'),
+        ),
       ).toBeUndefined();
     });
   });
@@ -233,8 +235,12 @@ describe('diagnostics.targets 的定时任务那一组', () => {
 
       const targets = await collectDiagnosticsTargets(host);
 
-      expect(targets.tasks).toEqual([
-        { taskId: 'daily-report', name: '每日晨报', enabled: true, runCount: 1 },
+      expect(targets.resources).toEqual([
+        expect.objectContaining({
+          resourceId: 'daily-report',
+          owner: '@topos/plugin-automation',
+          sessionRefs: [],
+        }),
       ]);
     });
   });
@@ -252,9 +258,12 @@ describe('diagnostics.targets 的定时任务那一组', () => {
 
       const targets = await collectDiagnosticsTargets(host);
 
-      const broken = targets.tasks.find((one) => one.taskId === 'broken-one');
-      expect(broken?.unreadable ?? '').not.toBe('');
-      expect(targets.tasks.map((one) => one.taskId).sort()).toEqual(['broken-one', 'daily-report']);
+      const broken = targets.resources.find((one) => one.resourceId === 'broken-one');
+      expect(broken?.detail ?? '').not.toBe('');
+      expect(targets.resources.map((one) => one.resourceId).sort()).toEqual([
+        'broken-one',
+        'daily-report',
+      ]);
     });
   });
 });
@@ -326,7 +335,8 @@ describe('清单上那个运行记录数', () => {
 
       const targets = await collectDiagnosticsTargets(host);
 
-      expect(targets.tasks.find((one) => one.taskId === TASK.taskId)?.runCount).toBe(2);
+      expect(await automationStoreFor(host).countRuns(TASK.taskId)).toBe(2);
+      expect(targets.resources.find((one) => one.resourceId === TASK.taskId)).toBeDefined();
     });
   });
 
@@ -344,10 +354,10 @@ describe('清单上那个运行记录数', () => {
 
       const targets = await collectDiagnosticsTargets(host);
 
-      const row = targets.tasks.find((one) => one.taskId === TASK.taskId);
-      expect(row?.runCount).toBeUndefined();
+      const row = targets.resources.find((one) => one.resourceId === TASK.taskId);
+      expect(row).toBeDefined();
       // 数不出来不影响它被勾中、被导出——那才是这条任务此刻最需要的。
-      expect(row?.name).toBe(TASK.name);
+      expect(row?.label).toBe(TASK.name);
     });
   });
 });

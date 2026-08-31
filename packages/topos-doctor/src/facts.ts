@@ -54,16 +54,10 @@ export interface SandboxFacts {
   readonly detail: string;
 }
 
-export interface SkillFacts {
-  readonly discovered: boolean;
-  readonly names: readonly string[];
-  readonly detail: string;
-}
-
 export interface DoctorFacts {
   readonly endpoint: EndpointFacts;
   readonly sandbox: SandboxFacts;
-  readonly skills: SkillFacts;
+  readonly plugins?: Readonly<Record<string, unknown>>;
 }
 
 /** 档位从紧到松。只有两档，但比较写成序，加档时不必回来改判据。 */

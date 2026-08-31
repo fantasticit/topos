@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { SANDBOX_ENFORCEMENTS } from '@topos/core';
+import { pluginDiagnosticReports } from '@topos/doctor';
 import type { SandboxEnforcement } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -38,6 +39,16 @@ import { CLI_VERSION } from '@/version.js';
 
 import { makeHome } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
+
+const SKILL_DIAGNOSTIC = '@topos/plugin-skill:skill.catalog';
+interface SkillProbe {
+  readonly discovered: boolean;
+  readonly names: readonly string[];
+  readonly detail: string;
+}
+function skillFacts(facts: DoctorFacts): SkillProbe {
+  return facts.plugins?.[SKILL_DIAGNOSTIC] as SkillProbe;
+}
 
 const homes: TempHome[] = [];
 
@@ -63,7 +74,7 @@ const UNREACHABLE: EndpointProbe = async () => ({ ok: false, detail: 'connect EC
 function factsWith(overrides: {
   endpoint?: Partial<DoctorFacts['endpoint']>;
   sandbox?: Partial<DoctorFacts['sandbox']>;
-  skills?: Partial<DoctorFacts['skills']>;
+  skills?: Partial<SkillProbe>;
 }): DoctorFacts {
   return {
     endpoint: {
@@ -88,11 +99,58 @@ function factsWith(overrides: {
       detail: '所承诺的文件效果均由内核强制',
       ...overrides.sandbox,
     },
-    skills: { discovered: true, names: [], detail: '工作区里没有技能目录', ...overrides.skills },
+    plugins: {
+      [SKILL_DIAGNOSTIC]: {
+        discovered: true,
+        names: [],
+        detail: '工作区里没有技能目录',
+        ...overrides.skills,
+        presentation: {
+          label: '技能',
+          summary: [
+            overrides.skills?.detail ?? '目录为空',
+            ...(overrides.skills?.names ?? []),
+          ].join('，'),
+        },
+      },
+    },
   };
 }
 
 describe('端点连通性：真去问，不看配置里写了什么', () => {
+  it.each([42, { state: 'raw-state' }])(
+    '没有 presentation 的旧诊断 %j 仍能生成报告',
+    async (snapshot) => {
+      const base = await collectDoctorFacts({
+        io: capture().io,
+        env: { [ENV_KEYS.home]: home().home },
+        probeEndpoint: REACHABLE,
+      });
+      const facts = { ...base, plugins: { 'probe:legacy': snapshot } };
+      const reports = pluginDiagnosticReports(facts.plugins, 'flat');
+      expect(reports).toHaveLength(1);
+      expect(formatDoctor(facts)).toContain(`${reports[0]?.label}：${reports[0]?.summary}`);
+      expect(formatDoctor(facts)).toContain('probe:legacy');
+      expect(formatDoctor(facts)).not.toContain('raw-state');
+    },
+  );
+  it('真实插件诊断给出可读摘要，统计贡献不污染 doctor 正文', async () => {
+    const facts = await collectDoctorFacts({
+      io: capture().io,
+      env: { [ENV_KEYS.home]: home().home },
+      probeEndpoint: REACHABLE,
+    });
+    const keys = Object.keys(facts.plugins ?? {});
+    expect(keys).toContain(SKILL_DIAGNOSTIC);
+    expect(keys.some((key) => key.endsWith('subagent.statistics'))).toBe(false);
+    const reports = pluginDiagnosticReports(facts.plugins, 'flat');
+    expect(reports.map((one) => one.key).sort()).toEqual([...keys].sort());
+    for (const report of reports) {
+      expect(formatDoctor(facts)).toContain(`${report.label}：${report.summary}`);
+      expect(formatDoctor(facts)).not.toContain(report.key);
+    }
+    expect(reports).toHaveLength(keys.length);
+  });
   it('未配置端点时点名缺了哪几项，且**一个请求都不发**', async () => {
     let probed = 0;
     const facts = await collectDoctorFacts({
@@ -171,7 +229,7 @@ describe('端点连通性：真去问，不看配置里写了什么', () => {
 
     expect(facts.endpoint.reachable).toBe(false);
     // 另外两项必须仍然是**结论**，而不是缺席。
-    expect([typeof facts.sandbox.available, typeof facts.skills.discovered]).toEqual([
+    expect([typeof facts.sandbox.available, typeof skillFacts(facts).discovered]).toEqual([
       'boolean',
       'boolean',
     ]);
@@ -266,8 +324,8 @@ describe('技能发现：真去列一遍，且列的是本机将要用的那个�
 
     // 断的是"真去列了一遍"，不是"这个工作区恰好只有这一个"——包自带一批技能之后
     // 后者不再成立，而要守的东西一个字没变。
-    expect(facts.skills.discovered).toBe(true);
-    expect([...facts.skills.names]).toContain('alpha-skill');
+    expect(skillFacts(facts).discovered).toBe(true);
+    expect([...skillFacts(facts).names]).toContain('alpha-skill');
   });
 
   it('工作区不存在时技能这一项报失败，**另外两项照常给出**', async () => {
@@ -277,8 +335,8 @@ describe('技能发现：真去列一遍，且列的是本机将要用的那个�
       probeEndpoint: REACHABLE,
     });
 
-    expect([facts.skills.discovered, facts.endpoint.reachable]).toEqual([false, true]);
-    expect(facts.skills.detail).not.toBe('');
+    expect([skillFacts(facts).discovered, facts.endpoint.reachable]).toEqual([false, true]);
+    expect(skillFacts(facts).detail).not.toBe('');
   });
 
   it('自检看的是 `ws use` 选中的那个工作区，不是永远看内置默认', async () => {
@@ -295,7 +353,7 @@ describe('技能发现：真去列一遍，且列的是本机将要用的那个�
      * 从前写的是 `toEqual(['only-here'])`：包自带技能之后它一定不成立，
      * 但即使当初，它也顺带把"这个工作区里还有没有别的"一起断了，而那不是本条的意图。
      */
-    expect([...facts.skills.names]).toContain('only-here');
+    expect([...skillFacts(facts).names]).toContain('only-here');
   });
 
   it('技能发现失败与"一个技能都没有"不是同一句话', () => {

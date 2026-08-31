@@ -5,6 +5,7 @@ import { CircleCheck, CircleDashed, CircleX } from 'lucide-react';
 import type { ReplayEntry, ReplayToolCall } from '@topos/core/observability';
 
 import { MentionText } from './MentionText.js';
+import { usePresentationRevision } from './ui-extensions.js';
 import {
   replayEntryBodyOf,
   replayEntryHasBody,
@@ -32,16 +33,17 @@ import styles from './session-replay.module.css';
  * 把它们折进"出错"那一档，"这次运行死在哪儿"就再也读不出来了，而屏幕上毫无破绽。
  */
 export function ReplayEntryRow(props: { entry: ReplayEntry }) {
+  const revision = usePresentationRevision();
   const view = replayEntryViewOf(props.entry);
   const [open, setOpen] = useState(false);
   /*
    * **截断推迟到真的展开那一刻**，与工具入参同一条：一次回放里几十条提示词，
    * 整页渲染时把每一条都切一遍是白烧，而多数时候没人点开。
    */
-  const body = useMemo(
-    () => (open ? replayEntryBodyOf(props.entry) : undefined),
-    [open, props.entry],
-  );
+  const body = useMemo(() => {
+    void revision;
+    return open ? replayEntryBodyOf(props.entry) : undefined;
+  }, [open, props.entry, revision]);
   return (
     <div className={styles.entry} data-replay-entry="" data-kind={view.kind} data-seq={view.seq}>
       <div className={styles.entryHead}>

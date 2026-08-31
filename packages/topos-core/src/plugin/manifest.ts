@@ -142,6 +142,14 @@ export const KERNEL_REGISTER_KEYS = [
   'ui',
   'prompts',
   'commands',
+  'capabilities',
+  'control',
+  'cli',
+  'lifecycle',
+  'diagnostics',
+  'services',
+  'runtime',
+  'presentations',
 ] as const;
 type KernelRegisterKey = (typeof KERNEL_REGISTER_KEYS)[number];
 
@@ -243,7 +251,7 @@ const NAME_RULES: Partial<Record<FlatRegisterKey, (name: string, id: PluginId) =
  */
 const STRUCTURED_ITEM_KEYS = {
   prompts: ['id', 'order', 'when'],
-  interceptors: ['id', 'order'],
+  interceptors: ['id', 'order', 'phase'],
 } as const satisfies Record<StructuredRegisterKey, readonly string[]>;
 
 /**
@@ -263,7 +271,12 @@ function structuredItems(
   raw: Record<string, unknown>,
   field: StructuredRegisterKey,
   id: PluginId,
-): readonly { readonly id: string; readonly order: number; readonly when?: string }[] {
+): readonly {
+  readonly id: string;
+  readonly order: number;
+  readonly when?: string;
+  readonly phase?: 'preparation' | 'extension';
+}[] {
   const value = raw[field];
   if (value === undefined) {
     return Object.freeze([]);
@@ -288,10 +301,14 @@ function structuredItems(
         `${what}（${entryId}）的 order 必须是整数，收到：${JSON.stringify(order) ?? 'undefined'}。`,
       );
     }
+    const phase = entry.phase;
+    if (phase !== undefined && phase !== 'preparation' && phase !== 'extension') {
+      throw invalid(`${what} 的 phase 必须是 preparation 或 extension。`);
+    }
     return Object.freeze(
       allowed.includes('when')
         ? { id: entryId, order, when: requiredString(entry, 'when', `${what}（${entryId}）`) }
-        : { id: entryId, order },
+        : { id: entryId, order, ...(phase === undefined ? {} : { phase }) },
     );
   });
   return Object.freeze(items);
@@ -321,6 +338,14 @@ function parseRegistrations(raw: Record<string, unknown>, id: PluginId): KernelP
     experts: [],
     ui: [],
     commands: [],
+    capabilities: [],
+    control: [],
+    cli: [],
+    lifecycle: [],
+    diagnostics: [],
+    services: [],
+    runtime: [],
+    presentations: [],
   };
   for (const key of FLAT_REGISTER_KEYS) {
     const names = registerNames(declared, key, id);
@@ -336,8 +361,11 @@ function parseRegistrations(raw: Record<string, unknown>, id: PluginId): KernelP
     id,
   ) as readonly KernelPluginInterceptor[];
   const registers: KernelPluginRegistrations = Object.freeze({ ...flat, prompts, interceptors });
+  if (registers.ui.length > 1) {
+    throw invalid(`插件 ${id} 只能声明一个前端入口；请在包内聚合界面贡献。`);
+  }
   // **全空按全集算**：漏掉新加的那一档，等于那一档白加（一个只贡献专家的包仍被拒）。
-  if (KERNEL_REGISTER_KEYS.every((key) => registers[key].length === 0)) {
+  if (KERNEL_REGISTER_KEYS.every((key) => (registers[key]?.length ?? 0) === 0)) {
     /*
      * **全空即拒**，而且拒的理由恰恰不是"它没用"：把模块拉进本进程这个动作
      * 本身就会跑它的顶层代码，一个什么都不注册的包照样能在本进程里做任何事。

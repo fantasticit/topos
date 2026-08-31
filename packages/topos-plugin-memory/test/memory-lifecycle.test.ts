@@ -30,7 +30,18 @@
  */
 import fs from 'node:fs';
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { MEMORY_BUILTIN_PLUGIN } from '@/node/builtin-plugin';
+
+let pluginRegistry = createKernelPluginRegistry();
+beforeEach(async () => {
+  pluginRegistry = createKernelPluginRegistry();
+  await activateKernelPluginDefinition(pluginRegistry, MEMORY_BUILTIN_PLUGIN, {
+    provenance: 'builtin',
+  });
+});
+afterEach(() => pluginRegistry.dispose());
 
 import {
   beginRun,

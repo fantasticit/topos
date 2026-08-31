@@ -1,0 +1,37 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "paths": {
+      "@topos/plugin-genui": ["../topos-plugin-genui/src/index.ts"],
+      "@topos/plugin-genui/ui": ["../topos-plugin-genui/src/ui/index.tsx"],
+      "@/*": ["./src/*"],
+      "@topos/plugin-automation/node": ["../topos-plugin-automation/src/node/index.ts"],
+      "@topos/plugin-automation/ui": ["../topos-plugin-automation/src/ui/index.tsx"],
+      "@topos/ui-extension/antd": ["../topos-ui-extension/src/antd.ts"],
+      "@topos/ui-extension": ["../topos-ui-extension/src/index.ts"],
+      "@topos/core/protocol": ["../topos-core/src/protocol/index.ts"],
+      "@topos/core/extension": ["../topos-core/src/extension/index.ts"],
+      "@topos/core/health": ["../topos-core/src/health/index.ts"],
+      "@topos/core": ["../topos-core/src/index.ts"]
+    },
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": false
+  },
+  "include": ["src", "test"],
+  "exclude": ["node_modules", "dist"]
+}

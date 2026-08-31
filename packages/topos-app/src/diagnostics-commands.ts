@@ -3,7 +3,7 @@
  *
  * ## 三条各回答一个问题
  *
- *  - `targets`——**有哪些可挑的**。宿主扫盘上的定时任务与对话，不读任何一份完整日志。
+ *  - `targets`——**有哪些可挑的**。宿主扫盘上的插件资源与对话，不读任何一份完整日志。
  *  - `export`——**把挑中的那些原样交出去**，回它落在哪、有多大。
  *  - `reveal-export`——**把落点打开给用户看**。
  *
@@ -14,7 +14,7 @@
  *
  * ## 失败一律往上抛
  *
- * 与 `automation-commands.ts` 同一条纪律：`catch { return 空 }` 会让一次故障与
+ * 失败必须保持可见：`catch { return 空 }` 会让一次故障与
  * 「这台机器上一条都没有」在屏幕上完全同形，而两者的下一步毫无关系。
  *
  * ## 认不出的字段一律降级成"没有"，不猜
@@ -28,7 +28,7 @@ import type {
   DiagnosticsSelectionView,
   DiagnosticsSessionTargetView,
   DiagnosticsTargetsView,
-  DiagnosticsTaskTargetView,
+  DiagnosticsResourceTargetView,
 } from './diagnostics-view.js';
 
 export const DIAGNOSTICS_TARGETS = 'diagnostics.targets';
@@ -51,18 +51,16 @@ function rowsOf(value: unknown): readonly Record<string, unknown>[] {
   return Array.isArray(value) ? value.map(recordOf) : [];
 }
 
-function taskTargetOf(raw: Record<string, unknown>): DiagnosticsTaskTargetView {
+function resourceTargetOf(raw: Record<string, unknown>): DiagnosticsResourceTargetView {
   return {
-    taskId: stringOf(raw.taskId),
-    // 名字读不出来时退回标识：那是这份配置唯一还说得出的东西，总好过一行空白。
-    name: stringOf(raw.name) === '' ? stringOf(raw.taskId) : stringOf(raw.name),
-    enabled: raw.enabled === true,
-    // **缺席原样传下去**：`countOf` 会把它压成 0，而 0 在界面上是「尚无运行记录」
-    // ——一句肯定的假话。这一格的三档（有几条 / 一条没有 / 没取到）必须都过得来。
-    ...(typeof raw.runCount === 'number' && Number.isFinite(raw.runCount)
-      ? { runCount: raw.runCount }
-      : {}),
-    unreadable: stringOf(raw.unreadable),
+    owner: stringOf(raw.owner),
+    resourceId: stringOf(raw.resourceId),
+    label: stringOf(raw.label) || stringOf(raw.resourceId),
+    detail: stringOf(raw.detail),
+    sessionRefs: rowsOf(raw.sessionRefs).map((ref) => ({
+      sessionId: stringOf(ref.sessionId),
+      workspaceId: stringOf(ref.workspaceId),
+    })),
   };
 }
 
@@ -72,7 +70,6 @@ function sessionTargetOf(raw: Record<string, unknown>): DiagnosticsSessionTarget
     workspaceId: stringOf(raw.workspaceId),
     createdAt: countOf(raw.createdAt),
     title: stringOf(raw.title),
-    automationTaskId: stringOf(raw.automationTaskId),
   };
 }
 
@@ -80,9 +77,9 @@ function sessionTargetOf(raw: Record<string, unknown>): DiagnosticsSessionTarget
 export async function loadDiagnosticsTargets(bridge: HostBridge): Promise<DiagnosticsTargetsView> {
   const raw = recordOf(await bridge.call(DIAGNOSTICS_TARGETS, {}));
   return {
-    tasks: rowsOf(raw.tasks)
-      .map(taskTargetOf)
-      .filter((one) => one.taskId !== ''),
+    resources: rowsOf(raw.resources)
+      .map(resourceTargetOf)
+      .filter((one) => one.resourceId !== '' && one.owner !== ''),
     sessions: rowsOf(raw.sessions)
       .map(sessionTargetOf)
       .filter((one) => one.sessionId !== ''),
@@ -105,13 +102,13 @@ export async function exportDiagnostics(
   /*
    * **两组一律照原样发出去，空数组也发。**
    *
-   * 宿主那边"两样都缺席"是全导。只勾了对话、一条定时任务都没勾的那一次，如果把空
+   * 宿主那边"两样都缺席"是全导。只勾了对话、一条插件资源都没勾的那一次，如果把空
    * 数组省掉，发出去的就变成"我没表达过选择"——于是他勾了两条对话，拿回来的是这台
    * 机器上的全部任务正文。
    */
   const raw = recordOf(
     await bridge.call(DIAGNOSTICS_EXPORT, {
-      taskIds: [...selection.taskIds],
+      plugins: selection.plugins,
       sessionIds: [...selection.sessionIds],
     }),
   );
@@ -129,8 +126,7 @@ export async function exportDiagnostics(
   }
   return {
     path: target,
-    taskCount: countOf(raw.taskCount),
-    runCount: countOf(raw.runCount),
+    resourceCount: countOf(raw.resourceCount),
     sessionCount: countOf(raw.sessionCount),
     bytes: countOf(raw.bytes),
   };

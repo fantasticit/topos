@@ -99,7 +99,7 @@ async function applyTypography(
     return declined();
   }
   // **只带这次要改的项**：端口的 `write` 是合并的，用户选中的主题与明暗原样留着。
-  config.appearance.write({
+  await config.appearance.write({
     ...(font === undefined ? {} : { font }),
     ...(size.value === undefined ? {} : { typeSize: size.value }),
   });

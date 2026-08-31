@@ -329,8 +329,7 @@ describe('控制面响应解析', () => {
       state.workspaces[0]?.id,
       state.sessions[0]?.sessionId,
       state.models[0]?.apiKeySet,
-      state.library[0]?.status,
-    ]).toEqual(['w1', 'sx', true, 'cleaned']);
+    ]).toEqual(['w1', 'sx', true]);
     const selected = await ensureWorkspace(host, 'w1', state.workspaces);
     const session = await startSession(host, selected.id);
     const models = modelListOf({ currentId: 'p1', profiles: [{ id: 'p1' }] });

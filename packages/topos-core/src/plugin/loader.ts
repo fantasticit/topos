@@ -118,6 +118,14 @@ export interface KernelPluginOutcome {
 export interface GlobalRegistrationSnapshot {
   readonly events: readonly string[];
   readonly interceptors: readonly string[];
+  readonly capabilities?: readonly string[] | undefined;
+  readonly control?: readonly string[] | undefined;
+  readonly cli?: readonly string[] | undefined;
+  readonly lifecycle?: readonly string[] | undefined;
+  readonly diagnostics?: readonly string[] | undefined;
+  readonly services?: readonly string[] | undefined;
+  readonly runtime?: readonly string[] | undefined;
+  readonly presentations?: readonly string[] | undefined;
 }
 
 export interface KernelPluginLoadOptions<R> {
@@ -162,6 +170,8 @@ export interface KernelPluginLoadOptions<R> {
    * core 自己那七条拦截器的账。
    */
   readonly globalRegistrations?: (() => GlobalRegistrationSnapshot) | undefined;
+  /** activate 失败时撤销这个插件已登记的全部贡献；缺席只用于自定义注册面。 */
+  readonly rollbackPlugin?: ((pluginId: PluginId) => void | Promise<void>) | undefined;
 }
 
 interface Ctx<R> {
@@ -251,6 +261,17 @@ function addedSince(before: readonly string[], after: readonly string[]): readon
   return after.filter((one) => !had.has(one));
 }
 
+function undeclaredNames(
+  before: readonly string[] | undefined,
+  declared: readonly string[] | undefined,
+  after: readonly string[] | undefined,
+  label: string,
+): readonly string[] {
+  return addedSince([...(before ?? []), ...(declared ?? [])], after ?? []).map(
+    (one) => `${label} ${one}`,
+  );
+}
+
 /**
  * 对账：这一个插件**实际往两张全局表里加的**，减去**它声明过的**。
  *
@@ -278,6 +299,19 @@ function reportUndeclared<R>(
       [...before.interceptors, ...declared.interceptors.map((one) => one.id)],
       after.interceptors,
     ).map((one) => `拦截器 ${one}`),
+    ...undeclaredNames(before.capabilities, declared.capabilities, after.capabilities, '能力'),
+    ...undeclaredNames(before.control, declared.control, after.control, '控制方法'),
+    ...undeclaredNames(before.cli, declared.cli, after.cli, '顶层命令'),
+    ...undeclaredNames(before.lifecycle, declared.lifecycle, after.lifecycle, '生命周期'),
+    ...undeclaredNames(
+      before.presentations,
+      declared.presentations,
+      after.presentations,
+      '事件呈现',
+    ),
+    ...undeclaredNames(before.diagnostics, declared.diagnostics, after.diagnostics, '诊断项'),
+    ...undeclaredNames(before.services, declared.services, after.services, '作用域对象'),
+    ...undeclaredNames(before.runtime, declared.runtime, after.runtime, '运行上下文'),
   ];
   /*
    * **`prompts` 与 `commands` 两档暂时不在对账里**，而这不是遗漏：对账的形状是
@@ -321,6 +355,16 @@ async function activate<R>(ctx: Ctx<R>, pkg: KernelPluginPackage): Promise<Kerne
     const registry = ctx.options.registryFor?.(pkg.manifest.id, pkg.root) ?? ctx.options.registry;
     await activateFn.call(loaded, registry);
   } catch (error) {
+    try {
+      await ctx.options.rollbackPlugin?.(pkg.manifest.id);
+    } catch (rollbackError: unknown) {
+      return denied(
+        ctx as Ctx<unknown>,
+        pkg,
+        'plugin-load-failed',
+        `激活失败（${messageOf(error)}），且原子回滚失败（${messageOf(rollbackError)}）。`,
+      );
+    }
     return denied(ctx as Ctx<unknown>, pkg, 'plugin-load-failed', messageOf(error));
   }
   const after = ctx.options.globalRegistrations?.();

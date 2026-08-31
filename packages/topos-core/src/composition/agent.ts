@@ -45,7 +45,7 @@ import { instantiateExpertTools, personaOverrideOf } from '../expert/index.js';
 import type { AgentDefinition } from '../expert/index.js';
 import { CONTEXT_TOOL_NAMES, type Tool } from '../tools/index.js';
 
-import { assembleAgentPrompt } from './prompt-sections.js';
+import { agentPromptContextOf } from './prompt-sections.js';
 import { promptFlagsOf } from './prompt-flags.js';
 import { promptVarsOf } from './prompt-vars.js';
 
@@ -239,8 +239,7 @@ async function recordPrompt(
   }
   const workspace = run.session.workspace;
   const overrides = overridesOf(config);
-  const assembled = assembleAgentPrompt({
-    core: await workspace.prompts.sections(),
+  const context = agentPromptContextOf({
     flags: promptFlagsOf({ ...config, mode }),
     /*
      * **核心闭集只剩 `workspaceRoot` 一个了。**
@@ -273,6 +272,19 @@ async function recordPrompt(
      */
     ...(overrides.length === 0 ? {} : { overrides }),
   });
+  const assembled = await workspace.prompts.assemble(context, overrides);
+  for (const issue of assembled.issues ?? []) {
+    const notice = {
+      type: 'notice' as const,
+      level: 'warn' as const,
+      code: 'PLUGIN_PROMPT_ISOLATED',
+      message:
+        `插件 ${JSON.stringify(issue.owner)} 的提示词已停用，本次运行继续。` +
+        `错误码：${issue.code}；来源：${JSON.stringify(issue.sources)}；${issue.message}。请修复插件提示词后重新加载。`,
+    };
+    await run.session.log.append([{ ...notice, type: 'session.notice' }]);
+    config.events?.(notice);
+  }
   await recordSystemPrompt(run.session.log, assembled);
 }
 

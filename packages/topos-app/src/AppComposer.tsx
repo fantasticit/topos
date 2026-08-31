@@ -1,8 +1,7 @@
 /* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
 import { useEffect, useRef, useState } from 'react';
 
-import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
-import { listedExperts, listedSkills } from './app-state.js';
+import type { AppAction, AppState } from './app-state.js';
 import { ComposerAnswer } from './ComposerAnswer.js';
 import { ComposerEditor, type ComposerEditorHandle } from './ComposerEditor.js';
 import type { Mention } from './mention.js';
@@ -10,17 +9,15 @@ import { ComposerModel } from './ComposerModel.js';
 import { ComposerFooter } from './ComposerFooter.js';
 import { ComposerAttach } from './ComposerAttach.js';
 import { ComposerPlus } from './ComposerPlus.js';
-import { SummonChip } from './SummonChip.js';
-import type { SummonPort } from './use-summon.js';
-import type { TeamPicker } from './use-team-picker.js';
 import { uploadAsMention, type UploadFile } from './attachments.js';
 import type { PendingRequest, RequestAnswer } from './pending-request.js';
 import { SlashPicker } from './SlashPicker.js';
-import { FilePicker } from './FilePicker.js';
-import { fileNeedle, matchingFiles, type ComposerFile } from './file-picker.js';
+import { MentionPicker } from './MentionPicker.js';
+import { useMentionChoices, type MentionChoice } from './ui-mention-sources.js';
+import { executeComposerCommand, useComposerCommandChoices } from './ui-composer-commands.js';
+import { fileNeedle } from './file-picker.js';
 import {
   handleSlashKey,
-  slashEffectOf,
   slashAtLineStart,
   slashNeedle,
   slashPicks,
@@ -38,9 +35,9 @@ import type { ListedModel } from './live-state.js';
 import { cx } from './cx.js';
 import { DEFAULT_COMPOSER_SEND_SHORTCUT, type ComposerSendShortcut } from './composer-shortcut.js';
 import { ComposerSendButton as SendButton } from './ComposerSendButton.js';
+import { ComposerActions } from './ComposerPluginActions.js';
+import type { UiServicesFactory } from '@topos/ui-extension';
 import { ComposerShortcutPicker } from './ComposerShortcutPicker.js';
-import { ContextUsagePopover } from './ContextUsagePopover.js';
-import type { ContextUsage } from './context-usage.js';
 import styles from './app-composer.module.css';
 
 function OptionalShortcutPicker(props: {
@@ -104,15 +101,14 @@ function stopOnEscape(
 }
 
 export function AppComposer(props: {
+  readonly uiServices?: UiServicesFactory | undefined;
+  readonly sessionId?: string | null | undefined;
   workspaceId: string;
   sandboxMode: AppState['sandboxMode'];
   placement: 'launchpad' | 'transcript' | 'hidden';
   composerSendShortcut?: ComposerSendShortcut;
   onComposerSendShortcutChange?: ((shortcut: ComposerSendShortcut) => void) | undefined;
-  onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
-  assets?: readonly LaunchpadAsset[];
   workspaces?: readonly { id: string; name: string }[];
-  files?: readonly { id: string; name: string }[];
   dispatch: (action: AppAction) => void;
   onSend?: (payload: ReturnType<typeof buildPayload>) => void;
   onStop?: () => void;
@@ -134,36 +130,16 @@ export function AppComposer(props: {
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
   /**
-   * 团队。**不给即 `/` 里那一分区整个不出现**——摆一个点了没反应的入口比不摆更糟。
-   *
-   * 它不是 mention：选中发的是一次真的状态变更（走 `summon.select`，见下面的
-   * `summon`），而 mention 只是往编辑器里插一段文本。两者在这一层长得像，语义完全不同。
-   *
-   * **它只管"能选什么"**：选中之后落到哪儿由 `summon` 那一份说了算——界面上
-   * 「这一段带着谁」只有一份真相，两份必然漂移（`use-team-picker.ts` 的头注释里
-   * 有两个实测形态，两边都零报错）。因此 `onPickTeam` 缺席时这一分区也不摆。
-   *
-   * **只剩 `/` 这一条路**：`+` 号里那一档与页脚那一格都撤了（`composer-team-removed.test.tsx`）。
-   */
-  teamPicker?: TeamPicker;
-  /**
-   * 召唤。**不给即 `/` 里那两分区、`+` 里那两档与下方那枚芯片全都不出现。**
-   *
-   * 它与 `teamPicker` 是同一类东西（一次真的状态变更，落在宿主同一个字段上、互斥），
-   * 与技能 / 专家配置卡那两档不是：那两档走 `placeMention`，往编辑器里插一段文本。
-   */
-  summon?: SummonPort;
-  /**
    * 别的页面选中、等着插进来的那一份技能标识。**空串即没有。**
    *
    * 走的就是 `+` 号那一档用的同一条路（`placeMention`），不另造一条——另造一条的
    * 后果是两处插芯片的行为慢慢分叉，而分叉不会有任何东西报错。
    */
-  pendingSkill?: string;
+  pendingReference?: import('./mention.js').Mention | undefined;
   /**
    * 召唤时带进来的那句开场白。**空串即没有。**
    *
-   * 与 `pendingSkill` 是两个入口而不是一个：那一个插 mention 节点，这一个填裸文本。
+   * 与 `pendingReference` 是两个入口而不是一个：那一个插 mention 节点，这一个填裸文本。
    * 复用那一条的结果是开场白变成一枚指向不存在技能的芯片，而不报错。
    */
   pendingPrompt?: string;
@@ -177,6 +153,7 @@ export function AppComposer(props: {
    * 与技能撞名的那些在这里被 `composeSlashCommands` 挡掉：技能是用户自己装的，
    * 优先级更高。
    */
+  reservedCommandNames?: readonly string[] | undefined;
   commands?: readonly SlashCommand[];
 }) {
   const composerSendShortcut = props.composerSendShortcut ?? DEFAULT_COMPOSER_SEND_SHORTCUT;
@@ -184,55 +161,32 @@ export function AppComposer(props: {
   const formRef = useRef<HTMLFormElement>(null);
   const editorRef = useRef<ComposerEditorHandle>(null);
   const [draft, setDraft] = useState('');
+  const [localError, setLocalError] = useState<string>();
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, draft);
   const [plusOpen, setPlusOpen] = useState(false);
   const [slashActive, setSlashActive] = useState(0);
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(draft);
   const listing = needle !== undefined;
+  const extensionCommands = useComposerCommandChoices(
+    '',
+    props.workspaceId,
+    props.sessionId,
+    props.uiServices,
+    listing,
+  );
   const atNeedle = fileNeedle(draft);
   const atListing = atNeedle !== undefined;
+  const files = useMentionChoices(atNeedle, props.workspaceId, props.sessionId, props.uiServices);
   useEffect(() => {
     setSlashActive(0);
   }, [needle]);
   useEffect(() => {
     setFileActive(0);
   }, [atNeedle]);
-  /*
-   * 清单要露面之前先把团队那一份取回来。
-   *
-   * **不在这里另存一份团队清单**：走 `useTeamPicker` 的 `onOpenTeams`，那是唯一
-   * 出处，两份状态必然漂移。用 ref 拿它是因为它每次渲染都是新函数，进依赖数组会
-   * 变成每渲染一次取一次。
-   */
-  const openTeams = props.teamPicker?.onOpenTeams;
-  const openTeamsRef = useRef(openTeams);
-  openTeamsRef.current = openTeams;
-  /*
-   * 召唤目录同理，且理由一字不差：模型可以在会话中途装上一个新的专家包，而一份开场
-   * 缓存里没有它——用户刚让它装完，`/` 里却找不到。
-   */
-  const openSummon = props.summon?.onOpen;
-  const openSummonRef = useRef(openSummon);
-  openSummonRef.current = openSummon;
-  useEffect(() => {
-    if (listing) {
-      openTeamsRef.current?.();
-      openSummonRef.current?.();
-    }
-  }, [listing]);
-  /*
-   * 接住别处选中的那一份技能。
-   *
-   * **消费掉之后立刻回报**（发一个空串回去），否则每次重渲染都会再插一枚芯片——
-   * 同一份技能被装载好几遍，而模型那边只会觉得这段指令重复得莫名其妙。
-   *
-   * 用 ref 拿 `dispatch` 是因为它每次渲染都是新函数，进依赖数组会变成每渲染一次
-   * 插一枚（与上面那个 `openTeamsRef` 同一条理由）。
-   */
   const dispatchRef = useRef(props.dispatch);
   dispatchRef.current = props.dispatch;
-  const pendingSkill = props.pendingSkill ?? '';
+  const pendingReference = props.pendingReference;
   /*
    * **要等编辑器真的挂上。** 它是 `immediatelyRender: false` 的，第一次渲染时
    * `editorRef.current` 还是 `null`——不等的话这一枚芯片静静地落空，而用户看到的是
@@ -240,7 +194,7 @@ export function AppComposer(props: {
    */
   const [editorReady, setEditorReady] = useState(false);
   useEffect(() => {
-    if (pendingSkill === '' || !editorReady) {
+    if (pendingReference === undefined || !editorReady) {
       return;
     }
     /*
@@ -249,10 +203,10 @@ export function AppComposer(props: {
      * 只是让它落在渲染之外——用户视角上仍是同一帧。
      */
     queueMicrotask(() => {
-      editorRef.current?.insertMention({ kind: 'skill', id: pendingSkill, label: pendingSkill });
-      dispatchRef.current({ type: 'compose-skill', skill: '' });
+      editorRef.current?.insertMention(pendingReference);
+      dispatchRef.current({ type: 'compose-reference', reference: undefined });
     });
-  }, [pendingSkill, editorReady]);
+  }, [pendingReference, editorReady]);
   /*
    * 接住召唤开场白、提交失败原文或队列撤回项。与上面同理：等编辑器真的
    * 挂上（`immediatelyRender: false`）、推到微任务里再填（`setContent` 内部走
@@ -307,53 +261,27 @@ export function AppComposer(props: {
     setDraft(editor.serialized());
     setPlusOpen(false);
   };
-  const pickTeam = props.teamPicker?.onPickTeam;
   const pickSlash = (item: SlashPick) => {
-    /*
-     * **团队与召唤这两支不走 mention。**
-     *
-     * 技能与专家配置卡选中后插一段 `@skill{x}` 文本，模型可看可不看；团队与召唤是
-     * 真的状态变更——带不带团队决定这次运行装不装黑板、装不装编排权闸门、系统提示词
-     * 里有没有团章；召唤决定装不装那位专家的正文、进不进他那几份技能。全都在装配
-     * 那一刻定死，一段文本改变不了它们。顺手把它改成 mention 的效果是「用户选了，
-     * 界面上有个漂亮的芯片，而运行时一切照旧」，且不报错。
-     *
-     * **分流判据来自 `slashEffectOf`，不在这里再写一遍 `kind` 比对**：多一种 kind
-     * 而这里漏认的话，它会静静地落进 mention 那一支——正是上面那句话描述的东西。
-     *
-     * 草稿要自己收：`insertMention` 那条路顺带把 `/xxx` 换成了节点，这两条没有。
-     */
-    const effect = slashEffectOf(item.kind);
-    if (effect.on === 'mention') {
-      placeMention({ kind: effect.kind, id: item.id, label: item.id });
-      return;
-    }
-    /*
-     * **命令选中只是补全，不是执行。** 填一行 `/<名字> ` 进去，让用户接着敲参数；
-     * 真正的拦截在提交那一下（`slashSubmissionOf`），全包只有那一个落点。
-     *
-     * 末尾那个空格不是排版：`slashNeedle` 一见空白就收清单，于是选完这一下清单
-     * 自己关掉、回车也恢复成换行——否则清单会挂在屏幕上，而针还是 `/deploy`。
-     */
-    if (effect.on === 'command') {
+    if (item.kind === 'command') {
       editorRef.current?.setText(`/${item.id} `);
       return;
     }
-    if (effect.on === 'team') {
-      pickTeam?.(item.id);
-    } else {
-      props.summon?.onSummon?.({ kind: effect.kind, id: item.id });
+    if (item.extension === undefined) {
+      return;
     }
-    /*
-     * **只吃掉那根针，不清空草稿。**
-     *
-     * 这里从前是 `clear()`：在 `/` 只认得整条草稿开头的年代，草稿本来就只有那根针，
-     * 清空与吃针恰好等价。`/` 一旦能在正文后面起针，那一行就变成**删掉用户已经写好
-     * 的正文**——他选了一位专家，屏幕上那段话没了，而没有一处说得出为什么。
-     */
     const editor = editorRef.current;
-    editor?.dropTrigger();
-    setDraft(editor?.serialized() ?? '');
+    const before = editor?.serialized();
+    setLocalError('');
+    void executeComposerCommand(item.extension, props.uiServices)
+      .then(() => {
+        if (editor !== null && editorRef.current === editor && editor.serialized() === before) {
+          editor.dropTrigger();
+          setDraft(editor.serialized());
+        }
+      })
+      .catch((error: unknown) =>
+        setLocalError(error instanceof Error ? error.message : String(error)),
+      );
   };
   if (props.placement === 'hidden') {
     return null;
@@ -365,44 +293,20 @@ export function AppComposer(props: {
       props.pending,
     );
   }
-  const files = matchingFiles(props.files ?? [], atNeedle ?? '');
-  const skills = listedSkills(props.assets ?? []);
-  const experts = listedExperts(props.assets ?? []);
-  /*
-   * **这一份算一次，清单与提交路径都吃它。** 两处各算一次的后果是"清单上没有这条
-   * 命令，敲下去却被它拦了"——而两边的技能名单本来就来自同一个 `props.assets`，
-   * 分头算只会制造漂移的机会。
-   */
-  const commands = composeSlashCommands(
-    props.commands ?? [],
-    skills.map((asset) => asset.id),
-  );
+  const commands = composeSlashCommands(props.commands ?? [], [
+    ...(props.reservedCommandNames ?? []),
+    ...extensionCommands.map((choice) => choice.command.id),
+  ]);
   const picks =
     needle === undefined
       ? []
       : slashPicks({
-          /*
-           * **命令只在行首那一次列出来。**
-           *
-           * 它是在提交那一下被拦的，而 `resolveSlash` 要求整行以 `/` 开头——
-           * `adsds /deploy` 是一句普通消息，会原样发给模型。列出来的话，用户选中它
-           * 走 `setText('/<名字> ')`，**把整条草稿换掉**：前面写的字没了，而屏幕上
-           * 没有一处说明为什么。
-           *
-           * 裁的是**这一次列什么**，不是 `commands` 本身——提交路径仍然吃同一份产物
-           * （见上面那条「清单与提交路径吃同一份」的理由）。
-           */
           commands: slashAtLineStart(draft) ? commands : [],
-          skills,
-          experts,
-          // **选不动就不列**：`onPickTeam` 缺席时那几行点下去什么都不会发生。
-          teams: pickTeam === undefined ? [] : (props.teamPicker?.teamChoices ?? []),
-          summonExperts: props.summon?.experts ?? [],
-          summonTeams: props.summon?.teams ?? [],
+          extensions: extensionCommands,
           needle,
         });
-  const pickFile = (file: ComposerFile) => {
-    placeMention({ kind: 'file', id: file.id, label: file.name });
+  const pickFile = (file: MentionChoice) => {
+    placeMention({ kind: file.kind, id: file.id, label: file.label });
   };
   const handleFileKey = (event: KeyboardEvent): boolean => {
     if (!atListing) {
@@ -431,6 +335,11 @@ export function AppComposer(props: {
         props.placement === 'launchpad' ? styles.launchpad : styles.transcript,
       )}
     >
+      {localError === undefined ? null : (
+        <div role="alert" data-composer-extension-error="">
+          {localError}
+        </div>
+      )}
       <form
         ref={formRef}
         className={styles.form}
@@ -492,16 +401,16 @@ export function AppComposer(props: {
         <div data-glass-layer="content">
           <div className={styles.body}>
             {atListing ? (
-              <FilePicker
-                files={files}
+              <MentionPicker
+                items={files}
                 active={fileActive}
-                canUpload={props.onUpload !== undefined}
                 onHover={setFileActive}
                 onPick={pickFile}
               />
             ) : null}
             {listing ? (
               <SlashPicker
+                services={props.uiServices}
                 items={picks}
                 active={slashActive}
                 onHover={setSlashActive}
@@ -539,15 +448,9 @@ export function AppComposer(props: {
                   />
                 )}
                 <ComposerPlus
-                  assets={props.assets ?? []}
-                  {...(props.summon === undefined ? {} : { summon: props.summon })}
-                  onPickSkill={(id) => {
-                    placeMention({ kind: 'skill', id, label: id });
-                  }}
-                  onManageSkills={() => {
-                    setPlusOpen(false);
-                    props.dispatch({ type: 'route', route: 'connectors' });
-                  }}
+                  workspaceId={props.workspaceId}
+                  sessionId={props.sessionId}
+                  uiServices={props.uiServices}
                   onOpenChange={setPlusOpen}
                 />
                 {/*
@@ -562,10 +465,21 @@ export function AppComposer(props: {
                  *
                  * 没召唤时什么都不渲染（`SummonChip` 自己早返回），工具条不留空档。
                  */}
-                {props.summon === undefined ? null : <SummonChip summon={props.summon} />}
+                <ComposerActions
+                  workspaceId={props.workspaceId}
+                  sessionId={props.sessionId}
+                  placement={props.placement}
+                  uiServices={props.uiServices}
+                  seat="selection"
+                />
               </div>
               <div className={styles.toolbarRight}>
-                <ContextUsagePopover load={props.onLoadContextUsage} />
+                <ComposerActions
+                  workspaceId={props.workspaceId}
+                  sessionId={props.sessionId}
+                  placement={props.placement}
+                  uiServices={props.uiServices}
+                />
                 <ComposerModel
                   models={props.models ?? []}
                   currentModelId={props.currentModelId ?? null}

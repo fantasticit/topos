@@ -11,7 +11,6 @@ import type { DoctorFacts, SettingSources } from '../facts.js';
 
 import { probeEndpoint, type EndpointProbe } from './endpoint.js';
 import { probeSandbox } from './sandbox.js';
-import { probeSkills, type SkillLister } from './skills.js';
 
 export interface DoctorProbeInput {
   /** 已经装好的进程上下文。**由调用方持有并负责释放**。 */
@@ -27,11 +26,6 @@ export interface DoctorProbeInput {
   };
   readonly probeEndpoint?: EndpointProbe | undefined;
   readonly timeoutMs?: number | undefined;
-  /**
-   * 技能怎么列。**必填，由组合根给**（理由见 `skills.ts` 的 `SkillLister`）：
-   * 本包不认识任何插件，而"这个工作区有哪些技能"的唯一答案在技能插件里。
-   */
-  readonly skillsOf: SkillLister;
 }
 
 export async function probeDoctor(input: DoctorProbeInput): Promise<DoctorFacts> {
@@ -48,12 +42,6 @@ export async function probeDoctor(input: DoctorProbeInput): Promise<DoctorFacts>
       // 探的是这份运行时的数据根：自检要看的正是本机将要用的那棵目录树。
       workspaceRoot: input.runtime.home,
       required: input.requiredEnforcement,
-    }),
-    skills: await probeSkills({
-      runtime: input.runtime,
-      userId: input.userId,
-      workspaceId: input.workspaceId,
-      skillsOf: input.skillsOf,
     }),
   };
 }

@@ -1,29 +1,8 @@
-import type { LaunchpadAsset, UiSession } from './app-state.js';
+import type { UiSession } from './app-state.js';
 // 取数据形状，不取组件——理由与 `host-parse.ts` 同一条，见 `team-board-data.ts`。
-import type { TeamBoardData } from './team-board-data.js';
 import type { HostBridge } from './host-bridge.js';
-import type {
-  LibraryRow,
-  ListedAsset,
-  ListedModel,
-  ListedWorkspace,
-  LiveAction,
-} from './live-state.js';
-import {
-  asAssets,
-  asBoard,
-  asSession,
-  asWorkspace,
-  asLibrary,
-  asModelDoc,
-  asSessions,
-  asStrings,
-  asBuiltinTeamNames,
-  asTeamDisplays,
-  asTeamNames,
-  asWorkspaces,
-} from './host-parse.js';
-import type { TeamChoice } from './slash-picker.js';
+import type { ListedModel, ListedWorkspace, LiveAction } from './live-state.js';
+import { asSession, asWorkspace, asModelDoc, asSessions, asWorkspaces } from './host-parse.js';
 import { loadCapabilities } from './capability-commands.js';
 import { loadKernelPlugins, type KernelPluginRow } from './kernel-plugin-commands.js';
 import { loadPluginCommands } from './plugin-slash-commands.js';
@@ -44,7 +23,7 @@ import type { ComposerSendShortcut } from './composer-shortcut.js';
  * 真出问题的（没批过、内容变了、顶层代码抛了）逐条说出来——静默的后果是
  * 用户看到一个少了一块的界面，而任何一处都没有解释。
  */
-async function loadTrustedPluginSurfaces(
+export async function loadTrustedPluginSurfaces(
   plugins: readonly KernelPluginRow[],
   dispatch: (action: LiveAction) => void,
 ): Promise<void> {
@@ -189,9 +168,7 @@ export async function loadWorkspaceScope(
   await bridge.call('workspace.select', { workspaceId });
   const scope = { workspaceId };
   const sessions = asSessions(await bridge.call('session.list', scope));
-  const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
-  const library = await loadAllArtifacts(bridge);
-  const teams = await listTeams(bridge, scope);
+  const pluginCommands = await loadPluginCommands(bridge);
   /*
    * **这里从前还读两格「看图 / 生图各用哪个档案」。** 那条指派现在跟着能力块走
    * （`capability.list` 的每一行自带 `models`），因此不必在这条路上再拉一次——
@@ -209,11 +186,7 @@ export async function loadWorkspaceScope(
   dispatch({
     type: 'hydrate',
     sessions,
-    skills,
-    experts,
-    workflows,
-    library,
-    teams,
+    pluginCommands,
     openedWorkspaceId: workspaceId,
   });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。
@@ -223,65 +196,6 @@ export async function loadWorkspaceScope(
   for (const session of sessions) {
     bridge.attach(session.sessionId);
   }
-}
-
-/**
- * 这个用户**所有**工作空间里的产物。
- *
- * 与命令行的 `topos library --all` 是同一个能力（宿主上同一个 `library.search-all`）：
- * 用户问的是"我做过的那份东西在哪"，而他多半忘了那是在哪个空间里做的。
- *
- * 宿主不认这个方法时给空表：老版本的 sidecar 不该让整页崩掉，代价至多是总览为空。
- */
-export async function loadAllArtifacts(
-  bridge: HostBridge,
-  query?: { readonly kind?: string },
-): Promise<LibraryRow[]> {
-  const params = searchAllParamsOf(query);
-  const raw = await (
-    params === undefined
-      ? bridge.call('library.search-all')
-      : bridge.call('library.search-all', params)
-  ).catch(() => []);
-  return asLibrary(raw);
-}
-
-function searchAllParamsOf(
-  query: { readonly kind?: string } | undefined,
-): Record<string, unknown> | undefined {
-  if (query?.kind === undefined || query.kind === '') {
-    return undefined;
-  }
-  return { kind: query.kind };
-}
-
-/**
- * 一个工作区里的三类资产：技能、专家、流程。
- *
- * **流程此前一次都没拉过**——宿主一直有 `workflow.list`，而界面从没调它：用户在
- * 工作区里放了流程模板，在 app 里遍寻不着，只能去命令行或文件管理器确认它还在。
- *
- * 某一类拉不回来时给空表而不是让整页崩掉：老版本的 sidecar 不认某个方法，
- * 代价至多是那一栏为空。
- *
- * 技能与专家带描述，工作流只有名字——**这不是遗漏**：工作流那一路走的是扫目录，
- * 为的是让解析不了的坏模板也露面（用户得看得见才改得动）。
- */
-export async function loadWorkspaceAssets(
-  bridge: HostBridge,
-  workspaceId: string,
-): Promise<{ skills: ListedAsset[]; experts: ListedAsset[]; workflows: string[] }> {
-  const scope = { workspaceId };
-  const [skills, experts, workflows] = await Promise.all([
-    bridge.call('skill.list', scope).catch(() => []),
-    bridge.call('expert.list', scope).catch(() => []),
-    bridge.call('workflow.list', scope).catch(() => []),
-  ]);
-  return {
-    skills: asAssets(skills),
-    experts: asAssets(experts),
-    workflows: asStrings(workflows),
-  };
 }
 
 /** 称呼。**读不出就当没配**——引导页会因此出现，而那正是正确的降级方向。 */
@@ -479,130 +393,12 @@ export function leftBehindByArchive(
   return !sessions.some((session) => session.sessionId === archivedId);
 }
 
-export function assetsOf(
-  skills: readonly ListedAsset[],
-  experts: readonly ListedAsset[],
-  workspaceId: string,
-): LaunchpadAsset[] {
-  return [
-    ...skills.map((item) => launchpadAssetOf('skill', item, workspaceId)),
-    ...experts.map((item) => launchpadAssetOf('expert', item, workspaceId)),
-  ];
-}
-
-/**
- * 描述接成 `summary`：技能菜单据此**搜得到、也看得见**，而不是一排光秃秃的名字。
- *
- * **展示面那两栏原样带过来**：清单上写的是「人名 · 职业」（`personLabelOf`），
- * 而这一层是它们唯一的来路。丢在这里的话，下游只剩 `id` 可写，屏幕上就退回一排
- * 文件名——那正是这一改要治的毛病，且丢了不会有任何一处报错。
- */
-function launchpadAssetOf(
-  kind: LaunchpadAsset['kind'],
-  item: ListedAsset,
-  workspaceId: string,
-): LaunchpadAsset {
-  return {
-    kind,
-    id: item.name,
-    workspaceId,
-    ...(item.description === undefined ? {} : { summary: item.description }),
-    ...(item.displayName === undefined ? {} : { displayName: item.displayName }),
-    ...(item.profession === undefined ? {} : { profession: item.profession }),
-  };
-}
-
-export function retrievePayloadOf(
-  value: unknown,
-): { mediaType: string; bytes: string } | undefined {
-  if (typeof value !== 'object' || value === null) {
-    return undefined;
-  }
-  const item = value as { mediaType?: unknown; bytes?: unknown };
-  if (typeof item.mediaType !== 'string' || typeof item.bytes !== 'string') {
-    return undefined;
-  }
-  return { mediaType: item.mediaType, bytes: item.bytes };
-}
-
 export function modelListOf(value: unknown): {
   currentModelId: string | null;
   models: ListedModel[];
 } {
   const parsed = asModelDoc(value);
   return { currentModelId: parsed.currentId, models: parsed.profiles };
-}
-
-async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Promise<string[]> {
-  try {
-    return asTeamNames(await bridge.call('team.list', scope));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * 选择器里的一项。`builtin` 决定它显示成"包自带"还是这个工作区自己的。
- *
- * **就是 `TeamChoice`，不是照它抄的一份**：清单那一侧读的是同一个形状，两份定义
- * 迟早只改一份，而漂移的形态是"后台明明报了团名，屏幕上还是目录名"。
- */
-export type TeamOption = TeamChoice;
-
-/**
- * **选得动的团队，每次打开都重新取。**
- *
- * 不复用工作区打开时灌进来的那份：模型可以在会话中途 `team_create` 出一个新团队，
- * 而一份开场缓存里没有它——用户刚让它建完，选择器里却找不到。
- */
-export async function listTeamOptions(
-  bridge: HostBridge,
-  scope: { workspaceId: string },
-): Promise<readonly TeamOption[]> {
-  /*
-   * **不吞错误。**
-   *
-   * 这里曾经 `catch { return [] }`。一次失败因此与"这个工作区里没有团队"在屏幕上
-   * 完全同形——用户连着三次报「还是选不到团队」，而每一次真正的原因都在别处，
-   * 恰恰是这个 `catch` 让它们全都看不见。调用方（`use-team-picker.ts`）接了
-   * `onError`，让它说出去。
-   */
-  const reply = await bridge.call('team.list', scope);
-  const own = asTeamNames(reply);
-  const builtin = asBuiltinTeamNames(reply);
-  /*
-   * 展示面按名字查（`displays`）：两份名单是分开报的，而团队叫什么对两份都适用。
-   * 查不到就是没有——团章坏掉的那一个照样列出来，只是写的是标识。
-   */
-  const displays = asTeamDisplays(reply);
-  const choiceOf = (id: string, isBuiltin: boolean): TeamOption => {
-    const shown = displays.get(id);
-    return {
-      id,
-      builtin: isBuiltin,
-      ...(shown?.displayName === undefined ? {} : { displayName: shown.displayName }),
-      ...(shown?.description === undefined ? {} : { description: shown.description }),
-    };
-  };
-  return [...own.map((id) => choiceOf(id, false)), ...builtin.map((id) => choiceOf(id, true))];
-}
-
-/**
- * 一份团章的原文。
- *
- * **读不到给 `undefined`，不给空串**：空串会被上游当成"这个团队的团章是空的"，
- * 于是弹出一个空面板，而用户分不出是团章真的空着还是根本没读到。
- */
-export async function readTeamCharter(
-  bridge: HostBridge,
-  name: string,
-  workspaceId: string,
-): Promise<string | undefined> {
-  const raw = await bridge
-    .call('team.read', { name, ...(workspaceId === '' ? {} : { workspaceId }) })
-    .catch(() => undefined);
-  const body = (raw as { body?: unknown } | undefined)?.body;
-  return typeof body === 'string' ? body : undefined;
 }
 
 /**
@@ -626,20 +422,6 @@ export async function uploadFile(
 }
 
 /**
- * 在系统文件管理器里打开这件产物所在的位置。
- *
- * **只传标识**：路径由宿主自己算（产物是内容快照，界面无从知道它来自哪个文件），
- * 而"揭示任意路径"这个能力也不该交给渲染层。
- */
-export async function revealArtifact(
-  bridge: HostBridge,
-  id: string,
-  workspaceId: string,
-): Promise<void> {
-  await bridge.call('library.reveal', { id, workspaceId });
-}
-
-/**
  * 在系统文件管理器里打开一个**工作区的文件夹**。
  *
  * 同上，**只传标识**：根目录在哪由后台说了算（用户建工作区时可以把它落在任何地方），
@@ -650,91 +432,6 @@ export async function revealArtifact(
  */
 export async function revealWorkspace(bridge: HostBridge, workspaceId: string): Promise<void> {
   await bridge.call('workspace.reveal', { workspaceId });
-}
-
-/**
- * 读一块黑板。**失败往上抛，不吞成一块空板**——理由与上面的 `listTeamOptions` 一字
- * 不差：一次失败与"板上还没有话"在屏幕上同形，而两者的下一步完全不同。
- *
- * 吞掉的代价实测过：增量那一支拿一块空板与自己合并，结果是"板一个字没变"，而调用方
- * 据此以为这条触发器已经消费干净——那位成员的结论从此再也拉不回来，全链路零报错。
- * 该怎么收场（重试、退回空板、还是把话摆到屏幕上）是调用方的事，这一层只负责说实话。
- */
-export async function readTeamBoard(
-  bridge: HostBridge,
-  query: { team: string; workspaceId?: string; topic?: string; sinceSeq?: number },
-): Promise<TeamBoardData> {
-  return asBoard(
-    await bridge.call('team.blackboard.read', {
-      team: query.team,
-      ...(query.workspaceId === undefined ? {} : { workspaceId: query.workspaceId }),
-      ...(query.topic === undefined ? {} : { topic: query.topic }),
-      ...(query.sinceSeq === undefined ? {} : { sinceSeq: query.sinceSeq }),
-    }),
-  );
-}
-
-export function mergeBoard(current: TeamBoardData, incoming: TeamBoardData): TeamBoardData {
-  const bySeq = new Map(current.entries.map((entry) => [entry.seq, entry]));
-  for (const entry of incoming.entries) {
-    bySeq.set(entry.seq, entry);
-  }
-  const topics = [...new Set([...current.topics, ...incoming.topics])];
-  return { topics, entries: [...bySeq.values()].sort((left, right) => left.seq - right.seq) };
-}
-
-/**
- * 装一份技能：**上传一个压缩包**那一路。
- *
- * 界面在 webview 里，手上只有一个 `File`——它说不出这份东西在盘上的路径，那也不该
- * 由它说。所以发的是内容（base64）与名字，落到哪、解到哪、装到哪全由宿主决定
- * （`<AGENT_HOME>/skills`，见 `skill-install-rpc.ts`）。
- *
- * **失败一律往上抛，不吞。** `installSkills` 的消息是专门写给用户看的
- * （「找不到 SKILL.md，两种拼法与两种位置都试过了」这种），在这里换成 `undefined`
- * 等于把它唯一有用的部分丢掉——用户只会看到"装不上"，而下一步无从谈起。
- */
-export async function installSkillArchive(
-  bridge: HostBridge,
-  args: { fileName: string; base64Bytes: string; force: boolean },
-): Promise<readonly string[]> {
-  return installedNamesOf(
-    await bridge.call('skill.install-archive', {
-      name: args.fileName,
-      bytes: args.base64Bytes,
-      force: args.force,
-    }),
-  );
-}
-
-/**
- * 装一份技能：**指定本机一个已有目录**那一路。
- *
- * 存在的理由：用户自己在盘上攒了一份技能，或从别处 clone 了一整个仓库。让他先压成
- * zip 再传上来是白绕一圈，而桌面端本来就选得到目录（`pickFolderPath`）。
- */
-export async function installSkillFromFolder(
-  bridge: HostBridge,
-  args: { source: string; force: boolean },
-): Promise<readonly string[]> {
-  return installedNamesOf(
-    await bridge.call('skill.install-dir', { source: args.source, force: args.force }),
-  );
-}
-
-/**
- * 从回话里取出装上了哪几个。**形状不认得就当失败**，不退回空数组：
- * 空数组在界面上与"装上了零个"同形，而那会变成一句"装好了"配着什么都没发生。
- */
-function installedNamesOf(reply: unknown): readonly string[] {
-  const installed = (reply as { installed?: unknown } | null)?.installed;
-  if (!Array.isArray(installed)) {
-    throw new Error(
-      '后台服务未返回已安装的技能列表，无法确认本次安装是否成功。' +
-        '请在「插件 → 技能」中查看该技能是否已出现；若未出现，请重新安装。',
-    );
-  }
-  return installed.filter((one): one is string => typeof one === 'string');
 }
 
 /**

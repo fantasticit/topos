@@ -74,7 +74,7 @@ describe('连续活动片段', () => {
         transcript={stateOf([
           tool('tool-1', 1),
           tool('tool-2', 2),
-          tool('tool-failed', 3, { status: 'failed', reason: '无法读取' }),
+          tool('tool-failed', 3, { status: 'failed', preview: '无法读取' }),
           tool('tool-3', 4),
           tool('tool-4', 5),
         ])}

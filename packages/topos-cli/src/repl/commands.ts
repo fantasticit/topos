@@ -40,6 +40,7 @@ import {
 } from '@topos/core/plugin-commands';
 
 import { contextUsage, formatContextUsage } from '../render/usage.js';
+import { terminalWidth as widthOf } from '../terminal-width.js';
 import type { UsageSettings } from '../render/usage.js';
 
 import type { ReplStateStore } from './state.js';
@@ -103,17 +104,6 @@ function label(command: CommandFace): string {
   return command.argHint === undefined ? `/${command.name}` : `/${command.name} ${command.argHint}`;
 }
 
-/** 东亚宽字符。`padEnd` 按码元算，一行里有中文就会排歪——清单是要被扫读的。 */
-const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦]/u;
-
-function widthOf(text: string): number {
-  let width = 0;
-  for (const character of text) {
-    width += WIDE.test(character) ? 2 : 1;
-  }
-  return width;
-}
-
 /**
  * 命令清单的可读形态。**发现性靠界面**，因此它同时供 `/help` 与键入 `/` 使用。
  *
@@ -151,13 +141,13 @@ const help: SlashCommand = {
 const newSession: SlashCommand = {
   name: 'new',
   summary: '归档当前会话并新开一个：历史清空，模型从零开始',
-  run(_args, context) {
+  async run(_args, context) {
     const archived = context.session.sessionId;
-    const opened = context.session.renew();
+    const opened = await context.session.renew();
     context.state.reset();
     context.out(`已归档会话 ${archived}，新会话 ${opened}。`);
     context.out('历史已清空：模型从零开始，此前说过的话它都看不到了。');
-    return 'handled';
+    return 'handled' as const;
   },
 };
 

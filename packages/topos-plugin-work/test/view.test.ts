@@ -23,7 +23,13 @@ import {
  * 投影表里没有这个键，那条事件会被当成记账事实**静默跳过**——用例红在一个与被测行为
  * 毫不相干的地方。
  */
-import '@/index';
+import { activateKernelPluginDefinition, createKernelPluginRegistry } from '@topos/core';
+import { WORK_BUILTIN_PLUGIN } from '@/builtin-plugin';
+const plugins = createKernelPluginRegistry();
+beforeAll(async () => {
+  await activateKernelPluginDefinition(plugins, WORK_BUILTIN_PLUGIN, { provenance: 'builtin' });
+});
+afterAll(() => plugins.dispose());
 
 import type { WorkItem } from '@/types';
 

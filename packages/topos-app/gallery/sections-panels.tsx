@@ -1,6 +1,8 @@
-import { ExpertGrid, SkillCatalog, WorkflowGrid } from '@/AssetCatalog.js';
-import { TeamBoard } from '@/TeamBoard.js';
-import { CollaborationPanel } from '@/CollaborationPanel.js';
+import { ExpertGrid } from '@topos/plugin-subagent/ui';
+import { SkillCatalog } from '@topos/plugin-skill/ui';
+import { WorkflowGrid } from '@topos/plugin-workflow/ui';
+import { TeamBoard } from '@topos/plugin-team/ui';
+import { CollaborationPanel } from '@topos/plugin-subagent/ui';
 
 import { BOARD, MEMBER_ROWS, EXPERTS, SKILLS, WORKFLOWS } from './fixtures.js';
 import type { Section } from './pane.js';
@@ -55,7 +57,16 @@ export function panelSections(): readonly Section[] {
           下面是他们陆续收场时留在黑板上的结论账。还在跑的那几位左边带一条自己的色带。
         </>
       ),
-      stages: [{ node: <TeamBoard rows={MEMBER_ROWS} board={BOARD} /> }],
+      stages: [
+        {
+          node: (
+            <TeamBoard
+              rows={MEMBER_ROWS.map((row, index) => ({ ...row, workId: `wi-a${index + 1}` }))}
+              board={BOARD}
+            />
+          ),
+        },
+      ],
     },
     {
       no: '18',

@@ -6,44 +6,29 @@ import { AppSettings } from '@/AppSettings.js';
 import { ConnectorsPane } from '@/AppPanes.js';
 import { App } from '@/App.js';
 import { initialState } from '@/app-state.js';
-import type { McpPort } from '@/use-mcp.js';
+import { createUiServices } from '@/ui-services.js';
 
 import { createFakeHost } from './fake-host.js';
 
 afterEach(cleanup);
 
-const port: McpPort = {
-  load: async () => ({ version: 1, servers: [] }),
-  upsert: async () => ({ version: 1, servers: [] }),
-  remove: async () => ({ version: 1, servers: [] }),
-  setEnabled: async () => ({ version: 1, servers: [] }),
-  test: async () => ({ ok: true, servers: [], tools: [], diagnostics: [] }),
-  activate: async () => ({
-    test: { ok: true, servers: [], tools: [], diagnostics: [] },
-    config: { version: 1, servers: [] },
-  }),
-  import: async () => ({ config: { version: 1, servers: [] }, errors: [] }),
-};
+const services = createUiServices(
+  { call: async () => ({ version: 1, servers: [] }) } as never,
+  () => undefined,
+);
 
 describe('MCP 管理入口', () => {
   it('作为插件页的独立页签挂载', async () => {
-    render(<ConnectorsPane defaultTab="mcp" mcp={port} />);
+    render(<ConnectorsPane defaultTab="@topos/plugin-mcp:servers" uiServices={services} />);
 
-    const mcpTab = document.querySelector('[data-tab="mcp"]');
+    const mcpTab = document.querySelector('[data-tab="@topos/plugin-mcp:servers"]');
     expect(mcpTab).not.toBeNull();
-    expect(mcpTab?.querySelector('svg')).not.toBeNull();
     await waitFor(() => expect(document.querySelector('[data-mcp-center="true"]')).not.toBeNull());
   });
 
   it('不再出现在设置导航中', () => {
     const state = initialState();
-    render(
-      <AppSettings
-        scheme={state.scheme}
-        dispatch={() => undefined}
-        {...({ mcp: port } as { mcp: McpPort })}
-      />,
-    );
+    render(<AppSettings scheme={state.scheme} dispatch={() => undefined} />);
 
     expect(document.querySelector('[data-settings-pane="mcp"]')).toBeNull();
   });
@@ -67,7 +52,7 @@ describe('MCP 管理入口', () => {
           },
         ];
       }
-      if (method === 'mcp.list') {
+      if (method === '@topos/plugin-mcp.list') {
         return { version: 1, servers: [] };
       }
       return result;
@@ -80,7 +65,7 @@ describe('MCP 管理入口', () => {
     );
 
     const tab = await waitFor(() => {
-      const found = document.querySelector('[data-tab="mcp"]');
+      const found = document.querySelector('[data-tab="@topos/plugin-mcp:servers"]');
       if (found === null) {
         throw new Error('MCP 页签尚未挂载');
       }
@@ -89,6 +74,6 @@ describe('MCP 管理入口', () => {
     await user.click(tab);
 
     await waitFor(() => expect(document.querySelector('[data-mcp-center="true"]')).not.toBeNull());
-    expect(host.calls.some((call) => call.method === 'mcp.list')).toBe(true);
+    expect(host.calls.some((call) => call.method === '@topos/plugin-mcp.list')).toBe(true);
   });
 });

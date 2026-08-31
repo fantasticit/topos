@@ -134,6 +134,8 @@
   --motion: 160ms ease;
   --z-raised: 10;
   --z-overlay: 20;
+  /* 首次配置必须覆盖窄屏导航抽屉，但仍低于配置过程中打开的对话框。 */
+  --z-onboarding: 30;
   /* 系统标题栏关闭后，这是退出窗口的唯一鼠标入口，必须高于所有业务浮层。 */
   --z-window-controls: 2147483647;
   --font: ui-sans-serif, system-ui, sans-serif;

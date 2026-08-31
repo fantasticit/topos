@@ -6,7 +6,7 @@
  * 一个命令一条分支，退出码一律由被调用方返回，**这里不自己编码任何映射**。
  */
 export { parseArgs, TRANSPORTS } from './args.js';
-export type { ArtifactFilter, ParsedCommand, RunArgs, TransportKind } from './args.js';
+export type { ParsedCommand, RunArgs, TransportKind } from './args.js';
 
 /**
  * **后台服务那一组（`daemon*.ts`）刻意不在转出面上。**
@@ -86,21 +86,6 @@ export type { ReportArgs, ReportDeps } from './report.js';
 
 export { SELECTION_DOC_KEY, readSelection, resolveWorkspaceId, wsCommand } from './ws.js';
 export type { WsAction, WsDeps } from './ws.js';
-
-/**
- * 产物命令面。转出的是**命令与它的排版函数**：Web 宿主要自己画资料库页时，
- * 排版归它自己，但"已清理与不存在是两句话"这条不该由每个宿主各自重新发现——
- * 因此 `artifactDetail` 也在转出面上，它是那条口径的落点。
- */
-export { artifactCommand, libraryCommand } from './artifact.js';
-export type { ArtifactAction, ArtifactDeps } from './artifact.js';
-export {
-  EMPTY_LIST_HINT,
-  EMPTY_SEARCH_HINT,
-  artifactDetail,
-  artifactLine,
-} from './artifact-format.js';
-export type { ArtifactDetailInput } from './artifact-format.js';
 
 export { createPlainPrinter, plainLine } from './plain.js';
 export type { PlainPrinter } from './plain.js';

@@ -13,7 +13,7 @@
  *     该轮第一次读写会发一帧 `reset` 基线；而投影在 `reset` 时把所有任务行删掉、
  *     再把新集合**追加到末尾**，于是整份清单跳到了最新一轮。
  */
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { TranscriptPane } from '@/AppTranscript.js';
@@ -93,7 +93,7 @@ describe('产物跟着轮次走', () => {
     expect(shelf?.querySelectorAll('[data-artifact-card]')).toHaveLength(2);
   });
 
-  it('历史回放按资料库里的运行归属把产物放回对应轮次', () => {
+  it('历史回放按资料库里的运行归属把产物放回对应轮次', async () => {
     const state = fold([
       frame(1, { type: 'message.delta', channel: 'answer', text: '第一轮完成' }),
       frame(2, { type: 'notice', code: 'topos.replay.user', level: 'info', message: '继续' }),
@@ -134,17 +134,19 @@ describe('产物跟着轮次走', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        uiServices={() => ({ control: { call: async () => library } })}
         historicalRunIds={['original-r1', 'original-r2']}
       />,
     );
 
-    expect(turnAt(0)?.querySelector('[data-artifact-card="a1"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(turnAt(0)?.querySelector('[data-artifact-card="a1"]')).not.toBeNull(),
+    );
     expect(turnAt(0)?.querySelector('[data-artifact-card="a2"]')).toBeNull();
     expect(turnAt(1)?.querySelector('[data-artifact-card="a2"]')).not.toBeNull();
   });
 
-  it('长对话截掉早期轮次后，窗口内产物仍按完整历史的运行归属定位', () => {
+  it('长对话截掉早期轮次后，窗口内产物仍按完整历史的运行归属定位', async () => {
     const currentRows = Array.from({ length: 400 }, (_, index) => ({
       id: `current-${String(index)}`,
       kind: 'text' as const,
@@ -203,16 +205,18 @@ describe('产物跟着轮次走', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={library}
+        uiServices={() => ({ control: { call: async () => library } })}
         historicalRunIds={['original-r1', 'original-r2']}
       />,
     );
 
-    expect(document.querySelector('[data-artifact-card="current-artifact"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('[data-artifact-card="current-artifact"]')).not.toBeNull(),
+    );
     expect(document.querySelector('[data-artifact-card="old-artifact"]')).toBeNull();
   });
 
-  it('窗口从同一助手轮次中间截断时，该轮产物不会因块首行变化而消失', () => {
+  it('窗口从同一助手轮次中间截断时，该轮产物不会因块首行变化而消失', async () => {
     const rows = Array.from({ length: 401 }, (_, index) => ({
       id: `same-turn-${String(index)}`,
       kind: 'text' as const,
@@ -232,24 +236,30 @@ describe('产物跟着轮次走', () => {
           pendingRequests: [],
           requestOutcomes: {},
         }}
-        library={[
-          {
-            id: 'same-turn-artifact',
-            name: 'same-turn.md',
-            kind: 'document',
-            status: 'available',
-            bytes: 10,
-            createdAt: 1,
-            mediaType: 'text/markdown',
-            sessionId: 's1',
-            runId: 'original-r1',
+        uiServices={() => ({
+          control: {
+            call: async () => [
+              {
+                id: 'same-turn-artifact',
+                name: 'same-turn.md',
+                kind: 'document',
+                status: 'available',
+                bytes: 10,
+                createdAt: 1,
+                mediaType: 'text/markdown',
+                sessionId: 's1',
+                runId: 'original-r1',
+              },
+            ],
           },
-        ]}
+        })}
         historicalRunIds={['original-r1']}
       />,
     );
 
-    expect(document.querySelector('[data-artifact-card="same-turn-artifact"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('[data-artifact-card="same-turn-artifact"]')).not.toBeNull(),
+    );
   });
 });
 
@@ -284,8 +294,10 @@ describe('任务清单跟着轮次走', () => {
       frame(2, { type: 'work.delta', reset: true, added: [item()] }),
     ]);
 
-    const ids = state.rows.filter((row) => row.kind === 'task').map((row) => row.id);
-    expect(ids).toEqual(['task-w1']);
+    const ids = state.rows
+      .filter((row) => row.extensionOwner === '@topos/plugin-work')
+      .map((row) => row.id);
+    expect(ids).toEqual(['@topos/plugin-work:task:w1']);
   });
 
   it('基线帧带来的状态更新照旧生效——位置不动不等于内容不动', () => {
@@ -295,6 +307,6 @@ describe('任务清单跟着轮次走', () => {
     ]);
 
     // 断言投影层：全部干完的清单在界面上是收起的，DOM 里本来就没有那一项。
-    expect(state.rows.find((row) => row.id === 'task-w1')?.status).toBe('done');
+    expect(state.rows.find((row) => row.id === '@topos/plugin-work:task:w1')?.status).toBe('done');
   });
 });

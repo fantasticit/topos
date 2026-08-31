@@ -45,8 +45,8 @@ import {
   type SubagentEvent,
 } from '@topos/core/protocol';
 
-import { ProcessCard } from '@/ProcessCard.js';
-import { applyFrame, emptyTranscript, type GuiRow } from '@/transcript-model.js';
+import { ExecutionCard, type ExecutionView } from '@topos/plugin-subagent/ui';
+import { applyFrame, emptyTranscript } from '@/transcript-model.js';
 
 afterEach(() => {
   cleanup();
@@ -64,20 +64,20 @@ function frame(seq: number, event: SubagentEvent): never {
 }
 
 /** 把一串协议事件走真正的投影，取出子代理那一行。 */
-function project(...events: readonly SubagentEvent[]): GuiRow {
+function project(...events: readonly SubagentEvent[]): ExecutionView {
   const state = events.reduce(
     (current, event, at) => applyFrame(current, frame(at + 1, event)),
     emptyTranscript(),
   );
-  const row = state.rows.find((one) => one.kind === 'subagent');
+  const row = state.rows.find((one) => one.extensionOwner === '@topos/plugin-subagent');
   if (row === undefined) {
     throw new Error('投影里没有子代理那一行');
   }
-  return row;
+  return row.extensionData as ExecutionView;
 }
 
 /** 现场那次失败：起来 → 失败（带原因）→ 报告（空结论）。 */
-function failedRun(): GuiRow {
+function failedRun(): ExecutionView {
   return project(
     subagentStartedEvent({ id: ID, expert: EXPERT, mode: 'one-shot', task: TASK }),
     subagentStatusEvent({ id: ID, status: 'failed', reason: REASON }),
@@ -85,8 +85,8 @@ function failedRun(): GuiRow {
   );
 }
 
-function paint(row: GuiRow): HTMLElement {
-  render(<ProcessCard row={row} />);
+function paint(row: ExecutionView): HTMLElement {
+  render(<ExecutionCard row={row} services={{ control: { call: async () => undefined } }} />);
   const card = document.querySelector<HTMLElement>('[data-row="subagent"]');
   if (card === null) {
     throw new Error('没有画出子代理那张卡');

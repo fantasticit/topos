@@ -18,7 +18,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { AgentConfig } from '@core/composition/agent';
 import { installAgentExtensions } from '@core/composition/agent-extensions';
-import { RUN_INTERCEPTOR_ORDERS } from '@core/composition/interceptors';
 import { createToolSuite } from '@core/composition/tools';
 import type { WorkDeltaEvent } from '@core/protocol/work';
 
@@ -105,9 +104,9 @@ describe('子代理面经派生运行的注册点装上', () => {
     );
 
     expect(installed.tools.map((tool) => tool.name)).toContain('subagent_start');
-    expect(installed.interceptors.map((one) => ({ id: one.id, order: one.order }))).toEqual([
-      { id: 'subagent-inbox', order: RUN_INTERCEPTOR_ORDERS['subagent-inbox'] },
-    ]);
+    expect(
+      installed.interceptors.map((one) => ({ id: one.id, order: one.order, phase: one.phase })),
+    ).toEqual([{ id: 'subagent-inbox', order: 150, phase: 'preparation' }]);
   });
 
   /**

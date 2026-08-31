@@ -40,6 +40,8 @@ import {
 } from '../node/kernel-plugins.js';
 import type { RejectedKernelPlugin } from '../node/kernel-plugins.js';
 import type { ExpertSource } from '../expert/types.js';
+import type { AgentConfig } from './agent.js';
+import type { RunContext } from './run.js';
 import type { ToolExtension } from './tools.js';
 import { loadKernelPlugins } from '../plugin/loader.js';
 import type {
@@ -56,46 +58,100 @@ import type { Disposer } from '../registry/index.js';
 import { modelVisibleKeys, type FabricatedProjectionNotice } from '../session/model-visible.js';
 import type { Projection } from '../session/model-visible.js';
 import type { AgentHomeLayout } from '../scope/home.js';
-import {
-  KernelPluginContribError,
-  pluginPromptDirectory,
-  registerPluginModelVisibleEvent,
-  registerPluginRunInterceptor,
-} from './kernel-plugin-contrib.js';
+import { KernelPluginContribError, pluginPromptDirectory } from './kernel-plugin-contrib.js';
 import { runInterceptors, type RunInterceptor } from './interceptors.js';
+import { createVerticalPluginRegistry } from './kernel-plugin-vertical-registry.js';
+import { registryDisposal } from './kernel-plugin-registry-disposal.js';
+import { globalPluginFace } from './kernel-plugin-global-face.js';
+import type {
+  KernelPluginDefinition,
+  OwnedPluginCliCommand,
+  OwnedPluginContribution,
+  OwnedPluginControlMethod,
+  PluginCapability,
+  PluginCliCommand,
+  PluginControlMethod,
+  PluginDiagnostic,
+  PluginEventPresentation,
+  PluginProcessContext,
+  PluginProcessLifecycle,
+  PluginRuntimeContextContribution,
+  PluginRuntimePatch,
+  PluginRuntimeServices,
+  PluginScopedService,
+} from './plugin-contributions.js';
+import type { ExtensionReplayPayloadProjector } from '../extension/replay-payload.js';
+
+export type KernelPluginProcessContext = PluginProcessContext;
+
+function mergePluginRuntimePatch(config: AgentConfig, patch: PluginRuntimePatch): AgentConfig {
+  return {
+    ...config,
+    ...(patch.expert === undefined ? {} : { expert: { ...config.expert, ...patch.expert } }),
+    ...(patch.runtimeWritableRoots === undefined
+      ? {}
+      : {
+          runtimeWritableRoots: [
+            ...(config.runtimeWritableRoots ?? []),
+            ...patch.runtimeWritableRoots,
+          ],
+        }),
+    ...(patch.extraWritableRoots === undefined
+      ? {}
+      : {
+          extraWritableRoots: [...(config.extraWritableRoots ?? []), ...patch.extraWritableRoots],
+        }),
+    toolExtensions: [...(config.toolExtensions ?? []), ...(patch.toolExtensions ?? [])],
+    toolFinalizers: [...(config.toolFinalizers ?? []), ...(patch.toolFinalizers ?? [])],
+    ...(patch.boundaryForTools === undefined
+      ? {}
+      : {
+          boundaryForTools: (
+            tools: Parameters<NonNullable<AgentConfig['boundaryForTools']>>[0],
+          ) => {
+            const previous = config.boundaryForTools?.(tools) ?? config.boundary;
+            const next = patch.boundaryForTools!(tools);
+            return (subject) => previous?.(subject) ?? next(subject);
+          },
+        }),
+    agentExtensions: [...(config.agentExtensions ?? []), ...(patch.agentExtensions ?? [])],
+    extensions: { ...config.extensions, ...patch.extensions },
+    promptContext: {
+      ...config.promptContext,
+      flags: { ...config.promptContext?.flags, ...patch.promptFlags },
+      vars: { ...config.promptContext?.vars, ...patch.promptVars },
+    },
+  };
+}
+
+/** 两个组合根共用的运行贡献安装器；顺序稳定，后贡献只覆盖自己声明的键。 */
+export async function applyKernelPluginRuntimeContexts(
+  contexts: readonly OwnedPluginContribution<PluginRuntimeContextContribution>[],
+  run: RunContext,
+  initial: AgentConfig,
+  services: PluginRuntimeServices,
+): Promise<AgentConfig> {
+  let config = initial;
+  for (const owned of contexts) {
+    const scope = services.scope?.forPlugin?.(owned.pluginId);
+    const ownedServices = scope ? { ...services, scope, onDispose: scope.onDispose } : services;
+    // 运行贡献有显式注册顺序；并发会让补丁覆盖顺序变成竞态。
+    // eslint-disable-next-line no-await-in-loop
+    const patch = await (scope?.install
+      ? scope.install(async () =>
+          owned.contribution.contribute({ run, config, services: ownedServices }),
+        )
+      : owned.contribution.contribute({ run, config, services: ownedServices }));
+    config = mergePluginRuntimePatch(config, patch);
+  }
+  return config;
+}
 
 /**
- * 递给每个插件 `activate` 的那份**注册面**。
- *
- * ## 为什么它上面只有工具与专家这两样
- *
- * 清单声明的档位比这多（`plugin/types.ts` 的 `KernelPluginRegistrations`）：工具、
- * 模型可见事件、拦截器、专家、前端入口。**模型可见事件与拦截器在 core 里已经有
- * 全局注册表**
- * （`@topos/core/extension` 的 `registerModelVisibleEvent` / `registerRunInterceptor`），
- * 插件自己 `import` 那个入口就能注册，**而那发生在 `import()` 期、也就是授信闸之后**，
- * 因此这道闸仍然守得住。给它们再造一份收集面，就是第二个事实来源。
- *
- * 只有工具**没有、也不该有**全局表：贡献的工具要受**按运行**的专家白名单裁剪
- * （`composition/agent.ts` 的 `expertScoped`），做成全局表等于让"这次运行有哪些工具"
- * 从配置里答不出来。`@topos/core/extension` 的文件头把这条写死了。于是它只能是
- * 一份**装配期收集面**：插件在 `activate` 里放进来，组合根收好，再经
- * `AgentConfig.toolExtensions` 递进每一次运行。
- *
- * **专家与工具同一条理由**：`ResolvedExpert` 决定一次派生运行的工具面与文件效果
- * 模式，做成全局表就等于"这次运行有哪些专家"从装配里答不出来，而多工作区宿主上
- * 那还意味着把别人的专家发给模型。收下来的是一份 `ExpertSource`，由组合根叠进
- * 那条链（`composition/plugin-experts.ts`）。
- *
- * **前端入口那一档没有注册面，也不该有**：它不是一件"往注册表里加的东西"，
- * 而是一句关于权限的声明，兑现在宿主的资源出口上（`topos-host` 的
- * `plugin-assets.ts`：没声明过就不发可执行 JS）。
- *
- * ## 刻意不收提示词目录
- *
- * 确认卡片上念给用户听的就是清单里那几档名字。收一样卡片上没有的东西，等于让插件
- * 改动模型看到的系统提示词而用户在点头时**从未被告知**——那不是能力缺失，
- * 是把卡片变成装饰。要开这一路，先把它写进清单。
+ * 插件模块唯一运行时贡献面。所有贡献由 registrar 绑定 canonical owner，
+ * 提示词、工具、控制、生命周期与诊断统一收集，disposePlugin 同步全摘。
+ * UI 有独立浏览器注册面；运行时 manifest 只声明其可用资源与权限。
+ * 模型事件与拦截器复用已有底层注册表，不另造事实来源。
  */
 export interface KernelPluginRegistry {
   /**
@@ -163,6 +219,15 @@ export interface KernelPluginRegistry {
    * **它不绕开授信**：`activate` 跑在授信闸之后，没批过的包压根走不到这一句。
    */
   addExpertSource(source: ExpertSource): void;
+  addCapability(capability: PluginCapability): void;
+  addControlMethod(method: PluginControlMethod): void;
+  addCliCommand(command: PluginCliCommand): void;
+  addProcessLifecycle(lifecycle: PluginProcessLifecycle): void;
+  addDiagnostic(diagnostic: PluginDiagnostic): void;
+  addEventPresentation(presentation: PluginEventPresentation): void;
+  addScopedService(service: PluginScopedService): void;
+  addRuntimeContext(context: PluginRuntimeContextContribution): void;
+  addExtensionReplayPayload(eventType: string, projector: ExtensionReplayPayloadProjector): void;
 }
 
 /**
@@ -208,6 +273,7 @@ export interface KernelPluginPromptContribution {
 
 /** 收集面加上它收到的东西。**组合根拿的是这一个**，插件拿到的只有上面那个。 */
 export interface KernelPluginRegistrar extends KernelPluginRegistry {
+  hasPlugin(pluginId: PluginId): boolean;
   /** 这一轮装配收到的工具贡献，按插件的加载顺序，**各自记着是谁给的**。 */
   readonly toolExtensions: readonly KernelPluginToolContribution[];
   /** 这一轮装配收到的专家来源，按插件的加载顺序。 */
@@ -222,10 +288,18 @@ export interface KernelPluginRegistrar extends KernelPluginRegistry {
   readonly promptDirectories: readonly KernelPluginPromptContribution[];
   /** 这一轮收到的斜杠命令。撞名判定跨插件，由装配层做（`resolvePluginCommands`）。 */
   readonly commands: readonly KernelPluginCommandContribution[];
+  readonly capabilities: readonly OwnedPluginContribution<PluginCapability>[];
+  readonly controlMethods: readonly OwnedPluginControlMethod[];
+  readonly cliCommands: readonly OwnedPluginCliCommand[];
+  readonly processLifecycles: readonly OwnedPluginContribution<PluginProcessLifecycle>[];
+  readonly diagnostics: readonly OwnedPluginContribution<PluginDiagnostic>[];
+  readonly eventPresentations: readonly OwnedPluginContribution<PluginEventPresentation>[];
+  readonly scopedServices: readonly OwnedPluginContribution<PluginScopedService>[];
+  readonly runtimeContexts: readonly OwnedPluginContribution<PluginRuntimeContextContribution>[];
   /**
    * 把本轮往**进程级表**里加的东西全部摘掉（模型可见事件 + 拦截器）。
    *
-   * 收集面那几样不需要摘：它们没进任何全局表，组合根丢掉这份 registrar 就等于没发生。
+   * 同时清空全部收集贡献；没有全局副作用的纯工具、命令与能力 owner 也必须退场。
    * 而这两样进了，插件被禁用/卸载时不摘，历史会话的重放与每一次运行的拦截链都还
    * 挂着一个不存在的包。**幂等**。
    */
@@ -238,7 +312,7 @@ export interface KernelPluginRegistrar extends KernelPluginRegistry {
    * 要么撤不干净（那个包的拦截器还改写着每一条进模型的消息），要么把无辜的包
    * 一起摘掉。
    *
-   * **收集面那几样不动**，与 `dispose` 同一条理由：它们没进任何全局表，是组合根
+   * **同时摘除该 owner 的全部收集面**；组合根
    * 自己的账（宿主跨轮累积的那一份由宿主自己过滤）。**幂等**，摘一个没注册过
    * 东西的包是空转。
    */
@@ -254,7 +328,11 @@ export interface KernelPluginRegistrar extends KernelPluginRegistry {
    * `bootKernelPlugins` 自己会把根接上（见 {@link BIND_PACKAGE_ROOT}），
    * 因此宿主那行 `registryFor: (id) => registrar.forPlugin(id)` 一个字都不用改。
    */
-  forPlugin(pluginId: PluginId, packageRoot?: string): KernelPluginRegistry;
+  forPlugin(
+    pluginId: PluginId,
+    packageRoot?: string,
+    activation?: { readonly provenance?: 'builtin' },
+  ): KernelPluginRegistry;
 }
 
 /** 没经 `forPlugin` 绑过的贡献记在这个名下。**刻意刺眼**：它出现在错误里就是线索。 */
@@ -345,14 +423,10 @@ export interface KernelPluginRegistryOptions {
    * 后果是降级照做但没人知道；给了，就能在插件页上说清是哪个包的哪条事件。
    */
   readonly onFabricated?: ((notice: FabricatedProjectionNotice) => void) | undefined;
+  /** 核心宿主已经占用的顶层命令；插件注册同名命令时当场拒绝。 */
+  readonly reservedCliCommands?: readonly string[] | undefined;
 }
 
-/**
- * 造一份注册面。
- *
- * **一个插件都没装时它是空数组而不是 `undefined`**：调用方要能无条件把它展开进
- * `toolExtensions`，一个需要判空的收集面迟早会在某个宿主上被判漏。
- */
 export function createKernelPluginRegistry(
   options: KernelPluginRegistryOptions = {},
 ): KernelPluginRegistrar {
@@ -360,6 +434,7 @@ export function createKernelPluginRegistry(
   const expertSources: KernelPluginExpertContribution[] = [];
   const promptDirectories: KernelPluginPromptContribution[] = [];
   const commands: KernelPluginCommandContribution[] = [];
+  const vertical = createVerticalPluginRegistry(options);
   /**
    * 进了进程级表的那两样，摘除句柄攒在这里，**按贡献者分组**。
    *
@@ -375,7 +450,10 @@ export function createKernelPluginRegistry(
   const faceOf = (
     pluginId: PluginId,
     packageRoot?: string,
+    activation?: { readonly provenance?: 'builtin' },
   ): KernelPluginRegistry & PackageRootBindable => ({
+    ...vertical.forPlugin(pluginId),
+    ...globalPluginFace(pluginId, options, remember, activation),
     addToolExtension(extension: ToolExtension): void {
       toolExtensions.push({ pluginId, extension });
     },
@@ -386,23 +464,12 @@ export function createKernelPluginRegistry(
       const resolved = { ...dir, dir: promptDirUnderRoot(pluginId, packageRoot, dir.dir) };
       promptDirectories.push({ pluginId, directory: pluginPromptDirectory(pluginId, resolved) });
     },
-    addModelVisibleEvent<E>(type: string, project: (event: E) => Projection): void {
-      remember(
-        pluginId,
-        registerPluginModelVisibleEvent<E>(pluginId, type, project, {
-          ...(options.onFabricated === undefined ? {} : { onFabricated: options.onFabricated }),
-        }),
-      );
-    },
-    addRunInterceptor(interceptor: RunInterceptor): void {
-      remember(pluginId, registerPluginRunInterceptor(pluginId, interceptor));
-    },
     addSlashCommand(command: PluginCommand): void {
       commands.push({ pluginId, command });
     },
     /** 见 {@link BIND_PACKAGE_ROOT}：同一个插件，换一面接好了包根的。 */
     [BIND_PACKAGE_ROOT]: (packageRootOfPlugin: string): KernelPluginRegistry =>
-      faceOf(pluginId, packageRootOfPlugin),
+      faceOf(pluginId, packageRootOfPlugin, activation),
   });
 
   return {
@@ -420,21 +487,56 @@ export function createKernelPluginRegistry(
     get commands(): readonly KernelPluginCommandContribution[] {
       return Object.freeze([...commands]);
     },
-    dispose(): void {
-      // 取出即清空：再调一次是空转，不是二次摘除。
-      for (const pluginId of [...disposers.keys()]) {
-        this.disposePlugin(pluginId);
-      }
+    get capabilities(): readonly OwnedPluginContribution<PluginCapability>[] {
+      return vertical.capabilities;
     },
-    disposePlugin(pluginId: PluginId): void {
-      // 先删键再跑：跑到一半抛出去时，已经摘掉的那几个不该在下一次重来一遍。
-      const own = disposers.get(pluginId) ?? [];
-      disposers.delete(pluginId);
-      for (const off of own) {
-        off();
-      }
+    get controlMethods(): readonly OwnedPluginControlMethod[] {
+      return vertical.controlMethods;
     },
+    get cliCommands(): readonly OwnedPluginCliCommand[] {
+      return vertical.cliCommands;
+    },
+    get processLifecycles(): readonly OwnedPluginContribution<PluginProcessLifecycle>[] {
+      return vertical.processLifecycles;
+    },
+    get eventPresentations() {
+      return vertical.eventPresentations;
+    },
+    get diagnostics(): readonly OwnedPluginContribution<PluginDiagnostic>[] {
+      return vertical.diagnostics;
+    },
+    get scopedServices(): readonly OwnedPluginContribution<PluginScopedService>[] {
+      return vertical.scopedServices;
+    },
+    get runtimeContexts(): readonly OwnedPluginContribution<PluginRuntimeContextContribution>[] {
+      return vertical.runtimeContexts;
+    },
+    ...registryDisposal(
+      disposers,
+      [toolExtensions, expertSources, promptDirectories, commands],
+      vertical,
+    ),
   };
+}
+
+export { installKernelPluginProcess } from './plugin-process.js';
+
+/** 内置 catalog 与运行时加载器共用的原子 activate。 */
+export async function activateKernelPluginDefinition(
+  registrar: KernelPluginRegistrar,
+  definition: KernelPluginDefinition<KernelPluginRegistry>,
+  activation?: { readonly provenance?: 'builtin' },
+): Promise<void> {
+  const pluginId = definition.manifest.id;
+  if (registrar.hasPlugin(pluginId)) {
+    throw new KernelPluginContribError(pluginId, '同一插件已激活，不能覆盖正在生效的贡献。');
+  }
+  try {
+    await definition.activate(registrar.forPlugin(pluginId, undefined, activation));
+  } catch (error: unknown) {
+    registrar.disposePlugin(pluginId);
+    throw error;
+  }
 }
 
 export interface KernelPluginBootOptions<R> {
@@ -475,6 +577,8 @@ export interface KernelPluginBootOptions<R> {
    * 插件在第二轮集体 `PLUGIN_LOAD_FAILED`，尽管它们都好好的。
    */
   readonly alreadyLoaded?: ReadonlySet<PluginId> | undefined;
+  /** 自定义注册面在 activate 失败时如何按插件回滚。 */
+  readonly rollbackPlugin?: ((pluginId: PluginId) => void | Promise<void>) | undefined;
 }
 
 export interface KernelPluginBootResult {
@@ -625,6 +729,12 @@ export async function bootKernelPlugins<R>(
     skip === undefined
       ? found.packages
       : found.packages.filter((pkg) => !skip.has(pkg.manifest.id));
+  const candidateRegistrar = options.registry as unknown as Partial<KernelPluginRegistrar>;
+  const rollbackPlugin =
+    options.rollbackPlugin ??
+    (typeof candidateRegistrar.disposePlugin === 'function'
+      ? (pluginId: PluginId): void => candidateRegistrar.disposePlugin?.(pluginId)
+      : undefined);
   const outcomes = await loadKernelPlugins<R>({
     packages: candidates,
     registry: options.registry,
@@ -648,6 +758,14 @@ export async function bootKernelPlugins<R>(
     globalRegistrations: () => ({
       events: modelVisibleKeys(),
       interceptors: runInterceptors().map((one) => one.id),
+      capabilities: candidateRegistrar.capabilities?.map((one) => one.contribution.id) ?? [],
+      control: candidateRegistrar.controlMethods?.map((one) => one.contribution.name) ?? [],
+      cli: candidateRegistrar.cliCommands?.map((one) => one.command.name) ?? [],
+      lifecycle: candidateRegistrar.processLifecycles?.map((one) => one.contribution.id) ?? [],
+      diagnostics: candidateRegistrar.diagnostics?.map((one) => one.contribution.id) ?? [],
+      services: candidateRegistrar.scopedServices?.map((one) => one.contribution.key) ?? [],
+      runtime: candidateRegistrar.runtimeContexts?.map((one) => one.contribution.id) ?? [],
+      presentations: candidateRegistrar.eventPresentations?.map((one) => one.contribution.id) ?? [],
     }),
     trust: createNodePluginTrustStore({
       layout: options.layout,
@@ -655,6 +773,7 @@ export async function bootKernelPlugins<R>(
     }),
     ...(options.confirm === undefined ? {} : { confirm: options.confirm }),
     importModule: options.importModule ?? importKernelPluginModule,
+    ...(rollbackPlugin === undefined ? {} : { rollbackPlugin }),
     ...(options.onNotice === undefined ? {} : { onNotice: options.onNotice }),
   });
 

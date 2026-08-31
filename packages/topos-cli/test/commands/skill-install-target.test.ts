@@ -17,7 +17,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { skillCommand } from '@/commands/skill.js';
+import { runCli } from '@/cli.js';
 import { EXIT_CODES } from '@/exit-codes.js';
 
 const dirs: string[] = [];
@@ -64,10 +64,10 @@ describe('topos skill add', () => {
     const source = await makeSource(home, 'alpha');
     const sink = io();
 
-    const code = await skillCommand(
-      { action: 'add', source, as: undefined, force: false },
-      { env: { TOPOS_HOME: agentHome, HOME: home }, io: sink.io, homedir: home },
-    );
+    const code = await runCli(['skill', 'add', source], sink.io, {
+      env: { TOPOS_HOME: agentHome, HOME: home },
+      homedir: home,
+    });
 
     expect(code).toBe(EXIT_CODES.OK);
     expect(await readdir(path.join(agentHome, 'skills'))).toEqual(['alpha']);
@@ -84,9 +84,9 @@ describe('topos skill add', () => {
       homedir: home,
     });
 
-    await skillCommand({ action: 'add', source, as: undefined, force: false }, deps('w1'));
+    await runCli(['skill', 'add', source], sink.io, deps('w1'));
     sink.out.length = 0;
-    const code = await skillCommand({ action: 'list' }, deps('w2'));
+    const code = await runCli(['skill', 'list'], sink.io, deps('w2'));
 
     expect(code).toBe(EXIT_CODES.OK);
     expect(sink.out).toContain('alpha');

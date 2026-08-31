@@ -69,3 +69,4 @@ export {
 
 /** 本包的 id。装配层要点名是谁贡献了这件工具时用它。 */
 export const IMAGE_GENERATION_PLUGIN_ID = '@topos/plugin-image-generation';
+export { IMAGE_GENERATION_BUILTIN_PLUGIN } from './builtin-plugin.js';

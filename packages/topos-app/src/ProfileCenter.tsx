@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Tooltip } from 'antd';
 
 import { dayKeyOf } from '@topos/core/observability';
-import type { RankEntry } from '@topos/core/observability';
+import type { RankEntry, SessionStats } from '@topos/core/observability';
 
 import { timeZoneOffsetMinutes, type StatsOverview } from './observability-commands.js';
 import { profileViewOf, type HeatCell, type ProfileView } from './profile-stats.js';
+import { useUiContributions, PluginMountPoint } from './ui-extensions.js';
 import { tokenCellTitleOf } from './token-heatmap.js';
 import styles from './profile-center.module.css';
 
@@ -30,6 +31,10 @@ export function ProfileCenter(props: {
   onLoad: () => Promise<StatsOverview>;
 }) {
   const { onLoad } = props;
+  const contributions = useUiContributions('panes.action', 'root').filter(
+    (one) => one.target === 'profile.statistics',
+  );
+  const [statistics, setStatistics] = useState<SessionStats>();
   /*
    * 「现在几点、在哪个时区」读一次就钉住。每次重渲都读的话，热力图会在用户盯着
    * 它的时候悄悄挪一格，而那一格的含义（"今天"）也就跟着变了。
@@ -43,6 +48,7 @@ export function ProfileCenter(props: {
       (overview) => {
         if (alive) {
           setView(profileViewOf(overview, clock.now, clock.offset));
+          setStatistics(overview.stats);
         }
       },
       (reason: unknown) => {
@@ -78,6 +84,16 @@ export function ProfileCenter(props: {
   }
   return (
     <div className={styles.center}>
+      {(statistics?.pluginIssues?.length ?? 0) === 0 ? null : (
+        <p
+          className={styles.gap}
+          role="alert"
+          data-plugin-statistics-issues={statistics?.pluginIssues.length}
+        >
+          有 {statistics?.pluginIssues.length}{' '}
+          项插件统计未能生成，相关数据未计入汇总。请检查插件状态后重试。
+        </p>
+      )}
       {/*
        * **读不出来的那几份要摆在最前面。**
        *
@@ -203,16 +219,13 @@ export function ProfileCenter(props: {
             title={`工具 · 共 ${countTextOf(view.toolCalls)} 次`}
             entries={view.tools}
           />
-          <RankCard
-            group="skills"
-            title={`技能 · 已探索 ${view.skillsExplored} 个，共 ${countTextOf(view.skillCalls)} 次`}
-            entries={view.skills}
-          />
-          <RankCard
-            group="experts"
-            title={`专家 · 子代理共 ${countTextOf(view.subagentReports)} 次`}
-            entries={view.experts}
-          />
+          {contributions.map((contribution) => (
+            <PluginMountPoint
+              key={contribution.id}
+              contribution={contribution}
+              input={{ statistics }}
+            />
+          ))}
           <RankCard group="models" title="模型 · 按运行次数统计" entries={view.models} />
         </div>
       </section>

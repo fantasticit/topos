@@ -23,7 +23,7 @@
  *   package.json  bin/  dist/          <- @topos/host 原样
  *   node_modules/@topos/core/          <- 含 prompts/ 与 assets/，层级不动
  *   node_modules/@topos/doctor/        <- 环境自检（裸包名 + /node 两个子路径）
- *   node_modules/@topos/core/node_modules/openai/ <- 跟随真实消费包的外部硬依赖
+ *   node_modules/openai/               <- 真实依赖图允许提升；版本冲突保留消费包局部副本
  * ```
  *
  * ## Node 二进制就是那个 externalBin
@@ -38,8 +38,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { stagePackageTree } from './stage-package-tree.mjs';
 import { stageExternalRuntimeDependencies } from './stage-runtime-dependencies.mjs';
+import { sidecarWorkspacePackages } from './sidecar-workspace-packages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const desktopRoot = path.resolve(here, '..');
@@ -200,56 +200,12 @@ async function stageWindowsLauncher(copy, triple) {
  *
  * `@topos/app` **不在这里**：它不进 sidecar，是 `frontendDist` 指着的那份界面产物。
  *
- * ## 能力块插件也在这里，而它们此前一个都不在
- *
- * `topos-host` **顶层 import** 这一批包（记忆、上下文、流程、工作项、子代理、团队、
- * 交付面、技能、图像那两块、外观、知识库）。它们不在这张清单里的时候，装出来的 sidecar 里
- * `node_modules/@topos/` 下压根没有它们——Node 在**加载宿主入口那一刻**就以
- * `ERR_MODULE_NOT_FOUND` 死掉，桌面端的现象是 sidecar 起不来。
- *
- * 这不是本次外置引进的：记忆 / 上下文 / 流程三块搬走时就漏了，只是那时没人打过一次
- * 真包。工作项 / 子代理 / 团队三块搬过来时把同一个洞照原样扩大了三倍，于是在这里
- * 一次补齐——**判据是「宿主的运行时依赖里每一个 workspace 包都得在这张清单里」**，
- * 由 `test/sidecar-bundle.test.ts` 的一条用例钉住，下次再搬一块能力照样会红。
- *
- * ## 壳要执行的那个 Node 程序**就是宿主自己**，因此上面那条规则已经够
- *
- * `topos-automation` §2 之后壳不再 spawn 自己的 sidecar：它读 `daemon.json` 找后台
- * 服务，找不到就把它拉起来一次（`daemon.rs` 的 `launch_daemon`）。
- *
- * 这里曾经还铺 `@topos/cli`，理由是那次拉起走的是 `topos daemon start`。**那条路本身
- * 是错的**：命令行那套后台服务根本不启动宿主，拉起来的进程没有控制面、没有自动化
- * 存储、没有调度器，写的也是另一个文件名（现象是壳成功 spawn、子进程打印「已启动」、
- * 然后壳轮询 30 秒超时）。壳改为直接执行宿主的入口脚本之后，命令行进包的理由整个
- * 没有了，而它的代价是实打实的：它带一支**第三方**依赖（`ink` → react /
- * react-reconciler / es-toolkit / yoga-layout…… 38 个包、约 24 MB），宿主没有这一支。
- * 一个字节都买不到东西的 24 MB，因此退了回去。
+ * 宿主现在通过官方聚合目录装载插件，不直接依赖各插件包。清单从宿主的生产 workspace
+ * 依赖递归派生，因此聚合目录、插件及共享 UI SDK 一起进入发行树；新增插件不必修改壳。
+ * 目录通过 package.name 查找，不猜目录命名；缺失包、重复包名、循环均在铺包前拒绝。
+ * 命令行不在宿主依赖图内，不进入发行包；React 则是插件界面的合法共享依赖。
  */
-export const SIDECAR_PACKAGES = Object.freeze([
-  Object.freeze({ name: '@topos/core', dir: 'topos-core' }),
-  Object.freeze({ name: '@topos/host', dir: 'topos-host' }),
-  Object.freeze({ name: '@topos/doctor', dir: 'topos-doctor' }),
-  // 随仓预制的专家与专家团：`dist` 只有一个读取函数，真东西全在 `assets/`
-  // （`PACKAGE_PARTS` 已经含它）。漏铺的现象是专家清单里少了 27 个人，零报错。
-  Object.freeze({ name: '@topos/experts', dir: 'topos-experts' }),
-  Object.freeze({ name: '@topos/plugin-app-theme', dir: 'topos-plugin-app-theme' }),
-  Object.freeze({ name: '@topos/plugin-artifact', dir: 'topos-plugin-artifact' }),
-  Object.freeze({ name: '@topos/plugin-automation', dir: 'topos-plugin-automation' }),
-  Object.freeze({ name: '@topos/plugin-context', dir: 'topos-plugin-context' }),
-  Object.freeze({ name: '@topos/plugin-mcp', dir: 'topos-plugin-mcp' }),
-  Object.freeze({ name: '@topos/plugin-memory', dir: 'topos-plugin-memory' }),
-  Object.freeze({ name: '@topos/plugin-skill', dir: 'topos-plugin-skill' }),
-  Object.freeze({ name: '@topos/plugin-subagent', dir: 'topos-plugin-subagent' }),
-  Object.freeze({ name: '@topos/plugin-team', dir: 'topos-plugin-team' }),
-  Object.freeze({
-    name: '@topos/plugin-image-understanding',
-    dir: 'topos-plugin-image-understanding',
-  }),
-  Object.freeze({ name: '@topos/plugin-image-generation', dir: 'topos-plugin-image-generation' }),
-  Object.freeze({ name: '@topos/plugin-wiki', dir: 'topos-plugin-wiki' }),
-  Object.freeze({ name: '@topos/plugin-work', dir: 'topos-plugin-work' }),
-  Object.freeze({ name: '@topos/plugin-workflow', dir: 'topos-plugin-workflow' }),
-]);
+export const SIDECAR_PACKAGES = sidecarWorkspacePackages(repoRoot);
 
 /**
  * 一个包要铺哪几样东西。
@@ -266,7 +222,8 @@ export const SIDECAR_PACKAGES = Object.freeze([
 const PACKAGE_PARTS = Object.freeze(['package.json', 'dist', 'prompts', 'assets']);
 
 export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) {
-  const host = path.join(repoRoot, 'packages', 'topos-host');
+  const hostPackage = SIDECAR_PACKAGES.find((one) => one.name === '@topos/host');
+  const host = path.join(repoRoot, 'packages', hostPackage.dir);
   for (const one of SIDECAR_PACKAGES) {
     const needed = path.join(repoRoot, 'packages', one.dir, 'dist');
     if (!(await exists(needed))) {
@@ -318,11 +275,6 @@ export async function stageSidecar(target = SIDECAR_DIR, triple = hostTriple()) 
       }
     }
   }
-  await stagePackageTree({
-    name: '@modelcontextprotocol/client',
-    from: path.join(repoRoot, 'packages', 'topos-plugin-mcp', 'dist', 'index.js'),
-    copy,
-  });
   await stageExternalRuntimeDependencies({ copy, repoRoot, packages: SIDECAR_PACKAGES });
   await stageWindowsLauncher(copy, triple);
   return target;

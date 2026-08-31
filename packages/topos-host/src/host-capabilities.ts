@@ -1,63 +1,31 @@
-/**
- * 桌面宿主的**可选能力开关**：哪些工具面这次装、哪些不装。
- *
- * 从 `host.ts` 分出来是因为那份文件已到有效行上限，而这一块本来就自成一件事——
- * 它只认环境变量，不认宿主实例。
- */
-import type { ModelBindingSlot } from '@topos/core';
-import { IMAGE_GENERATION_MODEL_SLOT } from '@topos/plugin-image-generation';
-import { IMAGE_UNDERSTANDING_MODEL_SLOT } from '@topos/plugin-image-understanding';
-import { MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT } from '@topos/plugin-memory';
+import { orderPluginCapabilities } from '@topos/core';
+import type { ModelBindingSlot, OwnedPluginContribution, PluginCapability } from '@topos/core';
 
-/**
- * 可选能力的开关：**缺省全开**，显式关掉才关。
- *
- * 键名与命令行那边**刻意同名**：同一台机器上两个宿主对同一句话的理解必须一致，
- * 否则用户会遇到"命令行里关掉了，桌面上还开着"。两份常量各自定义而不共享，
- * 是因为它们分别是两个宿主自己的环境契约（`@topos/core` 不读环境变量）。
- */
-export const HOST_ENV_KEYS = {
-  work: 'TOPOS_WORK',
-  subagent: 'TOPOS_SUBAGENT',
-  workflow: 'TOPOS_WORKFLOW',
-  /*
-   * **这里从前有一条 `team: 'TOPOS_TEAM'`，它是假的。**
-   *
-   * 全仓没有任何一处拿它走过 `capabilityEnabled`，而 `TOPOS_TEAM` 在这个宿主里
-   * 根本不是布尔开关——`session-team.ts` 把它当**团队名**读（会话没选过时的初始值）。
-   * 留着它的后果是：谁按这张表去写「关掉团队」，写出来的是 `TOPOS_TEAM=0`，
-   * 于是宿主会去找一个名叫 `0` 的团队并抛 `TEAM_NOT_FOUND`。
-   */
-  skillInstall: 'TOPOS_SKILL_INSTALL',
+/** 能力的部署键、依赖与模型要求由插件声明，宿主只解释开关优先级。 */
+export interface CapabilityBlock {
+  readonly id: string;
+  readonly label?: string;
+  readonly description?: string;
+  readonly packageName: string;
+  /** 部署方的那一档。**没有环境键就是只由用户偏好决定**。 */
+  readonly envKey?: string | undefined;
+  /** 运行时依赖，且**必须排在自己前面**（声明序即拓扑序，解析只走一趟）。 */
+  readonly requires: readonly string[];
+  /** 停不了的理由。**有值即界面不给开关**，理由要摆给用户看。 */
+  readonly pinned?: string | undefined;
   /**
-   * **桌面外观**：让不让模型列 / 存 / 换主题、改字体字号（`@topos/plugin-app-theme`）。
+   * **这一块要用哪几个模型**，由提供它的那个插件包声明（`models: [XXX_MODEL_SLOT]`）。
    *
-   * 只有这个宿主有它，命令行那边没有对应的键——命令行没有外观可改。缺省开：
-   * 换主题要用户当场点头，而"模型碰不了外观"这件事在界面上同样没有任何现象，
-   * 缺省关的话用户只会得到一句"我做不到"。
+   * 引插件导出的那个常量，**不许抄字面量**：抄错一个字的后果是用户在界面上把模型
+   * 指派给了甲，而装配去读乙——能力页显示「已配置」，工具却始终不在模型手里。
    *
-   * **它现在同时进了 `CAPABILITY_BLOCKS`**，于是这一条从「唯一的开关」降格成
-   * 「部署方那一档」：拨过即锁死，没拨过用户在界面上说了算。理由见那张表里
-   * `app-theme` 那一格——在此之前，桌面客户端的用户事实上关不掉它。
+   * 有槽而槽没绑时，`capabilityStatesOf` 自动生成那句「拨到开了，为什么还是没生效」
+   * （从前那是每块能力手写的一个 `needsConfig` 字符串）。于是再加一块要模型的能力，
+   * 这句话自动就有了，而不是等着谁想起来写。
    */
-  desktopTheme: 'TOPOS_DESKTOP_THEME',
-  /*
-   * **这里从前还有一条 `autoCompact: 'TOPOS_CONTEXT_AUTO_COMPACT'`，它是唯一一个
-   * 不拨即关的。**
-   *
-   * 那一档的理由本身没错（自动压缩会**改写模型看到的历史**，默认打开等于既有会话
-   * 在用户不知情下被折叠），错的是它的落点：桌面客户端的用户根本不会去设环境变量，
-   * 于是压力一直在检测、检测到了却什么都不做——功能看着有，其实没有。
-   *
-   * 现在它**自主侦测**（知道上下文窗口就压，见 `run-wiring.ts` 的 `contextConfigOf`），
-   * 那条顾虑改由两件用户看得见的东西扛：压缩发生时转录里有一条
-   * `topos.context.compacted`，以及桌面配置里那一格（`desktop.remember-auto-compact`）。
-   *
-   * 别把它加回来：一个"缺省关、只能靠环境变量打开"的开关，在这个宿主上等于没有。
-   */
-} as const;
+  readonly models?: readonly ModelBindingSlot[] | undefined;
+}
 
-/** 关得掉：`0` / `false` / `off` / 空串都算关。其余（含没设）算开。 */
 export function capabilityEnabled(
   env: Readonly<Record<string, string | undefined>>,
   key: string,
@@ -82,221 +50,11 @@ function isOff(raw: string): boolean {
   return normalized === '0' || normalized === 'false' || normalized === 'off' || normalized === '';
 }
 
-// ── 十四个能力块 ──────────────────────────────────────────────────────────
-
-/**
- * 一个能力块。**与运行时装进来的内核级插件是两种东西**，别混着看：
- *
- * |            | 能力块（本文件）              | 内核级插件（`kernel-trust.ts`）  |
- * | ---------- | ----------------------------- | -------------------------------- |
- * | 装载       | 编译期链接，组合根装配        | 运行时从 `<home>/plugins/` 发现   |
- * | 缺省       | **全开**                      | **不加载**（没批过就不装）        |
- * | 那一下     | 可来回拨，下次运行生效        | **不可逆的授信**，当场 `import`   |
- *
- * 两者同进程、同信任级——差别不在权限，在那一下是不是收得回来。
- *
- * `requires` 只写**运行时**依赖，不是照抄 `package.json`：`@topos/plugin-context`
- * 的那条 `@topos/plugin-work` 只出现在它的用例里，`@topos/plugin-workflow` 与
- * `@topos/plugin-team` 引 `@topos/plugin-subagent` 也只是为了一个指派键与一条禁令
- * （成员不许派子代理）——两者在运行期都不要求对方装着。照抄依赖表会得到一张
- * **比事实更严**的图，而它的后果同样不响：用户关掉子代理，流程跟着消失。
- */
-export interface CapabilityBlock {
-  readonly id: string;
-  readonly packageName: string;
-  /** 部署方的那一档。**没有环境键就是只由用户偏好决定**。 */
-  readonly envKey?: string | undefined;
-  /** 运行时依赖，且**必须排在自己前面**（声明序即拓扑序，解析只走一趟）。 */
-  readonly requires: readonly string[];
-  /** 停不了的理由。**有值即界面不给开关**，理由要摆给用户看。 */
-  readonly pinned?: string | undefined;
-  /**
-   * **这一块要用哪几个模型**，由提供它的那个插件包声明（`models: [XXX_MODEL_SLOT]`）。
-   *
-   * 引插件导出的那个常量，**不许抄字面量**：抄错一个字的后果是用户在界面上把模型
-   * 指派给了甲，而装配去读乙——能力页显示「已配置」，工具却始终不在模型手里。
-   *
-   * 有槽而槽没绑时，`capabilityStatesOf` 自动生成那句「拨到开了，为什么还是没生效」
-   * （从前那是每块能力手写的一个 `needsConfig` 字符串）。于是再加一块要模型的能力，
-   * 这句话自动就有了，而不是等着谁想起来写。
-   */
-  readonly models?: readonly ModelBindingSlot[] | undefined;
-}
-
-/**
- * **声明顺序即拓扑序**（有用例守着）：`work` 是另外三块的地基，排第一。
- *
- * 四块钉死的理由都是同一条形态——关掉之后**界面不报错、只是变空**：
- * 它们各自撑着这个宿主的一整块界面与一批 RPC，而模型那边只会如实回答"我做不到"。
- */
-export const CAPABILITY_BLOCKS: readonly CapabilityBlock[] = Object.freeze([
-  Object.freeze({
-    id: 'work',
-    packageName: '@topos/plugin-work',
-    envKey: HOST_ENV_KEYS.work,
-    requires: Object.freeze([]),
-  }),
-  Object.freeze({
-    id: 'subagent',
-    packageName: '@topos/plugin-subagent',
-    envKey: HOST_ENV_KEYS.subagent,
-    requires: Object.freeze(['work']),
-  }),
-  Object.freeze({
-    id: 'team',
-    packageName: '@topos/plugin-team',
-    requires: Object.freeze(['work']),
-  }),
-  Object.freeze({
-    id: 'workflow',
-    packageName: '@topos/plugin-workflow',
-    envKey: HOST_ENV_KEYS.workflow,
-    requires: Object.freeze(['work']),
-  }),
-  Object.freeze({
-    id: 'memory',
-    packageName: '@topos/plugin-memory',
-    requires: Object.freeze([]),
-    pinned: '桌面客户端的核心能力之一：停用后，模型将无法记住此前对话中确认过的事实。',
-    models: Object.freeze([MEMORY_EMBEDDING_MODEL_SLOT, MEMORY_ORGANIZER_MODEL_SLOT]),
-  }),
-  Object.freeze({
-    id: 'context',
-    packageName: '@topos/plugin-context',
-    requires: Object.freeze([]),
-    pinned:
-      '超长内容的转存与回读依赖此项，而转存默认启用。停用后，一次较大的工具输出即可占满' +
-      '上下文并导致会话中断。是否自动压缩上下文是另一项独立设置，不由此项控制。',
-  }),
-  Object.freeze({
-    id: 'artifact',
-    packageName: '@topos/plugin-artifact',
-    requires: Object.freeze([]),
-    pinned: '对话中的产物卡片与「资料库」页均依赖此项，停用后这两处将没有任何内容可显示。',
-  }),
-  Object.freeze({
-    id: 'skill',
-    packageName: '@topos/plugin-skill',
-    requires: Object.freeze([]),
-    pinned: '「插件 → 技能」、技能安装与模型对技能的装载依赖此项，停用后这几处将同时失效。',
-  }),
-  Object.freeze({
-    id: 'mcp',
-    packageName: '@topos/plugin-mcp',
-    requires: Object.freeze([]),
-  }),
-  /*
-   * **桌面外观。**
-   *
-   * 它在本轮之前**只有 `TOPOS_DESKTOP_THEME` 一个环境变量**，也就是说桌面客户端的
-   * 用户事实上关不掉它：他不会去设环境变量。而这块能力的性质恰恰要求关得掉——它让
-   * 模型改用户这台机器长什么样，是「我不想让它碰这个」最典型的那一类。
-   *
-   * 主题选择器不是第二个开关：那一格答的是「用哪一套主题」，与「模型许不许碰外观」
-   * 是两个问题。`capabilityStatesOf` 的优先级（钉死 > 环境变量 > 用户偏好 > 缺省开）
-   * 正是为「部署方拨过就锁死、没拨过用户说了算」设计的，界面上还说得出 `lockedBy`。
-   *
-   * **不 `pinned`**：关掉它之后界面一点都不空——那四件工具只是从模型手里消失，
-   * 用户自己在设置里照常换主题、调字号。这与 `artifact` / `skill` 那种「关掉等于把
-   * 一半界面变成空的」不是一回事。
-   */
-  Object.freeze({
-    id: 'app-theme',
-    packageName: '@topos/plugin-app-theme',
-    envKey: HOST_ENV_KEYS.desktopTheme,
-    requires: Object.freeze([]),
-  }),
-  /*
-   * **图像理解与图像生成。这里从前是一格叫 `vision` 的，现在是两格。**
-   *
-   * 一格表达不了两件事。「能识图的模型一般也能生图」不成立：Claude 全系不生图；
-   * GPT-4o 看得了图，生图要 `gpt-image-1` 走另一个端点；只有 Gemini flash-image 那类
-   * 能在 chat 里直接出图。**能不能、哪个模型、哪个端点是三件各不相同的事**，加上一条
-   * 只有生图才有的——**它会往盘上写字节**，因此过 `guardWriteMode`，而识图不过。
-   *
-   * 合成一格的后果是用户报过的那个：那一格的「还差一件配置」只能写成「尚未指定视觉
-   * **或**生图模型」，于是一个只配了看图的人看到一行「已启用」，而 `image_generate`
-   * 不在模型手里，**没有任何一处说得出为什么**。
-   *
-   * 这两格的 `needsConfig` 由 `capabilityStatesOf` 按「声明了模型槽、而槽没绑」自动生成，
-   * 不是手写字符串——于是再加一块要模型的能力时，那句话自动就有了。
-   *
-   * **不 `pinned`**：关掉之后界面一点都不空——那件工具只是从模型手里消失，用户照常在
-   * 这张卡片上指派模型。与 `artifact` / `skill` 那种「关掉等于把一半界面变成空的」
-   * 不是一回事。
-   */
-  Object.freeze({
-    id: 'image-understanding',
-    packageName: '@topos/plugin-image-understanding',
-    requires: Object.freeze([]),
-    models: Object.freeze([IMAGE_UNDERSTANDING_MODEL_SLOT]),
-  }),
-  Object.freeze({
-    id: 'image-generation',
-    packageName: '@topos/plugin-image-generation',
-    requires: Object.freeze([]),
-    models: Object.freeze([IMAGE_GENERATION_MODEL_SLOT]),
-  }),
-  /*
-   * **知识库**（`@topos/plugin-wiki`）：工作区里一份由模型维护、由人阅读的 wiki。
-   *
-   * **`requires` 是空的，而这不是省事。** 它长在沙箱根下的 `wiki/`，用的是通用文件
-   * 工具够得着的那棵目录树；它不记工作项、不派子代理、不进黑板，与 `work` 那条
-   * 地基没有任何关系。照着"看起来相关"去写一条依赖，得到的是一张比事实更严的图，
-   * 而它的后果同样不响：用户关掉工作项，知识库跟着消失。
-   *
-   * **没有环境键**：本轮不给它部署方那一档。加一个"缺省开、只能靠环境变量关"的键，
-   * 在这个宿主上等于给了一个没人会用的开关（用户不设环境变量），而界面上那一格
-   * 已经关得掉了——多一处能让同一件工具消失的地方，只会让"这次是哪一个在起作用"
-   * 变得答不出来。
-   *
-   * **不 `pinned`**：关掉之后界面一点都不空。那几件工具只是从模型手里消失，
-   * 而 `wiki/` 是普通目录，用户照常拿编辑器读、拿 git 看历史。这与 `artifact` /
-   * `skill` 那种「关掉等于把一半界面变成空的」不是一回事。
-   *
-   * **也没有 `models`**：它一个模型都不额外要。整理那一步是主模型自己做的
-   * （`ToolContext` 上没有模型客户端，见那个包的 `index.ts` 文件头那句诚实话）。
-   */
-  Object.freeze({
-    id: 'wiki',
-    packageName: '@topos/plugin-wiki',
-    requires: Object.freeze([]),
-  }),
-  /*
-   * **定时任务**（`@topos/plugin-automation`）：由用户预先定义、到点由后台服务
-   * 无人值守执行的那些运行。
-   *
-   * **`requires` 是空的，而这不是省事。** 看起来最像的那条依赖是团队——一条任务
-   * 可以召唤一个专家或一个专家团。但那条依赖已经有人守着，而且守得比这里好：
-   * 一条召唤了团队的任务在团队被停用时，`run-wiring.ts` 的 `assertSummonCapable`
-   * 抛 `SUMMON_NEEDS_CAPABILITY`——**失败是响的、一次运行一条、用户读得懂**。
-   * 写成 `requires: ['team']` 得到的是级联关闭：用户关掉团队，**全部定时任务连同
-   * 没召唤过团队的那些一起停摆**，而界面上只会说一句"被团队带着关了"。那正是本表
-   * 头注警告的"比事实更严的图"。
-   *
-   * **不 `pinned`。** `pinned` 的语义是"关不掉"（`selfEnabledOf` 里它一有值就
-   * `return true`，用户偏好那一份根本不看），字段注释写着"有值即界面不给开关"。
-   * 而这一块恰恰是"我不想让它在我不在场时替我跑东西"最典型的那一类——关得掉是它
-   * 的要求，不是它的缺陷。关掉之后界面一点都不空：那一页照常列得出已建的任务，
-   * 只是不再有新的触发被交付。
-   *
-   * **没有环境键**：与 `wiki` 同一条理由。桌面客户端的用户不会去设环境变量，
-   * 而界面上那一格已经关得掉了；多一处能让同一件事消失的地方，只会让"这次是哪一个
-   * 在起作用"变得答不出来。
-   *
-   * **也没有 `models`**：任务跑起来用的是那次运行自己的模型档案
-   * （`AutomationTask.modelProfileId`，缺省取装配的默认档案），不额外要一个。
-   */
-  Object.freeze({
-    id: 'automation',
-    packageName: '@topos/plugin-automation',
-    requires: Object.freeze([]),
-  }),
-]);
-
 /** 一个能力块这一轮的处境。**每一档都说得出理由**，不留"就是没装上"。 */
 export interface CapabilityState {
   readonly id: string;
+  readonly label?: string;
+  readonly description?: string;
   readonly packageName: string;
   /** 级联之后的最终结论：这一轮到底装不装。 */
   readonly enabled: boolean;
@@ -334,6 +92,7 @@ export interface CapabilityResolution {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** 用户在界面上停用过的那些（落盘在 `capability-state.ts`）。 */
   readonly disabled: ReadonlySet<string>;
+  readonly plugins?: readonly OwnedPluginContribution<PluginCapability>[] | undefined;
   /**
    * **模型指派表**：绑定键 → 档案 id（`ModelProfileDoc.bindings` 原样）。
    *
@@ -345,6 +104,15 @@ export interface CapabilityResolution {
    * 当前选中的那个档案显示出来，一个布尔说不出「选的是哪一个」。
    */
   readonly modelBindings?: Readonly<Record<string, string>> | undefined;
+}
+
+/** 能力清单只来自统一注册表；包归属取 canonical owner。 */
+export function capabilityBlocksOf(
+  plugins: readonly OwnedPluginContribution<PluginCapability>[] = [],
+): readonly CapabilityBlock[] {
+  return orderPluginCapabilities<CapabilityBlock>([
+    ...plugins.map((owned) => ({ ...owned.contribution, packageName: owned.pluginId })),
+  ]);
 }
 
 /**
@@ -397,7 +165,7 @@ function needsConfigTextOf(models: readonly CapabilityModelBinding[]): string {
 export function capabilityStatesOf(input: CapabilityResolution): readonly CapabilityState[] {
   const enabled = new Set<string>();
   const states: CapabilityState[] = [];
-  for (const block of CAPABILITY_BLOCKS) {
+  for (const block of capabilityBlocksOf(input.plugins)) {
     const locked = block.envKey === undefined ? undefined : input.env[block.envKey];
     const selfEnabled = selfEnabledOf(block, locked !== undefined, input);
     const blockedBy = block.requires.find((need) => !enabled.has(need));
@@ -410,6 +178,8 @@ export function capabilityStatesOf(input: CapabilityResolution): readonly Capabi
       Object.freeze({
         id: block.id,
         packageName: block.packageName,
+        ...(block.label === undefined ? {} : { label: block.label }),
+        ...(block.description === undefined ? {} : { description: block.description }),
         enabled: on,
         selfEnabled,
         requires: block.requires,

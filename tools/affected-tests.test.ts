@@ -558,10 +558,10 @@ describe('推送涉及的测试范围', () => {
 
     expect(
       longCoverageScopeProblem(
-        ['packages/topos-app/src/App.tsx', 'packages/topos-app/src/RemoveControl.tsx'],
+        ['packages/topos-app/src/future-extension.ts', 'packages/topos-app/src/RemoveControl.tsx'],
         actual,
       ),
-    ).toContain('packages/topos-app/src/App.tsx');
+    ).toContain('packages/topos-app/src/future-extension.ts');
   });
 
   test('转录与任务侧栏属于高耦合界面文件，显式运行完整覆盖率', () => {
@@ -694,7 +694,6 @@ describe('推送涉及的测试范围', () => {
       packages: ['@topos/app'],
       tests: [
         'test/tool-labels.test.ts',
-        'test/plugin-display-vocabulary.test.ts',
         'test/kernel-plugin-registers-parity.test.ts',
         'test/user-stop-reason-single-source.test.ts',
         'test/vite-plugin-host.test.ts',

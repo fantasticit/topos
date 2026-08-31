@@ -1,4 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { openHostPluginScope, disposeHostPluginScopes } from './plugin-scopes.js';
+import {
+  releaseHostSession,
+  disposeHostSessionContexts,
+  interruptHostSession,
+} from './plugin-sessions.js';
 
 import {
   defaultWorkspaceRoot,
@@ -13,7 +19,6 @@ import {
   type WorkspaceContext,
 } from '@topos/core';
 import { createServerJournal, type ServerFrame, type ServerJournal } from '@topos/core/protocol';
-import { searchUserArtifacts, type ArtifactQuery } from '@topos/plugin-artifact';
 
 import { dropPromptCaches, rememberUserName } from './user-prompt.js';
 /*
@@ -24,30 +29,17 @@ import { dropPromptCaches, rememberUserName } from './user-prompt.js';
  * 同一条通道。于是"装配之前就打开的工作区带不上后装插件的目录"是一个**明知的降级**，
  * 由 `kernelPluginPromptDeferralsOf` 说出去，不假装它生效了。
  */
-import { workspacePromptDirs } from './kernel-plugins.js';
+import {
+  ensureBuiltinKernelPlugins,
+  workspacePromptDirs,
+  disposeHostKernelPlugins,
+} from './kernel-plugins.js';
 import { deliverEnvelope, statusEnvelope } from './envelope.js';
 import { createRequestHub, type RequestAnswer } from './request-hub.js';
-import { searchAllLibraries } from './library-rpc.js';
 import { replayHistoryInto } from './history-replay.js';
-import {
-  readDesktopConfig,
-  writeDesktopConfig,
-  type DesktopAppearance,
-  type DesktopConfig,
-} from './desktop-config.js';
-import {
-  readUserSkins,
-  removeUserSkin,
-  writeUserSkin,
-  type StoredSkin,
-} from '@topos/plugin-app-theme';
-import { createSkinWatchPool } from './desktop-skin-watch.js';
-import {
-  createSessionPools,
-  dropSessionPools,
-  type BackgroundPool,
-  type MemberRegistryPool,
-} from './session-pools.js';
+import { readDesktopConfig, writeDesktopConfig, type DesktopConfig } from './desktop-config.js';
+import { setHostSubscriberCount } from './plugin-subscribers.js';
+import { createSessionPools, dropSessionPools, type BackgroundPool } from './session-pools.js';
 import { createRunBudget, createSubprocessBudget } from './budget.js';
 import { failWorkspace, HostError } from './errors.js';
 import { listModelsFor, selectModelFor, transportPartsFor, upsertModelFor } from './model-doc.js';
@@ -82,10 +74,6 @@ import { isDerivedSessionId } from './session-logs.js';
 import { ensureSandboxRoot, restoreSandboxRoot } from './sandbox-root.js';
 import { createWriteLockMap } from './write-lock.js';
 import { createHostProcessContext } from './host-process.js';
-import {
-  createMcpWorkspaceApprovalPool,
-  type McpWorkspaceApprovalPool,
-} from './mcp-workspace-approval.js';
 
 /*
  * `HostOptions` 搬到了 `host-options.ts`（本文件已到有效行上限）。**从这里转出一次**：
@@ -137,8 +125,6 @@ export class ToposHost {
    */
   private readonly pools = createSessionPools();
   /** 跨运行共享，使新一轮能取消上一轮仍在执行的记忆候选整理。 */
-  readonly memoryProposalExecutions = this.pools.memoryProposals;
-  readonly mcpWorkspaceApprovals: McpWorkspaceApprovalPool;
 
   /**
    * 用户往 `<home>/desktop/themes` 里手动放了新主题就当场播出去。
@@ -150,12 +136,6 @@ export class ToposHost {
    * 走的是与模型改主题同一条路（`emitDesktop`）：客户端那侧收到就重读一遍配置，
    * 不必为"谁改的"分两套。占用计数挂在 agent 连接上——没人连着时不留流。
    */
-  private readonly skinWatch = createSkinWatchPool({
-    home: () => this.process.home,
-    onChange: () => {
-      this.emitDesktop('appearance');
-    },
-  });
   private readonly driver: RunDriver;
   /** 见 `HostOptions.transport`：不给即按当前模型档案现造。 */
   readonly transport: ModelTransport | undefined;
@@ -188,7 +168,6 @@ export class ToposHost {
   constructor(options: HostOptions) {
     this.userId = options.userId ?? DEFAULT_USER_ID;
     this.process = createHostProcessContext(options);
-    this.mcpWorkspaceApprovals = createMcpWorkspaceApprovalPool(this.process.docs);
     this.runBudget = createRunBudget(options.maxConcurrentRuns ?? DEFAULT_MAX_CONCURRENT_RUNS);
     this.subprocessBudget = createSubprocessBudget(
       options.maxSubprocesses ?? DEFAULT_MAX_SUBPROCESSES,
@@ -216,25 +195,37 @@ export class ToposHost {
 
   onEnvelope(listener: FrameListener): () => void {
     this.listeners.add(listener);
-    // 有人连着才看主题目录，见 `skinWatch`。
-    const release = this.skinWatch.retain();
+    setHostSubscriberCount(this, this.listeners.size);
     return () => {
-      release();
       this.listeners.delete(listener);
       this.attached.delete(listener);
+      setHostSubscriberCount(this, this.listeners.size);
     };
   }
 
   dispose(): void {
+    disposeHostSessionContexts(this);
+    void disposeHostPluginScopes(this).catch((error: unknown) => {
+      this.onPluginNotice?.(`插件作用域清理失败：${String(error)}`);
+    });
     // **先退订队列泵**：在飞的运行会在这之后才还格子，而那一下会去起一轮新的。
     this.stopPumping();
     // **先收长驻进程**：它们是这个进程唯一会留下的、没有任何人认得的孤儿。
     this.pools.close();
-    this.skinWatch.close();
+    setHostSubscriberCount(this, 0);
     for (const workspace of this.workspaces.values()) {
       workspace.dispose();
     }
+    disposeHostKernelPlugins(this);
     this.process.dispose();
+  }
+
+  async disposeAsync(): Promise<void> {
+    try {
+      await disposeHostPluginScopes(this);
+    } finally {
+      this.dispose();
+    }
   }
 
   /**
@@ -277,6 +268,10 @@ export class ToposHost {
    */
   emitDesktop(change: 'appearance'): void {
     this.broadcast({ type: 'desktop', change });
+  }
+
+  emitConfiguration(namespace: string): void {
+    this.broadcast({ type: 'configuration', namespace });
   }
 
   emitFrame(sessionId: string, frame: ServerFrame): void {
@@ -452,10 +447,6 @@ export class ToposHost {
     writeDesktopConfig(this.process.home, { workspaceId });
   }
 
-  async rememberAppearance(appearance: DesktopAppearance): Promise<void> {
-    writeDesktopConfig(this.process.home, { appearance });
-  }
-
   /**
    * 记住用户希望被怎么称呼。配置、那一节提示词、以及已开工作区的提示词缓存
    * **三件一起处理**——少了最后一件就是"界面改了模型还叫旧的"，见 `user-prompt.ts`。
@@ -463,18 +454,6 @@ export class ToposHost {
   async rememberName(displayName: string): Promise<void> {
     await rememberUserName(this.process.home, displayName);
     dropPromptCaches(this.workspaces.values());
-  }
-
-  async saveSkin(skin: StoredSkin): Promise<void> {
-    writeUserSkin(this.process.home, skin);
-  }
-
-  async listSkins(): Promise<readonly StoredSkin[]> {
-    return readUserSkins(this.process.home);
-  }
-
-  async removeSkin(id: string): Promise<void> {
-    removeUserSkin(this.process.home, id);
   }
 
   /**
@@ -512,7 +491,7 @@ export class ToposHost {
    * 成员走 `member.*`，那才是它们该出现的地方；结论还带着 `locator` 进资料库。
    */
   async listSessions(workspaceId?: string): Promise<readonly HostSession[]> {
-    const all = this.sessions.list().filter((one) => !isDerivedSessionId(one.sessionId));
+    const all = this.sessions.list().filter((one) => !isDerivedSessionId(this, one.sessionId));
     const target = workspaceId ?? this.selectedWorkspaceId;
     if (target === null || target === undefined) {
       return byRecency(all);
@@ -544,6 +523,7 @@ export class ToposHost {
       return byRecency(live);
     }
     const restored = await restoredSessionsOf({
+      isDerived: (sessionId) => isDerivedSessionId(this, sessionId),
       historical,
       workspaceId: target,
       known,
@@ -560,6 +540,7 @@ export class ToposHost {
   }
 
   async workspaceOf(workspaceId: string): Promise<WorkspaceContext> {
+    await ensureBuiltinKernelPlugins(this);
     const cached = this.workspaces.get(workspaceId);
     if (cached !== undefined && !cached.disposed) {
       return cached;
@@ -570,25 +551,9 @@ export class ToposHost {
       promptDirs: workspacePromptDirs(this, workspaceId),
     });
     await restoreSandboxRoot(workspace);
+    await openHostPluginScope(this, workspace);
     this.workspaces.set(workspaceId, workspace);
     return workspace;
-  }
-
-  /**
-   * 这个用户**所有**工作空间里的产物。
-   *
-   * 单工作空间那一档（`library.search`）不动：在某个空间里干活时，看到别的空间的
-   * 产物是干扰。两种需求都真实，所以由调用方说明要哪一种，而不是换掉原来的行为。
-   *
-   * 每条带着出处（`workspaceId`）——不带的话总览里两个同名文件没有任何办法分辨。
-   *
-   * **还带着「交付目录里那个文件还在不在」**，因此要按出处逐个取工作区根。取根走的是
-   * `workspaceOf`（有缓存，且客户端进门第一件事 `workspace.list` 已经把每个空间都开过
-   * 一遍），所以这里实际上不多开任何一个；打不开的那个空间那一位缺席，不当成"没了"。
-   */
-  async searchAllArtifacts(query?: ArtifactQuery) {
-    const entries = await searchUserArtifacts(this.process, this.userId, query);
-    return searchAllLibraries(entries, (id) => this.workspaceOf(id));
   }
 
   async listWorkspaces(): Promise<readonly { id: string; name: string }[]> {
@@ -616,6 +581,7 @@ export class ToposHost {
     name?: string,
     root?: string,
   ): Promise<{ id: string; name: string }> {
+    await ensureBuiltinKernelPlugins(this);
     const target = root ?? defaultWorkspaceRoot(this.process.homedir, workspaceId);
     const workspace = await openWorkspaceContext(this.process, {
       userId: this.userId,
@@ -626,6 +592,7 @@ export class ToposHost {
       promptDirs: workspacePromptDirs(this, workspaceId),
     });
     await ensureSandboxRoot(workspace);
+    await openHostPluginScope(this, workspace);
     this.workspaces.set(workspaceId, workspace);
     return { id: workspace.workspaceId, name: workspace.manifest.name };
   }
@@ -678,11 +645,15 @@ export class ToposHost {
    * **盘上也没有就什么都不做**，让后面的 `require` 照常抛：那是真的不存在，
    * 凭空造一个只会让一个拼错的标识悄悄变成一个新会话。
    */
-  private async adoptIfOnDisk(sessionId: string, force = false): Promise<void> {
+  private async adoptIfOnDisk(
+    sessionId: string,
+    force = false,
+    targetWorkspaceId?: string,
+  ): Promise<void> {
     if (!force && this.sessions.get(sessionId) !== undefined) {
       return;
     }
-    const workspaceId = this.selectedWorkspaceId;
+    const workspaceId = targetWorkspaceId ?? this.selectedWorkspaceId;
     if (workspaceId === null) {
       failWorkspace();
     }
@@ -756,7 +727,8 @@ export class ToposHost {
     const workspaceId = held?.workspaceId ?? this.selectedWorkspaceId;
     this.sessions.interrupt(sessionId, '该会话已归档');
     // 会话是这两样的作用域：作用域没了，挂在它下面的人与进程都不该继续跑。
-    dropSessionPools(this.pools, sessionId, '该会话已归档');
+    dropSessionPools(this.pools, sessionId);
+    await releaseHostSession(this, sessionId);
     this.sessions.remove(sessionId);
     this.dropJournal(sessionId);
     this.writeLocks.releaseAll(sessionId);
@@ -780,18 +752,6 @@ export class ToposHost {
    */
   async releaseSessionLocks(): Promise<void> {
     await this.heldLocks.releaseAll();
-  }
-
-  /**
-   * 在飞成员名册的**池子**。装配点与执行体拿的必须是同一个池子——它按会话索引，
-   * 而"按会话"正是那条修好的 bug 的形状（成员的中止信号挂会话，不挂团长那一次运行）。
-   *
-   * 交出去的是池子而不是某一份名册：派生出去的运行（成员自己、团长派的子代理）跑在
-   * 自己的会话上，按会话取到的必然是一份空名册，于是"派生运行不许继承在飞名单"
-   * 在结构上成立（论证写在 `@topos/plugin-team` 的 `runtime.ts` 文件头）。
-   */
-  get members(): MemberRegistryPool {
-    return this.pools.members;
   }
 
   /**
@@ -832,7 +792,7 @@ export class ToposHost {
    */
   abortCurrentRun(sessionId: string, reason: string): void {
     this.sessions.interrupt(sessionId, reason);
-    this.pools.members.cancel(sessionId, reason);
+    interruptHostSession(this, sessionId, reason);
   }
 
   /*
@@ -863,6 +823,7 @@ export class ToposHost {
     modelProfileId?: string,
     /** 见 `RunSubmit.preapproval`。**交互式那几条路一律不传**。 */
     preapproval?: UnattendedPreapproval,
+    workspaceId?: string,
   ): Promise<HostSession> {
     /*
      * **身份与时刻在这里生成，而且只在这里**（`resumeQueued` 拿到的是已经有身份的那一份，
@@ -870,7 +831,15 @@ export class ToposHost {
      */
     return this.dispatchInput(
       sessionId,
-      { id: randomUUID(), at: Date.now(), text, sandboxMode, modelProfileId, preapproval },
+      {
+        id: randomUUID(),
+        at: Date.now(),
+        text,
+        sandboxMode,
+        modelProfileId,
+        preapproval,
+        workspaceId,
+      },
       false,
     );
   }
@@ -900,8 +869,14 @@ export class ToposHost {
   ): Promise<HostSession> {
     // 先解析一次：档案不存在时**在派活之前**就报错，而不是让 run 起来再炸。
     await this.requireModel(input.modelProfileId);
-    await this.adoptIfOnDisk(sessionId);
+    await this.adoptIfOnDisk(sessionId, false, input.workspaceId);
     const session = this.sessions.require(sessionId);
+    if (input.workspaceId !== undefined && session.workspaceId !== input.workspaceId) {
+      throw new HostError(
+        'SESSION_WORKSPACE_MISMATCH',
+        '会话所属工作区与提交目标不一致。请返回原工作区并重新打开会话后重试。',
+      );
+    }
     if (
       fromQueue
         ? requeueIfFull(this, sessionId, input)

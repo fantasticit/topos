@@ -26,7 +26,6 @@ import type { AgentConfig } from '@/composition/agent';
 import {
   CORE_INTERCEPTOR_ORIGIN,
   PLUGIN_INTERCEPTOR_ORDER_RANGE,
-  RUN_INTERCEPTOR_ORDERS,
   attachRunInterceptors,
   registerRunInterceptor,
   runInterceptors,
@@ -124,41 +123,8 @@ describe('拦截器按显式 order 展开', () => {
     off();
   });
 
-  it('三条注入排在**估算**之前、**压缩**之后——上下文管理的两半位置恰好相反', () => {
-    const builtin = runInterceptors().map((one) => one.id);
-    const injections = ['work-injection', 'memory-injection', 'subagent-inbox'] as const;
-
-    for (const injection of injections) {
-      // 估算报的是"这一步即将发出去的历史有多大"，因此必须看得到本步的注入。
-      expect(RUN_INTERCEPTOR_ORDERS[injection]).toBeLessThan(
-        RUN_INTERCEPTOR_ORDERS['context-pressure'],
-      );
-      // 压缩反过来：它遮蔽历史，而注入的幂等判据是"这一行现在还看得见吗"。
-      // 排在注入之后的话，一条刚判定"还看得见所以不重发"的记忆会被它当场遮蔽掉，
-      // 这一步发给模型的历史里就没有它了。
-      expect(RUN_INTERCEPTOR_ORDERS['context-compaction']).toBeLessThan(
-        RUN_INTERCEPTOR_ORDERS[injection],
-      );
-    }
-    /*
-     * **core 自己一条都不装了。**
-     *
-     * 表有八行，八行的实现今天分属五个插件包：`spill` / `context-compaction` /
-     * `context-pressure`（`@topos/plugin-context`）、`memory-injection` / `memory-organizer`
-     * （`-memory`）、`work-injection`（`-work`）、`output-collector`（`-artifact`）、
-     * `subagent-inbox`（`-subagent`，且它是一条**运行级**拦截器，由派生运行扩展在
-     * 安装时交出来）。表留在 core 是因为**上面那两条相对次序是跨包约束**，
-     * 放进任一包都会立刻变成几份可以各自漂移的真相。
-     *
-     * 于是"表里每一行都注册上了"这句话在 core 单独跑时是**恒假**的，在装了插件的
-     * 进程里才成立——那条跨包不变量由
-     * `packages/topos-plugin-context/test/interceptor-seating.test.ts` 守着。
-     *
-     * **这里断言的是空表，而空表是有牙的**：它钉住"core 不许自带拦截器"。加一条
-     * 回来（哪怕只是把某个插件的实现搬回来图省事）当场红——那正是本次改造的验收点，
-     * `agent.ts` 与本文件从此都不认识任何一块能力。
-     */
-    expect(builtin).toEqual([]);
+  it('core不隐式注册任何插件拦截器', () => {
+    expect(runInterceptors()).toEqual([]);
   });
 });
 
@@ -231,7 +197,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
   it('内置八条不受这道闸约束——不传 origin（缺省即核心）时，order 落在 10–70 也照常注册', () => {
     const entry = {
       id: 'topos-test.builtin-like',
-      order: RUN_INTERCEPTOR_ORDERS['context-compaction'],
+      order: 25,
       attach: () => createDisposer(() => undefined),
     };
 
@@ -242,7 +208,7 @@ describe('插件贡献的拦截器：order 区间闸', () => {
   it('内置八条不受这道闸约束——显式传 core 来源，order 落在 10–70 也照常注册', () => {
     const entry = {
       id: 'topos-test.builtin-explicit-core',
-      order: RUN_INTERCEPTOR_ORDERS['output-collector'],
+      order: 10,
       attach: () => createDisposer(() => undefined),
     };
 
