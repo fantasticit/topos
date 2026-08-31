@@ -101,8 +101,8 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'KernelPluginPane.tsx': 1,
   /** 回放正文 + 工具入参两份 `<pre>`——排障要照着它复现。 */
   'ReplayEntryRow.tsx': 2,
-  /** 环境自检失败、运行明细读取失败、每一项探测的详情——诊断页存在的全部理由。 */
-  'DiagnosticsCenter.tsx': 3,
+  /** 环境自检失败、运行明细读取失败、内置探测详情与插件展开详情。 */
+  'DiagnosticsCenter.tsx': 4,
   /**
    * 导出后的落点、导出失败那句、打不开位置那句——**三处都得抄得走**。
    *

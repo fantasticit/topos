@@ -55,6 +55,7 @@ it('诊断面板渲染插件声明的摘要而非原始载荷，坏项不影响�
   const user = userEvent.setup();
   await user.click(summary);
   expect((row as HTMLDetailsElement).open).toBe(true);
+  expect(row?.querySelector('[data-selectable]')?.textContent).toBe(presentation.detail);
   await user.click(summary);
   expect((row as HTMLDetailsElement).open).toBe(false);
   expect(screen.queryByText('raw-payload-must-not-leak', { exact: false })).toBeNull();
