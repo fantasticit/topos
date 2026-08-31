@@ -136,7 +136,16 @@ export const AUTOMATION_BUILTIN_PLUGIN: KernelPluginDefinition<KernelPluginRegis
           );
           return {
             ...status,
-            presentation: { label: '定时任务', summary: status.detail },
+            presentation: {
+              label: '定时任务',
+              summary: {
+                running: '后台服务运行正常',
+                stopped: '后台服务已停止',
+                unhealthy: '后台服务运行异常',
+                unavailable: '当前宿主未提供后台服务',
+              }[status.state],
+              detail: status.detail,
+            },
           };
         },
       });

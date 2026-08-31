@@ -181,13 +181,17 @@ export function DiagnosticsCenter(props: {
               ok={report.facts.sandbox.available}
               detail={sandboxDetailOf(report)}
             />
-            {pluginDiagnosticReports(report.facts.plugins).map(
-              ({ key, label, summary, detail }) => (
+            {pluginDiagnosticReports(report.facts.plugins).map(({ key, label, summary, detail }) =>
+              detail === undefined ? (
+                <div key={key} data-plugin-diagnostic={key}>
+                  {label}：{summary}
+                </div>
+              ) : (
                 <details key={key} data-plugin-diagnostic={key}>
                   <summary>
                     {label}：{summary}
                   </summary>
-                  {detail === undefined ? null : <p>{detail}</p>}
+                  <p data-selectable>{detail}</p>
                 </details>
               ),
             )}

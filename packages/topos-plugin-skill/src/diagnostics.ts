@@ -15,6 +15,17 @@ export interface SkillFacts {
 
 export type SkillLister = (workspace: WorkspaceContext) => { list(): Promise<readonly string[]> };
 
+/** 详情只展示插件明确公开的技能名称，并保持在诊断协议的文本长度限制内。 */
+function catalogDetail(facts: SkillFacts): string {
+  if (!facts.discovered || facts.names.length === 0) {
+    return facts.detail;
+  }
+  const names = facts.names.join('、');
+  return names.length <= 3000
+    ? `可用技能：${names}`
+    : `可用技能（部分）：${names.slice(0, 3000)}…。完整目录请在插件页查看。`;
+}
+
 /** 自检只读指定工作区；默认与运行时使用同一份三层技能来源。 */
 export async function probeSkills(input: {
   readonly runtime: ProcessContext;
@@ -82,7 +93,7 @@ export async function collectSkillDiagnostic(
     presentation: {
       label: '技能',
       summary: facts.discovered ? `已发现 ${facts.names.length} 项` : '目录检查失败',
-      ...(facts.discovered ? {} : { detail: facts.detail }),
+      detail: catalogDetail(facts),
     },
   };
 }

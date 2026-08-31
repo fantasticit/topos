@@ -16,7 +16,7 @@ import { createProcessContext, openWorkspaceContext } from '@topos/core';
 import type { ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { probeSkills, type SkillLister } from '@/diagnostics.js';
+import { collectSkillDiagnostic, probeSkills, type SkillLister } from '@/diagnostics.js';
 
 /**
  * 技能怎么列，**由调用方给**（生产里给的是 `@topos/plugin-skill` 的三层叠加来源）。
@@ -75,6 +75,40 @@ afterEach(async () => {
 });
 
 describe('工作区在的时候', () => {
+  it('大量长名称不会使整份诊断详情超过协议长度限制', async () => {
+    const runtime = makeRuntime();
+    try {
+      for (let index = 0; index < 30; index += 1) {
+        await plant(runtime, 'ws-a', `${'a'.repeat(180)}-${index}`);
+      }
+      const report = await collectSkillDiagnostic({
+        process: runtime,
+        adapters: { host: { userId: USER, selectedWorkspaceId: 'ws-a' } },
+      } as never);
+      expect(report.names.join('、').length).toBeGreaterThan(4096);
+      expect(report.presentation?.detail?.length).toBeGreaterThan(0);
+      expect(report.presentation?.detail?.length).toBeLessThanOrEqual(4096);
+      expect(report.presentation?.detail).toContain(report.names[0]);
+    } finally {
+      runtime.dispose();
+    }
+  });
+  it('已发现的技能名称进入可展开的诊断详情', async () => {
+    const runtime = makeRuntime();
+    const name = 'alpha-skill';
+    try {
+      await plant(runtime, 'ws-a', name);
+      const report = await collectSkillDiagnostic({
+        process: runtime,
+        adapters: { host: { userId: USER, selectedWorkspaceId: 'ws-a' } },
+      } as never);
+      expect(report.discovered).toBe(true);
+      expect(report.names).toContain(name);
+      expect(report.presentation?.detail).toContain(name);
+    } finally {
+      runtime.dispose();
+    }
+  });
   it('工作区里的技能被列出来', async () => {
     const runtime = makeRuntime();
     try {

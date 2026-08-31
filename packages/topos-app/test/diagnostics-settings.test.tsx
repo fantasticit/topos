@@ -172,11 +172,13 @@ describe('诊断呈现的兼容', () => {
       },
     });
     await openDiagnostics();
+    const fallback = () => document.querySelector('[data-plugin-diagnostic="fixture:catalog"]');
     await waitFor(() => {
-      expect(pluginDiagnostic()).not.toBeNull();
+      expect(fallback()).not.toBeNull();
     });
-    expect(pluginDiagnostic()).not.toBe('');
-    expect(pluginDiagnostic()).not.toBe(PLUGIN_SUMMARY);
+    expect(fallback()?.textContent).not.toBe('');
+    expect(fallback()?.textContent).not.toBe(PLUGIN_SUMMARY);
+    expect(fallback()?.querySelector('summary')).toBeNull();
     expect(document.body.textContent).not.toContain(secret);
     expect(document.querySelectorAll('[data-plugin-diagnostic] pre')).toHaveLength(0);
     expect([probeState('endpoint'), probeState('sandbox')]).toEqual(['true', 'false']);
