@@ -210,7 +210,8 @@ export function AppSidebar(props: {
                 key={item.id}
                 type="text"
                 htmlType="button"
-                className={styles.navBtn ?? ''}
+                block={!collapsed}
+                className={nav.item ?? ''}
                 data-plugin-nav={item.id}
                 data-active={String(state.route === item.route)}
                 aria-label={item.label}

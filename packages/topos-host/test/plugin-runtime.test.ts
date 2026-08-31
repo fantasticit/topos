@@ -6,6 +6,25 @@ import { createHostPluginRuntime } from '@/plugin-runtime';
 const process = Object.freeze({ level: 'process' }) as unknown as ProcessContext;
 
 describe('host 通用插件运行时', () => {
+  it('目录提供者没有匹配资源时仍保留可经 JSON 传输的结果信封', async () => {
+    const registrar = createKernelPluginRegistry();
+    registrar.forPlugin('with-resource').addControlMethod({
+      name: 'image',
+      catalog: 'avatar',
+      run: () => ({ url: 'data:image/png;base64,YQ==' }),
+    });
+    registrar.forPlugin('without-resource').addControlMethod({
+      name: 'image',
+      catalog: 'avatar',
+      run: () => undefined,
+    });
+    const runtime = createHostPluginRuntime({ process, adapters: {}, registrar });
+    const received = JSON.parse(JSON.stringify(await runtime.catalog('avatar', {})));
+    expect(received).toEqual([
+      { owner: 'with-resource', items: { url: 'data:image/png;base64,YQ==' } },
+      { owner: 'without-resource', items: null },
+    ]);
+  });
   it('仅统计贡献不产生诊断，同时保留诊断原始事实与归档', async () => {
     const registrar = createKernelPluginRegistry();
     const plugin = registrar.forPlugin('fixture');

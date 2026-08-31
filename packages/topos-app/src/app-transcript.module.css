@@ -59,6 +59,10 @@
   overflow: hidden;
 }
 
+.pluginPanelPane > [data-plugin-owner] {
+  height: 100%;
+}
+
 .pluginPanelResizeHandle {
   position: relative;
   z-index: 2;

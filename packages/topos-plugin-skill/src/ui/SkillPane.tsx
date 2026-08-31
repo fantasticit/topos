@@ -9,6 +9,16 @@ import { RemoveControl } from './RemoveControl.js';
 import { DormantSkills } from './DormantSkills.js';
 import styles from './app-panes.module.css';
 
+/** 延续目录迁移前的身份色，同名技能在不同会话中保持一致。 */
+function skillTone(name: string): string {
+  const tones = ['blue', 'violet', 'teal', 'amber', 'green', 'cyan'];
+  let hash = 0;
+  for (const char of name) {
+    hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 1_000_003;
+  }
+  return tones[hash % tones.length] ?? 'slate';
+}
+
 function SkillCard(props: {
   item: SkillEntry;
   open?: ((name: string) => void) | undefined;
@@ -45,7 +55,7 @@ function SkillCard(props: {
           onConfirm={() => props.remove?.(item.name) ?? Promise.resolve(false)}
         />
       ) : null}
-      <span className={styles.skillIcon} aria-hidden>
+      <span className={styles.skillIcon} data-tone={skillTone(item.name)} aria-hidden>
         <Puzzle size={16} />
       </span>
       <span className={styles.assetName}>{item.name}</span>

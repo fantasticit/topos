@@ -106,7 +106,9 @@ export function createHostPluginRuntime(options: HostPluginRuntimeOptions): Host
         if (enabled.some((one) => !one)) {
           continue;
         }
-        rows.push({ owner: owned.pluginId, items: await owned.contribution.run(context, params) });
+        // 无匹配资源仍保留信封；undefined 会被 JSON 丢弃，导致消费端拒绝整批目录。
+        const items = await owned.contribution.run(context, params);
+        rows.push({ owner: owned.pluginId, items: items ?? null });
       }
       return rows;
     },

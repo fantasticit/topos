@@ -19,6 +19,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
  * jsdom 环境里会因为 `TextEncoder` 不同源而当场自爆。
  */
 export const TEST_ALIAS: Readonly<Record<string, string>> = {
+  '@topos/plugin-genui/ui': path.resolve(here, '../topos-plugin-genui/src/ui/index.tsx'),
   '@topos/plugin-work/ui': path.resolve(here, '../topos-plugin-work/src/ui/index.tsx'),
   '@topos/plugin-subagent/ui': path.resolve(here, '../topos-plugin-subagent/src/ui/index.tsx'),
   '@topos/plugin-team/ui': path.resolve(here, '../topos-plugin-team/src/ui/index.tsx'),

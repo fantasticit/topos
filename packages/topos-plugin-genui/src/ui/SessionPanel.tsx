@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { createUiReactRoot } from '@topos/ui-extension/react';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from 'antd';
+import { PanelsTopLeft, RotateCw, X } from 'lucide-react';
+import { createUiAntdRoot as createUiReactRoot } from '@topos/ui-extension/antd';
 import type { UiMountContext, UiServices, UiSidePanelState } from '@topos/ui-extension';
 import { parseGenUiDocument } from '../schema.js';
 import type { GenUiPanel } from '../panels.js';
@@ -10,6 +12,7 @@ export function usePanels(scope: SurfaceScope, services: UiServices, callId?: st
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [awaiting, setAwaiting] = useState(false);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
     let generation = 0;
@@ -75,49 +78,89 @@ export function usePanels(scope: SurfaceScope, services: UiServices, callId?: st
       clearTimeout(timer);
       off?.();
     };
-  }, [scope.workspaceId, scope.sessionId, services, callId]);
-  return { panels, error, loading, awaiting };
+  }, [scope.workspaceId, scope.sessionId, services, callId, revision]);
+  return { panels, error, loading, awaiting, retry: () => setRevision((value) => value + 1) };
 }
 
-function SessionPanel({ scope, services }: { scope: SurfaceScope; services: UiServices }) {
-  const { panels, error, loading, awaiting } = usePanels(scope, services);
+function SessionPanel({
+  scope,
+  services,
+  state,
+}: {
+  scope: SurfaceScope & { panel?: UiSidePanelState };
+  services: UiServices;
+  state: ReturnType<typeof usePanels>;
+}) {
+  const { panels, error, loading, awaiting, retry } = state;
   const [selected, setSelected] = useState<string>();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => closeButton.current?.focus(), []);
   const current = panels.find((one) => one.id === selected) ?? panels.at(-1);
   return (
-    <section style={{ padding: 16, overflow: 'auto', minWidth: 0 }} aria-label="交互界面">
-      <h2 style={{ fontSize: '1rem' }}>交互界面</h2>
-      {loading && <p role="status">正在读取会话界面…</p>}
-      {!loading && awaiting && <p role="status">正在等待工具结果保存…</p>}
-      {error && <p role="alert">会话界面读取失败。请关闭侧栏后重新打开。</p>}
-      {!loading && !awaiting && !error && panels.length === 0 && (
-        <p>当前会话尚未生成交互界面。请在对话中描述需要的表单、自测或数据视图。</p>
-      )}
-      {panels.length > 1 && (
-        <label>
-          选择界面
-          <select value={current?.id} onChange={(event) => setSelected(event.target.value)}>
-            {panels.map((one, index) => (
-              <option key={one.id} value={one.id}>
-                {one.document.title ?? `界面 ${index + 1}`}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {current && (
-        <Surface data={current.document} identity={current.id} scope={scope} services={services} />
-      )}
+    <section
+      className="topos-genui-panel"
+      aria-label="交互界面"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          scope.panel?.close();
+        }
+      }}
+    >
+      <header className="topos-genui-panel-header">
+        <h2>交互界面</h2>
+        <Button
+          ref={closeButton}
+          type="text"
+          aria-label="关闭交互界面"
+          title="关闭交互界面"
+          icon={<X size={16} />}
+          onClick={() => scope.panel?.close()}
+        />
+      </header>
+      <div className="topos-genui-panel-body">
+        {loading && <p role="status">正在读取会话界面…</p>}
+        {!loading && awaiting && <p role="status">正在等待工具结果保存…</p>}
+        {error && (
+          <div role="alert">
+            <p>会话界面读取失败，后台服务未返回可用数据。请重试，或关闭侧栏后重新连接。</p>
+            <Button onClick={retry}>重试</Button>
+          </div>
+        )}
+        {!loading && !awaiting && !error && panels.length === 0 && (
+          <p>当前会话尚未生成交互界面。请在对话中描述需要的表单、自测或数据视图。</p>
+        )}
+        {panels.length > 1 && (
+          <label>
+            选择界面
+            <select value={current?.id} onChange={(event) => setSelected(event.target.value)}>
+              {panels.map((one, index) => (
+                <option key={one.id} value={one.id}>
+                  {one.document.title ?? `界面 ${index + 1}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {current && (
+          <Surface
+            data={current.document}
+            identity={current.id}
+            scope={scope}
+            services={services}
+          />
+        )}
+      </div>
     </section>
   );
 }
 
 export function mountPanel(container: HTMLElement, input: unknown, context: UiMountContext) {
-  const root = createUiReactRoot(container);
-  context.onDispose?.(() => root.unmount());
+  const root = createUiReactRoot(container, context.services.appearance);
   const render = (value: unknown) => {
     const scope = value as SurfaceScope;
     root.render(
-      <SessionPanel
+      <PanelSurface
         key={`${scope.workspaceId}:${scope.sessionId}`}
         scope={scope}
         services={context.services}
@@ -128,24 +171,36 @@ export function mountPanel(container: HTMLElement, input: unknown, context: UiMo
   return { update: render, dispose: () => root.unmount() };
 }
 
-export function mountLauncher(container: HTMLElement, input: unknown) {
-  let panel = (input as { panel?: UiSidePanelState }).panel;
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = '交互界面';
-  button.setAttribute('aria-label', '打开交互界面');
-  const open = () => panel?.open();
-  button.addEventListener('click', open);
-  container.append(button);
-  panel?.setAvailable(true);
-  return {
-    update(value: unknown) {
-      panel = (value as { panel?: UiSidePanelState }).panel;
-      panel?.setAvailable(true);
-    },
-    dispose() {
-      button.removeEventListener('click', open);
-      button.remove();
-    },
-  };
+function PanelSurface(props: {
+  scope: SurfaceScope & { panel?: UiSidePanelState };
+  services: UiServices;
+}) {
+  const state = usePanels(props.scope, props.services);
+  const { panels, awaiting, error, retry } = state;
+  const panel = useRef(props.scope.panel);
+  panel.current = props.scope.panel;
+  const available = panels.length > 0 || awaiting || error;
+  useEffect(() => {
+    panel.current?.setAvailable(available);
+  }, [available]);
+  if (props.scope.panel?.isOpen !== false) {
+    return <SessionPanel scope={props.scope} services={props.services} state={state} />;
+  }
+  if (!available) {
+    return null;
+  }
+  const retryOnly = error && panels.length === 0;
+  return (
+    <Button
+      className="topos-genui-launcher"
+      type="text"
+      aria-label={retryOnly ? '重试交互界面' : '打开交互界面'}
+      title={retryOnly ? '交互界面读取失败，点击重试' : '打开交互界面'}
+      icon={retryOnly ? <RotateCw size={16} /> : <PanelsTopLeft size={16} />}
+      onClick={() => (retryOnly ? retry() : panel.current?.open())}
+    />
+  );
 }
+
+// 使用同一个挂载函数，宿主切换开关时只更新输入，不重建订阅和已加载内容。
+export const mountLauncher = mountPanel;

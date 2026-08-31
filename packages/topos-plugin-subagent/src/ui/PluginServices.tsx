@@ -68,9 +68,14 @@ export function PluginAvatar(props: {
   return (
     <span
       ref={node}
-      style={
-        props.fill === true ? { display: 'inline-flex', width: '100%', height: '100%' } : undefined
-      }
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 'inherit',
+        overflow: 'hidden',
+        ...(props.fill === true ? { width: '100%', height: '100%' } : {}),
+      }}
     >
       {service === undefined ? <AgentIcon icon={props.icon} size={props.size} /> : null}
     </span>

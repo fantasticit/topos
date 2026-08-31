@@ -1,3 +1,4 @@
+import { isSafePathSegment } from '@topos/core';
 import { parseGenUiDocument, walkGenUiNodes } from './schema.js';
 import { validSlider } from './schema-invariants.js';
 import type { GenUiDocument, GenUiNode, GenUiValue } from './types.js';
@@ -17,7 +18,7 @@ export interface GenUiHostFacts {
 
 export function requiredId(params: Readonly<Record<string, unknown>>, key: string): string {
   const value = params[key];
-  if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(value)) {
+  if (!isSafePathSegment(value)) {
     throw new Error('缺少有效的工作区或会话。请返回对话后重新提交。');
   }
   return value;

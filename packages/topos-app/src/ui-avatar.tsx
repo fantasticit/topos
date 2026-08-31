@@ -73,11 +73,14 @@ function Avatar(props: { input: UiAvatarInput; catalog: UiCatalog | undefined })
       data-agent-avatar={url === undefined ? 'icon' : 'image'}
       data-tone={tone}
       aria-hidden="true"
-      style={
-        props.input.fill === true
-          ? { display: 'inline-flex', width: '100%', height: '100%' }
-          : undefined
-      }
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 'inherit',
+        overflow: 'hidden',
+        ...(props.input.fill === true ? { width: '100%', height: '100%' } : {}),
+      }}
     >
       {url === undefined ? (
         <AgentIcon icon={iconKeyOf(icon)} size={size} />

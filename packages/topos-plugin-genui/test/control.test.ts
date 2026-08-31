@@ -1,6 +1,27 @@
 import { expect, it, vi } from 'vitest';
 import { hostFactsOf, submitGenUiAction } from '@/control.js';
 
+it('中文工作区与含空格会话标识沿用运行时路径规则，动作返回原会话', async () => {
+  const submit = vi.fn().mockResolvedValue({});
+  const readSessionLog = vi.fn().mockResolvedValue([{}]);
+  await submitGenUiAction(
+    {
+      capabilityEnabled: async () => true,
+      readSessionLog,
+      agentHost: { submitToSession: submit },
+    },
+    {
+      workspaceId: '测试',
+      sessionId: '研究 1',
+      document: { items: [{ type: 'button', label: '确认', action: '继续' }] },
+      action: '继续',
+      values: {},
+    },
+  );
+  expect(readSessionLog).toHaveBeenCalledWith('测试', '研究 1');
+  expect(submit).toHaveBeenCalledWith('测试', '研究 1', expect.any(String), 'read-only');
+});
+
 it('仅将用户选定动作与字段送回指定会话，固定只读且不携带预批准', async () => {
   const submit = vi.fn().mockResolvedValue({});
   const readSessionLog = vi

@@ -301,3 +301,47 @@
     min-height: 44px;
   }
 }
+.topos-genui-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  color: hsl(var(--foreground));
+  background: hsl(var(--card));
+}
+
+.topos-genui-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.topos-genui-panel-header h2 {
+  margin: 0;
+  font-size: var(--fs-base);
+}
+
+.topos-genui-panel-body {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* 处于会话右侧工具区，不参与正文网格排版。 */
+.topos-genui-launcher.ant-btn {
+  position: absolute;
+  top: 108px;
+  right: 16px;
+  z-index: var(--z-raised);
+  width: 36px;
+  height: 36px;
+  background: hsl(var(--card));
+  border-radius: var(--radius-control);
+}
