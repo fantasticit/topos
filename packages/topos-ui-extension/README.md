@@ -1,0 +1,62 @@
+# @topos/ui-extension
+
+插件与 App 之间的浏览器安全契约：注册插槽、挂载与卸载、只读输入、可选服务和历史呈现。插件不依赖 App 的私有组件、状态树或任意 RPC bridge。
+
+## 公开入口
+
+| 入口                        | 职责                                                           |
+| --------------------------- | -------------------------------------------------------------- |
+| `@topos/ui-extension`       | 框架无关的注册表、模块、挂载、服务、摘要与呈现协议             |
+| `@topos/ui-extension/react` | 可选 `createUiReactRoot`，管理 React 根重挂及异步释放          |
+| `@topos/ui-extension/antd`  | 可选 `createUiAntdRoot`，在独立根内订阅外观并建立主题 Provider |
+
+使用可选适配器时，由插件声明并打包对应 peer 依赖。React/ReactDOM/组件库进入插件自己的动态 bundle，不假定共享宿主实例或继承另一个 React 根的 Context。
+
+## 十二个注册入口
+
+| slot                  | 用途                   |
+| --------------------- | ---------------------- |
+| `transcript.row`      | 插件事件投影与会话行   |
+| `transcript.tool`     | 工具详情               |
+| `transcript.turnTail` | 每轮尾部内容           |
+| `transcript.aside`    | 活动区域或侧面板       |
+| `panes.tab`           | 管理页签               |
+| `panes.action`        | 面板动作               |
+| `panes.route`         | 插件独立页面           |
+| `nav.item`            | 导航入口               |
+| `composer.plus`       | 输入区加号菜单与命令   |
+| `composer.action`     | 输入区工具栏或选区动作 |
+| `mention.source`      | 引用来源、查询与打开   |
+| `settings.section`    | 插件设置节             |
+
+类型以 [src/types.ts](src/types.ts) 为准；不是每个插件都要实现全部插槽。宿主的用户、模型、信任与诊断恢复入口保留固定实现。
+
+## 挂载、服务与清理
+
+UI 模块导出 `owner` 和 `activateUi(registrar)`，通过 registrar 注册。owner 与包名一致；贡献 id 使用 `${owner}:${localId}`，独立路由 key 使用 `plugin:${owner}:${localId}`。冲突应被报告，不能覆盖别人的贡献。
+
+挂载形态为 `mount(container, input, context)`，返回 `{update(input), dispose()}`。只操作分配的容器，更新复用 UI 根；清理 DOM、订阅、监听器和异步回写。中途可能失败的资源及时登记到 `context.onDispose`。
+
+- `root`、`session-maybe`、`session` 是 UI 输入作用域，不是后台服务的 process/workspace/session/run 生命周期。
+- 服务见 [src/services.ts](src/services.ts)：使用前检查可选端口是否存在；缺少工作区或会话时不能伪造标识。
+- 写操作走当前 owner 的 `services.control.call`，跨插件只读目录走 `services.catalog.query`。
+- Ant Design 根使用 `createUiAntdRoot(container, context.services.appearance)`，显式同步亮/暗主题、字号与表面材质。
+- `connect`、配置订阅、样式与所有插槽随模块撤销；模块缺席或失败时保留 L0 原始内容或通用呈现。
+
+模块契约见 [src/module.ts](src/module.ts)，呈现数据契约见 [src/presentation-types.ts](src/presentation-types.ts)。
+
+## 独立发行与验证
+
+`toposKernel.registers.ui` 指向包内唯一 ESM 入口，可由模块 `styles` 声明同包 CSS。动态资源 URL 不保证源码相对 import 语义；官方构建使用 [build-plugin-ui.mjs](../../tools/build-plugin-ui.mjs) 生成自包含 JS/CSS，并拒绝悬空的外部依赖。独立项目须提供等价流程。
+
+UI 与 App 同 realm；owner-bound 服务和卸载机制不是恶意代码沙箱。授信仍针对实际包内容摘要。
+
+```bash
+# 仓库根执行
+pnpm --filter @topos/ui-extension typecheck
+pnpm --filter @topos/ui-extension lint
+pnpm --filter @topos/ui-extension test:coverage
+```
+
+实际开发还须验证完整 App 接线、空作用域、迟到结果、禁用和重装、卸载清理、亮/暗及玻璃主题。
+可执行最小示例见 [create-topos-plugin 模板](../topos-plugin-skill/assets/skills/create-topos-plugin/assets/template)。

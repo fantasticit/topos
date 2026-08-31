@@ -16,6 +16,33 @@ description: 创建、修改或排查 Topos 插件，把运行时能力、控制
 
 本技能附带可直接复制的最小模板：[assets/template/package.json](assets/template/package.json)、[assets/template/index.mjs](assets/template/index.mjs)、[assets/template/ui/index.js](assets/template/ui/index.js)。模板提供回显工具、控制接口和调用控制面的导航页面；它使用原生 DOM，因此无需构建。模板不声明第三方目录安装后尚无法发现的顶层 CLI 命令。按需读取并复制模板，再一致地替换包名和功能，勿直接修改安装中的技能模板。
 
+## 在主仓修改、增添或迁移插件
+
+先判断是修改现有能力、新增随仓插件，还是独立分发。不要把三种任务都变成“修改四个宿主包”。
+
+| 场景           | 修改范围与验收                                                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 修改已有插件   | 在本包内更新 manifest、activate、UI、资源和测试；已有聚合入口不因新增一项业务功能而再改一遍                                                                        |
+| 新增官方插件   | 新包声明生产依赖和独立发行入口；在 `packages/topos-builtin-plugins/package.json`、`src/catalog.ts` 登记 Node 定义，有 UI 时在 `src/ui.ts` 聚合；更新目录一致性测试 |
+| 从宿主迁出能力 | 先列出现有工具、配置、RPC、CLI、后台资源、界面与历史呈现的归属；迁到同一插件后删除旧分支，验证关停和降级，不能让新旧入口同时存活                                   |
+| 独立动态分发   | 不改官方聚合目录；验证实际安装目录、运行依赖、授信摘要与 UI 资源 URL，顶层 CLI 限制见下文                                                                          |
+
+官方聚合包的 `.` 是 Node 目录，`./ui` 是浏览器目录，浏览器不能导入前者。`plugin-entry` 与静态目录复用同一份注册实现；构建、开发 alias 或可复制源码都不是第二条激活路径。桌面打包从 host 的生产依赖图推导包集合，不要另加手工 sidecar 包名单。
+
+已有协议缺口必须先说明消费者需要什么通用能力，再在仓库 OpenSpec change 中留下裁决并接入真实消费方；不能为了一个插件增加宿主私有状态字段、工具名判断或任意 RPC 代理。
+
+以定时任务为完整参考时，在仓库中按职责阅读，而不是复制整包：
+
+| 路径（相对 `packages/topos-plugin-automation/`） | 应参考的边界                                 |
+| ------------------------------------------------ | -------------------------------------------- |
+| `package.json` 与 `src/plugin-entry.ts`          | 声明与独立 Node 入口，静态/动态共用定义      |
+| `src/node/builtin-plugin.ts`                     | 能力、运行贡献、调度生命周期与诊断的统一注册 |
+| `src/node/control.ts`                            | 插件自己的管理接口与作用域校验               |
+| `src/cli/index.ts`                               | 官方命令入口；参数、结果和退出码归插件       |
+| `src/ui/index.tsx`                               | 浏览器入口及导航、路由、呈现注册             |
+
+这些是仓库参考路径，不是安装后假定存在的绝对文件路径。脱离主仓时使用已安装 SDK 的公开类型，不依赖 App 源码。
+
 ## 包身份、声明与加载
 
 `package.json.name` 是 canonical owner；控制面命名空间、UI owner、卸载归属都复用它，不能从包名最后一段猜测身份。能力 id、工具名和 CLI 命令名是各自的局部键，不等于 owner。
@@ -126,5 +153,19 @@ Node 插件与运行时同进程、同信任级；浏览器 UI 与 App 同 realm
 4. 构建发布目录后脱离主仓安装，验证无工作区 alias、未声明依赖、符号链接或悬空 CSS。TypeScript 构建使用 noEmitOnError，失败不能向依赖源码吐出 JS 副产物。
 5. 真走发现→批准→必要时重启→调用→禁用/撤权/删除，确认实际提供的工具、控制、目录、命令、UI 与后台资源的归属和清理一致。保留未知/缺席 UI 的 L0 降级。
 6. 跑适用的 typecheck、lint、测试和覆盖率；至少改坏一个关键分支确认用例变红，再逐字节恢复。报告实际证据，不用开发服务器可见替代独立发行验证。
+
+仓库内可从以下命令开始；新增插件仍须运行自己的包级测试，并为其真实功能补 Wire 用例，不能只跑通用目录测试：
+
+```bash
+pnpm build
+pnpm --filter @topos/plugin-skill exec vitest run test/ui/create-plugin-guide.test.ts
+pnpm --filter @topos/builtin-plugins test
+pnpm --filter @topos/app exec vitest run test/plugin-bundle-installation.test.ts
+pnpm typecheck
+pnpm lint
+pnpm test:coverage
+```
+
+`builtin-plugins` 的发行测试真实加载官方 Node 入口，UI 构建测试则使用 fixture 验证打包器。App 的 `plugin-bundle-installation.test.ts` 才是十四个官方 UI bundle 的真实动态装载与撤销测试。最小模板测试验证工具、控制调用与挂载卸载，但不能替代实际宿主中的发现、批准、重启和执行链路。交付时同步插件开发说明与受影响的 README，不把业务包迁移后已不存在的 `src/` 路径留给下一位开发者。
 
 在主仓工作时，协议参考 `@topos/core` 的公开插件类型和 `@topos/ui-extension` 的公开类型；定时任务可参考 `@topos/plugin-automation` 的 Node 生命周期、控制、CLI 和独立 UI 入口。不要回到旧“编译期能力块另走一条宿主装配线路”的做法。

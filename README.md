@@ -4,6 +4,11 @@
 
 它**领域无关**：不含、也不得含任何宿主业务的概念。
 
+运行时能力以插件提供：一个插件包拥有自己的实现、配置、控制接口、生命周期、命令与界面。
+App 通过公开插槽承载插件界面；增加已有协议能表达的能力，不需要在 core、host、App、CLI 各改一份业务代码。
+
+文档入口：[快速开始](#快速开始) · [架构](#架构) · [写一个插件](#写一个插件) · [开发与验证](#开发)
+
 **这条承诺守在哪、不守在哪，说清楚**——跳闸用例扫的是**运行时那一半**，共**五个面、
 六份用例**（内置提示词节那一面被两份用例各扫一遍）：
 
@@ -94,6 +99,20 @@ topos artifact list|show|get
 `@topos/core` 定义协议与基础接缝，自己不具体化这些实现。CLI 与桌面 host 是两个组合根，
 负责提供存储、执行器、模型传输、配置和生命周期等 Adapter；插件拥有具体能力的策略与实现。
 
+仓库 `packages/` 下有 23 个包：十四个插件，加九个运行时、宿主、共享库或资产包。
+
+| 包                                                          | 职责与阅读入口                                     |
+| ----------------------------------------------------------- | -------------------------------------------------- |
+| [core](packages/topos-core/README.md)                       | 协议、存储、作用域、执行循环、插件注册与基础接缝   |
+| [cli](packages/topos-cli/README.md)                         | 命令行组合根；提供 IO 和运行 Adapter，消费插件命令 |
+| [host](packages/topos-host)                                 | 桌面组合根；提供进程、控制与运行 Adapter           |
+| [app](packages/topos-app)                                   | 通用界面宿主；固定恢复入口和插件插槽               |
+| [desktop](packages/topos-desktop/README.md)                 | Tauri 薄壳与 sidecar 发行装配                      |
+| [builtin-plugins](packages/topos-builtin-plugins/README.md) | 官方 Node/UI 聚合目录；不拥有业务实现              |
+| [ui-extension](packages/topos-ui-extension/README.md)       | 浏览器安全的注册、挂载、服务与呈现协议             |
+| [doctor](packages/topos-doctor)                             | 接收调用方 ProcessContext 的共享诊断库，不是宿主   |
+| [experts](packages/topos-experts)                           | 预制专家、团队与第三方技能资产，不是运行时         |
+
 ```mermaid
 graph TD
   CLI["@topos/cli<br/>命令 IO · 运行 Adapter"] --> CORE["@topos/core<br/>协议 · 基础接缝 · 通用插件安装器"]
@@ -134,6 +153,9 @@ memory 在工作执行服务缺席时仍保留基础读写。作用域服务依�
 
 生命周期挂在作用域上，**引用只许向上**。
 
+下面是产品的数据归属层级。插件服务的实际生命周期键是 `process → workspace → session → run`，
+用户身份与配置由进程上下文承载；不要额外注册一个协议未定义的 `user` 服务层。
+
 ```mermaid
 graph LR
   U["用户<br/><small>凭据 · 全局记忆 · 插件授信账本</small>"]
@@ -164,7 +186,7 @@ graph LR
 
 **`approval` / `memory` / `spill` / `subagent` 不是接缝**——`approval` 是 `AgentConfig` 上的配置字段，其余三个是插件自己配置口袋里的键。把它们当接缝会导致"换个实现就行"这种错误判断。
 
-**`preview.seam` 是本仓唯一一个把「能力块外置」做对了的样板**：定义在 core、提供方由宿主传、缺省一个都不接、不接的结果是明确的降级而不是错误。要找参照，是它。
+**`preview.seam` 是提供方可缺席的接缝样板**：定义在 core、提供方由宿主传、缺省一个都不接、不接时明确降级。完整功能纵切则参考下文插件注册协议与定时任务实现，两者不是同一层抽象。
 
 ### 一次运行
 
@@ -221,6 +243,17 @@ graph TB
 
 ## 写一个插件
 
+从 [create-topos-plugin 开发技能](packages/topos-plugin-skill/assets/skills/create-topos-plugin/SKILL.md)
+及其[可执行最小模板](packages/topos-plugin-skill/assets/skills/create-topos-plugin/assets/template)开始。
+模板同时提供工具、控制方法和实际调用控制面的 App 页面；下方只声明能力的示例不是完整业务插件。
+
+| 场景                     | 应修改的位置                                                      | 不应增加的接线                              |
+| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------- |
+| 为已有插件增加功能       | 该插件的声明、实现、UI、测试与发布资源                            | core/host/App/CLI 的插件名分支              |
+| 新增随仓官方插件         | 新插件包及 builtin-plugins 的依赖、Node/UI 聚合；测试验证目录一致 | 组合根能力闭表、App 路由闭表、桌面包名清单  |
+| 独立分发动态插件         | 自己的包、运行依赖与浏览器产物，用户目录发现并按摘要授信          | 官方聚合目录；当前不支持动态顶层 CLI        |
+| 现有协议确实无法表达能力 | 在 OpenSpec change 中说明通用缺口，再扩展协议和通用消费路径       | 为单个插件增加私有 RPC、AppState 字段或旁路 |
+
 官方静态插件与用户动态插件使用同一个 `KernelPluginDefinition` / `activate(registry)`
 注册契约。区别在于发现与授信，不是两套能力模型。插件的 canonical owner 是
 `package.json.name`；能力短名、CLI 命令名不能替代加载身份。
@@ -246,7 +279,7 @@ graph TB
 正常 run 结束只释放当前运行；跨轮后台作业留在 session，session 关闭才取消并等待清理。
 用户中止是独立的作用域通知，不等同关闭整层资源。
 
-UI 使用浏览器安全的 `@topos/ui-extension`。十二个 slot 覆盖会话行/工具/尾部/侧栏、
+UI 使用浏览器安全的 [@topos/ui-extension](packages/topos-ui-extension/README.md)。十二个 slot 覆盖会话行/工具/尾部/侧栏、
 面板 tab/action/route、导航、输入区 plus/action、引用来源和设置节。
 插件通过 `mount(container, input, context)` 挂载，不读取 App 私有状态。
 可选 `@topos/ui-extension/react` 提供 React 根生命周期 Adapter，默认 SDK 仍与框架无关。
@@ -351,6 +384,18 @@ pnpm -r --no-bail run test
 pnpm lint
 ```
 
+插件发行不能只以类型检查或开发服务器成功为依据。先构建，再分别运行 Node 发行与真实 App UI 装载测试：
+
+```bash
+pnpm build
+pnpm --filter @topos/builtin-plugins test
+pnpm --filter @topos/app exec vitest run test/plugin-bundle-installation.test.ts
+pnpm --filter @topos/plugin-skill exec vitest run test/ui/create-plugin-guide.test.ts
+pnpm test:coverage
+```
+
+目录测试不替代插件自身的业务测试；UI 打包器 fixture 也不替代真实 UI 产物装载。更完整的开发与验收步骤见上方插件技能。
+
 **门禁**（husky + lint-staged，提交前跑）：
 
 - 文件命名 kebab-case（React 组件 PascalCase 例外）
@@ -373,9 +418,10 @@ pnpm lint
 
 **如实列在这里，因为它们会影响你对这个项目的判断：**
 
-- **没有 CI 门禁。** `.github/workflows/` 下确实有一条流水线，但它只做桌面端发版
-  （`desktop-release.yml`），**不跑 typecheck / test / lint**。所有质量门禁都是本地钩子，
-  一个 `--no-verify` 就能绕过，而没有任何一处会在事后发现它被绕过了。
+- **缺少普通分支 push / PR 触发的质量 CI。** 当前只有
+  [桌面发行流水线](.github/workflows/desktop-release.yml)，在版本 tag 或手工触发时运行，
+  其中确实执行 lint、typecheck 与 test；它不等于每个 PR 都有远端门禁。
+  日常提交和推送仍依赖本地钩子，AI 不得绕过；不能用一次本地通过替代未运行的 PR CI。
 - **随仓分发第三方可执行内容。** `@topos/experts` 里有 245 个可执行源文件（`.py` / `.js` / `.sh` / `.cs`；再算上 3 个 `.ps1` 是 248），技能正文会指示模型去跑它们，管得住的只有那一次运行的沙箱档。随附的 192 个字体现已**每个字族都配着它自己的 OFL 许可证**——原先有 24 个无证的，已全部删除（删前查证过没有任何正文或脚本点名引用它们）。细节见 `openspec/changes/topos-expert-market/`。
 - **`read-only` 挡不住出网。** 三档沙箱一律不限网（网络管控是独立接缝，今天没有实现）。`read-only` 的真实语义是「能读全盘、能出网、不能写盘」；`danger-full-access` 一层都不包。
 - **技能与专家的作用域是清单作用域，不是文件系统作用域。** 「自带技能跟着主人走」管的是模型看得见的清单，而盘上那些字节任何一次会话都 `Read` / `Bash` 得到。
