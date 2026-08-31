@@ -71,7 +71,7 @@ describe('composer mention 节点', () => {
      * **走斜杠那条路**：`+` 号里的专家档已撤（用户裁决，见
      * `composer-team-removed.test.tsx`）。这条用例守的不是那个入口，是
      * **`@expert{id}` 这个 mention 进不进得了消息**——那条语法一个字没变，
-     * 只是现在从 `/` 里挑，或者直接打 `@`。
+     * 现在从 `/` 里挑；`@` 菜单只提供文件。
      */
     const input = await waitForComposerInput();
     input.focus();
@@ -134,6 +134,11 @@ describe('composer mention 节点', () => {
       expect(document.querySelector('[data-at-menu] [data-file-id="a1"]')).not.toBeNull(),
     );
     expect(document.querySelector('[data-at-menu] [data-file-id="a2"]')).toBeNull();
+    expect(
+      [...document.querySelectorAll('[data-at-menu] [data-mention-source]')].map((item) =>
+        item.getAttribute('data-mention-source'),
+      ),
+    ).toEqual(['file']);
   });
 
   it('点 @ 文件插入节点，提交含 @file{id|label}', async () => {

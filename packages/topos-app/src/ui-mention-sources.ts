@@ -13,7 +13,7 @@ export interface MentionChoice extends UiMentionItem {
   readonly owner: string;
 }
 
-/** 一个来源失败只移除该来源，不阻断其他插件的候选。 */
+/** @ 只查询文件；其他引用类型仍用于 / 插入、历史消息解析与打开。 */
 export async function queryMentionSources(
   sources: readonly UiContribution<'mention.source'>[],
   input: UiMentionQuery,
@@ -21,7 +21,7 @@ export async function queryMentionSources(
 ): Promise<readonly MentionChoice[]> {
   const groups = await Promise.all(
     sources.map(async (source) => {
-      if (source.query === undefined) {
+      if (source.key !== 'file' || source.query === undefined) {
         return [];
       }
       try {
