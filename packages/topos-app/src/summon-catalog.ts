@@ -24,15 +24,9 @@
  * 而**兜底档只在真有无分类的卡时才出现**。
  */
 
+import type { SummonKind, SummonRef } from '@topos/core/protocol';
+
 import type { AvatarRef } from './avatar-source.js';
-
-export type SummonKind = 'expert' | 'team';
-
-/** 召唤谁。**`kind` 与 `id` 一起才是一个引用**——两栏里可以有同名的东西。 */
-export interface SummonRef {
-  readonly kind: SummonKind;
-  readonly id: string;
-}
 
 /** 名单上的一位。`lead` 是主理人标记，**它只有一个真相源**：清单三处点名的那位。 */
 export interface SummonPerson {

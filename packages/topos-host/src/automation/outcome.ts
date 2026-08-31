@@ -52,7 +52,7 @@
  */
 import type { AgentEnvelope } from '../types.js';
 
-import type { AutomationRunInput, AutomationTask } from './types.js';
+import type { AutomationRunInput, AutomationTask } from '@topos/plugin-automation';
 
 /** 结局要往哪写。**收窄到一个方法**，与 `ScheduleLoopStore` 同一条规矩。 */
 export interface RunOutcomeStore {
@@ -130,10 +130,16 @@ export function startRunOutcomeWatcher(options: RunOutcomeWatcherOptions): RunOu
   /**
    * 把盯过头的那些放掉。
    *
-   * **挂在 `expect()` 上而不是另起一个定时器**：这张表只在交付时长出新条目，
-   * 那也正是唯一需要收一次的时刻；多一个定时器就多一个"进程为什么不退出"的候选，
+   * **两个落点，一个都不能少，而且都不是定时器**：交付那一刻（`expect()`），
+   * 以及每一条状态信封到达的那一刻。多一个定时器就多一个"进程为什么不退出"的候选，
    * 而这块东西全部的语义都不在真实时间上。表本身很小（同时在跑的运行数量级），
    * 每次全扫一遍不构成任何代价。
+   *
+   * **只挂在 `expect()` 上是不够的**，而且不够的那一档正好是最常见的：一台只有一条
+   * 定时任务、而它因 `exhausted` 被写回停用的机器上，`expect()` 此后再不会被调到
+   * ——那条等不到结局的会话快照（含整份 `prompt`）会一直留到进程退出，而后台服务
+   * 是长跑进程。挂在状态信封上收得住这一档：宿主上只要还有任何一条会话在动，
+   * 这张表就会被收一次。
    *
    * **不补记录**（文件头第四条）：这个进程真的不知道那次运行跑成没跑成，
    * 补一条"失败"是在编，补一条"成功"更糟。留痕走 `onError`。
@@ -168,6 +174,12 @@ export function startRunOutcomeWatcher(options: RunOutcomeWatcherOptions): RunOu
     if (envelope.type !== 'status') {
       return;
     }
+    /*
+     * **收表排在查表之前。** 一条刚好在这一拍越过保质期的会话，此后就算真来了结局
+     * 也不该再被认——盯了 24 小时的那一条与"这次运行"已经没有任何证据说是同一件事。
+     * 两处判据一致，比"看它先撞上哪一个"强。
+     */
+    prune();
     const entry = watched.get(envelope.sessionId);
     if (entry === undefined) {
       return;

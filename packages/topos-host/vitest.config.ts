@@ -45,6 +45,16 @@ export default defineConfig({
       '@topos/core/deploy': path.resolve(__dirname, '../topos-core/src/node/deploy.ts'),
       '@topos/core/rate-limit': path.resolve(__dirname, '../topos-core/src/model/rate-limit.ts'),
       /*
+       * 后台服务的健康判据。**两个组合根共用的那一份**，因此它住在 core 而不是本包
+       * （`topos-plugin-automation` design §4）；本包留下的是心跳的写方、排障日志，
+       * 以及把三档翻成「定时任务」四档的那一层。
+       *
+       * 漏登记这一条不会报错——它会落回 `node_modules` 里那份 `dist`，而那份可以是旧的
+       * （见本文件开头那段）。这一块尤其经不起：判据漂了的后果是一句"后台服务运行正常"，
+       * 而定时任务一条都没在跑。
+       */
+      '@topos/core/health': path.resolve(__dirname, '../topos-core/src/health/index.ts'),
+      /*
        * 折叠器**刻意不从根入口 `.` 转出**：`src/index.ts` 已经顶到 `max-lines` 的
        * 500 行上限。走窄入口的代价是这里必须单独登记一条，而漏登记不会报错——
        * 它会落回 `node_modules` 里那份 `dist`（见上面那段）。
@@ -65,6 +75,14 @@ export default defineConfig({
         '../topos-plugin-workflow/src/node/index.ts',
       ),
       '@topos/plugin-workflow': path.resolve(__dirname, '../topos-plugin-workflow/src/index.ts'),
+      '@topos/plugin-automation/node': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/node/index.ts',
+      ),
+      '@topos/plugin-automation': path.resolve(
+        __dirname,
+        '../topos-plugin-automation/src/index.ts',
+      ),
       '@topos/plugin-memory/node': path.resolve(
         __dirname,
         '../topos-plugin-memory/src/node/index.ts',

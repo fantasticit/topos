@@ -45,6 +45,29 @@ describe('触发形态说成人话', () => {
     ).toBe('每周一 09:05');
   });
 
+  /**
+   * **越界的那一格不许被画成任何一个具体的星期几。**
+   *
+   * 判据刻意不落在"它说了哪句话"上（措辞改一次就会误红，`rules/user-facing-copy.md`
+   * 末节明写不许用断言文案来守文案），而落在**这一句与那七句都不是同一句**：
+   * 实现里那个 `?? WEEKDAYS[0]` 一回来，越界值就与 `weekday: 0` 逐字相同，这条当场红。
+   *
+   * 先断七句两两不同，是免得判据自己塌掉——七句要是合成了一句，`not.toContain`
+   * 就成了一条永远绿的空话。
+   */
+  it('每周：星期认不出时不猜一个，与那七天都不是同一句', () => {
+    const said = (weekday: number): string =>
+      triggerTextOf(
+        { kind: 'calendar', cadence: { unit: 'weekly', weekday }, at: { hour: 9, minute: 5 } },
+        'UTC',
+      );
+    const week = [0, 1, 2, 3, 4, 5, 6].map(said);
+
+    expect(new Set(week).size).toBe(7);
+    expect(week).not.toContain(said(7));
+    expect(week).not.toContain(said(-1));
+  });
+
   it('每月：说得出是几号', () => {
     expect(
       triggerTextOf(

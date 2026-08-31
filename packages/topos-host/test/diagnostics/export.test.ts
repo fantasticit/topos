@@ -22,14 +22,15 @@ import { openSessionLog } from '@topos/core';
 import type { SessionEvent } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
-import { automationSessionIdOf } from '@/automation/dispatch.js';
-import { idempotencyKeyOf } from '@/automation/schedule.js';
 import {
   automationRunsDirSegments,
   automationTaskDirSegments,
   automationTaskKey,
-} from '@/automation/store.js';
-import type { AutomationTask } from '@/automation/store.js';
+  idempotencyKeyOf,
+  type AutomationTask,
+} from '@topos/plugin-automation';
+
+import { automationSessionIdOf } from '@/automation/dispatch.js';
 import { automationStoreFor, provideAutomationScheduler } from '@/automation/wiring.js';
 import { DIAGNOSTICS_BUNDLE_KIND, DIAGNOSTICS_BUNDLE_VERSION } from '@/diagnostics/bundle.js';
 import { DIAGNOSTICS_DIRNAME } from '@/diagnostics/export.js';
@@ -270,6 +271,28 @@ describe('导出的内容：定时任务那一半', () => {
       expect(typeof bundle.environment.hostTimeZone).toBe('string');
       expect(typeof bundle.exportedAt).toBe('number');
       expect(bundle.scheduler.state).toBe('running');
+    });
+  });
+
+  /**
+   * **探针自己炸了那一次，原因要落进包里。**
+   *
+   * `resolveSchedulerStatus` 对探针抛的错是吞掉后降级，于是这一格从前只有一句"答不
+   * 上来"、没有原因——而那句降级文案指的正是这份包（「请到设置 → 诊断查看」）。
+   * 用户照着走过来，看到的是一句同样答不上来的话。
+   *
+   * 判据落在**原因文本进没进包**，不在多出来的那个字段叫什么：包的形状是给人读的，
+   * 而这条要守的是"照着那句指路走过来的人，能不能拿到可照着修的东西"。
+   */
+  it('后台服务探针抛错时，那条原因跟着进包，不只留一句答不上来', async () => {
+    await withHost(async (host) => {
+      provideAutomationScheduler(host, () => {
+        throw new Error('心跳文件权限不足');
+      });
+
+      const { bundle } = await exportBundle(host);
+
+      expect(JSON.stringify(bundle.scheduler)).toContain('心跳文件权限不足');
     });
   });
 });

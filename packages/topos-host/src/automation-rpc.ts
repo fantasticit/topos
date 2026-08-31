@@ -1,7 +1,8 @@
 /**
  * 自动化任务的控制面：`automation.*` 五条。
  *
- * 存储层（`automation/store.ts`）与调度层（`automation/schedule.ts`）都已经落地，但**一个
+ * 存储层与调度层（`@topos/plugin-automation` 的 `store.ts` 与 `schedule.ts`）都已经
+ * 落地，但**一个
  * 消费者都没有**。这一层是它们与界面之间那条线，且只做三件两边都刻意不做的事：
  *
  * ## 一、替界面算出「下一次什么时候」
@@ -37,7 +38,7 @@
  * 今天没有任何东西会到点执行这些任务（daemon 尚未落地）。**存得进去、但不会跑**——
  * 这句话必须能被界面说出来，否则本层就是在造谎言。因此它不是一条单独的方法，而是
  * **五条方法的公共字段**：少任何一条，界面就有一条路径能画出一屏"任务已保存"而不说
- * 它不会跑。那一档怎么来的写在 `automation/wiring.ts` 的文件头。
+ * 它不会跑。那一档怎么来的写在 `@topos/plugin-automation` 的 `node/wiring.ts` 文件头。
  *
  * ## 四、「应用没开着的时候错过了几次」——推导，不记录
  *
@@ -46,7 +47,8 @@
  *
  * 它**只落在 `automation.list` 上**，且**一个字节都不往 `EventStore` 里写**——停机
  * 期间没有任何进程能写记录，重启后补写等于在只追加的审计流里追认一段自己没经历过的
- * 历史。推导本身住在 `automation/missed.ts`，起点由 `downtime` 这条接缝供上。
+ * 历史。推导本身住在 `@topos/plugin-automation` 的 `missed.ts`，起点由 `downtime`
+ * 这条接缝供上。
  *
  * **`automation.save` / `automation.read` 不带这一格**：那两条的入参里没有任何东西
  * 证明这条任务在空白区间里就已经在册，而给一条刚建好的任务报一个错过次数，是凭空
@@ -68,19 +70,30 @@
  * 将来后台服务在了而表仍空 → 那才是"还没到第一次触发"。这个区别**用得着的时候
  * 自然是准的**，不需要现在猜。
  */
-import { deriveMissedRuns, type AutomationMissedRuns } from './automation/missed.js';
-import { evaluateSchedule, type ScheduleDecision } from './automation/schedule.js';
-import type { AutomationStore } from './automation/store.js';
-import type { AutomationRunRecord, AutomationTask } from './automation/types.js';
 import {
-  automationDowntimeFor,
-  automationSchedulerProbeFor,
-  automationStoreFor,
+  AutomationError,
+  deriveMissedRuns,
+  evaluateSchedule,
+  type AutomationErrorCode,
+  type AutomationMissedRuns,
+  type AutomationRunRecord,
+  type AutomationTask,
+  type ScheduleDecision,
+} from '@topos/plugin-automation';
+import {
   resolveSchedulerStatus,
   type AutomationDowntime,
   type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
   type AutomationSchedulerStatus,
+  type AutomationStore,
+} from '@topos/plugin-automation/node';
+
+import {
+  automationDowntimeFor,
+  automationSchedulerProbeFor,
+  automationStoreFor,
+  reportSchedulerProbeFailure,
 } from './automation/wiring.js';
 import { HostError } from './errors.js';
 import type { ToposHost } from './host.js';
@@ -129,7 +142,7 @@ export interface AutomationRpcContext {
   readonly store: AutomationStore;
   /** 墙钟。**入参不是环境**，否则用例只能靠睡觉去验"下一次什么时候"。 */
   readonly now: () => number;
-  /** 后台服务探针。**缺席是今天的正常形态**（见 `automation/wiring.ts`）。 */
+  /** 后台服务探针。**缺席是正常形态**（见 `@topos/plugin-automation` 的 `wiring.ts`）。 */
   readonly scheduler?: AutomationSchedulerProbe | undefined;
   /**
    * 「应用最后一次运行到什么时候」。**缺席即不推导错过次数**，不是零次。
@@ -139,7 +152,19 @@ export interface AutomationRpcContext {
    * 之前**取一次才答得出来（理由写在 `captureAutomationDowntime` 上）。
    */
   readonly downtime?: AutomationDowntimeProbe | undefined;
+  /**
+   * 探针出岔子时那条痕的落点。**缺省写 `process.stderr`**，注入只为用例。
+   *
+   * 见 {@link readDowntime}：那一格的降级是"这一列不显示"，用户与模型都看不出
+   * 发生过什么，因此防御归防御，出口得配一个。
+   */
+  readonly onError?: ((error: unknown) => void) | undefined;
 }
+
+/** 见 {@link AutomationRpcContext.onError}。 */
+const REPORT_TO_STDERR = (error: unknown): void => {
+  process.stderr.write(`[topos-host] 读取应用上次运行到什么时候失败：${String(error)}\n`);
+};
 
 interface WithScheduler {
   readonly scheduler: AutomationSchedulerStatus;
@@ -211,14 +236,24 @@ function notFound(id: string): HostError {
  *
  * 与 `resolveSchedulerStatus` 那一处同一条规矩：探针炸了不许翻成一个乐观的答案。
  * 那边最坏的乐观是 `running`，这边最坏的乐观是 0（"一次都没错过"）。
+ *
+ * **这个 `catch` 今天是纯防御**：产线上装进来的那一位是 `captureAutomationDowntime`
+ * 冻出来的常量闭包，抛不了。但它是防御就得配个出口——降级的样子是"错过次数这一列
+ * 整列不显示"，而那与"一次都没错过"在界面上长得**一模一样**，用户与模型都看不出
+ * 发生过什么。真有一天换了个会读盘的探针进来，静默的 `catch` 会把它的每一次失败
+ * 抹得一干二净。
  */
-function readDowntime(probe: AutomationDowntimeProbe | undefined): AutomationDowntime | undefined {
+function readDowntime(
+  probe: AutomationDowntimeProbe | undefined,
+  report: (error: unknown) => void,
+): AutomationDowntime | undefined {
   if (probe === undefined) {
     return undefined;
   }
   try {
     return probe();
-  } catch {
+  } catch (error: unknown) {
+    report(error);
     return undefined;
   }
 }
@@ -232,7 +267,7 @@ function readDowntime(probe: AutomationDowntimeProbe | undefined): AutomationDow
  */
 async function listRows(ctx: AutomationRpcContext): Promise<readonly AutomationTaskRow[]> {
   const now = ctx.now();
-  const downtime = readDowntime(ctx.downtime);
+  const downtime = readDowntime(ctx.downtime, ctx.onError ?? REPORT_TO_STDERR);
   const rows: AutomationTaskRow[] = [];
   for (const task of await ctx.store.listTasks()) {
     const row = rowOf(task, now);
@@ -299,6 +334,58 @@ const HANDLERS: Record<
 };
 
 /**
+ * 插件包那条错 → 宿主这条线上的错。**照 `memory-rpc.ts` 的 `asHostError()`。**
+ *
+ * 存储与解析层住在 `@topos/plugin-automation`，它抛的是自带 `code` 的
+ * `AutomationError`——插件包引不动 `HostError`（方向反了，见那边的文件头）。而
+ * `control.ts` 的 `failure()` 只认 `HostError`：不翻的话，一条本该是"参数不对、
+ * 请改表单"的失败会以 `-32000`（宿主故障）落到界面上，用户被指向一个完全不同的
+ * 下一步——而消息一个字都没变，没有任何一处说得出为什么。
+ *
+ * **码本身不改名**（插件那侧沿用的就是这三个字面量），这一层补的是两格：
+ * `HostError` 这个类型，以及 `rpcCode`。
+ *
+ * ## 这张表以 `AutomationErrorCode` 为键，而且是**全量**的
+ *
+ * 从前它是 `Readonly<Record<string, number>>` 加一句 `?? 不设`：往
+ * `AUTOMATION_ERROR_CODES` 加第四档**一个字都不会红**，新码安静地退回 `HostError`
+ * 缺省的 `-32000`，也就是"宿主故障"。真出现这一档时，界面会把一条本该摆回表单的错
+ * 画成一次故障，而没有任何一处说得出为什么。
+ *
+ * 闭集在这里兑现：键是 `AutomationErrorCode`、值必填，加第四档时**这里编译不过**，
+ * 落哪一个 `rpcCode` 变成一次必须做的选择。另外两档明写 `HOST_FAULT` 而不是省略，
+ * 是同一条理由的另一半——"走缺省"这件事也得是选出来的。
+ *
+ * **转出去只为让那道闸有运行期的一半**：类型那道闸靠 `tsc`，而本仓没有 CI 门禁，
+ * 本地钩子一个 `--no-verify` 就能绕过。用例据这张表的键集与闭集逐条对齐。
+ */
+const HOST_FAULT = -32000;
+
+export const AUTOMATION_RPC_CODE_OF: Readonly<Record<AutomationErrorCode, number>> = {
+  /*
+   * **只有这一档是 `-32602`。** 它的意思是"调用方递进来的那份存不进去"——界面据此
+   * 把错摆回表单那一格。
+   */
+  AUTOMATION_TASK_INVALID: -32602,
+  /*
+   * 另外两档（文档改坏了、运行记录被改写过）不是这次调用的参数问题，用户要去改的是
+   * 盘上那个文件。
+   */
+  AUTOMATION_TASK_CORRUPT: HOST_FAULT,
+  AUTOMATION_RUN_CORRUPT: HOST_FAULT,
+};
+
+function asHostError(error: unknown): never {
+  if (error instanceof AutomationError) {
+    throw new HostError(error.code, error.message, {
+      cause: error,
+      rpcCode: AUTOMATION_RPC_CODE_OF[error.code],
+    });
+  }
+  throw error;
+}
+
+/**
  * 跑一条 `automation.*`。**回执一律带上 `scheduler`**（理由见文件头第三节）。
  *
  * 先问后台服务再干活：探针失败只会让那一格变成"未响应"，不该把整条方法拖垮。
@@ -312,8 +399,15 @@ export async function runAutomation(
   if (run === undefined) {
     throw new HostError('UNKNOWN_METHOD', `未知方法 ${method}`, { rpcCode: -32601 });
   }
-  const scheduler = await resolveSchedulerStatus(ctx.scheduler);
-  return { scheduler, ...(await run(ctx, params)) };
+  const scheduler = await resolveSchedulerStatus(
+    ctx.scheduler,
+    ctx.onError ?? reportSchedulerProbeFailure,
+  );
+  try {
+    return { scheduler, ...(await run(ctx, params)) };
+  } catch (error: unknown) {
+    return asHostError(error);
+  }
 }
 
 /** `control.ts` 的入口：从宿主装出上下文，再跑。 */

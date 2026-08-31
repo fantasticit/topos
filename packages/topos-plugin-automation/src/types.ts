@@ -71,11 +71,11 @@
  * 要让这条继承不被无声改掉，靠的是本目录用例里那条"落点在 `users/<uid>/` 之下"的断言。
  */
 import type { DocKey } from '@topos/core';
+import type { SummonRef } from '@topos/core/protocol';
 
 import type { EffectiveRange, ScheduleTrigger, ScheduledTask } from './schedule.js';
-import type { SummonRef } from '../session-team.js';
 
-export type { SummonRef } from '../session-team.js';
+export type { SummonRef } from '@topos/core/protocol';
 
 /**
  * 用户目录那一段。**与 `createAgentHomeLayout` 里的 `usersDir` 是同一个字面量**
@@ -101,6 +101,16 @@ const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 export function isSafeAutomationId(value: unknown): value is string {
   return typeof value === 'string' && SAFE_ID.test(value);
 }
+
+/**
+ * 本插件的 id。**一处写，两处用**：提示词节的来源标记
+ * （`automationPromptDir()` 的 `origin.plugin`）与桌面宿主能力块表上那一格
+ * （`CAPABILITY_BLOCKS` 的 `id`）说的是同一个东西。
+ *
+ * 抄字面量的后果分别是：来源标记抄错，那一节的排序区间从插件的 [50, 89] 松成核心的
+ * [0, 99]，且**没有任何一处报错**；能力块 id 抄错，界面上那一格拨的是另一块能力。
+ */
+export const AUTOMATION_PLUGIN_ID = 'automation';
 
 /** 任务文档目录相对数据根的各段。组合根用它拼绝对路径。 */
 export function automationTaskDirSegments(userId: string): readonly string[] {
@@ -134,7 +144,57 @@ export type AutomationTrigger = ScheduleTrigger;
 /** 生效区间。两端都是本地日 `YYYY-MM-DD`、闭区间；`null` 表示那一端不设限。 */
 export type AutomationEffectiveRange = EffectiveRange;
 
-export const AUTOMATION_TRIGGER_KINDS = ['calendar', 'interval', 'once'] as const;
+/**
+ * 触发形态那个**闭集的运行期形态**：`ScheduleTrigger` 是类型，运行期什么都不剩，而
+ * 校验（`task-doc.ts` 的 `readOneOf`）、工具入参（`tools/input.ts`）与界面上那三个选项
+ * 都要一份**枚举得出来的名单**。两份东西说的是同一件事，因此两个方向都要焊住。
+ *
+ * ## 焊住的是两个方向，缺一个都会漏
+ *
+ * 1. **表 → 联合**（下面那句 `satisfies`）：这张表里多出一档、或某一档拼错，编译不过。
+ * 2. **联合 → 表**（`AutomationTriggerKindsAreExhaustive`）：往 `ScheduleTrigger` 加第四
+ *    个变体而这张表没跟上，编译不过。
+ *
+ * 从前只有第一个方向——严格地说是一个都没有：那时这里只是一句裸的 `as const`。
+ *
+ * ## 只焊一个方向会怎样：加一个 `CronTrigger` 试试
+ *
+ * 往 `ScheduleTrigger` 加上 `{ kind: 'cron'; … }` 而这张表停在三档：**编译器确实会红，
+ * 但一条都不是在说闭集少了一档**。实测（**把下面那条反向焊接一并注释掉之后**，在本包
+ * 跑 `tsc --noEmit`）是 8 条，全部来自
+ * 拿到具体变体之后的收窄——`describeTrigger` 排掉 `once` / `interval` 之后无条件读
+ * `trigger.at` 与 `trigger.cadence`（`node/tools/receipt.ts`，命令行侧的
+ * `automation-format.ts` 同形），`schedule.ts` 的窗口算术同理。它们说的是"你忘了处理
+ * 这一档的日期算术"，一个尽责的实现者补完那 8 处就再没有任何提示了——
+ * **而这张表仍然停在三档**。
+ *
+ * 到那一刻才是真正的失效面，且三处各自都"正常工作"：`task-doc.ts` 的 `readOneOf`
+ * 当场拒（"「触发方式」只能是 calendar / interval / once 之一"），模型于是**写不出
+ * 这个形态**；schema 里 `trigger` 那一格的三个变体里也没有它；界面那三个选项同理。
+ * 新加的这一档就这样安静地不存在，没有任何一处说得出为什么。
+ */
+export const AUTOMATION_TRIGGER_KINDS = [
+  'calendar',
+  'interval',
+  'once',
+] as const satisfies readonly ScheduleTrigger['kind'][];
+
+/** 这张表里的一档。 */
+export type AutomationTriggerKind = (typeof AUTOMATION_TRIGGER_KINDS)[number];
+
+/** `T` 必须是空集。**非空时这一句编译不过**，报在实参那一行上。 */
+type Empty<T extends never> = T;
+
+/**
+ * 反向那一焊：**联合里的每一档都必须在上面那张表里**。
+ *
+ * 导出是为了让它"被用到"（`noUnusedLocals` 与 `@typescript-eslint/no-unused-vars` 都会
+ * 掐掉一个没人引的本地类型别名，而这里要的恰恰是一个没有运行期形态、也不打算有消费者
+ * 的东西）。它**不进 `index.ts` 的导出清单**，因此不构成本包的公开 API。
+ */
+export type AutomationTriggerKindsAreExhaustive = Empty<
+  Exclude<ScheduleTrigger['kind'], AutomationTriggerKind>
+>;
 
 /** 周期触发的三档。**闭集**：不在其中的一律拒，不猜、不退回 `daily`。 */
 export const AUTOMATION_CALENDAR_UNITS = ['daily', 'weekly', 'monthly'] as const;
@@ -206,9 +266,20 @@ export interface AutomationTask extends ScheduledTask {
   /**
    * 召唤的专家或团队。**可选，缺省语义是"不召唤，用默认 agent"**。
    *
-   * 类型直接复用 `session-team.ts` 的 `SummonRef`，不是照抄一份同形状的新类型：
-   * 会话内召唤与这里"谁能被召唤"必须永远是同一个答案，两份声明迟早会漂开，
-   * 而漂开的那一刻不会有任何编译错误提醒——除非它们本来就是同一个类型。
+   * 类型是 `@topos/core/protocol` 的 `SummonRef`，不是照抄一份同形状的新类型：
+   * 会话内召唤、界面上的召唤目录与这里"谁能被召唤"必须永远是同一个答案，多份声明
+   * 迟早会漂开，而漂开的那一刻不会有任何编译错误提醒——除非它们本来就是同一个类型。
+   *
+   * **这条裁决此前只是句愿望**：声明住在宿主的 `session-team.ts`，界面引不动宿主，
+   * 于是那边自己抄了一份，全仓一共三份。上移 core 之后三处共用同一个声明，它才第一次
+   * 真正兑现。
+   *
+   * **中转站也已经拆掉了**：宿主与界面从前各有一个再导出站（`session-team.ts` /
+   * `summon-catalog.ts`），那正是副本最容易复发的地方——守它的源码断言只盯着那两个
+   * 文件，第四份副本落在同包别的文件里两条都不响。现在两个包的每一个消费点都直接引
+   * `@topos/core/protocol`，而那两条断言改成了扫整棵 `src/`，外加一条「引这两个名字的
+   * 来源去重后必须恰好是 `['@topos/core/protocol']`」——转出站一旦复活，它的消费点
+   * 会当场把它点名。
    */
   readonly summon?: SummonRef | undefined;
   readonly approvedMode: AutomationApprovedMode;

@@ -55,6 +55,8 @@ function stage(initialRoute: 'automation' | 'transcript' = 'automation'): Staged
         route as 'automation',
         emptyAutomation(),
         (action) => seen.push(action),
+        // 能力块那张表与这一份用例无关：它问的是"过期的那一轮会不会写进状态"。
+        [],
         load,
       ),
     { initialProps: { route: initialRoute as string } },

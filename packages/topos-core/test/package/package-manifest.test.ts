@@ -30,7 +30,7 @@ describe('包骨架', () => {
     expect(manifest.type).toBe('module');
   });
 
-  it('导出六入口：运行时 . 、零依赖的 ./protocol / ./observability / ./plugin-commands 、./deploy 、./rate-limit', () => {
+  it('导出七入口：运行时 . 、零依赖的 ./protocol / ./observability / ./plugin-commands 、./deploy 、./rate-limit 、./health', () => {
     expect(Object.keys(manifest.exports)).toContain('.');
     expect(Object.keys(manifest.exports)).toContain('./protocol');
     /*
@@ -71,20 +71,36 @@ describe('包骨架', () => {
      * 该走 `.` 就走 `.`。
      */
     expect(Object.keys(manifest.exports)).toContain('./rate-limit');
+    /*
+     * `./health` 是后台服务的健康判据（记录格式 + 三档判定 + 读方）。单开窄入口的
+     * 理由与上面两条同源，且多一条：**它是 node-only 的**（读盘、探进程表），
+     * 从根入口转出会把它带进那些引根入口的地方，而 `./protocol` 明写零运行时依赖。
+     *
+     * 它为什么必须在 core 而不是 `@topos/host`：**两个组合根要的是同一份真相**——
+     * 桌面宿主装探针，命令行的 `topos daemon status` 读同一份文件、要同一个结论。
+     * 留在宿主那边的结果只有两种，本仓两种都得过：命令行说一句与实际无关的话，
+     * 或者长出第二份判定。论证见 `topos-plugin-automation` design §4。
+     */
+    expect(Object.keys(manifest.exports)).toContain('./health');
   });
 
-  it.each(['.', './protocol', './observability', './plugin-commands', './deploy', './rate-limit'])(
-    '入口 %s 同时声明 types 与 import，且源文件存在',
-    (entry) => {
-      const target = manifest.exports[entry];
+  it.each([
+    '.',
+    './protocol',
+    './observability',
+    './plugin-commands',
+    './deploy',
+    './rate-limit',
+    './health',
+  ])('入口 %s 同时声明 types 与 import，且源文件存在', (entry) => {
+    const target = manifest.exports[entry];
 
-      expect(typeof target).toBe('object');
-      if (typeof target !== 'object') {
-        return;
-      }
-      expect(target.import.endsWith('.js')).toBe(true);
-      expect(target.types.endsWith('.d.ts')).toBe(true);
-      expect(existsSync(sourceOf(target.import))).toBe(true);
-    },
-  );
+    expect(typeof target).toBe('object');
+    if (typeof target !== 'object') {
+      return;
+    }
+    expect(target.import.endsWith('.js')).toBe(true);
+    expect(target.types.endsWith('.d.ts')).toBe(true);
+    expect(existsSync(sourceOf(target.import))).toBe(true);
+  });
 });

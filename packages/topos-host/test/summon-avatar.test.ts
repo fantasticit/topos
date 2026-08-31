@@ -63,16 +63,19 @@ function entryOf(rows: readonly SummonListing[], id: string): SummonListing {
   return found;
 }
 
-async function callAvatar(
-  host: ToposHost,
-  params: Record<string, unknown>,
-): Promise<{ result?: { mediaType?: string; bytes?: string }; error?: { message?: string } }> {
+interface AvatarReply {
+  readonly result?: { mediaType?: string; bytes?: string };
+  /** 断言只看机器可读的 `code`，不看文案（`topos/no-presentation-assertion`）。 */
+  readonly error?: { data?: { code?: string } };
+}
+
+async function callAvatar(host: ToposHost, params: Record<string, unknown>): Promise<AvatarReply> {
   return (await dispatchControl(host, {
     jsonrpc: '2.0',
     id: 2,
     method: 'summon.avatar',
     params: { workspaceId: 'w1', ...params },
-  })) as { result?: { mediaType?: string; bytes?: string }; error?: { message?: string } };
+  })) as AvatarReply;
 }
 
 describe('召唤目录里的头像', () => {
@@ -148,14 +151,72 @@ describe('召唤目录里的头像', () => {
       // 这一刻包已经装好了；现在把那张头像换成一条指向包外的软链。
       const secret = path.join(home, 'topos-avatar-leak-probe.png');
       writeFileSync(secret, Buffer.from('89504e470d0a1a0a', 'hex'));
-      const face = path.join(home, 'plugins', LEAKY_ID, 'avatars', 'leaked.png');
-      rmSync(face);
-      symlinkSync(secret, face);
+      relink(home, secret);
 
       const reply = await callAvatar(host, { id: LEAKY_ID, path: 'avatars/leaked.png' });
 
       expect(reply.result).toBeUndefined();
+      /*
+       * **拒绝的理由要断到。** 只断 `result` 没有，一个"这张图碰巧读不出来"的实现
+       * 照样让它绿——而那种实现在软链目标真的存在时就把包外的字节发出去了。
+       */
+      expect(reply.error?.data?.code).toBe('INVALID_PARAMS');
     }, plantLeakyExpert);
+  });
+
+  /**
+   * **软链的目标存不存在，不该改变拒绝的理由。**
+   *
+   * 悬空软链（软链在、目标不在）是这道闸最容易漏的一格：一份"先 realpath，失败就当
+   * 没有这张图"的实现会把它归成「没有这张头像」——于是同一条越界的软链，目标存在时
+   * 是越界、目标不存在时是缺图，两句话各说各的。而"目标暂时不存在"是攻击者说了算的
+   * （先种链、后落文件），把它归成缺图就等于承认这条链是包内的正常路径。
+   *
+   * 判据因此是：**解析落在包外就按越界拒**，与目标此刻在不在无关。
+   */
+  it('包内一条悬空软链指到包外时，按越界拒而不是按缺图拒', async () => {
+    await withCatalog(async (host, _catalog, home) => {
+      // 刻意不创建这个落点：软链悬空，realpath 解不出来，只有 readlink 认得它。
+      const absent = path.join(home, 'topos-avatar-dangling-probe.png');
+      relink(home, absent);
+
+      const reply = await callAvatar(host, { id: LEAKY_ID, path: 'avatars/leaked.png' });
+
+      expect(reply.result).toBeUndefined();
+      expect(reply.error?.data?.code).toBe('INVALID_PARAMS');
+    }, plantLeakyExpert);
+  });
+
+  /**
+   * **包内的软链要照常取得到。** 少了这一条，"凡是软链一律拒"也能让上面两条全绿，
+   * 而那会让一个用软链组织素材的包整包没有头像——包外与包内是两回事。
+   */
+  it('包内软链指到包内时照常取得到字节', async () => {
+    await withCatalog(async (host, _catalog, home) => {
+      const inside = path.join(home, 'plugins', LEAKY_ID, 'avatars', 'real.png');
+      writeFileSync(inside, Buffer.from('89504e470d0a1a0a', 'hex'));
+      relink(home, inside);
+
+      const reply = await callAvatar(host, { id: LEAKY_ID, path: 'avatars/leaked.png' });
+
+      expect(reply.result?.mediaType).toBe('image/png');
+      expect((reply.result?.bytes ?? '').length).toBeGreaterThan(0);
+    }, plantLeakyExpert);
+  });
+
+  /**
+   * **「包里没有这张图」是它自己那一档，不许被并进越界那一档。**
+   *
+   * 两者对界面是两件事：缺图是这个包的声明与内容对不上（作者的问题），越界是这次
+   * 调用要读它不该读的东西（调用方的问题）。合成一句之后，前者会永久伪装成后者。
+   */
+  it('包内不存在的头像回的是 SUMMON_NOT_FOUND', async () => {
+    await withCatalog(async (host) => {
+      const reply = await callAvatar(host, { id: 'ui-designer', path: 'avatars/no-such.png' });
+
+      expect(reply.result).toBeUndefined();
+      expect(reply.error?.data?.code).toBe('SUMMON_NOT_FOUND');
+    });
   });
 
   /**
@@ -171,8 +232,20 @@ describe('召唤目录里的头像', () => {
   });
 });
 
-/** 包 id 与那个装着"包外文件"的专家包。软链那条用例专用。 */
+/** 包 id 与那个装着"包外文件"的专家包。软链那几条用例专用。 */
 const LEAKY_ID = 'leaky-expert';
+
+/**
+ * 把已装好的那个包里的头像换成一条指向 `target` 的软链。
+ *
+ * **只能在装载之后调**：插件的授信摘要对带软链的目录整个拒装，随包种下去的软链
+ * 拿到的是一句「没有装着这个包」，那道闸一次都走不到（详见上面那条用例的正文）。
+ */
+function relink(home: string, target: string): void {
+  const face = path.join(home, 'plugins', LEAKY_ID, 'avatars', 'leaked.png');
+  rmSync(face);
+  symlinkSync(target, face);
+}
 
 /**
  * 种一个专家包，头像先是一张**真的图**——软链等装载之后再换（见上面那条用例）。

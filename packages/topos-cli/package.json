@@ -37,6 +37,7 @@
     "@topos/core": "workspace:*",
     "@topos/experts": "workspace:*",
     "@topos/doctor": "workspace:*",
+    "@topos/plugin-automation": "workspace:*",
     "@topos/plugin-context": "workspace:*",
     "@topos/plugin-memory": "workspace:*",
     "@topos/plugin-mcp": "workspace:*",

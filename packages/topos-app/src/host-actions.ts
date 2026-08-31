@@ -1,3 +1,5 @@
+import type { SummonRef } from '@topos/core/protocol';
+
 import { readAsset, removeAsset, writeAsset, type AssetKind } from './asset-commands.js';
 import type { HostBridge } from './host-bridge.js';
 import {
@@ -31,7 +33,6 @@ import { loadPluginCommands } from './plugin-slash-commands.js';
 import type { LiveAction } from './live-state.js';
 import type { UiSession } from './app-state.js';
 import { removeSummon as deleteSummon } from './summon-commands.js';
-import type { SummonRef } from './summon-catalog.js';
 
 /**
  * 界面能对宿主做的那些事，**都已经绑好当前工作区**。

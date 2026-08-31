@@ -62,20 +62,70 @@ export const APPROVAL_CAUSES = [
 export type ApprovalCause = (typeof APPROVAL_CAUSES)[number];
 
 /**
+ * {@link UnattendedPreapproval} 的品牌符号。
+ *
+ * `declare const` 而不是真的建一个符号：这一行**编译后一个字节都不剩**，它存在的全部
+ * 意义是给下面那个接口一个包外造不出来的键。刻意**不转出**——转出了，包外就能自己
+ * 拼一份带品牌的对象，那道闸也就回到了"纪律"。
+ *
+ * 类型声明产出（`tsconfig.build.json`）照旧：`tsc` 会把这一行原样写进 `.d.ts`，
+ * 消费方拿得到类型、造不出值。
+ */
+declare const UNATTENDED_PREAPPROVAL_BRAND: unique symbol;
+
+/**
  * **一份任务的预先批准**：无人值守时，这条任务可以自行放行到什么程度。
  *
  * 它是三种寿命里的第三种（design §3.5）：部署默认管一次运行、会话同意管一次调用或
- * 一条会话，而它由用户在创建任务时定，**跨会话常驻**，只能在「定时任务」里改。
+ * 一条会话，而它随任务定义走、**跨会话常驻**——它的寿命与修改路径由调用方决定，
+ * core 不认识那条路径长什么样。
  *
  * 两半合在一个值对象里，因为**单独任何一半都有洞**：只收窄可写集合挡不住工作区内的
  * `rm -rf`，只按类别放行挡不住逐个文件覆写。拆成两个配置项就等于允许只配一半。
  *
- * **只能由 `parseAutomationPreapproval` 造出来**（`security/approval.ts`）。那道闸是
- * fail-closed 的：`danger-full-access` 与未知值一律拒。理由很具体——`isUnrestricted`
- * 下调用方走**显式分支直接启动原命令行、根本不进接缝**，`assertConfinedPolicy` 沿途
- * 一次都不会响；而这份配置来自一份可以被手改的 JSON，类型系统在那里一点忙帮不上。
+ * **只能由 `parseUnattendedPreapproval` 造出来**（`security/approval.ts`），而这件事由
+ * 下面那个品牌字段**在编译期强制**，不是一条靠人记住的纪律。那道闸是 fail-closed 的：
+ * `danger-full-access` 与未知值一律拒。理由很具体——`isUnrestricted` 下调用方走**显式
+ * 分支直接启动原命令行、根本不进接缝**，`assertConfinedPolicy` 沿途一次都不会响；
+ * 而这份配置来自一份可以被手改的 JSON，类型系统在那里一点忙帮不上。
+ *
+ * **品牌拦得住的是"凭空造一份"，不是"绕不过去"。** 剩下两条路，都得显式写出来：
+ *
+ *  1. `as UnattendedPreapproval`——清单以 `grep 'as UnattendedPreapproval'` 为准
+ *     （这里不复述份数：一个会过期的数字比没有数字更糟）。今天那份清单上产线一处都没有，
+ *     全部落在用例里，且都是刻意伪造一份来验证「解析层之外那一层也拦得住」
+ *     （`test/security/preapproval.test.ts`、`test/loop/preapproval-enforcement.test.ts`）。
+ *  2. `{ ...合法的一份, allowedViolations: ['delete.bulk'] }`——**摊开会把品牌一起带过来**
+ *     （实测：TypeScript 的对象展开保留符号键），因此这条路一句 `as` 都不用写，
+ *     上面那个 grep 也照不到它。它的前提是手里先有一份走过解析层的值，仓里今天没有
+ *     任何一处这么做。
+ *
+ *     **三道闸里只有这一道是靠展开打得开的**，别把另外两道也算进来：`approvedMode`
+ *     那一格的类型是 `ConfinedSandboxMode`，`danger-full-access` 压根不在里面
+ *     （实测 `{ ...合法的一份, approvedMode: 'danger-full-access' }` 报 TS2322，
+ *     根本轮不到品牌去挡）；未知类别同理被 `BoundaryViolationKind` 挡住。而
+ *     `delete.bulk` **是**一个合法的 `BoundaryViolationKind`——它不该被预先放行是
+ *     一条**语义**裁决，类型层表达不了，`parseUnattendedPreapproval` 是它唯一的落点。
+ *     所以下面那句「`delete.bulk` 永远不在其中」，恰恰是这条展开路打得开的那一格。
+ *
+ *     真要把它也焊死，得让本类型不可展开（例如把两个字段收进一个不可枚举的载荷里），
+ *     代价是每个读取点都要改——不值。**第二道防线因此不能省**：`applyPreapproval`
+ *     对 `delete.bulk` 再拒一次，那一层拦的正是这条路（见 `approval.ts` 的
+ *     `NEVER_PREAPPROVABLE_VIOLATION_KINDS`）。如实记着比假装焊死了强。
+ *
+ * 品牌真正买到的是：从此绕过解析层必须留下一处**源码上看得出来**的痕迹，而在此之前
+ * 旁路与合法构造长得一模一样。
  */
-export interface AutomationPreapproval {
+export interface UnattendedPreapproval {
+  /**
+   * 品牌字段。**只有类型，没有运行期存在**——它不占一个字节，值对象上找不到这个键。
+   *
+   * 用 `unique symbol` 而不是一个字符串键（`readonly __brand: 'preapproval'` 那种）：
+   * 字符串键谁都写得出来，只是要多打几个字；这个符号**没有从模块转出**，因此"自己补一个
+   * 品牌字段"这条路在包外根本走不通——包外拿不到这个键。（拿得到品牌的另一条路是
+   * 摊开一份合法的值，见接口上那段第 2 条。）
+   */
+  readonly [UNATTENDED_PREAPPROVAL_BRAND]: true;
   /** 这条任务跑在哪一档。**类型层就排除了 `danger-full-access`**。 */
   readonly approvedMode: ConfinedSandboxMode;
   /**
@@ -161,7 +211,7 @@ export interface ApprovalGate {
    * 事后唯一能据以判断"这次为什么执行了"的东西。它挂在闸门上只是因为闸门本来就是
    * 从组合根一路传到管线的那个对象，多一条平行的传递路径只会多一处忘了传的机会。
    */
-  readonly preapproval: AutomationPreapproval | undefined;
+  readonly preapproval: UnattendedPreapproval | undefined;
 }
 
 // ── 提问侧 ────────────────────────────────────────────────────────────────

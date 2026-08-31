@@ -358,16 +358,16 @@ export function writableRootsFor(
  * 把它当 `extraWritableRoots` 原样传进策略，于是 `writableRootsFor` 算出来的
  * 可写集合含**整个 `$HOME`**，且写它不触发审批。链路是：
  *
- * > 定时任务读到一段提示注入 → `rm -rf ~/Documents` → `delete.bulk` → 无人可问
+ * > 无人值守的运行读到一段提示注入 → `rm -rf ~/Documents` → `delete.bulk` → 无人可问
  * > → 预批准放行 → **`~/Documents` 在可写集合里** → 执行。
  *
  * 放开主目录本身是一条有理有据的裁决（不放开就 `npm install` 都跑不了），但那是
- * **桌面交互档**的裁决：那条路上有人坐在屏幕前。无人值守时没有，因此这一档把
+ * **交互档**的裁决：那条路上有人坐在屏幕前。无人值守时没有，因此这一档把
  * "workspace-write" 收回这个词的字面意思。
  *
  * ## 为什么逐字段重建而不是删掉一个键
  *
- * 逐字段列出来，**将来给 `SandboxExecutionPolicy` 加的任何新字段都默认进不了自动化
+ * 逐字段列出来，**将来给 `SandboxExecutionPolicy` 加的任何新字段都默认进不了无人值守
  * 运行**，除非有人来这里显式把它加上。反过来写（`delete policy.extraWritableRoots`）
  * 的话，下一个放宽用的字段会搭着车自动生效，而那一刻不会有任何地方报错。
  *
@@ -383,13 +383,13 @@ export function writableRootsFor(
  * 而收掉它有代价，且是必然发生的那一种：交付与草稿两个落点是工作区里的子目录，
  * **只读**的派生运行（团队成员 / 子代理）能交得出产出全靠把它们显式列名——`read-only`
  * 那一档的 `byMode` 是空表，除此之外它一个可写根都没有。全收的结果是一次
- * `approvedMode: 'read-only'` 的定时任务派出去的成员**可写根总数为 0，而它手里握着两件
+ * `approvedMode: 'read-only'` 的无人值守运行派出去的成员**可写根总数为 0，而它手里握着两件
  * 交付工具**——调用了必然失败，且模型换任何写法都改不了。
  *
  * 这一条在 `workspace-write` 档下是恒等的（工作区本来就在可写集合里），真正起作用的
  * 只有 `read-only` 那一档。
  */
-export function narrowPolicyForAutomation(policy: SandboxExecutionPolicy): SandboxExecutionPolicy {
+export function narrowPolicyForUnattended(policy: SandboxExecutionPolicy): SandboxExecutionPolicy {
   /*
    * 两端都已经过 `resolveSandboxPolicy` 的 `resolveRoot`（realpath + 词法规范化），
    * 因此这里比的是解析后的形态——软链指到工作区外的"看着像在里面"的根，在那一步

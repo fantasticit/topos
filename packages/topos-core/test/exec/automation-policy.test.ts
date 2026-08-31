@@ -23,12 +23,12 @@ import { SANDBOX_MODE_SOURCES, resolveSandboxPolicy } from '@/exec/policy';
 import { assertConfinedPolicy, isWithinRoot, writableRootsFor } from '@/exec/sandbox';
 import { createNodePathResolver } from '@/node';
 import type { PathResolver } from '@/scope/paths';
-import { parseAutomationPreapproval } from '@/security/approval';
+import { parseUnattendedPreapproval } from '@/security/approval';
 
 const resolver: PathResolver = createNodePathResolver();
 
 /** 一份最普通的预批准：只放行"读写落在工作区之外"这一类。 */
-const PREAPPROVAL = parseAutomationPreapproval({
+const PREAPPROVAL = parseUnattendedPreapproval({
   approvedMode: 'workspace-write',
   allowedViolations: ['path.outside'],
 });
@@ -143,7 +143,7 @@ describe('收窄只收掉工作区之外的额外可写根', () => {
       resolver,
       deploymentMode: 'read-only',
       extraWritableRoots: [landing],
-      preapproval: parseAutomationPreapproval({
+      preapproval: parseUnattendedPreapproval({
         approvedMode: 'read-only',
         allowedViolations: [],
       }),
@@ -239,7 +239,7 @@ describe('收窄只收掉工作区之外的额外可写根', () => {
       resolver,
       deploymentMode: 'read-only',
       extraWritableRoots: [asWorkspace, path.join(asWorkspace, 'out')],
-      preapproval: parseAutomationPreapproval({
+      preapproval: parseUnattendedPreapproval({
         approvedMode: 'read-only',
         allowedViolations: [],
       }),

@@ -10,7 +10,7 @@ import {
   type ScheduleTrigger,
   type ScheduledTask,
   type WallClockReading,
-} from '@/automation/schedule';
+} from '@/schedule';
 
 /**
  * 一个**真实**的、每年切两次的时区。夏令时那两条用例必须用真时区 + 真切换日，

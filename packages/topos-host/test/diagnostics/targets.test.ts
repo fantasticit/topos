@@ -21,7 +21,7 @@ import {
   automationRunsDirSegments,
   automationTaskDirSegments,
   type AutomationTask,
-} from '@/automation/store.js';
+} from '@topos/plugin-automation';
 import { automationStoreFor } from '@/automation/wiring.js';
 import { collectDiagnosticsTargets } from '@/diagnostics/targets.js';
 import type { ToposHost } from '@/host.js';

@@ -1,24 +1,33 @@
 /**
  * 定时任务编辑页的**纯逻辑那一半**：草稿形状、逐条校验、草稿 ↔ 任务载荷。
  *
- * ## 字段照抄任务文档，不自己发明一套
+ * ## 字段不是照抄任务文档，**就是任务文档那个类型**
  *
- * `AutomationTaskFields` 与 `topos-host/src/automation/types.ts` 的 `AutomationTask`
- * 逐字段对齐（**除了 `taskId`**——文件名就是标识，正文里再写一份就有了两个真相来源，
- * 那是 `types.ts` 明写的裁决）。界面不得 `import @topos/host`（`.eslintrc.cjs` 明令，
- * 两者之间只有 JSON-RPC），所以这里是一份**声明上的镜像**，不是另一套模型。
+ * `AutomationTaskFields` 从前是一份手写的**声明镜像**，文件头自陈"这里是一份声明上的
+ * 镜像，不是另一套模型"——理由是界面不得 `import @topos/host`（`.eslintrc.cjs` 明令，
+ * 两者之间只有 JSON-RPC）。那条禁令没变，但那个类型已经不住在宿主里了：它在
+ * `@topos/plugin-automation` 的 `.` 入口，而那一半是浏览器安全的（纯形状与纯判定，
+ * 一行 `node:` 都没有，两道机检各挡一遍），界面引得动。
+ *
+ * 于是这里直接 `Omit<AutomationTask, 'taskId'>`。**少掉的正是 `taskId`**：文件名就是
+ * 标识，正文里再写一份就有了两个真相来源，那是 `types.ts` 明写的裁决。触发形态、
+ * 生效区间、宽限窗上下界、预批准的两档、周期与间隔那两个闭集，同样一个都不再另写——
+ * 从前每一格都是一处会漂而没人会红的地方。
  *
  * > `modelProfileId` 与 `summon` **在宿主那侧已经有落点**：`AutomationTask` 上有这两格，
  * > `store.ts` 的 `taskFrom` 读它们（`readModelProfileId` / `readSummon`）、`documentOf`
  * > 写它们。技能不在此列——它按既有 mention 文法写进 `prompt`，那一格本来就是任务文档
  * > 的字段。
  *
- * ## 草稿里的数字是文本，不是数字
+ * ## 草稿里的数字是文本，不是数字，**这一半刻意不同构**
  *
  * `hour` / `minute` / `dayOfMonth` / `intervalEvery` / `graceSeconds` 在草稿里全是 `string`。
  * 这不是偷懒：数字输入框会把越界值**悄悄夹回**边界（`InputNumber` 的 `min`/`max`），
  * 于是用户敲进去的 `24` 变成 `23`，屏幕上没有任何一处说他填错了——而这正是本页要
  * 提供的反馈。留成文本，越界就报得出来。
+ *
+ * **因此 `AutomationDraft` 不换成真类型，换的只有交出去的那一份**（`AutomationTaskFields`）。
+ * 草稿是"用户此刻敲进去的东西"，它本来就可以是非法的；载荷是"落盘的那一份"，它不能。
  *
  * ## 校验只看当前那一档
  *
@@ -26,29 +35,42 @@
  * 用户会看到一条自己根本没在编辑的字段挡着保存，而那一格在屏幕上是隐藏的——
  * 一个找不到出口的死表单。
  */
-import { SANDBOX_MODE_LABELS } from './sandbox-labels.js';
-import type { SummonRef } from './summon-catalog.js';
 import {
-  civilDateOf,
+  AUTOMATION_APPROVED_MODES,
+  AUTOMATION_CALENDAR_UNITS,
+  AUTOMATION_INTERVAL_UNITS,
+  AUTOMATION_TRIGGER_KINDS,
+  DEFAULT_AUTOMATION_GRACE_SECONDS,
+  MAX_AUTOMATION_GRACE_SECONDS,
+  resolveLocalDateTime,
+  type AutomationApprovedMode,
+  type AutomationTask,
+  type AutomationTrigger,
+  type CalendarCadence,
+  type Weekday,
+} from '@topos/plugin-automation';
+import type { SummonRef } from '@topos/core/protocol';
+
+import { SANDBOX_MODE_LABELS } from './sandbox-labels.js';
+import {
   intervalPeriodMs,
   isRealLocalDate,
   isValidTimeZone,
   localDateTextOf,
   localFieldsOf,
   nextAnchorEpochMs,
-  resolveLocalEpochMs,
 } from './automation-time.js';
 
 /**
- * 预先批准的两档。
+ * 预先批准的两档。**转出插件包那一份，界面不另立一个闭集。**
  *
  * **「完全访问」不在其中，而且不是漏了。** 那一档不经沙箱接缝，沿途一个断言都不会响；
  * 而定时任务在无人值守时没有人能当场点头，因此它只能是此刻这个人为某一次提交做的决定。
- * `store.ts` 的解析层已经拒了它——**界面不许把它列进选项**：列出来再报错，
- * 等于先给一个承诺再收回。
+ * 任务文档的解析层已经拒了它——**界面不许把它列进选项**：列出来再报错，
+ * 等于先给一个承诺再收回。而这句话只有在两处是同一个闭集时才成立：各写一份的话，
+ * 界面某天多列一档、解析层照拒，用户得到的正是"先给一个承诺再收回"。
  */
-export const AUTOMATION_APPROVED_MODES = ['read-only', 'workspace-write'] as const;
-export type AutomationApprovedMode = (typeof AUTOMATION_APPROVED_MODES)[number];
+export { AUTOMATION_APPROVED_MODES, type AutomationApprovedMode };
 
 /**
  * 这两档在界面上的名字。**引 `sandbox-labels.ts` 那张表，这里一个字都不另写。**
@@ -78,7 +100,7 @@ export const AUTOMATION_APPROVED_MODE_FIELD = '执行权限';
  *
  * **可写那一档的说明刻意与别处对 `workspace-write` 的描述不同。** 桌面交互档下
  * 它放行的是整个主目录（`node/writable-roots.ts` 非 Windows 返回 `[homedir]`），
- * 而自动化运行**已经被收窄**成"工作区 + 临时区"（core 的 `narrowPolicyForAutomation`）。
+ * 而自动化运行**已经被收窄**成"工作区 + 临时区"（core 的 `narrowPolicyForUnattended`）。
  * 照抄那一份会把一句已经不成立的话摆到用户眼前，而这一格恰恰是用户唯一一次
  * 判断"让它在无人看管时能做到哪一步"的机会。
  */
@@ -98,7 +120,7 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
      *
      * 只读的运行仍然可能有**交付落点**：组合根把工作区里的成果与草稿两个目录作为额外
      * 可写根交给**派生运行**（团队成员 / 子代理，见 `@topos/core/deploy` 的
-     * `ensureDerivedWritableRoots`），而 `narrowPolicyForAutomation` 只收掉工作区**之外**
+     * `ensureDerivedWritableRoots`），而 `narrowPolicyForUnattended` 只收掉工作区**之外**
      * 的那些——工作区里的这两个留着。
      *
      * ## 但它**只对派生运行成立**，这句话不能反过来说过头
@@ -146,23 +168,42 @@ export const AUTOMATION_APPROVED_MODE_OPTIONS: readonly {
   },
 ];
 
-/** 周期那一档的三种节律，与任务文档的 `AUTOMATION_CALENDAR_UNITS` 是同一个闭集。 */
-export const AUTOMATION_CALENDAR_UNITS = ['daily', 'weekly', 'monthly'] as const;
+/** 周期那一档的三种节律。**转出插件包那一份**，三个闭集一个都不在这里另写。 */
+export { AUTOMATION_CALENDAR_UNITS, AUTOMATION_INTERVAL_UNITS, AUTOMATION_TRIGGER_KINDS };
 export type AutomationCalendarUnit = (typeof AUTOMATION_CALENDAR_UNITS)[number];
-
 /** 间隔那一档只有分钟与小时：秒级间隔比调度 tick 还短，"每 N 天"该用周期那一档。 */
-export const AUTOMATION_INTERVAL_UNITS = ['minutes', 'hours'] as const;
 export type AutomationIntervalUnit = (typeof AUTOMATION_INTERVAL_UNITS)[number];
-
-export const AUTOMATION_TRIGGER_KINDS = ['calendar', 'interval', 'once'] as const;
 export type AutomationTriggerKind = (typeof AUTOMATION_TRIGGER_KINDS)[number];
 
-/** 与 `schedule.ts` 的 `assertValidTrigger` 同一个上界；本层松一格就会出现"存得进去、跑起来抛错"。 */
+/**
+ * 与 `schedule.ts` 的 `assertValidTrigger` 同一个上界；本层松一格就会出现"存得进去、
+ * 跑起来抛错"。
+ *
+ * **它是这个文件里唯一一个抄来的「有人挑的数」**，如实记：插件包那一侧把 `100_000`
+ * 直接写在 `assertValidTrigger` 里，没有导出成常量，而那个包不在本轮的改动范围内。
+ * 宽限窗那两个数（缺省 300 秒、上界一天）已经不必抄了，直接引
+ * `DEFAULT_AUTOMATION_GRACE_SECONDS` / `MAX_AUTOMATION_GRACE_SECONDS`。
+ *
+ * ## 「唯一」限定在哪，以及为什么下面那三组不算
+ *
+ * 这句话从前写的是「这个文件里唯一还手抄着的数」，**而那是假的**：同一个文件的
+ * `collectTriggerIssues` 与 `collectCadenceIssues` 还手写着三组——小时 `[0, 23]`、
+ * 分钟 `[0, 59]`、每月的日期 `[1, 31]`。一句宣布某种坏事已经不存在的注释，本身正是
+ * 它要防的那种假话，所以这里把限定条件写出来，而不是删掉这句话。
+ *
+ * 三组仍然留在原地，判据是**这个数是谁定的**：
+ *
+ *  - `100_000` 是**有人挑的**。挑它的是插件包，而它明天可以挑另一个；两侧漂开的那天
+ *    不会有任何一处报错，用户看到的是"这里填得下、保存完却跑不起来"。这才是"抄一份"
+ *    的风险所在。
+ *  - `0…23` / `0…59` / `1…31` **不是谁挑的，是钟面与月历本身**。插件包那一侧确实写着
+ *    同样三组（`task-doc.ts` 的 `readIntegerWithin`），但它们没有"改成别的"这种可能；
+ *    真被改了，那边先坏掉的是它自己，不是这两层之间的一致性。
+ *
+ * 把后三组也收成导入常量，代价是往插件包的公开面上加三个只为表达常识而存在的名字，
+ * 换回来的风险是零。**判据不是"这个数在别处也出现过"，是"别处那一份改得动吗"。**
+ */
 const MAX_INTERVAL_EVERY = 100_000;
-const MAX_GRACE_SECONDS = 24 * 60 * 60;
-
-/** 宽限窗缺省 300 秒（`DEFAULT_AUTOMATION_GRACE_SECONDS`）：取 0 等于"永远不跑"。 */
-const DEFAULT_GRACE_SECONDS = 300;
 
 /**
  * 编辑页上的一份草稿。**扁平**——除了召唤那一格（它本来就是 `kind` + `id` 一对），
@@ -228,7 +269,7 @@ export function emptyAutomationDraft(timeZone: string): AutomationDraft {
      */
     enabled: true,
     timeZone,
-    graceSeconds: String(DEFAULT_GRACE_SECONDS),
+    graceSeconds: String(DEFAULT_AUTOMATION_GRACE_SECONDS),
     fromDate: '',
     untilDate: '',
     triggerKind: 'calendar',
@@ -304,8 +345,8 @@ export function automationIssuesOf(draft: AutomationDraft): readonly AutomationI
   if (!isValidTimeZone(draft.timeZone)) {
     add('timeZone', '请从列表中选择一个时区，它决定这条任务按哪里的时间执行。');
   }
-  if (integerWithin(draft.graceSeconds, 0, MAX_GRACE_SECONDS) === null) {
-    add('graceSeconds', `请填写 0 到 ${MAX_GRACE_SECONDS} 之间的整秒数。`);
+  if (integerWithin(draft.graceSeconds, 0, MAX_AUTOMATION_GRACE_SECONDS) === null) {
+    add('graceSeconds', `请填写 0 到 ${MAX_AUTOMATION_GRACE_SECONDS} 之间的整秒数。`);
   }
   return issues;
 }
@@ -377,46 +418,21 @@ function collectRangeIssues(draft: AutomationDraft, add: AddIssue): void {
   }
 }
 
-export type AutomationCadenceFields =
-  | { readonly unit: 'daily' }
-  | { readonly unit: 'weekly'; readonly weekday: number }
-  | { readonly unit: 'monthly'; readonly dayOfMonth: number };
+/** 周期那一档的三种节律。**就是调度层那个类型**，不是长得一样的第二份。 */
+export type AutomationCadenceFields = CalendarCadence;
 
-export type AutomationTriggerFields =
-  | {
-      readonly kind: 'calendar';
-      readonly cadence: AutomationCadenceFields;
-      readonly at: { readonly hour: number; readonly minute: number };
-    }
-  | {
-      readonly kind: 'interval';
-      readonly every: number;
-      readonly unit: AutomationIntervalUnit;
-      readonly anchorEpochMs: number;
-    }
-  | { readonly kind: 'once'; readonly atEpochMs: number };
+/** 触发形态。同上——它与调度层是同一个类型，任务文档的 `trigger` 也是它。 */
+export type AutomationTriggerFields = AutomationTrigger;
 
 /**
- * 交给宿主的那一份。**不含 `taskId`**：标识由调用方给（新建时它现造一个，
- * 编辑时它本来就有），正文里不写——文件名就是标识。
+ * 交给宿主的那一份。**就是任务文档那个类型，减掉 `taskId`**：标识由调用方给
+ * （新建时它现造一个，编辑时它本来就有），正文里不写——文件名就是标识。
+ *
+ * 从前这里逐字段手抄了一份。抄出来的那份与真的那份漂开时**编译器一个字都不会说**
+ * ——两侧之间只有 JSON-RPC，没有任何一处会把一份喂给另一份。`Omit` 之后漂不了：
+ * 插件包往 `AutomationTask` 上加一格，这个文件当场编译不过，而那正是我们要的。
  */
-export interface AutomationTaskFields {
-  readonly name: string;
-  readonly enabled: boolean;
-  readonly workspaceId?: string;
-  readonly prompt: string;
-  readonly approvedMode: AutomationApprovedMode;
-  readonly timeZone: string;
-  readonly graceSeconds: number;
-  readonly effectiveRange: {
-    readonly fromDate: string | null;
-    readonly untilDate: string | null;
-  };
-  readonly trigger: AutomationTriggerFields;
-  /** 见文件头：这两格在任务文档上有落点，`store.ts` 两侧都读写它们。 */
-  readonly modelProfileId?: string;
-  readonly summon?: SummonRef;
-}
+export type AutomationTaskFields = Omit<AutomationTask, 'taskId'>;
 
 /** 越界值在这一步已经不可能出现（`automationTaskOf` 先过 `automationIssuesOf`）。 */
 const intOf = (text: string): number => Number(text.trim());
@@ -434,20 +450,38 @@ function triggerOf(draft: AutomationDraft, nowEpochMs: number): AutomationTrigge
   const hour = intOf(draft.hour);
   const minute = intOf(draft.minute);
   if (draft.triggerKind === 'once') {
-    const civil = civilDateOf(draft.onceDate.trim());
+    const date = draft.onceDate.trim();
+    /*
+     * **本地民用时刻 → 绝对时刻只有一份实现，在插件包里。** 夏令时那两条裁决
+     * （回拨取第一次、前拨顺移到跳变后的第一瞬）从前在 `automation-time.ts` 里
+     * 重写了一遍，而行为漂开时没有任何一处会响。
+     *
+     * `resolveLocalDateTime` 在日期不合法时**抛错**，因此这里必须先判一次：校验
+     * 已经保证这一天存在（`automationTaskOf` 先过 `automationIssuesOf`），这一支
+     * 只是让"不合法"有个确定的去处，不是一条容错分支。
+     */
     return {
       kind: 'once',
-      // 校验已经保证这一天存在；`?? ` 那一支只是让类型收口，不是一条容错分支。
-      atEpochMs:
-        civil === null ? nowEpochMs : resolveLocalEpochMs(civil, hour, minute, draft.timeZone),
+      atEpochMs: isRealLocalDate(date)
+        ? resolveLocalDateTime(date, { hour, minute }, draft.timeZone).epochMs
+        : nowEpochMs,
     };
   }
   return { kind: 'calendar', cadence: cadenceOf(draft), at: { hour, minute } };
 }
 
+/**
+ * 一周里的那一天收口成 `Weekday`（0…6）。
+ *
+ * 校验层已经拒了越界值（`collectCadenceIssues`），`?? 0` 只是让类型收口——草稿那一格
+ * 是 `number`（它得装得下一份手工改坏的文档里那个值），落盘那一格是闭集。
+ */
+const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
+const weekdayOf = (value: number): Weekday => WEEKDAYS.find((one) => one === value) ?? 0;
+
 function cadenceOf(draft: AutomationDraft): AutomationCadenceFields {
   if (draft.calendarUnit === 'weekly') {
-    return { unit: 'weekly', weekday: draft.weekday };
+    return { unit: 'weekly', weekday: weekdayOf(draft.weekday) };
   }
   if (draft.calendarUnit === 'monthly') {
     return { unit: 'monthly', dayOfMonth: intOf(draft.dayOfMonth) };

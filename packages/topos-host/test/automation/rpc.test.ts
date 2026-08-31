@@ -17,27 +17,34 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   AUTOMATION_METHODS,
+  AUTOMATION_RPC_CODE_OF,
   runAutomation,
   type AutomationRpcContext,
   type AutomationTaskRow,
 } from '@/automation-rpc.js';
 import {
+  AUTOMATION_ERROR_CODES,
+  AutomationError,
   automationRunsDirSegments,
   automationTaskDirSegments,
-  createAutomationStore,
-} from '@/automation/store.js';
-import type { AutomationRunRecord, AutomationTask } from '@/automation/types.js';
+  isAutomationError,
+  type AutomationErrorCode,
+  type AutomationRunRecord,
+  type AutomationTask,
+} from '@topos/plugin-automation';
+import { createAutomationStore } from '@topos/plugin-automation/node';
 import {
   captureAutomationDowntime,
-  hostAutomationTimeZone,
-  provideAutomationDowntime,
-  provideAutomationScheduler,
+  automationTimeZone,
   type AutomationDowntimeProbe,
   type AutomationSchedulerProbe,
-} from '@/automation/wiring.js';
+  type AutomationStore,
+} from '@topos/plugin-automation/node';
+
+import { provideAutomationDowntime, provideAutomationScheduler } from '@/automation/wiring.js';
 import { dispatchControl } from '@/control.js';
 import { isHostError } from '@/errors.js';
-import { daemonHeartbeatPath, serializeHeartbeat } from '@/health/record.js';
+import { daemonHeartbeatPath, serializeHeartbeat } from '@topos/core/health';
 
 import { withHost } from '../support.js';
 
@@ -73,7 +80,10 @@ interface Fixture {
   /** 换一个探针再造一份上下文：验"有后台服务时如实转述"用它。 */
   withProbe(probe: AutomationSchedulerProbe | undefined): AutomationRpcContext;
   /** 装一条「应用最后一次运行到什么时候」的读数：验"错过了几次"用它。 */
-  withDowntime(probe: AutomationDowntimeProbe): AutomationRpcContext;
+  withDowntime(
+    probe: AutomationDowntimeProbe,
+    onError?: (error: unknown) => void,
+  ): AutomationRpcContext;
   /** 手工往任务目录里放一份文件——**模拟的就是用户拿编辑器写的那一下**。 */
   seed(name: string, contents: string): Promise<void>;
   setNow(at: number): void;
@@ -115,7 +125,12 @@ async function fixture(): Promise<Fixture> {
   return {
     ctx: withProbe(undefined),
     withProbe,
-    withDowntime: (downtime) => ({ store, now: () => clock, downtime }),
+    withDowntime: (downtime, onError) => ({
+      store,
+      now: () => clock,
+      downtime,
+      ...(onError === undefined ? {} : { onError }),
+    }),
     seed: async (name, contents) => {
       await mkdir(taskDir, { recursive: true });
       await writeFile(path.join(taskDir, name), contents, 'utf8');
@@ -134,6 +149,16 @@ async function codeOf(run: () => Promise<unknown>): Promise<string> {
     return isHostError(error) ? error.code : `非宿主错误：${String(error)}`;
   }
   return '没有抛错';
+}
+
+/** 抛出来的那一个原样交出去。**没抛就是一条失败**，不是一个 `undefined`。 */
+async function caught(run: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await run();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('这一条本该抛错');
 }
 
 const asRecord = (value: unknown): Record<string, unknown> => value as Record<string, unknown>;
@@ -308,6 +333,79 @@ describe('校验：不再写一份，只把存储层抛的翻成一条说得清�
       'AUTOMATION_TASK_CORRUPT',
     );
   });
+
+  /**
+   * **插件包那条错不许原样漏到线上。**
+   *
+   * 解析与存储层住在 `@topos/plugin-automation`，抛的是 `AutomationError`——它引不动
+   * 宿主的 `HostError`（方向反了）。而 `control.ts` 的 `failure()` 只认后者：漏过去
+   * 的那一条会退回缺省的 `-32000`，于是"请改表单里那一格"与"宿主出故障了"在线上
+   * 长得一模一样，而消息一个字都没变。
+   */
+  it('翻译层把它翻成宿主的错：类型换了，码一个字没换', async () => {
+    const f = await fixture();
+
+    const thrown = await caught(() =>
+      save(f.ctx, { ...DAILY, approvedMode: 'danger-full-access' }),
+    );
+
+    expect(isAutomationError(thrown)).toBe(false);
+    expect(isHostError(thrown) && thrown.code).toBe('AUTOMATION_TASK_INVALID');
+  });
+
+  /**
+   * **两档错的下一步不同，`rpcCode` 是唯一分得开它们的地方。**
+   *
+   * 「保存失败」要用户改表单（`-32602`，界面把错摆回那一格）；「文档改坏了」要用户
+   * 去改盘上那个文件，那不是这次调用的参数问题。翻译层若把所有码一律映成同一个数，
+   * 这两条路在界面上就并成了一条。
+   */
+  it('文档改坏了走的不是"参数错"那一档', async () => {
+    const f = await fixture();
+    await f.seed('broken.json', '{ 这不是 JSON');
+
+    const thrown = await caught(() => runAutomation(f.ctx, 'automation.list', {}));
+
+    expect(isHostError(thrown) && thrown.code).toBe('AUTOMATION_TASK_CORRUPT');
+    expect(isHostError(thrown) && thrown.rpcCode).toBe(-32000);
+  });
+
+  /**
+   * **翻译表是闭集，加第四档必须当场停下来。**
+   *
+   * 上面两条各钉住一档，而它们钉不住的是**表本身有没有覆盖全**：从前那张表的键是
+   * 开放的 `string`、取不到时静默不设 `rpcCode`，于是往 `AUTOMATION_ERROR_CODES` 加
+   * 第四档，编译器与用例一个字都不会说，新码安静退回 `-32000`（"宿主故障"）。
+   *
+   * 这一条把判据落在**闭集本身**上：清单从插件包那份常量里取，多一档就多一个待答的
+   * 格子，而这里的期望是逐档写死的。类型上那道闸（全量 `Record<AutomationErrorCode, …>`）
+   * 是同一件事的编译期一半，本条是运行期那一半——本仓没有 CI，两半都得有。
+   */
+  it('三个码逐档明写自己的 rpcCode，闭集加一档这条就红', async () => {
+    const f = await fixture();
+    const rpcCodeFor = async (code: AutomationErrorCode): Promise<unknown> => {
+      const failing = {
+        ...f.ctx.store,
+        listTasks: async () => {
+          throw new AutomationError(code, '造出来的一条，只为看它被翻成什么');
+        },
+      } as AutomationStore;
+      const thrown = await caught(() =>
+        runAutomation({ ...f.ctx, store: failing }, 'automation.list', {}),
+      );
+      return isHostError(thrown) ? thrown.rpcCode : thrown;
+    };
+
+    expect(await Promise.all(AUTOMATION_ERROR_CODES.map(rpcCodeFor))).toEqual([
+      -32000, -32602, -32000,
+    ]);
+    /*
+     * 上面那条钉的是"翻出来的码对不对"，而它**杀不死把表退回开放 `Record<string, …>`
+     * 那一步**：漏掉的那几档会退回 `HostError` 缺省的 `-32000`，而缺省恰好就是它们该
+     * 有的值。判据因此还得再落一层——表的键集与闭集逐字对齐，漏一档、多一档都当场红。
+     */
+    expect(Object.keys(AUTOMATION_RPC_CODE_OF).sort()).toEqual([...AUTOMATION_ERROR_CODES].sort());
+  });
 });
 
 describe('后台服务在不在：今天的诚实答案是不在', () => {
@@ -447,6 +545,70 @@ describe('错过的窗口：只落在 automation.list 上，且只在说得出�
     expect(row === undefined ? 'no-row' : 'missedRuns' in row).toBe(false);
   });
 
+  /**
+   * **缺席这一档必须留得下痕。**
+   *
+   * 上面那条守的是"不冒充零次"，而它守不住第二件事：这一格缺席在界面上与"这台机器
+   * 上说不出起点"长得**一模一样**（两者画的都是同一片空白）。读数抛错却一个字都不
+   * 留下的话，一个每次都读失败的探针与一个正常的缺席形态在盘上、在屏幕上、在日志里
+   * 都没有任何区别。
+   */
+  it('读数抛错时那一条错落到调用方给的落点上，不是一句静默的 catch', async () => {
+    const f = await fixture();
+    await save(f.ctx, DAILY);
+    const caughtByHost: unknown[] = [];
+    const ctx = f.withDowntime(
+      () => {
+        throw new Error('心跳读数炸了');
+      },
+      (error) => caughtByHost.push(error),
+    );
+    f.setNow(SEP3_0900_SH + HOUR);
+
+    await runAutomation(ctx, 'automation.list', {});
+
+    expect(caughtByHost.map((one) => one instanceof Error)).toEqual([true]);
+  });
+
+  /**
+   * **调度器探针那一处走的是同一个落点。**
+   *
+   * 这两个探针答的是两个不同的问题，但吞掉错误的后果是同一个，而调度器那一处更严重：
+   * 它抛出去之后界面拿到的是 `SCHEDULER_SILENT` 那句「请到设置 → 诊断查看」，
+   * 而诊断那一页显示的正是这条没被写下来的错——**一句指向空白的指路**。
+   *
+   * 判据落在"那条原始错误本身到了落点"（`toBe`），不是"落点被调过一次"：
+   * 转成一句概括再交出去的话，读日志的人拿不到任何可照着修的东西。
+   */
+  it('调度器探针抛错时，那一条错同样落到调用方给的落点上', async () => {
+    const f = await fixture();
+    const boom = new Error('问不到后台服务');
+    const caughtByHost: unknown[] = [];
+    const ctx: AutomationRpcContext = {
+      ...f.withProbe(() => {
+        throw boom;
+      }),
+      onError: (error) => caughtByHost.push(error),
+    };
+
+    await runAutomation(ctx, 'automation.list', {});
+
+    expect(caughtByHost).toEqual([boom]);
+  });
+
+  /** 读得回来的那一路一条都不许报——报了的话，真出岔子那一次淹在噪音里。 */
+  it('读得回来时一条错都不报', async () => {
+    const f = await fixture();
+    await save(f.ctx, DAILY);
+    const caughtByHost: unknown[] = [];
+    const ctx = f.withDowntime(lastAliveAt(SEP1_0730_SH), (error) => caughtByHost.push(error));
+    f.setNow(SEP3_0900_SH + HOUR);
+
+    await runAutomation(ctx, 'automation.list', {});
+
+    expect(caughtByHost).toEqual([]);
+  });
+
   /*
    * 刚存下的这一条在空白区间里**还不存在**，给它算一个错过次数就是凭空扣一顶帽子。
    * 同理 `automation.read`：那两条的入参里没有任何东西能证明这条任务当时在册。
@@ -477,9 +639,7 @@ describe('错过的窗口：只落在 automation.list 上，且只在说得出�
 
 describe('装配：宿主定时区，控制面接得上', () => {
   it('宿主定的缺省时区是一个 Intl 认得的名字', () => {
-    expect(() =>
-      Intl.DateTimeFormat('en-US', { timeZone: hostAutomationTimeZone() }),
-    ).not.toThrow();
+    expect(() => Intl.DateTimeFormat('en-US', { timeZone: automationTimeZone() })).not.toThrow();
   });
 
   it('走真宿主的控制面：五条方法接上了，且如实说没有后台服务', async () => {

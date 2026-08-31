@@ -368,7 +368,7 @@ export function runtimeAccessOf(
      * 「这次为什么是可写的」。
      *
      * 更要命的是可写集合：收窄那条分支（`resolveSandboxPolicy` 里的
-     * `narrowPolicyForAutomation`）键在 `preapproval !== undefined` 上。不给它，
+     * `narrowPolicyForUnattended`）键在 `preapproval !== undefined` 上。不给它，
      * 下面那句 `extraWritableRoots` 就把**整个 `$HOME`** 交给了一次无人值守的运行——
      * 而那正是 `exec/sandbox.ts` 亲手写下的那条攻击链（提示注入 → `rm -rf ~/Documents`）
      * 里最后一个还拦得住的环节。

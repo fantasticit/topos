@@ -35,6 +35,19 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  * 严格 `node_modules` 下不抬就 `import` 不到。**用法被限死在民用字段上**
  * （`automation-time.ts` 的 `pickerDateOf` / `pickedDateTextOf`）：不碰 epoch、
  * 不碰 `toISOString()`，否则用户选的 3 月 1 日会在东八区被存成 2 月 28 日。
+ *
+ * `@topos/plugin-automation`：**界面第一次引一个 `@topos/plugin-*`**，因此这一格要说清
+ * 它凭什么。这个包切了两个入口，而**只有 `.` 那一半进得了 webview**：
+ *
+ *  - **`.`** —— 触发形态、任务文档、`resolveLocalDateTime` 的夏令时裁决。纯形状与纯
+ *    判定，一行 `node:` 都没有（它自己的 `.eslintrc` 与
+ *    `test/package/browser-safe-entry.test.ts` 两道各挡一遍）。定时任务编辑页从前把
+ *    这两样各手抄了一份——类型那份漂了编译器还说得上话，**换算规则那份漂了没有任何
+ *    一处会响**，现象是"界面上写着九点半、实际在别的钟点跑"。
+ *  - **`./node`** —— 读盘的 store、调度循环、工具与提示词注册、真机时区读取。它 import
+ *    `node:` 内置，**界面一个字都不许引**。Vite 会把那些 externalize，一路编译通过，
+ *    等到运行时才炸在用户屏幕上——所以"编译过"证明不了什么，挡它的是下面那条按 import
+ *    说明符逐个比对的用例（那张表里只有裸包名，没有 `/node`）。
  */
 const ALLOW = [
   '@streamdown/code',
@@ -46,6 +59,7 @@ const ALLOW = [
   '@tiptap/starter-kit',
   '@topos/core',
   '@topos/doctor',
+  '@topos/plugin-automation',
   'antd',
   'dayjs',
   'lucide-react',
@@ -135,12 +149,20 @@ describe('依赖与层边界', () => {
      * 只有它自己与 `plugin/types.ts`，守在 core 的
      * `test/package/browser-safe-entries.test.ts`。**不许把 `@topos/core/plugin`
      * 或根入口加进来。**
+     *
+     * `@topos/plugin-automation` 同理，而它那条线更细：**只有裸包名在表上，`./node`
+     * 不在**。那一半读盘、起调度循环、注册工具，import 的是 `node:` 内置；webview 里
+     * 引它的失败形态与 `@topos/doctor/node` 一模一样，是白屏。**它进不了上面那条按
+     * "提到没提到"扫的用例**——那条只认 `@topos/cli` / `@topos/host` / `node:fs` 三个
+     * 名字，而 `@topos/plugin-automation/node` 里一个都没有；这里逐个比对说明符，是
+     * 挡住它的唯一一道。
      */
     const allowed = new Set([
       '@topos/core/protocol',
       '@topos/core/observability',
       '@topos/core/plugin-commands',
       '@topos/doctor',
+      '@topos/plugin-automation',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');

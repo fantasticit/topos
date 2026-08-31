@@ -40,7 +40,7 @@ import type {
   ApprovalGate,
   ApprovalOutcome,
   ApprovalSubject,
-  AutomationPreapproval,
+  UnattendedPreapproval,
   BoundaryGuard,
   PermissionAnswer,
   PermissionResponder,
@@ -57,9 +57,9 @@ export const DEFAULT_APPROVAL_TIMEOUT_MS = 300_000;
  * 全靠 `boundary.ts` 把批量删除单列出来。把它交给一份可配置的清单，等于把这条链的
  * 最后一环也交出去。
  *
- * **它不是"缺省不放行"，是"配了也不放行"**：`parseAutomationPreapproval` 见到它整份拒，
+ * **它不是"缺省不放行"，是"配了也不放行"**：`parseUnattendedPreapproval` 见到它整份拒，
  * `applyPreapproval` 再拒一次。两层的分工很具体——第一层挡的是手改的 JSON，
- * 第二层挡的是绕开解析层直接造出来的对象。
+ * 第二层挡的是**显式 `as` 伪造出来的对象**（品牌拦得住裸字面量，拦不住一句断言）。
  */
 export const NEVER_PREAPPROVABLE_VIOLATION_KINDS: readonly BoundaryViolationKind[] = Object.freeze([
   'delete.bulk',
@@ -85,15 +85,15 @@ export type PreapprovalErrorCode = (typeof PREAPPROVAL_ERROR_CODES)[number];
  * ## 这几条消息为什么只说「发生了什么 / 为什么」，不说「下一步」
  *
  * `rules/user-facing-copy.md` 要的三段式里，第三段必须**指向界面上真实存在的位置**——
- * 而 core 是领域无关的地基，它不知道自己此刻长在哪个宿主里。这三句从前写着
- * 「请在「定时任务」中……」：桌面宿主上那个页面是真的，`@topos/cli` 上根本没有它，
+ * 而 core 是领域无关的地基，它不知道自己此刻长在哪个宿主里。这三句从前把用户指向
+ * 一个**宿主专有的配置页面**：有界面的那个宿主上它是真的，`@topos/cli` 上根本没有它，
  * **同一句话对两个组合根里的一个是错的**。其中一句还更糟——它让用户去重新选择
  * 「预先批准的操作类别」，而那一格在任何界面上都不存在（`allowedViolations` 今天
- * 恒为空表，见 `topos-host/src/automation/dispatch.ts` 的 `preapprovalOf`），
+ * 恒为空表，见宿主侧构造这份预批准的 `preapprovalOf`），
  * 正是本规则明禁的"指向一个不存在的动作"。
  *
  * 因此分工是：**core 说事实，宿主拼下一步**。第三段由唯一那个既显示这句话、又认识
- * 自己界面的地方补上（`topos-host/src/automation/dispatch.ts` 的 `PREAPPROVAL_REMEDY`）。
+ * 自己界面的地方补上（宿主侧的 `PREAPPROVAL_REMEDY`）。
  *
  * **没有为这三句话新造接缝**，代价与收益不成比例：调用方全仓只有一个
  * （`topos-host` 的 `preapprovalOf`），能显示它的宿主也只有一个，一个只有一份提供方、
@@ -173,8 +173,23 @@ function parseViolationKind(value: unknown): BoundaryViolationKind {
  *
  * 不做"认不出就当没配"的兜底：那会让一次手滑（`workspace_write` 少了个连字符）
  * 悄悄降级成部署默认，而用户在界面上看到的仍然是自己选的那一档。
+ *
+ * ## 「只能由本函数造出来」是**编译期保证**，不再只是纪律
+ *
+ * {@link UnattendedPreapproval} 带一个不转出的 `unique symbol` 品牌字段，因此形状对得上
+ * 的对象字面量**赋不进去**（`TS2741: Property '[UNATTENDED_PREAPPROVAL_BRAND]' is
+ * missing`）。这件事此前只是一句注释：那时 `topos-host` 的接线用例里就有一处裸字面量，
+ * 编译与运行双双照过，而本函数的三道闸（拒 `danger-full-access`、拒未知类别、拒
+ * `delete.bulk`）**只在走这条路时成立**——绕过去了，沿途一个断言都不会响。
+ *
+ * 下面那句 `as` 是**全仓唯一一处合法的品牌加冕**，它只发生在三道闸都走完之后。
+ * 品牌买到的不是"绝对造不出"（`as` 永远绕得过去），而是**绕过去必须显式写出来**：
+ * 从此 `grep 'as UnattendedPreapproval'` 就能列全所有旁路，而在此之前旁路与合法构造
+ * 在源码里长得一模一样。今天那份清单上只有用例里刻意伪造的几处，产线一处都没有
+ * （唯一的产线构造点是 `@topos/host` 的 `automation/dispatch.ts` 的 `preapprovalOf`，
+ * 它走本函数）。
  */
-export function parseAutomationPreapproval(raw: unknown): AutomationPreapproval {
+export function parseUnattendedPreapproval(raw: unknown): UnattendedPreapproval {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new PreapprovalError(
       'MALFORMED_PREAPPROVAL',
@@ -185,7 +200,7 @@ export function parseAutomationPreapproval(raw: unknown): AutomationPreapproval 
   return Object.freeze({
     approvedMode: parseMode(record),
     allowedViolations: parseViolations(record),
-  });
+  }) as UnattendedPreapproval;
 }
 
 /**
@@ -211,7 +226,7 @@ const VIOLATION_LABELS: Readonly<Record<BoundaryViolationKind, string>> = {
 };
 
 /** 这条边界能不能由预批准放行。两条都要成立，且第二条不受配置摆布。 */
-function isPreapprovable(kind: BoundaryViolationKind, preapproval: AutomationPreapproval): boolean {
+function isPreapprovable(kind: BoundaryViolationKind, preapproval: UnattendedPreapproval): boolean {
   return (
     preapproval.allowedViolations.includes(kind) &&
     !NEVER_PREAPPROVABLE_VIOLATION_KINDS.includes(kind)
@@ -240,7 +255,7 @@ function isPreapprovable(kind: BoundaryViolationKind, preapproval: AutomationPre
  */
 export function applyPreapproval(
   outcome: ApprovalOutcome,
-  preapproval: AutomationPreapproval | undefined,
+  preapproval: UnattendedPreapproval | undefined,
 ): ApprovalOutcome {
   if (preapproval === undefined) {
     return outcome;
@@ -268,7 +283,7 @@ export interface ApprovalGateOptions {
   /**
    * 本次运行的任务预先批准。**闸门只携带它，不使用它**——见 `ApprovalGate.preapproval`。
    */
-  readonly preapproval?: AutomationPreapproval | undefined;
+  readonly preapproval?: UnattendedPreapproval | undefined;
   /** 宿主的权限应答通道。**不给即结局为「不可用」**，而不是「拒绝」。 */
   readonly permission?: PermissionResponder | undefined;
   /** `<= 0` 表示不设超时。缺省 `DEFAULT_APPROVAL_TIMEOUT_MS`。 */

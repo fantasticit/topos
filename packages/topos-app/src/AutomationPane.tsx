@@ -21,12 +21,17 @@ import {
   runStatusLabelOf,
   triggerTextOf,
   type AutomationEditing,
-  type AutomationPort,
   type AutomationRunStatus,
   type AutomationRunView,
   type AutomationService,
   type AutomationTaskView,
 } from './automation-view.js';
+/*
+ * **端口那个类型从 `use-automation.ts` 引，不从 `automation-view.ts` 引。**
+ * 那边那一份说的是"这一屏画得出什么"；这一块被停用与否是能力块表上的事实，跟宿主的
+ * `automation.*` 一个字都不相干，因此宽出来的那一格挂在 hook 那一侧。
+ */
+import type { AutomationPort } from './use-automation.js';
 import type { LaunchpadAsset } from './app-state.js';
 import type { ListedModel, ListedWorkspace } from './live-state.js';
 import type { SummonCard } from './summon-catalog.js';
@@ -95,6 +100,7 @@ export function AutomationPane(props: {
       <section data-view="automation" className={styles.pane}>
         {/* **编辑期间这一格照旧摆着**：它说的是这些任务此刻会不会被执行，而那正是
             用户最需要知道、也最容易被一屏漂亮的表单盖过去的事。 */}
+        <AutomationCapabilityNotice disabled={port.capabilityDisabled === true} />
         <AutomationServiceNotice service={port.service} />
         {/*
          * **保存的成败不在这里画。** 那一段从前也摆在这个位置，而编辑页那张表实测
@@ -111,6 +117,7 @@ export function AutomationPane(props: {
   }
   return (
     <section data-view="automation" className={styles.pane} style={{ marginTop: -12 }}>
+      <AutomationCapabilityNotice disabled={port.capabilityDisabled === true} />
       <AutomationServiceNotice service={port.service} />
       <AutomationActionFailure message={port.actionError ?? ''} />
       <Tabs
@@ -257,6 +264,48 @@ function AutomationActionFailure(props: { readonly message: string }) {
  */
 const SERVICE_UNKNOWN =
   '尚未确认本机是否有可以执行定时任务的后台服务，因此这些任务是否会按时执行当前无法确认。请点击「刷新」重新读取。';
+
+/**
+ * 「定时任务」这一块**被停用了**。
+ *
+ * ## 为什么这一格必须有，而且必须在最上面
+ *
+ * 停用之后调度循环当拍就不再交付（`loop.ts` 每一拍读一次开关），于是这一屏上每一条
+ * 「下一次 09:00」全部变成假话——**而没有任何一处会报错**。一屏排得整整齐齐、每一行
+ * 都写着下次什么时候跑的列表，是本轮最容易造出的谎言。
+ *
+ * ## 它是一句说明，不是一次失败
+ *
+ * 这一页读得出来，任务也都还在（能力块登记那一格明写：关掉之后那一页照常列得出已建的
+ * 任务，只是不再有新的触发被交付）。因此它跟 `AutomationFailure` 是两种东西：那一段
+ * 出现时列表整个让位，这一段出现时列表照旧。`role="status"` 而不是 `alert`，同一个理由。
+ *
+ * ## 措辞三段式（`rules/user-facing-copy.md`）
+ *
+ * 发生了什么 → 为什么 → 下一步，且**下一步指到界面上真有的那个位置**：顶层导航那一格
+ * 与它下面的页签同名（都叫「插件」），缩写成「插件 → 能力」会让人在页签栏里找一个
+ * 不存在的「能力」页签，因此两级各说一遍。
+ *
+ * 「停用期间错过的不会补跑」这一句不是补充说明，是这一段里信息量最大的一条：用户会
+ * 默认"关一阵子再打开，落下的会补上"，而事实相反（游标在内存里，重新启用后每条任务
+ * 最多跑一次）。不写这一句，他在重新启用之后才发现，而那时已经晚了。
+ */
+function AutomationCapabilityNotice(props: { readonly disabled: boolean }) {
+  if (!props.disabled) {
+    return null;
+  }
+  return (
+    <div className={styles.notice} data-automation-capability="disabled" role="status">
+      <span className={styles.noticeIcon} data-tone="amber" aria-hidden="true">
+        <TriangleAlert size={15} />
+      </span>
+      <p className={styles.noticeDetail}>
+        「定时任务」当前已停用，下面这些任务都不会被执行。停用期间不会产生任何触发，
+        重新启用后也不会补上这段时间内错过的触发。若需要它们继续按时执行，请打开「插件」页的「插件」页签，在「能力」一组中启用「定时任务」。
+      </p>
+    </div>
+  );
+}
 
 /**
  * **后台服务在不在。**

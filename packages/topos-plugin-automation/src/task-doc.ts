@@ -14,9 +14,14 @@
  * 都在离用户最远的那一层抛错"的任务。这条约束由用例「存得进去的一定跑得起来」钉住。
  */
 import type { DocKey } from '@topos/core';
+/*
+ * **值只许从 `@topos/core/protocol` 引**（`.eslintrc.cjs` 的第三条护栏）：
+ * `SUMMON_KINDS` 是 `as const` 数组、是个值，`import type` 引不了它；而根入口
+ * `@topos/core` 是明写的 Node 运行时入口，值导入会把 `node:fs` 拖进 webview。
+ */
+import { SUMMON_KINDS } from '@topos/core/protocol';
 
-import { HostError } from '../errors.js';
-import { SUMMON_KINDS } from '../session-team.js';
+import { AutomationError } from './errors.js';
 
 import type { CalendarCadence, LocalDate, LocalTimeOfDay, Weekday } from './schedule.js';
 import {
@@ -38,12 +43,18 @@ import {
   type SummonRef,
 } from './types.js';
 
-/** 造一条错。三条路径（读盘 / 写入 / 读运行记录）只有码与外壳不同，校验规则是同一份。 */
-export type Fail = (reason: string, cause?: unknown) => HostError;
+/**
+ * 造一条错。三条路径（读盘 / 写入 / 读运行记录）只有码与外壳不同，校验规则是同一份。
+ *
+ * **抛的是 `AutomationError` 而不是宿主那个 `HostError`**：本包在依赖图上排在宿主
+ * 前面，引不动它（理由与形状见 `./errors.ts`）。宿主那一侧的 `rpcCode` 由
+ * `automation-rpc.ts` 的 `asHostError()` 补上，码本身逐字不变。
+ */
+export type Fail = (reason: string, cause?: unknown) => AutomationError;
 
 export function corruptTask(key: DocKey, id: string): Fail {
   return (reason, cause) =>
-    new HostError(
+    new AutomationError(
       'AUTOMATION_TASK_CORRUPT',
       `定时任务「${id}」的配置无法读取：${reason}。该文件可能在手工编辑时被改坏，` +
         `位置是 ${key}。请修正该文件后重试；若不再需要这条任务，请删除该文件。`,
@@ -53,16 +64,35 @@ export function corruptTask(key: DocKey, id: string): Fail {
 
 export function invalidTask(id: string): Fail {
   return (reason) =>
-    new HostError(
+    new AutomationError(
       'AUTOMATION_TASK_INVALID',
       `定时任务「${id}」保存失败：${reason}。请在「定时任务」中修改该任务后重新保存。`,
-      { rpcCode: -32602 },
+    );
+}
+
+/**
+ * 用户标识过不了关那一档。
+ *
+ * **不复用 {@link invalidTask}**：那条外壳说的是「定时任务「X」保存失败……请在
+ * 「定时任务」中修改该任务后重新保存」，而这里的 X 是**用户名**，不是任务标识——
+ * 主语与下一步双双错位：用户没建过一条叫这个名字的任务，也不该去任务编辑页改自己的
+ * 用户名。一个中文用户名的机器上，屏幕上那句话会指着一条根本不存在的任务。
+ *
+ * 下一步只说得出这么多：这个标识取自当前登录身份、它要当目录名用。**不编一条
+ * "在设置里改用户标识"的路**——本仓今天没有那个入口。
+ */
+export function invalidUserId(id: string): Fail {
+  return (reason) =>
+    new AutomationError(
+      'AUTOMATION_TASK_INVALID',
+      `定时任务无法为用户「${id}」准备存放位置：${reason}。` +
+        '该标识取自当前登录用户，定时任务用它作为数据目录名，因此必须符合上述限制。',
     );
 }
 
 export function corruptRun(taskId: string, seq: number): Fail {
   return (reason) =>
-    new HostError(
+    new AutomationError(
       'AUTOMATION_RUN_CORRUPT',
       `定时任务「${taskId}」的运行记录无法读取（第 ${seq} 条）：${reason}。` +
         '运行记录是只追加的审计日志，出现这种情况通常意味着它被外部程序改写过。' +
@@ -243,13 +273,17 @@ const daysInMonth = (year: number, month: number): number =>
   new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 /**
- * 生效区间的一端：本地日 `YYYY-MM-DD`，且**那一天真的存在**（`2026-02-30` 拒）。
+ * 一个本地日 `YYYY-MM-DD`，且**那一天真的存在**（`2026-02-30` 拒）。
+ *
+ * **导出是给工具层的 `once` 那一档用的**（`node/tools/input.ts`），理由与
+ * {@link readTimeOfDay} 一字不差：日期的判据只有这一份。
+ *
  *
  * 形态校验在这里重写了一遍而不是复用 `schedule.ts` 的 `parseLocalDate`：那一份抛的是裸
  * `Error`，而本层欠用户的是一条带错误码、带文件位置、说得出下一步的消息。两份的**判据**
  * 必须一致，靠的是「存得进去的一定跑得起来」那条用例，不是靠共用一个函数。
  */
-function readLocalDate(value: unknown, label: string, fail: Fail): LocalDate {
+export function readLocalDate(value: unknown, label: string, fail: Fail): LocalDate {
   const text = readText(value, label, fail);
   const [year, month, day] = text.split('-').map(Number);
   const shaped =
@@ -310,7 +344,12 @@ function readCadence(value: unknown, fail: Fail): CalendarCadence {
   return { unit };
 }
 
-function readTimeOfDay(value: unknown, fail: Fail): LocalTimeOfDay {
+/**
+ * 本地时刻。**导出是给工具层的 `once` 那一档用的**（`node/tools/input.ts`）：那一档在
+ * 界面与模型面上收的是"哪一天的几点几分"，而这两格的值域必须与 `calendar` 的 `at`
+ * 逐字同一份——各写一份的话，同一个 `hour: 26` 在两条路上一条拒一条收。
+ */
+export function readTimeOfDay(value: unknown, fail: Fail): LocalTimeOfDay {
   if (!isRecord(value)) {
     throw fail('「触发时刻」缺失，或者它不是一个对象');
   }
@@ -425,6 +464,122 @@ export function documentOf(task: AutomationTask): string {
 export function taskIdOf(key: DocKey): string {
   const name = key.split('/').pop() ?? key;
   return name.slice(0, name.length - AUTOMATION_TASK_SUFFIX.length);
+}
+
+/**
+ * **用户名那一格用这把尺子，不用 {@link assertId} 那把。**
+ *
+ * `assertId` 量的是**任务标识**——它既当文件名又当事件流 id，还要拼进会话标识
+ * （`auto-<taskId>-<窗口起点>`），所以取两边的交集、只放 ASCII 字母数字与 `. _ -`。
+ *
+ * **`userId` 不是那种东西**：它从头到尾只当**一段路径**用（`automationTaskKey` /
+ * `automationTasksPrefix` 与运行记录那个目录），从来不当流 id。拿流 id 的尺子去量它
+ * 是量错了对象，而代价很具体——`topos init` 的用户名一格收中文，撞上时那一抛发生在
+ * **装配期**：命令行那一路 `topos run` 被整个打死，桌面宿主更重（`main.ts` 起后台
+ * 服务时就造这份 store，等于这类用户一个后台服务都起不来）。而错误说的是「定时任务
+ * 「小明」保存失败：任务标识 "小明" 不可用」——**指向一个用户根本没建过的任务**。
+ *
+ * **放开的是字符集，不是安全性，也不是长度。** 这句话从前只说了字符集，而
+ * {@link assertId} 那把旧尺子上还有一格 `{0,63}`——照着"只放开字符集"去读，会以为
+ * 长度那一格还在，实际是**一个字符都不限**。下面每一条都能把写入引到用户名那一段
+ * 之外、或者引到一个落不了盘的地方，仍然当场拒绝：
+ *
+ *  - 空串与纯空白——`docs` 的键会塌掉一段；
+ *  - 前后带空白——同一个人会得到两个不同的目录，而肉眼分不出；
+ *  - `.` 与 `..`——路径穿越；
+ *  - `/` 与 `\`——凭空多出一层，且两个平台上的含义还不一样；
+ *  - 控制字符（含换行、制表）——写得进文件名，却没有任何一处显示得出来；
+ *  - 超过 {@link MAX_USER_ID_BYTES} 字节——见那个常量上写的为什么。
+ *
+ * **拒绝语里必须逐条说得出是哪一条**（`rules/user-facing-copy.md` 第三条禁令）。
+ * 它从前漏掉了 `.` 与 `..`：一个叫 `..` 的用户读完那句话，四条限制他一条都没违反，
+ * 而系统仍然拒绝他——那种错误比不给理由更坏，因为它看起来给了理由。
+ *
+ * 「接下来做什么」那一段由 `Fail` 的外壳给（见下面那条行内注释），本函数只负责
+ * 把判据说全。
+ */
+/*
+ * 路径分隔符与空格走正则；**控制字符另判**。
+ *
+ * 把它们写进正则会撞 ESLint 的 no-control-regex，而那条规则是对的——绝大多数时候
+ * 正则里出现控制字符是笔误。这里是少数的例外（真的要挡它们），于是把这一档挪出
+ * 正则，而不是关掉一条挡笔误的规则。
+ */
+const UNSAFE_USER_ID = /[/\\ ]/;
+
+/**
+ * 用户名那一段的**字节上限**。
+ *
+ * 255 是常见文件系统对**单个路径段**的上限（ext4 与 APFS 是 255 字节，NTFS 是 255 个
+ * UTF-16 码元）。这一格从头到尾只当一段目录名用，因此量的就是它自己那一段，不是整条
+ * 路径——`{@link assertId}` 那把尺子上的 `{0,63}` 是另一回事（那是流 id 与文件名的交集）。
+ *
+ * **按 UTF-8 字节数，不按字符数**：这把尺子放开非 ASCII 正是它存在的理由，而 86 个汉字
+ * 在 UTF-8 下就是 258 字节——按字符数它过得去，落到盘上 `mkdir` 抛 `ENAMETOOLONG`。
+ * 而那一抛发生在**装配期**（见上），代价是这类用户一个后台服务都起不来，且错误里
+ * 一个字都不会提到"名字太长"。
+ */
+export const MAX_USER_ID_BYTES = 255;
+
+const byteLengthOf = (value: string): number => new TextEncoder().encode(value).length;
+
+const hasControlChar = (value: string): boolean =>
+  [...value].some((ch) => {
+    const code = ch.codePointAt(0) ?? 0;
+    return code < 0x20 || code === 0x7f;
+  });
+
+/**
+ * {@link assertUserId} 的谓词形态。**给组合根用**——它们要在装配期决定"这个用户名
+ * 存得下定时任务吗"，而那个判断**必须与存储层是同一把尺子**。
+ *
+ * ## 两把尺子不同步，代价是这块能力整个静默消失
+ *
+ * 存储层放开字符集之后（`userId` 只当路径段用），命令行那两处一度仍握着**任务标识**
+ * 那把严尺子。于是一个中文用户名在命令行上：四件工具一件都不装、提示词标志跟着推成
+ * 假——**而那两样是由构造保证同进同出的，所以它们一起消失**。模型因此不知道自己有
+ * 这个能力，用户说"每天九点给我汇总"，它就在回答里答应下来，**沿途零告警、零日志**。
+ *
+ * 那正是这整块功能存在的理由本身：模型建不了定时任务。所以这个谓词只有一个职责
+ * ——让"存得下吗"这个问题在全仓只有一个答案。
+ */
+export function isUsableAutomationUserId(value: unknown): value is string {
+  try {
+    /*
+     * 走 `assertUserId` 本身而不是把判据抄一份出来——**这个谓词存在的全部意义就是
+     * "存得下吗"在全仓只有一个答案**，再抄一份等于把它要解决的问题原样复制一遍。
+     */
+    assertUserId(value, (message) => new AutomationError('AUTOMATION_TASK_INVALID', message));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function assertUserId(id: unknown, fail: Fail): string {
+  if (
+    typeof id !== 'string' ||
+    id.length === 0 ||
+    id.trim() !== id ||
+    id === '.' ||
+    id === '..' ||
+    UNSAFE_USER_ID.test(id) ||
+    hasControlChar(id) ||
+    byteLengthOf(id) > MAX_USER_ID_BYTES
+  ) {
+    throw fail(
+      `用户名 ${JSON.stringify(id)} 不可用——它要当作一段目录名，` +
+        '因此不能为空、不能带首尾空白，不能是 . 或 ..，不能包含 / \\ 或控制字符，' +
+        /*
+         * **这一句不自带句号，也不自带"接下来做什么"**：`Fail` 的几种外壳各自在
+         * `reason` 后面接一个句号与一条下一步，这里再补一份的结果是屏幕上一个 `。。`
+         * 和两条互相打架的指示。用户名这一档该配的外壳是 {@link invalidUserId}
+         * ——`invalidTask` 说的是去改那条任务，而这里根本没有那条任务。
+         */
+        `长度也不能超过 ${MAX_USER_ID_BYTES} 字节（一个汉字按 3 字节计）`,
+    );
+  }
+  return id;
 }
 
 export function assertId(id: unknown, fail: Fail): string {

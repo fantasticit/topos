@@ -29,8 +29,9 @@ import path from 'node:path';
  *   schtasks）。**退避与"活够久才算成功"由平台机制表达**，本进程不自己再写一个
  *   重启循环：那正是壳侧 `supervise` 被退役的理由，重写一份只会得到两个互相打架的
  *   重启器。
- * - `on-demand`——没接自启，由桌面壳按需拉起。**后果是关掉应用之后定时任务不再执行**，
- *   这句话必须能被界面说出来；静默不跑是无人值守最坏的失败。
+ * - `on-demand`——没接自启，由桌面壳按需拉起。**后果是关掉应用之后这个服务就没了**，
+ *   而那句后果必须能被上层说出来（说给用户的那一句由消费方翻，core 只交这一格
+ *   事实）；静默停摆是无人值守最坏的失败。
  * - `unknown`——**只属于读方**：心跳读不出来时，监管方式同样无从谈起。写方永远不写它。
  */
 export type SupervisionKind = 'platform' | 'on-demand' | 'unknown';
@@ -45,8 +46,9 @@ export type SupervisionKind = 'platform' | 'on-demand' | 'unknown';
  *
  * 从前正常收场把心跳文件删掉，靠"文件在不在"区分"没在跑"与"异常退出"。而后台服务
  * 改成跟着应用生死之后，**关窗就是正常收场**——于是「应用未运行期间错过了几次」那一格
- * 的起点（`beatEpochMs`，由 `automation/wiring.ts` 的 `lastAliveIn()` 取）在最主要的
- * 场景上一次都取不到：文件没了，那一格整个缺席，且沿途一声不响。
+ * 的起点（`beatEpochMs`，由 `@topos/plugin-automation` 的 `node/wiring.ts` 里
+ * `lastAliveIn()` 取）在最主要的场景上一次都取不到：文件没了，那一格整个缺席，
+ * 且沿途一声不响。
  *
  * 留下记录、把区分挪到这一格上，两件事同时成立，且第二件反而更硬：`exited` 从前是
  * **推断**（"文件还在，那大概是没收场"），现在是**事实**（这个进程最后写下的话是
@@ -56,9 +58,9 @@ export type SupervisionKind = 'platform' | 'on-demand' | 'unknown';
  *
  * - **`closedEpochMs?: number`（可选，有值即已收场）**——它把"最后一次活着"劈成两格：
  *   收场时刻在新格子里，`beatEpochMs` 停在更早的那一拍。而读方只有一个
- *   （`lastAliveIn()` 取 `beatEpochMs`），且**那个文件不许改**；两格并存的结局是两个
- *   读者各取一格、各说一个时刻。这里改成：收场那一份把 `beatEpochMs` 写成收场那一刻，
- *   一格到底。
+ *   （`lastAliveIn()` 取 `beatEpochMs`），**且它住在另一个包里**——改它要跨包，
+ *   而这一格的写方在这里。两格并存的结局是两个读者各取一格、各说一个时刻。
+ *   这里改成：收场那一份把 `beatEpochMs` 写成收场那一刻，一格到底。
  * - **删文件、把终局记录另存一份**——同理，`lastAliveIn()` 读的是这个路径，另存一份
  *   它一个字也看不见。
  *

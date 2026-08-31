@@ -277,6 +277,27 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   wiki_ingest: { tone: 'blue', icon: 'download' },
   wiki_organize: { tone: 'blue', icon: 'notebook-pen' },
   wiki_status: { tone: 'blue', icon: 'file-search' },
+  /*
+   * 定时任务四件套（`@topos/plugin-automation`）。
+   *
+   * **这一族同样没能独占一档色**（九档此前已全部有主，扩闭集要同时动 `AGENT_TONES`、
+   * 主题变量与样式三处）。选 `rose` 是因为它在工具里占得最少（`Skill` / `skill_install` /
+   * `image_describe` 三个），撞色的代价最小。
+   *
+   * 图标从闭集里取，不新增（与知识库那一族同一条理由），四枚各不相同，因为四件事的
+   * **不可逆程度**不一样：看一眼是只读的；建一条会让这台机器在没有人在场时自己动起来；
+   * 改一格可能把它从停用拨到启用；删掉之后那条任务与它的安排一起没了。
+   *
+   *  - `hourglass` 说的是"一件将来才会发生的事"，与
+   *    `subagent_wait` / `BackgroundOutput` 同形不同色——三者的共同点恰好说得通：
+   *    都是"现在还没有结果，等着"。
+   *  - 改与删跟 `memory_update` / `memory_remove` 取同一对图标，也是同一条理由：
+   *    删是四件里唯一会让盘上少一条的，同形同色会让它混进"又改了一格"的队列。
+   */
+  automation_create: { tone: 'rose', icon: 'hourglass' },
+  automation_list: { tone: 'rose', icon: 'list-checks' },
+  automation_update: { tone: 'rose', icon: 'square-pen' },
+  automation_delete: { tone: 'rose', icon: 'eraser' },
 };
 
 export function toolIdentityOf(name: string | undefined): AgentIdentity {

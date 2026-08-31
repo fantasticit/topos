@@ -28,8 +28,7 @@
  * 再记一条只会让同一件事有两处记载，而两处迟早对不上。
  */
 import { openSessionLog, type WorkspaceContext } from '@topos/core';
-
-import type { SummonRef } from './session-team.js';
+import type { SummonRef } from '@topos/core/protocol';
 
 /**
  * 投影键。形态与其余扩展事件一致（`memory.injected` / `work.injected` / `subagent.report`）。

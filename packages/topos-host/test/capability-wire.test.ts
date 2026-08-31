@@ -34,11 +34,11 @@ function recordingTransport(): ModelTransport & { readonly requests: TransportRe
   };
 }
 
-/** 起一次真运行，把模型收到的工具名交出来。`before` 在提交之前跑。 */
-async function toolsSeenByModel(
+/** 起一次真运行，把**模型真正收到的那一份请求**交出来。`before` 在提交之前跑。 */
+async function requestSeenByModel(
   before?: (host: ToposHost) => Promise<void>,
   env: Readonly<Record<string, string>> = {},
-): Promise<readonly string[]> {
+): Promise<TransportRequest | undefined> {
   const transport = recordingTransport();
   await withHost(
     async (host) => {
@@ -58,7 +58,27 @@ async function toolsSeenByModel(
     },
     { transport, env },
   );
-  return (transport.requests[0]?.tools ?? []).map((tool) => tool.name);
+  return transport.requests[0];
+}
+
+/** 那一份请求里的工具名。 */
+async function toolsSeenByModel(
+  before?: (host: ToposHost) => Promise<void>,
+  env: Readonly<Record<string, string>> = {},
+): Promise<readonly string[]> {
+  return ((await requestSeenByModel(before, env))?.tools ?? []).map((tool) => tool.name);
+}
+
+/**
+ * 那一份请求里的**系统消息正文**。
+ *
+ * 提示词那一半只有在这里才看得见：`agent.tools` 与节清单都答不了"模型到底被告知了
+ * 什么"，而 core 那边修过一次两者不一致的缺陷。
+ */
+async function systemSeenByModel(before?: (host: ToposHost) => Promise<void>): Promise<string> {
+  const request = await requestSeenByModel(before);
+  const system = request?.messages.find((one) => one.role === 'system');
+  return system === undefined ? '' : JSON.stringify(system);
 }
 
 describe('盘上那份能力块偏好真的进装配', () => {
@@ -167,5 +187,38 @@ describe('知识库这一块在桌面宿主上真的装上了', () => {
     expect(names).toContain('work_create');
     expect(names).toContain('memory_write');
     expect(names).toContain('Skill');
+  });
+});
+
+/**
+ * **定时任务这一块的提示词节在桌面宿主上真的装上了，且跟着能力开关走。**
+ *
+ * 这一块今天与知识库那一块不同：**它的四件工具还没落地**（tasks §5），于是"装上了
+ * 没有"这个问题在工具表上问不出来，只能问模型真正收到的那份系统消息。
+ *
+ * 两个方向的失败形态与上面那一组一字不差，而这里少了工具那一侧的兜底：
+ *
+ *  - 目录进了 `HOST_PROMPT_DIRS`、标志没并进 `promptContext.flags` →
+ *    `UNKNOWN_FLAG` 打死整份提示词，这一轮走不到 `idle`（本条会超时红）。
+ *  - **标志恒假、或者判据没接到能力开关上 → 一个字都不报**：那一节永远不渲染，
+ *    模型从不知道自己建得了定时任务，而这正是整份 change 要解决的第一个问题。
+ *    `prompt-dirs.test.ts` 只证明"目录在、标志声明了"，证明不了这一条。
+ *
+ * 判据取 `automation_create` 那个工具名：它只出现在这一节里，而且它同时是"这一节
+ * 真的进了系统提示词"与"这一节讲的确实是那四件工具"两件事的证据。
+ */
+describe('定时任务那一节跟着能力开关走', () => {
+  it('缺省开：模型收到的系统消息里有那四件工具的说明', async () => {
+    expect(await systemSeenByModel()).toContain('automation_create');
+  });
+
+  it('在界面上停用之后，那一节一个字都不在，且别的块照旧', async () => {
+    const system = await systemSeenByModel(async (host) => {
+      await writeDisabledCapabilities(host.process.docs, new Set(['automation']));
+    });
+
+    expect(system).not.toContain('automation_create');
+    // 只关掉它自己：它的 `requires` 是空的，别的块一个都不许跟着走。
+    expect(system).toContain('work_create');
   });
 });

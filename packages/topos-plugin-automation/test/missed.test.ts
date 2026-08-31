@@ -18,10 +18,15 @@ import path from 'node:path';
 import { createProcessContext, type ProcessContext } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { deriveMissedRuns } from '@/automation/missed.js';
-import { MAX_MISSED_WINDOWS, idempotencyKeyOf } from '@/automation/schedule.js';
-import { automationRunsDirSegments, createAutomationStore } from '@/automation/store.js';
-import type { AutomationRunRecord, AutomationTask } from '@/automation/types.js';
+import {
+  MAX_MISSED_WINDOWS,
+  automationRunsDirSegments,
+  deriveMissedRuns,
+  idempotencyKeyOf,
+  type AutomationRunRecord,
+  type AutomationTask,
+} from '@/index.js';
+import { createAutomationStore } from '@/node/store.js';
 
 const USER = 'local';
 const HOST_TZ = 'UTC';
@@ -165,16 +170,43 @@ describe('推导：空白区间里本该触发几次', () => {
     expect(missed).toBeUndefined();
   });
 
-  it('"最后一次活着"落在未来（时钟被调过）：报零，不倒着数一遍', async () => {
+  /*
+   * **这一条与上面那条「报零，不是缺席」是一对，要一起读。**
+   *
+   * 两处的入参差别只有一处：那边空白区间是真的（起点在终点之前）、只是里面没有窗口，
+   * 于是"一次都没错过"是一句我们答得出的话；这边起点落在终点之后，空白区间本身不成立
+   * ——倒着数是编，报零同样是编（零说的是"这段空白里一次都没错过"，而这段空白不存在）。
+   * 成因还可能是那份心跳来自另一台机器，那台机器上错过几次我们更无从知道。
+   *
+   * 判据落在**答得出 / 答不出**这一层，不落在数字上：报零与缺席在今天的界面上画出来
+   * 是同一片空白，因此只断言"那一格没有数字"才分得开这两种处境。
+   */
+  it('"最后一次活着"落在未来（时钟被调过）：缺席，不是零次', async () => {
+    const f = await fixture();
+
+    for (const lastAliveEpochMs of [SEP1_0900, SEP1_0900 + MINUTE, SEP3_0900]) {
+      const missed = await deriveMissedRuns({
+        task: DAILY,
+        lastAliveEpochMs,
+        nowEpochMs: SEP1_0900,
+        runs: f.store,
+      });
+
+      expect(missed).toBeUndefined();
+    }
+  });
+
+  it('答得出的那一档仍然答得出：真的有一段空白、里面没有窗口时，报的是零而不是缺席', async () => {
     const f = await fixture();
 
     const missed = await deriveMissedRuns({
       task: DAILY,
-      lastAliveEpochMs: SEP3_0900,
-      nowEpochMs: SEP1_0900,
+      lastAliveEpochMs: SEP1_0900 + HOUR,
+      nowEpochMs: SEP1_0900 + 2 * HOUR,
       runs: f.store,
     });
 
+    expect(missed).not.toBeUndefined();
     expect(missed?.count).toBe(0);
   });
 

@@ -1,5 +1,6 @@
 import { Button, Card } from 'antd';
 import { useState } from 'react';
+import type { SummonRef } from '@topos/core/protocol';
 
 import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
@@ -14,7 +15,6 @@ import {
   summonMatches,
   summonTagsOf,
   type SummonCard,
-  type SummonRef,
   cardAvatarOf,
 } from './summon-catalog.js';
 import { cx } from './cx.js';

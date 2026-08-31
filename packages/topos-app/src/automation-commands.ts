@@ -26,8 +26,10 @@
  * `scheduler.state` 认不出时给 `unknown` 而不是 `running`：宿主日后多一档，
  * 猜成"在跑"就是界面替宿主编了一句它没说过的话，而那句话恰好是本轮最不能编的那句。
  */
+import type { CalendarCadence, Weekday } from '@topos/plugin-automation';
+import type { SummonRef } from '@topos/core/protocol';
+
 import type { AutomationTaskFields, AutomationTriggerFields } from './automation-draft.js';
-import type { SummonRef } from './summon-catalog.js';
 import type { HostBridge } from './host-bridge.js';
 import {
   emptyAutomation,
@@ -100,29 +102,55 @@ function asTrigger(value: unknown): AutomationTrigger | undefined {
   if (raw.kind !== 'calendar') {
     return undefined;
   }
-  const cadence = recordOf(raw.cadence);
+  const cadence = asCadence(recordOf(raw.cadence));
   const at = recordOf(raw.at);
-  return {
-    kind: 'calendar',
-    cadence: asCadence(cadence),
-    at: {
-      hour: typeof at.hour === 'number' ? at.hour : 0,
-      minute: typeof at.minute === 'number' ? at.minute : 0,
-    },
-  };
+  // 时刻那两格与节律同一条规矩：读不出就别摆，**别摆成午夜**（见 `asCadence` 的注释）。
+  if (cadence === undefined || typeof at.hour !== 'number' || typeof at.minute !== 'number') {
+    return undefined;
+  }
+  return { kind: 'calendar', cadence, at: { hour: at.hour, minute: at.minute } };
 }
 
-function asCadence(cadence: Record<string, unknown>): AutomationCadence {
+/**
+ * 节律那一格，**列表这一层的**版本。这一层只做一件事：**不发明值，也不判范围**。
+ *
+ * ## 从前这里在猜，而那是本文件最贵的一处
+ *
+ * 认不出的 `weekday` 退回 `0`、`dayOfMonth` 退回 `1`、认不出的 `unit` 退回 `daily`。
+ * 三个退路都通向同一种坏形态：**屏幕上出现一个看着完全合法的答案**，而它是这一层
+ * 编的。下游此后没有任何办法把"用户真的选了周日"与"这一格坏了"分开——`0` 是合法的
+ * 星期几，`1` 是合法的日期，「每天」是合法的节律。用户会照着那句话安排自己的一周，
+ * 而它没有一处会露馅。显示层刚补上的那句「星期无法识别」（`automation-view.ts` 的
+ * `weeklyTextOf`）对这一类输入**永远够不着**，因为坏值在这里就已经被抹平了。
+ *
+ * ## 认不出时为什么是「整条不要」而不是「这一格缺席」
+ *
+ * 「缺席」是更好的形状——那一行还留在屏幕上，用户点得开、删得掉。但它要求
+ * `AutomationCadence`（`automation-view.ts`）里有一个装得下"答不出来"的槽，而那个
+ * 类型今天没有：`weekday` / `dayOfMonth` 都是必填的 `number`。在**这一层**伪造一个
+ * 哨兵值（`-1`、`NaN`）去表达缺席，等于换个花样接着编，而且会把 `每月 NaN 日` 摆到
+ * 用户脸上。因此这一轮取整条拒——它与本文件既有的两条同向：`asTrigger` 对认不出的
+ * `kind` 整条不要，`asCadenceFields` 对写回那条路一个字都不交。**把这个类型放宽到
+ * 装得下"这一格答不出来"是下一步**，那一步落地后这里应当改成缺席。
+ *
+ * ## 越界但确实是个数字的，原样往下传
+ *
+ * `weekday: 9` 不走上面那条。这一层判不了范围也不该判：显示层说得出"这一格认不出"、
+ * 编辑页标得出那一格红，用户据此打得开、改得了。在这里把它拦成"没有这条任务"，
+ * 那两条路就都没得走了——一条看不见的任务，用户既删不掉也修不了。
+ */
+function asCadence(cadence: Record<string, unknown>): AutomationCadence | undefined {
   if (cadence.unit === 'weekly') {
-    return { unit: 'weekly', weekday: typeof cadence.weekday === 'number' ? cadence.weekday : 0 };
+    return typeof cadence.weekday === 'number'
+      ? { unit: 'weekly', weekday: cadence.weekday }
+      : undefined;
   }
   if (cadence.unit === 'monthly') {
-    return {
-      unit: 'monthly',
-      dayOfMonth: typeof cadence.dayOfMonth === 'number' ? cadence.dayOfMonth : 1,
-    };
+    return typeof cadence.dayOfMonth === 'number'
+      ? { unit: 'monthly', dayOfMonth: cadence.dayOfMonth }
+      : undefined;
   }
-  return { unit: 'daily' };
+  return cadence.unit === 'daily' ? { unit: 'daily' } : undefined;
 }
 
 function asNextRun(value: unknown): AutomationNextRun {
@@ -322,9 +350,11 @@ function asSummonRef(value: unknown): SummonRef | undefined {
 /**
  * 一条触发形态，**编辑要的那一份**。
  *
- * 与上面那个 `asTrigger` 不是同一个函数，也不许合并：列表那一份是给屏幕看的，因此
- * 它对拿不准的东西一律猜一个（时刻缺了就当 0 点）；这一份要**写回用户的文档**，猜错
- * 一格就是把他没碰过的一格悄悄改掉，所以拿不准就整条不要。
+ * 与上面那个 `asTrigger` 不是同一个函数，也不许合并。**两者都不猜**——那条差别在
+ * 上一轮已经抹掉了（`asCadence` 的注释里记着它从前猜什么、为什么不能猜）。剩下的
+ * 差别是**范围归谁判**：列表那一份把越界值原样交给下游（显示层说得出"认不出"，
+ * 编辑页标得出红），这一份要**写回用户的文档**，越界值再往下走就是把 `weekday: 9`
+ * 落进一个只装得下 0…6 的字段，因此它自己就得判，且判不过就整条不要。
  *
  * `anchorEpochMs` 在这里是**必读的**：`AutomationTriggerFields` 上它是必填项，读不出
  * 来就说明这不是一条我们认得的间隔触发。
@@ -355,14 +385,36 @@ function asTriggerFields(value: unknown): AutomationTriggerFields | undefined {
     return undefined;
   }
   const at = recordOf(raw.at);
-  return typeof at.hour === 'number' && typeof at.minute === 'number'
-    ? {
-        kind: 'calendar',
-        cadence: asCadence(recordOf(raw.cadence)),
-        at: { hour: at.hour, minute: at.minute },
-      }
+  const cadence = asCadenceFields(recordOf(raw.cadence));
+  return cadence !== undefined && typeof at.hour === 'number' && typeof at.minute === 'number'
+    ? { kind: 'calendar', cadence, at: { hour: at.hour, minute: at.minute } }
     : undefined;
 }
+
+/**
+ * 节律那一格的**严格**版本，只给要写回文档的那条路用。
+ *
+ * 与列表那一层的 `asCadence` 是两个函数，而且必须是两个：**这一层还要判范围**。
+ * 一周里的那一天在任务文档上是 0…6 的闭集（`Weekday`），一份手工改坏的文档里写着
+ * `9` 时，列表那一层把它原样交给下游是对的（屏幕上会明说"这一格认不出"），而这一层
+ * 若照收，落回文件的就是一个类型上根本不存在的值；退回 0 更坏——那是把"周日"这个
+ * 用户从没选过的答案静默写回他的文件。所以这一层认不出、超范围，都是一个字都不交。
+ */
+function asCadenceFields(cadence: Record<string, unknown>): CalendarCadence | undefined {
+  if (cadence.unit === 'weekly') {
+    const weekday = WEEKDAYS.find((one) => one === cadence.weekday);
+    return weekday === undefined ? undefined : { unit: 'weekly', weekday };
+  }
+  if (cadence.unit === 'monthly') {
+    const day = cadence.dayOfMonth;
+    return typeof day === 'number' && Number.isInteger(day) && day >= 1 && day <= 31
+      ? { unit: 'monthly', dayOfMonth: day }
+      : undefined;
+  }
+  return cadence.unit === 'daily' ? { unit: 'daily' } : undefined;
+}
+
+const WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];
 
 function asEffectiveRange(value: unknown): AutomationTaskFields['effectiveRange'] {
   const raw = recordOf(value);

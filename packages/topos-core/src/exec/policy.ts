@@ -7,12 +7,12 @@
  */
 import type { PathResolver } from '../scope/paths.js';
 import { resolveWorkspaceRoot } from '../scope/paths.js';
-import type { AutomationPreapproval } from '../security/types.js';
+import type { UnattendedPreapproval } from '../security/types.js';
 import type { SessionId } from '../session/types.js';
 
 import {
   UNRESTRICTED_SANDBOX_MODE,
-  narrowPolicyForAutomation,
+  narrowPolicyForUnattended,
   type SandboxExecutionPolicy,
   type SandboxMode,
 } from './sandbox.js';
@@ -53,12 +53,12 @@ export interface ResolveSandboxPolicyInput {
   /** 用户**本次显式批准**的模式。一次批准后的提权重试就是一次策略更宽的新调用。 */
   readonly approvedMode?: SandboxMode | undefined;
   /**
-   * 这是一次**自动化（无人值守）运行**，且用户为它定过一份预先批准。
+   * 这是一次**无人值守运行**，且用户为它定过一份预先批准。
    *
    * 它一次表达两件事，而**两件必须同时成立**（design §3.2）：
    *
    *  1. 模式来自这份预批准（来源记为 `preapproval`，不冒充 `approval`）；
-   *  2. 可写集合按 {@link narrowPolicyForAutomation} 收窄——**宿主那份
+   *  2. 可写集合按 {@link narrowPolicyForUnattended} 收窄——**宿主那份
    *     `extraWritableRoots`（在本仓是整个 `$HOME`）进不来**。
    *
    * 拆成两个字段就等于允许只配一半，而单独任何一半都有洞：只收窄挡不住工作区内的
@@ -67,7 +67,7 @@ export interface ResolveSandboxPolicyInput {
    * 放行哪些边界类别由 `applyPreapproval` 在管线的强制点上判，本函数不看那一半——
    * 沙箱策略与审批裁决是两条独立的路，这里只负责**能写哪儿**。
    */
-  readonly preapproval?: AutomationPreapproval | undefined;
+  readonly preapproval?: UnattendedPreapproval | undefined;
   /** 会话日志里记录过的模式。 */
   readonly sessionMode?: SandboxMode | undefined;
   /**
@@ -94,7 +94,7 @@ function pickMode(input: ResolveSandboxPolicyInput): {
    * 预批准排在**显式批准之后、会话记录之前**。
    *
    * 排在显式批准之后：那是用户当场对这一次调用点的头，比一份常驻策略更具体。
-   * 排在会话记录之前：一次自动化运行的边界由任务定义说了算，让它被某条历史会话
+   * 排在会话记录之前：一次无人值守运行的边界由任务定义说了算，让它被某条历史会话
    * 记下来的模式改写，等于让"这条任务能写哪儿"取决于上一次谁在这条会话里干过什么。
    */
   if (input.preapproval !== undefined) {
@@ -132,9 +132,9 @@ export function resolveSandboxPolicy(input: ResolveSandboxPolicyInput): Resolved
 
   return {
     // 收窄放在**这里**而不是让调用方少传一个 `extraWritableRoots`：
-    // `resolveSandboxPolicy` 是策略的唯一入口，把"自动化运行能写哪儿"写成它的一条
+    // `resolveSandboxPolicy` 是策略的唯一入口，把"无人值守运行能写哪儿"写成它的一条
     // 分支，就没有第二条路能绕过去；靠调用方自觉的话，忘了那一刻不会有任何地方报错。
-    policy: input.preapproval === undefined ? policy : narrowPolicyForAutomation(policy),
+    policy: input.preapproval === undefined ? policy : narrowPolicyForUnattended(policy),
     modeSource: source,
   };
 }

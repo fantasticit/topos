@@ -104,6 +104,7 @@ const RUNTIME_ALLOWLIST = [
   '@topos/experts',
   '@topos/plugin-app-theme',
   '@topos/plugin-artifact',
+  '@topos/plugin-automation',
   '@topos/plugin-skill',
   '@topos/plugin-context',
   '@topos/plugin-memory',

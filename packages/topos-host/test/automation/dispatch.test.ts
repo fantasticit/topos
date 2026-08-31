@@ -5,7 +5,7 @@
  * 一个字都答不出来（`orphanJobsOf` 那种形态正是这么来的——有实现、有用例、零调用者）。
  * run driver 换成一个只记账的假件，因为本文件不判"跑得对不对"，只判"交出去了没有"。
  */
-import { parseAutomationPreapproval } from '@topos/core';
+import { parseUnattendedPreapproval } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -14,7 +14,7 @@ import {
   automationSessionIdOf,
   createAutomationDispatch,
 } from '@/automation/dispatch.js';
-import type { AutomationTask } from '@/automation/types.js';
+import type { AutomationTask } from '@topos/plugin-automation';
 import { isHostError } from '@/errors.js';
 import { readSessionSummon } from '@/session-team.js';
 
@@ -229,7 +229,7 @@ describe('交付', () => {
     // core 的原话当场问它要，**不在用例里抄一份**——抄一份的那天它改了，这里不会红。
     let coreSaid = '';
     try {
-      parseAutomationPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] });
+      parseUnattendedPreapproval({ approvedMode: 'danger-full-access', allowedViolations: [] });
     } catch (error: unknown) {
       coreSaid = (error as Error).message;
     }

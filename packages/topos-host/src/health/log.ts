@@ -124,7 +124,20 @@ export interface CaptureStderrOptions {
  */
 export function captureStderr(options: CaptureStderrOptions): () => void {
   const stream = options.stream ?? process.stderr;
-  const original = stream.write.bind(stream);
+  /*
+   * **还原时放回去的是原样那个引用，不是 `bind` 出来的新函数。**
+   *
+   * 从前两者是同一个：`const original = stream.write.bind(stream)` 既当转调用、又当
+   * 还原值。功能上没差别，但它让"撤销"这件事**不可观测**——撤销之后流上那个 `write`
+   * 与装配之前不是同一个对象，于是任何一条用例都问不出"补丁摘掉了没有"。
+   *
+   * 而这条路上没有第二个观测面：`stopCapture()` 与 `log.close()` 在同一段收场里，
+   * 关掉的日志会把"补丁还在流上"这件事一起遮住（写进去也是空操作）。实测过：删掉
+   * `stopCapture()` 那一行，靠日志内容判断的用例照样绿。分成两个引用之后，
+   * `stream.write === original` 就是那道闸本身。
+   */
+  const original = stream.write;
+  const passThrough = original.bind(stream);
   const patched: StderrLike['write'] = (chunk, ...rest) => {
     const text = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
     for (const line of text.split('\n')) {
@@ -132,7 +145,7 @@ export function captureStderr(options: CaptureStderrOptions): () => void {
         options.log.write(line);
       }
     }
-    return original(chunk, ...rest);
+    return passThrough(chunk, ...rest);
   };
   stream.write = patched;
   return () => {

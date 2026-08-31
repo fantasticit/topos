@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import type { HeartbeatRecord } from '@/health/record';
 import {
-  HEALTH_REASONS,
   MISSED_BEATS_BEFORE_STALE,
   MISSED_TICKS_BEFORE_STALE,
   evaluateHealth,
@@ -162,75 +161,17 @@ describe('健康判据', () => {
   });
 });
 
-describe('说给用户的那一句', () => {
-  const allVerdicts = () => [
-    judge({ kind: 'absent' }, 0),
-    judge({ kind: 'unreadable' }, 0),
-    judge(present(), 1_000, false),
-    judge(present({ beatEpochMs: 0, lastScheduledEpochMs: 10 ** 9 }), 10 ** 9),
-    judge(present({ beatEpochMs: 10 ** 9, lastScheduledEpochMs: 0 }), 10 ** 9),
-    judge(present({ beatEpochMs: 1_000, lastScheduledEpochMs: 1_000 }), 1_000),
-  ];
-
-  it('每一档都有话说，且各档说的不是同一句', () => {
-    const verdicts = allVerdicts();
-    expect([...verdicts.map((v) => v.reason)].sort()).toStrictEqual([...HEALTH_REASONS].sort());
-    expect(verdicts.every((v) => v.detail.length > 0)).toBe(true);
-    expect(new Set(verdicts.map((v) => v.detail)).size).toBe(HEALTH_REASONS.length);
-  });
-
-  it('由壳按需拉起时，「健康」这一句里必须多出一段后果，不能与有平台托管时一字不差', () => {
-    const at = 1_000;
-    const managed = judge(
-      present({ beatEpochMs: at, lastScheduledEpochMs: at, supervision: 'platform' }),
-      at,
-    );
-    const onDemand = judge(
-      present({ beatEpochMs: at, lastScheduledEpochMs: at, supervision: 'on-demand' }),
-      at,
-    );
-    expect(managed.state).toBe('running');
-    expect(onDemand.state).toBe('running');
-    expect(onDemand.supervision).toBe('on-demand');
-    expect(onDemand.detail).not.toBe(managed.detail);
-    expect(onDemand.detail.length).toBeGreaterThan(managed.detail.length);
-  });
-
-  it('退出之后没被拉起来：平台托管与按需拉起是两种不同的下一步', () => {
-    const managed = judge(
-      { kind: 'present', record: record({ supervision: 'platform' }) },
-      1,
-      false,
-    );
-    const onDemand = judge(
-      { kind: 'present', record: record({ supervision: 'on-demand' }) },
-      1,
-      false,
-    );
-    expect(managed.reason).toBe('exited');
-    expect(onDemand.reason).toBe('exited');
-    expect(managed.detail).not.toBe(onDemand.detail);
-  });
-
-  /**
-   * **正常收场与异常退出的下一步不一样，所以说的话也必须不一样。**
-   *
-   * 一个说"它没在跑，重新打开应用即可"，一个说"它是自己没的，而且没有任何东西会
-   * 恢复它"。断言落在"两档、两句"上，不落在文案字面（`topos/no-presentation-assertion`）。
-   */
-  it('正常收场与异常退出是两档，说的也不是同一句', () => {
-    const closed = judge({ kind: 'present', record: record({ lifecycle: 'closed' }) }, 1, false);
-    const crashed = judge({ kind: 'present', record: record({ lifecycle: 'running' }) }, 1, false);
-    expect(closed.reason).toBe('absent');
-    expect(crashed.reason).toBe('exited');
-    expect(closed.detail).not.toBe(crashed.detail);
-  });
-
-  it('同一档只有一句话：终局记录与文件不在说的是同一句', () => {
-    const closed = judge({ kind: 'present', record: record({ lifecycle: 'closed' }) }, 1, false);
-    expect(closed.detail).toBe(judge({ kind: 'absent' }, 1).detail);
-  });
-
+/**
+ * **说给用户的那一句已经不在这里了。**
+ *
+ * 那七条文案（连同 `HealthVerdict.detail` 这个字段）搬去了
+ * `@topos/plugin-automation` 的 `node/health.ts`：它们每一条都硬编着"定时任务"这个
+ * 词，而本目录的 `index.ts` 自己写着「core 只交判据——它不认识这个词，也不该认识」。
+ * 对着文案的那几条用例跟着搬到了那边的 `test/node/health.test.ts`。
+ *
+ * 留在这里的是**判据本身**：哪一档、监管方式是什么。
+ */
+describe('判据带出来的事实', () => {
   it('终局记录读得出监管方式，就不许再答「不知道」', () => {
     const verdict = judge(
       { kind: 'present', record: record({ lifecycle: 'closed', supervision: 'on-demand' }) },

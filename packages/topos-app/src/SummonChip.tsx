@@ -1,17 +1,12 @@
 import { Button } from 'antd';
 import { useState } from 'react';
+import type { SummonRef } from '@topos/core/protocol';
 
 import { AgentAvatar } from './AgentAvatar.js';
 import { toneOfName } from './agent-identity.js';
 import { SummonPicker } from './SummonPicker.js';
 import type { SummonPort } from './use-summon.js';
-import {
-  cardAvatarOf,
-  sameSummon,
-  summonLinesOf,
-  type SummonCard,
-  type SummonRef,
-} from './summon-catalog.js';
+import { cardAvatarOf, sameSummon, summonLinesOf, type SummonCard } from './summon-catalog.js';
 import { cx } from './cx.js';
 import { useDismiss } from './use-dismiss.js';
 import styles from './summon.module.css';

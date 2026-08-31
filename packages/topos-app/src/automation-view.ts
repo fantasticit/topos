@@ -3,12 +3,21 @@
  *
  * ## 为什么这些类型在这里再写一遍
  *
- * 权威定义在宿主包（`packages/topos-host/src/automation/` 下的 `types.ts` 与 `schedule.ts`），
- * 而这个包**依赖不到宿主**（依赖审计与层边界两份用例守着这条边，连注释里的模块名都扫）。
- * 因此这里是一份**刻意的镜像**，与
- * `LibraryRow` / `CapabilityRow` 同一套待遇：只镜像界面真的要画的那几栏，不镜像
- * `prompt`、`graceSeconds`、`effectiveRange` 那些这一屏一个字都不摆的东西——多镜像一栏
- * 就多一处会漂的地方，而漂了没有任何编译器会说话。
+ * 权威定义在 `@topos/plugin-automation` 的 `types.ts` 与 `schedule.ts`（**本轮从
+ * `packages/topos-host/src/automation/` 搬过去的**，那个目录现在只剩 `dispatch` /
+ * `outcome` / `wiring` 三件）。
+ *
+ * 这里是一份**投影**，与 `LibraryRow` / `CapabilityRow` 同一套待遇：只镜像界面真的
+ * 要画的那几栏，不镜像 `prompt`、`graceSeconds`、`effectiveRange` 那些这一屏一个字
+ * 都不摆的东西——多镜像一栏就多一处会漂的地方，而漂了没有任何编译器会说话。
+ *
+ * **但立这份投影的原始理由已经不成立了。** 从前写的是"这个包依赖不到宿主"，那是真的；
+ * 而本轮之后**界面依赖得到插件包**（`package.json` 已有 `@topos/plugin-automation`，
+ * `automation-draft.ts` 与 `automation-commands.ts` 都在引它的真类型）。也就是说这几栏
+ * 现在**引得动权威定义**，留着投影是一个可以重新做的选择，不再是一条硬约束。
+ *
+ * 合不合并是另一个判断（投影 ≠ 全量副本，它有自己的价值），**本轮没做，如实记在
+ * `openspec/changes/topos-plugin-automation/tasks.md` 的「已知口子」里**。
  *
  * ## 时区是**入参**，不是环境
  *
@@ -291,9 +300,31 @@ function timedParts(atEpochMs: number, timeZone: string): readonly Intl.DateTime
   }
 }
 
+/**
+ * 一周里的那一天**认不出就不猜**。
+ *
+ * 这一格从前写的是 `WEEKDAYS[cadence.weekday] ?? WEEKDAYS[0]`：一个越界的值被画成
+ * 「周日」，而那是用户从没选过的一天。写回那条路早就不这么干了
+ * （`automation-commands.ts` 的 `asCadenceFields` 认不出就一个字都不交，它的注释里
+ * 逐字写着为什么），显示这条一直还在猜。
+ *
+ * **猜一个错的星期几比空着更坏**：屏幕上摆出来的是一句完整、自信、且没有任何办法
+ * 被识破的假话——用户会照着它安排自己的一周。这里因此退回一句说得出自己答不上来
+ * 的话；他据它打开这条任务，编辑页那一格会当场把它标出来
+ * （`automation-draft.ts` 的 `collectCadenceIssues`）。
+ *
+ * **这条今天不可达，那不是留着它的理由。** 列表走 `listTasks()`，一份坏文档在解析层
+ * 就被整份拒了（fail-closed），因此越界的 `weekday` 到不了这一层。但没有任何东西挡着
+ * 它变可达——宿主某天多回一条容错读出来的任务，这一格就开始撒谎，而沿途零告警。
+ */
+function weeklyTextOf(weekday: number): string {
+  const named = WEEKDAYS[weekday];
+  return named === undefined ? '每周（星期无法识别）' : `每${named}`;
+}
+
 function cadenceTextOf(cadence: AutomationCadence): string {
   if (cadence.unit === 'weekly') {
-    return `每${WEEKDAYS[cadence.weekday] ?? WEEKDAYS[0]}`;
+    return weeklyTextOf(cadence.weekday);
   }
   if (cadence.unit === 'monthly') {
     return `每月 ${cadence.dayOfMonth} 日`;

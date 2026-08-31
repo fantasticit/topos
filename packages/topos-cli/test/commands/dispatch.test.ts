@@ -11,7 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { runCli } from '@/cli.js';
-import { parseArgs } from '@/commands/args.js';
+import { AUTOMATION_CREATE_HINT, parseArgs } from '@/commands/args.js';
 import { ENV_KEYS } from '@/commands/config.js';
 import { USAGE, dispatch } from '@/commands/dispatch.js';
 import { doctorCommand } from '@/commands/doctor.js';
@@ -120,6 +120,22 @@ describe('一条命令一条分支', () => {
 
     expect(code).toBe(EXIT_CODES.USAGE);
     expect(shell.err.join('')).toContain(USAGE);
+  });
+
+  /**
+   * **「怎么新建一条定时任务」在 `--help` 与参数错两处只有一个说法。**
+   *
+   * `USAGE` 里从前手抄了一份措辞不同的（`args.ts` 那句注释同时宣布着"只有这一份"）。
+   * 判据落在**两处的字逐字相同**上：断言的右边是常量本身，不是抄一遍那句话——抄一遍
+   * 的用例会在下一次正常的措辞改进时误红，而它守不住"两处说同一句"这件事。
+   *
+   * 折行是排版，不是措辞，所以比对前先把 `USAGE` 里的换行与缩进收掉。
+   */
+  it('新建那条路的说明，--help 与参数错是同一份字', () => {
+    const parsed = parseArgs(['automation', 'add']);
+
+    expect(parsed.kind === 'usage-error' ? parsed.message : '').toContain(AUTOMATION_CREATE_HINT);
+    expect(USAGE.replace(/\s*\n\s*/g, '')).toContain(AUTOMATION_CREATE_HINT);
   });
 });
 

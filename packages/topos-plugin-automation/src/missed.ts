@@ -35,8 +35,17 @@
  * 迟早漂开，而漂开的那一刻不会有任何一处报错。
  */
 import { evaluateSchedule, type ScheduleWindow } from './schedule.js';
-import type { AutomationStore } from './store.js';
 import type { AutomationTask } from './types.js';
+/*
+ * **只有类型，因此本文件仍是浏览器安全的。** `./node/store.js` 住在 Node 那一半
+ * （它要 `DocStore` / `EventStore`），而这里要的只是它上面那两个只读方法的形状
+ * ——`import type` 编译后整条擦除，`.` 入口不会因此拖进任何 Node 的东西。
+ *
+ * 另抄一份两个方法的接口也行，代价是同一个契约有了两处声明；引同一份则漂移由
+ * 编译器管。两道护栏（`.eslintrc.cjs` 与 `browser-safe-entry.test.ts`）都只拦
+ * 值导入，这一条它们放行，而那正是它们该有的判据。
+ */
+import type { AutomationStore } from './node/store.js';
 
 /**
  * 推导的结果。**`count` 已经取过差集**，不是枚举出来的原始条数。
@@ -75,12 +84,6 @@ export interface MissedRunsInput {
   readonly runs: Pick<AutomationStore, 'hasRun' | 'countRuns'>;
 }
 
-const nothingMissed = (sinceEpochMs: number): AutomationMissedRuns => ({
-  sinceEpochMs,
-  count: 0,
-  truncated: false,
-});
-
 /**
  * 这个任务在空白区间里**没跑成的**那些窗口。
  *
@@ -104,7 +107,7 @@ async function unrunOf(
 }
 
 /**
- * 推导一条任务在空白区间里错过了几次。**停用的任务返回 `undefined`**。
+ * 推导一条任务在空白区间里错过了几次。**答不出来时返回 `undefined`**（两档）。
  *
  * 停用的那一档不是"零次"：它本来就不会跑，给它扣一个错过次数是凭空造一条坏消息，
  * 而一句凭空的坏消息比缺席难查得多（与 `windowStartOfKey` 不拿 0 顶上同一条理由）。
@@ -121,11 +124,19 @@ export async function deriveMissedRuns(
     return undefined;
   }
   /*
-   * "最后一次活着"落在现在之后：时钟被调过、或心跳来自一台时间更靠前的机器。
-   * 倒着数一遍会得到一串负区间里的窗口，而那是编出来的。报零，不猜。
+   * "最后一次活着"落在现在之后：时钟被调过、或那份心跳来自另一台机器。
+   *
+   * **这一档是缺席，不是零。** 倒着数一遍会得到一串负区间里的窗口，那是编出来的；
+   * 但报零同样是编出来的——零的意思是"这段空白里一次都没错过"，而此刻连"这段空白"
+   * 有多长都答不上来（起点在终点之后）。心跳若来自另一台机器，那台机器上错过了几次
+   * 我们更是无从知道。**两句话我们都说不出口，于是一句都不说。**
+   *
+   * 与停用那一档共用 `undefined` 是刻意的：调用方要做的事完全相同（`automation-rpc.ts`
+   * 的 `listRows` 不给那一行挂 `missedRuns`，界面于是不画那条提示）。两档要分开的
+   * 那一天，分的应该是**说给用户的话**，那属于界面层，不是这里。
    */
   if (lastAliveEpochMs >= nowEpochMs) {
-    return nothingMissed(lastAliveEpochMs);
+    return undefined;
   }
   const decision = evaluateSchedule(
     task,

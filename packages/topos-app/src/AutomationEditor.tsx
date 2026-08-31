@@ -1,6 +1,7 @@
 import { Button, Input, Radio, Select, Switch } from 'antd';
 import { useState } from 'react';
 import { Bot, Puzzle } from 'lucide-react';
+import type { SummonRef } from '@topos/core/protocol';
 
 import { AutomationDate, AutomationField, AutomationIssueText } from './AutomationField.js';
 import { AutomationLifecycleNotice } from './AutomationLifecycleNotice.js';
@@ -26,7 +27,7 @@ import { defaultTimeZones } from './automation-time.js';
 import type { LaunchpadAsset } from './app-state.js';
 import type { ListedModel, ListedWorkspace } from './live-state.js';
 import { serializeMention } from './mention.js';
-import type { SummonCard, SummonRef } from './summon-catalog.js';
+import type { SummonCard } from './summon-catalog.js';
 import {
   useMenuFloat,
   type MenuFloat as MenuFloatType,

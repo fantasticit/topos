@@ -28,15 +28,15 @@
  * 于是这里**不写映射函数**：写一个只会给"哪一档对哪一档"这件已经由类型答完的事
  * 再开一个出错的机会，而那种错是静默的。
  */
-import { parseAutomationPreapproval, type AutomationPreapproval } from '@topos/core';
+import { parseUnattendedPreapproval, type UnattendedPreapproval } from '@topos/core';
 
 import { HostError } from '../errors.js';
 import type { ToposHost } from '../host.js';
 import { applySummon, assertSummonable } from '../summon.js';
 
+import type { AutomationTask, ScheduleWindow } from '@topos/plugin-automation';
+
 import type { RunOutcomeWatcher } from './outcome.js';
-import type { ScheduleWindow } from './schedule.js';
-import type { AutomationTask } from './types.js';
 
 /** 会话标识那一段前缀。**与手工新建的会话分得开**，界面据它认得出这是自动触发的。 */
 const AUTOMATION_SESSION_PREFIX = 'auto';
@@ -114,12 +114,16 @@ function missingWorkspace(task: AutomationTask): HostError {
 /**
  * 这条任务的**预先批准**。
  *
- * ## 为什么必须走 `parseAutomationPreapproval`，不许自己拼一个对象
+ * ## 为什么必须走 `parseUnattendedPreapproval`，不许自己拼一个对象
  *
  * 那道闸是 fail-closed 的，且它挡的三样在这里都是活的：拒 `danger-full-access`
  * （无人值守时没有人能当场点头，而那一档**不经沙箱接缝**，沿途一个断言都不会响）、
  * 拒未知类别、拒 `delete.bulk`。自己拼一个对象等于把这三道判定一起绕过去，
- * 而绕过去之后**没有任何一处会报错**。
+ * 而绕过去之后**运行期没有任何一处会报错**——那三道闸只在解析的那一刻说话。
+ *
+ * 编译期今天补上了这一格：`UnattendedPreapproval` 带一个不转出的品牌字段，拼出来的
+ * 对象字面量赋不进这个返回类型。**它挡的是手滑，不是恶意**——一句 `as` 仍然绕得过去，
+ * 但那句 `as` 是 grep 得到的，而一个字面量在源码里与合法构造长得一模一样。
  *
  * ## 放行类别为什么是空的
  *
@@ -130,9 +134,9 @@ function missingWorkspace(task: AutomationTask): HostError {
  *
  * 哪天任务文档真的长出这一格，它从这里读，判定仍在同一道闸上。
  */
-function preapprovalOf(task: AutomationTask): AutomationPreapproval {
+function preapprovalOf(task: AutomationTask): UnattendedPreapproval {
   try {
-    return parseAutomationPreapproval({
+    return parseUnattendedPreapproval({
       approvedMode: task.approvedMode,
       allowedViolations: [],
     });

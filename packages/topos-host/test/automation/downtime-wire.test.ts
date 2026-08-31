@@ -38,7 +38,7 @@ afterEach(async () => {
   }
 });
 
-/** 一份合法的心跳记录。字段照 `health/record.ts` 的 `HeartbeatRecord` 逐格给。 */
+/** 一份合法的心跳记录。字段照 `@topos/core/health` 的 `HeartbeatRecord` 逐格给。 */
 function heartbeatJson(beatEpochMs: number): string {
   return JSON.stringify({
     version: 1,

@@ -1,32 +1,35 @@
 /**
- * 定时任务编辑页要用到的**时间原语**：本地日的形态校验、本地民用时刻 ↔ 绝对时刻、
- * 间隔周期与相位锚点。
+ * 定时任务编辑页要用到的**时间原语**：本地日的形态校验、日期控件那两个方向的换算、
+ * 绝对时刻 → 本地字段、间隔周期与相位锚点。
  *
- * ## 为什么界面这一侧也要有一份
+ * ## 这里**不再**有本地民用时刻 → 绝对时刻那一段
  *
- * 任务文档里 `once` 那一档存的是 `atEpochMs`（绝对时刻），`interval` 那一档存的是
- * `anchorEpochMs`（相位锚点），两样都是**绝对时间线上的一个点**。用户在屏幕上填的是
- * 「2026-03-01 09:30」这样的本地民用时刻，因此换算必须发生在**保存的那一刻**、
- * 用**这条任务自己的时区**——而不是把本地时刻原样送出去让某一层按某个说不清的时区再解释一遍。
+ * 那一段（回拨取第一次、前拨顺移到跳变后的第一瞬）从前在这个文件里重写了一遍，文件头
+ * 自陈"两处的语义必须一字不差"。**那是一份行为镜像，而行为漂了没有任何一处会响**——
+ * 类型漂开编译器还说得上话，换算规则漂开的现象是"界面上写着九点半、实际在别的钟点跑"，
+ * 屏幕、日志、文件三处各自都"对"。
  *
- * 界面不得 `import @topos/host`（`.eslintrc.cjs` 明令），所以换算规则在这里重写了一遍。
- * **两处的语义必须一字不差**（`topos-host/src/automation/schedule.ts` 的
- * `resolveLocalDateTime`）：
+ * 现在它只有一份：`@topos/plugin-automation` 的 `resolveLocalDateTime`（那个包的 `.`
+ * 入口是浏览器安全的，界面引得动）。调用点在 `automation-draft.ts`，**不经这个文件
+ * 转一道**：加一层包装只会让"权威在哪"重新变得要读两个文件才答得出。
  *
- * - **回拨造成的重复时刻取第一次。** 取第二次只是把窗口整体推晚一小时，没有任何好处；
- *   而"两次都要"是多跑一次——模型配额、对外写入、桌面通知统统翻倍。
- * - **前拨吞掉的时刻顺移到跳变后的第一瞬。** 备选是"这天不跑"，而静默不跑是无人值守
- *   最坏的失败：一年一次、不声不响地漏掉一天，用户只会以为任务坏了。
+ * ## 留在这里的是什么，凭什么留
  *
- * 漂开的后果不是报错，是"界面上写着九点半、实际在别的钟点跑"。因此
- * `test/automation-draft.test.ts` 里那两条夏令时用例是这份重写的验收，不是装饰。
+ * 剩下的全是**没有裁决的换算**——给定输入只有一个答案，因此不存在"两处语义漂开"这回事：
+ *
+ * - `localFieldsOf`：绝对时刻 → 某个时区里的年月日时分。**方向反过来就没有歧义了**，
+ *   夏令时的两种病态只发生在本地时刻这一侧（同一个本地时刻对应两个瞬间、或一个都没有）。
+ * - `pickerDateOf` / `pickedDateTextOf`：antd 日期控件那两个方向，只读写民用字段。
+ * - `civilDateOf` / `isRealLocalDate`：`YYYY-MM-DD` 的形态与"那一天真的存在"。
+ * - `defaultTimeZones` / `localTimeZone` / `isValidTimeZone`：时区那一格的选项与缺省。
+ * - `intervalPeriodMs` / `nextAnchorEpochMs`：间隔周期，以及保存那一刻定下的相位锚点。
+ *   **锚点是界面的决定，不是调度器的**（理由写在 `nextAnchorEpochMs` 上），插件包那侧
+ *   只消费 `anchorEpochMs`，没有第二份可漂。
  */
 import dayjs, { type Dayjs } from 'dayjs';
 
-const SECOND_MS = 1_000;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
-const DAY_MS = 86_400_000;
 
 /** 认不出运行环境的时区表时退回这一小张。**够用不是全集**，用户仍可从中挑一个能跑的。 */
 const FALLBACK_TIME_ZONES: readonly string[] = [
@@ -195,81 +198,6 @@ export function localFieldsOf(epochMs: number, timeZone: string): LocalFields {
     minute: pick('minute'),
     second: pick('second'),
   };
-}
-
-/** 该绝对时刻上的时区偏移（毫秒，恒为整分钟）。 */
-function offsetAt(epochMs: number, timeZone: string): number {
-  const fields = localFieldsOf(epochMs, timeZone);
-  const asUtc = Date.UTC(
-    fields.year,
-    fields.month - 1,
-    fields.day,
-    fields.hour,
-    fields.minute,
-    fields.second,
-  );
-  return asUtc - Math.floor(epochMs / SECOND_MS) * SECOND_MS;
-}
-
-/**
- * 二分找出 `[lo, hi]` 之间偏移发生跳变的**第一瞬**。
- *
- * 不硬编码"跳变都是整点、都是一小时"——Lord Howe 跳 30 分钟，历史上的偏移更杂。
- * IANA 的跳变一律落在整分钟上，所以按分钟收敛就是精确解。
- */
-function findTransition(lo: number, hi: number, timeZone: string): number {
-  const before = offsetAt(lo, timeZone);
-  let low = lo;
-  let high = hi;
-  while (high - low > MINUTE_MS) {
-    const mid = low + Math.floor((high - low) / 2 / MINUTE_MS) * MINUTE_MS;
-    if (mid <= low || mid >= high) {
-      break;
-    }
-    if (offsetAt(mid, timeZone) === before) {
-      low = mid;
-    } else {
-      high = mid;
-    }
-  }
-  return high;
-}
-
-const civilKeyOf = (fields: LocalFields): string =>
-  `${fields.year}-${fields.month}-${fields.day} ${fields.hour}:${fields.minute}`;
-
-/**
- * 本地民用时刻 → 绝对时刻。夏令时的两种病态各有明确处置，理由写在文件头。
- *
- * 两个候选取自**跳变两侧**的偏移，各自往前推一天、往后推一天去取——不能拿
- * `offsetAt(guess)` 迭代出第二个候选：回拨那一小时里 `guess` 两侧的偏移相同，
- * 迭代法会收敛到同一个值，于是"重复的那一小时"永远判不出来。
- */
-export function resolveLocalEpochMs(
-  civil: CivilDate,
-  hour: number,
-  minute: number,
-  timeZone: string,
-): number {
-  const guess = Date.UTC(civil.year, civil.month - 1, civil.day, hour, minute);
-  const wanted = `${civil.year}-${civil.month}-${civil.day} ${hour}:${minute}`;
-  const first = guess - offsetAt(guess - DAY_MS, timeZone);
-  const second = guess - offsetAt(guess + DAY_MS, timeZone);
-  const hits = [...new Set([first, second])]
-    .filter((candidate) => civilKeyOf(localFieldsOf(candidate, timeZone)) === wanted)
-    .sort((a, b) => a - b);
-  const earliest = hits[0];
-  if (earliest !== undefined) {
-    return earliest;
-  }
-  const lo = Math.min(first, second);
-  const hi = Math.max(first, second);
-  // 两个候选偏移相同却都对不上，说明这不是一次跳变造成的空洞；退到较晚的候选，
-  // 保证仍有一个确定的落点，而不是把"没有落点"泄漏给调用方。
-  if (lo === hi || offsetAt(lo, timeZone) === offsetAt(hi, timeZone)) {
-    return hi;
-  }
-  return findTransition(lo, hi, timeZone);
 }
 
 /** 间隔那一档的周期。**只有分钟与小时两档**，与任务文档的闭集一致。 */

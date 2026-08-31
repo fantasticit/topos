@@ -82,15 +82,62 @@
  * 自己的规矩是"没有历史就没有错过可言"，于是停机期间的窗口一条都不会被报成错过——
  * 而这恰好是我们要的（那些窗口本来也不补跑，`MAX_MISSED_WINDOWS` 还会把清单截断）。
  * 落盘只会让一次长停机在重启时刷出一屏"已跳过"，那是噪音不是信息。
+ *
+ * ### 六、「这一块能力开着吗」**每一拍问一次**，不是起循环那一刻问一次
+ *
+ * 停用的落点是一份**持久的**用户偏好（桌面宿主的 `capabilities/disabled.json`），
+ * 而这个循环在后台服务启动时一次性起、此后一直转。起循环那一刻取一次的后果很具体：
+ * 用户在界面上把「定时任务」关掉之后，**任务照跑，直到他重启后台服务为止**——而
+ * 那一页上写着"已停用"。那正是 `host-capabilities.ts` 明文点名要避免的形态的镜像
+ * （`design.md` §7.3）。
+ *
+ * 代价是每拍多一次读盘，量级与这一拍本来就要做的目录枚举差着一个数量级。
+ *
+ * 三条附带的决定，各自都有一个不这么做就会出现的坏形态：
+ *
+ *  - **关着的那一拍照常报数。** 不报数的话，`3 × tick` 之后服务把自己判成
+ *    `schedule-stale`，而那一档的指引是"请退出并重新打开应用"——对不上病因（是用户
+ *    自己关的），而且重开一次改变不了一条持久的偏好。与第三条同源：一个被关掉的
+ *    能力块不是一个卡住的调度器。
+ *  - **关着的时候把游标清掉。** 留着的话，关掉一周再打开，第一拍会把这一周里的窗口
+ *    全判成"错过"并逐条留痕——一屏"已跳过"，正是第五条否掉落盘游标时说的那种噪音。
+ *    清掉之后重新启用等同于一次重启："没有历史就没有错过可言"。
+ *  - **问不出来（抛错）时按开着算**，并把那条错报出去。极性照
+ *    `readDisabledCapabilities` 那条既有裁决——"读不出来即当作没关过"，那份偏好不是
+ *    安全边界。反过来会让一次读盘失误安静地关掉一整块功能，而界面上仍写着"已启用"。
+ *    **报出去的那条同样要去重**（{@link createSwitchReporter}）：这条路每 30 秒走一遍，
+ *    不去重就是一天 2880 条，与上面第四之二条那个算术一字不差。
+ *
+ *    **今天桌面宿主走不到这一档，那不是这道闸多余。** 那个组合根递进来的闭包自己
+ *    兜住了坏文档（`capability-state.ts` 退回"没关过"并留一行痕），去重也在它那一侧
+ *    做——**每拍一次的路径由谁递闭包谁负责**，本模块看不见调用方拿什么去算这个布尔。
+ *    这道闸守的是"`enabled` 真抛出来"那一档。**今天它没有任何现实产线路径**：桌面
+ *    宿主那条闭包里，读盘全包在 try 里、集合运算是纯的，唯一抛得出来的是那句
+ *    `stderr.write` 自己——而它真抛的时候，这里的 `report` 会往同一条死流上再写一次。
+ *    闸仍然留着：`startScheduleLoop` 是导出的，模块边界上的不变量不该由某一个组合根
+ *    此刻的实现决定；换一个组合根、或那条闭包哪天改成读第二份配置，它立刻就在路上。
+ *    如实记在 `tasks.md` 的「已知口子」里。
+ *
+ * ### 七、**起循环要出示单实例锁**（`design.md` §6.1）
+ *
+ * "只有一个进程跑这个循环"从前是一句**约定**——写在装配表上的一行"起循环：host 仅此"。
+ * 一个组合根少想一步就破，而本仓没有 CI 门禁，只有本地钩子拦得住。破了之后没有任何
+ * 一处会报错：`claimRun` 的"同一个窗口只认领得到一次"靠的是**进程内**串行队列
+ * （`store.ts` 文件头第二条），两个进程同时跑循环时同一个窗口被认领两次、任务跑两遍，
+ * 沿途一处都不响。
+ *
+ * 于是约束的键换成「**只有持有单实例锁的那个进程才起循环**」，落成 {@link
+ * ScheduleLoopOptions.lock} 这个必填参数：拿不出锁就起不了循环，破不了。
  */
 import {
   evaluateSchedule,
   type ScheduleCursor,
   type ScheduleDecision,
   type ScheduleWindow,
-} from './schedule.js';
+} from '../schedule.js';
+import type { AutomationRunInput, AutomationRunRecord, AutomationTask } from '../types.js';
+
 import type { AutomationTaskFailure, AutomationTaskScan } from './store.js';
-import type { AutomationRunInput, AutomationRunRecord, AutomationTask } from './types.js';
 
 /**
  * 循环要用到的存储那两件事。**收窄到两个方法**，与 `AutomationStoreOptions.docs`
@@ -114,9 +161,11 @@ export interface ScheduleLoopStore {
    * 同一个窗口上先后两条（`claimed` 然后 `failed`）正是它该有的样子。
    */
   appendRun(input: AutomationRunInput): Promise<AutomationRunRecord>;
-  /** 停用耗尽的任务要用的那一对。**先读后写**，理由见 `disableExhausted`。 */
-  readTask(id: string): Promise<AutomationTask | null>;
-  writeTask(task: AutomationTask): Promise<unknown>;
+  /** 在最新文档上停用耗尽任务；读取与写入必须属于同一个互斥区。 */
+  updateTask(
+    id: string,
+    update: (task: AutomationTask) => AutomationTask | Promise<AutomationTask>,
+  ): Promise<AutomationTask | null>;
 }
 
 /**
@@ -136,13 +185,61 @@ export type ScheduleDispatch = (task: AutomationTask, window: ScheduleWindow) =>
  */
 export type ScheduleTimerSeam = (fn: () => void, intervalMs: number) => () => void;
 
+/**
+ * **这个进程手里那把单实例锁。**
+ *
+ * ## 形状为什么只有这两格
+ *
+ * 锁的实现住在组合根那一侧（桌面宿主的 `single-instance.ts`：一个绑在回环上的端口，
+ * 由内核记账）。本包引不动它，也不该引——依赖方向是宿主依赖插件。于是这里只声明
+ * **出示得了什么**，让那边那份 `SingleInstanceHeld` 结构上正好对得上：
+ *
+ * - `ok: true`——**抢锁的结果是一个判别联合**，抢不到那一支的这一格是 `false`。
+ *   写成字面量 `true` 而不是 `boolean`，是为了让"把抢不到的那个结果直接递进来"
+ *   在编译期就不成立。
+ * - `release()`——**本模块一次都不调它**。它在这里是**真伪的判据**：一个随手拼出来
+ *   的 `{ ok: true }` 与一把真锁的差别就在于它还锁不还锁得掉，而这一格逼着调用方
+ *   递的是那个真句柄本身，不是一句"我有锁"的声明。
+ *
+ * ## 它挡得住什么、挡不住什么
+ *
+ * 挡得住的是**装配漏想一步**：一个组合根想起循环，就必须先把锁拿到手里，而拿锁那
+ * 一步本身是排他的。挡不住的是一个铁了心要绕过去的调用方（TypeScript 是结构类型，
+ * 任何人都造得出一个形状对得上的赝品）——那不是这道闸的目标。它要挡的是**无意的
+ * 破坏**，而那正是本仓唯一真正发生过的那种。
+ */
+export interface ScheduleLoopLock {
+  /** 锁**真的在手里**。抢不到时那个结果的这一格是 `false`，因此递不进来。 */
+  readonly ok: true;
+  /** 还锁。**本模块不调用它**，理由见上面第二条。 */
+  release(): Promise<void>;
+}
+
 export interface ScheduleLoopOptions {
+  /**
+   * **这个进程持有的单实例锁。必填。**（文件头第七条、`design.md` §6.1）
+   *
+   * 不是为了让循环去用它，是为了让**拿不出锁的进程起不了循环**。命令行那个组合根
+   * 因此接不上这个循环：它不取锁，也就出示不了句柄——而那正是要挡的那件事。
+   */
+  readonly lock: ScheduleLoopLock;
   readonly store: ScheduleLoopStore;
   /** 墙钟。**注入**，本模块一个字节的当前时间都不自己取。 */
   readonly now: () => number;
   readonly dispatch: ScheduleDispatch;
   readonly tickIntervalMs: number;
   readonly schedule?: ScheduleTimerSeam | undefined;
+  /**
+   * 「定时任务」这一块能力**此刻**开着吗。**每一拍问一次**（文件头第六条）。
+   *
+   * 由组合根提供，因为答案住在宿主那一侧（桌面宿主是 `capabilities/disabled.json`
+   * 加环境变量的那套优先级，本包够不着也不该够得着）。**不提供即恒开**——那是一个
+   * 没有能力块概念的宿主的正常形态，不是缺失（`preview.seam` 那条样板）。
+   *
+   * **是一个函数而不是一个布尔**：布尔在起循环那一刻就取好了，此后无论用户怎么拨
+   * 都不会再变——那正是这条接缝要修的东西。
+   */
+  readonly enabled?: (() => boolean | Promise<boolean>) | undefined;
   /**
    * **一轮成功跑完**。产线上接的是 `HeartbeatController.markScheduled`。
    *
@@ -327,31 +424,20 @@ async function stepTask(
  *
  * ## 它保证什么、不保证什么
  *
- * `DocStore.write` 是**后写胜、没有 CAS**（`store/types.ts` 明写），而这里是一次
- * read-modify-write——tasks §5.4 点名的正是这个坑。逐条说清能保证到哪一步：
+ * `DocStore.write` 自身是后写胜、没有 CAS，因此这次读改写必须委托给 store 的任务
+ * 互斥区；生产环境的实现使用文件锁，桌面宿主与命令行进程也会排在同一把锁上。
  *
  * - **"不会重跑"不靠它**。那件事由幂等键 + 只追加的运行记录保证（`types.ts` 的
  *   `idempotencyKeyOf` 上写着"不能靠写回停用兜底"）。**这一步只管界面上那句话是不是
  *   真的**——停用写丢了，任务在列表里仍显示"已启用"，但它一次都不会再跑。
- * - **进程内不会自己跟自己抢**：一拍没跑完下一拍进不来（重入闸），而一轮里每条任务
- *   顺序处理。
- * - **跨进程由单实例互斥挡着**：一个数据根同一时刻只许有一个后台服务。
- * - **挡不住的是"用户正好在这一刻保存了这条任务"**：两次写谁后落谁赢。用户的写赢了，
- *   这条任务就还挂着"已启用"——而下一拍会再判一次耗尽、再写一次，**最终一致**。
- *   反过来我们的写赢了，用户那次编辑丢失。这是 `DocStore` 没有 CAS 的直接后果，
- *   本模块消不掉它。
- *
- * **先读再写而不是拿手里那份改**：手里那份是这一拍开头读的，中间隔着一整轮的
- * `await`。拿它写回去等于把这段时间里用户的任何编辑整份盖掉，而重读把窗口收窄到
- * "读完到写完"这一小段。收窄不等于消除，但两者的量级差得很远。
+ * - **不会拿轮开头的旧快照覆盖用户编辑**：回调拿到的是互斥区内重新读取的最新版本。
+ * - **删除不会被复活**：任务在取得锁之前已被删除时，`updateTask` 返回 `null`，不再写回。
+ * - **不同进程不会穿透**：互斥的所有权在存储层，不依赖调度循环的单实例约束。
  */
 async function disableExhausted(options: ScheduleLoopOptions, taskId: string): Promise<void> {
-  const fresh = await options.store.readTask(taskId);
-  // 已经被删掉、或已经是停用的，就没有可做的事——不要平白写一次盘。
-  if (fresh === null || !fresh.enabled) {
-    return;
-  }
-  await options.store.writeTask({ ...fresh, enabled: false });
+  await options.store.updateTask(taskId, (fresh) =>
+    fresh.enabled ? { ...fresh, enabled: false } : fresh,
+  );
 }
 
 /** 还没落地的那些：登记进去，收场时等它们。 */
@@ -438,7 +524,102 @@ function createBrokenReporter(
   };
 }
 
+/**
+ * 「这一块开着吗」问不出来时的留痕器：**同一条读不出来不许每一拍刷一条**。
+ *
+ * 理由与 {@link createBrokenReporter} 一字不差，连算术都是同一个：30 秒一拍、一天
+ * 2880 条，五 MiB 的轮转日志九天就把别的线索挤没了——而那些线索正是这份日志存在的
+ * 理由。这一条的成因还更容易长期赖着：一份改坏的 `capabilities/disabled.json` 每一拍
+ * 都读不回来，用户不动它就永远如此。
+ *
+ * **与坏文档那份的差别只在输入形状。** 那边每一拍交的是一整份清单，于是"修好了"
+ * 表现为清单变空；这边每一拍只有"问出来了"与"问不出来"两种，于是"修好了"要显式调
+ * {@link SwitchReporter.settled}。语义两边相同：第一次报、措辞变了再报、中间恢复过
+ * 一次之后重新出现再报。
+ */
+interface SwitchReporter {
+  /** 这一拍问不出来。同一条措辞连着出现，只报最前面那一条。 */
+  failed(error: unknown): void;
+  /** 这一拍问出来了：把记忆清掉——下次再坏是一条**新的**线索，不该被旧的压住。 */
+  settled(): void;
+}
+
+function createSwitchReporter(report: (error: unknown) => void): SwitchReporter {
+  /** 上一拍那条的措辞；问得出来时为 `undefined`。 */
+  let reported: string | undefined;
+  return {
+    failed: (error) => {
+      const reason = error instanceof Error ? error.message : String(error);
+      if (reported !== reason) {
+        // 原样转出去，不概括——与坏文档那条同一条规矩。
+        report(error);
+      }
+      reported = reason;
+    },
+    settled: () => {
+      reported = undefined;
+    },
+  };
+}
+
+/**
+ * 问一次「这一块能力此刻开着吗」。**不提供接缝即恒开**；**问不出来也按开着算**。
+ *
+ * 后半句的极性是抄来的，不是临时定的：`readDisabledCapabilities` 那条既有裁决写着
+ * "读不出来即当作没关过——这份文档不是安全边界"。反过来的话，一次读盘失误会安静地
+ * 关掉一整块功能，而界面上那一格仍写着"已启用"。
+ *
+ * 那条错**经 {@link SwitchReporter} 报出去**，不直接调 `report`：理由见那边。
+ */
+async function blockEnabled(
+  options: ScheduleLoopOptions,
+  reporter: SwitchReporter,
+): Promise<boolean> {
+  if (options.enabled === undefined) {
+    return true;
+  }
+  try {
+    /*
+     * **`await` 在 try 里面**：这条接缝的返回值允许是一个 promise（那一侧可能真要读盘），
+     * 而 `return options.enabled()` 会把一次 reject 从这个 catch 底下漏过去——漏出去的
+     * 落点是定时器回调，Node 22 对一条无人处理的 rejection 的反应是把整个服务干掉。
+     */
+    const answer = await options.enabled();
+    reporter.settled();
+    return answer;
+  } catch (error: unknown) {
+    reporter.failed(error);
+    return true;
+  }
+}
+
+/**
+ * 出示的那把锁真的在手里吗。**不在就当场抛，不是安静地不起**。
+ *
+ * 抛的是一条给装配者看的话（它的落点是后台服务的 stderr 与排障日志，读者不是用户）：
+ * 安静地返回一个不转的控制器，得到的是一台"定时任务一条都不跑，而界面上每一条都写着
+ * 下次运行时间"的机器——那正是这一整块能力最坏的失败方式。
+ *
+ * 判据是运行期的，不只是类型：类型那一层挡的是"把抢不到的结果递进来"，这一层挡的是
+ * `as` 出来的、以及从 JS 那一侧递进来的。两层都要。
+ */
+function assertHolding(lock: ScheduleLoopLock): void {
+  const held = lock as Partial<ScheduleLoopLock> | undefined;
+  if (held?.ok !== true || typeof held.release !== 'function') {
+    throw new Error(
+      '定时任务调度循环未启动：起循环要出示本进程持有的单实例锁，而这次没有拿到它。' +
+        '两个进程同时跑这个循环会让同一个触发窗口被认领两次、任务执行两遍，' +
+        '而沿途没有任何一处会报错。请在取到单实例锁之后再起循环。',
+    );
+  }
+}
+
 export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopController {
+  /*
+   * **排在一切之前**：抛在这一行之后的话，定时器已经排上了，一个"起失败了"的循环
+   * 仍然每拍都在跑。
+   */
+  assertHolding(options.lock);
   const schedule = options.schedule ?? defaultSchedule;
   /** 每条任务判到哪了。**内存里，一个进程一份**（文件头第五条）。 */
   const cursors = new Map<string, ScheduleCursor>();
@@ -451,6 +632,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
   /** 还没落地的那些：正在跑的那一轮，以及已经交出去的每一条 dispatch 链。 */
   const { track, quiesce } = createInFlightBook(report);
   const reportBroken = createBrokenReporter(report);
+  const reportSwitch = createSwitchReporter(report);
 
   /**
    * 一轮。**跑完才返回 `true`**，返回 `true` 才报数。
@@ -460,6 +642,14 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
    * 调度确实没推进，报数会掩盖掉一次真的故障。
    */
   const runRound = async (): Promise<boolean> => {
+    if (!(await blockEnabled(options, reportSwitch))) {
+      /*
+       * 用户把这一块关掉了。**当拍就不再交付**，而且照常报数——理由见文件头第六条。
+       * 游标一起清掉：重新启用等同于一次重启，"没有历史就没有错过可言"。
+       */
+      cursors.clear();
+      return true;
+    }
     let scan: AutomationTaskScan;
     try {
       scan = await options.store.scanTasks();
@@ -480,7 +670,7 @@ export function startScheduleLoop(options: ScheduleLoopOptions): ScheduleLoopCon
          *
          * 一个人可以有跑在两个时区上的两条任务（北京时间九点的晨报、纽约时间九点的
          * 对账），拿一个全局时区去判会把其中一条判到错误的时刻，且沿途没有任何一处
-         * 会说。`hostAutomationTimeZone()` 的值已经在 `store.ts` 落进这一格了。
+         * 会说。`automationTimeZone()` 的值已经在 `store.ts` 落进这一格了。
          */
         const decision = evaluateSchedule(task, cursor, {
           epochMs: options.now(),

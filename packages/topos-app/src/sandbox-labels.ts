@@ -14,7 +14,7 @@
  *
  * 后两个都在说一件**代码并不保证**的事。交互档下 `workspace-write` 放行的是整个主目录
  * （`node/writable-roots.ts` 在非 Windows 上返回 `[homedir]`）；即便是被收窄过的自动化
- * 运行（core 的 `narrowPolicyForAutomation`），可写的也是"工作区 **加上**系统临时目录"
+ * 运行（core 的 `narrowPolicyForUnattended`），可写的也是"工作区 **加上**系统临时目录"
  * ——`automation-draft.ts` 那一档自己的说明就逐字写着这一条。「仅」与「内」都是**边界**
  * 断言，而这一档给的是**能力**：它写得进工作区，不等于它只写得进工作区。
  *

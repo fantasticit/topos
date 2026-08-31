@@ -105,6 +105,9 @@ const RUNTIME_ALLOWLIST = [
   // 代码都不注册）。漏声明的现象是「专家清单里少了 27 个人」，而没有一处会报错。
   '@topos/experts',
   '@topos/plugin-artifact',
+  // 定时任务：`daemon status` 那一行「运行情况」要它把健康判据翻成给用户看的话，
+  // 而那句话必须与桌面宿主是同一份（两处各写一份的下场见 `SCHEDULER_SILENT` 那条注释）。
+  '@topos/plugin-automation',
   '@topos/plugin-context',
   '@topos/plugin-memory',
   '@topos/plugin-skill',

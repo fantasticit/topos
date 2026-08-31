@@ -8,8 +8,9 @@
 import { EXIT_CODES } from '../exit-codes.js';
 import { CLI_VERSION } from '../version.js';
 
-import type { ParsedCommand } from './args.js';
+import { AUTOMATION_CREATE_HINT_LINES, type ParsedCommand } from './args.js';
 import { artifactCommand, libraryCommand } from './artifact.js';
+import { automationCommand } from './automation.js';
 import { expertCommand, workflowCommand } from './asset.js';
 import { createInProcessConnector } from './connect.js';
 import { daemonCommand } from './daemon.js';
@@ -29,6 +30,23 @@ import type { EnvTable } from './config.js';
 import type { EndpointProbe } from './doctor.js';
 import type { MountTui } from './tui.js';
 import { mcpCommand } from './mcp.js';
+
+/**
+ * 帮助文本里说明那一列的起点。**只在下面那一处用**——其余行的缩进是手排的，
+ * 这里不打算把整份 `USAGE` 改成生成的。
+ */
+const USAGE_DETAIL_INDENT = ' '.repeat(32);
+
+/**
+ * 新建那条路的说明，**摆进帮助文本的那一列**。
+ *
+ * 措辞一个字都不在这里写：唯一那一份在 `args.ts`（`AUTOMATION_CREATE_HINT_LINES`），
+ * 参数错那一路（`parseAutomation` 对 `automation add`）读的是同一张表。这里从前手抄了
+ * 一份措辞不同的，于是同一件事在 `--help` 与真敲了 `add` 之后是两种说法。
+ */
+const AUTOMATION_CREATE_HINT_BLOCK = AUTOMATION_CREATE_HINT_LINES.map(
+  (line) => `${USAGE_DETAIL_INDENT}${line}`,
+).join('\n');
 
 export const USAGE = `topos ${CLI_VERSION}
 
@@ -72,6 +90,16 @@ export const USAGE = `topos ${CLI_VERSION}
   topos daemon status           在跑吗、进程号、端口、最近一次心跳。
   topos daemon stop             停这一次，**不动**开机自启注册
   topos daemon uninstall        停掉**且**撤销开机自启注册
+  topos automation list         列出本用户的定时任务：执行时间、下一次执行、是否已启用，
+                                外加后台服务此刻的运行情况——**没有它，"下一次执行
+                                09:00"就是一句假话**
+  topos automation show <标识>  某一条的全部信息，含它到点要执行的指令与最近几次执行
+  topos automation rm <标识>    删除一条（不可恢复；只是想暂停请用 disable）
+  topos automation enable|disable <标识>
+                                启用 / 停用一条。停用的任务一次都不会执行
+                                **没有 automation add**：新建一条要填执行时间、时区、
+                                执行权限、工作区与指令，那是一张表单而不是几个参数。
+${AUTOMATION_CREATE_HINT_BLOCK}
   topos ws list|use <id>|new <id>
   topos artifact list           列出本工作区的产物（交付物，不是工作区里的所有文件）
     --run <id>                  只看某次运行产出的
@@ -300,6 +328,29 @@ function dispatchDaemon(command: ParsedCommand, deps: DispatchDeps): Promise<num
   });
 }
 
+/**
+ * 定时任务那一组。**又切一刀**，理由与上面两个函数一字不差：`dispatchStandalone`
+ * 的圈复杂度贴着上限。
+ *
+ * **两个出入口与主目录由本层统一给**（与 `daemon` 那一支同一条）：各命令各取一份的
+ * 下场是「`topos automation list` 看的是另一棵数据根」，而它会诚实地说"当前没有
+ * 定时任务"——一句没有任何一处说得出为什么的假话。
+ */
+function dispatchAutomation(
+  command: ParsedCommand,
+  deps: DispatchDeps,
+): Promise<number> | undefined {
+  if (command.kind !== 'automation') {
+    return undefined;
+  }
+  return automationCommand(command.action === 'list' ? { action: 'list' } : command, {
+    io: deps.io,
+    env: deps.env,
+    ...(deps.homedir === undefined ? {} : { homedir: deps.homedir }),
+    ...(deps.now === undefined ? {} : { now: deps.now }),
+  });
+}
+
 function dispatchMcp(command: ParsedCommand, deps: DispatchDeps): Promise<number> | undefined {
   if (command.kind !== 'mcp') {
     return undefined;
@@ -326,6 +377,10 @@ export async function dispatch(command: ParsedCommand, deps: DispatchDeps): Prom
   const daemon = dispatchDaemon(command, deps);
   if (daemon !== undefined) {
     return daemon;
+  }
+  const automation = dispatchAutomation(command, deps);
+  if (automation !== undefined) {
+    return automation;
   }
   const mcp = dispatchMcp(command, deps);
   if (mcp !== undefined) {

@@ -19,14 +19,10 @@
  *     从此再也问不出宿主的真相。实测过一次落不下去的写在 300ms 内发了 5832 次。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SummonRef } from '@topos/core/protocol';
 
 import type { HostBridge } from './host-bridge.js';
-import {
-  emptySummonCatalog,
-  type SummonCard,
-  type SummonCatalog,
-  type SummonRef,
-} from './summon-catalog.js';
+import { emptySummonCatalog, type SummonCard, type SummonCatalog } from './summon-catalog.js';
 import { currentSummon, flushPendingSummon, listSummonable } from './summon-commands.js';
 
 export interface SummonPortInput {
