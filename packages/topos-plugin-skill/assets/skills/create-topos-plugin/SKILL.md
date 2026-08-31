@@ -86,11 +86,11 @@ description: 创建、修改或排查 Topos 插件，把运行时能力、控制
 - `addControlMethod({name, run(context, params)})` 的 name 是局部名，线上方法为 `${owner}.${name}`。读取工作区/会话时显式传作用域标识并在插件侧验证，不能靠宿主“当前选择”推测用户指的是哪一个。
 - `addCliCommand({name, summary, help?, run(context)})` 处理 argv，使用 io.out/io.err 输出并返回退出码。进程/工作区通过 services.openProcess/openWorkspace 获取，finally 释放；不要自己具体化存储、路径、模型 transport 等组合根接缝。
 
-CLI 的 `help` 是结构化行：`{kind:'command', args, description}`、`{kind:'option', syntax, description}`、`{kind:'note', text}`。`args` 不包含 `topos` 与顶层命令名；插件不自行补空格对齐。宿主按终端显示宽度排版，非空 `help` 优先于旧 `usage`，没有两者才用 `summary`。旧预排版 `usage` 仍兼容，但不另打印一份重复摘要。
+CLI 的 `help` 是结构化行：`{kind:'command', args, description}`、`{kind:'option', syntax, description}`、`{kind:'note', text}`。`args` 不包含 `topos` 与顶层命令名；插件不自行补空格对齐。宿主按终端显示宽度排版，默认最多 78 列，更窄终端自动折行，长用法与描述分行且保持续行缩进。非空 `help` 优先于旧 `usage`，没有两者才用 `summary`。旧预排版 `usage` 仍兼容，但不另打印一份重复摘要。
 
 能力的 `envKey` 只用于布尔开关；参数配置使用 `environment: [{key, description, notes?}]`，不能把团队名称或窗口大小当作开关。关闭后的连带影响从真实 `requires` 图计算；插件负责配置含义与补充说明，不在 CLI 写官方插件专属分支。
 
-诊断以 `addDiagnostic({id, collect?, statistics?, targets?, archive?})` 注册。`collect` 返回原始事实对象，并可附加 `presentation: {label, summary, detail?}`；机器读取和归档仍使用原始字段，CLI 与 App 只渲染呈现字段。三个文本字段上限分别为 160、1024、4096 字符，拒绝空白、控制字符和访问器；未知或不合规呈现走通用降级，不输出原始 JSON。仅统计或归档贡献不声明 `collect`，不能用一个无内容的标题伪造诊断项。
+诊断以 `addDiagnostic({id, collect?, statistics?, targets?, archive?})` 注册。`collect` 返回原始事实对象，并可附加 `presentation: {label, summary, detail?}`；机器读取和归档仍使用原始字段。三个文本字段上限分别为 160、1024、4096 字符，名称保持单行，摘要和详情的自然换行会折成空格；空白、其他控制字符、超长内容与访问器仍不接受。坏详情只省略详情，保留有效名称与摘要；呈现缺失或摘要无效时，CLI/App 的兜底文字显示精确归属，不输出原始 JSON。列表按名称排序，同名再按归属键排序。仅统计或归档贡献不声明 `collect`，不能用一个无内容的标题伪造诊断项。
 
 `addSlashCommand` 的输入模板不是 `addCliCommand` 的替代品；前者用于会话输入，后者是无需进入会话的顶层命令。也不要把 CLI 文件 import 到浏览器入口。
 

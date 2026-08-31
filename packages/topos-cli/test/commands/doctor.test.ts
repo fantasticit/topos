@@ -130,7 +130,7 @@ describe('端点连通性：真去问，不看配置里写了什么', () => {
       const reports = pluginDiagnosticReports(facts.plugins, 'flat');
       expect(reports).toHaveLength(1);
       expect(formatDoctor(facts)).toContain(`${reports[0]?.label}：${reports[0]?.summary}`);
-      expect(formatDoctor(facts)).not.toContain('probe:legacy');
+      expect(formatDoctor(facts)).toContain('probe:legacy');
       expect(formatDoctor(facts)).not.toContain('raw-state');
     },
   );

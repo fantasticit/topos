@@ -45,6 +45,8 @@ it('诊断面板渲染插件声明的摘要而非原始载荷，坏项不影响�
   const row = container.querySelector('[data-plugin-diagnostic="fixture:catalog"]');
   expect(row?.textContent).toContain(presentation.summary);
   expect(row?.textContent).toContain(presentation.detail);
+  const broken = container.querySelector('[data-plugin-diagnostic="fixture:broken"] summary');
+  expect(broken?.textContent).toContain('fixture:broken');
   expect(screen.queryByText('raw-payload-must-not-leak', { exact: false })).toBeNull();
   expect(container.querySelectorAll('[data-plugin-diagnostic] pre')).toHaveLength(0);
 });

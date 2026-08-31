@@ -1,10 +1,92 @@
 import { createKernelPluginRegistry } from '@topos/core';
 import { describe, expect, it } from 'vitest';
 import { builtinPluginCliContributions, pluginCliUsage } from '@/commands/plugin-cli.js';
-import { pluginEnvironmentHelp } from '@/commands/plugin-cli-help.js';
+import { pluginEnvironmentHelp, renderPluginCliHelp } from '@/commands/plugin-cli-help.js';
 import { runCli } from '@/cli.js';
+import { terminalWidth } from '@/terminal-width.js';
 
 describe('插件帮助协议', () => {
+  it('真实目录生成的帮助限制每行列宽，不让最长用法挤出描述', async () => {
+    const { commands, capabilities } = await builtinPluginCliContributions();
+    const output = pluginCliUsage(commands, capabilities);
+    expect(Math.max(...output.split('\n').map(terminalWidth))).toBeLessThanOrEqual(78);
+  });
+
+  it('窄终端按中文显示宽度折行，长参数续行缩进且描述内容完整', () => {
+    const registry = createKernelPluginRegistry();
+    const args = `inspect ${'界'.repeat(40)}`;
+    const description = '读取诊断数据并保持全部内容 '.repeat(8).trim();
+    registry.forPlugin('fixture.narrow').addCliCommand({
+      name: 'probe',
+      summary: 'fixture-summary',
+      help: [{ kind: 'command', args, description }],
+      run: () => 0,
+    });
+    const lines = renderPluginCliHelp(registry.cliCommands, [], 40).split('\n');
+    // fixture 仅有 ASCII 和汉字；独立计宽，防止实现与断言共享同一错误。
+    const widthOf = (line: string) =>
+      [...line].reduce((sum, char) => sum + (char.charCodeAt(0) > 127 ? 2 : 1), 0);
+    expect(Math.max(...lines.map(widthOf))).toBeLessThanOrEqual(40);
+    const syntaxLines = lines.filter((line) => line.includes('界'));
+    expect(syntaxLines.length).toBeGreaterThan(1);
+    expect(syntaxLines.every((line) => line.search(/\S/) === 4)).toBe(true);
+    const normalized = lines.join('').replace(/\s/g, '');
+    expect(normalized).toContain(
+      `toposprobe${args.replace(/\s/g, '')}${description.replace(/\s/g, '')}`,
+    );
+    registry.dispose();
+  });
+
+  it('折行缩进变深后仍重新检查剩余参数，不溢出极窄终端', () => {
+    const registry = createKernelPluginRegistry();
+    registry.forPlugin('fixture.edge').addCliCommand({
+      name: 'a',
+      summary: 'description',
+      help: [{ kind: 'command', args: `b ${'界'.repeat(20)}`, description: '说明'.repeat(20) }],
+      run: () => 0,
+    });
+    for (const columns of [2, 8, 14, 24]) {
+      const output = renderPluginCliHelp(registry.cliCommands, [], columns);
+      expect(Math.max(...output.split('\n').map(terminalWidth))).toBeLessThanOrEqual(columns);
+    }
+    registry.dispose();
+  });
+
+  it('--help 的生产调用读取当前终端宽度，重定向或无效宽度使用有界默认值', async () => {
+    const registry = createKernelPluginRegistry();
+    const summary = '内容'.repeat(60);
+    registry.forPlugin('fixture.terminal').addCliCommand({ name: 'probe', summary, run: () => 0 });
+    const original = Object.getOwnPropertyDescriptor(process.stdout, 'columns');
+    try {
+      for (const columns of [40, 160, undefined, 0, Number.NaN]) {
+        Object.defineProperty(process.stdout, 'columns', { configurable: true, value: columns });
+        const output: string[] = [];
+        expect(
+          await runCli(
+            ['--help'],
+            { out: (line) => output.push(line), err: () => undefined },
+            {
+              pluginCliCommands: registry.cliCommands,
+            },
+          ),
+        ).toBe(0);
+        const text = output.join('\n');
+        const pluginLines = text.slice(text.indexOf('  topos probe')).split('\n');
+        expect(Math.max(...pluginLines.map(terminalWidth))).toBeLessThanOrEqual(
+          columns === 40 ? 40 : 78,
+        );
+        expect(pluginLines.join('').replace(/\s/g, '')).toContain(summary);
+      }
+    } finally {
+      if (original === undefined) {
+        Reflect.deleteProperty(process.stdout, 'columns');
+      } else {
+        Object.defineProperty(process.stdout, 'columns', original);
+      }
+      registry.dispose();
+    }
+  });
+
   it('真实官方目录经 --help 接线，所有结构化命令、选项与配置注释均可见', async () => {
     const { commands, capabilities } = await builtinPluginCliContributions();
     const output: string[] = [];
@@ -19,6 +101,7 @@ describe('插件帮助协议', () => {
       ),
     ).toBe(0);
     const help = output.join('\n');
+    const unfolded = help.replace(/\s/g, '');
     for (const { command } of commands) {
       expect(help).toContain(`topos ${command.name}`);
       for (const row of command.help ?? []) {
@@ -35,7 +118,7 @@ describe('插件帮助协议', () => {
       for (const item of contribution.environment ?? []) {
         expect(help).toContain(item.key);
         for (const note of item.notes ?? []) {
-          expect(help).toContain(note);
+          expect(unfolded).toContain(note.replace(/\s/g, ''));
         }
       }
     }

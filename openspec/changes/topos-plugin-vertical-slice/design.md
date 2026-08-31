@@ -317,14 +317,19 @@ CLI 只在 `init` / `ws new` 的显式初始化动作中消费，检查相对路
 `PluginCliCommand.help` 使用三类语义行：`command(args, description)`、
 `option(syntax, description)`、`note(text)`。参数不含宿主和顶层命令名，CLI 统一处理缩进与
 终端显示宽度。非空结构化帮助优先，旧 `usage` 继续兼容但不附加重复摘要，均缺席时显示 summary。
+插件帮助默认限制为 78 显示列，终端更窄时跟随终端；描述列最多 32 列，长用法与描述分行，
+续行保持缩进且不截断内容。该折行规则只覆盖插件生成段，不改变核心历史静态帮助。
 开关与参数分组；关闭某个 envKey 后的连带影响使用运行时同一能力依赖解析器计算，不复制官方依赖表。
 
 `PluginDiagnostic.collect` 可缺席，统计或归档贡献不伪造健康项。保留 `unknown` 返回类型以兼容
 旧 TypeScript 插件；新作者可用 `PluginDiagnosticSnapshot` 表达原始事实和可选
 `presentation: {label, summary, detail?}`，后者是人类报告的唯一呈现口。
 原始数据仍供机器消费者和归档使用。doctor 的通用转换同时处理 CLI 的 owner:id 扁平键与
-Host 的 owner/id 分组；文本分别限制 160、1024、4096 字符，拒绝空白、控制字符、访问器，
-未知或坏呈现只给受控降级，不泄漏原始 JSON。核心报告四行稳定，插件区长度按实际贡献决定。
+Host 的 owner/id 分组；文本分别限制 160、1024、4096 字符，不执行访问器。摘要与详情的自然换行
+（CR/LF/NEL/Unicode 行段分隔符）折成空格，原始事实不变；名称仍须单行，空白、其他控制字符与
+超长内容仍拒绝。详情独立校验，坏详情不丢弃有效名称和摘要。未知或坏呈现的兜底摘要显示精确
+owner:id 并说明摘要缺失或格式无效，归属中的控制字符转义，不泄漏原始 JSON。最终列表按名称的
+中文顺序排序，同名以 key 稳定排序。核心报告四行稳定，插件区长度按实际贡献决定。
 索引形态由消费者显式传入 `flat` / `grouped`，不能用 owner 是否含冒号推测；这类 owner 当前可被清单解析器接受。
 
 `PluginPresentationManifest.icons` 是 owner 绑定的图标数据表，键为 `<owner>:<localId>`，
