@@ -11,6 +11,10 @@
       "import": "./dist/index.js"
     },
     "./package.json": "./package.json",
+    "./shared-runtime": {
+      "types": "./dist/shared-runtime.d.ts",
+      "import": "./dist/shared-runtime.js"
+    },
     "./antd": {
       "types": "./dist/antd.d.ts",
       "import": "./dist/antd.js"

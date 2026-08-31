@@ -11,7 +11,11 @@ import { AUTOMATION_UI_OWNER, AUTOMATION_UI_ROUTE } from './identity.js';
 import { useUiAssets, useUiCatalog } from './use-ui-catalog.js';
 import { TextEditorContext } from './TextEditor.js';
 
-export { AUTOMATION_UI_OWNER, AUTOMATION_UI_ROUTE } from './identity.js';
+export {
+  AUTOMATION_UI_OWNER,
+  AUTOMATION_UI_OWNER as owner,
+  AUTOMATION_UI_ROUTE,
+} from './identity.js';
 export { presentation } from './presentation.js';
 
 function AutomationPluginPane(props: { readonly services: UiServices }) {

@@ -12,8 +12,9 @@
 import type { Disposer } from '../registry/disposer.js';
 import { combineDisposers, createDisposer } from '../registry/disposer.js';
 
-import type { AssembledPrompt } from './assemble.js';
-import { assemblePrompt } from './assemble.js';
+import type { PromptSectionOverride } from './override.js';
+import { assemblePromptBatches, loadPromptBatches } from './plugin-isolation.js';
+import type { PromptSnapshot, SourceAssembledPrompt } from './plugin-isolation.js';
 import type { PromptFileSystem, PromptWatcher } from './ports.js';
 import type {
   OrderRange,
@@ -81,6 +82,8 @@ export interface PromptSourceOptions {
   readonly watcher?: PromptWatcher;
   /** 覆盖插件允许的 order 区间。 */
   readonly pluginRange?: OrderRange;
+  /** 仅隔离有明确插件 owner 的目录；核心/宿主仍严格失败。问题随装配结果返回。 */
+  readonly isolatePluginErrors?: boolean;
 }
 
 export interface PromptSource {
@@ -89,7 +92,10 @@ export interface PromptSource {
   /** 当前全部节：目录里的 + 代码注册的。 */
   sections(): Promise<readonly PromptSection[]>;
   /** 装配一次系统提示词。 */
-  assemble(context?: PromptContext): Promise<AssembledPrompt>;
+  assemble(
+    context?: PromptContext,
+    overrides?: readonly PromptSectionOverride[],
+  ): Promise<SourceAssembledPrompt>;
   /** 手动失效目录缓存——没有监听端口时的退路。 */
   invalidate(): void;
   /** 停止监听。幂等。 */
@@ -158,35 +164,42 @@ export function createPromptSource(options: PromptSourceOptions): PromptSource {
   const registry: PromptRegistry = createPromptRegistry(
     options.pluginRange === undefined ? {} : { pluginRange: options.pluginRange },
   );
-  let cached: Promise<readonly PromptSection[]> | undefined;
+  let cached: Promise<PromptSnapshot> | undefined;
 
   const invalidate = (): void => {
     cached = undefined;
   };
 
-  const loadAll = async (): Promise<readonly PromptSection[]> => {
-    const loaded = await Promise.all(
-      dirs.map((entry) => loadDirectory(fs, entry, options.pluginRange)),
+  const loadAll = (): Promise<PromptSnapshot> =>
+    loadPromptBatches(
+      dirs,
+      (entry) => loadDirectory(fs, entry, options.pluginRange),
+      options.isolatePluginErrors === true,
     );
-    return loaded.flat();
-  };
 
-  const fileSections = (): Promise<readonly PromptSection[]> => {
+  const fileSections = (): Promise<PromptSnapshot> => {
     if (cached === undefined) {
       // 失败不入缓存：改好文件再装配一次就该恢复，而不是被一份坏缓存钉死。
-      const pending = loadAll().catch((error: unknown) => {
-        if (cached === pending) {
-          invalidate();
-        }
-        throw error;
-      });
+      const pending = loadAll()
+        .then((snapshot) => {
+          if (snapshot.issues.length > 0 && cached === pending) {
+            invalidate();
+          }
+          return snapshot;
+        })
+        .catch((error: unknown) => {
+          if (cached === pending) {
+            invalidate();
+          }
+          throw error;
+        });
       cached = pending;
     }
     return cached;
   };
 
   const sections = async (): Promise<readonly PromptSection[]> => [
-    ...(await fileSections()),
+    ...(await fileSections()).batches.flatMap(({ sections: entries }) => entries),
     ...registry.sections(),
   ];
 
@@ -197,7 +210,8 @@ export function createPromptSource(options: PromptSourceOptions): PromptSource {
     register: (section: PromptSection, origin: SectionOrigin = CORE_ORIGIN) =>
       registry.register(section, origin),
     sections,
-    assemble: async (context: PromptContext = {}) => assemblePrompt(await sections(), context),
+    assemble: async (context: PromptContext = {}, overrides = []) =>
+      assemblePromptBatches(await fileSections(), registry.sections(), context, overrides),
     invalidate,
     dispose: combineDisposers(...watching, createDisposer(invalidate)),
   };

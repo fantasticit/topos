@@ -47,7 +47,7 @@
 - `@topos/experts`（`packages/topos-experts`）——预制专家与专家团**资产**，没有运行时代码。**照抄进来的第三方内容**，因此上面那几条领域无关跳闸用例一条都不扫它；随仓分发的可执行脚本也在这里（README「已知欠账」记着）。
 - **十四个官方插件包**：`@topos/plugin-work`、`@topos/plugin-subagent`、`@topos/plugin-team`、`@topos/plugin-workflow`、`@topos/plugin-memory`、`@topos/plugin-context`、`@topos/plugin-artifact`、`@topos/plugin-skill`、`@topos/plugin-app-theme`、`@topos/plugin-image-understanding`、`@topos/plugin-image-generation`、`@topos/plugin-mcp`、`@topos/plugin-wiki`、`@topos/plugin-automation`。每包拥有 canonical owner（`package.json.name`）对应的 `KernelPluginDefinition`，能力、模型槽、配置算法、工具/提示词、控制面、CLI、诊断、生命周期与 UI 都归插件。启用、依赖与固定能力规则读取贡献元数据，不在宿主维护能力闭表。
 - `@topos/builtin-plugins` 是**官方插件唯一聚合目录，不是第三个组合根**。host/CLI/App 只消费目录与通用安装器，不直接 import 官方插件；动态插件由发现与授信链加载，不进入静态目录。新增官方插件允许修改自身、目录与依赖锁，不应要求在 core/host/CLI/App 增加领域分支。
-- `@topos/ui-extension` 是浏览器安全 SDK，提供十二类固定 slot、纯数据呈现清单与通用服务端口；默认入口不依赖 React，可选 `./react` 提供挂载适配。插件 UI 不依赖 App 私有状态或 hook。各包发布独立 Node 入口与自包含 UI bundle，App 通过同一模块协议激活与按 owner 撤销。
+- `@topos/ui-extension` 是浏览器安全 SDK，提供十二类固定 slot、纯数据呈现清单与通用服务端口；默认入口不依赖 React，可选 `./react` 提供挂载适配。插件 UI 不依赖 App 私有状态或 hook。各包发布独立 Node 入口与动态 UI bundle；新 bundle 内联插件实现，通过 `./shared-runtime` 按 ABI、精确版本和导出共享 React/ReactDOM/Antd，不重复内联框架。静态官方 UI 仍走 `./ui` ESM，目录只聚合统一 `owner`/`activateUi` 模块，不特判插件。独立 React 根不继承 App 私有 Context，主题仍经外观服务同步；旧自包含 bundle 保持兼容。App 通过同一模块协议激活与按 owner 撤销。
 
 模型绑定槽由插件声明，配置与实际 transport facts 由宿主 Adapter 提供；“是否启用、选哪个模型、用哪个端点”不能混成一个开关。MCP 配置仍使用用户级 `topos.mcp`，未配服务器不贡献工具。
 
@@ -70,6 +70,7 @@
 
 - **三个事件域**：会话事件（持久事实）、agent 事件（瀑布式拦截点）、能力事件。
 - **「模型可见即已记录」**：凡是进入模型请求的东西，都必须能从会话日志重建。**投影不得凭空拼接**——包裹文本必须写在事件里，不能在投影时拼上去。
+- **插件提示词有独立故障边界**：工作区按 `origin.plugin` 合并同 owner 的全部目录；读取、frontmatter、id/顺序、重名、条件或插值失败只剔除该 owner 的目录提示词，并持久记录与发送 `PLUGIN_PROMPT_ISOLATED`。不区分官方与动态插件的容错待遇；`thirdParty` 仍只控制既有前缀校验。核心/宿主提示词、覆盖规则保持严格失败。此隔离不等于撤权，不回收插件其他工具或生命周期。
 - **存储三个面**：`EventStore`（只追加）、`BlobStore`（内容寻址）、`DocStore`（可变的具名小文档，原子写）。
 - **协议 v1 已冻结**：主版本拒收、次版本照收、未知事件走逃生舱。加东西只准抬次版本。
 - **工作项树**是清单、后台作业、跨会话任务的**同一个机制**，不是三套。它住在 `@topos/plugin-work`；`assignee` 是 `self | job | user | ExtensionAssignee`，能力块自带的执行者一律走信封，`dispatchKeyOf` 是执行体注册表的键空间。

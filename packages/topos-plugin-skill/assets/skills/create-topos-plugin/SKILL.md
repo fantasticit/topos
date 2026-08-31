@@ -11,7 +11,7 @@ description: 创建、修改或排查 Topos 插件，把运行时能力、控制
 
 - 小型插件可以直接写浏览器兼容的 JavaScript / Node ESM；复杂插件可以用 TypeScript、依赖与构建工具。不是强制零依赖，也不是禁止 SDK import。
 - Node 入口和浏览器 UI 入口必须分开。UI 不得引入 Node 模块、运行时桶入口或 App 私有组件；公开类型可用 `import type`。
-- 最终交付物必须能在插件目录独立解析。仓库内 TypeScript alias、工作区 symlink 和开发服务器成功都不能证明独立发行可用。浏览器入口应打成自包含 ESM bundle；React 插件使用公开 `@topos/ui-extension/react` 适配器。当前独立发行把 React/ReactDOM 和组件依赖纳入自己的 bundle，不依赖宿主 import map；不要跨运行时传递 React 元素或 Context，只通过框架无关服务与 mount 协议通信。
+- 最终交付物必须能在插件目录独立解析。仓库内 TypeScript alias、工作区 symlink 和开发服务器成功都不能证明独立发行可用。浏览器入口打成没有悬空 import 的 ESM bundle；React 插件使用公开 `@topos/ui-extension/react` 适配器。官方构建通过公开 `./shared-runtime` 协议共享 App 提供的 React/ReactDOM/antd，不在每个插件中复制框架；普通依赖仍内联。共享公共库不代表共享 App 私有 Context 或状态，仍通过框架无关服务与 mount 协议通信。
 - 随仓官方包和动态包使用同一份定义、相同注册面。官方目录聚合属于发布组合，不是为插件新增功能的宿主硬编码清单；第三方安装不需要修改官方目录。
 
 本技能附带可直接复制的最小模板：[assets/template/package.json](assets/template/package.json)、[assets/template/index.mjs](assets/template/index.mjs)、[assets/template/ui/index.js](assets/template/ui/index.js)。模板提供回显工具、控制接口和调用控制面的导航页面；它使用原生 DOM，因此无需构建。模板不声明第三方目录安装后尚无法发现的顶层 CLI 命令。按需读取并复制模板，再一致地替换包名和功能，勿直接修改安装中的技能模板。
@@ -102,6 +102,8 @@ CLI 的 `help` 是结构化行：`{kind:'command', args, description}`、`{kind:
 
 提示词属于持续进入模型请求的策略，不是工具目录的另一份抄本。动态插件的提示词 id 使用净化 owner 前缀，when 使用对应 `plugin.<净化owner>`；提示词 order 在 50–89，动态插件拦截器 order 至少 100。随仓定义若有显式能力 flag，以该定义和校验协议为准，不复制另一个插件的特权声明。
 
+工作区运行装配按插件 owner 隔离无效提示词：frontmatter、id、重复定义或渲染错误会排除该 owner 的全部提示词目录，保留健康贡献，并将 `PLUGIN_PROMPT_ISOLATED` 通知写入会话日志。修正文件并触发重新加载后可恢复；核心/宿主提示词错误仍严格失败。该机制不撤销插件的工具或生命周期，也不是任意插件故障隔离。直接使用底层 `createPromptSource` 默认仍是严格模式。
+
 ## 跨插件只读目录
 
 控制方法只有显式声明 `catalog: '目录组'` 才参与通用目录查询。App 使用 `services.catalog.query(group, params)`，宿主对应 `plugin.catalog`，返回 `[{owner, items}]`；items 的数据契约由提供者定义。
@@ -147,7 +149,9 @@ UI 模块可导出 `connect(services)` 安装不依赖开页的同步逻辑，�
 
 `registers.ui` 声明唯一入口，不是强制只能叫 ui/index.js。模块可以导出 styles 列出同包 CSS，宿主加载并随卸载释放。未声明或不存在的 UI 与真实加载故障要区分；异步失败应诊断、清理并保留通用降级。
 
-动态资源 URL 会把包内路径编码成一段，不能假设源码里的相对 import 在发布 URL 下仍解析正确。用实际插件资源 URL 测最终 bundle 和样式。仓库模板工具 `tools/build-plugin-ui.mjs` 展示了官方自包含 bundle 与资源拷贝方式，并拒绝悬空的外部 import；独立项目需要自己的等价构建流程，不依赖主仓相对路径。
+动态资源 URL 会把包内路径编码成一段，不能假设源码里的相对 import 在发布 URL 下仍解析正确。用实际插件资源 URL 测最终 bundle 和样式。仓库工具 `tools/build-plugin-ui.mjs` 展示了官方共享依赖桥接、其余依赖内联与资源拷贝方式，并拒绝悬空的外部 import；独立项目需要等价构建流程，不依赖主仓相对路径。
+
+共享入口限于 `react`、`react/jsx-runtime`、`react/jsx-dev-runtime`、`react-dom`、`react-dom/client`、`antd`。构建器记录安装的精确版本、共享 ABI 和实际使用的公开导出，App 在插件求值前安装同一份公共库；内部深路径和绕过桥接偷偷内联框架会被拒绝。目标 App 版本不兼容或缺少导出时，仅该插件 UI 加载失败：应按目标 App 的依赖版本重新构建，不能静默打入第二份框架。旧自包含产物仍兼容加载，原生 DOM 模板不需要这些共享依赖。官方目录直接聚合每个 UI 模块的标准 `owner`、`activateUi` 与可选字段，不为定时任务另造包装。
 
 Node 插件与运行时同进程、同信任级；浏览器 UI 与 App 同 realm。注册表和 owner-bound 服务是 API 纪律，不是 sandbox。插件可以执行任意同权限代码，授信针对内容摘要，CSP 也不能代替代码隔离。不要声称“关掉一个 RPC 代理就隔离了插件”。
 
@@ -177,6 +181,6 @@ pnpm test:coverage
 
 `builtin-plugins` 的发行测试真实加载官方 Node 入口，UI 构建测试则使用 fixture 验证打包器。App 的 `plugin-bundle-installation.test.ts` 验证官方目录中 UI bundle 的真实动态装载与撤销。最小模板测试验证工具、控制调用与挂载卸载，但不能替代实际宿主中的发现、批准、重启和执行链路。交付时同步插件开发说明与受影响的 README，不把业务包迁移后已不存在的 `src/` 路径留给下一位开发者。
 
-尚未解决的边界：自包含 React/组件库 bundle 存在重复体积；坏提示词 frontmatter 或 id 仍可能让整次提示词装配失败，不能把激活回滚宣传为任意插件故障都不影响运行；官方 UI 聚合中的定时任务入口仍有历史包装差异。这些是独立欠账，开发新插件时不能宣称它们已经解决。
+兼容验证应覆盖真实生产依赖的 named/default/namespace 导入、多个插件共享函数身份、版本失败后健康插件继续加载、主题订阅与卸载。共享库和提示词 owner 隔离都不是进程或浏览器沙箱，不要扩大其保证范围。
 
 在主仓工作时，协议参考 `@topos/core` 的公开插件类型和 `@topos/ui-extension` 的公开类型；定时任务可参考 `@topos/plugin-automation` 的 Node 生命周期、控制、CLI 和独立 UI 入口。不要回到旧“编译期能力块另走一条宿主装配线路”的做法。

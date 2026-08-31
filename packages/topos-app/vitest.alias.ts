@@ -41,6 +41,10 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
   '@topos/builtin-plugins/ui': path.resolve(here, '../topos-builtin-plugins/src/ui.ts'),
   '@topos/plugin-automation/ui': path.resolve(here, '../topos-plugin-automation/src/ui/index.tsx'),
   '@topos/ui-extension/antd': path.resolve(here, '../topos-ui-extension/src/antd.ts'),
+  '@topos/ui-extension/shared-runtime': path.resolve(
+    here,
+    '../topos-ui-extension/src/shared-runtime.ts',
+  ),
   '@topos/ui-extension/react': path.resolve(here, '../topos-ui-extension/src/react.ts'),
   '@topos/ui-extension': path.resolve(here, '../topos-ui-extension/src/index.ts'),
   '@topos/core/protocol': path.resolve(here, '../topos-core/src/protocol/index.ts'),

@@ -83,6 +83,20 @@ const PROJECT_SKILL_PREFIXES = [
 ];
 const TARGETED_TESTS_BY_FILE = new Map([
   [
+    'packages/topos-app/src/plugin-ui-runtime.ts',
+    ['test/plugin-ui-runtime.test.ts', 'test/plugin-bundle-installation.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/plugin-surface.ts',
+    [
+      'test/plugin-ui-runtime.test.ts',
+      'test/plugin-surface.test.ts',
+      'test/plugin-surface-module.test.ts',
+      'test/plugin-surface-reconcile.test.ts',
+      'test/plugin-bundle-installation.test.ts',
+    ],
+  ],
+  [
     'packages/topos-app/src/App.tsx',
     ['test/app.behavior.test.tsx', 'test/ui-activation-feedback.test.ts'],
   ],

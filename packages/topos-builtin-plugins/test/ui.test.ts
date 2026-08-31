@@ -4,6 +4,7 @@ import { createPresentationRegistry, type PluginPresentationManifest } from '@to
 import { BUILTIN_PLUGIN_MODULES } from '@/catalog';
 import { BUILTIN_UI_MODULES } from '@/ui';
 import { exposedToolName, MCP_PLUGIN_ID } from '@topos/plugin-mcp';
+import * as automationUi from '@topos/plugin-automation/ui';
 
 function verifyPresentation(
   owner: string,
@@ -45,6 +46,11 @@ function verifyPresentation(
 }
 
 describe('官方 UI 发行呈现', () => {
+  it('定时任务目录直接保留插件入口，新增模块字段不会被包装对象丢弃', () => {
+    expect(BUILTIN_UI_MODULES.find((module) => module.owner === automationUi.owner)).toBe(
+      automationUi,
+    );
+  });
   it('真实动态工具命名仍命中发行模式，移除模式不会让空静态清单掩盖缺失', () => {
     const registry = createPresentationRegistry();
     try {

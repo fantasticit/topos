@@ -4,13 +4,16 @@
 
 ## 公开入口
 
-| 入口                        | 职责                                                           |
-| --------------------------- | -------------------------------------------------------------- |
-| `@topos/ui-extension`       | 框架无关的注册表、模块、挂载、服务、摘要与呈现协议             |
-| `@topos/ui-extension/react` | 可选 `createUiReactRoot`，管理 React 根重挂及异步释放          |
-| `@topos/ui-extension/antd`  | 可选 `createUiAntdRoot`，在独立根内订阅外观并建立主题 Provider |
+| 入口                                 | 职责                                                            |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `@topos/ui-extension`                | 框架无关的注册表、模块、挂载、服务、摘要与呈现协议              |
+| `@topos/ui-extension/react`          | 可选 `createUiReactRoot`，管理 React 根重挂及异步释放           |
+| `@topos/ui-extension/antd`           | 可选 `createUiAntdRoot`，在独立根内订阅外观并建立主题 Provider  |
+| `@topos/ui-extension/shared-runtime` | 可选公共库共享协议，提供安装、ABI/版本/导出校验；自身不导入框架 |
 
-使用可选适配器时，由插件声明并打包对应 peer 依赖。React/ReactDOM/组件库进入插件自己的动态 bundle，不假定共享宿主实例或继承另一个 React 根的 Context。
+使用可选适配器时，插件仍须声明相应 peer 依赖，并安装用于编译与校验的精确版本。官方构建将
+React/ReactDOM/Antd 引用转换为公共共享协议调用，不把框架实现重复打进动态 bundle。
+共享的是公共模块导出，不是 App 私有状态或 Context；独立根仍须显式建立主题 Provider。
 
 ## 十二个注册入口
 
@@ -65,7 +68,29 @@ const presentation = {
 
 ## 独立发行与验证
 
-`toposKernel.registers.ui` 指向包内唯一 ESM 入口，可由模块 `styles` 声明同包 CSS。动态资源 URL 不保证源码相对 import 语义；官方构建使用 [build-plugin-ui.mjs](../../tools/build-plugin-ui.mjs) 生成自包含 JS/CSS，并拒绝悬空的外部依赖。独立项目须提供等价流程。
+`toposKernel.registers.ui` 指向包内唯一 ESM 入口，可由模块 `styles` 声明同包 CSS。动态资源 URL
+不保证源码相对 import 语义；官方构建使用 [build-plugin-ui.mjs](../../tools/build-plugin-ui.mjs)
+内联插件实现和非共享依赖，生成 `dist/ui/bundle.js` 与样式，并拒绝悬空的外部模块/资源依赖。
+静态官方模块走 `./ui` ESM，由 App 正常合并构建，不逐份下载动态 bundle。
+
+### 公共框架共享契约
+
+宿主在动态模块求值前通过 `installSharedUiRuntime` 发布只读公共导出。当前 ABI 为 `1`，
+共享表位于同 realm 的 `Symbol.for('topos.ui.shared-runtime.v1')`，仅支持：
+
+- `react`、`react/jsx-runtime`、`react/jsx-dev-runtime`；
+- `react-dom`、`react-dom/client`；
+- `antd`。
+
+构建器从实际依赖解析结果生成精确版本要求；插件使用的每个公开导出经 `requireSharedUiModule`
+校验，不接受仅主版本兼容的猜测。没有宿主共享表、ABI 不同、版本不同或缺导出时，当前动态插件
+加载失败并报告原因，其他插件继续；不静默内联另一套框架。内部子路径、同一插件依赖树要求
+多个版本、产物中仍含框架实现或外部 import 都会导致构建失败。
+
+旧的自包含 bundle 不调用该协议，继续通过原有 `owner`/`activateUi`、样式与撤销机制加载。
+独立项目应使用上述构建器或实现等价流程；新的共享 bundle 不能在未提供该协议的旧宿主中运行，
+须升级宿主或使用与目标宿主匹配的发行物。共享公共库不会使独立 React 根自动继承 App 的 Provider；
+仍使用 `createUiAntdRoot` 和外观服务管理主题、订阅与释放。
 
 UI 与 App 同 realm；owner-bound 服务和卸载机制不是恶意代码沙箱。授信仍针对实际包内容摘要。
 

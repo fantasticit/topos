@@ -61,3 +61,4 @@ export {
 
 export type { PromptDirectory, PromptSource, PromptSourceOptions } from './watch.js';
 export { createPromptSource } from './watch.js';
+export type { PluginPromptIssue, SourceAssembledPrompt } from './plugin-isolation.js';

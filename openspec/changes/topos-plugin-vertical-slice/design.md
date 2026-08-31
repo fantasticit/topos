@@ -97,8 +97,8 @@ health、doctor 与诊断归 `DiagnosticRegistry`，automation、skill 等不得
 
 ### 独立界面的主题上下文
 
-独立 UI bundle 自带框架实例，独立 React 根不会继承 App 的 ConfigProvider。使用 Antd 的官方
-插件通过可选 `@topos/ui-extension/antd` 接收外观服务，在自己的组件库实例内建立 provider，
+新动态 UI bundle 经公开共享协议复用宿主框架，独立 React 根仍不会继承 App 的 ConfigProvider。
+使用 Antd 的官方插件通过可选 `@topos/ui-extension/antd` 接收外观服务，在自己的根内建立 provider，
 订阅主题变化并在卸载时释放。SDK 默认入口仍不依赖 React/Antd。宿主与插件快照共用外观
 表面计算，覆盖原生材质、明暗模式与自定义主题，不能用“原生”一律替换成默认色板。
 
@@ -251,7 +251,7 @@ App的插件管理恢复入口、核心设置与工作区管理仍是宿主能�
 - UI会话事件为冻结副本，监听器失败不能中断共享传输；sessions.ensure不发送文本、不改草稿，并对工作区/会话切换和并发创建做代际保护。头像资源经公开catalog读取，不在App调用expert专用RPC。
 - composer.plus可以声明命令查询、执行与独立图标。菜单保存精确贡献对象，卸载或同id重新装载后旧闭包不可执行；宿主reserved-command-names目录提供完整保留名，不能拿过滤后的菜单当冲突裁决全集。
 - mention.source拥有引用查询、打开及parseLegacy兼容解析。宿主不认识skill/expert/file类别；历史文本无提供者、多提供者冲突或解析失败时保留原文，禁用插件的引用退化为文本，持久日志不变。
-- 动态UI声明唯一自包含bundle入口和CSS列表。入口与样式URL携带已批准内容digest，避免重新批准新版本命中旧ESM缓存；撤销时使探测、导入、样式与connect等待失效，迟到资源仍需清理。取消不能撤销已经求值的同realm代码。
+- 动态UI声明唯一bundle入口和CSS列表；插件实现与非共享依赖内联，公共框架通过下文的共享运行库协议提供。入口与样式URL携带已批准内容digest，避免重新批准新版本命中旧ESM缓存；撤销时使探测、导入、样式与connect等待失效，迟到资源仍需清理。取消不能撤销已经求值的同realm代码。
 
 ### 拦截阶段与独立发行
 
@@ -343,6 +343,67 @@ owner 撤销及重装隔离。新命名空间引用必须同 owner 且存在；�
 宿主测试只验证通用机制，使用合成贡献覆盖新增、移除、不同 owner 和多层依赖，不约束官方插件数量。
 官方工具声明与 UI 呈现完整性归发行目录，允许仅提示词插件、直接工具贡献和插件自带图标。
 这不是删掉审计，而是将插件内容约束放回发行所有者，避免 App 用源码正则生成第二张业务清单。
+
+### PR53 评论 6—8：共享依赖、提示词隔离与目录对称性
+
+#### 公共 UI 运行库共享
+
+独立发行不等于重复内联框架。退役“新动态 bundle 必须自带 React/ReactDOM/Antd”的裁决：
+新增可选 `@topos/ui-extension/shared-runtime`，默认 SDK 和该协议入口自身都不导入框架。
+App 在动态插件求值前懒加载一次公共库 Adapter，将公共模块导出发布到
+`Symbol.for('topos.ui.shared-runtime.v1')`，ABI 为 `1`。发布表及其导出快照只读；同一运行时
+不能被不同版本或不同实现覆盖。
+
+支持的 specifier 固定为 `react`、`react/jsx-runtime`、`react/jsx-dev-runtime`、`react-dom`、
+`react-dom/client`、`antd`。构建时从实际消费者的依赖解析路径读取精确版本，生成可摇树的
+按导出校验调用；运行时同时核对 ABI、精确版本和实际使用的导出，不把 semver 主版本相同
+当作兼容承诺。React/Antd 内部路径和同一插件依赖树中的版本分歧明确拒绝。
+公开导出在独立生产条件进程中枚举，不受构建器的开发模式或模块缓存污染；并发解析先同步
+认领版本，再共享枚举 Promise，避免两个消费者在异步等待中绕过版本分歧检查。
+
+插件实现、SDK 适配器及其他非共享依赖仍随 `dist/ui/bundle.js` 内联，同包 CSS 由 `styles`
+声明。构建检查真实 metafile，拒绝再次内联三种公共框架或留下外部模块/资源 import。这里
+采用同 realm 的显式共享表，不使用 import map，不暴露 App store、私有 hook 或 Context。
+独立根仍通过 appearance 服务建立自身 Provider；共享框架不改变主题、挂载和清理职责。
+
+缺少运行库、ABI/版本不符或缺公开导出，只令该动态模块加载失败；既有逐 owner 装载器记录
+原因并继续其他模块，不静默回退第二套框架。旧自包含 bundle 不依赖共享表，保持原加载兼容。
+新共享 bundle 不能承诺兼容未提供协议的旧宿主，发行者必须匹配目标宿主版本。
+
+静态官方 UI 的 `./ui` ESM 入口仍由 App 构建合并依赖，与磁盘上用于独立发行的动态 bundle
+是两个入口；不能把重复发行字节解释成 App 启动下载了同等份数。动态产物与 App 总体体积
+分别验收，前者减少不自动等于后者同比减少。
+
+#### 插件提示词按 owner 拒绝
+
+工作区 `PromptSource` 显式开启 `isolatePluginErrors`，按 `origin.kind === 'plugin'` 的
+`origin.plugin` 归组全部目录，不区分官方或动态插件的容错待遇。`thirdParty` 只保留既有
+前缀检查职责，不成为容错特权。无 owner 的核心/宿主来源不进入隔离分支。
+
+读取或 frontmatter、id、order 校验失败，拒绝该 owner 全部目录；不能保留同 owner 中刚好
+解析成功的一部分。装配继续按 owner 处理未知 flag、缺变量与重复 id：冲突涉及多个插件时
+同时剔除相关 owner，不按枚举顺序选赢家；冲突涉及核心时保留核心、剔除插件。条件与插值
+仅在当前上下文求值一次，通过后才提交整批本轮正文。合法关闭的节不插值；失败的读取结果
+不形成永久成功缓存，修复后可以恢复，装配上下文变化也在下一轮重新判断。
+
+核心与宿主的坏提示词、非法覆盖、核心标志/变量重名及空装配仍严格失败。低层解析器、
+`assemblePrompt` 和未启用隔离的 `createPromptSource` 保持严格行为，不全局吞掉异常。
+`SourceAssembledPrompt.issues` 返回 owner、phase、code、sources、message；内置来源始终
+返回此字段，类型保持可选以兼容旧宿主提供的 `PromptSource` 实现。
+
+真实 Agent 通过来源装配，不再先取裸 sections 而丢失 owner 边界；核心上下文重名闸仍共享
+同一函数。每项隔离以 `PLUGIN_PROMPT_ISOLATED` 写入 `session.notice` 并发出 notice，包含
+所属插件、错误码、来源和修复动作。诊断不插入模型正文；最终实际正文与来源照常写入
+`system.prompt`，模型可见信息仍能从日志重建。
+
+该机制仅拒绝**目录提示词贡献**，不是撤权或整包卸载，不自动撤销该插件的工具、服务或
+生命周期；也不承诺隔离插件任意同进程代码的故障。既有撤权与资源回收机制保持独立。
+
+#### UI 目录只聚合标准模块
+
+定时任务 UI 与其他插件一样直接导出 `owner`、`activateUi` 与呈现清单，官方目录统一使用
+namespace import 并登记原模块，不再为定时任务重新构造包装对象。历史具名 owner 导出
+保留兼容，但不是目录专用协议；新增插件不需要仿照任何专项包装。
 
 ### 撤销授权与安装资源的 owner 寿命
 

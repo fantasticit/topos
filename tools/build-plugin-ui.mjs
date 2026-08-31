@@ -1,8 +1,9 @@
 import { build } from 'esbuild';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { sharedUiDependencies } from './plugin-ui-shared-dependencies.mjs';
 
-// 静态./ui出口保留ESM和CSS模块；动态资源使用单一自包含入口，不依赖App的模块解析器。
+// 静态./ui保留ESM；动态入口内联插件实现，通过公开协议共享框架，不依赖App私有模块。
 const root = path.resolve(process.argv[2] ?? process.cwd());
 const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const declared = manifest.toposKernel?.registers?.ui;
@@ -42,6 +43,7 @@ const result = await build({
   sourcemap: false,
   write: false,
   metafile: true,
+  plugins: [sharedUiDependencies(root)],
   define: { 'process.env.NODE_ENV': '"production"' },
   loader: {
     '.png': 'dataurl',
@@ -53,6 +55,12 @@ const result = await build({
     '.woff2': 'dataurl',
   },
 });
+const bundledFrameworks = Object.keys(result.metafile.inputs).filter((input) =>
+  /(?:^|\/)node_modules\/(?:react|react-dom|antd)\//u.test(input.replaceAll('\\', '/')),
+);
+if (bundledFrameworks.length > 0) {
+  throw new Error(`插件界面不能内联共享框架实现：${bundledFrameworks.join('、')}`);
+}
 for (const output of Object.values(result.metafile.outputs)) {
   if (output.imports.some((item) => item.external)) {
     throw new Error('动态插件界面不能保留外部模块或资源依赖。');

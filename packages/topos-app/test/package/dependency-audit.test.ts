@@ -160,6 +160,8 @@ describe('依赖与层边界', () => {
       '@topos/ui-extension',
       '@topos/ui-extension/react',
       '@topos/ui-extension/antd',
+      // 仅公共模块表和版本校验，无框架或 Node 导入；App 在动态装载前提供实现。
+      '@topos/ui-extension/shared-runtime',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');

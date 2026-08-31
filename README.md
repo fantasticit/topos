@@ -284,7 +284,8 @@ UI 使用浏览器安全的 [@topos/ui-extension](packages/topos-ui-extension/RE
 插件通过 `mount(container, input, context)` 挂载，不读取 App 私有状态。
 可选 `@topos/ui-extension/react` 提供 React 根生命周期 Adapter，默认 SDK 仍与框架无关。
 使用 Antd 的插件通过可选 `./antd` 入口显式接收 `context.services.appearance`，在独立根内
-同步主题、字号与外观订阅；独立 bundle 不能假定继承宿主的 React 或组件库上下文。
+同步主题、字号与外观订阅。新动态 bundle 通过公开共享协议复用宿主的 React、ReactDOM 和
+Antd 导出，但独立根不继承 App 私有 Context；共享公共库不等于共享应用状态。
 
 实现与设计的入口：
 
@@ -297,8 +298,11 @@ UI 使用浏览器安全的 [@topos/ui-extension](packages/topos-ui-extension/RE
 
 官方包由 `@topos/builtin-plugins` 唯一聚合；宿主源码不得直接引用具体官方插件。
 十四包也都提供可独立加载的 `toposKernel` 与 `dist/plugin-entry.js`。
-UI 发行入口为自包含的 `dist/ui/bundle.js`，同包样式由模块 `styles` 声明；
-不能把带未解析依赖的裸 TypeScript 编译结果当作浏览器发行包。
+动态 UI 发行入口为 `dist/ui/bundle.js`，内联插件实现与非共享依赖，同包样式由模块 `styles`
+声明。公共框架经 `@topos/ui-extension/shared-runtime` 的 ABI、精确版本与导出校验后复用宿主
+实例；构建拒绝内联 React/ReactDOM/Antd、内部子路径和悬空外部 import，不依赖浏览器猜测裸模块路径。
+静态官方 UI 仍通过 `./ui` ESM 入口进入 App 构建，不会逐份下载动态 bundle。
+所有官方模块（包括定时任务）直接导出 `owner`、`activateUi`，目录仅聚合模块，不包装某个插件。
 
 用户插件放在 `<home>/plugins/<单层目录>/`；目录名与包名是两件事，包名可以带 scope。
 例如 `plugins/weather/package.json` 可以声明 `@you/plugin-weather`，但不要再套一层
@@ -365,12 +369,17 @@ owner-bound activate。内容变化必须重新批准。拒绝或无人可确认
    不是永久信任包名。撤销能清理已登记资源，但不能撤销已经执行的 ESM 顶层代码。
 3. 所有贡献由注册器绑定 owner；注册失败原子回滚，撤销按 owner 清理，其他插件继续工作。
    不能让插件自报别人的 owner，也不能默默覆盖同名贡献。
-   该隔离保证针对受管注册/激活，不覆盖任意后续执行错误；坏提示词 frontmatter 或 id 仍可能令整次提示词装配失败，属于未解决边界。
+   隔离针对有明确边界的受管操作，不承诺任意后续代码都不会影响运行。提示词目录已增加独立边界：
+   同 owner 的任一目录解析、校验或装配失败，会原子剔除该 owner 本轮全部目录提示词，
+   健康插件继续；`PLUGIN_PROMPT_ISOLATED` 告警进入会话日志并通知界面。它不撤销该插件的工具或生命周期。
+   核心、宿主提示词及覆盖规则仍严格失败，不能静默丢弃安全约束；最终模型正文仍完整记入 `system.prompt`。
 4. 提示词仍受来源、净化后的 owner 前缀、允许序号和标志规则检查。
    拦截器按 `phase: 'preparation' | 'extension'`（默认 extension）再按 order/id 排序；
    **所有插件 order 都须 ≥100**，已授信外部插件也能声明 preparation。
    静态 builtin provenance 只用于同 owner、同实现身份的引用计数，不再授予低序号例外。
-5. 当前 UI 自包含发行会重复打入 React 和组件库，这是独立可加载的体积代价，尚未改为共享 import map。官方 UI 聚合中的定时任务入口仍保留历史包装差异；两项后续治理均不属于本轮评审修复。
+5. 新动态 UI 要求宿主提供相同 ABI、精确公共库版本和所需导出；不满足时报告该插件的加载失败，
+   不回退到第二套框架，也不影响其他插件。旧自包含 bundle 不要求重建，仍走既有加载协议。
+   共享协议不是通用依赖注入或 App 私有 API；独立根继续通过外观服务同步主题。
 
 ### 三、写提示词节之前，先读这条判据
 

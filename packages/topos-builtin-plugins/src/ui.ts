@@ -12,19 +12,11 @@ import * as workUi from '@topos/plugin-work/ui';
 import * as subagentUi from '@topos/plugin-subagent/ui';
 import * as teamUi from '@topos/plugin-team/ui';
 import * as workflowUi from '@topos/plugin-workflow/ui';
-import {
-  activateUi as activateAutomationUi,
-  AUTOMATION_UI_OWNER,
-  presentation as automationPresentation,
-} from '@topos/plugin-automation/ui';
+import * as automationUi from '@topos/plugin-automation/ui';
 
 /** 官方插件的 UI 聚合目录；App 只遍历此表，不按插件名称接线。 */
 export const BUILTIN_UI_MODULES: readonly UiModule[] = Object.freeze([
-  {
-    owner: AUTOMATION_UI_OWNER,
-    activateUi: activateAutomationUi,
-    presentation: automationPresentation,
-  },
+  automationUi,
   contextUi,
   wikiUi,
   imageUnderstandingUi,

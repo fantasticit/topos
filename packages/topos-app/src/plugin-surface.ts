@@ -322,6 +322,9 @@ async function activateSurface(
     }
   };
   try {
+    const runtime = await awaitPluginLoad(import('./plugin-ui-runtime.js'), signal);
+    runtime.ensurePluginUiRuntime();
+    current();
     const namespace = pluginUiModuleOf(await awaitPluginLoad(load(url), signal), pluginId);
     current();
     releaseStyles = await loadPluginStyles(
