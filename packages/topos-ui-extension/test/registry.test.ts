@@ -5,6 +5,34 @@ import { createUiExtensionRegistry, UI_SLOT_NAMES } from '@/index.js';
 const mount = () => undefined;
 
 describe('界面扩展注册表', () => {
+  it('围栏语言拒绝空白或大小写歧义，避免永远无法匹配的注册', () => {
+    const registry = createUiExtensionRegistry();
+    for (const key of ['', 'fixture ui', 'Fixture-UI']) {
+      expect(() =>
+        registry.register('alpha', 'markdown.fence', {
+          id: 'alpha:fence',
+          key,
+          mount,
+        }),
+      ).toThrow(/language/);
+    }
+    expect(registry.list('markdown.fence')).toEqual([]);
+  });
+  it('围栏语言只由一个 owner 持有，撤销后允许其他插件接管', () => {
+    const registry = createUiExtensionRegistry();
+    registry.register('alpha', 'markdown.fence', { id: 'alpha:fence', key: 'fixture-ui', mount });
+    expect(registry.keyed('markdown.fence', 'fixture-ui')?.owner).toBe('alpha');
+    expect(() =>
+      registry.register('beta', 'markdown.fence', {
+        id: 'beta:fence',
+        key: 'fixture-ui',
+        mount,
+      }),
+    ).toThrow(/fixture-ui/);
+    registry.disposeOwner('alpha');
+    registry.register('beta', 'markdown.fence', { id: 'beta:fence', key: 'fixture-ui', mount });
+    expect(registry.keyed('markdown.fence', 'fixture-ui')?.owner).toBe('beta');
+  });
   it('来自JavaScript的未知座位在注册边界拒绝，不进入不可清理的隐藏集合', () => {
     const registry = createUiExtensionRegistry();
     expect(() =>
@@ -16,6 +44,7 @@ describe('界面扩展注册表', () => {
   });
   it('公开的座位与应用契约保持同一全集', () => {
     expect(UI_SLOT_NAMES).toEqual([
+      'markdown.fence',
       'transcript.row',
       'transcript.tool',
       'transcript.turnTail',

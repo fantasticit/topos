@@ -72,10 +72,6 @@ it('模板界面真实调用同owner控制面，更新复用容器，卸载撤�
 
 it('指南的插槽契约目录与公开SDK保持一一对应', async () => {
   const guide = await createBuiltinSkills().load('create-topos-plugin');
-  const slots = [
-    ...guide!.matchAll(
-      /^\|\s+`((?:transcript|panes|nav|composer|mention|settings)\.[^`]+)`\s+\|/gm,
-    ),
-  ].map((match) => match[1]);
+  const slots = [...guide!.matchAll(/^\|\s+`([a-z]+\.[a-zA-Z]+)`\s+\|/gm)].map((match) => match[1]);
   expect(slots).toEqual([...UI_SLOT_NAMES]);
 });

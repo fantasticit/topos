@@ -1,4 +1,5 @@
 import { TEAM_BUILTIN_PLUGIN } from '@topos/plugin-team/node';
+import { GENUI_BUILTIN_PLUGIN } from '@topos/plugin-genui';
 import { SUBAGENT_BUILTIN_PLUGIN } from '@topos/plugin-subagent';
 import { WORKFLOW_BUILTIN_PLUGIN } from '@topos/plugin-workflow/node';
 import { MEMORY_BUILTIN_PLUGIN } from '@topos/plugin-memory/node';
@@ -22,6 +23,7 @@ import { IMAGE_GENERATION_BUILTIN_PLUGIN } from '@topos/plugin-image-generation'
  */
 export const BUILTIN_PLUGIN_MODULES: readonly KernelPluginDefinition<KernelPluginRegistry>[] =
   Object.freeze([
+    GENUI_BUILTIN_PLUGIN,
     WORK_BUILTIN_PLUGIN,
     WORKFLOW_BUILTIN_PLUGIN,
     APP_THEME_BUILTIN_PLUGIN,

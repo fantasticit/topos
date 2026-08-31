@@ -1,0 +1,303 @@
+.topos-genui {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  color: hsl(var(--foreground));
+  font: inherit;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  accent-color: hsl(var(--brand));
+  scrollbar-color: hsl(var(--subtle)) transparent;
+}
+
+.topos-genui * {
+  box-sizing: border-box;
+}
+.topos-genui :is(h1, h2, h3, h4, p, dl, figure) {
+  margin: 0;
+}
+.topos-genui :is(h1, h2, h3, h4) {
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.topos-genui h1 {
+  font-size: 1.6em;
+}
+.topos-genui h2 {
+  font-size: 1.35em;
+}
+.topos-genui h3 {
+  font-size: 1.15em;
+}
+.topos-genui h4 {
+  font-size: 1em;
+}
+.topos-genui p {
+  white-space: pre-wrap;
+}
+.topos-genui ::selection {
+  background: hsl(var(--tone-blue) / 0.2);
+}
+.topos-genui :focus-visible {
+  outline: 2px solid hsl(var(--tone-blue));
+  outline-offset: 3px;
+}
+.topos-genui :is(button, input, textarea, select) {
+  font: inherit;
+  color: inherit;
+}
+.topos-genui :is(button, summary, select, input[type='range']) {
+  cursor: pointer;
+}
+.topos-genui button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  align-self: flex-start;
+}
+.topos-genui button:hover:not(:disabled) {
+  background: hsl(var(--muted));
+}
+.topos-genui :disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.topos-genui :is(input[type='text'], textarea, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-control);
+  background: hsl(var(--card));
+  caret-color: hsl(var(--foreground));
+}
+.topos-genui textarea {
+  resize: vertical;
+}
+.topos-genui ::placeholder {
+  color: hsl(var(--foreground) / 0.65);
+}
+.topos-genui .genui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.topos-genui .genui-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.topos-genui .genui-check input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+.topos-genui :is(.genui-col, .genui-card, [role='tabpanel']:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.topos-genui .genui-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+.topos-genui .genui-row > :not(button) {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+.topos-genui .genui-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--genui-cols, 2), minmax(0, 1fr));
+  gap: 12px;
+}
+.topos-genui .genui-card {
+  padding: 16px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-card);
+}
+.topos-genui .genui-card .genui-card {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.topos-genui .genui-text-caption {
+  font-size: 0.9em;
+}
+.topos-genui :is(.genui-text-muted, .genui-text-caption, .genui-stat dt) {
+  color: hsl(var(--foreground) / 0.7);
+}
+.topos-genui .genui-badge {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-chip);
+  font-size: 0.9em;
+}
+.topos-genui .genui-stat dd {
+  margin: 4px 0 0;
+  font-size: 1.5em;
+  font-variant-numeric: tabular-nums;
+}
+.topos-genui .genui-stat small {
+  margin-inline-start: 8px;
+  font-size: 0.6em;
+}
+.topos-genui hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid hsl(var(--border));
+}
+.topos-genui progress {
+  width: 100%;
+  height: 10px;
+}
+.topos-genui output {
+  font-variant-numeric: tabular-nums;
+}
+.topos-genui pre {
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  background: hsl(var(--muted));
+  border-radius: var(--radius-control);
+  white-space: pre;
+}
+.topos-genui code {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.9em;
+}
+.topos-genui details {
+  border-bottom: 1px solid hsl(var(--border));
+  padding-block: 8px;
+}
+.topos-genui summary {
+  min-height: 36px;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.topos-genui .genui-quiz {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.topos-genui legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+.topos-genui [role='alert'] {
+  color: hsl(var(--danger));
+}
+.topos-genui [role='tablist'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.topos-genui [role='tab'][aria-selected='true'] {
+  background: hsl(var(--muted));
+  border-color: hsl(var(--foreground) / 0.35);
+}
+.topos-genui .genui-table-scroll {
+  min-width: 0;
+  overflow: auto;
+  max-height: 320px;
+}
+.topos-genui table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.topos-genui :is(th, td) {
+  padding: 8px 10px;
+  border-bottom: 1px solid hsl(var(--border));
+  text-align: start;
+  vertical-align: top;
+}
+.topos-genui th {
+  position: sticky;
+  top: 0;
+  background: hsl(var(--card));
+  font-weight: 600;
+}
+.topos-genui th button {
+  border-color: transparent;
+  padding: 0;
+  min-height: 28px;
+  text-align: start;
+}
+.topos-genui .genui-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.topos-genui figcaption {
+  font-weight: 600;
+}
+.topos-genui .genui-chart svg {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+}
+.topos-genui .genui-chart-axis {
+  stroke: hsl(var(--border));
+  stroke-width: 1;
+}
+.topos-genui .genui-chart-line {
+  fill: none;
+  stroke: hsl(var(--tone-blue));
+  stroke-width: 2;
+}
+.topos-genui .genui-chart-mark {
+  fill: hsl(var(--tone-blue));
+}
+.topos-genui :is(.genui-chart-ring, .genui-chart-segment) {
+  fill: none;
+  stroke-width: 20;
+}
+.topos-genui .genui-chart-ring {
+  stroke: hsl(var(--muted));
+}
+.topos-genui .genui-chart-tone-0 {
+  stroke: hsl(var(--tone-blue));
+}
+.topos-genui .genui-chart-tone-1 {
+  stroke: hsl(var(--tone-teal));
+}
+.topos-genui .genui-chart-tone-2 {
+  stroke: hsl(var(--tone-violet));
+}
+.topos-genui .genui-chart-tone-3 {
+  stroke: hsl(var(--tone-amber));
+}
+.topos-genui .genui-chart-tone-4 {
+  stroke: hsl(var(--tone-rose));
+}
+
+@container (max-width: 420px) {
+  .topos-genui .genui-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topos-genui :is(button, summary, .genui-check) {
+    min-height: 44px;
+  }
+}

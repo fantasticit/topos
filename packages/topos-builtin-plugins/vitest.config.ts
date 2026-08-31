@@ -68,6 +68,7 @@ export default defineConfig({
       ...Object.fromEntries(
         [
           'app-theme',
+          'genui',
           'artifact',
           'skill',
           'mcp',

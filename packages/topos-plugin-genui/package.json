@@ -1,0 +1,93 @@
+{
+  "name": "@topos/plugin-genui",
+  "version": "0.0.1",
+  "description": "Topos 生成式界面插件：声明式交互、表单、测验与图表",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "import": "./dist/ui/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "prompts"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-ui-assets.mjs && node ../../tools/build-plugin-ui.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src test --ext .ts,.tsx --max-warnings=0"
+  },
+  "dependencies": {
+    "@topos/core": "workspace:*",
+    "@topos/ui-extension": "workspace:*",
+    "antd": "^6.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "lucide-react": "^0.511.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@typescript-eslint/eslint-plugin": "^8.8.0",
+    "@typescript-eslint/parser": "^8.8.0",
+    "@vitest/coverage-v8": "^2.1.2",
+    "eslint": "^8.57.1",
+    "eslint-plugin-topos": "workspace:*",
+    "eslint-plugin-react": "^7.37.1",
+    "eslint-plugin-react-hooks": "^4.6.2",
+    "typescript": "^5.6.2",
+    "vitest": "^2.1.2",
+    "jsdom": "^26.0.0",
+    "@testing-library/react": "^16.2.0",
+    "@testing-library/user-event": "^14.6.1"
+  },
+  "toposKernel": {
+    "entry": "dist/plugin-entry.js",
+    "registers": {
+      "tools": [
+        "genui_render"
+      ],
+      "events": [],
+      "interceptors": [],
+      "experts": [],
+      "ui": [
+        "dist/ui/bundle.js"
+      ],
+      "prompts": [
+        {
+          "id": "topos_plugin_genui.main",
+          "order": 58,
+          "when": "genui"
+        }
+      ],
+      "commands": [],
+      "capabilities": [
+        "genui"
+      ],
+      "control": [
+        "submit",
+        "panels"
+      ],
+      "runtime": [
+        "genui.runtime"
+      ]
+    }
+  }
+}

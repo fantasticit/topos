@@ -33,6 +33,7 @@
     "format": "prettier --write src test"
   },
   "dependencies": {
+    "@topos/plugin-genui": "workspace:*",
     "@topos/core": "workspace:*",
     "@topos/plugin-work": "workspace:*",
     "@topos/plugin-app-theme": "workspace:*",

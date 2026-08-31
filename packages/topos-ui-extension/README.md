@@ -15,24 +15,38 @@
 React/ReactDOM/Antd 引用转换为公共共享协议调用，不把框架实现重复打进动态 bundle。
 共享的是公共模块导出，不是 App 私有状态或 Context；独立根仍须显式建立主题 Provider。
 
-## 十二个注册入口
+## 十三个注册入口
 
-| slot                  | 用途                   |
-| --------------------- | ---------------------- |
-| `transcript.row`      | 插件事件投影与会话行   |
-| `transcript.tool`     | 工具详情               |
-| `transcript.turnTail` | 每轮尾部内容           |
-| `transcript.aside`    | 活动区域或侧面板       |
-| `panes.tab`           | 管理页签               |
-| `panes.action`        | 面板动作               |
-| `panes.route`         | 插件独立页面           |
-| `nav.item`            | 导航入口               |
-| `composer.plus`       | 输入区加号菜单与命令   |
-| `composer.action`     | 输入区工具栏或选区动作 |
-| `mention.source`      | 引用来源、查询与打开   |
-| `settings.section`    | 插件设置节             |
+| slot                  | 用途                         |
+| --------------------- | ---------------------------- |
+| `markdown.fence`      | 按语言注册 Markdown 围栏渲染 |
+| `transcript.row`      | 插件事件投影与会话行         |
+| `transcript.tool`     | 工具详情                     |
+| `transcript.turnTail` | 每轮尾部内容                 |
+| `transcript.aside`    | 活动区域或侧面板             |
+| `panes.tab`           | 管理页签                     |
+| `panes.action`        | 面板动作                     |
+| `panes.route`         | 插件独立页面                 |
+| `nav.item`            | 导航入口                     |
+| `composer.plus`       | 输入区加号菜单与命令         |
+| `composer.action`     | 输入区工具栏或选区动作       |
+| `mention.source`      | 引用来源、查询与打开         |
+| `settings.section`    | 插件设置节                   |
 
 类型以 [src/types.ts](src/types.ts) 为准；不是每个插件都要实现全部插槽。宿主的用户、模型、信任与诊断恢复入口保留固定实现。
+
+### Markdown 围栏
+
+`markdown.fence` 是 keyed 插槽；`key` 为非空小写语言标识，同一语言不能由两个 owner 同时注册。
+`mount` 收到 `UiMarkdownFenceInput`：`{code, language, live, workspaceId?, sessionId?}`。
+正文由 Markdown 解析器提供，保留末尾换行；不要再次拆分 Markdown 或监听宿主 DOM。
+需要向会话提交的界面声明 `scope: 'session'`，不能假定每个 Markdown 表面都有会话。
+
+App 使用 Streamdown 的原生 renderer 接口，仅接管已注册的语言，保留列表嵌套、普通代码高亮和 Mermaid。
+`live` 表示正文仍在生成，不等同于 JSON 已完整；此时不要接受有外部效果的操作。
+增量更新复用挂载实例；从流式切换为定稿时 Streamdown 会重新挂载，需保留的本地状态由插件按作用域维护。
+未注册、owner 禁用或撤销时恢复原生代码块；`mount`/`update` 抛错后清理并显示源码。
+输入数据不合法时，插件也必须在自己的容器中提供可读降级。
 
 ## 挂载、服务与清理
 
