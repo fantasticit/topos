@@ -1,30 +1,15 @@
 .panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  z-index: var(--z-overlay);
+  /* 宿主负责二级菜单的锚点；插件内容参与布局，为挂载容器撑开尺寸。 */
+  position: relative;
   display: flex;
   flex-direction: column;
-  width: min(360px, 100%);
+  width: min(320px, 70vw);
   max-height: min(420px, 70vh);
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-panel);
   background: hsl(var(--card));
   box-shadow: var(--shadow-lg);
   padding: 10px;
-}
-
-.lifted {
-  top: auto;
-  bottom: calc(100% + 8px);
-}
-
-.panel.nested {
-  position: absolute;
-  left: calc(100% + 8px);
-  top: auto;
-  bottom: 0;
-  width: min(320px, 70vw);
 }
 
 .search {
