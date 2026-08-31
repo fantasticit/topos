@@ -303,10 +303,41 @@ CLI 只在 `init` / `ws new` 的显式初始化动作中消费，检查相对路
 相同路径和内容可以去重，以便团队经既有单向依赖复用专家模板；不同内容必须拒绝。
 模板解析与示例语义测试属于各插件，CLI 只验证通用写入、禁用、隔离和幂等协议。
 
-环境帮助同样来自插件能力描述：`envKey` 生成布尔开关说明，`environment` 的 `{key, description}`
+环境帮助同样来自插件能力描述：`envKey` 生成布尔开关说明，`environment` 的 `{key, description, notes?}`
 描述非布尔配置。CLI 不解释团队选择或上下文窗口，也不维护环境字段闭表；配置项仍可被用户发现。
 静态官方安装完成后，CLI 与 host 都将已安装 owner 交给动态加载器，磁盘同名包不得重复激活或
 以失败回滚删除现有官方贡献。
+
+### PR53 评审补充：独立插件的呈现契约
+
+授信确认以 `KERNEL_REGISTER_KEYS` 为唯一顺序来源，标签使用完整的
+`Record<keyof KernelPluginRegistrations, string>`。兼容清单中未出现的可选栏位，不允许新注册面
+存在于运行时却遗漏于确认卡片。
+
+`PluginCliCommand.help` 使用三类语义行：`command(args, description)`、
+`option(syntax, description)`、`note(text)`。参数不含宿主和顶层命令名，CLI 统一处理缩进与
+终端显示宽度。非空结构化帮助优先，旧 `usage` 继续兼容但不附加重复摘要，均缺席时显示 summary。
+开关与参数分组；关闭某个 envKey 后的连带影响使用运行时同一能力依赖解析器计算，不复制官方依赖表。
+
+`PluginDiagnostic.collect` 可缺席，统计或归档贡献不伪造健康项。保留 `unknown` 返回类型以兼容
+旧 TypeScript 插件；新作者可用 `PluginDiagnosticSnapshot` 表达原始事实和可选
+`presentation: {label, summary, detail?}`，后者是人类报告的唯一呈现口。
+原始数据仍供机器消费者和归档使用。doctor 的通用转换同时处理 CLI 的 owner:id 扁平键与
+Host 的 owner/id 分组；文本分别限制 160、1024、4096 字符，拒绝空白、控制字符、访问器，
+未知或坏呈现只给受控降级，不泄漏原始 JSON。核心报告四行稳定，插件区长度按实际贡献决定。
+索引形态由消费者显式传入 `flat` / `grouped`，不能用 owner 是否含冒号推测；这类 owner 当前可被清单解析器接受。
+
+`PluginPresentationManifest.icons` 是 owner 绑定的图标数据表，键为 `<owner>:<localId>`，
+值为 `{paths: readonly string[]}`。只接受有界 SVG path 几何语法，不接受 XML、外链、HTML、
+函数或样式。固定 24×24 视框、currentColor 描边；每批 64 枚、每枚 32 段、单段 4096 字符、
+每枚总长 16384，数值有限且绝对值不超过 1000000。与其他呈现同批原子登记、冲突拒绝、
+owner 撤销及重装隔离。新命名空间引用必须同 owner 且存在；旧 token 兼容，未知 token 注册时
+告警但只回退图标、不回退合法 tone。App 用通用 SVG 渲染器和注册表订阅消费，已挂载节点也随撤销降级。
+局部降级走独立警告记录与可选 `feedback.warning`，不冒充插件加载失败；已有 error 通道保持原语义。
+
+宿主测试只验证通用机制，使用合成贡献覆盖新增、移除、不同 owner 和多层依赖，不约束官方插件数量。
+官方工具声明与 UI 呈现完整性归发行目录，允许仅提示词插件、直接工具贡献和插件自带图标。
+这不是删掉审计，而是将插件内容约束放回发行所有者，避免 App 用源码正则生成第二张业务清单。
 
 ### 撤销授权与安装资源的 owner 寿命
 

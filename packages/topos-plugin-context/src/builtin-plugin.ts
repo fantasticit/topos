@@ -91,6 +91,7 @@ export const CONTEXT_BUILTIN_PLUGIN: KernelPluginDefinition<KernelPluginRegistry
         {
           key: 'TOPOS_MODEL_CONTEXT_WINDOW',
           description: '模型上下文窗口大小（token）；未配置时不显示用量百分比。',
+          notes: ['请填写模型实际支持的上下文窗口；系统不猜测窗口大小，以免显示误导性的用量比例。'],
         },
       ],
       label: '上下文',

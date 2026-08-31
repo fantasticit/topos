@@ -16,6 +16,18 @@ import { runInterceptors } from '@/composition/interceptors';
 const processContext = Object.freeze({ level: 'process' }) as unknown as ProcessContext;
 
 describe('内核插件纵向贡献注册面', () => {
+  it('旧诊断采集器的任意事实返回仍可注册，新呈现契约不收紧旧源码类型', async () => {
+    const registrar = createKernelPluginRegistry();
+    const collect = async (): Promise<unknown> => 42;
+    registrar.forPlugin('legacy').addDiagnostic({ id: 'raw', collect });
+    expect(
+      await registrar.diagnostics[0]?.contribution.collect?.({
+        process: processContext,
+        adapters: {},
+      }),
+    ).toBe(42);
+    registrar.dispose();
+  });
   it('重复activate在事务前拒绝，不回滚已经生效的同owner贡献', async () => {
     const registrar = createKernelPluginRegistry();
     const definition = {
@@ -243,7 +255,7 @@ describe('内核插件纵向贡献注册面', () => {
       plugin.addControlMethod({ name: 'list', run: async () => [] });
       plugin.addCliCommand({ name: id, summary: id, run: async () => 0 });
       plugin.addProcessLifecycle({ id: 'worker', install: () => undefined });
-      plugin.addDiagnostic({ id: 'health', collect: async () => id });
+      plugin.addDiagnostic({ id: 'health', collect: async () => ({ id }) });
       plugin.addScopedService({ key: `${id}.store`, scope: 'process', create: () => id });
       plugin.addRuntimeContext({ id: 'runtime', contribute: () => ({ extensions: {} }) });
     }

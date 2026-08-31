@@ -34,6 +34,8 @@ export function factsWith(overrides: {
       detail: '所承诺的文件效果均由内核强制',
       ...overrides.sandbox,
     },
-    plugins: overrides.plugins ?? { fixture: { discovered: true, names: [], detail: '目录为空' } },
+    plugins: overrides.plugins ?? {
+      'fixture:catalog': { presentation: { label: '目录', summary: '目录为空' } },
+    },
   };
 }

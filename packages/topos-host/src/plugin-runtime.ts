@@ -3,6 +3,7 @@ import {
   type KernelPluginRegistrar,
   type PluginCapability,
   type PluginDisposable,
+  type PluginProcessContext,
   type PluginProcessInstallation,
   type ProcessContext,
 } from '@topos/core';
@@ -148,23 +149,31 @@ export function createHostPluginRuntime(options: HostPluginRuntimeOptions): Host
         },
         ...(options.onProcessFailure ? { onFailure: options.onProcessFailure } : {}),
       }),
-    async diagnostics(): Promise<Readonly<Record<string, unknown>>> {
-      const grouped: Record<string, Record<string, unknown>> = Object.create(null);
-      await Promise.all(
-        options.registrar.diagnostics.map(async ({ pluginId, contribution }) => {
-          try {
-            (grouped[pluginId] ??= Object.create(null))[contribution.id] =
-              await contribution.collect(context);
-          } catch (error) {
-            (grouped[pluginId] ??= Object.create(null))[contribution.id] = {
-              error: error instanceof Error ? error.message : String(error),
-            };
-          }
-        }),
-      );
-      return Object.freeze(grouped);
-    },
+    diagnostics: () => collectDiagnostics(options.registrar, context),
     capabilities: () =>
       Object.freeze(options.registrar.capabilities.map((one) => one.contribution)),
   });
+}
+
+async function collectDiagnostics(
+  registrar: Pick<KernelPluginRegistrar, 'diagnostics'>,
+  context: PluginProcessContext,
+): Promise<Readonly<Record<string, unknown>>> {
+  const grouped: Record<string, Record<string, unknown>> = Object.create(null);
+  await Promise.all(
+    registrar.diagnostics.map(async ({ pluginId, contribution }) => {
+      if (contribution.collect === undefined) {
+        return;
+      }
+      try {
+        (grouped[pluginId] ??= Object.create(null))[contribution.id] =
+          await contribution.collect(context);
+      } catch (error) {
+        (grouped[pluginId] ??= Object.create(null))[contribution.id] = {
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }),
+  );
+  return Object.freeze(grouped);
 }

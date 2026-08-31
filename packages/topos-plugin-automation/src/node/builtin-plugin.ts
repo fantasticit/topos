@@ -129,11 +129,15 @@ export const AUTOMATION_BUILTIN_PLUGIN: KernelPluginDefinition<KernelPluginRegis
         id: 'automation.scheduler',
         targets: automationDiagnosticTargets,
         archive: automationDiagnosticArchive,
-        collect: (context) => {
+        collect: async (context) => {
           const read = hostFacts(context)?.daemonHealth;
-          return resolveSchedulerStatus(
+          const status = await resolveSchedulerStatus(
             read === undefined ? undefined : () => automationSchedulerStatusOf(read()),
           );
+          return {
+            ...status,
+            presentation: { label: '定时任务', summary: status.detail },
+          };
         },
       });
       registry.addRuntimeContext({

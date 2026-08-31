@@ -65,6 +65,7 @@ export const TEAM_BUILTIN_PLUGIN: KernelPluginDefinition<KernelPluginRegistry> =
         {
           key: 'TOPOS_TEAM',
           description: '指定团队名称；工作区无法读取该团队时明确报错，不退回单人会话。',
+          notes: ['这是团队名称，不是布尔开关；仅在会话尚未选择团队时作为初始选择。'],
         },
       ],
       requires: ['work'],

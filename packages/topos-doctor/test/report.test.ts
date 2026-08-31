@@ -14,6 +14,20 @@ import { VERDICT_LABELS, doctorReportLines } from '@/report.js';
 import { factsWith } from '@/../test/fixtures/facts.js';
 
 describe('报告的行结构', () => {
+  it('插件声明的摘要与详情进入报告，原始载荷和归属键不作为正文输出', () => {
+    const presentation = { label: '目录检查', summary: '已发现 3 项', detail: '可继续运行' };
+    const lines = doctorReportLines(
+      factsWith({
+        plugins: {
+          'fixture-owner:catalog': { presentation, secret: 'raw-payload-must-not-leak' },
+        },
+      }),
+    );
+    expect(lines.slice(4)).toEqual([
+      `${presentation.label}：${presentation.summary}`,
+      `  ${presentation.detail}`,
+    ]);
+  });
   /**
    * **出处必须自成一行，且沙箱占两行。**
    *
@@ -41,7 +55,9 @@ describe('报告的行结构', () => {
   it('只改技能这一项，只有技能那一行变', () => {
     const before = doctorReportLines(factsWith({}));
     const after = doctorReportLines(
-      factsWith({ plugins: { fixture: { discovered: false, names: [], detail: '工作区不存在' } } }),
+      factsWith({
+        plugins: { 'fixture:catalog': { presentation: { label: '目录', summary: '目录不可用' } } },
+      }),
     );
 
     expect(before.filter((line, index) => line !== after[index]).length).toBe(1);
@@ -124,7 +140,11 @@ describe('分得开的那几组状态', () => {
   it('技能发现失败与"一个技能都没有"不是同一句话', () => {
     expect(
       doctorReportLines(
-        factsWith({ plugins: { fixture: { discovered: false, detail: '工作区不存在' } } }),
+        factsWith({
+          plugins: {
+            'fixture:catalog': { presentation: { label: '目录', summary: '目录不可用' } },
+          },
+        }),
       ),
     ).not.toEqual(doctorReportLines(factsWith({})));
   });
@@ -144,7 +164,11 @@ describe('分得开的那几组状态', () => {
   it('有技能与没技能不是同一句话', () => {
     expect(
       doctorReportLines(
-        factsWith({ plugins: { fixture: { names: ['alpha', 'beta'], detail: '2 个' } } }),
+        factsWith({
+          plugins: {
+            'fixture:catalog': { presentation: { label: '目录', summary: '已发现 2 项' } },
+          },
+        }),
       ),
     ).not.toEqual(doctorReportLines(factsWith({})));
   });

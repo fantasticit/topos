@@ -1,6 +1,7 @@
 import {
   openWorkspaceContext,
   type PluginProcessContext,
+  type PluginDiagnosticSnapshot,
   type ProcessContext,
   type WorkspaceContext,
 } from '@topos/core';
@@ -48,7 +49,7 @@ export async function probeSkills(input: {
 
 export async function collectSkillDiagnostic(
   context: PluginProcessContext,
-): Promise<SkillFacts & { readonly label: string }> {
+): Promise<SkillFacts & PluginDiagnosticSnapshot> {
   const raw = context.adapters.host;
   if (
     typeof raw !== 'object' ||
@@ -63,14 +64,25 @@ export async function collectSkillDiagnostic(
       discovered: false,
       names: [],
       detail: '请先选择工作空间，再检查技能目录。',
+      presentation: {
+        label: '技能',
+        summary: '未选择工作空间',
+        detail: '请先选择工作空间，再检查技能目录。',
+      },
     };
   }
+  const facts = await probeSkills({
+    runtime: context.process,
+    userId: raw.userId,
+    workspaceId: raw.selectedWorkspaceId,
+  });
   return {
     label: '技能',
-    ...(await probeSkills({
-      runtime: context.process,
-      userId: raw.userId,
-      workspaceId: raw.selectedWorkspaceId,
-    })),
+    ...facts,
+    presentation: {
+      label: '技能',
+      summary: facts.discovered ? `已发现 ${facts.names.length} 项` : '目录检查失败',
+      ...(facts.discovered ? {} : { detail: facts.detail }),
+    },
   };
 }

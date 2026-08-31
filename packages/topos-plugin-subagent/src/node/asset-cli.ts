@@ -16,7 +16,10 @@ export function assetCliCommand(
   return {
     name,
     summary: `查看${label}`,
-    usage: [`  topos ${name} list`, `  topos ${name} show <名>`],
+    help: [
+      { kind: 'command', args: 'list', description: `列出可用${label}。` },
+      { kind: 'command', args: 'show <名>', description: `查看指定${label}的内容。` },
+    ],
     run: (context) => runAssetCli(name, label, source, context),
   };
 }

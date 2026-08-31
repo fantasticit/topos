@@ -14,7 +14,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { modelVisibleProjectorOf } from '@topos/core/extension';
-import { bootKernelPlugins, createKernelPluginRegistry } from '@topos/core';
+import {
+  bootKernelPlugins,
+  createKernelPluginRegistry,
+  pluginPromptFlag,
+  type KernelPluginDefinition,
+  type KernelPluginRegistry,
+} from '@topos/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { runCli } from '@/cli.js';
@@ -28,6 +34,39 @@ import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-
 import type { FakeModel, ModelTurn, TempHome } from '../fixtures/agent-home.js';
 
 const FIXED_TS = 1_700_000_000_000;
+const builtinProbe = vi.hoisted(() => ({
+  extension: () => [
+    {
+      name: 'probe_builtin_tool',
+      description: '发行目录探针',
+      inputSchema: { type: 'object' as const, properties: {}, required: [] },
+      execute: async () => ({ ok: true as const, output: '' }),
+    },
+  ],
+}));
+vi.mock('@topos/builtin-plugins', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@topos/builtin-plugins')>();
+  const definition: KernelPluginDefinition<KernelPluginRegistry> = {
+    manifest: {
+      id: 'vendor:builtin-probe',
+      version: '1.0.0',
+      entry: 'index.mjs',
+      registers: {
+        tools: ['probe_builtin_tool'],
+        events: [],
+        interceptors: [],
+        experts: [],
+        ui: [],
+        prompts: [],
+        commands: [],
+      },
+    },
+    activate(registry) {
+      registry.addToolExtension(builtinProbe.extension);
+    },
+  };
+  return { ...original, BUILTIN_PLUGIN_MODULES: [...original.BUILTIN_PLUGIN_MODULES, definition] };
+});
 const SILENT = { out: () => undefined, err: () => undefined };
 const homes: TempHome[] = [];
 
@@ -419,11 +458,10 @@ describe('没有终端就没有人可问', () => {
         onNotice: (line) => said.push(line),
       });
 
-      // 随发行版提供的官方插件不走外部授信闸；按运行求值的贡献仍须留在注册面。
-      expect(contributed.tools).toEqual([]);
-      expect(contributed.runtimeContexts.length).toBeGreaterThan(0);
-      // 这个外部包只贡献工具；专家面仍为空，证明它没有绕过授信。
-      expect(contributed.experts).toEqual([]);
+      // 拒绝的是外部 owner，不是贡献通道；发行包合法使用 addToolExtension。
+      expect(contributed.tools).toContain(builtinProbe.extension);
+      expect(contributed.promptFlags[pluginPromptFlag('acme')]).toBeUndefined();
+      expect(contributed.experts.some((one) => one.pluginId === 'acme')).toBe(false);
       expect(said).toEqual([expect.stringContaining('PLUGIN_UNTRUSTED')]);
     } finally {
       runtime.dispose();

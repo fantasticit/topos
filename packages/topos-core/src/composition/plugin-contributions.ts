@@ -36,7 +36,11 @@ export interface PluginCapability {
   readonly description?: string;
   readonly envKey?: string;
   /** 插件自行解释的环境配置；宿主只用于帮助展示，不推断其语义。 */
-  readonly environment?: readonly { readonly key: string; readonly description: string }[];
+  readonly environment?: readonly {
+    readonly key: string;
+    readonly description: string;
+    readonly notes?: readonly string[];
+  }[];
   readonly requires: readonly string[];
   readonly pinned?: string | undefined;
   readonly models?: readonly ModelBindingSlot[] | undefined;
@@ -99,6 +103,13 @@ export interface PluginCliServices {
 export interface PluginCliCommand {
   readonly name: string;
   readonly summary: string;
+  /** 结构化帮助；命令参数不含 topos 与顶层命令名，排版由宿主统一负责。 */
+  readonly help?: readonly (
+    | { readonly kind: 'command'; readonly args: string; readonly description: string }
+    | { readonly kind: 'option'; readonly syntax: string; readonly description: string }
+    | { readonly kind: 'note'; readonly text: string }
+  )[];
+  /** 兼容旧插件的预排版帮助；新插件使用 help，help 非空时优先。 */
   readonly usage?: readonly string[] | undefined;
   run(context: PluginCliCommandContext): number | Promise<number>;
 }
@@ -154,10 +165,25 @@ export interface PluginDiagnosticArchive {
   readonly missingResourceIds?: readonly string[];
 }
 
+/** 插件拥有诊断措辞；宿主只渲染纯数据，不解释领域载荷。 */
+export interface PluginDiagnosticPresentation {
+  readonly label: string;
+  readonly summary: string;
+  readonly detail?: string;
+}
+
+/** 原始事实保留给归档与机器消费者，presentation 是唯一面向用户的呈现入口。 */
+export interface PluginDiagnosticSnapshot {
+  readonly presentation?: PluginDiagnosticPresentation;
+  readonly [key: string]: unknown;
+}
+
 export interface PluginDiagnostic {
   readonly id: string;
   statistics?(records: SessionRecords): Readonly<Record<string, CountMap>>;
-  collect(context: PluginProcessContext): unknown | Promise<unknown>;
+  /** 仅贡献统计或归档时不声明 collect，不生成伪诊断项。 */
+  // 旧插件可返回任意事实；新作者可用 PluginDiagnosticSnapshot 声明可呈现结果。
+  collect?(context: PluginProcessContext): unknown | Promise<unknown>;
   targets?(
     context: PluginProcessContext,
     sessions: readonly PluginDiagnosticSessionRef[],

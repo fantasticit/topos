@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from 'antd';
 import { CircleCheck, CircleHelp, CircleX, RefreshCw } from 'lucide-react';
 
-import { VERDICT_LABELS, doctorVerdict, sandboxBelowRequirement } from '@topos/doctor';
+import {
+  VERDICT_LABELS,
+  doctorVerdict,
+  pluginDiagnosticReports,
+  sandboxBelowRequirement,
+} from '@topos/doctor';
 import type { RunDetail, SessionReplay } from '@topos/core/observability';
 
 import { DiagnosticsExportSection } from './DiagnosticsExportSection.js';
@@ -176,12 +181,16 @@ export function DiagnosticsCenter(props: {
               ok={report.facts.sandbox.available}
               detail={sandboxDetailOf(report)}
             />
-            {Object.entries(report.facts.plugins ?? {}).map(([owner, value]) => (
-              <details key={owner} data-plugin-diagnostic={owner}>
-                <summary>扩展诊断</summary>
-                <pre>{JSON.stringify(value, null, 2)}</pre>
-              </details>
-            ))}
+            {pluginDiagnosticReports(report.facts.plugins).map(
+              ({ key, label, summary, detail }) => (
+                <details key={key} data-plugin-diagnostic={key}>
+                  <summary>
+                    {label}：{summary}
+                  </summary>
+                  {detail === undefined ? null : <p>{detail}</p>}
+                </details>
+              ),
+            )}
           </div>
         )}
       </section>

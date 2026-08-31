@@ -40,6 +40,7 @@ import {
 } from '@topos/core/plugin-commands';
 
 import { contextUsage, formatContextUsage } from '../render/usage.js';
+import { terminalWidth as widthOf } from '../terminal-width.js';
 import type { UsageSettings } from '../render/usage.js';
 
 import type { ReplStateStore } from './state.js';
@@ -101,17 +102,6 @@ interface CommandFace {
 
 function label(command: CommandFace): string {
   return command.argHint === undefined ? `/${command.name}` : `/${command.name} ${command.argHint}`;
-}
-
-/** 东亚宽字符。`padEnd` 按码元算，一行里有中文就会排歪——清单是要被扫读的。 */
-const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹯＀-｠￠-￦]/u;
-
-function widthOf(text: string): number {
-  let width = 0;
-  for (const character of text) {
-    width += WIDE.test(character) ? 2 : 1;
-  }
-  return width;
 }
 
 /**

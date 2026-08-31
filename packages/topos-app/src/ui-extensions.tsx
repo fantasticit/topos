@@ -11,8 +11,9 @@ import {
 import { createUiMountController } from './ui-mount-controller.js';
 import { BUILTIN_UI_MODULES } from '@topos/builtin-plugins/ui';
 
-import { reportUiActivationFailure } from './ui-activation-failures.js';
-export { appUiActivationFailures } from './ui-activation-failures.js';
+import { reportUiActivationFailure, reportUiActivationWarning } from './ui-activation-failures.js';
+import { AGENT_ICON_KEYS } from './agent-icon-keys.js';
+export { appUiActivationFailures, appUiActivationWarnings } from './ui-activation-failures.js';
 const observerOptions = {
   onObserverError(error: unknown) {
     reportUiActivationFailure(
@@ -22,7 +23,16 @@ const observerOptions = {
   },
 };
 export const appUiExtensions = createUiExtensionRegistry(observerOptions);
-export const appPresentations = createPresentationRegistry(observerOptions);
+export const appPresentations = createPresentationRegistry({
+  ...observerOptions,
+  hostIconKeys: AGENT_ICON_KEYS,
+  onIconWarning(owner, key) {
+    reportUiActivationWarning(
+      owner,
+      `插件图标“${key}”未定义，已使用默认图标，其他功能不受影响。请检查插件呈现清单并更新插件。`,
+    );
+  },
+});
 
 export const appUiModuleHost: ReturnType<typeof createUiModuleHost> = createUiModuleHost(
   appUiExtensions,

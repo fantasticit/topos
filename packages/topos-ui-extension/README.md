@@ -45,6 +45,24 @@ UI 模块导出 `owner` 和 `activateUi(registrar)`，通过 registrar 注册。
 
 模块契约见 [src/module.ts](src/module.ts)，呈现数据契约见 [src/presentation-types.ts](src/presentation-types.ts)。
 
+## 插件自带图标
+
+`presentation.icons` 按 `<owner>:<localId>` 声明 `{paths: readonly string[]}`，工具、执行者和事件呈现的 `icon` 引用完整键。例如：
+
+```ts
+import type { PluginPresentationManifest } from '@topos/ui-extension';
+
+const icon = `${owner}:clock`;
+const presentation = {
+  icons: { [icon]: { paths: ['M 12 4 L 12 12 L 18 12'] } },
+  tools: { clock_read: { label: '读取时间', tone: 'cyan', icon, output: 'plain' } },
+} satisfies PluginPresentationManifest;
+```
+
+图标固定 24×24 视框、`currentColor` 描边，随宿主主题变化；不接受 SVG/XML、外链、样式或函数。每批最多 64 枚、每枚 32 段，单段 4096 字符、每枚总长 16384，数值有限且绝对值不超过 1000000。几何格式、owner、悬空引用与冲突在注册时校验，图标与其余呈现原子登记并随 owner 撤销。App 的已挂载图标订阅注册表，撤销后立即降级。
+
+旧字符串 token 继续兼容，未知 token 只回退图标，不丢失合法 tone。宿主可用 `hostIconKeys` 与 `onIconWarning` 观察兼容降级；App 将其保留为非阻断警告。可选 `services.feedback.warning` 与 `error` 分离，缺少警告出口不能冒充加载失败。
+
 ## 独立发行与验证
 
 `toposKernel.registers.ui` 指向包内唯一 ESM 入口，可由模块 `styles` 声明同包 CSS。动态资源 URL 不保证源码相对 import 语义；官方构建使用 [build-plugin-ui.mjs](../../tools/build-plugin-ui.mjs) 生成自包含 JS/CSS，并拒绝悬空的外部依赖。独立项目须提供等价流程。

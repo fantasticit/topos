@@ -1,4 +1,4 @@
-import { ConfigProvider } from 'antd';
+import { ConfigProvider, message as antdMessage } from 'antd';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { AppShell } from './AppShell.js';
@@ -87,6 +87,7 @@ function transcriptOf(
 export function App(props: AppProps) {
   useWindowChrome();
   usePointerModality();
+  const [feedback, feedbackHolder] = antdMessage.useMessage();
   const [state, dispatch] = useReducer(reduceApp, props.initial ?? initialState());
   const [live, dispatchLive] = useReducer(reduceLive, emptyLive());
   const currentRef = useRef(state.currentSessionId);
@@ -135,9 +136,14 @@ export function App(props: AppProps) {
       ...base(owner),
       sessions: uiSessions,
       appearance: appearanceService,
-      feedback: { error: (message: string) => dispatchLive({ type: 'error', message }) },
+      feedback: {
+        error: (message: string) => dispatchLive({ type: 'error', message }),
+        warning: (message: string) => {
+          void feedback.warning(message);
+        },
+      },
     });
-  }, [bridge, appearanceService, uiSessions]);
+  }, [bridge, appearanceService, uiSessions, feedback]);
   useUiModuleConnections(uiServices, live.capabilities);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
@@ -239,6 +245,7 @@ export function App(props: AppProps) {
       theme={antdTheme(state.scheme, state.typeSize, wallpaper, surface)}
       button={{ autoInsertSpace: false }}
     >
+      {feedbackHolder}
       {/*
        * **头像的加载器包在这里，只此一处。** 它是这棵树里唯一走 context 的东西，
        * 理由整段写在 `AgentAvatar.tsx` 上：头像出现的地方全是叶子（目录卡、转录行、

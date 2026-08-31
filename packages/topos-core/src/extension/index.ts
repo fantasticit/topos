@@ -83,6 +83,8 @@ export type {
   PluginControlContext,
   PluginControlMethod,
   PluginDiagnostic,
+  PluginDiagnosticPresentation,
+  PluginDiagnosticSnapshot,
   PluginDiagnosticSessionRef,
   PluginDiagnosticResource,
   PluginDiagnosticTarget,

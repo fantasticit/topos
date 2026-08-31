@@ -231,7 +231,7 @@ function formatOf(value: unknown): 'markdown' | 'plain' | 'prose' {
 /**
  * 把一份外来的值读成呈现描述。**读不出就 `undefined`**，由调用方退回通用提示行。
  *
- * 它是纯函数：同样的输入永远给同样的输出，不看时钟、不看全局、不发请求。
+ * 不发请求；图标按当前呈现注册表解析，插件未安装时使用宿主兜底。
  */
 export function presentationOf(value: unknown): Presentation | undefined {
   const record = recordOf(value);

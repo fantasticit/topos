@@ -14,6 +14,7 @@ import type {
 import { BUILTIN_PLUGIN_MODULES } from '@topos/builtin-plugins';
 import { enabledPluginCapabilities } from './plugin-capabilities.js';
 import type { EnvTable } from './config.js';
+import { renderPluginCliHelp } from './plugin-cli-help.js';
 
 /**
  * 核心顶层命令的闭集。
@@ -87,20 +88,5 @@ export function pluginCliUsage(
   contributions: PluginCliCommands,
   capabilities: PluginCliCapabilities = [],
 ): string {
-  const lines = contributions.flatMap(({ command }) => [
-    `  topos ${command.name}                 ${command.summary}`,
-    ...(command.usage ?? []),
-  ]);
-  const environment = capabilities.flatMap(({ contribution }) => [
-    ...(contribution.envKey === undefined
-      ? []
-      : [
-          `  ${contribution.envKey}    ${contribution.label ?? contribution.id}开关（设 0 关闭，依赖以插件声明为准）。`,
-        ]),
-    ...(contribution.environment ?? []).map((item) => `  ${item.key}    ${item.description}`),
-  ]);
-  return [
-    lines.length === 0 ? '' : `\n官方插件命令：\n${lines.join('\n')}`,
-    environment.length === 0 ? '' : `\n插件环境配置：\n${environment.join('\n')}`,
-  ].join('');
+  return renderPluginCliHelp(contributions, capabilities);
 }

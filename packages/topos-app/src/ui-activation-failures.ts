@@ -1,7 +1,10 @@
 type FailureObserver = (owner: string, message: string) => void;
 
 export const appUiActivationFailures = new Map<string, string>();
+/** 注册成功但发生局部降级；与加载失败分别保存，不能互相覆盖。 */
+export const appUiActivationWarnings = new Map<string, string>();
 const observers = new Set<FailureObserver>();
+const warningObservers = new Set<FailureObserver>();
 
 function notify(observer: FailureObserver, owner: string, message: string): void {
   try {
@@ -27,5 +30,22 @@ export function subscribeUiActivationFailures(observer: FailureObserver): () => 
   }
   return () => {
     observers.delete(observer);
+  };
+}
+
+export function reportUiActivationWarning(owner: string, message: string): void {
+  appUiActivationWarnings.set(owner, message);
+  for (const observer of warningObservers) {
+    notify(observer, owner, message);
+  }
+}
+
+export function subscribeUiActivationWarnings(observer: FailureObserver): () => void {
+  warningObservers.add(observer);
+  for (const [owner, message] of [...appUiActivationWarnings]) {
+    notify(observer, owner, message);
+  }
+  return () => {
+    warningObservers.delete(observer);
   };
 }

@@ -103,7 +103,10 @@ describe('官方插件独立发行合同', () => {
               .filter((one) => one.pluginId === owner)
               .map((one) => one.contribution.id),
           ).toEqual(declared.runtime ?? []);
-          expect(declared.ui).toEqual(['dist/ui/bundle.js']);
+          for (const entry of declared.ui ?? []) {
+            const bytes = await readFile(path.join(layout.pluginsDir, packageName, entry));
+            expect(bytes.byteLength).toBeGreaterThan(0);
+          }
         }
         const after = await surveyKernelPlugins({ layout });
         expect(after.entries.every((one) => one.verdict.kind === 'trusted')).toBe(true);

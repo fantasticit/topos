@@ -1,5 +1,17 @@
 import type { UiDisposer } from './types.js';
 import type { SummarySpec } from './summary.js';
+import type { UiRegistryOptions } from './registry-notifications.js';
+
+/** 固定 24×24 视框、currentColor 描边的几何数据，不接受 SVG 标记或外部资源。 */
+export interface PresentationIcon {
+  readonly paths: readonly string[];
+}
+
+export interface PresentationRegistryOptions extends UiRegistryOptions {
+  /** 宿主提供兼容 token；自定义图标不依赖这份集合。 */
+  readonly hostIconKeys?: readonly string[];
+  readonly onIconWarning?: (owner: string, key: string) => void;
+}
 
 export interface ToolPresentation {
   /** 仅在同次工具调用被该 owner 的公开引用承接时隐藏成功工具行。 */
@@ -43,6 +55,8 @@ export interface ReplayPresentation {
   readonly contextEffect?: 'historical-only';
 }
 export interface PluginPresentationManifest {
+  /** 键必须是当前 owner 的 <owner>:<localId>，icon 字段直接引用该键。 */
+  readonly icons?: Readonly<Record<string, PresentationIcon>>;
   readonly replay?: Readonly<Record<string, ReplayPresentation>>;
   readonly tools?: Readonly<Record<string, ToolPresentation>> | undefined;
   readonly toolPatterns?: readonly ToolPresentationPattern[] | undefined;
@@ -54,6 +68,7 @@ type Owned<T> = T & { readonly owner: string };
 
 export interface PresentationRegistry {
   register(owner: string, manifest: PluginPresentationManifest): UiDisposer;
+  icon(key: string): Owned<PresentationIcon> | undefined;
   replay(key: string): Owned<ReplayPresentation> | undefined;
   tool(name: string): Owned<ToolPresentation> | undefined;
   assignee(key: string): Owned<AssigneePresentation> | undefined;

@@ -6,6 +6,17 @@ import { createHostPluginRuntime } from '@/plugin-runtime';
 const process = Object.freeze({ level: 'process' }) as unknown as ProcessContext;
 
 describe('host 通用插件运行时', () => {
+  it('仅统计贡献不产生诊断，同时保留诊断原始事实与归档', async () => {
+    const registrar = createKernelPluginRegistry();
+    const plugin = registrar.forPlugin('fixture');
+    plugin.addDiagnostic({ id: 'statistics', statistics: () => ({ calls: { total: 2 } }) });
+    plugin.addDiagnostic({ id: 'health', collect: () => ({ state: 'running' }) });
+    const runtime = createHostPluginRuntime({ process, adapters: {}, registrar });
+    expect(await runtime.diagnostics()).toEqual({ fixture: { health: { state: 'running' } } });
+    expect(registrar.diagnostics[0]?.contribution.statistics?.([])).toEqual({
+      calls: { total: 2 },
+    });
+  });
   it('目录查询只执行显式标记的只读方法，保留canonical owner', async () => {
     const registrar = createKernelPluginRegistry();
     const hidden = vi.fn();

@@ -63,7 +63,6 @@ export const SUBAGENT_BUILTIN_PLUGIN: KernelPluginDefinition<KernelPluginRegistr
     });
     registry.addDiagnostic({
       id: 'subagent.statistics',
-      collect: () => ({ label: '子代理' }),
       statistics: subagentStatistics,
     });
     registry.addCliCommand(EXPERT_CLI_COMMAND);

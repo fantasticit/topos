@@ -99,6 +99,9 @@ export async function collectDoctorFacts(deps: DoctorDeps): Promise<DoctorFacts>
     });
     const diagnostics: Record<string, unknown> = {};
     for (const { pluginId, contribution } of plugins.diagnostics) {
+      if (contribution.collect === undefined) {
+        continue;
+      }
       try {
         diagnostics[`${pluginId}:${contribution.id}`] = await contribution.collect({
           process: runtime,

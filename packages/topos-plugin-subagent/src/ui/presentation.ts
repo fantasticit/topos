@@ -75,7 +75,6 @@ export const presentation: PluginPresentationManifest = {
       icon: 'telescope',
       output: 'markdown',
     },
-    expert_create: { label: '新建专家', tone: 'teal', icon: 'bot', output: 'markdown' },
   },
   assignees: {
     'topos.subagent': { label: '子代理', tone: 'violet', kind: 'subagent', icon: 'bot' },

@@ -5,6 +5,7 @@
  * 平台，界面要摆成卡片），而"沙箱那一格重画一下"不该逼任何人回头去解析文案。
  */
 import { sandboxBelowRequirement } from './facts.js';
+import { pluginDiagnosticReports } from './plugin-report.js';
 import type {
   DoctorFacts,
   DoctorVerdict,
@@ -73,16 +74,16 @@ function sandboxLines(facts: SandboxFacts): readonly string[] {
 }
 
 /**
- * 报告正文。行数**不随事实变化**：沙箱那一项在两个分支上都是两行，
- * 少一行会让按下标取用的调用方全部错位。
+ * 报告正文。核心四行保持稳定；插件区按诊断数量与可选详情扩展，不提供固定总行数。
  */
 export function doctorReportLines(facts: DoctorFacts): readonly string[] {
   return [
     endpointLine(facts.endpoint),
     sourceLine(facts.endpoint.sources),
     ...sandboxLines(facts.sandbox),
-    ...Object.entries(facts.plugins ?? {})
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([owner, value]) => `${owner}：${JSON.stringify(value)}`),
+    ...pluginDiagnosticReports(facts.plugins, 'flat').flatMap(({ label, summary, detail }) => [
+      `${label}：${summary}`,
+      ...(detail === undefined ? [] : [`  ${detail}`]),
+    ]),
   ];
 }

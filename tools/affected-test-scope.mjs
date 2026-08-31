@@ -23,12 +23,12 @@ export const SOURCE_AUDIT_TESTS = new Map([
     '@topos/app',
     [
       'test/tool-labels.test.ts',
-      'test/plugin-display-vocabulary.test.ts',
       'test/kernel-plugin-registers-parity.test.ts',
       'test/user-stop-reason-single-source.test.ts',
       'test/vite-plugin-host.test.ts',
     ],
   ],
+  ['@topos/builtin-plugins', ['test/ui.test.ts']],
   [
     '@topos/core',
     [
@@ -82,6 +82,50 @@ const PROJECT_SKILL_PREFIXES = [
   '.cursor/rules/',
 ];
 const TARGETED_TESTS_BY_FILE = new Map([
+  [
+    'packages/topos-app/src/App.tsx',
+    ['test/app.behavior.test.tsx', 'test/ui-activation-feedback.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/AgentIcon.tsx',
+    ['test/agent-icon.test.tsx', 'test/presentation-render.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/agent-icon-keys.ts',
+    ['test/agent-icon.test.tsx', 'test/agent-identity.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/agent-identity.ts',
+    ['test/agent-identity.test.ts', 'test/tool-labels.test.ts', 'test/agent-icon.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/DiagnosticsCenter.tsx',
+    ['test/diagnostics-center.test.tsx', 'test/diagnostics-settings.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/presentation.ts',
+    [
+      'test/presentation.test.ts',
+      'test/presentation-render.test.tsx',
+      'test/plugin-display-vocabulary.test.ts',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ui-activation-failures.ts',
+    ['test/ui-activation-feedback.test.ts', 'test/ui-activation-failures.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/ui-extensions.tsx',
+    [
+      'test/ui-extension-host.test.tsx',
+      'test/ui-module-enable-wire.test.tsx',
+      'test/agent-icon.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/use-ui-module-connections.ts',
+    ['test/ui-activation-feedback.test.ts', 'test/ui-module-enable-wire.test.tsx'],
+  ],
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],

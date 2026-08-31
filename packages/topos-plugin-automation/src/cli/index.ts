@@ -6,12 +6,12 @@ import { AUTOMATION_CLI_EXIT_CODES, automationCommand } from './command.js';
 export const AUTOMATION_CLI_COMMAND: PluginCliCommand = {
   name: 'automation',
   summary: '查看、启用、停用或删除本用户的定时任务',
-  usage: [
-    '  topos automation list',
-    '  topos automation show <标识>',
-    '  topos automation rm <标识>',
-    '  topos automation enable|disable <标识>',
-    '  新建定时任务请在会话中直接向模型提出。',
+  help: [
+    { kind: 'command', args: 'list', description: '列出当前用户的定时任务。' },
+    { kind: 'command', args: 'show <标识>', description: '查看定时任务详情。' },
+    { kind: 'command', args: 'rm <标识>', description: '删除定时任务。' },
+    { kind: 'command', args: 'enable|disable <标识>', description: '启用或停用定时任务。' },
+    { kind: 'note', text: '新建定时任务请在会话中向模型提出。' },
   ],
   async run(context) {
     const parsed = parseAutomationArgs(context.argv);

@@ -50,7 +50,13 @@ export interface UiServices {
   readonly inlineText?: UiMarkdown | undefined;
   readonly presentation?: { assignee(key: string): AssigneePresentation | undefined } | undefined;
   readonly configuration?: UiConfiguration | undefined;
-  readonly feedback?: { error(message: string): void } | undefined;
+  readonly feedback?:
+    | {
+        error(message: string): void;
+        /** 非阻断降级；缺少出口时仍保留诊断，不冒充加载失败。 */
+        warning?(message: string): void;
+      }
+    | undefined;
   readonly appearance?: UiAppearance | undefined;
   readonly files?: UiFiles | undefined;
   readonly markdown?: UiMarkdown | undefined;

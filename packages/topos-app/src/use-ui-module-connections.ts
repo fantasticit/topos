@@ -2,7 +2,10 @@ import { useEffect } from 'react';
 import type { UiServicesFactory } from '@topos/ui-extension';
 import { appUiModuleHost } from './ui-extensions.js';
 import type { CapabilityRow } from './live-state.js';
-import { subscribeUiActivationFailures } from './ui-activation-failures.js';
+import {
+  subscribeUiActivationFailures,
+  subscribeUiActivationWarnings,
+} from './ui-activation-failures.js';
 
 export function useUiModuleConnections(
   services: UiServicesFactory,
@@ -14,10 +17,14 @@ export function useUiModuleConnections(
         `插件界面加载失败：${message}。请重新启用插件；如仍失败，请查看诊断。`,
       );
     });
+    const offWarnings = subscribeUiActivationWarnings((owner, message) => {
+      services(owner).feedback?.warning?.(message);
+    });
     appUiModuleHost.setServices(services);
     return () => {
       appUiModuleHost.setServices(undefined);
       off();
+      offWarnings();
     };
   }, [services]);
   useEffect(() => {

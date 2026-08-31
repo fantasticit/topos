@@ -5,14 +5,18 @@ import { skillCommand } from './command.js';
 export const SKILL_CLI_COMMAND: PluginCliCommand = {
   name: 'skill',
   summary: '管理技能',
-  usage: [
-    '  topos skill list              列出**模型看得见的那一份**技能清单（三层叠加：',
-    '                                包自带 + <home>/skills + <ws>/skills）',
-    '  topos skill add <源>          从**本地目录**或 **git 地址**装一份技能',
-    '    --as <名>                   改名装（源里只有一个技能时可用）',
-    '    --force                     覆盖同名的那一份（缺省拒绝，不静默覆盖）',
-    '                                技能正文会原样进模型上下文——装之前自己读一遍。',
-    '  topos skill remove <名>',
+  help: [
+    { kind: 'command', args: 'list', description: '列出模型可用的技能。' },
+    { kind: 'note', text: '合并内置技能、用户目录 <home>/skills 与工作区目录 <ws>/skills。' },
+    { kind: 'command', args: 'add <源>', description: '从本地目录或 Git 地址安装技能。' },
+    {
+      kind: 'option',
+      syntax: '--as <名>',
+      description: '以指定名称安装；源中只有一个技能时可用。',
+    },
+    { kind: 'option', syntax: '--force', description: '覆盖同名技能；默认拒绝覆盖。' },
+    { kind: 'note', text: '技能正文会进入模型上下文，请在安装前审阅内容。' },
+    { kind: 'command', args: 'remove <名>', description: '移除指定技能。' },
   ],
   run(context) {
     const command = parseSkill(context.argv);

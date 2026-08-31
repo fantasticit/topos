@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { SANDBOX_ENFORCEMENTS } from '@topos/core';
+import { pluginDiagnosticReports } from '@topos/doctor';
 import type { SandboxEnforcement } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -104,12 +105,52 @@ function factsWith(overrides: {
         names: [],
         detail: '工作区里没有技能目录',
         ...overrides.skills,
+        presentation: {
+          label: '技能',
+          summary: [
+            overrides.skills?.detail ?? '目录为空',
+            ...(overrides.skills?.names ?? []),
+          ].join('，'),
+        },
       },
     },
   };
 }
 
 describe('端点连通性：真去问，不看配置里写了什么', () => {
+  it.each([42, { state: 'raw-state' }])(
+    '没有 presentation 的旧诊断 %j 仍能生成报告',
+    async (snapshot) => {
+      const base = await collectDoctorFacts({
+        io: capture().io,
+        env: { [ENV_KEYS.home]: home().home },
+        probeEndpoint: REACHABLE,
+      });
+      const facts = { ...base, plugins: { 'probe:legacy': snapshot } };
+      const reports = pluginDiagnosticReports(facts.plugins, 'flat');
+      expect(reports).toHaveLength(1);
+      expect(formatDoctor(facts)).toContain(`${reports[0]?.label}：${reports[0]?.summary}`);
+      expect(formatDoctor(facts)).not.toContain('probe:legacy');
+      expect(formatDoctor(facts)).not.toContain('raw-state');
+    },
+  );
+  it('真实插件诊断给出可读摘要，统计贡献不污染 doctor 正文', async () => {
+    const facts = await collectDoctorFacts({
+      io: capture().io,
+      env: { [ENV_KEYS.home]: home().home },
+      probeEndpoint: REACHABLE,
+    });
+    const keys = Object.keys(facts.plugins ?? {});
+    expect(keys).toContain(SKILL_DIAGNOSTIC);
+    expect(keys.some((key) => key.endsWith('subagent.statistics'))).toBe(false);
+    const reports = pluginDiagnosticReports(facts.plugins, 'flat');
+    expect(reports.map((one) => one.key).sort()).toEqual([...keys].sort());
+    for (const report of reports) {
+      expect(formatDoctor(facts)).toContain(`${report.label}：${report.summary}`);
+      expect(formatDoctor(facts)).not.toContain(report.key);
+    }
+    expect(reports).toHaveLength(keys.length);
+  });
   it('未配置端点时点名缺了哪几项，且**一个请求都不发**', async () => {
     let probed = 0;
     const facts = await collectDoctorFacts({
@@ -383,7 +424,7 @@ describe('输出契约：结构与事实', () => {
     return body.map((line) => line.startsWith('  '));
   }
 
-  const SECTIONS = ['端点', '沙箱', SKILL_DIAGNOSTIC];
+  const SECTIONS = ['端点', '沙箱', '技能'];
   /** 段首、详情、段首、详情、段首——「把两行并成一行」正是要抓的那种改动。 */
   const INDENTS = [false, true, false, true, false];
 

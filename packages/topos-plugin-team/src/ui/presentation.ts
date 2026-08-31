@@ -2,6 +2,7 @@ import type { PluginPresentationManifest } from '@topos/ui-extension';
 
 export const presentation: PluginPresentationManifest = {
   tools: {
+    expert_create: { label: '新建专家', tone: 'teal', icon: 'bot', output: 'markdown' },
     blackboard_read: {
       label: '读取黑板',
       tone: 'teal',

@@ -1,5 +1,7 @@
 import { toolLabelOf } from './process-names.js';
 import { appPresentations } from './ui-extensions.js';
+import { FALLBACK_ICON, isBuiltinAgentIconKey, type AgentIconKey } from './agent-icon-keys.js';
+export { AGENT_ICON_KEYS, FALLBACK_ICON, type AgentIconKey } from './agent-icon-keys.js';
 
 export const AGENT_TONES = [
   'slate',
@@ -15,57 +17,15 @@ export const AGENT_TONES = [
 
 export type AgentTone = (typeof AGENT_TONES)[number];
 
-export const AGENT_ICON_KEYS = [
-  'bot',
-  'eraser',
-  'telescope',
-  'list-tree',
-  'clipboard-check',
-  'shield-check',
-  'pen-line',
-  'file-text',
-  'file-pen',
-  'square-pen',
-  'terminal',
-  'file-search',
-  'search',
-  'puzzle',
-  'list-checks',
-  'notebook-pen',
-  'database',
-  'users-round',
-  'messages-square',
-  'workflow',
-  'message-question',
-  'plug',
-  'wrench',
-  'brain',
-  'bug',
-  'hammer',
-  'compass',
-  'package-check',
-  'package-open',
-  'package-search',
-  'paperclip',
-  'image',
-  'hourglass',
-  'user-round-plus',
-  'download',
-  'circle-stop',
-  // 外观那一族。**没有拿现成的凑**：`image` 已经归看图 / 画图，混用会让「换了个
-  // 主题」在一屏过程里读成「又生成了一张图」。
-  'palette',
-  'paintbrush',
-  'type',
-] as const;
-
-export type AgentIconKey = (typeof AGENT_ICON_KEYS)[number];
-
-export const FALLBACK_ICON: AgentIconKey = 'puzzle';
 export const FALLBACK_TONE: AgentTone = 'slate';
 
 export function iconKeyOf(value: unknown): AgentIconKey {
-  return AGENT_ICON_KEYS.includes(value as AgentIconKey) ? (value as AgentIconKey) : FALLBACK_ICON;
+  if (isBuiltinAgentIconKey(value)) {
+    return value;
+  }
+  return typeof value === 'string' && appPresentations.icon(value) !== undefined
+    ? (value as AgentIconKey)
+    : FALLBACK_ICON;
 }
 
 export function toneOf(value: unknown): AgentTone {
@@ -100,13 +60,6 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   Glob: { tone: 'cyan', icon: 'file-search' },
   Grep: { tone: 'cyan', icon: 'search' },
 
-  // 召集与组建与黑板同色：它们是同一件事的三个面（带上谁、写给谁看）。
-
-  // 画图与看图同形不同色：图标闭集里只有 `image` 一枚，为一个工具新增键要同时动
-  // 闭集、`AgentIcon.tsx` 的 `Record` 与真实的 Lucide 组件三处，不成比例。
-  // 色调担起区分：看图是读、画图是写，与 `memory_search`/`memory_write` 同一条路数。
-  // 与 `theme_list` 同规矩：同族共色，列清单那一件用族里已有的图标即可——
-  // 三件事在转录里靠中文名区分，不必为一次只读的枚举再占一枚图标。
   ask_user: { tone: 'amber', icon: 'message-question' },
 };
 
@@ -116,10 +69,8 @@ export function toolIdentityOf(name: string | undefined): AgentIdentity {
   }
   const presentation = appPresentations.tool(name);
   const contributed =
-    presentation !== undefined &&
-    (AGENT_TONES as readonly string[]).includes(presentation.tone) &&
-    (AGENT_ICON_KEYS as readonly string[]).includes(presentation.icon)
-      ? { tone: presentation.tone as AgentTone, icon: presentation.icon as AgentIconKey }
+    presentation !== undefined
+      ? { tone: toneOf(presentation.tone), icon: iconKeyOf(presentation.icon) }
       : undefined;
   const known = contributed ?? TOOL_IDENTITY[name];
   const label = toolLabelOf(name);

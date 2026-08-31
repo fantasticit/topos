@@ -246,6 +246,8 @@ export type {
   PluginControlContext,
   PluginControlMethod,
   PluginDiagnostic,
+  PluginDiagnosticPresentation,
+  PluginDiagnosticSnapshot,
   PluginEventPresentation,
   PluginDiagnosticSessionRef,
   PluginDiagnosticResource,

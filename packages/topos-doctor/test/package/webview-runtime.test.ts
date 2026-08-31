@@ -115,7 +115,7 @@ describe('裸包名在取不到 node: 内置模块的环境里', () => {
     expect(probe.globalTrapArmedBy).toContain(probe.sentinels.global);
   });
 
-  it('裸包名 import 得进来，七个导出一个不少', () => {
+  it('裸包名 import 得进来，公开导出一个不少', () => {
     expect(probe.usedError).toBeNull();
     expect(probe.exportNames).toEqual([
       'FAILURE_CAUSES',
@@ -124,6 +124,7 @@ describe('裸包名在取不到 node: 内置模块的环境里', () => {
       'doctorReportLines',
       'doctorVerdict',
       'failureRemedyOf',
+      'pluginDiagnosticReports',
       'sandboxBelowRequirement',
     ]);
   });
