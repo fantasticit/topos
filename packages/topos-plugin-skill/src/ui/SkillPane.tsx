@@ -125,33 +125,39 @@ function ConnectedSkillPane(props: {
     );
   };
   return (
-    <section data-skill-pane="true">
+    <section data-skill-pane="true" className={styles.skillPane}>
       <div className={styles.tools} data-catalog-tools="true">
-        <span data-skill-installed={snapshot.skills.length} className={styles.installed}>
-          已安装 {snapshot.skills.length}
-        </span>
-        <Button size="small" data-install-skill="true" onClick={() => setInstalling(true)}>
-          安装技能
-        </Button>
-        <Input
-          allowClear
-          prefix={<Search size={14} />}
-          aria-label="搜索技能"
-          data-asset-search="true"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <Select
-          aria-label="筛选技能来源"
-          value={origin}
-          options={[
-            { value: 'all', label: '全部来源' },
-            { value: 'builtin', label: '内置' },
-            { value: 'user', label: '用户级' },
-            { value: 'workspace', label: '工作区' },
-          ]}
-          onChange={setOrigin}
-        />
+        <div className={styles.toolsActions}>
+          <span data-skill-installed={snapshot.skills.length} className={styles.installed}>
+            已安装 {snapshot.skills.length}
+          </span>
+          <Button data-install-skill="true" onClick={() => setInstalling(true)}>
+            安装技能
+          </Button>
+        </div>
+        <div className={styles.toolsFilters}>
+          <Input
+            className={styles.toolsSearch}
+            allowClear
+            prefix={<Search size={14} />}
+            aria-label="搜索技能"
+            data-asset-search="true"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <Select
+            className={styles.originFilter ?? ''}
+            aria-label="筛选技能来源"
+            value={origin}
+            options={[
+              { value: 'all', label: '全部来源' },
+              { value: 'builtin', label: '内置' },
+              { value: 'user', label: '用户级' },
+              { value: 'workspace', label: '工作区' },
+            ]}
+            onChange={setOrigin}
+          />
+        </div>
       </div>
       {(snapshot.error ?? error) === '' || (snapshot.error ?? error) === undefined ? null : (
         <Alert type="error" title={snapshot.error ?? error} />

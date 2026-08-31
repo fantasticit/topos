@@ -2,6 +2,7 @@ import { Alert, Button } from 'antd';
 import { useEffect, useState } from 'react';
 import type { UiCatalogProvider, UiServices } from '@topos/ui-extension';
 import { owner } from './skill-controller.js';
+import styles from './app-panes.module.css';
 
 function providerWithSkills(providers: readonly UiCatalogProvider[]): string | undefined {
   return providers.find(({ items }) => {
@@ -81,8 +82,8 @@ export function DormantSkills(props: { services: UiServices; workspaceId: string
   return (
     <>
       {count === 0 ? null : (
-        <div data-dormant-skills={count}>
-          另有 {count} 个技能由已安装的专家或团队提供，选择相应能力后可用。
+        <div data-dormant-skills={count} className={styles.dormantSkills}>
+          <span>另有 {count} 个技能由已安装的专家或团队提供，选择相应能力后可用。</span>
           <Button type="link" data-dormant-skills-open="true" onClick={open}>
             查看提供者
           </Button>

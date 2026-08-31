@@ -80,10 +80,35 @@
   gap: 16px;
 }
 
+.skillPane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .tools {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  min-width: 0;
+}
+
+.toolsActions,
+.toolsFilters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolsActions {
+  flex: none;
+}
+
+.toolsFilters {
+  flex: 1 1 280px;
+  max-width: 448px;
   min-width: 0;
 }
 
@@ -109,13 +134,9 @@
   cursor: pointer;
 }
 
-.toolsSearch {
-  min-width: 120px;
-  flex: 1 1 160px;
-}
-
-.toolsSearch :global(.ant-input-affix-wrapper) {
-  width: 100%;
+.toolsFilters .toolsSearch {
+  min-width: 0;
+  flex: 1;
 }
 
 .originFilter {
@@ -307,10 +328,6 @@
     align-items: stretch;
     flex-wrap: wrap;
   }
-
-  .toolsSearch {
-    min-width: 220px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -341,11 +358,6 @@
 
   .tools {
     width: 100%;
-  }
-
-  .toolsSearch {
-    min-width: 0;
-    flex: 1 1 140px;
   }
 
   .originFilter {
