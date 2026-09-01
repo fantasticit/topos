@@ -490,7 +490,7 @@ describe('等终态', () => {
   it('解析不到的标识当作不必等——一条不在树上的记录永远等不到终态', async () => {
     const bench = await makeBench();
 
-    expect(await awaitTerminal(bench.store, ['查无此项'], { attempts: 1 })).toBe(true);
+    expect(await awaitTerminal(bench.store, [{ workId: '查无此项' }], { budgetMs: 0 })).toBe(true);
   });
 
   it('还在进行中的项等不到，预算用完如实交出 false', async () => {
@@ -498,9 +498,167 @@ describe('等终态', () => {
     await bench.seed([forMember('t1', '撰稿')]);
     await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
 
-    expect(await awaitTerminal(bench.store, ['t1'], { attempts: 2, tick: async () => {} })).toBe(
-      false,
-    );
+    expect(
+      await awaitTerminal(bench.store, [{ workId: 't1' }], { budgetMs: 0, tick: async () => {} }),
+    ).toBe(false);
+  });
+
+  /**
+   * **预算是墙钟，不是轮数。**
+   *
+   * 上一版是「400 轮 × 5ms ≈ 2 秒」，而那个约等号随会话长度整体失真——一轮
+   * `store.load()` 要把会话事件流整条读回来重放。判据因此落在**注入的钟**上：
+   * 一趟等待里读了几次盘不重要，越过那条墙钟线之后必须停。
+   */
+  it('墙钟到点就停，与轮数无关', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿')]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+    let clock = 0;
+    let ticks = 0;
+
+    const settled = await awaitTerminal(bench.store, [{ workId: 't1' }], {
+      budgetMs: 100,
+      now: () => clock,
+      tick: async (waitMs) => {
+        ticks += 1;
+        clock += waitMs;
+      },
+    });
+
+    expect(settled).toBe(false);
+    // 退避真的在退：定频 5ms 要 20 次才走完 100ms，退避（5/10/20/40/80…）只要 5 次。
+    expect(ticks).toBeLessThan(10);
+  });
+
+  /**
+   * **逃生舱三：在树上、不是终态、但已经不归刚收场的那一位。**
+   *
+   * 这正是宿主 `settleGuard` 判出 `reassigned` 时的形状——它**整个跳过**
+   * `settleMember`，于是那一项**永远停在 `in_progress`**。前两条出路都认不出它，
+   * 少了这一条，每一次改派收场都要把整份预算烧光（长会话上是十几秒的满负荷读盘）。
+   */
+  it('这一项已经改派给别人时立刻返回，不为一条永远不来的写回耗预算', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿')]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+    await bench.store.apply([
+      { kind: 'update', id: 't1', assignee: memberAssignee(TEAM.name, '核查') },
+    ]);
+    let ticks = 0;
+
+    const settled = await awaitTerminal(bench.store, [{ workId: 't1', member: '撰稿' }], {
+      budgetMs: 10_000,
+      tick: async () => {
+        ticks += 1;
+      },
+    });
+
+    expect(settled).toBe(true);
+    // 一次都不该等：它此刻就已经说得出"这份写回不会来了"。
+    expect(ticks).toBe(0);
+  });
+
+  /** 对照：**还归它**的时候照旧等——不然上一条对一个"从不等待"的实现也免疫。 */
+  it('仍然归那一位时照旧等到预算用完', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿')]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+
+    expect(
+      await awaitTerminal(bench.store, [{ workId: 't1', member: '撰稿' }], {
+        budgetMs: 0,
+        tick: async () => {},
+      }),
+    ).toBe(false);
+  });
+});
+
+/**
+ * **用户按停之后，一个人都不许再起**（`auto-dispatch.ts` 文件头第 5 条）。
+ *
+ * 这条路不需要任何并发巧合：成员收场 → `awaitTerminal` 开始等 → 用户按停（此刻在飞
+ * 名册**恰好是空的**，`cancelAll` 扫了个寂寞）→ 等待返回 → 派发照跑 → 起一位全新的、
+ * 没被中止的成员 → `runTurns` 的 `finally` 要等它，上限 30 分钟。
+ *
+ * 两道各挡一半，**两条用例分开钉**：信号那道挡"中止已经到了才开始的那一趟"，
+ * 名册那道挡"这一趟已经开始、中止在中途到达"。
+ */
+describe('中止之后不再起新的人', () => {
+  it('中止信号已经到了，这一趟一个人都不起', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('a', '撰稿'), forMember('b', '核查')]);
+    const controller = new AbortController();
+    controller.abort('用户按停');
+
+    const pushed = await autoDispatchReady({
+      store: bench.store,
+      roster: ROSTER,
+      inFlight: () => bench.members.inFlight(),
+      signal: controller.signal,
+    });
+
+    expect(pushed).toEqual([]);
+    expect(bench.started).toEqual([]);
+  });
+
+  /**
+   * **中止落在两次写入之间**：第一位已经起来了，第二位一个都不许再起。
+   *
+   * 判据不是"只起了一位"——那对一个每趟只派一项的实现也成立；而是"第一位起来了
+   * **并且**第二项仍停在待办"。
+   */
+  it('中止在一趟派发的中途到达时，后面的一个都不起', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('a', '撰稿'), forMember('b', '核查')]);
+    const controller = new AbortController();
+    const store: WorkStore = {
+      load: () => bench.store.load(),
+      apply: async (operations) => {
+        const result = await bench.store.apply(operations);
+        controller.abort('用户按停');
+        return result;
+      },
+    };
+
+    const pushed = await autoDispatchReady({
+      store,
+      roster: ROSTER,
+      inFlight: () => bench.members.inFlight(),
+      signal: controller.signal,
+    });
+
+    expect(pushed).toEqual(['a']);
+    expect((await bench.itemOf('b'))?.status).toBe('pending');
+  });
+
+  /**
+   * **名册那道关停闩**：`cancelAll` 之后 `begin` 交出的是一张**已经中止**的票，
+   * 而且它**不进在飞名册**——后者是那 30 分钟的来源（`settleMembers` 会去等它）。
+   *
+   * 这条与上面两条不重复：信号那道挡不住"派发已经在锁里跑着、中止在中途到达"这一段，
+   * 而 `cancelAll` 本身只是一次性扫描，对后来者一无所知。
+   */
+  it('名册关停之后登记的人一出生就是中止的，且不进在飞名册', () => {
+    const members = createMemberRegistry();
+    members.cancelAll('用户按停');
+
+    const ticket = members.begin({ workId: 'late', member: '撰稿' });
+
+    expect(ticket.signal.aborted).toBe(true);
+    expect(members.inFlight()).toEqual([]);
+  });
+
+  /** 闩不是永久的：下一次运行装配时松开，否则这条会话此后永远派不出人。 */
+  it('松闩之后照常起得来', () => {
+    const members = createMemberRegistry();
+    members.cancelAll('用户按停');
+    members.reopen();
+
+    const ticket = members.begin({ workId: 'next', member: '撰稿' });
+
+    expect(ticket.signal.aborted).toBe(false);
+    expect(members.inFlight().map((one) => one.workId)).toEqual(['next']);
   });
 });
 
