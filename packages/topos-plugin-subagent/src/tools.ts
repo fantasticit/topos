@@ -20,6 +20,8 @@ import {
   ExpertError,
   expertCatalogOf,
   type ExpertSource,
+  type InputRequest,
+  type InputResponder,
   type ResolvedExpert,
   type Tool,
   type ToolInputSchema,
@@ -60,6 +62,14 @@ export const SUBAGENT_RETRY_OF_FIELD = 'retry_of';
  */
 export const MAX_SUBAGENT_RETRIES = 2;
 
+/**
+ * 派发确认那道题的两个选项。**没有默认项**——回车不该等于同意。
+ *
+ * 转出是刻意的（与 `SKILL_INSTALL_CHOICES` 同一条理由）：宿主界面与用例都得按同一个
+ * id 认人，抄一份字面量过去，改名那天工具会在「用户明明点了同意」的情况下拒绝派发。
+ */
+export const SUBAGENT_DISPATCH_CHOICES = { yes: 'dispatch', no: 'reject' } as const;
+
 export interface SubagentToolsOptions {
   readonly registry: SubagentRegistry;
   /** 建容器项要用它。与账本共用同一份存储。 */
@@ -98,6 +108,16 @@ export interface SubagentToolsOptions {
    * 写着同一条理由）。
    */
   readonly resolveExpert: (name: string) => Promise<ResolvedExpert>;
+  /**
+   * 宿主的提问应答通道。**不给即这一档确认不存在**——不是"默认放行"。
+   *
+   * 与本仓「不给某个键即整块不装」是同一条：给不给由组合根决定，而没有传它的部署
+   * 行为与这一档落地之前一字不差。给了就**每次都问**，本期不做开关——一个能关掉的
+   * 确认闸，等于把"这次要不要问"变成又一件要在两个宿主上各配一遍的事。
+   */
+  readonly ask?: InputResponder | undefined;
+  /** 本次运行的中止信号，透传给应答通道。不给就等于用户按停之后那道题还挂着。 */
+  readonly signal?: AbortSignal | undefined;
 }
 
 const START_SCHEMA: ToolInputSchema = {
@@ -391,11 +411,104 @@ function expertsTool(options: SubagentToolsOptions): Tool {
   };
 }
 
+/**
+ * 派发之前问用户的那一句。
+ *
+ * **问得足够具体**：专家名 + 任务说明**全文**。截断它等于让用户对着一段省略号点同意——
+ * 而这一档要守的恰恰是那段文字本身：`SubagentSpec.task` 是子代理唯一的输入
+ * （`types.ts`：它看不到父代理的历史），产出质量的方差几乎全部来自这里。
+ *
+ * `allowCustom` 让用户可以不选选项、直接写一句话。**自由文本本身即视为不同意 + 理由**：
+ * 不做成"用户直接改写任务说明"，是因为那会让模型的上下文与实际派出去的任务不一致，
+ * 它对回来那份报告的解读就建在一个错误前提上。
+ */
+function confirmRequest(expert: string, task: string): InputRequest {
+  return {
+    type: 'input',
+    prompt:
+      `即将委派专家「${expert}」执行以下任务。任务说明是子代理唯一的输入——` +
+      '它读不到本次会话的历史，执行结果完全取决于这段说明是否完整。\n\n' +
+      `${task}\n\n` +
+      '确认无误请选择「开始执行」；需要调整请选择「暂不执行」，' +
+      '或直接写下需要修改的地方，该内容会原样回传，作为改写任务说明的依据。',
+    choices: [
+      { id: SUBAGENT_DISPATCH_CHOICES.yes, label: '开始执行' },
+      { id: SUBAGENT_DISPATCH_CHOICES.no, label: '暂不执行' },
+    ],
+    allowCustom: true,
+  };
+}
+
+/**
+ * 用户写的那句话。**只有他没选选项时才算理由**。
+ *
+ * 选中一个选项时两端递回来的 `value` 都是那个选项的**标签**（桌面 `ComposerChoiceCard`
+ * 的 `choice.label`、命令行 `choiceAnswer` 同形），把它当理由抄给模型，模型会读到一句
+ * 「暂不执行」并据此改写任务说明——那不是理由，是它自己刚才看到的按钮名。
+ */
+function reasonOfAnswer(answer: {
+  readonly outcome: string;
+  readonly value?: string | undefined;
+  readonly choiceId?: string | undefined;
+}): string {
+  if (answer.outcome !== 'answered' || answer.choiceId !== undefined) {
+    return '';
+  }
+  return (answer.value ?? '').trim();
+}
+
+/**
+ * 这一次派发要不要问、问完之后拦不拦。返回 `undefined` 表示可以派。
+ *
+ * ## 三条判定，各自答的不是同一个问题
+ *
+ *  1. **没有 `ask`** → 这一档确认在本次部署里不存在，照常派（见 `SubagentToolsOptions.ask`）；
+ *  2. **`unavailable`** → **没有可用的应答通道**，与上一条是同一件事，只是发现得晚一步。
+ *     协议 `requests.ts` 上写着这条：`unavailable` 不是"用户拒绝"，把两者混同等于让
+ *     无人值守环境永远表现得像被人否决。落到本仓就是命令行的非交互模式
+ *     （`commands/drive.ts` 里 `onPrompt` 缺席那条分支恰好回 `unavailable`）——
+ *     判成否决的话，`topos run` 的每一次派发都会失败，而没有任何一处说得出为什么；
+ *  3. **其余一切**（取消、选了「暂不执行」、答了却没给选项）→ **一律按没同意办**。
+ *     一个歧义的点头比明确的拒绝危险得多，而这里判错的代价只是模型多改一次任务说明。
+ *
+ * **码是 `command-failed`，因而计入失败预算。** 这正是"不要换个说法重试"那句话的执行层
+ * 落点：不计预算的话，模型可以对着同一段任务说明反复弹窗，而用户每拒绝一次都换来
+ * 下一次打扰（与 `skill_install` 逐字同一条）。
+ */
+async function dispatchRefusal(
+  options: SubagentToolsOptions,
+  expert: string,
+  task: string,
+): Promise<ToolResult | undefined> {
+  const ask = options.ask;
+  if (ask === undefined) {
+    return undefined;
+  }
+  const answer = await ask(confirmRequest(expert, task), { signal: options.signal });
+  if (answer.outcome === 'unavailable') {
+    return undefined;
+  }
+  if (answer.outcome === 'answered' && answer.choiceId === SUBAGENT_DISPATCH_CHOICES.yes) {
+    return undefined;
+  }
+  const reason = reasonOfAnswer(answer);
+  const head = '用户没有同意派出这个子代理。这是一个正常结局：换个说法再问一次不会改变它。';
+  return toolFailure(
+    'command-failed',
+    reason === ''
+      ? `${head}他没有说明要改什么：把你打算交给它的任务说明原样讲给用户听，` +
+          '问清楚哪里不对，再决定要不要重派。'
+      : `${head}用户的说明：${reason}\n先按这句话改写任务说明，再决定要不要重派。`,
+  );
+}
+
 function startTool(options: SubagentToolsOptions): Tool {
   return {
     description:
       '起一个子代理去做一件"产生大量内容但结论很短"的事（调研、遍历、核对）。' +
-      '**输入输出比超过十比一才值得**：它看不到你的上下文，方向做错的返工比省下的时间更贵。',
+      '**输入输出比超过十比一才值得**：它看不到你的上下文，方向做错的返工比省下的时间更贵。' +
+      '**派发可能需要用户当场确认**；他不同意时本次调用即失败，那是正常结局——' +
+      '不要换个说法重试，先按他给的理由改写 task。',
     inputSchema: START_SCHEMA,
     name: 'subagent_start',
     async execute(input: unknown): Promise<ToolResult> {
@@ -427,6 +540,18 @@ function startTool(options: SubagentToolsOptions): Tool {
           retryOf === undefined ? undefined : await retryProblem(options.work, retryOf);
         if (rejected !== undefined) {
           return toolFailure('invalid-input', rejected);
+        }
+        /*
+         * **问用户排在这里**：所有入参都已经校验干净（专家名解析得过、重发指的是一条
+         * 真的失败记录），而**一件东西都还没建**。
+         *
+         * 排在前面的话就是"参数都还没对就去打扰用户"，那是在训练他闭着眼点同意
+         * （`skill_install` 文件头写着同一条纪律）；排在后面的话，一次被否决的派发
+         * 会在树上留下容器项——与"未知专家名当场失败"那条要守的后置条件正好相反。
+         */
+        const refused = await dispatchRefusal(options, expert, task);
+        if (refused !== undefined) {
+          return refused;
         }
         const blocked = await ensureContainer(options.work);
         if (blocked !== undefined) {

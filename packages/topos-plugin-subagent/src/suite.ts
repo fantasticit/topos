@@ -19,6 +19,7 @@ import {
   type AgentConfig,
   type Disposer,
   type ExpertSource,
+  type InputResponder,
   type ResolvedExpert,
   type RunContext,
   type Tool,
@@ -60,6 +61,14 @@ export interface SubagentSuiteConfig {
   /** 子代理的模型档位映射。不给即与父代理同一个模型。 */
   readonly modelOf?: ChildSessionStarterOptions['modelOf'] | undefined;
   readonly maxTurns?: number | undefined;
+  /**
+   * 宿主的提问应答通道。**给了它，`subagent_start` 每一次派发之前都会问用户一句**
+   * （展示专家名与任务说明全文）；**不给即这一档确认不存在**，行为与它落地之前一字不差。
+   *
+   * 与 `preview.seam` 那个样板同形：定义在这里、提供方由宿主传、不接的结果是明确的
+   * 降级而不是错误。理由与两条判定写在 `tools.ts` 的 `dispatchRefusal` 上。
+   */
+  readonly ask?: InputResponder | undefined;
   /**
    * 工作项存储。**不给就问 `@topos/plugin-work` 要本次运行那一份**。
    *
@@ -323,6 +332,16 @@ export function createSubagentSuite(
        * 就会出现"查得过、派不出去"。
        */
       resolveExpert: resolve,
+      /*
+       * **派发前那一次确认的通道**。不给即整档不存在（`SubagentSuiteConfig.ask`），
+       * 因此这里照 `exactOptionalPropertyTypes` 的规矩条件展开，而不是递一个 `undefined`。
+       */
+      ...(config.ask === undefined ? {} : { ask: config.ask }),
+      /*
+       * **中止信号从这一层给**：工具面拿不到 `RunContext`，不递的话用户按停之后
+       * 那道题还挂在界面上，而它等的那次运行早就没了。
+       */
+      signal: run.signal,
     }),
     attach(): Disposer {
       const bus = run.session.workspace.process.registry.events;

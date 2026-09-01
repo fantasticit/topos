@@ -85,6 +85,12 @@ export {
 
 export {
   SUBAGENT_CONTAINER_ID,
+  /*
+   * **派发确认那两个选项的 id**。转出的理由与 `SKILL_INSTALL_CHOICES` 一字不差：
+   * 宿主界面与用例都得按同一个 id 认人，抄一份字面量过去，改名那天工具会在
+   * 「用户明明点了同意」的情况下拒绝派发。
+   */
+  SUBAGENT_DISPATCH_CHOICES,
   SUBAGENT_TOOL_NAMES,
   closeSubagentContainer,
   createSubagentTools,
