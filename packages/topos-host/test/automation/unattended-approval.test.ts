@@ -1,0 +1,358 @@
+/**
+ * **无人值守的运行没有授权通道——是"真的没有"，不是"问了没人答"。**
+ *
+ * ## 这份用例补的是一条整套机制从未生效的死接线
+ *
+ * `applyPreapproval`（`@topos/core` 的 `security/approval.ts`）是唯一能把无人值守的
+ * 预先批准变成放行的地方，而它的判据是 `unavailable` **且** `no-channel` 两条同时成立
+ * ——文件头写了为什么必须是两条：一个**活着的**应答方也回得出 `unavailable`，只看
+ * `decision` 就等于把那条宽松策略偷偷接到一条活着的通道上。
+ *
+ * 而在这次改动之前，桌面宿主的权限应答通道是**无条件**装上的：定时任务那条会话没有
+ * 任何客户端在看，那次挂起永远不会被应答，闸门于是走 `settleWithin` 的超时那一档，
+ * 五分钟之后判 `rejected` / `timeout`。**`no-channel` 在定时任务里一次都产生不出来**，
+ * 于是 `parseUnattendedPreapproval` 的三道闸、`NEVER_PREAPPROVABLE_VIOLATION_KINDS`、
+ * `applyPreapproval` 整条链在产线上够不着，只被用例走过。
+ *
+ * ## 判据
+ *
+ * 三条，缺一不可：
+ *
+ *  1. **这一轮真的收尾了**——挂五分钟的形态就是等不到 `idle`，因此"等到了"本身即断言
+ *     （挂住时这条用例以超时变红，而不是靠一句墙钟 sleep 去猜）；
+ *  2. **一次都没打扰任何人**——无人值守下一条请求帧都不该发出去，会话也不该被置为等输入；
+ *  3. **安全结果一个字没松**——`allowedViolations` 今天恒为空表
+ *     （`automation/dispatch.ts` 的 `preapprovalOf`），批量删除更是**配了也不放行**
+ *     （两层拦截，见 `NEVER_PREAPPROVABLE_VIOLATION_KINDS`）。这次改的是"多快、以什么
+ *     理由"，不是"放不放行"。
+ *
+ * 外加一条**负控制**：有人在场那条路一个字都不许变——照旧发请求帧、照旧挂起等应答。
+ * 少了它，上面几条在"权限闸被整块拆掉"时同样全绿。
+ */
+import { describe, expect, it } from 'vitest';
+
+import type {
+  ConfinedArgv,
+  ModelStreamChunk,
+  ModelTransport,
+  SandboxExecutionPolicy,
+  SandboxSeam,
+  TransportRequest,
+} from '@topos/core';
+import { startScheduleLoop } from '@topos/plugin-automation/node';
+import type { AutomationTask } from '@topos/plugin-automation';
+
+import { createAutomationDispatch } from '@/automation/dispatch.js';
+import { automationStoreFor } from '@/automation/wiring.js';
+import type { ToposHost } from '@/host.js';
+import { RUN_UNATTENDED_CODE } from '@/run-driver.js';
+import type { AgentEnvelope } from '@/types.js';
+
+import { openWorkspace, provisionModel, withHost } from './../support.js';
+
+const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 };
+
+/** 2026-06-01T12:00:00Z。任务的锚点与墙钟都钉在这里。 */
+const T0 = Date.UTC(2026, 5, 1, 12, 0, 0);
+
+/**
+ * 一条落在 `delete.bulk` 上的命令（`boundary.ts` 的 `looksLikeBulkDelete`：`rm` 加 `-rf`）。
+ *
+ * 目标刻意取工作区内一个不存在的相对路径：万一哪天真被放行了，它跑起来也毁不掉任何
+ * 东西——而"到底跑没跑"由沙箱接缝手里那份策略作证，不靠这条命令的副作用。
+ */
+const BULK_DELETE_COMMAND = 'rm -rf ./不存在的目录';
+
+/**
+ * 一个真的能包出命令行的接缝，**只是它什么都不限制**，并且把收到的每一份策略留下来。
+ *
+ * 与 `preapproval-wire.test.ts` 里那一个同形，理由也同一个：要的不是"沙箱不可用"，
+ * 而是接缝接得上、`Bash` 装得上、命令**真的被包一次**——包的那一刻就是它执行的那一刻。
+ */
+function capturingSandbox(): { seam: SandboxSeam; policies: SandboxExecutionPolicy[] } {
+  const policies: SandboxExecutionPolicy[] = [];
+  return {
+    policies,
+    seam: {
+      confine: (argv, policy): ConfinedArgv => {
+        policies.push(policy as SandboxExecutionPolicy);
+        return {
+          backend: 'test-capturing',
+          argv: [...argv],
+          // 宿主要求的是 `partial`；给 `full` 才不会在核对那一步先被挡下来。
+          enforcement: 'full',
+          denialSignatures: [],
+          runnerFailureRules: [],
+        };
+      },
+    },
+  };
+}
+
+/**
+ * 这次运行到底把命令交给沙箱没有。
+ *
+ * **按 `sessionId` 挑**：`execConfigOf` 起手会拿一份没有会话标识的合成策略去探接缝
+ * （`sandboxUsable`），把它算进来就等于拿探针冒充这次运行。
+ */
+function ranCommand(policies: readonly SandboxExecutionPolicy[], sessionId: string): boolean {
+  return policies.some((one) => one.sessionId === sessionId);
+}
+
+/**
+ * 一开口就要批量删除，随后闭嘴。
+ *
+ * **第二次之后必须闭嘴**：重复同一个调用会让这条会话在审批与等待之间来回，用例挂死的
+ * 原因就不再是被测的那件事。
+ */
+function deletingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
+  const requests: TransportRequest[] = [];
+  let asked = false;
+  return {
+    id: 'bulk-deleting',
+    requests,
+    async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
+      requests.push(request);
+      yield { type: 'message_start', messageId: `m${String(requests.length)}` };
+      if (asked) {
+        yield { type: 'text_delta', text: '好' };
+        yield { type: 'stop', reason: 'end_turn' };
+      } else {
+        asked = true;
+        yield { type: 'tool_call_start', callId: 'c1', name: 'Bash' };
+        yield {
+          type: 'tool_call_input_delta',
+          callId: 'c1',
+          partialJson: JSON.stringify({ command: BULK_DELETE_COMMAND }),
+        };
+        yield { type: 'tool_call_end', callId: 'c1' };
+        yield { type: 'stop', reason: 'tool_use' };
+      }
+      yield { type: 'usage', usage: USAGE };
+    },
+  };
+}
+
+/** 这一轮里那次 `Bash` 调用的返回值。找不到即 `undefined`。 */
+function toolResultOf(
+  requests: readonly TransportRequest[],
+): { readonly isError?: boolean } | undefined {
+  for (const request of requests) {
+    for (const message of request.messages) {
+      const parts = (message as { content?: readonly unknown[] }).content ?? [];
+      for (const part of parts) {
+        const one = part as { kind?: string; callId?: string; isError?: boolean };
+        if (one.kind === 'tool_result' && one.callId === 'c1') {
+          return one;
+        }
+      }
+    }
+  }
+  return undefined;
+}
+
+interface Watched {
+  /** 这条会话问出去的那些题的标识。 */
+  readonly askedIds: readonly string[];
+  /** 这条会话走过的相位，按序。 */
+  readonly phases: readonly string[];
+  /** 这条会话留下的通知**码**。只看码不看措辞：码是契约，措辞随时会改。 */
+  readonly noticeCodes: readonly string[];
+  readonly settled: Promise<void>;
+}
+
+/**
+ * 盯住一条会话：它问出去的那些题、它走过的相位、它留下的通知码，以及它跑完没有。
+ *
+ * **监听必须在提交之前挂上**（帧只发给 attach 过这条会话的监听器），而 `attach` 对一条
+ * 还不存在的会话是安全的——定时任务那条路的会话标识是算得出来的。
+ *
+ * `reply` 不给即**一个字都不回**：那正是无人值守的真实处境。
+ */
+function watch(host: ToposHost, sessionId: string, reply?: (id: string) => void): Watched {
+  const askedIds: string[] = [];
+  const phases: string[] = [];
+  const noticeCodes: string[] = [];
+  let started = false;
+  let done = (): void => undefined;
+  const settled = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+  const listener = (envelope: AgentEnvelope): void => {
+    if (envelope.type === 'status' && envelope.sessionId === sessionId) {
+      phases.push(envelope.phase);
+      if (envelope.phase === 'running') {
+        started = true;
+      } else if (started && (envelope.phase === 'idle' || envelope.phase === 'error')) {
+        done();
+      }
+    }
+    const frame = envelope.type === 'frame' ? envelope.frame : undefined;
+    const notice = (frame as { event?: { type?: string; code?: string } } | undefined)?.event;
+    if (notice?.type === 'notice' && notice.code !== undefined) {
+      noticeCodes.push(notice.code);
+    }
+    const asking = frame as { kind?: string; id?: string } | undefined;
+    if (asking?.kind !== 'request' || asking.id === undefined) {
+      return;
+    }
+    askedIds.push(asking.id);
+    const requestId = asking.id;
+    /*
+     * **不能在这一刻同步回答**：请求帧先发、等待槽后挂（`run-driver.ts` 里 `emitFrame`
+     * 排在 `parkPermission` 之前），同步答会撞上一个还不存在的槽，那个 promise 就永远悬着。
+     * 排到下一个微任务，而不是靠墙钟去赌。
+     */
+    queueMicrotask(() => {
+      reply?.(requestId);
+    });
+  };
+  host.onEnvelope(listener);
+  host.attach(listener, sessionId);
+  return { askedIds, phases, noticeCodes, settled };
+}
+
+function taskOf(): AutomationTask {
+  return {
+    taskId: 'nightly',
+    name: '每日汇总',
+    enabled: true,
+    workspaceId: 'w1',
+    prompt: '把上一轮的临时目录清掉',
+    approvedMode: 'workspace-write',
+    timeZone: 'UTC',
+    graceSeconds: 300,
+    effectiveRange: { fromDate: null, untilDate: null },
+    trigger: { kind: 'once', atEpochMs: T0 },
+  };
+}
+
+/** 走真路径触发一次定时任务：`loop` → `dispatch` → `host.submit` → `defaultDriver`。 */
+async function fireTask(host: ToposHost, settled: Promise<void>): Promise<void> {
+  const store = automationStoreFor(host);
+  await store.writeTask(taskOf());
+  const loop = startScheduleLoop({
+    store,
+    now: () => T0,
+    // 那条闸要的 `release` 是个函数，正是用来挡赝品的：给一把最小的真句柄。
+    lock: { ok: true, release: () => Promise.resolve() },
+    dispatch: createAutomationDispatch(host),
+    tickIntervalMs: 30_000,
+    // 不排任何东西：本文件靠 `tick()` 手动推一拍。
+    schedule: () => () => undefined,
+    onRoundComplete: () => undefined,
+  });
+  try {
+    await loop.tick();
+    await settled;
+  } finally {
+    loop.stop();
+  }
+}
+
+const AUTO_SESSION = `auto-nightly-${String(T0)}`;
+
+describe('无人值守的运行遇到需要授权的操作', () => {
+  it('不问任何人、不置为等输入，这一轮当场收尾', async () => {
+    const sandbox = capturingSandbox();
+    await withHost(
+      async (host: ToposHost) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+
+        const watched = watch(host, AUTO_SESSION);
+        await fireTask(host, watched.settled);
+
+        // 一条请求帧都没有，也没有一次"等你作答"：这台机器上从头到尾没有过一个能回答的人。
+        expect([watched.askedIds, watched.phases.includes('needs-input')]).toEqual([[], false]);
+      },
+      { sandbox: sandbox.seam, transport: deletingTransport() },
+    );
+  });
+
+  /**
+   * **撤掉那张卡片之后，屏幕上必须还剩一句话。**
+   *
+   * 从前"当时需要授权"这件事的痕迹就是那张没人点的审批卡片。应答通道撤掉之后它不再
+   * 出现，而接替它的线索在桌面端读不到：审批不放行时工具结局是 `rejected`，界面只把
+   * `error` 那一档标成失败，理由躺在 `tool.finished` 的 `error.message` 里而一个字都不渲染。
+   * 少了这条通知，用户看到的就是任务安静地少做了一件事。
+   */
+  it('留下一条说得出"这一轮没有人可问"的通知', async () => {
+    const sandbox = capturingSandbox();
+    await withHost(
+      async (host: ToposHost) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+
+        const watched = watch(host, AUTO_SESSION);
+        await fireTask(host, watched.settled);
+
+        expect(watched.noticeCodes).toContain(RUN_UNATTENDED_CODE);
+      },
+      { sandbox: sandbox.seam, transport: deletingTransport() },
+    );
+  });
+
+  /**
+   * **安全结果一个字没松。**
+   *
+   * `allowedViolations` 恒为空表，因此 `applyPreapproval` 仍然一条都不放行；而批量删除
+   * 就算哪天被写进那份清单也照旧不放行（`NEVER_PREAPPROVABLE_VIOLATION_KINDS`，
+   * 解析层与生效层两道）。判据落在"命令到底交给沙箱没有"上，不看结果文案。
+   */
+  it('批量删除仍然不执行：放行清单是空的，而它更是配了也不放行', async () => {
+    const sandbox = capturingSandbox();
+    const transport = deletingTransport();
+    await withHost(
+      async (host: ToposHost) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+
+        const watched = watch(host, AUTO_SESSION);
+        await fireTask(host, watched.settled);
+
+        // 先证明那次调用真的回来过：找不到的话下面那条会对着 `undefined` 成立。
+        expect(toolResultOf(transport.requests)).not.toBe(undefined);
+        expect([
+          toolResultOf(transport.requests)?.isError,
+          ranCommand(sandbox.policies, AUTO_SESSION),
+        ]).toEqual([true, false]);
+      },
+      { sandbox: sandbox.seam, transport },
+    );
+  });
+
+  /**
+   * **负控制。** 有人在场那条路一个字都不许变：那道题照旧摆到他面前，由他作答。
+   *
+   * 少了这一条，上面两条在"权限闸被整块拆掉"时同样绿——那样它们守的就不是这一档，
+   * 而是"这个宿主根本不问人"。
+   */
+  it('有人在场时照旧摆到他面前，由他作答', async () => {
+    const sandbox = capturingSandbox();
+    const transport = deletingTransport();
+    await withHost(
+      async (host: ToposHost) => {
+        await openWorkspace(host);
+        await provisionModel(host);
+        await host.createSession('s-manual', 'w1');
+
+        const watched = watch(host, 's-manual', (id) => {
+          host.answerRequest('s-manual', id, { type: 'permission', decision: 'rejected' });
+        });
+        await host.submit('s-manual', '把上一轮的临时目录清掉', 'workspace-write');
+        await watched.settled;
+
+        expect([
+          watched.askedIds.length > 0,
+          watched.phases.includes('needs-input'),
+          ranCommand(sandbox.policies, 's-manual'),
+          // 这条通知只属于无人值守那一档：有人在场时说它等于在喊狼来了。
+          watched.noticeCodes.includes(RUN_UNATTENDED_CODE),
+        ]).toEqual([true, true, false, false]);
+      },
+      { sandbox: sandbox.seam, transport },
+    );
+  });
+});

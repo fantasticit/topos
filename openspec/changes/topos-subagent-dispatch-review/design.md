@@ -155,3 +155,61 @@ D4 说的是"用户点开才去读"，它默认了屏幕上先有一张子代理
 一行。要消掉它，得让 `subagent.report` 这条会话事件把结论与包裹分开落盘（一次会话事件的
 形状变更），或者给协议那个 `summary` 分字段（一次次版本变更）——两条都不在本 change 范围内，
 但这一格现在是"少摆一行小字"，不再是"常驻一串标识"。
+
+## D9 · 无人值守时**不装**权限应答通道——D6 的同一件事，落在审批那一档上
+
+D6 立的是 `ask` 那一档：`submit.preapproval !== undefined` 是本仓既有的「无人值守」标记，
+那一档的应答方恒回 `unavailable`，一次都不挂起。**审批那一档当时漏了**，而漏掉的后果不是
+"慢一点"，是一整套机制在产线上够不着。
+
+### 机制从前为什么够不着
+
+`applyPreapproval` 是唯一把无人值守的预先批准变成放行的地方，判据是
+`decision === 'unavailable'` **且** `cause === 'no-channel'`——两条缺一不可，理由写在
+`security/approval.ts` 的文件头：一个**活着的**应答方也回得出 `unavailable`（成因
+`answered`），只看 `decision` 就等于把那条宽松策略偷偷接到一条活着的通道上。
+
+而桌面宿主的 `permissionResponder` 是**无条件**装上的：它把请求 park 在 `RequestHub` 上等
+应答。定时任务触发的那条会话**没有任何客户端在看**，那次 park 永远不会被应答；闸门的
+`ask` 用 `settleWithin` 包着，`approvalTimeoutMs` 两个组合根都没设过 → 走默认
+`DEFAULT_APPROVAL_TIMEOUT_MS`（五分钟）→ 结局是 `rejected` / `timeout`。
+
+**于是 `no-channel` 在定时任务里一次都产生不出来**：`parseUnattendedPreapproval` 的三道闸、
+`NEVER_PREAPPROVABLE_VIOLATION_KINDS`、`applyPreapproval` 整条链只被用例走过。
+（`no-channel` 唯一的产生点是 `createApprovalGate` 里 `options.permission === undefined`
+那一支；`@topos/cli` 恒装应答方，`plugin-artifact` 的导出闸门压根不带 `preapproval`。）
+
+### 落点：**不装**，而不是"装一个恒回 `unavailable` 的"
+
+照抄 D6 的形状在这里**是错的**：`PermissionAnswer` 里 `decision: 'unavailable'` 走的是
+`answeredVerdict`，成因是 `answered`，`applyPreapproval` 照旧不认。能产生 `no-channel` 的
+只有"这一格真的空着"这一种。这也更接近事实——那条会话确实没有通道，不是有一条通道在说
+自己没用。
+
+两处降级的判据因此不同：`ask` 那边由消费者按 `outcome` 自己判，审批这边钉在**闸门给出的
+成因**上。同一个「无人值守」标记，两种落法。
+
+### 放行判据一个字没变，今天仍然一条都不放行
+
+`applyPreapproval` 与它前面那三道闸一行没动，四态与成因表一格没动。改的只是**闸门能不能
+走到 `no-channel` 那一支**。
+
+**而 `allowedViolations` 今天恒为空表**（`automation/dispatch.ts` 的 `preapprovalOf`：任务
+文档里没有这一格，界面上也没有让用户选它的地方），所以 `isPreapprovable` 对任何类别都返回
+假——**放行的仍然是零条，最终结局还是不执行**。这次改的是"多快、以什么理由"：从"等了五分钟
+没人答"变成"压根没有人可问"，而后者才是实话。`delete.bulk` 更是**配了也不放行**，两层拦截
+一层都没松。
+
+### 撤掉那张卡片之后，屏幕上得留一句话
+
+从前"当时需要授权"这件事在界面上的痕迹，就是那张没人点的审批卡片（外加会话停在等输入）。
+应答通道撤掉之后它不再出现，而接替它的线索**在桌面端读不到**：审批不放行时工具结局是
+`rejected`，`transcript-model.ts` 只把 `error` 那一档标成失败；理由躺在 `tool.finished` 的
+`error.message` 里，而界面一个字都不渲染。不补一条，用户看到的是任务安静地少做了一件事。
+
+于是逐次一条 `RUN_UNATTENDED` 通知，形态照抄 `RUN_UNCONFINED`：说清楚这一轮没有可以发起
+授权请求的界面、需要当场授权的操作不予执行、以及要它执行该去哪儿手动发起。**逐次**而不是在
+任务配置里说一次就算数，理由与那条一字不差。
+
+**留下的欠账**：桌面端读不到任何工具失败理由（`tool.finished.error.message` 无人渲染），且
+`status === 'rejected'` 连失败标记都不摆。那是转录渲染自己的口子，不在本条范围内。
