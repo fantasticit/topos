@@ -66,7 +66,6 @@ import { useTeamBoardRefresh } from './use-team-board.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import { usePointerModality } from './use-pointer-modality.js';
 import { useHistoryRuns } from './use-history-durations.js';
-import { useCollaboration } from './use-collaboration.js';
 
 function composerShortcutSaverOf(
   bridge: HostBridge | undefined,
@@ -319,7 +318,6 @@ export function App(props: AppProps) {
     dispatchLive,
     live.capabilities,
   );
-  const collaboration = useCollaboration(bridge, state.currentSessionId);
   const assets = live.connected
     ? assetsOf(live.skills, live.experts, workspaceId)
     : (props.assets ?? []);
@@ -448,7 +446,6 @@ export function App(props: AppProps) {
           teamPicker={teamPicker}
           summon={summon}
           queue={queue}
-          collaboration={collaboration}
           dormantSkills={dormantSkills}
           {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
           lastError={live.lastError}

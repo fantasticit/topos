@@ -146,9 +146,3 @@ body {
 .previewStage [data-onboarding] {
   position: absolute;
 }
-.collaborationFixture {
-  height: 680px;
-  max-height: 78vh;
-  overflow: hidden;
-  background: hsl(var(--background));
-}

@@ -89,8 +89,6 @@ import {
   teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import { collaborationToolExtension } from './collaboration-tool.js';
-import { collaborationBrokerFor } from './collaboration-broker.js';
 import {
   WIKI_NAMESPACE,
   wikiPromptFlags,
@@ -829,11 +827,6 @@ async function pluginWiringOf(
      */
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     toolExtensions: [
-      collaborationToolExtension({
-        workspace: input.workspace,
-        parentSessionId: input.sessionId,
-        broker: collaborationBrokerFor(input.host),
-      }),
       ...(facts.work ? [workToolExtension()] : []),
       ...(facts.workflow
         ? [
