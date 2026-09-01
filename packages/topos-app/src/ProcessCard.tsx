@@ -16,6 +16,8 @@ import {
   processState,
   toolDetailKindOf,
 } from './process-names.js';
+import { SubagentLogEntry } from './SubagentLogView.js';
+import type { SubagentLogPort } from './subagent-log.js';
 import { summaryLineOf } from './tool-input.js';
 import { formatBytes, type GuiRow } from './transcript-model.js';
 import styles from './process-card.module.css';
@@ -24,6 +26,11 @@ export function ProcessCard(props: {
   row: GuiRow;
   children?: ReactNode;
   onOpenLibrary?: (() => void) | undefined;
+  /**
+   * 回读子代理执行记录的口子。**不给即那个入口不出现**（没连上后台服务、还没有当前
+   * 会话，或者这一行根本不是子代理）——摆一个点了只会说"读不到"的按钮，比不摆糟。
+   */
+  subagentLog?: SubagentLogPort | undefined;
 }) {
   const row = props.row;
   const title = processTitle(row);
@@ -42,7 +49,21 @@ export function ProcessCard(props: {
       {...(tag === undefined ? {} : { tag })}
       {...(summary === undefined ? {} : { summary })}
       {...(row.status === undefined ? {} : { state: processState(row.status) })}
-      pinned={props.children}
+      /*
+       * **回读入口跟着 `pinned` 走，不进折叠区。**
+       *
+       * `defaultOpenOf` 让跑着的卡展开、干完的卡收起，而这个入口最有用的时刻恰恰是
+       * 后者——一份报告读着可疑，回头查它是怎么得出来的。放进折叠区的话，「已收尾」
+       * 那一半等于不存在，且没有任何一处会报错。
+       */
+      pinned={
+        <>
+          {props.children}
+          {row.kind === 'subagent' && props.subagentLog !== undefined ? (
+            <SubagentLogEntry row={row} port={props.subagentLog} />
+          ) : null}
+        </>
+      }
       expandable={hasDetail(row)}
       attrs={{
         'data-row': row.kind,

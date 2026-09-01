@@ -34,7 +34,17 @@ import {
 import { lastAssistantText } from '@topos/core/extension';
 import { WORK_CONFIG_KEY } from '@topos/plugin-work';
 
+import { childSessionIdOf } from './session-id.js';
 import type { SubagentSpec } from './types.js';
+
+/*
+ * **格式住在 `session-id.ts`，这里只再导出一次。**
+ *
+ * 搬走的理由整段写在那份文件的头上：只想知道"某个子代理的日志叫什么"的消费者
+ * （桌面界面就是一个），不该为此把整个运行时拖进自己的模块图。已经从这里取的
+ * 地方不必跟着改导入。
+ */
+export { childSessionIdOf, isChildSessionId } from './session-id.js';
 
 /** 去掉工作项那一个键，其余原样。**不改原对象**——配置是共享的。 */
 function withoutWork(
@@ -107,33 +117,6 @@ export interface ChildSessionStarterOptions {
    * 但也没有被这次堵掉。
    */
   readonly extraWritableRoots?: readonly string[] | undefined;
-}
-
-/**
- * 子代理会话标识的分隔记号。**格式只在本文件定义一次**：宿主要能反过来认出
- * 「这是一条子代理会话」，抄一份字面量过去，改格式那天两端会悄悄不认。
- */
-const CHILD_SESSION_MARK = '--sub-';
-
-/** 子代理会话标识：从子代理标识派生，**可预测**——排障时按标识就能找到它的日志。 */
-export function childSessionIdOf(parentSessionId: string, subagentId: string): string {
-  return `${parentSessionId}${CHILD_SESSION_MARK}${subagentId}`;
-}
-
-/**
- * 这条会话**是不是某个子代理的**。
- *
- * 子代理的日志与用户的对话住在同一个 `<ws>/sessions/` 目录里（那是刻意的：
- * 排障时按标识就能找到它）。代价是任何一处「把这个目录列出来」的地方都分不清
- * 两者——实测的形态是桌面端刷新之后，用户的任务列表里多出几条裸 UUID，
- * 他从来没开过那些对话；而且子代理标识以父标识开头，界面一截断，看着像一条重复。
- *
- * 判的是**格式**（两侧都得有东西），不是"含不含某个词"：一条叫 `sub-1` 或
- * `my-subway-notes` 的普通会话不该被牵连。
- */
-export function isChildSessionId(sessionId: string): boolean {
-  const at = sessionId.indexOf(CHILD_SESSION_MARK);
-  return at > 0 && at + CHILD_SESSION_MARK.length < sessionId.length;
 }
 
 /*
