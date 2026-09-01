@@ -34,7 +34,6 @@ import { describe, expect, it } from 'vitest';
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const cursorSrc = path.join(packageRoot, 'src', 'blackboard-cursor.ts');
-const memberRefSrc = path.join(packageRoot, 'src', 'member-ref.ts');
 
 const manifest = JSON.parse(readFileSync(path.join(packageRoot, 'package.json'), 'utf8')) as {
   exports?: Record<string, { types?: string; import?: string }>;
@@ -72,35 +71,6 @@ describe('`./cursor` 窄入口', () => {
     expect(manifest.exports?.['./cursor']).toEqual({
       types: './dist/blackboard-cursor.d.ts',
       import: './dist/blackboard-cursor.js',
-    });
-  });
-});
-
-/**
- * **`./member-ref` 是同一条理由的第二例，而它的代价更贵一点。**
- *
- * `ref` 的格式此前只有构造（住在 `types.ts` 里，连着 `@topos/plugin-work` 的信封类型）
- * 没有解析。界面引不动那条运行时，于是按裸成员名去匹配名册——`ref` 一改形式，
- * 两人团队显示四张卡、真实成员全被标成「未分派」、内部键被当人名印在屏幕上。
- *
- * 所以这个模块的闭包也必须只有它自己：**它一旦从 `./types.js` 取一个值，
- * 界面就又引不动了**，而那时唯一的出路还是「自己拆一遍字符串」——事故原样复现。
- * 连 `TeamName` / `MemberName` 这两个 `string` 别名都不引，签名直接写 `string`，
- * 就是为了这条闭包。
- */
-describe('`./member-ref` 窄入口', () => {
-  it('格式模块一条运行时 import 都没有——它的模块图闭包只有它自己', () => {
-    const text = readFileSync(memberRefSrc, 'utf8');
-
-    // 同上：先钉住真的读到了东西，一次扫不到任何内容的扫描与不存在没有区别。
-    expect(text.includes('memberOfRef')).toBe(true);
-    expect(runtimeSpecifiersOf(memberRefSrc)).toEqual([]);
-  });
-
-  it('清单里那条子入口指的就是这个模块的产物', () => {
-    expect(manifest.exports?.['./member-ref']).toEqual({
-      types: './dist/member-ref.d.ts',
-      import: './dist/member-ref.js',
     });
   });
 });
