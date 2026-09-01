@@ -4,9 +4,9 @@
  * ## 三个来源，各答各的一段
  *
  *  - **工作项树**（`WorkItemView[]`，`LiveState.workTrees[sessionId]`）：分母、状态、
- *    `dependsOn`、以及一期新上线的 `assigneeRef`（这一项派给了哪一位）。**名册能与树
- *    对起来，全靠最后那一栏**——在它上线之前，线上每一条成员项的 `assignee` 都是同一个
- *    常量，界面拿不到任何分组键。
+ *    `dependsOn`、以及 `assigneeRef`（这一项派给了哪一位）。**名册能与树对起来，全靠
+ *    最后那一栏**——在它上线之前，线上每一条成员项的 `assignee` 都是同一个常量，界面
+ *    拿不到任何分组键。**那一栏不是成员名，得解一道**，见 {@link memberOfItem}。
  *  - **召唤目录里那张团队卡**（`SummonCard`）：人名、职业、头像、谁是主理人。这一半
  *    **不需要新协议**（D7 核实过的最重要一条事实），`rosterOf` 已经把它解析好了。
  *  - **黑板未读数**：由 `team-board-data.ts` 的 `unreadCountOf` 从记录与游标算出来，
@@ -35,6 +35,8 @@
  * 可能不同，因此它**跨会话不稳定**。面板是会话内的视图，可接受；哪天要在两条会话之间
  * 引用同一项，得换成别的东西。
  */
+import { memberOfRef } from '@topos/plugin-team/member-ref';
+
 import { taskToneOf, type AgentTone } from './agent-identity.js';
 import { processState } from './process-names.js';
 import { rosterOf, type SummonCard, type SummonPerson } from './summon-catalog.js';
@@ -52,7 +54,7 @@ export type TeamTaskPhase = 'active' | 'blocked' | 'pending' | 'done' | 'stopped
 
 /**
  * 状态到档位的**基础**映射。真正的档位还要过一道 {@link phaseOf}——
- * 「等前置」在规范路径上根本不是 `blocked`，见那个函数。
+ * 「等前置」的项运行时**两种状态都可能报**，见那个函数。
  */
 const PHASE_OF: Readonly<Record<WorkViewStatus, TeamTaskPhase>> = {
   in_progress: 'active',
@@ -145,7 +147,22 @@ export interface TeamTaskNode extends TeamTaskRef {
   readonly status: WorkViewStatus;
   /** 状态词走 `processState`，与转录卡同源，面板不新造一个词。 */
   readonly statusLabel: string;
-  readonly assigneeRef?: string | undefined;
+  /**
+   * 这一项归谁的**归组键**。**一个字都不许上屏**——认得出时它是成员名，认不出时它就是
+   * 线上那把原始 `assigneeRef`，而界面分不出手上这一个是哪一种（整段在 {@link memberOfItem}）。
+   *
+   * 要显示名字，用 {@link memberName}；那一栏 `undefined` 时呈现那一侧必须退到一句话，
+   * **不许退到这一栏**。
+   */
+  readonly memberId?: string | undefined;
+  /**
+   * 说得出口的成员名。**只在这把键真的解得开时才有**。
+   *
+   * 它与 `memberId` 分成两栏，是因为这两件事此前被合成了一件，而合成的代价是实测的：
+   * `member:research-team:researcher` 被当人名印到了屏幕上。分成两栏之后，"能不能显示"
+   * 这个判断在类型上就摆着，下一个人想印错都得先绕过一次 `undefined`。
+   */
+  readonly memberName?: string | undefined;
   /**
    * 受阻成因的**不透明分类**（`WorkBlockedView.kind`，协议次版本 8 就在线上）。
    *
@@ -188,6 +205,20 @@ export type TeamMemberActivity =
       readonly blocker: TeamTaskRef;
       /** 挡着它的那一项归谁。解析不到就不写这个键，界面跟着少说一句。 */
       readonly blockerOwner?: string | undefined;
+      /**
+       * 运行时报的受阻成因。**这一档也要带着它**，而它此前在这里被丢掉了。
+       *
+       * 「等前置」与「运行时说它受阻于某某」**不是互斥的两件事**：一项完全可以既写着
+       * `dependsOn`、又被 `work_update status=blocked blockReason=awaiting-user` 标住。
+       * 而这一层先问 {@link waitingOf}（只认 `dependsOn`）、命中就直接返回，于是那一档的
+       * `blockedKind` 一个字都没上来——屏幕上只剩「等待前置」，
+       * 而 `awaiting-user` 是四种受阻里**唯一一种必须人动手**的，它那句唯一可执行的
+       * 下一步就此消失。
+       *
+       * 可达性不是理论上的：建 w1 → 建 w2(`dependsOn: [w1]`) → 对 w2 提交一次
+       * `work_update status=blocked blockReason=awaiting-user`，两个条件同时成立。
+       */
+      readonly blockedKind?: string | undefined;
     }
   /**
    * 前置**已经永久死了**：挡着它的那一项是 `failed` / `cancelled`。
@@ -205,6 +236,8 @@ export type TeamMemberActivity =
       readonly task: TeamTaskRef;
       readonly blocker: TeamTaskRef;
       readonly blockerOwner?: string | undefined;
+      /** 与 `awaiting` 同一栏、同一条理由：运行时报的成因，派生层不丢。 */
+      readonly blockedKind?: string | undefined;
     }
   | { readonly kind: 'ready'; readonly task: TeamTaskRef }
   /**
@@ -270,31 +303,48 @@ export type TeamMemberActivity =
  *
  * ## 「等前置」不看 `phase`，看 `dependsOn` 与前置的状态
  *
- * **规范路径上等前置的项根本不是 `blocked`**：`work_create` 把 `status` 硬编成
- * `'pending'`（`plugin-work` 的 `tools.ts`），全仓没有 `pending → blocked` 的自动迁移，
- * 而 `68-team.md` 教的唯一串行做法就是「建项 + 写 `dependsOn`」。只认 `phase === 'blocked'`
- * 的话，「等待 t1 · 归张三」这一整档在生产上不可达，而等前置的项会落进「未开始」——
- * 一个明写着"不承诺会自动前进"的词，对这一种恰恰是错的（它**会**自动前进）。
+ * **一项在等前置时，运行时报 `blocked` 还是 `pending`，两种都到得了盘上**，而这一层
+ * 不许押其中一种：
+ *
+ *  - 报 `blocked`：一次显式的 `work_update status=blocked blockReason=awaiting-dependency`；
+ *    运行时若在建项时就按未满足的 `dependsOn` 落 `blocked`（`tree.ts` 的 `applyCreate`
+ *    那条迁移），`work_create` 的产物也直接是这一种。
+ *  - 报 `pending`：建项时前置**已经满足**、之后那条前置被 `reopen` 掀回未完成；或者
+ *    一次显式的 `work_update status=pending`（`tree.ts` 的 `applyReopen` 就把状态压回
+ *    `pending` 并清掉 `blockReason`）。
+ *
+ * 只认 `phase === 'blocked'` 的话，第二种会落进「未开始」——一个明写着"不承诺会自动
+ * 前进"的词，对这一种恰恰是错的（它**会**自动前进）。
  *
  * 所以判据落在 {@link phaseOf}：`pending` + 有未满足的前置**就是受阻档**，一屏之内
  * 进度条、图例、依赖图节点、提示条与成员卡因此按构造说同一句话。挡着它的**具体是哪
  * 一项、那一项死没死**由 {@link waitingOf} 答——那是成员卡才要的第二层。
  *
- * 三期若补上运行时那条迁移，这一层照样对；不补，这一层就是唯一说得出真话的地方。
+ * **这一层与运行时那条迁移是互补的，不是冗余**：迁移管的是建项那一刻，这里管的是此后
+ * 任何一次让状态与前置对不上的改动。迁移在不在，这一层给出的档位都一样。
  */
 export type TeamMemberState =
   'working' | 'blocked' | 'stranded' | 'stalled' | 'pending' | 'stopped' | 'settled' | 'idle';
 
 export interface TeamMemberView {
-  /** agent 名。**不上屏**（认得出人名时），只做 key 与分组。 */
+  /**
+   * 归组键。**一个字都不上屏**——名册上那几位它是 agent 名，树上冒出来的那几位它可能是
+   * 线上那把不透明的 `assigneeRef`（见 {@link TeamTaskNode.memberId}）。要显示用
+   * {@link displayName}，那一栏在每一档下都是说得出口的。
+   */
   readonly id: string;
+  /** 屏幕上那个称呼。**任何一档下都说得出口**，认不出时是 {@link UNRESOLVED_MEMBER_NAME}。 */
   readonly displayName: string;
   readonly profession?: string | undefined;
   readonly avatar?: AvatarRef | undefined;
   /**
    * 这一位**在不在名册上**。`false` 即 fail open 的那一档：树上有项指着他，而团队卡里
-   * 没有这个人（换过成员表、或者一条跨会话的老项）。**照常显示，不吞**——吞掉的后果是
-   * 分子分母对不上而屏幕上没有任何一处说得出为什么。
+   * 没有这个人（换过成员表、一条跨会话的老项、或者那把键根本解不开）。**照常显示，
+   * 不吞**——吞掉的后果是分子分母对不上而屏幕上没有任何一处说得出为什么。
+   *
+   * **它不等于"叫得出名字"**：这一档下 {@link displayName} 照样是说得出口的一句话，
+   * 可能是那位成员的名字，也可能是「未识别的成员」。**呈现那一侧不许拿它去决定要不要
+   * 退到 `id`**——那一栏在任何一档下都不上屏。
    */
   readonly known: boolean;
   readonly done: number;
@@ -411,10 +461,10 @@ export interface TeamActivityInput {
  * 这一项在面板上落哪一档。
  *
  * **`pending` + 有未满足的前置 ⇒ 受阻**，尽管运行时报的是 `pending`。这不是替运行时
- * 改状态，是把面板自己那句话说对：`work_create` 把 `status` 硬编成 `'pending'`
- * （`plugin-work` 的 `tools.ts`），全仓没有 `pending → blocked` 的自动迁移，而
- * `68-team.md` 教的唯一串行做法就是「建项 + 写 `dependsOn`」——**规范路径上等前置的项
- * 永远是 `pending`**。
+ * 改状态，是把面板自己那句话说对：状态与前置对得上不上，是**两次独立的写**，中间任何
+ * 一次改动都能让它们错开——一条前置被 `reopen` 掀回未完成，后继的 `status` 不会跟着变；
+ * `applyReopen` 自己也把状态压回 `pending` 并清掉 `blockReason`。运行时在建项那一刻按
+ * 未满足的 `dependsOn` 落不落 `blocked`，改变不了这一条（整段在 {@link TeamMemberState}）。
  *
  * **判在这一层而不是只判在成员卡那一层**，理由是一屏之内不许自相矛盾：档位同时喂着
  * 进度条、图例、依赖图节点、提示条与成员卡。只在其中一处认这件事，屏幕上就会出现
@@ -437,9 +487,81 @@ function phaseOf(
 }
 
 /**
+ * 名册上认不出的那一位怎么称呼。**绝不退回那把键本身**——D8 与
+ * `rules/user-facing-copy.md` 禁令一说的就是这件事，而它正是这一轮实测在屏幕上看到的。
+ *
+ * 措辞取"未识别"而不是"未知"：前者说的是**本端没认出来**（事实），后者读起来像
+ * "这个人不存在"。这一档下面那半张卡照常摆着——分派了几项、在跑还是卡着，全都说得出，
+ * 说不出的只有名字这一格。
+ */
+const UNRESOLVED_MEMBER_NAME = '未识别的成员';
+
+/**
+ * 线上那把 `assigneeRef` → **归组键 + 说得出口的名字**（后者可能没有）。
+ *
+ * ## 这一道解析不是可选的
+ *
+ * `assigneeRef` 是成员那一支的**并发键**，它带团队限定（`member:<团队>:<成员名>`）：
+ * 成员名是 `TEAM.md` 里的自由文本，两个团各有一位 `reviewer` 是正常配置，而
+ * `@topos/plugin-work` 那道闸扫的是整份索引、不看团队——不加限定，两团的同名成员互相
+ * 锁死并发键。
+ *
+ * 这一层从前拿这把键**直接**去匹配名册，实测四条后果，每一条用户可见：两人团队显示四张
+ * 成员卡（真人两张 + 键两张）；真实成员全部「未分派」、`total` 为 0，而他们的活正在跑；
+ * 屏幕上直接印出 `member:research-team:researcher` 当人名；`anchorRowIds` 拼出
+ * `member::member:research-team:researcher::w1`，而转录行是 `member::researcher::w1`，
+ * 锚点全部落空。
+ *
+ * ## 格式的知识只许有一处
+ *
+ * 因此**不在这里拆字符串**，走 `@topos/plugin-team/member-ref` 的 `memberOfRef`——
+ * 造与解在同一个文件里，界面与运行时引的是同一份，而那一份的判据是**严格逆**（解出来
+ * 再编一次要与原串逐字相等）。上一轮断掉的根因就是这个格式当时没有唯一归属：造那一端
+ * 改了，解那一端（这里的字符串拼接）没有人知道要跟着改。
+ *
+ * ## 认不出：那一项照常显示，但**那把键不许上屏**
+ *
+ * `memberOfRef` 回 `undefined` 是一档正常状态：加限定之前落盘的成员项，`ref` 就是裸
+ * 成员名（记录只追加、老项不会被补成新格式）；别的执行体也往这一栏写自己键空间里的串。
+ *
+ * **这两种界面分不出**，所以这里**一个字都不当人名交出去**——"它可能恰好是个人名"
+ * 不是把不透明标识摆给用户的理由。于是分两栏：`id` 只做归组与 React key（同一把键的项
+ * 仍然归到同一张卡上，分子分母对得上），`name` 缺席。
+ *
+ * **称呼此后只许从名册取。** 归组键落在名册上时，那张卡照名册显示——屏幕上出现的是
+ * 名册里的人名，那把键仍然一个字都没上屏；落不到名册上才退到
+ * {@link UNRESOLVED_MEMBER_NAME}。这一条是必须的，不是宽松：升级前的 `ref` 就是
+ * `params.member`（**有据可查的历史格式，不是猜**），少了它，那些会话里每一位正在跑活的
+ * 真实成员都会显示「0/0 · 尚未分派」，旁边一张无名卡替她扛着分子——同一屏两句互相打脸，
+ * 而这正是这一轮在修的那类毛病。禁令守的是"不许印那把键"，不是"不许认那一位"。
+ *
+ * **吞掉同样不行**：那一项的活正在跑，吞了之后分子分母对不上，而屏幕上没有任何一处
+ * 说得出为什么——fail open 的方向从来是对的，错的只是它当时退到了哪儿。
+ */
+function memberOfItem(
+  ref: string | undefined,
+): { readonly id: string; readonly name?: string } | undefined {
+  if (ref === undefined || ref === '') {
+    return undefined;
+  }
+  const parsed = memberOfRef(ref);
+  return parsed === undefined ? { id: ref } : { id: parsed.member, name: parsed.member };
+}
+
+/**
  * 这一项在转录里的锚点行标识。**按优先级排的候选表，不是一个。**
  *
  * ## 为什么一个不够
+ *
+ * **拼进去的是归组键，而它在认得出时就是成员名**：转录那一行由 `member.started` 的
+ * `member` 字段建出来，那一栏是裸成员名（`params.member` 那一半，与并发键不是同一样
+ * 东西）。拿 `assigneeRef` 原样去拼会得到 `member::member:<团队>:<成员名>::<id>`，
+ * 一个 DOM 里永远不存在的标识——而那一档不报错，只是每一次点击都落空。
+ *
+ * 解不开的那一档照样把这条候选给出去：**这是 DOM 键不是人名**（`data-dock-target`，
+ * 不进任何可见文本），而升级前落盘的项那把键恰恰就是裸成员名——不给的话，那些项从此
+ * 只剩任务行一条候选，而任务行在成员卡到场之后就被撤了。给错了也不过是这一条候选落空，
+ * 后面还有 `task-<id>` 接着。
  *
  * 成员行（`member::<成员名>::<工作项标识>`，形状归 `transcript-member.ts`）**只由
  * `member.started` 建出来**——成员执行体真的跑起来那一刻。一条 `pending`、被 `hold`
@@ -461,10 +583,9 @@ function phaseOf(
  * 两个都不在仍然不是错误：那一项可能早已被转录的渲染窗口挤出去，
  * 三档降级链（`dock-shell.ts` 的 `navigateToDockTarget`）会给出一条看得见的反馈。
  */
-function anchorRowIdsOf(item: WorkItemView): readonly string[] {
-  const ref = item.assigneeRef;
-  const task = `task-${item.id}`;
-  return ref === undefined || ref === '' ? [task] : [`member::${ref}::${item.id}`, task];
+function anchorRowIdsOf(workId: string, memberId: string | undefined): readonly string[] {
+  const task = `task-${workId}`;
+  return memberId === undefined ? [task] : [`member::${memberId}::${workId}`, task];
 }
 
 /**
@@ -526,6 +647,12 @@ function nodesOf(tree: readonly WorkItemView[]): readonly TeamTaskNode[] {
   return tree.map((item, index) => {
     const resolved = deps.get(item.id) ?? [];
     const phase = phaseOf(item, resolved, statusOf);
+    /*
+     * **整块面板只在这一处碰 `assigneeRef`。** 往下每一处（分组、名册匹配、锚点、
+     * 「归谁」那半句）拿到的都是解析之后那两栏——多一处解析就多一处会漏改的地方，
+     * 而上一轮断掉正是漏改一处的结果。
+     */
+    const member = memberOfItem(item.assigneeRef);
     return {
       workId: item.id,
       // 树序即落盘顺序：新项追加在末尾，因此已有项的号不变（D8）。
@@ -536,13 +663,14 @@ function nodesOf(tree: readonly WorkItemView[]): readonly TeamTaskNode[] {
       tone: taskToneOf(PHASE_STATUS[phase]),
       status: item.status,
       statusLabel: processState(item.status),
-      ...(item.assigneeRef === undefined ? {} : { assigneeRef: item.assigneeRef }),
+      ...(member === undefined ? {} : { memberId: member.id }),
+      ...(member?.name === undefined ? {} : { memberName: member.name }),
       ...(item.blocked === undefined ? {} : { blockedKind: item.blocked.kind }),
       dependsOn: resolved,
       unresolvedDependsOn: (item.dependsOn ?? []).length - resolved.length,
       dependents: dependents.get(item.id) ?? [],
       depth: depths.get(item.id) ?? 0,
-      anchorRowIds: anchorRowIdsOf(item),
+      anchorRowIds: anchorRowIdsOf(item.id, member?.id),
     };
   });
 }
@@ -551,7 +679,12 @@ function nodesOf(tree: readonly WorkItemView[]): readonly TeamTaskNode[] {
  * 这一项此刻**在等哪一条前置，以及那条前置是不是已经死了**。不在等就回 `undefined`。
  *
  * **判据是 `dependsOn` 与前置的状态，不是这一项自己的 `phase`**——理由整段在
- * {@link TeamMemberState} 的末节（规范路径上等前置的项是 `pending` 不是 `blocked`）。
+ * {@link TeamMemberState} 的末节（等前置的项运行时报 `blocked` 还是 `pending`，两种都
+ * 到得了盘上，这一层不许押其中一种）。
+ *
+ * **它答的是"卡在哪一项上"，不是"为什么卡着"。** 后者是 `blockedKind` 那一栏，由
+ * {@link blockedByOf} 一并带出去——两件事都说得出时都说，这里回 `undefined` 只意味着
+ * 本端在这棵树上找不到挡着它的那一项。
  *
  * **"未满足"取 `!== 'done'` 而不是"非终态"**：协议 `dependsOn` 那份注释明写这条读法，
  * 一条 `failed` 的前置同样挡住后继（"必经"说的是"必须完成"，不是"必须收尾"）。
@@ -576,17 +709,25 @@ function waitingOf(
   return first === undefined ? undefined : { blocker: first, dead: false };
 }
 
-/** 「等前置」与「前置已死」两档共用的那份形状：挡着它的是哪一项、那一项归谁。 */
+/**
+ * 「等前置」与「前置已死」两档共用的那份形状：挡着它的是哪一项、那一项归谁、
+ * **以及运行时对这一项自己报的受阻成因**。
+ *
+ * 最后那一栏是这一轮补上的：这两档从前只答"卡在哪一项上"，于是一项**既等前置、又被
+ * 运行时标成 `awaiting-user`** 的工作，屏幕上只说得出前半句。派生层的规矩是"说不出就
+ * 不编"，不是"说得出也不说"。
+ */
 function blockedByOf(
   task: TeamTaskNode,
   blocker: TeamTaskNode,
   nameOf: ReadonlyMap<string, string>,
-): { task: TeamTaskRef; blocker: TeamTaskRef; blockerOwner?: string } {
-  const owner = blocker.assigneeRef === undefined ? undefined : nameOf.get(blocker.assigneeRef);
+): { task: TeamTaskRef; blocker: TeamTaskRef; blockerOwner?: string; blockedKind?: string } {
+  const owner = blocker.memberId === undefined ? undefined : nameOf.get(blocker.memberId);
   return {
     task: refOf(task),
     blocker: refOf(blocker),
     ...(owner === undefined ? {} : { blockerOwner: owner }),
+    ...(task.blockedKind === undefined ? {} : { blockedKind: task.blockedKind }),
   };
 }
 
@@ -748,12 +889,10 @@ function leaderViewOf(
   lead: SummonPerson | undefined,
   nodes: readonly TeamTaskNode[],
 ): TeamLeaderView {
-  const assignedNodes = nodes.filter(
-    (node) => node.assigneeRef !== undefined && node.assigneeRef !== '',
-  );
-  const assignees = new Set(assignedNodes.map((node) => node.assigneeRef));
+  const assignedNodes = nodes.filter((node) => node.memberId !== undefined);
+  const assignees = new Set(assignedNodes.map((node) => node.memberId));
   const working = new Set(
-    assignedNodes.filter((node) => node.phase === 'active').map((node) => node.assigneeRef),
+    assignedNodes.filter((node) => node.phase === 'active').map((node) => node.memberId),
   );
   return {
     id: lead?.id ?? card.lead,
@@ -787,19 +926,29 @@ export function teamActivityViewOf(input: TeamActivityInput): TeamActivityView {
   const lead = roster.find((person) => person.lead);
   const listed = roster.filter((person) => !person.lead);
   const knownIds = new Set(roster.map((person) => person.id));
-  const strays = [
-    ...new Set(
-      nodes
-        .map((node) => node.assigneeRef)
-        .filter((ref): ref is string => ref !== undefined && ref !== '' && !knownIds.has(ref)),
-    ),
-  ];
+  /*
+   * 树上冒出来、名册上没有的那几位。**两种成因，屏幕上的处置不同**：
+   *
+   *  - 那把键**解得开**（`memberName` 在场）——它是一个具名条目，只是这张团队卡上没有
+   *    这个人（换过成员表、或者一条跨会话的老项）。名字照常显示。
+   *  - 那把键**解不开**——升级前落盘的裸成员名，或者别人键空间里的一个串，而界面分不出
+   *    是哪一种。这一档退到 {@link UNRESOLVED_MEMBER_NAME}，**绝不把键印出来**。
+   *
+   * 两种都**照常出一张卡**：他们手上的项正在跑，吞掉之后分子分母对不上。
+   */
+  const strayNames = new Map<string, string>();
+  for (const node of nodes) {
+    if (node.memberId !== undefined && !knownIds.has(node.memberId)) {
+      strayNames.set(node.memberId, node.memberName ?? UNRESOLVED_MEMBER_NAME);
+    }
+  }
+  const strays = [...strayNames.keys()];
   const nameOf = new Map<string, string>([
     ...roster.map((person) => [person.id, displayNameOf(person)] as const),
-    ...strays.map((id) => [id, id] as const),
+    ...strayNames,
   ]);
   const hint = hintOf(nodes);
-  const minesOf = (id: string) => nodes.filter((node) => node.assigneeRef === id);
+  const minesOf = (id: string) => nodes.filter((node) => node.memberId === id);
   const members: readonly TeamMemberView[] = [
     ...listed.map((person) =>
       memberViewOf(
@@ -815,7 +964,15 @@ export function teamActivityViewOf(input: TeamActivityInput): TeamActivityView {
         nameOf,
       ),
     ),
-    ...strays.map((id) => memberViewOf({ id, displayName: id }, false, minesOf(id), byId, nameOf)),
+    ...strays.map((id) =>
+      memberViewOf(
+        { id, displayName: strayNames.get(id) ?? UNRESOLVED_MEMBER_NAME },
+        false,
+        minesOf(id),
+        byId,
+        nameOf,
+      ),
+    ),
   ];
   return {
     teamName: card.displayName ?? card.id,

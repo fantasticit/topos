@@ -8,6 +8,7 @@
  * 四条边界用例是清单点名要的：成员一项都没有、成员项全是 `pending`、依赖成环、
  * `assigneeRef` 指向名册上没有的人（**fail open：照常显示，不吞**）。
  */
+import { memberRefOf } from '@topos/plugin-team/member-ref';
 import { describe, expect, it } from 'vitest';
 
 import { teamActivityViewOf, teamChainOf } from '@/team-activity-data.js';
@@ -60,11 +61,13 @@ function item(overrides: Partial<WorkItemView> & { id: string }): WorkItemView {
 /**
  * **运行时明确报了受阻**的那一形态：`status: 'blocked'` + `dependsOn` + `blocked`。
  *
- * 如实记：**规范路径上造不出这个组合**。`work_create` 把 `status` 硬编成 `'pending'`
- * （`plugin-work` 的 `tools.ts`），全仓没有 `pending → blocked` 的自动迁移，而
- * `68-team.md` 教的唯一串行做法就是「建项 + 写 `dependsOn`」。它今天只能由一次显式的
- * `work_update status=blocked` 造出来。**常态那一半在 {@link PENDING_DEPS}**，两种都要
- * 支持——三期若补上运行时那条迁移，这一份照样对；不补，那一份就是唯一说得出真话的。
+ * 到得了盘上的两条路：一次显式的 `work_update status=blocked
+ * blockReason=awaiting-dependency`；以及运行时若在建项时就按未满足的 `dependsOn` 落
+ * `blocked`，`work_create` 的产物直接就是这一种。
+ *
+ * **另一半在 {@link PENDING_DEPS}，两种都要支持**——这一层认哪一档，与运行时在建项那一刻
+ * 落不落 `blocked` 无关，那两者是互补的而不是冗余的（整段在 `team-activity-data.ts` 的
+ * `TeamMemberState` 末节）。
  */
 const THREE_ITEMS: readonly WorkItemView[] = [
   item({ id: 'w1', title: '收集竞品端点', status: 'in_progress', assigneeRef: 'researcher' }),
@@ -80,9 +83,14 @@ const THREE_ITEMS: readonly WorkItemView[] = [
 ];
 
 /**
- * **走规范路径建出来的串行依赖**：两项都是 `pending`，后一项写着 `dependsOn`，
- * 一条 `blocked` 都没有。这是生产上「等前置」的**常态形态**，而它在 `activityOf` 与
- * `hintOf` 两层此前一次都没被断过。
+ * **状态与前置对不上**的那一形态：两项都是 `pending`，后一项写着 `dependsOn`，
+ * 一条 `blocked` 都没有。
+ *
+ * 到得了盘上的两条路，**都与建项那一刻无关**：前置在建项时已经满足、之后被 `reopen`
+ * 掀回未完成（后继的 `status` 不会跟着变）；以及一次显式的 `work_update status=pending`
+ * ——`tree.ts` 的 `applyReopen` 自己就把状态压回 `pending` 并清掉 `blockReason`。
+ *
+ * 它在 `activityOf` 与 `hintOf` 两层此前一次都没被断过。
  */
 const PENDING_DEPS: readonly WorkItemView[] = [
   item({ id: 'w1', title: '收集竞品端点', assigneeRef: 'researcher' }),
@@ -645,10 +653,10 @@ describe('转录锚点', () => {
 
 describe('等前置：两种 phase 都要认（与三期对齐）', () => {
   /**
-   * **规范路径上等前置的项是 `pending` 不是 `blocked`**：`work_create` 把 `status`
-   * 硬编成 `'pending'`，全仓没有 `pending → blocked` 的自动迁移。只认 `phase ===
-   * 'blocked'` 的话，「等待 t1 · 归某某」这一整档在生产上不可达，而等前置的项落进
-   * 「未开始」——一个明写着"不承诺会自动前进"的词，对这一种恰恰是错的。
+   * **等前置的项，运行时报 `blocked` 还是 `pending` 两种都到得了盘上**（一条前置被
+   * `reopen` 掀回未完成，后继的 `status` 不会跟着变；`applyReopen` 自己也把状态压回
+   * `pending`）。只认 `phase === 'blocked'` 的话，`pending` 那一半会落进「未开始」
+   * ——一个明写着"不承诺会自动前进"的词，对这一种恰恰是错的。
    */
   it('pending + 未满足的 dependsOn 给的是「等前置」，不是「未开始」', () => {
     const view = viewOf(PENDING_DEPS);
@@ -824,5 +832,249 @@ describe('被裁剪掉的前置要数出来', () => {
 
   it('真的一条前置都没声明时那个数是 0', () => {
     expect(viewOf(THREE_ITEMS).tasks[0]?.unresolvedDependsOn).toBe(0);
+  });
+});
+
+/**
+ * **这一组守的是包边界，不是这一层的算法。**
+ *
+ * 上面每一份夹具写的都是 `assigneeRef: 'researcher'` ——那是加团队限定**之前**的形状，
+ * 手抄的。运行时那一侧把 `ref` 改成带团队限定之后，两边文本无冲突、语义已断，而
+ * **两侧谁都没跨过这条边界**：这里的夹具是手写字面量，运行时那一侧只断言自己造出来的
+ * 是限定形式。实测的后果四条，每一条用户可见：两人团队显示四张成员卡；真实成员全部
+ * 「未分派」、`total` 为 0 而他们的活正在跑；`member:research-team:researcher` 被当人名
+ * 印到屏幕上；`anchorRowIds` 拼出 `member::member:research-team:researcher::w1`，
+ * 而转录行是 `member::researcher::w1`。
+ *
+ * 所以这一组**从格式那一份的产出点造 `assigneeRef`**（`@topos/plugin-team/member-ref`
+ * 的 `memberRefOf`），不写字面量。分隔符与转义将来怎么改，这一组自动跟着走——
+ * 而"两处各写各的"这件事本身，就是这一轮要堵死的东西。
+ */
+describe('assigneeRef 是运行时造的那把键，不是手抄的裸成员名', () => {
+  const TEAM = 'research-team';
+  /** 一位成员名里**带分隔符**：转义那条路必须真的被走过一次，否则这一组只覆盖了简单形状。 */
+  const ODD_MEMBER = 'rev:iewer\\x';
+
+  const QUALIFIED: readonly WorkItemView[] = [
+    item({
+      id: 'w1',
+      title: '收集竞品端点',
+      status: 'in_progress',
+      assigneeRef: memberRefOf(TEAM, 'researcher'),
+    }),
+    item({
+      id: 'w2',
+      title: '整理访谈记录',
+      status: 'done',
+      assigneeRef: memberRefOf(TEAM, 'researcher'),
+    }),
+    item({
+      id: 'w3',
+      title: '复核结论',
+      assigneeRef: memberRefOf(TEAM, 'reviewer'),
+      dependsOn: ['w1'],
+    }),
+  ];
+
+  it('两位成员就是两张卡，名册全部对得上', () => {
+    const view = viewOf(QUALIFIED);
+    expect(view.stats.members).toBe(2);
+    expect(view.members.map((one) => one.known)).toEqual([true, true]);
+    expect(view.members.map((one) => one.id)).toEqual(['researcher', 'reviewer']);
+  });
+
+  it('分子分母落在对的人头上，不是全体 0/0', () => {
+    const byId = new Map(viewOf(QUALIFIED).members.map((one) => [one.id, one]));
+    expect(byId.get('researcher')?.total).toBe(2);
+    expect(byId.get('researcher')?.done).toBe(1);
+    expect(byId.get('researcher')?.state).toBe('working');
+    expect(byId.get('reviewer')?.total).toBe(1);
+    expect(byId.get('reviewer')?.state).toBe('blocked');
+  });
+
+  /**
+   * **那把键一个字都不许进视图模型的任何一格。** 逐格断言会漏掉下一个新加的格子，
+   * 所以按整棵视图扫——这一层的产物是纯数据，序列化得起来。
+   */
+  it('那把键不出现在视图模型的任何一处', () => {
+    const serialized = JSON.stringify(viewOf(QUALIFIED));
+    expect(serialized).not.toContain(memberRefOf(TEAM, 'researcher'));
+    expect(serialized).not.toContain(memberRefOf(TEAM, 'reviewer'));
+  });
+
+  it('转录锚点拼的是成员名，与 transcript-member 那一侧对得上', () => {
+    const view = viewOf(QUALIFIED);
+    expect(view.tasks.find((task) => task.workId === 'w1')?.anchorRowIds).toEqual([
+      'member::researcher::w1',
+      'task-w1',
+    ]);
+  });
+
+  it('「挡着它的那一项归谁」解回的是人名', () => {
+    const activity = viewOf(QUALIFIED).members.find((one) => one.id === 'reviewer')?.activity;
+    expect(activity?.kind).toBe('awaiting');
+    if (activity?.kind === 'awaiting') {
+      expect(activity.blockerOwner).toBe('林澈');
+    }
+  });
+
+  /** 成员名里带冒号与反斜杠时照样解得回来——**转义那条路不是摆设**。 */
+  it('成员名里带分隔符时仍然解得回同一位', () => {
+    const view = viewOf(
+      [item({ id: 'w1', status: 'in_progress', assigneeRef: memberRefOf(TEAM, ODD_MEMBER) })],
+      0,
+      {
+        members: ['chief-editor', ODD_MEMBER],
+        people: {
+          'chief-editor': { displayName: '沈砚', profession: '研究主编', role: 'leader' },
+          [ODD_MEMBER]: { displayName: '周稚', profession: '草稿审稿人', role: 'member' },
+        },
+      },
+    );
+    const member = view.members.find((one) => one.id === ODD_MEMBER);
+    expect(member?.known).toBe(true);
+    expect(member?.total).toBe(1);
+  });
+});
+
+/**
+ * **`memberOfRef` 回 `undefined` 的那一档**：升级前落盘的裸成员名，或者别人键空间里的
+ * 一个串——**界面分不出是哪一种**。
+ *
+ * 这一档今天真实可达（记录只追加、原样重放，老项不会被补成新格式），而它比 round-trip
+ * 那一档更容易在将来被改坏——"它看着就是个人名，印出来怎么了"是一句随时会被再说一遍
+ * 的话。**不许印**：分不出就一个都不许印。
+ *
+ * 但"不许印那把键"与"不许认那一位"是两件事，这一组把它们分开钉：**称呼只许从名册取**。
+ * 键落在名册上，那张卡照名册显示（屏幕上出现的是名册里的人名，不是那把键）；键不在名册上
+ * 才退到那句「未识别」。两条一起才是完整的判据——只做后一条的话，升级前那些会话里每一位
+ * 真实成员都会变成 0/0，旁边多出一堆无名卡，而那是一次凭空造出来的降级。
+ */
+describe('解不开的 assigneeRef：那一项照常显示，那把键不上屏', () => {
+  /** 名册上没有这个 agent 名——这一档就是"本端真的说不出他是谁"。 */
+  const FOREIGN = 'zoink-9f2c';
+  const LEGACY_TREE: readonly WorkItemView[] = [
+    item({ id: 'w1', status: 'in_progress', assigneeRef: FOREIGN }),
+  ];
+
+  it('照常出一张卡，不吞——他手上的活正在跑', () => {
+    const view = viewOf(LEGACY_TREE);
+    const stray = view.members.find((one) => !one.known);
+    expect(stray?.total).toBe(1);
+    expect(stray?.state).toBe('working');
+    expect(view.stats.total).toBe(1);
+  });
+
+  it('那把键不出现在任何一个人名位置上', () => {
+    const view = viewOf(LEGACY_TREE);
+    for (const one of view.members) {
+      expect(one.displayName.includes(FOREIGN)).toBe(false);
+    }
+    expect(view.leader.displayName.includes(FOREIGN)).toBe(false);
+  });
+
+  /**
+   * **升级前那些会话不该整片退化。** 那时的 `ref` 就是 `params.member`——裸成员名，
+   * 一个**有据可查的历史格式**，不是猜。它落在名册上时，屏幕上出现的是名册里的人名，
+   * 那把键一个字都没上屏，禁令没有被绕过；而少了这一条，一位正在跑活的真实成员会显示
+   * 「0/0 · 尚未分派」，旁边一张无名卡替她扛着分子——同一屏两句互相打脸。
+   */
+  it('落在名册上的裸键仍然归到那一位，称呼取自名册', () => {
+    const view = viewOf([item({ id: 'w1', status: 'in_progress', assigneeRef: 'researcher' })]);
+    const member = view.members.find((one) => one.id === 'researcher');
+    expect(member?.total).toBe(1);
+    expect(member?.known).toBe(true);
+    expect(view.stats.members).toBe(2);
+  });
+
+  /**
+   * **"拆得开"不等于"认得出"。** 这几个串都长得像那把键，而没有一个是本包造出来的
+   * （段数不对、悬空反斜杠、别人的键空间）。认成员身份要的是**严格逆**：解出来再编一次
+   * 得与原串逐字相等。松一格的后果是把一位成员的活挂到另一位名下，而两边都不报错。
+   */
+  it.each([
+    ['别的键空间', 'subagent:research-team:researcher'],
+    ['段数不够', 'member:researcher'],
+    ['段数过多', 'member:research-team:sub:researcher'],
+    ['悬空反斜杠', 'member:research-team:researcher\\'],
+  ])('%s 的串不当成员身份用，那把键也不上屏', (_label, ref) => {
+    const view = viewOf([item({ id: 'w1', status: 'in_progress', assigneeRef: ref })]);
+    const stray = view.members.find((one) => !one.known);
+    expect(stray?.total).toBe(1);
+    expect(stray?.displayName.includes(ref)).toBe(false);
+  });
+});
+
+/**
+ * **一项可以同时"等前置"和"等你回复"**，而这一层此前只说得出前半句。
+ *
+ * `activityOf` 先问 `waitingOf`（只认 `dependsOn`）、命中就直接返回，于是那一档的
+ * `blockedKind` 一个字都没上来——屏幕上只剩「等待前置」，而 `awaiting-user` 是四种受阻里
+ * **唯一一种必须人动手**的，它那句唯一可执行的下一步就此消失。
+ *
+ * 可达性用真实状态机走过：建 w1 → 建 w2(`dependsOn: [w1]`) → 对 w2 提交一次
+ * `work_update status=blocked blockReason=awaiting-user`。
+ */
+describe('受阻成因在「等前置」那一档也要带出来', () => {
+  const both = (blockedKind: string): readonly WorkItemView[] => [
+    item({ id: 'w1', title: '收集竞品端点', status: 'in_progress', assigneeRef: 'researcher' }),
+    item({
+      id: 'w2',
+      title: '复核结论',
+      status: 'blocked',
+      assigneeRef: 'reviewer',
+      dependsOn: ['w1'],
+      blocked: { kind: blockedKind, ref: 'req-1' },
+    }),
+  ];
+
+  it('等前置 + 等用户：两件事都说得出，不是只说前一件', () => {
+    const activity = viewOf(both('awaiting-user')).members.find(
+      (one) => one.id === 'reviewer',
+    )?.activity;
+    expect(activity?.kind).toBe('awaiting');
+    if (activity?.kind === 'awaiting') {
+      expect(activity.blocker.workId).toBe('w1');
+      expect(activity.blockedKind).toBe('awaiting-user');
+    }
+  });
+
+  it('等用户与等配额在这一档同样分得开', () => {
+    const kindOf = (blockedKind: string) => {
+      const activity = viewOf(both(blockedKind)).members.find(
+        (one) => one.id === 'reviewer',
+      )?.activity;
+      return activity?.kind === 'awaiting' ? activity.blockedKind : undefined;
+    };
+    expect(kindOf('awaiting-user')).toBe('awaiting-user');
+    expect(kindOf('awaiting-quota')).toBe('awaiting-quota');
+  });
+
+  /** 运行时没给成因时**不编一个**——与 `stalled` 那一档同一条纪律。 */
+  it('运行时没给成因时这个键不写', () => {
+    const activity = viewOf(PENDING_DEPS).members.find((one) => one.id === 'reviewer')?.activity;
+    expect(activity?.kind).toBe('awaiting');
+    if (activity?.kind === 'awaiting') {
+      expect(activity.blockedKind).toBeUndefined();
+    }
+  });
+
+  /** 前置已经死了那一档同样带着它——两档共用一份形状，不许只补一半。 */
+  it('前置已中止那一档也带着成因', () => {
+    const activity = viewOf([
+      item({ id: 'w1', title: '收集竞品端点', status: 'failed', assigneeRef: 'researcher' }),
+      item({
+        id: 'w2',
+        title: '复核结论',
+        status: 'blocked',
+        assigneeRef: 'reviewer',
+        dependsOn: ['w1'],
+        blocked: { kind: 'awaiting-user', ref: 'req-1' },
+      }),
+    ]).members.find((one) => one.id === 'reviewer')?.activity;
+    expect(activity?.kind).toBe('stranded');
+    if (activity?.kind === 'stranded') {
+      expect(activity.blockedKind).toBe('awaiting-user');
+    }
   });
 });

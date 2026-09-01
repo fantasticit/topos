@@ -50,13 +50,17 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  *    说明符逐个比对的用例（那张表里只有裸包名，没有 `/node`）。
  *
  * `@topos/plugin-team`：**界面第二次引 `@topos/plugin-*`，而这一格与上一格正好相反
- * ——只有一个窄子入口 `./cursor` 进得来，裸包名进不来**。
+ * ——只有两个窄子入口 `./cursor` 与 `./member-ref` 进得来，裸包名进不来**。
  *
  *  - **`./cursor`** —— 黑板未读游标那一个模块，全部 import 都是纯类型，模块图闭包
  *    只有它自己（`topos-plugin-team/test/package/cursor-entry.test.ts` 钉住）。引它是
  *    为了让"还有几条没看"的判据**只有一份**：从前界面另抄了一份 `unreadCountOf`，
  *    而那份的注释声称"两份的一致性由宿主那条端到端用例守着"——**那是假话**，那条用例
  *    数的是运行时那一份，把界面这份的判据从 `>` 改成 `>=` 照样全绿。
+ *  - **`./member-ref`** —— 成员 `ref` 的格式那一个模块（`memberRefOf` / `memberOfRef`），
+ *    同样零运行时 import。引它的理由与上一条同构，而这一条是**修一条已经断掉的边界**：
+ *    那个格式加团队限定之后，界面仍拿裸成员名去匹配名册——两人团队显示四张成员卡，
+ *    而 `member:<团队>:<成员>` 被当人名摆到屏幕上。
  *  - **裸包名** —— `index.ts` 连着 `runtime.ts`（`node:path` / `node:url`）与
  *    `register.js` 的注册副作用。webview 里引它的失败形态与 `@topos/doctor/node`
  *    一模一样，是白屏。下面那张表里因此**只有子路径，没有裸包名**。
@@ -182,6 +186,12 @@ describe('依赖与层边界', () => {
        * 副作用；这一份是游标那一个模块，全部 import 都是纯类型。**别把裸包名加进来。**
        */
       '@topos/plugin-team/cursor',
+      /*
+       * 第二个窄子入口。**同样只有子路径在表上**：成员 `ref` 的格式（造 + 解）住在那一个
+       * 模块里，全部 import 都是纯类型。界面引它，是为了让那个格式**只有一份**——上一轮
+       * 断掉正是因为它没有唯一归属：造在运行时、解在界面自己拼的字符串里。
+       */
+      '@topos/plugin-team/member-ref',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');

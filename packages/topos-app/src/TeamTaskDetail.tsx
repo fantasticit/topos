@@ -28,13 +28,18 @@ import type { TeamMemberView, TeamTaskNode } from './team-activity-data.js';
 import styles from './team-activity.module.css';
 
 function ownerNameOf(task: TeamTaskNode, members: readonly TeamMemberView[]): string | undefined {
-  const ref = task.assigneeRef;
-  if (ref === undefined || ref === '') {
+  const id = task.memberId;
+  if (id === undefined) {
     return undefined;
   }
-  // 名册上查得到就用人名；查不到用成员名本身——那是配置里一个具名条目，不是不透明标识
-  // （与 `memberLinesOf` 的回退同一条）。
-  return members.find((member) => member.id === ref)?.displayName ?? ref;
+  /*
+   * **只从名册那一份取称呼，一个字都不自己编。** 派生层保证每一把归组键都有一张卡
+   * （名册上的按人名、名册外的按 `memberName` 或「未识别」那一句），所以这里查不到是
+   * 构造上到不了的一档——真到了就少说这半句，**不许退回 `id`**：那一栏在解不开时就是
+   * 线上那把不透明的 `assigneeRef`，印出来正是 D8 禁的那件事，也正是这一轮实测在屏幕上
+   * 看到的画面。
+   */
+  return members.find((member) => member.id === id)?.displayName;
 }
 
 /**

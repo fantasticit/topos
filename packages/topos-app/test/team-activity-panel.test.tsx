@@ -529,6 +529,72 @@ describe('成员名册', () => {
     ).toBe('stranded');
   });
 
+  /**
+   * **一项可以既等前置、又等你回复，而屏幕上此前只说得出前一件。**
+   *
+   * 成因在这一档被整个丢掉：`activityOf` 先命中「等前置」就直接返回，`data-blocked-kind`
+   * 因此不在场，那句唯一可执行的下一步（`awaiting-user` 是四种受阻里唯一一种必须人动手
+   * 的）跟着一起消失。断的是那个属性，不是那几个词。
+   */
+  it('等前置的那一位同样说得出运行时报的成因', () => {
+    renderTeamPanel({
+      tree: [
+        item({ id: 'w1', title: '收集竞品端点', status: 'in_progress', assigneeRef: 'researcher' }),
+        item({
+          id: 'w2',
+          title: '复核结论',
+          status: 'blocked',
+          assigneeRef: 'reviewer',
+          dependsOn: ['w1'],
+          blocked: { kind: 'awaiting-user', ref: 'req-1' },
+        }),
+      ],
+    });
+    const activity = document.querySelector('[data-team-member="reviewer"] [data-member-activity]');
+    expect(activity?.getAttribute('data-activity-kind')).toBe('awaiting');
+    expect(activity?.getAttribute('data-blocked-kind')).toBe('awaiting-user');
+  });
+
+  /**
+   * **那句下一步真的多说了一句，不只是属性上多了一档。**
+   *
+   * 断的是"这两档的退路文本不同"，**不是那句话本身长什么样**：`awaiting-user` 是四种
+   * 受阻里唯一一种带下一步的，所以它与任何一个不带下一步的成因**必然**不同形。措辞
+   * 怎么改这一条都不该红，而把那一句删掉当场红。
+   */
+  it('等前置 + 等用户比等前置 + 等配额多说一句下一步', () => {
+    const hintOf = (blockedKind: string) => {
+      cleanup();
+      renderTeamPanel({
+        tree: [
+          item({
+            id: 'w1',
+            title: '收集竞品端点',
+            status: 'in_progress',
+            assigneeRef: 'researcher',
+          }),
+          item({
+            id: 'w2',
+            title: '复核结论',
+            status: 'blocked',
+            assigneeRef: 'reviewer',
+            dependsOn: ['w1'],
+            blocked: { kind: blockedKind, ref: 'req-1' },
+          }),
+        ],
+      });
+      return document
+        .querySelector('[data-team-member="reviewer"] [data-member-activity]')
+        ?.getAttribute('title');
+    };
+    const awaitingUser = hintOf('awaiting-user');
+    const awaitingQuota = hintOf('awaiting-quota');
+    expect(awaitingUser).not.toBe(awaitingQuota);
+    // 多说的那一句是**追加**在同一句话后面的，不是换掉它——短号那半句必须还在。
+    expect(awaitingUser?.startsWith(awaitingQuota ?? '')).toBe(true);
+    expect((awaitingUser ?? '').length).toBeGreaterThan((awaitingQuota ?? '').length);
+  });
+
   /** 走规范路径建出来的串行依赖：后一位是「等待前置」，不是「未开始」。 */
   it('pending + 未满足的 dependsOn 的那一位落等待前置档', () => {
     renderTeamPanel({

@@ -43,6 +43,12 @@ const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/core': coreSrc,
   '@topos/doctor': doctorSrc,
   '@topos/plugin-team/cursor': teamSrc,
+  /*
+   * `@topos/plugin-team/member-ref` 是成员 `ref` 的格式那一个模块——**造与解全仓只有
+   * 这一份**，界面与运行时用的是同一个文件。它必须指到 `src`，理由与上一格逐字相同：
+   * 指到 `dist` 的话，把 `memberOfRef` 在源码里改坏，界面这几十条用例照样全绿。
+   */
+  '@topos/plugin-team/member-ref': teamSrc,
 };
 
 /**

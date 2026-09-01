@@ -117,6 +117,31 @@ const STRANDED_NEXT_STEP = '请在对话中要求主理人豁免这条依赖，�
 const AWAITING_USER_NEXT_STEP = '请在对话中回复，该工作项才会继续。';
 
 /**
+ * 「等你回复」那一句该不该跟在这一档后面。
+ *
+ * **一处判据、三个调用点**：`awaiting` / `stranded` / `stalled` 三档都可能带着
+ * `awaiting-user`，而此前只有 `stalled` 那一档问了这件事。后果是实测的：一项**既写着
+ * `dependsOn`、又被运行时标成 `awaiting-user`** 的工作，`activityOf` 先命中「等前置」
+ * 那一档，整块面板于是只说得出「等待前置」——四种受阻里唯一一种必须人动手的那一种，
+ * 唯一一句可执行的下一步就此消失。
+ *
+ * **`stranded` 不在调用点里，那是有意的**：那一档的前置已经终结，用户回一句话它照样
+ * 不会往前走（`plugin-work` 的放行判据是 `done` 不是"终态"），唯一出路是豁免那条依赖
+ * ——`STRANDED_NEXT_STEP` 说的就是它。在那儿再补一句"回复即可继续"是编一个假出口。
+ */
+function awaitingUserStepOf(blockedKind: string | undefined): string {
+  return blockedKind === 'awaiting-user' ? `；${AWAITING_USER_NEXT_STEP}` : '';
+}
+
+/**
+ * 这一档带没带运行时报的受阻成因。**三个 `kind` 都可能带**，`'blockedKind' in activity`
+ * 而不是把它们逐个列一遍——列一遍的那份表会在下一次新增档位时静默漏掉一档。
+ */
+function blockedKindOf(activity: TeamMemberActivity): string | undefined {
+  return 'blockedKind' in activity ? activity.blockedKind : undefined;
+}
+
+/**
  * 第二行那一句：**屏幕上只出短号，完整标题进 `title`**（D8 第二条）。
  *
  * 两句一起出而不是让调用点各拼一半：`hint` 是短号**当屏解析不了时的唯一退路**
@@ -133,9 +158,14 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
   if (activity.kind === 'awaiting') {
     const owner = activity.blockerOwner === undefined ? '' : ` · ${activity.blockerOwner}`;
     const blocker = activity.blocker;
+    /*
+     * **「等前置」与「等你回复」不是互斥的两件事**，一项可以同时是两者——而此前这一档
+     * 一个字都不提后者，那句唯一可执行的下一步就此消失。它进 `title` 而不是正文：
+     * 正文那一行要在一屏名册里保持一行高（与 `stranded` 同一条处置）。
+     */
     return {
       text: `等待 ${blocker.code}${owner}`,
-      hint: `等待 ${blocker.code}「${blocker.title}」${owner}`,
+      hint: `等待 ${blocker.code}「${blocker.title}」${owner}${awaitingUserStepOf(activity.blockedKind)}`,
     };
   }
   if (activity.kind === 'stranded') {
@@ -174,7 +204,7 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
   if (activity.kind === 'stalled') {
     const task = activity.task;
     const label = blockedReasonLabelOf(activity.blockedKind) ?? '受阻';
-    const step = activity.blockedKind === 'awaiting-user' ? `；${AWAITING_USER_NEXT_STEP}` : '';
+    const step = awaitingUserStepOf(activity.blockedKind);
     return { text: `${task.code} ${label}`, hint: `${task.code}「${task.title}」${label}${step}` };
   }
   if (activity.kind === 'stopped') {
@@ -229,10 +259,14 @@ function TeamMemberBody(props: { member: TeamMemberView }) {
          * 受阻成因摆到 DOM 上，用例据此断得住"四种成因不再同形"而**一个字都不断**
          * （`topos/no-presentation-assertion`）。没有成因时 React 干脆不写这个属性
          * ——"运行时没说"与"运行时说了某一档"因此在 DOM 上也分得开。
+         *
+         * **三档都摆，不只是 `stalled`。** 此前只有那一档摆，于是一项**既等前置、又被
+         * 运行时标成 `awaiting-user`** 的工作，成因在屏幕上与在这个属性上一起消失——
+         * 而那正是"唯一一句可执行的下一步不见了"那条缺陷在 DOM 上的样子。
          */
-        {...(member.activity.kind === 'stalled' && member.activity.blockedKind !== undefined
-          ? { 'data-blocked-kind': member.activity.blockedKind }
-          : {})}
+        {...(blockedKindOf(member.activity) === undefined
+          ? {}
+          : { 'data-blocked-kind': blockedKindOf(member.activity) })}
         /* 短号当屏解析不了时的退路（依赖图区折叠着的那一刻），见 `activityLinesOf`。 */
         title={activity.hint}
       >
