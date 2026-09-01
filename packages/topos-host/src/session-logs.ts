@@ -22,6 +22,7 @@ import { isMemberSessionId, memberSessionIdOf } from '@topos/plugin-team';
 import type { ChildSessionLog, SessionRecords } from '@topos/core/observability';
 
 import type { ToposHost } from './host.js';
+import type { HostSession } from './types.js';
 
 /**
  * 一个工作区里盘上留下的全部会话（含子代理与成员那些派生的），**每条带着它是什么
@@ -163,6 +164,41 @@ export async function firstUserTextOf(
 
 /** 清单上那一截摘要最多留多少个字符。理由见 {@link firstUserTextOf}。 */
 const TITLE_LIMIT = 200;
+
+/**
+ * 给一张会话清单里的每一条**补上标题**（第一句用户说的话）。
+ *
+ * ## 为什么这一步值得付出 N 次读盘
+ *
+ * 它替下来的是**开场把每条会话都 `attach` 一遍**：宿主收到 attach 会把那条会话的整份
+ * 日志投影成帧推给客户端，只为了让界面从转录里抠出一句话当标题。实测一个装了十一条
+ * 会话的工作区，那条路推来两千零六十五帧、九百多 KB。而这里每条只读到第一句
+ * `user.message` 就收手（`firstUserTextOf` 用的是 `read()` 的迭代形态）。
+ *
+ * ## 为什么是串行
+ *
+ * 与同一条路上已有的那次逐条 IO 同量级（`restoredSessionsOf` 对每条 `await`
+ * 一次归档判定）。全并发省下的那点时间换不回一台会话上千的机器上打爆文件句柄的风险，
+ * 而这条路的调用频率是"打开一个工作区一次"。
+ *
+ * 取不到就**不写这一格**：缺席即"这条还没有标题"，界面摆占位文案（见 `HostSession.title`）。
+ */
+export async function titledSessions(
+  host: ToposHost,
+  workspaceId: string,
+  sessions: readonly HostSession[],
+): Promise<readonly HostSession[]> {
+  const out: HostSession[] = [];
+  for (const session of sessions) {
+    const title = await firstUserTextOf(
+      host,
+      session.workspaceId || workspaceId,
+      session.sessionId,
+    );
+    out.push(title === undefined ? session : { ...session, title });
+  }
+  return out;
+}
 
 /**
  * 读一份会话日志，**读不出来就抛**。

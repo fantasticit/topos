@@ -154,11 +154,7 @@ async function loadInitial(
    * 或这台机器还没建过工作区却已经有会话在跑）。让它们因为一个空列表就从界面上
    * 消失，用户看到的是"任务不见了"，而它明明还在跑。
    */
-  const sessions = asSessions(await bridge.call('session.list'));
-  dispatch({ type: 'hydrate', sessions });
-  for (const session of sessions) {
-    bridge.attach(session.sessionId);
-  }
+  dispatch({ type: 'hydrate', sessions: asSessions(await bridge.call('session.list')) });
 }
 
 /**
@@ -219,10 +215,19 @@ export async function loadWorkspaceScope(
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。
   // 记不下来不该让切换失败——那只是下次的开场默认值。
   await bridge.call('desktop.remember-workspace', { workspaceId }).catch(() => undefined);
-  // 订阅这些会话的帧：不订阅的话，它们在列表里看得见，点进去却是空的。
-  for (const session of sessions) {
-    bridge.attach(session.sessionId);
-  }
+  /*
+   * **这里不订阅任何一条会话。**
+   *
+   * 从前是把列表里每一条都 `attach` 一遍，理由写的是"不订的话它们在列表里看得见、
+   * 点进去却是空的"。那句话对了一半：点进去要看见，靠的是**点进去那一刻**订
+   * （`use-session-attach.ts`），而不是开场把整个工作区订完。
+   *
+   * 开场订完的代价是**整个工作区的历史**：宿主收到 attach 会把那条会话的日志投影成帧
+   * 补过来（`history-replay.ts`），实测十一条会话推来两千零六十五帧、九百多 KB，其中
+   * 十条一眼都不会被看到。用户报的「重开应用卡顿、列表在刷、历史一直在回放」就是它。
+   *
+   * 列表本身不受影响：相位与新会话都由宿主**广播**，不看订阅。
+   */
 }
 
 /**
@@ -396,10 +401,15 @@ export async function ensureWorkspace(
   return created;
 }
 
+/**
+ * 开一条新会话。**不在这里订它**——订阅统一归 `use-session-attach.ts`。
+ *
+ * 两处都订的后果不是"多订一次没关系"：宿主对没有内存帧的会话会去读盘投影
+ * （`history-replay.ts`），于是一条刚建好的会话会收到一份由 `session.started` 投影
+ * 出来的、带着回放收尾提示的空历史。订阅只留一个落点，这种事就问不出来。
+ */
 export async function startSession(bridge: HostBridge, workspaceId: string): Promise<UiSession> {
-  const created = asSession(await bridge.call('session.create', { workspaceId }));
-  bridge.attach(created.sessionId);
-  return created;
+  return asSession(await bridge.call('session.create', { workspaceId }));
 }
 
 export async function submitTurn(

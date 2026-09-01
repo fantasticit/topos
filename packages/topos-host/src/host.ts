@@ -78,7 +78,7 @@ import {
   type SandboxOption,
   type SessionPhase,
 } from './types.js';
-import { isDerivedSessionId } from './session-logs.js';
+import { isDerivedSessionId, titledSessions } from './session-logs.js';
 import { ensureSandboxRoot, restoreSandboxRoot } from './sandbox-root.js';
 import { createWriteLockMap } from './write-lock.js';
 import { createHostProcessContext } from './host-process.js';
@@ -556,7 +556,7 @@ export class ToposHost {
      */
     const diskAt = new Map(historical.map((entry) => [entry.sessionId, entry.createdAt]));
     const dated = live.map((one) => withCreatedAt(one, diskAt.get(one.sessionId)));
-    return byRecency([...dated, ...restored]);
+    return await titledSessions(this, target, byRecency([...dated, ...restored]));
   }
 
   async workspaceOf(workspaceId: string): Promise<WorkspaceContext> {

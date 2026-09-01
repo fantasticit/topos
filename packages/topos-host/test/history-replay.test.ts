@@ -96,6 +96,34 @@ describe('attach 一个历史会话', () => {
     });
   });
 
+  /**
+   * **整条历史是一条信封，不是几百条。**
+   *
+   * 逐帧发的后果不在网络上，在客户端那一侧：每一帧各触发一次状态更新、各重画一次
+   * 界面，于是用户重开应用时看到的是一段**被重演的历史**——任务列表在刷新、对话
+   * 一行一行长出来、当初那次 `ask_user` 的卡片闪一下又收起来。实测一个装了十一条
+   * 会话的工作区，开场推来两千零六十五条。
+   *
+   * 判据落在"发了几条信封"上：帧还是那些帧、顺序一个字不改，变的只是**投递的粒度**。
+   */
+  it('整条历史合成一条信封——逐帧发等于让客户端把历史重演一遍', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await seedHistory(host, 'batched');
+
+      const seen: unknown[] = [];
+      await host.replayHistory((envelope) => seen.push(envelope), 'batched');
+
+      expect(seen).toHaveLength(1);
+      const only = seen[0] as { type: string; frames: readonly unknown[]; replay?: boolean };
+      expect(only.type).toBe('frames');
+      expect(only.replay).toBe(true);
+      // 一条只有三件事的会话也投影出好几帧；关键是它们装在同一条信封里。
+      expect(only.frames.length).toBeGreaterThan(1);
+      expect(textOf(seen)).toContain('昨天说的那件事');
+    });
+  });
+
   it('盘上没有这个会话时安安静静地不发——它不是错误', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);

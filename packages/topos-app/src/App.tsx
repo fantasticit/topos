@@ -59,6 +59,7 @@ import { emptyTranscript, type TranscriptState } from './transcript-model.js';
 import type { WorkTrees } from './work-tree.js';
 import type { WorkItemView } from '@topos/core/protocol';
 import { useHostRuntime } from './use-host.js';
+import { useSessionAttach } from './use-session-attach.js';
 import { useDiagnostics } from './use-observability.js';
 import { useMemory } from './use-memory.js';
 import { useMcp } from './use-mcp.js';
@@ -146,6 +147,11 @@ export function App(props: AppProps) {
     }
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
+  /*
+   * **订这一条，就订这一条。** 开场把工作区里每条会话都订上，等于让宿主把整个工作区的
+   * 历史投影过来（理由与实测数字写在 `use-session-attach.ts`）。
+   */
+  useSessionAttach(bridge, state.currentSessionId);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   /*

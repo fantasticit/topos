@@ -1,12 +1,6 @@
 import type { UiSession } from './app-state.js';
+import { applyQueueEnvelope, type QueueSnapshots } from './session-queue.js';
 import {
-  applyQueueEnvelope,
-  queueEnvelopeOf,
-  type QueuedItem,
-  type QueueSnapshots,
-} from './session-queue.js';
-import {
-  pendingRequestsOf,
   withoutRequest,
   type PendingRequest,
   type RequestOutcomeEntry,
@@ -30,74 +24,14 @@ import type { KernelPluginListing } from './kernel-plugin-commands.js';
 import { NO_PLUGIN_COMMANDS, type PluginCommandListing } from './plugin-slash-commands.js';
 import { emptyAutomation, type AutomationSnapshot } from './automation-view.js';
 
-export type SessionPhase = UiSession['phase'];
-
-export type AgentEnvelope =
-  /**
-   * **这条会话此刻排着哪些还没执行的话**，全量快照（形状与理由见 `session-queue.ts`）。
-   *
-   * 与 `frame` 同一条投递作用域：宿主只发给 `attach` 过这条会话的连接——里面装的是
-   * 用户原文。空表与缺席的区别同下面那条 `pending`。
-   */
-  | {
-      readonly type: 'queue';
-      readonly sessionId: string;
-      readonly items: readonly QueuedItem[];
-    }
-  | {
-      readonly type: 'status';
-      readonly sessionId: string;
-      readonly phase: SessionPhase;
-      readonly reason?: string;
-      /**
-       * 后台服务说：此刻**真正还停着**的就这些。`attach` 收尾那一条带它。
-       *
-       * 界面此前是猜的——"我收到过这条 `request` 帧"就当它还等着人答。而后台服务
-       * 是常驻的、内存帧表从不清空，重开界面时 `attach` 会把当初那次审批的帧原样
-       * 补一遍：**一条早就点过同意的审批于是又摆到人面前**。停着的槽在
-       * `RequestHub` 手里，兑现了就删，所以这一份是事实。
-       *
-       * **缺席不等于空表**：缺席是"这个后台服务说不出来"（老版本），那时维持原样；
-       * 空表是"我确认一个都没有"，那时清干净。
-       */
-      readonly pending?: readonly PendingRequest[];
-    }
-  /**
-   * **后台服务那边多了一条会话。**
-   *
-   * 会话不只由用户在这个界面上新建：定时任务到点触发时是后台服务自己开一条。
-   * 少了这一档，那条任务在列表里根本不出现——`status` 那一条只更新**界面已经知道的**
-   * 会话，认不出的一律丢掉，而这条新会话正是认不出的那种。用户看到的是「定时任务
-   * 触发了，任务列表里什么都没有，重启客户端才出现」。
-   */
-  | {
-      readonly type: 'session';
-      readonly session: {
-        readonly sessionId: string;
-        readonly workspaceId: string;
-        readonly phase: SessionPhase;
-        readonly createdAt?: number;
-      };
-    }
-  | {
-      readonly type: 'frame';
-      readonly sessionId: string;
-      readonly frame: unknown;
-      /**
-       * 宿主说这一帧是**历史回放**。界面据此决定要不要把 `request` 帧当成
-       * "还等着人作答"——它自己判不出来：一条刚建好的会话与一条早就结束的会话
-       * 相位都是 `idle`。
-       */
-      readonly replay?: boolean;
-    }
-  /**
-   * **客户端自己的东西被宿主改了**，去重读一遍。
-   *
-   * 唯一一条不带 `sessionId` 的信封：外观是整个客户端的状态，不属于任何一条会话。
-   * 它今天只有一个来源——模型调了 `theme_apply` 并且用户点了头。收不到它的后果
-   * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
-   */
-  | { readonly type: 'desktop'; readonly change: 'appearance' };
+/*
+ * 线上信封的形状与那一关逐字段重建住在 `client-envelope.ts`：这个文件顶在有效行上限上，
+ * 而"协议长什么样"与"收到之后状态变成什么样"本来就是两件事。**转出去而不是各留一份**——
+ * 现有的引用方（`host-bridge.ts` 等）照旧从这里拿，协议那一侧多一档时只改一个文件。
+ */
+export type { AgentEnvelope, SessionPhase } from './client-envelope.js';
+export { parseClientEnvelope } from './client-envelope.js';
+import type { AgentEnvelope, SessionPhase } from './client-envelope.js';
 
 export interface ListedWorkspace {
   readonly id: string;
@@ -429,98 +363,6 @@ export type LiveAction =
       readonly modelProfileId?: string | undefined;
     };
 
-export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
-  if (typeof raw !== 'object' || raw === null) {
-    return undefined;
-  }
-  const body = raw as Record<string, unknown>;
-  if (
-    body.type === 'status' &&
-    typeof body.sessionId === 'string' &&
-    typeof body.phase === 'string'
-  ) {
-    return {
-      type: 'status',
-      sessionId: body.sessionId,
-      phase: body.phase as SessionPhase,
-      ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
-      /*
-       * **未决名单要过这一关，且过关时就校验。**
-       *
-       * 这个函数是**逐字段白名单重建**的：不认识的字段一律不往下传。所以每加一个
-       * 字段都得在这里补一笔——漏了的形态是宿主那半边挂上去、reducer 那半边读进来，
-       * 两头各有各的用例，中间这一关把它整个丢掉，而**全仓一条用例都不会红**。
-       *
-       * 校验走 `pendingRequestsOf` 而不是原样赋值：这条改动的全部前提就是新老混搭，
-       * 而这份名单随后要被 `withoutRequest` 与 `answerPayloadOf(request.type)` 拿去
-       * 用——半截条目会当场抛在一个与它来路毫无关系的地方。
-       *
-       * **缺席与空表的区别在这里也必须保住**：字段不在就一个键都不写（老后台服务
-       * 说不出，界面维持原样），字段在就给一份清过的表（哪怕是空的，那是"我确认一个
-       * 都没有"）。
-       */
-      ...(body.pending === undefined ? {} : { pending: pendingRequestsOf(body.pending) }),
-    };
-  }
-  if (body.type === 'frame' && typeof body.sessionId === 'string') {
-    /*
-     * **回放标记同样要过这一关。**
-     *
-     * 它此前不在白名单上，也就是说「回放的请求帧不进未决队列」那道闸**从落地起就
-     * 没在生产里工作过**——`history-replay.ts` 每一帧都打了标记，而标记走到这里就没了。
-     * 它自己那条用例是手搓信封直接喂 reducer 的，因此一直是绿的。
-     */
-    return {
-      type: 'frame',
-      sessionId: body.sessionId,
-      frame: body.frame,
-      ...(body.replay === true ? { replay: true } : {}),
-    };
-  }
-  if (body.type === 'queue') {
-    return queueEnvelopeOf(body);
-  }
-  if (body.type === 'session') {
-    return sessionEnvelopeOf(body.session);
-  }
-  if (body.type === 'desktop' && body.change === 'appearance') {
-    return { type: 'desktop', change: 'appearance' };
-  }
-  return undefined;
-}
-
-/**
- * 「多了一条会话」那一档，**逐字段重建**（与本函数其余各档同一条规矩）。
- *
- * 标识与工作区**两样都得有**：少任何一样，界面画出来的会是一行既点不开、也说不出
- * 属于哪个工作区的任务。**相位不是字符串时**退回 `idle`（与 `host-parse.ts:62` 同一
- * 写法，两处要一起改）——它随后由这条会话自己那条 `status` 说，而"这条会话存在"
- * 不该因为相位那一格有毛病就整条没了。
- *
- * 这里**不校验相位是不是认得的那五档**：宿主是唯一生产方，多一档的那天两边一起发版；
- * 而在这里挡一次，只会让一条真实存在的会话在界面上消失。
- */
-function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
-  if (typeof raw !== 'object' || raw === null) {
-    return undefined;
-  }
-  const one = raw as Record<string, unknown>;
-  if (typeof one.sessionId !== 'string' || typeof one.workspaceId !== 'string') {
-    return undefined;
-  }
-  return {
-    type: 'session',
-    session: {
-      sessionId: one.sessionId,
-      workspaceId: one.workspaceId,
-      phase: typeof one.phase === 'string' ? (one.phase as SessionPhase) : 'idle',
-      // **不是数字就当没有**，不拿 0 顶上：0 会把这条任务钉死在时间轴的开头，
-      // 于是一条刚触发的定时任务排到列表最下面（与 `host-parse.ts` 同一条）。
-      ...(typeof one.createdAt === 'number' ? { createdAt: one.createdAt } : {}),
-    },
-  };
-}
-
 export function emptyLive(): LiveState {
   return {
     sessions: [],
@@ -764,11 +606,34 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
   if (envelope.type === 'desktop') {
     return state;
   }
-  const frame = serverFrameOf(envelope.frame);
+  /*
+   * **一整段历史一次折完，只落一份新状态。**
+   *
+   * 折叠规则一个字不另写：这里 reduce 的正是逐帧那条路上同一个 `applyOneFrame`。
+   * 变的只是**外面有几次状态更新**——React 那一侧一条信封重画一次，而历史逐帧发
+   * 意味着几百次重画，用户看到的就是一段"正在重演"的历史（`history-batch.test.ts`）。
+   */
+  if (envelope.type === 'frames') {
+    return envelope.frames.reduce<LiveState>(
+      (next, frame) => applyOneFrame(next, envelope.sessionId, frame, envelope.replay === true),
+      state,
+    );
+  }
+  return applyOneFrame(state, envelope.sessionId, envelope.frame, envelope.replay === true);
+}
+
+/** 折一帧。`replay` 说的是"这是历史，不是刚发生的事"（判据见下面那两处）。 */
+function applyOneFrame(
+  state: LiveState,
+  sessionId: string,
+  raw: unknown,
+  replay: boolean,
+): LiveState {
+  const frame = serverFrameOf(raw);
   if (frame === undefined) {
     return state;
   }
-  const current = state.transcripts[envelope.sessionId] ?? emptyTranscript();
+  const current = state.transcripts[sessionId] ?? emptyTranscript();
   /*
    * **工作项树与转录共用同一道去重闸。**
    *
@@ -783,8 +648,8 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
    * （`history-replay.ts`），帧头的 `ts` 是此刻、收场那一帧的 `wallMs` 写死 0。
    * 不告诉投影层这一点，昨天那段对话下面会写着「0 毫秒」，而屏幕上毫无破绽。
    */
-  const nextTranscript = applyFrameWith(current, frame, { replay: envelope.replay === true });
-  const published = publishedLibraryRowOf(frame, envelope.sessionId);
+  const nextTranscript = applyFrameWith(current, frame, { replay });
+  const published = publishedLibraryRowOf(frame, sessionId);
   /*
    * **回放的请求帧不进未决队列。**
    *
@@ -796,24 +661,22 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
    * 按相位猜的那一版把第一个审批请求整个丢掉了。
    */
   const pending: PendingRequest | undefined =
-    frame.kind === 'request' && envelope.replay !== true
-      ? { id: frame.id, request: frame.request }
-      : undefined;
+    frame.kind === 'request' && !replay ? { id: frame.id, request: frame.request } : undefined;
   return {
     ...state,
-    transcripts: { ...state.transcripts, [envelope.sessionId]: nextTranscript },
+    transcripts: { ...state.transcripts, [sessionId]: nextTranscript },
     library: withPublishedArtifact(state.library, published),
     /*
      * **树在这里折**，与转录同一帧、同一处。分两处收帧的话两份记录迟早对不上，
      * 而对不上的形态是面板说"三项在跑"、转录里一项都没有（或者反过来）。
      */
-    workTrees: fresh ? foldWorkFrame(state.workTrees, envelope.sessionId, frame) : state.workTrees,
+    workTrees: fresh ? foldWorkFrame(state.workTrees, sessionId, frame) : state.workTrees,
     /*
      * **台账在这里喂**，与转录同一帧。分两处收帧的话，两份记录迟早对不上，
      * 而对不上的形态是诊断页里有一次运行、转录里没有（或者反过来）。
      */
-    runs: appendRun(state.runs, envelope.sessionId, frame),
-    sessions: state.sessions.map((session) => mergeRequest(session, envelope.sessionId, pending)),
+    runs: appendRun(state.runs, sessionId, frame),
+    sessions: state.sessions.map((session) => mergeRequest(session, sessionId, pending)),
   };
 }
 

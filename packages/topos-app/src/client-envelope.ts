@@ -1,0 +1,211 @@
+/**
+ * **线上那些 agent 信封长什么样，以及怎么把它们收进来。**
+ *
+ * ## 为什么单独一个文件
+ *
+ * 它和 `live-state.ts` 里的 reducer 是两件事：那边说"收到这件事之后状态变成什么样"，
+ * 这边说"线上这一行字算不算一件我认得的事"。两者住在一起时，`live-state.ts` 顶在
+ * 有效行上限上，往协议里加一档就得先跟一条 `max-lines` 打一架——而那条上限正是为了
+ * 逼出这种拆分。
+ *
+ * ## 这里的每一档都是**逐字段重建**的
+ *
+ * 不认识的字段一律不往下传。所以每加一个字段都得在这里补一笔——漏了的形态是宿主那
+ * 半边挂上去、reducer 那半边读进来，中间这一关把它整个丢掉，而**全仓一条用例都不会
+ * 红**（`replay` 标记就这么在生产里失效过一整轮）。
+ */
+import type { UiSession } from './app-state.js';
+import { pendingRequestsOf, type PendingRequest } from './pending-request.js';
+import { queueEnvelopeOf, type QueuedItem } from './session-queue.js';
+
+export type SessionPhase = UiSession['phase'];
+
+export type AgentEnvelope =
+  /**
+   * **这条会话此刻排着哪些还没执行的话**，全量快照（形状与理由见 `session-queue.ts`）。
+   *
+   * 与 `frame` 同一条投递作用域：宿主只发给 `attach` 过这条会话的连接——里面装的是
+   * 用户原文。空表与缺席的区别同下面那条 `pending`。
+   */
+  | {
+      readonly type: 'queue';
+      readonly sessionId: string;
+      readonly items: readonly QueuedItem[];
+    }
+  | {
+      readonly type: 'status';
+      readonly sessionId: string;
+      readonly phase: SessionPhase;
+      readonly reason?: string;
+      /**
+       * 后台服务说：此刻**真正还停着**的就这些。`attach` 收尾那一条带它。
+       *
+       * 界面此前是猜的——"我收到过这条 `request` 帧"就当它还等着人答。而后台服务
+       * 是常驻的、内存帧表从不清空，重开界面时 `attach` 会把当初那次审批的帧原样
+       * 补一遍：**一条早就点过同意的审批于是又摆到人面前**。停着的槽在
+       * `RequestHub` 手里，兑现了就删，所以这一份是事实。
+       *
+       * **缺席不等于空表**：缺席是"这个后台服务说不出来"（老版本），那时维持原样；
+       * 空表是"我确认一个都没有"，那时清干净。
+       */
+      readonly pending?: readonly PendingRequest[];
+    }
+  /**
+   * **后台服务那边多了一条会话。**
+   *
+   * 会话不只由用户在这个界面上新建：定时任务到点触发时是后台服务自己开一条。
+   * 少了这一档，那条任务在列表里根本不出现——`status` 那一条只更新**界面已经知道的**
+   * 会话，认不出的一律丢掉，而这条新会话正是认不出的那种。用户看到的是「定时任务
+   * 触发了，任务列表里什么都没有，重启客户端才出现」。
+   */
+  | {
+      readonly type: 'session';
+      readonly session: {
+        readonly sessionId: string;
+        readonly workspaceId: string;
+        readonly phase: SessionPhase;
+        readonly createdAt?: number;
+      };
+    }
+  | {
+      readonly type: 'frame';
+      readonly sessionId: string;
+      readonly frame: unknown;
+      /**
+       * 宿主说这一帧是**历史回放**。界面据此决定要不要把 `request` 帧当成
+       * "还等着人作答"——它自己判不出来：一条刚建好的会话与一条早就结束的会话
+       * 相位都是 `idle`。
+       */
+      readonly replay?: boolean;
+    }
+  /**
+   * **一整段历史，一条信封。**
+   *
+   * 装的与 `frame` 是同一种东西、走同一套折叠，区别只在**粒度**。它存在的理由全在
+   * 这一侧：每收一条信封就折一次状态、重画一次界面，而历史逐帧发过来意味着几百次
+   * 重画——用户看到的不是"打开了一段历史"，是"一段历史正在被重演"（对话一行行长
+   * 出来、任务列表跟着刷、当初那次提问的卡片闪一下又收起来）。
+   */
+  | {
+      readonly type: 'frames';
+      readonly sessionId: string;
+      readonly frames: readonly unknown[];
+      /** 与 `frame` 那一档同义，只是**按批**说一次。今天唯一的生产者是历史投影。 */
+      readonly replay?: boolean;
+    }
+  /**
+   * **客户端自己的东西被宿主改了**，去重读一遍。
+   *
+   * 唯一一条不带 `sessionId` 的信封：外观是整个客户端的状态，不属于任何一条会话。
+   * 它今天只有一个来源——模型调了 `theme_apply` 并且用户点了头。收不到它的后果
+   * 不是报错，是"模型说换好了、屏幕纹丝不动，重启才看得见"。
+   */
+  | { readonly type: 'desktop'; readonly change: 'appearance' };
+
+export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const body = raw as Record<string, unknown>;
+  if (
+    body.type === 'status' &&
+    typeof body.sessionId === 'string' &&
+    typeof body.phase === 'string'
+  ) {
+    return {
+      type: 'status',
+      sessionId: body.sessionId,
+      phase: body.phase as SessionPhase,
+      ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+      /*
+       * **未决名单要过这一关，且过关时就校验。**
+       *
+       * 这个函数是**逐字段白名单重建**的：不认识的字段一律不往下传。所以每加一个
+       * 字段都得在这里补一笔——漏了的形态是宿主那半边挂上去、reducer 那半边读进来，
+       * 两头各有各的用例，中间这一关把它整个丢掉，而**全仓一条用例都不会红**。
+       *
+       * 校验走 `pendingRequestsOf` 而不是原样赋值：这条改动的全部前提就是新老混搭，
+       * 而这份名单随后要被 `withoutRequest` 与 `answerPayloadOf(request.type)` 拿去
+       * 用——半截条目会当场抛在一个与它来路毫无关系的地方。
+       *
+       * **缺席与空表的区别在这里也必须保住**：字段不在就一个键都不写（老后台服务
+       * 说不出，界面维持原样），字段在就给一份清过的表（哪怕是空的，那是"我确认一个
+       * 都没有"）。
+       */
+      ...(body.pending === undefined ? {} : { pending: pendingRequestsOf(body.pending) }),
+    };
+  }
+  if (body.type === 'frame' && typeof body.sessionId === 'string') {
+    /*
+     * **回放标记同样要过这一关。**
+     *
+     * 它此前不在白名单上，也就是说「回放的请求帧不进未决队列」那道闸**从落地起就
+     * 没在生产里工作过**——`history-replay.ts` 每一帧都打了标记，而标记走到这里就没了。
+     * 它自己那条用例是手搓信封直接喂 reducer 的，因此一直是绿的。
+     */
+    return {
+      type: 'frame',
+      sessionId: body.sessionId,
+      frame: body.frame,
+      ...(body.replay === true ? { replay: true } : {}),
+    };
+  }
+  /*
+   * **批量那一档同样得在这里挂一笔**，理由与上面那条 `replay` 一字不差：漏了的形态是
+   * 宿主那半边发着、reducer 那半边读着，中间这一关把它整个丢掉——而两头各自的用例
+   * 全绿。这一次漏掉的后果更狠：历史会话点进去是**一片空白**。
+   *
+   * 帧列表不是数组就整条丢掉，不放一个半截的信封走下去：`applyEnvelope` 会对它
+   * `reduce`，而一个字符串 reduce 出来的是逐字符喂帧。
+   */
+  if (body.type === 'frames' && typeof body.sessionId === 'string' && Array.isArray(body.frames)) {
+    return {
+      type: 'frames',
+      sessionId: body.sessionId,
+      frames: body.frames,
+      ...(body.replay === true ? { replay: true } : {}),
+    };
+  }
+  if (body.type === 'queue') {
+    return queueEnvelopeOf(body);
+  }
+  if (body.type === 'session') {
+    return sessionEnvelopeOf(body.session);
+  }
+  if (body.type === 'desktop' && body.change === 'appearance') {
+    return { type: 'desktop', change: 'appearance' };
+  }
+  return undefined;
+}
+
+/**
+ * 「多了一条会话」那一档，**逐字段重建**（与本函数其余各档同一条规矩）。
+ *
+ * 标识与工作区**两样都得有**：少任何一样，界面画出来的会是一行既点不开、也说不出
+ * 属于哪个工作区的任务。**相位不是字符串时**退回 `idle`（与 `host-parse.ts:62` 同一
+ * 写法，两处要一起改）——它随后由这条会话自己那条 `status` 说，而"这条会话存在"
+ * 不该因为相位那一格有毛病就整条没了。
+ *
+ * 这里**不校验相位是不是认得的那五档**：宿主是唯一生产方，多一档的那天两边一起发版；
+ * 而在这里挡一次，只会让一条真实存在的会话在界面上消失。
+ */
+function sessionEnvelopeOf(raw: unknown): AgentEnvelope | undefined {
+  if (typeof raw !== 'object' || raw === null) {
+    return undefined;
+  }
+  const one = raw as Record<string, unknown>;
+  if (typeof one.sessionId !== 'string' || typeof one.workspaceId !== 'string') {
+    return undefined;
+  }
+  return {
+    type: 'session',
+    session: {
+      sessionId: one.sessionId,
+      workspaceId: one.workspaceId,
+      phase: typeof one.phase === 'string' ? (one.phase as SessionPhase) : 'idle',
+      // **不是数字就当没有**，不拿 0 顶上：0 会把这条任务钉死在时间轴的开头，
+      // 于是一条刚触发的定时任务排到列表最下面（与 `host-parse.ts` 同一条）。
+      ...(typeof one.createdAt === 'number' ? { createdAt: one.createdAt } : {}),
+    },
+  };
+}
