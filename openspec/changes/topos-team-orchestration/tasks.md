@@ -12,37 +12,41 @@
 
 ### 1. `ExtensionAssignee.ref`（D1）
 
-- [ ] `plugin-work/src/types.ts`：`ExtensionAssignee` 增 `ref?: string`，注释写清它与
+- [x] `plugin-work/src/types.ts`：`ExtensionAssignee` 增 `ref?: string`，注释写清它与
       `params` 的分工（身份 vs 参数）。
-- [ ] `plugin-team/src/types.ts`：`memberAssignee` 同时写 `ref` 与 `params.member`。
-- [ ] 用例：`memberAssignee(x).ref === memberParamsOf(...)`，**二者恒等**（钉住 D1 那份
+- [x] `plugin-team/src/types.ts`：`memberAssignee` 同时写 `ref` 与 `params.member`。
+- [x] 用例：`memberAssignee(x).ref === memberParamsOf(...)`，**二者恒等**（钉住 D1 那份
       有意的冗余；哪天有人只改一处，这条红）。
 
 ### 2. `WorkItemView.assigneeRef`（D2）
 
-- [ ] `core/src/protocol/work.ts`：`WorkItemView` 增 `assigneeRef?: string`。
-- [ ] `core/src/protocol/version.ts`：`PROTOCOL_MINOR_VERSION` 22 → 23，版本说明补一条。
-- [ ] `plugin-work/src/publish.ts`：`workItemViewOf` 投影这一栏（空串不写）。
-- [ ] `core/src/protocol/work-sync.ts`（或 `diffWorkItemViews` 所在处）：**补比对**。
+- [x] `core/src/protocol/work.ts`：`WorkItemView` 增 `assigneeRef?: string`。
+- [x] `core/src/protocol/version.ts`：`PROTOCOL_MINOR_VERSION` 22 → 23，版本说明补一条。
+- [x] `plugin-work/src/publish.ts`：`workItemViewOf` 投影这一栏（空串不写）。
+- [x] `core/src/protocol/work-sync.ts`（或 `diffWorkItemViews` 所在处）：**补比对**。
       漏这一步的后果整段写在 D2 里——`satisfies` 拦不住，面板那格恒空。
-- [ ] **端到端用例（必须有）**：一次 `work_update` 改派 → 产出一帧带着**新** `assigneeRef`
-      的增量。这条守的是「每一层各自都有用例但整条链是断的」那个形态。
+- [x] **端到端用例（必须有）**：一次改派 → 产出一帧带着**新** `assigneeRef` 的增量。
+      这条守的是「每一层各自都有用例但整条链是断的」那个形态。
+      **落点更正**：`work_update` 这条**工具**路径今天改不了派给谁——`WorkOperation.update`
+      有 `assignee` 这一格，而 `UPDATE_SCHEMA` 里没有对应入参，且全仓没有任何一处写它。
+      因此用例落在**所有写入的唯一出口**（`workStoreFor` 装出来的那一摞的 `apply`）上，
+      两端仍然是「一次真的改派」与「一个只看事件流的消费者」。
 
 ### 3. 黑板未读游标（D3）
 
-- [ ] `plugin-team/src/blackboard.ts`（或新文件，注意 500 行）：游标读写，
+- [x] `plugin-team/src/blackboard.ts`（或新文件，注意 500 行）：游标读写，
       键 `{team, reader}`，值 `Record<topic, lastReadSeq>`，落 `DocStore`。
-- [ ] `blackboard_read` 成功后推进游标（推进到本次结果的最大 `seq`）。
-- [ ] 未读数派生函数（纯函数，用例主战场）。
-- [ ] **Wire**：未读数送到 app 侧 `TeamBoardData`（app 手里已有全部 entries 与 seq，
+- [x] `blackboard_read` 成功后推进游标（推进到本次结果的最大 `seq`）。
+- [x] 未读数派生函数（纯函数，用例主战场）。
+- [x] **Wire**：未读数送到 app 侧 `TeamBoardData`（app 手里已有全部 entries 与 seq，
       只需送游标这一个数字）。
-- [ ] 用例：写 3 条 → 未读 3；团长读一次 → **回落到 0**；成员再写 1 条 → 未读 1。
+- [x] 用例：写 3 条 → 未读 3；团长读一次 → **回落到 0**；成员再写 1 条 → 未读 1。
       **「回落」这一条是这一格存在的全部理由**，必须有。
 
 ### 4. 组合根跟随
 
-- [ ] `@topos/host`、`@topos/cli` 编译通过；CLI **不做界面**。
-- [ ] 全量 `pnpm -r run typecheck && lint && test:coverage`。
+- [x] `@topos/host`、`@topos/cli` 编译通过；CLI **不做界面**。
+- [x] 全量 `pnpm -r run typecheck && lint && test:coverage`。
 
 ---
 
@@ -87,11 +91,7 @@
 - [ ] `plugin-work/src/gates.ts`：`busySibling` 两档分流；`entryProblem` /
       `relocateProblem` / `closeParallelProblem` 三处跟着。
 - [ ] 拒绝正文指名道姓（"某某此刻正在跑某项"），不是一句"忙"。
-- [ ] 用例，四个方向各一条：
-      - 成员项进入、同层有普通项在跑 → **放行**（新行为）
-      - 成员项进入、同一个人在别处跑着 → **拒**（不看层）
-      - 普通项进入、同层有成员项在跑 → **拒**（行为不变）
-      - 关并行时几个成员在跑 → **不拒**（它压根不看层）
+- [ ] 用例，四个方向各一条：- 成员项进入、同层有普通项在跑 → **放行**（新行为）- 成员项进入、同一个人在别处跑着 → **拒**（不看层）- 普通项进入、同层有成员项在跑 → **拒**（行为不变）- 关并行时几个成员在跑 → **不拒**（它压根不看层）
 - [ ] **变异检验**：把新判据改回老判据、把「不看层」改成「看层」，各跑一遍，
       如实记录红了几条。杀不死就把断言挪到有区分力的那一层，**不放宽**。
 
