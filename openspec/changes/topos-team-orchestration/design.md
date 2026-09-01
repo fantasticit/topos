@@ -70,6 +70,38 @@ return { kind: 'extension', extKind: MEMBER_ASSIGNEE_KIND, ref: member, params: 
 共用一把键。那多半是**对的**（一份名册、一个人、一次一件），但这条从来没有被裁决过，
 只是恰好落在这个实现上。
 
+### D1 补之补 · 有构造没有解析，等于格式知识没有归属
+
+上面第 3 条边界（「二期的面板要按 `memberRefOf` 去对」）**当时只兑现了一半**：这一对
+只有构造、没有解析，而 `memberRefOf` 住在 `types.ts` 里——那个文件连着整条运行时
+（`@topos/plugin-work` 的信封类型、`@topos/core` 的专家名），**webview 里的界面引不动**。
+于是二期的派生层只能按裸成员名匹配名册。三期一改形式，整合之后实测的样子是：
+两人团队显示四张卡、真实成员全被标成「未分派」、屏幕上直接印出内部键当人名。
+
+根因不是谁写错了，是**格式知识没有唯一归属**。三条落定：
+
+1. **搬家**：`MEMBER_ASSIGNEE_KIND` + 构造 + 解析一起住进
+   `packages/topos-plugin-team/src/member-ref.ts`，**零运行时 import**（连
+   `TeamName` / `MemberName` 这两个 `string` 别名都不引，签名直接写 `string`），
+   另开窄入口 `@topos/plugin-team/member-ref`，与 `./cursor` 同形、同一条理由、
+   由 `test/package/cursor-entry.test.ts` 同一套扫描守着。`types.ts` 照旧 re-export，
+   既有调用点不必改导入路径——**是同一个符号，不是副本**。
+2. **补上解析**：`memberOfRef(ref) → { team, member } | undefined`。**认不出就
+   `undefined`，不抛也不猜**：一棵树上绝大多数项不是成员项，升级前建的成员项
+   还带着裸名形式的旧 `ref`（上面那条已知口子）。消费者的正确反应是「认不出就别把它
+   当人显示」，而不是把 `ref` 原样印到屏幕上。
+3. **格式带转义，因为朴素拼法的 round-trip 不成立**：团队名与成员名都是自由文本，
+   全仓没有一处禁止它们含冒号，而 `('a:b','c')` 与 `('a','b:c')` 在
+   `member:<团队>:<成员>` 下拼出同一个字符串——**两个不同的人共用一把并发键**，
+   正是这一条边界一开始要修的那个 bug 换个形状回来。规则是最小的那一套
+   （`\` → `\\`、`:` → `\:`，逐段施加），且 `memberOfRef` **只认规范形式**
+   （拆完再编码一次比对），否则同一位成员会有不止一把「合法」的键，而 `busyPeer`
+   比的是整串相等。
+
+**因此 `ref` 的具体形式从此不是任何人的公开知识**：一律走这两个函数，谁都不许再拆
+一次字符串，也不许在用例里硬编 `'member:a:b'` 这种字面量——硬编字面量与自己拆字符串
+的消费者是同一种东西，它们都把格式知识复制了一份，而复制出来的那份不会跟着改。
+
 ## D2 · `WorkItemView.assigneeRef`：线上多一栏，不多一类
 
 协议次版本 22 → 23。`WorkItemView` 增 `assigneeRef?: string`，投影里一行：

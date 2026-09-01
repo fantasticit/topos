@@ -74,7 +74,6 @@ export {
   TeamError,
   memberAssignee,
   memberParamsOf,
-  memberRefOf,
   type BlackboardEntry,
   type MemberName,
   type TeamActor,

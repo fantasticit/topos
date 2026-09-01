@@ -212,8 +212,13 @@
       （判据与宿主的 `settleGuard` 同源）。**顺带**把 `runtime.ts` 那段被实测推翻的性能
       论证改成实话：闸门扫描占整趟 0.5%，真实收益是"树没变时省掉第二次 `load`"。
 - [x] **S5 · `ref` 当并发键没有命名空间，而它的作用域是整个工作区。**
-      `memberAssignee(team, member)`，`ref` = `member:<团队>:<成员名>`（`memberRefOf` 是唯一
-      出处），`params.member` 保持裸名。裁决与要转达给二期的那条写在 design 的「D1 补」。
+      `memberAssignee(team, member)`，`ref` 由 `memberRefOf` 造（唯一出处），
+      `params.member` 保持裸名。裁决与要转达给二期的那条写在 design 的「D1 补」。
+- [x] **S5 续 · 那把键有构造没有解析，于是格式知识没有归属。** 构造与解析一起搬进
+      `src/member-ref.ts`（零运行时 import，窄入口 `@topos/plugin-team/member-ref`），
+      补上 `memberOfRef`，并给格式加转义——朴素拼法在含冒号的自由文本上 round-trip
+      不成立，那会让两个不同的人重新共用一把并发键。**`ref` 的具体形式从此不写在
+      任何文档与用例里**，一律走这两个函数。裁决在 design 的「D1 补之补」。
 - [x] **B1（实证：断言恒真）** `work-move.test.ts` 的 `expect(message).toMatch(/a|b/)`——
       父项叫 `phase`，**含字母 `a`**，那一句永远通过。标识换成不会被子串命中的三个，
       并逐项钉住 `named` 的连接形态与条数（那条路走 `reject`，`message` 是唯一出口）。
