@@ -20,6 +20,13 @@
  * 运行，但被中断后重派过的会有好几次，全摊开会把这一屏撑成一条长带。条目本身不再
  * 限窗——`ReplayRunCard` 收起时一条都不渲染，而展开的那一次正是用户点进来要读的。
  *
+ * ## 空态要看那一行收没收尾
+ *
+ * 「读到了但里面是空的」这一档**还得再分成两句**：还在飞的那一条记录可能只是没写下来，
+ * 而**已经收尾的那一条要么已经写完、要么永远不会有**。对后者说「请稍后重新打开」，是让
+ * 用户去做一件永远不会兑现的事。这不是理论——用户在专家配置解析完成之前按停止时，
+ * 子会话压根没被建起来，而收场那两帧照发，卡片与这个入口照样在。
+ *
  * ## 沙箱那句话这里给不出来
  *
  * `ReplayRunCard` 的归因要一段**按平台分叉**的沙箱说明，而它只有宿主答得出
@@ -33,6 +40,7 @@ import { ScrollText } from 'lucide-react';
 
 import type { SessionReplay } from '@topos/core/observability';
 
+import { isDoneStatus } from './process-names.js';
 import { ReplayRunCard } from './ReplayRunCard.js';
 import { subagentSessionIdOf, type SubagentLogPort } from './subagent-log.js';
 import type { GuiRow } from './transcript-model.js';
@@ -94,10 +102,25 @@ export function SubagentLogEntry(props: { row: GuiRow; port: SubagentLogPort }) 
           setOpen(false);
         }}
       >
-        <SubagentLogBody sessionId={sessionId} state={state} />
+        <SubagentLogBody sessionId={sessionId} settled={settledOf(props.row)} state={state} />
       </Modal>
     </>
   );
+}
+
+/**
+ * 这一行的子代理**收没收尾**。
+ *
+ * 判据不在这里另立一套：`frozen` 由 `applySubagent` 按「状态既不缺席也不是 running」
+ * 置起，`isDoneStatus` 是全仓唯一那张终态表，`defaultOpenOf` 用的也是这两样。
+ *
+ * 它只决定空态说哪一句，而那一句的分量不小：**一个已经收尾的子代理，它的日志要么
+ * 已经写完、要么永远不会有**。对这一档说「请稍后重新打开」，是让用户去做一件永远不会
+ * 兑现的事——而这条路径是可达的（用户在专家配置解析完成之前按停止，子会话从未建立，
+ * 卡片与入口却照样出现）。
+ */
+function settledOf(row: GuiRow): boolean {
+  return row.frozen || isDoneStatus(row.status);
 }
 
 /**
@@ -107,7 +130,7 @@ export function SubagentLogEntry(props: { row: GuiRow; port: SubagentLogPort }) 
  * 「这个子代理还没留下记录」与「这份日志坏了」在屏幕上一模一样，而两者的下一步完全
  * 相反——前者等一会儿再看，后者该去查那份 JSONL。
  */
-function SubagentLogBody(props: { sessionId: string; state: LogState }) {
+function SubagentLogBody(props: { sessionId: string; settled: boolean; state: LogState }) {
   const state = props.state;
   return (
     <div data-subagent-log-overlay="" data-session-id={props.sessionId}>
@@ -130,20 +153,15 @@ function SubagentLogBody(props: { sessionId: string; state: LogState }) {
           请稍后重新打开这张卡片；若仍然读取不到，请在「设置 → 诊断」中查看环境自检结果。
         </p>
       ) : null}
-      {state.phase === 'ready' ? <ReadyLog replay={state.replay} /> : null}
+      {state.phase === 'ready' ? <ReadyLog replay={state.replay} settled={props.settled} /> : null}
     </div>
   );
 }
 
-function ReadyLog(props: { replay: SessionReplay }) {
+function ReadyLog(props: { replay: SessionReplay; settled: boolean }) {
   const runs = props.replay.runs;
   if (runs.length === 0) {
-    return (
-      <p className={replayStyles.empty} data-subagent-log-empty="">
-        该子代理尚未留下可查阅的执行记录。它可能刚刚启动，也可能在记录写入前就已结束。
-        请稍后重新打开这张卡片。
-      </p>
-    );
+    return <EmptyLog settled={props.settled} />;
   }
   return (
     <>
@@ -172,5 +190,30 @@ function ReadyLog(props: { replay: SessionReplay }) {
         ))}
       </div>
     </>
+  );
+}
+
+/**
+ * 读到了，但里面一次运行都没有。**这一档还得再分成两句。**
+ *
+ * 「稍后重新打开」只对**还在飞**的那一档成立。已经收尾的那一条日志要么已经写完、
+ * 要么永远不会有——真实形态是：用户在专家配置解析完成之前按了停止，子会话压根没被
+ * 建起来（`plugin-subagent` 的 `launchOne` 直接返回被中断），而收场那两帧照发，
+ * 卡片与这个入口照样在。对这一档说「请稍后重新打开」，用户会一直打开下去。
+ */
+function EmptyLog(props: { settled: boolean }) {
+  if (props.settled) {
+    return (
+      <p className={replayStyles.empty} data-subagent-log-empty="" data-settled="true">
+        该子代理已结束执行，未留下可查阅的执行记录，本次执行不会再产生记录。
+        常见原因是它在记录写入前即被中止；该卡片上的状态与结论是本次执行仅存的信息。
+        如需完整的执行过程，请重新发起该任务。
+      </p>
+    );
+  }
+  return (
+    <p className={replayStyles.empty} data-subagent-log-empty="" data-settled="false">
+      该子代理仍在执行，尚未写入可查阅的执行记录。请稍后重新打开「查看执行记录」。
+    </p>
   );
 }
