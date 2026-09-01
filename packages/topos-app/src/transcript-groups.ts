@@ -94,14 +94,24 @@ const SUBAGENT_DISPATCH_TOOL = 'subagent_start';
  * **挂过审批的那一行也留着**：那张卡是这份审批的落点（`nestedRequestIds`），
  * 让位之后审批要么无处可挂、要么从工具行下面跳出来独立成块——两种都比重复一块糟。
  *
- * **一条子代理行都没有时，一律不让位。** 那是历史会话的形状：回放是投影不是录像，
- * 三个 `subagent.*` 是 agent 事件、日志里根本没有，`core/session/replay.ts` 只把
- * `assistant.message` 的工具调用投成 `tool.started`、`tool.result` 投成
- * `tool.finished`。于是历史里那次派出长成「收场、没失败、却没人接手」——照上面那条
- * 规矩让位的话，昨天派过的那位专家在屏幕上一点痕迹都不剩。
+ * ## 接手的那张卡必须说得比工具卡多，否则不让位
+ *
+ * 让位的全部理由是"同一件事画了两遍，而子代理卡说得更全"。历史会话里这句话**反过来
+ * 成立**：`core/session/replay.ts` 现在把日志里那条 `subagent.report` 投影成子代理行，
+ * 但那一行只带得出终态与报告正文——专家名不在线上契约里，任务说明与开始时刻只活在
+ * 跑完就散的 `subagent.started` 上。而那两样恰恰都还在工具卡上（`assistant.message`
+ * 的 `toolCalls[].input` 是落盘的）。让位的结果不是少画一遍，是把"派的是谁、派去干
+ * 什么"整个抹掉。
+ *
+ * 于是判据从"有没有子代理行"收紧成**有没有一行接得住工具卡的内容**：`workTitle` 只由
+ * `subagent.started` 写下（`transcript-subagent.ts`），它在，就说明那一行是实时那条链
+ * 上来的、专家名与任务都在它身上；它不在，工具卡就是屏幕上唯一说得出这次派出的地方。
+ *
+ * **判据不是"这一帧是不是回放"**：转录行上没有这个标记，而真要加一个，它会立刻被
+ * 用来做别的分支——而这里要问的从来不是帧的来路，是**这一行说不说得出那两样**。
  */
 export function dispatchToolIds(rows: readonly GuiRow[]): ReadonlySet<string> {
-  if (!rows.some((row) => row.kind === 'subagent')) {
+  if (!rows.some((row) => row.kind === 'subagent' && row.workTitle !== undefined)) {
     return new Set();
   }
   const claimed = new Set(rows.filter((row) => row.kind === 'request').map((row) => row.callId));

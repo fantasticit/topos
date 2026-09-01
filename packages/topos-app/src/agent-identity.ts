@@ -378,8 +378,18 @@ export function processTitle(row: {
      * **退路里没有行标识**。子代理标识按协议是不透明串（`protocol/subagent.ts` 明说
      * 不得从中解析出名称），摆上去用户读到的是「1391874d-6d2c-…」——一行里没有一个字
      * 是给他的。续传时可能只收到状态帧（那一帧不带名字也不带任务），最后退到类别词。
+     *
+     * **退路里也没有 `preview`**。它曾经排在类别词前面，理由是"续传时先看到报告，
+     * 拿那句短结论当标题勉强说得过去"。历史回放把这条退路的真面目露了出来：日志里
+     * 那条 `subagent.report` 的正文是**进模型上下文的全文**（含包裹说明，见
+     * `session/types.ts`），而收到报告就写进 `preview`（`transcript-subagent.ts`）
+     * ——于是历史里每张子代理卡的标题都会是一整段报告，卡头成了一堵墙。
+     *
+     * 更根本的一条：标题回答的是"叫什么"，而一份报告不是一个名字。它已经由摘要行
+     * （首行）与折叠区（全文）各摆过一次，第三次摆进标题只有坏处。名字编不出来就
+     * 说类别——那句话至少是真的。
      */
-    return firstNonEmpty(processIdentityOf(row).label, row.preview, PROCESS_KIND_LABELS.subagent);
+    return firstNonEmpty(processIdentityOf(row).label, PROCESS_KIND_LABELS.subagent);
   }
   /*
    * 成员的标题是**成员名**，不是任务、更不是行标识（那里面裹着不透明的工作项标识）。
