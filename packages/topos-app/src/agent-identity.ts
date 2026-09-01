@@ -385,9 +385,11 @@ export function processTitle(row: {
      * `session/types.ts`），而收到报告就写进 `preview`（`transcript-subagent.ts`）
      * ——于是历史里每张子代理卡的标题都会是一整段报告，卡头成了一堵墙。
      *
-     * 更根本的一条：标题回答的是"叫什么"，而一份报告不是一个名字。它已经由摘要行
-     * （首行）与折叠区（全文）各摆过一次，第三次摆进标题只有坏处。名字编不出来就
-     * 说类别——那句话至少是真的。
+     * 更根本的一条：标题回答的是"叫什么"，而一份报告不是一个名字。历史那条链上它
+     * 已经由折叠区（全文）摆过一次，再摆进标题只有坏处——**摘要行不在这个清单里了**：
+     * 同一次裁决把它也撤掉了（`ProcessCard.tsx` 的 `processSummary` 对没有 `workTitle`
+     * 的子代理行不摆摘要行，判据同那道让位闸）。少了那一半前提，结论不变。名字编不
+     * 出来就说类别——那句话至少是真的。
      */
     return firstNonEmpty(processIdentityOf(row).label, PROCESS_KIND_LABELS.subagent);
   }

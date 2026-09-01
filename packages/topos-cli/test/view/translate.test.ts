@@ -398,8 +398,18 @@ describe('子代理交回的报告', () => {
   const SUBAGENT_ID = 'e3c80b25-52c0-49c6-a55b-45bd7c0750b9';
   const CONCLUSION = '三家里最便宜的是甲。';
 
+  const OTHER_SUBAGENT_ID = '7a1f9d64-0b2e-4c88-9f31-5ad0c6e21b47';
+
+  function reportOf(
+    id: string,
+    status: 'completed' | 'failed' | 'interrupted',
+    summary: string,
+  ): AgentEvent {
+    return { type: 'subagent.report', id, status, summary };
+  }
+
   function report(status: 'completed' | 'failed' | 'interrupted', summary: string): AgentEvent {
-    return { type: 'subagent.report', id: SUBAGENT_ID, status, summary };
+    return reportOf(SUBAGENT_ID, status, summary);
   }
 
   function textOf(event: AgentEvent): string {
@@ -407,23 +417,43 @@ describe('子代理交回的报告', () => {
     return view?.kind === 'note' ? view.text : '';
   }
 
-  it('报告不再被整段吞掉：它翻成一条真的输出，且带着结论', () => {
+  /**
+   * **正向锚点与否定断言必须并在同一个 `it` 里。**
+   *
+   * 拆成两条时，"翻译层自己不往输出里加子代理标识"那一条**杀不死"删掉整个
+   * `case 'subagent.report'`"这个变异**：翻译返回 `undefined`，`textOf` 退化成空串，
+   * 而空串自然不含标识——一条断言在空集上恒真。并进来之后，`view?.kind` 与
+   * `toContain(CONCLUSION)` 先把"这一支还在、且打的是结论本身"钉死，否定断言才落在
+   * 一段真有内容的正文上。
+   *
+   * 第三条断言钉的是更强的那条性质：**输出不得是标识的函数**。`not.toContain` 只挡得住
+   * 把完整标识拼进去，挡不住拼一截前缀；同一份结论换个标识后逐字相同，才把这条堵死。
+   *
+   * 断言用的是**裸结论**那种正文（实时那条链上 `summary` 就是它）：历史那条链上正文里
+   * 带着的那个标识是**日志里真有的字**，`topos replay` 要的正是逐字重现，这条用例问的
+   * 是"翻译层自己有没有往里加一个"。
+   */
+  it('打出来的是结论本身，且翻译层自己不往里加子代理标识', () => {
     const view = translateEvent(report('completed', CONCLUSION));
+    const text = textOf(report('completed', CONCLUSION));
 
     expect(view?.kind).toBe('note');
-    expect(textOf(report('completed', CONCLUSION))).toContain(CONCLUSION);
+    expect(text).toContain(CONCLUSION);
+    expect(text).not.toContain(SUBAGENT_ID);
+    expect(textOf(reportOf(OTHER_SUBAGENT_ID, 'completed', CONCLUSION))).toBe(text);
   });
 
   /**
-   * **这一行自己不打子代理标识。** 它按协议是不透明串（`protocol/subagent.ts` 明说不得
-   * 从中解析出名称），桌面那一侧同一条裁决刚把它从卡片摘要行上撤掉。
+   * **有正文时一个字都不往前面加。** 从前这里无条件拼一句「子代理已完成，报告如下：」，
+   * 而回放那条路的正文自己就以一模一样的一句开头（`renderSubagentReport` 的产物），
+   * 于是 `topos replay` 把同一件事说两遍、第二遍还带着一个 36 位的标识。
    *
-   * 注意断言用的是**裸结论**那种正文（实时那条链上 `summary` 就是它）：历史那条链上
-   * 正文里带着的那个标识是**日志里真有的字**，`topos replay` 要的正是逐字重现，这条
-   * 用例问的是"翻译层自己有没有往里加一个"。
+   * 断言落在**逐字相同**上，不落在"不含某句文案"上：后者是在断言表现层的措辞，而这里
+   * 要守的性质是"这一路做的是逐字重现，不是拼接"。
    */
-  it('翻译层自己不往输出里加子代理标识', () => {
-    expect(textOf(report('completed', CONCLUSION))).not.toContain(SUBAGENT_ID);
+  it('有正文时原样透传，不在前面拼一句状态说明', () => {
+    expect(textOf(report('completed', CONCLUSION))).toBe(CONCLUSION);
+    expect(textOf(report('failed', CONCLUSION))).toBe(CONCLUSION);
   });
 
   /**

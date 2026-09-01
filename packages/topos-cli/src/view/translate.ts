@@ -232,6 +232,8 @@ function runFinishedView(event: Extract<AgentEvent, { type: 'run.finished' }>): 
  *
  * 认不出的**原样返回**，与工具名、运行结局同一条规矩：终态在协议上是可扩展的闭集，
  * 将来长出新值时一个陌生的英文词比一个被吞掉的状态强。
+ *
+ * **只用在空正文那一支上**，理由见 `subagentReportView`。
  */
 const SUBAGENT_REPORT_LABELS: Readonly<Record<SubagentTerminalStatus, string>> = {
   completed: '已完成',
@@ -260,9 +262,19 @@ const SUBAGENT_REPORT_LABELS: Readonly<Record<SubagentTerminalStatus, string>> =
  * 见 `SubagentReportEvent.summary` 上的说明），里面那个标识是**日志里真有的字**，
  * 而 `topos replay` 要的正是逐字重现；实时那条链上它是裸结论，不带标识。
  *
+ * **有正文时一个字都不往前面加。** 从前这里无条件拼一句「子代理已完成，报告如下：」，
+ * 而回放那条路的正文自己就以一模一样的一句开头（`renderSubagentReport` 的产物），
+ * 于是 `topos replay` 把同一件事说两遍，第二遍还带着一个 36 位的标识。`summary`
+ * 两种来路在这里分辨不出来（D7 已经否掉"解析包裹格式"），只能二选一：**选逐字重现**
+ * ——`topos replay` 这一路要的就是它，而凭空拼一句正是「投影不得凭空拼接」的另一面。
+ *
+ * 代价如实记：实时那条路少一句归属说明，且 `failed` 与 `interrupted` 在有正文时
+ * 只剩同一个 `warn` 徽标、分不出是哪一种（空正文那一支仍旧说得出，见下）。归属并没有
+ * 完全丢——它紧挨着自己那次 `subagent_start` 的工具行，且行尾带着 `subagent.report` 这个码。
+ *
  * 空正文单独说一句：`failed` / `interrupted` 的报告按定义可能什么都没来得及总结
- * （插件那侧录下来的就是 `{ status: 'failed', summary: '' }`），照着拼会打出一个
- * 以冒号收尾、后面什么都没有的行。
+ * （插件那侧录下来的就是 `{ status: 'failed', summary: '' }`），此时**没有正文可以
+ * 逐字重现**，不说话就是一行都不打；这一支于是把终态摆出来。
  */
 function subagentReportView(event: SubagentReportEvent): ViewEvent {
   const label = SUBAGENT_REPORT_LABELS[event.status] ?? event.status;
@@ -270,10 +282,7 @@ function subagentReportView(event: SubagentReportEvent): ViewEvent {
     kind: 'note',
     // 非正常收尾用 `warn`：混进普通信息流里，一次没跑完的子代理会被划过去。
     level: event.status === 'completed' ? 'info' : 'warn',
-    text:
-      event.summary === ''
-        ? `子代理${label}，未留下报告正文。`
-        : `子代理${label}，报告如下：\n${event.summary}`,
+    text: event.summary === '' ? `子代理${label}，未留下报告正文。` : event.summary,
     code: 'subagent.report',
   };
 }

@@ -313,3 +313,35 @@ describe('产出行', () => {
     expect(lines.join('\n')).toContain('new');
   });
 });
+
+/**
+ * **多行正文的提示，码另起一行。**
+ *
+ * `withDetail` 用两个空格把码贴在整条的末尾，这在单行提示上没问题——全仓此前每一条
+ * 提示都只有一行。子代理的报告是第一条多行的（`view/translate.ts` 原样透传报告正文），
+ * 于是那个码落在结论最后一行的行尾，读起来像结论的一部分。
+ *
+ * 两条断言分别守住两个方向：多行的挪下去、单行的一字不变。少任何一条，"永远挪下去"
+ * 或"永远不挪"都能蒙混过去。
+ */
+describe('多行正文的提示', () => {
+  const CODE = 'subagent.report';
+
+  function note(text: string): ViewEvent {
+    return { kind: 'note', level: 'info', text, code: CODE };
+  }
+
+  it('正文有换行时，码单独占一行，不粘在正文最后一行的行尾', () => {
+    const lines = (plainLine(note('开头一行\n结论那一行'), true) ?? '').split('\n');
+
+    expect(lines.at(-1)?.trim()).toBe(CODE);
+    expect(lines.at(-2)).toBe('结论那一行');
+  });
+
+  it('单行正文的形态一字不变：码仍旧跟在同一行上', () => {
+    const line = plainLine(note('只有一行'), true) ?? '';
+
+    expect(line.includes('\n')).toBe(false);
+    expect(line.endsWith(CODE)).toBe(true);
+  });
+});
