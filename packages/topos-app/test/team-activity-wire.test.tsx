@@ -4,11 +4,19 @@
  *
  * 这条走的是整条真通路：宿主报 `summon.list` / `summon.current`（这一段带着哪个团、
  * 团里有谁）→ `useSummon` → `AppShell` → `ActiveDock` 判形态 → `TeamActivityPanel`；
- * 同时一帧 `work.delta` 经 `applyEnvelope` 折进 `workTrees`，成为名册那几格的分母。
+ * 同时一帧 `work.delta` 经 `applyEnvelope` 折进 `workTrees` 成为名册那几格的分母，
+ * 一次 `team.blackboard.read` 经 `useTeamBoardRefresh` 折进 `live.board` 成为未读那一格。
  *
  * **本仓出过「有实现、有用例、有导出、全仓零调用者」的先例**（`orphanJobsOf`），
- * 所以这一条钉的正是那两个 prop 有没有真的接上：把 `AppShell.tsx` 里
- * `summon={...}` 那一行删掉，这条当场红。
+ * 所以这一条钉的是那两个 prop **各自**有没有真的接上：
+ *
+ *  - 删掉 `AppShell.tsx` 的 `summon={...}` → 整块面板退回通用形态，前两条断言红；
+ *  - 删掉 `board={props.board}` → **typecheck 照样过**（`board?:` 是可选的），
+ *    `TeamActivityPanel` 走 `board === undefined ? 0`，「N 条未读」永久读 0，
+ *    而屏幕上没有一处说得出为什么——第三条断言就是为这一半立的。
+ *
+ * 上一版的注释写着"那两个 prop"，但断言只碰了 `summon` 那一半，`board` 一个字没测
+ * （评审 finding 1）。**注释自己把那个洞写在了脸上**，这一版把洞补上而不是改注释。
  */
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -67,6 +75,20 @@ function teamHost(): ReturnType<typeof createFakeHost> {
     }
     if (method === 'summon.current') {
       return { summoned: { kind: 'team', id: 'research-team' } };
+    }
+    /*
+     * 黑板那一路：两条记录、游标空着（一条都没读过）——未读因此是 2。
+     * `useTeamBoardRefresh` 在会话 + 团队定下来之后自己会来读这一下。
+     */
+    if (method === 'team.blackboard.read') {
+      return {
+        topics: ['w-1'],
+        cursor: {},
+        entries: [
+          { seq: 1, by: 'researcher', topic: 'w-1', content: '端点清单', at: 1 },
+          { seq: 2, by: 'researcher', topic: 'w-1', content: '补一条', at: 2 },
+        ],
+      };
     }
     return original(method, params);
   };
@@ -130,5 +152,13 @@ describe('团队活动面板接进对话页', () => {
     expect(
       document.querySelector('[data-team-member="researcher"]')?.getAttribute('data-member-total'),
     ).toBe('1');
+
+    /*
+     * **`board` 那一半**：两条记录、游标空着，未读该是 2。等它到位——黑板是另一次
+     * RPC，与工作项那一帧各走各的节奏；轮询到条件成立，不是睡一段固定时间。
+     */
+    await waitUntil(
+      () => document.querySelector('[data-team-stat="unread"]')?.getAttribute('data-value') === '2',
+    );
   });
 });

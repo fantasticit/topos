@@ -32,6 +32,21 @@ function card(overrides: Partial<SummonCard> = {}): SummonCard {
   };
 }
 
+/**
+ * 解析不过的 `TEAM.md` 那一档：没有主理人、没有成员，**也没有那张 `people` 表**。
+ * 形状照 `topos-host` 的 `summon.ts` 对坏配置的处置（`lead: config?.leader ?? ''`、
+ * `members: []`）——那是它**故意**保留可见的形态，不是我编的。
+ */
+const BROKEN_CARD: SummonCard = {
+  kind: 'team',
+  id: 'research-team',
+  lead: '',
+  displayName: '研究小组',
+  members: [],
+  skills: [],
+  source: 'package',
+};
+
 function item(overrides: Partial<WorkItemView> & { id: string }): WorkItemView {
   return {
     title: `工作项 ${overrides.id}`,
@@ -77,9 +92,13 @@ describe('短号（D8）', () => {
   });
 
   /**
-   * **短号永远与标题同时出现**（D8 第二条硬约束）。派生层这一侧的落法是：凡是带
-   * `code` 的那个结构，同一个结构上必须有一个非空的 `title`——单独出现的短号就退回
-   * 成了一个不透明标识。组件那一侧另有一条同名判据（结构上比对两个节点）。
+   * **拿得到短号就一定拿得到标题**。D8 第二条这一轮改写过（原文是「短号永远与标题
+   * 同时出现」，`design.md` 里留着那段引注）：**呈现**那一侧现在允许短号单独出现，
+   * 前提是同一面板内有对应表、且单独出现时带 `title` 属性。
+   *
+   * 派生层这一条**不受那次改写影响，也不是它的旧版残留**：它守的是数据形状——凡是带
+   * `code` 的结构上必有非空 `title`，呈现那一侧才**有可能**把 `title` 属性填出来。
+   * 少了这一条，`TeamTaskChip` 只能拼出一个当屏解析不了的短号。
    */
   it('每一处带短号的引用都同时带着标题', () => {
     const view = viewOf(THREE_ITEMS, 2);
@@ -111,11 +130,11 @@ describe('按 assigneeRef 分组', () => {
     expect(view.leader.id).toBe('chief-editor');
   });
 
-  it('有项在跑的那位是执行中，只有未开工项的那位是等待', () => {
+  it('有项在跑的那位是执行中，被前置挡着的那位是等待前置', () => {
     const view = viewOf(THREE_ITEMS);
     const byId = new Map(view.members.map((member) => [member.id, member]));
     expect(byId.get('researcher')?.state).toBe('working');
-    expect(byId.get('reviewer')?.state).toBe('waiting');
+    expect(byId.get('reviewer')?.state).toBe('blocked');
   });
 
   it('正在执行的那一项被指名，且它就是这位成员在跑的那一条', () => {
@@ -157,14 +176,24 @@ describe('边界：成员一项都没有', () => {
 });
 
 describe('边界：成员项全是 pending', () => {
-  it('没有任何前置挡着时是「可以开始」而不是「等待前置」', () => {
+  /**
+   * **这一档与「等待前置」必须分得开**（三期落地 `WorkItem.hold` 之后）：被前置挡着的
+   * 项会自己往前走，而这一档只剩两种长期成因——那个人正忙，或者主理人 `hold` 压着，
+   * 后者不推它永远不动。合成一档的话，屏幕上那句「等待中」对被压住的那一半是假话。
+   */
+  it('没有任何前置挡着时落 pending 档，与 blocked 分开', () => {
     const view = viewOf([
       item({ id: 'w1', assigneeRef: 'researcher' }),
       item({ id: 'w2', assigneeRef: 'researcher' }),
     ]);
     const member = view.members.find((one) => one.id === 'researcher');
-    expect(member?.state).toBe('waiting');
+    expect(member?.state).toBe('pending');
     expect(member?.activity.kind).toBe('ready');
+  });
+
+  it('一位一项都没分到时既不是 pending 也不是 blocked', () => {
+    const view = viewOf([item({ id: 'w1', assigneeRef: 'researcher' })]);
+    expect(view.members.find((one) => one.id === 'reviewer')?.state).toBe('idle');
   });
 });
 
@@ -246,6 +275,37 @@ describe('主理人那张卡的摘要', () => {
     expect(view.leader.working).toBe(1);
   });
 
+  /**
+   * **`working` 数的是"几位在执行"，不是"几项在跑"**（评审 finding 9，两期交界处查出来）。
+   *
+   * 三期的招牌是「三个人并行不再需要先建并行容器」，而画这三个人的正是这个数。此前
+   * **全部夹具最多只有一项 `in_progress`**——含 `THREE_ITEMS` 在内一条都没有两项同时
+   * 进行中的树，于是这个去重集合只在 0 和 1 上被断过：把 `working.size` 换成
+   * `assignedNodes.filter(active).length`，全仓一条都不红，而屏幕上那句「N 位执行中」
+   * 会在一个人身兼两项时说成「2 位」。
+   *
+   * 对照组说明这不是普遍现象：同一段的 `assignees` 有区分力（`THREE_ITEMS` 里
+   * researcher 占两项，算出来是 3 项 / 2 位）。
+   */
+  it('同一个人身兼两项在跑时只算一位——去重的意义就在这', () => {
+    const view = viewOf([
+      item({ id: 'w1', status: 'in_progress', assigneeRef: 'researcher' }),
+      item({ id: 'w2', status: 'in_progress', assigneeRef: 'researcher' }),
+    ]);
+    expect(view.leader.assigned).toBe(2);
+    expect(view.leader.assignees).toBe(1);
+    expect(view.leader.working).toBe(1);
+  });
+
+  it('两位各跑一项时算两位——三期那句「三个人同时开工」画的就是这个数', () => {
+    const view = viewOf([
+      item({ id: 'w1', status: 'in_progress', assigneeRef: 'researcher' }),
+      item({ id: 'w2', status: 'in_progress', assigneeRef: 'reviewer' }),
+    ]);
+    expect(view.leader.working).toBe(2);
+    expect(view.leader.assignees).toBe(2);
+  });
+
   it('一项都没分派时三个数都是 0', () => {
     const view = viewOf([]);
     expect(view.leader.assigned).toBe(0);
@@ -314,6 +374,38 @@ describe('DAG 的正反向边', () => {
       item({ id: 'w4', assigneeRef: 'reviewer' }),
     ]);
     expect([...teamChainOf(view.tasks, 'w2')].sort()).toEqual(['w1', 'w2', 'w3']);
+  });
+});
+
+describe('团队定义读不出来的那一档（fail open 的另一半）', () => {
+  /**
+   * **这是一个真实到过盘上的状态**：`topos-host` 的 `summon.ts` 对解析不过的
+   * `TEAM.md` 故意保留可见（`lead: ''`、`members: []`，理由是「整条剔掉的现象是我写的
+   * 团队不见了」），而 `assertSummonable` 只校验 id 在清单里——这样的团**召唤得动**。
+   *
+   * 派生层必须把它交出去，否则主理人卡渲染的是一个空名字，而整块面板没有一处说得出
+   * 「这个团的定义读不出来」。
+   */
+  it('没有主理人时 known 为假，且展示名是空串而不是团队标识', () => {
+    const view = teamActivityViewOf({ card: BROKEN_CARD, tree: [], unread: 0 });
+    expect(view.leader.known).toBe(false);
+    // **不许拿 `card.id` 顶上**——那是把不透明标识摆给用户，正是 D8 禁的。
+    expect(view.leader.displayName).toBe('');
+    expect(view.members).toHaveLength(0);
+  });
+
+  it('正常的团队卡 known 为真', () => {
+    expect(viewOf([]).leader.known).toBe(true);
+  });
+
+  it('定义坏掉但树上仍有执行者时，那几位照常出现（fail open 不受影响）', () => {
+    const view = teamActivityViewOf({
+      card: BROKEN_CARD,
+      tree: [item({ id: 'w1', status: 'in_progress', assigneeRef: 'ghost' })],
+      unread: 0,
+    });
+    expect(view.leader.known).toBe(false);
+    expect(view.members.map((one) => one.id)).toEqual(['ghost']);
   });
 });
 

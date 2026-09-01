@@ -1,15 +1,20 @@
 /**
  * 工作项依赖图（`topos-team-orchestration` D7）：前置在左、后继在右，节点之间用曲线连。
  *
- * ## 坐标自己算，不量 DOM
+ * ## 坐标自己算，不量 DOM——而且**几何住在别的文件里**
  *
- * 节点是**定尺**的（`NODE_W` × `NODE_H`），列号由派生层给（`TeamTaskNode.depth`，
- * 最长路径且**成环时有限收敛**），行号是同一列里的出现顺序。于是每个节点的位置是一次
- * 纯计算，连线的两端也是——**不需要 `getBoundingClientRect`**。
+ * 节点是**定尺**的，列号由派生层给（`TeamTaskNode.depth`，最长路径且**成环时有限
+ * 收敛**），行号是同一列里的出现顺序。于是每个节点的位置是一次纯计算，连线的两端
+ * 也是——**不需要 `getBoundingClientRect`**。
  *
  * 这不只是省事：量 DOM 要等一次布局，而这块面板每来一帧工作项增量就重算一次；
  * 量出来的那一版在 jsdom 里恒为 0（`getBoundingClientRect` 是个返回全零的桩），
  * 于是连线这件事在用例里等于没测。算出来的坐标两边一致。
+ *
+ * **那句话的前提是"算出来之后真的有人断它"**，而第一版没有：坐标算在这个组件里，
+ * 用例只断了 `data-dag-edge` 的值——那个值是从 `dependsOn` 直接拼的，与几何毫无关系
+ * （评审实测：`x` 取负、边的两端对调、`depth` 恒取 0，三个变异全绿）。几何因此搬去
+ * `team-dag-geometry.ts` 由用例直接断，这个文件只负责把结果摆出来。
  *
  * ## 悬停高亮整条链，点击固定
  *
@@ -24,56 +29,21 @@ import { useState } from 'react';
 
 import { TeamTaskChip } from './TeamTaskChip.js';
 import { teamChainOf, type TeamTaskNode } from './team-activity-data.js';
+import {
+  canvasSizeOf,
+  edgePathOf,
+  edgesOf,
+  placeOf,
+  NODE_H,
+  NODE_W,
+  type DagPlacement,
+} from './team-dag-geometry.js';
 import styles from './team-activity.module.css';
 
-/** 节点定尺与间距。**只有几何，没有颜色**（`rules/frontend-theming.md`）。 */
-const NODE_W = 132;
-const NODE_H = 46;
-const COL_GAP = 34;
-const ROW_GAP = 10;
-
-interface Placed {
-  readonly node: TeamTaskNode;
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * 每个节点摆在哪儿。列 = `depth`，行 = 同一列里的出现顺序（树序）。
- *
- * 行号按树序而不是按"让连线最短"排：后者每来一项新工作项就可能把整张图重排一遍，
- * 而这张图是靠位置记住的。
- */
-function placeOf(tasks: readonly TeamTaskNode[]): readonly Placed[] {
-  const rows = new Map<number, number>();
-  return tasks.map((node) => {
-    const row = rows.get(node.depth) ?? 0;
-    rows.set(node.depth, row + 1);
-    return { node, x: node.depth * (NODE_W + COL_GAP), y: row * (NODE_H + ROW_GAP) };
-  });
-}
-
-/** 一条依赖边的路径。**从前置的右缘出、进后继的左缘**，中点对称的三次贝塞尔。 */
-function edgePathOf(from: Placed, to: Placed): string {
-  const x1 = from.x + NODE_W;
-  const y1 = from.y + NODE_H / 2;
-  const x2 = to.x;
-  const y2 = to.y + NODE_H / 2;
-  const mid = (x1 + x2) / 2;
-  return `M ${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`;
-}
-
-function DagEdges(props: { placed: readonly Placed[]; chain: ReadonlySet<string> }) {
-  const byId = new Map(props.placed.map((one) => [one.node.workId, one]));
-  const edges = props.placed.flatMap((to) =>
-    to.node.dependsOn.flatMap((fromId) => {
-      const from = byId.get(fromId);
-      return from === undefined ? [] : [{ from, to }];
-    }),
-  );
+function DagEdges(props: { placed: readonly DagPlacement[]; chain: ReadonlySet<string> }) {
   return (
     <>
-      {edges.map(({ from, to }) => {
+      {edgesOf(props.placed).map(({ from, to }) => {
         const lit = props.chain.has(from.node.workId) && props.chain.has(to.node.workId);
         return (
           <path
@@ -104,8 +74,7 @@ export function TeamDag(props: {
   const placed = placeOf(props.tasks);
   const active = props.selected ?? hovered;
   const chain = active === null ? new Set<string>() : teamChainOf(props.tasks, active);
-  const width = Math.max(...placed.map((one) => one.x)) + NODE_W;
-  const height = Math.max(...placed.map((one) => one.y)) + NODE_H;
+  const { width, height } = canvasSizeOf(placed);
   return (
     <section className={styles.section ?? ''} data-team-dag="">
       <div className={styles.sectionHead ?? ''}>

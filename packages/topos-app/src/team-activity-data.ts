@@ -148,7 +148,26 @@ export type TeamMemberActivity =
   | { readonly kind: 'settled' }
   | { readonly kind: 'unassigned' };
 
-export type TeamMemberState = 'working' | 'waiting' | 'settled' | 'idle';
+/**
+ * 一位成员在名册上的**状态档**。五档，与 {@link TeamMemberActivity} 的五个 `kind` 一一对应。
+ *
+ * ## `blocked` 与 `pending` 为什么必须分开
+ *
+ * 它们此前合成一档 `waiting`，屏幕上都是「等待中」。三期落地 `WorkItem.hold` 之后那个
+ * 词对其中一半是**错的**：
+ *
+ *  - `blocked`（等前置）**会自己往前走**——前置一 `done` 它就就绪，「等待」是准确的；
+ *  - `pending` 在三期之后只剩两种长期成因：**那个人正忙**，或者**主理人用 `hold` 压着**。
+ *    后者不推它永远不动，而「等待中」暗示的恰恰是"再等等就好"。
+ *
+ * 三期之前 `pending` 意味着主理人还没手动推，两者的差别没这么要紧；三期把自动派发打开
+ * 之后，`pending` 变成瞬态，**能长期停在那儿的就只剩被压住那一种**。
+ *
+ * **`hold` 不上线**（抬次版本的事，本轮不做），因此面板分不出这两种成因——措辞因此
+ * 按**最坏那一种**取：`pending` 那一档说「未开始」，一个对两种成因都成立、且不承诺
+ * 会自动前进的词（它也正是进度图例里 `pending` 那一档的用词，同一件事同一个说法）。
+ */
+export type TeamMemberState = 'working' | 'blocked' | 'pending' | 'settled' | 'idle';
 
 export interface TeamMemberView {
   /** agent 名。**不上屏**（认得出人名时），只做 key 与分组。 */
@@ -209,6 +228,24 @@ export interface TeamActivityStats {
 
 export interface TeamLeaderView {
   readonly id: string;
+  /**
+   * **这个团队的定义里到底有没有一位主理人。**
+   *
+   * `false` 是一个真实到过盘上的状态，不是理论上的：`topos-host` 的 `summon.ts` 对
+   * **解析不过**的 `TEAM.md` **故意**保留可见（`lead: config?.leader ?? ''`、
+   * `members: []`，注释明写「整条剔掉的现象是我写的团队不见了」），而
+   * `assertSummonable` 只校验 id 在清单里——**这样的团召唤得动**。
+   *
+   * 于是 `rosterOf` 走它那条 `lead === ''` 的空分支，主理人卡拿到一个空的展示名：
+   * 屏幕上是「主理人」四个字后面跟一片空白、`title=""`、旁边还挂着常量职责短语，
+   * 而**整块面板没有一处说得出"这个团的定义读不出来"**。
+   *
+   * 派生层知道这个状态存在（`rosterOf` 就在隔壁为它写了分支），所以由这一栏把它
+   * 交出去，让呈现那一侧摆一条说得出下一步的降级提示——**不许**把空串换成
+   * `card.id` 顶上，那是把不透明标识摆给用户，正是 D8 禁的。
+   */
+  readonly known: boolean;
+  /** 主理人的展示名。`known` 为 `false` 时是空串，**呈现那一侧不许摆它**。 */
   readonly displayName: string;
   readonly profession?: string | undefined;
   readonly avatar?: AvatarRef | undefined;
@@ -370,8 +407,8 @@ function activityOf(
 
 const MEMBER_STATES: Readonly<Record<TeamMemberActivity['kind'], TeamMemberState>> = {
   executing: 'working',
-  awaiting: 'waiting',
-  ready: 'waiting',
+  awaiting: 'blocked',
+  ready: 'pending',
   settled: 'settled',
   unassigned: 'idle',
 };
@@ -457,7 +494,13 @@ function leaderViewOf(
   );
   return {
     id: lead?.id ?? card.lead,
-    displayName: lead === undefined ? card.lead : displayNameOf(lead),
+    /*
+     * **判据是名册里有没有那一位，不是 `card.lead` 非空。** 两者今天等价（`rosterOf`
+     * 在 `lead === ''` 时不产出主理人行），但等价是那份实现的细节；照着它写等于把同一个
+     * 判断抄了第二遍，而抄两遍必然有一遍先改。
+     */
+    known: lead !== undefined,
+    displayName: lead === undefined ? '' : displayNameOf(lead),
     ...(lead?.profession === undefined ? {} : { profession: lead.profession }),
     ...(lead?.avatar === undefined ? {} : { avatar: lead.avatar }),
     assigned: assignedNodes.length,

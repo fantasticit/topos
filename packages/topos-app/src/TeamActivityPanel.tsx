@@ -64,8 +64,16 @@ function hintLinesOf(hint: TeamHint): { text: string; hint: string } {
     const rest =
       hint.movable === 0 ? '，暂无其他可推进的工作项' : `，其余 ${hint.movable} 项不受影响`;
     const tail = `${suffix}正在等待前置工作项${rest}`;
+    /*
+     * **短号与后面的汉字之间要有一个空格**：`t3正在等待…` 里拉丁字母紧贴汉字读起来像
+     * 一个词，而同一个面板的成员卡那行是「正在执行 t1」（有空格）——一屏两种排版。
+     *
+     * `title` 那一版不补：`「」`本身就是分隔符，再加空格反而多一格。
+     * **其余三档检查过，一个短号都不含**（数字后面跟的是中文量词「项」），因此这条
+     * 只在这一档。
+     */
     return {
-      text: `${hint.task.code}${tail}`,
+      text: `${hint.task.code} ${tail}`,
       hint: `${hint.task.code}「${hint.task.title}」${tail}`,
     };
   }
@@ -233,11 +241,16 @@ export function TeamActivityPanel(props: {
   /**
    * 点一下滚到转录那一行。**第三档降级要留一条看得见的反馈**——那一项可能还没开工
    * （成员行还不存在）、也可能已经被转录的渲染窗口挤出去，两种都不该静默失败。
+   *
+   * **入参不再允许 `undefined`**（评审 finding 4）。此前签名是 `string | undefined`
+   * 且缺席时静默 `return`，于是一位一项都没分到的成员照样被渲染成一枚按钮，点它 DOM
+   * 一动不动、连那条提示都不出——**而砍掉参考图两枚按钮的理由正是"点了什么都不发生的
+   * 按钮比少一枚更糟"**，等于自己造了一批。更糟的是那次静默 `return` 还会把上一次点击
+   * 留下的 `missing` 挂在屏幕上，而刚点的这张卡与它毫无关系。
+   *
+   * 现在没有锚点的那一档由 `TeamRoster` 渲染成**非交互元素**，压根到不了这里。
    */
-  const navigate = (rowId: string | undefined) => {
-    if (rowId === undefined) {
-      return;
-    }
+  const navigate = (rowId: string) => {
     setMissing(navigateToDockTarget(rowId) === 'missing');
   };
 
@@ -293,7 +306,23 @@ export function TeamActivityPanel(props: {
         unread={view.stats.unread}
       />
       <div className={styles.body ?? ''}>
-        <TeamLeaderCard leader={view.leader} />
+        {view.leader.known ? (
+          <TeamLeaderCard leader={view.leader} />
+        ) : (
+          /*
+           * **这个团的定义读不出来**（评审 finding 2；成因整段在 `TeamLeaderView.known`）。
+           * 摆主理人卡的话，屏幕上是「主理人」四个字后面跟一片空白——而**整块面板没有
+           * 一处说得出为什么**。
+           *
+           * 三段齐（`rules/user-facing-copy.md`）：出了什么事、为什么、去哪儿。
+           * 第三段指的是真实存在的那个位置——「插件」页与它下面的「专家团」页签同名，
+           * 所以两级各说一遍（那份规则专门写过这个陷阱）。
+           */
+          <div className={styles.broken ?? ''} data-team-broken="" data-tone="amber">
+            无法读取该专家团的成员定义。它的配置未能解析，主理人与成员名单为空。
+            请打开「插件」页的「专家团」页签，检查该专家团的配置后重新召唤。
+          </div>
+        )}
         <TeamProgressBar view={view} />
         {view.hint === undefined ? null : (
           <div

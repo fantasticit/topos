@@ -210,6 +210,38 @@ describe('抬头与统计', () => {
   });
 });
 
+describe('团队定义读不出来时的降级', () => {
+  /**
+   * 解析不过的 `TEAM.md` 那一档，形状照 `topos-host` 的 `summon.ts` 对坏配置的处置
+   * （`lead: ''`、`members: []`，**故意**保留可见）——**没有 `people` 那张表**。
+   */
+  const BROKEN = summonPort({
+    teams: [
+      {
+        kind: 'team',
+        id: 'research-team',
+        lead: '',
+        displayName: '研究小组',
+        members: [],
+        skills: [],
+        source: 'package',
+      },
+    ],
+  });
+
+  it('不摆一张空名字的主理人卡，改摆一条说得出下一步的提示', () => {
+    renderTeamPanel({ summon: BROKEN, tree: [] });
+    expect(document.querySelector('[data-team-leader]')).toBeNull();
+    expect(document.querySelector('[data-team-broken]')).not.toBeNull();
+  });
+
+  it('定义正常时不摆那条提示', () => {
+    renderTeamPanel();
+    expect(document.querySelector('[data-team-broken]')).toBeNull();
+    expect(document.querySelector('[data-team-leader]')).not.toBeNull();
+  });
+});
+
 describe('主理人卡', () => {
   it('报得出分派了几项、几位、几位在执行', () => {
     renderTeamPanel();
@@ -268,6 +300,16 @@ describe('提示条', () => {
     expect(bar?.getAttribute('title') ?? '').toContain('复核结论');
   });
 
+  /**
+   * **短号与后面的汉字之间要有一个空格**：`t3正在等待…` 里拉丁字母紧贴汉字读起来像一个
+   * 词，而同一个面板的成员卡那行是「正在执行 t1」（有空格）——一屏两种排版。
+   */
+  it('短号后面不与汉字粘连', () => {
+    renderTeamPanel();
+    const text = document.querySelector('[data-team-hint]')?.textContent ?? '';
+    expect(text).toContain('t3 ');
+  });
+
   it('一项工作项都没有时不摆提示条', () => {
     renderTeamPanel({ tree: [] });
     expect(document.querySelector('[data-team-hint]')).toBeNull();
@@ -283,7 +325,42 @@ describe('成员名册', () => {
     expect(researcher?.getAttribute('data-member-state')).toBe('working');
     expect(
       document.querySelector('[data-team-member="reviewer"]')?.getAttribute('data-member-state'),
-    ).toBe('waiting');
+    ).toBe('blocked');
+  });
+
+  /**
+   * **一位一项都没分到的成员，卡片不是按钮**（评审 finding 4）。
+   *
+   * 此前一律渲染成 `<Button>`，而那时 `anchorRowId` 整个不写：点它 DOM 一动不动、
+   * 连「定位不到」那条提示都不出——**而砍掉参考图两枚按钮的理由正是"点了什么都不发生的
+   * 按钮比少一枚更糟"**。
+   */
+  it('没有可滚到的转录行时，成员卡不是交互元素', () => {
+    renderTeamPanel({ tree: [] });
+    const cards = [...document.querySelectorAll('[data-team-member]')];
+    expect(cards).toHaveLength(2);
+    for (const card of cards) {
+      expect(card.getAttribute('data-member-interactive')).toBe('false');
+    }
+  });
+
+  it('有活在身的成员仍然点得动', () => {
+    renderTeamPanel();
+    expect(
+      document
+        .querySelector('[data-team-member="researcher"]')
+        ?.getAttribute('data-member-interactive'),
+    ).toBe('true');
+  });
+
+  /**
+   * 点一张非交互的卡**什么都不该发生**——尤其不该摆出那条「不在对话记录中」的提示：
+   * 对一位一项都没分到的成员，那句话是错的。
+   */
+  it('点非交互的成员卡不会摆出定位失败提示', () => {
+    renderTeamPanel({ tree: [] });
+    fireEvent.click(document.querySelector('[data-team-member="reviewer"]') as HTMLElement);
+    expect(document.querySelector('[data-team-missing]')).toBeNull();
   });
 
   it('第二行说清这一位此刻是在执行还是在等', () => {
@@ -466,6 +543,24 @@ describe('选中项详情', () => {
     expect(detail?.getAttribute('data-task-id')).toBe('w3');
     expect(detail?.querySelector('[data-detail-upstream]')?.getAttribute('data-count')).toBe('1');
     expect(detail?.querySelector('[data-detail-downstream]')?.getAttribute('data-count')).toBe('0');
+  });
+
+  /**
+   * 参考图那个 `·` 分隔的是「归属 X」与「等待 t1」两个**肯定**陈述。无条件渲染的话，
+   * 一项既没分派、又无前置时得到「尚未分派给成员 · 无前置工作项」——两句否定句中间
+   * 架着一个分隔符（评审 finding 7）。
+   */
+  it('既没分派又无前置时，那一行不出现悬空的间隔点', () => {
+    renderTeamPanel({ tree: [item({ id: 'w1', status: 'in_progress', assignee: 'self' })] });
+    const row = document.querySelector('[data-detail-owner]');
+    expect(row?.getAttribute('data-count')).toBe(null);
+    expect(row?.textContent ?? '').not.toContain('·');
+  });
+
+  it('两边都是肯定陈述时那个间隔点在', () => {
+    renderTeamPanel();
+    fireEvent.click(document.querySelector('[data-dag-node="w3"]') as HTMLElement);
+    expect(document.querySelector('[data-detail-owner]')?.textContent ?? '').toContain('·');
   });
 
   it('一项工作项都没有时不摆详情卡', () => {

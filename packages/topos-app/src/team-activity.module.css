@@ -2,8 +2,12 @@
  * 团队活动面板（`topos-team-orchestration` D7）。
  *
  * 与通用面板（`active-dock.module.css`）并排贴在 `.stage` 右侧，位置与层级完全一致——
- * 两种形态在同一处出现、同一处收起，切换时对话区不会跳。宽度比通用面板宽一档
- * （420px 对 384px）：这块面板里有一张依赖图，窄一档就得横向滚。
+ * 两种形态在同一处出现、同一处收起，切换时对话区不会跳。
+ *
+ * **定宽 320px**（用户拍板）。此前 420 是「依赖图窄一档就得横向滚」换来的，而代价是
+ * 实打实挤压对话区——那是这个产品的主体。依赖图改成跟着面板走：节点尺寸由
+ * `team-dag-geometry.ts` 按内容区倒推（`PANEL_WIDTH` / `PANEL_PADDING` 两处必须与
+ * 这里一致，`test/team-dag-geometry.test.ts` 读这份文件比对，漂了当场红）。
  *
  * **一个色值字面量都没有**（`rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
  * 与档位，`--tone` 由元素上的 `data-tone` 落（`tokens.css` 里那张映射表），亮暗两套
@@ -21,7 +25,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: min(420px, calc(100% - 32px));
+  width: min(320px, calc(100% - 32px));
   max-height: calc(100% - 32px);
   padding: 12px;
   border: 1px solid hsl(var(--border));
@@ -389,23 +393,30 @@
  * 的白，卡再压一层底会变成"框里的框"。hover 时描边染成这一位自己的色调——与转录里
  * 的成员卡同一套语言。
  */
-.member:global(.ant-btn),
-.member:global(.ant-btn):hover,
-.member:global(.ant-btn):active {
+/*
+ * 两种形态共用的排版。**这里不写边框声明**：交互那一档是 antd 按钮，边框宽度归
+ * `antd-button.css` 管（`rules/frontend-theming.md` #7）。
+ */
+.member {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-start;
   gap: 4px;
   width: 100%;
-  height: auto;
   padding: 8px 10px;
-  border-color: hsl(var(--border));
   border-radius: var(--radius-card);
+  text-align: left;
+}
+
+.member:global(.ant-btn),
+.member:global(.ant-btn):hover,
+.member:global(.ant-btn):active {
+  height: auto;
+  border-color: hsl(var(--border));
   background: transparent;
   box-shadow: none;
   color: inherit;
-  text-align: left;
   transition:
     border-color var(--motion),
     box-shadow var(--motion);
@@ -414,6 +425,16 @@
 .member:global(.ant-btn):hover {
   border-color: hsl(var(--tone) / 0.5);
   box-shadow: var(--shadow-sm);
+}
+
+/*
+ * 非交互那一档：一位一项都没分到的成员（`TeamRoster.tsx` 的 finding 4）。
+ *
+ * **描边一样、但没有 hover 反馈**——它不是可点的，一块跟着鼠标变色的卡片是在承诺
+ * 一件做不到的事。这一档不是 antd 按钮，因此整条 `border` shorthand 写得。
+ */
+.memberStatic {
+  border: 1px solid hsl(var(--border));
 }
 
 .memberHead {
@@ -435,7 +456,17 @@
   color: hsl(var(--tone));
 }
 
+/*
+ * 头一行在 320px 下最紧（头像 · 人名 · 职业 · 状态 · 计数）。**收缩顺序是定的：
+ * 先收职业，再收人名**——人名回答「这是谁」，职业只是补充；反过来收的话，一屏成员
+ * 全变成「林…」「周…」，而名册的全部意义就是认人。
+ *
+ * 两者都留 ellipsis：截断是可接受的降级，换行会把一行卡片撑成两行、把下面那两行挤走。
+ */
 .memberName {
+  flex: 0 1 auto;
+  /* 人名的下限：再窄就只剩一个字加省略号，那时它已经不回答「这是谁」了。 */
+  min-width: 3.5em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -444,7 +475,8 @@
 }
 
 .memberProfession {
-  flex-shrink: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -452,8 +484,9 @@
   color: hsl(var(--subtle));
 }
 
+/* 状态徽章与计数**定长、不参与收缩**：它们是这一行里最短也最不该被截的两格。 */
 .memberState {
-  flex-shrink: 0;
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   height: 18px;
@@ -466,7 +499,7 @@
 }
 
 .memberCount {
-  flex-shrink: 0;
+  flex: 0 0 auto;
   font-size: var(--fs-2xs);
   color: hsl(var(--subtle));
   font-variant-numeric: tabular-nums;
@@ -555,8 +588,11 @@
 }
 
 /*
- * 依赖图。**只有它允许横向滚**，而且滚的是这一块自己，不是整块面板——一条长依赖链
- * 在 420px 里放不下是常态，压缩节点会让标题全变成省略号，而那正是节点上唯一的信息。
+ * 依赖图。**只有它允许横向滚**，而且滚的是这一块自己，不是整块面板。
+ *
+ * **两列以内不该滚**——节点尺寸就是按这个约束倒推的（`team-dag-geometry.ts`）；
+ * 三列及以上滚，那是一条长依赖链真的放不下，而压缩节点会让标题全变成省略号，
+ * 那正是节点上唯一的信息。
  */
 .dagScroll {
   overflow-x: auto;
@@ -685,6 +721,20 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+}
+
+/*
+ * 团队定义读不出来时那条降级提示（`TeamActivityPanel.tsx` 的 finding 2）。
+ *
+ * **占主理人卡那个位置**：它替代的就是那一块，摆在别处用户会以为主理人卡只是没加载完。
+ */
+.broken {
+  padding: 9px 11px;
+  border-radius: var(--radius-card);
+  background: hsl(var(--tone) / 0.1);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
 }
 
 /*

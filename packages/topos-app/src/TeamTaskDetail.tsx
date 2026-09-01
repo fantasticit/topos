@@ -88,14 +88,22 @@ export function TeamTaskDetail(props: {
           {task.statusLabel}
         </span>
       </div>
-      {/* 参考图第二行把「归谁」与「等谁」并成一句，中间一个间隔点。 */}
+      {/*
+       * 参考图第二行把「归谁」与「等谁」并成一句，中间一个间隔点。
+       *
+       * **那个点只在两边都是肯定陈述时才摆**（评审 finding 7）：一项既没分派、又无
+       * 前置时，无条件渲染会得到「尚未分派给成员 · 无前置工作项」——两句否定句中间
+       * 架着一个分隔符，而参考图那个点分隔的是「归属 X」与「等待 t1」两个**事实**。
+       */}
       <div className={styles.detailRow ?? ''} data-detail-owner="">
         <span className={styles.detailLabel ?? ''}>
           {owner === undefined ? '尚未分派给成员' : `归属 ${owner}`}
         </span>
-        <span className={styles.detailLabel ?? ''} aria-hidden="true">
-          ·
-        </span>
+        {owner === undefined || upstream.length === 0 ? null : (
+          <span className={styles.detailLabel ?? ''} aria-hidden="true">
+            ·
+          </span>
+        )}
         <span
           className={styles.detailRelation ?? ''}
           data-detail-upstream=""

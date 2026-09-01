@@ -26,28 +26,41 @@ import { Button } from 'antd';
 
 import { AgentAvatar } from './AgentAvatar.js';
 import { memberIdentityOf } from './agent-identity.js';
+import { cx } from './cx.js';
 import { TeamTaskChip } from './TeamTaskChip.js';
 import type { AgentTone } from './agent-identity.js';
 import type { TeamMemberActivity, TeamMemberState, TeamMemberView } from './team-activity-data.js';
 import styles from './team-activity.module.css';
 
 /**
- * 四档状态各自的说法与色调。
+ * 五档状态各自的说法与色调。**档位的划分与理由在 `TeamMemberState` 那份注释里**，
+ * 这里只管措辞与颜色。
  *
- * **`idle` 与 `settled` 不能合成一档**：一位「已完成全部分派」与一位「一项都没分到」
- * 在屏幕上都是"这会儿不忙"，而用户要做的判断完全相反——前者说明这条链走通了，
- * 后者说明主理人还没把活分下来。参考图只有「工作中 / 待领取」两档，分不出这件事。
+ * 两条不合并：
+ *
+ *  - **`idle` 与 `settled`**：一位「已完成全部分派」与一位「一项都没分到」在屏幕上都是
+ *    "这会儿不忙"，而用户要做的判断完全相反——前者说明这条链走通了，后者说明主理人还没
+ *    把活分下来。参考图只有「工作中 / 待领取」两档，分不出这件事。
+ *  - **`blocked` 与 `pending`**：前者会自己往前走（前置一完就就绪），后者不会
+ *    （那个人正忙，或者主理人 `hold` 压着）。「未开始」对两种成因都成立，也不承诺会
+ *    自动前进——三期把 `hold` 落地之后，「等待中」对被压住的那一半就是一句假话。
+ *
+ * **色调与进度图例同源**：`blocked` 的暖色、`pending` 的中性灰，与那条分段进度条上
+ * 同名档位逐档相同（`PHASE_STATUS` 走的也是 `taskToneOf`）。同一件事在一屏里两种颜色，
+ * 色调就不再是索引。
  */
 const STATE_LABELS: Readonly<Record<TeamMemberState, string>> = {
   working: '执行中',
-  waiting: '等待中',
+  blocked: '等待前置',
+  pending: '未开始',
   settled: '已完成',
   idle: '未分派',
 };
 
 const STATE_TONES: Readonly<Record<TeamMemberState, AgentTone>> = {
   working: 'blue',
-  waiting: 'amber',
+  blocked: 'amber',
+  pending: 'slate',
   settled: 'green',
   idle: 'slate',
 };
@@ -82,75 +95,114 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
   return { text: settled, hint: settled };
 }
 
-function TeamMemberCard(props: { member: TeamMemberView; onNavigate: (rowId?: string) => void }) {
+/**
+ * 一张卡的正文。**两种形态共用**——能不能点是外层的事，卡上摆什么与它无关。
+ */
+function TeamMemberBody(props: { member: TeamMemberView }) {
   const member = props.member;
   // 与转录里那一位的行同一个函数、同一份输入（成员名）：两处对同一个人给出同一份身份。
   const identity = memberIdentityOf(member.id, '');
   const activity = activityLinesOf(member.activity);
   return (
+    <>
+      <span className={styles.memberHead ?? ''}>
+        <span className={styles.memberFace ?? ''} aria-hidden="true">
+          <AgentAvatar
+            {...(member.avatar === undefined ? {} : { avatar: member.avatar })}
+            icon={identity.icon}
+            size={15}
+            fill
+          />
+        </span>
+        <span className={styles.memberName ?? ''} title={member.displayName}>
+          {member.displayName}
+        </span>
+        {member.profession === undefined ? null : (
+          <span className={styles.memberProfession ?? ''}>{member.profession}</span>
+        )}
+        <span
+          className={styles.memberState ?? ''}
+          data-tone={STATE_TONES[member.state]}
+          data-member-state-badge=""
+        >
+          {STATE_LABELS[member.state]}
+        </span>
+        <span className={styles.memberCount ?? ''}>
+          {member.done}/{member.total}
+        </span>
+      </span>
+      <span
+        className={styles.memberActivity ?? ''}
+        data-member-activity=""
+        data-activity-kind={member.activity.kind}
+        /* 短号当屏解析不了时的退路（依赖图区折叠着的那一刻），见 `activityLinesOf`。 */
+        title={activity.hint}
+      >
+        {activity.text}
+      </span>
+      {member.assigned.length === 0 ? null : (
+        <span className={styles.memberAssigned ?? ''}>
+          <span className={styles.memberAssignedLabel ?? ''}>主理人分派</span>
+          {member.assigned.map((task) => (
+            <TeamTaskChip
+              key={task.workId}
+              code={task.code}
+              title={task.title}
+              tone={task.tone}
+              phase={task.phase}
+            />
+          ))}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * 一位成员一张卡。**能不能点，看它有没有一个滚得到的锚点**（评审 finding 4）。
+ *
+ * 此前一律渲染成 `<Button>`，而一位「未分派」的成员根本没有 `anchorRowId`——点它
+ * DOM 一动不动、连那条"定位不到"的提示都不出。**那正是这份实现拿来砍掉参考图两枚
+ * 按钮的理由**（「摆一枚点了什么都不发生的按钮比少一枚更糟」），不能自己造一批。
+ *
+ * 没有锚点就渲染成非交互元素，与「没有工作项时不摆详情卡」同一条判据：**这一刻确实
+ * 没有那个动作**，做成按钮是在承诺一件做不到的事。`data-member-interactive` 把这个
+ * 判断摆到 DOM 上，用例据此断得住。
+ */
+function TeamMemberCard(props: { member: TeamMemberView; onNavigate: (rowId: string) => void }) {
+  const member = props.member;
+  const identity = memberIdentityOf(member.id, '');
+  const anchor = member.anchorRowId;
+  const marks = {
+    'data-team-member': member.id,
+    'data-member-state': member.state,
+    'data-member-known': member.known ? 'true' : 'false',
+    'data-member-done': member.done,
+    'data-member-total': member.total,
+    'data-tone': identity.tone,
+  };
+  return (
     <li className={styles.memberItem ?? ''}>
       <span className={styles.branchDot ?? ''} data-tone={identity.tone} aria-hidden="true" />
-      <Button
-        type="text"
-        className={styles.member ?? ''}
-        data-team-member={member.id}
-        data-member-state={member.state}
-        data-member-known={member.known ? 'true' : 'false'}
-        data-member-done={member.done}
-        data-member-total={member.total}
-        data-tone={identity.tone}
-        onClick={() => props.onNavigate(member.anchorRowId)}
-      >
-        <span className={styles.memberHead ?? ''}>
-          <span className={styles.memberFace ?? ''} aria-hidden="true">
-            <AgentAvatar
-              {...(member.avatar === undefined ? {} : { avatar: member.avatar })}
-              icon={identity.icon}
-              size={15}
-              fill
-            />
-          </span>
-          <span className={styles.memberName ?? ''} title={member.displayName}>
-            {member.displayName}
-          </span>
-          {member.profession === undefined ? null : (
-            <span className={styles.memberProfession ?? ''}>{member.profession}</span>
-          )}
-          <span
-            className={styles.memberState ?? ''}
-            data-tone={STATE_TONES[member.state]}
-            data-member-state-badge=""
-          >
-            {STATE_LABELS[member.state]}
-          </span>
-          <span className={styles.memberCount ?? ''}>
-            {member.done}/{member.total}
-          </span>
-        </span>
-        <span
-          className={styles.memberActivity ?? ''}
-          data-member-activity=""
-          data-activity-kind={member.activity.kind}
-          /* 短号当屏解析不了时的退路（依赖图区折叠着的那一刻），见 `activityLinesOf`。 */
-          title={activity.hint}
+      {anchor === undefined ? (
+        <div
+          className={cx(styles.member, styles.memberStatic)}
+          {...marks}
+          data-member-interactive="false"
         >
-          {activity.text}
-        </span>
-        {member.assigned.length === 0 ? null : (
-          <span className={styles.memberAssigned ?? ''}>
-            <span className={styles.memberAssignedLabel ?? ''}>主理人分派</span>
-            {member.assigned.map((task) => (
-              <TeamTaskChip
-                key={task.workId}
-                code={task.code}
-                title={task.title}
-                tone={task.tone}
-                phase={task.phase}
-              />
-            ))}
-          </span>
-        )}
-      </Button>
+          <TeamMemberBody member={member} />
+        </div>
+      ) : (
+        <Button
+          type="text"
+          className={styles.member ?? ''}
+          {...marks}
+          data-member-interactive="true"
+          onClick={() => props.onNavigate(anchor)}
+        >
+          <TeamMemberBody member={member} />
+        </Button>
+      )}
     </li>
   );
 }
@@ -159,7 +211,7 @@ export function TeamRoster(props: {
   members: readonly TeamMemberView[];
   open: boolean;
   onToggle: () => void;
-  onNavigate: (rowId?: string) => void;
+  onNavigate: (rowId: string) => void;
 }) {
   return (
     <section className={styles.section ?? ''} data-team-roster="">
