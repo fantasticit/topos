@@ -18,7 +18,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createAgent } from '@core/composition/agent';
 import type { AgentEvent } from '@core/protocol/events';
 
-import { WORK_CONFIG_KEY, workItemViewOf, workToolExtension } from '@/index';
+import { WORK_CONFIG_KEY, workItemViewOf, workStoreFor, workToolExtension } from '@/index';
+import type { WorkAssignee } from '@/index';
 import { applyWorkDelta } from '@core/protocol/work-sync';
 import type { WorkDeltaEvent, WorkItemView } from '@core/protocol/work';
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@core/model/types';
@@ -313,5 +314,136 @@ describe('线上的执行者取的是派发键', () => {
     });
 
     expect(JSON.stringify(view)).not.toContain('张三');
+  });
+});
+
+/**
+ * **执行者的实例身份上线，参数照旧不上线**（`topos-team-orchestration` D1/D2，
+ * 协议次版本 23）。
+ *
+ * 两栏各说一件事：`assignee` 是"哪一类执行者"（同一个团里所有成员项共用一个派发键），
+ * `assigneeRef` 是"其中的哪一位"。少了后者，线上每一条成员项长得完全一样。
+ *
+ * 判据落在**投影的产物**上，而不是断言实现里有那一行：前者一旦退化，下面那条
+ * 端到端的也会跟着红——那才是这一格真正要守的东西。
+ */
+describe('执行者的实例身份跟着上线', () => {
+  const withRef = (ref: string | undefined): WorkItemView =>
+    workItemViewOf({
+      id: 'w1',
+      title: '某件事',
+      status: 'in_progress',
+      scope: 'session',
+      assignee: {
+        kind: 'extension',
+        extKind: 'topos-test.runner',
+        params: { who: '张三' },
+        ...(ref === undefined ? {} : { ref }),
+      },
+      origin: { kind: 'model' },
+    });
+
+  it('信封带着身份就投影出来，且与派发键是两栏', () => {
+    const view = withRef('张三');
+
+    expect([view.assignee, view.assigneeRef]).toEqual(['topos-test.runner', '张三']);
+  });
+
+  it('没有身份的那几支一个字都不写——空缺与空串混着发只会换来一帧假增量', () => {
+    // 三种"没有身份"：信封没给、信封给了空串、以及压根不是信封的那几支。
+    expect(Object.hasOwn(withRef(undefined), 'assigneeRef')).toBe(false);
+    expect(Object.hasOwn(withRef(''), 'assigneeRef')).toBe(false);
+    expect(
+      Object.hasOwn(
+        workItemViewOf({
+          id: 'w2',
+          title: '跑命令',
+          status: 'pending',
+          scope: 'session',
+          assignee: { kind: 'job', command: 'true' },
+          origin: { kind: 'model' },
+        }),
+        'assigneeRef',
+      ),
+    ).toBe(false);
+  });
+});
+
+/**
+ * **一次改派产出一帧带着新身份的增量**——这条守的是 D2 点名的那个形态：
+ * 「每一层各自都有用例，而整条链是断的」。
+ *
+ * `dependsOn` 在这里翻过一次一模一样的车：投影漏了一行，`satisfies` 拦不住
+ * （可选字段少一个照样满足），比对函数成死代码，面板那格恒空，**而每一层各自都有用例**。
+ *
+ * 改派这条路上还多一层危险：改派前后 `assignee` 那一栏**完全相同**（两位成员共用
+ * 同一个派发键），因此漏了比对的后果不是"少一个字段"，是**整帧不发**——界面上那一项
+ * 永远挂在前一个人名下，且现场看不出任何异常。
+ *
+ * **判据只认两端**：一端是往生产那条写入通路（`workStoreFor` 装出来的那一摞，
+ * `WorkStore.apply` 是所有写入的唯一出口）提交一次改派，另一端是一个**只有事件流的
+ * 消费者**把收到的帧用协议自带的接收侧折起来之后手里那份树。中间一层都不断言。
+ *
+ * **为什么不经 `work_update` 工具**：`WorkOperation.update` 有 `assignee` 这一格，
+ * 而 `UPDATE_SCHEMA` 里没有对应入参——模型今天改不了派给谁（tasks.md 那句
+ * 「一次 `work_update` 改派」在今天的工具面上不成立，如实记在报告里）。
+ * 改派的真实生产者只可能是运行时自己，而它走的正是这条 `apply`。
+ */
+describe('一次改派一路带到线上那一帧', () => {
+  const runnerAssignee = (who: string): WorkAssignee => ({
+    kind: 'extension',
+    extKind: 'topos-test.runner',
+    params: { who },
+    ref: who,
+  });
+
+  /** 一个只有事件流的消费者：把收到的每一帧并进手里那份树，失步当场炸。 */
+  function consumed(seen: readonly AgentEvent[]): readonly WorkItemView[] {
+    let items: readonly WorkItemView[] = [];
+    for (const frame of deltas(seen)) {
+      const applied = applyWorkDelta(items, frame);
+      expect(applied).toMatchObject({ ok: true });
+      items = applied.ok ? applied.items : items;
+    }
+    return items;
+  }
+
+  it('改派之后，只看事件流的消费者手里那一项换了人', async () => {
+    fixture = await makeAgentFixture({ attempts: [] });
+    const seen: AgentEvent[] = [];
+    const store = workStoreFor(fixture.run, {
+      extensions: { [WORK_CONFIG_KEY]: {} },
+      events: (event: AgentEvent) => {
+        seen.push(event);
+      },
+    });
+    expect(store).toBeDefined();
+
+    const created = await store?.apply([
+      {
+        kind: 'create',
+        item: {
+          id: 'w1',
+          title: '查清配套',
+          status: 'pending',
+          scope: 'session',
+          assignee: runnerAssignee('张三'),
+          origin: { kind: 'model' },
+        },
+      },
+    ]);
+    expect(created).toMatchObject({ ok: true });
+    // 先钉住"改派之前线上认的是第一位"：少了这句，一个恒不写身份的实现也能让下面空过。
+    expect(consumed(seen).map((one) => one.assigneeRef)).toEqual(['张三']);
+
+    const framesBefore = deltas(seen).length;
+    const reassigned = await store?.apply([
+      { kind: 'update', id: 'w1', assignee: runnerAssignee('李四') },
+    ]);
+    expect(reassigned).toMatchObject({ ok: true });
+
+    // 一帧都没多发 = 比对函数漏了这一栏；这句把"整帧不发"那种失败与"投影漏了"分开。
+    expect(deltas(seen).length).toBeGreaterThan(framesBefore);
+    expect(consumed(seen).map((one) => one.assigneeRef)).toEqual(['李四']);
   });
 });

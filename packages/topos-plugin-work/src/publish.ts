@@ -48,6 +48,22 @@ export function workItemViewOf(item: WorkItem): WorkItemView {
     status: item.status,
     scope: item.scope,
     assignee: dispatchKeyOf(item.assignee),
+    /*
+     * **执行者的实例身份跟着上线**（协议次版本 23）：`assignee` 说的是"哪一类"，
+     * 这一栏说的是"其中的哪一位"。同一个团里所有成员项的派发键完全相同，
+     * 少了这一栏，线上根本分不出这一项派给了谁——名册与每位的进度都画不出来。
+     *
+     * **上线的是身份，不是参数**：`params` 照旧一个字段都不发（上面那段说了理由），
+     * 由执行者信封自己声明哪一部分是身份（`ExtensionAssignee.ref`）。
+     *
+     * **空缺与空串都不写**，与 `dependsOn` 空表不写同一条理由，也与 `work-sync.ts`
+     * 那边把两者判为同一句话严丝合缝：两种表示法混着发只会换来一帧内容为空的假增量。
+     */
+    ...(item.assignee.kind !== 'extension' ||
+    item.assignee.ref === undefined ||
+    item.assignee.ref === ''
+      ? {}
+      : { assigneeRef: item.assignee.ref }),
     ...(item.blockReason === undefined ? {} : { blocked: blockedViewOf(item.blockReason) }),
     /*
      * **依赖声明要上线，而且与 `blocked` 是两句话**（协议次版本 17）。
