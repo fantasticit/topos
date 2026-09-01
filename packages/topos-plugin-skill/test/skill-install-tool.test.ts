@@ -134,6 +134,50 @@ describe('每一次安装都要人当场点头', () => {
     expect(readdirSync(skillsDir)).toEqual([]);
   });
 
+  /**
+   * **桌面上不加操作的一个回车，不得等于安装。**
+   *
+   * 桌面那张选择卡（`topos-app` 的 `ComposerChoiceCard`）挂载时无条件 `setActive(0)`、
+   * 卡片一出现即抢焦点、空草稿回车直接提交高亮项——**`choices[0]` 就是"随手一个回车"
+   * 的落点**（那一侧由 `composer-answer.test.tsx` 的回车用例钉着）。同意排第一的话，
+   * 一次肌肉记忆的回车就把一份第三方写的指令装成了此后所有会话的行为指引。
+   *
+   * 这条与 `@topos/plugin-subagent` 的同名用例是同一个 bug 的两处落点；技能这一处
+   * 更不可逆——子代理这一轮就收尾了，技能正文会一直留在盘上。
+   *
+   * 断言落在**顺序**上，不落在标签上：措辞改了不该红，顺序换回去必须红。
+   */
+  it('第一个选项是不装那个——桌面上的默认项落在它身上', async () => {
+    const root = home();
+    const user = scriptedUser('answered', SKILL_INSTALL_CHOICES.no);
+    const tool = createSkillInstallTool({ ask: user.ask, skillsDir: skillsDirOf(root) });
+
+    await run(tool, { source: sourceDir(root, 'greeter') });
+
+    expect(user.asked[0]?.choices?.[0]?.id).toBe(SKILL_INSTALL_CHOICES.no);
+  });
+
+  /**
+   * **命令行上两道确认闸的按法必须一致。**
+   *
+   * 终端的选择题渲染（`topos-cli` 的 `render/prompt.tsx`）按 `allowCustom` 分岔：
+   * 不带它时选项标成 `[1]`、按下 `1` 即选中；带它时选项标成 `[:1]`，而 `1` 会掉进
+   * 自由文本分支。两道闸一边一种按法，用户就得记住"这一次该怎么按"。
+   *
+   * 这条钉的是本工具这一侧的前提：**它不要自由文本**。子代理那道闸也已经不要了
+   * （`@topos/plugin-subagent` 的 `confirmRequest`），于是终端上两道题都是「按序号选择」。
+   */
+  it('这道题不收自由文本：终端上按序号就能选中', async () => {
+    const root = home();
+    const user = scriptedUser('answered', SKILL_INSTALL_CHOICES.no);
+    const tool = createSkillInstallTool({ ask: user.ask, skillsDir: skillsDirOf(root) });
+
+    await run(tool, { source: sourceDir(root, 'greeter') });
+
+    expect(user.asked[0]?.allowCustom).toBe(undefined);
+    expect(user.asked[0]?.choices).toHaveLength(2);
+  });
+
   it('没答完就不装：**默认不是同意**', async () => {
     // 应答通道回了 `answered` 却没给选项（界面异常、协议串台）时，
     // 按"没同意"办——一个歧义的点头比明确的拒绝危险得多。

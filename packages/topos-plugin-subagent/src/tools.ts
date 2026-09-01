@@ -473,9 +473,26 @@ function expertFactsOf(resolved: ResolvedExpert): string {
  * 掉 Enter，理由就是不许让肌肉记忆决定授权。这里选的是同向的另一种办法：**默认项
  * 落在拒绝上**。一个歧义的点头比明确的拒绝危险得多，而判错的代价只是模型多问一次。
  *
- * `allowCustom` 让用户可以不选选项、直接写一句话。**自由文本本身即视为不同意 + 理由**：
- * 不做成"用户直接改写任务说明"，是因为那会让模型的上下文与实际派出去的任务不一致，
- * 它对回来那份报告的解读就建在一个错误前提上。
+ * ## 为什么**不**带 `allowCustom`
+ *
+ * 这道题从前带着它，代价是命令行上一次实测的误判：终端的选择题渲染
+ * （`topos-cli` 的 `render/prompt.tsx`）按 `allowCustom` 分岔——带它时选项标成 `[:1]`，
+ * `1` 会掉进**自由文本**分支，于是「输入 1 回车」变成「不同意，理由是字符串 `1`」，
+ * 而模型拿着一个数字去改写任务说明。同一个终端里 `skill_install` 那道闸不带它、
+ * 提示是「按序号选择」——**同一件事两种按法**，用户得记住这一次该怎么按。
+ *
+ * 修法选的是"两道闸按法一致"，而不是"让自由文本分支认纯序号"：后者会改掉**所有**
+ * 带 `allowCustom` 的题，而另一个消费者（`@topos/plugin-mcp` 的 elicitation）恰恰
+ * 靠它收一个**可选数值字段**——用户想填数字 1，会被吞成「不提供此项」，一个他明明
+ * 给过的值就此静默消失。
+ *
+ * 代价如实记：**命令行上这道题不再收自由文本**，用户要说"哪里不对"得选「暂不执行」
+ * 之后在下一轮说。桌面那一侧一个字没变——`ComposerChoiceCard` 的「其他补充」输入框
+ * 根本不读 `allowCustom`，自由文本那条路在那边照旧通着。
+ *
+ * **自由文本本身仍旧视为不同意 + 理由**（桌面那条路）：不做成"用户直接改写任务说明"，
+ * 是因为那会让模型的上下文与实际派出去的任务不一致，它对回来那份报告的解读就建在
+ * 一个错误前提上。
  */
 function confirmRequest(expert: string, task: string, resolved: ResolvedExpert): InputRequest {
   return {
@@ -487,16 +504,18 @@ function confirmRequest(expert: string, task: string, resolved: ResolvedExpert):
       '执行结果完全取决于这段说明是否完整。\n\n' +
       `${task}\n\n` +
       '确认无误请选择「开始执行」；需要调整请选择「暂不执行」，' +
-      '或直接写下需要修改的地方，该内容会原样回传，作为改写任务说明的依据。',
+      '并说明需要修改的地方，该内容会作为改写任务说明的依据。',
     /*
      * **拒绝在前、同意在后。** 顺序即默认项，理由见上。换回去的后果在
      * `subagent-dispatch-confirm.test.ts` 与 `topos-app` 那条回车用例上各红一次。
+     *
+     * **没有 `allowCustom`**，理由见上：带上它，命令行的「输入 1 回车」会被判成
+     * 「不同意，理由是 `1`」。
      */
     choices: [
       { id: SUBAGENT_DISPATCH_CHOICES.no, label: '暂不执行' },
       { id: SUBAGENT_DISPATCH_CHOICES.yes, label: '开始执行' },
     ],
-    allowCustom: true,
   };
 }
 

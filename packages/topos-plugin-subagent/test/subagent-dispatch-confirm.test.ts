@@ -355,6 +355,31 @@ describe('派子代理之前的那一次确认', () => {
   });
 
   /**
+   * **命令行上这道闸与技能安装那道闸的按法必须一致。**
+   *
+   * 终端的选择题渲染（`topos-cli` 的 `render/prompt.tsx`）按 `allowCustom` 分岔：
+   * 不带它时选项标成 `[1]`、按下 `1` 当场选中；带它时选项标成 `[:1]`，而 `1` 会掉进
+   * **自由文本**分支——于是「输入 1 回车」被判成「不同意，理由是字符串 `1`」，模型
+   * 拿着一个数字去改写任务说明。而同一个终端里 `skill_install` 那道题不带它，
+   * 提示是「按序号选择」：**同一件事两种按法**。
+   *
+   * 这条断言看着像在断言一个字段，实际断言的是那条分岔本身——`allowCustom` 是终端
+   * 渲染与按键处理唯一的判据，没有第二个输入。相反的修法（让自由文本分支认纯序号）
+   * 会破坏 `@topos/plugin-mcp` 的可选数值字段，那一侧由 `topos-cli` 的
+   * `prompt.test.tsx` 反过来钉着。
+   */
+  it('这道题不收自由文本：终端上按序号就能选中，与技能安装那道闸一致', async () => {
+    const harness = await makeStart({ ask: AGREE });
+
+    await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
+    harness.settleAll();
+
+    expect(harness.asked[0]?.allowCustom).toBe(undefined);
+    // 前提：这道题真的有选项。没有选项时上面那条在"自由文本题"上也恒真。
+    expect(harness.asked[0]?.choices).toHaveLength(2);
+  });
+
+  /**
    * **确认卡要摆得出判断依据**：这位专家是干什么的、它动不动得了文件。
    *
    * 一个内部标识（`scout`）对第一次打开这个产品的人不构成信息，而

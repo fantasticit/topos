@@ -125,9 +125,57 @@
       （把完整标识拼进正文）→ **红 2 条**；（只拼标识前 8 位）→ **红 2 条**——后者
       `not.toContain(完整标识)` 挡不住，靠的正是那句"换个标识、逐字相同"
 
-## 7. 收口
+## 7. 增量评审收口：清单上刻意留到下一轮的那四条
 
-- [x] 变异检验：四块合计二十余发，逐字节还原并 `shasum -c` 校验
+- [x] **`skill_install` 的确认卡是同一个 S1**：`install-tool.ts` 从前把同意排在
+      `choices[0]`，注释里还写着那句同样不成立的「没有默认项——回车不该等于同意」。
+      选项改成 `[暂不安装, 安装]`（措辞一并从「装 / 不装」抬到企业级），
+      `SKILL_INSTALL_CHOICES` 与 `confirmRequest` 两处注释改准。
+      断言落在**顺序**上不落在标签上。变异（换回顺序）→ **红 1 条**。
+      **技能比子代理更不可逆**：子代理这一轮就收尾了，技能正文一直留在 `<home>/skills`
+      里当此后每一次会话的行为指引
+- [x] **命令行上「输入 1 回车」被判成拒绝、理由是 `"1"`**：修法选的是
+      **让两道闸按法一致**——`subagent_start` 那道确认题**不再带 `allowCustom`**，
+      于是终端上两道题都是「按序号选择」，`1` 当场选中第一项。
+      **否掉的是另一条路**（让自由文本分支认纯序号）：`allowCustom` 的另一个产线
+      消费者是 `@topos/plugin-mcp` 的 elicitation，它给**可选数值/字符串字段**问出来的
+      题恰好是「`allowCustom` + 一个「不提供此项」辅助选项」，认纯序号会把用户填的
+      数字 `1` 吞成「不提供此项」——一个他明明给过的值静默消失。这一条由
+      `topos-cli` 的 `prompt.test.tsx` 反过来钉住（变异：把 `^:(\d+)$` 放宽成
+      `^:?(\d+)$` → **红 1 条**）。
+      **如实记下的代价**：命令行上这道题**不再收自由文本**，用户要说"哪里不对"得选
+      「暂不执行」之后在下一轮说；提示词末句因此从"或直接写下…原样回传"改成
+      "并说明需要修改的地方"，两个宿主上都成立。**桌面那一侧一个字没变**——
+      `ComposerChoiceCard` 的「其他补充」输入框根本不读 `allowCustom`。
+      变异（把 `allowCustom: true` 加回去）→ **红 2 条**（`plugin-subagent` 1 条 +
+      `topos-cli` 那条端到端 1 条）
+- [x] **命令行那侧的接线补上真用例**：`subagent-dispatch-confirm.test.ts` 加一条
+      **交互模式**用例——注入一个 `mount` 替身当界面，收到 `prompt-opened` 之后
+      **逐键走 `applyPromptKey`**（`1` 然后回车），答案经 `onAnswer` 回到真应答通道。
+      判据是「两次运行的产物不同」而不是措辞：对照组递的正是旧行为的形状（自由文本 `1`）。
+      同一条里顺带钉住 `allowCustom === false` 与「按 2 映射到同意那个 id」——
+      只守拒绝那一半的话，一个"两个键都判拒绝"的实现照样通过。
+      **验收判据实测**：把 `runtime-plugin-wiring.ts` 里那一行 `ask` 拆掉 →
+      新用例 **红 1 条**（`asked` 是空表），而原来那条非交互用例**照样绿**
+      ——那正是这条口子说的现象
+- [x] **实时那条路上 `failed` 与 `interrupted` 分得开了**：`view/translate.ts` 补
+      `case 'subagent.status'`，落在新抽的 `subagentStatusView` 上。
+      **只打非正常收尾那两种**：`running` 的那次派出工具行已经打过（带专家名与任务说明），
+      `completed` 紧跟着的报告行就是它的结论——多打一行正是本轮刚撤掉的那个毛病。
+      `reason` 只有这一条路带得出来（报告事件上没有这一格）。措辞守术语表、
+      **自己不打子代理标识**。
+      **`translateEvent` 的圈复杂度**：加这一支之后仍在 `max: 20` 之内（分支体整个搬进
+      `subagentStatusView`，与上一轮 `runFinishedView` 同一手），**没有加
+      `eslint-disable`**，`pnpm lint` 退出码 0。
+      **输出行数**：只有 `topos run` 会多出这一行；`topos replay` **一行都不会多**——
+      `session/replay.ts` 的投影只产 `subagent.report`，历史里根本没有 `subagent.status`
+      （这与口子里写的"两者都会增加"不符，已核实）。受影响五个包全量用例无一条因此变红。
+      变异：删掉整支 → **红 3 条**；让 `completed` 也占一行 → **红 1 条**；
+      丢掉 `reason` → **红 1 条**
+
+## 8. 收口
+
+- [x] 变异检验：五块合计三十发上下，逐字节还原并 `shasum -c` 校验
 - [x] `pnpm build` / `pnpm lint` / `pnpm typecheck` / 受影响包的 `vitest run` 全绿
 
 ## 已知口子
@@ -137,14 +185,12 @@
 - **一次分工派多个专家会连续求证多次。** 本期不做开关，理由见 `design.md` D5。
 - **`continuable` / `subagent_ask` 仍是死代码**，本 change 不碰它们的去留
   （撤销那份 change 的「已知口子」里立过存照）。
-- **命令行上「输入 1 回车」会被判成拒绝、且理由是 `"1"`。** 这道题带 `allowCustom: true`，
-  那时选项要写成 `:1` 才算选中，而用户最自然的写法是 `1`——它掉进自由文本分支 → 没有
-  `choiceId` → 判成不同意 → `"1"` 被当作理由原样回给模型。**同一个终端里两道闸按法还不
-  一样**：`skill_install` 不带 `allowCustom`，提示是「按序号选择」。
-- **命令行那侧的接线没有真用例。** 现有用例断言的是「非交互下照常派」，而**把
-  `runtime-capabilities.ts` → `pluginWiringOf` 那条 `ask` 整个拆掉，它同样绿**——非交互
-  模式下不接线与接了线回 `unavailable` 的结果一模一样。真正走通「组合根 → 工具 → 应答通道
-  → 模型历史」的只有桌面那条。补它要给命令行那侧造一个**会作答**的 `onPrompt`。
+- **命令行上这道确认题不再收自由文本。** 这是上一条修法（去掉 `allowCustom`，让两道闸
+  按法一致）**明知的代价**：用户要说"哪里不对"，得先选「暂不执行」，再在下一轮说给
+  agent 听——不能在同一次作答里连拒绝带理由一起给。桌面那一侧不受影响（`ComposerChoiceCard`
+  的「其他补充」输入框不读 `allowCustom`），因此 `dispatchRefusal` 的自由文本分支仍是活代码。
+  要让命令行也一次给全，正确的做法是让协议区分"自由文本是值"与"自由文本是补充说明"，
+  那是一次独立的次版本增补，不该夹在这条修复里。
 - **只读守卫只覆盖 overlay 子树。** 今天 `footer={null}`、`title` 是纯文本，所以 overlay
   就是弹窗的全部内容；将来有人把回写控件放进 Modal 的 `footer` 或自定义 `title`，这条用例
   不会红。扩到整个 `.ant-modal-content` 要为 antd 自己那个不带 `aria-expanded` 的关闭按钮
@@ -155,11 +201,11 @@
 - **`topos replay` 打的是报告全文，其中包含日志里那个子代理标识。** 那是**日志里真有的字**
   （当初进模型上下文的那一段），命令行这一路要的正是逐字重现，`translateEvent` 自己不往里
   加标识。真要把它也去掉，同样得等 `subagent.report` 把结论与包裹分开落盘。
-- **实时那条路上，有正文时 `failed` 与 `interrupted` 分不出来。** 为了让回放那条路逐字
-  重现，有正文的那一支不再拼状态前缀（见第 6 节第一条），于是实时（`topos run`）的报告
-  行只剩一个 `warn` 徽标——"没跑完"看得出来，"是出错还是被中断"看不出来。日志那一侧不缺
-  这个字（`subagent.status` 带 `status` 与 `reason`），是命令行**刻意不给它分支**（工具行
-  已经打出了这次派出）。要补就补 `subagent.status` 那一支，那是另一件事。
+- **`topos replay` 上 `failed` 与 `interrupted` 在有正文时仍然分不出来。** 上一条已经
+  在 `topos run` 上补齐（`subagent.status` 那一支带着终态与原因），但**回放那条路没有
+  这条事件**：`session/replay.ts` 的投影只产 `subagent.report`，日志里那条会话事件
+  一开始就不含状态变更。要在历史里也分得开，得让 `subagent.status` 也落盘，那是一次
+  独立的会话日志格式决定。
 - **交互式 REPL 里这条报告会被压成一行并按列宽截断。** `render/notice.tsx` 把换行压成空格
   （`replace(/\s+/gu, ' ')`）、再交给 `wrap="truncate"`，而瞬时区只留 `NOTICE_LIMIT = 3` 条。
   **这不是回归**：改动之前 `topos run` 对 `subagent.report` 一个字都不打；`notice.tsx` 自己
@@ -171,9 +217,6 @@
 
 ### 这几轮顺带看见、同样没修的
 
-- **`skill_install` 的确认卡有一模一样的 S1 问题。** `install-tool.ts` 把同意排在
-  `choices[0]`，注释上也写着那句同样不成立的「回车不该等于同意」。桌面上一个回车就把技能
-  装了。**没有并进这一轮**：那是另一个包、另一次改动的欠账。
 - **无人值守下的 `permission` 通道仍然会永久挂起。** S2 那道闸只管 `ask`；边界拦截走的是
   `AgentConfig.permission`，它在 `run-driver.ts` 里照旧 `parkPermission`，而定时任务那份
   预批准的 `allowedViolations` 恒为空表——任何一次边界穿越都会走到那条 park 上，死法与 S2
