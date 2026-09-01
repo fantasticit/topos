@@ -50,6 +50,10 @@ import type { WorkItemView, WorkViewStatus } from '@topos/core/protocol';
  */
 export type TeamTaskPhase = 'active' | 'blocked' | 'pending' | 'done' | 'stopped';
 
+/**
+ * 状态到档位的**基础**映射。真正的档位还要过一道 {@link phaseOf}——
+ * 「等前置」在规范路径上根本不是 `blocked`，见那个函数。
+ */
 const PHASE_OF: Readonly<Record<WorkViewStatus, TeamTaskPhase>> = {
   in_progress: 'active',
   blocked: 'blocked',
@@ -64,8 +68,13 @@ const PHASE_OF: Readonly<Record<WorkViewStatus, TeamTaskPhase>> = {
  * `taskToneOf`，与转录里的任务行同一个函数。
  *
  * `stopped` 那一档取 `failed` 而不是 `cancelled`：后者在 `taskToneOf` 里落中性档，
- * 而这一档在进度条上必须与「未开始」分得开。代价是一条 `cancelled` 的**节点**是中性色、
- * 而它计入的那一段是暖色——如实记，不假装没有。
+ * 而这一档在进度条上必须与「未开始」分得开。
+ *
+ * **节点色与图例色都从这张表问**（`nodesOf` 与 `progressOf` 各调一次 `taskToneOf`）。
+ * 此前节点直接拿原始状态问，于是有两处对不上：一条 `cancelled` 的节点是中性色而它计入
+ * 的那一段是暖色（当时如实记着这个代价）；`pending` + 未满足前置的项落进受阻档之后，
+ * 那个代价会变成"节点中性、图例暖色、而两处数的是同一项"。**同一件事一屏两种颜色，
+ * 色调就不再是索引**——从档位问一次，两处按构造相同。
  */
 const PHASE_STATUS: Readonly<Record<TeamTaskPhase, WorkViewStatus>> = {
   active: 'in_progress',
@@ -137,14 +146,33 @@ export interface TeamTaskNode extends TeamTaskRef {
   /** 状态词走 `processState`，与转录卡同源，面板不新造一个词。 */
   readonly statusLabel: string;
   readonly assigneeRef?: string | undefined;
+  /**
+   * 受阻成因的**不透明分类**（`WorkBlockedView.kind`，协议次版本 8 就在线上）。
+   *
+   * 此前 `nodesOf` 逐字段挑的时候漏了这一栏，于是「它在等你」（`awaiting-user`）与
+   * 「它在等配额」在成员卡上逐字同形——而前者是四种成因里**唯一一种必须人动手**的。
+   * 说不出成因是本端没取，不是运行时没发（`publish.ts` 的 `blockedViewOf` 四档全投）。
+   */
+  readonly blockedKind?: string | undefined;
   /** 前置。**只留树上解析得到的那些**——悬空标识画不出边，也不该画。 */
   readonly dependsOn: readonly string[];
+  /**
+   * 声明了、但**在这棵树上解析不到**的前置有几条。
+   *
+   * 依赖图不画悬空边是对的（那条边的另一端不在屏幕上），但**"这一项没有前置"与
+   * "它的前置不在本次对话里"是两件事**：详情卡此前对后一种主动断言「无前置工作项」，
+   * 而运行时的事实是它正卡在一个前置上——面板自己的规矩是"说不出就不编"，不是编反话。
+   */
+  readonly unresolvedDependsOn: number;
   /** 后继。由前置导出，不另取一份。 */
   readonly dependents: readonly string[];
   /** 依赖图里的列号（最长路径）。**成环时有限收敛**，见 `depthsOf`。 */
   readonly depth: number;
-  /** 点它该滚到转录哪一行（`data-dock-target`）。 */
-  readonly anchorRowId: string;
+  /**
+   * 点它该滚到转录哪一行（`data-dock-target`）。**按优先级排的候选，不是一个**——
+   * 见 {@link anchorRowIdsOf}。
+   */
+  readonly anchorRowIds: readonly string[];
 }
 
 /**
@@ -159,6 +187,23 @@ export type TeamMemberActivity =
       readonly task: TeamTaskRef;
       readonly blocker: TeamTaskRef;
       /** 挡着它的那一项归谁。解析不到就不写这个键，界面跟着少说一句。 */
+      readonly blockerOwner?: string | undefined;
+    }
+  /**
+   * 前置**已经永久死了**：挡着它的那一项是 `failed` / `cancelled`。
+   *
+   * 从 `awaiting` 里分出来，因为那一档的正当性逐字写着「`blocked`（等前置）**会自己
+   * 往前走**——前置一 `done` 它就就绪」。前置终结之后它永远不会往前走：`plugin-work`
+   * 的判据是 `done` 而不是"终态"（协议 `dependsOn` 那份注释也明写这一条），唯一出路是
+   * 对前置提交一次 `work_waive awaiting-dependency`。
+   *
+   * **判据是"任意一条未满足的前置已中止"，不是"第一条"**：全部前置都得 `done` 才放行，
+   * 因此只要有一条死了，这一项就已经死了——别的前置跑得再顺也救不回来。
+   */
+  | {
+      readonly kind: 'stranded';
+      readonly task: TeamTaskRef;
+      readonly blocker: TeamTaskRef;
       readonly blockerOwner?: string | undefined;
     }
   | { readonly kind: 'ready'; readonly task: TeamTaskRef }
@@ -176,8 +221,18 @@ export type TeamMemberActivity =
    * 把唯一需要用户动手的那一项说成了"还没轮到"**。
    *
    * **不带 `blocker`**：说不出就不编（与 `active-dock.ts` 的 `dependsOf` 同一条处置）。
+   *
+   * **但"在等什么"说得出**：`WorkBlockedView.kind` 协议次版本 8 就在线上，
+   * `TeamTaskNode.blockedKind` 这一轮把它取了回来。屏幕上因此不再把「它在等你」
+   * （`awaiting-user`，四种里唯一一种必须人动手的）与「它在等配额」写成同一句话。
+   * 说不出的仍然是**卡在哪一项上**——那是 `blocker` 那个键的事，这一档确实没有。
    */
-  | { readonly kind: 'stalled'; readonly task: TeamTaskRef }
+  | {
+      readonly kind: 'stalled';
+      readonly task: TeamTaskRef;
+      /** 受阻成因的不透明分类。运行时没给就不写这个键，界面退到一句通用的。 */
+      readonly blockedKind?: string | undefined;
+    }
   /**
    * 手上还有项没交付，而**一件在跑的都没有**——`failed` / `cancelled` 那一档。
    *
@@ -191,9 +246,9 @@ export type TeamMemberActivity =
   | { readonly kind: 'unassigned' };
 
 /**
- * 一位成员在名册上的**状态档**。七档，与 {@link TeamMemberActivity} 的七个 `kind`
+ * 一位成员在名册上的**状态档**。八档，与 {@link TeamMemberActivity} 的八个 `kind`
  * 一一对应——**这个一一对应是有意的**：档位由活动那一支定，而活动那一支由工作项的
- * `phase` 定，中间不许再插一层映射。插了那一层就是这次那条 Critical 的成因：
+ * `phase` 与前置的状态定，中间不许再插一层映射。插了那一层就是那条 Critical 的成因：
  * `ready` 一个 `kind` 被两种 `phase`（`pending` 与 `blocked`）共用，于是屏幕上
  * 「未开始」与「等待前置」两种说法落在同一条项上。
  *
@@ -212,9 +267,23 @@ export type TeamMemberActivity =
  * **`hold` 不上线**（抬次版本的事，本轮不做），因此面板分不出这两种成因——措辞因此
  * 按**最坏那一种**取：`pending` 那一档说「未开始」，一个对两种成因都成立、且不承诺
  * 会自动前进的词（它也正是进度图例里 `pending` 那一档的用词，同一件事同一个说法）。
+ *
+ * ## 「等前置」不看 `phase`，看 `dependsOn` 与前置的状态
+ *
+ * **规范路径上等前置的项根本不是 `blocked`**：`work_create` 把 `status` 硬编成
+ * `'pending'`（`plugin-work` 的 `tools.ts`），全仓没有 `pending → blocked` 的自动迁移，
+ * 而 `68-team.md` 教的唯一串行做法就是「建项 + 写 `dependsOn`」。只认 `phase === 'blocked'`
+ * 的话，「等待 t1 · 归张三」这一整档在生产上不可达，而等前置的项会落进「未开始」——
+ * 一个明写着"不承诺会自动前进"的词，对这一种恰恰是错的（它**会**自动前进）。
+ *
+ * 所以判据落在 {@link phaseOf}：`pending` + 有未满足的前置**就是受阻档**，一屏之内
+ * 进度条、图例、依赖图节点、提示条与成员卡因此按构造说同一句话。挡着它的**具体是哪
+ * 一项、那一项死没死**由 {@link waitingOf} 答——那是成员卡才要的第二层。
+ *
+ * 三期若补上运行时那条迁移，这一层照样对；不补，这一层就是唯一说得出真话的地方。
  */
 export type TeamMemberState =
-  'working' | 'blocked' | 'stalled' | 'pending' | 'stopped' | 'settled' | 'idle';
+  'working' | 'blocked' | 'stranded' | 'stalled' | 'pending' | 'stopped' | 'settled' | 'idle';
 
 export interface TeamMemberView {
   /** agent 名。**不上屏**（认得出人名时），只做 key 与分组。 */
@@ -234,8 +303,12 @@ export interface TeamMemberView {
   readonly activity: TeamMemberActivity;
   /** 分派给这一位的全部工作项，按树序。徽章上那一排短号。 */
   readonly assigned: readonly TeamTaskRef[];
-  /** 点这张卡滚到转录哪一行。没有在跑的项时指着分派给他的第一项。 */
-  readonly anchorRowId?: string | undefined;
+  /**
+   * 点这张卡滚到转录哪一行（按优先级排的候选，见 {@link anchorRowIdsOf}）。
+   * 没有在跑的项时指着分派给他的第一项；**一项都没分到时是空表**，那张卡因此
+   * 渲染成非交互元素。
+   */
+  readonly anchorRowIds: readonly string[];
 }
 
 export interface TeamProgressSegment {
@@ -262,6 +335,19 @@ export type TeamHint =
     }
   | { readonly kind: 'running'; readonly count: number }
   | { readonly kind: 'idle'; readonly count: number }
+  /**
+   * **一件推得动的都没有，而树上还有没交付的项**——`failed` / `cancelled` 那一档。
+   *
+   * 从 `settled` 的兜底里分出来是修一条会在生产上说谎的话：`hintOf` 此前的分支是
+   * blocked → active → pending → **else settled**，`stopped` 一档没有出口。团队全军
+   * 覆没那一刻（两项都归同一位、一条 `failed` 一条 `cancelled`），屏幕上是
+   * 「0/2 已交付」「已交付 0 · 已中止 2」，而**顶上那句总结全局的话说「全部工作项已
+   * 交付」**——用户据此收工。一成一败同样落这里，「1/2 已交付」紧挨着「全部已交付」。
+   *
+   * **成员卡那一层早就修过这个 bug（`stopped` 那一支），提示条这一层漏了**，而提示条
+   * 是这块面板上唯一一句总结全局的话。
+   */
+  | { readonly kind: 'stopped'; readonly count: number; readonly done: number }
   | { readonly kind: 'settled' };
 
 export interface TeamActivityStats {
@@ -321,23 +407,64 @@ export interface TeamActivityInput {
   readonly unread: number;
 }
 
-function phaseOf(status: WorkViewStatus): TeamTaskPhase {
-  return PHASE_OF[status] ?? 'pending';
+/**
+ * 这一项在面板上落哪一档。
+ *
+ * **`pending` + 有未满足的前置 ⇒ 受阻**，尽管运行时报的是 `pending`。这不是替运行时
+ * 改状态，是把面板自己那句话说对：`work_create` 把 `status` 硬编成 `'pending'`
+ * （`plugin-work` 的 `tools.ts`），全仓没有 `pending → blocked` 的自动迁移，而
+ * `68-team.md` 教的唯一串行做法就是「建项 + 写 `dependsOn`」——**规范路径上等前置的项
+ * 永远是 `pending`**。
+ *
+ * **判在这一层而不是只判在成员卡那一层**，理由是一屏之内不许自相矛盾：档位同时喂着
+ * 进度条、图例、依赖图节点、提示条与成员卡。只在其中一处认这件事，屏幕上就会出现
+ * 「t2 受阻」紧挨着「受阻 0 · 未开始 2」——正是这块面板反复在修的那类毛病。
+ *
+ * **未满足**取 `!== 'done'`：协议 `dependsOn` 那份注释明写这条读法（一条 `failed` 的
+ * 前置同样挡住后继）。解析不到的前置**不算**——那一条的另一端不在这棵树上，本端说不出
+ * 它满没满足，编一个"受阻"与编一个"就绪"一样是编。
+ */
+function phaseOf(
+  item: WorkItemView,
+  resolvedDeps: readonly string[],
+  statusOf: ReadonlyMap<string, WorkViewStatus>,
+): TeamTaskPhase {
+  const base = PHASE_OF[item.status] ?? 'pending';
+  if (base !== 'pending') {
+    return base;
+  }
+  return resolvedDeps.some((id) => statusOf.get(id) !== 'done') ? 'blocked' : 'pending';
 }
 
 /**
- * 这一项在转录里的锚点行标识。
+ * 这一项在转录里的锚点行标识。**按优先级排的候选表，不是一个。**
  *
- * **派给成员的项指的是成员行**（`member::<成员名>::<工作项标识>`，形状归
- * `transcript-member.ts`）——`transcript-work.ts` 明写不再为成员项另建任务行，指到
- * `task-<id>` 上一定落空。没有执行者身份的才退回任务行。
+ * ## 为什么一个不够
  *
- * 找不到锚点不是错误：那一项可能还没开工、或者早已被转录的渲染窗口挤出去，
- * 三档降级链（`ActiveDock.tsx` 的 `navigateToDockTarget`）会给出一条看得见的反馈。
+ * 成员行（`member::<成员名>::<工作项标识>`，形状归 `transcript-member.ts`）**只由
+ * `member.started` 建出来**——成员执行体真的跑起来那一刻。一条 `pending`、被 `hold`
+ * 压着、或者排在同一位后面的成员项，那一行**在 DOM 里根本不存在**，三档降级链全部
+ * 落空，屏幕上只剩「该工作项尚未在当前对话记录中出现」。
+ *
+ * 而这一项在转录里**是有位置的**：`transcript-work.ts` 的 `representedByOwnCard` 专门
+ * 为此保留了它的 `task-<id>` 行（"有就让位，没有就先由任务行替它站着"），
+ * `TaskListCard.tsx` 给它挂着 `data-dock-target="task-<id>"`。此前面板不去要那个锚点。
+ *
+ * ## 为什么不按状态挑一个
+ *
+ * 按状态猜"成员行到没到场"会漏掉一档：一项先 `in_progress`（成员行已建、任务行已撤）
+ * 之后被 `work_update` 改成 `blocked`，那时成员行仍在而任务行早没了——挑 `task-<id>`
+ * 反而把一个本来点得动的项点死。**这两行按构造互斥**（成员行一到场，
+ * `withoutTaskRowOf` 就撤掉任务行），所以两个都给、谁在滚谁，是这一层唯一说得出真话
+ * 的做法：面板不知道那张卡到没到场，也不该猜。
+ *
+ * 两个都不在仍然不是错误：那一项可能早已被转录的渲染窗口挤出去，
+ * 三档降级链（`dock-shell.ts` 的 `navigateToDockTarget`）会给出一条看得见的反馈。
  */
-function anchorRowIdOf(item: WorkItemView): string {
+function anchorRowIdsOf(item: WorkItemView): readonly string[] {
   const ref = item.assigneeRef;
-  return ref === undefined || ref === '' ? `task-${item.id}` : `member::${ref}::${item.id}`;
+  const task = `task-${item.id}`;
+  return ref === undefined || ref === '' ? [task] : [`member::${ref}::${item.id}`, task];
 }
 
 /**
@@ -395,29 +522,81 @@ function nodesOf(tree: readonly WorkItemView[]): readonly TeamTaskNode[] {
       dependents.get(dep)?.push(id);
     }
   }
+  const statusOf = new Map(tree.map((item) => [item.id, item.status]));
   return tree.map((item, index) => {
-    const phase = phaseOf(item.status);
+    const resolved = deps.get(item.id) ?? [];
+    const phase = phaseOf(item, resolved, statusOf);
     return {
       workId: item.id,
       // 树序即落盘顺序：新项追加在末尾，因此已有项的号不变（D8）。
       code: `t${index + 1}`,
       title: item.title,
       phase,
-      tone: taskToneOf(item.status),
+      // **色调按档位问，不按原始状态问**——见 `PHASE_STATUS` 那份注释。
+      tone: taskToneOf(PHASE_STATUS[phase]),
       status: item.status,
       statusLabel: processState(item.status),
       ...(item.assigneeRef === undefined ? {} : { assigneeRef: item.assigneeRef }),
-      dependsOn: deps.get(item.id) ?? [],
+      ...(item.blocked === undefined ? {} : { blockedKind: item.blocked.kind }),
+      dependsOn: resolved,
+      unresolvedDependsOn: (item.dependsOn ?? []).length - resolved.length,
       dependents: dependents.get(item.id) ?? [],
       depth: depths.get(item.id) ?? 0,
-      anchorRowId: anchorRowIdOf(item),
+      anchorRowIds: anchorRowIdsOf(item),
     };
   });
 }
 
 /**
+ * 这一项此刻**在等哪一条前置，以及那条前置是不是已经死了**。不在等就回 `undefined`。
+ *
+ * **判据是 `dependsOn` 与前置的状态，不是这一项自己的 `phase`**——理由整段在
+ * {@link TeamMemberState} 的末节（规范路径上等前置的项是 `pending` 不是 `blocked`）。
+ *
+ * **"未满足"取 `!== 'done'` 而不是"非终态"**：协议 `dependsOn` 那份注释明写这条读法，
+ * 一条 `failed` 的前置同样挡住后继（"必经"说的是"必须完成"，不是"必须收尾"）。
+ *
+ * **`dead` 看的是"任意一条未满足的前置已中止"**：全部前置都得 `done` 才放行，所以只要
+ * 有一条终结了，这一项就再也不会自己往前走——别的前置跑得再顺也救不回来。挑出来上屏的
+ * 就是那条死的，因为它才是用户要处置的那一条（`work_waive awaiting-dependency`）。
+ * 都活着时按协议取**第一条**未满足的：写下的顺序就是声明者心里的优先顺序。
+ */
+function waitingOf(
+  node: TeamTaskNode,
+  byId: ReadonlyMap<string, TeamTaskNode>,
+): { readonly blocker: TeamTaskNode; readonly dead: boolean } | undefined {
+  const unmet = node.dependsOn
+    .map((id) => byId.get(id))
+    .filter((dep): dep is TeamTaskNode => dep !== undefined && dep.phase !== 'done');
+  const dead = unmet.find((dep) => dep.phase === 'stopped');
+  if (dead !== undefined) {
+    return { blocker: dead, dead: true };
+  }
+  const first = unmet[0];
+  return first === undefined ? undefined : { blocker: first, dead: false };
+}
+
+/** 「等前置」与「前置已死」两档共用的那份形状：挡着它的是哪一项、那一项归谁。 */
+function blockedByOf(
+  task: TeamTaskNode,
+  blocker: TeamTaskNode,
+  nameOf: ReadonlyMap<string, string>,
+): { task: TeamTaskRef; blocker: TeamTaskRef; blockerOwner?: string } {
+  const owner = blocker.assigneeRef === undefined ? undefined : nameOf.get(blocker.assigneeRef);
+  return {
+    task: refOf(task),
+    blocker: refOf(blocker),
+    ...(owner === undefined ? {} : { blockerOwner: owner }),
+  };
+}
+
+/**
  * 一位成员此刻在做什么。**先看在跑的，再看被挡的，最后才看还没开始的**——这个顺序就是
  * 「现在该做什么」这句话的答案顺序。
+ *
+ * **被挡的只在 `blocked` 档里找，不必再扫一遍 `pending`**：`phaseOf` 已经把
+ * 「`pending` + 有未满足的前置」归进了受阻档，于是留在 `pending` 里的按构造一条未满足
+ * 的前置都没有——再扫一遍是把同一个判据写第二遍，而写两遍的那两份迟早只改一份。
  */
 function activityOf(
   mine: readonly TeamTaskNode[],
@@ -431,29 +610,34 @@ function activityOf(
   if (running !== undefined) {
     return { kind: 'executing', task: refOf(running) };
   }
-  const blocked = mine.find((node) => node.phase === 'blocked');
-  if (blocked !== undefined) {
-    const blockerId = blocked.dependsOn.find((id) => byId.get(id)?.phase !== 'done');
-    const blocker = blockerId === undefined ? undefined : byId.get(blockerId);
-    if (blocker !== undefined) {
-      const owner = blocker.assigneeRef === undefined ? undefined : nameOf.get(blocker.assigneeRef);
-      return {
-        kind: 'awaiting',
-        task: refOf(blocked),
-        blocker: refOf(blocker),
-        ...(owner === undefined ? {} : { blockerOwner: owner }),
-      };
+  const blocked = mine.filter((node) => node.phase === 'blocked');
+  for (const node of blocked) {
+    const waiting = waitingOf(node, byId);
+    if (waiting === undefined) {
+      continue;
     }
-    /*
-     * 运行时说它卡着，而本端这份树说不出卡在谁身上——**受阻的另外三种原因，加上前置
-     * 指到树外那一种**。它**不是 `ready`**：合用那个 `kind` 会让档位落到「未开始」，
-     * 而这一项恰恰是卡住的那一条（整段理由在 `stalled` 那一支的注释里）。
-     */
-    return { kind: 'stalled', task: refOf(blocked) };
+    const shape = blockedByOf(node, waiting.blocker, nameOf);
+    return waiting.dead ? { kind: 'stranded', ...shape } : { kind: 'awaiting', ...shape };
   }
-  const pending = mine.find((node) => node.phase === 'pending');
-  if (pending !== undefined) {
-    return { kind: 'ready', task: refOf(pending) };
+  const stalled = blocked[0];
+  if (stalled !== undefined) {
+    /*
+     * 运行时说它卡着，而本端这份树说不出卡在**哪一项**上——**受阻的另外三种原因，加上
+     * 前置指到树外那一种**。它**不是 `ready`**：合用那个 `kind` 会让档位落到「未开始」，
+     * 而这一项恰恰是卡住的那一条（整段理由在 `stalled` 那一支的注释里）。
+     *
+     * "在等什么"这一句**说得出**，由 `blockedKind` 带出去——它协议次版本 8 就在线上，
+     * 只是此前 `nodesOf` 没取。
+     */
+    return {
+      kind: 'stalled',
+      task: refOf(stalled),
+      ...(stalled.blockedKind === undefined ? {} : { blockedKind: stalled.blockedKind }),
+    };
+  }
+  const ready = mine.find((node) => node.phase === 'pending');
+  if (ready !== undefined) {
+    return { kind: 'ready', task: refOf(ready) };
   }
   /*
    * **`settled` 只在手上每一项都 `done` 时才成立。** 少了这一支，一位手上只有失败项
@@ -466,6 +650,7 @@ function activityOf(
 const MEMBER_STATES: Readonly<Record<TeamMemberActivity['kind'], TeamMemberState>> = {
   executing: 'working',
   awaiting: 'blocked',
+  stranded: 'stranded',
   stalled: 'stalled',
   ready: 'pending',
   stopped: 'stopped',
@@ -481,10 +666,12 @@ function memberViewOf(
   nameOf: ReadonlyMap<string, string>,
 ): TeamMemberView {
   const activity = activityOf(mine, byId, nameOf);
-  const anchorSource =
-    activity.kind === 'executing' || activity.kind === 'awaiting' || activity.kind === 'ready'
-      ? byId.get(activity.task.workId)
-      : mine[0];
+  /*
+   * **活动那一支指名道姓说了哪一项，锚点就跟着它**；只有 `settled` / `unassigned`
+   * 两档说不出具体哪一项，才退到手上的第一项。判据用 `'task' in activity` 而不是把
+   * `kind` 逐个列一遍——列一遍的那份表会在下一次新增档位时静默漏掉一档。
+   */
+  const anchorSource = 'task' in activity ? byId.get(activity.task.workId) : mine[0];
   return {
     id: person.id,
     displayName: person.displayName,
@@ -496,7 +683,7 @@ function memberViewOf(
     state: MEMBER_STATES[activity.kind],
     activity,
     assigned: mine.map(refOf),
-    ...(anchorSource === undefined ? {} : { anchorRowId: anchorSource.anchorRowId }),
+    anchorRowIds: anchorSource?.anchorRowIds ?? [],
   };
 }
 
@@ -518,26 +705,42 @@ function progressOf(nodes: readonly TeamTaskNode[]): readonly TeamProgressSegmen
   });
 }
 
+/**
+ * 提示条那一句。**分档顺序与成员卡同一条**：受阻的先说，在跑的次之，推得动的次之，
+ * 走不下去的再次之，全交付了最后。
+ *
+ * **它只问 `phase`，一个判据都不自己重写**——「等前置的项算不算受阻」这件事已经在
+ * {@link phaseOf} 里答过了，这里再答一遍就是让同一屏的两个数字各按各的规矩算。
+ * 那也顺带修好了「推得动的还有几项」：等前置的项不再落在 `pending` 里，`movable`
+ * 因此不会把它数进去（此前系统性偏大，而用户正是照着它决定要不要再等）。
+ *
+ * **`settled` 只在每一项都 `done` 时才成立。** 此前的分支是
+ * blocked → active → pending → **else settled**，`stopped` 那一档没有出口：团队全军
+ * 覆没那一刻，同一屏上「0/2 已交付」配着一句「全部工作项已交付」。
+ */
 function hintOf(nodes: readonly TeamTaskNode[]): TeamHint | undefined {
   if (nodes.length === 0) {
     return undefined;
   }
-  const blocked = nodes.filter((node) => node.phase === 'blocked');
-  const active = nodes.filter((node) => node.phase === 'active');
-  const pending = nodes.filter((node) => node.phase === 'pending');
-  const first = blocked[0];
+  const countOf = (phase: TeamTaskPhase) => nodes.filter((node) => node.phase === phase).length;
+  const first = nodes.find((node) => node.phase === 'blocked');
   if (first !== undefined) {
     return {
       kind: 'blocked',
       task: refOf(first),
-      others: blocked.length - 1,
-      movable: active.length + pending.length,
+      others: countOf('blocked') - 1,
+      movable: countOf('active') + countOf('pending'),
     };
   }
-  if (active.length > 0) {
-    return { kind: 'running', count: active.length };
+  if (countOf('active') > 0) {
+    return { kind: 'running', count: countOf('active') };
   }
-  return pending.length > 0 ? { kind: 'idle', count: pending.length } : { kind: 'settled' };
+  if (countOf('pending') > 0) {
+    return { kind: 'idle', count: countOf('pending') };
+  }
+  return countOf('stopped') === 0
+    ? { kind: 'settled' }
+    : { kind: 'stopped', count: countOf('stopped'), done: countOf('done') };
 }
 
 function leaderViewOf(

@@ -5,11 +5,14 @@
  *
  * ```
  * ┌────────────────────────────────────────────┐
- * │ ● t3  复核结论                    [等待前置] │  ← 这是哪一项 + 状态
+ * │ ● t3  复核结论                        [受阻] │  ← 这是哪一项 + 状态
  * │ 归属 周稚 · 等待 t1                         │  ← 归谁、被谁挡着
  * │ 无下游工作项                                │  ← 完成之后能推进谁
  * └────────────────────────────────────────────┘
  * ```
+ *
+ * **状态徽章走 `task.statusLabel`**（`processState`），`blocked` 那一档因此是「受阻」
+ * ——上一轮做措辞收口时这张图漏改，画着一个组件从来没渲染过的 `[等待前置]`。
  *
  * **第一行是短号 + 完整标题**（它与依赖图区一起构成短号的对应表）；**第二、三行只出
  * 短号**，完整标题进 `title` 属性——D8 第二条这一轮改过，理由整段写在
@@ -32,6 +35,19 @@ function ownerNameOf(task: TeamTaskNode, members: readonly TeamMemberView[]): st
   // 名册上查得到就用人名；查不到用成员名本身——那是配置里一个具名条目，不是不透明标识
   // （与 `memberLinesOf` 的回退同一条）。
   return members.find((member) => member.id === ref)?.displayName ?? ref;
+}
+
+/**
+ * 上游那一格在**空的时候**说哪一句。
+ *
+ * **「无前置工作项」是一句主动断言，不能对着一项确实有前置的工作说。** `nodesOf` 把
+ * `dependsOn` 按「这棵树上解析得到」过滤（依赖图不画悬空边，那一条是对的），于是一项
+ * 前置落在别的会话、或者被渲染窗口挤出去的工作，在这一格上被写成"它没有前置"——而
+ * 运行时的事实是它正卡在一个前置上。**面板自己的规矩是"说不出就不编"**（成员卡在同
+ * 一档退到「受阻」正是按这条办的），编反话是另一回事。
+ */
+function upstreamEmptyTextOf(task: TeamTaskNode): string {
+  return task.unresolvedDependsOn > 0 ? '前置工作项不在本次对话记录中' : '无前置工作项';
 }
 
 /** 一串短号。**空的那一档说一句话，不留一格空白。** */
@@ -113,12 +129,12 @@ export function TeamTaskDetail(props: {
           data-detail-upstream=""
           data-count={upstream.length}
         >
-          {owner === undefined && upstream.length === 0 ? null : (
+          {owner === undefined && upstream.length === 0 && task.unresolvedDependsOn === 0 ? null : (
             <>
               <span className={styles.detailLabel ?? ''} aria-hidden="true">
                 ·
               </span>
-              <TeamTaskRelation label="等待" empty="无前置工作项" related={upstream} />
+              <TeamTaskRelation label="等待" empty={upstreamEmptyTextOf(task)} related={upstream} />
             </>
           )}
         </span>

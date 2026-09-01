@@ -57,6 +57,15 @@ function item(overrides: Partial<WorkItemView> & { id: string }): WorkItemView {
   };
 }
 
+/**
+ * **运行时明确报了受阻**的那一形态：`status: 'blocked'` + `dependsOn` + `blocked`。
+ *
+ * 如实记：**规范路径上造不出这个组合**。`work_create` 把 `status` 硬编成 `'pending'`
+ * （`plugin-work` 的 `tools.ts`），全仓没有 `pending → blocked` 的自动迁移，而
+ * `68-team.md` 教的唯一串行做法就是「建项 + 写 `dependsOn`」。它今天只能由一次显式的
+ * `work_update status=blocked` 造出来。**常态那一半在 {@link PENDING_DEPS}**，两种都要
+ * 支持——三期若补上运行时那条迁移，这一份照样对；不补，那一份就是唯一说得出真话的。
+ */
 const THREE_ITEMS: readonly WorkItemView[] = [
   item({ id: 'w1', title: '收集竞品端点', status: 'in_progress', assigneeRef: 'researcher' }),
   item({ id: 'w2', title: '整理访谈记录', status: 'done', assigneeRef: 'researcher' }),
@@ -68,6 +77,16 @@ const THREE_ITEMS: readonly WorkItemView[] = [
     dependsOn: ['w1'],
     blocked: { kind: 'awaiting-dependency', ref: 'w1' },
   }),
+];
+
+/**
+ * **走规范路径建出来的串行依赖**：两项都是 `pending`，后一项写着 `dependsOn`，
+ * 一条 `blocked` 都没有。这是生产上「等前置」的**常态形态**，而它在 `activityOf` 与
+ * `hintOf` 两层此前一次都没被断过。
+ */
+const PENDING_DEPS: readonly WorkItemView[] = [
+  item({ id: 'w1', title: '收集竞品端点', assigneeRef: 'researcher' }),
+  item({ id: 'w2', title: '复核结论', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
 ];
 
 function viewOf(tree: readonly WorkItemView[], unread = 0, overrides: Partial<SummonCard> = {}) {
@@ -438,6 +457,73 @@ describe('提示条', () => {
     const view = viewOf([item({ id: 'w1', assigneeRef: 'researcher' })]);
     expect(view.hint?.kind).toBe('idle');
   });
+
+  /**
+   * **提示条是这块面板上唯一一句总结全局的话，而它此前会在团队全军覆没那一刻说
+   * 「全部工作项已交付」。**
+   *
+   * `hintOf` 的分支是 blocked → active → pending → **else settled**，`stopped` 那一档
+   * 没有出口。同一屏上：`stats` 写「0/2 已交付」、图例写「已交付 0 · 已中止 2」、
+   * 成员卡写 `0/2`——三处都对，唯独顶上那句说活干完了，用户据此收工。
+   *
+   * 成员卡那一层早就修过同一个 bug（`activityOf` 的 `stopped` 支），**提示条这一层
+   * 漏了**：那轮的用例也只钉了全 `done` 那一档，失败树在 hint 这一层一条断言都没有。
+   */
+  it('全军覆没时不许说「已交付」', () => {
+    const view = viewOf([
+      item({ id: 'w1', status: 'failed', assigneeRef: 'researcher' }),
+      item({ id: 'w2', status: 'cancelled', assigneeRef: 'researcher' }),
+    ]);
+    expect(view.hint?.kind).toBe('stopped');
+    expect(view.hint?.kind).not.toBe('settled');
+    if (view.hint?.kind === 'stopped') {
+      expect(view.hint.count).toBe(2);
+      expect(view.hint.done).toBe(0);
+    }
+    // 与同一屏那两个数字对得上——这条不对拍的话，"已交付 0" 与 hint 又会各说各的。
+    expect(view.stats.done).toBe(0);
+    expect(view.stats.total).toBe(2);
+  });
+
+  it('一成一败同样不是 settled，且报得出各有几项', () => {
+    const view = viewOf([
+      item({ id: 'w1', status: 'done', assigneeRef: 'researcher' }),
+      item({ id: 'w2', status: 'failed', assigneeRef: 'researcher' }),
+    ]);
+    expect(view.hint?.kind).toBe('stopped');
+    if (view.hint?.kind === 'stopped') {
+      expect(view.hint.done).toBe(1);
+      expect(view.hint.count).toBe(1);
+    }
+  });
+
+  it('每一项都 done 时才是 settled', () => {
+    const view = viewOf([
+      item({ id: 'w1', status: 'done', assigneeRef: 'researcher' }),
+      item({ id: 'w2', status: 'done', assigneeRef: 'reviewer' }),
+    ]);
+    expect(view.hint?.kind).toBe('settled');
+  });
+
+  /**
+   * **走规范路径的串行依赖也要落 `blocked` 档**（与三期对齐）：只认 `phase ===
+   * 'blocked'` 的话，`PENDING_DEPS` 会报「2 项工作项尚未开始」——把一条推不动的项
+   * 说成"还没开始"，而用户正是照着这句话决定要不要再等。
+   */
+  it('pending + 未满足的 dependsOn 计入受阻，不报「尚未开始」', () => {
+    const view = viewOf(PENDING_DEPS);
+    expect(view.hint?.kind).toBe('blocked');
+    if (view.hint?.kind === 'blocked') {
+      expect(view.hint.task.workId).toBe('w2');
+      expect(view.hint.others).toBe(0);
+      /*
+       * **「推得动的还有几项」不许把等前置的那一项算进去**。w1 推得动、w2 不推得动，
+       * 所以是 1。此前 `movable = active + pending` 把 w2 也数进去，答案是 2——
+       * 数字系统性偏大，而它正是用户判断"要不要再等"的依据。
+       */
+      expect(view.hint.movable).toBe(1);
+    }
+  });
 });
 
 describe('DAG 的正反向边', () => {
@@ -518,15 +604,225 @@ describe('抬头与统计', () => {
 });
 
 describe('转录锚点', () => {
-  it('派给成员的项指向那位成员的转录行', () => {
+  /**
+   * **成员行只由 `member.started` 建出来**（`transcript-member.ts`），而
+   * `transcript-work.ts` 的 `representedByOwnCard` 专门为"那张卡还没到场"的项保留了
+   * `task-<id>` 行。此前面板无条件给 `member::…`，于是一条 `pending` / 被 `hold` 压着
+   * 的成员项**必然**点不动——三档降级链全部落空，屏幕上只剩「尚未在当前对话记录中
+   * 出现」，而正确的锚点就在同一屏的清单卡上。
+   */
+  it('派给成员的项两个锚点都给：成员行在前，任务行在后', () => {
     const view = viewOf(THREE_ITEMS);
-    expect(view.tasks.find((task) => task.workId === 'w1')?.anchorRowId).toBe(
+    expect(view.tasks.find((task) => task.workId === 'w1')?.anchorRowIds).toEqual([
       'member::researcher::w1',
-    );
+      'task-w1',
+    ]);
   });
 
-  it('没有执行者身份的项指向工作项行', () => {
+  /**
+   * **不按状态挑一个**：一项先 `in_progress`（成员行已建、任务行已撤）之后被改成
+   * `blocked`，那时成员行仍在而任务行早没了——挑 `task-<id>` 会把一个本来点得动的项
+   * 点死。两行按构造互斥（`withoutTaskRowOf`），所以两个都给、谁在滚谁。
+   */
+  it('还没开工的成员项同样两个都给，不因状态少给一个', () => {
+    const view = viewOf(PENDING_DEPS);
+    expect(view.tasks.find((task) => task.workId === 'w2')?.anchorRowIds).toEqual([
+      'member::reviewer::w2',
+      'task-w2',
+    ]);
+  });
+
+  it('没有执行者身份的项只指向工作项行', () => {
     const view = viewOf([item({ id: 'w1', assignee: 'self' })]);
-    expect(view.tasks[0]?.anchorRowId).toBe('task-w1');
+    expect(view.tasks[0]?.anchorRowIds).toEqual(['task-w1']);
+  });
+
+  it('一项都没分到的成员卡一个锚点候选都没有', () => {
+    const view = viewOf([item({ id: 'w1', status: 'in_progress', assigneeRef: 'researcher' })]);
+    expect(view.members.find((one) => one.id === 'reviewer')?.anchorRowIds).toEqual([]);
+  });
+});
+
+describe('等前置：两种 phase 都要认（与三期对齐）', () => {
+  /**
+   * **规范路径上等前置的项是 `pending` 不是 `blocked`**：`work_create` 把 `status`
+   * 硬编成 `'pending'`，全仓没有 `pending → blocked` 的自动迁移。只认 `phase ===
+   * 'blocked'` 的话，「等待 t1 · 归某某」这一整档在生产上不可达，而等前置的项落进
+   * 「未开始」——一个明写着"不承诺会自动前进"的词，对这一种恰恰是错的。
+   */
+  it('pending + 未满足的 dependsOn 给的是「等前置」，不是「未开始」', () => {
+    const view = viewOf(PENDING_DEPS);
+    const member = view.members.find((one) => one.id === 'reviewer');
+    expect(member?.activity.kind).toBe('awaiting');
+    expect(member?.state).toBe('blocked');
+    if (member?.activity.kind === 'awaiting') {
+      expect(member.activity.blocker.workId).toBe('w1');
+      expect(member.activity.blockerOwner).toBe('林澈');
+    }
+  });
+
+  /**
+   * **一屏之内不许两个数字各按各的规矩算。** 档位同时喂着进度条、图例、依赖图节点、
+   * 提示条与成员卡；只在成员卡那一层认「pending + 未满足前置 = 受阻」，屏幕上就会
+   * 出现「t2 受阻」紧挨着「受阻 0 · 未开始 2」。
+   */
+  it('这一项在进度分档里也落受阻，不落未开始', () => {
+    const view = viewOf(PENDING_DEPS);
+    const counts = Object.fromEntries(view.progress.map((one) => [one.id, one.count]));
+    expect(counts).toMatchObject({ blocked: 1, pending: 1, active: 0, done: 0, stopped: 0 });
+    expect(view.tasks.find((task) => task.workId === 'w2')?.phase).toBe('blocked');
+    // 前面那一项没有前置压着，仍然是「未开始」——两档必须分得开。
+    expect(view.tasks.find((task) => task.workId === 'w1')?.phase).toBe('pending');
+  });
+
+  /** 解析不到的前置**不算未满足**：本端说不出它满没满足，编「受阻」与编「就绪」一样是编。 */
+  it('前置指到树外时档位不动，仍是未开始', () => {
+    const view = viewOf([item({ id: 'w2', assigneeRef: 'reviewer', dependsOn: ['ghost'] })]);
+    expect(view.tasks[0]?.phase).toBe('pending');
+  });
+
+  it('前置全 done 之后同一位就回到「未开始」', () => {
+    const view = viewOf([
+      item({ id: 'w1', status: 'done', assigneeRef: 'researcher' }),
+      item({ id: 'w2', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
+    ]);
+    const member = view.members.find((one) => one.id === 'reviewer');
+    expect(member?.activity.kind).toBe('ready');
+    expect(member?.state).toBe('pending');
+  });
+
+  /** 前置指到树外时**不编一个前置**：那一档退回「未开始」，与 `stalled` 同一条纪律。 */
+  it('前置指到本会话树之外的 pending 项不冒充等前置', () => {
+    const view = viewOf([item({ id: 'w2', assigneeRef: 'reviewer', dependsOn: ['ghost'] })]);
+    expect(view.members.find((one) => one.id === 'reviewer')?.activity.kind).toBe('ready');
+  });
+});
+
+describe('前置已经永久死了', () => {
+  /**
+   * `activityOf` 此前的判据是「≠ done」，于是 `failed` / `cancelled` 的前置与"正在跑
+   * 的前置"完全同形，屏幕上都是「等待前置」。而那一档的正当性逐字写着"前置一 `done`
+   * 它就就绪"——前置终结之后它永远不会往前走（`plugin-work` 的判据是 `done` 不是
+   * "终态"），唯一出路是对前置提交一次 `work_waive awaiting-dependency`。
+   */
+  const DEAD_BLOCKER: readonly WorkItemView[] = [
+    item({ id: 'w1', title: '收集竞品端点', status: 'failed', assigneeRef: 'researcher' }),
+    item({ id: 'w2', title: '复核结论', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
+  ];
+
+  it('落 stranded 而不是 awaiting——它不会自己往前走', () => {
+    const member = viewOf(DEAD_BLOCKER).members.find((one) => one.id === 'reviewer');
+    expect(member?.activity.kind).toBe('stranded');
+    expect(member?.state).toBe('stranded');
+    expect(member?.state).not.toBe('blocked');
+  });
+
+  it('指名道姓说出死掉的是哪一项、归谁', () => {
+    const activity = viewOf(DEAD_BLOCKER).members.find((one) => one.id === 'reviewer')?.activity;
+    expect(activity?.kind).toBe('stranded');
+    if (activity?.kind === 'stranded') {
+      expect(activity.blocker.workId).toBe('w1');
+      expect(activity.blockerOwner).toBe('林澈');
+    }
+  });
+
+  /**
+   * **一条死的就够**：全部前置都得 `done` 才放行，所以别的前置跑得再顺也救不回来。
+   * 上屏的必须是那条死的——它才是用户要处置的那一条。
+   */
+  it('两条前置里死了一条，仍然是 stranded，且指着死掉的那条', () => {
+    const activity = viewOf([
+      item({ id: 'w1', status: 'in_progress', assigneeRef: 'researcher' }),
+      item({ id: 'w2', status: 'cancelled', assigneeRef: 'researcher' }),
+      item({ id: 'w3', assigneeRef: 'reviewer', dependsOn: ['w1', 'w2'] }),
+    ]).members.find((one) => one.id === 'reviewer')?.activity;
+    expect(activity?.kind).toBe('stranded');
+    if (activity?.kind === 'stranded') {
+      expect(activity.blocker.workId).toBe('w2');
+    }
+  });
+
+  it('前置只是还在跑时仍然是 awaiting，不冤枉它', () => {
+    const member = viewOf([
+      item({ id: 'w1', status: 'in_progress', assigneeRef: 'researcher' }),
+      item({ id: 'w2', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
+    ]).members.find((one) => one.id === 'reviewer');
+    expect(member?.activity.kind).toBe('awaiting');
+  });
+});
+
+describe('受阻成因取自协议，不再四种同形', () => {
+  /**
+   * `WorkBlockedView.kind` 协议次版本 8 就在线上（`publish.ts` 的 `blockedViewOf` 把
+   * 四档逐个投影），而 `nodesOf` 逐字段挑的时候没有这一栏。于是「它在等你」
+   * （`awaiting-user`，四种里唯一一种必须人动手的）与「它在等配额」在成员卡上逐字
+   * 同形——`stalled` 那一支「本端说不出在等什么」的立论因此不成立：说得出。
+   */
+  it('说不出卡在哪一项，但说得出在等什么', () => {
+    const activity = viewOf([
+      item({
+        id: 'w1',
+        status: 'blocked',
+        assigneeRef: 'researcher',
+        blocked: { kind: 'awaiting-user', ref: 'req-1' },
+      }),
+    ]).members.find((one) => one.id === 'researcher')?.activity;
+    expect(activity?.kind).toBe('stalled');
+    if (activity?.kind === 'stalled') {
+      expect(activity.blockedKind).toBe('awaiting-user');
+    }
+  });
+
+  it('等配额与等用户是两个不同的成因，不合成一档', () => {
+    const kindOf = (blockedKind: string) => {
+      const activity = viewOf([
+        item({
+          id: 'w1',
+          status: 'blocked',
+          assigneeRef: 'researcher',
+          blocked: { kind: blockedKind },
+        }),
+      ]).members.find((one) => one.id === 'researcher')?.activity;
+      return activity?.kind === 'stalled' ? activity.blockedKind : undefined;
+    };
+    expect(kindOf('awaiting-user')).toBe('awaiting-user');
+    expect(kindOf('awaiting-quota')).toBe('awaiting-quota');
+  });
+
+  /** 运行时没给成因时**不编一个**：这个键干脆不写，界面退回一句通用的。 */
+  it('运行时没给成因时不写这个键', () => {
+    const activity = viewOf([
+      item({
+        id: 'w1',
+        status: 'blocked',
+        assigneeRef: 'researcher',
+        dependsOn: ['w-in-another-session'],
+      }),
+    ]).members.find((one) => one.id === 'researcher')?.activity;
+    expect(activity?.kind).toBe('stalled');
+    if (activity?.kind === 'stalled') {
+      expect(activity.blockedKind).toBeUndefined();
+    }
+  });
+});
+
+describe('被裁剪掉的前置要数出来', () => {
+  /**
+   * 依赖图不画悬空边是对的（那条边的另一端不在屏幕上），但**"这一项没有前置"与"它的
+   * 前置不在本次对话里"是两件事**：详情卡此前对后一种主动断言「无前置工作项」，
+   * 而运行时的事实是它正卡在一个前置上。
+   */
+  it('解析不到的前置计数出来，而边仍然不画', () => {
+    const view = viewOf([
+      item({ id: 'w1', assigneeRef: 'researcher', dependsOn: ['ghost', 'w2'] }),
+      item({ id: 'w2', status: 'done', assigneeRef: 'researcher' }),
+    ]);
+    const node = view.tasks.find((task) => task.workId === 'w1');
+    expect(node?.dependsOn).toEqual(['w2']);
+    expect(node?.unresolvedDependsOn).toBe(1);
+  });
+
+  it('真的一条前置都没声明时那个数是 0', () => {
+    expect(viewOf(THREE_ITEMS).tasks[0]?.unresolvedDependsOn).toBe(0);
   });
 });

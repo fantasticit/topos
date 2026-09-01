@@ -183,6 +183,39 @@ export function assigneeLabelOf(assignee: string | undefined): string | undefine
   return ASSIGNEE_LABELS[assignee] ?? assignee;
 }
 
+/**
+ * 受阻卡在什么上。**四档要配齐**：`awaiting-quota` 是 `BLOCK_REASON_KINDS` 里的正式
+ * 一档（`plugin-work` 的 `tools.ts` 还在提示词里教模型怎么写它），漏掉的后果是屏幕上
+ * 出现字面量 `awaiting-quota`。
+ *
+ * **这张表从 `TaskListCard.tsx` 搬到这里，理由与 `ASSIGNEE_LABELS` 那次逐字相同**：
+ * 第二个消费者出现了（团队活动面板的成员卡要说得出「它在等你」与「它在等配额」的
+ * 区别）。抄第二份的结局这个仓库已经吃过一次——两处显示的词漂移，而两处都不报错。
+ */
+const BLOCKED_LABELS: Readonly<Record<string, string>> = {
+  'awaiting-user': '待回复',
+  'awaiting-approval': '等待审批',
+  'awaiting-dependency': '等待依赖',
+  'awaiting-quota': '等待资源配额',
+};
+
+/**
+ * 认不出那一档时说的话。
+ *
+ * **不能退回 `kind` 本身**：协议明写这是个不透明分类（`protocol/work.ts`），运行时新增
+ * 一档，原始键就直接上屏——正是 `rules/user-facing-copy.md` 禁令一。少说一句具体的，
+ * 好过甩一个用户读不懂的英文枚举。
+ */
+const BLOCKED_FALLBACK = '等待中';
+
+/** 受阻成因 → 给人看的一档。缺席（不是 `blocked`）时回 `undefined`。 */
+export function blockedReasonLabelOf(kind: string | undefined): string | undefined {
+  if (kind === undefined) {
+    return undefined;
+  }
+  return BLOCKED_LABELS[kind] ?? BLOCKED_FALLBACK;
+}
+
 const DONE_STATUSES: ReadonlySet<string> = new Set([
   'done',
   'completed',

@@ -65,7 +65,7 @@ export function TeamDag(props: {
   open: boolean;
   selected: string | null;
   onToggle: () => void;
-  onSelect: (workId: string, rowId: string) => void;
+  onSelect: (workId: string, rowIds: readonly string[]) => void;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   if (props.tasks.length === 0) {
@@ -111,7 +111,7 @@ export function TeamDag(props: {
                 onMouseLeave={() => setHovered(null)}
                 onFocus={() => setHovered(node.workId)}
                 onBlur={() => setHovered(null)}
-                onClick={() => props.onSelect(node.workId, node.anchorRowId)}
+                onClick={() => props.onSelect(node.workId, node.anchorRowIds)}
               >
                 <TeamTaskChip
                   code={node.code}

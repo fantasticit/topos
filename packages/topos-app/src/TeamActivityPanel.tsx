@@ -93,6 +93,19 @@ function hintLinesOf(hint: TeamHint): { text: string; hint: string } {
   if (hint.kind === 'idle') {
     return { text: `${hint.count} 项工作项尚未开始`, hint: `${hint.count} 项工作项尚未开始` };
   }
+  /*
+   * **「全部工作项已交付」这句话此前会在团队全军覆没那一刻出现**（`hintOf` 的
+   * `stopped` 一档没有出口）：同一屏上「0/2 已交付」「已中止 2」，而顶上这句总结全局
+   * 的话说活干完了。这一档说的是实话——一件推得动的都没有，而已中止的那几项不会
+   * 再往前走。
+   */
+  if (hint.kind === 'stopped') {
+    const line =
+      hint.done === 0
+        ? `${hint.count} 项工作项已中止，没有可继续推进的工作项`
+        : `${hint.done} 项工作项已交付，其余 ${hint.count} 项已中止`;
+    return { text: line, hint: line };
+  }
   return { text: '全部工作项已交付', hint: '全部工作项已交付' };
 }
 
@@ -258,9 +271,13 @@ export function TeamActivityPanel(props: {
    * 留下的 `missing` 挂在屏幕上，而刚点的这张卡与它毫无关系。
    *
    * 现在没有锚点的那一档由 `TeamRoster` 渲染成**非交互元素**，压根到不了这里。
+   *
+   * **入参是一串候选，按优先级逐个试**（`TeamTaskNode.anchorRowIds`）：一项在转录里
+   * 可能由成员行代表、也可能仍由任务行替它站着，而这两行**按构造互斥**——面板不知道
+   * 是哪一种，也不该猜。全试完都没有才是真的定位不到。
    */
-  const navigate = (rowId: string) => {
-    setMissing(navigateToDockTarget(rowId) === 'missing');
+  const navigate = (rowIds: readonly string[]) => {
+    setMissing(rowIds.every((rowId) => navigateToDockTarget(rowId) === 'missing'));
   };
 
   if (wideCollapsed || (narrow && !expanded)) {
@@ -364,9 +381,9 @@ export function TeamActivityPanel(props: {
           open={dagOpen}
           selected={selected}
           onToggle={() => setDagOpen(!dagOpen)}
-          onSelect={(workId, rowId) => {
+          onSelect={(workId, rowIds) => {
             setSelected(selected === workId ? null : workId);
-            navigate(rowId);
+            navigate(rowIds);
           }}
         />
         {selectedTask === undefined ? null : (

@@ -12,12 +12,14 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ActiveDock } from '@/ActiveDock.js';
+import { TranscriptPane } from '@/AppTranscript.js';
 import { teamActivityViewOf } from '@/team-activity-data.js';
+import { applyFrame, emptyTranscript } from '@/transcript-model.js';
 import type { SummonCard } from '@/summon-catalog.js';
 import type { SummonPort } from '@/use-summon.js';
 import type { TeamBoardData } from '@/team-board-data.js';
 import type { GuiRow } from '@/transcript-model.js';
-import type { WorkItemView } from '@topos/core/protocol';
+import type { ServerFrame, WorkItemView } from '@topos/core/protocol';
 
 const WIDE_VIEWPORT = 1600;
 const NARROW_VIEWPORT = 800;
@@ -379,6 +381,66 @@ describe('提示条', () => {
     renderTeamPanel({ tree: [] });
     expect(document.querySelector('[data-team-hint]')).toBeNull();
   });
+
+  /**
+   * **同一屏上的三处数字必须说同一件事。**
+   *
+   * 团队全军覆没那一刻，`stats` 写「0/2 已交付」、图例写「已交付 0 · 已中止 2」，
+   * 而提示条此前说「全部工作项已交付」——它是这块面板上唯一一句总结全局的话，用户
+   * 据此收工。这一条把三处钉在一起断，单修派生层而漏了这一屏就红。
+   */
+  it('全军覆没时提示条与统计不打架', () => {
+    renderTeamPanel({
+      tree: [
+        item({ id: 'w1', status: 'failed', assigneeRef: 'researcher' }),
+        item({ id: 'w2', status: 'cancelled', assigneeRef: 'researcher' }),
+      ],
+    });
+    expect(document.querySelector('[data-team-hint]')?.getAttribute('data-hint-kind')).toBe(
+      'stopped',
+    );
+    expect(document.querySelector('[data-team-stat="done"]')?.getAttribute('data-value')).toBe('0');
+    expect(document.querySelector('[data-progress-legend="stopped"]')).not.toBeNull();
+  });
+
+  it('每一项都交付了才是 settled 那一档', () => {
+    renderTeamPanel({
+      tree: [
+        item({ id: 'w1', status: 'done', assigneeRef: 'researcher' }),
+        item({ id: 'w2', status: 'done', assigneeRef: 'reviewer' }),
+      ],
+    });
+    expect(document.querySelector('[data-team-hint]')?.getAttribute('data-hint-kind')).toBe(
+      'settled',
+    );
+  });
+
+  /**
+   * 走规范路径建出来的串行依赖（两项都 `pending` + `dependsOn`）落受阻那一档，
+   * **而且一屏之内三处一起动**：提示条、图例那一格的计数、依赖图节点上的档位。
+   * 只改其中一处，屏幕上就会出现「t2 受阻」紧挨着「受阻 0」。
+   */
+  it('pending + 未满足的 dependsOn 落受阻档，一屏三处一起动', () => {
+    renderTeamPanel({
+      tree: [
+        item({ id: 'w1', title: '收集竞品端点', assigneeRef: 'researcher' }),
+        item({ id: 'w2', title: '复核结论', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
+      ],
+    });
+    expect(document.querySelector('[data-team-hint]')?.getAttribute('data-hint-kind')).toBe(
+      'blocked',
+    );
+    expect(
+      document.querySelector('[data-progress-segment="blocked"]')?.getAttribute('data-count'),
+    ).toBe('1');
+    expect(document.querySelector('[data-dag-node="w2"]')?.getAttribute('data-task-phase')).toBe(
+      'blocked',
+    );
+    // 对照组：没有前置压着的那一项仍然是「未开始」——两档必须分得开。
+    expect(document.querySelector('[data-dag-node="w1"]')?.getAttribute('data-task-phase')).toBe(
+      'pending',
+    );
+  });
 });
 
 describe('成员名册', () => {
@@ -416,6 +478,70 @@ describe('成员名册', () => {
     expect(card?.getAttribute('data-member-state')).toBe('stalled');
     expect(card?.getAttribute('data-member-state')).not.toBe('pending');
     expect(document.querySelector('[data-progress-segment="pending"]')).toBeNull();
+  });
+
+  /**
+   * **四种受阻在成员卡上不再逐字同形。**
+   *
+   * `WorkBlockedView.kind` 协议次版本 8 就在线上，而派生层此前没取——于是「它在等你」
+   * （`awaiting-user`，四种里唯一一种必须人动手的）与「它在等配额」在屏幕上一模一样，
+   * 一句可执行的下一步都没有。断的是 `data-blocked-kind`，不是那几个词。
+   */
+  it('等用户拍板与等配额在成员卡上分得开', () => {
+    const kindOf = (blockedKind: string) => {
+      cleanup();
+      renderTeamPanel({
+        tree: [
+          item({
+            id: 'w1',
+            status: 'blocked',
+            assigneeRef: 'researcher',
+            blocked: { kind: blockedKind },
+          }),
+        ],
+      });
+      return document
+        .querySelector('[data-team-member="researcher"] [data-member-activity]')
+        ?.getAttribute('data-blocked-kind');
+    };
+    expect(kindOf('awaiting-user')).toBe('awaiting-user');
+    expect(kindOf('awaiting-quota')).toBe('awaiting-quota');
+  });
+
+  /**
+   * **前置已经永久死了，不能再说「等待前置」。** 那一档的正当性逐字写着"前置一 `done`
+   * 它就就绪"；前置 `failed` 之后它永远不会往前走，唯一出路是豁免那条依赖。
+   */
+  it('前置已中止的那一位不落「等待前置」档', () => {
+    renderTeamPanel({
+      tree: [
+        item({ id: 'w1', title: '收集竞品端点', status: 'failed', assigneeRef: 'researcher' }),
+        item({ id: 'w2', title: '复核结论', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
+      ],
+    });
+    const card = document.querySelector('[data-team-member="reviewer"]');
+    expect(card?.getAttribute('data-member-state')).toBe('stranded');
+    expect(card?.getAttribute('data-member-state')).not.toBe('blocked');
+    expect(
+      document
+        .querySelector('[data-team-member="reviewer"] [data-member-activity]')
+        ?.getAttribute('data-activity-kind'),
+    ).toBe('stranded');
+  });
+
+  /** 走规范路径建出来的串行依赖：后一位是「等待前置」，不是「未开始」。 */
+  it('pending + 未满足的 dependsOn 的那一位落等待前置档', () => {
+    renderTeamPanel({
+      tree: [
+        item({ id: 'w1', title: '收集竞品端点', assigneeRef: 'researcher' }),
+        item({ id: 'w2', title: '复核结论', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
+      ],
+    });
+    const stateOf = (id: string) =>
+      document.querySelector(`[data-team-member="${id}"]`)?.getAttribute('data-member-state');
+    expect(stateOf('reviewer')).toBe('blocked');
+    // 对照组：没有前置压着的那一位才是「未开始」——两档必须分得开。
+    expect(stateOf('researcher')).toBe('pending');
   });
 
   it('手上只剩失败项的成员不显示成已完成', () => {
@@ -689,37 +815,125 @@ describe('选中项详情', () => {
     renderTeamPanel({ tree: [] });
     expect(document.querySelector('[data-team-task-detail]')).toBeNull();
   });
+
+  /**
+   * **对被裁剪掉的前置不许主动断言「无前置工作项」。**
+   *
+   * `nodesOf` 把 `dependsOn` 按"这棵树上解析得到"过滤（依赖图不画悬空边，那一条是
+   * 对的），但这一格此前因此落到 `empty` 分支，对着一项确实卡在前置上的工作说它没有
+   * 前置——面板自己的规矩是"说不出就不编"，不是编反话。
+   *
+   * **不断那句话本身**（`topos/no-presentation-assertion`）：断的是这一格与"真的一条
+   * 前置都没有"那一档**说的不是同一句**，且两档都不是空白。
+   */
+  it('前置被裁剪掉时，那一格与「真的没有前置」说的不是同一句', () => {
+    renderTeamPanel({
+      tree: [item({ id: 'w1', status: 'in_progress', assignee: 'self', dependsOn: ['ghost'] })],
+    });
+    const trimmed = document.querySelector('[data-detail-upstream]')?.textContent ?? '';
+    cleanup();
+    renderTeamPanel({
+      tree: [item({ id: 'w1', status: 'in_progress', assigneeRef: 'researcher' })],
+    });
+    const none = document.querySelector('[data-detail-upstream]')?.textContent ?? '';
+    expect(trimmed).not.toBe('');
+    expect(none).not.toBe('');
+    expect(trimmed).not.toBe(none);
+  });
 });
 
+/**
+ * **面板与转录之间那份契约，端到端地钉一遍。**
+ *
+ * 此前这一组用 `document.createElement` **手工造出** `member::researcher::w1` 再断言
+ * 滚过去了——**测试造了个假世界**：那个锚点在真实转录里只由 `member.started` 建出来，
+ * 而一条 `pending` / 被 `hold` 压着的成员项等不到那一帧。于是面板给的锚点在生产上
+ * **必然**落空，而用例是绿的。
+ *
+ * 现在两侧都走真货：转录行由 `applyFrame` 从同一棵树投影出来，DOM 由 `TranscriptPane`
+ * 渲染（它内部就是 `TaskListCard` / `TeamBoard`），面板吃同一棵树。
+ */
 describe('点一下滚到转录对应行', () => {
-  function anchor(rowId: string): HTMLElement {
-    const node = document.createElement('div');
-    node.setAttribute('data-dock-target', rowId);
-    document.body.appendChild(node);
-    return node;
+  function frameOf(seq: number, event: Record<string, unknown>): ServerFrame {
+    return { v: 1, runId: 'r1', seq, ts: seq, kind: 'event', event } as never as ServerFrame;
   }
 
-  it('点成员卡滚到这一位那一行', () => {
-    const target = anchor('member::researcher::w1');
+  /** 树先发一帧增量；`started` 里那几位随后各发一帧 `member.started`。 */
+  function transcriptOf(
+    tree: readonly WorkItemView[],
+    started: readonly { member: string; workItemId: string }[] = [],
+  ) {
+    let state = applyFrame(emptyTranscript(), frameOf(1, { type: 'work.delta', added: tree }));
+    started.forEach((one, index) => {
+      state = applyFrame(
+        state,
+        frameOf(index + 2, {
+          type: 'member.started',
+          member: one.member,
+          workItemId: one.workItemId,
+          expert: 'researcher',
+          task: '领到的活',
+        }),
+      );
+    });
+    return state;
+  }
+
+  function renderBoth(
+    tree: readonly WorkItemView[],
+    started: readonly { member: string; workItemId: string }[] = [],
+  ) {
+    const transcript = transcriptOf(tree, started);
+    render(<TranscriptPane transcript={transcript} session={undefined} />);
+    renderTeamPanel({ tree });
+    return transcript;
+  }
+
+  function watch(rowId: string) {
+    const target = document.querySelector(`[data-dock-target="${rowId}"]`);
+    expect(target).not.toBeNull();
     const scrollIntoView = vi.fn();
-    target.scrollIntoView = scrollIntoView;
-    renderTeamPanel();
+    (target as HTMLElement).scrollIntoView = scrollIntoView;
+    return scrollIntoView;
+  }
+
+  /** 这一位真的跑起来了：成员行在场，任务行已被 `withoutTaskRowOf` 撤掉。 */
+  it('成员执行体已经起跑时，点成员卡滚到这一位那一行', () => {
+    renderBoth(TREE, [{ member: 'researcher', workItemId: 'w1' }]);
+    const scrollIntoView = watch('member::researcher::w1');
     fireEvent.click(document.querySelector('[data-team-member="researcher"]') as HTMLElement);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
-    target.remove();
   });
 
-  it('点依赖图上的节点滚到那一项对应的行', () => {
-    const target = anchor('member::reviewer::w3');
-    const scrollIntoView = vi.fn();
-    target.scrollIntoView = scrollIntoView;
-    renderTeamPanel();
-    fireEvent.click(document.querySelector('[data-dag-node="w3"]') as HTMLElement);
+  /**
+   * **还没开工的那一档：`member::…` 在 DOM 里根本不存在，而正确的锚点就在同一屏上。**
+   *
+   * `transcript-work.ts` 的 `representedByOwnCard` 专门为此保留了 `task-<id>` 行
+   * （"有就让位，没有就先由任务行替它站着"）。面板此前不去要那个锚点，于是三档降级
+   * 全部落空——而三期之后能长期停在 `pending` 的恰恰是「那个人正忙」与「被 `hold`
+   * 压着」两大类，是常态。
+   */
+  it('还没开工的成员项照样点得动——落在清单卡那一行上', () => {
+    renderBoth([item({ id: 'w1', title: '收集竞品端点', assigneeRef: 'researcher' })]);
+    // 契约本身：这一刻成员行**不存在**，此前的用例正是把它手工造了出来。
+    expect(document.querySelector('[data-dock-target="member::researcher::w1"]')).toBeNull();
+    const scrollIntoView = watch('task-w1');
+    fireEvent.click(document.querySelector('[data-team-member="researcher"]') as HTMLElement);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
-    target.remove();
+    expect(document.querySelector('[data-team-missing]')).toBeNull();
   });
 
-  it('转录里没有那一行时摆一条看得见的提示，不静默失败', () => {
+  it('点依赖图上还没开工的节点同样滚得到', () => {
+    renderBoth([
+      item({ id: 'w1', title: '收集竞品端点', assigneeRef: 'researcher' }),
+      item({ id: 'w2', title: '复核结论', assigneeRef: 'reviewer', dependsOn: ['w1'] }),
+    ]);
+    const scrollIntoView = watch('task-w2');
+    fireEvent.click(document.querySelector('[data-dag-node="w2"]') as HTMLElement);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+  });
+
+  it('转录里两个候选都没有时才摆那条提示，不静默失败', () => {
     renderTeamPanel();
     fireEvent.click(document.querySelector('[data-team-member="researcher"]') as HTMLElement);
     expect(document.querySelector('[data-team-missing]')).not.toBeNull();

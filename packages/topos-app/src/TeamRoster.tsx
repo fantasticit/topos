@@ -27,16 +27,17 @@ import { Button } from 'antd';
 import { AgentAvatar } from './AgentAvatar.js';
 import { memberIdentityOf } from './agent-identity.js';
 import { cx } from './cx.js';
+import { blockedReasonLabelOf } from './process-names.js';
 import { TeamTaskChip } from './TeamTaskChip.js';
 import type { AgentTone } from './agent-identity.js';
 import type { TeamMemberActivity, TeamMemberState, TeamMemberView } from './team-activity-data.js';
 import styles from './team-activity.module.css';
 
 /**
- * 七档状态各自的说法与色调。**档位的划分与理由在 `TeamMemberState` 那份注释里**，
+ * 八档状态各自的说法与色调。**档位的划分与理由在 `TeamMemberState` 那份注释里**，
  * 这里只管措辞与颜色。
  *
- * 两条不合并：
+ * 几条不合并：
  *
  *  - **`idle` 与 `settled`**：一位「已完成全部分派」与一位「一项都没分到」在屏幕上都是
  *    "这会儿不忙"，而用户要做的判断完全相反——前者说明这条链走通了，后者说明主理人还没
@@ -44,8 +45,11 @@ import styles from './team-activity.module.css';
  *  - **`blocked` 与 `pending`**：前者会自己往前走（前置一完就就绪），后者不会
  *    （那个人正忙，或者主理人 `hold` 压着）。「未开始」对两种成因都成立，也不承诺会
  *    自动前进——三期把 `hold` 落地之后，「等待中」对被压住的那一半就是一句假话。
- *  - **`blocked` 与 `stalled`**：前者说得出在等哪一项，后者说不出（受阻的另外三种
+ *  - **`blocked` 与 `stalled`**：前者说得出卡在哪一项上，后者说不出（受阻的另外三种
  *    原因）。合成一档就得挑一句说，而挑「等待前置」是替运行时编一个它没说的理由。
+ *    **两者都说得出"在等什么"**（`blockedKind`），区别只在"卡在哪一项"。
+ *  - **`blocked` 与 `stranded`**：前者会自己往前走，后者的前置已经终结、永远不会。
+ *    合成一档等于让用户对着一条死链一直等下去。
  *  - **`stopped` 与 `settled`**：「已完成」配着右边的 `0/1` 是同一张卡上两句互相
  *    打脸的话。
  *
@@ -57,9 +61,20 @@ const STATE_LABELS: Readonly<Record<TeamMemberState, string>> = {
   working: '执行中',
   blocked: '等待前置',
   /*
-   * **说「受阻」不说「等待前置」**：走到这一档正是因为本端说不出在等什么
+   * **前置已中止**：这一档与上一档的区别不是粒度，是**会不会自己往前走**。
+   * 「等待前置」那一档的正当性逐字写着"前置一 `done` 它就就绪"；前置终结之后这句话
+   * 不成立（`plugin-work` 的判据是 `done` 不是"终态"），唯一出路是对前置提交一次
+   * `work_waive awaiting-dependency`。用「等待前置」说它，用户就一直等下去。
+   */
+  stranded: '前置已中止',
+  /*
+   * **说「受阻」不说「等待前置」**：走到这一档正是因为本端说不出卡在**哪一项**上
    * （受阻的另外三种原因）。写「等待前置」等于替运行时编一个理由，而这一档四种成因
    * 里只有一种与前置有关。「受阻」是 `processState('blocked')` 的原词，本仓已有的说法。
+   *
+   * **徽章这一格仍然只说「受阻」**：它答的是"还能不能指望这一位"，四种成因下答案相同；
+   * 具体在等什么由第二行说（`activityLinesOf` 走 `blockedReasonLabelOf`），那一行才是
+   * 逐项的。
    */
   stalled: '受阻',
   pending: '未开始',
@@ -76,12 +91,30 @@ const STATE_LABELS: Readonly<Record<TeamMemberState, string>> = {
 const STATE_TONES: Readonly<Record<TeamMemberState, AgentTone>> = {
   working: 'blue',
   blocked: 'amber',
+  /*
+   * **与 `stopped` 同色，不与 `blocked` 同色**：这一项的前置已经终结，它自己也就
+   * 走不下去了——色调答的是"还能不能指望这条链"，而这一档的答案与「已中止」相同。
+   */
+  stranded: 'rose',
   stalled: 'amber',
   pending: 'slate',
   stopped: 'rose',
   settled: 'green',
   idle: 'slate',
 };
+
+/**
+ * 前置已中止那一档的下一步。**唯一一条**：前置不 `done`，后继就永远不放行
+ * （`plugin-work` 的判据是 `done` 不是"终态"），只有豁免那条依赖才解得开。
+ */
+const STRANDED_NEXT_STEP = '请在对话中要求主理人豁免这条依赖，或重新安排该工作项。';
+
+/**
+ * 等用户拍板那一档的下一步。**四种受阻里唯一一种必须人动手的**，因此只有它带这一句
+ * ——其余三种（等审批、等依赖、等配额）此刻没有一个由用户直接执行的动作，编一句
+ * 「请到某处查看」比少说一句更糟。
+ */
+const AWAITING_USER_NEXT_STEP = '请在对话中回复，该工作项才会继续。';
 
 /**
  * 第二行那一句：**屏幕上只出短号，完整标题进 `title`**（D8 第二条）。
@@ -105,17 +138,44 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
       hint: `等待 ${blocker.code}「${blocker.title}」${owner}`,
     };
   }
+  if (activity.kind === 'stranded') {
+    const owner = activity.blockerOwner === undefined ? '' : ` · ${activity.blockerOwner}`;
+    const blocker = activity.blocker;
+    /*
+     * **第三段指得到、点得着**（`rules/user-facing-copy.md`）：这一档屏幕上没有第二处
+     * 说得出下一步，而下一步确实存在且唯一——对那条前置提交一次豁免，否则这一项永远
+     * 不会开始。它进 `title` 而不是正文：正文那一行要在一屏名册里保持一行高。
+     */
+    return {
+      text: `前置 ${blocker.code} 已中止${owner}`,
+      hint: `前置 ${blocker.code}「${blocker.title}」已中止${owner}；${STRANDED_NEXT_STEP}`,
+    };
+  }
   if (activity.kind === 'ready') {
     const task = activity.task;
-    return { text: `待开始 ${task.code}`, hint: `待开始 ${task.code}「${task.title}」` };
+    /*
+     * **不说「待开始」**：徽章那一格上一轮从「等待中」改成「未开始」，理由是要一个
+     * **不承诺会自动前进**的词（被 `hold` 压住的那一半永远不会自己动）。而「待开始」
+     * 里的「待」照样在承诺它排着队等轮到——同一张卡上徽章躲开的承诺，第二行又给了。
+     * 两处用同一个词。
+     */
+    return { text: `${task.code} 未开始`, hint: `${task.code}「${task.title}」未开始` };
   }
   /*
-   * **不说「待开始」**：这一档是受阻，而本端说不出在等什么——说「待开始」是把一条卡住
-   * 的项讲成"排着队等轮到"。只说它卡着，不编原因；到底卡在什么上，转录里那一行有。
+   * **不说「待开始」**：这一档是受阻，而本端说不出卡在哪一项上——说「待开始」是把一条
+   * 卡住的项讲成"排着队等轮到"。
+   *
+   * **但"在等什么"要说**：`blockedKind` 协议次版本 8 就在线上，这一轮取了回来。此前这
+   * 一行对四种成因逐字同形，于是「它在等你」（`awaiting-user`，四种里唯一一种必须人
+   * 动手的）与「它在等配额」在屏幕上分不开，一句可执行的下一步都没有。词表**复用
+   * `process-names.ts` 那一份**（清单卡的受阻标签走的也是它），不新建第二份。
+   * 运行时没给成因时才退回「受阻」——说不出的仍然不编。
    */
   if (activity.kind === 'stalled') {
     const task = activity.task;
-    return { text: `${task.code} 受阻`, hint: `${task.code}「${task.title}」受阻` };
+    const label = blockedReasonLabelOf(activity.blockedKind) ?? '受阻';
+    const step = activity.blockedKind === 'awaiting-user' ? `；${AWAITING_USER_NEXT_STEP}` : '';
+    return { text: `${task.code} ${label}`, hint: `${task.code}「${task.title}」${label}${step}` };
   }
   if (activity.kind === 'stopped') {
     const task = activity.task;
@@ -165,6 +225,14 @@ function TeamMemberBody(props: { member: TeamMemberView }) {
         className={styles.memberActivity ?? ''}
         data-member-activity=""
         data-activity-kind={member.activity.kind}
+        /*
+         * 受阻成因摆到 DOM 上，用例据此断得住"四种成因不再同形"而**一个字都不断**
+         * （`topos/no-presentation-assertion`）。没有成因时 React 干脆不写这个属性
+         * ——"运行时没说"与"运行时说了某一档"因此在 DOM 上也分得开。
+         */
+        {...(member.activity.kind === 'stalled' && member.activity.blockedKind !== undefined
+          ? { 'data-blocked-kind': member.activity.blockedKind }
+          : {})}
         /* 短号当屏解析不了时的退路（依赖图区折叠着的那一刻），见 `activityLinesOf`。 */
         title={activity.hint}
       >
@@ -191,7 +259,7 @@ function TeamMemberBody(props: { member: TeamMemberView }) {
 /**
  * 一位成员一张卡。**能不能点，看它有没有一个滚得到的锚点**（评审 finding 4）。
  *
- * 此前一律渲染成 `<Button>`，而一位「未分派」的成员根本没有 `anchorRowId`——点它
+ * 此前一律渲染成 `<Button>`，而一位「未分派」的成员一个锚点候选都没有——点它
  * DOM 一动不动、连那条"定位不到"的提示都不出。**那正是这份实现拿来砍掉参考图两枚
  * 按钮的理由**（「摆一枚点了什么都不发生的按钮比少一枚更糟」），不能自己造一批。
  *
@@ -199,10 +267,13 @@ function TeamMemberBody(props: { member: TeamMemberView }) {
  * 没有那个动作**，做成按钮是在承诺一件做不到的事。`data-member-interactive` 把这个
  * 判断摆到 DOM 上，用例据此断得住。
  */
-function TeamMemberCard(props: { member: TeamMemberView; onNavigate: (rowId: string) => void }) {
+function TeamMemberCard(props: {
+  member: TeamMemberView;
+  onNavigate: (rowIds: readonly string[]) => void;
+}) {
   const member = props.member;
   const identity = memberIdentityOf(member.id, '');
-  const anchor = member.anchorRowId;
+  const anchors = member.anchorRowIds;
   const marks = {
     'data-team-member': member.id,
     'data-member-state': member.state,
@@ -214,7 +285,7 @@ function TeamMemberCard(props: { member: TeamMemberView; onNavigate: (rowId: str
   return (
     <li className={styles.memberItem ?? ''}>
       <span className={styles.branchDot ?? ''} data-tone={identity.tone} aria-hidden="true" />
-      {anchor === undefined ? (
+      {anchors.length === 0 ? (
         <div
           className={cx(styles.member, styles.memberStatic)}
           {...marks}
@@ -228,7 +299,7 @@ function TeamMemberCard(props: { member: TeamMemberView; onNavigate: (rowId: str
           className={styles.member ?? ''}
           {...marks}
           data-member-interactive="true"
-          onClick={() => props.onNavigate(anchor)}
+          onClick={() => props.onNavigate(anchors)}
         >
           <TeamMemberBody member={member} />
         </Button>
@@ -241,7 +312,7 @@ export function TeamRoster(props: {
   members: readonly TeamMemberView[];
   open: boolean;
   onToggle: () => void;
-  onNavigate: (rowId: string) => void;
+  onNavigate: (rowIds: readonly string[]) => void;
 }) {
   return (
     <section className={styles.section ?? ''} data-team-roster="">
