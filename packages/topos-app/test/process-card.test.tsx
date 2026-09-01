@@ -121,10 +121,25 @@ describe('过程卡片', () => {
     expect(title?.getAttribute('data-process-title')).toBe('sre-oncall');
   });
 
-  it('缺专家名时标题回退到 preview，不把唯一正文藏进空 details', () => {
+  /**
+   * **缺专家名时标题退到类别词，而那一栏的正文摆在摘要行上。**
+   *
+   * 这一条原先断言的是「标题回退到 `preview`」，理由是"别把唯一正文藏进空 details"。
+   * 那条理由**已经不成立**：子代理行如今有自己的摘要行（`processSummary` 取
+   * `summaryLineOf(preview)`），正文有地方落，标题不必再兼职。
+   *
+   * 而它继续兼职是有代价的：历史会话里那条 `subagent.report` 的正文是**进模型上下文
+   * 的全文**（包裹说明 + 结论），写进 `preview` 之后再当标题，卡头就是一整段报告。
+   * 标题回答的是"叫什么"，而一份报告不是一个名字。
+   */
+  it('缺专家名时标题退到类别词，preview 仍然落在摘要行上', () => {
     render(<ProcessCard row={{ ...subagentRow, name: undefined }} />);
     const title = document.querySelector('[data-process-title]');
-    expect(title?.getAttribute('data-process-title')).toBe('inspect');
+    const summary = document.querySelector('[data-process-summary]');
+
+    expect(title?.getAttribute('data-process-title')).toBe(PROCESS_KIND_LABELS.subagent);
+    // **正文没有因此消失**：它从标题挪到了摘要行，一个字都没少。
+    expect(summary?.getAttribute('data-process-summary')).toBe('inspect');
     expect(document.querySelector('details')).toBeNull();
   });
 

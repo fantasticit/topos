@@ -144,11 +144,13 @@ describe('该留着工具行的两种情形', () => {
     /*
      * 回放是**投影**不是录像：`core/session/replay.ts` 把 `assistant.message` 的
      * 工具调用投成 `tool.started`、把 `tool.result` 投成 `tool.finished`（`status`
-     * 由 `isError` 给），而三个 `subagent.*` 是 agent 事件、**日志里根本没有**，
-     * `subagent.report` 那条会话事件也只降级成一条带码的提示。
+     * 由 `isError` 给），而 `subagent.started` / `subagent.status` 是 agent 事件、
+     * **日志里根本没有**。
      *
-     * 于是历史里那次派出的形状是「收场、没失败、却没有子代理行」——照实时那条规矩
-     * 让位的话，昨天派过的那位专家在屏幕上一点痕迹都不剩。
+     * 这里造的正是"报告落盘之前就被掐掉"的那一次：日志里连 `subagent.report` 都没有
+     * （那一条现在会投影成子代理行，见 `subagent-history-projection.test.tsx`）。
+     * 于是这次派出的形状是「收场、没失败、却没有子代理行」——照实时那条规矩让位的话，
+     * 昨天派过的那位专家在屏幕上一点痕迹都不剩。
      */
     paint(
       feed(
