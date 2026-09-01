@@ -1,21 +1,25 @@
 /**
- * 运行级扩展装配：**成员唤醒穿得过整条链**。
+ * 运行级扩展装配：**团队那一条没被撤销顺手带走**。
  *
- * 这条用例原来守的是"协作接收者与成员唤醒两条认领源共存时不互相吞"。运行干预撤销
- * 之后第二条源没了，但它守的另一半仍然是产线路径上唯一的验证点：`runAgentExtensionsFor`
- * 交出来的那几条装在一起时，`claim` 装饰链要真的把成员那条唤醒交出来——装饰是从里往外
- * 套的，顺序错或某一条把 `base()` 吞掉，现象都是"团长说完话就收场了，成员的结论没人看"。
+ * 这条用例原来守的是"协作接收者与成员唤醒两条认领源共存时不互相吞"。运行干预撤销之后
+ * 第二条源没了，**这条用例也就不再守得住任何关于装饰顺序的东西**：链上只剩一个 `claim`
+ * 实现者（`workAgentExtension` 只给 `prepare`，`subagentAgentExtension` 只给
+ * `tools` / `interceptors` / `settle`），没有第二条可以把 `base()` 吞掉。
+ *
+ * 它今天真正还守着的是一件事，而那件事有价值：`runAgentExtensionsFor` 交出来的表里
+ * **还有团队那一条**。删一批东西时顺手带走一条产线扩展是最安静的事故——现象是"团长说完
+ * 话运行就收场了，成员的结论没人看"，而没有任何一处会报错。这是一条 Wire 检查。
+ *
+ * `member.wakeup` 的行为本身由 `@topos/plugin-team` 自己的用例守，不在这里重测。
  */
 import { installAgentExtensions } from '@topos/core';
 import { createMemberRegistry, TEAM_CONFIG_KEY } from '@topos/plugin-team';
 import { describe, expect, it } from 'vitest';
 
-import type { ToposHost } from '@/host.js';
 import { runAgentExtensionsFor } from '@/run-agent-extensions.js';
 
 describe('运行级扩展装配', () => {
-  it('成员唤醒穿过整条扩展链交到认领口', async () => {
-    const host = {} as ToposHost;
+  it('团队那一条还在表上：成员唤醒交得到认领口', async () => {
     const members = createMemberRegistry();
     const ticket = members.begin({ workId: 'work-1', member: '研究员' });
     ticket.settle({ status: 'completed' });
@@ -43,9 +47,7 @@ describe('运行级扩展装配', () => {
       },
       suite: {},
     } as never;
-    // **装全部三条**，不再切片：切片是当年为了避开协作那一条留下的，而现在
-    // 产线装的就是这三条，用例照产线装才测得到真实的装饰顺序。
-    const installed = installAgentExtensions(context, runAgentExtensionsFor(host));
+    const installed = installAgentExtensions(context, runAgentExtensionsFor());
 
     await installed.prepare();
     const claimed = await installed.claim(async () => [])();
