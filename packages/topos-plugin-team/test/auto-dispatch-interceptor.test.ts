@@ -13,6 +13,28 @@
  *
  * 外加两条：**这条拦截器的 id 就是那个导出的常量**（那句"导出给用例钉住"此前没有任何
  * 东西守着，本仓点名过这个形状），以及**树没动过就整趟跳过**。
+ *
+ * ## 替身有四样，以及这里**没有**验到什么
+ *
+ * 上一版这段写的是「真组合根、真运行、真拦截器；只有存储是内存里的一份」——**那句话
+ * 夸大了**，而这个文件存在的一半理由正是"不许留一句谁都不会发现的假话"，同一把尺子
+ * 要量到自己身上。逐样列清楚：
+ *
+ *  - `WorkStore`：内存一份，因为这里要**数读了几次盘**（"跳过"唯一的现象）；
+ *  - `MemberRegistryPool`：手搭的三个方法，每次交一份空名册；
+ *  - `AgentConfig`：`as AgentConfig` 拼的，只有本包读的那几个键是真的；
+ *  - `AgentExtensionContext`：`as unknown as`，`suite` 给的是 `undefined`
+ *    （本包这条扩展一个字都不读它）。
+ *
+ * **真运行、真会话、真进程级事件总线是真的**（`createProcessContext` 一路装到
+ * `beginRun`），拦截点也是真的走总线派发。
+ *
+ * 下面「座次」那一节补的是上一版**整块没验**的那一半：它走
+ * `attachRunInterceptors`（组合根真正用的那条挂载路径，含 `seatedInterceptors` 的重名闸
+ * 与按 order 排序），而不是手工 `attach`。手工那条只证明得了"扩展的返回值长这样"，
+ * 证明不了"组合根真的把它坐进了链子"——尤其是这一期新导出的
+ * `PLUGIN_INTERCEPTOR_ORDER_RANGE` 那条通道**不做区间校验**（`interceptors.ts` 自己
+ * 写着），`order >= 100` 只是代理指标，不是这件事本身。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -23,6 +45,7 @@ import {
   openWorkspaceContext,
 } from '@core/composition/index';
 import type { AgentConfig } from '@core/composition/agent';
+import { attachRunInterceptors, registerRunInterceptor } from '@core/extension/index';
 import type { AgentExtensionContext, RunInterceptor } from '@core/extension/index';
 import { AGENT_PRE_STEP } from '@core/loop/events';
 import { applyWorkOperations } from '@topos/plugin-work';
@@ -82,14 +105,22 @@ interface Bench {
 }
 
 /**
- * 真组合根、真运行、真拦截器；只有存储是内存里的一份。
+ * 一条真运行 + 真事件总线，外加**四样替身**（逐样列在文件头，别在这里再写一遍）。
  *
- * 存储做成替身不是图省事：这条用例要数**读了几次盘**，而那正是"跳过"这件事唯一的现象。
+ * 存储做成替身不是图省事：这几条用例要数**读了几次盘**，而那正是"整趟跳过"唯一的现象。
  */
 async function makeBench(
   actor: TeamActor,
   seed: readonly WorkItem[] = [],
   broken?: () => never,
+  /**
+   * 怎么把拦截器挂上去。
+   *
+   * `direct` = 逐条 `attach`，只涉及本包交出来的那几条，读盘次数因此可数；
+   * `root` = 走组合根真正用的 `attachRunInterceptors`（含重名闸与按 order 排序，
+   * 并且会把**全局注册的那些**一起挂上）——座次那一节要的正是它。
+   */
+  seat: 'direct' | 'root' = 'direct',
 ): Promise<Bench> {
   const home = await makeHome('team-dispatch-interceptor');
   homes.push(home);
@@ -143,9 +174,12 @@ async function makeBench(
     suite: undefined,
   } as unknown as AgentExtensionContext);
   const interceptors = installed?.interceptors ?? [];
-  const detachers = interceptors
-    .map((one) => one.attach({ run, config, cache: undefined }))
-    .filter((one): one is NonNullable<typeof one> => one !== undefined);
+  const detachers =
+    seat === 'root'
+      ? [attachRunInterceptors({ run, config, cache: undefined }, interceptors)]
+      : interceptors
+          .map((one) => one.attach({ run, config, cache: undefined }))
+          .filter((one): one is NonNullable<typeof one> => one !== undefined);
 
   return {
     interceptors,
@@ -203,6 +237,62 @@ describe('这条拦截器真的被装上了', () => {
     expect(bench.interceptors[0]?.order).toBeGreaterThanOrEqual(100);
 
     bench.detach();
+  });
+});
+
+/**
+ * **组合根真的把它按 order 坐进了链子。**
+ *
+ * 上面那两条只看得到**扩展的返回值**——它们对一条"造出来了但组合根根本没挂"的实现
+ * 完全免疫。这一节因此走 `attachRunInterceptors`：那是组合根唯一的挂载路径，它把
+ * 运行级的这一条与**全局注册的那些**合成一队、过重名闸、按 order 排序之后逐个挂上。
+ *
+ * 座次用两条**探针**钉死，探针本身不读任何文案——一条坐在本条前面、一条坐在后面，
+ * 各自记下自己跑的那一刻树长什么样。本条夹在中间，两条探针看到的树就必然不同。
+ * 这同时把源码里如实写下的那条滞后（每步注入坐在 30，排在本条**之前**，因此模型这一步
+ * 看到的仍是旧状态）变成一条会红的用例。
+ */
+describe('走组合根那条挂载路径', () => {
+  it('经 attachRunInterceptors 挂上之后照常派发，且座次真的在两条探针之间', async () => {
+    const seen: Record<string, string | undefined> = {};
+    /** 被观察的那棵树。**先注册探针、后建 bench**，所以这里必须是个可改的引用。 */
+    let tree: () => readonly WorkItem[] = () => [];
+    const probe = (id: string, order: number): RunInterceptor => ({
+      id,
+      order,
+      attach: ({ run }) =>
+        run.session.workspace.process.registry.events.use(
+          AGENT_PRE_STEP,
+          async (_payload, next) => {
+            seen[id] = tree().find((one) => one.id === 't1')?.status;
+            return next();
+          },
+        ),
+    });
+
+    // 先建一份只用来问座次的 bench（它自己那条链里没有探针）。
+    const probed = await makeBench(LEADER, [], undefined, 'root');
+    const order = probed.interceptors[0]?.order ?? 0;
+    probed.detach();
+    const offs = [
+      registerRunInterceptor(probe('probe-before', order - 1)),
+      registerRunInterceptor(probe('probe-after', order + 1)),
+    ];
+    const seated = await makeBench(LEADER, [pendingItem('t1')], undefined, 'root');
+    tree = seated.items;
+
+    await seated.fireStep('r1');
+
+    // 它真的被叫到了——挂载路径换成组合根那一条之后仍然成立。
+    expect(statusOf(seated, 't1')).toBe('in_progress');
+    // 坐在它前面的那条看到的是派发之前，后面那条看到的是之后。
+    expect(seen['probe-before']).toBe('pending');
+    expect(seen['probe-after']).toBe('in_progress');
+
+    for (const off of offs) {
+      off();
+    }
+    seated.detach();
   });
 });
 

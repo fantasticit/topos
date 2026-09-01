@@ -182,12 +182,15 @@ function runningIn(index: Index, parentId: WorkId | undefined): readonly WorkIte
  * 工具填它根本没有的入参，模型对着那句话空转了整整一轮）。
  *
  * 根层唯一真实的出路是 `relocate.ts` 文件头写下的那一条：把它们挪到同一个父项下面，
- * 再在那个父项上放开并行。
+ * 再在那个父项上放开并行。**那条出路要把作用域一起说**：新建的父项缺省是会话级，而
+ * `parentProblem` 有一道「子项的作用域不能比父项宽」的闸——不说的话，两个工作区级的项
+ * 照着做会当场撞 `scope-mismatch`。那次拒绝是可恢复的（它指名道姓，第二次改得对），
+ * 但一句话就省得掉的一轮，没有理由让调用方去撞。
  */
 function busyMessage(busy: WorkItem): string {
   const head = `同层已有进行中的工作项 ${busy.id}（${busy.title}），且该层未标记可并行；先把 ${busy.id} 推进到终态或受阻`;
   return busy.parentId === undefined
-    ? `${head}，或者把这两项都挪到同一个父项下面（更新时给 parentId）、再在那个父项上标记 parallelChildren——根层没有父项，parallelChildren 挂不上去`
+    ? `${head}，或者把这两项都挪到同一个父项下面（更新时给 parentId）、再在那个父项上标记 parallelChildren——根层没有父项，parallelChildren 挂不上去；那个父项的作用域不能比它们窄`
     : `${head}，或在父项上标记 parallelChildren`;
 }
 

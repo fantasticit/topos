@@ -278,10 +278,23 @@ describe('没有实例身份的项：一个字不变', () => {
 
     expect(message).toContain('parentId');
     expect(message).toContain('busy');
+    /*
+     * **那条出路要把作用域一起说。** 新建的父项缺省是会话级，而「子项的作用域不能比
+     * 父项宽」是另一道闸——不说的话，两个工作区级的项照着做会当场撞 `scope-mismatch`。
+     * 那次拒绝是可恢复的，但一句话就省得掉的一轮没有理由让调用方去撞。
+     */
+    expect(message).toContain('作用域');
   });
 
-  /** 有父项的那一层照旧：那里 `parallelChildren` 真的挂得上去。 */
-  it('非根层被挡时仍然指向 parallelChildren——那里它挂得上去', () => {
+  /**
+   * 有父项的那一层照旧：那里 `parallelChildren` 真的挂得上去。
+   *
+   * **判据必须是"没说根层那句"，不能只是"提到了 `parallelChildren`"**：根层那句自己
+   * 就含两次 `parallelChildren`，只断包含的话，一个**无条件返回根层那句**的实现照样绿。
+   * 那个回归的后果是：一个挂在父项下的项被拒时读到「根层没有父项」——一句关于它自己
+   * 处境的假话，出路还指向再建一个父项。上一版这条只做了反方向的变异，这一条是补的。
+   */
+  it('非根层被挡时仍然指向 parallelChildren，且不说根层那句话', () => {
     const items = seed([
       item('box'),
       item('busy', { parentId: 'box' }),
@@ -289,7 +302,10 @@ describe('没有实例身份的项：一个字不变', () => {
     ]);
     const running = expectOk(start(items, 'busy')).items;
 
-    expect(expectReject(start(running, 'plain'), 'layer-busy')).toContain('parallelChildren');
+    const message = expectReject(start(running, 'plain'), 'layer-busy');
+
+    expect(message).toContain('parallelChildren');
+    expect(message).not.toContain('根层没有父项');
   });
 
   /** 带 `extKind` 但**不带 `ref`** 的执行者同样走老判据：分流的判据只有 `ref` 一条。 */
