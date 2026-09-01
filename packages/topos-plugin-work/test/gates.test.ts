@@ -316,6 +316,38 @@ describe('没有实例身份的项：一个字不变', () => {
     expectReject(start(running, 'plain'), 'layer-busy');
   });
 
+  /**
+   * **空串的 `ref` 与"没声明"是同一件事**，两处判据必须给同一个答案。
+   *
+   * 投影那一侧（`publish.ts`）对空串**不写这一栏**，闸门这一侧若把它当成一个真实的
+   * 实例身份，两边就正好相反：线上看不见这一位、闸门却拿它当并发键——一批空串 `ref`
+   * 的项会互相把对方锁死在一个谁都看不见的"同一位"上，而没有任何一处会报错。
+   *
+   * 判据落在**两条**上：空串仍受层锁约束（同层被挡），且**不构成跨层的并发键**
+   * （不同层不被挡）。只写前一条的话，一个把空串当身份的实现照样绿——那时它是被
+   * `busyPeer('')` 挡住的，拒绝码一模一样。
+   */
+  it('空串的实例身份等于没声明：仍受层锁约束，且不跨层锁人', () => {
+    const blank = (): WorkAssignee => ({
+      kind: 'extension',
+      extKind: 'test.operator',
+      ref: '',
+      params: {},
+    });
+    const items = seed([
+      item('box'),
+      item('here', { parentId: 'box', assignee: blank() }),
+      item('sibling', { parentId: 'box', assignee: blank() }),
+      item('elsewhere', { assignee: blank() }),
+    ]);
+    const running = expectOk(start(items, 'here')).items;
+
+    // 同层：照旧被层锁挡住。
+    expectReject(start(running, 'sibling'), 'layer-busy');
+    // 别的层：空串不是并发键，因此挡不住它。
+    expect(statusOf(expectOk(start(running, 'elsewhere')).items, 'elsewhere')).toBe('in_progress');
+  });
+
   it('同层空着时普通项照常开工——这条闸没有被顺手放宽', () => {
     const items = seed([item('plain')]);
 
@@ -369,6 +401,32 @@ describe('挪层这条路上的名额', () => {
     );
 
     expect(result.items.find((one) => one.id === 'moving')?.parentId).toBe('box');
+  });
+
+  /**
+   * **把一个正在跑的项"挪"进它已经在的那一层，是一次空操作，不该被自己挡下。**
+   *
+   * `relocateProblem` 里那句 `.find(entry => entry.id !== moving.id)` 守的就是这一条，
+   * 而它此前**没有任何用例**：删掉那半句全绿。它不是理论形态——模型重发一整份
+   * `{id, parentId, detail}` 是常态（改个说明顺手把层级原样带上），而那时这一项自己
+   * 就是同层唯一在跑的那个，不排除自己的话它会被**自己**以 `layer-busy` 拒掉，
+   * 拒绝理由还指着它自己。
+   */
+  it('把一个在跑的项原样挪回它已经在的那一层，不被自己挡下', () => {
+    const items = seed([item('box'), item('moving', { parentId: 'box' })]);
+    const running = expectOk(start(items, 'moving')).items;
+
+    const result = expectOk(
+      applyWorkOperation(running, {
+        kind: 'update',
+        id: 'moving',
+        parentId: 'box',
+        detail: '改个说明',
+      }),
+    );
+
+    expect(result.items.find((one) => one.id === 'moving')?.detail).toBe('改个说明');
+    expect(statusOf(result.items, 'moving')).toBe('in_progress');
   });
 
   /** 普通项那条路**一个字不变**：把一个在跑的普通项挪进一个有人在跑的层仍然被拒。 */

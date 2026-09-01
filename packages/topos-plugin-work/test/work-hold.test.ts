@@ -132,6 +132,31 @@ describe('work_update 的 hold 入参', () => {
   });
 
   /**
+   * **更新这条路也只认真正的布尔。**
+   *
+   * 建项那条路有一条用例守着（`hold: 'false'` 不落盘），更新这条路此前**只测过真布尔**
+   * ——把 `typeof hold === 'boolean'` 改成 `hold as boolean` 全绿。而这一格的代价是
+   * 不对称的：端点把布尔补成字符串时，`'false'` 会落盘成一个**真值字符串**，
+   * 而自动派发判的是 `item.hold === true`（严格相等）——于是那一项既没被真的放下来、
+   * 又不再被压着，**压着的项照样被派出去**，且没有任何一处说得出为什么。
+   *
+   * 两个方向都钉：`'false'` 不许把 `true` 顶掉，`'true'` 也不许被当成一次压住。
+   */
+  it('更新时填了个看着像布尔的字符串，这一格一个字不动', async () => {
+    const bench = recordingStore();
+    const create = toolNamed(bench.store, 'work_create');
+    await create.execute({ id: 'held', title: '先摆着', hold: true }, CTX);
+    await create.execute({ id: 'free', title: '没压着' }, CTX);
+    const update = toolNamed(bench.store, 'work_update');
+
+    await update.execute({ id: 'held', hold: 'false' }, CTX);
+    await update.execute({ id: 'free', hold: 'true' }, CTX);
+
+    // 落盘的必须仍然是布尔（或者压根没这一格），绝不能是字符串。
+    expect(bench.items().map((one) => one.hold)).toEqual([true, undefined]);
+  });
+
+  /**
    * **不给这一格就是"这次不动它"**，不是"改成假"。与 `parallelChildren` 在更新路上
    * 同一套三态约定：混为一谈的话，一次改标题的更新会顺手把压着的项放出去。
    */
