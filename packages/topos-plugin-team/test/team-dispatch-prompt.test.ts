@@ -125,30 +125,41 @@ describe('团队节里的派活规程', () => {
   });
 
   /**
-   * **触发执行的是状态，不是黑板。** 模型正是在这里搞混的：把结论写上黑板，
-   * 然后等成员自己动起来。少了这个状态词，整条规程就停在"建了一条项"。
+   * **「开工」这个概念从模型面消失了**（`topos-team-orchestration` D6）。
+   *
+   * 上一版这里断言的是相反的事：这一节必须点到 `in_progress`，因为"开工发生在
+   * `work_update` 那一下"。三期之后那句话是假的——建项本身就是编排意图，运行时接过去
+   * （`auto-dispatch.ts`）。留着它的后果比多一句废话严重：模型会照着去做一个**运行时
+   * 已经做过**的动作，而那次调用要么是空操作，要么撞上一条它读不懂的拒绝。
+   *
+   * 判据钉在状态词这个**标识**上，不钉句子：`WORK_STATUSES` 里那个词改名，
+   * 这条跟着走；提示词哪天又把它写回去，这条当场红。
    */
-  it('点到把项推进到进行中的那个状态词', async () => {
+  it('不再教模型把项推到进行中——那是运行时的事', async () => {
     const withTeam = await assembleWith(CONFIG);
 
     expect(WORK_STATUSES).toContain('in_progress');
-    expect(withTeam.text).toContain('in_progress');
+    expect(withTeam.text).not.toContain('in_progress');
   });
 
   /**
    * **提示词点到的每一个入参，`work_create` / `work_update` 都得真有。**
    * 这是 34-subagent.md 那笔老账的直接形态：一边改了、另一边没改，这条就红。
+   *
+   * 这张单子随 D5/D6 换了：`parentId` / `parallelChildren` 出去了（并发单位改成人之后
+   * 不必再建并行容器），`dependsOn` / `hold` 进来了——它们是新规程里仅有的两个旋钮。
    */
   it('点到的入参名，是那两个工具真有的入参', async () => {
     const withTeam = await assembleWith(CONFIG);
     const createFields = schemaFieldsOf(WORK_TOOL_NAMES[0]);
     const updateFields = schemaFieldsOf(WORK_TOOL_NAMES[1]);
 
-    for (const field of ['assignee', 'member', 'parentId', 'parallelChildren']) {
+    for (const field of ['assignee', 'member', 'dependsOn', 'hold']) {
       expect(createFields, `work_create 得真有 ${field}`).toContain(field);
       expect(withTeam.text, `提示词得点到 ${field}`).toContain(field);
     }
-    expect(updateFields).toContain('status');
+    // 压着的那一项要放得下来，靠的是更新那一路的同一格入参。
+    expect(updateFields).toContain('hold');
   });
 
   /**

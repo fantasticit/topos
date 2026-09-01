@@ -19,11 +19,12 @@
 **Topos 是一个通用 agent 运行时。** 名字取自希腊语 τόπος（场所），亦即 Grothendieck 的拓扑斯——一个自带内蕴逻辑的独立世界。
 
 它**领域无关**：不含、也不得含任何宿主业务的概念。跳闸用例守的是**运行时那一半**，
-共**六个面、七份用例**（第一个面被两份各扫一遍）：`@topos/core` 的内置提示词节
+共**七个面、八份用例**（第一个面被两份各扫一遍）：`@topos/core` 的内置提示词节
 （`test/prompt/builtin-sections.test.ts` + `test/composition/prompt-audits.test.ts`）、
 `@topos/core` 的内置专家（`test/composition/builtin-assets.test.ts`）、`@topos/plugin-skill`
 的内置技能（`test/builtin-skills.test.ts`）、`@topos/plugin-wiki` 的内置提示词节与缺省
 `SCHEMA.md`（`test/domain-neutral.test.ts`）、`@topos/plugin-automation` 的内置提示词节
+（`test/domain-neutral.test.ts`）、`@topos/plugin-team` 的内置提示词节
 （`test/domain-neutral.test.ts`）、`@topos/cli` 的整棵源码树
 （`test/package/layer-boundaries.test.ts` 的「领域无关」一节）。**`@topos/host` 不在这张表上。**
 
