@@ -121,6 +121,26 @@ export interface ExtensionAssignee {
   readonly kind: 'extension';
   /** 执行者种类，形如 `<pluginId>.<name>`。它就是执行体注册表的键。 */
   readonly extKind: string;
+  /**
+   * 这一支执行者的**实例身份**：成员名、作业别名这一类（`topos-team-orchestration` D1）。
+   * **它上线**（`WorkItemView.assigneeRef`），`params` 不上线。
+   *
+   * ## 为什么身份与参数必须在**类型上**分开
+   *
+   * 协议那条裁决——「执行者的参数（作业的命令行）不上线：线上只需要『谁在干』，
+   * 『用什么参数干』属于运行时」——**是对的**，被它误伤的是另一件事：**成员名不是
+   * 参数，是身份**。整包透传 `params` 等于为了一个字符串放行一个开放对象；
+   * 而"线上永远说不出派给了谁"的代价是界面上画不出名册、画不出每个人在干什么。
+   *
+   * ## 为什么是一栏，而不是 `params` 里的一个约定键
+   *
+   * `params` 是 `Record<string, unknown>`，约定键没有任何一层拦得住写错；而投影
+   * （`publish.ts`）与并发判据（`gates.ts`）两处都要读它——一个拼错的 `params.ref`
+   * 在两处各自静默退化成"没有身份"，没有一处会报错。做成字段，写错当场编译不过。
+   *
+   * **缺省即这一支没有实例身份**（作业、子代理今天都不给），那时投影一个字都不写。
+   */
+  readonly ref?: string | undefined;
   /** 执行体自己认识的参数。本包一个字段都不解释。 */
   readonly params: Readonly<Record<string, unknown>>;
 }

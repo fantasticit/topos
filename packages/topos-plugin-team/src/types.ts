@@ -114,9 +114,21 @@ export interface TeamConfig {
  */
 export const MEMBER_ASSIGNEE_KIND = 'topos.team.member';
 
-/** 造一支成员执行者。**只此一处**——手拼信封的地方多一处就多一个拼错的机会。 */
+/**
+ * 造一支成员执行者。**只此一处**——手拼信封的地方多一处就多一个拼错的机会。
+ *
+ * **同一个成员名写两处，这份冗余是有意的**（`topos-team-orchestration` D1）：
+ *
+ *  - `ref` 是**身份**，它上线（`WorkItemView.assigneeRef`），界面据它把工作项与
+ *    名册对起来；
+ *  - `params.member` 是本包自己认识的参数，**保留不删**——`memberParamsOf` 是编排权
+ *    判定的支点（`authority.ts`），它逐字段校验类型而不是 `as`，那条纪律不该为省一个
+ *    字段而放弃。
+ *
+ * 两处恒等由 `test/member-assignee-ref.test.ts` 钉住：只改一处当场红。
+ */
 export function memberAssignee(member: MemberName): ExtensionAssignee {
-  return { kind: 'extension', extKind: MEMBER_ASSIGNEE_KIND, params: { member } };
+  return { kind: 'extension', extKind: MEMBER_ASSIGNEE_KIND, params: { member }, ref: member };
 }
 
 /**
