@@ -126,12 +126,19 @@ export {
 
 /**
  * 黑板的**未读游标**（`topos-team-orchestration` D3）。**必须转出去**：推进它的是
- * 工具面（本包），读它算未读数的是宿主的控制面——两处不共用同一份判据的话，
+ * 工具面（本包），读它算未读数的是宿主的控制面与桌面界面——三处不共用同一份判据的话，
  * 屏幕上那格与模型手里那份「读到哪儿」会各说各的。
+ *
+ * **界面走的不是这个入口，是 `@topos/plugin-team/cursor`**：这一份连着 `runtime.ts`，
+ * 而那里有 `node:path` / `node:url`，webview 引进去的失败形态是白屏（`topos-app` 的
+ * `test/package/dependency-audit.test.ts` 记着同形态的两次）。那个窄入口**就是下面
+ * 这个模块本身**，因此两条路上是同一份实现，不是两份说好要一致的实现。
+ *
+ * 只转出**真有消费者**的那几个：`advancedCursor` 与 `BLACKBOARD_CURSOR_DIRNAME`
+ * 从前也在这张表上，而它们转出去之后全仓零消费者——一个没有消费者的导出会被下一个人
+ * 读成"外面有人靠它"，从此不敢改。
  */
 export {
-  BLACKBOARD_CURSOR_DIRNAME,
-  advancedCursor,
   blackboardReaderOf,
   openBlackboardCursors,
   unreadCountOf,
@@ -139,6 +146,7 @@ export {
   type BlackboardCursorOptions,
   type BlackboardCursors,
   type CursorMark,
+  type CursorReadShape,
 } from './blackboard-cursor.js';
 
 export {

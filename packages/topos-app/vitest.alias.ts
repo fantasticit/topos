@@ -76,5 +76,21 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
     '../topos-plugin-automation/src/node/index.ts',
   ),
   '@topos/plugin-automation': path.resolve(here, '../topos-plugin-automation/src/index.ts'),
+  /*
+   * 专家团那个插件包，**只有 `./cursor` 这一个窄入口进得了界面**。
+   *
+   * 它转出的是黑板未读游标那一个模块，模块图闭包只有它自己（全部 import 都是纯类型），
+   * 由 `topos-plugin-team/test/package/cursor-entry.test.ts` 钉住。界面引它，是为了让
+   * 未读的判据（`unreadCountOf`）**只有一份**——从前界面另抄了一份，而那份的注释声称
+   * 有宿主用例守着，实际上没有：那条用例数的是运行时那一份。
+   *
+   * **裸包名故意不在这张表上。** 那一份连着 `runtime.ts`（`node:path` / `node:url`）与
+   * `register.js` 的注册副作用，webview 引进去的失败形态是白屏。这一格与
+   * `@topos/plugin-automation/node` 那一格的处置相反：那里危险的是子路径，登记它是为了
+   * 让误引指到真正危险的那一半、当场炸出来；这里危险的是**裸包名本身**，登记它反而
+   * 等于给它铺一条跑得通的路。挡它的是 `test/package/dependency-audit.test.ts` 里
+   * 那张按 import 说明符逐个比对的表。
+   */
+  '@topos/plugin-team/cursor': path.resolve(here, '../topos-plugin-team/src/blackboard-cursor.ts'),
   '@': path.resolve(here, 'src'),
 };

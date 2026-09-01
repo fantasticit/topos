@@ -36,6 +36,7 @@ import {
   openBlackboardCursors,
   unreadCountOf,
   type BlackboardCursors,
+  type CursorMark,
 } from '@/blackboard-cursor';
 import { createTeamTools } from '@/tools';
 import type { TeamActor, TeamConfig } from '@/types';
@@ -74,6 +75,22 @@ function cursorsOf(root: string): BlackboardCursors {
   return openBlackboardCursors({ docs: createLocalDocStore({ root }), root, team: TEAM });
 }
 
+/**
+ * 把一批**整读**的结果并进这位读者的游标。
+ *
+ * 第三个参数是「这次是怎么读的」，`{}` 表示没有窄读（没带 `by`、没带 `limit`）。
+ * 它是必填的、没有缺省——缺省值只有一个可能的取值，而那正是最危险的那句话：
+ * 一个忘了传的调用点会安静地把没交付的东西划成已读。**窄读那一层另有一组用例**
+ * （见下面「窄读不许把没交付的条目划成已读」）。
+ */
+async function advanceWhole(
+  root: string,
+  actor: TeamActor,
+  entries: readonly CursorMark[],
+): Promise<void> {
+  await cursorsOf(root).advance(blackboardReaderOf(actor), entries, {});
+}
+
 /** 此刻这位读者还有几条没看。 */
 async function unreadFor(root: string, actor: TeamActor): Promise<number> {
   const entries = await boardOf(root).read();
@@ -98,7 +115,7 @@ describe('黑板未读：只追加的流 + 一个可变的游标', () => {
 
     // 团长读一次：推进到本次结果里的最大 seq。
     const seen = await boardOf(root).read();
-    await cursorsOf(root).advance(blackboardReaderOf(LEADER), seen);
+    await advanceWhole(root, LEADER, seen);
     expect(await unreadFor(root, LEADER)).toBe(0);
 
     await boardOf(root).write({ by: '复核', topic: 't4', content: '又一条' });
@@ -108,7 +125,7 @@ describe('黑板未读：只追加的流 + 一个可变的游标', () => {
   it('同一主题再写一条照样冒出来——它是又一条记录，不是一次改写', async () => {
     const root = await newRoot();
     await boardOf(root).write({ by: '勘察', topic: 't1', content: '初稿' });
-    await cursorsOf(root).advance(blackboardReaderOf(LEADER), await boardOf(root).read());
+    await advanceWhole(root, LEADER, await boardOf(root).read());
     expect(await unreadFor(root, LEADER)).toBe(0);
 
     await boardOf(root).write({ by: '勘察', topic: 't1', content: '改口了' });
@@ -120,7 +137,7 @@ describe('黑板未读：只追加的流 + 一个可变的游标', () => {
     const root = await newRoot();
     await boardOf(root).write({ by: '勘察', topic: 't1', content: '结论' });
 
-    await cursorsOf(root).advance(blackboardReaderOf(SCOUT), await boardOf(root).read());
+    await advanceWhole(root, SCOUT, await boardOf(root).read());
 
     expect([await unreadFor(root, SCOUT), await unreadFor(root, LEADER)]).toEqual([0, 1]);
   });
@@ -132,7 +149,7 @@ describe('黑板未读：只追加的流 + 一个可变的游标', () => {
     await board.write({ by: '复核', topic: 't2', content: 'b' });
 
     const onlyT1 = await boardOf(root).read({ topic: 't1' });
-    await cursorsOf(root).advance(blackboardReaderOf(LEADER), onlyT1);
+    await advanceWhole(root, LEADER, onlyT1);
 
     expect(await unreadFor(root, LEADER)).toBe(1);
   });
@@ -142,11 +159,15 @@ describe('黑板未读：只追加的流 + 一个可变的游标', () => {
     const board = boardOf(root);
     await board.write({ by: '勘察', topic: 't1', content: 'a' });
     await board.write({ by: '勘察', topic: 't1', content: 'b' });
-    await cursorsOf(root).advance(blackboardReaderOf(LEADER), await boardOf(root).read());
+    await advanceWhole(root, LEADER, await boardOf(root).read());
 
-    // 只把第一条再喂一遍：它的 seq 比游标小。
+    /*
+     * 只把第一条再喂一遍：它的 seq 比游标小。这里**刻意声明成整读**（`{}`），
+     * 好让判据真的落在 `Math.max` 那条只前进的路上——声明成窄读的话，
+     * 覆盖判据会先一步把它挡掉，这条就成了在测另一件事。
+     */
     const first = (await boardOf(root).read({ topic: 't1' })).slice(0, 1);
-    await cursorsOf(root).advance(blackboardReaderOf(LEADER), first);
+    await advanceWhole(root, LEADER, first);
 
     expect(await unreadFor(root, LEADER)).toBe(0);
   });
@@ -161,7 +182,7 @@ describe('黑板未读：只追加的流 + 一个可变的游标', () => {
     });
 
     // 本团只看得见自己那一条，因此读一次就该清干净。
-    await cursorsOf(root).advance(blackboardReaderOf(LEADER), await boardOf(root).read());
+    await advanceWhole(root, LEADER, await boardOf(root).read());
 
     expect(await unreadFor(root, LEADER)).toBe(0);
   });
@@ -234,6 +255,103 @@ describe('读黑板这一下推进游标', () => {
     await readToolOf(root, LEADER)({ topic: 't1' });
 
     expect(await unreadFor(root, LEADER)).toBe(1);
+  });
+
+  /**
+   * **没交到读者手上的东西，一条都不许被划成已读。**
+   *
+   * D3 点名要防的就是这个形态，而它此前只贯彻到了**主题之间**（「只看 t1」不动 t2），
+   * 没贯彻到**主题之内**：`blackboard.read` 是先过滤、后 `slice(-limit)`，因此一次带
+   * `limit` 或 `by` 的读交出去的只是那个主题上未读的一个子集，而按主题取 `Math.max`
+   * 会把子集之外的那几条一并划过去。
+   *
+   * 症状比"数字不准"重得多：那几条结论**从此再也不冒头**，且没有任何一处会报错。
+   * 现有那几条用例正好停在这条边界外——把推进改成无条件取最大值，它们一条都不红。
+   */
+  describe('窄读不许把没交付的条目划成已读', () => {
+    /** 同一主题上三条，作者两个：窄读的两条路（`limit` 与 `by`）都能在这块板上走。 */
+    async function crowdedBoard(root: string): Promise<void> {
+      const board = boardOf(root);
+      await board.write({ by: '勘察', topic: 't1', content: '一' });
+      await board.write({ by: '复核', topic: 't1', content: '二' });
+      await board.write({ by: '勘察', topic: 't1', content: '三' });
+    }
+
+    it('`limit` 截断的那一路：只交付了最后一条，前两条仍然是未读', async () => {
+      const root = await newRoot();
+      await crowdedBoard(root);
+      const read = readToolOf(root, LEADER);
+
+      // 三条里只交出最后一条（`slice(-1)`），前两条团长根本没看见。
+      expect(await read({ topic: 't1', limit: 1 })).toMatchObject({ ok: true });
+
+      expect(await unreadFor(root, LEADER)).toBe(3);
+    });
+
+    it('`by` 过滤的那一路：同主题里别人写的没交付，不许被顺手划掉', async () => {
+      const root = await newRoot();
+      await crowdedBoard(root);
+      const read = readToolOf(root, LEADER);
+
+      expect(await read({ by: '复核' })).toMatchObject({ ok: true });
+
+      expect(await unreadFor(root, LEADER)).toBe(3);
+    });
+
+    it('窄读之后再整读一次照样清得干净——拒的是那一次窄读，不是这位读者', async () => {
+      const root = await newRoot();
+      await crowdedBoard(root);
+      const read = readToolOf(root, LEADER);
+      await read({ topic: 't1', limit: 1 });
+
+      await read({});
+
+      expect(await unreadFor(root, LEADER)).toBe(0);
+    });
+
+    /**
+     * `limit` 大到没截断就照推。**这条与上面那条一起把边界钉死**：少了它，一个
+     * 「带 `limit` 就一律不推」的实现也能过上面几条，而模型常态就是随手带一个
+     * `limit: 20`——那样未读永远不回落，等于把这一格退回成坏计数器。
+     *
+     * 边界取 `delivered < limit` 而不是 `<=`：`slice(-limit)` 之后手里只剩截断后的
+     * 长度，「正好 N 条、一条没截」与「截掉了几条、剩 N 条」在那一层长得一模一样，
+     * 因此**正好等于就按坏的算**。第二段断言钉的就是这个保守选择。
+     */
+    it('`limit` 没截到东西就照推；正好等于则按截断算', async () => {
+      const loose = await newRoot();
+      await crowdedBoard(loose);
+      await readToolOf(loose, LEADER)({ topic: 't1', limit: 9 });
+
+      const exact = await newRoot();
+      await crowdedBoard(exact);
+      await readToolOf(exact, LEADER)({ topic: 't1', limit: 3 });
+
+      expect([await unreadFor(loose, LEADER), await unreadFor(exact, LEADER)]).toEqual([0, 3]);
+    });
+  });
+
+  /**
+   * **同一轮里的两次读是真的并行。**
+   *
+   * core 的 `planLanes` 对非 write 工具一律「一次调用一条车道」
+   * （`loop/pipeline.ts` 的 `laneKeyOf` 返回 `solo:${index}`），因此模型同一轮发
+   * `{topic:'t1'}` 与 `{topic:'t2'}` 两个 `blackboard_read` 会同时跑。而推进游标是一次
+   * 读-改-写，`DocStore` 只保证单次写原子、没有比较并交换：两边各读到同一份旧游标、
+   * 各写各的，后写的整份盖掉前一份——**一个主题的推进凭空消失，零报错**。
+   */
+  it('同一轮并行读两个主题，两边的推进都要留下', async () => {
+    const root = await newRoot();
+    const board = boardOf(root);
+    await board.write({ by: '勘察', topic: 't1', content: 'a' });
+    await board.write({ by: '复核', topic: 't2', content: 'b' });
+    const read = readToolOf(root, LEADER);
+
+    const [first, second] = await Promise.all([read({ topic: 't1' }), read({ topic: 't2' })]);
+
+    // 先钉住两次读都真的成功了：一次失败的读会让下面那句"未读是 0"变得毫无意义。
+    expect([first.ok, second.ok]).toEqual([true, true]);
+    expect(await unreadFor(root, LEADER)).toBe(0);
   });
 
   it('没接游标的装配一个字不变——工具照读，盘上不落任何游标', async () => {

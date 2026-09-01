@@ -89,9 +89,16 @@ describe('控制面团队与黑板', () => {
         team: 'review',
       });
       const scope = entriesOf(before).find((one) => one.topic === 'scope');
-      await cursors.advance(blackboardReaderOf({ team: 'review', role: 'leader' }), [
-        { topic: 'scope', seq: scope?.seq ?? 0 },
-      ]);
+      /*
+       * 第三个参数是**这次是怎么读的**。这里模拟的是一次「只看 scope」的整读——
+       * 按主题过滤不会漏掉那个主题上的任何一条，所以传 `{}`。带 `by` 或 `limit` 的
+       * 窄读会被游标那一层拒掉（`coversUnread`），那是另一回事，用例在本包之外。
+       */
+      await cursors.advance(
+        blackboardReaderOf({ team: 'review', role: 'leader' }),
+        [{ topic: 'scope', seq: scope?.seq ?? 0 }],
+        {},
+      );
 
       expect(unreadOf(await read())).toBe(1);
     });

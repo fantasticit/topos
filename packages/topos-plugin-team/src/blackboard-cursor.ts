@@ -24,6 +24,13 @@
  * `blackboard_read` 按主题取是常态（读全部会把上下文吃光），一个全局水位会让一次
  * 「只看 t1」把 t2、t3 一起划成已读。因此值是 `Record<topic, lastReadSeq>`，
  * 而推进**只动本次结果里出现过的那些主题**。
+ *
+ * ## 主题之内也要贯彻同一条，不然那句「不越权划已读」只对了一半
+ *
+ * `blackboard.read` 是**先过滤、后 `slice(-limit)`**。因此一次带 `by` 或 `limit` 的读
+ * 交出去的可能只是那个主题上未读的**一个子集**，而按主题取 `Math.max` 会把没交付的
+ * 那几条一并划成已读——它们从此再也不冒头，零报错。判据因此不只看"动了哪些主题"，
+ * 还要看**这次交付说不说得出「这些主题上的未读到此为止」**（见 `coversUnread`）。
  */
 import type { DocStore } from '@topos/core';
 
@@ -43,13 +50,37 @@ export interface CursorMark {
   readonly seq: number;
 }
 
+/**
+ * 这一次读取的**查询形状**。游标只关心一件事：交出去的那一批，**漏没漏掉**它准备
+ * 划过去的那几个主题上的东西。
+ *
+ * 三栏各对应一种漏法（`blackboard.ts` 的 `read` 先按三栏过滤、再 `slice(-limit)`）：
+ *
+ *  - `by`：同一主题里**别人写的**那些根本没进结果；
+ *  - `sinceSeq`：游标与它之间的那一截没进结果；
+ *  - `limit`：过滤完之后从**前面**被截掉的那些没进结果。
+ *
+ * **没有 `topic` 这一栏**，因为按主题过滤不会漏：它只决定动哪几个主题，
+ * 而"只动本次结果里出现过的主题"这条本来就成立。
+ */
+export interface CursorReadShape {
+  readonly by?: string | undefined;
+  readonly sinceSeq?: number | undefined;
+  readonly limit?: number | undefined;
+}
+
 /** 游标文档的落盘形态。包一层是为了将来加字段时不必改文档的顶层形状。 */
 interface CursorDoc {
   readonly topics: Record<string, number>;
 }
 
-/** 游标目录名。与黑板同在 `<ws>/work/` 之下，两者一起删、一起搬。 */
-export const BLACKBOARD_CURSOR_DIRNAME = 'blackboard-cursors';
+/**
+ * 游标目录名。与黑板同在 `<ws>/work/` 之下，两者一起删、一起搬。
+ *
+ * **不转出包外**：它是这一层的落盘细节，转出去只会多一个没有消费者的常量，
+ * 而下一个人会以为"有人靠它拼路径"，从此不敢动。
+ */
+const BLACKBOARD_CURSOR_DIRNAME = 'blackboard-cursors';
 
 /**
  * 这次调用的**读者标识**。
@@ -79,12 +110,40 @@ export function unreadCountOf(entries: readonly CursorMark[], cursor: Blackboard
 }
 
 /**
+ * 这次交付**说不说得出「这几个主题上的未读到此为止」**。说不出就一条都不推。
+ *
+ * ## 为什么宁可不推
+ *
+ * 两个方向的代价差着量级。不推的症状是**未读不回落**——多看一遍，用户自己看得见、
+ * 也改得动。推过头的症状是那几条结论**从此再也不冒头**：团长在 `t1` 上有 seq 1/2/3
+ * 三条未读，`blackboard_read({limit:1})` 只把 seq 3 交到他手上，而游标写成 `{t1:3}`
+ * 之后未读变 0，前两条一辈子不再出现，且没有任何一处会报错。**它是一句假话，
+ * 而假话正是这个游标存在的理由**（文件头「一份共用的游标会让团长的未读被成员清掉」
+ * 同一条）。
+ *
+ * ## `limit` 那一档为什么取 `>=` 而不是 `>`
+ *
+ * `slice(-limit)` 之后手里只剩截断**后**的长度：「正好 N 条、一条没截」与
+ * 「截掉了几条、剩 N 条」在这一层长得一模一样。分不出来就按坏的算。
+ */
+function coversUnread(query: CursorReadShape, delivered: number): boolean {
+  if (query.by !== undefined || query.sinceSeq !== undefined) {
+    return false;
+  }
+  return query.limit === undefined || delivered < query.limit;
+}
+
+/**
  * 把一次读取的结果并进游标。**只前进不后退**。
  *
  * 后退会发生在一次窄读之后（按主题、带 `limit`），那时本次结果里的最大 `seq` 可能
  * 比游标还小；照写的话，已经读过的东西会翻回未读，而用户看到的是"未读数自己涨了"。
+ *
+ * **它的前提是 `entries` 已经是这几个主题上的全部未读**——判这件事的是
+ * {@link coversUnread}，调用点在 `openBlackboardCursors` 里。这一层不自己判，
+ * 是因为它手里没有查询形状；把两件事揉进一个函数只会让"前提"变成一句注释。
  */
-export function advancedCursor(
+function advancedCursor(
   cursor: BlackboardCursor,
   entries: readonly CursorMark[],
 ): BlackboardCursor {
@@ -153,8 +212,17 @@ export interface BlackboardCursors {
    *
    * 收的是**只带主题与序号的最小形状**，不是 `PostedEntry`：游标只认这两样，
    * 收整条记录等于让这一层顺带认识结论的正文与作者——而它一个字都不解释。
+   *
+   * `query` **是必填的，不给缺省**：缺省值只有一个可能的取值（"这次读的是全部"），
+   * 而那正是最危险的那句话——一个忘了传的调用点会安静地把没交付的东西划成已读。
+   * 让每一个调用点都必须回答"这次读窄了没有"（判据见 {@link coversUnread}）。
+   * 真的读了全部就传 `{}`。
    */
-  advance(reader: string, entries: readonly CursorMark[]): Promise<BlackboardCursor>;
+  advance(
+    reader: string,
+    entries: readonly CursorMark[],
+    query: CursorReadShape,
+  ): Promise<BlackboardCursor>;
 }
 
 export interface BlackboardCursorOptions {
@@ -162,6 +230,50 @@ export interface BlackboardCursorOptions {
   /** 落点根目录。与黑板那条流取同一个（`<ws>/work`），两者一起搬。 */
   readonly root: string;
   readonly team: TeamName;
+}
+
+/**
+ * 按**游标文档**串行的一把进程内锁。
+ *
+ * ## 为什么需要它
+ *
+ * 推进是一次读-改-写，而 `DocStore` 只保证**单次写**原子，没有比较并交换。同一轮里
+ * 模型发两个 `blackboard_read`（比如 `{topic:'t1'}` 与 `{topic:'t2'}`）是**真的并行**
+ * ——core 的 `planLanes` 对非 write 工具一律「一次调用一条车道」（`loop/pipeline.ts`
+ * 的 `laneKeyOf` 返回 `solo:${index}`）。两次推进各读到同一份旧游标、各写各的，
+ * 后写的整份盖掉前一份：一个主题的推进凭空消失，零报错。
+ *
+ * ## 键取文档键，不取 `BlackboardCursors` 实例
+ *
+ * 同一份游标可能由两个实例打开（工具面一个、宿主控制面一个），按实例上锁挡不住
+ * 那一对。`auto-dispatch.ts` 的 `withStoreLock` 按实例是对的——它守的是那个存储对象
+ * 自己的读改写；这里守的是**盘上那份文档**。
+ *
+ * ## 它挡不住的：跨进程
+ *
+ * 成员很可能不在团长那个进程里（`blackboard.ts` 文件头第 4 条），而两个进程各有各的
+ * 这张表。今天没有暴露面——成员与团长的游标键本来就不同（`blackboardReaderOf`），
+ * 同一把键上的并发只发生在同一进程内。真要跨进程安全得等 `DocStore` 有比较并交换，
+ * 这条记在 design 的「已知口子」里。
+ */
+const chains = new Map<string, Promise<unknown>>();
+
+function withCursorLock<T>(key: string, task: () => Promise<T>): Promise<T> {
+  const previous = chains.get(key) ?? Promise.resolve();
+  // 失败也接着排下一个：一次写失败不该把这把键上后面所有次锁死。
+  const next = previous.then(task, task);
+  const settled = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  chains.set(key, settled);
+  void settled.then(() => {
+    // 轮到队尾自己了就把这一格拿掉：键里含团队名与读者名，长跑进程里不清会只增不减。
+    if (chains.get(key) === settled) {
+      chains.delete(key);
+    }
+  });
+  return next;
 }
 
 export function openBlackboardCursors(options: BlackboardCursorOptions): BlackboardCursors {
@@ -177,12 +289,23 @@ export function openBlackboardCursors(options: BlackboardCursorOptions): Blackbo
       return cursorOf(await docs.read(keyOf(reader)));
     },
 
-    async advance(reader: string, entries: readonly CursorMark[]): Promise<BlackboardCursor> {
+    async advance(
+      reader: string,
+      entries: readonly CursorMark[],
+      query: CursorReadShape,
+    ): Promise<BlackboardCursor> {
       const key = keyOf(reader);
-      const next = advancedCursor(cursorOf(await docs.read(key)), entries);
-      const doc: CursorDoc = { topics: { ...next } };
-      await docs.write(key, `${JSON.stringify(doc, null, 2)}\n`);
-      return next;
+      return withCursorLock(key, async () => {
+        const current = cursorOf(await docs.read(key));
+        if (!coversUnread(query, entries.length)) {
+          // 窄读一个字都不推进，**也不落盘**：一次没有内容的写只是多一次事故面。
+          return current;
+        }
+        const next = advancedCursor(current, entries);
+        const doc: CursorDoc = { topics: { ...next } };
+        await docs.write(key, `${JSON.stringify(doc, null, 2)}\n`);
+        return next;
+      });
     },
   };
 }

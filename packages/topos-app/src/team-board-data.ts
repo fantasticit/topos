@@ -41,16 +41,21 @@ export function emptyBoard(): TeamBoardData {
 /**
  * 还有几条没看。**判据是严格大于**：等于游标的那一条就是上次读到的最后一条。
  *
- * 与运行时那份（`@topos/plugin-team` 的 `unreadCountOf`）逐字同义。这里另写一份而不是
- * 引过去，是因为界面跑在 webview 里、不依赖那个包（`@topos/app` 的依赖表里没有它）；
- * 两份的一致性由宿主那条端到端用例守着——它拿运行时那一份去数控制面回的那一帧。
+ * ## 这里转出的就是运行时那一份，不是"逐字同义的另一份"
+ *
+ * 从前这里另写了一份实现，注释写着「两份的一致性由宿主那条端到端用例守着」——
+ * **那是假话**：`topos-host/test/team-board.test.ts` 那条拿的是 `@topos/plugin-team`
+ * 的 `unreadCountOf` 去数控制面回的帧，与这里毫无关系；把这里的判据从 `>` 改成 `>=`，
+ * 宿主用例照样全绿。
+ *
+ * 引得动的前提是那个包切出了一个窄入口：`@topos/plugin-team/cursor` 只含游标那一个
+ * 模块，全部 import 都是纯类型，模块图闭包只有它自己。**裸包名引不得**——它连着
+ * `runtime.ts` 的 `node:path` / `node:url`，webview 里的失败形态是白屏
+ * （`test/package/dependency-audit.test.ts` 的说明符表里只有子路径）。
+ *
+ * 形状对得上：`BoardEntry` 有 `topic` 与 `seq`，正是那一份要的 `CursorMark`。
  */
-export function unreadCountOf(
-  entries: readonly BoardEntry[],
-  cursor: TeamBoardData['cursor'],
-): number {
-  return entries.filter((entry) => entry.seq > (cursor[entry.topic] ?? 0)).length;
-}
+export { unreadCountOf } from '@topos/plugin-team/cursor';
 
 /**
  * 把新拉回来的一块板并进手里那一块。

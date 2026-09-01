@@ -24,8 +24,12 @@ describe('成员执行者的身份与参数在类型上分开', () => {
       /*
        * **比的是两个读取口，不是比 `ref` 与字面量**：后者只钉住其中一处，
        * 另一处退化时照样全绿——而"两处漂移"正是这条用例唯一要挡的事。
+       *
+       * 两边**不再各带一个 `name`**。那样写看着像"顺带钉住了取值"，实际上第一个
+       * 元素是 `name` 对 `name` 的恒真项，一个字都不判——留着它只会让下一个人以为
+       * 这条比它实际上更强。判据「只改一处必须红」本来就由下面这一句独自成立。
        */
-      expect([name, assignee.ref]).toEqual([name, memberParamsOf(assignee)]);
+      expect(assignee.ref).toEqual(memberParamsOf(assignee));
     }
   });
 

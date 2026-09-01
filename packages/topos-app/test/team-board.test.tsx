@@ -176,6 +176,49 @@ describe('什么时候再读一次', () => {
     expect(readsOf(host).length).toBeGreaterThan(before);
   });
 
+  /**
+   * **团长读完黑板也得再拉一次。**
+   *
+   * 未读游标只在 `blackboard_read` 那一下推进（`plugin-team` 的 `tools.ts`：推进的
+   * 唯一诚实时机是内容真的交到读者手上的那一刻）。触发器此前只认两类行——写黑板的
+   * 工具行、落终态的成员行——而那两类是按「板上可能**多了**东西」选的；游标改变的是
+   * 「板上**少了多少没看的**」，第三种变化没人认领。
+   *
+   * 后果：团长读完，`data-board-unread` 停在旧值，直到下次有人写板或某成员收场才跟上。
+   * **D3 的整条论证「只增不减的计数器答不了『现在该做什么』，换成游标它会回落」
+   * 在真实界面上恰好在该回落的那一刻不成立。**
+   */
+  it('团长读完黑板就再拉一截——游标只在那一下推进，未读该在那一刻回落', async () => {
+    const host = createFakeHost();
+    const board = boardOf([{ seq: 4, by: 'lead', topic: 'scope', content: '先读', at: 4 }]);
+    const { rerender } = render(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcriptOf(memberRow('running'))}
+        board={board}
+      />,
+    );
+    await waitUntil(() => readsOf(host).length >= 1);
+    const before = readsOf(host).length;
+
+    rerender(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcriptOf(memberRow('running'), readRow('topos-tool-3'))}
+        board={board}
+      />,
+    );
+
+    await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq === 4));
+    expect(readsOf(host).length).toBeGreaterThan(before);
+  });
+
   it('还在跑的成员不触发再读：那时候板上本来就还没有它的话', async () => {
     const host = createFakeHost();
     render(
@@ -488,6 +531,11 @@ function BoardRefresh(props: {
 
 function writeRow(callId: string): GuiRow {
   return { id: callId, kind: 'tool', name: 'blackboard_write', frozen: true, seq: 10, callId };
+}
+
+/** 读黑板那一下——**未读游标只在这里推进**，因此它也是一个触发器。 */
+function readRow(callId: string): GuiRow {
+  return { id: callId, kind: 'tool', name: 'blackboard_read', frozen: true, seq: 12, callId };
 }
 
 function memberRow(status: string): GuiRow {

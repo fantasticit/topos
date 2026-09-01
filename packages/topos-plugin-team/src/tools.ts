@@ -16,6 +16,7 @@ import {
   blackboardReaderOf,
   type BlackboardCursors,
   type CursorMark,
+  type CursorReadShape,
 } from './blackboard-cursor.js';
 import { TeamError, type TeamActor } from './types.js';
 
@@ -99,14 +100,25 @@ function writeTool(options: TeamToolsOptions): Tool {
  * 这一层今天没有诊断出口——它手里只有黑板与身份，没有事件汇。**这条口子记在
  * `openspec/changes/topos-team-orchestration/design.md` 的「已知口子」里**，
  * 有了工具层的诊断通路之后应当改成往那里报一条。
+ *
+ * ## 查询形状要一并交上去
+ *
+ * 交的不只是"读到了什么"，还有"**这次是怎么读的**"。`blackboard.read` 先过滤、
+ * 后 `slice(-limit)`，一次带 `by` 或 `limit` 的读交出去的可能只是某个主题上未读的
+ * 一个子集；游标那一层靠这份形状判断自己推不推得动（`coversUnread`）。
+ * 少了它，一次 `{limit:1}` 会把同主题里另外两条没交付的结论一起划成已读。
  */
-async function advance(options: TeamToolsOptions, entries: readonly CursorMark[]): Promise<void> {
+async function advance(
+  options: TeamToolsOptions,
+  entries: readonly CursorMark[],
+  query: CursorReadShape,
+): Promise<void> {
   const cursors = options.cursors;
   if (cursors === undefined) {
     return;
   }
   try {
-    await cursors.advance(blackboardReaderOf(options.actor), entries);
+    await cursors.advance(blackboardReaderOf(options.actor), entries, query);
   } catch {
     // 见上：这次读取照常交付，未读提示停在原地。
   }
@@ -123,16 +135,17 @@ function readTool(options: TeamToolsOptions): Tool {
       const rawLimit = (input as { limit?: unknown } | null)?.limit;
       const limit =
         typeof rawLimit === 'number' && Number.isInteger(rawLimit) ? rawLimit : undefined;
+      const query = {
+        ...(topic === undefined ? {} : { topic }),
+        ...(by === undefined ? {} : { by }),
+        ...(limit === undefined ? {} : { limit }),
+      };
       try {
-        const entries = await options.blackboard.read({
-          ...(topic === undefined ? {} : { topic }),
-          ...(by === undefined ? {} : { by }),
-          ...(limit === undefined ? {} : { limit }),
-        });
+        const entries = await options.blackboard.read(query);
         if (entries.length === 0) {
           return { ok: true, output: '黑板上还没有匹配的结论。' };
         }
-        await advance(options, entries);
+        await advance(options, entries, query);
         // 全文返回，截断交给 `tools.post-execute` 上的溢出策略（P4 §1 的纪律）。
         return {
           ok: true,
