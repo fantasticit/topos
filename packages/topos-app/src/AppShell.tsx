@@ -386,6 +386,19 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                         <ActiveDock
                           rows={props.transcript.rows}
                           {...(props.workTree === undefined ? {} : { tree: props.workTree })}
+                          /*
+                           * **判形态要的两样，递下去让面板自己判**
+                           * （`topos-team-orchestration` D7）：这一段带着谁
+                           * （`summon.summoned` + 目录里那张团队卡），以及黑板
+                           * （未读那一格由它与游标算出来）。
+                           *
+                           * 判据不放在这里：调用点只知道"现在该不该摆活动面板"，
+                           * 它没有理由知道"活动面板有两种"。挪上来的话，将来多一种
+                           * 形态要同时改两个文件，而漏改的那一处不报错——它只是
+                           * 永远走通用那条路。
+                           */
+                          {...(props.summon === undefined ? {} : { summon: props.summon })}
+                          board={props.board}
                         />
                       </>
                     ) : null}

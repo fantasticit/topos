@@ -54,33 +54,50 @@
 
 ### 5. 派生层先行（`team-activity-data.ts`）
 
-- [ ] 纯函数：树 + 名册 + 黑板未读 → 面板视图模型。含短号编号（D8）、按
+- [x] 纯函数：树 + 名册 + 黑板未读 → 面板视图模型。含短号编号（D8）、按
       `assigneeRef` 分组、分段进度、摘要句、DAG 的正反向边。
-- [ ] 用例覆盖：成员一项都没有、成员项全是 `pending`、依赖成环、`assigneeRef`
+- [x] 用例覆盖：成员一项都没有、成员项全是 `pending`、依赖成环、`assigneeRef`
       指向名册上没有的人（**fail open：照常显示，不吞**）。
+- [x] **变异检验**：把「按 `assigneeRef` 分组」改成恒返回空分组 → 红 7 条，逐字节还原。
 
 ### 6. 组件（D7 的六个文件）
 
-- [ ] `TeamActivityPanel.tsx` / `TeamLeaderCard.tsx` / `TeamRoster.tsx` /
-      `TeamDag.tsx` / `TeamTaskDetail.tsx` + 样式模块。
-- [ ] `ActiveDock.tsx` 只判形态；无团队那条路**一个字不改**。
-- [ ] 两条路共用 `data-dock-target` 与 `navigateToDockTarget` 三档降级。
-- [ ] 抬头用团队展示名 + 「活动」，**不抄 dsh 品牌名**。
-- [ ] 主题：颜色一个字面量都不进组件（`rules/frontend-theming.md`）。
-- [ ] 措辞过 `rules/user-facing-copy.md`：不许把 `team` / `work` / `subagent` 当名词
+- [x] `TeamActivityPanel.tsx` / `TeamLeaderCard.tsx` / `TeamRoster.tsx` /
+      `TeamDag.tsx` / `TeamTaskDetail.tsx` + 样式模块。**多出两份**：
+      `TeamTaskChip.tsx`（短号 + 标题的唯一渲染点，D8 第二条落地在一处而不是三处）
+      与 `dock-shell.ts`（断点 + 三档降级导航，两条路共用，逐字搬运不是抄一份）。
+- [x] `ActiveDock.tsx` 只判形态；无团队那条路**一个字不改**（原实现整体改名为
+      `GenericDock`，函数体一字未动）。
+- [x] 两条路共用 `data-dock-target` 与 `navigateToDockTarget` 三档降级。
+- [x] 抬头用团队展示名 + 「活动」，**不抄 dsh 品牌名**。
+- [x] 主题：颜色一个字面量都不进组件（`rules/frontend-theming.md`），第 6 节那条
+      grep 跑过，0 行命中。
+- [x] 措辞过 `rules/user-facing-copy.md`：不许把 `team` / `work` / `subagent` 当名词
       抛给用户；短号必与标题同现（D8）。
 
 ### 7. 交互
 
-- [ ] DAG 悬停高亮整条依赖链、点击固定（参考图那句提示）。
-- [ ] 成员卡 / 任务节点点一下 → 滚到转录对应行。
-- [ ] 折叠 / 展开与现有断点逻辑一致。
+- [x] DAG 悬停高亮整条依赖链、点击固定（参考图那句提示）。
+- [x] 成员卡 / 任务节点点一下 → 滚到转录对应行；第三档降级摆一条看得见的提示。
+- [x] 折叠 / 展开与现有断点逻辑一致（同一个 `useIsNarrowViewport` 与同一档断点）。
 
 ### 8. 测试纪律
 
-- [ ] **禁止断言文案与颜色**（`topos/no-presentation-assertion` 机检）——断在
+- [x] **禁止断言文案与颜色**（`topos/no-presentation-assertion` 机检）——断在
       `data-*` 与结构上。
-- [ ] 固定墙钟 `sleep` 不算等待。
+- [x] 固定墙钟 `sleep` 不算等待（Wire 用例里的 `setTimeout` 是轮询节拍）。
+
+### 二期与参考图的出入（如实记，不是漏做）
+
+- **团队名不单独占一行**：抬头已经是团队名，再印一遍是同一张卡上说两遍同一件事。
+- **右上角只有两枚都有真动作的按钮**（折叠全部分区 / 收起面板）。参考图那枚
+  「面板 / 侧栏切换」在 topos 里没有对应物，摆一枚点了什么都不发生的按钮比少一枚更糟。
+  成员卡上那枚三点图标同理，没做。
+- **短号一律带标题**，包括参考图里单独出现短号的三处（成员卡的分派徽章、DAG 节点、
+  详情卡的上下游）。照抄会把 D8 第二条硬约束作废。
+- **「队长」改称「主理人」**：本仓这个角色只有一个名字（`SummonDetail.tsx` 那枚徽章、
+  `rosterOf`）。**成员状态四档而不是参考图的两档**：「已完成全部分派」与「一项都没分到」
+  在参考图里都读作"不忙"，而用户要做的判断相反。
 
 ---
 
