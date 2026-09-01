@@ -183,7 +183,9 @@ function createSchemaOf(assignees: readonly WorkAssigneeContribution[]): ToolInp
           '那一项提交一次豁免，见 work_waive 的入参说明，而不是把这一格删掉硬开工）。' +
           '**顺序有意义**：按你写下的顺序取第一个还没完成的，作为"此刻卡在谁身上"。' +
           '前置必须已经建出来了，作用域也不能比这一项窄（跨会话的项不能等一条会话级的项，' +
-          '会话一没它永远不会完成）。',
+          '会话一没它永远不会完成）。' +
+          '**填了这一格、而前置还没完成时，这一项建出来就是受阻的**（等前置），' +
+          '前置一完成它自己回到待办，不需要你再改一次。',
         items: { type: 'string' },
         type: 'array',
       },
@@ -503,8 +505,17 @@ function createTool(options: WorkToolsOptions): Tool {
         return denied;
       }
       const result = await options.store.apply([operation]);
+      /*
+       * **回话报的是树上真的那一份，不是入参那一份。** 两者会不一样：声明了前置、而前置
+       * 还没满足的待办**落成受阻**（`tree.ts` 的 `withDependencyBlock`）。照入参回话的话，
+       * 模型读到「pending」而树上是「blocked」——它下一步会去推一个推不动的项，
+       * 而没有任何一处说得出为什么。
+       */
       return result.ok
-        ? { ok: true, output: `已建：${describe(item)}` }
+        ? {
+            ok: true,
+            output: `已建：${describe(result.items.find((one) => one.id === id) ?? item)}`,
+          }
         : // 父项不存在、标识重复、同层已有进行中——一律走返回值通道。
           rejection(result);
     },
