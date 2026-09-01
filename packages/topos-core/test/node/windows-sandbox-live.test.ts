@@ -112,4 +112,52 @@ describe.skipIf(process.platform !== 'win32')('Windows ACL 沙箱真机冒烟', 
     expect(result.ok).toBe(true);
     expect(fs.readFileSync(target, 'utf8')).toContain('ok');
   });
+
+  it('前一次派生运行的交付目录不会泄漏给下一次运行', async () => {
+    home = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'topos-win-revoke-')));
+    processContext = createProcessContext({ home });
+    workspace = await openWorkspaceContext(processContext, { userId: 'u1', workspaceId: 'w1' });
+    fs.mkdirSync(workspace.scope.root, { recursive: true });
+    const first = path.join(workspace.scope.root, 'first-delivery');
+    const second = path.join(workspace.scope.root, 'second-delivery');
+    fs.mkdirSync(first, { recursive: true });
+    fs.mkdirSync(second, { recursive: true });
+    session = openSessionContext(workspace, { sessionId: 's1' });
+    const shell = resolveAgentShell({ platform: 'win32', env: process.env });
+    const suiteFor = (runContext: RunContext, delivery: string) =>
+      createToolSuite(runContext, {
+        deploymentMode: 'read-only',
+        extraWritableRoots: [delivery],
+        requiredEnforcement: 'partial',
+        platform: 'win32',
+        shell: shell.argv,
+        shellDialect: shell.dialect,
+        env: buildAgentProcessEnv({ platform: 'win32', env: process.env }),
+      });
+
+    run = beginRun(session, { runId: 'r1' });
+    const firstSuite = suiteFor(run, first);
+    const firstPowerShell = firstSuite.tools.find((tool) => tool.name === 'PowerShell');
+    expect(firstPowerShell).toBeDefined();
+    await firstPowerShell?.execute(
+      {
+        command: `Set-Content -LiteralPath ${JSON.stringify(path.join(first, 'first.txt'))} -Value 'ok'`,
+      },
+      firstSuite.context,
+    );
+    run.dispose();
+
+    run = beginRun(session, { runId: 'r2' });
+    const secondSuite = suiteFor(run, second);
+    const secondPowerShell = secondSuite.tools.find((tool) => tool.name === 'PowerShell');
+    expect(secondPowerShell).toBeDefined();
+    const leaked = path.join(first, 'must-not-exist.txt');
+    const denied = await secondPowerShell?.execute(
+      { command: `Set-Content -LiteralPath ${JSON.stringify(leaked)} -Value 'leaked'` },
+      secondSuite.context,
+    );
+
+    expect(denied?.ok).toBe(false);
+    expect(fs.existsSync(leaked)).toBe(false);
+  });
 });

@@ -1,8 +1,14 @@
 /** Topos 的 Windows ACL 多目录命令行入口。 */
 import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-import { AclSandbox, tempWriteSid, workspaceWriteSid } from '@deepseek-ai/dsh-sandbox-windows-acl';
+import {
+  AclSandbox,
+  AclWriteGrant,
+  tempWriteSid,
+  workspaceWriteSid,
+} from '@deepseek-ai/dsh-sandbox-windows-acl';
 
 const SIGNATURE = 'windows-acl-run';
 const FAILURE_EXIT = 127;
@@ -66,26 +72,80 @@ function requireDirectory(label, target) {
   }
 }
 
-async function run(parsed) {
+function sameDirectory(left, right) {
+  return path.resolve(left).toLowerCase() === path.resolve(right).toLowerCase();
+}
+
+function reportCleanup(error) {
+  process.stderr.write(
+    `${SIGNATURE}: cleanup: ${error instanceof Error ? error.message : String(error)}\n`,
+  );
+}
+
+function cleanup(actions, report = reportCleanup) {
+  for (const action of actions) {
+    try {
+      action();
+    } catch (error) {
+      report(error);
+    }
+  }
+}
+
+function prepareGrants(parsed, dependencies, extras, privateTemp, grants) {
+  const WriteGrant = dependencies.AclWriteGrant ?? AclWriteGrant;
+  const deriveTempSid = dependencies.tempWriteSid ?? tempWriteSid;
+  const deriveWorkspaceSid = dependencies.workspaceWriteSid ?? workspaceWriteSid;
+  const workspaceSid =
+    parsed.mode === 'workspace-write' ? deriveWorkspaceSid(parsed.workspace) : undefined;
+  const transientSid = privateTemp === null ? undefined : deriveTempSid(privateTemp);
+  grants.workspaceSid = workspaceSid;
+  grants.transientSid = transientSid;
+  grants.workspaceGrant = workspaceSid === undefined ? undefined : WriteGrant.create(workspaceSid);
+  grants.workspaceGrant?.add(parsed.workspace, true);
+  grants.transientGrant = transientSid === undefined ? undefined : WriteGrant.create(transientSid);
+  extras.forEach((target) => grants.transientGrant?.add(target));
+  if (parsed.mode === 'workspace-write' && privateTemp !== null) {
+    grants.transientGrant?.add(privateTemp);
+  }
+}
+
+function createSandbox(parsed, dependencies, grants, privateTemp) {
+  const Sandbox = dependencies.AclSandbox ?? AclSandbox;
+  const confinedMode =
+    grants.workspaceSid === undefined && grants.transientSid === undefined
+      ? 'read-only'
+      : 'workspace-write';
+  const writeSid = grants.workspaceSid ?? grants.transientSid;
+  const privateTempSid = grants.workspaceSid === undefined ? undefined : grants.transientSid;
+  return new Sandbox({
+    writableDirs: parsed.writable,
+    tempDir: parsed.mode === 'workspace-write' ? privateTemp : null,
+    mode: confinedMode,
+    ...(writeSid === undefined ? {} : { writeSid }),
+    ...(privateTempSid === undefined ? {} : { tempWriteSid: privateTempSid }),
+    manageDacls: false,
+  });
+}
+
+export async function run(parsed, dependencies = {}) {
+  const makeTemp = dependencies.mkdtempSync ?? mkdtempSync;
+  const remove = dependencies.rmSync ?? rmSync;
+  const report = dependencies.reportCleanup ?? reportCleanup;
   requireDirectory('--workspace', parsed.workspace);
   requireDirectory('--temp', parsed.temp);
   parsed.writable.forEach((target) => requireDirectory('--writable', target));
 
-  const confinedMode = parsed.writable.length === 0 ? 'read-only' : 'workspace-write';
-  const privateTemp =
-    parsed.mode === 'workspace-write' ? mkdtempSync(path.join(parsed.temp, 'topos-')) : null;
-  const writeSid =
-    confinedMode === 'workspace-write' ? workspaceWriteSid(parsed.workspace) : undefined;
-  const sandbox = new AclSandbox({
-    writableDirs: parsed.writable,
-    tempDir: privateTemp,
-    mode: confinedMode,
-    ...(writeSid === undefined ? {} : { writeSid }),
-    ...(privateTemp === null ? {} : { tempWriteSid: tempWriteSid(privateTemp) }),
-  });
+  const extras = parsed.writable.filter((target) => !sameDirectory(target, parsed.workspace));
+  const needsTransientGrant = extras.length > 0 || parsed.mode === 'workspace-write';
+  const privateTemp = needsTransientGrant ? makeTemp(path.join(parsed.temp, 'topos-')) : null;
+  const grants = {};
+  let sandbox;
   try {
+    prepareGrants(parsed, dependencies, extras, privateTemp, grants);
+    sandbox = createSandbox(parsed, dependencies, grants, privateTemp);
     await sandbox.init();
-    if (privateTemp !== null) {
+    if (parsed.mode === 'workspace-write' && privateTemp !== null) {
       process.env.TMP = privateTemp;
       process.env.TEMP = privateTemp;
     }
@@ -93,23 +153,37 @@ async function run(parsed) {
       await sandbox.spawn({ command: parsed.command, args: parsed.args, stdio: 'inherit' }).wait()
     ).exitCode;
   } finally {
-    sandbox.dispose();
-    if (privateTemp !== null) {
-      rmSync(privateTemp, { recursive: true, force: true });
-    }
+    cleanup(
+      [
+        () => sandbox?.dispose(),
+        () => grants.transientGrant?.dispose(),
+        () => grants.workspaceGrant?.dispose(),
+        () => {
+          if (privateTemp !== null) {
+            remove(privateTemp, { recursive: true, force: true });
+          }
+        },
+      ],
+      report,
+    );
   }
 }
 
-run(parseArgs(process.argv.slice(2))).then(
-  (exitCode) => {
-    process.exitCode = exitCode;
-  },
-  (error) => {
-    if (!(error instanceof RunnerFailure)) {
-      process.stderr.write(
-        `${SIGNATURE}: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
-    }
-    process.exitCode = FAILURE_EXIT;
-  },
-);
+if (
+  process.argv[1] !== undefined &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
+  run(parseArgs(process.argv.slice(2))).then(
+    (exitCode) => {
+      process.exitCode = exitCode;
+    },
+    (error) => {
+      if (!(error instanceof RunnerFailure)) {
+        process.stderr.write(
+          `${SIGNATURE}: ${error instanceof Error ? error.message : String(error)}\n`,
+        );
+      }
+      process.exitCode = FAILURE_EXIT;
+    },
+  );
+}
