@@ -314,6 +314,11 @@ function patchOf(op: Extract<WorkOperation, { kind: 'update' }>): Partial<WorkIt
   if (op.parallelChildren !== undefined) {
     draft.parallelChildren = op.parallelChildren;
   }
+  // `hold` 与 `parallelChildren` 同一套三态：不给这个键 = 这次不动它。落 `false` 是
+  // **必须**的——那一次要覆盖掉一个既有的 `true`，不落等于"这次不改"。
+  if (op.hold !== undefined) {
+    draft.hold = op.hold;
+  }
   if (op.title !== undefined) {
     draft.title = op.title;
   }

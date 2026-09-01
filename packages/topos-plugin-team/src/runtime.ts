@@ -27,17 +27,25 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { AGENT_PRE_STEP } from '@topos/core';
 import type {
   AgentEventSink,
+  Disposer,
   ExpertSource,
   RunContext,
   SectionOrigin,
   Tool,
   ToolExtension,
 } from '@topos/core';
-import type { AgentExtension } from '@topos/core/extension';
+import { PLUGIN_INTERCEPTOR_ORDER_RANGE } from '@topos/core/extension';
+import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import { workStoreFor } from '@topos/plugin-work';
-import type { WorkAssignee, WorkAssigneeContribution, WorkOperationGate } from '@topos/plugin-work';
+import type {
+  WorkAssignee,
+  WorkAssigneeContribution,
+  WorkId,
+  WorkOperationGate,
+} from '@topos/plugin-work';
 
 import { authorize } from './authority.js';
 import { autoDispatchReady, awaitTerminal } from './auto-dispatch.js';
@@ -239,9 +247,13 @@ export const AUTO_DISPATCH_ACTION = '您可以在对话中要求继续推进后�
 /**
  * **发生了什么。** 三段式的第一段——少了它，用户读到的是「您可以要求继续推进」而完全
  * 不知道出了什么事。同样导出给用例钉住：它此前一个守护者都没有。
+ *
+ * **三期删掉了开头的"一位成员完成工作后"**：自动派发从此有两个挂点，另一个跑在团长
+ * 每一步的开头，那时**没有任何人刚完成工作**。留着那半句的话，两条路里必有一条在对
+ * 用户说一件没发生的事——而"发生了什么"这一段说错，比不说更糟。
  */
 export const AUTO_DISPATCH_WHAT_HAPPENED =
-  '一位成员完成工作后，系统在检查后续工作时出错，这一次没有自动开始新的工作项。';
+  '系统在检查后续工作时出错，这一次没有自动开始新的工作项。';
 
 /** 技术细节那一段的抬头。**它必须排在可执行的一步之后**，否则异常原文会冒充"该做什么"。 */
 export const AUTO_DISPATCH_DETAIL_PREFIX = '（技术细节：';
@@ -441,41 +453,57 @@ async function settleMembers(members: MemberRegistry): Promise<void> {
   }
 }
 
+/** 步首那条派发拦截器的名字。**导出给用例钉住**——摘了它当场红。 */
+export const TEAM_AUTO_DISPATCH_INTERCEPTOR_ID = 'team-auto-dispatch';
+
 /**
- * 一位成员收场之后**把前置已经齐了的下一项推出去**（二期，D4）。
+ * 一次运行上的**自动派发**，两个挂点共用的那一份。
  *
- * 两步，缺一不可：
+ * 两个挂点各答一个问题，缺哪个都有一整类活派不出去：
  *
- *  1. **先等刚收场那一项在树上真的落了终态**。名册被划掉是成员 `finally` 的最后一句，
- *     而终态写回还要再过一次 `.then` + 一次 `store.load()`——不等的话，算出来的后继
- *     永远"还不就绪"，自动派发**每一次都恰好落空**且零报错（理由整段写在 `awaitTerminal`）。
- *  2. 再跑一遍派发。四道闸全在 `auto-dispatch.ts` 里，本函数只负责把料凑齐。
+ *  - **某位成员收场之后**（二期）：接上等着它的后继。这一路要**先等刚收场那一项在树上
+ *    真的落了终态**——名册被划掉是成员 `finally` 的最后一句，而终态写回还要再过一次
+ *    `.then` + 一次 `store.load()`；不等的话算出来的后继永远"还不就绪"，
+ *    自动派发**每一次都恰好落空**且零报错（理由整段写在 `awaitTerminal`）。
+ *  - **团长这一轮工具调用返回之后**（三期，见下面那条拦截器）。
  *
  * **没装工作项面就整块不装**：没有树可推，也不该有活被派出去（与 `preview.seam`
  * 那条降级同形）。
  *
- * **失败一律咽掉并如实说一句**：这条钩子跑在一次收场的路径上，把它抛出去只会让一条
- * 已经回来的结论卡在半路。
+ * ## 失败一律咽掉、如实说一句，而且**一次运行只说一次**
+ *
+ * 抛出去只会让一条已经回来的结论卡在半路，或者把一整步打死——两者都比"这一轮没自动
+ * 往下推"贵得多。而**去重是三期加的**：第二个挂点每一步都跑，一块读不动的盘会让同一
+ * 句话在对话里刷屏，而第二遍之后用户读到的信息一个字都没增加
+ * （`rules/user-facing-copy.md`：第三段要指得到、点得着，刷屏指不到任何新东西）。
+ * 去重是**按运行**的：这一层闭包随运行一起被回收。
  */
-function autoDispatchHook(
+function autoDispatcherFor(
   run: RunContext,
   config: TeamHostConfig,
   team: TeamRuntimeConfig,
   members: MemberRegistry,
-): MemberSettledHook | undefined {
+): {
+  readonly onSettled: MemberSettledHook | undefined;
+  readonly interceptor: RunInterceptor | undefined;
+} {
   const store = workStoreFor(run, config);
   if (store === undefined) {
-    return undefined;
+    return { onSettled: undefined, interceptor: undefined };
   }
   const roster = team.config.members.map((one) => one.name);
-  return async (settled): Promise<void> => {
+  let reported = false;
+  const pass = async (settled: readonly WorkId[]): Promise<void> => {
     try {
-      await awaitTerminal(
-        store,
-        settled.map((one) => one.workId),
-      );
+      if (settled.length > 0) {
+        await awaitTerminal(store, settled);
+      }
       await autoDispatchReady({ store, roster, inFlight: () => members.inFlight() });
     } catch (error) {
+      if (reported) {
+        return;
+      }
+      reported = true;
       config.events?.({
         type: 'notice',
         level: 'warn',
@@ -483,6 +511,66 @@ function autoDispatchHook(
         message: autoDispatchFailedMessage(error),
       });
     }
+  };
+  return {
+    onSettled: (settled) => pass(settled.map((one) => one.workId)),
+    interceptor: stepwiseInterceptor(run, team, () => pass([])),
+  };
+}
+
+/**
+ * **第二个挂点：团长这一轮工具调用返回之后，再跑一遍派发**（三期，D5）。
+ *
+ * ## 为什么必须有第二个
+ *
+ * 唯一的那个挂点是"某位成员收场之后"。于是团长一口气建完三项之后**一个人都不会动**
+ * ——要等到某个已经在跑的人收场才轮得到第一位，而团长这一轮里根本没有人在跑，
+ * 那一刻永远不会到来。这正是 proposal 第三层描述的现象。
+ *
+ * ## 为什么落在步首，不落在 `store.apply` 里面
+ *
+ * 在 apply 里递归派发会把一次写入变成一串写入，而 `withStoreLock` 罩不住那种重入
+ * ——它锁的是"读 → 挑 → 写"整段，不是单次 apply。步首（`agent/pre-step`）同时满足
+ * 另外两条：它在**上一步的工具调用全部返回之后**（工具执行完才轮到下一步），
+ * 且此刻不在任何锁里。
+ *
+ * ## 三条落地上的讲究
+ *
+ *  1. **认自己那次运行**（`payload.runId`）。拦截器挂在**进程级**总线上，不认的话，
+ *     另一次并发运行的每一步都会替本运行跑一遍派发。与 `@topos/plugin-work` 的每步
+ *     注入同一条纪律。
+ *  2. **成员那一路一条都不装**（`actor.role === 'member'`）。成员运行会顺着配置继承
+ *     到同一个名册池子与同一棵树，装上去等于让成员替团长派活——而「成员不许派活」
+ *     是编排权的硬规矩。收场钩子那一路靠"成员会话上的名册恒为空"在结构上成立，
+ *     步首这一路没有那份结构保障，**只能显式挡**。
+ *  3. **没装工作项面就整块不装**：没有树可推，也不该有活被派出去。
+ *
+ * ## 如实说的一处滞后
+ *
+ * 座次在插件区间（100），而每步注入坐在 30——**注入排在本条之前**。于是本步刚被派
+ * 出去的那几项，模型在**这一步**看到的仍是 `pending`，要下一步才刷新。不为它去核心
+ * 那张公示表上要一个座位，是因为那张表是**跨包次序**的唯一出处，而这条滞后只影响
+ * 一屏文字的新鲜度，不影响任何判定（工作项视图按内容指纹幂等，下一步照常刷新）。
+ */
+function stepwiseInterceptor(
+  run: RunContext,
+  team: TeamRuntimeConfig,
+  pass: () => Promise<void>,
+): RunInterceptor | undefined {
+  if (team.actor.role === 'member') {
+    return undefined;
+  }
+  return {
+    id: TEAM_AUTO_DISPATCH_INTERCEPTOR_ID,
+    order: PLUGIN_INTERCEPTOR_ORDER_RANGE.min,
+    attach: (): Disposer =>
+      run.session.workspace.process.registry.events.use(AGENT_PRE_STEP, async (payload, next) => {
+        if (payload.runId !== run.runId) {
+          return next();
+        }
+        await pass();
+        return next();
+      }),
   };
 }
 
@@ -509,9 +597,10 @@ export function teamAgentExtension(): AgentExtension {
       return undefined;
     }
     const members = pool.of(run.session.sessionId);
-    const onSettled = autoDispatchHook(run, config, team, members);
+    const dispatcher = autoDispatcherFor(run, config, team, members);
     return {
-      claim: (base) => memberAwareClaim(base, members, onSettled),
+      ...(dispatcher.interceptor === undefined ? {} : { interceptors: [dispatcher.interceptor] }),
+      claim: (base) => memberAwareClaim(base, members, dispatcher.onSettled),
       settle: () => settleMembers(members),
     };
   };

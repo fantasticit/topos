@@ -1,5 +1,5 @@
 /**
- * **自动派发**：一位成员收场之后，把前置已经齐了的下一项推到进行中。
+ * **自动派发**：把此刻派得出去的成员项推到进行中。
  *
  * ## 要写的只有一句话
  *
@@ -44,12 +44,24 @@
  *     所以两个读者各走各的通道：正文只留团长写下的话，机器指令只进模型请求。
  *     顺带补上一个缺口——团长**手动**推进一条有前置的项时，从前一个字都没有。
  *
- * ## 一条本模块自己的裁决：**只推有 `dependsOn` 声明的项**
+ * ## 一条本模块自己的裁决：**派得出去的一律推**（`topos-team-orchestration` D5）
  *
- * 一个没声明前置的待办项恒为"就绪"。把它也自动推出去，等于**替团长做了他还没做的编排
- * 决定**——他可能正打算改指派、改细节，或者根本就是在等用户拍板。而 `dependsOn` 是团长
- * 自己写下的一句「这几项完了就该轮到它」，自动派发只是**兑现一句已经存在的声明**，
- * 不是发明一个意图。团长的显式派发因此始终优先，也始终改得动。
+ * 上一版这里写的是「只推有 `dependsOn` 声明的项」，理由是"一个没声明前置的待办恒为
+ * 就绪，自动推等于**替团长做了他还没做的编排决定**"。**那条理由反过来才对**：
+ * `work_create` 带上 `assignee: member` 这个动作**本身就是**编排决定，再要求一次
+ * `work_update` 只是让模型替运行时记账。实测的现象是团长建完三项就停在那里等下文——
+ * 它以为自己已经把活派出去了，而它说得没错。
+ *
+ * 那条裁决唯一说对的半句是"**他可能在等用户拍板**"。那半句**没有被扔掉，是换了落点**：
+ *
+ *  - "等一个人 / 一次审批 / 一份配额"这类等待，在树上的表达是 `blocked`——本模块因此
+ *    **只推 `pending`**。判据落在状态上，而不是"哪几种受阻原因不算数"：受阻原因是一张
+ *    会长的枚举，逐条列举等于每加一种就多一个漏判的机会；而"条件满足了"在树上**只有
+ *    一种表达**——`resumeBlocked` 把它挪回 `pending`（前置完成、用户答了、配额回来了
+ *    走的都是这一条）。收窄到 `pending` 因此一条真实路径都没堵掉。
+ *  - "我还没想好，先摆着"这个意图**得有个地方写下来**，否则建项这个动作就没法只表达
+ *    一半。那个地方是 `WorkItem.hold`（`work_create` / `work_update` 各有一格入参）：
+ *    压着的项自动派发一律跳过，而团长自己仍然推得动它——`hold` 不是一道闸。
  */
 import { entryProblem, type WorkId, type WorkItem, type WorkStore } from '@topos/plugin-work';
 import { isTerminalStatus } from '@topos/plugin-work';
@@ -147,11 +159,13 @@ function dispatchable(
   busy: ReadonlySet<MemberName>,
   roster: readonly MemberName[],
 ): MemberName | undefined {
-  if (item.status !== 'pending' && item.status !== 'blocked') {
+  // **只推待办**：受阻说的是"这一项在等什么"，而条件满足时树自己会把它挪回待办
+  // （`resumeBlocked`）。推一条受阻项等于替团长推翻他刚下的那个"先等等"（文件头）。
+  if (item.status !== 'pending') {
     return undefined;
   }
-  // 没声明前置的项不自动推——那是团长还没做的编排决定，不是一句待兑现的声明（文件头）。
-  if ((item.dependsOn ?? []).length === 0) {
+  // 压着的项跳过。**它不是一道闸**——团长手动仍然推得动（文件头）。
+  if (item.hold === true) {
     return undefined;
   }
   const member = memberParamsOf(item.assignee);

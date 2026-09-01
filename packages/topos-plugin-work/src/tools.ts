@@ -188,6 +188,12 @@ function createSchemaOf(assignees: readonly WorkAssigneeContribution[]): ToolInp
         type: 'array',
       },
       detail: { description: '补充说明，不进每步注入的概览。', type: 'string' },
+      hold: {
+        description:
+          '先摆着：建出来但**暂不交给执行者**（缺省不压着）。' +
+          '用在"几件事一起想清楚再一起交出去"的时候；想好了用 work_update 把这一格改成 false。',
+        type: 'boolean',
+      },
       id: { description: '工作项标识，由你指定，后续推进这一项时要用同一个。', type: 'string' },
       parallelChildren: {
         description:
@@ -212,6 +218,12 @@ const UPDATE_SCHEMA: ToolInputSchema = {
       type: 'string',
     },
     detail: { description: '补充说明。', type: 'string' },
+    hold: {
+      description:
+        '压住（true）或放下（false）这一项：压住的项建出来但暂不交给执行者。' +
+        '不给这一格表示这次不动它。',
+      type: 'boolean',
+    },
     id: { description: '要改的工作项标识。', type: 'string' },
     parallelChildren: {
       description:
@@ -459,6 +471,9 @@ function createTool(options: WorkToolsOptions): Tool {
        * 不改"。新项没有"既有的值"可覆盖，两条路因此语义不同、写法也不同。
        */
       const parallelChildren = fieldOf(input, 'parallelChildren') === true;
+      // **同上一条判据，同一个理由**：新项没有"既有的值"可覆盖，落一个 `false` 上去
+      // 只会让树上多一个看着像决定、实际什么都不改的字段。更新那条路则**会**落 `false`。
+      const hold = fieldOf(input, 'hold') === true;
       const dependsOn = dependsOnOf(input);
       if (dependsOn === null) {
         return toolFailure(
@@ -479,6 +494,7 @@ function createTool(options: WorkToolsOptions): Tool {
         ...(detail === undefined ? {} : { detail }),
         ...(dependsOn === undefined ? {} : { dependsOn }),
         ...(parallelChildren ? { parallelChildren } : {}),
+        ...(hold ? { hold } : {}),
       };
 
       const operation: WorkOperation = { kind: 'create', item };
