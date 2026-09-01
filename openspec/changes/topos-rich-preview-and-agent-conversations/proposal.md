@@ -87,8 +87,10 @@ v1 冻结那条裁决是只增不减，且盘上已经存在带这个字段的�
 
 上面第 1 条用「`subagent_ask` / `continuable` 从来没接上线」去论证撤销，而**那两样原样
 留在树上**：`tools.ts` 仍注册 `subagent_ask`，它的描述仍对模型说"它保留着自己的上下文，
-不必重述背景"，`subagent_start` 仍让模型在 `one-shot` / `continuable` 之间选一个没有区别
-的值。
+不必重述背景"，`subagent_start` 仍让模型在 `one-shot` / `continuable` 之间选一个**两条路
+都走不到追问**的值——`mode` 并非全然没人读（`registry.ts` 的 `askOne` 靠它分出
+`not-continuable`），但那只是让两个值报的错不同：`one-shot` 撞 `not-continuable`，
+`continuable` 撞 `subagent-not-found`。
 
 **这是不对称的**——用一个已知失效的东西论证撤销另一个，同时让它继续对模型撒谎。之所以
 没在本次一并删：它改变模型手上的工具表，是一次独立的产品决定，不该搭在一次撤销的车上。
