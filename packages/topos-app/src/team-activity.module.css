@@ -462,6 +462,11 @@
  * 全变成「林…」「周…」，而名册的全部意义就是认人。
  *
  * 两者都留 ellipsis：截断是可接受的降级，换行会把一行卡片撑成两行、把下面那两行挤走。
+ *
+ * **「先收职业」靠的是两边收缩因子差两个数量级，不是靠写在注释里。** flexbox 按
+ * `shrink × base` 等比分摊，两边都写 `1` 的话它们是一起收的——中文人名撞不到
+ * （`min-width` 兜住），长英文名会与职业一起被截，那时注释就是假话（复审 finding 5a）。
+ * 职业给 100，于是它先塌到 `min-width: 0`，人名几乎不动。
  */
 .memberName {
   flex: 0 1 auto;
@@ -475,7 +480,7 @@
 }
 
 .memberProfession {
-  flex: 1 1 auto;
+  flex: 1 100 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

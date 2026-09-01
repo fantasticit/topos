@@ -33,7 +33,7 @@ import type { TeamMemberActivity, TeamMemberState, TeamMemberView } from './team
 import styles from './team-activity.module.css';
 
 /**
- * 五档状态各自的说法与色调。**档位的划分与理由在 `TeamMemberState` 那份注释里**，
+ * 七档状态各自的说法与色调。**档位的划分与理由在 `TeamMemberState` 那份注释里**，
  * 这里只管措辞与颜色。
  *
  * 两条不合并：
@@ -44,6 +44,10 @@ import styles from './team-activity.module.css';
  *  - **`blocked` 与 `pending`**：前者会自己往前走（前置一完就就绪），后者不会
  *    （那个人正忙，或者主理人 `hold` 压着）。「未开始」对两种成因都成立，也不承诺会
  *    自动前进——三期把 `hold` 落地之后，「等待中」对被压住的那一半就是一句假话。
+ *  - **`blocked` 与 `stalled`**：前者说得出在等哪一项，后者说不出（受阻的另外三种
+ *    原因）。合成一档就得挑一句说，而挑「等待前置」是替运行时编一个它没说的理由。
+ *  - **`stopped` 与 `settled`**：「已完成」配着右边的 `0/1` 是同一张卡上两句互相
+ *    打脸的话。
  *
  * **色调与进度图例同源**：`blocked` 的暖色、`pending` 的中性灰，与那条分段进度条上
  * 同名档位逐档相同（`PHASE_STATUS` 走的也是 `taskToneOf`）。同一件事在一屏里两种颜色，
@@ -52,7 +56,19 @@ import styles from './team-activity.module.css';
 const STATE_LABELS: Readonly<Record<TeamMemberState, string>> = {
   working: '执行中',
   blocked: '等待前置',
+  /*
+   * **说「受阻」不说「等待前置」**：走到这一档正是因为本端说不出在等什么
+   * （受阻的另外三种原因）。写「等待前置」等于替运行时编一个理由，而这一档四种成因
+   * 里只有一种与前置有关。「受阻」是 `processState('blocked')` 的原词，本仓已有的说法。
+   */
+  stalled: '受阻',
   pending: '未开始',
+  /*
+   * `failed` 与 `cancelled` 合成一档，与进度图例里 `stopped` 那一格逐字相同。
+   * 具体是哪一种由详情卡的状态徽章说（那里走 `processState`，分得出「失败」与
+   * 「已取消」）——徽章这一格答的是"还能不能指望这一位"。
+   */
+  stopped: '已中止',
   settled: '已完成',
   idle: '未分派',
 };
@@ -60,7 +76,9 @@ const STATE_LABELS: Readonly<Record<TeamMemberState, string>> = {
 const STATE_TONES: Readonly<Record<TeamMemberState, AgentTone>> = {
   working: 'blue',
   blocked: 'amber',
+  stalled: 'amber',
   pending: 'slate',
+  stopped: 'rose',
   settled: 'green',
   idle: 'slate',
 };
@@ -90,6 +108,18 @@ function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: st
   if (activity.kind === 'ready') {
     const task = activity.task;
     return { text: `待开始 ${task.code}`, hint: `待开始 ${task.code}「${task.title}」` };
+  }
+  /*
+   * **不说「待开始」**：这一档是受阻，而本端说不出在等什么——说「待开始」是把一条卡住
+   * 的项讲成"排着队等轮到"。只说它卡着，不编原因；到底卡在什么上，转录里那一行有。
+   */
+  if (activity.kind === 'stalled') {
+    const task = activity.task;
+    return { text: `${task.code} 受阻`, hint: `${task.code}「${task.title}」受阻` };
+  }
+  if (activity.kind === 'stopped') {
+    const task = activity.task;
+    return { text: `${task.code} 已中止`, hint: `${task.code}「${task.title}」已中止` };
   }
   const settled = activity.kind === 'settled' ? '已完成全部分派的工作项' : '尚未分派工作项';
   return { text: settled, hint: settled };

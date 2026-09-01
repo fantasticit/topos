@@ -145,11 +145,40 @@ export type TeamMemberActivity =
       readonly blockerOwner?: string | undefined;
     }
   | { readonly kind: 'ready'; readonly task: TeamTaskRef }
+  /**
+   * 这一项**受阻，而本端说不出在等什么**。
+   *
+   * 从 `ready` 里分出来是一次真缺陷的修复，不是洁癖：`ready` 此前被两种语义共用，
+   * 而它们对应的档位相反。**四种受阻里三种落在这一支**——`blockReason` 是
+   * `work_update` 的工具入参（四种取值只有 `awaiting-dependency` 与 `dependsOn` 相关，
+   * 而 `tree.ts` 强制每条 `blocked` 都带原因），第四条路是 `dependsOn` 指向本会话树
+   * 之外的项、被 `nodesOf` 的 `present` 滤掉。
+   *
+   * 合用一个 `kind` 的后果实测过：一位成员卡在「等用户拍板」上，成员卡写「未开始 /
+   * 待开始 t1」，而同一屏的进度图例与提示条都说它受阻——**三句话里错的那一句，恰好
+   * 把唯一需要用户动手的那一项说成了"还没轮到"**。
+   *
+   * **不带 `blocker`**：说不出就不编（与 `active-dock.ts` 的 `dependsOf` 同一条处置）。
+   */
+  | { readonly kind: 'stalled'; readonly task: TeamTaskRef }
+  /**
+   * 手上还有项没交付，而**一件在跑的都没有**——`failed` / `cancelled` 那一档。
+   *
+   * 从 `settled` 的兜底里分出来同样是修一条会在生产上说谎的数字：此前
+   * `activityOf` 只找 `active` / `blocked` / `pending`，一位手上只有一条 `failed`
+   * 项的成员掉进兜底，卡上是「已完成」+「已完成全部分派的工作项」，而右边写着
+   * **0/1**——同一张卡两句互相打脸，真相是"这一项跑砸了，没人在管"。
+   */
+  | { readonly kind: 'stopped'; readonly task: TeamTaskRef }
   | { readonly kind: 'settled' }
   | { readonly kind: 'unassigned' };
 
 /**
- * 一位成员在名册上的**状态档**。五档，与 {@link TeamMemberActivity} 的五个 `kind` 一一对应。
+ * 一位成员在名册上的**状态档**。七档，与 {@link TeamMemberActivity} 的七个 `kind`
+ * 一一对应——**这个一一对应是有意的**：档位由活动那一支定，而活动那一支由工作项的
+ * `phase` 定，中间不许再插一层映射。插了那一层就是这次那条 Critical 的成因：
+ * `ready` 一个 `kind` 被两种 `phase`（`pending` 与 `blocked`）共用，于是屏幕上
+ * 「未开始」与「等待前置」两种说法落在同一条项上。
  *
  * ## `blocked` 与 `pending` 为什么必须分开
  *
@@ -167,7 +196,8 @@ export type TeamMemberActivity =
  * 按**最坏那一种**取：`pending` 那一档说「未开始」，一个对两种成因都成立、且不承诺
  * 会自动前进的词（它也正是进度图例里 `pending` 那一档的用词，同一件事同一个说法）。
  */
-export type TeamMemberState = 'working' | 'blocked' | 'pending' | 'settled' | 'idle';
+export type TeamMemberState =
+  'working' | 'blocked' | 'stalled' | 'pending' | 'stopped' | 'settled' | 'idle';
 
 export interface TeamMemberView {
   /** agent 名。**不上屏**（认得出人名时），只做 key 与分组。 */
@@ -397,18 +427,31 @@ function activityOf(
         ...(owner === undefined ? {} : { blockerOwner: owner }),
       };
     }
-    // 运行时说它卡着、而本端这份树看不出卡在谁身上（两帧之间）：仍然说"在等"，
-    // 但不编一个前置出来——与 `active-dock.ts` 的 `dependsOf` 同一条处置。
-    return { kind: 'ready', task: refOf(blocked) };
+    /*
+     * 运行时说它卡着，而本端这份树说不出卡在谁身上——**受阻的另外三种原因，加上前置
+     * 指到树外那一种**。它**不是 `ready`**：合用那个 `kind` 会让档位落到「未开始」，
+     * 而这一项恰恰是卡住的那一条（整段理由在 `stalled` 那一支的注释里）。
+     */
+    return { kind: 'stalled', task: refOf(blocked) };
   }
   const pending = mine.find((node) => node.phase === 'pending');
-  return pending === undefined ? { kind: 'settled' } : { kind: 'ready', task: refOf(pending) };
+  if (pending !== undefined) {
+    return { kind: 'ready', task: refOf(pending) };
+  }
+  /*
+   * **`settled` 只在手上每一项都 `done` 时才成立。** 少了这一支，一位手上只有失败项
+   * 的成员会被写成「已完成」而分子分母对不上（见 `stopped` 那一支的注释）。
+   */
+  const stopped = mine.find((node) => node.phase === 'stopped');
+  return stopped === undefined ? { kind: 'settled' } : { kind: 'stopped', task: refOf(stopped) };
 }
 
 const MEMBER_STATES: Readonly<Record<TeamMemberActivity['kind'], TeamMemberState>> = {
   executing: 'working',
   awaiting: 'blocked',
+  stalled: 'stalled',
   ready: 'pending',
+  stopped: 'stopped',
   settled: 'settled',
   unassigned: 'idle',
 };

@@ -91,25 +91,36 @@ export function TeamTaskDetail(props: {
       {/*
        * 参考图第二行把「归谁」与「等谁」并成一句，中间一个间隔点。
        *
-       * **那个点只在两边都是肯定陈述时才摆**（评审 finding 7）：一项既没分派、又无
-       * 前置时，无条件渲染会得到「尚未分派给成员 · 无前置工作项」——两句否定句中间
-       * 架着一个分隔符，而参考图那个点分隔的是「归属 X」与「等待 t1」两个**事实**。
+       * **右半那一句只在它有内容可说时才摆，间隔点跟着它走。** 判据是「有归属**或**
+       * 有前置」，不是「两边都是肯定陈述」：
+       *
+       *  - 上一版按后者判，于是「未分派 + 有前置」变成「尚未分派给成员 等待 t1」——
+       *    两句之间只剩一个 4px 的 gap、没有分隔符（复审 finding 5c，**这一档比它修的
+       *    那一档常见**）；
+       *  - 而两边都没有（既没分派、又无前置）时右半确实一个字都不值当说：
+       *    「尚未分派给成员 · 无前置工作项」是两句否定句架着一个分隔符，那一刻真正要
+       *    传达的只有前半句。
+       *
+       * `data-detail-upstream` 与它的 `data-count` **两种情况下都在**：那是结构标记，
+       * 不随措辞消失。
        */}
       <div className={styles.detailRow ?? ''} data-detail-owner="">
         <span className={styles.detailLabel ?? ''}>
           {owner === undefined ? '尚未分派给成员' : `归属 ${owner}`}
         </span>
-        {owner === undefined || upstream.length === 0 ? null : (
-          <span className={styles.detailLabel ?? ''} aria-hidden="true">
-            ·
-          </span>
-        )}
         <span
           className={styles.detailRelation ?? ''}
           data-detail-upstream=""
           data-count={upstream.length}
         >
-          <TeamTaskRelation label="等待" empty="无前置工作项" related={upstream} />
+          {owner === undefined && upstream.length === 0 ? null : (
+            <>
+              <span className={styles.detailLabel ?? ''} aria-hidden="true">
+                ·
+              </span>
+              <TeamTaskRelation label="等待" empty="无前置工作项" related={upstream} />
+            </>
+          )}
         </span>
       </div>
       <div

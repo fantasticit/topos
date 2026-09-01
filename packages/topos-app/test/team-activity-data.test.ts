@@ -197,6 +197,96 @@ describe('边界：成员项全是 pending', () => {
   });
 });
 
+describe('受阻但说不出在等什么（四种受阻里的三种）', () => {
+  /**
+   * **`blockReason` 四种取值里只有 `awaiting-dependency` 与 `dependsOn` 相关**，而
+   * `tree.ts` 强制每条 `blocked` 都带原因——所以这一支是常态不是边角。第四条路是
+   * `dependsOn` 指向本会话树之外的项，被 `nodesOf` 的 `present` 滤掉。
+   *
+   * 此前它与「还没开工」共用 `ready` 这个 `kind`，于是档位落到 `pending`、屏幕上写
+   * 「未开始 / 待开始 t1」，而同一屏的进度图例与提示条都说它受阻——**三句话里错的
+   * 那一句，恰好把唯一需要用户动手的那一项说成了"还没轮到"**。
+   */
+  const AWAITING_USER: readonly WorkItemView[] = [
+    item({
+      id: 'w1',
+      title: '确认投放口径',
+      status: 'blocked',
+      assigneeRef: 'researcher',
+      blocked: { kind: 'awaiting-user', ref: 'req-1' },
+    }),
+  ];
+
+  it('等用户拍板的那一项落 stalled，不是 pending', () => {
+    const member = viewOf(AWAITING_USER).members.find((one) => one.id === 'researcher');
+    expect(member?.activity.kind).toBe('stalled');
+    expect(member?.state).toBe('stalled');
+    expect(member?.state).not.toBe('pending');
+  });
+
+  it('前置指到本会话树之外时同样落 stalled', () => {
+    const view = viewOf([
+      item({
+        id: 'w1',
+        status: 'blocked',
+        assigneeRef: 'researcher',
+        dependsOn: ['w-in-another-session'],
+        blocked: { kind: 'awaiting-dependency', ref: 'w-in-another-session' },
+      }),
+    ]);
+    expect(view.members.find((one) => one.id === 'researcher')?.state).toBe('stalled');
+  });
+
+  it('说得出在等哪一项时仍然是 awaiting，不退到 stalled', () => {
+    const member = viewOf(THREE_ITEMS).members.find((one) => one.id === 'reviewer');
+    expect(member?.activity.kind).toBe('awaiting');
+    expect(member?.state).toBe('blocked');
+  });
+
+  /** **档位与整块面板别的地方一致**：进度图例把它数进 `blocked` 那一格。 */
+  it('它在进度条上仍然计入受阻那一档', () => {
+    const view = viewOf(AWAITING_USER);
+    expect(view.progress.find((one) => one.id === 'blocked')?.count).toBe(1);
+    expect(view.progress.find((one) => one.id === 'pending')?.count).toBe(0);
+  });
+});
+
+describe('手上只剩失败 / 取消项的成员', () => {
+  /**
+   * 此前 `activityOf` 只找 `active` / `blocked` / `pending`，`stopped` 掉进 `settled`
+   * 兜底：卡上是「已完成」+「已完成全部分派的工作项」，右边写着 **0/1**——同一张卡上
+   * 两句互相打脸，而真相是"这一项跑砸了，没人在管"。
+   */
+  it('不许落 settled——分子分母对不上就不是"已完成"', () => {
+    const member = viewOf([
+      item({ id: 'w1', status: 'failed', assigneeRef: 'researcher' }),
+    ]).members.find((one) => one.id === 'researcher');
+    expect(member?.activity.kind).toBe('stopped');
+    expect(member?.state).toBe('stopped');
+    expect(member?.done).toBe(0);
+    expect(member?.total).toBe(1);
+  });
+
+  it('干完一项、跑砸一项时同样不是 settled', () => {
+    const member = viewOf([
+      item({ id: 'w1', status: 'done', assigneeRef: 'researcher' }),
+      item({ id: 'w2', status: 'cancelled', assigneeRef: 'researcher' }),
+    ]).members.find((one) => one.id === 'researcher');
+    expect(member?.state).toBe('stopped');
+    expect(member?.done).toBe(1);
+    expect(member?.total).toBe(2);
+  });
+
+  it('每一项都 done 时才是 settled', () => {
+    const member = viewOf([
+      item({ id: 'w1', status: 'done', assigneeRef: 'researcher' }),
+      item({ id: 'w2', status: 'done', assigneeRef: 'researcher' }),
+    ]).members.find((one) => one.id === 'researcher');
+    expect(member?.state).toBe('settled');
+    expect(member?.done).toBe(member?.total);
+  });
+});
+
 describe('边界：依赖成环', () => {
   const CYCLE: readonly WorkItemView[] = [
     item({ id: 'w1', assigneeRef: 'researcher', dependsOn: ['w3'] }),

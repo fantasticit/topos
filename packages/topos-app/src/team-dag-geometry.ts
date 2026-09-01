@@ -13,6 +13,20 @@
  *
  * 所以几何搬到这里，用例直接断这几个函数的输出：`placeOf` 的 x 随列号严格递增、
  * `edgePathOf` 从**前置的右缘**出、进**后继的左缘**。三个变异各自当场红。
+ *
+ * ## 哪几个方向**没有**被钉住（如实记，别读成"几何全被断住了"）
+ *
+ * 复审实测出来的三条，逐条说明为什么留着：
+ *
+ *  - **`NODE_W` / `NODE_H` 调小**：边那几条断言用的是同一个导出常量
+ *    （`expect(coords.x1).toBe(from.x + NODE_W)`），对尺寸本身是**同义反复**。
+ *    只有「两列不超过内容区」那条不等式钉住了**上界**。这一轮补了一条下界
+ *    （两列必须用掉内容区的大部分），于是 `NODE_W` 两个方向都拦得住；
+ *    **`NODE_H` 的下界仍然没有**——它是排版取舍（一行短号 + 至多两行标题装不装得下），
+ *    不是能从别处算出来的正确性属性，硬编一个阈值只是把主观数字换个地方写。
+ *  - **`ROW_GAP` 要小到 -46 才红**：同一列两个节点的 y 必须严格递增，而负的行距要
+ *    小于 `-NODE_H` 才会让顺序翻过来。中间那一段（0 到 -46）画出来是节点相互重叠，
+ *    用例看不出。同样属于排版取舍，没有钉。
  */
 import type { TeamTaskNode } from './team-activity-data.js';
 
@@ -98,11 +112,22 @@ export function edgesOf(placed: readonly DagPlacement[]): readonly DagEdge[] {
   );
 }
 
-/** 画布要多大。空图不该走到这里（`TeamDag` 先判了），因此不做空表兜底。 */
+/**
+ * 画布要多大。**两个方向都要加上节点自己那一格**——只取最大坐标的话，最后一列 / 最后
+ * 一行的节点会被 SVG 裁掉半截，而屏幕上的表现是那几条连线断在半空。
+ *
+ * **空表返回零而不是 `-Infinity`。** `TeamDag` 确实先判了空图，但这是一个**导出的
+ * 纯函数**——它不该假设调用方替它挡住了什么（这份文件自己的用例就在直接调它）。
+ * `Math.max()` 无参回 `-Infinity`，那个值传给 `width` / `height` 属性会让整块画布
+ * 消失，而没有任何一处会报错。
+ */
 export function canvasSizeOf(placed: readonly DagPlacement[]): {
   width: number;
   height: number;
 } {
+  if (placed.length === 0) {
+    return { width: 0, height: 0 };
+  }
   return {
     width: Math.max(...placed.map((one) => one.x)) + NODE_W,
     height: Math.max(...placed.map((one) => one.y)) + NODE_H,

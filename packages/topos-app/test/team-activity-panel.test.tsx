@@ -240,6 +240,31 @@ describe('团队定义读不出来时的降级', () => {
     expect(document.querySelector('[data-team-broken]')).toBeNull();
     expect(document.querySelector('[data-team-leader]')).not.toBeNull();
   });
+
+  /**
+   * **`known === false` 与「名册为空」不是同一件事**（复审 finding 2）：树上带
+   * `assigneeRef` 的项照样会 fail open 出成员卡（会话先用好的 `TEAM.md` 跑过、之后
+   * 配置被改坏，就是这一形态）。那一刻那句「主理人与成员名单为空」紧挨着一行
+   * 「成员 1」，是屏幕上的假话。
+   *
+   * 断的是**这两句不是同一句**，不是它们各自的措辞。
+   */
+  it('名册非空时那条提示换一句说法，且成员卡照常在', () => {
+    renderTeamPanel({
+      summon: BROKEN,
+      tree: [item({ id: 'w1', status: 'in_progress', assigneeRef: 'ghost' })],
+    });
+    const withRoster = document.querySelector('[data-team-broken]')?.textContent ?? '';
+    expect(document.querySelectorAll('[data-team-member]')).toHaveLength(1);
+
+    cleanup();
+    renderTeamPanel({ summon: BROKEN, tree: [] });
+    const empty = document.querySelector('[data-team-broken]')?.textContent ?? '';
+    expect(document.querySelectorAll('[data-team-member]')).toHaveLength(0);
+
+    expect(withRoster).not.toBe('');
+    expect(withRoster).not.toBe(empty);
+  });
 });
 
 describe('主理人卡', () => {
@@ -326,6 +351,39 @@ describe('成员名册', () => {
     expect(
       document.querySelector('[data-team-member="reviewer"]')?.getAttribute('data-member-state'),
     ).toBe('blocked');
+  });
+
+  /**
+   * **受阻但说不出在等什么的那一档，不许显示成「未开始」**（复审 Critical）。
+   *
+   * 实测形态：同一块面板里成员卡说「未开始」，而进度图例说「等待前置 1」、提示条说
+   * 「t1 正在等待前置工作项」——三句话里错的那一句，恰好把唯一需要用户动手的那一项
+   * 说成了"还没轮到"。断在档位上，不断那三个词。
+   */
+  it('等用户拍板的成员卡落 stalled 档，且与进度那一档不矛盾', () => {
+    renderTeamPanel({
+      tree: [
+        item({
+          id: 'w1',
+          title: '确认投放口径',
+          status: 'blocked',
+          assigneeRef: 'researcher',
+          blocked: { kind: 'awaiting-user', ref: 'req-1' },
+        }),
+      ],
+    });
+    const card = document.querySelector('[data-team-member="researcher"]');
+    expect(card?.getAttribute('data-member-state')).toBe('stalled');
+    expect(card?.getAttribute('data-member-state')).not.toBe('pending');
+    expect(document.querySelector('[data-progress-segment="pending"]')).toBeNull();
+  });
+
+  it('手上只剩失败项的成员不显示成已完成', () => {
+    renderTeamPanel({ tree: [item({ id: 'w1', status: 'failed', assigneeRef: 'researcher' })] });
+    const card = document.querySelector('[data-team-member="researcher"]');
+    expect(card?.getAttribute('data-member-state')).toBe('stopped');
+    expect(card?.getAttribute('data-member-done')).toBe('0');
+    expect(card?.getAttribute('data-member-total')).toBe('1');
   });
 
   /**
@@ -552,9 +610,33 @@ describe('选中项详情', () => {
    */
   it('既没分派又无前置时，那一行不出现悬空的间隔点', () => {
     renderTeamPanel({ tree: [item({ id: 'w1', status: 'in_progress', assignee: 'self' })] });
+    // `data-count` 在内层 `[data-detail-upstream]` 上，断 `[data-detail-owner]` 没有它
+    // 是一条恒真的死断言（复审 finding 5b），删掉——下面这条才有区分力。
+    expect(document.querySelector('[data-detail-owner]')?.textContent ?? '').not.toContain('·');
+  });
+
+  /**
+   * **「未分派 + 有前置」这一档比上面那一档常见**（复审 finding 5c）：上一版按
+   * 「两边都是肯定陈述」判，于是这里变成「尚未分派给成员 等待 t1」——两句之间只剩一个
+   * 4px 的 gap、没有分隔符。
+   */
+  it('未分派但有前置时，那个间隔点仍然在', () => {
+    renderTeamPanel({
+      tree: [
+        item({ id: 'w1', status: 'in_progress', assignee: 'self' }),
+        item({
+          id: 'w2',
+          status: 'blocked',
+          assignee: 'self',
+          dependsOn: ['w1'],
+          blocked: { kind: 'awaiting-dependency', ref: 'w1' },
+        }),
+      ],
+    });
+    fireEvent.click(document.querySelector('[data-dag-node="w2"]') as HTMLElement);
     const row = document.querySelector('[data-detail-owner]');
-    expect(row?.getAttribute('data-count')).toBe(null);
-    expect(row?.textContent ?? '').not.toContain('·');
+    expect(row?.querySelector('[data-detail-upstream]')?.getAttribute('data-count')).toBe('1');
+    expect(row?.textContent ?? '').toContain('·');
   });
 
   it('两边都是肯定陈述时那个间隔点在', () => {

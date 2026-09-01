@@ -29,6 +29,7 @@ import {
   COL_GAP,
   NODE_H,
   NODE_W,
+  ROW_GAP,
   PANEL_CONTENT_WIDTH,
   PANEL_PADDING,
   PANEL_WIDTH,
@@ -132,9 +133,50 @@ describe('依赖边从前置的右缘出、进后继的左缘', () => {
  * 上一版是 `NODE_W = 132` / `COL_GAP = 34` → 两列 298，而内容区 294：**溢出 4px**，
  * 每次打开都要横向拨一下。这一条钉住那个关系，不钉具体像素长什么样。
  */
-describe('画布宽度落在面板内容区之内', () => {
+describe('画布尺寸', () => {
+  /**
+   * **两个方向都要加上节点自己那一格**（复审 finding 4：上一版一个 `.height` 断言都
+   * 没有）。去掉 `+ NODE_H` 的话，最后一行节点的连线在真浏览器里被 SVG 裁掉，而
+   * 2377 条用例一条都不红。
+   */
+  it('高度是最后一行的顶 + 一个节点高', () => {
+    const placed = placeOf(
+      tasksOf([
+        item({ id: 'w1', assigneeRef: 'researcher' }),
+        item({ id: 'w2', assigneeRef: 'researcher' }),
+      ]),
+    );
+    expect(canvasSizeOf(placed).height).toBe(NODE_H * 2 + ROW_GAP);
+  });
+
+  it('单行的图高度就是一个节点高', () => {
+    expect(canvasSizeOf(placeOf(tasksOf([item({ id: 'w1' })]))).height).toBe(NODE_H);
+  });
+
+  /**
+   * **空表回零，不是 `-Infinity`。** `TeamDag` 确实先判了空图，但这是个导出的纯函数
+   * ——这条用例本身就在直接调它。`-Infinity` 传给 `width` / `height` 会让整块画布消失，
+   * 而没有任何一处会报错。
+   */
+  it('空表回零，不回 -Infinity', () => {
+    expect(canvasSizeOf([])).toEqual({ width: 0, height: 0 });
+  });
+
   it('两列的图不横向溢出', () => {
     expect(canvasSizeOf(placeOf(CHAIN)).width).toBeLessThanOrEqual(PANEL_CONTENT_WIDTH);
+  });
+
+  /**
+   * **下界：两列必须真的用掉内容区的大部分。**
+   *
+   * 只有上界的话，把 `NODE_W` 调小杀不死任何一条（边那几条断言用的是同一个常量，
+   * 对尺寸是同义反复）——而缩窄节点的代价是标题全变成省略号，那正是节点上唯一的信息。
+   * 0.85 这个系数是**主观下限**，如实说：它挡的是"缩掉一大截"，不是某个算得出来的
+   * 正确值。`NODE_H` / `ROW_GAP` 的下界仍然没有钉，理由写在
+   * `team-dag-geometry.ts` 的文件头。
+   */
+  it('两列也不该缩得只剩内容区的一小半', () => {
+    expect(canvasSizeOf(placeOf(CHAIN)).width).toBeGreaterThan(PANEL_CONTENT_WIDTH * 0.85);
   });
 
   it('单列的图当然也不溢出', () => {
