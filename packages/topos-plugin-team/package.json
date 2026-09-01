@@ -18,6 +18,10 @@
       "types": "./dist/blackboard-cursor.d.ts",
       "import": "./dist/blackboard-cursor.js"
     },
+    "./member-ref": {
+      "types": "./dist/member-ref.d.ts",
+      "import": "./dist/member-ref.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

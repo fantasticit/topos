@@ -61,7 +61,7 @@ function itemFor(member: string): WorkItem {
     detail: '细节在这里',
     status: 'in_progress',
     scope: 'session',
-    assignee: memberAssignee(member),
+    assignee: memberAssignee(TEAM.name, member),
     origin: { kind: 'model' },
   } as WorkItem;
 }
@@ -481,7 +481,7 @@ describe('改派之后，旧成员的结论换一个主题', () => {
     await store.apply([{ kind: 'create', item: { ...item, status: 'pending' } }]);
     await store.apply([{ kind: 'update', id: item.id, status: 'in_progress' }]);
     if (to !== undefined) {
-      await store.apply([{ kind: 'update', id: item.id, assignee: memberAssignee(to) }]);
+      await store.apply([{ kind: 'update', id: item.id, assignee: memberAssignee(TEAM.name, to) }]);
     }
     const starter = createMemberStarter(fixture.run, base, {
       members: createMemberRegistry(),

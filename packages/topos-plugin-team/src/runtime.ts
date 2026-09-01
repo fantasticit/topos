@@ -339,6 +339,11 @@ function memberFieldDescription(team: TeamRuntimeConfig): string {
  */
 function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
   const self = team.actor.member;
+  /*
+   * **团队名取的是这一轮带着的那个团**（`team.actor.team`），不是入参里的任何东西：
+   * 模型只能在自己所在的团里建项，而 `ref` 的团队限定正是靠这一点才是可信的。
+   */
+  const teamName = team.actor.team;
   return {
     name: 'member',
     description: '团队成员',
@@ -346,7 +351,7 @@ function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
     parse: (input): WorkAssignee | null => {
       const raw = (input as Record<string, unknown> | null)?.member;
       const member = typeof raw === 'string' && raw !== '' ? raw : self;
-      return member === undefined || member === '' ? null : memberAssignee(member);
+      return member === undefined || member === '' ? null : memberAssignee(teamName, member);
     },
     /*
      * **成员身份下缺省是"本人"，不是 `self`。** `self` 在团队语境里不可归因，而
@@ -354,7 +359,7 @@ function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
      * 没写 assignee 的建项都会被判越权——而它明明只是没写而已。
      * 团长那一档不接管：返回 `undefined` 就是"照旧落 `self`"。
      */
-    ...(self === undefined ? {} : { fallback: (): WorkAssignee => memberAssignee(self) }),
+    ...(self === undefined ? {} : { fallback: (): WorkAssignee => memberAssignee(teamName, self) }),
   };
 }
 

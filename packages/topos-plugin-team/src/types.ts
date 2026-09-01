@@ -17,6 +17,8 @@
 import type { ExpertName } from '@topos/core';
 import type { ExtensionAssignee, WorkAssignee } from '@topos/plugin-work';
 
+import { MEMBER_ASSIGNEE_KIND, memberRefOf } from './member-ref.js';
+
 export type TeamName = string;
 /**
  * 团专属流程的名字。
@@ -102,33 +104,37 @@ export interface TeamConfig {
 }
 
 /**
- * 团队成员这一支执行者的**派发键**（`topos-pluggable-core` D5 的另一半）。
+ * 派发键与 `ref` 的构造**都搬去了 `member-ref.ts`**，这里只是转出去。
  *
- * `WorkAssignee` 此前有一支硬编码的 `{ kind: 'member', member }`，住在工作项那一块的
- * 类型里——那等于让工作项认识团队。现在它是一个 `ExtensionAssignee` 信封：
- * `extKind` 就是这个常量，`params.member` 是本包自己认识的那个字段。
- *
- * **这个字符串同时是三样东西的键**，且必须是同一个：执行体注册表的键、
- * `dispatchKeyOf` 的返回值（也就是 `WorkItemView.assignee` 的线上取值）、
- * 以及编排权判定「这是谁的节点」的判据。分开写就等于让三处慢慢分叉。
+ * 搬家的理由：`ref` 的格式此前只有构造没有解析，于是消费者各自拆字符串或者干脆不拆
+ * （界面把整串 `ref` 当人名印了出来）。构造与解析必须成对存在，而解析要给 webview 引，
+ * 引不动这个文件——它连着 `@topos/plugin-work` 的类型与整棵运行时。完整论证在那边的文件头。
  */
-export const MEMBER_ASSIGNEE_KIND = 'topos.team.member';
+export { MEMBER_ASSIGNEE_KIND, memberRefOf };
 
 /**
  * 造一支成员执行者。**只此一处**——手拼信封的地方多一处就多一个拼错的机会。
  *
- * **同一个成员名写两处，这份冗余是有意的**（`topos-team-orchestration` D1）：
+ * **身份与参数写两处，这份冗余是有意的**（`topos-team-orchestration` D1），而且两处
+ * 装的**不是同一个值**：
  *
- *  - `ref` 是**身份**，它上线（`WorkItemView.assigneeRef`），界面据它把工作项与
- *    名册对起来；
- *  - `params.member` 是本包自己认识的参数，**保留不删**——`memberParamsOf` 是编排权
- *    判定的支点（`authority.ts`），它逐字段校验类型而不是 `as`，那条纪律不该为省一个
- *    字段而放弃。
+ *  - `ref` 是**身份**，它上线（`WorkItemView.assigneeRef`），界面据它把工作项与名册
+ *    对起来，工作项那一块据它判并发。**它带团队限定**——成员名只在团内唯一，
+ *    两个团各有一位 `reviewer` 时裸成员名会让它们共用一把并发键（论证见 `member-ref.ts`）。
+ *  - `params.member` 是**裸成员名**，是本包自己认识的参数，**保留不删**——`memberParamsOf`
+ *    是编排权判定的支点（`authority.ts`），它逐字段校验类型而不是 `as`，那条纪律不该
+ *    为省一个字段而放弃。
  *
- * 两处恒等由 `test/member-assignee-ref.test.ts` 钉住：只改一处当场红。
+ * 两处不再恒等，因此那条锁也换了形态：钉的是 `memberOfRef(ref)` 拆回来等于入参
+ * （`test/member-ref.test.ts` 的 Wire 一条）。
  */
-export function memberAssignee(member: MemberName): ExtensionAssignee {
-  return { kind: 'extension', extKind: MEMBER_ASSIGNEE_KIND, params: { member }, ref: member };
+export function memberAssignee(team: TeamName, member: MemberName): ExtensionAssignee {
+  return {
+    kind: 'extension',
+    extKind: MEMBER_ASSIGNEE_KIND,
+    params: { member },
+    ref: memberRefOf(team, member),
+  };
 }
 
 /**

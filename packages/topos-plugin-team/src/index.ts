@@ -16,7 +16,8 @@
  *
  * ## 各模块守什么
  *
- *  - `types.ts`：形状与词汇表，以及**这一支执行者的信封**（D5：`MEMBER_ASSIGNEE_KIND`）；
+ *  - `types.ts`：形状与词汇表，以及**这一支执行者的信封**（D5）；
+ *  - `member-ref.ts`：派发键与实例身份 `ref` 的**构造与解析**，零运行时依赖、界面直引；
  *  - `parse.ts` / `serialize.ts` / `grammar.ts`：团章的读写；
  *  - `authority.ts`：编排权，**纯函数**，判定只此一处；
  *  - `blackboard.ts`：成员之间唯一的间接通道；
@@ -51,8 +52,23 @@
  */
 import './register.js';
 
+/**
+ * 成员实例身份（`ref`）的构造与解析。**必须成对转出去**：造它的是本包，
+ * 而拆它的是宿主控制面与桌面界面——只转出构造的那半年正是这次事故的根因
+ * （界面拆不动，就把整串 `ref` 当人名印了出来）。
+ *
+ * **界面走的不是这个入口，是 `@topos/plugin-team/member-ref`**：这一份连着
+ * `runtime.ts`（`node:path` / `node:url`），webview 引进去的失败形态是白屏。
+ * 那个窄入口就是下面这个模块本身，因此两条路上是同一份实现。
+ */
 export {
   MEMBER_ASSIGNEE_KIND,
+  memberOfRef,
+  memberRefOf,
+  type MemberRefParts,
+} from './member-ref.js';
+
+export {
   TEAM_ERROR_CODES,
   TEAM_ROLES,
   TeamError,
