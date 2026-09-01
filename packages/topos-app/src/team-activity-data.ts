@@ -75,10 +75,27 @@ const PHASE_STATUS: Readonly<Record<TeamTaskPhase, WorkViewStatus>> = {
   stopped: 'failed',
 };
 
-/** 图例上每一档的说法。**术语走 `rules/user-facing-copy.md` 那张表**：不是「任务」。 */
+/**
+ * 图例上每一档的说法。**术语走 `rules/user-facing-copy.md` 那张表**：不是「任务」。
+ *
+ * ## `blocked` 那一档为什么是「受阻」而不是「等待前置」
+ *
+ * **粗分类可以少说，不能说错。** 这一格数的是 `phase === 'blocked'`，而受阻有四种成因
+ * ——`blockReason` 的四种取值里只有 `awaiting-dependency` 与 `dependsOn` 相关，加上前置
+ * 指到本会话树之外那一种，**三种与前置无关**。写「等待前置」的话，一项 `awaiting-user`
+ * 被数进那一格，用户读到的是"它在等别的工作项"，而真相是**"它在等你"**——那是字面错误，
+ * 不是粒度粗。
+ *
+ * 而且它此前与成员卡那一档不同源：成员卡说「受阻」、图例说「等待前置」，**同一个产品里
+ * 同一个状态两个说法**，正是这个仓库反复在修的那类毛病（「队长 / 主理人」那次同理）。
+ *
+ * **具体信息在说得出的地方说**：依赖图画的就是前置关系，详情卡第二行说得出「等待 t1」，
+ * 成员卡在解析得出前置时也说「等待前置」。这一格是分档统计，用一个对四种成因都成立的
+ * 词才是它该干的事——「受阻」是 `processState('blocked')` 的原词，本仓已有的说法。
+ */
 const PHASE_LABELS: Readonly<Record<TeamTaskPhase, string>> = {
   active: '进行中',
-  blocked: '等待前置',
+  blocked: '受阻',
   pending: '未开始',
   done: '已交付',
   stopped: '已中止',

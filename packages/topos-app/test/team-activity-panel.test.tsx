@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ActiveDock } from '@/ActiveDock.js';
+import { teamActivityViewOf } from '@/team-activity-data.js';
 import type { SummonCard } from '@/summon-catalog.js';
 import type { SummonPort } from '@/use-summon.js';
 import type { TeamBoardData } from '@/team-board-data.js';
@@ -333,6 +334,45 @@ describe('提示条', () => {
     renderTeamPanel();
     const text = document.querySelector('[data-team-hint]')?.textContent ?? '';
     expect(text).toContain('t3 ');
+  });
+
+  /**
+   * **图例与提示条对受阻用同一个词。**
+   *
+   * 两处都由 `phase === 'blocked'` 派生，却各写各的措辞——此前图例说「等待前置」而提示条
+   * 说「正在等待前置工作项」、成员卡说「受阻」，**同一个产品里同一个状态三个说法**，
+   * 而其中「等待前置」对四种成因里的三种是字面错误（一项在等用户拍板的工作项被说成
+   * "在等别的工作项"）。
+   *
+   * **这一条不断文案**：期望值是从派生层那一份 `label` 现取的（与
+   * `active-dock-panel.test.tsx` 拿 `processState('blocked')` 对拍是同一个路数），
+   * 一次正常的措辞调整只要两处一起改就照样绿。它守的是**两处不许分岔**——
+   * 单改任意一处，这条当场红。
+   */
+  it('图例与提示条对受阻用同一个词，不许分岔', () => {
+    renderTeamPanel();
+    const word =
+      teamActivityViewOf({ card: TEAM, tree: TREE, unread: 0 }).progress.find(
+        (segment) => segment.id === 'blocked',
+      )?.label ?? '';
+    expect(word).not.toBe('');
+    expect(document.querySelector('[data-progress-legend="blocked"]')?.textContent ?? '').toContain(
+      word,
+    );
+    expect(document.querySelector('[data-team-hint]')?.textContent ?? '').toContain(word);
+  });
+
+  /**
+   * **哨兵，不是区分力断言**（照本仓既有的写法如实标注）：措辞本身机检不了
+   * （`topos/no-presentation-assertion` 禁止断言文案），这一条只钉住那两格**存在**、
+   * 且档位标识是 `blocked`。上面那条才有区分力。
+   */
+  it('受阻那一档在图例与提示条上各占一格', () => {
+    renderTeamPanel();
+    expect(document.querySelector('[data-progress-legend="blocked"]')).not.toBeNull();
+    expect(document.querySelector('[data-team-hint]')?.getAttribute('data-hint-kind')).toBe(
+      'blocked',
+    );
   });
 
   it('一项工作项都没有时不摆提示条', () => {
