@@ -338,8 +338,16 @@ export function createSubagentSuite(
        */
       ...(config.ask === undefined ? {} : { ask: config.ask }),
       /*
-       * **中止信号从这一层给**：工具面拿不到 `RunContext`，不递的话用户按停之后
-       * 那道题还挂在界面上，而它等的那次运行早就没了。
+       * **中止信号从这一层给**：工具面拿不到 `RunContext`，只有这里握着 `run.signal`。
+       *
+       * **它今天一次都没被兑现，如实记在这里。** 信号一路传到 `ask(request, { signal })`，
+       * 而两个组合根的应答方**都只接 `request` 一个形参、把 `context` 整个丢掉**
+       * （`topos-host` 的 `run-driver.ts`、`topos-cli` 的 `runtime-run-body.ts`）。
+       * 桌面上用户按停之后那道题之所以不会一直挂着，靠的是收尾时的 `dropSession`，
+       * 与这个信号无关。
+       *
+       * 仍然递：这是应答方**接得到**它的唯一途径，哪天谁想按信号收场就不必再改一遍
+       * 这条链。样板 `install-tool.ts` 是同一形态、同一处境。
        */
       signal: run.signal,
     }),

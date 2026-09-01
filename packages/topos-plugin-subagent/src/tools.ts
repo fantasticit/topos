@@ -63,10 +63,13 @@ export const SUBAGENT_RETRY_OF_FIELD = 'retry_of';
 export const MAX_SUBAGENT_RETRIES = 2;
 
 /**
- * 派发确认那道题的两个选项。**没有默认项**——回车不该等于同意。
+ * 派发确认那道题的两个选项。**摆放顺序是安全属性，见 `confirmRequest`。**
  *
- * 转出是刻意的（与 `SKILL_INSTALL_CHOICES` 同一条理由）：宿主界面与用例都得按同一个
- * id 认人，抄一份字面量过去，改名那天工具会在「用户明明点了同意」的情况下拒绝派发。
+ * 转出是给**用例**用的：桌面与命令行两侧的接线用例都要按同一个 id 认人，抄一份字面量
+ * 到用例里，改名那天用例仍然绿着而工具会在「用户明明点了同意」的情况下拒绝派发。
+ *
+ * **产线代码里没有第二个引用点**：两个宿主的界面都把请求里的 id 原样回递，不认识
+ * 这两个字面量（`SKILL_INSTALL_CHOICES` 的处境一字不差）。
  */
 export const SUBAGENT_DISPATCH_CHOICES = { yes: 'dispatch', no: 'reject' } as const;
 
@@ -412,46 +415,111 @@ function expertsTool(options: SubagentToolsOptions): Tool {
 }
 
 /**
+ * 这位专家的**执行权限**在屏幕上叫什么。
+ *
+ * 名字取那张唯一的档位表（`topos-app` 的 `sandbox-labels.ts` 的 `SANDBOX_MODE_LABELS`：
+ * 「只读」/「可写入工作区」/「完全访问」），字段名取表单上的「执行权限」。**本包依赖
+ * 不到界面**，因此与 `plugin-automation` 的 `task-doc.ts`、`topos-cli` 的
+ * `automation-format.ts` 同一条纪律：只能靠几处说同一个词对齐，改那张表时一起改这里。
+ *
+ * 括号里那半句说的是**能力**不是边界（`sandbox-labels.ts` 文件头的裁决）：它写得进
+ * 工作区，不等于它只写得进工作区。
+ */
+const EXPERT_MODE_LABELS: Readonly<Record<string, string>> = {
+  'read-only': '只读（不会改动任何文件）',
+  'workspace-write': '可写入工作区（会新建或改动文件）',
+  'danger-full-access': '完全访问（不受工作区边界约束）',
+};
+
+/**
+ * 确认卡上那两格判断依据：这位专家是干什么的、它动不动得了文件。
+ *
+ * **缺席就说缺席，不替它编一个**。专家配置可以来自插件、来自用户目录、来自将来的
+ * 专家市场（`expert/types.ts` 文件头），因此这两格都可能是空的——那时如实说「未提供」
+ * 比补一句听着像事实的默认值好：后者会让用户以为自己看过了。
+ */
+function expertFactsOf(resolved: ResolvedExpert): string {
+  const description = (resolved.description ?? '').trim();
+  return (
+    `专家简介：${description === '' ? '该专家未提供简介。' : description}\n` +
+    `执行权限：${EXPERT_MODE_LABELS[resolved.mode] ?? '未声明'}`
+  );
+}
+
+/**
  * 派发之前问用户的那一句。
  *
- * **问得足够具体**：专家名 + 任务说明**全文**。截断它等于让用户对着一段省略号点同意——
- * 而这一档要守的恰恰是那段文字本身：`SubagentSpec.task` 是子代理唯一的输入
- * （`types.ts`：它看不到父代理的历史），产出质量的方差几乎全部来自这里。
+ * **问得足够具体**：专家名 + 它的简介与执行权限 + 任务说明**全文**。
+ *
+ * 截断任务说明等于让用户对着一段省略号点同意——而这一档要守的恰恰是那段文字本身：
+ * `SubagentSpec.task` 是子代理唯一的输入（`types.ts`：它看不到父代理的历史），产出
+ * 质量的方差几乎全部来自这里。而只报一个专家标识同样不构成信息：**「这位专家会不会
+ * 往工作区写盘」就在同一次解析的返回值里**（`ResolvedExpert.mode`），不说等于让用户
+ * 对着一个 slug 做授权判断。
+ *
+ * **`toolNames` 刻意不摆**：那是一串内部标识（`Read` / `Bash` / …），照抄给用户违反
+ * `rules/user-facing-copy.md` 的第一条，而它要回答的那个问题（会不会动文件）已经由
+ * 执行权限那一格答完了。
+ *
+ * ## 「暂不执行」排在第一位，这是安全属性不是排版
+ *
+ * 桌面那张选择卡（`topos-app` 的 `ComposerChoiceCard`）高亮项初值就是 `choices[0]`、
+ * 卡片一出现即抢焦点、空草稿回车直接提交高亮项——**于是 `choices[0]` 就是"随手一个
+ * 回车"的落点**。同意排第一的话，一次肌肉记忆的回车就把子代理派出去了，而命令行上
+ * 同一个回车（空输入、无 `choiceId`）判的是拒绝：同一道闸在两个宿主上语义相反，
+ * 相反的那一边还是危险的那一边。
+ *
+ * 本仓自己认这条规矩——`ComposerAnswer` 专门对 `permission` 请求 `preventDefault`
+ * 掉 Enter，理由就是不许让肌肉记忆决定授权。这里选的是同向的另一种办法：**默认项
+ * 落在拒绝上**。一个歧义的点头比明确的拒绝危险得多，而判错的代价只是模型多问一次。
  *
  * `allowCustom` 让用户可以不选选项、直接写一句话。**自由文本本身即视为不同意 + 理由**：
  * 不做成"用户直接改写任务说明"，是因为那会让模型的上下文与实际派出去的任务不一致，
  * 它对回来那份报告的解读就建在一个错误前提上。
  */
-function confirmRequest(expert: string, task: string): InputRequest {
+function confirmRequest(expert: string, task: string, resolved: ResolvedExpert): InputRequest {
   return {
     type: 'input',
     prompt:
-      `即将委派专家「${expert}」执行以下任务。任务说明是子代理唯一的输入——` +
-      '它读不到本次会话的历史，执行结果完全取决于这段说明是否完整。\n\n' +
+      `即将委派专家「${expert}」执行以下任务。\n` +
+      `${expertFactsOf(resolved)}\n\n` +
+      '任务说明是子代理唯一的输入——它读不到本次会话的历史，' +
+      '执行结果完全取决于这段说明是否完整。\n\n' +
       `${task}\n\n` +
       '确认无误请选择「开始执行」；需要调整请选择「暂不执行」，' +
       '或直接写下需要修改的地方，该内容会原样回传，作为改写任务说明的依据。',
+    /*
+     * **拒绝在前、同意在后。** 顺序即默认项，理由见上。换回去的后果在
+     * `subagent-dispatch-confirm.test.ts` 与 `topos-app` 那条回车用例上各红一次。
+     */
     choices: [
-      { id: SUBAGENT_DISPATCH_CHOICES.yes, label: '开始执行' },
       { id: SUBAGENT_DISPATCH_CHOICES.no, label: '暂不执行' },
+      { id: SUBAGENT_DISPATCH_CHOICES.yes, label: '开始执行' },
     ],
     allowCustom: true,
   };
 }
 
 /**
- * 用户写的那句话。**只有他没选选项时才算理由**。
+ * 用户写的那句话。**只有他一个选项都没选时才算理由**。
  *
  * 选中一个选项时两端递回来的 `value` 都是那个选项的**标签**（桌面 `ComposerChoiceCard`
  * 的 `choice.label`、命令行 `choiceAnswer` 同形），把它当理由抄给模型，模型会读到一句
  * 「暂不执行」并据此改写任务说明——那不是理由，是它自己刚才看到的按钮名。
+ *
+ * **`choiceIds` 一并守住**：`InputResponder` 的返回形状里还有这一格（多选时用），而
+ * 那时 `value` 是**若干个标签拼起来的一串**（`ComposerChoiceCard` 的 `join('、')`）。
+ * 本工具问出去的那道题不带 `multiple`，两端今天都产不出这个形状——所以这不是活 bug，
+ * 是一个缺口：多认一个字段的代价是一行，而漏掉它的现象是模型读到一串按钮名。
  */
 function reasonOfAnswer(answer: {
   readonly outcome: string;
   readonly value?: string | undefined;
   readonly choiceId?: string | undefined;
+  readonly choiceIds?: readonly string[] | undefined;
 }): string {
-  if (answer.outcome !== 'answered' || answer.choiceId !== undefined) {
+  const picked = answer.choiceId !== undefined || (answer.choiceIds ?? []).length > 0;
+  if (answer.outcome !== 'answered' || picked) {
     return '';
   }
   return (answer.value ?? '').trim();
@@ -479,12 +547,13 @@ async function dispatchRefusal(
   options: SubagentToolsOptions,
   expert: string,
   task: string,
+  resolved: ResolvedExpert,
 ): Promise<ToolResult | undefined> {
   const ask = options.ask;
   if (ask === undefined) {
     return undefined;
   }
-  const answer = await ask(confirmRequest(expert, task), { signal: options.signal });
+  const answer = await ask(confirmRequest(expert, task, resolved), { signal: options.signal });
   if (answer.outcome === 'unavailable') {
     return undefined;
   }
@@ -534,7 +603,12 @@ function startTool(options: SubagentToolsOptions): Tool {
          * 排在重发判定之前：拼错名字是这两者里更常见、也更早就该拦下的那一个，
          * 而两条路都要求"一条工作项都不落"，谁先谁后不影响那个后置条件。
          */
-        await options.resolveExpert(expert);
+        /*
+         * **返回值要用**：`ResolvedExpert` 带着简介与执行权限，而下面那次确认正要把
+         * 这两样摆给用户看。丢掉它等于让用户对着一个内部标识做授权判断，而它就在
+         * 手边、**不多一次 IO**（同一个按名缓存的解析器，见 `resolveExpert` 的说明）。
+         */
+        const resolved = await options.resolveExpert(expert);
         // **判在建容器之前**：指错了标识或者已经试到头时，一条容器项都不该被建出来。
         const rejected =
           retryOf === undefined ? undefined : await retryProblem(options.work, retryOf);
@@ -549,7 +623,7 @@ function startTool(options: SubagentToolsOptions): Tool {
          * （`skill_install` 文件头写着同一条纪律）；排在后面的话，一次被否决的派发
          * 会在树上留下容器项——与"未知专家名当场失败"那条要守的后置条件正好相反。
          */
-        const refused = await dispatchRefusal(options, expert, task);
+        const refused = await dispatchRefusal(options, expert, task, resolved);
         if (refused !== undefined) {
           return refused;
         }

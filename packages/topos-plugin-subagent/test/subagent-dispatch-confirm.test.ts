@@ -44,9 +44,12 @@ const CTX = {} as ToolContext;
 /** 本组用例不测专家解析（那是 `subagent-unknown-expert.test.ts` 的活）：一律放行。 */
 const ANY_EXPERT = async (): Promise<ResolvedExpert> => ({}) as ResolvedExpert;
 
+/** 这位专家的简介与档位都是**真的**：确认卡要把这两样摆给用户看。 */
+const SCOUT_DESCRIPTION = '大范围检索，读完给一份结论。';
+
 const SCOUT = JSON.stringify({
   name: 'scout',
-  description: '大范围检索，读完给一份结论。',
+  description: SCOUT_DESCRIPTION,
   tools: ['Read'],
   mode: 'read-only',
 });
@@ -305,5 +308,113 @@ describe('派子代理之前的那一次确认', () => {
 
     expect(result.ok).toBe(false);
     expect(harness.asked).toEqual([]);
+  });
+
+  /**
+   * **重发那条路上也一样：参数没对之前不打扰用户。**
+   *
+   * 这一条守的是 `dispatchRefusal` 与 `retryProblem` 的**先后**。它此前没有任何用例——
+   * 现有的两条（专家名不存在、task 空串）都在 `retryProblem` 根本不会跑的那条路上，
+   * 于是把提问提到重发判定之前，整套用例照绿。
+   *
+   * `retry_of` 指着一个不存在的标识：这次调用注定失败，为它弹一次窗等于让用户替一个
+   * 错参数点头，而他点了同意也只会换来一句「没有标识为 … 的工作项」。
+   */
+  it('重发指着一条不存在的记录时，一次都不打扰用户', async () => {
+    const harness = await makeStart({ ask: AGREE });
+
+    const result = await run(harness.start, {
+      expert: 'scout',
+      task: '把 A 模块读一遍',
+      retry_of: 'no-such-item',
+    });
+
+    expect(result.ok).toBe(false);
+    expect(harness.asked).toEqual([]);
+    expect(await harness.work.load()).toEqual([]);
+  });
+
+  /**
+   * **桌面上不加操作的一个回车，不得等于同意。**
+   *
+   * 桌面那张选择卡（`topos-app` 的 `ComposerChoiceCard`）高亮项初值是 `choices[0]`、
+   * 卡片一出现即抢焦点、空草稿回车直接提交高亮项——**`choices[0]` 就是"随手一个回车"
+   * 的落点**（那一侧由 `composer-answer.test.tsx` 的回车用例钉着）。同意排第一的话，
+   * 一次肌肉记忆的回车就把子代理派出去了，而命令行上同一个回车判的是拒绝：同一道闸
+   * 在两个宿主上语义相反，而相反的那一边是危险的那一边。
+   *
+   * 断言落在**顺序**上，不落在标签上：措辞改了不该红，顺序换回去必须红。
+   */
+  it('第一个选项是不同意那个——桌面上的默认项落在它身上', async () => {
+    const harness = await makeStart({ ask: AGREE });
+
+    await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
+    harness.settleAll();
+
+    expect(harness.asked[0]?.choices?.[0]?.id).toBe(SUBAGENT_DISPATCH_CHOICES.no);
+  });
+
+  /**
+   * **确认卡要摆得出判断依据**：这位专家是干什么的、它动不动得了文件。
+   *
+   * 一个内部标识（`scout`）对第一次打开这个产品的人不构成信息，而
+   * 「它会不会往工作区写盘」就在同一次解析的返回值里（`ResolvedExpert.mode`）。
+   *
+   * 档位那一格断言的是**那张唯一档位表上的词**（`topos-app` 的 `SANDBOX_MODE_LABELS`），
+   * 与 `topos-cli` 的 `automation-format.test.ts`、`plugin-automation` 的
+   * `tools-receipt.test.ts` 同一条：本包依赖不到界面，几处只能靠说同一个词对齐，
+   * 而"说同一个词"正是要被守住的那件事。内部取值一个字都不许出现在屏幕上。
+   */
+  it('问的那一句里带得出这位专家的简介与执行权限，且不抛内部取值', async () => {
+    const harness = await makeStart({ ask: AGREE, resolveExpert: REAL_RESOLVER });
+
+    await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
+    harness.settleAll();
+
+    const prompt = harness.asked[0]?.prompt ?? '';
+    expect(prompt).toContain(SCOUT_DESCRIPTION);
+    expect(prompt).toContain('只读');
+    expect(prompt).not.toContain('read-only');
+  });
+
+  /**
+   * **缺席就说缺席，不替它编一个。** 专家配置可以来自插件、来自用户目录、来自将来的
+   * 专家市场，因此简介与档位都可能是空的——那时屏幕上不许出现 `undefined`。
+   */
+  it('专家没给简介、档位也认不出来时，问出去的话里没有 undefined', async () => {
+    const harness = await makeStart({ ask: AGREE });
+
+    await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
+    harness.settleAll();
+
+    expect(harness.asked[0]?.prompt ?? '').not.toContain('undefined');
+  });
+
+  /**
+   * **多选形状回来时，标签仍然不是理由。**
+   *
+   * `InputResponder` 的返回形状里有 `choiceIds`（多选用），那时 `value` 是若干个标签
+   * 拼起来的一串。本工具问出去的那道题不带 `multiple`，两端今天都产不出这个形状——
+   * 所以这守的是一个**缺口**而不是活 bug：漏掉它的现象是模型读到一串按钮名，并照着
+   * 它去改写任务说明。
+   */
+  it('应答里带的是 choiceIds 时，选项标签也不会被当成理由', async () => {
+    const harness = await makeStart({
+      ask: async () => ({
+        outcome: 'answered',
+        choiceIds: [SUBAGENT_DISPATCH_CHOICES.no],
+        value: '暂不执行',
+      }),
+    });
+
+    const result = await run(harness.start, { expert: 'scout', task: '把 A 模块读一遍' });
+
+    expect(result.code).toBe('command-failed');
+    const label = harness.asked[0]?.choices?.find(
+      (choice) => choice.id === SUBAGENT_DISPATCH_CHOICES.no,
+    )?.label;
+    expect(label).not.toBe(undefined);
+    expect(result.output).not.toContain(label);
+    expect(await harness.work.load()).toEqual([]);
   });
 });
