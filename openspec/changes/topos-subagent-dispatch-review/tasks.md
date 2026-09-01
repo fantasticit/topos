@@ -2,15 +2,17 @@
 
 ## 1. 派发前确认
 
-- [ ] `SubagentToolsOptions` / `SubagentSuiteConfig` 接一个可选的 `ask`，不给即整块不装
-- [ ] `subagent_start` 在解析专家名之后、建容器项之前求证；不同意即 `command-failed`，
+- [x] `SubagentToolsOptions` / `SubagentSuiteConfig` 接一个可选的 `ask`，不给即整块不装
+- [x] `subagent_start` 在解析专家名之后、建容器项之前求证；不同意即 `command-failed`，
       理由原样进工具结果
-- [ ] 桌面组合根把 `runWiringOf` 那份 `ask` 传下去
-- [ ] 命令行组合根：有现成的应答通道就传，没有就如实留空（两个组合根装的东西本来就不一样）
-- [ ] `prompts/34-subagent.md` 与 `subagent_start` 的工具描述：告诉模型被拒绝时先改任务说明，
-      不要换个说法重试
-- [ ] 用例：同意后照常派 / 不同意时树上零记录 / 码是 `command-failed` / 理由原样回传 /
-      不给 `ask` 时行为一字不变
+- [x] 桌面组合根把 `runWiringOf` 那份 `ask` 传下去
+- [x] 命令行组合根：`respondersOf(channel).ask` 经 `pluginWiringOf` 递下去——**接上了**，
+      配套裁决见 `design.md` D6（非交互模式恒回 `unavailable`，那一档照常派）
+- [x] `prompts/66-subagent.md` 与 `subagent_start` 的工具描述：告诉模型被拒绝时先改任务说明，
+      不要换个说法重试（**文件名是 `66-`**；`tools.ts` 与 `prompts.test.ts` 的注释里那个
+      `34-subagent.md` 是陈旧写法，顺手改准）
+- [x] 用例：同意后照常派 / 不同意时树上零记录 / 码是 `command-failed` / 理由原样回传 /
+      不给 `ask` 时行为一字不变 / `unavailable` 照常派
 
 ## 2. 子代理可观察性
 

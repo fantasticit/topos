@@ -45,10 +45,10 @@ export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 export const SUBAGENT_CONTAINER_ID = 'subagents';
 
 /**
- * 重发入参的名字。**导出是刻意的**：`prompts/34-subagent.md` 要把这句纪律写给模型看，
- * 而 `prompts/34-subagent.md` 吃过的亏正是写了一条模型执行不了的约束（当时那句话要求的
- * 东西 `subagent_start` 压根没有对应入参）。把名字钉成一个常量，提示词那一侧的用例
- * 就能与工具面绑死：任一边先改，装配用例当场红。
+ * 重发入参的名字。**导出是刻意的**：`prompts/66-subagent.md` 要把这句纪律写给模型看，
+ * 而这一节吃过的亏正是写了一条模型执行不了的约束（当时那句话要求的东西 `subagent_start`
+ * 压根没有对应入参；那时它还叫 `34-subagent.md`，仓里那些讲"老账"的注释指的就是它）。
+ * 把名字钉成一个常量，提示词那一侧的用例就能与工具面绑死：任一边先改，装配用例当场红。
  */
 export const SUBAGENT_RETRY_OF_FIELD = 'retry_of';
 
