@@ -922,7 +922,7 @@ async function pluginWiringOf(
      * 顺序逐字照搬（收孤儿 → 子代理面 → 成员名册）：三条今天在工具表上不重叠、
      * 在收场上都只是 `await`，但把顺序写下来比让它随 import 漂移强。
      */
-    agentExtensions: runAgentExtensionsFor(input.host),
+    agentExtensions: runAgentExtensionsFor(),
     extensions,
     promptContext: {
       flags: promptFlagsOf(facts, extensions, pluginFlags),
