@@ -430,6 +430,67 @@ describe('什么时候再读一次', () => {
       ),
     ).toBe(false);
   });
+
+  /**
+   * **换团队同样要作废在途的旧读**，与换工作区同一条理由。
+   *
+   * 上一条只动 `workspaceId`，于是作用域指纹里另外两段（会话、团队）**一条用例都没有**
+   * ——把那一行改成只认工作区，本包 2275 条全绿（本轮实测出来的，不是推断）。而三段
+   * 合起来才是「这块板属于谁」：团队是**会话级**的（见 `use-team-board.ts` 文件头），
+   * 而团队本身决定读的是哪一块板。少了这一段，甲队那次在途的读会落进乙队的板上，
+   * 而屏幕上没有任何东西说得出自己摆的是别人团里的结论。
+   *
+   * 判据与上一条同形（换掉之后旧读回来的那条不许进状态），因此它同时钉住两件事：
+   * 指纹里有团队这一段，以及世代作废那条机制本身。
+   */
+  it('团队已换掉后，在途的旧读不得揉进新黑板', async () => {
+    const host = createFakeHost();
+    let release = (): void => undefined;
+    const inner = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'team.blackboard.read') {
+        await inner(method, params);
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return {
+          topics: ['stale'],
+          entries: [{ seq: 99, by: 'old', topic: 'stale', content: 'from-review', at: 99 }],
+        };
+      }
+      return inner(method, params);
+    };
+    const actions: LiveAction[] = [];
+    const view = (team: string) => (
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team={team}
+        transcript={transcriptOf(writeRow('topos-tool-0'))}
+        board={boardOf([{ seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 }])}
+        onAction={(action) => {
+          actions.push(action);
+        }}
+      />
+    );
+    const { rerender } = render(view('review'));
+    await waitUntil(() => readsOf(host).length >= 1);
+
+    rerender(view('design'));
+
+    await act(async () => {
+      release();
+    });
+    expect(
+      actions.some(
+        (action) =>
+          action.type === 'hydrate' &&
+          action.board !== undefined &&
+          action.board.entries.some((entry) => entry.seq === 99),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('工作区打开时只灌团队清单', () => {

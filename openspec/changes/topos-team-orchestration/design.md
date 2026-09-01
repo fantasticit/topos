@@ -231,6 +231,15 @@ team-activity-data.ts    派生层（纯函数，用例主战场）
   成员的游标键互不相同，同一把键上的并发只发生在一个进程内），真要封得等 `DocStore`
   有比较并交换。**这与上一条「推进失败被吞掉」是两件事**：那一条说的是写不进去，
   这一条说的是写进去了又被盖掉。
+- **`blackboard_read({limit: 0})` 会把整块板倒进上下文**（一期评审顺带查出来的，
+  `blackboard.ts` 上 main 就有，本分支一个字节没碰）。`read` 那一行是
+  `filtered.slice(-Math.max(0, limit))`，而 `slice(-0)` 就是 `slice(0)`——**全量**。
+  负数同理（`Math.max` 把它夹成 0）。模型写 `limit: 0` 想表达的显然是「一条都不要」，
+  拿到的却是它最想避开的那个结果：黑板自己成了上下文黑洞（`blackboard.ts` 文件头
+  第 3 条正是为防这件事而立的）。**不在本 change 修**：它与未读游标无关，改它要动
+  黑板的读语义，该单独一条 change 连同「负数怎么办」一起裁。
+  新的 `coversUnread` 对这个输入判「不推」（`delivered >= 0` 恒真），方向是安全的
+  ——倒出全量的那一次不会顺手把游标推到底。
 - **模型改不了「派给谁」**（一期核实出来的事实，不是本 change 造成的）。
   `WorkOperation.update` 有 `assignee` 这一格，但 `UPDATE_SCHEMA` 里没有对应入参，
   且**全仓没有任何一处写它**。因此 tasks.md 一期第 2 节那句「一次 `work_update` 改派」

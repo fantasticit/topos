@@ -268,9 +268,14 @@ export function TeamBoard(props: { rows: readonly GuiRow[]; board: TeamBoardData
   const groups = groupsOf(props.board.entries, members);
   const shown = groups.flatMap(([, entries]) => entries);
   /*
-   * **未读，不是累计条数**（`topos-team-orchestration` D3）。两个数都摆出来是有意的：
-   * 累计条数说"这队人一共交了多少"，未读说"还有多少没看"——只有后者会**回落**，
-   * 而回落正是这一格从前空着的理由（只增不减的计数器答不了「现在该做什么」）。
+   * **未读，不是累计条数**（`topos-team-orchestration` D3）。累计条数说"这队人一共交了
+   * 多少"，未读说"还有多少没看"——只有后者会**回落**，而回落正是这一格从前空着的理由
+   * （只增不减的计数器答不了「现在该做什么」）。
+   *
+   * **两个数今天都只是机检把手，屏幕上一个字都没有**：下面那两个 `data-board-*` 没有
+   * 任何一处被渲染成文字（本组件不画它们，`team-board.module.css` 里一个 `attr()` 都
+   * 没有）。它们各自钉住一层判据；把未读接上界面是二期的活。**别照着这段话去屏幕上找
+   * 那两个数字**。
    *
    * 数的是**这张卡上摆着的那些**，不是整块板：一次会话可以派好几拨人，每拨各有各的
    * 一张卡，拿整块板的账去填每一张只会让同一个数字重复出现在几处而各自都不对。
