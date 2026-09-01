@@ -184,8 +184,7 @@ function createSchemaOf(assignees: readonly WorkAssigneeContribution[]): ToolInp
           '**顺序有意义**：按你写下的顺序取第一个还没完成的，作为"此刻卡在谁身上"。' +
           '前置必须已经建出来了，作用域也不能比这一项窄（跨会话的项不能等一条会话级的项，' +
           '会话一没它永远不会完成）。' +
-          '**填了这一格、而前置还没完成时，这一项建出来就是受阻的**（等前置），' +
-          '前置一完成它自己回到待办，不需要你再改一次。',
+          '**填了这一格、而前置还没完成时，这一项建出来就是受阻的**，前置一完成它自己回到待办。',
         items: { type: 'string' },
         type: 'array',
       },
@@ -433,10 +432,8 @@ function describe(item: WorkItem): string {
   const blocked = item.blockReason === undefined ? '' : ` 受阻=${item.blockReason.kind}`;
   // 前置**逐个报标识**：一句"有依赖"不告诉模型它在等哪一项，而工作区级的项不自动注入，
   // 这条查询正文是它唯一能看见那份声明的地方。
-  const deps =
-    item.dependsOn === undefined || item.dependsOn.length === 0
-      ? ''
-      : ` 依赖=${item.dependsOn.map((one) => `#${one}`).join(',')}`;
+  const on = item.dependsOn ?? [];
+  const deps = on.length === 0 ? '' : ` 依赖=${on.map((one) => `#${one}`).join(',')}`;
   return `#${item.id} [${item.status}/${item.scope}] ${item.title}${parent}${deps}${blocked}`;
 }
 
@@ -511,13 +508,12 @@ function createTool(options: WorkToolsOptions): Tool {
        * 模型读到「pending」而树上是「blocked」——它下一步会去推一个推不动的项，
        * 而没有任何一处说得出为什么。
        */
-      return result.ok
-        ? {
-            ok: true,
-            output: `已建：${describe(result.items.find((one) => one.id === id) ?? item)}`,
-          }
-        : // 父项不存在、标识重复、同层已有进行中——一律走返回值通道。
-          rejection(result);
+      if (!result.ok) {
+        // 父项不存在、标识重复、同层已有进行中——一律走返回值通道。
+        return rejection(result);
+      }
+      const landed = result.items.find((one) => one.id === id) ?? item;
+      return { ok: true, output: `已建：${describe(landed)}` };
     },
   };
 }
