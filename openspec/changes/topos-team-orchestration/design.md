@@ -37,6 +37,39 @@ return { kind: 'extension', extKind: MEMBER_ASSIGNEE_KIND, ref: member, params: 
 它逐字段校验类型而不是 `as`——那条纪律不该为省一个字段而放弃。两处冗余是**有意的**，
 且由一条用例钉住二者恒等。
 
+## D1 补 · `ref` 是并发键，因此**必须带团队限定**（第七轮评审之后）
+
+上面那段 `ref: member` 是错的，落地时已改成 `ref: member:<团队>:<成员名>`
+（`memberRefOf` 是唯一出处）。
+
+**理由是它在 `plugin-work` 那一侧的第二个身份**：`gates.ts` 的 `busyPeer` 拿它当**并发键**，
+而那道闸扫的是**整份索引**——不看层、不看作用域、更不看团队，且索引里有**别的会话建的
+工作区级项**。成员名是 `TEAM.md` 里的自由文本，两个团各有一位 `reviewer` 是完全正常的
+配置。于是：会话 A 带团队 alpha、会话 B 带团队 beta，A 的 reviewer 有一条工作区级项在跑
+→ **B 的 reviewer 从此一项都派不出去**，`dispatchable` 静默 `return undefined`，
+一条通知都不发，面板上那位恒显示「未开始」。
+
+**与 D3 同形**：`blackboardReaderOf` 早就给读者键加了 `member:` 前缀，注释里的理由一模一样
+（「一个恰好与团队同名的成员会与团长共用一份游标」）。D1/D4 当时一处都没做。这里比 D3
+多带一层团队名，因为 D3 那把键本来就在团队的命名空间里（游标按 `{team, reader}` 存），
+而 `ref` 的作用域是**整个工作区**。
+
+**三条边界**：
+
+1. `params.member` **保持裸成员名**——编排权判据（`memberParamsOf` 到 `authority.ts`）读的
+   是它，那一格答的是"这是谁的节点"，与并发无关。
+2. `@topos/plugin-work` 一个字都不认识这个格式（它只判"这一栏有没有值"），因此格式是
+   `plugin-team` 的私事，改它不动任何跨包契约。
+3. **二期的面板要按 `memberRefOf(team, member)` 去对**，不能拿裸成员名比 `assigneeRef`。
+   这一条已导出（`@topos/plugin-team` 的 `memberRefOf`）。
+
+**已知口子**：老工作项不会补上新格式（记录只追加、原样落盘），因此升级前后建的同一位
+成员互不排斥。与下面那条「老工作项不会补上 `ref`」同一类。
+
+**仍然没解决的一条，如实记**：同一个团队被两条会话各召集一次时，两边的 `reviewer` 仍然
+共用一把键。那多半是**对的**（一份名册、一个人、一次一件），但这条从来没有被裁决过，
+只是恰好落在这个实现上。
+
 ## D2 · `WorkItemView.assigneeRef`：线上多一栏，不多一类
 
 协议次版本 22 → 23。`WorkItemView` 增 `assigneeRef?: string`，投影里一行：
@@ -177,24 +210,68 @@ return { kind: 'extension', extKind: MEMBER_ASSIGNEE_KIND, ref: member, params: 
 
 ## D5 · 自动派发：缺省即开工，压着要显式说
 
-去掉 `auto-dispatch.ts:154` 那条「只推有 `dependsOn` 声明的项」。**新判据**：
+去掉 `auto-dispatch.ts` 那条「只推有 `dependsOn` 声明的项」。**新判据**：
 派给成员（`ref` 认得出）、过得了 `entryProblem`、且那个人此刻不忙的项，**一律推**。
 
 原判据的理由（「一个没声明前置的待办恒为就绪，自动推等于替团长做了他还没做的编排决定」）
 **反过来才对**：`work_create` 带上 `assignee: member` 这个动作本身就是编排意图，
 再要求一次 `work_update` 是让模型替运行时记账。
 
-**团长要"先摆好再一起开工"，说一句就行**：`work_create` 增 `hold?: boolean`，
-落成 `WorkItem.hold`。**不上线**——参考图没有这一格，多一栏就多一次协议变更。
-`hold` 的项自动派发一律跳过，团长手动 `work_update` 仍然推得动它。
+**团长要"先摆好再一起开工"，说一句就行**：`work_create` 与 `work_update` **各增一格**
+`hold?: boolean`，落成 `WorkItem.hold`。**不上线**——参考图没有这一格，多一栏就多一次
+协议变更。`hold` 的项自动派发一律跳过，团长手动 `work_update` 仍然推得动它。
+
+**更新那一格不是可选的**（落地时补的，本节原文只写了建项那一格）：只给建项的话，
+`hold` 是一个**上得去下不来的闩**，而 D6 要求「开工」从模型面消失——放下来就再也没有
+别的说法了。两条路的语义不同因此写法也不同：建项只认真正的 `true`（新项没有"既有的
+值"可覆盖），更新是三态（不给这一格 = 这次不动它，`false` 要真的落盘去覆盖一个既有的
+`true`）。
 
 **派发时机从「成员收场后」扩展到「树变动后」**。今天只挂在 `MemberSettledHook`
-（`runtime.ts:422`），于是团长建完三项仍要等第一个人收场才轮得到第二个。
+（`runtime.ts` 的 `teamAgentExtension`），于是团长建完三项仍要等第一个人收场才轮得到
+第二个。
 新挂点在**团长这一轮工具调用返回之后**，不在 `store.apply` 里面——
 在 apply 里递归派发会让一次写入变成一串写入，而 `withStoreLock` 罩不住重入。
 
-**`withStoreLock`、`awaitTerminal`、`inFlight()` 三道闸一个字不改**：它们各自答的问题
-本 change 一个都没变。
+**`withStoreLock` 与 `inFlight()` 一个字不改**：它们各自答的问题本 change 一个都没变。
+
+### 裁决更新（第七轮评审之后）：`awaitTerminal` 改了，而且它本来就该改
+
+原文把 `awaitTerminal` 列进"一个字不改"，那是错的——三期把派发挂到每一步之后，
+这条等待的调用频次上了一个量级，而它的两处设计在那个频次下都不成立：
+
+- **预算按轮数（400 × 5ms）而不是墙钟。** 那个「约 2 秒」随会话长度整体失真：
+  `store.load()` 每轮把会话事件流整条读盘 + 逐行解析 + 从头重放。实测（真
+  `createLocalEventStore`）20 项 / 0 条会话事件时满预算 2.1 秒，200 项 / 2 万条会话事件时
+  **14.7 秒**——14 秒的满负荷事件循环占用，团长这一轮完全停住。改成**墙钟预算 + 退避
+  轮询**。
+- **逃生舱只认「不在树上」。** 而最该命中它的那条路是**在树上、永远不落终态**：宿主的
+  `settleGuard` 判出 `reassigned` 时**整个跳过** `settleMember`，那一项因此永久停在
+  `in_progress`。每一次这样收场都要把整份预算烧光。补的第三条出路是「这一项已经不归
+  刚收场的那一位」——判据与宿主那道闸同源。
+
+### 裁决更新（第七轮评审之后）：**中止之后一个人都不许再起**
+
+原文一个字都没提中止。而这条路纯代码可达、不需要任何并发巧合：成员收场 →
+`awaitTerminal` 开始等 → 用户按停（`abortCurrentRun` 掐信号 + `cancelAll` 扫一遍在飞
+名册，而此刻名册**恰好是空的**）→ 等待返回 → 派发照跑 → 起一位**全新的、没被中止的**
+成员 → `runTurns` 的 `finally` 走到 `settleMembers` 去等它，上限 30 分钟。
+**用户按下的那一下变成"再等半小时"。**
+
+**两处一起堵，缺一处都不够**：`auto-dispatch` 这一侧判 `run.signal`（挡住"中止已经到了
+才开始的那一趟"，且判在每一轮循环里而不是只判开头），`MemberRegistry` 那一侧加一道
+**关停闩**（挡住"这一趟已经开始、中止在中途到达"——`cancelAll` 本身只是一次性扫描，
+对后来者一无所知）。闩不是永久的：它由「这条会话上又装配了一次新运行」松开
+（`teamAgentExtension`），否则按停一次之后这条会话此后永远派不出人。
+
+### 裁决更新（第七轮评审之后）：**写入被拒必须说出口**
+
+`autoDispatchReady` 拿到 `result.ok === false` 时此前一个字都不说。而"挑选说就绪、写入
+说不行"是**可达**的：挑选用的索引是 `store.load()` 交出来的**可见项**（滤掉了本会话流
+里没留过痕的会话级项），写入那一刻裁决的那道闸拿的是 `store.ts` 的 `applyBatch` 里
+**未过滤的全集**——`applyBatch` 不能改成用过滤后的那一份，因为重放（`fold`）用的就是
+全集，两边不一致会让 `apply` 与重放折出两棵不同的树。因此这条缝**不消除，改成说出口**：
+拒绝走一条与"出错了"分开的通知（两者不是一回事），并且**不坐实那一趟的指纹**。
 
 ## D6 · 提示词：删掉两整节
 
@@ -250,11 +327,67 @@ team-activity-data.ts    派生层（纯函数，用例主战场）
 **这条区别要写进注释**：短号是派生的可读物，禁令没有被放宽。下一个人照着放行一个真标识，
 是这份裁决没写清楚的错。
 
+## D9 · 兑现 `topos-team-activity` D2 的**设置**那一半（第七轮评审查出，本 change 落地）
+
+**这一条改的是别人家的裁决，因此结论写在这里、要转达给二期。**
+
+### 事实链（逐条核过）
+
+`topos-team-activity` 的 D2 写的是「`blockReason` 由 `dependsOn` 与各项状态**驱动**」，
+并明确裁决「未满足时的状态是 `blocked` + `awaiting-dependency`」。**落地的只有解除那一半**
+（`tree.ts` 的 `withDependentsResumed` → `resume.ts` 的 `resumeMove`）。设置那一半全仓一处
+都没有：
+
+- `plugin-work/src/tools.ts` 的 `work_create` 把 `status` 硬编成 `'pending'`，入参里既没有
+  `status` 也没有 `blockReason`；
+- `prompts/68-team.md` 教团长的唯一串行做法就是「建项 + 写 `dependsOn`」；
+- 全仓没有任何 `pending → blocked` 的自动迁移（`resume.ts` 的 `findBlockedBy` 只挑
+  `status === 'blocked'`，够不着一条 `pending` 的项）。
+
+于是一条等着前置的项**安静停在 `pending`**，谁都不改它。
+
+### 后果是 D2 自己写下的那一条，今天真实存在
+
+D2 选 `blocked` 的理由之一逐字是：「`view.ts` 的裁剪面只捞 `blocked` 的项，一个 `pending`
+但依赖未满足的项在不聚焦时**模型根本看不见**」。那个后果一直在——模型读到的树里没有那
+一项，于是它以为自己什么都没安排。
+
+### 结论：没实现，不是被别的裁决否掉的；已补上
+
+判定落在 `tree.ts` 的 `applyCreate`（`withDependencyBlock`），**不落在 `work_create`**：
+「等前置的项是受阻的」是一条**树的不变量**，落在工具面的话，别的建项入口（流程实例化、
+子代理容器、宿主的记忆项）各自会长出不同的答案，而漏掉不会有任何一处报错。
+
+**三条边界**：
+
+1. **只接管 `pending`。** 调用方明确要建 `in_progress` / `done` 的项时仍然**拒绝**
+   （`createGateProblem` → `unmetDependencyProblem`）——它说的是"现在就开工"，该听见
+   "还轮不到"，而不是被悄悄改成另一个状态。
+2. **判据一律问 `readyOf`**，与闸门、与恢复那条路同一个函数。
+3. **重放逐字可复现**：落盘的仍是调用方给的那一份记录，本函数是折叠时的纯函数，
+   同一位置上的索引每次都一样。
+
+**顺带改了一处会说假话的地方**：`work_create` 的回话此前 `describe(item)` 打的是**入参
+那一份**，现在打的是 `result.items` 里真的那一份。不改的话模型读到「pending」而树上是
+「blocked」，它下一步会去推一个推不动的项。
+
+**对自动派发零影响**（核过）：`auto-dispatch` 只推 `pending`；改之前那一项是 `pending`
+但过不了 `entryProblem`，改之后它是 `blocked` 被状态判据挡住——两条路都不推，而前置一落
+`done`，`withDependentsResumed` 把它挪回 `pending`，随后照常派出去。`plugin-work` 全部
+514 条用例、`plugin-team` 全部用例都没有一条因此变色。
+
+**要转达给二期的一句话**：面板此后会看到「等前置」的项以 `blocked` +
+`awaiting-dependency` 的形态出现（`WorkBlockedView.ref` 指着它在等的那一项），而不再是
+`pending`。参考图里 reviewer 那张「等待 t1」的卡，现在在数据上是成立的。
+
 ## 已知口子（本 change 不修，如实记）
 
-- **改派期间旧成员的写回拦不住**：`work-executors.ts:257` 的 `settleMember` 直连
+- **改派期间旧成员的写回拦不住**：`work-executors.ts` 的 `settleMember` 直连
   `store.apply`，不过编排权那道闸（`topos-team-activity` proposal 已记）。D5 让自动派发更
   频繁，这条的暴露面因此**变大**。不引入代次凭据的判断不变，但暴露面变大这件事要说出口。
+  **落地时已补上一道**：`work-ownership.ts` 的 `settleGuard`——改派之后那份结果不写回、
+  并对用户说一句。它的副作用是那一项永久停在 `in_progress`，因此 `awaitTerminal` 要有
+  第三条逃生舱（见上）。
 - **短号在跨会话时不稳定**：它按当前树序算，而工作区级的项在另一条会话里树序可能不同。
   面板是会话内的视图，可接受；哪天要在两条会话间引用同一项，得换成别的东西。
 - **`hold` 不上线**，因此面板分不出「团长压着」与「还没轮到」。参考图没有这一格。
