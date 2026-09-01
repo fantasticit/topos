@@ -12,6 +12,11 @@ import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
 
 import type { Blackboard } from './blackboard.js';
+import {
+  blackboardReaderOf,
+  type BlackboardCursors,
+  type CursorMark,
+} from './blackboard-cursor.js';
 import { TeamError, type TeamActor } from './types.js';
 
 export const TEAM_TOOL_NAMES = ['blackboard_write', 'blackboard_read'] as const;
@@ -21,6 +26,11 @@ export interface TeamToolsOptions {
   readonly blackboard: Blackboard;
   /** 调用者身份。**由装配点注入，不由模型自称**——模型的入参里没有身份字段。 */
   readonly actor: TeamActor;
+  /**
+   * 各读者的已读位置。**不给即不记**——那时未读数只能退回累计写入数，
+   * 也就是这一格从前那个只增不减的坏计数器。明确的降级，不是错误。
+   */
+  readonly cursors?: BlackboardCursors | undefined;
 }
 
 const WRITE_SCHEMA: ToolInputSchema = {
@@ -73,6 +83,35 @@ function writeTool(options: TeamToolsOptions): Tool {
   };
 }
 
+/**
+ * 把这一次读到的东西记进这位读者的已读位置。
+ *
+ * **推进的时机只能是这里**：真的把内容交到读者手上的那一刻。挂在别处（打开面板、
+ * 拉一次增量）都会把"送到眼前"当成"看过了"，而那正是未读游标要修的那件事。
+ *
+ * ## 记不下来时**不把这次读取拖下水**（如实记的一处降级）
+ *
+ * 抛出去的话，模型收到的是一次失败——它会重读、重记、再失败，而结论本身完好无损：
+ * 一个只影响未读提示的写入把黑板的唯一读路打成了死循环。反过来，这条降级的症状是
+ * **未读数不回落**，而用户对此**没有任何可执行的动作**，因此也不该占用一条通知
+ * （`rules/user-facing-copy.md`：第三段必须指得到、点得着）。
+ *
+ * 这一层今天没有诊断出口——它手里只有黑板与身份，没有事件汇。**这条口子记在
+ * `openspec/changes/topos-team-orchestration/design.md` 的「已知口子」里**，
+ * 有了工具层的诊断通路之后应当改成往那里报一条。
+ */
+async function advance(options: TeamToolsOptions, entries: readonly CursorMark[]): Promise<void> {
+  const cursors = options.cursors;
+  if (cursors === undefined) {
+    return;
+  }
+  try {
+    await cursors.advance(blackboardReaderOf(options.actor), entries);
+  } catch {
+    // 见上：这次读取照常交付，未读提示停在原地。
+  }
+}
+
 function readTool(options: TeamToolsOptions): Tool {
   return {
     description: '读黑板上的结论。可按主题或作者筛——整块读回来会把你的上下文吃光。',
@@ -93,6 +132,7 @@ function readTool(options: TeamToolsOptions): Tool {
         if (entries.length === 0) {
           return { ok: true, output: '黑板上还没有匹配的结论。' };
         }
+        await advance(options, entries);
         // 全文返回，截断交给 `tools.post-execute` 上的溢出策略（P4 §1 的纪律）。
         return {
           ok: true,

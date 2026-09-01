@@ -124,6 +124,23 @@ export {
   type PostedEntry,
 } from './blackboard.js';
 
+/**
+ * 黑板的**未读游标**（`topos-team-orchestration` D3）。**必须转出去**：推进它的是
+ * 工具面（本包），读它算未读数的是宿主的控制面——两处不共用同一份判据的话，
+ * 屏幕上那格与模型手里那份「读到哪儿」会各说各的。
+ */
+export {
+  BLACKBOARD_CURSOR_DIRNAME,
+  advancedCursor,
+  blackboardReaderOf,
+  openBlackboardCursors,
+  unreadCountOf,
+  type BlackboardCursor,
+  type BlackboardCursorOptions,
+  type BlackboardCursors,
+  type CursorMark,
+} from './blackboard-cursor.js';
+
 export {
   TEAM_TOOL_NAMES,
   createTeamTools,
@@ -174,6 +191,7 @@ export {
   TEAM_PLUGIN_ID,
   TEAM_PROMPTS_DIR,
   TEAM_PROMPT_FLAG,
+  blackboardCursorsFor,
   blackboardFor,
   createMemberRegistryPool,
   teamAdminConfigOf,

@@ -276,12 +276,32 @@ export function asTeamDisplays(value: unknown): Map<string, ListedAsset> {
   return new Map(rows.map((row) => [row.name, row]));
 }
 
+/**
+ * 团长在各主题上读到哪儿。**认不出的一律丢掉，不猜。**
+ *
+ * 一个坏掉的水位比没有更危险：它会把还没看过的结论算成已读，而那些结论从此不再冒头，
+ * 且没有任何一处会报错。丢掉之后退化成"这个主题一条都没读过"——多看一遍，可自愈。
+ */
+function asCursor(value: unknown): Record<string, number> {
+  if (typeof value !== 'object' || value === null) {
+    return {};
+  }
+  const out: Record<string, number> = {};
+  for (const [topic, seq] of Object.entries(value)) {
+    if (typeof seq === 'number' && Number.isInteger(seq) && seq >= 0) {
+      out[topic] = seq;
+    }
+  }
+  return out;
+}
+
 export function asBoard(value: unknown): TeamBoardData {
   if (typeof value !== 'object' || value === null) {
     return emptyBoard();
   }
-  const body = value as { topics?: unknown; entries?: unknown };
+  const body = value as { topics?: unknown; entries?: unknown; cursor?: unknown };
   return {
+    cursor: asCursor(body.cursor),
     topics: asStrings(body.topics),
     entries: asRows(body.entries).flatMap((row) => {
       if (typeof row !== 'object' || row === null) {

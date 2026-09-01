@@ -1,8 +1,11 @@
 import type { ExpertDisplay, ExpertName, WorkspaceContext } from '@topos/core';
 import { expertDisplayOf, parseExpertConfig } from '@topos/core';
 import {
+  blackboardReaderOf,
   openBlackboard,
+  openBlackboardCursors,
   teamDisplayOf,
+  type BlackboardCursor,
   type TeamConfig,
   type TeamDisplay,
 } from '@topos/plugin-team';
@@ -239,19 +242,47 @@ async function expertDisplayFor(
   }
 }
 
+/**
+ * 一块黑板的当前内容，**外加团长读到哪儿**。
+ *
+ * ## 为什么送游标而不是送一个未读数
+ *
+ * 界面手里已经有全部记录（含 `seq`），未读数是它们与游标之间的一个减法。送算好的数
+ * 会让同一件事有两处算法（这里一处、界面按主题分组时又一处），而两处迟早不一致；
+ * 送游标则让**判据只有一份**（`unreadCountOf`，运行时导出的纯函数）。
+ *
+ * ## 为什么读者恒是团长
+ *
+ * 这条控制面是**桌面界面**在用，而界面上坐着的是团长那一侧的人。成员的已读位置各有
+ * 各的一份（`blackboardReaderOf`），把它们混进来只会让屏幕上那格被别人的阅读清掉——
+ * 那正是游标按 `{team, reader}` 分开的理由。
+ *
+ * **读不到就是一份空游标**（一条都没读过），不是一次错误：一块从没被读过的黑板是
+ * 正常状态，而为它报错会让整张卡打不开。
+ */
 async function readBlackboard(
   workspace: WorkspaceContext,
   params: Record<string, unknown>,
 ): Promise<{
   topics: string[];
   entries: { seq: number; by: string; topic: string; content: string; at: number }[];
+  cursor: BlackboardCursor;
 }> {
   const team = requiredString(params, 'team');
   // 与工具面同一处：换一条盘路径，界面读到的就不是成员写下的那块黑板。
   const store = workspace.process.storage.createEventStore(workspace.scope.paths.work);
   const blackboard = openBlackboard({ team, store });
+  const cursors = openBlackboardCursors({
+    docs: workspace.process.docs,
+    root: workspace.scope.paths.work,
+    team,
+  });
   const query = queryOf(params);
-  const [topics, posted] = await Promise.all([blackboard.topics(), blackboard.read(query)]);
+  const [topics, posted, cursor] = await Promise.all([
+    blackboard.topics(),
+    blackboard.read(query),
+    cursors.read(blackboardReaderOf({ team, role: 'leader' })),
+  ]);
   return {
     topics: [...topics],
     entries: posted.map((entry) => ({
@@ -261,6 +292,7 @@ async function readBlackboard(
       content: entry.content,
       at: entry.at,
     })),
+    cursor,
   };
 }
 

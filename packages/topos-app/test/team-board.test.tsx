@@ -52,7 +52,7 @@ describe('黑板名册的专家身份', () => {
         bridge={{ call } as unknown as HostBridge}
         avatars={new Map([['researcher', { id: 'research-team', path: 'avatars/researcher.png' }]])}
       >
-        <TeamBoard rows={[row]} board={{ topics: [], entries: [] }} />
+        <TeamBoard rows={[row]} board={{ topics: [], entries: [], cursor: {} }} />
       </AgentAvatarProvider>,
     );
 
@@ -507,7 +507,8 @@ function transcriptOf(...rows: readonly GuiRow[]): TranscriptState {
 }
 
 function boardOf(entries: TeamBoardData['entries']): TeamBoardData {
-  return { topics: [...new Set(entries.map((entry) => entry.topic))], entries };
+  // 游标空着 = 一条都没读过，与这几条用例被测的东西无关。
+  return { topics: [...new Set(entries.map((entry) => entry.topic))], entries, cursor: {} };
 }
 
 function lastBoard(actions: readonly LiveAction[]): TeamBoardData | undefined {
