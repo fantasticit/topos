@@ -20,6 +20,35 @@ function stringOf(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/**
+ * 子代理行的行标识前缀。**格式只在这里定义一次。**
+ *
+ * 反向那一步（从行标识回到子代理标识）现在有了第二个消费者：`subagent-log.ts` 要
+ * 拿它算出"这个子代理的日志叫什么"。两处各写一遍 `'subagent-'` 的下场与会话标识
+ * 那一侧一字不差——改前缀那天，回读入口会安静地指到一条不存在的会话，而屏幕上
+ * 只会写「尚未留下记录」，没有任何一处报错。
+ */
+const SUBAGENT_ROW_PREFIX = 'subagent-';
+
+/** 一个子代理在转录里那一行的标识。 */
+export function subagentRowIdOf(subagentId: string): string {
+  return `${SUBAGENT_ROW_PREFIX}${subagentId}`;
+}
+
+/**
+ * 从行标识回到子代理标识，**不是子代理行就没有**。
+ *
+ * 空标识也算没有：`subagent-` 后面什么都不剩时，拼出来的会话标识会退化成父会话
+ * 加一段光秃秃的记号，而那不指向任何一份真实的日志。
+ */
+export function subagentIdOfRow(rowId: string): string | undefined {
+  if (!rowId.startsWith(SUBAGENT_ROW_PREFIX)) {
+    return undefined;
+  }
+  const subagentId = rowId.slice(SUBAGENT_ROW_PREFIX.length);
+  return subagentId === '' ? undefined : subagentId;
+}
+
 interface SubagentFields {
   readonly preview: string;
   /** 领的是什么活。**起手那一帧记下，后续任何一帧都不覆盖**（见 `GuiRow.workTitle`）。 */
@@ -100,7 +129,7 @@ export function applySubagent(
   event: Record<string, unknown>,
   runId: string | undefined,
 ): TranscriptState {
-  const id = `subagent-${stringOf(event.id) ?? `sa-${seq}`}`;
+  const id = subagentRowIdOf(stringOf(event.id) ?? `sa-${seq}`);
   const rows = [...state.rows];
   const next = mergedFields(
     rows.find((row) => row.id === id),

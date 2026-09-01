@@ -43,6 +43,7 @@ import {
 } from './host-commands.js';
 import { AgentAvatarProvider } from './AgentAvatar.js';
 import { contextUsageLoader } from './context-usage.js';
+import { subagentLogPortOf } from './subagent-log.js';
 import { avatarsByAgentOf } from './summon-catalog.js';
 import type { HostBridge } from './host-bridge.js';
 import {
@@ -531,6 +532,7 @@ export function App(props: AppProps) {
           }}
           onSaveComposerSendShortcut={composerShortcutSaver}
           {...contextUsageLoader(bridge, state.workspaceId, state.currentSessionId)}
+          {...subagentLogPortOf(bridge, state.workspaceId, state.currentSessionId)}
           onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
           {...(actions === undefined ? {} : { actions })}
           mcp={mcp}

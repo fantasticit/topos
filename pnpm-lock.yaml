@@ -70,6 +70,9 @@ importers:
       '@topos/plugin-automation':
         specifier: workspace:*
         version: link:../topos-plugin-automation
+      '@topos/plugin-subagent':
+        specifier: workspace:*
+        version: link:../topos-plugin-subagent
       antd:
         specifier: ^6.6.0
         version: 6.6.0(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

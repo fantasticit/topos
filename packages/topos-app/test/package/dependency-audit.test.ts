@@ -48,6 +48,14 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  *    `node:` 内置，**界面一个字都不许引**。Vite 会把那些 externalize，一路编译通过，
  *    等到运行时才炸在用户屏幕上——所以"编译过"证明不了什么，挡它的是下面那条按 import
  *    说明符逐个比对的用例（那张表里只有裸包名，没有 `/node`）。
+ *
+ * `@topos/plugin-subagent`：**界面只引它的 `./session-id` 一个窄入口，裸包名一个字都不许引**
+ * ——挡它的同样是下面那条按说明符比对的用例（那张表里只有窄入口，没有裸包名）。窄入口
+ * 那份文件零依赖（`plugin-subagent/test/session-id.test.ts` 守着它一行 import 都没有），
+ * 它只回答一件事：**某个子代理的日志叫什么**。界面需要这个答案，才点得开那份日志——
+ * 读取本身走的是已有的 `session.replay`，没有新造任何控制面方法。替代方案只有一个，
+ * 就是在界面里抄一份 `--sub-` 字面量，而那正是 `session-logs.ts` 与 `child.ts` 各写了
+ * 一整段说不能干的事：改格式那天两端悄悄不认，而屏幕上没有任何破绽。
  */
 const ALLOW = [
   '@streamdown/code',
@@ -60,6 +68,7 @@ const ALLOW = [
   '@topos/core',
   '@topos/doctor',
   '@topos/plugin-automation',
+  '@topos/plugin-subagent',
   'antd',
   'dayjs',
   'lucide-react',
@@ -157,12 +166,20 @@ describe('依赖与层边界', () => {
      * 名字，而 `@topos/plugin-automation/node` 里一个都没有；这里逐个比对说明符，是
      * 挡住它的唯一一道。
      */
+    /*
+     * `@topos/plugin-subagent/session-id` 与 `@topos/plugin-automation` 恰好相反：
+     * **那个包在表上的是窄入口，裸包名不在**。裸包名 `.` 那一半 import `@topos/core`
+     * 的根入口与 `@topos/plugin-work`，还带 `register.js` 的注册副作用——它进 webview
+     * 的失败形态与 `@topos/doctor/node` 一模一样，是白屏。窄入口那份零依赖，理由与
+     * 它守着的那件事写在本文件头上。
+     */
     const allowed = new Set([
       '@topos/core/protocol',
       '@topos/core/observability',
       '@topos/core/plugin-commands',
       '@topos/doctor',
       '@topos/plugin-automation',
+      '@topos/plugin-subagent/session-id',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');
