@@ -172,17 +172,124 @@ describe('有实例身份的执行者：只与同一位冲突，不看层', () =
   });
 });
 
+/**
+ * **带 `ref` 的项完全退出层锁这个维度：既不被层锁挡，也不占层锁的名额。**
+ *
+ * 上一版只做了单向（不被挡、仍占名额），而单向是自相矛盾的——既然它的并发单位是人
+ * 不是层，它就不该在层这个维度上留下任何痕迹。不对称买来的是两个真 bug：
+ *
+ *  1. **同一个问题两个答案**：`closeParallelProblem` 已经把带 `ref` 的项过滤掉了
+ *     （"它们不构成当场矛盾"），而 `busySibling` 照单全收。于是「关掉并行」放行、
+ *     紧接着「普通项进入」被拒，占位者正是刚被判定"不构成冲突"的那一项，
+ *     拒绝理由还建议调用方去做**刚被允许撤销的那件事**。
+ *  2. **自己那一项在根层永久饿死**：调度器会让带 `ref` 的项几乎恒有一个在根层跑着，
+ *     而根层恒为串行、`parallelChildren` 挂不上去（文件头第 1 条）、挪走会撞
+ *     `parent-missing`。于是"自己动手做的那一项"一条出路都没有。
+ *
+ * 对称化的代价是零：`ref` 只由声明了实例身份的执行者产出，因此在**任何**没有这类
+ * 执行者的树上，那道过滤是字面意义的空操作——"非团队场景一个字不变"两种写法都满足，
+ * 而不对称的那种额外买来上面两条。
+ */
+describe('带实例身份的项不占层锁的名额', () => {
+  /**
+   * **第二个 bug**：根层有一位执行者在跑，调用方自己那一项照样进得去。
+   *
+   * 根层**没有**父项，因此这条被挡下来时连一条出路都给不出——`parallelChildren`
+   * 挂不上去，挪进别的父项要先有那个父项。
+   */
+  it('根层有一位执行者在跑时，自己那一项照样进得去', () => {
+    const items = seed([item('theirs', { assignee: operator('甲') }), item('mine')]);
+    const running = expectOk(start(items, 'theirs')).items;
+
+    const result = expectOk(start(running, 'mine'));
+
+    expect(statusOf(result.items, 'mine')).toBe('in_progress');
+    expect(statusOf(result.items, 'theirs')).toBe('in_progress');
+  });
+
+  /**
+   * **第一个 bug**：关并行放行与同层进入被拒，不许对同一批在跑项给出相反的答案。
+   *
+   * 判据是两步连着走：先关掉并行（按"带 `ref` 的项不构成矛盾"放行），紧接着让一个
+   * 普通项进入同一层。上一版这里会被拒，而占位者正是刚被宣布"不构成矛盾"的那一位。
+   */
+  it('关掉并行之后，同层的普通项进得去——两处判据给的是同一个答案', () => {
+    const items = seed([
+      item('box', { parallelChildren: true }),
+      item('theirs', { parentId: 'box', assignee: operator('甲') }),
+      item('mine', { parentId: 'box' }),
+    ]);
+    const running = expectOk(start(items, 'theirs')).items;
+    const closed = expectOk(
+      applyWorkOperation(running, { kind: 'update', id: 'box', parallelChildren: false }),
+    ).items;
+
+    const result = expectOk(start(closed, 'mine'));
+
+    expect(statusOf(result.items, 'mine')).toBe('in_progress');
+  });
+
+  /** 挪层那条路上同理：带 `ref` 的项不占名额，普通项挪进它在的那一层不该被拦。 */
+  it('把一个在跑的普通项挪进只有执行者在跑的层，不被拦', () => {
+    const items = seed([
+      item('box'),
+      item('theirs', { parentId: 'box', assignee: operator('甲') }),
+      item('moving'),
+    ]);
+    const running = expectOk(
+      applyWorkOperations(items, [
+        { kind: 'update', id: 'theirs', status: 'in_progress' },
+        { kind: 'update', id: 'moving', status: 'in_progress' },
+      ] as readonly WorkOperation[]),
+    ).items;
+
+    const result = expectOk(
+      applyWorkOperation(running, { kind: 'update', id: 'moving', parentId: 'box' }),
+    );
+
+    expect(result.items.find((one) => one.id === 'moving')?.parentId).toBe('box');
+  });
+});
+
 describe('没有实例身份的项：一个字不变', () => {
   /**
-   * **非团队场景一个字不变**，这是 D4 承诺的另一半。
-   *
-   * 普通项没有 `ref`，走原来那条同层名额——而占着名额的那一位有没有 `ref` 与它无关。
+   * **非团队场景一个字不变**，这是 D4 承诺的另一半：占着名额的那一项同样没有 `ref`，
+   * 于是这条路上一个字节都没变。
    */
-  it('同层有一位执行者在跑时，普通项开不起来', () => {
-    const items = seed([item('busy', { assignee: operator('甲') }), item('plain')]);
+  it('同层有一个普通项在跑时，另一个普通项开不起来', () => {
+    const items = seed([item('busy'), item('plain')]);
     const running = expectOk(start(items, 'busy')).items;
 
     expectReject(start(running, 'plain'), 'layer-busy');
+  });
+
+  /**
+   * **根层那条拒绝不许建议一个不存在的开关。**
+   *
+   * `parallelChildren` 按契约挂在**父项**上，而根层没有父项（文件头第 1 条）。
+   * 在根层照着说"在父项上标记 parallelChildren"，是把调用方引向一条它走不通的路——
+   * 34-subagent.md 那笔老账就是这个形状（要模型填一个工具根本没有的入参）。
+   */
+  it('根层被挡时给的是挪进父项那条出路，不是那个挂不上去的开关', () => {
+    const items = seed([item('busy'), item('plain')]);
+    const running = expectOk(start(items, 'busy')).items;
+
+    const message = expectReject(start(running, 'plain'), 'layer-busy');
+
+    expect(message).toContain('parentId');
+    expect(message).toContain('busy');
+  });
+
+  /** 有父项的那一层照旧：那里 `parallelChildren` 真的挂得上去。 */
+  it('非根层被挡时仍然指向 parallelChildren——那里它挂得上去', () => {
+    const items = seed([
+      item('box'),
+      item('busy', { parentId: 'box' }),
+      item('plain', { parentId: 'box' }),
+    ]);
+    const running = expectOk(start(items, 'busy')).items;
+
+    expect(expectReject(start(running, 'plain'), 'layer-busy')).toContain('parallelChildren');
   });
 
   /** 带 `extKind` 但**不带 `ref`** 的执行者同样走老判据：分流的判据只有 `ref` 一条。 */

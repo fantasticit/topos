@@ -28,10 +28,15 @@
  *     是"这一位一次只做一件"，与那件活挂在哪一层毫无关系：调用方完全可以把三位的活
  *     挂在树的三个角落，也完全可以把同一位的两件活挂进同一层。
  *
- *     于是：**有 `ref` 的项只与同 `ref` 的在跑项冲突，且不看层；没有 `ref` 的一个字不变。**
- *     两个方向的行为差要说清——同层有普通项在跑时，有 `ref` 的项**放行**（这正是要的：
- *     几位执行者并行不再需要调用方先建一个并行容器）；而普通项进入一个有 `ref` 的项在跑
- *     的层，**照旧被拒**（它没有 `ref`，走老逻辑），非团队场景一个字不变。
+ *     裁决是**双向**的：**带 `ref` 的项完全退出层锁这个维度——既不被层锁挡，也不占
+ *     层锁的名额。** 只做单向（不被挡、仍占名额）是自相矛盾的：既然它的并发单位是人
+ *     不是层，它就不该在层这个维度上留下任何痕迹。单向那一版实测出两个 bug，两条都
+ *     写在 {@link runningIn} 上——一条是同一个问题在两处得到相反的答案，另一条是
+ *     `self` 那一支的项在根层永久饿死。
+ *
+ *     **对称化的代价是零**：`ref` 只由声明了实例身份的执行者产出，因此在任何没有这类
+ *     执行者的树上，那道过滤是字面意义的空操作——"非团队场景一个字不变"两种写法都
+ *     满足，而不对称的那种额外买来上面两条。
  *
  *     **判据只有"这一栏有没有值"**：本包不认识 `ref` 的取值是什么（成员名、席位号、
  *     别的什么），也不该认识——那是执行者信封自己的事。
@@ -103,9 +108,9 @@ function busyPeerMessage(ref: string, busy: WorkItem, entry: WorkItem): string {
 /**
  * **这一项此刻有没有人占着它要的那个名额。** 两档判据在这里合流（文件头第 4 条）。
  *
- * 有实例身份就问"这一位在不在跑别的"，没有就问原来那句"这一层有没有人占着"。
- * 合在一个函数里而不是让三个调用方各判一次：分流判据只该有一处，多一处就多一处
- * 慢慢漂移的机会，而漂移的现象是"某条路上层锁静默失效"。
+ * 有实例身份就问"这一位在不在跑别的"，没有就问原来那句"这一层有没有人占着"——
+ * 而"这一层有没有人占着"数的同样只有受层锁约束的那些（`runningIn`），两档因此在
+ * 层这个维度上严丝合缝：带 `ref` 的项既不问它，也不出现在它的答案里。
  */
 function occupancyProblem(index: Index, entry: WorkItem): WorkApplyResult | undefined {
   const ref = assigneeRefOf(entry);
@@ -144,22 +149,46 @@ function busySibling(index: Index, parentId: WorkId | undefined): WorkItem | und
 }
 
 /**
- * 某一层此刻正在跑的那些项。**它不问这一层放没放开并行**——三个调用方要的答案不同：
- * 进入那一刻问的是"有没有人占着位置"（放开了就没人占），而关掉并行那一刻问的是
- * "关掉之后会不会当场矛盾"，那时并行还开着，一个带并行判定的取法恒答"没人"。
+ * 某一层此刻正在跑、**且受层锁约束**的那些项。
+ *
+ * **它不问这一层放没放开并行**——三个调用方要的答案不同：进入那一刻问的是"有没有人
+ * 占着位置"（放开了就没人占），而关掉并行那一刻问的是"关掉之后会不会当场矛盾"，
+ * 那时并行还开着，一个带并行判定的取法恒答"没人"。
+ *
+ * **但三个调用方对"谁在这个维度上算数"必须给同一个答案**，所以那道过滤在这里、
+ * 只此一处（文件头第 4 条）。分头过滤的下场实测过两个：
+ *
+ *  1. 关并行放行（"带 `ref` 的项不构成矛盾"）→ 紧接着同层普通项被拒，占位者正是
+ *     刚被宣布不构成矛盾的那一项，而拒绝理由建议调用方去做**刚被允许撤销的那件事**；
+ *  2. 调度器让带 `ref` 的项几乎恒有一个在根层跑着，于是 `self` 那一支的项在根层
+ *     **永久饿死**——根层挂不上 `parallelChildren`，挪走会撞 `parent-missing`。
  */
 function runningIn(index: Index, parentId: WorkId | undefined): readonly WorkItem[] {
   const running: WorkItem[] = [];
   for (const entry of index.values()) {
-    if (entry.parentId === parentId && entry.status === 'in_progress') {
+    if (entry.parentId === parentId && entry.status === 'in_progress' && layerLocked(entry)) {
       running.push(entry);
     }
   }
   return running;
 }
 
+/**
+ * 被同层名额挡下来时该往哪走。**根层与非根层给的是两条不同的出路。**
+ *
+ * `parallelChildren` 按契约挂在**父项**上，而根层没有父项（文件头第 1 条）。在根层
+ * 照着说"在父项上标记 `parallelChildren`"，是把调用方引向一条它走不通的路——它会去
+ * 找那个开关、找不到、再试一遍。本仓已经为这个形状付过一次账（提示词曾要求模型给一个
+ * 工具填它根本没有的入参，模型对着那句话空转了整整一轮）。
+ *
+ * 根层唯一真实的出路是 `relocate.ts` 文件头写下的那一条：把它们挪到同一个父项下面，
+ * 再在那个父项上放开并行。
+ */
 function busyMessage(busy: WorkItem): string {
-  return `同层已有进行中的工作项 ${busy.id}（${busy.title}），且该层未标记可并行；先把 ${busy.id} 推进到终态或受阻，或在父项上标记 parallelChildren`;
+  const head = `同层已有进行中的工作项 ${busy.id}（${busy.title}），且该层未标记可并行；先把 ${busy.id} 推进到终态或受阻`;
+  return busy.parentId === undefined
+    ? `${head}，或者把这两项都挪到同一个父项下面（更新时给 parentId）、再在那个父项上标记 parallelChildren——根层没有父项，parallelChildren 挂不上去`
+    : `${head}，或在父项上标记 parallelChildren`;
 }
 
 /**
@@ -200,12 +229,12 @@ export function relocateProblem(
  *
  * 出路要说得出口，且要指名道姓：只说一句"关不了"的话，调用方不知道该去推进谁。
  *
- * **数的只有受层锁约束的那一半**（文件头第 4 条）。有实例身份的项压根不看层，
- * 关掉并行之后它们照旧跑得动，因此它们不构成"当场矛盾"。把它们数进去的后果是：
- * 几位执行者在同一层里干活会让这个标记再也关不掉，而关不关得掉本来就与他们无关。
+ * **数的只有受层锁约束的那一半**，而那道过滤在 {@link runningIn} 里、三个调用方共用
+ * 一份（文件头第 4 条）。在这里再滤一遍是上一版的写法，它买来的正是那两个 bug：
+ * 同一个问题在两处得到两个答案。
  */
 export function closeParallelProblem(index: Index, parent: WorkItem): WorkApplyResult | undefined {
-  const running = runningIn(index, parent.id).filter(layerLocked);
+  const running = runningIn(index, parent.id);
   if (running.length < 2) {
     return undefined;
   }
