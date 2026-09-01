@@ -1,0 +1,117 @@
+# 分期与 Wire 清单
+
+三期，三个 worktree / 分支 / PR。二期与三期都基于一期分支（`feat/team-assignee-ref`），
+在 PR 里说明依赖关系。
+
+**TDD 一律 Red → Green → Refactor → Wire。Wire 未完成不算完成**——本仓库出过
+`orphanJobsOf` 那种「有实现、有用例、有导出、全仓零调用者」的先例。
+
+---
+
+## 一期 · 协议与身份（分支 `feat/team-assignee-ref`）
+
+### 1. `ExtensionAssignee.ref`（D1）
+
+- [ ] `plugin-work/src/types.ts`：`ExtensionAssignee` 增 `ref?: string`，注释写清它与
+      `params` 的分工（身份 vs 参数）。
+- [ ] `plugin-team/src/types.ts`：`memberAssignee` 同时写 `ref` 与 `params.member`。
+- [ ] 用例：`memberAssignee(x).ref === memberParamsOf(...)`，**二者恒等**（钉住 D1 那份
+      有意的冗余；哪天有人只改一处，这条红）。
+
+### 2. `WorkItemView.assigneeRef`（D2）
+
+- [ ] `core/src/protocol/work.ts`：`WorkItemView` 增 `assigneeRef?: string`。
+- [ ] `core/src/protocol/version.ts`：`PROTOCOL_MINOR_VERSION` 22 → 23，版本说明补一条。
+- [ ] `plugin-work/src/publish.ts`：`workItemViewOf` 投影这一栏（空串不写）。
+- [ ] `core/src/protocol/work-sync.ts`（或 `diffWorkItemViews` 所在处）：**补比对**。
+      漏这一步的后果整段写在 D2 里——`satisfies` 拦不住，面板那格恒空。
+- [ ] **端到端用例（必须有）**：一次 `work_update` 改派 → 产出一帧带着**新** `assigneeRef`
+      的增量。这条守的是「每一层各自都有用例但整条链是断的」那个形态。
+
+### 3. 黑板未读游标（D3）
+
+- [ ] `plugin-team/src/blackboard.ts`（或新文件，注意 500 行）：游标读写，
+      键 `{team, reader}`，值 `Record<topic, lastReadSeq>`，落 `DocStore`。
+- [ ] `blackboard_read` 成功后推进游标（推进到本次结果的最大 `seq`）。
+- [ ] 未读数派生函数（纯函数，用例主战场）。
+- [ ] **Wire**：未读数送到 app 侧 `TeamBoardData`（app 手里已有全部 entries 与 seq，
+      只需送游标这一个数字）。
+- [ ] 用例：写 3 条 → 未读 3；团长读一次 → **回落到 0**；成员再写 1 条 → 未读 1。
+      **「回落」这一条是这一格存在的全部理由**，必须有。
+
+### 4. 组合根跟随
+
+- [ ] `@topos/host`、`@topos/cli` 编译通过；CLI **不做界面**。
+- [ ] 全量 `pnpm -r run typecheck && lint && test:coverage`。
+
+---
+
+## 二期 · 界面（分支 `feat/team-activity-panel`，基于一期）
+
+### 5. 派生层先行（`team-activity-data.ts`）
+
+- [ ] 纯函数：树 + 名册 + 黑板未读 → 面板视图模型。含短号编号（D8）、按
+      `assigneeRef` 分组、分段进度、摘要句、DAG 的正反向边。
+- [ ] 用例覆盖：成员一项都没有、成员项全是 `pending`、依赖成环、`assigneeRef`
+      指向名册上没有的人（**fail open：照常显示，不吞**）。
+
+### 6. 组件（D7 的六个文件）
+
+- [ ] `TeamActivityPanel.tsx` / `TeamLeaderCard.tsx` / `TeamRoster.tsx` /
+      `TeamDag.tsx` / `TeamTaskDetail.tsx` + 样式模块。
+- [ ] `ActiveDock.tsx` 只判形态；无团队那条路**一个字不改**。
+- [ ] 两条路共用 `data-dock-target` 与 `navigateToDockTarget` 三档降级。
+- [ ] 抬头用团队展示名 + 「活动」，**不抄 dsh 品牌名**。
+- [ ] 主题：颜色一个字面量都不进组件（`rules/frontend-theming.md`）。
+- [ ] 措辞过 `rules/user-facing-copy.md`：不许把 `team` / `work` / `subagent` 当名词
+      抛给用户；短号必与标题同现（D8）。
+
+### 7. 交互
+
+- [ ] DAG 悬停高亮整条依赖链、点击固定（参考图那句提示）。
+- [ ] 成员卡 / 任务节点点一下 → 滚到转录对应行。
+- [ ] 折叠 / 展开与现有断点逻辑一致。
+
+### 8. 测试纪律
+
+- [ ] **禁止断言文案与颜色**（`topos/no-presentation-assertion` 机检）——断在
+      `data-*` 与结构上。
+- [ ] 固定墙钟 `sleep` 不算等待。
+
+---
+
+## 三期 · 编排（分支 `feat/team-auto-dispatch`，基于一期）
+
+### 9. 并发键（D4）
+
+- [ ] `plugin-work/src/gates.ts`：`busySibling` 两档分流；`entryProblem` /
+      `relocateProblem` / `closeParallelProblem` 三处跟着。
+- [ ] 拒绝正文指名道姓（"某某此刻正在跑某项"），不是一句"忙"。
+- [ ] 用例，四个方向各一条：
+      - 成员项进入、同层有普通项在跑 → **放行**（新行为）
+      - 成员项进入、同一个人在别处跑着 → **拒**（不看层）
+      - 普通项进入、同层有成员项在跑 → **拒**（行为不变）
+      - 关并行时几个成员在跑 → **不拒**（它压根不看层）
+- [ ] **变异检验**：把新判据改回老判据、把「不看层」改成「看层」，各跑一遍，
+      如实记录红了几条。杀不死就把断言挪到有区分力的那一层，**不放宽**。
+
+### 10. 自动派发（D5）
+
+- [ ] `WorkItem.hold` + `work_create` 的 `hold` 入参（**不上线**）。
+- [ ] `auto-dispatch.ts`：去掉「只推有 `dependsOn` 的项」，换成 D5 的新判据。
+- [ ] 新挂点：团长这一轮工具调用返回之后跑一遍派发；**不在 `store.apply` 里**。
+- [ ] `withStoreLock` / `awaitTerminal` / `inFlight()` 一个字不改。
+- [ ] 用例：团长建三项互不依赖的成员项 → **三个人同时开工**（不必先建并行容器）；
+      带 `hold` 的那项不动；`dependsOn` 链上的后继在前置 `done` 后自动接上。
+
+### 11. 提示词（D6）
+
+- [ ] `prompts/68-team.md` 删掉「两步派活」与「要几个人同时干」两整节，重写新的一节。
+- [ ] 领域无关跳闸用例照跑（`plugin-team` 那一份的词表）。
+
+---
+
+## 已知口子（三期做完之后仍然在）
+
+逐条见 `design.md` 末节：改派期间旧成员写回拦不住（**暴露面因三期变大**）、
+短号跨会话不稳定、`hold` 不上线因此面板分不出「压着」与「没轮到」。
