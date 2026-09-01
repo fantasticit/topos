@@ -49,6 +49,15 @@ const REPORT_TEXT = [
 ].join('\n');
 
 /**
+ * **同一段历史，但那次子代理没跑完。**
+ *
+ * 失败与被中断的报告按定义可能连结论都没有（插件那侧真跑一次录下来的就是
+ * `{ status: 'failed', summary: '' }`），包裹说明里因此还多一段原因。造它是为了让
+ * "终态原样搬运"与"写死一个 `completed`"这两种实现在用例眼里不再一样。
+ */
+const FAILED_REPORT_TEXT = `子代理 #${SUBAGENT_ID} 失败（原因：轮数预算耗尽），以下是它的报告（只有结论，它的中间过程不在这里）：`;
+
+/**
  * 一条**跑过一次子代理**的会话日志，逐条照抄盘上那份 `events-00000.jsonl` 的形状。
  *
  * 注意这里面**没有任何 `subagent.started` / `subagent.status`**——那正是这份用例的
@@ -74,6 +83,13 @@ const HISTORY: readonly Record<string, unknown>[] = [
   },
   { type: 'assistant.message', text: '调研员说甲最便宜。', toolCalls: [] },
 ];
+
+/** 同一段历史，只把那条报告换成没跑完的那一份。 */
+const FAILED_HISTORY: readonly Record<string, unknown>[] = HISTORY.map((event) =>
+  event.type === 'subagent.report'
+    ? { ...event, text: FAILED_REPORT_TEXT, status: 'failed' }
+    : event,
+);
 
 /** 日志 → 帧 → 转录。**中途一点本地状态都不加**，这正是"重开应用"的实际处境。 */
 function transcriptFromLog(events: readonly Record<string, unknown>[]): TranscriptState {
@@ -132,6 +148,22 @@ describe('从日志重开的会话里，子代理还在', () => {
 
     expect(rows).toHaveLength(1);
     expect(rows[0]?.status).toBe('completed');
+  });
+
+  /**
+   * **没跑完的那次，卡上就得是没跑完。**
+   *
+   * 变异检验逼出来的一条：夹具只有 `completed` 的时候，把 `replay.ts` 里的 `status`
+   * 换成写死的 `'completed'`，这一整份用例连同 core 那一份**一条都不红**。而后果很
+   * 具体——一次失败的历史子代理在卡上显示成已完成，而 `subagent.status` 那条 agent
+   * 事件不落盘，屏幕上没有第二处说得出真相。
+   *
+   * 断的是行上那个状态值，不是界面把它翻成了哪个词（那归 `process-names.ts`）。
+   */
+  it('没跑完的那次，走完整条链之后卡上仍然是没跑完', () => {
+    paint(transcriptFromLog(FAILED_HISTORY), async () => replay());
+
+    expect(blocksOf('subagent')[0]?.getAttribute('data-status')).toBe('failed');
   });
 
   /**
@@ -227,6 +259,60 @@ describe('缺席的东西不许被编出来', () => {
     expect(title).not.toBeNull();
     expect(title).not.toContain(CONCLUSION);
     expect(title?.length).toBeLessThan(REPORT_TEXT.length);
+    /*
+     * **这一条才是有区分力的那半。** 上面两条单独看，一个"退路取 `preview` 的首行"
+     * 的实现全过——而那正是把子代理标识顶到卡头上的那种实现（首行就是包裹说明）。
+     */
+    expect(title).not.toContain(SUBAGENT_ID);
+  });
+});
+
+/**
+ * **历史那张卡上不许常驻一串子代理标识。**
+ *
+ * 子代理标识按协议是不透明串，`process-names.ts` 那条裁决把"别把它摆给用户看"写死过
+ * 一次（同款实测过两次）。同一个提交按这条理由把 `preview` 从标题里拿掉了，摘要行却
+ * 让它原样进来：历史行的 `preview` 是报告全文，首行正是那句包裹说明，71 个字符，
+ * 而 `SUMMARY_LIMIT` 是 80——一个字都截不掉。标题此时已退到类别词、标签又被
+ * `tag === title` 吞掉，于是那张卡上就只剩「子代理」和一串标识。
+ *
+ * 落点是"历史行不摆摘要行"（`ProcessCard.tsx` 的 `processSummary`），判据与 D8 那道
+ * 让位闸同一个：`workTitle` 只由 `subagent.started` 写下。正文一个字不丢——它照旧在
+ * 折叠区里，用户点开读到的是模型当初看到的那段原文。
+ *
+ * **实时那条链照旧摆摘要**由 `subagent-dispatch-single-block.test.tsx` 守着（跑着时
+ * 摆任务、收场后摆结论首行）。少了那一份，这两条可以被一句"子代理永远不摆摘要"满足。
+ */
+describe('收起的历史卡片上，屏幕上没有那串标识', () => {
+  it('那张卡整个收起时，一个子代理标识都读不到', () => {
+    paint(transcriptFromLog(HISTORY), async () => replay());
+
+    expect(blocksOf('subagent')[0]?.textContent ?? '').not.toContain(SUBAGENT_ID);
+  });
+
+  /**
+   * 上一条的落点：**摘要行那一格根本不摆**。
+   *
+   * 只断"读不到标识"的话，一个把包裹说明截短、恰好把标识截掉的实现也能过——而那是
+   * 在解析包裹的格式（D7 明确否掉的那条路），换个包裹措辞它就又漏出来了。
+   */
+  it('历史行不摆摘要行——摆了就是把报告全文的首行原样搬上屏幕', () => {
+    paint(transcriptFromLog(HISTORY), async () => replay());
+
+    expect(blocksOf('subagent')[0]?.querySelector('[data-process-summary]')).toBeNull();
+  });
+
+  /**
+   * **正文一个字都没丢。** 撤掉摘要行不是把内容删了，是把它挪回"用户主动点开"那一侧。
+   * 少了这一条，一个把 `preview` 整个丢掉的实现同样能让上面两条变绿。
+   */
+  it('点开之后，日志里那段报告全文照旧读得到', async () => {
+    paint(transcriptFromLog(HISTORY), async () => replay());
+    const card = blocksOf('subagent')[0] as Element;
+
+    await userEvent.click(card.querySelector('[data-process-toggle]') as Element);
+
+    expect(card.querySelector('[data-process-content]')?.textContent).toContain(REPORT_TEXT);
   });
 });
 

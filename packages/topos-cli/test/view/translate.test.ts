@@ -382,3 +382,76 @@ describe('上下文临近上限（协议次版本 7）', () => {
     expect(view?.kind === 'note' ? view.code : '').toBe('topos.context.compacted');
   });
 });
+
+/**
+ * **子代理交回的报告（协议次版本 9）。**
+ *
+ * 这一支是补的，而它补的是一次真回归：`core/session/replay.ts` 从前把日志里那条
+ * `subagent.report` 会话事件扔进 `default` 分支，降级成一条通用 notice，`topos replay`
+ * 至少还打得出一行；投影规则落地之后它成了一条真的协议事件，而这里一个分支都没有
+ * ——`translateEvent` 返回 `undefined`，调用方跳过，**一个字都不打**。
+ *
+ * `replay.ts` 文件头自己写着两个宿主对同一段历史必须给出同一份呈现。桌面端看得见那
+ * 张卡、命令行整段消失，正是它说的那种分歧，而分歧是无声的。
+ */
+describe('子代理交回的报告', () => {
+  const SUBAGENT_ID = 'e3c80b25-52c0-49c6-a55b-45bd7c0750b9';
+  const CONCLUSION = '三家里最便宜的是甲。';
+
+  function report(status: 'completed' | 'failed' | 'interrupted', summary: string): AgentEvent {
+    return { type: 'subagent.report', id: SUBAGENT_ID, status, summary };
+  }
+
+  function textOf(event: AgentEvent): string {
+    const view = translateEvent(event);
+    return view?.kind === 'note' ? view.text : '';
+  }
+
+  it('报告不再被整段吞掉：它翻成一条真的输出，且带着结论', () => {
+    const view = translateEvent(report('completed', CONCLUSION));
+
+    expect(view?.kind).toBe('note');
+    expect(textOf(report('completed', CONCLUSION))).toContain(CONCLUSION);
+  });
+
+  /**
+   * **这一行自己不打子代理标识。** 它按协议是不透明串（`protocol/subagent.ts` 明说不得
+   * 从中解析出名称），桌面那一侧同一条裁决刚把它从卡片摘要行上撤掉。
+   *
+   * 注意断言用的是**裸结论**那种正文（实时那条链上 `summary` 就是它）：历史那条链上
+   * 正文里带着的那个标识是**日志里真有的字**，`topos replay` 要的正是逐字重现，这条
+   * 用例问的是"翻译层自己有没有往里加一个"。
+   */
+  it('翻译层自己不往输出里加子代理标识', () => {
+    expect(textOf(report('completed', CONCLUSION))).not.toContain(SUBAGENT_ID);
+  });
+
+  /**
+   * **没跑完与跑完了在终端上分得开。** 合成一个级别，一次失败的子代理会混在普通信息
+   * 流里被划过去——而那正是用户唯一需要停下来看一眼的那一条。
+   */
+  it('没跑完的那两种落在告警一档，跑完了的落在信息一档', () => {
+    const levelOf = (event: AgentEvent): string => {
+      const view = translateEvent(event);
+      return view?.kind === 'note' ? view.level : '';
+    };
+
+    expect(levelOf(report('completed', CONCLUSION))).toBe('info');
+    expect([levelOf(report('failed', '')), levelOf(report('interrupted', ''))]).toEqual([
+      'warn',
+      'warn',
+    ]);
+  });
+
+  /**
+   * **空结论也得说得出一句话。** `failed` / `interrupted` 的报告按定义可能什么都没来得及
+   * 总结（插件那侧真跑一次录下来的就是 `{ status: 'failed', summary: '' }`）。照着拼会
+   * 打出一个以冒号收尾、后面什么都没有的行。
+   */
+  it('结论是空的时候，打出来的不是一个悬着的空行', () => {
+    const text = textOf(report('failed', ''));
+
+    expect(text).not.toBe('');
+    expect(text.endsWith('\n')).toBe(false);
+  });
+});

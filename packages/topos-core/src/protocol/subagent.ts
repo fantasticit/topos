@@ -150,7 +150,21 @@ export interface SubagentStatusEvent extends SubagentRef {
 export interface SubagentReportEvent extends SubagentRef {
   readonly type: 'subagent.report';
   readonly status: SubagentTerminalStatus;
-  /** 结论正文。 */
+  /**
+   * 结论正文。
+   *
+   * **它有两种来路，含义不一样，消费者必须当心。** 实时那一侧
+   * （`@topos/plugin-subagent` 的 `suite.ts`）放的是**裸结论**；而历史会话的重放
+   * 投影（`core/session/replay.ts`）放的是**含包裹说明的全文**——日志里那条
+   * `subagent.report` 会话事件只落了一份 `text`，`session/types.ts` 明写那是"进模型
+   * 上下文的全文"，没有第二份"只有结论"的正文；要剥包裹就只能解析它的格式，那是
+   * 在猜，而猜错一次屏幕上那句话就不再是当初模型读到的那句。
+   *
+   * 分成两个字段要抬协议次版本，那是一次独立决定，不该夹在一条投影规则里。于是
+   * 这条歧义**记在字段这一头**（从前只写在 `replay.ts` 里，而消费者不看那份文件）：
+   * **不要把它当一句短结论摆到标题、摘要一类的位置上**。那种消费者已经踩过一次
+   * ——历史卡片的摘要行原样摆出了包裹说明，连同里面那个不透明的子代理标识。
+   */
   readonly summary: string;
   /** 完整产出的不透明定位符；没发生过溢出就不写（空串会被读成"有个空产出"）。 */
   readonly locator?: string;

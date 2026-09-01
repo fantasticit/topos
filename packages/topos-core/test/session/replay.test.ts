@@ -31,6 +31,14 @@ const SUBAGENT_ID = 'e3c80b25-52c0-49c6-a55b-45bd7c0750b9';
 const SESSION_ID = '7f1c0b52-2f2e-4a5b-9d3c-6a0e1b2c3d4e';
 
 /**
+ * 报告能带的**全部**终态（`SubagentReportEvent.status`）。
+ *
+ * 写成一张表而不是只造一份 `completed` 的夹具：只有一种取值的时候，"原样搬运"与
+ * "写死成 `completed`"这两种实现在用例眼里一模一样。
+ */
+const TERMINAL_STATUSES = ['completed', 'failed', 'interrupted'] as const;
+
+/**
  * 一条**真实形状**的报告事件：正文是 `renderSubagentReport` 拼出来的全文
  * （包裹说明 + 结论），那正是当初进模型上下文的那一段。
  */
@@ -115,6 +123,22 @@ describe('日志里的一份子代理报告', () => {
      * 一次，屏幕上那句话就不再是当初模型读到的那句。
      */
     expect(report?.summary).toBe(REPORT_TEXT);
+  });
+
+  /**
+   * **终态是搬来的，不是写死的。**
+   *
+   * 变异检验逼出来的一条：夹具只有 `completed` 的时候，把投影里的 `status` 换成写死
+   * 的 `'completed'`，这份用例连同界面那一份**一条都不红**。而后果很具体——一次
+   * `failed` / `interrupted` 的历史子代理会在卡上显示成已完成，且 `subagent.status`
+   * 那条 agent 事件不落盘，屏幕上没有第二处说得出真相。
+   */
+  it('三种终态各自原样搬运，没有一种被写死成已完成', () => {
+    const statuses = TERMINAL_STATUSES.map(
+      (status) => subagentEvents([{ ...REPORT, status }])[0]?.status,
+    );
+
+    expect(statuses).toEqual([...TERMINAL_STATUSES]);
   });
 
   it('发生过溢出时把定位符带上——它是回读完整产出的唯一路径', () => {

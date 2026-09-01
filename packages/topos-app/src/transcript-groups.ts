@@ -109,6 +109,17 @@ const SUBAGENT_DISPATCH_TOOL = 'subagent_start';
  *
  * **判据不是"这一帧是不是回放"**：转录行上没有这个标记，而真要加一个，它会立刻被
  * 用来做别的分支——而这里要问的从来不是帧的来路，是**这一行说不说得出那两样**。
+ *
+ * ## 这道闸按助手块算，不按整屏算
+ *
+ * `rows` 是**一个助手块的行**：`AppTranscript.tsx` 的 `assistantSurface` 拿到的是
+ * `groupTurns` 按用户行切出来的那一块。这条前提是上面那句判断成立的全部依据——
+ * "重开昨天那条会话、再发一条新消息、新一轮又派了个专家"这种混合场景里，历史块与
+ * 实时块各算各的，历史那张工具卡因此不会被新块里那一行的 `workTitle` 带下水。
+ *
+ * **这条前提哪天没了（比如有人把它提到整屏去算），这道闸当场失效，且不会有任何用例
+ * 报警**：那时历史块里恰好有一行带 `workTitle`，历史那张工具卡就跟着让位，而"派的是
+ * 谁、派去干什么"随之从屏幕上消失——现有用例每一份都只造单块。
  */
 export function dispatchToolIds(rows: readonly GuiRow[]): ReadonlySet<string> {
   if (!rows.some((row) => row.kind === 'subagent' && row.workTitle !== undefined)) {

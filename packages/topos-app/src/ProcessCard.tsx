@@ -182,8 +182,28 @@ function processSummary(row: GuiRow): string | undefined {
    * `summary`，见 `transcript-subagent.ts` 的字段合并）。两者都是"这张卡此刻唯一
    * 值得先读的一行"，不必分两个字段。
    */
+  /*
+   * **但历史那条链上一个字都不摆。**
+   *
+   * 判据与折叠规则那道让位闸同一个（`transcript-groups.ts` 的 `dispatchToolIds`）：
+   * `workTitle` 只由 `subagent.started` 写下（`transcript-subagent.ts`），它不在，
+   * 这一行就是从日志里那条 `subagent.report` 投影出来的（`core/session/replay.ts`）。
+   * 那时 `preview` 是**进模型上下文的全文**，首行正是那句包裹说明——里面裹着一个
+   * 不透明的子代理标识，而那一行 71 个字符、`SUMMARY_LIMIT` 是 80，一个字都截不掉。
+   * 于是屏幕上常驻一串标识，正是 `process-names.ts` 那条裁决禁的事；更糟的是标题
+   * 此时已退到类别词、标签被 `tag === title` 吞掉，那张卡上就只剩「子代理」和一串标识。
+   *
+   * **正文一个字不丢**：`detailBody` 照旧返回 `preview`，而摘要行一撤，下面
+   * `hasDetail` 那条"正文与摘要逐字相同就不给箭头"反而更容易判成可展开——标识从
+   * "常驻可见"降到"用户主动点开、且读到的是模型当初看到的那段原文"。
+   *
+   * 判据为什么不是"这一帧是不是回放"：转录行上没有这个标记，理由与那道让位闸一字
+   * 不差。**代价如实记**：断线续传时只收到报告帧的那一行同样没有 `workTitle`，而它的
+   * `preview` 其实是裸结论、本来摆得出来——这里分辨不了两者（`summary` 这个字段两种
+   * 来路两种含义，见 `protocol/subagent.ts` 上的说明），宁可少摆一行。
+   */
   if (row.kind === 'subagent') {
-    return summaryLineOf(row.preview);
+    return row.workTitle === undefined ? undefined : summaryLineOf(row.preview);
   }
   if (row.kind !== 'member') {
     return row.summary;
