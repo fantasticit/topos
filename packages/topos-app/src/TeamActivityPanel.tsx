@@ -12,20 +12,20 @@
  * 把点击转成一次转录跳转**。派生逻辑漏到组件里的后果是它再也测不动——
  * 那正是 `active-dock.ts` 与 `ActiveDock.tsx` 分开的理由。
  *
- * ## 抬头用这个团队自己的名字
+ * ## 抬头是通用词，团队名占第二行——两行都要
  *
- * 参考图的抬头写着别家产品名（`AgentTeams 活动`）。**抄一个别家产品名进抬头是不用
- * 讨论的错**，所以这里用 `SummonCard.displayName`（缺席退到团队标识，见派生层）。
+ * 参考图的抬头写着别家产品名（`AgentTeams 活动`），第二行才是团队名。**抄一个别家
+ * 产品名是不用讨论的错**；而把团队名提到抬头、第二行只剩统计，等于为了躲重复把布局
+ * 改了。两条都不做：抬头用**通用词「团队活动」**（它说的是"这块界面是什么"），
+ * 团队名照图占第二行（它说的是"这一段带的是谁"）——**两格问的本来就是两个问题**，
+ * 重复由通用词解掉，不是由删掉一行解掉。
  *
- * ## 与参考图的三处出入，如实记
+ * ## 与参考图的两处出入，如实记
  *
- *  1. **团队名不再单独占一行**。参考图抬头是产品名、下面一行才是团队名；这里抬头
- *     已经是团队名，再印一遍就是同一张卡上把同一件事说两遍（`summon-catalog.ts` 的
- *     `twoLines` 为同一个毛病立过判据）。那一行因此只剩三格统计。
- *  2. **右上角两枚按钮各自都是真动作**：一枚把两块分区一起折起来，一枚收起整块面板。
+ *  1. **右上角两枚按钮各自都是真动作**：一枚把两块分区一起折起来，一枚收起整块面板。
  *     参考图那枚「面板 / 侧栏切换」在 topos 里没有对应物，**摆一枚点了什么都不发生的
  *     按钮比少一枚更糟**（`rules/user-facing-copy.md`：不许指向一个不存在的动作）。
- *  3. **成员卡上没有那枚三点图标**，同一条理由：它背后没有菜单。
+ *  2. **成员卡上没有那枚三点图标**，同一条理由：它背后没有菜单。
  */
 import { Button } from 'antd';
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Users } from 'lucide-react';
@@ -42,32 +42,41 @@ import type { SummonCard } from './summon-catalog.js';
 import type { WorkItemView } from '@topos/core/protocol';
 import styles from './team-activity.module.css';
 
-/** 这块界面在 `aria-label` 里的自称。屏幕上出现的是「<团队名> 活动」那一行。 */
-const PANEL_NAME = '团队活动面板';
+/**
+ * 抬头那一行，也是这块界面在 `aria-label` 里的自称。
+ *
+ * **通用词，不占用团队名**：团队名照参考图占第二行。两处说的是两件事——这一句答
+ * 「这块界面是什么」，第二行答「这一段带的是谁」。
+ */
+const PANEL_NAME = '团队活动';
 
 /**
  * 提示条那一句。**派生层只回答"是哪一档、指着哪一项"**，措辞归这里——
  * 用例因此断得住结构而不必断文案（`topos/no-presentation-assertion`）。
  *
- * **短号永远带着标题**（D8）：`t3` 单独出现与一串不透明标识对用户是同一件东西。
+ * **屏幕上只出短号，完整标题进 `title`**（D8 第二条，与成员卡、详情卡同一套）：
+ * 参考图这一格是「t3 等待前置，其余可开工」——一句话里塞进完整标题，它就不再是一句
+ * 扫一眼就读完的摘要了。
  */
-function hintTextOf(hint: TeamHint): string {
+function hintLinesOf(hint: TeamHint): { text: string; hint: string } {
   if (hint.kind === 'blocked') {
-    const subject =
-      hint.others === 0
-        ? `${hint.task.code}「${hint.task.title}」`
-        : `${hint.task.code}「${hint.task.title}」等 ${hint.others + 1} 项`;
+    const suffix = hint.others === 0 ? '' : `等 ${hint.others + 1} 项`;
     const rest =
       hint.movable === 0 ? '，暂无其他可推进的工作项' : `，其余 ${hint.movable} 项不受影响`;
-    return `${subject}正在等待前置工作项${rest}`;
+    const tail = `${suffix}正在等待前置工作项${rest}`;
+    return {
+      text: `${hint.task.code}${tail}`,
+      hint: `${hint.task.code}「${hint.task.title}」${tail}`,
+    };
   }
+  // 其余三档一个短号都不含，`text` 与 `hint` 因此逐字相同。
   if (hint.kind === 'running') {
-    return `${hint.count} 项工作项进行中`;
+    return { text: `${hint.count} 项工作项进行中`, hint: `${hint.count} 项工作项进行中` };
   }
   if (hint.kind === 'idle') {
-    return `${hint.count} 项工作项尚未开始`;
+    return { text: `${hint.count} 项工作项尚未开始`, hint: `${hint.count} 项工作项尚未开始` };
   }
-  return '全部工作项已交付';
+  return { text: '全部工作项已交付', hint: '全部工作项已交付' };
 }
 
 /**
@@ -116,9 +125,8 @@ function TeamProgressBar(props: { view: ReturnType<typeof teamActivityViewOf> })
   );
 }
 
-/** 抬头那一行：团队名 + 活跃指示 + 两枚各自都有真动作的按钮。 */
+/** 抬头那一行：通用词 + 活跃指示 + 两枚各自都有真动作的按钮。团队名在下一行。 */
 function TeamPanelHead(props: {
-  teamName: string;
   live: boolean;
   sectionsOpen: boolean;
   onToggleSections: () => void;
@@ -126,14 +134,14 @@ function TeamPanelHead(props: {
 }) {
   return (
     <div className={styles.head ?? ''}>
-      <span className={styles.title ?? ''} data-team-heading="" title={`${props.teamName} 活动`}>
+      <span className={styles.title ?? ''} data-team-heading="">
         <span
           className={styles.live ?? ''}
           data-team-live=""
           data-live={props.live ? 'on' : 'off'}
           aria-hidden="true"
         />
-        {props.teamName} 活动
+        {PANEL_NAME}
       </span>
       <span className={styles.headActions ?? ''}>
         <Button
@@ -159,10 +167,28 @@ function TeamPanelHead(props: {
   );
 }
 
-/** 三格统计。**每一格自己报自己的数**，屏幕上是一行灰色小字。 */
-function TeamStatsRow(props: { members: number; done: number; total: number; unread: number }) {
+/**
+ * 第二行，照参考图：**团队展示名（粗体）在左，三格灰色统计在右**。
+ *
+ * 团队名在这里而不在抬头：抬头那一句答的是「这块界面是什么」，这一行答的是「这一段
+ * 带的是谁」——两个问题，两格。**每一格自己报自己的数**。
+ */
+function TeamStatsRow(props: {
+  teamName: string;
+  members: number;
+  done: number;
+  total: number;
+  unread: number;
+}) {
   return (
     <div className={styles.stats ?? ''}>
+      <span
+        className={styles.teamName ?? ''}
+        data-team-name={props.teamName}
+        title={props.teamName}
+      >
+        {props.teamName}
+      </span>
       <span className={styles.stat ?? ''} data-team-stat="members" data-value={props.members}>
         {props.members} 位成员
       </span>
@@ -244,7 +270,6 @@ export function TeamActivityPanel(props: {
       aria-label={PANEL_NAME}
     >
       <TeamPanelHead
-        teamName={view.teamName}
         live={view.leader.working > 0}
         sectionsOpen={rosterOpen || dagOpen}
         onToggleSections={() => {
@@ -261,6 +286,7 @@ export function TeamActivityPanel(props: {
         }}
       />
       <TeamStatsRow
+        teamName={view.teamName}
         members={view.stats.members}
         done={view.stats.done}
         total={view.stats.total}
@@ -270,9 +296,15 @@ export function TeamActivityPanel(props: {
         <TeamLeaderCard leader={view.leader} />
         <TeamProgressBar view={view} />
         {view.hint === undefined ? null : (
-          <div className={styles.hint ?? ''} data-team-hint="" data-hint-kind={view.hint.kind}>
+          <div
+            className={styles.hint ?? ''}
+            data-team-hint=""
+            data-hint-kind={view.hint.kind}
+            /* 短号当屏解析不了时的退路（依赖图区折叠着的那一刻），见 `hintLinesOf`。 */
+            title={hintLinesOf(view.hint).hint}
+          >
             <span className={styles.hintDot ?? ''} aria-hidden="true" />
-            <span className={styles.hintText ?? ''}>{hintTextOf(view.hint)}</span>
+            <span className={styles.hintText ?? ''}>{hintLinesOf(view.hint).text}</span>
           </div>
         )}
         <TeamRoster

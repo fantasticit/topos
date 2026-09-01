@@ -165,6 +165,19 @@ describe('抬头与统计', () => {
     );
   });
 
+  /**
+   * **抬头与团队名是两行，两行都要**（裁决更新）。抬头是通用词（这块界面是什么），
+   * 团队展示名照参考图占第二行（这一段带的是谁）。断的是"第二行确实印着这个团队的
+   * 展示名"这件事实，不是那句话的措辞。
+   */
+  it('团队展示名占第二行，不被抬头吞掉', () => {
+    renderTeamPanel();
+    const name = document.querySelector('[data-team-name]');
+    expect(name?.getAttribute('data-team-name')).toBe('研究小组');
+    // 抬头那一行里没有它——两处印同一个名字才是重复。
+    expect(document.querySelector('[data-team-heading] [data-team-name]')).toBeNull();
+  });
+
   it('有项在跑时活跃指示亮着，全部停下时灭掉', () => {
     const { rerender } = renderTeamPanel();
     expect(document.querySelector('[data-team-live]')?.getAttribute('data-live')).toBe('on');
@@ -246,6 +259,15 @@ describe('提示条', () => {
     );
   });
 
+  /** 与成员卡、详情卡同一套：屏幕上只出短号，完整标题进 `title`（照参考图那句摘要）。 */
+  it('提示条只出短号，完整标题在 title 里', () => {
+    renderTeamPanel();
+    const bar = document.querySelector('[data-team-hint]');
+    expect(bar?.textContent ?? '').toContain('t3');
+    expect(bar?.textContent ?? '').not.toContain('复核结论');
+    expect(bar?.getAttribute('title') ?? '').toContain('复核结论');
+  });
+
   it('一项工作项都没有时不摆提示条', () => {
     renderTeamPanel({ tree: [] });
     expect(document.querySelector('[data-team-hint]')).toBeNull();
@@ -293,18 +315,80 @@ describe('成员名册', () => {
   });
 });
 
-describe('短号必与标题同现（D8）', () => {
-  it('屏幕上每一处短号，都在同一个引用块里带着标题', () => {
+describe('短号当屏可解析（D8 第二条）', () => {
+  /**
+   * **每一处单独出现的短号都必须带 `title`**：依赖图区被折叠时，那张「短号 ↔ 标题」
+   * 的对应表就没了，`title` 是那一刻唯一的退路。断言逐个比对 `title` 里确实含着那一项
+   * 的完整标题——只断"有 title 属性"的话，一个 `title={code}` 的实现照样绿。
+   */
+  it('屏幕上每一处短号都在一个 title 里给出了完整标题', () => {
     renderTeamPanel();
+    const titleOf: Readonly<Record<string, string>> = {
+      t1: '收集竞品端点',
+      t2: '整理访谈记录',
+      t3: '复核结论',
+    };
     const codes = [...document.querySelectorAll('[data-task-code]')];
     expect(codes.length).toBeGreaterThan(0);
-    for (const code of codes) {
-      const ref = code.closest('[data-task-ref]');
+    for (const node of codes) {
+      const code = node.getAttribute('data-task-code') ?? '';
+      const ref = node.closest('[data-task-ref]');
       expect(ref).not.toBeNull();
-      const title = ref?.querySelector('[data-task-title]');
-      expect(title).not.toBeNull();
-      expect(title?.textContent).not.toBe('');
+      /*
+       * 断的是**这两样都在**（短号 + 那一项的完整标题），不是它们之间那点连接措辞
+       * ——一次正常的措辞调整不该把用例改红（`rules/user-facing-copy.md` 末节）。
+       * 区分力仍然满格：去掉 `title` 属性、或写成 `title={code}`，两条都当场红。
+       */
+      const hint = ref?.getAttribute('title') ?? '';
+      expect(hint).toContain(code);
+      expect(hint).toContain(titleOf[code] ?? '');
     }
+  });
+
+  /**
+   * **成员卡上的分派徽章只出短号**（照参考图）：各带一遍完整标题会把第三行撑成
+   * 「主理人分派 t1 收集竞品端点 t2 整理访谈记录」，而参考图的紧凑度正是靠短号与
+   * 依赖图区那个引用关系换来的。
+   */
+  it('成员卡的分派徽章只出短号，不再各带一遍标题', () => {
+    renderTeamPanel();
+    const badges = [
+      ...document.querySelectorAll('[data-team-member="researcher"] [data-task-ref]'),
+    ];
+    expect(badges).toHaveLength(2);
+    for (const badge of badges) {
+      expect(badge.querySelector('[data-task-title]')).toBeNull();
+    }
+  });
+
+  /** 详情卡的上下游同理，照参考图那句「… · 等待 t1、t2」。 */
+  it('详情卡的上游只出短号', () => {
+    renderTeamPanel();
+    fireEvent.click(document.querySelector('[data-dag-node="w3"]') as HTMLElement);
+    const upstream = document.querySelector('[data-detail-upstream] [data-task-ref]');
+    expect(upstream?.querySelector('[data-task-code]')?.getAttribute('data-task-code')).toBe('t1');
+    expect(upstream?.querySelector('[data-task-title]')).toBeNull();
+  });
+
+  /**
+   * **依赖图节点是那张对应表本身，两行不动。** 它红了就说明单短号那几处失去了当屏
+   * 解析的依据——这一条与上面三条是一套，不能只留一半。
+   */
+  it('依赖图节点仍是短号 + 标题两行', () => {
+    renderTeamPanel();
+    const node = document.querySelector('[data-dag-node="w1"] [data-task-ref]');
+    expect(node?.querySelector('[data-task-code]')?.getAttribute('data-task-code')).toBe('t1');
+    expect(node?.querySelector('[data-task-title]')?.textContent).toBe('收集竞品端点');
+  });
+
+  /** 成员卡第二行同样只出短号，完整标题进 `title`。 */
+  it('成员卡第二行的短号靠 title 解析', () => {
+    renderTeamPanel();
+    const line = document.querySelector('[data-team-member="researcher"] [data-member-activity]');
+    // 屏幕上只有短号，完整标题只在 `title` 里——这两句合起来就是新契约本身。
+    expect(line?.textContent ?? '').toContain('t1');
+    expect(line?.textContent ?? '').not.toContain('收集竞品端点');
+    expect(line?.getAttribute('title') ?? '').toContain('收集竞品端点');
   });
 });
 

@@ -8,15 +8,19 @@
  * 每张卡三行，位置在四种状态之间恒定：
  *
  * ```
- * ┌──────────────────────────────────────────┐
- * │ [脸] 林澈  课题研究员      [执行中]  1/2 │  ← 他是谁、什么状态、做到几分之几
- * │      正在执行 t1「收集竞品端点」          │  ← 此刻在做什么
- * │      主理人分派  t1「…」 t2「…」          │  ← 一共分派了哪几项
- * └──────────────────────────────────────────┘
+ * ┌──────────────────────────────────────┐
+ * │ [脸] 林澈  课题研究员  [执行中]  1/2 │  ← 他是谁、什么状态、做到几分之几
+ * │      正在执行 t1                     │  ← 此刻在做什么
+ * │      主理人分派  t1  t2              │  ← 一共分派了哪几项
+ * └──────────────────────────────────────┘
  * ```
  *
- * **第二行的短号一律带标题**（D8，见 `TeamTaskChip.tsx`）。**没有那枚三点图标**：
- * 参考图上有，但它背后没有菜单，而一枚点了什么都不发生的按钮比少一枚更糟。
+ * **后两行只出短号，标题进 `title` 属性**（D8 第二条，见 `TeamTaskChip.tsx`）：
+ * 同一屏的依赖图区就是短号与标题的对应表，卡上再各带一遍完整标题，第三行会被撑成
+ * 「主理人分派 t1 性能维度分析最近三个月…」——参考图的紧凑度正是靠那个引用关系换来的。
+ *
+ * **没有那枚三点图标**：参考图上有，但它背后没有菜单，而一枚点了什么都不发生的按钮
+ * 比少一枚更糟。
  */
 import { Button } from 'antd';
 
@@ -49,30 +53,40 @@ const STATE_TONES: Readonly<Record<TeamMemberState, AgentTone>> = {
 };
 
 /**
- * 第二行那一句。**措辞在这里，档位在派生层**——用例断的是 `data-activity-kind`，
- * 一次正常的措辞改进不该把用例改红（`rules/user-facing-copy.md` 末节）。
+ * 第二行那一句：**屏幕上只出短号，完整标题进 `title`**（D8 第二条）。
+ *
+ * 两句一起出而不是让调用点各拼一半：`hint` 是短号**当屏解析不了时的唯一退路**
+ * （依赖图区折叠着的那一刻），拆开写必然有一处只写了可见的那半句。
+ *
+ * **措辞在这里，档位在派生层**——用例断的是 `data-activity-kind`，一次正常的措辞
+ * 改进不该把用例改红（`rules/user-facing-copy.md` 末节）。
  */
-function activityTextOf(activity: TeamMemberActivity): string {
+function activityLinesOf(activity: TeamMemberActivity): { text: string; hint: string } {
   if (activity.kind === 'executing') {
-    return `正在执行 ${activity.task.code}「${activity.task.title}」`;
+    const task = activity.task;
+    return { text: `正在执行 ${task.code}`, hint: `正在执行 ${task.code}「${task.title}」` };
   }
   if (activity.kind === 'awaiting') {
     const owner = activity.blockerOwner === undefined ? '' : ` · ${activity.blockerOwner}`;
-    return `等待 ${activity.blocker.code}「${activity.blocker.title}」${owner}`;
+    const blocker = activity.blocker;
+    return {
+      text: `等待 ${blocker.code}${owner}`,
+      hint: `等待 ${blocker.code}「${blocker.title}」${owner}`,
+    };
   }
   if (activity.kind === 'ready') {
-    return `待开始 ${activity.task.code}「${activity.task.title}」`;
+    const task = activity.task;
+    return { text: `待开始 ${task.code}`, hint: `待开始 ${task.code}「${task.title}」` };
   }
-  if (activity.kind === 'settled') {
-    return '已完成全部分派的工作项';
-  }
-  return '尚未分派工作项';
+  const settled = activity.kind === 'settled' ? '已完成全部分派的工作项' : '尚未分派工作项';
+  return { text: settled, hint: settled };
 }
 
 function TeamMemberCard(props: { member: TeamMemberView; onNavigate: (rowId?: string) => void }) {
   const member = props.member;
   // 与转录里那一位的行同一个函数、同一份输入（成员名）：两处对同一个人给出同一份身份。
   const identity = memberIdentityOf(member.id, '');
+  const activity = activityLinesOf(member.activity);
   return (
     <li className={styles.memberItem ?? ''}>
       <span className={styles.branchDot ?? ''} data-tone={identity.tone} aria-hidden="true" />
@@ -117,8 +131,10 @@ function TeamMemberCard(props: { member: TeamMemberView; onNavigate: (rowId?: st
           className={styles.memberActivity ?? ''}
           data-member-activity=""
           data-activity-kind={member.activity.kind}
+          /* 短号当屏解析不了时的退路（依赖图区折叠着的那一刻），见 `activityLinesOf`。 */
+          title={activity.hint}
         >
-          {activityTextOf(member.activity)}
+          {activity.text}
         </span>
         {member.assigned.length === 0 ? null : (
           <span className={styles.memberAssigned ?? ''}>

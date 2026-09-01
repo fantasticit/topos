@@ -91,16 +91,33 @@
   background: transparent;
 }
 
-/* 三格统计：一行灰色小字，装不下就换行，不横向滚。 */
+/*
+ * 第二行：**团队展示名（粗体）在左，三格灰色统计靠右**（照参考图）。装不下就换行，
+ * 不横向滚。
+ *
+ * 与抬头**不重复**：抬头是通用词「团队活动」（这块界面是什么），这一行是团队自己的
+ * 名字（这一段带的是谁）——两个问题，两格。
+ */
 .stats {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
+  align-items: baseline;
+  gap: 4px 10px;
   padding-bottom: 10px;
   border-bottom: 1px solid hsl(var(--border));
   font-size: var(--fs-2xs);
   color: hsl(var(--subtle));
+}
+
+.teamName {
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: hsl(var(--foreground));
 }
 
 .stat {
@@ -478,8 +495,12 @@
 }
 
 /*
- * 短号 + 标题（`TeamTaskChip.tsx`）。**两半永远在同一个盒子里**，短号定宽、标题可截断
- * ——截断的是标题，绝不会退化成"只剩一个短号"。
+ * 短号（`TeamTaskChip.tsx`）。两档：
+ *
+ *  - `.taskRef` 是**单短号版**（成员卡的分派徽章、详情卡的上下游），一枚小药丸，
+ *    完整标题在 `title` 属性里；
+ *  - `.taskRefBlock` 是**两行版**（依赖图节点、详情卡抬头），短号一行、标题一行——
+ *    它就是全屏那张「短号 ↔ 标题」的对应表本身，单短号那一档靠它才解析得了。
  */
 .taskRef {
   display: inline-flex;
@@ -521,13 +542,6 @@
 .taskCode {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.taskRef .taskTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
 }
 
 .taskRefBlock .taskTitle {
@@ -662,6 +676,15 @@
 
 .detailLabel {
   color: hsl(var(--subtle));
+}
+
+/* 「归属 … · 等待 t1 t2」那一行的后半截：同一行接着排，装不下才换行。 */
+.detailRelation {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
 
 /*

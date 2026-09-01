@@ -1,19 +1,26 @@
 /**
- * **短号与标题的唯一渲染点**（`topos-team-orchestration` D8 第二条硬约束）。
+ * **短号的唯一渲染点**（`topos-team-orchestration` D8 第二条）。
  *
- * D8 只给了短号两条硬约束，第二条是「**永远与标题同时出现**」：一个孤零零的 `t3`
- * 与一串 `1391874d-6d2c-…` 对第一次打开这个产品的人是同一件东西——都读不出是哪一项，
- * 而摆不透明标识正是这个仓库**修过两次**的毛病（`process-names.ts` 的
- * `PROCESS_KIND_LABELS` 上方记着两次实测原话）。短号是那条禁令的**替代品，不是它的
- * 豁免**。
+ * ## 这条约束这一轮被改过，改的是它而不是参考图
  *
- * 因此这一格单独成一个组件，而不是让三个消费者（成员卡的分派徽章、依赖图的节点、
- * 详情卡的上下游）各拼各的两行字：**拼三遍必然有一遍只拼了短号**，而漏掉的那一处
- * 不报错，只是安静地把一个不可读的标识摆上屏。用例那条「每一处 `data-task-code`
- * 都在同一个 `data-task-ref` 里带着 `data-task-title`」守的就是这件事。
+ * D8 第二条原本写的是「短号**永远**与标题同时出现」。那句话有个洞：它把短号当成了
+ * `workId` 的同类。**两者的区别在「当屏可解析」这五个字上**——`workId` 是不透明串，
+ * 摆出来用户在整个界面上都找不到它对应什么（本仓修过两次，`process-names.ts` 的
+ * `PROCESS_KIND_LABELS` 上方记着两次实测原话）；而短号是**本面板派生的**，同一屏的
+ * 依赖图区就是它与标题的对应表，用户扫一眼就解析得了。
  *
- * **参考图在这一格上是错的**：它的成员卡与详情卡里短号是单独出现的（`t1`、`t3`、
- * 「等待 t1、t2」）。照抄会把 D8 第二条作废，所以这里不抄。
+ * 新的约束：**短号可以单独出现，前提是同一面板内给出了它与标题的对应**；单独出现时
+ * **必须带 `title` 属性给出完整标题**——依赖图区被折叠时那张对应表就没了，`title`
+ * 是那一刻唯一的退路。
+ *
+ * **禁令没有被放宽。** 禁的是不透明标识上屏。下一个人拿这条去放行一个真 `workId`，
+ * 那是这份裁决没写清楚的错：`workId` 在这个界面上没有任何一处对应表，也不该有。
+ *
+ * ## 为什么仍然是一个组件
+ *
+ * 三个消费者（成员卡的分派徽章、依赖图的节点、详情卡的上下游）各拼各的话，**必然有
+ * 一处忘了 `title`**——而漏掉的那一处不报错，只是安静地把一个当屏解析不了的短号摆上屏。
+ * 用例那条「每一处 `data-task-code` 都在一个带 `title` 的 `data-task-ref` 里」守的就是它。
  */
 import type { TeamTaskPhase } from './team-activity-data.js';
 import type { AgentTone } from './agent-identity.js';
@@ -26,7 +33,10 @@ export function TeamTaskChip(props: {
   phase: TeamTaskPhase;
   /** 节点那一档要在短号前面画一枚状态圆点，徽章那一档不画。 */
   dot?: boolean;
-  /** `block` 是依赖图节点用的两行版，`inline` 是徽章用的一行版。 */
+  /**
+   * `block` 是依赖图节点用的**两行版**（短号 + 标题），它就是全屏那张对应表本身；
+   * `inline` 是徽章用的**单短号版**，标题只进 `title` 属性。
+   */
   layout?: 'inline' | 'block';
 }) {
   const layout = props.layout ?? 'inline';
@@ -36,6 +46,7 @@ export function TeamTaskChip(props: {
       data-task-ref=""
       data-task-phase={props.phase}
       data-tone={props.tone}
+      /* **单独出现的短号靠它解析**，见文件头。两档都带，缺一档就是缺一条退路。 */
       title={`${props.code} ${props.title}`}
     >
       <span className={styles.taskCodeRow ?? ''}>
@@ -44,9 +55,11 @@ export function TeamTaskChip(props: {
           {props.code}
         </span>
       </span>
-      <span className={styles.taskTitle ?? ''} data-task-title="">
-        {props.title}
-      </span>
+      {layout === 'block' ? (
+        <span className={styles.taskTitle ?? ''} data-task-title="">
+          {props.title}
+        </span>
+      ) : null}
     </span>
   );
 }
