@@ -281,6 +281,53 @@ function permissionResponder(
   };
 }
 
+/**
+ * 提问应答通道。**分两种，判据是这次提交带没带预先批准。**
+ *
+ * ## 有人在场：把一次提问变成界面上一张等着人点的卡片
+ *
+ * 发帧 → 会话置为等输入 → 把请求挂在 `RequestHub` 上等应答。三件事缺一不可。
+ * `skill_install`、桌面外观、MCP 的 elicitation 与子代理派发确认用的必须是**这同一个**
+ * ——另造一份，弹窗会走一条界面不认识的通道。
+ *
+ * ## 无人值守：恒回 `unavailable`，一次都不挂起
+ *
+ * `submit.preapproval !== undefined` 是本仓既有的「无人值守」标记：全仓**只有定时任务
+ * 那条路给它**（`automation/dispatch.ts` 的 `preapprovalOf`，注释原话"这一格就是无人
+ * 值守与有人在场的分界"），控制面 `session.submit` 与队列那条路都传不进来。
+ *
+ * 少了这一档，一次定时任务触发的运行只要撞上任何一次提问就**永久卡死**：那条会话没有
+ * 任何客户端在看，产不出 `unavailable`（`pending-request.ts` 只对 `$unknown` 请求回它）、
+ * 没人 `answer`，而收掉挂起槽的 `dropSession` 与还并发预算的 `runBudget.release()`
+ * 都在运行收尾的 `finally` 里——运行正卡在这一步。后果不止这一轮：那一格并发预算
+ * 一直被占着，四条这样的任务之后整个桌面宿主不再接新运行
+ * （`DEFAULT_MAX_CONCURRENT_RUNS`）。
+ *
+ * **`unavailable` 不是"用户拒绝"**（协议 `requests.ts` 明写）：它说的是"这个问题没有
+ * 送达任何人"，而无人值守恰恰就是这句话的字面意思。落到子代理那一档就是照常派
+ * （`tools.ts` 的 `dispatchRefusal` 第二条判定），与命令行非交互模式一字不差——
+ * 那边 `drive.ts` 的 `onPrompt` 缺席时回的也正是它。
+ *
+ * **两条路共用同一个判据，是刻意的**：这一档不是"子代理专用"，任何一件要问用户的工具
+ * 在无人值守下都是同一个死法，逐个包去打补丁只会漏掉下一个。
+ */
+function askResponderOf(
+  host: ToposHost,
+  submit: RunSubmit,
+  journal: ReturnType<ToposHost['journalOf']>,
+): InputResponder {
+  if (submit.preapproval !== undefined) {
+    return async () => ({ outcome: 'unavailable' });
+  }
+  return async (request) => {
+    const id = randomUUID();
+    const frame = journal.request(id, request);
+    host.emitFrame(submit.sessionId, frame);
+    host.emitStatus(submit.sessionId, 'needs-input');
+    return host.requests.parkInput(submit.sessionId, id, request);
+  };
+}
+
 function emitEvents(
   host: ToposHost,
   sessionId: string,
@@ -543,19 +590,11 @@ const startRun: RunDriver = async (host, submit) => {
     const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
     /*
-     * 提问通道**先拿出来**：`skill_install` 也要用它。
-     *
-     * 那个工具每一次都得用户当场点头（装一份技能等于让模型改自己此后的行为指引），
-     * 因此没有应答通道就不该注册它——装上等于给模型一条「问了必然没人答」的路。
-     * 这里两处用的必须是同一个：另造一份，弹窗会走一条界面不认识的通道。
+     * 提问通道**先拿出来**：`skill_install`、桌面外观、MCP 的 elicitation 与子代理派发
+     * 确认全都要用它，而这几处用的**必须是同一个**——另造一份，弹窗会走一条界面不
+     * 认识的通道。无人值守那一档为什么长得不一样，见 `askResponderOf`。
      */
-    const ask: InputResponder = async (request) => {
-      const id = randomUUID();
-      const frame = journal.request(id, request);
-      host.emitFrame(submit.sessionId, frame);
-      host.emitStatus(submit.sessionId, 'needs-input');
-      return host.requests.parkInput(submit.sessionId, id, request);
-    };
+    const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
     emitRemedy(host, submit.sessionId, journal, exec.notice);
     if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
