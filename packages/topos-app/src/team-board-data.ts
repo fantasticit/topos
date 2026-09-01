@@ -10,6 +10,8 @@
  * 第一件要做的事。用例里它表现为偶发超时，产品里它表现为**开机先把 Mermaid 拉起来**
  * ——只为了把一个空对象造出来。
  */
+import { emptyCursor, unreadCountOf } from '@topos/plugin-team/cursor';
+
 export interface BoardEntry {
   readonly seq: number;
   readonly by: string;
@@ -34,8 +36,19 @@ export interface TeamBoardData {
   readonly cursor: Readonly<Record<string, number>>;
 }
 
+/**
+ * **游标那一格走 `emptyCursor()`，不是 `{}`。**
+ *
+ * 主题是模型自由填的字符串，而 `{}` 带着 `Object.prototype`（完整论证在
+ * `@topos/plugin-team/cursor` 的 `emptyCursor` 上）。
+ *
+ * **如实说：这一处今天变异杀不死。** 空板那份游标只被读、不被写，而查表那一层
+ * （`cursorSeqOf` 的 `Object.hasOwn`）已经把带原型的空对象兜住了，把这里改回 `{}`
+ * 没有一条用例会红。留着是因为「游标一律无原型」比「这处可以那处不可以」便宜——
+ * 哪天有人拿它当底座往里写（`asCursor` 就是那个形态），差别立刻是真的。
+ */
 export function emptyBoard(): TeamBoardData {
-  return { topics: [], entries: [], cursor: {} };
+  return { topics: [], entries: [], cursor: emptyCursor() };
 }
 
 /**
@@ -54,8 +67,11 @@ export function emptyBoard(): TeamBoardData {
  * （`test/package/dependency-audit.test.ts` 的说明符表里只有子路径）。
  *
  * 形状对得上：`BoardEntry` 有 `topic` 与 `seq`，正是那一份要的 `CursorMark`。
+ *
+ * `emptyCursor` 同理转出：造一份空游标是**有判据的**（不许带 `Object.prototype`），
+ * 而判据的主人是那个模块。
  */
-export { unreadCountOf } from '@topos/plugin-team/cursor';
+export { emptyCursor, unreadCountOf };
 
 /**
  * 把新拉回来的一块板并进手里那一块。

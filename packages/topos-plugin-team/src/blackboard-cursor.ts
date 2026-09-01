@@ -31,6 +31,13 @@
  * 交出去的可能只是那个主题上未读的**一个子集**，而按主题取 `Math.max` 会把没交付的
  * 那几条一并划成已读——它们从此再也不冒头，零报错。判据因此不只看"动了哪些主题"，
  * 还要看**这次交付说不说得出「这些主题上的未读到此为止」**（见 `coversUnread`）。
+ *
+ * ## 主题是模型自由填的字符串，不是标识符
+ *
+ * 于是这张以主题为键的表**不能带原型**：`toString` / `constructor` / `__proto__` 都是
+ * 合法主题，而带原型的表会让它们从写下那一刻起永远算「已读」，两个方向刚好抵消成
+ * 一次静默的永久不可见。造表走 {@link emptyCursor}，查表走 {@link cursorSeqOf}，
+ * 两道各自独立成立（完整论证在那两处）。
  */
 import type { DocStore } from '@topos/core';
 
@@ -43,6 +50,45 @@ import type { TeamActor, TeamName } from './types.js';
  * 哪天存储的编号从 0 起，`?? 0` 会静默把第一条算成已读。
  */
 export type BlackboardCursor = Readonly<Record<string, number>>;
+
+/**
+ * 一份**没有原型**的空游标。造游标只许走这里。
+ *
+ * ## 为什么不能是 `{}`
+ *
+ * `topic` 是**模型自由填的字符串**（`blackboard_write` 只拒空串），而 `{}` 带着
+ * `Object.prototype`。于是一条主题叫 `toString` 或 `constructor` 的结论会走成这样：
+ *
+ *  - 查表拿到的是一个**函数**而不是 `undefined`，`?? 0` 因此不触发；
+ *  - `seq > Function` 经 `NaN` 恒为 `false`——那条结论从写下那一刻起永远算「已读」；
+ *  - 写回那侧刚好把痕迹抹平：`Math.max(fn, seq)` 得 `NaN` → 序列化成 `null` →
+ *    下一次 {@link cursorOf} 校验时又被丢掉。**盘上看不出任何异常。**
+ *
+ * `__proto__` 更隐蔽：往带原型的对象上写这个键走的是原型的 setter，**赋值本身是空操作**，
+ * 连一个坏水位都留不下。
+ *
+ * 这正是本文件反复点名的那一类失败——「那几条结论从此再也不冒头，且没有任何一处会报错」
+ * ——只是从另一条路进来的。因此**每一处造游标的地方都必须走这里，包括那几个「读坏了
+ * 退化成空」的早返回**：一份带原型的空游标与一份带原型的满游标一样中招。
+ *
+ * **只靠这一处还不够**，查表那一侧另有一道 {@link cursorSeqOf}：构造点是可以再长出来的
+ * （今天就有四处，其中一处在 `@topos/app`），而查表只有一条路。两道各自独立成立。
+ */
+export function emptyCursor(): Record<string, number> {
+  return Object.create(null) as Record<string, number>;
+}
+
+/**
+ * 这位读者在这个主题上读到哪儿。**只认自有属性**，缺席即 0（一条都没读过）。
+ *
+ * 与 {@link emptyCursor} 是两道独立的防线：游标可能来自别处（`@topos/app` 的
+ * `host-parse.ts` 把宿主回的 JSON 认成形状），而那些构造点不归本模块管。
+ * `typeof` 那一层是给 `noUncheckedIndexedAccess` 的，同时也兜住"自有属性但不是数字"。
+ */
+export function cursorSeqOf(cursor: BlackboardCursor, topic: string): number {
+  const seq = Object.hasOwn(cursor, topic) ? cursor[topic] : undefined;
+  return typeof seq === 'number' ? seq : 0;
+}
 
 /** 推进游标只需要这两样：哪个主题、读到第几条。 */
 export interface CursorMark {
@@ -106,7 +152,7 @@ export function blackboardReaderOf(actor: TeamActor): string {
  * 判据是**严格大于**：等于游标的那一条就是上次读到的最后一条。
  */
 export function unreadCountOf(entries: readonly CursorMark[], cursor: BlackboardCursor): number {
-  return entries.filter((entry) => entry.seq > (cursor[entry.topic] ?? 0)).length;
+  return entries.filter((entry) => entry.seq > cursorSeqOf(cursor, entry.topic)).length;
 }
 
 /**
@@ -142,14 +188,18 @@ function coversUnread(query: CursorReadShape, delivered: number): boolean {
  * **它的前提是 `entries` 已经是这几个主题上的全部未读**——判这件事的是
  * {@link coversUnread}，调用点在 `openBlackboardCursors` 里。这一层不自己判，
  * 是因为它手里没有查询形状；把两件事揉进一个函数只会让"前提"变成一句注释。
+ *
+ * **底座取 {@link emptyCursor} 而不是 `{...cursor}`**：后者会把 `Object.prototype`
+ * 接回来，于是一份干净的入参在这里重新长出原型，`__proto__` 那个主题的推进当场变成
+ * 空操作。三个构造点少改一个，等于一个都没改。
  */
 function advancedCursor(
   cursor: BlackboardCursor,
   entries: readonly CursorMark[],
 ): BlackboardCursor {
-  const next: Record<string, number> = { ...cursor };
+  const next: Record<string, number> = Object.assign(emptyCursor(), cursor);
   for (const entry of entries) {
-    next[entry.topic] = Math.max(next[entry.topic] ?? 0, entry.seq);
+    next[entry.topic] = Math.max(cursorSeqOf(next, entry.topic), entry.seq);
   }
   return next;
 }
@@ -159,9 +209,14 @@ function advancedCursor(
  *
  * **不是为了好看，是为了让 `..` 表达不出来**：团队名与成员名都来自用户与模型，
  * 而它们要拼进文档键。`encodeURIComponent` 不转义 `.!~*'()` 六个字符，其中 `.`
- * 会让 `..` 原样穿过去（`DocStore` 会拒，但那时报的是一句与成因无关的键非法），
- * `*` 在 Windows 上根本建不出文件。**六个一并转义**之后，产物只剩
- * `A-Za-z0-9-_%` 与十六进制——`%XX` 里不含点，因此这一步不会再造出新的点。
+ * 会让 `..` 原样穿过去，`*` 在 Windows 上根本建不出文件。**六个一并转义**之后，
+ * 产物只剩 `A-Za-z0-9-_%` 与十六进制——`%XX` 里不含点，因此这一步不会再造出新的点。
+ *
+ * **别指望 `DocStore` 兜底。** 这里拼出来的键是绝对路径（`root` 是绝对路径），而
+ * `LocalDocStore` 对绝对键先做一次 `path.relative`——那一步**把 `..` 归一掉了**，
+ * 段校验之后再也看不见它。因此没有这一层转义时，一个叫 `..` 的团队不会收到"键非法"，
+ * 它的游标会**安静地落到上一级目录**，读回来还一切正常。守护它的用例因此钉的是落点，
+ * 不是"存得住读得回"。
  */
 function segmentOf(value: string): string {
   return encodeURIComponent(value).replace(/[.!~*'()]/g, (ch) => {
@@ -180,19 +235,19 @@ function segmentOf(value: string): string {
  */
 function cursorOf(raw: string | null): BlackboardCursor {
   if (raw === null) {
-    return {};
+    return emptyCursor();
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return {};
+    return emptyCursor();
   }
   const topics = (parsed as CursorDoc | null)?.topics;
   if (typeof topics !== 'object' || topics === null) {
-    return {};
+    return emptyCursor();
   }
-  const out: Record<string, number> = {};
+  const out: Record<string, number> = emptyCursor();
   for (const [topic, seq] of Object.entries(topics)) {
     // 逐条校验而不是 `as`：一条被别的东西写坏的记录不该被当成一个合法的水位。
     if (typeof seq === 'number' && Number.isInteger(seq) && seq >= 0) {
@@ -302,6 +357,8 @@ export function openBlackboardCursors(options: BlackboardCursorOptions): Blackbo
           return current;
         }
         const next = advancedCursor(current, entries);
+        // 展开是**定义**属性不是赋值，因此一个叫 `__proto__` 的主题在这里仍是自有属性，
+        // 序列化得出去、`JSON.parse` 也照样把它认成自有属性（`cursorOf` 收得回来）。
         const doc: CursorDoc = { topics: { ...next } };
         await docs.write(key, `${JSON.stringify(doc, null, 2)}\n`);
         return next;

@@ -11,9 +11,10 @@
 import type { Tool, ToolInputSchema, ToolResult } from '@topos/core';
 import { stringField, toolFailure } from '@topos/core/extension';
 
-import type { Blackboard } from './blackboard.js';
+import type { Blackboard, PostedEntry } from './blackboard.js';
 import {
   blackboardReaderOf,
+  cursorSeqOf,
   type BlackboardCursors,
   type CursorMark,
   type CursorReadShape,
@@ -43,10 +44,23 @@ const WRITE_SCHEMA: ToolInputSchema = {
   type: 'object',
 };
 
+/**
+ * **`by` 与 `limit` 那两句「不会标成已读」不是客套，是这个工具说明的必要部分。**
+ *
+ * 窄读不推进游标是有意的（`blackboard-cursor.ts` 的 `coversUnread`：没交到读者手上的
+ * 一条都不许划成已读）。但从前没有任何一处把这件事告诉模型，而工具说明又正面推荐
+ * 这两个参数——**模型越照着做，未读越不回落**。说明与行为对不上时，改说明比改行为便宜。
+ */
 const READ_SCHEMA: ToolInputSchema = {
   properties: {
-    by: { description: '只看某个成员写的。', type: 'string' },
-    limit: { description: '只要最近这么多条。', type: 'integer' },
+    by: {
+      description: '只看某个成员写的。这样读不会把结论标成已读：同主题里别人写的没交给你。',
+      type: 'string',
+    },
+    limit: {
+      description: '只要最近这么多条。这样读不会把结论标成已读：被截掉的那些没交给你。',
+      type: 'integer',
+    },
     topic: { description: '只看这个主题。', type: 'string' },
   },
   type: 'object',
@@ -57,6 +71,68 @@ function failureOf(error: unknown): ToolResult {
     return toolFailure('invalid-input', `${error.code}：${error.message}`);
   }
   throw error;
+}
+
+/**
+ * 把**自己刚写下的那一条**记成已读。
+ *
+ * ## 为什么必须记
+ *
+ * 未读数的读者恒是团长（`topos-host` 的 `team-rpc.ts`），而团长自己写的共同前提也在
+ * 同一块板上（`prompts/68-team.md`：「想让成员开工后查得到的共同前提，用
+ * `blackboard_write` 留在黑板上」）。游标只在 `blackboard_read` 那一下推进，而同一份
+ * 提示词教的是「按那个主题 `blackboard_read`」——团长自己那几个主题的水位因此**永远
+ * 不动**，未读在最典型的那条流程里回落不到 0：屏幕上那句「还有 2 条没看」指的是他
+ * 开工时自己写下的前提。**「它会回落」是这一格存在的全部理由**（`topos-team-orchestration`
+ * D3），到不了 0 等于没修。
+ *
+ * ## 为什么不是「数未读时跳过自己写的」
+ *
+ * 那要拿署名（`by`）与读者身份对表，而两者是**刻意分开的两个取值空间**
+ * （见 `blackboardReaderOf` 的注释）：团长的署名是团队名，成员的署名是成员名。
+ * 一个恰好与团队同名的成员，他的结论会被从团长的未读里筛掉——**从此再也不冒头**，
+ * 正是这份游标存在的理由所要防的那件事。写入侧只动**自己**那一份，没有这个歧义。
+ *
+ * ## 为什么要先读一眼同主题
+ *
+ * 水位是**一个数**，表达不出「读过第 5 条但没读过第 3 条」。所以只有当游标与这条新
+ * 记录之间同主题上一条不剩时才推得动；中间夹着别人的未读就一个字不推。那时的症状是
+ * 未读多算自己那一条（多看一遍即自愈），而反过来是别人的结论被划成已读、从此不冒头
+ * ——两个方向的代价差着量级，与 `coversUnread` 同一条判断。
+ *
+ * 中途落进来的新记录不影响这个判断：`seq` 单调递增，晚到的一律大于 `posted.seq`，
+ * 落不进要检查的那一段。
+ *
+ * ## 代价
+ *
+ * **每次写多扫一遍这条流**（`blackboard.read` 无索引，`blackboard.ts` 文件头第 1 条
+ * 已记）。写远比读稀疏（一位成员一次收场一条），且 `blackboard_write` 在 core 那边归
+ * `write` 车道（`loop/types.ts`），同一轮里本来就串行。
+ *
+ * 与 {@link advance} 同一条降级：记不下来**不把这次写入拖下水**——结论已经落盘了，
+ * 为一个只影响未读提示的记账把写入报成失败，模型会重写一条重复的结论。
+ */
+async function noteOwnPost(options: TeamToolsOptions, posted: PostedEntry): Promise<void> {
+  const cursors = options.cursors;
+  if (cursors === undefined) {
+    return;
+  }
+  try {
+    const reader = blackboardReaderOf(options.actor);
+    const watermark = cursorSeqOf(await cursors.read(reader), posted.topic);
+    const sameTopic = await options.blackboard.read({ topic: posted.topic });
+    if (sameTopic.some((entry) => entry.seq > watermark && entry.seq < posted.seq)) {
+      return;
+    }
+    /*
+     * 第三个参数问的是「这次交付漏没漏」。这里没有交付，漏没漏由上面那一句回答：
+     * 水位与这条新记录之间同主题上一条不剩，因此把水位推到 `posted.seq` 不会盖掉
+     * 任何没看过的东西。传 `{}` 说的就是这个——不是"读了全部"。
+     */
+    await cursors.advance(reader, [{ topic: posted.topic, seq: posted.seq }], {});
+  } catch {
+    // 见上：这次写入照常成功，未读提示多算自己那一条。
+  }
 }
 
 function writeTool(options: TeamToolsOptions): Tool {
@@ -76,6 +152,7 @@ function writeTool(options: TeamToolsOptions): Tool {
       const by = options.actor.member ?? options.actor.team;
       try {
         const posted = await options.blackboard.write({ by, topic, content });
+        await noteOwnPost(options, posted);
         return { ok: true, output: `已写上黑板（主题 ${posted.topic}，第 ${posted.seq} 条）。` };
       } catch (error) {
         return failureOf(error);
@@ -126,7 +203,11 @@ async function advance(
 
 function readTool(options: TeamToolsOptions): Tool {
   return {
-    description: '读黑板上的结论。可按主题或作者筛——整块读回来会把你的上下文吃光。',
+    description:
+      '读黑板上的结论。可按主题筛——整块读回来会把你的上下文吃光。' +
+      '**只有不带 `by`、不带 `limit` 的读取才会把读到的主题标成已读**：那两种筛法交给你的' +
+      '只是同一主题里的一个子集，其余几条你看没看过无从判断，因此一条都不标。' +
+      '要让某个主题的未读清零，就按 `topic` 读它，别带这两个参数。',
     inputSchema: READ_SCHEMA,
     name: 'blackboard_read',
     async execute(input: unknown): Promise<ToolResult> {

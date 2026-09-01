@@ -25,6 +25,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { DocStore } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createToolSuite } from '@core/composition/tools';
@@ -412,5 +413,296 @@ describe('接线：装配出来的黑板工具带着游标', () => {
     expect(unreadCountOf(await board.read(), await cursors.read(blackboardReaderOf(LEADER)))).toBe(
       0,
     );
+  });
+});
+
+/**
+ * 造一对黑板工具，按名字取一个出来。
+ *
+ * `withCursors` 是布尔而不是「传 `undefined` 就是不接」：`cursors` 自己的缺省值就是
+ * `undefined`，那么写的话「显式不接」会落回缺省，调用点上两者分不开。
+ */
+function toolOf(
+  root: string,
+  actor: TeamActor,
+  name: 'blackboard_read' | 'blackboard_write',
+  withCursors = true,
+): (input: unknown) => Promise<{ ok: boolean; output: string }> {
+  const cursors: BlackboardCursors | undefined = withCursors ? cursorsOf(root) : undefined;
+  const tools = createTeamTools({ blackboard: boardOf(root), actor, cursors });
+  const tool = tools.find((one) => one.name === name);
+  if (tool === undefined) {
+    throw new Error(`这次装出来的工具表里没有 ${name}，用例什么都没测到`);
+  }
+  return tool.execute as unknown as (input: unknown) => Promise<{ ok: boolean; output: string }>;
+}
+
+/**
+ * **主题名是模型自由填的字符串，不是标识符。**
+ *
+ * `blackboard_write` 对主题只有一条校验：非空。因此 `toString` / `constructor` /
+ * `__proto__` 都是合法主题，而游标是一张以主题为键的表。表带着 `Object.prototype` 的话：
+ *
+ *  - 查表拿到的是一个**函数**而不是 `undefined`，`?? 0` 不触发；
+ *  - `seq > Function` 经 `NaN` 恒为 `false`——那条结论从写下那一刻起永远算「已读」；
+ *  - 写回那侧刚好抵消：`Math.max(fn, seq)` 得 `NaN` → 序列化成 `null` → 下次校验时丢掉。
+ *
+ * **两个方向抵消成「静默永久不可见」**：盘上看不出异常，屏幕上不报错，那几条结论
+ * 再也不冒头。这正是本模块文件头亲自定义为不可接受的那一类失败，只是从另一条路进来的。
+ */
+describe('主题名带原型的那几个不许自带「已读」', () => {
+  const POLLUTING = ['toString', 'constructor', '__proto__'];
+
+  /**
+   * **这一条落在判据自己身上，喂的是一份普通对象字面量。**
+   *
+   * 上面那几条端到端的会经过本模块自己造的游标，因此把三个构造点都换成无原型对象
+   * 就能让它们全绿——而界面那一侧的游标来自 `host-parse.ts`，不归本模块管。
+   * 查表这一层必须**独立成立**：构造点可以再长出来，查表只有一条路。
+   */
+  it('拿一份普通对象字面量当游标也数得对——判据不许去问原型', () => {
+    const entries = POLLUTING.map((topic, index) => ({ topic, seq: index + 1 }));
+
+    expect(unreadCountOf(entries, {})).toBe(3);
+  });
+
+  it('用原型上的名字当主题：未读照数、读一次照样回落、再写一条又冒出来', async () => {
+    const root = await newRoot();
+    const board = boardOf(root);
+    for (const topic of POLLUTING) {
+      await board.write({ by: '勘察', topic, content: `${topic} 的结论` });
+    }
+    expect(await unreadFor(root, LEADER)).toBe(3);
+
+    await advanceWhole(root, LEADER, await boardOf(root).read());
+    expect(await unreadFor(root, LEADER)).toBe(0);
+
+    await boardOf(root).write({ by: '复核', topic: '__proto__', content: '改口了' });
+
+    expect(await unreadFor(root, LEADER)).toBe(1);
+  });
+
+  /**
+   * 落盘再读回来那一趟单独钉一次：`__proto__` 在**序列化与反序列化**两端都可能被吞掉，
+   * 而上面那条如果换一个实例读盘失败，症状与"没推进"长得一模一样。
+   */
+  it('`__proto__` 那个主题的水位换个实例读盘仍在', async () => {
+    const root = await newRoot();
+    await cursorsOf(root).advance('leader', [{ topic: '__proto__', seq: 7 }], {});
+
+    /*
+     * 断言取 `Object.entries` 而不是 `toEqual({ __proto__: 7 })`：对象字面量里的
+     * `__proto__:` 是**设原型**的语法糖，7 不是对象所以整句被忽略——那个期望值其实是
+     * 一个空对象，这条会红得莫名其妙。
+     */
+    expect(Object.entries(await cursorsOf(root).read('leader'))).toEqual([['__proto__', 7]]);
+  });
+});
+
+/**
+ * **自己写下的那一条，写的时候当然已经读过。**
+ *
+ * 未读的读者恒是团长（`topos-host` 的 `team-rpc.ts`），而团长自己写的共同前提也在同一
+ * 块板上（`prompts/68-team.md` 教的就是用 `blackboard_write` 留共同前提）。游标只在
+ * `blackboard_read` 那一下推进，而同一份提示词教的是「按那个主题 `blackboard_read`」
+ * ——团长自己那几个主题的水位因此永远不动，**未读在最典型的流程里回落不到 0**。
+ * 「它会回落」是这一格存在的全部理由（D3），到不了 0 等于没修。
+ */
+describe('自己写的不算自己的未读', () => {
+  it('团长留两条前提、成员回一条结论、团长按主题读那一条——未读回落到 0', async () => {
+    const root = await newRoot();
+    const write = toolOf(root, LEADER, 'blackboard_write');
+    expect(await write({ topic: '共同前提', content: '范围是这三块' })).toMatchObject({ ok: true });
+    expect(await write({ topic: '交付标准', content: '每人交一段结论' })).toMatchObject({
+      ok: true,
+    });
+    await boardOf(root).write({ by: '勘察', topic: 'wi-1', content: '结论' });
+    // 先钉住"此刻确实只剩成员那一条没看"：两条前提已经在写下的那一刻算读过了。
+    expect(await unreadFor(root, LEADER)).toBe(1);
+
+    expect(await toolOf(root, LEADER, 'blackboard_read')({ topic: 'wi-1' })).toMatchObject({
+      ok: true,
+    });
+
+    expect(await unreadFor(root, LEADER)).toBe(0);
+  });
+
+  it('成员写的只记进成员自己那一份，团长的未读一条不少', async () => {
+    const root = await newRoot();
+
+    await toolOf(root, SCOUT, 'blackboard_write')({ topic: 't1', content: '结论' });
+
+    expect([await unreadFor(root, SCOUT), await unreadFor(root, LEADER)]).toEqual([0, 1]);
+  });
+
+  /**
+   * **水位是一个数，表达不出「读过第 2 条但没读过第 1 条」。**
+   *
+   * 所以同主题里夹着别人没看过的时，自己再写一条也一个字不推——那一条自己的因此被
+   * 多算一次未读（读一遍即自愈），而反过来是别人的结论被划成已读、从此不冒头。
+   * 两个方向的代价差着量级，与 `coversUnread` 同一条判断。
+   */
+  it('同主题里夹着别人没看过的，自己再写一条也不许把它划过去', async () => {
+    const root = await newRoot();
+    await boardOf(root).write({ by: '勘察', topic: 't1', content: '别人的' });
+
+    await toolOf(root, LEADER, 'blackboard_write')({ topic: 't1', content: '我的' });
+
+    // 两条都还挂着：别人那条本来就没看，自己那条是有意的保守多算。
+    expect(await unreadFor(root, LEADER)).toBe(2);
+  });
+
+  it('没接游标的装配照写不误——盘上不落任何游标', async () => {
+    const root = await newRoot();
+
+    const result = await toolOf(
+      root,
+      LEADER,
+      'blackboard_write',
+      false,
+    )({
+      topic: 't1',
+      content: '结论',
+    });
+
+    expect([result.ok, await unreadFor(root, LEADER)]).toEqual([true, 1]);
+  });
+});
+
+/** 一份记得住键的内存 `DocStore`。够这一层用：游标只 `read` / `write` 两个动作。 */
+function memoryDocs(state: { readonly keys: string[]; readonly docs: Map<string, string> }) {
+  return {
+    async read(key: string): Promise<string | null> {
+      state.keys.push(key);
+      return state.docs.get(key) ?? null;
+    },
+    async write(key: string, contents: string): Promise<void> {
+      state.keys.push(key);
+      state.docs.set(key, contents);
+    },
+    async exists(key: string): Promise<boolean> {
+      return state.docs.has(key);
+    },
+    async delete(key: string): Promise<boolean> {
+      return state.docs.delete(key);
+    },
+    async list(): Promise<readonly string[]> {
+      return [...state.docs.keys()];
+    },
+  } as unknown as DocStore;
+}
+
+function newState(): { readonly keys: string[]; readonly docs: Map<string, string> } {
+  return { keys: [], docs: new Map<string, string>() };
+}
+
+/**
+ * **团队名与读者名一路通到文档键**，而两者都来自用户与模型（控制面那条还是直接从
+ * RPC 参数拿的）。`encodeURIComponent` 不转义 `.!~*'()` 六个字符，其中 `.` 会让 `..`
+ * 原样穿过去，`*` 在 Windows 上根本建不出文件。
+ *
+ * 这六个字符的额外转义**从写下那天起就没有守护者**：夹具里团队名恒为 `analysis`，
+ * 把整个 `.replace(...)` 删掉，本文件此前每一条都绿。防护在，守护者不在。
+ */
+describe('团队名与读者名进文档键之前先转义', () => {
+  /**
+   * **一个叫 `..` 的团队不许把游标写到别的目录去。**
+   *
+   * 判据落在**落点**上而不是"存得住读得回"上：键是绝对路径（`root` 是绝对路径），而
+   * `LocalDocStore` 对绝对键先走一次 `path.relative`——那一步**会把 `..` 归一掉**，
+   * 于是没有转义时这份游标安静地落到 `<root>/leader.json`，读回来还一切正常。
+   * 按"读得回"来判，删掉转义照样全绿。
+   */
+  it('团队名叫 `..` 也只能落在游标目录里', async () => {
+    const root = await newRoot();
+    const docs = createLocalDocStore({ root });
+    const traversing = openBlackboardCursors({ docs, root, team: '..' });
+
+    await traversing.advance('leader', [{ topic: 't1', seq: 3 }], {});
+
+    expect([
+      (await docs.list(`${root}/blackboard-cursors`)).length,
+      await traversing.read('leader'),
+    ]).toEqual([1, { t1: 3 }]);
+  });
+
+  it('六个字符一个都不许原样进键——产物只剩 `A-Za-z0-9-_%`', async () => {
+    const state = newState();
+    const cursors = openBlackboardCursors({
+      docs: memoryDocs(state),
+      root: '/ws/work',
+      team: "..a*b'c",
+    });
+
+    await cursors.advance('member:d.e!f~g()', [{ topic: 't1', seq: 1 }], {});
+
+    const key = [...state.docs.keys()][0] ?? '';
+    expect(key).toMatch(/^\/ws\/work\/blackboard-cursors\/[A-Za-z0-9%_-]+\/[A-Za-z0-9%_-]+\.json$/);
+  });
+});
+
+/**
+ * **一份读坏了的游标文档退化成「一条都没读过」，不抛、也不当真。**
+ *
+ * 这三种输入此前一条夹具都没有：`JSON.parse` 的 catch、`topics` 不是对象、
+ * 有效与无效条目混着。把逐条校验退化成 `(topics ?? {}) as BlackboardCursor` 全绿，
+ * 而后果是 `{"t1":"abc"}` 被当成合法水位——比较随即退成字符串比较，`seq > 'abc'`
+ * 经 `NaN` 恒为 `false`，那个主题从此永远算已读。
+ */
+describe('游标文档坏掉时退化成「一条都没读过」', () => {
+  /** 把一段任意正文塞进这位读者的游标文档，再看这一层读出什么。 */
+  async function cursorFrom(raw: string): Promise<Record<string, number>> {
+    const state = newState();
+    const cursors = openBlackboardCursors({
+      docs: memoryDocs(state),
+      root: '/ws/work',
+      team: TEAM,
+    });
+    // 先让它自己算一次键：键的形状是那一层的私事，用例不该照抄一份。
+    await cursors.read('leader');
+    state.docs.set(state.keys[0] ?? '', raw);
+    return cursors.read('leader') as Promise<Record<string, number>>;
+  }
+
+  it('不是 JSON', async () => {
+    expect(await cursorFrom('{ 半截')).toEqual({});
+  });
+
+  it('`topics` 不是对象', async () => {
+    expect([await cursorFrom('{"topics":5}'), await cursorFrom('null')]).toEqual([{}, {}]);
+  });
+
+  /**
+   * 两句断言合在一条里，是因为**第二句单独立不住**：`cursorSeqOf` 的 `typeof` 那一层
+   * 已经把「自有属性但不是数字」兜掉了，所以就算这里退化成 `as`，未读数照样是 1。
+   * 有区分力的是第一句（读出来的到底是什么），第二句写在旁边只是把后果说清楚。
+   */
+  it('有效与无效混着：只留下真的水位，坏的那几条丢掉', async () => {
+    const cursor = await cursorFrom('{"topics":{"t1":"abc","t2":3,"t3":1.5,"t4":-1,"t5":null}}');
+
+    // 退成字符串比较的话 `1 > "abc"` 经 NaN 是 false，那条结论从此不冒头。
+    expect([cursor, unreadCountOf([{ topic: 't1', seq: 1 }], cursor)]).toEqual([{ t2: 3 }, 1]);
+  });
+});
+
+/**
+ * **`sinceSeq` 那一支今天连生产者都没有**：`blackboard_read` 的 schema 里没有这一格
+ * （`tools.ts` 的 `READ_SCHEMA` 只有 `topic` / `by` / `limit`），控制面那条读黑板的
+ * RPC 认得 `sinceSeq`，但它不推游标。
+ *
+ * 它因此是一条**纯前瞻的守卫**：哪天有人把 `sinceSeq` 接进 schema（一行的事），
+ * 若没有这条用例，把 `coversUnread` 里那半句删掉不会有任何一处红——而那时的症状是
+ * 一次增量读把它没交付的那一截划成已读。`advance` 是公开方法，这条从外面钉得住。
+ */
+describe('前瞻：带 `sinceSeq` 的读取一条都不推', () => {
+  it('哪怕交付了那个主题上的全部记录也不推——游标与 `sinceSeq` 之间的那一截没进结果', async () => {
+    const root = await newRoot();
+    await boardOf(root).write({ by: '勘察', topic: 't1', content: 'a' });
+    await boardOf(root).write({ by: '复核', topic: 't1', content: 'b' });
+    const entries = await boardOf(root).read({ sinceSeq: 1 });
+
+    await cursorsOf(root).advance(blackboardReaderOf(LEADER), entries, { sinceSeq: 1 });
+
+    expect(await unreadFor(root, LEADER)).toBe(2);
   });
 });

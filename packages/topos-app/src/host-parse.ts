@@ -15,7 +15,7 @@ import type { LibraryRow, ListedAsset, ListedModel, ListedWorkspace } from './li
  * **取数据形状，不取组件。** 从 `TeamBoard.js` 取这两样，会把整条
  * `TeamBoard → ProcessCard → MarkdownBody → Shiki + Mermaid` 拖进「连宿主」这条路径。
  */
-import { emptyBoard, type TeamBoardData } from './team-board-data.js';
+import { emptyBoard, emptyCursor, type TeamBoardData } from './team-board-data.js';
 
 export function asWorkspaces(value: unknown): ListedWorkspace[] {
   return asRows(value).flatMap((row) => {
@@ -281,12 +281,18 @@ export function asTeamDisplays(value: unknown): Map<string, ListedAsset> {
  *
  * 一个坏掉的水位比没有更危险：它会把还没看过的结论算成已读，而那些结论从此不再冒头，
  * 且没有任何一处会报错。丢掉之后退化成"这个主题一条都没读过"——多看一遍，可自愈。
+ *
+ * **两处都走 `emptyCursor()`，不是 `{}`。** 主题是模型自由填的字符串，而 `{}` 带着
+ * `Object.prototype`：主题叫 `toString` 的那条结论，查表拿到的是一个函数而不是
+ * `undefined`，`seq > Function` 经 `NaN` 恒为 `false`——它从写下那一刻起永远算「已读」。
+ * 空的那一份同样中招，所以早返回也得走（完整论证在 `@topos/plugin-team/cursor` 的
+ * `emptyCursor` 上）。
  */
 function asCursor(value: unknown): Record<string, number> {
   if (typeof value !== 'object' || value === null) {
-    return {};
+    return emptyCursor();
   }
-  const out: Record<string, number> = {};
+  const out: Record<string, number> = emptyCursor();
   for (const [topic, seq] of Object.entries(value)) {
     if (typeof seq === 'number' && Number.isInteger(seq) && seq >= 0) {
       out[topic] = seq;
