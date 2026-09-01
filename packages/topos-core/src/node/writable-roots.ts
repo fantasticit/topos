@@ -35,10 +35,9 @@ export interface DefaultWritableRootsInput {
  *
  * ## 为什么 Windows 上是空的
  *
- * 那个后端的受限令牌启动器**命令行只接受一个工作区**，表达不了第二个可写根，
- * 于是它对任何额外根都当场 `INVALID_WRITABLE_ROOT`（`windows-acl.ts` 写着为什么
- * 静默丢掉更坏）。在那儿传主目录不是"放宽失败"，是**把命令工具整个打死**。
- * 因此这里如实返回空——Windows 上这条放宽还没有落地的办法，而不是假装有。
+ * Windows ACL 后端现在能表达多个根，但把整个用户主目录加成常驻 ACL 授权仍然过宽，
+ * 且会在大目录树上触发昂贵的 eager 传播。因此这里继续返回空；派生运行只获得工作区
+ * 内明确列出的交付目录，不能顺带写整个用户目录。
  */
 export function defaultWritableRootsFor(input: DefaultWritableRootsInput): readonly string[] {
   return input.platform === 'win32' ? [] : [input.homedir];

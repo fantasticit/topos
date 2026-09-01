@@ -17,6 +17,7 @@ import { memberAgentConfig } from '@/member';
 import { childAgentConfig } from '@topos/plugin-subagent';
 import { createToolSuite } from '@core/composition/tools';
 import type { AgentConfig } from '@core/composition/agent';
+import { SandboxUnavailableError, type SandboxSeam } from '@core/exec/index';
 import type { ResolvedExpert } from '@core/expert/types';
 import type { TeamConfig } from '@/types';
 
@@ -56,9 +57,18 @@ const FULL_ACCESS_BASE = {
   approvedMode: 'danger-full-access',
   sessionMode: 'danger-full-access',
   requiredEnforcement: 'full',
+  bashTool: true,
+  platform: 'win32',
+  shell: ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command'],
   systemPrompt: false,
   team: { actor: { team: 'delivery', role: 'leader' }, config: TEAM },
 } as unknown as AgentConfig;
+
+const UNAVAILABLE_SANDBOX: SandboxSeam = {
+  confine() {
+    throw new SandboxUnavailableError(['windows-acl']);
+  },
+};
 
 describe('继承下来的沙箱模式：专家/成员的声明必须是最终判据', () => {
   it('只读子代理在全权限父运行里，解析出来的策略仍是只读', async () => {
@@ -84,5 +94,28 @@ describe('继承下来的沙箱模式：专家/成员的声明必须是最终判
     const suite = createToolSuite(fixture.run, config);
 
     expect(suite.policy.mode).toBe('read-only');
+  });
+
+  it('子代理收窄为只读后，沙箱不可用就不再暴露 PowerShell', async () => {
+    fixture = await makeAgentFixture({ attempts: [], sandbox: UNAVAILABLE_SANDBOX });
+
+    const child = childAgentConfig(FULL_ACCESS_BASE, READ_ONLY_EXPERT);
+    const names = createToolSuite(fixture.run, child).tools.map((tool) => tool.name);
+
+    expect(names).not.toContain('PowerShell');
+  });
+
+  it('团队成员收窄为只读后，沙箱不可用就不再暴露 PowerShell', async () => {
+    fixture = await makeAgentFixture({ attempts: [], sandbox: UNAVAILABLE_SANDBOX });
+
+    const config = memberAgentConfig(
+      FULL_ACCESS_BASE,
+      TEAM.members[0] as never,
+      READ_ONLY_EXPERT,
+      {},
+    );
+    const names = createToolSuite(fixture.run, config).tools.map((tool) => tool.name);
+
+    expect(names).not.toContain('PowerShell');
   });
 });

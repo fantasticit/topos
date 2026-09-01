@@ -82,13 +82,8 @@ const POLICIES: ReadonlyArray<readonly [string, SandboxPolicy]> = [
 ];
 
 describe('exec · 本接缝不做网络管控，也不做资源配额', () => {
-  it.each(BACKENDS)('%s 后端产出的命令行不含任何网络或配额参数', (id, backend) => {
+  it.each(BACKENDS)('%s 后端产出的命令行不含任何网络或配额参数', (_id, backend) => {
     for (const [, policy] of POLICIES) {
-      // Windows 后端表达不了额外可写根，会当场拒绝（D-W6）；那条策略在它身上
-      // 根本产不出命令行，不是本用例要验的东西。
-      if (id === 'windows-acl' && policy.extraWritableRoots !== undefined) {
-        continue;
-      }
       const joined = backend.confine(['/bin/echo', 'hi'], policy).argv.join('\u0000').toLowerCase();
 
       expect(FORBIDDEN.filter((token) => joined.includes(token))).toEqual([]);
