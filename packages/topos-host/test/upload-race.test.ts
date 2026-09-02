@@ -29,12 +29,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PathResolver } from '@topos/core';
 
+import { HostError } from '@/errors.js';
+
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   return { ...actual, lstatSync: vi.fn(actual.lstatSync) };
 });
 
 const { lstatSync, readlinkSync, realpathSync } = await import('node:fs');
+/**
+ * **真的那一个 `lstatSync`，用来在每条用例之后把替身装回去。**
+ *
+ * `mockReset()` 会把 `vi.fn(actual.lstatSync)` 的实现一并抹掉，此后它对**所有**调用
+ * 一律回 `undefined`。踩到过：生产代码在第二处也用了 `lstatSync`（`identityOf`），
+ * 于是第一条用例之后的每一条都在一个"这个名字永远空着、这份文件永远不存在"的假
+ * 文件系统上跑——用例红了，而被测代码是对的。
+ */
+const realLstatSync = (await vi.importActual<typeof import('node:fs')>('node:fs')).lstatSync;
 const { saveUploadTo, copyUploadTo } = await import('@/uploads.js');
 
 /**
@@ -81,7 +92,7 @@ function freshWorkspace(): { home: string; root: string; uploads: string } {
 }
 
 afterEach(() => {
-  vi.mocked(lstatSync).mockReset();
+  vi.mocked(lstatSync).mockImplementation(realLstatSync);
   afterResolving = undefined;
   while (homes.length > 0) {
     const home = homes.pop();
@@ -186,9 +197,11 @@ describe('挑名字与落盘之间那一拍', () => {
  * **如实回答**（realpath 是真的、答案也是对的）——那一拍紧跟在回答之后发生，
  * 手法与上面那组逐字同构，只是触发器从 `lstatSync` 换成了 `realpath`。
  *
- * 这一条钉的是「**用判定解析出来的那条真实路径落盘**」：拿词法路径去 `open` 等于
- * 让内核重新解析一遍 `uploads`，判定说的话当场作废。两个 `O_EXCL` 在这里帮不上忙
+ * 这一条钉的是**落盘之后那次复验**（`confirmLanded`）。两个 `O_EXCL` 在这里帮不上忙
  * ——最后一段是个全新名字，创建理所当然成功。
+ *
+ * **不是**钉「用解析出来的真实路径落盘」那一行：普通目录上它与词法路径逐字节相同，
+ * 单独把它退回去这两条照样绿（实测）。理由写在 `uploads.ts` 的 `reserveUploadPath` 里。
  */
 describe('判定与落盘之间那一拍', () => {
   function swapUploadsToSymlink(root: string, outsideDir: string): () => void {
@@ -231,5 +244,93 @@ describe('判定与落盘之间那一拍', () => {
     await expect(copyUploadTo(root, source, resolver)).rejects.toThrow();
 
     expect(fs.readdirSync(outsideDir)).toEqual([]);
+  });
+});
+
+/**
+ * **复验那一步自己的破坏面。**
+ *
+ * `confirmLanded` 认出"落到外面去了"之后要把那份东西收掉。但它拿到的只是一条**路径**，
+ * 而这个函数存在的理由恰恰是竞态——路径在竞态下指向谁并不由它说了算。
+ *
+ * 这里的手法与上面几组同构，只是那一拍挪到**写入成功之后、复验解析之前**：字节
+ * 已经正确落在工作区内的真 `uploads/`，随后真目录被 `mv` 走、`uploads` 换成指向外部
+ * 的软链。于是复验解析出来的 `landed` 是**别人的一份既有文件**。
+ */
+describe('复验删除的那一下，别删到不属于本次上传的东西', () => {
+  /**
+   * **写入成功之后**才把 `uploads` 换掉。
+   *
+   * 触发器挂在 `lstatSync` 上，且只在它**答出"这份东西存在"**的那一次动手：挑名字
+   * 那几次问的都是还不存在的名字（回 `undefined`，不动），而落盘之后 `identityOf`
+   * 问的是刚写出来的那一份（答得出来）——那一刻正是「写对了、复验还没开始」。
+   *
+   * 答案照旧是真的：先算出真实结果，再动手换目录。
+   */
+  function swapAfterWrite(root: string, outsideDir: string, name: string): void {
+    const uploads = path.join(root, 'uploads');
+    const stash = path.join(root, '真目录被挪走了');
+    vi.mocked(lstatSync).mockImplementation(((target: fs.PathLike, options?: unknown) => {
+      const answer = (realLstatSync as (t: fs.PathLike, o?: unknown) => fs.Stats | undefined)(
+        target,
+        options,
+      );
+      const alreadySwapped =
+        (realLstatSync as (t: fs.PathLike, o?: unknown) => fs.Stats | undefined)(uploads, {
+          throwIfNoEntry: false,
+        })?.isSymbolicLink() === true;
+      if (answer !== undefined && path.basename(String(target)) === name && !alreadySwapped) {
+        fs.renameSync(uploads, stash);
+        fs.symlinkSync(outsideDir, uploads);
+      }
+      return answer;
+    }) as unknown as typeof lstatSync);
+  }
+
+  it('落点被换成别人的文件时不删它——那不是本次写出去的那一份', async () => {
+    const { home, root } = freshWorkspace();
+    const outsideDir = path.join(home, '外面那个目录');
+    fs.mkdirSync(outsideDir, { recursive: true });
+    const victim = path.join(outsideDir, '报告.pdf');
+    fs.writeFileSync(victim, '别人的文件', 'utf8');
+    fs.mkdirSync(path.join(root, 'uploads'), { recursive: true });
+    swapAfterWrite(root, outsideDir, '报告.pdf');
+
+    await expect(
+      saveUploadTo(root, '报告.pdf', Buffer.from('正文').toString('base64'), resolver),
+    ).rejects.toThrow();
+
+    // 唯一要守的一句：复验开始前就存在的、别人的那份文件还在。
+    expect(fs.existsSync(victim)).toBe(true);
+    expect(fs.readFileSync(victim, 'utf8')).toBe('别人的文件');
+  });
+
+  /**
+   * 收拾那一步**自己**失败时（落点成了目录、权限不够），不许把裸 errno 抛上去。
+   *
+   * 与本仓给 `mkdir` 补的那条是同一条规矩：界面会把宿主的消息原样上屏，而
+   * `EISDIR: … rm returned … /私有绝对路径` 既违措辞规范又泄目录结构。
+   */
+  it('收拾那一步自己失败时，给的仍是那句人话', async () => {
+    const { home, root } = freshWorkspace();
+    const outsideDir = path.join(home, '外面那个目录');
+    // 落点是一个**目录**：不带 recursive 的 rm 对它会抛 EISDIR。
+    fs.mkdirSync(path.join(outsideDir, '报告.pdf'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'uploads'), { recursive: true });
+    swapAfterWrite(root, outsideDir, '报告.pdf');
+
+    const error = await saveUploadTo(
+      root,
+      '报告.pdf',
+      Buffer.from('正文').toString('base64'),
+      resolver,
+    ).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(HostError);
+    expect((error as HostError).message).not.toMatch(/EISDIR|EACCES|EPERM|rm returned/);
+    expect((error as HostError).message).not.toContain(root);
   });
 });

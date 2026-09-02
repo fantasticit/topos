@@ -139,7 +139,7 @@ export async function saveUploadTo(
    * 盘上，语义上精确等价于「检查通过之后、写之前被塞了东西进来」。
    */
   await writeFile(spot.target, bytes, { flag: 'wx' });
-  await confirmLanded(workspaceRoot, spot.target, resolver);
+  await confirmLanded(workspaceRoot, spot.target, resolver, identityOf(spot.target));
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: bytes.byteLength };
 }
 
@@ -162,12 +162,15 @@ async function reserveUploadPath(
   await makeUploadsDir(dir);
   const name = freshUploadName(safe, (candidate) => occupied(path.join(dir, candidate)));
   /*
-   * **落盘用的是这个返回值，不是上面那条词法 `dir`。**
+   * **落盘用的是这个返回值，不是上面那条词法 `dir`——但别把它当一道闸。**
    *
-   * 判定完再用词法路径去 `open`，等于让内核**重新解析一遍** `uploads` 这一段——
-   * 判定与落盘之间那一拍里把它换成软链，判定说的话就作废了（实测过：判定如实回答
-   * "在工作区里"，随后那条链接被摆上，字节落到了工作区外）。用 realpath 出来的那条
-   * 真实路径，攻击者要得手就得把**真实目录本身**换掉，而不是换一条名字。
+   * 实测：普通目录上这两条路径**逐字节相同**（realpath 对真实目录恒等，而生产里的
+   * `workspace.scope.root` 已经过 `resolveWorkspaceRoot` 的 realpath）。它消掉的只有
+   * 根前缀未规范化、以及 `uploads` 自身是指向工作区内另一目录的软链这两种情形下的
+   * 重解析——两种都不是默认部署形态。**单独把这一行退回词法路径，整套用例全绿。**
+   *
+   * 真正守门的是落盘之后那次复验（`confirmLanded`）。这里保留解析结果只是不做那次
+   * 多余的重解析，不是"攻击者从此得换掉真实目录"——普通目录上那两件事是同一条命令。
    */
   return { target: insideWorkspace(workspaceRoot, name, resolver), name };
 }
@@ -234,19 +237,39 @@ function insideWorkspace(workspaceRoot: string, name: string, resolver: PathReso
  *
  * 为什么判定过了还要再看一遍：路径式的判定天生关不死 TOCTOU。判定读的是那一刻的
  * 文件系统，`open` 是另一刻的系统调用，中间那一拍谁都拦不住——Node 没有 `openat`，
- * 拿不到「按 fd 定位、与路径无关」的那种保证。上面那条改成用真实路径落盘已经把窗口
- * 缩到「把真实目录本身换掉」，这一步是它的兜底：换掉了就在这里被认出来。
+ * 拿不到「按 fd 定位、与路径无关」的那种保证。
  *
- * 认出来之后**按解析出的真实位置删掉**——不是按词法路径删，那会再踩一次同样的坑。
+ * **这一步是这条路上唯一真正守门的东西。** 上面那个「用判定解析出来的真实路径落盘」
+ * 听着像也在守，实际上**在普通目录上是字符串意义的 no-op**：realpath 对真实目录恒等，
+ * 而生产里的 `workspace.scope.root` 已经过 `resolveWorkspaceRoot` 的 realpath，连根
+ * 前缀那点差都没有（实测两条路径逐字节相同）。它消掉的只有两种情形下的重解析——根
+ * 前缀未规范化、以及 `uploads` 自身是指向工作区内另一目录的软链——**两种都不是默认
+ * 部署形态，也都没有用例**。别把它记成一道闸：单独把落盘退回词法路径，整套用例全绿。
  *
- * **残留如实写在这里：字节仍旧瞬时落到过工作区外。** 对 `authorized_keys` 这类
- * 目标来说，"写进去又删掉"与"写进去"之间的差别可能并不存在。这条关不死，
- * 且**它是本次判据带进来的**（`e56e0cb` 之前根本没有这道判定），不是原本就有的。
+ * ## 认出来之后怎么收拾
+ *
+ * **只删「确实是本次写出去的那一份」**，判据是 inode（`dev` + `ino`）。`rm(landed)`
+ * 的隐含前提是"landed 就是我刚写的那份"，而**这个函数存在的理由恰恰是竞态**——前提
+ * 在竞态下不成立：真目录被 `mv` 走、`uploads` 换成指向别处的软链之后，`landed` 指的
+ * 是**别人的一份既有文件**，照删就是「用户传一次 `报告.pdf`，别处同名文件被删掉」。
+ * 文件名不受攻击者控制（等于这次的上传名），但**目录受控**，所以这条真实可达。
+ *
+ * ## 已知残留（都是这道判定自己带进来的，不是原本就有的）
+ *
+ *  1. **字节仍旧瞬时落到过工作区外。** 对 `authorized_keys` 这类目标来说，
+ *     "写进去又删掉"与"写进去"之间的差别可能并不存在。
+ *  2. **写对了却被判失败的那一支。** 字节明明落在工作区内，而复验解析之前目录被换掉
+ *     ——inode 对不上，于是既不删（对：那不是我们的文件），也不认（保守：证明不了自己
+ *     写对了）。用户读到一句"上传已停止"，而盘上工作区内多了一份孤儿文件。这一支
+ *     没法两全：能名字定位的东西在竞态下都靠不住。
+ *  3. **删不掉也不改口。** `rm` 自己失败（落点变成了目录、权限不够）不许把裸 errno
+ *     抛上去——那正是本文件给 `mkdir` 补的那条规矩，这里同样守。
  */
 async function confirmLanded(
   workspaceRoot: string,
   target: string,
   resolver: PathResolver,
+  written: FileIdentity | undefined,
 ): Promise<void> {
   let landed: string;
   let root: string;
@@ -259,8 +282,42 @@ async function confirmLanded(
   if (containsPath(root, landed)) {
     return;
   }
-  await rm(landed, { force: true });
+  await discardEscaped(landed, written);
   throw escaped(undefined);
+}
+
+/** 一份文件的身份。名字在竞态下靠不住，inode 靠得住。 */
+interface FileIdentity {
+  readonly dev: number;
+  readonly ino: number;
+}
+
+/** 刚落盘那一份的身份。取不到就 `undefined`——取不到时宁可不删。 */
+function identityOf(target: string): FileIdentity | undefined {
+  const stats = lstatSync(target, { throwIfNoEntry: false });
+  return stats === undefined ? undefined : { dev: stats.dev, ino: stats.ino };
+}
+
+/**
+ * 把落到工作区外的那一份收掉。**认不出是自己写的就不动手**（理由见上）。
+ *
+ * 自己失败时**咽掉**：这一步是兜底，它的失败不该变成用户读到的那句话——上层紧接着
+ * 抛的 `escaped(...)` 才是。裸抛的后果实测过：`EISDIR: rm returned ... /私有绝对路径`
+ * 一路透到界面上，而且把 `escaped(...)` 整个跳过，外面那份文件反而留在盘上。
+ */
+async function discardEscaped(landed: string, written: FileIdentity | undefined): Promise<void> {
+  try {
+    const now = identityOf(landed);
+    if (written === undefined || now === undefined) {
+      return;
+    }
+    if (now.dev !== written.dev || now.ino !== written.ino) {
+      return;
+    }
+    await rm(landed, { force: true });
+  } catch {
+    // 见上：兜底自己的失败不改口。
+  }
 }
 
 /** `uploads/` 已经不是工作区里那个普通文件夹了。两处共用同一句话。 */
@@ -372,7 +429,7 @@ export async function copyUploadTo(
    * 一条刚被塞进来的符号链接静默写到工作区外面去。
    */
   await copyFile(source, spot.target, constants.COPYFILE_EXCL);
-  await confirmLanded(workspaceRoot, spot.target, resolver);
+  await confirmLanded(workspaceRoot, spot.target, resolver, identityOf(spot.target));
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: stats.size };
 }
 
