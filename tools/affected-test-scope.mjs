@@ -251,6 +251,7 @@ const TARGETED_TEST_ENTRIES = [
       'test/pick-archive.test.ts',
       'test/pick-upload.test.ts',
       'test/composer-attach.test.tsx',
+      'test/composer-attach-wire.test.tsx',
       'test/skill-install-pane.test.tsx',
     ],
   ],
@@ -279,7 +280,20 @@ const TARGETED_TEST_ENTRIES = [
       'test/composer-attach-wire.test.tsx',
     ],
   ],
-  /** 宿主命令的集散地：十五个直接引用者逐条列出，比整包回归精确、也比它快。 */
+  /*
+   * 宿主命令的集散地。下面 17 条 = **16 个直接引用者**（`grep -rl "@/host-commands.js" test/`）
+   * **加 `composer-attach-wire.test.tsx`**——最后这份不直接 import 它，而是渲染 `App` 之后
+   * 执行到它里面的上传接线，属于「真踩到但 grep 不出来」的那一类，得手工留着。
+   *
+   * **这格出过一次「数量相同、内容不同」**：注释曾写「十五个直接引用者」而清单是 16 条，
+   * 实际直接引用者也是 16 份——但两个 16 不是同一个 16。少的那份是
+   * `team-picker-workspace.test.tsx`（`:113` 处 `await import('@/host-commands.js')` 直接钉
+   * `listTeamOptions`），多的那份就是上面说的 `composer-attach-wire`。变异检验证明这是真盲区：
+   * 把 `listTeamOptions` 里的 `const shown = displays.get(id);` 改成恒 `undefined`，
+   * 登记的那 16 份 117 passed 全绿，只有 `team-picker-workspace` 会红。
+   *
+   * 光比条数是发现不了这种错的，**必须逐条 comm 对账**。
+   */
   [
     'packages/topos-app/src/host-commands.ts',
     [
@@ -297,6 +311,7 @@ const TARGETED_TEST_ENTRIES = [
       'test/session-archive.test.tsx',
       'test/session-queue-wire.test.tsx',
       'test/team-board.test.tsx',
+      'test/team-picker-workspace.test.tsx',
       'test/workflows-pane.test.tsx',
       'test/composer-attach-wire.test.tsx',
     ],

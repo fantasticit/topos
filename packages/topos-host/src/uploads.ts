@@ -167,7 +167,15 @@ async function reserveUploadPath(
    * 实测：普通目录上这两条路径**逐字节相同**（realpath 对真实目录恒等，而生产里的
    * `workspace.scope.root` 已经过 `resolveWorkspaceRoot` 的 realpath）。它消掉的只有
    * 根前缀未规范化、以及 `uploads` 自身是指向工作区内另一目录的软链这两种情形下的
-   * 重解析——两种都不是默认部署形态。**单独把这一行退回词法路径，整套用例全绿。**
+   * 重解析——两种都不是默认部署形态。**保留这个调用、只把 `target` 换成词法路径，
+   * `upload-race` 与 `workspace-upload` 两组共 30 条全绿。**
+   *
+   * **但别把整个 `insideWorkspace(...)` 调用删掉去验这件事——那样会红 3 条，而红的原因
+   * 不是安全回归。** `test/upload-race.test.ts` 的 `afterResolving` 钩子挂在
+   * `resolver.realpath` 的最后一段上，而唯一会 realpath 最后一段的就是这个调用里的
+   * `resolveWithinWorkspace`：删掉它那一拍根本不发生，那几条用例塌成「没报错」而不是
+   * 「守住了」。**这个调用同时是那组竞态用例的时钟**，动它得连带看时钟还在不在。
+   * 照字面「删掉这一行」去验的人会看到 3 条红，然后得出与本段相反的结论。
    *
    * 真正守门的是落盘之后那次复验（`confirmLanded`）。这里保留解析结果只是不做那次
    * 多余的重解析，不是"攻击者从此得换掉真实目录"——普通目录上那两件事是同一条命令。
@@ -266,8 +274,9 @@ function insideWorkspace(workspaceRoot: string, name: string, resolver: PathReso
  * 取身份、解析、收拾，三处撞上的都不会只是 ENOENT（`mv uploads stash &&
  * ln -s uploads uploads` 给 ELOOP，换成普通文件给 ENOTDIR，chmod 掉给 EACCES）。
  * 裸抛的后果是一句英文 errno 加绝对路径原样上屏，**而且会把这个函数该做的事整个
- * 跳过**。三处各自杀得死（`test/upload-race.test.ts`），但**不是三条独立用例**：
- * 取身份与解析那两处由同一条 ELOOP 用例覆盖，收拾那一处由 EACCES 那条覆盖。
+ * 跳过**。解析与收拾这两处杀得死（`test/upload-race.test.ts`），且**不是两条独立用例**：
+ * 解析那处由 ELOOP 用例覆盖，收拾那处由 EACCES 那条覆盖。**取身份那一处杀不死**
+ * ——理由写在 `identityOf` 自己的注释里，那是冗余不是洞。
  *
  * ## 已知残留（都是这道判定自己带进来的，不是原本就有的）
  *
@@ -327,6 +336,11 @@ interface FileIdentity {
  *
  * 连同非 ENOENT 的失败一起咽掉（`throwIfNoEntry: false` 只吞 ENOENT）：这个函数的
  * 两个调用点都处在"已经写完了、正在收拾"的位置，它自己的失败不该盖过上层要说的话。
+ *
+ * **这道 try/catch 杀不死**：拆掉它，`upload-race` 与 `workspace-upload` 两组共 30 条
+ * 一条都不红。原因是两个调用点本来就都在外层 try 里，非 ENOENT 的失败照样被接住，
+ * 这一层只省掉一次向上抛的往返。按本仓「杀不死要如实说」的规矩记在这里——它是**冗余**，
+ * 不是一处无人守卫的洞，正确的反应也不是给它硬凑一条用例。
  */
 function identityOf(target: string): FileIdentity | undefined {
   try {
@@ -359,11 +373,20 @@ async function discardEscaped(landed: string, written: FileIdentity | undefined)
   }
 }
 
-/** `uploads/` 已经不是工作区里那个普通文件夹了。两处共用同一句话。 */
+/*
+ * `uploads/` 已经不是工作区里那个普通文件夹了。三处共用同一句话。
+ *
+ * **话里不点明"指向了工作区之外"**：走到这里的不止那一种。`mv uploads stash &&
+ * ln -s uploads uploads` 这条自指链接给的是 ELOOP，它并不指向工作区外，而同一句话
+ * 得同时管住这两种。说一件用户去核对时会发现不成立的事，比说得笼统更糟——他会认定
+ * 这条提示本身有问题，然后忽略掉真正要做的那个动作。
+ *
+ * 下一步的动作两种情形完全一致（去确认它是不是一个普通文件夹），所以话不必分岔。
+ */
 function escaped(cause: unknown): HostError {
   return new HostError(
     'INVALID_PARAMS',
-    `该工作区的 ${DEFAULT_UPLOADS_DIRNAME} 指向了工作区之外，附件未上传。` +
+    `该工作区的 ${DEFAULT_UPLOADS_DIRNAME} 不是一个普通文件夹，附件未上传。` +
       `为避免把文件写到工作区外，本次上传已停止。请在文件管理器中打开该工作区，` +
       `确认其中的 ${DEFAULT_UPLOADS_DIRNAME} 是一个普通文件夹而不是指向别处的链接，然后重试。`,
     cause === undefined ? { rpcCode: -32602 } : { rpcCode: -32602, cause },
@@ -415,8 +438,9 @@ function occupied(target: string): boolean {
  *
  * webview 里的 `File` 说不出自己在盘上的位置，于是附件此前只有 base64 那一条路：
  * 整份内容读进内存 → +33% 编码 → 塞进**一帧** JSON-RPC。一份 200 MB 的文件在那条
- * 路上会让 webview 主线程同步序列化几百 MB 的字符串（实测 `JSON.stringify` 838 ms、
- * 常驻内存 1.8 GB），界面全无反应，随后进程被系统按内存杀掉、整个壳重启。而收的
+ * 路上会让 webview 主线程同步序列化几百 MB 的字符串（`JSON.stringify` 实测按 4–24 MiB
+ * 四档线性外推到 200 MiB 是 1.1–1.3 秒，内存 GB 级；量法见 `attachments.ts` 头注释），
+ * 界面全无反应，随后进程被系统按内存杀掉、整个壳重启。而收的
  * 那一侧本来就有 32 MB 的单帧上限（`ws.ts`）——那条路在撑死自己之前本来也走不通。
  *
  * 桌面端有原生文件对话框，用户挑的那一下本来就产出一条路径。这一条把它接过来，
