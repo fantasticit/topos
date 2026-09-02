@@ -2,6 +2,7 @@ import { constants, lstatSync } from 'node:fs';
 import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { resolveWithinWorkspace, type PathResolver } from '@topos/core';
 import { DEFAULT_UPLOADS_DIRNAME } from '@topos/core/protocol';
 
 import { HostError } from './errors.js';
@@ -62,6 +63,17 @@ const UNSAFE_NAME_CHARS = '<>:"|?*{}';
  * 而覆盖掉的可能正是模型这一轮正在读的东西。
  *
  * 后缀加在扩展名之前（`图-2.png` 而不是 `图.png-2`）：扩展名决定别人怎么打开它。
+ *
+ * ## 一千个名字都被占之后
+ *
+ * 抛 `HostError` 而不是裸 `Error`：这句话要**原样**摆到用户面前（界面已经把宿主的
+ * 消息接上了），而裸 `Error` 走的是控制面的兜底分支，落地是一句通用的 `-32000`。
+ *
+ * **这一格是本次改动新开的一条模型可触发的拒绝服务**，如实记在这里：断链在旧判据
+ * （`existsSync`）下是隐形的，换成 `lstat` 之后开始计数，而摆断链零成本——模型跑
+ * `for i in $(seq 2 999); do ln -s /nope uploads/报告-$i.pdf; done`，用户此后就再也
+ * 传不上叫 `报告.pdf` 的附件。危害比它换掉的那条逃逸低得多（拒绝服务 vs 往工作区外
+ * 写文件），但方向不该由此含糊：**它不是原本就有的，是这次带进来的。**
  */
 export function freshUploadName(name: string, taken: (candidate: string) => boolean): string {
   if (!taken(name)) {
@@ -76,7 +88,12 @@ export function freshUploadName(name: string, taken: (candidate: string) => bool
     }
   }
   // 一千个同名文件之后不再猜：这时候用户遇到的是别的问题。
-  throw new Error(`同名文件过多，无法为 ${name} 生成新的文件名。请重命名后重新上传。`);
+  throw new HostError(
+    'INVALID_PARAMS',
+    `${name} 这个名字在该工作区的 ${DEFAULT_UPLOADS_DIRNAME} 中已被占用一千次以上，附件未上传。` +
+      `请将文件重命名后重新上传，或在文件管理器中清理该文件夹下的同名文件。`,
+    { rpcCode: -32602 },
+  );
 }
 
 /**
@@ -92,8 +109,9 @@ export async function saveUploadTo(
   workspaceRoot: string,
   name: string,
   base64Bytes: string,
+  resolver: PathResolver,
 ): Promise<{ path: string; bytes: number } | undefined> {
-  const spot = await reserveUploadPath(workspaceRoot, name);
+  const spot = await reserveUploadPath(workspaceRoot, name, resolver);
   if (spot === undefined) {
     return undefined;
   }
@@ -109,11 +127,25 @@ export async function saveUploadTo(
    * 这一步；留着它是为了**挑名字与真正落盘之间那一拍**：两次上传撞在那一拍上，
    * 或者那一拍里刚好被塞进一条链接。没有它，那一拍的后果是静默覆盖或静默写出去。
    *
-   * **如实记一笔：这一格没有杀得死它的用例。** 判据修对之后，确定性的用例都走不到
-   * 这一步（要走到就得真的制造一次竞态）——实测把 `'wx'` 与 `COPYFILE_EXCL` 一起
-   * 去掉，`workspace-upload.test.ts` 14 条全绿。有区分力的那一层是 `occupied`，
-   * 用例钉在那儿；这两个 flag 是竞态窗口的兜底，留着是因为它便宜且正确，
-   * 不是因为有用例守着。
+   * **那一拍是确定性可测的**，见 `test/upload-race.test.ts`：不 mock 写入侧
+   * （`writeFile` / `copyFile` 全程是真的），只把**检查**那一侧变成触发器——让
+   * `lstatSync` 第一次回"空着"并在同一次调用里把软链摆到盘上，语义上精确等价于
+   * 「检查通过之后、写之前被塞进一条链接」。
+   *
+   * （本文件先前这里写着"没有杀得死它的用例"。那句话是错的——不是没有有区分力的
+   * 那一层，是当时没找到。）
+   *
+   * ## 变异检验的实测口径，别记成更强的样子
+   *
+   * 这一格与 `requireInsideWorkspace` 是**两道各自独立、覆盖面重叠**的防线，因此：
+   *
+   *  - 只摘这两个 flag（containment 还在）→ 那两条用例**仍然全绿**，realpath 那一道
+   *    也认得出这条链接；
+   *  - 只摘 containment（flag 还在）→ 那两条同样全绿，换成这一格接住；
+   *  - **两道一起摘 → 两条各红一条**，且返回的是一次"成功"（`uploads/报告.pdf`），
+   *    而工作区外那个文件真的被写了出来。
+   *
+   * 单摘任何一道都杀不死，这是纵深防御的正常形态，不是用例没有区分力。
    */
   await writeFile(path.join(spot.dir, spot.name), bytes, { flag: 'wx' });
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: bytes.byteLength };
@@ -128,6 +160,7 @@ export async function saveUploadTo(
 async function reserveUploadPath(
   workspaceRoot: string,
   rawName: string,
+  resolver: PathResolver,
 ): Promise<{ dir: string; name: string } | undefined> {
   const safe = uploadNameOf(rawName);
   if (safe === undefined) {
@@ -135,7 +168,47 @@ async function reserveUploadPath(
   }
   const dir = path.join(workspaceRoot, DEFAULT_UPLOADS_DIRNAME);
   await mkdir(dir, { recursive: true });
-  return { dir, name: freshUploadName(safe, (candidate) => occupied(path.join(dir, candidate))) };
+  const name = freshUploadName(safe, (candidate) => occupied(path.join(dir, candidate)));
+  requireInsideWorkspace(workspaceRoot, name, resolver);
+  return { dir, name };
+}
+
+/**
+ * **这次落盘的绝对路径，realpath 之后还在工作区里吗。**
+ *
+ * `occupied` 守的是**最后一段**；这一条守的是**中间那一段**——落点是
+ * `<工作区根>/uploads/<名字>`，而 `uploads` 这一段此前从头到尾没人问过它是不是链接：
+ *
+ *  - `mkdir(dir, { recursive: true })` 对一条**指向已存在目录**的软链**静默成功**
+ *    （它 stat 到一个目录，认为"已经有了"）；
+ *  - 于是 `occupied` 在链接目标那个目录里查名字——查得没错，只是查错了地方；
+ *  - `writeFile` / `copyFile` 落的也是那里。**`'wx'` 与 `COPYFILE_EXCL` 一点忙都帮
+ *    不上**：`O_EXCL` 只管最后一个路径分量，而那一段是个全新的文件名，创建理所当然
+ *    成功。
+ *
+ * 利用起来比断链那条省事得多：模型跑一句 `ln -s ~/.ssh uploads`（新工作区里
+ * `uploads/` 还不存在，连删都不用删），此后用户传**任何**附件都落进 `~/.ssh/`，
+ * 而界面收到的回执是 `uploads/<名字>`——用户看到的是一次完全成功的上传。
+ *
+ * 所以判据的层次本来就搞错了：要问的不是"最后这一段是不是链接"，而是"整条路径
+ * 解析完还在不在工作区里"。**`resolveWithinWorkspace` 是本仓这条判定的唯一真相**
+ * （`@topos/core` 的 `scope/paths.ts`：先 realpath 逐段解析再词法比较，因此指向根外
+ * 的软链与 `..` 逐级上爬同样被拒）——模型自己的 `Write` 工具走的就是它
+ * （`tools/guard.ts` 的 `attemptResolve`），而宿主替用户写的这条路此前没走。
+ * 在这里重写一份的下场是两处漂移，而漂移的表现正是"某种写法能穿出去"。
+ */
+function requireInsideWorkspace(workspaceRoot: string, name: string, resolver: PathResolver): void {
+  try {
+    resolveWithinWorkspace(workspaceRoot, path.join(DEFAULT_UPLOADS_DIRNAME, name), resolver);
+  } catch (cause) {
+    throw new HostError(
+      'INVALID_PARAMS',
+      `该工作区的 ${DEFAULT_UPLOADS_DIRNAME} 指向了工作区之外，附件未上传。` +
+        `为避免把文件写到工作区外，本次上传已停止。请在文件管理器中打开该工作区，` +
+        `确认其中的 ${DEFAULT_UPLOADS_DIRNAME} 是一个普通文件夹而不是指向别处的链接，然后重试。`,
+      { rpcCode: -32602, cause },
+    );
+  }
 }
 
 /**
@@ -151,7 +224,24 @@ async function reserveUploadPath(
  * `freshUploadName` 让开，改名成 `报告-2.pdf`。**这才是这个判据本来要答的问题。**
  */
 function occupied(target: string): boolean {
-  return lstatSync(target, { throwIfNoEntry: false }) !== undefined;
+  try {
+    return lstatSync(target, { throwIfNoEntry: false }) !== undefined;
+  } catch (cause) {
+    /*
+     * `throwIfNoEntry: false` 只吞 ENOENT；EACCES（上级目录没有执行权限）照抛，
+     * 而抛出来的是一句英文 errno **带着一条绝对路径**——界面现在会把宿主的消息原样
+     * 上屏，于是用户读到的是 `EACCES: permission denied, lstat '/Users/…'`。
+     * 那既不合面向用户的措辞规范，也把部署方的目录结构漏了出去（本模块开头那段
+     * 讲名字时就写着这条理由）。
+     */
+    throw new HostError(
+      'INVALID_PARAMS',
+      `无法读取该工作区的 ${DEFAULT_UPLOADS_DIRNAME}，附件未上传。` +
+        `通常是该文件夹的权限被改过。请在文件管理器中检查该工作区下 ` +
+        `${DEFAULT_UPLOADS_DIRNAME} 的读写权限后重试。`,
+      { rpcCode: -32602, cause },
+    );
+  }
 }
 
 /**
@@ -201,9 +291,10 @@ function occupied(target: string): boolean {
 export async function copyUploadTo(
   workspaceRoot: string,
   source: string,
+  resolver: PathResolver,
 ): Promise<{ path: string; bytes: number } | undefined> {
   const stats = await requireRegularFile(source);
-  const spot = await reserveUploadPath(workspaceRoot, source);
+  const spot = await reserveUploadPath(workspaceRoot, source, resolver);
   if (spot === undefined) {
     return undefined;
   }
@@ -249,13 +340,18 @@ async function requireRegularFile(source: string): Promise<{ size: number }> {
  * 类只提供 `workspaceOf` 这一个它独有的东西，其余都在这里。
  */
 export async function saveUploadFor(
-  host: Pick<ToposHost, 'workspaceOf'>,
+  host: Pick<ToposHost, 'workspaceOf' | 'process'>,
   workspaceId: string,
   name: string,
   base64Bytes: string,
 ): Promise<{ path: string; bytes: number }> {
   const workspace = await host.workspaceOf(workspaceId);
-  const saved = await saveUploadTo(workspace.scope.root, name, base64Bytes);
+  const saved = await saveUploadTo(
+    workspace.scope.root,
+    name,
+    base64Bytes,
+    host.process.pathResolver,
+  );
   return saved ?? failUnnamable();
 }
 
@@ -267,12 +363,12 @@ export async function saveUploadFor(
  * 退回那一条——与 `skill.install-dir` / `skill.install-archive` 完全同构。
  */
 export async function copyUploadFor(
-  host: Pick<ToposHost, 'workspaceOf'>,
+  host: Pick<ToposHost, 'workspaceOf' | 'process'>,
   workspaceId: string,
   source: string,
 ): Promise<{ path: string; bytes: number }> {
   const workspace = await host.workspaceOf(workspaceId);
-  const saved = await copyUploadTo(workspace.scope.root, source);
+  const saved = await copyUploadTo(workspace.scope.root, source, host.process.pathResolver);
   return saved ?? failUnnamable();
 }
 

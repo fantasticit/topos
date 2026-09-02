@@ -43,6 +43,24 @@ function base64(text: string): string {
   return Buffer.from(text, 'utf8').toString('base64');
 }
 
+/**
+ * **判据是「这道闸拒的」，不是「反正抛了」。**
+ *
+ * `rejects.toThrow()` 在这几条上等于没断：把 `requireRegularFile` 整个删掉，
+ * `copyFile` 自己也会对不存在的源抛 ENOENT、对目录抛 EISDIR，照样绿。所以断的是
+ * **谁拒的**——`HostError` 且码是 `INVALID_PARAMS`，那是宿主这几道闸的签名；
+ * libuv 抛出来的是普通 `Error`，带 `errno`，不是这个。
+ */
+async function refusedBy(run: Promise<unknown>): Promise<HostError> {
+  const error = await run.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+  expect(error).toBeInstanceOf(HostError);
+  expect((error as HostError).code).toBe('INVALID_PARAMS');
+  return error as HostError;
+}
+
 describe('用户上传', () => {
   it('落进 uploads/，回相对路径，内容逐字节一致', async () => {
     const { host } = freshHost();
@@ -148,6 +166,72 @@ describe('用户上传', () => {
     expect(saved.path).toBe('uploads/报告-2.pdf');
     expect(fs.readFileSync(path.join(workspace.scope.root, saved.path), 'utf8')).toBe('正文');
   });
+
+  /**
+   * `uploads/` 读不动时给一句人话，而不是把 errno 与绝对路径摆到用户面前。
+   *
+   * `lstatSync(…, { throwIfNoEntry: false })` 只吞 ENOENT，EACCES 照抛；而界面现在
+   * 把宿主的消息**原样**上屏，于是那条裸异常会变成
+   * `EACCES: permission denied, lstat '/Users/<用户名>/…'` ——既不合措辞规范，
+   * 也把部署方的目录结构漏了出去。
+   *
+   * root 跑测试时 chmod 000 仍然读得进去，那种环境下这一条无从谈起。
+   */
+  it.runIf(process.platform !== 'win32' && process.getuid?.() !== 0)(
+    'uploads 读不动时给的是一句人话，不是裸 errno 加绝对路径',
+    async () => {
+      const { host } = freshHost();
+      const workspace = await host.workspaceOf('w1');
+      const uploads = path.join(workspace.scope.root, 'uploads');
+      fs.mkdirSync(uploads, { recursive: true });
+      fs.chmodSync(uploads, 0o000);
+      try {
+        const error = await refusedBy(saveUploadFor(host, 'w1', '报告.pdf', base64('正文')));
+
+        // 判据落在结构上：不许带 errno 记号，也不许把绝对路径抄给用户。
+        expect(error.message).not.toMatch(/EACCES|ENOENT|lstat/);
+        expect(error.message).not.toContain(workspace.scope.root);
+      } finally {
+        fs.chmodSync(uploads, 0o700);
+      }
+    },
+  );
+
+  /**
+   * **`uploads/` 这个目录本身被换成软链时，整条路必须停下来。**
+   *
+   * 上面那条守的是**最后一段**（文件名）。而落点是 `<工作区根>/uploads/<名字>`，
+   * 中间那一段此前从头到尾没人问过它是不是链接：
+   *
+   *  - `mkdir(dir, { recursive: true })` 对一条**指向已存在目录**的软链**静默成功**
+   *    （它 stat 到一个目录，认为"已经有了"）；
+   *  - 于是 `occupied` 在**链接目标那个目录**里查名字——查得没错，只是查错了地方；
+   *  - `writeFile` / `copyFile` 落的也是那里。`'wx'` 与 `COPYFILE_EXCL` **一点忙都
+   *    帮不上**：`O_EXCL` 只管最后一个路径分量，而那一段是个全新的文件名，创建
+   *    理所当然成功。
+   *
+   * 利用起来比断链那条省事得多：模型跑一句 `ln -s ~/.ssh uploads`（新工作区里
+   * `uploads/` 还不存在，连删都不用删），此后用户传**任何**附件都落进 `~/.ssh/`，
+   * 而界面收到的回执是 `uploads/<名字>`——**用户看到的是一次完全成功的上传**。
+   * 断链那条还要求模型猜中用户接下来会传哪个文件名，这条什么都不用猜。
+   *
+   * 判据因此不能是"最后这一段是不是链接"，而是**"这次落盘的绝对路径 realpath 之后
+   * 还在工作区里吗"**——与模型自己的 `Write` 工具同一条判定（`resolveWithinWorkspace`）。
+   */
+  it.runIf(process.platform !== 'win32')(
+    'uploads 整个目录是指向工作区外的软链时当场拒绝，不往外写',
+    async () => {
+      const { host, home } = freshHost();
+      const workspace = await host.workspaceOf('w1');
+      const outsideDir = path.join(home, '外面那个目录');
+      fs.mkdirSync(outsideDir, { recursive: true });
+      fs.symlinkSync(outsideDir, path.join(workspace.scope.root, 'uploads'));
+
+      await refusedBy(saveUploadFor(host, 'w1', '密钥.txt', base64('落到外面去了')));
+
+      expect(fs.readdirSync(outsideDir)).toEqual([]);
+    },
+  );
 });
 
 /**
@@ -210,24 +294,6 @@ describe('用户上传（走本机路径）', () => {
     expect(fs.readFileSync(path.join(workspace.scope.root, one.path), 'utf8')).toBe('第一份');
   });
 
-  /**
-   * **判据是「这道闸拒的」，不是「反正抛了」。**
-   *
-   * `rejects.toThrow()` 在这一组上等于没断：把 `requireRegularFile` 整个删掉，
-   * `copyFile` 自己也会对不存在的源抛 ENOENT、对目录抛 EISDIR，三条里两条照样绿。
-   * 所以断的是**谁拒的**——`HostError` 且码是 `INVALID_PARAMS`，那是这道闸的签名；
-   * libuv 抛出来的是普通 `Error`，带 `errno`，不是这个。
-   */
-  async function refusedBy(run: Promise<unknown>): Promise<HostError> {
-    const error = await run.then(
-      () => undefined,
-      (reason: unknown) => reason,
-    );
-    expect(error).toBeInstanceOf(HostError);
-    expect((error as HostError).code).toBe('INVALID_PARAMS');
-    return error as HostError;
-  }
-
   it('路径不存在时说出来，而不是落成一个空文件', async () => {
     const { host, home } = freshHost();
 
@@ -276,6 +342,26 @@ describe('用户上传（走本机路径）', () => {
 
     await refusedBy(copyUploadFor(host, 'w1', fifo));
   });
+
+  /**
+   * `uploads/` 整个目录被换成软链时，这条路同样得停——利用链与判据写在 base64
+   * 那一条上。**两条路落的是同一个目录**，判据也只有一份，所以两条各钉一遍。
+   */
+  it.runIf(process.platform !== 'win32')(
+    'uploads 整个目录是指向工作区外的软链时当场拒绝，不往外写',
+    async () => {
+      const { host, home } = freshHost();
+      const workspace = await host.workspaceOf('w1');
+      const source = writeSource(home, '密钥.txt', '落到外面去了');
+      const outsideDir = path.join(home, '外面那个目录');
+      fs.mkdirSync(outsideDir, { recursive: true });
+      fs.symlinkSync(outsideDir, path.join(workspace.scope.root, 'uploads'));
+
+      await refusedBy(copyUploadFor(host, 'w1', source));
+
+      expect(fs.readdirSync(outsideDir)).toEqual([]);
+    },
+  );
 
   /**
    * 与 base64 那条同一个洞、同一条修法——**两条路落的是同一个目录**，所以两条
