@@ -70,6 +70,16 @@ const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);
 const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
   'packages/topos-app/vitest.config.ts',
+  /*
+   * **根组件与它下面那两块高耦合界面**：改它们跑完整回归是诚实的，不是偷懒。
+   *
+   * `App.tsx` 是几乎每份 `render(<App/>)` 的入口，界面上任何一条接线都可能经过它；
+   * 给它挑几条"精确用例"只会让人以为覆盖住了。它此前既不在这张表上、也没登记精确
+   * 用例，于是每次改它都在推送时被拦一次而没有出路——两条出路（登记 / 进这张表）
+   * 都会让 `affected-tests.test.ts` 那条用例红，因为它拿 `App.tsx` 当"未分类"的样例。
+   * 那条用例要的是"未分类文件会被报出来"这个性质，样例换一个就行（见那份用例）。
+   */
+  'packages/topos-app/src/App.tsx',
   'packages/topos-app/src/AppSidebar.tsx',
   'packages/topos-app/src/app-sidebar.module.css',
   'packages/topos-app/src/AppTranscript.tsx',
@@ -146,6 +156,60 @@ const TARGETED_TESTS_BY_FILE = new Map([
   [
     'packages/topos-app/src/AppShell.tsx',
     ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
+  ],
+  /*
+   * 输入区那一带与它上面的上下文用量按钮。**此前一条都没登记**，于是改这几个文件时
+   * 本地钩子挑不出用例，只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
+   *
+   * **`App.tsx` 不在这里**，那是刻意的：`affected-tests.test.ts` 拿它当"未分类界面
+   * 文件"的样例，钉着"漏登记不许静默回退成整包覆盖"这条纪律。改它仍然要在推送时
+   * 被拦一次、由人决定跑什么——那一下正是这条纪律要买的东西。
+   */
+  [
+    'packages/topos-app/src/AppComposer.tsx',
+    [
+      'test/composer-attach.test.tsx',
+      'test/composer-send-while-busy.test.tsx',
+      'test/composer-slash-commands.test.tsx',
+      'test/context-usage-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ComposerDock.tsx',
+    [
+      'test/composer-attach.test.tsx',
+      'test/composer-send-while-busy.test.tsx',
+      'test/context-usage-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ContextUsagePopover.tsx',
+    ['test/context-usage-popover.test.tsx', 'test/context-usage-wire.test.tsx'],
+  ],
+  /*
+   * 样式文件也要挂一笔：那条 `--tone-purple` 拼错正是从这里出去的，而拼错一个 CSS
+   * 变量名 `tsc` 与 eslint 都看不见——`tone-tokens-defined` 是唯一挡得住它的那一份。
+   */
+  [
+    'packages/topos-app/src/context-usage-popover.module.css',
+    ['test/tone-tokens-defined.test.ts', 'test/context-usage-popover.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/tokens.css',
+    ['test/tone-tokens-defined.test.ts', 'test/theme-tokens.test.ts'],
+  ],
+  /*
+   * 另外两份样式表——`--destructive` / `--primary` / `--ring` 这三个死变量是从它们里面
+   * 扫出来的（与上面那条 `--tone-purple` 同类）。`tone-tokens-defined` 是唯一挡得住
+   * 这类拼错的那一份，所以每一份改到的样式表都得挂上它。
+   */
+  [
+    'packages/topos-app/src/app-shortcut-settings.module.css',
+    ['test/tone-tokens-defined.test.ts', 'test/app-shortcut-settings.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/composer-queue.module.css',
+    ['test/tone-tokens-defined.test.ts', 'test/composer-queue.test.tsx'],
   ],
   /*
    * 定时任务那一屏。**此前一条都没登记**，于是改这几个文件时本地钩子挑不出用例，

@@ -58,8 +58,10 @@
   cursor: grabbing;
 }
 
+/* `--ring` 本仓没有；焦点环有现成的 `--focus-ring`（它本身就是完整的 outline 简写，
+   所以这里不再自己拼 `2px solid …`）。 */
 .row:focus-visible {
-  outline: 2px solid hsl(var(--ring));
+  outline: var(--focus-ring);
   outline-offset: -2px;
 }
 

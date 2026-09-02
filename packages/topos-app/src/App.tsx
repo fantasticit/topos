@@ -218,6 +218,20 @@ export function App(props: AppProps) {
    */
   useSessionNotifications(sessions);
   const current = sessions.find((session) => session.sessionId === state.currentSessionId);
+  /*
+   * **这一份要记住，不能每次渲染现造。**
+   *
+   * 它从前直接写在 JSX 里（`{...contextUsageLoader(...)}`），于是每重画一次就是一个
+   * 新函数。`ContextUsagePopover` 把 `load` 的身份当作"换了哪条会话"的判据——它只能
+   * 这么判——于是每次重画都被当成换了会话：清空、重拉。模型流式输出期间每秒重画几十
+   * 次，展开着的面板便一直在塌陷与撑开之间跳，用户报的**抖动**就是它。
+   *
+   * 依赖正是那三样真正决定"问哪条会话"的东西；它们不变时这一份就不变。
+   */
+  const contextUsage = useMemo(
+    () => contextUsageLoader(bridge, state.workspaceId, state.currentSessionId),
+    [bridge, state.workspaceId, state.currentSessionId],
+  );
   const historicalRuns = useHistoryRuns(bridge, state.currentSessionId, state.workspaceId);
   const transcript = transcriptOf(live.transcripts, state.currentSessionId, props.transcript);
   const workTree = workTreeOf(live.workTrees, state.currentSessionId);
@@ -550,7 +564,7 @@ export function App(props: AppProps) {
             }
           }}
           onSaveComposerSendShortcut={composerShortcutSaver}
-          {...contextUsageLoader(bridge, state.workspaceId, state.currentSessionId)}
+          {...contextUsage}
           onRetrieve={(id) => retrieveArtifact(bridge, id, props.onRetrieve)}
           {...(actions === undefined ? {} : { actions })}
           mcp={mcp}
