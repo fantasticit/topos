@@ -107,6 +107,27 @@ const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
    */
   'packages/topos-app/src/use-workspace-files.ts',
   'packages/topos-app/src/app-shell-props.ts',
+  /*
+   * 下面三个是**同一条判据的后三格**——上面那次改判只走了两格就停了，而这三个的
+   * 调用点同样是无条件的，「精确清单」在它们身上都是假的：
+   *
+   * - `ComposerDock.tsx`：`AppShell.tsx` 无条件构造 `<ComposerDock …/>`，且它下面两个
+   *   分支（launchpad 与另一支）**都**渲染 `{composer}`。凡渲染 `App` 的 51 份用例都执行它。
+   *   这一格此前只登记 1 份，**而那是个能漏掉真回归的洞**：`ComposerDock` 里
+   *   `<ComposerQueue {...props.queue} />` 与 `onUpload: props.actions.uploadFile` 两处接线
+   *   只在它这一层存在，删掉任意一处，被登记的那份用例全绿，而真会红的
+   *   `session-queue-wire.test.tsx` / `composer-attach.test.tsx` 都不在表上。
+   *   `targetedTestsForFile` 是「登记了就以登记为准」，没有兜底。
+   * - `file-picker.ts`：`AppComposer.tsx` 在组件体里、任何提前返回之前无条件调用
+   *   `fileNeedle(draft)`。同一张表的另一格自己算出 `AppComposer` 有二十多份用例踩到。
+   * - `workspace-files.ts`：`ComposerDock.tsx` 里 `files={composerFilesOf({…})}` 同样无条件。
+   *
+   * 三个都用覆盖率量过：一份与输入框毫无关系的 `library-reveal.test.tsx` 也能跑掉
+   * `ComposerDock` 三分之二的语句。**「谁真的执行它」这个判据一旦当真，它们就都是整包。**
+   */
+  'packages/topos-app/src/ComposerDock.tsx',
+  'packages/topos-app/src/file-picker.ts',
+  'packages/topos-app/src/workspace-files.ts',
 ]);
 const PROJECT_SKILL_PREFIXES = [
   '.agents/skills/',
@@ -178,19 +199,12 @@ const TARGETED_TESTS_BY_FILE = new Map([
    * **「没有测试直接 import 它」不构成钉一条端到端的理由**——头一版正是这么填的，于是
    * `use-workspace-files.ts`（`App.tsx` 无条件调的 hook）与 `app-shell-props.ts`（纯类型、
    * 零运行时声明）各自被钉到一条用例上，而真踩到它们的是那五十多份渲染 `App` 的用例。
-   * 两个已改判为整包（见上面 `INTENTIONAL_FULL_COVERAGE_FILES` 里的说明）。
+   * **五个已改判为整包**（见上面 `INTENTIONAL_FULL_COVERAGE_FILES` 里的说明）：除这两个外，
+   * `ComposerDock.tsx` / `file-picker.ts` / `workspace-files.ts` 的调用点同样是无条件的。
    *
    * 留在这张表上的，是**真的要满足条件才执行**的那些：`FilePicker.tsx` 只在 `atListing`
    * 为真时挂载（`{atListing ? <FilePicker/> : null}`），三份用例是真子集，不是整包。
    */
-  [
-    'packages/topos-app/src/workspace-files.ts',
-    ['test/workspace-files.test.ts', 'test/composer-workspace-files.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/file-picker.ts',
-    ['test/file-picker-matching.test.ts', 'test/composer-workspace-files.test.tsx'],
-  ],
   /*
    * 把 `FilePicker` 挂起来的就这三份（`grep -rlE "data-at-menu|data-file-active|
    * data-file-section|data-file-id|data-file-origin|data-file-notice|data-file-picker-empty"
@@ -205,7 +219,6 @@ const TARGETED_TESTS_BY_FILE = new Map([
       'test/composer-workspace-files.test.tsx',
     ],
   ],
-  ['packages/topos-app/src/ComposerDock.tsx', ['test/composer-workspace-files.test.tsx']],
   /*
    * 这份样式**两个组件共用**（`FilePicker.tsx` 与 `SlashPicker.tsx`），且 `.panel` `.row`
    * `.rowActive` `.section` `.icon` `.title` `.summary` 七个类名是共享的。本次只新增了
@@ -259,7 +272,7 @@ const TARGETED_TESTS_BY_FILE = new Map([
    * 实际只覆盖一角，正是这张表最该防的东西。
    *
    * 与 `App.tsx` 的分野在这里：那个是装配点、51 份用例都 import 它，精确清单等价于整包；
-   * 这个是具体组件，26/318 是真子集，精确登记省得下来。
+   * 这个是具体组件，25/318 是真子集，精确登记省得下来。
    *
    * **加新用例时的同步判据（两支都算，缺一支就漏）**：渲染 `App` 之后动了
    * `[data-composer-input]` / `[data-composer-send]`（22 份），**或者**直接
