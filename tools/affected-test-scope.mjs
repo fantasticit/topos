@@ -111,6 +111,47 @@ const TARGETED_TESTS_BY_FILE = new Map([
     ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
   ],
   /*
+   * 输入区那一带与它上面的上下文用量按钮。**此前一条都没登记**，于是改这几个文件时
+   * 本地钩子挑不出用例，只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
+   *
+   * **`App.tsx` 不在这里**，那是刻意的：`affected-tests.test.ts` 拿它当"未分类界面
+   * 文件"的样例，钉着"漏登记不许静默回退成整包覆盖"这条纪律。改它仍然要在推送时
+   * 被拦一次、由人决定跑什么——那一下正是这条纪律要买的东西。
+   */
+  [
+    'packages/topos-app/src/AppComposer.tsx',
+    [
+      'test/composer-attach.test.tsx',
+      'test/composer-send-while-busy.test.tsx',
+      'test/composer-slash-commands.test.tsx',
+      'test/context-usage-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ComposerDock.tsx',
+    [
+      'test/composer-attach.test.tsx',
+      'test/composer-send-while-busy.test.tsx',
+      'test/context-usage-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ContextUsagePopover.tsx',
+    ['test/context-usage-popover.test.tsx', 'test/context-usage-wire.test.tsx'],
+  ],
+  /*
+   * 样式文件也要挂一笔：那条 `--tone-purple` 拼错正是从这里出去的，而拼错一个 CSS
+   * 变量名 `tsc` 与 eslint 都看不见——`tone-tokens-defined` 是唯一挡得住它的那一份。
+   */
+  [
+    'packages/topos-app/src/context-usage-popover.module.css',
+    ['test/tone-tokens-defined.test.ts', 'test/context-usage-popover.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/tokens.css',
+    ['test/tone-tokens-defined.test.ts', 'test/theme-tokens.test.ts'],
+  ],
+  /*
    * 定时任务那一屏。**此前一条都没登记**，于是改这几个文件时本地钩子挑不出用例，
    * 只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
    */
