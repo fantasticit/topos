@@ -1,6 +1,6 @@
 import { Button, Popover, Spin } from 'antd';
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ContextUsage, ContextUsagePartKind } from './context-usage.js';
 import styles from './context-usage-popover.module.css';
@@ -134,15 +134,18 @@ export function ContextUsagePopover(props: {
     setUsage(undefined);
     setError('');
   }, [load]);
-  useEffect(() => {
+  /**
+   * 拉一次。**手上那份留着**，直到新的到达——清空会让展开着的面板塌成一行「正在
+   * 计算…」再撑回完整高度，Popover 跟着重新定位，那正是用户报的抖动。
+   *
+   * **不看开没开。** 这里从前是 `if (!open) return`：关着的时候一次都不拉，于是按钮上
+   * 那个环恒为 0——用户报的「进度不会增长」就是它。环是这个组件唯一常驻屏幕的部分，
+   * 它要有数，就得在没打开的时候也拿得到数。
+   */
+  const refresh = useCallback(() => {
     if (load === undefined) {
       return;
     }
-    /*
-     * **不看开没开。** 这里从前是 `if (!open) return`：关着的时候一次都不拉，于是
-     * 按钮上那个环恒为 0——用户报的「进度不会增长」就是它。环是这个组件唯一常驻
-     * 屏幕的部分，它要有数，就得在没打开的时候也拿得到数。
-     */
     const request = ++requestRef.current;
     void load().then(
       (next) => {
@@ -157,10 +160,27 @@ export function ContextUsagePopover(props: {
         }
       },
     );
-    return () => {
-      requestRef.current += 1;
-    };
-  }, [load, revision]);
+  }, [load]);
+  useEffect(refresh, [refresh, revision]);
+  /*
+   * **点开那一下也重取一次。**
+   *
+   * `open` 从上面那条依赖里摘掉是「关着也要有数」的必要动作，但它顺手拿走了**用户
+   * 唯一能主动触发的重取时机**，而那条通路管着两件事：一轮跑到半截时点开，看到的是
+   * 这一轮开始时的数（相位在一轮里只在几个点变，中间跑三十个工具调用它一动不动）；
+   * 以及失败之后那句「请稍后重试」——关了再开不重取、点按钮也不重取的话，那句话是在
+   * 骗人（`rules/user-facing-copy.md`：读完得知道下一步做什么）。
+   *
+   * **只在打开那一下拉**：关闭也拉是白拉。依赖只有 `open`，`refresh` 走 ref——把它
+   * 列进依赖会让换会话时这里再多拉一次，而那一次上面已经拉过了。
+   */
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  useEffect(() => {
+    if (open) {
+      refreshRef.current();
+    }
+  }, [open]);
   if (load === undefined) {
     return null;
   }

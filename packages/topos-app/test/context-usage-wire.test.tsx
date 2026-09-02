@@ -86,3 +86,57 @@ describe('上下文用量接在 App 上', () => {
     await waitFor(() => expect(usageCalls(host)).toBe(before + 1));
   });
 });
+
+/**
+ * **重算信号要收窄到「忙 / 停」两态。**
+ *
+ * 直接拿相位当信号看着自然，但相位有五档（`idle | running | queued | needs-input |
+ * error`），而一轮里每遇到一次工具审批就是 `running ↔ needs-input` 一个来回**两个沿**。
+ * 三十个需要审批的工具调用 = 六十多次重算。
+ *
+ * 那一问不便宜：服务端每次 `readSessionLog` 重读整份日志、`deriveMessages` 重投影一遍，
+ * 再逐条估算，全在 sidecar 主线程上（`context-usage-rpc.ts`）。一轮之内日志只增不减，
+ * 所以按原始相位重复调用在一轮里是 O(n²)——而且正好压在流式输出的同一个事件循环上。
+ *
+ * 收窄之后一轮固定两次：开跑一次（"我刚发的这句占了多少"），收场一次（"这轮完了多少"）。
+ * 审批来回不再触发——那几次本来就是白拉，`running` 那一刻的用量和上一次几乎一样。
+ */
+describe('重算信号的粒度', () => {
+  it('审批来回不再触发重算——那几次是白拉，而那一问要重读整份日志', async () => {
+    const host = await openedSession();
+    await waitFor(() => expect(usageCalls(host)).toBeGreaterThan(0));
+
+    host.emit({ type: 'status', sessionId: 'sa', phase: 'running' });
+    await waitFor(() => expect(usageCalls(host)).toBeGreaterThan(1));
+    const afterStart = usageCalls(host);
+
+    /*
+     * 一轮里的三次工具审批：六个沿，一次重算都不该产生。
+     *
+     * **每一沿都等它真的落到 DOM 上再发下一个**（侧栏那行的 `data-phase`）——
+     * 否则断言会跑在状态生效之前，得到一个与实现无关的假绿。
+     */
+    for (const phase of ['needs-input', 'running', 'needs-input', 'running'] as const) {
+      host.emit({ type: 'status', sessionId: 'sa', phase });
+      await waitFor(() =>
+        expect(document.querySelector('[data-session="sa"]')?.getAttribute('data-phase')).toBe(
+          phase,
+        ),
+      );
+    }
+
+    expect(usageCalls(host)).toBe(afterStart);
+  });
+
+  it('这一轮收场时再算一次——那才是用量真的定下来的时刻', async () => {
+    const host = await openedSession();
+    await waitFor(() => expect(usageCalls(host)).toBeGreaterThan(0));
+    host.emit({ type: 'status', sessionId: 'sa', phase: 'running' });
+    await waitFor(() => expect(usageCalls(host)).toBeGreaterThan(1));
+    const afterStart = usageCalls(host);
+
+    host.emit({ type: 'status', sessionId: 'sa', phase: 'idle' });
+
+    await waitFor(() => expect(usageCalls(host)).toBe(afterStart + 1));
+  });
+});

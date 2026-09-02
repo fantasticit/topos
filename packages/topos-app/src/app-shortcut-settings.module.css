@@ -70,9 +70,12 @@
   font-weight: 500;
 }
 
+/* `--primary` / `--destructive` 是从别处模板抄来的名字，本仓调色板里没有它们
+   （审计见 `test/tone-tokens-defined.test.ts`）。按语义对齐：主色是 `--brand`，
+   错误是 `--danger`。 */
 .recorder[data-recording='true'] {
-  border-color: hsl(var(--primary));
-  background: hsl(var(--primary) / 0.05);
+  border-color: hsl(var(--brand));
+  background: hsl(var(--brand) / 0.05);
 }
 
 .recorder[data-recording='false'] span:only-child {
@@ -93,7 +96,7 @@
 .error {
   display: block;
   margin-top: 6px;
-  color: hsl(var(--destructive));
+  color: hsl(var(--danger));
   font-size: var(--fs-2xs);
   line-height: 1.4;
 }

@@ -1,5 +1,5 @@
 /**
- * **引用的每一个 `--tone-*` 都得在调色板里真的存在。**
+ * **进 `hsl()` 的每一个变量都得真的存在。**
  *
  * ## 用户报的现象
  *
@@ -8,20 +8,25 @@
  * ## 根因
  *
  * `context-usage-popover.module.css` 里写着 `background: hsl(var(--tone-purple))`，而
- * `tokens.css` 那张调色板上**没有 `--tone-purple`**（紫色那一档叫 `--tone-violet`）。
- * 未定义的变量让整条 `hsl()` 失效，于是那一档的圆点与条形段**一点背景都没有**——
- * 而它恰好是「对话消息」，几乎每次打开都在。
+ * 调色板上紫色那一档叫 `--tone-violet`——`--tone-purple` 从未定义过。
  *
- * 拼错一个变量名不会报错、不会告警，`tsc` 与 eslint 都看不见 CSS 变量：这类洞唯一的
- * 出口就是有人肉眼发现某块颜色没了。
+ * **未定义的变量让整条声明作废**，而这正是它难查的地方：不是变成黑色或红色那种一眼
+ * 看得见的错，是那条 `background` 整个不生效、静默回落到继承值。拼错一个 CSS 变量名
+ * 不报错、不告警，`tsc` 与 eslint 都看不见它。
+ *
+ * ## 为什么只管进 `hsl()` / `rgb()` 的那些
+ *
+ * 这一类拼错的症状最隐蔽（整条声明作废、静默回落），而布局类变量（`--dock-height`
+ * 之类）拼错通常当场看得见，且它们大多由运行时 `setProperty` 注入、在样式表里根本
+ * 找不到定义——把它们一起扫会得到一张永远在过期的白名单。
+ *
+ * 颜色变量的合法来源只有三处，都在下面的 `definedColorVars()` 里列着。
  *
  * ## 判据落在"引用的都定义过"，不落在颜色值
  *
  * 断言色值是表现层（`topos/no-presentation-assertion` 也禁），而且色值本来就该随主题
  * 变。这里问的是**结构**：调色板是唯一的颜色入口（`rules/frontend-theming.md`），
- * 那么引用一个它没有的名字就是错的，与那个名字该是什么颜色无关。
- *
- * 扫的是整棵样式树而不是单个文件：同一个拼写错误在别处犯一次，症状一模一样。
+ * 引用一个它没有的名字就是错的，与那个名字该是什么颜色无关。
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -29,13 +34,14 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { THEME_ROLES } from '@/theme.js';
+import { THEME_TOKEN_PROPERTIES } from '@/theme-tokens.js';
+
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
 
-/** 调色板那一份。**唯一的定义处**，所以也只读这一个文件。 */
-const PALETTE = 'tokens.css';
-
+/** `src/` 底下所有样式表，**含子目录**——不递归的话新建一层就悄悄漏掉。 */
 function cssFiles(): readonly string[] {
-  return readdirSync(SRC)
+  return readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.css'))
     .map((name) => path.join(SRC, name));
 }
@@ -44,20 +50,36 @@ function textOf(file: string): string {
   return readFileSync(file, 'utf8');
 }
 
-/** 声明出来的那些（`--tone-x: …`）。 */
-function definedTones(): ReadonlySet<string> {
+/**
+ * 颜色变量的三个合法来源：
+ *
+ *  1. 样式表里直接声明的（`--x: …`）；
+ *  2. 主题角色（`THEME_ROLES`）——由 `applyAppearance` 在运行时写进根元素；
+ *  3. 主题包可能写入的那一批（`THEME_TOKEN_PROPERTIES`，含九个 `--tone-*` 与 `--danger`）。
+ *
+ * 后两类在样式表里找不到声明，但它们**确实存在**；漏掉会把这份审计变成噪音。
+ */
+function definedColorVars(): ReadonlySet<string> {
   const found = new Set<string>();
-  for (const match of textOf(path.join(SRC, PALETTE)).matchAll(/(--tone-[\w-]+)\s*:/g)) {
-    found.add(match[1] as string);
+  for (const file of cssFiles()) {
+    for (const match of textOf(file).matchAll(/(--[a-z][\w-]*)\s*:/g)) {
+      found.add(match[1] as string);
+    }
+  }
+  for (const role of THEME_ROLES) {
+    found.add(`--${role}`);
+  }
+  for (const property of THEME_TOKEN_PROPERTIES) {
+    found.add(property);
   }
   return found;
 }
 
-/** 被 `var()` 引用的那些，带上出处——报错时要说得出是哪个文件。 */
-function referencedTones(): readonly { readonly file: string; readonly name: string }[] {
+/** 被 `hsl()` / `rgb()` 包着引用的那些，带上出处——报错时要说得出是哪个文件。 */
+function referencedColorVars(): readonly { readonly file: string; readonly name: string }[] {
   const out: { file: string; name: string }[] = [];
   for (const file of cssFiles()) {
-    for (const match of textOf(file).matchAll(/var\(\s*(--tone-[\w-]+)/g)) {
+    for (const match of textOf(file).matchAll(/(?:hsla?|rgba?)\(\s*var\(\s*(--[a-z][\w-]*)/g)) {
       out.push({ file: path.basename(file), name: match[1] as string });
     }
   }
@@ -65,19 +87,20 @@ function referencedTones(): readonly { readonly file: string; readonly name: str
 }
 
 describe('调色板是颜色的唯一入口', () => {
-  it('样式里引用的每个 --tone-* 都在 tokens.css 里定义过', () => {
-    const defined = definedTones();
-    const missing = referencedTones().filter((one) => !defined.has(one.name));
+  it('样式里进 hsl() 的每个变量都定义过', () => {
+    const defined = definedColorVars();
+    const missing = referencedColorVars().filter((one) => !defined.has(one.name));
 
     expect(missing).toEqual([]);
   });
 
   /**
-   * **这份审计自己得有牙。** 上面那条在两个集合都为空时同样是绿的——而那正是它
-   * 悄悄失效的样子（正则改坏、目录挪走）。这里钉住"确实扫到了东西"。
+   * **这份审计自己得有牙。** 上面那条在两个集合都为空时同样是绿的——而那正是它悄悄
+   * 失效的样子（正则改坏、目录挪走、`recursive` 被人拿掉）。这里钉住"确实扫到了东西"。
    */
-  it('确实扫到了调色板与引用，不是在拿两个空集合比', () => {
-    expect(definedTones().size).toBeGreaterThan(5);
-    expect(referencedTones().length).toBeGreaterThan(10);
+  it('确实扫到了样式表与引用，不是在拿两个空集合比', () => {
+    expect(cssFiles().length).toBeGreaterThan(20);
+    expect(definedColorVars().size).toBeGreaterThan(20);
+    expect(referencedColorVars().length).toBeGreaterThan(50);
   });
 });

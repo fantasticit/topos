@@ -26,7 +26,12 @@ describe('上下文用量面板', () => {
     await waitFor(() =>
       expect(document.querySelector('[data-context-usage-panel]')).not.toBeNull(),
     );
-    expect(load).toHaveBeenCalledOnce();
+    /*
+     * **两次，不是一次**：挂载时拉一次（按钮上那个环要有数），点开时再拉一次
+     * （一轮跑到半截点开，看到的该是此刻的数）。两条各自的理由写在
+     * 「按钮上那个环」与「点开面板那一下」两节里。
+     */
+    expect(load).toHaveBeenCalledTimes(2);
     expect(document.querySelectorAll('[data-context-usage-part]')).toHaveLength(4);
     expect(document.querySelector('[data-context-usage-ring]')?.getAttribute('data-progress')).toBe(
       '19.3',
@@ -36,31 +41,49 @@ describe('上下文用量面板', () => {
     );
   });
 
+  /**
+   * **旧值必须先真的到过屏幕上**，否则这条用例守不住"清掉"那一半。
+   *
+   * 它从前用的 `oldLoad` 是一个到断言结束都不 resolve 的 promise：旧值从没进过 state，
+   * 也就无从观察它有没有被清掉——把负责清空的那个 effect 整个删掉，这条照样绿。
+   * 现在先让旧值落地（`data-progress` 看得见），再换 `load`。
+   */
   it('切换会话时清掉旧值，且旧请求晚到也不能覆盖新会话', async () => {
     let resolveOld: ((value: Awaited<ReturnType<typeof usageOf>>) => void) | undefined;
-    const oldLoad = vi.fn(
-      () =>
-        new Promise<Awaited<ReturnType<typeof usageOf>>>((resolve) => {
+    // 前几次都如常答；最后一次挂住，用来演"上一条会话的应答晚到"。
+    const oldLoad = vi.fn(() => {
+      if (oldLoad.mock.calls.length > 1) {
+        return new Promise<Awaited<ReturnType<typeof usageOf>>>((resolve) => {
           resolveOld = resolve;
-        }),
-    );
-    const newLoad = vi.fn(async () => usageOf(50_000));
+        });
+      }
+      return Promise.resolve(usageOf(10_000));
+    });
+    const newLoad = vi.fn(() => new Promise<Awaited<ReturnType<typeof usageOf>>>(() => undefined));
     const view = render(<ContextUsagePopover load={oldLoad} />);
-    fireEvent.click(document.querySelector('[data-context-usage-trigger]') as Element);
-    await waitFor(() => expect(oldLoad).toHaveBeenCalledOnce());
-
-    view.rerender(<ContextUsagePopover load={newLoad} />);
-    await waitFor(() => expect(newLoad).toHaveBeenCalledOnce());
+    // 上一条会话那份**确实摆到过屏幕上**：6.0% 是它。
     await waitFor(() =>
       expect(
         document.querySelector('[data-context-usage-ring]')?.getAttribute('data-progress'),
-      ).toBe('29.8'),
+      ).toBe('6'),
     );
 
-    resolveOld?.(usageOf(10_000));
-    await Promise.resolve();
+    view.rerender(<ContextUsagePopover load={newLoad} />);
+    await waitFor(() => expect(newLoad).toHaveBeenCalledOnce());
+    /*
+     * **换了会话，上一条的数字当场从屏幕上撤下来**，而不是挂在那儿等新的到达——
+     * 新会话那一问要读整份日志，在途期间挂着别人的百分比就是拿别人的数字冒充这一条。
+     */
     expect(document.querySelector('[data-context-usage-ring]')?.getAttribute('data-progress')).toBe(
-      '29.8',
+      '0',
+    );
+
+    view.rerender(<ContextUsagePopover load={newLoad} />);
+    resolveOld?.(usageOf(80_000));
+    await Promise.resolve();
+    // 上一条会话的应答晚到，照样进不来：它属于另一条会话。
+    expect(document.querySelector('[data-context-usage-ring]')?.getAttribute('data-progress')).toBe(
+      '0',
     );
   });
 });
@@ -147,23 +170,24 @@ describe('展开着刷新时', () => {
    */
   it('面板不塌回加载态——那一下就是用户说的抖动', async () => {
     let resolveNext: ((value: ReturnType<typeof usageOf>) => void) | undefined;
-    const load = vi
-      .fn(async () => usageOf(50_000))
-      .mockImplementationOnce(async () => usageOf(50_000))
-      .mockImplementationOnce(
-        () =>
-          new Promise<ReturnType<typeof usageOf>>((resolve) => {
-            resolveNext = resolve;
-          }),
-      );
+    // 面板打开之后（挂载一次 + 点开一次）那一问挂住，用来看刷新途中面板还在不在。
+    const load = vi.fn(() => {
+      if (load.mock.calls.length > 2) {
+        return new Promise<ReturnType<typeof usageOf>>((resolve) => {
+          resolveNext = resolve;
+        });
+      }
+      return Promise.resolve(usageOf(50_000));
+    });
     const view = render(<ContextUsagePopover load={load} revision="a" />);
     fireEvent.click(document.querySelector('[data-context-usage-trigger]') as Element);
     await waitFor(() =>
       expect(document.querySelector('[data-context-usage-panel]')).not.toBeNull(),
     );
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
 
     view.rerender(<ContextUsagePopover load={load} revision="b" />);
-    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(3));
 
     // 新的那一份还在路上，而面板必须还摆在那儿。
     expect(document.querySelector('[data-context-usage-panel]')).not.toBeNull();
@@ -173,5 +197,87 @@ describe('展开着刷新时', () => {
         document.querySelector('[data-context-usage-ring]')?.getAttribute('data-progress'),
       ).toBe('35.7'),
     );
+  });
+});
+
+/**
+ * **点开面板要重取一次。**
+ *
+ * `open` 从依赖里摘掉是「关着也要有数」的必要动作，但它顺手拿走了**用户唯一能主动
+ * 触发的重取时机**，而那条通路管着两件事：
+ *
+ *  - 一轮跑到半截时点开面板，看到的是这一轮**开始时**的数——而那一刻恰恰是他最想
+ *    知道用量的时候（相位在一轮里只在几个点变，中间跑三十个工具调用它一动不动）；
+ *  - 失败之后没有任何出路。那行字写着「请稍后重试」，可关了再开不重取、点按钮不重取，
+ *    对一条已经 `idle`、用户又没发新消息的会话，那可能是永远——按
+ *    `rules/user-facing-copy.md` 的判据（读完知不知道下一步该做什么），那句话在骗人。
+ *
+ * 所以按**上升沿**加回来：只在 `false → true` 那一下重取，且**不清已有的那份**（清了
+ * 就又塌回加载态，正是 bug #3）。
+ */
+describe('点开面板那一下', () => {
+  it('重取一次——不然一轮跑到半截点开，看到的是这轮开始时的数', async () => {
+    const load = vi.fn(async () => usageOf(50_000));
+    render(<ContextUsagePopover load={load} />);
+    await waitFor(() => expect(load).toHaveBeenCalledOnce());
+
+    fireEvent.click(document.querySelector('[data-context-usage-trigger]') as Element);
+
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  });
+
+  it('重取时不清已有的那份——清了就又塌回加载态', async () => {
+    let resolveSecond: ((value: ReturnType<typeof usageOf>) => void) | undefined;
+    const load = vi
+      .fn(() => Promise.resolve(usageOf(50_000)))
+      .mockImplementationOnce(() => Promise.resolve(usageOf(50_000)))
+      .mockImplementationOnce(
+        () =>
+          new Promise<ReturnType<typeof usageOf>>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+    render(<ContextUsagePopover load={load} />);
+    await waitFor(() => expect(load).toHaveBeenCalledOnce());
+
+    fireEvent.click(document.querySelector('[data-context-usage-trigger]') as Element);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+
+    // 第二问还在路上，而面板必须已经是完整的那一份，不是「正在计算…」。
+    await waitFor(() =>
+      expect(document.querySelector('[data-context-usage-panel]')).not.toBeNull(),
+    );
+    resolveSecond?.(usageOf(60_000));
+  });
+
+  /**
+   * **失败之后还有救。** 这是那句「请稍后重试」唯一能兑现的地方。
+   */
+  it('上一次失败了，再点开能重试', async () => {
+    const load = vi
+      .fn(() => Promise.resolve(usageOf(50_000)))
+      .mockImplementationOnce(() => Promise.reject(new Error('读不到')))
+      .mockImplementationOnce(() => Promise.resolve(usageOf(50_000)));
+    render(<ContextUsagePopover load={load} />);
+    await waitFor(() => expect(load).toHaveBeenCalledOnce());
+
+    fireEvent.click(document.querySelector('[data-context-usage-trigger]') as Element);
+
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(document.querySelector('[data-context-usage-panel]')).not.toBeNull(),
+    );
+  });
+
+  it('关闭那一下不重取——只认上升沿', async () => {
+    const load = vi.fn(async () => usageOf(50_000));
+    render(<ContextUsagePopover load={load} />);
+    await waitFor(() => expect(load).toHaveBeenCalledOnce());
+    fireEvent.click(document.querySelector('[data-context-usage-trigger]') as Element);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(document.querySelector('[aria-label="关闭上下文用量"]') as Element);
+
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

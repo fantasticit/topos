@@ -131,6 +131,9 @@
   text-align: center;
 }
 
+/* 错误那一档用调色板里的 `--danger`；这里从前写的是 `--destructive`，那个名字
+   全仓从未定义过——整条 `color` 作废之后回落成上一条规则的淡灰，于是「读不到用量」
+   和「正在计算」长得一模一样。与上面 `--tone-purple` 是同一类洞，同一份审计守着。 */
 .error {
-  color: hsl(var(--destructive));
+  color: hsl(var(--danger));
 }
