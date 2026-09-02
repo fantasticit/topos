@@ -40,8 +40,14 @@ use daemon::{
   read_side_message, reason_key, same_launcher, terminate, EndpointRead, Failure, Launcher,
 };
 
-const INVOKE_ALLOWLIST: &[&str] =
-  &["pick_path", "pick_file", "check_update", "mint_ticket", "open_external"];
+const INVOKE_ALLOWLIST: &[&str] = &[
+  "pick_path",
+  "pick_file",
+  "pick_upload_files",
+  "check_update",
+  "mint_ticket",
+  "open_external",
+];
 
 /// 允许交给系统去打开的协议。**白名单，不是黑名单。**
 ///
@@ -296,6 +302,32 @@ async fn pick_file(app: AppHandle) -> Result<Option<String>, String> {
       .add_filter("技能压缩包", &["zip", "tar", "tgz", "gz"])
       .blocking_pick_file()
       .map(|path| path.to_string()),
+  )
+}
+
+/// 选**要作为附件上传的文件**，回它们在盘上的路径。
+///
+/// 与 `pick_file` 分成两条而不是给它加参数：那一条带着技能压缩包的后缀过滤器，
+/// 拿它去挑一张 PNG，用户会打开一个什么都选不中的对话框。**过滤器属于命令自己**，
+/// 让页面把它传下来等于让渲染层决定原生对话框长什么样。
+///
+/// 为什么必须有这条：webview 里的 `File` 说不出自己在盘上的位置，于是附件此前只能
+/// 「读进内存 → base64（+33%）→ 单帧 JSON-RPC」。一份 200 MB 的附件在那条路上会让
+/// webview 主线程同步序列化几百 MB 字符串——界面全无反应，随后进程被系统按内存杀掉，
+/// 整个壳重启。技能安装那条路早就改成走路径了，附件这条一直没跟上。
+///
+/// **多选**：输入框那枚回形针本来就是 `multiple`，回一条路径等于顺手砍掉一个既有能力。
+///
+/// 壳只负责"用户挑了哪几份"，挑完做什么它一个字都不知道——落盘仍旧走后台服务的
+/// `workspace.upload-path`。
+#[tauri::command]
+async fn pick_upload_files(app: AppHandle) -> Result<Option<Vec<String>>, String> {
+  Ok(
+    app
+      .dialog()
+      .file()
+      .blocking_pick_files()
+      .map(|paths| paths.into_iter().map(|path| path.to_string()).collect()),
   )
 }
 
@@ -1096,6 +1128,7 @@ pub fn run() {
     .invoke_handler(tauri::generate_handler![
       pick_path,
       pick_file,
+      pick_upload_files,
       check_update,
       mint_ticket,
       open_external
