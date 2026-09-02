@@ -44,7 +44,7 @@ import {
   revokeKernelPlugin,
 } from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
-import { saveUploadFor } from './uploads.js';
+import { copyUploadFor, saveUploadFor } from './uploads.js';
 import { listWorkspaceFilesFor } from './workspace-files.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
@@ -106,6 +106,23 @@ const METHODS: Record<string, MethodHandler> = {
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
       requiredString(params, 'name'),
       requiredString(params, 'bytes'),
+    ),
+  /*
+   * 同一件事的**走路径**版本：客户端交一条本机绝对路径，内容一个字节都不经过它。
+   *
+   * 与 `skill.install-dir` 同构，理由也一样：webview 里的 `File` 说不出自己在盘上
+   * 的位置，于是内容那条路要把整份文件读成 base64 塞进单帧 JSON-RPC——一份 200 MB
+   * 的附件在那条路上会把界面卡死、把 webview 撑到被系统按内存杀掉。
+   *
+   * **这条收的是渲染层给的任意路径**，那个能力边界是怎么判的写在 `uploads.ts` 里
+   * `copyUploadTo` 的头注释（一句话：边界不是这一条新开的，而此处做得到的收紧
+   * 只有「只收普通文件」这一件）。
+   */
+  'workspace.upload-path': (host, params) =>
+    copyUploadFor(
+      host,
+      optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
+      requiredString(params, 'source'),
     ),
   /*
    * 用户放进这个工作区的那些文件（`uploads/`）。**与 `library.search` 是两类东西**：

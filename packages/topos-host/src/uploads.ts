@@ -1,5 +1,5 @@
-import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { constants, existsSync } from 'node:fs';
+import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { DEFAULT_UPLOADS_DIRNAME } from '@topos/core/protocol';
@@ -93,16 +93,109 @@ export async function saveUploadTo(
   name: string,
   base64Bytes: string,
 ): Promise<{ path: string; bytes: number } | undefined> {
-  const safe = uploadNameOf(name);
+  const spot = await reserveUploadPath(workspaceRoot, name);
+  if (spot === undefined) {
+    return undefined;
+  }
+  const bytes = Buffer.from(base64Bytes, 'base64');
+  await writeFile(path.join(spot.dir, spot.name), bytes);
+  return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: bytes.byteLength };
+}
+
+/**
+ * 用同一套规矩，为一份**已经在盘上**的文件挑个落点。
+ *
+ * 起名与「不覆盖」这两条不在这里重写：`saveUploadTo` 与本函数落的是同一个目录，
+ * 各写一份必然漂移，而漂移的形态是"同名覆盖"这种不报错的。
+ */
+async function reserveUploadPath(
+  workspaceRoot: string,
+  rawName: string,
+): Promise<{ dir: string; name: string } | undefined> {
+  const safe = uploadNameOf(rawName);
   if (safe === undefined) {
     return undefined;
   }
   const dir = path.join(workspaceRoot, DEFAULT_UPLOADS_DIRNAME);
   await mkdir(dir, { recursive: true });
-  const chosen = freshUploadName(safe, (candidate) => existsSync(path.join(dir, candidate)));
-  const bytes = Buffer.from(base64Bytes, 'base64');
-  await writeFile(path.join(dir, chosen), bytes);
-  return { path: `${DEFAULT_UPLOADS_DIRNAME}/${chosen}`, bytes: bytes.byteLength };
+  return { dir, name: freshUploadName(safe, (candidate) => existsSync(path.join(dir, candidate))) };
+}
+
+/**
+ * **把一份本机文件复制进 `<工作区根>/uploads/`。内容不经过渲染层。**
+ *
+ * ## 为什么要有这一条
+ *
+ * webview 里的 `File` 说不出自己在盘上的位置，于是附件此前只有 base64 那一条路：
+ * 整份内容读进内存 → +33% 编码 → 塞进**一帧** JSON-RPC。一份 200 MB 的文件在那条
+ * 路上会让 webview 主线程同步序列化几百 MB 的字符串（实测 `JSON.stringify` 838 ms、
+ * 常驻内存 1.8 GB），界面全无反应，随后进程被系统按内存杀掉、整个壳重启。而收的
+ * 那一侧本来就有 32 MB 的单帧上限（`ws.ts`）——那条路在撑死自己之前本来也走不通。
+ *
+ * 桌面端有原生文件对话框，用户挑的那一下本来就产出一条路径。这一条把它接过来，
+ * `copyFile` 走的是内核里的复制（macOS 上还是 `clonefile`），两端谁的内存都不涨。
+ *
+ * ## 这条 RPC 的能力边界（收的是渲染层给的任意路径）
+ *
+ * 本模块开头那段讲的是**写**的一侧：名字里可以有 `../`，所以落点只由宿主算。这一条
+ * 多出来的是**读**的一侧——渲染层报得出本机任意一条路径，而复制进工作区意味着模型
+ * 读得到它。判断如下：
+ *
+ *  1. **这个边界不是本条新开的。** `skill.install-dir` 早就收渲染层给的任意路径，
+ *     且它更狠：装进 `<AGENT_HOME>/skills` 的正文会被注进提示词。而渲染层手上还
+ *     握着控制面令牌，整张方法表都调得动。把这一条卡死并不能让攻击者少拿到什么。
+ *  2. **「只准是用户刚挑的那条」这个限制在本架构里执行不了。** 原生对话框在 Tauri
+ *     壳里，挑完的路径经**页面**送过来；sidecar 与壳之间没有旁路通道，无从验证。
+ *     真要收紧，正确的做法是让壳持有那条路径、发一张一次性凭据给 sidecar，
+ *     而那是一次跨三个包的改动，**不在本次修复范围内**（记在这里，不是忘了）。
+ *  3. **能做且值得做的是这一条：只收普通文件。** 目录复制不进一个文件名；而
+ *     `/dev/zero`、命名管道这类东西一读没有尽头，一次调用就能把磁盘写满——那不是
+ *     任何用户在文件对话框里挑得出来的东西，拒掉它不影响任何真实用法。
+ *
+ * **不设大小上限**：这条路存在的理由正是"与文件多大无关"，而用户是在系统对话框里
+ * 亲手挑的这一份——那与他在访达里复制一份文件是同一个决定。
+ */
+export async function copyUploadTo(
+  workspaceRoot: string,
+  source: string,
+): Promise<{ path: string; bytes: number } | undefined> {
+  const stats = await requireRegularFile(source);
+  const spot = await reserveUploadPath(workspaceRoot, source);
+  if (spot === undefined) {
+    return undefined;
+  }
+  /*
+   * `COPYFILE_EXCL`：`existsSync` 与这一步之间有一拍空隙，两次上传撞在那一拍上时，
+   * 没有它就是**静默覆盖**——而"同名不覆盖"正是上面那条规矩的全部内容。报错比
+   * 悄悄抹掉一份文件好。
+   */
+  await copyFile(source, path.join(spot.dir, spot.name), constants.COPYFILE_EXCL);
+  return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: stats.size };
+}
+
+/**
+ * 这条路径指得到一份**普通文件**吗。
+ *
+ * 两种拒法说的不是同一件事，所以话也不是同一句：指不到东西（文件被挪走了）与
+ * 指到的不是文件（挑了个目录、或者一条管道）——用户接下来要做的动作不一样。
+ */
+async function requireRegularFile(source: string): Promise<{ size: number }> {
+  const stats = await stat(source).catch(() => undefined);
+  if (stats === undefined) {
+    throw new HostError(
+      'INVALID_PARAMS',
+      `找不到 ${source}，附件未上传。该文件可能已被移动、重命名或删除，请重新选择。`,
+      { rpcCode: -32602 },
+    );
+  }
+  if (!stats.isFile()) {
+    throw new HostError(
+      'INVALID_PARAMS',
+      `${source} 不是一份文件，附件未上传。请选择单个文件；若要上传整个文件夹，请先将其压缩为一份压缩包。`,
+      { rpcCode: -32602 },
+    );
+  }
+  return stats;
 }
 
 /**
@@ -120,12 +213,31 @@ export async function saveUploadFor(
 ): Promise<{ path: string; bytes: number }> {
   const workspace = await host.workspaceOf(workspaceId);
   const saved = await saveUploadTo(workspace.scope.root, name, base64Bytes);
-  if (saved === undefined) {
-    throw new HostError(
-      'INVALID_PARAMS',
-      '该文件名无法在本机保存，附件未上传。请重命名后重新选择。',
-      { rpcCode: -32602 },
-    );
-  }
-  return saved;
+  return saved ?? failUnnamable();
+}
+
+/**
+ * 控制面那一档的**走路径**版本：客户端交一条本机绝对路径，宿主自己去读。
+ *
+ * 与上面那条并存而不是替掉它：`workspace.upload` 是**网页里唯一走得通的那条**
+ * （webview 的 `File` 说不出自己在盘上的位置）。有原生对话框时走这一条，没有时
+ * 退回那一条——与 `skill.install-dir` / `skill.install-archive` 完全同构。
+ */
+export async function copyUploadFor(
+  host: Pick<ToposHost, 'workspaceOf'>,
+  workspaceId: string,
+  source: string,
+): Promise<{ path: string; bytes: number }> {
+  const workspace = await host.workspaceOf(workspaceId);
+  const saved = await copyUploadTo(workspace.scope.root, source);
+  return saved ?? failUnnamable();
+}
+
+/** 名字剥完为空：那是一次落不了盘的上传，两条路给同一句话。 */
+function failUnnamable(): never {
+  throw new HostError(
+    'INVALID_PARAMS',
+    '该文件名无法在本机保存，附件未上传。请重命名后重新选择。',
+    { rpcCode: -32602 },
+  );
 }

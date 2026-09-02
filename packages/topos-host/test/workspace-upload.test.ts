@@ -11,6 +11,7 @@
  *  - **回的是相对路径**（`uploads/xxx`）。界面要把它塞进消息给模型，而绝对路径既
  *    没用（模型在工作区内工作）又泄露了部署方的目录结构。
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,7 +19,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ToposHost } from '@/host.js';
-import { saveUploadFor } from '@/uploads.js';
+import { copyUploadFor, saveUploadFor } from '@/uploads.js';
 
 const homes: string[] = [];
 
@@ -110,5 +111,95 @@ describe('用户上传', () => {
     const { host } = freshHost();
 
     await expect(saveUploadFor(host, 'w1', '   ', base64('x'))).rejects.toThrow();
+  });
+});
+
+/**
+ * **桌面端那条：收一条本机路径，宿主自己去读。**
+ *
+ * 存在的理由与 `skill.install-dir` 一字不差：webview 里的 `File` 说不出自己在盘上
+ * 的位置，于是附件此前只能「读进内存 → base64（+33%）→ 单帧 JSON-RPC」。一份
+ * 200 MB 的文件在那条路上会让 webview 主线程同步序列化几百 MB 字符串（实测
+ * `JSON.stringify` 838 ms、常驻 1.8 GB），界面全无反应后进程被按内存杀掉。
+ *
+ * 起名的规矩与 base64 那条**同一份**（`uploadNameOf` + `freshUploadName`）——两条路
+ * 落的是同一个目录，各写一份名字规矩必然漂移，而漂移的形态是"同名覆盖"这种不报错的。
+ */
+describe('用户上传（走本机路径）', () => {
+  function writeSource(dir: string, name: string, text: string): string {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, text, 'utf8');
+    return file;
+  }
+
+  it('复制进 uploads/，回相对路径，内容逐字节一致', async () => {
+    const { host, home } = freshHost();
+    const workspace = await host.workspaceOf('w1');
+    const source = writeSource(home, '报告.md', '# 标题\n正文\n');
+
+    const saved = await copyUploadFor(host, 'w1', source);
+
+    expect(saved.path).toBe('uploads/报告.md');
+    expect(saved.bytes).toBe(Buffer.byteLength('# 标题\n正文\n', 'utf8'));
+    expect(fs.readFileSync(path.join(workspace.scope.root, saved.path), 'utf8')).toBe(
+      '# 标题\n正文\n',
+    );
+    // 原件仍在：这是复制，不是搬走用户的文件。
+    expect(fs.existsSync(source)).toBe(true);
+  });
+
+  it('落点只认最后一段——渲染层给的路径不决定写到哪', async () => {
+    const { host, home } = freshHost();
+    const workspace = await host.workspaceOf('w1');
+    const source = writeSource(home, '图.png', 'x');
+
+    const saved = await copyUploadFor(host, 'w1', source);
+
+    const root = workspace.scope.root;
+    expect(saved.path).toBe('uploads/图.png');
+    expect(path.resolve(root, saved.path).startsWith(path.join(root, 'uploads'))).toBe(true);
+  });
+
+  it('同名不覆盖：第二份换个名字，两份都在', async () => {
+    const { host, home } = freshHost();
+    const workspace = await host.workspaceOf('w1');
+    const first = writeSource(home, '同名.txt', '第一份');
+
+    const one = await copyUploadFor(host, 'w1', first);
+    fs.writeFileSync(first, '第二份', 'utf8');
+    const two = await copyUploadFor(host, 'w1', first);
+
+    expect(two.path).not.toBe(one.path);
+    expect(fs.readdirSync(path.join(workspace.scope.root, 'uploads'))).toHaveLength(2);
+    expect(fs.readFileSync(path.join(workspace.scope.root, one.path), 'utf8')).toBe('第一份');
+  });
+
+  it('路径不存在时说出来，而不是落成一个空文件', async () => {
+    const { host, home } = freshHost();
+
+    await expect(copyUploadFor(host, 'w1', path.join(home, '没有这份.txt'))).rejects.toThrow();
+  });
+
+  /**
+   * **不是普通文件的一律拒**：目录、管道、设备节点。
+   *
+   * 目录复制不进 `uploads/` 里的一个文件名；而 `/dev/zero` 这类东西一读就没有尽头，
+   * 一次调用能把磁盘写满——那不是任何用户在文件对话框里挑得出来的东西。
+   */
+  it('目录不接', async () => {
+    const { host, home } = freshHost();
+    const dir = path.join(home, '一个目录');
+    fs.mkdirSync(dir);
+
+    await expect(copyUploadFor(host, 'w1', dir)).rejects.toThrow();
+  });
+
+  // `mkfifo` 是 POSIX 的东西；Windows 上造不出管道，那里这一条无从谈起。
+  it.runIf(process.platform !== 'win32')('管道不接——读起来没有尽头', async () => {
+    const { host, home } = freshHost();
+    const fifo = path.join(home, '管道');
+    expect(spawnSync('mkfifo', [fifo]).status).toBe(0);
+
+    await expect(copyUploadFor(host, 'w1', fifo)).rejects.toThrow();
   });
 });

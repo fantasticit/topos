@@ -9,7 +9,7 @@
  * 判据因此一律落在**派发之后能观察到的事实**上（配置文件里的值、盘上的文件、
  * 下一次查询的返回），不是「返回里有 result 字段」——后者连方法接错了都发现不了。
  */
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -225,6 +225,37 @@ describe('工作区与上传经控制面', () => {
       const refused = await call(host, 'workspace.upload', {
         name: '../',
         bytes: Buffer.from('x').toString('base64'),
+      });
+
+      expect('error' in refused).toBe(true);
+    });
+  });
+
+  /**
+   * 走本机路径那条**也得真的挂在方法表上**。少这一行的话，`copyUploadFor` 有实现、
+   * 有用例、零调用者，而桌面端点下附件按钮只会拿到一句「未知方法」。
+   */
+  it('给一条本机路径就复制进 uploads/，回的同样是相对路径', async () => {
+    await withHost(async (host, home) => {
+      await openWorkspace(host);
+      const source = path.join(home, '报告.pdf');
+      await writeFile(source, '假装是 PDF', 'utf8');
+
+      const saved = await call(host, 'workspace.upload-path', { source });
+
+      const result = 'result' in saved ? (saved.result as { path: string; bytes: number }) : null;
+      expect(result?.path).toBe('uploads/报告.pdf');
+      const root = (await host.workspaceOf('w1')).scope.root;
+      expect(await readFile(path.join(root, 'uploads', '报告.pdf'), 'utf8')).toBe('假装是 PDF');
+    });
+  });
+
+  it('路径指不到东西时报错，而不是落成一个空文件', async () => {
+    await withHost(async (host, home) => {
+      await openWorkspace(host);
+
+      const refused = await call(host, 'workspace.upload-path', {
+        source: path.join(home, '没有这份.pdf'),
       });
 
       expect('error' in refused).toBe(true);
