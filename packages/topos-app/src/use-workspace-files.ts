@@ -20,7 +20,7 @@
  * 状态落到 `loading`，但上一次的行还摆着。清空的话，每次打开选择器都会先闪一下
  * 「这里还没有文件」——而那正是这次要消灭的那句误导。
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import type { HostBridge } from './host-bridge.js';
 import type { WorkspaceFileListing, WorkspaceFileRow } from './workspace-files.js';
@@ -83,30 +83,46 @@ export function useWorkspaceFiles(
   workspaceId: string,
 ): WorkspaceFilesPort | undefined {
   const [state, setState] = useState<FilesState>(NOTHING_YET);
+  /*
+   * **第几次问。** 出处（`sameScope`）分得开"换了工作区"，分不开**同一个工作区里
+   * 先后发出的两次**——那两次的 scope 一模一样。
+   *
+   * 少了这个号，实测形态是：按 `@`（请求 A，目录大、走得慢）→ 关掉 → 去文件管理器
+   * 拖进一份新文件 → 再按 `@`（请求 B，快）→ B 先回、新文件出现在清单上 → A 随后
+   * 回来、`sameScope` 判真、把**不含那份新文件**的旧清单写回去。用户刚看见的那一行
+   * 当着他的面消失，而状态一直是 `ready`，没有任何一处说得出发生了什么。
+   *
+   * 只认最后发出去的那一次；早发晚归的一律丢弃。
+   */
+  const seqRef = useRef(0);
   const onOpen = useCallback(() => {
     if (bridge === undefined || workspaceId === '') {
       return;
     }
     const scope = { bridge, workspaceId };
+    seqRef.current += 1;
+    const seq = seqRef.current;
     // 同一个工作区就把上一份行留着（见文件头），换了工作区才清空。
     setState((previous) =>
       sameScope(previous, bridge, workspaceId)
         ? { ...previous, status: 'loading' }
         : { ...NOTHING_YET, ...scope },
     );
+    /* 出处对得上、而且是最后发出去的那一次，才许写回去。两个条件缺一不可。 */
+    const settle = (next: (previous: FilesState) => FilesState) => {
+      if (seq !== seqRef.current) {
+        return;
+      }
+      setState((previous) =>
+        sameScope(previous, bridge, workspaceId) ? next(previous) : previous,
+      );
+    };
     void loadWorkspaceFiles(bridge, workspaceId).then(
       (listing) => {
-        // 慢的那一次回来时已经换了工作区的话，别把新那一份盖掉。
-        setState((previous) =>
-          sameScope(previous, bridge, workspaceId)
-            ? { ...scope, ...listing, status: 'ready' }
-            : previous,
-        );
+        settle(() => ({ ...scope, ...listing, status: 'ready' }));
       },
       () => {
-        setState((previous) =>
-          sameScope(previous, bridge, workspaceId) ? { ...previous, status: 'failed' } : previous,
-        );
+        settle((previous) => ({ ...previous, status: 'failed' }));
       },
     );
   }, [bridge, workspaceId]);
@@ -142,7 +158,13 @@ export async function loadWorkspaceFiles(
   };
 }
 
-/** 认不出来的那一行**整条丢掉**，不补默认值——半份记录进选择器就是一条指不到东西的路径。 */
+/**
+ * 认不出来的那一行**整条丢掉**，不补默认值——半份记录进选择器就是一条指不到东西的路径。
+ *
+ * **只取 `path` 与 `name`。** 应答里还有 `bytes` 与 `modifiedAt`，但次序在宿主就排完了、
+ * 选择器一行也只画名字与路径：解析下来没有任何一处读的字段，就是下一个人以为
+ * 「有人在用」的那种账。要用它的那天再解析。
+ */
 function workspaceFileRowOf(raw: unknown): WorkspaceFileRow[] {
   if (typeof raw !== 'object' || raw === null) {
     return [];
@@ -150,15 +172,5 @@ function workspaceFileRowOf(raw: unknown): WorkspaceFileRow[] {
   const row = raw as Record<string, unknown>;
   const path = typeof row.path === 'string' ? row.path : '';
   const name = typeof row.name === 'string' ? row.name : '';
-  if (path === '' || name === '') {
-    return [];
-  }
-  return [
-    {
-      path,
-      name,
-      bytes: typeof row.bytes === 'number' ? row.bytes : 0,
-      modifiedAt: typeof row.modifiedAt === 'number' ? row.modifiedAt : 0,
-    },
-  ];
+  return path === '' || name === '' ? [] : [{ path, name }];
 }

@@ -23,9 +23,16 @@ import styles from './slash-picker.module.css';
 export interface WorkspaceFilesHint {
   readonly status: WorkspaceFilesStatus;
   readonly truncated: boolean;
+  /**
+   * 名字里带 `{`、`}` 或 `|`，因而引用不了、已经不摆在清单上的有几份
+   * （判据与理由在 `workspace-files.ts` 的 `isReferenceableId`）。
+   *
+   * **必须说出口**：默默少几行，用户得到的又是那句「我明明放进去了」。
+   */
+  readonly unreferenceable: number;
 }
 
-type Notice = 'loading' | 'failed' | 'truncated';
+type Notice = 'loading' | 'failed' | 'truncated' | 'unreferenceable';
 
 const SECTIONS: readonly { readonly origin: ComposerFileOrigin; readonly label: string }[] = [
   { origin: 'workspace', label: '工作区文件' },
@@ -40,11 +47,15 @@ const NOTICE_TEXT: Readonly<Record<Notice, string>> = {
   truncated:
     '工作区中的文件较多，此处仅列出最近修改的一部分。' +
     '若其中没有所需文件，请在文件管理器中整理工作区的 uploads 目录后重试。',
+  unreferenceable:
+    '部分文件因名称中包含 {、} 或 | 而无法在消息中引用，未列于此。' +
+    '请在文件管理器中重命名这些文件后重试。',
 };
 
 /**
- * 此刻该说哪一句。**至多一句**：三条同时摆出来，用户要读三行才知道当下是哪一档。
- * 次序即优先级——读不出来最要紧，其次是"还在读"，最后才是"没列全"。
+ * 此刻该说哪一句。**至多一句**：四条同时摆出来，用户要读四行才知道当下是哪一档。
+ * 次序即优先级——读不出来最要紧，其次是「还在读」，然后是「没列全」，
+ * 最后才是「有几份因名字引用不了」。
  */
 function noticeOf(hint: WorkspaceFilesHint | undefined): Notice | undefined {
   if (hint === undefined) {
@@ -56,7 +67,10 @@ function noticeOf(hint: WorkspaceFilesHint | undefined): Notice | undefined {
   if (hint.status === 'loading') {
     return 'loading';
   }
-  return hint.truncated ? 'truncated' : undefined;
+  if (hint.truncated) {
+    return 'truncated';
+  }
+  return hint.unreferenceable > 0 ? 'unreferenceable' : undefined;
 }
 
 export function FilePicker(props: {

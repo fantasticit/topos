@@ -15,7 +15,7 @@
  * 回的是不是它们。不造替身文件系统。
  */
 import fs from 'node:fs';
-import { mkdir, utimes, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, symlink, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -23,7 +23,12 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_UPLOADS_DIRNAME } from '@topos/core/protocol';
 
 import { dispatchControl } from '@/control.js';
-import { UPLOADS_LIST_LIMIT, listWorkspaceFiles } from '@/workspace-files.js';
+import {
+  UPLOADS_LIST_LIMIT,
+  entryKindOf,
+  listWorkspaceFiles,
+  type DirentLike,
+} from '@/workspace-files.js';
 
 import { openWorkspace, withHost } from './support.js';
 
@@ -111,6 +116,120 @@ describe('列出工作区里用户放进来的文件', () => {
       await writeFile(path.join(root, DEFAULT_UPLOADS_DIRNAME), 'not a directory', 'utf8');
 
       await expect(listWorkspaceFiles(root)).rejects.toThrow();
+    });
+  });
+
+  /**
+   * **列得出名字、问不出详情，同样是「读不出来」。**
+   *
+   * `chmod 400 uploads`：目录的 `r` 位还在，`readdir` 成功；`x` 位没了，每一次
+   * `lstat` 都 EACCES。逐条吞掉的实现会让整份列举变成一次**干净的成功空表**——
+   * 界面照着画「这里还没有文件」，而用户明明刚放进去几份。
+   */
+  it.skipIf(process.getuid?.() === 0)('目录列得动但每一份都问不动时抛，不逐条吞掉', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const root = (await host.workspaceOf('w1')).scope.root;
+      await drop(root, '读不到的.txt', 'x');
+      const dir = path.join(root, DEFAULT_UPLOADS_DIRNAME);
+      await chmod(dir, 0o400);
+      try {
+        await expect(listWorkspaceFiles(root)).rejects.toThrow();
+      } finally {
+        // 还回去，否则临时目录删不掉，而那次失败会落在一条与本用例无关的地方。
+        await chmod(dir, 0o700);
+      }
+    });
+  });
+
+  /**
+   * **符号链接一律不列。**
+   *
+   * 这不是洁癖：`uploads/外面那份 -> ../secret.txt` 被列成候选，用户挑中它就把一条
+   * **工作区外**的路径塞进了发给模型的消息里。
+   */
+  it('指到工作区外的符号链接不进候选', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const root = (await host.workspaceOf('w1')).scope.root;
+      await drop(root, '正常的.txt', 'x');
+      const outside = path.join(root, 'secret.txt');
+      await writeFile(outside, '不该被列出来', 'utf8');
+      await symlink(outside, path.join(root, DEFAULT_UPLOADS_DIRNAME, '外面那份'));
+
+      const listed = await listWorkspaceFiles(root);
+
+      expect(listed.files.map((file) => file.name)).toEqual(['正常的.txt']);
+    });
+  });
+
+  /**
+   * **目录环不许让列举挂住。**
+   *
+   * `uploads/环 -> .` 是一条自指的链接。跟着走的实现会无限递归下去，而现象是用户
+   * 按了 `@` 之后选择器永远停在「正在读取」——一次挂起比一次失败难查得多。
+   */
+  it('自指的符号链接不导致无限递归', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      const root = (await host.workspaceOf('w1')).scope.root;
+      await drop(root, '正常的.txt', 'x');
+      await symlink('.', path.join(root, DEFAULT_UPLOADS_DIRNAME, '环'));
+
+      const listed = await listWorkspaceFiles(root);
+
+      expect(listed.files.map((file) => file.name)).toEqual(['正常的.txt']);
+    });
+  });
+
+  /**
+   * **`d_type` 不可用的那一档。**
+   *
+   * NFS / 部分 SMB / `ftype=0` 的老 XFS 上，`getdents` 回 `DT_UNKNOWN`，Node 不做
+   * stat 回退，于是 `Dirent` 三问全 `false`。只认 `isFile()` 的实现会把整个 `uploads/`
+   * 丢光，而应答仍是一份「成功的空表」。
+   *
+   * **本机（APFS）造不出这种 `Dirent`**，所以判据落在类型判定这一步上：三问全 `false`
+   * 的项交给 `entryKindOf`，它必须去问盘，并且**问的是 `lstat`**——问 `stat` 的话
+   * 符号链接会被认成它指向的那个东西，上面两条（越界、目录环）当场失守。
+   */
+  describe('d_type 不可用时按盘上的真相判类型', () => {
+    const unknown: DirentLike = {
+      isDirectory: () => false,
+      isFile: () => false,
+      isSymbolicLink: () => false,
+    };
+
+    it('普通文件仍判成文件，目录仍判成目录', async () => {
+      await withHost(async (host) => {
+        await openWorkspace(host);
+        const root = (await host.workspaceOf('w1')).scope.root;
+        const file = await drop(root, '真的是文件.txt', 'x');
+        const dir = path.join(root, DEFAULT_UPLOADS_DIRNAME, '真的是目录');
+        await mkdir(dir, { recursive: true });
+
+        expect([await entryKindOf(unknown, file), await entryKindOf(unknown, dir)]).toEqual([
+          'file',
+          'directory',
+        ]);
+      });
+    });
+
+    it('符号链接仍判成 other——回退问的是 lstat，不是 stat', async () => {
+      await withHost(async (host) => {
+        await openWorkspace(host);
+        const root = (await host.workspaceOf('w1')).scope.root;
+        const target = await drop(root, '被指向的.txt', 'x');
+        const toFile = path.join(root, DEFAULT_UPLOADS_DIRNAME, '指向文件');
+        const toDir = path.join(root, DEFAULT_UPLOADS_DIRNAME, '指向目录');
+        await symlink(target, toFile);
+        await symlink('.', toDir);
+
+        expect([await entryKindOf(unknown, toFile), await entryKindOf(unknown, toDir)]).toEqual([
+          'other',
+          'other',
+        ]);
+      });
     });
   });
 

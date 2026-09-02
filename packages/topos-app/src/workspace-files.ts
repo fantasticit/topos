@@ -27,13 +27,17 @@ import type { ComposerFile } from './file-picker.js';
 import type { LibraryRow } from './live-state.js';
 import { sessionFilesOf } from './session-files.js';
 
-/** 一份用户文件在线上的形状（宿主 `workspace.files` 的一行）。 */
+/**
+ * 一份用户文件在界面这一侧的形状。
+ *
+ * **只留 mention 用得上的那两格。** 线上那份应答还带着 `bytes` 与 `modifiedAt`，
+ * 但排序在宿主就做完了（最近改过的在前），而选择器一行只画名字与路径——解析下来
+ * 没有任何一处读的字段，就是下一个人以为"有人在用"的那种账。要用它的那天再解析。
+ */
 export interface WorkspaceFileRow {
   /** 工作区相对路径，例如 `uploads/报告.md`。**这就是 mention 的标识。** */
   readonly path: string;
   readonly name: string;
-  readonly bytes: number;
-  readonly modifiedAt: number;
 }
 
 export interface WorkspaceFileListing {
@@ -44,17 +48,44 @@ export interface WorkspaceFileListing {
 
 export const NO_WORKSPACE_FILES: WorkspaceFileListing = { files: [], truncated: false };
 
+/**
+ * 这条路径**引用得了吗**。
+ *
+ * mention 的文法是 `@file{标识|名字}`，而 `serializeMention` 会把标识里的
+ * `{` `}` `|` 剥掉（`mention.ts` 的 `sanitizeMentionPart`）——那不是转义，是删字符。
+ * 于是一份叫 `设计稿{终版}.png` 的文件，选择器上看着正常，**提交给模型的却是
+ * `uploads/设计稿终版.png`**：一条盘上并不存在的路径。模型照它去读，拿到 ENOENT，
+ * 而用户看到的现象与他这次报的缺陷是同一句话——「我明明放进去了」。
+ *
+ * **这一关只对工作区文件把**：产物那一类的标识是宿主生成的短标识，里面不会有这三个
+ * 字符；被剥掉的只是它的显示名，那是纯装饰。
+ *
+ * 上传那条路产不出这种名字（`uploads.ts` 的 `uploadNameOf` 把 `|` 换成了 `_`），
+ * **手动放进去的可以**——而手动放正是这次要修的那一半。
+ */
+export function isReferenceableId(id: string): boolean {
+  return !/[{}|]/u.test(id);
+}
+
+/** 名字带那三个字符、因而挑不了的有几份。**界面要把这件事说出口**，不许默默少几行。 */
+export function unreferenceableCount(rows: readonly WorkspaceFileRow[]): number {
+  return rows.filter((row) => !isReferenceableId(row.path)).length;
+}
+
 export function composerFilesOf(input: {
   readonly workspaceFiles: readonly WorkspaceFileRow[];
   readonly library: readonly LibraryRow[];
   readonly sessionId: string | null;
 }): readonly ComposerFile[] {
   // **这一行故意不过会话那道门**，理由见文件头。
-  const workspace: ComposerFile[] = input.workspaceFiles.map((row) => ({
-    id: row.path,
-    name: row.name,
-    origin: 'workspace',
-  }));
+  const workspace: ComposerFile[] = input.workspaceFiles
+    // 引用不了的不摆出来——摆了就是邀请用户点一条会指向别处的路径（见上）。
+    .filter((row) => isReferenceableId(row.path))
+    .map((row) => ({
+      id: row.path,
+      name: row.name,
+      origin: 'workspace',
+    }));
   const session: ComposerFile[] = sessionFilesOf(input.library, input.sessionId).map((item) => ({
     id: item.id,
     name: item.name,

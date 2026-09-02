@@ -22,10 +22,13 @@
  * - **目录不存在 = 空表，不是失败。** 没上传过任何东西的工作区就是这一档，而
  *   「这里还没有文件」与「目录没建过」对用户是同一件事。反过来，**真读不出来时抛**：
  *   吞成空表的话，一次权限错误会被界面画成一片正常的空白，用户没有任何办法分辨
- *   「我明明放进去了」和「这个功能坏了」。
+ *   「我明明放进去了」和「这个功能坏了」。**这条纪律在两层各守一次**——列目录那一层
+ *   （`readDirOrMissing`）与问单份文件那一层（`rowOf`）；只守住一层的后果是
+ *   `chmod 400 uploads` 照样得到一份干净的成功空表。
  * - **递归子目录。** 用户往这里丢的可能是一整个文件夹；不递归的结果正是这个缺陷的
  *   同一种形态（放进去了、挑不到）。**符号链接一律不列**：跟着走会撞上目录环，
- *   而为了一个罕见用法引入无界遍历不划算。
+ *   而为了一个罕见用法引入无界遍历不划算。判类型的全部讲究（含 `d_type` 不可用的
+ *   文件系统，以及为什么回退只能用 `lstat`）在 `entryKindOf` 上。
  * - **按修改时间倒序、截断到 {@link UPLOADS_LIST_LIMIT} 并把截断说出来。** 用户刚放
  *   进去的那一份就是他要挑的那一份，所以排序先于截断——反过来（先截断再排序）会把
  *   最新的那个恰好截掉，而那正是这次要修的场景。
@@ -33,7 +36,7 @@
  * **已知代价**：遍历不设上界，于是一个塞了十万个文件的 `uploads/` 会在每次打开
  * 选择器时付一次全量 `stat`。设上界的代价是「排序不再总是正确」，两害相权取此。
  */
-import { readdir, stat } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import path from 'node:path';
 
@@ -118,7 +121,8 @@ async function walk(
   for (const entry of entries) {
     const child = path.join(dir, entry.name);
     const relative = `${prefix}/${entry.name}`;
-    if (entry.isDirectory()) {
+    const kind = await entryKindOf(entry, child);
+    if (kind === 'directory') {
       // 走到一半被删掉的目录跳过即可——那不是「读不出来」，是它已经不在了。
       const nested = await readDirOrMissing(child);
       if (nested !== undefined) {
@@ -126,11 +130,7 @@ async function walk(
       }
       continue;
     }
-    /*
-     * **只收普通文件。** 目录进不了 mention（模型拿到的是一条读不出内容的路径），
-     * 符号链接与设备节点则各自还带着别的麻烦（目录环、阻塞读）。
-     */
-    if (!entry.isFile()) {
+    if (kind !== 'file') {
       continue;
     }
     const row = await rowOf(child, relative, entry.name);
@@ -140,18 +140,93 @@ async function walk(
   }
 }
 
-/** 列举与 `stat` 之间文件被删掉是常态（用户正在整理这个目录），那一份跳过。 */
+/**
+ * 这一项算哪一类。**只收普通文件与目录，其余（含符号链接）一律 `other`。**
+ *
+ * 目录进不了 mention（模型拿到的是一条读不出内容的路径）；符号链接与设备节点各自
+ * 还带着别的麻烦（目录环、指到工作区外、阻塞读）。
+ */
+export type EntryKind = 'file' | 'directory' | 'other';
+
+/** `Dirent` 里本模块真正用到的那三问。用例要造 `d_type` 不可用的那一档，需要它。 */
+export interface DirentLike {
+  isDirectory(): boolean;
+  isFile(): boolean;
+  isSymbolicLink(): boolean;
+}
+
+/**
+ * **`d_type` 不是每个文件系统都给。**
+ *
+ * `getdents` 在 NFS、部分 SMB 挂载、`ftype=0` 的老 XFS 上回 `DT_UNKNOWN`，libuv 照实
+ * 映射成 `UV_DIRENT_UNKNOWN` 而 **Node 不做 stat 回退**——于是 `Dirent` 的三问全是
+ * `false`。只认 `isFile()` 的实现会把这些项统统丢掉，整个 `uploads/` 一条都列不出来，
+ * 而应答仍是一份「成功的空表」。macOS 的 APFS 与 Linux 的 ext4 上 `d_type` 恒有值，
+ * 所以这一档**在开发机上跑不出来**；而工作区放在网络盘上是企业用户的现实场景。
+ *
+ * **回退必须用 `lstat` 而不是 `stat`。** `stat` 跟着符号链接走，于是
+ * `uploads/环 -> ../uploads` 会让遍历无限递归，`uploads/link -> ../../secret.txt` 会
+ * 被列成候选、把工作区外的路径塞进发给模型的消息里。`lstat` 看的是链接本身，
+ * 它既不是文件也不是目录，落进 `other`——「符号链接一律不列」这条因此仍然成立。
+ */
+export async function entryKindOf(entry: DirentLike, child: string): Promise<EntryKind> {
+  if (entry.isDirectory()) {
+    return 'directory';
+  }
+  if (entry.isFile()) {
+    return 'file';
+  }
+  // 这一问放在回退之前：`d_type` 给得出来的时候，符号链接在这里就出局，不必再问盘。
+  if (entry.isSymbolicLink()) {
+    return 'other';
+  }
+  try {
+    const info = await lstat(child);
+    if (info.isDirectory()) {
+      return 'directory';
+    }
+    return info.isFile() ? 'file' : 'other';
+  } catch (error: unknown) {
+    // 列举与回问之间被删掉了：跳过这一项。**其余失败照抛**，理由与 `rowOf` 同。
+    if (missingEntry(error)) {
+      return 'other';
+    }
+    throw error;
+  }
+}
+
+/**
+ * 取这一份的大小与修改时间。
+ *
+ * **只吞「它已经不在了」这一种失败。** 裸 `catch` 会把 EACCES / EPERM / ELOOP 一并
+ * 吞掉且不留痕迹——`chmod 400 uploads` 就是现成的复现：目录的 `r` 位还在，`readdir`
+ * 成功；`x` 位没了，每一次 `lstat` 都 EACCES，于是整份列举变成一次**干净的成功空表**，
+ * 界面照着画「这里还没有文件」。那正是本模块开头立规矩要消灭的那一档，
+ * 也是 `readDirOrMissing` 守住的同一条纪律。
+ *
+ * 用 `lstat` 而不是 `stat`：走到这里的一定已经判成普通文件，两者对普通文件同解，
+ * 而统一用 `lstat` 才不会给「跟着链接走」留下第二个入口。
+ */
 async function rowOf(
   file: string,
   relative: string,
   name: string,
 ): Promise<WorkspaceFileRow | undefined> {
   try {
-    const info = await stat(file);
+    const info = await lstat(file);
     return { path: relative, name, bytes: info.size, modifiedAt: info.mtimeMs };
-  } catch {
-    return undefined;
+  } catch (error: unknown) {
+    if (missingEntry(error)) {
+      return undefined;
+    }
+    throw error;
   }
+}
+
+/** 「它已经不在了」的两种码。用户正在整理这个目录时，这是常态而不是故障。 */
+function missingEntry(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
 }
 
 /** 新的在前；同一毫秒时按路径定序，好让同一份目录每次列出来的次序一样。 */

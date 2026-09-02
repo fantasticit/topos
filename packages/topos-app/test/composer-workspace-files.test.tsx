@@ -226,4 +226,126 @@ describe('工作区文件进 @ 选择器', () => {
       expect(document.querySelector('[data-file-id="uploads/后放的.txt"]')).not.toBeNull();
     });
   });
+
+  /**
+   * **重新问的时候不清空手上那一份。**
+   *
+   * 清空的话，每打开一次选择器都会先闪一下「这里还没有文件」——而那正是这次要
+   * 消灭的那句误导。判据落在「上一轮那一行还在、同时提示条是『正在读取』」上：
+   * 只断前者的话，一个把重载改成清空的实现照样能过（第二轮回来之前用例就结束了）。
+   */
+  it('重新问的时候上一轮的行还摆着，不先闪一下空态', async () => {
+    let release = (): void => undefined;
+    let round = 0;
+    const host = hostListing(() => {
+      round += 1;
+      if (round === 1) {
+        return Promise.resolve({
+          files: [{ path: DROPPED, name: '我放进去的 报告.md', bytes: 12, modifiedAt: 2 }],
+          truncated: false,
+        });
+      }
+      // 第二轮**挂住不回**：正是"正在重新读取"的那一刻。
+      return new Promise<Listing>((resolve) => {
+        release = () => {
+          resolve({ files: [], truncated: false });
+        };
+      });
+    });
+    render(<App bridge={host} initial={initialState()} />);
+
+    const user = await openAtMenu();
+    await waitFor(() => {
+      expect(document.querySelector(`[data-file-id="${DROPPED}"]`)).not.toBeNull();
+    });
+
+    await user.keyboard(' ');
+    await waitFor(() => {
+      expect(document.querySelector('[data-at-menu]')).toBeNull();
+    });
+    await user.keyboard('@');
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-file-notice="loading"]')).not.toBeNull();
+    });
+    // 还在读，而上一轮那一行仍然在——两条同时成立才算这条规矩守住了。
+    expect(document.querySelector(`[data-file-id="${DROPPED}"]`)).not.toBeNull();
+    expect(document.querySelector('[data-file-picker-empty]')).toBeNull();
+    release();
+  });
+
+  /**
+   * **早发晚归的那一次不许盖掉后发先归的那一次。**
+   *
+   * 复现：按 `@`（请求 A，目录大、走得慢）→ 关掉 → 往目录里拖进一份新文件 →
+   * 再按 `@`（请求 B，快）→ B 先回、新文件出现 → A 随后回来，把不含新文件的旧清单
+   * 写回去。用户刚看见的那一行当着他的面消失，而状态一直是 `ready`。
+   */
+  it('先发的慢应答回来时不覆盖后发的快应答', async () => {
+    let releaseFirst = (): void => undefined;
+    let round = 0;
+    const host = hostListing(() => {
+      round += 1;
+      if (round === 1) {
+        return new Promise<Listing>((resolve) => {
+          releaseFirst = () => {
+            resolve({ files: [], truncated: false });
+          };
+        });
+      }
+      return Promise.resolve({
+        files: [{ path: 'uploads/后放的.txt', name: '后放的.txt', bytes: 1, modifiedAt: 3 }],
+        truncated: false,
+      });
+    });
+    render(<App bridge={host} initial={initialState()} />);
+
+    const user = await openAtMenu();
+    await waitFor(() => {
+      expect(host.calls.filter((entry) => entry.method === 'workspace.files')).toHaveLength(1);
+    });
+
+    await user.keyboard(' ');
+    await waitFor(() => {
+      expect(document.querySelector('[data-at-menu]')).toBeNull();
+    });
+    await user.keyboard('@');
+
+    // 第二次（快的那一次）先回来，新文件出现在清单上。
+    await waitFor(() => {
+      expect(document.querySelector('[data-file-id="uploads/后放的.txt"]')).not.toBeNull();
+    });
+
+    // 现在第一次才回来——它带着一份空清单。
+    releaseFirst();
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 50);
+    });
+
+    expect(document.querySelector('[data-file-id="uploads/后放的.txt"]')).not.toBeNull();
+  });
+
+  /**
+   * 名字里带 `{` `}` `|` 的那些**不摆进候选，但要说出口**：摆了就是邀请用户点一条
+   * 会指向别处的路径（`serializeMention` 剥掉这三个字符，理由在 `workspace-files.ts`）；
+   * 默默少几行，用户得到的又是那句「我明明放进去了」。
+   */
+  it('名字引用不了的那些不进候选，且屏幕上说得出为什么', async () => {
+    const host = hostListing({
+      files: [
+        { path: 'uploads/设计稿{终版}.png', name: '设计稿{终版}.png', bytes: 3, modifiedAt: 4 },
+        { path: DROPPED, name: '我放进去的 报告.md', bytes: 12, modifiedAt: 2 },
+      ],
+      truncated: false,
+    });
+    render(<App bridge={host} initial={initialState()} />);
+
+    await openAtMenu();
+
+    await waitFor(() => {
+      expect(document.querySelector(`[data-file-id="${DROPPED}"]`)).not.toBeNull();
+    });
+    expect(document.querySelector('[data-file-id="uploads/设计稿{终版}.png"]')).toBeNull();
+    expect(document.querySelector('[data-file-notice="unreferenceable"]')).not.toBeNull();
+  });
 });

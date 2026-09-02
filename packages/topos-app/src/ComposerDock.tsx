@@ -16,7 +16,7 @@ import { buildPayload } from './slash.js';
 import { cx } from './cx.js';
 import { headRequest } from './pending-request.js';
 import { runInFlight } from './run-phase.js';
-import { composerFilesOf, NO_WORKSPACE_FILES } from './workspace-files.js';
+import { composerFilesOf, unreferenceableCount, NO_WORKSPACE_FILES } from './workspace-files.js';
 import { useDockHeight } from './use-dock-height.js';
 import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
 import type { HostActions } from './host-actions.js';
@@ -153,6 +153,9 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
               workspaceFiles: {
                 status: props.workspaceFiles.status,
                 truncated: props.workspaceFiles.truncated,
+                // 上面那次 `composerFilesOf` 把这几份滤掉了，这里数的是同一批
+                // （同一个判据函数），好让提示条说得出"少了几份、为什么"。
+                unreferenceable: unreferenceableCount(props.workspaceFiles.files),
               },
               // **传的是那个稳定的回调本身**，不是整个 port：port 每次状态更新都换身份，
               // 而输入框那侧拿它当依赖去决定"要不要再问一次"。

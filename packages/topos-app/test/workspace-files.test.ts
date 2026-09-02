@@ -8,7 +8,12 @@
 import { describe, expect, it } from 'vitest';
 
 import type { LibraryRow } from '@/live-state.js';
-import { composerFilesOf, type WorkspaceFileRow } from '@/workspace-files.js';
+import {
+  composerFilesOf,
+  isReferenceableId,
+  unreferenceableCount,
+  type WorkspaceFileRow,
+} from '@/workspace-files.js';
 
 const artifact = (id: string, sessionId: string, name = `${id}.bin`): LibraryRow => ({
   id,
@@ -24,8 +29,6 @@ const artifact = (id: string, sessionId: string, name = `${id}.bin`): LibraryRow
 const dropped = (relative: string, name: string): WorkspaceFileRow => ({
   path: `uploads/${relative}`,
   name,
-  bytes: 1,
-  modifiedAt: 1,
 });
 
 describe('composerFilesOf', () => {
@@ -81,5 +84,58 @@ describe('composerFilesOf', () => {
 
     expect(files[0]?.id).toBe('uploads/照片/第一批/封面.png');
     expect(files[0]?.name).toBe('封面.png');
+  });
+});
+
+/**
+ * **挑得到、却指向别处，比挑不到更糟。**
+ *
+ * `serializeMention` 把标识里的 `{` `}` `|` **剥掉**（不是转义）。于是一份
+ * `设计稿{终版}.png` 在选择器上看着正常，提交给模型的却是 `uploads/设计稿终版.png`
+ * ——一条盘上并不存在的路径，模型读它拿到 ENOENT。用户看到的现象与他这次报的缺陷
+ * 是同一句话：「我明明放进去了」。
+ *
+ * 上传那条路产不出这种名字（`uploadNameOf` 把 `|` 换成 `_`），**手动放进去的可以**
+ * ——而手动放正是这次要修的那一半。
+ */
+describe('引用不了的名字', () => {
+  const bad = ['设计稿{终版}.png', 'a|b.txt', '右括号}.md'];
+
+  it('名字里带 { } | 的工作区文件不摆进候选', () => {
+    const files = composerFilesOf({
+      workspaceFiles: [
+        ...bad.map((name) => dropped(name, name)),
+        dropped('好名字.md', '好名字.md'),
+      ],
+      library: [],
+      sessionId: null,
+    });
+
+    expect(files.map((file) => file.name)).toEqual(['好名字.md']);
+  });
+
+  it('数得出少了几份——界面据此说出口，不许默默少几行', () => {
+    expect(
+      unreferenceableCount([...bad.map((name) => dropped(name, name)), dropped('好.md', '好.md')]),
+    ).toBe(bad.length);
+  });
+
+  it('路径里任何一段带这三个字符都算——不只看最后那一段', () => {
+    expect(isReferenceableId('uploads/项目{甲}/报告.md')).toBe(false);
+    expect(isReferenceableId('uploads/项目甲/报告.md')).toBe(true);
+  });
+
+  /**
+   * **产物那一类不过这一关。** 它的标识是宿主生成的短标识，里面不会有这三个字符；
+   * 被剥掉的只是显示名，那是纯装饰，剥了也仍然指得到东西。
+   */
+  it('产物即使显示名带花括号也照旧列出', () => {
+    const files = composerFilesOf({
+      workspaceFiles: [],
+      library: [artifact('a1', 's1', '报告{第二版}.md')],
+      sessionId: 's1',
+    });
+
+    expect(files.map((file) => file.id)).toEqual(['a1']);
   });
 });
