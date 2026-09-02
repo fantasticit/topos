@@ -37,10 +37,14 @@ export const APP_THEME_TOOL_NAMES = [
 export type AppThemeToolName = (typeof APP_THEME_TOOL_NAMES)[number];
 
 /**
- * 同意与拒绝各占一个选项，**没有默认项**——回车不该等于同意。
+ * 同意与拒绝各占一个选项。**摆放顺序是安全属性，见 `tools.ts` 的 `consented`。**
+ *
+ * 这里从前写着「没有默认项——回车不该等于同意」，**那句话不成立**：桌面那张选择卡
+ * 有默认项，而它恒为 `choices[0]`。与 `SKILL_INSTALL_CHOICES` 同一条规矩——那句话
+ * 曾经两边不一样（那边先改成拒绝在前，这边留着同意在前），现在真的一样了。
  *
  * 转出是刻意的：界面与用例都得按同一个 id 认人，抄一份字面量过去，改名那天工具会在
- * 「用户明明点了同意」的情况下拒绝换主题。与 `SKILL_INSTALL_CHOICES` 同一条规矩。
+ * 「用户明明点了同意」的情况下拒绝换主题。
  */
 export const APP_THEME_CHOICES = { yes: 'apply', no: 'reject' } as const;
 

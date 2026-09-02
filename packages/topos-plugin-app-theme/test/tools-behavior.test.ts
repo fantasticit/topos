@@ -15,6 +15,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { InputResponder, Tool, ToolContext } from '@topos/core';
 
+/**
+ * 问出去的那道题的形状。**从 `InputResponder` 上推**，不另开一个 import——
+ * `InputRequest` 不在 `@topos/core` 的根出口上（只在 `security/types` 里），
+ * 为一条用例去动 core 的出口面不划算，而推出来的是同一个类型。
+ */
+type AskedRequest = Parameters<InputResponder>[0];
+
 import { filePort, readAppearance, tempHome, writeAppearance } from './support.js';
 import { writeUserSkin } from '@/store.js';
 import {
@@ -47,6 +54,8 @@ interface Harness {
   readonly home: string;
   readonly tools: Record<string, Tool>;
   readonly asked: string[];
+  /** 问出去的那些题**整份**：`asked` 只留题干，答不了"选项怎么摆"这个问题。 */
+  readonly requests: AskedRequest[];
   readonly changes: number[];
 }
 
@@ -54,9 +63,11 @@ interface Harness {
 async function harness(answer?: 'yes' | 'no' | 'cancel'): Promise<Harness> {
   const home = await tempHome();
   const asked: string[] = [];
+  const requests: AskedRequest[] = [];
   const changes: number[] = [];
   const ask: InputResponder = async (request) => {
     asked.push(request.prompt);
+    requests.push(request);
     if (answer === 'yes') {
       return { outcome: 'answered', choiceId: APP_THEME_CHOICES.yes };
     }
@@ -75,7 +86,7 @@ async function harness(answer?: 'yes' | 'no' | 'cancel'): Promise<Harness> {
       },
     }).map((tool) => [tool.name, tool]),
   );
-  return { home, tools, asked, changes };
+  return { home, tools, asked, requests, changes };
 }
 
 function call(
@@ -201,6 +212,34 @@ describe('theme_apply', () => {
     expect(readAppearance(one.home).skinId).toBe('ocean-night');
     // 不发这一下，界面要等到下次重启才变——那正是本条要挡住的验收缺口。
     expect(one.changes.length).toBe(1);
+  });
+
+  /**
+   * **桌面上不加操作的一个回车，不得等于同意。**
+   *
+   * 桌面那张选择卡（`topos-app` 的 `ComposerChoiceCard`）挂载时无条件 `setActive(0)`、
+   * 卡片一出现即抢焦点、空草稿回车直接提交高亮项——**`choices[0]` 就是"随手一个回车"
+   * 的落点**（那一侧由 `composer-answer.test.tsx` 的回车用例钉着）。
+   *
+   * 这是全仓三道带 `choices` 的确认闸里的第三道，另两道是 `@topos/plugin-subagent` 的
+   * `confirmRequest` 与 `@topos/plugin-skill` 的 `install-tool.ts`，各有一条同形的用例。
+   * **换外观的风险确实比那两道低得多**（可逆、无持久授权含义），这一条守的因此不是
+   * 风险，是**同一类闸只能有一种顺序**：留两种，用户的肌肉记忆到第三道闸上就是反的。
+   *
+   * 断言落在**顺序**上，不落在标签上：措辞改了不该红，顺序换回去必须红。
+   *
+   * `consented` 是 `theme_apply` 与 `theme_typography` 共用的那一个函数，因此这一条
+   * 同时守住两件工具——`typography.test.ts` 不必再抄一遍。
+   */
+  it('第一个选项是不改那个——桌面上的默认项落在它身上', async () => {
+    const one = await harness('no');
+    await call(one, THEME_SAVE_TOOL_NAME, DRAFT);
+
+    await call(one, THEME_APPLY_TOOL_NAME, { id: 'ocean-night' });
+
+    // 前提：这道题真的有两个选项。没有的话下面那条在空表上恒为 `undefined === undefined`。
+    expect(one.requests[0]?.choices).toHaveLength(2);
+    expect(one.requests[0]?.choices?.[0]?.id).toBe(APP_THEME_CHOICES.no);
   });
 
   it('用户拒绝时不落盘、也不通知界面', async () => {

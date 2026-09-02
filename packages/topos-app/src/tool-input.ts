@@ -137,7 +137,6 @@ const SUMMARIES: Readonly<
       expertLabelOf(textOf(input, 'expert')),
       firstLine(textOf(input, 'task') ?? '') || undefined,
     ),
-  subagent_ask: (input, lookup) => expertLabelOf(named(lookup, 'expertName', textOf(input, 'id'))),
   subagent_wait: (input, lookup) =>
     expertLabelOf(named(lookup, 'expertName', textOf(input, 'id'))) ?? '全部',
   Read: (input) => textOf(input, 'path'),

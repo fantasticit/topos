@@ -148,6 +148,24 @@ describe('日志里的一份子代理报告', () => {
     // 没溢出就**不写这个键**：空串会被下游读成"有个空产出"，随后画出一个点开是空的入口。
     expect(Object.hasOwn(subagentEvents(HISTORY)[0] ?? {}, 'locator')).toBe(false);
   });
+
+  /**
+   * **专家名照搬**（协议次版本 23 给线上的 `SubagentReportEvent` 开了这一格）。
+   *
+   * 在此之前这是本文件明写过的一条缺口：日志里有 `expert`（会话事件那一侧的次版本 14
+   * 补的），线上契约里没有，于是历史那张卡只能退到类别词——一条历史里派过两位专家时，
+   * 两张卡靠报告正文区分，不靠名字（`topos-subagent-dispatch-review` D7 记下的代价）。
+   *
+   * 断的是"这个值是从日志里搬来的"：换一个专家名，投影出来的就得跟着变。写死成
+   * `'researcher'` 的实现在只有一份夹具时看不出区别，因此这里造两份。
+   */
+  it('专家名原样搬运，不是写死的一个名字', () => {
+    const experts = ['researcher', 'reviewer'].map(
+      (expert) => subagentEvents([{ ...REPORT, expert }])[0]?.expert,
+    );
+
+    expect(experts).toEqual(['researcher', 'reviewer']);
+  });
 });
 
 describe('日志答不出来的东西，一个都不补', () => {
@@ -169,6 +187,30 @@ describe('日志答不出来的东西，一个都不补', () => {
     expect(Object.hasOwn(report, 'task')).toBe(false);
     expect(Object.hasOwn(report, 'at')).toBe(false);
     expect(Object.hasOwn(report, 'startedAt')).toBe(false);
+  });
+
+  /**
+   * **老日志里没有专家名，投影就一个字都不补。**
+   *
+   * 两种来路都是真的：次版本 14 之前落盘的报告压根没有这个字段；派子代理时本来也
+   * 可以不点专家（那时是通用子代理）。任何一个默认值——空串、`'unknown'`、拿
+   * `subagentId` 顶上——都会被用户读成事实，而正确的降级是界面退到类别词。
+   *
+   * 这一条是「投影不得凭空拼接」在这次增补上的落点：上面那条"照搬"单独看，一个
+   * `expert: event.expert ?? '通用子代理'` 的实现照样全绿。
+   */
+  it('老日志没有专家名时不补一个默认值——缺席就是缺席', () => {
+    // 造的是**真的没有这个键**，不是写了个 `undefined`：盘上那份老日志里它根本不存在，
+    // 而这一整组用例问的正是"缺席"与"写了个空值"的分别。
+    const legacy = Object.fromEntries(
+      Object.entries(REPORT).filter(([key]) => key !== 'expert'),
+    ) as SubagentReportEvent;
+    const [report] = subagentEvents([legacy]);
+
+    expect(Object.hasOwn(report ?? {}, 'expert')).toBe(false);
+    // 另一半：**没有拿别的字段顶替**。空串同样是编出来的——它会让界面画出一张
+    // 有专家、但名字读不出来的卡，而那与"没有记录"是两件事。
+    expect(report?.expert).toBeUndefined();
   });
 
   /**

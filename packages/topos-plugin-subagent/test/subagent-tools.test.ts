@@ -15,7 +15,12 @@ import path from 'node:path';
 import { createLocalEventStore } from '@core/store/local/event-store';
 import type { EventStore } from '@core/store/types';
 import type { ResolvedExpert } from '@core/expert/types';
-import { SUBAGENT_CONTAINER_ID, closeSubagentContainer, createSubagentTools } from '@/tools';
+import {
+  SUBAGENT_CONTAINER_ID,
+  SUBAGENT_TOOL_NAMES,
+  closeSubagentContainer,
+  createSubagentTools,
+} from '@/tools';
 import type { Tool, ToolContext } from '@core/tools/types';
 import { createSubagentRegistry, type SubagentLaunch } from '@/registry';
 import { applyWorkOperation } from '@topos/plugin-work';
@@ -54,8 +59,9 @@ function pendingLaunch(): SubagentLaunch {
 
 interface Harness {
   readonly start: Tool;
-  readonly ask: Tool;
   readonly wait: Tool;
+  /** 本次装配交出来的整张工具表，按顺序。「表里有哪些」是被钉住的，见文件末尾那一节。 */
+  readonly all: readonly Tool[];
   readonly work: WorkStore;
   /** 让所有在飞的子代理立刻收尾。**测的是"人都回来了之后"那一刻**。 */
   readonly settleAll: () => void;
@@ -83,17 +89,24 @@ async function makeTools(): Promise<Harness> {
     // 容器由建它的那一处收尾（`tools/subagent-tools.ts`），账本不认识这条容器项。
     onSettled: () => closeSubagentContainer(work),
   });
-  const [start, ask, wait] = createSubagentTools({
+  const all = createSubagentTools({
     registry,
     work,
     newId: () => `sub-${(seq += 1)}`,
     experts: NO_EXPERTS,
     resolveExpert: ANY_EXPERT,
   });
+  const named = (name: string): Tool => {
+    const tool = all.find((one) => one.name === name);
+    if (tool === undefined) {
+      throw new Error(`本次装配里没有 ${name}`);
+    }
+    return tool;
+  };
   return {
-    start: start as Tool,
-    ask: ask as Tool,
-    wait: wait as Tool,
+    start: named('subagent_start'),
+    wait: named('subagent_wait'),
+    all,
     work,
     settleAll: () => stoppers.splice(0).forEach((stop) => stop()),
   };
@@ -139,15 +152,6 @@ describe('subagent_start', () => {
     expect(noExpert.ok).toBe(false);
     expect(noTask.ok).toBe(false);
     expect(noExpert.code).toBe('invalid-input');
-  });
-
-  it('未知形态被拒，而不是当成缺省悄悄放过', async () => {
-    const tools = await makeTools();
-
-    const result = await tools.start.execute({ expert: 'scout', task: 'A', mode: '随便跑跑' }, CTX);
-
-    expect(result.ok).toBe(false);
-    expect(result.output).toContain('one-shot');
   });
 
   it('工具描述里写着那条判据——模型看得见才算数', async () => {
@@ -207,23 +211,32 @@ describe('子代理容器项的收尾', () => {
   });
 });
 
-describe('subagent_ask', () => {
-  it('对一次性形态追问被拒，且正文里带着结构化的码', async () => {
+/**
+ * **工具表里有哪些，是一条被钉住的事实。**
+ *
+ * 判据写成一份**字面清单**而不是「与 `SUBAGENT_TOOL_NAMES` 相等」：后者只钉得住
+ * "两处别分叉"，而同时往两处各加一行就照样绿——而那正是这次要防的动作。这一节
+ * 存在的理由就是让"把 `subagent_ask` 加回来"这件事必须先经过一次人的决定。
+ *
+ * `subagent_ask` 删掉的论证见 `tools.ts` 文件头：它背后那条路从来没接通过，
+ * 而它的描述仍在对模型承诺"可以追问"。
+ */
+describe('工具表', () => {
+  it('恰好三件：派、等、列专家——一件不多', async () => {
     const tools = await makeTools();
-    await tools.start.execute({ expert: 'scout', task: 'A', mode: 'one-shot' }, CTX);
 
-    const result = await tools.ask.execute({ id: 'sub-1', question: '再说说' }, CTX);
-
-    expect(result.ok).toBe(false);
-    expect(result.output).toContain('not-continuable');
+    expect(tools.all.map((tool) => tool.name)).toEqual([
+      'subagent_start',
+      'subagent_wait',
+      'subagent_experts',
+    ]);
   });
 
-  it('不存在的子代理走返回值通道，不抛异常', async () => {
+  it('转出的那份名单与真正装上的是同一批，顺序也一样', async () => {
     const tools = await makeTools();
 
-    const result = await tools.ask.execute({ id: '压根没有', question: '在吗' }, CTX);
-
-    expect(result.ok).toBe(false);
-    expect(result.output).toContain('subagent-not-found');
+    // 两处分叉的后果：团队那一侧按名单剔工具（`member.ts` 的 `banned`），
+    // 名单上没有的那件会原样落到成员手上。
+    expect(tools.all.map((tool) => tool.name)).toEqual([...SUBAGENT_TOOL_NAMES]);
   });
 });

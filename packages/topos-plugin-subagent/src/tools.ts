@@ -1,5 +1,10 @@
 /**
- * 子代理的模型工具面：`subagent_start` / `subagent_ask` / `subagent_wait` / `subagent_experts`。
+ * 子代理的模型工具面：`subagent_start` / `subagent_wait` / `subagent_experts`。
+ *
+ * 这里从前还有第四件 `subagent_ask`（向可续子代理追问）。**整个删了**：它背后那条路
+ * 从来没接通过（产线的启动器不给 `ask`），而它的描述仍在对模型说"它保留着自己的
+ * 上下文，不必重述背景"——一件永远失败的工具摆在工具表里，比没有这件工具更贵。
+ * `subagent_start` 的 `mode` 入参跟着一起删：两个取值走不到不同的地方。
  *
  * **判据只有一条——输入输出比超过十比一才值得。** 这句话必须写进工具描述里让模型看见：
  * 为并行而并行不划算，子代理没有主上下文，方向做错的返工比省下的时间更贵。
@@ -31,14 +36,9 @@ import { stringField, toolFailure } from '@topos/core/extension';
 import { isTerminalStatus, type WorkItem, type WorkStore } from '@topos/plugin-work';
 
 import type { SubagentRegistry } from './registry.js';
-import { SubagentError, subagentParamsOf, type SubagentMode } from './types.js';
+import { SubagentError, subagentParamsOf } from './types.js';
 
-export const SUBAGENT_TOOL_NAMES = [
-  'subagent_start',
-  'subagent_ask',
-  'subagent_wait',
-  'subagent_experts',
-] as const;
+export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_wait', 'subagent_experts'] as const;
 export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 
 /** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
@@ -126,10 +126,6 @@ export interface SubagentToolsOptions {
 const START_SCHEMA: ToolInputSchema = {
   properties: {
     expert: { description: '专家名。决定它的工具面、提示词与文件效果模式。', type: 'string' },
-    mode: {
-      description: 'one-shot（干完即止，缺省）或 continuable（之后可以追问）。',
-      type: 'string',
-    },
     [SUBAGENT_RETRY_OF_FIELD]: {
       description:
         '这次是哪一个失败子代理的重发，填它的标识。原项会被改成已取消并注明由谁接手，' +
@@ -153,15 +149,6 @@ const WAIT_SCHEMA: ToolInputSchema = {
     },
   },
   required: [],
-  type: 'object',
-};
-
-const ASK_SCHEMA: ToolInputSchema = {
-  properties: {
-    id: { description: '要追问的子代理标识。', type: 'string' },
-    question: { description: '追问的内容。', type: 'string' },
-  },
-  required: ['id', 'question'],
   type: 'object',
 };
 
@@ -473,9 +460,46 @@ function expertFactsOf(resolved: ResolvedExpert): string {
  * 掉 Enter，理由就是不许让肌肉记忆决定授权。这里选的是同向的另一种办法：**默认项
  * 落在拒绝上**。一个歧义的点头比明确的拒绝危险得多，而判错的代价只是模型多问一次。
  *
- * `allowCustom` 让用户可以不选选项、直接写一句话。**自由文本本身即视为不同意 + 理由**：
- * 不做成"用户直接改写任务说明"，是因为那会让模型的上下文与实际派出去的任务不一致，
- * 它对回来那份报告的解读就建在一个错误前提上。
+ * ## 为什么**不**带 `allowCustom`
+ *
+ * 这道题从前带着它，代价是命令行上一次实测的误判：终端的选择题渲染
+ * （`topos-cli` 的 `render/prompt.tsx`）按 `allowCustom` 分岔——带它时选项标成 `[:1]`，
+ * `1` 会掉进**自由文本**分支，于是「输入 1 回车」变成「不同意，理由是字符串 `1`」，
+ * 而模型拿着一个数字去改写任务说明。同一个终端里 `skill_install` 那道闸不带它、
+ * 提示是「按序号选择」——**同一件事两种按法**，用户得记住这一次该怎么按。
+ *
+ * 修法选的是"两道闸按法一致"，而不是"让自由文本分支认纯序号"：后者会改掉**所有**
+ * 带 `allowCustom` 的题，而另一个消费者（`@topos/plugin-mcp` 的 elicitation）恰恰
+ * 靠它收一个**可选数值字段**——用户想填数字 1，会被吞成「不提供此项」，一个他明明
+ * 给过的值就此静默消失。
+ *
+ * 代价如实记：**命令行上这道题不再收自由文本**，用户要说"哪里不对"得选「暂不执行」
+ * 之后在下一轮说。桌面那一侧一个字没变——`ComposerChoiceCard` 的「其他补充」输入框
+ * 根本不读 `allowCustom`，自由文本那条路在那边照旧通着。
+ *
+ * ## 末句为什么是「随后在下一条消息中说明」，不是「并说明」
+ *
+ * 「选一个选项**并且**同时给理由」在**两个宿主上都做不到**，实测过：
+ *
+ *  - **命令行**：去掉 `allowCustom` 之后走 `choiceAnswer` 那一支，而
+ *    `render/prompt.tsx` 里那行草稿框的渲染条件是
+ *    `choices.length > 0 && !allowCustom && !multiple` → 整块不渲染。用户读到"并说明"，
+ *    屏幕上根本没有能写字的地方；
+ *  - **桌面**：`ComposerChoiceCard` 点选项时 `onClick` 直接 `pick(choice)` **当场提交**，
+ *    草稿一并丢弃；回车走的 `submit` 是 `draft !== '' ? text : pick(active)` 的**二选一**。
+ *
+ * 因此那句话只能指向**下一轮**——两端都成立，且不把用户导向一个按不出来的动作。
+ *
+ * **自由文本本身仍旧视为不同意 + 理由**（桌面「只写字不选项」那条路，`dispatchRefusal`
+ * 的 `reason` 分支是活代码）：不做成"用户直接改写任务说明"，是因为那会让模型的上下文
+ * 与实际派出去的任务不一致，它对回来那份报告的解读就建在一个错误前提上。
+ *
+ * **别把上面那段读成"自由文本也没了"。** 桌面上那条更快的路仍在——在「其他补充」里
+ * 写完直接提交，一次就把不同意与理由一起给了，不必等下一轮。它**只是不写进题面**：
+ * 题面是两个宿主共用的同一句话，而命令行上那个输入框确实不渲染，写进去就等于对一半
+ * 用户说了句做不到的话。代价如实记——桌面用户因此被引向慢的那条，`reason` 分支
+ * **活着但不再被告知**。要收掉这一格，得让协议区分"自由文本是值"与"自由文本是补充
+ * 说明"，那时题面才谈得上按宿主分岔。
  */
 function confirmRequest(expert: string, task: string, resolved: ResolvedExpert): InputRequest {
   return {
@@ -487,16 +511,18 @@ function confirmRequest(expert: string, task: string, resolved: ResolvedExpert):
       '执行结果完全取决于这段说明是否完整。\n\n' +
       `${task}\n\n` +
       '确认无误请选择「开始执行」；需要调整请选择「暂不执行」，' +
-      '或直接写下需要修改的地方，该内容会原样回传，作为改写任务说明的依据。',
+      '随后在下一条消息中说明需要修改的地方，该内容会作为改写任务说明的依据。',
     /*
      * **拒绝在前、同意在后。** 顺序即默认项，理由见上。换回去的后果在
      * `subagent-dispatch-confirm.test.ts` 与 `topos-app` 那条回车用例上各红一次。
+     *
+     * **没有 `allowCustom`**，理由见上：带上它，命令行的「输入 1 回车」会被判成
+     * 「不同意，理由是 `1`」。
      */
     choices: [
       { id: SUBAGENT_DISPATCH_CHOICES.no, label: '暂不执行' },
       { id: SUBAGENT_DISPATCH_CHOICES.yes, label: '开始执行' },
     ],
-    allowCustom: true,
   };
 }
 
@@ -586,11 +612,6 @@ function startTool(options: SubagentToolsOptions): Tool {
       if (expert === undefined || expert === '' || task === undefined || task === '') {
         return toolFailure('invalid-input', 'expert 与 task 都必须是非空字符串。');
       }
-      const raw = stringField(input, 'mode') ?? 'one-shot';
-      if (raw !== 'one-shot' && raw !== 'continuable') {
-        return toolFailure('invalid-input', 'mode 只能是 one-shot 或 continuable。');
-      }
-      const mode: SubagentMode = raw;
       const rawRetry = stringField(input, SUBAGENT_RETRY_OF_FIELD);
       const retryOf = rawRetry === undefined || rawRetry === '' ? undefined : rawRetry;
 
@@ -634,7 +655,6 @@ function startTool(options: SubagentToolsOptions): Tool {
         const running = await options.registry.start({
           id: options.newId(),
           expert,
-          mode,
           task,
           parentId: SUBAGENT_CONTAINER_ID,
           ...(retryOf === undefined ? {} : { retryOf }),
@@ -647,7 +667,7 @@ function startTool(options: SubagentToolsOptions): Tool {
         return {
           ok: true,
           output:
-            `已起子代理 #${running.id}（专家 ${running.expert}，${running.mode}）。` +
+            `已起子代理 #${running.id}（专家 ${running.expert}）。` +
             `${
               retryOf === undefined
                 ? ''
@@ -657,27 +677,6 @@ function startTool(options: SubagentToolsOptions): Tool {
             '没有别的活就调用 `subagent_wait` 等它回来**——不等就收尾的话，' +
             '这一轮会在它说话之前结束，而用户拿到的是一个没有结论的答复。',
         };
-      } catch (error) {
-        return failureOf(error);
-      }
-    },
-  };
-}
-
-function askTool(options: SubagentToolsOptions): Tool {
-  return {
-    description: '向一个 continuable 的子代理追问。它保留着自己的上下文，不必重述背景。',
-    inputSchema: ASK_SCHEMA,
-    name: 'subagent_ask',
-    async execute(input: unknown): Promise<ToolResult> {
-      const id = stringField(input, 'id');
-      const question = stringField(input, 'question');
-      if (id === undefined || id === '' || question === undefined || question === '') {
-        return toolFailure('invalid-input', 'id 与 question 都必须是非空字符串。');
-      }
-      try {
-        const report = await options.registry.ask(id, question);
-        return { ok: true, output: report.summary };
       } catch (error) {
         return failureOf(error);
       }
@@ -755,5 +754,5 @@ function waitTool(options: SubagentToolsOptions): Tool {
 }
 
 export function createSubagentTools(options: SubagentToolsOptions): readonly Tool[] {
-  return [startTool(options), askTool(options), waitTool(options), expertsTool(options)];
+  return [startTool(options), waitTool(options), expertsTool(options)];
 }

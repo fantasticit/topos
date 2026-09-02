@@ -30,6 +30,7 @@ import { createServerJournal } from '@topos/core/protocol';
 import type { SessionReplay } from '@topos/core/observability';
 import { childSessionIdOf } from '@topos/plugin-subagent/session-id';
 
+import { expertIdentityOf } from '@/agent-identity.js';
 import { TranscriptPane } from '@/AppTranscript.js';
 import type { SubagentLogPort } from '@/subagent-log.js';
 import { subagentSessionIdOf } from '@/subagent-log.js';
@@ -41,6 +42,11 @@ const PARENT = '7f1c0b52-2f2e-4a5b-9d3c-6a0e1b2c3d4e';
 const SUBAGENT_ID = 'e3c80b25-52c0-49c6-a55b-45bd7c0750b9';
 const TASK = '调研竞品定价';
 const CONCLUSION = '三家里最便宜的是甲。';
+
+/** 两位**都是预制专家**：称呼由 `agent-identity.ts` 那张镜像表给，用例自己不写中文词。 */
+const EXPERT = 'researcher';
+const SECOND_EXPERT = 'reviewer';
+const SECOND_SUBAGENT_ID = 'a1b2c3d4-0000-4a5b-9d3c-6a0e1b2c3d4e';
 
 /** 落盘的是**进模型上下文的全文**：包裹说明 + 结论（`renderSubagentReport` 的产物）。 */
 const REPORT_TEXT = [
@@ -69,9 +75,7 @@ const HISTORY: readonly Record<string, unknown>[] = [
   {
     type: 'assistant.message',
     text: '',
-    toolCalls: [
-      { callId: 'c1', name: 'subagent_start', input: { expert: 'researcher', task: TASK } },
-    ],
+    toolCalls: [{ callId: 'c1', name: 'subagent_start', input: { expert: EXPERT, task: TASK } }],
   },
   { type: 'tool.result', callId: 'c1', name: 'subagent_start', output: '已派出', isError: false },
   {
@@ -79,7 +83,7 @@ const HISTORY: readonly Record<string, unknown>[] = [
     text: REPORT_TEXT,
     subagentId: SUBAGENT_ID,
     status: 'completed',
-    expert: 'researcher',
+    expert: EXPERT,
   },
   { type: 'assistant.message', text: '调研员说甲最便宜。', toolCalls: [] },
 ];
@@ -90,6 +94,30 @@ const FAILED_HISTORY: readonly Record<string, unknown>[] = HISTORY.map((event) =
     ? { ...event, text: FAILED_REPORT_TEXT, status: 'failed' }
     : event,
 );
+
+/**
+ * **协议次版本 23 之前落盘的那一份**：报告上真的没有 `expert` 这个键。
+ *
+ * 造的是"键不存在"而不是"写了个 `undefined`"——盘上那份老日志正是前者，而这一整组
+ * 用例问的就是缺席时会不会被编出一个名字来。
+ */
+const LEGACY_HISTORY: readonly Record<string, unknown>[] = HISTORY.map((event) =>
+  event.type === 'subagent.report'
+    ? Object.fromEntries(Object.entries(event).filter(([key]) => key !== 'expert'))
+    : event,
+);
+
+/** **同一条历史里派过两位专家**：D7 当初记下的那条代价的原样复现。 */
+const TWO_EXPERTS: readonly Record<string, unknown>[] = [
+  ...HISTORY,
+  {
+    type: 'subagent.report',
+    text: `子代理 #${SECOND_SUBAGENT_ID} 已完成，以下是它的报告（只有结论，它的中间过程不在这里）：\n口径可以对上。`,
+    subagentId: SECOND_SUBAGENT_ID,
+    status: 'completed',
+    expert: SECOND_EXPERT,
+  },
+];
 
 /** 日志 → 帧 → 转录。**中途一点本地状态都不加**，这正是"重开应用"的实际处境。 */
 function transcriptFromLog(events: readonly Record<string, unknown>[]): TranscriptState {
@@ -243,13 +271,14 @@ describe('缺席的东西不许被编出来', () => {
   /**
    * **标题不是那段报告。**
    *
-   * 专家名在日志里有、在线上的 `subagent.report` 里没有，于是历史那张卡编不出名字。
-   * 编不出就说类别——而**不是**把报告正文顶上去当标题：那段正文是包裹说明加结论的
-   * 全文，卡头会变成一堵墙，且它已经由摘要行与折叠区各摆过一次。
+   * 历史那张卡的标题该说"派的是谁"（协议次版本 23 之后它说得出了，见下一组），
+   * 而**不是**把报告正文顶上去：那段正文是包裹说明加结论的全文，卡头会变成一堵墙，
+   * 且它已经由折叠区摆过一次。
    *
-   * 断的是"标题里没有那段正文"，不是"标题是哪个词"——措辞会改，这条判断不会。
+   * 断的是"标题里没有那段正文、也没有那串标识"，不是"标题是哪个词"——措辞会改，
+   * 这条判断不会。
    */
-  it('编不出名字时标题退回类别，而不是把整段报告顶上去当标题', () => {
+  it('标题不是那段报告，也不是那串子代理标识', () => {
     paint(transcriptFromLog(HISTORY), async () => replay());
 
     const title = blocksOf('subagent')[0]
@@ -264,6 +293,81 @@ describe('缺席的东西不许被编出来', () => {
      * 的实现全过——而那正是把子代理标识顶到卡头上的那种实现（首行就是包裹说明）。
      */
     expect(title).not.toContain(SUBAGENT_ID);
+  });
+});
+
+/**
+ * **重开应用之后，那张卡说得出派的是谁。**
+ *
+ * 这一整组守的是协议次版本 23 那次增补的**全链**：线上的 `subagent.report` 开了
+ * `expert` 的格子 → `core/session/replay.ts` 从日志里照搬 → `transcript-subagent.ts`
+ * 的报告分支把它并进那一行的 `name` → `agent-identity.ts` 把标识换成给人看的称呼。
+ * 链上任何一环没接，历史那张卡就退回类别词，而没有一处会报错。
+ *
+ * 它消掉的是 `topos-subagent-dispatch-review` D7 当初明写的代价：一条历史里派过
+ * 两位专家时，两张卡只能靠报告正文区分，不靠名字。
+ */
+describe('历史那张卡说得出派的是谁', () => {
+  /**
+   * **不是把 slug 裸抛给用户。**
+   *
+   * 断言取的是 `expertIdentityOf` 交出来的称呼（那张表本身由
+   * `agent-identity.test.ts` 逐字咬着资产里的 `profession`），因此这里不写死任何
+   * 中文词；同时钉住反向——屏幕上那个标题**不许是** `researcher` 这个内部标识
+   * （`rules/user-facing-copy.md`）。少了后一半，一个把 `expert` 直接当标题的实现全绿。
+   */
+  it('标题是那位专家给人看的称呼，不是 `researcher` 这个内部标识', () => {
+    paint(transcriptFromLog(HISTORY), async () => replay());
+
+    const title = blocksOf('subagent')[0]
+      ?.querySelector('[data-process-title]')
+      ?.getAttribute('data-process-title');
+
+    expect(title).toBe(expertIdentityOf(EXPERT).label);
+    expect(title).not.toBe(EXPERT);
+  });
+
+  /**
+   * **一条历史里派过两位专家时，两张卡分得出谁是谁。**
+   *
+   * 这正是 D7 记下的那条代价的原样复现。只有一份夹具的时候，一个把专家名写死的实现
+   * （或者干脆两张卡共用同一行）看不出区别。
+   */
+  it('派过两位专家的历史里，两张卡各是各的称呼', () => {
+    const title = (block: Element | undefined): string | null | undefined =>
+      block?.querySelector('[data-process-title]')?.getAttribute('data-process-title');
+    paint(transcriptFromLog(TWO_EXPERTS), async () => replay());
+
+    const blocks = blocksOf('subagent');
+
+    expect(blocks).toHaveLength(2);
+    expect([title(blocks[0]), title(blocks[1])]).toEqual([
+      expertIdentityOf(EXPERT).label,
+      expertIdentityOf(SECOND_EXPERT).label,
+    ]);
+  });
+
+  /**
+   * **老日志里没有专家名，就一个字都不编。**
+   *
+   * 次版本 23 之前落盘的报告没有这个字段，派子代理时本来也可以不点专家。那时标题退到
+   * 类别词——那是既有的降级路径，不是一个编出来的名字。断的是"它不是那两样具体的东西"
+   * （标识、报告正文），不是"它是哪个词"。
+   *
+   * 少了这一条，一个 `expert ?? '课题研究员'` 或 `expert ?? subagentId` 的实现全绿。
+   */
+  it('日志里没有专家名时不编一个——标题既不是标识，也不是那段报告', () => {
+    paint(transcriptFromLog(LEGACY_HISTORY), async () => replay());
+
+    const block = blocksOf('subagent')[0];
+    const title = block?.querySelector('[data-process-title]')?.getAttribute('data-process-title');
+
+    expect(block).not.toBeUndefined();
+    expect(title).not.toBe('');
+    expect(title).not.toContain(SUBAGENT_ID);
+    expect(title).not.toContain(CONCLUSION);
+    // **它也不是那位专家的称呼**：日志里没有这句话，编出来的会被用户读成事实。
+    expect(title).not.toBe(expertIdentityOf(EXPERT).label);
   });
 });
 
@@ -321,11 +425,13 @@ describe('与那张「派出专家」的工具卡怎么共处', () => {
    * **历史里两块都留着，因为它们说的不是同一件事。**
    *
    * 实时那条链上，工具卡让位是对的：子代理卡带着专家名、任务正文与结论，工具卡上那
-   * 两样逐字重复。历史里这句话**反过来**——投影出来的子代理行只带得出终态与报告正文
-   * （专家名不在线上契约里，任务与开始时刻只活在 `subagent.started` 上），而"派的是谁、
-   * 派去干什么"还留在工具卡的入参里（`assistant.message.toolCalls[].input` 是落盘的）。
+   * 两样逐字重复。历史里这句话**只成立一半**——协议次版本 23 之后，投影出来的子代理行
+   * 带得出终态、**专家名**与报告正文，但**任务说明与开始时刻仍只活在
+   * `subagent.started` 上**，而它们还留在工具卡的入参里
+   * （`assistant.message.toolCalls[].input` 是落盘的）。
    *
-   * 照实时那条规矩让位，等于把这次派出唯一说得清来龙去脉的那半块抹掉。
+   * 照实时那条规矩让位，抹掉的于是从"派的是谁、派去干什么"收窄成"派去干什么"——
+   * 但那仍然是这次派出唯一说得清目的的那半块，D8 因此原样成立、闸也一个字不动。
    */
   it('历史里工具卡不让位，两块并存', () => {
     paint(transcriptFromLog(HISTORY), async () => replay());

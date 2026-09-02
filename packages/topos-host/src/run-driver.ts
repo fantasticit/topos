@@ -258,6 +258,44 @@ function emitMcpDiagnostics(
 }
 
 /**
+ * 权限应答通道**装不装**。判据与 `askResponderOf` 是同一个：这次提交带没带预先批准。
+ *
+ * ## 无人值守：一个应答方都不装
+ *
+ * `AgentConfig.permission` 缺席时闸门自己就产出 `unavailable` / `no-channel`
+ * （`security/approval.ts` 的 `NO_CHANNEL`），而那正是 `applyPreapproval` 唯一认的那一档
+ * ——**它必须两条同时成立**（`decision` 与 `cause`），文件头写了为什么：一个活着的应答方
+ * 也回得出 `unavailable`，只看 `decision` 就等于把那条宽松策略接到一条活着的通道上。
+ *
+ * 于是**"装一个恒回 `unavailable` 的应答方"这条路走不通**：那条路给出的成因是
+ * `answered`，`applyPreapproval` 照旧不认。这与 `ask` 那一档（D6）看着像、其实不同——
+ * 那边的降级由消费者按 `outcome` 自己判，这边的判据钉在闸门的成因上。
+ *
+ * 在这一档之前应答方是**无条件**装上的：定时任务那条会话没有任何客户端在看，那次挂起
+ * 永远不会被应答，闸门于是走 `settleWithin` 的超时那一档，五分钟之后判 `rejected` /
+ * `timeout`。**`no-channel` 在定时任务里一次都产生不出来**，`applyPreapproval` 连同
+ * 它前面那三道闸在产线上整条够不着。
+ *
+ * **安全结果一个字没松**：`allowedViolations` 今天恒为空表（`automation/dispatch.ts` 的
+ * `preapprovalOf`），因此放行的仍然是零条，最终结局还是不执行。变的只是"多快、以什么
+ * 理由"——从"等了五分钟没人答"变成"压根没有人可问"，而后者才是实话。
+ *
+ * ## 有人在场：照旧
+ *
+ * 一个字都没动：发帧、把会话置为等输入、挂起等应答，超时仍是五分钟。
+ */
+function permissionSlotOf(
+  host: ToposHost,
+  submit: RunSubmit,
+  journal: ReturnType<ToposHost['journalOf']>,
+): Pick<AgentConfig, 'permission'> {
+  if (submit.preapproval !== undefined) {
+    return {};
+  }
+  return { permission: permissionResponder(host, submit.sessionId, journal) };
+}
+
+/**
  * 权限应答通道：把一次边界拦截变成界面上一张等着人点的卡片。
  *
  * 抽成具名函数是行数逼出来的，但它本来就该有名字——三件事（发帧、把会话置为
@@ -367,6 +405,39 @@ function emitRunUnconfined(
       level: 'warn',
       code: RUN_UNCONFINED_CODE,
       message: '这一轮在完全访问下运行：命令不经沙箱，工作区边界不生效。',
+    }),
+  );
+}
+
+/**
+ * **这一轮没有人可问**，逐次说出来。
+ *
+ * 这条帧是这件事在屏幕上**唯一**的痕迹，不是锦上添花。在这一档之前，无人值守的运行
+ * 会照旧发一张审批卡片、把会话置为等输入、五分钟后判超时——那张没人点的卡片本身
+ * 就是"当时需要授权"的记录。应答通道撤掉之后它不再出现，而接替它的那条线索**在界面上
+ * 读不到**：审批不放行时工具结局是 `rejected`，`transcript-model.ts` 只把 `error` 那一档
+ * 标成失败；理由躺在 `tool.finished` 的 `error.message` 里，而桌面端一个字都不渲染。
+ * 不补这一条，用户看到的是任务安静地少做了一件事，屏幕上没有任何一处说得出为什么。
+ *
+ * 形态照抄 {@link emitRunUnconfined}：逐次一条，而不是在任务配置里说一次就算数。
+ */
+export const RUN_UNATTENDED_CODE = 'RUN_UNATTENDED';
+
+function emitRunUnattended(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+): void {
+  host.emitFrame(
+    sessionId,
+    journal.event({
+      type: 'notice',
+      level: 'warn',
+      code: RUN_UNATTENDED_CODE,
+      message:
+        '本次为定时任务的自动执行，没有可以向您发起授权请求的界面；' +
+        '需要您当场授权的操作将不予执行，任务的其余步骤照常进行。' +
+        '若该任务确实需要这类操作，请在「新建任务」中手动发起同一请求，并在界面提示时当场授权。',
     }),
   );
 }
@@ -600,6 +671,9 @@ const startRun: RunDriver = async (host, submit) => {
     if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
       emitRunUnconfined(host, submit.sessionId, journal);
     }
+    if (submit.preapproval !== undefined) {
+      emitRunUnattended(host, submit.sessionId, journal);
+    }
     const { workRuntime, wiring } = await runWiringOf({
       host,
       run,
@@ -699,7 +773,8 @@ const startRun: RunDriver = async (host, submit) => {
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
       boundaryForTools: mcpBoundaryOf(runMcp, runtimeAccess.boundary, preparedMcp),
-      permission: permissionResponder(host, submit.sessionId, journal),
+      // **无人值守时这一格是空的**，且必须真的空着：见 `permissionSlotOf`。
+      ...permissionSlotOf(host, submit, journal),
       ask,
       events: emitEvents(host, submit.sessionId, journal),
     };

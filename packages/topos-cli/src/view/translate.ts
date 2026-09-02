@@ -19,6 +19,7 @@ import type {
   AgentEvent,
   RunStatus,
   SubagentReportEvent,
+  SubagentStatusEvent,
   SubagentTerminalStatus,
   ToolKind,
   ToolStatus,
@@ -233,7 +234,7 @@ function runFinishedView(event: Extract<AgentEvent, { type: 'run.finished' }>): 
  * 认不出的**原样返回**，与工具名、运行结局同一条规矩：终态在协议上是可扩展的闭集，
  * 将来长出新值时一个陌生的英文词比一个被吞掉的状态强。
  *
- * **只用在空正文那一支上**，理由见 `subagentReportView`。
+ * 两个消费者：`subagentReportView` 的**空正文**那一支，以及 `subagentStatusView`。
  */
 const SUBAGENT_REPORT_LABELS: Readonly<Record<SubagentTerminalStatus, string>> = {
   completed: '已完成',
@@ -284,6 +285,49 @@ function subagentReportView(event: SubagentReportEvent): ViewEvent {
     level: event.status === 'completed' ? 'info' : 'warn',
     text: event.summary === '' ? `子代理${label}，未留下报告正文。` : event.summary,
     code: 'subagent.report',
+  };
+}
+
+/**
+ * 子代理**怎么收的尾**。
+ *
+ * ## 为什么必须有这一支
+ *
+ * 报告那一支改成**逐字重现**报告正文之后（回放那条路要的就是它，见
+ * `subagentReportView`），实时那条路上有正文的 `failed` 与 `interrupted` 只剩同一个
+ * `warn` 徽标——「没跑完」看得出来，「是出错还是被中断」看不出来。而这个字日志一侧
+ * 不缺：`subagent.status` 自己带着 `status` 与 `reason`，此前只是命令行没给它分支。
+ *
+ * `reason` 尤其只有这一条路带得出来：协议上它是**给人读的一句话**（崩溃的异常、
+ * 中断者给的话、预算耗尽三类没有共同闭集，见 `SubagentStatusEvent` 的说明），
+ * 而报告事件上压根没有这一格。
+ *
+ * ## 为什么只打非正常收尾那两种
+ *
+ *  - `running`：这次派出**工具行已经打过了**（`subagent_start` 那一行带着专家名与
+ *    任务说明）。再打一行"开始了"是同一件事说两遍，而本节刚为此撤掉过一句拼接；
+ *  - `completed`：紧跟着的报告行就是它的结论，正常收尾的"怎么收的尾"没有第二句可说。
+ *
+ * 于是这一支**只在多出信息时才占一行**。空正文的 `failed` / `interrupted` 会与报告
+ * 那一行同时出现，但两行说的不是一件事：这一行答"为什么没跑完"，那一行答"没有结论"。
+ *
+ * ## 措辞
+ *
+ * **自己不打子代理标识**（与 `subagentReportView`、`process-names.ts` 同一条裁决）；
+ * 三个终态词取 `rules/user-facing-copy.md` 的术语表，与报告那一支共用同一张表。
+ */
+function subagentStatusView(event: SubagentStatusEvent): ViewEvent | undefined {
+  if (event.status === 'running' || event.status === 'completed') {
+    return undefined;
+  }
+  const label = SUBAGENT_REPORT_LABELS[event.status] ?? event.status;
+  const reason = (event.reason ?? '').trim();
+  return {
+    kind: 'note',
+    // 与报告行同一档：非正常收尾混进普通信息流里会被划过去。
+    level: 'warn',
+    text: reason === '' ? `子代理${label}。` : `子代理${label}。原因：${reason}`,
+    code: 'subagent.status',
   };
 }
 
@@ -368,10 +412,12 @@ export function translateEvent(event: AgentEvent): ViewEvent | undefined {
       };
     case 'artifact.superseded':
       return { kind: 'artifact-superseded', id: event.id, by: event.by };
-    // 只补报告这一支：`subagent.started` / `subagent.status` 在命令行上另有取舍
-    // （工具行已经打出了这次派出），而报告是**历史里唯一落盘的那一条**。
+    // `subagent.started` 在命令行上刻意不打：工具行已经带着专家名与任务说明打过
+    // 这次派出了。另外两支各有各的用处，理由分别写在两个 view 函数上。
     case 'subagent.report':
       return subagentReportView(event);
+    case 'subagent.status':
+      return subagentStatusView(event);
     case 'context.pressure':
       /**
        * 上下文逼近上限。**给数不给形容词**：只说"快满了"，用户没法判断该收尾、

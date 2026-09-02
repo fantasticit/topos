@@ -137,7 +137,7 @@ const SUBAGENT_FINGERPRINT = /sub[-_ ]?agent|subagent/i;
  * 子代理外置之后，包入口里**还剩**的那些——**一个都不是机器，全是协议层的形状**。
  *
  * 账本、投递、驱动、工具面（`createSubagentRegistry` / `renderSubagentReport` /
- * `SubagentError` / `SUBAGENT_MODES` …）一次性离开了 core 的公开面，去了
+ * `SubagentError` …）一次性离开了 core 的公开面，去了
  * `@topos/plugin-subagent`。留下的五个来自 `@topos/core/protocol`：三个 agent 事件的
  * 构造器与它们的视图枚举，webview 引的正是它们，而 `protocol/` 按定义不外置。
  *

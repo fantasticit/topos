@@ -7,10 +7,14 @@
  *
  * 三条纪律写在这个文件里，别处不许再有第二份：
  *
- *  1. **默认静默，且静默是"完成时什么都不做"**。若干子代理相近时间完成时逐个唤醒父
+ *  1. **一律静默，且静默是"完成时什么都不做"**。若干子代理相近时间完成时逐个唤醒父
  *     代理，会把它的上下文冲垮——而那正是一开始要把它们隔离出去的原因。所以完成时
  *     只入队：既不喊人，**也不往父代理的流里写**。写了同样是打断——报告会插在父代理
  *     一轮的中间（比如工具调用与它的结果之间），把那一轮的历史劈成两半。
+ *
+ *     这里从前有一个 `wake` 投递方式与一个 `onWake` 回调。**两样都删了**：整棵树上
+ *     没有任何一处产得出 `wake`（`suite.ts` 调 `createReportInbox()` 不传 `onWake`、
+ *     `inbox.submit(report)` 不传投递方式），于是那条分支从来没有被走过一次。
  *  2. **静默不等于丢弃**。入队的报告在父代理**下一次自然读取**（下一步装配上下文时
  *     调用 `deliverPendingReports`）落进日志，随即被投影看见。
  *  3. **进父代理上下文的全部文本写在事件里**（design §7 推论一）。包裹说明是
@@ -28,7 +32,7 @@
 import type { SessionEvent } from '@topos/core';
 import type { SubagentReportEvent } from '@topos/core/extension';
 
-import type { ReportDelivery, SubagentReport, SubagentStatus } from './types.js';
+import type { SubagentReport, SubagentStatus } from './types.js';
 
 /**
  * 落事件所需的那一个动作。窄到只剩 `append`，是为了让本模块拿不到删改的能力——日志只追加。
@@ -67,14 +71,6 @@ export function renderSubagentReport(report: SubagentReport): string {
   return lines.join('\n');
 }
 
-export interface ReportInboxOptions {
-  /**
-   * 唤醒信号。**只有显式声明 `wake` 的报告才会触发它**——缺省投递方式一次都不调用。
-   * 具体"唤醒"意味着什么（打断等待、插一轮）由装配方决定，本模块只负责不乱喊。
-   */
-  readonly onWake?: (report: SubagentReport) => void;
-}
-
 /**
  * 待投递报告的收件箱。
  *
@@ -83,26 +79,24 @@ export interface ReportInboxOptions {
  * 投递期间新完成的子代理只会追加到队尾。
  */
 export interface ReportInbox {
-  /** 入库。返回本次是否请求了唤醒（即调用方是否显式声明了 `wake`）。 */
-  submit(report: SubagentReport, delivery?: ReportDelivery): boolean;
+  /**
+   * 入库。**只入队，什么都不通知**——这就是第一条纪律的执行层落点。
+   *
+   * 从前它还收一个投递方式、并返回"本次要不要唤醒"。没有任何调用方给过那个参数，
+   * 也没有任何调用方读过那个返回值；留着等于在接口上摆一个只有用例走得到的分支。
+   */
+  submit(report: SubagentReport): void;
   /** 待投递的报告，按完成先后（提交顺序）。 */
   pending(): readonly SubagentReport[];
   /** 队首 `count` 份已经落盘，出队。 */
   settle(count: number): void;
 }
 
-export function createReportInbox(options: ReportInboxOptions = {}): ReportInbox {
+export function createReportInbox(): ReportInbox {
   const queue: SubagentReport[] = [];
   return {
-    submit(report: SubagentReport, delivery?: ReportDelivery): boolean {
+    submit(report: SubagentReport): void {
       queue.push(report);
-      // 缺省即静默：只有**显式**写 'wake' 才唤醒。任何"看起来挺重要的就喊一声"的
-      // 启发式都会把默认值悄悄变成 wake，第一条纪律就此失效。
-      const wake = delivery === 'wake';
-      if (wake) {
-        options.onWake?.(report);
-      }
-      return wake;
     },
     pending(): readonly SubagentReport[] {
       return [...queue];
@@ -172,21 +166,8 @@ export async function deliverPendingReports(
   };
 }
 
-/**
- * 向可续子代理追问：把问题写进**子代理自己已有的日志**。
- *
- * "保留自身上下文作答"就是这一条——追问接在它原有的历史后面，而不是另起一份空日志。
- * 用 `user.message` 是因为对子代理而言，父代理就是它的用户；问题原文不加包裹，
- * 加了就等于替父代理改口。
- *
- * **不往父代理的日志里写**：父代理那一侧的记录来自它自己发起追问的那一轮（工具调用
- * 与工具结果），在这里再写一遍就是同一件事记两份，重放时会看到父代理问了两次。
+/*
+ * 这里从前还有一个 `appendFollowUpQuestion`（把追问写进子代理自己的日志）。
+ * **零产线调用者**，只有用例引它——它是可续形态那条从未接通的路上的一块砖，
+ * 形态删了，它跟着删。
  */
-export async function appendFollowUpQuestion(
-  log: ReportDeliveryPort,
-  question: string,
-  at?: number,
-): Promise<{ from: number; to: number }> {
-  const base = { type: 'user.message', text: question } as const;
-  return log.append([at === undefined ? base : { ...base, at }]);
-}

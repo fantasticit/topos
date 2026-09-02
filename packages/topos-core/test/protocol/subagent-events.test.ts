@@ -230,11 +230,50 @@ describe('中间过程不上线 · 这堵墙不能在传输层被拆掉', () => 
       Object.hasOwn(subagentReportEvent({ id: 'x', status: 'completed', summary: 's' }), 'locator'),
     ).toBe(false);
   });
+
+  /**
+   * **报告也带得动专家名**（协议次版本 23）。
+   *
+   * 它不是为断线续传开的（那条路上 `subagent.started` 早发过一次，缺了只退化成一个
+   * 标识）——是为**历史回放**：日志里根本没有 `subagent.started`，`subagent.report`
+   * 是唯一投影得出一行子代理的会话事件。这一格不开，历史那张卡永远说不出派的是谁。
+   *
+   * 断的是"它过得了编码解码这一趟"，不是界面拿它显示成了哪个词。
+   */
+  it('报告带得上专家名——历史回放里这是唯一说得出"派的是谁"的载体', () => {
+    const event = subagentReportEvent({
+      id: 'sa-1',
+      status: 'completed',
+      expert: 'researcher',
+      summary: '结论：甲最便宜。',
+    });
+
+    expect(roundTrip(event)).toMatchObject({ expert: 'researcher' });
+  });
+
+  /**
+   * **缺席就是缺席。** 派子代理时本来就可以不点专家（那时是通用子代理），而次版本 23
+   * 之前落盘的日志同样没有它。构造器**不许替它写一个空串或占位名**：那两样都会被
+   * 下游读成"有个专家，只是名字看不出来"，随后画出一张空标题的卡；而缺席该退到类别词。
+   */
+  it('没点专家时不写这个键——空串与占位名都会被下游读成"有个没名字的专家"', () => {
+    const event = subagentReportEvent({ id: 'x', status: 'completed', summary: 's' });
+
+    expect(Object.hasOwn(event, 'expert')).toBe(false);
+  });
 });
 
 describe('闭集与不透明字符串的分界', () => {
   it('形态与状态是闭集：界面必须按它们分支，认不出就渲染不了', () => {
-    // 形态决定给不给"追问"入口，状态决定这一行是转圈、打勾还是红叉。
+    /*
+     * 状态决定这一行是转圈、打勾还是红叉。
+     *
+     * 形态当初立的是"给不给「追问」入口"，而**那套运行干预已经整个撤销**：
+     * `continuable` 今天没有生产者，唯一的发送方恒发 `one-shot`（裁决连同「为什么闭集
+     * 仍然一格不动」写在 `protocol/subagent.ts` 的 `SUBAGENT_VIEW_MODES` 上）。
+     * 这条用例今天钉的因此是**闭集不许被悄悄改小**：协议只增不减，盘上还躺着带
+     * `continuable` 的历史帧，划掉它等于让那些帧在新端上解析不过。
+     */
     expect([...SUBAGENT_VIEW_MODES]).toEqual(['one-shot', 'continuable']);
     expect([...SUBAGENT_VIEW_STATUSES]).toEqual(['running', 'completed', 'failed', 'interrupted']);
   });

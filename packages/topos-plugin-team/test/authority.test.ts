@@ -326,7 +326,7 @@ describe('团长的编排权', () => {
       toMember('fe'),
       toMember('be'),
       { kind: 'self' },
-      { kind: 'extension', extKind: 'subagent', params: { expert: 'x', mode: 'continuable' } },
+      { kind: 'extension', extKind: 'subagent', params: { expert: 'x' } },
       { kind: 'job', command: 'ls' },
       { kind: 'user' },
     ];

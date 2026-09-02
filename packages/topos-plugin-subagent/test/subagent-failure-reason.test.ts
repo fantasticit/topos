@@ -46,7 +46,6 @@ const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteT
 const SPEC: SubagentSpec = {
   id: 'sub-fail-1',
   expert: 'data-analyst',
-  mode: 'one-shot',
   task: '把上季度的转化率拆到渠道',
 };
 

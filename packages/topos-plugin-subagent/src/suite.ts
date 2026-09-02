@@ -153,7 +153,12 @@ function launchOne(deps: {
       subagentStartedEvent({
         id: spec.id,
         expert: spec.expert,
-        mode: spec.mode,
+        /*
+         * **恒为一次性**：运行时那一侧的「形态」已经删了（`types.ts` 里那段说明），
+         * 今天派出去的每一个子代理都是干完即止。协议的 `mode` 字段留着不动——
+         * 协议 v1 只增不减，收回它要抬主版本（`protocol/subagent.ts` 的后记）。
+         */
+        mode: 'one-shot',
         task: spec.task,
       }),
     );
@@ -272,7 +277,8 @@ export function createSubagentSuite(
     launch,
     lifecycleId: config.lifecycleId,
     ...(config.maxDepth === undefined ? {} : { maxDepth: config.maxDepth }),
-    // 结局进收件箱，**投递方式由收件箱那一侧决定**——账本不认识"静默还是唤醒"。
+    // 结局进收件箱。**收件箱一律静默**（`report.ts` 第一条纪律：完成时只入队，既不喊人
+    // 也不往父代理的流里写）——「投递方式」这个概念已经整个删掉，没有第二种走法可选。
     onSettled: (report) => {
       /*
        * 收尾要发**两条**，不是一条。
@@ -292,6 +298,17 @@ export function createSubagentSuite(
         subagentReportEvent({
           id: report.id,
           status: report.status,
+          /*
+           * **专家名跟着报告一起上线**（协议次版本 23）。账本收尾时把 `SubagentSpec.expert`
+           * 原样带出来，这里只是搬运——不从别处再取一份，两处各取一份迟早漂移。
+           *
+           * 实时这条路上它不是刚需（`subagent.started` 早就带过一次，界面按标识归位到
+           * 同一行）。**它是为回放那条路开的格子**：日志里没有 `subagent.started`，
+           * 报告是唯一的载体。两条路发同一份形状，界面就只有一套合并规则要维护。
+           *
+           * 没点专家（通用子代理）时**不写这个键**，理由与下面的定位符一字不差。
+           */
+          ...(report.expert === undefined ? {} : { expert: report.expert }),
           summary: report.summary,
           ...(report.locator === undefined ? {} : { locator: report.locator }),
         }),

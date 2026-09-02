@@ -485,3 +485,100 @@ describe('子代理交回的报告', () => {
     expect(text.endsWith('\n')).toBe(false);
   });
 });
+
+/**
+ * **子代理怎么收的尾（`subagent.status`）。**
+ *
+ * 报告那一支改成逐字重现报告正文之后，实时那条路上**有正文**的 `failed` 与
+ * `interrupted` 只剩同一个 `warn` 徽标——「没跑完」看得出来，「是出错还是被中断」
+ * 看不出来。而这个字日志一侧不缺：这条事件自己带着 `status` 与 `reason`，
+ * 此前只是命令行刻意没给它分支。
+ *
+ * `reason` 更是只有这一条路带得出来：报告事件上根本没有这一格。
+ */
+describe('子代理怎么收的尾', () => {
+  const STATUS_SUBAGENT_ID = '0f2b1c77-9a4e-4d10-bd63-2c8e5f01a934';
+  const REASON = '目标目录在本次运行的可写边界之外';
+
+  function status(
+    state: 'running' | 'completed' | 'failed' | 'interrupted',
+    reason?: string,
+  ): AgentEvent {
+    return {
+      type: 'subagent.status',
+      id: STATUS_SUBAGENT_ID,
+      status: state,
+      ...(reason === undefined ? {} : { reason }),
+    };
+  }
+
+  function statusTextOf(event: AgentEvent): string {
+    const view = translateEvent(event);
+    return view?.kind === 'note' ? view.text : '';
+  }
+
+  /**
+   * **这就是这一支存在的全部理由。** 两种非正常收尾必须在屏幕上分得开——用户对
+   * 「它自己出错了」与「我按了停止」要做的下一步不是同一件事。
+   *
+   * 正向锚点（`kind` 是 `note`、级别是 `warn`）与"两者不同"并进同一个 `it`：
+   * 拆开的话，"两者不同"在**整支被删掉**的变异下会对着两个空串成立。
+   */
+  it('执行出错与已中断在屏幕上是两句不同的话', () => {
+    const failed = translateEvent(status('failed'));
+    const interrupted = translateEvent(status('interrupted'));
+
+    expect(failed?.kind).toBe('note');
+    expect(failed?.kind === 'note' ? failed.level : '').toBe('warn');
+    expect(interrupted?.kind).toBe('note');
+    expect(statusTextOf(status('failed'))).not.toBe('');
+    expect(statusTextOf(status('failed'))).not.toBe(statusTextOf(status('interrupted')));
+  });
+
+  /**
+   * **原因要原样带出来。** 协议上它是给人读的一句话（崩溃的异常、中断者给的话、
+   * 预算耗尽），而报告事件上没有这一格——不打，用户就只知道"没跑完"。
+   */
+  it('给了原因就原样带上，没给也不打成一个悬着的冒号', () => {
+    const withReason = statusTextOf(status('failed', REASON));
+    const without = statusTextOf(status('failed'));
+
+    expect(withReason).toContain(REASON);
+    expect(withReason).not.toBe(without);
+    expect(without.endsWith('：')).toBe(false);
+  });
+
+  /**
+   * **这一行自己不打子代理标识**（与报告那一支、`process-names.ts` 同一条裁决）：
+   * 它按协议是不透明串，对用户不构成信息。
+   *
+   * 第二条断言钉的是更强的那条性质：**输出不得是标识的函数**。`not.toContain` 只挡得住
+   * 把完整标识拼进去，挡不住拼一截前缀。
+   */
+  it('翻译层自己不往这一行里加子代理标识', () => {
+    const text = statusTextOf(status('failed', REASON));
+    const other: AgentEvent = {
+      type: 'subagent.status',
+      id: 'd41d8cd9-8f00-3204-a980-0998ecf8427e',
+      status: 'failed',
+      reason: REASON,
+    };
+
+    expect(text).not.toBe('');
+    expect(text).not.toContain(STATUS_SUBAGENT_ID);
+    expect(statusTextOf(other)).toBe(text);
+  });
+
+  /**
+   * **正常那两档一个字都不打。**
+   *
+   * `running`：这次派出工具行已经打过了（带着专家名与任务说明），再来一行"开始了"
+   * 是同一件事说两遍；`completed`：紧跟着的报告行就是它的结论。
+   *
+   * 这条不是"少打两行"的排版偏好——它守的是本节刚刚撤掉过的那个毛病：凭空多说一句。
+   */
+  it('在飞与正常收尾都不占一行', () => {
+    expect(translateEvent(status('running'))).toBe(undefined);
+    expect(translateEvent(status('completed'))).toBe(undefined);
+  });
+});

@@ -238,7 +238,6 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   // 色调担起区分：看图是读、画图是写，与 `memory_search`/`memory_write` 同一条路数。
   image_generate: { tone: 'violet', icon: 'image' },
   subagent_start: { tone: 'violet', icon: 'users-round' },
-  subagent_ask: { tone: 'violet', icon: 'messages-square' },
   subagent_wait: { tone: 'violet', icon: 'hourglass' },
   subagent_experts: { tone: 'violet', icon: 'telescope' },
   workflow_load: { tone: 'cyan', icon: 'workflow' },
@@ -378,6 +377,12 @@ export function processTitle(row: {
      * **退路里没有行标识**。子代理标识按协议是不透明串（`protocol/subagent.ts` 明说
      * 不得从中解析出名称），摆上去用户读到的是「1391874d-6d2c-…」——一行里没有一个字
      * 是给他的。续传时可能只收到状态帧（那一帧不带名字也不带任务），最后退到类别词。
+     *
+     * **历史那条链上现在通常有名字**：协议次版本 23 给 `subagent.report` 开了 `expert`
+     * 的格子，投影照搬（`core/session/replay.ts`），于是历史卡上写的是「课题研究员」
+     * 而不是类别词。退到类别词仍是真实的一档——次版本 23 之前落盘的老日志、以及派子
+     * 代理时压根没点专家的那些，`expert` 缺席。**那时一个字都不编**：编出来的名字会被
+     * 用户读成事实，说类别至少是真的。
      *
      * **退路里也没有 `preview`**。它曾经排在类别词前面，理由是"续传时先看到报告，
      * 拿那句短结论当标题勉强说得过去"。历史回放把这条退路的真面目露了出来：日志里

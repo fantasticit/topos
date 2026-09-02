@@ -46,6 +46,18 @@ export type SubagentViewId = string;
  * 可续形态要给出「追问」入口，一次性形态不给——认不出这个值，界面就渲染不出正确的
  * 交互面。这与 `expert`（不透明字符串）的处置不同：专家名至多决定一个标签，
  * 认不出照原样显示即可。
+ *
+ * **后记**：运行时那一侧的形态已经整个撤销，`continuable` 今天**没有生产者**——
+ * 唯一的发送方（`@topos/plugin-subagent` 的 `suite.ts`）恒发 `one-shot`。撤销的论证见
+ * `openspec/changes/topos-rich-preview-and-agent-conversations` 的「撤销」一节与
+ * 那份 change 收口的「已知口子」。
+ *
+ * **闭集与字段都不动**，与 `UserMessageEvent.collaborationMessageId` 同一条裁决：
+ * 协议 v1 只增不减，次版本 9 已经把这两样公示出去，而**盘上已经存在**带
+ * `mode: 'continuable'` 的历史帧。从闭集里划掉一个值，等于让那些帧在新端上解析不过；
+ * 把字段改成可选，等于让"没写"与"写了 one-shot"变成同一件事——而次版本 9 承诺的是
+ * 它必然有值。这条后记是为了让下一个读到"没人发 continuable"的人知道那是裁决而不是
+ * 遗漏：**真要收回，路径是抬主版本。**
  */
 export const SUBAGENT_VIEW_MODES = ['one-shot', 'continuable'] as const;
 export type SubagentViewMode = (typeof SUBAGENT_VIEW_MODES)[number];
@@ -70,7 +82,13 @@ export type SubagentTerminalStatus = Exclude<SubagentViewStatus, 'running'>;
  *
  *  - **定位信息重复**：它决定这一行**挂不挂得上树**，缺了就只能平铺或丢弃，
  *    而「层级可渲染」正是本次增补的核心断言；
- *  - **标签（专家名、任务）不重复**：缺了退化成显示一个标识，树的形状不受影响。
+ *  - **标签（任务）不重复**：缺了退化成显示一个标识，树的形状不受影响。
+ *
+ * **专家名后来在报告帧上开了一个可选格子（次版本 23），这条规矩没有被推翻。** 推动它的
+ * 不是断线续传——上面那句话在那条路上照样成立；是**历史回放**：日志里根本没有
+ * `subagent.started`（agent 事件跑完就散），`subagent.report` 是唯一投影得出一行子代理的
+ * 会话事件，那一格不开，历史里那张卡永远说不出派的是谁。它仍然是可选的：谁都不许把它
+ * 当成"必然有值"。
  *
  * 重复得起的另一半理由是频率：子代理事件一次运行下总共几条，与每次工具调用都发一条
  * 的 `tool.finished` 不在一个量级上。
@@ -151,6 +169,23 @@ export interface SubagentReportEvent extends SubagentRef {
   readonly type: 'subagent.report';
   readonly status: SubagentTerminalStatus;
   /**
+   * 派它出去的那位专家。**不透明字符串**，与 `SubagentStartedEvent.expert` 同源同义
+   * （协议次版本 23）。
+   *
+   * **为什么非要在这一帧上再开一格**：这是历史会话里**唯一**一条投影得出子代理行的
+   * 事件。三个 `subagent.*` 都是 agent 事件、跑完就散，落进会话日志的只有一条
+   * `subagent.report`（`session/types.ts` 上那个同名但不同物的类型，次版本 14 给它
+   * 补过 `expert`）。这一格不开，`core/session/replay.ts` 就搬不出名字——一条历史里
+   * 派过两位专家时，两张卡只能靠报告正文区分，而报告正文常常是一段包裹说明加结论。
+   * 这条正是 `topos-subagent-dispatch-review` D7 当初记下的代价，本次把它收掉。
+   *
+   * **可选，且缺席就是缺席。** 两种来路都可能没有它：次版本 23 之前落盘的老日志里
+   * 没有这个字段；派子代理时本来也可以不点专家（那时是通用子代理）。**消费者不许
+   * 替它编一个默认值**——编出来的会被用户读成事实，而正确的降级是退到类别词
+   * （界面既有的那条路）。投影层同样不许补（design §7「投影不得凭空拼接」）。
+   */
+  readonly expert?: string;
+  /**
    * 结论正文。
    *
    * **它有两种来路，含义不一样，消费者必须当心。** 实时那一侧
@@ -218,6 +253,7 @@ export interface SubagentReportInput {
   readonly id: SubagentViewId;
   readonly parentId?: SubagentViewId | undefined;
   readonly status: SubagentTerminalStatus;
+  readonly expert?: string | undefined;
   readonly summary: string;
   readonly locator?: string | undefined;
 }
@@ -228,6 +264,9 @@ export function subagentReportEvent(input: SubagentReportInput): SubagentReportE
     id: input.id,
     ...optional('parentId', input.parentId),
     status: input.status,
+    // 没点专家（通用子代理）就**不写这个键**：空串会被下游读成"有个没有名字的专家"，
+    // 而那与「没有记录」是两件事——后者该退到类别词，前者会画出一张空标题的卡。
+    ...optional('expert', input.expert),
     summary: input.summary,
     ...optional('locator', input.locator),
   };

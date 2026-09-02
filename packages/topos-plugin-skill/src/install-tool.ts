@@ -88,7 +88,10 @@ export {
 export const SKILL_INSTALL_TOOL_NAME = 'skill_install';
 
 /**
- * 同意与拒绝各占一个选项。**没有默认项**——回车不该等于同意。
+ * 同意与拒绝各占一个选项。**摆放顺序是安全属性，见 `confirmRequest`。**
+ *
+ * 这里从前写着「没有默认项——回车不该等于同意」，**那句话不成立**：桌面那张选择卡
+ * 有默认项，而它恒为 `choices[0]`（下面 `confirmRequest` 上写着来龙去脉）。
  *
  * 转出是刻意的：宿主界面与用例都得按同一个 id 认人，抄一份字面量过去，
  * 改名那天工具会在「用户明明点了同意」的情况下拒绝安装。
@@ -117,6 +120,21 @@ function stringField(input: unknown, name: string): string | undefined {
  * 但也**不许说得比自己知道的更确定**：源要在用户点头之后才 clone，而一个
  * 没有 `skills/` 子目录的仓库会被逐个顶层目录地装下去。原来那句写的是
  * "安装一份技能"——一次点头可能装进 N 份，而用户以为自己批的是一份。
+ *
+ * ## 「暂不安装」排在第一位，这是安全属性不是排版
+ *
+ * 桌面那张选择卡（`topos-app` 的 `ComposerChoiceCard`）挂载时**无条件**
+ * `setActive(0)`、卡片一出现即抢焦点、空草稿回车直接提交高亮项——**于是
+ * `choices[0]` 就是"随手一个回车"的落点**。同意排第一的话，一次肌肉记忆的回车
+ * 就把一份第三方写的指令装成了此后所有会话的行为指引。
+ *
+ * 这与 `@topos/plugin-subagent` 的 `confirmRequest` 是**同一个 bug、同一种修法**
+ * （那边先修的，这边照办）。技能安装比派子代理更不可逆：子代理这一轮就收尾了，
+ * 而技能正文会一直留在 `<home>/skills` 里影响后面每一次会话。
+ *
+ * 命令行那一侧两道闸的按法也因此对齐：两道题都不带 `allowCustom`，
+ * 提示都是「按序号选择」，`1` 就是第一项——`:1` 那种写法只留给真正要自由文本的题
+ * （MCP 的 elicitation）。
  */
 function confirmRequest(source: string, as: string | undefined): InputRequest {
   const naming =
@@ -129,9 +147,13 @@ function confirmRequest(source: string, as: string | undefined): InputRequest {
       `agent 想从 ${source} 安装技能${naming}。\n` +
       '技能正文会原样成为它此后的行为指引——**装进来的指令它会照着干**。' +
       '只在你认得这个来源、并且愿意让它影响后续所有会话时才同意。',
+    /*
+     * **拒绝在前、同意在后。** 顺序即默认项，理由见上。换回去的后果由
+     * `skill-install-tool.test.ts` 里那条「第一个选项是不装那个」当场打出来。
+     */
     choices: [
-      { id: SKILL_INSTALL_CHOICES.yes, label: '装' },
-      { id: SKILL_INSTALL_CHOICES.no, label: '不装' },
+      { id: SKILL_INSTALL_CHOICES.no, label: '暂不安装' },
+      { id: SKILL_INSTALL_CHOICES.yes, label: '安装' },
     ],
   };
 }

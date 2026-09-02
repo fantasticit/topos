@@ -21,10 +21,6 @@ describe('工具入参摘要', () => {
     );
   });
 
-  it('追问报出问的是哪一个', () => {
-    expect(toolSummaryOf('subagent_ask', { id: 'sa-3', question: '第二条呢' })).toBe('sa-3');
-  });
-
   it('按名字找文件报出模式，带目录时一并报', () => {
     expect(toolSummaryOf('Glob', { pattern: '**/*.ts' })).toBe('**/*.ts');
     expect(toolSummaryOf('Glob', { pattern: '*.md', path: 'docs' })).toBe('docs · *.md');
@@ -77,14 +73,11 @@ describe('摘要把标识换成名字', () => {
    * 同一屏上子代理那张卡显示「调研员」（`processIdentityOf` 早就翻了），这张工具卡
    * 显示 `researcher`——同一位专家两个名字，后一个还是写给模型看的。回查之后再翻一次。
    */
-  it('等待与追问报出专家的称呼，既不是 uuid 也不是标识', () => {
+  it('等待报出专家的称呼，既不是 uuid 也不是标识', () => {
     const label = expertIdentityOf('researcher').label;
 
     expect(label).not.toBe('researcher');
     expect(toolSummaryOf('subagent_wait', { id: '1391874d' }, lookup)).toBe(label);
-    expect(toolSummaryOf('subagent_ask', { id: '1391874d', question: '第二条呢' }, lookup)).toBe(
-      label,
-    );
   });
 
   it('查不到名字就退回标识，不硬造', () => {
