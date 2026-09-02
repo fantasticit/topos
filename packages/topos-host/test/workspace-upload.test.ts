@@ -113,6 +113,41 @@ describe('用户上传', () => {
 
     await expect(saveUploadFor(host, 'w1', '   ', base64('x'))).rejects.toThrow();
   });
+
+  /**
+   * **`uploads/` 里一条断链不许把这次上传引到工作区外面去。**
+   *
+   * 这条路上原本是个真洞，两个环节都跟随符号链接：
+   *
+   *  1. 挑名字用 `existsSync`，而它**跟着链接走**——一条指向不存在目标的断链，
+   *     在它眼里就是"这个名字空着"，于是不改名；
+   *  2. 落盘用裸 `writeFile`（默认 flag `'w'` = `O_WRONLY|O_CREAT|O_TRUNC`），
+   *     顺着那条链接**在工作区外创建并写入**。
+   *
+   * 而 `uploads/` 正是模型写得进的目录——这条链接它自己就摆得出来，指向
+   * `~/.ssh/authorized_keys` 之类的位置，然后等用户传一份同名附件。
+   *
+   * 实测过一遍（`existsSync` 对断链回 `false`、裸 `writeFile` 之后工作区外那个
+   * 文件带着内容出现了），不是纸上推演。
+   *
+   * **正确行为是改名**（那个名字确实被占着，只不过占它的是一条链接），不是报错。
+   */
+  it('落点被一条断链占着时改名，不顺着它写到工作区外', async () => {
+    const { host, home } = freshHost();
+    const workspace = await host.workspaceOf('w1');
+    const outside = path.join(home, '被写到外面去了.pdf');
+    const uploads = path.join(workspace.scope.root, 'uploads');
+    fs.mkdirSync(uploads, { recursive: true });
+    fs.symlinkSync(outside, path.join(uploads, '报告.pdf'));
+
+    const saved = await saveUploadFor(host, 'w1', '报告.pdf', base64('正文'));
+
+    // 真正要守的是这一句：工作区外那个位置一个字节都没被写过。
+    expect(fs.existsSync(outside)).toBe(false);
+    // 名字判据看见了那条链接，于是让开——落点在工作区内，且不是那条链接本身。
+    expect(saved.path).toBe('uploads/报告-2.pdf');
+    expect(fs.readFileSync(path.join(workspace.scope.root, saved.path), 'utf8')).toBe('正文');
+  });
 });
 
 /**
@@ -243,18 +278,10 @@ describe('用户上传（走本机路径）', () => {
   });
 
   /**
-   * **落点已经被占住时宁可报错，也不许顺着写出去。**
-   *
-   * `freshUploadName` 用 `existsSync` 挑名字，而 `existsSync` **跟着符号链接走**：
-   * `uploads/` 里一条指向不存在目标的断链，在它眼里就是"这个名字空着"。于是它把
-   * 这个名字交出去，`copyFile` 若不带 `COPYFILE_EXCL` 就会**顺着那条链接把文件
-   * 写到工作区外面去**——而 `uploads/` 是模型写得进的地方，这条链接它自己就摆得出来。
-   *
-   * 带上 `COPYFILE_EXCL` 之后（`open` 的 `O_EXCL` 对断链一样报 EEXIST），这一步
-   * 变成一次明确的失败。这条同时守住"同名不覆盖"那一拍空隙：`existsSync` 与
-   * `copyFile` 之间两次上传撞车时，没有它就是静默覆盖。
+   * 与 base64 那条同一个洞、同一条修法——**两条路落的是同一个目录**，所以两条
+   * 都得守。理由与实测记在那一条上（`落点被一条断链占着时改名…`）。
    */
-  it.runIf(process.platform !== 'win32')('落点是一条断链时不顺着它写到工作区外', async () => {
+  it.runIf(process.platform !== 'win32')('落点被一条断链占着时改名，不顺着它写出去', async () => {
     const { host, home } = freshHost();
     const workspace = await host.workspaceOf('w1');
     const source = writeSource(home, '报告.pdf', '正文');
@@ -263,9 +290,10 @@ describe('用户上传（走本机路径）', () => {
     fs.mkdirSync(uploads, { recursive: true });
     fs.symlinkSync(outside, path.join(uploads, '报告.pdf'));
 
-    await expect(copyUploadFor(host, 'w1', source)).rejects.toThrow();
+    const saved = await copyUploadFor(host, 'w1', source);
 
-    // 真正要守的是这一句：工作区外那个位置一个字节都没被写过。
     expect(fs.existsSync(outside)).toBe(false);
+    expect(saved.path).toBe('uploads/报告-2.pdf');
+    expect(fs.readFileSync(path.join(workspace.scope.root, saved.path), 'utf8')).toBe('正文');
   });
 });

@@ -1,4 +1,4 @@
-import { constants, existsSync } from 'node:fs';
+import { constants, lstatSync } from 'node:fs';
 import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -98,7 +98,24 @@ export async function saveUploadTo(
     return undefined;
   }
   const bytes = Buffer.from(base64Bytes, 'base64');
-  await writeFile(path.join(spot.dir, spot.name), bytes);
+  /*
+   * **`'wx'` = `O_CREAT|O_EXCL`，与走路径那条的 `COPYFILE_EXCL` 是同一条语义。**
+   *
+   * 裸 `writeFile` 的默认 flag 是 `'w'`（`O_WRONLY|O_CREAT|O_TRUNC`），**跟随符号
+   * 链接**——`uploads/` 里一条断链就能把这次写引到工作区外面去（理由见 `occupied`）。
+   * 而 POSIX 规定 `O_CREAT|O_EXCL` 遇到符号链接**一律失败**，不管目标存不存在。
+   *
+   * 名字判据（`occupied`）已经用 `lstat` 把断链认出来并让开了，所以正常情况下走不到
+   * 这一步；留着它是为了**挑名字与真正落盘之间那一拍**：两次上传撞在那一拍上，
+   * 或者那一拍里刚好被塞进一条链接。没有它，那一拍的后果是静默覆盖或静默写出去。
+   *
+   * **如实记一笔：这一格没有杀得死它的用例。** 判据修对之后，确定性的用例都走不到
+   * 这一步（要走到就得真的制造一次竞态）——实测把 `'wx'` 与 `COPYFILE_EXCL` 一起
+   * 去掉，`workspace-upload.test.ts` 14 条全绿。有区分力的那一层是 `occupied`，
+   * 用例钉在那儿；这两个 flag 是竞态窗口的兜底，留着是因为它便宜且正确，
+   * 不是因为有用例守着。
+   */
+  await writeFile(path.join(spot.dir, spot.name), bytes, { flag: 'wx' });
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: bytes.byteLength };
 }
 
@@ -118,7 +135,23 @@ async function reserveUploadPath(
   }
   const dir = path.join(workspaceRoot, DEFAULT_UPLOADS_DIRNAME);
   await mkdir(dir, { recursive: true });
-  return { dir, name: freshUploadName(safe, (candidate) => existsSync(path.join(dir, candidate))) };
+  return { dir, name: freshUploadName(safe, (candidate) => occupied(path.join(dir, candidate))) };
+}
+
+/**
+ * 这个名字**被占着吗**——注意问的不是"这里有没有一份读得到的文件"。
+ *
+ * 用 `lstat` 而不是 `existsSync`：后者**跟着符号链接走**，于是一条指向不存在目标
+ * 的**断链**在它眼里就是"这个名字空着"。而 `uploads/` 是模型写得进的目录，这条
+ * 链接它自己就摆得出来，指向 `~/.ssh/authorized_keys` 之类的位置，再等用户传一份
+ * 同名附件——落盘那一步就会顺着链接**写到工作区外面去**。实测过：`existsSync` 对
+ * 断链回 `false`，裸 `writeFile` 之后工作区外那个文件带着内容出现了。
+ *
+ * `lstat` 看的是那一项本身，链接、断链、目录、设备节点一律算"占着"，于是
+ * `freshUploadName` 让开，改名成 `报告-2.pdf`。**这才是这个判据本来要答的问题。**
+ */
+function occupied(target: string): boolean {
+  return lstatSync(target, { throwIfNoEntry: false }) !== undefined;
 }
 
 /**
@@ -175,9 +208,9 @@ export async function copyUploadTo(
     return undefined;
   }
   /*
-   * `COPYFILE_EXCL`：`existsSync` 与这一步之间有一拍空隙，两次上传撞在那一拍上时，
-   * 没有它就是**静默覆盖**——而"同名不覆盖"正是上面那条规矩的全部内容。报错比
-   * 悄悄抹掉一份文件好。
+   * `COPYFILE_EXCL`：与 base64 那条的 `'wx'` 是同一条语义，理由也写在那里——
+   * 挑名字与真正落盘之间有一拍空隙，没有它，那一拍的后果是静默覆盖，或者顺着
+   * 一条刚被塞进来的符号链接静默写到工作区外面去。
    */
   await copyFile(source, path.join(spot.dir, spot.name), constants.COPYFILE_EXCL);
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: stats.size };
