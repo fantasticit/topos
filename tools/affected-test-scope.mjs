@@ -250,7 +250,8 @@ const TARGETED_TESTS_BY_FILE = new Map([
   /*
    * `AppComposer.tsx` 是输入框主体。**判据是「谁真的踩到它」，不是「谁 import 它」**——
    * 这两个集合差了一倍多：直接 `import` 的只有 10 份，而**渲染 `App` 之后操作
-   * `[data-composer-input]` / `[data-composer-send]` 的有 23 份**，取并集 26 份。
+   * `[data-composer-input]` / `[data-composer-send]` 且**真的渲染 `App`** 的有 22 份**，
+   * 取并集 25 份。
    *
    * 头一版按 `grep -rl "from '@/AppComposer.js'"` 填，漏掉了 `composer-slash`（`/` 唤起）、
    * `composer-mention`（`@` 提及）、`composer-keys`（按键）、`composer-team` 这些名字就写着
@@ -261,9 +262,9 @@ const TARGETED_TESTS_BY_FILE = new Map([
    * 这个是具体组件，26/318 是真子集，精确登记省得下来。
    *
    * **加新用例时的同步判据（两支都算，缺一支就漏）**：渲染 `App` 之后动了
-   * `[data-composer-input]` / `[data-composer-send]`（23 份），**或者**直接
+   * `[data-composer-input]` / `[data-composer-send]`（22 份），**或者**直接
    * `render(<AppComposer …/>)` 而不经 `App`（`composer-slash-commands.test.tsx` 一类，
-   * 共 10 份），都该进这张单。上面这 26 条正是两支的并集。只写前一支会漏掉
+   * 共 10 份），都该进这张单。上面这 25 条正是两支的并集。只写前一支会漏掉
    * `composer-attach` / `composer-team-removed` / `plugin-develop-entry` 三份——它们
    * 直接渲染这个组件，却一次都没碰过那两个 data 属性。
    */
@@ -272,7 +273,6 @@ const TARGETED_TESTS_BY_FILE = new Map([
     [
       'test/app.behavior.test.tsx',
       'test/app.live.test.tsx',
-      'test/collaboration-panel.test.tsx',
       'test/composer-answer.test.tsx',
       'test/composer-attach.test.tsx',
       'test/composer-busy.test.tsx',
