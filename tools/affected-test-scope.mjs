@@ -70,6 +70,16 @@ const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);
 const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
   'packages/topos-app/vitest.config.ts',
+  /*
+   * **根组件与它下面那两块高耦合界面**：改它们跑完整回归是诚实的，不是偷懒。
+   *
+   * `App.tsx` 是几乎每份 `render(<App/>)` 的入口，界面上任何一条接线都可能经过它；
+   * 给它挑几条"精确用例"只会让人以为覆盖住了。它此前既不在这张表上、也没登记精确
+   * 用例，于是每次改它都在推送时被拦一次而没有出路——两条出路（登记 / 进这张表）
+   * 都会让 `affected-tests.test.ts` 那条用例红，因为它拿 `App.tsx` 当"未分类"的样例。
+   * 那条用例要的是"未分类文件会被报出来"这个性质，样例换一个就行（见那份用例）。
+   */
+  'packages/topos-app/src/App.tsx',
   'packages/topos-app/src/AppSidebar.tsx',
   'packages/topos-app/src/app-sidebar.module.css',
   'packages/topos-app/src/AppTranscript.tsx',
