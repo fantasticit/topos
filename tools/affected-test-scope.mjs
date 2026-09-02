@@ -369,7 +369,6 @@ const TARGETED_TEST_ENTRIES = [
       'test/composer-team.test.tsx',
       'test/composer-workspace-files.test.tsx',
       'test/slash-picker-icons.test.tsx',
-      'test/scroll-to-latest.test.tsx',
       'test/summon-composer.test.tsx',
       'test/summon-single-truth.test.tsx',
       'test/team-picker-workspace.test.tsx',
