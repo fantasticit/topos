@@ -394,7 +394,7 @@
   **本批一字未改这两个文件**（`git diff feat/subagent-dispatch-review...HEAD` 对
   `tui.test.tsx` 是空的），所以只记不修：那是一次独立的任务，夹进这条收口里只会让
   这次改动的边界说不清楚。
-- **确认卡的**题干**没跟着扫——四处，`skill_install` 与桌面外观各两处。** 本批抬的一律是
+- **确认卡的题干没跟着扫——四处，`skill_install` 与桌面外观各两处。** 本批抬的一律是
   那几道闸的**选项标签**，题干一个字没碰（`git diff feat/subagent-dispatch-review...HEAD`
   对下面三个文件的题干都是空的）。记全，别让下一个人以为那几屏已经整屏过了一遍：
   - `packages/topos-plugin-skill/src/install-tool.ts`：第二人称写的是「只在**你**认得

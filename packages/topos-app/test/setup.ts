@@ -26,11 +26,19 @@ import { configure } from '@testing-library/react';
  *  - `performance.now`：**零命中**；
  *  - `toBeLessThan` / `toBeGreaterThan`：全部落在**长度、对比度、条数、下标**上，
  *    没有一条比的是墙钟；
- *  - `Date.now() -`：只出现在用例**自己的轮询退出条件**里
- *    （`while (Date.now() - started <= 5_000)`），那是等待的上限，不是对延迟的断言；
+ *  - `Date.now() -`：除用例**自己的轮询退出条件**（`while (Date.now() - started <= 5_000)`
+ *    ——那是等待的上限，不是对延迟的断言）之外，`sidebar-task-metadata.test.tsx` 还拿它
+ *    **造夹具时间戳**，而那条用例开着 `vi.useFakeTimers()` + `setSystemTime`，读的是假钟；
  *  - `elapsed`：只在产品代码里（`SidebarSessionRow.tsx` 把时间戳格式化成"几分钟前"）；
- *  - `duration`：`use-history-durations.test.tsx` 里的 `durationMs` 是**夹具里写死的数**
- *    （999 / 888 / 48_009）走一遍格式化，与真实耗时无关。
+ *  - `duration`：三处 `durationMs` 全是**夹具里写死的数**走一遍格式化，与真实耗时无关
+ *    （`use-history-durations.test.tsx` 的 999 / 888 / 48_009、`transcript-time.test.tsx`
+ *    的 10_600、`replay-center.test.tsx` 同形）；
+ *  - **唯一一条真在比毫秒数的**是 `host-late-endpoint.test.ts`（断退避在变长，
+ *    `slept[last] > slept[0]`）——但那里的 `pause` 是个只记录入参的桩，一次真觉都没睡，
+ *    比的是**算出来的退避值**而不是墙钟，同样不受这一格影响。
+ *
+ * **这份枚举被独立复核过一次，上面三条括号里的补充就是那次补进来的。** 一句"我全扫过了"
+ * 配一份不全的清单，比不写更坏——下一个人复核时会先怀疑结论。
  *
  * 那笔代价因此换来的是"红了就是真的有问题"，与 `testTimeout` 那次抬升是同一笔账。
  *

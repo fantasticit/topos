@@ -28,6 +28,14 @@
  *
  * 外加一条**负控制**：有人在场那条路一个字都不许变——照旧发请求帧、照旧挂起等应答。
  * 少了它，上面几条在"权限闸被整块拆掉"时同样全绿。
+ *
+ * ## 后补的那一对差分用例
+ *
+ * 上面三条**区分不了**「不装应答方」与「装一个恒回 `unavailable` 的应答方」——两种实现
+ * 在 `allowedViolations` 恒为空表时结局逐字节相同（零帧、零相位、零请求）。文件末尾那
+ * 一对用例绕开 `preapprovalOf`、直接给 `host.submit` 第五参喂一份放行清单非空的预批准，
+ * 断的是**命令到底进没进沙箱**：真实实现放行、变异不放行。它是一条**合同测试**，
+ * 不是产线路径的回归测试——今天产线放行的仍然是零条。
  */
 import path from 'node:path';
 
@@ -118,7 +126,7 @@ function commandingTransport(
   const requests: TransportRequest[] = [];
   let asked = false;
   return {
-    id: 'bulk-deleting',
+    id: 'commanding',
     requests,
     async *stream(request: TransportRequest): AsyncIterable<ModelStreamChunk> {
       requests.push(request);
