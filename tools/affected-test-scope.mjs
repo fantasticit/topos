@@ -85,7 +85,8 @@ const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
   'packages/topos-app/src/AppTranscript.tsx',
   'packages/topos-app/src/app-transcript.module.css',
   /*
-   * `App.tsx` 是界面的组合根，**51 份用例直接 import 它**（`grep -rl "from '@/App.js'" test/`）。
+   * `App.tsx` 是界面的组合根，**51 份用例引用它**（`grep -rl "@/App\.js" test/`——其中 46 份是
+   * 静态 `from '@/App.js'`，另外 6 份走 `await import('@/App.js')`，两种都真的渲染它）。
    * 给它编一份「精确」的 51 条清单是自欺：那份清单与「整包」之间没有实质差别，却多出一处
    * 每次加用例都要记得同步、忘了也不会有任何东西报错的地方。与上面 `AppSidebar` /
    * `AppTranscript` 同一档——改到骨架就该付整包的钱。
@@ -174,29 +175,72 @@ const TARGETED_TESTS_BY_FILE = new Map([
   ['packages/topos-app/src/FilePicker.tsx', ['test/composer-workspace-files.test.tsx']],
   ['packages/topos-app/src/ComposerDock.tsx', ['test/composer-workspace-files.test.tsx']],
   ['packages/topos-app/src/app-shell-props.ts', ['test/composer-workspace-files.test.tsx']],
-  ['packages/topos-app/src/slash-picker.module.css', ['test/composer-workspace-files.test.tsx']],
+  /*
+   * 这份样式**两个组件共用**（`FilePicker.tsx` 与 `SlashPicker.tsx`），且 `.panel` `.row`
+   * `.rowActive` `.section` `.icon` `.title` `.summary` 七个类名是共享的。本次只新增了
+   * `.sectionLabel` / `.notice` 两个 FilePicker 专用的，但这张表**按文件永久生效**：只登记
+   * 文件选择器那一侧，下一个改 `.row` 或 `.panel` 的人会被门禁告知「跑这一条就够了」，
+   * 而斜杠清单那几条一条都不跑——**登记之前门禁会拦下他逼他想清楚，登记之后门禁静默放行**。
+   */
+  [
+    'packages/topos-app/src/slash-picker.module.css',
+    [
+      'test/composer-workspace-files.test.tsx',
+      'test/composer-slash.test.tsx',
+      'test/composer-slash-commands.test.tsx',
+      'test/composer-slash-mid-text.test.tsx',
+      'test/slash-picker-icons.test.tsx',
+      'test/plugin-slash-wire.test.tsx',
+    ],
+  ],
   [
     'packages/topos-app/src/attachments.ts',
     ['test/composer-attach.test.tsx', 'test/composer-paste.test.tsx'],
   ],
   /*
-   * `AppComposer.tsx` 是十个用例共用的输入框主体，**十条都要跑**：只钉住这次改动碰到的
-   * 那两条，等于给下一个改它的人留一份看起来完整、实际只覆盖一角的清单。
+   * `AppComposer.tsx` 是输入框主体。**判据是「谁真的踩到它」，不是「谁 import 它」**——
+   * 这两个集合差了一倍多：直接 `import` 的只有 10 份，而**渲染 `App` 之后操作
+   * `[data-composer-input]` / `[data-composer-send]` 的有 23 份**，取并集 26 份。
+   *
+   * 头一版按 `grep -rl "from '@/AppComposer.js'"` 填，漏掉了 `composer-slash`（`/` 唤起）、
+   * `composer-mention`（`@` 提及）、`composer-keys`（按键）、`composer-team` 这些名字就写着
+   * composer 的——**而它们测的正是这个文件的提交与按键分支**。那份清单看起来整整齐齐，
+   * 实际只覆盖一角，正是这张表最该防的东西。
+   *
+   * 与 `App.tsx` 的分野在这里：那个是装配点、51 份用例都 import 它，精确清单等价于整包；
+   * 这个是具体组件，26/318 是真子集，精确登记省得下来。
+   *
+   * **加新用例时的同步判据**：它渲染 `App` 并动了输入框，就该进这张单。
    */
   [
     'packages/topos-app/src/AppComposer.tsx',
     [
+      'test/app.behavior.test.tsx',
+      'test/app.live.test.tsx',
+      'test/collaboration-panel.test.tsx',
       'test/composer-answer.test.tsx',
       'test/composer-attach.test.tsx',
       'test/composer-busy.test.tsx',
+      'test/composer-editor.test.tsx',
+      'test/composer-keys.test.tsx',
+      'test/composer-mention.test.tsx',
       'test/composer-paste.test.tsx',
       'test/composer-send-while-busy.test.tsx',
+      'test/composer-shortcut-settings.test.tsx',
       'test/composer-slash-commands.test.tsx',
       'test/composer-slash-mid-text.test.tsx',
+      'test/composer-slash.test.tsx',
       'test/composer-team-removed.test.tsx',
+      'test/composer-team.test.tsx',
       'test/composer-workspace-files.test.tsx',
       'test/plugin-develop-entry.test.tsx',
+      'test/session-locked-takeover.test.tsx',
+      'test/session-queue-wire.test.tsx',
+      'test/submit-failure-visible.test.tsx',
       'test/summon-composer.test.tsx',
+      'test/summon-single-truth.test.tsx',
+      'test/team-picker-workspace.test.tsx',
+      'test/wire-summon-task.test.tsx',
     ],
   ],
   [

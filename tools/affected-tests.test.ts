@@ -562,10 +562,12 @@ describe('推送涉及的测试范围', () => {
    * `longCoverageScopeProblem` 回 `null`，断言炸在「null 不能用 toContain」上——**一句
    * 看不出根因的报错**。
    *
-   * main 上换成了 `EmptyState.tsx`，这里换成 `AgentIcon.tsx`，两者都行；**真正的改进是
-   * 两头都钉**：一个未分类的必须被报出来，一个已分类的必须不被报。哪天 `AgentIcon.tsx`
-   * 也被登记，这条仍会红，但红在第一个断言上、消息里直接写着那个文件名——下一个人换个
-   * 未登记的样本即可，不必再从 `null` 反推。
+   * main 上换成了 `EmptyState.tsx`，这里换成 `AgentIcon.tsx`，两者都行。
+   *
+   * 现在三头都钉，**而且顺序是有讲究的**：先断「有报告」，再断内容。样本一旦被登记，
+   * `longCoverageScopeProblem` 回的是 `null`，而 `expect(null).toContain(...)` 抛的是
+   * 「null 不能用于这个断言」——**一句看不出根因的话**。把 `not.toBeNull()` 放在前面，
+   * 失败消息才直接指向「样本已被分类，换一个未登记的」。
    */
   test('未分类的界面文件会在长门禁启动前给出具体范围错误', () => {
     const actual = repositoryWorkspaces();
@@ -575,6 +577,8 @@ describe('推送涉及的测试范围', () => {
       actual,
     );
 
+    // 样本被登记之后这一条先红，消息说得出根因；下面两条才有意义。
+    expect(problem).not.toBeNull();
     expect(problem).toContain('packages/topos-app/src/AgentIcon.tsx');
     expect(problem).not.toContain('packages/topos-app/src/RemoveControl.tsx');
   });
