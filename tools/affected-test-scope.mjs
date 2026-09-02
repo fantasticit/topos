@@ -86,12 +86,27 @@ const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
   'packages/topos-app/src/app-transcript.module.css',
   /*
    * `App.tsx` 是界面的组合根，**51 份用例引用它**（`grep -rl "@/App\.js" test/`——其中 46 份是
-   * 静态 `from '@/App.js'`，另外 6 份走 `await import('@/App.js')`，两种都真的渲染它）。
+   * 静态 `from '@/App.js'`，另外 5 份共 6 处 `await import('@/App.js')`（`team-catalog` 里有
+   * 两处，其余四份各一处），两种都真的渲染它；46 + 5 = 51，两组互不相交）。
    * 给它编一份「精确」的 51 条清单是自欺：那份清单与「整包」之间没有实质差别，却多出一处
    * 每次加用例都要记得同步、忘了也不会有任何东西报错的地方。与上面 `AppSidebar` /
    * `AppTranscript` 同一档——改到骨架就该付整包的钱。
    */
   'packages/topos-app/src/App.tsx',
+  /*
+   * 下面两个原本被登记进 `TARGETED_TESTS_BY_FILE`，判据是「没有任何测试直接 import 它们」
+   * ——**那个判据是错的**，它问的是「谁 import」而不是「谁执行」：
+   *
+   * - `use-workspace-files.ts`：`App.tsx` 里 `useWorkspaceFiles(bridge, workspaceId)` 是
+   *   **无条件调用**（没有任何分支包着它），凡渲染 `App` 的用例都执行这个 hook 的函数体。
+   * - `app-shell-props.ts`：**纯类型文件**，零运行时声明（全文只有 `export interface
+   *   ShellProps` 与一串 `import type`）。没有任何用例「执行」得到它，它的约束面是
+   *   `AppShell` 的入参契约，而那是每一份渲染 `App` 的用例都构造的东西。
+   *
+   * 两个都属于「改到骨架」，与 `App.tsx` 同一档。
+   */
+  'packages/topos-app/src/use-workspace-files.ts',
+  'packages/topos-app/src/app-shell-props.ts',
 ]);
 const PROJECT_SKILL_PREFIXES = [
   '.agents/skills/',
@@ -157,40 +172,75 @@ const TARGETED_TESTS_BY_FILE = new Map([
    * ── 「工作区文件」这一类 `@` 候选（`topos-workspace-file-mentions`）────────────
    *
    * 这一组此前一条都没登记过——不是漏了，是这几个文件在这道门禁立起来之后没被改动过。
-   * 逐个按**谁真的覆盖它**填，不是按「哪个用例名字像」填：登记错的后果比不登记更糟，
+   * 逐个按**谁真的执行它**填，不是按「哪个用例名字像」填：登记错的后果比不登记更糟，
    * 那会让下一个改这些文件的人跑一组与它无关的用例，然后以为自己验过了。
    *
-   * `ComposerDock` / `FilePicker` / `use-workspace-files` / `app-shell-props` 四个
-   * **没有任何测试直接 import 它们**——它们经 `App` 间接渲染，所以钉的是那条端到端。
+   * **「没有测试直接 import 它」不构成钉一条端到端的理由**——头一版正是这么填的，于是
+   * `use-workspace-files.ts`（`App.tsx` 无条件调的 hook）与 `app-shell-props.ts`（纯类型、
+   * 零运行时声明）各自被钉到一条用例上，而真踩到它们的是那五十多份渲染 `App` 的用例。
+   * 两个已改判为整包（见上面 `INTENTIONAL_FULL_COVERAGE_FILES` 里的说明）。
+   *
+   * 留在这张表上的，是**真的要满足条件才执行**的那些：`FilePicker.tsx` 只在 `atListing`
+   * 为真时挂载（`{atListing ? <FilePicker/> : null}`），三份用例是真子集，不是整包。
    */
   [
     'packages/topos-app/src/workspace-files.ts',
     ['test/workspace-files.test.ts', 'test/composer-workspace-files.test.tsx'],
   ],
-  ['packages/topos-app/src/use-workspace-files.ts', ['test/composer-workspace-files.test.tsx']],
   [
     'packages/topos-app/src/file-picker.ts',
     ['test/file-picker-matching.test.ts', 'test/composer-workspace-files.test.tsx'],
   ],
-  ['packages/topos-app/src/FilePicker.tsx', ['test/composer-workspace-files.test.tsx']],
+  /*
+   * 把 `FilePicker` 挂起来的就这三份（`grep -rlE "data-at-menu|data-file-active|
+   * data-file-section|data-file-id|data-file-origin|data-file-notice|data-file-picker-empty"
+   * test/`）。`collaboration-panel.test.tsx` 里也敲了 `@`，但那是协作面板自己的输入框、
+   * 不是 `AppComposer`，不在里面。
+   */
+  [
+    'packages/topos-app/src/FilePicker.tsx',
+    [
+      'test/app.behavior.test.tsx',
+      'test/composer-mention.test.tsx',
+      'test/composer-workspace-files.test.tsx',
+    ],
+  ],
   ['packages/topos-app/src/ComposerDock.tsx', ['test/composer-workspace-files.test.tsx']],
-  ['packages/topos-app/src/app-shell-props.ts', ['test/composer-workspace-files.test.tsx']],
   /*
    * 这份样式**两个组件共用**（`FilePicker.tsx` 与 `SlashPicker.tsx`），且 `.panel` `.row`
    * `.rowActive` `.section` `.icon` `.title` `.summary` 七个类名是共享的。本次只新增了
    * `.sectionLabel` / `.notice` 两个 FilePicker 专用的，但这张表**按文件永久生效**：只登记
    * 文件选择器那一侧，下一个改 `.row` 或 `.panel` 的人会被门禁告知「跑这一条就够了」，
    * 而斜杠清单那几条一条都不跑——**登记之前门禁会拦下他逼他想清楚，登记之后门禁静默放行**。
+   *
+   * 判据是**「哪份用例真的把 picker 挂起来了」**，不是「名字里有没有 slash」。下面 11 条
+   * 是这三条命令的并集（在 `packages/topos-app/` 下跑）：
+   *
+   *   grep -rlE "data-slash-menu|data-slash-active|data-slash-section" test/   → 8 份
+   *   grep -rlE "data-at-menu|data-file-(active|section|id|origin|notice|picker-empty)" test/
+   *                                                                           → 3 份
+   *   grep -rl "SlashPicker" test/                                             → 3 份
+   *
+   * **`plugin-slash-wire.test.tsx` 名字最像，却一次都不挂 picker**：它的 `submitThrough`
+   * 直接写 `input.value` 再 `fireEvent.submit(form)`，从不经过编辑器敲 `/` 或 `@`；而两个
+   * picker 在 `AppComposer.tsx` 里都是条件渲染（`{atListing ? … }` / `{listing ? … }`），
+   * 于是 `listing` 一直是 null，`SlashPicker` 根本不渲染。它 import 的是
+   * `loadPluginCommands`，测的是取数与模板展开那一段，与这份样式无关。
    */
   [
     'packages/topos-app/src/slash-picker.module.css',
     [
-      'test/composer-workspace-files.test.tsx',
-      'test/composer-slash.test.tsx',
+      'test/app.behavior.test.tsx',
+      'test/composer-mention.test.tsx',
       'test/composer-slash-commands.test.tsx',
       'test/composer-slash-mid-text.test.tsx',
+      'test/composer-slash.test.tsx',
+      'test/composer-team.test.tsx',
+      'test/composer-workspace-files.test.tsx',
       'test/slash-picker-icons.test.tsx',
-      'test/plugin-slash-wire.test.tsx',
+      'test/summon-composer.test.tsx',
+      'test/summon-single-truth.test.tsx',
+      'test/team-picker-workspace.test.tsx',
     ],
   ],
   [
@@ -210,7 +260,12 @@ const TARGETED_TESTS_BY_FILE = new Map([
    * 与 `App.tsx` 的分野在这里：那个是装配点、51 份用例都 import 它，精确清单等价于整包；
    * 这个是具体组件，26/318 是真子集，精确登记省得下来。
    *
-   * **加新用例时的同步判据**：它渲染 `App` 并动了输入框，就该进这张单。
+   * **加新用例时的同步判据（两支都算，缺一支就漏）**：渲染 `App` 之后动了
+   * `[data-composer-input]` / `[data-composer-send]`（23 份），**或者**直接
+   * `render(<AppComposer …/>)` 而不经 `App`（`composer-slash-commands.test.tsx` 一类，
+   * 共 10 份），都该进这张单。上面这 26 条正是两支的并集。只写前一支会漏掉
+   * `composer-attach` / `composer-team-removed` / `plugin-develop-entry` 三份——它们
+   * 直接渲染这个组件，却一次都没碰过那两个 data 属性。
    */
   [
     'packages/topos-app/src/AppComposer.tsx',
