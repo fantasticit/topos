@@ -301,23 +301,6 @@ const TARGETED_TEST_ENTRIES = [
       'test/composer-attach-wire.test.tsx',
     ],
   ],
-  /** 输入框本体：十个直接引用者，加上附件那条接线。 */
-  [
-    'packages/topos-app/src/AppComposer.tsx',
-    [
-      'test/composer-answer.test.tsx',
-      'test/composer-attach.test.tsx',
-      'test/composer-attach-wire.test.tsx',
-      'test/composer-send-while-busy.test.tsx',
-      'test/composer-busy.test.tsx',
-      'test/composer-slash-mid-text.test.tsx',
-      'test/composer-paste.test.tsx',
-      'test/composer-team-removed.test.tsx',
-      'test/composer-slash-commands.test.tsx',
-      'test/plugin-develop-entry.test.tsx',
-      'test/summon-composer.test.tsx',
-    ],
-  ],
   [
     'packages/topos-app/src/AppPanes.tsx',
     ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
@@ -386,14 +369,11 @@ const TARGETED_TEST_ENTRIES = [
       'test/composer-team.test.tsx',
       'test/composer-workspace-files.test.tsx',
       'test/slash-picker-icons.test.tsx',
+      'test/scroll-to-latest.test.tsx',
       'test/summon-composer.test.tsx',
       'test/summon-single-truth.test.tsx',
       'test/team-picker-workspace.test.tsx',
     ],
-  ],
-  [
-    'packages/topos-app/src/attachments.ts',
-    ['test/composer-attach.test.tsx', 'test/composer-paste.test.tsx'],
   ],
   /*
    * `AppComposer.tsx` 是输入框主体。**判据是「谁真的踩到它」，不是「谁 import 它」**，
@@ -405,10 +385,16 @@ const TARGETED_TEST_ENTRIES = [
    *      `grep -rl '<AppComposer' test/`                                       → 10 份
    *   A ∪ B = **25 份**。
    *
-   * 清单是 **26 条**：多出来的 `context-usage-wire.test.tsx` 两支 grep 都产不出——它渲染
-   * `App`、却一个 `data-composer-*` 都不碰。那是合并 `main` 时并进来的一格（上下文用量
-   * 按钮就挂在输入区这一带），**属于「真踩到但机械判据抓不着」的手工保留项**。这类必须
-   * 在注释里点名，否则下一个照 A∪B 对账的人会把它当多余的删掉。
+   * 清单是 **27 条**：多出来的两份两支 grep 都产不出，**都属于「真踩到但机械判据抓不着」
+   * 的手工保留项**——
+   *
+   *  - `context-usage-wire.test.tsx`：渲染 `App`、却一个 `data-composer-*` 都不碰。合并
+   *    `main` 时并进来的（上下文用量按钮就挂在输入区这一带）。
+   *  - `composer-attach-wire.test.tsx`：同样渲染 `App`，测的是附件那条接线穿过输入框
+   *    发出去的那一下，也不碰任何 `data-composer-*`。
+   *
+   * **这类必须逐个在注释里点名**，否则下一个照 A∪B 对账的人会把它们当多余的删掉——
+   * 这张表已经这么错过好几次了。
    *
    * **两个曾经混进来的假阳性**：`collaboration-panel`（已随协作面板被 `main` 的 `1d8484d7`
    * 删掉）与 `composer-editor` 都断言 `data-composer-input`，但那个属性是 `ComposerEditor`
@@ -418,13 +404,14 @@ const TARGETED_TEST_ENTRIES = [
    * 反过来 `scroll-to-latest` 只碰 `data-composer-dock`、不与输入框交互，但它渲染 `App`，
    * `AppComposer` 一旦渲染崩掉它就红——弱覆盖也是覆盖，留在表上。
    *
-   * 头一版按 `grep -rl "from '@/AppComposer.js'"` 填，漏掉了 `composer-slash`（`/` 唤起）、
-   * `composer-mention`（`@` 提及）、`composer-keys`（按键）、`composer-team` 这些名字就写着
-   * composer 的——**而它们测的正是这个文件的提交与按键分支**。那份清单看起来整整齐齐，
-   * 实际只覆盖一角，正是这张表最该防的东西。
+   *   A. 渲染 `App` 且碰任一 `data-composer-*`：
+   *      `grep -rl 'data-composer-' test/ | xargs grep -l '@/App\.js'`        → 17 份
+   *   B. 直接 `render(<AppComposer …/>)`（不经 `App`）：
+   *      `grep -rl '<AppComposer' test/`                                       → 10 份
+   *   A ∪ B = **26 份**，与下面的清单逐条相同。
    *
    * 与 `App.tsx` 的分野在这里：那个是装配点、51 份用例都 import 它，精确清单等价于整包；
-   * 这个是具体组件，26/324 是真子集，精确登记省得下来（分母是 `packages/topos-app` 里
+   * 这个是具体组件，27/324 是真子集，精确登记省得下来（分母是 `packages/topos-app` 里
    * vitest 实跑的测试文件数，与 `find test -name '*.test.*'` 一致；**别写成 `test/` 顶层
    * 那个 319**，那个口径漏掉 `test/package/` 下的五份）。
    *
@@ -451,6 +438,7 @@ const TARGETED_TEST_ENTRIES = [
       'test/composer-answer.test.tsx',
       'test/composer-attach.test.tsx',
       'test/composer-busy.test.tsx',
+      'test/composer-attach-wire.test.tsx',
       'test/context-usage-wire.test.tsx',
       'test/composer-keys.test.tsx',
       'test/composer-mention.test.tsx',
