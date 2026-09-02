@@ -337,8 +337,22 @@ export class ToposHost {
       resent: set.has(sessionId),
     });
     set.add(sessionId);
-    for (const frame of frames) {
-      deliverEnvelope(listener, { type: 'frame', sessionId, frame });
+    /*
+     * **一条信封交完，与历史投影那条路同一个道理**（`history-replay.ts` 写着全部论证）：
+     * 客户端每收一条信封折一次状态、重画一次界面。
+     *
+     * 这一条不是理论上的：`useSessionAttach` 永远从第 0 号帧起订，所以只要后台服务活着
+     * 而 agent 连接换了一条——刷新界面、socket 抖动重连、壳重启 webview 而不重启后台
+     * 服务——这条会话攒着的整份内存帧就会一次推过来。逐帧发的话，用户报的「历史一直在
+     * 回放」原样回来，只是范围从整个工作区缩到了一条会话。
+     *
+     * **不打 `replay` 标记**：这些帧是本进程里真实发生过的，不是投影出来的。粒度变了，
+     * 每一帧在客户端走的仍是同一个分支（`live-state.ts` 的 `applyOneFrame`）。
+     *
+     * **一帧都没有就一条都不发**：空信封只会让客户端白折一次。
+     */
+    if (frames.length > 0) {
+      deliverEnvelope(listener, { type: 'frames', sessionId, frames });
     }
     const session = this.sessions.get(sessionId);
     if (session !== undefined) {

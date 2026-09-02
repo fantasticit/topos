@@ -29,6 +29,18 @@
 import { cleanup, render, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+/*
+ * **`LibraryPane` 在顶层静态引入，不在测试体内 `await import`。**
+ *
+ * 动态引入那一版是 flaky 的：八轮里红三轮，且症状是**测试超时**而不是断言失败——
+ * `await import('@/AppLibrary.js')` 会在计时开始之后现转换整张模块图（antd 的表格、
+ * markdown、一串 CSS module），偶尔吃满二十秒的 `testTimeout`，而屏幕上一个断言错
+ * 都看不到。改成顶层之后同样条件下十三轮全绿。
+ *
+ * 记在这里是因为这个坑与被测对象毫无关系，下一个人照着"别处也是动态引入的"抄回去
+ * 会原样复发。
+ */
+import { LibraryPane } from '@/AppLibrary.js';
 import { loadWorkspaceScope } from '@/host-commands.js';
 import { useSessionLibrary } from '@/use-session-library.js';
 
@@ -146,7 +158,6 @@ describe('当前打开的那条会话', () => {
  */
 describe('资料库那一页', () => {
   it('挂载时还没有这条能力，等它到了要补问一次', async () => {
-    const { LibraryPane } = await import('@/AppLibrary.js');
     const asked: string[] = [];
     const view = render(<LibraryPane items={[]} />);
 
@@ -165,7 +176,6 @@ describe('资料库那一页', () => {
   });
 
   it('之后每次重画不再重复问——那会把每一次渲染变成一次请求', async () => {
-    const { LibraryPane } = await import('@/AppLibrary.js');
     const asked: string[] = [];
     const onKindChange = (kind: string): void => {
       asked.push(kind);

@@ -185,3 +185,66 @@ describe('agent 通道收到 attach', () => {
     expect(text).toContain('昨天说的那件事');
   });
 });
+
+/**
+ * **补发内存帧那条路也得一次交完。**
+ *
+ * 上面那一档修的是"内存里一帧都没有"时读盘投影的那条路。而 `attach` 还有另一条：
+ * 会话正跑着（或本进程里跑过），内存帧表里攒着一批，补给刚连上来的监听器。那一条
+ * 从前是逐帧发的。
+ *
+ * **它不是理论上的**：`useSessionAttach` 永远从第 0 号帧起订，所以只要 sidecar 活着
+ * 而 agent 连接换了一条——刷新 webview、socket 抖动重连、壳重启界面而不重启后台
+ * 服务——当前这条会话的整份内存帧就照旧一帧一条信封推过来，用户报的「历史一直在
+ * 回放」原样回来，只是从整个工作区缩到了一条会话。
+ *
+ * **这批帧不打回放标记**：它们是本进程里真实发生过的帧，不是投影出来的。粒度变了，
+ * 每一帧走的仍是同一个分支。
+ */
+describe('attach 补发内存里攒着的帧', () => {
+  it('一条信封交完，不是一帧一条', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await host.createSession('live2', 'w1');
+      host.journalOf('live2', 'run-1');
+      for (const seq of [1, 2, 3]) {
+        host.emitFrame('live2', {
+          seq,
+          kind: 'event',
+          event: { type: 'message.delta', channel: 'answer', text: `第${String(seq)}段` },
+        } as never);
+      }
+
+      const seen: unknown[] = [];
+      host.attach((envelope) => seen.push(envelope), 'live2', 0);
+
+      const frameEnvelopes = seen.filter(
+        (one) =>
+          (one as { type: string }).type === 'frames' || (one as { type: string }).type === 'frame',
+      );
+      expect(frameEnvelopes).toHaveLength(1);
+      const only = frameEnvelopes[0] as {
+        type: string;
+        frames: readonly unknown[];
+        replay?: boolean;
+      };
+      expect(only.type).toBe('frames');
+      expect(only.frames).toHaveLength(3);
+      // **不打回放标记**：这些帧是真实发生过的，不是投影出来的。
+      expect(only.replay).toBeUndefined();
+      expect(textOf(seen)).toContain('第2段');
+    });
+  });
+
+  it('没有帧可补时一条信封都不发——空信封只会让客户端白折一次', async () => {
+    await withHost(async (host) => {
+      await openWorkspace(host);
+      await host.createSession('empty2', 'w1');
+
+      const seen: unknown[] = [];
+      host.attach((envelope) => seen.push(envelope), 'empty2', 0);
+
+      expect(seen.filter((one) => (one as { type: string }).type === 'frames')).toHaveLength(0);
+    });
+  });
+});

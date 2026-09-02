@@ -350,3 +350,55 @@ describe('控制面响应解析', () => {
     ]);
   });
 });
+
+/**
+ * **两个 hook 真的挂在 `App` 上了。**
+ *
+ * 它们是整条修复的唯一落点：`useSessionAttach` 没接上，点开任何一条会话都是一片
+ * 空白（那正是被撤掉的"开场订全部"原本在掩盖的事）；`useSessionLibrary` 没接上，
+ * 输入区与转录里这条会话的产物全部消失。
+ *
+ * 而它们各自那份用例测的是 **hook 本身**，一条都不经过 `App`——把 `App.tsx` 里那两行
+ * 删掉，产品彻底坏掉而全仓一条用例都不会红。这正是 CLAUDE.md 点名的那个形状
+ * （有实现、有用例、零调用者），所以判据必须落在**渲染出来的 `App` 发了什么**上。
+ *
+ * `createFakeHost` 的 `emit` 不看订阅，所以别处那些"帧进转录"的用例绕过了 attach，
+ * 指望它们兜住这条接线是指望不上的。
+ */
+describe('会话订阅与产物接在 App 上', () => {
+  async function openFirstSession(): Promise<ReturnType<typeof createFakeHost>> {
+    const host = createFakeHost();
+    const original = host.call.bind(host);
+    host.call = async (method, params) =>
+      method === 'session.list'
+        ? [{ sessionId: 'sa', workspaceId: 'main', phase: 'idle' }]
+        : original(method, params);
+    render(<App bridge={host} />);
+    await waitUntil(() => document.querySelector('[data-session="sa"]') !== null);
+    fireEvent.click(document.querySelector('[data-session="sa"]') as Element);
+    return host;
+  }
+
+  it('点开一条任务就订它的帧——不订的话点进去是一片空白', async () => {
+    const host = await openFirstSession();
+
+    await waitUntil(() => host.attached.includes('sa'));
+    expect(host.attached).toEqual(['sa']);
+  });
+
+  it('同时只问这条任务自己那几件产物，且把会话带给宿主', async () => {
+    const host = await openFirstSession();
+
+    await waitUntil(() =>
+      host.calls.some(
+        (item) => item.method === 'library.search-all' && item.params?.sessionId === 'sa',
+      ),
+    );
+    // 开场那次不带条件的全量必须仍然不发——它才是那 13.4 MB。
+    expect(
+      host.calls.filter(
+        (item) => item.method === 'library.search-all' && item.params?.sessionId === undefined,
+      ),
+    ).toEqual([]);
+  });
+});

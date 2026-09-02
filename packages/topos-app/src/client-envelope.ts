@@ -175,6 +175,19 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
   if (body.type === 'desktop' && body.change === 'appearance') {
     return { type: 'desktop', change: 'appearance' };
   }
+  /*
+   * **认不出就丢掉，但留一行痕。**
+   *
+   * 静默丢弃本身是对的（协议的逃生舱：宿主抬次版本加一档，老客户端不该崩）。要命的是
+   * 从前**连一个字都不留**：新后台服务配旧界面时，历史会话渲染成一片空白而三处——界面、
+   * 控制台、日志——同时无声。
+   *
+   * 这条路今天真实可达：后台服务按数据根**单实例**（`single-instance.ts`），第二个应用
+   * 实例会连上已经在跑的那一个。所以"先起新版（新后台服务常驻）、再起一个旧构建的界面"
+   * 是这个架构下的合法拓扑，开发机上尤其容易撞到。
+   */
+  // eslint-disable-next-line no-console
+  console.warn('[topos] 收到一条认不出的信封，已丢弃：', body.type);
   return undefined;
 }
 

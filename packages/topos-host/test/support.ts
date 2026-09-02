@@ -280,6 +280,27 @@ export async function publishFromSession(
   return published.id;
 }
 
+/**
+ * 把一串信封里的帧**摊平**成一个数组，`frame` 与 `frames` 两档都认。
+ *
+ * 装帧的信封有两种（后者是批量，见 `types.ts` 的 `frames` 档），而绝大多数用例问的是
+ * **补了哪些帧**，不是"用几条信封补的"。按 `envelope.frame` 单数去读，等于把投递粒度
+ * 抄进判据——粒度一变这些用例就红，而它们要守的东西一个字都没变。
+ *
+ * 真的要断言粒度的那几条（`history-replay.test.ts`）自己去看信封类型，不走这里。
+ */
+export function framesIn(seen: readonly unknown[]): readonly Record<string, unknown>[] {
+  return seen.flatMap((envelope) => {
+    const one = envelope as { type?: string; frame?: unknown; frames?: readonly unknown[] };
+    if (one.type === 'frames') {
+      return (one.frames ?? []) as Record<string, unknown>[];
+    }
+    return one.type === 'frame' && one.frame !== undefined
+      ? [one.frame as Record<string, unknown>]
+      : [];
+  });
+}
+
 export function holdDriver(): {
   driver: RunDriver;
   started: string[];

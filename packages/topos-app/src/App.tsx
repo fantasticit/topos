@@ -124,6 +124,14 @@ export function App(props: AppProps) {
   routeRef.current = state.route;
   const liveDispatch = useCallback((action: LiveAction) => {
     dispatchLive(action);
+    /*
+     * **这里只认 `frame`，不认 `frames`，而那是对的。**
+     *
+     * 批量那一档只在 `attach` 之后产生，而 `attach` 只对**已经是当前**的那条会话发生
+     * （`use-session-attach.ts`）——它要跟的那个"跟过去"因此早就发生过了。写成第三处
+     * 按类型分流的地方却不同步，是 `envelope.ts` 的 `wireEnvelope` 点名要防的坑，
+     * 所以这条不同步是**记下来的**，不是漏掉的。
+     */
     if (action.type === 'envelope' && action.envelope.type === 'frame') {
       /*
        * **只在"用户没在看别的东西"时才跟过去。**
