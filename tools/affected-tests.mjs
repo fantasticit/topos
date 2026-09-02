@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import {
   assetAuditTestsOf,
+  duplicatedCoverageFiles,
   isDocumentationFile,
   isRuntimeAssetFile,
   isTestFile,
@@ -46,6 +47,7 @@ const sorted = (values) => [...values].sort((left, right) => left.localeCompare(
 
 export {
   changedFilesForPush,
+  duplicatedCoverageFiles,
   parsePushUpdates,
   pushContextProblem,
   withoutGitRepositoryEnvironment,

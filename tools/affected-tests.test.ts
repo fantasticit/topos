@@ -15,6 +15,7 @@ import { describe, expect, test } from 'vitest';
 import {
   affectedWorkspaceNames,
   changedFilesForPush,
+  duplicatedCoverageFiles,
   loadWorkspacePackages,
   longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
@@ -1302,5 +1303,31 @@ describe('pre-push 输入', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+});
+
+/**
+ * **`new Set([...])` 遇到重复项是静默去重。**
+ *
+ * 比 `new Map` 那种「后来者胜出」更难看见：连「胜出」都谈不上，两条一模一样的项并排
+ * 躺着，各自带一段说明注释，谁也不知道另一段在。`App.tsx` 真的这么躺过一次——`main`
+ * 一份、另一条分支一份，rebase 把两份都留下了，是评审逐条数出来才发现的。
+ *
+ * 这类错误**整个测试面都看不见**：`Set` 一构造完就没有「重复」这回事了，任何断言都只
+ * 能断到去重后的结果上。所以判据必须落在构造之前，并在模块加载时就抛。
+ *
+ * 这里钉的是那个判据本身：它认得出重复、并且对当前这张表回空。第二条断言等价于
+ * 「模块此刻加载得起来」，但失败消息说得出原因。
+ */
+describe('整包回归表不许有重复项', () => {
+  test('同一个文件登记两次会被认出来', () => {
+    expect(duplicatedCoverageFiles(['a', 'b', 'a'])).toEqual(['a']);
+    expect(duplicatedCoverageFiles(['a', 'b'])).toEqual([]);
+  });
+
+  test('当前这张表没有重复项——有的话模块加载就抛了', async () => {
+    const scope = await import('./affected-tests.mjs');
+
+    expect(scope.duplicatedCoverageFiles).toBeTypeOf('function');
   });
 });

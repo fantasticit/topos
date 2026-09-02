@@ -68,18 +68,11 @@ const ASSET_AUDIT_TESTS = new Map([
 ]);
 const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);
-const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
+const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
   'packages/topos-app/vitest.config.ts',
   /*
    * **根组件与它下面那两块高耦合界面**：改它们跑完整回归是诚实的，不是偷懒。
-   *
-   * `App.tsx` 是几乎每份 `render(<App/>)` 的入口，界面上任何一条接线都可能经过它；
-   * 给它挑几条"精确用例"只会让人以为覆盖住了。它此前既不在这张表上、也没登记精确
-   * 用例，于是每次改它都在推送时被拦一次而没有出路——两条出路（登记 / 进这张表）
-   * 都会让 `affected-tests.test.ts` 那条用例红，因为它拿 `App.tsx` 当"未分类"的样例。
-   * 那条用例要的是"未分类文件会被报出来"这个性质，样例换一个就行（见那份用例）。
    */
-  'packages/topos-app/src/App.tsx',
   'packages/topos-app/src/AppSidebar.tsx',
   'packages/topos-app/src/app-sidebar.module.css',
   'packages/topos-app/src/AppTranscript.tsx',
@@ -91,6 +84,14 @@ const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
    * 给它编一份「精确」的 51 条清单是自欺：那份清单与「整包」之间没有实质差别，却多出一处
    * 每次加用例都要记得同步、忘了也不会有任何东西报错的地方。与上面 `AppSidebar` /
    * `AppTranscript` 同一档——改到骨架就该付整包的钱。
+   *
+   * 它进这张表会让 `affected-tests.test.ts` 那条用例红——那条拿 `App.tsx` 当「未分类」的
+   * 样例。它要的是「未分类文件会被报出来」这个性质，**样例换一个就行**（已换成
+   * `AgentIcon.tsx`）。
+   *
+   * **这一格 rebase 时被登记过两遍**（main 一份、本分支一份，各带一段论证）。`Set` 会
+   * 去重所以没出乱子，但两段注释各说一半、谁也不知道另一半在——与 `new Map` 那侧
+   * 「后来者静默胜出」是同一个病。下面那道守卫就是为此加的。
    */
   'packages/topos-app/src/App.tsx',
   /*
@@ -142,7 +143,31 @@ const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
   'packages/topos-app/src/ComposerDock.tsx',
   'packages/topos-app/src/file-picker.ts',
   'packages/topos-app/src/workspace-files.ts',
-]);
+];
+
+/** 整包表里重复了的项。**导出给用例钉住**，与下面那道加载期自检同一个函数。 */
+export function duplicatedCoverageFiles(entries) {
+  return [...new Set(entries.filter((file, index) => entries.indexOf(file) !== index))];
+}
+
+/*
+ * **这张表此前一点保护都没有。**
+ *
+ * `new Set` 对重复项是静默去重——连「后来者胜出」都谈不上，两段各写一半的论证就那么
+ * 并排躺着，谁也不报错。`App.tsx` 真的这么躺过一次（`main` 一份、另一条分支一份，
+ * rebase 把两份都留下了，是评审逐条数出来才发现的）。
+ *
+ * 判据落在构造 `Set` **之前**——构造完就没有「重复」这回事了，任何断言都只能断到去重
+ * 后的结果上，整个测试面都看不见。所以它得在模块加载时就抛。
+ */
+const duplicatedCoverage = duplicatedCoverageFiles(INTENTIONAL_FULL_COVERAGE_ENTRIES);
+if (duplicatedCoverage.length > 0) {
+  throw new Error(
+    `INTENTIONAL_FULL_COVERAGE_FILES 有重复项：${duplicatedCoverage.join('、')}。` +
+      `new Set 会静默去重，重复那几项各自带的论证注释会并排躺着谁也不报错；请合并成一条。`,
+  );
+}
+const INTENTIONAL_FULL_COVERAGE_FILES = new Set(INTENTIONAL_FULL_COVERAGE_ENTRIES);
 const PROJECT_SKILL_PREFIXES = [
   '.agents/skills/',
   '.claude/skills/',
@@ -222,8 +247,10 @@ const TARGETED_TESTS_BY_FILE = new Map([
   /*
    * 把 `FilePicker` 挂起来的就这三份（`grep -rlE "data-at-menu|data-file-active|
    * data-file-section|data-file-id|data-file-origin|data-file-notice|data-file-picker-empty"
-   * test/`）。`collaboration-panel.test.tsx` 里也敲了 `@`，但那是协作面板自己的输入框、
-   * 不是 `AppComposer`，不在里面。
+   * test/`）。这里原本还写着「`collaboration-panel.test.tsx` 里也敲了 `@`，但那是协作面板自己的输入框、
+   * 不是 `AppComposer`，不在里面」——**那个文件已经不存在了**（main 的
+   * `1d8484d7` 撤掉了协作面板）。判据与清单本身没变，坏的是论证：照它去 grep 一个
+   * 不存在的文件，只会让人先怀疑整条判据。
    */
   [
     'packages/topos-app/src/FilePicker.tsx',

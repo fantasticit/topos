@@ -71,3 +71,5 @@ export function runAffectedTestsForPush(
   executePlan?: (plan: TestPlan, repoRoot: string) => void,
   write?: (message: string) => void,
 ): AffectedTestRun;
+/** 整包回归表里重复了的项。`new Set` 对重复是静默去重，所以判据必须在构造之前。 */
+export function duplicatedCoverageFiles(entries: readonly string[]): string[];
