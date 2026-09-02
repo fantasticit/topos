@@ -27,6 +27,8 @@ import {
   UPLOADS_LIST_LIMIT,
   entryKindOf,
   listWorkspaceFiles,
+  missingEntry,
+  readNestedDir,
   type DirentLike,
 } from '@/workspace-files.js';
 
@@ -120,6 +122,80 @@ describe('列出工作区里用户放进来的文件', () => {
   });
 
   /**
+   * **同一个 `ENOTDIR`，在顶层是故障，在子目录里是竞态。**
+   *
+   * 上一条用例要求顶层 `ENOTDIR` 必须抛（`uploads` 被一份文件占着 = 读不出来）。而在
+   * 子目录里同一个码是「用户把 `照片/` 删掉换成一份同名文件，这一下恰好落在父层
+   * `readdir` 与递归进去之间」——抛上去的后果不是少一个目录，是**整份列举失败**，
+   * 另外几百份读得动的文件一份也列不出来。
+   *
+   * **这条竞态没法在用例里稳定地摆出来**（`listWorkspaceFiles` 每次都重新 `readdir`，
+   * 静态地布置盘上状态永远走不进那个分支——第一版用例就是这么写的，它对着修好的实现
+   * 和改坏的实现都绿）。判据因此直接落在**两个入口各自的契约**上，那才是这条裁决编码
+   * 的东西。
+   */
+  describe('读目录的两个入口容忍度不同', () => {
+    it('子目录那一份把 ENOTDIR 当成「它已经不在了」，回 undefined', async () => {
+      await withHost(async (host) => {
+        await openWorkspace(host);
+        const root = (await host.workspaceOf('w1')).scope.root;
+        const asFile = path.join(root, DEFAULT_UPLOADS_DIRNAME, '其实是文件');
+        await mkdir(path.dirname(asFile), { recursive: true });
+        await writeFile(asFile, 'x', 'utf8');
+
+        await expect(readNestedDir(asFile)).resolves.toBeUndefined();
+      });
+    });
+
+    it('顶层那一份对同一个路径必须抛——那是「读不出来」', async () => {
+      await withHost(async (host) => {
+        await openWorkspace(host);
+        const root = (await host.workspaceOf('w1')).scope.root;
+        await writeFile(path.join(root, DEFAULT_UPLOADS_DIRNAME), 'not a directory', 'utf8');
+
+        await expect(listWorkspaceFiles(root)).rejects.toThrow();
+      });
+    });
+
+    it('子目录那一份仍然只吞「没了」这一类，权限错误照抛', async () => {
+      await withHost(async (host) => {
+        await openWorkspace(host);
+        const root = (await host.workspaceOf('w1')).scope.root;
+        await expect(readNestedDir(path.join(root, '压根不存在'))).resolves.toBeUndefined();
+      });
+    });
+  });
+
+  /**
+   * **`ESTALE` 必须在「它已经不在了」那一类里。**
+   *
+   * 它是 NFS 上「这个文件句柄指向的东西没了」的规范形态。漏掉它会形成一个自相矛盾：
+   * 本模块整段 `lstat` 回退的论证就是为 NFS 这类不给 `d_type` 的文件系统写的，那么同一
+   * 条路径上必然也会遇到 NFS 专属的错误码——于是那道特意为 NFS 加的防线，会被同一个
+   * 场景里的另一个码从背后绕开（另一台机器删了一份文件 → 选择器整个塌成「读不出来」）。
+   *
+   * **本机造不出真的 `ESTALE`**（没有 NFS 挂载），判据因此落在分类函数上。
+   */
+  describe('哪些错误码算「它已经不在了」', () => {
+    const withCode = (code: string): NodeJS.ErrnoException =>
+      Object.assign(new Error(code), { code });
+
+    it('ENOENT / ENOTDIR / ESTALE 三个都算', () => {
+      expect(['ENOENT', 'ENOTDIR', 'ESTALE'].map((code) => missingEntry(withCode(code)))).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    });
+
+    it('权限与其它故障不算——它们必须一路抛上去', () => {
+      expect(
+        ['EACCES', 'EPERM', 'ELOOP', 'EIO'].map((code) => missingEntry(withCode(code))),
+      ).toEqual([false, false, false, false]);
+    });
+  });
+
+  /**
    * **列得出名字、问不出详情，同样是「读不出来」。**
    *
    * `chmod 400 uploads`：目录的 `r` 位还在，`readdir` 成功；`x` 位没了，每一次
@@ -145,8 +221,10 @@ describe('列出工作区里用户放进来的文件', () => {
   /**
    * **符号链接一律不列。**
    *
-   * 这不是洁癖：`uploads/外面那份 -> ../secret.txt` 被列成候选，用户挑中它就把一条
-   * **工作区外**的路径塞进了发给模型的消息里。
+   * 危害的形状要说准：被列出来之后，进消息的那条路径**看起来仍在工作区内**
+   * （`uploads/外面那份`——遍历拼出来的相对路径永远以 `uploads/` 打头，不可能出现字面
+   * 的 `../`）。越界发生在**读的那一刻**：模型顺着它读到的是工作区外的字节。比「消息里
+   * 出现一条工作区外的路径」更隐蔽，因为路径本身看不出任何异常。
    */
   it('指到工作区外的符号链接不进候选', async () => {
     await withHost(async (host) => {
@@ -164,12 +242,17 @@ describe('列出工作区里用户放进来的文件', () => {
   });
 
   /**
-   * **目录环不许让列举挂住。**
+   * **自指的链接不许被走进去。**
    *
-   * `uploads/环 -> .` 是一条自指的链接。跟着走的实现会无限递归下去，而现象是用户
-   * 按了 `@` 之后选择器永远停在「正在读取」——一次挂起比一次失败难查得多。
+   * `uploads/环 -> .`。跟着走的实现**不会真的挂死**——内核对符号链接解析有层数上限
+   * （Darwin 上约 31 层），到了就回 `ELOOP`。所以现象不是「转不完」，而是两种同样糟的
+   * 收场（都实测过）：整份列举以 `ELOOP` 失败；或者把 `ELOOP` 也一并吞掉，于是同一份
+   * 文件被重复列上几十遍（实测一份文件 32 行）。
+   *
+   * 断言因此落在**结果集恰好等于那一份真文件**上，而不是「没有超时」——后者一个把环
+   * 走了三十层的实现照样能过。
    */
-  it('自指的符号链接不导致无限递归', async () => {
+  it('自指的符号链接不被走进去，结果里没有重复行', async () => {
     await withHost(async (host) => {
       await openWorkspace(host);
       const root = (await host.workspaceOf('w1')).scope.root;

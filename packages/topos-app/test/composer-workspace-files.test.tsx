@@ -12,7 +12,7 @@
  *
  * 判据一律落在 `data-*` 与结构上，不断言文案（`topos/no-presentation-assertion`）。
  */
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -280,8 +280,20 @@ describe('工作区文件进 @ 选择器', () => {
    * 复现：按 `@`（请求 A，目录大、走得慢）→ 关掉 → 往目录里拖进一份新文件 →
    * 再按 `@`（请求 B，快）→ B 先回、新文件出现 → A 随后回来，把不含新文件的旧清单
    * 写回去。用户刚看见的那一行当着他的面消失，而状态一直是 `ready`。
+   *
+   * ## 这条用例的两处讲究
+   *
+   * **一、慢应答带一枚哨兵行，并断言它从未出现。** 只断「新行还在」是不够的：实现把旧
+   * 应答整份写回去时，只要新行碰巧也在里面，那条断言照样通过。哨兵是**否定命题**唯一
+   * 咬得住的抓手——它只可能来自 A，出现即证明 A 写进去了。
+   *
+   * **二、冲刷由 promise 自己驱动，不睡固定墙钟。** `await act(...)` 把 A 的 resolve
+   * 连同它引发的所有 React 更新一次冲干净（CLAUDE.md：`setTimeout` 只许当轮询 tick）。
+   * 睡 50ms 的写法在负载高时会在 A 还没冲刷完就断言，**序号逻辑被改坏也测不出来**，
+   * 而这台机器上并行跑着十几个用例进程，正是那个条件。
    */
   it('先发的慢应答回来时不覆盖后发的快应答', async () => {
+    const SENTINEL = 'uploads/只有慢应答才有的.txt';
     let releaseFirst = (): void => undefined;
     let round = 0;
     const host = hostListing(() => {
@@ -289,7 +301,10 @@ describe('工作区文件进 @ 选择器', () => {
       if (round === 1) {
         return new Promise<Listing>((resolve) => {
           releaseFirst = () => {
-            resolve({ files: [], truncated: false });
+            resolve({
+              files: [{ path: SENTINEL, name: '只有慢应答才有的.txt', bytes: 1, modifiedAt: 1 }],
+              truncated: false,
+            });
           };
         });
       }
@@ -316,12 +331,12 @@ describe('工作区文件进 @ 选择器', () => {
       expect(document.querySelector('[data-file-id="uploads/后放的.txt"]')).not.toBeNull();
     });
 
-    // 现在第一次才回来——它带着一份空清单。
-    releaseFirst();
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 50);
+    // 现在第一次才回来。`act` 等的是它自己那条 promise，不是一段墙钟。
+    await act(async () => {
+      releaseFirst();
     });
 
+    expect(document.querySelector(`[data-file-id="${SENTINEL}"]`)).toBeNull();
     expect(document.querySelector('[data-file-id="uploads/后放的.txt"]')).not.toBeNull();
   });
 
@@ -346,6 +361,31 @@ describe('工作区文件进 @ 选择器', () => {
       expect(document.querySelector(`[data-file-id="${DROPPED}"]`)).not.toBeNull();
     });
     expect(document.querySelector('[data-file-id="uploads/设计稿{终版}.png"]')).toBeNull();
+    expect(document.querySelector('[data-file-notice="unreferenceable"]')).not.toBeNull();
+  });
+
+  /**
+   * **截断与「引用不了」是两件事，同时成立时两句都得说。**
+   *
+   * 从前 `truncated` 压过 `unreferenceable`，于是 `uploads/` 里超过 500 份文件的用户
+   * ——恰恰是最可能在里面找不到东西的那个——永远看不到「有几份因名字引用不了」，
+   * 会一直去找一份根本不会出现在清单上的文件。
+   */
+  it('既截断又有引用不了的名字时，两条提示都摆出来', async () => {
+    const host = hostListing({
+      files: [
+        { path: 'uploads/设计稿{终版}.png', name: '设计稿{终版}.png', bytes: 3, modifiedAt: 4 },
+        { path: DROPPED, name: '我放进去的 报告.md', bytes: 12, modifiedAt: 2 },
+      ],
+      truncated: true,
+    });
+    render(<App bridge={host} initial={initialState()} />);
+
+    await openAtMenu();
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-file-notice="truncated"]')).not.toBeNull();
+    });
     expect(document.querySelector('[data-file-notice="unreferenceable"]')).not.toBeNull();
   });
 });

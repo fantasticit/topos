@@ -60,8 +60,14 @@ export const NO_WORKSPACE_FILES: WorkspaceFileListing = { files: [], truncated: 
  * **这一关只对工作区文件把**：产物那一类的标识是宿主生成的短标识，里面不会有这三个
  * 字符；被剥掉的只是它的显示名，那是纯装饰。
  *
- * 上传那条路产不出这种名字（`uploads.ts` 的 `uploadNameOf` 把 `|` 换成了 `_`），
- * **手动放进去的可以**——而手动放正是这次要修的那一半。
+ * **这一关只挡用户手动放进来的那些，而那正是它该管的范围。** 上传那条路由宿主自己保证
+ * 产不出这种名字（`topos-host/src/uploads.ts` 的 `uploadNameOf` 把这三个字符连同其余危险
+ * 字符一起换成 `_`）。
+ *
+ * 那张替换表**从前不含花括号**：回形针传一份 `设计稿{终版}.png` 会原样落盘，进消息却成了
+ * `uploads/设计稿终版.png`。**而那个名字不是用户起的，是应用留下来的**——这时再叫他
+ * 「重命名后重试」，是把应用自己的账记到他头上。两处一起补才闭合：上游不再产出这种名字，
+ * 下游挡住手动放进来的。
  */
 export function isReferenceableId(id: string): boolean {
   return !/[{}|]/u.test(id);

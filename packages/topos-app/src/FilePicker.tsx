@@ -53,24 +53,32 @@ const NOTICE_TEXT: Readonly<Record<Notice, string>> = {
 };
 
 /**
- * 此刻该说哪一句。**至多一句**：四条同时摆出来，用户要读四行才知道当下是哪一档。
- * 次序即优先级——读不出来最要紧，其次是「还在读」，然后是「没列全」，
- * 最后才是「有几份因名字引用不了」。
+ * 此刻该说哪几句。
+ *
+ * **`loading` / `failed` 是状态，至多一句**：它们答的是「这份清单还算不算数」，两句同时
+ * 摆只会让人读两行才知道当下是哪一档。
+ *
+ * **`truncated` 与 `unreferenceable` 是事实，可以同时成立，因此两句都摆。** 它们说的是
+ * 同一份已经读到的清单上的两件不同的事：「还有更多没列出来」与「有几份因名字引用不了」。
+ *
+ * **这里从前让 `truncated` 压过 `unreferenceable`，那个优先级是错的**：`uploads/` 里
+ * 超过 500 份文件的用户恰恰最可能在里面找不到东西，而他永远看不到「有几份因名字引用
+ * 不了」——于是他会一直找一份根本不会出现在清单上的文件。两件事都得说。
  */
-function noticeOf(hint: WorkspaceFilesHint | undefined): Notice | undefined {
+function noticesOf(hint: WorkspaceFilesHint | undefined): readonly Notice[] {
   if (hint === undefined) {
-    return undefined;
+    return [];
   }
   if (hint.status === 'failed') {
-    return 'failed';
+    return ['failed'];
   }
   if (hint.status === 'loading') {
-    return 'loading';
+    return ['loading'];
   }
-  if (hint.truncated) {
-    return 'truncated';
-  }
-  return hint.unreferenceable > 0 ? 'unreferenceable' : undefined;
+  return [
+    ...(hint.truncated ? (['truncated'] as const) : []),
+    ...(hint.unreferenceable > 0 ? (['unreferenceable'] as const) : []),
+  ];
 }
 
 export function FilePicker(props: {
@@ -89,20 +97,21 @@ export function FilePicker(props: {
       revealInView(panel, row);
     }
   }, [props.active, props.files]);
-  const notice = noticeOf(props.workspaceFiles);
+  const notices = noticesOf(props.workspaceFiles);
   /*
    * **还在读、或者读不出来时不画空态。** 那两档下的空白不代表"这里没有文件"，
    * 而空态说的恰恰是那句话。
    */
-  const blank = props.files.length === 0 && notice !== 'loading' && notice !== 'failed';
+  const unsettled = notices.includes('loading') || notices.includes('failed');
+  const blank = props.files.length === 0 && !unsettled;
 
   return (
     <div ref={panelRef} className={styles.panel} data-at-menu="true" role="listbox">
-      {notice === undefined ? null : (
-        <div className={styles.notice} data-file-notice={notice}>
+      {notices.map((notice) => (
+        <div key={notice} className={styles.notice} data-file-notice={notice}>
           {NOTICE_TEXT[notice]}
         </div>
-      )}
+      ))}
       {SECTIONS.map((section) => (
         <FileSection
           key={section.origin}

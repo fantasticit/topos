@@ -69,7 +69,7 @@ export interface WorkspaceFileListing {
 
 export async function listWorkspaceFiles(workspaceRoot: string): Promise<WorkspaceFileListing> {
   const dir = path.join(workspaceRoot, DEFAULT_UPLOADS_DIRNAME);
-  const entries = await readDirOrMissing(dir);
+  const entries = await readTopDir(dir);
   if (entries === undefined) {
     return { files: [], truncated: false };
   }
@@ -97,15 +97,41 @@ export async function listWorkspaceFilesFor(
 }
 
 /**
- * 读一层目录。**`undefined` 专门表示「这个目录不存在」**，其余失败原样抛。
+ * 读**顶层**那个 `uploads/`。**`undefined` 只表示一件事：这个目录从没建过。**
  *
- * 两者塌成一个的后果写在文件头上：一次权限错误会被画成一片正常的空白。
+ * 这一层的容忍度**必须比嵌套那一层窄**：顶层 `ENOTDIR` 意味着 `uploads` 这个名字被一份
+ * 文件占着——那是「读不出来」，必须抛（`listWorkspaceFiles` 那条用例正靠它）。同一个码
+ * 在嵌套那一层却是「它已经不在了」，见 {@link readNestedDir}。
+ *
+ * 两档塌成一个的后果写在文件头上：一次权限错误会被画成一片正常的空白。
  */
-async function readDirOrMissing(dir: string): Promise<Dirent[] | undefined> {
+async function readTopDir(dir: string): Promise<Dirent[] | undefined> {
   try {
     return await readdir(dir, { withFileTypes: true });
   } catch (error: unknown) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/**
+ * 读一个**子目录**。`undefined` 表示「走到这儿它已经不在了」。
+ *
+ * 比顶层多吞一个 `ENOTDIR`，因为这里它是**竞态的正常结果**而不是故障：用户正在整理
+ * `uploads/`，把 `照片/` 删掉换成一份同名文件，这一下恰好落在父层 `readdir` 与这次
+ * 递归之间。抛上去的后果不是少一个目录，是**整份列举失败**——另外几百份读得动的文件
+ * 一份也列不出来。
+ *
+ * 判据与 `rowOf` 共用同一个 {@link missingEntry}：同一条路径上的两次系统调用对「它没了」
+ * 给出两套答案，是最难查的那种不一致。
+ */
+export async function readNestedDir(dir: string): Promise<Dirent[] | undefined> {
+  try {
+    return await readdir(dir, { withFileTypes: true });
+  } catch (error: unknown) {
+    if (missingEntry(error)) {
       return undefined;
     }
     throw error;
@@ -123,8 +149,8 @@ async function walk(
     const relative = `${prefix}/${entry.name}`;
     const kind = await entryKindOf(entry, child);
     if (kind === 'directory') {
-      // 走到一半被删掉的目录跳过即可——那不是「读不出来」，是它已经不在了。
-      const nested = await readDirOrMissing(child);
+      // 走到一半没了的子目录跳过即可——那不是「读不出来」，是它已经不在了。
+      const nested = await readNestedDir(child);
       if (nested !== undefined) {
         await walk(child, relative, nested, into);
       }
@@ -164,10 +190,20 @@ export interface DirentLike {
  * 而应答仍是一份「成功的空表」。macOS 的 APFS 与 Linux 的 ext4 上 `d_type` 恒有值，
  * 所以这一档**在开发机上跑不出来**；而工作区放在网络盘上是企业用户的现实场景。
  *
- * **回退必须用 `lstat` 而不是 `stat`。** `stat` 跟着符号链接走，于是
- * `uploads/环 -> ../uploads` 会让遍历无限递归，`uploads/link -> ../../secret.txt` 会
- * 被列成候选、把工作区外的路径塞进发给模型的消息里。`lstat` 看的是链接本身，
- * 它既不是文件也不是目录，落进 `other`——「符号链接一律不列」这条因此仍然成立。
+ * **回退必须用 `lstat` 而不是 `stat`。** `stat` 跟着符号链接走，两条防线同时失守，
+ * 而**两条的形状都比直觉里的绕**（下面这两句量过，不是推的）：
+ *
+ * - `uploads/环 -> .`：遍历顺着链接一层层往下，但**不会真的无限**——内核对符号链接解析
+ *   有层数上限（Darwin 上约 31 层），到了回 `ELOOP`。收敛之前同一份文件已经被重复列了
+ *   几十遍（实测一份文件列出 32 行）。**也不会栈溢出**：每层递归都在 `await` 后面，
+ *   JS 调用栈不增长。
+ * - `uploads/外面那份 -> ../secret.txt`：被列出来之后，进消息的那条路径**看起来仍在
+ *   工作区内**（遍历拼出来的相对路径永远以 `uploads/` 打头，不可能出现字面的 `../`）。
+ *   越界发生在**读的那一刻**——模型顺着它读到的是工作区外的字节。比「消息里出现一条
+ *   工作区外的路径」更隐蔽，因为路径本身看不出任何异常。
+ *
+ * `lstat` 看的是链接本身，它既不是文件也不是目录，落进 `other`——「符号链接一律不列」
+ * 这条因此仍然成立。
  */
 export async function entryKindOf(entry: DirentLike, child: string): Promise<EntryKind> {
   if (entry.isDirectory()) {
@@ -223,10 +259,22 @@ async function rowOf(
   }
 }
 
-/** 「它已经不在了」的两种码。用户正在整理这个目录时，这是常态而不是故障。 */
-function missingEntry(error: unknown): boolean {
+/**
+ * 「它已经不在了」的三种码。用户正在整理这个目录时，这是常态而不是故障。
+ *
+ * - `ENOENT`：删了。
+ * - `ENOTDIR`：路径中间那一段从目录变成了文件（删掉 `照片/` 换一份同名文件就是这一档）。
+ * - `ESTALE`：**NFS 上的规范形态**——「这个文件句柄指向的东西没了」，通常是另一台机器
+ *   删掉了它。
+ *
+ * **`ESTALE` 不是凑数的。** 本模块整段 `lstat` 回退的论证（见 `entryKindOf`）就是为
+ * NFS 这类不给 `d_type` 的文件系统写的；那么同一条路径上必然也会遇到 NFS 专属的错误码。
+ * 漏掉它，那道特意为 NFS 加的防线会被同一个场景里的另一个码从背后绕开：工作区在网络盘
+ * 上、另一台机器删了一份文件，选择器整个塌成「读不出来」——而用户什么都没做错。
+ */
+export function missingEntry(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException).code;
-  return code === 'ENOENT' || code === 'ENOTDIR';
+  return code === 'ENOENT' || code === 'ENOTDIR' || code === 'ESTALE';
 }
 
 /** 新的在前；同一毫秒时按路径定序，好让同一份目录每次列出来的次序一样。 */
