@@ -46,6 +46,18 @@ export type SubagentViewId = string;
  * 可续形态要给出「追问」入口，一次性形态不给——认不出这个值，界面就渲染不出正确的
  * 交互面。这与 `expert`（不透明字符串）的处置不同：专家名至多决定一个标签，
  * 认不出照原样显示即可。
+ *
+ * **后记**：运行时那一侧的形态已经整个撤销，`continuable` 今天**没有生产者**——
+ * 唯一的发送方（`@topos/plugin-subagent` 的 `suite.ts`）恒发 `one-shot`。撤销的论证见
+ * `openspec/changes/topos-rich-preview-and-agent-conversations` 的「撤销」一节与
+ * 那份 change 收口的「已知口子」。
+ *
+ * **闭集与字段都不动**，与 `UserMessageEvent.collaborationMessageId` 同一条裁决：
+ * 协议 v1 只增不减，次版本 9 已经把这两样公示出去，而**盘上已经存在**带
+ * `mode: 'continuable'` 的历史帧。从闭集里划掉一个值，等于让那些帧在新端上解析不过；
+ * 把字段改成可选，等于让"没写"与"写了 one-shot"变成同一件事——而次版本 9 承诺的是
+ * 它必然有值。这条后记是为了让下一个读到"没人发 continuable"的人知道那是裁决而不是
+ * 遗漏：**真要收回，路径是抬主版本。**
  */
 export const SUBAGENT_VIEW_MODES = ['one-shot', 'continuable'] as const;
 export type SubagentViewMode = (typeof SUBAGENT_VIEW_MODES)[number];

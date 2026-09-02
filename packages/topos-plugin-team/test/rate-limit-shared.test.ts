@@ -126,7 +126,6 @@ describe('限流闸的接线', () => {
     const spec = (id: string): SubagentSpec => ({
       id,
       expert: EXPERT.name,
-      mode: 'one-shot',
       task: '去看看超时是多少',
     });
 

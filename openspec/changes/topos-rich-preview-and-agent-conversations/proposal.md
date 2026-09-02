@@ -83,15 +83,40 @@ D5 那条"推翻团队 D5"也一并作废：它给的新边界是"临时询问�
 v1 冻结那条裁决是只增不减，且盘上已经存在带这个字段的日志。两处都留了后记，免得下一个
 人把它当成遗漏顺手删掉——收回它要抬主版本。
 
-### 已知口子：论证依赖的那个死代码，本次没有一并处理
+### 已处理：论证依赖的那个死代码（2026-09-01）
 
-上面第 1 条用「`subagent_ask` / `continuable` 从来没接上线」去论证撤销，而**那两样原样
-留在树上**：`tools.ts` 仍注册 `subagent_ask`，它的描述仍对模型说"它保留着自己的上下文，
-不必重述背景"，`subagent_start` 仍让模型在 `one-shot` / `continuable` 之间选一个**两条路
-都走不到追问**的值——`mode` 并非全然没人读（`registry.ts` 的 `askOne` 靠它分出
-`not-continuable`），但那只是让两个值报的错不同：`one-shot` 撞 `not-continuable`，
-`continuable` 撞 `subagent-not-found`。
+上面第 1 条用「`subagent_ask` / `continuable` 从来没接上线」去论证撤销，而当时**那两样
+原样留在树上**——用一个已知失效的东西论证撤销另一个，同时让它继续对模型撒谎。那条
+不对称已经收掉：**追问与形态整个删除**，用户裁决，分支 `refactor/drop-subagent-ask`。
 
-**这是不对称的**——用一个已知失效的东西论证撤销另一个，同时让它继续对模型撒谎。之所以
-没在本次一并删：它改变模型手上的工具表，是一次独立的产品决定，不该搭在一次撤销的车上。
-立此存照，去留另议。
+**删了什么**（复核后的实际删除面，比当初记的口子多两处）：
+
+- `@topos/plugin-subagent`：`subagent_ask` 工具、它的入参形状与 `subagent_start` 的
+  `mode` 入参；账本的 `askOne` 与 `SubagentSeam.ask` / `SubagentRegistry.ask` /
+  `SubagentLaunch.ask`；`SUBAGENT_MODES` / `SubagentMode` 与 `SubagentSpec.mode` /
+  `RunningSubagent.mode` / `SubagentRecord.mode`；`REPORT_DELIVERIES` / `ReportDelivery`
+  与 `SubagentSpec.delivery`、`ReportInboxOptions.onWake`（**同样从来没有生产者**：
+  `suite.ts` 调 `createReportInbox()` 不传 `onWake`、`inbox.submit(report)` 不传投递方式）；
+  `appendFollowUpQuestion`（零产线调用者）；`prompts/66-subagent.md` 里那句「追问走对应入口」。
+- **错误码删了两个不是一个**：`not-continuable` 与 `already-terminal`。后者当初没记进
+  口子里，而 `askOne` 是它**唯一**的抛出点——`askOne` 一删它就没有生产者了。
+- 消费者一并处理：`@topos/core` 的 `TOOL_CATEGORIES`（`subagent_ask` 那一行）、
+  `@topos/plugin-workflow` 的 `WorkflowSubagentMode` 与 `subagentMode` 入参、
+  `@topos/plugin-team` 用例里那些字面量、`@topos/app` 的三张工具表
+  （图标色调、中文名、入参摘要）。
+
+**保留了什么**，两条，各有各的理由：
+
+1. **`WorkItem.assignee.params.mode` 读得出来。** 工作项是持久数据，盘上已经有一批
+   `params: { expert, mode }` 的记录。`subagentAssignee` 不再写这个键，而
+   `subagentParamsOf` 的判据收窄成只有一条——`expert` 是不是字符串，**多出来的键一律
+   不管**。顺手把"有没有我不认识的键"也算进判据，等于让每一次删字段都变成一次静默的
+   历史数据失效：那些项从此认不出是子代理，不进枚举、不算深度，而没有任何一处会报错。
+   `registry.test.ts` 的「历史记录里的形态键」一节钉住这条，另带一条对照
+   （`expert` 不是字符串仍旧认不出来）。
+2. **协议的 `SubagentStartedEvent.mode` 与 `SUBAGENT_VIEW_MODES` 一个字不动。** 与
+   `UserMessageEvent.collaborationMessageId` 同一条裁决：协议 v1 只增不减，次版本 9
+   已经公示，盘上存在带 `mode: 'continuable'` 的历史帧。唯一的生产者
+   （`suite.ts` 的 `launchOne`）改成恒发 `one-shot`——那不是编一个默认值，是一句实话：
+   今天派出去的每一个子代理都是干完即止。后记写在 `protocol/subagent.ts` 与
+   `protocol/version.ts` 次版本 9 那一条上，免得下一个人把它当遗漏顺手删掉。

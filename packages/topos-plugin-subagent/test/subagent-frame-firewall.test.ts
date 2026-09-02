@@ -52,7 +52,6 @@ const SCOUT: ResolvedExpert = {
 const SPEC: SubagentSpec = {
   id: 'sub-1',
   expert: 'scout',
-  mode: 'one-shot',
   task: '去看看配置里超时是多少',
 };
 
@@ -188,6 +187,16 @@ describe('该上线的那三个事件', () => {
       'scout',
       '去看看配置里超时是多少',
     ]);
+    /*
+     * **`mode` 恒为 `one-shot`。**
+     *
+     * 运行时那一侧的形态已经删了，而协议的这个字段留着不动（v1 只增不减，盘上存在
+     * 带 `continuable` 的历史帧）。留字段就得有人钉住它的取值：不钉的话，这一格
+     * 可以被改成任何一个闭集里的值而整包用例全绿——实测过，`continuable` 一条不红。
+     * 而它一旦发出去就是**对界面的一句假话**：可续形态要摆的是「追问」入口，
+     * 而今天没有任何东西答得了追问。
+     */
+    expect(started?.mode).toBe('one-shot');
   });
 
   it('报告带终态与结论——半成品必须显示得和完成不一样', async () => {

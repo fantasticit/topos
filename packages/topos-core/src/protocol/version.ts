@@ -98,6 +98,11 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *
  *    只是次版本：三条都是**新的事件类型**，老端经 `$unknown` 逃生舱接住并降级——
  *    子代理这一层不显示，退回增补之前的状态。没有任何一端需要改变既有判定。
+ *
+ *    **后记**：`SubagentStartedEvent.mode` 的另一个取值 `continuable` 此后没有生产者了
+ *    ——运行时那一侧的形态整个撤销，唯一的发送方恒发 `one-shot`。**字段、闭集与本条
+ *    说明都不动**：协议只增不减，且盘上已经存在带 `continuable` 的历史帧。理由与
+ *    `collaborationMessageId` 那条后记一字不差，收回要抬主版本。
  *  - **10**：`WorkItemView` 增加 `waivers`——这一项身上生效过的豁免，形状见 `work.ts`
  *    （`topos-work-tree` tasks §9.10）。
  *

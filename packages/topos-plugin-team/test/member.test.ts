@@ -212,13 +212,7 @@ describe('成员执行体', () => {
     const { started } = await runMember('撰稿');
 
     const names = started.tools.map((tool) => tool.name);
-    for (const forbidden of [
-      'subagent_start',
-      'subagent_ask',
-      'subagent_wait',
-      'team_start',
-      'team_create',
-    ]) {
+    for (const forbidden of ['subagent_start', 'subagent_wait', 'team_start', 'team_create']) {
       expect(names, `${forbidden} 不该在成员手上`).not.toContain(forbidden);
     }
     // 对照：黑板必须在——那是它唯一的对外通道。

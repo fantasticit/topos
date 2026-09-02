@@ -183,8 +183,13 @@
 > 下面几条都核实过、不是推测。
 
 - **一次分工派多个专家会连续求证多次。** 本期不做开关，理由见 `design.md` D5。
-- **`continuable` / `subagent_ask` 仍是死代码**，本 change 不碰它们的去留
-  （撤销那份 change 的「已知口子」里立过存照）。
+- ~~**`continuable` / `subagent_ask` 仍是死代码**，本 change 不碰它们的去留。~~
+  **已收（2026-09-01）**：两样连同 `SubagentSpec.mode` / `delivery`、`ReportInboxOptions.onWake`、
+  `appendFollowUpQuestion` 与两个错误码（`not-continuable`、`already-terminal`）整个删除。
+  保留两处：工作项 `params.mode` 仍读得出来（持久数据），协议的
+  `SubagentStartedEvent.mode` 一个字不动（v1 只增不减，生产者改为恒发 `one-shot`）。
+  完整清单见 `openspec/changes/topos-rich-preview-and-agent-conversations/proposal.md`
+  的「已处理：论证依赖的那个死代码」一节。
 - **命令行上这道确认题不再收自由文本。** 这是上一条修法（去掉 `allowCustom`，让两道闸
   按法一致）**明知的代价**：用户要说"哪里不对"，得先选「暂不执行」，再在下一轮说给
   agent 听——不能在同一次作答里连拒绝带理由一起给。桌面那一侧不受影响（`ComposerChoiceCard`

@@ -30,6 +30,7 @@ import {
 import {
   subagentAssignee,
   DEFAULT_MAX_SUBAGENT_DEPTH,
+  SUBAGENT_ASSIGNEE_KIND,
   SubagentError,
   type SubagentReport,
   type SubagentSpec,
@@ -73,7 +74,6 @@ function openStore(root: string): WorkStore {
 
 interface Ctl {
   readonly aborts: (string | undefined)[];
-  readonly asked: string[];
   settle(outcome: SubagentLaunchOutcome): void;
   fail(error: unknown): void;
   /** 装死：收到 abort 也不收尾。用来测中断宽限期。 */
@@ -101,7 +101,7 @@ function controllable(options: { readonly throwOnStart?: Error } = {}): Fake {
       settle = resolve;
       fail = reject;
     });
-    const ctl: Ctl = { aborts: [], asked: [], settle, fail, deaf: false };
+    const ctl: Ctl = { aborts: [], settle, fail, deaf: false };
     ctls.set(spec.id, ctl);
     const handle: SubagentLaunch = {
       done,
@@ -111,14 +111,6 @@ function controllable(options: { readonly throwOnStart?: Error } = {}): Fake {
           settle({ ok: false, reason: reason ?? '被中断' });
         }
       },
-      ...(spec.mode === 'continuable'
-        ? {
-            ask: async (question: string): Promise<SubagentLaunchOutcome> => {
-              ctl.asked.push(question);
-              return { ok: true, summary: `答：${question}` };
-            },
-          }
-        : {}),
     };
     return handle;
   };
@@ -168,7 +160,7 @@ function makeRegistry(
 }
 
 function spec(id: string, extra: Partial<SubagentSpec> = {}): SubagentSpec {
-  return { id, expert: 'researcher', mode: 'one-shot', task: `任务 ${id}`, ...extra };
+  return { id, expert: 'researcher', task: `任务 ${id}`, ...extra };
 }
 
 /** 抓拒绝码。断言码而不是断言文案——文案改一次措辞，用例就该继续成立。 */
@@ -558,7 +550,7 @@ describe('孤儿', () => {
     await seed(store, {
       id: 'ghost',
       status: 'in_progress',
-      assignee: subagentAssignee('researcher', 'one-shot'),
+      assignee: subagentAssignee('researcher'),
     });
     const harness = makeRegistry(store, controllable().launch, { lifecycleId: 'life-9' });
 
@@ -583,46 +575,58 @@ describe('孤儿', () => {
   });
 });
 
-// ── 7. 一次性与可续在账本上分得开 ─────────────────────────────────────────
+// ── 7. 老记录读得出来 ─────────────────────────────────────────────────────
 
-describe('两种形态', () => {
-  it('对一次性形态追问被拒', async () => {
+/**
+ * **工作项是持久数据**，盘上已经有一批 `params: { expert, mode }` 的子代理记录——
+ * `mode` 是已经撤销掉的那个形态（一次性 / 可续）。撤销它的时候，账本这一侧只准
+ * **不再写**，不准变得**读不出来**。
+ *
+ * 这一节此前是「一次性与可续在账本上分得开」，那三条走的全是 `registry.ask`——
+ * 而那条路在产线上从来没通过（启动器不给 `ask`），三条绿灯靠的是一个自带 `ask`
+ * 的替身。形态删了，判据换成真正还要守的这一条。
+ */
+describe('历史记录里的形态键', () => {
+  it('一条带 mode 的老记录仍被认成子代理：进得了枚举，也算得上深度', async () => {
     const root = await makeRoot();
-    const harness = makeRegistry(openStore(root), controllable().launch);
-    await harness.registry.start(spec('s1', { mode: 'one-shot' }));
+    const store = openStore(root);
+    await seed(store, {
+      id: 'old-1',
+      status: 'in_progress',
+      // **手拼**，不走 `subagentAssignee`：那个函数今天已经不写 `mode` 了，
+      // 用它造样本等于把这条用例测成一句同义反复。
+      assignee: {
+        kind: 'extension',
+        extKind: SUBAGENT_ASSIGNEE_KIND,
+        params: { expert: 'researcher', mode: 'continuable' },
+      },
+    });
+    const harness = makeRegistry(store, controllable().launch);
 
-    expect(await codeOf(harness.registry.ask('s1', '再说说'))).toBe('not-continuable');
+    const listed = await harness.registry.descendants();
+
+    expect(listed.map((record) => record.id)).toEqual(['old-1']);
+    expect(listed[0]?.expert).toBe('researcher');
+    expect(listed[0]?.status).toBe('running');
+    // 认得出才算得上深度：认不出来的话它在链上是透明的，后代的深度会少一层。
+    expect(await harness.registry.depthOf('old-1')).toBe(1);
   });
 
-  it('可续形态答得出追问，且账本上仍在飞', async () => {
+  it('对照：`expert` 不是字符串的记录仍旧认不出来——放宽的只是"多出来的键"', async () => {
     const root = await makeRoot();
-    const fake = controllable();
-    const harness = makeRegistry(openStore(root), fake.launch);
-    await harness.registry.start(spec('s1', { mode: 'continuable' }));
+    const store = openStore(root);
+    await seed(store, {
+      id: 'broken-1',
+      status: 'in_progress',
+      assignee: {
+        kind: 'extension',
+        extKind: SUBAGENT_ASSIGNEE_KIND,
+        params: { expert: 42, mode: 'one-shot' },
+      },
+    });
+    const harness = makeRegistry(store, controllable().launch);
 
-    const answer = await harness.registry.ask('s1', '第二个问题');
-
-    expect(answer.summary).toBe('答：第二个问题');
-    expect(fake.of('s1').asked).toEqual(['第二个问题']);
-    expect((await harness.registry.descendants())[0]?.status).toBe('running');
-    // 形态写进了账本本身，换实例读盘也分得出来。
-    const listed = await makeRegistry(
-      openStore(root),
-      controllable().launch,
-    ).registry.descendants();
-    expect(listed[0]?.mode).toBe('continuable');
-  });
-
-  it('已收尾的可续子代理不能再追问', async () => {
-    const root = await makeRoot();
-    const fake = controllable();
-    const harness = makeRegistry(openStore(root), fake.launch);
-    await harness.registry.start(spec('s1', { mode: 'continuable' }));
-    fake.of('s1').settle({ ok: true, summary: '完事' });
-    await waitFor(() => harness.reports.length === 1);
-
-    expect(await codeOf(harness.registry.ask('s1', '再来一句'))).toBe('already-terminal');
-    expect(await codeOf(harness.registry.ask('nope', '在吗'))).toBe('subagent-not-found');
+    expect(await harness.registry.descendants()).toEqual([]);
   });
 });
 
