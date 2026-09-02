@@ -1,5 +1,10 @@
 /**
- * 子代理的模型工具面：`subagent_start` / `subagent_ask` / `subagent_wait` / `subagent_experts`。
+ * 子代理的模型工具面：`subagent_start` / `subagent_wait` / `subagent_experts`。
+ *
+ * 这里从前还有第四件 `subagent_ask`（向可续子代理追问）。**整个删了**：它背后那条路
+ * 从来没接通过（产线的启动器不给 `ask`），而它的描述仍在对模型说"它保留着自己的
+ * 上下文，不必重述背景"——一件永远失败的工具摆在工具表里，比没有这件工具更贵。
+ * `subagent_start` 的 `mode` 入参跟着一起删：两个取值走不到不同的地方。
  *
  * **判据只有一条——输入输出比超过十比一才值得。** 这句话必须写进工具描述里让模型看见：
  * 为并行而并行不划算，子代理没有主上下文，方向做错的返工比省下的时间更贵。
@@ -31,14 +36,9 @@ import { stringField, toolFailure } from '@topos/core/extension';
 import { isTerminalStatus, type WorkItem, type WorkStore } from '@topos/plugin-work';
 
 import type { SubagentRegistry } from './registry.js';
-import { SubagentError, subagentParamsOf, type SubagentMode } from './types.js';
+import { SubagentError, subagentParamsOf } from './types.js';
 
-export const SUBAGENT_TOOL_NAMES = [
-  'subagent_start',
-  'subagent_ask',
-  'subagent_wait',
-  'subagent_experts',
-] as const;
+export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_wait', 'subagent_experts'] as const;
 export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 
 /** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
@@ -126,10 +126,6 @@ export interface SubagentToolsOptions {
 const START_SCHEMA: ToolInputSchema = {
   properties: {
     expert: { description: '专家名。决定它的工具面、提示词与文件效果模式。', type: 'string' },
-    mode: {
-      description: 'one-shot（干完即止，缺省）或 continuable（之后可以追问）。',
-      type: 'string',
-    },
     [SUBAGENT_RETRY_OF_FIELD]: {
       description:
         '这次是哪一个失败子代理的重发，填它的标识。原项会被改成已取消并注明由谁接手，' +
@@ -153,15 +149,6 @@ const WAIT_SCHEMA: ToolInputSchema = {
     },
   },
   required: [],
-  type: 'object',
-};
-
-const ASK_SCHEMA: ToolInputSchema = {
-  properties: {
-    id: { description: '要追问的子代理标识。', type: 'string' },
-    question: { description: '追问的内容。', type: 'string' },
-  },
-  required: ['id', 'question'],
   type: 'object',
 };
 
@@ -605,11 +592,6 @@ function startTool(options: SubagentToolsOptions): Tool {
       if (expert === undefined || expert === '' || task === undefined || task === '') {
         return toolFailure('invalid-input', 'expert 与 task 都必须是非空字符串。');
       }
-      const raw = stringField(input, 'mode') ?? 'one-shot';
-      if (raw !== 'one-shot' && raw !== 'continuable') {
-        return toolFailure('invalid-input', 'mode 只能是 one-shot 或 continuable。');
-      }
-      const mode: SubagentMode = raw;
       const rawRetry = stringField(input, SUBAGENT_RETRY_OF_FIELD);
       const retryOf = rawRetry === undefined || rawRetry === '' ? undefined : rawRetry;
 
@@ -653,7 +635,6 @@ function startTool(options: SubagentToolsOptions): Tool {
         const running = await options.registry.start({
           id: options.newId(),
           expert,
-          mode,
           task,
           parentId: SUBAGENT_CONTAINER_ID,
           ...(retryOf === undefined ? {} : { retryOf }),
@@ -666,7 +647,7 @@ function startTool(options: SubagentToolsOptions): Tool {
         return {
           ok: true,
           output:
-            `已起子代理 #${running.id}（专家 ${running.expert}，${running.mode}）。` +
+            `已起子代理 #${running.id}（专家 ${running.expert}）。` +
             `${
               retryOf === undefined
                 ? ''
@@ -676,27 +657,6 @@ function startTool(options: SubagentToolsOptions): Tool {
             '没有别的活就调用 `subagent_wait` 等它回来**——不等就收尾的话，' +
             '这一轮会在它说话之前结束，而用户拿到的是一个没有结论的答复。',
         };
-      } catch (error) {
-        return failureOf(error);
-      }
-    },
-  };
-}
-
-function askTool(options: SubagentToolsOptions): Tool {
-  return {
-    description: '向一个 continuable 的子代理追问。它保留着自己的上下文，不必重述背景。',
-    inputSchema: ASK_SCHEMA,
-    name: 'subagent_ask',
-    async execute(input: unknown): Promise<ToolResult> {
-      const id = stringField(input, 'id');
-      const question = stringField(input, 'question');
-      if (id === undefined || id === '' || question === undefined || question === '') {
-        return toolFailure('invalid-input', 'id 与 question 都必须是非空字符串。');
-      }
-      try {
-        const report = await options.registry.ask(id, question);
-        return { ok: true, output: report.summary };
       } catch (error) {
         return failureOf(error);
       }
@@ -774,5 +734,5 @@ function waitTool(options: SubagentToolsOptions): Tool {
 }
 
 export function createSubagentTools(options: SubagentToolsOptions): readonly Tool[] {
-  return [startTool(options), askTool(options), waitTool(options), expertsTool(options)];
+  return [startTool(options), waitTool(options), expertsTool(options)];
 }

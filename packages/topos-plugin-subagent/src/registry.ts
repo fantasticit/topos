@@ -14,7 +14,7 @@
  *     "本进程还握着谁的把手"，不是账本。
  *  2. **本模块不驱动执行**。起子会话、跑循环是主持人（§5）的活，这里只吃一个注入的
  *     启动函数，拿它给的 `done` 与 `abort`。换成"向别处委托一轮对话"，本文件一行不改。
- *  3. **本模块不投递报告**。静默入库还是唤醒父代理是 `subagent/report.ts` 的裁量，
+ *  3. **本模块不投递报告**。报告怎么进父代理的上下文是 `subagent/report.ts` 的裁量，
  *     这里只把结局交出去（`onSettled`）。
  */
 import type { ExpertName } from '@topos/core';
@@ -35,7 +35,6 @@ import {
   type InterruptAuthority,
   type RunningSubagent,
   type SubagentId,
-  type SubagentMode,
   type SubagentReport,
   type SubagentSeam,
   type SubagentSpec,
@@ -44,12 +43,15 @@ import {
   subagentParamsOf,
 } from './types.js';
 
-/** 一次启动的把手。`abort` 必须**真的把它停掉**，不是把记录标一下。 */
+/**
+ * 一次启动的把手。`abort` 必须**真的把它停掉**，不是把记录标一下。
+ *
+ * 这里从前还有一个可选的 `ask`（可续形态的追问通道）。**产线唯一的启动器从来没给过它**，
+ * 于是那条路径必然落到「本进程里没有这个子代理的会话」——删了，连同形态本身。
+ */
 export interface SubagentLaunch {
   readonly done: Promise<SubagentLaunchOutcome>;
   abort(reason?: string): void;
-  /** 可续形态的追问通道。一次性形态没有这个方法。 */
-  ask?(question: string): Promise<SubagentLaunchOutcome>;
 }
 
 export type SubagentLaunchOutcome =
@@ -66,7 +68,6 @@ export interface SubagentRecord {
   readonly id: SubagentId;
   readonly parentId?: WorkId | undefined;
   readonly expert: ExpertName;
-  readonly mode: SubagentMode;
   readonly status: SubagentStatus;
   /** 工作项那一侧的原值。`pending` / `blocked` 都并入 `running`（"尚未收尾"），此处不丢。 */
   readonly workStatus: WorkStatus;
@@ -192,7 +193,6 @@ function toRecord(
     id: item.id,
     ...(item.parentId === undefined ? {} : { parentId: item.parentId }),
     expert: params.expert,
-    mode: params.mode,
     status: statusOf(item.status),
     workStatus: item.status,
     depth: chainDepth(index, item.id),
@@ -412,7 +412,7 @@ async function settleEntry(
   }
 }
 
-// ── 三个动作 ──────────────────────────────────────────────────────────────
+// ── 两个动作 ──────────────────────────────────────────────────────────────
 
 async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> {
   const items = await ctx.store.load();
@@ -431,7 +431,7 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
     detail: spec.task,
     status: 'in_progress',
     scope: ctx.scope,
-    assignee: subagentAssignee(spec.expert, spec.mode),
+    assignee: subagentAssignee(spec.expert),
     origin: { kind: 'model' },
     // 记下持有者：没有它，一条重启后仍写着"进行中"的记录没有任何办法自证。
     lifecycleId: ctx.lifecycleId,
@@ -443,7 +443,6 @@ async function startOne(ctx: Ctx, spec: SubagentSpec): Promise<RunningSubagent> 
   const info: RunningSubagent = {
     id: spec.id,
     expert: spec.expert,
-    mode: spec.mode,
     startedAt: ctx.now(),
     depth,
   };
@@ -519,47 +518,15 @@ async function interruptOne(
   return true;
 }
 
-async function askOne(ctx: Ctx, id: SubagentId, question: string): Promise<SubagentReport> {
-  const record = await findRecord(ctx, id);
-  if (record.mode !== 'continuable') {
-    throw new SubagentError(
-      'not-continuable',
-      `子代理 ${id} 是一次性形态，只回报一次结论；要追问请以 continuable 形态起它`,
-    );
-  }
-  if (record.status !== 'running') {
-    throw new SubagentError('already-terminal', `子代理 ${id} 已以 ${record.status} 收尾`);
-  }
-  const entry = ctx.running.get(id);
-  if (entry?.launch.ask === undefined) {
-    throw new SubagentError(
-      'subagent-not-found',
-      `本进程里没有子代理 ${id} 的会话；可续形态不跨进程存活`,
-    );
-  }
-  const outcome = await entry.launch
-    .ask(question)
-    .catch((error: unknown): SubagentLaunchOutcome => ({ ok: false, reason: messageOf(error) }));
-  if (!outcome.ok) {
-    // 追问这一轮炸了就把它整个记成失败：本层无从判断那是不是一次瞬时故障，
-    // 而"报告说失败、账本说在飞"这种自相矛盾比多杀一个子代理更贵。
-    await settleEntry(ctx, entry, outcome);
-    return {
-      id,
-      expert: record.expert,
-      status: 'failed',
-      summary: outcome.summary ?? '',
-      reason: outcome.reason,
-    };
-  }
-  return {
-    id,
-    expert: record.expert,
-    status: 'completed',
-    summary: outcome.summary,
-    ...(outcome.locator === undefined ? {} : { locator: outcome.locator }),
-  };
-}
+/*
+ * 这里从前还有第三个动作 `askOne`（向可续子代理追问）。**整个删了**——它必然落到
+ * 「本进程里没有这个子代理的会话」这句错话上，因为产线唯一的启动器压根不给 `ask`。
+ *
+ * 它是 `not-continuable` 与 `already-terminal` 这两个码**唯一**的抛出点，因此两个码
+ * 跟着一起从 `SUBAGENT_ERROR_CODES` 上删掉。留下的三个各有活的抛出点
+ * （`depth-exceeded` 在 `startOne`、`subagent-not-found` 在 `findRecord`、
+ * `interrupt-forbidden` 在 `interruptOne`）。
+ */
 
 export function createSubagentRegistry(options: SubagentRegistryOptions): SubagentRegistry {
   const ctx: Ctx = {
@@ -578,7 +545,6 @@ export function createSubagentRegistry(options: SubagentRegistryOptions): Subage
 
   return Object.freeze({
     start: (spec: SubagentSpec): Promise<RunningSubagent> => startOne(ctx, spec),
-    ask: (id: SubagentId, question: string): Promise<SubagentReport> => askOne(ctx, id, question),
     interrupt: (id: SubagentId, by: InterruptAuthority, reason?: string): Promise<boolean> =>
       interruptOne(ctx, id, by, reason),
 

@@ -43,7 +43,6 @@ const SCOUT: ResolvedExpert = {
 const SPEC: SubagentSpec = {
   id: 'sub-1',
   expert: 'scout',
-  mode: 'one-shot',
   task: '去看看配置里超时是多少',
 };
 

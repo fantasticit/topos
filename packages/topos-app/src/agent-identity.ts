@@ -238,7 +238,6 @@ const TOOL_IDENTITY: Readonly<Record<string, Omit<AgentIdentity, 'label'>>> = {
   // 色调担起区分：看图是读、画图是写，与 `memory_search`/`memory_write` 同一条路数。
   image_generate: { tone: 'violet', icon: 'image' },
   subagent_start: { tone: 'violet', icon: 'users-round' },
-  subagent_ask: { tone: 'violet', icon: 'messages-square' },
   subagent_wait: { tone: 'violet', icon: 'hourglass' },
   subagent_experts: { tone: 'violet', icon: 'telescope' },
   workflow_load: { tone: 'cyan', icon: 'workflow' },

@@ -153,7 +153,12 @@ function launchOne(deps: {
       subagentStartedEvent({
         id: spec.id,
         expert: spec.expert,
-        mode: spec.mode,
+        /*
+         * **恒为一次性**：运行时那一侧的「形态」已经删了（`types.ts` 里那段说明），
+         * 今天派出去的每一个子代理都是干完即止。协议的 `mode` 字段留着不动——
+         * 协议 v1 只增不减，收回它要抬主版本（`protocol/subagent.ts` 的后记）。
+         */
+        mode: 'one-shot',
         task: spec.task,
       }),
     );
