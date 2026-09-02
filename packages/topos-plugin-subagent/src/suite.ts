@@ -277,7 +277,8 @@ export function createSubagentSuite(
     launch,
     lifecycleId: config.lifecycleId,
     ...(config.maxDepth === undefined ? {} : { maxDepth: config.maxDepth }),
-    // 结局进收件箱，**投递方式由收件箱那一侧决定**——账本不认识"静默还是唤醒"。
+    // 结局进收件箱。**收件箱一律静默**（`report.ts` 第一条纪律：完成时只入队，既不喊人
+    // 也不往父代理的流里写）——「投递方式」这个概念已经整个删掉，没有第二种走法可选。
     onSettled: (report) => {
       /*
        * 收尾要发**两条**，不是一条。

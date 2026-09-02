@@ -1,3 +1,28 @@
+import { configure } from '@testing-library/react';
+
+/**
+ * **等待窗对齐超时线，改的是"等多久"，不是"断言多严"。**
+ *
+ * `vitest.config.ts` 把 `testTimeout` 抬到了 20 秒，理由写在那儿：这个包的用例大多渲染
+ * 整个 `App` 并驱动真实用户事件，根目录 `pnpm test` 六个包并行时最慢的一条要跑 4.9 秒。
+ * **但 `waitFor` 不看 `testTimeout`**——它看的是 `@testing-library/dom` 自己的
+ * `asyncUtilTimeout`，缺省 **1000 毫秒**（`dist/config.js` 里那个字面量）。于是一条
+ * 20 秒的用例超时线，保护不了一条 1 秒的等待窗：负载一上来，先断的永远是这一档，
+ * 而屏幕上打出来的是一句"元素没出现"的断言失败，看不出真正的原因是机器忙。
+ *
+ * 抬到 5 秒**不掩盖真卡死**，判据是两条同时成立：
+ *
+ *  1. 一个**永远不可能满足**的 `waitFor` 照样红，只是晚 4 秒——它红在自己的断言上，
+ *     不是红在 vitest 超时上（5 秒仍远在 20 秒线内，实测过）；
+ *  2. 5 秒仍然小于 `testTimeout`，因此"等待窗吃掉整条用例的时间预算"这种形态不会出现
+ *     ——真挂死的用例最终仍由 20 秒那道线判。
+ *
+ * 唯一如实的代价：一次**本该 1 到 5 秒之间就红**的真回归（比如某个交互真的慢了 3 秒）
+ * 会被判绿。这个包里没有任何一条用例断言延迟，也没有任何一条把渲染耗时当契约，
+ * 所以这一格换来的是"红了就是真的有问题"，与 `testTimeout` 那次抬升是同一笔账。
+ */
+configure({ asyncUtilTimeout: 5_000 });
+
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({

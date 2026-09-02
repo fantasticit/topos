@@ -477,9 +477,22 @@ function expertFactsOf(resolved: ResolvedExpert): string {
  * 之后在下一轮说。桌面那一侧一个字没变——`ComposerChoiceCard` 的「其他补充」输入框
  * 根本不读 `allowCustom`，自由文本那条路在那边照旧通着。
  *
- * **自由文本本身仍旧视为不同意 + 理由**（桌面那条路）：不做成"用户直接改写任务说明"，
- * 是因为那会让模型的上下文与实际派出去的任务不一致，它对回来那份报告的解读就建在
- * 一个错误前提上。
+ * ## 末句为什么是「随后在下一条消息中说明」，不是「并说明」
+ *
+ * 「选一个选项**并且**同时给理由」在**两个宿主上都做不到**，实测过：
+ *
+ *  - **命令行**：去掉 `allowCustom` 之后走 `choiceAnswer` 那一支，而
+ *    `render/prompt.tsx` 里那行草稿框的渲染条件是
+ *    `choices.length > 0 && !allowCustom && !multiple` → 整块不渲染。用户读到"并说明"，
+ *    屏幕上根本没有能写字的地方；
+ *  - **桌面**：`ComposerChoiceCard` 点选项时 `onClick` 直接 `pick(choice)` **当场提交**，
+ *    草稿一并丢弃；回车走的 `submit` 是 `draft !== '' ? text : pick(active)` 的**二选一**。
+ *
+ * 因此那句话只能指向**下一轮**——两端都成立，且不把用户导向一个按不出来的动作。
+ *
+ * **自由文本本身仍旧视为不同意 + 理由**（桌面「只写字不选项」那条路，`dispatchRefusal`
+ * 的 `reason` 分支是活代码）：不做成"用户直接改写任务说明"，是因为那会让模型的上下文
+ * 与实际派出去的任务不一致，它对回来那份报告的解读就建在一个错误前提上。
  */
 function confirmRequest(expert: string, task: string, resolved: ResolvedExpert): InputRequest {
   return {
@@ -491,7 +504,7 @@ function confirmRequest(expert: string, task: string, resolved: ResolvedExpert):
       '执行结果完全取决于这段说明是否完整。\n\n' +
       `${task}\n\n` +
       '确认无误请选择「开始执行」；需要调整请选择「暂不执行」，' +
-      '并说明需要修改的地方，该内容会作为改写任务说明的依据。',
+      '随后在下一条消息中说明需要修改的地方，该内容会作为改写任务说明的依据。',
     /*
      * **拒绝在前、同意在后。** 顺序即默认项，理由见上。换回去的后果在
      * `subagent-dispatch-confirm.test.ts` 与 `topos-app` 那条回车用例上各红一次。

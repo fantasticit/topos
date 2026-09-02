@@ -91,7 +91,10 @@ export interface SubagentRegistryOptions {
   readonly interruptGraceMs?: number | undefined;
   /** 子代理工作项的作用域。缺省会话级。 */
   readonly scope?: WorkScope | undefined;
-  /** 结局出口。**投递方式不在这里决定**。 */
+  /**
+   * 结局出口。**账本只管把结论交出去，交出去之后怎么走不归它管**——
+   * 今天唯一的下家是 `suite.ts` 里那个收件箱，而它一律静默（`report.ts` 第一条纪律）。
+   */
   readonly onSettled?: ((report: SubagentReport) => void | Promise<void>) | undefined;
   readonly now?: (() => number) | undefined;
 }

@@ -216,6 +216,17 @@ describe('派子代理之前的那一次确认', () => {
     expect(result.output).not.toContain(label);
   });
 
+  /**
+   * **「只写字、不选选项」是桌面上唯一能当场给出理由的按法**，这一条守的就是它。
+   *
+   * 它与上一条（选中了选项 → 标签不得进正文）是**一对**，两条各守 `reasonOfAnswer`
+   * 里 `picked` 那道判定的一个方向：把 `picked` 恒判成真，这一条红；恒判成假，
+   * 上一条红。少任何一条，那道判定都能被改成一个常量而整套用例照绿。
+   *
+   * 形状取自 `ComposerChoiceCard.submit`：草稿非空时递的是 `{ kind: 'text', value }`，
+   * 一个 `choiceId` 都不带——**点选项与写字在那张卡上是互斥的两条路**
+   * （点选项的 `onClick` 当场提交并丢弃草稿），确认卡的末句因此只指得到下一轮。
+   */
   it('用户直接写的那句话原样回到模型手里，成为它改写任务说明的依据', async () => {
     const reason = '范围太大，只看 A 模块的入口就够了';
     const harness = await makeStart({

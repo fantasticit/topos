@@ -144,9 +144,10 @@
       `topos-cli` 的 `prompt.test.tsx` 反过来钉住（变异：把 `^:(\d+)$` 放宽成
       `^:?(\d+)$` → **红 1 条**）。
       **如实记下的代价**：命令行上这道题**不再收自由文本**，用户要说"哪里不对"得选
-      「暂不执行」之后在下一轮说；提示词末句因此从"或直接写下…原样回传"改成
-      "并说明需要修改的地方"，两个宿主上都成立。**桌面那一侧一个字没变**——
-      `ComposerChoiceCard` 的「其他补充」输入框根本不读 `allowCustom`。
+      「暂不执行」之后在下一轮说；确认卡末句因此跟着改（**改成什么见第 11 节**——
+      这里第一版写的"并说明需要修改的地方"描述了一个两个宿主都做不到的动作，
+      已在同一份收口里改掉）。**桌面那一侧一个字没变**——`ComposerChoiceCard` 的
+      「其他补充」输入框根本不读 `allowCustom`。
       变异（把 `allowCustom: true` 加回去）→ **红 2 条**（`plugin-subagent` 1 条 +
       `topos-cli` 那条端到端 1 条）
 - [x] **命令行那侧的接线补上真用例**：`subagent-dispatch-confirm.test.ts` 加一条
@@ -206,6 +207,118 @@
       分支各有各的用例守着，但也说明按文本做变异在这里会打偏，得按行号下手。
 - [x] 受影响五个包的 `vitest run` 与根 `pnpm build` / `pnpm lint` / `pnpm typecheck` 全绿
 
+## 10. 无人值守的审批那一档（`design.md` D9）
+
+> 这一节此前**一行都没有**，判据与变异结果只活在 `design.md` 的散文里，与本文件
+> 「每块都在 tasks 里留下变异检验记录」的形态不一致。补齐；数字是这次实跑出来的。
+
+- [x] **落点是「不装」，不是「装一个恒回 `unavailable` 的」**：`run-driver.ts` 抽出
+      `permissionSlotOf`，`submit.preapproval !== undefined` 时返回 `{}`（`permission`
+      这一格空着）。理由见 D9：`applyPreapproval` 认的是 `decision === 'unavailable'`
+      **且** `cause === 'no-channel'` 两条同时成立，而一个恒回 `unavailable` 的应答方
+      给出的成因是 `answered`——照抄 D6 的形状在这里够不着那一档
+- [x] **撤掉卡片之后屏幕上留一条 `RUN_UNATTENDED`**，形态照抄 `RUN_UNCONFINED`：逐次一条，
+      不是在任务配置里说一次就算数。它是这件事在桌面端**唯一**的痕迹——审批不放行时
+      工具结局是 `rejected`，而界面只把 `error` 那一档标成失败，理由躺在
+      `tool.finished.error.message` 里一个字都不渲染
+- [x] **四条验收判据**（`packages/topos-host/test/automation/unattended-approval.test.ts`，
+      走的是 `loop.tick` → `dispatch` → `host.submit` → `defaultDriver` 那条真路，
+      不是替身）：
+  1. **这一轮真的收尾了**——挂着的形态就是等不到 `idle`，因此"等到了"本身即断言
+     （挂住时这条以 vitest 超时变红，而不是靠一句墙钟 sleep 去猜）；
+  2. **一次都没打扰任何人**——`askedIds` 是空表且相位里没有 `needs-input`；
+  3. **安全结果一个字没松**——判据落在"命令到底交给沙箱没有"（按 `sessionId` 挑策略，
+     把 `sandboxUsable` 那次探针排除掉），不看结果文案；
+  4. **负控制**：有人在场那条路一个字不变（照旧发请求帧、照旧置为等输入、照旧不执行、
+     且**不**打这条通知）。少了它，前三条在"权限闸被整块拆掉"时同样全绿
+- [x] **变异一（把那道判据整个拿掉，无人值守也照装应答方）→ 红 3 条**，
+      而且**形态正是那条口子本身**：三条各挂到 vitest 的 30 秒超时才红（本地实测
+      30007 / 30002 / 30008 毫秒），负控制那条照旧绿。`cp` 备份 → 覆盖还原 →
+      `shasum -c` 逐字节确认
+- [x] **变异二（照抄 D6 的形状：装一个恒回 `unavailable` 的应答方）→ 一条都没红，
+      如实记。** 这不是断言不够狠，是**今天这个区别在宿主这一层不可观察**：
+      `automation/dispatch.ts` 的 `preapprovalOf` 把 `allowedViolations` 写死成空表，
+      于是 `isPreapprovable` 对任何类别都为假，两种写法的最终结局逐字节相同
+      （都不执行、都不问人、都打那条通知）。
+      **有区分力的那一层在 core，且已经守着**：
+      `packages/topos-core/test/security/preapproval.test.ts` 的
+      「活着的应答方回 `unavailable` 时不放行——那条通道是通的，只是它自己说没有」
+      直接断言 `cause === 'answered'`，注释里写着"只看 decision 的实现会在这里放行"。
+      **分工因此是清楚的**：core 守"成因必须是 `no-channel`"，宿主守"这一格空着"，
+      而后者要变得可观察，得等 `allowedViolations` 不再恒为空表——**那一天正是它开始
+      要紧的那一天**。这一格记进「已知口子」
+
+## 11. 合并前收口：独立评审回报的六条
+
+- [x] **F1（中）确认卡的提示词指着一条两个宿主都走不通的路。** 上一版末句是
+      「选择「暂不执行」，**并**说明需要修改的地方」——**两端都做不到**，逐条复核过：
+      命令行去掉 `allowCustom` 之后走 `choiceAnswer` 那一支，而 `render/prompt.tsx` 里
+      草稿框的渲染条件是 `choices.length > 0 && !allowCustom && !multiple` → **整块不渲染**，
+      用户读到"并说明"而屏幕上没有能写字的地方；桌面 `ComposerChoiceCard` 点选项的
+      `onClick` 直接 `pick(choice)` **当场提交**并丢弃草稿，回车走的 `submit` 是
+      `draft !== '' ? text : pick(active)` 的**二选一**。
+      改成「**随后在下一条消息中说明**需要修改的地方，该内容会作为改写任务说明的依据」
+      ——两端都成立，且不把用户导向一个按不出来的动作。`dispatchRefusal` 的 `reason`
+      分支**照旧是活代码**（桌面「只写字、不选选项」那条路），一个字没动
+- [x] **F1 的用例落点：不去断言那句话怎么写**（表现层断言，且措辞一改就红），
+      改为**确认那对对照用例在**——`subagent-dispatch-confirm.test.ts` 里
+      「用户直接写的那句话原样回到模型手里」（只写字 → `reason` 非空）与
+      「用户不同意时一条工作项都不落」+「应答里带的是 choiceIds 时」（选了选项 →
+      标签不得进正文，即 `reason` 为空）。两条各守 `reasonOfAnswer` 里 `picked`
+      那道判定的一个方向，**已存在，不重复造**；补了一段注释把这层对照关系写明。
+      变异（`picked` 恒为 `false`）→ **红 2 条**；（`picked` 恒为 `true`）→ **红 1 条**
+      ——两个方向各打中一边，说明那道判定改不成常量
+- [x] **F2（中）`tasks.md` 里那条口子既宣布已修、又留在「没修」清单上。** 划删除线 +
+      标「已收」，指向第 10 节。**顺带更正它自己一处不实**：说的"**永久**挂起"不成立，
+      真实形态是五分钟超时判 `rejected` / `timeout`（`settleWithin` +
+      `DEFAULT_APPROVAL_TIMEOUT_MS`）。**注意这与 S2 那条不同**：`ask` 那一档没有任何
+      超时包裹（`dispatchRefusal` 直接 `await ask(...)`、宿主 `parkPermission` 到底），
+      S2 写的"永久卡死"逐字成立
+- [x] **F2 顺带核实其余条目。** 第 7 节那条改法记录里写着"提示词末句因此改成『并说明
+      需要修改的地方』，两个宿主上都成立"——**那句话正是 F1**，已改成指向第 11 节。
+      「已知口子」其余各条逐条读过，**没有第二条已经不成立的**
+- [x] **F3（低）`tasks.md` 缺 D9 的任务条目**：补成第 10 节，判据逐条从
+      `unattended-approval.test.ts` 读出来写，变异两发当场实跑
+- [x] **F4（低）两处注释停在删除前的状态**：`suite.ts` 的
+      「投递方式由收件箱那一侧决定」与 `registry.ts` 的「投递方式不在这里决定」——
+      `ReportDelivery` / `REPORT_DELIVERIES` / `onWake` / `ReportInboxOptions` 整个删掉
+      之后，**全仓不再有"投递方式"这个概念**，两句话各自描述了一个不存在的分工。
+      按 `report.ts` 文件头的口径改准（收件箱一律静默，没有第二种走法）。
+      **grep 一遍的结果**：`投递方式` / `onWake` / `ReportDelivery` 剩下的命中全是
+      `report.ts` 里的过去式后记（正确），外加两个仍然活着的类型
+      `ReportDeliveryPort` / `ReportDeliveryResult`（与被删的那个概念同名不同物）。
+      **另外揪出一处**：`protocol/member.ts` 说「子代理的形态字段决定给不给「追问」入口」
+      是现在时，而那套运行干预已整个撤销——改成过去式并指向 `subagent.ts` 里
+      `SUBAGENT_VIEW_MODES` 那条后记
+- [x] **F5（低）第三道确认闸对齐了。** 选的是**顺手对齐**而不是「刻意不动」：
+      `@topos/plugin-app-theme` 的 `consented` 从 `[换, 不换]` 改成 `[暂不更改, 更改]`
+      ——顺序对齐另两道（拒绝落在 `choices[0]`，也就是桌面上"随手一个回车"的落点），
+      标签一并从口语抬到企业级（`rules/user-facing-copy.md` 第二条），
+      与 `skill_install` 那次「装 / 不装」→「暂不安装 / 安装」是同一刀。
+      **动词落在「更改」上**：`consented` 同时服务 `theme_apply` 与 `theme_typography`，
+      写「切换」对后者不成立。`config.ts` 里那句「与 `SKILL_INSTALL_CHOICES` 同一条规矩」
+      从前是句空话（两边顺序不一样），现在真的一样了，注释一并改准。
+      **判断依据如实写在 `consented` 上**：换外观确实可逆、无持久授权含义，所以对齐的
+      理由不是风险量级，是**同一类闸不许留两种顺序**。
+      新用例「第一个选项是不改那个」照另两道的写法，断言落在顺序上不落在标签上，
+      前面先钉住"这道题真的有两个选项"（否则空表上恒真）。
+      变异（换回同意在前）→ **红 1 条**；`cp` 备份 → 覆盖还原 → `shasum -c` 确认
+- [x] **F6（低，既有欠账）记一笔**：`topos-cli` 那句固定墙钟 sleep 进「已知口子」。
+      **本批一字未改该文件**（`git diff feat/subagent-dispatch-review...HEAD` 对它是
+      空的），因此只记不修——修它是另一个任务
+- [x] **`topos-app` 那族 flaky 的等待窗**：`test/setup.ts` 补
+      `configure({ asyncUtilTimeout: 5_000 })`。**诊断先复核过三条**：
+      `vitest.config.ts` 的 `testTimeout` 确是 `20_000`、`setup.ts` 里原先**没有**
+      `configure`、`@testing-library/dom@10.4.1` 的 `dist/config.js` 里
+      `asyncUtilTimeout: 1000` 是字面量——于是一条 20 秒的用例超时线保护不了一条
+      1 秒的等待窗。
+      **必须证明它不掩盖真失败，实测**：临时写一条永远不可能满足的 `waitFor`，
+      它在 **5005 毫秒**红，红的是 `wait-for.js` 自己那条断言（栈顶是
+      `Timeout.checkRealTimersCallback`），**不是** vitest 的 20 秒超时——探针跑完即删。
+      改的是**等待窗**不是**断言强度**：同一条断言、同一个判据，只是允许机器慢一点。
+      **唯一如实的代价**：一次本该在 1 到 5 秒之间就红的真回归会被判绿；这个包里
+      没有任何一条用例断言延迟或把渲染耗时当契约，与 `testTimeout` 那次抬升同一笔账
+
 ## 已知口子
 
 > 下面几条都核实过、不是推测。
@@ -249,11 +362,39 @@
   `SubagentReportEvent` 上没有这个字段。D8 因此照旧成立——工具卡不让位，而它正是屏幕上
   唯一说得出"派去干什么"的地方。要收掉它，得让 `subagent.report` 这条**会话事件**也落下
   任务说明，那是一次独立的日志格式决定。
+- **D9 那个「不装 vs 装一个恒回 `unavailable` 的」在宿主这一层没有用例守着。** 变异实测
+  存活（第 10 节记着数字与原因）：`automation/dispatch.ts` 的 `preapprovalOf` 把
+  `allowedViolations` 写死成空表，于是两种写法的最终结局逐字节相同。有区分力的断言在
+  `@topos/core` 的 `preapproval.test.ts` 上（`cause` 必须是 `no-channel`，一个活着的
+  应答方给的是 `answered`）。**它要变得可观察的那一天，正是它开始要紧的那一天**——
+  哪天任务文档真的能配 `allowedViolations`，这条得同时补一条宿主级用例。
+- **命令行两处真·固定墙钟 sleep。** `topos-cli/test/commands/tui.test.tsx` 的
+  `const settle = () => new Promise((resolve) => setTimeout(resolve, 40))`（整包跑时红过
+  一次、单跑绿），以及 `test/render/status-bar.test.tsx` 里那句同形的「拨完时钟睡 40 毫秒
+  再断言」。`CLAUDE.md` 明令「固定墙钟 sleep 不算等待」，两处都该改成轮询到条件成立。
+  **本批一字未改这两个文件**（`git diff feat/subagent-dispatch-review...HEAD` 对
+  `tui.test.tsx` 是空的），所以只记不修：那是一次独立的任务，夹进这条收口里只会让
+  这次改动的边界说不清楚。
+- **`skill_install` 那张确认卡的题干没跟着扫。** 两处：第二人称写的是「只在**你**认得
+  这个来源……」（`rules/user-facing-copy.md` 裁决一：一律用「您」），以及一句口语
+  「装进来的指令它会**照着干**」（禁令二）。**都是既有的，本批一个字没碰**
+  （`git diff feat/subagent-dispatch-review...HEAD` 对 `install-tool.ts` 的题干是空的）
+  ——本批抬的是那道闸的**选项标签**。记下来，别让下一个人以为那一屏已经整屏过了一遍。
 
 ### 这几轮顺带看见、同样没修的
 
-- **无人值守下的 `permission` 通道仍然会永久挂起。** S2 那道闸只管 `ask`；边界拦截走的是
+> **这一节现在是空的**——底下那条已收，见第 10 节。留着这个标题是因为下一轮很可能
+> 又会看见点什么；一并删掉的话，下一个人会以为本 change 从来没有过这个栏目。
+
+- ~~**无人值守下的 `permission` 通道仍然会永久挂起。** S2 那道闸只管 `ask`；边界拦截走的是
   `AgentConfig.permission`，它在 `run-driver.ts` 里照旧 `parkPermission`，而定时任务那份
   预批准的 `allowedViolations` 恒为空表——任何一次边界穿越都会走到那条 park 上，死法与 S2
   一字不差。**没有并进这一轮**：`ask` 那一档"问不到人就当没有通道"有明确的降级语义，
-  而审批那一档的降级是"拒绝还是放行"，那是一次真正的安全裁决，不该顺手做掉。
+  而审批那一档的降级是"拒绝还是放行"，那是一次真正的安全裁决，不该顺手做掉。~~
+  **已收（2026-09-01）**，落地为 `design.md` 的 **D9**，任务条目见第 10 节。
+  **顺带更正原文里一处事实错误**：说的"**永久**挂起"不成立。闸门的 `ask` 由
+  `settleWithin` 包着，两个组合根都没设过 `approvalTimeoutMs`，于是走
+  `DEFAULT_APPROVAL_TIMEOUT_MS`（五分钟）→ 判 `rejected` / `timeout`。真实形态是
+  **"每次边界穿越挂五分钟然后判拒绝"**，不是死锁。这不影响那条口子成立——五分钟之后
+  的结局与"压根没人可问"一样是不执行，但**理由是编的**，而 `applyPreapproval` 认的
+  `no-channel` 成因因此在产线上一次都产生不出来。
