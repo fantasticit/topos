@@ -31,6 +31,15 @@ import type { PathResolver } from '@topos/core';
 
 import { HostError } from '@/errors.js';
 
+/**
+ * `writeFile` 只被**当作时钟**：它照常把字节写下去，我们借它的完成时刻插入那一拍。
+ * 「落盘成功之后、取身份之前」在进程里没有别的可观测点。
+ */
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...actual, writeFile: vi.fn(actual.writeFile) };
+});
+
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   return { ...actual, lstatSync: vi.fn(actual.lstatSync) };
@@ -46,6 +55,9 @@ const { lstatSync, readlinkSync, realpathSync } = await import('node:fs');
  * 文件系统上跑——用例红了，而被测代码是对的。
  */
 const realLstatSync = (await vi.importActual<typeof import('node:fs')>('node:fs')).lstatSync;
+const { writeFile: hookedWriteFile } = await import('node:fs/promises');
+const realWriteFile = (await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises'))
+  .writeFile;
 const { saveUploadTo, copyUploadTo } = await import('@/uploads.js');
 
 /**
@@ -93,6 +105,7 @@ function freshWorkspace(): { home: string; root: string; uploads: string } {
 
 afterEach(() => {
   vi.mocked(lstatSync).mockImplementation(realLstatSync);
+  vi.mocked(hookedWriteFile).mockImplementation(realWriteFile);
   afterResolving = undefined;
   while (homes.length > 0) {
     const home = homes.pop();
@@ -117,6 +130,18 @@ function plantAfterCheck(at: string, plant: () => void): void {
     }
     return undefined;
   }) as unknown as typeof lstatSync);
+}
+
+/** 把 `<工作区>/uploads` 换成一条指向工作区外目录的软链。两组用例共用。 */
+function swapUploadsToSymlink(root: string, outsideDir: string): () => void {
+  const uploads = path.join(root, 'uploads');
+  return () => {
+    if (realLstatSync(uploads, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
+      return;
+    }
+    fs.rmSync(uploads, { recursive: true, force: true });
+    fs.symlinkSync(outsideDir, uploads);
+  };
 }
 
 describe('挑名字与落盘之间那一拍', () => {
@@ -204,17 +229,6 @@ describe('挑名字与落盘之间那一拍', () => {
  * 单独把它退回去这两条照样绿（实测）。理由写在 `uploads.ts` 的 `reserveUploadPath` 里。
  */
 describe('判定与落盘之间那一拍', () => {
-  function swapUploadsToSymlink(root: string, outsideDir: string): () => void {
-    const uploads = path.join(root, 'uploads');
-    return () => {
-      if (fs.lstatSync(uploads, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
-        return;
-      }
-      fs.rmSync(uploads, { recursive: true, force: true });
-      fs.symlinkSync(outsideDir, uploads);
-    };
-  }
-
   it('base64 那条：判定之后 uploads 被换成软链，字节也不留在工作区外', async () => {
     const { home, root } = freshWorkspace();
     const outsideDir = path.join(home, '外面那个目录');
@@ -331,6 +345,101 @@ describe('复验删除的那一下，别删到不属于本次上传的东西', (
 
     expect(error).toBeInstanceOf(HostError);
     expect((error as HostError).message).not.toMatch(/EISDIR|EACCES|EPERM|rm returned/);
+    expect((error as HostError).message).not.toContain(root);
+  });
+
+  /**
+   * **身份对得上、`rm` 仍然失败——收拾那一步自己的失败不许改口。**
+   *
+   * 上面那条（落点是目录）走不到 `rm`：目录的 inode 与本次写出去那份对不上，认领那一
+   * 关就 `return` 了。**因此它守不住"咽掉自身失败"这件事**——实测：保留 inode 认领、
+   * 只把 try/catch 拆掉，整份用例全绿。
+   *
+   * 有区分力的现场得让 `rm` 真的跑起来又真的失败：字节**本来就**落在 `outsideDir`
+   * （身份自然相等），落盘之后把那个目录 chmod 成 `0555`——unlink 要的是**目录**的
+   * 写权限，于是 `rm` 抛 EACCES。断言仍落在「抛的是不是那句人话」上。
+   */
+  it.runIf(process.getuid?.() !== 0)('收拾那一步真的失败时，给的仍是那句人话', async () => {
+    const { home, root } = freshWorkspace();
+    const outsideDir = path.join(home, '外面那个目录');
+    fs.mkdirSync(outsideDir, { recursive: true });
+    // 先让字节落到外面去（与上面那组同一个手法）。
+    afterResolving = {
+      name: 'authorized_keys',
+      run: swapUploadsToSymlink(root, outsideDir),
+    };
+    // 落盘之后、收拾之前，把那个目录变成删不动的。
+    lockAfterWrite(outsideDir, 'authorized_keys');
+
+    try {
+      const error = await saveUploadTo(
+        root,
+        'authorized_keys',
+        Buffer.from('ATTACKER-KEY').toString('base64'),
+        resolver,
+      ).then(
+        () => undefined,
+        (reason: unknown) => reason,
+      );
+
+      expect(error).toBeInstanceOf(HostError);
+      expect((error as HostError).message).not.toMatch(/EACCES|EPERM|unlink|rm returned/);
+      expect((error as HostError).message).not.toContain(root);
+    } finally {
+      fs.chmodSync(outsideDir, 0o755);
+    }
+  });
+
+  /** 答完"这份在"之后，把它所在的目录锁成只读——`rm` 于是真的会失败。 */
+  function lockAfterWrite(dir: string, name: string): void {
+    vi.mocked(lstatSync).mockImplementation(((target: fs.PathLike, options?: unknown) => {
+      const answer = (realLstatSync as (t: fs.PathLike, o?: unknown) => fs.Stats | undefined)(
+        target,
+        options,
+      );
+      if (answer !== undefined && path.basename(String(target)) === name) {
+        fs.chmodSync(dir, 0o555);
+      }
+      return answer;
+    }) as unknown as typeof lstatSync);
+  }
+
+  /**
+   * **取身份那一次 syscall 自己失败时，也不许把裸 errno 抛上去。**
+   *
+   * `lstatSync(target, { throwIfNoEntry: false })` **只吞 ENOENT**，而这一步会撞上的
+   * 恰恰不是 ENOENT：`mv uploads stash && ln -s uploads uploads` 给的是 ELOOP，换成
+   * 普通文件是 ENOTDIR，chmod 掉是 EACCES。
+   *
+   * 后果有两个，第二个更要紧：一句英文 errno 加绝对路径原样上屏，**以及整个
+   * `confirmLanded` 根本没被进入**——containment 复验与收拾全跳过。
+   *
+   * 那一拍借 `writeFile` 的完成时刻插入：字节是真写下去的，只是写完之后 `uploads`
+   * 变成了一条自指链接。
+   */
+  it('取身份那一步撞上 ELOOP 时，给的仍是那句人话', async () => {
+    const { root } = freshWorkspace();
+    const uploads = path.join(root, 'uploads');
+    const stash = path.join(root, '真目录被挪走了');
+    vi.mocked(hookedWriteFile).mockImplementation((async (...args: unknown[]) => {
+      const done = await (realWriteFile as (...a: unknown[]) => Promise<void>)(...args);
+      fs.renameSync(uploads, stash);
+      fs.symlinkSync('uploads', uploads);
+      return done;
+    }) as unknown as typeof hookedWriteFile);
+
+    const error = await saveUploadTo(
+      root,
+      '报告.pdf',
+      Buffer.from('正文').toString('base64'),
+      resolver,
+    ).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+
+    expect(error).toBeInstanceOf(HostError);
+    expect((error as HostError).message).not.toMatch(/ELOOP|ENOTDIR|EACCES|lstat/);
     expect((error as HostError).message).not.toContain(root);
   });
 });

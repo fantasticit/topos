@@ -139,7 +139,7 @@ export async function saveUploadTo(
    * 盘上，语义上精确等价于「检查通过之后、写之前被塞了东西进来」。
    */
   await writeFile(spot.target, bytes, { flag: 'wx' });
-  await confirmLanded(workspaceRoot, spot.target, resolver, identityOf(spot.target));
+  await confirmLanded(workspaceRoot, spot.target, resolver);
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: bytes.byteLength };
 }
 
@@ -254,6 +254,13 @@ function insideWorkspace(workspaceRoot: string, name: string, resolver: PathReso
  * 是**别人的一份既有文件**，照删就是「用户传一次 `报告.pdf`，别处同名文件被删掉」。
  * 文件名不受攻击者控制（等于这次的上传名），但**目录受控**，所以这条真实可达。
  *
+ * ## 这一段自己的三次 syscall 一律不许把裸 errno 抛出去
+ *
+ * 取身份、解析、收拾，三处撞上的都不会只是 ENOENT（`mv uploads stash &&
+ * ln -s uploads uploads` 给 ELOOP，换成普通文件给 ENOTDIR，chmod 掉给 EACCES）。
+ * 裸抛的后果是一句英文 errno 加绝对路径原样上屏，**而且会把这个函数该做的事整个
+ * 跳过**。三处各有用例钉着（`test/upload-race.test.ts`），三处也各自杀得死。
+ *
  * ## 已知残留（都是这道判定自己带进来的，不是原本就有的）
  *
  *  1. **字节仍旧瞬时落到过工作区外。** 对 `authorized_keys` 这类目标来说，
@@ -262,18 +269,32 @@ function insideWorkspace(workspaceRoot: string, name: string, resolver: PathReso
  *     ——inode 对不上，于是既不删（对：那不是我们的文件），也不认（保守：证明不了自己
  *     写对了）。用户读到一句"上传已停止"，而盘上工作区内多了一份孤儿文件。这一支
  *     没法两全：能名字定位的东西在竞态下都靠不住。
- *  3. **删不掉也不改口。** `rm` 自己失败（落点变成了目录、权限不够）不许把裸 errno
- *     抛上去——那正是本文件给 `mkdir` 补的那条规矩，这里同样守。
+ *  3. **认不出就不删。** 取身份那一步失败（上面那几种 errno）时 `written` 是
+ *     `undefined`，于是即便字节真的落到了外面也不去收拾它——宁可留下，不肯误删
+ *     别人的文件。
  */
 async function confirmLanded(
   workspaceRoot: string,
   target: string,
   resolver: PathResolver,
-  written: FileIdentity | undefined,
 ): Promise<void> {
   let landed: string;
   let root: string;
+  let written: FileIdentity | undefined;
   try {
+    /*
+     * **身份要在这里取，不在调用方当实参取。**
+     *
+     * 当实参就是在这个 try **之外**求值：`lstatSync` 的 `throwIfNoEntry: false`
+     * 只吞 ENOENT，而这一步会撞上的恰恰不是 ENOENT——`mv uploads stash &&
+     * ln -s uploads uploads` 给的是 ELOOP，换成普通文件是 ENOTDIR，chmod 掉是
+     * EACCES。裸抛的后果有两个，第二个更要紧：一句英文 errno 加绝对路径原样上屏，
+     * **以及整个 `confirmLanded` 根本没被进入**——containment 复验与收拾全跳过。
+     *
+     * 取身份必须排在两次 `resolveRealPath` **之前**：它问的是"我刚写出去的是哪一份"，
+     * 晚一步就可能问到别人头上。
+     */
+    written = identityOf(target);
     root = resolveRealPath(workspaceRoot, resolver);
     landed = resolveRealPath(target, resolver);
   } catch (cause) {
@@ -292,10 +313,19 @@ interface FileIdentity {
   readonly ino: number;
 }
 
-/** 刚落盘那一份的身份。取不到就 `undefined`——取不到时宁可不删。 */
+/**
+ * 一份文件的身份。**取不到就 `undefined`**——那是「认不出、不动手」的既定取值。
+ *
+ * 连同非 ENOENT 的失败一起咽掉（`throwIfNoEntry: false` 只吞 ENOENT）：这个函数的
+ * 两个调用点都处在"已经写完了、正在收拾"的位置，它自己的失败不该盖过上层要说的话。
+ */
 function identityOf(target: string): FileIdentity | undefined {
-  const stats = lstatSync(target, { throwIfNoEntry: false });
-  return stats === undefined ? undefined : { dev: stats.dev, ino: stats.ino };
+  try {
+    const stats = lstatSync(target, { throwIfNoEntry: false });
+    return stats === undefined ? undefined : { dev: stats.dev, ino: stats.ino };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -429,7 +459,7 @@ export async function copyUploadTo(
    * 一条刚被塞进来的符号链接静默写到工作区外面去。
    */
   await copyFile(source, spot.target, constants.COPYFILE_EXCL);
-  await confirmLanded(workspaceRoot, spot.target, resolver, identityOf(spot.target));
+  await confirmLanded(workspaceRoot, spot.target, resolver);
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: stats.size };
 }
 
