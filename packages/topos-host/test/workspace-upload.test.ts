@@ -18,6 +18,7 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { HostError } from '@/errors.js';
 import { ToposHost } from '@/host.js';
 import { copyUploadFor, saveUploadFor } from '@/uploads.js';
 
@@ -174,24 +175,62 @@ describe('用户上传（走本机路径）', () => {
     expect(fs.readFileSync(path.join(workspace.scope.root, one.path), 'utf8')).toBe('第一份');
   });
 
+  /**
+   * **判据是「这道闸拒的」，不是「反正抛了」。**
+   *
+   * `rejects.toThrow()` 在这一组上等于没断：把 `requireRegularFile` 整个删掉，
+   * `copyFile` 自己也会对不存在的源抛 ENOENT、对目录抛 EISDIR，三条里两条照样绿。
+   * 所以断的是**谁拒的**——`HostError` 且码是 `INVALID_PARAMS`，那是这道闸的签名；
+   * libuv 抛出来的是普通 `Error`，带 `errno`，不是这个。
+   */
+  async function refusedBy(run: Promise<unknown>): Promise<HostError> {
+    const error = await run.then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(HostError);
+    expect((error as HostError).code).toBe('INVALID_PARAMS');
+    return error as HostError;
+  }
+
   it('路径不存在时说出来，而不是落成一个空文件', async () => {
     const { host, home } = freshHost();
 
-    await expect(copyUploadFor(host, 'w1', path.join(home, '没有这份.txt'))).rejects.toThrow();
+    await refusedBy(copyUploadFor(host, 'w1', path.join(home, '没有这份.txt')));
   });
 
   /**
    * **不是普通文件的一律拒**：目录、管道、设备节点。
    *
-   * 目录复制不进 `uploads/` 里的一个文件名；而 `/dev/zero` 这类东西一读就没有尽头，
-   * 一次调用能把磁盘写满——那不是任何用户在文件对话框里挑得出来的东西。
+   * 目录这一条最日常：macOS 上的 `.app` 在 POSIX 层就是个目录，而原生文件面板
+   * 不加过滤器时照样让人选中它。
    */
   it('目录不接', async () => {
     const { host, home } = freshHost();
     const dir = path.join(home, '一个目录');
     fs.mkdirSync(dir);
 
-    await expect(copyUploadFor(host, 'w1', dir)).rejects.toThrow();
+    await refusedBy(copyUploadFor(host, 'w1', dir));
+  });
+
+  /**
+   * **字符设备不接——这一类才是这道闸真正防的东西。**
+   *
+   * 另外两类（不存在、目录）没有这道闸也只是换个错误码；而 `/dev/zero` 这种东西
+   * 一读没有尽头，`copyFile` 会一直写下去直到把磁盘塞满。
+   *
+   * 用 `/dev/null` 而不是 `/dev/zero` 立这条：**两者是同一类**（`isFile()` 都为假，
+   * 走的是同一个分支），但把闸拆掉时 `/dev/null` 只会安静地复制出一个空文件——
+   * 用例靠断言变红，而不是靠把这台机器的磁盘写满。
+   */
+  it.runIf(process.platform !== 'win32')('字符设备不接', async () => {
+    const { host } = freshHost();
+    const workspace = await host.workspaceOf('w1');
+
+    await refusedBy(copyUploadFor(host, 'w1', '/dev/null'));
+
+    // 拒了就是一个字节都没落：`uploads/` 里不该冒出一个 `null`。
+    expect(fs.existsSync(path.join(workspace.scope.root, 'uploads', 'null'))).toBe(false);
   });
 
   // `mkfifo` 是 POSIX 的东西；Windows 上造不出管道，那里这一条无从谈起。
@@ -200,6 +239,33 @@ describe('用户上传（走本机路径）', () => {
     const fifo = path.join(home, '管道');
     expect(spawnSync('mkfifo', [fifo]).status).toBe(0);
 
-    await expect(copyUploadFor(host, 'w1', fifo)).rejects.toThrow();
+    await refusedBy(copyUploadFor(host, 'w1', fifo));
+  });
+
+  /**
+   * **落点已经被占住时宁可报错，也不许顺着写出去。**
+   *
+   * `freshUploadName` 用 `existsSync` 挑名字，而 `existsSync` **跟着符号链接走**：
+   * `uploads/` 里一条指向不存在目标的断链，在它眼里就是"这个名字空着"。于是它把
+   * 这个名字交出去，`copyFile` 若不带 `COPYFILE_EXCL` 就会**顺着那条链接把文件
+   * 写到工作区外面去**——而 `uploads/` 是模型写得进的地方，这条链接它自己就摆得出来。
+   *
+   * 带上 `COPYFILE_EXCL` 之后（`open` 的 `O_EXCL` 对断链一样报 EEXIST），这一步
+   * 变成一次明确的失败。这条同时守住"同名不覆盖"那一拍空隙：`existsSync` 与
+   * `copyFile` 之间两次上传撞车时，没有它就是静默覆盖。
+   */
+  it.runIf(process.platform !== 'win32')('落点是一条断链时不顺着它写到工作区外', async () => {
+    const { host, home } = freshHost();
+    const workspace = await host.workspaceOf('w1');
+    const source = writeSource(home, '报告.pdf', '正文');
+    const outside = path.join(home, '被写到外面去了.pdf');
+    const uploads = path.join(workspace.scope.root, 'uploads');
+    fs.mkdirSync(uploads, { recursive: true });
+    fs.symlinkSync(outside, path.join(uploads, '报告.pdf'));
+
+    await expect(copyUploadFor(host, 'w1', source)).rejects.toThrow();
+
+    // 真正要守的是这一句：工作区外那个位置一个字节都没被写过。
+    expect(fs.existsSync(outside)).toBe(false);
   });
 });
