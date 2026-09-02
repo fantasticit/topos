@@ -1,0 +1,88 @@
+/**
+ * **接线**：上面那些只证明 `ContextUsagePopover` 自己是对的。它得真的从 `App` 拿到
+ * 一个**稳定的** `load` 与一个**会变的** `revision`，否则修好的两条一条都到不了用户。
+ *
+ * ## 两个失败形态，各钉一条
+ *
+ * 1. `load` 每次渲染都是新函数（`App.tsx` 从前在 JSX 里现造 `contextUsageLoader(...)`）
+ *    → 组件把它当成"换了一条会话"，于是每重画一次就清空重拉。模型流式输出期间每秒
+ *    重画几十次，展开着的面板于是一直在塌陷与撑开之间跳——用户报的**抖动**。
+ * 2. `revision` 没接上 → 一轮跑完了也不重算，环停在上一轮的数——用户报的**进度不增长**。
+ *
+ * 判据落在**发出去的 RPC 次数**上：重画不该产生新的一问，相位变了该产生一问。
+ */
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { App } from '@/App.js';
+
+import { createFakeHost } from './fake-host.js';
+
+afterEach(cleanup);
+
+function usageCalls(host: ReturnType<typeof createFakeHost>): number {
+  return host.calls.filter((call) => call.method === 'session.context-usage').length;
+}
+
+async function openedSession(): Promise<ReturnType<typeof createFakeHost>> {
+  const host = createFakeHost();
+  const original = host.call.bind(host);
+  host.call = async (method, params) =>
+    method === 'session.list'
+      ? [{ sessionId: 'sa', workspaceId: 'main', phase: 'idle' }]
+      : original(method, params);
+  render(<App bridge={host} />);
+  await waitFor(() => expect(document.querySelector('[data-session="sa"]')).not.toBeNull());
+  fireEvent.click(document.querySelector('[data-session="sa"]') as Element);
+  return host;
+}
+
+describe('上下文用量接在 App 上', () => {
+  it('打开一条会话就问一次——环要有数，不能等用户点开面板', async () => {
+    const host = await openedSession();
+
+    await waitFor(() => expect(usageCalls(host)).toBeGreaterThan(0));
+  });
+
+  /**
+   * **重画不该产生新的一问。** 这条钉的是 `load` 的身份稳定：它从前在 JSX 里现造，
+   * 于是每次重画都是一个新函数。这里靠宿主推一批与用量无关的帧来制造重画。
+   */
+  it('会话没变时，重画多少次都不再问', async () => {
+    const host = await openedSession();
+    await waitFor(() => expect(usageCalls(host)).toBeGreaterThan(0));
+    const before = usageCalls(host);
+
+    for (const seq of [1, 2, 3, 4, 5]) {
+      host.emit({
+        type: 'frame',
+        sessionId: 'sa',
+        frame: {
+          v: 1,
+          runId: 'r1',
+          seq,
+          ts: seq,
+          kind: 'event',
+          event: { type: 'message.delta', channel: 'answer', text: `第${String(seq)}段` },
+        },
+      });
+    }
+    await waitFor(() => expect(document.body.textContent).toContain('第5段'));
+
+    expect(usageCalls(host)).toBe(before);
+  });
+
+  /**
+   * **相位变了要重问。** 那是"这一轮跑完了、用量真的变了"的信号，也是环往前走的唯一
+   * 时机——服务端那一问要读整份会话日志，按帧拉会把它变成一个持续的重活。
+   */
+  it('相位变了就重问一次', async () => {
+    const host = await openedSession();
+    await waitFor(() => expect(usageCalls(host)).toBeGreaterThan(0));
+    const before = usageCalls(host);
+
+    host.emit({ type: 'status', sessionId: 'sa', phase: 'running' });
+
+    await waitFor(() => expect(usageCalls(host)).toBe(before + 1));
+  });
+});

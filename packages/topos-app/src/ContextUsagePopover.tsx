@@ -105,23 +105,50 @@ function UsageContent(props: { usage: ContextUsage; onClose: () => void }) {
 
 export function ContextUsagePopover(props: {
   readonly load: (() => Promise<ContextUsage>) | undefined;
+  /**
+   * **"该重算了"的信号**，由上层给（今天是会话相位，见 `App.tsx`）。变了就重拉一次。
+   *
+   * 为什么不由这一层自己定时轮询：服务端那一问要读整份会话日志、再投影一遍
+   * （`context-usage-rpc.ts`），按帧或按秒拉会把它变成一个持续的重活。什么时候值得
+   * 重算是上层才知道的事——一轮跑完了，用量才真的变了。
+   */
+  readonly revision?: string | number | undefined;
 }) {
   const load = props.load;
+  const revision = props.revision;
   const [open, setOpen] = useState(false);
   const [usage, setUsage] = useState<ContextUsage>();
   const [error, setError] = useState('');
   const requestRef = useRef(0);
+  /*
+   * **换了会话才清空**，刷新不清。
+   *
+   * `load` 换一个身份就意味着换了一条会话（它由 `contextUsageLoader` 按会话造，
+   * 而 `App.tsx` 那侧把它按 `[bridge, workspaceId, sessionId]` 记住了）。手上那份属于
+   * 上一条会话，留着就是拿别人的数字冒充这一条的。
+   *
+   * 而 `revision` 变化只是"这条会话该重算了"：清空会让展开着的面板塌成一行「正在
+   * 计算…」再撑回完整高度，Popover 跟着重新定位——用户看到的就是**抖动**。
+   */
   useEffect(() => {
-    const request = ++requestRef.current;
     setUsage(undefined);
     setError('');
-    if (!open || load === undefined) {
+  }, [load]);
+  useEffect(() => {
+    if (load === undefined) {
       return;
     }
+    /*
+     * **不看开没开。** 这里从前是 `if (!open) return`：关着的时候一次都不拉，于是
+     * 按钮上那个环恒为 0——用户报的「进度不会增长」就是它。环是这个组件唯一常驻
+     * 屏幕的部分，它要有数，就得在没打开的时候也拿得到数。
+     */
+    const request = ++requestRef.current;
     void load().then(
       (next) => {
         if (requestRef.current === request) {
           setUsage(next);
+          setError('');
         }
       },
       () => {
@@ -133,7 +160,7 @@ export function ContextUsagePopover(props: {
     return () => {
       requestRef.current += 1;
     };
-  }, [load, open]);
+  }, [load, revision]);
   if (load === undefined) {
     return null;
   }

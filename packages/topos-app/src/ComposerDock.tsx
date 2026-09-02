@@ -115,6 +115,14 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           props.onSend(payload);
         }}
         busy={runInFlight(props.current?.phase)}
+        /*
+         * **相位就是"该重算上下文用量了"的信号**（`ContextUsagePopover` 的 `revision`）。
+         * 一轮跑完、或者刚发出一句，用量才真的变了；而服务端那一问要读整份会话日志再
+         * 投影一遍，按帧拉会把它变成一个持续的重活。
+         */
+        {...(props.current?.phase === undefined
+          ? {}
+          : { contextUsageRevision: props.current.phase })}
         onStop={props.onStop}
         onSelectWorkspace={props.onSelectWorkspace}
         onCreateWorkspace={props.onCreateWorkspace}
