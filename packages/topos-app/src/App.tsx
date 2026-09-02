@@ -59,6 +59,8 @@ import { emptyTranscript, type TranscriptState } from './transcript-model.js';
 import type { WorkTrees } from './work-tree.js';
 import type { WorkItemView } from '@topos/core/protocol';
 import { useHostRuntime } from './use-host.js';
+import { useSessionAttach } from './use-session-attach.js';
+import { useSessionLibrary } from './use-session-library.js';
 import { useDiagnostics } from './use-observability.js';
 import { useMemory } from './use-memory.js';
 import { useMcp } from './use-mcp.js';
@@ -121,6 +123,14 @@ export function App(props: AppProps) {
   routeRef.current = state.route;
   const liveDispatch = useCallback((action: LiveAction) => {
     dispatchLive(action);
+    /*
+     * **这里只认 `frame`，不认 `frames`，而那是对的。**
+     *
+     * 批量那一档只在 `attach` 之后产生，而 `attach` 只对**已经是当前**的那条会话发生
+     * （`use-session-attach.ts`）——它要跟的那个"跟过去"因此早就发生过了。写成第三处
+     * 按类型分流的地方却不同步，是 `envelope.ts` 的 `wireEnvelope` 点名要防的坑，
+     * 所以这条不同步是**记下来的**，不是漏掉的。
+     */
     if (action.type === 'envelope' && action.envelope.type === 'frame') {
       /*
        * **只在"用户没在看别的东西"时才跟过去。**
@@ -145,6 +155,16 @@ export function App(props: AppProps) {
     }
   }, []);
   const bridge = useHostRuntime(props.bridge, liveDispatch);
+  /*
+   * **订这一条，就订这一条。** 开场把工作区里每条会话都订上，等于让宿主把整个工作区的
+   * 历史投影过来（理由与实测数字写在 `use-session-attach.ts`）。
+   */
+  useSessionAttach(bridge, state.currentSessionId);
+  /*
+   * **这条会话产出了什么，也只问这条。** 开场那次全量拉取实测答出 32532 行、13.4 MB，
+   * 而它在开场没有任何消费者（理由与时序写在 `use-session-library.ts`）。
+   */
+  useSessionLibrary(bridge, state.currentSessionId, dispatchLive);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   /*

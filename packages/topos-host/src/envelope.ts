@@ -121,8 +121,19 @@ export function deliverEnvelope(
  *
  * 那样内存帧表里存的仍是逃生舱形态，`attach` 补发时得再想着换一次——而"另一处也要
  * 记得做"正是这个缺陷的成因。放在唯一出口上，新加一条投递路径不必知道这件事。
+ *
+ * ## 装帧的信封有两种，两种都得换
+ *
+ * `frames` 装的是一批帧（历史投影与 `attach` 补发内存帧两个生产者都发它）。只认 `frame` 的话，
+ * 上面那条缺陷会从**翻看历史**这条路原样回来——而它出现时同样只剩两个 `$unknown`。
  */
 function wireEnvelope(envelope: AgentEnvelope): AgentEnvelope {
+  if (envelope.type === 'frames') {
+    const wire = envelope.frames.map((frame) => wireFrameOf(frame));
+    return wire.every((frame, index) => frame === envelope.frames[index])
+      ? envelope
+      : { ...envelope, frames: wire };
+  }
   if (envelope.type !== 'frame') {
     return envelope;
   }

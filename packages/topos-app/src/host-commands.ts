@@ -154,11 +154,7 @@ async function loadInitial(
    * 或这台机器还没建过工作区却已经有会话在跑）。让它们因为一个空列表就从界面上
    * 消失，用户看到的是"任务不见了"，而它明明还在跑。
    */
-  const sessions = asSessions(await bridge.call('session.list'));
-  dispatch({ type: 'hydrate', sessions });
-  for (const session of sessions) {
-    bridge.attach(session.sessionId);
-  }
+  dispatch({ type: 'hydrate', sessions: asSessions(await bridge.call('session.list')) });
 }
 
 /**
@@ -190,7 +186,18 @@ export async function loadWorkspaceScope(
   const scope = { workspaceId };
   const sessions = asSessions(await bridge.call('session.list', scope));
   const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
-  const library = await loadAllArtifacts(bridge);
+  /*
+   * **这里不拉资料库。**
+   *
+   * 从前这一步是 `loadAllArtifacts(bridge)`——不带任何条件的全量。实测一台真实机器上
+   * 那一次应答是 **32532 行、13.4 MB**：一次主线程 JSON 解析，外加一份三万条的数组
+   * 常驻 React 状态。
+   *
+   * 而它在开场没有任何消费者：转录与输入区要的是「当前这条会话产出了什么」
+   * （`use-session-library.ts`，几条）；资料库那一页**进页时本来就会自己重拉一次**
+   * （`AppLibrary` 挂载时 `onKindChange('')`），开场这份连它都用不上——用户点进去
+   * 看到的从来就不是这一份。
+   */
   const teams = await listTeams(bridge, scope);
   /*
    * **这里从前还读两格「看图 / 生图各用哪个档案」。** 那条指派现在跟着能力块走
@@ -212,17 +219,25 @@ export async function loadWorkspaceScope(
     skills,
     experts,
     workflows,
-    library,
     teams,
     openedWorkspaceId: workspaceId,
   });
   // **记住这次选的**：不记的话这份记忆永远是空的，每次重开都被扔回第一个空间。
   // 记不下来不该让切换失败——那只是下次的开场默认值。
   await bridge.call('desktop.remember-workspace', { workspaceId }).catch(() => undefined);
-  // 订阅这些会话的帧：不订阅的话，它们在列表里看得见，点进去却是空的。
-  for (const session of sessions) {
-    bridge.attach(session.sessionId);
-  }
+  /*
+   * **这里不订阅任何一条会话。**
+   *
+   * 从前是把列表里每一条都 `attach` 一遍，理由写的是"不订的话它们在列表里看得见、
+   * 点进去却是空的"。那句话对了一半：点进去要看见，靠的是**点进去那一刻**订
+   * （`use-session-attach.ts`），而不是开场把整个工作区订完。
+   *
+   * 开场订完的代价是**整个工作区的历史**：宿主收到 attach 会把那条会话的日志投影成帧
+   * 补过来（`history-replay.ts`），实测十一条会话推来两千零六十五帧、九百多 KB，其中
+   * 十条一眼都不会被看到。用户报的「重开应用卡顿、列表在刷、历史一直在回放」就是它。
+   *
+   * 列表本身不受影响：相位与新会话都由宿主**广播**，不看订阅。
+   */
 }
 
 /**
@@ -235,7 +250,7 @@ export async function loadWorkspaceScope(
  */
 export async function loadAllArtifacts(
   bridge: HostBridge,
-  query?: { readonly kind?: string },
+  query?: { readonly kind?: string; readonly sessionId?: string },
 ): Promise<LibraryRow[]> {
   const params = searchAllParamsOf(query);
   const raw = await (
@@ -246,13 +261,26 @@ export async function loadAllArtifacts(
   return asLibrary(raw);
 }
 
+/**
+ * 查询条件 → 线上参数。**一格都没有就一个参数都不带**（那是"全部"）。
+ *
+ * `sessionId` 这一格是"只要这条会话产出的那几件"：开场那次全量拉取实测答出 32532 行、
+ * 13.4 MB，而转录与输入区要的只是其中几条（理由与时序写在 `use-session-library.ts`）。
+ * 空串当没给——宿主的 `optionalString` 会把空串当成非法参数拒掉。
+ */
 function searchAllParamsOf(
-  query: { readonly kind?: string } | undefined,
+  query: { readonly kind?: string; readonly sessionId?: string } | undefined,
 ): Record<string, unknown> | undefined {
-  if (query?.kind === undefined || query.kind === '') {
+  const kind = query?.kind === undefined || query.kind === '' ? undefined : query.kind;
+  const sessionId =
+    query?.sessionId === undefined || query.sessionId === '' ? undefined : query.sessionId;
+  if (kind === undefined && sessionId === undefined) {
     return undefined;
   }
-  return { kind: query.kind };
+  return {
+    ...(kind === undefined ? {} : { kind }),
+    ...(sessionId === undefined ? {} : { sessionId }),
+  };
 }
 
 /**
@@ -396,10 +424,15 @@ export async function ensureWorkspace(
   return created;
 }
 
+/**
+ * 开一条新会话。**不在这里订它**——订阅统一归 `use-session-attach.ts`。
+ *
+ * 两处都订的后果不是"多订一次没关系"：宿主对没有内存帧的会话会去读盘投影
+ * （`history-replay.ts`），于是一条刚建好的会话会收到一份由 `session.started` 投影
+ * 出来的、带着回放收尾提示的空历史。订阅只留一个落点，这种事就问不出来。
+ */
 export async function startSession(bridge: HostBridge, workspaceId: string): Promise<UiSession> {
-  const created = asSession(await bridge.call('session.create', { workspaceId }));
-  bridge.attach(created.sessionId);
-  return created;
+  return asSession(await bridge.call('session.create', { workspaceId }));
 }
 
 export async function submitTurn(

@@ -94,6 +94,43 @@ const TARGETED_TESTS_BY_FILE = new Map([
     'packages/topos-app/src/moment-text.ts',
     ['test/session-replay-view.test.ts', 'test/transcript-time.test.tsx'],
   ],
+  /*
+   * 线上信封的形状与那一关逐字段重建（`client-envelope.ts`），以及吃这些信封的 reducer
+   * （`live-state.ts`）。**此前一条都没登记**，于是改它们时只能整包回归。
+   *
+   * 挑的是**真正走这条路**的那几份：四档信封各有一份守着（相位与未决名单、批量帧、
+   * 队列、新会话广播），外加 reducer 自己那份与转录折叠那份。别处那些 import
+   * `live-state.js` 的多半只是借它的类型，进这张表只会让每次改动都拖一串无关用例。
+   */
+  [
+    'packages/topos-app/src/client-envelope.ts',
+    [
+      'test/live-state.test.ts',
+      'test/history-batch.test.ts',
+      'test/session-queue-scope.test.tsx',
+      'test/live-session-announce.test.ts',
+      'test/reconnect-pending-authority.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/live-state.ts',
+    [
+      'test/live-state.test.ts',
+      'test/history-batch.test.ts',
+      'test/history-replay-noise.test.ts',
+      'test/app.live.test.tsx',
+      'test/run-ledger-wire.test.ts',
+      'test/session-queue-scope.test.tsx',
+    ],
+  ],
+  /*
+   * 侧栏那行任务标题。四档的档序全在这一个函数里，而它的消费者（工作栏、后台通知）
+   * 都只读 `titledSessions` 写回的 `preview`，不另走一条路。
+   */
+  [
+    'packages/topos-app/src/session-title.ts',
+    ['test/session-title.test.ts', 'test/log-only-user-turn.test.ts'],
+  ],
   [
     'packages/topos-app/src/AppPanes.tsx',
     ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],

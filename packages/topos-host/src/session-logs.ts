@@ -22,6 +22,7 @@ import { isMemberSessionId, memberSessionIdOf } from '@topos/plugin-team';
 import type { ChildSessionLog, SessionRecords } from '@topos/core/observability';
 
 import type { ToposHost } from './host.js';
+import type { HostSession } from './types.js';
 
 /**
  * 一个工作区里盘上留下的全部会话（含子代理与成员那些派生的），**每条带着它是什么
@@ -123,10 +124,18 @@ export async function listAllSessionEntries(
  *
  * ## 为什么不走 `records()`
  *
- * `records()` 会把整份日志读上来。一台跑了半年的机器上那是几十份日志、几百 MB，
- * 而这里只要**第一句**——`SessionLog.read()` 交的是 `AsyncIterable`，找到就 `break`，
- * 代价与日志长度无关。`ReplayCenter` 当初拒绝的是"为凑标题把每条都回放一遍"，
- * 提前收手让这件事重新变得便宜。
+ * `records()` 会把整份日志**投影**上来。这里只要第一句，`SessionLog.read()` 交的是
+ * `AsyncIterable`，找到就 `break`——省下的是投影与在内存里攒出整个数组那一份。
+ * `ReplayCenter` 当初拒绝的是"为凑标题把每条都回放一遍"，提前收手让这件事便宜下来。
+ *
+ * **但它不是 O(1)。** 这里曾经写着"代价与日志长度无关"，那句话在当前的本地存储实现上
+ * **是错的**：`readRecords` 第一行就 `await entryFor(stream).state`，而 `loadStream`
+ * 会逐行扫完最后一片并对每行 `decodeLine`；全仓又没有任何地方配 `maxSegmentBytes`
+ * （grep 零命中），所以"最后一片"就是整份日志。真实代价因此是
+ * **O(这份日志的字节数)**，只是省掉了投影那一半。
+ *
+ * 那份 StreamState 按 stream 缓存在 `WorkspaceContext` 上，一个宿主进程只付一次；
+ * 真要治，把标题缓存进会话目录比每次在列表里现读便宜得多。
  *
  * ## 为什么截断
  *
@@ -163,6 +172,45 @@ export async function firstUserTextOf(
 
 /** 清单上那一截摘要最多留多少个字符。理由见 {@link firstUserTextOf}。 */
 const TITLE_LIMIT = 200;
+
+/**
+ * 给一张会话清单里的每一条**补上标题**（第一句用户说的话）。
+ *
+ * ## 为什么这一步值得付出 N 次读盘
+ *
+ * 它替下来的是**开场把每条会话都 `attach` 一遍**：宿主收到 attach 会把那条会话的整份
+ * 日志投影成帧推给客户端，只为了让界面从转录里抠出一句话当标题。实测一个装了十一条
+ * 会话的工作区，那条路推来两千零六十五帧、九百多 KB。
+ *
+ * **净账是赚的，但别把它当成免费的**：`firstUserTextOf` 省掉的是投影那一半，扫盘那一半
+ * 照付（理由写在它自己头上）。老路径要付同一次扫盘，外加投影、外加两千条信封与同样多
+ * 次界面重画。真正的代价点在于这一问**排在 `dispatch` 之前**：会话一多，任务列表画出来
+ * 之前的空窗期会跟着变长。几百条会话的机器上值得再量一次。
+ *
+ * ## 为什么是串行
+ *
+ * 与同一条路上已有的那次逐条 IO 同量级（`restoredSessionsOf` 对每条 `await`
+ * 一次归档判定）。全并发省下的那点时间换不回一台会话上千的机器上打爆文件句柄的风险，
+ * 而这条路的调用频率是"打开一个工作区一次"。
+ *
+ * 取不到就**不写这一格**：缺席即"这条还没有标题"，界面摆占位文案（见 `HostSession.title`）。
+ */
+export async function titledSessions(
+  host: ToposHost,
+  workspaceId: string,
+  sessions: readonly HostSession[],
+): Promise<readonly HostSession[]> {
+  const out: HostSession[] = [];
+  for (const session of sessions) {
+    const title = await firstUserTextOf(
+      host,
+      session.workspaceId || workspaceId,
+      session.sessionId,
+    );
+    out.push(title === undefined ? session : { ...session, title });
+  }
+  return out;
+}
 
 /**
  * 读一份会话日志，**读不出来就抛**。

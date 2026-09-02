@@ -25,6 +25,16 @@ export interface UiSession {
    * 写下的。缺席是正常形态（本地刚建、后台还没列回来，或后台版本较旧）。
    */
   readonly createdAt?: number;
+  /**
+   * 这条任务是什么时候开的那句话——**后台服务从会话日志里取的第一句用户消息**。
+   *
+   * 界面从前是给列表里每一条会话都 `attach`、再从转录里抠标题的，代价是开场把整个
+   * 工作区的历史拉过来。订阅收窄到"用户打开的那一条"之后（`use-session-attach.ts`），
+   * 这一位就是没打开的那些任务唯一的名字来源。
+   *
+   * 缺席是正常形态：一句话都没说过的会话没有标题，本地刚建的那条也还没列回来。
+   */
+  readonly title?: string;
 }
 
 export interface AppState {
