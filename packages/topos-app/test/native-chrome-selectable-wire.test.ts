@@ -73,7 +73,6 @@ function occurrences(source: string, needle: string): number {
  * 一处漏接、另一处多接一遍，总数照样对得上，用例照样绿。
  */
 const EXPECTED: Readonly<Record<string, number>> = {
-  'CollaborationPanel.tsx': 1,
   /** 助手正文、用户气泡、通知行（含错误码——排障时码比文案有用，得抄得走）。 */
   'AppTranscript.tsx': 3,
   /** 技能正文预览 + 专家卡的描述那一句（是一段散文，不是结构化事实，得算）。 */

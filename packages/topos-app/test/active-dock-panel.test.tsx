@@ -149,12 +149,6 @@ describe('活跃条目浮坞：点击导航', () => {
 });
 
 describe('活跃条目浮坞：布局与折叠', () => {
-  it('活动面板只展示活动操作，不混入 Agent 对话入口', () => {
-    render(<ActiveDock rows={[runningSubagent]} />);
-
-    expect(document.querySelector('[data-active-dock-collaboration]')).toBeNull();
-  });
-
   it('宽窗口下以展开面板呈现，而不是徽章', () => {
     setViewportWidth(WIDE_VIEWPORT);
     render(<ActiveDock rows={[runningTask]} />);

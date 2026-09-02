@@ -71,6 +71,14 @@ export interface UserMessageEvent extends SessionEventBase {
    *
    * 它是持久化的消费回执，不是展示元数据：重启后据此区分“已读”与
    * “待读”，避免把同一条消息再次注入模型历史。
+   *
+   * **今天没有生产者，也没有消费者，但字段留着。** 写它的那一套（运行干预与多 Agent
+   * 消息账本）已经整个撤掉，理由见 `openspec/changes/topos-rich-preview-and-agent-conversations`
+   * 的「撤销」一节。留着是因为**协议只增不减**（v1 冻结那条裁决）：次版本 22 已经把
+   * 这个字段公示出去，删掉它就等于让 22 那条说明变成一句谎话，而**盘上已经存在**
+   * 带这个字段的日志——那些事件仍要按当初的语义读得出来。
+   *
+   * 因此这不是一处该被“清死代码”顺手删掉的残留。真要收回，路径是抬**主**版本。
    */
   readonly collaborationMessageId?: string;
 }

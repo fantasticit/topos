@@ -22,7 +22,6 @@ import type { SessionQueuePort } from './use-session-queue.js';
 import type { AppState, AppAction, LaunchpadAsset } from './app-state.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import type { ContextUsage } from './context-usage.js';
-import type { CollaborationPort } from './use-collaboration.js';
 import type {
   ListedAsset,
   LibraryRow,
@@ -96,8 +95,6 @@ export interface ShellProps {
    * 有当前会话时就是这一档，摆一根点了没反应的条比不摆更糟。
    */
   queue?: SessionQueuePort | undefined;
-  /** 当前会话中可直接联系的 Agent 与持久消息记录。 */
-  collaboration?: CollaborationPort | undefined;
   /**
    * 技能页上那句「另有 N 个技能由已安装的专家提供」。**不给即那一句不出现。**
    *

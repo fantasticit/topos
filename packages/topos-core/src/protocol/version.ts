@@ -313,6 +313,12 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    旧载荷时仍可读取原始产物，因此只抬次版本。`UserMessageEvent` 同时增补可选的
  *    `collaborationMessageId`，用于把安全边界处落下的用户干预与持久协作消息关联起来；
  *    旧端忽略该字段仍可按普通用户消息重放。
+ *
+ *    **后记**：`collaborationMessageId` 的生产者（运行干预与多 Agent 消息账本）此后
+ *    整个撤销，撤销的论证见
+ *    `openspec/changes/topos-rich-preview-and-agent-conversations` 的「撤销」一节。
+ *    **字段与本条说明都不动**：协议只增不减，且盘上已经存在带它的日志。这条后记是
+ *    为了让下一个读到"没人写它"的人知道那是裁决而不是遗漏——收回它要抬主版本。
  */
 export const PROTOCOL_MINOR_VERSION = 22;
 
