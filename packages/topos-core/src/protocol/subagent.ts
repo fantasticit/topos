@@ -84,7 +84,7 @@ export type SubagentTerminalStatus = Exclude<SubagentViewStatus, 'running'>;
  *    而「层级可渲染」正是本次增补的核心断言；
  *  - **标签（任务）不重复**：缺了退化成显示一个标识，树的形状不受影响。
  *
- * **专家名后来在报告帧上开了一个可选格子（次版本 23），这条规矩没有被推翻。** 推动它的
+ * **专家名后来在报告帧上开了一个可选格子（次版本 24），这条规矩没有被推翻。** 推动它的
  * 不是断线续传——上面那句话在那条路上照样成立；是**历史回放**：日志里根本没有
  * `subagent.started`（agent 事件跑完就散），`subagent.report` 是唯一投影得出一行子代理的
  * 会话事件，那一格不开，历史里那张卡永远说不出派的是谁。它仍然是可选的：谁都不许把它
@@ -170,7 +170,7 @@ export interface SubagentReportEvent extends SubagentRef {
   readonly status: SubagentTerminalStatus;
   /**
    * 派它出去的那位专家。**不透明字符串**，与 `SubagentStartedEvent.expert` 同源同义
-   * （协议次版本 23）。
+   * （协议次版本 24）。
    *
    * **为什么非要在这一帧上再开一格**：这是历史会话里**唯一**一条投影得出子代理行的
    * 事件。三个 `subagent.*` 都是 agent 事件、跑完就散，落进会话日志的只有一条
@@ -179,7 +179,7 @@ export interface SubagentReportEvent extends SubagentRef {
    * 派过两位专家时，两张卡只能靠报告正文区分，而报告正文常常是一段包裹说明加结论。
    * 这条正是 `topos-subagent-dispatch-review` D7 当初记下的代价，本次把它收掉。
    *
-   * **可选，且缺席就是缺席。** 两种来路都可能没有它：次版本 23 之前落盘的老日志里
+   * **可选，且缺席就是缺席。** 两种来路都可能没有它：次版本 24 之前落盘的老日志里
    * 没有这个字段；派子代理时本来也可以不点专家（那时是通用子代理）。**消费者不许
    * 替它编一个默认值**——编出来的会被用户读成事实，而正确的降级是退到类别词
    * （界面既有的那条路）。投影层同样不许补（design §7「投影不得凭空拼接」）。

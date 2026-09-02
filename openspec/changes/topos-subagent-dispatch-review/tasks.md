@@ -181,14 +181,14 @@
 
 ## 9. 收口（后续）· 历史卡片上的专家名
 
-> 「已知口子」里那条"历史卡片上没有专家名"**已收**，落地为**协议次版本 23**。D7 的后半
+> 「已知口子」里那条"历史卡片上没有专家名"**已收**，落地为**协议次版本 24**。D7 的后半
 > （"专家名不上线，也不为它抬次版本"）随之被推翻，撤销标注与理由写在 `design.md` 的 D7
 > 开头；D8 复核后**原样成立、闸一个字不改**，理由写在 D8 开头。
 
 - [x] **协议开格子**：`protocol/subagent.ts` 的 `SubagentReportEvent` 增补**可选**的
       `expert`（不透明字符串，与 `SubagentStartedEvent.expert` 同源同义），
       `SubagentReportInput` 同步，构造器走既有的 `optional()`——**没点专家就不写这个键**。
-      `PROTOCOL_MINOR_VERSION` 22 → 23，版本说明照既有条目写清"增补了什么、为什么、
+      `PROTOCOL_MINOR_VERSION` 23 → 24，版本说明照既有条目写清"增补了什么、为什么、
       旧端忽略后仍能正常重放"。解码器**一条校验都没多**。
 - [x] **实时那条生产路**：`plugin-subagent` 的 `suite.ts` 在 `onSettled` 里把
       `SubagentReport.expert`（账本收尾时原样带出的那一格）搬进 `subagentReportEvent`。

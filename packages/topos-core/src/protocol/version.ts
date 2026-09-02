@@ -335,7 +335,7 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *
  *  - **24**：`SubagentReportEvent`（**线上那个**，`protocol/subagent.ts`）增补可选的
  *    `expert`——**这一份报告是哪位专家交的**。
-
+ *
  *    **本条原本写作 23**：它与 `WorkItemView.assigneeRef` 在两条分支上并行开发，双方各自
  *    抬到 23，合并时撞号。先落地的那条保留 23，本条顺延到 24——版本号是单调计数器，
  *    不是谁改的谁占。

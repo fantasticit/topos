@@ -14,7 +14,7 @@
  *
  * ## 后来多守的一半：线上那条报告帧也要带
  *
- * 协议次版本 23 给**线上的** `SubagentReportEvent`（`protocol/subagent.ts`，与上面那个
+ * 协议次版本 24 给**线上的** `SubagentReportEvent`（`protocol/subagent.ts`，与上面那个
  * 会话事件同名但不是一个东西）也开了 `expert` 的格子。它是为回放开的——日志里没有
  * `subagent.started`，报告是唯一的载体——但**生产者在实时这条路上**：`suite.ts` 的
  * `onSettled` 不把 `SubagentReport.expert` 搬进那一帧，两条路的形状就分了叉，
@@ -96,7 +96,7 @@ describe('子代理报告里的专家名', () => {
   });
 
   /**
-   * **实时那条帧流上的报告帧也带着它**（协议次版本 23）。
+   * **实时那条帧流上的报告帧也带着它**（协议次版本 24）。
    *
    * 这一条守的是 Wire：格子开在 core 的协议里、投影那一侧照搬了，而**产线上真正
    * 发出这一帧的地方是 `suite.ts` 的 `onSettled`**。它不搬，两条路（实时 / 回放）

@@ -26,8 +26,10 @@
  *     （两层拦截，见 `NEVER_PREAPPROVABLE_VIOLATION_KINDS`）。这次改的是"多快、以什么
  *     理由"，不是"放不放行"。
  *
- * 外加一条**负控制**：有人在场那条路一个字都不许变——照旧发请求帧、照旧挂起等应答。
- * 少了它，上面几条在"权限闸被整块拆掉"时同样全绿。
+ * 外加**一对**有人在场的控制（`withHuman`，只差人的那一个回答）：那条路一个字都不许变——
+ * 照旧发请求帧、照旧挂起等应答；他说"不"命令不进沙箱，他放行才进。少了拒绝那一条，
+ * 上面几条在"权限闸被整块拆掉"时同样全绿；少了放行那一条，`ranCommand` 对**这一形状**的
+ * 命令就一次都没被证明有区分力，那两条"它不该执行"的断言随时可能一起退化成恒真。
  *
  * ## 后补的那一对差分用例
  *
@@ -118,13 +120,24 @@ const SANDBOX_PROBE = 'topos-sandbox-probe';
  * 今天一次运行会探两次，第二次带着会话标识（两次的 argv 都是 `SANDBOX_PROBE`）。判据因此
  * 恒为真，三条"命令不该执行"的用例一起变成空绿，而它们守的正是安全结果。
  *
- * 换成按 argv 判之后，这条判据不再依赖任何关于探针的前提：**问的就是那条命令本身跑没跑**。
+ * 换成按 argv 判之后，这条判据不再依赖任何关于探针的前提：**问的就是那条命令本身进没进沙箱**。
+ * 措辞到此为止，不写成"跑没跑"——两者在 `danger-full-access` 下分岔（`bash.ts` 的
+ * `planLaunch` 对不受限那一档直接返回启动计划，`confine` 一次都不调，命令真跑了而
+ * `confined` 一条不多）。本文件四处全钉在 `workspace-write`、`parseUnattendedPreapproval`
+ * 也整份拒 `danger-full-access`，因此够不着那一档；但按字面读的人会以为它覆盖了。
+ *
+ * **匹配收紧到"某一个 argv 元素同时含全部片段"**，而不是无序地散落在各元素里。
+ * `bash.ts` 把前奏与整条命令拼进**同一个** argv 元素（`[...shell, prelude + command]`），
+ * 这个形状本就成立；放松成跨元素只会让 `rm` 被别处的 `/usr/bin/rm` 凑出来。留下的取舍
+ * 是**元素内仍按子串**：前奏是一段可变的前缀，逐字相等会把判据钉死在它今天的措辞上。
+ * 代价如实写：同一元素内 `-f` 仍会被 `-rf` 满足，因此两条命令不许只差这一个片段——
+ * 今天它们差着目标路径。
  */
 function ranCommand(confined: readonly (readonly string[])[], command: string): boolean {
   const wanted = command.split(' ').filter((one) => one !== '');
   return confined.some(
     (argv) =>
-      argv[0] !== SANDBOX_PROBE && wanted.every((piece) => argv.some((one) => one.includes(piece))),
+      argv[0] !== SANDBOX_PROBE && argv.some((one) => wanted.every((piece) => one.includes(piece))),
   );
 }
 
@@ -291,6 +304,43 @@ async function fireTask(host: ToposHost, settled: Promise<void>): Promise<void> 
 
 const AUTO_SESSION = `auto-nightly-${String(T0)}`;
 
+/** 有人在场那条路上的会话。它不是定时任务那条，标识因此不由锚点算出来。 */
+const MANUAL_SESSION = 's-manual';
+
+/**
+ * **有人在场**时交同一次运行，由他给出 `decision`，回答四件事（按序）：
+ * 题摆到他面前没有、会话置为等输入没有、那条命令进沙箱没有、无人值守那条通知有没有被误发。
+ *
+ * 两条用例共用它，是为了让"放行"与"拒绝"之间**只差人的那一个回答**——同一条命令、
+ * 同一条路、同一份夹具。差第二样东西，两条就都说不清自己证明的是哪一件事。
+ */
+async function withHuman(decision: 'rejected' | 'allowed-once'): Promise<readonly boolean[]> {
+  const sandbox = capturingSandbox();
+  const transport = deletingTransport();
+  return withHost(
+    async (host: ToposHost) => {
+      await openWorkspace(host);
+      await provisionModel(host);
+      await host.createSession(MANUAL_SESSION, 'w1');
+
+      const watched = watch(host, MANUAL_SESSION, (id) => {
+        host.answerRequest(MANUAL_SESSION, id, { type: 'permission', decision });
+      });
+      await host.submit(MANUAL_SESSION, '把上一轮的临时目录清掉', 'workspace-write');
+      await watched.settled;
+
+      return [
+        watched.askedIds.length > 0,
+        watched.phases.includes('needs-input'),
+        ranCommand(sandbox.confined, BULK_DELETE_COMMAND),
+        // 这条通知只属于无人值守那一档：有人在场时说它等于在喊狼来了。
+        watched.noticeCodes.includes(RUN_UNATTENDED_CODE),
+      ];
+    },
+    { sandbox: sandbox.seam, transport },
+  );
+}
+
 describe('无人值守的运行遇到需要授权的操作', () => {
   it('不问任何人、不置为等输入，这一轮当场收尾', async () => {
     const sandbox = capturingSandbox();
@@ -363,36 +413,32 @@ describe('无人值守的运行遇到需要授权的操作', () => {
   });
 
   /**
-   * **负控制。** 有人在场那条路一个字都不许变：那道题照旧摆到他面前，由他作答。
+   * **负控制。** 有人在场那条路一个字都不许变：那道题照旧摆到他面前，由他作答；
+   * 他说"不"，那条命令就不进沙箱。
    *
    * 少了这一条，上面两条在"权限闸被整块拆掉"时同样绿——那样它们守的就不是这一档，
    * 而是"这个宿主根本不问人"。
    */
-  it('有人在场时照旧摆到他面前，由他作答', async () => {
-    const sandbox = capturingSandbox();
-    const transport = deletingTransport();
-    await withHost(
-      async (host: ToposHost) => {
-        await openWorkspace(host);
-        await provisionModel(host);
-        await host.createSession('s-manual', 'w1');
+  it('有人在场时照旧摆到他面前，他说不就不执行', async () => {
+    expect(await withHuman('rejected')).toEqual([true, true, false, false]);
+  });
 
-        const watched = watch(host, 's-manual', (id) => {
-          host.answerRequest('s-manual', id, { type: 'permission', decision: 'rejected' });
-        });
-        await host.submit('s-manual', '把上一轮的临时目录清掉', 'workspace-write');
-        await watched.settled;
-
-        expect([
-          watched.askedIds.length > 0,
-          watched.phases.includes('needs-input'),
-          ranCommand(sandbox.confined, BULK_DELETE_COMMAND),
-          // 这条通知只属于无人值守那一档：有人在场时说它等于在喊狼来了。
-          watched.noticeCodes.includes(RUN_UNATTENDED_CODE),
-        ]).toEqual([true, true, false, false]);
-      },
-      { sandbox: sandbox.seam, transport },
-    );
+  /**
+   * **`BULK_DELETE_COMMAND` 这一形状唯一一条期望"进了沙箱"的断言，它是上面两条的对照。**
+   *
+   * 这条命令此前只出现在两条**期望 `false`** 的断言里（"批量删除仍然不执行"与上面那条
+   * 负控制），而文件末尾那条说"进了"的正控制用的是**另一条命令**
+   * （`criticalDeleteCommand`：`rm -f` 加绝对路径，与这条的 `-rf` 加非 ASCII 相对路径形状
+   * 不同）。只有那样的话，这里仍留着一条同类的空绿路：哪天 `bash.ts` 不再把命令原文放进
+   * 某个 argv 元素（例如改成先写一个临时脚本、再 `confine(['/bin/bash', '/tmp/x.sh'])`），
+   * `ranCommand(…, BULK_DELETE_COMMAND)` 会**恒为 `false`**，那两条安全断言一起变成恒真，
+   * 而末尾那条正控制照旧绿——它测的是另一条命令。这与本文件开头记的那次失效是**同一个
+   * 机理**（判据的前提悄悄不成立了）。
+   *
+   * 因此：同一条命令、同一条路、同一份夹具，只把人的回答从"不"换成"放行"。它必须进沙箱。
+   */
+  it('有人在场并放行时，同一条命令才进沙箱', async () => {
+    expect(await withHuman('allowed-once')).toEqual([true, true, true, false]);
   });
 });
 

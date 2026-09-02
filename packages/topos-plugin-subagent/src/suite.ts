@@ -299,7 +299,7 @@ export function createSubagentSuite(
           id: report.id,
           status: report.status,
           /*
-           * **专家名跟着报告一起上线**（协议次版本 23）。账本收尾时把 `SubagentSpec.expert`
+           * **专家名跟着报告一起上线**（协议次版本 24）。账本收尾时把 `SubagentSpec.expert`
            * 原样带出来，这里只是搬运——不从别处再取一份，两处各取一份迟早漂移。
            *
            * 实时这条路上它不是刚需（`subagent.started` 早就带过一次，界面按标识归位到
