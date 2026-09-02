@@ -124,7 +124,7 @@ export function deliverEnvelope(
  *
  * ## 装帧的信封有两种，两种都得换
  *
- * `frames` 是历史回放那一条（`history-replay.ts`），装的是一批帧。只认 `frame` 的话，
+ * `frames` 装的是一批帧（历史投影与 `attach` 补发内存帧两个生产者都发它）。只认 `frame` 的话，
  * 上面那条缺陷会从**翻看历史**这条路原样回来——而它出现时同样只剩两个 `$unknown`。
  */
 function wireEnvelope(envelope: AgentEnvelope): AgentEnvelope {

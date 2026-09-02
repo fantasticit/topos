@@ -90,7 +90,12 @@ export type AgentEnvelope =
       readonly type: 'frames';
       readonly sessionId: string;
       readonly frames: readonly unknown[];
-      /** 与 `frame` 那一档同义，只是**按批**说一次。今天唯一的生产者是历史投影。 */
+      /**
+       * 与 `frame` 那一档同义，只是**按批**说一次。
+       *
+       * **有两个生产者，别把这一档整个当成"历史"**：读盘投影的那批打它，而 `attach`
+       * 补发内存帧的那批不打——后者是真实发生过的帧，其中的 `request` 可能还等着人答。
+       */
       readonly replay?: boolean;
     }
   /**
@@ -107,33 +112,8 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
     return undefined;
   }
   const body = raw as Record<string, unknown>;
-  if (
-    body.type === 'status' &&
-    typeof body.sessionId === 'string' &&
-    typeof body.phase === 'string'
-  ) {
-    return {
-      type: 'status',
-      sessionId: body.sessionId,
-      phase: body.phase as SessionPhase,
-      ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
-      /*
-       * **未决名单要过这一关，且过关时就校验。**
-       *
-       * 这个函数是**逐字段白名单重建**的：不认识的字段一律不往下传。所以每加一个
-       * 字段都得在这里补一笔——漏了的形态是宿主那半边挂上去、reducer 那半边读进来，
-       * 两头各有各的用例，中间这一关把它整个丢掉，而**全仓一条用例都不会红**。
-       *
-       * 校验走 `pendingRequestsOf` 而不是原样赋值：这条改动的全部前提就是新老混搭，
-       * 而这份名单随后要被 `withoutRequest` 与 `answerPayloadOf(request.type)` 拿去
-       * 用——半截条目会当场抛在一个与它来路毫无关系的地方。
-       *
-       * **缺席与空表的区别在这里也必须保住**：字段不在就一个键都不写（老后台服务
-       * 说不出，界面维持原样），字段在就给一份清过的表（哪怕是空的，那是"我确认一个
-       * 都没有"）。
-       */
-      ...(body.pending === undefined ? {} : { pending: pendingRequestsOf(body.pending) }),
-    };
+  if (body.type === 'status') {
+    return statusEnvelopeOf(body) ?? dropped(body.type);
   }
   if (body.type === 'frame' && typeof body.sessionId === 'string') {
     /*
@@ -150,27 +130,19 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
       ...(body.replay === true ? { replay: true } : {}),
     };
   }
-  /*
-   * **批量那一档同样得在这里挂一笔**，理由与上面那条 `replay` 一字不差：漏了的形态是
-   * 宿主那半边发着、reducer 那半边读着，中间这一关把它整个丢掉——而两头各自的用例
-   * 全绿。这一次漏掉的后果更狠：历史会话点进去是**一片空白**。
-   *
-   * 帧列表不是数组就整条丢掉，不放一个半截的信封走下去：`applyEnvelope` 会对它
-   * `reduce`，而一个字符串 reduce 出来的是逐字符喂帧。
-   */
-  if (body.type === 'frames' && typeof body.sessionId === 'string' && Array.isArray(body.frames)) {
-    return {
-      type: 'frames',
-      sessionId: body.sessionId,
-      frames: body.frames,
-      ...(body.replay === true ? { replay: true } : {}),
-    };
+  if (body.type === 'frames') {
+    return framesEnvelopeOf(body) ?? dropped(body.type);
   }
+  /*
+   * 这两档**认得类型、但可能认不出内容**（形状不对时各自返回 `undefined`）。走同一条
+   * 留痕出口，理由与下面那条一字不差：静默丢弃本身没错，一个字都不留才是要命的——
+   * 排队条空着、定时任务触发的会话不出现，而三处同时无声。
+   */
   if (body.type === 'queue') {
-    return queueEnvelopeOf(body);
+    return queueEnvelopeOf(body) ?? dropped(body.type);
   }
   if (body.type === 'session') {
-    return sessionEnvelopeOf(body.session);
+    return sessionEnvelopeOf(body.session) ?? dropped(body.type);
   }
   if (body.type === 'desktop' && body.change === 'appearance') {
     return { type: 'desktop', change: 'appearance' };
@@ -186,8 +158,60 @@ export function parseClientEnvelope(raw: unknown): AgentEnvelope | undefined {
    * 实例会连上已经在跑的那一个。所以"先起新版（新后台服务常驻）、再起一个旧构建的界面"
    * 是这个架构下的合法拓扑，开发机上尤其容易撞到。
    */
+  return dropped(body.type);
+}
+
+/**
+ * 相位那一档的逐字段重建。
+ *
+ * **未决名单要过这一关，且过关时就校验。** 这一整套是白名单重建的：不认识的字段一律
+ * 不往下传，所以每加一个字段都得补一笔——漏了的形态是宿主那半边挂上去、reducer 那半边
+ * 读进来，中间这一关把它整个丢掉，而**全仓一条用例都不会红**。
+ *
+ * 校验走 `pendingRequestsOf` 而不是原样赋值：这条改动的全部前提就是新老混搭，而这份
+ * 名单随后要被 `withoutRequest` 与 `answerPayloadOf(request.type)` 拿去用——半截条目会
+ * 当场抛在一个与它来路毫无关系的地方。
+ *
+ * **缺席与空表的区别在这里也必须保住**：字段不在就一个键都不写（老后台服务说不出，
+ * 界面维持原样），字段在就给一份清过的表（哪怕是空的，那是"我确认一个都没有"）。
+ */
+function statusEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {
+  if (typeof body.sessionId !== 'string' || typeof body.phase !== 'string') {
+    return undefined;
+  }
+  return {
+    type: 'status',
+    sessionId: body.sessionId,
+    phase: body.phase as SessionPhase,
+    ...(typeof body.reason === 'string' ? { reason: body.reason } : {}),
+    ...(body.pending === undefined ? {} : { pending: pendingRequestsOf(body.pending) }),
+  };
+}
+
+/**
+ * 批量那一档的逐字段重建。**它同样得在这里挂一笔**，理由与 `replay` 标记一字不差：
+ * 漏了的形态是宿主那半边发着、reducer 那半边读着，中间这一关把它整个丢掉，而两头
+ * 各自的用例全绿。这一次漏掉的后果更狠：历史会话点进去是**一片空白**。
+ *
+ * 帧列表不是数组就整条丢掉，不放一个半截的信封走下去：`applyEnvelope` 会对它 `reduce`，
+ * 而一个字符串 reduce 出来的是逐字符喂帧。
+ */
+function framesEnvelopeOf(body: Record<string, unknown>): AgentEnvelope | undefined {
+  if (typeof body.sessionId !== 'string' || !Array.isArray(body.frames)) {
+    return undefined;
+  }
+  return {
+    type: 'frames',
+    sessionId: body.sessionId,
+    frames: body.frames,
+    ...(body.replay === true ? { replay: true } : {}),
+  };
+}
+
+/** 丢一条信封，并留下这个进程里唯一的痕迹。**永远返回 `undefined`**，供调用方直接转出。 */
+function dropped(type: unknown): undefined {
   // eslint-disable-next-line no-console
-  console.warn('[topos] 收到一条认不出的信封，已丢弃：', body.type);
+  console.warn('[topos] 收到一条认不出的信封，已丢弃：', type);
   return undefined;
 }
 

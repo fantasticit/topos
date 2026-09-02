@@ -607,11 +607,14 @@ export function applyEnvelope(state: LiveState, envelope: AgentEnvelope): LiveSt
     return state;
   }
   /*
-   * **一整段历史一次折完，只落一份新状态。**
+   * **一批帧一次折完，只落一份新状态。**
    *
    * 折叠规则一个字不另写：这里 reduce 的正是逐帧那条路上同一个 `applyOneFrame`。
-   * 变的只是**外面有几次状态更新**——React 那一侧一条信封重画一次，而历史逐帧发
-   * 意味着几百次重画，用户看到的就是一段"正在重演"的历史（`history-batch.test.ts`）。
+   * 变的只是**外面有几次状态更新**——React 那一侧一条信封重画一次，而逐帧发意味着
+   * 几百次重画，用户看到的就是一段"正在重演"的历史（`history-batch.test.ts`）。
+   *
+   * **`replay` 一路带下去，不在这里推断**：这一档有两个生产者（读盘投影打标记、
+   * `attach` 补发内存帧不打），把整档当成"历史"会让还等着人答的请求帧被丢掉。
    */
   if (envelope.type === 'frames') {
     return envelope.frames.reduce<LiveState>(
