@@ -29,8 +29,11 @@
  * 外加一条**负控制**：有人在场那条路一个字都不许变——照旧发请求帧、照旧挂起等应答。
  * 少了它，上面几条在"权限闸被整块拆掉"时同样全绿。
  */
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
+import { parseUnattendedPreapproval } from '@topos/core';
 import type {
   ConfinedArgv,
   ModelStreamChunk,
@@ -100,12 +103,18 @@ function ranCommand(policies: readonly SandboxExecutionPolicy[], sessionId: stri
 }
 
 /**
- * 一开口就要批量删除，随后闭嘴。
+ * 一开口就要跑一条命令，随后闭嘴。
  *
  * **第二次之后必须闭嘴**：重复同一个调用会让这条会话在审批与等待之间来回，用例挂死的
  * 原因就不再是被测的那件事。
+ *
+ * 命令取的是一个**函数**而不是一个字符串：下面那条用例的命令里含着临时数据根的绝对
+ * 路径，而那个目录要等 `withHost` 建出来才知道——端点在提交之后才会被调用，那时格子
+ * 早就填好了。
  */
-function deletingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
+function commandingTransport(
+  commandOf: () => string,
+): ModelTransport & { readonly requests: TransportRequest[] } {
   const requests: TransportRequest[] = [];
   let asked = false;
   return {
@@ -123,7 +132,7 @@ function deletingTransport(): ModelTransport & { readonly requests: TransportReq
         yield {
           type: 'tool_call_input_delta',
           callId: 'c1',
-          partialJson: JSON.stringify({ command: BULK_DELETE_COMMAND }),
+          partialJson: JSON.stringify({ command: commandOf() }),
         };
         yield { type: 'tool_call_end', callId: 'c1' };
         yield { type: 'stop', reason: 'tool_use' };
@@ -131,6 +140,10 @@ function deletingTransport(): ModelTransport & { readonly requests: TransportReq
       yield { type: 'usage', usage: USAGE };
     },
   };
+}
+
+function deletingTransport(): ModelTransport & { readonly requests: TransportRequest[] } {
+  return commandingTransport(() => BULK_DELETE_COMMAND);
 }
 
 /** 这一轮里那次 `Bash` 调用的返回值。找不到即 `undefined`。 */
@@ -354,5 +367,104 @@ describe('无人值守的运行遇到需要授权的操作', () => {
       },
       { sandbox: sandbox.seam, transport },
     );
+  });
+});
+
+/**
+ * 一条**触到 `.topos` 下运行时必需文件**的删除。
+ *
+ * `boundary.ts` 的 `commandViolation` 分两支：`looksDestructive` 命中、且命令里某个片段
+ * 落在运行时必需的落点上 → `path.outside`；`looksLikeBulkDelete`（`rm` 加 `-r`）→
+ * `delete.bulk`。这里要的是**前一支**——后者是「配了也不放行」的那一类
+ * （`NEVER_PREAPPROVABLE_VIOLATION_KINDS`，解析层就整份拒），拿它当落点永远看不出差别。
+ *
+ * `-f` 是刻意的两件事：它不匹配 `\s-r`，因此走不到批量删除那一支；而目标本来就不存在
+ * （临时数据根里没建过 `bin/`），带 `-f` 才会安静退出。**万一它哪天真删到了什么，
+ * 删的也只是这次用例自己那个临时目录里的东西。**
+ *
+ * **根取 `host.process.home`，不是 `withHost` 交回来的那个目录名。**
+ * `runtimeCriticalReason` 是**纯词法**判定（`relativeToHome` 明写只折叠 `..`、不碰软链），
+ * 而边界表拿到的 `agentHome` 就是那一格（`run-driver.ts` 的 `createDesktopBoundary`）。
+ * 两者若不逐字相同，判定当场返回"不在数据根里"，这条命令就一次边界都不穿越——
+ * 下面那条控制用例是这么发现的：它当时红着，说的正是"命令跑了"。
+ */
+function criticalDeleteCommand(agentHome: string): string {
+  return `rm -f ${path.join(agentHome, 'bin', 'topos-不存在的文件')}`;
+}
+
+const PREAPPROVED_SESSION = 's-preapproved';
+
+/**
+ * 交一次**带预先批准**的运行，回答一个问题：那条命令到底进没进沙箱。
+ *
+ * 走 `host.submit` 直呼而不是 `loop.tick` → `dispatch`，是**这条落点唯一的走法**：
+ * `dispatch.ts` 的 `preapprovalOf` 把 `allowedViolations` 写死成空表，从那条路进来的
+ * 每一次运行在这一格上都一模一样。`submit` 的第五个形参本来就收这份预批准，而
+ * `parseUnattendedPreapproval` 是 core 的公开出口——**三道闸一道没绕**（拒
+ * `danger-full-access`、拒未知类别、拒 `delete.bulk`），绕过去的做法是那句 `as`，这里没有。
+ */
+async function ranWithPreapproval(allowedViolations: readonly string[]): Promise<boolean> {
+  const sandbox = capturingSandbox();
+  // 命令要等临时数据根建出来才拼得出；端点在提交之后才会被调用，那时这一格早填好了。
+  let command = '';
+  const transport = commandingTransport(() => command);
+  return withHost(
+    async (host: ToposHost) => {
+      await openWorkspace(host);
+      await provisionModel(host);
+      await host.createSession(PREAPPROVED_SESSION, 'w1');
+      command = criticalDeleteCommand(host.process.home);
+
+      const watched = watch(host, PREAPPROVED_SESSION);
+      await host.submit(
+        PREAPPROVED_SESSION,
+        '把上一轮的临时文件清掉',
+        'workspace-write',
+        undefined,
+        parseUnattendedPreapproval({ approvedMode: 'workspace-write', allowedViolations }),
+      );
+      await watched.settled;
+
+      return ranCommand(sandbox.policies, PREAPPROVED_SESSION);
+    },
+    { sandbox: sandbox.seam, transport },
+  );
+}
+
+/**
+ * **「不装应答方」与「装一个恒回 `unavailable` 的应答方」在这里才分得开。**
+ *
+ * 上面四条一条都分不开这两种实现：`applyPreapproval` 的两条判据里，`decision` 两边都是
+ * `unavailable`，只有**成因**不同（`no-channel` 对 `answered`），而成因只在放行清单
+ * **非空**时才影响结局——今天那张清单恒为空（`preapprovalOf`），于是两种实现的最终结局
+ * 逐字节相同：零帧、零 `needs-input`、零请求、命令一律不执行。
+ *
+ * 这两条把那格清单填上一类，成因于是**当场变成结局**：
+ *
+ *  - 真实实现（这一格空着）→ 闸门产出 `no-channel` → `applyPreapproval` 判 `allowed-once`
+ *    → 命令进沙箱；
+ *  - 换成恒回 `unavailable` 的应答方 → 成因是 `answered` → 一条都不放行 → 命令不进沙箱。
+ *
+ * **不改任何产品行为**：`dispatch.ts` 那张清单仍然是空的，定时任务今天放行的仍然是零条。
+ * 这里配的是一份**只属于这条用例**的预批准，走的是 `submit` 本来就有的那个形参。
+ */
+describe('预先批准里配了哪一类，无人值守下就真的放行哪一类', () => {
+  /**
+   * **正面。** 落点是"命令交给沙箱接缝没有"——那是执行前最后一个说得出边界的地方，
+   * 不看任何文案（`approval.reason` 两种实现里都写着字，只是写得不一样）。
+   */
+  it('配进放行清单的那一类当场放行：命令进了沙箱', async () => {
+    expect(await ranWithPreapproval(['path.outside'])).toBe(true);
+  });
+
+  /**
+   * **控制。** 同一条命令、同一条路，只把放行清单换成空表（也就是今天产线那一份）——
+   * 它必须不执行。
+   *
+   * 少了这一条，上面那条在"这条命令压根没穿越任何边界"时同样绿：没有违规就不需要审批，
+   * 命令照样跑进沙箱，而预批准一次都没被问到。它证明的正是那道边界真的响了。
+   */
+  it('放行清单为空时同一条命令不执行：那道边界确实响了', async () => {
+    expect(await ranWithPreapproval([])).toBe(false);
   });
 });

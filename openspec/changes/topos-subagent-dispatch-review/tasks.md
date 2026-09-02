@@ -221,9 +221,10 @@
       不是在任务配置里说一次就算数。它是这件事在桌面端**唯一**的痕迹——审批不放行时
       工具结局是 `rejected`，而界面只把 `error` 那一档标成失败，理由躺在
       `tool.finished.error.message` 里一个字都不渲染
-- [x] **四条验收判据**（`packages/topos-host/test/automation/unattended-approval.test.ts`，
-      走的是 `loop.tick` → `dispatch` → `host.submit` → `defaultDriver` 那条真路，
-      不是替身）：
+- [x] **四条验收判据**（`packages/topos-host/test/automation/unattended-approval.test.ts`。
+      **前三条**走的是 `loop.tick` → `dispatch` → `host.submit` → `defaultDriver` 那条真路，
+      不是替身；**第 4 条负控制不经 `loop.tick` / `dispatch`，直呼 `host.submit`**——
+      它测的正是"没有预批准的那条路"，而定时任务那条路必然带着预批准，走不到它要的形态）：
   1. **这一轮真的收尾了**——挂着的形态就是等不到 `idle`，因此"等到了"本身即断言
      （挂住时这条以 vitest 超时变红，而不是靠一句墙钟 sleep 去猜）；
   2. **一次都没打扰任何人**——`askedIds` 是空表且相位里没有 `needs-input`；
@@ -235,18 +236,34 @@
       而且**形态正是那条口子本身**：三条各挂到 vitest 的 30 秒超时才红（本地实测
       30007 / 30002 / 30008 毫秒），负控制那条照旧绿。`cp` 备份 → 覆盖还原 →
       `shasum -c` 逐字节确认
-- [x] **变异二（照抄 D6 的形状：装一个恒回 `unavailable` 的应答方）→ 一条都没红，
-      如实记。** 这不是断言不够狠，是**今天这个区别在宿主这一层不可观察**：
-      `automation/dispatch.ts` 的 `preapprovalOf` 把 `allowedViolations` 写死成空表，
-      于是 `isPreapprovable` 对任何类别都为假，两种写法的最终结局逐字节相同
-      （都不执行、都不问人、都打那条通知）。
-      **有区分力的那一层在 core，且已经守着**：
-      `packages/topos-core/test/security/preapproval.test.ts` 的
-      「活着的应答方回 `unavailable` 时不放行——那条通道是通的，只是它自己说没有」
-      直接断言 `cause === 'answered'`，注释里写着"只看 decision 的实现会在这里放行"。
-      **分工因此是清楚的**：core 守"成因必须是 `no-channel`"，宿主守"这一格空着"，
-      而后者要变得可观察，得等 `allowedViolations` 不再恒为空表——**那一天正是它开始
-      要紧的那一天**。这一格记进「已知口子」
+- [x] ~~**变异二（照抄 D6 的形状：装一个恒回 `unavailable` 的应答方）→ 一条都没红，
+      如实记。** 这不是断言不够狠，是今天这个区别在宿主这一层不可观察：`preapprovalOf`
+      把 `allowedViolations` 写死成空表，两种写法的最终结局逐字节相同。要变得可观察，
+      得等 `allowedViolations` 不再恒为空表——那一天正是它开始要紧的那一天。~~
+      **已收（2026-09-01）· 变异被杀死了，而且不需要动任何产品行为。**
+      从前那句"要等 `allowedViolations` 可配"是**错的**：那张清单恒为空的只是**定时任务
+      那条路**（`dispatch.ts` 的 `preapprovalOf`），而 `host.submit` 的第 5 个形参本来就
+      收 `UnattendedPreapproval`，`parseUnattendedPreapproval` 又是 core 的公开出口。
+      绕开 `preapprovalOf`、直接喂一份 `allowedViolations` 非空的预批准，成因就**当场
+      变成结局**：
+  - **落点选 `path.outside`**（`NEVER_PREAPPROVABLE_VIOLATION_KINDS` 只有 `delete.bulk`，
+    那一类配了也不放行，拿它永远看不出差别）。命令是 `rm -f <数据根>/bin/…`——
+    `boundary.ts` 的 `commandViolation` 对"会动手、且触到 `.topos` 下运行时必需文件"的
+    命令产出的正是 `path.outside`，而 `-f` 不匹配 `\s-r`，走不到批量删除那一支
+  - **断言仍然落在"命令交给沙箱接缝没有"**，不看任何文案（两种实现的
+    `approval.reason` 都写着字，只是写得不一样，而断文案是坏落点）
+  - **两条一对**：放行清单配上 `path.outside` → 命令进 `confine`；同一条命令换成空表
+    （也就是今天产线那一份）→ 不进。后者是控制，证明那道边界真的响了——**它当场
+    抓到过一次假阳性**：命令一开始拿 `withHost` 交回来的目录名拼，而
+    `runtimeCriticalReason` 是纯词法判定、macOS 临时目录是 `/private/var` 的软链，
+    于是那条命令一次边界都不穿越、两条双双恒绿。根改成 `host.process.home` 后修正
+  - **变异检验（本轮实跑）**：把 `permissionSlotOf` 的 `return {}` 换成
+    `return { permission: async () => ({ decision: 'unavailable' as const }) }`
+    → **红 1 条**，正是新加的正面那条（`expected false to be true`），
+    其余 5 条照旧绿——与上面那句"其余落点分不开这两种实现"逐字吻合。
+    `cp` 备份 → 覆盖还原 → `shasum -c` 逐字节确认
+  - **产品行为一个字没动**：`preapprovalOf` 那张清单仍然是空的，定时任务今天放行的
+    仍然是零条
 
 ## 11. 合并前收口：独立评审回报的六条
 
@@ -362,12 +379,14 @@
   `SubagentReportEvent` 上没有这个字段。D8 因此照旧成立——工具卡不让位，而它正是屏幕上
   唯一说得出"派去干什么"的地方。要收掉它，得让 `subagent.report` 这条**会话事件**也落下
   任务说明，那是一次独立的日志格式决定。
-- **D9 那个「不装 vs 装一个恒回 `unavailable` 的」在宿主这一层没有用例守着。** 变异实测
-  存活（第 10 节记着数字与原因）：`automation/dispatch.ts` 的 `preapprovalOf` 把
-  `allowedViolations` 写死成空表，于是两种写法的最终结局逐字节相同。有区分力的断言在
-  `@topos/core` 的 `preapproval.test.ts` 上（`cause` 必须是 `no-channel`，一个活着的
-  应答方给的是 `answered`）。**它要变得可观察的那一天，正是它开始要紧的那一天**——
-  哪天任务文档真的能配 `allowedViolations`，这条得同时补一条宿主级用例。
+- ~~**D9 那个「不装 vs 装一个恒回 `unavailable` 的」在宿主这一层没有用例守着。** 变异实测
+  存活：`preapprovalOf` 把 `allowedViolations` 写死成空表，两种写法的最终结局逐字节相同。
+  它要变得可观察的那一天，正是它开始要紧的那一天——哪天任务文档真的能配
+  `allowedViolations`，这条得同时补一条宿主级用例。~~
+  **已收（2026-09-01）**：那句"要等 `allowedViolations` 可配"是错的——恒为空表的只是
+  定时任务那条路，而 `host.submit` 的第 5 个形参本来就收这份预批准。绕开 `preapprovalOf`
+  喂一份非空的（`path.outside`），成因当场变成结局；变异**红 1 条**，落点是"命令进没进
+  `confine`"，**产品行为一个字没动**。详见第 10 节。
 - **命令行两处真·固定墙钟 sleep。** `topos-cli/test/commands/tui.test.tsx` 的
   `const settle = () => new Promise((resolve) => setTimeout(resolve, 40))`（整包跑时红过
   一次、单跑绿），以及 `test/render/status-bar.test.tsx` 里那句同形的「拨完时钟睡 40 毫秒
@@ -375,11 +394,18 @@
   **本批一字未改这两个文件**（`git diff feat/subagent-dispatch-review...HEAD` 对
   `tui.test.tsx` 是空的），所以只记不修：那是一次独立的任务，夹进这条收口里只会让
   这次改动的边界说不清楚。
-- **`skill_install` 那张确认卡的题干没跟着扫。** 两处：第二人称写的是「只在**你**认得
-  这个来源……」（`rules/user-facing-copy.md` 裁决一：一律用「您」），以及一句口语
-  「装进来的指令它会**照着干**」（禁令二）。**都是既有的，本批一个字没碰**
-  （`git diff feat/subagent-dispatch-review...HEAD` 对 `install-tool.ts` 的题干是空的）
-  ——本批抬的是那道闸的**选项标签**。记下来，别让下一个人以为那一屏已经整屏过了一遍。
+- **确认卡的**题干**没跟着扫——四处，`skill_install` 与桌面外观各两处。** 本批抬的一律是
+  那几道闸的**选项标签**，题干一个字没碰（`git diff feat/subagent-dispatch-review...HEAD`
+  对下面三个文件的题干都是空的）。记全，别让下一个人以为那几屏已经整屏过了一遍：
+  - `packages/topos-plugin-skill/src/install-tool.ts`：第二人称写的是「只在**你**认得
+    这个来源……」（`rules/user-facing-copy.md` 裁决一：一律用「您」）；一句口语
+    「装进来的指令它会**照着干**」（禁令二）；以及题干起手的
+    「**`agent` 想**从 … 安装技能」——混进英文内部标识，与禁令一同类
+  - `packages/topos-plugin-app-theme/src/tools.ts` 与 `typography.ts` 的两句题干
+    （「**`agent` 想**改这个客户端的外观／排版：…。同意之后界面会当场**变样**。」）：
+    同一个英文内部标识，外加「变样」是口语——**而本批抬那两道闸的选项标签，依据正是
+    禁令二**。同一条理由对题干只会更成立：用户读到的第一行就是它。
+    两个文件都要改，`typography.ts` 的三处注释里还照抄着这句话
 
 ### 这几轮顺带看见、同样没修的
 

@@ -265,7 +265,15 @@ describe('中间过程不上线 · 这堵墙不能在传输层被拆掉', () => 
 
 describe('闭集与不透明字符串的分界', () => {
   it('形态与状态是闭集：界面必须按它们分支，认不出就渲染不了', () => {
-    // 形态决定给不给"追问"入口，状态决定这一行是转圈、打勾还是红叉。
+    /*
+     * 状态决定这一行是转圈、打勾还是红叉。
+     *
+     * 形态当初立的是"给不给「追问」入口"，而**那套运行干预已经整个撤销**：
+     * `continuable` 今天没有生产者，唯一的发送方恒发 `one-shot`（裁决连同「为什么闭集
+     * 仍然一格不动」写在 `protocol/subagent.ts` 的 `SUBAGENT_VIEW_MODES` 上）。
+     * 这条用例今天钉的因此是**闭集不许被悄悄改小**：协议只增不减，盘上还躺着带
+     * `continuable` 的历史帧，划掉它等于让那些帧在新端上解析不过。
+     */
     expect([...SUBAGENT_VIEW_MODES]).toEqual(['one-shot', 'continuable']);
     expect([...SUBAGENT_VIEW_STATUSES]).toEqual(['running', 'completed', 'failed', 'interrupted']);
   });
