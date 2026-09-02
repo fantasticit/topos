@@ -103,8 +103,11 @@ const INTENTIONAL_FULL_COVERAGE_ENTRIES = [
    * - `app-shell-props.ts`：**纯类型文件**，零运行时声明（全文只有 `export interface
    *   ShellProps` 与一串 `import type`）。没有任何用例「执行」得到它，它的约束面是
    *   `AppShell` 的入参契约，而那是每一份渲染 `App` 的用例都构造的东西。
+   * - `ComposerDock.tsx`：`AppShell.tsx` 里 `const composer = <ComposerDock … />` 是
+   *   **无条件构造**，同理。这一条是另一条分支合并进来时纠正的，与上面两条同源。
    *
-   * 两个都属于「改到骨架」，与 `App.tsx` 同一档。
+   * 三个都属于「改到骨架」，与 `App.tsx` 同一档。**同一个文件不该同时出现在两张表上**，
+   * 所以精确表里对应的那三行一并删掉了。
    */
   'packages/topos-app/src/use-workspace-files.ts',
   'packages/topos-app/src/app-shell-props.ts',
@@ -223,6 +226,97 @@ const TARGETED_TEST_ENTRIES = [
   [
     'packages/topos-app/src/session-title.ts',
     ['test/session-title.test.ts', 'test/log-only-user-turn.test.ts'],
+  ],
+  /*
+   * **附件上传那一条链**（`fix/large-file-upload`）。登记依据是"谁 import 了它"，
+   * 不是"看着相关"：漏登记的后果不是报错，是这个文件从此没有用例守着。
+   */
+  [
+    'packages/topos-app/src/attachments.ts',
+    [
+      'test/attachment-upload.test.ts',
+      'test/composer-attach.test.tsx',
+      'test/composer-attach-wire.test.tsx',
+      'test/composer-paste.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/ComposerAttach.tsx',
+    ['test/composer-attach.test.tsx', 'test/composer-attach-wire.test.tsx'],
+  ],
+  /** 三级降级那一份，压缩包与附件两条路共用，所以两边的用例都要跑。 */
+  [
+    'packages/topos-app/src/pick-native.ts',
+    [
+      'test/pick-archive.test.ts',
+      'test/pick-upload.test.ts',
+      'test/composer-attach.test.tsx',
+      'test/skill-install-pane.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/pick-upload.ts',
+    [
+      'test/pick-upload.test.ts',
+      'test/composer-attach.test.tsx',
+      'test/composer-attach-wire.test.tsx',
+    ],
+  ],
+  [
+    'packages/topos-app/src/pick-archive.ts',
+    ['test/pick-archive.test.ts', 'test/skill-install-pane.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/upload-commands.ts',
+    ['test/composer-attach-wire.test.tsx', 'test/host-actions.test.ts'],
+  ],
+  [
+    'packages/topos-app/src/host-actions.ts',
+    [
+      'test/host-actions.test.ts',
+      'test/skill-install-wire.test.ts',
+      'test/kernel-plugin-trust.test.tsx',
+      'test/composer-attach-wire.test.tsx',
+    ],
+  ],
+  /** 宿主命令的集散地：十五个直接引用者逐条列出，比整包回归精确、也比它快。 */
+  [
+    'packages/topos-app/src/host-commands.ts',
+    [
+      'test/capability-bootstrap.test.ts',
+      'test/composer-shortcut-sync.test.ts',
+      'test/library-all.test.ts',
+      'test/session-model-submit.test.ts',
+      'test/skill-install-wire.test.ts',
+      'test/slash-expert-skill-scope.test.ts',
+      'test/workspace-switch.test.ts',
+      'test/workspace-memory.test.ts',
+      'test/app.live.test.tsx',
+      'test/asset-descriptions.test.tsx',
+      'test/kernel-plugin-trust.test.tsx',
+      'test/session-archive.test.tsx',
+      'test/session-queue-wire.test.tsx',
+      'test/team-board.test.tsx',
+      'test/workflows-pane.test.tsx',
+      'test/composer-attach-wire.test.tsx',
+    ],
+  ],
+  /** 输入框本体：十个直接引用者，加上附件那条接线。 */
+  [
+    'packages/topos-app/src/AppComposer.tsx',
+    [
+      'test/composer-answer.test.tsx',
+      'test/composer-attach.test.tsx',
+      'test/composer-attach-wire.test.tsx',
+      'test/composer-send-while-busy.test.tsx',
+      'test/composer-busy.test.tsx',
+      'test/composer-slash-mid-text.test.tsx',
+      'test/composer-paste.test.tsx',
+      'test/composer-team-removed.test.tsx',
+      'test/composer-slash-commands.test.tsx',
+      'test/plugin-develop-entry.test.tsx',
+      'test/summon-composer.test.tsx',
+    ],
   ],
   [
     'packages/topos-app/src/AppPanes.tsx',
