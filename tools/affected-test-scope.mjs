@@ -334,9 +334,20 @@ const TARGETED_TEST_ENTRIES = [
    * vitest 实跑的测试文件数，与 `find test -name '*.test.*'` 一致；**别写成 `test/` 顶层
    * 那个 319**，那个口径漏掉 `test/package/` 下的五份）。
    *
-   * **加新用例时照上面 A、B 两条命令重跑，再把手工保留项加回来**。只写 A 支会漏掉
-   * `composer-attach` / `composer-team-removed` / `plugin-develop-entry` 三份——它们直接
-   * 渲染这个组件，却一次都没碰过任何 `data-composer-*`。
+   * **加新用例时照上面 A、B 两条命令重跑，再把手工保留项加回来。别照抄上一版的数**
+   * ——这一格前后错过的那几次，有一半是照抄。
+   *
+   * 只写 A 支会漏掉两份，它们都靠 B 支（直接 `render(<AppComposer …/>)`）进来：
+   *
+   *  - `composer-team-removed`：碰了 `data-composer-footer`，但**不渲染 `App`**，A 支那条
+   *    `xargs grep -l '@/App.js'` 把它筛掉了；
+   *  - `plugin-develop-entry`：一个 `data-composer-*` 都不碰。
+   *
+   * **`composer-attach` 不在此列**——它既渲染 `App` 又碰 `data-composer-attach` 与
+   * `data-composer-attach-input`，A 支自己就抓得住。原注释把它一并算进"A 支会漏的"，
+   * 而且把理由写成"一次都没碰过任何 `data-composer-*`"：**那是把一句本来窄而正确的话
+   * （原文指的是 `data-composer-input` / `data-composer-send` 那两个）放宽成了通配，
+   * 一放宽就假了。** 收窄判据时顺手改宽措辞，是这张表出错的又一种方式。
    */
   [
     'packages/topos-app/src/AppComposer.tsx',
