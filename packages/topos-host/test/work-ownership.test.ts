@@ -93,7 +93,7 @@ function itemOf(id: string, member: string): WorkItem {
     title: `${id} 这一项`,
     status: 'pending',
     scope: 'session',
-    assignee: memberAssignee(member),
+    assignee: memberAssignee(TEAM.name, member),
     origin: { kind: 'model' },
   } as WorkItem;
 }
@@ -125,7 +125,7 @@ describe('收尾写回那道闸：改派之后，旧成员的结果不许落在�
   it('没有闸时，旧成员的收尾把终态写在了已经归别人的那一项上', async () => {
     const store = treeOf();
     const item = await dispatched(store, 'w1', '撰稿');
-    await store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee('核查') }]);
+    await store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee(TEAM.name, '核查') }]);
 
     const settler = createWorkSettler({ store, onRejected: () => undefined });
     await settler.settleMember(item.id, { status: 'completed' });
@@ -137,7 +137,7 @@ describe('收尾写回那道闸：改派之后，旧成员的结果不许落在�
   it('闸判出这一项已经不归它，于是那次写回压根不该发出去', async () => {
     const store = treeOf();
     const item = await dispatched(store, 'w1', '撰稿');
-    await store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee('核查') }]);
+    await store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee(TEAM.name, '核查') }]);
 
     const verdict = await settleGuard({ store, team: TEAM, dispatched: item });
 
@@ -161,7 +161,7 @@ describe('收尾写回那道闸：改派之后，旧成员的结果不许落在�
   it('没有团队配置时放行：那时"归属"这件事没有支点', async () => {
     const store = treeOf();
     const item = await dispatched(store, 'w1', '撰稿');
-    await store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee('核查') }]);
+    await store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee(TEAM.name, '核查') }]);
 
     expect(await settleGuard({ store, team: undefined, dispatched: item })).toEqual({
       kind: 'allow',
@@ -263,7 +263,7 @@ describe('起不来的项那道善后：让开名额，但只在动它是安全�
   it('期间被改派给别人时一个字都不动', async () => {
     const store = treeOf();
     const item = await dispatched(store, 'w1', '撰稿');
-    await store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee('核查') }]);
+    await store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee(TEAM.name, '核查') }]);
 
     const outcome = await rollbackStalled({
       store,

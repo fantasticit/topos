@@ -33,7 +33,7 @@ const FE: TeamActor = Object.freeze({ team: 'review-team', role: 'member', membe
 const BE: TeamActor = Object.freeze({ team: 'review-team', role: 'member', member: 'be' });
 
 function toMember(member: string): WorkAssignee {
-  return memberAssignee(member);
+  return memberAssignee(TEAM.name, member);
 }
 
 function item(id: string, assignee: WorkAssignee, parentId?: string): WorkItem {

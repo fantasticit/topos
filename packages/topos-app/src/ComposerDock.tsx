@@ -65,6 +65,27 @@ export interface ComposerDockProps {
   readonly queue?: SessionQueuePort | undefined;
 }
 
+/**
+ * 「该重算上下文用量了」的信号（`ContextUsagePopover` 的 `revision`）。
+ *
+ * **收窄到「忙 / 停」两态，不直接给相位。** 相位有五档，而一轮里每遇到一次工具审批
+ * 就是 `running ↔ needs-input` 一个来回**两个沿**：三十个需要审批的工具调用就是
+ * 六十多次重算。
+ *
+ * 那一问不便宜——服务端每次重读整份会话日志、重投影一遍，再逐条估算，全在后台服务的
+ * 主线程上（`context-usage-rpc.ts`）；日志在一轮里只增不减，所以按原始相位重复调用在
+ * 一轮里是 O(n²)，而且正好压在流式输出的同一个事件循环上。
+ *
+ * 收窄之后一轮固定两次：开跑一次（"我刚发的这句占了多少"），收场一次（"这轮完了多少"）。
+ * 审批来回不再触发——`running` 那一刻的用量与上一次几乎一样，那几次本来就是白拉。
+ */
+function contextUsageRevisionOf(phase: string | undefined): string | undefined {
+  if (phase === undefined) {
+    return undefined;
+  }
+  return phase === 'idle' || phase === 'error' ? 'settled' : 'busy';
+}
+
 export function ComposerDock(props: ComposerDockProps): ReactElement | null {
   const { state, placement } = props;
   /*
@@ -115,6 +136,7 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           props.onSend(payload);
         }}
         busy={runInFlight(props.current?.phase)}
+        contextUsageRevision={contextUsageRevisionOf(props.current?.phase)}
         onStop={props.onStop}
         onSelectWorkspace={props.onSelectWorkspace}
         onCreateWorkspace={props.onCreateWorkspace}

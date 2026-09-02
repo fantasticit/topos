@@ -35,17 +35,37 @@ describe('切换工作区', () => {
     expect(select?.params?.workspaceId).toBe('ws-b');
   });
 
-  it('该工作区的会话、技能、专家、资料都重新问一遍', async () => {
+  it('该工作区的会话、技能、专家都重新问一遍', async () => {
     const host = createFakeHost();
 
     await loadWorkspaceScope(host, 'ws-b', () => undefined);
 
     const methods = methodsOf(host);
-    // 这四类**都随工作区变**，少问哪一类，界面上那一块就还是旧工作区的。
+    // 这三类**都随工作区变**，少问哪一类，界面上那一块就还是旧工作区的。
     // 插件不在其中：它是进程级的。
-    for (const method of ['session.list', 'skill.list', 'expert.list', 'library.search-all']) {
+    for (const method of ['session.list', 'skill.list', 'expert.list']) {
       expect(methods).toContain(method);
     }
+  });
+
+  /**
+   * **资料库不在上面那一列，而且它本来就不该在。**
+   *
+   * 两条理由，各自独立：
+   *
+   *  1. `library.search-all` 是**跨工作区**的（宿主遍历这个用户的每一个空间，每行自带
+   *     `workspaceId`）。切一个空间它答出来的是同一份——把它和技能、专家归成一类，
+   *     等于用一次全量拉取去"刷新"一样根本不随工作区变的东西。
+   *  2. 那一次全量实测答出 32532 行、13.4 MB，而开场没有任何消费者：转录与输入区要的
+   *     是当前会话那几件（`use-session-library.ts`），资料库那一页进页会自己重拉
+   *     （`AppLibrary` 挂载时那一下）。
+   */
+  it('资料库不在这一列——它是跨工作区的，切空间答出来的是同一份', async () => {
+    const host = createFakeHost();
+
+    await loadWorkspaceScope(host, 'ws-b', () => undefined);
+
+    expect(methodsOf(host)).not.toContain('library.search-all');
   });
 
   it('**每一问都带上 workspaceId**：只靠 host 记住选中项，并发切换会串台', async () => {

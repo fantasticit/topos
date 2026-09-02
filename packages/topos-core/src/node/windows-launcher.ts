@@ -1,8 +1,9 @@
 /**
  * Windows 受限令牌启动器的**解析**（`topos-windows-runnable` D-W6）。
  *
- * 启动器是 `@deepseek-ai/dsh-sandbox-windows-acl` 的 runner（MIT）：一个用 koffi
- * 直接发 `CreateRestrictedToken` / `CreateProcessAsUser` 的 **Node 脚本**。因此
+ * 启动器是本包的多目录 runner；受限令牌实现仍来自
+ * `@deepseek-ai/dsh-sandbox-windows-acl`（MIT），用 koffi 直接发
+ * `CreateRestrictedToken` / `CreateProcessAsUser`。因此
  * 「启动器」是一条 argv 而不是单条路径——`[<node>, <runner.js>]`，「用哪一份 Node
  * 跑它」同样是部署事实（桌面端捆的那份与 `PATH` 里的那份可以不是一个）。
  *
@@ -26,6 +27,7 @@
  * 解析不到不是错误：那台机器上就是没有这个可选依赖，后端如实报告不可用，
  * `confine` 抛 `SANDBOX_UNAVAILABLE`（D7 的 fail-closed）。不存在「悄悄放行」。
  */
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +39,7 @@ export { WINDOWS_CONFINE_ENV };
 
 /** 受限令牌 runner 所在的包与子入口。**只用于模块解析，不用于路径搜索。** */
 const RUNNER_SPECIFIER = '@deepseek-ai/dsh-sandbox-windows-acl/runner';
+const ACL_SPECIFIER = '@deepseek-ai/dsh-sandbox-windows-acl';
 
 /** 读取部署方配置的 runner 路径；未配置或只有空白一律视为未配置。 */
 export function resolveWindowsConfineLauncher(
@@ -49,16 +52,20 @@ export function resolveWindowsConfineLauncher(
 /**
  * 本包所在的那个 `node_modules`——信任边界。
  *
- * 取**最近的祖先**而不是最外层：npm 的扁平布局与 pnpm 的虚拟仓库都把本包的依赖
- * 放在同一个 `node_modules` 下，因此这一层既够用又最紧。开发态（工作区包不在
- * `node_modules` 里）取不到，返回 `undefined`，解析随之失败——那是对的：
- * 开发态本来就该用显式环境变量。
+ * 取**最近的祖先**而不是最外层。正式安装取最近的 `node_modules`；pnpm 工作区开发态
+ * 取同时带 `pnpm-workspace.yaml` 与 `node_modules` 的最近工作区。后者不是任意向上搜索：
+ * 源码本身就在该工作区内，运行它已经意味着信任这棵源码树；解析结果仍必须落在该
+ * 工作区自己的 `node_modules` 内，工作区之外种下的同名包照样进不来。
  */
 function installRootOf(from: string): string | undefined {
   let current = path.dirname(from);
   for (;;) {
     if (path.basename(current) === 'node_modules') {
       return current;
+    }
+    const workspaceModules = path.join(current, 'node_modules');
+    if (existsSync(path.join(current, 'pnpm-workspace.yaml')) && existsSync(workspaceModules)) {
+      return workspaceModules;
     }
     const parent = path.dirname(current);
     if (parent === current) {
@@ -95,7 +102,25 @@ export function locateWindowsConfineRunner(from: string = import.meta.url): stri
   } catch {
     return undefined;
   }
-  return within(root, resolved) ? resolved : undefined;
+  if (!within(root, resolved)) {
+    return undefined;
+  }
+  const bundledRunner = path.resolve(
+    path.dirname(self),
+    '..',
+    '..',
+    'assets',
+    'windows-acl-runner.mjs',
+  );
+  if (!existsSync(bundledRunner)) {
+    return resolved;
+  }
+  try {
+    const acl = createRequire(self).resolve(ACL_SPECIFIER);
+    return within(root, acl) ? bundledRunner : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export interface WindowsLauncherInput {

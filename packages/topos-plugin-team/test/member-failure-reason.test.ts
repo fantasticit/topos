@@ -62,7 +62,7 @@ const ITEM: WorkItem = {
   detail: '按渠道分组，给出前三名',
   status: 'in_progress',
   scope: 'session',
-  assignee: memberAssignee('撰稿'),
+  assignee: memberAssignee(TEAM.name, '撰稿'),
   origin: { kind: 'model' },
 } as WorkItem;
 

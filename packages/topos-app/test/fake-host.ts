@@ -3,6 +3,8 @@ import type { AgentEnvelope } from '@/live-state.js';
 
 export function createFakeHost(): HostBridge & {
   readonly calls: Array<{ method: string; params?: Record<string, unknown> | undefined }>;
+  /** 这条连接上订过哪些会话，按订阅顺序。**重复订同一条会出现两次**——那正是要看的。 */
+  readonly attached: readonly string[];
   emit(envelope: AgentEnvelope): void;
 } {
   const calls: Array<{ method: string; params?: Record<string, unknown> | undefined }> = [];
@@ -13,8 +15,13 @@ export function createFakeHost(): HostBridge & {
   });
   let sessions = 0;
   const attached: string[] = [];
-  const bridge: HostBridge & { calls: typeof calls; emit: (envelope: AgentEnvelope) => void } = {
+  const bridge: HostBridge & {
+    calls: typeof calls;
+    attached: readonly string[];
+    emit: (envelope: AgentEnvelope) => void;
+  } = {
     calls,
+    attached,
     emit(envelope) {
       for (const listener of listeners) {
         listener(envelope);

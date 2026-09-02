@@ -19,7 +19,7 @@ import type {
   SandboxMode,
   SandboxModeSource,
 } from '../exec/index.js';
-import { resolveSandboxPolicy } from '../exec/index.js';
+import { isConfinedMode, isSandboxError, resolveSandboxPolicy } from '../exec/index.js';
 import { homeEscapePaths, runtimeCriticalPaths, runtimeReadableRoots } from '../scope/index.js';
 import {
   createAskTools,
@@ -301,7 +301,38 @@ function dialectFor(config: ToolSuiteConfig, platform: string): ShellDialect {
   return config.shellDialect ?? (platform === 'win32' ? 'powershell' : 'bash');
 }
 
-function builtinTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[] {
+/**
+ * 命令工具是否能在这次**最终策略**下启动。
+ *
+ * 组合根提前算出的 `bashTool` 只代表父运行当时的模式；子代理与团队成员会清除父运行
+ * 批准并收窄策略。这里是最终策略第一次完整出现的地方，因此必须在这里收口一次。
+ * 探针只包装 argv，不起进程；除 `SANDBOX_UNAVAILABLE` 外的错误继续留给真实调用显式报告。
+ */
+function commandToolEnabled(
+  run: RunContext,
+  config: ToolSuiteConfig,
+  policy: SandboxExecutionPolicy,
+): boolean {
+  if (config.bashTool === false) {
+    return false;
+  }
+  if (!isConfinedMode(policy.mode)) {
+    return true;
+  }
+  const confinedPolicy = { ...policy, mode: policy.mode };
+  try {
+    run.session.workspace.process.sandbox.confine(['topos-sandbox-probe'], confinedPolicy);
+    return true;
+  } catch (error) {
+    return !isSandboxError(error, 'SANDBOX_UNAVAILABLE');
+  }
+}
+
+function builtinTools(
+  run: RunContext,
+  config: ToolSuiteConfig,
+  policy: SandboxExecutionPolicy,
+): readonly Tool[] {
   const workspace = run.session.workspace;
   const runtime = workspace.process;
   const platform = config.platform ?? process.platform;
@@ -318,7 +349,7 @@ function builtinTools(run: RunContext, config: ToolSuiteConfig): readonly Tool[]
     runner: runtime.runner,
     searchRunner: runtime.searchRunner,
     ...(engine === undefined ? {} : { searchEngine: engine }),
-    ...(config.bashTool === undefined ? {} : { bashTool: config.bashTool }),
+    bashTool: commandToolEnabled(run, config, policy),
     shellDialect: dialectFor(config, platform),
     /*
      * `Read` 的只读那条路开放哪些目录。**这里是唯一把它具体化的地方**，且清单不是
@@ -459,7 +490,7 @@ export function createToolSuite(run: RunContext, config: ToolSuiteConfig): ToolS
    * 填好——现算一份交给它，得到的只会是一张空表。
    */
   const baseTools = [
-    ...(config.tools ?? builtinTools(run, config)),
+    ...(config.tools ?? builtinTools(run, config, policy)),
     ...ask,
     ...(config.extraTools ?? []),
   ];

@@ -49,6 +49,18 @@ const FORBIDDEN = ['electron', '@ant-design/x', '@ant-design/x-sdk', 'express', 
  *    等到运行时才炸在用户屏幕上——所以"编译过"证明不了什么，挡它的是下面那条按 import
  *    说明符逐个比对的用例（那张表里只有裸包名，没有 `/node`）。
  *
+ * `@topos/plugin-team`：**界面第二次引 `@topos/plugin-*`，而这一格与上一格正好相反
+ * ——只有一个窄子入口 `./cursor` 进得来，裸包名进不来**。
+ *
+ *  - **`./cursor`** —— 黑板未读游标那一个模块，全部 import 都是纯类型，模块图闭包
+ *    只有它自己（`topos-plugin-team/test/package/cursor-entry.test.ts` 钉住）。引它是
+ *    为了让"还有几条没看"的判据**只有一份**：从前界面另抄了一份 `unreadCountOf`，
+ *    而那份的注释声称"两份的一致性由宿主那条端到端用例守着"——**那是假话**，那条用例
+ *    数的是运行时那一份，把界面这份的判据从 `>` 改成 `>=` 照样全绿。
+ *  - **裸包名** —— `index.ts` 连着 `runtime.ts`（`node:path` / `node:url`）与
+ *    `register.js` 的注册副作用。webview 里引它的失败形态与 `@topos/doctor/node`
+ *    一模一样，是白屏。下面那张表里因此**只有子路径，没有裸包名**。
+ *
  * `@topos/plugin-subagent`：**界面只引它的 `./session-id` 一个窄入口，裸包名一个字都不许引**
  * ——挡它的同样是下面那条按说明符比对的用例（那张表里只有窄入口，没有裸包名）。窄入口
  * 那份文件零依赖（`plugin-subagent/test/session-id.test.ts` 守着它一行 import 都没有），
@@ -69,6 +81,7 @@ const ALLOW = [
   '@topos/doctor',
   '@topos/plugin-automation',
   '@topos/plugin-subagent',
+  '@topos/plugin-team',
   'antd',
   'dayjs',
   'lucide-react',
@@ -179,7 +192,14 @@ describe('依赖与层边界', () => {
       '@topos/core/plugin-commands',
       '@topos/doctor',
       '@topos/plugin-automation',
+      /*
+       * **两个插件包在这张表上都只有子路径，裸包名一个都不在。** 理由同源：那两份
+       * `index.ts` 各自连着 `node:` 内置与 `register.js` 的注册副作用，webview 引进去
+       * 的失败形态是白屏；而这两个子路径一个是游标模块、一个是会话标识，全部 import
+       * 要么纯类型、要么零依赖。**别把裸包名加进来。**
+       */
       '@topos/plugin-subagent/session-id',
+      '@topos/plugin-team/cursor',
     ]);
     const offenders = filesUnder(srcRoot).flatMap((file) => {
       const text = readFileSync(file, 'utf8');

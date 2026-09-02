@@ -42,6 +42,7 @@ import type { WorkAssignee, WorkAssigneeContribution, WorkOperationGate } from '
 import { authorize } from './authority.js';
 import { autoDispatchReady, awaitTerminal } from './auto-dispatch.js';
 import { openBlackboard, type Blackboard } from './blackboard.js';
+import { openBlackboardCursors, type BlackboardCursors } from './blackboard-cursor.js';
 import { memberAwareClaim, type MemberSettledHook } from './member-claim.js';
 import type { MemberRegistry, MemberRegistryOptions } from './member-registry.js';
 import { createMemberRegistry } from './member-registry.js';
@@ -275,6 +276,31 @@ export function blackboardFor(run: RunContext, team: TeamRuntimeConfig): Blackbo
 }
 
 /**
+ * 这次装配的**黑板未读游标**（D3）。
+ *
+ * **落点与黑板同根**（`<ws>/work`）：换一条路径的后果是工具推进的那份游标与界面读的
+ * 那份不是同一个，而两边各自都不会报错——屏幕上那一格恒不回落。
+ *
+ * **黑板被宿主接管时一份都不装**：那时结论落在别人家的系统里，`seq` 由那边发号，
+ * 照记只会得到一份对不上号的水位。明确的降级——未读数退回累计写入数，与这一格
+ * 从前的形态逐字相同。
+ */
+export function blackboardCursorsFor(
+  run: RunContext,
+  team: TeamRuntimeConfig,
+): BlackboardCursors | undefined {
+  if (team.blackboard !== undefined) {
+    return undefined;
+  }
+  const workspace = run.session.workspace;
+  return openBlackboardCursors({
+    docs: workspace.process.docs,
+    root: workspace.scope.paths.work,
+    team: team.actor.team,
+  });
+}
+
+/**
  * `member` 那一栏的入参说明。**两档说的不是一件事，不能共用一句话。**
  *
  * 团长这一档必须点名"必填"并把名单印出来。用户实测撞的正是它：模型填了
@@ -313,6 +339,11 @@ function memberFieldDescription(team: TeamRuntimeConfig): string {
  */
 function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
   const self = team.actor.member;
+  /*
+   * **团队名取的是这一轮带着的那个团**（`team.actor.team`），不是入参里的任何东西：
+   * 模型只能在自己所在的团里建项，而 `ref` 的团队限定正是靠这一点才是可信的。
+   */
+  const teamName = team.actor.team;
   return {
     name: 'member',
     description: '团队成员',
@@ -320,7 +351,7 @@ function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
     parse: (input): WorkAssignee | null => {
       const raw = (input as Record<string, unknown> | null)?.member;
       const member = typeof raw === 'string' && raw !== '' ? raw : self;
-      return member === undefined || member === '' ? null : memberAssignee(member);
+      return member === undefined || member === '' ? null : memberAssignee(teamName, member);
     },
     /*
      * **成员身份下缺省是"本人"，不是 `self`。** `self` 在团队语境里不可归因，而
@@ -328,7 +359,7 @@ function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
      * 没写 assignee 的建项都会被判越权——而它明明只是没写而已。
      * 团长那一档不接管：返回 `undefined` 就是"照旧落 `self`"。
      */
-    ...(self === undefined ? {} : { fallback: (): WorkAssignee => memberAssignee(self) }),
+    ...(self === undefined ? {} : { fallback: (): WorkAssignee => memberAssignee(teamName, self) }),
   };
 }
 
@@ -365,7 +396,14 @@ export function teamToolExtension(): ToolExtension {
     const admin = teamAdminConfigOf(config);
     const tools: Tool[] = [];
     if (team !== undefined) {
-      tools.push(...createTeamTools({ blackboard: blackboardFor(run, team), actor: team.actor }));
+      const cursors = blackboardCursorsFor(run, team);
+      tools.push(
+        ...createTeamTools({
+          blackboard: blackboardFor(run, team),
+          actor: team.actor,
+          ...(cursors === undefined ? {} : { cursors }),
+        }),
+      );
     }
     if (admin !== undefined && team?.actor.role !== 'member') {
       tools.push(

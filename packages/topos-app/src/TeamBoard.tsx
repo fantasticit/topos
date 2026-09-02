@@ -3,7 +3,7 @@ import { MarkdownBody } from './MarkdownBody.js';
 import { expertIdentityOf, memberIdentityOf } from './agent-identity.js';
 import { PROCESS_KIND_LABELS, processState } from './process-names.js';
 import { membersOf, signerIdentityOf, type TeamMemberRow } from './team-experts.js';
-import type { BoardEntry, TeamBoardData } from './team-board-data.js';
+import { unreadCountOf, type BoardEntry, type TeamBoardData } from './team-board-data.js';
 import type { GuiRow } from './transcript-model.js';
 import styles from './team-board.module.css';
 
@@ -266,7 +266,21 @@ function groupsOf(
 export function TeamBoard(props: { rows: readonly GuiRow[]; board: TeamBoardData }) {
   const members = membersOf(props.rows);
   const groups = groupsOf(props.board.entries, members);
-  const shown = groups.reduce((count, [, entries]) => count + entries.length, 0);
+  const shown = groups.flatMap(([, entries]) => entries);
+  /*
+   * **未读，不是累计条数**（`topos-team-orchestration` D3）。累计条数说"这队人一共交了
+   * 多少"，未读说"还有多少没看"——只有后者会**回落**，而回落正是这一格从前空着的理由
+   * （只增不减的计数器答不了「现在该做什么」）。
+   *
+   * **两个数今天都只是机检把手，屏幕上一个字都没有**：下面那两个 `data-board-*` 没有
+   * 任何一处被渲染成文字（本组件不画它们，`team-board.module.css` 里一个 `attr()` 都
+   * 没有）。它们各自钉住一层判据；把未读接上界面是二期的活。**别照着这段话去屏幕上找
+   * 那两个数字**。
+   *
+   * 数的是**这张卡上摆着的那些**，不是整块板：一次会话可以派好几拨人，每拨各有各的
+   * 一张卡，拿整块板的账去填每一张只会让同一个数字重复出现在几处而各自都不对。
+   */
+  const unread = unreadCountOf(shown, props.board.cursor);
   return (
     <section
       className={styles.board}
@@ -282,7 +296,11 @@ export function TeamBoard(props: { rows: readonly GuiRow[]; board: TeamBoardData
        * 留言那半截**总是在场**（哪怕是 0 条）：一块"还没有人收场"的空板与"这个团队
        * 压根没有黑板"在屏幕上必须分得开，而名册就是分开它们的那句话。
        */}
-      <div className={styles.entries} data-board-entries={String(shown)}>
+      <div
+        className={styles.entries}
+        data-board-entries={String(shown.length)}
+        data-board-unread={String(unread)}
+      >
         {groups.map(([topic, entries]) => (
           <EntryGroup key={topic} topic={topic} entries={entries} members={members} />
         ))}

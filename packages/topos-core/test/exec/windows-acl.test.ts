@@ -101,6 +101,8 @@ describe('exec/backends/windows-acl · 包装 argv', () => {
       'workspace-write',
       '--workspace',
       'C:\\ws',
+      '--writable',
+      'C:\\ws',
       // 临时区给的是**根**：runner 在它下面开一个本次专用的私有子目录、派生一个
       // 可撤销的 SID、并把子进程的 TMP / TEMP 改写过去。环境临时区根本身从不被授权。
       '--temp',

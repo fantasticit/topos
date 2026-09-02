@@ -276,7 +276,7 @@ async function seed(store: WorkStore, id: string, member: string): Promise<void>
         title: `${id} 这一项`,
         status: 'pending',
         scope: 'session',
-        assignee: memberAssignee(member),
+        assignee: memberAssignee(TEAM.name, member),
         origin: { kind: 'model' },
       } as WorkItem,
     },
@@ -297,7 +297,7 @@ describe('改派之后，旧成员那条收尾写不进树', () => {
 
     // 团长改派。**这是一次合法操作**，且没有任何一处会掐掉「撰稿」。
     const moved = await bench.store.apply([
-      { kind: 'update', id: 'w1', assignee: memberAssignee('核查') },
+      { kind: 'update', id: 'w1', assignee: memberAssignee(TEAM.name, '核查') },
     ]);
     expect(moved.ok).toBe(true);
 
@@ -311,7 +311,7 @@ describe('改派之后，旧成员那条收尾写不进树', () => {
      * 实现照样绿；只断言归属的话，一个把状态写成终态但没动 assignee 的实现照样绿。
      */
     expect(after?.status).toBe('in_progress');
-    expect(after?.assignee).toEqual(memberAssignee('核查'));
+    expect(after?.assignee).toEqual(memberAssignee(TEAM.name, '核查'));
     // 不许静默：用户要读得到"上一位的结果为什么没算数"，且那句话里得有这一项。
     expect(said).toContain('w1');
     expect(said).toContain('撰稿');
@@ -322,7 +322,9 @@ describe('改派之后，旧成员那条收尾写不进树', () => {
     await seed(bench.store, 'w1', '撰稿');
     await bench.store.apply([{ kind: 'update', id: 'w1', status: 'in_progress' }]);
     await bench.transport.arrived();
-    await bench.store.apply([{ kind: 'update', id: 'w1', assignee: memberAssignee('核查') }]);
+    await bench.store.apply([
+      { kind: 'update', id: 'w1', assignee: memberAssignee(TEAM.name, '核查') },
+    ]);
 
     bench.transport.open('我这边的结论是三条。');
     await until(() => (bench.problems.length > 0 ? bench.problems[0] : undefined));

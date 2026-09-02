@@ -318,15 +318,27 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    旧载荷时仍可读取原始产物，因此只抬次版本。`UserMessageEvent` 同时增补可选的
  *    `collaborationMessageId`，用于把安全边界处落下的用户干预与持久协作消息关联起来；
  *    旧端忽略该字段仍可按普通用户消息重放。
- *
  *    **后记**：`collaborationMessageId` 的生产者（运行干预与多 Agent 消息账本）此后
  *    整个撤销，撤销的论证见
  *    `openspec/changes/topos-rich-preview-and-agent-conversations` 的「撤销」一节。
  *    **字段与本条说明都不动**：协议只增不减，且盘上已经存在带它的日志。这条后记是
  *    为了让下一个读到"没人写它"的人知道那是裁决而不是遗漏——收回它要抬主版本。
  *
- *  - **23**：`SubagentReportEvent`（**线上那个**，`protocol/subagent.ts`）增补可选的
+ *  - **23**：`WorkItemView` 增补 `assigneeRef`——执行者的**实例身份**（今天只有团队成员
+ *    在写），与已有的 `assignee`（执行者**分类**）是两句话。少了它，同一个团里每一条
+ *    成员项的线上形状完全相同，界面画不出名册、画不出每位在做什么
+ *    （`topos-team-orchestration` D1/D2）。
+ *    **它不推翻「执行者的参数不上线」那条裁决**：上线的是一个身份字符串，作业的命令行、
+ *    子代理的入参照旧留在运行时——由执行者信封自己声明哪一部分是身份。
+ *    旧端按"未知字段一律忽略"处置，得到的仍是本版之前的完整语义；新端收到不带这一栏的
+ *    载荷时按"这一支没有实例身份"处置，与作业、`self` 今天的形态逐字相同。因此只抬次版本。
+ *
+ *  - **24**：`SubagentReportEvent`（**线上那个**，`protocol/subagent.ts`）增补可选的
  *    `expert`——**这一份报告是哪位专家交的**。
+
+ *    **本条原本写作 23**：它与 `WorkItemView.assigneeRef` 在两条分支上并行开发，双方各自
+ *    抬到 23，合并时撞号。先落地的那条保留 23，本条顺延到 24——版本号是单调计数器，
+ *    不是谁改的谁占。
  *
  *    补它是为了消掉一条明写过的代价：三个 `subagent.*` 都是 agent 事件、跑完就散，
  *    落进会话日志的只有一条同名的 `subagent.report`（`session/types.ts`，次版本 14 给
@@ -353,7 +365,7 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    字符串（次版本 9 立的，取值集合归专家模块所有），加校验等于让"次版本不同则接受"
  *    作废。新端收到不带这个字段的老帧时也不替它补齐。没有任何一端需要改变既有判定。
  */
-export const PROTOCOL_MINOR_VERSION = 23;
+export const PROTOCOL_MINOR_VERSION = 24;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

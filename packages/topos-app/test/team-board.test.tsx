@@ -52,7 +52,7 @@ describe('黑板名册的专家身份', () => {
         bridge={{ call } as unknown as HostBridge}
         avatars={new Map([['researcher', { id: 'research-team', path: 'avatars/researcher.png' }]])}
       >
-        <TeamBoard rows={[row]} board={{ topics: [], entries: [] }} />
+        <TeamBoard rows={[row]} board={{ topics: [], entries: [], cursor: {} }} />
       </AgentAvatarProvider>,
     );
 
@@ -168,6 +168,49 @@ describe('什么时候再读一次', () => {
         workspaceId="w1"
         team="review"
         transcript={transcriptOf(memberRow('completed'))}
+        board={board}
+      />,
+    );
+
+    await waitUntil(() => readsOf(host).some((call) => call.params?.sinceSeq === 4));
+    expect(readsOf(host).length).toBeGreaterThan(before);
+  });
+
+  /**
+   * **团长读完黑板也得再拉一次。**
+   *
+   * 未读游标只在 `blackboard_read` 那一下推进（`plugin-team` 的 `tools.ts`：推进的
+   * 唯一诚实时机是内容真的交到读者手上的那一刻）。触发器此前只认两类行——写黑板的
+   * 工具行、落终态的成员行——而那两类是按「板上可能**多了**东西」选的；游标改变的是
+   * 「板上**少了多少没看的**」，第三种变化没人认领。
+   *
+   * 后果：团长读完，`data-board-unread` 停在旧值，直到下次有人写板或某成员收场才跟上。
+   * **D3 的整条论证「只增不减的计数器答不了『现在该做什么』，换成游标它会回落」
+   * 在真实界面上恰好在该回落的那一刻不成立。**
+   */
+  it('团长读完黑板就再拉一截——游标只在那一下推进，未读该在那一刻回落', async () => {
+    const host = createFakeHost();
+    const board = boardOf([{ seq: 4, by: 'lead', topic: 'scope', content: '先读', at: 4 }]);
+    const { rerender } = render(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcriptOf(memberRow('running'))}
+        board={board}
+      />,
+    );
+    await waitUntil(() => readsOf(host).length >= 1);
+    const before = readsOf(host).length;
+
+    rerender(
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team="review"
+        transcript={transcriptOf(memberRow('running'), readRow('topos-tool-3'))}
         board={board}
       />,
     );
@@ -387,6 +430,67 @@ describe('什么时候再读一次', () => {
       ),
     ).toBe(false);
   });
+
+  /**
+   * **换团队同样要作废在途的旧读**，与换工作区同一条理由。
+   *
+   * 上一条只动 `workspaceId`，于是作用域指纹里另外两段（会话、团队）**一条用例都没有**
+   * ——把那一行改成只认工作区，本包 2275 条全绿（本轮实测出来的，不是推断）。而三段
+   * 合起来才是「这块板属于谁」：团队是**会话级**的（见 `use-team-board.ts` 文件头），
+   * 而团队本身决定读的是哪一块板。少了这一段，甲队那次在途的读会落进乙队的板上，
+   * 而屏幕上没有任何东西说得出自己摆的是别人团里的结论。
+   *
+   * 判据与上一条同形（换掉之后旧读回来的那条不许进状态），因此它同时钉住两件事：
+   * 指纹里有团队这一段，以及世代作废那条机制本身。
+   */
+  it('团队已换掉后，在途的旧读不得揉进新黑板', async () => {
+    const host = createFakeHost();
+    let release = (): void => undefined;
+    const inner = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'team.blackboard.read') {
+        await inner(method, params);
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return {
+          topics: ['stale'],
+          entries: [{ seq: 99, by: 'old', topic: 'stale', content: 'from-review', at: 99 }],
+        };
+      }
+      return inner(method, params);
+    };
+    const actions: LiveAction[] = [];
+    const view = (team: string) => (
+      <BoardRefresh
+        bridge={host}
+        sessionId="s1"
+        workspaceId="w1"
+        team={team}
+        transcript={transcriptOf(writeRow('topos-tool-0'))}
+        board={boardOf([{ seq: 1, by: 'lead', topic: 'scope', content: '先读', at: 1 }])}
+        onAction={(action) => {
+          actions.push(action);
+        }}
+      />
+    );
+    const { rerender } = render(view('review'));
+    await waitUntil(() => readsOf(host).length >= 1);
+
+    rerender(view('design'));
+
+    await act(async () => {
+      release();
+    });
+    expect(
+      actions.some(
+        (action) =>
+          action.type === 'hydrate' &&
+          action.board !== undefined &&
+          action.board.entries.some((entry) => entry.seq === 99),
+      ),
+    ).toBe(false);
+  });
 });
 
 describe('工作区打开时只灌团队清单', () => {
@@ -490,6 +594,11 @@ function writeRow(callId: string): GuiRow {
   return { id: callId, kind: 'tool', name: 'blackboard_write', frozen: true, seq: 10, callId };
 }
 
+/** 读黑板那一下——**未读游标只在这里推进**，因此它也是一个触发器。 */
+function readRow(callId: string): GuiRow {
+  return { id: callId, kind: 'tool', name: 'blackboard_read', frozen: true, seq: 12, callId };
+}
+
 function memberRow(status: string): GuiRow {
   return {
     id: 'member::阿岚::wi-77ab04',
@@ -507,7 +616,8 @@ function transcriptOf(...rows: readonly GuiRow[]): TranscriptState {
 }
 
 function boardOf(entries: TeamBoardData['entries']): TeamBoardData {
-  return { topics: [...new Set(entries.map((entry) => entry.topic))], entries };
+  // 游标空着 = 一条都没读过，与这几条用例被测的东西无关。
+  return { topics: [...new Set(entries.map((entry) => entry.topic))], entries, cursor: {} };
 }
 
 function lastBoard(actions: readonly LiveAction[]): TeamBoardData | undefined {

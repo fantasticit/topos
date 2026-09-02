@@ -195,15 +195,25 @@ export function LibraryPane(props: {
   const visible = useMemo(() => filterLibrary(items, kind, query), [items, kind, query]);
   const onKindChange = props.onKindChange;
   /*
-   * 进页就要问一遍宿主。切类型才请求的话，进资料库看到的是启动那一刻的快照：
-   * 这趟对话刚产出的东西要用户随便点一下筛选才会出现——等于这页默认是空的。
-   * 只在挂载时问：筛选变化走下面 Select 的 onChange，依赖 `onKindChange` 身份
-   * 会把每次父组件渲染变成一次新请求。
+   * 进页就要问一遍宿主。切类型才请求的话，进资料库看到的是上一次的快照：这趟对话刚
+   * 产出的东西要用户随便点一下筛选才会出现——等于这页默认是空的。
+   *
+   * **依赖是"有没有这条能力"，不是那个函数的身份。**
+   *
+   * 挂载那一刻它常常还**没有**：它来自 `libraryHandlers(props.actions)`，而 `actions`
+   * 要等 `openedWorkspaceId` 就位（`use-host-actions.ts`），也就是要等启动那几问走完。
+   * 空数组依赖会让这一页错过它，此后再没有任何请求发出去——**用户看到的是一页空白，
+   * 而他唯一的出路是自己去点一下筛选**。这个缺陷一直在，只是从前被启动时那次全量拉取
+   * 顺手盖住了（那一次已经拿掉，理由见 `host-commands.ts` 的 `loadWorkspaceScope`）。
+   *
+   * 依赖函数身份则是另一个极端：`libraryHandlers` 每次调用都造新函数，那等于把父组件
+   * 的每一次重画变成一次新请求。布尔量两头都躲开了。
    */
+  const canAsk = onKindChange !== undefined;
   useEffect(() => {
     onKindChange?.('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 只要进页这一下
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 见上：只认"有没有"，不认身份
+  }, [canAsk]);
   return (
     <section data-view="library" className={styles.page}>
       <header className={styles.toolbar}>

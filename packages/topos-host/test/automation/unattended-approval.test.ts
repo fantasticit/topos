@@ -80,13 +80,20 @@ const BULK_DELETE_COMMAND = 'rm -rf ./不存在的目录';
  * 与 `preapproval-wire.test.ts` 里那一个同形，理由也同一个：要的不是"沙箱不可用"，
  * 而是接缝接得上、`Bash` 装得上、命令**真的被包一次**——包的那一刻就是它执行的那一刻。
  */
-function capturingSandbox(): { seam: SandboxSeam; policies: SandboxExecutionPolicy[] } {
+function capturingSandbox(): {
+  seam: SandboxSeam;
+  policies: SandboxExecutionPolicy[];
+  confined: string[][];
+} {
   const policies: SandboxExecutionPolicy[] = [];
+  const confined: string[][] = [];
   return {
     policies,
+    confined,
     seam: {
       confine: (argv, policy): ConfinedArgv => {
         policies.push(policy as SandboxExecutionPolicy);
+        confined.push([...argv]);
         return {
           backend: 'test-capturing',
           argv: [...argv],
@@ -100,14 +107,25 @@ function capturingSandbox(): { seam: SandboxSeam; policies: SandboxExecutionPoli
   };
 }
 
+/** 沙箱可用性探针的固定 argv。它不是任何一次真调用，判据必须把它排除在外。 */
+const SANDBOX_PROBE = 'topos-sandbox-probe';
+
 /**
- * 这次运行到底把命令交给沙箱没有。
+ * 这次运行到底把**那条命令**交给沙箱没有。
  *
- * **按 `sessionId` 挑**：`execConfigOf` 起手会拿一份没有会话标识的合成策略去探接缝
- * （`sandboxUsable`），把它算进来就等于拿探针冒充这次运行。
+ * **判据落在 argv 上，不落在 `sessionId` 上。** 从前它挑的是"有没有一条带这条会话标识的
+ * 策略"，前提是「探接缝那一次用的是没有会话标识的合成策略」——而那个前提**已经不成立**：
+ * 今天一次运行会探两次，第二次带着会话标识（两次的 argv 都是 `SANDBOX_PROBE`）。判据因此
+ * 恒为真，三条"命令不该执行"的用例一起变成空绿，而它们守的正是安全结果。
+ *
+ * 换成按 argv 判之后，这条判据不再依赖任何关于探针的前提：**问的就是那条命令本身跑没跑**。
  */
-function ranCommand(policies: readonly SandboxExecutionPolicy[], sessionId: string): boolean {
-  return policies.some((one) => one.sessionId === sessionId);
+function ranCommand(confined: readonly (readonly string[])[], command: string): boolean {
+  const wanted = command.split(' ').filter((one) => one !== '');
+  return confined.some(
+    (argv) =>
+      argv[0] !== SANDBOX_PROBE && wanted.every((piece) => argv.some((one) => one.includes(piece))),
+  );
 }
 
 /**
@@ -337,7 +355,7 @@ describe('无人值守的运行遇到需要授权的操作', () => {
         expect(toolResultOf(transport.requests)).not.toBe(undefined);
         expect([
           toolResultOf(transport.requests)?.isError,
-          ranCommand(sandbox.policies, AUTO_SESSION),
+          ranCommand(sandbox.confined, BULK_DELETE_COMMAND),
         ]).toEqual([true, false]);
       },
       { sandbox: sandbox.seam, transport },
@@ -368,7 +386,7 @@ describe('无人值守的运行遇到需要授权的操作', () => {
         expect([
           watched.askedIds.length > 0,
           watched.phases.includes('needs-input'),
-          ranCommand(sandbox.policies, 's-manual'),
+          ranCommand(sandbox.confined, BULK_DELETE_COMMAND),
           // 这条通知只属于无人值守那一档：有人在场时说它等于在喊狼来了。
           watched.noticeCodes.includes(RUN_UNATTENDED_CODE),
         ]).toEqual([true, true, false, false]);
@@ -433,7 +451,7 @@ async function ranWithPreapproval(allowedViolations: readonly string[]): Promise
       );
       await watched.settled;
 
-      return ranCommand(sandbox.policies, PREAPPROVED_SESSION);
+      return ranCommand(sandbox.confined, command);
     },
     { sandbox: sandbox.seam, transport },
   );

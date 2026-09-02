@@ -144,6 +144,7 @@ describe('增量而非全量 · 这是本次增补的全部理由', () => {
       blocked: { kind: 'awaiting-user', ref: 'req-1' },
       waivers: [{ constraint: 'required', reason: '上游永久失败，这一步已无从做起' }],
       dependsOn: ['w-2', 'w-3'],
+      assigneeRef: 'r-1',
     };
     const mutations: readonly [keyof WorkItemView, WorkItemView][] = [
       ['id', { ...base, id: 'w-other' }],
@@ -156,6 +157,13 @@ describe('增量而非全量 · 这是本次增补的全部理由', () => {
       ['blocked', { ...base, blocked: { kind: 'awaiting-approval', ref: 'req-1' } }],
       ['waivers', { ...base, waivers: [{ constraint: 'open-children', reason: '整条线作废' }] }],
       ['dependsOn', { ...base, dependsOn: ['w-2', 'w-9'] }],
+      /*
+       * **一次改派必须被看见**（协议次版本 23）。`assignee` 那一栏在改派前后完全相同
+       * （两位成员共用同一个派发键 `topos.team.member`），因此漏比这一栏的后果**不是
+       * "少一个字段"，是整帧不发**——界面上那一项永远挂在前一个人名下。
+       * `dependsOn` 在这里翻过一次一模一样的车。
+       */
+      ['assigneeRef', { ...base, assigneeRef: 'r-2' }],
     ];
 
     for (const [field, mutated] of mutations) {
@@ -174,6 +182,15 @@ describe('增量而非全量 · 这是本次增补的全部理由', () => {
     ).toHaveLength(1);
     // 清空受阻原因同样是变化——留着一条过期的"卡住了"比没有更糟。
     expect(diffWorkItemViews([base], [withoutBlocked]).changed).toHaveLength(1);
+    /*
+     * **把身份改没了同样是变化**：从"派给某人"改回一支没有实例身份的执行者
+     * （作业、自己），界面上那一行必须离开那个人的名下。少了这一句，一个"只在
+     * 两边都有值时才比"的实现照样全绿。
+     */
+    const withoutRef = Object.fromEntries(
+      Object.entries(base).filter(([key]) => key !== 'assigneeRef'),
+    ) as WorkItemView;
+    expect(diffWorkItemViews([base], [withoutRef]).changed).toHaveLength(1);
     // 覆盖面自检：视图上多出一个字段而这张表没跟着补，这里立刻红。
     expect(mutations.map(([field]) => field).sort()).toEqual(Object.keys(base).sort());
   });

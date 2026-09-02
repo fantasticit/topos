@@ -61,7 +61,7 @@ function itemFor(member: string, id = `w-${member}`): WorkItem {
     detail: '细节在这里',
     status: 'in_progress',
     scope: 'session',
-    assignee: memberAssignee(member),
+    assignee: memberAssignee(TEAM.name, member),
     origin: { kind: 'model' },
   } as WorkItem;
 }

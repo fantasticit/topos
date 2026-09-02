@@ -29,9 +29,10 @@
  * 对的——所以这不是协议的问题，是桌面宿主漏了一步。
  */
 import { extensionDisplayEvent } from '@topos/core/extension';
-import { REPLAY_NOTICE_CODES } from '@topos/core/protocol';
+import { createServerJournal, REPLAY_NOTICE_CODES } from '@topos/core/protocol';
 import { describe, expect, it } from 'vitest';
 
+import { deliverEnvelope } from '@/envelope.js';
 import type { RunDriver } from '@/host.js';
 import type { AgentEnvelope } from '@/types.js';
 
@@ -107,5 +108,41 @@ describe('插件事件发到客户端时的形态', () => {
     const [event] = await sentEvents();
 
     expect(event?.display).toEqual({ kind: 'list', title: '任务清单' });
+  });
+});
+
+/**
+ * **批量那一档走的是同一个出口，就得受同一道规矩管。**
+ *
+ * `frames` 是历史回放的信封（`history-replay.ts`），装的是一批帧而不是一帧。
+ * `wireEnvelope` 从前只认 `frame`——多出一种装帧的信封而不给它换形态，等于给上面
+ * 那条缺陷开了第二个入口：历史里那些插件事件会带着 `$unknown` 上线，而屏幕上又是
+ * 「⚠ $unknown $unknown」，这一次只在**翻看历史**时出现。
+ *
+ * 判据同上：落在**监听器收到的那一份**上。
+ */
+describe('批量信封里的插件事件', () => {
+  it('每一帧都换回自己的类型——装帧的信封多一种，规矩不能少一份', () => {
+    const journal = createServerJournal({ runId: 'replay-s' });
+    const frame = journal.event(
+      extensionDisplayEvent({
+        pluginId: 'topos.work',
+        name: 'list',
+        message: '任务清单：3 项',
+        display: { kind: 'list', title: '任务清单' } as never,
+      }),
+    );
+
+    let received: AgentEnvelope | undefined;
+    deliverEnvelope(
+      (envelope) => {
+        received = envelope;
+      },
+      { type: 'frames', sessionId: 's', frames: [frame], replay: true },
+    );
+
+    const sent = received as { frames: readonly { event?: Record<string, unknown> }[] };
+    expect(sent.frames[0]?.event?.type).toBe(PLUGIN_EVENT_TYPE);
+    expect(sent.frames[0]?.event?.display).toEqual({ kind: 'list', title: '任务清单' });
   });
 });

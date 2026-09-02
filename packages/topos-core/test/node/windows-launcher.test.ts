@@ -96,10 +96,11 @@ describe('locateWindowsConfineRunner · 安装树包含性', () => {
       path.join(dir, 'package.json'),
       JSON.stringify({
         name: '@deepseek-ai/dsh-sandbox-windows-acl',
-        exports: { './runner': './lib/runner.js' },
+        exports: { '.': './lib/index.js', './runner': './lib/runner.js' },
       }),
     );
     fs.mkdirSync(path.join(dir, 'lib'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'lib', 'index.js'), '');
     fs.writeFileSync(path.join(dir, 'lib', 'runner.js'), '');
   }
 
@@ -120,6 +121,17 @@ describe('locateWindowsConfineRunner · 安装树包含性', () => {
     expect(locateWindowsConfineRunner(self)).toContain('dsh-sandbox-windows-acl');
   });
 
+  it('构建产物含 Topos 多目录入口时优先使用它', () => {
+    const app = path.join(base, 'app');
+    const self = selfAt(app);
+    const runner = path.resolve(path.dirname(self), '..', '..', 'assets', 'windows-acl-runner.mjs');
+    fs.mkdirSync(path.dirname(runner), { recursive: true });
+    fs.writeFileSync(runner, '');
+    plantPackage(app);
+
+    expect(locateWindowsConfineRunner(self)).toBe(runner);
+  });
+
   it('**种在上层的同名包解析不到**——这是那条静默替换沙箱的路', () => {
     const app = path.join(base, 'app');
     const self = selfAt(app);
@@ -129,12 +141,25 @@ describe('locateWindowsConfineRunner · 安装树包含性', () => {
     expect(locateWindowsConfineRunner(self)).toBeUndefined();
   });
 
-  it('本包不在任何 node_modules 里（开发态）时不解析——该走显式环境变量', () => {
-    const dir = path.join(base, 'repo', 'packages', 'topos-core', 'dist', 'node');
+  it('本包位于受信 pnpm 工作区时，从工作区自己的 node_modules 解析', () => {
+    const repo = path.join(base, 'repo');
+    const dir = path.join(repo, 'packages', 'topos-core', 'dist', 'node');
     fs.mkdirSync(dir, { recursive: true });
     const self = path.join(dir, 'windows-launcher.js');
     fs.writeFileSync(self, '');
-    plantPackage(path.join(base, 'repo'));
+    fs.writeFileSync(path.join(repo, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
+    plantPackage(repo);
+
+    expect(locateWindowsConfineRunner(self)).toContain('dsh-sandbox-windows-acl');
+  });
+
+  it('源码树上方只有 node_modules、没有工作区标记时仍不解析', () => {
+    const repo = path.join(base, 'repo');
+    const dir = path.join(repo, 'packages', 'topos-core', 'dist', 'node');
+    fs.mkdirSync(dir, { recursive: true });
+    const self = path.join(dir, 'windows-launcher.js');
+    fs.writeFileSync(self, '');
+    plantPackage(repo);
 
     expect(locateWindowsConfineRunner(self)).toBeUndefined();
   });
@@ -143,7 +168,7 @@ describe('locateWindowsConfineRunner · 安装树包含性', () => {
 describe('locateWindowsConfineRunner', () => {
   /**
    * 这条依赖是 `optionalDependencies`——**装不上是允许的形态**，不是故障。
-   * 因此判据只有两种可能：要么解析到一个以 `.js` 结尾的绝对路径，要么
+   * 因此判据只有两种可能：要么解析到一个 JavaScript 入口的绝对路径，要么
    * `undefined`。抛异常是第三种，那才是错的：它会让整个进程的装配挂掉，
    * 而这台机器可能根本不是 Windows。
    */
@@ -151,7 +176,7 @@ describe('locateWindowsConfineRunner', () => {
     const located = locateWindowsConfineRunner();
 
     if (located !== undefined) {
-      expect(located.endsWith('runner.js')).toBe(true);
+      expect(['.js', '.mjs']).toContain(path.extname(located));
     }
   });
 });
