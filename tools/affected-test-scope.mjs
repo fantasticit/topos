@@ -152,6 +152,19 @@ const TARGETED_TESTS_BY_FILE = new Map([
     ['test/tone-tokens-defined.test.ts', 'test/theme-tokens.test.ts'],
   ],
   /*
+   * 另外两份样式表——`--destructive` / `--primary` / `--ring` 这三个死变量是从它们里面
+   * 扫出来的（与上面那条 `--tone-purple` 同类）。`tone-tokens-defined` 是唯一挡得住
+   * 这类拼错的那一份，所以每一份改到的样式表都得挂上它。
+   */
+  [
+    'packages/topos-app/src/app-shortcut-settings.module.css',
+    ['test/tone-tokens-defined.test.ts', 'test/app-shortcut-settings.test.tsx'],
+  ],
+  [
+    'packages/topos-app/src/composer-queue.module.css',
+    ['test/tone-tokens-defined.test.ts', 'test/composer-queue.test.tsx'],
+  ],
+  /*
    * 定时任务那一屏。**此前一条都没登记**，于是改这几个文件时本地钩子挑不出用例，
    * 只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
    */
