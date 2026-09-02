@@ -331,10 +331,17 @@ export const TARGETED_TEST_ENTRIES = [
    * 就挂在输入区这一带），**属于「真踩到但机械判据抓不着」的手工保留项，必须在注释里
    * 点名**，否则下一个照 A∪B 对账的人会把它当多余的删掉。
    *
-   * **判据的覆盖面会随代码变化，别把某次对账的结论当常量**：`composer-attach-wire.test.tsx`
-   * 在上游分支上也是这样一个手工保留项，而本分支给附件按钮加了 `data-composer-attach`
-   * 与 `data-composer-attach-input` 两个属性之后，它自己落进了 A 支——同一份用例、同一张
-   * 表，判据却从「抓不着」变成了「抓得着」。所以每次都得照命令重跑，不能照抄上次的数。
+   * **这一格的父提交曾写「多出来的两份」，把 `composer-attach-wire.test.tsx` 也算作手工
+   * 保留项——那是错的，写下时没重跑。** 它从落地那一刻起就在 A 支里（第一行就
+   * `import { App } from '@/App.js'`，正文查 `[data-composer-attach-input]`）。
+   *
+   * 记下这条不是为了留个案，是因为**当时我没承认它错，而是编了一个因果去圆**：说它
+   * 「在上游也是手工保留项，本分支加了 `data-composer-attach*` 属性之后才落进 A 支」。
+   * 两半都假——那份用例**只存在于本分支**（上游根本没有这个文件），那两个属性是两条
+   * 分支的**共同祖先**加的。「判据从抓不着变成抓得着」这件事从未发生。
+   *
+   * **给一个对不上的数字补一段说得通的来历，比那个数字本身更坏**：数字错了下次对账
+   * 就能发现，而一段像样的因果会让下一个人相信它已经被查过了。
    *
    * **两个曾经混进来的假阳性**：`collaboration-panel`（已随协作面板被 `main` 的 `1d8484d7`
    * 删掉）与 `composer-editor` 都断言 `data-composer-input`，但那个属性是 `ComposerEditor`
@@ -352,17 +359,24 @@ export const TARGETED_TEST_ENTRIES = [
    * **加新用例时照上面 A、B 两条命令重跑，再把手工保留项加回来。别照抄上一版的数**
    * ——这一格前后错过的那几次，有一半是照抄。
    *
-   * 只写 A 支会漏掉两份，它们都靠 B 支（直接 `render(<AppComposer …/>)`）进来：
+   * 只写 A 支会漏掉三份，它们都靠 B 支（直接 `render(<AppComposer …/>)`）进来。**A 支要
+   * 两个条件同时成立**（渲染 `App` **且** 碰 `data-composer-*`），这三份各缺一个：
    *
-   *  - `composer-team-removed`：碰了 `data-composer-footer`，但**不渲染 `App`**，A 支那条
-   *    `xargs grep -l '@/App.js'` 把它筛掉了；
-   *  - `plugin-develop-entry`：一个 `data-composer-*` 都不碰。
+   *  - `composer-attach`：碰 `data-composer-attach` 与 `data-composer-attach-input`，
+   *    但在**这棵树上不 import `@/App.js`**；
+   *  - `composer-team-removed`：碰 `data-composer-footer`，同样不渲染 `App`；
+   *  - `plugin-develop-entry`：渲染 `App`，但一个 `data-composer-*` 都不碰。
    *
-   * **`composer-attach` 不在此列**——它既渲染 `App` 又碰 `data-composer-attach` 与
-   * `data-composer-attach-input`，A 支自己就抓得住。原注释把它一并算进"A 支会漏的"，
-   * 而且把理由写成"一次都没碰过任何 `data-composer-*`"：**那是把一句本来窄而正确的话
-   * （原文指的是 `data-composer-input` / `data-composer-send` 那两个）放宽成了通配，
-   * 一放宽就假了。** 收窄判据时顺手改宽措辞，是这张表出错的又一种方式。
+   * **同一句话在两条分支上真假不同，这里踩过两次**：
+   *
+   *  1. 原文说这三份「一次都没碰过**那两个** data 属性」（指 `data-composer-input` /
+   *     `data-composer-send`）——窄而正确；有人把它放宽成「任何 `data-composer-*`」，
+   *     一放宽前两份就成了假话。
+   *  2. 上游分支据此改成「`composer-attach` 不在此列，A 支抓得住」——那在**上游**成立
+   *     （它那边 `composer-attach` 有 `await import('@/App.js')`），在**这棵树上不成立**
+   *     （本分支的版本没有那行 import）。
+   *
+   * 所以这一段每次跟着分支走都得重验，**别把另一棵树上的结论抄过来**。
    */
   [
     'packages/topos-app/src/AppComposer.tsx',
