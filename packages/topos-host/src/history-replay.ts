@@ -34,11 +34,21 @@ export interface HistoryReplayOptions {
 }
 
 /**
- * 读日志、投影、逐帧发给 `emit`。
+ * 读日志、投影，把整段历史**装进一条信封**发给 `emit`。
  *
  * 帧序号由一份**临时的**服务端日志本重新编号，运行标识是 `replay-<sessionId>`。
  * 客户端的去重按运行分组（见 `transcript-model.ts`），所以这批帧不会和之后那次
  * 真实运行的第 1 号帧互相顶掉。
+ *
+ * ## 为什么是一条信封，不是几百条
+ *
+ * 这里从前逐帧 `emit`。帧的内容与顺序都没错，错的是**粒度**：客户端每收一条信封
+ * 就折一次状态、重画一次界面，于是用户重开应用看到的是一段被**重演**的历史——
+ * 任务列表反复刷新、对话一行一行长出来、当初那次提问的卡片闪一下又收起来。实测
+ * 一个装了十一条会话的工作区，开场推来两千零六十五条信封。
+ *
+ * 历史是已经发生完的事实，没有"正在进行"这一说：一次交完才是它本来的形状。客户端
+ * 那一侧对应地一次折完、只重画一次（`live-state.ts` 的 `frames` 档）。
  */
 export async function replayHistoryInto(options: HistoryReplayOptions): Promise<void> {
   const { workspace, sessionId, emit } = options;
@@ -52,7 +62,6 @@ export async function replayHistoryInto(options: HistoryReplayOptions): Promise<
     return;
   }
   const journal = createServerJournal({ runId: replayRunIdOf(sessionId) });
-  for (const event of replayEvents(records)) {
-    emit({ type: 'frame', sessionId, frame: journal.event(event), replay: true });
-  }
+  const frames = replayEvents(records).map((event) => journal.event(event));
+  emit({ type: 'frames', sessionId, frames, replay: true });
 }

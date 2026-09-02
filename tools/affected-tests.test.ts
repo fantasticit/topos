@@ -553,15 +553,27 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
+  /**
+   * **被报出来的那个样例从 `App.tsx` 换成了 `EmptyState.tsx`。**
+   *
+   * 这条用例要的是「未分类文件会被报出来」这个性质，两个入参的分工是：`RemoveControl.tsx`
+   * 已登记精确用例（对照组，不该被报），另一个未分类（该被报）。`App.tsx` 只是碰巧
+   * 被挑中当后者。
+   *
+   * 而它是根组件，几乎每份 `render(<App/>)` 都经过它，改它跑完整回归本来就是诚实的
+   * 做法——它现在进了 `INTENTIONAL_FULL_COVERAGE_FILES`（与 `AppSidebar` /
+   * `AppTranscript` 同类），于是不再是"未分类"的了。换一个真正没分类的文件顶上，
+   * 这条性质一个字没变。
+   */
   test('未分类的界面文件会在长门禁启动前给出具体范围错误', () => {
     const actual = repositoryWorkspaces();
 
     expect(
       longCoverageScopeProblem(
-        ['packages/topos-app/src/App.tsx', 'packages/topos-app/src/RemoveControl.tsx'],
+        ['packages/topos-app/src/EmptyState.tsx', 'packages/topos-app/src/RemoveControl.tsx'],
         actual,
       ),
-    ).toContain('packages/topos-app/src/App.tsx');
+    ).toContain('packages/topos-app/src/EmptyState.tsx');
   });
 
   test('转录与任务侧栏属于高耦合界面文件，显式运行完整覆盖率', () => {

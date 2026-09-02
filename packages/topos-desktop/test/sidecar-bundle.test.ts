@@ -30,6 +30,7 @@ import {
   hostTriple,
   koffiNativePackage,
   nodeBinarySource,
+  requireWindowsAclPackage,
   sidecarBinaryName,
   stageNodeBinary,
   stageSidecar,
@@ -146,6 +147,13 @@ describe('sidecar 真的进了包', () => {
     expect(sidecarBinaryName('x86_64-pc-windows-msvc')).toBe(
       'topos-host-x86_64-pc-windows-msvc.exe',
     );
+  });
+
+  it('Windows 目标缺少 ACL 包时拒绝出包，非 Windows 目标才允许省略', () => {
+    expect(() => requireWindowsAclPackage('x86_64-pc-windows-msvc', undefined)).toThrow(
+      /dsh-sandbox-windows-acl/u,
+    );
+    expect(requireWindowsAclPackage('aarch64-apple-darwin', undefined)).toBeUndefined();
   });
 
   it('三元组按平台×架构推，四个切包各对得上一个', () => {
@@ -315,9 +323,12 @@ describe('铺出来的包树', () => {
     const acl = path.join(staged, 'node_modules', '@deepseek-ai', 'dsh-sandbox-windows-acl');
 
     expect([
+      existsSync(
+        path.join(staged, 'node_modules', '@topos', 'core', 'assets', 'windows-acl-runner.mjs'),
+      ),
       existsSync(path.join(acl, 'lib', 'runner.js')),
       existsSync(path.join(staged, 'node_modules', 'koffi', 'index.cjs')),
-    ]).toEqual([true, true]);
+    ]).toEqual([true, true, true]);
   });
 
   /**

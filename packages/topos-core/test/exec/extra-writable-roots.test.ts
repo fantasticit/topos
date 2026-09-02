@@ -129,17 +129,19 @@ describe('exec/backends · 额外可写根落进每个后端的授权表', () =>
     expect(argv).not.toContain('/ws');
   });
 
-  /**
-   * **Windows 表达不了额外可写根，于是当场拒绝**（`topos-windows-runnable` D-W6）。
-   *
-   * 被消费的受限令牌 runner 的命令行只有一个 `--workspace`。静默丢掉是最坏的
-   * 选择：调用方以为授了权，子进程的写入却在一个看不出原因的地方失败——那正是
-   * 「策略说了不算」这类故障里最难查的一种。本机上表达不了的策略，不许假装表达了。
-   */
-  it('Windows：额外根表达不了，当场拒绝而不是悄悄丢掉', () => {
-    expect(() =>
-      windows.confine(['git.exe'], { ...readOnly, extraWritableRoots: ['C:\\state\\sub-7'] }),
-    ).toThrow(/额外可写根/);
+  it('Windows：只读派生运行只把显式交付目录交给多目录启动器', () => {
+    const argv = windows.confine(['git.exe'], {
+      ...readOnly,
+      extraWritableRoots: ['C:\\ws\\out', 'C:\\ws\\drafts'],
+    }).argv;
+
+    expect(argv).toContain('--writable');
+    expect(argv).toContain('C:\\ws\\out');
+    expect(argv).toContain('C:\\ws\\drafts');
+    const writableValues = argv.flatMap((value, index) =>
+      value === '--writable' ? [argv[index + 1]] : [],
+    );
+    expect(writableValues).toEqual(['C:\\ws\\out', 'C:\\ws\\drafts']);
   });
 
   it('Windows：没有额外根时照常包装', () => {

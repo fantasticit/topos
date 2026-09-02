@@ -96,7 +96,6 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const compactViewport = useCompactViewport();
   const [compactSidebarOpen, setCompactSidebarOpen] = useState(false);
-  const [collaborationOpen, setCollaborationOpen] = useState(false);
   const [transcriptPreview, setTranscriptPreview] = useState<{
     readonly sessionId: string | null;
     readonly item: RetrievedPayload & { id: string; name: string };
@@ -158,9 +157,6 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
       setCompactSidebarOpen(false);
     }
   }, [compactViewport]);
-  useEffect(() => {
-    setCollaborationOpen(false);
-  }, [state.currentSessionId]);
   const composer = (
     <ComposerDock
       state={state}
@@ -297,11 +293,6 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                           session={props.current}
                           library={props.library}
                           board={props.board}
-                          {...(props.collaboration === undefined
-                            ? {}
-                            : { collaboration: props.collaboration })}
-                          collaborationOpen={collaborationOpen}
-                          onCollaborationOpenChange={setCollaborationOpen}
                           scrollPaneRef={setPane}
                           onOpenLibrary={() => {
                             dispatch({ type: 'route', route: 'library' });
@@ -392,12 +383,10 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                     {state.route === 'transcript' ? (
                       <>
                         <ScrollToLatest pane={pane} stickKey={props.transcript.lastSeq} />
-                        {collaborationOpen ? null : (
-                          <ActiveDock
-                            rows={props.transcript.rows}
-                            {...(props.workTree === undefined ? {} : { tree: props.workTree })}
-                          />
-                        )}
+                        <ActiveDock
+                          rows={props.transcript.rows}
+                          {...(props.workTree === undefined ? {} : { tree: props.workTree })}
+                        />
                       </>
                     ) : null}
                   </div>

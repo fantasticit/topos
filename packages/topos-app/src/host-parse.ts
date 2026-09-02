@@ -51,6 +51,7 @@ export function asSessions(value: unknown): UiSession[] {
       phase?: unknown;
       pendingRequests?: unknown;
       createdAt?: unknown;
+      title?: unknown;
     };
     if (typeof item.sessionId !== 'string' || typeof item.workspaceId !== 'string') {
       return [];
@@ -66,6 +67,11 @@ export function asSessions(value: unknown): UiSession[] {
          * 于是一条刚建的任务排到列表最下面——而那正是这一位要治的病。
          */
         ...(typeof item.createdAt === 'number' ? { createdAt: item.createdAt } : {}),
+        /*
+         * **空串当没有**：缺席的意思是"这条还没有标题"，界面据此摆占位文案；一个空串
+         * 走下去会让侧栏那一行变成一片空白，而屏幕上没有任何东西说得出为什么。
+         */
+        ...(typeof item.title === 'string' && item.title !== '' ? { title: item.title } : {}),
       },
     ];
   });

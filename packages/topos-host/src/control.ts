@@ -50,7 +50,6 @@ import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
 import { rememberComposerShortcut } from './composer-shortcut-rpc.js';
 import { contextUsage } from './context-usage-rpc.js';
-import { COLLABORATION_METHODS, handleCollaboration } from './collaboration-rpc.js';
 import { pickThemeExtras, type StoredSkin } from '@topos/plugin-app-theme';
 import { handleTeam } from './team-rpc.js';
 import { handleSummon, SUMMON_METHODS } from './summon-rpc.js';
@@ -206,7 +205,6 @@ const METHODS: Record<string, MethodHandler> = {
     return { ok: true };
   },
   ...bindMethods(ASSET_METHODS, handleAsset),
-  ...bindMethods(COLLABORATION_METHODS, handleCollaboration),
   ...bindMethods(
     [
       'library.search',

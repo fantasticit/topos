@@ -1,15 +1,14 @@
 /**
  * Windows 后端：受限令牌（restricted token）+ 工作区目录授权。
  *
- * ## 启动器不是我们自己写的（`topos-windows-runnable` D-W6）
+ * ## Win32 沙箱实现不是我们自己写的（`topos-windows-runnable` D-W6）
  *
  * 受限令牌要调 `CreateRestrictedToken` / `CreateProcessAsUser`，Node 内建做不到。
- * 本后端消费的是 **`@deepseek-ai/dsh-sandbox-windows-acl` 的 runner**（MIT，
- * DeepSeek Harness 的一个包）：它用 koffi 从 Node 直接发这些调用，因此启动器是一个
- * Node 脚本而不是我们要自己维护的原生二进制——桌面端本来就捆了 Node，命令行本来就
- * 跑在 Node 上。
+ * 本后端消费 Topos 自己的薄命令行入口；真正执行受限令牌与 ACL 授权的仍是
+ * **`@deepseek-ai/dsh-sandbox-windows-acl`**（MIT，DeepSeek Harness 的一个包）。
+ * 薄入口只把重复的 `--writable` 转成该库原生支持的多目录授权，不复制 Win32 实现。
  *
- * 依赖别人的实现而不是照抄 2500 行 Win32 代码，理由是**我们验证不了它**：这套东西的
+ * 依赖别人的 Win32 实现而不是照抄 2500 行代码，理由是**我们验证不了它**：这套东西的
  * 正确性只在真 Windows 上现形，而那里的每一个常量（结构体偏移、SID 形态、
  * `0xC0000142` 那类失败）都要拿头文件对过。抄一份的下场是拥有一份自己没能力体检的
  * 安全代码。
@@ -185,23 +184,9 @@ export function createWindowsAclBackend(options: WindowsAclBackendOptions): Sand
             '要以不受限方式运行，必须由部署方显式选择 danger-full-access 并跳过本接缝。',
         );
       }
-      /*
-       * **额外可写根表达不出来**。被消费的 runner 的命令行只有一个 `--workspace`，
-       * 它的库层虽然支持多个目录，但那条路没有从命令行接出来。
-       *
-       * 静默丢掉是最坏的选择：调用方以为授了权，子进程的写入却在一个看不出原因的
-       * 地方失败。因此这里**当场拒绝**——本机上表达不了的策略，不许假装表达了。
-       */
-      const extras = writableRootsFor(policy, host).filter(
-        (root) => root !== policy.workspaceRoot && !host.tempDirs.includes(root),
+      const writableRoots = writableRootsFor(policy, host).filter(
+        (root) => !host.tempDirs.includes(root),
       );
-      if (extras.length > 0) {
-        throw new SandboxError(
-          'INVALID_WRITABLE_ROOT',
-          `本后端表达不了工作区之外的额外可写根（${extras.join('、')}）：` +
-            '受限令牌启动器的命令行只接受一个工作区。静默丢掉会让调用方以为授了权。',
-        );
-      }
 
       return {
         backend: WINDOWS_ACL_BACKEND_ID,
@@ -211,6 +196,7 @@ export function createWindowsAclBackend(options: WindowsAclBackendOptions): Sand
           policy.mode,
           '--workspace',
           assertLauncherPath(policy.workspaceRoot),
+          ...writableRoots.flatMap((root) => ['--writable', assertLauncherPath(root)]),
           // 临时区给的是**根**，不是授权目标：runner 在它下面开一个本次专用的私有
           // 子目录、派生一个可撤销的 SID、并把子进程的 TMP / TEMP 改写过去。
           '--temp',

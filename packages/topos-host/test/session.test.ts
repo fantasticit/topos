@@ -4,7 +4,7 @@ import { dispatchControl } from '@/control.js';
 import { acquireLock, readLock } from '@/session-lock.js';
 import { createServerJournal } from '@topos/core/protocol';
 
-import { holdDriver, openWorkspace, provisionModel, withHost } from './support.js';
+import { framesIn, holdDriver, openWorkspace, provisionModel, withHost } from './support.js';
 
 describe('会话锁', () => {
   it('同一 sessionId 第二写者失败，且锁记录可被另一进程读到占有者', async () => {
@@ -152,14 +152,11 @@ describe('多会话并行与信封', () => {
       host.emitFrame('s', first);
       host.emitFrame('s', second);
       host.emitFrame('s', first);
-      const seen: number[] = [];
-      const listener = (envelope: { type: string; frame?: { seq?: number } }): void => {
-        if (envelope.type === 'frame' && typeof envelope.frame?.seq === 'number') {
-          seen.push(envelope.frame.seq);
-        }
-      };
-      host.attach(listener as never, 's', first.seq);
-      expect(seen).toEqual([second.seq]);
+      // 走 `framesIn`：这条问的是**补了哪几号帧**，与它装在几条信封里无关
+      // （装帧的信封有 `frame` 与 `frames` 两档）。
+      const seen: unknown[] = [];
+      host.attach(((envelope: unknown) => seen.push(envelope)) as never, 's', first.seq);
+      expect(framesIn(seen).map((frame) => frame.seq)).toEqual([second.seq]);
       const resumed = journal.resume(first.seq);
       expect(resumed.ok && resumed.frames.map((frame) => frame.seq)).toEqual([second.seq]);
     });

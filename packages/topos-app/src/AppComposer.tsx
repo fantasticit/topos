@@ -110,6 +110,8 @@ export function AppComposer(props: {
   composerSendShortcut?: ComposerSendShortcut;
   onComposerSendShortcutChange?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
+  /** 「该重算上下文用量了」的信号，今天是会话相位（理由见 `ContextUsagePopover`）。 */
+  contextUsageRevision?: string | number | undefined;
   assets?: readonly LaunchpadAsset[];
   workspaces?: readonly { id: string; name: string }[];
   files?: readonly { id: string; name: string }[];
@@ -565,7 +567,12 @@ export function AppComposer(props: {
                 {props.summon === undefined ? null : <SummonChip summon={props.summon} />}
               </div>
               <div className={styles.toolbarRight}>
-                <ContextUsagePopover load={props.onLoadContextUsage} />
+                {/* `revision` 的类型显式收 `undefined`（缺席即"没有重算信号"），
+                    因此这里直接传——条件展开只会给这个函数再添一分圈复杂度。 */}
+                <ContextUsagePopover
+                  load={props.onLoadContextUsage}
+                  revision={props.contextUsageRevision}
+                />
                 <ComposerModel
                   models={props.models ?? []}
                   currentModelId={props.currentModelId ?? null}

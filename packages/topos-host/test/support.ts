@@ -254,6 +254,53 @@ export async function publishDelivered(
   return { id: published.id, file };
 }
 
+/**
+ * 同上，但**指定是哪条会话产出的**。
+ *
+ * `publishDelivered` 把 `sessionId` 写死成 `s1`，那对"这件产物在不在库里"够用；
+ * 而按会话筛选那一档，判据恰恰是这一位不同。
+ */
+export async function publishFromSession(
+  host: ToposHost,
+  workspaceId: string,
+  name: string,
+  sessionId: string,
+): Promise<string> {
+  const workspace = await host.workspaceOf(workspaceId);
+  const content = new TextEncoder().encode(`${name} 的内容`);
+  const published = await artifactLibraryFor(workspace).publish({
+    name,
+    content,
+    mediaType: 'text/plain',
+    origin: { sessionId, runId: 'r1', via: 'publish' },
+  });
+  const file = path.join(workspace.scope.root, DEFAULT_OUTPUT_DIRNAME, name);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, content);
+  return published.id;
+}
+
+/**
+ * 把一串信封里的帧**摊平**成一个数组，`frame` 与 `frames` 两档都认。
+ *
+ * 装帧的信封有两种（后者是批量，见 `types.ts` 的 `frames` 档），而绝大多数用例问的是
+ * **补了哪些帧**，不是"用几条信封补的"。按 `envelope.frame` 单数去读，等于把投递粒度
+ * 抄进判据——粒度一变这些用例就红，而它们要守的东西一个字都没变。
+ *
+ * 真的要断言粒度的那几条（`history-replay.test.ts`）自己去看信封类型，不走这里。
+ */
+export function framesIn(seen: readonly unknown[]): readonly Record<string, unknown>[] {
+  return seen.flatMap((envelope) => {
+    const one = envelope as { type?: string; frame?: unknown; frames?: readonly unknown[] };
+    if (one.type === 'frames') {
+      return (one.frames ?? []) as Record<string, unknown>[];
+    }
+    return one.type === 'frame' && one.frame !== undefined
+      ? [one.frame as Record<string, unknown>]
+      : [];
+  });
+}
+
 export function holdDriver(): {
   driver: RunDriver;
   started: string[];

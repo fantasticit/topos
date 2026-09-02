@@ -100,18 +100,37 @@ export async function searchLibrary(
 }
 
 /**
- * 控制面参数 → 资料库查询。没给 kind 就是「全部」——调用方应省略这个字段，
+ * 控制面参数 → 资料库查询。一格都不给就是「全部」——调用方应**省略**那个字段，
  * 而不是传空串（`optionalString` 会把它当成非法参数拒掉）。
+ *
+ * ## `sessionId` 这一格是干什么的
+ *
+ * 界面开场从前无条件拉一次全量，只为给转录与输入区填「当前这条会话产出了什么」。
+ * 实测一台真实机器上那一次应答是 **32532 行、13.4 MB**——一次 JSON 解析、一份进
+ * React 状态的三万条数组，全为了显示其中几条。带上会话之后那一问答的是几条。
+ *
+ * （数字之所以这么大，是因为约定输出目录**递归全收**：模型在 `out/` 里跑了个前端
+ * 工程，一次构建就把 `dist/` 与依赖整个灌了进来。那是收录侧的口径问题，与这里无关。）
+ *
+ * ## 为什么每一格都要在这里补一笔
+ *
+ * 这是**逐字段白名单**：`ArtifactQuery` 早就认得 `sessionId`，断的一直是这一关。
+ * 漏一格的形态是调用方老老实实带上了参数、检索层也认得它，中间这一关把它扔掉，
+ * 而**两头各自的用例都是绿的**——答出来的仍是三万行，且不报任何错。
  */
 export function artifactQueryOf(params: Record<string, unknown>): ArtifactQuery | undefined {
   const kindRaw = optionalString(params, 'kind');
-  if (kindRaw === undefined) {
-    return undefined;
-  }
-  if (!isArtifactKind(kindRaw)) {
+  if (kindRaw !== undefined && !isArtifactKind(kindRaw)) {
     throw new HostError('INVALID_PARAMS', 'kind 不是合法产物类型。', { rpcCode: -32602 });
   }
-  return { kind: kindRaw };
+  const sessionId = optionalString(params, 'sessionId');
+  if (kindRaw === undefined && sessionId === undefined) {
+    return undefined;
+  }
+  return {
+    ...(kindRaw === undefined ? {} : { kind: kindRaw }),
+    ...(sessionId === undefined ? {} : { sessionId }),
+  };
 }
 
 /**

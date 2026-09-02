@@ -134,6 +134,17 @@ function platformOfTriple(triple) {
 /** 受限令牌启动器的包名（`topos-windows-runnable` D-W6）。 */
 const WINDOWS_ACL_PACKAGE = '@deepseek-ai/dsh-sandbox-windows-acl';
 
+/** Windows 产物缺少 ACL 启动器时必须停在打包期，不能交付一个没有沙箱的 EXE。 */
+export function requireWindowsAclPackage(triple, acl) {
+  if (acl === undefined && platformOfTriple(triple) === 'win32') {
+    throw new Error(
+      `目标 ${triple} 必须包含 ${WINDOWS_ACL_PACKAGE}，但构建环境没有安装它。` +
+        '请先运行 pnpm install，并确认未禁用 optionalDependencies。',
+    );
+  }
+  return acl;
+}
+
 /**
  * 铺 Windows 受限令牌启动器**这一整条依赖链**。
  *
@@ -158,9 +169,9 @@ const WINDOWS_ACL_PACKAGE = '@deepseek-ai/dsh-sandbox-windows-acl';
  * 因此在 macOS 上打 Windows 包时它必然缺——那正是最该响的一刻。
  */
 async function stageWindowsLauncher(copy, triple) {
-  const acl = optionalPackageDir(WINDOWS_ACL_PACKAGE);
+  const acl = requireWindowsAclPackage(triple, optionalPackageDir(WINDOWS_ACL_PACKAGE));
   if (acl === undefined) {
-    // 这个可选依赖压根没装：不是错误，本机就是不需要它（非 Windows 的部署）。
+    // 非 Windows 部署不需要 Windows ACL 启动器。
     return;
   }
   await copy(acl.dir, path.join('node_modules', ...WINDOWS_ACL_PACKAGE.split('/')));

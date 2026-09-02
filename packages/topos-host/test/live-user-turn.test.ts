@@ -39,7 +39,7 @@ import type { RunDriver } from '@/host.js';
 import { attachFrames, userTurnFrame } from '@/session-frames.js';
 import { createServerJournal } from '@topos/core/protocol';
 
-import { openWorkspace, provisionModel, withHost } from './support.js';
+import { framesIn, openWorkspace, provisionModel, withHost } from './support.js';
 
 const PROMPT = '告诉我几点了';
 const ANSWER = '现在是下午五点。';
@@ -79,10 +79,15 @@ function textOf(seen: readonly unknown[]): string {
   return seen.map((envelope) => JSON.stringify(envelope)).join('');
 }
 
-/** 帧流里那条"用户当初说的话"。**按码取**，不按文案找。 */
+/**
+ * 帧流里那条"用户当初说的话"。**按码取**，不按文案找。
+ *
+ * 走 `framesIn` 把信封摊平：装帧的信封有 `frame` 与 `frames` 两档，而这份用例问的是
+ * **帧流里有没有这一句**，与它装在几条信封里无关。
+ */
 function userTurnsOf(seen: readonly unknown[]): readonly string[] {
-  return seen.flatMap((envelope) => {
-    const event = (envelope as { frame?: { event?: Record<string, unknown> } }).frame?.event;
+  return framesIn(seen).flatMap((frame) => {
+    const event = (frame as { event?: Record<string, unknown> }).event;
     if (event?.code !== REPLAY_NOTICE_CODES.user) {
       return [];
     }

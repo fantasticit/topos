@@ -89,8 +89,6 @@ import {
   teamWorkContribution,
   type TeamRuntimeConfig,
 } from '@topos/plugin-team';
-import { collaborationToolExtension } from './collaboration-tool.js';
-import { collaborationBrokerFor } from './collaboration-broker.js';
 import {
   WIKI_NAMESPACE,
   wikiPromptFlags,
@@ -829,11 +827,6 @@ async function pluginWiringOf(
      */
     ...(facts.persona === undefined ? {} : { expert: { definition: facts.persona } }),
     toolExtensions: [
-      collaborationToolExtension({
-        workspace: input.workspace,
-        parentSessionId: input.sessionId,
-        broker: collaborationBrokerFor(input.host),
-      }),
       ...(facts.work ? [workToolExtension()] : []),
       ...(facts.workflow
         ? [
@@ -929,7 +922,7 @@ async function pluginWiringOf(
      * 顺序逐字照搬（收孤儿 → 子代理面 → 成员名册）：三条今天在工具表上不重叠、
      * 在收场上都只是 `await`，但把顺序写下来比让它随 import 漂移强。
      */
-    agentExtensions: runAgentExtensionsFor(input.host),
+    agentExtensions: runAgentExtensionsFor(),
     extensions,
     promptContext: {
       flags: promptFlagsOf(facts, extensions, pluginFlags),

@@ -322,6 +322,11 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    子代理的入参照旧留在运行时——由执行者信封自己声明哪一部分是身份。
  *    旧端按"未知字段一律忽略"处置，得到的仍是本版之前的完整语义；新端收到不带这一栏的
  *    载荷时按"这一支没有实例身份"处置，与作业、`self` 今天的形态逐字相同。因此只抬次版本。
+ *    **后记**：`collaborationMessageId` 的生产者（运行干预与多 Agent 消息账本）此后
+ *    整个撤销，撤销的论证见
+ *    `openspec/changes/topos-rich-preview-and-agent-conversations` 的「撤销」一节。
+ *    **字段与本条说明都不动**：协议只增不减，且盘上已经存在带它的日志。这条后记是
+ *    为了让下一个读到"没人写它"的人知道那是裁决而不是遗漏——收回它要抬主版本。
  */
 export const PROTOCOL_MINOR_VERSION = 23;
 
