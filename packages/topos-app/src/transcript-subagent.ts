@@ -116,6 +116,15 @@ function mergedFields(
   const summary = stringOf(event.summary);
   return {
     ...base,
+    /*
+     * **报告帧也带得出专家名了**（协议次版本 23）。这是历史回放里唯一说得出"派的是谁"
+     * 的来路——日志里没有 `subagent.started`，那一行是从会话事件投影出来的。
+     *
+     * 落回 `base.name` 而不是覆盖成空：实时那条链上 `subagent.started` 早就写过一次，
+     * 而报告帧上这一格是可选的（没点专家、或次版本 23 之前落的老日志都可能缺）。
+     * **缺席时一个字都不编**，那一行随后退到类别词（`agent-identity.ts` 的 `processTitle`）。
+     */
+    name: stringOf(event.expert) ?? base.name,
     preview: summary === undefined || summary === '' ? base.preview : summary,
     status: stringOf(event.status) ?? base.status,
     locator: stringOf(event.locator) ?? base.locator,

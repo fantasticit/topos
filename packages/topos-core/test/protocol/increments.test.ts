@@ -187,8 +187,13 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 走既有 `extension` 信封，旧端的降级仍是忽略不认识的扩展事件。
     // 「MCP 工作区持续授权」——边界增加脱敏地址、审批回复增加授权范围，推到 20；
     // 两者都是可选字段，旧端忽略后仍安全降级为单次授权。
+    // 「历史卡片上说得出派的是谁」——`SubagentReportEvent.expert`（**线上那个**），推到 23
+    // （形状在 test/protocol/subagent-events.test.ts，投影与"老日志缺它就不补"在
+    // test/session/replay.test.ts；它推翻的是 `topos-subagent-dispatch-review` D7 的后半）。
+    // 同样是**加可选字段**而不是加事件类型，16 那条"最后一次为新增会话事件抬次版本"
+    // 没有被推翻。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
-    expect(PROTOCOL_MINOR_VERSION).toBe(22);
+    expect(PROTOCOL_MINOR_VERSION).toBe(23);
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });

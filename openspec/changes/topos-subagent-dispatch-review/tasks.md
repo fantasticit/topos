@@ -178,6 +178,34 @@
 - [x] 变异检验：五块合计三十发上下，逐字节还原并 `shasum -c` 校验
 - [x] `pnpm build` / `pnpm lint` / `pnpm typecheck` / 受影响包的 `vitest run` 全绿
 
+## 9. 收口（后续）· 历史卡片上的专家名
+
+> 「已知口子」里那条"历史卡片上没有专家名"**已收**，落地为**协议次版本 23**。D7 的后半
+> （"专家名不上线，也不为它抬次版本"）随之被推翻，撤销标注与理由写在 `design.md` 的 D7
+> 开头；D8 复核后**原样成立、闸一个字不改**，理由写在 D8 开头。
+
+- [x] **协议开格子**：`protocol/subagent.ts` 的 `SubagentReportEvent` 增补**可选**的
+      `expert`（不透明字符串，与 `SubagentStartedEvent.expert` 同源同义），
+      `SubagentReportInput` 同步，构造器走既有的 `optional()`——**没点专家就不写这个键**。
+      `PROTOCOL_MINOR_VERSION` 22 → 23，版本说明照既有条目写清"增补了什么、为什么、
+      旧端忽略后仍能正常重放"。解码器**一条校验都没多**。
+- [x] **实时那条生产路**：`plugin-subagent` 的 `suite.ts` 在 `onSettled` 里把
+      `SubagentReport.expert`（账本收尾时原样带出的那一格）搬进 `subagentReportEvent`。
+      不搬的话两条路发出来的同一种事件形状分叉，而没有任何一处会报错。
+- [x] **回放那条生产路**：`core/session/replay.ts` 的 `subagent.report` 投影从会话事件
+      上照搬 `expert`。**老日志缺它时一个字都不补**（「投影不得凭空拼接」）。
+- [x] **界面接上**：`transcript-subagent.ts` 的报告分支把 `expert` 并进那一行的 `name`
+      （落回旧值，不覆盖成空），随后 `agent-identity.ts` 既有的那张镜像表把标识换成给人看
+      的称呼；表里没有的名字照既有兜底原样显示标识、按名字定色。**缺席时退到类别词**。
+- [x] **变异检验五发**，`cp` 备份后覆盖还原、`shasum -c` 逐字节确认：1. `suite.ts` 删掉 `expert` 那一行（实时路不带）→ **红 1**（plugin-subagent）2. `replay.ts` 删掉 `expert` 那一行（回放路不带）→ **红 3**（core 1 + app 2）3. `replay.ts` 改成 `event.expert ?? 'researcher'`（老日志被补默认值）→ **红 2**
+      （core 1 + app 1）4. `agent-identity.ts` 的 `processTitle` 改成 `firstNonEmpty(row.name, …)`
+      （把 slug 裸抛给用户）→ **红 3**（app）5. `transcript-subagent.ts` 的**报告分支**删掉 `name: stringOf(event.expert) ?? base.name`
+      （界面这条 Wire 断掉）→ **红 2**（app）
+      **顺带记一条**：第 5 发第一次下手时正则打中的是 `subagent.started` 分支——两个分支那
+      一行**逐字节相同**。那一发红 1（`process-card.test.tsx` 的 started 投影），说明两条
+      分支各有各的用例守着，但也说明按文本做变异在这里会打偏，得按行号下手。
+- [x] 受影响五个包的 `vitest run` 与根 `pnpm build` / `pnpm lint` / `pnpm typecheck` 全绿
+
 ## 已知口子
 
 > 下面几条都核实过、不是推测。
@@ -211,9 +239,11 @@
   **这不是回归**：改动之前 `topos run` 对 `subagent.report` 一个字都不打；`notice.tsx` 自己
   写着"全文不会丢，`topos replay` 拿得到"，设计上自洽。记下来是因为同一条事件在命令行两种
   模式下形态差得很远——非交互模式打的是完整多行报告，交互模式打的是被截断的一行。
-- **历史卡片上没有专家名。** 日志里有 `expert`（次版本 14 增补），但线上的
-  `SubagentReportEvent` 没有这个格子。一条历史里派过两位专家时，两张卡靠报告正文区分，
-  不靠名字。
+- **历史卡片上仍然没有任务说明。**（原来那条"历史卡片上没有专家名"已收，见第 9 节。）
+  日志里唯一记着它的地方是那张 `subagent_start` 工具卡的入参，会话事件
+  `SubagentReportEvent` 上没有这个字段。D8 因此照旧成立——工具卡不让位，而它正是屏幕上
+  唯一说得出"派去干什么"的地方。要收掉它，得让 `subagent.report` 这条**会话事件**也落下
+  任务说明，那是一次独立的日志格式决定。
 
 ### 这几轮顺带看见、同样没修的
 

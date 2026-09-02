@@ -86,11 +86,13 @@ function projectRecord(record: StoredRecord<SessionEvent>): readonly AgentEvent[
        * 得出来的"这件事**最常发生在事后**：用户看完结论、过一会儿觉得不对，
        * 重开应用去查。缺了这条规则，那个入口只在窗口还没关时存在。
        *
-       * **只搬运日志里真有的四样**，缺的一律不补：
+       * **只搬运日志里真有的那几样**，缺的一律不补：
        *
-       *  - `expert` 在日志里有（次版本 14 增补的正是它），但**线上的
-       *    `SubagentReportEvent` 没有这个字段**——协议只增不减，为它抬一次次版本是
-       *    另一件事。少了它，界面退到类别词，那是既有的降级路径，不是一个编出来的名字。
+       *  - `expert` **现在两头都有了**：日志里是次版本 14 补的，线上是次版本 23 补的
+       *    （`protocol/subagent.ts`）。于是这里从"搬不了"变成"照搬"——历史那张卡因此
+       *    说得出派的是谁。**但老日志里没有它**（次版本 14 之前落的，以及压根没点专家
+       *    的那些），那时**一个字都不补**：编出来的名字会被用户读成事实，而缺席该退到
+       *    类别词，那是界面既有的降级路径（`agent-identity.ts` 的 `processTitle`）。
        *  - **没有 `parentId`**：层级只活在 agent 事件里。补一个"根子代理"等于断言
        *    它不是别人派的，而日志答不出这句话。
        *  - **没有任务说明、没有开始时刻**：那两样只在 `subagent.started` 上。
@@ -105,6 +107,7 @@ function projectRecord(record: StoredRecord<SessionEvent>): readonly AgentEvent[
           type: 'subagent.report',
           id: event.subagentId,
           status: event.status,
+          ...(event.expert === undefined ? {} : { expert: event.expert }),
           summary: event.text,
           ...(event.locator === undefined ? {} : { locator: event.locator }),
         },
