@@ -221,6 +221,24 @@ Bash」。根因是第 4 节的改名——**凡是把工具名当数据用的�
 | `child_process.spawn` / `fork` → `EPERM`               | 上游 rc.7 已修（9.2）——**真机未复验**                                                                                                                                          |
 | Python 子进程往工作区子目录写被拒                      | **未复现、机制未确证**：`workspace-write` 下工作区整棵树都带写授权，硬链接与 Everyone 那两条既有边界都解释不了「PowerShell 建得了目录、Python 写不进去」。**不编，留着等真机** |
 
+## 10. 派生运行的额外可写根（用户在打包 EXE 上复现）
+
+- [x] 10.1 根因：子代理与团队成员会把 `out/`、`drafts/` 作为
+      `extraWritableRoots` 传入；旧 Windows runner 只有一个 `--workspace`，后端因此抛
+      `INVALID_WRITABLE_ROOT`，工具层又把它统一显示成 `sandbox-unavailable`。沙箱文件
+      与 PowerShell 都存在，失败发生在派生策略进入 Windows 后端之后。
+- [x] 10.2 Red → Green：Windows 后端用重复的 `--writable` 传完整白名单；Topos 新增
+      薄 runner。只有工作区根使用常驻 workspace SID；额外目录使用本次运行的独立 SID，
+      通过 `AclWriteGrant` 建立可撤销授权。只读派生运行只授权交付目录，不授权整个工作区。
+- [x] 10.3 Wire：正式安装优先解析 `@topos/core/assets/windows-acl-runner.mjs`，桌面
+      sidecar 打包用例确认该入口、上游 ACL 库、koffi 加载器与目标平台 `.node` 同时存在。
+- [ ] 10.4 真 Windows：Windows-only 冒烟经实际 PowerShell 在只读派生策略下写入交付
+      目录，并确认不再返回 `sandbox-unavailable`。macOS 只能编译与校验 PE，不能执行
+      koffi 的 Windows 二进制；须在目标机或 Windows 发布 job 上取得新鲜输出后勾选。
+- [x] 10.5 审查回归：连续两次运行使用不同交付目录，第二次不得继承第一次的授权；runner
+      单测同时钉住额外目录必须是可撤销 grant。所有清理动作独立执行，任一清理失败都不
+      覆盖载荷退出码，也不阻断其余清理。
+
 ## 已知口子
 
 - **Windows 上没有沉浸式标题栏**（2026-08-19 记；用户点名要，本轮明确不做）。

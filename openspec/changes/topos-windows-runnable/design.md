@@ -105,9 +105,9 @@ WorkBuddy 的做法是干脆用中立名 `execute_command`，一个名字通吃�
 
 ### 谁来实现这套生命周期
 
-**不由我们实现**：被依赖的那个 runner 已经是这个形态（确定性工作区 SID + 常驻 ACE +
-每次一个私有临时子目录与可撤销 SID）。我们要做的只是把 `--temp` 给成**根**而不是
-授权目标，它会在下面开私有子目录并改写子进程的 `TMP` / `TEMP`。见 D-W6。
+**Win32 部分不由我们实现**：被依赖的库已经是这个形态（确定性工作区 SID + 常驻 ACE +
+每次一个私有临时子目录与可撤销 SID）。Topos 只维护一层参数入口，把策略的多目录
+白名单交给该库，并把 `--temp` 给成**根**而不是授权目标。见 D-W6。
 
 `confine(argv, policy)` 仍是纯函数、仍返回 argv；授权的物化与撤销都发生在启动器
 进程内部，接缝这一侧看不见。**但 argv 的形状换成了那个 runner 的**——上一版说的
@@ -120,9 +120,9 @@ WorkBuddy 的做法是干脆用中立名 `execute_command`，一个名字通吃�
 ### 决定
 
 不新建 `packages/topos-confine`，也**不抄那 2500 行 Win32 代码**。直接依赖
-`@deepseek-ai/dsh-sandbox-windows-acl`（MIT）的 `./runner` 子入口——它用 koffi 从 Node
-发 `CreateRestrictedToken` / `CreateProcessAsUser`，因此「启动器」是一个 Node 脚本，
-argv 形如 `[<node.exe>, <runner.js>]`。
+`@deepseek-ai/dsh-sandbox-windows-acl`（MIT）的库入口——它用 koffi 从 Node 发
+`CreateRestrictedToken` / `CreateProcessAsUser`。Topos 自己只保留一个薄 Node 参数入口，
+把运行策略里的多目录白名单传给该库。
 
 登记为 `@topos/core` 的 **`optionalDependencies`**：非 Windows 的部署装不上也不影响
 任何东西，后端如实报告不可用。桌面 sidecar 的包树把它与 koffi 一并铺进去。
@@ -146,10 +146,10 @@ fail-open（不检查任何返回值，`CreateRestrictedToken` 失败就拿完�
 我们自己的用例，没有任何在跑的东西会坏。硬让别人的 runner 迁就一个没人实现过的
 契约，才是把成本花在错的地方。
 
-新契约（属于那个 runner，我们照抄）：
+新契约（Topos 薄入口）：
 
 ```
-<node> <runner.js> --mode <read-only|workspace-write> --workspace <dir> --temp <root> -- <payload...>
+<node> <runner.js> --mode <read-only|workspace-write> --workspace <dir> [--writable <dir>]... --temp <root> -- <payload...>
 ```
 
 - **失败签名** `windows-acl-run: ` + 退出码 **127**（不再是 `topos-confine: ` / 125）。
@@ -164,11 +164,15 @@ fail-open（不检查任何返回值，`CreateRestrictedToken` 失败就拿完�
 - **语言环境改由环境表带**：这个 runner 没有 `--setenv`，它把自己的环境原样传给子进程。
   `LC_ALL` / `LC_MESSAGES` 因此进 `buildAgentProcessEnv`，效果相同且少一处方言。
 
-### 表达不了的东西**当场拒绝**
+### 多目录白名单由薄入口完整表达
 
-runner 的命令行只有一个 `--workspace`，表达不了 `extraWritableRoots`。静默丢掉是最坏
-的选择：调用方以为授了权，子进程的写入却在一个看不出原因的地方失败。因此本后端在
-策略带额外根时抛 `INVALID_WRITABLE_ROOT`。（该字段目前全仓没有真实调用者。）
+`--writable` 可重复出现。`workspace-write` 把工作区列入白名单；`read-only` 本身不授权
+工作区，但仍可授权派生运行明确需要的交付目录。**工作区根与额外目录不共用 SID**：
+只有工作区根使用确定性工作区 SID 与常驻 ACE；额外目录使用从本次随机私有目录派生的
+SID，通过 `AclWriteGrant` 登记为可撤销授权，子进程结束后逐一撤销。否则同一工作区后续
+运行仍携带相同 SID，会得到所有历史额外目录的权限并集。路径不存在、不是目录或 ACL
+授权失败仍以 `windows-acl-run: ` + 127 fail-closed；清理失败单独打印 `cleanup` 诊断，
+但保留载荷真实退出码，不能把已经执行的命令误报成 `never-ran`。
 
 ### 拒绝方言要认 PowerShell 的措辞
 
