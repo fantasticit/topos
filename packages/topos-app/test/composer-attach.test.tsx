@@ -190,6 +190,32 @@ describe('桌面端走原生对话框拿路径', () => {
     });
   });
 
+  /**
+   * **宿主拒了要说出来。**
+   *
+   * 最日常那一种：macOS 上点回形针挑了 `Safari.app`——原生面板不加过滤器时照样
+   * 让人选中它，而它在 POSIX 层是个目录，宿主当场拒绝并回一句带下一步的话。
+   * 咽掉的话用户看到的是「选了文件、没有芯片、没有报错」，然后他会再点一次。
+   */
+  it('宿主拒绝时把它那句话摆出来，而不是静默什么都不发生', async () => {
+    window.__TOPOS_PICK_UPLOAD = async () => ['/Applications/Safari.app'];
+    render(
+      composer({
+        onUpload: async () => undefined,
+        onUploadPath: () => {
+          throw new Error('宿主写给用户的那句话');
+        },
+      }),
+    );
+
+    fireEvent.click(document.querySelector('[data-composer-attach]') as Element);
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-attach-refused]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-mention-kind="file"]')).toBeNull();
+  });
+
   /** 取消**什么都不做**：退回去再弹一个网页版文件框会让人莫名其妙。 */
   it('用户取消时既不上传也不退回网页文件框', async () => {
     const clicked = vi.spyOn(HTMLInputElement.prototype, 'click');

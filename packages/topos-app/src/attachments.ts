@@ -39,10 +39,12 @@ export type UploadFile = (name: string, base64Bytes: string) => Promise<Uploaded
 export type UploadFilePath = (source: string) => Promise<UploadedFile | undefined>;
 
 /**
- * 一次附件上传的结局。**「拒了」与「没成」必须分得开**：
+ * 一次附件上传的结局。**「有话可说」与「没话可说」必须分得开**：
  *
- * - `refused` 是界面自己当场拦下的（超限），用户需要知道为什么、以及下一步做什么；
- * - `failed` 是读不出来或宿主没收下，此前一直是静默不插芯片——保持原样。
+ * - `refused` 是**有一句该摆给用户看的话**：界面自己当场拦下的（超限），或者宿主
+ *   拒绝时给的那句（挑中的不是普通文件、文件被挪走、落点撞车）。两种来源归同一档
+ *   ——对用户而言都是「这次没传上、原因是这个、接下来这么做」。
+ * - `failed` 是**连一句话都说不出**：文件读不出来、异常里没有消息。静默不插芯片。
  */
 export type AttachOutcome =
   | { readonly kind: 'attached'; readonly mention: Mention }
@@ -113,7 +115,7 @@ export async function uploadAsMention(
   if (bytes === undefined) {
     return { kind: 'failed' };
   }
-  return mentionOf(await upload(file.name, bytes).catch(() => undefined));
+  return handedTo(async () => upload(file.name, bytes));
 }
 
 /**
@@ -127,14 +129,57 @@ export async function uploadPathAsMention(
   source: string,
   upload: UploadFilePath,
 ): Promise<AttachOutcome> {
-  return mentionOf(await upload(source).catch(() => undefined));
+  return handedTo(async () => upload(source));
+}
+
+/**
+ * 交给宿主，把它的回答（或它的拒绝）翻成一个结局。
+ *
+ * ## 宿主抛的那句话必须原样往上走
+ *
+ * 这里此前是 `.catch(() => undefined)`，于是宿主专门为用户写的那几句
+ * （`uploads.ts` 的 `requireRegularFile` 与 `failUnnamable`）**一句都到不了屏幕上**。
+ * 走路径那条尤其要命，它新增了三种用户在正常操作里真会撞上的失败：
+ *
+ *  - macOS 上挑了 `Safari.app`——原生面板不加过滤器时照样让人选中，而它在 POSIX
+ *    层是个目录；
+ *  - 挑完到落盘之间文件被挪走或改名；
+ *  - 落点撞车（`COPYFILE_EXCL`）。
+ *
+ * 咽掉之后用户看到的是「选了文件、没有芯片、没有报错、按钮闪了一下」——他会再点
+ * 一次，然后再一次。这正是 `AttachRefusal` 头注释里判过死刑的那个形态。
+ * 与 `SkillInstaller` 同一条裁决：**宿主那句话是写给用户的，包一层通用话等于把
+ * 唯一有用的部分删掉。**
+ *
+ * 说不出一句人话的异常（网络断了那种）仍旧退回 `failed`：摆一句空白的警告条，
+ * 比不摆更让人摸不着头脑。
+ */
+async function handedTo(call: () => Promise<UploadedFile | undefined>): Promise<AttachOutcome> {
+  try {
+    return mentionOf(await call());
+  } catch (error) {
+    const message = userMessageOf(error);
+    return message === undefined ? { kind: 'failed' } : { kind: 'refused', message };
+  }
+}
+
+/** 异常里那句能摆给用户看的话；没有就 `undefined`（别把 `[object Object]` 贴上去）。 */
+function userMessageOf(error: unknown): string | undefined {
+  if (error instanceof Error) {
+    return error.message.trim() === '' ? undefined : error.message;
+  }
+  if (typeof error === 'string') {
+    return error.trim() === '' ? undefined : error;
+  }
+  return undefined;
 }
 
 /**
  * 一次上传的结局落到界面上。**三条入口共用这一份**（回形针按钮的两条路、粘贴 / 拖放）。
  *
- * `failed` 那一支**故意什么都不做**：读不出来与宿主没收下此前就是静默不插芯片，
- * 这次改动不顺手改它——那是另一件事，且需要另一句写给用户的话。
+ * `failed` 那一支**故意什么都不做**：走到那里说明连一句能摆给用户看的话都没有
+ * （文件读不出来、异常里没有消息）。宿主**说得出话**的那些失败不走这一支——
+ * 它们在 `handedTo` 里变成 `refused`，原样摆到屏幕上。
  */
 export function settleAttach(
   outcome: AttachOutcome,

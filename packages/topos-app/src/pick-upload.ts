@@ -46,6 +46,20 @@ export async function pickUploadPaths(globals: UploadPickerGlobals): Promise<Pat
  * 唯一的用处是**决定超限那句话怎么写**：桌面端还有「用回形针按钮选文件」这条出路
  * （走路径，与文件多大无关），网页端没有。给两边同一句话，必然有一头指向一个用户
  * 此刻执行不了的动作。
+ *
+ * ## 它答得出「有没有 Tauri」，答不出「那条命令注册没注册」
+ *
+ * 已知的不准之处：**新页面配旧外壳**时（`pick_upload_files` 还没进那一版壳的
+ * `invoke_handler`），这里返回 `true`，于是粘贴一份超限文件会得到「请改用左侧的
+ * 上传附件按钮」——而那颗按钮在旧壳上会拿到 `unsupported`、退回网页文件框、
+ * 撞上同一道上限。那句话在那种组合下指向一条死路。
+ *
+ * **不修，理由是修不动而不是不值得**：要答准就得真的 `invoke` 一次，而那会弹出
+ * 一个用户没要的系统对话框。命中条件也确实苛刻——页面是随壳一起打包分发的，
+ * 版本错配只出现在开发机上同时装了新页面与旧壳的时候。
+ *
+ * 对称的另一侧（走 `<input type="file">` 回退时）**不用它**，恒按「没有原生对话框」
+ * 措辞：走到那里说明另一条刚刚已经失败过一次，理由写在 `ComposerAttach.tsx` 里。
  */
 export function nativeFilePickerAvailable(globals: UploadPickerGlobals): boolean {
   return globals.__TOPOS_PICK_UPLOAD !== undefined || invokeOf(globals) !== undefined;
