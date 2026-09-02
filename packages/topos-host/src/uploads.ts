@@ -439,7 +439,7 @@ function occupied(target: string): boolean {
  * webview 里的 `File` 说不出自己在盘上的位置，于是附件此前只有 base64 那一条路：
  * 整份内容读进内存 → +33% 编码 → 塞进**一帧** JSON-RPC。一份 200 MB 的文件在那条
  * 路上会让 webview 主线程同步序列化几百 MB 的字符串（`JSON.stringify` 实测按 4–24 MiB
- * 四档线性外推到 200 MiB 是 1.1–1.3 秒，内存 GB 级；量法见 `attachments.ts` 头注释），
+ * 四档线性外推到 200 MiB 落在 0.7–1.3 秒，内存 GB 级；量法与精度见 `attachments.ts`），
  * 界面全无反应，随后进程被系统按内存杀掉、整个壳重启。而收的
  * 那一侧本来就有 32 MB 的单帧上限（`ws.ts`）——那条路在撑死自己之前本来也走不通。
  *
