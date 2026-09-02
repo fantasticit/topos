@@ -118,12 +118,26 @@ const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
    *   只在它这一层存在，删掉任意一处，被登记的那份用例全绿，而真会红的
    *   `session-queue-wire.test.tsx` / `composer-attach.test.tsx` 都不在表上。
    *   `targetedTestsForFile` 是「登记了就以登记为准」，没有兜底。
-   * - `file-picker.ts`：`AppComposer.tsx` 在组件体里、任何提前返回之前无条件调用
-   *   `fileNeedle(draft)`。同一张表的另一格自己算出 `AppComposer` 有二十多份用例踩到。
-   * - `workspace-files.ts`：`ComposerDock.tsx` 里 `files={composerFilesOf({…})}` 同样无条件。
+   * - `file-picker.ts`：`AppComposer.tsx:227` 的 `fileNeedle(draft)` 在组件体里、该组件
+   *   任何提前返回之前。
+   * - `workspace-files.ts`：`ComposerDock.tsx:124` 的 `files={composerFilesOf({…})}`。
    *
-   * 三个都用覆盖率量过：一份与输入框毫无关系的 `library-reveal.test.tsx` 也能跑掉
-   * `ComposerDock` 三分之二的语句。**「谁真的执行它」这个判据一旦当真，它们就都是整包。**
+   * **后两个的条件不是「无条件」，是「路由落在 launchpad / transcript」**——`ComposerDock`
+   * 组件体第 84 行有 `if (placement === 'hidden') return null;`，而 `composerPlacementOf`
+   * 除这两条路由外一律给 `'hidden'`。这道闸排在上面两个调用点**之前**，所以「凡渲染 `App`
+   * 的都执行它们」是假的。
+   *
+   * 举证也得按格分开，别拿一格的数字当三格的：
+   *
+   *  - `ComposerDock` 那格用覆盖率量——`library-reveal.test.tsx` 与输入框毫无关系，
+   *    照样跑掉它 66.19% 的语句（它进得了函数体，只是在那道闸上返回了）。
+   *  - 后两格得用探针（在函数体第一行 throw）量，覆盖率会骗人：同一次里
+   *    `workspace-files.ts` 有 20.83%、`file-picker.ts` 有 19.04%，**而那两个函数一次都
+   *    没被调用**，那点数字全来自模块顶层。六份抽样的探针结果：`session-queue-wire` /
+   *    `composer-busy` / `summon-composer` / `app.behavior` 四份执行到，`library-reveal` /
+   *    `workspace-switch` 两份没有（后者路由不落在那两条上）。
+   *
+   * 门槛照样远高于原先登记的那 2 份——**「谁真的执行它」这个判据一旦当真，三格都是整包。**
    */
   'packages/topos-app/src/ComposerDock.tsx',
   'packages/topos-app/src/file-picker.ts',
