@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- 输入、待答与装配状态需保持同一组件文件，后续单独拆分。 */
 import { useEffect, useRef, useState } from 'react';
+import { Alert } from 'antd';
 
 import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
 import { listedExperts, listedSkills } from './app-state.js';
@@ -13,7 +14,13 @@ import { ComposerPlus } from './ComposerPlus.js';
 import { SummonChip } from './SummonChip.js';
 import type { SummonPort } from './use-summon.js';
 import type { TeamPicker } from './use-team-picker.js';
-import { uploadAsMention, type UploadFile } from './attachments.js';
+import {
+  settleAttach,
+  uploadAsMention,
+  type UploadFile,
+  type UploadFilePath,
+} from './attachments.js';
+import { nativeFilePickerAvailable } from './pick-upload.js';
 import type { PendingRequest, RequestAnswer } from './pending-request.js';
 import { SlashPicker } from './SlashPicker.js';
 import { FilePicker, type WorkspaceFilesHint } from './FilePicker.js';
@@ -42,6 +49,32 @@ import { ComposerShortcutPicker } from './ComposerShortcutPicker.js';
 import { ContextUsagePopover } from './ContextUsagePopover.js';
 import type { ContextUsage } from './context-usage.js';
 import styles from './app-composer.module.css';
+
+/**
+ * 一次**被界面自己拦下来的**上传，摆在输入框正上方。
+ *
+ * 为什么非摆不可：拦下来什么都不说的话，用户看到的是"选了文件、没有芯片、没有报错"
+ * ——他会再点一次，然后再一次。这句话里必须有下一步（那句话由 `oversizeUploadMessage`
+ * 按环境分两种写法给出），而这里只负责把它摆到他看得见的地方。
+ *
+ * **可关掉**：读完了就该能收走，否则它一直挡在输入框上方。
+ */
+function AttachRefusal(props: { readonly message: string; readonly onDismiss: () => void }) {
+  if (props.message === '') {
+    return null;
+  }
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      closable
+      data-attach-refused={props.message}
+      title={props.message}
+      data-selectable
+      onClose={props.onDismiss}
+    />
+  );
+}
 
 function OptionalShortcutPicker(props: {
   readonly shortcut: ComposerSendShortcut;
@@ -166,6 +199,13 @@ export function AppComposer(props: {
    * 模型据此拿到**精确路径**——「我刚上传了一张图」这种说法它无从下手。
    */
   onUpload?: UploadFile;
+  /**
+   * 把一条**本机路径**交给宿主，由它自己去读（桌面端那条）。
+   *
+   * 与 `onUpload` 并存而不是替掉它：粘贴与拖放拿到的本来就是 `File`，说不出自己在
+   * 盘上的位置，那两条只能走内容。**不给即这个环境只有内容那条**。
+   */
+  onUploadPath?: UploadFilePath;
   busy?: boolean;
   pending?: PendingRequest;
   onAnswer?: (payload: RequestAnswer) => void;
@@ -222,6 +262,14 @@ export function AppComposer(props: {
   const [draft, setDraft] = useState('');
   const stopsInsteadOfSends = stopsRatherThanSends(props.busy, draft);
   const [plusOpen, setPlusOpen] = useState(false);
+  /**
+   * 界面自己拦下来的那次上传，以及为什么。
+   *
+   * **两条入口共用这一处**（回形针按钮、粘贴 / 拖放）：它们拦的是同一件事，摆两处
+   * 提示只会让同一句话在屏幕上出现两遍。空串即没有——它不是"上传成功"，是"没什么
+   * 要说的"。
+   */
+  const [attachRefusal, setAttachRefusal] = useState('');
   const [slashActive, setSlashActive] = useState(0);
   const [fileActive, setFileActive] = useState(0);
   const needle = slashNeedle(draft);
@@ -334,18 +382,24 @@ export function AppComposer(props: {
    *
    * 没有上传能力（`onUpload` 没给）时**根本不往下传这个回调**，于是编辑器那边不拦粘贴
    * ——拦下来却没处可上传，用户会以为粘上了。
+   *
+   * **这一条与回形针那个按钮一样受上限约束**，且拦在读内容之前：拖一份 200 MB 的
+   * 文件进输入框走的正是这里，而它同样会把整份内容读成 base64 塞进单帧 JSON-RPC。
+   * 只在按钮那一侧拦是拦不住的——那是两条入口。
    */
   const takePastedFiles = (files: readonly File[]): void => {
     const upload = props.onUpload;
     if (upload === undefined) {
       return;
     }
+    const nativePicker = nativeFilePickerAvailable(window);
     void (async () => {
       for (const file of files) {
-        const mention = await uploadAsMention(file, upload);
-        if (mention !== undefined) {
-          placeMention(mention);
-        }
+        settleAttach(
+          await uploadAsMention(file, upload, { nativePicker }),
+          placeMention,
+          setAttachRefusal,
+        );
       }
     })();
   };
@@ -560,6 +614,12 @@ export function AppComposer(props: {
                 onPick={pickSlash}
               />
             ) : null}
+            <AttachRefusal
+              message={attachRefusal}
+              onDismiss={() => {
+                setAttachRefusal('');
+              }}
+            />
             <div className={styles.field}>
               <ComposerEditor
                 ref={editorRef}
@@ -585,6 +645,8 @@ export function AppComposer(props: {
                 {props.onUpload === undefined ? null : (
                   <ComposerAttach
                     upload={props.onUpload}
+                    uploadPath={props.onUploadPath}
+                    onRefused={setAttachRefusal}
                     onAttached={(mention) => {
                       placeMention(mention);
                     }}

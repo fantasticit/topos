@@ -177,7 +177,19 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
         models={props.models}
         currentModelId={props.currentModelId}
         onSelectModel={props.onSelectModel}
-        {...(props.actions === undefined ? {} : { onUpload: props.actions.uploadFile })}
+        {
+          /*
+           * 两条上传路一起给。**走路径那条由界面自己判有没有原生对话框**——宿主这一侧
+           * 两条都在，而"这个环境弹不弹得出系统文件框"只有页面知道（见 `pick-upload.ts`
+           * 的三级降级）。在这里按环境挑一条的话，浏览器里跑的开发服会拿到一个点下去
+           * 什么都不发生的按钮。
+           */ ...(props.actions === undefined
+            ? {}
+            : {
+                onUpload: props.actions.uploadFile,
+                onUploadPath: props.actions.uploadFilePath,
+              })
+        }
         {...(() => {
           // `exactOptionalPropertyTypes` 下可选属性不收显式 `undefined`：
           // 没有待答请求时**不传这个键**，而不是传一个 undefined。
