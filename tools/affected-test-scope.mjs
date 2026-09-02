@@ -84,6 +84,13 @@ const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
   'packages/topos-app/src/app-sidebar.module.css',
   'packages/topos-app/src/AppTranscript.tsx',
   'packages/topos-app/src/app-transcript.module.css',
+  /*
+   * `App.tsx` 是界面的组合根，**51 份用例直接 import 它**（`grep -rl "from '@/App.js'" test/`）。
+   * 给它编一份「精确」的 51 条清单是自欺：那份清单与「整包」之间没有实质差别，却多出一处
+   * 每次加用例都要记得同步、忘了也不会有任何东西报错的地方。与上面 `AppSidebar` /
+   * `AppTranscript` 同一档——改到骨架就该付整包的钱。
+   */
+  'packages/topos-app/src/App.tsx',
 ]);
 const PROJECT_SKILL_PREFIXES = [
   '.agents/skills/',
@@ -144,6 +151,53 @@ const TARGETED_TESTS_BY_FILE = new Map([
   [
     'packages/topos-app/src/AppPanes.tsx',
     ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
+  ],
+  /*
+   * ── 「工作区文件」这一类 `@` 候选（`topos-workspace-file-mentions`）────────────
+   *
+   * 这一组此前一条都没登记过——不是漏了，是这几个文件在这道门禁立起来之后没被改动过。
+   * 逐个按**谁真的覆盖它**填，不是按「哪个用例名字像」填：登记错的后果比不登记更糟，
+   * 那会让下一个改这些文件的人跑一组与它无关的用例，然后以为自己验过了。
+   *
+   * `ComposerDock` / `FilePicker` / `use-workspace-files` / `app-shell-props` 四个
+   * **没有任何测试直接 import 它们**——它们经 `App` 间接渲染，所以钉的是那条端到端。
+   */
+  [
+    'packages/topos-app/src/workspace-files.ts',
+    ['test/workspace-files.test.ts', 'test/composer-workspace-files.test.tsx'],
+  ],
+  ['packages/topos-app/src/use-workspace-files.ts', ['test/composer-workspace-files.test.tsx']],
+  [
+    'packages/topos-app/src/file-picker.ts',
+    ['test/file-picker-matching.test.ts', 'test/composer-workspace-files.test.tsx'],
+  ],
+  ['packages/topos-app/src/FilePicker.tsx', ['test/composer-workspace-files.test.tsx']],
+  ['packages/topos-app/src/ComposerDock.tsx', ['test/composer-workspace-files.test.tsx']],
+  ['packages/topos-app/src/app-shell-props.ts', ['test/composer-workspace-files.test.tsx']],
+  ['packages/topos-app/src/slash-picker.module.css', ['test/composer-workspace-files.test.tsx']],
+  [
+    'packages/topos-app/src/attachments.ts',
+    ['test/composer-attach.test.tsx', 'test/composer-paste.test.tsx'],
+  ],
+  /*
+   * `AppComposer.tsx` 是十个用例共用的输入框主体，**十条都要跑**：只钉住这次改动碰到的
+   * 那两条，等于给下一个改它的人留一份看起来完整、实际只覆盖一角的清单。
+   */
+  [
+    'packages/topos-app/src/AppComposer.tsx',
+    [
+      'test/composer-answer.test.tsx',
+      'test/composer-attach.test.tsx',
+      'test/composer-busy.test.tsx',
+      'test/composer-paste.test.tsx',
+      'test/composer-send-while-busy.test.tsx',
+      'test/composer-slash-commands.test.tsx',
+      'test/composer-slash-mid-text.test.tsx',
+      'test/composer-team-removed.test.tsx',
+      'test/composer-workspace-files.test.tsx',
+      'test/plugin-develop-entry.test.tsx',
+      'test/summon-composer.test.tsx',
+    ],
   ],
   [
     'packages/topos-app/src/AppSettings.tsx',

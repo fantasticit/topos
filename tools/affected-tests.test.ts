@@ -553,27 +553,30 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  /**
-   * **被报出来的那个样例从 `App.tsx` 换成了 `EmptyState.tsx`。**
+  /*
+   * **样本必须是一个此刻真的没分类的文件，而这条用例本身说不出这一点。**
    *
-   * 这条用例要的是「未分类文件会被报出来」这个性质，两个入参的分工是：`RemoveControl.tsx`
-   * 已登记精确用例（对照组，不该被报），另一个未分类（该被报）。`App.tsx` 只是碰巧
-   * 被挑中当后者。
+   * 它原本拿 `App.tsx` 当未分类样本、`RemoveControl.tsx` 当陪衬，而两者后来都被分类了
+   * （`RemoveControl.tsx` 早就是 `TARGETED_TESTS_BY_FILE` 的键，`App.tsx` 进了
+   * `INTENTIONAL_FULL_COVERAGE_FILES`——51 份用例直接 import 它，属骨架级）。于是
+   * `longCoverageScopeProblem` 回 `null`，断言炸在「null 不能用 toContain」上——**一句
+   * 看不出根因的报错**。
    *
-   * 而它是根组件，几乎每份 `render(<App/>)` 都经过它，改它跑完整回归本来就是诚实的
-   * 做法——它现在进了 `INTENTIONAL_FULL_COVERAGE_FILES`（与 `AppSidebar` /
-   * `AppTranscript` 同类），于是不再是"未分类"的了。换一个真正没分类的文件顶上，
-   * 这条性质一个字没变。
+   * main 上换成了 `EmptyState.tsx`，这里换成 `AgentIcon.tsx`，两者都行；**真正的改进是
+   * 两头都钉**：一个未分类的必须被报出来，一个已分类的必须不被报。哪天 `AgentIcon.tsx`
+   * 也被登记，这条仍会红，但红在第一个断言上、消息里直接写着那个文件名——下一个人换个
+   * 未登记的样本即可，不必再从 `null` 反推。
    */
   test('未分类的界面文件会在长门禁启动前给出具体范围错误', () => {
     const actual = repositoryWorkspaces();
 
-    expect(
-      longCoverageScopeProblem(
-        ['packages/topos-app/src/EmptyState.tsx', 'packages/topos-app/src/RemoveControl.tsx'],
-        actual,
-      ),
-    ).toContain('packages/topos-app/src/EmptyState.tsx');
+    const problem = longCoverageScopeProblem(
+      ['packages/topos-app/src/AgentIcon.tsx', 'packages/topos-app/src/RemoveControl.tsx'],
+      actual,
+    );
+
+    expect(problem).toContain('packages/topos-app/src/AgentIcon.tsx');
+    expect(problem).not.toContain('packages/topos-app/src/RemoveControl.tsx');
   });
 
   test('转录与任务侧栏属于高耦合界面文件，显式运行完整覆盖率', () => {
