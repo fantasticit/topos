@@ -60,6 +60,7 @@ import type { WorkTrees } from './work-tree.js';
 import type { WorkItemView } from '@topos/core/protocol';
 import { useHostRuntime } from './use-host.js';
 import { useSessionAttach } from './use-session-attach.js';
+import { useSessionLibrary } from './use-session-library.js';
 import { useDiagnostics } from './use-observability.js';
 import { useMemory } from './use-memory.js';
 import { useMcp } from './use-mcp.js';
@@ -152,6 +153,11 @@ export function App(props: AppProps) {
    * 历史投影过来（理由与实测数字写在 `use-session-attach.ts`）。
    */
   useSessionAttach(bridge, state.currentSessionId);
+  /*
+   * **这条会话产出了什么，也只问这条。** 开场那次全量拉取实测答出 32532 行、13.4 MB，
+   * 而它在开场没有任何消费者（理由与时序写在 `use-session-library.ts`）。
+   */
+  useSessionLibrary(bridge, state.currentSessionId, dispatchLive);
   const composerShortcutSaver = composerShortcutSaverOf(bridge, dispatchLive);
   const actions = useHostActions(bridge, live.openedWorkspaceId, dispatchLive);
   /*

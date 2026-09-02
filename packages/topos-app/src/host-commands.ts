@@ -186,7 +186,18 @@ export async function loadWorkspaceScope(
   const scope = { workspaceId };
   const sessions = asSessions(await bridge.call('session.list', scope));
   const { skills, experts, workflows } = await loadWorkspaceAssets(bridge, workspaceId);
-  const library = await loadAllArtifacts(bridge);
+  /*
+   * **这里不拉资料库。**
+   *
+   * 从前这一步是 `loadAllArtifacts(bridge)`——不带任何条件的全量。实测一台真实机器上
+   * 那一次应答是 **32532 行、13.4 MB**：一次主线程 JSON 解析，外加一份三万条的数组
+   * 常驻 React 状态。
+   *
+   * 而它在开场没有任何消费者：转录与输入区要的是「当前这条会话产出了什么」
+   * （`use-session-library.ts`，几条）；资料库那一页**进页时本来就会自己重拉一次**
+   * （`AppLibrary` 挂载时 `onKindChange('')`），开场这份连它都用不上——用户点进去
+   * 看到的从来就不是这一份。
+   */
   const teams = await listTeams(bridge, scope);
   /*
    * **这里从前还读两格「看图 / 生图各用哪个档案」。** 那条指派现在跟着能力块走
@@ -208,7 +219,6 @@ export async function loadWorkspaceScope(
     skills,
     experts,
     workflows,
-    library,
     teams,
     openedWorkspaceId: workspaceId,
   });
@@ -240,7 +250,7 @@ export async function loadWorkspaceScope(
  */
 export async function loadAllArtifacts(
   bridge: HostBridge,
-  query?: { readonly kind?: string },
+  query?: { readonly kind?: string; readonly sessionId?: string },
 ): Promise<LibraryRow[]> {
   const params = searchAllParamsOf(query);
   const raw = await (
@@ -251,13 +261,26 @@ export async function loadAllArtifacts(
   return asLibrary(raw);
 }
 
+/**
+ * 查询条件 → 线上参数。**一格都没有就一个参数都不带**（那是"全部"）。
+ *
+ * `sessionId` 这一格是"只要这条会话产出的那几件"：开场那次全量拉取实测答出 32532 行、
+ * 13.4 MB，而转录与输入区要的只是其中几条（理由与时序写在 `use-session-library.ts`）。
+ * 空串当没给——宿主的 `optionalString` 会把空串当成非法参数拒掉。
+ */
 function searchAllParamsOf(
-  query: { readonly kind?: string } | undefined,
+  query: { readonly kind?: string; readonly sessionId?: string } | undefined,
 ): Record<string, unknown> | undefined {
-  if (query?.kind === undefined || query.kind === '') {
+  const kind = query?.kind === undefined || query.kind === '' ? undefined : query.kind;
+  const sessionId =
+    query?.sessionId === undefined || query.sessionId === '' ? undefined : query.sessionId;
+  if (kind === undefined && sessionId === undefined) {
     return undefined;
   }
-  return { kind: query.kind };
+  return {
+    ...(kind === undefined ? {} : { kind }),
+    ...(sessionId === undefined ? {} : { sessionId }),
+  };
 }
 
 /**

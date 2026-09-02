@@ -254,6 +254,32 @@ export async function publishDelivered(
   return { id: published.id, file };
 }
 
+/**
+ * 同上，但**指定是哪条会话产出的**。
+ *
+ * `publishDelivered` 把 `sessionId` 写死成 `s1`，那对"这件产物在不在库里"够用；
+ * 而按会话筛选那一档，判据恰恰是这一位不同。
+ */
+export async function publishFromSession(
+  host: ToposHost,
+  workspaceId: string,
+  name: string,
+  sessionId: string,
+): Promise<string> {
+  const workspace = await host.workspaceOf(workspaceId);
+  const content = new TextEncoder().encode(`${name} 的内容`);
+  const published = await artifactLibraryFor(workspace).publish({
+    name,
+    content,
+    mediaType: 'text/plain',
+    origin: { sessionId, runId: 'r1', via: 'publish' },
+  });
+  const file = path.join(workspace.scope.root, DEFAULT_OUTPUT_DIRNAME, name);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, content);
+  return published.id;
+}
+
 export function holdDriver(): {
   driver: RunDriver;
   started: string[];
