@@ -86,7 +86,7 @@ function itemOf(id: string, patch: Partial<WorkItem> = {}): WorkItem {
 
 /** 派给某位成员的一项。 */
 function forMember(id: string, member: string, patch: Partial<WorkItem> = {}): WorkItem {
-  return itemOf(id, { assignee: memberAssignee(member), ...patch });
+  return itemOf(id, { assignee: memberAssignee(TEAM.name, member), ...patch });
 }
 
 /** 挡到条件成立。轮询 tick，**不是"睡 N 毫秒然后直接断言"**。 */

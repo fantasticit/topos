@@ -16,7 +16,8 @@
  *
  * ## 各模块守什么
  *
- *  - `types.ts`：形状与词汇表，以及**这一支执行者的信封**（D5：`MEMBER_ASSIGNEE_KIND`）；
+ *  - `types.ts`：形状与词汇表，以及**这一支执行者的信封**（D5）；
+ *  - `member-ref.ts`：派发键与实例身份 `ref` 的**构造与解析**，零运行时依赖、界面直引；
  *  - `parse.ts` / `serialize.ts` / `grammar.ts`：团章的读写；
  *  - `authority.ts`：编排权，**纯函数**，判定只此一处；
  *  - `blackboard.ts`：成员之间唯一的间接通道；
@@ -51,8 +52,23 @@
  */
 import './register.js';
 
+/**
+ * 成员实例身份（`ref`）的构造与解析。**必须成对转出去**：造它的是本包，
+ * 而拆它的是宿主控制面与桌面界面——只转出构造的那半年正是这次事故的根因
+ * （界面拆不动，就把整串 `ref` 当人名印了出来）。
+ *
+ * **界面走的不是这个入口，是 `@topos/plugin-team/member-ref`**：这一份连着
+ * `runtime.ts`（`node:path` / `node:url`），webview 引进去的失败形态是白屏。
+ * 那个窄入口就是下面这个模块本身，因此两条路上是同一份实现。
+ */
 export {
   MEMBER_ASSIGNEE_KIND,
+  memberOfRef,
+  memberRefOf,
+  type MemberRefParts,
+} from './member-ref.js';
+
+export {
   TEAM_ERROR_CODES,
   TEAM_ROLES,
   TeamError,
@@ -124,6 +140,31 @@ export {
   type PostedEntry,
 } from './blackboard.js';
 
+/**
+ * 黑板的**未读游标**（`topos-team-orchestration` D3）。**必须转出去**：推进它的是
+ * 工具面（本包），读它算未读数的是宿主的控制面与桌面界面——三处不共用同一份判据的话，
+ * 屏幕上那格与模型手里那份「读到哪儿」会各说各的。
+ *
+ * **界面走的不是这个入口，是 `@topos/plugin-team/cursor`**：这一份连着 `runtime.ts`，
+ * 而那里有 `node:path` / `node:url`，webview 引进去的失败形态是白屏（`topos-app` 的
+ * `test/package/dependency-audit.test.ts` 记着同形态的两次）。那个窄入口**就是下面
+ * 这个模块本身**，因此两条路上是同一份实现，不是两份说好要一致的实现。
+ *
+ * 只转出**真有消费者**的那几个：`advancedCursor` 与 `BLACKBOARD_CURSOR_DIRNAME`
+ * 从前也在这张表上，而它们转出去之后全仓零消费者——一个没有消费者的导出会被下一个人
+ * 读成"外面有人靠它"，从此不敢改。
+ */
+export {
+  blackboardReaderOf,
+  openBlackboardCursors,
+  unreadCountOf,
+  type BlackboardCursor,
+  type BlackboardCursorOptions,
+  type BlackboardCursors,
+  type CursorMark,
+  type CursorReadShape,
+} from './blackboard-cursor.js';
+
 export {
   TEAM_TOOL_NAMES,
   createTeamTools,
@@ -174,6 +215,7 @@ export {
   TEAM_PLUGIN_ID,
   TEAM_PROMPTS_DIR,
   TEAM_PROMPT_FLAG,
+  blackboardCursorsFor,
   blackboardFor,
   createMemberRegistryPool,
   teamAdminConfigOf,

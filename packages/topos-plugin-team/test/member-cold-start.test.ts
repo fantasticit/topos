@@ -73,7 +73,7 @@ function forMember(id: string, member: string, patch: Partial<WorkItem> = {}): W
     title: `${id} 这一项`,
     status: 'pending',
     scope: 'session',
-    assignee: memberAssignee(member),
+    assignee: memberAssignee(TEAM.name, member),
     origin: { kind: 'model' },
     ...patch,
   };

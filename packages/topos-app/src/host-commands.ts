@@ -707,15 +707,6 @@ export async function readTeamBoard(
   );
 }
 
-export function mergeBoard(current: TeamBoardData, incoming: TeamBoardData): TeamBoardData {
-  const bySeq = new Map(current.entries.map((entry) => [entry.seq, entry]));
-  for (const entry of incoming.entries) {
-    bySeq.set(entry.seq, entry);
-  }
-  const topics = [...new Set([...current.topics, ...incoming.topics])];
-  return { topics, entries: [...bySeq.values()].sort((left, right) => left.seq - right.seq) };
-}
-
 /**
  * 装一份技能：**上传一个压缩包**那一路。
  *

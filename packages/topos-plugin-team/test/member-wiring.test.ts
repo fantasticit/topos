@@ -91,7 +91,7 @@ describe('模型推进一条指派给成员的项，那个成员真的被叫起�
 
     expect(result.ok).toBe(true);
     expect(dispatched.map((item) => item.id)).toEqual(['w1']);
-    expect(dispatched[0]?.assignee).toEqual(memberAssignee('撰稿'));
+    expect(dispatched[0]?.assignee).toEqual(memberAssignee(TEAM.name, '撰稿'));
   });
 
   it('自己做的项一个执行体都不叫，也不报停摆', async () => {

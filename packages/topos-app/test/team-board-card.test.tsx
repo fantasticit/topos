@@ -65,8 +65,11 @@ function dispatched(): TranscriptState {
   );
 }
 
-function boardOf(entries: TeamBoardData['entries']): TeamBoardData {
-  return { topics: [...new Set(entries.map((entry) => entry.topic))], entries };
+function boardOf(
+  entries: TeamBoardData['entries'],
+  cursor: TeamBoardData['cursor'] = {},
+): TeamBoardData {
+  return { topics: [...new Set(entries.map((entry) => entry.topic))], entries, cursor };
 }
 
 function rosterOf(): readonly Element[] {
@@ -240,6 +243,48 @@ describe('留言按主题归组，摆的是这一组人的账', () => {
     );
     // 名册上写的是成员名，落款不许改口叫成另一个称呼。
     expect(entry?.textContent?.includes(expertIdentityOf('reviewer').label)).toBe(false);
+  });
+
+  /**
+   * **未读会回落**——这是这一格存在的全部理由（`topos-team-orchestration` D3）。
+   *
+   * 黑板是只追加的流，累计写入数只增不减，答不了「现在该做什么」。加上游标之后，
+   * 同一块板在"读过"前后必须给出不同的数：**只断言"数得出 2"的用例，那个坏计数器
+   * 一样能过**。
+   */
+  it('未读随游标回落——读过的不再算未读，同主题再写一条又冒出来', () => {
+    const entries: TeamBoardData['entries'] = [
+      { seq: 1, by: '阿岚', topic: LAN_WORK, content: '闸门对得上', at: 7 },
+      { seq: 2, by: '小满', topic: MAN_WORK, content: '值班记录对上了', at: 8 },
+    ];
+    const unreadOf = (): string | null | undefined =>
+      document.querySelector('[data-board-unread]')?.getAttribute('data-board-unread');
+
+    render(<TranscriptPane transcript={dispatched()} session={IDLE} board={boardOf(entries)} />);
+    expect(unreadOf()).toBe('2');
+
+    cleanup();
+    render(
+      <TranscriptPane
+        transcript={dispatched()}
+        session={IDLE}
+        board={boardOf(entries, { [LAN_WORK]: 1, [MAN_WORK]: 2 })}
+      />,
+    );
+    expect(unreadOf()).toBe('0');
+
+    cleanup();
+    render(
+      <TranscriptPane
+        transcript={dispatched()}
+        session={IDLE}
+        board={boardOf(
+          [...entries, { seq: 3, by: '阿岚', topic: LAN_WORK, content: '改口了', at: 9 }],
+          { [LAN_WORK]: 1, [MAN_WORK]: 2 },
+        )}
+      />,
+    );
+    expect(unreadOf()).toBe('1');
   });
 
   it('板上还是空的时候，名册照样在——那是"还没有人收场"，不是"这个团队没有黑板"', () => {

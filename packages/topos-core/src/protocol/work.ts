@@ -142,6 +142,26 @@ export interface WorkItemView {
   readonly scope: WorkViewScope;
   /** 不透明的执行者分类（`self` / `job` / `subagent` / `member` / `user`）。 */
   readonly assignee: string;
+  /**
+   * 执行者的**实例身份**：这一项具体派给了哪一位（协议次版本 23）。**没有就不写。**
+   *
+   * 它与 `assignee` 是两句话，而两句话都要：`assignee` 说的是"哪一类执行者"
+   * （同一个团里所有成员项共用一个值 `topos.team.member`），这一栏说的是"其中的哪一位"。
+   * 少了它，线上每一条成员项长得一模一样——名册、每位的进度、「已派发几项给几个人」
+   * 三样都画不出来，而那正是这个字段存在的全部理由。
+   *
+   * **上线的是身份，不是参数**（`topos-team-orchestration` D1）：上面那条「执行者的
+   * 参数不上线」的裁决一个字都没改，作业的命令行、子代理的入参照旧留在运行时。
+   * 由执行者信封自己声明哪一部分是身份（运行时的 `ExtensionAssignee.ref`）。
+   *
+   * **命名与处置跟 `WorkBlockedView.ref` 同一条习惯**：一个可定位的不透明标识。
+   * 界面认得出（对得上名册里的某一位）就用它分组，认不出就当没有——
+   * **消费者不必按它分支**，这与 `assignee` 本身的处置一致。
+   *
+   * **空串不写**：与 `dependsOn` 空表不写同一条理由，两种表示法混着发只会换来一帧
+   * 内容为空的假增量。
+   */
+  readonly assigneeRef?: string;
   /** 仅 `status === 'blocked'` 时有意义。 */
   readonly blocked?: WorkBlockedView;
   /**

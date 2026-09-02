@@ -187,8 +187,11 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 走既有 `extension` 信封，旧端的降级仍是忽略不认识的扩展事件。
     // 「MCP 工作区持续授权」——边界增加脱敏地址、审批回复增加授权范围，推到 20；
     // 两者都是可选字段，旧端忽略后仍安全降级为单次授权。
+    // 「工作项视图带上执行者的实例身份」——`WorkItemView.assigneeRef`，推到 23
+    // （test/protocol/work-events.test.ts 的字段覆盖面自检；`topos-team-orchestration` D2）。
+    // 它同样是**加字段**：上线的是"派给哪一位"这个身份，"用什么参数干"照旧不上线。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
-    expect(PROTOCOL_MINOR_VERSION).toBe(22);
+    expect(PROTOCOL_MINOR_VERSION).toBe(23);
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });

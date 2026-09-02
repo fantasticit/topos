@@ -74,6 +74,16 @@ function sameWorkItemView(a: WorkItemView, b: WorkItemView): boolean {
     a.status === b.status &&
     a.scope === b.scope &&
     a.assignee === b.assignee &&
+    /*
+     * **改派必须被看见**（协议次版本 23）。漏掉这一栏的后果不是"少一个字段"，是
+     * **整帧不发**：同一个团里两位成员的 `assignee` 完全相同（都是那个派发键），
+     * 于是一次改派在上面那几栏里一个字都不变，`sameWorkItemView` 判"没变"，
+     * 界面从此把那一项挂在前一个人名下且现场看不出任何异常。
+     *
+     * `dependsOn` 在这里翻过一次一模一样的车（`sameDependsOn` 那段注释记着），
+     * 那次的形态是"每一层各自都有用例、整条链是断的"。
+     */
+    a.assigneeRef === b.assigneeRef &&
     sameBlocked(a.blocked, b.blocked) &&
     sameWaivers(a.waivers, b.waivers) &&
     sameDependsOn(a.dependsOn, b.dependsOn)
