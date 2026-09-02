@@ -49,5 +49,23 @@ export async function uploadAsMention(
   if (saved === undefined || saved.path === '') {
     return undefined;
   }
-  return { kind: 'file', id: saved.path, label: file.name };
+  return { kind: 'file', id: saved.path, label: savedNameOf(saved.path) };
+}
+
+/**
+ * 芯片上写哪个名字：**宿主真正落盘的那个，不是用户挑的那个。**
+ *
+ * 两者会不一样，而且是宿主有意为之：同名不覆盖会加后缀（`报告-2.md`），文件名里两个
+ * 平台不待见的字符会被换成 `_`（`uploads.ts` 的 `uploadNameOf`）。
+ *
+ * 用原名当标签的后果是**用户在三处看到三个名字，一个正确的都没有**：芯片上是他挑的
+ * 那个、消息里是被 mention 文法剥过的那个、盘上是宿主改过的那个。他下次打开 `@`
+ * 会看到一个自己没起过的名字，而中间没有任何一处说过发生了什么。
+ *
+ * 取 `saved.path` 的最后一段就三处一致了——**它也正是 `@` 选择器里那一行显示的名字**
+ * （宿主的 `workspace-files.ts` 回的 `name` 就是这一段）。
+ */
+function savedNameOf(path: string): string {
+  const slash = path.lastIndexOf('/');
+  return slash === -1 ? path : path.slice(slash + 1);
 }

@@ -30,20 +30,30 @@ export function fileNeedle(draft: string): string | undefined {
  * 所以 `@照片` 照样找得到 `uploads/照片/封面.png`。
  */
 function haystackOf(file: ComposerFile): string {
-  const withoutPrefix = file.id.startsWith(UPLOADS_PREFIX)
-    ? file.id.slice(UPLOADS_PREFIX.length)
-    : file.id;
-  return `${file.name} ${withoutPrefix}`.toLocaleLowerCase();
+  return `${file.name} ${withoutUploadsPrefix(file.id)}`.toLocaleLowerCase();
 }
 
 /** 与 `DEFAULT_UPLOADS_DIRNAME` 对应的那一段前缀。宿主回的路径一律以它打头。 */
 const UPLOADS_PREFIX = `${DEFAULT_UPLOADS_DIRNAME}/`;
 
+/** **只剥一层**：真有个子目录也叫 `uploads` 时，里层那一段仍然参与匹配。 */
+function withoutUploadsPrefix(value: string): string {
+  return value.startsWith(UPLOADS_PREFIX) ? value.slice(UPLOADS_PREFIX.length) : value;
+}
+
 export function matchingFiles(
   files: readonly ComposerFile[],
   needle: string,
 ): readonly ComposerFile[] {
-  const query = needle.trim().toLocaleLowerCase();
+  /*
+   * **针也要剥一次同样的前缀，两个方向必须对齐。**
+   *
+   * 选择器每一行的副标题原样画着整条路径（`uploads/报告.md`），而「照着屏幕上看到的
+   * 那串字敲一遍」是最自然的用法之一——上传回执给用户看的也正是这种带前缀的路径。
+   * 只剥草堆不剥针的话，`@uploads/报告.md` 会**一行都匹配不到**，落进「没有匹配的
+   * 文件」空态：屏幕上明明摆着那一行，照着它敲反而找不到。
+   */
+  const query = withoutUploadsPrefix(needle.trim()).toLocaleLowerCase();
   if (query === '') {
     return files;
   }

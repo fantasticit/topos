@@ -29,7 +29,14 @@
   color: hsl(var(--foreground) / 0.5);
 }
 
-/* 提示条：还在读 / 读不出来 / 没列全。摆在列表之上——它管的是整张表的可信度。 */
+/*
+ * 提示条：还在读 / 读不出来 / 没列全 / 有几份引用不了。摆在列表之上——它管的是整张表
+ * 的可信度。
+ *
+ * **两条可以同时出现**（截断与「引用不了」是同一份清单上的两件独立事实），而 `.panel`
+ * 是 `column` 但没有 `gap`。不给下边距的话，两块 muted 底色零间距紧贴，渲染成一整块
+ * 背景加一道圆角接缝，读起来是一段跑长了的话而不是两条各自成立的提示。
+ */
 .notice {
   padding: 8px 10px;
   border-radius: var(--radius-control);
@@ -37,6 +44,10 @@
   font-size: var(--fs-xs);
   line-height: 1.55;
   color: hsl(var(--foreground) / 0.7);
+}
+
+.notice + .notice {
+  margin-top: 6px;
 }
 
 .row {

@@ -36,6 +36,22 @@ describe('matchingFiles', () => {
     expect(matchingFiles(files, 'notes').map((file) => file.id)).toEqual(['a1']);
   });
 
+  /**
+   * **照着屏幕上那串字敲一遍，必须命中。**
+   *
+   * 选择器每一行的副标题原样画着整条路径，上传回执给用户看的也是这种带前缀的路径。
+   * 只剥草堆不剥针的话，`@uploads/报告.md` 一行都匹配不到——屏幕上明明摆着那一行，
+   * 照着它敲反而落进「没有匹配的文件」。
+   */
+  it('照着界面上显示的整条路径敲也命中', () => {
+    expect(matchingFiles(files, 'uploads/报告.md').map((file) => file.id)).toEqual([
+      'uploads/报告.md',
+    ]);
+    expect(matchingFiles(files, 'uploads/照片').map((file) => file.id)).toEqual([
+      'uploads/照片/封面.png',
+    ]);
+  });
+
   it('空针给全表', () => {
     expect(matchingFiles(files, '  ')).toHaveLength(3);
   });
