@@ -1,0 +1,164 @@
+/**
+ * **把「用户放进工作区的那些文件」接到宿主上。**
+ *
+ * 做成一个 port 而不是往每一层加四个 props，与 `SessionQueuePort` / `SummonPort`
+ * 同一模式：`App → AppShell → ComposerDock → AppComposer → FilePicker` 这条链上每一层
+ * 只多认识一个名字。**没连上后台服务、或者还没打开工作区时返回 `undefined`**，
+ * 那一档选择器里那一组整个不出现——摆一组永远空着的候选比不摆更糟。
+ *
+ * ## 每次打开选择器都重新问一次，不缓存
+ *
+ * 这条直接决定用户会不会觉得「还是坏的」。他这次遇到的正是「我明明放进去了」：
+ * 文件是在**文件管理器里**放进去的，应用这一侧没有任何事件会知道这件事——没有监视
+ * 接缝，也不该为这一件事引一个。于是唯一说得通的时机就是**他打开选择器那一下**：
+ * 那是一次明确的用户动作，而列一遍目录是毫秒量级的事。
+ *
+ * 换个说法：缓存能省下的那点开销，代价是把这个缺陷原样保留一半。
+ *
+ * ## 重新问的时候**不清空手上那一份**
+ *
+ * 状态落到 `loading`，但上一次的行还摆着。清空的话，每次打开选择器都会先闪一下
+ * 「这里还没有文件」——而那正是这次要消灭的那句误导。
+ */
+import { useCallback, useMemo, useState } from 'react';
+
+import type { HostBridge } from './host-bridge.js';
+import type { WorkspaceFileListing, WorkspaceFileRow } from './workspace-files.js';
+
+/**
+ * 这一组候选此刻处在哪一档。
+ *
+ * **`failed` 必须与「空表」分得开**：读不出来时画一片正常的空白，用户没有任何办法
+ * 分辨「这里确实没有文件」和「这个功能坏了」——那正是本次缺陷最难受的那一半。
+ */
+export type WorkspaceFilesStatus = 'loading' | 'ready' | 'failed';
+
+export interface WorkspaceFilesPort {
+  readonly files: readonly WorkspaceFileRow[];
+  readonly truncated: boolean;
+  readonly status: WorkspaceFilesStatus;
+  /** 选择器被打开了。**每一次都重新问一遍宿主**，理由见文件头。 */
+  readonly onOpen: () => void;
+}
+
+/**
+ * 手上这一份，**连同它属于谁**。
+ *
+ * ## 出处为什么必须存在状态里，而不是靠一个 effect 去作废
+ *
+ * 「换了工作区就把上一份忘掉」写成 `useEffect(..., [bridge, workspaceId])` 是错的，
+ * 而且错得没有任何一处报错：React 里**子组件的 effect 先于父组件的 effect 执行**。
+ * 于是工作区标识刚落下来的那一次提交里，次序是——输入框那边先看见「选择器开着而
+ * 且现在问得动了」并发出请求，随后这一层的清空 effect 才跑，把刚发出去的那一次
+ * 一并作废。现象是选择器**永远停在"正在读取"**，一条请求都不再发。实测如此。
+ *
+ * 把出处放进状态、在渲染时比对，就没有这个次序问题：没有 effect，也就没有谁先谁后。
+ */
+interface FilesState {
+  readonly bridge: HostBridge | undefined;
+  readonly workspaceId: string;
+  readonly files: readonly WorkspaceFileRow[];
+  readonly truncated: boolean;
+  readonly status: WorkspaceFilesStatus;
+}
+
+const NOTHING_YET: FilesState = {
+  bridge: undefined,
+  workspaceId: '',
+  files: [],
+  truncated: false,
+  status: 'loading',
+};
+
+function sameScope(
+  state: FilesState,
+  bridge: HostBridge | undefined,
+  workspaceId: string,
+): boolean {
+  return state.bridge === bridge && state.workspaceId === workspaceId;
+}
+
+export function useWorkspaceFiles(
+  bridge: HostBridge | undefined,
+  workspaceId: string,
+): WorkspaceFilesPort | undefined {
+  const [state, setState] = useState<FilesState>(NOTHING_YET);
+  const onOpen = useCallback(() => {
+    if (bridge === undefined || workspaceId === '') {
+      return;
+    }
+    const scope = { bridge, workspaceId };
+    // 同一个工作区就把上一份行留着（见文件头），换了工作区才清空。
+    setState((previous) =>
+      sameScope(previous, bridge, workspaceId)
+        ? { ...previous, status: 'loading' }
+        : { ...NOTHING_YET, ...scope },
+    );
+    void loadWorkspaceFiles(bridge, workspaceId).then(
+      (listing) => {
+        // 慢的那一次回来时已经换了工作区的话，别把新那一份盖掉。
+        setState((previous) =>
+          sameScope(previous, bridge, workspaceId)
+            ? { ...scope, ...listing, status: 'ready' }
+            : previous,
+        );
+      },
+      () => {
+        setState((previous) =>
+          sameScope(previous, bridge, workspaceId) ? { ...previous, status: 'failed' } : previous,
+        );
+      },
+    );
+  }, [bridge, workspaceId]);
+  return useMemo(() => {
+    if (bridge === undefined || workspaceId === '') {
+      return undefined;
+    }
+    // **别人家的那一份不算数**：还没为这个工作区问过，就是"还没读到"，不是"空的"。
+    const mine = sameScope(state, bridge, workspaceId) ? state : NOTHING_YET;
+    return { files: mine.files, truncated: mine.truncated, status: mine.status, onOpen };
+  }, [bridge, workspaceId, state, onOpen]);
+}
+
+/**
+ * 问宿主要一次清单。
+ *
+ * **失败一律抛，不吞成空表。** 这与 `host-commands.ts` 里 `loadAllArtifacts` 那条
+ * 「拉不回来给空表」刻意相反：那一格空着的后果是资料库少一页，而这一格空着会被
+ * 选择器画成一片正常的「这里还没有文件」。调用方据此把「读不出来」摆成一条明确的提示。
+ */
+export async function loadWorkspaceFiles(
+  bridge: HostBridge,
+  workspaceId: string,
+): Promise<WorkspaceFileListing> {
+  const reply = await bridge.call('workspace.files', { workspaceId });
+  if (typeof reply !== 'object' || reply === null) {
+    throw new Error('后台服务返回的工作区文件清单无法解析。');
+  }
+  const raw = reply as { files?: unknown; truncated?: unknown };
+  return {
+    files: Array.isArray(raw.files) ? raw.files.flatMap(workspaceFileRowOf) : [],
+    truncated: raw.truncated === true,
+  };
+}
+
+/** 认不出来的那一行**整条丢掉**，不补默认值——半份记录进选择器就是一条指不到东西的路径。 */
+function workspaceFileRowOf(raw: unknown): WorkspaceFileRow[] {
+  if (typeof raw !== 'object' || raw === null) {
+    return [];
+  }
+  const row = raw as Record<string, unknown>;
+  const path = typeof row.path === 'string' ? row.path : '';
+  const name = typeof row.name === 'string' ? row.name : '';
+  if (path === '' || name === '') {
+    return [];
+  }
+  return [
+    {
+      path,
+      name,
+      bytes: typeof row.bytes === 'number' ? row.bytes : 0,
+      modifiedAt: typeof row.modifiedAt === 'number' ? row.modifiedAt : 0,
+    },
+  ];
+}

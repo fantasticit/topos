@@ -1,0 +1,229 @@
+/**
+ * **用户放进工作区的文件，`@` 挑得到。**
+ *
+ * 这是缺陷本身那一条：`@` 的候选此前只来自**产物**记录，而 `uploads/` 目录从来没有
+ * 一处读过它——手动放进去的挑不到，通过界面上传的同样挑不到（那条路只是当场插了个
+ * 芯片）。修法是**第二类候选**，理由与取舍写在 `topos-host/src/workspace-files.ts`
+ * 的文件头上。
+ *
+ * 端到端那一条**走真实通路**：假宿主只负责回一份控制面应答，此后 App → 状态 →
+ * 输入框 → 选择器 → mention → 提交这一整条都是产线代码。特别地，用例**不直接喂
+ * `files` 属性**——那样造出来的是一个假世界，而这个仓库刚因为那种用例栽过一次。
+ *
+ * 判据一律落在 `data-*` 与结构上，不断言文案（`topos/no-presentation-assertion`）。
+ */
+import { cleanup, render, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { App } from '@/App.js';
+import { initialState } from '@/app-state.js';
+
+import { createFakeHost } from './fake-host.js';
+
+afterEach(() => {
+  cleanup();
+});
+
+const DROPPED = 'uploads/我放进去的 报告.md';
+
+interface Listing {
+  readonly files: readonly {
+    readonly path: string;
+    readonly name: string;
+    readonly bytes: number;
+    readonly modifiedAt: number;
+  }[];
+  readonly truncated: boolean;
+}
+
+/**
+ * 一个只在 `workspace.files` 上有自己意见的假宿主，其余照旧。
+ *
+ * 另外三条是**为了让引导页别挡在前面**：称呼、工作区、模型三样齐了 `missingSteps`
+ * 才是空的（`onboarding-steps.ts`），否则那一屏会盖住输入框，敲进去的 `@` 落在它身上。
+ */
+function hostListing(listing: Listing | (() => Promise<Listing>)) {
+  const host = createFakeHost();
+  const original = host.call.bind(host);
+  host.call = async (method, params) => {
+    // **先走一遍原件**：记账在那里，绕过去的话 `host.calls` 里就看不到这一问。
+    const fallback = await original(method, params);
+    if (method === 'workspace.list') {
+      return [{ id: 'main', name: 'main' }];
+    }
+    if (method === 'desktop.settings') {
+      return { displayName: '用户' };
+    }
+    if (method === 'model.list') {
+      return { currentId: 'p1', profiles: [{ id: 'p1', displayName: '本机', model: 'demo' }] };
+    }
+    if (method === 'workspace.files') {
+      return typeof listing === 'function' ? await listing() : listing;
+    }
+    return fallback;
+  };
+  return host;
+}
+
+async function waitForComposerInput(): Promise<HTMLElement> {
+  const started = Date.now();
+  while (Date.now() - started <= 5_000) {
+    const node = document.querySelector('[data-composer-input]') as HTMLElement | null;
+    if (node !== null) {
+      return node;
+    }
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  }
+  throw new Error('composer input missing');
+}
+
+async function openAtMenu(): Promise<ReturnType<typeof userEvent.setup>> {
+  const user = userEvent.setup();
+  const input = await waitForComposerInput();
+  input.focus();
+  await user.keyboard('@');
+  return user;
+}
+
+describe('工作区文件进 @ 选择器', () => {
+  it('放进 uploads/ 的文件在选择器里出现，选中后提交的是那条相对路径', async () => {
+    const host = hostListing({
+      files: [{ path: DROPPED, name: '我放进去的 报告.md', bytes: 12, modifiedAt: 2 }],
+      truncated: false,
+    });
+    render(<App bridge={host} initial={initialState()} />);
+
+    const user = await openAtMenu();
+
+    await waitFor(() => {
+      expect(
+        document.querySelector(`[data-file-section="workspace"] [data-file-id="${DROPPED}"]`),
+      ).not.toBeNull();
+    });
+    // 候选真的是问出来的，不是本地攒的。
+    expect(host.calls.some((entry) => entry.method === 'workspace.files')).toBe(true);
+
+    await user.click(document.querySelector(`[data-file-id="${DROPPED}"]`)!);
+    await waitFor(() => {
+      expect(
+        document.querySelector(`[data-mention-kind="file"][data-mention-id="${DROPPED}"]`),
+      ).not.toBeNull();
+    });
+
+    await user.click(document.querySelector('[data-composer-send="send"]')!);
+    await waitFor(() => {
+      expect(host.calls.find((entry) => entry.method === 'session.submit')?.params?.text).toContain(
+        `@file{${DROPPED}|我放进去的 报告.md}`,
+      );
+    });
+  });
+
+  it('别的会话的产物照旧滤掉，而工作区文件在同一屏上照旧在', async () => {
+    const host = hostListing({
+      files: [{ path: DROPPED, name: '我放进去的 报告.md', bytes: 12, modifiedAt: 2 }],
+      truncated: false,
+    });
+    const original = host.call.bind(host);
+    host.call = async (method, params) => {
+      if (method === 'library.search-all') {
+        return [
+          {
+            id: 'a-other',
+            name: '别人的产物.md',
+            kind: 'document',
+            status: 'available',
+            bytes: 3,
+            createdAt: 1,
+            mediaType: 'text/plain',
+            sessionId: '另一条会话',
+          },
+        ];
+      }
+      return original(method, params);
+    };
+    render(<App bridge={host} initial={initialState()} />);
+
+    await openAtMenu();
+
+    await waitFor(() => {
+      expect(document.querySelector(`[data-file-id="${DROPPED}"]`)).not.toBeNull();
+    });
+    expect(document.querySelector('[data-file-id="a-other"]')).toBeNull();
+  });
+
+  it('目录里一个文件都没有时是空态，不是一条错误', async () => {
+    const host = hostListing({ files: [], truncated: false });
+    render(<App bridge={host} initial={initialState()} />);
+
+    await openAtMenu();
+
+    await waitFor(() => {
+      expect(host.calls.some((entry) => entry.method === 'workspace.files')).toBe(true);
+    });
+    await waitFor(() => {
+      expect(document.querySelector('[data-file-picker-empty]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-file-notice="failed"]')).toBeNull();
+    expect(document.querySelector('[data-file-section="workspace"]')).toBeNull();
+  });
+
+  it('读不出来时摆的是失败提示，不是「没有文件」——两者必须分得开', async () => {
+    const host = hostListing(() => Promise.reject(new Error('目录读不了')));
+    render(<App bridge={host} initial={initialState()} />);
+
+    await openAtMenu();
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-file-notice="failed"]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-file-picker-empty]')).toBeNull();
+  });
+
+  it('列表被截断时把这件事摆出来，不假装完整', async () => {
+    const host = hostListing({
+      files: [{ path: DROPPED, name: '我放进去的 报告.md', bytes: 12, modifiedAt: 2 }],
+      truncated: true,
+    });
+    render(<App bridge={host} initial={initialState()} />);
+
+    await openAtMenu();
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-file-notice="truncated"]')).not.toBeNull();
+    });
+  });
+
+  it('每次打开选择器都重新问一次——用户刚在文件管理器里放进去的那一份要看得见', async () => {
+    let round = 0;
+    const host = hostListing(() => {
+      round += 1;
+      return Promise.resolve({
+        files:
+          round === 1
+            ? []
+            : [{ path: 'uploads/后放的.txt', name: '后放的.txt', bytes: 1, modifiedAt: 3 }],
+        truncated: false,
+      });
+    });
+    render(<App bridge={host} initial={initialState()} />);
+
+    const user = await openAtMenu();
+    await waitFor(() => {
+      expect(document.querySelector('[data-file-picker-empty]')).not.toBeNull();
+    });
+
+    // 关掉选择器（`@` 后面跟一个空格就不再是搜索针了），再打开一次。
+    await user.keyboard(' ');
+    await waitFor(() => {
+      expect(document.querySelector('[data-at-menu]')).toBeNull();
+    });
+    await user.keyboard('@');
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-file-id="uploads/后放的.txt"]')).not.toBeNull();
+    });
+  });
+});

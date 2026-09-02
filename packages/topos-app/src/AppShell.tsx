@@ -187,6 +187,7 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
       {...(props.teamPicker === undefined ? {} : { teamPicker: props.teamPicker })}
       {...(props.summon === undefined ? {} : { summon: props.summon })}
       queue={props.queue}
+      workspaceFiles={props.workspaceFiles}
       /*
        * **插件命令进输入框那一路。** 拦下命令的落点只有一个（提交那一下），
        * 而这里是它唯一的入口——不接的话 `AppComposer` 的 `commands` 永远是缺省的
