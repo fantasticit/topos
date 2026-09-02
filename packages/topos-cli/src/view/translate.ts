@@ -15,7 +15,15 @@
  * 补齐会破坏「已知事件对象原样转发」这条更根本的性质。
  */
 import { isSuccessfulRun } from '@topos/core/protocol';
-import type { AgentEvent, RunStatus, ToolKind, ToolStatus, Usage } from '@topos/core/protocol';
+import type {
+  AgentEvent,
+  RunStatus,
+  SubagentReportEvent,
+  SubagentTerminalStatus,
+  ToolKind,
+  ToolStatus,
+  Usage,
+} from '@topos/core/protocol';
 
 import { formatBytes } from '../render/artifact.js';
 import { TOOL_CATEGORIES, TOOL_OUTCOMES } from '../render/types.js';
@@ -204,6 +212,82 @@ function channelOf(channel: string): ViewChannel {
 }
 
 /**
+ * 一次运行收尾。**从 switch 里搬出来的**，理由只有一条：那个 switch 顶着圈复杂度
+ * 上限，而这一支自己带着两个分叉（错误的详情与错误码各判一次"有没有错误"）。
+ * 搬出来不改任何行为，只是让下一次增补协议事件时不必先跟 lint 打一架。
+ */
+function runFinishedView(event: Extract<AgentEvent, { type: 'run.finished' }>): ViewEvent {
+  return {
+    kind: 'run-finished',
+    outcome: runOutcomeOf(event.status),
+    summary: summaryOf(event.usage),
+    detail: event.error === undefined ? undefined : event.error.message,
+    code: event.error === undefined ? undefined : event.error.code,
+  };
+}
+
+/**
+ * 子代理收尾那一档的说法。三个词取自 `rules/user-facing-copy.md` 的术语表
+ * （「收场 / 异常收场」一律写成「已完成 / 已中断 / 执行出错」）。
+ *
+ * 认不出的**原样返回**，与工具名、运行结局同一条规矩：终态在协议上是可扩展的闭集，
+ * 将来长出新值时一个陌生的英文词比一个被吞掉的状态强。
+ *
+ * **只用在空正文那一支上**，理由见 `subagentReportView`。
+ */
+const SUBAGENT_REPORT_LABELS: Readonly<Record<SubagentTerminalStatus, string>> = {
+  completed: '已完成',
+  failed: '执行出错',
+  interrupted: '已中断',
+};
+
+/**
+ * 子代理交回了一份报告。
+ *
+ * ## 为什么必须有这一支
+ *
+ * 从前 `session/replay.ts` 把这条会话事件扔进 `default` 分支、降级成一条通用 notice，
+ * 于是 `topos replay` 至少还打得出一行「subagent.report」。投影规则落地之后它变成了
+ * 一条真的 `subagent.report` 协议事件，而这里一个分支都没有——`translateEvent` 返回
+ * `undefined`，两个调用方（`commands/replay.ts`、`view/session-view.ts`）都跳过，
+ * **一个字都不打**。那是一次真回归，且没有任何一处会报错。
+ *
+ * `replay.ts` 文件头自己写着两个宿主对同一段历史必须给出同一份呈现；桌面端点开历史
+ * 会话看得见那张卡，命令行这一路却整段消失，正是它说的那种分歧。
+ *
+ * ## 措辞
+ *
+ * **这一行自己不打子代理标识**：它按协议是不透明串，`process-names.ts` 那条裁决管的
+ * 是同一件事。正文原样透传——历史那条链上它是当初进模型上下文的全文（含包裹说明，
+ * 见 `SubagentReportEvent.summary` 上的说明），里面那个标识是**日志里真有的字**，
+ * 而 `topos replay` 要的正是逐字重现；实时那条链上它是裸结论，不带标识。
+ *
+ * **有正文时一个字都不往前面加。** 从前这里无条件拼一句「子代理已完成，报告如下：」，
+ * 而回放那条路的正文自己就以一模一样的一句开头（`renderSubagentReport` 的产物），
+ * 于是 `topos replay` 把同一件事说两遍，第二遍还带着一个 36 位的标识。`summary`
+ * 两种来路在这里分辨不出来（D7 已经否掉"解析包裹格式"），只能二选一：**选逐字重现**
+ * ——`topos replay` 这一路要的就是它，而凭空拼一句正是「投影不得凭空拼接」的另一面。
+ *
+ * 代价如实记：实时那条路少一句归属说明，且 `failed` 与 `interrupted` 在有正文时
+ * 只剩同一个 `warn` 徽标、分不出是哪一种（空正文那一支仍旧说得出，见下）。归属并没有
+ * 完全丢——它紧挨着自己那次 `subagent_start` 的工具行，且行尾带着 `subagent.report` 这个码。
+ *
+ * 空正文单独说一句：`failed` / `interrupted` 的报告按定义可能什么都没来得及总结
+ * （插件那侧录下来的就是 `{ status: 'failed', summary: '' }`），此时**没有正文可以
+ * 逐字重现**，不说话就是一行都不打；这一支于是把终态摆出来。
+ */
+function subagentReportView(event: SubagentReportEvent): ViewEvent {
+  const label = SUBAGENT_REPORT_LABELS[event.status] ?? event.status;
+  return {
+    kind: 'note',
+    // 非正常收尾用 `warn`：混进普通信息流里，一次没跑完的子代理会被划过去。
+    level: event.status === 'completed' ? 'info' : 'warn',
+    text: event.summary === '' ? `子代理${label}，未留下报告正文。` : event.summary,
+    code: 'subagent.report',
+  };
+}
+
+/**
  * 翻译一个协议事件。返回 `undefined` 表示"这个事件没有呈现意图"。
  *
  * 未知事件**必须降级成一行提示而不是被丢掉**：协议 README 明写界面对未知事件
@@ -284,6 +368,10 @@ export function translateEvent(event: AgentEvent): ViewEvent | undefined {
       };
     case 'artifact.superseded':
       return { kind: 'artifact-superseded', id: event.id, by: event.by };
+    // 只补报告这一支：`subagent.started` / `subagent.status` 在命令行上另有取舍
+    // （工具行已经打出了这次派出），而报告是**历史里唯一落盘的那一条**。
+    case 'subagent.report':
+      return subagentReportView(event);
     case 'context.pressure':
       /**
        * 上下文逼近上限。**给数不给形容词**：只说"快满了"，用户没法判断该收尾、
@@ -309,13 +397,7 @@ export function translateEvent(event: AgentEvent): ViewEvent | undefined {
         code: event.error.code,
       };
     case 'run.finished':
-      return {
-        kind: 'run-finished',
-        outcome: runOutcomeOf(event.status),
-        summary: summaryOf(event.usage),
-        detail: event.error === undefined ? undefined : event.error.message,
-        code: event.error === undefined ? undefined : event.error.code,
-      };
+      return runFinishedView(event);
     case '$unknown':
       return {
         kind: 'note',

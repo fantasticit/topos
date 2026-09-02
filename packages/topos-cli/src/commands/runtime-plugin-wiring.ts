@@ -13,6 +13,7 @@ import type {
   GeneratedImageBytes,
   ImageDescribeCall,
   ImageGenerateCall,
+  InputResponder,
   ToolExtension,
   WorkspaceContext,
 } from '@topos/core';
@@ -353,6 +354,18 @@ export function pluginWiringOf(
    * 它的**输出**，不是入参）。
    */
   derivedWritableRoots: readonly string[] | undefined,
+  /**
+   * 本次运行的提问应答通道。**`subagent_start` 用它在派发之前问用户一句**
+   * （展示专家名与任务说明全文）。
+   *
+   * 递的是 `respondersOf(channel).ask`——与技能安装那件工具、与 MCP 的 elicitation
+   * 用的是同一个：另造一份的话，那道题会走一条界面不认识的通道。
+   *
+   * **非交互模式不需要在这里判**：那时 `drive.ts` 的 `onPrompt` 缺席，这条通道如实回
+   * `unavailable`，而工具面把它当作"这一档确认不存在"照常派（理由写在 `tools.ts` 的
+   * `dispatchRefusal` 上）。在这里改成条件递，等于把同一件事判两遍。
+   */
+  ask: InputResponder,
 ): Partial<AgentConfig> {
   const workflow = capabilityEnabled(env, ENV_KEYS.workflow);
   const subagent = capabilityEnabled(env, ENV_KEYS.subagent);
@@ -412,6 +425,15 @@ export function pluginWiringOf(
             // 子代理吃同一份预算：它半路撞上限同样是"停在原地"，
             // 而父代理拿回的会是一份没做完却看着像结论的东西。
             maxTurns,
+            /*
+             * **派发之前问用户一句**（展示专家名与任务说明全文）。
+             *
+             * 与桌面宿主同一条：任务说明是子代理唯一的输入，而用户此前对它零可见性。
+             * 交互模式下终端上会摆出那道题；非交互模式下这条通道如实回 `unavailable`，
+             * 工具面把它当作"这一档确认不存在"照常派——两种模式的差别因此是明确的降级，
+             * 不是"脚本里派不动人"。
+             */
+            ask,
             /*
              * **派生运行的额外可写根，由调用方算好递进来。**
              *

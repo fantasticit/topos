@@ -85,6 +85,15 @@ export {
 
 export {
   SUBAGENT_CONTAINER_ID,
+  /*
+   * **派发确认那两个选项的 id**，转出是给两个组合根的**接线用例**用的：它们要按同一个
+   * id 认人，抄一份字面量到用例里，改名那天用例仍然绿着而工具会在「用户明明点了同意」
+   * 的情况下拒绝派发。
+   *
+   * **界面不引它**——两个宿主都把请求里的 id 原样回递（`SKILL_INSTALL_CHOICES` 的
+   * 处境一字不差）。摆放顺序是一条安全属性，理由写在 `tools.ts` 的 `confirmRequest` 上。
+   */
+  SUBAGENT_DISPATCH_CHOICES,
   SUBAGENT_TOOL_NAMES,
   closeSubagentContainer,
   createSubagentTools,

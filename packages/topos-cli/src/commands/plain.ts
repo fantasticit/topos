@@ -27,6 +27,21 @@ function withDetail(head: string, detail: string | undefined): string {
 }
 
 /**
+ * 正文是多行时，附注**另起一行**。
+ *
+ * `withDetail` 用两个空格把附注贴在 `head` 末尾，而 `head` 只有一行时那个末尾就是
+ * 整条的末尾。子代理的报告是全仓第一条多行 note（`view/translate.ts` 原样透传报告
+ * 正文），贴在末尾等于把 `subagent.report` 这个码粘在结论最后一行的行尾，读起来像
+ * 结论的一部分。
+ *
+ * **另起一行有先例**：`artifact-published` 的取回命令就是这么摆的，理由一样——
+ * 管道对面那个人要整行复制走，与别的东西拼在同一行就复制不成。缩进也照抄它那三格。
+ */
+function withDetailBelow(head: string, detail: string | undefined): string {
+  return detail === undefined || detail === '' ? head : `${head}\n   ${detail}`;
+}
+
+/**
  * 一条视图事件对应的行。返回 `undefined` 表示"这条不值得占一行"。
  *
  * 文本增量不逐条打印：非交互模式下每个增量一行会把一段话拆成几百行。
@@ -65,7 +80,11 @@ export function plainLine(event: ViewEvent, ascii: boolean): string | undefined 
       return `${badgeSymbol(NOTE_BADGES.info, ascii)} ${supersededText(event.id, event.by)}`;
     case 'note': {
       const badge = NOTE_BADGES[event.level];
-      return withDetail(`${badgeSymbol(badge, ascii)} ${event.text}`, event.code);
+      const head = `${badgeSymbol(badge, ascii)} ${event.text}`;
+      // 单行正文的形态一字不变（既有的每一条通知都是单行）；多行的把码挪到自己那一行。
+      return event.text.includes('\n')
+        ? withDetailBelow(head, event.code)
+        : withDetail(head, event.code);
     }
     case 'prompt-opened': {
       const body = event.prompt.body;

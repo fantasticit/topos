@@ -298,6 +298,9 @@ export function AppShell(props: ShellProps & { readonly automation?: AutomationP
                             dispatch({ type: 'route', route: 'library' });
                           }}
                           onOpenFile={openTranscriptArtifact}
+                          {...(props.subagentLog === undefined
+                            ? {}
+                            : { subagentLog: props.subagentLog })}
                         />
                       ) : null}
                       {state.route === 'library' ? (

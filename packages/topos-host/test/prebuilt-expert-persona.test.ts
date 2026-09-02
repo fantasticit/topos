@@ -27,8 +27,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ModelStreamChunk, ModelTransport, TransportRequest } from '@topos/core';
+import { SUBAGENT_DISPATCH_CHOICES } from '@topos/plugin-subagent';
 
 import type { ToposHost } from '@/host.js';
+import type { AgentEnvelope } from '@/types.js';
 
 import { openWorkspace, provisionModel, withHost } from './support.js';
 import { BRAND_NAME } from '@/brand.js';
@@ -119,14 +121,51 @@ async function requestsOfRun(
       await provisionModel(host);
       await openWorkspace(host);
       await host.createSession('s-prebuilt', 'w1');
-      await host.submit('s-prebuilt', '写份 PRD', 'workspace-write');
       await new Promise<void>((resolve) => {
-        const stop = host.onEnvelope((envelope) => {
-          if (envelope.type === 'status' && envelope.phase === 'idle') {
+        /*
+         * **`attach` 当场就补一条 `idle`**（会话刚建好）：不等到真跑起来再认这条相位，
+         * 用例会在提交之前就收工（`desktop-theme-wire.test.ts` 同一条）。
+         */
+        let running = false;
+        const listener = (envelope: AgentEnvelope): void => {
+          if (envelope.type === 'status' && envelope.phase === 'running') {
+            running = true;
+          }
+          /*
+           * **替用户点一次「开始执行」。**
+           *
+           * 这个宿主把提问通道递给了子代理面，于是 `subagent_start` 在真正派人之前
+           * 会停下来问一句（`plugin-subagent` 的 `dispatchRefusal`）。没人答的话这次
+           * 运行就永远停在 `needs-input`，而本文件要验的是人格那条链，不是那道闸。
+           *
+           * **不能在这一刻同步回答**：请求帧先发、等待槽后挂（`run-driver.ts` 里
+           * `emitFrame` 排在 `parkInput` 之前），同步答会撞上一个还不存在的槽。
+           * 排到下一个微任务，而不是靠一个墙钟 sleep 去赌——真客户端隔着一条
+           * WebSocket，天然不会这么快。
+           */
+          const frame = envelope.type === 'frame' ? envelope.frame : undefined;
+          const asked = frame as { kind?: string; id?: string } | undefined;
+          if (asked?.kind === 'request' && asked.id !== undefined) {
+            const requestId = asked.id;
+            queueMicrotask(() => {
+              host.answerRequest('s-prebuilt', requestId, {
+                type: 'input',
+                outcome: 'answered',
+                // 与工具那一侧同一个常量：抄一份字面量过去，改名那天这条会在
+                // 「用户明明点了同意」的情况下挂死。
+                choiceId: SUBAGENT_DISPATCH_CHOICES.yes,
+              });
+            });
+          }
+          if (running && envelope.type === 'status' && envelope.phase === 'idle') {
             stop();
             resolve();
           }
-        });
+        };
+        const stop = host.onEnvelope(listener);
+        // 帧只发给**订阅了这条会话**的监听器（`deliverScoped`）：不 attach 就收不到那一问。
+        host.attach(listener, 's-prebuilt');
+        void host.submit('s-prebuilt', '写份 PRD', 'workspace-write');
       });
     },
     { transport },
