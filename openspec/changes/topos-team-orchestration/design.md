@@ -84,7 +84,7 @@ return { kind: 'extension', extKind: MEMBER_ASSIGNEE_KIND, ref: member, params: 
    `packages/topos-plugin-team/src/member-ref.ts`，**零运行时 import**（连
    `TeamName` / `MemberName` 这两个 `string` 别名都不引，签名直接写 `string`），
    另开窄入口 `@topos/plugin-team/member-ref`，与 `./cursor` 同形、同一条理由、
-   由 `test/package/cursor-entry.test.ts` 同一套扫描守着。`types.ts` 照旧 re-export，
+   由 `test/package/member-ref-entry.test.ts` 用与 `./cursor` 同一套扫描守着。`types.ts` 照旧 re-export，
    既有调用点不必改导入路径——**是同一个符号，不是副本**。
 2. **补上解析**：`memberOfRef(ref) → { team, member } | undefined`。**认不出就
    `undefined`，不抛也不猜**：一棵树上绝大多数项不是成员项，升级前建的成员项
@@ -230,7 +230,8 @@ return { kind: 'extension', extKind: MEMBER_ASSIGNEE_KIND, ref: member, params: 
   不占层锁的名额）。两个**普通项**之间那条一个字不变，非团队场景因此完全不受影响。
 
 **顺序约束不会因此丢**：`requiredProblem`（必经）与 `dependsOn`（前置）都与层锁分开判
-（`gates.ts:287` 明写「必经排在并行之后判」）。表达"这几步要按顺序"的正确工具是那两个，
+（`gates.ts` 里那句「必经排在并行之后判」的注释就在说这件事——**这里刻意不写行号**：
+本分支给该文件加了 138 行，原先引的 287 早已落到别的函数上）。表达"这几步要按顺序"的正确工具是那两个，
 不是层锁——层锁只是它今天恰好兼着的一职。
 
 **三处跟着改**：`entryProblem`（进入）、`relocateProblem`（挪进一层）、
@@ -406,7 +407,7 @@ D2 选 `blocked` 的理由之一逐字是：「`view.ts` 的裁剪面只捞 `blo
 **对自动派发零影响**（核过）：`auto-dispatch` 只推 `pending`；改之前那一项是 `pending`
 但过不了 `entryProblem`，改之后它是 `blocked` 被状态判据挡住——两条路都不推，而前置一落
 `done`，`withDependentsResumed` 把它挪回 `pending`，随后照常派出去。`plugin-work` 全部
-514 条用例、`plugin-team` 全部用例都没有一条因此变色。
+524 条用例、`plugin-team` 全部用例都没有一条因此变色。
 
 **要转达给二期的一句话**：面板此后会看到「等前置」的项以 `blocked` +
 `awaiting-dependency` 的形态出现（`WorkBlockedView.ref` 指着它在等的那一项），而不再是
