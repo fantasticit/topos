@@ -174,7 +174,7 @@ const PROJECT_SKILL_PREFIXES = [
   '.cursor/skills/',
   '.cursor/rules/',
 ];
-const TARGETED_TESTS_BY_FILE = new Map([
+const TARGETED_TEST_ENTRIES = [
   ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
@@ -302,10 +302,27 @@ const TARGETED_TESTS_BY_FILE = new Map([
     ['test/composer-attach.test.tsx', 'test/composer-paste.test.tsx'],
   ],
   /*
-   * `AppComposer.tsx` 是输入框主体。**判据是「谁真的踩到它」，不是「谁 import 它」**——
-   * 这两个集合差了一倍多：直接 `import` 的只有 10 份，而**渲染 `App` 之后操作
-   * `[data-composer-input]` / `[data-composer-send]` 且**真的渲染 `App`** 的有 22 份**，
-   * 取并集 25 份。
+   * `AppComposer.tsx` 是输入框主体。**判据是「谁真的踩到它」，不是「谁 import 它」**，
+   * 而且两支都要机械可验——这一格前后错过好几次，每次都是判据写得比实际宽或窄：
+   *
+   *   A. 渲染 `App` 且碰任一 `data-composer-*`：
+   *      `grep -rl 'data-composer-' test/ | xargs grep -l '@/App\.js'`        → 17 份
+   *   B. 直接 `render(<AppComposer …/>)`（不经 `App`）：
+   *      `grep -rl '<AppComposer' test/`                                       → 10 份
+   *   A ∪ B = **25 份**。
+   *
+   * 清单是 **26 条**：多出来的 `context-usage-wire.test.tsx` 两支 grep 都产不出——它渲染
+   * `App`、却一个 `data-composer-*` 都不碰。那是合并 `main` 时并进来的一格（上下文用量
+   * 按钮就挂在输入区这一带），**属于「真踩到但机械判据抓不着」的手工保留项**。这类必须
+   * 在注释里点名，否则下一个照 A∪B 对账的人会把它当多余的删掉。
+   *
+   * **两个曾经混进来的假阳性**：`collaboration-panel`（已随协作面板被 `main` 的 `1d8484d7`
+   * 删掉）与 `composer-editor` 都断言 `data-composer-input`，但那个属性是 `ComposerEditor`
+   * 自己渲染的，两者都不经过 `AppComposer`。**A 支加「渲染 `App`」这个限定就是为了把它们
+   * 挡在外面**，只 grep DOM 属性会把它们捞进来。
+   *
+   * 反过来 `scroll-to-latest` 只碰 `data-composer-dock`、不与输入框交互，但它渲染 `App`，
+   * `AppComposer` 一旦渲染崩掉它就红——弱覆盖也是覆盖，留在表上。
    *
    * 头一版按 `grep -rl "from '@/AppComposer.js'"` 填，漏掉了 `composer-slash`（`/` 唤起）、
    * `composer-mention`（`@` 提及）、`composer-keys`（按键）、`composer-team` 这些名字就写着
@@ -313,14 +330,13 @@ const TARGETED_TESTS_BY_FILE = new Map([
    * 实际只覆盖一角，正是这张表最该防的东西。
    *
    * 与 `App.tsx` 的分野在这里：那个是装配点、51 份用例都 import 它，精确清单等价于整包；
-   * 这个是具体组件，25/318 是真子集，精确登记省得下来。
+   * 这个是具体组件，26/324 是真子集，精确登记省得下来（分母是 `packages/topos-app` 里
+   * vitest 实跑的测试文件数，与 `find test -name '*.test.*'` 一致；**别写成 `test/` 顶层
+   * 那个 319**，那个口径漏掉 `test/package/` 下的五份）。
    *
-   * **加新用例时的同步判据（两支都算，缺一支就漏）**：渲染 `App` 之后动了
-   * `[data-composer-input]` / `[data-composer-send]`（22 份），**或者**直接
-   * `render(<AppComposer …/>)` 而不经 `App`（`composer-slash-commands.test.tsx` 一类，
-   * 共 10 份），都该进这张单。上面这 25 条正是两支的并集。只写前一支会漏掉
-   * `composer-attach` / `composer-team-removed` / `plugin-develop-entry` 三份——它们
-   * 直接渲染这个组件，却一次都没碰过那两个 data 属性。
+   * **加新用例时照上面 A、B 两条命令重跑，再把手工保留项加回来**。只写 A 支会漏掉
+   * `composer-attach` / `composer-team-removed` / `plugin-develop-entry` 三份——它们直接
+   * 渲染这个组件，却一次都没碰过任何 `data-composer-*`。
    */
   [
     'packages/topos-app/src/AppComposer.tsx',
@@ -330,7 +346,7 @@ const TARGETED_TESTS_BY_FILE = new Map([
       'test/composer-answer.test.tsx',
       'test/composer-attach.test.tsx',
       'test/composer-busy.test.tsx',
-      'test/composer-editor.test.tsx',
+      'test/context-usage-wire.test.tsx',
       'test/composer-keys.test.tsx',
       'test/composer-mention.test.tsx',
       'test/composer-paste.test.tsx',
@@ -346,6 +362,7 @@ const TARGETED_TESTS_BY_FILE = new Map([
       'test/session-locked-takeover.test.tsx',
       'test/session-queue-wire.test.tsx',
       'test/submit-failure-visible.test.tsx',
+      'test/scroll-to-latest.test.tsx',
       'test/summon-composer.test.tsx',
       'test/summon-single-truth.test.tsx',
       'test/team-picker-workspace.test.tsx',
@@ -368,27 +385,19 @@ const TARGETED_TESTS_BY_FILE = new Map([
    * 输入区那一带与它上面的上下文用量按钮。**此前一条都没登记**，于是改这几个文件时
    * 本地钩子挑不出用例，只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
    *
-   * **`App.tsx` 不在这里**，那是刻意的：`affected-tests.test.ts` 拿它当"未分类界面
-   * 文件"的样例，钉着"漏登记不许静默回退成整包覆盖"这条纪律。改它仍然要在推送时
-   * 被拦一次、由人决定跑什么——那一下正是这条纪律要买的东西。
+   * **本分支合并 `main` 时动了这一组两格**，两条都得说清楚：
+   *
+   *  - 这里原本还有一格 `ComposerDock.tsx`。它已被改判整包（`INTENTIONAL_FULL_COVERAGE_FILES`），
+   *    **精确登记必须同时删掉**——`targetedTestsForFile` 先查精确表、命中就返回，两处都
+   *    留着的话整包那条判定会被静默架空。它真的被架空过。
+   *  - 这里对 `AppComposer.tsx` 登记的四份并进了上面那一格，`context-usage-wire.test.tsx`
+   *    就是从这里来的。**这两格此前是重复键**，`new Map` 让后来者胜出，上面那份 25 条的
+   *    清单连同整段判据论证从落地起就是死的。现在有守卫拦着了。
+   *
+   * 原注释还写过「`App.tsx` 不在这里是刻意的，`affected-tests.test.ts` 拿它当未分类
+   * 样例」——**那句已不成立**：`App.tsx` 现在也进了整包表（51 份用例直接 import 它），
+   * 那条用例的样例换成了 `AgentIcon.tsx`。
    */
-  [
-    'packages/topos-app/src/AppComposer.tsx',
-    [
-      'test/composer-attach.test.tsx',
-      'test/composer-send-while-busy.test.tsx',
-      'test/composer-slash-commands.test.tsx',
-      'test/context-usage-wire.test.tsx',
-    ],
-  ],
-  [
-    'packages/topos-app/src/ComposerDock.tsx',
-    [
-      'test/composer-attach.test.tsx',
-      'test/composer-send-while-busy.test.tsx',
-      'test/context-usage-wire.test.tsx',
-    ],
-  ],
   [
     'packages/topos-app/src/ContextUsagePopover.tsx',
     ['test/context-usage-popover.test.tsx', 'test/context-usage-wire.test.tsx'],
@@ -580,7 +589,32 @@ const TARGETED_TESTS_BY_FILE = new Map([
       'test/summon-catalog-pane.test.tsx',
     ],
   ],
-]);
+];
+
+/** 登记表里重复了的键。**导出给用例钉住**，与下面那道加载期自检同一个函数。 */
+export function duplicatedTargetKeys(entries) {
+  const keys = entries.map(([file]) => file);
+  return [...new Set(keys.filter((file, index) => keys.indexOf(file) !== index))];
+}
+
+/*
+ * **`new Map([...])` 遇到重复键是后来者胜、且一声不吭。**
+ *
+ * 与上面 `Set` 那道守卫是同一个病的两种表现：那边静默去重，这边静默覆盖。这边更毒——
+ * 靠前那条连同它上面整段判据论证从落地起就是死的，表上写着 25 份用例，实际读出来 4 份，
+ * 而**整个测试面都看不见**：Map 一构造完就没有「重复」这回事了。
+ *
+ * 这不是假想：本分支落地时 `AppComposer.tsx` 与 `ComposerDock.tsx` 就正这么躺着，是
+ * 评审逐条数出来的。判据落在构造之前，且模块加载时就抛。
+ */
+const duplicatedTargets = duplicatedTargetKeys(TARGETED_TEST_ENTRIES);
+if (duplicatedTargets.length > 0) {
+  throw new Error(
+    `TARGETED_TESTS_BY_FILE 有重复键：${duplicatedTargets.join('、')}。` +
+      `new Map 会静默让后者胜出，靠前那条（连同它的注释）会变成死代码；请合并成一条。`,
+  );
+}
+const TARGETED_TESTS_BY_FILE = new Map(TARGETED_TEST_ENTRIES);
 
 export const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
 

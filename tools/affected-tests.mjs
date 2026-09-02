@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   assetAuditTestsOf,
   duplicatedCoverageFiles,
+  duplicatedTargetKeys,
   isDocumentationFile,
   isRuntimeAssetFile,
   isTestFile,
@@ -48,6 +49,7 @@ const sorted = (values) => [...values].sort((left, right) => left.localeCompare(
 export {
   changedFilesForPush,
   duplicatedCoverageFiles,
+  duplicatedTargetKeys,
   parsePushUpdates,
   pushContextProblem,
   withoutGitRepositoryEnvironment,

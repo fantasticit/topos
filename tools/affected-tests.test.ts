@@ -16,6 +16,7 @@ import {
   affectedWorkspaceNames,
   changedFilesForPush,
   duplicatedCoverageFiles,
+  duplicatedTargetKeys,
   loadWorkspacePackages,
   longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
@@ -1329,5 +1330,39 @@ describe('整包回归表不许有重复项', () => {
     const scope = await import('./affected-tests.mjs');
 
     expect(scope.duplicatedCoverageFiles).toBeTypeOf('function');
+  });
+});
+
+/**
+ * **`new Map([...])` 遇到重复键是后来者胜、且一声不吭。**
+ *
+ * 与上面 `Set` 那道是同一个病的两种表现：那边静默去重，这边静默覆盖。**这边更毒**——
+ * 靠前那条连同它上面整段判据论证从落地起就是死的，表上写着 25 份用例、实际读出来 4 份，
+ * 而整个测试面都看不见：Map 一构造完就没有「重复」这回事了。
+ *
+ * 这不是假想：合并 `main` 时 `AppComposer.tsx` 与 `ComposerDock.tsx` 就正这么躺着，是
+ * 评审逐条数出来的。所以判据落在构造之前，且模块加载时就抛。
+ */
+describe('登记表不许有重复键', () => {
+  test('同一个文件登记两次会被认出来', () => {
+    expect(
+      duplicatedTargetKeys([
+        ['a', []],
+        ['b', []],
+        ['a', []],
+      ]),
+    ).toEqual(['a']);
+    expect(
+      duplicatedTargetKeys([
+        ['a', []],
+        ['b', []],
+      ]),
+    ).toEqual([]);
+  });
+
+  test('当前这张表没有重复键——有的话模块加载就抛了', async () => {
+    const scope = await import('./affected-tests.mjs');
+
+    expect(scope.duplicatedTargetKeys).toBeTypeOf('function');
   });
 });

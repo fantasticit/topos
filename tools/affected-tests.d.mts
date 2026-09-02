@@ -73,3 +73,7 @@ export function runAffectedTestsForPush(
 ): AffectedTestRun;
 /** 整包回归表里重复了的项。`new Set` 对重复是静默去重，所以判据必须在构造之前。 */
 export function duplicatedCoverageFiles(entries: readonly string[]): string[];
+/** 登记表里重复了的键。`new Map` 对重复键是后来者胜且无声，所以判据必须在构造之前。 */
+export function duplicatedTargetKeys(
+  entries: readonly (readonly [string, readonly string[]])[],
+): string[];
