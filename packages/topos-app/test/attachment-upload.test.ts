@@ -21,11 +21,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { maxInlineUploadBytes } from '@topos/core/protocol';
 
-import {
-  oversizeUploadMessage,
-  uploadAsMention,
-  uploadPathAsMention,
-} from '@/attachments.js';
+import { oversizeUploadMessage, uploadAsMention, uploadPathAsMention } from '@/attachments.js';
 import { RpcError } from '@/rpc-client.js';
 
 function sized(name: string, size: number): File {
@@ -104,7 +100,11 @@ describe('超限时一个字节都不发', () => {
 
 /**
  * 走路径那条：**内容一个字节都不进渲染层的内存**，因此也不受上面那个上限约束。
- * 芯片上的名字取路径的最后一段——用户认得的是文件名，不是一条本机绝对路径。
+ *
+ * **芯片上的名字取的是宿主落盘后那个，不是用户挑的那条路径的最后一段。** 两者会不一样
+ * （同名加后缀、危险字符换 `_`），而合并另一条分支时那边的裁决胜出：三处（芯片、消息、
+ * 盘上）必须是同一个名字，否则用户下次打开 `@` 会看到一个自己没起过的名字，而中间没有
+ * 任何一处说过发生了什么。理由全文在 `attachments.ts` 的 `savedNameOf`。
  */
 describe('把一条本机路径交给宿主', () => {
   it('不读内容，插的是宿主回的相对路径', async () => {
@@ -116,7 +116,7 @@ describe('把一条本机路径交给宿主', () => {
     expect(uploadPath).toHaveBeenCalledWith('/Users/me/文件/报告.pdf');
     expect(outcome).toEqual({
       kind: 'attached',
-      mention: { kind: 'file', id: 'uploads/宿主起的名.pdf', label: '报告.pdf' },
+      mention: { kind: 'file', id: 'uploads/宿主起的名.pdf', label: '宿主起的名.pdf' },
     });
   });
 
