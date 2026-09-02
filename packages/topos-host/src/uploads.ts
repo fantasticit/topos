@@ -1,8 +1,13 @@
 import { constants, lstatSync } from 'node:fs';
-import { copyFile, mkdir, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { resolveWithinWorkspace, type PathResolver } from '@topos/core';
+import {
+  containsPath,
+  resolveRealPath,
+  resolveWithinWorkspace,
+  type PathResolver,
+} from '@topos/core';
 import { DEFAULT_UPLOADS_DIRNAME } from '@topos/core/protocol';
 
 import { HostError } from './errors.js';
@@ -119,35 +124,22 @@ export async function saveUploadTo(
   /*
    * **`'wx'` = `O_CREAT|O_EXCL`，与走路径那条的 `COPYFILE_EXCL` 是同一条语义。**
    *
-   * 裸 `writeFile` 的默认 flag 是 `'w'`（`O_WRONLY|O_CREAT|O_TRUNC`），**跟随符号
-   * 链接**——`uploads/` 里一条断链就能把这次写引到工作区外面去（理由见 `occupied`）。
-   * 而 POSIX 规定 `O_CREAT|O_EXCL` 遇到符号链接**一律失败**，不管目标存不存在。
+   * 它管的是**最后一段**，而且只管那一段（`O_EXCL` 的语义就是如此）。落在它头上的
+   * 是两件 containment 判定管不了的事：
    *
-   * 名字判据（`occupied`）已经用 `lstat` 把断链认出来并让开了，所以正常情况下走不到
-   * 这一步；留着它是为了**挑名字与真正落盘之间那一拍**：两次上传撞在那一拍上，
-   * 或者那一拍里刚好被塞进一条链接。没有它，那一拍的后果是静默覆盖或静默写出去。
+   *  1. 裸 `writeFile` 的默认 flag 是 `'w'`（`O_WRONLY|O_CREAT|O_TRUNC`），**跟随符号
+   *     链接**；`O_CREAT|O_EXCL` 遇到符号链接一律失败，不管目标存不存在。
+   *  2. **落点在工作区内、但那一拍里冒出来一份已有的普通文件时，不许静默覆盖。**
+   *     containment 对这种情形一概放行（它确实在工作区里），只有这个 flag 拦得住。
+   *     而「不覆盖」正是 `freshUploadName` 头上那条契约——覆盖掉的可能正是模型这一轮
+   *     正在读的东西。竞态下守住它的**只有这一格**，见 `test/upload-race.test.ts`。
    *
-   * **那一拍是确定性可测的**，见 `test/upload-race.test.ts`：不 mock 写入侧
-   * （`writeFile` / `copyFile` 全程是真的），只把**检查**那一侧变成触发器——让
-   * `lstatSync` 第一次回"空着"并在同一次调用里把软链摆到盘上，语义上精确等价于
-   * 「检查通过之后、写之前被塞进一条链接」。
-   *
-   * （本文件先前这里写着"没有杀得死它的用例"。那句话是错的——不是没有有区分力的
-   * 那一层，是当时没找到。）
-   *
-   * ## 变异检验的实测口径，别记成更强的样子
-   *
-   * 这一格与 `requireInsideWorkspace` 是**两道各自独立、覆盖面重叠**的防线，因此：
-   *
-   *  - 只摘这两个 flag（containment 还在）→ 那两条用例**仍然全绿**，realpath 那一道
-   *    也认得出这条链接；
-   *  - 只摘 containment（flag 还在）→ 那两条同样全绿，换成这一格接住；
-   *  - **两道一起摘 → 两条各红一条**，且返回的是一次"成功"（`uploads/报告.pdf`），
-   *    而工作区外那个文件真的被写了出来。
-   *
-   * 单摘任何一道都杀不死，这是纵深防御的正常形态，不是用例没有区分力。
+   * 那一拍是确定性可测的：不 mock 写入侧（`writeFile` / `copyFile` 全程是真的），
+   * 只把**检查**那一侧变成触发器——让它如实回答"空着"，并在同一次调用里把东西摆到
+   * 盘上，语义上精确等价于「检查通过之后、写之前被塞了东西进来」。
    */
-  await writeFile(path.join(spot.dir, spot.name), bytes, { flag: 'wx' });
+  await writeFile(spot.target, bytes, { flag: 'wx' });
+  await confirmLanded(workspaceRoot, spot.target, resolver);
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: bytes.byteLength };
 }
 
@@ -161,16 +153,44 @@ async function reserveUploadPath(
   workspaceRoot: string,
   rawName: string,
   resolver: PathResolver,
-): Promise<{ dir: string; name: string } | undefined> {
+): Promise<{ target: string; name: string } | undefined> {
   const safe = uploadNameOf(rawName);
   if (safe === undefined) {
     return undefined;
   }
   const dir = path.join(workspaceRoot, DEFAULT_UPLOADS_DIRNAME);
-  await mkdir(dir, { recursive: true });
+  await makeUploadsDir(dir);
   const name = freshUploadName(safe, (candidate) => occupied(path.join(dir, candidate)));
-  requireInsideWorkspace(workspaceRoot, name, resolver);
-  return { dir, name };
+  /*
+   * **落盘用的是这个返回值，不是上面那条词法 `dir`。**
+   *
+   * 判定完再用词法路径去 `open`，等于让内核**重新解析一遍** `uploads` 这一段——
+   * 判定与落盘之间那一拍里把它换成软链，判定说的话就作废了（实测过：判定如实回答
+   * "在工作区里"，随后那条链接被摆上，字节落到了工作区外）。用 realpath 出来的那条
+   * 真实路径，攻击者要得手就得把**真实目录本身**换掉，而不是换一条名字。
+   */
+  return { target: insideWorkspace(workspaceRoot, name, resolver), name };
+}
+
+/**
+ * 建 `uploads/`。**失败要给人话**，不是把 errno 与绝对路径摆到用户面前。
+ *
+ * 模型一句 `ln -s` 就能让这一步炸出四种不同的 errno，而它们会**原样上屏**
+ * （界面现在透传宿主的消息）：
+ *
+ *  - `ln -s /nonexistent uploads` → ENOENT
+ *  - `ln -s ~/.bashrc uploads`、`touch uploads` → EEXIST
+ *  - `ln -s uploads uploads` → ELOOP
+ *
+ * 与 `occupied` 那条 EACCES 是同一件事、同一句话：既违措辞规范，又把部署方的目录
+ * 结构漏出去；而这几条比那条更容易触发——那条要用户自己 chmod。
+ */
+async function makeUploadsDir(dir: string): Promise<void> {
+  try {
+    await mkdir(dir, { recursive: true });
+  } catch (cause) {
+    throw uploadsUnusable(cause);
+  }
 }
 
 /**
@@ -197,18 +217,72 @@ async function reserveUploadPath(
  * （`tools/guard.ts` 的 `attemptResolve`），而宿主替用户写的这条路此前没走。
  * 在这里重写一份的下场是两处漂移，而漂移的表现正是"某种写法能穿出去"。
  */
-function requireInsideWorkspace(workspaceRoot: string, name: string, resolver: PathResolver): void {
+function insideWorkspace(workspaceRoot: string, name: string, resolver: PathResolver): string {
   try {
-    resolveWithinWorkspace(workspaceRoot, path.join(DEFAULT_UPLOADS_DIRNAME, name), resolver);
-  } catch (cause) {
-    throw new HostError(
-      'INVALID_PARAMS',
-      `该工作区的 ${DEFAULT_UPLOADS_DIRNAME} 指向了工作区之外，附件未上传。` +
-        `为避免把文件写到工作区外，本次上传已停止。请在文件管理器中打开该工作区，` +
-        `确认其中的 ${DEFAULT_UPLOADS_DIRNAME} 是一个普通文件夹而不是指向别处的链接，然后重试。`,
-      { rpcCode: -32602, cause },
+    return resolveWithinWorkspace(
+      workspaceRoot,
+      path.join(DEFAULT_UPLOADS_DIRNAME, name),
+      resolver,
     );
+  } catch (cause) {
+    throw escaped(cause);
   }
+}
+
+/**
+ * **落盘之后再 realpath 一次：这份东西真的落在工作区里吗。**
+ *
+ * 为什么判定过了还要再看一遍：路径式的判定天生关不死 TOCTOU。判定读的是那一刻的
+ * 文件系统，`open` 是另一刻的系统调用，中间那一拍谁都拦不住——Node 没有 `openat`，
+ * 拿不到「按 fd 定位、与路径无关」的那种保证。上面那条改成用真实路径落盘已经把窗口
+ * 缩到「把真实目录本身换掉」，这一步是它的兜底：换掉了就在这里被认出来。
+ *
+ * 认出来之后**按解析出的真实位置删掉**——不是按词法路径删，那会再踩一次同样的坑。
+ *
+ * **残留如实写在这里：字节仍旧瞬时落到过工作区外。** 对 `authorized_keys` 这类
+ * 目标来说，"写进去又删掉"与"写进去"之间的差别可能并不存在。这条关不死，
+ * 且**它是本次判据带进来的**（`e56e0cb` 之前根本没有这道判定），不是原本就有的。
+ */
+async function confirmLanded(
+  workspaceRoot: string,
+  target: string,
+  resolver: PathResolver,
+): Promise<void> {
+  let landed: string;
+  let root: string;
+  try {
+    root = resolveRealPath(workspaceRoot, resolver);
+    landed = resolveRealPath(target, resolver);
+  } catch (cause) {
+    throw escaped(cause);
+  }
+  if (containsPath(root, landed)) {
+    return;
+  }
+  await rm(landed, { force: true });
+  throw escaped(undefined);
+}
+
+/** `uploads/` 已经不是工作区里那个普通文件夹了。两处共用同一句话。 */
+function escaped(cause: unknown): HostError {
+  return new HostError(
+    'INVALID_PARAMS',
+    `该工作区的 ${DEFAULT_UPLOADS_DIRNAME} 指向了工作区之外，附件未上传。` +
+      `为避免把文件写到工作区外，本次上传已停止。请在文件管理器中打开该工作区，` +
+      `确认其中的 ${DEFAULT_UPLOADS_DIRNAME} 是一个普通文件夹而不是指向别处的链接，然后重试。`,
+    cause === undefined ? { rpcCode: -32602 } : { rpcCode: -32602, cause },
+  );
+}
+
+/** `uploads/` 根本用不了（建不出来、读不动）。`makeUploadsDir` 与 `occupied` 共用。 */
+function uploadsUnusable(cause: unknown): HostError {
+  return new HostError(
+    'INVALID_PARAMS',
+    `无法在该工作区中使用 ${DEFAULT_UPLOADS_DIRNAME} 文件夹，附件未上传。` +
+      `通常是它已被同名文件或链接占用，或者权限被改过。请在文件管理器中打开该工作区，` +
+      `确认 ${DEFAULT_UPLOADS_DIRNAME} 是一个可读写的普通文件夹后重试。`,
+    { rpcCode: -32602, cause },
+  );
 }
 
 /**
@@ -234,13 +308,7 @@ function occupied(target: string): boolean {
      * 那既不合面向用户的措辞规范，也把部署方的目录结构漏了出去（本模块开头那段
      * 讲名字时就写着这条理由）。
      */
-    throw new HostError(
-      'INVALID_PARAMS',
-      `无法读取该工作区的 ${DEFAULT_UPLOADS_DIRNAME}，附件未上传。` +
-        `通常是该文件夹的权限被改过。请在文件管理器中检查该工作区下 ` +
-        `${DEFAULT_UPLOADS_DIRNAME} 的读写权限后重试。`,
-      { rpcCode: -32602, cause },
-    );
+    throw uploadsUnusable(cause);
   }
 }
 
@@ -303,7 +371,8 @@ export async function copyUploadTo(
    * 挑名字与真正落盘之间有一拍空隙，没有它，那一拍的后果是静默覆盖，或者顺着
    * 一条刚被塞进来的符号链接静默写到工作区外面去。
    */
-  await copyFile(source, path.join(spot.dir, spot.name), constants.COPYFILE_EXCL);
+  await copyFile(source, spot.target, constants.COPYFILE_EXCL);
+  await confirmLanded(workspaceRoot, spot.target, resolver);
   return { path: `${DEFAULT_UPLOADS_DIRNAME}/${spot.name}`, bytes: stats.size };
 }
 

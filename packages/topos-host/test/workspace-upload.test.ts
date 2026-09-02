@@ -168,6 +168,40 @@ describe('用户上传', () => {
   });
 
   /**
+   * **模型一句 `ln -s` 就能让 `mkdir` 炸出四种 errno，一条都不许原样上屏。**
+   *
+   * 界面现在透传宿主的消息，于是裸 `Error` 会变成
+   * `ENOENT: … mkdir '/Users/<用户名>/…'` 这种东西——一句英文 errno 加一条绝对路径。
+   * 违的是措辞规范，泄的是部署方的目录结构；而这几条比 EACCES 那条更容易触发：
+   * 那条要用户自己 chmod，这几条模型自己就摆得出来。
+   *
+   * 判据落在结构上（有没有 errno 记号、有没有把绝对路径抄给用户），不断言文案。
+   */
+  it.runIf(process.platform !== 'win32')(
+    'uploads 被占住时给的是一句人话，不是裸 errno 加绝对路径',
+    async () => {
+      const cases: readonly { readonly label: string; readonly make: (at: string) => void }[] = [
+        { label: '断链', make: (at) => fs.symlinkSync(path.join(at, '..', '不存在'), at) },
+        { label: '指向普通文件的链接', make: (at) => fs.symlinkSync('/etc/hosts', at) },
+        { label: '同名普通文件', make: (at) => fs.writeFileSync(at, 'x') },
+        { label: '自指链接', make: (at) => fs.symlinkSync(at, at) },
+      ];
+
+      for (const one of cases) {
+        const { host } = freshHost();
+        const workspace = await host.workspaceOf('w1');
+        const at = path.join(workspace.scope.root, 'uploads');
+        one.make(at);
+
+        const error = await refusedBy(saveUploadFor(host, 'w1', '报告.pdf', base64('正文')));
+
+        expect(error.message, one.label).not.toMatch(/ENOENT|EEXIST|ELOOP|EACCES|mkdir/);
+        expect(error.message, one.label).not.toContain(workspace.scope.root);
+      }
+    },
+  );
+
+  /**
    * `uploads/` 读不动时给一句人话，而不是把 errno 与绝对路径摆到用户面前。
    *
    * `lstatSync(…, { throwIfNoEntry: false })` 只吞 ENOENT，EACCES 照抛；而界面现在
@@ -232,6 +266,30 @@ describe('用户上传', () => {
       expect(fs.readdirSync(outsideDir)).toEqual([]);
     },
   );
+
+  /**
+   * **一千个名字都被占之后，给的也得是宿主说得出口的那句话。**
+   *
+   * 这一条同时是那条**本次带进来的拒绝服务**的登记处：断链在旧判据（`existsSync`）
+   * 下隐形，换成 `lstat` 之后开始计数，而摆断链零成本——模型摆满 998 条，用户此后
+   * 就再也传不上这个名字。危害比它换掉的那条逃逸低得多，但方向不该含糊。
+   *
+   * 判据是 `HostError`：裸 `Error` 会走控制面兜底、落地一句通用的 -32000，而界面
+   * 刚把宿主的话原样接上——那正好把「宿主说了话用户看不到」重新打开。
+   */
+  it('同名顶到上限时抛的是宿主说得出口的那一句，不是裸 Error', async () => {
+    const { host } = freshHost();
+    const workspace = await host.workspaceOf('w1');
+    const uploads = path.join(workspace.scope.root, 'uploads');
+    fs.mkdirSync(uploads, { recursive: true });
+    fs.writeFileSync(path.join(uploads, '报告.pdf'), 'x');
+    for (let index = 2; index < 1_000; index += 1) {
+      // 断链：零成本，且正是这条上限被"喂满"的真实手法。
+      fs.symlinkSync('/不存在的目标', path.join(uploads, `报告-${String(index)}.pdf`));
+    }
+
+    await refusedBy(saveUploadFor(host, 'w1', '报告.pdf', base64('正文')));
+  });
 });
 
 /**

@@ -47,8 +47,27 @@ const { saveUploadTo, copyUploadTo } = await import('@/uploads.js');
  * 生产装配走的是 `host.process.pathResolver`（组合根给的那一个），那条线由
  * `workspace-upload.test.ts` 经真 `ToposHost` 覆盖。
  */
+/**
+ * 判定**问到最后那一段**时触发。
+ *
+ * `resolveWithinWorkspace` 是逐段 realpath 的：先根、再 `uploads`、最后才是这个
+ * 还不存在的文件名。**只在最后这一段上触发**，前面每一段都拿到的是真实答案——
+ * 也就是「判定如实回答完了，那一拍才发生」。挂在更早的段上会让判定当场看见那条
+ * 链接，用例就变成在测另一件事（实测过：那样连拆掉修复都照样绿）。
+ */
+let afterResolving: { readonly name: string; readonly run: () => void } | undefined;
+
 const resolver: PathResolver = {
-  realpath: (target) => realpathSync.native(target),
+  realpath: (target) => {
+    const hook = afterResolving;
+    try {
+      return realpathSync.native(target);
+    } finally {
+      if (hook !== undefined && path.basename(target) === hook.name) {
+        hook.run();
+      }
+    }
+  },
   readlink: (target) => readlinkSync(target),
 };
 const homes: string[] = [];
@@ -63,6 +82,7 @@ function freshWorkspace(): { home: string; root: string; uploads: string } {
 
 afterEach(() => {
   vi.mocked(lstatSync).mockReset();
+  afterResolving = undefined;
   while (homes.length > 0) {
     const home = homes.pop();
     if (home !== undefined) {
@@ -72,15 +92,15 @@ afterEach(() => {
 });
 
 /**
- * 「这个名字空着」——**并在回答的同一瞬间**把那条链接摆进去。
+ * 「这个名字空着」——**并在回答的同一瞬间**把 `plant` 那件东西摆到盘上。
  *
- * 这就是那一拍：判据看到的是空的，落盘面对的是一条链接。
+ * 这就是那一拍：判据看到的是空的，落盘面对的是已经被占住的落点。
  */
-function plantAfterCheck(link: string, target: string): void {
+function plantAfterCheck(at: string, plant: () => void): void {
   vi.mocked(lstatSync).mockImplementation((() => {
-    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.mkdirSync(path.dirname(at), { recursive: true });
     try {
-      fs.symlinkSync(target, link);
+      plant();
     } catch {
       /* 已经摆过了，保持原样 */
     }
@@ -92,7 +112,10 @@ describe('挑名字与落盘之间那一拍', () => {
   it('base64 那条：那一拍里被塞进一条链接，也写不出去', async () => {
     const { home, root, uploads } = freshWorkspace();
     const outside = path.join(home, '被写到外面去了.pdf');
-    plantAfterCheck(path.join(uploads, '报告.pdf'), outside);
+    const at = path.join(uploads, '报告.pdf');
+    plantAfterCheck(at, () => {
+      fs.symlinkSync(outside, at);
+    });
 
     await expect(
       saveUploadTo(root, '报告.pdf', Buffer.from('正文').toString('base64'), resolver),
@@ -101,15 +124,112 @@ describe('挑名字与落盘之间那一拍', () => {
     expect(fs.existsSync(outside)).toBe(false);
   });
 
+  /**
+   * **那一拍里冒出来的是一份已有的普通文件时，不许静默覆盖。**
+   *
+   * 这一条与上面两条守的不是同一件事，落点也不在工作区外——它就在 `uploads/` 里。
+   * 因此 containment 判定对它**一概放行**（它确实在工作区内），拦得住的只有
+   * `'wx'` / `COPYFILE_EXCL` 那个 `O_EXCL`。
+   *
+   * 而「不覆盖」是 `freshUploadName` 头上那条契约的全部内容，理由写在那儿：
+   * **覆盖掉的可能正是模型这一轮正在读的东西**。竞态下守住它的只有这一格，
+   * 所以断言落在「那份旧内容还在不在」上——这才是有区分力的那一层。
+   */
+  it('base64 那条：那一拍里冒出来一份普通文件，不覆盖它', async () => {
+    const { root, uploads } = freshWorkspace();
+    const at = path.join(uploads, '报告.pdf');
+    plantAfterCheck(at, () => {
+      fs.writeFileSync(at, '模型这一轮正在读的东西', { encoding: 'utf8', flag: 'wx' });
+    });
+
+    await expect(
+      saveUploadTo(root, '报告.pdf', Buffer.from('新内容').toString('base64'), resolver),
+    ).rejects.toThrow();
+
+    expect(fs.readFileSync(at, 'utf8')).toBe('模型这一轮正在读的东西');
+  });
+
+  it('走路径那条：同一拍，同样不覆盖', async () => {
+    const { home, root, uploads } = freshWorkspace();
+    const source = path.join(home, '报告.pdf');
+    fs.writeFileSync(source, '新内容', 'utf8');
+    const at = path.join(uploads, '报告.pdf');
+    plantAfterCheck(at, () => {
+      fs.writeFileSync(at, '模型这一轮正在读的东西', { encoding: 'utf8', flag: 'wx' });
+    });
+
+    await expect(copyUploadTo(root, source, resolver)).rejects.toThrow();
+
+    expect(fs.readFileSync(at, 'utf8')).toBe('模型这一轮正在读的东西');
+  });
+
   it('走路径那条：同一拍，同样写不出去', async () => {
     const { home, root, uploads } = freshWorkspace();
     const outside = path.join(home, '被写到外面去了2.pdf');
     const source = path.join(home, '报告.pdf');
     fs.writeFileSync(source, '正文', 'utf8');
-    plantAfterCheck(path.join(uploads, '报告.pdf'), outside);
+    const at = path.join(uploads, '报告.pdf');
+    plantAfterCheck(at, () => {
+      fs.symlinkSync(outside, at);
+    });
 
     await expect(copyUploadTo(root, source, resolver)).rejects.toThrow();
 
     expect(fs.existsSync(outside)).toBe(false);
+  });
+});
+
+/**
+ * **containment 判定自己的那一拍。**
+ *
+ * `insideWorkspace` 判完之后、`open` 之前，`uploads` 这一段还能被换掉。判定这次
+ * **如实回答**（realpath 是真的、答案也是对的）——那一拍紧跟在回答之后发生，
+ * 手法与上面那组逐字同构，只是触发器从 `lstatSync` 换成了 `realpath`。
+ *
+ * 这一条钉的是「**用判定解析出来的那条真实路径落盘**」：拿词法路径去 `open` 等于
+ * 让内核重新解析一遍 `uploads`，判定说的话当场作废。两个 `O_EXCL` 在这里帮不上忙
+ * ——最后一段是个全新名字，创建理所当然成功。
+ */
+describe('判定与落盘之间那一拍', () => {
+  function swapUploadsToSymlink(root: string, outsideDir: string): () => void {
+    const uploads = path.join(root, 'uploads');
+    return () => {
+      if (fs.lstatSync(uploads, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
+        return;
+      }
+      fs.rmSync(uploads, { recursive: true, force: true });
+      fs.symlinkSync(outsideDir, uploads);
+    };
+  }
+
+  it('base64 那条：判定之后 uploads 被换成软链，字节也不留在工作区外', async () => {
+    const { home, root } = freshWorkspace();
+    const outsideDir = path.join(home, '外面那个目录');
+    fs.mkdirSync(outsideDir, { recursive: true });
+    afterResolving = { name: 'authorized_keys', run: swapUploadsToSymlink(root, outsideDir) };
+
+    await expect(
+      saveUploadTo(
+        root,
+        'authorized_keys',
+        Buffer.from('ATTACKER-KEY').toString('base64'),
+        resolver,
+      ),
+    ).rejects.toThrow();
+
+    expect(fs.readdirSync(outsideDir)).toEqual([]);
+  });
+
+  it('走路径那条：同一拍，同样不留在工作区外', async () => {
+    const { home, root } = freshWorkspace();
+    const outsideDir = path.join(home, '外面那个目录');
+    fs.mkdirSync(outsideDir, { recursive: true });
+    const source = path.join(home, 'authorized_keys');
+    fs.writeFileSync(source, 'ATTACKER-KEY', 'utf8');
+    afterResolving = { name: 'authorized_keys', run: swapUploadsToSymlink(root, outsideDir) };
+
+    await expect(copyUploadTo(root, source, resolver)).rejects.toThrow();
+
+    expect(fs.readdirSync(outsideDir)).toEqual([]);
   });
 });
