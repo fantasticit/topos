@@ -24,6 +24,7 @@
 //!    留了一条新的、悄悄杀掉后台服务的路。
 
 mod daemon;
+mod window_rescue;
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -1098,6 +1099,39 @@ fn shutdown_from(app: &AppHandle) {
   }
 }
 
+/**
+ * 把主窗口拉回可见区域。**取不到位置、尺寸或显示器清单时一步都不挪**——那几样缺一个，
+ * 判据就成了猜，而猜错的结果是把一个本来好好的窗口送到别处。
+ */
+fn rescue_main_window(app: &AppHandle, min_visible: (i32, i32)) {
+  let Some(window) = app.get_webview_window("main") else {
+    return;
+  };
+  let (Ok(position), Ok(size), Ok(monitors)) =
+    (window.outer_position(), window.outer_size(), window.available_monitors())
+  else {
+    return;
+  };
+  let screens: Vec<window_rescue::Rect> = monitors
+    .iter()
+    .map(|one| window_rescue::Rect {
+      x: one.position().x,
+      y: one.position().y,
+      width: one.size().width as i32,
+      height: one.size().height as i32,
+    })
+    .collect();
+  let current = window_rescue::Rect {
+    x: position.x,
+    y: position.y,
+    width: size.width as i32,
+    height: size.height as i32,
+  };
+  if let Some((x, y)) = window_rescue::rescue_target(current, &screens, min_visible) {
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+  }
+}
+
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
@@ -1155,9 +1189,24 @@ pub fn run() {
        * 异步运行时的线程。
        */
       reconnect(&handle);
+      /*
+       * **上次关掉时窗口在屏幕外，这次就得先把它拉回来。**
+       *
+       * 窗口位置由系统记着，而显示器会变：外接屏拔掉、分辨率调小、把窗口推到右侧
+       * 屏幕之外再关掉——下次起来时那三颗自绘窗控就在可视区之外，够不着。
+       */
+      rescue_main_window(&handle, window_rescue::STARTUP_MIN_VISIBLE);
       Ok(())
     })
     .on_window_event(|window, event| {
+      if matches!(event, WindowEvent::Moved(_)) {
+        /*
+         * **只在完全看不见时才管**（阈值就是这么定的）：用户自己把窗口拖到只剩一条边
+         * 是他的自由，拖动途中把他弹回来只会让人以为窗口坏了。这一档接的是显示器
+         * 拓扑变化——那时系统把窗口留在一片不存在的区域里。
+         */
+        rescue_main_window(window.app_handle(), window_rescue::MOVED_MIN_VISIBLE);
+      }
       if matches!(event, WindowEvent::CloseRequested { .. }) {
         /*
          * **关窗口就是退出**（这是个单窗口客户端）。

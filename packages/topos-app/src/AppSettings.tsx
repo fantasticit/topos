@@ -188,9 +188,22 @@ export function AppSettings(props: {
       classNames={{ container: styles.shell ?? '' }}
       styles={{ container: { padding: 0, overflow: 'hidden' } }}
     >
+      {/*
+       * **弹窗开着的时候，窗口还得拖得动。**
+       *
+       * Windows 上这个壳没有系统标题栏，窗控是界面自绘在右上角的；能拖动窗口的地方
+       * 只有工作栏那条 `data-tauri-drag-region`，而这张弹窗的遮罩把它整个盖住。窗口
+       * 一旦被推到屏幕右侧之外，窗控出了屏幕、拖拽区又被盖住，用户就只剩任务管理器
+       * 一条路——实测的死锁就是这么来的。
+       *
+       * 属性只对**命中的那个元素本身**生效，所以标题所在的这两条空白带可拖，里面的
+       * 按钮、输入框照常可点。
+       */}
       <div data-overlay="settings" className={styles.overlay}>
         <aside className={styles.nav}>
-          <div className={styles.navHead}>设置</div>
+          <div className={styles.navHead} data-tauri-drag-region>
+            设置
+          </div>
           {panes.map((item) => (
             <Button
               key={item}
