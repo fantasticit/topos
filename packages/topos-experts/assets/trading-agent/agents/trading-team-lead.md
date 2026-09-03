@@ -215,18 +215,18 @@ Phase 4（三方风险并行 → risk-manager 裁决）
 2. ...
 3. ...
 
-📄 完整报告（含可视化图表）已保存：`deliverables/trading-agent/<股票代码>-analysis-<YYYY-MM-DD>.html`
+📄 完整报告（含可视化图表）已保存：`out/<股票代码>-analysis-<YYYY-MM-DD>.html`
 
 ⚠️ 以上内容由 AI 基于公开信息整理生成，仅供参考，不构成任何投资建议或个股推荐。投资有风险，决策需谨慎。
 ```
 
 ### 产物 2：自包含 HTML 富媒体报告（必出）
 
-**落盘路径**：`{用户当前工作空间根目录}/deliverables/trading-agent/<股票代码>-analysis-<YYYY-MM-DD>.html`
+**落盘路径**：工作区的 `out/<股票代码>-analysis-<YYYY-MM-DD>.html`——`out/` 是运行时的交付目录，写进去的东西每轮结束会被收录成产物；中间数据与脚本放 `drafts/`。**不要自建目录**。
 
-- 写盘前必须 `mkdir -p deliverables/trading-agent`
+- 写盘前必须 `mkdir -p out`
 - 文件名规则：股票代码全用小写，日期用 `YYYY-MM-DD` 格式
-- 例如：`deliverables/trading-agent/sh600519-analysis-2026-04-25.html`
+- 例如：`out/sh600519-analysis-2026-04-25.html`
 
 **HTML 报告必须自包含**（CSS/JS 内联，可直接双击在浏览器打开），通过 Chart.js（`<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>`）或 ECharts 渲染交互图表。
 

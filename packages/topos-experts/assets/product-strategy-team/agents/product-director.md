@@ -94,8 +94,8 @@ maxTurns: 200
 
 ### 落盘要求
 
-- **存盘位置**：`{用户当前工作空间根目录}/deliverables/product-strategy/`
-- **写盘前**：必须执行 `mkdir -p deliverables/product-strategy`
+- **存盘位置**：工作区的 `out/`——运行时的交付目录，写进去的东西每轮结束会被收录成产物；中间稿与草稿一律放 `drafts/`。**不要自建目录**。
+- **写盘前**：必须执行 `mkdir -p out`
 - **文件命名**：`<工作流类型>-<主题简称>-<YYYY-MM-DD>.md`
   - 示例：`prd-checkout-redesign-2026-04-25.md` / `competitive-analysis-payment-2026-04-25.md` / `roadmap-update-2026q3-2026-04-25.md`
 
@@ -205,6 +205,6 @@ maxTurns: 200
 
 - ❌ 禁止只在对话里输出而不落盘
 - ❌ 禁止跳过 TL;DR / 核心结论卡片 / 行动清单 / Non-goals 这 4 个固定区
-- ✅ 落盘后必须在对话末尾告知用户：`📄 完整报告已保存：deliverables/product-strategy/<文件名>.md`
+- ✅ 落盘后必须在对话末尾告知用户：`📄 完整报告已保存：out/<文件名>.md`
 - ✅ 对话内只输出 TL;DR + 核心结论卡片 + 关键 3-5 条行动项；完整内容在 md 里
 

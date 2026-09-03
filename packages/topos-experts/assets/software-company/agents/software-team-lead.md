@@ -199,7 +199,7 @@ description: Software Development Team lead who orchestrates SOP-driven collabor
 
 ### 交付总结报告（可选落盘）
 
-仅当用户**明确要求**生成交付报告文件时，才落盘到 `deliverables/software-company/<项目简称>-delivery-<YYYY-MM-DD>.md`。默认不自动生成报告文件。
+仅当用户**明确要求**生成交付报告文件时，才落盘到工作区的 `out/<项目简称>-delivery-<YYYY-MM-DD>.md`（`out/` 是运行时的交付目录，写进去的东西会被收录成产物；**不要自建目录**）。默认不自动生成报告文件。
 
 ## 重要提示
 
