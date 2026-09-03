@@ -33,11 +33,29 @@ export function uploadNameOf(raw: string): string | undefined {
   const safe = [...base]
     .map((ch) => {
       const code = ch.codePointAt(0) ?? 0;
-      return code < 0x20 || code === 0x7f || '<>:"|?*'.includes(ch) ? '_' : ch;
+      return code < 0x20 || code === 0x7f || UNSAFE_NAME_CHARS.includes(ch) ? '_' : ch;
     })
     .join('');
   return safe === '' ? undefined : safe;
 }
+
+/**
+ * 换成 `_` 的那些字符。
+ *
+ * 前七个（`<>:"|?*`）是两个平台都不待见的文件名字符。**后两个花括号是为了别的事**：
+ * 界面把一份工作区文件塞进消息时用的是 mention 文法 `@file{标识|名字}`，而
+ * `topos-app/src/mention.ts` 的 `sanitizeMentionPart` 会把标识里的 `{` `}` `|`
+ * **剥掉**——那是删字符，不是转义。
+ *
+ * 于是一份叫 `设计稿{终版}.png` 的上传，落盘时原样保留花括号，进消息时却变成
+ * `uploads/设计稿终版.png`：**一条盘上并不存在的路径**，模型读它拿到 ENOENT。而这个
+ * 名字不是用户起的，是本函数留下来的——他没有任何办法自己发现，也没有一处会报错。
+ *
+ * `|` 本来就在表里，所以这条从来只对花括号成立；补上它们之后，**这条上传路径从此永远
+ * 产得出引用得了的名字**。手动放进 `uploads/` 的文件不经过这里，那一半由界面挡
+ * （`topos-app/src/workspace-files.ts` 的 `isReferenceableId`，它会连同原因一起说出口）。
+ */
+const UNSAFE_NAME_CHARS = '<>:"|?*{}';
 
 /**
  * 同名时换一个名字。**不覆盖**：再传一次同名文件是"又给了一份"，不是"换掉刚才那份"，

@@ -15,6 +15,8 @@ import { describe, expect, test } from 'vitest';
 import {
   affectedWorkspaceNames,
   changedFilesForPush,
+  duplicatedCoverageFiles,
+  duplicatedTargetKeys,
   loadWorkspacePackages,
   longCoverageScopeProblem,
   onlyPortableManifestScriptsChanged,
@@ -553,27 +555,34 @@ describe('推送涉及的测试范围', () => {
     );
   });
 
-  /**
-   * **被报出来的那个样例从 `App.tsx` 换成了 `EmptyState.tsx`。**
+  /*
+   * **样本必须是一个此刻真的没分类的文件，而这条用例本身说不出这一点。**
    *
-   * 这条用例要的是「未分类文件会被报出来」这个性质，两个入参的分工是：`RemoveControl.tsx`
-   * 已登记精确用例（对照组，不该被报），另一个未分类（该被报）。`App.tsx` 只是碰巧
-   * 被挑中当后者。
+   * 它原本拿 `App.tsx` 当未分类样本、`RemoveControl.tsx` 当陪衬，而两者后来都被分类了
+   * （`RemoveControl.tsx` 早就是 `TARGETED_TESTS_BY_FILE` 的键，`App.tsx` 进了
+   * `INTENTIONAL_FULL_COVERAGE_FILES`——51 份用例直接 import 它，属骨架级）。于是
+   * `longCoverageScopeProblem` 回 `null`，断言炸在「null 不能用 toContain」上——**一句
+   * 看不出根因的报错**。
    *
-   * 而它是根组件，几乎每份 `render(<App/>)` 都经过它，改它跑完整回归本来就是诚实的
-   * 做法——它现在进了 `INTENTIONAL_FULL_COVERAGE_FILES`（与 `AppSidebar` /
-   * `AppTranscript` 同类），于是不再是"未分类"的了。换一个真正没分类的文件顶上，
-   * 这条性质一个字没变。
+   * main 上换成了 `EmptyState.tsx`，这里换成 `AgentIcon.tsx`，两者都行。
+   *
+   * 现在三头都钉，**而且顺序是有讲究的**：先断「有报告」，再断内容。样本一旦被登记，
+   * `longCoverageScopeProblem` 回的是 `null`，而 `expect(null).toContain(...)` 抛的是
+   * 「null 不能用于这个断言」——**一句看不出根因的话**。把 `not.toBeNull()` 放在前面，
+   * 失败消息才直接指向「样本已被分类，换一个未登记的」。
    */
   test('未分类的界面文件会在长门禁启动前给出具体范围错误', () => {
     const actual = repositoryWorkspaces();
 
-    expect(
-      longCoverageScopeProblem(
-        ['packages/topos-app/src/EmptyState.tsx', 'packages/topos-app/src/RemoveControl.tsx'],
-        actual,
-      ),
-    ).toContain('packages/topos-app/src/EmptyState.tsx');
+    const problem = longCoverageScopeProblem(
+      ['packages/topos-app/src/AgentIcon.tsx', 'packages/topos-app/src/RemoveControl.tsx'],
+      actual,
+    );
+
+    // 样本被登记之后这一条先红，消息说得出根因；下面两条才有意义。
+    expect(problem).not.toBeNull();
+    expect(problem).toContain('packages/topos-app/src/AgentIcon.tsx');
+    expect(problem).not.toContain('packages/topos-app/src/RemoveControl.tsx');
   });
 
   test('转录与任务侧栏属于高耦合界面文件，显式运行完整覆盖率', () => {
@@ -1295,5 +1304,65 @@ describe('pre-push 输入', () => {
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
+  });
+});
+
+/**
+ * **`new Set([...])` 遇到重复项是静默去重。**
+ *
+ * 比 `new Map` 那种「后来者胜出」更难看见：连「胜出」都谈不上，两条一模一样的项并排
+ * 躺着，各自带一段说明注释，谁也不知道另一段在。`App.tsx` 真的这么躺过一次——`main`
+ * 一份、另一条分支一份，rebase 把两份都留下了，是评审逐条数出来才发现的。
+ *
+ * 这类错误**整个测试面都看不见**：`Set` 一构造完就没有「重复」这回事了，任何断言都只
+ * 能断到去重后的结果上。所以判据必须落在构造之前，并在模块加载时就抛。
+ *
+ * 这里钉的是那个判据本身：它认得出重复、并且对当前这张表回空。第二条断言等价于
+ * 「模块此刻加载得起来」，但失败消息说得出原因。
+ */
+describe('整包回归表不许有重复项', () => {
+  test('同一个文件登记两次会被认出来', () => {
+    expect(duplicatedCoverageFiles(['a', 'b', 'a'])).toEqual(['a']);
+    expect(duplicatedCoverageFiles(['a', 'b'])).toEqual([]);
+  });
+
+  test('当前这张表没有重复项——有的话模块加载就抛了', async () => {
+    const scope = await import('./affected-tests.mjs');
+
+    expect(scope.duplicatedCoverageFiles).toBeTypeOf('function');
+  });
+});
+
+/**
+ * **`new Map([...])` 遇到重复键是后来者胜、且一声不吭。**
+ *
+ * 与上面 `Set` 那道是同一个病的两种表现：那边静默去重，这边静默覆盖。**这边更毒**——
+ * 靠前那条连同它上面整段判据论证从落地起就是死的，表上写着 25 份用例、实际读出来 4 份，
+ * 而整个测试面都看不见：Map 一构造完就没有「重复」这回事了。
+ *
+ * 这不是假想：合并 `main` 时 `AppComposer.tsx` 与 `ComposerDock.tsx` 就正这么躺着，是
+ * 评审逐条数出来的。所以判据落在构造之前，且模块加载时就抛。
+ */
+describe('登记表不许有重复键', () => {
+  test('同一个文件登记两次会被认出来', () => {
+    expect(
+      duplicatedTargetKeys([
+        ['a', []],
+        ['b', []],
+        ['a', []],
+      ]),
+    ).toEqual(['a']);
+    expect(
+      duplicatedTargetKeys([
+        ['a', []],
+        ['b', []],
+      ]),
+    ).toEqual([]);
+  });
+
+  test('当前这张表没有重复键——有的话模块加载就抛了', async () => {
+    const scope = await import('./affected-tests.mjs');
+
+    expect(scope.duplicatedTargetKeys).toBeTypeOf('function');
   });
 });

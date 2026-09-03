@@ -87,6 +87,25 @@ describe('用户上传', () => {
     expect(fs.readFileSync(path.join(workspace.scope.root, first.path), 'utf8')).toBe('第一份');
   });
 
+  /**
+   * **上传落盘的名字必须是「引用得了」的名字。**
+   *
+   * 界面把工作区文件塞进消息用的是 `@file{标识|名字}`，而 `mention.ts` 的
+   * `sanitizeMentionPart` 会把标识里的 `{` `}` `|` **剥掉**（删字符，不是转义）。
+   * 花括号从前不在替换表里，于是上传 `设计稿{终版}.png` 会落成同名文件，进消息却成了
+   * `uploads/设计稿终版.png`——一条盘上不存在的路径，模型读它拿到 ENOENT。
+   *
+   * **而这个名字不是用户起的，是宿主留下来的**，他没有任何办法自己发现。
+   */
+  it('花括号与竖线一律换掉——落盘的名字必须是 mention 引用得了的那一种', async () => {
+    const { host } = freshHost();
+
+    const saved = await saveUploadFor(host, 'w1', '设计稿{终版}|副本.png', base64('x'));
+
+    expect(saved.path).not.toMatch(/[{}|]/u);
+    expect(saved.path).toBe('uploads/设计稿_终版__副本.png');
+  });
+
   it('空名字不接：那不是一次能落盘的上传', async () => {
     const { host } = freshHost();
 

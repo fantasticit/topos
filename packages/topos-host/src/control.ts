@@ -45,6 +45,7 @@ import {
 } from './kernel-trust.js';
 import { listPluginCommands } from './plugin-command-rpc.js';
 import { saveUploadFor } from './uploads.js';
+import { listWorkspaceFilesFor } from './workspace-files.js';
 import { installSkillArchive, installSkillFromDir } from './skill-install-rpc.js';
 import { dormantExpertSkills } from './expert-package-skills.js';
 import { writeDesktopConfig, type DesktopAppearance } from './desktop-config.js';
@@ -105,6 +106,16 @@ const METHODS: Record<string, MethodHandler> = {
       optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
       requiredString(params, 'name'),
       requiredString(params, 'bytes'),
+    ),
+  /*
+   * 用户放进这个工作区的那些文件（`uploads/`）。**与 `library.search` 是两类东西**：
+   * 那一条答的是模型的产出，这一条答的是用户给模型的输入，因此它不认识会话，也不该
+   * 被会话过滤（理由全文在 `workspace-files.ts` 的文件头）。
+   */
+  'workspace.files': (host, params) =>
+    listWorkspaceFilesFor(
+      host,
+      optionalString(params, 'workspaceId') ?? host.selectedWorkspaceId ?? failWorkspace(),
     ),
   // 桌面端自己的那点状态。与命令行的配置对称，**谁也不读谁的**。
   'desktop.settings': (host) => host.desktopSettings(),

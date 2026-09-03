@@ -16,7 +16,7 @@ import { buildPayload } from './slash.js';
 import { cx } from './cx.js';
 import { headRequest } from './pending-request.js';
 import { runInFlight } from './run-phase.js';
-import { sessionFilesOf } from './session-files.js';
+import { composerFilesOf, unreferenceableCount, NO_WORKSPACE_FILES } from './workspace-files.js';
 import { useDockHeight } from './use-dock-height.js';
 import type { AppAction, AppState, LaunchpadAsset } from './app-state.js';
 import type { HostActions } from './host-actions.js';
@@ -28,6 +28,7 @@ import type { SummonPort } from './use-summon.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import type { ContextUsage } from './context-usage.js';
 import type { SessionQueuePort } from './use-session-queue.js';
+import type { WorkspaceFilesPort } from './use-workspace-files.js';
 import styles from './app-shell.module.css';
 
 export interface ComposerDockProps {
@@ -63,6 +64,13 @@ export interface ComposerDockProps {
    * 会话时就是这一档）。
    */
   readonly queue?: SessionQueuePort | undefined;
+  /**
+   * 用户放进这个工作区的那些文件（`uploads/`），以及"读到哪一步"。
+   *
+   * **不给即 `@` 里那一组连同它的提示都不出现**（还没连上后台服务、或者还没打开
+   * 工作区时就是这一档），与 `summon` / `queue` 同一套待遇。
+   */
+  readonly workspaceFiles?: WorkspaceFilesPort | undefined;
 }
 
 /**
@@ -126,7 +134,33 @@ export function ComposerDock(props: ComposerDockProps): ReactElement | null {
           ? {}
           : { onLoadContextUsage: props.onLoadContextUsage })}
         {...(props.assets === undefined ? {} : { assets: props.assets })}
-        files={sessionFilesOf(props.library, state.currentSessionId)}
+        /*
+         * **两类候选合成一张表，会话过滤只作用于产物那一半。**
+         *
+         * 这里从前只写 `sessionFilesOf(...)`——于是 `@` 的候选完全等于"这条会话产出
+         * 过的东西"，用户放进 `uploads/` 的文件（无论是手动放的还是从回形针传的）
+         * 一份都挑不到。合并规则与"为什么工作区文件不许过那道门"在
+         * `workspace-files.ts` 的文件头上。
+         */
+        files={composerFilesOf({
+          workspaceFiles: (props.workspaceFiles ?? NO_WORKSPACE_FILES).files,
+          library: props.library,
+          sessionId: state.currentSessionId,
+        })}
+        {...(props.workspaceFiles === undefined
+          ? {}
+          : {
+              workspaceFiles: {
+                status: props.workspaceFiles.status,
+                truncated: props.workspaceFiles.truncated,
+                // 上面那次 `composerFilesOf` 把这几份滤掉了，这里数的是同一批
+                // （同一个判据函数），好让提示条说得出"少了几份、为什么"。
+                unreferenceable: unreferenceableCount(props.workspaceFiles.files),
+              },
+              // **传的是那个稳定的回调本身**，不是整个 port：port 每次状态更新都换身份，
+              // 而输入框那侧拿它当依赖去决定"要不要再问一次"。
+              onOpenFiles: props.workspaceFiles.onOpen,
+            })}
         workspaces={props.workspaces}
         dispatch={props.dispatch}
         onSend={(payload) => {

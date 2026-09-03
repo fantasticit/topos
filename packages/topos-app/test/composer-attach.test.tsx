@@ -14,6 +14,7 @@ import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { AppComposer } from '@/AppComposer.js';
+import { uploadAsMention } from '@/attachments.js';
 import { initialState } from '@/app-state.js';
 
 afterEach(() => {
@@ -150,5 +151,34 @@ describe('接线：App 把上传接到宿主上', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-mention-id="uploads/宿主起的名.txt"]')).not.toBeNull();
     });
+  });
+});
+
+/**
+ * **芯片上写的名字必须是盘上真有的那个。**
+ *
+ * 宿主会改名：同名不覆盖加后缀、危险字符换 `_`（含 `{}`，因为 mention 文法会把它们
+ * 剥掉）。用原名当标签的话，用户在芯片、消息、盘上会看到三个不一样的名字，一个正确的
+ * 都没有——而他下次打开 `@` 看到的是自己没起过的那个。
+ */
+describe('芯片上的名字跟着落盘名走', () => {
+  it('宿主改了名字时，芯片写的是改后那个，不是用户挑的那个', async () => {
+    const mention = await uploadAsMention(pick('设计稿{终版}.png', 'x'), async () => ({
+      path: 'uploads/设计稿_终版_.png',
+    }));
+
+    expect(mention).toEqual({
+      kind: 'file',
+      id: 'uploads/设计稿_终版_.png',
+      label: '设计稿_终版_.png',
+    });
+  });
+
+  it('落在子目录里时只取最后一段当名字', async () => {
+    const mention = await uploadAsMention(pick('封面.png', 'x'), async () => ({
+      path: 'uploads/照片/封面.png',
+    }));
+
+    expect(mention?.label).toBe('封面.png');
   });
 });
