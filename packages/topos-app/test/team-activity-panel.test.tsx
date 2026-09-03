@@ -205,6 +205,46 @@ describe('双形态：接缝在 ActiveDock', () => {
     renderTeamPanel();
     expect(document.querySelector('[data-team-activity]')).not.toBeNull();
   });
+
+  /**
+   * **干完的那一瞬间不许自己关掉。**
+   *
+   * 「没活儿不自动展开」与「正开着的时候把它收走」是两件事：最后一项落终态，恰恰是
+   * 用户最想读名册、读黑板、看这一轮谁交了什么的时刻，而那一帧把面板抽走等于把他
+   * 正在读的东西拿开。判据只认"用户自己收起"这一个关掉的理由。
+   */
+  it('开着的时候最后一项完成，面板留在原地', () => {
+    const { rerender } = renderTeamPanel();
+    expect(document.querySelector('[data-team-activity]')).not.toBeNull();
+
+    rerender(
+      <ActiveDock
+        rows={[]}
+        tree={[item({ id: 'w1', status: 'done', assigneeRef: 'researcher' })]}
+        summon={summonPort()}
+        board={BOARD}
+      />,
+    );
+
+    expect(document.querySelector('[data-team-activity]')).not.toBeNull();
+  });
+
+  it('用户自己收起之后才塌成徽章', () => {
+    const { rerender } = renderTeamPanel();
+
+    fireEvent.click(document.querySelector('[data-team-collapse]') as HTMLElement);
+    rerender(
+      <ActiveDock
+        rows={[]}
+        tree={[item({ id: 'w1', status: 'done', assigneeRef: 'researcher' })]}
+        summon={summonPort()}
+        board={BOARD}
+      />,
+    );
+
+    expect(document.querySelector('[data-team-activity]')).toBeNull();
+    expect(document.querySelector('[data-team-activity-badge]')).not.toBeNull();
+  });
 });
 
 describe('抬头与统计', () => {

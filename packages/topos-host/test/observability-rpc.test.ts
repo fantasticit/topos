@@ -402,7 +402,8 @@ describe('doctor.check', () => {
         hasSkills: facts.skills.names.length > 0,
       }).toEqual({
         configured: false,
-        missing: ['baseUrl', 'apiKey', 'model'],
+        // 凭据不进这张单子：本地端点不校验它，缺它不算「这台机器跑不了模型」。
+        missing: ['baseUrl', 'model'],
         reachable: undefined,
         endpointSources: 'default',
         workspaceSource: 'file',

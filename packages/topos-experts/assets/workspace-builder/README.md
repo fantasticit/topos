@@ -25,17 +25,8 @@ Agent 型（单个 AI 专家）
 
 ## 安装
 
-将专家包目录放到专家目录下：
-
-```
-packages/topos-experts/assets/workspace-builder/
-```
-
-然后运行注册命令使其可见：
-
-```bash
-python3 scripts/register_expert.py <expert-dir>
-```
+本包**随仓分发**（`packages/topos-experts/assets/workspace-builder/`），装好应用即可用，
+不需要另外安装或注册。
 
 ## 打包分享
 

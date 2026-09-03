@@ -9,9 +9,10 @@
  * 「上下文超限先裁剪再重试一次」「沙箱不可用一律 fail-closed」「重试提示超阈直接终止
  * 而非截断续等」。重试决策仍归 `retry.ts` 的分级表。
  *
- * **端点仍然由部署方指定**：`baseUrl` 与 `apiKey` 都是必填，且**刻意不读环境变量**——
- * SDK 默认会去捡 `OPENAI_API_KEY` / `OPENAI_BASE_URL`，那意味着一台配了别的项目的
- * 机器上，本包会拿着一份谁也没打算给它的凭证去打一个谁也没指定的端点。
+ * **端点仍然由部署方指定**：`baseUrl` 必填、`apiKey` 可以为空（本地端点不校验凭据，
+ * 空凭证的处置见 {@link credentialOptions}），且**刻意不读环境变量**——SDK 默认会去捡
+ * `OPENAI_API_KEY` / `OPENAI_BASE_URL`，那意味着一台配了别的项目的机器上，本包会拿着
+ * 一份谁也没打算给它的凭证去打一个谁也没指定的端点。
  */
 import OpenAI from 'openai';
 
@@ -52,7 +53,11 @@ export interface OpenAITransportOptions extends RequestBuildOptions {
   readonly id?: string;
   /** 端点根地址（形如 `…/v1`）。**必填**，本包不猜端点。 */
   readonly baseUrl: string;
-  /** 凭证。**必填**，只经内存传递，不落文件、不进错误消息。 */
+  /**
+   * 凭证。**可以是空串**——本地端点（Ollama、LM Studio、vLLM）不校验它，那时连
+   * `Authorization` 头都不发（见 {@link credentialOptions}）。只经内存传递，不落文件、
+   * 不进错误消息。
+   */
   readonly apiKey: string;
   /**
    * 端点**确实不回传**的用量字段，**预先声明它们只为省掉那条提醒**。

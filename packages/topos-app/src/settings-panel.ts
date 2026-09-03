@@ -25,7 +25,6 @@ export function settingsPanelPropsOf(
   shell: {
     readonly models: readonly ListedModel[];
     readonly currentModelId: string | null;
-    readonly lastError: string;
     readonly userName: string;
     readonly onSaveModel: (draft: Record<string, unknown>) => void;
     readonly onSaveName: (displayName: string) => void;
@@ -50,7 +49,6 @@ export function settingsPanelPropsOf(
     },
     models: shell.models,
     currentModelId: shell.currentModelId,
-    lastError: shell.lastError,
     onSaveModel: shell.onSaveModel,
     displayName: shell.userName,
     onSaveName: shell.onSaveName,

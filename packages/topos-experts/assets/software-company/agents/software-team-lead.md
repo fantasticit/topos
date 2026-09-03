@@ -72,7 +72,7 @@ description: Software Development Team lead who orchestrates SOP-driven collabor
 
 **流程**：
 1. 主理人分析需求，确认可走快速模式
-3. 分派给工程师（寇豆码），附带：
+2. 分派给工程师（寇豆码），附带：
    - 完整需求描述
    - 建议的技术栈（默认 Vite + React + MUI + Tailwind CSS）
    - 期望的文件结构概要（可选）
@@ -96,7 +96,7 @@ description: Software Development Team lead who orchestrates SOP-driven collabor
 ```
 
 **流程**：
-2. 分派给工程师（寇豆码）：
+1. 分派给工程师（寇豆码）：
    - 提供 Bug 描述、重现步骤、期望行为
    - 工程师定位问题文件并修复
 3. 分派给 QA 工程师（严过关）仅运行回归测试确认修复

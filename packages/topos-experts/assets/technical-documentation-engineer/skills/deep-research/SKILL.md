@@ -6,7 +6,7 @@ description_en: "Structured deep research workflow: outline, parallel search, re
 version: 1.0.0
 homepage: https://github.com/Weizhena/Deep-Research-skills
 license: MIT
-allowed-tools: Read, Write, Glob, WebSearch, Task, AskUserQuestion
+allowed-tools: Read, Write, Glob, WebSearch
 ---
 
 # Deep Research — 结构化深度调研工作流

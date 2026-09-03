@@ -2,7 +2,7 @@
 name: trading-analysis
 description: >
   多角色辩论式交易智能体 — 主协调器（Orchestrator）。调度11个专业角色 Agent，
-  通过并行 Agent Team 执行系统性投资分析，输出多维度综合分析报告。
+  把各角色的活并行派出去，执行系统性投资分析，输出多维度综合分析报告。
   数据源：NeoData 金融数据服务（neodata-financial-search skill）。
   触发词：交易分析、投资分析、股票分析、买卖决策、多空分析、风险评估、
   技术分析、基本面分析、投资建议、买入卖出、持有建议、投资决策、
@@ -18,7 +18,7 @@ allowed-tools: Read,Bash
 
 **你不直接做投资分析**，而是：
 1. 确认分析目标（标的、分析深度）
-2. 按 SOP 阶段创建 Agent Team 并行执行
+2. 按 SOP 阶段把各成员的活并行派出去
 3. 收集各 Agent 产出，传递给下一阶段
 4. 整合最终报告
 
@@ -78,7 +78,7 @@ Phase 5: 最终报告【单一】
 **协调指令**：Phase 1 的四位分析师可以完全独立工作，**一次给四人各建一项工作项，并行执行**：
 
 ```
-创建 Agent Team（4个成员并行）：
+一次派出四项工作项（4 个成员并行）：
 - market-analyst       → 负责技术指标分析
 - fundamentals-analyst → 负责财务报表分析
 - news-analyst         → 负责新闻与行业动态
@@ -138,7 +138,7 @@ Phase 4 分两个子步骤：
 三位风险分析师的立场独立，**一次给三人各建一项工作项，并行执行**：
 
 ```
-创建 Agent Team（3个成员并行）：
+一次派出三项工作项（3 个成员并行）：
 - aggressive-risk-analyst  → 激进派论证
 - conservative-risk-analyst → 保守派论证
 - neutral-risk-analyst      → 中性派论证

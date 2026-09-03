@@ -191,6 +191,20 @@ export function currentModelProfile(
 }
 
 /**
+ * 带凭据的请求头。**空密钥不发 `Authorization`。**
+ *
+ * 与 `model/openai/transport.ts` 的 `credentialOptions` 是同一条判据：发一个 `Bearer `
+ * 空值，等于告诉端点"我带了凭据，只是它是空的"——那是两件不同的事，而有些端点对前者的
+ * 回答是 401。放开"密钥必填"之后，`boundModelProfile` 对无密钥档案给的正是空串，
+ * 于是每一条手写 `fetch` 的路都得过这一关。
+ *
+ * 住在这里而不是各写一份：它回答的是"这份档案的凭据怎么用"，与档案本身同一个主人。
+ */
+export function credentialHeaders(apiKey: string): Readonly<Record<string, string>> {
+  return apiKey.trim() === '' ? {} : { Authorization: `Bearer ${apiKey}` };
+}
+
+/**
  * 指派（或取消指派）一块能力要用的模型档案。
  *
  * **`null` 是"取消指派"，永远成立**；指向一个不存在的档案不成立，返回 `null`——

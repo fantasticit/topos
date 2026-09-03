@@ -85,13 +85,22 @@ function userSourceOf(userId: string): SettingSource {
  * 告诉他去设 `TOPOS_BASE_URL` 是在指一条他走不到的路。`probeEndpoint` 明说这批
  * 名字「由调用方决定怎么叫」，正是为了这件事。
  */
-function missingOf(profile: { baseUrl?: string; model?: string } | undefined, hasKey: boolean) {
+/**
+ * 端点还缺哪几项。
+ *
+ * **凭据不在这张单子上**，与 `currentModelProfile` 同一条裁决：本地端点（Ollama、
+ * LM Studio、vLLM）不校验它，缺它不算"这台机器跑不了模型"。这里曾经收一个 `hasKey`
+ * 参数，而放开那条之后 `currentModelProfile` 只要档案在就给一个 `string`（空串也算）
+ * ——那个参数因此恒为真，`apiKey` 这一档成了永远走不到的死分支。
+ *
+ * 一个档案都没选时仍然三项全缺：那时连端点地址都没有，报「缺 apiKey」不算误导。
+ */
+function missingOf(profile: { baseUrl?: string; model?: string } | undefined) {
   if (profile === undefined) {
-    return ['baseUrl', 'apiKey', 'model'];
+    return ['baseUrl', 'model'];
   }
   return [
     ...(profile.baseUrl === undefined || profile.baseUrl === '' ? ['baseUrl'] : []),
-    ...(hasKey ? [] : ['apiKey']),
     ...(profile.model === undefined || profile.model === '' ? ['model'] : []),
   ];
 }
@@ -117,7 +126,7 @@ export async function doctorCheck(
   options: DoctorCheckOptions = {},
 ): Promise<DoctorCheckResult> {
   const current = currentModelProfile(await readModelDoc(host.process.docs));
-  const missing = missingOf(current?.profile, typeof current?.apiKey === 'string');
+  const missing = missingOf(current?.profile);
   const workspace = await workspaceTargetOf(host);
   /*
    * **用宿主自己那份运行时**（`host.process`），不另开一个。

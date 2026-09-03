@@ -32,10 +32,20 @@ import { BUILTIN_EXPERT_PACKAGES_DIR } from '@/index';
 /** 工作区里仅有的三个落点。名字与 `@topos/core` 的 `protocol/paths.ts` 一致。 */
 const WORKSPACE_DIRS = ['drafts', 'out', 'uploads'];
 
-/** 实测撞见过的两个自建落点。它们是这条用例的由来，也是它的下限。 */
-const FORBIDDEN_DIRS = ['deliverables/', 'projects/'];
+/**
+ * 实测撞见过的两个自建落点。它们是这条用例的由来，也是它的下限。
+ *
+ * **带前缀边界**：裸子串会把 `https://github.com/x/projects/y` 这类链接也算成落点，
+ * 而那不是往哪写的指令。
+ */
+const FORBIDDEN_DIRS = [/(?<![\w/.:-])deliverables\//, /(?<![\w/.:-])projects\//];
 
-/** 模型真读的那几类：角色正文、随包规则、技能说明。 */
+/**
+ * 模型读得到的那些：包目录下所有 `.md`（角色正文、随包规则、技能说明、README）。
+ *
+ * **不扫 `references/` 与 `scripts/`**：那些是随技能搬进来的参考资料与代码，里面的路径
+ * 说的是别的事，拿同一把尺子量只会量出一堆假阳性。
+ */
 function promptFiles(): readonly { readonly name: string; readonly text: string }[] {
   const found: { name: string; text: string }[] = [];
   const walk = (dir: string, keep: (file: string) => boolean): void => {
@@ -61,7 +71,7 @@ function promptFiles(): readonly { readonly name: string; readonly text: string 
     if (!statSync(root).isDirectory()) {
       continue;
     }
-    walk(root, (file) => file === 'SKILL.md' || file.endsWith('.md'));
+    walk(root, (file) => file.endsWith('.md'));
   }
   return found;
 }
@@ -74,7 +84,22 @@ function promptFiles(): readonly { readonly name: string; readonly text: string 
  * ——团队是用户召唤出来的，派活只有 `work_create` + `assignee: member` 一条路。照着那段做的
  * 结果是**一件活都派不出去**，而屏幕上只会看到主理人自己把所有事做完。
  */
-const FOREIGN_ORCHESTRATION = ['TeamCreate', 'subagent_type', 'Agent 工具'];
+const FOREIGN_ORCHESTRATION = [
+  'TeamCreate',
+  'subagent_type',
+  'Agent 工具',
+  // 成员那一侧的同一套东西：正文原本写着"被主理人通过 Agent Team 机制 spawn"、
+  // "通过 SendMessage 回传"、"收到 shutdown_request 后结束"。第一版词表只盯着主理人
+  // 那几个词，于是九份成员正文带着病照样报绿——闸门对着仍然带病的语料说"没问题"，
+  // 比没有闸门更危险。
+  'Agent Team 机制',
+  'Agent Team protocol',
+  '创建 Agent Team',
+  '并行 Agent Team',
+  'SendMessage',
+  'shutdown_request',
+  '关闭团队',
+];
 
 /** 别家宿主的产品名与工具名。出现在正文里，模型就会去找一个这里没有的东西。 */
 const FOREIGN_HOST_WORDS = ['WorkBuddy', 'CodeBuddy', 'workbuddy', 'codebuddy'];
@@ -83,12 +108,26 @@ const FOREIGN_HOST_WORDS = ['WorkBuddy', 'CodeBuddy', 'workbuddy', 'codebuddy'];
 const ABSOLUTE_PATH = /(?:^|[\s`"'(])[~]?\/(?:home|Users)\/[A-Za-z0-9_.-]+\//;
 
 describe('随仓专家与别家宿主的边界', () => {
+  /**
+   * **先证明扫描器还活着。**
+   *
+   * 下面每一条断的都是 `offenders` 为空。`promptFiles()` 一旦因任何原因返回空数组
+   * （`keep` 谓词写坏、目录常量改指到 `dist`、上游把 `agents/` 改名），**五条会一起
+   * 变绿**——那时它们守的是"没有文件"，不是"没有问题"。
+   */
+  it('扫得到东西：这批资产里的正文数量不该塌到个位数', () => {
+    expect(promptFiles().length).toBeGreaterThan(50);
+  });
+
   it('不许再出现别家宿主的编排 API', () => {
     const offenders = promptFiles()
       .filter((file) =>
         FOREIGN_ORCHESTRATION.some((word) =>
           // 说明"这里没有它"的那一句本身要放行：它点名的目的正是让模型别去调。
-          new RegExp(`(?<!不存在 \`)${word}`).test(file.text),
+          // 词表里的词先转义再拼进正则——加一个带 `.` 或 `(` 的词就会静默变成另一个模式。
+          new RegExp(
+            `(?<!不存在 \`)${word.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}`,
+          ).test(file.text),
         ),
       )
       .map((file) => file.name);
@@ -147,7 +186,7 @@ describe('随仓专家的落盘路径', () => {
 
   it('正文里不许再出现 deliverables/ 与 projects/ 这两个自建落点', () => {
     const offenders = promptFiles()
-      .filter((file) => FORBIDDEN_DIRS.some((dir) => file.text.includes(dir)))
+      .filter((file) => FORBIDDEN_DIRS.some((dir) => dir.test(file.text)))
       .map((file) => file.name);
 
     expect(offenders).toEqual([]);

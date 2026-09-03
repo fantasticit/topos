@@ -137,7 +137,16 @@ export function AppSettings(props: {
   models?: readonly ListedModel[];
   /** 这一刻在用的那个模型档案。**不给即不标**——猜一个"当前"比不标更糟。 */
   currentModelId?: string | null | undefined;
-  lastError?: string;
+  /*
+   * **这里曾经有一个 `lastError`，从声明那天起就没被渲染过一次。**
+   *
+   * 它让人以为"保存失败已经会在设置页显示"，而实际上全局那条错误只出现在输入框上方
+   * ——正被这张弹窗的遮罩盖着。删掉它，别留一个看起来已经处理了的假象。
+   *
+   * 模型那一格的保存失败现在由 `ModelCenter` 自己就地摆出来（`data-model-save-error`）。
+   * **其余几格（工作区、记忆、MCP、插件）还没有各自的出口**——那条路记在
+   * `openspec/changes/topos-expert-asset-audit` 的已知口子里。
+   */
   onSaveModel?: (draft: Record<string, unknown>) => void;
   /**
    * 用户希望被怎么称呼，与保存它的口子。

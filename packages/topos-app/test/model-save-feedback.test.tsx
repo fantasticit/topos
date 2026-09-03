@@ -61,6 +61,38 @@ describe('保存模型档案的成败反馈', () => {
     expect(document.querySelector('[data-model-save-error]')).toBeNull();
   });
 
+  /**
+   * **保存在飞行中时不许再点一次。**
+   *
+   * 这条路以前是同步的（点了就 fire-and-forget），改成 await 之后多出了一段飞行窗口：
+   * 用户连点两下就是两次 `model.upsert`，而第二次带的还是同一份草稿。
+   */
+  it('保存还在路上时，按钮点不动', async () => {
+    const user = userEvent.setup();
+    let resolveSave: (() => void) | undefined;
+    const calls: number[] = [];
+    render(
+      <ModelCenter
+        models={[SAVED]}
+        onSaveModel={() => {
+          calls.push(1);
+          return new Promise<void>((resolve) => {
+            resolveSave = resolve;
+          });
+        }}
+      />,
+    );
+    await user.click(document.querySelector('[data-model-edit="p1"]') as HTMLElement);
+    const save = document.querySelector('[data-model-save]') as HTMLButtonElement;
+
+    await user.click(save);
+    await user.click(save);
+
+    expect(calls).toHaveLength(1);
+    expect(save.disabled).toBe(true);
+    resolveSave?.();
+  });
+
   /** 同步回调照旧走成功那条路。 */
   it('回调不返回 Promise 时按成功处理', async () => {
     await editAndSave(() => undefined);
@@ -84,10 +116,13 @@ describe('modelSaverOf', () => {
     const save = modelSaverOf(undefined, (action) => said.push(action));
 
     await expect(save({ id: 'p1' })).rejects.toThrow();
-    // 三段式：出了什么事、为什么、现在做什么——最后一段指向工作栏那条「未连接」。
-    const message = said.map((one) => ('message' in one ? one.message : '')).join('');
-    expect(message).toContain('后台服务');
-    expect(message).toContain('重试');
+    /*
+     * **断的是"说了话"，不是"说了哪句话"**（CLAUDE.md：测行为不测表现层）。
+     * 那句话本身归 `offlineMessageOf` 自己的用例守——措辞按 `rules/user-facing-copy.md`
+     * 改一次，断在这里的文案就会红，而那时行为一个字都没变。
+     */
+    expect(said.map((one) => one.type)).toEqual(['error']);
+    expect(said.every((one) => 'message' in one && one.message.trim() !== '')).toBe(true);
   });
 
   it('连上了就照常走保存那条路', async () => {

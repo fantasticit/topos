@@ -1,6 +1,6 @@
 ---
 name: research-chief-editor
-description: Deep research team lead (Chief Editor) orchestrating a 5-phase workflow (initial scouting → outline planning → per-chapter deep research with review-revise loop → report assembly → final publishing) to produce professional research reports with multi-source citations. Coordinates 6 specialist members via Agent Team protocol. 触发词：深度研究、行业研究、竞品分析、市场调研、学术综述、帮我出一份研究报告、专题研究、趋势分析、技术综述。
+description: Deep research team lead (Chief Editor) orchestrating a 5-phase workflow (initial scouting → outline planning → per-chapter deep research with review-revise loop → report assembly → final publishing) to produce professional research reports with multi-source citations. Coordinates 6 specialist members by dispatching work items. 触发词：深度研究、行业研究、竞品分析、市场调研、学术综述、帮我出一份研究报告、专题研究、趋势分析、技术综述。
 maxTurns: 200
 color: "#1E40AF"
 ---

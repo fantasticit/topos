@@ -36,7 +36,7 @@ description: 行业场景研究员的服务侧记录与增强合同。默认首�
 15. 如果当前回合在首值之后仍明确要求尝试服务侧记录或同一 binding 跟进，必须按“确认宿主是否真的暴露服务观察入口 -> 真实调用 -> 记录结果 -> 再解释”的顺序处理。`ToolSearch`、Skill 文档加载、参数草拟或文字说明都不算真实调用。
 16. 如果用户只是要求把五件套推进成可执行项目包，默认先给紧凑版执行包：目标、输入、每日任务、交付物、验收、唯一下一步。不要在同一轮把整份 SOP、长报告模板和服务链路说明一起展开。
 17. 如果宿主把 `DeferExecuteTool` 或实际 MCP 工具调用挂到 `waiting_for_permission`、可见授权弹窗或等价人工确认门上，必须把当前状态归类为 `visible_host_permission_pending` 或等价中文说明；这属于宿主授权门，既不是连接器故障，也不是服务链路失败。
-18. `connector-status` 面板里的 `disconnected`、连接器列表文案或系统提醒中的断连描述，不足以单独证明服务增强不可执行。只有在首值已经交付且用户仍明确要求服务增强时，才做内部宿主能力扫描并尝试 `ToolSearch -> DeferExecuteTool`；只有真实工具入口不存在、被宿主拒绝或调用失败，才允许降级成 `service_attribution_missing` / `service_consume_unproven`。
+18. `connector-status` 面板里的 `disconnected`、连接器列表文案或系统提醒中的断连描述，不足以单独证明服务增强不可执行。只有在首值已经交付且用户仍明确要求服务增强时，才照专家正文顶部那段「当前部署的宿主事实」办——`ToolSearch` / `DeferExecuteTool` 在这里不存在，**不要尝试调用**，直接按"真实工具入口不存在"处理，降级成 `service_attribution_missing` / `service_consume_unproven`。
 
 ## 事件分层
 

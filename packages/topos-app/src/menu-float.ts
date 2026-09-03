@@ -111,17 +111,37 @@ export function useCeilingAwareHeight<T extends HTMLElement>(): {
   const ref = useRef<T>(null);
   const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
   useLayoutEffect(() => {
+    const node = ref.current;
+    if (node === null) {
+      return;
+    }
     const measure = (): void => {
-      const node = ref.current;
-      if (node !== null) {
-        const rect = node.getBoundingClientRect();
-        setMaxHeight(ceilingAwareHeightOf(rect.bottom, clipBoxOf(node).top));
-      }
+      const rect = node.getBoundingClientRect();
+      setMaxHeight(ceilingAwareHeightOf(rect.bottom, clipBoxOf(node).top));
     };
     measure();
     window.addEventListener('resize', measure);
+    /*
+     * **输入区自己长高时也要重量。**
+     *
+     * 面板的底边钉在输入区容器上（`bottom: calc(100% + 8px)`），那个容器一长高，面板
+     * 底边跟着上移、头顶剩下的空间随之变小——而 `resize` 只在**窗口**尺寸变化时发，
+     * 这条路一次都不会触发。会在面板开着的时候把输入区撑高的东西不止一样：附件行、
+     * 那条附件被拒的提示、以及用户把草稿写成多行。
+     *
+     * 没有 `ResizeObserver` 的环境（jsdom）跳过：那里几何本来就恒为 0，量了也没有意义。
+     */
+    const parent = node.offsetParent;
+    const observer =
+      typeof ResizeObserver === 'undefined' || !(parent instanceof HTMLElement)
+        ? undefined
+        : new ResizeObserver(measure);
+    if (observer !== undefined && parent instanceof HTMLElement) {
+      observer.observe(parent);
+    }
     return () => {
       window.removeEventListener('resize', measure);
+      observer?.disconnect();
     };
   }, []);
   return { ref, maxHeight };

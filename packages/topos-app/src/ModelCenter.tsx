@@ -51,6 +51,11 @@ export function ModelCenter(props: {
    * 遮罩正好盖住那里——用户看到的就是"点了没反应"。
    */
   const [saveError, setSaveError] = useState('');
+  /**
+   * 这一次保存还在路上。**改成 await 之后才有的这段窗口**：以前点了就 fire-and-forget，
+   * 现在连点两下就是两次 `model.upsert`，第二次带的还是同一份草稿。
+   */
+  const [saving, setSaving] = useState(false);
   return (
     <div data-model-center="true" className={styles.center}>
       <section className={styles.section}>
@@ -161,7 +166,12 @@ export function ModelCenter(props: {
          * **保存成了才关。** 失败还关掉的话，用户刚填的那一整张表连同失败一起消失，
          * 而他并不知道自己白填了——那正是「点了没反应」的另一半。
          */
+        saving={saving}
         onSave={(draft) => {
+          if (saving) {
+            return;
+          }
+          setSaving(true);
           void (async () => {
             try {
               await props.onSaveModel?.(draft);
@@ -169,6 +179,8 @@ export function ModelCenter(props: {
               setEditing(undefined);
             } catch (error) {
               setSaveError(messageOf(error));
+            } finally {
+              setSaving(false);
             }
           })();
         }}
@@ -257,6 +269,8 @@ function ModelEditor(props: {
   editing?: ListedModel | undefined;
   /** 上一次保存失败说了什么。空串即没失败过。 */
   error?: string | undefined;
+  /** 这一次保存还在路上——按钮据此禁用，防连点发出两次 upsert。 */
+  saving?: boolean | undefined;
   onClose: () => void;
   onSave: (draft: Record<string, unknown>) => void;
 }) {
@@ -468,6 +482,7 @@ function ModelEditor(props: {
               type="primary"
               data-model-save="true"
               disabled={
+                props.saving === true ||
                 model.trim() === '' ||
                 urlProblem !== undefined ||
                 windowDraft.problem !== undefined ||
