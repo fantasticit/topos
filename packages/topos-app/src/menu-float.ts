@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 /**
  * **一个浮层该往哪一侧开、能占多高、横向从哪里起。**
@@ -68,6 +68,63 @@ export function menuFloatOf(trigger: HTMLElement): MenuFloat {
     left: trigger.offsetLeft,
     maxHeight: Math.max(FLOOR, Math.round(side === 'below' ? below : above)),
   };
+}
+
+/** 向上开的浮层最多占这么高；再高读起来也不是一张"列表"了。 */
+export const CEILING_CAP = 360;
+
+/**
+ * **底边钉死、向上生长的浮层能占多高。**
+ *
+ * 输入框上方那两张面板（`/` 与 `@`）不是按触发器定位的：它们贴着输入区的上沿
+ * （`bottom: calc(100% + 8px)`），而高度此前写死成 `min(360px, 50vh)`——那个式子里
+ * **没有一项与"上面到底还剩多少"有关**。窗口一矮（或输入区本来就靠上），面板就从
+ * 应用的上边缘顶出去：越界的那一截在屏幕上根本不存在，而列表恰恰是从上往下读的，
+ * 被切掉的正是第一批候选项。
+ *
+ * **量不出来时返回 `undefined`，不返回一个兜底数字。** 没有布局引擎的环境里几何全是
+ * 0，硬折算出来的高度会是负数或一个凭空的常数；那时交给样式表里的静态兜底，比写一个
+ * 假数字诚实。
+ *
+ * **也不设下限。** 设了下限就等于承认"空间不够时照样溢出"，而这条修的就是溢出本身；
+ * 空间真的只剩一点点时，一张矮面板仍然能翻，一张越界的面板则连第一行都读不到。
+ */
+export function ceilingAwareHeightOf(bottom: number, clipTop: number): number | undefined {
+  const room = Math.round(bottom - clipTop - GAP - EDGE);
+  if (!Number.isFinite(room) || room <= 0) {
+    return undefined;
+  }
+  return Math.min(CEILING_CAP, room);
+}
+
+/**
+ * 把上面那条量在一个真实元素上：**面板自己的底边**减去裁剪框的上沿。
+ *
+ * 用面板而不是触发器，因为这两张面板的底边由 `bottom` 定死，与它自己的高度无关——
+ * 量它得到的就是"从我脚下到天花板还剩多少"。窗口尺寸变了要重量：那是这段空间唯一
+ * 会变的时候（打开期间用户滚动不改变面板与输入区的相对位置）。
+ */
+export function useCeilingAwareHeight<T extends HTMLElement>(): {
+  readonly ref: RefObject<T | null>;
+  readonly maxHeight: number | undefined;
+} {
+  const ref = useRef<T>(null);
+  const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const measure = (): void => {
+      const node = ref.current;
+      if (node !== null) {
+        const rect = node.getBoundingClientRect();
+        setMaxHeight(ceilingAwareHeightOf(rect.bottom, clipBoxOf(node).top));
+      }
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+  return { ref, maxHeight };
 }
 
 export interface MenuFloatHandle {
