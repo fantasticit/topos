@@ -1,502 +1,492 @@
-import { useState } from 'react';
-import { Alert, Button, Form, Input, Modal, Select, Tag, Tooltip } from 'antd';
-import { Pencil, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Collapse, Form, Input, Modal, Select } from 'antd';
+import { Plus } from 'lucide-react';
 
-import type { ListedModel } from './live-state.js';
-import { messageOf } from './mcp-view-helpers.js';
+import type { ListedModel, ListedModelChannel } from './live-state.js';
+import { EmptyState } from './EmptyState.js';
+import { catalogEntriesOf, ModelCatalogPicker, type CatalogEntry } from './model-catalog-picker.js';
+import { ModelProfileEditor, type ProfileEditorMode } from './model-profile-editor.js';
+import type { ProfileDraft } from './model-profile-form.js';
+import {
+  aliasesOf,
+  ChannelActions,
+  ChannelSummary,
+  messageOf,
+  ProfileList,
+  ReferenceImpact,
+} from './model-center-view.js';
 import {
   DEFAULT_PROVIDER_ID,
-  MODEL_CONFIG_KEY,
   baseUrlProblemOf,
-  profileDraftOf,
   providerGroups,
   providerOf,
 } from './model-providers.js';
 import styles from './model-center.module.css';
-import { EmptyState } from './EmptyState.js';
+
+type ModelAction = (method: string, params: Record<string, unknown>) => Promise<unknown>;
+
+interface CatalogState {
+  readonly channelId: string;
+  readonly entries: readonly CatalogEntry[];
+  readonly loading: boolean;
+  readonly error?: string | undefined;
+}
+
+interface ProfileEditorState {
+  readonly model: ListedModel;
+  readonly mode: ProfileEditorMode;
+}
 
 export function ModelCenter(props: {
   models: readonly ListedModel[];
-  /** 这一刻在用的那个档案。**不给即不标**——猜一个"当前"比不标更糟。 */
+  channels: readonly ListedModelChannel[];
   currentModelId?: string | null | undefined;
-  /**
-   * 保存这份草稿。**失败要 reject**——组合根把它吞成一次静默的 no-op 时，
-   * 用户看到的就是"点了保存，什么都没发生"。
-   */
-  onSaveModel?: (draft: Record<string, unknown>) => void | Promise<void>;
-  /*
-   * **这里从前还有四个 prop：`visionId` / `onPickVision` / `imageGenId` /
-   * `onPickImageGen`。它们没了。**
-   *
-   * 那四个把「哪一块能力用哪个模型」画成了**模型档案的属性**（每张卡两枚图标、
-   * 两个徽章），而它其实是某一块能力的选择。后果有两层：这一页要认识每一块用模型的
-   * 能力（再来一块就再加两个 prop），而用户要在两个页面之间来回——能力的开关在
-   * 「插件」页，能力用哪个模型在这里。
-   *
-   * 现在那条指派住在「插件」页上那一块自己的卡片里（`CapabilityPane`）。
-   */
+  onModelAction?: ModelAction | undefined;
 }) {
-  /**
-   * 编辑器当前在改哪一条。`null` 即新增，`undefined` 即没开。
-   *
-   * 配好之后改不动是实测撞上的：端点填错一个字符、密钥过期、想换模型名——
-   * 一条路都没有，用户只能去手改 `config.json`。
-   */
-  const [editing, setEditing] = useState<ListedModel | null | undefined>(undefined);
-  /**
-   * 上一次保存失败说了什么。**空串即没有失败。**
-   *
-   * 没有它的时候，保存失败与保存成功在屏幕上长得一模一样：编辑器关掉、列表不变。
-   * 全局那条错误确实记下了，但它唯一的呈现位置是输入框上方那条提示，而这张弹窗的
-   * 遮罩正好盖住那里——用户看到的就是"点了没反应"。
-   */
-  const [saveError, setSaveError] = useState('');
-  /**
-   * 这一次保存还在路上。**改成 await 之后才有的这段窗口**：以前点了就 fire-and-forget，
-   * 现在连点两下就是两次 `model.upsert`，第二次带的还是同一份草稿。
-   */
-  const [saving, setSaving] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const [editingChannel, setEditingChannel] = useState<ListedModelChannel | null>();
+  const [catalog, setCatalog] = useState<CatalogState>();
+  const [profileEditor, setProfileEditor] = useState<ProfileEditorState>();
+  const catalogRequest = useRef(0);
+  const currentModelId = props.currentModelId ?? null;
+  const run = async (method: string, params: Record<string, unknown>) => {
+    if (props.onModelAction === undefined) {
+      throw new Error('后台服务未连接，无法修改模型配置。');
+    }
+    return props.onModelAction(method, params);
+  };
+  const sync = (channelId: string) => {
+    const request = catalogRequest.current + 1;
+    catalogRequest.current = request;
+    setCatalog({ channelId, entries: [], loading: true });
+    void run('model.catalog.list', { channelId }).then(
+      (raw) => {
+        if (catalogRequest.current === request) {
+          setCatalog({ channelId, entries: catalogEntriesOf(raw), loading: false });
+        }
+      },
+      (error: unknown) => {
+        if (catalogRequest.current === request) {
+          setCatalog({ channelId, entries: [], loading: false, error: messageOf(error) });
+        }
+      },
+    );
+  };
+  const closeCatalog = () => {
+    catalogRequest.current += 1;
+    setCatalog(undefined);
+    addButton.current?.focus();
+  };
+  const removeProfile = (profile: ListedModel) => {
+    Modal.confirm({
+      title: `删除模型配置“${profile.displayName}”？`,
+      content: <ReferenceImpact references={profile.references} />,
+      okText: '删除配置',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: () => run('model.profile.remove', { profileId: profile.id }),
+    });
+  };
+  const removeChannel = (channel: ListedModelChannel) => {
+    const affected = props.models.filter((model) => model.channelId === channel.id);
+    const references = [...new Set(affected.flatMap((model) => model.references))];
+    Modal.confirm({
+      title: `删除渠道“${channel.displayName}”？`,
+      content: (
+        <>
+          <p>该操作会同时删除 {affected.length} 个模型配置及渠道密钥。</p>
+          <ReferenceImpact references={references} />
+        </>
+      ),
+      okText: '删除渠道',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: () => run('model.channel.remove', { channelId: channel.id }),
+    });
+  };
   return (
     <div data-model-center="true" className={styles.center}>
-      <section className={styles.section}>
-        <h3 className={styles.heading}>自定义模型</h3>
-        <div className={styles.config}>
-          <div>
-            <div className={styles.configTitle}>本地配置文件</div>
-            <p className={styles.configHint}>
-              管理写入
-              <code data-model-config-key={MODEL_CONFIG_KEY}>{MODEL_CONFIG_KEY}</code>
-              的模型档案，与命令行共用同一份。
-            </p>
-          </div>
-          <Button
-            data-model-add="true"
-            icon={<Plus size={14} />}
-            onClick={() => {
-              setEditing(null);
-            }}
-          >
-            添加模型
-          </Button>
+      <header className={styles.pageHead}>
+        <div>
+          <h3 className={styles.heading}>模型渠道</h3>
+          <p className={styles.hint}>
+            渠道保存共享端点和密钥；每个远端模型可建立多份独立参数配置。
+          </p>
         </div>
-      </section>
-      <section className={styles.section}>
-        <h3 className={styles.heading}>已保存模型</h3>
-        {props.models.length === 0 ? (
-          <div data-model-empty="true">
-            <EmptyState
-              compact
-              title="还没有配置自定义模型"
-              description="添加后会写入本地配置，并出现在聊天模型下拉列表中。"
-            />
-          </div>
-        ) : (
-          <div className={styles.list}>
-            {props.models.map((profile) => (
-              <article
-                key={profile.id}
-                data-model-profile={profile.id}
-                data-model-key-set={String(profile.apiKeySet)}
-                data-model-current={String(props.currentModelId === profile.id)}
-                className={styles.item}
-              >
-                <div className={styles.itemMain}>
-                  <div className={styles.itemName}>
-                    {profile.displayName}
-                    {props.currentModelId === profile.id ? (
-                      <span className={styles.badge} data-model-in-use="true" data-tone="green">
-                        使用中
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className={styles.itemMeta}>
-                    <span className={styles.model}>{profile.model}</span>
-                    {/*
-                     * **没配密钥是中性事实，不是警示。** 本地模型服务（Ollama、
-                     * LM Studio 这类）本来就不校验凭据，档案没有密钥照样能用；
-                     * 用琥珀去标它，等于每次打开设置都提醒用户去补一个端点根本
-                     * 不看的东西。
-                     */}
-                    <span className={styles.key} data-tone={profile.apiKeySet ? 'green' : 'slate'}>
-                      {profile.apiKeySet ? '已配密钥' : '未配密钥'}
-                    </span>
-                  </div>
-                </div>
-                {/*
-                 * 操作收成一排图标：它们是**次要动作**。此前两个按钮各占一整行、居中，
-                 * 一张卡看起来像两个主操作，而卡片真正要说的是"这个档案是什么"。
-                 */}
-                <div className={styles.itemActions}>
-                  <Tooltip title="修改">
-                    <Button
-                      type="text"
-                      size="small"
-                      className={styles.iconAction ?? ''}
-                      data-model-edit={profile.id}
-                      aria-label="修改"
-                      icon={<Pencil size={15} />}
-                      onClick={() => {
-                        setEditing(profile);
-                      }}
-                    />
-                  </Tooltip>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-      <ModelEditor
-        /*
-         * **`key` 绑在被编辑的那一条上。**
-         *
-         * 编辑器的初值走 `useState(initial?.model ?? '')`，那只在首次挂载时生效；
-         * 而这个组件一直挂着（`open` 只切换 Modal 的可见性）。不换 key 的话，
-         * 点「修改」打开的是一张空白表——初值等于没写。
-         */
-        key={editing === null || editing === undefined ? 'new' : editing.id}
-        open={editing !== undefined}
-        {...(editing === null || editing === undefined ? {} : { editing })}
-        error={saveError}
-        onClose={() => {
-          setSaveError('');
-          setEditing(undefined);
+        <Button
+          ref={addButton}
+          type="primary"
+          icon={<Plus size={14} />}
+          data-model-channel-add="true"
+          disabled={props.onModelAction === undefined}
+          onClick={() => setEditingChannel(null)}
+        >
+          添加渠道
+        </Button>
+      </header>
+      {props.channels.length === 0 ? (
+        <EmptyState
+          compact
+          title="还没有模型渠道"
+          description="添加 OpenAI 兼容渠道后，可同步目录或手动添加模型。"
+        />
+      ) : (
+        <Collapse
+          className={styles.channels ?? ''}
+          items={props.channels.map((channel) => ({
+            key: channel.id,
+            label: (
+              <ChannelSummary
+                channel={channel}
+                count={props.models.filter((model) => model.channelId === channel.id).length}
+              />
+            ),
+            extra: (
+              <ChannelActions
+                channel={channel}
+                disabled={props.onModelAction === undefined}
+                syncing={catalog?.channelId === channel.id && catalog.loading}
+                onSync={() => sync(channel.id)}
+                onEdit={() => setEditingChannel(channel)}
+                onRemove={() => removeChannel(channel)}
+              />
+            ),
+            children: (
+              <ProfileList
+                models={props.models.filter((model) => model.channelId === channel.id)}
+                currentModelId={currentModelId}
+                onEdit={(model) => setProfileEditor({ model, mode: 'edit' })}
+                onCopy={(model) => setProfileEditor({ model, mode: 'copy' })}
+                onRemove={removeProfile}
+              />
+            ),
+          }))}
+        />
+      )}
+      <ChannelEditor
+        key={editingChannel?.id ?? 'new'}
+        open={editingChannel !== undefined}
+        channels={props.channels}
+        editing={editingChannel ?? undefined}
+        onClose={() => setEditingChannel(undefined)}
+        onSaved={(channelId) => {
+          setEditingChannel(undefined);
+          sync(channelId);
         }}
-        /*
-         * **保存成了才关。** 失败还关掉的话，用户刚填的那一整张表连同失败一起消失，
-         * 而他并不知道自己白填了——那正是「点了没反应」的另一半。
-         */
-        saving={saving}
-        onSave={(draft) => {
-          if (saving) {
-            return;
-          }
-          setSaving(true);
-          void (async () => {
-            try {
-              await props.onSaveModel?.(draft);
-              setSaveError('');
-              setEditing(undefined);
-            } catch (error) {
-              setSaveError(messageOf(error));
-            } finally {
-              setSaving(false);
-            }
-          })();
-        }}
+        onSave={(draft) => run('model.channel.upsert', draft)}
       />
+      {catalog === undefined ? null : (
+        <ModelCatalogPicker
+          open
+          channelId={catalog.channelId}
+          entries={catalog.entries}
+          catalogLoading={catalog.loading}
+          {...(catalog.error === undefined ? {} : { catalogError: catalog.error })}
+          currentModelId={currentModelId}
+          existingAliases={aliasesOf(props.models, catalog.channelId)}
+          onRetry={() => sync(catalog.channelId)}
+          onClose={() => {
+            closeCatalog();
+          }}
+          onSave={async (profiles, defaultProfileIndex) => {
+            await run('model.profile.create-many', {
+              profiles,
+              ...(defaultProfileIndex === undefined ? {} : { defaultProfileIndex }),
+            });
+            closeCatalog();
+          }}
+        />
+      )}
+      {profileEditor === undefined ? null : (
+        <ModelProfileEditor
+          open
+          model={profileEditor.model}
+          mode={profileEditor.mode}
+          currentModelId={currentModelId}
+          unavailableAliases={aliasesOf(
+            props.models,
+            profileEditor.model.channelId,
+            profileEditor.mode === 'edit' ? profileEditor.model.id : undefined,
+          )}
+          onClose={() => setProfileEditor(undefined)}
+          onSave={async (draft, setAsDefault) => {
+            if (profileEditor.mode === 'copy') {
+              await run('model.profile.create-many', {
+                profiles: [draft],
+                ...(setAsDefault ? { defaultProfileIndex: 0 } : {}),
+              });
+            } else {
+              await updateProfile(run, profileEditor.model, draft);
+            }
+            setProfileEditor(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/**
- * 一份既有档案对应哪个提供方。按端点反查——档案里没记提供方，而端点是它唯一的凭据。
- * 认不出来就是"自定义"，那也确实是它的处境。
- */
-function providerIdOf(profile: ListedModel | undefined): string {
-  if (profile === undefined) {
-    return DEFAULT_PROVIDER_ID;
-  }
-  const matched = [...providerGroups()]
-    .flatMap((group) => ('options' in group ? group.options : [group]))
-    .find((option) => providerOf(String(option.value)).baseUrl === profile.baseUrl);
-  return matched === undefined ? 'custom' : String(matched.value);
-}
-
-/**
- * 界面**不编辑、但必须原样带回去**的那几项。
- *
- * `ModelProfile` 上有 `fillUsage` / `usageScope`，而这张表单不管它们。
- * `upsertModelProfile` 是整条替换——不带回去，一次"改个密钥"就把用户手配的东西
- * 全清了，而屏幕上没有任何区别。
- *
- * **`contextWindow` 与 `rpmLimit` 都不在这份名单里**：它们现在是表单里真正的两格，
- * 由 `positiveIntDraft` 出值。留在这里的话，用户清空那一格之后旧值会被原样带回去，
- * 于是"取消配置"这件事永远做不到。
- *
- * `fresh` 恒发 `fillUsage: []`，所以这里要**排在它后面**覆盖掉。
- */
-function carriedOver(initial: ListedModel): Record<string, unknown> {
-  return {
-    ...(initial.fillUsage === undefined ? {} : { fillUsage: initial.fillUsage }),
-    ...(initial.usageScope === undefined ? {} : { usageScope: initial.usageScope }),
-  };
-}
-
-/**
- * 输入框里那串字符该变成档案里的什么。
- *
- * 三种结局分得很开：**空 = 没配过**（字段整个不发，那正是今天所有档案的形态，
- * 也是运行时「整块不装」的入口）；**正整数 = 配了**；**其余 = 拦住**。
- *
- * 拦在这里而不是等控制面拒：那边确实会回 `INVALID_PARAMS`，但用户拿到的是一条
- * 与他刚做的事毫无联系的报错，而这一格自己就判得出来。发一个 `0` 出去更糟——
- * core 对非正整数的上限是**装配期抛**，那会把此后每一次运行都带走。
- *
- * 上下文窗口与 RPM 额度**共用这一份判定**：两格的三种结局逐条同义，各写一份的话
- * 迟早分叉，而分叉的那一天没有任何地方会说——只是其中一格开始收下 `0`。
- * 差别只有量纲那一个词，所以它是参数。
- */
-function positiveIntDraft(
-  raw: string,
-  unit: string,
-): {
-  readonly value?: number | undefined;
-  readonly problem?: string | undefined;
-} {
-  const trimmed = raw.trim();
-  if (trimmed === '') {
-    return {};
-  }
-  const parsed = Number(trimmed);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    return { problem: `请输入正整数${unit}；留空表示不配置。` };
-  }
-  return { value: parsed };
-}
-
-/** 显示名跟着模型名走；模型名没改就保留原来那个（用户可能手改过它）。 */
-function displayNameOf(
-  fresh: { model: string; displayName: string },
-  initial: ListedModel,
-): string {
-  return fresh.model === initial.model ? initial.displayName : fresh.displayName;
-}
-
-function ModelEditor(props: {
+function ChannelEditor(props: {
   open: boolean;
-  /** 在改哪一条。不给即新增。 */
-  editing?: ListedModel | undefined;
-  /** 上一次保存失败说了什么。空串即没失败过。 */
-  error?: string | undefined;
-  /** 这一次保存还在路上——按钮据此禁用，防连点发出两次 upsert。 */
-  saving?: boolean | undefined;
+  channels: readonly ListedModelChannel[];
+  editing?: ListedModelChannel | undefined;
   onClose: () => void;
-  onSave: (draft: Record<string, unknown>) => void;
+  onSaved: (channelId: string) => void;
+  onSave: (draft: Record<string, unknown>) => Promise<unknown>;
 }) {
-  const initial = props.editing;
-  const [providerId, setProviderId] = useState(providerIdOf(initial));
-  const [model, setModel] = useState(initial?.model ?? '');
-  const [apiKey, setApiKey] = useState('');
-  const [baseUrl, setBaseUrl] = useState(
-    initial?.baseUrl ?? providerOf(DEFAULT_PROVIDER_ID).baseUrl,
-  );
-  const [contextWindow, setContextWindow] = useState(
-    initial?.contextWindow === undefined ? '' : String(initial.contextWindow),
-  );
-  const [rpmLimit, setRpmLimit] = useState(
-    initial?.rpmLimit === undefined ? '' : String(initial.rpmLimit),
-  );
+  const initialProvider = providerIdFor(props.editing);
+  const [providerId, setProviderId] = useState(initialProvider);
   const provider = providerOf(providerId);
-  const fresh = profileDraftOf({ providerId, model, apiKey, baseUrl });
-  // 判的是**最终会存下去的那个地址**（预设提供商用它自己的），不是输入框里的字符串。
-  const urlProblem = baseUrlProblemOf(fresh.baseUrl);
-  const windowDraft = positiveIntDraft(contextWindow, ' token 数');
-  const rpmDraft = positiveIntDraft(rpmLimit, '（每分钟请求数）');
-  /*
-   * **改的时候 id 不动。**
-   *
-   * `profileDraftOf` 按 provider + 模型名现推 id，而密钥是按 id 存的：让 id 随模型名
-   * 变，一次"改个模型名"就变成新增一条 + 旧的成孤儿 + 密钥留在旧 id 上。
-   *
-   * **密钥留空即不动它**：`apiKey` 给 `undefined` 在 core 那层的语义正是"这次不改
-   * 密钥"（`upsertModelProfile` 的注释：清空会让一次改显示名的操作顺手把端点打死）。
-   * 所以留空时整个字段不发出去，而不是发一个空串。
-   */
-  const draft: Record<string, unknown> =
-    initial === undefined
-      ? fresh
-      : {
-          ...fresh,
-          id: initial.id,
-          displayName: displayNameOf(fresh, initial),
-          // **界面不认识的字段原样带回去**：`upsertModelProfile` 是整条替换，
-          // 漏掉它们就等于一次"改个密钥"把用户手配的补零字段清空。
-          ...carriedOver(initial),
-        };
-  if (initial !== undefined && apiKey.trim() === '') {
-    delete draft.apiKey;
-  }
-  // 空 = 没配过，字段整个不发。发一个 `0` 或 `NaN` 出去，运行时那一整块要么装不上，
-  // 要么在装配期抛——两种都是"看着配好了、实则更糟"。
-  if (windowDraft.value !== undefined) {
-    draft.contextWindow = windowDraft.value;
-  }
-  if (rpmDraft.value !== undefined) {
-    draft.rpmLimit = rpmDraft.value;
-  }
+  const [displayName, setDisplayName] = useState(
+    props.editing?.displayName ?? provider.name.split(' / ')[0] ?? '',
+  );
+  const [baseUrl, setBaseUrl] = useState(props.editing?.baseUrl ?? provider.baseUrl);
+  const [auth, setAuth] = useState<'bearer' | 'none'>(
+    props.editing?.auth ?? (providerId === 'ollama' ? 'none' : 'bearer'),
+  );
+  const [apiKey, setApiKey] = useState('');
+  const [clearApiKey, setClearApiKey] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!props.open) {
+      return;
+    }
+    const nextProviderId = providerIdFor(props.editing);
+    const nextProvider = providerOf(nextProviderId);
+    setProviderId(nextProviderId);
+    setDisplayName(props.editing?.displayName ?? nextProvider.name.split(' / ')[0] ?? '');
+    setBaseUrl(props.editing?.baseUrl ?? nextProvider.baseUrl);
+    setAuth(props.editing?.auth ?? (nextProviderId === 'ollama' ? 'none' : 'bearer'));
+    setApiKey('');
+    setClearApiKey(false);
+    setBusy(false);
+  }, [props.editing, props.open]);
+  const duplicate = props.channels.some(
+    (channel) =>
+      channel.id !== props.editing?.id && channel.displayName.trim() === displayName.trim(),
+  );
+  const problem = baseUrlProblemOf(baseUrl);
+  const credentialBoundaryChanged =
+    props.editing !== undefined &&
+    (providerIdFor(props.editing) !== providerId ||
+      normalizedBaseUrl(props.editing.baseUrl) !== normalizedBaseUrl(baseUrl) ||
+      props.editing.auth !== auth);
+  const credentialConfirmationRequired =
+    props.editing?.apiKeySet === true &&
+    credentialBoundaryChanged &&
+    apiKey.trim() === '' &&
+    !clearApiKey;
+  const ready =
+    displayName.trim() !== '' &&
+    problem === undefined &&
+    !duplicate &&
+    !credentialConfirmationRequired;
   return (
-    <Modal open={props.open} footer={null} closable={false} width={520} centered destroyOnHidden>
-      <div data-model-editor="true" className={styles.editorBody}>
-        <header className={styles.editorHead}>
-          <div className={styles.editorTitle}>
-            <strong>添加模型</strong>
-            <Tag>仅支持 OpenAI 兼容协议 API</Tag>
-          </div>
-          <Button type="text" aria-label="关闭" icon={<X size={16} />} onClick={props.onClose} />
-        </header>
-        {/*
-         * **失败摆在表单上方、留在这张弹窗里。** 全局那条提示在输入框上方，而这张
-         * 弹窗的遮罩正好盖住它——写进去等于没说。
-         */}
-        {props.error === undefined || props.error === '' ? null : (
-          <Alert type="error" showIcon data-model-save-error="true" title={props.error} />
-        )}
-        <Form layout="vertical" className={styles.form}>
+    <Modal
+      open={props.open}
+      title={props.editing === undefined ? '添加模型渠道' : '修改模型渠道'}
+      onCancel={props.onClose}
+      footer={[
+        <Button key="cancel" onClick={props.onClose}>
+          取消
+        </Button>,
+        <Button
+          key="save"
+          type="primary"
+          data-model-channel-save="true"
+          loading={busy}
+          disabled={!ready}
+          onClick={() => {
+            setBusy(true);
+            void props
+              .onSave({
+                ...(props.editing === undefined ? {} : { id: props.editing.id }),
+                displayName: displayName.trim(),
+                providerId,
+                protocol: 'openai-compatible',
+                baseUrl: baseUrl.trim(),
+                auth,
+                ...(apiKey.trim() === '' ? {} : { apiKey: apiKey.trim() }),
+                ...(clearApiKey ? { clearApiKey: true } : {}),
+              })
+              .then((result) => {
+                const id =
+                  typeof result === 'object' &&
+                  result !== null &&
+                  typeof (result as { id?: unknown }).id === 'string'
+                    ? String((result as { id: string }).id)
+                    : props.editing?.id;
+                if (id !== undefined) {
+                  props.onSaved(id);
+                }
+              })
+              .catch(() => undefined)
+              .finally(() => setBusy(false));
+          }}
+        >
+          保存并同步
+        </Button>,
+      ]}
+    >
+      <Form layout="vertical">
+        <Form.Item label="提供商">
+          <Select
+            value={providerId}
+            options={[...providerGroups()]}
+            onChange={(next) => {
+              const selected = providerOf(next);
+              setProviderId(next);
+              setDisplayName(selected.name.split(' / ')[0] ?? selected.name);
+              setBaseUrl(selected.baseUrl);
+              setAuth(next === 'ollama' ? 'none' : 'bearer');
+            }}
+          />
+        </Form.Item>
+        <Form.Item
+          label="渠道名称"
+          required
+          {...(duplicate
+            ? { validateStatus: 'error' as const, help: '渠道名称必须全局唯一。' }
+            : {})}
+        >
+          <Input
+            data-model-channel-name="true"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+          />
+        </Form.Item>
+        <Form.Item
+          label="端点"
+          required
+          {...(problem === undefined ? {} : { validateStatus: 'error' as const, help: problem })}
+        >
+          <Input
+            data-model-channel-base-url="true"
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+          />
+        </Form.Item>
+        <Form.Item label="认证方式">
+          <Select
+            value={auth}
+            options={[
+              { value: 'bearer', label: 'Bearer API Key' },
+              { value: 'none', label: '无需认证' },
+            ]}
+            onChange={setAuth}
+          />
+        </Form.Item>
+        {auth === 'bearer' || props.editing?.apiKeySet === true ? (
           <Form.Item
-            label={
-              <span className={styles.providerLabel}>
-                提供商
-                {provider.docsUrl === undefined ? null : (
-                  <a href={provider.docsUrl} target="_blank" rel="noreferrer">
-                    查看文档
-                  </a>
-                )}
-              </span>
-            }
+            label={auth === 'bearer' ? 'API Key' : '已保存的 API Key'}
+            {...(credentialConfirmationRequired
+              ? {
+                  validateStatus: 'error' as const,
+                  help:
+                    auth === 'bearer'
+                      ? '连接信息已变更，请重新填写 API Key，或明确清除已保存的密钥。'
+                      : '认证方式已变更，请明确清除已保存的密钥。',
+                }
+              : {
+                  extra: props.editing === undefined ? undefined : '留空会保留已保存的密钥。',
+                })}
           >
-            <Select
-              data-model-provider="true"
-              showSearch
-              optionFilterProp="label"
-              options={[...providerGroups()]}
-              value={providerId}
-              onChange={(next) => {
-                setProviderId(next);
-                setBaseUrl(providerOf(next).baseUrl);
-              }}
-            />
-          </Form.Item>
-          {provider.id === 'custom' ? (
-            /*
-             * **地址不对当场说出来**，不要等到第一次发请求。此前只判空串，于是
-             * `api.example` 这类非空但解析不了的写法一路存进配置，直到发请求时
-             * 才炸成一条光秃秃的 `Invalid URL`——不说是哪个字段、哪个档案。
-             */
-            <Form.Item
-              label="端点"
-              {...(urlProblem === undefined
-                ? {}
-                : { validateStatus: 'error' as const, help: urlProblem })}
-            >
-              <Input
-                data-model-base-url="true"
-                value={baseUrl}
-                placeholder="http://127.0.0.1:11434/v1"
-                onChange={(event) => {
-                  setBaseUrl(event.target.value);
-                }}
+            {auth === 'bearer' ? (
+              <Input.Password
+                value={apiKey}
+                disabled={clearApiKey}
+                onChange={(event) => setApiKey(event.target.value)}
               />
-            </Form.Item>
-          ) : (
-            <input type="hidden" data-model-base-url="true" value={baseUrl} readOnly />
-          )}
-          {/*
-           * **密钥可以为空**：本地模型服务不校验凭据，运行时也不再把它当必填。
-           * 说明分两种情形——新增时留空即"这个端点不需要凭据"，修改时留空则是
-           * "这次不动已保存的密钥"（`draft` 里那段注释说的就是它）。两句话必须
-           * 分开，混成一句会让人以为改档案时留空会把密钥清掉。
-           */}
-          <Form.Item
-            label="API Key"
-            extra={
-              initial === undefined
-                ? '连接本地模型服务（例如 Ollama、LM Studio）时可留空；云服务的端点需要填写。'
-                : '留空表示不修改已保存的密钥。'
-            }
-          >
-            <Input.Password
-              data-model-key="true"
-              value={apiKey}
-              placeholder="本地模型服务可留空"
-              onChange={(event) => {
-                setApiKey(event.target.value);
-              }}
-            />
-          </Form.Item>
-          <Form.Item label="模型名称">
-            <Input
-              data-model-name="true"
-              value={model}
-              onChange={(event) => {
-                setModel(event.target.value);
-              }}
-            />
-          </Form.Item>
-          {/*
-           * **上下文窗口只能用户填。**
-           *
-           * 兼容端点既不在请求前告知窗口大小，也不随响应回传；运行时也刻意不内置
-           * 「模型名 → 上限」表——那种表换模型时会静默过期，而一个过期的上限比
-           * 没有上限更危险（照着它压缩，压掉的是真内容）。
-           *
-           * 说明文字要说清**填了会发生什么**：只有提醒，历史一个字不动。
-           * 压缩会改写模型看到的对话，那不能靠一格输入框顺手打开。
-           */}
-          <Form.Item
-            label="上下文窗口（token）"
-            extra="请参考文档手动设置。配置后将在接近上限时提示收尾，避免会话中断；留空则不限制。默认仅预警，不修改对话历史"
-            {...(windowDraft.problem === undefined
-              ? {}
-              : { validateStatus: 'error' as const, help: windowDraft.problem })}
-          >
-            <Input
-              data-model-context-window="true"
-              value={contextWindow}
-              placeholder="留空表示不限制，例如 128000"
-              onChange={(event) => {
-                setContextWindow(event.target.value);
-              }}
-            />
-          </Form.Item>
-          {/*
-           * **每分钟请求数同样只能用户填。**
-           *
-           * 端点不在响应里回传自己的额度，而额度还随套餐变；猜一张表出来，换个套餐
-           * 那天它会静默过期。填了之后，模型请求发出前先排队——**排队不是退避**：
-           * 撞了再退的话，并发的子代理各退各的，谁也不知道另外几个也在占同一份额度，
-           * 于是一起退、一起冲、再一起撞（那正是 `used: 31` 的形状）。
-           */}
-          <Form.Item
-            label="每分钟请求数上限"
-            extra="请填入每分钟请求上限。设置后请求将排队发出，由团队成员共享额度；留空则不限流，触发上限时将自动重试"
-            {...(rpmDraft.problem === undefined
-              ? {}
-              : { validateStatus: 'error' as const, help: rpmDraft.problem })}
-          >
-            <Input
-              data-model-rpm-limit="true"
-              value={rpmLimit}
-              placeholder="留空表示不限流，例如 15"
-              onChange={(event) => {
-                setRpmLimit(event.target.value);
-              }}
-            />
-          </Form.Item>
-          <input type="hidden" data-model-id="true" value={String(draft.id)} readOnly />
-          <div className={styles.actions}>
-            <Button data-model-editor-cancel="true" onClick={props.onClose}>
-              取消
-            </Button>
+            ) : null}
             <Button
-              type="primary"
-              data-model-save="true"
-              disabled={
-                props.saving === true ||
-                model.trim() === '' ||
-                urlProblem !== undefined ||
-                windowDraft.problem !== undefined ||
-                rpmDraft.problem !== undefined
-              }
+              data-model-channel-clear-key="true"
+              type="link"
+              danger
+              disabled={!props.editing?.apiKeySet}
               onClick={() => {
-                props.onSave({ ...draft });
+                setClearApiKey((value) => !value);
+                setApiKey('');
               }}
             >
-              保存
+              {clearApiKey ? '取消清除密钥' : '清除已保存密钥'}
             </Button>
-          </div>
-        </Form>
-      </div>
+          </Form.Item>
+        ) : null}
+      </Form>
     </Modal>
   );
+}
+
+function providerIdFor(channel: ListedModelChannel | undefined): string {
+  return channel === undefined ? DEFAULT_PROVIDER_ID : (channel.providerId ?? 'custom');
+}
+
+function normalizedBaseUrl(value: string): string {
+  return value.trim().replace(/\/+$/, '');
+}
+async function updateProfile(
+  run: ModelAction,
+  initial: ListedModel,
+  draft: ProfileDraft,
+): Promise<void> {
+  try {
+    await run('model.profile.update', { id: initial.id, ...draft });
+    return;
+  } catch (error: unknown) {
+    const references = incompatibleReferencesOf(error);
+    if (references === undefined) {
+      throw error;
+    }
+    await confirmReferenceCleanup(run, initial.id, draft, references);
+  }
+}
+
+function incompatibleReferencesOf(error: unknown): readonly string[] | undefined {
+  const data = (error as { data?: unknown } | null)?.data;
+  if (typeof data !== 'object' || data === null) {
+    return undefined;
+  }
+  const details = data as { code?: unknown; references?: unknown };
+  return details.code === 'MODEL_REFERENCES_INCOMPATIBLE' &&
+    Array.isArray(details.references) &&
+    details.references.every((reference) => typeof reference === 'string')
+    ? details.references
+    : undefined;
+}
+
+async function confirmReferenceCleanup(
+  run: ModelAction,
+  id: string,
+  draft: ProfileDraft,
+  initialReferences: readonly string[],
+): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    let references = initialReferences;
+    const confirmation = Modal.confirm({
+      title: '确认修改模型分类？',
+      content: <ReferenceImpact references={references} />,
+      okText: '保存并解除不兼容引用',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          await run('model.profile.update', {
+            id,
+            ...draft,
+            confirmedIncompatibleReferences: references,
+          });
+          resolve();
+        } catch (error: unknown) {
+          const latest = incompatibleReferencesOf(error);
+          if (latest !== undefined) {
+            references = latest;
+            confirmation.update({ content: <ReferenceImpact references={references} /> });
+          } else {
+            reject(error);
+          }
+          throw error;
+        }
+      },
+      onCancel: () => reject(new Error('用户取消修改。')),
+    });
+  });
 }

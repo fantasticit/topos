@@ -39,6 +39,12 @@ export const IMAGE_GENERATION_MODEL_SLOT: ModelBindingSlot = {
   key: IMAGE_GENERATION_CONFIG_KEY,
   label: '图像生成模型',
   hint: '生成图片的请求会发送到该模型档案配置的端点，并按其计费。',
+  requirements: {
+    anyOf: [
+      { purpose: 'image-generation', inputModalities: ['text'], outputModalities: ['image'] },
+      { purpose: 'chat', inputModalities: ['text'], outputModalities: ['image'] },
+    ],
+  },
 };
 
 /** 本包装配的开关。**给一份即装上那件工具，不给即整块不装。** */

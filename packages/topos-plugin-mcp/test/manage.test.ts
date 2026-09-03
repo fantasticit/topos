@@ -11,6 +11,14 @@ import {
 } from '@/manage';
 import { allowMcpServerInWorkspace, readMcpWorkspaceApprovalIds } from '@/workspace-approval';
 
+function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let release = (): void => undefined;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, resolve: release };
+}
+
 describe('MCP 服务器更新', () => {
   it('连接配置一经变更就永久撤销旧工作区授权，恢复旧地址也不复活', async () => {
     const docs = memoryDocs();
@@ -182,6 +190,62 @@ describe('MCP 服务器更新', () => {
       version: 1,
       servers: [httpServer('enable-me', true)],
     });
+  });
+
+  it('连接变更撤销旧授权时，不覆盖同时新增的其他服务器授权', async () => {
+    const memory = memoryDocs();
+    const approvalKey = 'users/u/workspaces/a/mcp-approvals.json';
+    const invalidationWrite = deferred();
+    const releaseInvalidation = deferred();
+    let blockInvalidation = false;
+    let newApprovalWritten = false;
+    const docs: DocStore = {
+      ...memory,
+      write: async (key, contents) => {
+        if (key === approvalKey) {
+          const servers = (JSON.parse(contents) as { servers: Record<string, string> }).servers;
+          if (blockInvalidation && Object.keys(servers).length === 0) {
+            invalidationWrite.resolve();
+            await releaseInvalidation.promise;
+          }
+          if (servers['new-approval'] !== undefined) {
+            newApprovalWritten = true;
+          }
+        }
+        await memory.write(key, contents);
+      },
+    };
+    const initial = {
+      version: 1 as const,
+      servers: [httpServer('change-me', true), httpServer('new-approval', true)],
+    };
+    await updateMcpConfig(docs, () => initial);
+    await allowMcpServerInWorkspace(docs, 'users/u/workspaces/a', initial.servers[0]!);
+    blockInvalidation = true;
+
+    const configUpdate = updateMcpConfig(docs, (current) =>
+      upsertMcpServer(current, {
+        id: 'change-me',
+        name: 'change-me',
+        toolApproval: 'ask',
+        transport: 'streamable-http',
+        url: 'https://localhost/changed',
+      }),
+    );
+    await invalidationWrite.promise;
+    const approvalUpdate = allowMcpServerInWorkspace(
+      docs,
+      'users/u/workspaces/a',
+      initial.servers[1]!,
+    );
+
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(newApprovalWritten).toBe(false);
+    releaseInvalidation.resolve();
+    const [changed] = await Promise.all([configUpdate, approvalUpdate]);
+    await expect(
+      readMcpWorkspaceApprovalIds(docs, 'users/u/workspaces/a', changed),
+    ).resolves.toEqual(new Set(['new-approval']));
   });
 
   it('启停、审批策略和删除都只修改稳定 id 命中的服务器', () => {

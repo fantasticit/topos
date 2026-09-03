@@ -13,13 +13,15 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { SYSTEM_CONFIG_KEY, type ModelProfileDoc } from '@topos/core';
+import { SYSTEM_CONFIG_KEY } from '@topos/core';
 
+import { runCli } from '@/cli.js';
 import { ENV_KEYS } from '@/commands/config.js';
+import { createInProcessConnector } from '@/commands/connect.js';
 import { openProcess } from '@/commands/runtime.js';
 import { resolveSettings, CLI_CONFIG_DOC_KEY } from '@/commands/settings.js';
 
-import { makeHome } from '../fixtures/agent-home.js';
+import { fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
 import type { TempHome } from '../fixtures/agent-home.js';
 
 const homes: TempHome[] = [];
@@ -37,29 +39,46 @@ function home(): TempHome {
 /** 往共用档案里写一个档案并选中它——这正是桌面端配完之后盘上的样子。 */
 async function plantSharedProfile(
   temp: TempHome,
-  overrides: Partial<ModelProfileDoc> = {},
+  overrides: { readonly currentId?: string | null; readonly auth?: 'bearer' | 'none' } = {},
 ): Promise<void> {
   const env = { [ENV_KEYS.home]: temp.home };
   const runtime = openProcess({ home: temp.home, env });
   try {
-    const doc: ModelProfileDoc = {
-      currentId: 'p1',
+    const doc = {
       bindings: {},
+      channels: [
+        {
+          id: 'c1',
+          displayName: '共用渠道',
+          protocol: 'openai-compatible',
+          baseUrl: 'http://127.0.0.1:8080',
+          auth: overrides.auth ?? 'bearer',
+        },
+      ],
       profiles: [
         {
           id: 'p1',
+          channelId: 'c1',
           displayName: '桌面端配的那个',
-          baseUrl: 'http://127.0.0.1:8080',
-          model: '共用模型',
+          remoteModelId: '共用模型',
+          purpose: 'chat',
+          inputModalities: ['text'],
+          outputModalities: ['text'],
+          defaults: {
+            purpose: 'chat',
+            temperature: 0.2,
+            topP: 0.8,
+            maxOutputTokens: 4096,
+          },
           fillUsage: [],
         },
       ],
-      secrets: { p1: 'sk-共用' },
-      ...overrides,
+      channelSecrets: overrides.auth === 'none' ? {} : { c1: 'sk-共用' },
+      currentId: overrides.currentId === undefined ? 'p1' : overrides.currentId,
     };
     await runtime.docs.write(
       SYSTEM_CONFIG_KEY,
-      JSON.stringify({ version: 1, models: doc, workspaces: [] }),
+      JSON.stringify({ version: 2, models: doc, workspaces: [] }),
     );
   } finally {
     runtime.dispose();
@@ -111,6 +130,76 @@ describe('命令行读共用的模型档案', () => {
     });
 
     expect(settings.endpoint?.model).toBe('临时模型');
+    expect(settings.chatModelDefaults).toEqual({});
+  });
+
+  it('TOPOS_MODEL 临时换模时，真实请求不携带原档案的参数预设', async () => {
+    const temp = home();
+    await plantSharedProfile(temp);
+    const model = fakeModel([saysTurn('完成')]);
+
+    const code = await runCli(
+      ['run', '验证临时换模', '--session', 'temporary-model-defaults'],
+      { out: () => undefined, err: () => undefined },
+      {
+        env: { ...temp.env(), [ENV_KEYS.model]: '临时模型' },
+        now: () => 1_700_000_000_000,
+        connect: createInProcessConnector({
+          modelTransport: model,
+          now: () => 1_700_000_000_000,
+        }),
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(model.requests[0]).toMatchObject({ model: '临时模型' });
+    expect(model.requests[0]?.temperature).toBeUndefined();
+    expect(model.requests[0]?.topP).toBeUndefined();
+    expect(model.requests[0]?.maxOutputTokens).toBeUndefined();
+  });
+
+  it('当前模型的对话预设进入真实模型请求', async () => {
+    const temp = home();
+    await plantSharedProfile(temp);
+    const model = fakeModel([saysTurn('完成')]);
+
+    const code = await runCli(
+      ['run', '验证模型预设', '--session', 'model-defaults'],
+      {
+        out: () => undefined,
+        err: () => undefined,
+      },
+      {
+        env: { ...temp.env(), [ENV_KEYS.model]: '' },
+        now: () => 1_700_000_000_000,
+        connect: createInProcessConnector({
+          modelTransport: model,
+          now: () => 1_700_000_000_000,
+        }),
+      },
+    );
+
+    expect(code).toBe(0);
+    expect(model.requests[0]).toMatchObject({
+      temperature: 0.2,
+      topP: 0.8,
+      maxOutputTokens: 4096,
+    });
+  });
+
+  it('无认证渠道不要求 API Key，并把认证方式交给传输层', async () => {
+    const temp = home();
+    await plantSharedProfile(temp, { auth: 'none' });
+
+    const settings = await settingsOf(temp);
+
+    expect(settings.endpoint).toEqual({
+      baseUrl: 'http://127.0.0.1:8080',
+      apiKey: '',
+      model: '共用模型',
+      auth: 'none',
+    });
+    expect(settings.missing).not.toContain(ENV_KEYS.apiKey);
   });
 
   it('没选过当前档案就是没配——绝不随手挑一个顶上', async () => {

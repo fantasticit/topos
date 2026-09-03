@@ -21,6 +21,7 @@ export type {
   ModelCallRequest,
   ModelCallResponse,
   ModelCallResult,
+  ModelCatalogEntry,
   ModelDegradation,
   ModelDegradationKind,
   ModelErrorCode,

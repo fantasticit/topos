@@ -377,6 +377,7 @@ export type {
   ModelCallRequest,
   ModelCallResponse,
   ModelCallResult,
+  ModelCatalogEntry,
   ModelClient,
   ModelDegradation,
   ModelStopReason,

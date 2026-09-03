@@ -17,7 +17,14 @@ export interface PushUpdate {
 
 export interface TestPlan {
   readonly script:
-    'build' | 'test' | 'test:coverage' | 'test:portable' | 'test:audit' | 'test:files';
+    | 'build'
+    | 'lint'
+    | 'test'
+    | 'test:coverage'
+    | 'test:portable'
+    | 'test:audit'
+    | 'test:files'
+    | 'typecheck';
   readonly packages: string[];
   readonly tests?: string[];
 }
@@ -57,6 +64,12 @@ export function testPlansForChanges(
   workspaces: readonly WorkspacePackage[],
   portableManifestOnly: boolean,
 ): TestPlan[];
+export function nativeWindowsTestPlansForChanges(
+  files: readonly string[],
+  names: readonly string[],
+  workspaces: readonly WorkspacePackage[],
+  portableManifestOnly?: boolean,
+): TestPlan[];
 export function pnpmArgsForPlan(plan: TestPlan): string[];
 export function loadWorkspacePackages(repoRoot: string): WorkspacePackage[];
 export function changedFilesForPush(
@@ -70,6 +83,7 @@ export function runAffectedTestsForPush(
   remoteName: string,
   executePlan?: (plan: TestPlan, repoRoot: string) => void,
   write?: (message: string) => void,
+  mode?: 'full' | 'native-windows',
 ): AffectedTestRun;
 /** 整包回归表里重复了的项。`new Set` 对重复是静默去重，所以判据必须在构造之前。 */
 export function duplicatedCoverageFiles(entries: readonly string[]): string[];

@@ -7,6 +7,7 @@ import type { CapabilityModelBinding, CapabilityRow, ListedModel } from './live-
 import grid from './app-panes.module.css';
 import styles from './capability-pane.module.css';
 import { BRAND_NAME } from './brand.js';
+import { groupedModelOptions, isListedModelCompatible } from './model-compatibility.js';
 
 /**
  * **能力块**那一组。与运行时装进来的内核级插件（`KernelPluginPane.tsx`）分开画。
@@ -242,6 +243,9 @@ function ModelSlot(props: {
   onSetModel?: ((id: string, key: string, profileId: string | null) => void) | undefined;
 }) {
   const { slot, onSetModel } = props;
+  const compatible = props.models.filter((model) =>
+    isListedModelCompatible(model, slot.requirements),
+  );
   return (
     <label className={styles.slot} data-capability-model-slot={slot.key}>
       <span className={styles.slotLabel}>{slot.label}</span>
@@ -254,7 +258,7 @@ function ModelSlot(props: {
         data-capability-model-select={slot.key}
         data-capability-model-current={slot.profileId ?? ''}
         value={slot.profileId ?? undefined}
-        options={props.models.map((one) => ({ value: one.id, label: one.displayName }))}
+        options={groupedModelOptions(compatible)}
         onChange={(value: string | undefined) => {
           onSetModel?.(props.blockId, slot.key, value ?? null);
         }}

@@ -41,10 +41,22 @@ const WORKSPACES: readonly ListedWorkspace[] = [
   { id: 'w2', name: '对账' },
 ];
 
-const MODELS: readonly ListedModel[] = [
-  { id: 'p1', displayName: '甲端点', baseUrl: 'http://127.0.0.1:1', model: 'a', apiKeySet: true },
-  { id: 'p2', displayName: '乙端点', baseUrl: 'http://127.0.0.1:2', model: 'b', apiKeySet: true },
-];
+const MODELS: readonly ListedModel[] = [modelOf('p1', '甲端点', 'a'), modelOf('p2', '乙端点', 'b')];
+
+function modelOf(id: string, displayName: string, remoteModelId: string): ListedModel {
+  return {
+    id,
+    channelId: 'c1',
+    channelDisplayName: '测试渠道',
+    displayName,
+    remoteModelId,
+    purpose: 'chat',
+    inputModalities: ['text'],
+    outputModalities: ['text'],
+    defaults: { purpose: 'chat' },
+    references: [],
+  };
+}
 
 const SKILLS: readonly LaunchpadAsset[] = [
   { kind: 'skill', id: 'research', workspaceId: 'w1', summary: '资料检索' },

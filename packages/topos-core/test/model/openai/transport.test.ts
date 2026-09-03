@@ -78,6 +78,20 @@ describe('流式：一条完整的调用', () => {
     expect(fetchImpl.bodies[0]?.stream_options).toEqual({ include_usage: true });
   });
 
+  it('无认证渠道不发 Authorization 请求头', async () => {
+    const fetchImpl = fakeFetch([{ chunks: textStream() }]);
+    const transport = createOpenAITransport({
+      baseUrl: 'http://127.0.0.1:1/v1',
+      apiKey: '',
+      auth: 'none',
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    await drain(transport.stream?.(requestOf(), { attempt: 1 }));
+
+    expect(fetchImpl.headers[0]?.authorization).toBeUndefined();
+  });
+
   it('请求体里没有任何显式缓存字段——这个接口上没有位置可以标记', async () => {
     const fetchImpl = fakeFetch([{ chunks: textStream() }]);
     await drain(transportOf(fetchImpl).stream?.(requestOf(), { attempt: 1 }));

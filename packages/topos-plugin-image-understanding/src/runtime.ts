@@ -35,6 +35,9 @@ export const IMAGE_UNDERSTANDING_MODEL_SLOT: ModelBindingSlot = {
   key: IMAGE_UNDERSTANDING_CONFIG_KEY,
   label: '图像理解模型',
   hint: '被查看的图片会发送到该模型档案配置的端点。',
+  requirements: {
+    anyOf: [{ purpose: 'chat', inputModalities: ['image'], outputModalities: ['text'] }],
+  },
 };
 
 /** 本包装配的开关。**给一份即装上那件工具，不给即整块不装。** */

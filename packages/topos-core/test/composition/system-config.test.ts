@@ -79,7 +79,7 @@ describe('系统配置的落点', () => {
     const { process: runtime } = await openFresh();
     try {
       const config: SystemConfig = {
-        version: 1,
+        version: 2,
         models: {
           currentId: 'p1',
           /*
@@ -88,16 +88,29 @@ describe('系统配置的落点', () => {
            * 用户配好的图像理解 / 图像生成模型重启之后没了。
            */
           bindings: {},
+          channels: [
+            {
+              id: 'c1',
+              displayName: '本地渠道',
+              protocol: 'openai-compatible',
+              baseUrl: 'http://127.0.0.1:9',
+              auth: 'bearer',
+            },
+          ],
           profiles: [
             {
               id: 'p1',
+              channelId: 'c1',
               displayName: '甲',
-              baseUrl: 'http://127.0.0.1:9',
-              model: 'm',
+              remoteModelId: 'm',
+              purpose: 'chat',
+              inputModalities: ['text'],
+              outputModalities: ['text'],
+              defaults: { purpose: 'chat' },
               fillUsage: [],
             },
           ],
-          secrets: { p1: 'sk' },
+          channelSecrets: { c1: 'sk' },
         },
         workspaces: [{ id: 'w1', name: '我的项目', root: '/tmp/我的项目' }],
       };
@@ -115,7 +128,7 @@ describe('系统配置的落点', () => {
       await runtime.docs.write(
         SYSTEM_CONFIG_KEY,
         JSON.stringify({
-          version: 1,
+          version: 2,
           models: { currentId: null, bindings: {}, profiles: [], secrets: {} },
           workspaces: [],
           extensions: {
@@ -141,8 +154,14 @@ describe('系统配置的落点', () => {
 
 describe('工作空间登记', () => {
   const empty: SystemConfig = {
-    version: 1,
-    models: { currentId: null, bindings: {}, profiles: [], secrets: {} },
+    version: 2,
+    models: {
+      currentId: null,
+      bindings: {},
+      channels: [],
+      profiles: [],
+      channelSecrets: {},
+    },
     workspaces: [],
   };
 
@@ -179,7 +198,13 @@ describe('工作空间登记', () => {
   it('**其余字段原样保留**：登记一个工作空间不该把模型配置抹掉', () => {
     const withModel: SystemConfig = {
       ...empty,
-      models: { currentId: 'p1', bindings: {}, profiles: [], secrets: { p1: 'sk' } },
+      models: {
+        currentId: 'p1',
+        bindings: {},
+        channels: [],
+        profiles: [],
+        channelSecrets: { c1: 'sk' },
+      },
     };
 
     const next = registerWorkspaceEntry(withModel, { id: 'w1', name: 'x' });

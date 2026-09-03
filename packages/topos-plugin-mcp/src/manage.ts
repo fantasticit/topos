@@ -1,5 +1,5 @@
 import type { DocStore, SystemConfig } from '@topos/core';
-import { readSystemConfig, writeSystemConfig } from '@topos/core';
+import { mutateSystemConfig, readSystemConfig } from '@topos/core';
 
 import { mcpConfigOf } from './config.js';
 import { queueMcpDocUpdate } from './doc-update.js';
@@ -99,14 +99,14 @@ export async function updateMcpConfig(
   docs: DocStore,
   update: (current: McpConfigDoc) => McpConfigDoc,
 ): Promise<McpConfigDoc> {
-  return queueMcpDocUpdate(docs, async () => {
-    const system = await readSystemConfig(docs);
-    const current = mcpConfigOf(system.extensions ?? {});
-    const next = update(current);
-    await invalidateMcpWorkspaceApprovals(docs, changedConnectionIds(current, next));
-    await writeSystemConfig(docs, withMcpConfig(system, next));
-    return next;
-  });
+  return queueMcpDocUpdate(docs, () =>
+    mutateSystemConfig(docs, async (system) => {
+      const current = mcpConfigOf(system.extensions ?? {});
+      const next = update(current);
+      await invalidateMcpWorkspaceApprovals(docs, changedConnectionIds(current, next));
+      return { config: withMcpConfig(system, next), result: next };
+    }),
+  );
 }
 
 function changedConnectionIds(current: McpConfigDoc, next: McpConfigDoc): Set<string> {

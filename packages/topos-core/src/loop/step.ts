@@ -272,6 +272,10 @@ export async function runStep(state: RunState): Promise<StepResult> {
         ...(state.options.maxOutputTokens === undefined
           ? {}
           : { maxOutputTokens: state.options.maxOutputTokens }),
+        ...(state.options.temperature === undefined
+          ? {}
+          : { temperature: state.options.temperature }),
+        ...(state.options.topP === undefined ? {} : { topP: state.options.topP }),
       },
       {
         signal: state.options.signal,

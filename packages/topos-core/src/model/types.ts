@@ -361,6 +361,8 @@ export interface ModelCallRequest {
   /** 技能与工作项元数据——缓存断点②的内容。 */
   readonly metadata?: readonly string[];
   readonly maxOutputTokens?: number;
+  readonly temperature?: number | undefined;
+  readonly topP?: number | undefined;
 }
 
 /**
@@ -393,6 +395,12 @@ export interface AuxiliaryPromptRequest {
 export interface EmbeddingTransportRequest {
   readonly model: string;
   readonly input: readonly string[];
+  readonly dimensions?: number | undefined;
+}
+
+export interface ModelCatalogEntry {
+  readonly id: string;
+  readonly ownedBy?: string | undefined;
 }
 
 /**
@@ -455,6 +463,8 @@ export interface ModelTransport {
     request: EmbeddingTransportRequest,
     context: TransportContext,
   ) => Promise<readonly (readonly number[])[]>;
+  /** 可选目录能力；没有它时宿主明确降级为手动添加。 */
+  readonly listModels?: (context: TransportContext) => Promise<readonly ModelCatalogEntry[]>;
 }
 
 /** 宿主可见事件的出口。用协议层已有的事件词汇，不另造一套。 */

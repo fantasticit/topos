@@ -40,10 +40,15 @@ export interface ListedWorkspace {
 
 export interface ListedModel {
   readonly id: string;
+  readonly channelId: string;
   readonly displayName: string;
-  readonly baseUrl: string;
-  readonly model: string;
-  readonly apiKeySet: boolean;
+  readonly channelDisplayName: string;
+  readonly remoteModelId: string;
+  readonly purpose: 'chat' | 'embedding' | 'rerank' | 'image-generation' | 'unclassified';
+  readonly inputModalities: readonly ModelModality[];
+  readonly outputModalities: readonly ModelModality[];
+  readonly defaults: Readonly<Record<string, unknown>> & { readonly purpose: string };
+  readonly references: readonly string[];
   /**
    * `fillUsage` 与 `usageScope` 界面**不编辑，只负责原样带回去**。
    *
@@ -58,6 +63,28 @@ export interface ListedModel {
   readonly contextWindow?: number | undefined;
   readonly rpmLimit?: number | undefined;
   readonly usageScope?: string | undefined;
+}
+
+export type ModelModality = 'text' | 'image' | 'audio' | 'video';
+
+export interface ListedModelChannel {
+  readonly id: string;
+  readonly displayName: string;
+  readonly providerId?: string | undefined;
+  readonly protocol: 'openai-compatible';
+  readonly baseUrl: string;
+  readonly auth: 'bearer' | 'none';
+  readonly apiKeySet: boolean;
+}
+
+export interface ModelRequirement {
+  readonly purpose: 'chat' | 'embedding' | 'rerank' | 'image-generation';
+  readonly inputModalities?: readonly ModelModality[] | undefined;
+  readonly outputModalities?: readonly ModelModality[] | undefined;
+}
+
+export interface ModelBindingRequirements {
+  readonly anyOf: readonly ModelRequirement[];
 }
 
 export interface LibraryRow {
@@ -163,6 +190,7 @@ export interface CapabilityModelBinding {
   readonly key: string;
   readonly label: string;
   readonly hint?: string | undefined;
+  readonly requirements: ModelBindingRequirements;
   /** 当前指派的档案 id。`null` = 还没指派。 */
   readonly profileId: string | null;
 }
@@ -222,6 +250,7 @@ export interface LiveState {
   readonly runs: RunLedger;
   readonly workspaces: readonly ListedWorkspace[];
   readonly models: readonly ListedModel[];
+  readonly modelChannels: readonly ListedModelChannel[];
   readonly currentModelId: string | null;
   readonly library: readonly LibraryRow[];
   readonly skills: readonly ListedAsset[];
@@ -321,6 +350,7 @@ export type LiveAction =
       readonly sessions?: readonly UiSession[];
       readonly workspaces?: readonly ListedWorkspace[];
       readonly models?: readonly ListedModel[];
+      readonly modelChannels?: readonly ListedModelChannel[];
       readonly currentModelId?: string | null;
       readonly library?: readonly LibraryRow[];
       readonly skills?: readonly ListedAsset[];
@@ -372,6 +402,7 @@ export function emptyLive(): LiveState {
     runs: emptyLedger(),
     workspaces: [],
     models: [],
+    modelChannels: [],
     currentModelId: null,
     library: [],
     skills: [],

@@ -31,7 +31,7 @@ import {
 } from './host-capabilities.js';
 import { readDisabledCapabilities, writeDisabledCapabilities } from './capability-state.js';
 import { HostError } from './errors.js';
-import { readModelDoc, writeModelDoc } from './model-doc.js';
+import { mutateModelDoc, readModelDoc } from './model-doc.js';
 import type { ToposHost } from './host.js';
 
 /** 线上那一行。`CapabilityState` 原样发出去即可——它每一档都已经带着理由。 */
@@ -69,7 +69,8 @@ async function setModelBinding(
   params: Record<string, unknown>,
 ): Promise<unknown> {
   const key = typeof params.key === 'string' ? params.key : '';
-  if (block.models?.some((slot) => slot.key === key) !== true) {
+  const slot = block.models?.find((candidate) => candidate.key === key);
+  if (slot === undefined) {
     throw new HostError(
       'CAPABILITY_MODEL_SLOT_NOT_FOUND',
       `「${block.packageName}」没有名为 ${key} 的模型设置项，无法保存。请将应用更新到最新版本后重试。`,
@@ -77,16 +78,17 @@ async function setModelBinding(
     );
   }
   const profileId = typeof params.profileId === 'string' ? params.profileId : null;
-  const next = selectModelBinding(await readModelDoc(host.process.docs), key, profileId);
-  if (next === null) {
-    throw new HostError(
-      'MODEL_NOT_FOUND',
-      `模型档案 ${String(profileId)} 不存在，无法指定。` +
-        '它可能已被删除。请在「设置 → 模型」中确认该档案，或另选一个。',
-      { rpcCode: -32602 },
-    );
-  }
-  await writeModelDoc(host.process.docs, next);
+  await mutateModelDoc(host.process.docs, (doc) => {
+    const next = selectModelBinding(doc, key, profileId, slot.requirements);
+    if (next === null) {
+      throw new HostError(
+        'MODEL_INCOMPATIBLE',
+        '该模型不存在，或用途与模态不满足此功能。请在当前列表中选择兼容模型。',
+        { rpcCode: -32602 },
+      );
+    }
+    return { doc: next, result: undefined };
+  });
   return statesOf(host);
 }
 

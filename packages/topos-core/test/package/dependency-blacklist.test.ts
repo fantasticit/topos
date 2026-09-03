@@ -49,7 +49,7 @@ const runtimeDeps = [
 ];
 
 /**
- * 运行时依赖的**白名单**。逐个点名，且只有一个。
+ * 运行时依赖的**白名单**。逐个点名。
  *
  * `openai` 是模型接入的官方 SDK（design D1）：OpenAI 的接口形状是当前的事实标准，
  * 绝大多数端点都提供兼容层，自写 HTTP 客户端等于长期追着各端点的分块形态、错误结构、
@@ -57,10 +57,15 @@ const runtimeDeps = [
  *
  * **放行它不等于放松这条约束**：禁的是**规定 agent 怎么想**的编排框架——循环、
  * 工具调度、审批、上下文管理必须留在本项目手里。API 客户端不在此列，编排框架仍然全禁。
- * 白名单从空集变成单元素集，而不是变成一条"别太多就行"的软规矩。
+ * `proper-lockfile` 为共享 `config.json` 提供跨进程的 mkdir + mtime 租约。Node 没有
+ * 可移植的 `flock(2)` / `LockFileEx`；自行实现 owner 判活和陈旧锁回收会重新引入
+ * 先检查再删除的 ABA 窗口。记忆与定时任务写协调器已经使用并压力验证同一实现。
+ *
+ * 白名单仍然逐项封闭，而不是变成一条"别太多就行"的软规矩。
  */
 const RUNTIME_ALLOWLIST = [
   'openai',
+  'proper-lockfile',
   /*
    * Windows 受限令牌启动器（`topos-windows-runnable` D-W6）。**可选**：
    * 非 Windows 的部署装不上也不影响任何东西，后端如实报告不可用。

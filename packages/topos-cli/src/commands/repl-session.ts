@@ -37,7 +37,7 @@ import type { SlashCompositionRequest } from '../repl/commands.js';
 import type { ReplLedger, ReplSession, ReplSessionOptions, TurnSpec } from '../repl/types.js';
 
 import type { EnvTable } from './config.js';
-import { loadSettings, resolveHome } from './settings.js';
+import { loadSettings, resolveHome, type ResolvedSettings } from './settings.js';
 import type { RunConnection } from './run.js';
 import {
   bootCliKernelPlugins,
@@ -249,6 +249,7 @@ function turnRunBodyOf(input: {
   readonly counters: Counters;
   readonly session: SessionContext;
   readonly modelName: string;
+  readonly chatModelDefaults: ResolvedSettings['chatModelDefaults'];
   readonly spec: TurnSpec;
 }): ReturnType<typeof createTurnRunBody> {
   const { deps, plugins, counters, spec } = input;
@@ -256,6 +257,7 @@ function turnRunBodyOf(input: {
     session: input.session,
     runId: spec.runId,
     modelName: input.modelName,
+    ...input.chatModelDefaults,
     prompt: spec.prompt,
     sandboxMode: input.sandboxMode,
     env: input.env,
@@ -307,7 +309,9 @@ export async function openReplSession(
   const pluginCommands = await pluginCommandsFor(plugins, workspace);
   let session: SessionContext = openSession(workspace, deps.sessionId ?? `session-${now()}`);
   counters.sessionsOpened += 1;
-  let modelName = config.endpoint?.model ?? '';
+  const configuredModelName = config.endpoint?.model ?? '';
+  let modelName = configuredModelName;
+  let chatModelDefaults = config.chatModelDefaults;
 
   const renew = (): string => {
     // 先开新的再关旧的会绕开"同一时刻两个会话都活着"的疑问；这里顺序反过来也无妨，
@@ -349,6 +353,7 @@ export async function openReplSession(
           counters,
           session,
           modelName,
+          chatModelDefaults,
           spec,
         }),
       });
@@ -358,6 +363,8 @@ export async function openReplSession(
     renew,
     useModel(next: string): void {
       modelName = next;
+      // `/model` 换的是远端模型名，不是另一份模型档案；不得携带原档案的预设。
+      chatModelDefaults = next === configuredModelName ? config.chatModelDefaults : {};
     },
     listWorkspaces(): Promise<readonly string[]> {
       return listWorkspaceIds(runtime, config.userId);

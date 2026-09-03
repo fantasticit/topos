@@ -69,4 +69,10 @@ describe('本包对宿主声明的那个模型槽', () => {
     expect(IMAGE_UNDERSTANDING_MODEL_SLOT.label.length).toBeGreaterThan(0);
     expect((IMAGE_UNDERSTANDING_MODEL_SLOT.hint ?? '').length).toBeGreaterThan(0);
   });
+
+  it('只接受能读取图像并输出文本的对话模型', () => {
+    expect(IMAGE_UNDERSTANDING_MODEL_SLOT.requirements.anyOf).toEqual([
+      { purpose: 'chat', inputModalities: ['image'], outputModalities: ['text'] },
+    ]);
+  });
 });

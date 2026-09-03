@@ -242,6 +242,15 @@ describe('要模型的那几块', () => {
             key: 'topos.image-understanding',
             label: '图像理解模型',
             hint: '被查看的图片会发送到该模型档案配置的端点。',
+            requirements: {
+              anyOf: [
+                {
+                  purpose: 'chat',
+                  inputModalities: ['image'],
+                  outputModalities: ['text'],
+                },
+              ],
+            },
             profileId,
           },
         ],
@@ -252,17 +261,39 @@ describe('要模型的那几块', () => {
   const MODELS = [
     {
       id: 'p1',
+      channelId: 'c1',
+      channelDisplayName: '视觉渠道',
       displayName: '甲端点',
-      baseUrl: 'http://127.0.0.1:9',
-      model: 'qwen-vl',
-      apiKeySet: true,
+      remoteModelId: 'qwen-vl',
+      purpose: 'chat' as const,
+      inputModalities: ['text', 'image'] as const,
+      outputModalities: ['text'] as const,
+      defaults: { purpose: 'chat' },
+      references: [],
     },
     {
       id: 'p2',
+      channelId: 'c2',
+      channelDisplayName: '云端渠道',
       displayName: '乙端点',
-      baseUrl: 'http://127.0.0.1:9',
-      model: 'gpt-4o',
-      apiKeySet: true,
+      remoteModelId: 'gpt-4o',
+      purpose: 'chat' as const,
+      inputModalities: ['text', 'image'] as const,
+      outputModalities: ['text'] as const,
+      defaults: { purpose: 'chat' },
+      references: [],
+    },
+    {
+      id: 'p3',
+      channelId: 'c2',
+      channelDisplayName: '云端渠道',
+      displayName: '向量端点',
+      remoteModelId: 'text-embedding',
+      purpose: 'embedding' as const,
+      inputModalities: ['text'] as const,
+      outputModalities: ['text'] as const,
+      defaults: { purpose: 'embedding', dimensions: 768 },
+      references: [],
     },
   ];
 
@@ -327,6 +358,18 @@ describe('要模型的那几块', () => {
       'topos.image-understanding',
       'p2',
     );
+  });
+
+  it('下拉只列出满足该槽位用途与模态的模型', async () => {
+    render(
+      <CapabilityPane capabilities={imageRow(null)} models={MODELS} onSetModel={() => undefined} />,
+    );
+
+    await userEvent.click(
+      document.querySelector('[data-capability-model-select] [role="combobox"]') as Element,
+    );
+
+    expect(document.querySelectorAll('.ant-select-item-option')).toHaveLength(2);
   });
 
   /** 不给回调即**不给改**：摆一个点了什么都不会发生的下拉比没有它更糟。 */

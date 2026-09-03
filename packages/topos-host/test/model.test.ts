@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { SYSTEM_CONFIG_KEY } from '@topos/core';
+
 import { hasSecret } from '@/model-doc.js';
 
 import { openWorkspace, SAMPLE_PROFILE, withHost } from './support.js';
@@ -10,10 +12,10 @@ describe('模型档案', () => {
       await host.upsertModel(SAMPLE_PROFILE, 'sk-secret');
       await host.upsertModel({ ...SAMPLE_PROFILE, id: 'p2', displayName: 'empty' }, undefined);
       const listed = await host.listModels();
-      expect(hasSecret(listed.profiles)).toBe(false);
-      expect(listed.profiles.map((profile) => [profile.id, profile.apiKeySet])).toEqual([
-        ['p1', true],
-        ['p2', false],
+      expect(hasSecret([...listed.channels, ...listed.profiles])).toBe(false);
+      expect(listed.channels.map((channel) => [channel.id, channel.apiKeySet])).toEqual([
+        ['legacy-p1', true],
+        ['legacy-p2', false],
       ]);
     });
   });
@@ -69,19 +71,67 @@ describe('模型档案', () => {
       async (host) => {
         await host.upsertModel(SAMPLE_PROFILE, 'k1');
         await host.selectModel('p1');
-        await host.upsertModel({ ...SAMPLE_PROFILE, id: 'p2', model: 'next' }, 'k2');
+        await host.upsertModel(
+          { ...SAMPLE_PROFILE, id: 'p2', displayName: 'next', model: 'next' },
+          'k2',
+        );
         await host.selectModel('p2');
         await openWorkspace(host);
         await host.createSession('s1', 'w1');
         await host.submit('s1', 'go', 'read-only');
         const parts = await host.requireModel();
-        expect([used, parts.profile.model, parts.apiKey]).toEqual([['s1'], 'next', 'k2']);
+        expect([used, parts.profile.remoteModelId, parts.apiKey]).toEqual([['s1'], 'next', 'k2']);
       },
       {
         driver: async (host, submit) => {
           used.push(submit.sessionId);
           const parts = await host.requireModel();
           expect(parts.profile.id).toBe('p2');
+        },
+      },
+    );
+  });
+
+  it('迁移后的待分类默认模型仍接受旧桌面端随提交显式带回的同一 id', async () => {
+    let driverCalls = 0;
+    await withHost(
+      async (host) => {
+        await host.process.docs.write(
+          SYSTEM_CONFIG_KEY,
+          JSON.stringify({
+            version: 1,
+            workspaces: [],
+            models: {
+              currentId: 'legacy',
+              bindings: { 'topos.memory:embedding': 'legacy' },
+              profiles: [
+                {
+                  id: 'legacy',
+                  displayName: '旧默认模型',
+                  baseUrl: 'http://127.0.0.1:11434/v1',
+                  model: 'legacy-model',
+                  fillUsage: [],
+                },
+              ],
+              secrets: { legacy: 'key' },
+            },
+          }),
+        );
+        await openWorkspace(host);
+        await host.createSession('legacy-session', 'w1');
+
+        await host.submit('legacy-session', '继续运行', 'read-only', 'legacy');
+
+        expect(driverCalls).toBe(1);
+        await expect(host.selectModel('legacy')).rejects.toMatchObject({
+          code: 'MODEL_INCOMPATIBLE',
+        });
+      },
+      {
+        driver: async (host, submit) => {
+          driverCalls += 1;
+          const resolved = await host.requireModel(submit.modelProfileId);
+          expect(resolved.profile).toMatchObject({ id: 'legacy', purpose: 'unclassified' });
         },
       },
     );

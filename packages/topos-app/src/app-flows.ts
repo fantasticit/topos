@@ -13,6 +13,7 @@ import type { RetrievedPayload } from './AppLibrary.js';
 import type { AssetKind } from './asset-commands.js';
 import type { HostActions } from './host-actions.js';
 import type { LiveAction } from './live-state.js';
+import { loadCapabilities } from './capability-commands.js';
 import type { SubmitErrorProps } from './SubmitError.js';
 import type { buildPayload } from './slash.js';
 
@@ -233,21 +234,27 @@ export async function sendLive(
  * 是引导——没有默认就一句话都发不出去。判据取自宿主回的 `currentId`，不是本地状态：
  * 本地那份可能还没灌过。
  */
-export async function saveModel(
+export async function runModelAction(
   bridge: HostBridge,
-  draft: Record<string, unknown>,
+  method: string,
+  params: Record<string, unknown>,
   dispatchLive: (action: LiveAction) => void,
-): Promise<void> {
+): Promise<unknown> {
   try {
-    await bridge.call('model.upsert', draft);
-    const saved = modelListOf(await bridge.call('model.list'));
-    if (saved.currentModelId !== null) {
-      dispatchLive({ type: 'hydrate', models: saved.models, currentModelId: saved.currentModelId });
-      return;
+    const result = await bridge.call(method, params);
+    if (method === 'model.catalog.list') {
+      return result;
     }
-    await bridge.call('model.select', { profileId: String(draft.id) });
     const listed = modelListOf(await bridge.call('model.list'));
-    dispatchLive({ type: 'hydrate', models: listed.models, currentModelId: listed.currentModelId });
+    const capabilities = await loadCapabilities(bridge);
+    dispatchLive({
+      type: 'hydrate',
+      models: listed.models,
+      modelChannels: listed.channels,
+      currentModelId: listed.currentModelId,
+      capabilities,
+    });
+    return result;
   } catch (error) {
     /*
      * **记一条，然后原样抛出去。**

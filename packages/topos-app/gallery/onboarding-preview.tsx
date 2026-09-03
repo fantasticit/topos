@@ -15,11 +15,16 @@ import './gallery.css';
 const WORKSPACE: ListedWorkspace = { id: 'ws1', name: 'ws1' };
 const MODEL = {
   id: 'm1',
+  channelId: 'channel-1',
+  channelDisplayName: '本地渠道',
   displayName: 'sonnet',
-  baseUrl: 'http://127.0.0.1:8080',
-  model: 'claude-sonnet-5',
-  apiKeySet: true,
-} as unknown as ListedModel;
+  remoteModelId: 'claude-sonnet-5',
+  purpose: 'chat',
+  inputModalities: ['text'],
+  outputModalities: ['text'],
+  defaults: { purpose: 'chat' },
+  references: [],
+} as const satisfies ListedModel;
 
 const CASES = [
   { label: '全新机器：三步都缺', facts: { displayName: '', workspaces: [], models: [] } },
@@ -46,10 +51,11 @@ function Scope(props: { scheme: ColorScheme }) {
                   displayName={one.facts.displayName}
                   workspaces={one.facts.workspaces}
                   models={one.facts.models}
+                  modelChannels={[]}
                   onSaveName={() => undefined}
                   onSkipName={() => undefined}
                   onCreateWorkspace={() => undefined}
-                  onSaveModel={() => undefined}
+                  onModelAction={async () => undefined}
                 />
               </div>
             </section>

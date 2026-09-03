@@ -19,10 +19,10 @@ import {
 } from '../prompt/index.js';
 
 import {
+  mutateSystemConfig,
   readSystemConfig,
   registerWorkspaceEntry,
   workspaceEntryOf,
-  writeSystemConfig,
 } from './system-config.js';
 import { createBuiltinExperts, createUserExperts, overlaySource } from './assets.js';
 import type { SessionEvent } from '../session/types.js';
@@ -226,14 +226,17 @@ export async function openWorkspaceContext(
    * （单次运行指到别处），写进长期配置等于让一次临时操作永久改变用户的配置。
    */
   if (fresh && registered === undefined) {
-    await writeSystemConfig(
-      parent.docs,
-      registerWorkspaceEntry(systemConfig, {
-        id: config.workspaceId,
-        name: manifest.name,
-        root: scope.root,
-      }),
-    );
+    await mutateSystemConfig(parent.docs, (current) => ({
+      config:
+        workspaceEntryOf(current, config.workspaceId) === undefined
+          ? registerWorkspaceEntry(current, {
+              id: config.workspaceId,
+              name: manifest.name,
+              root: scope.root,
+            })
+          : current,
+      result: undefined,
+    }));
   }
   const prompts = createPromptSource({
     fs: parent.promptFs,

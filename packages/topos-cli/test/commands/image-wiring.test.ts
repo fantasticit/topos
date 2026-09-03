@@ -32,7 +32,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { SYSTEM_CONFIG_KEY, openSessionLog, type ModelProfileDoc } from '@topos/core';
+import { SYSTEM_CONFIG_KEY, openSessionLog } from '@topos/core';
 
 import { runCli } from '@/cli.js';
 import { ENV_KEYS } from '@/commands/config.js';
@@ -83,7 +83,7 @@ async function plantProfile(temp: TempHome, configured: Configured): Promise<voi
     ...(configured.generation === true ? { imageGenId: 'p1' } : {}),
   };
   try {
-    const doc: ModelProfileDoc & Record<string, unknown> = {
+    const doc: Record<string, unknown> = {
       currentId: 'p1',
       bindings: configured.legacy === true ? {} : assigned,
       ...(configured.legacy === true ? legacyFields : {}),

@@ -20,9 +20,10 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_MODEL_DOC,
   selectModelBinding,
+  upsertModelChannel,
   upsertModelProfile,
 } from '@/composition/model-profiles';
-import type { ModelProfileDoc } from '@/composition/model-profiles';
+import type { ModelProfile, ModelProfileDoc } from '@/composition/model-profiles';
 import { imageGeneratorFor } from '@/composition/image-gen-port';
 import { imageDescriberFor } from '@/composition/image-describe-port';
 
@@ -53,27 +54,54 @@ const BASE = 'http://127.0.0.1:11434/v1';
 
 const VISION = {
   id: 'v1',
+  channelId: 'channel-1',
   displayName: '视觉',
-  baseUrl: BASE,
-  model: 'qwen-vl',
+  remoteModelId: 'qwen-vl',
+  purpose: 'chat' as const,
+  inputModalities: ['text', 'image'] as const,
+  outputModalities: ['text'] as const,
+  defaults: { purpose: 'chat' as const },
   fillUsage: [],
 };
 
 /** 走专用端点那一档：OpenAI 系的生图模型不在 chat 里出图。 */
-const DRAW = { ...VISION, id: 'd1', displayName: '生图', model: 'gpt-image-1' };
+const DRAW = {
+  ...VISION,
+  id: 'd1',
+  displayName: '生图',
+  remoteModelId: 'gpt-image-1',
+  purpose: 'image-generation' as const,
+  inputModalities: ['text'] as const,
+  outputModalities: ['image'] as const,
+  defaults: { purpose: 'image-generation' as const },
+};
 
 /** 在 chat completions 里直接出图的那一档。 */
-const CHATTY = { ...VISION, id: 'g1', displayName: 'Gemini 生图', model: 'gemini-2.5-flash-image' };
+const CHATTY = {
+  ...VISION,
+  id: 'g1',
+  displayName: '对话生图',
+  remoteModelId: 'image-chat',
+  outputModalities: ['text', 'image'] as const,
+};
 
 /** PNG 文件头。**字节说了算**：下面几条回包里自报的 `mime` 一律是错的。 */
 const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const PNG_B64 = Buffer.from(PNG_BYTES).toString('base64');
 
-function docWith(...profiles: readonly (typeof VISION)[]) {
-  return profiles.reduce(
-    (doc, profile) => upsertModelProfile(doc, profile, `sk-${profile.id}`),
+function docWith(...profiles: readonly ModelProfile[]) {
+  const base = upsertModelChannel(
     EMPTY_MODEL_DOC,
+    {
+      id: 'channel-1',
+      displayName: '图像渠道',
+      protocol: 'openai-compatible',
+      baseUrl: BASE,
+      auth: 'bearer',
+    },
+    'sk-image',
   );
+  return profiles.reduce((doc, profile) => upsertModelProfile(doc, profile), base);
 }
 
 /** 只配了生图，没配视觉。 */
@@ -162,7 +190,8 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
       size: '1024x1024',
     });
     const headers = stub.calls[0]?.init?.headers as Record<string, string>;
-    expect(headers.Authorization).toBe('Bearer sk-d1');
+    // 同一渠道的端点和凭据由渠道统一提供，不再按模型档案各存一份。
+    expect(headers.Authorization).toBe('Bearer sk-image');
   });
 
   it('不给尺寸就一个字都不发——合法值是端点的属性，本端不猜缺省', async () => {
@@ -174,6 +203,44 @@ describe('端点形状由用户配的那个模型定，不做探测', () => {
     expect(Object.keys(JSON.parse(String(stub.calls[0]?.init?.body)) as object)).not.toContain(
       'size',
     );
+  });
+
+  it('没有单次尺寸时使用模型预设，单次尺寸优先', async () => {
+    const configured = {
+      ...DRAW,
+      defaults: { purpose: 'image-generation' as const, defaultSize: '1024x1024' },
+    };
+    const doc = selectModelBinding(docWith(configured), DRAWING, configured.id)!;
+    const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] } });
+    const port = visionPortOf(doc, { fetchImpl: stub.impl });
+
+    await port!.generate!({ prompt: '预设尺寸' });
+    await port!.generate!({ prompt: '显式尺寸', size: '512x512' });
+
+    expect(
+      stub.calls.map((call) => (JSON.parse(String(call.init?.body)) as { size?: string }).size),
+    ).toEqual(['1024x1024', '512x512']);
+  });
+
+  it('无认证渠道的图像请求不发 Authorization', async () => {
+    const base = upsertModelChannel(
+      EMPTY_MODEL_DOC,
+      {
+        id: 'channel-1',
+        displayName: '无认证图像渠道',
+        protocol: 'openai-compatible',
+        baseUrl: BASE,
+        auth: 'none',
+      },
+      undefined,
+    );
+    const doc = selectModelBinding(upsertModelProfile(base, DRAW), DRAWING, DRAW.id)!;
+    const stub = endpoint({ [IMAGES_URL]: { data: [{ b64_json: PNG_B64 }] } });
+
+    await imageGeneratorFor(doc, DRAWING, { fetchImpl: stub.impl })!({ prompt: '一只橘猫' });
+
+    const headers = stub.calls[0]?.init?.headers as Record<string, string>;
+    expect(headers.Authorization).toBeUndefined();
   });
 
   it('在 chat 里出图的那一档走 /chat/completions，图从回包里取', async () => {

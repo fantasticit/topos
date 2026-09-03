@@ -9,5 +9,6 @@ export const auxiliaryModelTransport: AuxiliaryModelTransportFactory = (profile,
   createOpenAITransport({
     baseUrl: profile.baseUrl,
     apiKey,
+    auth: profile.auth,
     fillUsage: profile.fillUsage as readonly UsageField[],
   });

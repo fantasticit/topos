@@ -84,4 +84,11 @@ describe('本包对宿主声明的那个模型槽', () => {
     expect(IMAGE_GENERATION_MODEL_SLOT.label.length).toBeGreaterThan(0);
     expect((IMAGE_GENERATION_MODEL_SLOT.hint ?? '').length).toBeGreaterThan(0);
   });
+
+  it('只接受图像生成用途，或明确具有图像输出能力的对话模型', () => {
+    expect(IMAGE_GENERATION_MODEL_SLOT.requirements.anyOf).toEqual([
+      { purpose: 'image-generation', inputModalities: ['text'], outputModalities: ['image'] },
+      { purpose: 'chat', inputModalities: ['text'], outputModalities: ['image'] },
+    ]);
+  });
 });

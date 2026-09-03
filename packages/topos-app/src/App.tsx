@@ -15,7 +15,7 @@ import {
   composerPlacementOf,
   createLiveSession,
   offlineMessageOf,
-  modelSaverOf,
+  runModelAction,
   sendLive,
   submitErrorOf,
   retrieveArtifact,
@@ -239,6 +239,7 @@ export function App(props: AppProps) {
   const workTree = workTreeOf(live.workTrees, state.currentSessionId);
   const workspaces = live.connected ? live.workspaces : (props.workspaces ?? []);
   const models = live.connected ? live.models : (props.models ?? []);
+  const modelChannels = live.connected ? live.modelChannels : [];
   const currentModelId = live.currentModelId ?? props.currentModelId ?? null;
   /*
    * **一打开就带着一个工作区**：上次选的那个，没有就第一个。
@@ -429,6 +430,7 @@ export function App(props: AppProps) {
             nameSkipped={live.nameSkipped}
             workspaces={workspaces}
             models={models}
+            modelChannels={modelChannels}
             onSaveName={(displayName) => {
               if (bridge !== undefined) {
                 void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));
@@ -454,7 +456,12 @@ export function App(props: AppProps) {
                 );
               }
             }}
-            onSaveModel={modelSaverOf(bridge, dispatchLive)}
+            onModelAction={(method, params) => {
+              if (bridge !== undefined) {
+                return runModelAction(bridge, method, params, dispatchLive);
+              }
+              return Promise.reject(new Error('后台服务未连接，无法修改模型配置。'));
+            }}
           />
         )}
         <AppShell
@@ -470,6 +477,7 @@ export function App(props: AppProps) {
           liveConnected={live.connected}
           workspaces={workspaces}
           models={models}
+          modelChannels={modelChannels}
           currentModelId={currentModelId}
           onSelectModel={(profileId) => {
             dispatchLive({ type: 'hydrate', currentModelId: profileId });
@@ -562,7 +570,12 @@ export function App(props: AppProps) {
               })
               .catch(reportTo(dispatchLive));
           }}
-          onSaveModel={modelSaverOf(bridge, dispatchLive)}
+          onModelAction={(method, params) => {
+            if (bridge === undefined) {
+              return Promise.reject(new Error('后台服务未连接，无法修改模型配置。'));
+            }
+            return runModelAction(bridge, method, params, dispatchLive);
+          }}
           onSaveName={(displayName) => {
             if (bridge !== undefined) {
               void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));

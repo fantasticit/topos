@@ -1,0 +1,451 @@
+import { describe, expect, it } from 'vitest';
+
+import { SYSTEM_CONFIG_KEY } from '@topos/core';
+
+import { dispatchControl } from '@/control.js';
+import { readModelDoc } from '@/model-doc.js';
+
+import { withHost } from './support.js';
+
+async function rpc(
+  host: Parameters<typeof dispatchControl>[0],
+  method: string,
+  params: Record<string, unknown> = {},
+) {
+  return dispatchControl(host, { jsonrpc: '2.0', id: 1, method, params });
+}
+
+const channel = {
+  displayName: '本地推理',
+  providerId: 'ollama',
+  baseUrl: 'http://127.0.0.1:11434/v1',
+  auth: 'none',
+};
+
+const chat = (channelId: string, displayName: string) => ({
+  channelId,
+  displayName,
+  remoteModelId: 'llama3.2',
+  purpose: 'chat',
+  inputModalities: ['text'],
+  outputModalities: ['text'],
+  defaults: { temperature: 0.2, topP: 0.8, maxOutputTokens: 2048 },
+  fillUsage: [],
+});
+
+const embedding = (channelId: string, displayName: string) => ({
+  ...chat(channelId, displayName),
+  remoteModelId: 'embedding-model',
+  purpose: 'embedding',
+  outputModalities: ['text'],
+  defaults: { dimensions: 768 },
+});
+
+describe('模型渠道 RPC', () => {
+  it('渠道密钥只在宿主保存，列表只返回密钥状态', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        auth: 'bearer',
+        apiKey: 'sk-secret',
+      });
+      const channelId = 'result' in saved ? (saved.result as { id: string }).id : '';
+      const listed = await rpc(host, 'model.list');
+
+      expect(JSON.stringify(listed)).not.toContain('sk-secret');
+      expect(listed).toMatchObject({
+        result: { channels: [{ id: channelId, apiKeySet: true }], profiles: [] },
+      });
+    });
+  });
+
+  it('修改渠道的凭据边界时，禁止隐式沿用旧密钥', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        auth: 'bearer',
+        apiKey: 'old-secret',
+      });
+      const channelId = (saved as { result: { id: string } }).result.id;
+
+      const refused = await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        id: channelId,
+        providerId: 'custom',
+        baseUrl: 'https://127.0.0.1:9443/v1',
+        auth: 'bearer',
+      });
+      const unchanged = await readModelDoc(host.process.docs);
+      const accepted = await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        id: channelId,
+        providerId: 'custom',
+        baseUrl: 'https://127.0.0.1:9443/v1',
+        auth: 'bearer',
+        apiKey: 'new-secret',
+      });
+      const changed = await readModelDoc(host.process.docs);
+
+      expect(refused).toMatchObject({
+        error: { data: { code: 'MODEL_CHANNEL_SECRET_CONFIRMATION_REQUIRED' } },
+      });
+      expect(unchanged.channels[0]).toMatchObject({
+        providerId: 'ollama',
+        baseUrl: 'http://127.0.0.1:11434/v1',
+      });
+      expect(unchanged.channelSecrets[channelId]).toBe('old-secret');
+      expect(accepted).toHaveProperty('result');
+      expect(changed.channels[0]).toMatchObject({
+        providerId: 'custom',
+        baseUrl: 'https://127.0.0.1:9443/v1',
+      });
+      expect(changed.channelSecrets[channelId]).toBe('new-secret');
+    });
+  });
+
+  it('迁移渠道只改显示名称时，缺省提供商与 custom 视为同一凭据边界', async () => {
+    await withHost(async (host) => {
+      await host.process.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 1,
+          models: {
+            currentId: 'legacy-profile',
+            profiles: [
+              {
+                id: 'legacy-profile',
+                displayName: '旧模型',
+                baseUrl: 'http://127.0.0.1:9443/v1',
+                model: 'legacy-chat',
+                fillUsage: [],
+              },
+            ],
+            secrets: { 'legacy-profile': 'legacy-secret' },
+          },
+          workspaces: [],
+        }),
+      );
+
+      const changed = await rpc(host, 'model.channel.upsert', {
+        id: 'channel-legacy-profile',
+        displayName: '迁移渠道新名称',
+        providerId: 'custom',
+        protocol: 'openai-compatible',
+        baseUrl: 'http://127.0.0.1:9443/v1',
+        auth: 'bearer',
+      });
+      const stored = await readModelDoc(host.process.docs);
+
+      expect(changed).toHaveProperty('result');
+      expect(stored.channels[0]).toMatchObject({
+        id: 'channel-legacy-profile',
+        displayName: '迁移渠道新名称',
+        providerId: 'custom',
+      });
+      expect(stored.channelSecrets['channel-legacy-profile']).toBe('legacy-secret');
+    });
+  });
+
+  it('批量创建先完整校验，任一项非法时一条都不写', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', channel);
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const failed = await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '重复别名'), chat(channelId, '重复别名')],
+        defaultProfileIndex: 0,
+      });
+      const listed = await rpc(host, 'model.list');
+
+      expect(failed).toHaveProperty('error');
+      expect(listed).toMatchObject({ result: { profiles: [] } });
+    });
+  });
+
+  it('新建拒绝未分类用途和未支持的渠道协议', async () => {
+    await withHost(async (host) => {
+      const invalidChannel = await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        protocol: 'unknown',
+      });
+      const saved = await rpc(host, 'model.channel.upsert', channel);
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const invalidProfile = await rpc(host, 'model.profile.create-many', {
+        profiles: [
+          {
+            ...chat(channelId, '待分类'),
+            purpose: 'unclassified',
+            defaults: {},
+          },
+        ],
+      });
+      const invalidUrls = await Promise.all(
+        ['not-a-url', 'file:///tmp/models'].map((baseUrl) =>
+          rpc(host, 'model.channel.upsert', {
+            ...channel,
+            displayName: `非法端点 ${baseUrl}`,
+            baseUrl,
+          }),
+        ),
+      );
+      const listed = await rpc(host, 'model.list');
+
+      expect(invalidChannel).toHaveProperty('error');
+      expect(invalidUrls.every((reply) => 'error' in reply)).toBe(true);
+      expect(invalidProfile).toHaveProperty('error');
+      expect(listed).toMatchObject({ result: { profiles: [] } });
+    });
+  });
+
+  it('同远端模型可批量保存多个变体，并显式指定默认对话模型', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', channel);
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '严谨'), chat(channelId, '创意')],
+        defaultProfileIndex: 0,
+      });
+      const result = (created as { result: { ids: string[]; currentId: string } }).result;
+      const listed = await rpc(host, 'model.list');
+
+      expect(new Set(result.ids).size).toBe(2);
+      expect(result.currentId).toBe(result.ids[0]);
+      expect(listed).toMatchObject({
+        result: {
+          currentId: result.ids[0],
+          profiles: [
+            { remoteModelId: 'llama3.2', displayName: '严谨' },
+            { remoteModelId: 'llama3.2', displayName: '创意' },
+          ],
+        },
+      });
+    });
+  });
+
+  it('删除模型返回并清理真实引用，旧单层写入方法不再存在', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', channel);
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '默认模型')],
+        defaultProfileIndex: 0,
+      });
+      const profileId = (created as { result: { ids: string[] } }).result.ids[0]!;
+      await rpc(host, 'capability.set-model', {
+        id: 'memory',
+        key: 'topos.memory:organizer',
+        profileId,
+      });
+
+      const removed = await rpc(host, 'model.profile.remove', { profileId });
+      const listed = await rpc(host, 'model.list');
+      const legacy = await rpc(host, 'model.upsert', {});
+
+      expect(removed).toMatchObject({
+        result: {
+          profileIds: [profileId],
+          clearedCurrent: true,
+          clearedBindings: ['topos.memory:organizer'],
+        },
+      });
+      expect(listed).toMatchObject({ result: { currentId: null, profiles: [] } });
+      expect(legacy).toMatchObject({ error: { code: -32601 } });
+    });
+  });
+
+  it('删除渠道级联删除多个模型、默认选择、能力绑定与渠道密钥', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', {
+        ...channel,
+        auth: 'bearer',
+        apiKey: 'channel-secret',
+      });
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '默认'), chat(channelId, '整理')],
+        defaultProfileIndex: 0,
+      });
+      const ids = (created as { result: { ids: string[] } }).result.ids;
+      await rpc(host, 'capability.set-model', {
+        id: 'memory',
+        key: 'topos.memory:organizer',
+        profileId: ids[1],
+      });
+
+      const removed = await rpc(host, 'model.channel.remove', { channelId });
+      const listed = await rpc(host, 'model.list');
+
+      expect(removed).toMatchObject({
+        result: {
+          channelId,
+          profileIds: ids,
+          clearedCurrent: true,
+          clearedBindings: ['topos.memory:organizer'],
+        },
+      });
+      expect(listed).toMatchObject({
+        result: { currentId: null, channels: [], profiles: [] },
+      });
+      expect((await readModelDoc(host.process.docs)).bindings).toEqual({});
+      expect(JSON.stringify(listed)).not.toContain('channel-secret');
+    });
+  });
+
+  it('拒绝把 Embedding 配置选为默认对话模型', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', channel);
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '对话'), embedding(channelId, '向量')],
+        defaultProfileIndex: 0,
+      });
+      const ids = (created as { result: { ids: string[] } }).result.ids;
+
+      const selected = await rpc(host, 'model.select', { profileId: ids[1] });
+      const listed = await rpc(host, 'model.list');
+
+      expect(selected).toHaveProperty('error');
+      expect(listed).toMatchObject({ result: { currentId: ids[0] } });
+    });
+  });
+
+  it('修改分类只清理用户确认过的最新引用，并拒绝并发新增的未确认引用', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', channel);
+      const channelId = (saved as { result: { id: string } }).result.id;
+      const created = await rpc(host, 'model.profile.create-many', {
+        profiles: [chat(channelId, '将改分类')],
+        defaultProfileIndex: 0,
+      });
+      const id = (created as { result: { ids: string[] } }).result.ids[0]!;
+      const draft = { id, ...embedding(channelId, '将改分类') };
+
+      const refused = await rpc(host, 'model.profile.update', draft);
+      const unchanged = await rpc(host, 'model.list');
+      await rpc(host, 'capability.set-model', {
+        id: 'memory',
+        key: 'topos.memory:organizer',
+        profileId: id,
+      });
+      const staleConfirmation = await rpc(host, 'model.profile.update', {
+        ...draft,
+        confirmedIncompatibleReferences: ['默认对话模型'],
+      });
+      const afterStaleConfirmation = await readModelDoc(host.process.docs);
+      const accepted = await rpc(host, 'model.profile.update', {
+        ...draft,
+        confirmedIncompatibleReferences: ['默认对话模型', '记忆整理模型'],
+      });
+      const changed = await rpc(host, 'model.list');
+
+      expect(refused).toMatchObject({
+        error: {
+          data: {
+            code: 'MODEL_REFERENCES_INCOMPATIBLE',
+            references: ['默认对话模型'],
+          },
+        },
+      });
+      expect(unchanged).toMatchObject({ result: { currentId: id } });
+      expect(staleConfirmation).toMatchObject({
+        error: {
+          data: {
+            code: 'MODEL_REFERENCES_INCOMPATIBLE',
+            references: ['默认对话模型', '记忆整理模型'],
+          },
+        },
+      });
+      expect(afterStaleConfirmation).toMatchObject({
+        currentId: id,
+        bindings: { 'topos.memory:organizer': id },
+      });
+      expect(accepted).toMatchObject({
+        result: { id, clearedReferences: ['默认对话模型', '记忆整理模型'] },
+      });
+      expect(changed).toMatchObject({
+        result: { currentId: null, profiles: [{ id, purpose: 'embedding' }] },
+      });
+    });
+  });
+
+  it('Bearer 渠道没有密钥时目录同步当场拒绝', async () => {
+    await withHost(async (host) => {
+      const saved = await rpc(host, 'model.channel.upsert', { ...channel, auth: 'bearer' });
+      const channelId = (saved as { result: { id: string } }).result.id;
+
+      const catalog = await rpc(host, 'model.catalog.list', { channelId });
+
+      expect(catalog).toHaveProperty('error');
+    });
+  });
+
+  it('标准模型目录去重排序，并标出同一远端模型已有多少配置', async () => {
+    const server = createServer((request, response) => {
+      if (request.url === '/v1/models' && request.headers.authorization === 'Bearer catalog-key') {
+        response.writeHead(200, { 'content-type': 'application/json' });
+        response.end(
+          JSON.stringify({
+            object: 'list',
+            data: [
+              { id: 'z-model', object: 'model', created: 1, owned_by: 'local' },
+              { id: 'a-model', object: 'model', created: 1, owned_by: 'local' },
+              { id: 'a-model', object: 'model', created: 1, owned_by: 'local' },
+            ],
+          }),
+        );
+        return;
+      }
+      response.writeHead(401, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: { message: 'unauthorized', type: 'auth' } }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('测试服务没有端口');
+    }
+
+    try {
+      await withHost(async (host) => {
+        const saved = await rpc(host, 'model.channel.upsert', {
+          ...channel,
+          auth: 'bearer',
+          apiKey: 'catalog-key',
+          baseUrl: `http://127.0.0.1:${String(address.port)}/v1`,
+        });
+        const channelId = (saved as { result: { id: string } }).result.id;
+        await rpc(host, 'model.profile.create-many', {
+          profiles: [
+            { ...chat(channelId, '目录变体一'), remoteModelId: 'a-model' },
+            { ...chat(channelId, '目录变体二'), remoteModelId: 'a-model' },
+          ],
+          defaultProfileIndex: 0,
+        });
+
+        const catalog = await rpc(host, 'model.catalog.list', { channelId });
+
+        const deniedChannel = await rpc(host, 'model.channel.upsert', {
+          ...channel,
+          displayName: '错误凭证渠道',
+          auth: 'bearer',
+          apiKey: 'wrong-key',
+          baseUrl: `http://127.0.0.1:${String(address.port)}/v1`,
+        });
+        const denied = await rpc(host, 'model.catalog.list', {
+          channelId: (deniedChannel as { result: { id: string } }).result.id,
+        });
+
+        expect(catalog).toMatchObject({
+          result: [
+            { id: 'a-model', ownedBy: 'local', configuredCount: 2 },
+            { id: 'z-model', ownedBy: 'local', configuredCount: 0 },
+          ],
+        });
+        expect(denied).toHaveProperty('error');
+      });
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error === undefined ? resolve() : reject(error))),
+      );
+    }
+  });
+});
+import { createServer } from 'node:http';

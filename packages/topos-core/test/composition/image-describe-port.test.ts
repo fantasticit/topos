@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_MODEL_DOC,
   selectModelBinding,
+  upsertModelChannel,
   upsertModelProfile,
 } from '@/composition/model-profiles';
 import type { ModelProfileDoc } from '@/composition/model-profiles';
@@ -40,14 +41,29 @@ function visionPortOf(doc: ModelProfileDoc, options: ImageDescribeOptions) {
 
 const PROFILE = {
   id: 'v1',
+  channelId: 'channel-1',
   displayName: '视觉',
-  baseUrl: 'http://127.0.0.1:11434/v1',
-  model: 'qwen-vl',
+  remoteModelId: 'qwen-vl',
+  purpose: 'chat' as const,
+  inputModalities: ['text', 'image'] as const,
+  outputModalities: ['text'] as const,
+  defaults: { purpose: 'chat' as const },
   fillUsage: [],
 };
 
 function configured() {
-  return selectModelBinding(upsertModelProfile(EMPTY_MODEL_DOC, PROFILE, 'sk-测试'), SEEING, 'v1')!;
+  const channel = upsertModelChannel(
+    EMPTY_MODEL_DOC,
+    {
+      id: 'channel-1',
+      displayName: '视觉渠道',
+      protocol: 'openai-compatible',
+      baseUrl: 'http://127.0.0.1:11434/v1',
+      auth: 'bearer',
+    },
+    'sk-测试',
+  );
+  return selectModelBinding(upsertModelProfile(channel, PROFILE), SEEING, 'v1')!;
 }
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
@@ -105,24 +121,28 @@ describe('图像理解那一次外发', () => {
     expect(headers.Authorization).toBe('Bearer sk-测试');
   });
 
-  /**
-   * **没有密钥的档案不发那个头。**
-   *
-   * 本地端点（Ollama、LM Studio）不校验凭据，`boundModelProfile` 因此对无密钥档案给
-   * 空串。空串原样拼进去就是 `Bearer `——那等于告诉端点"我带了凭据，只是它是空的"，
-   * 而有些端点对前者的回答是 401。主传输层早就是这么处置的
-   * （`model/openai/transport.ts` 的 `credentialOptions`），这条平行的手写 fetch 之前漏了。
-   */
-  it('档案没配密钥时根本不带鉴权头，而不是发一个空的 Bearer', async () => {
+  it('无认证渠道不发 Authorization', async () => {
+    const channel = upsertModelChannel(
+      EMPTY_MODEL_DOC,
+      {
+        id: 'channel-1',
+        displayName: '无认证视觉渠道',
+        protocol: 'openai-compatible',
+        baseUrl: 'http://127.0.0.1:11434/v1',
+        auth: 'none',
+      },
+      undefined,
+    );
+    const doc = selectModelBinding(upsertModelProfile(channel, PROFILE), SEEING, PROFILE.id)!;
     const stub = fetchStub(ANSWER);
-    const doc = selectModelBinding(upsertModelProfile(EMPTY_MODEL_DOC, PROFILE, ''), SEEING, 'v1')!;
-    const port = visionPortOf(doc, { fetchImpl: stub.impl });
 
-    await port!.describe!({ bytes: PNG, mediaType: 'image/png' });
+    await visionPortOf(doc, { fetchImpl: stub.impl })!.describe!({
+      bytes: PNG,
+      mediaType: 'image/png',
+    });
 
     const headers = stub.calls[0]?.init.headers as Record<string, string>;
     expect(headers.Authorization).toBeUndefined();
-    expect(JSON.stringify(headers)).not.toContain('Bearer');
   });
 
   it('问题原样带上；不给问题时也不发空串——那等于什么都没问', async () => {

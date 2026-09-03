@@ -45,10 +45,11 @@ function renderStep(onCreateWorkspace: (workspaceId: string, root?: string) => v
       displayName="老赵"
       workspaces={[]}
       models={[{ id: 'm1', name: 'm1' } as never]}
+      modelChannels={[]}
       onSaveName={() => undefined}
       onSkipName={() => undefined}
       onCreateWorkspace={onCreateWorkspace}
-      onSaveModel={() => undefined}
+      onModelAction={async () => undefined}
     />,
   );
 }

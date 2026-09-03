@@ -8,7 +8,7 @@
  * **上下文延续不靠"调了两次没报错"来验。** 假端点把每次收到的请求原样留着，
  * 断言直接落在第二轮请求的模型历史上：第一轮的问、第一轮的答，两条都得在里面。
  */
-import { openSessionLog } from '@topos/core';
+import { openSessionLog, SYSTEM_CONFIG_KEY } from '@topos/core';
 import type { ModelMessage, ModelStreamChunk, TransportRequest } from '@topos/core';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -66,6 +66,54 @@ function home(): TempHome {
   const made = makeHome();
   homes.push(made);
   return made;
+}
+
+async function plantChatDefaults(temp: TempHome): Promise<void> {
+  const env = temp.env();
+  const runtime = openProcess({ home: readConfig(env).home, env });
+  try {
+    await runtime.docs.write(
+      SYSTEM_CONFIG_KEY,
+      JSON.stringify({
+        version: 2,
+        workspaces: [],
+        models: {
+          currentId: 'p1',
+          bindings: {},
+          channels: [
+            {
+              id: 'c1',
+              displayName: '测试渠道',
+              protocol: 'openai-compatible',
+              baseUrl: 'http://127.0.0.1:9',
+              auth: 'bearer',
+            },
+          ],
+          channelSecrets: { c1: 'test-key' },
+          profiles: [
+            {
+              id: 'p1',
+              channelId: 'c1',
+              displayName: '默认配置',
+              remoteModelId: 'test-model',
+              purpose: 'chat',
+              inputModalities: ['text'],
+              outputModalities: ['text'],
+              defaults: {
+                purpose: 'chat',
+                temperature: 0.2,
+                topP: 0.8,
+                maxOutputTokens: 4096,
+              },
+              fillUsage: [],
+            },
+          ],
+        },
+      }),
+    );
+  } finally {
+    runtime.dispose();
+  }
 }
 
 /** 跑一整场对话：真运行时 + 假端点，输入按脚本喂进去。 */
@@ -262,11 +310,21 @@ describe('`/new` 与 `/clear` 是两件事，差别落在模型历史上（tasks
 
 describe('`/model` 与 `/ws` 落在真的运行时上（tasks 2.5 / 2.7）', () => {
   it('`/model` 换掉的是下一轮真的发给端点的那个模型名', async () => {
-    const { model } = await converse(['一', '/model model-b', '二'], [saysTurn('好')]);
+    const temp = home();
+    await plantChatDefaults(temp);
+    const { model } = await converse(['一', '/model model-b', '二'], [saysTurn('好')], { temp });
 
     // 端点收到的模型名，不是我们自己记的一份状态。
     expect(model.requests[0]?.model).toBe('test-model');
     expect(model.requests[1]?.model).toBe('model-b');
+    expect(model.requests[0]).toMatchObject({
+      temperature: 0.2,
+      topP: 0.8,
+      maxOutputTokens: 4096,
+    });
+    expect(model.requests[1]?.temperature).toBeUndefined();
+    expect(model.requests[1]?.topP).toBeUndefined();
+    expect(model.requests[1]?.maxOutputTokens).toBeUndefined();
   });
 
   it('`/ws` 列出的是真实存在的工作区，并标出当前这个', async () => {

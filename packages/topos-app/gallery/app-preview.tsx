@@ -90,17 +90,27 @@ const WORKSPACES: readonly ListedWorkspace[] = [
 const MODELS: readonly ListedModel[] = [
   {
     id: 'sonnet',
+    channelId: 'anthropic',
+    channelDisplayName: 'Anthropic 兼容渠道',
     displayName: 'Claude Sonnet',
-    baseUrl: 'http://127.0.0.1:4000',
-    model: 'claude-sonnet-5',
-    apiKeySet: true,
+    remoteModelId: 'claude-sonnet-5',
+    purpose: 'chat',
+    inputModalities: ['text'],
+    outputModalities: ['text'],
+    defaults: { purpose: 'chat' },
+    references: ['默认对话模型'],
   },
   {
     id: 'opus',
+    channelId: 'anthropic',
+    channelDisplayName: 'Anthropic 兼容渠道',
     displayName: 'Claude Opus',
-    baseUrl: 'http://127.0.0.1:4000',
-    model: 'claude-opus-5',
-    apiKeySet: true,
+    remoteModelId: 'claude-opus-5',
+    purpose: 'chat',
+    inputModalities: ['text'],
+    outputModalities: ['text'],
+    defaults: { purpose: 'chat' },
+    references: [],
   },
 ];
 

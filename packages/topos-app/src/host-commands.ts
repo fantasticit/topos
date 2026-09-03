@@ -116,6 +116,7 @@ async function loadInitial(
     type: 'hydrate',
     workspaces,
     models: modelDoc.profiles,
+    modelChannels: modelDoc.channels,
     currentModelId: modelDoc.currentId,
     capabilities,
     kernelPlugins,
@@ -561,9 +562,10 @@ export function retrievePayloadOf(
 export function modelListOf(value: unknown): {
   currentModelId: string | null;
   models: ListedModel[];
+  channels: import('./live-state.js').ListedModelChannel[];
 } {
   const parsed = asModelDoc(value);
-  return { currentModelId: parsed.currentId, models: parsed.profiles };
+  return { currentModelId: parsed.currentId, models: parsed.profiles, channels: parsed.channels };
 }
 
 async function listTeams(bridge: HostBridge, scope: { workspaceId: string }): Promise<string[]> {

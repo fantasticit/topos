@@ -139,6 +139,8 @@ export interface AgentConfig extends ToolSuiteConfig {
   readonly maxTurns?: number | undefined;
   readonly maxToolFailures?: number | undefined;
   readonly maxOutputTokens?: number | undefined;
+  readonly temperature?: number | undefined;
+  readonly topP?: number | undefined;
   readonly invariant?: InvariantOptions | undefined;
   readonly kindOf?: ToolKindResolver | undefined;
   readonly now?: (() => number) | undefined;
@@ -493,6 +495,8 @@ function runLoop(
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
     ...(config.maxToolFailures === undefined ? {} : { maxToolFailures: config.maxToolFailures }),
     ...(config.maxOutputTokens === undefined ? {} : { maxOutputTokens: config.maxOutputTokens }),
+    ...(config.temperature === undefined ? {} : { temperature: config.temperature }),
+    ...(config.topP === undefined ? {} : { topP: config.topP }),
     ...(config.invariant === undefined ? {} : { invariant: config.invariant }),
     ...(config.kindOf === undefined ? {} : { kindOf: config.kindOf }),
     ...(config.now === undefined ? {} : { now: config.now }),

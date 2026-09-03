@@ -299,13 +299,28 @@ describe('控制面响应解析', () => {
       if (method === 'model.list') {
         return {
           currentId: 'p1',
+          channels: [
+            {
+              id: 'c1',
+              displayName: 'one',
+              baseUrl: 'http://127.0.0.1',
+              protocol: 'openai-compatible',
+              auth: 'bearer',
+              apiKeySet: true,
+            },
+          ],
           profiles: [
             {
               id: 'p1',
+              channelId: 'c1',
+              channelDisplayName: 'one',
               displayName: 'd',
-              baseUrl: 'http://127.0.0.1',
-              model: 'm',
-              apiKeySet: true,
+              remoteModelId: 'm',
+              purpose: 'chat',
+              inputModalities: ['text'],
+              outputModalities: ['text'],
+              defaults: { purpose: 'chat' },
+              references: [],
             },
             'nope',
           ],
@@ -329,7 +344,7 @@ describe('控制面响应解析', () => {
     expect([
       state.workspaces[0]?.id,
       state.sessions[0]?.sessionId,
-      state.models[0]?.apiKeySet,
+      state.modelChannels[0]?.apiKeySet,
     ]).toEqual(['w1', 'sx', true]);
     /*
      * **资料库那一栏单问一次。**

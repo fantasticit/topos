@@ -32,7 +32,9 @@ import {
   readSystemConfig,
   writeBootstrap,
   type BootstrapDeps,
+  type ChatModelDefaults,
   type ProcessContext,
+  type ResolvedModelProfile,
 } from '@topos/core';
 import type { SettingSource, SettingSources } from '@topos/doctor';
 
@@ -78,11 +80,35 @@ export interface CliConfigDoc {
 
 export interface ResolvedSettings extends ToposConfig {
   readonly sources: SettingSources;
+  readonly chatModelDefaults: Omit<ChatModelDefaults, 'purpose'>;
   /**
    * 读配置过程中的异常。**绝不静默**：一个坏掉的配置文档若被当成"没配过"，
    * 用户看到的是「我明明配过密钥」与「缺少模型端点配置」同时成立。
    */
   readonly warnings: readonly string[];
+}
+
+function chatDefaultsOf(
+  profile: ResolvedModelProfile | undefined,
+): Omit<ChatModelDefaults, 'purpose'> {
+  if (profile?.defaults.purpose !== 'chat') {
+    return {};
+  }
+  const { temperature, topP, maxOutputTokens } = profile.defaults;
+  return {
+    ...(temperature === undefined ? {} : { temperature }),
+    ...(topP === undefined ? {} : { topP }),
+    ...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
+  };
+}
+
+function selectedChatDefaults(
+  profile: ResolvedModelProfile | undefined,
+  explicitModel: string | undefined,
+): Omit<ChatModelDefaults, 'purpose'> {
+  return explicitModel !== undefined && explicitModel !== profile?.remoteModelId
+    ? {}
+    : chatDefaultsOf(profile);
 }
 
 /**
@@ -223,26 +249,28 @@ function pick(
   return { value: undefined, source: 'default' };
 }
 
-/**
- * 端点齐不齐。
- *
- * **凭据不是必填项**：本地端点（Ollama、LM Studio、vLLM）不校验它，把它算进
- * `missing` 等于让那类用户永远看着一句"还没配模型"，而他要填的东西端点根本不看。
- * 缺它就按空串走，传输层那边会连鉴权头一起省掉。
- */
 function endpointOf(
   base: { value: string | undefined; source: SettingSource },
   key: { value: string | undefined; source: SettingSource },
   model: { value: string | undefined; source: SettingSource },
+  auth: 'bearer' | 'none',
 ): { endpoint: ModelEndpointConfig | undefined; missing: readonly string[] } {
   const missing = [
     ...(base.value === undefined ? [ENV_KEYS.baseUrl] : []),
+    ...(auth === 'bearer' && key.value === undefined ? [ENV_KEYS.apiKey] : []),
     ...(model.value === undefined ? [ENV_KEYS.model] : []),
   ];
   return {
     endpoint:
-      base.value !== undefined && model.value !== undefined
-        ? { baseUrl: base.value, apiKey: key.value ?? '', model: model.value }
+      base.value !== undefined &&
+      (auth === 'none' || key.value !== undefined) &&
+      model.value !== undefined
+        ? {
+            baseUrl: base.value,
+            apiKey: key.value ?? '',
+            model: model.value,
+            ...(auth === 'none' ? { auth } : {}),
+          }
         : undefined,
     missing,
   };
@@ -288,15 +316,22 @@ export async function resolveSettings(
     nonBlank(env[ENV_KEYS.baseUrl]),
     nonBlank(shared?.profile.baseUrl) ?? nonBlank(stored.baseUrl),
   );
+  const environmentApiKey = nonBlank(env[ENV_KEYS.apiKey]);
+  const auth = environmentApiKey === undefined ? (shared?.profile.auth ?? 'bearer') : 'bearer';
   const apiKey = pick(
-    nonBlank(env[ENV_KEYS.apiKey]),
-    nonBlank(shared?.apiKey) ?? nonBlank(stored.apiKey),
+    environmentApiKey,
+    shared?.profile.auth === 'none'
+      ? undefined
+      : (nonBlank(shared?.apiKey) ?? nonBlank(stored.apiKey)),
   );
+  const explicitModel = nonBlank(env[ENV_KEYS.model]);
   const model = pick(
-    nonBlank(env[ENV_KEYS.model]),
-    nonBlank(shared?.profile.model) ?? nonBlank(stored.model),
+    explicitModel,
+    nonBlank(shared?.profile.remoteModelId) ?? nonBlank(stored.model),
   );
-  const { endpoint, missing } = endpointOf(baseUrl, apiKey, model);
+  const { endpoint, missing } = endpointOf(baseUrl, apiKey, model, auth);
+  // 模型预设属于那份稳定档案，`TOPOS_MODEL` 指向其他模型时没有这份预设。
+  const chatModelDefaults = selectedChatDefaults(shared?.profile, explicitModel);
 
   const workspace = pick(nonBlank(env[ENV_KEYS.workspace]), await readSelection(runtime));
 
@@ -322,6 +357,7 @@ export async function resolveSettings(
     workspaceId: workspace.value ?? DEFAULT_WORKSPACE_ID,
     endpoint,
     missing,
+    chatModelDefaults,
     fillUsage: fromEnv.fillUsage.length > 0 ? fromEnv.fillUsage : fallback.fillUsage,
     contextWindow: fromEnv.contextWindow ?? fallback.contextWindow,
     usageScope: fromEnv.usageScope ?? fallback.usageScope,

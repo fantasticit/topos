@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import type { AppSettings } from './AppSettings.js';
 import type { AppAction, AppState } from './app-state.js';
 import type { HostActions } from './host-actions.js';
-import type { ListedModel } from './live-state.js';
+import type { ListedModel, ListedModelChannel } from './live-state.js';
 import type { DiagnosticsPort } from './use-observability.js';
 import type { MemoryPort } from './use-memory.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
@@ -24,9 +24,11 @@ export function settingsPanelPropsOf(
   dispatch: (action: AppAction) => void,
   shell: {
     readonly models: readonly ListedModel[];
+    readonly modelChannels: readonly ListedModelChannel[];
     readonly currentModelId: string | null;
+    readonly lastError: string;
     readonly userName: string;
-    readonly onSaveModel: (draft: Record<string, unknown>) => void;
+    readonly onModelAction: (method: string, params: Record<string, unknown>) => Promise<unknown>;
     readonly onSaveName: (displayName: string) => void;
     readonly onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
     readonly actions?: HostActions | undefined;
@@ -48,8 +50,10 @@ export function settingsPanelPropsOf(
       saveAppShortcuts(shortcuts);
     },
     models: shell.models,
+    modelChannels: shell.modelChannels,
     currentModelId: shell.currentModelId,
-    onSaveModel: shell.onSaveModel,
+    lastError: shell.lastError,
+    onModelAction: shell.onModelAction,
     displayName: shell.userName,
     onSaveName: shell.onSaveName,
     ...(shell.onSaveComposerSendShortcut === undefined

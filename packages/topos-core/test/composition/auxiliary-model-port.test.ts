@@ -12,25 +12,37 @@ import {
 import {
   EMPTY_MODEL_DOC,
   selectModelBinding,
+  upsertModelChannel,
   upsertModelProfile,
 } from '@/composition/model-profiles';
 import type { ModelTransport, TransportContext } from '@/model/types';
 
 const PROFILE = {
   id: 'auxiliary-model',
+  channelId: 'channel-1',
   displayName: 'Auxiliary model',
-  baseUrl: 'http://127.0.0.1:8080/v1',
-  model: 'auxiliary-model',
+  remoteModelId: 'auxiliary-model',
+  purpose: 'chat' as const,
+  inputModalities: ['text'] as const,
+  outputModalities: ['text'] as const,
+  defaults: { purpose: 'chat' as const },
   fillUsage: [],
 };
 
 function configured() {
+  const channel = upsertModelChannel(
+    EMPTY_MODEL_DOC,
+    {
+      id: 'channel-1',
+      displayName: '辅助模型渠道',
+      protocol: 'openai-compatible',
+      baseUrl: 'http://127.0.0.1:8080/v1',
+      auth: 'bearer',
+    },
+    'secret',
+  );
   return selectModelBinding(
-    selectModelBinding(
-      upsertModelProfile(EMPTY_MODEL_DOC, PROFILE, 'secret'),
-      'embedding',
-      PROFILE.id,
-    )!,
+    selectModelBinding(upsertModelProfile(channel, PROFILE), 'embedding', PROFILE.id)!,
     'organizer',
     PROFILE.id,
   )!;
@@ -78,8 +90,14 @@ describe('辅助模型外发', () => {
       '完成：整理',
     );
     expect(received).toEqual([
-      { profile: PROFILE, apiKey: 'secret' },
-      { profile: PROFILE, apiKey: 'secret' },
+      {
+        profile: { ...PROFILE, baseUrl: 'http://127.0.0.1:8080/v1', auth: 'bearer' },
+        apiKey: 'secret',
+      },
+      {
+        profile: { ...PROFILE, baseUrl: 'http://127.0.0.1:8080/v1', auth: 'bearer' },
+        apiKey: 'secret',
+      },
     ]);
   });
 
@@ -103,6 +121,28 @@ describe('辅助模型外发', () => {
       },
     ]);
     await expect(provider.embed(['甲', '乙'])).rejects.toThrow(/1.*2/u);
+  });
+
+  it('向量维度从模型预设进入请求', async () => {
+    const calls: unknown[] = [];
+    const provider = createEmbeddingProvider(
+      {
+        ...PROFILE,
+        purpose: 'embedding',
+        defaults: { purpose: 'embedding', dimensions: 1024 },
+      },
+      {
+        id: 'transport',
+        embed: async (request) => {
+          calls.push(request);
+          return request.input.map(() => [0.1]);
+        },
+      },
+    );
+
+    await provider.embed(['甲']);
+
+    expect(calls).toEqual([{ model: 'auxiliary-model', input: ['甲'], dimensions: 1024 }]);
   });
 
   it('文本补全固定采样参数，并合并宿主与单次调用的中止信号', async () => {

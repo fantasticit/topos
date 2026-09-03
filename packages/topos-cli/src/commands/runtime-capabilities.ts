@@ -82,6 +82,7 @@ async function modelPortsOf(
     createOpenAITransport({
       baseUrl: profile.baseUrl,
       apiKey,
+      auth: profile.auth,
       fillUsage: profile.fillUsage as readonly UsageField[],
     });
   return {

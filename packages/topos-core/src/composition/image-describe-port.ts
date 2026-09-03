@@ -31,8 +31,8 @@
  * （`ModelMessage` 的 `PROVENANCE`），而这里发的不是对话，是一次旁路问答。它的**结果**
  * 以工具返回值进历史，「模型可见即已记录」由那条路保证。
  */
-import { boundModelProfile, credentialHeaders } from './model-profiles.js';
-import type { ModelProfile, ModelProfileDoc } from './model-profiles.js';
+import { boundModelProfile } from './model-profiles.js';
+import type { ModelProfileDoc, ResolvedModelProfile } from './model-profiles.js';
 
 /**
  * 不给问题时问什么。
@@ -68,13 +68,9 @@ export interface ImageDescribeOptions {
  *
  * **`key` 由调用方给**：它是声明这块能力的那个插件包导出的绑定键，core 不认识它。
  *
- * 两种「没配」（没指派、指派的档案删了）在 `boundModelProfile` 那边合成同一个 `undefined`，
- * 而组合根据它决定**装不装那件工具**——装上一条问了必然失败的路，模型会反复重试直到把
- * 步数耗光（本仓真实发生过，用户实测「十四次调用」那一回）。
- *
- * **「密钥没填」不再算没配**：本地端点不校验凭据，档案配全了就装得上。云端点缺凭据时
- * 这条路装得上、跑起来由端点回一条鉴权失败——那条失败点名的就是凭据，比这里当场不装
- * 更说得清；代价是它不再被这道闸拦住。
+ * 三种「没配」（没指派、指派的档案删了、密钥没填）在 `boundModelProfile` 那边合成同一个
+ * `undefined`，而组合根据它决定**装不装那件工具**——装上一条问了必然失败的路，模型会
+ * 反复重试直到把步数耗光（本仓真实发生过，用户实测「十四次调用」那一回）。
  *
  * **不拿主力模型顶上**：把哪张截图发给谁，是用户要点头的事。
  */
@@ -91,7 +87,7 @@ export function imageDescriberFor(
 
 /** 真正那一次外发：chat completions + data URL。**档案与凭据在这一刻就闭进去了**。 */
 export function createImageDescriber(
-  profile: ModelProfile,
+  profile: ResolvedModelProfile,
   apiKey: string,
   options: ImageDescribeOptions = {},
 ): (input: ImageDescribeCall) => Promise<string> {
@@ -99,8 +95,11 @@ export function createImageDescriber(
   return async (input: ImageDescribeCall): Promise<string> => {
     const response = await fetchImpl(`${profile.baseUrl}/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...credentialHeaders(apiKey) },
-      body: JSON.stringify(bodyOf(profile.model, input)),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(profile.auth === 'bearer' ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body: JSON.stringify(bodyOf(profile.remoteModelId, input)),
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     });
     const text = await response.text();

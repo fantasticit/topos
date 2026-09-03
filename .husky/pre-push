@@ -1,3 +1,3 @@
 # 显式登记的文件运行精确用例；其余改动保留所属包脚本及覆盖率棘轮。
 # 产线改动还会补生产构建、运行时反向依赖与跨包源码审计。
-node tools/affected-tests.mjs "$@"
+node tools/pre-push.mjs "$@"

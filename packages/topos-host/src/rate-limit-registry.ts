@@ -27,7 +27,11 @@
  * 讲的是同一件事。
  */
 import { createModelRateLimiter, type ModelRateLimiter } from '@topos/core/rate-limit';
-import type { ModelProfile } from '@topos/core';
+
+export interface RateLimitedModelProfile {
+  readonly baseUrl: string;
+  readonly rpmLimit?: number | undefined;
+}
 
 /**
  * 进程级缓存。**一个进程一份**：桌面端一个进程服务所有会话，而端点的额度也是按
@@ -43,12 +47,12 @@ const limiters = new Map<string, ModelRateLimiter>();
  * 数字不同，而一张过期的表比没有表更危险（它会让人以为限流生效了）。
  */
 export function rateLimiterFor(
-  profile: ModelProfile,
+  profile: RateLimitedModelProfile,
   apiKey: string,
 ): ModelRateLimiter | undefined {
   const limit = profile.rpmLimit;
   /*
-   * 坏值在这里**退化成不限流**，不抛。`model.upsert` 那道校验绕得过去——`config.json`
+   * 坏值在这里**退化成不限流**，不抛。`model.profile.update` 那道校验绕得过去——`config.json`
    * 用户手改得到——而 core 对坏参数是**装配期抛**，那会把每一次运行都带走。
    *
    * 判定只此一处：另在装配处补一份的话，两份迟早分叉，而分叉的那一天没有任何地方会说。

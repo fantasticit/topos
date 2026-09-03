@@ -6,6 +6,7 @@ import type { ListedModel } from './live-state.js';
 import { useDismiss } from './use-dismiss.js';
 import { cx } from './cx.js';
 import styles from './composer-menu.module.css';
+import { compatibleChatModels } from './model-compatibility.js';
 
 /**
  * 面板往哪个方向开、贴哪一边。
@@ -17,6 +18,18 @@ import styles from './composer-menu.module.css';
  * 缺省是 `'up-end'`，即输入框工具条今天的行为——不传这个参数的调用点一个像素都不变。
  */
 export type ComposerModelPlacement = 'up-end' | 'up-start' | 'down-start';
+
+function channelGroups(models: readonly ListedModel[]) {
+  const groups = new Map<string, ListedModel[]>();
+  for (const model of models) {
+    groups.set(model.channelId, [...(groups.get(model.channelId) ?? []), model]);
+  }
+  return [...groups].map(([channelId, entries]) => ({
+    channelId,
+    label: entries[0]?.channelDisplayName ?? '',
+    entries,
+  }));
+}
 
 export function ComposerModel(props: {
   models: readonly ListedModel[];
@@ -39,10 +52,13 @@ export function ComposerModel(props: {
   onConfigure: () => void;
 }) {
   const placement: ComposerModelPlacement = props.placement ?? 'up-end';
+  const models = compatibleChatModels(props.models);
+  const groups = channelGroups(models);
   const [open, setOpen] = useState(false);
   const root = useDismiss(open, () => {
     setOpen(false);
   });
+  // 待分类的迁移模型不能再次选择，但它若已是默认值，标题仍必须如实显示。
   const current = props.models.find((model) => model.id === props.currentModelId);
   return (
     <div className={styles.wrap} ref={root}>
@@ -76,26 +92,31 @@ export function ComposerModel(props: {
           {...(props.maxHeight === undefined ? {} : { style: { maxHeight: props.maxHeight } })}
         >
           <div className={styles.list}>
-            {props.models.map((model) => {
-              const selected = model.id === props.currentModelId;
-              return (
-                <Button
-                  key={model.id}
-                  type="text"
-                  block
-                  className={cx(styles.row, selected && styles.rowActive)}
-                  data-model-option={model.id}
-                  data-model-current={String(selected)}
-                  onClick={() => {
-                    props.onSelect(model.id);
-                    setOpen(false);
-                  }}
-                >
-                  <span className={styles.name}>{model.displayName}</span>
-                  {selected ? <Check size={14} className={styles.trail ?? ''} /> : null}
-                </Button>
-              );
-            })}
+            {groups.map((group) => (
+              <div key={group.channelId} data-model-channel-group={group.channelId}>
+                <div className={styles.sectionLabel}>{group.label}</div>
+                {group.entries.map((model) => {
+                  const selected = model.id === props.currentModelId;
+                  return (
+                    <Button
+                      key={model.id}
+                      type="text"
+                      block
+                      className={cx(styles.row, selected && styles.rowActive)}
+                      data-model-option={model.id}
+                      data-model-current={String(selected)}
+                      onClick={() => {
+                        props.onSelect(model.id);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className={styles.name}>{model.displayName}</span>
+                      {selected ? <Check size={14} className={styles.trail ?? ''} /> : null}
+                    </Button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
           <div className={styles.actions}>
             <Button

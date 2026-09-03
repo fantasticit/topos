@@ -107,6 +107,8 @@ export const TARGETED_TEST_ENTRIES = [
   ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
   ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
+  ['tools/native-windows-test-plan.mjs', ['affected-tests.test.ts']],
+  ['tools/pre-push.mjs', ['affected-tests.test.ts']],
   ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
   ['tools/project-skills.d.mts', ['project-skills.test.ts']],
   ['tools/project-skills.mjs', ['project-skills.test.ts']],
