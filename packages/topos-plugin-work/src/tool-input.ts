@@ -141,6 +141,7 @@ export function updatePatchOf(id: WorkId, input: unknown): PatchOutcome {
     };
   }
   const parallelChildren = fieldOf(input, 'parallelChildren');
+  const hold = fieldOf(input, 'hold');
   const title = stringField(input, 'title');
   const detail = stringField(input, 'detail');
   const parentId = parentIdOf(input);
@@ -158,6 +159,9 @@ export function updatePatchOf(id: WorkId, input: unknown): PatchOutcome {
        * 一次"关掉并行"的调用会被读成"打开并行"，而那正是模型最容易填错的形状之一。
        */
       ...(typeof parallelChildren === 'boolean' ? { parallelChildren } : {}),
+      // 同上一条判据：`'false'` 这个字符串是个真值，照 `!== undefined` 收下的话，
+      // 一次"放下来"的调用会被读成"压住"——而这一格的两种取值代价并不对称。
+      ...(typeof hold === 'boolean' ? { hold } : {}),
       ...(blockReason === undefined ? {} : { blockReason }),
     },
   };

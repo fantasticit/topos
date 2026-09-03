@@ -127,11 +127,16 @@ describe('团长把活派给成员', () => {
   });
 
   /**
-   * **根层恒为串行，且没有开关能放宽它**（`work/gates.ts` 第 1 条：层 = 同一父项下的
-   * 兄弟，而根层没有父项）。团长不知道这件事就会把两个人的活并排建在根层，
-   * 然后在第二次推进时撞上 `layer-busy` 干瞪眼——这正是提示词要说清的那一半。
+   * **两个人的活并排建在根层，两个人都起得来**（`topos-team-orchestration` D4）。
+   *
+   * 这一条上一版断言的是相反的事：根层恒为串行，第二条撞 `layer-busy` 推不动，
+   * 于是团长必须先建一个并行容器再把活挂进去。**那条根层规矩一个字没改**，
+   * 改的是它管谁——层锁是为**流程步骤**设的，而成员的并发单位是**那一位**：
+   * 一个人一次一件，与那件活挂在哪一层无关。
+   *
+   * 下一条用例（同一位的两件活）守住这条放宽没有滑成"随便几件一起开"。
    */
-  it('两条活并排建在根层：第二条推不动，那个人根本没起来', async () => {
+  it('两条活并排建在根层：两个人都起来了，不必先建并行容器', async () => {
     const leader = await makeLeader();
     await leader.create.execute({ id: 'a', title: '写', assignee: 'member', member: '撰稿' }, CTX);
     await leader.create.execute({ id: 'b', title: '核', assignee: 'member', member: '核查' }, CTX);
@@ -139,7 +144,29 @@ describe('团长把活派给成员', () => {
     await leader.update.execute({ id: 'a', status: 'in_progress' }, CTX);
     const second = await leader.update.execute({ id: 'b', status: 'in_progress' }, CTX);
 
+    expect(second.ok).toBe(true);
+    expect(leader.started).toEqual(['a', 'b']);
+    expect(leader.members).toEqual(['撰稿', '核查']);
+  });
+
+  /**
+   * **放宽的是层，不是人。** 同一位的第二件活照样推不动，而拒绝正文要**指名道姓**
+   * 说清那一位此刻在做哪一件——只说一句"忙"的话，团长没有任何线索该去推进谁。
+   */
+  it('同一个人的两条活：第二条推不动，拒绝里点着那一位和那一件', async () => {
+    const leader = await makeLeader();
+    await leader.create.execute({ id: 'a', title: '写', assignee: 'member', member: '撰稿' }, CTX);
+    await leader.create.execute(
+      { id: 'b', title: '再写', assignee: 'member', member: '撰稿' },
+      CTX,
+    );
+
+    await leader.update.execute({ id: 'a', status: 'in_progress' }, CTX);
+    const second = await leader.update.execute({ id: 'b', status: 'in_progress' }, CTX);
+
     expect(second.ok).toBe(false);
+    expect(second.output).toContain('撰稿');
+    expect(second.output).toContain('a');
     expect(leader.started).toEqual(['a']);
   });
 

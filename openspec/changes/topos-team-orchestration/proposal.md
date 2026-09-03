@@ -63,9 +63,9 @@ topos 有调度器的全部零件（`entryProblem`、`dispatchingWorkStore`、`w
 ## Scope
 
 - `@topos/core`：`WorkItemView.assigneeRef`（`protocol/work.ts`，抬次版本 23）。
-- `@topos/plugin-work`：`WorkAssigneeContribution.refOf` / `.concurrencyKey`、`publish.ts`
-  的投影、`gates.ts` 的同层判据、diff 比对。
-- `@topos/plugin-team`：`refOf` / `concurrencyKey` 的实现、黑板游标、自动派发判据、
+- `@topos/plugin-work`：`ExtensionAssignee.ref`（**信封自己带着身份**，见 D1）、`publish.ts`
+  的投影、`gates.ts` 的并发判据、diff 比对。
+- `@topos/plugin-team`：`memberAssignee` 产出那把 `ref`、黑板游标、自动派发判据、
   `prompts/68-team.md`。
 - `@topos/app`：团队活动面板（新增一组文件）。
 - 两个组合根：`@topos/host` 装配跟随；`@topos/cli` **不做界面**，只跟随协议编译。
@@ -90,9 +90,9 @@ topos 有调度器的全部零件（`entryProblem`、`dispatchingWorkStore`、`w
 
 ### 三、并发单位是人，不是层
 
-`layer-busy`（`gates.ts:283` 的 `busySibling`）是为**流程步骤**设计的串行语义。成员项的并发
-单位是**人**——dsh 的约束就是"一个成员一次一件"。用一个由执行体声明的并发键把两件事分开，
-非团队场景一个字不变（D4）。
+`layer-busy`（`gates.ts` 的 `busySibling`）是为**流程步骤**设计的串行语义。成员项的并发
+单位是**人**——dsh 的约束就是"一个成员一次一件"。用**执行者信封上那一栏 `ref`** 把两件事
+分开，非团队场景一个字不变（D4）。
 
 ## Alternatives（看过、不借的三样）
 

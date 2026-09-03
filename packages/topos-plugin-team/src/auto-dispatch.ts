@@ -1,5 +1,5 @@
 /**
- * **自动派发**：一位成员收场之后，把前置已经齐了的下一项推到进行中。
+ * **自动派发**：把此刻派得出去的成员项推到进行中。
  *
  * ## 要写的只有一句话
  *
@@ -8,7 +8,7 @@
  * 只有一件事：**挑一个就绪项，把它 `update` 成 `in_progress`**。起进程、掐进程、
  * 「写成功但起失败怎么办」一律不在这里。
  *
- * ## 四道闸，每一道都指向一个具体的坏结局
+ * ## 五道闸，每一道都指向一个具体的坏结局
  *
  *  1. **就绪判据不在本文件里重写一份。** 一律问 `@topos/plugin-work` 的 `entryProblem`
  *     ——它内部就是 `depends.ts` 的 `readyOf`（判据是前置全 `done` 或被豁免），外加同层
@@ -44,12 +44,40 @@
  *     所以两个读者各走各的通道：正文只留团长写下的话，机器指令只进模型请求。
  *     顺带补上一个缺口——团长**手动**推进一条有前置的项时，从前一个字都没有。
  *
- * ## 一条本模块自己的裁决：**只推有 `dependsOn` 声明的项**
+ *  5. **用户按停之后一个人都不许再起。** 这一条是三期补的，它堵的是一条**纯代码、
+ *     不需要任何并发巧合**的路：成员收场 → `awaitTerminal` 开始等 → 用户按停
+ *     （`abortCurrentRun` 掐信号 + `cancelAll` 扫一遍在飞名册，而此刻名册上**恰好一个
+ *     都没有**）→ `awaitTerminal` 返回 → 本模块照跑 → 起一位**全新的、没被中止的**成员
+ *     → `runTurns` 的 `finally` 走到 `settleMembers` 去等它，上限是名册那个墙钟
+ *     （缺省 30 分钟）。用户按下的那一下于是变成"再等半小时"。
  *
- * 一个没声明前置的待办项恒为"就绪"。把它也自动推出去，等于**替团长做了他还没做的编排
- * 决定**——他可能正打算改指派、改细节，或者根本就是在等用户拍板。而 `dependsOn` 是团长
- * 自己写下的一句「这几项完了就该轮到它」，自动派发只是**兑现一句已经存在的声明**，
- * 不是发明一个意图。团长的显式派发因此始终优先，也始终改得动。
+ *     **两处一起堵，缺一处都不够**：这里判信号，挡住"中止已经到了才开始的那一趟"；
+ *     `MemberRegistry` 那边有一道关停闩，挡住"这一趟已经开始、中止在中途到达"——
+ *     `cancelAll` 本身只是一次性扫描，它对**后来者**一无所知。
+ *
+ * ## 一条本模块自己的裁决：**派得出去的一律推**（`topos-team-orchestration` D5）
+ *
+ * 上一版这里写的是「只推有 `dependsOn` 声明的项」，理由是"一个没声明前置的待办恒为
+ * 就绪，自动推等于**替团长做了他还没做的编排决定**"。**那条理由反过来才对**：
+ * `work_create` 带上 `assignee: member` 这个动作**本身就是**编排决定，再要求一次
+ * `work_update` 只是让模型替运行时记账。实测的现象是团长建完三项就停在那里等下文——
+ * 它以为自己已经把活派出去了，而它说得没错。
+ *
+ * 那条裁决唯一说对的半句是"**他可能在等用户拍板**"。那半句**没有被扔掉，是换了落点**：
+ *
+ *  - "等一个人 / 一次审批 / 一份配额"这类等待，在树上的表达是 `blocked`——本模块因此
+ *    **只推 `pending`**。判据落在状态上，而不是"哪几种受阻原因不算数"：受阻原因是一张
+ *    会长的枚举，逐条列举等于每加一种就多一个漏判的机会；而"条件满足了"在树上**只有
+ *    一种表达**——`resumeBlocked` 把它挪回 `pending`（前置完成、用户答了、配额回来了
+ *    走的都是这一条）。收窄到 `pending` 因此一条真实路径都没堵掉。
+ *
+ *    **它顺手堵掉的第二个洞比第一个更硬**：旧判据收 `blocked`，而 `approvalMissing`
+ *    的唯一放行条件恰恰是 `blocked + awaiting-approval`——于是旧代码会在**审批还没批
+ *    下来**的时候把一个 `needsApproval` 的成员项推出去。"开工前问过人没有"是那道闸的
+ *    全部意义，而自动派发从这条缝里整个绕了过去。
+ *  - "我还没想好，先摆着"这个意图**得有个地方写下来**，否则建项这个动作就没法只表达
+ *    一半。那个地方是 `WorkItem.hold`（`work_create` / `work_update` 各有一格入参）：
+ *    压着的项自动派发一律跳过，而团长自己仍然推得动它——`hold` 不是一道闸。
  */
 import { entryProblem, type WorkId, type WorkItem, type WorkStore } from '@topos/plugin-work';
 import { isTerminalStatus } from '@topos/plugin-work';
@@ -59,11 +87,28 @@ import { memberParamsOf, type MemberName } from './types.js';
 
 type Index = ReadonlyMap<WorkId, WorkItem>;
 
-/** 轮询间隔。**只当 tick 用**，不是"睡一会儿再断言"。 */
+/** 第一次轮询的间隔。**只当 tick 用**，不是"睡一会儿再断言"。 */
 const TICK_MS = 5;
 
-/** 等终态写回的默认轮数上限（约 2 秒）。到点仍未落盘就不再等，见 {@link awaitTerminal}。 */
-const DEFAULT_TERMINAL_ATTEMPTS = 400;
+/**
+ * 退避的上限。**不让它无限翻倍**：翻过头之后，一次本来 5ms 就等到的写回要多等一整段。
+ */
+const MAX_TICK_MS = 80;
+
+/**
+ * 等终态写回的默认**墙钟**上限。到点仍未落盘就不再等，见 {@link awaitTerminal}。
+ *
+ * ## 为什么是墙钟，不是轮数
+ *
+ * 上一版是「400 轮 × 5ms ≈ 2 秒」——**那个约等号是错的**，而且错得随会话长度走。
+ * `store.load()` 每一轮都要把会话事件流整条读盘 + 逐行 `JSON.parse` + 从头重放，
+ * 代价与树的大小几乎无关、与**会话有多长**成正比。本仓实测（真 `createLocalEventStore`）：
+ * 20 项 / 0 条会话事件时一轮 0.43ms，满预算 ≈2.2 秒；200 项 / 2 万条 800B 会话事件时
+ * 一轮 **31.5ms**，满预算 **≈14.6 秒**——十几秒的 100% 事件循环占用，团长这一轮整个停住。
+ *
+ * 轮数预算无法表达"最多等多久"，而"最多等多久"才是这里唯一想说的话。
+ */
+const DEFAULT_TERMINAL_BUDGET_MS = 2_000;
 
 // ── 临界区 ────────────────────────────────────────────────────────────────
 
@@ -91,14 +136,50 @@ export function withStoreLock<T>(store: WorkStore, task: () => Promise<T>): Prom
 
 // ── 等终态 ────────────────────────────────────────────────────────────────
 
+/**
+ * 要等的一条。
+ *
+ * `member` 是**逃生舱二**的入参（见 {@link awaitTerminal}）：不给就只剩"落终态"与
+ * "不在树上"两条出路。
+ */
+export interface TerminalWaitTarget {
+  readonly workId: WorkId;
+  /** 刚收场的那一位。认不出成员时不给。 */
+  readonly member?: MemberName | undefined;
+}
+
 export interface TerminalWaitOptions {
-  readonly attempts?: number | undefined;
+  /** 墙钟上限，缺省 {@link DEFAULT_TERMINAL_BUDGET_MS}。 */
+  readonly budgetMs?: number | undefined;
   /** 一次轮询间隔。用例注入它来把等待变成确定的东西。 */
-  readonly tick?: (() => Promise<void>) | undefined;
+  readonly tick?: ((waitMs: number) => Promise<void>) | undefined;
+  /** 墙钟读数。用例注入它来把预算变成确定的东西。 */
+  readonly now?: (() => number) | undefined;
 }
 
 /**
- * 等到这几项在**树上**真的落了终态。
+ * 这一条**不必再等**了吗。三条出路，缺一条就有一整类收场要烧掉整份预算。
+ *
+ *  1. **落了终态**——等到了，正常出口。
+ *  2. **不在树上**——名册被直接 `begin` 出来、项已被移除，那条写回永远不会来。
+ *  3. **在树上、但已经不归刚收场的那一位**——这一条是三期补的，它对应一条**真实且
+ *     不罕见**的收场：宿主的 `settleGuard` 判出 `reassigned` 时**整个跳过**
+ *     `settleMember`（`work-executors.ts`），于是那一项**永远停在 `in_progress`**。
+ *     前两条都认不出它：它在树上、也不是终态。少了这一条，每一次改派收场都要把整份
+ *     预算烧光，而那份预算在一条长会话上是十几秒的满负荷读盘。
+ *
+ * **判据与宿主那道闸同源**（`assignee` 上的那个成员名），不是另造一份"还归不归它"。
+ */
+function noLongerPending(index: Index, target: TerminalWaitTarget): boolean {
+  const found = index.get(target.workId);
+  if (found === undefined || isTerminalStatus(found.status)) {
+    return true;
+  }
+  return target.member !== undefined && memberParamsOf(found.assignee) !== target.member;
+}
+
+/**
+ * 等到这几项在**树上**真的落了终态（或明确不必再等）。
  *
  * ## 为什么必须等
  *
@@ -113,29 +194,38 @@ export interface TerminalWaitOptions {
  * 前置没落 `done` 就一项都派不出去。等不到时继续跑一遍派发，是因为**这一轮可能还有别的
  * 项早就就绪了**（上一次收场时同层正忙）；直接返回等于把那些一起丢掉。
  *
- * 解析不到的标识**当作不必等**：一条不在树上的记录（名册被直接 `begin` 出来、项已被
- * 移除）永远等不到终态，为它耗完整个预算只会把每一次收场都拖慢。
+ * ## 预算按墙钟、间隔按退避
+ *
+ * 两者都是三期改的，理由分别写在 {@link DEFAULT_TERMINAL_BUDGET_MS} 与
+ * {@link MAX_TICK_MS} 上。退避这一半单独说一句：一次写回要么几毫秒内就到（正常路径），
+ * 要么根本不会到（上面那三条出路之外的形态）。定频轮询把这两种情形按同一个代价收费，
+ * 而后者恰恰是要付满整份预算的那一种。
+ *
+ * **不必等的判据一律走 {@link noLongerPending}**，三条出路只此一处。
  */
 export async function awaitTerminal(
   store: WorkStore,
-  ids: readonly WorkId[],
+  targets: readonly TerminalWaitTarget[],
   options: TerminalWaitOptions = {},
 ): Promise<boolean> {
-  const attempts = options.attempts ?? DEFAULT_TERMINAL_ATTEMPTS;
+  const now = options.now ?? ((): number => Date.now());
   const tick =
-    options.tick ?? ((): Promise<void> => new Promise((resolve) => setTimeout(resolve, TICK_MS)));
-  for (let round = 0; round < attempts; round += 1) {
+    options.tick ??
+    ((waitMs: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, waitMs)));
+  const deadline = now() + (options.budgetMs ?? DEFAULT_TERMINAL_BUDGET_MS);
+  let wait = TICK_MS;
+  for (;;) {
     const index: Index = new Map((await store.load()).map((item) => [item.id, item]));
-    const settled = ids.every((id) => {
-      const found = index.get(id);
-      return found === undefined || isTerminalStatus(found.status);
-    });
-    if (settled) {
+    if (targets.every((target) => noLongerPending(index, target))) {
       return true;
     }
-    await tick();
+    // **预算判在读盘之后**：至少读一次，否则一个 0 预算的调用连"其实早就好了"都看不见。
+    if (now() >= deadline) {
+      return false;
+    }
+    await tick(wait);
+    wait = Math.min(wait * 2, MAX_TICK_MS);
   }
-  return false;
 }
 
 // ── 挑一项 ────────────────────────────────────────────────────────────────
@@ -147,11 +237,13 @@ function dispatchable(
   busy: ReadonlySet<MemberName>,
   roster: readonly MemberName[],
 ): MemberName | undefined {
-  if (item.status !== 'pending' && item.status !== 'blocked') {
+  // **只推待办**：受阻说的是"这一项在等什么"，而条件满足时树自己会把它挪回待办
+  // （`resumeBlocked`）。推一条受阻项等于替团长推翻他刚下的那个"先等等"（文件头）。
+  if (item.status !== 'pending') {
     return undefined;
   }
-  // 没声明前置的项不自动推——那是团长还没做的编排决定，不是一句待兑现的声明（文件头）。
-  if ((item.dependsOn ?? []).length === 0) {
+  // 压着的项跳过。**它不是一道闸**——团长手动仍然推得动（文件头）。
+  if (item.hold === true) {
     return undefined;
   }
   const member = memberParamsOf(item.assignee);
@@ -189,14 +281,34 @@ export interface AutoDispatchOptions {
   readonly roster: readonly MemberName[];
   /** 此刻还在飞的成员（文件头第 2 条）。 */
   readonly inFlight: () => readonly InFlightMember[];
+  /**
+   * 本次运行的中止信号。**给了它，中止到达之后这一趟就不再起新的人**（文件头第 5 条）。
+   *
+   * 不给即不判——判定的入口只此一处，缺席的后果是明确的：中止到达时这一趟照跑完。
+   */
+  readonly signal?: AbortSignal | undefined;
+  /**
+   * 挑中了、写下去、**却被树拒回来**时叫一声。
+   *
+   * **不给就是把它咽了**，而咽掉正是要修的那个形态：`pick` 用的索引（`store.load()`
+   * 交出来的是**过滤过**的可见项）比写入那一刻真正裁决的那道闸窄一圈（`store.ts` 的
+   * `applyBatch` 拿的是**未过滤**的全集），于是"挑选说就绪、写入说不行"是**可达的**
+   * ——一次 `rescope` 把工作区级的项降回会话级之后，别的会话就再也看不见它，而闸门
+   * 仍然看得见。那时用户端的现象是：待办不动、**一个字的提示都没有**。
+   */
+  readonly onRejected?:
+    | ((item: WorkItem, rejection: { readonly code: string; readonly message: string }) => void)
+    | undefined;
 }
 
 /**
  * 跑一遍自动派发，返回**真的被推进去的那些**。
  *
  * 循环到挑不出为止而不是只挑一项：同层标了 `parallelChildren` 时，两条同时就绪的活本来
- * 就该同时起来；串行层里第二次挑选会被同层名额那道闸自己挡住，循环因此自然收敛。
- * `attempted` 保证一项最多被试一次——写入被拒（比如闸门在这一刻改了主意）不会变成死循环。
+ * 就该同时起来。**收敛靠的是 `claimed` 与 `attempted` 这两个集合**，一项最多被试一次、
+ * 一个人一趟最多拿一件——不是靠"串行层里第二次挑选会被同层名额那道闸自己挡住"，
+ * 那句话在 D4 之后已经不成立：自动派发只推带 `ref` 的成员项，而带 `ref` 的项
+ * **完全退出层锁这个维度**，一条都走不到 `busySibling`。
  */
 export async function autoDispatchReady(options: AutoDispatchOptions): Promise<readonly WorkId[]> {
   return withStoreLock(options.store, async () => {
@@ -204,6 +316,14 @@ export async function autoDispatchReady(options: AutoDispatchOptions): Promise<r
     const attempted = new Set<WorkId>();
     const claimed = new Set<MemberName>();
     for (;;) {
+      /*
+       * **每一轮都重问一次中止**（文件头第 5 条）。判在循环里而不是只判一次开头：
+       * 一趟派发要发好几次 `apply`，用户按停完全可能落在两次之间，而这之后每多起
+       * 一个人，`settleMembers` 就要多等一个墙钟上限。
+       */
+      if (options.signal?.aborted === true) {
+        return dispatched;
+      }
       const items = await options.store.load();
       const busy = new Set<MemberName>([
         ...options.inFlight().map((one) => one.member),
@@ -224,6 +344,8 @@ export async function autoDispatchReady(options: AutoDispatchOptions): Promise<r
       ]);
       if (result.ok) {
         dispatched.push(picked.item.id);
+      } else {
+        options.onRejected?.(picked.item, { code: result.code, message: result.message });
       }
     }
   });

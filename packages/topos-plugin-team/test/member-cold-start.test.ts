@@ -127,7 +127,7 @@ describe('成员项的冷启动恢复', () => {
     expect((await itemOf(wired.store, 'm1'))?.lifecycleId).toBe(HERE);
   });
 
-  it('上一个实例留下的成员项被收成 failed，同层下一项当场推得动了', async () => {
+  it('上一个实例留下的成员项被收成 failed，那个人名下的下一项当场推得动了', async () => {
     const wired = await makeWired();
     await wired.store.apply([
       { kind: 'create', item: PARENT },
@@ -136,7 +136,12 @@ describe('成员项的冷启动恢复', () => {
         kind: 'create',
         item: forMember('m1', '撰稿', { status: 'in_progress', lifecycleId: DEAD }),
       },
-      { kind: 'create', item: forMember('m2', '核查') },
+      /*
+       * **m2 派给同一个人**（`topos-team-orchestration` D4）。此前它派给另一位、
+       * 靠"同层已经有人在跑"被钉住——而并发单位改成人之后，那条钉子换了一个人才拧得上：
+       * 另一位的活现在**本来就该放行**，那样这条用例的"先取证"步骤会取到一份空证据。
+       */
+      { kind: 'create', item: forMember('m2', '撰稿') },
     ]);
 
     // **先取证**：不证明它当时确实被钉住的话，这条用例对一棵本来就没锁上的树也照样绿。

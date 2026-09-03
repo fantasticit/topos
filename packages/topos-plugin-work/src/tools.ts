@@ -183,11 +183,18 @@ function createSchemaOf(assignees: readonly WorkAssigneeContribution[]): ToolInp
           '那一项提交一次豁免，见 work_waive 的入参说明，而不是把这一格删掉硬开工）。' +
           '**顺序有意义**：按你写下的顺序取第一个还没完成的，作为"此刻卡在谁身上"。' +
           '前置必须已经建出来了，作用域也不能比这一项窄（跨会话的项不能等一条会话级的项，' +
-          '会话一没它永远不会完成）。',
+          '会话一没它永远不会完成）。' +
+          '**填了这一格、而前置还没完成时，这一项建出来就是受阻的**，前置一完成它自己回到待办。',
         items: { type: 'string' },
         type: 'array',
       },
       detail: { description: '补充说明，不进每步注入的概览。', type: 'string' },
+      hold: {
+        description:
+          '先摆着：建出来但**暂不交给执行者**（缺省不压着）。' +
+          '用在"几件事一起想清楚再一起交出去"的时候；想好了用 work_update 把这一格改成 false。',
+        type: 'boolean',
+      },
       id: { description: '工作项标识，由你指定，后续推进这一项时要用同一个。', type: 'string' },
       parallelChildren: {
         description:
@@ -212,6 +219,12 @@ const UPDATE_SCHEMA: ToolInputSchema = {
       type: 'string',
     },
     detail: { description: '补充说明。', type: 'string' },
+    hold: {
+      description:
+        '压住（true）或放下（false）这一项：压住的项建出来但暂不交给执行者。' +
+        '不给这一格表示这次不动它。',
+      type: 'boolean',
+    },
     id: { description: '要改的工作项标识。', type: 'string' },
     parallelChildren: {
       description:
@@ -419,10 +432,8 @@ function describe(item: WorkItem): string {
   const blocked = item.blockReason === undefined ? '' : ` 受阻=${item.blockReason.kind}`;
   // 前置**逐个报标识**：一句"有依赖"不告诉模型它在等哪一项，而工作区级的项不自动注入，
   // 这条查询正文是它唯一能看见那份声明的地方。
-  const deps =
-    item.dependsOn === undefined || item.dependsOn.length === 0
-      ? ''
-      : ` 依赖=${item.dependsOn.map((one) => `#${one}`).join(',')}`;
+  const on = item.dependsOn ?? [];
+  const deps = on.length === 0 ? '' : ` 依赖=${on.map((one) => `#${one}`).join(',')}`;
   return `#${item.id} [${item.status}/${item.scope}] ${item.title}${parent}${deps}${blocked}`;
 }
 
@@ -459,6 +470,9 @@ function createTool(options: WorkToolsOptions): Tool {
        * 不改"。新项没有"既有的值"可覆盖，两条路因此语义不同、写法也不同。
        */
       const parallelChildren = fieldOf(input, 'parallelChildren') === true;
+      // **同上一条判据，同一个理由**：新项没有"既有的值"可覆盖，落一个 `false` 上去
+      // 只会让树上多一个看着像决定、实际什么都不改的字段。更新那条路则**会**落 `false`。
+      const hold = fieldOf(input, 'hold') === true;
       const dependsOn = dependsOnOf(input);
       if (dependsOn === null) {
         return toolFailure(
@@ -479,6 +493,7 @@ function createTool(options: WorkToolsOptions): Tool {
         ...(detail === undefined ? {} : { detail }),
         ...(dependsOn === undefined ? {} : { dependsOn }),
         ...(parallelChildren ? { parallelChildren } : {}),
+        ...(hold ? { hold } : {}),
       };
 
       const operation: WorkOperation = { kind: 'create', item };
@@ -487,10 +502,18 @@ function createTool(options: WorkToolsOptions): Tool {
         return denied;
       }
       const result = await options.store.apply([operation]);
-      return result.ok
-        ? { ok: true, output: `已建：${describe(item)}` }
-        : // 父项不存在、标识重复、同层已有进行中——一律走返回值通道。
-          rejection(result);
+      /*
+       * **回话报的是树上真的那一份，不是入参那一份。** 两者会不一样：声明了前置、而前置
+       * 还没满足的待办**落成受阻**（`tree.ts` 的 `withDependencyBlock`）。照入参回话的话，
+       * 模型读到「pending」而树上是「blocked」——它下一步会去推一个推不动的项，
+       * 而没有任何一处说得出为什么。
+       */
+      if (!result.ok) {
+        // 父项不存在、标识重复、同层已有进行中——一律走返回值通道。
+        return rejection(result);
+      }
+      const landed = result.items.find((one) => one.id === id) ?? item;
+      return { ok: true, output: `已建：${describe(landed)}` };
     },
   };
 }

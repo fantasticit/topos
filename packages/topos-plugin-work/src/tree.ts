@@ -29,7 +29,7 @@
  *  4. **级联在这里、在一次操作内部完成，不外泄到写路径。** 让调用方"记得补跑那一批"的话，
  *     漏跑不会有任何地方报错，而盘上会留下一个终态项带着一群活后代的状态。
  */
-import { dependentScopeProblem, dependsProblem, widerThan } from './depends.js';
+import { dependentScopeProblem, dependsProblem, readyOf, widerThan } from './depends.js';
 import { nextParentIdOf, parentProblem, relocationProblem } from './relocate.js';
 import {
   APPROVAL_REQUIRED_CODE,
@@ -262,6 +262,50 @@ function commit(items: readonly WorkItem[], previous: WorkItem, next: WorkItem):
   return accept([...items.filter((entry) => entry.id !== next.id), next], [next.id]);
 }
 
+/**
+ * 建项这一刻**把「在等前置」写进状态**：声明了前置、而前置此刻还没满足的**待办**项，
+ * 落成 `blocked` + `awaiting-dependency`（`topos-team-activity` D2 的**设置**那一半）。
+ *
+ * ## 这一半此前整个不存在
+ *
+ * D2 那张分工表写的是「`blockReason` 由 `dependsOn` 与各项状态驱动」，而落地的只有
+ * **解除**那一半（`withDependentsResumed` → `resumeMove`）。设置那一半没有任何一处做：
+ * `tools.ts` 的 `work_create` 把 `status` 硬编成 `pending`、入参里没有 `status` 也没有
+ * `blockReason`，全仓也没有别的 `pending → blocked` 迁移。于是一条等着前置的项**安静
+ * 停在 `pending`**，而 D2 自己列出的后果今天真实存在：`view.ts` 的裁剪面只捞
+ * `status === 'blocked'` 的项，一个 `pending` 但前置未满足的项**在不聚焦时模型根本
+ * 看不见**——它读到的树里那一项不在，于是它以为自己什么都没安排。
+ *
+ * ## 为什么落在这里，而不是落在 `work_create` 里
+ *
+ * 「等前置的项是受阻的」是一条**树的不变量**，不是工具面的一句润饰。落在工具里的话，
+ * 别的建项入口（流程实例化、子代理容器、宿主的记忆项）各自会长出不同的答案，而漏掉
+ * 不会有任何一处报错。这里是**唯一入口**（文件头），一处落地即全仓一致。
+ *
+ * ## 三条边界
+ *
+ *  1. **只改 `pending`。** 调用方明确要建一个 `in_progress` / `done` 的项时不接管——
+ *     那两档由 `createGateProblem` 拒（`unmetDependencyProblem`），而**拒绝比默默改成
+ *     另一个状态诚实**：调用方说的是"现在就开工"，它该听见"还轮不到"。
+ *  2. **判据一律问 `readyOf`**，与闸门、与恢复那条路同一个函数。第二份判据的下场
+ *     `gates.ts` 的文件头写死了。
+ *  3. **重放逐字可复现**：落盘的记录仍是调用方给的那一份，本函数是折叠时的一个纯函数，
+ *     同一个位置上的索引每次都一样，因此每次读回来的树完全相同。
+ */
+function withDependencyBlock(index: Index, entry: WorkItem): WorkItem {
+  if (entry.status !== 'pending') {
+    return entry;
+  }
+  const readiness = readyOf(index, entry);
+  return readiness.ready
+    ? entry
+    : {
+        ...entry,
+        status: 'blocked',
+        blockReason: { kind: 'awaiting-dependency', workId: readiness.waitingFor },
+      };
+}
+
 /** 建项这一刻要过的闸门。新项还没有后代，因此终态那一侧无事可判。 */
 function createGateProblem(index: Index, entry: WorkItem): WorkApplyResult | undefined {
   if (entry.status === 'in_progress') {
@@ -296,7 +340,10 @@ function applyCreate(items: readonly WorkItem[], index: Index, entry: WorkItem):
   if (gate !== undefined) {
     return gate;
   }
-  return accept([...items, entry], [entry.id]);
+  // **闸门之后才落**：`withDependencyBlock` 只接管 `pending` 那一档，而 `in_progress`
+  // 与 `done` 那两档要的是**一次明确的拒绝**（上面那道闸），不是被悄悄改成另一个状态。
+  const landed = withDependencyBlock(index, entry);
+  return accept([...items, landed], [landed.id]);
 }
 
 /** 更新操作里那几个"给了才改"的字段。给 `undefined` 表示不动，不是"改成空"。 */
@@ -313,6 +360,11 @@ function patchOf(op: Extract<WorkOperation, { kind: 'update' }>): Partial<WorkIt
   }
   if (op.parallelChildren !== undefined) {
     draft.parallelChildren = op.parallelChildren;
+  }
+  // `hold` 与 `parallelChildren` 同一套三态：不给这个键 = 这次不动它。落 `false` 是
+  // **必须**的——那一次要覆盖掉一个既有的 `true`，不落等于"这次不改"。
+  if (op.hold !== undefined) {
+    draft.hold = op.hold;
   }
   if (op.title !== undefined) {
     draft.title = op.title;

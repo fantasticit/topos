@@ -47,7 +47,8 @@ import {
 import { MEMBER_ASSIGNEE_KIND, memberAssignee, memberParamsOf, type TeamConfig } from '@/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
-import { textStep } from './support/loop';
+import { textStep, toolStep } from './support/loop';
+import type { ScriptedAttempt } from './support/model';
 import { wiring } from './support/wiring';
 
 const roots: string[] = [];
@@ -67,6 +68,12 @@ const TEAM: TeamConfig = {
   members: [
     { name: '撰稿', expert: 'writer', writable: true },
     { name: '核查', expert: 'fact-checker' },
+    // 第三位是三期加的：**「三个人同时开工」要三个人才测得出来**——两个人的话，
+    // 一个"最多同时派两项"的实现照样绿。
+    { name: '复核', expert: 'reviewer' },
+    // 第四位专供「压着的那一项不动」：`hold` 要落在一个**本来就派得出去**的人身上，
+    // 否则"没动"分不清是压着的功劳，还是那位刚好忙着。
+    { name: '校对', expert: 'proofreader' },
   ],
 };
 
@@ -229,14 +236,17 @@ describe('前置齐了就自动往下推', () => {
   });
 
   /**
-   * **同层名额那道闸不能靠"写进去被拒"来兑现**：那样每一次收场都会往盘上打一次被拒的
+   * **名额那道闸不能靠"写进去被拒"来兑现**：那样每一次收场都会往盘上打一次被拒的
    * 操作，而挑中的那一项从此再也轮不到（本轮只试一次）。判据落在"一项都没派出去"。
+   *
+   * **三期换了占位者**：闸门的并发单位从"层"改成"人"（D4），因此这里占着位的必须是
+   * **同一位**在跑的另一件活——换成同层的另一位，新判据本来就该放行。
    */
-  it('同层有人占着名额时不推，且不是靠写入被拒兜住的', async () => {
+  it('那一位手上还有活在跑时不推，且不是靠写入被拒兜住的', async () => {
     const bench = await makeBench();
     await bench.seed([
       forMember('t1', '撰稿'),
-      forMember('busy', '撰稿'),
+      forMember('busy', '核查'),
       forMember('t2', '核查', { dependsOn: ['t1'] }),
     ]);
     await bench.store.apply([
@@ -340,20 +350,104 @@ describe('自动派发不改写团长写下的正文', () => {
   });
 });
 
-describe('团长的编排权不被自动派发夺走', () => {
-  /**
-   * **没声明前置的项不自动推**：那是团长还没做的编排决定（他可能正打算改指派、改细节，
-   * 或者在等用户拍板），不是一句已经写下的、等着被兑现的声明。
-   */
-  it('一条没有 dependsOn 的待办项，不会因为别人收场就被推出去', async () => {
+/**
+ * **缺省即开工**（三期，D5）。
+ *
+ * 上一版这里的裁决是「只推有 `dependsOn` 声明的项」，理由是"一个没声明前置的待办恒为
+ * 就绪，自动推等于替团长做了他还没做的编排决定"。**那条理由反过来才对**：
+ * `work_create` 带上 `assignee: member` 这个动作本身就是编排意图，再要求一次
+ * `work_update` 是让模型替运行时记账——而实测的现象是团长建完三项就停在那里等，
+ * 因为它以为自己已经把活派出去了。
+ *
+ * 「先摆好、想清楚再一起交出去」这个意图不是没了，是**换成了显式的一格**（`hold`）。
+ */
+describe('派得出去的一律推', () => {
+  /** **这一条是三期的主张本身**：三个人同时开工，不必先建一个并行容器。 */
+  it('三项互不依赖、派给三个人的待办，一趟全推出去', async () => {
     const bench = await makeBench();
-    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查')]);
-    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+    await bench.seed([forMember('a', '撰稿'), forMember('b', '核查'), forMember('c', '复核')]);
 
-    expect(await dispatch(bench)).toEqual({ pushed: [], writes: 0 });
-    expect((await bench.itemOf('t2'))?.status).toBe('pending');
+    expect(await dispatch(bench)).toEqual({ pushed: ['a', 'b', 'c'], writes: 3 });
+    expect(bench.started).toEqual(['a', 'b', 'c']);
   });
 
+  /**
+   * **压着的那一项不动**（D5 的另一半）。少了它，"先摆好再一起交出去"就再也表达不出来。
+   *
+   * 判据同时钉住"别的项照常推"——只断言 `hold` 那项没动的话，一个把整趟派发关掉的
+   * 实现照样绿。
+   */
+  it('带 hold 的那一项停在原地，同一趟里别的项照常推出去', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('a', '撰稿'), forMember('held', '核查', { hold: true })]);
+
+    expect(await dispatch(bench)).toEqual({ pushed: ['a'], writes: 1 });
+    expect((await bench.itemOf('held'))?.status).toBe('pending');
+  });
+
+  /** `hold` 撤掉之后它就该轮到了——否则那是一个上得去下不来的闩。 */
+  it('hold 一撤，下一趟就把它推出去', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('held', '核查', { hold: true })]);
+    await dispatch(bench);
+
+    await bench.store.apply([{ kind: 'update', id: 'held', hold: false }]);
+
+    expect((await dispatch(bench)).pushed).toEqual(['held']);
+  });
+
+  /**
+   * **受阻的项一条都不自动推。**
+   *
+   * 这是去掉 `dependsOn` 那道过滤之后**新开的口子**，必须当场堵上：`entryProblem` 对
+   * 一条 `awaiting-user` 的受阻项一句话都不说（它只判名额、必经、前置、审批），
+   * 于是"等用户拍板"这个决定会被一次自动派发直接推翻——而那正是上一版裁决唯一
+   * 真正说对了的那半句。
+   *
+   * **判据是状态本身，不是"哪几种受阻原因不算数"**：受阻原因是一张会长的枚举，
+   * 逐条列举等于每加一种就多一个漏判的机会。而"条件满足了"这件事在树上**只有一种
+   * 表达**——`resumeBlocked` 把它挪回 `pending`（前置完成、用户答了、配额回来了走的
+   * 都是这一条）。于是 `pending` 是完整且诚实的判据，下一条用例钉的就是它。
+   */
+  it('受阻在"等人应答"上的项不会被自动推出去', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '核查')]);
+    await bench.store.apply([
+      {
+        kind: 'update',
+        id: 't1',
+        status: 'blocked',
+        blockReason: { kind: 'awaiting-user', requestId: 'q1' },
+      },
+    ]);
+
+    expect(await dispatch(bench)).toEqual({ pushed: [], writes: 0 });
+  });
+
+  /**
+   * 反面，也是上一条那个判据的支点：**受阻在"等前置"上的项，前置一落 `done` 就被树
+   * 自己挪回 `pending`**（`tree.ts` 的 `withDependentsResumed`），随后照常被派出去。
+   * 收窄到 `pending` 因此一条真实路径都没堵掉。
+   */
+  it('受阻在"等前置"上的项，前置完成之后自动接上', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿'), forMember('t2', '核查', { dependsOn: ['t1'] })]);
+    await bench.store.apply([
+      {
+        kind: 'update',
+        id: 't2',
+        status: 'blocked',
+        blockReason: { kind: 'awaiting-dependency', workId: 't1' },
+      },
+    ]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'done' }]);
+
+    expect((await bench.itemOf('t2'))?.status).toBe('pending');
+    expect((await dispatch(bench)).pushed).toContain('t2');
+  });
+});
+
+describe('团长的编排权不被自动派发夺走', () => {
   it('名单上没有的人，它名下的项一条都不派', async () => {
     const bench = await makeBench();
     await bench.seed([
@@ -396,7 +490,7 @@ describe('等终态', () => {
   it('解析不到的标识当作不必等——一条不在树上的记录永远等不到终态', async () => {
     const bench = await makeBench();
 
-    expect(await awaitTerminal(bench.store, ['查无此项'], { attempts: 1 })).toBe(true);
+    expect(await awaitTerminal(bench.store, [{ workId: '查无此项' }], { budgetMs: 0 })).toBe(true);
   });
 
   it('还在进行中的项等不到，预算用完如实交出 false', async () => {
@@ -404,9 +498,167 @@ describe('等终态', () => {
     await bench.seed([forMember('t1', '撰稿')]);
     await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
 
-    expect(await awaitTerminal(bench.store, ['t1'], { attempts: 2, tick: async () => {} })).toBe(
-      false,
-    );
+    expect(
+      await awaitTerminal(bench.store, [{ workId: 't1' }], { budgetMs: 0, tick: async () => {} }),
+    ).toBe(false);
+  });
+
+  /**
+   * **预算是墙钟，不是轮数。**
+   *
+   * 上一版是「400 轮 × 5ms ≈ 2 秒」，而那个约等号随会话长度整体失真——一轮
+   * `store.load()` 要把会话事件流整条读回来重放。判据因此落在**注入的钟**上：
+   * 一趟等待里读了几次盘不重要，越过那条墙钟线之后必须停。
+   */
+  it('墙钟到点就停，与轮数无关', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿')]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+    let clock = 0;
+    let ticks = 0;
+
+    const settled = await awaitTerminal(bench.store, [{ workId: 't1' }], {
+      budgetMs: 100,
+      now: () => clock,
+      tick: async (waitMs) => {
+        ticks += 1;
+        clock += waitMs;
+      },
+    });
+
+    expect(settled).toBe(false);
+    // 退避真的在退：定频 5ms 要 20 次才走完 100ms，退避（5/10/20/40/80…）只要 5 次。
+    expect(ticks).toBeLessThan(10);
+  });
+
+  /**
+   * **逃生舱三：在树上、不是终态、但已经不归刚收场的那一位。**
+   *
+   * 这正是宿主 `settleGuard` 判出 `reassigned` 时的形状——它**整个跳过**
+   * `settleMember`，于是那一项**永远停在 `in_progress`**。前两条出路都认不出它，
+   * 少了这一条，每一次改派收场都要把整份预算烧光（长会话上是十几秒的满负荷读盘）。
+   */
+  it('这一项已经改派给别人时立刻返回，不为一条永远不来的写回耗预算', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿')]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+    await bench.store.apply([
+      { kind: 'update', id: 't1', assignee: memberAssignee(TEAM.name, '核查') },
+    ]);
+    let ticks = 0;
+
+    const settled = await awaitTerminal(bench.store, [{ workId: 't1', member: '撰稿' }], {
+      budgetMs: 10_000,
+      tick: async () => {
+        ticks += 1;
+      },
+    });
+
+    expect(settled).toBe(true);
+    // 一次都不该等：它此刻就已经说得出"这份写回不会来了"。
+    expect(ticks).toBe(0);
+  });
+
+  /** 对照：**还归它**的时候照旧等——不然上一条对一个"从不等待"的实现也免疫。 */
+  it('仍然归那一位时照旧等到预算用完', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('t1', '撰稿')]);
+    await bench.store.apply([{ kind: 'update', id: 't1', status: 'in_progress' }]);
+
+    expect(
+      await awaitTerminal(bench.store, [{ workId: 't1', member: '撰稿' }], {
+        budgetMs: 0,
+        tick: async () => {},
+      }),
+    ).toBe(false);
+  });
+});
+
+/**
+ * **用户按停之后，一个人都不许再起**（`auto-dispatch.ts` 文件头第 5 条）。
+ *
+ * 这条路不需要任何并发巧合：成员收场 → `awaitTerminal` 开始等 → 用户按停（此刻在飞
+ * 名册**恰好是空的**，`cancelAll` 扫了个寂寞）→ 等待返回 → 派发照跑 → 起一位全新的、
+ * 没被中止的成员 → `runTurns` 的 `finally` 要等它，上限 30 分钟。
+ *
+ * 两道各挡一半，**两条用例分开钉**：信号那道挡"中止已经到了才开始的那一趟"，
+ * 名册那道挡"这一趟已经开始、中止在中途到达"。
+ */
+describe('中止之后不再起新的人', () => {
+  it('中止信号已经到了，这一趟一个人都不起', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('a', '撰稿'), forMember('b', '核查')]);
+    const controller = new AbortController();
+    controller.abort('用户按停');
+
+    const pushed = await autoDispatchReady({
+      store: bench.store,
+      roster: ROSTER,
+      inFlight: () => bench.members.inFlight(),
+      signal: controller.signal,
+    });
+
+    expect(pushed).toEqual([]);
+    expect(bench.started).toEqual([]);
+  });
+
+  /**
+   * **中止落在两次写入之间**：第一位已经起来了，第二位一个都不许再起。
+   *
+   * 判据不是"只起了一位"——那对一个每趟只派一项的实现也成立；而是"第一位起来了
+   * **并且**第二项仍停在待办"。
+   */
+  it('中止在一趟派发的中途到达时，后面的一个都不起', async () => {
+    const bench = await makeBench();
+    await bench.seed([forMember('a', '撰稿'), forMember('b', '核查')]);
+    const controller = new AbortController();
+    const store: WorkStore = {
+      load: () => bench.store.load(),
+      apply: async (operations) => {
+        const result = await bench.store.apply(operations);
+        controller.abort('用户按停');
+        return result;
+      },
+    };
+
+    const pushed = await autoDispatchReady({
+      store,
+      roster: ROSTER,
+      inFlight: () => bench.members.inFlight(),
+      signal: controller.signal,
+    });
+
+    expect(pushed).toEqual(['a']);
+    expect((await bench.itemOf('b'))?.status).toBe('pending');
+  });
+
+  /**
+   * **名册那道关停闩**：`cancelAll` 之后 `begin` 交出的是一张**已经中止**的票，
+   * 而且它**不进在飞名册**——后者是那 30 分钟的来源（`settleMembers` 会去等它）。
+   *
+   * 这条与上面两条不重复：信号那道挡不住"派发已经在锁里跑着、中止在中途到达"这一段，
+   * 而 `cancelAll` 本身只是一次性扫描，对后来者一无所知。
+   */
+  it('名册关停之后登记的人一出生就是中止的，且不进在飞名册', () => {
+    const members = createMemberRegistry();
+    members.cancelAll('用户按停');
+
+    const ticket = members.begin({ workId: 'late', member: '撰稿' });
+
+    expect(ticket.signal.aborted).toBe(true);
+    expect(members.inFlight()).toEqual([]);
+  });
+
+  /** 闩不是永久的：下一次运行装配时松开，否则这条会话此后永远派不出人。 */
+  it('松闩之后照常起得来', () => {
+    const members = createMemberRegistry();
+    members.cancelAll('用户按停');
+    members.reopen();
+
+    const ticket = members.begin({ workId: 'next', member: '撰稿' });
+
+    expect(ticket.signal.aborted).toBe(false);
+    expect(members.inFlight().map((one) => one.workId)).toEqual(['next']);
   });
 });
 
@@ -433,8 +685,10 @@ function poolOf(members: MemberRegistry): MemberRegistryPool {
  * 成员执行体是替身，但**时序与 `member.ts` 逐字同序**：先 `ticket.settle` 把名册划掉，
  * 再由 `.then` 去写工作项终态。本文件要证的那条前提，成立与否全看这个顺序。
  */
-async function makeWired(): Promise<Wired> {
-  fixture = await makeAgentFixture({ attempts: [textStep('已经交代下去了')] });
+async function makeWired(
+  attempts: readonly ScriptedAttempt[] = [textStep('已经交代下去了')],
+): Promise<Wired> {
+  fixture = await makeAgentFixture({ attempts });
   const members = createMemberRegistry();
   const handed: { id: string; tree: readonly WorkItem[] }[] = [];
   const gates = new Map<string, () => void>();
@@ -580,6 +834,74 @@ describe('落点：动手那一刻，刚收场那一项在树上已经是终态'
       (event) => event.type === 'notice' && event.code === TEAM_AUTO_DISPATCH_FAILED_CODE,
     );
     expect(said).toHaveLength(1);
+  }, 30_000);
+});
+
+/**
+ * **新挂点：团长这一轮工具调用返回之后也跑一遍派发**（三期，D5）。
+ *
+ * 此前唯一的挂点是"某位成员收场之后"（`MemberSettledHook`）。于是团长一口气建完三项
+ * 之后，**一个人都不会动**——要等到某个已经在跑的人收场才轮得到第一位；而团长这一轮
+ * 里根本没有人在跑，那一刻永远不会到来。这正是 proposal 第三层描述的现象。
+ *
+ * 挂在**步首**（`agent/pre-step`）而不是 `store.apply` 里面：在 apply 里递归派发会让
+ * 一次写入变成一串写入，而 `withStoreLock` 罩不住那种重入（它锁的是"读→挑→写"整段，
+ * 不是单次 apply）。步首这个位置同时满足另外两条——它在**上一步的工具调用全部返回
+ * 之后**，且此刻不在任何锁里。
+ *
+ * ## 判据为什么必须走真的工具
+ *
+ * 用例里直接 `store.apply` 建项的话，测的是"树变了之后有没有人派"，而这条挂点要证的
+ * 恰恰是**模型这一轮说完话之后有没有人派**——两者的区别就是那个永远不会到来的时刻。
+ * 所以这里让假模型真的去调 `work_create`，走的是产线上那条链。
+ */
+describe('新挂点：团长建完项，不必等谁收场就有人开工', () => {
+  it('一轮里建三项互不依赖的成员项，三个人同时开工；带 hold 的那一项不动', async () => {
+    const wired = await makeWired([
+      toolStep([
+        {
+          callId: 'c1',
+          name: 'work_create',
+          input: { id: 'a', title: '第一件', assignee: 'member', member: '撰稿' },
+        },
+        {
+          callId: 'c2',
+          name: 'work_create',
+          input: { id: 'b', title: '第二件', assignee: 'member', member: '核查' },
+        },
+        {
+          callId: 'c3',
+          name: 'work_create',
+          input: { id: 'c', title: '第三件', assignee: 'member', member: '复核' },
+        },
+        {
+          callId: 'c4',
+          name: 'work_create',
+          input: {
+            id: 'held',
+            title: '先摆着这件',
+            assignee: 'member',
+            member: '校对',
+            hold: true,
+          },
+        },
+      ]),
+      textStep('已经交代下去了'),
+    ]);
+    const run = wired.start();
+
+    // 三位同时在跑。**不必先建并行容器**——旧的层锁在这里会只放行第一位。
+    await until(async () => (wired.handed.length >= 3 ? wired.handed : undefined));
+    const started = wired.handed.map((one) => one.id);
+    // 压着的那一项：等到三位都起来之后再看它，此刻同一趟派发早已走完。
+    const held = (await wired.store.load()).find((one) => one.id === 'held');
+    for (const id of started) {
+      wired.release(id);
+    }
+    await run;
+
+    expect([...started].sort()).toEqual(['a', 'b', 'c']);
+    expect(held?.status).toBe('pending');
   }, 30_000);
 });
 

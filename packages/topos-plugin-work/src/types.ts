@@ -209,6 +209,28 @@ export interface WorkItem {
   readonly required?: boolean | undefined;
   readonly needsApproval?: boolean | undefined;
   /**
+   * **这一项先摆着，别自动交出去**（`topos-team-orchestration` D5）。
+   *
+   * **它不是一道闸**：本包的不变量一条都不读它，调用方显式推进一个 `hold` 的项照样
+   * 推得动。它唯一的读者是**调度器**（今天是 `@topos/plugin-team` 的自动派发）。
+   * 做成闸的话，一个压着的项就再也开不了工，而"先摆着"与"作废了"是两件事。
+   *
+   * 它存在的理由是：自动派发的缺省从「只推声明了前置的项」改成「派得出去的一律推」
+   * 之后，「先把几件事摆好、想清楚了再一起交出去」这个意图在树上**再也表达不出来**
+   * ——建项这个动作本身就成了交出去的意思。
+   *
+   * **不上线**（`WorkItemView` 没有对应栏）：端上今天没有任何一处消费它，
+   * 多一栏就多一次协议变更。代价如实记着——界面因此分不出「被压着」与「还没轮到」。
+   *
+   * **它跨 `reopen` 存活**（三期评审核实出来的，写在这里免得下一个人以为它会被清掉）。
+   * 压住 → 手动推进 → 跑砸了 → `reopen` 回到 `pending`，这一栏仍然是 `true`，
+   * 自动派发从此一直跳过它。按上面那条定义（它只对调度器说话、不是一道闸）这是自洽的：
+   * `reopen` 取消的是"终结"这一个决定，不是"先摆着"那一个——顺手清掉它等于让一次重开
+   * 替调用方撤销一个他没提过的决定。**代价是它没有任何现象**：要放下来只能显式改这一栏，
+   * 否则那一项会安静地停在待办上。
+   */
+  readonly hold?: boolean | undefined;
+  /**
    * 这一项身上生效过的豁免。**只增不改**：每次 `waive` 追加一条。
    *
    * 单独成一个字段而不是把 `required` 抹掉，是这条机制的全部意义所在——
@@ -395,6 +417,14 @@ export type WorkOperation =
        * 改：树往往是先搭出来、跑起来之后才发现某一层该放开。
        */
       readonly parallelChildren?: boolean | undefined;
+      /**
+       * 压住 / 放下这一项（`WorkItem.hold`）。
+       *
+       * **必须有更新这一路**：只给建项那一条的话，`hold` 就是一个上得去下不来的闩，
+       * 而"想好了，交出去吧"正是它存在的全部理由。与 `parallelChildren` 同一套三态：
+       * 不给这个键 = 这次不动它，`false` = 明确放下来。
+       */
+      readonly hold?: boolean | undefined;
       readonly blockReason?: BlockReason | null | undefined;
       readonly assignee?: WorkAssignee | undefined;
       readonly outputLocator?: BlobLocator | undefined;

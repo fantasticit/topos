@@ -99,8 +99,23 @@ export interface MemberRegistry {
    * 却一直没接上的那件事。
    */
   cancel(workId: WorkId, reason: string): boolean;
-  /** 全部掐掉并立即结算（用户按停、会话归档）。返回**掐了谁**。 */
+  /**
+   * 全部掐掉并立即结算（用户按停、会话归档），**并把这份名册闩上**。
+   *
+   * 闩上这一半是三期补的，理由整段写在下面 {@link createMemberRegistry} 的
+   * 「关停闩」小节：只掐一遍在飞的那些，挡不住**后来者**。
+   *
+   * 返回**掐了谁**——只含这一刻真在飞的那些，闩上之后被挡回去的不算（它们从来没起来过）。
+   */
   cancelAll(reason: string): readonly WorkId[];
+  /**
+   * 松开关停闩。**由「这条会话上又开了一次新运行」这件事触发**，不由时间触发。
+   *
+   * 名册按**会话**索引而运行比会话短命，因此闩不能是永久的：用户按停之后再说一句话，
+   * 那是一次全新的运行，它派的人一个都不该被上一次按停挡住。松闩的唯一调用点在
+   * `runtime.ts` 的 `teamAgentExtension`——那里正是"这条会话上开始装配新一轮"。
+   */
+  reopen(): void;
 }
 
 interface Entry {
@@ -111,6 +126,13 @@ interface Entry {
 }
 
 interface Ctx {
+  /**
+   * 关停闩：`cancelAll` 之后的那个原因，松闩时清掉。
+   *
+   * 存原因而不是一个布尔，是因为被闩挡回去的那张票要**说得出自己为什么一出生就是中止
+   * 的**——一条 `AbortSignal.reason` 是空的中止，下游只能报"未知原因"。
+   */
+  stopped: string | undefined;
   readonly timeoutMs: number;
   readonly onTimeout: ((entry: InFlightMember, timeoutMs: number) => void) | undefined;
   readonly running: Map<WorkId, Entry>;
@@ -150,8 +172,44 @@ function cancelEntry(ctx: Ctx, entry: Entry, reason: string): void {
   settleEntry(ctx, entry, { ...entry.info, status: 'interrupted', reason });
 }
 
+/**
+ * 闩上之后的那张票：**一出生就是中止的，而且从来没进过在飞名册**。
+ *
+ * 结算仍然发出去（`interrupted`），理由见 {@link createMemberRegistry} 的关停闩一节：
+ * 它是那一项在树上收得了尾的唯一交待。`settle` 做成空操作——这一位没有第二个结局。
+ */
+function stoppedTicket(ctx: Ctx, info: InFlightMember, reason: string): MemberTicket {
+  const controller = new AbortController();
+  controller.abort(reason);
+  ctx.pending.push({ ...info, status: 'interrupted', reason });
+  wake(ctx);
+  return { signal: controller.signal, settle: (): void => undefined };
+}
+
+/**
+ * 造一份会话级名册。
+ *
+ * ## 关停闩：为什么 `cancelAll` 必须留下一个状态，而不只是扫一遍
+ *
+ * `cancelAll` 是**一次性扫描**——它掐的是"调用那一刻在飞的那些"。而用户按停的那条路上，
+ * 名册此刻很可能**一个人都没有**：一位成员刚收场（名册已被划掉）、自动派发正卡在
+ * `awaitTerminal` 里等它的终态写回。按停扫过一遍空名册之后，那一趟派发醒过来、照跑，
+ * `begin` 交出一张**全新的、没被中止的**票——用户按下的那一下于是什么都没停住，
+ * 而 `runTurns` 的 `finally` 还要去等这个刚起来的人，上限是
+ * {@link DEFAULT_MEMBER_TIMEOUT_MS}（30 分钟）。
+ *
+ * 闩上之后，`begin` 交出的是**一张已经中止、且已经结算掉的票**：
+ *
+ *  - 信号一出生就是 aborted，成员那一轮起不来、当场收场；
+ *  - **不进 `running`**，因此 `waitFor()` 不会为它多等一秒；
+ *  - 结算照发（`interrupted`），于是那一项在树上仍然收得了尾——工作项状态是别人写的，
+ *    这里一个字都不许少交待。
+ *
+ * 闩由 {@link MemberRegistry.reopen} 松开，触发者是"这条会话上又装配了一次新运行"。
+ */
 export function createMemberRegistry(options: MemberRegistryOptions = {}): MemberRegistry {
   const ctx: Ctx = {
+    stopped: undefined,
     timeoutMs: options.timeoutMs ?? DEFAULT_MEMBER_TIMEOUT_MS,
     onTimeout: options.onTimeout,
     running: new Map<WorkId, Entry>(),
@@ -161,6 +219,10 @@ export function createMemberRegistry(options: MemberRegistryOptions = {}): Membe
 
   return Object.freeze({
     begin(info: InFlightMember): MemberTicket {
+      const stopped = ctx.stopped;
+      if (stopped !== undefined) {
+        return stoppedTicket(ctx, info, stopped);
+      }
       const controller = new AbortController();
       const timer = setTimeout(() => {
         ctx.onTimeout?.(info, ctx.timeoutMs);
@@ -225,11 +287,17 @@ export function createMemberRegistry(options: MemberRegistryOptions = {}): Membe
     },
 
     cancelAll(reason: string): readonly WorkId[] {
+      // **先闩后扫**：反过来的话，扫描与落闩之间起来的那一位既没被扫到、也没被闩住。
+      ctx.stopped = reason;
       const stopped = [...ctx.running.keys()];
       for (const entry of [...ctx.running.values()]) {
         cancelEntry(ctx, entry, reason);
       }
       return stopped;
+    },
+
+    reopen(): void {
+      ctx.stopped = undefined;
     },
   });
 }

@@ -27,20 +27,30 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { AGENT_PRE_STEP } from '@topos/core';
 import type {
   AgentEventSink,
+  Disposer,
   ExpertSource,
   RunContext,
   SectionOrigin,
   Tool,
   ToolExtension,
 } from '@topos/core';
-import type { AgentExtension } from '@topos/core/extension';
+import { PLUGIN_INTERCEPTOR_ORDER_RANGE } from '@topos/core/extension';
+import type { AgentExtension, RunInterceptor } from '@topos/core/extension';
 import { workStoreFor } from '@topos/plugin-work';
-import type { WorkAssignee, WorkAssigneeContribution, WorkOperationGate } from '@topos/plugin-work';
+import type {
+  WorkAssignee,
+  WorkAssigneeContribution,
+  WorkId,
+  WorkItem,
+  WorkOperationGate,
+  WorkStore,
+} from '@topos/plugin-work';
 
 import { authorize } from './authority.js';
-import { autoDispatchReady, awaitTerminal } from './auto-dispatch.js';
+import { autoDispatchReady, awaitTerminal, type TerminalWaitTarget } from './auto-dispatch.js';
 import { openBlackboard, type Blackboard } from './blackboard.js';
 import { openBlackboardCursors, type BlackboardCursors } from './blackboard-cursor.js';
 import { memberAwareClaim, type MemberSettledHook } from './member-claim.js';
@@ -239,15 +249,38 @@ export const AUTO_DISPATCH_ACTION = '您可以在对话中要求继续推进后�
 /**
  * **发生了什么。** 三段式的第一段——少了它，用户读到的是「您可以要求继续推进」而完全
  * 不知道出了什么事。同样导出给用例钉住：它此前一个守护者都没有。
+ *
+ * **三期删掉了开头的"一位成员完成工作后"**：自动派发从此有两个挂点，另一个跑在团长
+ * 每一步的开头，那时**没有任何人刚完成工作**。留着那半句的话，两条路里必有一条在对
+ * 用户说一件没发生的事——而"发生了什么"这一段说错，比不说更糟。
  */
 export const AUTO_DISPATCH_WHAT_HAPPENED =
-  '一位成员完成工作后，系统在检查后续工作时出错，这一次没有自动开始新的工作项。';
+  '系统在检查后续工作时出错，这一次没有自动开始新的工作项。';
 
 /** 技术细节那一段的抬头。**它必须排在可执行的一步之后**，否则异常原文会冒充"该做什么"。 */
 export const AUTO_DISPATCH_DETAIL_PREFIX = '（技术细节：';
 
 export function autoDispatchFailedMessage(error: unknown): string {
   return `${AUTO_DISPATCH_WHAT_HAPPENED}${AUTO_DISPATCH_ACTION}${AUTO_DISPATCH_DETAIL_PREFIX}${messageOf(error)}）`;
+}
+
+/**
+ * **被任务清单拒回来**那一句的第一段。与上面那句**分开**，因为它们是两件事：
+ * 上面那句说的是"出错了"（读不动盘、写不进去），这一句说的是"清单不同意"
+ * ——后者是一次正常的裁决，不是故障。
+ *
+ * ## 它此前整个没有出口
+ *
+ * `autoDispatchReady` 拿到 `result.ok === false` 时**一个字都不说**，只是跳过那一项。
+ * 而这条路是可达的：挑选用的索引（`store.load()` 的**可见项**）比写入那一刻真正裁决
+ * 的那道闸（`store.ts` 的 `applyBatch` 用**全集**）窄一圈。用户端的现象是待办不动、
+ * 零通知——与"团队安静地停了"逐字同形，而那正是本包反复在修的东西。
+ */
+export const AUTO_DISPATCH_REJECTED_WHAT_HAPPENED =
+  '任务清单没有接受这次自动开始，这一次没有新的工作项开始。';
+
+export function autoDispatchRejectedMessage(code: string, detail: string): string {
+  return `${AUTO_DISPATCH_REJECTED_WHAT_HAPPENED}${AUTO_DISPATCH_ACTION}${AUTO_DISPATCH_DETAIL_PREFIX}${code}：${detail}）`;
 }
 
 /** 取本次运行的团队身份。**认不出即单人会话**。 */
@@ -339,11 +372,6 @@ function memberFieldDescription(team: TeamRuntimeConfig): string {
  */
 function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
   const self = team.actor.member;
-  /*
-   * **团队名取的是这一轮带着的那个团**（`team.actor.team`），不是入参里的任何东西：
-   * 模型只能在自己所在的团里建项，而 `ref` 的团队限定正是靠这一点才是可信的。
-   */
-  const teamName = team.actor.team;
   return {
     name: 'member',
     description: '团队成员',
@@ -351,7 +379,7 @@ function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
     parse: (input): WorkAssignee | null => {
       const raw = (input as Record<string, unknown> | null)?.member;
       const member = typeof raw === 'string' && raw !== '' ? raw : self;
-      return member === undefined || member === '' ? null : memberAssignee(teamName, member);
+      return member === undefined || member === '' ? null : memberAssignee(team.actor.team, member);
     },
     /*
      * **成员身份下缺省是"本人"，不是 `self`。** `self` 在团队语境里不可归因，而
@@ -359,7 +387,9 @@ function teamAssignee(team: TeamRuntimeConfig): WorkAssigneeContribution {
      * 没写 assignee 的建项都会被判越权——而它明明只是没写而已。
      * 团长那一档不接管：返回 `undefined` 就是"照旧落 `self`"。
      */
-    ...(self === undefined ? {} : { fallback: (): WorkAssignee => memberAssignee(teamName, self) }),
+    ...(self === undefined
+      ? {}
+      : { fallback: (): WorkAssignee => memberAssignee(team.actor.team, self) }),
   };
 }
 
@@ -442,47 +472,256 @@ async function settleMembers(members: MemberRegistry): Promise<void> {
 }
 
 /**
- * 一位成员收场之后**把前置已经齐了的下一项推出去**（二期，D4）。
+ * 步首那条派发拦截器的名字。
  *
- * 两步，缺一不可：
+ * **导出是给用例用的**，而这句话本身要有东西守着：`test/auto-dispatch-interceptor.test.ts`
+ * 断言这次装配真的交出了一条**以它为 id** 的拦截器。没有那条用例的话，这行注释就是
+ * 一句谁都不会发现的假话——本仓点名过这个形状（有实现、有导出、零调用者）。
+ */
+export const TEAM_AUTO_DISPATCH_INTERCEPTOR_ID = 'team-auto-dispatch';
+
+/**
+ * 这一趟扫描要不要跳过用的**树指纹**。
  *
- *  1. **先等刚收场那一项在树上真的落了终态**。名册被划掉是成员 `finally` 的最后一句，
- *     而终态写回还要再过一次 `.then` + 一次 `store.load()`——不等的话，算出来的后继
- *     永远"还不就绪"，自动派发**每一次都恰好落空**且零报错（理由整段写在 `awaitTerminal`）。
- *  2. 再跑一遍派发。四道闸全在 `auto-dispatch.ts` 里，本函数只负责把料凑齐。
+ * 只取参与派发判定的那几栏就够了吗——**不够，而且不该去猜**。`entryProblem` 会顺着
+ * `dependsOn` / `required` / `waivers` / `parentId` / `parallelChildren` / `blockReason`
+ * 一路问下去，挑一个子集出来等于在这里维护第二份"哪些字段影响派发"的判断，而那份判断
+ * 错了不会有任何一处报错（现象是"某一次树变了却没人开工"）。
+ *
+ * ## 省的是什么，实测说了算
+ *
+ * 上一版这里写的是「整份序列化是 O(N)，而它省下的是 O(N²) 的闸门扫描加一次锁」。
+ * **那句话的方向对、理由整段是反的**。本仓实测（200 项的树 + 2 万条 800B 的会话事件，
+ * 真 `createLocalEventStore`）：全树跑一遍 `entryProblem` **0.25ms**、`JSON.stringify`
+ * **0.07ms**，而为了拿到指纹**必须先付**的那次 `store.load()` 是 **31.5ms**
+ * ——闸门扫描占整趟的**不到 1%**，把它当主项是错的。
+ *
+ * 真实收益只有一条，但它足够大：**树没变的那一步省掉第二次 `store.load()`**（决策必须
+ * 在锁内重新读，那是 `withStoreLock` 的全部意义），也就是把这一步的代价砍掉约一半。
+ * 而稳态——团长连说几句话、一个字都没改树——正是一次会话里的多数步。
+ *
+ * 顺带如实记一笔：派出去一项要付 5 次全量 `readState`（指纹 1 次、锁内 1 次、
+ * `apply` 自己读 1 次 + 写完再读 1 次、下一步的指纹 1 次）。这一格今天不修，
+ * 修它要动的是 `WorkStore` 的读缓存，不是本文件。
+ */
+function treeFingerprint(items: readonly WorkItem[]): string {
+  return JSON.stringify(items);
+}
+
+/**
+ * 一次运行上的**自动派发**，两个挂点共用的那一份。
+ *
+ * 两个挂点各答一个问题，缺哪个都有一整类活派不出去：
+ *
+ *  - **某位成员收场之后**（二期）：接上等着它的后继。这一路要**先等刚收场那一项在树上
+ *    真的落了终态**——名册被划掉是成员 `finally` 的最后一句，而终态写回还要再过一次
+ *    `.then` + 一次 `store.load()`；不等的话算出来的后继永远"还不就绪"，
+ *    自动派发**每一次都恰好落空**且零报错（理由整段写在 `awaitTerminal`）。
+ *  - **团长这一轮工具调用返回之后**（三期，见下面那条拦截器）。
  *
  * **没装工作项面就整块不装**：没有树可推，也不该有活被派出去（与 `preview.seam`
  * 那条降级同形）。
  *
- * **失败一律咽掉并如实说一句**：这条钩子跑在一次收场的路径上，把它抛出去只会让一条
- * 已经回来的结论卡在半路。
+ * ## 失败一律咽掉、如实说一句，而且**同一句话一次运行只说一次**
+ *
+ * 抛出去只会让一条已经回来的结论卡在半路，或者把一整步打死——两者都比"这一轮没自动
+ * 往下推"贵得多。而**去重是三期加的**：第二个挂点每一步都跑，一块读不动的盘会让同一
+ * 句话在对话里刷屏，而第二遍之后用户读到的信息一个字都没增加
+ * （`rules/user-facing-copy.md`：第三段要指得到、点得着，刷屏指不到任何新东西）。
+ *
+ * **去重按消息文本，不是按"报过没有"。** 后者写起来省一行，代价是第二种故障从此
+ * 永远说不出口：专家名拼错报了一句（用户去改配置）→ 改好继续 → 稍后盘写不动，
+ * `store.apply` 每一次都失败而**一个字都不报**，现象是"团队安静地停了"。
+ * 不同的故障要说出口，同一个故障不该说两遍——这两件事都要，而一个 `Set` 就够。
+ * 去重是**按运行**的：这一层闭包随运行一起被回收。
  */
-function autoDispatchHook(
+function autoDispatcherFor(
   run: RunContext,
   config: TeamHostConfig,
   team: TeamRuntimeConfig,
   members: MemberRegistry,
-): MemberSettledHook | undefined {
+): {
+  readonly onSettled: MemberSettledHook | undefined;
+  readonly interceptor: RunInterceptor | undefined;
+} {
   const store = workStoreFor(run, config);
   if (store === undefined) {
-    return undefined;
+    return { onSettled: undefined, interceptor: undefined };
   }
   const roster = team.config.members.map((one) => one.name);
-  return async (settled): Promise<void> => {
-    try {
-      await awaitTerminal(
-        store,
-        settled.map((one) => one.workId),
-      );
-      await autoDispatchReady({ store, roster, inFlight: () => members.inFlight() });
-    } catch (error) {
-      config.events?.({
-        type: 'notice',
-        level: 'warn',
-        code: TEAM_AUTO_DISPATCH_FAILED_CODE,
-        message: autoDispatchFailedMessage(error),
-      });
+  const said = new Set<string>();
+  /** 说一句，**同一句一次运行只说一次**（去重按文本，理由见上）。 */
+  const say = (message: string): void => {
+    if (said.has(message)) {
+      return;
     }
+    said.add(message);
+    config.events?.({
+      type: 'notice',
+      level: 'warn',
+      code: TEAM_AUTO_DISPATCH_FAILED_CODE,
+      message,
+    });
+  };
+  const complain = (error: unknown): void => {
+    say(autoDispatchFailedMessage(error));
+  };
+  /**
+   * 跑一趟；**交出真的被推进去的那些**，没跑成时交出 `undefined`。
+   *
+   * `undefined` 有两个来源，两者对上层是同一个意思——**这一趟的结论不足以坐实"树没变"**：
+   * 抛了（已经说过一句），或者写入被树拒了（同样说了一句）。两者都必须让下一步重新扫，
+   * 否则一次故障之后这条路会把自己永久关掉。
+   *
+   * **开头先问中止**（`auto-dispatch.ts` 文件头第 5 条）：中止到达之后整趟不做。
+   * 少了这一句，用户按停会变成"再等一位成员跑最多 30 分钟"。
+   */
+  const pass = async (
+    settled: readonly TerminalWaitTarget[],
+  ): Promise<readonly WorkId[] | undefined> => {
+    if (run.signal.aborted) {
+      return undefined;
+    }
+    let rejected = false;
+    try {
+      if (settled.length > 0) {
+        await awaitTerminal(store, settled);
+      }
+      const dispatched = await autoDispatchReady({
+        store,
+        roster,
+        inFlight: () => members.inFlight(),
+        signal: run.signal,
+        onRejected: (_item, rejection): void => {
+          rejected = true;
+          say(autoDispatchRejectedMessage(rejection.code, rejection.message));
+        },
+      });
+      return rejected ? undefined : dispatched;
+    } catch (error) {
+      complain(error);
+      return undefined;
+    }
+  };
+  return {
+    onSettled: async (settled): Promise<void> => {
+      await pass(settled.map((one) => ({ workId: one.workId, member: one.member })));
+    },
+    interceptor: stepwiseInterceptor(run, team, stepwisePass(store, pass, complain)),
+  };
+}
+
+/**
+ * 步首那一趟：**树没动过就整趟跳过**。
+ *
+ * 步首挂点每一步都跑，而一次派发要 `store.load()` 加一轮 O(N²) 的闸门扫描
+ * （`pick` 对每一项问一遍名额、必经、前置）。团长连说几句话、一个字都没改树的那些步，
+ * 每一步都白扫一遍整棵树。判据与 `@topos/plugin-work` 的每步注入同形——**内容变没变**。
+ *
+ * ## 两处讲究
+ *
+ *  1. **只在"这一趟什么都没派出去"时才记下指纹。** 派出去了的话树已经被自己改过，
+ *     手里这份指纹是**改之前**的那一份，记下它等于用旧照片认新树。留空即下一步再扫
+ *     一遍，那一遍会发现没得可派，然后才把指纹坐实。多扫一遍换一个不会说错话的判据。
+ *  2. **出错时不记**（`pass` 交出 `undefined`）：一次读不动盘之后把树认成"没变过"，
+ *     等于让这条路自己关掉自己。
+ *
+ * ## 代价如实说
+ *
+ * 树**变了**的那一步会多读一次盘（这里一次、锁里一次）——决策必须在锁内重新读，
+ * 那是 `withStoreLock` 的全部意义。稳态（树没动）省掉的是一次读盘加整轮扫描，
+ * 而稳态才是一次会话里的多数步。
+ */
+function stepwisePass(
+  store: WorkStore,
+  pass: (settled: readonly TerminalWaitTarget[]) => Promise<readonly WorkId[] | undefined>,
+  complain: (error: unknown) => void,
+): () => Promise<void> {
+  let quiet: string | undefined;
+  return async (): Promise<void> => {
+    let print: string;
+    try {
+      print = treeFingerprint(await store.load());
+    } catch (error) {
+      complain(error);
+      return;
+    }
+    if (print === quiet) {
+      return;
+    }
+    const dispatched = await pass([]);
+    quiet = dispatched?.length === 0 ? print : undefined;
+  };
+}
+
+/**
+ * **第二个挂点：团长这一轮工具调用返回之后，再跑一遍派发**（三期，D5）。
+ *
+ * ## 为什么必须有第二个
+ *
+ * 唯一的那个挂点是"某位成员收场之后"。于是团长一口气建完三项之后**一个人都不会动**
+ * ——要等到某个已经在跑的人收场才轮得到第一位，而团长这一轮里根本没有人在跑，
+ * 那一刻永远不会到来。这正是 proposal 第三层描述的现象。
+ *
+ * ## 为什么落在步首，不落在 `store.apply` 里面
+ *
+ * 在 apply 里递归派发会把一次写入变成一串写入，而 `withStoreLock` 罩不住那种重入
+ * ——它锁的是"读 → 挑 → 写"整段，不是单次 apply。步首（`agent/pre-step`）同时满足
+ * 另外两条：它在**上一步的工具调用全部返回之后**（工具执行完才轮到下一步），
+ * 且此刻不在任何锁里。
+ *
+ * ## 四条落地上的讲究
+ *
+ *  1. **认自己那次运行**（`payload.runId`）。拦截器挂在**进程级**总线上，不认的话，
+ *     另一次并发运行的每一步都会替本运行跑一遍派发。与 `@topos/plugin-work` 的每步
+ *     注入同一条纪律。
+ *  2. **成员那一路一条都不装**（`actor.role === 'member'`）。成员运行会顺着配置继承
+ *     到同一个名册池子与同一棵树，装上去等于让成员替团长派活——而「成员不许派活」
+ *     是编排权的硬规矩。收场钩子那一路靠"成员会话上的名册恒为空"在结构上成立，
+ *     步首这一路没有那份结构保障，**只能显式挡**。
+ *  3. **本次运行已经被掐就整趟不做**。它与 `pass` 里那一句**不重复**：这一句挡在指纹
+ *     之前（省掉一次读盘），那一句挡的是收场钩子那条路——两条路各有各的入口。
+ *  4. **没装工作项面就整块不装**：没有树可推，也不该有活被派出去。
+ *     **它今天还兼着挡另一样，而这件事是借来的、不是设计出来的**：团长派出去的
+ *     **子代理**运行照样继承 `TEAM_CONFIG_KEY`、`actor.role` 也仍然是 `leader`，
+ *     上面那道成员闸拦不住它；真正拦住它的是 `@topos/plugin-subagent` 的
+ *     `child.ts` 在造派生配置时把 `WORK_CONFIG_KEY` 整个剥掉，于是这里
+ *     `store === undefined` 早退。**那是别人家的一条策略**——`child.ts` 哪天改成
+ *     给子代理留一份工作项面，这条路就会静默地让子代理替团长派活，而本文件
+ *     不会有任何一处报错。
+ *
+ * ## 如实说的一处滞后
+ *
+ * 座次在插件区间（100），而每步注入坐在 30——**注入排在本条之前**。于是本步刚被派
+ * 出去的那几项，模型在**这一步**看到的仍是 `pending`，要下一步才刷新。不为它去核心
+ * 那张公示表上要一个座位，是因为那张表是**跨包次序**的唯一出处，而这条滞后只影响
+ * 一屏文字的新鲜度，不影响任何判定（工作项视图按内容指纹幂等，下一步照常刷新）。
+ */
+function stepwiseInterceptor(
+  run: RunContext,
+  team: TeamRuntimeConfig,
+  pass: () => Promise<void>,
+): RunInterceptor | undefined {
+  if (team.actor.role === 'member') {
+    return undefined;
+  }
+  return {
+    id: TEAM_AUTO_DISPATCH_INTERCEPTOR_ID,
+    order: PLUGIN_INTERCEPTOR_ORDER_RANGE.min,
+    attach: (): Disposer =>
+      run.session.workspace.process.registry.events.use(AGENT_PRE_STEP, async (payload, next) => {
+        /*
+         * **不是自己那一步、或者自己已经被掐了，一律早退**——早退发生在指纹那一步
+         * **之前**，因此这两种情形一次盘都不读。中止那一档的理由见
+         * `auto-dispatch.ts` 文件头第 5 条：按停之后每多派一个人，收场就要多等一个
+         * 墙钟上限。
+         */
+        if (payload.runId !== run.runId || run.signal.aborted) {
+          return next();
+        }
+        await pass();
+        return next();
+      }),
   };
 }
 
@@ -509,9 +748,22 @@ export function teamAgentExtension(): AgentExtension {
       return undefined;
     }
     const members = pool.of(run.session.sessionId);
-    const onSettled = autoDispatchHook(run, config, team, members);
+    /*
+     * **松开上一次按停留下的关停闩**（`member-registry.ts` 的关停闩一节）。
+     *
+     * 落点是这里而不是别处：名册按**会话**索引、活得比一次运行长，而闩说的是"上一次
+     * 按停之后别再起新的人"。那条禁令的有效期恰好是**到下一次运行开始为止**——而
+     * 这个函数就是"这条会话上又装配了一次新运行"唯一的、两个组合根共用的那一刻。
+     *
+     * 如实说它挡不住什么：插队（`abortCurrentRun` 之后紧接着起下一轮）时，上一轮
+     * 那几个还在路上的派发可能落在新一轮松闩之后。那时新一轮确实在跑，派出去的人
+     * 也确实归它管，因此这不是同一个坏结局。
+     */
+    members.reopen();
+    const dispatcher = autoDispatcherFor(run, config, team, members);
     return {
-      claim: (base) => memberAwareClaim(base, members, onSettled),
+      ...(dispatcher.interceptor === undefined ? {} : { interceptors: [dispatcher.interceptor] }),
+      claim: (base) => memberAwareClaim(base, members, dispatcher.onSettled),
       settle: () => settleMembers(members),
     };
   };
