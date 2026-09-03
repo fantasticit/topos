@@ -259,6 +259,13 @@ export function TeamActivityPanel(props: {
   const [dagOpen, setDagOpen] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
+  /**
+   * 没活儿的时候用户**自己**把它点开过。
+   *
+   * 与 `wideCollapsed` 是两件事：那一格记的是"用户收起了它"，这一格记的是"用户在它
+   * 本来不该自动出现的时候要看它"。合成一格的话，一次收起会把"我想看名册"也一起关掉。
+   */
+  const [openedWhenIdle, setOpenedWhenIdle] = useState(false);
 
   /**
    * 点一下滚到转录那一行。**第三档降级要留一条看得见的反馈**——那一项可能还没开工
@@ -280,7 +287,18 @@ export function TeamActivityPanel(props: {
     setMissing(rowIds.every((rowId) => navigateToDockTarget(rowId) === 'missing'));
   };
 
-  if (wideCollapsed || (narrow && !expanded)) {
+  /*
+   * **面板答的是「现在该做什么」，所以没活儿就不自动摆出来。**
+   *
+   * 此前它的出现条件只有一条「这一段召唤了团队」：刚把团队召唤出来、一件事都还没派，
+   * 它已经占着对话区；全部落终态之后也不退场。而"用户手动收起"这件事只活在组件的
+   * state 里——面板因重渲染卸载再挂载时那个状态就没了，屏幕上的现象是"又自己弹开了"。
+   *
+   * **不自动展开不等于打不开**：徽章留着，点一下名册与黑板照旧看得到（通用面板那一支
+   * 在这一档是整个不渲染，两者的差别在于团队名册在两件任务之间仍然有人要看）。
+   */
+  const busy = view.tasks.some((task) => task.phase !== 'done' && task.phase !== 'stopped');
+  if (wideCollapsed || (narrow && !expanded) || (!busy && !openedWhenIdle)) {
     return (
       <Button
         type="default"
@@ -291,6 +309,7 @@ export function TeamActivityPanel(props: {
         onClick={() => {
           setWideCollapsed(false);
           setExpanded(true);
+          setOpenedWhenIdle(true);
         }}
       >
         <span className={styles.badgeLabel ?? ''}>{view.teamName}</span>
@@ -317,6 +336,8 @@ export function TeamActivityPanel(props: {
           setDagOpen(next);
         }}
         onCollapse={() => {
+          // 收起也要撤掉"没活儿时我要看它"那一格，否则下一帧它自己又开回来。
+          setOpenedWhenIdle(false);
           if (narrow) {
             setExpanded(false);
             return;
