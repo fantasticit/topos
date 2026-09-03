@@ -11,8 +11,8 @@ import {
   readTeamCharter,
   revealArtifact,
   revealWorkspace,
-  uploadFile,
 } from './host-commands.js';
+import { uploadFile, uploadFilePath } from './upload-commands.js';
 import type { InstallSkill, SkillInstallRequest } from './skill-install.js';
 import { explainArtifact, type ArtifactExplanation } from './library-explain.js';
 import {
@@ -59,6 +59,13 @@ export interface HostActions {
   revealWorkspace(workspaceId: string): Promise<void>;
   /** 把用户挑的文件落进工作区的 `uploads/`，回它的相对路径。 */
   uploadFile(name: string, base64Bytes: string): Promise<{ path: string } | undefined>;
+  /**
+   * 同上，但交的是一条**本机路径**，内容由宿主自己去读。
+   *
+   * 桌面端有原生文件对话框时走这一条：一份 200 MB 的附件读成 base64 塞进单帧
+   * JSON-RPC 会把 webview 主线程同步卡住、内存撑到被系统杀掉，而这条与文件多大无关。
+   */
+  uploadFilePath(source: string): Promise<{ path: string } | undefined>;
   searchArtifacts(kind: string): Promise<void>;
   archiveSession(sessionId: string): Promise<readonly UiSession[] | undefined>;
   /**
@@ -112,6 +119,7 @@ export function createHostActions(
     revealArtifact: (id) => revealArtifact(bridge, id, workspaceId),
     revealWorkspace: (id) => openWorkspaceFolder(bridge, id, dispatch),
     uploadFile: (name, bytes) => uploadFile(bridge, name, bytes, workspaceId),
+    uploadFilePath: (source) => uploadFilePath(bridge, source, workspaceId),
     searchArtifacts: (kind) => refreshLibrary(bridge, kind, dispatch),
     archiveSession: (sessionId) => archiveSession(bridge, sessionId, workspaceId, dispatch),
     approveKernelPlugin: (id, digest) => trustKernelPlugin(bridge, id, digest, dispatch),

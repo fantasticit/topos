@@ -8,12 +8,16 @@
  * 直接调组件内部函数测不出"事件到底有没有接上"。
  */
 import { cleanup, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { maxInlineUploadBytes } from '@topos/core/protocol';
 
 import { AppComposer } from '@/AppComposer.js';
 import type { UploadedFile } from '@/attachments.js';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 interface Uploaded {
   readonly name: string;
@@ -114,6 +118,29 @@ describe('粘贴文件', () => {
     });
 
     await settle();
+    expect(uploaded).toEqual([]);
+  });
+
+  /**
+   * **粘贴与拖放是上限的第二条入口，一样得在读内容之前拦。**
+   *
+   * 只在回形针那个按钮上拦是拦不住的：拖一份 200 MB 的文件进输入框走的是这一条，
+   * 而它同样把整份内容读成 base64 塞进单帧 JSON-RPC——界面卡死的形态一模一样。
+   * 判据是**根本没读**（`readAsDataURL` 没被调用），不是"发了被拒"。
+   */
+  it('粘一份塞不进控制面的文件：不读、不传，并且把话说出来', async () => {
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+    const { view, uploaded } = renderComposer({ withUpload: true });
+    const big = new File([new Uint8Array([1])], 'big.bin', { type: 'application/octet-stream' });
+    // 真造几十 MB 太贵——判据本来就是 `size` 这一格。
+    Object.defineProperty(big, 'size', { value: maxInlineUploadBytes() + 1 });
+
+    paste(editorOf(view.container), { files: [big] });
+
+    await waitFor(() => {
+      expect(view.container.querySelector('[data-attach-refused]')).not.toBeNull();
+    });
+    expect(read).not.toHaveBeenCalled();
     expect(uploaded).toEqual([]);
   });
 
