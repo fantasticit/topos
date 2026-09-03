@@ -60,7 +60,7 @@ python3 scripts/write_chapter.py -d ./project -c 1 -l outline.md -w 3000 -t 0.7 
 | `--outline` | ✅ | 章节大纲文件路径（相对于 book-dir） |
 | `--word-count` | ❌ | 目标字数（默认 2000） |
 | `--temperature` | ❌ | LLM 温度 0.0-1.0（默认 0.7） |
-| `--output` | ❌ | 输出文件路径（默认 output/prompts.md） |
+| `--output` | ❌ | 输出文件路径（默认 drafts/prompts.md） |
 
 ## 项目目录结构
 
@@ -80,7 +80,7 @@ drafts/my-novel/
 │   └── prompts/        # 提示词输出（novel-writer 生成）
 │       └── chapter-01-prompt.md
 └── output/
-    └── prompts.md      # 默认输出位置
+    └── prompts.md      # 章节提示词（也在 drafts/ 之下）
 ```
 
 ## 输出提示词格式

@@ -222,5 +222,8 @@
     "a-share",
     "risk-assessment",
     "bull-bear-debate"
+  ],
+  "skills": [
+    "./skills/trading-analysis"
   ]
 }

@@ -66,6 +66,65 @@ function promptFiles(): readonly { readonly name: string; readonly text: string 
   return found;
 }
 
+/**
+ * **别家宿主的编排 API。**
+ *
+ * 五个团队包的主理人正文原样带着另一套宿主的动作：「建立团队（`TeamCreate`）」「调度成员时
+ * 在 `Agent` 工具的 `name` / `subagent_type` 参数里传 Agent ID」。topos 里这两样都不存在
+ * ——团队是用户召唤出来的，派活只有 `work_create` + `assignee: member` 一条路。照着那段做的
+ * 结果是**一件活都派不出去**，而屏幕上只会看到主理人自己把所有事做完。
+ */
+const FOREIGN_ORCHESTRATION = ['TeamCreate', 'subagent_type', 'Agent 工具'];
+
+/** 别家宿主的产品名与工具名。出现在正文里，模型就会去找一个这里没有的东西。 */
+const FOREIGN_HOST_WORDS = ['WorkBuddy', 'CodeBuddy', 'workbuddy', 'codebuddy'];
+
+/** 某人机器上的绝对路径。它们跟着资产被抄了进来，而模型会照着去读写。 */
+const ABSOLUTE_PATH = /(?:^|[\s`"'(])[~]?\/(?:home|Users)\/[A-Za-z0-9_.-]+\//;
+
+describe('随仓专家与别家宿主的边界', () => {
+  it('不许再出现别家宿主的编排 API', () => {
+    const offenders = promptFiles()
+      .filter((file) =>
+        FOREIGN_ORCHESTRATION.some((word) =>
+          // 说明"这里没有它"的那一句本身要放行：它点名的目的正是让模型别去调。
+          new RegExp(`(?<!不存在 \`)${word}`).test(file.text),
+        ),
+      )
+      .map((file) => file.name);
+
+    expect(offenders).toEqual([]);
+  });
+
+  /**
+   * **逐行判，不逐文件判。** 按整份文件豁免的话，一份含协议常量的文件里再混进一句
+   * "用某某宿主的内置 Python"也会被一起放行——那正是这条第一次跑出来时的形态。
+   */
+  it('不许出现别家宿主的产品名', () => {
+    const offenders: string[] = [];
+    for (const file of promptFiles()) {
+      file.text.split('\n').forEach((line, index) => {
+        const hit = FOREIGN_HOST_WORDS.some((word) => line.includes(word));
+        // 第三方接口的协议常量除外：`sub_channel` 的固定值是服务端要求的，改了就调不通。
+        const isProtocolConstant = line.includes('sub_channel') || line.includes('固定值');
+        if (hit && !isProtocolConstant) {
+          offenders.push(`${file.name}:${String(index + 1)}`);
+        }
+      });
+    }
+
+    expect(offenders).toEqual([]);
+  });
+
+  it('不许写某人机器上的绝对路径', () => {
+    const offenders = promptFiles()
+      .filter((file) => ABSOLUTE_PATH.test(file.text))
+      .map((file) => file.name);
+
+    expect(offenders).toEqual([]);
+  });
+});
+
 describe('随仓专家的落盘路径', () => {
   it('要建的目录只能是工作区那三个落点之一', () => {
     const offenders: string[] = [];

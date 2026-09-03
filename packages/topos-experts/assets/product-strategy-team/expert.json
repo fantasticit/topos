@@ -118,5 +118,8 @@
       "role": "member"
     }
   ],
-  "avatar": "avatars/team.png"
+  "avatar": "avatars/team.png",
+  "skills": [
+    "./skills/product-playbook"
+  ]
 }
