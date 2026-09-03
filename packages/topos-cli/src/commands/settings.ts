@@ -223,6 +223,13 @@ function pick(
   return { value: undefined, source: 'default' };
 }
 
+/**
+ * 端点齐不齐。
+ *
+ * **凭据不是必填项**：本地端点（Ollama、LM Studio、vLLM）不校验它，把它算进
+ * `missing` 等于让那类用户永远看着一句"还没配模型"，而他要填的东西端点根本不看。
+ * 缺它就按空串走，传输层那边会连鉴权头一起省掉。
+ */
 function endpointOf(
   base: { value: string | undefined; source: SettingSource },
   key: { value: string | undefined; source: SettingSource },
@@ -230,13 +237,12 @@ function endpointOf(
 ): { endpoint: ModelEndpointConfig | undefined; missing: readonly string[] } {
   const missing = [
     ...(base.value === undefined ? [ENV_KEYS.baseUrl] : []),
-    ...(key.value === undefined ? [ENV_KEYS.apiKey] : []),
     ...(model.value === undefined ? [ENV_KEYS.model] : []),
   ];
   return {
     endpoint:
-      base.value !== undefined && key.value !== undefined && model.value !== undefined
-        ? { baseUrl: base.value, apiKey: key.value, model: model.value }
+      base.value !== undefined && model.value !== undefined
+        ? { baseUrl: base.value, apiKey: key.value ?? '', model: model.value }
         : undefined,
     missing,
   };

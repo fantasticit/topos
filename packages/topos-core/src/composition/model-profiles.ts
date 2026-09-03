@@ -168,8 +168,14 @@ export function selectModelProfile(
 /**
  * 当前这次运行该用哪个端点。
  *
- * 三种情况都是 `null`，且都不该被兜底成"挑一个"：没选过、选中的档案已经删了、
- * 档案在但密钥没配。**半份配置跑不起来**，而假装能跑的代价是一次真的模型调用失败。
+ * 两种情况是 `null`，且都不该被兜底成"挑一个"：没选过、选中的档案已经删了。
+ *
+ * **没配密钥不在此列。** 本地端点（Ollama、LM Studio、vLLM 这些）压根不校验凭据，
+ * 而这里曾经把"密钥非空"当作可用的必要条件——于是用户把地址与模型名都配好，界面
+ * 仍然一路报「尚未配置可用的模型」，且那句话让人去填一个那个端点根本不看的东西。
+ *
+ * 换来的代价说清楚：**云端点忘填密钥不再当场拦**，而是由端点回一条鉴权失败。那条
+ * 失败点名的就是凭据，不会把人引向别处；而反过来的代价是整类本地端点用不了。
  */
 export function currentModelProfile(
   doc: ModelProfileDoc,
@@ -178,11 +184,10 @@ export function currentModelProfile(
     return null;
   }
   const profile = doc.profiles.find((one) => one.id === doc.currentId);
-  const apiKey = profile === undefined ? undefined : doc.secrets[profile.id];
-  if (profile === undefined || !nonEmpty(apiKey)) {
+  if (profile === undefined) {
     return null;
   }
-  return { profile, apiKey: apiKey as string };
+  return { profile, apiKey: doc.secrets[profile.id] ?? '' };
 }
 
 /**
@@ -216,9 +221,10 @@ export function selectModelBinding(
 /**
  * 取出一块能力被指派的那个档案与它的密钥。
  *
- * **三种"没有"都给 `undefined`**：没指派过、指派的档案已经删了、档案在但密钥没配。
- * 密钥为空也算没配：一次注定被端点拒的请求要花几十秒才回来，而那次拒绝说的还是
- * "没有凭据"——不如当场说清。
+ * **两种"没有"都给 `undefined`**：没指派过、指派的档案已经删了。
+ *
+ * **密钥为空不算没有**，与 {@link currentModelProfile} 同一条理由：本地端点不校验
+ * 凭据，把密钥非空当作必要条件等于把整类本地端点挡在门外。
  */
 export function boundModelProfile(
   doc: ModelProfileDoc,
@@ -229,9 +235,8 @@ export function boundModelProfile(
     return undefined;
   }
   const profile = doc.profiles.find((one) => one.id === id);
-  const apiKey = doc.secrets[id];
-  if (profile === undefined || apiKey === undefined || apiKey === '') {
+  if (profile === undefined) {
     return undefined;
   }
-  return { profile, apiKey };
+  return { profile, apiKey: doc.secrets[id] ?? '' };
 }

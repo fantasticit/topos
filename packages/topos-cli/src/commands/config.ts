@@ -229,9 +229,9 @@ export function readConfig(env: EnvTable): ToposConfig {
   const baseUrl = trimmed(env, ENV_KEYS.baseUrl);
   const apiKey = trimmed(env, ENV_KEYS.apiKey);
   const model = trimmed(env, ENV_KEYS.model);
+  // 凭据不算必填：本地端点不校验它，缺它按空串走（详见 `settings.ts` 的 `endpointOf`）。
   const missing = [
     ...(baseUrl === undefined ? [ENV_KEYS.baseUrl] : []),
-    ...(apiKey === undefined ? [ENV_KEYS.apiKey] : []),
     ...(model === undefined ? [ENV_KEYS.model] : []),
   ];
 
@@ -240,8 +240,8 @@ export function readConfig(env: EnvTable): ToposConfig {
     userId: trimmed(env, ENV_KEYS.user) ?? DEFAULT_USER_ID,
     workspaceId: trimmed(env, ENV_KEYS.workspace) ?? DEFAULT_WORKSPACE_ID,
     endpoint:
-      baseUrl !== undefined && apiKey !== undefined && model !== undefined
-        ? { baseUrl, apiKey, model }
+      baseUrl !== undefined && model !== undefined
+        ? { baseUrl, apiKey: apiKey ?? '', model }
         : undefined,
     missing,
     sandboxMode: oneOf(trimmed(env, ENV_KEYS.sandboxMode), SANDBOX_MODES, 'workspace-write'),

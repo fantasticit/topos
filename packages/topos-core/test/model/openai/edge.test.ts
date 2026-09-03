@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ModelError, isModelError } from '@/model/types';
 import {
@@ -102,18 +102,57 @@ describe('错误映射的其余入口', () => {
 });
 
 describe('装配选项确实落到请求上', () => {
-  it('缺地址或缺凭证都拒绝装配，且消息点名缺的是哪一个', () => {
-    const missingKey = (() => {
+  it('缺地址拒绝装配，且消息点名缺的是它', () => {
+    const missingUrl = (() => {
       try {
-        return createOpenAITransport({ baseUrl: 'http://127.0.0.1:1/v1', apiKey: '  ' });
+        return createOpenAITransport({ baseUrl: '  ', apiKey: FAKE_KEY });
       } catch (error: unknown) {
         return error;
       }
     })();
 
-    expect(isModelError(missingKey, 'MODEL_TRANSPORT_UNUSABLE')).toBe(true);
-    expect((missingKey as Error).message).toContain('apiKey');
-    expect((missingKey as Error).message).not.toContain('baseUrl');
+    expect(isModelError(missingUrl, 'MODEL_TRANSPORT_UNUSABLE')).toBe(true);
+    expect((missingUrl as Error).message).toContain('baseUrl');
+  });
+
+  /**
+   * **没有凭证不是装配失败。**
+   *
+   * 本地端点（Ollama、LM Studio、vLLM）不校验凭据；把凭证当必填等于把它们整类挡在
+   * 门外。放行的同时**不发那个头**：发一个 `Bearer ` 空值，等于告诉端点"我带了凭据，
+   * 只是它是空的"——那是两件不同的事，而有些端点对前者的回答是 401。
+   */
+  it('没有凭证照样装得起来，且请求里根本不带鉴权头', async () => {
+    const fetchImpl = fakeFetch([
+      { chunks: [chunkOf({ content: '好' }, { finishReason: 'stop' })] },
+    ]);
+    // 环境里恰好躺着一份别的项目的凭证时，SDK 默认会去捡它。放开"凭证必填"之后
+    // 这条要重新验一遍：不带鉴权头，且带的绝不是环境里那一份。
+    vi.stubEnv('OPENAI_API_KEY', 'not-a-real-key-from-env');
+    try {
+      const transport = createOpenAITransport({
+        baseUrl: 'http://127.0.0.1:1/v1',
+        apiKey: '',
+        fetch: fetchImpl as unknown as typeof fetch,
+      });
+
+      await drain(transport.stream?.(request, { attempt: 1 }));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    expect(fetchImpl.headers[0]?.authorization).toBeUndefined();
+    expect(JSON.stringify(fetchImpl.headers[0])).not.toContain('not-a-real-key-from-env');
+  });
+
+  it('给了凭证就照常带上——上一条不能是"任何时候都不发头"', async () => {
+    const fetchImpl = fakeFetch([
+      { chunks: [chunkOf({ content: '好' }, { finishReason: 'stop' })] },
+    ]);
+
+    await drain(transportOf(fetchImpl).stream?.(request, { attempt: 1 }));
+
+    expect(fetchImpl.headers[0]?.authorization).toBe(`Bearer ${FAKE_KEY}`);
   });
 
   /**

@@ -104,9 +104,12 @@ describe('model 公开面', () => {
     ]);
   });
 
-  it('自带的传输层仍然不认识任何端点：地址与凭证缺一即拒绝装配', () => {
+  it('自带的传输层仍然不认识任何端点：没有地址就拒绝装配', () => {
     // 「不含端点实现」这条承诺的实质是**不许有内建的端点**，而不是不许有线上形状的
     // 适配器。所以这条比原来那条更硬：它验的是那份适配器真的一个端点都不知道。
+    //
+    // **凭证不在这条里**：本地端点不校验凭据，把凭证当必填等于把它们整类挡在门外。
+    // 「没凭证时不会去捡环境里那一份」由下一条与 `openai/edge.test.ts` 一起守。
     const thrown = (() => {
       try {
         return model.createOpenAITransport({ baseUrl: '', apiKey: '' });
@@ -117,7 +120,6 @@ describe('model 公开面', () => {
 
     expect(model.isModelError(thrown, 'MODEL_TRANSPORT_UNUSABLE')).toBe(true);
     expect((thrown as Error).message).toContain('baseUrl');
-    expect((thrown as Error).message).toContain('apiKey');
   });
 
   it('环境变量里恰好有一份配置也不算数——SDK 会去捡它，我们不许', () => {

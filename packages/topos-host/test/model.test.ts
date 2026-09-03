@@ -37,6 +37,32 @@ describe('模型档案', () => {
     );
   });
 
+  /**
+   * **没配密钥不再是"没配模型"。**
+   *
+   * 本地端点不校验凭据，而这条路此前一律拦在 `MODEL_NOT_CONFIGURED`——配好地址与
+   * 模型名的用户被那句话打发去填一个端点根本不看的东西。
+   */
+  it('选中的档案没配密钥照样开得了 run，密钥给空串', async () => {
+    const used: string[] = [];
+    await withHost(
+      async (host) => {
+        await host.upsertModel(SAMPLE_PROFILE, undefined);
+        await host.selectModel('p1');
+        await openWorkspace(host);
+        await host.createSession('s1', 'w1');
+        await host.submit('s1', 'go', 'read-only');
+        const parts = await host.requireModel();
+        expect([used, parts.apiKey]).toEqual([['s1'], '']);
+      },
+      {
+        driver: async (_host, submit) => {
+          used.push(submit.sessionId);
+        },
+      },
+    );
+  });
+
   it('upsert/select 后下一场 run 用新档案', async () => {
     const used: string[] = [];
     await withHost(

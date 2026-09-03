@@ -111,14 +111,11 @@ function urlProblemOf(value: string): string | undefined {
 }
 
 function requireConfig(options: OpenAITransportOptions): void {
-  const missing = (['baseUrl', 'apiKey'] as const).filter(
-    (key) => typeof options[key] !== 'string' || options[key].trim() === '',
-  );
-  if (missing.length > 0) {
+  if (typeof options.baseUrl !== 'string' || options.baseUrl.trim() === '') {
     throw new ModelError(
       'MODEL_TRANSPORT_UNUSABLE',
-      `装配 OpenAI 传输层缺少 ${missing.join(' 与 ')}：本包不认识任何端点，也不会去环境变量里捡一个。` +
-        '请由组合根显式传入端点地址与凭证。',
+      '装配 OpenAI 传输层缺少 baseUrl：本包不认识任何端点，也不会去环境变量里捡一个。' +
+        '请由组合根显式传入端点地址。',
     );
   }
   const problem = urlProblemOf(options.baseUrl.trim());
@@ -129,6 +126,43 @@ function requireConfig(options: OpenAITransportOptions): void {
       `装配 OpenAI 传输层的 baseUrl ${problem}。去模型设置里把这个档案的端点地址改对。`,
     );
   }
+}
+
+/**
+ * SDK 认得的"我没有凭据"只有这一种写法。
+ *
+ * 它对空 `apiKey` 的回答是当场抛 `Missing credentials`（openai 7.x），所以空凭证
+ * 不能原样递给它——占位串顶上去，鉴权头随即删掉，端点因此一个 `Authorization`
+ * 都收不到。这个串本身永远不会出现在任何请求里。
+ */
+const NO_AUTH_PLACEHOLDER = 'topos-no-auth';
+
+/**
+ * 凭证与请求头怎么交给 SDK。
+ *
+ * **没有凭证是一种正常配置**：本地端点（Ollama、LM Studio、vLLM）不校验凭据。
+ * 此时占位串与删头这两件事**必须一起做**——只给占位串，端点会收到一个假凭据；
+ * 只删头而 `apiKey` 留空，SDK 在发请求前就抛了。
+ *
+ * 调用方自己给了 `Authorization` 的照它办：那是"这个端点要另一种凭据"，
+ * 而不是"这个端点不要凭据"。
+ */
+function credentialOptions(options: OpenAITransportOptions): {
+  readonly apiKey: string;
+  readonly defaultHeaders?: Record<string, string | null>;
+} {
+  const apiKey = typeof options.apiKey === 'string' ? options.apiKey.trim() : '';
+  const given: Record<string, string | null> = { ...options.defaultHeaders };
+  if (apiKey !== '') {
+    return {
+      apiKey,
+      ...(Object.keys(given).length === 0 ? {} : { defaultHeaders: given }),
+    };
+  }
+  return {
+    apiKey: NO_AUTH_PLACEHOLDER,
+    defaultHeaders: { Authorization: null, ...given },
+  };
 }
 
 /**
@@ -244,14 +278,11 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
   };
   const client = new OpenAI({
     baseURL: options.baseUrl,
-    apiKey: options.apiKey,
+    ...credentialOptions(options),
     // D5：重试决策归自有分级表，SDK 不许在我们背后偷偷重发。
     maxRetries: 0,
     timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-    ...(options.defaultHeaders === undefined
-      ? {}
-      : { defaultHeaders: { ...options.defaultHeaders } }),
   });
   const buildOptions: RequestBuildOptions = {
     ...(options.maxTokensField === undefined ? {} : { maxTokensField: options.maxTokensField }),
