@@ -6,7 +6,7 @@ import styles from './model-center.module.css';
 
 export function ChannelSummary(props: { channel: ListedModelChannel; count: number }) {
   return (
-    <div className={styles.channelSummary} data-model-channel={props.channel.id}>
+    <div className={styles.channelSummary}>
       <strong>{props.channel.displayName}</strong>
       <span>
         {props.channel.providerId ?? '自定义'} · {props.channel.baseUrl}
@@ -36,7 +36,15 @@ export function ChannelActions(props: {
     callback();
   };
   return (
-    <Space onClick={(event) => event.stopPropagation()}>
+    <Space
+      className={styles.channelActions ?? ''}
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.stopPropagation();
+        }
+      }}
+    >
       <Tooltip title="刷新模型列表">
         <Button
           aria-label="刷新模型列表"

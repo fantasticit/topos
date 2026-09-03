@@ -20,14 +20,34 @@
 
 .channels {
   background: transparent;
+  container-type: inline-size;
+}
+
+.channels :global(.ant-collapse-title) {
+  min-width: 0;
+}
+
+.channelHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
 }
 
 .channelSummary {
   display: grid;
-  grid-template-columns: minmax(120px, auto) minmax(160px, 1fr) auto;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr) max-content;
   align-items: center;
   gap: 12px;
   min-width: 0;
+}
+
+.channelSummary > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .channelSummary > span:nth-child(2) {
@@ -37,6 +57,21 @@
   font-size: var(--fs-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.channelActions {
+  justify-self: end;
+}
+
+@container (max-width: 520px) {
+  .channelHeader {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .channelActions {
+    justify-self: end;
+  }
 }
 
 .section {

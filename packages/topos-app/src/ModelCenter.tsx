@@ -136,20 +136,20 @@ export function ModelCenter(props: {
           items={props.channels.map((channel) => ({
             key: channel.id,
             label: (
-              <ChannelSummary
-                channel={channel}
-                count={props.models.filter((model) => model.channelId === channel.id).length}
-              />
-            ),
-            extra: (
-              <ChannelActions
-                channel={channel}
-                disabled={props.onModelAction === undefined}
-                syncing={catalog?.channelId === channel.id && catalog.loading}
-                onSync={() => sync(channel.id)}
-                onEdit={() => setEditingChannel(channel)}
-                onRemove={() => removeChannel(channel)}
-              />
+              <div className={styles.channelHeader} data-model-channel={channel.id}>
+                <ChannelSummary
+                  channel={channel}
+                  count={props.models.filter((model) => model.channelId === channel.id).length}
+                />
+                <ChannelActions
+                  channel={channel}
+                  disabled={props.onModelAction === undefined}
+                  syncing={catalog?.channelId === channel.id && catalog.loading}
+                  onSync={() => sync(channel.id)}
+                  onEdit={() => setEditingChannel(channel)}
+                  onRemove={() => removeChannel(channel)}
+                />
+              </div>
             ),
             children: (
               <ProfileList

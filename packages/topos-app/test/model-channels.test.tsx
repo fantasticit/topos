@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,6 +45,43 @@ const RICH_MODEL: ListedModel = {
 };
 
 describe('模型渠道设置', () => {
+  it('渠道操作与摘要共享同一标题行边界并保持可用', async () => {
+    const user = userEvent.setup();
+    render(
+      <ModelCenter
+        models={[MODEL]}
+        channels={[CHANNEL]}
+        currentModelId="p1"
+        onModelAction={async () => ({})}
+      />,
+    );
+
+    const channelRow = document.querySelector<HTMLElement>('[data-model-channel="c1"]')!;
+    await user.click(within(channelRow).getByRole('button', { name: '修改渠道' }));
+
+    expect(document.querySelector('[data-model-channel-name]')).not.toBeNull();
+  });
+
+  it('键盘执行渠道操作时不切换渠道展开状态', async () => {
+    const user = userEvent.setup();
+    render(
+      <ModelCenter
+        models={[MODEL]}
+        channels={[CHANNEL]}
+        currentModelId="p1"
+        onModelAction={async () => ({})}
+      />,
+    );
+
+    const channelRow = document.querySelector<HTMLElement>('[data-model-channel="c1"]')!;
+    const collapseHeader = channelRow.closest<HTMLElement>('[role="button"][aria-expanded]')!;
+    within(channelRow).getByRole('button', { name: '修改渠道' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(collapseHeader.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('[data-model-channel-name]')).not.toBeNull();
+  });
+
   it('关闭尚未完成的目录同步后，迟到结果不会重新打开选择器', async () => {
     const user = userEvent.setup();
     let resolveCatalog = (_value: unknown): void => undefined;
