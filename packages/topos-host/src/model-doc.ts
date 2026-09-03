@@ -73,9 +73,12 @@ export function selectProfile(doc: ModelProfileDoc, profileId: string): ModelPro
 /**
  * 这次运行该用哪个端点。
  *
- * 三种"没有"（没选过、选中的档案已删、密钥没配）在 core 那边都是 `null`，这里合成
- * 同一条错误：对用户来说处置是同一个——去把模型配好。`rpcCode` 让界面认得出它，
- * 从而弹配置面板而不是一句泛化的失败。
+ * 两种"没有"（没选过、选中的档案已删）在 core 那边都是 `null`，这里合成同一条错误：
+ * 对用户来说处置是同一个——去把模型选好。`rpcCode` 让界面认得出它，从而弹配置面板
+ * 而不是一句泛化的失败。
+ *
+ * **没配密钥不再走这条路**：本地端点不校验凭据，而这句话会把那类用户支去填一个端点
+ * 根本不看的东西。云端点缺凭据由端点自己回一条鉴权失败，那条说得比这条准。
  */
 export function currentTransportParts(doc: ModelProfileDoc): {
   profile: ModelProfileDoc['profiles'][number];
@@ -85,7 +88,8 @@ export function currentTransportParts(doc: ModelProfileDoc): {
   if (current === null) {
     throw new HostError(
       'MODEL_NOT_CONFIGURED',
-      '尚未配置可用的模型，无法发起请求。请在「设置 → 模型」中添加一个模型档案并填写 API 密钥。',
+      '尚未选择要使用的模型，无法发起请求。请在「设置 → 模型」中添加模型，' +
+        '再从输入框的模型选择器中选择它。',
       { rpcCode: -32003 },
     );
   }

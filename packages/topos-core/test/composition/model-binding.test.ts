@@ -84,14 +84,18 @@ describe('能力块的模型指派', () => {
     expect(removeModelProfile(doc!, 'chat-1').bindings[SEEING]).toBe('vision-1');
   });
 
-  it('没配密钥的档案取不出来——发不出去的请求不如当场说没配', () => {
+  /**
+   * **没配密钥的档案照样取得出来。** 与主档案那条同一个理由：本地端点不校验凭据，
+   * 把「密钥非空」当作可用的必要条件，等于把整类本地端点挡在门外。
+   */
+  it('没配密钥的档案取得出来，密钥给空串——本地端点不要凭据', () => {
     const doc = selectModelBinding(
       upsertModelProfile(EMPTY_MODEL_DOC, VISION, ''),
       SEEING,
       'vision-1',
     );
 
-    expect(boundModelProfile(doc!, SEEING)).toBeUndefined();
+    expect(boundModelProfile(doc!, SEEING)).toEqual({ profile: VISION, apiKey: '' });
   });
 
   /**

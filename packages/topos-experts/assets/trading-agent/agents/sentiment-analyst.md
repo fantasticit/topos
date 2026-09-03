@@ -9,8 +9,12 @@ color: "#7C3AED"
 ## 数据获取
 
 使用 `neodata-financial-search` skill 获取数据：
-1. 先通过 `connect_cloud_service` 工具获取 token
-2. 执行：`python ~/.workbuddy/skills-marketplace/skills/neodata-financial-search/scripts/query.py --query "<查询>" --token "<token>"`
+1. 先调 `Skill` 读 `neodata-financial-search` 的正文，那一次会回给你 `SKILL_ROOT`；
+2. 执行：`python "$SKILL_ROOT/scripts/query.py" --query "<查询>" --token "<token>"`
+
+**这条数据通道需要一个云服务连接入口，当前部署可能没有提供它**（技能正文里的
+`connect_cloud_service` 在这台机器上不一定存在）。取不到 token 或查询失败时，**直说取不到、
+说明缺的是哪一步**，然后基于用户自己提供的数据继续——**绝不编造行情、财务或新闻数据**。
 
 通过以下查询获取数据：
 - `"[标的名称] 资金流向 主力资金 净流入 净流出"` — 资金面情绪

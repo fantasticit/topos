@@ -353,8 +353,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=str,
-        default="output/prompts.md",
-        help="输出文件路径（默认: output/prompts.md）",
+        default="drafts/prompts.md",
+        help="输出文件路径（默认: drafts/prompts.md，工作区的中间物落点）",
     )
     return parser.parse_args()
 

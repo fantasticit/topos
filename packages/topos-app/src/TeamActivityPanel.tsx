@@ -29,14 +29,19 @@
  */
 import { Button } from 'antd';
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Users } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { NARROW_BREAKPOINT_PX, navigateToDockTarget, useIsNarrowViewport } from './dock-shell.js';
 import { TeamDag } from './TeamDag.js';
 import { TeamLeaderCard } from './TeamLeaderCard.js';
 import { TeamRoster } from './TeamRoster.js';
 import { TeamTaskDetail } from './TeamTaskDetail.js';
-import { teamActivityViewOf, type TeamHint, type TeamTaskNode } from './team-activity-data.js';
+import {
+  teamActivityViewOf,
+  type TeamHint,
+  type TeamTaskNode,
+  type TeamTaskPhase,
+} from './team-activity-data.js';
 import { unreadCountOf, type TeamBoardData } from './team-board-data.js';
 import type { SummonCard } from './summon-catalog.js';
 import type { WorkItemView } from '@topos/core/protocol';
@@ -239,6 +244,15 @@ function TeamStatsRow(props: {
   );
 }
 
+/**
+ * 算作"在办"的那几档。
+ *
+ * **正着列，不写成"不等于 done 且不等于 stopped"**：与 `menu-float.ts` 的 `CLIPPING`
+ * 同一条理由——将来 `TeamTaskPhase` 多一档时，负向写法会把它默默算进"在办"，
+ * 而正着列的那份会在类型上就要求你回来做决定。
+ */
+const ACTIVE_PHASES: readonly TeamTaskPhase[] = ['active', 'blocked', 'pending'];
+
 /** 详情卡默认落在哪一项：**正在进行的那一项**，没有就落树上第一项。 */
 function defaultTaskOf(tasks: readonly TeamTaskNode[]): TeamTaskNode | undefined {
   return tasks.find((task) => task.phase === 'active') ?? tasks[0];
@@ -259,6 +273,15 @@ export function TeamActivityPanel(props: {
   const [dagOpen, setDagOpen] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
+  /**
+   * 这块面板**已经展开过**了——因为有活儿自动展开，或者用户自己点开。
+   *
+   * 与 `wideCollapsed` 是两件事：那一格记的是"用户收起了它"，这一格记的是"它已经在
+   * 屏幕上了"。**分开的理由**：面板一旦开着，关掉它的理由只能是用户自己收起，不能是
+   * "活儿正好干完了"——最后一项落终态恰恰是用户最想读名册与黑板的那一刻，那一帧把
+   * 面板抽走，等于把他正在读的东西拿开。
+   */
+  const [opened, setOpened] = useState(false);
 
   /**
    * 点一下滚到转录那一行。**第三档降级要留一条看得见的反馈**——那一项可能还没开工
@@ -280,7 +303,31 @@ export function TeamActivityPanel(props: {
     setMissing(rowIds.every((rowId) => navigateToDockTarget(rowId) === 'missing'));
   };
 
-  if (wideCollapsed || (narrow && !expanded)) {
+  /*
+   * **面板答的是「现在该做什么」，所以没活儿就不自动摆出来。**
+   *
+   * 此前它的出现条件只有一条「这一段召唤了团队」：刚把团队召唤出来、一件事都还没派，
+   * 它已经占着对话区；全部落终态之后也不退场。而"用户手动收起"这件事只活在组件的
+   * state 里——面板因重渲染卸载再挂载时那个状态就没了，屏幕上的现象是"又自己弹开了"。
+   *
+   * **不自动展开不等于打不开**：徽章留着，点一下名册与黑板照旧看得到（通用面板那一支
+   * 在这一档是整个不渲染，两者的差别在于团队名册在两件任务之间仍然有人要看）。
+   */
+  const busy = view.tasks.some((task) => ACTIVE_PHASES.includes(task.phase));
+  /*
+   * 有活儿而它正开着——把这件事记下来。**只在这里置位，不在渲染里改状态**：
+   * 之后活儿干完（`busy` 转假）时，这一格仍然是真，面板因此留在原地。
+   */
+  useEffect(() => {
+    if (busy) {
+      setOpened(true);
+    }
+  }, [busy]);
+  /*
+   * `busy` 只决定**要不要自动展开**，不决定"能不能继续开着"：后者由 `opened` 记着，
+   * 只有用户显式收起才清掉。两者混成一个条件，就是"干完活的一瞬间面板自己关掉"。
+   */
+  if (wideCollapsed || (narrow && !expanded) || (!busy && !opened)) {
     return (
       <Button
         type="default"
@@ -291,6 +338,7 @@ export function TeamActivityPanel(props: {
         onClick={() => {
           setWideCollapsed(false);
           setExpanded(true);
+          setOpened(true);
         }}
       >
         <span className={styles.badgeLabel ?? ''}>{view.teamName}</span>
@@ -317,6 +365,8 @@ export function TeamActivityPanel(props: {
           setDagOpen(next);
         }}
         onCollapse={() => {
+          // 收起要一并撤掉"它已经开着"那一格，否则下一帧它自己又开回来。
+          setOpened(false);
           if (narrow) {
             setExpanded(false);
             return;

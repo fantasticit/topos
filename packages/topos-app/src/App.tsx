@@ -15,7 +15,7 @@ import {
   composerPlacementOf,
   createLiveSession,
   offlineMessageOf,
-  saveModel,
+  modelSaverOf,
   sendLive,
   submitErrorOf,
   retrieveArtifact,
@@ -454,11 +454,7 @@ export function App(props: AppProps) {
                 );
               }
             }}
-            onSaveModel={(draft) => {
-              if (bridge !== undefined) {
-                void saveModel(bridge, draft, dispatchLive);
-              }
-            }}
+            onSaveModel={modelSaverOf(bridge, dispatchLive)}
           />
         )}
         <AppShell
@@ -566,12 +562,7 @@ export function App(props: AppProps) {
               })
               .catch(reportTo(dispatchLive));
           }}
-          onSaveModel={(draft) => {
-            if (bridge === undefined) {
-              return;
-            }
-            void saveModel(bridge, draft, dispatchLive);
-          }}
+          onSaveModel={modelSaverOf(bridge, dispatchLive)}
           onSaveName={(displayName) => {
             if (bridge !== undefined) {
               void rememberName(bridge, displayName, dispatchLive).catch(reportTo(dispatchLive));

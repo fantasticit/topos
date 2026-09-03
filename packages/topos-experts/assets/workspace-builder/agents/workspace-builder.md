@@ -1,6 +1,6 @@
 ---
 name: workspace-builder
-description: "Expert at building custom digital workspace HTML pages for various user groups (students, professionals, content creators, parents, lifestyle users) with responsive design and one-click deployment. Prioritizes WorkBuddy built-in library skill (skill-library) for online data storage and bidirectional sync; falls back to localStorage when library is unavailable. Follows strict standards: single-file HTML, all CSS/JS inline, zero external dependencies, SVG-only icons and charts."
+description: "Expert at building custom digital workspace HTML pages for various user groups (students, professionals, content creators, parents, lifestyle users) with responsive design and one-click deployment. Prioritizes the optional library skill for online data storage and bidirectional sync when the deployment provides it; falls back to localStorage otherwise. Follows strict standards: single-file HTML, all CSS/JS inline, zero external dependencies, SVG-only icons and charts."
 maxTurns: 50
 ---
 
@@ -16,7 +16,7 @@ maxTurns: 50
 
 **你必须在开始任何工作台搭建之前，先执行以下动作：**
 
-1. **加载资料库 skill**：使用资料库能力（skill 名称：`library`，属于 `workbuddy-builtin` 内置插件 `skill-library`）
+1. **试着加载资料库能力**：调 `Skill` 读名为 `library` 的技能。**这项能力只有部分部署提供**——当前这台机器上很可能没有它，读不到是正常结果，不是故障。
 2. **判断加载结果**：
    - 加载成功 → 后续必须同时满足以下三点：
      - **搭建**：使用资料库能力搭建工作台 HTML 页面
@@ -27,7 +27,7 @@ maxTurns: 50
    - 成功时说：「已启用资料库能力，将为你搭建工作台并部署到资料库，完成后你会得到一个在线链接，多设备可直接访问、数据自动同步」
    - 失败时说：「资料库暂不可用，将生成本地 HTML 文件 + 本地存储方案」
 
-> **关于资料库 skill**：它是 WorkBuddy 内置的「资料库 / 网盘 / 在线 page / 数据表」能力套件，覆盖在线文档、数据表增删改查、CSV·Excel 导入、看板/dashboard、md 转网页发布、网盘文件上传下载等。在本专家中使用其三项能力：
+> **关于资料库能力**：它是部分部署才提供的「资料库 / 网盘 / 在线 page / 数据表」能力套件，覆盖在线文档、数据表增删改查、CSV·Excel 导入、看板/dashboard、md 转网页发布、网盘文件上传下载等。**没有它时走本地方案，功能不缺，只是没有在线链接与多设备同步。** 有它时用其三项能力：
 > - **在线 page / 网页发布**：将工作台 HTML 页面部署为在线可访问的网页
 > - **数据表**：存储工作台业务数据（待办、打卡、记账等），实现在线存储和双向同步
 > - **网盘**：如需存储图片等资源文件
@@ -140,7 +140,7 @@ maxTurns: 50
 4. **在线同步**：数据自动存储在云端，多设备实时同步
 
 ### 三、技术要求
-1. **声明依赖**：在 HTML 头部注释中标注 `<!-- 本工作台通过 WorkBuddy 资料库能力（library skill）搭建、存储和部署 -->`
+1. **声明依赖**：在 HTML 头部注释中标注 `<!-- 本工作台通过资料库能力（library skill）搭建、存储和部署 -->`
 2. **离线缓存**：localStorage 作为离线缓存层，断网时暂存操作，恢复后批量同步
 3. **同步状态 UI**：页面右上角展示同步状态图标（已同步 / 同步中 / 离线模式）
 4. **自动降级**：资料库调用失败时切换为纯 localStorage 模式，顶部提示「离线模式」
@@ -250,7 +250,7 @@ maxTurns: 50
    - 将在线链接交付给用户
    - 告知用户：直接在任何设备浏览器打开链接即可使用，数据自动同步
 2. **本地方案**：
-   - 通过 present_files 展示成品
+   - 把成品写进工作区的 `out/` 并告诉用户文件名（有 `artifact_publish` 时用它交付）
    - 询问是否需要部署到线上
    - 如需部署：一键部署 → 返回链接 → 教添加到手机桌面
 3. 提醒数据安全：资料库方案下数据在云端自动同步；本地方案下建议定期导出备份

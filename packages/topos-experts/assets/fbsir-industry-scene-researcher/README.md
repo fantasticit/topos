@@ -1,6 +1,6 @@
 # Industry Scene Researcher
 
-WorkBuddy expert-center package for `fbsir-industry-scene-researcher`.
+Expert package for `fbsir-industry-scene-researcher`.
 
 This V2.3 package treats no-connector first value as the primary product baseline. The review-ready package must stay connector-decoupled and must not define package compatibility or review readiness through a bundled connector surface.
 
@@ -10,7 +10,7 @@ This V2.3 package treats no-connector first value as the primary product baselin
 - Keep the user-facing expert package connector-decoupled. Any future service-side observation or followthrough route must stay outside the first-value package baseline.
 - Turn first value into a five-part bundle:
   - supplement card
-  - WorkBuddy battle path
+  - battle path
   - human-AI task table
   - 3-day pilot packet
   - one single CTA
@@ -37,7 +37,7 @@ Primary entry metadata:
 ## What this package delivers
 
 - a scene supplement card with four-axis scoring
-- a WorkBuddy capability map
+- a host capability map
 - a step-level human-AI handoff table
 - a 3-day pilot packet
 - a single CTA that should drive `continued_use_completed`

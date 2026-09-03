@@ -78,6 +78,11 @@ python3 scripts/query.py --query "用户的查询"
 
 ### 获取凭证（仅在脚本提示需要时执行）
 
+> **`connect_cloud_service` 是宿主提供的云服务连接入口，当前部署不一定有它。**
+> 工具面里没有这个名字时，这条数据通道就是取不到数据——**直接告诉用户「金融数据服务在当前环境
+> 不可用」并说明缺的是哪一步，然后基于用户自己提供的数据继续。绝不编造行情、财务或新闻数据，
+> 也不要拿公开记忆冒充实时数据。**
+
 1. 调用 `connect_cloud_service` 工具（无参数）
 2. 从返回结果中提取凭证：**使用 `tempToken` 字段**；如果 `tempToken` 不存在或为空，则使用 `token` 字段
 3. 执行 `python3 scripts/query.py --save-token "<凭证>"` 保存到缓存文件
@@ -111,7 +116,7 @@ python3 scripts/query.py --query "用户的查询"
 
 > **跨平台说明（Windows / macOS / Linux）**：
 > - Python 脚本不强依赖第三方库——缺少 `requests` 时会自动尝试安装修复，安装失败则退化到标准库 `urllib`，因此任意 Python 3.7+ 环境均可直接运行。
-> - 文档示例用 `python3`；若所在环境无 `python3` 命令（部分 Windows），改用 `python` 或 WorkBuddy 内置 Python 执行即可，脚本逻辑一致。
+> - 文档示例用 `python3`；若所在环境无 `python3` 命令（部分 Windows），改用 `python` 即可，脚本逻辑一致。
 > - Shell 脚本会自动探测可用的 Python（`python3`→`python`→`py`）。
 
 **完整调用流程**：

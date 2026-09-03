@@ -90,11 +90,27 @@ describe('选中', () => {
     expect(currentModelProfile(doc)).toBeNull();
   });
 
-  it('档案在但密钥没配，同样不算可用——半份配置跑不起来', () => {
+  /**
+   * **没配密钥的档案照样可用。**
+   *
+   * 本地端点（Ollama、LM Studio、vLLM 这些）压根不校验凭据，"必须有密钥"把它们
+   * 整类挡在门外：用户配好地址与模型名，界面却一路报「尚未配置可用的模型」。
+   *
+   * 换来的代价说清楚：云端点忘填密钥时不再当场拦，而是由端点回一条鉴权失败。
+   * 那条失败点名的是凭据，不会把人引向别处。
+   */
+  it('档案在但密钥没配也算可用——本地端点不要凭据', () => {
     let doc = upsertModelProfile(EMPTY, profile('p1'), undefined);
     doc = selectModelProfile(doc, 'p1') as ModelProfileDoc;
 
-    expect(currentModelProfile(doc)).toBeNull();
+    expect(currentModelProfile(doc)).toEqual({ profile: profile('p1'), apiKey: '' });
+  });
+
+  it('存了空串的与压根没存的一样可用——两者在使用上是同一回事', () => {
+    let doc = upsertModelProfile(EMPTY, profile('p1'), '');
+    doc = selectModelProfile(doc, 'p1') as ModelProfileDoc;
+
+    expect(currentModelProfile(doc)?.apiKey).toBe('');
   });
 });
 

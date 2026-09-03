@@ -13,7 +13,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { menuFloatOf } from '@/menu-float.js';
+import { ceilingAwareHeightOf, menuFloatOf, CEILING_CAP } from '@/menu-float.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -91,5 +91,41 @@ describe('menuFloatOf', () => {
       offsetLeft: 142,
     });
     expect(menuFloatOf(trigger).left).toBe(142);
+  });
+});
+
+/**
+ * **底边钉死、向上长的那两张面板（`/` 与 `@`）能占多高。**
+ *
+ * 它们的高度此前写死成 `min(360px, 50vh)`——式子里没有一项与"上面还剩多少"有关，
+ * 于是窗口一矮，面板就从应用的上边缘顶出去。列表是从上往下读的，被切掉的正是第一批
+ * 候选项，而屏幕上不会有任何提示说"上面还有"。
+ */
+describe('ceilingAwareHeightOf', () => {
+  it('空间够时收在上限里——面板再高也不是一张列表了', () => {
+    expect(ceilingAwareHeightOf(900, 0)).toBe(CEILING_CAP);
+  });
+
+  it('空间不够时贴着真实空间给，而不是给那个上限', () => {
+    // 240(面板底边) - 40(裁剪框上沿) - 8(间距) - 8(边缘余量)
+    expect(ceilingAwareHeightOf(240, 40)).toBe(184);
+  });
+
+  /**
+   * **不设下限。** 设一个"至少 160"的下限就等于承认空间不够时照样溢出，而这条修的
+   * 正是溢出本身：一张矮面板仍然翻得动，一张越界的面板连第一行都读不到。
+   */
+  it('空间极小时给的就是那点空间，不硬撑到一个最小高度', () => {
+    expect(ceilingAwareHeightOf(120, 60)).toBe(44);
+  });
+
+  /**
+   * 没有布局引擎的环境里几何恒为零。**那时交给样式表里的静态兜底**，而不是写一个
+   * 由 0 折算出来的负数或凭空的常数。
+   */
+  it('量不出来时不给数字', () => {
+    expect(ceilingAwareHeightOf(0, 0)).toBeUndefined();
+    expect(ceilingAwareHeightOf(40, 100)).toBeUndefined();
+    expect(ceilingAwareHeightOf(Number.NaN, 0)).toBeUndefined();
   });
 });

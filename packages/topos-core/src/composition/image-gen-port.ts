@@ -17,7 +17,7 @@
  * 或 WebP）。照它说的报上去，落盘那一步就会写出一个名字在撒谎的文件。
  */
 import { SUPPORTED_IMAGE_LABEL, imageMediaTypeOf } from './image-media.js';
-import { boundModelProfile } from './model-profiles.js';
+import { boundModelProfile, credentialHeaders } from './model-profiles.js';
 import type { ModelProfile, ModelProfileDoc } from './model-profiles.js';
 
 /**
@@ -118,7 +118,7 @@ async function postJson(
 ): Promise<string> {
   const response = await transport.fetchImpl(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    headers: { 'Content-Type': 'application/json', ...credentialHeaders(apiKey) },
     body: JSON.stringify(body),
     ...(transport.signal === undefined ? {} : { signal: transport.signal }),
   });

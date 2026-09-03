@@ -137,6 +137,19 @@
  * 「运行中」三个字竖成三行——而它恰恰是这张卡上最该一眼读到的东西。
  * 该让步的是名字（上面那两格已经改成省略号），不是状态。
  */
+/*
+ * 折叠开关：抬头行尾那一枚。**不抢眼**——它是这张卡的次要动作，正文才是内容。
+ * 颜色只取前景色的一档透明度，亮暗两套自动成立（`rules/frontend-theming.md`）。
+ */
+.collapseToggle {
+  flex-shrink: 0;
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0;
+  color: hsl(var(--foreground) / 0.5);
+}
+
 .topicTag {
   flex-shrink: 0;
   margin-left: auto;

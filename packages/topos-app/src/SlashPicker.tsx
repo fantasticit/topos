@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Button } from 'antd';
 
 import { AgentAvatar } from './AgentAvatar.js';
 import { expertIdentityOf, toneOfName, type AgentIdentity } from './agent-identity.js';
+import { useCeilingAwareHeight } from './menu-float.js';
 import { revealInView, type SlashPick, type SlashPickKind } from './slash-picker.js';
 import { cx } from './cx.js';
 import styles from './slash-picker.module.css';
@@ -75,16 +76,27 @@ export function SlashPicker(props: {
   onHover: (index: number) => void;
   onPick: (item: SlashPick) => void;
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
+  /*
+   * **面板向上开，所以高度由"上面还剩多少"决定**，不由一个写死的常数决定。理由整段
+   * 写在 `menu-float.ts` 的 `ceilingAwareHeightOf` 上：窗口一矮，越界的那一截正是列表
+   * 最先要读的那几行。量不到时不写 inline 值，交给样式表里的静态兜底。
+   */
+  const { ref: panelRef, maxHeight } = useCeilingAwareHeight<HTMLDivElement>();
   useEffect(() => {
     const panel = panelRef.current;
     const row = panel?.querySelector('[data-slash-active="true"]');
     if (panel !== null && row instanceof HTMLElement) {
       revealInView(panel, row);
     }
-  }, [props.active, props.items]);
+  }, [panelRef, props.active, props.items]);
   return (
-    <div ref={panelRef} className={styles.panel} data-slash-menu="true" role="listbox">
+    <div
+      ref={panelRef}
+      className={styles.panel}
+      data-slash-menu="true"
+      role="listbox"
+      {...(maxHeight === undefined ? {} : { style: { maxHeight } })}
+    >
       {SECTIONS.map((section) => {
         const rows = props.items
           .map((item, index) => ({ item, index }))

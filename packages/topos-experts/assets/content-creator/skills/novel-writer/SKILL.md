@@ -30,11 +30,11 @@ description: 章节正文生成器 - 根据章节大纲、Voice Profile 和角�
 
 ```bash
 # 基本用法
-python3 scripts/write_chapter.py --book-dir projects/my-novel --chapter 1 --outline chapters/outlines/chapter-1.md
+python3 scripts/write_chapter.py --book-dir drafts/my-novel --chapter 1 --outline chapters/outlines/chapter-1.md
 
 # 指定字数和温度
 python3 scripts/write_chapter.py \
-  --book-dir projects/my-novel \
+  --book-dir drafts/my-novel \
   --chapter 5 \
   --outline chapters/outlines/chapter-5.md \
   --word-count 4000 \
@@ -42,10 +42,10 @@ python3 scripts/write_chapter.py \
 
 # 输出到文件
 python3 scripts/write_chapter.py \
-  --book-dir projects/my-novel \
+  --book-dir drafts/my-novel \
   --chapter 10 \
   --outline chapters/outlines/chapter-10.md \
-  --output chapters/prompts/chapter-10-prompt.md
+  --output drafts/my-novel/chapters/prompts/chapter-10-prompt.md
 
 # 简写
 python3 scripts/write_chapter.py -d ./project -c 1 -l outline.md -w 3000 -t 0.7 -o prompt.md
@@ -60,12 +60,15 @@ python3 scripts/write_chapter.py -d ./project -c 1 -l outline.md -w 3000 -t 0.7 
 | `--outline` | ✅ | 章节大纲文件路径（相对于 book-dir） |
 | `--word-count` | ❌ | 目标字数（默认 2000） |
 | `--temperature` | ❌ | LLM 温度 0.0-1.0（默认 0.7） |
-| `--output` | ❌ | 输出文件路径（默认 output/prompts.md） |
+| `--output` | ❌ | 输出文件路径，**相对当前工作目录**（默认 `drafts/prompts.md`）。要放进书目录就写全，如 `drafts/my-novel/chapters/prompts/x.md` |
 
 ## 项目目录结构
 
+**整本书的工作目录放在工作区的 `drafts/` 下**——大纲、角色档案、章节草稿、提示词都是
+中间物。成稿要交付时另写一份到 `out/`（运行时的交付目录，写进去的东西会被收录成产物）。
+
 ```
-projects/my-novel/
+drafts/my-novel/
 ├── outline.md          # 故事大纲
 ├── style.yml           # 风格配置（Voice Profile）
 ├── characters/         # 角色档案
@@ -77,7 +80,7 @@ projects/my-novel/
 │   └── prompts/        # 提示词输出（novel-writer 生成）
 │       └── chapter-01-prompt.md
 └── output/
-    └── prompts.md      # 默认输出位置
+    └── prompts.md      # 只有显式 `--output drafts/my-novel/output/...` 时才落在这里
 ```
 
 ## 输出提示词格式
@@ -198,16 +201,16 @@ pip install -r scripts/requirements.txt
 ```bash
 # 1. 生成章节大纲
 python3 ../chapter-outliner/scripts/generate_outline.py \
-  --book-dir projects/my-novel \
+  --book-dir drafts/my-novel \
   --chapter 1 \
-  --output chapters/outlines/chapter-1.md
+  --output drafts/my-novel/chapters/outlines/chapter-1.md
 
 # 2. 根据大纲生成提示词
 python3 scripts/write_chapter.py \
-  --book-dir projects/my-novel \
+  --book-dir drafts/my-novel \
   --chapter 1 \
   --outline chapters/outlines/chapter-1.md \
-  --output chapters/prompts/chapter-1-prompt.md
+  --output drafts/my-novel/chapters/prompts/chapter-1-prompt.md
 ```
 
 ### 与 style-analyzer 集成
@@ -216,11 +219,11 @@ python3 scripts/write_chapter.py \
 # 1. 分析参考文本风格
 python3 ../style-analyzer/scripts/analyze_style.py \
   --input reference.txt \
-  --output style.yml
+  --output drafts/my-novel/style.yml
 
 # 2. 生成章节提示词（自动使用 style.yml）
 python3 scripts/write_chapter.py \
-  --book-dir projects/my-novel \
+  --book-dir drafts/my-novel \
   --chapter 1 \
   --outline outlines/chapter-1.md
 ```

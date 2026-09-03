@@ -40,8 +40,14 @@ const USAGE = { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteT
 
 /** 随仓预制的专家团，**新格式**：清单 + `agents/*.md`，没有任何 `TEAM.md`。 */
 const TEAM = 'product-strategy-team';
-/** 主理人 `product-director.md` 正文里的一句。**取正文不取 frontmatter**。 */
-const CHARTER_LINE = '所有跨成员的信息流必须经主理人中转，不得互相直连';
+/**
+ * 主理人 `product-director.md` 正文里的一句。**取正文不取 frontmatter**。
+ *
+ * 取的是「严禁行为」那一条而不是机制段：机制段讲的是"怎么派活"，会随运行时的机制演进
+ * 一起改（`topos-expert-asset-audit` 那一轮就整段换过），拿它当锚等于让这条用例跟着
+ * 无关的改动一起红。这一句说的是这个团自己的规矩，与派活机制无关。
+ */
+const CHARTER_LINE = '禁止让成员互相直连通信，所有跨成员信息流必须经主理人中转';
 /** 清单 `teamInfo.memberAgents` 点名的一位。成员名与专家名在新形态里是同一个。 */
 const MEMBER = 'requirement-analyst';
 /** 成员那一轮真的交付出去的那份东西。**落盘之后要能在交付目录里读到它。** */

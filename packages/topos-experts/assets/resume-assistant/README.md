@@ -1,6 +1,6 @@
 # Resume Optimization Expert / 简历优化专家
 
-> WorkBuddy expert plugin — AI-powered resume polishing, 100-point scoring, job-specific tailoring, and multi-format export (Word / Markdown / HTML / LaTeX / PDF).
+> Expert package — AI-powered resume polishing, 100-point scoring, job-specific tailoring, and multi-format export (Word / Markdown / HTML / LaTeX / PDF).
 
 Converted from the [resume-assistant](https://github.com/Wscats/resume-assistant) clawbot skill.
 

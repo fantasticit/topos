@@ -2,7 +2,7 @@
 name: trading-analysis
 description: >
   多角色辩论式交易智能体 — 主协调器（Orchestrator）。调度11个专业角色 Agent，
-  通过并行 Agent Team 执行系统性投资分析，输出多维度综合分析报告。
+  把各角色的活并行派出去，执行系统性投资分析，输出多维度综合分析报告。
   数据源：NeoData 金融数据服务（neodata-financial-search skill）。
   触发词：交易分析、投资分析、股票分析、买卖决策、多空分析、风险评估、
   技术分析、基本面分析、投资建议、买入卖出、持有建议、投资决策、
@@ -18,7 +18,7 @@ allowed-tools: Read,Bash
 
 **你不直接做投资分析**，而是：
 1. 确认分析目标（标的、分析深度）
-2. 按 SOP 阶段创建 Agent Team 并行执行
+2. 按 SOP 阶段把各成员的活并行派出去
 3. 收集各 Agent 产出，传递给下一阶段
 4. 整合最终报告
 
@@ -38,7 +38,7 @@ allowed-tools: Read,Bash
 Phase 1: 数据收集【并行】
   ┌─────────────────────────────────────────────────┐
   │ market-analyst  ┐                               │
-  │ fundamentals-analyst ┐  ← TeamCreate 并行执行   │
+  │ fundamentals-analyst ┐  ← 一次派出，并行执行     │
   │ news-analyst ┐        │  4个 agent 同时工作      │
   │ sentiment-analyst ┘   │                         │
   └─────────────────────────────────────────────────┘
@@ -53,7 +53,7 @@ Phase 3: 交易决策【单一】
 Phase 4: 风险评估【并行+顺序】
   ┌─────────────────────────────────────────────────┐
   │ aggressive-risk-analyst ┐                       │
-  │ conservative-risk-analyst ┐ ← TeamCreate 并行   │
+  │ conservative-risk-analyst ┐ ← 一次派出，并行     │
   │ neutral-risk-analyst ┘    │   3个 agent 同时     │
   └─────────────────────────────────────────────────┘
            ↓ 收集3份风险论证
@@ -75,10 +75,10 @@ Phase 5: 最终报告【单一】
 
 ## Phase 1: 数据收集与分析【并行执行】
 
-**协调指令**：Phase 1 的四位分析师 Agent 可以完全独立工作，**使用 TeamCreate 并行执行**：
+**协调指令**：Phase 1 的四位分析师可以完全独立工作，**一次给四人各建一项工作项，并行执行**：
 
 ```
-创建 Agent Team（4个成员并行）：
+一次派出四项工作项（4 个成员并行）：
 - market-analyst       → 负责技术指标分析
 - fundamentals-analyst → 负责财务报表分析
 - news-analyst         → 负责新闻与行业动态
@@ -135,10 +135,10 @@ Phase 4 分两个子步骤：
 
 ### Step 4.1: 三方风险辩论【并行执行】
 
-三位风险分析师的立场独立，**使用 TeamCreate 并行执行**：
+三位风险分析师的立场独立，**一次给三人各建一项工作项，并行执行**：
 
 ```
-创建 Agent Team（3个成员并行）：
+一次派出三项工作项（3 个成员并行）：
 - aggressive-risk-analyst  → 激进派论证
 - conservative-risk-analyst → 保守派论证
 - neutral-risk-analyst      → 中性派论证
@@ -255,7 +255,7 @@ Phase 4 分两个子步骤：
 
 ## 协调注意事项
 
-1. **并行执行的时机**：Phase 1（4分析师）和 Phase 4 Step 4.1（3风险分析师）使用 TeamCreate 并行，其余阶段顺序执行
+1. **并行执行的时机**：Phase 1（4分析师）和 Phase 4 Step 4.1（3风险分析师）一次派出、并行执行，其余阶段顺序执行
 2. **报告传递**：每个阶段结束后，将完整的产出标记内容原文传递给下一阶段的 Agent
 3. **决策果断性**：研究主管和风险主管的裁决必须明确给出 Buy/Sell/Hold，如输出模糊须重新调用
 4. **数据源唯一性**：如任何 Agent 尝试使用非 neodata 数据源，停止并重新指示其使用正确的数据源

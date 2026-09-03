@@ -1016,7 +1016,6 @@ describe('壳布局', () => {
       <AppSettings
         scheme="light"
         dispatch={() => undefined}
-        lastError="未知方法 desktop.settings"
         models={[
           {
             id: 'p1',

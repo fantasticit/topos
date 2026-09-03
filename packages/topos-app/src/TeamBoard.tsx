@@ -1,3 +1,7 @@
+import { Button } from 'antd';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+
 import { AgentAvatar } from './AgentAvatar.js';
 import { MarkdownBody } from './MarkdownBody.js';
 import { expertIdentityOf, memberIdentityOf } from './agent-identity.js';
@@ -63,12 +67,21 @@ function MemberCard(props: { member: TeamMemberRow }) {
   const { member } = props;
   const role = roleAsideOf(member);
   const reason = failureReasonOf(member);
+  /**
+   * 这张卡收起来了没有。**缺省展开**——收起是用户的动作，不是替他做的决定。
+   *
+   * 收的是"这一位得出了什么"（结论正文与失败原因），留的是"这是谁、他现在怎么样"
+   * （抬头那一行）。一队人各写回一份结论时，读完之后它们仍占着整屏，而那时这几张卡
+   * 剩下的信息量确实只有抬头。
+   */
+  const [collapsed, setCollapsed] = useState(false);
   return (
     <article
       className={styles.expert}
       data-member-name={member.member}
       data-member-expert={member.expert}
       data-member-status={member.status}
+      data-member-collapsed={String(collapsed)}
       data-tone={memberIdentityOf(member.member, member.expert).tone}
       // 活跃条目浮坞按这个属性把面板一行滚到它对应的转录行；挂在这一位成员自己的
       // 节点上，不是外层的团队卡——见 `openspec/changes/topos-active-dock/design.md` D4。
@@ -119,6 +132,23 @@ function MemberCard(props: { member: TeamMemberRow }) {
           </span>
         )}
         <span className={styles.topicTag}>{processState(member.status)}</span>
+        {/*
+         * 折叠开关摆在抬头行尾。**它是这一行里唯一的交互元素**——整行可点会与卡片
+         * 自己的锚点（活动面板滚到这里）抢同一次点击，而那条锚点是按属性找节点的，
+         * 不靠点击。
+         */}
+        <Button
+          type="text"
+          size="small"
+          className={styles.collapseToggle ?? ''}
+          data-member-toggle=""
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? '展开这位成员的结论' : '收起这位成员的结论'}
+          icon={collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+          onClick={() => {
+            setCollapsed(!collapsed);
+          }}
+        />
       </p>
       {/*
        * **跑砸 / 被叫停时那一句给人读的话，排在结论前面。**
@@ -134,7 +164,7 @@ function MemberCard(props: { member: TeamMemberRow }) {
        * 摆在 `data-member-meta` **之外**：抬头那一行是"谁 / 用谁的本事 / 什么状态"，
        * 挤进去会把这张窄卡的横向空间吃光（`roleAsideOf` 那条去重正是为了省它）。
        */}
-      {reason === undefined ? null : (
+      {reason === undefined || collapsed ? null : (
         // 桌面壳整页禁选，这一句失败原因是用户去搜索、去贴进 issue 的那句原文。
         <p className={styles.reason} data-member-reason="" data-selectable>
           {reason}
@@ -148,9 +178,11 @@ function MemberCard(props: { member: TeamMemberRow }) {
        * `live` 跟着状态走：还在跑的那位正一个字一个字往外吐，收尾了的就是定稿。
        */}
       {/* 桌面壳整页禁选，主理人的结论正是这块黑板存在的意义，得让用户抄得走。 */}
-      <div className={styles.content} data-selectable>
-        <MarkdownBody text={member.task} live={member.status === 'running'} />
-      </div>
+      {collapsed ? null : (
+        <div className={styles.content} data-member-body="" data-selectable>
+          <MarkdownBody text={member.task} live={member.status === 'running'} />
+        </div>
+      )}
     </article>
   );
 }

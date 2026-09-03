@@ -9,12 +9,13 @@
  * 一片正常的空白会让一次失败看起来像"这里确实什么都没有"，而用户没有任何办法分辨。
  * 截断同理：列不全就说出口（`rules/user-facing-copy.md`）。
  */
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Button } from 'antd';
 import { FileSearch, FileText, FolderOpen } from 'lucide-react';
 
 import type { ComposerFile, ComposerFileOrigin } from './file-picker.js';
 import type { WorkspaceFilesStatus } from './use-workspace-files.js';
+import { useCeilingAwareHeight } from './menu-float.js';
 import { revealInView } from './slash-picker.js';
 import { cx } from './cx.js';
 import styles from './slash-picker.module.css';
@@ -93,14 +94,19 @@ export function FilePicker(props: {
   onHover: (index: number) => void;
   onPick: (file: ComposerFile) => void;
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
+  /*
+   * **面板向上开，高度得让给"上面还剩多少"**（同 `SlashPicker`，理由整段写在
+   * `menu-float.ts` 的 `ceilingAwareHeightOf` 上）。这一张更要紧：文件清单往往比命令
+   * 清单长，越界的那一截正是最匹配的几条。
+   */
+  const { ref: panelRef, maxHeight } = useCeilingAwareHeight<HTMLDivElement>();
   useEffect(() => {
     const panel = panelRef.current;
     const row = panel?.querySelector('[data-file-active="true"]');
     if (panel !== null && row instanceof HTMLElement) {
       revealInView(panel, row);
     }
-  }, [props.active, props.files]);
+  }, [panelRef, props.active, props.files]);
   const notices = noticesOf(props.workspaceFiles);
   /*
    * **还在读、或者读不出来时不画空态。** 那两档下的空白不代表"这里没有文件"，
@@ -110,7 +116,13 @@ export function FilePicker(props: {
   const blank = props.files.length === 0 && !unsettled;
 
   return (
-    <div ref={panelRef} className={styles.panel} data-at-menu="true" role="listbox">
+    <div
+      ref={panelRef}
+      className={styles.panel}
+      data-at-menu="true"
+      role="listbox"
+      {...(maxHeight === undefined ? {} : { style: { maxHeight } })}
+    >
       {notices.map((notice) => (
         <div key={notice} className={styles.notice} data-file-notice={notice}>
           {NOTICE_TEXT[notice]}

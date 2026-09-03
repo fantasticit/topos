@@ -9,9 +9,10 @@
  * 「上下文超限先裁剪再重试一次」「沙箱不可用一律 fail-closed」「重试提示超阈直接终止
  * 而非截断续等」。重试决策仍归 `retry.ts` 的分级表。
  *
- * **端点仍然由部署方指定**：`baseUrl` 与 `apiKey` 都是必填，且**刻意不读环境变量**——
- * SDK 默认会去捡 `OPENAI_API_KEY` / `OPENAI_BASE_URL`，那意味着一台配了别的项目的
- * 机器上，本包会拿着一份谁也没打算给它的凭证去打一个谁也没指定的端点。
+ * **端点仍然由部署方指定**：`baseUrl` 必填、`apiKey` 可以为空（本地端点不校验凭据，
+ * 空凭证的处置见 {@link credentialOptions}），且**刻意不读环境变量**——SDK 默认会去捡
+ * `OPENAI_API_KEY` / `OPENAI_BASE_URL`，那意味着一台配了别的项目的机器上，本包会拿着
+ * 一份谁也没打算给它的凭证去打一个谁也没指定的端点。
  */
 import OpenAI from 'openai';
 
@@ -52,7 +53,11 @@ export interface OpenAITransportOptions extends RequestBuildOptions {
   readonly id?: string;
   /** 端点根地址（形如 `…/v1`）。**必填**，本包不猜端点。 */
   readonly baseUrl: string;
-  /** 凭证。**必填**，只经内存传递，不落文件、不进错误消息。 */
+  /**
+   * 凭证。**可以是空串**——本地端点（Ollama、LM Studio、vLLM）不校验它，那时连
+   * `Authorization` 头都不发（见 {@link credentialOptions}）。只经内存传递，不落文件、
+   * 不进错误消息。
+   */
   readonly apiKey: string;
   /**
    * 端点**确实不回传**的用量字段，**预先声明它们只为省掉那条提醒**。
@@ -111,14 +116,11 @@ function urlProblemOf(value: string): string | undefined {
 }
 
 function requireConfig(options: OpenAITransportOptions): void {
-  const missing = (['baseUrl', 'apiKey'] as const).filter(
-    (key) => typeof options[key] !== 'string' || options[key].trim() === '',
-  );
-  if (missing.length > 0) {
+  if (typeof options.baseUrl !== 'string' || options.baseUrl.trim() === '') {
     throw new ModelError(
       'MODEL_TRANSPORT_UNUSABLE',
-      `装配 OpenAI 传输层缺少 ${missing.join(' 与 ')}：本包不认识任何端点，也不会去环境变量里捡一个。` +
-        '请由组合根显式传入端点地址与凭证。',
+      '装配 OpenAI 传输层缺少 baseUrl：本包不认识任何端点，也不会去环境变量里捡一个。' +
+        '请由组合根显式传入端点地址。',
     );
   }
   const problem = urlProblemOf(options.baseUrl.trim());
@@ -129,6 +131,43 @@ function requireConfig(options: OpenAITransportOptions): void {
       `装配 OpenAI 传输层的 baseUrl ${problem}。去模型设置里把这个档案的端点地址改对。`,
     );
   }
+}
+
+/**
+ * SDK 认得的"我没有凭据"只有这一种写法。
+ *
+ * 它对空 `apiKey` 的回答是当场抛 `Missing credentials`（openai 7.x），所以空凭证
+ * 不能原样递给它——占位串顶上去，鉴权头随即删掉，端点因此一个 `Authorization`
+ * 都收不到。这个串本身永远不会出现在任何请求里。
+ */
+const NO_AUTH_PLACEHOLDER = 'topos-no-auth';
+
+/**
+ * 凭证与请求头怎么交给 SDK。
+ *
+ * **没有凭证是一种正常配置**：本地端点（Ollama、LM Studio、vLLM）不校验凭据。
+ * 此时占位串与删头这两件事**必须一起做**——只给占位串，端点会收到一个假凭据；
+ * 只删头而 `apiKey` 留空，SDK 在发请求前就抛了。
+ *
+ * 调用方自己给了 `Authorization` 的照它办：那是"这个端点要另一种凭据"，
+ * 而不是"这个端点不要凭据"。
+ */
+function credentialOptions(options: OpenAITransportOptions): {
+  readonly apiKey: string;
+  readonly defaultHeaders?: Record<string, string | null>;
+} {
+  const apiKey = typeof options.apiKey === 'string' ? options.apiKey.trim() : '';
+  const given: Record<string, string | null> = { ...options.defaultHeaders };
+  if (apiKey !== '') {
+    return {
+      apiKey,
+      ...(Object.keys(given).length === 0 ? {} : { defaultHeaders: given }),
+    };
+  }
+  return {
+    apiKey: NO_AUTH_PLACEHOLDER,
+    defaultHeaders: { Authorization: null, ...given },
+  };
 }
 
 /**
@@ -244,14 +283,11 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
   };
   const client = new OpenAI({
     baseURL: options.baseUrl,
-    apiKey: options.apiKey,
+    ...credentialOptions(options),
     // D5：重试决策归自有分级表，SDK 不许在我们背后偷偷重发。
     maxRetries: 0,
     timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-    ...(options.defaultHeaders === undefined
-      ? {}
-      : { defaultHeaders: { ...options.defaultHeaders } }),
   });
   const buildOptions: RequestBuildOptions = {
     ...(options.maxTokensField === undefined ? {} : { maxTokensField: options.maxTokensField }),

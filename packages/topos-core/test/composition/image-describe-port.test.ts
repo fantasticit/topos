@@ -105,6 +105,26 @@ describe('图像理解那一次外发', () => {
     expect(headers.Authorization).toBe('Bearer sk-测试');
   });
 
+  /**
+   * **没有密钥的档案不发那个头。**
+   *
+   * 本地端点（Ollama、LM Studio）不校验凭据，`boundModelProfile` 因此对无密钥档案给
+   * 空串。空串原样拼进去就是 `Bearer `——那等于告诉端点"我带了凭据，只是它是空的"，
+   * 而有些端点对前者的回答是 401。主传输层早就是这么处置的
+   * （`model/openai/transport.ts` 的 `credentialOptions`），这条平行的手写 fetch 之前漏了。
+   */
+  it('档案没配密钥时根本不带鉴权头，而不是发一个空的 Bearer', async () => {
+    const stub = fetchStub(ANSWER);
+    const doc = selectModelBinding(upsertModelProfile(EMPTY_MODEL_DOC, PROFILE, ''), SEEING, 'v1')!;
+    const port = visionPortOf(doc, { fetchImpl: stub.impl });
+
+    await port!.describe!({ bytes: PNG, mediaType: 'image/png' });
+
+    const headers = stub.calls[0]?.init.headers as Record<string, string>;
+    expect(headers.Authorization).toBeUndefined();
+    expect(JSON.stringify(headers)).not.toContain('Bearer');
+  });
+
   it('问题原样带上；不给问题时也不发空串——那等于什么都没问', async () => {
     const stub = fetchStub(ANSWER);
     const port = visionPortOf(configured(), { fetchImpl: stub.impl });

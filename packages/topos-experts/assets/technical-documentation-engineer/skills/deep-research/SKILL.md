@@ -6,7 +6,7 @@ description_en: "Structured deep research workflow: outline, parallel search, re
 version: 1.0.0
 homepage: https://github.com/Weizhena/Deep-Research-skills
 license: MIT
-allowed-tools: Read, Write, Glob, WebSearch, Task, AskUserQuestion
+allowed-tools: Read, Write, Glob, WebSearch
 ---
 
 # Deep Research — 结构化深度调研工作流
@@ -31,7 +31,7 @@ allowed-tools: Read, Write, Glob, WebSearch, Task, AskUserQuestion
     ↓ 用户确认/修改
 /research-deep
     ↓ 并行 web-search-agent 逐项搜索
-    ↓ 结果写入 results/
+    ↓ 结果写入 drafts/{topic_slug}/results/
 /research-report
     ↓ 汇总为 report.md
 ```
@@ -65,8 +65,10 @@ deep-research/
 
 ## 输出示例
 
+整个调研目录放在工作区的 `drafts/` 下（中间物）；最终 `report.md` 要交付时另写一份到 `out/`。
+
 ```
-{topic_slug}/
+drafts/{topic_slug}/
 ├── outline.yaml    # 调研条目 + 执行配置
 ├── fields.yaml     # 字段定义
 ├── results/        # 逐项搜索结果

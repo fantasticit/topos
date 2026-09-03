@@ -104,10 +104,11 @@ describe('端点连通性：真去问，不看配置里写了什么', () => {
       },
     });
 
+    // 凭据不在这张单子上：本地端点不校验它，缺它不算端点没配好。
     expect([probed, facts.endpoint.configured, [...facts.endpoint.missing]]).toEqual([
       0,
       false,
-      [ENV_KEYS.baseUrl, ENV_KEYS.apiKey, ENV_KEYS.model],
+      [ENV_KEYS.baseUrl, ENV_KEYS.model],
     ]);
   });
 
@@ -384,7 +385,7 @@ describe('输出契约：结构与事实', () => {
     const facts = factsWith({
       endpoint: {
         configured: false,
-        missing: [ENV_KEYS.baseUrl, ENV_KEYS.apiKey],
+        missing: [ENV_KEYS.baseUrl, ENV_KEYS.model],
         reachable: undefined,
         sources: {
           userId: 'default',
@@ -406,7 +407,7 @@ describe('输出契约：结构与事实', () => {
      */
     const [endpointLine, sandboxLine, skillLine] = [body[0] ?? '', body[2] ?? '', body[4] ?? ''];
     expect([
-      endpointLine.includes(ENV_KEYS.baseUrl) && endpointLine.includes(ENV_KEYS.apiKey),
+      endpointLine.includes(ENV_KEYS.baseUrl) && endpointLine.includes(ENV_KEYS.model),
       sandboxLine.includes('partial') && sandboxLine.includes('full'),
       skillLine.includes('alpha') && skillLine.includes('beta'),
     ]).toEqual([true, true, true]);

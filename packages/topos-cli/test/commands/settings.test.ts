@@ -97,7 +97,8 @@ describe('settings：什么都没配时的落点', () => {
     expect(settings.userId).toBe('local');
     expect(settings.workspaceId).toBe('default');
     expect(settings.endpoint).toBeUndefined();
-    expect(settings.missing).toEqual([ENV_KEYS.baseUrl, ENV_KEYS.apiKey, ENV_KEYS.model]);
+    // 凭据不在这张单子上：本地端点根本不校验它，缺它不算"这台机器跑不了模型"。
+    expect(settings.missing).toEqual([ENV_KEYS.baseUrl, ENV_KEYS.model]);
     expect(settings.sources.userId).toBe('default');
   });
 });
@@ -121,6 +122,26 @@ describe('settings：配置文件真的被读进来了', () => {
     expect(settings.missing).toEqual([]);
     expect(settings.sources.userId).toBe('file');
     expect(settings.sources.apiKey).toBe('file');
+  });
+
+  /**
+   * **只有地址与模型名也算配好。** 本地端点（Ollama、LM Studio）不要凭据，而这条路
+   * 此前把密钥当第三项必填，于是本地用户在命令行上永远停在"还没配模型"。
+   */
+  it('端点缺凭据照样成立，密钥给空串', async () => {
+    const temp = home();
+    await writeConfig(temp, {
+      model: { baseUrl: 'http://127.0.0.1:11434/v1', model: 'qwen3' },
+    });
+
+    const settings = await settingsOf(temp);
+
+    expect(settings.endpoint).toEqual({
+      baseUrl: 'http://127.0.0.1:11434/v1',
+      apiKey: '',
+      model: 'qwen3',
+    });
+    expect(settings.missing).toEqual([]);
   });
 
   it('工作区仍然读 `cli/selection.json`——**不另存一份**', async () => {

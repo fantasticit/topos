@@ -114,6 +114,17 @@ function renderTeamPanel(
   );
 }
 
+/**
+ * 一件在办的都没有时面板只留一枚徽章（见「双形态」一节那三条）。**要断言面板内部的
+ * 用例得先把它点开**——它们验的是"这一屏长什么样"，不是"它该不该自动出现"。
+ */
+function openIdlePanel(): void {
+  const badge = document.querySelector('[data-team-activity-badge]');
+  if (badge !== null) {
+    fireEvent.click(badge);
+  }
+}
+
 describe('双形态：接缝在 ActiveDock', () => {
   it('这一段带着团队时走团队活动面板', () => {
     renderTeamPanel();
@@ -153,10 +164,86 @@ describe('双形态：接缝在 ActiveDock', () => {
     expect(document.querySelector('[data-active-dock-list]')).not.toBeNull();
   });
 
-  it('团队形态下一条活跃条目都没有时面板照样在——名册本身就是内容', () => {
+  /**
+   * **没有在办的工作项时不自动展开**（推翻本文件原来那条「名册本身就是内容」）。
+   *
+   * 原判据是「这一段召唤了团队」，与有没有活儿无关：刚把团队召唤出来、一件事都还没派，
+   * 面板已经占着对话区；全部干完之后它也不退场。而用户手动收起的那个状态存在组件里
+   * ——面板一旦因重渲染卸载再挂载，收起就丢了，屏幕上的现象是"又自己弹开了"。
+   *
+   * **名册没有变成不可达**：徽章还在，点一下就开。这与通用面板那条「一条活跃条目都没
+   * 有就整个不渲染」是同一条判据的两种落法——团队这一支多留一枚入口，因为名册与黑板
+   * 在两件任务之间仍然有人要看。
+   */
+  it('一件在办的都没有时只留徽章，不自动展开', () => {
     renderTeamPanel({ tree: [] });
+    expect(document.querySelector('[data-team-activity]')).toBeNull();
+    expect(document.querySelector('[data-team-activity-badge]')).not.toBeNull();
+  });
+
+  it('全部落终态之后同样只留徽章——面板答的是"现在该做什么"', () => {
+    renderTeamPanel({
+      tree: [
+        item({ id: 'w1', status: 'done', assigneeRef: 'researcher' }),
+        item({ id: 'w2', status: 'cancelled', assigneeRef: 'reviewer' }),
+      ],
+    });
+    expect(document.querySelector('[data-team-activity]')).toBeNull();
+    expect(document.querySelector('[data-team-activity-badge]')).not.toBeNull();
+  });
+
+  it('徽章点一下就能把名册看回来——不自动展开不等于打不开', () => {
+    renderTeamPanel({ tree: [] });
+
+    fireEvent.click(document.querySelector('[data-team-activity-badge]') as HTMLElement);
+
     expect(document.querySelector('[data-team-activity]')).not.toBeNull();
     expect(document.querySelectorAll('[data-team-member]')).toHaveLength(2);
+  });
+
+  it('还有在办的工作项时照常展开——上面几条不是把面板关死了', () => {
+    renderTeamPanel();
+    expect(document.querySelector('[data-team-activity]')).not.toBeNull();
+  });
+
+  /**
+   * **干完的那一瞬间不许自己关掉。**
+   *
+   * 「没活儿不自动展开」与「正开着的时候把它收走」是两件事：最后一项落终态，恰恰是
+   * 用户最想读名册、读黑板、看这一轮谁交了什么的时刻，而那一帧把面板抽走等于把他
+   * 正在读的东西拿开。判据只认"用户自己收起"这一个关掉的理由。
+   */
+  it('开着的时候最后一项完成，面板留在原地', () => {
+    const { rerender } = renderTeamPanel();
+    expect(document.querySelector('[data-team-activity]')).not.toBeNull();
+
+    rerender(
+      <ActiveDock
+        rows={[]}
+        tree={[item({ id: 'w1', status: 'done', assigneeRef: 'researcher' })]}
+        summon={summonPort()}
+        board={BOARD}
+      />,
+    );
+
+    expect(document.querySelector('[data-team-activity]')).not.toBeNull();
+  });
+
+  it('用户自己收起之后才塌成徽章', () => {
+    const { rerender } = renderTeamPanel();
+
+    fireEvent.click(document.querySelector('[data-team-collapse]') as HTMLElement);
+    rerender(
+      <ActiveDock
+        rows={[]}
+        tree={[item({ id: 'w1', status: 'done', assigneeRef: 'researcher' })]}
+        summon={summonPort()}
+        board={BOARD}
+      />,
+    );
+
+    expect(document.querySelector('[data-team-activity]')).toBeNull();
+    expect(document.querySelector('[data-team-activity-badge]')).not.toBeNull();
   });
 });
 
@@ -192,6 +279,7 @@ describe('抬头与统计', () => {
         board={BOARD}
       />,
     );
+    openIdlePanel();
     expect(document.querySelector('[data-team-live]')?.getAttribute('data-live')).toBe('off');
   });
 
@@ -234,6 +322,7 @@ describe('团队定义读不出来时的降级', () => {
 
   it('不摆一张空名字的主理人卡，改摆一条说得出下一步的提示', () => {
     renderTeamPanel({ summon: BROKEN, tree: [] });
+    openIdlePanel();
     expect(document.querySelector('[data-team-leader]')).toBeNull();
     expect(document.querySelector('[data-team-broken]')).not.toBeNull();
   });
@@ -396,6 +485,7 @@ describe('提示条', () => {
         item({ id: 'w2', status: 'cancelled', assigneeRef: 'researcher' }),
       ],
     });
+    openIdlePanel();
     expect(document.querySelector('[data-team-hint]')?.getAttribute('data-hint-kind')).toBe(
       'stopped',
     );
@@ -410,6 +500,7 @@ describe('提示条', () => {
         item({ id: 'w2', status: 'done', assigneeRef: 'reviewer' }),
       ],
     });
+    openIdlePanel();
     expect(document.querySelector('[data-team-hint]')?.getAttribute('data-hint-kind')).toBe(
       'settled',
     );
@@ -612,6 +703,7 @@ describe('成员名册', () => {
 
   it('手上只剩失败项的成员不显示成已完成', () => {
     renderTeamPanel({ tree: [item({ id: 'w1', status: 'failed', assigneeRef: 'researcher' })] });
+    openIdlePanel();
     const card = document.querySelector('[data-team-member="researcher"]');
     expect(card?.getAttribute('data-member-state')).toBe('stopped');
     expect(card?.getAttribute('data-member-done')).toBe('0');
@@ -627,6 +719,7 @@ describe('成员名册', () => {
    */
   it('没有可滚到的转录行时，成员卡不是交互元素', () => {
     renderTeamPanel({ tree: [] });
+    openIdlePanel();
     const cards = [...document.querySelectorAll('[data-team-member]')];
     expect(cards).toHaveLength(2);
     for (const card of cards) {
@@ -649,6 +742,7 @@ describe('成员名册', () => {
    */
   it('点非交互的成员卡不会摆出定位失败提示', () => {
     renderTeamPanel({ tree: [] });
+    openIdlePanel();
     fireEvent.click(document.querySelector('[data-team-member="reviewer"]') as HTMLElement);
     expect(document.querySelector('[data-team-missing]')).toBeNull();
   });
