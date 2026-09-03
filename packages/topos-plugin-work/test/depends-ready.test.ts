@@ -29,6 +29,7 @@ import { createLocalEventStore } from '@core/store/local/event-store';
 import { readyOf } from '@/depends';
 import { createWorkStore } from '@/store';
 import { applyWorkOperation, applyWorkOperations } from '@/tree';
+import { buildWorkView } from '@/view';
 import type { WorkApplyResult, WorkId, WorkItem, WorkOperation, WorkStatus } from '@/types';
 
 // ── 夹具 ──────────────────────────────────────────────────────────────────
@@ -271,6 +272,120 @@ describe('闸门：前置没全 done 不许进进行中', () => {
 
   it('老工作项（没有 dependsOn）进进行中逐字不变', () => {
     expect(find(applyWorkOperation([item('a')], start('a')), 'a').status).toBe('in_progress');
+  });
+});
+
+// ── 自动落受阻（D2 的**设置**那一半）──────────────────────────────────────
+
+/**
+ * **建项时前置还没满足，这一项就该建成受阻的。**
+ *
+ * D2 那张分工表两半：`blockReason` 由 `dependsOn` 与各项状态**驱动**。此前只落地了
+ * 解除那一半（上面那一节），设置那一半全仓一处都没有——`work_create` 把状态硬编成
+ * `pending`，也没有任何别的 `pending → blocked` 迁移。于是一条等着前置的项**安静停在
+ * 待办上**，而 D2 自己写下的后果真实存在：`view.ts` 的裁剪面只捞 `blocked` 的项，
+ * 那一项在不聚焦时模型根本看不见（本节最后一条钉的就是它）。
+ */
+describe('建项时前置未满足：落成受阻，不是停在待办（D2）', () => {
+  it('声明的前置还没完成时，新项建出来就是受阻的，且指名在等谁', () => {
+    const created = expectOk(
+      applyWorkOperations(
+        [item('t1')],
+        [{ kind: 'create', item: item('t2', { dependsOn: ['t1'] }) }],
+      ),
+    );
+
+    expect(find(created, 't2').status).toBe('blocked');
+    expect(find(created, 't2').blockReason).toEqual({
+      kind: 'awaiting-dependency',
+      workId: 't1',
+    });
+  });
+
+  /** 「卡在谁」与运行期同一份判据：按**声明顺序**取第一个还没完成的。 */
+  it('多个前置时，卡在声明顺序里第一个没完成的那一个', () => {
+    const created = expectOk(
+      applyWorkOperations(
+        [item('t1', { status: 'done' }), item('t2'), item('t3')],
+        [{ kind: 'create', item: item('t4', { dependsOn: ['t1', 't2', 't3'] }) }],
+      ),
+    );
+
+    expect(find(created, 't4').blockReason).toEqual({
+      kind: 'awaiting-dependency',
+      workId: 't2',
+    });
+  });
+
+  /** **前置早就齐了就不许无谓地受阻**——否则每一条依赖声明都得靠一次 done 才解得开。 */
+  it('前置已经全部完成时，新项照旧落在待办上', () => {
+    const created = expectOk(
+      applyWorkOperations(
+        [item('t1', { status: 'done' })],
+        [{ kind: 'create', item: item('t2', { dependsOn: ['t1'] }) }],
+      ),
+    );
+
+    expect(find(created, 't2').status).toBe('pending');
+    expect(find(created, 't2').blockReason).toBeUndefined();
+  });
+
+  /** 没有声明的项一个字不变：老工作项走的还是老路。 */
+  it('没有 dependsOn 的新项逐字不变', () => {
+    const created = expectOk(applyWorkOperations([], [{ kind: 'create', item: item('t1') }]));
+
+    expect(find(created, 't1').status).toBe('pending');
+  });
+
+  /**
+   * **只接管待办那一档。** 调用方明确说"现在就开工"时，它该听见一句**拒绝**，
+   * 而不是被悄悄改成另一个状态——后者会让一次说不通的请求看起来成功了。
+   */
+  it('直接建成进行中的仍然被拒，不被悄悄改成受阻', () => {
+    const rejected = expectReject(
+      applyWorkOperations(
+        [item('t1')],
+        [{ kind: 'create', item: item('t2', { dependsOn: ['t1'], status: 'in_progress' }) }],
+      ),
+      'required-pending',
+    );
+
+    expect(rejected.details?.conflictingId).toBe('t1');
+  });
+
+  /** 闭环：建出来是受阻的，前置一落 `done` 它自己回到待办，不需要谁再改一次。 */
+  it('前置完成之后，这一项自己回到待办', () => {
+    const created = expectOk(
+      applyWorkOperations(
+        [item('t1')],
+        [{ kind: 'create', item: item('t2', { dependsOn: ['t1'] }) }],
+      ),
+    );
+
+    // **闭环的前半截也要断**：不断它的话，一个压根不落受阻的实现照样绿（它一直是待办）。
+    expect(find(created, 't2').status).toBe('blocked');
+
+    const done = expectOk(applyWorkOperation(created.items, settle('t1', 'done')));
+
+    expect(find(done, 't2').status).toBe('pending');
+    expect(find(done, 't2').blockReason).toBeUndefined();
+  });
+
+  /**
+   * **这一条是 D2 当初给出的理由本身。** 裁剪面只捞受阻项与焦点那一圈；停在待办的话，
+   * 一个埋在别处的等待项在不聚焦时**模型一个字都看不到**——它据此以为自己什么都没安排。
+   */
+  it('不聚焦时模型也看得见它：裁剪面捞得到（这正是 D2 选 blocked 的理由）', () => {
+    const created = expectOk(
+      applyWorkOperations(
+        [item('root'), item('deep', { parentId: 'root' }), item('t1', { parentId: 'root' })],
+        [{ kind: 'create', item: item('waiting', { parentId: 'deep', dependsOn: ['t1'] }) }],
+      ),
+    );
+
+    const view = buildWorkView(created.items, { focusId: 't1' });
+
+    expect(view.items.map((one) => one.id)).toContain('waiting');
   });
 });
 

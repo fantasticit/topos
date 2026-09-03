@@ -11,13 +11,17 @@
  * 判据是结构：按钮在不在、上传调用带了什么、编辑器里有没有那个 chip。不断言文案。
  */
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { maxInlineUploadBytes } from '@topos/core/protocol';
 
+import { uploadAsMention } from '@/attachments.js';
 import { AppComposer } from '@/AppComposer.js';
 import { initialState } from '@/app-state.js';
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  delete window.__TOPOS_PICK_UPLOAD;
 });
 
 function composer(props: Record<string, unknown>) {
@@ -34,6 +38,20 @@ function composer(props: Record<string, unknown>) {
 
 function pick(name: string, text: string): File {
   return new File([text], name, { type: 'text/plain' });
+}
+
+/** 一份塞不进控制面的文件。真造几十 MB 太贵——判据本来就是 `size` 这一格。 */
+function huge(name: string): File {
+  const file = pick(name, 'x');
+  Object.defineProperty(file, 'size', { value: maxInlineUploadBytes() + 1 });
+  return file;
+}
+
+/** 让 effect 与微任务跑完。断言的是"这段时间里什么都没发生"。 */
+async function settle(): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, 30);
+  });
 }
 
 describe('输入框上传附件', () => {
@@ -115,40 +133,196 @@ describe('输入框上传附件', () => {
   });
 });
 
-describe('接线：App 把上传接到宿主上', () => {
-  it('点附件选文件，发出去的是 workspace.upload，插回来的是它给的路径', async () => {
-    const { App } = await import('@/App.js');
-    const { createFakeHost } = await import('./fake-host.js');
+/**
+ * **桌面端拿得到路径就别读内容。**
+ *
+ * 这条按钮此前一律走 `<input type="file">`：webview 里的 `File` 说不出自己在盘上
+ * 的位置，于是附件只能「读进内存 → base64 → 单帧 JSON-RPC」。一份 200 MB 的文件
+ * 在这条路上会让 webview 主线程同步序列化几百 MB 字符串——界面全无反应，随后
+ * 进程被按内存杀掉。而技能安装那条路早就改成了走原生对话框，附件这条一直没跟上。
+ *
+ * 三档降级各一条用例，缺任何一条那一支就只在类型上成立。
+ */
+describe('桌面端走原生对话框拿路径', () => {
+  it('挑中了就把路径交给宿主，一个字节都不读', async () => {
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+    const sources: string[] = [];
+    window.__TOPOS_PICK_UPLOAD = async () => ['/Users/me/资料/报告.pdf'];
+    render(
+      composer({
+        onUpload: async () => ({ path: 'uploads/绝不该走这条.txt' }),
+        onUploadPath: async (source: string) => {
+          sources.push(source);
+          return { path: 'uploads/宿主起的名.pdf' };
+        },
+      }),
+    );
 
-    const host = createFakeHost();
-    const original = host.call.bind(host);
-    const answers: Record<string, unknown> = {
-      'workspace.list': [{ id: 'main', name: 'main' }],
-      'workspace.upload': { path: 'uploads/宿主起的名.txt' },
-    };
-    host.call = async (method, params) => {
-      const reply = await original(method, params);
-      return method in answers ? answers[method] : reply;
-    };
-
-    render(<App bridge={host} initial={initialState()} />);
+    fireEvent.click(document.querySelector('[data-composer-attach]') as Element);
 
     await waitFor(() => {
-      expect(document.querySelector('[data-composer-attach-input]')).not.toBeNull();
+      expect(sources).toEqual(['/Users/me/资料/报告.pdf']);
     });
+    await waitFor(() => {
+      expect(document.querySelector('[data-mention-id="uploads/宿主起的名.pdf"]')).not.toBeNull();
+    });
+    // base64 那条路一步都没走：卡死正是在 `readAsDataURL` 之后发生的。
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('一次挑多份，每份各交一次', async () => {
+    const sources: string[] = [];
+    window.__TOPOS_PICK_UPLOAD = async () => ['/tmp/甲.png', '/tmp/乙.pdf'];
+    render(
+      composer({
+        onUpload: async () => undefined,
+        onUploadPath: async (source: string) => {
+          sources.push(source);
+          return { path: `uploads/${source.slice(5)}` };
+        },
+      }),
+    );
+
+    fireEvent.click(document.querySelector('[data-composer-attach]') as Element);
+
+    await waitFor(() => {
+      expect(sources).toEqual(['/tmp/甲.png', '/tmp/乙.pdf']);
+    });
+  });
+
+  /**
+   * **宿主拒了要说出来。**
+   *
+   * 最日常那一种：macOS 上点回形针挑了 `Safari.app`——原生面板不加过滤器时照样
+   * 让人选中它，而它在 POSIX 层是个目录，宿主当场拒绝并回一句带下一步的话。
+   * 咽掉的话用户看到的是「选了文件、没有芯片、没有报错」，然后他会再点一次。
+   */
+  it('宿主拒绝时把它那句话摆出来，而不是静默什么都不发生', async () => {
+    window.__TOPOS_PICK_UPLOAD = async () => ['/Applications/Safari.app'];
+    render(
+      composer({
+        onUpload: async () => undefined,
+        onUploadPath: () => {
+          throw new Error('宿主写给用户的那句话');
+        },
+      }),
+    );
+
+    fireEvent.click(document.querySelector('[data-composer-attach]') as Element);
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-attach-refused]')).not.toBeNull();
+    });
+    expect(document.querySelector('[data-mention-kind="file"]')).toBeNull();
+  });
+
+  /** 取消**什么都不做**：退回去再弹一个网页版文件框会让人莫名其妙。 */
+  it('用户取消时既不上传也不退回网页文件框', async () => {
+    const clicked = vi.spyOn(HTMLInputElement.prototype, 'click');
+    const uploadPath = vi.fn();
+    window.__TOPOS_PICK_UPLOAD = async () => [];
+    render(composer({ onUpload: async () => undefined, onUploadPath: uploadPath }));
+
+    fireEvent.click(document.querySelector('[data-composer-attach]') as Element);
+
+    await settle();
+    expect(uploadPath).not.toHaveBeenCalled();
+    expect(clicked).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-mention-kind="file"]')).toBeNull();
+  });
+
+  /** 浏览器里跑的开发服，或旧外壳配新页面：退回 `<input type="file">`，仍然传得上。 */
+  it('没有原生对话框时退回网页文件框', async () => {
+    const clicked = vi.spyOn(HTMLInputElement.prototype, 'click');
+    render(
+      composer({ onUpload: async () => undefined, onUploadPath: async () => ({ path: 'x' }) }),
+    );
+
+    fireEvent.click(document.querySelector('[data-composer-attach]') as Element);
+
+    await waitFor(() => {
+      expect(clicked).toHaveBeenCalled();
+    });
+  });
+});
+
+/**
+ * **网页回退那条有天花板，撞上去的代价是整个界面掉线甚至崩掉。**
+ *
+ * 判据是**根本没读**，不是"发了被拒"：`readAsDataURL` 一旦调用，那几百 MB 就已经
+ * 进过一次内存了。与 `skill-install-pane.test.tsx` 里技能包那条同一条裁决。
+ */
+describe('网页回退那条的上传上限', () => {
+  it('超限的文件不读也不发，并且把话说出来', async () => {
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL');
+    const upload = vi.fn();
+    render(composer({ onUpload: upload }));
+
     fireEvent.change(document.querySelector('[data-composer-attach-input]') as Element, {
-      target: { files: [pick('用户挑的.txt', '内容')] },
+      target: { files: [huge('巨大.bin')] },
     });
 
     await waitFor(() => {
-      expect(host.calls.some((entry) => entry.method === 'workspace.upload')).toBe(true);
+      expect(document.querySelector('[data-attach-refused]')).not.toBeNull();
     });
-    const sent = host.calls.find((entry) => entry.method === 'workspace.upload');
-    expect(sent?.params?.name).toBe('用户挑的.txt');
+    expect(read).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+  });
 
-    // 插进去的是**宿主给的路径**，不是客户端拿文件名拼的。
-    await waitFor(() => {
-      expect(document.querySelector('[data-mention-id="uploads/宿主起的名.txt"]')).not.toBeNull();
+  it('一次选多份时，超限那份被拦下不影响其余的', async () => {
+    const seen: string[] = [];
+    render(
+      composer({
+        onUpload: async (name: string) => {
+          seen.push(name);
+          return { path: `uploads/${name}` };
+        },
+      }),
+    );
+
+    fireEvent.change(document.querySelector('[data-composer-attach-input]') as Element, {
+      target: { files: [huge('巨大.bin'), pick('小的.txt', '正文')] },
     });
+
+    await waitFor(() => {
+      expect(seen).toEqual(['小的.txt']);
+    });
+    expect(document.querySelector('[data-attach-refused]')).not.toBeNull();
+  });
+});
+
+/**
+ * **芯片上写的名字必须是盘上真有的那个。**
+ *
+ * 宿主会改名：同名不覆盖加后缀、危险字符换 `_`（含 `{}`，因为 mention 文法会把它们
+ * 剥掉）。用原名当标签的话，用户在芯片、消息、盘上会看到三个不一样的名字，一个正确的
+ * 都没有——而他下次打开 `@` 看到的是自己没起过的那个。
+ *
+ * 合并两条分支时这两条跟着 `uploadAsMention` 的签名一起换了形：它现在收第三个入参
+ * （回退路径要按 `nativePicker` 决定超限时说哪句话），回的是 `AttachOutcome` 信封而
+ * 不是裸 mention。**断言的事实一个字没改**——改的只是从哪儿把它取出来。
+ */
+describe('芯片上的名字跟着落盘名走', () => {
+  it('宿主改了名字时，芯片写的是改后那个，不是用户挑的那个', async () => {
+    const outcome = await uploadAsMention(
+      pick('设计稿{终版}.png', 'x'),
+      async () => ({ path: 'uploads/设计稿_终版_.png' }),
+      { nativePicker: false },
+    );
+
+    expect(outcome).toEqual({
+      kind: 'attached',
+      mention: { kind: 'file', id: 'uploads/设计稿_终版_.png', label: '设计稿_终版_.png' },
+    });
+  });
+
+  it('落在子目录里时只取最后一段当名字', async () => {
+    const outcome = await uploadAsMention(
+      pick('封面.png', 'x'),
+      async () => ({ path: 'uploads/照片/封面.png' }),
+      { nativePicker: false },
+    );
+
+    expect(outcome.kind === 'attached' ? outcome.mention.label : undefined).toBe('封面.png');
   });
 });

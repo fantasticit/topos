@@ -67,6 +67,23 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
 };
 
 /**
+ * 一张措辞表的**查表动作**。`table[key]` 不许直接写，一处都不许。
+ *
+ * 这几张表都是对象字面量，因此**带着 `Object.prototype`**：`kind: "toString"` 查出来
+ * 是一个函数，`?? 兜底` 不触发（函数不是 `undefined`），屏幕上于是出现
+ * `function toString() { [native code] }`。而这几张表的键**全部来自不可信输入**——
+ * 工具名由模型 / MCP 服务器给，`assignee` 与受阻分类在协议里明写是**不透明字符串**
+ * （`protocol/work.ts`），`transcript-work.ts` 对后者零校验（`typeof === 'string'` 就收）。
+ *
+ * 一期刚给黑板游标做过同一类加固，理由逐字相同（"主题 / 分类是自由填的字符串"）。
+ * 同一个仓库里同一类洞只堵一处说不过去，所以这里三张表一次堵完：判据是
+ * `Object.hasOwn`，**自有键才算数**。
+ */
+function labelIn(table: Readonly<Record<string, string>>, key: string): string | undefined {
+  return Object.hasOwn(table, key) ? table[key] : undefined;
+}
+
+/**
  * 一次运行里发现的 MCP 工具没有静态中文名，但它的暴露名稳定携带服务器标识与
  * 远端工具名。保留这两个可检索标识，同时去掉只对协议有意义的双下划线前缀。
  */
@@ -83,7 +100,7 @@ export function mcpToolLabelOf(name: string): string | undefined {
 }
 
 export function toolLabelOf(name: string): string {
-  return TOOL_LABELS[name] ?? mcpToolLabelOf(name) ?? name;
+  return labelIn(TOOL_LABELS, name) ?? mcpToolLabelOf(name) ?? name;
 }
 
 // Windows 上命令工具叫 `PowerShell`（`topos-windows-runnable` D-W1）：
@@ -179,7 +196,47 @@ export function assigneeLabelOf(assignee: string | undefined): string | undefine
   if (assignee === undefined || assignee === 'self') {
     return undefined;
   }
-  return ASSIGNEE_LABELS[assignee] ?? assignee;
+  return labelIn(ASSIGNEE_LABELS, assignee) ?? assignee;
+}
+
+/**
+ * 受阻卡在什么上。**四档要配齐**：`awaiting-quota` 是 `BLOCK_REASON_KINDS` 里的正式
+ * 一档（`plugin-work` 的 `tools.ts` 还在提示词里教模型怎么写它），漏掉的后果是屏幕上
+ * 出现字面量 `awaiting-quota`。
+ *
+ * **这张表从 `TaskListCard.tsx` 搬到这里，理由与 `ASSIGNEE_LABELS` 那次逐字相同**：
+ * 第二个消费者出现了（团队活动面板的成员卡要说得出「它在等你」与「它在等配额」的
+ * 区别）。抄第二份的结局这个仓库已经吃过一次——两处显示的词漂移，而两处都不报错。
+ */
+const BLOCKED_LABELS: Readonly<Record<string, string>> = {
+  'awaiting-user': '待回复',
+  'awaiting-approval': '等待审批',
+  'awaiting-dependency': '等待依赖',
+  'awaiting-quota': '等待资源配额',
+};
+
+/**
+ * 认不出那一档时说的话。
+ *
+ * **不能退回 `kind` 本身**：协议明写这是个不透明分类（`protocol/work.ts`），运行时新增
+ * 一档，原始键就直接上屏——正是 `rules/user-facing-copy.md` 禁令一。少说一句具体的，
+ * 好过甩一个用户读不懂的英文枚举。
+ */
+const BLOCKED_FALLBACK = '等待中';
+
+/**
+ * 受阻成因 → 给人看的一档。缺席（不是 `blocked`）时回 `undefined`。
+ *
+ * **查表走 {@link labelIn}，不是 `BLOCKED_LABELS[kind]`**：`kind` 是不透明字符串、本端
+ * 零校验，`kind: "toString"` 直接命中原型链上的函数而兜底不触发，屏幕上出现
+ * `function toString() { [native code] }`。这一栏这一轮多了第二个消费者（团队活动面板的
+ * 成员卡），把一个原本只在清单卡上的洞铺到了两处。
+ */
+export function blockedReasonLabelOf(kind: string | undefined): string | undefined {
+  if (kind === undefined) {
+    return undefined;
+  }
+  return labelIn(BLOCKED_LABELS, kind) ?? BLOCKED_FALLBACK;
 }
 
 const DONE_STATUSES: ReadonlySet<string> = new Set([

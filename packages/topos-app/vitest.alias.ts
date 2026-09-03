@@ -93,6 +93,15 @@ export const TEST_ALIAS: Readonly<Record<string, string>> = {
    */
   '@topos/plugin-team/cursor': path.resolve(here, '../topos-plugin-team/src/blackboard-cursor.ts'),
   /*
+   * 第二个窄入口，理由与上一格逐字相同：**成员 `ref` 的格式全仓只许有一份**。
+   *
+   * 它此前没有归属——造在 `types.ts`、解在界面自己拼的字符串里，于是加团队限定那一次
+   * 只改了造的那一端，界面仍拿裸成员名去匹配名册：两人团队显示四张卡、真实成员全部
+   * 「未分派」、`member:<团队>:<成员>` 直接当人名上屏。指到 `dist` 的话，把
+   * `memberOfRef` 在源码里改坏，界面这几十条用例照样全绿。
+   */
+  '@topos/plugin-team/member-ref': path.resolve(here, '../topos-plugin-team/src/member-ref.ts'),
+  /*
    * 子代理那个插件包，**只有 `./session-id` 这一个窄入口在表上，裸包名不在**。
    *
    * 那份文件零依赖（`plugin-subagent/test/session-id.test.ts` 守着它一行 import 都

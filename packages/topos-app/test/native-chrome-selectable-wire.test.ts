@@ -96,6 +96,12 @@ const EXPECTED: Readonly<Record<string, number>> = {
   'AppLibrary.tsx': 2,
   /** 会话被锁时那句宿主原话——注释自己写着"排障时唯一的线索"。 */
   'SubmitError.tsx': 1,
+  /**
+   * 上传被拦下时那句话：里面有文件名与两个具体大小，而用户下一步就是照着它去找
+   * 那份文件、或者把这句话贴给别人问"多大算大"。与 `SubmitError` 同一条判据，
+   * 同样是 antd `Alert`——转发由 `native-chrome-selectable-antd.test.tsx` 守着。
+   */
+  'AppComposer.tsx': 1,
   /** 排队中那些话的正文：用户自己写的一整句，改之前多半要先抄出来。 */
   'ComposerQueue.tsx': 1,
   /** 失败归因三段：发生了什么、谁掐的、下一步——逐个补在三个元素上，见文件内注释。 */

@@ -19,6 +19,7 @@ import type { McpPort } from './use-mcp.js';
 import type { TeamPicker } from './use-team-picker.js';
 import type { SummonPort } from './use-summon.js';
 import type { SessionQueuePort } from './use-session-queue.js';
+import type { WorkspaceFilesPort } from './use-workspace-files.js';
 import type { AppState, AppAction, LaunchpadAsset } from './app-state.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import type { ContextUsage } from './context-usage.js';
@@ -96,6 +97,14 @@ export interface ShellProps {
    * 有当前会话时就是这一档，摆一根点了没反应的条比不摆更糟。
    */
   queue?: SessionQueuePort | undefined;
+  /**
+   * 用户放进这个工作区的那些文件（`uploads/`）。**`@` 候选的第二类**，与资料库
+   * 那一份（`library`）分开：产物是模型的产出，这一类是用户给模型的输入，因此
+   * **不受会话过滤**（理由全文在 `workspace-files.ts`）。
+   *
+   * **不给即 `@` 里那一组不出现**，与 `summon` / `queue` 同一套待遇。
+   */
+  workspaceFiles?: WorkspaceFilesPort | undefined;
   /**
    * 技能页上那句「另有 N 个技能由已安装的专家提供」。**不给即那一句不出现。**
    *

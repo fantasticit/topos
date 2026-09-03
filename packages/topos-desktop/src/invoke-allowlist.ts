@@ -5,9 +5,13 @@
  * WebSocket 的一次性票据，属于壳的生命周期通道那一类。它存在的理由正是为了让
  * 长期令牌**不必**出现在页面上——那枚令牌才是通往 53 条领域 RPC 的东西。
  *
- * `pick_file` 与 `pick_path` 是同一类：**系统文件对话框**，回一条路径。技能安装
- * 本身仍然走 sidecar 的 `skill.install-dir`——壳只负责"用户挑了哪个文件"，
- * 挑完做什么它一个字都不知道。
+ * `pick_file` / `pick_upload_files` / `pick_path` 是同一类：**系统文件对话框**，
+ * 回路径。落盘本身仍旧走 sidecar（`skill.install-dir` / `workspace.upload-path`）
+ * ——壳只负责"用户挑了哪几份"，挑完做什么它一个字都不知道。
+ *
+ * 挑压缩包与挑附件分成两条命令，是因为**过滤器属于命令自己**：前者只列技能压缩包
+ * 的那几个后缀，而附件可以是任何东西——拿前者去挑一张 PNG，用户会打开一个什么都
+ * 选不中的对话框。让页面把过滤器传下来，等于让渲染层决定原生对话框长什么样。
  *
  * `open_external` 同样不是领域 API：它把一条 URL 交给系统的默认处理器，**壳不知道
  * 那个地址是什么、也不知道它从哪来**。它存在是因为 webview 里 `target="_blank"`
@@ -18,6 +22,7 @@
 export const INVOKE_ALLOWLIST = [
   'pick_path',
   'pick_file',
+  'pick_upload_files',
   'check_update',
   'mint_ticket',
   'open_external',

@@ -45,6 +45,12 @@ const SRC_OF: Readonly<Record<string, string>> = {
   '@topos/doctor': doctorSrc,
   '@topos/plugin-team/cursor': teamSrc,
   /*
+   * `@topos/plugin-team/member-ref` 是成员 `ref` 的格式那一个模块——**造与解全仓只有
+   * 这一份**，界面与运行时用的是同一个文件。它必须指到 `src`，理由与上一格逐字相同：
+   * 指到 `dist` 的话，把 `memberOfRef` 在源码里改坏，界面这几十条用例照样全绿。
+   */
+  '@topos/plugin-team/member-ref': teamSrc,
+  /*
    * 子代理会话标识那个窄入口。指到 `src` 尤其要紧：界面按它算出"这个子代理的日志
    * 叫什么"，而对着一份过期构建对账，等于让格式改动在这一侧悄悄失效——现象是点开
    * 一张卡片读到的是别人的日志，或者一片"没有记录"。

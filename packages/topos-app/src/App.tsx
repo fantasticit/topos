@@ -5,6 +5,7 @@ import { AppShell } from './AppShell.js';
 import { useTeamPicker } from './use-team-picker.js';
 import { useSummon } from './use-summon.js';
 import { useSessionQueue } from './use-session-queue.js';
+import { useWorkspaceFiles } from './use-workspace-files.js';
 import { useDormantSkills } from './use-dormant-skills.js';
 import { titledSessions } from './session-title.js';
 import { useHostActions } from './use-host-actions.js';
@@ -333,6 +334,17 @@ export function App(props: AppProps) {
    */
   const workspaceId = state.workspaceId;
   /*
+   * 用户放进这个工作区的那些文件（`uploads/`）——`@` 候选的第二类。
+   *
+   * **与 `library` 分开取**：那一份是产物（模型的产出，按会话过滤），这一份是用户
+   * 给模型的输入，两者的生命周期、来路与过滤规则都不一样。合成一份的后果就是这次
+   * 修的缺陷：用户放进去的文件挑不到，且屏幕上没有一处说得出为什么。
+   *
+   * **它不进开场那一轮拉取**（`loadWorkspaceScope`）：文件是在文件管理器里放的，
+   * 拉一次就存着等于把缺陷保留一半。改成打开选择器时现问（`use-workspace-files.ts`）。
+   */
+  const workspaceFiles = useWorkspaceFiles(bridge, workspaceId);
+  /*
    * 统计、自检、inspect 三件事。**与 `actions` 分开**：那一份要求已经打开了一个
    * 工作区，而这三样跨全部工作区，一个都没打开时它们照样答得出话——而那正是最
    * 需要自检的时候（见 `use-observability.ts`）。
@@ -481,6 +493,7 @@ export function App(props: AppProps) {
           teamPicker={teamPicker}
           summon={summon}
           queue={queue}
+          workspaceFiles={workspaceFiles}
           dormantSkills={dormantSkills}
           {...(summonTask === undefined ? {} : { onSummonTask: summonTask })}
           lastError={live.lastError}

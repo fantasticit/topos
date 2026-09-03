@@ -70,14 +70,17 @@ describe('本包的提示词节按标志开关', () => {
 
     expect(closed.sections.some((section) => section.id === 'work')).toBe(false);
     /*
-     * **判据换过一次**：此前断的是 `awaiting-user:` 这个受阻原因的格式串，而那串
+     * **判据换过两次**。第一版断的是 `awaiting-user:` 这个受阻原因的格式串，而那串
      * 逐字写在 `work_update` 的 `blockReason` 那一格的说明里，且写得比提示词更全
      * （四种前缀都列了）。同一句话写两遍、每一轮都发两遍，于是提示词那一份撤掉了。
-     * 现在断的是这一节里**只有它讲得出**的那件事：受阻之后没人替你恢复。
+     * 第二版断的是「运行时不会替你恢复」——而那句话本身在这一版被**改掉了**：
+     * 「等前置」这一种运行时确实会替它恢复（`withDependentsResumed`），
+     * 而声明了 `dependsOn` 的项现在建出来就是受阻的，那句话因此从半真变成了会误导。
+     * 现在断的是改过之后这一节里只有它讲得出的那件事。
      */
-    expect(closed.text).not.toContain('运行时不会替你恢复');
+    expect(closed.text).not.toContain('其余几种受阻的恢复要你自己做');
     expect(opened.sections.some((section) => section.id === 'work')).toBe(true);
-    expect(opened.text).toContain('运行时不会替你恢复');
+    expect(opened.text).toContain('其余几种受阻的恢复要你自己做');
   });
 
   it('approval 为假则审批节一个字都不在；为真则必在', async () => {

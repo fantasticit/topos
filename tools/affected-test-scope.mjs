@@ -1,6 +1,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
+import {
+  INTENTIONAL_FULL_COVERAGE_ENTRIES,
+  TARGETED_TEST_ENTRIES,
+} from './affected-test-targets.mjs';
+
 /**
  * 随包分发的资产目录：内置提示词节的正文、内置技能与预制专家的整棵资产树。
  *
@@ -68,312 +73,60 @@ const ASSET_AUDIT_TESTS = new Map([
 ]);
 const REQUIRE_EXPLICIT_LONG_COVERAGE = new Set(['@topos/app']);
 const AUTO_TARGET_TEST_PACKAGES = new Set(['@topos/app']);
-const INTENTIONAL_FULL_COVERAGE_FILES = new Set([
-  'packages/topos-app/vitest.config.ts',
-  /*
-   * **根组件与它下面那两块高耦合界面**：改它们跑完整回归是诚实的，不是偷懒。
-   *
-   * `App.tsx` 是几乎每份 `render(<App/>)` 的入口，界面上任何一条接线都可能经过它；
-   * 给它挑几条"精确用例"只会让人以为覆盖住了。它此前既不在这张表上、也没登记精确
-   * 用例，于是每次改它都在推送时被拦一次而没有出路——两条出路（登记 / 进这张表）
-   * 都会让 `affected-tests.test.ts` 那条用例红，因为它拿 `App.tsx` 当"未分类"的样例。
-   * 那条用例要的是"未分类文件会被报出来"这个性质，样例换一个就行（见那份用例）。
-   */
-  'packages/topos-app/src/App.tsx',
-  'packages/topos-app/src/AppSidebar.tsx',
-  'packages/topos-app/src/app-sidebar.module.css',
-  'packages/topos-app/src/AppTranscript.tsx',
-  'packages/topos-app/src/app-transcript.module.css',
-]);
+/** 整包表里重复了的项。**导出给用例钉住**，与下面那道加载期自检同一个函数。 */
+export function duplicatedCoverageFiles(entries) {
+  return [...new Set(entries.filter((file, index) => entries.indexOf(file) !== index))];
+}
+
+/*
+ * **这张表此前一点保护都没有。**
+ *
+ * `new Set` 对重复项是静默去重——连「后来者胜出」都谈不上，两段各写一半的论证就那么
+ * 并排躺着，谁也不报错。`App.tsx` 真的这么躺过一次（`main` 一份、另一条分支一份，
+ * rebase 把两份都留下了，是评审逐条数出来才发现的）。
+ *
+ * 判据落在构造 `Set` **之前**——构造完就没有「重复」这回事了，任何断言都只能断到去重
+ * 后的结果上，整个测试面都看不见。所以它得在模块加载时就抛。
+ */
+const duplicatedCoverage = duplicatedCoverageFiles(INTENTIONAL_FULL_COVERAGE_ENTRIES);
+if (duplicatedCoverage.length > 0) {
+  throw new Error(
+    `INTENTIONAL_FULL_COVERAGE_FILES 有重复项：${duplicatedCoverage.join('、')}。` +
+      `new Set 会静默去重，重复那几项各自带的论证注释会并排躺着谁也不报错；请合并成一条。`,
+  );
+}
+const INTENTIONAL_FULL_COVERAGE_FILES = new Set(INTENTIONAL_FULL_COVERAGE_ENTRIES);
 const PROJECT_SKILL_PREFIXES = [
   '.agents/skills/',
   '.claude/skills/',
   '.cursor/skills/',
   '.cursor/rules/',
 ];
-const TARGETED_TESTS_BY_FILE = new Map([
-  ['tools/affected-push-git.mjs', ['affected-tests.test.ts']],
-  ['tools/affected-test-scope.mjs', ['affected-tests.test.ts']],
-  ['tools/affected-tests.d.mts', ['affected-tests.test.ts']],
-  ['tools/affected-tests.mjs', ['affected-tests.test.ts']],
-  ['tools/affected-tests.test.ts', ['affected-tests.test.ts']],
-  ['tools/project-skills.d.mts', ['project-skills.test.ts']],
-  ['tools/project-skills.mjs', ['project-skills.test.ts']],
-  ['tools/project-skills.test.ts', ['project-skills.test.ts']],
-  [
-    'packages/topos-app/src/moment-text.ts',
-    ['test/session-replay-view.test.ts', 'test/transcript-time.test.tsx'],
-  ],
-  /*
-   * 线上信封的形状与那一关逐字段重建（`client-envelope.ts`），以及吃这些信封的 reducer
-   * （`live-state.ts`）。**此前一条都没登记**，于是改它们时只能整包回归。
-   *
-   * 挑的是**真正走这条路**的那几份：四档信封各有一份守着（相位与未决名单、批量帧、
-   * 队列、新会话广播），外加 reducer 自己那份与转录折叠那份。别处那些 import
-   * `live-state.js` 的多半只是借它的类型，进这张表只会让每次改动都拖一串无关用例。
-   */
-  [
-    'packages/topos-app/src/client-envelope.ts',
-    [
-      'test/live-state.test.ts',
-      'test/history-batch.test.ts',
-      'test/session-queue-scope.test.tsx',
-      'test/live-session-announce.test.ts',
-      'test/reconnect-pending-authority.test.tsx',
-    ],
-  ],
-  [
-    'packages/topos-app/src/live-state.ts',
-    [
-      'test/live-state.test.ts',
-      'test/history-batch.test.ts',
-      'test/history-replay-noise.test.ts',
-      'test/app.live.test.tsx',
-      'test/run-ledger-wire.test.ts',
-      'test/session-queue-scope.test.tsx',
-    ],
-  ],
-  /*
-   * 侧栏那行任务标题。四档的档序全在这一个函数里，而它的消费者（工作栏、后台通知）
-   * 都只读 `titledSessions` 写回的 `preview`，不另走一条路。
-   */
-  [
-    'packages/topos-app/src/session-title.ts',
-    ['test/session-title.test.ts', 'test/log-only-user-turn.test.ts'],
-  ],
-  [
-    'packages/topos-app/src/AppPanes.tsx',
-    ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/AppSettings.tsx',
-    [
-      'test/mcp-plugin-placement.test.tsx',
-      'test/settings-frame.test.tsx',
-      'test/app.behavior.test.tsx',
-    ],
-  ],
-  [
-    'packages/topos-app/src/AppShell.tsx',
-    ['test/mcp-plugin-placement.test.tsx', 'test/app.behavior.test.tsx'],
-  ],
-  /*
-   * 输入区那一带与它上面的上下文用量按钮。**此前一条都没登记**，于是改这几个文件时
-   * 本地钩子挑不出用例，只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
-   *
-   * **`App.tsx` 不在这里**，那是刻意的：`affected-tests.test.ts` 拿它当"未分类界面
-   * 文件"的样例，钉着"漏登记不许静默回退成整包覆盖"这条纪律。改它仍然要在推送时
-   * 被拦一次、由人决定跑什么——那一下正是这条纪律要买的东西。
-   */
-  [
-    'packages/topos-app/src/AppComposer.tsx',
-    [
-      'test/composer-attach.test.tsx',
-      'test/composer-send-while-busy.test.tsx',
-      'test/composer-slash-commands.test.tsx',
-      'test/context-usage-wire.test.tsx',
-    ],
-  ],
-  [
-    'packages/topos-app/src/ComposerDock.tsx',
-    [
-      'test/composer-attach.test.tsx',
-      'test/composer-send-while-busy.test.tsx',
-      'test/context-usage-wire.test.tsx',
-    ],
-  ],
-  [
-    'packages/topos-app/src/ContextUsagePopover.tsx',
-    ['test/context-usage-popover.test.tsx', 'test/context-usage-wire.test.tsx'],
-  ],
-  /*
-   * 样式文件也要挂一笔：那条 `--tone-purple` 拼错正是从这里出去的，而拼错一个 CSS
-   * 变量名 `tsc` 与 eslint 都看不见——`tone-tokens-defined` 是唯一挡得住它的那一份。
-   */
-  [
-    'packages/topos-app/src/context-usage-popover.module.css',
-    ['test/tone-tokens-defined.test.ts', 'test/context-usage-popover.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/tokens.css',
-    ['test/tone-tokens-defined.test.ts', 'test/theme-tokens.test.ts'],
-  ],
-  /*
-   * 另外两份样式表——`--destructive` / `--primary` / `--ring` 这三个死变量是从它们里面
-   * 扫出来的（与上面那条 `--tone-purple` 同类）。`tone-tokens-defined` 是唯一挡得住
-   * 这类拼错的那一份，所以每一份改到的样式表都得挂上它。
-   */
-  [
-    'packages/topos-app/src/app-shortcut-settings.module.css',
-    ['test/tone-tokens-defined.test.ts', 'test/app-shortcut-settings.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/composer-queue.module.css',
-    ['test/tone-tokens-defined.test.ts', 'test/composer-queue.test.tsx'],
-  ],
-  /*
-   * 定时任务那一屏。**此前一条都没登记**，于是改这几个文件时本地钩子挑不出用例，
-   * 只能整包回归——门禁因此在推送时才拦下来，而不是在改动当时。
-   */
-  [
-    'packages/topos-app/src/automation-view.ts',
-    [
-      'test/automation-view.test.ts',
-      'test/automation-pane.test.tsx',
-      'test/automation-missed-runs.test.tsx',
-      'test/automation-card-identity.test.tsx',
-      'test/automation-stale-load.test.ts',
-    ],
-  ],
-  [
-    'packages/topos-app/src/automation-commands.ts',
-    [
-      'test/automation-edit.test.ts',
-      'test/automation-edit-wire.test.tsx',
-      'test/automation-missed-runs.test.tsx',
-      'test/automation-card-identity.test.tsx',
-    ],
-  ],
-  [
-    'packages/topos-app/src/AutomationPane.tsx',
-    [
-      'test/automation-pane.test.tsx',
-      'test/automation-missed-runs.test.tsx',
-      'test/automation-card-identity.test.tsx',
-    ],
-  ],
-  /*
-   * 从 `AutomationPane` 拆出来的那一块。**真正挑得出它的只有 `card-identity` 那一份**
-   * ——变异检验实测：把这个组件整个改成 `return null`，`automation-pane` 与
-   * `automation-missed-runs` 两份**照样全绿**，只有 `card-identity` 红了两条。
-   * 登记一组挑不出问题的用例，等于让这道门禁在这个文件上形同虚设。
-   */
-  [
-    'packages/topos-app/src/AutomationFacts.tsx',
-    ['test/automation-card-identity.test.tsx', 'test/automation-pane.test.tsx'],
-  ],
-  [
-    'packages/topos-app/src/AutomationEditor.tsx',
-    [
-      'test/automation-editor.test.tsx',
-      'test/automation-editor-assets.test.tsx',
-      'test/automation-menu-shape.test.tsx',
-      'test/automation-missed-runs.test.tsx',
-    ],
-  ],
-  /* 从 `AutomationEditor` 拆出来的那一块（`max-lines` 顶到了），同理。 */
-  [
-    'packages/topos-app/src/AutomationLifecycleNotice.tsx',
-    ['test/automation-missed-runs.test.tsx', 'test/automation-editor.test.tsx'],
-  ],
-  /*
-   * 编辑页的纯逻辑那一半（草稿形状、逐条校验、草稿 ↔ 载荷）。
-   *
-   * 变异检验实测（把 `intOf` 改成 `+ 1`，全包 305 份跑完）：`automation-draft` 红 8 条、
-   * `automation-editor` 红 4 条、`automation-edit-wire` 红 3 条，**其余 302 份全绿**。
-   * `automation-time-merge` 那一份对这个变异不红（它咬的是"落点来自插件包那个函数"，
-   * 与时分怎么解析无关），但它守的正是这个文件的 import 那一行——那一行改回自己算，
-   * 只有它会红，所以一并登记。
-   */
-  [
-    'packages/topos-app/src/automation-draft.ts',
-    [
-      'test/automation-draft.test.ts',
-      'test/automation-time-merge.test.ts',
-      'test/automation-editor.test.tsx',
-      'test/automation-edit-wire.test.tsx',
-    ],
-  ],
-  /*
-   * 编辑页的时间原语（日期控件那两个方向、绝对时刻 → 本地字段、间隔周期与相位锚点）。
-   *
-   * 变异检验实测，两轮：把 `localFieldsOf` 的取值 `+ 1` → 只有 `automation-draft` 红 2 条；
-   * 再把日期控件那一头、相位锚点、时区清单三处一起改坏 → `automation-date-input` 红 5、
-   * `automation-draft` 红 2、`automation-editor` 红 2、`automation-edit-wire` 红 1。
-   * 登记的是这四份的并集：**单挑任何一份都盖不住这个文件**。
-   */
-  [
-    'packages/topos-app/src/automation-time.ts',
-    [
-      'test/automation-draft.test.ts',
-      'test/automation-date-input.test.tsx',
-      'test/automation-editor.test.tsx',
-      'test/automation-edit-wire.test.tsx',
-    ],
-  ],
-  /*
-   * 这一屏与宿主之间那条线，外加能力块开关的判定。
-   *
-   * 变异检验实测，两轮：把能力开关判定改成恒"开着" → `automation-capability` 红 2 条
-   * （其中一条是从 `App` 打起的那一条，它守的是骨架把那张表递进来了）；把"只在这条
-   * 路由上取数"改成恒真、再把"已保存"那一格改成恒假 → `automation-edit-wire` 红 3、
-   * `automation-stale-load` 红 1、`automation-wire` 红 1。
-   */
-  [
-    'packages/topos-app/src/use-automation.ts',
-    [
-      'test/automation-capability.test.tsx',
-      'test/automation-wire.test.tsx',
-      'test/automation-stale-load.test.ts',
-      'test/automation-edit-wire.test.tsx',
-    ],
-  ],
-  /*
-   * 用例读别人 `src` 的那张别名表。**它不是配置的小事**：指错了 vite 会静默回落到
-   * `node_modules` 里的 `dist`，于是整个测试面建立在一份过期构建上（`topos-host`
-   * 那一侧记着现场：在 core 的 `src` 里改坏一处判定，消费方三百多条用例全绿）。
-   *
-   * 变异检验实测：把 `@topos/plugin-automation` 那一格指到一个不存在的文件，
-   * 16 份用例当场收集失败，而**唯一给出一条有意义断言的是
-   * `automation-plugin-entry`**（它判别名指向的文件真的在）。core 那几格由
-   * `core-from-src` 同形态守着，一并登记。
-   */
-  [
-    'packages/topos-app/vitest.alias.ts',
-    ['test/automation-plugin-entry.test.ts', 'test/package/core-from-src.test.ts'],
-  ],
-  ['packages/topos-app/src/automation-pane.module.css', ['test/automation-pane.test.tsx']],
-  ['packages/topos-app/src/automation-editor.module.css', ['test/automation-editor.test.tsx']],
-  ['packages/topos-app/src/mcp-center.module.css', ['test/mcp-settings.test.tsx']],
-  ['packages/topos-app/src/mcp-commands.ts', ['test/mcp-commands.test.ts']],
-  ['packages/topos-app/src/mcp-editor-validation.ts', ['test/mcp-editor-validation.test.ts']],
-  ['packages/topos-app/src/mcp-secret-editor.tsx', ['test/mcp-secret-editor.test.ts']],
-  [
-    'packages/topos-app/src/McpCenter.tsx',
-    ['test/mcp-center.test.ts', 'test/mcp-settings.test.tsx'],
-  ],
-  ['packages/topos-app/src/McpEditor.tsx', ['test/mcp-settings.test.tsx']],
-  ['packages/topos-app/src/McpImporter.tsx', ['test/mcp-settings.test.tsx']],
-  ['packages/topos-app/src/McpServerCard.tsx', ['test/mcp-settings.test.tsx']],
-  ['packages/topos-app/src/McpServerDetail.tsx', ['test/mcp-settings.test.tsx']],
-  [
-    'packages/topos-app/src/settings-panel.ts',
-    [
-      'test/mcp-plugin-placement.test.tsx',
-      'test/settings-frame.test.tsx',
-      'test/app.behavior.test.tsx',
-    ],
-  ],
-  ['packages/topos-app/src/use-mcp.ts', ['test/use-mcp.test.tsx']],
-  ['packages/topos-app/src/KernelPluginRemove.tsx', ['test/kernel-plugin-revoke.test.tsx']],
-  [
-    'packages/topos-app/src/RemoveControl.tsx',
-    [
-      'test/asset-remove.test.tsx',
-      'test/kernel-plugin-revoke.test.tsx',
-      'test/summon-catalog-pane.test.tsx',
-    ],
-  ],
-  ['packages/topos-app/src/kernel-plugin-pane.module.css', ['test/kernel-plugin-revoke.test.tsx']],
-  [
-    'packages/topos-app/src/remove-control.module.css',
-    [
-      'test/asset-remove.test.tsx',
-      'test/kernel-plugin-revoke.test.tsx',
-      'test/summon-catalog-pane.test.tsx',
-    ],
-  ],
-]);
+
+/** 登记表里重复了的键。**导出给用例钉住**，与下面那道加载期自检同一个函数。 */
+export function duplicatedTargetKeys(entries) {
+  const keys = entries.map(([file]) => file);
+  return [...new Set(keys.filter((file, index) => keys.indexOf(file) !== index))];
+}
+
+/*
+ * **`new Map([...])` 遇到重复键是后来者胜、且一声不吭。**
+ *
+ * 与上面 `Set` 那道守卫是同一个病的两种表现：那边静默去重，这边静默覆盖。这边更毒——
+ * 靠前那条连同它上面整段判据论证从落地起就是死的，表上写着 25 份用例，实际读出来 4 份，
+ * 而**整个测试面都看不见**：Map 一构造完就没有「重复」这回事了。
+ *
+ * 这不是假想：本分支落地时 `AppComposer.tsx` 与 `ComposerDock.tsx` 就正这么躺着，是
+ * 评审逐条数出来的。判据落在构造之前，且模块加载时就抛。
+ */
+const duplicatedTargets = duplicatedTargetKeys(TARGETED_TEST_ENTRIES);
+if (duplicatedTargets.length > 0) {
+  throw new Error(
+    `TARGETED_TESTS_BY_FILE 有重复键：${duplicatedTargets.join('、')}。` +
+      `new Map 会静默让后者胜出，靠前那条（连同它的注释）会变成死代码；请合并成一条。`,
+  );
+}
+const TARGETED_TESTS_BY_FILE = new Map(TARGETED_TEST_ENTRIES);
 
 export const normalized = (file) => file.replaceAll('\\', '/').replace(/^\.\//, '');
 

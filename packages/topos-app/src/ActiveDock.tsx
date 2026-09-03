@@ -13,17 +13,15 @@ import {
   type AgentIconKey,
   type AgentTone,
 } from './agent-identity.js';
+import { NARROW_BREAKPOINT_PX, navigateToDockTarget, useIsNarrowViewport } from './dock-shell.js';
 import { assigneeLabelOf } from './process-names.js';
+import { TeamActivityPanel } from './TeamActivityPanel.js';
+import type { SummonCard } from './summon-catalog.js';
+import type { TeamBoardData } from './team-board-data.js';
 import type { GuiRow } from './transcript-model.js';
+import type { SummonPort } from './use-summon.js';
 import type { WorkItemView } from '@topos/core/protocol';
 import styles from './active-dock.module.css';
-
-/**
- * 窄于这个视口宽度就折叠成徽章。**看视口不看容器**（design.md「已知口子」）：
- * 侧栏展开/收起会改可用宽度，而这个断点只看 `window.innerWidth`，极窄侧栏 +
- * 中等视口时可能早折叠一档——保守方向可接受（宁可折叠不可遮挡对话区）。
- */
-const NARROW_BREAKPOINT_PX = 1200;
 
 /**
  * 面板的抬头，与它在 `aria-label` 里的自称。
@@ -65,117 +63,6 @@ function dockIdentityOf(item: DockItem): { tone: AgentTone; icon: AgentIconKey }
   }
   const identity = processIdentityOf({ kind: item.kind, name: item.name, expert: item.expert });
   return { tone: identity.tone, icon: identity.icon };
-}
-
-/**
- * 找到转录里那一行自己的锚点节点。**不拼 CSS 选择器字符串**——`rowId` 若带双引号
- * （协议里它是不透明字符串，不保证不含），`[data-dock-target="${rowId}"]` 这种插值
- * 会拼出语法错误的选择器，`querySelector` 当场抛 `SyntaxError`。改成取回全部锚点
- * 再按属性值精确比对，绕开转义这整个问题。
- */
-function findRowAnchor(rowId: string): Element | null {
-  const candidates = document.querySelectorAll('[data-dock-target]');
-  for (const candidate of candidates) {
-    if (candidate.getAttribute('data-dock-target') === rowId) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
-/**
- * 行级锚点找不到时的**卡级**兜底。只有 `task` 会走到这一档：`TaskListCard` 折叠时
- * 内部每一行的 `data-dock-target` 跟着卸载（`ProcessShell.tsx` 的
- * `{open ? content : null}`），但卡片自己的节点不卸载，`TaskListCard.tsx` 在它
- * 的外层节点上留了一份 `data-dock-card-tasks`（这张卡装着哪些行标识，逗号分隔）。
- * `subagent`/`workflow` 的锚点直接挂在卡片自己的节点上（折叠只影响卡片内部详情
- * 区，锚点在外层不受影响），`TeamBoard` 干脆不折叠——三者都不需要这一档。
- */
-function findTaskCardAnchor(rowId: string): Element | null {
-  const cards = document.querySelectorAll('[data-dock-card-tasks]');
-  for (const card of cards) {
-    const ids = (card.getAttribute('data-dock-card-tasks') ?? '').split(',');
-    if (ids.includes(rowId)) {
-      return card;
-    }
-  }
-  return null;
-}
-
-/** 卡片折叠着就点一下它自己的折叠头——和用户手动点开是同一个入口。 */
-function expandTaskCardIfCollapsed(card: Element): void {
-  if (card.getAttribute('data-process-open') === 'true') {
-    return;
-  }
-  const toggle = card.querySelector('[data-process-toggle]');
-  if (toggle instanceof HTMLElement) {
-    toggle.click();
-  }
-}
-
-function highlightElement(target: Element): void {
-  /*
-   * `styles.highlight` 在 `noUncheckedIndexedAccess` 下是 `string | undefined`。
-   * `classList.add('')` 在浏览器与 jsdom 里都会抛 `DOMTokenList` 异常——本意是防
-   * `undefined`，`?? ''` 那种写法反而换成了另一个必抛的空字符串，所以这里判空
-   * 后直接跳过，不给一个必然出错的兜底值。**类不移除**——已知口子（design.md）：
-   * 连点两次同一行，第二次动画不会重播，因为类还在。
-   */
-  const highlightClass = styles.highlight;
-  if (highlightClass !== undefined) {
-    target.classList.add(highlightClass);
-  }
-}
-
-type DockNavigationOutcome = 'row' | 'card' | 'missing';
-
-/**
- * 三档降级链（design.md 已知口子；review finding 1）。此前"目标不在 DOM 里就什么
- * 都不做"的免责理由是"那一行刚被转录移除，下次渲染面板里也没它了"——这句话有两条
- * 反例：折叠会卸载行级锚点（那一行没有移除，只是暂时看不见）；转录只渲染最后 400
- * 行（`AppTranscript.tsx` 的 `TRANSCRIPT_WINDOW`）而面板吃的是未截窗的全量，早期
- * 未完成的项会被挤出渲染窗口。两条都不该静默失败。
- *
- *  1. 行级锚点——多数情况下就是它，直接滚过去。
- *  2. 找不到就退到所属的任务清单卡（只有 `task` 有这一档）：折叠着就先展开，
- *     再滚过去。
- *  3. 两档都没找到——这一行既不在转录窗口里，也没有一张收着它的卡。调用方据此
- *     摆一条看得见的反馈。
- */
-function navigateToDockTarget(rowId: string): DockNavigationOutcome {
-  const row = findRowAnchor(rowId);
-  if (row !== null) {
-    row.scrollIntoView({ block: 'center' });
-    highlightElement(row);
-    return 'row';
-  }
-  const card = findTaskCardAnchor(rowId);
-  if (card !== null) {
-    expandTaskCardIfCollapsed(card);
-    card.scrollIntoView({ block: 'center' });
-    highlightElement(card);
-    return 'card';
-  }
-  return 'missing';
-}
-
-function isNarrowViewport(breakpointPx: number): boolean {
-  return window.innerWidth < breakpointPx;
-}
-
-/**
- * 折叠断点跟着窗口宽度走。**用 `resize` 而不是 `matchMedia`**：这个包的测试环境
- * 里 `matchMedia` 是一个恒为 `matches: false` 的桩（`test/setup.ts`），用它就测不出
- * 折叠这条行为；`resize` 事件真实存在、也真实可控。
- */
-function useIsNarrowViewport(breakpointPx: number): boolean {
-  const [narrow, setNarrow] = useState(() => isNarrowViewport(breakpointPx));
-  useEffect(() => {
-    const onResize = () => setNarrow(isNarrowViewport(breakpointPx));
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [breakpointPx]);
-  return narrow;
 }
 
 /**
@@ -439,7 +326,7 @@ function DockProgressBar(props: { done: number; total: number }) {
 }
 
 /**
- * 活动面板：贴对话区右侧空白的只读面板。
+ * **通用形态**的活动面板：贴对话区右侧空白的只读面板。
  *
  * **两个来源，各答各的一半**（`topos-team-activity` design.md D5，取代
  * `topos-active-dock` 的 D4/D5）：
@@ -452,8 +339,11 @@ function DockProgressBar(props: { done: number; total: number }) {
  * 仍然成立的两条：**自己不订阅任何东西**（纯派生，切会话换一份入参即可），
  * **不实现任何卡片内容**（黑板正文、`detail`、收场原因、产物一律只在转录里，D6）。
  * 点一下仍然滚到转录那一行（`data-dock-target` 那条锚点裁决继续有效）。
+ *
+ * **这条路在 `topos-team-orchestration` 二期里一个字都没改**：改的只是它上面多了一个
+ * 判形态的壳（见 {@link ActiveDock}），以及断点与导航两件事搬去了 `dock-shell.ts`。
  */
-export function ActiveDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemView[] }) {
+function GenericDock(props: { rows: readonly GuiRow[]; tree?: readonly WorkItemView[] }) {
   const view = activeDockViewOf(props.rows, props.tree ?? []);
   const items = view.items;
   const narrow = useIsNarrowViewport(NARROW_BREAKPOINT_PX);
@@ -541,5 +431,53 @@ export function ActiveDock(props: { rows: readonly GuiRow[]; tree?: readonly Wor
         ))}
       </ul>
     </aside>
+  );
+}
+
+/**
+ * 这一段带着的那个团，在召唤目录里是哪一张卡。
+ *
+ * **认不出就当没带**（`teams` 还没拉回来的那一帧是真实存在的：`useSummon` 先报
+ * `summoned`，清单晚一步到）。退回通用面板，而不是画一块什么都填不出来的空板——
+ * 与协议对 `assignee` 那条「认不出就当没有」的处置同向。
+ */
+function summonedTeamOf(summon: SummonPort | undefined): SummonCard | undefined {
+  const ref = summon?.summoned;
+  if (summon === undefined || ref === null || ref === undefined || ref.kind !== 'team') {
+    return undefined;
+  }
+  return summon.teams.find((card) => card.id === ref.id);
+}
+
+/**
+ * 活动面板的**接缝**（`topos-team-orchestration` D7）：它只判形态，一行渲染都不做。
+ *
+ *  - 这一段带着团队 → {@link TeamActivityPanel}（名册、分段进度、依赖图）；
+ *  - 否则 → {@link GenericDock}，**与二期之前逐字相同**。
+ *
+ * **接缝在这里而不在调用点**：`AppShell` 那一处只知道"现在该不该摆活动面板"，
+ * 它没有理由知道"活动面板有两种"。判据挪到调用点的话，将来多一种形态就要同时改
+ * 两个文件，而漏改的那一处不报错——它只是永远走通用那条路。
+ */
+export function ActiveDock(props: {
+  rows: readonly GuiRow[];
+  tree?: readonly WorkItemView[];
+  /** 这一段带着谁 + 召唤目录。**不给即恒走通用面板。** */
+  summon?: SummonPort | undefined;
+  /** 黑板：未读数由它与游标算出来（`unreadCountOf`），面板不重算一遍。 */
+  board?: TeamBoardData | undefined;
+}) {
+  const team = summonedTeamOf(props.summon);
+  if (team !== undefined) {
+    return (
+      <TeamActivityPanel
+        card={team}
+        tree={props.tree ?? []}
+        {...(props.board === undefined ? {} : { board: props.board })}
+      />
+    );
+  }
+  return (
+    <GenericDock rows={props.rows} {...(props.tree === undefined ? {} : { tree: props.tree })} />
   );
 }

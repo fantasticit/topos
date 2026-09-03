@@ -119,9 +119,18 @@ export type {
   AgentInstallation,
 } from '../composition/agent-extensions.js';
 
-/** 一次运行的拦截器与它的显式 order（D6）。 */
+/**
+ * 一次运行的拦截器与它的显式 order（D6）。
+ *
+ * `PLUGIN_INTERCEPTOR_ORDER_RANGE` 一并转出，理由与 `RUN_INTERCEPTOR_ORDERS` 同源：
+ * 那张公示表回答"随 core 一起发的那几块坐哪"，这个区间回答"我该坐在哪之后"。
+ * 不转出的结果不是"插件坐不下"，是**每个插件自己抄一个 100 上去**——那个数字一旦
+ * 改动，抄过的那些不会跟，且没有任何一处会报错（运行级拦截器那条进场通道
+ * `seatedInterceptors` 压根不做区间校验，抄错了连一次拒绝都收不到）。
+ */
 export type { RunInterceptor, RunInterceptorContext } from '../composition/interceptors.js';
 export {
+  PLUGIN_INTERCEPTOR_ORDER_RANGE,
   RUN_INTERCEPTOR_ORDERS,
   attachRunInterceptors,
   registerRunInterceptor,

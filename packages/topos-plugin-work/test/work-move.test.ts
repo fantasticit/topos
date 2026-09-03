@@ -459,19 +459,34 @@ describe('事后给一层放开并行', () => {
    * **收紧不能凭空造出一个违反不变量的既有状态。** 一层里已经有两个在跑的项，这时
    * 把并行关掉，落地之后那一层当场就与"同层单一进行中"矛盾——而这不是"闸门只在进入
    * 那一刻判"能豁免的：那条说的是别去追认既有状态，不是允许一次新的更新去制造矛盾。
+   *
+   * ## 断言为什么钉得这么死
+   *
+   * 上一版写的是 `expect(message).toMatch(/a|b/)`，而这一层的父项叫 `phase`——里面
+   * **含字母 `a`**，于是那一句**恒为真**：把 `named` 改成空串、把 `${running.length}`
+   * 删掉，全绿。这条路走的是 `reject` 不是 `rejectAt`，**没有 `details.conflictingId`
+   * 这个机器可读的通道，message 是唯一出口**；出口没人守着，等于这条拒绝理由可以
+   * 悄悄退化成一句"关不了"，而调用方从此不知道该去推进谁。
+   *
+   * 标识因此换成不会被别处子串命中的三个，并逐项钉住：两个占位者的标识、它们的连接
+   * 形态、以及那个条数。
    */
-  it('关掉并行时那一层已经有两个在跑：拒绝，并说清是谁', () => {
+  it('关掉并行时那一层已经有两个在跑：拒绝，并逐个指名道姓', () => {
     const items = [
-      item('phase', { parallelChildren: true }),
-      item('a', { parentId: 'phase', status: 'in_progress' }),
-      item('b', { parentId: 'phase', status: 'in_progress' }),
+      item('w-phase', { parallelChildren: true }),
+      item('w-alpha', { parentId: 'w-phase', status: 'in_progress' }),
+      item('w-beta', { parentId: 'w-phase', status: 'in_progress' }),
     ];
 
     const message = expectReject(
-      applyWorkOperation(items, { kind: 'update', id: 'phase', parallelChildren: false }),
+      applyWorkOperation(items, { kind: 'update', id: 'w-phase', parallelChildren: false }),
       'layer-busy',
     );
-    expect(message).toMatch(/a|b/);
+
+    // 两个占位者都要出现，且是按树序连起来的那一串——少一个，调用方就漏推一项。
+    expect(message).toContain('w-alpha、w-beta');
+    // 条数也要说出口：只说"有几项"里的那个数字错了，调用方会以为自己已经清干净了。
+    expect(message).toContain('有 2 项');
   });
 
   it('那一层只有一个在跑，关掉并行没问题', () => {

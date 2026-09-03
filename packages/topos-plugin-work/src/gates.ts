@@ -21,6 +21,25 @@
  *
  *  3. **闸门只在进入那一刻判。** 一个已经在跑的项不该因为一次改标题的更新被追认成非法，
  *     拒绝那次更新救不回任何东西，只会让标题改不动。
+ *
+ *  4. **并发单位有两档，靠 `ExtensionAssignee.ref` 分流**（`topos-team-orchestration` D4）。
+ *     同层单一进行中这条规矩是为**流程步骤**设计的——一层就是一串按顺序走的步骤，
+ *     "谁占着这一层"因此是个说得通的问题。而一支**声明了实例身份**的执行者，它的约束
+ *     是"这一位一次只做一件"，与那件活挂在哪一层毫无关系：调用方完全可以把三位的活
+ *     挂在树的三个角落，也完全可以把同一位的两件活挂进同一层。
+ *
+ *     裁决是**双向**的：**带 `ref` 的项完全退出层锁这个维度——既不被层锁挡，也不占
+ *     层锁的名额。** 只做单向（不被挡、仍占名额）是自相矛盾的：既然它的并发单位是人
+ *     不是层，它就不该在层这个维度上留下任何痕迹。单向那一版实测出两个 bug，两条都
+ *     写在 {@link runningIn} 上——一条是同一个问题在两处得到相反的答案，另一条是
+ *     `self` 那一支的项在根层永久饿死。
+ *
+ *     **对称化的代价是零**：`ref` 只由声明了实例身份的执行者产出，因此在任何没有这类
+ *     执行者的树上，那道过滤是字面意义的空操作——"非团队场景一个字不变"两种写法都
+ *     满足，而不对称的那种额外买来上面两条。
+ *
+ *     **判据只有"这一栏有没有值"**：本包不认识 `ref` 的取值是什么（成员名、席位号、
+ *     别的什么），也不该认识——那是执行者信封自己的事。
  */
 import { readyOf } from './depends.js';
 import { blocksAsRequired } from './terminal.js';
@@ -39,6 +58,70 @@ function rejectAt(
   conflictingId: WorkId,
 ): WorkApplyResult {
   return { ok: false, code, message, details: { conflictingId } };
+}
+
+// ── 并发单位 ──────────────────────────────────────────────────────────────
+
+/**
+ * 这一项的执行者**实例身份**，没声明就是 `undefined`。
+ *
+ * **两档判据唯一的分流点**（文件头第 4 条）。判的是"这一栏有没有值"——取值是什么、
+ * 它属于哪一支执行者，本包一无所知也不该知道。空串当作没声明：与投影那一侧
+ * （`publish.ts` 的 `assigneeRef` 空串不写）是同一句话，两处判得不一样的话，
+ * 线上看得见一位执行者、闸门这边看不见，而没有任何一处会报错。
+ */
+function assigneeRefOf(entry: WorkItem): string | undefined {
+  if (entry.assignee.kind !== 'extension') {
+    return undefined;
+  }
+  const ref = entry.assignee.ref;
+  return ref === undefined || ref === '' ? undefined : ref;
+}
+
+/** 这一项受不受**层锁**约束。有实例身份的不受——它的并发单位是那一位，不是那一层。 */
+function layerLocked(entry: WorkItem): boolean {
+  return assigneeRefOf(entry) === undefined;
+}
+
+/**
+ * 同一位执行者此刻正在跑的那一项。**不看层**（文件头第 4 条）。
+ *
+ * 与 {@link busySibling} 一样返回**项**而不是布尔：拒绝理由里要指名道姓说清那一位
+ * 此刻正在做哪一件，只说一句"忙"的话，调用方不知道该去推进谁。
+ *
+ * 同样不需要把"自己"排除在外，理由与 {@link busySibling} 逐字相同：更新路径只在自己
+ * 尚未进行中时才问这个问题，建项路径上自己还不在索引里。
+ */
+function busyPeer(index: Index, ref: string): WorkItem | undefined {
+  for (const entry of index.values()) {
+    if (entry.status === 'in_progress' && assigneeRefOf(entry) === ref) {
+      return entry;
+    }
+  }
+  return undefined;
+}
+
+function busyPeerMessage(ref: string, busy: WorkItem, entry: WorkItem): string {
+  return `执行者「${ref}」此刻正在进行工作项 ${busy.id}（${busy.title}），同一位一次只承接一项，因此 ${entry.id} 还不能进入进行中；先把 ${busy.id} 推进到终态或受阻，或把 ${entry.id} 改派给别人`;
+}
+
+/**
+ * **这一项此刻有没有人占着它要的那个名额。** 两档判据在这里合流（文件头第 4 条）。
+ *
+ * 有实例身份就问"这一位在不在跑别的"，没有就问原来那句"这一层有没有人占着"——
+ * 而"这一层有没有人占着"数的同样只有受层锁约束的那些（`runningIn`），两档因此在
+ * 层这个维度上严丝合缝：带 `ref` 的项既不问它，也不出现在它的答案里。
+ */
+function occupancyProblem(index: Index, entry: WorkItem): WorkApplyResult | undefined {
+  const ref = assigneeRefOf(entry);
+  if (ref !== undefined) {
+    const busy = busyPeer(index, ref);
+    return busy === undefined
+      ? undefined
+      : rejectAt('layer-busy', busyPeerMessage(ref, busy, entry), busy.id);
+  }
+  const busy = busySibling(index, entry.parentId);
+  return busy === undefined ? undefined : reject('layer-busy', busyMessage(busy));
 }
 
 // ── 同层名额 ──────────────────────────────────────────────────────────────
@@ -66,22 +149,49 @@ function busySibling(index: Index, parentId: WorkId | undefined): WorkItem | und
 }
 
 /**
- * 某一层此刻正在跑的那些项。**它不问这一层放没放开并行**——三个调用方要的答案不同：
- * 进入那一刻问的是"有没有人占着位置"（放开了就没人占），而关掉并行那一刻问的是
- * "关掉之后会不会当场矛盾"，那时并行还开着，一个带并行判定的取法恒答"没人"。
+ * 某一层此刻正在跑、**且受层锁约束**的那些项。
+ *
+ * **它不问这一层放没放开并行**——三个调用方要的答案不同：进入那一刻问的是"有没有人
+ * 占着位置"（放开了就没人占），而关掉并行那一刻问的是"关掉之后会不会当场矛盾"，
+ * 那时并行还开着，一个带并行判定的取法恒答"没人"。
+ *
+ * **但三个调用方对"谁在这个维度上算数"必须给同一个答案**，所以那道过滤在这里、
+ * 只此一处（文件头第 4 条）。分头过滤的下场实测过两个：
+ *
+ *  1. 关并行放行（"带 `ref` 的项不构成矛盾"）→ 紧接着同层普通项被拒，占位者正是
+ *     刚被宣布不构成矛盾的那一项，而拒绝理由建议调用方去做**刚被允许撤销的那件事**；
+ *  2. 调度器让带 `ref` 的项几乎恒有一个在根层跑着，于是 `self` 那一支的项在根层
+ *     **永久饿死**——根层挂不上 `parallelChildren`，挪走会撞 `parent-missing`。
  */
 function runningIn(index: Index, parentId: WorkId | undefined): readonly WorkItem[] {
   const running: WorkItem[] = [];
   for (const entry of index.values()) {
-    if (entry.parentId === parentId && entry.status === 'in_progress') {
+    if (entry.parentId === parentId && entry.status === 'in_progress' && layerLocked(entry)) {
       running.push(entry);
     }
   }
   return running;
 }
 
+/**
+ * 被同层名额挡下来时该往哪走。**根层与非根层给的是两条不同的出路。**
+ *
+ * `parallelChildren` 按契约挂在**父项**上，而根层没有父项（文件头第 1 条）。在根层
+ * 照着说"在父项上标记 `parallelChildren`"，是把调用方引向一条它走不通的路——它会去
+ * 找那个开关、找不到、再试一遍。本仓已经为这个形状付过一次账（提示词曾要求模型给一个
+ * 工具填它根本没有的入参，模型对着那句话空转了整整一轮）。
+ *
+ * 根层唯一真实的出路是 `relocate.ts` 文件头写下的那一条：把它们挪到同一个父项下面，
+ * 再在那个父项上放开并行。**那条出路要把作用域一起说**：新建的父项缺省是会话级，而
+ * `parentProblem` 有一道「子项的作用域不能比父项宽」的闸——不说的话，两个工作区级的项
+ * 照着做会当场撞 `scope-mismatch`。那次拒绝是可恢复的（它指名道姓，第二次改得对），
+ * 但一句话就省得掉的一轮，没有理由让调用方去撞。
+ */
 function busyMessage(busy: WorkItem): string {
-  return `同层已有进行中的工作项 ${busy.id}（${busy.title}），且该层未标记可并行；先把 ${busy.id} 推进到终态或受阻，或在父项上标记 parallelChildren`;
+  const head = `同层已有进行中的工作项 ${busy.id}（${busy.title}），且该层未标记可并行；先把 ${busy.id} 推进到终态或受阻`;
+  return busy.parentId === undefined
+    ? `${head}，或者把这两项都挪到同一个父项下面（更新时给 parentId）、再在那个父项上标记 parallelChildren——根层没有父项，parallelChildren 挂不上去；那个父项的作用域不能比它们窄`
+    : `${head}，或在父项上标记 parallelChildren`;
 }
 
 /**
@@ -96,13 +206,17 @@ function busyMessage(busy: WorkItem): string {
  * 有人在跑的层，落地即违反"同层单一进行中"，而从工具到存储没有任何一处会报错。
  *
  * `moving` 自己排除在候选之外：挪到它已经在的那一层是一次空操作，不该被自己挡下。
+ *
+ * **有实例身份的项在这条路上恒不适用**（文件头第 4 条）：它的冲突集合是"同一位此刻
+ * 在跑的那些"，与层无关，一次移动一个成员都不增减——落地之后不可能比落地之前更矛盾。
+ * 判它只会拦下一次本来无害的移动，而那次拒绝救不回任何东西。
  */
 export function relocateProblem(
   index: Index,
   moving: WorkItem,
   parentId: WorkId | undefined,
 ): WorkApplyResult | undefined {
-  if (moving.status !== 'in_progress' || parallelAllowed(index, parentId)) {
+  if (moving.status !== 'in_progress' || !layerLocked(moving) || parallelAllowed(index, parentId)) {
     return undefined;
   }
   const busy = runningIn(index, parentId).find((entry) => entry.id !== moving.id);
@@ -117,6 +231,10 @@ export function relocateProblem(
  * 既有状态，不是允许一次新的更新去制造矛盾。
  *
  * 出路要说得出口，且要指名道姓：只说一句"关不了"的话，调用方不知道该去推进谁。
+ *
+ * **数的只有受层锁约束的那一半**，而那道过滤在 {@link runningIn} 里、三个调用方共用
+ * 一份（文件头第 4 条）。在这里再滤一遍是上一版的写法，它买来的正是那两个 bug：
+ * 同一个问题在两处得到两个答案。
  */
 export function closeParallelProblem(index: Index, parent: WorkItem): WorkApplyResult | undefined {
   const running = runningIn(index, parent.id);
@@ -280,9 +398,11 @@ export function settleProblem(index: Index, entry: WorkItem): WorkApplyResult | 
  * 两份事实各有各的对，合成一份必然有一边是错的（`relocate.ts` 那段写着完整的推导）。
  */
 export function entryProblem(index: Index, entry: WorkItem): WorkApplyResult | undefined {
-  const busy = busySibling(index, entry.parentId);
-  if (busy !== undefined) {
-    return reject('layer-busy', busyMessage(busy));
+  // 名额那一道**两档**（文件头第 4 条）：有实例身份的问"这一位在不在跑别的"，
+  // 其余的问"这一层有没有人占着"。
+  const occupied = occupancyProblem(index, entry);
+  if (occupied !== undefined) {
+    return occupied;
   }
   // 必经排在并行之后判：`[并行]` 放宽的是"这一层能不能同时开几个"，不是"这一步做完没有"。
   // 让并行盖过必经，必经就在每个并行层里静默失效了。
