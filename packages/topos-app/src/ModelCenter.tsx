@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Button, Form, Input, Modal, Select, Tag, Tooltip } from 'antd';
+import { Alert, Button, Form, Input, Modal, Select, Tag, Tooltip } from 'antd';
 import { Pencil, Plus, X } from 'lucide-react';
 
 import type { ListedModel } from './live-state.js';
+import { messageOf } from './mcp-view-helpers.js';
 import {
   DEFAULT_PROVIDER_ID,
   MODEL_CONFIG_KEY,
@@ -18,7 +19,11 @@ export function ModelCenter(props: {
   models: readonly ListedModel[];
   /** 这一刻在用的那个档案。**不给即不标**——猜一个"当前"比不标更糟。 */
   currentModelId?: string | null | undefined;
-  onSaveModel?: (draft: Record<string, unknown>) => void;
+  /**
+   * 保存这份草稿。**失败要 reject**——组合根把它吞成一次静默的 no-op 时，
+   * 用户看到的就是"点了保存，什么都没发生"。
+   */
+  onSaveModel?: (draft: Record<string, unknown>) => void | Promise<void>;
   /*
    * **这里从前还有四个 prop：`visionId` / `onPickVision` / `imageGenId` /
    * `onPickImageGen`。它们没了。**
@@ -38,6 +43,14 @@ export function ModelCenter(props: {
    * 一条路都没有，用户只能去手改 `config.json`。
    */
   const [editing, setEditing] = useState<ListedModel | null | undefined>(undefined);
+  /**
+   * 上一次保存失败说了什么。**空串即没有失败。**
+   *
+   * 没有它的时候，保存失败与保存成功在屏幕上长得一模一样：编辑器关掉、列表不变。
+   * 全局那条错误确实记下了，但它唯一的呈现位置是输入框上方那条提示，而这张弹窗的
+   * 遮罩正好盖住那里——用户看到的就是"点了没反应"。
+   */
+  const [saveError, setSaveError] = useState('');
   return (
     <div data-model-center="true" className={styles.center}>
       <section className={styles.section}>
@@ -93,7 +106,13 @@ export function ModelCenter(props: {
                   </div>
                   <div className={styles.itemMeta}>
                     <span className={styles.model}>{profile.model}</span>
-                    <span className={styles.key} data-tone={profile.apiKeySet ? 'green' : 'amber'}>
+                    {/*
+                     * **没配密钥是中性事实，不是警示。** 本地模型服务（Ollama、
+                     * LM Studio 这类）本来就不校验凭据，档案没有密钥照样能用；
+                     * 用琥珀去标它，等于每次打开设置都提醒用户去补一个端点根本
+                     * 不看的东西。
+                     */}
+                    <span className={styles.key} data-tone={profile.apiKeySet ? 'green' : 'slate'}>
                       {profile.apiKeySet ? '已配密钥' : '未配密钥'}
                     </span>
                   </div>
@@ -133,12 +152,25 @@ export function ModelCenter(props: {
         key={editing === null || editing === undefined ? 'new' : editing.id}
         open={editing !== undefined}
         {...(editing === null || editing === undefined ? {} : { editing })}
+        error={saveError}
         onClose={() => {
+          setSaveError('');
           setEditing(undefined);
         }}
+        /*
+         * **保存成了才关。** 失败还关掉的话，用户刚填的那一整张表连同失败一起消失，
+         * 而他并不知道自己白填了——那正是「点了没反应」的另一半。
+         */
         onSave={(draft) => {
-          props.onSaveModel?.(draft);
-          setEditing(undefined);
+          void (async () => {
+            try {
+              await props.onSaveModel?.(draft);
+              setSaveError('');
+              setEditing(undefined);
+            } catch (error) {
+              setSaveError(messageOf(error));
+            }
+          })();
         }}
       />
     </div>
@@ -223,6 +255,8 @@ function ModelEditor(props: {
   open: boolean;
   /** 在改哪一条。不给即新增。 */
   editing?: ListedModel | undefined;
+  /** 上一次保存失败说了什么。空串即没失败过。 */
+  error?: string | undefined;
   onClose: () => void;
   onSave: (draft: Record<string, unknown>) => void;
 }) {
@@ -287,6 +321,13 @@ function ModelEditor(props: {
           </div>
           <Button type="text" aria-label="关闭" icon={<X size={16} />} onClick={props.onClose} />
         </header>
+        {/*
+         * **失败摆在表单上方、留在这张弹窗里。** 全局那条提示在输入框上方，而这张
+         * 弹窗的遮罩正好盖住它——写进去等于没说。
+         */}
+        {props.error === undefined || props.error === '' ? null : (
+          <Alert type="error" showIcon data-model-save-error="true" title={props.error} />
+        )}
         <Form layout="vertical" className={styles.form}>
           <Form.Item
             label={
@@ -336,11 +377,24 @@ function ModelEditor(props: {
           ) : (
             <input type="hidden" data-model-base-url="true" value={baseUrl} readOnly />
           )}
-          <Form.Item label="API Key">
+          {/*
+           * **密钥可以为空**：本地模型服务不校验凭据，运行时也不再把它当必填。
+           * 说明分两种情形——新增时留空即"这个端点不需要凭据"，修改时留空则是
+           * "这次不动已保存的密钥"（`draft` 里那段注释说的就是它）。两句话必须
+           * 分开，混成一句会让人以为改档案时留空会把密钥清掉。
+           */}
+          <Form.Item
+            label="API Key"
+            extra={
+              initial === undefined
+                ? '连接本地模型服务（例如 Ollama、LM Studio）时可留空；云服务的端点需要填写。'
+                : '留空表示不修改已保存的密钥。'
+            }
+          >
             <Input.Password
               data-model-key="true"
               value={apiKey}
-              placeholder="输入 API Key"
+              placeholder="本地模型服务可留空"
               onChange={(event) => {
                 setApiKey(event.target.value);
               }}

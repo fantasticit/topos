@@ -249,8 +249,37 @@ export async function saveModel(
     const listed = modelListOf(await bridge.call('model.list'));
     dispatchLive({ type: 'hydrate', models: listed.models, currentModelId: listed.currentModelId });
   } catch (error) {
+    /*
+     * **记一条，然后原样抛出去。**
+     *
+     * 只记不抛的时候，调用方拿到的是一个成功的 Promise——设置弹窗据此关掉编辑器、
+     * 用户以为存上了。而那条错误进的是全局 `lastError`，它唯一的呈现位置是输入框
+     * 上方那条提示，正被这张弹窗的遮罩盖着：失败与成功在屏幕上一模一样。
+     */
     dispatchLive({ type: 'error', message: messageOf(error), code: codeOf(error) });
+    throw error;
   }
+}
+
+/**
+ * 把「保存一份模型档案」绑好上下文交给设置页。
+ *
+ * **没连上后台服务时也要说话。** 组合根那条闭包此前在 `bridge === undefined` 时直接
+ * `return`：按钮点得动、弹窗关掉、配置一个字节都没写下去，而屏幕上没有任何区别。
+ * 工作区那条路早就不是这么写的（它给的是一句 {@link offlineMessageOf}），这里补齐。
+ */
+export function modelSaverOf(
+  bridge: HostBridge | undefined,
+  dispatchLive: (action: LiveAction) => void,
+): (draft: Record<string, unknown>) => Promise<void> {
+  return async (draft) => {
+    if (bridge === undefined) {
+      const message = offlineMessageOf('无法保存模型配置');
+      dispatchLive({ type: 'error', message });
+      throw new Error(message);
+    }
+    await saveModel(bridge, draft, dispatchLive);
+  };
 }
 
 /**
