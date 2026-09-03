@@ -34,8 +34,11 @@ import type { WorkId, WorkItem, WorkOperation, WorkScope } from '@topos/plugin-w
 import type { WorkflowStep, WorkflowTemplate } from './types.js';
 import { WorkflowError } from './types.js';
 
-/** `[专家:x]` 起的子代理是一次性的还是可续的。模板里没有这个记号，故由调用方定。 */
-export type WorkflowSubagentMode = 'one-shot' | 'continuable';
+/*
+ * 这里从前有一个 `WorkflowSubagentMode`（`[专家:x]` 起的子代理是一次性的还是可续的）
+ * 与它对应的 `subagentMode` 入参。**两样都删了**：子代理那一侧的形态整个撤销，
+ * 今天每一个子代理都是一次性的（见 `@topos/plugin-subagent` 的 `types.ts`）。
+ */
 
 export interface InstantiateWorkflowInput {
   /** 已解析好的模板。本模块不做解析，也不校验标记的拼写——那是 `parse.ts` 的职责。 */
@@ -57,8 +60,6 @@ export interface InstantiateWorkflowInput {
    * 而是让 `work/tree.ts` 按 `scope-mismatch` 拒掉——它才是不变量的唯一判定处。
    */
   readonly scope?: WorkScope | undefined;
-  /** `[专家:x]` 步骤起的子代理模式，默认 `one-shot`（流程的一步是有界的一段活）。 */
-  readonly subagentMode?: WorkflowSubagentMode | undefined;
 }
 
 export interface WorkflowInstantiation {
@@ -98,8 +99,8 @@ function checkStep(entry: WorkflowStep, at: number): void {
 }
 
 /** 一步的执行者：只看它自己的 `[专家:x]`，不看祖先（文件头第 2 条）。 */
-function assigneeOf(entry: WorkflowStep, mode: WorkflowSubagentMode): WorkItem['assignee'] {
-  return entry.expert === undefined ? { kind: 'self' } : subagentAssignee(entry.expert, mode);
+function assigneeOf(entry: WorkflowStep): WorkItem['assignee'] {
+  return entry.expert === undefined ? { kind: 'self' } : subagentAssignee(entry.expert);
 }
 
 /**
@@ -131,7 +132,6 @@ function parentOf(chain: readonly WorkId[], entry: WorkflowStep, rootId: WorkId)
 export function instantiateWorkflow(input: InstantiateWorkflowInput): WorkflowInstantiation {
   const { template, newId } = input;
   const scope = input.scope ?? 'session';
-  const mode = input.subagentMode ?? 'one-shot';
   const ref = template.meta.name;
 
   if (template.steps.length === 0) {
@@ -180,7 +180,7 @@ export function instantiateWorkflow(input: InstantiateWorkflowInput): WorkflowIn
         id,
         parentId: parentOf(chain, entry, rootId),
         title: entry.title,
-        assignee: assigneeOf(entry, mode),
+        assignee: assigneeOf(entry),
         // 三个约束字段**逐个照抄**，`undefined` 就不带这个键：契约里"键不存在"与
         // "键为 undefined"同义，而带一个 `required: undefined` 只会让落盘的记录变胖。
         ...(entry.required === undefined ? {} : { required: entry.required }),

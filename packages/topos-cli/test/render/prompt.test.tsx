@@ -234,6 +234,44 @@ describe('提问：自由输入', () => {
     });
   });
 
+  /**
+   * **裸序号在自由输入题里就是自由文本，不许当成选中。**
+   *
+   * 这条守的是一个真实消费者：`@topos/plugin-mcp` 的 elicitation 给一个**可选数值
+   * 字段**问出来的题就长这样——`allowCustom: true`，外加一个「不提供此项」的辅助选项。
+   * 而用户想填的值就是数字 `1`。
+   *
+   * 让自由文本分支去认纯序号（曾经是「命令行上输入 1 被判成拒绝」那条口子的候选修法），
+   * 这里就会把 `1` 吞成「不提供此项」——一个用户明明给过的值静默消失，MCP 服务器收到
+   * 的是一份缺字段的表单。那条口子最终选的是另一条路：让那道确认题不带 `allowCustom`
+   * （见 `@topos/plugin-subagent` 的 `confirmRequest`），本条是它的反例锚点。
+   *
+   * 断言里同时钉住 `value` 与 `choiceId`：只看 `value` 的话，一个"既选中、又把标签
+   * 之外的原文写进 value"的实现照样通过。
+   */
+  it('自由输入题里的裸序号是值本身，不会被当成选中某一项', () => {
+    const prompt: PromptView = {
+      id: 'optional-number',
+      body: {
+        kind: 'input',
+        question: '重试次数（可不填）',
+        choices: [{ id: 'omit', label: '不提供此项' }],
+        allowCustom: true,
+        multiple: false,
+        multiline: false,
+        defaultValue: undefined,
+      },
+    };
+
+    expect(applyPromptKey(prompt, '', '1', NO_KEY).draft).toBe('1');
+    expect(applyPromptKey(prompt, '1', '', { ...NO_KEY, return: true }).answer).toEqual({
+      kind: 'input',
+      outcome: 'answered',
+      value: '1',
+      choiceId: undefined,
+    });
+  });
+
   it('敲字进草稿，回车提交草稿', () => {
     const typed = applyPromptKey(freeTextPrompt(), '你', '好', NO_KEY);
     const submitted = applyPromptKey(freeTextPrompt(), '你好', '', { ...NO_KEY, return: true });

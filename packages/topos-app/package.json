@@ -42,6 +42,7 @@
     "@topos/core": "workspace:*",
     "@topos/doctor": "workspace:*",
     "@topos/plugin-automation": "workspace:*",
+    "@topos/plugin-subagent": "workspace:*",
     "@topos/plugin-team": "workspace:*",
     "antd": "^6.6.0",
     "dayjs": "^1.11.11",

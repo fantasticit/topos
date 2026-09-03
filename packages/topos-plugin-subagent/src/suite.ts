@@ -19,6 +19,7 @@ import {
   type AgentConfig,
   type Disposer,
   type ExpertSource,
+  type InputResponder,
   type ResolvedExpert,
   type RunContext,
   type Tool,
@@ -60,6 +61,14 @@ export interface SubagentSuiteConfig {
   /** 子代理的模型档位映射。不给即与父代理同一个模型。 */
   readonly modelOf?: ChildSessionStarterOptions['modelOf'] | undefined;
   readonly maxTurns?: number | undefined;
+  /**
+   * 宿主的提问应答通道。**给了它，`subagent_start` 每一次派发之前都会问用户一句**
+   * （展示专家名与任务说明全文）；**不给即这一档确认不存在**，行为与它落地之前一字不差。
+   *
+   * 与 `preview.seam` 那个样板同形：定义在这里、提供方由宿主传、不接的结果是明确的
+   * 降级而不是错误。理由与两条判定写在 `tools.ts` 的 `dispatchRefusal` 上。
+   */
+  readonly ask?: InputResponder | undefined;
   /**
    * 工作项存储。**不给就问 `@topos/plugin-work` 要本次运行那一份**。
    *
@@ -144,7 +153,12 @@ function launchOne(deps: {
       subagentStartedEvent({
         id: spec.id,
         expert: spec.expert,
-        mode: spec.mode,
+        /*
+         * **恒为一次性**：运行时那一侧的「形态」已经删了（`types.ts` 里那段说明），
+         * 今天派出去的每一个子代理都是干完即止。协议的 `mode` 字段留着不动——
+         * 协议 v1 只增不减，收回它要抬主版本（`protocol/subagent.ts` 的后记）。
+         */
+        mode: 'one-shot',
         task: spec.task,
       }),
     );
@@ -263,7 +277,8 @@ export function createSubagentSuite(
     launch,
     lifecycleId: config.lifecycleId,
     ...(config.maxDepth === undefined ? {} : { maxDepth: config.maxDepth }),
-    // 结局进收件箱，**投递方式由收件箱那一侧决定**——账本不认识"静默还是唤醒"。
+    // 结局进收件箱。**收件箱一律静默**（`report.ts` 第一条纪律：完成时只入队，既不喊人
+    // 也不往父代理的流里写）——「投递方式」这个概念已经整个删掉，没有第二种走法可选。
     onSettled: (report) => {
       /*
        * 收尾要发**两条**，不是一条。
@@ -283,6 +298,17 @@ export function createSubagentSuite(
         subagentReportEvent({
           id: report.id,
           status: report.status,
+          /*
+           * **专家名跟着报告一起上线**（协议次版本 24）。账本收尾时把 `SubagentSpec.expert`
+           * 原样带出来，这里只是搬运——不从别处再取一份，两处各取一份迟早漂移。
+           *
+           * 实时这条路上它不是刚需（`subagent.started` 早就带过一次，界面按标识归位到
+           * 同一行）。**它是为回放那条路开的格子**：日志里没有 `subagent.started`，
+           * 报告是唯一的载体。两条路发同一份形状，界面就只有一套合并规则要维护。
+           *
+           * 没点专家（通用子代理）时**不写这个键**，理由与下面的定位符一字不差。
+           */
+          ...(report.expert === undefined ? {} : { expert: report.expert }),
           summary: report.summary,
           ...(report.locator === undefined ? {} : { locator: report.locator }),
         }),
@@ -323,6 +349,24 @@ export function createSubagentSuite(
        * 就会出现"查得过、派不出去"。
        */
       resolveExpert: resolve,
+      /*
+       * **派发前那一次确认的通道**。不给即整档不存在（`SubagentSuiteConfig.ask`），
+       * 因此这里照 `exactOptionalPropertyTypes` 的规矩条件展开，而不是递一个 `undefined`。
+       */
+      ...(config.ask === undefined ? {} : { ask: config.ask }),
+      /*
+       * **中止信号从这一层给**：工具面拿不到 `RunContext`，只有这里握着 `run.signal`。
+       *
+       * **它今天一次都没被兑现，如实记在这里。** 信号一路传到 `ask(request, { signal })`，
+       * 而两个组合根的应答方**都只接 `request` 一个形参、把 `context` 整个丢掉**
+       * （`topos-host` 的 `run-driver.ts`、`topos-cli` 的 `runtime-run-body.ts`）。
+       * 桌面上用户按停之后那道题之所以不会一直挂着，靠的是收尾时的 `dropSession`，
+       * 与这个信号无关。
+       *
+       * 仍然递：这是应答方**接得到**它的唯一途径，哪天谁想按信号收场就不必再改一遍
+       * 这条链。样板 `install-tool.ts` 是同一形态、同一处境。
+       */
+      signal: run.signal,
     }),
     attach(): Disposer {
       const bus = run.session.workspace.process.registry.events;

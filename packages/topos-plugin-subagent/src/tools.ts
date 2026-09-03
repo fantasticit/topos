@@ -1,5 +1,10 @@
 /**
- * 子代理的模型工具面：`subagent_start` / `subagent_ask` / `subagent_wait` / `subagent_experts`。
+ * 子代理的模型工具面：`subagent_start` / `subagent_wait` / `subagent_experts`。
+ *
+ * 这里从前还有第四件 `subagent_ask`（向可续子代理追问）。**整个删了**：它背后那条路
+ * 从来没接通过（产线的启动器不给 `ask`），而它的描述仍在对模型说"它保留着自己的
+ * 上下文，不必重述背景"——一件永远失败的工具摆在工具表里，比没有这件工具更贵。
+ * `subagent_start` 的 `mode` 入参跟着一起删：两个取值走不到不同的地方。
  *
  * **判据只有一条——输入输出比超过十比一才值得。** 这句话必须写进工具描述里让模型看见：
  * 为并行而并行不划算，子代理没有主上下文，方向做错的返工比省下的时间更贵。
@@ -20,6 +25,8 @@ import {
   ExpertError,
   expertCatalogOf,
   type ExpertSource,
+  type InputRequest,
+  type InputResponder,
   type ResolvedExpert,
   type Tool,
   type ToolInputSchema,
@@ -29,24 +36,19 @@ import { stringField, toolFailure } from '@topos/core/extension';
 import { isTerminalStatus, type WorkItem, type WorkStore } from '@topos/plugin-work';
 
 import type { SubagentRegistry } from './registry.js';
-import { SubagentError, subagentParamsOf, type SubagentMode } from './types.js';
+import { SubagentError, subagentParamsOf } from './types.js';
 
-export const SUBAGENT_TOOL_NAMES = [
-  'subagent_start',
-  'subagent_ask',
-  'subagent_wait',
-  'subagent_experts',
-] as const;
+export const SUBAGENT_TOOL_NAMES = ['subagent_start', 'subagent_wait', 'subagent_experts'] as const;
 export type SubagentToolName = (typeof SUBAGENT_TOOL_NAMES)[number];
 
 /** 并发容器项的标识与标题。**固定标识**：同一次会话里复用同一个容器，不是每次新建一个。 */
 export const SUBAGENT_CONTAINER_ID = 'subagents';
 
 /**
- * 重发入参的名字。**导出是刻意的**：`prompts/34-subagent.md` 要把这句纪律写给模型看，
- * 而 `prompts/34-subagent.md` 吃过的亏正是写了一条模型执行不了的约束（当时那句话要求的
- * 东西 `subagent_start` 压根没有对应入参）。把名字钉成一个常量，提示词那一侧的用例
- * 就能与工具面绑死：任一边先改，装配用例当场红。
+ * 重发入参的名字。**导出是刻意的**：`prompts/66-subagent.md` 要把这句纪律写给模型看，
+ * 而这一节吃过的亏正是写了一条模型执行不了的约束（当时那句话要求的东西 `subagent_start`
+ * 压根没有对应入参；那时它还叫 `34-subagent.md`，仓里那些讲"老账"的注释指的就是它）。
+ * 把名字钉成一个常量，提示词那一侧的用例就能与工具面绑死：任一边先改，装配用例当场红。
  */
 export const SUBAGENT_RETRY_OF_FIELD = 'retry_of';
 
@@ -59,6 +61,17 @@ export const SUBAGENT_RETRY_OF_FIELD = 'retry_of';
  * "它没遵守"还是"机制坏了"。到顶之后的出路只有一条——把情况说给用户听。
  */
 export const MAX_SUBAGENT_RETRIES = 2;
+
+/**
+ * 派发确认那道题的两个选项。**摆放顺序是安全属性，见 `confirmRequest`。**
+ *
+ * 转出是给**用例**用的：桌面与命令行两侧的接线用例都要按同一个 id 认人，抄一份字面量
+ * 到用例里，改名那天用例仍然绿着而工具会在「用户明明点了同意」的情况下拒绝派发。
+ *
+ * **产线代码里没有第二个引用点**：两个宿主的界面都把请求里的 id 原样回递，不认识
+ * 这两个字面量（`SKILL_INSTALL_CHOICES` 的处境一字不差）。
+ */
+export const SUBAGENT_DISPATCH_CHOICES = { yes: 'dispatch', no: 'reject' } as const;
 
 export interface SubagentToolsOptions {
   readonly registry: SubagentRegistry;
@@ -98,15 +111,21 @@ export interface SubagentToolsOptions {
    * 写着同一条理由）。
    */
   readonly resolveExpert: (name: string) => Promise<ResolvedExpert>;
+  /**
+   * 宿主的提问应答通道。**不给即这一档确认不存在**——不是"默认放行"。
+   *
+   * 与本仓「不给某个键即整块不装」是同一条：给不给由组合根决定，而没有传它的部署
+   * 行为与这一档落地之前一字不差。给了就**每次都问**，本期不做开关——一个能关掉的
+   * 确认闸，等于把"这次要不要问"变成又一件要在两个宿主上各配一遍的事。
+   */
+  readonly ask?: InputResponder | undefined;
+  /** 本次运行的中止信号，透传给应答通道。不给就等于用户按停之后那道题还挂着。 */
+  readonly signal?: AbortSignal | undefined;
 }
 
 const START_SCHEMA: ToolInputSchema = {
   properties: {
     expert: { description: '专家名。决定它的工具面、提示词与文件效果模式。', type: 'string' },
-    mode: {
-      description: 'one-shot（干完即止，缺省）或 continuable（之后可以追问）。',
-      type: 'string',
-    },
     [SUBAGENT_RETRY_OF_FIELD]: {
       description:
         '这次是哪一个失败子代理的重发，填它的标识。原项会被改成已取消并注明由谁接手，' +
@@ -130,15 +149,6 @@ const WAIT_SCHEMA: ToolInputSchema = {
     },
   },
   required: [],
-  type: 'object',
-};
-
-const ASK_SCHEMA: ToolInputSchema = {
-  properties: {
-    id: { description: '要追问的子代理标识。', type: 'string' },
-    question: { description: '追问的内容。', type: 'string' },
-  },
-  required: ['id', 'question'],
   type: 'object',
 };
 
@@ -391,11 +401,209 @@ function expertsTool(options: SubagentToolsOptions): Tool {
   };
 }
 
+/**
+ * 这位专家的**执行权限**在屏幕上叫什么。
+ *
+ * 名字取那张唯一的档位表（`topos-app` 的 `sandbox-labels.ts` 的 `SANDBOX_MODE_LABELS`：
+ * 「只读」/「可写入工作区」/「完全访问」），字段名取表单上的「执行权限」。**本包依赖
+ * 不到界面**，因此与 `plugin-automation` 的 `task-doc.ts`、`topos-cli` 的
+ * `automation-format.ts` 同一条纪律：只能靠几处说同一个词对齐，改那张表时一起改这里。
+ *
+ * 括号里那半句说的是**能力**不是边界（`sandbox-labels.ts` 文件头的裁决）：它写得进
+ * 工作区，不等于它只写得进工作区。
+ */
+const EXPERT_MODE_LABELS: Readonly<Record<string, string>> = {
+  'read-only': '只读（不会改动任何文件）',
+  'workspace-write': '可写入工作区（会新建或改动文件）',
+  'danger-full-access': '完全访问（不受工作区边界约束）',
+};
+
+/**
+ * 确认卡上那两格判断依据：这位专家是干什么的、它动不动得了文件。
+ *
+ * **缺席就说缺席，不替它编一个**。专家配置可以来自插件、来自用户目录、来自将来的
+ * 专家市场（`expert/types.ts` 文件头），因此这两格都可能是空的——那时如实说「未提供」
+ * 比补一句听着像事实的默认值好：后者会让用户以为自己看过了。
+ */
+function expertFactsOf(resolved: ResolvedExpert): string {
+  const description = (resolved.description ?? '').trim();
+  return (
+    `专家简介：${description === '' ? '该专家未提供简介。' : description}\n` +
+    `执行权限：${EXPERT_MODE_LABELS[resolved.mode] ?? '未声明'}`
+  );
+}
+
+/**
+ * 派发之前问用户的那一句。
+ *
+ * **问得足够具体**：专家名 + 它的简介与执行权限 + 任务说明**全文**。
+ *
+ * 截断任务说明等于让用户对着一段省略号点同意——而这一档要守的恰恰是那段文字本身：
+ * `SubagentSpec.task` 是子代理唯一的输入（`types.ts`：它看不到父代理的历史），产出
+ * 质量的方差几乎全部来自这里。而只报一个专家标识同样不构成信息：**「这位专家会不会
+ * 往工作区写盘」就在同一次解析的返回值里**（`ResolvedExpert.mode`），不说等于让用户
+ * 对着一个 slug 做授权判断。
+ *
+ * **`toolNames` 刻意不摆**：那是一串内部标识（`Read` / `Bash` / …），照抄给用户违反
+ * `rules/user-facing-copy.md` 的第一条，而它要回答的那个问题（会不会动文件）已经由
+ * 执行权限那一格答完了。
+ *
+ * ## 「暂不执行」排在第一位，这是安全属性不是排版
+ *
+ * 桌面那张选择卡（`topos-app` 的 `ComposerChoiceCard`）高亮项初值就是 `choices[0]`、
+ * 卡片一出现即抢焦点、空草稿回车直接提交高亮项——**于是 `choices[0]` 就是"随手一个
+ * 回车"的落点**。同意排第一的话，一次肌肉记忆的回车就把子代理派出去了，而命令行上
+ * 同一个回车（空输入、无 `choiceId`）判的是拒绝：同一道闸在两个宿主上语义相反，
+ * 相反的那一边还是危险的那一边。
+ *
+ * 本仓自己认这条规矩——`ComposerAnswer` 专门对 `permission` 请求 `preventDefault`
+ * 掉 Enter，理由就是不许让肌肉记忆决定授权。这里选的是同向的另一种办法：**默认项
+ * 落在拒绝上**。一个歧义的点头比明确的拒绝危险得多，而判错的代价只是模型多问一次。
+ *
+ * ## 为什么**不**带 `allowCustom`
+ *
+ * 这道题从前带着它，代价是命令行上一次实测的误判：终端的选择题渲染
+ * （`topos-cli` 的 `render/prompt.tsx`）按 `allowCustom` 分岔——带它时选项标成 `[:1]`，
+ * `1` 会掉进**自由文本**分支，于是「输入 1 回车」变成「不同意，理由是字符串 `1`」，
+ * 而模型拿着一个数字去改写任务说明。同一个终端里 `skill_install` 那道闸不带它、
+ * 提示是「按序号选择」——**同一件事两种按法**，用户得记住这一次该怎么按。
+ *
+ * 修法选的是"两道闸按法一致"，而不是"让自由文本分支认纯序号"：后者会改掉**所有**
+ * 带 `allowCustom` 的题，而另一个消费者（`@topos/plugin-mcp` 的 elicitation）恰恰
+ * 靠它收一个**可选数值字段**——用户想填数字 1，会被吞成「不提供此项」，一个他明明
+ * 给过的值就此静默消失。
+ *
+ * 代价如实记：**命令行上这道题不再收自由文本**，用户要说"哪里不对"得选「暂不执行」
+ * 之后在下一轮说。桌面那一侧一个字没变——`ComposerChoiceCard` 的「其他补充」输入框
+ * 根本不读 `allowCustom`，自由文本那条路在那边照旧通着。
+ *
+ * ## 末句为什么是「随后在下一条消息中说明」，不是「并说明」
+ *
+ * 「选一个选项**并且**同时给理由」在**两个宿主上都做不到**，实测过：
+ *
+ *  - **命令行**：去掉 `allowCustom` 之后走 `choiceAnswer` 那一支，而
+ *    `render/prompt.tsx` 里那行草稿框的渲染条件是
+ *    `choices.length > 0 && !allowCustom && !multiple` → 整块不渲染。用户读到"并说明"，
+ *    屏幕上根本没有能写字的地方；
+ *  - **桌面**：`ComposerChoiceCard` 点选项时 `onClick` 直接 `pick(choice)` **当场提交**，
+ *    草稿一并丢弃；回车走的 `submit` 是 `draft !== '' ? text : pick(active)` 的**二选一**。
+ *
+ * 因此那句话只能指向**下一轮**——两端都成立，且不把用户导向一个按不出来的动作。
+ *
+ * **自由文本本身仍旧视为不同意 + 理由**（桌面「只写字不选项」那条路，`dispatchRefusal`
+ * 的 `reason` 分支是活代码）：不做成"用户直接改写任务说明"，是因为那会让模型的上下文
+ * 与实际派出去的任务不一致，它对回来那份报告的解读就建在一个错误前提上。
+ *
+ * **别把上面那段读成"自由文本也没了"。** 桌面上那条更快的路仍在——在「其他补充」里
+ * 写完直接提交，一次就把不同意与理由一起给了，不必等下一轮。它**只是不写进题面**：
+ * 题面是两个宿主共用的同一句话，而命令行上那个输入框确实不渲染，写进去就等于对一半
+ * 用户说了句做不到的话。代价如实记——桌面用户因此被引向慢的那条，`reason` 分支
+ * **活着但不再被告知**。要收掉这一格，得让协议区分"自由文本是值"与"自由文本是补充
+ * 说明"，那时题面才谈得上按宿主分岔。
+ */
+function confirmRequest(expert: string, task: string, resolved: ResolvedExpert): InputRequest {
+  return {
+    type: 'input',
+    prompt:
+      `即将委派专家「${expert}」执行以下任务。\n` +
+      `${expertFactsOf(resolved)}\n\n` +
+      '任务说明是子代理唯一的输入——它读不到本次会话的历史，' +
+      '执行结果完全取决于这段说明是否完整。\n\n' +
+      `${task}\n\n` +
+      '确认无误请选择「开始执行」；需要调整请选择「暂不执行」，' +
+      '随后在下一条消息中说明需要修改的地方，该内容会作为改写任务说明的依据。',
+    /*
+     * **拒绝在前、同意在后。** 顺序即默认项，理由见上。换回去的后果在
+     * `subagent-dispatch-confirm.test.ts` 与 `topos-app` 那条回车用例上各红一次。
+     *
+     * **没有 `allowCustom`**，理由见上：带上它，命令行的「输入 1 回车」会被判成
+     * 「不同意，理由是 `1`」。
+     */
+    choices: [
+      { id: SUBAGENT_DISPATCH_CHOICES.no, label: '暂不执行' },
+      { id: SUBAGENT_DISPATCH_CHOICES.yes, label: '开始执行' },
+    ],
+  };
+}
+
+/**
+ * 用户写的那句话。**只有他一个选项都没选时才算理由**。
+ *
+ * 选中一个选项时两端递回来的 `value` 都是那个选项的**标签**（桌面 `ComposerChoiceCard`
+ * 的 `choice.label`、命令行 `choiceAnswer` 同形），把它当理由抄给模型，模型会读到一句
+ * 「暂不执行」并据此改写任务说明——那不是理由，是它自己刚才看到的按钮名。
+ *
+ * **`choiceIds` 一并守住**：`InputResponder` 的返回形状里还有这一格（多选时用），而
+ * 那时 `value` 是**若干个标签拼起来的一串**（`ComposerChoiceCard` 的 `join('、')`）。
+ * 本工具问出去的那道题不带 `multiple`，两端今天都产不出这个形状——所以这不是活 bug，
+ * 是一个缺口：多认一个字段的代价是一行，而漏掉它的现象是模型读到一串按钮名。
+ */
+function reasonOfAnswer(answer: {
+  readonly outcome: string;
+  readonly value?: string | undefined;
+  readonly choiceId?: string | undefined;
+  readonly choiceIds?: readonly string[] | undefined;
+}): string {
+  const picked = answer.choiceId !== undefined || (answer.choiceIds ?? []).length > 0;
+  if (answer.outcome !== 'answered' || picked) {
+    return '';
+  }
+  return (answer.value ?? '').trim();
+}
+
+/**
+ * 这一次派发要不要问、问完之后拦不拦。返回 `undefined` 表示可以派。
+ *
+ * ## 三条判定，各自答的不是同一个问题
+ *
+ *  1. **没有 `ask`** → 这一档确认在本次部署里不存在，照常派（见 `SubagentToolsOptions.ask`）；
+ *  2. **`unavailable`** → **没有可用的应答通道**，与上一条是同一件事，只是发现得晚一步。
+ *     协议 `requests.ts` 上写着这条：`unavailable` 不是"用户拒绝"，把两者混同等于让
+ *     无人值守环境永远表现得像被人否决。落到本仓就是命令行的非交互模式
+ *     （`commands/drive.ts` 里 `onPrompt` 缺席那条分支恰好回 `unavailable`）——
+ *     判成否决的话，`topos run` 的每一次派发都会失败，而没有任何一处说得出为什么；
+ *  3. **其余一切**（取消、选了「暂不执行」、答了却没给选项）→ **一律按没同意办**。
+ *     一个歧义的点头比明确的拒绝危险得多，而这里判错的代价只是模型多改一次任务说明。
+ *
+ * **码是 `command-failed`，因而计入失败预算。** 这正是"不要换个说法重试"那句话的执行层
+ * 落点：不计预算的话，模型可以对着同一段任务说明反复弹窗，而用户每拒绝一次都换来
+ * 下一次打扰（与 `skill_install` 逐字同一条）。
+ */
+async function dispatchRefusal(
+  options: SubagentToolsOptions,
+  expert: string,
+  task: string,
+  resolved: ResolvedExpert,
+): Promise<ToolResult | undefined> {
+  const ask = options.ask;
+  if (ask === undefined) {
+    return undefined;
+  }
+  const answer = await ask(confirmRequest(expert, task, resolved), { signal: options.signal });
+  if (answer.outcome === 'unavailable') {
+    return undefined;
+  }
+  if (answer.outcome === 'answered' && answer.choiceId === SUBAGENT_DISPATCH_CHOICES.yes) {
+    return undefined;
+  }
+  const reason = reasonOfAnswer(answer);
+  const head = '用户没有同意派出这个子代理。这是一个正常结局：换个说法再问一次不会改变它。';
+  return toolFailure(
+    'command-failed',
+    reason === ''
+      ? `${head}他没有说明要改什么：把你打算交给它的任务说明原样讲给用户听，` +
+          '问清楚哪里不对，再决定要不要重派。'
+      : `${head}用户的说明：${reason}\n先按这句话改写任务说明，再决定要不要重派。`,
+  );
+}
+
 function startTool(options: SubagentToolsOptions): Tool {
   return {
     description:
       '起一个子代理去做一件"产生大量内容但结论很短"的事（调研、遍历、核对）。' +
-      '**输入输出比超过十比一才值得**：它看不到你的上下文，方向做错的返工比省下的时间更贵。',
+      '**输入输出比超过十比一才值得**：它看不到你的上下文，方向做错的返工比省下的时间更贵。' +
+      '**派发可能需要用户当场确认**；他不同意时本次调用即失败，那是正常结局——' +
+      '不要换个说法重试，先按他给的理由改写 task。',
     inputSchema: START_SCHEMA,
     name: 'subagent_start',
     async execute(input: unknown): Promise<ToolResult> {
@@ -404,11 +612,6 @@ function startTool(options: SubagentToolsOptions): Tool {
       if (expert === undefined || expert === '' || task === undefined || task === '') {
         return toolFailure('invalid-input', 'expert 与 task 都必须是非空字符串。');
       }
-      const raw = stringField(input, 'mode') ?? 'one-shot';
-      if (raw !== 'one-shot' && raw !== 'continuable') {
-        return toolFailure('invalid-input', 'mode 只能是 one-shot 或 continuable。');
-      }
-      const mode: SubagentMode = raw;
       const rawRetry = stringField(input, SUBAGENT_RETRY_OF_FIELD);
       const retryOf = rawRetry === undefined || rawRetry === '' ? undefined : rawRetry;
 
@@ -421,12 +624,29 @@ function startTool(options: SubagentToolsOptions): Tool {
          * 排在重发判定之前：拼错名字是这两者里更常见、也更早就该拦下的那一个，
          * 而两条路都要求"一条工作项都不落"，谁先谁后不影响那个后置条件。
          */
-        await options.resolveExpert(expert);
+        /*
+         * **返回值要用**：`ResolvedExpert` 带着简介与执行权限，而下面那次确认正要把
+         * 这两样摆给用户看。丢掉它等于让用户对着一个内部标识做授权判断，而它就在
+         * 手边、**不多一次 IO**（同一个按名缓存的解析器，见 `resolveExpert` 的说明）。
+         */
+        const resolved = await options.resolveExpert(expert);
         // **判在建容器之前**：指错了标识或者已经试到头时，一条容器项都不该被建出来。
         const rejected =
           retryOf === undefined ? undefined : await retryProblem(options.work, retryOf);
         if (rejected !== undefined) {
           return toolFailure('invalid-input', rejected);
+        }
+        /*
+         * **问用户排在这里**：所有入参都已经校验干净（专家名解析得过、重发指的是一条
+         * 真的失败记录），而**一件东西都还没建**。
+         *
+         * 排在前面的话就是"参数都还没对就去打扰用户"，那是在训练他闭着眼点同意
+         * （`skill_install` 文件头写着同一条纪律）；排在后面的话，一次被否决的派发
+         * 会在树上留下容器项——与"未知专家名当场失败"那条要守的后置条件正好相反。
+         */
+        const refused = await dispatchRefusal(options, expert, task, resolved);
+        if (refused !== undefined) {
+          return refused;
         }
         const blocked = await ensureContainer(options.work);
         if (blocked !== undefined) {
@@ -435,7 +655,6 @@ function startTool(options: SubagentToolsOptions): Tool {
         const running = await options.registry.start({
           id: options.newId(),
           expert,
-          mode,
           task,
           parentId: SUBAGENT_CONTAINER_ID,
           ...(retryOf === undefined ? {} : { retryOf }),
@@ -448,7 +667,7 @@ function startTool(options: SubagentToolsOptions): Tool {
         return {
           ok: true,
           output:
-            `已起子代理 #${running.id}（专家 ${running.expert}，${running.mode}）。` +
+            `已起子代理 #${running.id}（专家 ${running.expert}）。` +
             `${
               retryOf === undefined
                 ? ''
@@ -458,27 +677,6 @@ function startTool(options: SubagentToolsOptions): Tool {
             '没有别的活就调用 `subagent_wait` 等它回来**——不等就收尾的话，' +
             '这一轮会在它说话之前结束，而用户拿到的是一个没有结论的答复。',
         };
-      } catch (error) {
-        return failureOf(error);
-      }
-    },
-  };
-}
-
-function askTool(options: SubagentToolsOptions): Tool {
-  return {
-    description: '向一个 continuable 的子代理追问。它保留着自己的上下文，不必重述背景。',
-    inputSchema: ASK_SCHEMA,
-    name: 'subagent_ask',
-    async execute(input: unknown): Promise<ToolResult> {
-      const id = stringField(input, 'id');
-      const question = stringField(input, 'question');
-      if (id === undefined || id === '' || question === undefined || question === '') {
-        return toolFailure('invalid-input', 'id 与 question 都必须是非空字符串。');
-      }
-      try {
-        const report = await options.registry.ask(id, question);
-        return { ok: true, output: report.summary };
       } catch (error) {
         return failureOf(error);
       }
@@ -556,5 +754,5 @@ function waitTool(options: SubagentToolsOptions): Tool {
 }
 
 export function createSubagentTools(options: SubagentToolsOptions): readonly Tool[] {
-  return [startTool(options), askTool(options), waitTool(options), expertsTool(options)];
+  return [startTool(options), waitTool(options), expertsTool(options)];
 }

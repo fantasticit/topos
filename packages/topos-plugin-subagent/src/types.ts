@@ -3,7 +3,7 @@
  *
  * 判据只有一条——**输入输出比超过十比一才值得**。为并行而并行不划算：子代理没有
  * 主上下文，方向做错的返工比省下的时间更贵。因此本模块的每一处默认值都偏保守：
- * 默认只读、默认静默投递、默认两层深度。
+ * 默认只读、只有静默投递、默认两层深度。
  *
  * 两条架构决策（见 `topos-subagent/proposal.md` 的「状态」节）：
  *
@@ -17,24 +17,25 @@ import type { ExtensionAssignee, WorkAssignee, WorkId } from '@topos/plugin-work
 /** 子代理实例标识。与工作项标识**同一个值**——子代理就是那条工作项。 */
 export type SubagentId = WorkId;
 
-/**
- * 形态。
+/*
+ * 这里从前有一对形态（`one-shot` / `continuable`）与它们的类型。**整个删了。**
  *
- * - `one-shot`：干完即止，父代理只收结论；
- * - `continuable`：父代理可以追问，子代理保留自身上下文作答。
+ * `continuable` 从来没接上线：产线唯一的启动器（`suite.ts` 的 `launchOne`）返回的对象
+ * 没有 `ask` 方法，于是账本那条追问路径必然落到「本进程里没有这个子代理的会话」——
+ * 而它就在本进程，只是驱动没实现。两个值唯一的区别是**报的错不一样**。留着它等于让
+ * 工具描述对模型撒谎（"它保留着自己的上下文，不必重述背景"）。论证见
+ * `openspec/changes/topos-rich-preview-and-agent-conversations/proposal.md` 的「撤销」一节。
  *
- * 分成两种而不是"都可续"：可续意味着子会话要一直留着，而绝大多数子代理是
- * "查一件事、报一个结论"，让它们全都常驻等于把上下文防火墙变成上下文仓库。
+ * **今天每一个子代理都是一次性的**，因此这不是"少了一种能力"，是把一个从未存在过的
+ * 选择项从模型手上收回。
  */
-export const SUBAGENT_MODES = ['one-shot', 'continuable'] as const;
-export type SubagentMode = (typeof SUBAGENT_MODES)[number];
 
 /**
  * 子代理这一支执行者的**派发键**（`topos-pluggable-core` D5 的另一半）。
  *
  * `WorkAssignee` 此前有一支硬编码的 `{ kind: 'subagent', expert, mode }`，住在
  * `@topos/plugin-work` 的类型里——那等于让工作项那一块认识子代理。现在它是一个
- * `ExtensionAssignee` 信封：`extKind` 就是这个常量，`params` 是本包自己认识的两个字段。
+ * `ExtensionAssignee` 信封：`extKind` 就是这个常量，`params` 是本包自己认识的字段。
  *
  * **这个字符串同时是三样东西的键**，且必须是同一个：执行体注册表的键、
  * `dispatchKeyOf` 的返回值（也就是 `WorkItemView.assignee` 的线上取值）、
@@ -42,40 +43,40 @@ export type SubagentMode = (typeof SUBAGENT_MODES)[number];
  */
 export const SUBAGENT_ASSIGNEE_KIND = 'topos.subagent';
 
-/** 造一支子代理执行者。**只此一处**——手拼信封的地方多一处就多一个拼错的机会。 */
-export function subagentAssignee(expert: ExpertName, mode: SubagentMode): ExtensionAssignee {
-  return { kind: 'extension', extKind: SUBAGENT_ASSIGNEE_KIND, params: { expert, mode } };
+/**
+ * 造一支子代理执行者。**只此一处**——手拼信封的地方多一处就多一个拼错的机会。
+ *
+ * **不再写 `mode`**：形态已经删了（见上），新记录里不留一个没有任何人读的键。
+ * 老记录里那个键照旧读得出来，理由见 `subagentParamsOf`。
+ */
+export function subagentAssignee(expert: ExpertName): ExtensionAssignee {
+  return { kind: 'extension', extKind: SUBAGENT_ASSIGNEE_KIND, params: { expert } };
 }
 
 /**
- * 这一项是不是本包派出去的，是的话它的两个参数是什么。
+ * 这一项是不是本包派出去的，是的话它的参数是什么。
  *
  * **认不出就返回 `undefined`**，不抛：一棵树上绝大多数项不是子代理，那是正常形态。
  * 参数逐字段校验类型而不是 `as`：`params` 是 `Record<string, unknown>`，
  * 一条被别的东西写坏的记录不该在这里被当成合法的子代理记录接着往下跑。
+ *
+ * ## 只校验认识的那些键，多出来的一律不管
+ *
+ * **工作项是持久数据**，盘上已经存在一批 `params: { expert, mode }` 的历史记录
+ * （`mode` 是已经删掉的那个形态）。判据因此只有一条——`expert` 是不是字符串。
+ * 顺手把"参数里有没有我不认识的键"也算进判据，等于让每一次删字段都变成一次
+ * **静默的历史数据失效**：那些项会从此认不出是子代理，既不进枚举、也不算深度，
+ * 而没有任何一处会报错。
  */
 export function subagentParamsOf(
   assignee: WorkAssignee,
-): { readonly expert: ExpertName; readonly mode: SubagentMode } | undefined {
+): { readonly expert: ExpertName } | undefined {
   if (assignee.kind !== 'extension' || assignee.extKind !== SUBAGENT_ASSIGNEE_KIND) {
     return undefined;
   }
   const expert = assignee.params.expert;
-  const mode = assignee.params.mode;
-  if (typeof expert !== 'string' || !SUBAGENT_MODES.includes(mode as SubagentMode)) {
-    return undefined;
-  }
-  return { expert, mode: mode as SubagentMode };
+  return typeof expert === 'string' ? { expert } : undefined;
 }
-
-/**
- * 报告投递方式。**缺省静默**。
- *
- * 若干子代理在相近时间完成时，逐个唤醒父代理会把它的上下文冲垮——而那正是
- * 一开始要把它们隔离出去的原因。静默入库的报告在父代理下一次自然读取时可见。
- */
-export const REPORT_DELIVERIES = ['silent', 'wake'] as const;
-export type ReportDelivery = (typeof REPORT_DELIVERIES)[number];
 
 /** 谁有权中断一个在飞的子代理。 */
 export const INTERRUPT_AUTHORITIES = ['parent', 'user'] as const;
@@ -98,10 +99,8 @@ export const DEFAULT_MAX_SUBAGENT_DEPTH = 2;
 export interface SubagentSpec {
   readonly id: SubagentId;
   readonly expert: ExpertName;
-  readonly mode: SubagentMode;
   /** 交给它的任务。这是它**唯一**的输入——它看不到父代理的历史。 */
   readonly task: string;
-  readonly delivery?: ReportDelivery | undefined;
   /** 父工作项标识。缺省即挂在根层。深度由这条链的长度决定。 */
   readonly parentId?: WorkId | undefined;
   /**
@@ -141,7 +140,6 @@ export interface SubagentReport {
 export interface RunningSubagent {
   readonly id: SubagentId;
   readonly expert: ExpertName;
-  readonly mode: SubagentMode;
   readonly startedAt: number;
   readonly depth: number;
 }
@@ -154,8 +152,6 @@ export interface RunningSubagent {
  */
 export interface SubagentSeam {
   start(spec: SubagentSpec): Promise<RunningSubagent>;
-  /** 向可续子代理追问。一次性形态上调用它应当被拒。 */
-  ask(id: SubagentId, question: string): Promise<SubagentReport>;
   /** 中断。`by` 决定这次中断是否被允许。 */
   interrupt(id: SubagentId, by: InterruptAuthority, reason?: string): Promise<boolean>;
 }
@@ -165,12 +161,8 @@ export const SUBAGENT_ERROR_CODES = [
   'depth-exceeded',
   /** 没有这个子代理。 */
   'subagent-not-found',
-  /** 对一次性形态追问。 */
-  'not-continuable',
   /** 中断者无权。 */
   'interrupt-forbidden',
-  /** 已经收尾了，不能再操作。 */
-  'already-terminal',
 ] as const;
 export type SubagentErrorCode = (typeof SUBAGENT_ERROR_CODES)[number];
 

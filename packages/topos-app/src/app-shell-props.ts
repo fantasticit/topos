@@ -23,6 +23,7 @@ import type { WorkspaceFilesPort } from './use-workspace-files.js';
 import type { AppState, AppAction, LaunchpadAsset } from './app-state.js';
 import type { ComposerSendShortcut } from './composer-shortcut.js';
 import type { ContextUsage } from './context-usage.js';
+import type { SubagentLogPort } from './subagent-log.js';
 import type {
   ListedAsset,
   LibraryRow,
@@ -149,6 +150,13 @@ export interface ShellProps {
   onSaveComposerSendShortcut?: ((shortcut: ComposerSendShortcut) => void) | undefined;
   /** 点击输入框的用量入口时，按当前会话即时读取模型上下文明细。 */
   onLoadContextUsage?: (() => Promise<ContextUsage>) | undefined;
+  /**
+   * 点开一张子代理卡片上的「查看执行记录」时，按需回读它自己那条会话日志。
+   *
+   * **只读**：这一块不提供任何回写入口（理由见 `subagent-log.ts` 的文件头）。
+   * **不给即那个入口不出现**——没连上后台服务、还没有当前会话时就是这一档。
+   */
+  subagentLog?: SubagentLogPort | undefined;
   onSelectModel: (profileId: string) => void;
   onRetrieve: (id: string) => Promise<{ mediaType: string; bytes: string } | undefined>;
 }

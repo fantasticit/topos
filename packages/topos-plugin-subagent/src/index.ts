@@ -16,10 +16,10 @@
  *  - `types.ts`：形状与词汇表，以及**这一支执行者的信封**（D5：`SUBAGENT_ASSIGNEE_KIND`）；
  *  - `registry.ts`：**账本**——谁在飞、深度多少、谁能掐、掐完什么终态、重启后谁是孤儿。
  *    它经一个**注入的启动函数**驱动执行，不认识执行本身；
- *  - `report.ts`：**投递**——静默入库还是唤醒父代理，以及"结论进父历史、过程不进"；
+ *  - `report.ts`：**投递**——静默入库，以及"结论进父历史、过程不进"；
  *  - `child.ts`：**驱动**——把一个规格变成一次真的在跑的子会话运行；
  *  - `suite.ts`：把上面四块拼起来的那一处；
- *  - `tools.ts`：模型工具面三件套；
+ *  - `tools.ts`：模型工具面三件套（派、等、列专家）；
  *  - `runtime.ts`：接进一次运行的那几样（配置口袋、派生运行扩展、提示词目录）。
  *
  * ## 引它就等于装上了
@@ -40,20 +40,16 @@ import './register.js';
 export {
   DEFAULT_MAX_SUBAGENT_DEPTH,
   INTERRUPT_AUTHORITIES,
-  REPORT_DELIVERIES,
   SUBAGENT_ASSIGNEE_KIND,
   SUBAGENT_ERROR_CODES,
-  SUBAGENT_MODES,
   SUBAGENT_STATUSES,
   SubagentError,
   subagentAssignee,
   subagentParamsOf,
   type InterruptAuthority,
-  type ReportDelivery,
   type RunningSubagent,
   type SubagentErrorCode,
   type SubagentId,
-  type SubagentMode,
   type SubagentReport,
   type SubagentSeam,
   type SubagentSpec,
@@ -72,7 +68,6 @@ export {
 } from './registry.js';
 
 export {
-  appendFollowUpQuestion,
   createReportInbox,
   deliverPendingReports,
   renderSubagentReport,
@@ -80,11 +75,19 @@ export {
   type ReportDeliveryPort,
   type ReportDeliveryResult,
   type ReportInbox,
-  type ReportInboxOptions,
 } from './report.js';
 
 export {
   SUBAGENT_CONTAINER_ID,
+  /*
+   * **派发确认那两个选项的 id**，转出是给两个组合根的**接线用例**用的：它们要按同一个
+   * id 认人，抄一份字面量到用例里，改名那天用例仍然绿着而工具会在「用户明明点了同意」
+   * 的情况下拒绝派发。
+   *
+   * **界面不引它**——两个宿主都把请求里的 id 原样回递（`SKILL_INSTALL_CHOICES` 的
+   * 处境一字不差）。摆放顺序是一条安全属性，理由写在 `tools.ts` 的 `confirmRequest` 上。
+   */
+  SUBAGENT_DISPATCH_CHOICES,
   SUBAGENT_TOOL_NAMES,
   closeSubagentContainer,
   createSubagentTools,

@@ -67,13 +67,10 @@ describe('工具行的摘要出的是称呼，不是标识', () => {
     );
   });
 
-  it('等待 / 询问专家：回查到的那个标识也要换成称呼', () => {
+  it('等待专家：回查到的那个标识也要换成称呼', () => {
     const lookup = { expertName: (id: string) => (id === SUBAGENT_ID ? 'researcher' : undefined) };
 
     expect(toolSummaryOf('subagent_wait', { id: SUBAGENT_ID }, lookup)).toBe(
-      expertIdentityOf('researcher').label,
-    );
-    expect(toolSummaryOf('subagent_ask', { id: SUBAGENT_ID, question: '第二条呢' }, lookup)).toBe(
       expertIdentityOf('researcher').label,
     );
   });

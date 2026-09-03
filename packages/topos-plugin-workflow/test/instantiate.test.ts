@@ -217,19 +217,7 @@ describe('实例化：四种标记逐个落成约束字段', () => {
       instantiateWorkflow({ template: MARKED, newId: counter('w') }).operations,
     );
 
-    expect(byTitle(items, '审计').assignee).toEqual(subagentAssignee('security', 'one-shot'));
-  });
-
-  it('子代理模式可由调用方指定', () => {
-    const items = created(
-      instantiateWorkflow({
-        template: MARKED,
-        newId: counter('w'),
-        subagentMode: 'continuable',
-      }).operations,
-    );
-
-    expect(byTitle(items, '审计').assignee).toEqual(subagentAssignee('security', 'continuable'));
+    expect(byTitle(items, '审计').assignee).toEqual(subagentAssignee('security'));
   });
 
   it('标记不向下继承：[专家:x] 的子步骤仍是 self', () => {

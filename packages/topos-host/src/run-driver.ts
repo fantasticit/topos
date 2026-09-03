@@ -258,6 +258,44 @@ function emitMcpDiagnostics(
 }
 
 /**
+ * 权限应答通道**装不装**。判据与 `askResponderOf` 是同一个：这次提交带没带预先批准。
+ *
+ * ## 无人值守：一个应答方都不装
+ *
+ * `AgentConfig.permission` 缺席时闸门自己就产出 `unavailable` / `no-channel`
+ * （`security/approval.ts` 的 `NO_CHANNEL`），而那正是 `applyPreapproval` 唯一认的那一档
+ * ——**它必须两条同时成立**（`decision` 与 `cause`），文件头写了为什么：一个活着的应答方
+ * 也回得出 `unavailable`，只看 `decision` 就等于把那条宽松策略接到一条活着的通道上。
+ *
+ * 于是**"装一个恒回 `unavailable` 的应答方"这条路走不通**：那条路给出的成因是
+ * `answered`，`applyPreapproval` 照旧不认。这与 `ask` 那一档（D6）看着像、其实不同——
+ * 那边的降级由消费者按 `outcome` 自己判，这边的判据钉在闸门的成因上。
+ *
+ * 在这一档之前应答方是**无条件**装上的：定时任务那条会话没有任何客户端在看，那次挂起
+ * 永远不会被应答，闸门于是走 `settleWithin` 的超时那一档，五分钟之后判 `rejected` /
+ * `timeout`。**`no-channel` 在定时任务里一次都产生不出来**，`applyPreapproval` 连同
+ * 它前面那三道闸在产线上整条够不着。
+ *
+ * **安全结果一个字没松**：`allowedViolations` 今天恒为空表（`automation/dispatch.ts` 的
+ * `preapprovalOf`），因此放行的仍然是零条，最终结局还是不执行。变的只是"多快、以什么
+ * 理由"——从"等了五分钟没人答"变成"压根没有人可问"，而后者才是实话。
+ *
+ * ## 有人在场：照旧
+ *
+ * 一个字都没动：发帧、把会话置为等输入、挂起等应答，超时仍是五分钟。
+ */
+function permissionSlotOf(
+  host: ToposHost,
+  submit: RunSubmit,
+  journal: ReturnType<ToposHost['journalOf']>,
+): Pick<AgentConfig, 'permission'> {
+  if (submit.preapproval !== undefined) {
+    return {};
+  }
+  return { permission: permissionResponder(host, submit.sessionId, journal) };
+}
+
+/**
  * 权限应答通道：把一次边界拦截变成界面上一张等着人点的卡片。
  *
  * 抽成具名函数是行数逼出来的，但它本来就该有名字——三件事（发帧、把会话置为
@@ -278,6 +316,53 @@ function permissionResponder(
     host.emitFrame(sessionId, frame);
     host.emitStatus(sessionId, 'needs-input');
     return host.requests.parkPermission(sessionId, context.approvalId, request);
+  };
+}
+
+/**
+ * 提问应答通道。**分两种，判据是这次提交带没带预先批准。**
+ *
+ * ## 有人在场：把一次提问变成界面上一张等着人点的卡片
+ *
+ * 发帧 → 会话置为等输入 → 把请求挂在 `RequestHub` 上等应答。三件事缺一不可。
+ * `skill_install`、桌面外观、MCP 的 elicitation 与子代理派发确认用的必须是**这同一个**
+ * ——另造一份，弹窗会走一条界面不认识的通道。
+ *
+ * ## 无人值守：恒回 `unavailable`，一次都不挂起
+ *
+ * `submit.preapproval !== undefined` 是本仓既有的「无人值守」标记：全仓**只有定时任务
+ * 那条路给它**（`automation/dispatch.ts` 的 `preapprovalOf`，注释原话"这一格就是无人
+ * 值守与有人在场的分界"），控制面 `session.submit` 与队列那条路都传不进来。
+ *
+ * 少了这一档，一次定时任务触发的运行只要撞上任何一次提问就**永久卡死**：那条会话没有
+ * 任何客户端在看，产不出 `unavailable`（`pending-request.ts` 只对 `$unknown` 请求回它）、
+ * 没人 `answer`，而收掉挂起槽的 `dropSession` 与还并发预算的 `runBudget.release()`
+ * 都在运行收尾的 `finally` 里——运行正卡在这一步。后果不止这一轮：那一格并发预算
+ * 一直被占着，四条这样的任务之后整个桌面宿主不再接新运行
+ * （`DEFAULT_MAX_CONCURRENT_RUNS`）。
+ *
+ * **`unavailable` 不是"用户拒绝"**（协议 `requests.ts` 明写）：它说的是"这个问题没有
+ * 送达任何人"，而无人值守恰恰就是这句话的字面意思。落到子代理那一档就是照常派
+ * （`tools.ts` 的 `dispatchRefusal` 第二条判定），与命令行非交互模式一字不差——
+ * 那边 `drive.ts` 的 `onPrompt` 缺席时回的也正是它。
+ *
+ * **两条路共用同一个判据，是刻意的**：这一档不是"子代理专用"，任何一件要问用户的工具
+ * 在无人值守下都是同一个死法，逐个包去打补丁只会漏掉下一个。
+ */
+function askResponderOf(
+  host: ToposHost,
+  submit: RunSubmit,
+  journal: ReturnType<ToposHost['journalOf']>,
+): InputResponder {
+  if (submit.preapproval !== undefined) {
+    return async () => ({ outcome: 'unavailable' });
+  }
+  return async (request) => {
+    const id = randomUUID();
+    const frame = journal.request(id, request);
+    host.emitFrame(submit.sessionId, frame);
+    host.emitStatus(submit.sessionId, 'needs-input');
+    return host.requests.parkInput(submit.sessionId, id, request);
   };
 }
 
@@ -320,6 +405,39 @@ function emitRunUnconfined(
       level: 'warn',
       code: RUN_UNCONFINED_CODE,
       message: '这一轮在完全访问下运行：命令不经沙箱，工作区边界不生效。',
+    }),
+  );
+}
+
+/**
+ * **这一轮没有人可问**，逐次说出来。
+ *
+ * 这条帧是这件事在屏幕上**唯一**的痕迹，不是锦上添花。在这一档之前，无人值守的运行
+ * 会照旧发一张审批卡片、把会话置为等输入、五分钟后判超时——那张没人点的卡片本身
+ * 就是"当时需要授权"的记录。应答通道撤掉之后它不再出现，而接替它的那条线索**在界面上
+ * 读不到**：审批不放行时工具结局是 `rejected`，`transcript-model.ts` 只把 `error` 那一档
+ * 标成失败；理由躺在 `tool.finished` 的 `error.message` 里，而桌面端一个字都不渲染。
+ * 不补这一条，用户看到的是任务安静地少做了一件事，屏幕上没有任何一处说得出为什么。
+ *
+ * 形态照抄 {@link emitRunUnconfined}：逐次一条，而不是在任务配置里说一次就算数。
+ */
+export const RUN_UNATTENDED_CODE = 'RUN_UNATTENDED';
+
+function emitRunUnattended(
+  host: ToposHost,
+  sessionId: string,
+  journal: ReturnType<ToposHost['journalOf']>,
+): void {
+  host.emitFrame(
+    sessionId,
+    journal.event({
+      type: 'notice',
+      level: 'warn',
+      code: RUN_UNATTENDED_CODE,
+      message:
+        '本次为定时任务的自动执行，没有可以向您发起授权请求的界面；' +
+        '需要您当场授权的操作将不予执行，任务的其余步骤照常进行。' +
+        '若该任务确实需要这类操作，请在「新建任务」中手动发起同一请求，并在界面提示时当场授权。',
     }),
   );
 }
@@ -543,23 +661,18 @@ const startRun: RunDriver = async (host, submit) => {
     const transport = transportFor(host, parts);
     const journal = host.journalOf(submit.sessionId, runId);
     /*
-     * 提问通道**先拿出来**：`skill_install` 也要用它。
-     *
-     * 那个工具每一次都得用户当场点头（装一份技能等于让模型改自己此后的行为指引），
-     * 因此没有应答通道就不该注册它——装上等于给模型一条「问了必然没人答」的路。
-     * 这里两处用的必须是同一个：另造一份，弹窗会走一条界面不认识的通道。
+     * 提问通道**先拿出来**：`skill_install`、桌面外观、MCP 的 elicitation 与子代理派发
+     * 确认全都要用它，而这几处用的**必须是同一个**——另造一份，弹窗会走一条界面不
+     * 认识的通道。无人值守那一档为什么长得不一样，见 `askResponderOf`。
      */
-    const ask: InputResponder = async (request) => {
-      const id = randomUUID();
-      const frame = journal.request(id, request);
-      host.emitFrame(submit.sessionId, frame);
-      host.emitStatus(submit.sessionId, 'needs-input');
-      return host.requests.parkInput(submit.sessionId, id, request);
-    };
+    const ask = askResponderOf(host, submit, journal);
     const exec = execConfigOf(host, workspace.scope.root, submit.sandboxMode as SandboxMode);
     emitRemedy(host, submit.sessionId, journal, exec.notice);
     if (submit.sandboxMode === UNRESTRICTED_SANDBOX_MODE) {
       emitRunUnconfined(host, submit.sessionId, journal);
+    }
+    if (submit.preapproval !== undefined) {
+      emitRunUnattended(host, submit.sessionId, journal);
     }
     const { workRuntime, wiring } = await runWiringOf({
       host,
@@ -660,7 +773,8 @@ const startRun: RunDriver = async (host, submit) => {
       // 批准的模式与预先批准都从这里来，**且只从这里来**（见 `runtimeAccessOf`）。
       ...runtimeAccess,
       boundaryForTools: mcpBoundaryOf(runMcp, runtimeAccess.boundary, preparedMcp),
-      permission: permissionResponder(host, submit.sessionId, journal),
+      // **无人值守时这一格是空的**，且必须真的空着：见 `permissionSlotOf`。
+      ...permissionSlotOf(host, submit, journal),
       ask,
       events: emitEvents(host, submit.sessionId, journal),
     };

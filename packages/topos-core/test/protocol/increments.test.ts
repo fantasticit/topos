@@ -190,8 +190,17 @@ describe('增补的降级方向 · 次版本与旧端', () => {
     // 「工作项视图带上执行者的实例身份」——`WorkItemView.assigneeRef`，推到 23
     // （test/protocol/work-events.test.ts 的字段覆盖面自检；`topos-team-orchestration` D2）。
     // 它同样是**加字段**：上线的是"派给哪一位"这个身份，"用什么参数干"照旧不上线。
+    //
+    // 「历史卡片上说得出派的是谁」——`SubagentReportEvent.expert`（**线上那个**），推到 24
+    // （形状在 test/protocol/subagent-events.test.ts，投影与"老日志缺它就不补"在
+    // test/session/replay.test.ts；它推翻的是 `topos-subagent-dispatch-review` D7 的后半）。
+    // 同样是**加可选字段**而不是加事件类型，16 那条"最后一次为新增会话事件抬次版本"
+    // 没有被推翻。
+    //
+    // **这两条本来都写作 23**：它们在两条分支上并行开发、各自抬号，合并时撞在一起。
+    // 先落地的 `assigneeRef` 保留 23，`expert` 顺延到 24——版本号是单调计数器。
     // 全包只此一处写死这个数字——两处写死就会有人只改一处，然后把另一处调松。
-    expect(PROTOCOL_MINOR_VERSION).toBe(23);
+    expect(PROTOCOL_MINOR_VERSION).toBe(24);
     // 主版本一个字不许动：加字段、加事件类型都属"多了些什么"，动主版本等于让所有老端当场被拒。
     expect(PROTOCOL_MAJOR_VERSION).toBe(1);
   });

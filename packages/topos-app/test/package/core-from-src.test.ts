@@ -21,6 +21,7 @@ import { TEST_ALIAS } from '../../vitest.alias.js';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const coreSrc = path.resolve(packageRoot, '../topos-core/src');
 const doctorSrc = path.resolve(packageRoot, '../topos-doctor/src');
+const subagentSrc = path.resolve(packageRoot, '../topos-plugin-subagent/src');
 const teamSrc = path.resolve(packageRoot, '../topos-plugin-team/src');
 
 /**
@@ -49,6 +50,12 @@ const SRC_OF: Readonly<Record<string, string>> = {
    * 指到 `dist` 的话，把 `memberOfRef` 在源码里改坏，界面这几十条用例照样全绿。
    */
   '@topos/plugin-team/member-ref': teamSrc,
+  /*
+   * 子代理会话标识那个窄入口。指到 `src` 尤其要紧：界面按它算出"这个子代理的日志
+   * 叫什么"，而对着一份过期构建对账，等于让格式改动在这一侧悄悄失效——现象是点开
+   * 一张卡片读到的是别人的日志，或者一片"没有记录"。
+   */
+  '@topos/plugin-subagent/session-id': subagentSrc,
 };
 
 /**

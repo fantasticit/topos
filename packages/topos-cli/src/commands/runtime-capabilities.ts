@@ -231,6 +231,14 @@ export async function capabilitiesOf(
        * source 直接 `die()`，那一轮的每条命令都起不来）。
        */
       await derivedWritableRootsOf(workspace, env, team),
+      /*
+       * **派子代理之前问用户那一句走的通道**，与上面技能安装那件工具是同一个。
+       *
+       * 另造一份的话，那道题会走一条界面不认识的通道（与桌面宿主同一条规矩）。
+       * 非交互模式下它如实回 `unavailable`，工具面据此照常派——那一档确认不存在，
+       * 不是被否决。
+       */
+      ask,
     ),
     /*
      * **壳由宿主解析**（`topos-windows-runnable` D-W1）。

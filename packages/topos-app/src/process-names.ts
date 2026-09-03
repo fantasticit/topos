@@ -41,7 +41,6 @@ const TOOL_LABELS: Readonly<Record<string, string>> = {
   image_describe: '理解图像',
   image_generate: '生成图像',
   subagent_start: '派出专家',
-  subagent_ask: '询问专家',
   subagent_wait: '等待专家',
   subagent_experts: '查看可用专家',
   workflow_load: '装载流程',

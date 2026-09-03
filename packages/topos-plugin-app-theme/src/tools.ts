@@ -61,10 +61,27 @@ export function stringField(input: unknown, name: string): string | undefined {
 }
 
 /**
- * 问用户一次，答「他同意了没有」。
+ * 问用户一次，答「他同意了没有」。`theme_apply` 与 `theme_typography` 共用这一道。
  *
  * **默认不是同意**：应答通道回了 `answered` 却没给选项（界面异常、协议串台）时
  * 按「没同意」办——一个歧义的点头比明确的拒绝危险得多。
+ *
+ * ## 拒绝在前、同意在后
+ *
+ * 桌面那张选择卡（`topos-app` 的 `ComposerChoiceCard`）挂载时无条件 `setActive(0)`、
+ * 卡片一出现即抢焦点、空草稿回车直接提交高亮项——**`choices[0]` 就是"随手一个回车"
+ * 的落点**。全仓带 `choices` 的确认闸恰好三道（本包、`@topos/plugin-subagent` 的
+ * `confirmRequest`、`@topos/plugin-skill` 的 `install-tool.ts`），**三道同一个顺序**：
+ * 顺序是安全属性，不是排版。
+ *
+ * **换外观确实比装技能可逆得多**（点错了再换回来即可，没有任何持久授权含义），
+ * 所以这里对齐的理由不是风险量级，是**一致性本身**：同一类闸留两种顺序，用户在
+ * 一个宿主里养成的肌肉记忆到另一道闸上就是反的，而下一个照着"同一条规矩"改代码的
+ * 人会先信注释、后发现两边不一样。
+ *
+ * 标签一并从「换 / 不换」抬到企业级措辞（`rules/user-facing-copy.md` 第二条禁口语），
+ * 与 `skill_install` 那次从「装 / 不装」抬上去是同一刀。**动词落在「更改」上**：
+ * 这道闸同时服务换主题与改字体字号，写「切换」对后者不成立。
  */
 export async function consented(config: AppThemeConfig, prompt: string): Promise<boolean> {
   const answer = await config.ask(
@@ -72,8 +89,8 @@ export async function consented(config: AppThemeConfig, prompt: string): Promise
       type: 'input',
       prompt,
       choices: [
-        { id: APP_THEME_CHOICES.yes, label: '换' },
-        { id: APP_THEME_CHOICES.no, label: '不换' },
+        { id: APP_THEME_CHOICES.no, label: '暂不更改' },
+        { id: APP_THEME_CHOICES.yes, label: '更改' },
       ],
     },
     { signal: config.signal },

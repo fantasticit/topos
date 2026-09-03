@@ -33,7 +33,6 @@ export {
   instantiateWorkflow,
   type InstantiateWorkflowInput,
   type WorkflowInstantiation,
-  type WorkflowSubagentMode,
 } from './instantiate.js';
 
 export {

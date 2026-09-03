@@ -27,7 +27,6 @@ import { openSessionLog, type SessionLog } from '@core/session/log';
 import type { SessionEvent } from '@core/session/types';
 import { createLocalEventStore } from '@core/store/local/event-store';
 import {
-  appendFollowUpQuestion,
   createReportInbox,
   deliverPendingReports,
   renderSubagentReport,
@@ -79,38 +78,29 @@ function injectedEvents(records: readonly { value: SessionEvent }[]): SessionEve
   return records.map((record) => record.value).filter((one) => one.type === 'subagent.report');
 }
 
-describe('subagent/report 默认静默', () => {
+describe('subagent/report 一律静默', () => {
   it('若干子代理相近时间完成，父代理一次都不被打断', async () => {
     const log = await openTempSession('parent-1');
     await seedParent(log);
     const before = await log.lastSeq();
-    const woke: SubagentReport[] = [];
-    const inbox = createReportInbox({ onWake: (one) => woke.push(one) });
+    const inbox = createReportInbox();
 
-    // 五个子代理"同时"完成。缺省投递方式：一个字都不传。
+    // 五个子代理"同时"完成。
     await Promise.all(
       ['a', 'b', 'c', 'd', 'e'].map(async (id) => {
         inbox.submit(report(id));
       }),
     );
 
-    // 一次唤醒都没有——这是"默认静默"唯一的判据。
-    expect(woke).toEqual([]);
-    // 而且父代理的上下文在此刻**没有多出任何东西**：静默不只是"不喊人"，
-    // 更是"完成的那一刻不往父代理的流里写"。写了就等于在它一轮的中间插话。
+    /*
+     * 父代理的上下文在此刻**没有多出任何东西**：静默不只是"不喊人"，更是
+     * "完成的那一刻不往父代理的流里写"。写了就等于在它一轮的中间插话。
+     *
+     * 判据从前还有一条"一次唤醒回调都没触发"，随 `onWake` 一起删了——那个回调
+     * 从来没有生产者，断言它没被调用等于断言一段没人走的路没被走过。
+     */
     expect(await log.lastSeq()).toBe(before);
     expect(inbox.pending()).toHaveLength(5);
-  });
-
-  it('显式写 silent 与不写完全等价', async () => {
-    const woke: SubagentReport[] = [];
-    const inbox = createReportInbox({ onWake: (one) => woke.push(one) });
-
-    expect(inbox.submit(report('a'), 'silent')).toBe(false);
-    expect(inbox.submit(report('b'))).toBe(false);
-
-    expect(woke).toEqual([]);
-    expect(inbox.pending().map((one) => one.id)).toEqual(['a', 'b']);
   });
 });
 
@@ -203,40 +193,6 @@ describe('subagent/report 静默不等于丢弃', () => {
     expect(text).toContain('超出预算');
     expect(text).toContain('用户叫停');
     expect(text).toContain('查到一半');
-  });
-});
-
-describe('subagent/report 唤醒', () => {
-  it('显式声明 wake 时才唤醒', async () => {
-    const woke: SubagentReport[] = [];
-    const inbox = createReportInbox({ onWake: (one) => woke.push(one) });
-    const loud = report('loud', { summary: '生产库要被删了' });
-
-    inbox.submit(report('quiet'));
-    expect(woke).toEqual([]);
-
-    expect(inbox.submit(loud, 'wake')).toBe(true);
-    expect(woke).toEqual([loud]);
-  });
-
-  it('唤醒不是第二条内容通道：被唤醒的报告仍走同一条投递路径', async () => {
-    const log = await openTempSession('parent-6');
-    await seedParent(log);
-    const inbox = createReportInbox({ onWake: () => undefined });
-    inbox.submit(report('loud', { summary: '生产库要被删了' }), 'wake');
-
-    // 唤醒只是"叫父代理现在就来读"，内容仍然在队列里等它来取。
-    expect(inbox.pending().map((one) => one.id)).toEqual(['loud']);
-    await deliverPendingReports({ log, inbox });
-
-    expect(allText(await parentHistory(log))).toContain('生产库要被删了');
-  });
-
-  it('没装唤醒回调时，声明 wake 也不炸', () => {
-    const inbox = createReportInbox();
-
-    expect(inbox.submit(report('loud'), 'wake')).toBe(true);
-    expect(inbox.pending()).toHaveLength(1);
   });
 });
 
@@ -360,42 +316,5 @@ describe('subagent/report 不自己截断', () => {
     const text = renderSubagentReport(report('sub-12', { locator: 'blob:sha256-deadbeef' }));
 
     expect(text).toContain('blob:sha256-deadbeef');
-  });
-});
-
-describe('subagent/report 可续形态的追问', () => {
-  it('追问写进子代理自己的日志，它保留原有上下文作答', async () => {
-    const child = await openTempSession('sub-13');
-    await child.append([
-      { type: 'system.prompt', text: '你是构建考古学家。' },
-      { type: 'user.message', text: '这个仓库怎么构建' },
-      { type: 'assistant.message', text: '用 pnpm + turbo。' },
-    ]);
-
-    await appendFollowUpQuestion(child, '那测试呢？');
-
-    const history = deriveMessages(child.sessionId, await child.records());
-    const texts = history.messages
-      .flatMap((message) => message.content)
-      .flatMap((block) => (block.kind === 'text' ? [block.text] : []));
-    // 追问接在原有历史后面，而不是另起一份空的：前两轮仍在，顺序不变。
-    expect(texts).toEqual([
-      '你是构建考古学家。',
-      '这个仓库怎么构建',
-      '用 pnpm + turbo。',
-      '那测试呢？',
-    ]);
-  });
-
-  it('追问不写进父代理的历史——父代理那一侧由它自己那轮工具调用记录', async () => {
-    const parent = await openTempSession('parent-14');
-    await seedParent(parent);
-    const child = await openTempSession('sub-14');
-    const before = await parent.lastSeq();
-
-    await appendFollowUpQuestion(child, '那测试呢？');
-
-    expect(await parent.lastSeq()).toBe(before);
-    expect(allText(await parentHistory(parent))).not.toContain('那测试呢？');
   });
 });

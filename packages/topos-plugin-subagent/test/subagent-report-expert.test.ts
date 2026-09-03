@@ -11,10 +11,21 @@
  *  1. 日志里那条报告**带得上专家名**；
  *  2. 它与 `subagent.started` 那条 agent 事件里的**是同一个值**——两处各写一遍，
  *     迟早有一处漂移，而漂移了没有任何东西会报错。
+ *
+ * ## 后来多守的一半：线上那条报告帧也要带
+ *
+ * 协议次版本 24 给**线上的** `SubagentReportEvent`（`protocol/subagent.ts`，与上面那个
+ * 会话事件同名但不是一个东西）也开了 `expert` 的格子。它是为回放开的——日志里没有
+ * `subagent.started`，报告是唯一的载体——但**生产者在实时这条路上**：`suite.ts` 的
+ * `onSettled` 不把 `SubagentReport.expert` 搬进那一帧，两条路的形状就分了叉，
+ * 而"Wire 没做完"这种毛病不会有任何一处报错。
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { SubagentStartedEvent } from '@core/protocol/subagent';
+import type {
+  SubagentReportEvent as SubagentReportFrame,
+  SubagentStartedEvent,
+} from '@core/protocol/subagent';
 import type { SubagentReportEvent } from '@core/session/types';
 
 import { makeAgentFixture, type AgentFixture } from './support/agent-fixture';
@@ -82,5 +93,30 @@ describe('子代理报告里的专家名', () => {
 
     expect(started).toHaveLength(1);
     expect(reports[0]?.expert).toBe(started[0]?.expert);
+  });
+
+  /**
+   * **实时那条帧流上的报告帧也带着它**（协议次版本 24）。
+   *
+   * 这一条守的是 Wire：格子开在 core 的协议里、投影那一侧照搬了，而**产线上真正
+   * 发出这一帧的地方是 `suite.ts` 的 `onSettled`**。它不搬，两条路（实时 / 回放）
+   * 发出来的同一种事件形状就分了叉，而没有任何一处会报错——界面上的表现是"昨天那张
+   * 卡有名字，刚跑完这张反而没有"。
+   *
+   * 断的是**帧上那个值等于起手帧上的那个**，不是等于一个写死的字符串：写死的话，
+   * 一个 `expert: 'scout'` 的硬编码实现照样绿。
+   */
+  it('线上那条报告帧也带着专家名，且与起手帧同源', async () => {
+    fixture = await runWithSubagent('scout');
+
+    const started = fixture.events.filter(
+      (event): event is SubagentStartedEvent => event.type === 'subagent.started',
+    );
+    const frames = fixture.events.filter(
+      (event): event is SubagentReportFrame => event.type === 'subagent.report',
+    );
+
+    expect(frames).toHaveLength(1);
+    expect(frames[0]?.expert).toBe(started[0]?.expert);
   });
 });

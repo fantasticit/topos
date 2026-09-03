@@ -20,6 +20,35 @@ function stringOf(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/**
+ * 子代理行的行标识前缀。**格式只在这里定义一次。**
+ *
+ * 反向那一步（从行标识回到子代理标识）现在有了第二个消费者：`subagent-log.ts` 要
+ * 拿它算出"这个子代理的日志叫什么"。两处各写一遍 `'subagent-'` 的下场与会话标识
+ * 那一侧一字不差——改前缀那天，回读入口会安静地指到一条不存在的会话，而屏幕上
+ * 只会写「尚未留下记录」，没有任何一处报错。
+ */
+const SUBAGENT_ROW_PREFIX = 'subagent-';
+
+/** 一个子代理在转录里那一行的标识。 */
+export function subagentRowIdOf(subagentId: string): string {
+  return `${SUBAGENT_ROW_PREFIX}${subagentId}`;
+}
+
+/**
+ * 从行标识回到子代理标识，**不是子代理行就没有**。
+ *
+ * 空标识也算没有：`subagent-` 后面什么都不剩时，拼出来的会话标识会退化成父会话
+ * 加一段光秃秃的记号，而那不指向任何一份真实的日志。
+ */
+export function subagentIdOfRow(rowId: string): string | undefined {
+  if (!rowId.startsWith(SUBAGENT_ROW_PREFIX)) {
+    return undefined;
+  }
+  const subagentId = rowId.slice(SUBAGENT_ROW_PREFIX.length);
+  return subagentId === '' ? undefined : subagentId;
+}
+
 interface SubagentFields {
   readonly preview: string;
   /** 领的是什么活。**起手那一帧记下，后续任何一帧都不覆盖**（见 `GuiRow.workTitle`）。 */
@@ -87,6 +116,15 @@ function mergedFields(
   const summary = stringOf(event.summary);
   return {
     ...base,
+    /*
+     * **报告帧也带得出专家名了**（协议次版本 24）。这是历史回放里唯一说得出"派的是谁"
+     * 的来路——日志里没有 `subagent.started`，那一行是从会话事件投影出来的。
+     *
+     * 落回 `base.name` 而不是覆盖成空：实时那条链上 `subagent.started` 早就写过一次，
+     * 而报告帧上这一格是可选的（没点专家、或次版本 24 之前落的老日志都可能缺）。
+     * **缺席时一个字都不编**，那一行随后退到类别词（`agent-identity.ts` 的 `processTitle`）。
+     */
+    name: stringOf(event.expert) ?? base.name,
     preview: summary === undefined || summary === '' ? base.preview : summary,
     status: stringOf(event.status) ?? base.status,
     locator: stringOf(event.locator) ?? base.locator,
@@ -100,7 +138,7 @@ export function applySubagent(
   event: Record<string, unknown>,
   runId: string | undefined,
 ): TranscriptState {
-  const id = `subagent-${stringOf(event.id) ?? `sa-${seq}`}`;
+  const id = subagentRowIdOf(stringOf(event.id) ?? `sa-${seq}`);
   const rows = [...state.rows];
   const next = mergedFields(
     rows.find((row) => row.id === id),

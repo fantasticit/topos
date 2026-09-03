@@ -121,11 +121,58 @@ describe('过程卡片', () => {
     expect(title?.getAttribute('data-process-title')).toBe('sre-oncall');
   });
 
-  it('缺专家名时标题回退到 preview，不把唯一正文藏进空 details', () => {
+  /**
+   * **缺专家名时标题退到类别词。**
+   *
+   * 这一条原先断言的是「标题回退到 `preview`」，理由是"别把唯一正文藏进空折叠区"。
+   * 那条理由**已经不成立**：正文另有落点（摘要行或折叠区，见下面两条），标题不必再兼职。
+   *
+   * 而它继续兼职是有代价的：历史会话里那条 `subagent.report` 的正文是**进模型上下文
+   * 的全文**（包裹说明 + 结论），写进 `preview` 之后再当标题，卡头就是一整段报告。
+   * 标题回答的是"叫什么"，而一份报告不是一个名字。
+   */
+  it('缺专家名时标题退到类别词', () => {
     render(<ProcessCard row={{ ...subagentRow, name: undefined }} />);
     const title = document.querySelector('[data-process-title]');
-    expect(title?.getAttribute('data-process-title')).toBe('inspect');
-    expect(document.querySelector('details')).toBeNull();
+
+    expect(title?.getAttribute('data-process-title')).toBe(PROCESS_KIND_LABELS.subagent);
+  });
+
+  /**
+   * **正文摆在哪儿，看这一行说不说得出自己领的活。**
+   *
+   * `workTitle` 只由 `subagent.started` 写下，它在就说明这一行是实时那条链上来的，
+   * `preview` 是它领的任务或那句裸结论——摆进摘要行，卡片收起来也说得出它在做什么。
+   *
+   * 摘要与正文逐字相同，因此**不给箭头**：一个点开是刚读过那句话的交互比没有交互糟。
+   * （原先这里断的是 `document.querySelector('details')`，而 `ProcessShell` 根本不渲染
+   * `<details>`——那条断言恒真，什么都没守住。）
+   */
+  it('实时那条链上，正文落在摘要行，且不给一个骗人的箭头', () => {
+    render(<ProcessCard row={{ ...subagentRow, name: undefined, workTitle: '查端点' }} />);
+
+    expect(
+      document.querySelector('[data-process-summary]')?.getAttribute('data-process-summary'),
+    ).toBe('inspect');
+    expect(document.querySelector('[data-process-toggle]')).toBeNull();
+  });
+
+  /**
+   * **历史那条链上不摆摘要行。**
+   *
+   * 没有 `workTitle` 就说明这一行是从日志里那条 `subagent.report` 投影出来的，
+   * `preview` 是含包裹说明的报告全文——首行那句包裹说明裹着一个不透明的子代理标识，
+   * 而它短到一个字都截不掉。摆上去等于让屏幕上常驻一串标识，`process-names.ts` 那条
+   * 裁决（"退路为什么不是行标识"）禁的正是这件事。
+   *
+   * **正文一个字没丢**：它改由折叠区收着，箭头因此反而出现了——用户主动点开才读到，
+   * 且读到的是模型当初看到的那段原文。
+   */
+  it('历史那条链上不摆摘要行，正文改由折叠区收着', () => {
+    render(<ProcessCard row={{ ...subagentRow, name: undefined }} />);
+
+    expect(document.querySelector('[data-process-summary]')).toBeNull();
+    expect(document.querySelector('[data-process-toggle]')).not.toBeNull();
   });
 
   /*

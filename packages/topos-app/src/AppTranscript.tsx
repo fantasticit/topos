@@ -22,6 +22,7 @@ import { PresentationCard } from './PresentationCard.js';
 import { ProcessCard } from './ProcessCard.js';
 import { isDoneStatus } from './process-names.js';
 import { RequestCard } from './RequestCard.js';
+import type { SubagentLogPort } from './subagent-log.js';
 import { TaskListCard } from './TaskListCard.js';
 import { TeamBoard } from './TeamBoard.js';
 import {
@@ -112,6 +113,13 @@ export function TranscriptPane(props: {
    * 与诊断页的失败清单同一条（`FailureGroupList`）。传进来是为了测得出跨天那一档。
    */
   today?: number;
+  /**
+   * 回读子代理执行记录的口子。**只读**（见 `SubagentLogView.tsx` 的文件头）。
+   *
+   * **不给即那个入口整个不出现**：没连上后台服务、还没有当前会话时就是这一档，
+   * 摆一个点了只会说"读不到"的按钮，比不摆糟。
+   */
+  subagentLog?: SubagentLogPort | undefined;
 }) {
   const [preview, setPreview] = useState<(RetrievedPayload & { id: string; name: string }) | null>(
     null,
@@ -184,6 +192,7 @@ export function TranscriptPane(props: {
                 historicalArtifacts={artifactRowsByBlock.get(block.rows[0]?.id ?? '') ?? []}
                 onOpenLibrary={props.onOpenLibrary}
                 {...(onOpenFile === undefined ? {} : { onOpenArtifact: onOpenFile })}
+                {...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog })}
               />
             );
           })}
@@ -338,6 +347,7 @@ function AssistantTurn(props: {
   historicalDurationMs?: number | undefined;
   historicalFinishedAt?: number | undefined;
   historicalArtifacts?: readonly GuiRow[] | undefined;
+  subagentLog?: SubagentLogPort | undefined;
 }) {
   const textRows = props.rows.filter((row) => row.kind === 'text');
   const text = textRows.map((row) => row.text ?? '').join('\n');
@@ -375,6 +385,7 @@ function AssistantTurn(props: {
           board: props.board,
           ...(props.onOpenLibrary === undefined ? {} : { onOpenLibrary: props.onOpenLibrary }),
           ...(props.onOpenArtifact === undefined ? {} : { onOpenArtifact: props.onOpenArtifact }),
+          ...(props.subagentLog === undefined ? {} : { subagentLog: props.subagentLog }),
         })}
         {/*
          * **等了多久。** 取的是 `run.finished` 的 `usage.wallMs`——**整次运行的墙钟**，
@@ -448,6 +459,7 @@ function assistantSurface(
     board: TeamBoardData;
     onOpenLibrary?: (() => void) | undefined;
     onOpenArtifact?: ((id: string) => void) | undefined;
+    subagentLog?: SubagentLogPort | undefined;
   },
 ): readonly ReactNode[] {
   const ctx = { pendingIds: view.pendingIds, outcomes: view.outcomes };
@@ -510,7 +522,12 @@ function assistantSurface(
       continue;
     }
     nodes.push(
-      <AssistantBodyRow key={row.id} row={row} onOpenLibrary={view.onOpenLibrary}>
+      <AssistantBodyRow
+        key={row.id}
+        row={row}
+        onOpenLibrary={view.onOpenLibrary}
+        subagentLog={view.subagentLog}
+      >
         {pinned.map((request) => (
           <RequestCard key={request.id} row={projectRequestRow(request, ctx)} />
         ))}
@@ -553,13 +570,18 @@ function AssistantBodyRow(props: {
   row: GuiRow;
   children?: ReactNode;
   onOpenLibrary?: (() => void) | undefined;
+  subagentLog?: SubagentLogPort | undefined;
 }) {
   if (props.row.kind === 'text') {
     return <AssistantText row={props.row} />;
   }
   if (PROCESS_KINDS.has(props.row.kind)) {
     return (
-      <ProcessCard row={props.row} onOpenLibrary={props.onOpenLibrary}>
+      <ProcessCard
+        row={props.row}
+        onOpenLibrary={props.onOpenLibrary}
+        subagentLog={props.subagentLog}
+      >
         {props.children}
       </ProcessCard>
     );

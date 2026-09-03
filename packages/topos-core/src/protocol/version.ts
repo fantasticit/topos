@@ -98,6 +98,11 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *
  *    只是次版本：三条都是**新的事件类型**，老端经 `$unknown` 逃生舱接住并降级——
  *    子代理这一层不显示，退回增补之前的状态。没有任何一端需要改变既有判定。
+ *
+ *    **后记**：`SubagentStartedEvent.mode` 的另一个取值 `continuable` 此后没有生产者了
+ *    ——运行时那一侧的形态整个撤销，唯一的发送方恒发 `one-shot`。**字段、闭集与本条
+ *    说明都不动**：协议只增不减，且盘上已经存在带 `continuable` 的历史帧。理由与
+ *    `collaborationMessageId` 那条后记一字不差，收回要抬主版本。
  *  - **10**：`WorkItemView` 增加 `waivers`——这一项身上生效过的豁免，形状见 `work.ts`
  *    （`topos-work-tree` tasks §9.10）。
  *
@@ -313,6 +318,11 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    旧载荷时仍可读取原始产物，因此只抬次版本。`UserMessageEvent` 同时增补可选的
  *    `collaborationMessageId`，用于把安全边界处落下的用户干预与持久协作消息关联起来；
  *    旧端忽略该字段仍可按普通用户消息重放。
+ *    **后记**：`collaborationMessageId` 的生产者（运行干预与多 Agent 消息账本）此后
+ *    整个撤销，撤销的论证见
+ *    `openspec/changes/topos-rich-preview-and-agent-conversations` 的「撤销」一节。
+ *    **字段与本条说明都不动**：协议只增不减，且盘上已经存在带它的日志。这条后记是
+ *    为了让下一个读到"没人写它"的人知道那是裁决而不是遗漏——收回它要抬主版本。
  *
  *  - **23**：`WorkItemView` 增补 `assigneeRef`——执行者的**实例身份**（今天只有团队成员
  *    在写），与已有的 `assignee`（执行者**分类**）是两句话。少了它，同一个团里每一条
@@ -322,13 +332,40 @@ export const PROTOCOL_MAJOR_VERSION = 1;
  *    子代理的入参照旧留在运行时——由执行者信封自己声明哪一部分是身份。
  *    旧端按"未知字段一律忽略"处置，得到的仍是本版之前的完整语义；新端收到不带这一栏的
  *    载荷时按"这一支没有实例身份"处置，与作业、`self` 今天的形态逐字相同。因此只抬次版本。
- *    **后记**：`collaborationMessageId` 的生产者（运行干预与多 Agent 消息账本）此后
- *    整个撤销，撤销的论证见
- *    `openspec/changes/topos-rich-preview-and-agent-conversations` 的「撤销」一节。
- *    **字段与本条说明都不动**：协议只增不减，且盘上已经存在带它的日志。这条后记是
- *    为了让下一个读到"没人写它"的人知道那是裁决而不是遗漏——收回它要抬主版本。
+ *
+ *  - **24**：`SubagentReportEvent`（**线上那个**，`protocol/subagent.ts`）增补可选的
+ *    `expert`——**这一份报告是哪位专家交的**。
+ *
+ *    **本条原本写作 23**：它与 `WorkItemView.assigneeRef` 在两条分支上并行开发，双方各自
+ *    抬到 23，合并时撞号。先落地的那条保留 23，本条顺延到 24——版本号是单调计数器，
+ *    不是谁改的谁占。
+ *
+ *    补它是为了消掉一条明写过的代价：三个 `subagent.*` 都是 agent 事件、跑完就散，
+ *    落进会话日志的只有一条同名的 `subagent.report`（`session/types.ts`，次版本 14 给
+ *    **它**补过 `expert`）。重开应用看昨天那条对话时，屏幕上那一行子代理是从这条日志
+ *    投影出来的（`core/session/replay.ts`），而线上契约里没有专家名这一格，投影就搬不出
+ *    名字——一条历史里派过两位专家时，两张卡只能靠报告正文区分，而那段正文常常是一句
+ *    包裹说明加结论。`topos-subagent-dispatch-review` 的 D7 当初把这条记成已知代价并
+ *    明说"要消掉它就得给 `subagent.report` 增补 `expert`，那是一次独立的次版本变更"；
+ *    本条就是那次变更。
+ *
+ *    **它没有推翻「标签不在每帧重复」那条**（次版本 9 的原话）。那条讲的是断线续传：
+ *    在那条路上缺了专家名只退化成显示一个标识，至今成立。这次的推动力是**回放**——
+ *    日志里根本没有 `subagent.started`，报告帧是唯一的载体，不开这一格就没有第二条路。
+ *
+ *    **可选，且缺席就是缺席。** 两种来路都可能没有它：本版之前落盘的老日志没有这个
+ *    字段，而派子代理时本来也可以不点专家。消费者与投影层**都不许替它编一个默认值**
+ *    ——编出来的会被用户读成事实；正确的降级是退到类别词，那是界面既有的路
+ *    （`agent-identity.ts` 的 `processTitle`）。这一条与 design §7 的「投影不得凭空
+ *    拼接」是同一句话的两侧，机检见 `test/session/replay.test.ts`。
+ *
+ *    只是次版本：这是**已知类型上的新可选字段**，老端按"未知字段一律忽略"处置，退回
+ *    增补之前「历史卡片上没有名字」的旧观感；更老的、连 `subagent.*` 都不认识的那一端
+ *    经 `$unknown` 逃生舱原样接住。解码器**没有因此多出任何一条校验**——专家名是不透明
+ *    字符串（次版本 9 立的，取值集合归专家模块所有），加校验等于让"次版本不同则接受"
+ *    作废。新端收到不带这个字段的老帧时也不替它补齐。没有任何一端需要改变既有判定。
  */
-export const PROTOCOL_MINOR_VERSION = 23;
+export const PROTOCOL_MINOR_VERSION = 24;
 
 /** 协议版本即主版本——兼容与否只由主版本决定，次版本不参与。 */
 export const PROTOCOL_VERSION = PROTOCOL_MAJOR_VERSION;

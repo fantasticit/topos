@@ -12,13 +12,15 @@
  * 投影表逐条守：**漏掉一种事件，那段历史就在重放里凭空消失**，而消失是无声的。
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import { openSessionLog } from '@topos/core';
 import type { SessionEvent, StoredRecord } from '@topos/core';
 import type { AgentEvent } from '@topos/core/protocol';
 
 import { runCli } from '@/cli.js';
-import { ENV_KEYS } from '@/commands/config.js';
+import { ENV_KEYS, readConfig } from '@/commands/config.js';
 import { createInProcessConnector } from '@/commands/connect.js';
 import { replayCommand, replayEvents } from '@/commands/replay.js';
+import { openProcess, openWorkspace } from '@/commands/runtime.js';
 import { EXIT_CODES } from '@/exit-codes.js';
 
 import { callsToolTurn, fakeModel, makeHome, saysTurn } from '../fixtures/agent-home.js';
@@ -240,5 +242,63 @@ describe('投影表：每一种会话事实都留下痕迹', () => {
     const finished = events[events.length - 1];
 
     expect(finished?.type === 'run.finished' ? finished.usage.turns : -1).toBe(2);
+  });
+});
+
+/**
+ * **历史里的子代理报告，命令行这一路也得打得出来。**
+ *
+ * `core/session/replay.ts` 从前把这条会话事件扔进 `default` 分支、降级成一条通用
+ * notice，于是 `topos replay` 至少还打得出一行；投影规则落地之后它成了一条真的
+ * `subagent.report` 协议事件，而 `view/translate.ts` 一个子代理分支都没有——翻译返回
+ * `undefined`，上面那个循环跳过，**一个字都不打**。桌面端点开同一段历史看得见那张卡。
+ *
+ * 那正是 `replay.ts` 文件头警告过的那种分歧：两个宿主对同一段历史给出不同的呈现，
+ * 而分歧只在有人同时用了两个宿主时才暴露。
+ *
+ * 这一份走的是**真链路**：真工作区、真会话日志、真的 `replayCommand`，中间一个替身
+ * 都没有。只断翻译函数的话，"分支写了但没接上"这种形态照样绿。
+ */
+describe('历史里的子代理报告', () => {
+  const CONCLUSION = '三家里最便宜的是甲。';
+
+  /** 往一条真会话日志上追加一条记录——形状与插件那侧落盘的一字不差。 */
+  async function append(
+    env: Readonly<Record<string, string>>,
+    sessionId: string,
+    event: SessionEvent,
+  ): Promise<void> {
+    const runtime = openProcess({ home: readConfig(env).home, env });
+    try {
+      const workspace = await openWorkspace(runtime, {
+        userId: 'local',
+        workspaceId: 'default',
+        createIfMissing: false,
+      });
+      try {
+        await openSessionLog({ store: workspace.events, sessionId }).append([event]);
+      } finally {
+        workspace.dispose();
+      }
+    } finally {
+      runtime.dispose();
+    }
+  }
+
+  it('报告正文进重放的输出——补这条分支之前它整段消失', async () => {
+    const env = home().env();
+    await recordSession(env, 'sess-sub');
+    await append(env, 'sess-sub', {
+      type: 'subagent.report',
+      text: CONCLUSION,
+      subagentId: 'e3c80b25-52c0-49c6-a55b-45bd7c0750b9',
+      status: 'completed',
+    });
+
+    const shell = capture();
+    const code = await replayCommand('sess-sub', { io: shell.io, env });
+
+    expect(code).toBe(EXIT_CODES.OK);
+    expect(shell.out.join('\n')).toContain(CONCLUSION);
   });
 });
