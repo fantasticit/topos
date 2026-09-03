@@ -121,9 +121,12 @@ export async function transportPartsFor(
     return currentTransportParts(doc);
   }
   const profile = doc.profiles.find((one) => one.id === profileId);
-  if (profile?.purpose === 'unclassified' && doc.currentId === profileId) {
-    // 旧客户端会把当前模型 id 随每次提交显式带回来；迁移后的待分类默认值必须照旧可跑。
-    return currentTransportParts(doc);
+  if (profile?.purpose === 'unclassified') {
+    /*
+     * 旧会话与定时任务都会持久化当时的模型 id，其中后者可能不是全局默认值。迁移后这些
+     * 既有引用必须照旧可跑；新的选择入口仍由 `selectProfile` 拒绝待分类模型。
+     */
+    return currentTransportParts({ ...doc, currentId: profileId });
   }
   return currentTransportParts(selectProfile(doc, profileId));
 }
@@ -159,6 +162,7 @@ export async function upsertModelFor(
     let profile: ModelProfile;
     if (isLegacyProfile(input)) {
       const channelId = `legacy-${input.id}`;
+      const existingChannel = doc.channels.find((channel) => channel.id === channelId);
       const channelDisplayName = doc.channels.some(
         (channel) =>
           channel.id !== channelId && channel.displayName.trim() === input.displayName.trim(),
@@ -172,7 +176,7 @@ export async function upsertModelFor(
           displayName: channelDisplayName,
           protocol: 'openai-compatible',
           baseUrl: input.baseUrl,
-          auth: apiKey === undefined || apiKey === '' ? 'none' : 'bearer',
+          auth: legacyAuthOf(existingChannel?.auth, apiKey),
         },
         apiKey,
       );
@@ -198,4 +202,14 @@ export async function upsertModelFor(
       result: { id: profile.id },
     };
   });
+}
+
+function legacyAuthOf(
+  existing: 'bearer' | 'none' | undefined,
+  apiKey: string | undefined,
+): 'bearer' | 'none' {
+  if (apiKey === undefined) {
+    return existing ?? 'none';
+  }
+  return apiKey === '' ? 'none' : 'bearer';
 }

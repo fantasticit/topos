@@ -115,6 +115,19 @@ describe('装配选项确实落到请求上', () => {
     expect((missingUrl as Error).message).toContain('baseUrl');
   });
 
+  it('JavaScript 调用方遗漏 apiKey 时返回结构化配置错误，而不是裸 TypeError', () => {
+    const missingKey = (() => {
+      try {
+        return createOpenAITransport({ baseUrl: 'http://127.0.0.1:1/v1' } as never);
+      } catch (error: unknown) {
+        return error;
+      }
+    })();
+
+    expect(isModelError(missingKey, 'MODEL_TRANSPORT_UNUSABLE')).toBe(true);
+    expect((missingKey as Error).message).toContain('apiKey');
+  });
+
   /**
    * **没有凭证不是装配失败。**
    *

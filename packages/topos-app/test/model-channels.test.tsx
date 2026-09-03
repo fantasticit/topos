@@ -134,6 +134,49 @@ describe('模型渠道设置', () => {
     ).not.toBe('未保存草稿');
   });
 
+  it('修改既有渠道的提供商分类时不覆盖自定义名称与端点', async () => {
+    const user = userEvent.setup();
+    const onModelAction = vi.fn(async (method: string) =>
+      method === 'model.channel.upsert' ? { id: 'c1' } : [],
+    );
+    const customized = {
+      ...CHANNEL,
+      providerId: 'deepseek',
+      displayName: '生产推理渠道',
+      baseUrl: 'https://127.0.0.1:9443/v1',
+    };
+    render(
+      <ModelCenter
+        models={[]}
+        channels={[customized]}
+        currentModelId={null}
+        onModelAction={onModelAction}
+      />,
+    );
+
+    await user.click(document.querySelector('[aria-label="修改渠道"]')!);
+    await user.click(document.querySelector('.ant-modal [role="combobox"]')!);
+    await user.click(document.querySelector('.ant-select-item-option[title="OpenAI"]')!);
+
+    expect((document.querySelector('[data-model-channel-name]') as HTMLInputElement).value).toBe(
+      '生产推理渠道',
+    );
+    expect(
+      (document.querySelector('[data-model-channel-base-url]') as HTMLInputElement).value,
+    ).toBe('https://127.0.0.1:9443/v1');
+    await user.click(document.querySelector('[data-model-channel-save]')!);
+    await waitFor(() =>
+      expect(onModelAction).toHaveBeenCalledWith(
+        'model.channel.upsert',
+        expect.objectContaining({
+          providerId: 'openai',
+          displayName: '生产推理渠道',
+          baseUrl: 'https://127.0.0.1:9443/v1',
+        }),
+      ),
+    );
+  });
+
   it('保存渠道后立即同步目录，并将勾选模型一次批量保存', async () => {
     const user = userEvent.setup();
     const onModelAction = vi.fn(async (method: string, _params: Record<string, unknown>) => {
@@ -209,6 +252,36 @@ describe('模型渠道设置', () => {
     });
   });
 
+  it('批量保存失败时保留选择器，并在当前对话框显示错误', async () => {
+    const user = userEvent.setup();
+    const onModelAction = vi.fn(async (method: string) => {
+      if (method === 'model.catalog.list') {
+        return [{ id: 'model-b', configuredCount: 0 }];
+      }
+      if (method === 'model.profile.create-many') {
+        throw new Error('批量保存失败');
+      }
+      return {};
+    });
+    render(
+      <ModelCenter
+        models={[MODEL]}
+        channels={[CHANNEL]}
+        currentModelId="p1"
+        onModelAction={onModelAction}
+      />,
+    );
+
+    await user.click(document.querySelector('[aria-label="刷新模型列表"]')!);
+    await user.click(document.querySelector('[data-catalog-model="model-b"]')!);
+    await user.click(document.querySelector('[data-model-batch-save]')!);
+
+    await waitFor(() =>
+      expect(document.querySelector('[data-model-batch-save-error]')).not.toBeNull(),
+    );
+    expect(document.querySelector('[data-model-manual-id]')).not.toBeNull();
+  });
+
   it('复制配置沿用渠道和远端标识，但通过批量接口创建新的稳定配置', async () => {
     const user = userEvent.setup();
     const onModelAction = vi.fn(async (_method: string, _params: Record<string, unknown>) => ({}));
@@ -263,6 +336,35 @@ describe('模型渠道设置', () => {
     ).toBe(true);
   });
 
+  it('尚无默认模型时复制非对话配置会说明阻塞原因，避免提交宿主必然拒绝的请求', async () => {
+    const user = userEvent.setup();
+    const onModelAction = vi.fn(async () => ({}));
+    const embedding: ListedModel = {
+      ...MODEL,
+      id: 'embedding',
+      displayName: '检索向量',
+      purpose: 'embedding',
+      defaults: { purpose: 'embedding', dimensions: 768 },
+    };
+    render(
+      <ModelCenter
+        models={[embedding]}
+        channels={[CHANNEL]}
+        currentModelId={null}
+        onModelAction={onModelAction}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-model-channel="c1"]')!);
+    await user.click(document.querySelector('[aria-label="复制配置"]')!);
+    const save = document.querySelector('.ant-modal-footer .ant-btn-primary') as HTMLButtonElement;
+
+    expect(save.disabled).toBe(true);
+    expect(document.querySelector('[data-model-default-copy-choice]')).toBeNull();
+    expect(document.querySelector('[data-model-default-required]')).not.toBeNull();
+    expect(onModelAction).not.toHaveBeenCalled();
+  });
+
   it('修改配置保留已有高级字段，并提交改过的窗口与 RPM', async () => {
     const user = userEvent.setup();
     const onModelAction = vi.fn(async () => ({}));
@@ -307,6 +409,35 @@ describe('模型渠道设置', () => {
         }),
       );
     });
+  });
+
+  it('高级设置可一次清除模型级生成参数，但保留服务限制', async () => {
+    const user = userEvent.setup();
+    const onModelAction = vi.fn(async () => ({}));
+    render(
+      <ModelCenter
+        models={[RICH_MODEL]}
+        channels={[CHANNEL]}
+        currentModelId="p1"
+        onModelAction={onModelAction}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-model-channel="c1"]')!);
+    await user.click(document.querySelector('[aria-label="修改配置"]')!);
+    await user.click(document.querySelector('[data-model-clear-defaults]')!);
+    await user.click(document.querySelector('[data-model-save]')!);
+
+    await waitFor(() =>
+      expect(onModelAction).toHaveBeenCalledWith(
+        'model.profile.update',
+        expect.objectContaining({
+          defaults: { purpose: 'chat' },
+          contextWindow: 128_000,
+          rpmLimit: 15,
+        }),
+      ),
+    );
   });
 
   it('修改分类先由宿主返回实际影响，再按该快照二次确认', async () => {
@@ -355,6 +486,37 @@ describe('模型渠道设置', () => {
         expect.objectContaining({ confirmedIncompatibleReferences: ['默认对话模型'] }),
       );
     });
+  });
+
+  it('取消解除不兼容引用是正常交互，编辑器保留且不显示保存错误', async () => {
+    const user = userEvent.setup();
+    const onModelAction = vi.fn(async () => {
+      throw new RpcError(-32_000, '需要确认', {
+        code: 'MODEL_REFERENCES_INCOMPATIBLE',
+        references: ['默认对话模型'],
+      });
+    });
+    render(
+      <ModelCenter
+        models={[MODEL]}
+        channels={[CHANNEL]}
+        currentModelId="p1"
+        onModelAction={onModelAction}
+      />,
+    );
+
+    await user.click(document.querySelector('[data-model-channel="c1"]')!);
+    await user.click(document.querySelector('[aria-label="修改配置"]')!);
+    await user.click(document.querySelector('[data-model-save]')!);
+    await waitFor(() =>
+      expect(document.querySelector('[data-model-reference-impact="1"]')).not.toBeNull(),
+    );
+    await user.click(
+      document.querySelector('.ant-modal-confirm-btns .ant-btn:not(.ant-btn-primary)')!,
+    );
+
+    await waitFor(() => expect(document.querySelector('[data-model-editor]')).not.toBeNull());
+    expect(document.querySelector('[data-model-save-error]')).toBeNull();
   });
 
   it('修改渠道时留空密钥不清除，只有单独的清除动作才会删除', async () => {

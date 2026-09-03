@@ -9,7 +9,8 @@
  * 「上下文超限先裁剪再重试一次」「沙箱不可用一律 fail-closed」「重试提示超阈直接终止
  * 而非截断续等」。重试决策仍归 `retry.ts` 的分级表。
  *
- * **端点仍然由部署方指定**：`baseUrl` 与 `apiKey` 都是必填，且**刻意不读环境变量**——
+ * **端点仍然由部署方指定**：`baseUrl` 与 `apiKey` 字段都必须显式提供；无认证端点的
+ * `apiKey` 可为空。实现**刻意不读环境变量**——
  * SDK 默认会去捡 `OPENAI_API_KEY` / `OPENAI_BASE_URL`，那意味着一台配了别的项目的
  * 机器上，本包会拿着一份谁也没打算给它的凭证去打一个谁也没指定的端点。
  */
@@ -55,7 +56,7 @@ export interface OpenAITransportOptions extends RequestBuildOptions {
   readonly baseUrl: string;
   /** 凭证。Bearer 认证时必填；无认证时可为空。只经内存传递。 */
   readonly apiKey: string;
-  /** 缺省为 Bearer；`none` 会明确清除 SDK 自动加上的 Authorization 头。 */
+  /** 显式值优先；省略时保留旧契约：空密钥表示无认证，其余为 Bearer。 */
   readonly auth?: 'bearer' | 'none' | undefined;
   /**
    * 端点**确实不回传**的用量字段，**预先声明它们只为省掉那条提醒**。
@@ -113,11 +114,11 @@ function urlProblemOf(value: string): string | undefined {
     : `协议是 ${parsed.protocol}，而这个接口只走 http 或 https`;
 }
 
-function requireConfig(options: OpenAITransportOptions): void {
+function requireConfig(options: OpenAITransportOptions): 'bearer' | 'none' {
+  const auth = authOf(options);
   const missing = [
     ...(typeof options.baseUrl !== 'string' || options.baseUrl.trim() === '' ? ['baseUrl'] : []),
-    ...(options.auth !== 'none' &&
-    (typeof options.apiKey !== 'string' || options.apiKey.trim() === '')
+    ...(auth !== 'none' && (typeof options.apiKey !== 'string' || options.apiKey.trim() === '')
       ? ['apiKey']
       : []),
   ];
@@ -136,6 +137,14 @@ function requireConfig(options: OpenAITransportOptions): void {
       `装配 OpenAI 传输层的 baseUrl ${problem}。去模型设置里把这个档案的端点地址改对。`,
     );
   }
+  return auth;
+}
+
+function authOf(options: OpenAITransportOptions): 'bearer' | 'none' {
+  if (options.auth !== undefined) {
+    return options.auth;
+  }
+  return typeof options.apiKey === 'string' && options.apiKey.trim() === '' ? 'none' : 'bearer';
 }
 
 /**
@@ -247,7 +256,7 @@ async function completePromptWithClient(
 }
 
 export function createOpenAITransport(options: OpenAITransportOptions): ModelTransport {
-  requireConfig(options);
+  const auth = requireConfig(options);
   // 闸门挂在**传输层实例**上：「这个端点不回传缓存写入量」是关于端点的一句话，
   // 说一遍就够了。挂在每次调用上，用户会在每一轮看到同一句提醒。
   const gates: TransportGates = {
@@ -258,19 +267,19 @@ export function createOpenAITransport(options: OpenAITransportOptions): ModelTra
     baseURL: options.baseUrl,
     // SDK 构造器强制要求非空凭证；无认证渠道用一个不会出端点的
     // 内部占位值，随后由 defaultHeaders 的 null 语义清除 Authorization。
-    apiKey: options.auth === 'none' ? 'unused' : options.apiKey,
+    apiKey: auth === 'none' ? 'unused' : options.apiKey,
     // D5：重试决策归自有分级表，SDK 不许在我们背后偷偷重发。
     maxRetries: 0,
     timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
-    ...(options.defaultHeaders === undefined && options.auth !== 'none'
+    ...(options.defaultHeaders === undefined && auth !== 'none'
       ? {}
       : {
           defaultHeaders: {
             ...options.defaultHeaders,
             // OpenAI SDK 先加默认 Bearer 头，后合并 defaultHeaders；`null` 是它的
             // 公开清除语义，可保证无认证渠道不发伪凭证。
-            ...(options.auth === 'none' ? { Authorization: null } : {}),
+            ...(auth === 'none' ? { Authorization: null } : {}),
           },
         }),
   });

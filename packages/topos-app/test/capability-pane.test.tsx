@@ -334,6 +334,22 @@ describe('要模型的那几块', () => {
     ).toBe('p2');
   });
 
+  it('迁移后的不兼容指派显示模型别名，但不重新进入可选列表', async () => {
+    render(
+      <CapabilityPane capabilities={imageRow('p3')} models={MODELS} onSetModel={() => undefined} />,
+    );
+
+    const select = document.querySelector('[data-capability-model-select]') as Element;
+    expect(select.querySelector('.ant-select-content')?.textContent).toContain('向量端点');
+    expect(document.querySelector('[data-capability-model-incompatible]')).not.toBeNull();
+
+    await userEvent.click(select.querySelector('[role="combobox"]') as Element);
+    const unavailable = [...document.querySelectorAll('.ant-select-item-option')].find(
+      (one) => one.textContent === '向量端点',
+    );
+    expect(unavailable?.classList.contains('ant-select-item-option-disabled')).toBe(true);
+  });
+
   /**
    * **改一下要报出「哪一块、哪一格、指到哪」三样。** 少任何一样，宿主那边就得猜——
    * 而猜错的现象是用户为甲配的模型落到了乙头上，两块都真实存在、都不报错。

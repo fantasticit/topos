@@ -8,6 +8,7 @@ import {
   SYSTEM_CONFIG_KEY,
   SYSTEM_CONFIG_VERSION,
   createProcessContext,
+  currentModelProfile,
   readSystemConfig,
 } from '@/composition';
 import { imageGeneratorFor } from '@/composition/image-gen-port';
@@ -38,6 +39,17 @@ function legacyProfile(id: string, baseUrl: string, model = id) {
 }
 
 describe('模型配置 v1 → v2', () => {
+  it('旧配置缺少密钥时仍保留 Bearer 认证要求，不把未配置误判为无需认证', async () => {
+    const config = await readLegacy({
+      currentId: 'cloud',
+      profiles: [legacyProfile('cloud', 'https://api.openai.com/v1')],
+      secrets: {},
+    });
+
+    expect(config.models.channels[0]?.auth).toBe('bearer');
+    expect(currentModelProfile(config.models)).toBeNull();
+  });
+
   it('按规范化端点和完全相同的密钥合并渠道，并保持模型 id 与引用不变', async () => {
     const config = await readLegacy({
       currentId: 'p1',

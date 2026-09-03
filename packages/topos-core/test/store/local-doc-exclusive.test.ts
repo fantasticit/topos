@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { afterEach, expect, it } from 'vitest';
 
 import { createLocalDocStore } from '@/store/index.js';
-import { canonicalDocIdentity } from '@/store/local/doc-exclusive.js';
+import { canonicalDocIdentity, comparableDocIdentity } from '@/store/local/doc-exclusive.js';
 
 const opened: string[] = [];
 const links: string[] = [];
@@ -57,6 +57,21 @@ it('真实目录与路径别名对同一文档共用一把锁', async () => {
   release.resolve();
   await Promise.all([first, second]);
   expect(secondEntered).toBe(true);
+});
+
+it('macOS 的比较键忽略大小写，但真实锁目录仍保留磁盘路径大小写', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'topos-doc-case-'));
+  opened.push(root);
+
+  const identities = await Promise.all([
+    canonicalDocIdentity(root, path.join(root, 'Config.JSON')),
+    canonicalDocIdentity(root, path.join(root, 'config.json')),
+  ]);
+
+  expect(path.dirname(identities[0]!)).toBe(root);
+  expect(comparableDocIdentity(identities[0]!, 'darwin')).toBe(
+    comparableDocIdentity(identities[1]!, 'darwin'),
+  );
 });
 
 it('两个 Node 进程对同一份本地文档不能同时进入写临界区', async () => {

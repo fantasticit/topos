@@ -50,6 +50,7 @@ export function ModelCatalogPicker(props: {
   const [drafts, setDrafts] = useState<Readonly<Record<string, ProfileDraft>>>({});
   const [defaultId, setDefaultId] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState('');
   useEffect(() => {
     if (!props.open) {
       setQuery('');
@@ -57,6 +58,7 @@ export function ModelCatalogPicker(props: {
       setManualEntries([]);
       setDrafts({});
       setDefaultId(undefined);
+      setSaveError('');
     }
   }, [props.open]);
   const entries = useMemo(() => {
@@ -108,16 +110,19 @@ export function ModelCatalogPicker(props: {
         ? undefined
         : selected.findIndex((draft) => draft.remoteModelId === defaultId);
     setBusy(true);
+    setSaveError('');
     void props
       .onSave(selected, defaultProfileIndex)
-      .catch(() => undefined)
+      .catch((error: unknown) =>
+        setSaveError(error instanceof Error ? error.message : String(error)),
+      )
       .finally(() => setBusy(false));
   };
   return (
     <Modal
       open={props.open}
       title="选择并配置模型"
-      width={760}
+      width={880}
       onCancel={props.onClose}
       footer={[
         <Button key="cancel" onClick={props.onClose}>
@@ -127,7 +132,7 @@ export function ModelCatalogPicker(props: {
           key="save"
           type="primary"
           loading={busy}
-          disabled={!ready}
+          disabled={busy || !ready}
           onClick={save}
           data-model-batch-save="true"
         >
@@ -207,6 +212,15 @@ export function ModelCatalogPicker(props: {
           {!aliasesUnique ? (
             <Alert type="error" showIcon title="同一渠道内的配置别名不能重复。" />
           ) : null}
+          {saveError === '' ? null : (
+            <Alert
+              type="error"
+              showIcon
+              title="无法保存所选模型"
+              description={saveError}
+              data-model-batch-save-error="true"
+            />
+          )}
           <Collapse
             items={selected.map((draft) => ({
               key: draft.remoteModelId,

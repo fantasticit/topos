@@ -1,6 +1,9 @@
-import { Form, Input, InputNumber, Select } from 'antd';
+import { Button, Checkbox, Form, Input, InputNumber, Select } from 'antd';
+import { RotateCcw } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 
 import type { ListedModel, ModelModality } from './live-state.js';
+import styles from './model-profile-form.module.css';
 
 export type EditablePurpose = Exclude<ListedModel['purpose'], 'unclassified'>;
 
@@ -134,6 +137,8 @@ export function ProfileFields(props: {
   onChange: (value: ProfileDraft) => void;
   remoteIdReadOnly?: boolean | undefined;
 }) {
+  const formId = useId();
+  const idOf = (field: string) => `${formId}-${field}`;
   const set = <K extends keyof ProfileDraft>(key: K, value: ProfileDraft[K]) => {
     props.onChange({ ...props.value, [key]: value });
   };
@@ -148,70 +153,147 @@ export function ProfileFields(props: {
     set('defaults', next);
   };
   return (
-    <Form layout="vertical">
-      <Form.Item label="远端模型标识" required>
-        <Input
-          data-model-remote-id="true"
-          readOnly={props.remoteIdReadOnly}
-          value={props.value.remoteModelId}
-          onChange={(event) => set('remoteModelId', event.target.value)}
-        />
-      </Form.Item>
-      <Form.Item label="配置别名" required>
-        <Input
-          data-model-display-name="true"
-          value={props.value.displayName}
-          onChange={(event) => set('displayName', event.target.value)}
-        />
-      </Form.Item>
-      <Form.Item label="用途" required>
-        <Select
-          data-model-purpose="true"
-          value={props.value.purpose}
-          options={[...PURPOSE_OPTIONS]}
-          onChange={(purpose: EditablePurpose) => props.onChange(withPurpose(props.value, purpose))}
-        />
-      </Form.Item>
-      <Form.Item label="输入模态" required>
-        <Select
-          mode="multiple"
-          value={[...props.value.inputModalities]}
-          options={[...MODALITY_OPTIONS]}
-          onChange={(value: ModelModality[]) => set('inputModalities', value)}
-        />
-      </Form.Item>
-      <Form.Item label="输出模态" required>
-        <Select
-          mode="multiple"
-          value={[...props.value.outputModalities]}
-          options={[...MODALITY_OPTIONS]}
-          onChange={(value: ModelModality[]) => set('outputModalities', value)}
-        />
-      </Form.Item>
-      <Form.Item label="上下文窗口（token）">
-        <InputNumber
-          data-model-context-window="true"
-          min={1}
-          precision={0}
-          value={props.value.contextWindow ?? null}
-          onChange={(value) => set('contextWindow', typeof value === 'number' ? value : undefined)}
-        />
-      </Form.Item>
-      <Form.Item label="每分钟请求数上限">
-        <InputNumber
-          data-model-rpm-limit="true"
-          min={1}
-          precision={0}
-          value={props.value.rpmLimit ?? null}
-          onChange={(value) => set('rpmLimit', typeof value === 'number' ? value : undefined)}
-        />
-      </Form.Item>
-      <PurposeDefaults value={props.value} onChange={setDefault} />
+    <Form layout="vertical" className={styles.profileForm ?? ''}>
+      <FormSection title="基本信息" description="用于识别远端模型及区分同一模型的不同配置。">
+        <Form.Item label="模型 ID" htmlFor={idOf('remote-model-id')} required>
+          <Input
+            id={idOf('remote-model-id')}
+            data-model-remote-id="true"
+            readOnly={props.remoteIdReadOnly}
+            value={props.value.remoteModelId}
+            onChange={(event) => set('remoteModelId', event.target.value)}
+          />
+        </Form.Item>
+        <div className={styles.profileGrid}>
+          <Form.Item label="配置名称" htmlFor={idOf('display-name')} required>
+            <Input
+              id={idOf('display-name')}
+              data-model-display-name="true"
+              value={props.value.displayName}
+              onChange={(event) => set('displayName', event.target.value)}
+            />
+          </Form.Item>
+          <Form.Item label="模型类型" htmlFor={idOf('purpose')} required>
+            <Select
+              id={idOf('purpose')}
+              data-model-purpose="true"
+              value={props.value.purpose}
+              options={[...PURPOSE_OPTIONS]}
+              onChange={(purpose: EditablePurpose) =>
+                props.onChange(withPurpose(props.value, purpose))
+              }
+            />
+          </Form.Item>
+        </div>
+      </FormSection>
+
+      <FormSection title="输入与输出" description="声明该配置可接收和生成的内容类型。">
+        <div className={styles.modalityGrid}>
+          <Form.Item label={<span id={idOf('input-modalities-label')}>可接收</span>} required>
+            <Checkbox.Group
+              aria-labelledby={idOf('input-modalities-label')}
+              className={styles.modalityChoices ?? ''}
+              data-model-input-modalities="true"
+              value={[...props.value.inputModalities]}
+              options={[...MODALITY_OPTIONS]}
+              onChange={(value) => set('inputModalities', value as ModelModality[])}
+            />
+          </Form.Item>
+          <Form.Item label={<span id={idOf('output-modalities-label')}>可生成</span>} required>
+            <Checkbox.Group
+              aria-labelledby={idOf('output-modalities-label')}
+              className={styles.modalityChoices ?? ''}
+              data-model-output-modalities="true"
+              value={[...props.value.outputModalities]}
+              options={[...MODALITY_OPTIONS]}
+              onChange={(value) => set('outputModalities', value as ModelModality[])}
+            />
+          </Form.Item>
+        </div>
+      </FormSection>
+
+      <details className={styles.advancedSettings} open>
+        <summary>
+          <span>高级设置</span>
+          <span>未填写的参数由模型服务决定</span>
+        </summary>
+        <div className={styles.advancedContent}>
+          <div className={styles.advancedHeading}>
+            <div>
+              <h4>生成参数</h4>
+              <p>控制模型输出；留空时使用服务端默认值。</p>
+            </div>
+            <Button
+              type="text"
+              size="small"
+              icon={<RotateCcw size={14} />}
+              data-model-clear-defaults="true"
+              disabled={!hasCustomDefaults(defaults)}
+              onClick={() => set('defaults', { purpose: props.value.purpose })}
+            >
+              清除自定义值
+            </Button>
+          </div>
+          <div className={styles.parameterGrid}>
+            <PurposeDefaults idPrefix={formId} value={props.value} onChange={setDefault} />
+          </div>
+          <div className={styles.advancedDivider} />
+          <div className={styles.advancedHeading}>
+            <div>
+              <h4>服务限制</h4>
+              <p>用于容量校验和请求频率控制。</p>
+            </div>
+          </div>
+          <div className={styles.limitGrid}>
+            <Form.Item label="上下文窗口" htmlFor={idOf('context-window')}>
+              <InputNumber
+                id={idOf('context-window')}
+                data-model-context-window="true"
+                min={1}
+                precision={0}
+                suffix="token"
+                value={props.value.contextWindow ?? null}
+                onChange={(value) =>
+                  set('contextWindow', typeof value === 'number' ? value : undefined)
+                }
+              />
+            </Form.Item>
+            <Form.Item label="每分钟请求上限" htmlFor={idOf('rpm-limit')}>
+              <InputNumber
+                id={idOf('rpm-limit')}
+                data-model-rpm-limit="true"
+                min={1}
+                precision={0}
+                suffix="次/分钟"
+                value={props.value.rpmLimit ?? null}
+                onChange={(value) => set('rpmLimit', typeof value === 'number' ? value : undefined)}
+              />
+            </Form.Item>
+          </div>
+        </div>
+      </details>
     </Form>
   );
 }
 
+function FormSection(props: { title: string; description: string; children: ReactNode }) {
+  return (
+    <section className={styles.profileSection}>
+      <header className={styles.profileSectionHead}>
+        <h4>{props.title}</h4>
+        <p>{props.description}</p>
+      </header>
+      {props.children}
+    </section>
+  );
+}
+
+function hasCustomDefaults(defaults: Readonly<Record<string, unknown>>): boolean {
+  return Object.keys(defaults).some((key) => key !== 'purpose');
+}
+
 function PurposeDefaults(props: {
+  idPrefix: string;
   value: ProfileDraft;
   onChange: (key: string, value: unknown) => void;
 }) {
@@ -219,17 +301,28 @@ function PurposeDefaults(props: {
   if (props.value.purpose === 'chat') {
     return (
       <>
-        <Form.Item label="温度">
+        <Form.Item
+          label="随机性（Temperature）"
+          htmlFor={`${props.idPrefix}-temperature`}
+          extra="取值范围：0–2"
+        >
           <InputNumber
+            id={`${props.idPrefix}-temperature`}
             data-model-temperature="true"
             min={0}
             max={2}
+            step={0.1}
             value={(defaults.temperature as number | undefined) ?? null}
             onChange={(value) => props.onChange('temperature', value)}
           />
         </Form.Item>
-        <Form.Item label="Top P">
+        <Form.Item
+          label="采样范围（Top P）"
+          htmlFor={`${props.idPrefix}-top-p`}
+          extra="取值范围：0–1"
+        >
           <InputNumber
+            id={`${props.idPrefix}-top-p`}
             data-model-top-p="true"
             min={0}
             max={1}
@@ -238,11 +331,17 @@ function PurposeDefaults(props: {
             onChange={(value) => props.onChange('topP', value)}
           />
         </Form.Item>
-        <Form.Item label="最大输出 token">
+        <Form.Item
+          label="最大输出长度"
+          htmlFor={`${props.idPrefix}-max-output-tokens`}
+          extra="必须为正整数"
+        >
           <InputNumber
+            id={`${props.idPrefix}-max-output-tokens`}
             data-model-max-output-tokens="true"
             min={1}
             precision={0}
+            suffix="token"
             value={(defaults.maxOutputTokens as number | undefined) ?? null}
             onChange={(value) => props.onChange('maxOutputTokens', value)}
           />
@@ -252,8 +351,9 @@ function PurposeDefaults(props: {
   }
   if (props.value.purpose === 'embedding') {
     return (
-      <Form.Item label="向量维度">
+      <Form.Item label="向量维度" htmlFor={`${props.idPrefix}-dimensions`}>
         <InputNumber
+          id={`${props.idPrefix}-dimensions`}
           data-model-dimensions="true"
           min={1}
           precision={0}
@@ -265,8 +365,9 @@ function PurposeDefaults(props: {
   }
   if (props.value.purpose === 'image-generation') {
     return (
-      <Form.Item label="默认图像尺寸">
+      <Form.Item label="默认图像尺寸" htmlFor={`${props.idPrefix}-default-size`}>
         <Input
+          id={`${props.idPrefix}-default-size`}
           data-model-default-size="true"
           value={defaults.defaultSize as string | undefined}
           onChange={(event) => props.onChange('defaultSize', event.target.value)}

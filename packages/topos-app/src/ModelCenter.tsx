@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Collapse, Form, Input, Modal, Select } from 'antd';
+import { Alert, Button, Collapse, Form, Input, Modal, Select } from 'antd';
 import { Plus } from 'lucide-react';
 
 import type { ListedModel, ListedModelChannel } from './live-state.js';
@@ -216,7 +216,10 @@ export function ModelCenter(props: {
                 ...(setAsDefault ? { defaultProfileIndex: 0 } : {}),
               });
             } else {
-              await updateProfile(run, profileEditor.model, draft);
+              const saved = await updateProfile(run, profileEditor.model, draft);
+              if (!saved) {
+                return;
+              }
             }
             setProfileEditor(undefined);
           }}
@@ -247,6 +250,7 @@ function ChannelEditor(props: {
   const [apiKey, setApiKey] = useState('');
   const [clearApiKey, setClearApiKey] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState('');
   useEffect(() => {
     if (!props.open) {
       return;
@@ -260,6 +264,7 @@ function ChannelEditor(props: {
     setApiKey('');
     setClearApiKey(false);
     setBusy(false);
+    setSaveError('');
   }, [props.editing, props.open]);
   const duplicate = props.channels.some(
     (channel) =>
@@ -295,9 +300,10 @@ function ChannelEditor(props: {
           type="primary"
           data-model-channel-save="true"
           loading={busy}
-          disabled={!ready}
+          disabled={busy || !ready}
           onClick={() => {
             setBusy(true);
+            setSaveError('');
             void props
               .onSave({
                 ...(props.editing === undefined ? {} : { id: props.editing.id }),
@@ -320,7 +326,7 @@ function ChannelEditor(props: {
                   props.onSaved(id);
                 }
               })
-              .catch(() => undefined)
+              .catch((error: unknown) => setSaveError(messageOf(error)))
               .finally(() => setBusy(false));
           }}
         >
@@ -328,17 +334,28 @@ function ChannelEditor(props: {
         </Button>,
       ]}
     >
+      {saveError === '' ? null : (
+        <Alert
+          type="error"
+          showIcon
+          title="无法保存模型渠道"
+          description={saveError}
+          data-model-channel-save-error="true"
+        />
+      )}
       <Form layout="vertical">
         <Form.Item label="提供商">
           <Select
             value={providerId}
             options={[...providerGroups()]}
             onChange={(next) => {
-              const selected = providerOf(next);
               setProviderId(next);
-              setDisplayName(selected.name.split(' / ')[0] ?? selected.name);
-              setBaseUrl(selected.baseUrl);
-              setAuth(next === 'ollama' ? 'none' : 'bearer');
+              if (props.editing === undefined) {
+                const selected = providerOf(next);
+                setDisplayName(selected.name.split(' / ')[0] ?? selected.name);
+                setBaseUrl(selected.baseUrl);
+                setAuth(next === 'ollama' ? 'none' : 'bearer');
+              }
             }}
           />
         </Form.Item>
@@ -428,16 +445,16 @@ async function updateProfile(
   run: ModelAction,
   initial: ListedModel,
   draft: ProfileDraft,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await run('model.profile.update', { id: initial.id, ...draft });
-    return;
+    return true;
   } catch (error: unknown) {
     const references = incompatibleReferencesOf(error);
     if (references === undefined) {
       throw error;
     }
-    await confirmReferenceCleanup(run, initial.id, draft, references);
+    return confirmReferenceCleanup(run, initial.id, draft, references);
   }
 }
 
@@ -459,8 +476,8 @@ async function confirmReferenceCleanup(
   id: string,
   draft: ProfileDraft,
   initialReferences: readonly string[],
-): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
+): Promise<boolean> {
+  return new Promise<boolean>((resolve, reject) => {
     let references = initialReferences;
     const confirmation = Modal.confirm({
       title: '确认修改模型分类？',
@@ -474,7 +491,7 @@ async function confirmReferenceCleanup(
             ...draft,
             confirmedIncompatibleReferences: references,
           });
-          resolve();
+          resolve(true);
         } catch (error: unknown) {
           const latest = incompatibleReferencesOf(error);
           if (latest !== undefined) {
@@ -486,7 +503,7 @@ async function confirmReferenceCleanup(
           throw error;
         }
       },
-      onCancel: () => reject(new Error('用户取消修改。')),
+      onCancel: () => resolve(false),
     });
   });
 }

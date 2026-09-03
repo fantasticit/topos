@@ -20,6 +20,19 @@ describe('模型档案', () => {
     });
   });
 
+  it('旧写入入口省略密钥时保留既有渠道认证方式与密钥', async () => {
+    await withHost(async (host) => {
+      await host.upsertModel(SAMPLE_PROFILE, 'existing-secret');
+      await host.upsertModel({ ...SAMPLE_PROFILE, displayName: '修改后的名称' }, undefined);
+
+      const listed = await host.listModels();
+      const resolved = await host.requireModel('p1');
+
+      expect(listed.channels[0]).toMatchObject({ auth: 'bearer', apiKeySet: true });
+      expect(resolved.apiKey).toBe('existing-secret');
+    });
+  });
+
   it('无当前档案或无密钥时开始 run 失败，且未发起模型调用', async () => {
     let driverCalls = 0;
     await withHost(
@@ -135,6 +148,42 @@ describe('模型档案', () => {
         },
       },
     );
+  });
+
+  it('迁移后的非默认待分类模型仍接受既有定时任务按 id 调用', async () => {
+    await withHost(async (host) => {
+      await host.process.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 1,
+          workspaces: [],
+          models: {
+            currentId: 'default',
+            profiles: [
+              {
+                id: 'default',
+                displayName: '默认模型',
+                baseUrl: 'http://127.0.0.1:11434/v1',
+                model: 'default-model',
+                fillUsage: [],
+              },
+              {
+                id: 'scheduled',
+                displayName: '定时任务模型',
+                baseUrl: 'http://127.0.0.1:11434/v1',
+                model: 'scheduled-model',
+                fillUsage: [],
+              },
+            ],
+            secrets: { default: 'key', scheduled: 'key' },
+          },
+        }),
+      );
+
+      await expect(host.requireModel('scheduled')).resolves.toMatchObject({
+        profile: { id: 'scheduled', purpose: 'unclassified' },
+      });
+    });
   });
 
   it('控制面留 maxConcurrentRuns 整型，缺省 4', async () => {

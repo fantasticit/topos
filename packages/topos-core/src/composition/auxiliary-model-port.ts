@@ -65,16 +65,16 @@ export function createEmbeddingProvider(
   transport: ModelTransportWithEmbedding,
   options: AuxiliaryModelPortOptions = {},
 ): EmbeddingCallPort {
+  const dimensions =
+    profile.defaults.purpose === 'embedding' ? profile.defaults.dimensions : undefined;
   return {
-    id: `${transport.id}\u0000${profile.id}\u0000${profile.remoteModelId}`,
+    id: `${transport.id}\u0000${profile.id}\u0000${profile.remoteModelId}\u0000${dimensions ?? 'default'}`,
     async embed(texts, signal): Promise<readonly (readonly number[])[]> {
       const embeddings = await transport.embed(
         {
           model: profile.remoteModelId,
           input: texts,
-          ...(profile.defaults.purpose === 'embedding' && profile.defaults.dimensions !== undefined
-            ? { dimensions: profile.defaults.dimensions }
-            : {}),
+          ...(dimensions === undefined ? {} : { dimensions }),
         },
         contextOf(requestSignal(options.signal, signal)),
       );

@@ -188,4 +188,23 @@ describe('辅助模型外发', () => {
       ),
     ).rejects.toThrow(/没有返回正文/u);
   });
+
+  it('向量端口身份包含维度，修改配置后不会复用旧维度缓存', () => {
+    const transport = {
+      id: 'transport',
+      embed: async ({ input }: { input: readonly string[] }) => input.map(() => [0.1]),
+    };
+    const dimensions = (value: number) =>
+      createEmbeddingProvider(
+        {
+          ...PROFILE,
+          purpose: 'embedding' as const,
+          defaults: { purpose: 'embedding' as const, dimensions: value },
+        },
+        transport,
+      );
+
+    expect(dimensions(768).id).not.toBe(dimensions(1024).id);
+    expect(dimensions(768).id).toBe(dimensions(768).id);
+  });
 });

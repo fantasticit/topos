@@ -80,6 +80,7 @@ async function modelPortsOf(
   const { models } = await readSystemConfig(workspace.process.docs);
   const transportFor: AuxiliaryModelTransportFactory = (profile, apiKey) =>
     createOpenAITransport({
+      id: `openai-compatible\u0000${profile.baseUrl}`,
       baseUrl: profile.baseUrl,
       apiKey,
       auth: profile.auth,

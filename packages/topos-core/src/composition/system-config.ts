@@ -96,7 +96,7 @@ export async function readSystemConfig(docs: DocStore): Promise<SystemConfig> {
   try {
     const parsed = JSON.parse(raw) as Partial<SystemConfig>;
     return {
-      version: SYSTEM_CONFIG_VERSION,
+      version: readableVersionOf(parsed.version),
       models: modelsOf(parsed.models, parsed.version),
       workspaces: entriesOf(parsed.workspaces),
       ...(parsed.extensions === undefined ? {} : { extensions: extensionsOf(parsed.extensions) }),
@@ -208,10 +208,20 @@ function modelsOf(raw: unknown, version: unknown): ModelProfileDoc {
     return EMPTY_MODEL_DOC;
   }
   const record = raw as Partial<ModelProfileDoc> & LegacyModelFields;
-  if (version === SYSTEM_CONFIG_VERSION && Array.isArray(record.channels)) {
+  if (
+    typeof version === 'number' &&
+    version >= SYSTEM_CONFIG_VERSION &&
+    Array.isArray(record.channels)
+  ) {
     return v2ModelsOf(record);
   }
   return migrateLegacyModels(record);
+}
+
+function readableVersionOf(version: unknown): number {
+  return typeof version === 'number' && Number.isInteger(version) && version > SYSTEM_CONFIG_VERSION
+    ? version
+    : SYSTEM_CONFIG_VERSION;
 }
 
 function v2ModelsOf(raw: Partial<ModelProfileDoc> & LegacyModelFields): ModelProfileDoc {
@@ -396,7 +406,8 @@ function migrateLegacyModels(raw: Partial<ModelProfileDoc> & LegacyModelFields):
         displayName: uniqueChannelName(baseName, channelNames),
         protocol: 'openai-compatible',
         baseUrl,
-        auth: secret === '' ? 'none' : 'bearer',
+        // v1 没有“无需认证”这个显式选择；缺少密钥只能表示尚未配置，不能替用户关闭认证。
+        auth: 'bearer',
       });
       if (secret !== '') {
         channelSecrets[channelId] = secret;
@@ -453,7 +464,7 @@ function isRecordWithId<T>(value: unknown): value is T {
 export async function writeSystemConfig(docs: DocStore, config: SystemConfig): Promise<void> {
   await docs.write(
     SYSTEM_CONFIG_KEY,
-    JSON.stringify({ ...config, version: SYSTEM_CONFIG_VERSION }, null, 2),
+    JSON.stringify({ ...config, version: readableVersionOf(config.version) }, null, 2),
   );
 }
 

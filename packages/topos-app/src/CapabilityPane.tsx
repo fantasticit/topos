@@ -246,6 +246,20 @@ function ModelSlot(props: {
   const compatible = props.models.filter((model) =>
     isListedModelCompatible(model, slot.requirements),
   );
+  const assigned = props.models.find((model) => model.id === slot.profileId);
+  const incompatible =
+    assigned !== undefined && !isListedModelCompatible(assigned, slot.requirements);
+  const options = [
+    ...groupedModelOptions(compatible),
+    ...(incompatible
+      ? [
+          {
+            label: '当前指派（不兼容）',
+            options: [{ value: assigned.id, label: assigned.displayName, disabled: true }],
+          },
+        ]
+      : []),
+  ];
   return (
     <label className={styles.slot} data-capability-model-slot={slot.key}>
       <span className={styles.slotLabel}>{slot.label}</span>
@@ -253,16 +267,25 @@ function ModelSlot(props: {
         size="small"
         allowClear
         disabled={onSetModel === undefined}
-        placeholder="选择一个模型档案"
-        notFoundContent="尚无模型档案。请先在「设置 → 模型」中添加。"
+        placeholder="选择一个模型配置"
+        notFoundContent={
+          incompatible
+            ? '当前指派与此功能不兼容。请清除指派，或在「设置 → 模型」中配置兼容模型。'
+            : '尚无兼容的模型配置。请先在「设置 → 模型」中添加。'
+        }
         data-capability-model-select={slot.key}
         data-capability-model-current={slot.profileId ?? ''}
-        value={slot.profileId ?? undefined}
-        options={groupedModelOptions(compatible)}
+        value={assigned?.id}
+        options={options}
         onChange={(value: string | undefined) => {
           onSetModel?.(props.blockId, slot.key, value ?? null);
         }}
       />
+      {incompatible ? (
+        <span className={styles.slotHint} data-capability-model-incompatible="true">
+          当前指派不再兼容此功能，请重新选择或清除。
+        </span>
+      ) : null}
       {slot.hint === undefined ? null : <span className={styles.slotHint}>{slot.hint}</span>}
     </label>
   );

@@ -150,6 +150,58 @@ describe('系统配置的落点', () => {
       runtime.dispose();
     }
   });
+
+  it('读取并再次写入更高版本时不降级版本，也不把双层模型配置当旧格式折叠', async () => {
+    const { process: runtime } = await openFresh();
+    try {
+      await runtime.docs.write(
+        SYSTEM_CONFIG_KEY,
+        JSON.stringify({
+          version: 3,
+          models: {
+            currentId: 'p1',
+            bindings: {},
+            channels: [
+              {
+                id: 'c1',
+                displayName: '未来渠道',
+                protocol: 'openai-compatible',
+                baseUrl: 'http://127.0.0.1:9/v1',
+                auth: 'none',
+              },
+            ],
+            profiles: [
+              {
+                id: 'p1',
+                channelId: 'c1',
+                displayName: '未来模型',
+                remoteModelId: 'future-model',
+                purpose: 'chat',
+                inputModalities: ['text'],
+                outputModalities: ['text'],
+                defaults: { purpose: 'chat' },
+                fillUsage: [],
+              },
+            ],
+            channelSecrets: {},
+          },
+          workspaces: [],
+        }),
+      );
+
+      const config = await readSystemConfig(runtime.docs);
+      await writeSystemConfig(runtime.docs, config);
+      const stored = JSON.parse((await runtime.docs.read(SYSTEM_CONFIG_KEY)) ?? '{}') as {
+        version?: number;
+      };
+
+      expect(config.version).toBe(3);
+      expect(config.models.profiles[0]?.remoteModelId).toBe('future-model');
+      expect(stored.version).toBe(3);
+    } finally {
+      runtime.dispose();
+    }
+  });
 });
 
 describe('工作空间登记', () => {

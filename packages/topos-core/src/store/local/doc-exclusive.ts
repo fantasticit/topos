@@ -44,7 +44,7 @@ export function runFileDocExclusive<T>(
   task: () => Promise<T>,
 ): Promise<T> {
   return canonicalDocIdentity(root, file).then((identity) => {
-    const comparable = process.platform === 'win32' ? identity.toLowerCase() : identity;
+    const comparable = comparableDocIdentity(identity);
     const lockRoot = path.join(path.dirname(identity), '.topos-doc-locks');
     const digest = createHash('sha256').update(comparable).digest('hex');
     const target = path.join(lockRoot, `${digest}.target`);
@@ -83,4 +83,12 @@ export async function canonicalDocIdentity(root: string, file: string): Promise<
   await mkdir(resolvedRoot, { recursive: true });
   const canonicalRoot = await realpath(resolvedRoot);
   return path.resolve(canonicalRoot, path.relative(resolvedRoot, path.resolve(file)));
+}
+
+/** 比较键可折叠大小写别名，但绝不能拿它访问真实文件系统路径。 */
+export function comparableDocIdentity(
+  identity: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return platform === 'win32' || platform === 'darwin' ? identity.toLowerCase() : identity;
 }
