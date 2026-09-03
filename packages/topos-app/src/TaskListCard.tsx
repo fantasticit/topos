@@ -5,7 +5,12 @@ import { processState } from './ProcessCard.js';
 import { ProcessShell } from './ProcessShell.js';
 import { assigneeToneOf, taskToneOf } from './agent-identity.js';
 import { MentionText } from './MentionText.js';
-import { assigneeLabelOf, isDoneStatus, TASK_LIST_LABEL } from './process-names.js';
+import {
+  assigneeLabelOf,
+  blockedReasonLabelOf,
+  isDoneStatus,
+  TASK_LIST_LABEL,
+} from './process-names.js';
 import { cx } from './cx.js';
 import { workTitleOf } from './transcript-work.js';
 import type { GuiRow } from './transcript-model.js';
@@ -61,28 +66,11 @@ function TaskListIcon(props: { running: boolean }) {
  * 措辞都不会漂移。见那份文件里这个函数上方的说明。
  */
 
-/**
- * 受阻卡在什么上。
- *
- * **四档要配齐**：`awaiting-quota` 从前不在表上，而它是 `BLOCK_REASON_KINDS` 里的正式
- * 一档（`plugin-work` 的 `tools.ts` 还在提示词里教模型怎么写它）——漏掉的后果是屏幕上
- * 出现字面量 `awaiting-quota`。
+/*
+ * 受阻那张四档词表**住在 `process-names.ts`**（`blockedReasonLabelOf`）。搬走的理由与
+ * `ASSIGNEE_LABELS` 那次逐字相同：团队活动面板的成员卡是第二个消费者，抄一份的结局
+ * 是两处显示的词漂移而两处都不报错。
  */
-const BLOCKED_LABELS: Readonly<Record<string, string>> = {
-  'awaiting-user': '待回复',
-  'awaiting-approval': '等待审批',
-  'awaiting-dependency': '等待依赖',
-  'awaiting-quota': '等待资源配额',
-};
-
-/**
- * 认不出那一档时说的话。
- *
- * **不能退回 `kind` 本身**：协议明写这是个不透明分类（`protocol/work.ts`），运行时新增
- * 一档，原始键就直接上屏——正是 `rules/user-facing-copy.md` 禁令一。少说一句具体的，
- * 好过甩一个用户读不懂的英文枚举。
- */
-const BLOCKED_FALLBACK = '等待中';
 
 /**
  * 受阻标签上那句话。
@@ -105,10 +93,10 @@ const BLOCKED_FALLBACK = '等待中';
  */
 function blockedLabelOf(rows: readonly GuiRow[], row: GuiRow): string | undefined {
   const kind = row.blockedKind;
-  if (kind === undefined) {
+  const fallback = blockedReasonLabelOf(kind);
+  if (kind === undefined || fallback === undefined) {
     return undefined;
   }
-  const fallback = BLOCKED_LABELS[kind] ?? BLOCKED_FALLBACK;
   if (kind !== 'awaiting-dependency' || row.blockedRef === undefined) {
     return fallback;
   }

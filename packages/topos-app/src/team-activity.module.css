@@ -1,0 +1,814 @@
+/*
+ * 团队活动面板（`topos-team-orchestration` D7）。
+ *
+ * 与通用面板（`active-dock.module.css`）并排贴在 `.stage` 右侧，位置与层级完全一致——
+ * 两种形态在同一处出现、同一处收起，切换时对话区不会跳。
+ *
+ * **定宽 320px**（用户拍板）。此前 420 是「依赖图窄一档就得横向滚」换来的，而代价是
+ * 实打实挤压对话区——那是这个产品的主体。依赖图改成跟着面板走：节点尺寸由
+ * `team-dag-geometry.ts` 按内容区倒推（`PANEL_WIDTH` / `PANEL_PADDING` 两处必须与
+ * 这里一致，`test/team-dag-geometry.test.ts` 读这份文件比对，漂了当场红）。
+ *
+ * **一个色值字面量都没有**（`rules/frontend-theming.md`）：全部走 `tokens.css` 的通道
+ * 与档位，`--tone` 由元素上的 `data-tone` 落（`tokens.css` 里那张映射表），亮暗两套
+ * 因此同一份样式。
+ *
+ * 节奏靠间距与描边，不靠色块：一屏里已经有状态徽章、进度分段、依赖图三处在用色，
+ * 再给每张卡一块彩色底，颜色就不再是索引而是噪音（`process-card.module.css` 开头那段
+ * 裁决，这里逐条照办）。
+ */
+.panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: var(--z-raised);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(320px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  padding: 12px;
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow-md);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+/*
+ * 活跃指示。**亮着代表此刻真有人在执行**——灭着不是"出错了"，是"没人在跑"，
+ * 所以灭的那一档走中性灰而不是危险色。
+ */
+.live {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.22);
+}
+
+.live[data-live='on'] {
+  background: hsl(var(--tone-blue));
+  box-shadow: 0 0 0 3px hsl(var(--tone-blue) / 0.16);
+}
+
+.headActions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+/*
+ * 按钮走 antd（`rules/frontend-theming.md` #7）：**不写 `border: 0`**——antd 6 在
+ * hover 时用 `border:` shorthand 把 `--ant-btn-border-width` 加回来，写 0 会让盒模型
+ * 抖 1px。这里只覆盖尺寸与前景色。
+ */
+.iconButton {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.iconButton:hover {
+  background: transparent;
+}
+
+/*
+ * 第二行：**团队展示名（粗体）在左，三格灰色统计靠右**（照参考图）。装不下就换行，
+ * 不横向滚。
+ *
+ * 与抬头**不重复**：抬头是通用词「团队活动」（这块界面是什么），这一行是团队自己的
+ * 名字（这一段带的是谁）——两个问题，两格。
+ */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid hsl(var(--border));
+  font-size: var(--fs-2xs);
+  color: hsl(var(--subtle));
+}
+
+.teamName {
+  min-width: 0;
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
+
+.stat {
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+/*
+ * 主理人卡：**视觉上比成员卡重**——它是这屏唯一一块有底色的卡。重的理由不是级别，
+ * 是它答的那句话（"这一轮的活是怎么分下去的"）在别处没有第二个出处。
+ */
+.leader {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: hsl(var(--tone) / 0.08);
+}
+
+.leaderFace {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.16);
+  color: hsl(var(--tone));
+}
+
+.leaderText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.leaderTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.leaderRole {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.leaderName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.leaderDuty,
+.leaderSummary {
+  font-size: var(--fs-2xs);
+  color: hsl(var(--subtle));
+}
+
+.leaderStatus {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: var(--card-tag-height);
+  padding: 0 var(--card-tag-padding);
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+}
+
+/* 分段进度：一条按状态切开的细条 + 一行带数字的图例。 */
+.progressBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progressTrack {
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--muted));
+}
+
+.progressSegment {
+  min-width: 3px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone));
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--subtle));
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legendDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone));
+}
+
+.legendCount {
+  color: hsl(var(--foreground) / 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 提示条：一句摘要，左侧一枚小圆点。**浅底，不是警告色**——它说的是常态。 */
+.hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--foreground) / 0.04);
+  font-size: var(--fs-2xs);
+  line-height: 1.45;
+  color: hsl(var(--foreground) / 0.68);
+}
+
+.hintDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--foreground) / 0.32);
+}
+
+.hintText {
+  min-width: 0;
+  word-break: break-word;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sectionLabel {
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  color: hsl(var(--foreground) / 0.72);
+}
+
+.sectionNote {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--subtle));
+}
+
+/*
+ * 文字按钮（antd `type="text"`）：屏幕上只有一个可点的词。
+ *
+ * **不写 `border: 0`**（`rules/frontend-theming.md` #7）：antd 6 在 hover 时用
+ * `border:` shorthand 把 `--ant-btn-border-width` 加回来，写 0 会让盒模型抖 1px。
+ * 边框宽度交给 `antd-button.css`，这里只改尺寸、底与前景色。
+ *
+ * 三条选择器一起写（`:hover` / `:active` 各来一遍），是因为 antd 自己那几条同名规则
+ * 的特异度更高——只写 `.textButton` 的话，尺寸在 hover 那一刻会跳回 antd 的默认值。
+ * 与 `skill-picker.module.css` 的 `.row` 同一套写法。
+ */
+.textButton:global(.ant-btn),
+.textButton:global(.ant-btn):hover,
+.textButton:global(.ant-btn):active {
+  flex-shrink: 0;
+  margin-left: auto;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  color: hsl(var(--subtle));
+  font-size: var(--fs-2xs);
+}
+
+.textButton:global(.ant-btn):hover {
+  color: hsl(var(--foreground));
+}
+
+/*
+ * 名册左侧那条竖树线。**它说的是"这几位挂在主理人下面"**——一列没有树线的卡片读作
+ * 「几个互不相干的东西」，而团队与那个恰恰是两回事。
+ *
+ * 线画在容器上，圆点画在每一项上；最后一项之后线要停，靠最后一项的 `::after` 盖掉。
+ */
+.branch {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  list-style: none;
+}
+
+.branch::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  border-left: 1px solid hsl(var(--foreground) / 0.16);
+}
+
+.memberItem {
+  position: relative;
+}
+
+.branchDot {
+  position: absolute;
+  top: 15px;
+  left: -16px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--card));
+  box-shadow: 0 0 0 1.5px hsl(var(--tone) / 0.7);
+}
+
+.memberItem:last-child::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  bottom: -6px;
+  left: -13px;
+  background: hsl(var(--card));
+  width: 2px;
+}
+
+/*
+ * 一位成员一张卡。**描边是它唯一的边界**，底色与面板一致：面板本身已经是一块浮起来
+ * 的白，卡再压一层底会变成"框里的框"。hover 时描边染成这一位自己的色调——与转录里
+ * 的成员卡同一套语言。
+ */
+/*
+ * 两种形态共用的排版。**这里不写边框声明**：交互那一档是 antd 按钮，边框宽度归
+ * `antd-button.css` 管（`rules/frontend-theming.md` #7）。
+ */
+.member {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-card);
+  text-align: left;
+}
+
+.member:global(.ant-btn),
+.member:global(.ant-btn):hover,
+.member:global(.ant-btn):active {
+  height: auto;
+  border-color: hsl(var(--border));
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion);
+}
+
+.member:global(.ant-btn):hover {
+  border-color: hsl(var(--tone) / 0.5);
+  box-shadow: var(--shadow-sm);
+}
+
+/*
+ * 非交互那一档：一位一项都没分到的成员（`TeamRoster.tsx` 的 finding 4）。
+ *
+ * **描边一样、但没有 hover 反馈**——它不是可点的，一块跟着鼠标变色的卡片是在承诺
+ * 一件做不到的事。这一档不是 antd 按钮，因此整条 `border` shorthand 写得。
+ */
+.memberStatic {
+  border: 1px solid hsl(var(--border));
+}
+
+.memberHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.memberFace {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+}
+
+/*
+ * 头一行在 320px 下最紧（头像 · 人名 · 职业 · 状态 · 计数）。**收缩顺序是定的：
+ * 先收职业，再收人名**——人名回答「这是谁」，职业只是补充；反过来收的话，一屏成员
+ * 全变成「林…」「周…」，而名册的全部意义就是认人。
+ *
+ * 两者都留 ellipsis：截断是可接受的降级，换行会把一行卡片撑成两行、把下面那两行挤走。
+ *
+ * **「先收职业」靠的是两边收缩因子差两个数量级，不是靠写在注释里。** flexbox 按
+ * `shrink × base` 等比分摊，两边都写 `1` 的话它们是一起收的——中文人名撞不到
+ * （`min-width` 兜住），长英文名会与职业一起被截，那时注释就是假话（复审 finding 5a）。
+ * 职业给 100，于是它先塌到 `min-width: 0`，人名几乎不动。
+ */
+.memberName {
+  flex: 0 1 auto;
+  /* 人名的下限：再窄就只剩一个字加省略号，那时它已经不回答「这是谁」了。 */
+  min-width: 3.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  font-weight: 560;
+}
+
+.memberProfession {
+  flex: 1 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--subtle));
+}
+
+/* 状态徽章与计数**定长、不参与收缩**：它们是这一行里最短也最不该被截的两格。 */
+.memberState {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.12);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+}
+
+.memberCount {
+  flex: 0 0 auto;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--subtle));
+  font-variant-numeric: tabular-nums;
+}
+
+.memberActivity {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--foreground) / 0.62);
+}
+
+.memberAssigned {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.memberAssignedLabel {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs);
+  color: hsl(var(--subtle));
+}
+
+/*
+ * 短号（`TeamTaskChip.tsx`）。两档：
+ *
+ *  - `.taskRef` 是**单短号版**（成员卡的分派徽章、详情卡的上下游），一枚小药丸，
+ *    完整标题在 `title` 属性里；
+ *  - `.taskRefBlock` 是**两行版**（依赖图节点、详情卡抬头），短号一行、标题一行——
+ *    它就是全屏那张「短号 ↔ 标题」的对应表本身，单短号那一档靠它才解析得了。
+ */
+.taskRef {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.12);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+}
+
+.taskRefBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+  color: inherit;
+  font-size: var(--fs-2xs);
+}
+
+.taskCodeRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.taskDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone));
+}
+
+.taskCode {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.taskRefBlock .taskTitle {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.3;
+  color: hsl(var(--foreground) / 0.72);
+  word-break: break-word;
+}
+
+/*
+ * 依赖图。**只有它允许横向滚**，而且滚的是这一块自己，不是整块面板。
+ *
+ * **两列以内不该滚**——节点尺寸就是按这个约束倒推的（`team-dag-geometry.ts`）；
+ * 三列及以上滚，那是一条长依赖链真的放不下，而压缩节点会让标题全变成省略号，
+ * 那正是节点上唯一的信息。
+ */
+.dagScroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 4px;
+}
+
+.dagCanvas {
+  position: relative;
+}
+
+.dagEdges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/*
+ * 依赖边。**缺省一档很淡，链上那一档实**——高亮是"这一条跟着动"的回答，不是装饰。
+ * 不用 `--border` 画它：那一档是给卡片描边的（暗色下 18% 灰压在 11% 灰上），
+ * 一条 1px 的曲线用它在暗色下等于没画。
+ */
+.edge {
+  stroke: hsl(var(--foreground) / 0.22);
+  stroke-width: 1.5;
+  transition: stroke var(--motion);
+}
+
+.edge[data-chain='on'] {
+  stroke: hsl(var(--tone-blue) / 0.75);
+}
+
+.dagNode:global(.ant-btn),
+.dagNode:global(.ant-btn):hover,
+.dagNode:global(.ant-btn):active {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  padding: 5px 8px;
+  border-color: hsl(var(--border));
+  border-radius: var(--radius-chip);
+  background: hsl(var(--card));
+  box-shadow: none;
+  color: hsl(var(--tone));
+  text-align: left;
+  transition:
+    border-color var(--motion),
+    box-shadow var(--motion),
+    opacity var(--motion);
+}
+
+/*
+ * 高亮一条链的做法是**把链外的压暗**，不是把链上的点亮：一屏里"亮起来的那几个"
+ * 与"本来就是暖色状态的那几个"会混在一起，而压暗不会——它改的是对比而不是色相。
+ */
+.dagCanvas:has(.dagNode[data-chain='on']) .dagNode[data-chain='off'] {
+  opacity: 0.4;
+}
+
+.dagNode:global(.ant-btn)[data-chain='on'] {
+  border-color: hsl(var(--tone-blue) / 0.55);
+}
+
+.dagNode:global(.ant-btn)[data-selected='true'] {
+  border-color: hsl(var(--tone-blue));
+  box-shadow: var(--shadow-sm);
+}
+
+.dagNode:global(.ant-btn):hover {
+  border-color: hsl(var(--tone) / 0.55);
+}
+
+/* 选中项详情：浅灰底，与上面那些描边卡分层——它讲的是"刚才点的那一项"。 */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: var(--radius-card);
+  background: hsl(var(--foreground) / 0.04);
+}
+
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.detailHead .taskRefBlock {
+  flex: 1;
+}
+
+.detailStatus {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: hsl(var(--tone) / 0.14);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+}
+
+.detailRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-2xs);
+}
+
+.detailLabel {
+  color: hsl(var(--subtle));
+}
+
+/* 「归属 … · 等待 t1 t2」那一行的后半截：同一行接着排，装不下才换行。 */
+.detailRelation {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+/*
+ * 团队定义读不出来时那条降级提示（`TeamActivityPanel.tsx` 的 finding 2）。
+ *
+ * **占主理人卡那个位置**：它替代的就是那一块，摆在别处用户会以为主理人卡只是没加载完。
+ */
+.broken {
+  padding: 9px 11px;
+  border-radius: var(--radius-card);
+  background: hsl(var(--tone) / 0.1);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+  line-height: 1.5;
+}
+
+/*
+ * 定位失败时那条看得见的反馈（与通用面板同一条裁决）。横跨整块面板、不跟着卡片缩进：
+ * 它说的不是某一项的属性，而是"刚才那一下点击的结果"。
+ */
+.missing {
+  padding: 6px 9px;
+  border-radius: var(--radius-chip);
+  background: hsl(var(--tone) / 0.1);
+  color: hsl(var(--tone));
+  font-size: var(--fs-2xs);
+  line-height: 1.45;
+}
+
+/*
+ * 收起后那枚徽章。与通用面板那枚同位置同尺寸——两种形态收起来之后长得一样，
+ * 用户不必记住"这条会话收起来的是哪一种"。
+ */
+.badge {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: var(--z-raised);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  overflow: visible;
+  padding: 0 8px;
+  column-gap: 0;
+  border-color: hsl(var(--border));
+  border-radius: var(--radius-pill);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: 0 6px 18px hsl(var(--foreground) / 0.1);
+  transition:
+    width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    padding 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.badge:hover,
+.badge:focus-visible {
+  width: 148px;
+  padding-inline: 11px;
+  column-gap: 7px;
+  background: hsl(var(--card));
+}
+
+.badge :global(.ant-btn-icon) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.badgeLabel {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  transition:
+    max-width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 120ms ease-out;
+}
+
+.badge:hover .badgeLabel,
+.badge:focus-visible .badgeLabel {
+  max-width: 88px;
+  opacity: 1;
+}
